@@ -72,6 +72,15 @@ inline void CCharacterGraphicsTest::RunFileDiff()
   wait_text("Bin Data is Different");
   wait_text("Binary result 1 1 0");
   snapshot("diff-binary");
+  if (!reference) {
+    cmd(R"(DocClear(,1);ExeFile2("::/UnholyCPPSource.HC");0;)");
+    const auto report=visible(wait_text("Source counts "));
+    for (auto row:{"A.HC 2","B.HH 3","C.UCPP 4","D.UHPP 5","E.UCPP.Z 6",
+                   "F.UHPP.Z 7","G.UCPP 8","Source counts F 7 35 27 18"})
+      Check(report.find(row)!=std::string::npos,("LineRep failed\n"+report).c_str());
+    snapshot("source-report");
+    std::cout << "HolyC and UnholyC++ line counts matched, including compressed files\n";
+  }
   std::cout << "Diff choices, aborts, Merge, NewFiles and ZipRep passed\n";
 }
 
@@ -83,9 +92,12 @@ static int TestFileDiff(int argc,char **argv,bool reference)
   const fs::path dir=argc==5 ? fs::absolute(argv[4]) : fs::path(path);
   try {
     fs::create_directories(dir);
-    if (!reference)
+    if (!reference) {
       VerifyHostModuleMedia(argv[3],"Linux/Fixtures/FileDiffProbe.HC",
                             "FileDiffProbe.HC");
+      VerifyHostModuleMedia(argv[3],"Linux/Fixtures/UnholyCPPSource.HC",
+                            "UnholyCPPSource.HC");
+    }
     CMonitor vm(argv[2],argv[3],dir,"pc","512",false,{},false,reference);
     vm.Connect();
     const auto boot=reference ? "" : vm.Boot(dir/"serial.log");

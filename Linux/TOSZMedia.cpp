@@ -1,5 +1,5 @@
 #include "TOSZ.hpp"
-#include "../Kernel/Compress.hpp"
+#include "../Kernel/Compress.UHPP"
 
 #include <algorithm>
 #include <array>

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../Adam/AMathODE.hpp"
+#include "../Adam/AMathODE.UHPP"
 
 static void VerifyPhysicsGame(CCharacterGraphicsTest &test,bool whap)
 {

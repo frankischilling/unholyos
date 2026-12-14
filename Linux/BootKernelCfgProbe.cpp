@@ -1,7 +1,7 @@
 #include "BootProbe.hpp"
-#include "../Kernel/KernelB.hpp"
-#include "../Kernel/KExts.hpp"
-#include "../Compiler/CompilerA.hpp"
+#include "../Kernel/KernelB.UHPP"
+#include "../Kernel/KExts.UHPP"
+#include "../Compiler/CompilerA.UHPP"
 
 static bool BootCfgBytes(const uint8_t *p,size_t bytes,uint8_t value)
 {

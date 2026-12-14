@@ -50,10 +50,10 @@ volume sector returns to the menu. The port omits `BootMHD2.HC`'s writes
 to `FS:[0]` before drawing the menu. The image builder mirrors the volume
 boot record to the FAT32 backup sector.
 
-`Kernel/BlkDev/DskAddDev.cpp::BootHDMount` registers the compiled ATA
+`Kernel/BlkDev/DskAddDev.UCPP::BootHDMount` registers the compiled ATA
 device and selects the boot drive. That device is writable. The loader
 handoff still uses zero for `SYS_BOOT_BLK`, so the compiled `Mount2`
-equivalent supplies the ports, unit, and partition. `Kernel/KMain.cpp`
+equivalent supplies the ports, unit, and partition. `Kernel/KMain.UCPP`
 retains the installer DVD's identity when the guest boots from ATA.
 
 ## Runtime comparison

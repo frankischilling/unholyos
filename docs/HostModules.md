@@ -83,7 +83,7 @@ different entry points; the manifest must make that choice explicit.
 The tool does not generate an ABI adapter or infer one from a symbol's
 spelling.
 
-`Kernel/KLoad.cpp` publishes 45 native function addresses under
+`Kernel/KLoad.UCPP` publishes 45 native function addresses under
 `__unholyos_sysv.` for the current compiler's host-built dependencies.
 The suffix names the source entry point: `__unholyos_sysv.HashFind`
 refers to the C++ `HashFind`, while `__unholyos_sysv.StrCmpCpp`
@@ -129,9 +129,9 @@ U8 *Load(U8 *filename,I64 ld_flags=0,CBinFile *bfh_addr=INVALID_PTR);
 ```
 
 The result points to the 32-byte `CBinFile` header. Its payload starts
-32 bytes later. `Compiler/KernelRecords.cpp` supplies the packed class members
-and signed `I64` header fields. `Compiler/AsmInit.cpp` registers the constants,
-and `Compiler/RuntimeHeaders.cpp` supplies the argument defaults. Compile-time
+32 bytes later. `Compiler/KernelRecords.UCPP` supplies the packed class members
+and signed `I64` header fields. `Compiler/AsmInit.UCPP` registers the constants,
+and `Compiler/RuntimeHeaders.UCPP` supplies the argument defaults. Compile-time
 assertions check every native header offset. `Kernel/KLoad.asm::LoadHC`
 accepts the three HolyC stack arguments, calls `LoadCpp`, returns the
 header address in `RAX`, and removes 24 argument bytes. The internal C++
@@ -139,7 +139,7 @@ loader still returns its own `CLoadedModule` descriptor.
 
 `LoadCpp` and that internal loader share image validation, placement,
 patch preparation, symbol registration, and entry execution in
-`Kernel/KLoad.cpp`. Public `Load` follows `Kernel/KLoad.HC::Load` through
+`Kernel/KLoad.UCPP`. Public `Load` follows `Kernel/KLoad.HC::Load` through
 `ExtDft(filename,"BIN.Z")`, task-relative file lookup, and the existing
 compressed-file fallback. An omitted extension prefers `Name.BIN.Z` and
 can fall back to `Name.BIN`; an explicit `Name.BIN` selects that file.
@@ -261,7 +261,7 @@ headers into HolyC imports while compiling the project.
 `Compiler/CInit.HC`, with all 17 entries in their original order.
 `CInternalType` has a 10-byte size and fields at offsets 0, 1, and 2;
 compile-time assertions check that layout. The module export points
-to the same array that `Compiler/AsmInit.cpp::CmpFillHash` reads when
+to the same array that `Compiler/AsmInit.UCPP::CmpFillHash` reads when
 registering primitive types. The six integer-view classes from
 `Kernel/KernelA.HH` are registered separately.
 The C++ initializer zeroes unused name bytes. The reference copies
@@ -286,7 +286,7 @@ routines:
 | `Compiler/LexLib.asm` | `MemberMetaDataHC`, `MemberMetaFindHC`, `MemberFindHC` |
 
 These C++ ABI additions retain their arguments, saved registers,
-cleanup, and public names. `Kernel/KLoad.cpp` no longer registers
+cleanup, and public names. `Kernel/KLoad.UCPP` no longer registers
 them as kernel exports; loading the compiler publishes them.
 `CInitHC` is appended in `Compiler/CMain.asm` and adapts its zero-argument
 HolyC entry to `CInitCpp`. `HC_FRAME_ENTER`, `HC_FRAME_CALL`, `HOLYC_CPP`, and
@@ -301,10 +301,10 @@ and calls `LexStmt2Bin`; `Compiler/CMain.HC` calls `ExeCmdLine`.
 [`Kernel/KHashB.HC`](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/KHashB.HC)
 also identifies `ClassMemberLstDel` as an import to the kernel.
 Those responsibilities stay in their reference subsystems. The native
-`CmpCall` helper in `Kernel/KTask.cpp` adapts checked HolyC execution;
+`CmpCall` helper in `Kernel/KTask.UCPP` adapts checked HolyC execution;
 the reference uses `Call(machine_code)` at that point.
 
-`Kernel/KExts.hpp`, `KExts.cpp`, and `KExts.asm` implement the native
+`Kernel/KExts.UHPP`, `KExts.UCPP`, and `KExts.asm` implement the native
 calls back into the compiler. The 16-field `CCompilerImports` record
 uses the declared C++ function-pointer types, with assertions for its
 128-byte size and every slot offset. Each assembly entry checks the
@@ -322,7 +322,7 @@ System V return-storage argument. Public HolyC calls still use
 integer result. Binding the private names to `ExePutSCpp` or
 `ExeFileCpp` would cross incompatible return conventions.
 
-`LoadCompilerImports` in `Kernel/KLoad.cpp` inspects the loaded
+`LoadCompilerImports` in `Kernel/KLoad.UCPP` inspects the loaded
 module's own records. It requires all 16 targets to be unique relative
 exports inside that module's payload. The status export must contain
 eight aligned bytes and initially hold zero. Unresolved imports,
@@ -332,7 +332,7 @@ After validation, `CompilerImportsPublish` copies the complete typed
 table under `CMemLock` and publishes its pointer with a release store.
 A later publication is rejected.
 
-`Kernel/KMain.cpp` loads the compiler after PS/2 setup and before
+`Kernel/KMain.UCPP` loads the compiler after PS/2 setup and before
 Adam's palette and DolDoc definitions, graphics contexts, the window
 manager, or interactive tasks. The Adam task, its heaps, and all ten
 kernel system definition lists already exist at this point. Those lists
@@ -403,7 +403,7 @@ VM configuration, and observed results.
 
 ## Compiler definition lists
 
-`Compiler/CInit.cpp::CmpLoadDefines` translates Terry A. Davis's
+`Compiler/CInit.UCPP::CmpLoadDefines` translates Terry A. Davis's
 `Compiler/CInit.HC::CmpLoadDefines`. It registers the same 14 lists in
 the same order, preserving all 207 entries, embedded spaces, and trailing
 empty strings:
@@ -433,7 +433,7 @@ source link in the current Adam data heap. Each index points into the
 original list literal, matching `Kernel/KDefine.HC::DefineLstLoad`.
 Those literals therefore remain in the resident compiler module.
 
-`Compiler/RuntimeHeaders.cpp` also supplies the existing public `DefineMatch`
+`Compiler/RuntimeHeaders.UCPP` also supplies the existing public `DefineMatch`
 function's typed declaration from `Kernel/KernelC.HH`, including its
 default flags value of zero. Ordinary HolyC calls use the existing
 three-argument stack adapter.
@@ -536,7 +536,7 @@ inside the guest or self-hosting.
 
 ## Guest native linker and rebuilt DVD
 
-`Compiler/Native/NativeLink.cpp` is a freestanding ELF64-to-TOSB producer.
+`Compiler/Native/NativeLink.UCPP` is a freestanding ELF64-to-TOSB producer.
 It preserves the loader format described above and handles the current
 relocations, section alignment, explicit bindings, GOT allocation and
 absolute patches. Unlike the host tool, it allocates from a guest heap

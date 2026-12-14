@@ -166,8 +166,7 @@ inline void CCharacterGraphicsTest::RunTerminalFileMenu()
   enter_setup("DocClear(,1);");
   enter_setup(R"(PutFileLink("MenuProbe","::/Doc/Start.DD");"\n";)");
   constexpr std::string_view labels[]{
-      "TXT=*.HC*;*.HH*;*.IN*;*.PRJ*;*.DD*;*.TXT*",
-      "DD =*.HC*;*.HH*;*.IN*;*.PRJ*;*.DD*", "JIT=*.HC*;*.HH*", "GR =*.GR*",
+      "JIT=*.HC*;*.HH*", "GR =*.GR*",
       "Include           JIT", "Adam Include      JIT", "Copy", "Delete",
       "Type           TXT;GR", "DolDoc Edit        DD", "Move or Rename",
       "Mount           ISO.C", "Plain Text Edit   TXT", "Infile             IN",
@@ -179,6 +178,11 @@ inline void CCharacterGraphicsTest::RunTerminalFileMenu()
     return visible(wait([&](const Cells &cells) {
       const auto menu = visible(cells);
       return menu.find(filename) != std::string::npos &&
+             (reference ? menu.find("TXT=*.HC*;*.HH*;*.IN*;*.PRJ*;*.DD*;*.TXT*")!=std::string::npos &&
+                          menu.find("DD =*.HC*;*.HH*;*.IN*;*.PRJ*;*.DD*")!=std::string::npos :
+                          menu.find("TXT=DD;*.TXT*")!=std::string::npos &&
+                          menu.find("DD =JIT;*.IN*;*.PRJ*;*.DD*;UnholyC++")!=std::string::npos &&
+                          menu.find("UnholyC++=*.UCPP;*.UHPP;*.UCPP.Z;*.UHPP.Z")!=std::string::npos) &&
              std::ranges::all_of(labels, [&](std::string_view item) {
                return menu.find(item) != std::string::npos;
              });
@@ -374,7 +378,7 @@ inline void CCharacterGraphicsTest::RunDocHighlight()
   color("second\"; int",10,1);
   snapshot("doc-cpp");
 
-  for (std::string ext : {"UCPP","uHpP"}) {
+  for (std::string ext : {"UCPP","uHpP","UCPP.Z","UHPP.Z"}) {
     cmd("DocClear(,1);StrCpy(DocPut->filename.name,\"Source."+ext+"\");"
         R"(DocPrint(,"constexpr U64 count=42; // )"+ext+R"(\n");DocPut->line_start_col=0;0;)");
     screen=wait([&](const Cells &cells) {
@@ -407,7 +411,7 @@ inline void CCharacterGraphicsTest::RunDocHighlight()
   snapshot("doc-asm");
 
   cmd(R"(StrCpy(DocPut->filename.name,"Highlight.HC");I64 dsz;U8 *dout;CDoc *sd;0;)");
-  for (std::string path : {"Adam/DolDoc/DocGet.asm","Adam/DolDoc/DocNew.cpp"}) {
+  for (std::string path : {"Adam/DolDoc/DocGet.asm","Adam/DolDoc/DocNew.UCPP"}) {
     cmd("sd=DocRead(\"::/"+path+"\");0;");
     const auto original=ReadText(path);
     Check(save_diagnostic("original",true,"sd")==original,("Source changed on read "+path).c_str());

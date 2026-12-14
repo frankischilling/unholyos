@@ -1,0 +1,11 @@
+#pragma once
+
+#include "KernelA.UHPP"
+
+extern "C" void HashSrcFileSetCpp(const CCmpCtrl *cc, CHashSrcSym *sym,
+                                  int64_t line_offset);
+
+void HashDel(CHash *entry);
+extern "C" void HashDelCpp(CHash *entry);
+
+extern "C" void ProgressBarsRstHC();

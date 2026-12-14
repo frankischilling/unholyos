@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../Adam/Gr/Gr.hpp"
+#include "../Adam/Gr/Gr.UHPP"
 
 inline void CCharacterGraphicsTest::RunDocClipboard()
 {

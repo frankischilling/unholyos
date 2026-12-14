@@ -23,7 +23,7 @@ sleeping. In the C++ implementation `JobRunOne` owns the job lock, so
 Like `Kernel/Sched.HC`, `Kernel/Sched.asm` switches tasks without freeing
 their storage in `_YIELD`. During startup CPU 0 still polls the native
 keyboard and mouse driver until the window manager takes over.
-`Kernel/KernelAMultiProc.hpp` holds the processor and dying queue records
+`Kernel/KernelAMultiProc.UHPP` holds the processor and dying queue records
 from `Kernel/KernelA.HH`. `Compiler/RuntimeMultiProc.inc` supplies the
 HolyC declarations from `Kernel/KernelC.HH`.
 

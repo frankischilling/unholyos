@@ -1,7 +1,7 @@
 #include "BootProbe.hpp"
-#include "../Kernel/KernelB.hpp"
-#include "../Kernel/KExts.hpp"
-#include "../Compiler/CompilerA.hpp"
+#include "../Kernel/KernelB.UHPP"
+#include "../Kernel/KExts.UHPP"
+#include "../Compiler/CompilerA.UHPP"
 
 void BootProgramStart(const char *path)
 {

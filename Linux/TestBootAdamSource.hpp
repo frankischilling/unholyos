@@ -1,7 +1,7 @@
 #pragma once
 
-#include "../Adam/ASnd.hpp"
-#include "../Adam/Gr/SpriteMesh.hpp"
+#include "../Adam/ASnd.UHPP"
+#include "../Adam/Gr/SpriteMesh.UHPP"
 
 constexpr std::string_view adam_doc_defines[]{
     "DD_TEMPLEOS_AGE", "DD_TEMPLEOS_LOC", "DD_KERNEL", "DD_KERNEL_END",
@@ -1512,9 +1512,9 @@ private:
                 {"/Doc/Sprite.DD.Z", "/Adam/Gr/SpriteNew.HC,", "Graphics/Sprite;Sprites", &sprite_help},
                 {"/Doc/HeapDbg.DD.Z", "/Adam/Opt/Utils/HeapLog.HC,",
                  "Debugging/Heap;Memory/Debugging", &heap_log_help},
-                {"/Doc/DolDoc.DD.Z", "/Adam/DolDoc/MakeDocHelp.cpp,", "DolDoc", &doldoc_help},
-                {"/Doc/Ctrls.DD.Z", "/Adam/Ctrls/MakeCtrls.cpp,", "Ctrls", &ctrls_help},
-                {"/Doc/God.DD.Z", "/Adam/God/MakeGod.cpp,", "God", &god_help},
+                {"/Doc/DolDoc.DD.Z", "/Adam/DolDoc/MakeDocHelp.UCPP,", "DolDoc", &doldoc_help},
+                {"/Doc/Ctrls.DD.Z", "/Adam/Ctrls/MakeCtrls.UCPP,", "Ctrls", &ctrls_help},
+                {"/Doc/God.DD.Z", "/Adam/God/MakeGod.UCPP,", "God", &god_help},
             };
             const auto *doc=std::find_if(std::begin(docs),std::end(docs),[&](const auto &item) {
               return name.ends_with(item.name);

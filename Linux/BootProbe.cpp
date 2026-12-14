@@ -1,12 +1,12 @@
 #include <initializer_list>
 #include "BootProbe.hpp"
-#include "../Kernel/KernelB.hpp"
-#include "../Kernel/KExts.hpp"
-#include "../Adam/Gr/GrGlbls.hpp"
-#include "../Adam/Gr/GrExt.hpp"
-#include "../Adam/DolDoc/DolDoc.hpp"
-#include "../Adam/Menu.hpp"
-#include "../Compiler/CompilerA.hpp"
+#include "../Kernel/KernelB.UHPP"
+#include "../Kernel/KExts.UHPP"
+#include "../Adam/Gr/GrGlbls.UHPP"
+#include "../Adam/Gr/GrExt.UHPP"
+#include "../Adam/DolDoc/DolDoc.UHPP"
+#include "../Adam/Menu.UHPP"
+#include "../Compiler/CompilerA.UHPP"
 
 [[gnu::noinline]] void BootHexField(const char *label, uint64_t value)
 {

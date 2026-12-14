@@ -1,5 +1,5 @@
-#include "../Compiler/Native/NativeKernelImage.hpp"
-#include "../Kernel/KernelA.hpp"
+#include "../Compiler/Native/NativeKernelImage.UHPP"
+#include "../Kernel/KernelA.UHPP"
 #include "BootMedia.hpp"
 
 #include <algorithm>

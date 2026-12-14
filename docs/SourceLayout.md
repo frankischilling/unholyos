@@ -21,13 +21,13 @@ module. Both paths check the twelve bitmap attachments against the output
 of the source run on stock TempleOS. Stock `Cmp` reports a parse error in
 the array of embedded sprites on line 53.
 
-`Adam/MakeAdam.cpp` compiles Terry A. Davis's original `Adam/AExts.HC`
+`Adam/MakeAdam.UCPP` compiles Terry A. Davis's original `Adam/AExts.HC`
 first, following `Adam/MakeAdam.HC`. Startup calls it through the loaded
 compiler module, leaving room below the relocated DVD loader. The compiler keeps existing typed
 native bindings where available. `Adam/DolDoc/DocNew.asm` adapts
 `DocEntryDel`, `DocEntryCopy` and `DocInsEntry` to the HolyC stack ABI.
 The loaded compiler module exports the adapters and calls the native
-DolDoc routines. `DocNew.cpp::DocInsEntry` holds the document lock,
+DolDoc routines. `DocNew.UCPP::DocInsEntry` holds the document lock,
 removes soft line breaks up to the next hard break, and advances the
 cursor when its soft break is removed. Inserting before the document
 sentinel skips the empty scan. The compiler reads the signatures
@@ -46,10 +46,10 @@ its drawing alias before forwarding the exception. In
 `Adam/Ctrls/CtrlsA.HC::DrawCtrls`, the callback runs before that cleanup.
 
 `Adam/AutoComplete/ACFill.asm` binds `ACDFillin`, `ACDDef`, `ACFillIn`, and
-`ACMan` to the native routines in `Adam/AutoComplete/ACFill.cpp`. The original
+`ACMan` to the native routines in `Adam/AutoComplete/ACFill.UCPP`. The original
 declarations supply the optional popup parent. Dictionary choices start at
 zero and symbol choices start at one, as in `Adam/AutoComplete/ACFill.HC`.
-`Adam/AutoComplete/ACTask.cpp::ACDocRst` now resets the document with
+`Adam/AutoComplete/ACTask.UCPP::ACDocRst` now resets the document with
 `DocRst`, preserves the task's existing right and bottom bounds when setting
 the new origin, and hides the cursor, following `ACTask.HC`. The
 `test-autocomplete-reset` boot test exercises a stale form flag and visible
@@ -61,25 +61,25 @@ UnholyOS extends `Adam/DolDoc/DocRecalc.HC::DocRecalc` for C++, UnholyC++
 and NASM. Files ending in `.UCPP` or `.UHPP` use C++ highlighting plus
 guest types such as `U64`, `I64` and `F64` and constants such as `TRUE`.
 Extension matching ignores case.
-`DocSource.hpp` selects the mode by the last extension. `DocHighlight.cpp`
+`DocSource.UHPP` selects the mode by the last extension. `DocHighlight.UCPP`
 uses the existing cell palette and carries comment and quote state between
 entries. In these source modes the comment depth byte holds the opening quote
 while a string is active. HolyC keeps the original `DocHighlight` interface
-and nested comments. `DocFile.cpp::DocRead` treats dollars as text, omits
+and nested comments. `DocFile.UCPP::DocRead` treats dollars as text, omits
 cursor markers and chooses LF or CRLF from the first newline. Saving a file
 with mixed line endings normalizes them to that choice.
 
 `Adam/DolDoc/DocBin.asm` and `Adam/DolDoc/DocPutS.asm` supply the stack adapters
 for `DocBinDel`, `DocDump`, `DocD`, `DocDm` and `DocPutLine`. The binary delete
-operation releases the resource when the last user drops it. `DocHex.cpp`
+operation releases the resource when the last user drops it. `DocHex.UCPP`
 implements the hex paths from `DocRecalc.HC` and `DocChar.HC`. It clips each
 row once using the window and screen bounds from
 `Adam/Gr/GrTextBase.HC::_TEXT_CHAR`. Spaces between hex pairs leave the
 underlying cells intact. The cursor search checks the closest full row and
 the last row. `DocChar.HC::EdCharIns` subtracts ASCII `0` from the key as a
 signed value, so typing `/` over a low nibble writes `0xFF` and advances the
-cursor. Edits outside the backing range are ignored. `DocHex.cpp` and
-`DocPutSExtras.cpp` run in the loaded compiler module to keep the kernel below
+cursor. Edits outside the backing range are ignored. `DocHex.UCPP` and
+`DocPutSExtras.UCPP` run in the loaded compiler module to keep the kernel below
 the relocated DVD loader.
 
 The distribution includes Terry A. Davis's original `Demo/Graphics/SpriteRaw.HC`
@@ -128,37 +128,37 @@ derived-value and hit-test callbacks unwind through their HolyC caller.
 
 ## File mapping
 
-Preserve the spelling and case of the reference directories and basenames. Use `.cpp` for C++ implementations, `.hpp` for declarations, and `.asm` for extracted assembly. A mixed HolyC source file can map to both a C++ file and an assembly file when it contains both kinds of implementation.
+Preserve the spelling and case of the reference directories and basenames. Use `.UCPP` for UnholyC++ implementations, `.UHPP` for declarations, and `.asm` for extracted assembly. A mixed HolyC source file can map to both an UnholyC++ file and an assembly file when it contains both kinds of implementation.
 
 | TempleOS source | UnholyOS location | Responsibility |
 | --- | --- | --- |
-| `Kernel/KernelA.HH` | `Kernel/KernelA.hpp`, `Kernel/KernelA.inc` | Runtime records and constants, with assembly declarations where needed |
+| `Kernel/KernelA.HH` | `Kernel/KernelA.UHPP`, `Kernel/KernelA.inc` | Runtime records and constants, with assembly declarations where needed |
 | `Kernel/KStart16.HC`, `KStart32.HC`, `KStart64.HC` | Corresponding `.asm` files under `Kernel/` | Firmware entry and CPU mode transitions |
-| `Kernel/Mem/PageTables.HC` | `Kernel/Mem/PageTables.asm`, `PageTables.cpp` | Early page tables and memory mapping |
-| `Kernel/KMain.HC` | `Kernel/KMain.cpp` | Kernel initialization and startup |
-| `StartOS.HC` | `StartOS.cpp` | Native Adam and desktop startup after the compiler loads |
-| `Kernel/KLoad.HC` | `Kernel/KLoad.cpp`, `KLoadRecords.hpp`, `KLoadExports.cpp`, `KLoad.asm` | TOSB loading, patch records, module registration, kernel exports, and the public HolyC `Load` adapter |
-| `Kernel/KDefine.HC` | `Kernel/KDefine.cpp` | String and list definitions, lookup, formatting, undefined-name exceptions, and packed color conversion as implemented |
-| Compiler imports in `Kernel/Kernel.PRJ`, guarded-import guidance in `Kernel/KExts.HC` | `Kernel/KExts.hpp`, `KExts.cpp`, `KExts.asm` | Typed native reverse imports and guards for the separately loaded compiler |
-| `Kernel/BlkDev/*.HC` | Corresponding `.cpp` files under `Kernel/BlkDev/` | Block devices, paths, files, and filesystems as implemented |
-| `Compiler/*.HC` | Corresponding `.cpp` and `.asm` files under `Compiler/` | HolyC scanning, parsing, code generation, execution, and explicit C++ ABI adapters as implemented |
-| `Adam/DolDoc/*.HC` | Corresponding `.cpp` files under `Adam/DolDoc/` | Native document records and operations as implemented |
-| `Adam/ADefine.HC` | `Adam/ADefine.cpp` | Startup document name definition |
+| `Kernel/Mem/PageTables.HC` | `Kernel/Mem/PageTables.asm`, `PageTables.UCPP` | Early page tables and memory mapping |
+| `Kernel/KMain.HC` | `Kernel/KMain.UCPP` | Kernel initialization and startup |
+| `StartOS.HC` | `StartOS.UCPP` | Native Adam and desktop startup after the compiler loads |
+| `Kernel/KLoad.HC` | `Kernel/KLoad.UCPP`, `KLoadRecords.UHPP`, `KLoadExports.UCPP`, `KLoad.asm` | TOSB loading, patch records, module registration, kernel exports, and the public HolyC `Load` adapter |
+| `Kernel/KDefine.HC` | `Kernel/KDefine.UCPP` | String and list definitions, lookup, formatting, undefined-name exceptions, and packed color conversion as implemented |
+| Compiler imports in `Kernel/Kernel.PRJ`, guarded-import guidance in `Kernel/KExts.HC` | `Kernel/KExts.UHPP`, `KExts.UCPP`, `KExts.asm` | Typed native reverse imports and guards for the separately loaded compiler |
+| `Kernel/BlkDev/*.HC` | Corresponding `.UCPP` files under `Kernel/BlkDev/` | Block devices, paths, files, and filesystems as implemented |
+| `Compiler/*.HC` | Corresponding `.UCPP` and `.asm` files under `Compiler/` | HolyC scanning, parsing, code generation, execution, and explicit C++ ABI adapters as implemented |
+| `Adam/DolDoc/*.HC` | Corresponding `.UCPP` files under `Adam/DolDoc/` | Native document records and operations as implemented |
+| `Adam/ADefine.HC` | `Adam/ADefine.UCPP` | Startup document name definition |
 | `Adam/Opt/Boot/BootDVD.HC` | `Adam/Opt/Boot/BootDVD.asm` | DVD boot loader |
-| `Adam/Opt/Boot/BootRAM.HC` | `Adam/Opt/Boot/BootRAM.cpp`, `BootRAM.asm` | High-memory copy and HolyC software reboot command |
+| `Adam/Opt/Boot/BootRAM.HC` | `Adam/Opt/Boot/BootRAM.UCPP`, `BootRAM.asm` | High-memory copy and HolyC software reboot command |
 | `Adam/Opt/Boot/BootMHD.HC`, `BootMHD2.HC`, `BootHD.HC` | Corresponding `.asm` files under `Adam/Opt/Boot/` | BIOS master boot record, partition menu, and volume boot record. See [hard-drive boot](HDBoot.md) for the handoff and remaining installer work. |
-| `Adam/Opt/Boot/BootHDIns.HC` | `Adam/Opt/Boot/BootHDIns.cpp`, `BootHDIns.asm`, `BootHDInsCmd.cpp`, `BootHDInsCmd.asm` | Builds the original HolyC projects and installs a partition boot record |
-| `Adam/Opt/Boot/BootDVDIns.HC` | `Adam/Opt/Boot/BootDVDIns.cpp`, `BootDVDIns.asm` | Shares the installer build sequence and stages the DVD kernel |
-| `Adam/Opt/Boot/MakeBoot.HC` | `Adam/Opt/Boot/MakeBoot.cpp`, `MakeBoot.mk` | Loads HolyC boot path definitions and groups the native installer sources |
-| `Adam/Opt/Utils/MakeUtils.HC` | `Adam/Opt/Utils/MakeUtils.cpp`, `MakeUtils.mk` | Groups the native utilities and binds HeapLog and MemRep from the original source files |
-| `Adam/Opt/Utils/TOS.HC` | `Adam/Opt/Utils/TOS.cpp`, `TOS.asm` | Post-install registration, supplemental media, account setup, and deferred boot |
-| `Adam/Opt/Boot/BootMHDIns.HC` | `Adam/Opt/Boot/BootMHDIns.cpp`, `BootMHDIns.asm` | Guest installation, backup, restoration, and clearing of the master boot record |
-| `Adam/Opt/Boot/DskISORedSea.HC` | `Adam/Opt/Boot/DskISORedSea.cpp`, `DskISORedSea.asm` | RedSea ISO construction and the guest's stage-one image |
-| `Adam/Opt/Boot/DskISO9660.HC` | `Adam/Opt/Boot/DskISO9660.cpp`, `DskISO9660.asm` | Ordinary ISO construction and the HolyC stack adapter |
+| `Adam/Opt/Boot/BootHDIns.HC` | `Adam/Opt/Boot/BootHDIns.UCPP`, `BootHDIns.asm`, `BootHDInsCmd.UCPP`, `BootHDInsCmd.asm` | Builds the original HolyC projects and installs a partition boot record |
+| `Adam/Opt/Boot/BootDVDIns.HC` | `Adam/Opt/Boot/BootDVDIns.UCPP`, `BootDVDIns.asm` | Shares the installer build sequence and stages the DVD kernel |
+| `Adam/Opt/Boot/MakeBoot.HC` | `Adam/Opt/Boot/MakeBoot.UCPP`, `MakeBoot.mk` | Loads HolyC boot path definitions and groups the native installer sources |
+| `Adam/Opt/Utils/MakeUtils.HC` | `Adam/Opt/Utils/MakeUtils.UCPP`, `MakeUtils.mk` | Groups the native utilities and binds HeapLog and MemRep from the original source files |
+| `Adam/Opt/Utils/TOS.HC` | `Adam/Opt/Utils/TOS.UCPP`, `TOS.asm` | Post-install registration, supplemental media, account setup, and deferred boot |
+| `Adam/Opt/Boot/BootMHDIns.HC` | `Adam/Opt/Boot/BootMHDIns.UCPP`, `BootMHDIns.asm` | Guest installation, backup, restoration, and clearing of the master boot record |
+| `Adam/Opt/Boot/DskISORedSea.HC` | `Adam/Opt/Boot/DskISORedSea.UCPP`, `DskISORedSea.asm` | RedSea ISO construction and the guest's stage-one image |
+| `Adam/Opt/Boot/DskISO9660.HC` | `Adam/Opt/Boot/DskISO9660.UCPP`, `DskISO9660.asm` | Ordinary ISO construction and the HolyC stack adapter |
 
 Use `Kernel`, including its capital K, in the filesystem, include paths, and build definitions. An existing Windows checkout can retain an older lowercase directory name even when Git tracks the correct case. Check actual directory names when preparing a Linux build.
 
-`Linux/` holds C++ host support and verification programs. `Linux/BootProbe.cpp` runs inside the guest and contains the boot reports and fixture checks consumed by the host's `TestBoot.cpp`. Module loading and import checks live in `Linux/BootModuleProbe.cpp`. Kernel configuration checks live in `Linux/BootKernelCfgProbe.cpp`. Speaker and recording checks live in `Linux/BootSoundProbe.cpp`. These files share declarations in `Linux/BootProbe.hpp` and build with the freestanding guest flags through `GUEST_TEST_SRC`. `Linux/Fixtures/` holds HolyC source and binary inputs. `Kernel/SerialDev/Serial.cpp` and `SerialBoot.asm` provide serial diagnostics without a matching reference file. `Adam/DolDoc/DolDoc.hpp` and `Kernel/Compress.hpp` are additional C++ declarations. These additions support the translation and its tests; they do not represent completed TempleOS subsystems.
+`Linux/` holds C++ host support and verification programs. `Linux/BootProbe.cpp` runs inside the guest and contains the boot reports and fixture checks consumed by the host's `TestBoot.cpp`. Module loading and import checks live in `Linux/BootModuleProbe.cpp`. Kernel configuration checks live in `Linux/BootKernelCfgProbe.cpp`. Speaker and recording checks live in `Linux/BootSoundProbe.cpp`. These files share declarations in `Linux/BootProbe.hpp` and build with the freestanding guest flags through `GUEST_TEST_SRC`. `Linux/Fixtures/` holds HolyC source and binary inputs. `Kernel/SerialDev/Serial.UCPP` and `SerialBoot.asm` provide serial diagnostics without a matching reference file. `Adam/DolDoc/DolDoc.UHPP` and `Kernel/Compress.UHPP` are additional C++ declarations. These additions support the translation and its tests; they do not represent completed TempleOS subsystems.
 
 `Compiler/Compiler.bindings` is an explicit ELF-to-guest symbol manifest
 for the host build. The Makefile builds the compiler's 17 C++ and four
@@ -191,10 +191,10 @@ relocated DVD loader in low memory.
 See [ECMA-119](https://ecma-international.org/wp-content/uploads/ECMA-119_5th_edition_december_2024.pdf)
 and [guest DVD authoring](ISO9660.md) for the format and runtime checks.
 
-`Kernel/BlkDev/FileSysISO.cpp` reads single-extent Joliet files and
+`Kernel/BlkDev/FileSysISO.UCPP` reads single-extent Joliet files and
 walks directories one sector at a time. It follows
 `FileSysISO.HC::ISO1FromName` by exposing the single-byte identifier and
-discarding its version suffix. `DskCDDVD.cpp::ISOInit` stores the Joliet
+discarding its version suffix. `DskCDDVD.UCPP::ISOInit` stores the Joliet
 descriptor's sector in the existing `CDrv.file_system_info_sect` field.
 The field lets the file API distinguish Joliet from the raw optical path
 for other supplementary descriptors.
@@ -209,7 +209,7 @@ sector address of the stage-two file.
 The test boots `build/unholyos-test.iso` with QEMU using `-machine pc
 -cpu qemu64 -smp 1 -m 512 -boot d` and expects `DVD installer 1F DONE`.
 
-`Kernel/BlkDev/DskCFile.cpp` allows `FOpen("wc+")` on the backing file
+`Kernel/BlkDev/DskCFile.UCPP` allows `FOpen("wc+")` on the backing file
 of a writable mounted image. `RedSeaISO9660Stage1` uses that handle to
 patch the boot area before unmounting. Writes through the handle are
 limited to blocks before the mounted volume so its filesystem metadata
@@ -221,14 +221,14 @@ The `PRS1B_CLASS` case in `Compiler/PrsVar.HC` assigns consecutive member offset
 
 ## Ahead-of-time HolyC
 
-`CmpJoin` and `Cmp` in `Compiler/CMain.cpp` follow the reference's
+`CmpJoin` and `Cmp` in `Compiler/CMain.UCPP` follow the reference's
 isolated compilation and TOSB patch-table stages. The current compiler
 uses RIP-relative references within the module. It emits
 `IET_REL32_EXPORT` for public definitions, `IET_IMM_I64` for typed
 runtime calls, and `IET_MAIN` for top-level statements. The existing
-loader consumes those records. `MapFileWrite` in `Compiler/CHash.cpp`
-stores DolDoc source links and binary `CDbgInfo` tables. `PrsLib.cpp`
-records lexer lines on intermediate code. `BackC.cpp` records addresses
+loader consumes those records. `MapFileWrite` in `Compiler/CHash.UCPP`
+stores DolDoc source links and binary `CDbgInfo` tables. `PrsLib.UCPP`
+records lexer lines on intermediate code. `BackC.UCPP` records addresses
 for the emitted statement nodes in the final pass. It stores code-heap
 addresses for JIT functions and payload offsets for AOT functions. The
 table starts at the function entry and ends with the code-size sentinel
@@ -242,18 +242,18 @@ for entry before parsing the body. For AOT code, `PrsFun` takes the
 exit line after lookahead. A following `#include` can make this the
 parent file's line, outside the function's range. JIT code still uses
 the position after the brace because it delays lookahead until after
-compilation. `EmitFunction` in `Compiler/BackC.cpp` associates the prologue
+compilation. `EmitFunction` in `Compiler/BackC.UCPP` associates the prologue
 with the saved line. This lets a split signature and its opening brace
 share an address. As in `Adam/AHash.HC::MapFileLoad`, a zero offset
 stays zero when a module loads. `FrameLineProbe.HC` checks both the
 first function at offset zero and a later function with a split header.
 
-`Compiler/PrsStmt.cpp` follows `PrsFunJoin` and `PrsGlblVarLst` for
+`Compiler/PrsStmt.UCPP` follows `PrsFunJoin` and `PrsGlblVarLst` for
 typed declarations. The expression parser and back end retain the
 declared types at call and data access sites. The AOT writer uses
 `IET_IMM_I64` for `import` and `_import` fixups. A forward JIT call
 reads the function address from its declaration, and the later
-definition updates that slot. `Compiler/CExcept.cpp` and its assembly
+definition updates that slot. `Compiler/CExcept.UCPP` and its assembly
 adapter implement the reference's `UndefinedExtern` path.
 
 For an unresolved source `extern` in the current hash table,
@@ -285,7 +285,7 @@ emits `IET_DATA_HEAP` for referenced globals, and the existing loader
 allocates storage and patches each reference. Unreferenced declarations
 produce no record.
 
-`Compiler/PrsVar.cpp::PrsVarInit` follows `Compiler/PrsVar.HC` for scalar
+`Compiler/PrsVar.UCPP::PrsVarInit` follows `Compiler/PrsVar.HC` for scalar
 initializers of global and static storage. Fixed-size arrays read the
 declared number of elements and accept each initializer brace independently.
 Source execution evaluates the
@@ -307,13 +307,13 @@ on the pinned TempleOS DVD with `TestBoot --aot-heap-static-init-reference`.
 
 ## Public HolyC module loading
 
-`Kernel/KLoad.cpp::LoadCpp` follows `Kernel/KLoad.HC::Load`, sharing the
+`Kernel/KLoad.UCPP::LoadCpp` follows `Kernel/KLoad.HC::Load`, sharing the
 native image-loading core with the existing C++ boot callers.
 `Kernel/KLoad.asm::LoadHC` adapts its three HolyC stack arguments and
 24-byte cleanup. The exported `Load` returns the binary header address.
 The compiler declaration preserves `Kernel/KernelC.HH`'s `U8 *` return,
 default flags, and `CBinFile *` destination default of `INVALID_PTR`.
-`Compiler/KernelRecords.cpp` installs the 32-byte packed `CBinFile` class,
+`Compiler/KernelRecords.UCPP` installs the 32-byte packed `CBinFile` class,
 including signed `I64` origin and size fields, and the loader constants.
 Native size and offset assertions cover every header member.
 
@@ -329,7 +329,7 @@ describes the contract and [Boot.md](Boot.md#public-holyc-load) records the
 matching GCC, Clang, and pinned-guest results. Invalid destination handling
 and allocation-failure parity remain unverified.
 
-`Kernel/KLoad.cpp::LoadPass2Cpp` scans the serialized patch table in the
+`Kernel/KLoad.UCPP::LoadPass2Cpp` scans the serialized patch table in the
 order of `Kernel/KLoad.HC::LoadPass2`. Its raw HolyC export uses a
 three-argument adapter in `Kernel/KLoad.asm`, with no additional built-in
 compiler declaration. The existing C++ descriptor overload calls the
@@ -369,7 +369,7 @@ graphics group, calls that widen the result and calls with more than six
 arguments keep their inline epilogues. Variadic wrappers still leave
 argument cleanup to the caller.
 
-`Kernel/KLoad.cpp` publishes 45 explicit native function addresses
+`Kernel/KLoad.UCPP` publishes 45 explicit native function addresses
 under `__unholyos_sysv.`. Their suffixes follow the source entry
 names, such as `HashFind` and `StrCmpCpp`; a binding manifest still
 names the exact ELF symbol. These System V entries coexist with the
@@ -379,7 +379,7 @@ public HolyC adapters. The loader also exposes `winmgr` and
 maps `sys_var_init_flag` and `sys_var_init_val` to
 `SYS_VAR_INIT_FLAG` and `SYS_VAR_INIT_VAL`.
 
-`Compiler/KernelRecords.cpp` registers the byte configuration globals
+`Compiler/KernelRecords.UCPP` registers the byte configuration globals
 declared in `KernelB.HH` over the matching exports from `KStart32.HC`.
 The HolyC names for heap debugging, heap and page initialization, local
 initialization, and staff mode refer to the live kernel bytes. AOT code
@@ -404,10 +404,10 @@ probe checks both exported addresses against the running image and its
 serialized patch table. The host packer keeps the boundary export relative
 so HolyC AOT modules can reference it. `Demo/AcctExample/TOS/TOSCfg.HC`
 uses the end label to choose space for the debug distribution image.
-`Compiler/AsmInit.cpp` also supplies `Kernel/KernelA.HH`'s
+`Compiler/AsmInit.UCPP` also supplies `Kernel/KernelA.HH`'s
 `STD_DISTRO_DVD_CFG` for `Demo/AcctExample/TOS/TOSDistro.HC`.
 
-`Kernel/KLoad.cpp::LoadKernel` registers the boot module and reads its
+`Kernel/KLoad.UCPP::LoadKernel` registers the boot module and reads its
 TOSB export records, following `Kernel/KLoad.HC::LoadKernel`. The kernel
 linker keeps the export descriptions in an ELF section. `Linux/Bootstrap/MakeBIN.cpp`
 uses them to write the flat boot image, its patch table, and the final
@@ -426,21 +426,21 @@ by the module rather than `LoadKernel`. `CInitHC` in
 `Compiler/CMain.asm` is the sole `IET_MAIN` target.
 
 The reference has calls in both directions across this module boundary.
-`ExeCmdLine` remains in `Kernel/KTask.cpp`, matching
+`ExeCmdLine` remains in `Kernel/KTask.UCPP`, matching
 `Kernel/KTask.HC`, while it calls the compiler's `LexStmt2Bin`.
 `Compiler/CMain.HC` calls the kernel's `ExeCmdLine`.
 `HashDel` in `Kernel/KHashB.HC` explicitly imports
 `ClassMemberLstDel` from the compiler. Those responsibilities remain
-in their original subsystems. `Kernel/KExts.hpp` declares the
+in their original subsystems. `Kernel/KExts.UHPP` declares the
 16-field native dispatch record using the actual function-pointer
 types and checks its 128-byte layout. `KExts.asm` uses only `R11` to
 check the table and target before tail-jumping. An unbound call raises
 `UndefExt`; a bound call preserves arguments and the stack.
 
-`LoadCompilerImports` in `Kernel/KLoad.cpp` accepts only unique,
+`LoadCompilerImports` in `Kernel/KLoad.UCPP` accepts only unique,
 module-owned relative exports within the payload. It validates the
 full aligned status word and its initial zero value, along with all
-16 targets, before `KExts.cpp` allocates the table in Adam's heap and
+16 targets, before `KExts.UCPP` allocates the table in Adam's heap and
 publishes it once under `CMemLock`. The table uses Adam's heap. An
 unresolved or already-started module is rejected.
 The private `ExePutS` and `ExeFile` exports use the actual native
@@ -449,7 +449,7 @@ offsets 0, 8, and 16. The assembly dispatch preserves the hidden
 return-storage argument. Their public HolyC adapters retain the
 reference's integer return convention.
 
-The HolyC `ExeCmdLine` export in `Kernel/KTask.cpp` follows
+The HolyC `ExeCmdLine` export in `Kernel/KTask.UCPP` follows
 `Kernel/KTask.HC`. It calls the loaded compiler's HolyC
 `LexStmt2Bin` from the task's symbol table and passes
 `CMPF_PRS_SEMICOLON`, the default in `Compiler/CompilerB.HH`.
@@ -461,11 +461,11 @@ Both entries share the answer and prompt reset code in the low-memory
 kernel.
 
 `Compiler/PrsStmt.HC` marks AOT function definitions and globals in
-the module payload for export. `Compiler/PrsStmt.cpp` emits those
+the module payload for export. `Compiler/PrsStmt.UCPP` emits those
 names with or without a `public` qualifier. AOT globals on the data
 heap keep their allocation and reference records.
 
-`PrsStmt.cpp::PrsGlobal` publishes the symbol before the initializer is
+`PrsStmt.UCPP::PrsGlobal` publishes the symbol before the initializer is
 parsed and evaluated, following `PrsStmt.HC::PrsGlblVarLst`. JIT globals
 use the code heap by default. `OPTf_GLBLS_ON_DATA_HEAP` places their data
 on the data heap. If a JIT initializer or statement terminator fails,
@@ -480,7 +480,7 @@ and reserves the declared number of bytes before parsing the initializer.
 `PrsGlobal` uses that order, including the shared module offset when an
 empty global is followed by another declaration with the same alignment.
 
-`Compiler/PrsStmt.cpp::PrsLocal` follows the static-local branch of Terry
+`Compiler/PrsStmt.UCPP::PrsLocal` follows the static-local branch of Terry
 A. Davis's `Compiler/PrsVar.HC::PrsVarLst`. It rounds storage up to eight
 bytes and keeps the member's logical size. JIT statics reserve code-heap
 storage and fill the rounded extent when `sys_var_init_flag` is set.
@@ -491,12 +491,12 @@ An empty static takes the current module offset and consumes no bytes.
 or runtime code for the initializer. `PrsScalarInit` records literal
 pointer patches using the reserved slot's module offset. `AOTFill` copies
 the initialized bytes into that slot.
-`PrsVar.cpp` appends string literals and load-time initializer code at
+`PrsVar.UCPP` appends string literals and load-time initializer code at
 their emitted length, matching the byte writes in `PrsVar.HC::PrsVarInit`.
 
 `CMain.HC::CmpJoin` starts the module alignment field at zero. UnholyOS
 uses the same default and carries explicit assembler alignment into
-`CMain.cpp::AOTBinMake`. It writes absolute relocation sites newest first
+`CMain.UCPP::AOTBinMake`. It writes absolute relocation sites newest first
 and emits exports in
 ascending hash bucket order and newest first inside each bucket, following
 `AsmResolve.HC::AOTGlblsResolve`. Module entry points retain their
@@ -504,13 +504,13 @@ execution order and follow the exports in the patch table.
 
 Module-level assembler `IMPORT` declarations enter the compiler hash
 table and remain visible to later assembly blocks, as in `Asm.HC::PrsAsmBlk`.
-`AsmResolve.cpp` records the sites per declaration. `CMain.cpp` writes
+`AsmResolve.UCPP` records the sites per declaration. `CMain.UCPP` writes
 those groups in hash order and supplies the import name only on the first
 record. Redeclaring an import creates a separate group. This follows
 `AsmResolve.HC::AOTGlblsResolve` and uses the loader's existing continuation
 records.
 For an imported symbol in a `DU8`, `DU16`, `DU32`, or `DU64` field,
-`AsmResolve.cpp` writes the constant part at the field's width and emits
+`AsmResolve.UCPP` writes the constant part at the field's width and emits
 the corresponding immediate relocation. `KLoad.HC::LoadOneImport`
 replaces the complete field when the symbol resolves, including any
 constant offset present in the original payload.
@@ -527,7 +527,7 @@ RBX. The compiler collects those sites from newest to oldest on the
 declaration and writes them with the assembler groups in hash order.
 `PrsStmt.HC::PrsStmt` reads past a function's closing brace before
 `PrsFun` emits code. A following `#exe` can therefore change the
-options for that function. `PrsStmt.cpp::PrsFun` uses the same lookahead
+options for that function. `PrsStmt.UCPP::PrsFun` uses the same lookahead
 in AOT mode.
 
 For a HolyC global declared with `import` or `_import`,
@@ -545,12 +545,12 @@ patches it. `OPTf_USE_IMM64` emits an immediate address and calls through RBX.
 `Kernel/KUtils.asm` publishes `_CALL_IND`, `_CALLEXTSTR`, and
 `_CALLEXTNUM` from `Kernel/KUtils.HC`. The named call searches the current
 task's dictionary for a HolyC function or a system export. The numbered
-call reads the table that `Kernel/KMain.cpp` allocates and publishes as
+call reads the table that `Kernel/KMain.UCPP` allocates and publishes as
 `SYS_EXTERN_TABLE`. The assembly copies the arguments into the callee's
 stack frame. The callee removes the copy and the original caller removes
 the variadic frame.
 
-`Compiler/RuntimeHeaders.cpp` installs the public `Call`, `CallExtStr`,
+`Compiler/RuntimeHeaders.UCPP` installs the public `Call`, `CallExtStr`,
 `CallInd`, and `CallExtNum` declarations from `Kernel/KernelB.HH`. A
 compiled module imports their assembly names. The `ext` global has type
 `I64 (**)(...)` and imports `SYS_EXTERN_TABLE`. The compiler uses the
@@ -579,7 +579,7 @@ threshold, fixed-argument forwarding, caller cleanup, interrupt flags,
 exceptions, heap use, and restoration after callback edits to the stack
 record, from source and from a guest-compiled module.
 
-`Adam/Win.cpp` installs the HolyC entries for `WinToTop` and `WinFocus`
+`Adam/Win.UCPP` installs the HolyC entries for `WinToTop` and `WinFocus`
 in slots zero and one, following `Adam/Win.HC`. The scheduler and `G2`
 read those slots before calling through the C++ to HolyC stack adapter.
 When a task has an attached debugger, `Fault2` calls `ext[EXT_DBG_RESUME]`
@@ -653,13 +653,13 @@ an eight-byte field so HolyC can read it as a pointer.
 The `SYS_CTRL_ALT_FLAGS` export shares the keyboard and scheduler's
 64-bit flags word. The two `SYS_MP_CNT_*` startup fields share the
 processor admission count and lock in `Kernel/MultiProc.asm` and
-`Kernel/MultiProc.cpp`. The bootstrap core leaves the lock set after
+`Kernel/MultiProc.UCPP`. The bootstrap core leaves the lock set after
 admission closes. Late processors park in the existing halt loop.
 `Kernel/KUtils.asm` supplies the register exchanges, `_CPUID`, and
 `_SET_MSR` from `Kernel/KUtils.HC`. The CPUID result record contains four
 eight-byte register slots in RAX, RBX, RCX, RDX order.
 
-After PS/2 setup, `Kernel/KMain.cpp` loads `/Compiler/Compiler.BIN`
+After PS/2 setup, `Kernel/KMain.UCPP` loads `/Compiler/Compiler.BIN`
 from the selected boot drive with `LDF_JUST_LOAD | LDF_SILENT`, binds
 the reverse imports, and invokes `LoadPass2`. The Adam task, its heaps,
 and all ten kernel system definition lists already exist. Adam's palette
@@ -683,14 +683,14 @@ scaffolding, not native C++ support in TempleOS.
 
 ## Compiler initialization lists
 
-`Compiler/CInit.cpp` retains `Compiler/CInit.HC::CmpLoadDefines` in its
+`Compiler/CInit.UCPP` retains `Compiler/CInit.HC::CmpLoadDefines` in its
 reference subsystem and preserves all 14 list names, entries, and call
 order. `CInitCpp` invokes it before `AsmHashLoad`, following the first
 step of pinned `Compiler/CMain.HC::CInit`. The function's boolean failure
 return is a native adaptation for the existing initialization status.
 
 An explicit private native binding calls the three-argument
-`Kernel/KDefine.cpp::DefineLstLoadCpp`. Its records, names, copied data,
+`Kernel/KDefine.UCPP::DefineLstLoadCpp`. Its records, names, copied data,
 indices, and source links belong to Adam's data heap, while the indexed
 strings remain in the resident compiler module. A null caller frame
 records `AD:0x0`, consistent with other native boot definitions and
@@ -698,7 +698,7 @@ different from the reference's caller-address metadata. Registration
 failure leaves completed lists in place; a later opcode failure retains
 all 14. [Host modules](HostModules.md#compiler-definition-lists) records
 the list counts, ownership, initialization order, and remaining steps.
-`Compiler/RuntimeHeaders.cpp` supplies the missing typed `DefineMatch`
+`Compiler/RuntimeHeaders.UCPP` supplies the missing typed `DefineMatch`
 declaration from `Kernel/KernelC.HH`; its existing public adapter and
 runtime implementation retain their three-argument ABI.
 The common source and native failure-phase evidence are recorded in
@@ -706,12 +706,12 @@ The common source and native failure-phase evidence are recorded in
 
 ## Compiler primitive types
 
-`Compiler/CInit.cpp::internal_types_table` preserves the 17 entries at
+`Compiler/CInit.UCPP::internal_types_table` preserves the 17 entries at
 the start of pinned `Compiler/CInit.HC`, including `I0i` and `I0` with
-raw type 2. `Compiler/CompilerA.hpp` declares the 10-byte
+raw type 2. `Compiler/CompilerA.UHPP` declares the 10-byte
 `CInternalType` record and checks its field offsets. The compiler
 module exports the actual writable 170-byte array under its reference
-name. `Compiler/AsmInit.cpp::CmpFillHash` reads that array directly;
+name. `Compiler/AsmInit.UCPP::CmpFillHash` reads that array directly;
 its former private primitive list has been removed.
 
 C++ string initialization zeroes the unused bytes of each `name[8]`.
@@ -730,25 +730,25 @@ Their base records retain raw type `RT_PTR`, as in `PrsClassNew`; a
 the complete forwarding chain, matching `OptLib.HC::OptClassFwd`.
 Each primitive uses `PrsClassNew`'s existing allocation for one base
 record and four pointer records. `PrsClass` accepts both zero-width
-raw types, and the explicit cast path in `PrsExp.cpp` accepts them as
+raw types, and the explicit cast path in `PrsExp.UCPP` accepts them as
 source or destination types. It still rejects unsupported aggregate
 casts. The declaration paths follow `Compiler/PrsStmt.HC::PrsClass`
 and `Compiler/PrsVar.HC::PrsVarLst` for complete classes and declarations
 with zero storage width. They distinguish them from incomplete
 external classes, preserve their member offsets, and allow address
 expressions without allocating extra space in the stack frame or AOT
-image. `BackC.cpp::CCodeOut::Convert`
+image. `BackC.UCPP::CCodeOut::Convert`
 leaves floating-point results unconverted when either side is `I0` or
 `U0`.
 
 Zero-width pointer increments and decrements compile with a zero stride.
 `BackB.HC::ICPreIncDec` and `ICPostIncDec` use the pointee size, and
-`BackA.HC::ICAddSubEctImm` omits the zero update. `PrsExp.cpp::IncDec`
+`BackA.HC::ICAddSubEctImm` omits the zero update. `PrsExp.UCPP::IncDec`
 and the increment/decrement emitter preserve the pointer value without
 writing it back. `ZeroWidthDeclProbe.HC` exercises prefix and postfix
 updates on local pointers, empty classes, indirect lvalues, and AOT code.
 
-`PrsExp.cpp::Cast` follows `Compiler/PrsExp.HC::PrsUnaryModifier` for
+`PrsExp.UCPP::Cast` follows `Compiler/PrsExp.HC::PrsUnaryModifier` for
 postfix array casts. It reads the dimensions through `PrsArrayDims` and
 keeps them with the intermediate code until code generation finishes.
 An unparenthesized lvalue supplies its storage address. A parenthesized
@@ -757,7 +757,7 @@ dimension-based indexing and writes through the view. `ArrayCastProbe.HC`
 checks both address forms in source execution and in code compiled by
 `Cmp` and loaded by `Load` on UnholyOS and the pinned TempleOS DVD.
 
-`Compiler/AsmInit.cpp::CmpFillHash` supplies the signed and unsigned
+`Compiler/AsmInit.UCPP::CmpFillHash` supplies the signed and unsigned
 integer limits from `Kernel/KernelA.HH` as defines for both source
 execution and `Cmp`. The minimum signed values retain the reference's
 parenthesized negative expressions. The probe includes `KernelA.HH` when
@@ -768,12 +768,12 @@ stores their addresses in `cmp.internal_types`. The native compiler
 still initializes separate child hash tables on first use. The table
 migration restores the listed fields and registration inputs; shared
 compiler ownership, `CmpFillTables` and `cmp.ic_nop` remain unfinished.
-`Compiler/CInit.cpp` registers `CCmpGlbls.compiled_lines` at its original
+`Compiler/CInit.UCPP` registers `CCmpGlbls.compiled_lines` at its original
 offset. The preceding fields remain reserved for the reference's compiler
 tables. As in `Compiler/Lex.HC::LexGetChar`, the lexer counts newlines
 from plain source and DolDoc entries before returning the character.
 
-`Compiler/UAsm.cpp` follows `Compiler/UAsm.HC` to build separate
+`Compiler/UAsm.UCPP` follows `Compiler/UAsm.HC` to build separate
 16/32-bit and 64-bit views of the opcode dictionary, sort them, and
 choose an entry with a binary search. Each table records the search
 interval reached using the first opcode byte alone. At decode time,
@@ -807,7 +807,7 @@ The common source and compiled-module comparison is recorded in
 
 ## Compiler class records
 
-`Compiler/PrsLib.cpp::PrsClassNew` follows the constructor in
+`Compiler/PrsLib.UCPP::PrsClassNew` follows the constructor in
 `Compiler/PrsLib.HC`: five adjacent 128-byte records come from the
 current task's code heap. Each starts with the class hash type, pointer
 raw type, eight-byte size, and its pointer-star count. Only the base
@@ -843,12 +843,12 @@ class and union bodies and final members without a semicolon that
 record identities, source links, layout and member access in JIT code and
 the layout and access in an AOT module.
 
-`Compiler/PrsVar.cpp::PrsType` follows the class and union continuation in
+`Compiler/PrsVar.UCPP::PrsType` follows the class and union continuation in
 `Compiler/PrsVar.HC`. After resolving pointer stars in a global
 declaration, it can parse another
 class body and link its record to the preceding type through
 `fwd_class`. The new class keeps its own member layout and size.
-`Compiler/PrsStmt.cpp::PrsTopLevel` leaves the next statement for the
+`Compiler/PrsStmt.UCPP::PrsTopLevel` leaves the next statement for the
 parser when a completed class body has no following declarator.
 `make test-class-records` checks adjacent classes, a statement after a
 class body, fields and forward links, and both source execution and a
@@ -856,7 +856,7 @@ compiled module.
 
 Scalar classes may have a different size from the type reached through
 `fwd_class`. The declared class still supplies the member offsets,
-`sizeof`, and array indexing stride. `Compiler/PrsVar.cpp::PrsVarInit2`
+`sizeof`, and array indexing stride. `Compiler/PrsVar.UCPP::PrsVarInit2`
 follows `Compiler/OptLib.HC::OptClassFwd` and advances the initializer
 through the forwarded type's packed layout, as in `Compiler/PrsVar.HC`.
 UnholyOS reserves enough temporary storage for that layout and writes the
@@ -865,7 +865,7 @@ narrower scalar classes in source execution and in a loaded module.
 
 ## Compiler function records
 
-`Compiler/PrsLib.cpp::PrsFunNew` follows `Compiler/PrsLib.HC`: five adjacent
+`Compiler/PrsLib.UCPP::PrsFunNew` follows `Compiler/PrsLib.HC`: five adjacent
 168-byte function records come from the current task's code heap. Each
 starts with `HTT_FUN`, pointer raw type, eight-byte size, and its pointer-star
 count. Only the base receives size zero and the tail pointer to its own
@@ -873,8 +873,8 @@ count. Only the base receives size zero and the tail pointer to its own
 function-specific fields. Compile-time assertions cover the complete
 `CHashFun` size and field offsets.
 
-Named functions in `PrsStmt.cpp`, pointer signatures in `PrsVar.cpp`, and
-runtime headers in `RuntimeHeaders.cpp` use this constructor. Their callers still
+Named functions in `PrsStmt.UCPP`, pointer signatures in `PrsVar.UCPP`, and
+runtime headers in `RuntimeHeaders.UCPP` use this constructor. Their callers still
 set the return class, names, flags, arguments, defaults, and executable
 address. `PrsFunPtrNew` returns the selected companion, while existing
 `FunPtrBase` users recover the base with the 168-byte stride and free the
@@ -908,8 +908,8 @@ checks, and outstanding reference fixture are recorded in
 
 ## HolyC assembler
 
-`Compiler/Asm.cpp` follows `PrsAsmBlk` and `PrsAsmInst` in
-`Compiler/Asm.HC`. `Compiler/AsmResolve.cpp` holds `AsmResolve` and
+`Compiler/Asm.UCPP` follows `PrsAsmBlk` and `PrsAsmInst` in
+`Compiler/Asm.HC`. `Compiler/AsmResolve.UCPP` holds `AsmResolve` and
 `AsmUnresolvedAdd`, corresponding to the routines in
 `Compiler/AsmResolve.HC`. The compiler resolves known addresses as it
 emits each block. `AOTGlblsResolve` handles references to later blocks.
@@ -926,15 +926,15 @@ bucket, including forward references across assembly blocks.
 and function line ranges in the two guest-built compiler and kernel
 maps. Machine addresses depend on the emitted code and can differ.
 
-For assembly inside a function, `Compiler/PrsStmt.cpp` records
+For assembly inside a function, `Compiler/PrsStmt.UCPP` records
 `IC_ASM` as in `PrsStmt` in `Compiler/PrsStmt.HC`. The assembler
-retains the references until `Compiler/BackC.cpp` assigns code
+retains the references until `Compiler/BackC.UCPP` assigns code
 offsets, following the `IC_ASM` case in `Compiler/OptPass789A.HC`.
 The statement compiler and assembler share the function's frame offsets.
 Their named labels use a single function-local table, following
 `COCGoToLabelFind` in `Compiler/PrsLib.HC`. The back end assigns offsets
 to HolyC and assembly labels before patching branches in either direction.
-`Compiler/CMain.cpp` emits TOSB exports at assembly label offsets,
+`Compiler/CMain.UCPP` emits TOSB exports at assembly label offsets,
 `IET_REL_I32` and `IET_IMM_I64` for named imports, and
 `IET_ABS_ADDR` for image-base fixups.
 
@@ -942,16 +942,16 @@ The raw `PUT_HEX_U64`, `PUT_HEX_U32`, `PUT_HEX_U16`,
 `PUT_HEX_U8`, `PUT_CHARS`, and `PUT_STR` entry points from
 `Kernel/StrA.HC` live in `Kernel/StrA.asm`. They retain register
 arguments and call the C++ text routines through explicit adapters.
-`StrPrintHex` and `PutHex` live in `Kernel/StrA.cpp`. `PutHex` returns
+`StrPrintHex` and `PutHex` live in `Kernel/StrA.UCPP`. `PutHex` returns
 early for a negative width to keep its 17-byte buffer in bounds.
 `StrPrintHex` sign-extends negative values beyond sixteen digits and
 returns the address after the last digit. A nonpositive width returns
 the destination pointer.
-`MPrintDate` and `MPrintTime` in `Kernel/StrPrint.cpp` use the same
+`MPrintDate` and `MPrintTime` in `Kernel/StrPrint.UCPP` use the same
 local-time conversion as `%D` and `%T`. The `KernelC.HH` signatures for
 those helpers and `EdLiteFileLine` are registered by
-`Compiler/RuntimeHeaders.cpp` and bound through `Kernel/KUtils.asm`.
-`Compiler/AsmInit.cpp` installs the `PUSH_C_REGS` and `POP_C_REGS`
+`Compiler/RuntimeHeaders.UCPP` and bound through `Kernel/KUtils.asm`.
+`Compiler/AsmInit.UCPP` installs the `PUSH_C_REGS` and `POP_C_REGS`
 definitions from `Kernel/KernelA.HH` in the compiler's bootstrap hash.
 The source lexer expands them through the same path as `#define`.
 `AsmHashLoad`, `AsmPrsInsFlags`, and `AsmPrsArgType` in the same
@@ -961,7 +961,7 @@ pinned tree. `AsmPrsArgType` uses the operand list from
 `Compiler/OpCodes.DD`; `AsmHashLoad` reads it through `FileReadCpp` and
 releases the source buffer after parsing. The old assembly embedding
 has been removed.
-`Compiler/Asm.cpp` uses its opcode, alias, and register records for
+`Compiler/Asm.UCPP` uses its opcode, alias, and register records for
 instruction selection and emission. `PrsAsmInst` in `Compiler/Asm.HC`
 selects the short `MOV` forms between `AX` or `EAX` and an absolute
 address. The `MOFFS` encoding uses a two-byte address in `USE16`
@@ -989,10 +989,10 @@ the later Adam subsystems. The controlled diagnostic and return to
 the idle path use the C++ status contract; the reference's startup
 failure after a missing dictionary has not been reproduced.
 
-`ORG` and `PrsBinFile` in `Compiler/Asm.cpp` follow `Compiler/Asm.HC`.
+`ORG` and `PrsBinFile` in `Compiler/Asm.UCPP` follow `Compiler/Asm.HC`.
 `BINFILE` uses `ExtDft` and `FileRead` with the native `.BIN` default.
-`Compiler/CMain.cpp` writes the requested origin into `CBinFile.org`.
-`Kernel/KLoad.cpp` places the module header at that address and uses
+`Compiler/CMain.UCPP` writes the requested origin into `CBinFile.org`.
+`Kernel/KLoad.UCPP` places the module header at that address and uses
 the following bytes as the relocation base. The loader validates the
 patch table and allocates patch records before copying to caller-owned
 storage.
@@ -1016,23 +1016,23 @@ falls in the reference's range of -124 to 123. A target known during
 parsing contributes to the compiler's warning count. A warning
 printed later by `AsmResolve` leaves that count unchanged.
 
-`PrsOffsetOf` in `Compiler/PrsExp.cpp` follows the member path in
+`PrsOffsetOf` in `Compiler/PrsExp.UCPP` follows the member path in
 `Compiler/PrsExp.HC` and sums byte offsets for a path such as
 `CTask.last_fun`. The assembler uses that value in data and instruction
 operands. It shares the same `sizeof` and `offset` parsing with HolyC
 expressions. `Compiler/CMisc.HC` uses a member displacement after an
 `FS:` override. The following bracket is parsed as an assembly address.
 
-`Compiler/AsmLib.cpp` implements `AsmLineLst` from
+`Compiler/AsmLib.UCPP` implements `AsmLineLst` from
 `Compiler/AsmLib.HC`. It keeps offsets into the active source so a
 popped include cannot leave a stale line pointer. `LexPutLine` in
-`Compiler/CExcept.cpp` handles plain source and calls `DocPutLine`
+`Compiler/CExcept.UCPP` handles plain source and calls `DocPutLine`
 for DolDoc. Listing output uses provisional instruction bytes from
 `AsmStoreNum` before symbols are fixed up.
 
-`Compiler/CExcept.cpp::LexWarn` follows `Compiler/CExcept.HC` for the
-current lexer location and the function's source link. `Compiler/Lex.cpp`
-uses it for false `#assert` directives. `Compiler/PrsStmt.cpp` uses the
+`Compiler/CExcept.UCPP::LexWarn` follows `Compiler/CExcept.HC` for the
+current lexer location and the function's source link. `Compiler/Lex.UCPP`
+uses it for false `#assert` directives. `Compiler/PrsStmt.UCPP` uses the
 reference return-value warnings and reports an unused explicit extern
 when its definition joins the current namespace. Class and union
 definitions use the same warning when completing an unused forward
@@ -1043,7 +1043,7 @@ and numeric and string defaults. The comparison uses the earlier argument
 count and the reference limit for variadic member lists. AOT compilation
 skips the runtime bindings that UnholyOS seeds in its compiler table.
 `PrsVar.HC::PrsVarLst` owns string defaults even when a string address is
-declared as an integer word. `PrsVar.cpp::PrsFunArgs` copies a terminated
+declared as an integer word. `PrsVar.UCPP::PrsFunArgs` copies a terminated
 literal address in the generated expression allocation for `I64` and
 `U64` arguments and marks it with `MLF_STR_DFT_AVAILABLE`. The existing
 AOT string-constant emission then places the value in the module instead
@@ -1061,13 +1061,13 @@ division when the left pointer names a zero-byte marker. In particular,
 subtracting a byte pointer from `&g->start` for a `CSprite` raises
 `DivZero`. Cast to `U8 *` before subtracting to measure the byte offset.
 
-`Compiler/PrsExp.cpp` follows `PrsExpression2` in `Compiler/PrsExp.HC`
+`Compiler/PrsExp.UCPP` follows `PrsExpression2` in `Compiler/PrsExp.HC`
 for `OPTf_WARN_PAREN`. It tracks surrounding operators through the
 expression parser and suppresses the warning in macro expansion, as in
 `Compiler/CExcept.HC::ParenWarning`. The local declaration parser uses
 the function's class-base member tree for `OPTf_WARN_DUP_TYPES`, following
 `Compiler/LexLib.HC::MemberAdd`. It indexes the first local declarator
-in each statement by the class before pointer stars. `MakeAdam.cpp`
+in each statement by the class before pointer stars. `MakeAdam.UCPP`
 enables both options while compiling the original Adam sources, as
 `StartOS.HC` does before its Adam include. Each native source compile
 has its own compiler context, so the options end with that compile.
@@ -1089,12 +1089,12 @@ own initialization rules.
 
 The compiler also registers the 65-byte `CCntsGlbls` guest class
 from `Kernel/KernelA.HH`. Its typed `cnts` symbol aliases the
-kernel storage defined in `Kernel/KGlbls.cpp` and uses the export
-from `Kernel/KLoad.cpp` when linked in a TOSB module.
+kernel storage defined in `Kernel/KGlbls.UCPP` and uses the export
+from `Kernel/KLoad.UCPP` when linked in a TOSB module.
 
 ## HolyC switch statements
 
-`PrsSwitch` in `Compiler/PrsStmt.cpp` follows `PrsSwitch` in
+`PrsSwitch` in `Compiler/PrsStmt.UCPP` follows `PrsSwitch` in
 `Compiler/PrsStmt.HC` for case ranges, implicit case values, and
 `start`/`end` groups. Each group has its own `break` target. Dispatch
 and fallthrough share the group entry code through `IC_SUB_CALL`.
@@ -1115,7 +1115,7 @@ The first token inside the braces marks the base of the jump table
 offsets. A case label uses the first token after `case`. A default label
 uses the colon, and a break target uses `end` or the closing brace.
 
-`Compiler/BackC.cpp::ICSwitch` follows Terry A. Davis's
+`Compiler/BackC.UCPP::ICSwitch` follows Terry A. Davis's
 `Compiler/BackC.HC` in dispatching directly through a register index.
 For a zero-based table, a folded memory operand or a register whose low
 three bits select RSP uses RDX. The latter avoids a SIB escape for
@@ -1125,7 +1125,7 @@ The bounds check for `switch ()` uses a short or near JAE.
 `switch []` skips that check. Both forms keep the indexed dispatch at
 17 bytes, including padding after the jump.
 
-`Compiler/PrsLib.cpp::COCCompile` lays out strings and tables after the
+`Compiler/PrsLib.UCPP::COCCompile` lays out strings and tables after the
 function body. Following `Compiler/OptPass789A.HC`, the compiler chooses
 signed byte, unsigned byte, signed word or unsigned word offsets from the
 first label. Larger distances need absolute 32-bit entries. The AOT
@@ -1149,7 +1149,7 @@ REX.B and REX.X prefixes and relocation of the table in a loaded module.
 ## Cooperative task scheduling
 
 `Kernel/Sched.asm` follows `_YIELD` and `RESTORE_SETH_TASK_IF_READY` in
-`Kernel/Sched.HC`. `Kernel/Sched.cpp` maintains the runnable and child
+`Kernel/Sched.HC`. `Kernel/Sched.UCPP` maintains the runnable and child
 queues. `IRQ_TIMER` in `Kernel/KInts.asm` rechecks the queue when a tick
 wakes the idle task at `SYS_IDLE_PT`. A tick inside a trap handler on the
 idle stack resumes the handler. Terry A. Davis's `Kernel/KInts.HC` tests
@@ -1163,7 +1163,7 @@ The generated epilogue uses `IRETQ` and drops the CPU error word when present,
 as in `Compiler/OptPass789A.HC`. The handler saves the SysV caller-saved
 registers used by native calls, alongside HolyC's RBX and any registers
 allocated to locals. `IntEntryGet` and `IntEntrySet` follow `Kernel/KInts.HC`.
-`Compiler/AsmInit.cpp` exposes the I/O APIC memory window and register
+`Compiler/AsmInit.UCPP` exposes the I/O APIC memory window and register
 indices from `Kernel/KernelA.HH`. The original
 `Demo/Lectures/PCIInterrupts.HC` uses the selectors to route the first
 four pins to its HolyC interrupt handlers and masks them again on return.
@@ -1173,17 +1173,17 @@ The multicore test runs Terry A. Davis's unchanged
 `Demo/MultiCore/Interrupts.HC` and reads the note after each handler.
 The broadcast probe counts delivery on every other core and checks that
 the sender keeps its interrupt-enable flag.
-`CGDTEntry` and `CGDT` in `Kernel/KernelA.hpp` expose the same descriptor
+`CGDTEntry` and `CGDT` in `Kernel/KernelA.UHPP` expose the same descriptor
 offsets and array sizes as `Kernel/KernelA.HH`. HolyC's `sys_gdt` names the
 table in `Kernel/KStart16.asm`, and `TSSBusy` updates its descriptor the
 same way as `Kernel/MultiProc.HC`. The original `Demo/Lectures/Ring3.HC`
 uses those interfaces to enter ring 3 and return through the fault handler.
 
-`Spawn` and the task exit path in `Kernel/KTask.cpp` follow
+`Spawn` and the task exit path in `Kernel/KTask.UCPP` follow
 `Kernel/KTask.HC`. A new task starts with its HolyC data argument above
 its return address to `Exit`. Outside the debugger, `Kernel/Sched.asm::Exit`
 clears single-user mode only on the boot CPU, as in `Kernel/KTask.HC::Exit`.
-`HeapCtrlDel` in `Kernel/Mem/HeapCtrl.cpp`
+`HeapCtrlDel` in `Kernel/Mem/HeapCtrl.UCPP`
 returns the task's pages after the dying queue delay. The bootstrap
 scheduler checks that queue from `Yield` on each core. The HolyC
 `TaskKillDying` entry uses the same per-CPU queue and restores the caller's
@@ -1193,11 +1193,11 @@ multicore probe holds this bit on a secondary CPU while its task exits;
 the task becomes invalid but joins the dying queue only after release.
 `Suspend` also restores the caller's interrupt state after changing the
 task flag. The original `Adam/WinMgr.HC` calls `TaskKillDying` in
-server mode. `Kernel/KMain.cpp` takes the first `TimeCal` sample when
+server mode. `Kernel/KMain.UCPP` takes the first `TimeCal` sample when
 interrupts start, then records `cnts.time_stamp_freq_initial` after
 loading the compiler, following `Kernel/KMain.HC`. The window manager
 resamples before each refresh using the PIT or HPET calibration in
-`Kernel/KMisc.cpp`, following `Adam/WinMgr.HC::WinMgrSleep`.
+`Kernel/KMisc.UCPP`, following `Adam/WinMgr.HC::WinMgrSleep`.
 
 `Kernel/MultiProc.asm` follows `COREAP_16BIT_INIT` and `AP_32BIT_INIT`
 in `Kernel/MultiProc.HC`. Core 0 copies the real-mode entry to
@@ -1205,7 +1205,7 @@ in `Kernel/MultiProc.HC`. Core 0 copies the real-mode entry to
 Secondary CPUs reserve a slot in the startup count before moving to
 their own `CCPU.start_stk` and entering long mode. The native count has
 a closed bit so late APs can stop before touching an unassigned slot.
-`MultiProc.cpp` creates each secondary CPU's Seth and idle task, loads
+`MultiProc.UCPP` creates each secondary CPU's Seth and idle task, loads
 the shared IDT and the per-CPU TSS, and publishes CPUs after Seth is
 waiting for work. The AP idle record keeps the Core 0 owner pointer as
 in the reference. The hardware GS base still points to the local CPU.
@@ -1221,9 +1221,9 @@ The record lets the kernel reuse the configured DVD probe while
 reporting boot source `BOOT_SRC_RAM` and block zero. See [RAM boot](HDBoot.md#ram-boot).
 
 An original TempleOS kernel carries its startup symbols in the TOSB
-patch table. `Adam/Opt/Boot/BootRAM.cpp` reads the target's
+patch table. `Adam/Opt/Boot/BootRAM.UCPP` reads the target's
 `CORE0_32BIT_INIT`, `SYS_RAM_REBOOT`, and `SYS_RAM_REBOOT_END` with the
-same record reader as `Kernel/KLoad.cpp`. It relocates the jump in the
+same record reader as `Kernel/KLoad.UCPP`. It relocates the jump in the
 high-memory copy of the target's trampoline. The target's own
 `CORE0_32BIT_INIT` then applies the image's absolute relocations in
 low memory, following `Kernel/KStart32.HC`.
@@ -1234,7 +1234,7 @@ advancing the global jiffy twice. The PS/2 service stays on Core 0.
 The startup path covers the reference's xAPIC mapping. Core restart,
 cross-core debugger entry, and x2APIC machines remain unverified.
 
-`Kernel/KMisc.cpp` follows `Kernel/KMisc.HC::SysTimerRead` and
+`Kernel/KMisc.UCPP` follows `Kernel/KMisc.HC::SysTimerRead` and
 `IntCore0TimerHndlr`. On multiple CPUs, both use `SEMA_SYS_TIMER`
 to serialize the PIT latch, byte reads, and global timer update.
 The interrupt handler releases the semaphore before forwarding the
@@ -1242,7 +1242,7 @@ tick. The HolyC `SysTimerRead` entry restores the caller's interrupt
 flag. `PITTimerProbe.HC` checks the flag and holds the semaphore
 from another CPU to exercise both paths.
 
-`Kernel/KMisc.cpp` exposes `PortNop`, `BCnt`, `HPET`, `SysDbg`, and
+`Kernel/KMisc.UCPP` exposes `PortNop`, `BCnt`, `HPET`, `SysDbg`, and
 `IsSysDbg` from Terry A. Davis's `Kernel/KMisc.HC`. The ATA command
 delay and the busy-wait fallback share the PIC mask read used by
 `PortNop`. `BCnt` uses the live `set_bits_table` for all eight bytes.
@@ -1250,7 +1250,7 @@ delay and the busy-wait fallback share the PIC mask read used by
 A virtual device can split that load across a low-word rollover, pairing
 the previous low word with the next high word. At 100 MHz the resulting
 time can jump roughly 43 seconds ahead and expire a pending ATA command.
-`Kernel/KMisc.hpp` reads the high word on either side of the low word and
+`Kernel/KMisc.UHPP` reads the high word on either side of the low word and
 repeats the sample if the high word changes. The guest still returns the
 full counter in ticks. `SysDbg` changes bit zero of
 `SEMA_DEBUG` and returns its previous value. `DbgMode` uses its own
@@ -1268,15 +1268,15 @@ chained field stores in JIT and loaded code.
 
 ## Task jobs and messages
 
-`Kernel/Job.cpp` follows `Kernel/Job.HC` for source execution requests,
+`Kernel/Job.UCPP` follows `Kernel/Job.HC` for source execution requests,
 text input, messages, and completion queues. `SrvTaskCont` in
-`Kernel/KTask.cpp` puts a servant to sleep on an empty queue.
-`Kernel/SerialDev/Message.cpp` follows `ScanMsg`, `GetMsg`, `FlushMsgs`,
+`Kernel/KTask.UCPP` puts a servant to sleep on an empty queue.
+`Kernel/SerialDev/Message.UCPP` follows `ScanMsg`, `GetMsg`, `FlushMsgs`,
 and `InputFilterTask` in `Kernel/SerialDev/Message.HC`. The compiler
 inlines `GetRFlags` and exposes the queue fields and message constants
 used by these APIs.
 
-`TaskWait` and `JobResGet` in `Kernel/JobWait.cpp` follow
+`TaskWait` and `JobResGet` in `Kernel/JobWait.UCPP` follow
 `Kernel/Job.HC`. The build keeps frame pointers in this translation
 unit so the scheduler saves a valid `RBP` when either wait yields.
 `TaskCaller` and `CallerRep` can use that frame to follow the call
@@ -1305,7 +1305,7 @@ It posts a spawn request to the selected Seth task, waits for the result,
 and returns the new task. A queue request without a name gets `"Unnamed"`
 from `Kernel/Job.HC::JobRunOne`.
 
-`lock` in `Compiler/PrsStmt.cpp` scopes to the next statement or
+`lock` in `Compiler/PrsStmt.UCPP` scopes to the next statement or
 block, following `PrsStmt.HC` and `PrsLib.HC`. The native backend
 uses locked XADD for integer increment, decrement, add, and subtract
 updates. Bitwise assignments use a locked CMPXCHG loop so the
@@ -1318,7 +1318,7 @@ text job at the head of its queue. It leaves that job for its owning task
 to run. The reference can keep retrying that entry. The port also reads
 the keyboard description flag before releasing the message allocation.
 
-`Kernel/Job.cpp::TaskExeCpp` follows `Kernel/Job.HC::TaskExe` for
+`Kernel/Job.UCPP::TaskExeCpp` follows `Kernel/Job.HC::TaskExe` for
 posting source to a servant and resuming the master on completion. The
 native queue suspends the master before releasing the servant's lock so
 a completion on another CPU can always wake it. With `JOBf_WAKE_MASTER`
@@ -1329,7 +1329,7 @@ Seth task.
 
 ## PCI BIOS
 
-`Kernel/PCIBIOS.cpp` implements the seven configuration-space routines
+`Kernel/PCIBIOS.UCPP` implements the seven configuration-space routines
 from `Kernel/PCIBIOS.HC`. They save the caller's interrupt state and
 yield while another task owns `SEMA_FAR_CALL32`. The register block and
 the 32-bit BIOS transition remain in `Kernel/PCIBIOS.asm`. The HolyC
@@ -1340,7 +1340,7 @@ their assembly labels, including in compiled modules.
 
 ## PS/2 keyboard
 
-`Kernel/SerialDev/Keyboard.cpp` follows `Kernel/SerialDev/Keyboard.HC`
+`Kernel/SerialDev/Keyboard.UCPP` follows `Kernel/SerialDev/Keyboard.HC`
 for controller setup, the translated scan tables, and the
 `KbdPktRead`, `KbdHndlr`, and `KbdMsgsQue` stages. `IRQKbd` in
 `Kernel/KInts.asm` acknowledges IRQ1 and buffers bytes. Queue delivery
@@ -1349,32 +1349,32 @@ takes over. The HolyC `KbdMsgsQue` entry returns the last key message
 code, or `MSG_NULL` when no scan code was delivered. `KbdMsInit` allocates
 the five input FIFOs from the task heap.
 
-The `KbdMsHndlr` entry in `Kernel/SerialDev/Mouse.cpp` processes buffered
+The `KbdMsHndlr` entry in `Kernel/SerialDev/Mouse.UCPP` processes buffered
 keyboard and mouse data before the original window manager sleeps. Both
 polling paths use the controller's auxiliary status bit to route each byte.
 On systems without HPET, the reset drain uses a bounded count of port reads.
 
-`Kernel/Display.cpp` exposes the rectangle update and inclusive pixel
+`Kernel/Display.UCPP` exposes the rectangle update and inclusive pixel
 test used by `Adam/WinMgr.HC`. `WinInside` uses the current task when
 omitted, respects its visibility, and omits the margin for borderless
 windows. The window manager uses the live pixel bounds for pointer
 routing, including changes from task-derived control callbacks.
 
-`Kernel/KDataTypes.cpp` and the shared ring operations in
-`Kernel/KernelB.hpp` implement both FIFO types from `Kernel/KDataTypes.HC`.
-`Kernel/KernelA.hpp` checks both 32-byte layouts against `KernelA.HH`.
+`Kernel/KDataTypes.UCPP` and the shared ring operations in
+`Kernel/KernelB.UHPP` implement both FIFO types from `Kernel/KDataTypes.HC`.
+`Kernel/KernelA.UHPP` checks both 32-byte layouts against `KernelA.HH`.
 The compiler registers the classes, their typed buffer and index fields,
 and the declarations from `KernelC.HH`; the HolyC stack adapters in
-`Kernel/KUtils.asm` are published by `Kernel/KLoad.cpp`.
+`Kernel/KUtils.asm` are published by `Kernel/KLoad.UCPP`.
 The keyboard and mouse records expose their FIFO pointers with those types.
 
-`KbdMsEvtTime` in `Keyboard.cpp` returns the mouse timestamp when it
+`KbdMsEvtTime` in `Keyboard.UCPP` returns the mouse timestamp when it
 exceeds the raw keyboard timestamp. Otherwise it returns
 `kbd.new_key_timestamp`, including when the two raw timestamps are equal.
 The AutoComplete timer uses this function, as in
 `Adam/AutoComplete/ACTask.HC`.
 
-`Kernel/SerialDev/Message.cpp` carries the reference `ScanChar`,
+`Kernel/SerialDev/Message.UCPP` carries the reference `ScanChar`,
 `ScanKey`, `GetKey`, and `GetChar` paths. `ScanKey` and `GetKey` echo a
 key with its scan code through `PutKey`. `GetChar` skips zero characters,
 then prints the character between the DolDoc `$PT$` and `$FG$` commands.
@@ -1385,7 +1385,7 @@ and the system hotkey callbacks remain pending.
 
 ## PS/2 mouse
 
-`Kernel/SerialDev/Mouse.cpp` follows `Kernel/SerialDev/Mouse.HC` for
+`Kernel/SerialDev/Mouse.UCPP` follows `Kernel/SerialDev/Mouse.HC` for
 auxiliary port commands, packet assembly, wheel negotiation, position
 scaling, and grid snapping. The shared controller read path routes each
 byte using the auxiliary bit. `IRQMsHard` acknowledges the cascaded PIC
@@ -1396,7 +1396,7 @@ button slots to HolyC callers, and `ms_last` exposes the previous mouse
 state used by `Adam/WinMgr.HC::WinQueIPMsgs`.
 
 `MsInit` clears both `ms` and `ms_last` before it sets the scale, timestamp,
-visibility and click threshold. `Adam/Win.cpp::WinInit` initializes `old_ms`
+visibility and click threshold. `Adam/Win.UCPP::WinInit` initializes `old_ms`
 from the initializer in `Adam/Win.HC`. Both thresholds use the product
 `350 * 0.001` because `Compiler/Lex.HC` reads the digits of `0.350` as an
 integer and multiplies by `Pow10I64(-3)`. The nearest C++ literal differs
@@ -1419,7 +1419,7 @@ the installed functions. The same probe runs on the stock DVD with
 `TestBoot --mouse-state-reference`. It checks the mouse records, packet
 and button state, click sequences, queued coordinates and idle sampling.
 
-`Adam/WinMgr.cpp::WinMgrSleep` queues keyboard and mouse messages
+`Adam/WinMgr.UCPP::WinMgrSleep` queues keyboard and mouse messages
 for the focused task, transfers the decoded mouse state through
 `WinMsUpdate`, and calls `KbdMsHndlr(FALSE,TRUE)` after drawing, in
 the order used by `Adam/WinMgr.HC::WinMgrSleep`. The snapshot and click
@@ -1437,7 +1437,7 @@ an open grab prevents mouse messages. A HolyC hit callback can change
 If the callback cleared focus, that pass leaves the saved position and
 button state alone.
 
-`Adam/WinMgr.cpp::WinQueIPMsgs` takes the saved click position before
+`Adam/WinMgr.UCPP::WinQueIPMsgs` takes the saved click position before
 processing either button, as in `Adam/WinMgr.HC::WinQueIPMsgs`.
 `MouseOverlapProbe.HC` checks the delayed right press when a left press
 arrives in the same pass, then checks both releases and the delayed left
@@ -1452,11 +1452,11 @@ decoding of short and long presses, and speaker shutoff. The WaterFowl
 test samples window updates while the song plays and checks that a
 keypress restores the previous draw callback and song task.
 
-`Kernel/KMisc.cpp` follows `Kernel/KMisc.HC` for note conversion, PIT
+`Kernel/KMisc.UCPP` follows `Kernel/KMisc.HC` for note conversion, PIT
 channel 2 programming, mute, beep, and sound event capture.
 `F64Log2Bits` in `Kernel/KMathA.asm` uses the x87 instruction sequence
 from `_LOG2` in `Kernel/KMathA.HC`. The packed `CAUData`, `CSndData`,
-and `CScrnCastGlbls` records in `Kernel/KernelA.hpp` follow
+and `CScrnCastGlbls` records in `Kernel/KernelA.UHPP` follow
 `Kernel/KernelA.HH`. `Kernel/KUtils.asm` adapts the exported HolyC
 stack calls to the C++ ABI.
 
@@ -1472,7 +1472,7 @@ prior idle bit on the stack. Both the HolyC entry and the SysV adapter
 use the same frame. `CallerRep` can then follow a sleeping task's
 frames to the HolyC caller, as in the original `Demo/Spy.HC`.
 
-`Adam/Gr/ScrnCast.cpp` implements the `GR2MV`, `SndShift`, and
+`Adam/Gr/ScrnCast.UCPP` implements the `GR2MV`, `SndShift`, and
 `AUWrite` entries from `Adam/Gr/ScrnCast.HC`. The compiler exposes the
 packed sound types and the live `scrncast` global. `SndShift` tests the
 raw bits of `dt`, so negative zero runs the queue check. The AU writer
@@ -1484,7 +1484,7 @@ result matches the AU bytes written by stock TempleOS at tick
 boundaries. `make test-screencast-video` checks the timestamp bytes,
 negative zero, and a NaN in the sound queue.
 
-`Adam/WinMgr.cpp` follows `WinMgrSleep` and `WinMgrTask` in
+`Adam/WinMgr.UCPP` follows `WinMgrSleep` and `WinMgrTask` in
 `Adam/WinMgr.HC` for video recording. It keeps an alias of the unzoomed
 composite and samples `tS` after drawing. The elapsed time since recording
 started dates the first full GR frame and each changed rectangle.
@@ -1504,7 +1504,7 @@ successfully. The reference deletes the inputs while building the batch.
 
 ## VGA palette
 
-`Adam/Gr/GrPalette.cpp` follows `GrPalette.HC` for attribute-controller
+`Adam/Gr/GrPalette.UCPP` follows `GrPalette.HC` for attribute-controller
 identity mapping and DAC reads and writes. Color writes use the upper six
 bits of each component. Reads expand those bits to the reference 16-bit
 range. `CBGR48` preserves the blue, green, red, and padding words and
@@ -1533,7 +1533,7 @@ the task tree lock and releases that lock before calling the palette hook.
 
 ## Graphics device contexts
 
-`Adam/Gr/GrDC.cpp` carries the reference `CDC` allocation and ownership
+`Adam/Gr/GrDC.UCPP` carries the reference `CDC` allocation and ownership
 rules, fixed-point transforms, depth buffers, lighting, and GR
 serialization. Adam loads the original `GrDC.HC` after the palette,
 together with the original `Transform.DD` and `GRFiles.DD` help. It binds
@@ -1560,7 +1560,7 @@ and store the low byte of the replacement. Replacing a color with itself
 still counts each match. An edited stride can leave a partial word, so
 both routines finish with individual byte accesses.
 
-`GrMath.cpp` supplies the matrix copy used by native `DCCopy`.
+`GrMath.UCPP` supplies the matrix copy used by native `DCCopy`.
 `CDC` retains its 32-byte on-disk header and the optional palette that
 precedes the pixel body. `DCSave` and `DCLoad` use the kernel's TempleOS
 LZW codec. The native `GRRead` checks that the serialized data fits the file.
@@ -1591,7 +1591,7 @@ starting offsets. It also checks the missing depth buffer case and
 the returned pointers. Run `TestBoot --dc-native-reference` on the
 stock DVD to capture the same buffers.
 
-`DCExt` and `DCDiff` in `GrBitMap.cpp` follow the reference's inclusive
+`DCExt` and `DCDiff` in `GrBitMap.UCPP` follow the reference's inclusive
 rectangle, clipping, and difference bounds. The vertical difference
 scan advances by the logical width even when the bitmap is padded, as
 in `GrBitMap.HC`. It skips matching groups of 32 pixels. The horizontal
@@ -1599,12 +1599,12 @@ scan visits rows in memory order and checks pixels outside the bounds
 found so far in eight-byte words, starting at each side. It uses the
 physical stride and retains the reference's last-column result when
 only padding triggered the vertical scan.
-`DC2Sprite` in `SpriteNew.cpp` writes the packed
-bitmap element and terminator, and `DocGR` in `GrDC.cpp` inserts that
+`DC2Sprite` in `SpriteNew.UCPP` writes the packed
+bitmap element and terminator, and `DocGR` in `GrDC.UCPP` inserts that
 sprite into a document. Invalid geometry and failed allocations return
 without dereferencing a missing buffer.
 
-`GrBitMap.cpp` follows `GrBitMap.HC::GrBitMap4ToBitMap8` and
+`GrBitMap.UCPP` follows `GrBitMap.HC::GrBitMap4ToBitMap8` and
 `GrBitMap1ToBitMap8`. Bit zero becomes the first pixel. The four-plane
 converter takes the plane spacing from the rounded-down pixel count and
 compares the full background argument with each color. The monochrome
@@ -1614,8 +1614,8 @@ return the end pointer. They expand eight pixels together for separate
 buffers and preserve the order of individual bit reads for overlapping
 buffers and partial groups.
 
-`DCScrnCapture` in `GrDC.cpp` copies either the displayed (possibly zoomed) screen or the
-unzoomed composite. `GrComposites.cpp` carries `GRScrnCaptureWrite` and
+`DCScrnCapture` in `GrDC.UCPP` copies either the displayed (possibly zoomed) screen or the
+unzoomed composite. `GrComposites.UCPP` carries `GRScrnCaptureWrite` and
 `GRScrnCaptureRead`, including the current VGA palette on write and the
 equivalent raster operation on read. Its HolyC adapter widens the SysV
 Boolean return to preserve the reference's full-register TRUE and FALSE.
@@ -1630,13 +1630,13 @@ returns the packed `CColorROPU32` value. `Shadow.HC` exercises it through
 
 ## 2D raster drawing
 
-`Adam/Gr/GrBitMap.cpp`, `GrPrimatives.cpp`, `GrComposites.cpp`, and
-`GrMath.cpp` follow the reference for points, clipping, stepped lines,
+`Adam/Gr/GrBitMap.UCPP`, `GrPrimatives.UCPP`, `GrComposites.UCPP`, and
+`GrMath.UCPP` follow the reference for points, clipping, stepped lines,
 blits, and filled rectangles. `GrAsm.asm` reads the text-cell window
 depth buffer. The bootstrap gives Adam the full screen and initializes
 the depth buffer to zero until the window manager owns it.
 
-`Adam/Gr/MakeGr.cpp` binds four point routines after loading
+`Adam/Gr/MakeGr.UCPP` binds four point routines after loading
 `GrPrimatives.HC`, before compiling the composite and sprite callers.
 The adapters in `GrPrimativesPoints.asm` live in the compiler module
 alongside the depth spans to leave space below the relocated DVD loader.
@@ -1667,7 +1667,7 @@ collision counts and final `db_z` with `TestBoot --window-points-reference`.
 
 Adam compiles Terry A. Davis's `Adam/Gr/GrBitMap.HC` with the screen
 entries from `GrScrn.asm` already available.
-`MakeGr.cpp` binds all 17 entries before compiling `GrPrimatives.HC`.
+`MakeGr.UCPP` binds all 17 entries before compiling `GrPrimatives.HC`.
 The original line tables describe the HolyC bodies. Four adapters retain
 the original entries for `GrBlot`, `DCDiff`, `GrHLine` and `GrVLine`.
 If startup fails, Adam restores the bindings and clears the saved addresses.
@@ -1714,7 +1714,7 @@ colors and covered cells in both guests.
 partial words at either edge. Collision counting reads individual pixels
 and ignores window depth, as in `Adam/Gr/GrBitMap.HC`.
 The unclipped plot tests depth. Clipped 2D drawing bypasses that depth
-test. Probability dithering uses the task RNG from `Kernel/KMathB.cpp`.
+test. Probability dithering uses the task RNG from `Kernel/KMathB.UCPP`.
 For screen points, `GrPlot` and `GrPeek` recognize the task immediately
 before the window manager as the top window, even if
 `gr.highest_uncovered` is zero. A covered point in a lower window still
@@ -1741,7 +1741,7 @@ declarations for the carry flag, stack, register and cache operations.
 The native compiler reserves the pinned `IC_FS` and `IC_GS` values for
 the current task and current CPU.
 
-`Compiler/BackC.cpp` emits the register and memory instructions used by
+`Compiler/BackC.UCPP` emits the register and memory instructions used by
 `Compiler/OptPass789A.HC`. It keeps temporary expression words separate
 from the stack items observed by `Push` and `Pop`. The compiler stages raw
 frame addresses in RDX so the right-hand side can read RAX. `GetRSP`
@@ -1769,7 +1769,7 @@ compiler uses the same four point-offset arrays as the live source
 namespace. The native sprite decoder, transform editor and bitmap
 outline code also read the live eight-direction arrays.
 
-`Adam/Gr/GrMath.cpp` follows `Mat4x4MulMat4x4Equ`, the three
+`Adam/Gr/GrMath.UCPP` follows `Mat4x4MulMat4x4Equ`, the three
 `Mat4x4Rot` routines, the scale and translation routines, and
 `DCSymmetrySet` in `GrMath.HC`. Rotations multiply in the reference
 order and store 32.32 matrix elements. `GrMath.asm` rounds the two
@@ -1783,13 +1783,13 @@ the integer conversion and rounding of both identity rows.
 `GrMath.asm` and `Kernel/KMathA.asm` use the x87 sine and cosine
 instructions from the HolyC templates. The
 compiler registers both names for the reference binary64 value of pi.
-`Compiler/PrsExp.cpp` and `Compiler/BackC.cpp` translate the math intrinsics
+`Compiler/PrsExp.UCPP` and `Compiler/BackC.UCPP` translate the math intrinsics
 `Sin`, `Cos`, `Sqrt`, `SqrI64`, `MinI64`, and `MaxI64` using the opcodes
 declared in `Kernel/KernelB.HH` and emitted by `Compiler/OptPass789A.HC`.
 `D3I32Norm` and `D3I32Dist` pass the signed integer sum directly to
 `FSQRT` and return the binary64 result through the HolyC ABI.
 
-`Refresh` in `Adam/WinMgr.cpp` waits on the window manager's completed
+`Refresh` in `Adam/WinMgr.UCPP` waits on the window manager's completed
 frame count. It follows `Refresh` in `WinMgr.HC` for forced wakes,
 message pumping, and restoring the caller's idle and full-refresh
 flags. An early call before the window manager starts can return
@@ -1798,7 +1798,7 @@ its callbacks calls `Refresh` while painting.
 
 ## 3D bitmap drawing
 
-`GrBlot3` in `Adam/Gr/GrPrimatives.cpp` follows the three-corner
+`GrBlot3` in `Adam/Gr/GrPrimatives.UCPP` follows the three-corner
 transformation and 32.32 sampling in `GrPrimatives.HC`. It walks pixels
 in column order, skips consecutive duplicate destination coordinates,
 and uses the device context's depth buffer through `GrPlot1`.
@@ -1835,7 +1835,7 @@ origin and preserve the previous normal. In `DCReflect` each component
 of the normal shifts right by 15 before multiplication by `d`, as in
 the code emitted for `d*dc->sym.snx>>15`.
 
-`GrHLine` and `GrVLine` in `GrBitMap.cpp` follow the depth-buffered
+`GrHLine` and `GrVLine` in `GrBitMap.UCPP` follow the depth-buffered
 spans in `GrBitMap.HC`. They interpolate 32.32 depth from the original
 endpoints, apply window scroll and clipping, and keep the reference
 dither sample order even for rejected pixels. Solid copy and mono spans
@@ -1846,7 +1846,7 @@ The namespace remains private; a startup failure restores both compiled
 entry addresses and fallback pointers before freeing the source code.
 The `GrHLine` adapter in
 `GrBitMapDepth.asm` calls the constant-depth offscreen span path in
-`GrBitMapDepth.cpp`. It tests eight pixels in four independent pairs,
+`GrBitMapDepth.UCPP`. It tests eight pixels in four independent pairs,
 writes a full color word when all eight pass, skips wholly rejected
 groups, and uses the paired or individual stores for mixed groups and
 tails. Equal depths count as hits; negative depths are rejected. The
@@ -1865,16 +1865,16 @@ and `GrFillTri0` before loading `GrComposites.HC`. It then binds
 compiling the sprite functions. A failed startup restores the previous
 entry points and the bitmap adapter's saved HolyC address.
 
-`GrFillTri0` in `GrPrimatives.cpp` preserves the scan direction and
+`GrFillTri0` in `GrPrimatives.UCPP` preserves the scan direction and
 inclusive edges from `GrPrimatives.HC`, including the shared row in
 opposing sweeps. Descending edges keep the signed divisor. A depth
 difference of either sign with magnitude 2^31 becomes `I64_MIN` when
 shifted left by 32, so reversing both differences can reverse the step.
-`GrFillPoly3` and `GrRect3` in `GrComposites.cpp` follow the triangle
+`GrFillPoly3` and `GrRect3` in `GrComposites.UCPP` follow the triangle
 fan in `GrComposites.HC`. They call the device context's transform
 callback and reflect vertices when symmetry is enabled.
 
-`GrRayLenMinus` and `GrRayLen` in `Adam/Gr/GrBitMap.cpp` preserve
+`GrRayLenMinus` and `GrRayLen` in `Adam/Gr/GrBitMap.UCPP` preserve
 the leftward scan and two-direction drawing pass from `GrBitMap.HC`.
 They check window coverage at character-cell boundaries. For aligned
 windows, `GrRayCells` translates the origin once per direction and tests
@@ -1884,7 +1884,7 @@ the pixel, updates depth, then compares the saved byte with the entire
 `CColorROPU32` in `dc->color2`. That order matters when the depth array
 overlaps the raster. A boundary with nonzero raster flags
 cannot match a pixel, even when the low bytes agree. `GrFloodFill`
-and `GrFloodFill3` in `GrPrimatives.cpp` follow the reference's
+and `GrFloodFill3` in `GrPrimatives.UCPP` follow the reference's
 `CFFRay` state machine and restore the brush, secondary color and flags.
 The mirrored pass in `GrFloodFill3` runs first; the normal pass replaces
 its returned count. The C++ traversal stops at the reference's fixed
@@ -1899,7 +1899,7 @@ collision counts still run pixel by pixel. Nearest-point tracking uses
 the closest pixel in each accepted cell when the squared distance fits
 in a signed 64-bit integer.
 
-`GrSkipRaySeeds` in `GrPrimatives.cpp` skips runs of candidates
+`GrSkipRaySeeds` in `GrPrimatives.UCPP` skips runs of candidates
 that would return zero from `GrRayLenMinus`. It checks window bounds
 first. If the paint color cannot start a new ray, four consecutive
 cells of that color can be skipped together. Only matching candidates
@@ -1922,7 +1922,7 @@ contexts, their bitmaps and matrices, the zoom tables and its screen alias.
 can report a failure and release the graphics allocations.
 
 `GrFillCircle`, `GrPlot3B`, `GrPlot3`, and `GrLine3` in
-`GrPrimatives.cpp` follow `GrPrimatives.HC`. Small pens use the
+`GrPrimatives.UCPP` follow `GrPrimatives.HC`. Small pens use the
 precomputed bitmaps and spans. Larger circles compute the edges
 before converting them to integer coordinates. Thick lines use 32.32
 stepping in three axes and draw their body and caps with the
@@ -1932,14 +1932,14 @@ the span walk retained for extent tracking, nearest-point searches, and
 probability dithering. A custom brush or nonunit step uses the point
 callback, including the original endpoint rules.
 
-`DCThickScale` in `GrMath.cpp` applies the matrix norm in
-`GrMath.HC`. `Sprite3` in `GrSpritePlot.cpp` applies it when reading
+`DCThickScale` in `GrMath.UCPP` applies the matrix norm in
+`GrMath.HC`. `Sprite3` in `GrSpritePlot.UCPP` applies it when reading
 `SPT_THICK` and restores the caller's width. Point and line elements
 use the 3D primitives, including their packed variants.
 
 ## Circle and ellipse walkers
 
-`Adam/Gr/GrMath.cpp` follows `Circle` and `Ellipse` in
+`Adam/Gr/GrMath.UCPP` follows `Circle` and `Ellipse` in
 `GrMath.HC`. Rotation uses a 24-bit fixed-point coefficient and
 an 8-bit point fraction. The circle calls the plotter at each
 step. The ellipse skips consecutive duplicate coordinates.
@@ -1953,7 +1953,7 @@ preserve the Boolean return. The public compiler headers describe
 the four-argument plot callback rather than an untyped address.
 
 `GrCircle`, `GrEllipse`, `GrCircle3` and `GrEllipse3` in
-`GrPrimatives.cpp` follow their counterparts in `GrPrimatives.HC`.
+`GrPrimatives.UCPP` follow their counterparts in `GrPrimatives.HC`.
 The 2D variants temporarily bypass the depth buffer. The transformed
 3D variants project the two ellipse axes and restore the transform
 flag after plotting. `F64ArgBits` in `Kernel/KMathA.asm` follows
@@ -1979,7 +1979,7 @@ sprite mesh editor still enter through `GrLineHC` in `KUtils.asm`.
 
 ## Regular polygons and splines
 
-`Adam/Gr/GrMath.cpp` follows `RegPoly`, `Bezier2`, `Bezier3`, `BSpline2`
+`Adam/Gr/GrMath.UCPP` follows `RegPoly`, `Bezier2`, `Bezier3`, `BSpline2`
 and `BSpline3` in `GrMath.HC`. The polygon walks each edge with `Line`.
 The side count stays in extended precision through multiplication
 and division. Rounding the intermediate product to binary64 lost the
@@ -2000,7 +2000,7 @@ points use signed 64-bit weighted sums divided by three.
 return types through the HolyC ABI. The compiler accepts all twelve
 arguments of `RegPoly` and the typed plot callback.
 
-`Adam/Gr/GrPrimatives.cpp` implements the corresponding 2D and 3D
+`Adam/Gr/GrPrimatives.UCPP` implements the corresponding 2D and 3D
 device-context wrappers from `GrPrimatives.HC`. Adam compiles Terry A.
 Davis's unchanged `GrPrimatives.HC` after `GrBitMap.HC`, in the order
 set by `Adam/Gr/MakeGr.HC`. The source supplies HolyC function entries,
@@ -2039,13 +2039,13 @@ Once the 12 functions in that file have native entries, Adam updates
 keeps its address. `DrawWaitMs` saves and restores the color and pen
 width, and the two screen capture entries use the GR reader and writer.
 
-`GrBorder` and `GrArrow3` in `Adam/Gr/GrComposites.cpp` follow
+`GrBorder` and `GrArrow3` in `Adam/Gr/GrComposites.UCPP` follow
 `GrComposites.HC`. Each arrow uses the native line walker for the shaft
 and its two wings. The arrow reflects the endpoints before calculating
 the wings, and the shaft alone uses the caller's start offset.
 `DrawStdMs` and packed `SPT_ARROW` elements use the same routine.
 
-`GrPutChar` and `GrPrint` in `Adam/Gr/GrBitMap.cpp` follow
+`GrPutChar` and `GrPrint` in `Adam/Gr/GrBitMap.UCPP` follow
 `GrBitMap.HC` for clipping, extent recording, collision, XOR, tab
 stops, and `SX` and `SY` offsets. The leading cell keeps the reference's
 preceding-byte read when a glyph is unaligned. Both raster and screen
@@ -2061,12 +2061,12 @@ Their callers remove the entire argument list. Fixed-argument entries
 remove their own slots. The compiled bodies remain available for source
 lookup, and failed startup restores the previous function addresses.
 
-`PressAKey` in `Kernel/StrB.cpp` prints the blinking prompt and
+`PressAKey` in `Kernel/StrB.UCPP` prints the blinking prompt and
 reads a nonzero character without echo, as in `StrB.HC`.
 
 ## Window manager timing
 
-`Adam/Win.cpp` allocates the timing record declared in
+`Adam/Win.UCPP` allocates the timing record declared in
 `Kernel/KernelA.HH::CWinMgrTimingGlbls` and initializes its timestamps as
 in `Adam/Win.HC`. Native and HolyC code use the reference's
 `WINMGR_FPS` and `WINMGR_PERIOD` values. The guest compiler exposes both
@@ -2077,23 +2077,23 @@ construction, form, double-buffer, plain-text, initialization,
 highlighting, recalculation, file, clipboard, and input routines.
 The original `DocCodeTools.HC` loads. `Adam/DolDoc/DocTree.HC::ExeDoc`
 uses the compiler queue fields from `Kernel/KernelA.HH`.
-`Compiler/CInit.cpp` publishes the task's queue links and the compiler's
+`Compiler/CInit.UCPP` publishes the task's queue links and the compiler's
 links and options. The HolyC entry for `Kernel/KTask.HC::ExeCmdLine`
 uses the native terminal's statement loop when native compiler imports
 are bound. With the original compiler, it calls the HolyC `LexStmt2Bin`.
-`Compiler/AsmInit.cpp` also exposes the run-level indices and masks from
+`Compiler/AsmInit.UCPP` also exposes the run-level indices and masks from
 `Kernel/KernelA.HH` so the original `Adam/MakeAdam.HC` can set `RLf_DOC`.
 HolyC sees the original `RLF_FULL_HEAPS` value of `0x50`. The native
 kernel tests the full-heap bit, `RLf_FULL_HEAPS` at index 7.
 The original Adam startup now gets through `DolDoc/MakeDoc.HC` and
 sets the DolDoc bit. Startup also gets through the controls, training
 input, registry, and AutoComplete sources before reaching `Adam/AHash.HC`.
-`Compiler/CHash.cpp::HashTableSize2` follows Terry A. Davis's allocation
+`Compiler/CHash.UCPP::HashTableSize2` follows Terry A. Davis's allocation
 accounting in `Compiler/CHash.HC`. It counts the table and its buckets,
 source-symbol records, and owned data. It skips shared dictionary strings
 and alias data. Before counting JIT code from a debug record, it checks
 that the record's line table fits its allocation.
-`Kernel/QSort.cpp` follows `Kernel/QSort.HC::QSort2a` and `QSort2b`.
+`Kernel/QSort.UCPP` follows `Kernel/QSort.HC::QSort2a` and `QSort2b`.
 For eight-byte records, each recursive call passes its own stack pivot
 to the comparator. Other widths share one heap pivot and swap buffer.
 For four-byte records, the compiler emits fixed-size copies in `QSort2b`.
@@ -2101,7 +2101,7 @@ The radix demo test checks the comparator call sequence, the shared pivot
 address, and the bytes around an unaligned four-byte record array.
 The HolyC entry point calls the comparator with two byte-pointer
 arguments through the kernel's HolyC ABI adapter. The same partition
-routines serve native callers. `Compiler/CHashSize.cpp` shares
+routines serve native callers. `Compiler/CHashSize.UCPP` shares
 `Compiler/CHash.HC::HashEntrySize` between Adam's native hash report and
 the original HolyC report. This code links into the kernel so it can
 read the relocated kernel header for the kernel module size.
@@ -2109,7 +2109,7 @@ The original `Adam/MakeAdam.HC` loads through `Adam/ADefine.HC`,
 `WallPaper.HC`, `AMouse.HC`, and `Host.HC` in the guest.
 `mem_boot_base` aliases the 32-bit loader record `MEM_BOOT_BASE`. The
 compiler also exposes the physical-space bound and the fixed-area record
-from `Kernel/KernelB.HH` and `Kernel/KernelA.HH`. `ADefine.cpp` runs
+from `Kernel/KernelB.HH` and `Kernel/KernelA.HH`. `ADefine.UCPP` runs
 in the loaded Adam module to keep its formatting code above the early
 boot stack. It publishes the date, kernel bounds, AP vector bounds,
 fixed-area bounds, and memory values through the native DolDoc hash.
@@ -2133,7 +2133,7 @@ sorted text values and the exact ordering of the original binary values
 on a writable RAM drive. The host test's `--f64-file-demos-reference`
 mode runs the same check with the stock DVD.
 
-`Compiler/LexLib.cpp` exposes `LexPush`, `LexPopRestore`, and
+`Compiler/LexLib.UCPP` exposes `LexPush`, `LexPopRestore`, and
 `LexPopNoRestore` from `Compiler/LexLib.HC`. A save point copies the
 active `CLexFile`. Restore rewinds the source cursor and lookahead,
 preserves the active file's include link, and leaves the current token
@@ -2161,7 +2161,7 @@ return the last expression's value, as in `Compiler/PrsStmt.HC` and
 comma before the semicolon. Leading and consecutive commas are also
 accepted in function bodies, `for` initializers, and `for` increments.
 The increment accepts a statement, including a block or conditional.
-`PrsStmt.cpp::PrsLoop` parses it before the body and links its instructions
+`PrsStmt.UCPP::PrsLoop` parses it before the body and links its instructions
 after the body, as `PrsFor` does in `Compiler/PrsStmt.HC`.
 
 The lexer position determines which line the debugger marks for a branch.
@@ -2172,7 +2172,7 @@ closing parenthesis. `BranchLineProbe.HC` puts those tokens on separate
 lines, compares the JIT and loaded module maps with TempleOS and runs
 both paths through the generated code.
 
-`PrsGoToLabel` in `Compiler/PrsStmt.cpp` follows Terry A. Davis's
+`PrsGoToLabel` in `Compiler/PrsStmt.UCPP` follows Terry A. Davis's
 `Compiler/PrsStmt.HC` by binding the label before reading the colon.
 `ICAdd` in `Compiler/PrsLib.HC` uses the line where the lexer started
 looking for the identifier. That can be a blank line before the label.
@@ -2221,7 +2221,7 @@ and `UserCmdLine` switches to `WIG_USER_TASK_DFT`, as in `KTask.HC`.
 `Demo/Graphics/Symmetry.HC` uses the same mask expression as the
 reference to receive left and right mouse drags while drawing.
 
-`Adam/WinMgr.cpp` follows the two passes in `Adam/WinMgr.HC::WinMgrTask`.
+`Adam/WinMgr.UCPP` follows the two passes in `Adam/WinMgr.HC::WinMgrTask`.
 After updating task geometry, it walks the windows from front to back
 through the desktop. It disables interrupts while checking each task and
 following its link. A failed validation restarts the outer loop. The first
@@ -2240,7 +2240,7 @@ the Z-buffer update disabled, following `Adam/WinMgr.HC::WinMgrTask`.
 This refreshes the window geometry and invokes `fp_update_ctrls` when
 the hook is set. `Adam/Gr/GrScrn.HC::GrUpdateTaskWin` paints controls
 using the geometry already established by that pass.
-The control dispatch in `Adam/WinMgr.cpp` checks control rectangles or
+The control dispatch in `Adam/WinMgr.UCPP` checks control rectangles or
 their HolyC hit-test callbacks before the border hit zones. It keeps a
 captured control until release and applies wheel changes to the
 focused window under the pointer. The grab, control, document release
@@ -2295,7 +2295,7 @@ The mouse menu follows the held left-button loop in
 refresh draws the menu at the release coordinates, and the highlighted
 entry goes to the task that has focus at release.
 
-`Adam/Ctrls/CtrlsA.cpp` follows the reference `CCtrl` queue, its
+`Adam/Ctrls/CtrlsA.UCPP` follows the reference `CCtrl` queue, its
 coordinate updates, and the horizontal and vertical scrollbar
 callbacks. The HolyC compiler sees both `CCtrl` and `CWinScroll`
 with their reference layouts and callback signatures. DolDoc
@@ -2309,7 +2309,7 @@ The same control queue hosts the X, Y, and Z sliders from `CtrlsA.HC`.
 slider rounds to a multiple of two before clamping, and its drawing
 preserves HolyC's precedence in the scale tick expression.
 
-`Adam/Ctrls/CtrlsBttn.cpp` follows Terry A. Davis's `CtrlsBttn.HC`.
+`Adam/Ctrls/CtrlsBttn.UCPP` follows Terry A. Davis's `CtrlsBttn.HC`.
 `CtrlBttnNew` adds a button to the current task's control queue. It
 sizes the button from the longest label when width is omitted and
 changes state on a left press. The draw callback falls back to the
@@ -2320,7 +2320,7 @@ bytes for the text. The HolyC compiler exposes the 40-byte
 `BTF_DONT_FREE` and `CTRLF_SHOW` share bit zero. Deleting a shown
 button therefore leaves its state storage in place.
 
-`Adam/DolDoc/DocTerm.cpp` builds the standard border from
+`Adam/DolDoc/DocTerm.UCPP` builds the standard border from
 `Adam/DolDoc/DocTerm.HC::DocBorderNew`. The live task title uses the
 original 15-column scrolling field beside the task address. The bottom
 border uses the editing-status callbacks from `Adam/DolDoc/DocEd.HC`.
@@ -2335,28 +2335,28 @@ screen's top edge and through the GUI key.
 editor. Subsequent frames follow the document refresh cadence, as in
 `Adam/DolDoc/DocEd.HC` and `Adam/WinMgr.HC::Refresh`.
 `DocTerm.asm` and `DocEd.asm` adapt those entry points to the HolyC ABI.
-`DocRecalc.cpp` uses the reference `SCX` width for layout and advances
+`DocRecalc.UCPP` uses the reference `SCX` width for layout and advances
 the displayed glyphs and pixel shift at eight characters per second.
-`DocRecalcLib.cpp::DocUpdateTaskDocs` refreshes the border color from
+`DocRecalcLib.UCPP::DocUpdateTaskDocs` refreshes the border color from
 the selected drive source and copies the visible editor's filename
 into its task title. It leaves constant colors and titles to their
 callers.
 
 ## Task settings and drawing callbacks
 
-`Adam/TaskSettings.cpp` follows `SettingsPush`, `SettingsPop2`, and
+`Adam/TaskSettings.UCPP` follows `SettingsPush`, `SettingsPop2`, and
 `SettingsPop` in `TaskSettings.HC`. The 392-byte `CTaskSettings` layout
 and its callback types come from `Kernel/KernelA.HH`. Settings form a
 stack for each task and cover the directory, draw and end callbacks,
 song and animation tasks, window bounds and attributes, document
 flags, and palette. The pop applies the screen settings again after a
 forced refresh. It saves whether autocomplete has a live task and
-passes that setting to `AutoComplete` on pop. `Adam/AutoComplete/ACTask.cpp`
+passes that setting to `AutoComplete` on pop. `Adam/AutoComplete/ACTask.UCPP`
 starts and stops the pane task and raises it without changing keyboard focus.
 
-`WinBorder` in `Adam/Win.cpp` preserves the one-cell geometry changes
+`WinBorder` in `Adam/Win.UCPP` preserves the one-cell geometry changes
 and previous-state return from `Win.HC`. `GrUpdateTaskWin` in
-`Adam/Gr/GrScrn.cpp` calls the visible task's `draw_it` with a task-owned
+`Adam/Gr/GrScrn.UCPP` calls the visible task's `draw_it` with a task-owned
 alias of `gr.dc2`, using the HolyC stack convention. When code and data
 share a task heap, the temporary context can make frequent writes to a
 page containing active HolyC instructions. The window manager reserves an
@@ -2376,33 +2376,33 @@ as leaving the nested drag loop does in `Adam/WinMgr.HC::WinMgrTask`.
 It discards a pending document release and drops the saved grab target.
 If Ctrl and the mouse button are still held, the next grab starts from
 the window's current scroll offsets.
-`TaskEnd` in `Kernel/KTask.cpp` defers
+`TaskEnd` in `Kernel/KTask.UCPP` defers
 deletion while the window manager uses that task and schedules the
 task's end callback before teardown.
 
 ## Screen composition and VGA
 
-`Adam/Gr/GrScrn.cpp` builds the text background and glyph layer in
+`Adam/Gr/GrScrn.UCPP` builds the text background and glyph layer in
 `gr.dc2`, then overlays nontransparent pixels from `gr.dc`.
-`Kernel/FontStd.cpp` and `Kernel/FontCyrillic.cpp` preserve Terry A.
+`Kernel/FontStd.UCPP` and `Kernel/FontCyrillic.UCPP` preserve Terry A.
 Davis's two 256-glyph fonts from the corresponding HolyC sources.
-`SysGrInit` in `Kernel/KMain.cpp` initializes `CTextGlbls`, the VGA
+`SysGrInit` in `Kernel/KMain.UCPP` initializes `CTextGlbls`, the VGA
 aliases, border characters and raw-screen buffer. `CtrlAltF` in
-`Kernel/KeyDev.cpp` exchanges the active and auxiliary fonts. The
+`Kernel/KeyDev.UCPP` exchanges the active and auxiliary fonts. The
 keyboard handler invokes it directly; the general shortcut callback
 registry remains pending.
 
-`RawPutChar` in `Kernel/Display.cpp` follows `Kernel/Display.HC`. It
+`RawPutChar` in `Kernel/Display.UCPP` follows `Kernel/Display.HC`. It
 handles the raw cursor, dollar commands, control characters, and
 scrolling. The graphics path writes the standard 8×8 glyphs to all four
 VGA planes and to the raw screen cache. The text path writes character
 and attribute pairs. Backspace at cell zero keeps the cursor within
 the screen buffer. `KDRawPutKey` and `KDRawPutS` route raw output from
-`Kernel/KeyDev.cpp` to the display and keep the serial mirror for boot
+`Kernel/KeyDev.UCPP` to the display and keep the serial mirror for boot
 logs. Normal output continues through DolDoc. `VGAFlush` asks the
 window manager to redraw when raw mode ends.
 
-`Kernel/KDbg.cpp` follows `Kernel/KDbg.HC` for `RawPrint`, `RawD`, and
+`Kernel/KDbg.UCPP` follows `Kernel/KDbg.HC` for `RawPrint`, `RawD`, and
 `RawDm`. The timed reports temporarily turn on raw output, clear the
 input filter, and restore both settings and the interrupt state.
 `TaskRegAddr` maps x86 register numbers to saved `CTask` fields.
@@ -2411,12 +2411,12 @@ disassembly, and border in the right half of the raw screen. The
 native panel checks that the instruction bytes are mapped before
 calling the compiler module's `Ui` through a HolyC stack adapter.
 `TextLenAttrStr` in `Adam/Gr/GrTextBase.asm` clips packed character
-and attribute cells. `TextPrint` in `GrTextBase.cpp` formats through
+and attribute cells. `TextPrint` in `GrTextBase.UCPP` formats through
 the native variadic bridge and uses the clipped text-layer writer.
 The typed memory fills in `Kernel/KUtils.asm` use the reference
 `REP STOSB/W/D/Q` sequences and return the end pointer. The native
 compiler exposes their typed signatures and packed text attribute
-constants. `Adam/DolDoc/DocRecalcLib.cpp` implements the cursor,
+constants. `Adam/DolDoc/DocRecalcLib.UCPP` implements the cursor,
 cursor highlighting, and scrollbar flag setters and returns the
 previous visibility state. The compiler also exposes the task's
 window width and height used by the original `CharDemo.HC` and
@@ -2539,13 +2539,13 @@ text mode for the current frame. The text-mode presenter samples blink
 at presentation time, and the graphics background and foreground each
 sample it when their layer is drawn.
 
-`Adam/Win.cpp` translates `DrawWinGrid`, `WinGrid`, and `CtrlAltG`
+`Adam/Win.UCPP` translates `DrawWinGrid`, `WinGrid`, and `CtrlAltG`
 from `Adam/Win.HC`. `WinFinalUpdate` draws the grid and coordinates
 before the progress bars, menu, and pointer. The grid form edits the
 shared `ms_grid` record and restores its saved settings on cancel.
 Applying or resetting the grid rescales the mouse's three prescale
 coordinates by the old speed divided by the new speed.
-`Compiler/AdamRecords.cpp` supplies the field formats from `CGridGlbls`
+`Compiler/AdamRecords.UCPP` supplies the field formats from `CGridGlbls`
 in `Kernel/KernelA.HH` to the native compiler.
 
 `Adam/Win.asm` contains the HolyC adapters for `Adam/Win.HC`. The window
@@ -2582,7 +2582,7 @@ unchanged. `make test-text-foreground` checks the carry, signed offsets,
 clipping, underline, selection, inverse video, and blink against the
 stock screen coordinates.
 
-`Adam/Gr/GrScrn.cpp::DCBlotColor8Cpp` draws the graphics canvas over the
+`Adam/Gr/GrScrn.UCPP::DCBlotColor8Cpp` draws the graphics canvas over the
 text layer, as in `Adam/Gr/GrScrn.HC`. It skips fully transparent
 32-byte spans and copies spans of ordinary palette indices as four
 words. In mixed spans, `GrOverlayWord` skips transparent words and reads
@@ -2675,13 +2675,13 @@ light-red outline and the red overlay, then restores the pen and color.
 In VGA text mode the bootstrap inverts the cursor cell while encoding the frame so the stored text
 attribute stays stable between refreshes.
 
-Adam uses `Adam/Gr/GrScrn.cpp` and its HolyC entry points in
+Adam uses `Adam/Gr/GrScrn.UCPP` and its HolyC entry points in
 `GrScrn.asm` for the screen routines. `GrScaleZoom` updates the mouse
 scale and offset on all three axes. The compiler opens Terry A. Davis's
 original `GrScrn.HC` for help and preserves the private declarations.
 The original startup image still compiles that file from the boot media.
 After loading the graphics sources,
-`GrEnd.cpp` registers `CtrlAltZ` to double the scale, or halve it with
+`GrEnd.UCPP` registers `CtrlAltZ` to double the scale, or halve it with
 Shift, and `CtrlAltS` to copy a screenshot. The compiler supplies the
 three native function declarations and links their help to the original
 `GrEnd.HC`, which remains on the media for the original startup image.
@@ -2700,13 +2700,13 @@ screen and replaces the DolDoc clipboard with one bitmap sprite.
 the PS/2 chords for both directions of zoom and for screen capture. It
 checks the mouse scale, the captured color strip, and the pasted sprite.
 
-`Adam/WinMgr.cpp` implements Ctrl grab scrolling from `WinMgrTask` in
+`Adam/WinMgr.UCPP` implements Ctrl grab scrolling from `WinMgrTask` in
 `Adam/WinMgr.HC`. It captures the eligible window at the pointer,
 snaps horizontal and vertical drag offsets to eight pixels, and resets
 all three offsets on Ctrl-right. The selected task may be the desktop
 if its `WIF_SELF_GRAB_SCROLL` flag is clear. The window manager applies the offsets
 before drawing the next frame. `WinScrollNull` and `WinScrollRestore`
-in `Adam/Win.cpp` expose the reference HolyC ABI and keep the border
+in `Adam/Win.UCPP` expose the reference HolyC ABI and keep the border
 document in place during a pan. The visible AutoComplete pane, including its
 border, ends an open grab and blocks a new one. A left drag already in progress
 keeps its original window until release, following the inner loop in
@@ -2716,8 +2716,8 @@ the pane before pressing Ctrl so buffered keystrokes cannot open a dialog.
 The same runner accepts `--window-grab-reference`
 with the stock TempleOS DVD.
 
-`Adam/Menu.cpp` follows the allocation and drawing code in `Adam/Menu.HC`.
-`Adam/MenuParse.cpp` keeps `MenuNewSub` in the compiler module with the
+`Adam/Menu.UCPP` follows the allocation and drawing code in `Adam/Menu.HC`.
+`Adam/MenuParse.UCPP` keeps `MenuNewSub` in the compiler module with the
 HolyC lexer and expression evaluator. Menu files still use lexical includes.
 The kernel owns the menu records. `CMenu` and
 `CMenuEntry` keep the reference record layouts and `CTask.cur_menu`
@@ -2727,7 +2727,7 @@ in `Compiler/CExcept.HC`. It prints the token, file link and source line,
 and passes the location to `FixSet` after Adam starts. `MenuNew` reports before
 freeing the lexer context and raises the exception after cleanup.
 
-`PrsStmt.cpp` and `PrsExp.cpp` pass parser errors through the same source
+`PrsStmt.UCPP` and `PrsExp.UCPP` pass parser errors through the same source
 report in `LexStmt2Bin`. The expression error report follows the token
 diagnostic when the original `PrsExpression` would find the operator stack
 still populated. `CmpJoin` repeats the source position and `Cmp` returns
@@ -2737,10 +2737,10 @@ the source position while the startup namespace can still roll back.
 Boot-phase debugger entry and warnings from partially declared functions
 remain pending.
 
-`Compiler/PrsStmt.cpp` reports missing global declaration terminators as
+`Compiler/PrsStmt.UCPP` reports missing global declaration terminators as
 `PrsStmt.HC::PrsGlblVarLst` does. It also reports the expected delimiters
 and keywords for conditional, loop, switch, and catch statements.
-`Compiler/PrsVar.cpp` follows `PrsVar.HC` for negative array bounds, missing
+`Compiler/PrsVar.UCPP` follows `PrsVar.HC` for negative array bounds, missing
 closing brackets, and aggregate initializer braces. The original
 `Demo/GlblVars.HC` is included byte for byte from the pinned tree.
 TempleOS reads its omitted first array bound as zero and reports a
@@ -2750,7 +2750,7 @@ token, source link, and line for malformed declarations and statements.
 For a duplicate label the diagnostic points to the repeated name. For a
 missing colon it points to the token after the name.
 
-`Adam/WinMgr.cpp` follows `WinKeyNavMenu` and the mouse menu loop in
+`Adam/WinMgr.UCPP` follows `WinKeyNavMenu` and the mouse menu loop in
 `Adam/WinMgr.HC`. Mouse selection starts at the screen's top edge.
 The GUI key opens keyboard selection, the arrow keys position the
 highlight, and releasing the GUI key sends the highlighted command
@@ -2766,9 +2766,9 @@ in the kernel BSS. The `SYS_PROGRESS*` labels and the typed HolyC
 The C++ view stores `t0` and `tf` as IEEE-754 bits for the freestanding
 floating-point helpers. HolyC sees both fields as `F64`.
 
-`Adam/Win.cpp` follows `DrawProgressBars` and `WinFinalUpdate` from
+`Adam/Win.UCPP` follows `DrawProgressBars` and `WinFinalUpdate` from
 `Adam/Win.HC`. The bars draw before the menu and mouse. Adam installs
-`ProgressBarsRegTf` in its own namespace from `Adam/WinRegistry.cpp`.
+`ProgressBarsRegTf` in its own namespace from `Adam/WinRegistry.UCPP`.
 The loaded module carries the writer to keep the DVD kernel within its
 boot limit. The timer check uses the stored bits, so a negative-zero
 start time still records elapsed time.
@@ -2779,9 +2779,9 @@ installation uses the first bar through `ACProgressTask`.
 
 ## DolDoc and plain-text conversion
 
-`Adam/DolDoc/DocPutSExtras.cpp` exposes `DocPrintPartial` and
+`Adam/DolDoc/DocPutSExtras.UCPP` exposes `DocPrintPartial` and
 `DocPrintAtomic` from `DocPutS.HC`. The loaded module carries the
-formatter, and `DocPutS.cpp` routes terminal output to it after DolDoc
+formatter, and `DocPutS.UCPP` routes terminal output to it after DolDoc
 initialization. Partial output retains unfinished DolDoc commands
 between calls, including when the task prints to its output document.
 It sends control characters through the key handler and inserts runs
@@ -2790,7 +2790,7 @@ while holding its lock and restores the caller's cursor flag.
 `make test-doc-print` checks these paths in the shell.
 `make test-doc-callbacks` also checks the AOT imports.
 
-`Adam/DolDoc/DocPutKey.cpp` follows the lock and scheduling order in
+`Adam/DolDoc/DocPutKey.UCPP` follows the lock and scheduling order in
 `Adam/DolDoc/DocPutKey.HC::DocPutKey`. The user hook runs before the
 document lock. A nonzero return consumes the key. The stock guest also
 consumes a test callback's I64 result of 0x100 through the Bool slot.
@@ -2804,7 +2804,7 @@ seven distinguishes a supplied code from a mapped cursor key. The key-up
 flag in bit eight leaves that byte intact. These rules apply to direct
 HolyC calls as well as keys passed in by the editor.
 
-`Adam/Opt/Utils/ToDolDoc.cpp` follows Terry A. Davis's `ToDolDoc.HC`.
+`Adam/Opt/Utils/ToDolDoc.UCPP` follows Terry A. Davis's `ToDolDoc.HC`.
 It opens each selected file as plain text and writes it back with doubled
 dollar signs so the DolDoc parser will display them literally. The file
 mask recurses by default and accepts the reference's file utility flags.
@@ -2812,7 +2812,7 @@ mask recurses by default and accepts the reference's file utility flags.
 conversion, recursion flags, and compressed files. The GCC and Clang
 builds matched the pinned TempleOS result in QEMU 8.2.2.
 
-`Adam/Opt/Utils/ToTXT.cpp` follows `Adam/Opt/Utils/ToTXT.HC` by Terry
+`Adam/Opt/Utils/ToTXT.UCPP` follows `Adam/Opt/Utils/ToTXT.HC` by Terry
 A. Davis. `Doc2TXT` walks the recalculated entry coordinates. It
 expands tabs to eight-column stops, transliterates six CP437 symbols,
 and omits HTML and sprite payloads. `ToTXT` applies the requested wrap
@@ -2842,7 +2842,7 @@ from a TempleOS DVD under the same QEMU machine, CPU, and memory settings.
 
 ## DolDoc windows
 
-`Adam/Gr/GrInitB.cpp` follows `WinZBufFill` and `WinZBufUpdate` to
+`Adam/Gr/GrInitB.UCPP` follows `WinZBufFill` and `WinZBufUpdate` to
 assign depth in task queue order and track which windows remain visible.
 The bootstrap keeps its depth buffer empty until the first window update.
 Each visible window fills its own rows of the depth buffer. Cells outside
@@ -2903,10 +2903,10 @@ the same checks on the stock DVD.
 The DVD includes Terry A. Davis's `Demo/Graphics/FontEd.HC` at its Demo
 Index path. Its 3,351 bytes match the pinned Git blob
 (`f5b071901873c86614db2cf8c8f9a187bc3f3ba8`).
-`Adam/DolDoc/DocFile.cpp::DocWriteCpp` opens the `CEdFileName` form when
+`Adam/DolDoc/DocFile.UCPP::DocWriteCpp` opens the `CEdFileName` form when
 prompted and returns without writing on cancellation, following
 `Adam/DolDoc/DocFile.HC::DocWrite`. The native filename form also
-serves the copy and move commands in `Adam/DolDoc/DocTerm.cpp`.
+serves the copy and move commands in `Adam/DolDoc/DocTerm.UCPP`.
 
 `make test-font-editor` opens the unmodified program, paints and erases
 a glyph through VGA, and checks the output of Save As on a guest RAM
@@ -2944,7 +2944,7 @@ then presses Escape and verifies that the canvas is cleared.
 
 The distribution includes Terry A. Davis's unchanged `Demo/Graphics/Life.HC`
 (pinned blob `b3c57ae990c61a73d5e355f79237c9c40b6dc78a`).
-`Compiler/PrsStmt.cpp` accepts the comma in `I64 cur_dc,;` as
+`Compiler/PrsStmt.UCPP` accepts the comma in `I64 cur_dc,;` as
 `Compiler/PrsStmt.HC::PrsGlblVarLst` does. `make test-life-demo` runs the
 source directly. `make test-life-aot` compiles it with `Cmp`, loads the
 result, and runs the same interaction. Both tests draw with the mouse,
@@ -3081,7 +3081,7 @@ another in the embedded sprite data. `make test-light-table` accepts the
 default 16 MiB shadow bitmap size, starts a 256-photon burst, waits for
 the window manager to draw, and checks restart and Escape on two guest CPUs.
 It also checks a 4,771-bit mirror line in the original demo's shadow bitmap.
-`Compiler/BackB.cpp::ICBitOps` follows `Compiler/BackB.HC::ICBitOps` by
+`Compiler/BackB.UCPP::ICBitOps` follows `Compiler/BackB.HC::ICBitOps` by
 skipping carry materialization when a function discards the bit result.
 LightTable passes its `U0` plot callback to `Line`, which uses the low
 byte of the callback result to decide whether to continue. Materializing
@@ -3089,7 +3089,7 @@ the previous bit caused the line to stop at the first newly set bit.
 The index expression matters too. In `Demo/Graphics/LightTable.HC::BmpPlot`,
 `Bts(bmp,y*bmp_width+x)` leaves the row offset in RAX. Keeping the final
 sum there instead stopped the line when its low byte reached zero.
-`BackB.cpp::ICBitIndex` uses RDX for the sum in place of the temporary
+`BackB.UCPP::ICBitIndex` uses RDX for the sum in place of the temporary
 selected by `Compiler/OptPass6.HC::OptPass6Lag`.
 
 `Compiler/OptPass4.HC::OptIC4` folds a field, frame or global address into
@@ -3120,17 +3120,17 @@ The DVD includes Terry A. Davis's raw VGA lectures at their original paths.
 the 32 transfer and load reports from GraphicsCPULoad and compares the
 full MiniGrLib and ScrnMemory frames with the stock DVD captures.
 The HolyC compiler publishes the VGA memory, I/O port, and map-mask
-definitions from `Kernel/KernelA.HH` through `Compiler/AsmInit.cpp`.
+definitions from `Kernel/KernelA.HH` through `Compiler/AsmInit.UCPP`.
 GraphicsCPULoad measures direct VGA writes through `text.vga_alias`.
 The window manager has a separate refresh path.
 
-`Adam/Gr/GrScrn.cpp` starts the visible-window pass with the window
+`Adam/Gr/GrScrn.UCPP` starts the visible-window pass with the window
 manager, as in `Adam/Gr/GrScrn.HC::GrUpdateTasks`. After clearing that
 window, it calls `gr.fp_wall_paper` with the window manager's task.
 Other windows draw over the result in task order. The next graphics
 refresh expands the text layer. The bootstrap installs its kernel
-banner in this slot. `Kernel/Display.cpp::BootTextLayer` expands the
-saved message bytes into text cells. `Adam/WallPaper.cpp::WallPaperInit`
+banner in this slot. `Kernel/Display.UCPP::BootTextLayer` expands the
+saved message bytes into text cells. `Adam/WallPaper.UCPP::WallPaperInit`
 replaces the banner after registry initialization, following `StartOS.HC`. The
 wallpaper draws the date, frame rate, free memory, CPU load and key name
 on the top row. It draws block pool, disk, progress and task statistics at
@@ -3139,14 +3139,14 @@ Its caller labels resolve through the current CPU's task symbol tables.
 Translator-generated symbols can differ from names in the original
 TempleOS compiler and kernel. The HolyC code can read
 `sys_code_bp` and `sys_data_bp` through the
-typed `CBlkPool` bindings in `Compiler/KernelRecords.cpp`. Both names
+typed `CBlkPool` bindings in `Compiler/KernelRecords.UCPP`. Both names
 alias the assembly storage declared in `Kernel/KernelB.HH` and defined
-by `Kernel/Mem/PageTables.asm`. `Kernel/KMisc.cpp::BlinkCpp` implements
+by `Kernel/Mem/PageTables.asm`. `Kernel/KMisc.UCPP::BlinkCpp` implements
 the jiffy-based phase used by the terminal button. `TermBttnNew` publishes
 the control in the desktop task's queue. A click reaches it only where a
 foreground window leaves the desktop uncovered.
 `Adam/Gr/GrTextBase.asm` clips and writes text cells.
-`Adam/Gr/GrTextBase.cpp` fills rectangles and draws the original CP437 frame.
+`Adam/Gr/GrTextBase.UCPP` fills rectangles and draws the original CP437 frame.
 `TextBorder` writes the four corners, the horizontal edges and then the
 vertical edges. A frame entirely inside the scrolled window and screen
 needs just one bounds check. Clipped frames still go through `TextChar`.
@@ -3154,23 +3154,23 @@ The `solid` byte in `GrTextBase.HC::TextBorder` selects an offset in
 `text.border_chars`. Offsets 2 and 3 work alongside 0 and 1. Larger
 offsets would read past the 16-byte table for the last corner. The
 native routine uses offset 1 for those out-of-range inputs.
-`Adam/Gr/GrInitB.cpp` builds the byte masks and repeated colors from
-`GrSetUpTables`. `GrUpdateTextFG` in `Adam/Gr/GrScrn.cpp` passes visible
+`Adam/Gr/GrInitB.UCPP` builds the byte masks and repeated colors from
+`GrSetUpTables`. `GrUpdateTextFG` in `Adam/Gr/GrScrn.UCPP` passes visible
 glyphs to `Adam/Gr/GrAsm.asm::GrRopEquU8NoClipping`. It blends eight
 pixels at a time as in `Adam/Gr/GrAsm.HC`, retaining the background under
 unset bits and the existing panning and clipping rules. The NASM loop
 reads each row's live mask and skips the framebuffer store when that
 mask is zero.
 
-`Adam/DolDoc/DocDblBuf.cpp` provides the task's put, display, and border
+`Adam/DolDoc/DocDblBuf.UCPP` provides the task's put, display, and border
 document accessors. The rest of `DocDblBuf.HC` loads with the compiler
-module from `Adam/DolDoc/DocDblBufOps.cpp`. Start copies the document's
+module from `Adam/DolDoc/DocDblBufOps.UCPP`. Start copies the document's
 settings and callbacks and leaves the new buffer hidden. Swap displays
 the pending document, clears the old display, and reuses its allocation
 for the next frame. End keeps the pending document and frees the former
 display. The recycled document keeps its own parent and window task.
-`DocRecalcLib.cpp` draws the display and border
-documents using `RECALCt_TO_SCRN` in `DocRecalc.cpp`. This path handles
+`DocRecalcLib.UCPP` draws the display and border
+documents using `RECALCt_TO_SCRN` in `DocRecalc.UCPP`. This path handles
 text cells, attributes, tab stops, scrolling offsets, and cursor placement.
 As in `DocRecalc.HC`, partial screen passes use cached entry coordinates to
 stop at the bottom of the visible region. Full passes update entry positions,
@@ -3184,7 +3184,7 @@ updates the editor's More indicator on full passes with cursor display.
 `DocRefreshWaitProbe.HC` covers lock release within the wait, timeout,
 existing lock ownership, invalidation, and the indicator across passes.
 
-`Adam/WinMgr.cpp::WinMgrSleep` follows the elapsed-time schedule in
+`Adam/WinMgr.UCPP::WinMgrSleep` follows the elapsed-time schedule in
 `Adam/WinMgr.HC`. It advances `winmgr.ideal_refresh_tS` by
 `1001/30000` seconds and converts the remaining delay to jiffies before
 rendering. A late PIT interrupt can delay a wakeup, while subsequent
@@ -3197,18 +3197,18 @@ cursor column and `CDocEntry.hex_ed_width` determine the row. End and
 Ctrl+Down select or deselect the entries through the end of the document
 and call `DocFormBwd` to position the cursor in forms.
 
-`Adam/DolDoc/DocChar.cpp::EdLineUp` follows the backward entry scan in
+`Adam/DolDoc/DocChar.UCPP::EdLineUp` follows the backward entry scan in
 `Adam/DolDoc/DocChar.HC` and exposes the same HolyC call.
 `DocPutKey` uses it for Up and Shift+Up. Ctrl+Up follows the reference
 Home path. `DocRecalc` keeps the cursor after the prompt marker when
 movement lands in the prompt prefix on an earlier command line.
 
 `RECALCt_FIND_CURSOR` finds the closest cell in the laid-out text and
-updates the document cursor. `Adam/WinMgr.cpp` finds the top visible
+updates the document cursor. `Adam/WinMgr.UCPP` finds the top visible
 window at the pointer, selects the entry on mouse-down, and draws a
 double-line border while the button is pressed. Releasing a button with
-a left expression sends Space to the document task. `DocPutKey.cpp`, `DocChar.cpp`,
-and `DocRun.cpp` handle numeric commands, the Escape flags, and entry
+a left expression sends Space to the document task. `DocPutKey.UCPP`, `DocChar.UCPP`,
+and `DocRun.UCPP` handle numeric commands, the Escape flags, and entry
 and link callbacks. Right-click selection sends Enter to the document
 task. As in `Adam/DolDoc/DocRun.HC::DocEntryRun`, the link callback runs
 before the entry's expression and callback fields are read.
@@ -3219,21 +3219,21 @@ entry callback returns. The same probe replaces a left macro and adds a
 right macro from the corresponding callbacks. When a synchronous macro
 throws, the runner moves the cursor to the bottom and propagates the
 exception to the caller. Live tags in
-`DocRecalc.cpp` receive the locked document, entry, and owning memory task.
+`DocRecalc.UCPP` receive the locked document, entry, and owning memory task.
 A tag callback that throws falls back to an empty tag during that refresh.
-`DocRecalcLib.cpp` supplies
+`DocRecalcLib.UCPP` supplies
 `DocBottom` and the hold-aware
 `DocClear` pass. Complex wrapping, data widgets, and the full
 editor remain pending.
 
-`Adam/DolDoc/DocTerm.cpp` creates the put, display, and border documents
+`Adam/DolDoc/DocTerm.UCPP` creates the put, display, and border documents
 from `DocTermNew` in `Adam/DolDoc/DocTerm.HC`.
-`DocGet.cpp` follows `DocScanLine` to read text from the edited document.
-`DocGetStr.cpp` follows `DocGetStr2` in `Adam/DolDoc/DocGet.HC`. On Escape,
+`DocGet.UCPP` follows `DocScanLine` to read text from the edited document.
+`DocGetStr.UCPP` follows `DocGetStr2` in `Adam/DolDoc/DocGet.HC`. On Escape,
 it copies the selected entry, moves to the end of the document, and runs
-the copied entry's action. `Kernel/SerialDev/Message.cpp` dispatches
+the copied entry's action. `Kernel/SerialDev/Message.UCPP` dispatches
 `GetStr` and `GetS` through DolDoc or the raw keyboard path.
-`PopUpViewDoc` and `PopUpViewPrint` in `Adam/DolDoc/DocPopUpGet.cpp` follow
+`PopUpViewDoc` and `PopUpViewPrint` in `Adam/DolDoc/DocPopUpGet.UCPP` follow
 `Adam/DolDoc/DocPopUp.HC`. A child task runs `DocEd` and exits when the
 view closes. The document stays with its caller for `PopUpViewDoc`.
 `PopUpViewPrint` allocates its formatted document in the child task. The
@@ -3244,25 +3244,25 @@ integer overflow.
 The floating point prompt and ranges use the HolyC stack ABI for their
 F64 arguments and results. `PopUpRangeF64` and `PopUpRangeF64Exp` stop
 when the next value fails to advance or is unordered.
-`Kernel/KTask.cpp` starts `UserCmdLine` and runs the native compiler using
-the line stream from `Compiler/CMisc.cpp` and `Compiler/Lex.cpp`.
+`Kernel/KTask.UCPP` starts `UserCmdLine` and runs the native compiler using
+the line stream from `Compiler/CMisc.UCPP` and `Compiler/Lex.UCPP`.
 `CmdLinePmt` adds the trailing semicolon used by the reference's lexer
 lookahead. Some of the reference's form actions remain pending.
 `User` spawns `UserCmdLine`, waits for the task to become idle, and
 formats optional startup text before passing it to `XTalk`, as in
 `Kernel/KTask.HC`. `UserCmdLine` and `SrvCmdLine` call the named
 `UserStartUp` and `SrvStartUp` hooks through `_CALLEXTSTR` in the current
-task's hash chain. The loaded compiler module runs `MakeHome.cpp`,
+task's hash chain. The loaded compiler module runs `MakeHome.UCPP`,
 which first looks for the complete `~/MakeHome` override. The native
 sequence runs `HomeLocalize`, `MakeBoot` and `MakeUtils`. The utility
 loader enters `/Adam/Opt/Utils` and returns to `/Adam/Opt` before the
 wrappers load. Startup runs `HomeWrappers`, loads both symbol maps, then
 runs `HomeKeyPlugIns` and `HomeSys`. Each source search prefers
 the Home directory and also checks the drive root for regular and
-compressed source. `HomeLocalize.cpp` supplies the default keyboard
-repeat rate, time offset and mouse scales. `HomeSys.cpp` publishes the
+compressed source. `HomeLocalize.UCPP` supplies the default keyboard
+repeat rate, time offset and mouse scales. `HomeSys.UCPP` publishes the
 native defaults in Adam's symbol table when there is no `HomeSys` source.
-The loaded compiler also supplies `HomeWrappers.cpp` and `HomeKeyPlugIns.cpp`
+The loaded compiler also supplies `HomeWrappers.UCPP` and `HomeKeyPlugIns.UCPP`
 when their respective source files are absent. The assembly adapters use
 the HolyC calling convention. The search wrappers retain the `/*` and `*`
 masks, argument defaults, and public declarations from `HomeWrappers.HC`.
@@ -3279,40 +3279,40 @@ key description points to the assembly entry for `MyPutKey`.
 Adam normally ends startup in `/Adam`. A child's task-local definition
 can override the inherited hook. `TaskInit` takes the initial window bounds
 from `text.cols` and `text.rows` once graphics is initialized.
-The native user hook in `HomeSys.cpp` loads
+The native user hook in `HomeSys.UCPP` loads
 the original `::/Doc/Start.DD` without overriding the window bounds from
 `TaskInit`, as in `HomeSys.HC::UserStartUp`. Boot waits until each user task reaches
 its prompt before raising the first and calling `WinTileVert`.
-`Adam/DolDoc/DocInit.cpp` supplies the native `DD_OS_NAME_VERSION` title
+`Adam/DolDoc/DocInit.UCPP` supplies the native `DD_OS_NAME_VERSION` title
 `UnholyOS` used by the document. The original `ADefine.HC` publishes
-its own `TempleOS V5.03` title when run from source. `Adam/Win.cpp` follows `WinToTop`, `WinFocus`,
+its own `TempleOS V5.03` title when run from source. `Adam/Win.UCPP` follows `WinToTop`, `WinFocus`,
 `WinRefocus`, and the reference tiling functions. The window manager
 restores focus on a refresh after the focused task exits. The terminals
 use generic frames below the wallpaper status line. `UserStartUp` calls `Dir`
 after showing each terminal.
 
-`Adam/DolDoc/DocFile.cpp` follows `DocRead`, `DocInsDoc`, `DocType`
+`Adam/DolDoc/DocFile.UCPP` follows `DocRead`, `DocInsDoc`, `DocType`
 and `Type`. It reads through the task's file path and inserts copies
-of the parsed entries at the cursor. `DocNew.cpp` duplicates the
-entry-owned strings and attachments. In raw mode `DocPutS.cpp` scans
+of the parsed entries at the cursor. `DocNew.UCPP` duplicates the
+entry-owned strings and attachments. In raw mode `DocPutS.UCPP` scans
 the source document into lines for output. `DocRead` enters the
 document's directory while it parses the file and restores the caller's
-directory afterward. `DocPlain.cpp` and `DocBin.cpp` resolve
+directory afterward. `DocPlain.UCPP` and `DocBin.UCPP` resolve
 `DOCEF_BIN_PTR_LINK` by attachment number or tag. A cyclic link produces
 an error entry. Saving preserves the `BP` reference and omits the
 external binary from the appended data. `DocType` dispatches graphics
 files through `DocGR` and appends the requested trailing newlines.
 
-`Adam/DolDoc/DocFile.HC::StreamDoc` maps to `DocFileStream.cpp` and the
+`Adam/DolDoc/DocFile.HC::StreamDoc` maps to `DocFileStream.UCPP` and the
 `DocFile.asm` adapter. They link into the compiler module to fit under
 the DVD loader's memory limit and use the existing DolDoc lock exports.
 `DocLineRead` and `DocLineWrite` link into the same module from
-`DocFileLines.cpp`. Both open the document in plain-text-with-tabs mode
+`DocFileLines.UCPP`. Both open the document in plain-text-with-tabs mode
 and use one-based line numbers. Reads copy text into the requested
 task's heap. Writes replace a text tag or insert text at the selected
 entry, then save the document and return `NULL`.
 
-`Adam/DolDoc/DocRecalc.cpp` follows `DocWordWrapDel`, `DocSplitTag`, and
+`Adam/DolDoc/DocRecalc.UCPP` follows `DocWordWrapDel`, `DocSplitTag`, and
 `DocWordWrapAdd` in `DocRecalc.HC` for ordinary editable text. `$WW,1$`
 enables word wrapping. Text splits at the preceding space when one is
 available within the reference's search range, and the inserted soft
@@ -3321,10 +3321,10 @@ cursor position permits rejoining the fragments before reflow. Complex
 tag editing and the complete DolDoc wrapping and highlighting rules
 remain pending.
 
-`Compiler/PrsExp.cpp` handles `TK_INS_BIN` as in `PrsExp.HC`. It retains
+`Compiler/PrsExp.UCPP` handles `TK_INS_BIN` as in `PrsExp.HC`. It retains
 the attachment's exact byte length in the generated image and gives
-HolyC a `U8 *` to the bytes. `Adam/Gr/Gr.hpp` maps the packed element
-records from `Gr.HH`. `SpriteNew.cpp` follows `SpriteElemSize` and
+HolyC a `U8 *` to the bytes. `Adam/Gr/Gr.UHPP` maps the packed element
+records from `Gr.HH`. `SpriteNew.UCPP` follows `SpriteElemSize` and
 `SpriteSize` in `SpriteNew.HC`. It bounds reads when the caller supplies
 the attachment length. Adam compiles Terry A. Davis's unmodified
 `Adam/Gr/SpriteNew.HC` at startup in `MakeGr.HC` order and registers
@@ -3341,10 +3341,10 @@ including negative lengths for some malformed records. `SpriteSize`,
 advancing. Selection leaves the end marker untouched. The walkers stop
 on a nonpositive step, and the mask reports bit 30 for an invalid type.
 DolDoc keeps the length-checked path with the packed header sizes in
-`Gr.hpp` when reading a bounded attachment.
+`Gr.UHPP` when reading a bounded attachment.
 
-`Kernel/KernelA.hpp` and
-`Compiler/AdamRecords.cpp` expose the two signed 32-bit fields of
+`Kernel/KernelA.UHPP` and
+`Compiler/AdamRecords.UCPP` expose the two signed 32-bit fields of
 `Kernel/KernelA.HH`'s `CD2I32` for polyline element lengths. Adam then
 compiles Terry A. Davis's unmodified `Adam/Gr/GrSpritePlot.HC`. Before
 loading `SpriteMesh.HC`, Adam binds its eleven functions to the HolyC
@@ -3354,7 +3354,7 @@ publishes `Kernel/KernelA.HH`'s `COLORROP_COLORS_MASK` and the `U32`
 `Demo/Graphics/SpritePlot.HC` omits `0x05` from the `SPT_THICK` record.
 The distribution uses the DVD version with pen width 5. The lexer probe
 keeps the pinned Git bytes in `Linux/Fixtures/SpritePlot.HC`.
-`GrSpritePlot.cpp` checks the entire stream before drawing a bounded
+`GrSpritePlot.UCPP` checks the entire stream before drawing a bounded
 DolDoc attachment. HolyC's `Sprite3` draws one element at a time. It
 reads the size from Adam's table after each drawing callback. With
 `just_one_elem` set, it stops before looking for a terminator, as
@@ -3371,7 +3371,7 @@ first plot. Thin offscreen paths can read eight directions from three
 bytes at a time. Transforms and writes that overlap the directions
 still read each step after the previous plot. `SPT_TEXT` goes through
 `GrPrint3` so the first glyph cannot change the remaining text.
-`DocRecalc.cpp` draws sprite entries through a task alias of `gr.dc2`
+`DocRecalc.UCPP` draws sprite entries through a task alias of `gr.dc2`
 during screen refresh.
 Bitmap and rectangle elements pass through `GrBlot3` and `GrRect3`.
 The two flood-fill elements pass through `GrFloodFill3`; the boundary-color
@@ -3384,7 +3384,7 @@ As in `GrSpritePlot.HC`, the element tests `DCF_TRANSFORMATION` again
 after drawing. A callback that clears the bit leaves the translation
 in the context.
 
-`GrComposites.cpp` follows Terry A. Davis's `Gr3Mesh` in
+`GrComposites.UCPP` follows Terry A. Davis's `Gr3Mesh` in
 `Adam/Gr/GrComposites.HC`. It transforms vertices before reflection,
 reverses the reflected triangle winding, and calls the context's lighting
 function before rasterizing each triangle. The default transform and
@@ -3407,7 +3407,7 @@ The native raster path keeps both temporary rectangle matrices on the
 stack, reads packed polyline points without an aligned-pointer cast, and
 skips the coordinate adjustment pass when the sprite has no offset.
 
-`GrBitMap.cpp`, `GrPrimatives.cpp`, and `GrComposites.cpp` provide the
+`GrBitMap.UCPP`, `GrPrimatives.UCPP`, and `GrComposites.UCPP` provide the
 graphics text routines used by `SPT_TEXT`, `SPT_TEXT_BOX`, and
 `SPT_TEXT_DIAMOND` in `GrSpritePlot.HC`. The 3D calls transform the
 origin and draw the glyphs in 2D. `GrVPutS` consumes the text offset
@@ -3422,7 +3422,7 @@ string directly rather than allocating a formatted copy for `%s`.
 The draw uses the temporary matrix with the existing pen scale and
 restores the previous matrix pointer and transform flag. `SpriteExtents`
 draws with the same bounds-only context and midpoint offset as the
-reference. `GrDC.cpp` permits the `I32_MAX` coordinate range when
+reference. `GrDC.UCPP` permits the `I32_MAX` coordinate range when
 `DCNew` has no bitmap. `Sprite2DC` uses the measured bounds to allocate
 and draw the image.
 
@@ -3437,7 +3437,7 @@ Incompatible element types raise
 `Graphics` as in TempleOS. UnholyOS also rejects mismatched point counts
 and frees its temporary result before raising the exception.
 
-`Adam/DolDoc/DocRecalc.cpp` follows the `DOCT_SPRITE` case in
+`Adam/DolDoc/DocRecalc.UCPP` follows the `DOCT_SPRITE` case in
 `DocRecalc.HC`. It uses `DCF_LOCATE_NEAREST` on the task's device-context
 alias and compares pixel distances with the text cursor candidates.
 Hidden sprites can receive the cursor, while entries marked
@@ -3452,28 +3452,28 @@ displayed label as the resource title when the resource has none.
 `DocBinTagProbe.HC` checks the label, following text position, and title
 in both guests.
 
-`SpriteTypeMask` in `SpriteNew.cpp` walks the packed attachment within
-its declared length. `DocRecalc.cpp` uses that mask to apply the preview
+`SpriteTypeMask` in `SpriteNew.UCPP` walks the packed attachment within
+its declared length. `DocRecalc.UCPP` uses that mask to apply the preview
 transform to mesh and shiftable mesh sprites. It samples time once per
 refresh, rotates Z, Y, then X, and shares one depth buffer across the
 mesh entries in that refresh.
 
-`Adam/AMouse.cpp` installs the grab-scroll callback and defines the
+`Adam/AMouse.UCPP` installs the grab-scroll callback and defines the
 three packed sprites from Terry A. Davis's `Adam/AMouse.HC`. The
 window manager calls `DrawGrabMs` through the HolyC callback. DolDoc
 draws the placeholder when `SpriteTypeMask` detects an invalid
 attachment. Scrolling tags and the sprite editor remain pending.
 
-`GrInitA.cpp` registers the two sprite element name lists from
-`GrInitA.HC`. `Gr.hpp` follows the packed queued `CSprite` layout in
+`GrInitA.UCPP` registers the two sprite element name lists from
+`GrInitA.HC`. `Gr.UHPP` follows the packed queued `CSprite` layout in
 `Gr.HH`, including the 16-byte queue prefix and the overlaid element
-records. `SpriteNew.cpp` exposes the queued-element size and summary.
-`SpriteCode.cpp` writes the text form used by the sprite editor.
+records. `SpriteNew.UCPP` exposes the queued-element size and summary.
+`SpriteCode.UCPP` writes the text form used by the sprite editor.
 `Sprite2Code` calls `SpriteElem2Code` for each record and reads the live
 record size after writing it. Each bitmap byte and path digit creates a
 separate DolDoc insertion, including padding and transparent pixels.
-`SpriteCodeParse.cpp` translates `Code2Sprite` and `Code2SpriteElem` from
-`SpriteCode.HC`. `GrInitB.cpp` builds the private 512-bucket name table from
+`SpriteCodeParse.UCPP` translates `Code2Sprite` and `Code2SpriteElem` from
+`SpriteCode.HC`. `GrInitB.UCPP` builds the private 512-bucket name table from
 the reference list. The parser uses the HolyC expression compiler for
 coordinates and reads bitmap and polypoint payloads through the DolDoc lexer.
 After `SpriteBitMap.HC`, Adam compiles Terry A. Davis's original
@@ -3505,7 +3505,7 @@ copies the full extent declared in the header even when the source supplies
 fewer pixels. The host bootstrap puts the parser in the loaded compiler
 module to fit below the DVD loader.
 
-`SpriteEd.cpp` translates `Sprite2SpriteQue`, `SpriteQue2Sprite`,
+`SpriteEd.UCPP` translates `Sprite2SpriteQue`, `SpriteQue2Sprite`,
 `SpriteEdUpdate`, and `SpriteEdText` from `SpriteEd.HC`. It preserves the
 queue and attachment when the text dialog is canceled. A failed parse opens a
 diagnostic document and returns to the draft if it still exists. The
@@ -3513,17 +3513,17 @@ in-memory document link
 and Terry A. Davis's `Doc/SpriteEdText.DD` keep the original target and bytes.
 The media builder stores the help document as `Doc/SpriteEdText.DD.Z`.
 It allocates the replacement before releasing the existing attachment.
-`DocPutKey.cpp` handles Ctrl+R on formatted, non-form documents. The editor
+`DocPutKey.UCPP` handles Ctrl+R on formatted, non-form documents. The editor
 uses `DocWidgetWiz.HC::PopUpSpriteType` for a new resource and
 `SpriteMain.HC::EdSpriteEd` for an existing attachment. HolyC `EdSprite`
 returns the completed DolDoc command with the supplied resource number.
 The native insertion path assigns the number when it attaches the resource.
-`SpriteMain.cpp`,
-`SpriteEd.cpp`, and `SpriteSideBar.cpp` translate the paired menus and
+`SpriteMain.UCPP`,
+`SpriteEd.UCPP`, and `SpriteSideBar.UCPP` translate the paired menus and
 element list. The edit menu applies text changes to the working sprite.
 Adam compiles Terry A. Davis's original `SpriteSideBar.HC` after
 `SpriteCode.HC`. Its element list uses `&SPf_SEL` as a bit index.
-`Compiler/PrsExp.cpp` follows the reference's unary `&` on an integer
+`Compiler/PrsExp.UCPP` follows the reference's unary `&` on an integer
 literal by preserving the literal's bits and giving the result a pointer type.
 Adam binds all four sidebar functions after that file compiles.
 `SpriteSideBarPickNew` sets both selection bits on each menu entry.
@@ -3550,13 +3550,13 @@ The freehand and transform loops use a separate `Line` callback that stores
 the path encoder in the drawing context's `body` field.
 
 Adam compiles the original `SpriteMain.HC` with the `AExts.HC` declarations
-for `EdSprite` and `DocBinsValidate`. `MakeGr.cpp` then binds all 21 private
+for `EdSprite` and `DocBinsValidate`. `MakeGr.UCPP` then binds all 21 private
 functions to their native entries in `SpriteMain.asm`. The boot test checks
 the addresses, source links and five private menu constants. The HolyC
 entries keep their full argument lists, including the two unused coordinates
 in `SpriteScrnInit`. `SMTextFamily` takes 12 stack slots and `SMBitMap` takes
-16. Ctrl+R enters the same editor through `DocPutKey.cpp`.
-Both command evaluators in `Kernel/KTask.cpp` follow
+16. Ctrl+R enters the same editor through `DocPutKey.UCPP`.
+Both command evaluators in `Kernel/KTask.UCPP` follow
 `Kernel/KTask.HC::ExeCmdLine` for the task title. The sidebar shows the
 running `SpriteSideBarTask` command in its title bar. The evaluator
 restores the previous title and title mode when it returns.
@@ -3605,8 +3605,8 @@ replaces the attachment only after it can pack the entire result.
 `SpriteTransformBitMap` copies the full `DC2Sprite` allocation,
 including END, before freeing the temporary image.
 
-The kernel entry point in `GrDC.cpp` and the sprite editor use the same
-inline `Mat4x4MulXYZ` in `GrExt.hpp`. It keeps the products and sums modulo
+The kernel entry point in `GrDC.UCPP` and the sprite editor use the same
+inline `Mat4x4MulXYZ` in `GrExt.UHPP`. It keeps the products and sums modulo
 2^64, then takes the signed high word. The HolyC adapter reads all three
 inputs before writing any output, including when arguments alias.
 
@@ -3668,7 +3668,7 @@ text, boxes, and diamonds. It previews text as the pointer moves and inserts
 an element on release, relative to the document sprite's origin. An
 empty prompt returns to the menu without adding an element. The compiler
 module contains the popup routines from `DocPopUp.HC` in
-`Adam/DolDoc/DocPopUpGet.cpp`.
+`Adam/DolDoc/DocPopUpGet.UCPP`.
 
 `GrComposites.HC::GrTextDiamond3` uses the HolyC binary64 value of
 `DIAMOND_SLOPE_MAX`. It is one representable step above the C++ value
@@ -3684,7 +3684,7 @@ from before the editing session. For a whole-sprite conversion after
 `SPT_SHIFT`, Abort retains the position relative to the shifted origin.
 Exit and Continue use the original document origin.
 
-`Adam/Gr/SpriteBitMap.cpp` translates the bitmap menu, drawing tools,
+`Adam/Gr/SpriteBitMap.UCPP` translates the bitmap menu, drawing tools,
 clipboard, undo snapshot, color replacement, trimming, outline and etch
 passes, and GR export from `SpriteBitMap.HC`. It runs in the compiler module
 and calls the resident graphics routines through HolyC adapters. The DVD
@@ -3732,7 +3732,7 @@ before the vertex and triangle counts. The remaining mesh records use
 12-byte vertices and 16-byte triangles. The original editor's in-memory
 vertex, triangle, and frame records occupy 68, 64, and 312 bytes.
 
-`Adam/Gr/SpriteMesh.cpp` translates the mesh viewport, viewing angles,
+`Adam/Gr/SpriteMesh.UCPP` translates the mesh viewport, viewing angles,
 selection, placement, clipboard, and transforms from `SpriteMesh.HC`.
 Adam compiles Terry A. Davis's original `Adam/Gr/SpriteMesh.HC` after
 `GrSpritePlot.HC`, as in `MakeGr.HC`. Its startup call to `MeshClipInit`
@@ -3775,19 +3775,19 @@ comparison with the pinned DVD.
 
 ## Directory listing
 
-`Kernel/BlkDev/DskFind.cpp` follows `FilesFind` and `FileFind` in
-`DskFind.HC`. `FileSysRedSea.cpp` reads a bounded directory extent,
+`Kernel/BlkDev/DskFind.UCPP` follows `FilesFind` and `FileFind` in
+`DskFind.HC`. `FileSysRedSea.UCPP` reads a bounded directory extent,
 exposes the first record as `.`, resolves the `..` cluster, and skips
-deleted records. `DskStrA.cpp` applies the case-sensitive wildcard,
-exclusion, and file-class masks used by the reference. `DskDirA.cpp`
+deleted records. `DskStrA.UCPP` applies the case-sensitive wildcard,
+exclusion, and file-class masks used by the reference. `DskDirA.UCPP`
 sorts the returned `CDirEntry` records by the reference keys and emits
 the `PutDirLink` macro. Flattened file-only lists clear parent pointers
 when the corresponding parent records are freed.
 
-`Kernel/BlkDev/DskDirB.cpp` follows `Dir`, `Cd`, and `IsDir` in
-`DskDirB.HC`. `KDate.cpp` supplies the `Date2Struct` conversion used
+`Kernel/BlkDev/DskDirB.UCPP` follows `Dir`, `Cd`, and `IsDir` in
+`DskDirB.HC`. `KDate.UCPP` supplies the `Date2Struct` conversion used
 by the short listing. `Cd` visits each path component and retains the
-valid prefix when a component fails. `DskDirContext.cpp` ports
+valid prefix when a component fails. `DskDirContext.UCPP` ports
 `DirContextNew` and `DirContextDel`, using the native `CDirContext`
 record to save the task's drive, directory, and mask. `FilesFind`,
 `FileFind`, and `IsDir` use those contexts to resolve RedSea DVD,
@@ -3795,19 +3795,19 @@ RAM, and mounted read-only FAT32 paths and restore the caller's working
 directory. The Directory link in `Dir` opens the File Manager picker
 through `PopUpCd`, following `Adam/DolDoc/DocPopUp.HC`. The native
 implementation lives with the picker functions in
-`Adam/DolDoc/DocPopUpGet.cpp`. Full drive error reporting remains pending.
+`Adam/DolDoc/DocPopUpGet.UCPP`. Full drive error reporting remains pending.
 
-`FileNameForm` and `PopUpFileName` in `Adam/DolDoc/DocPopUpGet.cpp`
+`FileNameForm` and `PopUpFileName` in `Adam/DolDoc/DocPopUpGet.UCPP`
 follow `Adam/DolDoc/DocPopUp.HC`. They use the `CEdFileName` form and
 allocate the returned string in the caller's heap when run as a popup.
 `FileNameForm` caps an overlong default at the capacity of `CEdFileName.name`.
 
 ## FAT32 reads and writes
 
-`Kernel/BlkDev/FileSysFAT.cpp` follows `FileSysFAT.HC` for `FAT32Init`,
+`Kernel/BlkDev/FileSysFAT.UCPP` follows `FileSysFAT.HC` for `FAT32Init`,
 `FATFromName`, `FATNameXSum`, `DirLongNameFill`, `FAT32CDirFill`,
 `FAT32FileFind`, `FAT32FileRead`, and `FAT32FilesFind`. The disk structures
-in `KernelA.hpp` retain the reference's 512-byte boot and FSInfo sectors
+in `KernelA.UHPP` retain the reference's 512-byte boot and FSInfo sectors
 and 32-byte directory records. Mounting checks the partition extent,
 sector and cluster sizes, FAT capacity, root cluster, and FSInfo
 signatures before exposing the volume. Cluster numbers map to the data
@@ -3822,15 +3822,15 @@ and drive deletion releases it. Volumes that mark FSInfo absent with
 `0xFFFF` leave the pointer null.
 
 `ATAProbe` and `ATAPIStartStop` expose the signatures in `Kernel/KernelC.HH`
-and share the controller lock and PIO routines in `Kernel/BlkDev/DskATA.cpp`.
+and share the controller lock and PIO routines in `Kernel/BlkDev/DskATA.UCPP`.
 The start/stop call accepts an absolute deadline in `tS` seconds and
 records the time it issued the packet command in `CBlkDev.last_time`.
 With a nonpositive timeout it uses the driver's finite polling bound.
 The ATA report probe checks the two devices, the empty IDE units,
 the stop and start commands, and the optical sector read after starting.
 
-`DskATA.cpp` reads ATA IDENTIFY capacity and LBA28 sectors using PIO.
-`DskAddDev.cpp` reads the primary MBR and follows extended links from
+`DskATA.UCPP` reads ATA IDENTIFY capacity and LBA28 sectors using PIO.
+`DskAddDev.UCPP` reads the primary MBR and follows extended links from
 their base, counting nonempty entries in `CDrv.prt_num` in the order
 used by `DskAddDev.HC::BlkDevAdd`. The compiler exposes the 16-byte
 `CMBRPrt` and 512-byte `CMasterBoot` records from `Kernel/KernelA.HH`,
@@ -3838,8 +3838,8 @@ including the four packed entries at byte 446. DVD startup probes the primary ID
 master and assigns free drive letters starting at `C:`. FAT32 and
 RedSea entries receive filesystem validation. NTFS and other disk types
 keep their reference drive records for low-level access. ATA devices
-retain the caller's write-protection flag, as in TempleOS. `DskBlk.cpp` dispatches reads and protected
-block writes to that device. `DskATA.cpp` implements `ATABlkSel` and
+retain the caller's write-protection flag, as in TempleOS. `DskBlk.UCPP` dispatches reads and protected
+block writes to that device. `DskATA.UCPP` implements `ATABlkSel` and
 `ATAWriteBlks` using LBA28 PIO sector transfers, with channel-wide
 serialization, bounded status polling, and a cache flush. Each write
 sends 128 doublewords per sector, matching the `RepOutU32` call in
@@ -3855,7 +3855,7 @@ Extended partitions, general automatic IDE discovery, LBA48, multiple
 mode and physical-sector sizes other than 512 bytes remain
 pending.
 
-The generic path and lookup helpers in `DskFile.cpp` dispatch to either
+The generic path and lookup helpers in `DskFile.UCPP` dispatch to either
 filesystem; directory contexts, `Cd`, masks, recursive listings, whole-file
 reads, and parent search use the same native `CDirEntry` ABI. Names follow
 the reference's case-sensitive lookup and limited long-name support:
@@ -3935,7 +3935,7 @@ place. `Kernel/BlkDev/DskAddDev.HC::BlkDevAdd` calls `DrvMakeFreeSlot`
 as each entry is visited. Staging the replacement keeps the current
 mounts usable when validation fails.
 
-`Adam/ABlkDev/DskPrt.cpp` follows `DskPrt.HC::DskPrt` for attached ATA
+`Adam/ABlkDev/DskPrt.UCPP` follows `DskPrt.HC::DskPrt` for attached ATA
 devices. It uses the reference cylinder size, 63-sector headers, three
 primary slots, extended partition size, and EBR links. It remounts the
 result and calls quick FAT32 format for each volume. The table writer
@@ -3950,7 +3950,7 @@ The DVD also carries Terry A. Davis's original `Adam/ABlkDev/DskPrt.HC`.
 and extended partition records, FAT32 boot records, and a cold remount
 on a disposable ATA image.
 
-`Kernel/BlkDev/DskATA.cpp` exposes the `U0` HolyC entry points
+`Kernel/BlkDev/DskATA.UCPP` exposes the `U0` HolyC entry points
 `ATAReadBlks` and `ATAWriteBlks` used by the original partitioner. They
 address the registered device by absolute sector and share the native
 PIO and controller locking. The raw read counts
@@ -3961,7 +3961,7 @@ them. The native FAT metadata cache follows raw writes to keep the
 allocation state consistent. The adapters raise
 `'BlkDev'` on rejected transfers and preserve the native write policy.
 
-`Adam/ABlkDev/Mount.cpp` follows `Mount.HC::Mount2` and `Mount`.
+`Adam/ABlkDev/Mount.UCPP` follows `Mount.HC::Mount2` and `Mount`.
 It collects the selected drive settings and writes the HolyC calls
 to the supplied configuration document or executes a temporary
 document. A confirmed whole-device mount enables writes for that
@@ -3970,7 +3970,7 @@ For an occupied letter, `make_free` remounts the same physical ATA
 device. The rewrite keeps unrelated devices at their existing letters.
 ATAPI registration starts with the reference `FSt_ISO9660` marker and
 zero size. Reading a supported RedSea disc initializes the drive.
-`DskCDDVD.cpp::ISOInit` uses the packed `CISOPriDesc` fields. The reference
+`DskCDDVD.UCPP::ISOInit` uses the packed `CISOPriDesc` fields. The reference
 `DskCDDVD.HC::ISOInit` enters its descriptor switch only for `CD001`.
 For a supplementary descriptor with a non-RedSea publisher, it keeps
 `FSt_ISO9660`, records the root extent in optical sectors, and sets the
@@ -3998,10 +3998,10 @@ An explicit ATAPI replacement uses the same drive letter when the drive
 can be released. The native checks reject replacement through remapped
 letters or while a drive is locked or backs a mounted image.
 
-`DskFmt.cpp` follows `DskFmt.HC` for `Fmt` and partition type updates.
-`FAT32Fmt` in `FileSysFAT.cpp` uses the pinned sector-per-cluster
+`DskFmt.UCPP` follows `DskFmt.HC` for `Fmt` and partition type updates.
+`FAT32Fmt` in `FileSysFAT.UCPP` uses the pinned sector-per-cluster
 thresholds, boot record, FSInfo signatures, two FAT copies, and root
-cluster allocation. `BlkWriteZero` in `DskBlk.cpp` clears the metadata
+cluster allocation. `BlkWriteZero` in `DskBlk.UCPP` clears the metadata
 region for a quick format or the entire partition for a full format.
 The ATA FAT32 formatter accepts mounted FAT32 and RedSea volumes and the
 type `01` entries that `DskPrt.HC` prepares for formatting. Volumes below 65,525 clusters
@@ -4023,7 +4023,7 @@ block range, as in `BlkWrite`. `DiskCacheProbe.HC` checks zero and negative
 counts, a write that spans two chunks, write protection, and the blocks
 on either side.
 
-`FileSysRedSea.cpp::RedSeaFormatDrive` follows `RedSeaFmt` for ATA
+`FileSysRedSea.UCPP::RedSeaFormatDrive` follows `RedSeaFmt` for ATA
 partitions and shares the formatter used by RAM and file-backed volumes.
 The partition entry uses FAT32 type `0x0B`, matching `RedSeaFmt`'s call
 to `DrvTypeSet`. The volume record carries RedSea signature `0x88`.
@@ -4045,7 +4045,7 @@ progress display and remaining error behavior still need coverage.
 
 ## File streams
 
-`Kernel/BlkDev/DskCFile.cpp` follows `DskCFile.HC` for `FOpen`,
+`Kernel/BlkDev/DskCFile.UCPP` follows `DskCFile.HC` for `FOpen`,
 `FSize`, `FBlkRead`, `FBlkWrite`, and `FClose`. The native `CFile`
 record and HolyC class share the reference's 168-byte layout. RedSea
 streams use contiguous blocks, including compressed files whose stored
@@ -4073,7 +4073,7 @@ those leftover bytes. [FAT32 stream reads](FAT32StreamRuns.md) gives
 examples for both behaviors from `DskCFile.HC`.
 
 Buffered FAT32 reads follow the selected FAT copy in
-`DskClus.cpp::FAT32ClusNumNext`. The HolyC `FBlkRead` adapter raises
+`DskClus.UCPP::FAT32ClusNumNext`. The HolyC `FBlkRead` adapter raises
 after releasing the locks it acquired. The native C++ path returns a
 failure to the copy or image caller. Concurrent open-stream coherence,
 general truncation, transactional recovery, and full error-path parity
@@ -4088,18 +4088,18 @@ cluster probe checks both read and write rejection, unchanged file
 contents and successful ordinary opens.
 
 FAT32 chain validation follows each link in order and checks for cycles with
-a moving checkpoint. `DskDrv.cpp::DrvFATLoad` reads through the drive cache,
+a moving checkpoint. `DskDrv.UCPP::DrvFATLoad` reads through the drive cache,
 as `DskDrv.HC::DrvFATBlkSet` does through `BlkRead`. Zero-filling a file
 groups consecutive, sector-aligned clusters into writes of up to 128 blocks.
 Partial sectors use read-modify-write. A fragmented chain starts a new write
 at each gap.
 
-`Kernel/BlkDev/DskCopy.cpp` follows `CopySingleZ` and `CopySingle` in
+`Kernel/BlkDev/DskCopy.UCPP` follows `CopySingleZ` and `CopySingle` in
 `DskCopy.HC`. Equal filename attributes select the raw block-stream path
 with a 128-block buffer. Attribute changes select `FileRead` and `FileWrite`
 to expand or encode data. Both paths preserve the source timestamp; the
 stream path also preserves the logical file size and attributes. `FileAttr`
-is in `DskStrA.cpp`, and native HolyC receives the typed `FileRead`,
+is in `DskStrA.UCPP`, and native HolyC receives the typed `FileRead`,
 `FileWrite`, `FileAttr`, and `CopySingle` signatures.
 
 The current copy path checks block I/O return values that the reference
@@ -4107,7 +4107,7 @@ ignores. It can leave a partially written destination on failure and does
 not guarantee transactional replacement. General error diagnostics and
 resident-cache coherence for raw stream writes remain pending.
 
-`Kernel/BlkDev/DskBlk.cpp` exposes the HolyC `BlkRead` and `BlkWrite`
+`Kernel/BlkDev/DskBlk.UCPP` exposes the HolyC `BlkRead` and `BlkWrite`
 exceptions from `DskBlk.HC`. A request outside the partition raises
 `Drv`. A protected write raises `BlkDev`. The adapter raises after the
 transfer releases any lock it acquired. A caller that owns the drive
@@ -4121,16 +4121,16 @@ Both builds and pinned TempleOS saved the same 168-byte tree and read
 sector 511 in QEMU. The block probe also checks the exception tags,
 preservation of the caller's lock, and zero-block operations.
 
-`Del` in `DskCopy.cpp` resolves a directory context and calls
-`RedSeaFilesDel` in `FileSysRedSea.cpp`. The latter marks matching directory
+`Del` in `DskCopy.UCPP` resolves a directory context and calls
+`RedSeaFilesDel` in `FileSysRedSea.UCPP`. The latter marks matching directory
 entries deleted and releases their contiguous extents in the allocation
 bitmap. It excludes dot names, counts files only, and deletes directories
-only when requested. `DirMk` in `DskDirB.cpp` supports preallocating directory
+only when requested. `DirMk` in `DskDirB.UCPP` supports preallocating directory
 blocks for a specified entry count. As in TempleOS, `Del` on a nonempty
 directory with `del_dir` set is not a recursive deletion; use `DelTree`
 to reclaim the descendant extents as well.
 
-`Adam/ABlkDev/ADskADump.cpp` follows the opening of `ADskA.HC` for `DBlk`,
+`Adam/ABlkDev/ADskADump.UCPP` follows the opening of `ADskA.HC` for `DBlk`,
 `DClus`, and `Dump`. It loads with the compiler module to use `DocD` and
 keeps the public HolyC read and write calls, including their exceptions.
 The dump returns the live hex editor buffer, and `View` accepts Esc to
@@ -4138,13 +4138,13 @@ write changes or Shift-Esc to leave the disk unchanged. The disk demos
 test exercises block, cluster and file dumps on a scratch RedSea drive,
 including a cluster offset, changed bytes and cancellation.
 
-`Adam/ABlkDev/ADskA.cpp` follows `ADskA.HC` for `Copy`, `Move`, `CopyTree`,
+`Adam/ABlkDev/ADskA.UCPP` follows `ADskA.HC` for `Copy`, `Move`, `CopyTree`,
 `DelTree`, and `Touch`. It traverses the actual `FilesFind` lists, preserves their
 ordering, and builds target paths from the directory context. `CopyTree2`
 counts one for each visited directory, including the destination root, as
 the reference does despite its files-only API comment. A same-drive
 destination inside the resolved source directory is rejected. `ScanFlags`
-in `Kernel/StrB.cpp` uses the file utility flag list from `KDefine.cpp`.
+in `Kernel/StrB.UCPP` uses the file utility flag list from `KDefine.UCPP`.
 It updates arbitrary-length flag arrays with locked bit operations, as
 in `StrB.HC`. The native `Touch` adapter propagates allocation and flag
 errors after releasing its disk lock and directory entries.
@@ -4179,7 +4179,7 @@ operations reclaim their allocation chains and leave the original image
 unchanged. The FAT32 nonempty-directory deletion guard remains a separate
 compatibility difference.
 
-`Adam/ABlkDev/ADskB.cpp` follows `ADskB.HC` for the public directory
+`Adam/ABlkDev/ADskB.UCPP` follows `ADskB.HC` for the public directory
 tree and file utility operations. Serialization writes a marker and
 the 64-byte `CDirEntry.start` payload for each entry. It emits a zero
 marker at the end of each sibling list. Deserialization rebuilds the
@@ -4201,7 +4201,7 @@ unit is supplied. It uses the stored size if the header block cannot
 be read. `FF`, `Zip`, and `Unzip` use the
 reference's file utility flags, including recursive descent by default.
 
-`Adam/ABlkDev/DskChk.cpp` follows `DskChk.HC` for disk allocation checks,
+`Adam/ABlkDev/DskChk.UCPP` follows `DskChk.HC` for disk allocation checks,
 free-space queries, the drive allocation map, and the partition chart.
 `RedSeaChkDsk` and `FAT32ChkDsk` use the recursive directory readers
 directly so a failed enumeration cannot lead to orphan repair. The
@@ -4224,24 +4224,34 @@ from `Drv`, as in `DskChk.HC::DrvUnused`. The drive report test checks
 the block device fields, free-space display, both diagnostics, and
 the restored current directory.
 
-`Adam/Opt/Utils/LineRep.cpp` follows `LineRep1`, `LineRep2`,
+`Adam/Opt/Utils/LineRep.UCPP` follows `LineRep1`, `LineRep2`,
 `LineRep`, `SizeRep1`, `SizeRep2` and `SizeRep` in Terry A. Davis's
 `LineRep.HC`. The six HolyC stack adapters live in `LineRep.asm`.
 The line report uses the last entry's DolDoc row plus two, and
 both reports build collapsed directory sections with file links.
+`FileUtilityFlags` in `Adam/ABlkDev/ADskB.UCPP` applies the caller's flags
+after the default `+r+S`. This lets `-r` clear recursion while keeping
+`FUF_JUST_SRC`. As in `Kernel/BlkDev/DskStrA.HC::FilesFindMatch`, the
+caller's wildcard and exclusion masks apply before the source filter.
+UnholyOS extends `Kernel/KernelA.HH::FILEMASK_SRC` with the four UnholyC++
+forms. The kernel and `Compiler/AsmInit.UCPP` share the same pattern.
+`DocRead` uses `Kernel/BlkDev/DskFile.UCPP::FileRead2` to expand compressed
+files before layout. `make test-file-diff` checks each file and both totals
+on a temporary RAM drive. See [File Utils](../Doc/FileUtils.DD) for examples.
+
 `SizeRep` accumulates file sizes without adding directory storage.
-It shares the compressed-file length lookup with `ADskB.cpp`.
+It shares the compressed-file length lookup with `ADskB.UCPP`.
 `Size1` and `SizeRep1` take a pointer to the flags and write each
 subtotal to `CDirEntry.user_data`. `SizeRep2` reads those subtotals
 when it builds the document. `make test-directory-reports` checks
 the saved DolDoc text against the original DVD, exercises a nested
 tree on drive B and checks the serialized bytes of 128 siblings.
 
-`Adam/Opt/Utils/LinkChk.cpp` follows Terry A. Davis's `LinkChk.HC`.
+`Adam/Opt/Utils/LinkChk.UCPP` follows Terry A. Davis's `LinkChk.HC`.
 It scans DolDoc files in cluster order by default and reports broken
 links and malformed entries as file links to their rows. A key press
 stops the scan and returns the number of problems found so far.
-`Adam/DolDoc/DocLink.cpp`
+`Adam/DolDoc/DocLink.UCPP`
 resolves links from the document's directory. As in `DocLinkChk`,
 file-line links check whether the file exists, and Bible links check
 the book name. Help index and dictionary links are accepted without
@@ -4258,7 +4268,7 @@ links, Bible book names, malformed entries, diagnostics, recursion,
 cancellation and read-only scanning. The native boot run also checks
 state restoration after a HolyC exception.
 
-`Kernel/Compress.cpp` exposes `CompressBuf` and `ExpandBuf` with the
+`Kernel/Compress.UCPP` exposes `CompressBuf` and `ExpandBuf` with the
 17-byte `CArcCompress` record from `Kernel/KernelA.HH`. The record's
 zero-width `body` marks the first payload byte. Both APIs allocate
 their result on the requested task heap, and expansion appends a
@@ -4280,11 +4290,11 @@ TempleOS `c26482bb6ad3f80106d28504ec5db3c6a360732c`.
 
 ## HolyC function pointers
 
-`Compiler/PrsVar.cpp` follows `PrsType` in `Compiler/PrsVar.HC` for
+`Compiler/PrsVar.UCPP` follows `PrsType` in `Compiler/PrsVar.HC` for
 parenthesized function-pointer declarations. Local variables, globals,
 record members, and parameters carry their signatures in the existing
 `CHashFun` records. An indirect call uses the same argument conversions
-and defaults as a direct call. `Compiler/BackC.cpp` saves the target
+and defaults as a direct call. `Compiler/BackC.UCPP` saves the target
 before evaluating arguments and applies the signature's stack cleanup
 rule. The original backend also uses `IC_CALL_INDIRECT` for this path.
 
@@ -4294,7 +4304,7 @@ calls. It also rebinds a pointer while evaluating an argument.
 Pointer arithmetic loses the callable signature, as in the pinned
 compiler. Relocatable initializers are still pending.
 
-`Compiler/PrsExp.cpp` follows `PrsUnaryModifier` in `Compiler/PrsExp.HC` for
+`Compiler/PrsExp.UCPP` follows `PrsUnaryModifier` in `Compiler/PrsExp.HC` for
 postfix function-pointer casts. The cast parses an unnamed signature through
 `PrsType` and keeps it alive until code emission finishes. A call through
 a declared pointer uses the declaration for argument conversion, default
@@ -4305,7 +4315,7 @@ compiler's miscellaneous list. `COCDel` hands that record to `HashDel`.
 The native compiler releases the base record. Stock execution stalled
 on the cast-and-bind probe.
 
-`PrsDotDotDot` in `Compiler/PrsVar.cpp` follows the corresponding HolyC
+`PrsDotDotDot` in `Compiler/PrsVar.UCPP` follows the corresponding HolyC
 routine for native variadic functions and pointer signatures. The hidden
 `argc` and inline `argv` members follow the fixed parameters at positive RBP
 offsets. Their count is excluded from `arg_cnt` and `member_cnt`; `argv`
@@ -4313,7 +4323,7 @@ retains the reference's 127-element array metadata. Variadic functions use
 caller cleanup, including indirect calls. Explicit `argpop` variadic calls
 remain unsupported.
 
-`Compiler/PrsVar.cpp::PrsFunArgs` follows the function-argument branch
+`Compiler/PrsVar.UCPP::PrsFunArgs` follows the function-argument branch
 of `PrsVarLst` in `Compiler/PrsVar.HC`. Semicolons can separate formal
 parameters in definitions, prototypes, and function pointer types.
 The parser skips empty semicolon groups and accepts a trailing comma.
@@ -4346,7 +4356,7 @@ declaration before reading the next statement.
 
 ## Class member metadata
 
-`Compiler/PrsStmt.cpp` tracks the class offset used by
+`Compiler/PrsStmt.UCPP` tracks the class offset used by
 `Compiler/PrsVar.HC::PrsVarLst`. In a declaration, `$$` gives the current
 byte offset. An inherited class starts at the size of its base. Members of
 an anonymous union share the union's origin. `Adam/WallPaper.HC` uses
@@ -4388,12 +4398,12 @@ reads the same machine word as a class expression in other contexts.
 A direct call to an `I16i`-backed class function can still observe the
 full integer returned in `RAX`.
 
-`PrsMemberMeta` in `Compiler/PrsVar.cpp` follows the class-member branch
+`PrsMemberMeta` in `Compiler/PrsVar.UCPP` follows the class-member branch
 of `PrsVarLst` in `Compiler/PrsVar.HC`. A declaration can attach named
 strings and evaluated expressions to each member, including `format`
 strings. Each `CMemberLstMeta` is prepended to the member's list, so
 repeated names resolve to the last declaration. `MemberMetaData` and
-`MemberMetaFind` in `Compiler/LexLib.cpp` return the value and record,
+`MemberMetaFind` in `Compiler/LexLib.UCPP` return the value and record,
 respectively; the latter distinguishes a missing value from zero.
 `ClassMemberLstDel` frees the metadata and owned strings.
 
@@ -4415,17 +4425,17 @@ accepts string terms, including arguments to JIT compile-time calls.
 Expressions that require executing or relocating unfinished AOT code
 remain pending.
 
-`KernelRecords.cpp` exposes the compiler's member and class records for HolyC
+`KernelRecords.UCPP` exposes the compiler's member and class records for HolyC
 reflection, including `Fs->hash_table`, `HashFind`, and `MemberFind`.
 The records retain their ABI sizes; debugger and external-usage pointers
 are exposed as opaque addresses. The original `Demo/ClassMeta.HC` runs
 unchanged.
 
-`Adam/ADbg.cpp` follows `Adam/ADbg.HC` for `ClassRep2`, `ClassRep`,
+`Adam/ADbg.UCPP` follows `Adam/ADbg.HC` for `ClassRep2`, `ClassRep`,
 and `ClassRepD`, using the compiler's actual class and member records.
 It reports base classes, nested records, bounded arrays, scalar values,
 and strings. The dynamic report uses bound DolDoc data entries; scalar
-entries refresh from and write back to the reported memory. `Kernel/KDbg.cpp`
+entries refresh from and write back to the reported memory. `Kernel/KDbg.UCPP`
 provides pointer validation, including the native fixed boot records for
 the CPU and Adam task. `Gs` and the native `CCPU` member declarations
 allow the original `Demo/LastClass.HC` to run unchanged. `CTask` reflection
@@ -4438,9 +4448,9 @@ saved registers before calling `ClassRep`. `Uf` uses the debug map's final
 entry to find the code length, then calls `Un` and prints the length. It calls
 `U` for a symbol without a debug map.
 
-`Adam/DolDoc/DocForm.cpp` follows `DocForm.HC` for metadata-driven form
+`Adam/DolDoc/DocForm.UCPP` follows `DocForm.HC` for metadata-driven form
 construction, navigation, bound data formatting and scanning, list fields,
-checkboxes, and reallocated string fields. `DocEd.cpp` handles modal editing
+checkboxes, and reallocated string fields. `DocEd.UCPP` handles modal editing
 and restores the caller's document and window state. `DocPlain`, `DocPutKey`,
 and `DocRecalc` connect the entries to parsing, input, and rendering.
 Form navigation uses the entry type's default tag flag, hex fields, and links
@@ -4449,19 +4459,19 @@ the original cursor-column reset when it reaches the document head.
 Up and Down use the editor's line movement, including its handling of
 collapsed tree entries in the file picker.
 The original `Demo/Dsk/DataBase.HC` and `Demo/DolDoc/Form.HC` run unchanged.
-`DocDataScan` uses the shared `Kernel/StrScan.cpp` scanner for bound
+`DocDataScan` uses the shared `Kernel/StrScan.UCPP` scanner for bound
 fields. The full editor status bar, menu, undo, and task-end handling
 remain incomplete. List selection opens the picker in a popup task.
 
-`Kernel/BlkDev/DskDirB.cpp` exposes `HomeSet`, and the compiler headers expose
+`Kernel/BlkDev/DskDirB.UCPP` exposes `HomeSet`, and the compiler headers expose
 the existing RAM-drive creation and lookup APIs so the database can write
 to a writable home directory. The same unchanged database also writes to
 FAT32 ATA storage through the buffered file-stream APIs, with record
 creation, editing, cancellation, and cold-reboot retrieval tested against
-the pinned guest. `Compiler/PrsExp.cpp` accepts address-of on
+the pinned guest. `Compiler/PrsExp.UCPP` accepts address-of on
 array expressions used by the original form's `StrCpy(&fds.name, ...)`.
-`Kernel/KLoad.cpp` exposes the existing `_STRCPY` adapter under its HolyC
-name; the `ToUpper` adapter in `Kernel/StrA.cpp` supplies the reference
+`Kernel/KLoad.UCPP` exposes the existing `_STRCPY` adapter under its HolyC
+name; the `ToUpper` adapter in `Kernel/StrA.UCPP` supplies the reference
 character conversion without the reference compiler's intrinsic lowering.
 
 The kernel header table stores numeric and string defaults in a tagged
@@ -4470,13 +4480,13 @@ runtime argument records and the pinned DVD loader address.
 
 ## Date and numeric prompts
 
-`Adam/DolDoc/DocGet.cpp` follows `GetI64`, `GetF64`, and `GetDate` in
+`Adam/DolDoc/DocGet.UCPP` follows `GetI64`, `GetF64`, and `GetDate` in
 `DocGet.HC`. Numeric expressions run through the native compiler and
 retry on failure or an out-of-range result. Blank input returns the
 default even if it lies outside the range. Date input uses the reference
-calendar expression syntax in `Kernel/StrScan.cpp`.
+calendar expression syntax in `Kernel/StrScan.UCPP`.
 
-`Kernel/KDate.cpp` shares the reference month tables between
+`Kernel/KDate.UCPP` shares the reference month tables between
 `Struct2Date`, `Date2Struct`, and the calendar boundary functions.
 `local_time_offset` starts at zero and is exposed as a native `CDate`.
 `Now` converts the RTC's local time to UTC; date expressions calculate
@@ -4485,7 +4495,7 @@ formatting and directory listings add it back before displaying the
 date. `NowDateTimeStruct` reads the CMOS registers in reference order,
 under `SEMA_SYS_DATE`, and returns the local calendar record. `Bcd2Bin`
 accumulates all sixteen nibbles of its input. Both routines have typed
-HolyC declarations in `Compiler/RuntimeHeaders.cpp`.
+HolyC declarations in `Compiler/RuntimeHeaders.UCPP`.
 
 The date scanner splits fields before converting numeric prefixes and
 narrows them to the reference record widths. `Struct2Date` reproduces
@@ -4497,19 +4507,19 @@ floating-point comparisons remain outside this prompt implementation.
 
 ## Queue primitives and source paths
 
-`Compiler/BackC.cpp` emits the queue operations from `BackC.HC` and
+`Compiler/BackC.UCPP` emits the queue operations from `BackC.HC` and
 the string-length operation from `Templates.HC`. The compiler keeps the
 reference opcodes for `QueInit`, `QueIns`, `QueInsRev`, `QueRem`, and
 `StrLen`. `CQue` exposes its two actual pointers. `StrCpy` uses the
 existing native `_STRCPY` entry point and HolyC calling convention.
 
-`StreamDir` in `Compiler/CMisc.cpp` obtains the active source directory
+`StreamDir` in `Compiler/CMisc.UCPP` obtains the active source directory
 and writes its quoted name to the compile-time stream, as in `CMisc.HC`.
 It skips define-expansion frames to reach the source file. The `__DIR__`
 define invokes it through `#exe`. This is needed by the unchanged
 application loaders rather than a fixed path for any particular app.
 
-`Compiler/KernelRecords.cpp` describes the implemented block-device globals
+`Compiler/KernelRecords.UCPP` describes the implemented block-device globals
 using the actual `CBlkDevGlbls` fields and array offsets, including
 `home_dir`. Cache pointers remain outside the exposed record members
 until the cache subsystem is implemented. The original `Apps/TimeClock`
@@ -4518,21 +4528,21 @@ The probes set a temporary RAM home directory and restore it afterward.
 
 The distribution includes Terry A. Davis's unchanged `Apps/Budget`
 sources and account list from the pinned revision. The DVD stores
-them at the original compressed paths. `Compiler/KernelRecords.cpp`
+them at the original compressed paths. `Compiler/KernelRecords.UCPP`
 exposes `CDocEntryBase.user_data` on the base and derived records.
 `BgtStrs.HC::StrFileRead` uses the field for string indexes, and
 `BgtMain.HC::BgtRegen` uses it to associate rows with ledger entries.
-`Adam/DolDoc/DocChar.cpp` follows `Adam/DolDoc/DocChar.HC` for
+`Adam/DolDoc/DocChar.UCPP` follows `Adam/DolDoc/DocChar.HC` for
 `EdCursorLeft` and `EdCursorRight`. Plain arrows split editable text into
 entries. Shift updates the selection on traversed entries, including soft
 wraps and indents. Ctrl moves to the edge of the displayed row. Form navigation
 runs when the cursor changes entries.
-`Adam/DolDoc/DocNew.cpp::DocEntryNewTag` copies the suffix tag, its length,
+`Adam/DolDoc/DocNew.UCPP::DocEntryNewTag` copies the suffix tag, its length,
 formatting, and position fields as in `DocNew.HC`. When flags refer to fields
 in `CDocEntry`, the C++ copy reserves that record's storage and leaves the
 payload zeroed.
 
-`Adam/DolDoc/DocChar.cpp::EdCharIns` follows `Adam/DolDoc/DocChar.HC`
+`Adam/DolDoc/DocChar.UCPP::EdCharIns` follows `Adam/DolDoc/DocChar.HC`
 for printable keys in editable text. Insertion keeps the current entry
 and moves the cursor past the new byte. Overstrike replaces the byte in
 place and advances to the next entry if the cursor has reached the end
@@ -4556,7 +4566,7 @@ the `DocChar.HC` sizes. The C++ path acquires both allocations before
 releasing the old buffers. `DOCEF_UPDATE_DATA` controls scanning the edited
 tag back into the field value.
 
-`Adam/DolDoc/DocForm.cpp::DocDataFmt` follows the empty-buffer and tag
+`Adam/DolDoc/DocForm.UCPP::DocDataFmt` follows the empty-buffer and tag
 growth rules in `Adam/DolDoc/DocForm.HC`. A new dynamic data buffer sets the
 field length to `MSize(data)-2`. When the formatted text reaches the
 available width, the tag allocates the text length plus eight bytes and
@@ -4569,10 +4579,10 @@ selection traversal in forms. Enter on an editable data field runs
 `EdCharIns`, which inserts a newline in insert mode and moves past the
 current displayed row in overstrike mode.
 
-`Adam/DolDoc/DocRun.cpp::DocEntryRunCpp` uses the list action from
+`Adam/DolDoc/DocRun.UCPP::DocEntryRunCpp` uses the list action from
 `DocRun.HC` for both forms and standalone list widgets. It looks up the
 define list in the document window task's table and calls the bound HolyC
-entry for `DocPopUpGet.cpp::PopUpPickLstCpp`. Selecting an alias writes its
+entry for `DocPopUpGet.UCPP::PopUpPickLstCpp`. Selecting an alias writes its
 canonical index and displays the canonical label. CANCEL leaves the field
 in place.
 `make test-doc-list` exercises a standalone widget and the unchanged
@@ -4608,14 +4618,14 @@ longer than the pinned Git blob. `JukeBox.HC.Z`, `Psalmody.HC.Z`,
 files preserve the DVD's `0x1F` shift spaces. The other six assets expand
 to the same bytes on both DVDs.
 
-`Compiler/AsmInit.cpp` exposes `TTS_LOCKED_CONST`, `GR_WIDTH`,
+`Compiler/AsmInit.UCPP` exposes `TTS_LOCKED_CONST`, `GR_WIDTH`,
 `ARf_PSALMODY_JUKEBOX`, and `TK_F64` from `Kernel/KernelA.HH`.
 The original HolyC uses them for jukebox task titles, graphics
 coordinates, popup registration, and recognition of floating-point
 tokens in song tempo and staccato settings.
 
 `DocPutKey.HC::DocPutKey` sends newlines from `PutChars` directly to
-`EdCharIns`. `DocPutKey.cpp` keeps the cursor at the insertion point for
+`EdCharIns`. `DocPutKey.UCPP` keeps the cursor at the insertion point for
 that output, including when `DOCF_FORM` is set. `PsmMenu` relies on this
 to insert blank rows after its piano sprite.
 
@@ -4629,7 +4639,7 @@ cursor columns, soft wraps, and form data in both guests.
 
 ## HolyC exception statements
 
-`Compiler/PrsStmt.cpp` follows `PrsTryBlk` in `Compiler/PrsStmt.HC`.
+`Compiler/PrsStmt.UCPP` follows `PrsTryBlk` in `Compiler/PrsStmt.HC`.
 The generated code installs the catch and cleanup labels with
 `SysTry` from `Kernel/KExcept.HC`. A handler can accept by setting
 `Fs->catch_except`. Declining leaves the original exception for the next
@@ -4659,8 +4669,8 @@ task exits. Before the Adam server starts, the unhandled path writes
 the serial diagnostic and halts. The initial throw diagnostic uses
 the native serial log.
 
-`Kernel/KExcept.cpp` follows `Break`, `BreakLock`, and
-`BreakUnlock` in `KExcept.HC`. `KeyDev.cpp` records the
+`Kernel/KExcept.UCPP` follows `Break`, `BreakLock`, and
+`BreakUnlock` in `KExcept.HC`. `KeyDev.UCPP` records the
 Ctrl-Alt-C request and `Sched.asm` handles it after saving the
 task context, following `BREAK_FOCUS_USER` in `Sched.HC`.
 Locked tasks receive a pending flag; unlocking delivers the
@@ -4668,7 +4678,7 @@ exception. The Shift-Esc path posts a keyboard message without
 replacing the saved return address. Native drive and block locks
 do not yield while held. Full drive-lock release is still pending.
 
-`Kernel/Sched.cpp` follows `TaskFocusNext` and `END_FOCUS_USER` in
+`Kernel/Sched.UCPP` follows `TaskFocusNext` and `END_FOCUS_USER` in
 `Kernel/Sched.HC`. The core 0 scheduler handles focus, kill, and break in
 that order. Ctrl-Alt-N and Ctrl-Alt-Tab follow the task queue, skip tasks
 marked for self-focus, and call the native `WinToTopCpp` directly.
@@ -4676,7 +4686,7 @@ The reference calls it through `EXT_WIN_TO_TOP`. Ctrl-Alt-X selects the
 next task and passes the former focus task through the regular task-end
 path. The native kill helper guards the window manager and Seth task.
 
-`Kernel/KMain.cpp` implements `Reboot` from `Kernel/KMain.HC`. It
+`Kernel/KMain.UCPP` implements `Reboot` from `Kernel/KMain.HC`. It
 disables interrupts, clears the BIOS reset flag and the CMOS shutdown
 code, and requests a hardware reset through port `0x92`. Shift-Delete
 with Ctrl and Alt held follows the regular keyboard path. Ctrl-Alt-Delete
@@ -4686,17 +4696,17 @@ when other cores are active. `MPHalt` sets `mp_cnt` to one and sends an NMI
 to the other cores, where the existing NMI handler enters `SysHlt`.
 `CtrlAltT` calls `User` for Ctrl-Alt-T and Ctrl-Alt-Escape once
 document startup is ready. Its wait can yield from the window manager.
-`Adam/Training.cpp` lists the Delete, Escape, and Tab aliases before
+`Adam/Training.UCPP` lists the Delete, Escape, and Tab aliases before
 the letter callbacks, following `KeyMapCtrlAltFamily` in
 `Adam/Training.HC`.
-`Adam/Win.cpp` translates `ExtendedASCII` and `CtrlAltA` from
+`Adam/Win.UCPP` translates `ExtendedASCII` and `CtrlAltA` from
 `Adam/Win.HC`. The callback saves the focused task, starts the chooser
 task, and posts the chosen byte to the saved task through the regular
 `PostMsg` input-filter path. The paired message uses `MSG_KEY_DOWN_UP`.
 
 ## Kernel memory dumps
 
-`Kernel/KDbg.cpp` translates `D`, `Dm`, and `Da` from `Kernel/KDbg.HC`.
+`Kernel/KDbg.UCPP` translates `D`, `Dm`, and `Da` from `Kernel/KDbg.HC`.
 The dump retains 16 bytes per row, short-row padding, offset and address
 formats, and the character output through `PutChars`. `Da` uses the
 symbolic formatter for the address stored in each pointer slot. The
@@ -4704,7 +4714,7 @@ HolyC exports use the defaults and argument order from `KernelC.HH`.
 
 ## Kernel math helpers
 
-`Kernel/KMathB.cpp` follows the function order and branches in
+`Kernel/KMathB.UCPP` follows the function order and branches in
 `Kernel/KMathB.HC` for `Clamp`, `Min`, `Max`, `Pow10I64`, `FloorU64`,
 `CeilU64`, `RoundI64`, `FloorI64`, and `CeilI64`. Unsigned intermediate
 addition and subtraction preserve 64-bit wraparound; signed remainders
@@ -4716,7 +4726,7 @@ including the result of -10 for `CeilI64(-1,10)`.
 the zero-argument `RandU16` in `Kernel/KMathB.HC`. It advances the same
 task-local seed, samples the timestamp counter once when timer randomness
 is enabled, and returns the low unsigned 16 bits. Neither ABI requires
-a stack adapter for this call. The other random widths use `KMathB.cpp`.
+a stack adapter for this call. The other random widths use `KMathB.UCPP`.
 
 The floating-point C++ entry points pass binary64 bits through integer
 registers. `F64CompareBits` in `Kernel/KMathA.asm` uses `FCOMIP`, as emitted
@@ -4726,8 +4736,8 @@ second operand, `Max` selects the first, and `Clamp` selects its upper
 bound when the upper comparison is unordered. These choices also retain
 the selected operand's signed-zero and NaN payload bits.
 
-`Compiler/RuntimeHeaders.cpp` supplies the signatures from `Kernel/KernelC.HH`.
-`Kernel/KLoad.cpp` and the explicit `KUtils.asm` adapters expose the same
+`Compiler/RuntimeHeaders.UCPP` supplies the signatures from `Kernel/KernelC.HH`.
+`Kernel/KLoad.UCPP` and the explicit `KUtils.asm` adapters expose the same
 HolyC names, argument order, return register, and callee stack cleanup.
 The focused fixture runs through both source execution and a guest-built
 TOSB module; the host driver compares them with the pinned runtime trace.
@@ -4746,12 +4756,12 @@ startup and interrupt work.
 
 ## Interactive debugger
 
-`Compiler/OptLib.cpp::OptClassFwd` follows the class-forwarding chain
+`Compiler/OptLib.UCPP::OptClassFwd` follows the class-forwarding chain
 used by the original `Adam/ADbg.HC` class and register reports. Its
 HolyC entry returns the final class record. The guest compiler also
 publishes the register-count and no-register constants used by those reports.
 
-`Kernel/EdLite.cpp` follows `EdLite.HC` for the debugger's raw text editor.
+`Kernel/EdLite.UCPP` follows `EdLite.HC` for the debugger's raw text editor.
 It draws the line queue through `RawPutChar`, reads keys through `GetKey`,
 and writes LF-separated lines while preserving the opaque data after the
 first NUL. Escape saves and Shift-Escape discards edits. The editor
@@ -4759,7 +4769,7 @@ restores the entry task's raw, debugger, single-user and interrupt state.
 It changes line allocation to return safely if memory runs out.
 
 Raw `Ed` calls use `EdLite`. `Fix` opens the saved file-and-line string.
-`Kernel/FunSeg.cpp` follows `FunSeg.HC` for `E` and `Man`, which use
+`Kernel/FunSeg.UCPP` follows `FunSeg.HC` for `E` and `Man`, which use
 `EdLiteFileLine` in raw mode and the DolDoc editor otherwise. The native
 adapters preserve the reference arguments and defaults.
 
@@ -4771,7 +4781,7 @@ cancel and save, the compressed document's binary tail, `Ed`, `Fix`,
 
 `INT_FAULT` in `Kernel/KInts.asm` records the interrupt number, error
 code, and CPU state in `CTask` as in `Kernel/KInts.HC`. `Fault2` and
-`Fault3` in `Kernel/KDbg.cpp` run the terminal on the faulting task.
+`Fault3` in `Kernel/KDbg.UCPP` run the terminal on the faulting task.
 They use the raw `SysGetStr2` reader until that terminal exits, restore
 the previous console state, and return through `TASK_CONTEXT_RESTORE`.
 The NASM entry leaves the hardware frame beneath the interrupted stack
@@ -4796,9 +4806,9 @@ report. `DebugExtensionProbe.HC` installs a HolyC resume handler, hits a
 breakpoint, checks the saved instruction pointer and callback arguments,
 and advances the pointer so execution returns to the caller.
 
-`Kernel/StrB.cpp` passes `Help` to the debugger's command list or opens
+`Kernel/StrB.UCPP` passes `Help` to the debugger's command list or opens
 the help index as in `Kernel/StrB.HC`. `DocTop` in
-`Adam/DolDoc/DocRecalcLib.cpp` moves the popup cursor to the beginning of
+`Adam/DolDoc/DocRecalcLib.UCPP` moves the popup cursor to the beginning of
 that document. The keyboard test covers the debugger help path.
 External debugger callbacks and nested faults remain outside the
 tested behavior.
@@ -4809,17 +4819,17 @@ tested behavior.
 in `Kernel/KUtils.HC`. Both routines address the byte containing the bit
 offset and access a quadword there. Extraction uses the x86 shift-count
 mask, so widths 0 and 64 both produce zero. Both routines pop 24 bytes
-of arguments. `Kernel/KLoad.cpp` exports the assembly labels and
-`Compiler/RuntimeHeaders.cpp` supplies the HolyC declarations from `KernelB.HH`.
+of arguments. `Kernel/KLoad.UCPP` exports the assembly labels and
+`Compiler/RuntimeHeaders.UCPP` supplies the HolyC declarations from `KernelB.HH`.
 The same tables expose `BEqu` for the existing `_BEQU` entry point.
 
 ## String scanning and transformations
 
-`StrScan` in `Kernel/StrScan.cpp` follows `Kernel/StrScan.HC`'s format
+`StrScan` in `Kernel/StrScan.UCPP` follows `Kernel/StrScan.HC`'s format
 loop and conversion order. The variadic adapter in `Kernel/KUtils.asm`
 passes the two fixed arguments, argument count, and inline argument
 vector to C++. The caller retains responsibility for the variadic stack.
-`Kernel/KLoad.cpp` and `Compiler/RuntimeHeaders.cpp` expose the original name
+`Kernel/KLoad.UCPP` and `Compiler/RuntimeHeaders.UCPP` expose the original name
 and typed signature.
 
 Literal format characters advance the source without testing equality.
@@ -4848,7 +4858,7 @@ reading the clock; calendar boundaries retain the fractional day and
 32-bit day wraparound. Each local-time adjustment reads the exposed
 `local_time_offset`. The documented calendar table guards still apply.
 
-`DocDataScan` in `Adam/DolDoc/DocForm.cpp` uses an eight-byte temporary
+`DocDataScan` in `Adam/DolDoc/DocForm.UCPP` uses an eight-byte temporary
 for small scalar fields and passes larger destinations directly to
 `StrScan`. It retains tag truncation, terminator restoration, and
 reallocated string ownership from `DocForm.HC`. Like the reference,
@@ -4867,10 +4877,10 @@ use the original HolyC types and the existing `_MSIZE` and `_MSIZE2`
 adapters. Assertions pin the shared record size and offsets; the rest
 of the heap-control record's metadata remains incomplete.
 
-`Kernel/StrA.cpp` implements `Spaces2Tabs`, `StrUtil`, the first and last
+`Kernel/StrA.UCPP` implements `Spaces2Tabs`, `StrUtil`, the first and last
 marker operations, and `StrFind` in reference order. `Kernel/StrA.asm`
 retains the `_STRMATCH` instruction sequence, local label order, and
-`RET 16`, with a separate C++ argument adapter. `Kernel/StrB.cpp`
+`RET 16`, with a separate C++ argument adapter. `Kernel/StrB.UCPP`
 implements `Tabs2Spaces`, `ScaleIndent`, and `MStrUtil`. The public
 `SUF_*` and `SFF_*` flags come from `Kernel/KernelA.HH`.
 
@@ -4882,10 +4892,10 @@ the reference allocation and freeing order; indentation uses the x87
 rounding helper. Invalid pointers, malformed widths, allocation
 exhaustion, and extreme indentation factors require further comparison.
 
-`Kernel/StrA.cpp::WildMatch` follows Terry A. Davis's `Kernel/StrA.HC`.
+`Kernel/StrA.UCPP::WildMatch` follows Terry A. Davis's `Kernel/StrA.HC`.
 A star scans for the next byte literally, including a following question
 mark or star. An empty input succeeds if the remaining pattern starts
-with a star. `Kernel/BlkDev/DskStrA.cpp::FilesFindMatch` shares the
+with a star. `Kernel/BlkDev/DskStrA.UCPP::FilesFindMatch` shares the
 matcher and ends each mask at a semicolon. The file-mask list stops
 at its first empty component. The standalone call treats semicolons
 as ordinary bytes.
@@ -4913,8 +4923,8 @@ and `RET 16` or `RET 24` cleanup. The explicit C++ adapters for routines
 that use `BL` as scratch preserve `RBX` and translate the SysV argument
 registers into that stack layout. `_STRCPY` retains its null destination
 and null source behavior. `_STRIMATCH` retains its null and empty needle
-checks and preserves `RSI` and `RDI` at the raw entry. `KLoadExports.cpp` exports
-the original raw symbols and public names; `RuntimeHeaders.cpp` supplies the
+checks and preserves `RSI` and `RDI` at the raw entry. `KLoadExports.UCPP` exports
+the original raw symbols and public names; `RuntimeHeaders.UCPP` supplies the
 signatures from `Kernel/KernelC.HH`, including required count arguments.
 
 `Str2F64` now calls `StrNCmp` for its infinity prefix, and `Str2Date`
@@ -4925,7 +4935,7 @@ entry accepts the existing integer-width argument.
 
 ## Kernel string definitions
 
-`Kernel/KDefine.cpp` implements `DefineLoad`, `Define`, `DefineCnt`, and
+`Kernel/KDefine.UCPP` implements `DefineLoad`, `Define`, `DefineCnt`, and
 `DefinePrint` alongside the existing list functions from Terry A. Davis's
 `Kernel/KDefine.HC`. `DefineLoad` allocates the record in the current
 task's data heap, copies its name and string, sets `cnt` to -1, and leaves
@@ -4942,8 +4952,8 @@ helpers for undefined definitions so it can release temporary output.
 string. A formatting exception therefore occurs before publication.
 
 The public adapters remain in `Kernel/KUtils.asm`, with exports in
-`Kernel/KLoad.cpp` and declarations from `Kernel/KernelC.HH` registered
-by `Compiler/RuntimeHeaders.cpp`. `Define` and `DefineCnt` pop one stack argument;
+`Kernel/KLoad.UCPP` and declarations from `Kernel/KernelC.HH` registered
+by `Compiler/RuntimeHeaders.UCPP`. `Define` and `DefineCnt` pop one stack argument;
 `DefineLoad` pops two and passes its real HolyC frame. `DefinePrint` has
 two fixed arguments followed by `argc` and inline `argv`, with caller
 cleanup. Its return type is `U0`.
@@ -4975,7 +4985,7 @@ initialization requires further translation.
 
 ## Kernel system definitions
 
-`Kernel/KDefine.cpp::SysDefinesLoad` preserves the ten lists in pinned
+`Kernel/KDefine.UCPP::SysDefinesLoad` preserves the ten lists in pinned
 `Kernel/KDefine.HC::SysDefinesLoad`, in their original order. Their 170
 entries occupy 980 literal bytes, including the final empty strings.
 This replaces the separate native color and file-flag initialization
@@ -5001,7 +5011,7 @@ The intervening space entries remain intact. `ST_INT_NAMES` places
 HolyC `$$` spelling in the file-utility list becomes one literal `$` byte
 in C++.
 
-`Kernel/KMain.cpp` follows the reference's relative sequence through
+`Kernel/KMain.UCPP` follows the reference's relative sequence through
 `UncachedAliasAlloc`, `LoadKernel`, `SysGrInit`, `SysDefinesLoad`, and
 `IntInit1`. Adam's task record, hash table, and heaps already exist when
 the kernel symbols and definitions are registered. The new boolean
@@ -5012,7 +5022,7 @@ native `Core0TaskInit` creates the idle task and does not replace the
 reference's APIC and CPU-array initialization in `Core0Init`.
 
 The system lists therefore precede compiler loading, while
-`Compiler/CInit.cpp::CmpLoadDefines` supplies its fourteen lists when the
+`Compiler/CInit.UCPP::CmpLoadDefines` supplies its fourteen lists when the
 module entry starts. Adam registers `DD_OS_NAME_VERSION` in the native
 document setup and runs the original `ST_RAINBOW_10` definition with the
 palette source.
@@ -5027,7 +5037,7 @@ and remaining evidence limits are recorded in
 
 ## Color conversion
 
-`Kernel/KDefine.cpp` follows the remaining declarations in Terry A. Davis's
+`Kernel/KDefine.UCPP` follows the remaining declarations in Terry A. Davis's
 pinned `Kernel/KDefine.HC`: `Color2Str`, `str2color_lst`, `Str2ColorU16`, and
 `Str2ColorU32`. The color records retain their two-byte and four-byte layouts.
 The native bridges pass packed integers, matching the reference's
@@ -5080,18 +5090,18 @@ subsystem parity. Exact comparisons and their limits are recorded in
 error case also exposed the shared formatter's deferred missing-argument
 error. `CPrintArgs::Take` now raises immediately; a separate supplied-buffer
 fixture checks partial output, dynamic arguments, and exception restoration.
-`Compiler/RuntimeHeaders.cpp` also registers the existing `CatPrint` export with
+`Compiler/RuntimeHeaders.UCPP` also registers the existing `CatPrint` export with
 the reference's two `U8 *` fixed arguments, variadic caller cleanup, and
 `U8 *` result.
 
 ## Music playback
 
-`Adam/Snd/SndMusic.cpp` contains the clock, notation parser, and playback
+`Adam/Snd/SndMusic.UCPP` contains the clock, notation parser, and playback
 routines at the path of the split `Adam/Snd/SndMusic.HC`. For `Play` ties,
 native startup follows `Adam/ASnd.HC`, which stock startup loads through
 `Adam/MakeAdam.HC`. That version keeps the speaker sounding through the
 staccato gap of a tied note. Its note converters also follow `Adam/ASnd.HC`.
-`Adam/ASnd.hpp` retains the packed `CMusicGlbls` layout, including its
+`Adam/ASnd.UHPP` retains the packed `CMusicGlbls` layout, including its
 seven-entry note map.
 Native Adam startup uses the translated sound entries and resets music
 after loading the graphics sources. The compiler registers the HolyC
@@ -5126,14 +5136,14 @@ The C++ `Play` entry checks both bounds of the note index and treats
 characters below `A` outside the notation modifiers as rests.
 Terry A. Davis's original song stays in `Demo/Snd/OhGreat.HC`.
 
-`DocRecalc` in `Adam/DolDoc/DocRecalc.cpp` follows the `DOCT_SONG`
+`DocRecalc` in `Adam/DolDoc/DocRecalc.UCPP` follows the `DOCT_SONG`
 case in `Adam/DolDoc/DocRecalc.HC`. A full screen refresh clears
 the document's song flag. A visited song entry sets the document and
 task flags, while a drawable entry in the focused window can select
-a score. `Adam/WinMgr.cpp` follows `WinMgrSleep` in `Adam/WinMgr.HC`
+a score. `Adam/WinMgr.UCPP` follows `WinMgrSleep` in `Adam/WinMgr.HC`
 and reconciles the `Song` task after the screen refresh.
 
-`CurSongTask` in `Adam/Snd/SndMusic.cpp` loops through `Play` and uses the
+`CurSongTask` in `Adam/Snd/SndMusic.UCPP` loops through `Play` and uses the
 reference speaker exit callback. A task-owned copy keeps the score
 valid across sleeps while the renderer can replace or free the
 global copy. The task sleeps briefly when a score has no notes so
@@ -5141,7 +5151,7 @@ the cooperative scheduler can continue refreshing the desktop.
 
 ## Changing the host disc
 
-`Adam/Host.cpp` ports `HostChgDsk` from Terry A. Davis's `Adam/Host.HC`.
+`Adam/Host.UCPP` ports `HostChgDsk` from Terry A. Davis's `Adam/Host.HC`.
 The dialog uses the selected VM from `ins_reg.host_vm` and keeps the
 case-sensitive compressed-image check for VMware. Shift-Esc returns
 false. Other keys run `DskChg('T')`. The checked call reports guest
@@ -5155,7 +5165,7 @@ their previous values. The confirmation case refreshes the mounted DVD.
 ## Music waveform functions
 
 `Saw`, `FullSaw`, `Caw`, `FullCaw`, `Tri`, and `FullTri` in
-`Adam/ASnd.cpp` follow Terry A. Davis's `Adam/ASnd.HC`. The first
+`Adam/ASnd.UCPP` follow Terry A. Davis's `Adam/ASnd.HC`. The first
 four compare the sign of the input's raw binary64 word, as the pinned
 compiler does for `t>=0.0`. All six test the period word as an
 integer, so positive and negative zero follow different paths.
@@ -5173,7 +5183,7 @@ store. The triangle routines store the scaled phase before comparing
 it to their bounds. The public functions use the HolyC stack
 convention and return the binary64 word in RAX.
 
-`Adam/Snd/SndMath.cpp` follows Terry A. Davis's `Adam/Snd/SndMath.HC`
+`Adam/Snd/SndMath.UCPP` follows Terry A. Davis's `Adam/Snd/SndMath.HC`
 for `SndWaveCtrlNew`, `SndWaveCtrlDel`, `SinPhaseCont`, and
 `SndWaveAddBuf`. The compiler exposes the 72-byte `CSndWaveCtrl` record
 from `Adam/Snd/MakeSnd.HC`, the waveform constants, and the three public
@@ -5188,7 +5198,7 @@ x87 pi before storing the phase. Using binary64 pi here changes the next
 sample and slope for some inputs.
 The noise mixer also retains x87 precision across the multiplication and
 division in `a*RandI16/U16_MAX` before storing `next_y`. In
-`Kernel/KMisc.cpp`, `Freq2Ona` retains the precision of the final
+`Kernel/KMisc.UCPP`, `Freq2Ona` retains the precision of the final
 `12*Log2(...)` product until conversion to an integer; rounding that
 product to binary64 first can select the next note at a boundary.
 
@@ -5196,7 +5206,7 @@ The reference leaves the sample unassigned for `WF_NULL` and unknown
 waveform numbers. The translation adds zero in those cases. Its allocator
 returns null on allocation failure.
 
-`Adam/Snd/SndFile.cpp::SndFileCreateCpp` follows Terry A. Davis's
+`Adam/Snd/SndFile.UCPP::SndFileCreateCpp` follows Terry A. Davis's
 `Adam/Snd/SndFile.HC::SndFileCreate`. It drains the recording queue and
 writes numbered `.SND` files with a 24-byte header, big-endian 16-bit
 mono samples at 8 kHz, and the terminating zero sample. It uses the
@@ -5238,12 +5248,12 @@ the shared probe.
 
 ## God input
 
-`Adam/God/GodExt.hpp` keeps the `CGodGlbls` record from
-`GodExt.HC`. `GodExt.cpp` allocates the doodle and input FIFOs on
+`Adam/God/GodExt.UHPP` keeps the `CGodGlbls` record from
+`GodExt.HC`. `GodExt.UCPP` allocates the doodle and input FIFOs on
 Adam's heap before the user terminal starts. The compiler module registers
 the record and the shared `god` global for HolyC.
 
-`Adam/God/HolySpirit.cpp` follows `GodBitsIns`, `GodHexIns`, and
+`Adam/God/HolySpirit.UCPP` follows `GodBitsIns`, `GodHexIns`, and
 `GodBits`. Integers enter the queue least significant bit first, and
 hex digits enter most significant bit first. The timer dialog uses
 DolDoc tag callbacks for the live timer and the last input timestamp.
@@ -5252,7 +5262,7 @@ Terry A. Davis's original `Adam/God/HSNotes.DD` is packaged at the
 same path on the DVD. `GodInit` loads the pinned `Vocab.DD` at startup
 and retains TempleOS's two scans, character bitmap, and cluster order.
 `GodWordStr` picks an entry with `GodBits`. `GodWord` prints the word and
-a space. F7 in `Adam/DolDoc/DocPutKey.cpp` seeds the FIFO with
+a space. F7 in `Adam/DolDoc/DocPutKey.UCPP` seeds the FIFO with
 `KbdMsEvtTime` before inserting a word. The corresponding caller is
 `DocPutKey` in `Adam/DolDoc/DocPutKey.HC`.
 
@@ -5261,14 +5271,14 @@ that reloads it. The old strings stay valid after replacing the pointer
 table, as in the reference. A failed second scan leaves the previous
 vocabulary available.
 
-`Adam/God/GodSong.cpp` follows `InsNote`, `GodSongStr`, and `GodSong`
+`Adam/God/GodSong.UCPP` follows `InsNote`, `GodSongStr`, and `GodSong`
 from `GodSong.HC`. The settings dialog uses the native metadata for
 `CMakeSongSettings` and the original rhythm list. The generator keeps the
 rhythm tables, octave changes, meter prefix, and progress counter.
-F6 in `Adam/DolDoc/DocPutKey.cpp` calls `GodSong`, which writes
+F6 in `Adam/DolDoc/DocPutKey.UCPP` calls `GodSong`, which writes
 both phrases twice in a DolDoc song entry.
 
-`Adam/God/GodDoodle.cpp` follows Terry A. Davis's `GodDoodle.HC`.
+`Adam/God/GodDoodle.UCPP` follows Terry A. Davis's `GodDoodle.HC`.
 It keeps the separate drawing FIFO, the original order of bit reads
 for shapes, palette colors, and the neighborhood filter's preference
 for the lower color index on a tie. `GodDoodleSmooth` updates the histogram
@@ -5279,14 +5289,14 @@ Shift-F6 runs it with the document unlocked so the desktop can draw
 the canvas. The drawing callback and exception handler use HolyC
 stack adapters. Task settings are restored before the canvas is freed.
 
-`Adam/God/GodBible.cpp` follows Terry A. Davis's `GodBible.HC`. It
+`Adam/God/GodBible.UCPP` follows Terry A. Davis's `GodBible.HC`. It
 registers the book names, one-based line offsets, and final passage line.
 `BibleLine2Verse` keeps the forward scan on empty lines and the backward
 scan on continuation lines. `BookLines` and `BibleVerse` copy text and
 line breaks into a DolDoc. `BibleDoc` builds book and chapter trees,
 and Ctrl-Alt-B opens them through the in-memory DolDoc editor.
 Shift-F7 seeds the FIFO from the input timestamp and calls
-`GodBiblePassage` in `HolySpirit.cpp`. Heading lookup and line copying
+`GodBiblePassage` in `HolySpirit.UCPP`. Heading lookup and line copying
 share one decoded document. The separate `BibleLine2Verse` and `BookLines`
 entry points still read the file when called. The standard DVD packages the
 pinned `Misc/Bible.TXT` as `Misc/Bible.TXT.Z`.
@@ -5294,7 +5304,7 @@ pinned `Misc/Bible.TXT` as `Misc/Bible.TXT.Z`.
 ## Speaker sound effects
 
 `Noise` and `Sweep` use the task creation routines in
-`Adam/Snd/SndEffects.cpp`, following the matching routines in `SndEffects.HC`
+`Adam/Snd/SndEffects.UCPP`, following the matching routines in `SndEffects.HC`
 and `ASnd.HC`. Both start a child
 task named `Noise`, keep their input in the packed 14-byte
 `CSoundEffectFrame`, and install the reference task-end callback
@@ -5314,7 +5324,7 @@ task before playback.
 ## Task frame pointers
 
 `FramePtr`, `FramePtrAdd`, `FramePtrSet`, `FramePtrDel`, and
-`HashGenericAdd` in `Kernel/KHashB.cpp` follow Terry A. Davis's
+`HashGenericAdd` in `Kernel/KHashB.UCPP` follow Terry A. Davis's
 `Kernel/KHashB.HC`. A frame entry owns a copy of its name and lives in
 the target task's hash table. A lookup follows the table chain.
 `FramePtrSet` exchanges `user_data0` and returns its previous value.
@@ -5324,7 +5334,7 @@ available from the parent.
 
 ## Linked lists and queues
 
-`Kernel/KDataTypes.cpp` follows the order of Terry A. Davis's
+`Kernel/KDataTypes.UCPP` follows the order of Terry A. Davis's
 `Kernel/KDataTypes.HC` list and queue routines. `LinkedLstCopy` copies the
 entire allocated payload of each node with `MAllocIdent` and replaces
 its first pointer with the next copied node. `LinkedLstCnt` counts nodes
@@ -5339,25 +5349,25 @@ The copy routines use the existing allocator's task or heap selection.
 If allocation fails, they free the partially copied list or queue and
 return null. The reference assumes allocation succeeds. The public
 HolyC adapters follow the existing `KUtils.asm` convention with one
-or two stack arguments and the original names exported by `KLoad.cpp`.
-`Compiler/RuntimeHeaders.cpp` registers all eight list and queue functions
+or two stack arguments and the original names exported by `KLoad.UCPP`.
+`Compiler/RuntimeHeaders.UCPP` registers all eight list and queue functions
 with the declarations and defaults in `Kernel/KernelC.HH`.
 The matching guest test covers empty lists, allocated payloads, link
 order, ownership and cleanup. See [Boot.md](Boot.md#linked-lists-and-queues).
 
 ## Drive, filename and directory services
 
-`Kernel/BlkDev/DskDrv.cpp` and `DskBlkDev.cpp` hold the drive and device
+`Kernel/BlkDev/DskDrv.UCPP` and `DskBlkDev.UCPP` hold the drive and device
 slot lookup, signature checks, drive letter aliases, writable queries,
 drive selection, remapping and identity reporting from the corresponding
-reference files. `DskAddDev.cpp` retains mounting and initialization.
+reference files. `DskAddDev.UCPP` retains mounting and initialization.
 The ATA mount keeps its identify record on Adam's heap for the model and
 serial routines. ATAPI devices leave this record unset, as the reference
 does. The drive color tables retain the reference names and contents and
 are exposed as data exports. The compiler registers their array metadata,
 the drive and device members, and the typed HolyC declarations.
 
-`Kernel/BlkDev/DskATAId.cpp` follows `DskATAId.HC::ATARep` and
+`Kernel/BlkDev/DskATAId.UCPP` follows `DskATAId.HC::ATARep` and
 `ATARepFind` for IDE and PCI discovery. The optional report list uses
 the 56-byte `CATARep` layout, reverse discovery order, and one-based
 device numbers. The report keeps locks already held by the caller.
@@ -5375,17 +5385,17 @@ saves the boot DVD's port and unit to the installer fields for `ATAIDDrvs`.
 For a supplied DVD port, startup uses `Mount.HC::Mount2`'s allocation rule
 and opens the configured boot letter after both mount steps.
 
-`Kernel/BlkDev/DskStrA.cpp` supplies extension handling, filename checks,
-temporary names and the directory-entry lookup. `DskStrB.cpp` translates
+`Kernel/BlkDev/DskStrA.UCPP` supplies extension handling, filename checks,
+temporary names and the directory-entry lookup. `DskStrB.UCPP` translates
 `CFileNameTo`, `Name2DirClus` and `Name2ParentDirClus`; the filesystem's
-bounded internal traversal shares that implementation. `DskDirA.cpp`
+bounded internal traversal shares that implementation. `DskDirA.UCPP`
 provides extension-first sorting, cluster sorting, recursive flattening
 and entry/tree disposal. The flattening return value is the final link
 slot, which aliases the last entry because `next` is its first field.
 As in TempleOS, a flattened files-only result can retain parent pointer
 values belonging to freed directory entries; callers must not dereference
-them. `DskFind.cpp` exposes `FilesFind2` for the current directory and
-`DskDirB.cpp` emits the directory-creation diagnostic before dispatch.
+them. `DskFind.UCPP` exposes `FilesFind2` for the current directory and
+`DskDirB.UCPP` emits the directory-creation diagnostic before dispatch.
 
 The native mount path still requires canonical drive letters, supported
 device types and validated partition geometry. Its slot locking is not
@@ -5394,7 +5404,7 @@ guard deliberately rejects writes to read-only disks. The reference's
 removable-media initialization sequence remains partial. See [Rewrite audit](RewriteAudit.md)
 for the remaining failure and allocation-exhaustion paths.
 
-`DskStrB.cpp` holds the drive and device locks from root-cluster selection
+`DskStrB.UCPP` holds the drive and device locks from root-cluster selection
 through the last path component, following `Name2DirClus` and
 `Name2ParentDirClus` in `Kernel/BlkDev/DskStrB.HC`. The storage lifecycle
 probe checks that a second task waits for either root lookup and that a
@@ -5402,7 +5412,7 @@ lookup preserves locks already held by its caller. When a saved directory
 disappears, `DirContextDel` restores the deepest surviving parent, matching
 the original `Drv` and `Cd` sequence.
 
-`DskFile.cpp` holds the drive and backing-device locks across directory
+`DskFile.UCPP` holds the drive and backing-device locks across directory
 lookup and the byte read, as `RedSeaFileRead` and `FAT32FileRead` do in
 `Kernel/BlkDev/FileSysRedSea.HC` and `Kernel/BlkDev/FileSysFAT.HC`.
 The scope leaves the caller's interrupt state alone between I/O operations.
@@ -5433,13 +5443,13 @@ exact and alternate candidates they try. Parent searches keep the
 reference's candidate order. `FileRead` prints the recorded diagnostics
 after releasing the drive lock, before its final missing-file message.
 
-`DskFind.cpp` passes the file and directory flags into one filesystem scan.
+`DskFind.UCPP` passes the file and directory flags into one filesystem scan.
 `RedSeaFileFind` and `FAT32FileFind` hold the drive lock for that scan, as
 their TempleOS counterparts do. If a disk has two entries with the same
 name, the scan returns the first one allowed by the flags.
 
 `FilesFind`, the disk checker, and the ISO builder use the same directory
-scan in `DskFind.cpp`. It holds the drive lock through path resolution and
+scan in `DskFind.UCPP`. It holds the drive lock through path resolution and
 the current directory listing. As in `RedSeaFilesFind` and
 `FAT32FilesFind` in TempleOS, it releases the scan's ownership before
 descending and resolves the child path again. The caller can retain drive
@@ -5447,11 +5457,11 @@ ownership across the operation.
 
 ## Cluster and directory-entry services
 
-`Kernel/BlkDev/DskClus.cpp` translates `ClusNumNext`, `Clus2Blk`,
+`Kernel/BlkDev/DskClus.UCPP` translates `ClusNumNext`, `Clus2Blk`,
 `ClusBlkRead`, `ClusRead`, `ClusBlkWrite`, `ClusWrite` and `ClusAlloc`
 in reference order. The APIs retain the reference's RedSea arithmetic,
 FAT32 next-link traversal, cluster-to-block conversion, partial-block
-counts and return conventions. `DskDirA.cpp` dispatches `DirNew` to
+counts and return conventions. `DskDirA.UCPP` dispatches `DirNew` to
 the filesystem implementations. Native exports and HolyC declarations
 include the public cluster calls, directory publication and private
 filesystem allocation and free routines.
@@ -5500,16 +5510,16 @@ file-backed images; FAT32 mutation supports explicitly writable ATA devices.
 
 ## Block cache and drive ownership
 
-`Kernel/BlkDev/DskCache.cpp` restores the 560-byte `CCacheBlk` record,
+`Kernel/BlkDev/DskCache.UCPP` restores the 560-byte `CCacheBlk` record,
 LRU queue, compact hash sentinels, initialization, insertion and
 invalidation, and `RCache`. The cache key is the drive pointer and
 absolute 512-byte block number. Cache hits do not promote entries;
 `RCache` consumes cached prefixes and suffixes. The blank cache answer
 in `Misc/DoDistro.HC` selects `Scale2Mem(0x80000,0x8000000)` bytes in
-`Kernel/KCfg.HC::KCfgNew`. The native cache setup in `DskAddDev.cpp`
+`Kernel/KCfg.HC::KCfgNew`. The native cache setup in `DskAddDev.UCPP`
 uses that request for the call emitted by `Kernel/KMain.HC::SysGlblsInit`.
 
-`Kernel/BlkDev/DskAddDev.cpp::BlkDevsInitAll` mounts drive B before the
+`Kernel/BlkDev/DskAddDev.UCPP::BlkDevsInitAll` mounts drive B before the
 explicit boot device, following the device list in `DskAddDev.HC`.
 `Adam/ABlkDev/Mount.HC::Mount2` sets the RedSea offset to sector 88
 and requests `Scale2Mem(2048,0x40000)` blocks for the DVD configuration.
@@ -5524,7 +5534,7 @@ buckets for small writes and leaves the LRU order intact. It walks the
 queue backwards for large transfers, input that overlaps cached records
 and failed writes. A failed write invalidates the affected entries.
 
-`Kernel/Mem/MemPhysical.cpp` exposes Terry A. Davis's `Scale2Mem`
+`Kernel/Mem/MemPhysical.UCPP` exposes Terry A. Davis's `Scale2Mem`
 to HolyC and uses it during disk-cache initialization. It takes the
 allocated size from the data pool or falls back to the code pool.
 The interpolation uses signed division after the 64-bit product wraps.
@@ -5534,13 +5544,13 @@ native metadata allocation fails, the allocator releases the device
 semaphore and returns nil. `Mem64DevAlloc` updates the page entries
 under the same semaphore. `Mem64DevFree` rewinds only the current
 allocation and leaves the page entries in place. The public page-entry
-lookup in `Kernel/Mem/PageTables.cpp` uses the level selected by the
+lookup in `Kernel/Mem/PageTables.UCPP` uses the level selected by the
 page size. Both boot paths build 2 MiB mappings. The pinned reference
 leaves its 1 GiB capability selection disabled.
 This is not yet a general implementation of the kernel configuration
 language.
 
-`DskDrv.cpp` and `DskBlkDev.cpp` implement task ownership, same-task
+`DskDrv.UCPP` and `DskBlkDev.UCPP` implement task ownership, same-task
 reentry, contention, reset and release. The native filesystem scopes
 retain interrupt exclusion after acquiring ownership, without yielding
 while unwinding a C++ scope. Task exit and Break release owned drives
@@ -5550,7 +5560,7 @@ does not reproduce every intermediate reference yield. SMP and
 contention across multiple partitions sharing a controller remain
 untested.
 
-`DskBlk.cpp` routes filesystem reads of published drives through the
+`DskBlk.UCPP` routes filesystem reads of published drives through the
 cache, including partial-sector reads; mount-time reads bypass it.
 Raw writes update overlapping cached bytes for the same device or
 invalidate affected blocks after a failed ATA write. RedSea mutations
@@ -5562,7 +5572,7 @@ exception paths remain incomplete.
 
 ## Per-drive FAT and bitmap cache
 
-`DskDrv.cpp` also maintains the Adam-owned 512-byte `cur_fat_blk`
+`DskDrv.UCPP` also maintains the Adam-owned 512-byte `cur_fat_blk`
 buffer for mounted FAT32 and RedSea drives. `DrvFATBlkAlloc`,
 `DrvFATBlkClean` and `DrvFATBlkSet` use the reference sector indices
 and selector defaults. A same-sector set does not reload the other
@@ -5591,7 +5601,7 @@ resident FSInfo sector. After an overlapping write failure or device
 reset, fragmented allocation refreshes the sector before using its
 hint. Full media-change and error handling parity remains open.
 
-`FileSysRedSea.cpp` implements `RedSeaFreeFreeLst`, `RedSeaFreeLstBuild`,
+`FileSysRedSea.UCPP` implements `RedSeaFreeFreeLst`, `RedSeaFreeLstBuild`,
 `RedSeaAllocClus`, and `RedSeaFreeClus` with the circular `CFreeLst` records
 anchored in `CDrv`. Allocation selects the smallest sufficient extent;
 freeing merges the first adjacent extent in queue order. Successful native
@@ -5628,18 +5638,18 @@ Complete removable-media failure/retry behavior remains unverified.
 
 ## Optical disc images
 
-`Kernel/BlkDev/DskCDDVDImage.cpp` contains the image operations from Terry A.
+`Kernel/BlkDev/DskCDDVDImage.UCPP` contains the image operations from Terry A.
 Davis's `Kernel/BlkDev/DskCDDVD.HC`. The boot-time `ISOInit` stays resident in
-`DskCDDVD.cpp`. `DVDImageRead` starts at physical LBA 0 and rounds the logical
+`DskCDDVD.UCPP`. `DVDImageRead` starts at physical LBA 0 and rounds the logical
 drive size to an optical sector. This preserves the reference's shorter
 copy length on RedSea boot discs. It can copy a stock disc whose RedSea
 extent exceeds the remaining space after the prefix, provided that the
 rounded copy fits in the physical disc. `DVDImageWrite` uses two buffers and a
 producer task. It checks the source controller, writes from LBA 0, and
 closes the tracks and disc with the reference's CD and DVD packet sequences.
-`Adam/ABlkDev/FileMgr.cpp::FMBurnISO` calls this writer.
+`Adam/ABlkDev/FileMgr.UCPP::FMBurnISO` calls this writer.
 
-`DskATA.cpp` uses bounded PIO waits and reports failed write or close
+`DskATA.UCPP` uses bounded PIO waits and reports failed write or close
 commands. The reference's `ATAPIWriteBlks` waits indefinitely and
 `ATAPIClose` only waits for the busy bit to clear. The port checks GET
 CONFIGURATION before writing when the drive supports it and rejects media
@@ -5650,15 +5660,15 @@ physical burn and read-back remain unverified.
 
 ## File-backed RedSea devices
 
-`Adam/ABlkDev/Mount.cpp` translates `MountFile` and `Unmount`, including
-the default `.ISO.C` extension. `Kernel/BlkDev/DskAddDev.cpp` initializes
+`Adam/ABlkDev/Mount.UCPP` translates `MountFile` and `Unmount`, including
+the default `.ISO.C` extension. `Kernel/BlkDev/DskAddDev.UCPP` initializes
 read-only image devices on M–P and writable image devices on Q–S. Both
 use the 88-sector RedSea offset and a fixed contiguous extent. The
 writable path creates the backing file, formats its RedSea volume and
 writes the ISO descriptor and El Torito prefix before publishing the device.
 The backing stream, name and cluster buffer belong to Adam; device locking
-forwards to the backing device. `DskCFile.cpp`, `DskBlk.cpp` and
-`FileSysRedSea.cpp` share bounded device I/O for RAM and writable images.
+forwards to the backing device. `DskCFile.UCPP`, `DskBlk.UCPP` and
+`FileSysRedSea.UCPP` share bounded device I/O for RAM and writable images.
 
 The implementation accepts contiguous RedSea and FAT32 backing files on
 RAM, ATA, and nested image devices. FAT32 requires the contiguous `.C`
@@ -5680,7 +5690,7 @@ remove its new extent or restore the saved file; restoration requires enough
 memory and working storage. Persistent hardware I/O errors have no guaranteed
 transactional rollback.
 
-`Adam/Opt/Boot/DskISORedSea.cpp` now follows the mounted writable-image
+`Adam/Opt/Boot/DskISORedSea.UCPP` now follows the mounted writable-image
 workflow: calculate the tree's extent, mount the image, call `CopyTree`,
 refresh its descriptors, patch stage-one boot data in place, and detach it.
 The native `RedSeaISO9660` ABI also updates descriptors on supported
@@ -5692,20 +5702,20 @@ release or externally forced replacement of optical media remain limitations.
 
 ## Initial optimizer passes
 
-`Compiler/CMisc.cpp` implements `Echo` and `Trace` from `Compiler/CMisc.HC`
-through the active compiler's option record. `Compiler/Lex.cpp::LexGetChar`
+`Compiler/CMisc.UCPP` implements `Echo` and `Trace` from `Compiler/CMisc.HC`
+through the active compiler's option record. `Compiler/Lex.UCPP::LexGetChar`
 sends printable input to the key device as Terry A. Davis's `LexGetChar` does, including
 characters read from DolDoc source. `Trace` calls the instruction decoder on
-the emitted JIT and AOT bodies from `PrsLib.cpp::COCCompile` and on resolved
-standalone JIT assembly from `Asm.cpp`. The trace decoder stays within the
+the emitted JIT and AOT bodies from `PrsLib.UCPP::COCCompile` and on resolved
+standalone JIT assembly from `Asm.UCPP`. The trace decoder stays within the
 emitted allocation.
 [TempleOS Debugging Overview](https://tinkeros.github.io/WbTempleOS/Doc/DbgOverview.html)
 
 `PassTrace` uses the mask and previous-mask return from `Compiler/CMisc.HC`.
 Its default follows the public declaration in `Compiler/CompilerB.HH`.
-`Compiler/PrsLib.cpp` marks instructions when the parser creates them, so
+`Compiler/PrsLib.UCPP` marks instructions when the parser creates them, so
 turning tracing off inside `#exe` leaves the current region marked.
-`PrsLib.cpp::COCCompile` lists the marked indexed intermediate code for
+`PrsLib.UCPP::COCCompile` lists the marked indexed intermediate code for
 passes 0–6, then disassembles the selected statement ranges during layouts
 7–9 and final emission in pass 10. Layout tracing reads a separate byte
 buffer, so it uses the same relocation and branch relaxation steps as a
@@ -5716,10 +5726,10 @@ empty and measured loops against the pinned reference bytes. The `FLD`
 displacement varies between builds, so the test follows it to check the
 actual `1.00001` operand. The demo's TSC samples also depend on VM scheduling.
 
-`Compiler/OptPass012.cpp` implements the constant simplification and
+`Compiler/OptPass012.UCPP` implements the constant simplification and
 immediate-operation parts of `OptPass012.HC`. The parser already constructs
 typed, indexed expression trees, so the pass operates on their links instead
-of reconstructing the reference's postfix queue. `PrsLib.cpp::COCCompile`
+of reconstructing the reference's postfix queue. `PrsLib.UCPP::COCCompile`
 runs the optimizer before sizing and emitting either JIT or AOT code.
 The emitter handles `IC_ADD_CONST`, `IC_SUB_CONST`, `IC_SHL_CONST`, and
 `IC_SHR_CONST` using the reference opcode identifiers.
@@ -5767,7 +5777,7 @@ NaNs, a call evaluated once, and explicit and implicit conversion. A
 relational branch can consume the remaining right operand from ST0
 after a removed identity, as `BackFB.HC::ICFCmpAndBranch` does.
 
-When a literal identity leaves an integer operand, `OptPass012.cpp`
+When a literal identity leaves an integer operand, `OptPass012.UCPP`
 retains the pending F64 promotion from `OptFixupBinaryOp1`. A direct
 `ToI64` cancels it, and a following x87 operation can consume the integer
 without a preceding binary64 store. In integer assignments and bitwise
@@ -5782,11 +5792,11 @@ and AOT output.
 
 ## Frame operand allocation
 
-`PrsVar.cpp` and `PrsStmt.cpp` recognize `reg`, `noreg`, and named
+`PrsVar.UCPP` and `PrsStmt.UCPP` recognize `reg`, `noreg`, and named
 register hints on local and parameter declarations. The parser retains the
 hint in `CMemberLst.reg`. Static variables remain in memory.
 
-`OptPass3.cpp` gives explicit RSI, RDI, and R10 through R15 requests
+`OptPass3.UCPP` gives explicit RSI, RDI, and R10 through R15 requests
 priority, including parameters used only from inline assembly. It scores
 direct accesses for automatic allocation to RSI, RDI, R10, R11, R14 and
 R15 in that order. A member with one access can qualify, as in
@@ -5795,7 +5805,7 @@ nonpointer members first. The selected registers appear in
 the member records and `CHashFun.used_reg_mask`, and the dereference
 nodes carry the register operands for the emitter.
 
-`BackC.cpp` keeps existing frame offsets and saves the assigned registers
+`BackC.UCPP` keeps existing frame offsets and saves the assigned registers
 in the prologue. `OptPass789A.HC::IC_ENTER` loads parameters from their
 argument slots. Allocated locals retain the incoming register contents
 until assigned. The emitter supports direct register loads, assignments, compound
@@ -5916,15 +5926,15 @@ addresses need separate verification.
 
 ## Address and right-operand lowering
 
-`OptPass4.cpp` annotates scalar dereferences with an x86-64 base, optional
+`OptPass4.UCPP` annotates scalar dereferences with an x86-64 base, optional
 index, scale and signed displacement. It folds the indexed expression
 tree without removing or duplicating evaluation of its dynamic operands.
-`BackLib.cpp` selects ModR/M, SIB, REX and displacement fields, including
+`BackLib.UCPP` selects ModR/M, SIB, REX and displacement fields, including
 the special RBP, R13, RSP and R12 cases. Typed loads sign- or zero-extend
 narrow integers, and ordinary stores write the destination width. Floating
 loads and stores retain the raw binary64 representation.
 
-When an x87 expression reads an F64 lvalue from memory, `BackC.cpp` emits
+When an x87 expression reads an F64 lvalue from memory, `BackC.UCPP` emits
 `FLD m64fp` from that address. A right operand at a fixed frame offset or
 a fixed offset from a local pointer can go straight into the arithmetic
 instruction. This follows the memory operands in `Compiler/BackFA.HC::ICFOp`
@@ -5938,7 +5948,7 @@ instruction. The reverse forms preserve subtraction and division order.
 A right operand with a call, assignment, or runtime integer
 conversion keeps the existing evaluation order and temporary storage.
 
-`Compiler/BackFB.cpp::ICFOpEqu` follows `Compiler/BackFB.HC::ICFOpEqu`
+`Compiler/BackFB.UCPP::ICFOpEqu` follows `Compiler/BackFB.HC::ICFOpEqu`
 for `F64` compound arithmetic. It keeps the right expression on the x87
 stack through the update and rounds the result at the store. The subtraction
 and division instructions use the destination as the left operand. A simple
@@ -5947,10 +5957,10 @@ reference's indirect form, the store leaves the prior accumulator as the
 expression result. The backend probe checks that case with a right-hand call
 whose return bits are known.
 
-`Compiler/BackLib.cpp::ICBuiltInFloatConst` selects the same x87 constant
+`Compiler/BackLib.UCPP::ICBuiltInFloatConst` selects the same x87 constant
 instructions as `Compiler/BackLib.HC`. `OPTf_NO_BUILTIN_CONST` keeps π and
 the logarithm constants at binary64. Ordinary floating literals use
-`FLD` and arithmetic with RIP-relative operands. `Compiler/PrsLib.cpp`
+`FLD` and arithmetic with RIP-relative operands. `Compiler/PrsLib.UCPP`
 collects unique literal bits after each function's emitted code and strings,
 following `PrsLib.HC::COCFloatConstFind` and `CMT_FLOAT_CONSTS`. Both JIT and
 AOT refer to the same per-function layout. The expression emitter follows
@@ -5970,23 +5980,23 @@ the ball and the human model. The TempleOS disc produced a 59-vertex,
 128-triangle ball and a 112-vertex, 168-triangle human model. Both
 serialized meshes are checked byte for byte via their reference hashes.
 
-`BackC.cpp` consumes these annotations for direct frame loads, stores,
+`BackC.UCPP` consumes these annotations for direct frame loads, stores,
 compound assignments and increments. For a dynamic destination it captures
 the address before evaluating the right operand, then reads the current
 destination value for a compound update. Ordinary pointer increments use
 the full pointee size rather than truncating the immediate to eight bits.
 For a class pointer directly updated inside an arrow expression,
-`PrsExp.cpp` preserves the reference's one-byte stride: the reference's
+`PrsExp.UCPP` preserves the reference's one-byte stride: the reference's
 `PrsUnaryModifier` changes the class on the update before its emission.
 The prefix and postfix forms of both increment and decrement were checked
 for packed three-byte and 136-byte classes. Standalone updates and direct
 scalar and pointer-pointer dereferences retain their full stride.
 
-`OptPass4.cpp` also follows `Compiler/OptPass4.HC::OptPass4` when an
+`OptPass4.UCPP` also follows `Compiler/OptPass4.HC::OptPass4` when an
 assignment to a foldable address supplies the right operand of another
 assignment. The pinned compiler forwards that slot and applies any
 remaining integer or floating-point result conversion there.
-`BackC.cpp` writes the inner assignment first, then applies the
+`BackC.UCPP` writes the inner assignment first, then applies the
 conversion to the same slot, following `Compiler/OptPass789A.HC`.
 This can read and overwrite eight bytes at a narrow memory destination.
 The probe gives that destination eight bytes of backing storage and
@@ -5994,7 +6004,7 @@ checks all of them. It also covers promoted narrow registers, folded
 fields and array elements, compound operations, direct globals and
 statics, plain indirect stores, and floating-point arithmetic.
 
-`OptPass5.cpp` selects sign-extended immediates, promoted registers and
+`OptPass5.UCPP` selects sign-extended immediates, promoted registers and
 direct 64-bit memory operands for integer addition, subtraction,
 multiplication, bitwise operations and comparisons. Memory operands
 can use a frame or a register base and a scaled index. A promoted
@@ -6009,7 +6019,7 @@ removes its MOV or REG producer. The right expression runs before the
 operator reads the left value. For example, if `f(p)` sets `p[1]` to
 12 and returns 3, `p[1]-f(p)` yields 9 with a register base. The same
 rule applies to register locals, frame slots and direct indexed loads.
-`BackA.cpp::ICDirectLeft` follows `BackA.HC::ICSub` by negating the
+`BackA.UCPP::ICDirectLeft` follows `BackA.HC::ICSub` by negating the
 right result in RAX and adding the left qword. A comparison branch
 uses the operand order in `BackB.HC::ICCmpAndBranch`. The native trace
 identifies the folded operand as ARG1. A computed left value can still
@@ -6030,7 +6040,7 @@ the module relocation. Unreachable symbols use the ordinary address
 path. `PointerOperandProbe.HC` covers these operand forms in JIT and
 loaded code.
 
-`BackC.cpp` uses promoted pointer and index registers directly in memory
+`BackC.UCPP` uses promoted pointer and index registers directly in memory
 operands, as in `Compiler/OptPass4.HC`. Its conditional branches follow
 `Compiler/BackB.HC::ICCmpAndBranch` by comparing qword memory with a
 register. The final link of a comparison chain can use this operand when
@@ -6047,16 +6057,16 @@ machine-code parity remain incomplete.
 The DVD includes Terry A. Davis's original `Demo/Lectures/NegDisp.HC`
 and `Demo/Lectures/Optimization.HC` (pinned blobs
 `a26b50427dc59ad66fea08e081c4629814a4e793` and
-`33f7fa58d1fdb39b6669ca745e27fb7321a7463f`). `OptPass4.cpp` and
-`BackC.cpp` emit `LEA` for a promoted pointer plus a signed displacement,
+`33f7fa58d1fdb39b6669ca745e27fb7321a7463f`). `OptPass4.UCPP` and
+`BackC.UCPP` emit `LEA` for a promoted pointer plus a signed displacement,
 following `Compiler/OptPass4.HC::OptIC4`. `make test-compiler-lectures`
 checks the `+128` and `-128` forms and the return values of all four
 assembly loops in the optimization lecture.
 
 Terry A. Davis's original `Demo/Lectures/FixedPointAdvanced.HC` also ships
 on the DVD (pinned blob `a4ef676cd78fb4f29bf608085559258290f265ae`).
-`Compiler/Asm.cpp` evaluates parenthesized HolyC calls in immediate operands
-and data definitions through `Compiler/PrsExp.cpp`, following
+`Compiler/Asm.UCPP` evaluates parenthesized HolyC calls in immediate operands
+and data definitions through `Compiler/PrsExp.UCPP`, following
 `Compiler/Asm.HC::PrsAsmImm` and `PrsAsmDefine`. An expression outside the
 call can still carry a relocation. Calls that require unresolved addresses
 in their arguments need the reference's deferred expression evaluation.
@@ -6081,7 +6091,7 @@ data definitions through the guest's JIT and AOT compilers.
 
 An AOT assembly expression that takes the address of a HolyC `import` global
 uses the ordinary pointer arithmetic and import emission in
-`Compiler/PrsExp.cpp` and `Compiler/BackC.cpp`. Following
+`Compiler/PrsExp.UCPP` and `Compiler/BackC.UCPP`. Following
 `Compiler/Asm.HC::PrsAsmImm` and `PrsAsmDefine`, the assembler evaluates the
 temporary code with a zero address placeholder and retains its import sites.
 `Compiler/OptPass789A.HC::IC_ADDR_IMPORT` records the site in the temporary
@@ -6157,7 +6167,7 @@ Top-level JIT assembly publishes double-colon labels, following
 reuse a private label independently. AOT assembly can still resolve an
 unexported label from a later block in the same module.
 
-`Compiler/Asm.cpp::PrsAsmAddress` follows `PrsAsmArg` and `PrsAsmImm` in
+`Compiler/Asm.UCPP::PrsAsmAddress` follows `PrsAsmArg` and `PrsAsmImm` in
 `Compiler/Asm.HC`. Register and displacement terms may be adjacent, and
 separate plus tokens are optional. One complete immediate expression is
 allowed per operand, including a displacement before the brackets.
@@ -6186,7 +6196,7 @@ the order of a pointer declaration. In `Compiler/PrsVar.HC`, `PrsVarLst`
 consumes `noreg` before `PrsType` reads the pointer stars. The reference
 accepts `U8 noreg *p` and rejects `U8 *noreg p`.
 
-`Compiler/OptPass789A.cpp` omits a terminal jump to the adjacent function
+`Compiler/OptPass789A.UCPP` omits a terminal jump to the adjacent function
 epilogue, following `Compiler/OptPass789A.HC::IC_JMP`. This also applies
 after inline assembly because the jump follows the assembly and its removal
 leaves the assembly offsets intact. The typed import test checks the inline
@@ -6201,7 +6211,7 @@ the emitted code for the loops and records the guest-reported times.
 The host allows four minutes for the lecture and polls the terminal every
 250 ms while QEMU runs the loops.
 
-`Compiler/BackC.cpp` omits the accumulator reload for a discarded F64
+`Compiler/BackC.UCPP` omits the accumulator reload for a discarded F64
 compound assignment to a direct frame slot, following
 `Compiler/BackFB.HC::ICFOpEqu`. The x87 operation still rounds to binary64
 at each store. A compound assignment with a used result still loads it.
@@ -6260,7 +6270,7 @@ It keeps the general expression path when an address needs evaluation.
 
 `Compiler/OptPass6.HC::OptPass6` can give the arithmetic instruction
 the destination of an unused F64 assignment. For direct operands,
-`Compiler/BackFA.cpp::ICFOpStore` follows `BackFA.HC::ICFOp` and
+`Compiler/BackFA.UCPP::ICFOpStore` follows `BackFA.HC::ICFOp` and
 `BackLib.HC::ICPop`. It rounds the x87 result in a stack slot and pops
 it into the destination. This preserves RAX. The debugger records the
 arithmetic line when the operand loads and assignment fold into it.
@@ -6285,7 +6295,7 @@ records the arithmetic line instead of a separate left operand load.
 `Compiler/PrsExp.HC::PrsExpression2` leaves two `IC_NOP1` slots for
 `&&` and `||`. Reducing a pending comparison after reading the operator
 can move the first slot to the next line. The C++ parser saves the two
-line numbers on the logical expression. `Compiler/OptLib.cpp::OptBranch`
+line numbers on the logical expression. `Compiler/OptLib.UCPP::OptBranch`
 uses them for the branches that `OptBrZero` and `OptBrNotZero` put in
 those slots. A folded operand shares the branch's debugger entry.
 
@@ -6308,7 +6318,7 @@ packaged bytes and runs every program in the HolyC shell. It checks the
 terminal results, including the default input in `AsmAndC1.HC` and
 `AsmAndC2.HC`.
 
-`Compiler/OptPass3.cpp` recognizes fixed-offset accesses that stay within a
+`Compiler/OptPass3.UCPP` recognizes fixed-offset accesses that stay within a
 single frame member, following the address accounting in
 `Compiler/OptPass3.HC`. A partial access, including one at the first byte,
 keeps that member in memory while other eligible locals can use registers.
@@ -6344,7 +6354,7 @@ memory operand used by the reference x87 conversion.
 
 ## Stack temporaries and branch layout
 
-`OptPass6.cpp` implements the single R9 temporary from the reference
+`OptPass6.UCPP` implements the single R9 temporary from the reference
 `OptPass6Lag` for selected integer binary expressions. It checks the
 evaluated right subtree, including folded address operands. The emitter
 tracks whether R9 is live: nested expressions use the stack while the
@@ -6365,14 +6375,14 @@ falls through to the switch exit before the compiler follows a jump
 at that exit. A folded condition can still write RAX, so a jump that
 evaluates one remains an execution point.
 
-`Compiler/OptPass4.cpp` drops unreachable statements after a jump or
+`Compiler/OptPass4.UCPP` drops unreachable statements after a jump or
 return. An unused label keeps its address. A label with a live reference
 resumes execution. The pass keeps inline assembly and stack boundaries
 for catch blocks and shared switch bodies. `LabelFlowProbe.HC` and
 `DeadLabelProbe.HC` check source lines and return values across jump
 chains, loops, switches, assembly and exception handlers.
 
-`OptPass789A.cpp` selects rel8 branches from recorded branch ends and
+`OptPass789A.UCPP` selects rel8 branches from recorded branch ends and
 label offsets. The backend first measures all branches in their near
 forms, then repeats layout for up to 32 rounds, selecting short jumps
 and conditions. Forward targets move with the shortened branch.
@@ -6396,7 +6406,7 @@ The displacement changes when earlier branches shrink.
 `Compiler/PrsExp.HC::PrsExpression` marks a comparison that must
 carry its right operand to the next comparison. `OptLib.HC::OptBrZero`
 and `OptBrNotZero` branch as soon as a comparison decides the
-condition. `BackC.cpp` uses the comparison nodes to emit those branches
+condition. `BackC.UCPP` uses the comparison nodes to emit those branches
 and carry the middle operand forward once. A chain used as a value
 evaluates all operands.
 
@@ -6408,7 +6418,7 @@ byte and word operands. Register operands use the register width.
 The flags remain available to `GetRFlags` and `Carry`.
 
 `OptPass4.HC::OptIC4` folds fixed global addresses into RIP-relative
-operands. `BackB.cpp` uses those operands for comparisons, byte tests
+operands. `BackB.UCPP` uses those operands for comparisons, byte tests
 and single-bit branches. The rightmost comparison in a chain can read
 the memory operand directly. A comparison that carries the right
 operand forward still loads it once. For CMP, TEST and BT with an
@@ -6432,8 +6442,8 @@ Integer chains compare promoted 64-bit locals in their assigned
 registers. Other paths save the left operand before evaluating the
 right. Equality uses the integer bits as in
 `Compiler/OptPass789A.HC`, including floating signed zero. Floating
-relational branches follow `BackFB.HC::ICFCmpAndBranch` in `BackFB.cpp`
-and `BackFA.cpp`.
+relational branches follow `BackFB.HC::ICFCmpAndBranch` in `BackFB.UCPP`
+and `BackFA.UCPP`.
 The selected x87 operand order governs unordered comparisons. The
 branch can compare a computed right operand while it is still on the
 x87 stack, then store it for the next comparison. Value comparisons
@@ -6450,18 +6460,18 @@ against it with `FCOMIP`. The branch uses those flags after `FFREE` and
 branches as a greater left operand in this sequence. The separate
 signed-bit tests against positive zero still follow `OptPass012.HC`.
 
-For register operands, `BackFB.cpp` pushes the right operand before
+For register operands, `BackFB.UCPP` pushes the right operand before
 the left. After the comparison it pops each temporary into RBX to keep
 the flags and RAX intact. The debugger records the folded branch at the
 line chosen by `OptLib.HC::OptBrZero` or `OptBrNotZero`.
 `FloatLineProbe.HC` checks those lines, explicit register assignments
 and bit-preserving copies of negative zero and a NaN payload.
 
-`BackC.cpp` follows `BackLib.HC::ICMov` for direct F64 copies and literal
+`BackC.UCPP` follows `BackLib.HC::ICMov` for direct F64 copies and literal
 stores. It uses RBX for a memory copy or a large immediate. For a direct
-F64 argument to an integer parameter, `BackFA.cpp` pushes the source
+F64 argument to an integer parameter, `BackFA.UCPP` pushes the source
 qword and truncates it in place with `FISTTP`. The converted argument
-also passes through RAX. `BackFB.cpp::ICFIncDec` follows `ICFPreIncDec`
+also passes through RAX. `BackFB.UCPP::ICFIncDec` follows `ICFPreIncDec`
 and `ICFPostIncDec` for direct operands. A used postfix expression saves
 the old value in RDX. A discarded increment leaves the new value in RAX.
 
@@ -6473,8 +6483,8 @@ values, indexed updates and a global limit. Use
 comparison.
 
 `FloatChainProbe.HC` also checks 16 binary64 results in both compilation
-paths. `BackC.cpp` passes adjacent unary floating operations to
-`BackFB.cpp::ICFTemplateFun` with the operand still in ST0.
+paths. `BackC.UCPP` passes adjacent unary floating operations to
+`BackFB.UCPP::ICFTemplateFun` with the operand still in ST0.
 `CMP_TEMPLATES_DONT_PUSH_POP` in `Compiler/Templates.asm` follows the
 table of the same name in `Compiler/Templates.HC`. This preserves the
 intermediate precision of the nested squares in
@@ -6492,7 +6502,7 @@ used prefix result. A standalone update in a function skips that read.
 In `if (--n)` and `if (! --n)`, `OptLib.HC` folds the update into the
 branch. The reference calls the prefix operation `IC_MM_`. The C++
 parser calls it `IC__MM`. For an unlocked integer unit decrement,
-`BackB.cpp` and `BackC.cpp` branch on the flags left by DEC.
+`BackB.UCPP` and `BackC.UCPP` branch on the flags left by DEC.
 An extra TEST here would clear overflow. For a scaled pointer in a
 register or directly addressable slot, the compiler adds the negative
 stride and branches on the resulting flags. `DecBranchProbe.HC` exercises the zero
@@ -6518,7 +6528,7 @@ arithmetic for an assignment. In `8+slots[0]=42`, the addition operates
 on the byte address of `slots[0]`. For an I64 array this writes 42 to
 `slots[1]`. Parentheses around the entire sum finish the addition before
 the check and produce an invalid lvalue. The integer case in
-`PrsExp.cpp` also handles the assignment to `ROP_EQU+color` in
+`PrsExp.UCPP` also handles the assignment to `ROP_EQU+color` in
 `Sup1Graphics/Bling.HC`. The zero offset leaves the address unchanged
 and the integer assignment stores the raw bits in an F64 variable.
 `make test-assignment-address` checks the results in both source and
@@ -6528,7 +6538,7 @@ probe runs on the original DVD with `TestBoot --assignment-address-reference`.
 For a two-dimensional F64 array, stock `rows[i]+3` advances three bytes
 while `&rows[i][3]` advances three elements from the start of the row.
 `PrsExp.HC` leaves the partial index as an addition with a remaining
-dimension. `PrsExp.cpp` records that distinction for `PrsBinaryValue`
+dimension. `PrsExp.UCPP` records that distinction for `PrsBinaryValue`
 while retaining the stride for the next subscript. `RowOffsetsProbe.HC`
 checks 16 offsets in the same test, including global and local arrays,
 an explicit pointer cast, and the last dimension of a U16 cube.
@@ -6544,7 +6554,7 @@ entry RAX on direct and forward calls and exercises both stack encodings.
 
 For an unused 64-bit compound result, `BackA.HC::ICAddSubEctEqu` can
 use the return value of a call directly as the source operand and keep
-the destination in its assigned register. `BackC.cpp` follows that
+the destination in its assigned register. `BackC.UCPP` follows that
 path for add, subtract and the three binary bitwise updates.
 A discarded update with a register source can write its qword destination
 with the same arithmetic instruction when the memory address is folded.
@@ -6558,7 +6568,7 @@ and uses RBX for wider constants and narrow memory loads. Call arguments
 use those forms for constants, registers, and memory addressed by the
 frame or assigned registers. A narrow register local passes its full
 register value and leaves RAX intact. For an immediate argument,
-`BackC.cpp::EmitArg` applies the integer or floating conversion from
+`BackC.UCPP::EmitArg` applies the integer or floating conversion from
 `OptPass3.HC` before selecting a push instruction. This keeps the
 caller's RAX intact even when the formal parameter has a different
 numeric type. `ArgumentLiteralProbe.HC` checks the incoming bits and RAX
@@ -6590,7 +6600,7 @@ the stack values, flags, and RAX in source and compiled modules.
 `PrsStmt.HC::PrsFun` rounds the final frame size to eight bytes after
 assigning local offsets. `OptPass789A.HC` emits a stack subtraction and
 selects POP RBP, LEAVE, or ADD RSP followed by POP RBP according to
-the frame size. `Compiler/BackC.cpp` counts the reserved words when
+the frame size. `Compiler/BackC.UCPP` counts the reserved words when
 aligning calls to keep the native bridge ABI. `FrameLayoutProbe.HC`
 checks the stack reservation, carry flag, prologue bytes, and JIT
 metadata.
@@ -6646,10 +6656,10 @@ When a 32-bit register variable receives an addition or subtraction
 with an oversized immediate, `BackA.HC::ICAddSubEctImm` uses the
 sign-extended low 32 bits as the addend to the full register.
 
-`CompilerB.hpp` contains the shared code emitter. `BackA.cpp` and
-`BackB.cpp` implement integer binary operations, compound assignments,
-unary instructions and min/max selection; `BackFA.cpp` and `BackFB.cpp`
-implement floating binary operations and template selection. `BackC.cpp`
+`CompilerB.UHPP` contains the shared code emitter. `BackA.UCPP` and
+`BackB.UCPP` implement integer binary operations, compound assignments,
+unary instructions and min/max selection; `BackFA.UCPP` and `BackFB.UCPP`
+implement floating binary operations and template selection. `BackC.UCPP`
 coordinates expression and statement emission. The module copies bounded,
 position-independent instruction sequences from `Templates.asm`, derived
 from Terry A. Davis's public-domain `Compiler/Templates.HC`. The base
@@ -6657,7 +6667,7 @@ template table includes floating increment, decrement, remainder,
 comparisons, string length, TSC, sign and unary math; not every entry or
 reference template variant is selected by the current backend.
 
-`BackFA.cpp::FltBinary` applies bitwise operations and shifts to binary64
+`BackFA.UCPP::FltBinary` applies bitwise operations and shifts to binary64
 words, following `Compiler/OptPass789A.HC` and `BackA.HC::ICShift`. It
 converts a mixed integer operand using x87 and operates directly on the
 resulting register values. Two binary64 operands need no temporary stack
@@ -6669,18 +6679,18 @@ unsigned square and min/max, bit scans, Boolean conversion, uppercase,
 TSC, floating square/absolute value, tangent and arctangent. The parser
 resolves their signatures and inserts needed numeric conversions.
 The optimizer folds the supported floating cases described above and
-leaves other rounding-sensitive and exceptional cases for execution. `CExts.cpp` resolves register-ABI exports, including
+leaves other rounding-sensitive and exceptional cases for execution. `CExts.UCPP` resolves register-ABI exports, including
 `SYS_POW`, whose RDX/RAX calling convention is implemented in
 `Kernel/KMathA.asm`. AOT uses a named import rather than embedding a host
 address; the compiler no longer imports `__unholyos_sysv.F64PowerBits`.
 
 The bit-operation, swap, unsigned remainder and port-I/O families add
 eighteen typed intrinsic signatures from `Kernel/KernelB.HH`.
-`BackB.cpp` emits memory bit instructions with the reference's immediate
+`BackB.UCPP` emits memory bit instructions with the reference's immediate
 operand widths and lock prefix, width-specific swaps, `DIV` with quotient
-writeback, and immediate or DX-based port accesses. `BackC.cpp` preserves
+writeback, and immediate or DX-based port accesses. `BackC.UCPP` preserves
 right-to-left operand evaluation and stack alignment while lowering these
-operations. `PrsStmt.cpp` evaluates `_intern` opcode expressions and creates
+operations. `PrsStmt.UCPP` evaluates `_intern` opcode expressions and creates
 typed function records for implemented intrinsic opcodes. These records
 hold an opcode rather than a machine-code address, so `AOTDel` does not
 free it. Unsupported opcodes, wrong arities and variadic or array arguments
@@ -6690,13 +6700,13 @@ parity remain incomplete.
 ## Adam math
 
 The desktop compiles Terry A. Davis's unchanged `Adam/AMath.HC` after
-`AExts.HC`. Before loading the next source, `Adam/MakeAdam.cpp` points the
+`AExts.HC`. Before loading the next source, `Adam/MakeAdam.UCPP` points the
 16 function records at the HolyC entries in `Adam/AMath.asm`. The original
 parameter lists, default arguments, help entries and source maps stay with
 the records. If startup fails, `AdamUnstageSources` restores the compiled
 addresses before releasing the namespace.
 
-`Adam/AMath.cpp` checks the complex record layout, registers the entries
+`Adam/AMath.UCPP` checks the complex record layout, registers the entries
 and implements squared distance. `Adam/AMath.asm` uses HolyC stack arguments
 for the coordinate conversions and complex operations. `R2P` calls
 `Kernel/KMathA.asm::_ARG` with x and y and stores the angle before the
@@ -6718,21 +6728,21 @@ the zero test in `ACos` distinguishes the sign bit.
 
 `Kernel/KMathA.asm` provides exponential and logarithmic operations and related
 rounding, sign, power and x87 control entries using the HolyC stack-call
-ABI. `Kernel/KLoad.cpp` exports the assembly labels and public aliases.
-`Compiler/RuntimeHeaders.cpp` registers their typed headers.
-`Compiler/KernelRecords.cpp` registers the two-member `Complex` class. The class occupies 16 bytes with binary64 members at
+ABI. `Kernel/KLoad.UCPP` exports the assembly labels and public aliases.
+`Compiler/RuntimeHeaders.UCPP` registers their typed headers.
+`Compiler/KernelRecords.UCPP` registers the two-member `Complex` class. The class occupies 16 bytes with binary64 members at
 offsets 0 and 8. The native compiler processes the original math file in
 the JIT and AOT test media, in the native Adam startup namespace, and
 during the original startup from DVD and hard drive. The tested scope
 and reference comparison are in [Boot.md](Boot.md).
 
-`Kernel/KernelAPoints.hpp` holds the 64-bit point records from
-`Kernel/KernelA.HH`. `Compiler/KernelRecords.cpp` publishes `CD2I64` and
+`Kernel/KernelAPoints.UHPP` holds the 64-bit point records from
+`Kernel/KernelA.HH`. `Compiler/KernelRecords.UCPP` publishes `CD2I64` and
 `CD2` with two members at offsets 0 and 8, typed as `I64` and `F64`
 respectively. `test-supplemental-point-records` compiles the original
 `Sup1CodeScraps/Circuit.HC` and checks both record layouts and member values.
 
-`Compiler/AsmInit.cpp` publishes the cache line width and the complete
+`Compiler/AsmInit.UCPP` publishes the cache line width and the complete
 semaphore index block from `Kernel/KernelA.HH`. `test-supplemental-hd-compile`
 checks the definitions and the size of `CSema`, then compiles the original
 `Mem2Meg.HC`, `HDAudio.HC`, and `HDCfg.HC` without running their hardware
@@ -6743,20 +6753,20 @@ steps and removal of the solver from the task queue.
 
 ## Ordinary differential equations
 
-`Adam/AMathODE.cpp` follows `Adam/AMathODE.HC`. It provides the
+`Adam/AMathODE.UCPP` follows `Adam/AMathODE.HC`. It provides the
 mass and spring queues, force calculation, the adaptive Cash–Karp
 integrator, and the simulation budget used by the window manager.
-`Adam/Gr/GrScrn.cpp` visits task ODE queues after the window pass, as
+`Adam/Gr/GrScrn.UCPP` visits task ODE queues after the window pass, as
 in `GrUpdateTaskODEs` and `WinMgrTask` in the reference.
-`Adam/AMathODE.hpp` checks the sizes and offsets of the records from
-`Kernel/KernelA.HH`. `Compiler/ODERecords.cpp` publishes their HolyC
+`Adam/AMathODE.UHPP` checks the sizes and offsets of the records from
+`Kernel/KernelA.HH`. `Compiler/ODERecords.UCPP` publishes their HolyC
 fields and callback signatures, including the original `CSpring.const`
 name. `Adam/AMathODE.asm` adapts the public calls and the worker entry
 to the HolyC stack ABI.
 
 Adam compiles the unchanged `Adam/AMathODE.HC` before starting graphics.
 The original functions and Cash–Karp coefficients are inherited by HolyC
-tasks. The source owns `ode_alloced_factor`. `Adam/MakeAdam.cpp` passes its
+tasks. The source owns `ode_alloced_factor`. `Adam/MakeAdam.UCPP` passes its
 address to the native `ODEsUpdateCpp` and `GrUpdateTasks`, so the solver and
 the window manager use the same budget that HolyC reads and updates.
 
@@ -6789,7 +6799,7 @@ The step loops in `AMathODE.asm` keep products in ST0 until each store
 observed in the stock code. Cash–Karp rounds each partial sum except the
 last, which feeds the step multiplication. The first stage rounds
 `ODEb21*h` before multiplying by the derivative. The coefficients in
-`AMathODE.cpp` follow the decimal conversion in `Compiler/Lex.HC`.
+`AMathODE.UCPP` follow the decimal conversion in `Compiler/Lex.HC`.
 In particular, stock `0.25` is one binary64 step above an exact quarter.
 This affects both the error estimate and the exponent used on a retry.
 The solver calls the x87 vector operations in `Kernel/KMathA.asm` for
@@ -6827,7 +6837,7 @@ original draw callback. The same inputs run on the stock DVD with
 
 The kernel C++ build uses `-Oz` to preserve the DVD loader's
 `0x96600` memory boundary. The separate compiler module keeps its
-existing optimization settings. In `Kernel/BlkDev/DskCFile.cpp`,
+existing optimization settings. In `Kernel/BlkDev/DskCFile.UCPP`,
 `FBlkWrite` computes the signed FAT32 stream block count by quotient
 and remainder to avoid a compiler runtime dependency on 128-bit
 division. The block count and write bounds remain the same.
@@ -6843,7 +6853,7 @@ without changing the DVD loader address or the packed export format.
 
 ## File search and replacement
 
-`Adam/Opt/Utils/Find.cpp` follows Terry A. Davis's `Find.HC`.
+`Adam/Opt/Utils/Find.UCPP` follows Terry A. Davis's `Find.HC`.
 `Find` uses the directory masks and option list shared by Adam's file
 utilities. It reads documents as plain text with tabs, reports the first
 match on each text entry in search mode, and retains the per-match menu
@@ -6853,10 +6863,11 @@ the caller's silent mode after a caught exception. While output is silent,
 their lines. An empty needle returns
 zero before traversal so it cannot advance past the end of a text entry.
 
-The DVD includes the original `Doc/FileUtils.DD`, `Demo/PhoneNumWords.HC`,
+The DVD adds UnholyC++ examples to Terry A. Davis's `Doc/FileUtils.DD`.
+It includes the original `Demo/PhoneNumWords.HC`,
 `Demo/DolDoc/UnusedDefine.HC`, `Demo/WordSearch.HC`, and the three
 `Apps/Vocabulary` sources by Terry A. Davis from the pinned tree.
-`Adam/Opt/Utils/FindWiz.cpp` translates `Find.HC::FindWiz`. Ctrl+Shift+F
+`Adam/Opt/Utils/FindWiz.UCPP` translates `Find.HC::FindWiz`. Ctrl+Shift+F
 opens its `CFind` form using the current document's search settings, then
 opens the file manager's directory picker. Accepting the directory starts
 `Find` in a separate terminal with the chosen mask and options. The rewrite
@@ -6866,7 +6877,7 @@ flow on TempleOS, use `build/Linux/TestBoot --find-wizard-reference qemu-system-
 
 ## DolDoc file utilities
 
-`Adam/Opt/Utils/DocUtils.cpp` follows Terry A. Davis's `DocUtils.HC`.
+`Adam/Opt/Utils/DocUtils.UCPP` follows Terry A. Davis's `DocUtils.HC`.
 `CursorRem` removes ASCII 5 cursor markers from text files.
 `Collapse` sets or clears the collapse flag on DolDoc trees. Both
 commands write the original directory timestamp with the file data.
@@ -6879,7 +6890,7 @@ remains pending.
 
 ## String file utilities
 
-`Adam/Opt/Utils/StrUtils.cpp` follows Terry A. Davis's `StrUtils.HC`.
+`Adam/Opt/Utils/StrUtils.UCPP` follows Terry A. Davis's `StrUtils.HC`.
 `Sort` orders complete line groups by their first text entry and leaves
 the final incomplete group outside the sort. A nonpositive
 group size returns zero before opening the file. `Words` uses the
@@ -6887,14 +6898,14 @@ group size returns zero before opening the file. `Words` uses the
 to the current document. `LongLines`, `SU`, and `S2T` use the
 reference file masks and preserve the original defaults for recursion.
 
-`Kernel/StrB.cpp` sizes `ScaleIndent` for the tabs and spaces it
+`Kernel/StrB.UCPP` sizes `ScaleIndent` for the tabs and spaces it
 actually emits. A negative scaled width emits no tabs and keeps the
 reference's low-three-bit space count. Including a negative tab count
 in the allocation could leave it too small for the copied text.
 
 ## Adam task reporting
 
-`Adam/TaskRep.cpp` follows Terry A. Davis's `Adam/TaskRep.HC`. The
+`Adam/TaskRep.UCPP` follows Terry A. Davis's `Adam/TaskRep.HC`. The
 desktop keeps the original public `TaskRep` and private `TaskRepTask`
 records. Their entries in `Adam/TaskRep.asm` use the HolyC stack ABI.
 The report disables interrupts while it visits each CPU's Seth task and
@@ -6903,8 +6914,8 @@ parent's `next_child_task` field minus the offset of `next_sibling_task`.
 The two lines per task retain the original DolDoc macro, title, flags,
 allocation count and indentation.
 
-`Kernel/MultiProc.cpp` initializes the CPU-record pointer and
-active CPU count for core zero. `Kernel/KLoad.cpp` exports both public
+`Kernel/MultiProc.UCPP` initializes the CPU-record pointer and
+active CPU count for core zero. `Kernel/KLoad.UCPP` exports both public
 names and their reference system-symbol names. The compiler resolves
 their typed global aliases through the kernel export table. Typed
 `Raw` and `IsRaw` declarations and `DOCF_NO_CURSOR` allow a guest to
@@ -6918,9 +6929,9 @@ report.
 
 ## Adam source namespace
 
-`Adam/MakeAdam.cpp` compiles the original `AExts.HC`, `AMath.HC`, `Training.HC`,
+`Adam/MakeAdam.UCPP` compiles the original `AExts.HC`, `AMath.HC`, `Training.HC`,
 `AMem.HC`, `TaskRep.HC`, and `AMathODE.HC` before calling the graphics
-startup in `Adam/Gr/MakeGr.cpp`. The graphics startup follows the source
+startup in `Adam/Gr/MakeGr.UCPP`. The graphics startup follows the source
 order in `Adam/Gr/MakeGr.HC` for its loaded includes. It supplies the
 graphics AOT declarations and publishes the native adapters after the
 DolDoc setup succeeds. Adam owns the JIT functions and typed symbols
@@ -6943,7 +6954,7 @@ declares `CGrGlbls` and publishes the graphics and text dimensions.
 The bootstrap supplies the kernel's `GR_WIDTH` and `GR_HEIGHT` before
 the source runs. The original file derives `TEXT_ROWS` and `TEXT_COLS`
 from the live text state. Adam binds the source declaration of `gr` to
-`Gr/GrGlbls.cpp::gr` before later includes can use it. This preserves
+`Gr/GrGlbls.UCPP::gr` before later includes can use it. This preserves
 direct native loads and the VGA assembly offsets. The AOT compiler builds
 a temporary alias that borrows the original class members and links
 `gr` through the kernel export.
@@ -6965,7 +6976,7 @@ The original `Gr/GrAsm.HC` assembles the scanline copy and flush,
 four-plane packing, window coverage, and foreground glyph routines during
 Adam startup. The five `_extern` declarations bind to labels in its retained
 machine code. Guest calls use the original HolyC stack conventions. The
-native renderer uses `Gr/GrAsm.asm` and `Gr/GrScrn.cpp` for its optimized
+native renderer uses `Gr/GrAsm.asm` and `Gr/GrScrn.UCPP` for its optimized
 packing and batched VGA writes. `Gr/GrPalette.HC` publishes the source-owned
 arrays and the signatures for the native DAC routines. `Gr/GrDC.HC`
 follows it and supplies device
@@ -6978,23 +6989,23 @@ before the math, screen, and bitmap source files. Adam builds the brush
 tables later and discards the initialized graphics state if any
 intervening source fails to load. The loaded `WinZBufUpdate` serves
 HolyC callers. The native window manager
-uses the batched coverage update in `Gr/GrInitB.cpp`.
+uses the batched coverage update in `Gr/GrInitB.UCPP`.
 
-`Compiler/CMisc.cpp` implements `Option` and `GetOption` on the active
+`Compiler/CMisc.UCPP` implements `Option` and `GetOption` on the active
 compiler context. `OPTf_NO_REG_VAR` disables automatic local-register
 and expression-stack register selection in the current backend. Other
 option bits are stored, but not all their reference effects are implemented.
-`Kernel/KHashB.cpp` implements the same-table purge of superseded raw
+`Kernel/KHashB.UCPP` implements the same-table purge of superseded raw
 exports and invalid entries without modifying inherited tables.
 
-`Kernel/KLoadExports.cpp` exports the live `rev_bits_table` and
+`Kernel/KLoadExports.UCPP` exports the live `rev_bits_table` and
 `set_bits_table` pointer slots declared in `Kernel/KernelC.HH`.
-`Compiler/KernelRecords.cpp` registers them as `U8 *` globals for the
+`Compiler/KernelRecords.UCPP` registers them as `U8 *` globals for the
 native compiler. The original `Adam/Gr/GrAsm.HC` loads `rev_bits_table`
 through its address when converting bitmap rows for VGA output.
 
-`Kernel/KernelC.hpp` holds the native declarations for source links,
-hash-entry deletion, and progress reset. `Compiler/RuntimeHeaders.cpp`
+`Kernel/KernelC.UHPP` holds the native declarations for source links,
+hash-entry deletion, and progress reset. `Compiler/RuntimeHeaders.UCPP`
 registers `HashSrcFileSet`, `HashDel`, and `ProgressBarsRst` with the
 types and defaults in `KernelC.HH`. `KernelCProbe.HC` checks the same
 behavior through JIT calls using these declarations and through a compiled
@@ -7006,7 +7017,7 @@ and a task-local override that can throw.
 The probe also checks the sizes and field offsets of `CHashExport` and
 `CHashImport`, which inherit the `CHashSrcSym` metadata from `KernelA.HH`.
 
-`Kernel/KHashB.cpp` adds `HashLstAdd` and `HashDefineLstAdd` from the
+`Kernel/KHashB.UCPP` adds `HashLstAdd` and `HashDefineLstAdd` from the
 original kernel. Each name receives its zero-based index in `user_data0`.
 An `@` alias shares the preceding index, and a leading alias receives
 `-1`. The original `Adam/Gr/GrInitB.HC` uses the define-list entry point
@@ -7014,7 +7025,7 @@ to build its sprite hash table.
 
 ## Document trees
 
-`Adam/DolDoc/DocInit.cpp` publishes `ST_DOC_CMDS`, `ST_DOC_FLAGS`, and
+`Adam/DolDoc/DocInit.UCPP` publishes `ST_DOC_CMDS`, `ST_DOC_FLAGS`, and
 `ST_LINK_TYPES` in Adam's symbol table in the order and byte encoding of
 `Adam/DolDoc/DocInit.HC`. Child tasks inherit the definitions.
 Markup parsing and serialization read the exported `doldoc` default
@@ -7024,10 +7035,10 @@ List labels are allocated on the document's memory task heap.
 The document callback fixtures check modified classifications,
 save/reopen on a RAM drive, and cross-task list label ownership.
 
-`Adam/DolDoc/DocTree.cpp` follows the reference tree paths and relative
+`Adam/DolDoc/DocTree.UCPP` follows the reference tree paths and relative
 indent records. It finds existing branches, creates nested missing branches,
 rewrites and appends formatted text, and reads and writes the DolDoc files
-through the ordinary filesystem. `DocClipBoard.cpp` copies inclusive
+through the ordinary filesystem. `DocClipBoard.UCPP` copies inclusive
 entry ranges with owned payloads and cuts ranges without deleting the
 document sentinel. The native `ExeDoc` attaches a root document to a
 compiler context, executes it through the normal statement compiler and
@@ -7035,16 +7046,16 @@ restores the context and document lock on failure. Branch execution copies
 the selected range before compiling it and releases the original document
 lock before executing the copy.
 
-`Adam/DolDoc/DocClipBoard.cpp` also implements Terry A. Davis's shared
+`Adam/DolDoc/DocClipBoard.UCPP` also implements Terry A. Davis's shared
 `sys_clip_doc`. Startup creates it after Adam's source files load, following
 the order in `Adam/MakeAdam.HC`. The boot test checks the empty document and
 accounts for its three heap allocations. Copy and cut remove the selection
 bit and omit data, hex,
 and checkbox entries from the clipboard. Paste copies the document entries
 at the cursor or sends the copied tags through the data field's key input.
-`DocNew.cpp` resets the clipboard's entries, binary data, undo queue, and
-cursor. `DocChar.cpp` splits text at selection boundaries, and
-`DocPutKey.cpp` dispatches the clipboard shortcuts. A failed copy keeps
+`DocNew.UCPP` resets the clipboard's entries, binary data, undo queue, and
+cursor. `DocChar.UCPP` splits text at selection boundaries, and
+`DocPutKey.UCPP` dispatches the clipboard shortcuts. A failed copy keeps
 the previous clipboard contents and leaves the selection intact.
 
 `make test-doc-clipboard` exercises selection and clipboard shortcuts in
@@ -7056,9 +7067,9 @@ the `.DD.Z` path the demo opens.
 
 ## Registry
 
-`Adam/ARegistry.cpp` follows `Adam/ARegistry.HC` for the cached
+`Adam/ARegistry.UCPP` follows `Adam/ARegistry.HC` for the cached
 `~/Registry.HC.Z` document, branch defaults, execution, counts, writes, and
-appends. The document belongs to Adam's heap. `Kernel/KMain.cpp` initializes
+appends. The document belongs to Adam's heap. `Kernel/KMain.UCPP` initializes
 it after DolDoc is available and before spawning the user terminals, at
 the registry stage of the reference's `StartOS.HC`. The compiler exposes
 the registry document pointer, message flags array, and version fields with
@@ -7067,13 +7078,13 @@ their HolyC types. The guest stores the two F64 version values as their
 
 `RegDft` releases the document lock before dispatching an Adam entry and
 reacquires it to save. A caller waiting for Adam then allows Adam to enter
-the registry. `Kernel/Job.cpp` uses its existing execute job and
+the registry. `Kernel/Job.UCPP` uses its existing execute job and
 `JobResGet` to wait and reap the result. `RegWrite` and `RegAppend` share
 the DolDoc tree writers.
 
 ## Once startup
 
-`Adam/ARegistry.cpp` follows the `AOnce`, `Once`, drive variants, flush
+`Adam/ARegistry.UCPP` follows the `AOnce`, `Once`, drive variants, flush
 functions, and `OnceExe` in `Adam/ARegistry.HC`. The drive variants hold
 the document lock through the temporary drive change and restore the
 original drive after writing. `OnceExe` runs the Adam branch through
@@ -7081,9 +7092,9 @@ Adam's job queue before running the user branch in the caller. When a
 user entry throws, it clears both branches, sets both run-level bits,
 and propagates the same exception to the caller.
 
-`HomeSys.cpp` queues `Cd;#include "Once";` after tiling the user
+`HomeSys.UCPP` queues `Cd;#include "Once";` after tiling the user
 terminals when a Once script exists. As in `HomeSys.HC`, this goes
-through `XTalk` in `Kernel/Job.cpp`. `Kernel/KeyDev.cpp` forwards the
+through `XTalk` in `Kernel/Job.UCPP`. `Kernel/KeyDev.UCPP` forwards the
 input filter's output as key messages to the terminal, where HolyC
 compiles and executes the command. Adam posts the input without waiting
 and can service the resulting job as soon as it enters server mode.
@@ -7096,14 +7107,14 @@ The first chapter runs through the help pane and modifier-key holds.
 The key-description pane, installer wizard, and remaining chapters
 still need work.
 
-`Compiler/CMain.cpp` runs the compiled file before forwarding the caller's
+`Compiler/CMain.UCPP` runs the compiled file before forwarding the caller's
 arguments to its last declared function. `Compiler/CMisc.asm` bridges
 the reference `_LAST_FUN` stack call to the current compiler module's
 native code. It copies the argument slots in order and restores the
 native frame after the HolyC function returns. The `2` entry points
 propagate compiler and runtime exceptions.
 
-`Kernel/Job.cpp` follows `InStr`, `InFile`, `In`, and the `XTalk` variants
+`Kernel/Job.UCPP` follows `InStr`, `InFile`, `In`, and the `XTalk` variants
 in `Kernel/Job.HC`. `InFile` carries the caller's current drive and
 directory into the input filter before including the script. A call
 from inside the filter executes there, so nested scripts and input text
@@ -7117,36 +7128,36 @@ checks the saved opcode list, including the last two edits that wrap
 to the beginning of the document. The popup test checks the three
 numbered terminal results on the path that calls `TaskWait`.
 
-`Adam/InFile.cpp` follows the key, character, print, view, and mouse
+`Adam/InFile.UCPP` follows the key, character, print, view, and mouse
 procedures in `Adam/InFile.HC`. It sends accepted keys back through
 `Msg` and uses the existing DolDoc menu for the wrong-key prompt.
 `InGetChar` sizes its prompt for the caller's argument count so a long
 list fits. It receives the HolyC inline `argv` without a fixed
 argument, as does `InUntilChar`. `InSetMs` uses the graphics line
 walker and the mouse state from `Kernel/SerialDev/Mouse.HC`.
-`Kernel/SerialDev/Keyboard.cpp` shares `Char2KeyName` between
+`Kernel/SerialDev/Keyboard.UCPP` shares `Char2KeyName` between
 the character prompt and `ScanCode2KeyName`. `Kernel/KUtils.asm`
 exports TempleOS's locked bit assignment as `_LBEQU` and returns
 the previous bit.
 
-`Kernel/KLoad.cpp` exports `SYS_BOOT_SRC` for the typed `U32 sys_boot_src`
+`Kernel/KLoad.UCPP` exports `SYS_BOOT_SRC` for the typed `U32 sys_boot_src`
 alias used by `Once.HC`. Adam compiles Terry A. Davis's original
 `Adam/Training.HC` and binds all nine functions to the HolyC stack
 adapters in `Adam/Training.asm`. The source records keep their argument
 defaults, visibility, help headings and line tables. For a native entry
-point, `Kernel/FunSeg.cpp` looks up the first address in the retained
+point, `Kernel/FunSeg.UCPP` looks up the first address in the retained
 HolyC table. Offsets within the adapter have no corresponding HolyC
 line. A startup failure restores the compiled entry points before
 discarding the private namespace.
 
-`TipOfDay` in `Adam/Training.cpp` uses the same random draw and selects the same
+`TipOfDay` in `Adam/Training.UCPP` uses the same random draw and selects the same
 star-delimited DolDoc section. Counting the sections first avoids the
 reference's unbounded traversal for a file with no tips. The copy skips
 error entries and preserves the remaining DolDoc entries and links.
 
 ## Keyboard output hooks and key maps
 
-`Kernel/SerialDev/Keyboard.cpp::Char2ScanCodeCpp` builds reverse lookup
+`Kernel/SerialDev/Keyboard.UCPP::Char2ScanCodeCpp` builds reverse lookup
 tables from the original decode tables at compile time. It retains the
 normal, Shift, and Ctrl search order, the first index for duplicate
 entries, and the caller's flags when the character cannot be mapped.
@@ -7156,12 +7167,12 @@ Caps Lock. It also runs Terry A. Davis's original `Demo/KeyBitMap.HC`
 from the DVD and checks both the merged and distinct scan-code
 bitmaps on press and release.
 
-`Kernel/KeyDev.cpp` follows `Kernel/KeyDev.HC` for the priority-ordered
+`Kernel/KeyDev.UCPP` follows `Kernel/KeyDev.HC` for the priority-ordered
 output chain and the `KeyDescSet` and `CtrlAltCBSet` tables. A hook can
 replace itself at the same priority. The output path looks up the next
 priority again after a callback so a removed entry is never used after
 the callback returns. The input-filter and raw hooks are registered at
-kernel startup. DolDoc joins the chain from `Adam/DolDoc/MakeDoc.cpp`.
+kernel startup. DolDoc joins the chain from `Adam/DolDoc/MakeDoc.UCPP`.
 
 `PutKey` and `PutChars` are declared `U0`. Their final RAX is visible
 through `GetRAX` and through `Adam/AMem.HC::HeapRep`. The assembly
@@ -7170,23 +7181,23 @@ task leaves the address of its display flags. A handler that accepts
 the key supplies the result. If every handler declines the key, the
 result is the address of `keydev.put_key_head`.
 
-`Adam/Training.HC` and its translation in `Adam/Training.cpp` build
+`Adam/Training.HC` and its translation in `Adam/Training.UCPP` build
 `KeyMap` by querying the live hooks with `SCF_KEY_DESC`, sorting the
 results, and linking to guest callback source when it is available.
 `KeyMapKeyMStrPrint` keeps the popup link with an empty address when
 lookup fails. `KMComparePrepare` copies the first 32 bytes, including
 bytes after a zero, before replacing SHIFT with five shifted spaces.
 `KeyMap` restores the original self-description bit when the scan ends.
-`Compiler/KernelRecords.cpp` exposes the live `CKeyDevGlbls.fp_ctrl_alt_cbs`
+`Compiler/KernelRecords.UCPP` exposes the live `CKeyDevGlbls.fp_ctrl_alt_cbs`
 table as `U0 (**)(I64 sc)`, matching `Kernel/KernelA.HH`.
 `DocGet` temporarily enables description
 messages while the editor waits for ordinary keys. `DocPutKey`
 describes the editor actions currently implemented and leaves the
 document untouched during those requests.
 
-`Kernel/SerialDev/Keyboard.cpp` follows `KbdBuildSC` in the reference's
+`Kernel/SerialDev/Keyboard.UCPP` follows `KbdBuildSC` in the reference's
 `Keyboard.HC`. It decodes Ctrl-Alt chords on packet receipt and again
-when it drains the staged FIFO. `WinMgrSleep` in `Adam/WinMgr.cpp` drains
+when it drains the staged FIFO. `WinMgrSleep` in `Adam/WinMgr.UCPP` drains
 the FIFO before sleeping, as `KbdMsHndlr` does in the reference's
 `Adam/WinMgr.HC`. Task callbacks run with the window manager's interrupt
 state restored so HolyC code can sleep or yield. Debugger polling still
@@ -7204,7 +7215,7 @@ HolyC interrupt callbacks. `CtrlAltM` toggles mute and `CtrlAltV` requests
 a VGA flush. Additional editor descriptions and the editor's key-map
 popup macro still need work.
 
-`Adam/AutoComplete/ACTask.cpp` follows `ACTask`, `ACTaskCtrl`, and
+`Adam/AutoComplete/ACTask.UCPP` follows `ACTask`, `ACTaskCtrl`, and
 `ACTaskAlt` in `Adam/AutoComplete/ACTask.HC`. The task waits for the
 reference keyboard and mouse idle interval, follows input filters to the
 underlying task, and queries the focused task's descriptions through
@@ -7213,22 +7224,22 @@ underlying task, and queries the focused task's descriptions through
 unchanged `Doc/StandBy.DD`. A task-end callback clears the shared task
 pointer so `AutoComplete(ON)` can start another pane after shutdown.
 
-`ACInit.cpp` follows `ACMainFileLstTraverse`, `ACSingleFileAdd`, and
+`ACInit.UCPP` follows `ACMainFileLstTraverse`, `ACSingleFileAdd`, and
 `ACHashAdd` in `ACInit.HC`. It walks the requested text-file mask in
 cluster order, indexes case-sensitive words from expanded file contents,
 and counts repeated words in the 32-byte `CHashAC` records.
-The kernel publishes `ac` from `Kernel/KGlbls.cpp`, following `KernelC.HH`.
+The kernel publishes `ac` from `Kernel/KGlbls.UCPP`, following `KernelC.HH`.
 Both the bootstrap compiler and the original `ACInit.HC` use that shared
 state, including its hash table and the two 11-element fill-in lists.
 The bootstrap namespace also supplies the `KernelA.HH` control character
 definitions when an inherited task compiles `Doc/EdPullDown.DD`.
-`HomeSys.cpp` runs the reference startup mask after queuing `Once` on
+`HomeSys.UCPP` runs the reference startup mask after queuing `Once` on
 media that include `Doc/StandBy.DD.Z`. The regular boot image lets the
 user start the pane and choose a file mask with `ACInit(mask)`.
 
 `ACPutChoices` scans the active DolDoc line, finds the prefix before
 the cursor, and ranks up to ten matching words by hit count.
-`ACFill.cpp` follows `ACFillIn` and `ACMan` in `ACFill.HC`.
+`ACFill.UCPP` follows `ACFillIn` and `ACMan` in `ACFill.HC`.
 `DocPutKey` uses Ctrl-F1 through Ctrl-F10 to insert the selected
 suffix through the task input queue. Ctrl-Shift with those keys
 looks up the selected symbol's source link.
@@ -7239,7 +7250,7 @@ Terry A. Davis credits
 Project Gutenberg for the Webster dictionary in [Credits](../Doc/Credits.DD).
 `ACDWordsLoad` expands the word list and installs its case-folded hash
 entries. The loader accepts entries without a marker, as the original
-does. `ACDWordPtAt` in `ACFill.cpp` searches the current word list, scanning
+does. `ACDWordPtAt` in `ACFill.UCPP` searches the current word list, scanning
 eight bytes at a time for the marker. It applies the same check as
 `ACFill.HC` to distinguish a word marker from the same byte in a block index.
 The DVD includes Terry A. Davis's unmodified public-domain
@@ -7267,7 +7278,7 @@ Their SHA-256 digests are:
 | `ACWords.DATA.Z` | `649c61e15c401948ac72433cd81114f288222c36eb23c5ddced5a3f89eb4f10d` | `11b9b9e48333ba16db4af61126d218ae8db4f5373a445e29442c0808f575c7de` |
 | `ACDefs.DATA.Z` | `6e50035565014cdf5bf451a8eb86a46793128f7e2d9295066731dab8c1f5e33a` | `9a3640279135d84068fe1b851073010ac082178b45d08e64f21f4b854346b702` |
 
-`ACFill.cpp` provides the HolyC definition and popup calls. A typed
+`ACFill.UCPP` provides the HolyC definition and popup calls. A typed
 `acd` global exposes the original packed 114-byte record. Ctrl-0 through Ctrl-9
 insert the dictionary suffixes and Ctrl-Shift with those keys opens
 definitions. `EdLinkCvt` and `Ed` handle `DN:` links with an optional
@@ -7278,7 +7289,7 @@ on writable drives other than RAM. It measures the change in
 `ACInit` reads the header on the caller's drive before starting the task
 and joins the task after `Move` so the bar clears if the write ends early.
 
-`ACDictGen.cpp` follows the standalone `Adam/AutoComplete/ACDictGen.HC`
+`ACDictGen.UCPP` follows the standalone `Adam/AutoComplete/ACDictGen.HC`
 program. The HolyC command `ACDictGen` runs in the current directory so it
 can use `DICTIONARY.DD` on a writable drive. The original script changes to
 its own source directory first. Both stages retain the original tag lists,
@@ -7292,12 +7303,12 @@ strings, scroll length, dollar buffer fields, and `user_put_s` callback.
 The unchanged script also runs in UnholyOS. See the paired small-fixture
 and full-corpus results in [Boot.md](Boot.md#generating-the-webster-dictionary).
 
-`ACTask.cpp` follows the link activation in `Adam/AutoComplete/ACTask.HC`.
+`ACTask.UCPP` follows the link activation in `Adam/AutoComplete/ACTask.HC`.
 After the 333 ms sleep and the Escape check, the task sends a space to
 the selected link and resets the document cursor to the entry-list head.
-`Adam/WinMgr.cpp` retries cursor placement for a press held inside the
+`Adam/WinMgr.UCPP` retries cursor placement for a press held inside the
 document while preserving the button transitions used by window controls.
-`Adam/DolDoc/DocRun.cpp` dispatches the left and right macros through
+`Adam/DolDoc/DocRun.UCPP` dispatches the left and right macros through
 `PopUp`, `InStr`, or `In`, following `Adam/DolDoc/DocRun.HC`.
 
 The pane clears its document with `DocClear` and fits the content when shown.
@@ -7306,11 +7317,11 @@ every document recalculation.
 
 ## Popup tasks and document menus
 
-`Adam/DolDoc/DocPopUp.cpp` follows `PopUp1`, `PopUp2`, `PopUpOk`,
+`Adam/DolDoc/DocPopUp.UCPP` follows `PopUp1`, `PopUp2`, `PopUpOk`,
 and `PopUpCancelOk` from `Adam/DolDoc/DocPopUp.HC`. The buttons and
 optional header and footer are placed in a document passed to `PopUpMenu`.
 
-`Adam/DolDoc/DocGr.cpp` ports Terry A. Davis's palette, lighting, transform,
+`Adam/DolDoc/DocGr.UCPP` ports Terry A. Davis's palette, lighting, transform,
 and dither dialogs from `Adam/DolDoc/DocGr.HC`. The palettes keep their
 DolDoc options, return values, and lighting flags. The compiler registers
 the 72-byte `CTransformForm` with the original field names and formats.
@@ -7325,8 +7336,8 @@ escape. `make test-doc-graphics` drives the dialogs and checks their results
 under QEMU. It also runs Terry A. Davis's original `Demo/Graphics/Doodle.HC`
 from the pinned tree and draws with a color chosen through the palette.
 
-`Adam/DolDoc/DocHighlight.cpp` follows Terry A. Davis's `DocHighlight.HC`.
-`DocRecalc.cpp` enables highlighting for source filenames and honors the
+`Adam/DolDoc/DocHighlight.UCPP` follows Terry A. Davis's `DocHighlight.HC`.
+`DocRecalc.UCPP` enables highlighting for source filenames and honors the
 DolDoc `HL` command. The highlighter looks up names in Adam's hash table,
 alternates the colors of nested parentheses and braces, and carries quote
 and block-comment state across entries. Hard and soft line breaks end a
@@ -7336,8 +7347,8 @@ values of `HL`. The HolyC `DocHighlight` entry point also returns the
 null-terminated array of character and attribute words used by the
 original `ToHtml.HC` demos.
 
-`Adam/DolDoc/DocMacro.cpp` follows Terry A. Davis's macro recorder and
-editor menu. `Kernel/Job.cpp` records key-down messages while recording is
+`Adam/DolDoc/DocMacro.UCPP` follows Terry A. Davis's macro recorder and
+editor menu. `Kernel/Job.UCPP` records key-down messages while recording is
 enabled and excludes the macro popup task. The recorder groups printable
 keystrokes into HolyC strings and emits `Msg` calls for other keys. F2 opens
 the original menu and Shift-F2 removes its own scan code before playback.
@@ -7345,27 +7356,27 @@ The Shift press remains in the recording, as it does in TempleOS.
 `make test-doc-macro` checks the recorded source and its effect in the
 editor.
 
-`Adam/DolDoc/DocPutKey.cpp` dispatches F1 and Shift-F1 to `Ed` using
+`Adam/DolDoc/DocPutKey.UCPP` dispatches F1 and Shift-F1 to `Ed` using
 the same Help Index and About TempleOS paths as `DocPutKey.HC`.
-`Ed` and `PopUpEd` live in `DocEd.cpp`. Its initial full refresh is
-temporary, following `DocEd.HC`. `DocLink.cpp` resolves
+`Ed` and `PopUpEd` live in `DocEd.UCPP`. Its initial full refresh is
+temporary, following `DocEd.HC`. `DocLink.UCPP` resolves
 file, plain-text, Bible verse, in-memory, and symbol-source links. It
 silences file lookup and document read diagnostics when opening the editor,
 then restores the caller's silent flag before editing. It restores the
-caller's working directory when the editor returns. `DocFind.cpp`
+caller's working directory when the editor returns. `DocFind.UCPP`
 supplies the one-based line, tag search, and named-anchor operations. The
 editor uses its original Find and Replace and Go to Line forms. F3 and
 Shift-F3 search from the cursor in opposite directions. Replacement uses a
 document marker to stop after one pass, and Escape clears a line filter
-before leaving the editor. `GodBible.cpp` uses the same tag search for verse
+before leaving the editor. `GodBible.UCPP` uses the same tag search for verse
 links, as in `Adam/God/GodBible.HC`. Run `make test-doc-find` for the
 editor and HolyC checks in a 512 MiB PC VM with one `qemu64` CPU. Run
 `build/Linux/TestBoot --doc-find-reference qemu-system-x86_64 /path/to/TOS_Distro.ISO`
 to drive the same checks on TempleOS. `DocExports.inc` supplies the
-editor entries in `Kernel/KLoad.cpp` in their existing order.
+editor entries in `Kernel/KLoad.UCPP` in their existing order.
 
-Ctrl+M in `DocPutKey.cpp` reads `~/PersonalMenu.DD.Z` and opens it through
-`DocMenu` in the current task. `WinMgr.cpp` sends the same key message
+Ctrl+M in `DocPutKey.UCPP` reads `~/PersonalMenu.DD.Z` and opens it through
+`DocMenu` in the current task. `WinMgr.UCPP` sends the same key message
 when the title-bar MENU action is clicked. Ctrl+Shift+M opens
 `~/PersonalNotes.DD.Z` through `Ed`. The boot media compress Terry A.
 Davis's unchanged default payloads from the TempleOS CD at the root.
@@ -7375,10 +7386,10 @@ records. The existing file search lets the home directory supply a
 customized copy. [Boot.md](Boot.md#personal-menu-and-personal-notes)
 records the guest checks.
 
-`DocPutKeyDesc.cpp` keeps the key descriptions from `DocPutKey.HC` in
+`DocPutKeyDesc.UCPP` keeps the key descriptions from `DocPutKey.HC` in
 the compiler module to fit the resident kernel below the DVD loader.
 
-`DocPutKey.cpp` routes Ctrl+T and Ctrl+Shift+T to `DocPlainFlags.cpp`.
+`DocPutKey.UCPP` routes Ctrl+T and Ctrl+Shift+T to `DocPlainFlags.UCPP`.
 The document toggle saves and reloads DolDoc with the plain-text flag
 flipped, and preserves the undo queue. The single-entry toggle follows
 `DocPlain.HC::DocEntryToggle` and joins neighboring text across soft
@@ -7386,7 +7397,7 @@ line breaks before parsing the command under the cursor. The full
 layout pass cleans up the empty text left by a restored command.
 Both shortcuts leave forms alone.
 
-`DocRecalc.cpp` follows `DocRecalc.HC::DocRecalc` by pruning ordinary
+`DocRecalc.UCPP` follows `DocRecalc.HC::DocRecalc` by pruning ordinary
 text with zero display columns during a full layout pass. Held text,
 skipped text, and the reference's protected entry types and payloads
 survive. A caret or cursor-search result pointing to a removed entry
@@ -7394,7 +7405,7 @@ moves to the next unskipped entry and uses its minimum column.
 `DocPruneProbe.HC` also checks that partial refresh leaves empty text
 in place and that an untagged entry contributes no columns.
 
-`DocRecalc.cpp::DocWordWrapDel` joins adjacent editable text only when
+`DocRecalc.UCPP::DocWordWrapDel` joins adjacent editable text only when
 both entries have the same type word and flags. It stops after the
 first join that takes a run beyond twice the active margin width,
 following `DocRecalc.HC::DocWordWrapDel`. It carries the resulting
@@ -7424,7 +7435,7 @@ Both runs use a QEMU PC with a qemu64 CPU, one vCPU, 512 MiB of RAM, and
 DVD boot. The probe checks entry flags, rendered tag bytes, columns,
 color attributes, and the cursor target.
 
-`DocRecalc.cpp` follows `DocRecalc.HC::DocRecalc` by taking document
+`DocRecalc.UCPP` follows `DocRecalc.HC::DocRecalc` by taking document
 minima before laying out each entry and maxima afterward. Empty and
 fully skipped documents have zero bounds. Normal text, tabs, and line
 fills outside the visible rows still participate in layout, but skip
@@ -7446,7 +7457,7 @@ color alongside the settings record. `DocTagSettingsProbe.HC`
 checks the inherited fields, callback writes, coordinates, and draw
 attributes.
 
-`DocRecalc.cpp` lays out a leading run of ordinary text and hard newlines
+`DocRecalc.UCPP` lays out a leading run of ordinary text and hard newlines
 directly during normal passes. It reads each nonempty tag, publishes the same entry
 settings, and advances the same page and document bounds as
 `DocRecalc.HC::DocRecalc`. The general pass handles cursor entries,
@@ -7479,17 +7490,17 @@ starting alignments, lengths from 0 through 32, and high-bit characters.
 
 F5 and Shift+F5 follow `DocPutKey.HC`. They resolve the cursor's file
 link, or save the open document and use its filename. A sibling
-`Run.HC.Z` takes precedence. `DocPopUp.cpp::PopUpFileCpp` runs the file
-in a servant that enters `Kernel/KTask.cpp::UserTaskCont`. Shift+F5
+`Run.HC.Z` takes precedence. `DocPopUp.UCPP::PopUpFileCpp` runs the file
+in a servant that enters `Kernel/KTask.UCPP::UserTaskCont`. Shift+F5
 uses `AdamFileCpp` to include the file in Adam.
-`DocPopUp.cpp::PopUpRunFileCpp` loads the file in a synchronous servant,
+`DocPopUp.UCPP::PopUpRunFileCpp` loads the file in a synchronous servant,
 calls `LastFun` with the caller's HolyC argument vector, and returns
 the function result.
 
-F4 and Shift+F4 in `DocPutKey.cpp` insert the file or directory
+F4 and Shift+F4 in `DocPutKey.UCPP` insert the file or directory
 returned by the picker. The picker functions from `DocPopUp.HC`
-live with the other module-loaded popups in `DocPopUpGet.cpp`.
-`Adam/ABlkDev/FileMgr.cpp` builds the drive and directory tree.
+live with the other module-loaded popups in `DocPopUpGet.UCPP`.
+`Adam/ABlkDev/FileMgr.UCPP` builds the drive and directory tree.
 `FMRebuildDocDrv` moves to the document end after each drive heading.
 An uninitialized ATAPI drive keeps the `DEF2_NOT_INITIALIZED` bit on
 its root entry. The picker calls `Kernel/BlkDev/DskStrA.HC::Cd2DirEntry`
@@ -7521,7 +7532,7 @@ reports a complete copy of its listed contents.
 The distribution includes Terry A. Davis's original `Doc/FileMgr.DD`
 and `Doc/FileMgrPullDown.DD`. The Burn ISO action calls `DVDImageWrite`.
 
-`Ctrl+L` opens `DocWidgetWiz.cpp::PopUpWidgetType`. The link choice
+`Ctrl+L` opens `DocWidgetWiz.UCPP::PopUpWidgetType`. The link choice
 uses `PopUpLinkType`, `GetLink`, and `EdInsLink` from `DocWidgetWiz.HC`.
 The link forms share a byte layout and keep separate HolyC class names
 and field metadata. The wizard also inserts syntax highlighting markers.
@@ -7533,20 +7544,20 @@ reference palette, page settings, and coordinate expressions.
 `EdInsMacroMenu` and `EdInsBttn` preserve the click macro and expression
 fields. `EdInsCheckBox`, `EdInsLst`, `EdInsData`, and `EdInsHexEd`
 insert quoted source for use in HolyC. The data type chooser uses
-`DocPopUpGet.cpp::PopUpPickDefineSubCpp`, which uses the same list
+`DocPopUpGet.UCPP::PopUpPickDefineSubCpp`, which uses the same list
 alias handling as the reference `DocPopUp.HC`. The original help is
 Terry A. Davis's `Doc/Widget.DD`.
 
 The quoted Check Box, List, Data, and Hex Edit forms leave the caret
-at the end of the inserted text. `DocRecalc.cpp::DocRecalc` follows
+at the end of the inserted text. `DocRecalc.UCPP::DocRecalc` follows
 `DocRecalc.HC` by inserting a cursor entry after that text. Processing
 the entry moves the caret to the document head and adds a second cursor
-entry there. `DocFile.cpp::DocSave` writes both `CH_CURSOR` bytes and
+entry there. `DocFile.UCPP::DocSave` writes both `CH_CURSOR` bytes and
 removes the temporary entries.
 
 `Ctrl+R` uses `DocWidgetWiz.HC::EdInsBin` for sprite pointers,
 duplicates, and sizes. Local entries resolve the existing binary number
-through `DocBin.cpp::DocBinFindNum`. A file reference can use either a
+through `DocBin.UCPP::DocBinFindNum`. A file reference can use either a
 binary number or a tag. Sprite macros, menu items, and links reuse the
 DolDoc form and link pickers before opening the sprite editor. The C++
 port escapes literal percent signs before passing the format to `DocSprite`,
@@ -7560,7 +7571,7 @@ renumbering uses temporary names to assign `@@05`, `@@10`, and later
 labels without cascading replacements. Compile Check saves the document
 and uses a servant task for the project, load script, or source file.
 The key capture inserts a HolyC character and scan-code literal.
-`Adam/Ctrls/CtrlsSlider.cpp` supplies the reference's prompts and inserts
+`Adam/Ctrls/CtrlsSlider.UCPP` supplies the reference's prompts and inserts
 HolyC slider code.
 
 The source version of Code Tools reads `CCmpCtrl.hash_entry`, the records
@@ -7585,23 +7596,23 @@ reserves the stock DVD loader address.
 results and drives the Code Tools popup. Use `--doc-renum-asm-reference`
 with the stock DVD to run the same probe.
 
-`DocTerm.cpp` opens file links through the reference left-click
+`DocTerm.UCPP` opens file links through the reference left-click
 callback. The terminal's right-click callback runs the file menu from
 `DocTerm.HC`. It resolves file links through `DocLinkFile`, edits
 destination paths with the `CEdFileName` form, and calls the guest's file,
-editor, and compiler services. `DocEd.cpp` implements `Plain` and
-`DocPopUp.cpp` implements `AdamFile`. Run `make test-terminal-file-menu`
+editor, and compiler services. `DocEd.UCPP` implements `Plain` and
+`DocPopUp.UCPP` implements `AdamFile`. Run `make test-terminal-file-menu`
 to drive the menu through the PS/2 mouse in a 512 MiB PC VM with one
 `qemu64` CPU. The runner accepts `--terminal-file-menu-reference` and
 the original `TOS_Distro.ISO` for the same input sequence on TempleOS.
 The probe checks the file name, masks, buttons, and popup frame.
-`DocRecalc.cpp::DocRecalc` sizes documents with `DOCF_SIZE_MIN` from their
+`DocRecalc.UCPP::DocRecalc` sizes documents with `DOCF_SIZE_MIN` from their
 extents and the screen edges, including when a displayed document changes.
-`Kernel/KTask.cpp::TaskInitCpp` takes the initial border color from the
+`Kernel/KTask.UCPP::TaskInitCpp` takes the initial border color from the
 boot drive as in `Kernel/KTask.HC::TaskInit`.
-`DocLink.cpp` also evaluates the HolyC expression in an `AD:` link and
+`DocLink.UCPP` also evaluates the HolyC expression in an `AD:` link and
 passes the address and byte count to `SrcEdLink`.
-`DocFile.cpp::DocCaptureUndo` compares signed TSC timestamps, following
+`DocFile.UCPP::DocCaptureUndo` compares signed TSC timestamps, following
 `Adam/DolDoc/DocFile.HC`, and captures the original cursor marker in each
 snapshot. Alt-Backspace restores from the document's undo queue, and
 the file editor shows its count in the border. Restore keeps the break-lock
@@ -7609,7 +7620,7 @@ bit from the current `DocLock` acquisition. As in
 `Adam/DolDoc/DocNew.HC::DocUnlock`, releasing a document also delivers a
 pending Break if the document took the task's break lock. The document
 has already been unlocked when the guest catches Break. `DocBreakProbe.HC`
-also verifies that an enclosing break lock stays held. `DocPutKey.cpp` follows
+also verifies that an enclosing break lock stays held. `DocPutKey.UCPP` follows
 `Adam/DolDoc/DocPutKey.HC` for Ctrl+A Save As, Ctrl+S Save, and
 Ctrl+Shift+S Toggle AutoSave. After Save As, the editor resolves the
 new filename before replacing its directory context. F5 uses that
@@ -7617,7 +7628,7 @@ context to resolve relative file links. Raw-mode editing and the
 terminal's editor pull-down menu remain pending.
 
 The formatting shortcuts in `Adam/DolDoc/DocPutKey.HC` go through
-`DocPutKey.cpp` and the existing DolDoc parser. Ctrl+I inserts
+`DocPutKey.UCPP` and the existing DolDoc parser. Ctrl+I inserts
 indentation, while the Tab scan code keeps its own behavior. Ctrl+K,
 Ctrl+U, Ctrl+W, and Ctrl+Z insert blink, underline, word-wrap, and
 invert commands. Ctrl+P uses the original superscript and subscript
@@ -7625,34 +7636,34 @@ flag bits. Either variant clears an active script mode before it can
 enter another one. Key descriptions use the mode of the supplied
 document.
 
-`DocPutKey.cpp` uses the printable-character bitmap from
+`DocPutKey.UCPP` uses the printable-character bitmap from
 `Kernel/StrA.HC` to select ordinary keys for `EdCharIns`, following
 `Adam/DolDoc/DocPutKey.HC`. `make test-doc-display` sends shift-space
 and `0x7F` through `PutChars`. The former takes one column and the
 latter takes none.
 
-Ctrl+Y calls `DocChar.cpp::EdLineDel`, following
+Ctrl+Y calls `DocChar.UCPP::EdLineDel`, following
 `Adam/DolDoc/DocChar.HC`. It walks the current displayed row by its
 layout coordinate and preserves entries marked by the line filter.
-`DocRecalc.cpp` records the position of skipped entries during a
+`DocRecalc.UCPP` records the position of skipped entries during a
 full recalculation, following the skipped-entry loop in
 `Adam/DolDoc/DocRecalc.HC`. Both layout loops copy the 24-byte
 `CDocSettings` record in three quadwords. Ctrl+O expands all tree widgets and
-Ctrl+Shift+O collapses them through `DocRecalcLib.cpp::DocCollapseCpp`.
+Ctrl+Shift+O collapses them through `DocRecalcLib.UCPP::DocCollapseCpp`.
 Tree layout follows `DOCEF_TREE`, including text entries marked as
 tree branches.
 
-Ctrl+B toggles the document window's border through `Adam/Win.cpp`.
+Ctrl+B toggles the document window's border through `Adam/Win.UCPP`.
 Ctrl+D releases the document lock and calls the file manager through
 the existing `DocKeyCommandCpp` module import. It reacquires the lock
-when `Adam/ABlkDev/FileMgr.cpp` returns.
+when `Adam/ABlkDev/FileMgr.UCPP` returns.
 Both keys and their descriptions follow `Adam/DolDoc/DocPutKey.HC`.
 
-Ctrl+Enter inserts a page-break entry through `DocChar.cpp::EdCharIns`,
+Ctrl+Enter inserts a page-break entry through `DocChar.UCPP::EdCharIns`,
 following `Adam/DolDoc/DocChar.HC`. Ctrl+Shift+Enter inserts a newline.
 Overstrike mode advances by a displayed row, and the hex editor and
 an unfinished DolDoc command keep their own input handling.
-`DocRecalc.cpp` applies the page length, header and footer rows, and
+`DocRecalc.UCPP` applies the page length, header and footer rows, and
 cursor offsets in `Adam/DolDoc/DocRecalc.HC`. Page length and right
 margin support the window-relative flag. The guest compiler exposes
 `CDocSettings` and entry page coordinates at their original offsets.
@@ -7666,7 +7677,7 @@ against the stock output after checking the generator tag and normalizing
 the OS name and the date-dependent age of TempleOS.
 The C++ layout rejects page lengths outside the 16-bit positive range
 and skips header and footer adjustment when they leave no content rows.
-`DocFile.cpp::DocSave` follows the byte count in `Adam/DolDoc/DocFile.HC`,
+`DocFile.UCPP::DocSave` follows the byte count in `Adam/DolDoc/DocFile.HC`,
 which counts a page break as one byte and emits its full markup.
 UnholyOS allocates for the full output. Length-based callers such as
 `DocWrite` still use the shorter count.
@@ -7675,34 +7686,34 @@ each span ends at the next dollar that needs to be doubled. The DVD's
 original `MenuSprite.HC` and `NumBible.HC` exercise embedded sprite
 selection and a multi-megabyte DolDoc save.
 
-`Adam/AHash.cpp` follows `Who`, `HashDepthRep`, `DocHelpIdx`, and
+`Adam/AHash.UCPP` follows `Who`, `HashDepthRep`, `DocHelpIdx`, and
 `PopUpHelpIndex` from `Adam/AHash.HC`. Help reports use topics and help
 files from the active symbol tables. They place the help file before the
 symbols in each topic and link symbols to their source. `HelpComment`
 reads the plain DolDoc source at the cursor position used by TempleOS's
 hidden editor task. Some native header metadata is still missing.
-`HI:` links open these reports through `DocEd.cpp`.
+`HI:` links open these reports through `DocEd.UCPP`.
 
-`MapFileLoad` in `Adam/AHash.cpp` loads binary maps under the owning
+`MapFileLoad` in `Adam/AHash.UCPP` loads binary maps under the owning
 task's symbol table and relocates nonzero entries against the loaded
 module's payload. It preserves an existing line table when another map
 updates the symbol's source link. It rejects binary records whose line
-range would extend beyond the allocated data. `Kernel/FunSeg.cpp`
+range would extend beyond the allocated data. `Kernel/FunSeg.UCPP`
 exports `SrcLineNum`, `SrcFileName`, and `SrcEdLink`. `FunSegFind`
 searches the current task's symbol tables in normal mode. In debugger
 mode it searches each active CPU's task list, as in `Kernel/FunSeg.HC`.
 UnholyOS currently starts one CPU. `StrPrintFunSeg` formats the names
 used by `%p` and `%P`, including the special name for `SYS_IDLE_PT`.
-`SysGlblsInit` in `Kernel/KMain.cpp` allocates the 256-entry function
+`SysGlblsInit` in `Kernel/KMain.UCPP` allocates the 256-entry function
 segment cache. Like `FunSegCacheFind` in `Kernel/FunSeg.HC`, a cache
 entry qualifies only if its timestamp is greater than `tS+8.0`.
-`Compiler/KernelRecords.cpp` exposes the packed `CDbgGlbls`, `CMPCrash`,
+`Compiler/KernelRecords.UCPP` exposes the packed `CDbgGlbls`, `CMPCrash`,
 and `CFunSegCache` records through the typed `dbg` global. The HolyC
 cache record declares a one-character name and reserves the remaining
 bytes. The native record uses that same space as a 40-byte character
 array.
 
-`Kernel/KDbg.cpp` follows `Kernel/KDbg.HC` for `ChkCodePtr`,
+`Kernel/KDbg.UCPP` follows `Kernel/KDbg.HC` for `ChkCodePtr`,
 `ChkOnStk`, `UnusedStk`, `Caller`, `TaskCaller`, `StkRep`, and
 `CallerRep`. NASM adapters in `Kernel/KDbg.asm` pass the HolyC frame
 before entering C++. The compiler supplies `GetRBP` and `GetRSP` as
@@ -7712,7 +7723,7 @@ from `Kernel/KUtils.asm`. `TaskCaller` uses the return address at the
 saved stack pointer in that case. `StkRep` keeps the 32-row layout and
 pads with zero if a snapshot reaches the end of its stack allocation.
 
-`Kernel/KTask.cpp::TaskStkNew` follows `Kernel/KTask.HC::TaskStkNew`
+`Kernel/KTask.UCPP::TaskStkNew` follows `Kernel/KTask.HC::TaskStkNew`
 for the stack record and usable size. After the full heaps are initialized,
 the allocator prefers to end page-backed stacks on a 4 KiB boundary when
 code and data share a heap.
@@ -7721,9 +7732,9 @@ and avoids QEMU TCG's code write checks there. The allocator returns
 trailing 512-byte units to the free-page hash and uses the regular
 placement if memory is too fragmented for an aligned block.
 
-`Compiler/PrsLib.cpp` records the lexer line on intermediate code, as
-`ICAdd` does in `Compiler/PrsLib.HC`. `Compiler/BackC.cpp` and
-`Compiler/CompilerB.hpp` record the first emitted address for each line
+`Compiler/PrsLib.UCPP` records the lexer line on intermediate code, as
+`ICAdd` does in `Compiler/PrsLib.HC`. `Compiler/BackC.UCPP` and
+`Compiler/CompilerB.UHPP` record the first emitted address for each line
 in the final pass, following `Compiler/OptPass789A.HC`. The native
 emitter walks expression trees, so each child uses its own line while
 it emits instructions. Folded operands may leave empty line slots.
@@ -7738,7 +7749,7 @@ uses the TOSB payload layout and export bindings. `Linux/Bootstrap/SourceMap.hpp
 outermost DWARF source positions through binutils. A map uses one file
 per export, so instructions in another file can lack their own line entry.
 
-`MakeHome.cpp` loads both maps before starting the user tasks, following
+`MakeHome.UCPP` loads both maps before starting the user tasks, following
 `MakeHome.HC`. It attaches them to the table that owns the boot exports.
 A typed HolyC header can use the original export's source information if
 their names and entry addresses match. Assembly adapters can point into
@@ -7746,40 +7757,40 @@ their names and entry addresses match. Assembly adapters can point into
 DolDoc opens the native source extensions in plain-text mode so the
 editor preserves dollar signs in C++ and assembly.
 
-`Kernel/Job.cpp` follows `Kernel/Job.HC` for `PopUp` and `PopUpPrint`.
+`Kernel/Job.UCPP` follows `Kernel/Job.HC` for `PopUp` and `PopUpPrint`.
 The servant enters `SrvCmdLine` and runs the standard execute job.
 A modal call records its child in `popup_task` and suspends the caller
 until the servant returns the job result. The asynchronous form exits
-the servant when the job completes. `HomeSys.cpp` establishes the
+the servant when the job completes. `HomeSys.UCPP` establishes the
 servant's viewport before the window manager draws it.
 
-`Adam/DolDoc/DocForm.cpp` runs the document editor, returns the
+`Adam/DolDoc/DocForm.UCPP` runs the document editor, returns the
 selected entry's action result, and restarts the menu when an accepted
 entry has no action. It follows `DocMenu`, `PopUpMenu` and `PopUpForm`
 in `DocForm.HC`. The popup restores the caller's document window
-association after the servant is reaped. `DocEd.cpp` uses a checked
+association after the servant is reaped. `DocEd.UCPP` uses a checked
 HolyC call around `View` so it can restore the editor's state when a
 task-end callback unwinds the input loop.
 
-`DocPlain.cpp` keeps literal numeric fields on its direct parser path
+`DocPlain.UCPP` keeps literal numeric fields on its direct parser path
 and uses the HolyC compiler for integer expressions in other fields.
 This follows the expression evaluation of `PrsDollarCmd` and lets
 button actions reference the calling task's defines.
-`Adam/ARegistry.cpp` uses the original checkbox and OKAY button text.
+`Adam/ARegistry.UCPP` uses the original checkbox and OKAY button text.
 `RegOneTimePopUp` saves the system message flags when the user elects
 to suppress the message.
 
 ## Install registration
 
-`Adam/InsReg.cpp` follows `Adam/InsReg.HC`. The three registration calls
+`Adam/InsReg.UCPP` follows `Adam/InsReg.HC`. The three registration calls
 use the original form, drive override, and `Adam/InsReg` registry branch.
-`Kernel/KernelA.hpp` preserves the packed `CInsReg` layout from
+`Kernel/KernelA.UHPP` preserves the packed `CInsReg` layout from
 `Kernel/KernelA.HH`. The compiler's native class registration supplies
-the same four DolDoc format strings. `Kernel/KHashB.cpp` marks the
+the same four DolDoc format strings. `Kernel/KHashB.UCPP` marks the
 generated defines public and updates their help metadata when the
 registry code invokes `HashPublic`.
 
-`Kernel/KMain.cpp` loads the two choice lists after `MakeAdam` and writes
+`Kernel/KMain.UCPP` loads the two choice lists after `MakeAdam` and writes
 the unregistered defaults only if the registry replay leaves the record
 unregistered. These calls stand in for the `MakeAdam.HC` include and the
 `InsUnreg` call in `StartOS.HC` during the current native boot sequence.
@@ -7792,7 +7803,7 @@ request. The native allocator releases its locks before the bridge
 raises the exception. C++ callers can still check the native return
 value to unwind a partial allocation.
 
-`Kernel/Mem/MAllocFree.cpp` exposes `AMAlloc`, `AMAllocIdent`,
+`Kernel/Mem/MAllocFree.UCPP` exposes `AMAlloc`, `AMAllocIdent`,
 `MAllocIdent`, `MAllocAligned` and `CAllocAligned` under their HolyC
 signatures. The Adam wrappers use Adam's data heap. Both aligned calls
 use the native loader's allocator and its negative displacement before
@@ -7804,7 +7815,7 @@ payload.
 `Adam/AMem.HC` is preserved from the pinned reference. `CmpHeapData`
 registers the non-debug `CMemUnused`, `CMemUsed`, `CMemBlk`, `CBlkPool`
 and complete `CHeapCtrl` layouts, including the zero-width aliases and
-typed free-list arrays. `Adam/AMem.cpp` implements the seven desktop
+typed free-list arrays. `Adam/AMem.UCPP` implements the seven desktop
 functions on the native allocator's queues and counters. Shared heaps
 count once. Block membership includes the first byte and excludes the
 end address. `HeapCtrlWalk` checks free-list entries with the lock
@@ -7820,7 +7831,7 @@ the native path. `test-adam-mem` compiles the original HolyC in JIT
 and AOT probes at 512 and 3072 MiB. Debug heap traversal and concurrent
 SMP allocation still need separate coverage.
 
-`Kernel/Mem/BlkPool.cpp` exposes `BlkPoolInit` and `BlkPoolAdd` from
+`Kernel/Mem/BlkPool.UCPP` exposes `BlkPoolInit` and `BlkPoolAdd` from
 Terry A. Davis's `Kernel/Mem/BlkPool.HC`. The pool reserves enough whole
 pages to reach the first aligned free block. The HolyC calls honor
 `sys_mem_init_flag` and `sys_mem_init_val` across the supplied block.
@@ -7828,24 +7839,24 @@ During BIOS startup, the native initializer limits the fill to RAM
 reported by E820 or E801. The native pool guards reject page counts that
 leave no usable block or exceed the 32-bit block field.
 
-`Kernel/Mem/MemPag.cpp` exposes `MemPagAlloc` and `MemPagFree` from
+`Kernel/Mem/MemPag.UCPP` exposes `MemPagAlloc` and `MemPagFree` from
 `Kernel/Mem/MemPag.HC`. Both default to `sys_code_bp` and use the
 pool's locked free lists. Direct page allocations charge the pool.
 Task-owned blocks also link into the owning heap and update its counters.
 The shared native allocator rejects nonpositive requests.
-`CMemLock` in `Kernel/KernelB.hpp` uses the carry flag from the locked
+`CMemLock` in `Kernel/KernelB.UHPP` uses the carry flag from the locked
 bit test to retry, pausing only on contention. It saves and restores
 flags as in `Kernel/Mem/MemPag.HC`. The first free-list lookup runs
 inline with pool accounting. The fallback keeps the reference order
 of the unbucketed list followed by larger buckets.
-`Kernel/Mem/HeapCtrl.cpp` follows `HeapCtrlInit` and `HeapCtrlDel` in
+`Kernel/Mem/HeapCtrl.UCPP` follows `HeapCtrlInit` and `HeapCtrlDel` in
 `Kernel/Mem/HeapCtrl.HC`. Initialization preserves unrelated fields in
 a supplied header. The HolyC entry uses a zeroed allocation when the
 header is omitted. A nil heap pool stays nil in the header. Task-owned
 page allocations and frees then use `sys_code_bp`, as when
 `Adam/Opt/Utils/HeapLog.HC` passes a nil `sys_data_bp`.
 
-`Kernel/Mem/MAllocFree.cpp` follows `_MALLOC` and `_FREE` in
+`Kernel/Mem/MAllocFree.UCPP` follows `_MALLOC` and `_FREE` in
 `Kernel/Mem/MAllocFree.HC`. With `SEMA_HEAPLOG_ACTIVE` set, it calls
 the HolyC entries in `ext[EXT_HEAPLOG_MALLOC]` and
 `ext[EXT_HEAPLOG_FREE]`. The allocation callback sees initialized
@@ -7860,9 +7871,9 @@ Their deeper frames depend on the host compiler's frame layout.
 
 `Adam/Opt/Utils/HeapLog.HC` and `Doc/HeapDbg.DD` are unchanged from
 the pinned TempleOS source by Terry A. Davis. The default
-`MakeHome` calls `Adam/Opt/Utils/MakeUtils.cpp` where the original
+`MakeHome` calls `Adam/Opt/Utils/MakeUtils.UCPP` where the original
 includes `Adam/Opt/Utils/MakeUtils.HC`.
-`HeapLog.cpp` checks the two class layouts, the three pointer variables
+`HeapLog.UCPP` checks the two class layouts, the three pointer variables
 and the calling conventions of all five functions. It binds the
 entries in `HeapLog.asm` and uses the original variables for the watched
 heap, private heap and 4,096 queue heads. The HolyC bodies keep their
@@ -7880,7 +7891,7 @@ queues. They leave interrupts enabled for printing when the caller did.
 
 The kernel exports `sys_semas` at the start of the semaphore array.
 The compiler module imports it as `SYS_SEMAS`. This also fixes the
-`SEMA_FIX` lock in `Adam/DolDoc/DocCodeTools.cpp`, where the old
+`SEMA_FIX` lock in `Adam/DolDoc/DocCodeTools.UCPP`, where the old
 pointer declaration treated the first semaphore's flags as an address.
 
 ## Memory usage report
@@ -7888,7 +7899,7 @@ pointer declaration treated the first semaphore's flags as an address.
 `Adam/Opt/Utils/MemRep.HC` retains Terry A. Davis's source from the
 pinned TempleOS tree (blob `d63ea62edbfb0444fb6a7ebcc9fafe216edaded1`).
 The default `MakeUtils` loads it after `HeapLog`. When the file is present,
-`Adam/Opt/Utils/MemRep.cpp` checks all nine argument counts and calling
+`Adam/Opt/Utils/MemRep.UCPP` checks all nine argument counts and calling
 conventions before binding the entries in `MemRep.asm`. The declarations
 keep their original help index,
 argument defaults, visibility and source maps. A custom `~/MakeHome.HC`
@@ -7905,7 +7916,7 @@ save area. The compiler also declares the native `DocSize` and
 `DocEntrySize` entries. The latter counts the entry allocation and
 its owned payloads, leaving binary allocations to the document total.
 
-`Compiler/Lex.cpp` follows `Compiler/Lex.HC::CmpCtrlNew` and
+`Compiler/Lex.UCPP` follows `Compiler/Lex.HC::CmpCtrlNew` and
 `CmpCtrlSize`. The active JIT, AOT, DolDoc and menu compiler controls
 allocate the 472-byte `Kernel/KernelA.HH::CCmpCtrl` record and a separate
 root lexer file. The size report counts included sources, names and token
@@ -7921,27 +7932,27 @@ The prompt path follows `Compiler/Lex.HC::CmpCtrlNew`, `LexGetChar`
 and `LexFilePop`. The root file starts with eight zero bytes and
 replaces that buffer on each read. Deletion honors
 `CCF_DONT_FREE_BUF` for the root. `pmt_line` occupies byte 464 of
-the HolyC compiler control. `Kernel/KTask.cpp` enables
+the HolyC compiler control. `Kernel/KTask.UCPP` enables
 `CCF_QUESTION_HELP` in the user terminal, and `LexGetChar` expands
 a bare `?` on the first nonempty line to `Help;;\n`. Successful
 commands reset the line count. The native lexer clears the root
 pointers when it frees the old input, before the read can block.
-`Compiler/CMisc.cpp::CmdLinePmt` redraws the register pane before
+`Compiler/CMisc.UCPP::CmdLinePmt` redraws the register pane before
 reading input in raw debugger mode. It sets and clears
 `TASKf_CMD_LINE_PMT` with locked operations around the read. It
 allocates from the original input length, trims bytes selected in
 `char_bmp_white_space`, then duplicates a trailing semicolon and
 appends the newline used by the lexer.
 
-`Compiler/Lex.cpp` scans buffered identifier and line comment bytes
+`Compiler/Lex.UCPP` scans buffered identifier and line comment bytes
 in runs using the active character bitmaps. `LexGetChar` still handles
 control bytes, lookahead, echo and transitions between input buffers.
-`Compiler/AsmInit.cpp` exports `TK_CHAR_CONST` with the value from
+`Compiler/AsmInit.UCPP` exports `TK_CHAR_CONST` with the value from
 `Kernel/KernelA.HH` so HolyC programs can name the token returned by
 `Lex`. The DVD includes Terry A. Davis's original
 `Demo/Templates/Lex1.HC` and `Demo/Templates/Registry1.HC`.
 
-`Adam/MakeAdam.cpp` imports `TaskMemAlloced` and `TaskMemUsed` from
+`Adam/MakeAdam.UCPP` imports `TaskMemAlloced` and `TaskMemUsed` from
 `Adam/AMem.HC` along with `LowPass1` and the 27 solver routines
 from `Adam/AMathODE.HC`.
 `Cmp` has its own class table. `AdamAOTHeaders` looks up each return
@@ -7960,7 +7971,7 @@ convention. The handler preserves that task pointer across the call and
 disables interrupts before resuming the timer path. The callback slot is
 at byte `0x58` in `CCPU`, including when accessed from HolyC.
 
-`Adam/Opt/Utils/Profiler.cpp` follows Terry A. Davis's `Profiler.HC`.
+`Adam/Opt/Utils/Profiler.UCPP` follows Terry A. Davis's `Profiler.HC`.
 `Prof` samples the selected CPU at timer interrupts and can record
 saved callers as well as the interrupted instruction. `ProfRep`
 sorts the samples by address, applies the hit filter, and prints the
@@ -7970,7 +7981,7 @@ new run while an output callback yields. Only the current report can
 reenable its timer hook after printing. `Doc/Profiler.DD` comes from
 the pinned source unchanged.
 
-`Adam/CPURep.cpp` follows `CCPURep`, `MPCPURep` and `CPURep` in
+`Adam/CPURep.UCPP` follows `CCPURep`, `MPCPURep` and `CPURep` in
 Terry A. Davis's `Adam/CPURep.HC`. The short report reads the calibrated
 TSC frequency. The detailed report starts a worker for each initialized
 CPU, samples yields and TSC cycles while the caller sleeps for two
@@ -7985,7 +7996,7 @@ uses the scheduler's default parent. The completion word holds 64 worker
 bits. UnholyOS initializes only CPU 0, and multicore reporting remains
 unverified.
 
-`Kernel/KMain.cpp` enters `SrvTaskContCpp` after starting the terminals
+`Kernel/KMain.UCPP` enters `SrvTaskContCpp` after starting the terminals
 and sets `RLF_ADAM_SERVER` at the point corresponding to `KMain` in
 `Kernel/KMain.HC`. Adam can now accept execution jobs and lets
 `Kernel/Sched.asm` decide when no runnable task needs the CPU. Earlier
@@ -7995,7 +8006,7 @@ The compiler publishes the typed `adam_task` pointer as declared in
 
 ## Adam device reports
 
-`Adam/DevInfo.cpp` follows the active `PCILookUpSingle`,
+`Adam/DevInfo.UCPP` follows the active `PCILookUpSingle`,
 `PCILookUpDevs`, `PCIRep`, `MemBIOSRep` and `MemPageRep` functions
 in Terry A. Davis's `Adam/DevInfo.HC`. The database conversion
 utility is commented out in the reference.
@@ -8030,7 +8041,7 @@ three public report names use the HolyC calling convention through
 
 ## File comparison and merge
 
-`Adam/Opt/Utils/Diff.cpp` and `Merge.cpp` follow Terry A. Davis's
+`Adam/Opt/Utils/Diff.UCPP` and `Merge.UCPP` follow Terry A. Davis's
 `Adam/Opt/Utils/Diff.HC` and `Merge.HC`. The Diff menu offers both
 versions for each change, a choice for the rest of the file, and two
 ways to abort. The comparison sorts DolDoc text entries and matches the
@@ -8049,12 +8060,12 @@ of the expanded size.
 
 ## Windows bitmap files
 
-`Adam/Opt/Utils/FileBMP.cpp` follows Terry A. Davis's
+`Adam/Opt/Utils/FileBMP.UCPP` follows Terry A. Davis's
 `Adam/Opt/Utils/FileBMP.HC`. The NASM entry points expose the three
 encoders and the file, sprite, capture, and movie conversion functions
 with the HolyC calling convention. `CFileBMP` has a 54-byte header and
-16 four-byte palette entries. `Kernel/KernelA.hpp` includes the palette
-records from `Kernel/KernelA.HH` through `Kernel/KernelAGraphics.hpp`.
+16 four-byte palette entries. `Kernel/KernelA.UHPP` includes the palette
+records from `Kernel/KernelA.HH` through `Kernel/KernelAGraphics.UHPP`.
 
 The encoders read the backing bitmap directly, even when the DC has
 `DCF_SCRN_BITMAP` set. `BMP24To` writes 32-bit BGR pixels. `BMP4To` packs
@@ -8080,10 +8091,10 @@ frame timestamps and applies the optional deletion flag to source frames.
 
 ## Remaining structural work
 
-`Kernel/KMain.cpp` contains `SysGlblsInit`, `TimersInit`, and `KMainCpp`
+`Kernel/KMain.UCPP` contains `SysGlblsInit`, `TimersInit`, and `KMainCpp`
 in the relative definition order of their reference counterparts. The
-distribution DVD and hard-drive kernels build `KMain.cpp` and
-`StartOS.cpp` without guest fixture hooks, following the startup paths in
+distribution DVD and hard-drive kernels build `KMain.UCPP` and
+`StartOS.UCPP` without guest fixture hooks, following the startup paths in
 `Kernel/KMain.HC` and `StartOS.HC`. The test kernels enable those hooks and
 link `Linux/BootProbe.cpp` and its companion files. The reports cover
 kernel state before compiler loading, the loaded compiler and its opcode
@@ -8093,7 +8104,7 @@ describes the BIOS size limit and the handoff from the kernel to Adam.
 [Source structure verification](SourceStructureVerification.md) records
 the earlier layout review. [Boot.md](Boot.md) describes the current tests.
 
-`StartOS.cpp` follows `StartOS.HC` by checking the current drive after
+`StartOS.UCPP` follows `StartOS.HC` by checking the current drive after
 wallpaper setup and creating `/Tmp` on writable media before `MakeHome`.
 The call uses the existing `DrvIsWritable` and `DirMk` implementations.
 The distribution includes Terry A. Davis's unchanged `Misc/DoDistro.HC`
@@ -8104,26 +8115,26 @@ includes. The original distribution script uses those definitions when
 staging the DVD kernel and removing the installed-disk kernel from its
 output tree.
 
-`Adam/Opt/Utils/TOS.cpp` keeps `TOSStaffIns` and `TOSStdIns` in the
+`Adam/Opt/Utils/TOS.UCPP` keeps `TOSStaffIns` and `TOSStdIns` in the
 compiler module. The HolyC declarations preserve the `Misc/TOS` help
 index and the visibility of each command. `TOSStdIns` copies Terry A.
 Davis's unchanged account example from `Demo/AcctExample`, including
 the Home startup files and the `TOS/` sources. [Post-installation checks](Boot.md#post-installation-commands)
 
-After `SysGrInit`, `Kernel/KMain.cpp` sets Adam's name, title and right
+After `SysGrInit`, `Kernel/KMain.UCPP` sets Adam's name, title and right
 edge and updates its window geometry, following `Kernel/KMain.HC::KMain`.
-Once the compiler is ready, `StartOS.cpp` creates Adam's terminal document,
+Once the compiler is ready, `StartOS.UCPP` creates Adam's terminal document,
 sets the window to rows 2 through 10, and starts the window manager. It
 sets the display and input flags before home startup. The hosted fixture
 reads the task and its screen geometry after both user terminals start.
 
 The original startup images execute `StartOS.HC`, which includes
-`Adam/MakeAdam.HC` and the Home startup sources. `StartOS.cpp` creates an
+`Adam/MakeAdam.HC` and the Home startup sources. `StartOS.UCPP` creates an
 Adam symbol table and binds the HolyC `gr` declaration in
 `Adam/Gr/GrGlbls.HC` to the kernel's graphics record. It also binds
 `doldoc` in `Adam/DolDoc/MakeDoc.HC` to the 588-byte record used by
 the native document reader. After `Adam/DolDoc/DocInit.HC` initializes
-the command flags, `Compiler/Lex.cpp` can read the two references
+the command flags, `Compiler/Lex.UCPP` can read the two references
 to the same embedded sprite in `Adam/WallPaper.HC`. Without the shared
 defaults the reader skipped the tag and binary number, so the lexer
 returned an empty argument to `Sprite3`. On this path, the
@@ -8177,10 +8188,10 @@ globals' reference ownership.
 
 Kernel line input now uses the `fp_getstr2` slot from
 `Kernel/SerialDev/Message.HC`. Kernel startup installs
-`SysGetStr2`. `Adam/DolDoc/MakeDoc.cpp` binds `DocGetStr2` from the loaded
+`SysGetStr2`. `Adam/DolDoc/MakeDoc.UCPP` binds `DocGetStr2` from the loaded
 compiler module and installs it and `DocPut` after the DolDoc keyboard
 device. The split keeps the kernel below the relocated DVD loader.
-`Kernel/StrB.cpp::GetOutOfDollarCpp` calls `fp_doc_put` for document
+`Kernel/StrB.UCPP::GetOutOfDollarCpp` calls `fp_doc_put` for document
 output. The debugger temporarily installs `SysGetStr2` and restores
 the prior callback on exit, as in `Kernel/KDbg.HC`.
 `Dbg2` also releases single-user mode while it yields for the first
@@ -8193,16 +8204,16 @@ retain the pointer signatures and zero defaults from `Kernel/KernelC.HH`.
 The Adam input adapter keeps the existing raw fallback when a task is
 in raw mode or has no valid output document.
 
-`Kernel/Job.cpp` follows `Kernel/Job.HC::AdamLog` and `AdamErr`. Both
+`Kernel/Job.UCPP` follows `Kernel/Job.HC::AdamLog` and `AdamErr`. Both
 format their output in the caller and dispatch it through Adam's own
 output chain. Calls from outside Adam use the job queue once the Adam
 server starts, and single-user mode suppresses those calls. The native
 boot path sends early cross-task diagnostics to serial while Adam is
 still starting.
 
-`Kernel/KTask.cpp::UserTaskCont` uses the task's own output document and
+`Kernel/KTask.UCPP::UserTaskCont` uses the task's own output document and
 the `DocUnlock` import from `Kernel/KExts.HC` during exception recovery.
-`Adam/DolDoc/MakeDoc.cpp` binds the HolyC entries when DolDoc starts.
+`Adam/DolDoc/MakeDoc.UCPP` binds the HolyC entries when DolDoc starts.
 The native compiler loop also calls `DocBottom` through this binding to
 preserve its cursor recovery. The providers still live in the linked
 bootstrap image.
@@ -8241,7 +8252,7 @@ The native compiler, runtime, desktop, and device subsystems remain incomplete. 
 
 ## String flags and confirmation prompts
 
-`Kernel/StrB.cpp` translates `StrPrintFlags`, `AreYouSure` and
+`Kernel/StrB.UCPP` translates `StrPrintFlags`, `AreYouSure` and
 `GetOutOfDollar` from Terry A. Davis's `Kernel/StrB.HC`.
 `StrPrintFlags` clears its destination and appends each selected list
 entry in ascending bit order with `CatPrint`. `Fmt` calls `AreYouSure`

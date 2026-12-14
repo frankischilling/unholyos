@@ -1,0 +1,7 @@
+#include "../DolDoc/DolDoc.UHPP"
+
+bool MakeCtrlsHelp()
+{
+  return DocHelpRegister("Ctrls","::/Doc/Ctrls.DD.Z",
+                         "/Adam/Ctrls/MakeCtrls.UCPP",__LINE__);
+}

@@ -9,6 +9,14 @@ $FG,2$"/*.DD*;!*/Bible*"$FG$	BaseDir: $FG,2$Root$FG$		Mask: $FG,2$*.DD*$FG$ but 
 
 See $LK,"FilesFindMatch",A="MN:FilesFindMatch"$().
 
+$FG,5$Counting source lines$FG$
+
+$LK,"LineRep",A="MN:LineRep"$ uses $FG,2$+r+S$FG$ by default.  The $FG,2$+S$FG$ filter includes HolyC (.HC and .HH), .IN and .PRJ files, and UnholyC++ (.UCPP and .UHPP).  For .UCPP.Z and .UHPP.Z it counts lines in the expanded text.
+
+$FG,2$LineRep("C:/Home/*");$FG$              Include subdirectories.
+$FG,2$LineRep("C:/Home/*","-r");$FG$         Count just the files in Home.
+$FG,2$LineRep("C:/Home/?.U*;!*.UHPP*");$FG$ Count one-letter UnholyC++ source names and skip headers.
+
 Flags are either text or int values.
 
   $LK,"FUF_RECURSE",A="MN:FUF_RECURSE"$		$FG,2$+r$FG$ Recurse
