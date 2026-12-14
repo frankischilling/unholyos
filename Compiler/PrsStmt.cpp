@@ -447,6 +447,7 @@ private:
     auto *label = coc.GoToLabelFind(cc.cur_str, true);
     if (!label || Lex(state) == TK_ERROR)
       return false;
+    ++coc.code[label->ic].data;
     coc.Append(IC_JMP, NO_IC, label->ic);
     return PrsSemicolon(semicolon);
   }
@@ -666,7 +667,7 @@ private:
 
   bool PrsSwitchCase(CSwitchParse &sw, const CSubSwitch *sub, bool dft)
   {
-    auto label = dft ? sw.dft : coc.LabelNew();
+    auto label = dft ? sw.dft : coc.LabelNew(1);
     auto fallthrough = sub ? coc.LabelNew() : NO_IC;
     if (sub)
       coc.Append(IC_JMP, NO_IC, fallthrough);
@@ -723,7 +724,7 @@ private:
     Lex(state);
     if (!Consume(':', "Expecting ':' at "))
       return false;
-    CSubSwitch sub{parent, NO_IC, coc.LabelNew()};
+    CSubSwitch sub{parent, NO_IC, coc.LabelNew(1)};
     auto keyword = PrsKeyWord(cc);
     if (keyword == KW_CASE || keyword == KW_DFT || keyword == KW_START ||
         keyword == KW_END) {
@@ -811,8 +812,8 @@ private:
     if (value == NO_IC || !TypeSize(coc.code[value].type))
       return false;
     CSwitchParse sw;
-    sw.dft = coc.LabelNew();
-    sw.brk = coc.LabelNew();
+    sw.dft = coc.LabelNew(1);
+    sw.brk = coc.LabelNew(1);
     auto op = open == '(' ? IC_SWITCH : IC_NOBOUND_SWITCH;
     auto dispatch = coc.Add({0, value, NO_IC, op, RT_U0, false, false, false});
     coc.Append(dispatch);

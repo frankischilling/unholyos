@@ -367,6 +367,28 @@ static void OptRegAssign(COptRegPlan &plan,const CScoredRegMember (&rank)[N],
   }
 }
 
+void OptLabelUses(CIntermediateCode *code,uint32_t count)
+{
+  // OptLabelLinks has resolved direct branches. IC_GET_LABEL keeps the
+  // original catch and untry addresses passed to SysTry.
+  for (uint32_t i=0;i<count;i++) {
+    const auto &node=code[i];
+    switch (node.code) {
+      case IC_JMP: case IC_SUB_CALL: case IC_RETURN_VAL:
+      case IC_BR_ZERO: case IC_BR_NOT_ZERO: case IC_GET_LABEL:
+        if (node.right<count && code[node.right].code==IC_LABEL)
+          ++code[node.right].data;
+        break;
+      case IC_SWITCH: case IC_NOBOUND_SWITCH:
+        if (auto *sw=reinterpret_cast<const CSwitchTable *>(node.data))
+          ++code[sw->dft].data;
+        break;
+      default:
+        break;
+    }
+  }
+}
+
 void OptPass3(CIntermediateCode *code,uint32_t count,CHashFun &fun,
               COptRegPlan &plan,bool no_reg_var)
 {

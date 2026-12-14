@@ -168,6 +168,17 @@ public:
     return true;
   }
 
+  void LabelUses()
+  {
+    // AsmResolve can bind a forward reference to a HolyC goto label.
+    for (auto *s=symbols;s;s=s->next)
+      if (s->label)
+        ++coc->code[s->label->ic].data;
+      else if (!s->block && !s->var && !s->imported)
+        if (auto *label=coc->GoToLabelFind(s->name))
+          ++coc->code[label->ic].data;
+  }
+
   void LabelsLayout()
   {
     size_t base = aot ? aot->size : 0;
@@ -1526,6 +1537,11 @@ size_t AsmOrigin(const CAsm &as)
 void AsmLabelsLayout(CAsm &as)
 {
   as.LabelsLayout();
+}
+
+void AsmLabelUses(CAsm &as)
+{
+  as.LabelUses();
 }
 
 bool AsmEmit(CAsm &as, uint8_t *buf, size_t offset)

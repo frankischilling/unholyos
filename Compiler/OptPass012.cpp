@@ -524,17 +524,13 @@ void OptLabelLinks(CIntermediateCode *code,uint32_t first)
     auto &node=code[i];
     switch (node.code) {
       case IC_JMP:
-        // A final break falls through to the switch exit. Resolve this
-        // before following a second jump at the exit (e.g. an outer else).
-        if (node.left==NO_IC) {
-          auto j=node.next;
-          while (j!=NO_IC && code[j].code==IC_LABEL && j!=node.right)
-            j=code[j].next;
-          if (j==node.right) {
-            node.code=IC_END_EXP;
-            node.right=NO_IC;
-            break;
-          }
+        // Empty cases can all break to the same exit. Compare the forwarded
+        // destinations so only the last case needs a jump.
+        if (node.left==NO_IC && node.next!=NO_IC && code[node.next].code==IC_LABEL &&
+            OptLabelFwd(code,node.next)==OptLabelFwd(code,node.right)) {
+          node.code=IC_END_EXP;
+          node.right=NO_IC;
+          break;
         }
         [[fallthrough]];
       case IC_BR_ZERO: case IC_BR_NOT_ZERO: case IC_SUB_CALL:

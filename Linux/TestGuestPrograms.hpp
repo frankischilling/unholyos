@@ -1401,7 +1401,8 @@ inline void CCharacterGraphicsTest::RunPrograms()
       const bool map_project=probe_name=="branch-line" || probe_name=="label-line" ||
           probe_name=="dec-branch" || probe_name=="empty-update" || probe_name=="float-store" ||
           probe_name=="left-operand" || probe_name=="pointer-operand" ||
-          probe_name=="operator-line" || probe_name=="label-flow" ||
+          probe_name=="dead-label" || probe_name=="operator-line" ||
+          probe_name=="label-flow" ||
           probe_name=="bit-operand" ||
           probe_name=="fold-line" || probe_name=="store-line" || probe_name=="float-line" ||
           probe_name=="inline-map" || probe_name=="call-frame" || probe_name=="frame-view" ||
@@ -1602,6 +1603,16 @@ inline void CCharacterGraphicsTest::RunPrograms()
       screen_file.close();
       Check(bool(screen_file), "Could not record reference text screen");
       snapshot(probe.name);
+      if (probe_name=="dead-label") {
+        for (auto text:{"Unused label dl_unused","Unused label at in fun 'DLUnused'.",
+                        "FL:B:/DL.HC,10"}) {
+          auto first=screen.find(text);
+          Check(first!=std::string::npos && screen.find(text,first+1)!=std::string::npos,
+                "Expected the unused label diagnostic in JIT and AOT");
+        }
+        Check(screen.find("Errs:0 Warns:1 ")!=std::string::npos,
+              "Expected one unused label warning in the loaded project");
+      }
       if (std::string_view(probe.name) == "memory-dump")
         Check(screen.find(".. $ABCDEFGHIJKL") != std::string::npos,
               "Memory dump character column differs");

@@ -775,9 +775,10 @@ struct CCodeCtrl
   uint32_t Add(const CIntermediateCode &entry);
   void Append(uint32_t index);
   void Append(CICode op, uint32_t left = NO_IC, uint32_t right = NO_IC);
-  uint32_t LabelNew();
+  uint32_t LabelNew(uint32_t use_cnt=0);
   CCodeLabel *GoToLabelFind(const char *name, bool create = false);
   bool GoToLabelsDefined() const;
+  void WarnUnusedLabels() const;
   CArrayDim *ArrayDimNew();
   CHashFun *TakeCastFun(CPrsDeclarator &decl);
   uint32_t LValue(uint32_t address, CHashClass &cls,
@@ -941,6 +942,7 @@ bool PrsAsmBlk(CCmpState &state, CAOT *aot, CCodeCtrl *coc = nullptr,
 size_t AsmLayout(CAsm &as, size_t offset);
 const uint8_t *AsmBytes(const CAsm &as);
 void AsmLabelsLayout(CAsm &as);
+void AsmLabelUses(CAsm &as);
 bool AsmEmit(CAsm &as, uint8_t *buf, size_t offset);
 bool AsmPublish(CAsm &as, const uint8_t *buf);
 void AsmDel(CAsm *as);
@@ -1007,6 +1009,8 @@ void OptPass3(CIntermediateCode *code, uint32_t count, CHashFun &fun,
               COptRegPlan &plan, bool no_reg_var);
 bool OptAddress(const CIntermediateCode *code,uint32_t root,COptAddress &addr,
                 int64_t *frame_base=nullptr);
+void OptLabelUses(CIntermediateCode *code,uint32_t count);
+void OptDeadCode(CIntermediateCode *code,uint32_t first,uint32_t &last);
 void OptPass4(CCodeCtrl &coc);
 void OptPass4(CIntermediateCode *code,uint32_t count);
 void OptPass5(CIntermediateCode *code,uint32_t count);

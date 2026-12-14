@@ -674,6 +674,60 @@ void NamedAssemblyProbe()
         !p.code[automatic].local_reg,"only the addressed named local falls back");
 }
 
+void LabelUseProbe()
+{
+  CProbe p;
+  auto label=[&](unsigned uses=0) {return p.Add(IC_LABEL,RT_U0,NO_IC,NO_IC,uses);};
+  auto final=label(),branch=label(),unused=label(),sub=label(),handler=label(),dft=label(1);
+  auto edge=[&](CICode op,uint32_t target) {return p.Add(op,RT_U0,NO_IC,target);};
+  auto start=edge(IC_BR_ZERO,branch);
+  auto jump=edge(IC_JMP,final);
+  auto dead_call=edge(IC_SUB_CALL,sub);
+  auto dead_jump=edge(IC_JMP,unused);
+  auto skipped=p.Add(IC_END_EXP,RT_U0);
+  auto live=p.Add(IC_END_EXP,RT_U0);
+  auto ret=edge(IC_RETURN_VAL,final);
+  auto resume=p.Add(IC_END_EXP,RT_U0);
+  auto last=p.Add(IC_END_EXP,RT_U0);
+  p.Add(IC_GET_LABEL,RT_I64,NO_IC,handler);
+  CSwitchTable table{0,0,dft,branch};
+  p.Add(IC_SWITCH,RT_U0,NO_IC,NO_IC,reinterpret_cast<uintptr_t>(&table));
+  auto prev=start;
+  for (auto i:{jump,dead_call,dead_jump,unused,skipped,sub,branch,live,ret,handler,
+               resume,dft,final,last}) {
+    p.code[prev].next=i;
+    prev=i;
+  }
+  auto *code=p.code.data();
+  OptLabelUses(code,p.code.size());
+  Check(code[final].data==2 && code[branch].data==1,"return and branch references");
+  Check(code[unused].data==1 && code[sub].data==1,"dead targets still counted in pass 3");
+  Check(code[dft].data==2 && code[handler].data==1,"default and handler references");
+  OptDeadCode(code,start,last);
+  Check(!code[unused].data && !code[sub].data,"discarded jump and call release their labels");
+  Check(code[jump].next==unused && code[unused].next==sub && code[sub].next==branch,
+        "unused labels keep their address without reviving statements");
+  Check(code[branch].next==live && code[live].next==ret && code[ret].next==handler &&
+        code[handler].next==resume && code[resume].next==dft && code[dft].next==final,
+        "referenced entries resume execution");
+
+  CProbe q;
+  auto stop=q.Add(IC_RET,RT_U0);
+  prev=stop;
+  for (unsigned i=0;i<4096;i++) {
+    auto next=q.Add(i&1?IC_END_EXP:IC_LABEL,RT_U0);
+    q.code[prev].next=next;
+    prev=next;
+  }
+  last=prev;
+  OptDeadCode(q.code.data(),stop,last);
+  Check(last==prev-1 && q.code[last].next==NO_IC,"drop dead tail after many labels");
+  unsigned labels=0;
+  for (auto i=q.code[stop].next;i!=NO_IC;i=q.code[i].next)
+    labels+=q.code[i].code==IC_LABEL;
+  Check(labels==2048,"all unreferenced label addresses survive");
+}
+
 }
 
 int main()
@@ -694,6 +748,7 @@ int main()
     SubSwitchProbe();
     ControlProbe();
     NamedAssemblyProbe();
+    LabelUseProbe();
     std::cout<<"OptPass3: "<<checks<<" checks passed\n";
   } catch (const std::exception &error) {
     std::cerr<<error.what()<<'\n';
