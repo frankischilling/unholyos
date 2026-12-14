@@ -1,22 +1,24 @@
 # Booting from DVD
 
-Build on Linux with GNU Make, a C++20 compiler with an x86-64 ELF target, GNU binutils, and NASM. Use QEMU to run the disc. On Windows, run the build in Ubuntu under WSL and use native QEMU to open the VM window.
+Build on Linux with GNU Make, a C++20 compiler with an x86-64 ELF target, GNU binutils, and NASM. VMware Workstation is the default for interactive boots. On Windows, build from a Windows drive in Ubuntu under WSL. See [VMware setup](VMware.md) for the desktop, a persistent C drive and the stock DVD.
 
 ```sh
 make -j4 --output-sync=target all
 make run
 ```
 
-On Linux, `make run` tries KVM when `/dev/kvm` exists. QEMU can fall back
-to software emulation if the device is unavailable. Use
-`make run QEMU_ACCEL=kvm` to require acceleration or
-`make run QEMU_ACCEL=tcg` to reproduce a software run.
+## Running the DVD in QEMU
 
-In WSL, `make run` prefers native Windows QEMU with Windows Hypervisor
+On Linux, `make run-qemu` tries KVM when `/dev/kvm` exists. QEMU can fall back
+to software emulation if the device is unavailable. Use
+`make run-qemu QEMU_ACCEL=kvm` to require acceleration or
+`make run-qemu QEMU_ACCEL=tcg` to reproduce a software run.
+
+In WSL, `make run-qemu` prefers native Windows QEMU with Windows Hypervisor
 Platform (WHPX) when the project is on a Windows drive under `/mnt`
 and the executable is on PATH. Use `make run-windows` to request it
 explicitly. Setting `QEMU_ACCEL=kvm` selects Linux QEMU instead.
-Both run targets accept `RUN_ISO=path/to/disc.iso` to boot another DVD.
+Both QEMU targets accept `RUN_ISO=path/to/disc.iso` to boot another DVD.
 To start the same Windows VM from PowerShell after building in WSL, run
 
 ```powershell
@@ -31,8 +33,8 @@ The [game and graphics catalog](GameCatalog.md) covers both DVDs.
 
 Both commands send the emulated PC speaker to SDL. Adjust QEMU's app volume
 in the Windows Volume Mixer if the tone is too loud. To run without audio,
-use `make run QEMU_AUDIODEV=none,id=spk`. To capture audio for troubleshooting,
-use `make run QEMU_AUDIODEV=wav,id=spk,path=speaker.wav`.
+use `make run-qemu QEMU_AUDIODEV=none,id=spk`. To capture audio for troubleshooting,
+use `make run-qemu QEMU_AUDIODEV=wav,id=spk,path=speaker.wav`.
 
 The distribution DVD boots a kernel without the guest test probes.
 `make test-distro-boot` starts the distribution DVD and hard-drive image

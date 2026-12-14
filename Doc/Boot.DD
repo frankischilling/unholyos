@@ -6,7 +6,12 @@ Build and test the disc on Linux or on Ubuntu under WSL.
 
 $FG,2$make -j2 test$FG$
 
-Boot the image in QEMU with 512 MiB of RAM.
+VMware Workstation is the default.  Boot the DVD or a persistent C drive.
+
+$FG,2$make run
+make run-vmware-hd$FG$
+
+Use make run-qemu for QEMU.  To boot the image directly with 512 MiB of RAM, use
 
 $FG,2$qemu-system-x86_64 -machine pc -cpu qemu64 -m 512 -boot d -cdrom build/unholyos.iso -serial stdio$FG$
 

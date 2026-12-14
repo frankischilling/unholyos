@@ -1,5 +1,10 @@
 # Booting from a hard drive
 
+For the default VMware Workstation setup, use `make run-vmware-hd`.
+The [VMware guide](VMware.md) explains how to keep the C drive across builds.
+
+## Standalone image for QEMU
+
 Build a standalone image with GNU Make, GCC or Clang, GNU binutils, and NASM.
 Start a PC VM with a primary-master IDE disk, one vCPU, and 512 MiB of RAM.
 Select **1. Drive D** in the BIOS boot menu.

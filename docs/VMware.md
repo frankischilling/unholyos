@@ -1,0 +1,71 @@
+# VMware Workstation
+
+VMware Workstation is the default for interactive boots. The build uses
+GNU Make, a C++20 compiler with an x86-64 ELF target, GNU binutils and NASM.
+On Windows, install Workstation and run Make in WSL from a Windows drive.
+On Linux, make sure `vmrun` is on the path. Set `VMRUN` to the full path
+of the executable if Workstation is installed elsewhere.
+
+## Boot a DVD
+
+```sh
+make -j4 run
+```
+
+This builds the live DVD, creates `VMs/UnholyOS-DVD/Boot.vmx` and opens
+it in Workstation. Use `make vmware` to create just the files. You can
+also open the VMX file from Workstation. The live VM has no writable
+hard disk. Power it off before rebuilding its ISO.
+
+To check the same program on the stock DVD, use a separate VM.
+
+```sh
+make run-vmware-reference TEMPLEOS_REFERENCE_ISO=/path/to/TOS_Distro.ISO
+```
+
+`make vmware-reference` prepares `VMs/TempleOS-DVD/Boot.vmx` without
+starting it. Answer **No** to the installation and tour prompts for a
+live session. The [catalog](GameCatalog.md) lists the programs and the
+[reference notes](ScheduledFrames.md) identify the DVD and source revision.
+
+## Keep files on C
+
+```sh
+make -j4 run-vmware-hd
+```
+
+The first build creates a C drive in `VMs/UnholyOS`. Select the first
+partition, **1. Drive C**, in the boot menu. The disk contains its own installation and
+boots without a DVD. Use `make vmware-hd` to prepare it without starting
+Workstation. The descriptor and its flat extent belong together. Back
+up the whole VM directory while the guest is off.
+
+The C drive uses a separate kernel build under `build/ide-c`. The
+standalone QEMU image still uses D. Rebuilding keeps existing VMware
+disks and settings, including guest edits. To try a new installation,
+choose another directory, for example `make run-vmware-hd VMWARE_DIR=VMs/new`.
+The same option selects a new set of machines when changing DVD paths
+with `RUN_ISO` or `TEMPLEOS_REFERENCE_ISO`.
+Keep persistent VMs outside the disposable build directory.
+
+## Machine settings
+
+The three configurations use BIOS, one 64-bit CPU, 1 GiB of memory,
+VGA graphics, and a serial log in the VM directory. The boot disk is
+the primary IDE master. A DVD uses the secondary IDE master. These are
+the channels probed in Terry A. Davis's `Kernel/BlkDev/DskATAId.HC`.
+The guest writes planar VGA, so these machines leave 3D acceleration
+off. Network adapters, USB, floppy and sound cards are disabled.
+The VM files do not enable remote control or require VMware Tools.
+
+Use `VMWARE_UI=nogui` for a background boot. Check `serial.log` for the
+UnholyOS kernel entry and `vmware.log` for the virtual CPU monitor.
+Confirm the desktop separately. The guest's FPS display uses the last
+window refresh interval. Sampling it can miss stalls and repeated frames.
+
+## QEMU
+
+`make run-qemu` selects QEMU. An explicit `QEMU_ACCEL` on `make run`
+also selects QEMU. The [DVD guide](Boot.md) covers KVM, WHPX and the
+software fallback. The automated boot and raster checks continue to
+use QEMU.
