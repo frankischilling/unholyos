@@ -612,6 +612,7 @@ struct COptRhs
   COptRhsKind kind=COptRhsKind::Stack;
   int32_t disp=0;
   uint8_t reg=0,index=16,shift=0;
+  bool from_left=false; // The right expression supplies RAX.
 };
 static_assert(sizeof(COptRhs)==12);
 

@@ -769,6 +769,8 @@ bool ICAddSubEctEqu(CCodeOut &out, const CIntermediateCode *code,
                     const CIntermediateCode &node, unsigned stack_slots);
 void ICBinaryOperands(CCodeOut &out,bool use_r9);
 void IntBinary(CCodeOut &out,CICode op,bool uns);
+bool ICDirectLeft(CCodeOut &out,const CIntermediateCode *code,
+                  const CIntermediateCode &node,CIntermediateCode *branch=nullptr);
 uint8_t FltArithGroup(CICode op,bool reverse);
 bool ICFOpStore(CCodeOut &out,const CIntermediateCode *code,
                 const CIntermediateCode &node);

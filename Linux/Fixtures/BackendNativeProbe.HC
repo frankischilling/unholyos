@@ -137,8 +137,9 @@ U0 BackendNativeProbe()
       BackendNativeSign(9)==1) res|=64;
   if (BackendNativeSpill(100,7)==108 &&
       BackendNativeSpill(-20,-1)==-20 &&
-      BackendNativeBytes("BackendNativeSpill",&BackendNativeSpill,0x41,0x51) &&
-      BackendNativeBytes("BackendNativeSpill",&BackendNativeSpill,0x41,0x59))
+      !BackendNativeBytes("BackendNativeSpill",&BackendNativeSpill,0x41,0x51) &&
+      !BackendNativeBytes("BackendNativeSpill",&BackendNativeSpill,0x41,0x59) &&
+      BackendNativeBytes("BackendNativeSpill",&BackendNativeSpill,0x48,0x03))
     res|=128;
   if (BackendNativeMeta("Bt",0x77,2,4) &&
       BackendNativeMeta("Bts",0x78,2,4) &&

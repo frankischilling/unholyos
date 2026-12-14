@@ -251,18 +251,22 @@ U0 AddressFoldNativeProbe()
   if (alias==33 && address_native_values[0]==33 &&
       address_native_values[1]==13 && address_native_order==12 &&
       address_native_ptr==&address_native_values[1]) res|=256;
-  fn=HashFind("StackTempRead",Fs->hash_table,HTT_FUN);
+  // Only the product of two computed sums needs a temporary.
+  fn=HashFind("StackTempNested",Fs->hash_table,HTT_FUN);
   if (fn && fn->used_reg_mask&0x200 && fn->clobbered_reg_mask&0x200 &&
-      AddressNativeR9Saves("StackTempRead",&StackTempRead)==1 &&
+      AddressNativeR9Saves("StackTempRead",&StackTempRead)==0 &&
+      AddressNativeBytes("StackTempRead",&StackTempRead,0x10450348,4) &&
       AddressNativeR9Saves("StackTempNested",&StackTempNested)==1 &&
       AddressNativeR9Saves("StackTempDiv",&StackTempDiv)==0 &&
       AddressNativeMem("StackTempDiv",&StackTempDiv,0x8B,-1,
           TRUE,1,0,32,1) &&
-      AddressNativeR9Saves("StackTempShift",&StackTempShift)==1) res|=0x200;
+      AddressNativeR9Saves("StackTempShift",&StackTempShift)==0 &&
+      AddressNativeBytes("StackTempShift",&StackTempShift,0x10458B48,4)) res|=0x200;
   fn=HashFind("StackTempCall",Fs->hash_table,HTT_FUN);
-  if (fn && fn->used_reg_mask&0x200 && fn->clobbered_reg_mask&0x200 &&
-      AddressNativeR9Saves("StackTempCall",&StackTempCall)==1 &&
-      AddressNativeR9Spill("StackTempCall",&StackTempCall) &&
+  if (fn && !((fn->used_reg_mask|fn->clobbered_reg_mask)&0x200) &&
+      AddressNativeR9Saves("StackTempCall",&StackTempCall)==0 &&
+      !AddressNativeR9Spill("StackTempCall",&StackTempCall) &&
+      AddressNativeBytes("StackTempCall",&StackTempCall,0x10450348,4) &&
       StackTempCall(13,7)==20) res|=0x400;
   if (AddressNativeBranch("BranchNear",&BranchNear,TRUE) &&
       AddressNativeBranch("BranchFar",&BranchFar,TRUE) &&
