@@ -37,12 +37,23 @@ static void MouseButton(CMonitor &vm, const char *name, bool down)
       name + R"(","down":)" + (down ? "true" : "false") + R"(}}]}})");
 }
 
-static void KeyboardKey(CMonitor &vm, const char *name, bool down)
+static std::string KeyboardEvent(std::string_view name,bool down)
 {
-  vm.Command(
-      std::string(
-          R"({"execute":"input-send-event","arguments":{"events":[{"type":"key","data":{"key":{"type":"qcode","data":")") +
-      name + R"("},"down":)" + (down ? "true" : "false") + R"(}}]}})");
+  std::string event=R"({"type":"key","data":{"key":{"type":"qcode","data":")";
+  event+=name;
+  event+=R"("},"down":)";
+  event+=down?"true}}":"false}}";
+  return event;
+}
+
+static void KeyboardEvents(CMonitor &vm,const std::string &events)
+{
+  vm.Command(R"({"execute":"input-send-event","arguments":{"events":[)"+events+"]}}");
+}
+
+static void KeyboardKey(CMonitor &vm,const char *name,bool down)
+{
+  KeyboardEvents(vm,KeyboardEvent(name,down));
 }
 
 static void DriveSymmetry(CMonitor &vm, const fs::path &screen,

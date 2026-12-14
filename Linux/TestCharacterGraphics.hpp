@@ -363,11 +363,28 @@ static void TapGuestKey(CMonitor &vm, const std::string &name,
   std::this_thread::sleep_for(interval);
 }
 
+// Send a complete keystroke in one QMP request. A pending sendkey timer
+// can otherwise overlap the next character when the host is busy.
+static void GuestKeyStroke(CMonitor &vm,std::string_view name)
+{
+  const bool shift=name.starts_with("shift-");
+  if (shift)
+    name.remove_prefix(6);
+  auto events=KeyboardEvent(name,true)+","+KeyboardEvent(name,false);
+  if (shift)
+    events=KeyboardEvent("shift",true)+","+events+","+KeyboardEvent("shift",false);
+  KeyboardEvents(vm,events);
+}
+
 static void TypeGuestText(CMonitor &vm, std::string_view text, bool quick)
 {
-  const auto hold = quick ? 4ms : 35ms;
-  const auto interval = quick ? 12ms : 65ms;
-  auto tap = [&](std::string name) { TapGuestKey(vm, name, hold, interval); };
+  auto tap=[&](const std::string &name) {
+    if (quick) {
+      GuestKeyStroke(vm,name);
+      std::this_thread::sleep_for(12ms);
+    } else
+      TapGuestKey(vm,name,35ms,65ms);
+  };
   for (char ch : text) {
     if (ch >= 'A' && ch <= 'Z')
       tap("shift-" + std::string(1, char(ch + 'a' - 'A')));

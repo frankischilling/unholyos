@@ -707,9 +707,10 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
     wait_compiler_exception("A:/>");
     cmd(R"(U8 *bo="4+; // bad AOT expression\n";)");
     cmd(R"(FileWrite("BadAot.PRJ",bo,StrLen(bo));)");
-    cmd(R"("DA %X\n",Cmp("BadAot.PRJ",,"Bad.BIN");)");
+    // Long diagnostics can scroll the left edge of the terminal out of view.
+    cmd(R"("        DA %X\n",Cmp("BadAot.PRJ",,"Bad.BIN");)");
     wait_text("DA 2");
-    cmd(R"("DR %X %X\n",FileFind("Bad.BIN")==0,6*7;)");
+    cmd(R"("        DR %X %X\n",FileFind("Bad.BIN")==0,6*7;)");
     wait_text("DR 1 2A");
     const auto doc = save_diagnostic("compiler-file.bin");
     size_t next = 0;

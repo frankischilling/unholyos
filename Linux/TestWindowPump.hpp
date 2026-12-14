@@ -5,8 +5,11 @@ static void VerifyWindowPump(CCharacterGraphicsTest &test)
   auto &vm = test.vm;
   vm.ResetDeadline(180s);
   test.cmd("WinMax;AutoComplete(0);");
-  test.upload(fs::absolute("Linux/Fixtures/WindowPumpProbe.HC"), true, true,
+  test.upload(fs::absolute("Linux/Fixtures/WindowPumpProbe.HC"), false, false,
               true);
+  test.type(R"(DocClear(,1);ExePutS(cgprobe);Free(cgprobe);"Pump ready %d\n",6*7;)");
+  test.key("ret");
+  test.wait_text("Pump ready 42");
   test.cmd("    WinPumpRun;");
   const auto cells = test.wait(
       [&](const auto &data) {

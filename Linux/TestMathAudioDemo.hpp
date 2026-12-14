@@ -31,10 +31,15 @@ static void VerifyKeyboardSoundDemos(CCharacterGraphicsTest &test)
 
   run("MorseCode.HC");
   test.wait_text("Down:");
-  test.key("a",55ms);
+  // MorseWaitKey measures the time between guest messages. Queue both
+  // edges of the dot together and start timing the dash after Snd(74).
+  GuestKeyStroke(test.vm,"a");
   test.wait_text(".E ");
   wait_note(0);
-  test.key("a",215ms);
+  KeyboardKey(test.vm,"a",true);
+  wait_note(74);
+  std::this_thread::sleep_for(215ms);
+  KeyboardKey(test.vm,"a",false);
   test.wait_text("-T ");
   wait_note(0);
   test.key("esc");
