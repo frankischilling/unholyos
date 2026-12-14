@@ -87,6 +87,19 @@ void OptPass5(CIntermediateCode *code,uint32_t count)
   // producer runs before the operator reads the folded argument.
   for (uint32_t i=0;i<count;i++) {
     auto &node=code[i];
+    // IC_PUSH_CMP preserves the middle operand. Its direct loads still
+    // belong to the comparison, even when we keep both operand nodes.
+    if ((node.chain || node.cmp_link) && ICIsComparison(node.code) &&
+        node.left<i && node.right<i) {
+      auto record=[&](uint32_t index) {
+        auto &arg=code[index];
+        if (arg.code==IC_IMM_I64 ||
+            OptDirectArg(code,index,i,true).kind!=COptRhsKind::Stack)
+          arg.line_num=node.line_num;
+      };
+      record(node.left);
+      record(node.right);
+    }
     if (!OptRhsOpcode(node.code) || !OptRhsInt(node) ||
         node.left>=i || node.right>=i)
       continue;

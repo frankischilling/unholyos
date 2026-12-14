@@ -1401,7 +1401,7 @@ inline void CCharacterGraphicsTest::RunPrograms()
       const bool map_project=probe_name=="branch-line" || probe_name=="label-line" ||
           probe_name=="dec-branch" || probe_name=="empty-update" || probe_name=="float-store" ||
           probe_name=="left-operand" || probe_name=="pointer-operand" ||
-          probe_name=="label-flow" ||
+          probe_name=="operator-line" || probe_name=="label-flow" ||
           probe_name=="bit-operand" ||
           probe_name=="fold-line" || probe_name=="store-line" || probe_name=="float-line" ||
           probe_name=="inline-map" || probe_name=="call-frame" || probe_name=="frame-view" ||

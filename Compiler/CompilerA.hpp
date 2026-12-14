@@ -652,7 +652,7 @@ int64_t MemberLstSize(const CHashClass &cls);
 
 struct CIntermediateCode
 {
-  uint64_t data; // IC_AND_AND and IC_OR_OR keep the first IC_NOP1 line here.
+  uint64_t data; // Logical ops keep the left IC_NOP1 line, then a right line override.
   uint32_t left, right;
   CICode code;
   CRawType type;
