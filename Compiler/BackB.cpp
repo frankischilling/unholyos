@@ -81,11 +81,12 @@ bool ICTestAndBranch(CCodeOut &out,const CIntermediateCode *code,
 bool EmitBitTestBranch(CCodeOut &out,const CIntermediateCode *code,
                         const CIntermediateCode &operand,unsigned bit,CIntermediateCode &branch)
 {
-  const auto type=bit<8?RT_U8:bit<32?RT_U32:RT_U64;
   CBranchMemory mem;
   if (const auto reg=ICLocalReg(operand))
-    out.TestBitImmediate(reg,bit);
-  else if (TypeSize(operand.type)>=TypeSize(type) && ICBranchMemory(out,code,operand,mem,1)) {
+    out.Instruction(ICBitTestReg(operand.type,reg,bit));
+  else if (ICBranchMemory(out,code,operand,mem,1)) {
+    // OptPass5.HC tests MDF_IMM on a U16 CICType with a dword BT.
+    const auto type=ICBitTestType(operand.type,bit);
     ICBranchMemOp(out,CMemOp::TestBit,type,mem,0,1);
     out.Bytes(bit<8?1U<<bit:bit);
   } else

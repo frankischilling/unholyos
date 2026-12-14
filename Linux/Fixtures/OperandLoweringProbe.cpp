@@ -38,6 +38,30 @@ void AddressBytes()
   Bytes(ICBitMemory(IC_LBTS,6,14,false,0),{0xF0,0x4C,0x0F,0xAB,0x36},"LOCK BTS [RSI],R14");
   Bytes(ICBitMemory(IC_LBTC,15,2,false,0),{0xF0,0x49,0x0F,0xBB,0x17},"LOCK BTC [R15],RDX");
   Bytes(ICBitMemory(IC_BT,0,0,true,64),{},"Bit 64 needs an index register");
+  Bytes(ICBitTestReg(RT_U16,1,0),{0xF6,0xC1,1},"TEST CL,1");
+  Bytes(ICBitTestReg(RT_U8,6,7),{0x40,0xF6,0xC6,0x80},"TEST SIL,128");
+  Bytes(ICBitTestReg(RT_I32,15,7),{0x41,0xF6,0xC7,0x80},"TEST R15B,128");
+  Bytes(ICBitTestReg(RT_U16,6,8),{0x0F,0xBA,0xE6,8},"BT ESI,8");
+  Bytes(ICBitTestReg(RT_I16,12,15),{0x41,0x0F,0xBA,0xE4,15},"BT R12D,15");
+  Bytes(ICBitTestReg(RT_U64,7,31),{0x0F,0xBA,0xE7,31},"BT EDI,31");
+  Bytes(ICBitTestReg(RT_U16,6,32),{0x0F,0xBA,0xE6,32},"BT ESI,32");
+  Bytes(ICBitTestReg(RT_U64,6,32),{0x48,0x0F,0xBA,0xE6,32},"BT RSI,32");
+  Bytes(ICBitTestReg(RT_I32,13,63),{0x41,0x0F,0xBA,0xE5,63},"BT R13D,63");
+  Bytes(ICBitTestReg(RT_I64,13,63),{0x49,0x0F,0xBA,0xE5,63},"BT R13,63");
+  Bytes(ICBitTestReg(RT_I64,16,0),{},"Invalid bit test register");
+  Bytes(ICBitTestReg(RT_I64,1,64),{},"Invalid bit test index");
+  Bytes(ICBitTestReg(RT_F64,1,0),{},"Invalid bit test type");
+  constexpr auto bit=CMemOp::TestBit;
+  Bytes(ICModr1(bit,ICBitTestType(RT_U16,9),5,16,0,16),
+        {0x0F,0xBA,0x65,0x10},"BT dword [RBP+16] before the immediate");
+  Bytes(ICModr1(bit,ICBitTestType(RT_U16,11),13,12,1,0),
+        {0x43,0x0F,0xBA,0x64,0x65,0},"BT dword [R13+R12*2]");
+  Bytes(ICModr1(bit,ICBitTestType(RT_U8,8),CMEM_RIP,16,0,-1),
+        {0x0F,0xBA,0x25,0xFF,0xFF,0xFF,0xFF},"BT dword [RIP-1]");
+  Bytes(ICModr1(bit,ICBitTestType(RT_U32,32),6),
+        {0x0F,0xBA,0x26},"A narrow field keeps its dword BT");
+  Bytes(ICModr1(bit,ICBitTestType(RT_U64,32),6),
+        {0x48,0x0F,0xBA,0x26},"A full word uses a qword BT");
   constexpr auto lea=CMemOp::Lea,load=CMemOp::Load,store=CMemOp::Store;
   Bytes(ICModr1(lea,RT_I64,0,16,0,0),{0x48,0x8D,0x00},"LEA RAX base");
   Bytes(ICModr1(lea,RT_I64,5,16,0,0),{0x48,0x8D,0x45,0},"LEA RBP zero disp");
