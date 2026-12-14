@@ -186,6 +186,20 @@ static bool OptNonPtrReg(uint8_t reg)
   return reg==12 || reg==13; // REGG_LOCAL_NON_PTR_VARS
 }
 
+static void OptBranchField(CIntermediateCode *code,uint32_t index)
+{
+  auto &load=code[index];
+  if (load.code!=IC_DEREF || load.local_reg || !IsInt(load.type) ||
+      load.left>=index || load.chain || load.cmp_link)
+    return;
+  COptAddress addr;
+  if (!OptAddress(code,load.left,addr) || addr.index!=NO_IC || addr.base==NO_IC)
+    return;
+  const auto base=code[addr.base].code;
+  if (base==IC_GLBL_ADDR || base==IC_DATA_ADDR)
+    load.address=addr;
+}
+
 void OptPass4(CIntermediateCode *code,uint32_t count)
 {
   bool safe=true;
@@ -199,8 +213,25 @@ void OptPass4(CIntermediateCode *code,uint32_t count)
                        op!=IC_GET_RAX && op!=IC_SET_RAX))
       safe=false;
   }
-  if (!safe)
+  if (!safe) {
+    // The branch's TEST or CMP supplies the flags. A constant field
+    // displacement can stay in that instruction even around inline asm.
+    // In particular, TEST byte [RIP+disp32],imm8 leaves RAX alone.
+    for (uint32_t i=0;i<count;i++) {
+      const auto &br=code[i];
+      if ((br.code!=IC_BR_ZERO && br.code!=IC_BR_NOT_ZERO) || br.left>=i)
+        continue;
+      const auto &arg=code[br.left];
+      if (arg.code==IC_AND || ICIsComparison(arg.code)) {
+        if (arg.left<br.left)
+          OptBranchField(code,arg.left);
+        if (arg.right<br.left)
+          OptBranchField(code,arg.right);
+      } else
+        OptBranchField(code,br.left);
+    }
     return;
+  }
   for (uint32_t i=0;i<count;i++) {
     auto &node=code[i];
     if (node.code==IC_DEREF && !node.local_reg && node.left<i &&

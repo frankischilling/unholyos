@@ -5,19 +5,9 @@
 // encodings for the next layout.
 bool OptPass789A(CIntermediateCode *code,uint32_t count)
 {
-  bool opaque_locations=false;
-  for (uint32_t i=0;i<count && !opaque_locations;i++)
-    switch (code[i].code) {
-      case IC_ASM:
-      case IC_ASM_ADDR:
-      case IC_GET_LABEL:
-        // Assembly can contain alignment and location-dependent fixups.
-        opaque_locations=true;
-        break;
-      default:
-        break;
-    }
-
+  // Function assembly has a fixed byte count. PrsAsmBlk rejects ALIGN,
+  // and AsmLayout updates the origin before the final fixups. IC_GET_LABEL
+  // and IC_ASM_ADDR also have fixed widths, even when their targets move.
   bool changed=false;
   for (uint32_t i=0;i<count;i++) {
     auto &node=code[i];
@@ -50,15 +40,12 @@ bool OptPass789A(CIntermediateCode *code,uint32_t count)
     const auto end=static_cast<int64_t>(node.branch_end);
     const auto target=static_cast<int64_t>(label.data);
     // IC_JMP in OptPass789A.HC becomes a NOP when its target follows it.
-    // A terminal return leaves all preceding assembly offsets in place.
-    const bool tail_return=node.code==IC_RETURN_VAL && node.next==node.right &&
-                           label.next==NO_IC;
-    if (near_size==5 && target==end && (!opaque_locations || tail_return)) {
+    if (near_size==5 && target==end) {
       node.elide_branch=true;
       changed=true;
       continue;
     }
-    if (opaque_locations || node.short_branch)
+    if (node.short_branch)
       continue;
     auto disp=target-end;
     if (target<end) {
