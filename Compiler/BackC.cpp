@@ -1556,10 +1556,60 @@ static bool EmitComparisonChain(CCodeOut &out,const CIntermediateCode *code,
   return true;
 }
 
+static bool ICBrBitOps(CCodeOut &out,const CIntermediateCode *code,
+                       CIntermediateCode &branch,unsigned stack_slots)
+{
+  const auto &op=code[branch.left];
+  CCodeOut::CSourceLine line(out,op.line_num);
+  uint8_t condition=2; // Carry
+  if (op.code!=IC_CARRY) {
+    const auto &ptr=code[op.left],&bit=code[op.right];
+    const bool immediate=bit.code==IC_IMM_I64 && int64_t(bit.data)<64;
+    auto base=ICLocalReg(ptr),index=ICLocalReg(bit);
+    // HolyC evaluates the bit number first. Preserve it across a call
+    // or other expression that computes the address.
+    CBranchMemory mem,number;
+    const bool direct=!base && ICBranchMemory(out,code,ptr,mem);
+    const bool load=!immediate && !index && (base || direct) &&
+                    (bit.code==IC_IMM_I64 || ICBranchMemory(out,code,bit,number));
+    const bool save=!immediate && !load && (!index || (!base && !direct));
+    if (save) {
+      if (!index && !Emit(out,code,op.right,1,stack_slots))
+        return false;
+      out.PushReg(index);
+    }
+    if (!base) {
+      if (direct) {
+        base=1; // RCX
+        ICBranchMemOp(out,CMemOp::Load,ptr.type,mem,base);
+      } else if (!Emit(out,code,op.left,1,stack_slots+save))
+        return false;
+    }
+    if (load) {
+      index=2; // RDX
+      if (bit.code==IC_IMM_I64)
+        out.MoveImmediate(index,bit.data);
+      else
+        ICBranchMemOp(out,CMemOp::Load,bit.type,number,index);
+    } else if (save) {
+      out.Bytes(0x5A); // POP RDX
+      index=2;
+    }
+    out.Instruction(ICBitMemory(op.code,base,index,immediate,bit.data));
+    if (op.code==IC_BT && immediate && int64_t(bit.data)<8)
+      condition=5; // TEST sets ZF instead of CF.
+  }
+  out.LabelConditionBranch(branch,condition^(branch.code==IC_BR_ZERO),
+                           code[branch.right].data);
+  return !out.failed;
+}
+
 static bool EmitConditionalBranch(CCodeOut &out,const CIntermediateCode *code,
                                   CIntermediateCode &branch,unsigned stack_slots)
 {
   const auto &condition=code[branch.left];
+  if (condition.code==IC_CARRY || (IC_BT<=condition.code && condition.code<=IC_LBTC))
+    return ICBrBitOps(out,code,branch,stack_slots);
   if (condition.chain) {
     uint32_t links[512];
     unsigned count=0;

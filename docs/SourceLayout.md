@@ -5993,6 +5993,26 @@ within a function. `make test-asm-grammar` compares the equivalent
 instruction bytes, imported addresses in JIT and loaded AOT code, and
 rejected forms against the pinned TempleOS compiler.
 
+`Compiler/PrsStmt.HC::PrsStmt` records `IC_ASM` before advancing past
+the closing brace. The C++ assembler uses newline tokens to separate
+instructions. It keeps the line where the reference lexer started its
+read across a comment or blank lines. This also applies to a group of
+bare instructions, which share one debugger entry.
+
+`Compiler/OptLib.HC::OptBrZero` and `OptBrNotZero` fold a conditional
+branch into `Carry` or a bit intrinsic. The branch keeps the intrinsic's
+line and reads CF directly. For a plain `Bt` with a signed immediate
+below eight, `Compiler/BackC.HC::ICBrBitOps` emits byte TEST and uses ZF.
+The low byte of the mask for literal `-1` is zero. A variable index of
+`-1` instead selects the preceding bit in memory. The locked updates
+keep the LOCK prefix and branch on the previous value of the bit.
+
+`Linux/Fixtures/InlineMapProbe.HC` checks these cases in JIT and loaded
+AOT code, including the value of RAX across the branches. It also checks
+the order of a pointer declaration. In `Compiler/PrsVar.HC`, `PrsVarLst`
+consumes `noreg` before `PrsType` reads the pointer stars. The reference
+accepts `U8 noreg *p` and rejects `U8 *noreg p`.
+
 `Compiler/OptPass789A.cpp` omits a terminal jump to the adjacent function
 epilogue, following `Compiler/OptPass789A.HC::IC_JMP`. This also applies
 after inline assembly because the jump follows the assembly and its removal

@@ -206,6 +206,8 @@ constexpr CTextProbe help_idx_probes[]{
     {"help-idx", "/HelpIdxProbe.HC", "", "Help index checks ", "Help index editor ",
      "Help index checks 3FF\nHelp index editor 1\n", {}, true}};
 constexpr CTextProbe source_map_probes[]{
+    {"inline-map", "/InlineMapProbe.HC", "", "Inline lines ",
+     "DONE", "Inline lines FFE36A9 FFE36A9 1 DONE\n", {}, true},
     {"fold-line", "/FoldLineProbe.HC", "", "Fold lines ",
      "DONE", "Fold lines 1DBF5D7BFDB6DB6 1DBF5D7BFDB6DB6 DONE\n", {}, true},
     {"switch-map", "/SwitchMapProbe.HC", "", "Switch maps ",

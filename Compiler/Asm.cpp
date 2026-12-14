@@ -103,7 +103,11 @@ public:
       Lex(state); // Skip '{'.
     while (!failed && cc.token > TK_EOF && cc.token != '}') {
       if (cc.token == '\n') {
-        Lex(state);
+        // PrsAsmBlk in Asm.HC reads through these newlines in one Lex.
+        // Keep the line at the start of that read for IC_ASM and its caller.
+        auto line=cc.last_line_num;
+        SkipNewLines();
+        cc.last_line_num=line;
         continue;
       }
       if (bare && !IsAsmStatement(cc))
@@ -1489,8 +1493,6 @@ bool PrsAsmBlk(CCmpState &state, CAOT *aot, CCodeCtrl *coc, bool bare)
   cc.flags = (cc.flags & ~mask) | (old_flags & mask);
   if (!coc)
     return okay && as->Finish() && (bare || Lex(state) != TK_ERROR);
-  if (okay && !bare)
-    okay = Lex(state) != TK_ERROR;
   if (okay) {
     auto index = coc->Add({reinterpret_cast<uintptr_t>(as), NO_IC, NO_IC,
                            IC_ASM, RT_U0, false, false, false});
@@ -1498,7 +1500,8 @@ bool PrsAsmBlk(CCmpState &state, CAOT *aot, CCodeCtrl *coc, bool bare)
       if (!coc->asm_first)
         coc->asm_first = as;
       coc->Append(index);
-      return true;
+      // PrsStmt records the block before it skips the closing brace.
+      return bare || Lex(state)!=TK_ERROR;
     }
   }
   AsmDel(as);
