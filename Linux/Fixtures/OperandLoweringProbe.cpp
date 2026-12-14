@@ -84,6 +84,25 @@ void AddressBytes()
         {0x4F,0x39,0x7C,0xE5,0},"CMP [R13+R12*8],R15");
   Check(!ICModr1(cmp_mem_reg,RT_I32,13,12,2,0,15).count,
         "Narrow memory requires extension before a register comparison");
+  Bytes(ICTestReg(RT_U8,1,2),{0x84,0xCA},"TEST DL,CL");
+  Bytes(ICTestReg(RT_I8,6,7),{0x40,0x84,0xF7},"TEST DIL,SIL");
+  Bytes(ICTestReg(RT_U16,14,3),{0x66,0x44,0x85,0xF3},"TEST BX,R14W");
+  Bytes(ICTestReg(RT_I32,3,14),{0x41,0x85,0xDE},"TEST R14D,EBX");
+  Bytes(ICTestReg(RT_I64,14,15),{0x4D,0x85,0xF7},"TEST R15,R14");
+  Check(!ICTestReg(RT_F64,6,7).count,"TEST rejects floating point");
+  Check(!ICTestReg(RT_U64,16,1).count && !ICTestReg(RT_U8,1,16).count,
+        "TEST rejects invalid registers");
+  const auto test=CMemOp::TestReg;
+  Bytes(ICModr1(test,RT_U8,5,16,0,16,6),{0x40,0x84,0x75,0x10},
+        "TEST byte [RBP+16],SIL");
+  Bytes(ICModr1(test,RT_U16,13,12,2,0,15),{0x66,0x47,0x85,0x7C,0xA5,0},
+        "TEST word [R13+R12*4],R15W");
+  Bytes(ICModr1(test,RT_I32,CMEM_RIP,16,0,-4,6),{0x85,0x35,0xFC,0xFF,0xFF,0xFF},
+        "TEST dword [RIP-4],ESI");
+  Bytes(ICModr1(test,RT_U64,5,16,0,-8,2),{0x48,0x85,0x55,0xF8},
+        "TEST qword [RBP-8],RDX");
+  Check(!ICModr1(test,RT_F64,5,16,0,-8,1).count &&
+        !ICModr1(test,RT_U32,5,16,0,-8,16).count,"Invalid TEST memory operands");
   const auto push=CMemOp::Push;
   Bytes(ICModr1(store,RT_I64,CMEM_RIP,16,0,128),
         {0x48,0x89,0x05,0x80,0,0,0},"MOV qword [RIP+128],RAX");

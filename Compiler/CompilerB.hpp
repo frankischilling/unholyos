@@ -748,6 +748,8 @@ void ICBranchMemOp(CCodeOut &out,CMemOp op,CRawType type,const CBranchMemory &me
                     uint8_t reg=0,unsigned suffix=0);
 bool ICCmpAndBranch(CCodeOut &out,const CIntermediateCode *code,
                     CIntermediateCode &branch,const CIntermediateCode &cmp);
+bool ICTestAndBranch(CCodeOut &out,const CIntermediateCode *code,
+                     CIntermediateCode &branch,const CIntermediateCode &condition);
 bool EmitBitTestBranch(CCodeOut &out,const CIntermediateCode *code,
                         const CIntermediateCode &operand,unsigned bit,CIntermediateCode &branch);
 bool ICLoadAsmAddr(CCodeOut &out,const CIntermediateCode &node,uint8_t reg=0);

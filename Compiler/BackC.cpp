@@ -1620,6 +1620,45 @@ static bool ICBrBitOps(CCodeOut &out,const CIntermediateCode *code,
   return !out.failed;
 }
 
+static bool ICAndBranch(CCodeOut &out,const CIntermediateCode *code,
+                        CIntermediateCode &branch,const CIntermediateCode &node)
+{
+  if (node.code!=IC_AND || node.right==NO_IC || node.locked || !IsInt(node.type))
+    return false;
+  const bool swap=code[node.left].code==IC_IMM_I64;
+  const auto &a=code[swap?node.right:node.left],&b=code[swap?node.left:node.right];
+  if (!IsInt(a.type) || !IsInt(b.type))
+    return false;
+  const auto type=a.type<b.type?a.type:b.type;
+  const auto r1=ICLocalReg(a),r2=ICLocalReg(b);
+  CBranchMemory m1,m2;
+  if (!r1 && !ICBranchMemory(out,code,a,m1))
+    return false;
+  // ICAndBranch leaves RAX intact. A wide literal takes RDX and
+  // two memory operands require a temporary copy of the first in RCX.
+  if (b.code==IC_IMM_I64) {
+    if (b.data<=UINT32_MAX || ICSingleBit(b.data))
+      return false;
+    out.MoveImmediate(2,b.data);
+    if (r1)
+      out.Instruction(ICTestReg(type,2,r1));
+    else
+      ICBranchMemOp(out,CMemOp::TestReg,type,m1,2);
+  } else if (r1 && r2)
+    out.Instruction(ICTestReg(type,r1,r2));
+  else if (r2)
+    ICBranchMemOp(out,CMemOp::TestReg,type,m1,r2);
+  else {
+    if (!ICBranchMemory(out,code,b,m2))
+      return false;
+    if (!r1)
+      ICBranchMemOp(out,CMemOp::Load,a.type,m1,1);
+    ICBranchMemOp(out,CMemOp::TestReg,type,m2,r1?r1:1);
+  }
+  out.LabelBranch(branch,branch.code,code[branch.right].data);
+  return true;
+}
+
 static bool EmitConditionalBranch(CCodeOut &out,const CIntermediateCode *code,
                                   CIntermediateCode &branch,unsigned stack_slots)
 {
@@ -1670,18 +1709,11 @@ static bool EmitConditionalBranch(CCodeOut &out,const CIntermediateCode *code,
       return !out.failed;
     }
   }
-  CBranchMemory mem;
-  if (TypeSize(condition.type)==1 && ICBranchMemory(out,code,condition,mem,1)) {
-    // ICTestAndBranch uses TEST byte [mem],0xFF without touching RAX.
-    ICBranchMemOp(out,CMemOp::TestBit,condition.type,mem,0,1);
-    out.Bytes(UINT8_MAX);
-  } else if (const auto reg=ICLocalReg(condition))
-    out.Test(reg);
-  else {
-    if (!EmitBranchValue(out,code,branch.left,stack_slots))
-      return false;
-    out.Test();
-  }
+  if (ICAndBranch(out,code,branch,condition) || ICTestAndBranch(out,code,branch,condition))
+    return !out.failed;
+  if (!EmitBranchValue(out,code,branch.left,stack_slots))
+    return false;
+  out.Test();
   out.LabelBranch(branch,branch.code,code[branch.right].data);
   return true;
 }
