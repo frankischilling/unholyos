@@ -6172,6 +6172,22 @@ surrounding bytes and RAX in both JIT and loaded code. The C++ emitter
 handles direct integer destinations in discarded chains. It keeps the
 general expression path when an address needs evaluation.
 
+`Compiler/OptPass6.HC::OptPass6` can give the arithmetic instruction
+the destination of an unused F64 assignment. For direct operands,
+`Compiler/BackFA.cpp::ICFOpStore` follows `BackFA.HC::ICFOp` and
+`BackLib.HC::ICPop`. It rounds the x87 result in a stack slot and pops
+it into the destination. This preserves RAX. The debugger records the
+arithmetic line when the operand loads and assignment fold into it.
+`ICFMod` leaves the remainder in RAX. A displaced address through R12
+or R13 also takes a different path because `OptPass4.HC::OptIC4`
+checks `cmp.non_ptr_vars_mask` before folding an offset.
+
+`Linux/Fixtures/FloatStoreProbe.HC` checks those cases in JIT and
+loaded code. It covers register pairs, frame slots, indexed memory,
+F64 views of integer fields, literals and a store over an input.
+Assignments whose result is used, operands with side effects and
+runtime integer conversions still go through the expression emitter.
+
 `Compiler/BackA.HC::ICAddSubEctImm` updates memory at the destination
 width for immediate arithmetic. `ICAndEqu`, `ICOrEqu` and `ICXorEqu` in
 `Compiler/BackC.HC` send selected masks to `BackB.HC::ICBitOps`. Those

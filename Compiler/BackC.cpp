@@ -1860,6 +1860,7 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
           }
         }
         if (ICFIncDec(out,code,expression,false) ||
+            ICFOpStore(out,code,expression) ||
             EmitLocalRegAssign(out,code,expression,false) ||
             EmitDirectMemAssign(out,code,expression,stack_slots) ||
             EmitMemImmediateAssign(out,code,expression,false) ||

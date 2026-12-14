@@ -239,7 +239,8 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
         return {};
       break;
     case CMemOp::Push:
-      if (!wide)
+    case CMemOp::Pop:
+      if (!wide || group)
         return {};
       break;
     case CMemOp::CmpRegMem:
@@ -337,6 +338,9 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
       break;
     case CMemOp::Push:
       ICU8(code,0xFF);
+      break;
+    case CMemOp::Pop:
+      ICU8(code,0x8F);
       break;
     case CMemOp::FltLoad:
     case CMemOp::FltStore:
