@@ -19,7 +19,7 @@ struct CProbe
 {
   CHashClass i64{},u8{},f64{},ptr{},aggregate{};
   CHashFun fun{};
-  CMemberLst members[12]{};
+  CMemberLst members[24]{};
   unsigned used=0;
   std::vector<CIntermediateCode> code;
   COptRegPlan plan;
@@ -107,8 +107,8 @@ void AllocationProbe()
     Check(p.plan.regs[i-1].reg<p.plan.regs[i].reg,"save registers in ABI order");
   Check(p.Promoted(arg) && p.Promoted(hot) && arg.reg!=hot.reg,
         "distinct argument and local registers");
-  Check(hot.reg==6 && p.Promoted(ptr) && ptr.reg==10,
-        "general registers in reference order");
+  Check(hot.reg==6 && ptr.reg==7 && arg.reg==10 && other.reg==11,
+        "equal requested scores follow the middle pivot swap");
   Check(p.Promoted(fixed) && fixed.reg==15,"explicit register priority");
   Check(cold.reg==REG_NONE && p.Promoted(other),"noreg and remaining candidate");
   Check(p.code[a].local_reg==arg.reg && p.code[h].local_reg==hot.reg &&
@@ -126,8 +126,63 @@ void PressureProbe()
     p.Access(word);
   }
   p.Run();
-  Check(p.plan.count==7 && p.fun.used_reg_mask==0x7CC0 && ptr.reg==6,
+  Check(p.plan.count==7 && p.fun.used_reg_mask==0x7CC0 && ptr.reg==10,
         "pressure uses the nonpointer registers first");
+}
+
+void RankProbe()
+{
+  // Register nibbles from the four source functions in RankProbe.HC.
+  constexpr uint64_t expected[]{0xBEF67A,0xEB0FADC76,0xBAFEC6D7,0xBE067A};
+  constexpr unsigned counts[]{6,9,8,6};
+  for (unsigned kind=0;kind<4;kind++) {
+    CProbe p;
+    p.fun.arg_cnt=counts[kind];
+    for (unsigned i=0;i<p.fun.arg_cnt;i++) {
+      auto &m=p.Member(kind==2 && (i&1)?p.ptr:p.i64,16+i*8);
+      if (kind!=3 || i!=2)
+        p.Access(m);
+    }
+    p.Run();
+    uint64_t regs=0;
+    for (unsigned i=0;i<p.used;i++) {
+      auto &m=p.members[i];
+      regs=regs<<4|(p.Promoted(m)?m.reg:0);
+    }
+    Check(regs==expected[kind],"equal scores match TempleOS register numbers");
+  }
+  for (unsigned casts:{0U,1U,2U}) {
+    CProbe p;
+    auto &m=p.Member(p.ptr,16);
+    auto &n=p.Member(p.i64,24);
+    auto first=p.Access(m);
+    auto addr=p.code[first].left;
+    for (unsigned i=0;i<casts;i++) {
+      auto alias=p.Add(IC_DEREF,RT_I64,addr);
+      p.code[alias].cls=i?&p.ptr:&p.i64;
+    }
+    p.Access(n);
+    p.Run();
+    Check(m.reg==7 && n.reg==6,"a second view of one lvalue adds no score");
+    for (unsigned i=first;i<=first+casts;i++)
+      Check(p.code[i].local_reg==7,"all cast views keep the allocated register");
+  }
+  for (unsigned n:{16U,17U,24U}) {
+    CProbe p;
+    p.fun.arg_cnt=n;
+    for (unsigned i=0;i<n;i++) {
+      auto &m=p.Member(p.i64,16+i*8);
+      for (unsigned j=0;j<=i;j++)
+        p.Access(m);
+    }
+    p.Run();
+    constexpr int regs[]{12,13,6,7,10,11,14,15};
+    Check(p.plan.count==8,"all registers available on either side of the local buffer limit");
+    for (unsigned i=0;i<n;i++) {
+      auto &m=p.members[n-1-i];
+      Check(i<8?m.reg==regs[i]:!p.Promoted(m),"highest scores survive register pressure");
+    }
+  }
 }
 
 void AliasProbe()
@@ -819,6 +874,7 @@ int main()
   try {
     AllocationProbe();
     PressureProbe();
+    RankProbe();
     AliasProbe();
     FloatRegisterProbe();
     NarrowArgumentProbe();

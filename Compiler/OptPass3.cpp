@@ -1,4 +1,5 @@
 #include "CompilerA.hpp"
+#include "../Kernel/KernelB.hpp"
 
 bool OptArgFrame(const CHashFun &fun)
 {
@@ -332,18 +333,27 @@ bool OptSubSwitch(const CIntermediateCode *code,uint32_t count,
   }
 }
 
-static uint32_t OptMemberScore(const CIntermediateCode *code,uint32_t count,
-                               const CMemberLst &m)
+static void OptMemberScore(const CIntermediateCode *code,uint32_t count,
+                           COptMemberVar &mv)
 {
-  uint32_t score=0;
   for (uint32_t i=0;i<count;i++) {
     int64_t offset;
-    if (OptFrameAccess(code[i],m) &&
-        OptFrameRef(code,count,code[i].left,offset) && offset==m.offset &&
-        score<UINT32_MAX)
-      ++score;
+    if (OptFrameRef(code,count,i,offset) &&
+        mv.offset_start<=offset && offset<mv.offset_end) {
+      ++mv.lea_balance;
+      ++mv.score;
+    } else if (OptFrameAccess(code[i],*mv.m) &&
+               OptFrameRef(code,count,code[i].left,offset) && offset==mv.offset_start) {
+      --mv.lea_balance;
+      ++mv.score;
+    }
   }
-  return score;
+  // PrsTypeCast can append another lvalue for the same RBP node. The
+  // reference replaces the original view. Count one load per address.
+  if (mv.lea_balance<0) {
+    mv.score+=mv.lea_balance;
+    mv.lea_balance=0;
+  }
 }
 
 static bool OptRegUsed(const COptRegPlan &plan,const CMemberLst *m,uint8_t reg)
@@ -365,51 +375,70 @@ static void OptRegAdd(COptRegPlan &plan,CMemberLst &m,uint8_t reg)
   plan.regs[pos]={&m,m.offset,reg,m.reg==REG_UNDEF || m.reg==REG_ALLOC};
 }
 
-static uint32_t OptRegScore(const CIntermediateCode *code,uint32_t count,
-                            const CHashFun &fun,const COptRegPlan &plan,
-                            const CMemberLst &member)
-{
-  if ((member.reg!=REG_UNDEF && member.reg!=REG_ALLOC) ||
-      OptRegUsed(plan,&member,0) || !OptFrameMember(fun,member))
-    return 0;
-  return OptMemberScore(code,count,member);
-}
-
-struct CScoredRegMember
-{
-  CMemberLst *member;
-  uint32_t score;
-};
-
 template<size_t N>
-static void OptRegRank(CScoredRegMember (&rank)[N],CMemberLst &member,uint32_t score)
+static void OptRegAssign(COptRegPlan &plan,COptMemberVar *mv,size_t count,
+                         const uint8_t (&regs)[N],bool non_ptr)
 {
-  for (size_t pos=0;pos<N;pos++) {
-    const auto &entry=rank[pos];
-    if (!entry.member || (member.reg!=entry.member->reg?
-                          member.reg==REG_ALLOC:score>entry.score)) {
-      for (size_t i=N-1;i>pos;i--)
-        rank[i]=rank[i-1];
-      rank[pos]={&member,score};
-      return;
+  size_t pos=0;
+  for (size_t i=0;i<count && pos<N;i++) {
+    auto &m=*mv[i].m;
+    if (!mv[i].offset_start || (non_ptr && m.member_class->ptr_stars_cnt))
+      continue;
+    while (pos<N && OptRegUsed(plan,nullptr,regs[pos]))
+      ++pos;
+    if (pos<N) {
+      OptRegAdd(plan,m,regs[pos++]);
+      mv[i].offset_start=0;
     }
   }
 }
 
-template<size_t N,size_t M>
-static void OptRegAssign(COptRegPlan &plan,const CScoredRegMember (&rank)[N],
-                          const uint8_t (&regs)[M])
+static void OptRegVars(const CIntermediateCode *code,uint32_t count,
+                       const CHashFun &fun,COptRegPlan &plan,bool bounded_access)
 {
-  size_t pos=0;
-  for (auto reg:regs) {
-    if (OptRegUsed(plan,nullptr,reg))
-      continue;
-    while (pos<N && rank[pos].member && OptRegUsed(plan,rank[pos].member,0))
-      ++pos;
-    if (pos==N || !rank[pos].member)
-      break;
-    OptRegAdd(plan,*rank[pos++].member,reg);
+  size_t capacity=0;
+  for (auto *m=fun.cls.member_lst_and_root;m;m=m->next)
+    ++capacity;
+  COptMemberVar local[16],*mv=local;
+  if (capacity>16) {
+    mv=reinterpret_cast<COptMemberVar *>(MAlloc(capacity*sizeof(*mv),MemTaskHeap(nullptr)));
+    if (!mv)
+      return;
   }
+  size_t member_cnt=0;
+  for (auto *m=fun.cls.member_lst_and_root;m;m=m->next) {
+    if (!m->member_class || (m->reg!=REG_UNDEF && m->reg!=REG_ALLOC) ||
+        (m->reg!=REG_ALLOC && ClassRawType(*m->member_class)==RT_F64))
+      continue;
+    const int64_t width=m->size>0?m->size:1;
+    if (m->offset>INT64_MAX-width)
+      continue;
+    auto &entry=mv[member_cnt++];
+    entry={m->reg==REG_ALLOC?INT64_MAX/2:0,m->offset,m->offset+width,0,m};
+    OptMemberScore(code,count,entry);
+  }
+
+  // OptPass3.HC sorts before dropping unused members and exposed addresses.
+  // Equal scores depend on the pivot and swaps in Kernel/QSort.HC.
+  QSortNative(mv,member_cnt,sizeof(*mv),OptMVCompare);
+  size_t j=0;
+  for (size_t i=0;i<member_cnt && mv[i].score;i++) {
+    auto &m=*mv[i].m;
+    if (!OptFrameMember(fun,m))
+      continue;
+    if (mv[i].lea_balance || (bounded_access && OptFrameExposed(code,count,fun,&m))) {
+      m.reg=REG_NONE;
+      continue;
+    }
+    mv[j++]=mv[i];
+  }
+  constexpr uint8_t reg_vars[]{6,7,10,11,14,15};
+  constexpr uint8_t non_ptr_vars[]{12,13};
+  if (j>sizeof(reg_vars))
+    OptRegAssign(plan,mv,j,non_ptr_vars,true);
+  OptRegAssign(plan,mv,j,reg_vars,false);
+  if (mv!=local)
+    Free(mv);
 }
 
 void OptLabelUses(CIntermediateCode *code,uint32_t count)
@@ -502,29 +531,8 @@ void OptPass3(CIntermediateCode *code,uint32_t count,CHashFun &fun,
         OptRegAdd(plan,*m,m->reg);
   }
 
-  if (safe && !opaque_asm && !no_reg_var && !frame_exposed) {
-    // CInit.HC orders REGG_LOCAL_VARS by register number. OptPass3.HC
-    // uses R12/R13 for nonpointers when the general set is too small.
-    constexpr uint8_t reg_vars[]{6,7,10,11,14,15};
-    constexpr uint8_t non_ptr_vars[]{12,13};
-    CScoredRegMember ranked[8]{},non_ptr_ranked[2]{};
-    unsigned candidates=0;
-    for (auto *m=fun.cls.member_lst_and_root;m;m=m->next) {
-      if (const auto score=OptRegScore(code,count,fun,plan,*m)) {
-        if (bounded_access && OptFrameExposed(code,count,fun,m)) {
-          m->reg=REG_NONE;
-          continue;
-        }
-        ++candidates;
-        OptRegRank(ranked,*m,score);
-        if (!m->member_class->ptr_stars_cnt)
-          OptRegRank(non_ptr_ranked,*m,score);
-      }
-    }
-    if (candidates>sizeof(reg_vars))
-      OptRegAssign(plan,non_ptr_ranked,non_ptr_vars);
-    OptRegAssign(plan,ranked,reg_vars);
-  }
+  if (safe && !opaque_asm && !no_reg_var && !frame_exposed)
+    OptRegVars(code,count,fun,plan,bounded_access);
 
   // An explicit request that could not be honored must not be reported
   // as an allocated register in the function's member metadata.

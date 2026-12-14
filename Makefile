@@ -662,9 +662,12 @@ test-opt-pass012: $(OPT_PASS_TEST)
 
 test: test-opt-pass012
 
-$(OPT_PASS3_TEST): Linux/Fixtures/OptPass3Probe.cpp Compiler/OptPass3.cpp Compiler/OptPass4.cpp Compiler/CompilerA.hpp $(KERNEL_A_HEADERS)
+OPT_REG_SOURCES := Compiler/OptPass3.cpp Compiler/OptPass4.cpp Compiler/OptLib.cpp Kernel/QSort.cpp \
+	Linux/Fixtures/OptMemory.cpp Compiler/CompilerA.hpp Kernel/KernelB.hpp $(KERNEL_A_HEADERS)
+
+$(OPT_PASS3_TEST): Linux/Fixtures/OptPass3Probe.cpp $(OPT_REG_SOURCES)
 	mkdir -p $(@D)
-	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $(filter %.cpp,$^)
+	$(HOSTCXX) $(HOSTCXXFLAGS) -ffunction-sections -Wl,--gc-sections -o $@ $(filter %.cpp,$^)
 
 .PHONY: test-opt-pass3
 test-opt-pass3: $(OPT_PASS3_TEST)
@@ -682,9 +685,9 @@ test-operand-lowering: $(OPERAND_LOWERING_TEST)
 
 test: test-operand-lowering
 
-$(OPT_PASS6_TEST): Linux/Fixtures/OptPass6Probe.cpp Compiler/OptPass6.cpp Compiler/OptPass3.cpp Compiler/OptPass4.cpp Compiler/CompilerA.hpp $(KERNEL_A_HEADERS)
+$(OPT_PASS6_TEST): Linux/Fixtures/OptPass6Probe.cpp Compiler/OptPass6.cpp $(OPT_REG_SOURCES)
 	mkdir -p $(@D)
-	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $(filter %.cpp,$^)
+	$(HOSTCXX) $(HOSTCXXFLAGS) -ffunction-sections -Wl,--gc-sections -o $@ $(filter %.cpp,$^)
 
 .PHONY: test-opt-pass6
 test-opt-pass6: $(OPT_PASS6_TEST)
