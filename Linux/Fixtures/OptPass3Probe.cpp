@@ -327,6 +327,64 @@ void FrameIndexProbe()
     }
 }
 
+void FrameAliasProbe()
+{
+  for (int offset:{-8,16})
+    for (bool take_address:{false,true}) {
+      CProbe p;
+      CHashClass u64=p.i64;
+      u64.raw_type=RT_U64;
+      auto &word=p.Member(p.i64,offset),&keep=p.Member(p.i64,-16);
+      auto w=p.Access(word),u=p.Access(word,&u64),f=p.Access(word,&p.f64);
+      auto ptr=p.Access(word,&p.ptr),k=p.Access(keep);
+      if (take_address) {
+        auto push=p.Add(IC_PUSH,RT_I64,p.Address(word));
+        p.code[push].runtime=false;
+        p.Add(IC_CALL,RT_U0,push,1);
+      }
+      auto after=p.Access(word);
+      p.Run();
+      Check(p.Promoted(word)!=take_address && p.code[k].local_reg,
+            "taking a word address leaves the unrelated local in a register");
+      for (auto i:{w,u,f,ptr,after})
+        Check(p.code[i].local_reg==(take_address?0:word.reg),
+              "every full-width view uses the same storage");
+      Check(p.code[f].type==RT_F64 && p.code[u].type==RT_U64 &&
+            p.code[ptr].cls==&p.ptr,"the expression keeps its own type");
+    }
+  for (auto op:{IC_ASSIGN,IC_MOD_U64,IC_STRLEN})
+    for (int offset:{-8,16}) {
+      CProbe p;
+      auto &slot=p.Member(p.i64,offset),&other=p.Member(p.ptr,-16);
+      auto s=p.Access(slot),o=p.Access(other),a=p.Address(slot);
+      if (op==IC_ASSIGN) {
+        auto assign=p.Add(op,RT_I64,o,a);
+        p.code[assign].cls=&p.ptr;
+      } else if (op==IC_MOD_U64)
+        p.Add(op,RT_U64,a,p.Add(IC_IMM_I64,RT_I64,NO_IC,NO_IC,10));
+      else
+        p.Add(op,RT_I64,a);
+      auto after=p.Access(slot);
+      p.Run();
+      Check(!p.code[s].local_reg && !p.code[after].local_reg && p.code[o].local_reg,
+            "a local pointer, ModU64 or StrLen keeps the addressed slot in memory");
+    }
+  for (auto op:{IC_ASSIGN,IC_MOD_U64,IC_STRLEN}) {
+    CProbe p;
+    auto &slot=p.Member(p.i64,-16),&other=p.Member(p.i64,-8);
+    auto o=p.Access(other),a=p.Address(slot);
+    if (op==IC_ASSIGN) {
+      auto assign=p.Add(op,RT_I64,o,a);
+      p.code[assign].cls=&p.i64;
+    } else if (op==IC_MOD_U64)
+      p.Add(op,RT_U64,o,a);
+    else
+      p.Add(op,RT_I64,p.Add(IC_ADD_CONST,RT_I64,a,NO_IC,8));
+    p.Run();
+    Check(!p.plan.count,"untyped addresses and the divisor still expose the frame");
+  }
+}
+
 void FrameViewProbe()
 {
   for (int offset:{-8,16}) {
@@ -443,8 +501,8 @@ void FrameExposureProbe()
     auto t=p.Access(target);
     auto view=p.Access(other,narrow?&p.u8:&p.f64);
     p.Run();
-    Check(!p.code[view].local_reg && bool(p.code[t].local_reg)==narrow,
-          "a narrow first-byte alias leaves unrelated locals eligible");
+    Check(!p.code[view].local_reg && p.code[t].local_reg,
+          "a byte or F64 view of a noreg local leaves unrelated locals eligible");
   }
   {
     CProbe p;
@@ -607,6 +665,7 @@ int main()
     CallArgumentProbe();
     FrameFieldProbe();
     FrameIndexProbe();
+    FrameAliasProbe();
     FrameViewProbe();
     FrameExposureProbe();
     ContextProbe();

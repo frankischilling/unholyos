@@ -33,10 +33,13 @@ bool ICFPush(CCodeOut &out, const CIntermediateCode *code,
              const CIntermediateCode &node)
 {
   CBranchMemory mem;
-  if (!ICBranchMemory(out, code, node, mem))
+  if (!node.local_reg && !ICBranchMemory(out,code,node,mem))
     return false;
   CCodeOut::CSourceLine line(out, node.line_num);
-  ICBranchMemOp(out, CMemOp::Push, RT_F64, mem);
+  if (node.local_reg)
+    out.PushReg(node.local_reg);
+  else
+    ICBranchMemOp(out, CMemOp::Push, RT_F64, mem);
   out.FloatMem(0xDD, 0, 0); // FLD qword [RSP]
   out.FloatMem(0xDD, 1, 0); // FISTTP qword [RSP]
   out.Bytes(0x58, 0x50);    // The conversion also leaves the argument in RAX.

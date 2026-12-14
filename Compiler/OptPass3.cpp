@@ -51,13 +51,15 @@ static bool OptFrameAddress(const CIntermediateCode *code,uint32_t count,
 
 static bool OptFrameAccess(const CIntermediateCode &node,const CMemberLst &m)
 {
-  if (node.code!=IC_DEREF || !m.member_class || node.dim ||
-      node.type!=ClassRawType(*m.member_class))
+  if (node.code!=IC_DEREF || !m.member_class || node.dim || !node.cls)
     return false;
-  // OptPass789A advances ptr through both U8 * and U16 * views. The
-  // expression class sets the stride, but both accesses use the same slot.
-  return node.cls==m.member_class || (node.cls && node.cls->ptr_stars_cnt &&
-                                     m.member_class->ptr_stars_cnt);
+  const auto type=ClassRawType(*m.member_class);
+  if (node.cls==m.member_class && node.type==type)
+    return true;
+  // OptPass4.HC maps by frame displacement. The lvalue's class still
+  // selects signedness, pointer stride or the floating-point operation.
+  return IsInt(type) && TypeSize(type)==8 && TypeSize(node.type)==8 &&
+         node.type==ClassRawType(*node.cls);
 }
 
 static bool OptDirectFrameAccess(const CHashFun &fun,
@@ -87,7 +89,12 @@ static unsigned OptFrameWidth(const CIntermediateCode &node,bool right,bool disp
   if (op==IC_EQU_EQU || op==IC_NOT_EQU)
     return 1;
   if (right)
-    return 0;
+    return op==IC_ASSIGN && node.cls && node.cls->ptr_stars_cnt &&
+           node.type==RT_I64 && !displaced ? 1:0;
+  if (op==IC_STRLEN && !displaced)
+    return 1;
+  if (op==IC_MOD_U64)
+    return 8;
   if (op==IC_QUE_INIT || op==IC_QUE_REM)
     return sizeof(CQue);
   if (op==IC_PUSH && !node.runtime && node.type==RT_I64)

@@ -5769,13 +5769,22 @@ allocated narrow internal integer types other than `Bool`.
 
 The allocation is conservative. A promoted parameter is loaded at its
 declared width at entry and retains the full register value on later
-reads. Its ABI slot still occupies eight bytes. Floating-point
-values, aggregates, arrays, static storage, `noreg` members and unsupported named registers
+reads. Its ABI slot still occupies eight bytes. Variables declared as
+`F64`, aggregates, arrays, static storage, `noreg` members and unsupported named registers
 also stay in memory. An address passed directly to a function keeps the
 addressed member in memory. The bit instructions also keep a direct
 frame base in memory when the member spans at least eight bytes.
 For example, `Compiler/OptPass3.HC` passes `&used_reg_mask` to `Bts`.
 The bit index and other locals can still use registers.
+
+`Compiler/OptPass4.HC` looks up an assigned register by frame offset.
+A direct `U64` or `F64` view of an `I64` local uses the same register as
+the original word. The view determines the operation. For example,
+`Compiler/BackA.HC::ICAddSubEctEqu` compares `d3(U64)` as unsigned.
+The floating-point increment and decrement paths use the templates in
+`Compiler/BackFB.HC` and preserve the previous value for a postfix result.
+When `Compiler/PrsVar.HC::PrsVarInit` passes `&r` to `MemCpy`, both `r`
+and `r(F64)` use the same memory instead.
 
 For a one-dimensional local array, `Compiler/PrsExp.HC::PrsUnaryModifier`
 scales the index by the element size. The allocator identifies the array
@@ -6141,8 +6150,15 @@ at the width used by `Compiler/BackC.HC::ICSwap`.
 `Linux/Fixtures/QueueFrameProbe.HC` checks the register assignments, queue
 order, field writes and all four swap widths.
 
+`Kernel/StrPrint.HC::StrPrintJoin` assigns `&buf` and `&dst` to pointers.
+These assignments keep the addressed members in memory. The allocator
+also keeps the string base used by `StrLen` and the eight-byte quotient
+updated by `ModU64` in memory. `Linux/Fixtures/AliasFrameProbe.HC` checks
+the JIT register records and exercises those operations from source and
+a loaded module.
+
 The C++ check remains conservative for a displaced array address passed to
-a call, a pointer stored for later use or an access across a member boundary.
+a call, an address stored as an integer or an access across a member boundary.
 An explicit HolyC `Push` still disables automatic register allocation.
 A dereference through the full slot's explicit address preserves the
 memory operand used by the reference x87 conversion.
