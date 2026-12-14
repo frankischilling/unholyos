@@ -719,6 +719,14 @@ constexpr bool ICExplicitProcessorState(const CIntermediateCode &node)
   }
 }
 
+struct COptMemberVar
+{
+  int64_t score,offset_start,offset_end,lea_balance;
+  CMemberLst *m;
+};
+static_assert(sizeof(COptMemberVar)==40 && __builtin_offsetof(COptMemberVar,m)==32);
+int64_t OptMVCompare(const void *a,const void *b);
+
 struct COptReg
 {
   CMemberLst *m;

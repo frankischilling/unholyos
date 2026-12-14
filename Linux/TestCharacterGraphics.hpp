@@ -206,6 +206,8 @@ constexpr CTextProbe help_idx_probes[]{
     {"help-idx", "/HelpIdxProbe.HC", "", "Help index checks ", "Help index editor ",
      "Help index checks 3FF\nHelp index editor 1\n", {}, true}};
 constexpr CTextProbe source_map_probes[]{
+    {"rank", "/RankProbe.HC", "", "Rank ",
+     "DONE", "Rank BEF67A EB0FADC76 BAFEC6D7 BE067A F F DONE\n", {}, true},
     {"argument-frame", "/ArgumentFrameProbe.HC", "", "Argument frame ",
      "DONE", "Argument frame 3FFFF 11111 DONE\n", {}, true},
     {"segment-store", "/SegmentStoreProbe.HC", "", "Segment stores ",

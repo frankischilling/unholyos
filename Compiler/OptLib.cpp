@@ -41,3 +41,10 @@ bool OptBranch(CCodeCtrl &coc, uint32_t value, CICode branch, uint32_t target,
     coc.code[coc.last].line_num=line;
   return !coc.failed;
 }
+
+int64_t OptMVCompare(const void *a,const void *b)
+{
+  auto *mv1=static_cast<const COptMemberVar *>(a);
+  auto *mv2=static_cast<const COptMemberVar *>(b);
+  return mv2->score-mv1->score;
+}
