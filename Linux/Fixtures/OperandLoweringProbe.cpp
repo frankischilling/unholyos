@@ -163,6 +163,12 @@ void AddressBytes()
   Bytes(ICModr1(store,RT_U8,CMEM_RIP,16,0,128,4),
         {0x40,0x88,0x25,0x80,0,0,0},"MOV byte [RIP+128],SPL");
   const auto store_imm=CMemOp::StoreImm;
+  Bytes(ICModr1(store_imm,RT_I64,CMEM_RIP,16,0,-4),
+        {0x48,0xC7,0x05,0xFC,0xFF,0xFF,0xFF},"MOV qword [RIP-4],imm32");
+  Bytes(ICModr1(store_imm,RT_U16,CMEM_RIP,16,0,8),
+        {0x66,0xC7,0x05,8,0,0,0},"MOV word [RIP+8],imm16");
+  Bytes(ICModr1(store_imm,RT_I8,CMEM_RIP,16,0,1),
+        {0xC6,0x05,1,0,0,0},"MOV byte [RIP+1],imm8");
   Bytes(ICModr1(store_imm,RT_I8,5,16,0,-1),{0xC6,0x45,0xFF},
         "MOV byte [RBP-1],imm8");
   Bytes(ICModr1(store_imm,RT_I16,5,16,0,-2),{0x66,0xC7,0x45,0xFE},
