@@ -394,6 +394,24 @@ static void OptF64Chain(CIntermediateCode *code,uint32_t i)
   OptF64LiteralSet(code,i,inner);
 }
 
+CICode OptSegmentLoad(const CIntermediateCode *code,const CIntermediateCode &load)
+{
+  // OptPass012.HC folds FS/GS, IMM, ADD and DEREF. Keep the address
+  // tree intact for stores and address-taking in the indexed IR.
+  if (load.code!=IC_DEREF || load.local_reg || load.locked ||
+      load.left==NO_IC || !TypeSize(load.type))
+    return load.code;
+  const auto &addr=code[load.left];
+  if (addr.code!=IC_ADD_CONST || addr.left>=load.left ||
+      addr.data!=uint64_t(int64_t(int32_t(addr.data))))
+    return load.code;
+  switch (code[addr.left].code) {
+    case IC_FS: return IC_MOV_FS;
+    case IC_GS: return IC_MOV_GS;
+    default: return load.code;
+  }
+}
+
 static void OptStrength(CIntermediateCode &node,const CIntermediateCode *code)
 {
   const auto &left=code[node.left],&right=code[node.right];

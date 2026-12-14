@@ -164,6 +164,23 @@ public:
     Instruction(ICModr1(op,type,base,index,shift,disp,group,update_reg));
   }
 
+  bool MovSegment(const CIntermediateCode *code,const CIntermediateCode &node)
+  {
+    const auto op=OptSegmentLoad(code,node);
+    if (op!=IC_FS && op!=IC_GS && op!=IC_MOV_FS && op!=IC_MOV_GS)
+      return false;
+    const bool field=op==IC_MOV_FS || op==IC_MOV_GS;
+    const auto &base=field?code[code[node.left].left]:node;
+    CSourceLine line(*this,base.line_num);
+    // OptPass789A.HC uses ICZero before the segment override. MOV
+    // preserves the resulting flags for GetRFlags and Carry.
+    MoveImmediate(0,0);
+    Byte(op==IC_FS || op==IC_MOV_FS?0x64:0x65);
+    Memory(CMemOp::Load,field?node.type:RT_I64,0,16,0,
+           field?int32_t(code[node.left].data):0);
+    return true;
+  }
+
   void PushReg(uint8_t reg)
   {
     if (reg>=8)
