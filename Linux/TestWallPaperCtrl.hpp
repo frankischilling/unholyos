@@ -8,6 +8,8 @@ static CWallPaperCtrlTest InstallWallPaperCtrl(CCharacterGraphicsTest &test)
 {
   auto &vm=test.vm;
   test.cmd("WinMax;AutoComplete(0);Fs->win_inhibit|=WIF_SELF_MS_L;");
+  test.enter_setup(R"("WPR %X %X %X\n",&Fs->win_left,&Fs->win_right,&winmgr.updates;)");
+  const auto [left_edge,right_edge,updates]=test.addresses("WPR ");
   test.enter_setup(R"("WPC %X %X %X\n", &ms.pos.x,&ms.lb,&sys_winmgr_task->last_ctrl;)");
   const auto mouse=test.addresses("WPC ",{16,1,8});
   const auto previous=ReadPhysical<1>(vm,mouse[2])[0];
@@ -46,8 +48,15 @@ static CWallPaperCtrlTest InstallWallPaperCtrl(CCharacterGraphicsTest &test)
   test.cmd("while(wpc_task!=sys_winmgr_task){if(wpc_task!=Fs) "
            "LBtr(&wpc_task->display_flags,DISPLAYf_SHOW);wpc_task=wpc_task->next_task;}");
   test.cmd("WinZBufUpdate;");
-  test.enter_setup(R"(WinHorz(1,26);"Control exposed\n";)");
-  test.wait_text_at_column("Control exposed",1);
+  // The old terminal text can be clipped as the window narrows.
+  test.enter_setup("WinHorz(1,26);");
+  test.wait([&](const auto &) {
+    return ReadPhysical<1>(vm,left_edge)[0]==1 && ReadPhysical<1>(vm,right_edge)[0]==26;
+  },"Terminal still covers the wallpaper slider");
+  const auto resized=ReadPhysical<1>(vm,updates)[0];
+  test.wait([&](const auto &) {
+    return ReadPhysical<1>(vm,updates)[0]-resized>=2;
+  },"Terminal did not redraw after exposing the slider");
 
   click(x+20,y+31);
   wait_pos(18,0);
