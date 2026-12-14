@@ -22,6 +22,13 @@ bool OptAndBranchImm(const CIntermediateCode *code,const CIntermediateCode &node
 {
   if (node.code!=IC_AND || !OptRhsInt(node) || node.locked)
     return false;
+  if (node.right==NO_IC) {
+    // OptPass02 stores the mask for unsigned power-of-two remainders
+    // on the AND node. A wide mask still needs the full value operation.
+    operand=node.left;
+    mask=node.data;
+    return mask<=UINT32_MAX && OptRhsInt(code[operand]);
+  }
   const bool swap=code[node.left].code==IC_IMM_I64;
   const auto &literal=code[swap?node.left:node.right];
   operand=swap?node.right:node.left;

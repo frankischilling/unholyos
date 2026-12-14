@@ -931,16 +931,20 @@ private:
           HashFind("U8", cc.htc.hash_table_lst, HTT_INTERNAL_TYPE));
       if (!byte)
         return NO_IC;
+      const auto line=ICLine(&cc);
+      char *text;
       if (token == TK_INS_BIN) {
-        auto *data = const_cast<char *>(cc.cur_str);
+        text = const_cast<char *>(cc.cur_str);
         size = cc.cur_str_len;
         cc.cur_str = nullptr;
         cc.cur_str_len = 0;
         Lex(state);
-        return StringConst(data, size, byte + 1);
-      }
-      auto *text = LexExtStr(cc, size);
-      return StringConst(text, size, byte + 1);
+      } else
+        text=LexExtStr(cc,size);
+      auto value=StringConst(text,size,byte+1);
+      if (value!=NO_IC)
+        coc.code[value].line_num=line;
+      return value;
     }
     if (token == TK_IDENT && cc.local_var_entry) {
       const auto *member = cc.local_var_entry;
@@ -1025,9 +1029,15 @@ private:
       ParenWarning(cc);
   }
 
-  uint32_t Binary(uint32_t left, CBinaryOp op, unsigned depth, CPrsPrec &expr)
+  uint32_t Binary(uint32_t left, CBinaryOp op, unsigned depth, CPrsPrec &expr,
+                  bool pending=false)
   {
+    const bool logical=op.code==IC_AND_AND || op.code==IC_OR_OR;
+    auto logical_line=logical ? ICLine(&cc) : 0;
     Lex(state);
+    // PE_POP_HIGHER adds another IC_NOP1 after reducing a pending operator.
+    if (logical && pending)
+      logical_line=ICLine(&cc);
     if (expr.warn_after_op) {
       ParenWarning(cc);
       expr.warn_after_op = false;
@@ -1072,7 +1082,10 @@ private:
           {0, left, coc.code[right].left, op.code, RT_I64, false, false, true});
       return coc.LValue(addr, *cls);
     }
-    return PrsBinaryValue(coc, cc.htc.hash_table_lst, left, right, op.code);
+    auto value=PrsBinaryValue(coc, cc.htc.hash_table_lst, left, right, op.code);
+    if (value!=NO_IC && logical_line)
+      coc.code[value].data=logical_line;
+    return value;
   }
 
   uint32_t Expression(unsigned max_prec, unsigned depth)
@@ -1085,6 +1098,7 @@ private:
   {
     CPrsParen paren;
     auto left = Term(depth, expr, paren);
+    bool pending=false;
     if (left != NO_IC)
       PrsParen(expr, paren, PrsBinaryOp(cc.token));
     while (left != NO_IC) {
@@ -1092,7 +1106,8 @@ private:
       if (!op.precedence || op.precedence > max_prec ||
           (op.precedence == max_prec && !op.right_assoc))
         break;
-      left = Binary(left, op, depth, expr);
+      left = Binary(left, op, depth, expr,pending);
+      pending=true;
     }
     if (cc.token == '(' || cc.token == '[' || cc.token == '.' ||
         cc.token == TK_DEREFERENCE || cc.token == TK_PLUS_PLUS ||

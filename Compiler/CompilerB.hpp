@@ -335,13 +335,11 @@ public:
     }
   }
 
-  void StringAddress(size_t offset)
+  void StringAddress(size_t offset,uint8_t reg=0)
   {
-    if (aot) {
-      Bytes(0x48, 0x8D, 0x05); // LEA RAX,[RIP+disp32]
-      Immediate(offset - (size + 4), 4);
-    } else
-      MoveRAX(buf ? reinterpret_cast<uintptr_t>(buf + offset) : 0);
+    // OptPass789A places each string in the same buffer as its ICLea.
+    Bytes(reg<8?0x48:0x4C,0x8D,0x05|((reg&7)<<3));
+    Immediate(offset-(size+4),4);
   }
 
   void PushStringAddress(size_t offset)
@@ -529,7 +527,10 @@ public:
   void LabelBranch(CIntermediateCode &node,CICode op,size_t target)
   {
     if (node.elide_branch) {
-      RecordSourceLine();
+      // OptPass789A drops the jump itself. A return value still has
+      // its own IC_RETURN_VAL before that jump in the reference.
+      if (node.code==IC_RETURN_VAL && node.left!=NO_IC)
+        RecordSourceLine();
       return;
     }
     auto end=Branch(op,node.short_branch);
@@ -744,6 +745,8 @@ bool ICBranchMemory(CCodeOut &out,const CIntermediateCode *code,
                     const CIntermediateCode &node,CBranchMemory &mem,unsigned suffix=0);
 void ICBranchMemOp(CCodeOut &out,CMemOp op,CRawType type,const CBranchMemory &mem,
                     uint8_t reg=0,unsigned suffix=0);
+bool ICCmpAndBranch(CCodeOut &out,const CIntermediateCode *code,
+                    CIntermediateCode &branch,const CIntermediateCode &cmp);
 bool EmitBitTestBranch(CCodeOut &out,const CIntermediateCode *code,
                         const CIntermediateCode &operand,unsigned bit,CIntermediateCode &branch);
 bool ICLoadAsmAddr(CCodeOut &out,const CIntermediateCode &node,uint8_t reg=0);

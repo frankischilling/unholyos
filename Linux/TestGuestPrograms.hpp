@@ -1398,6 +1398,7 @@ inline void CCharacterGraphicsTest::RunPrograms()
       const bool help_idx = std::string_view(probe.name) == "help-idx";
       const bool source_map = std::string_view(probe.name) == "source-map";
       const bool branch_line = std::string_view(probe.name) == "branch-line";
+      const bool fold_line = std::string_view(probe.name) == "fold-line";
       const bool switch_map = std::string_view(probe.name) == "switch-map";
       const bool frame_line = std::string_view(probe.name) == "frame-line";
       const bool asm_map = std::string_view(probe.name) == "asm-map-order";
@@ -1408,7 +1409,7 @@ inline void CCharacterGraphicsTest::RunPrograms()
       const bool raw_vga = std::string_view(probe.name) == "raw-vga";
       const bool raw_report = std::string_view(probe.name) == "raw-report";
       const bool map_compile = source_map || asm_map || extern_map || switch_map ||
-                               expression_map || frame_line || branch_line;
+                               expression_map || frame_line || branch_line || fold_line;
       const bool debugger_probe = map_compile || funseg_cache || stack_probe ||
                                   raw_vga || raw_report;
       // Stock Cmp can take longer than the editor wait on a busy QEMU host.
@@ -1440,7 +1441,9 @@ inline void CCharacterGraphicsTest::RunPrograms()
               std::to_string(fs::file_size(source)) + ");");
         }
         cmd("ExeFile2(\"" + name + "\");0;");
-        if (switch_map)
+        if (fold_line)
+          cmd(reference ? "FoldLineProbe(TRUE);0;" : "FoldLineProbe;0;");
+        else if (switch_map)
           cmd(reference ? "SwitchMapProbe(TRUE);0;" : "SwitchMapProbe;0;");
         else if (branch_line)
           cmd(reference ? "BranchLineProbe(TRUE);0;" : "BranchLineProbe;0;");

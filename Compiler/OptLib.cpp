@@ -8,7 +8,7 @@ extern "C" CHashClass *OptClassFwd(CHashClass *type)
 }
 
 bool OptBranch(CCodeCtrl &coc, uint32_t value, CICode branch, uint32_t target,
-               unsigned depth)
+               unsigned depth,uint32_t line)
 {
   if (depth == 512 || coc.failed)
     return false;
@@ -16,18 +16,24 @@ bool OptBranch(CCodeCtrl &coc, uint32_t value, CICode branch, uint32_t target,
   const auto node = coc.code[value];
   auto opposite = branch == IC_BR_ZERO ? IC_BR_NOT_ZERO : IC_BR_ZERO;
   if (node.code == IC_NOT)
-    return OptBranch(coc, node.left, opposite, target, depth + 1);
+    return OptBranch(coc, node.left, opposite, target, depth + 1,line);
   if (node.code == IC_AND_AND || node.code == IC_OR_OR) {
+    // OptBrZero and OptBrNotZero turn the two IC_NOP1 slots from
+    // PrsExpression2 into branches. Each keeps its original token line.
     if ((node.code == IC_AND_AND) == (branch == IC_BR_ZERO))
-      return OptBranch(coc, node.left, branch, target, depth + 1) &&
-             OptBranch(coc, node.right, branch, target, depth + 1);
+      return OptBranch(coc, node.left, branch, target, depth + 1,node.data) &&
+             OptBranch(coc, node.right, branch, target, depth + 1,node.line_num);
     auto done = coc.LabelNew();
-    if (!OptBranch(coc, node.left, opposite, done, depth + 1) ||
-        !OptBranch(coc, node.right, branch, target, depth + 1))
+    if (!OptBranch(coc, node.left, opposite, done, depth + 1,node.data) ||
+        !OptBranch(coc, node.right, branch, target, depth + 1,node.line_num))
       return false;
     coc.Append(done);
+    if (line)
+      coc.code[done].line_num=line;
     return true;
   }
   coc.Append(branch, value, target);
+  if (line && !coc.failed)
+    coc.code[coc.last].line_num=line;
   return !coc.failed;
 }
