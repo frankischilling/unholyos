@@ -1,0 +1,51 @@
+{
+  "name": "holyc-syntax",
+  "displayName": "HolyC Syntax",
+  "description": "HolyC syntax highlighting for TempleOS and UnholyOS source files.",
+  "version": "0.1.0",
+  "publisher": "frankischilling",
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "keywords": [
+    "holyc",
+    "templeos",
+    "unholyos"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/frankischilling/unholyos.git",
+    "directory": "tools/vscode-holyc"
+  },
+  "files": [
+    "language-configuration.json",
+    "syntaxes/holyc.tmLanguage.json"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "holyc",
+        "aliases": [
+          "HolyC",
+          "holyc"
+        ],
+        "extensions": [
+          ".hc",
+          ".hh",
+          ".holyc"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "holyc",
+        "scopeName": "source.holyc",
+        "path": "./syntaxes/holyc.tmLanguage.json"
+      }
+    ]
+  }
+}
