@@ -148,13 +148,18 @@ static CRawType OptAssignType(CICode op, CRawType left, CRawType right)
 void OptPass4(CCodeCtrl &coc)
 {
   auto *code=coc.code;
-  // OptPass4.HC discards unreachable jumps up to the next label. A
-  // sub-switch can put a fallthrough jump directly after a break.
+  // OptPass4.HC drops dead statements. Leave labels in the stream for
+  // switch tables, inline assembly and exception entries. The C++ emitter
+  // also tracks the stack depth at subroutine and catch boundaries.
   for (auto i=coc.first;i!=NO_IC;i=code[i].next) {
     auto &node=code[i];
     if (node.code!=IC_JMP && node.code!=IC_RET && node.code!=IC_RETURN_VAL)
       continue;
-    while (node.next!=NO_IC && code[node.next].code==IC_JMP) {
+    while (node.next!=NO_IC) {
+      const auto op=code[node.next].code;
+      if (op==IC_LABEL || op==IC_ASM || op==IC_SUB_ENTRY ||
+          op==IC_CATCH_ENTRY || op==IC_RET)
+        break;
       if (node.next==coc.last)
         coc.last=i;
       node.next=code[node.next].next;

@@ -487,6 +487,68 @@ void OptPass02(CIntermediateCode *code,uint32_t count)
   }
 }
 
+// IC_LABEL has no right operand. Use that slot for CCodeMisc.fwd until
+// all the branch destinations have been resolved, then release it.
+static uint32_t OptLabelFwd(CIntermediateCode *code,uint32_t label)
+{
+  auto dst=label;
+  while (code[dst].right!=NO_IC)
+    dst=code[dst].right;
+  while (label!=dst) {
+    const auto next=code[label].right;
+    code[label].right=dst;
+    label=next;
+  }
+  return dst;
+}
+
+void OptLabelLinks(CIntermediateCode *code,uint32_t first)
+{
+  // Labels are allocated before their statements. Walk execution order
+  // so a for-loop step or a nested switch can point backward in the array.
+  for (auto i=first;i!=NO_IC;i=code[i].next) {
+    if (code[i].code!=IC_LABEL || code[i].next==NO_IC)
+      continue;
+    auto dst=code[i].next;
+    const auto &next=code[dst];
+    if (next.code==IC_JMP && next.left==NO_IC)
+      dst=next.right;
+    else if (next.code!=IC_LABEL)
+      continue;
+    // Two labels can form a loop. Leave one as the actual jump target.
+    dst=OptLabelFwd(code,dst);
+    if (dst!=i)
+      code[i].right=dst;
+  }
+  for (auto i=first;i!=NO_IC;i=code[i].next) {
+    auto &node=code[i];
+    switch (node.code) {
+      case IC_JMP:
+        // A final break falls through to the switch exit. Resolve this
+        // before following a second jump at the exit (e.g. an outer else).
+        if (node.left==NO_IC) {
+          auto j=node.next;
+          while (j!=NO_IC && code[j].code==IC_LABEL && j!=node.right)
+            j=code[j].next;
+          if (j==node.right) {
+            node.code=IC_END_EXP;
+            node.right=NO_IC;
+            break;
+          }
+        }
+        [[fallthrough]];
+      case IC_BR_ZERO: case IC_BR_NOT_ZERO: case IC_SUB_CALL:
+        node.right=OptLabelFwd(code,node.right);
+        break;
+      default:
+        break;
+    }
+  }
+  for (auto i=first;i!=NO_IC;i=code[i].next)
+    if (code[i].code==IC_LABEL)
+      code[i].right=NO_IC;
+}
+
 void OptPass01(CIntermediateCode *code,uint32_t count)
 {
   // A chained comparison needs the preceding comparison's right operand

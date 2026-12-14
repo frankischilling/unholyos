@@ -994,6 +994,7 @@ void COCTracePass(const CCodeCtrl &coc,unsigned pass);
 void COCTraceCode(unsigned pass,const CICTraceSpan *spans,size_t count,
                   const uint8_t *image=nullptr);
 void OptPass01(CIntermediateCode *code,uint32_t count);
+void OptLabelLinks(CIntermediateCode *code,uint32_t first);
 void OptPass02(CIntermediateCode *code,uint32_t count);
 
 inline void OptPass012(CIntermediateCode *code,uint32_t count)
