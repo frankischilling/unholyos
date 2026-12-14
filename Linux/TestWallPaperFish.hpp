@@ -1,6 +1,10 @@
 #pragma once
 
-static void VerifyWallPaperFish(CCharacterGraphicsTest &test)
+struct CWallPaperFishTest {
+  uint64_t callback,counter,previous,critter;
+};
+
+static CWallPaperFishTest InstallWallPaperFish(CCharacterGraphicsTest &test)
 {
   auto &vm = test.vm;
   test.cmd("WinMax;AutoComplete(0);ms.show=FALSE;");
@@ -32,13 +36,20 @@ static void VerifyWallPaperFish(CCharacterGraphicsTest &test)
               ReadPhysical<2>(vm, images[i + 3]),
           "Wallpaper animation lost its repeated sprite frame");
   test.cmd("WinHorz(1,34);WinVert(6,48);");
+  return {hook[0],hook[1],old[0],critter};
+}
+
+static void VerifyWallPaperFish(CCharacterGraphicsTest &test)
+{
+  auto &vm=test.vm;
+  const auto [callback,counter,previous,critter]=InstallWallPaperFish(test);
   const auto first = ReadPhysical<5>(vm, critter);
-  const auto updates = ReadPhysical<1>(vm, hook[1])[0];
+  const auto updates = ReadPhysical<1>(vm, counter)[0];
   const auto start = Clock::now();
   test.snapshot("wallpaper-fish-first");
   std::this_thread::sleep_until(start + 2s);
   const auto last = ReadPhysical<5>(vm, critter);
-  const auto frames = ReadPhysical<1>(vm, hook[1])[0] - updates;
+  const auto frames = ReadPhysical<1>(vm, counter)[0] - updates;
   const auto seconds =
       std::chrono::duration<double>(Clock::now() - start).count();
   test.snapshot("wallpaper-fish-second");
@@ -56,7 +67,7 @@ static void VerifyWallPaperFish(CCharacterGraphicsTest &test)
                     after.begin() + from),
         "The exposed wallpaper pixels did not animate");
   test.cmd("gr.fp_wall_paper=old_wall_paper;");
-  test.wait([&](const auto &) { return ReadPhysical<1>(vm, hook[0]) == old; },
+  test.wait([&](const auto &) { return ReadPhysical<1>(vm, callback)[0] == previous; },
             "Could not restore the previous wallpaper");
   std::cout << "Original wallpaper advanced " << x / dx << " fish steps in "
             << frames << " window updates, " << frames / seconds

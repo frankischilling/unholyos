@@ -63,6 +63,46 @@ UnholyOS kernel entry and `vmware.log` for the virtual CPU monitor.
 Confirm the desktop separately. The guest's FPS display uses the last
 window refresh interval. Sampling it can miss stalls and repeated frames.
 
+## Measure window updates during a game
+
+On each live DVD, paste or type this helper at the HolyC prompt. It
+waits five seconds for startup, then measures the window update count
+over about twelve guest seconds. It writes the count and elapsed guest
+milliseconds to the VM's COM1 log after the measurement.
+
+```c
+U0 VMMark(U8 *z)
+{
+  U8 *s,*p;
+  Sleep(5000);
+  I64 a=winmgr.updates;
+  F64 t=tS;
+  Sleep(12000);
+  s=p=MStrPrint("Test %d %d\n",winmgr.updates-a,ToI64((tS-t)*1000));
+  OutU8(0x3FB,3);
+  while (*p) {
+    OutU8(0x3F8,*p++);
+    Sleep(1);
+  }
+  Free(s);
+}
+```
+
+Run this line for Talons. Keep the game open until the log records the
+sample. The unused argument warning is harmless.
+
+```c
+Spawn(&VMMark);PopUp("WinMax;Seed(12345);#include \"::/Demo/Games/Talons\";",Fs);
+```
+
+For the idle desktop, run only `Spawn(&VMMark);`. In `serial.log`, a line
+like `Test 357 11915` means 357 updates in 11.915 guest seconds, or
+29.96 updates per second. Check that the program is drawing throughout
+the interval. A dialog or an early return to the terminal invalidates
+a gameplay sample. Guest time can drift from wall time. A window
+update can repeat the previous picture. Use the [catalog](GameCatalog.md)
+for a separate measurement against a host clock.
+
 ## QEMU
 
 `make run-qemu` selects QEMU. An explicit `QEMU_ACCEL` on `make run`

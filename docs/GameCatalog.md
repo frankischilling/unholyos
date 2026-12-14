@@ -21,6 +21,14 @@ count. It enters the same program as the menu shortcut without testing
 the icon hitbox. Models gets a ball with the default dimensions.
 ToTheFront gets two human players and seed 12345.
 
+The two wallpaper demos need to stay loaded in Adam. A regular include
+prints a warning and returns. For WallPaperFish the driver checks that
+Adam installed the callback, exposes part of the desktop and verifies
+movement in both the fish coordinates and the captured pixels. For
+WallPaperCtrl it exposes the control, drags the sliders, checks their
+pixels and verifies that the control stays attached during the sample.
+These rows are marked `wallpaper` and `control`.
+
 ## Run the catalog
 
 Use Linux QEMU with access to `/dev/kvm`. The driver requires KVM and

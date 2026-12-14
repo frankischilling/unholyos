@@ -1,6 +1,10 @@
 #pragma once
 
-static void VerifyWallPaperCtrl(CCharacterGraphicsTest &test)
+struct CWallPaperCtrlTest {
+  uint64_t link,previous,control;
+};
+
+static CWallPaperCtrlTest InstallWallPaperCtrl(CCharacterGraphicsTest &test)
 {
   auto &vm=test.vm;
   test.cmd("WinMax;AutoComplete(0);Fs->win_inhibit|=WIF_SELF_MS_L;");
@@ -65,9 +69,15 @@ static void VerifyWallPaperCtrl(CCharacterGraphicsTest &test)
     }
     return hash==0x67D8A9C9090C8161ULL;
   },"Wallpaper slider pixels differ from TempleOS");
+  return {mouse[2],previous,control};
+}
+
+static void VerifyWallPaperCtrl(CCharacterGraphicsTest &test)
+{
+  const auto slider=InstallWallPaperCtrl(test);
   test.cmd(R"hc(Adam("SliderDel(sys_winmgr_task->last_ctrl);");)hc");
   test.wait([&](const auto &) {
-    return ReadPhysical<1>(vm,mouse[2])[0]==previous;
+    return ReadPhysical<1>(test.vm,slider.link)[0]==slider.previous;
   },"Wallpaper control remained linked after SliderDel");
   std::cout << "Original wallpaper sliders ignored a covered click, captured "
                "a drag, drew positions 29 and 24, and detached in Adam\n";
