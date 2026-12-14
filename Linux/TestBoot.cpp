@@ -1591,8 +1591,7 @@ int main(int argc, char **argv)
                               file_backed_redsea_probe || nested_redsea_probe || optical_image_probe || optimizer_probe || register_allocation_probe || address_fold_probe || backend_probe || divide_fault || uasm_probe || adam_math_probe || adam_mem_probe || adam_task_probe;
     std::span<const CTextProbe> text_probes;
     const bool doc_callbacks=mode.starts_with("--doc-callbacks");
-    const CTextProbe *task_probe=mode.starts_with("--task-output") ? &task_output_probe :
-                                 mode.starts_with("--task-wait") ? &task_wait_probe : nullptr;
+    const bool task_probe=mode.starts_with("--task-output") || mode.starts_with("--task-wait");
     if (math)
       text_probes = math_probes;
     else if (music_precision)
@@ -1690,7 +1689,8 @@ int main(int argc, char **argv)
       text_probes = mode.ends_with("-aot") ? std::span<const CTextProbe>(&doc_callbacks_aot_probe,1)
                                          : std::span<const CTextProbe>(doc_callbacks_probes);
     else if (task_probe)
-      text_probes=std::span(task_probe,1);
+      text_probes=mode.starts_with("--task-output") ? std::span<const CTextProbe>(task_output_probes)
+                                                   : std::span(&task_wait_probe,1);
     else if (cluster_entry_probe)
       text_probes = cluster_entry_probes;
     else if (disk_cache_probe)
@@ -1734,8 +1734,8 @@ int main(int argc, char **argv)
           VerifyHostModuleMedia(argv[3], std::string("Linux/Fixtures") + probe.source, probe.source + 1);
       }
       if (task_probe && !reference)
-        VerifyHostModuleMedia(argv[3], std::string("Linux/Fixtures")+task_probe->source,
-                              task_probe->source+1);
+        for (const auto &probe:text_probes)
+          VerifyHostModuleMedia(argv[3],std::string("Linux/Fixtures")+probe.source,probe.source+1);
       if (character && !reference)
         VerifyHostModuleMedia(argv[3],"Linux/Fixtures/CharPanObserver.HC",
                               "CharPanObserver.HC");

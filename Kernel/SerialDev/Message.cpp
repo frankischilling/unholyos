@@ -169,8 +169,10 @@ extern "C" int64_t GetCharCpp(int64_t *scan_code, uint8_t echo, uint8_t raw_curs
   do
     ch = GetKeyCpp(scan_code, false, raw_cursor);
   while (!ch);
-  if (echo)
-    PutKeyCpp(ch, 0);
+  if (echo) {
+    uint64_t arg=ch;
+    PrintCpp("$PT$%c$FG$",1,&arg);
+  }
   return ch;
 }
 

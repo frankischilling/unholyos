@@ -1357,8 +1357,12 @@ The AutoComplete timer uses this function, as in
 `Adam/AutoComplete/ACTask.HC`.
 
 `Kernel/SerialDev/Message.cpp` carries the reference `ScanChar`,
-`ScanKey`, `GetKey`, and `GetChar` paths. Echo and the raw cursor use
-the current text output in `Kernel/KeyDev.cpp`. Key name formatting
+`ScanKey`, `GetKey`, and `GetChar` paths. `ScanKey` and `GetKey` echo a
+key with its scan code through `PutKey`. `GetChar` skips zero characters,
+then prints the character between the DolDoc `$PT$` and `$FG$` commands.
+Keyboard devices with a `put_s` handler receive the whole string.
+`Linux/Fixtures/CharEchoProbe.HC` exercises both callbacks, the default
+echo setting and silent input in `make test-task-output`. Key name formatting
 and the system hotkey callbacks remain pending.
 
 ## PS/2 mouse
