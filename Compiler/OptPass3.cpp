@@ -49,20 +49,19 @@ static bool OptFrameAddress(const CIntermediateCode *code,uint32_t count,
   return true;
 }
 
-static bool OptFrameAccess(const CIntermediateCode &node,const CMemberLst &m,
-                           bool named=false)
+static bool OptFrameAccess(const CIntermediateCode &node,const CMemberLst &m)
 {
   if (node.code!=IC_DEREF || !m.member_class || node.dim ||
       node.type!=ClassRawType(*m.member_class))
     return false;
-  // A pointer retype can address the same register, as in GrUpdateTextBG.
-  return node.cls==m.member_class || (named && node.cls && node.cls->ptr_stars_cnt &&
-                                                    m.member_class->ptr_stars_cnt);
+  // OptPass789A advances ptr through both U8 * and U16 * views. The
+  // expression class sets the stride, but both accesses use the same slot.
+  return node.cls==m.member_class || (node.cls && node.cls->ptr_stars_cnt &&
+                                     m.member_class->ptr_stars_cnt);
 }
 
 static bool OptDirectFrameAccess(const CHashFun &fun,
-                                 const CIntermediateCode &node,int64_t offset,
-                                 const CMemberLst *named)
+                                 const CIntermediateCode &node,int64_t offset)
 {
   auto width=TypeSize(node.type);
   if (!width)
@@ -70,7 +69,7 @@ static bool OptDirectFrameAccess(const CHashFun &fun,
   for (auto *m=fun.cls.member_lst_and_root;m;m=m->next)
     if (offset==m->offset && m->size>=int64_t(width) &&
         !(m->flags&(MLF_STATIC|MLF_DOT_DOT_DOT)) && !m->dim.next &&
-        m->dim.total_cnt==1 && OptFrameAccess(node,*m,m==named))
+        m->dim.total_cnt==1 && OptFrameAccess(node,*m))
       return offset<0?offset>=fun.cls.size && offset<=-int64_t(width):
           offset>=16 && !(offset%8) && uint64_t(offset-16)/8<fun.arg_cnt;
   return false;
@@ -84,13 +83,16 @@ static bool OptBoundedFrameAccess(const CHashFun &fun,
   // taken. PushArg uses a non-runtime IC_PUSH for ordinary call arguments.
   const bool argument=node.code==IC_PUSH && !node.runtime &&
                       node.type==RT_I64 && offset==origin;
-  const auto width=argument?1U:TypeSize(node.type);
-  if ((!argument && node.code!=IC_DEREF) || node.dim || !width)
+  // BT and its modifying forms use the frame address as a memory base.
+  // Like a pointer argument it leaves the member's LEA outstanding.
+  const bool bit_base=IC_BT<=node.code && node.code<=IC_LBTC && offset==origin;
+  const auto width=argument?1U:bit_base?8U:TypeSize(node.type);
+  if ((!argument && !bit_base && node.code!=IC_DEREF) || node.dim || !width)
     return false;
   for (auto *m=fun.cls.member_lst_and_root;m;m=m->next)
     if (!(m->flags&(MLF_STATIC|MLF_DOT_DOT_DOT)) && m->size>=int64_t(width) &&
         origin==m->offset && offset>=origin &&
-        (argument || offset!=origin || width<uint64_t(m->size)) &&
+        (argument || bit_base || offset!=origin || width<uint64_t(m->size)) &&
         uint64_t(offset)-uint64_t(origin)<=m->size-width &&
         (m->offset<0 ? m->offset>=fun.cls.size && m->size<=-m->offset :
          m->offset>=16 && !(m->offset%8) && m->size==8 &&
@@ -131,7 +133,7 @@ static bool OptFrameExposed(const CIntermediateCode *code,uint32_t count,
       return true;
     if (frame_ref(node.left,offset,node.code==IC_DEREF ? TypeSize(node.type) : 1,&origin) &&
         (code[node.left].code!=IC_RBP ||
-         !OptDirectFrameAccess(fun,node,offset,exact_reg ? named : nullptr))) {
+         !OptDirectFrameAccess(fun,node,offset))) {
       int64_t derived;
       if (!exact_reg && OptFrameAddress(code,count,i,derived))
         continue; // Check the users of the derived address.
@@ -346,7 +348,7 @@ void OptPass3(CIntermediateCode *code,uint32_t count,CHashFun &fun,
     fun.used_reg_mask|=uint32_t{1}<<reg.reg;
     for (uint32_t i=0;i<count;i++) {
       int64_t offset;
-      if (OptFrameAccess(code[i],*reg.m,!reg.automatic) &&
+      if (OptFrameAccess(code[i],*reg.m) &&
           OptFrameRef(code,count,code[i].left,offset) && offset==reg.offset)
         code[i].local_reg=reg.reg;
     }

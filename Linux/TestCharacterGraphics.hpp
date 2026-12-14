@@ -206,6 +206,8 @@ constexpr CTextProbe help_idx_probes[]{
     {"help-idx", "/HelpIdxProbe.HC", "", "Help index checks ", "Help index editor ",
      "Help index checks 3FF\nHelp index editor 1\n", {}, true}};
 constexpr CTextProbe source_map_probes[]{
+    {"frame-view", "/FrameViewProbe.HC", "", "Frame views ",
+     "DONE", "Frame views 1F 7 DONE\n", {}, true},
     {"call-frame", "/CallFrameProbe.HC", "", "Call frame ",
      "DONE", "Call frame 777 111 DONE\n", {}, true},
     {"inline-map", "/InlineMapProbe.HC", "", "Inline lines ",

@@ -216,6 +216,50 @@ void CallArgumentProbe()
   Check(!p.plan.count,"explicit Push still exposes the frame");
 }
 
+void FrameViewProbe()
+{
+  for (int offset:{-8,16}) {
+    CProbe p;
+    CHashClass words=p.ptr;
+    auto &ptr=p.Member(p.ptr,offset);
+    auto d=p.Access(ptr),w=p.Access(ptr,&words);
+    p.Add(IC__PP,RT_I64,w,NO_IC,2);
+    auto after=p.Access(ptr);
+    p.Run();
+    Check(p.Promoted(ptr) && p.code[d].local_reg==ptr.reg &&
+          p.code[w].local_reg==ptr.reg && p.code[after].local_reg==ptr.reg,
+          "pointer views share the same register before and after an update");
+    Check(p.code[w].cls==&words && p.code[after].cls==&p.ptr,
+          "each pointer access keeps its own element type");
+  }
+  for (const auto op:{IC_BT,IC_BTS,IC_BTR,IC_BTC,IC_LBTS,IC_LBTR,IC_LBTC}) {
+    CProbe p;
+    auto &mask=p.Member(p.i64,-8);
+    auto &bit=p.Member(p.i64,16);
+    auto m=p.Access(mask),b=p.Access(bit);
+    p.Add(op,RT_U8,p.Address(mask),b);
+    auto after=p.Access(mask);
+    p.Run();
+    Check(!p.Promoted(mask) && !p.code[m].local_reg && !p.code[after].local_reg,
+          "bit instructions read and write the stack copy of the mask");
+    Check(p.plan.count==1 && p.Promoted(bit) && p.code[b].local_reg==bit.reg,
+          "the bit index stays eligible for a register");
+  }
+  for (bool narrow:{false,true}) {
+    CProbe p;
+    auto &base=p.Member(narrow?p.u8:p.i64,-16);
+    auto &other=p.Member(p.i64,-8);
+    auto addr=p.Address(base);
+    if (!narrow)
+      addr=p.Add(IC_ADD_CONST,RT_I64,addr,NO_IC,1);
+    auto bit=p.Add(IC_IMM_I64,RT_I64,NO_IC,NO_IC,7);
+    p.Add(IC_BTC,RT_U8,addr,bit);
+    p.Access(other);
+    p.Run();
+    Check(!p.plan.count,"a bit base must provide a complete aligned slot");
+  }
+}
+
 void FrameExposureProbe()
 {
   for (const auto &[offset,escape]:{std::pair{0,false},std::pair{4,false},
@@ -422,6 +466,7 @@ int main()
     AliasProbe();
     NarrowArgumentProbe();
     CallArgumentProbe();
+    FrameViewProbe();
     FrameExposureProbe();
     ContextProbe();
     ControlProbe();
