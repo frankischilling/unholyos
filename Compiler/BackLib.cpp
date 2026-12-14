@@ -116,13 +116,22 @@ static void ICModr2(CCodeBytes &code,const CModr &modr,int32_t disp)
 
 CCodeBytes ICBitMemory(CICode op,uint8_t base,uint8_t index,bool immediate,int64_t bit)
 {
-  if (op<IC_BT || op>IC_LBTC || base>=16 || (immediate && bit>=64))
+  if (base>=16)
+    return {};
+  return ICBitMemory(op,{base,16,0,0},index,immediate,bit,true);
+}
+
+CCodeBytes ICBitMemory(CICode op,const CDirectAddress &addr,uint8_t index,
+                       bool immediate,int64_t bit,bool branch)
+{
+  if (op<IC_BT || op>IC_LBTC || (immediate && bit>=64))
     return {};
   const bool locked=op>=IC_LBTS;
   const uint8_t kind=locked?op-IC_LBTS+1:op-IC_BT;
-  const bool test=immediate && op==IC_BT && bit<8;
+  const bool test=branch && immediate && op==IC_BT && bit<8;
   const auto reg=immediate?(test?0:4+kind):index;
-  const auto modr=ICModr1(base,16,0,0,reg,!immediate || bit>=32);
+  const auto modr=ICModr1(addr.base,addr.index,addr.shift,addr.disp,reg,
+                          !immediate || bit>=32);
   if (!modr.valid)
     return {};
   CCodeBytes code{};
@@ -136,7 +145,7 @@ CCodeBytes ICBitMemory(CICode op,uint8_t base,uint8_t index,bool immediate,int64
     ICU8(code,0x0F);
     ICU8(code,immediate?0xBA:0xA3+(kind<<3));
   }
-  ICModr2(code,modr,0);
+  ICModr2(code,modr,addr.disp);
   // ICBrBitOps tests signed literals below eight, including negatives.
   // The HolyC shift uses the low six bits, then ICU8 takes the low byte.
   if (immediate)

@@ -1022,6 +1022,8 @@ bool DirectAddress(const CIntermediateCode *code,const CIntermediateCode &node,
                     CDirectAddress &direct);
 const void *RipSymbol(const CIntermediateCode *code,uint32_t index,bool aot);
 CCodeBytes ICBitMemory(CICode op,uint8_t base,uint8_t index,bool immediate,int64_t bit);
+CCodeBytes ICBitMemory(CICode op,const CDirectAddress &addr,uint8_t index,
+                       bool immediate,int64_t bit,bool branch);
 CCodeBytes ICBitTestReg(CRawType type,uint8_t reg,unsigned bit);
 constexpr CRawType ICBitTestType(CRawType type,unsigned bit)
 {

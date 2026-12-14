@@ -810,7 +810,8 @@ bool ICDirectIncDec(const CIntermediateCode *code,const CIntermediateCode &node)
 void ICRegIncDec(CCodeOut &out,const CIntermediateCode &node,uint8_t reg,
                  bool read_old,bool read_new);
 void ICMinMax(CCodeOut &out,CICode op);
-void ICBitOps(CCodeOut &out, CICode op, bool immediate, int64_t bit, bool used);
+bool EmitBitOp(CCodeOut &out,const CIntermediateCode *code,
+               const CIntermediateCode &node,unsigned depth,unsigned slots,bool used);
 void ICModU64(CCodeOut &out);
 void ICSwap(CCodeOut &out,CICode op,uint8_t left,uint8_t right);
 void ICPort(CCodeOut &out,CICode op,bool immediate,uint8_t port);
