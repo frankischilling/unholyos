@@ -63,6 +63,7 @@ $(ORIGINAL_STARTUP_MAP) $(ORIGINAL_STARTUP_HDD_MAP):
 # Keep the two supplemental layouts out of the shell's single -c argument.
 # These paths are already separate make words and need no shell quoting.
 ORIGINAL_IMAGES := $(ORIGINAL_STARTUP_ISO) $(ORIGINAL_STARTUP_HDD) $(ORIGINAL_INSTALL_ISO) $(ACCOUNT_DEFERRED_HDD)
+$(ORIGINAL_IMAGES): Linux/MakeDistro.mk
 $(ORIGINAL_IMAGES): private export ORIGINAL_SUPPLEMENTAL := $(SUPPLEMENTAL_ARGS)
 $(ORIGINAL_IMAGES): private SUPPLEMENTAL_ARGS := $$ORIGINAL_SUPPLEMENTAL
 
@@ -129,6 +130,7 @@ original-install-iso: $(ORIGINAL_INSTALL_ISO)
 
 test-original-install-wizard: $(ORIGINAL_INSTALL_ISO) $(BOOT_TEST) $(SUPPLEMENTAL_TOOL)
 	$(BOOT_TEST) --original-install-wizard "$(QEMU)" $< $(BUILD)/original-install-wizard
+	$(SUPPLEMENTAL_TOOL) verify-install $< "$$(cat $(BUILD)/original-install-wizard/installed-disk.txt)"
 	$(SUPPLEMENTAL_TOOL) verify-fat "$$(cat $(BUILD)/original-install-wizard/installed-disk.txt)" 0 $(SUPPLEMENTAL_ARGS)
 	$(SUPPLEMENTAL_TOOL) verify-fat "$$(cat $(BUILD)/original-install-wizard/installed-disk.txt)" 1 $(SUPPLEMENTAL_ARGS)
 

@@ -62,7 +62,8 @@ identical measurement code.
 
 ```sh
 make -j6 BUILD=/tmp/depth-span-gcc \
-  /tmp/depth-span-gcc/unholyos.iso /tmp/depth-span-gcc/Linux/TestBoot
+  /tmp/depth-span-gcc/unholyos.iso /tmp/depth-span-gcc/unholyos-probes.iso \
+  /tmp/depth-span-gcc/Linux/TestBoot
 make -j6 CXX=clang++-20 BUILD=/tmp/depth-span-clang \
   /tmp/depth-span-clang/unholyos.iso /tmp/depth-span-clang/Linux/TestBoot
 
@@ -73,7 +74,7 @@ SPRITE3D_PROFILE=1 taskset -c 8 /tmp/depth-span-gcc/Linux/TestBoot \
   --sprite-plot-3d qemu-system-x86_64 /tmp/depth-span-gcc/unholyos.iso \
   /tmp/depth-span-gcc/sprite
 /tmp/depth-span-gcc/Linux/TestBoot --horizontal-lines \
-  qemu-system-x86_64 /tmp/depth-span-gcc/unholyos.iso \
+  qemu-system-x86_64 /tmp/depth-span-gcc/unholyos-probes.iso \
   /tmp/depth-span-gcc/lines
 ```
 

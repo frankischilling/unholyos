@@ -25,17 +25,17 @@ GCC 13.3.0, Clang 20.1.2, QEMU 8.2.2, `pc`, `qemu64`, one vCPU,
 
 ```sh
 taskset -c 14 make -j1 BUILD=/tmp/w3-1936-base-gcc CXX="ccache g++" \
-  HOSTCXX="ccache g++" /tmp/w3-1936-base-gcc/unholyos.iso \
+  HOSTCXX="ccache g++" /tmp/w3-1936-base-gcc/unholyos-probes.iso \
   /tmp/w3-1936-base-gcc/Linux/TestBoot
 taskset -c 14 make -j1 BUILD=/tmp/w3-1936-candidate-clang CXX="ccache clang++-20" \
-  HOSTCXX="ccache clang++-20" /tmp/w3-1936-candidate-clang/unholyos.iso \
+  HOSTCXX="ccache clang++-20" /tmp/w3-1936-candidate-clang/unholyos-probes.iso \
   /tmp/w3-1936-candidate-clang/Linux/TestBoot
 THIN_PLOT_BENCH=1 THIN_LINE3_BENCH=1 taskset -c 14 /tmp/w3-1936-base-gcc/Linux/TestBoot --horizontal-lines \
   qemu-system-x86_64 /tmp/w3-1936-baseline-gcc.iso /tmp/w3-1936-baseline-gcc-b
 THIN_PLOT_BENCH=1 taskset -c 14 /tmp/w3-1936-base-gcc/Linux/TestBoot --horizontal-lines \
-  qemu-system-x86_64 /tmp/w3-1936-base-gcc/unholyos.iso /tmp/w3-1936-candidate-gcc
+  qemu-system-x86_64 /tmp/w3-1936-base-gcc/unholyos-probes.iso /tmp/w3-1936-candidate-gcc
 THIN_PLOT_BENCH=1 taskset -c 14 /tmp/w3-1936-candidate-clang/Linux/TestBoot --horizontal-lines \
-  qemu-system-x86_64 /tmp/w3-1936-candidate-clang/unholyos.iso /tmp/w3-1936-candidate-clang-capture
+  qemu-system-x86_64 /tmp/w3-1936-candidate-clang/unholyos-probes.iso /tmp/w3-1936-candidate-clang-capture
 THIN_PLOT_BENCH=1 taskset -c 14 /tmp/w3-1936-base-gcc/Linux/TestBoot --horizontal-lines-reference \
   qemu-system-x86_64 /tmp/unholy-worker3-801-stock.iso /tmp/w3-1936-stock
 taskset -c 14 make -j1 BUILD=/tmp/w3-1936-base-gcc CXX="ccache g++" \

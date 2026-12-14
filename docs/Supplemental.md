@@ -53,14 +53,25 @@ make -j4 test-supplemental-binrep
 
 The media check reads all 346 supplemental files in each layout from the
 generated RedSea DVD and FAT32 boot image, expands the archives, and compares
-the bytes against the checked-in files. The boot test reads examples from each
+the bytes against the checked-in files. It also checks every file shared by
+the two images and compares the hard disk kernel and map with their build
+outputs. The boot test reads examples from each
 disc in both layouts, including the large uncompressed
 `Sup1Blog/NumBible.TXT` file.
 The post-install test checks that bundled accounts skip disc swaps and
 accounts without the supplemental trees retain the original prompts.
 The installation test copies the DVD tree to a disposable FAT32 disk in
-QEMU using the installer\'s `CopyTree` operation, then verifies every
-supplemental payload on the installed disk.
+QEMU using the installer's `CopyTree` operation. It compares every copied
+file with the DVD, then checks the supplemental payloads against the source.
+
+Terry A. Davis's `Misc/DoDistro.HC` selects the directories to ship.
+The UnholyOS distribution DVD and hard disk leave out `Linux/Fixtures`.
+The installer copies the whole disc, and some test filenames exceed the
+25 characters accepted by `Kernel/BlkDev/FileSysFAT.cpp` in `FAT32NameValid`.
+Tests that read these files use `build/unholyos-probes.iso` with the same
+kernel. Run `make test-distro-probes` to compare its contents with the
+distribution DVD and the original test inputs.
+
 The raw-file test executes the original `Sup1Utils/FileRaw.HC` and checks raw
 archive reads, writes, exact-name lookup, file sizes, attributes and termination
 on RedSea and FAT32. The same probe can be transferred to the pinned stock

@@ -12,7 +12,7 @@ conversion is unchanged from the baseline.
 Run `make test-screen-compose` or invoke the built driver directly:
 
 ```sh
-build/gcc/Linux/TestBoot --screen-compose qemu-system-x86_64 build/gcc/unholyos.iso build/gcc/screen-compose
+build/gcc/Linux/TestBoot --screen-compose qemu-system-x86_64 build/gcc/unholyos-probes.iso build/gcc/screen-compose
 build/gcc/Linux/TestBoot --screen-compose-reference qemu-system-x86_64 /path/to/TOS_Distro.ISO build/stock-screen-compose
 ```
 

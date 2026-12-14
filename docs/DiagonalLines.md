@@ -40,13 +40,13 @@ loops, with additional untimed XOR and window assertions.
 Build and run from the repository root:
 
 ```sh
-make -j6 BUILD=build/gcc build/gcc/unholyos.iso build/gcc/Linux/TestBoot
+make -j6 BUILD=build/gcc build/gcc/unholyos-probes.iso build/gcc/Linux/TestBoot
 make -j6 BUILD=build/clang CXX=clang++-20 HOSTCXX=clang++-20 \
-  build/clang/unholyos.iso build/clang/Linux/TestBoot
+  build/clang/unholyos-probes.iso build/clang/Linux/TestBoot
 taskset -c 14 build/gcc/Linux/TestBoot --lines-demo qemu-system-x86_64 \
-  build/gcc/unholyos.iso build/gcc-lines
+  build/gcc/unholyos-probes.iso build/gcc-lines
 taskset -c 14 build/clang/Linux/TestBoot --lines-demo qemu-system-x86_64 \
-  build/clang/unholyos.iso build/clang-lines
+  build/clang/unholyos-probes.iso build/clang-lines
 taskset -c 14 build/gcc/Linux/TestBoot --lines-demo-reference qemu-system-x86_64 \
   "$TEMPLEOS_REFERENCE_ISO" build/reference-lines
 ```

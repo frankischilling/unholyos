@@ -15,10 +15,12 @@ static bool SupplementalRoot(std::string_view name)
          name.starts_with("Sup3");
 }
 
-static bool SupplementalPath(std::string_view parent,std::string_view name,
-                             bool installed)
+enum class CTree { SupplementalDisc, InstalledSupplementals, Distribution };
+
+static bool IncludePath(std::string_view parent,std::string_view name,CTree tree)
 {
-  if (!installed) return !parent.empty() || SupplementalRoot(name);
+  if (tree==CTree::Distribution) return true;
+  if (tree==CTree::SupplementalDisc) return !parent.empty() || SupplementalRoot(name);
   if (parent.empty()) return name=="Home";
   if (parent=="Home/") return name=="Sup1" || name=="Sup2" || name=="Sup3" ||
                               name=="Supplemental";
@@ -43,7 +45,7 @@ static void AddFile(CFiles &files,const std::string &path,
                     std::span<const uint8_t> data)
 {
   Require(files.emplace(path,Bytes(data.begin(),data.end())).second,
-          "Duplicate supplemental path: "+path);
+          "Duplicate path: "+path);
 }
 
 static bool ValidName(std::string_view name)
@@ -58,7 +60,7 @@ static bool ValidName(std::string_view name)
 // RedSea directory entries are 64 bytes (CDirEntry.start in KernelA.HH).
 static void RedSeaFiles(const Bytes &image,uint64_t clus,
                         const std::string &parent,CFiles &files,
-                        std::set<uint64_t> &dirs,bool installed)
+                        std::set<uint64_t> &dirs,CTree tree)
 {
   Require(clus<image.size()/512 && dirs.insert(clus).second,
           "Invalid or repeated RedSea directory");
@@ -72,14 +74,14 @@ static void RedSeaFiles(const Bytes &image,uint64_t clus,
     Require(end!=name+38,"Unterminated RedSea name");
     if (name==end) break;
     const std::string part(name,end);
-    if (!SupplementalPath(parent,part,installed)) continue;
-    Require(ValidName(part),"Invalid supplemental name: "+part);
+    if (!IncludePath(parent,part,tree)) continue;
+    Require(ValidName(part),"Invalid media name: "+part);
     const auto path=parent+part;
     const auto attr=ReadLE(dir,pos,2), block=ReadLE(dir,pos+40,8);
     const auto length=ReadLE(dir,pos+48,8);
     Require(block<=image.size()/512,"Invalid RedSea cluster");
     if (attr&0x10)
-      RedSeaFiles(image,block,path+"/",files,dirs,installed);
+      RedSeaFiles(image,block,path+"/",files,dirs,tree);
     else {
       Require((attr&0x400)!=0 ? path.ends_with(".Z") : !path.ends_with(".Z"),
               "RedSea compression flag differs from filename: "+path);
@@ -88,7 +90,7 @@ static void RedSeaFiles(const Bytes &image,uint64_t clus,
   }
 }
 
-static CFiles ReadRedSea(const Bytes &image,bool installed)
+static CFiles ReadRedSea(const Bytes &image,CTree tree)
 {
   constexpr size_t boot=22*2048;
   Require(image.size()>=boot+512 && image[boot+3]==0x88 &&
@@ -96,7 +98,7 @@ static CFiles ReadRedSea(const Bytes &image,bool installed)
           ReadLE(image,boot+510,2)==0xAA55,"Not a RedSea DVD");
   CFiles files;
   std::set<uint64_t> dirs;
-  RedSeaFiles(image,ReadLE(image,boot+24,8),"",files,dirs,installed);
+  RedSeaFiles(image,ReadLE(image,boot+24,8),"",files,dirs,tree);
   return files;
 }
 
@@ -105,6 +107,7 @@ static CFiles ReadRedSea(const Bytes &image,bool installed)
 class CFatMedia
 {
   const Bytes &image;
+  const CTree tree;
   uint64_t fat, data, cluster_bytes, root, clusters;
   std::set<uint64_t> dirs;
 
@@ -174,9 +177,9 @@ class CFatMedia
       }
       long_parts.clear();
       if ((attr&8) || name=="." || name==".." ||
-          !SupplementalPath(parent,name,true))
+          !IncludePath(parent,name,tree))
         continue;
-      Require(ValidName(name),"Invalid supplemental name: "+name);
+      Require(ValidName(name),"Invalid media name: "+name);
       const auto path=parent+name;
       const auto block=ReadLE(entry,20,2)<<16 | ReadLE(entry,26,2);
       if (attr&16)
@@ -191,7 +194,8 @@ class CFatMedia
   }
 
 public:
-  CFatMedia(const Bytes &bytes,unsigned partition):image(bytes)
+  CFatMedia(const Bytes &bytes,unsigned partition,CTree selection):
+    image(bytes),tree(selection)
   {
     Require(partition<4 && image.size()>=512 &&
             ReadLE(image,510,2)==0xAA55,"Invalid MBR");
@@ -227,7 +231,7 @@ static Bytes Expand(const std::string &name,const Bytes &packed)
   Require(ArcReadHeader(packed.data(),packed.size(),header) &&
           header.compressed_size==packed.size() &&
           header.expanded_size<=64*1024*1024,
-          "Invalid supplemental archive: "+name);
+          "Invalid archive: "+name);
   Bytes expanded(header.expanded_size);
   CArcDecodeCtrl ctrl{};
   Require(ArcExpandBuf(packed.data(),packed.size(),expanded.data(),
@@ -277,27 +281,122 @@ static void Verify(const CFiles &files,int argc,char **argv)
   std::cout<<"Verified "<<files.size()<<" supplemental files\n";
 }
 
+static const Bytes &FindFile(const CFiles &files,const std::string &name)
+{
+  const auto it=files.find(name);
+  Require(it!=files.end(),"Missing file: "+name);
+  return it->second;
+}
+
+static void VerifyDistribution(const CFiles &dvd)
+{
+  Require(!dvd.empty(),"Empty distribution DVD");
+  for (const auto &[name,data]:dvd)
+    Require(!name.starts_with("Linux/"),"Host file on distribution DVD: "+name);
+}
+
+static void VerifyProbes(CFiles dvd,const CFiles &probes,int argc,char **argv)
+{
+  VerifyDistribution(dvd);
+  for (int i=0;i<argc;i++)
+    AddFile(dvd,argv[i],FileRead(argv[i]));
+  for (const auto &[name,data]:dvd)
+    Require(FindFile(probes,name)==data,"Probe DVD differs: "+name);
+  Require(dvd.size()==probes.size(),"Unexpected files on probe DVD");
+  std::cout<<"Verified distribution DVD and "<<argc<<" test files\n";
+}
+
+static void VerifyBootDisk(const CFiles &dvd,const CFiles &disk,
+                           const fs::path &kernel,const fs::path &map)
+{
+  VerifyDistribution(dvd);
+  for (const auto &[name,data]:dvd) {
+    if (name=="0000Boot/0000Kernel.BIN.C") continue;
+    const auto &file=FindFile(disk,name);
+    if (name=="Kernel/Kernel.MAP.Z")
+      Require(Expand(name,file)==FileRead(map),"Wrong hard disk kernel map");
+    else
+      Require(file==data,"Hard disk bytes differ: "+name);
+  }
+  Require(FindFile(disk,"Kernel.BIN.C")==FileRead(kernel),"Wrong hard disk kernel");
+  Require(!FindFile(disk,"0000Boot/BootMHD2.BIN.C").empty(),"Empty master boot menu");
+  Require(FindFile(disk,"0000Boot/OldMBR.BIN.C").size()==512,"Invalid saved MBR");
+  Require(disk.size()==dvd.size()+2,"Unexpected files on hard disk");
+  std::cout<<"Verified "<<disk.size()<<" distribution hard disk files\n";
+}
+
+static void VerifyCopy(const CFiles &dvd,const CFiles &files,bool wizard)
+{
+  size_t rebuilt=0;
+  for (const auto &[name,data]:dvd) {
+    const auto &copy=FindFile(files,name);
+    // Adam/Opt/Boot/BootHDIns.HC MakeAll replaces these three DVD files.
+    if (wizard && (name=="Compiler/Compiler.BIN.Z" ||
+                   name=="Compiler/Compiler.MAP.Z" || name=="Kernel/Kernel.MAP.Z")) {
+      Require(copy!=data,"Installer did not rebuild "+name);
+      const auto output=Expand(name,copy);
+      Require(!output.empty(),"Empty build output: "+name);
+      if (name=="Compiler/Compiler.BIN.Z")
+        Require(HasBytes(output,4,"TOSB"),"Invalid compiler module");
+      rebuilt++;
+    } else
+      Require(copy==data,"Installed bytes differ: "+name);
+  }
+  if (wizard) {
+    Require(rebuilt==3,"Installer DVD lacks compiler or map files");
+    // Misc/OSInstall.HC InstallDrv also populates a new Home directory.
+    Require(FindFile(files,"Home/DoDistro.HC.Z")==FindFile(dvd,"Misc/DoDistro.HC.Z"),
+            "Home/DoDistro.HC.Z differs from DVD");
+    Require(FindFile(files,"Home/MakeHome.HC.Z")==FindFile(dvd,"MakeHome.HC.Z"),
+            "Home/MakeHome.HC.Z differs from DVD");
+    Require(!FindFile(files,"Kernel.BIN.C").empty(),"Missing boot kernel");
+  }
+  std::cout<<"Verified "<<dvd.size()-rebuilt<<" copied and "<<rebuilt<<" rebuilt files\n";
+}
+
 int main(int argc,char **argv)
 {
   try {
     Require(argc>=4,"Usage: SupplementalMedia extract ISO destination\n"
                      "       SupplementalMedia verify-iso ISO --file-at path source ...\n"
-                     "       SupplementalMedia verify-fat disk partition --file-at path source ...");
+                     "       SupplementalMedia verify-fat disk partition --file-at path source ...\n"
+                     "       SupplementalMedia verify-probes ISO probe-ISO fixture ...\n"
+                     "       SupplementalMedia verify-hd ISO disk kernel map\n"
+                     "       SupplementalMedia verify-copy ISO disk\n"
+                     "       SupplementalMedia verify-install ISO disk");
     const std::string_view mode=argv[1];
     const auto image=FileRead(argv[2]);
     if (mode=="extract" && argc==4)
-      Extract(ReadRedSea(image,false),argv[3]);
+      Extract(ReadRedSea(image,CTree::SupplementalDisc),argv[3]);
     else if (mode=="verify-iso")
-      Verify(ReadRedSea(image,true),argc-3,argv+3);
+      Verify(ReadRedSea(image,CTree::InstalledSupplementals),argc-3,argv+3);
     else if (mode=="verify-fat" && argc>=5) {
       const std::string_view partition=argv[3];
       Require(partition.size()==1 && partition[0]>='0' && partition[0]<='3',
               "Invalid partition index");
-      Verify(CFatMedia(image,partition[0]-'0').Files(),argc-4,argv+4);
+      CFatMedia volume(image,partition[0]-'0',CTree::InstalledSupplementals);
+      Verify(volume.Files(),argc-4,argv+4);
+    } else if (mode=="verify-probes" && argc>=5)
+      VerifyProbes(ReadRedSea(image,CTree::Distribution),
+                   ReadRedSea(FileRead(argv[3]),CTree::Distribution),argc-4,argv+4);
+    else if (mode=="verify-hd" && argc==6)
+      VerifyBootDisk(ReadRedSea(image,CTree::Distribution),
+                     CFatMedia(FileRead(argv[3]),0,CTree::Distribution).Files(),
+                     argv[4],argv[5]);
+    else if ((mode=="verify-copy" || mode=="verify-install") && argc==4) {
+      const auto dvd=ReadRedSea(image,CTree::Distribution);
+      VerifyDistribution(dvd);
+      const auto disk=FileRead(argv[3]);
+      const bool wizard=mode=="verify-install";
+      for (unsigned i=0;i<(wizard?2U:1U);i++) {
+        std::cout<<char('C'+i)<<": "<<std::flush;
+        VerifyCopy(dvd,CFatMedia(disk,i,CTree::Distribution).Files(),wizard);
+      }
     } else
       throw std::runtime_error("Invalid SupplementalMedia operation");
   } catch (const std::exception &error) {
     std::cerr<<error.what()<<'\n';
     return 1;
   }
+  return 0;
 }

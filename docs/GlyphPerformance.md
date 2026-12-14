@@ -32,9 +32,9 @@ cmp build/ink-stock/ink.bin build/ink-native/ink.bin
 
 Baseline: 170675716f95bce5c39e3d10d05c5a48156c4ec9. GCC 13.3.0, Clang 20.1.2, QEMU 8.2.2, PC machine, qemu64, one vCPU, 512 MiB RAM, real-time RTC, host CPU 14. Stock ISO SHA-256: 3c68ca395d0b64f779f1ffa330e2685798b17862e3c36ae4e349537fd676b40b.
 
-    taskset -c 14 make -j2 BUILD=/tmp/glyph-gcc /tmp/glyph-gcc/unholyos.iso /tmp/glyph-gcc/Linux/TestBoot
-    taskset -c 14 make -j2 BUILD=/tmp/glyph-clang CXX=clang++-20 HOSTCXX=clang++-20 /tmp/glyph-clang/unholyos.iso /tmp/glyph-clang/Linux/TestBoot
-    GLYPH_BENCH=1 taskset -c 14 /tmp/glyph-gcc/Linux/TestBoot --screen-compose qemu-system-x86_64 /tmp/glyph-gcc/unholyos.iso /tmp/glyph-capture
+    taskset -c 14 make -j2 BUILD=/tmp/glyph-gcc /tmp/glyph-gcc/unholyos-probes.iso /tmp/glyph-gcc/Linux/TestBoot
+    taskset -c 14 make -j2 BUILD=/tmp/glyph-clang CXX=clang++-20 HOSTCXX=clang++-20 /tmp/glyph-clang/unholyos-probes.iso /tmp/glyph-clang/Linux/TestBoot
+    GLYPH_BENCH=1 taskset -c 14 /tmp/glyph-gcc/Linux/TestBoot --screen-compose qemu-system-x86_64 /tmp/glyph-gcc/unholyos-probes.iso /tmp/glyph-capture
     GLYPH_BENCH=1 taskset -c 14 /tmp/glyph-gcc/Linux/TestBoot --screen-compose-reference qemu-system-x86_64 /path/to/TempleOS.iso /tmp/glyph-stock
 
 The same uploaded fixture explicitly selects the native export on UnholyOS and the original function on stock. The driver checks that selection, raster hashes and counts. It runs a warm-up and five timed samples of 32,768 calls per mode with mixed EQU, MONO and XOR, then checks the entire padded raster against the warm-up. Separate checks exercise modified public font, mask and ink tables, zero-ink XOR and top clipping. An initial benchmark of the ordinary public call was discarded because it did not establish that the native path was running.
