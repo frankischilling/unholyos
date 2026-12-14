@@ -1000,11 +1000,14 @@ void OptPass3(CIntermediateCode *code, uint32_t count, CHashFun &fun,
 bool OptAddress(const CIntermediateCode *code,uint32_t root,COptAddress &addr,
                 int64_t *frame_base=nullptr);
 void OptPass4(CCodeCtrl &coc);
+void OptPass4(CIntermediateCode *code,uint32_t count);
 void OptPass5(CIntermediateCode *code,uint32_t count);
 void OptPass6(CIntermediateCode *code,uint32_t count,CHashFun *fun,
               bool no_reg_var = false);
 bool OptContextTransfer(const CIntermediateCode &node);
 bool OptPass789A(CIntermediateCode *code,uint32_t count);
+bool COCMiscLayout(CIntermediateCode *code,uint32_t count,size_t &end,bool reserve_wide);
+bool COCMiscEmit(const CIntermediateCode *code,uint32_t count,uint8_t *buf,CAOT *aot);
 extern "C" CHashClass *OptClassFwd(CHashClass *type);
 bool DirectAddress(const CIntermediateCode *code,const CIntermediateCode &node,
                     CDirectAddress &direct);

@@ -732,8 +732,6 @@ private:
 
 bool EmitFunction(CCodeOut &out,CCodeCtrl &coc,uint32_t root,
                   CRawType type,const CHashFun *fun,int frame_init);
-bool COCMiscLayout(CCodeCtrl &coc,size_t &end,bool reserve_wide);
-bool COCMiscEmit(const CCodeCtrl &coc,uint8_t *buf,CAOT *aot);
 
 uint8_t CmpCondition(CICode op,bool uns);
 struct CBranchMemory

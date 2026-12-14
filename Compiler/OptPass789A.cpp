@@ -28,6 +28,8 @@ bool OptPass789A(CIntermediateCode *code,uint32_t count)
         near_size=5;
         break;
       case IC_SWITCH:
+        if (!node.data)
+          continue;
         label_index=reinterpret_cast<const CSwitchTable *>(node.data)->dft;
         near_size=6;
         break;
@@ -91,12 +93,10 @@ static uint32_t SwitchFlags(const CSwitchTable &sw,const CIntermediateCode *code
   return 0;
 }
 
-bool COCMiscLayout(CCodeCtrl &coc,size_t &end,bool reserve_wide)
+bool COCMiscLayout(CIntermediateCode *code,uint32_t count,size_t &end,bool reserve_wide)
 {
-  if (!coc.has_misc_data)
-    return true;
-  for (uint32_t i=0;i<coc.Count();i++) {
-    auto &node=coc.code[i];
+  for (uint32_t i=0;i<count;i++) {
+    auto &node=code[i];
     size_t bytes;
     if (node.code==IC_STR_CONST) {
       node.right=end;
@@ -105,7 +105,7 @@ bool COCMiscLayout(CCodeCtrl &coc,size_t &end,bool reserve_wide)
       auto &sw=*reinterpret_cast<CSwitchTable *>(node.data);
       sw.addr=end;
       // A second JIT layout can change padding inside aligned assembly.
-      sw.flags=reserve_wide ? 0 : SwitchFlags(sw,coc.code);
+      sw.flags=reserve_wide ? 0 : SwitchFlags(sw,code);
       bytes=sw.range*sw.Width();
     } else
       continue;
@@ -116,25 +116,23 @@ bool COCMiscLayout(CCodeCtrl &coc,size_t &end,bool reserve_wide)
   return true;
 }
 
-bool COCMiscEmit(const CCodeCtrl &coc,uint8_t *buf,CAOT *aot)
+bool COCMiscEmit(const CIntermediateCode *code,uint32_t count,uint8_t *buf,CAOT *aot)
 {
-  if (!coc.has_misc_data)
-    return true;
-  for (uint32_t i=0;i<coc.Count();i++) {
-    const auto &node=coc.code[i];
+  for (uint32_t i=0;i<count;i++) {
+    const auto &node=code[i];
     if (node.code==IC_STR_CONST)
       MemCpy(buf+node.right,reinterpret_cast<const void *>(node.data),node.left);
     else if (node.code==IC_SWITCH || node.code==IC_NOBOUND_SWITCH) {
       const auto &sw=*reinterpret_cast<const CSwitchTable *>(node.data);
       auto *ptr=buf+sw.addr;
       const auto width=sw.Width();
-      const auto base=sw.flags ? 0-coc.code[sw.begin].data :
+      const auto base=sw.flags ? 0-code[sw.begin].data :
                                (aot?aot->size:reinterpret_cast<uintptr_t>(buf));
       for (uint32_t j=0;j<sw.range;j++) {
         if (aot && !sw.flags &&
             !AOTRelAdd(*aot,aot->size+(ptr-buf),nullptr,nullptr,IET_ABS_ADDR))
           return false;
-        auto value=base+coc.code[sw.Targets()[j]].data;
+        auto value=base+code[sw.Targets()[j]].data;
         for (unsigned k=0;k<width;k++)
           *ptr++=value>>(8*k);
       }

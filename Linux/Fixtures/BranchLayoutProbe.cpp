@@ -1,8 +1,21 @@
 #include "../../Compiler/CompilerA.hpp"
 
 #include <iostream>
+#include <cstring>
 #include <stdexcept>
 #include <vector>
+
+static std::vector<size_t> absolute_sites;
+static bool refuse_site;
+
+bool AOTRelAdd(CAOT &,size_t rip,const void *symbol,const char *name,
+               uint8_t type,int32_t addend)
+{
+  if (symbol || name || type!=IET_ABS_ADDR || addend || refuse_site)
+    return false;
+  absolute_sites.push_back(rip);
+  return true;
+}
 
 namespace {
 unsigned checks;
@@ -147,9 +160,69 @@ void InvalidProbe()
     for (auto op:{IC_SUB_CALL,IC_CALL,IC_CALL_INDIRECT,IC_SWITCH,
                  IC_NOBOUND_SWITCH,IC_RET,IC_END_EXP})
       p.Add(op,0,label,127);
-    Check(!p.Run(),"unsupported instructions never shorten");
+    Check(!p.Run(),"unsupported instructions and missing switch tables never shorten");
     for (const auto &node:p.code)
       Check(!node.short_branch,"unsupported flag unchanged");
+  }
+}
+
+void SwitchProbe()
+{
+  struct Table {
+    CSwitchTable sw;
+    uint32_t targets[2];
+  };
+  static_assert(offsetof(Table,targets)==sizeof(CSwitchTable));
+  struct Range {
+    int lo,hi;
+    uint32_t flags;
+  };
+  constexpr Range ranges[]{
+    {-128,127,CMF_I8_JMP_TABLE}, {0,128,CMF_U8_JMP_TABLE},
+    {0,255,CMF_U8_JMP_TABLE}, {0,256,CMF_I16_JMP_TABLE},
+    {-129,128,CMF_I16_JMP_TABLE}, {-32768,32767,CMF_I16_JMP_TABLE},
+    {0,32768,CMF_U16_JMP_TABLE}, {0,65535,CMF_U16_JMP_TABLE},
+    {-32769,0,0}, {0,65536,0}
+  };
+  for (const auto &r:ranges) {
+    CProbe p;
+    constexpr int base=65536;
+    auto begin=p.Add(IC_LABEL,base);
+    auto a=p.Add(IC_LABEL,base+r.lo),b=p.Add(IC_LABEL,base+r.hi);
+    Table t{{0,2,b,begin},{a,b}};
+    auto branch=p.Add(IC_SWITCH,reinterpret_cast<uintptr_t>(&t.sw),NO_IC,base);
+    Check(p.Run()==(r.hi<=127) && p.code[branch].short_branch==(r.hi<=127),
+          "switch default uses the JAE displacement");
+    constexpr size_t start=3;
+    size_t end=start;
+    auto *code=p.code.data();
+    const auto count=p.code.size();
+    Check(COCMiscLayout(code,count,end,true) && end==start+8 && !t.sw.flags,
+          "wide table reservation before JIT relayout");
+    end=start;
+    Check(COCMiscLayout(code,count,end,false) && t.sw.addr==start &&
+          t.sw.flags==r.flags && end==start+2*t.sw.Width(),"switch table width");
+    CAOT aot;
+    aot.size=128;
+    uint8_t buf[12]{};
+    absolute_sites.clear();
+    Check(COCMiscEmit(code,count,buf,&aot),"emit switch table");
+    auto width=t.sw.Width();
+    for (unsigned j=0;j<2;j++) {
+      uint32_t want=(j?r.hi:r.lo)+(r.flags?0:base+aot.size);
+      Check(!std::memcmp(buf+start+j*width,&want,width),"switch entry value");
+    }
+    if (r.flags)
+      Check(absolute_sites.empty(),"relative table has no entry relocations");
+    else {
+      Check(absolute_sites==std::vector<size_t>{start+aot.size,start+aot.size+4},
+            "absolute table relocation sites");
+      refuse_site=true;
+      Check(!COCMiscEmit(code,count,buf,&aot),"reject failed absolute relocation");
+      refuse_site=false;
+    }
+    end=INT32_MAX-1;
+    Check(!COCMiscLayout(code,count,end,false),"reject overflowing table extent");
   }
 }
 
@@ -172,6 +245,7 @@ int main()
     BoundaryProbe();
     LayoutProbe();
     InvalidProbe();
+    SwitchProbe();
     BarrierProbe();
     std::cout<<"Branch layout: "<<checks<<" checks passed\n";
   } catch (const std::exception &e) {

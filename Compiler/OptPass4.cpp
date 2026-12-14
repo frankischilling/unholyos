@@ -148,7 +148,6 @@ static CRawType OptAssignType(CICode op, CRawType left, CRawType right)
 void OptPass4(CCodeCtrl &coc)
 {
   auto *code=coc.code;
-  const auto count=coc.Count();
   // OptPass4.HC discards unreachable jumps up to the next label. A
   // sub-switch can put a fallthrough jump directly after a break.
   for (auto i=coc.first;i!=NO_IC;i=code[i].next) {
@@ -161,6 +160,11 @@ void OptPass4(CCodeCtrl &coc)
       node.next=code[node.next].next;
     }
   }
+  OptPass4(code,coc.Count());
+}
+
+void OptPass4(CIntermediateCode *code,uint32_t count)
+{
   bool safe=true;
   for (uint32_t i=0;i<count;i++) {
     code[i].address={};

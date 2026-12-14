@@ -439,7 +439,8 @@ uint8_t *COCCompile(CCodeCtrl &coc, uint32_t root, CRawType type,
   const auto reserved_code=size.size;
   auto total_size=reserved_code;
   const bool resize=!aot && size.needs_jit_layout;
-  if (!COCMiscLayout(coc,total_size,resize && coc.asm_first))
+  const auto misc_count=coc.has_misc_data ? coc.Count() : 0;
+  if (!COCMiscLayout(coc.code,misc_count,total_size,resize && coc.asm_first))
     return nullptr;
   auto float_start=total_size;
   if (float_consts.count>(INT32_MAX-total_size)/sizeof(uint64_t))
@@ -458,7 +459,7 @@ uint8_t *COCCompile(CCodeCtrl &coc, uint32_t root, CRawType type,
       return nullptr;
     }
     auto end=size.size;
-    if (!COCMiscLayout(coc,end,false) || end>float_start) {
+    if (!COCMiscLayout(coc.code,misc_count,end,false) || end>float_start) {
       Free(result);
       return nullptr;
     }
@@ -499,7 +500,7 @@ uint8_t *COCCompile(CCodeCtrl &coc, uint32_t root, CRawType type,
     Free(result);
     return nullptr;
   }
-  if (!COCMiscEmit(coc,result,aot)) {
+  if (!COCMiscEmit(coc.code,misc_count,result,aot)) {
     Free(dbg_info);
     Free(result);
     return nullptr;
