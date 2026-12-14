@@ -40,6 +40,28 @@ bool OptAndBranchImm(const CIntermediateCode *code,const CIntermediateCode &node
   return true;
 }
 
+static COptRhs OptDirectArg(const CIntermediateCode *code,uint32_t i,uint32_t op,bool left)
+{
+  const auto &arg=code[i];
+  // A promoted narrow variable retains its full register value.
+  if (const auto reg=ICLocalReg(arg))
+    return {COptRhsKind::Reg,0,reg,16,0,left};
+  if (arg.code!=IC_DEREF || arg.left>=i || (!left && TypeSize(arg.type)!=8))
+    return {};
+  const auto &addr=arg.address;
+  if (!addr.valid || (addr.base!=NO_IC && addr.base>=op) ||
+      (addr.index!=NO_IC && addr.index>=op) || addr.shift>3)
+    return {};
+  if (addr.base==NO_IC && addr.index==NO_IC &&
+      (addr.shift || code[arg.left].code!=IC_RBP ||
+       code[arg.left].data!=uint64_t(int64_t(addr.disp))))
+    return {};
+  CDirectAddress direct;
+  if (!DirectAddress(code,arg,direct))
+    return {};
+  return {COptRhsKind::Memory,direct.disp,direct.base,direct.index,direct.shift,left};
+}
+
 void OptPass5(CIntermediateCode *code,uint32_t count)
 {
   bool safe=true;
@@ -51,9 +73,8 @@ void OptPass5(CIntermediateCode *code,uint32_t count)
   if (!safe)
     return;
 
-  // The reference substitutes stack arguments with MOV/REG operands.
-  // Keep the indexed tree intact, and select only RHS operands whose
-  // evaluation can occur directly at the final arithmetic operation.
+  // OptPass5 removes MOV and REG producers on either side. A remaining
+  // producer runs before the operator reads the folded argument.
   for (uint32_t i=0;i<count;i++) {
     auto &node=code[i];
     if (!OptRhsOpcode(node.code) || !OptRhsInt(node) ||
@@ -67,24 +88,8 @@ void OptPass5(CIntermediateCode *code,uint32_t count)
       node.rhs={COptRhsKind::Imm32,static_cast<int32_t>(right.data),0};
       continue;
     }
-    // A promoted narrow variable retains its full register value.
-    if (const auto reg=ICLocalReg(right)) {
-      node.rhs={COptRhsKind::Reg,0,reg};
-      continue;
-    }
-    if (right.code!=IC_DEREF || TypeSize(right.type)!=8)
-      continue;
-    const auto &addr=right.address;
-    if (!addr.valid)
-      continue;
-    if (addr.base==NO_IC && addr.index==NO_IC &&
-        (addr.shift || right.left>=node.right || code[right.left].code!=IC_RBP ||
-         code[right.left].data!=uint64_t(int64_t(addr.disp))))
-      continue;
-    // Direct frame and register addresses can read the RHS after the left
-    // operand runs, including any mutations it makes to the addressed data.
-    CDirectAddress direct;
-    if (DirectAddress(code,right,direct))
-      node.rhs={COptRhsKind::Memory,direct.disp,direct.base,direct.index,direct.shift};
+    node.rhs=OptDirectArg(code,node.right,i,false);
+    if (node.rhs.kind==COptRhsKind::Stack && !node.locked && !node.asm_distance)
+      node.rhs=OptDirectArg(code,node.left,i,true);
   }
 }

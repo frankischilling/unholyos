@@ -395,6 +395,11 @@ void OperandSelection()
   auto index=p.Frame(RT_I64,-104,13);
   p.code[indexed].address={base,index,-8,3,true};
   auto indexed_op=p.Add(IC_ADD,RT_I64,left,indexed);
+  auto left_frame=p.Add(IC_SUB,RT_I64,frame64,call_rhs);
+  auto left_reg=p.Add(IC_SHR,RT_U64,allocated,call_rhs);
+  auto left_index=p.Add(IC_DIV,RT_I64,indexed,call_rhs);
+  auto left_narrow=p.Add(IC_LESS,RT_I64,narrow,call_rhs);
+  auto mask=p.Add(IC_AND,RT_U64,frameu,large);
   p.Run();
   p.Choice(add,memory,-8,5,"Direct I64 frame RHS");
   p.Choice(sub,reg,0,15,"Promoted register RHS");
@@ -406,6 +411,15 @@ void OperandSelection()
   p.Choice(shift,reg,0,15,"Promoted shift count");
   p.Choice(narrow_add,reg,0,10,"Promoted narrow RHS retains all register bits");
   p.Choice(indexed_op,memory,-8,12,"Direct indexed I64 RHS");
+  p.Choice(left_frame,memory,-8,5,"Fold a frame value after a call");
+  p.Choice(left_reg,reg,0,15,"Fold a promoted left shift operand");
+  p.Choice(left_index,memory,-8,12,"Use a direct indexed dividend");
+  p.Choice(left_narrow,memory,-10,5,"Extend a narrow left comparison operand");
+  p.Choice(mask,memory,24,5,"Load the wide mask before reading memory");
+  for (auto i:{left_frame,left_reg,left_index,left_narrow,mask})
+    Check(p.code[i].rhs.from_left,"Mark the selected operand as ARG1");
+  Check(!p.code[indexed_op].rhs.from_left && p.code[left_index].rhs.index==13 &&
+        p.code[left_index].rhs.shift==3,"Keep the same index on either side");
   Check(p.code[indexed_op].rhs.index==13 && p.code[indexed_op].rhs.shift==3 &&
         p.code[indexed_op].right==indexed,"Indices use the allocated register and original scale");
   Check(p.code[add].left==left && p.code[add].right==frame64 &&
@@ -431,6 +445,13 @@ void OperandSelection()
   rejected.push_back(p.Add(IC_ADD,RT_I64,left,link));
   rejected.push_back(p.Add(IC_ADD,RT_I64,NO_IC,small));
   rejected.push_back(p.Add(IC_ADD,RT_I64,left,NO_IC));
+  for (auto l:{badreg,invalid,computed,nonframe,wide_offset,converted,chain,link})
+    rejected.push_back(p.Add(IC_ADD,RT_I64,l,call_rhs));
+  rejected.push_back(p.Add(IC_AND,RT_U64,frameu,NO_IC));
+  rejected.push_back(p.Add(IC_OR,RT_I64,frame64,call_rhs));
+  p.code.back().locked=true;
+  rejected.push_back(p.Add(IC_SUB,RT_I64,frame64,call_rhs));
+  p.code.back().asm_distance=true;
   p.Run();
   for (auto i:rejected)
     p.Choice(i,stack,0,0,"Unsafe or unimplemented operand keeps stack path");
@@ -441,11 +462,16 @@ void OperandSelection()
     CProbe q;
     auto a=q.Frame(RT_I64,-8),b=q.Int(5);
     auto node=q.Add(IC_XOR,RT_I64,a,b);
+    auto call=q.Add(IC_CALL,RT_I64,NO_IC,0);
+    auto delayed=q.Add(IC_XOR,RT_I64,a,call);
     q.Run();
     q.Choice(node,imm,5,0,"Initial eligible annotation");
+    Check(q.code[delayed].rhs.from_left,"Initial folded left operand");
     q.Add(op,RT_U0);
     q.Run();
     q.Choice(node,stack,0,0,"Opaque flag observer disables selection");
+    Check(!q.code[delayed].rhs.from_left && q.code[delayed].rhs.kind==stack,
+          "Reset the left operand when flags are observable");
   }
 }
 

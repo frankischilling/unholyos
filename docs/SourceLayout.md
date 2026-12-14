@@ -5948,6 +5948,20 @@ that memory. Integer division, remainder and variable shifts load the
 selected operand into RCX, following `BackA.HC::ICDiv`, `ICMod` and
 `ICShift`.
 
+When only the left operand folds, `Compiler/OptPass5.HC::OptPass5`
+removes its MOV or REG producer. The right expression runs before the
+operator reads the left value. For example, if `f(p)` sets `p[1]` to
+12 and returns 3, `p[1]-f(p)` yields 9 with a register base. The same
+rule applies to register locals, frame slots and direct indexed loads.
+`BackA.cpp::ICDirectLeft` follows `BackA.HC::ICSub` by negating the
+right result in RAX and adding the left qword. A comparison branch
+uses the operand order in `BackB.HC::ICCmpAndBranch`. The native trace
+identifies the folded operand as ARG1. A computed left value can still
+need R9 across a call. `LeftOperandProbe.HC` checks both compiler modes
+and `StackTempLiveProbe.HC` checks the spill and restore around calls.
+This selection excludes comparison chains, inline assembly, explicit
+processor state and addresses that need a computed base or index.
+
 `BackC.cpp` uses promoted pointer and index registers directly in memory
 operands, as in `Compiler/OptPass4.HC`. Its conditional branches follow
 `Compiler/BackB.HC::ICCmpAndBranch` by comparing qword memory with a

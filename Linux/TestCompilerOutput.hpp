@@ -557,7 +557,9 @@ constexpr CTextProbe address_fold_probes[]{
      "Address fold ", "Address fold ", "Address fold 3FFFFF\n", {}, true},
     {"address-fold-native", "/AddressFoldNativeProbe.HC", "",
      "Address fold native ", "Address fold native ",
-     "Address fold native 7FFF\n", {}, true}};
+     "Address fold native 7FFF\n", {}, true},
+    {"stack-temp-live", "/StackTempLiveProbe.HC", "",
+     "Stack temp live ", "Stack temp live ", "Stack temp live F\n", {}, true}};
 constexpr CTextProbe address_fold_aot_probes[]{
     {"address-fold-aot", "/AddressFoldAOTProbe.HC", "",
      "Address fold AOT compile ", "Address fold AOT load ",

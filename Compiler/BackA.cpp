@@ -288,6 +288,53 @@ void IntBinary(CCodeOut &out, CICode op, bool uns)
   }
 }
 
+bool ICDirectLeft(CCodeOut &out,const CIntermediateCode *code,
+                  const CIntermediateCode &node,CIntermediateCode *branch)
+{
+  const auto &left=code[node.left];
+  const auto &arg=node.rhs;
+  const auto reg=arg.kind==COptRhsKind::Reg?arg.reg:0;
+  const auto op=node.code;
+  const bool qword=reg || TypeSize(left.type)==8;
+  auto load=[&](uint8_t dst) {
+    if (reg)
+      out.LocalMove(dst,reg);
+    else
+      out.Memory(CMemOp::Load,left.type,arg.reg,arg.index,arg.shift,arg.disp,dst);
+  };
+  if (branch) {
+    if (reg)
+      out.CompareRegisters(reg,0);
+    else if (qword)
+      out.Memory(CMemOp::CmpMemReg,left.type,arg.reg,arg.index,arg.shift,arg.disp);
+    else {
+      load(1);
+      out.CompareRegisters(1,0);
+    }
+    const bool uns=node.cmp_unsigned || IsUnsigned(left.type) || IsUnsigned(code[node.right].type);
+    out.LabelConditionBranch(*branch,CmpCondition(op,uns)^(branch->code==IC_BR_ZERO),
+                             code[branch->right].data);
+  } else if (qword && (ICIsAddEct(op) || op==IC_SUB)) {
+    // ICSub negates arg2 in RAX, then adds the folded arg1.
+    if (op==IC_SUB)
+      out.Bytes(0x48,0xF7,0xD8); // NEG RAX
+    out.Instruction(ICBinaryRhs(op==IC_SUB?IC_ADD:op,arg));
+  } else if (op==IC_MUL) {
+    if (!reg)
+      load(1);
+    out.Bytes(reg>=8?0x49:0x48,0xF7,
+              (IsUnsigned(node.type)?0xE0:0xE8)|(reg?reg&7:1));
+  } else {
+    out.LocalMove(1,0); // MOV RCX,RAX
+    load(0);
+    const bool uns=ICIsComparison(op)?
+        node.cmp_unsigned || IsUnsigned(left.type) || IsUnsigned(code[node.right].type):
+        IsUnsigned(node.type);
+    IntBinary(out,op,uns);
+  }
+  return !out.failed;
+}
+
 bool ICAddSubEctImm(CCodeOut &out,const CIntermediateCode *code,
                     const CIntermediateCode &target,CICode op,uint64_t value)
 {

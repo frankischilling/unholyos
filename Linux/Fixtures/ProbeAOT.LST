@@ -13,6 +13,7 @@ AddressFoldAOTProbe
 
 AddressFoldProbe
 AddressFoldNativeProbe
+StackTempLiveProbe
 
 BackendAOTProbe
 FloatConvertAOTProbe

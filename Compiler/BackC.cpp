@@ -1222,6 +1222,11 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     IntBinary(out,op,false);
     return true;
   }
+  if (node.rhs.from_left) {
+    if (!Emit(out,code,node.right,depth+1,stack_slots))
+      return false;
+    return ICDirectLeft(out,code,node);
+  }
   // OptIC4 folds a direct MOV or REG into the consuming instruction.
   // Keep its load on the operator line when both operands folded.
   const auto &lhs=code[node.left];
@@ -1487,7 +1492,7 @@ static bool EmitComparisonChain(CCodeOut &out,const CIntermediateCode *code,
     if (!float_order && !float_equality && right_reg) {
       out.CompareRegisters(left_reg,right_reg);
       left_reg=right_reg;
-    } else if (!i && !floating && cmp.rhs.kind!=COptRhsKind::Stack) {
+    } else if (!i && !floating && !cmp.rhs.from_left && cmp.rhs.kind!=COptRhsKind::Stack) {
       auto ins=ICBinaryRhs(cmp.code,cmp.rhs,left_reg);
       if (!ins.count)
         return false;
@@ -1661,6 +1666,11 @@ static bool EmitConditionalBranch(CCodeOut &out,const CIntermediateCode *code,
       return EmitCompareImmBranch(out,code,condition,branch,swap,stack_slots);
     if (integer && ICCmpAndBranch(out,code,branch,condition))
       return !out.failed;
+    if (condition.rhs.from_left) {
+      if (!EmitBranchValue(out,code,condition.right,stack_slots))
+        return false;
+      return ICDirectLeft(out,code,condition,&branch);
+    }
     if (!integer && condition.code >= IC_LESS && !condition.cmp_f64_zero &&
         ICFCmpAndBranch(out, code, branch, condition))
       return !out.failed;

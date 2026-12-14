@@ -213,6 +213,7 @@ REGISTER_ALLOCATION_TEST_ISO := $(BUILD)/register-allocation-test.iso
 REGISTER_ALLOCATION_AOT_PROBES := $(addprefix Linux/Fixtures/,RegisterAllocationAOTProbe.HC NarrowRegisterAOTProbe.HC)
 REGISTER_ALLOCATION_AOT_TEST_ISO := $(BUILD)/register-allocation-aot-test.iso
 ADDRESS_FOLD_PROBES := $(addprefix Linux/Fixtures/,AddressFoldProbe.HC AddressFoldNativeProbe.HC)
+ADDRESS_FOLD_PROBES += Linux/Fixtures/StackTempLiveProbe.HC
 ADDRESS_FOLD_TEST_ISO := $(BUILD)/address-fold-test.iso
 ADDRESS_FOLD_AOT_PROBE := Linux/Fixtures/AddressFoldAOTProbe.HC
 ADDRESS_FOLD_AOT_TEST_ISO := $(BUILD)/address-fold-aot-test.iso
