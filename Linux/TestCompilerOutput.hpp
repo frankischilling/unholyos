@@ -1019,6 +1019,8 @@ constexpr CTextProbe fat_cluster_protect_probe{
 constexpr CTextProbe fat_cluster_probes[]{
     {"fat32-whole", "/Fat32WholeProbe.HC", "", "FAT32 whole reads ",
      "DONE", "FAT32 whole reads FFFFF DONE\n", fat_whole_exceptions},
+    {"fat32-names", "/Fat32NamesProbe.HC", "", "FAT32 names ",
+     "DONE", "FAT32 names 3FF DONE\n", {}, true},
     {"fat32-walk", "/Fat32WalkProbe.HC", "", "FAT32 stream walk ",
      "DONE", "FAT32 stream walk FFFFF DONE\n", fat_walk_exceptions, true},
     {"fat32-buffer", "/Fat32BufferProbe.HC", "", "FAT32 stream buffer ",

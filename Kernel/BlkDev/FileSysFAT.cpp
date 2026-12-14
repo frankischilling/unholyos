@@ -709,6 +709,10 @@ static uint8_t FATNameXSum(const uint8_t *src)
   return res;
 }
 
+// Up to 255 UTF-16 code units occupy 20 VFAT slots. DirLongNameFill
+// exposes only the low bytes from the first 13 and the next 12 positions.
+constexpr unsigned FAT32_LONG_SLOTS=(255+12)/13;
+
 struct CFATLongName
 {
   char name[CDIR_FILENAME_LEN]{};
@@ -721,28 +725,21 @@ static void DirLongNameFill(CFATLongName &long_name,const CFAT32DirEntryLong &de
   unsigned ord=de.ord&0x3F;
   if (de.ord&0x40) {
     long_name={};
-    long_name.valid=ord>=1 && ord<=2;
+    long_name.valid=ord>=1 && ord<=FAT32_LONG_SLOTS;
     long_name.next=ord;
     long_name.xsum=de.xsum;
   }
-  if (!long_name.valid || ord!=long_name.next || de.type || de.zero ||
+  if (!long_name.valid || !ord || ord!=long_name.next || de.type || de.zero ||
       de.xsum!=long_name.xsum || (de.ord&0x80)) {
     long_name={};
     return;
   }
   constexpr uint8_t offsets[]{1,3,5,7,9,14,16,18,20,22,24,28,30};
   auto *p=reinterpret_cast<const uint8_t *>(&de);
-  for (unsigned i=0;i<13;i++) {
-    uint16_t ch=p[offsets[i]] | uint16_t(p[offsets[i]+1])<<8;
-    size_t index=(ord-1)*13+i;
-    if (!ch || ch==0xFFFF)
+  const unsigned count=ord==1?13:ord==2?12:0;
+  for (unsigned i=0;i<count;i++)
+    if (!(long_name.name[(ord-1)*13+i]=p[offsets[i]]))
       break;
-    if (ch>127 || index>=25) {
-      long_name={};
-      return;
-    }
-    long_name.name[index]=ch;
-  }
   long_name.next--;
 }
 
@@ -771,7 +768,7 @@ static bool FAT32CDirFill(CRedSeaDirEntry &entry, const CFAT32DirEntry &de,
 
 struct CFATDirPos
 {
-  uint64_t short_pos=0,long_pos[2]{};
+  uint64_t short_pos=0,long_pos[FAT32_LONG_SLOTS]{};
   uint8_t long_count=0;
   CFAT32DirEntry raw{};
 };
@@ -847,7 +844,7 @@ static bool FAT32Walk(const CDrv &dv, uint32_t clus, Visit visit,
           if (ld.ord&0x40)
             pos.long_count=0;
           DirLongNameFill(long_name,ld);
-          if (long_name.valid && pos.long_count<2)
+          if (long_name.valid && pos.long_count<FAT32_LONG_SLOTS)
             pos.long_pos[pos.long_count++]=offset;
           else
             pos.long_count=0;
