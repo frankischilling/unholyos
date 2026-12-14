@@ -1876,7 +1876,10 @@ callback and reflect vertices when symmetry is enabled.
 
 `GrRayLenMinus` and `GrRayLen` in `Adam/Gr/GrBitMap.cpp` preserve
 the leftward scan and two-direction drawing pass from `GrBitMap.HC`.
-They check window coverage at character-cell boundaries. `GrRayLen` reads
+They check window coverage at character-cell boundaries. For aligned
+windows, `GrRayCells` translates the origin once per direction and tests
+the same Z buffer entries as `GrAsm.HC::IsPixCovered0`. The last accepted
+cell can extend into the row padding. `GrRayLen` reads
 the pixel, updates depth, then compares the saved byte with the entire
 `CColorROPU32` in `dc->color2`. That order matters when the depth array
 overlaps the raster. A boundary with nonzero raster flags
@@ -1897,8 +1900,10 @@ the closest pixel in each accepted cell when the squared distance fits
 in a signed 64-bit integer.
 
 `GrSkipRaySeeds` in `GrPrimatives.cpp` skips runs of candidates
-that would return zero from `GrRayLenMinus`. It checks the window bounds
-and coverage map before testing the target byte. Boundary fills skip
+that would return zero from `GrRayLenMinus`. It checks window bounds
+first. If the paint color cannot start a new ray, four consecutive
+cells of that color can be skipped together. Only matching candidates
+need a coverage check. Boundary fills skip
 matching bytes. Ordinary fills skip nonmatching bytes. Both resume the
 state machine at the first eligible seed. The shortcut requires a standard
 row stride, a byte-sized target and a bitmap no larger than the screen.
@@ -2577,11 +2582,13 @@ unchanged. `make test-text-foreground` checks the carry, signed offsets,
 clipping, underline, selection, inverse video, and blink against the
 stock screen coordinates.
 
-`Adam/Gr/GrScrn.cpp::DCBlotColor8` draws the graphics canvas over the
+`Adam/Gr/GrScrn.cpp::DCBlotColor8Cpp` draws the graphics canvas over the
 text layer, as in `Adam/Gr/GrScrn.HC`. It skips fully transparent
 32-byte spans and copies spans of ordinary palette indices as four
-words. In mixed spans, the blend preserves the underlying pixel at each
-`TRANSPARENT` byte and copies every other byte unchanged.
+words. In mixed spans, `GrOverlayWord` skips transparent words and reads
+the destination only for words containing both transparent and opaque
+pixels. The window manager and the HolyC entry share the forward copy
+when the destination overlaps a later part of the source.
 
 The distribution includes Terry A. Davis's unmodified
 `Demo/Graphics/NetOfDots.HC` from the pinned reference (blob

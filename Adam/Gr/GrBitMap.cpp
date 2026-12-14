@@ -990,8 +990,8 @@ static bool GrRayCellsAllowed(const CDC *dc)
          dc->mem_task == CurrentTask() && dc->win_task == dc->mem_task;
 }
 
-// GrRayStart checked the seed. GrRayX checks each new cell at its
-// leading pixel, including the reference's padding at the right edge.
+// GrRayStart checked the seed. With an aligned window origin the next
+// cell starts at the same boundary in window and screen coordinates.
 template <bool paint>
 static int64_t GrRayCells(CDC *dc, int64_t x, int64_t y, int64_t step)
 {
@@ -999,12 +999,37 @@ static int64_t GrRayCells(CDC *dc, int64_t x, int64_t y, int64_t step)
   const auto target = uint64_t(dc->color2.c0.color) * 0x0101010101010101ULL;
   const bool not_color = dc->flags & DCF_FILL_NOT_COLOR;
   const auto ink = uint64_t(dc->color.c0.color) * 0x0101010101010101ULL;
-  const int64_t edge = step > 0 ? 0 : 7;
-  int64_t x3, res = 0;
-  while (GrRayX(dc, x, y, (x & 7) == edge, x3)) {
-    auto *cell = row + (x3 & ~7);
-    const auto offset = x3 & 7;
+  int64_t left = 0, right = dc->width - 1, res = 0;
+  uint64_t cells = 0;
+  uint16_t win_z = 0;
+  if (dc->flags & DCF_SCRN_BITMAP) {
+    auto *task = dc->win_task;
+    left = task->pix_left;
+    x += left;
+    if (right > task->pix_right)
+      right = task->pix_right;
+    if (!(dc->flags & DCF_ON_TOP)) {
+      cells = GrTextCells();
+      win_z = task->win_z_num;
+    }
+  }
+  const auto first = (y >> 3) * TEXT_COLS;
+  // Only the leading pixel is clipped. A run can fill the row padding.
+  while (x >= left && x <= right) {
+    const uint64_t index = first + (x >> 3);
+    if (index < cells && win_z < gr.win_z_buf[index])
+      break;
+    auto *cell = row + (x & ~7);
+    const auto offset = x & 7;
     const auto word = GrRayWord(cell);
+    if ((step > 0 ? offset == 0 : offset == 7) && !not_color &&
+        word == target) {
+      if constexpr (paint)
+        __builtin_memcpy(cell, &ink, 8);
+      res += 8;
+      x += step * 8;
+      continue;
+    }
     uint64_t stop = GrRayDiff(word ^ target);
     if (not_color)
       stop ^= 0x8080808080808080ULL;

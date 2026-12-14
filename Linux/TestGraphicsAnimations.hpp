@@ -229,9 +229,12 @@ static void MeasureScreenOverlay(CCharacterGraphicsTest &test)
   test.cmd("WinMax;AutoComplete(0);ms.show=FALSE;");
   test.enter_setup("CDC *ob_dst=DCNew(640,480),*ob_src=DCNew(640,480);");
   test.enter_setup("I64 ob_i,ob_pixels=640*480;");
-  test.cmd(R"hc("OB %X %X %X\n",ob_dst->body,ob_src->body,Fs;)hc");
+  test.cmd(R"hc("OB %X %X %X\n",ob_dst->body,ob_src->body,&DCBlotColor8;)hc");
   constexpr size_t pixels=640*480;
   const auto fields=test.addresses("OB ",{pixels,pixels,1});
+  if (!test.reference)
+    Check(fields[2] == ReadBootSymbols(test.vm).exports.at("DCBlotColor8"),
+          "Screen overlay did not resolve to the native entry");
   const auto capture=[&](const std::string &name,uint64_t address) {
     return CaptureCompilerMemory(test.vm,test.dir/(name+".bin"),address,pixels);
   };
@@ -285,6 +288,21 @@ static void MeasureScreenOverlay(CCharacterGraphicsTest &test)
     std::cout<<pattern.name<<" overlay took "<<times[2]
              <<" us for 400 blits (median of 5)\n";
   }
+  // Every transparency mask in an eight-pixel word, including adjacent
+  // 0xFE and 0xFF bytes where a carry into the next pixel would show up.
+  test.cmd("DocClear(,1);");
+  test.enter_setup("MemSet(ob_dst->body,0x45,ob_pixels);");
+  test.enter_setup("for(ob_i=0;ob_i<2048;ob_i++)"
+                   "ob_src->body[ob_i]=254+((ob_i>>3)>>(ob_i&7)&1);");
+  test.cmd(R"hc(DCBlotColor8(ob_dst,ob_src);"Overlay masks %s\n","ready";)hc");
+  test.wait_text("Overlay masks ready");
+  const auto masks = capture("Masks-destination", fields[0]);
+  for (size_t i = 0; i < 2048; ++i) {
+    const auto transparent = (i >> 3) & (1U << (i & 7));
+    if (masks[i] != (transparent ? 0x45 : 0xFE))
+      throw std::runtime_error("Overlay mask differs at byte " + std::to_string(i));
+  }
+  std::cout << "Verified all 256 overlay masks\n";
   test.cmd("DCDel(ob_src);DCDel(ob_dst);");
 }
 

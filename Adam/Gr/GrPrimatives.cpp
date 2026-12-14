@@ -157,9 +157,24 @@ static int64_t GrSkipRaySeeds(CDC *dc,int64_t x,int64_t y,int64_t count)
   const bool not_color = dc->flags & DCF_FILL_NOT_COLOR;
   const auto target = dc->color2.c0.color;
   const uint64_t repeated=uint64_t(target)*0x0101010101010101ULL;
-  while (skipped<count && x>=left) {
-    int64_t n=(x&7)+1;
-    if (n>count-skipped)
+  const auto ink = dc->color.c0.color;
+  const bool reject_ink = (ink == target) == not_color;
+  const auto painted = uint64_t(ink) * 0x0101010101010101ULL;
+  while (skipped < count && x >= left) {
+    // A return visit often crosses a whole row of already painted cells.
+    // Reject four at once only when none can supply a seed.
+    if (reject_ink && (x & 7) == 7 && count - skipped >= 32 && x - left >= 31) {
+      uint64_t words[4];
+      __builtin_memcpy(words, row + x - 31, sizeof(words));
+      if (words[3] == painted && words[2] == painted && words[1] == painted &&
+          words[0] == painted) {
+        skipped += 32;
+        x -= 32;
+        continue;
+      }
+    }
+    int64_t n = (x & 7) + 1;
+    if (n > count - skipped)
       n = count - skipped;
     uint64_t word;
     __builtin_memcpy(&word, row + (x & ~7), 8);
