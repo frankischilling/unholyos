@@ -10,7 +10,8 @@ static void QueueAccountInstall(const char *qemu,const fs::path &disk,
   const auto boot=vm.Boot(dir/"serial.log");
   auto test=OriginalKernelTerminal(vm,dir,boot,false);
   WaitDistroDesktop(test,"C:/Home>");
-  test.cmd("WinMax;AutoComplete(0);");
+  test.cmd(R"(WinMax;AutoComplete(0);"Ready %d\n",6*7;)");
+  test.wait_text("Ready 42");
   test.cmd(R"("Projects %d %d\n",FileFind("/Compiler/Compiler.PRJ"),FileFind("/Kernel/Kernel.PRJ");)");
   test.wait_text("Projects 1 1");
   test.cmd(R"("Account before %d DONE\n",FileFind("~/TOS/TOSDistro.HC.Z");)");

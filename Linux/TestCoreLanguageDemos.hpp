@@ -4,6 +4,8 @@ static void VerifyKeyboardLookup(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(150s);
   test.enter_setup("WinMax;AutoComplete(0);");
+  test.cmd(R"("Keys %s\n","bookkeeperOOoo__++!!";)");
+  test.wait_text_at_column("Keys bookkeeperOOoo__++!!",1);
   test.cmd("U64 kh=14695981039346656037;I64 kc,kf;");
   test.cmd("for(kf=0;kf<16;kf++)for(kc=-1;kc<=256;kc++)kh="
            "(kh^Char2ScanCode(kc,kf<<9))*1099511628211;");
