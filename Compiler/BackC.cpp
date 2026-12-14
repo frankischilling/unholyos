@@ -373,11 +373,14 @@ static bool EmitLocalRegAssign(CCodeOut &out,const CIntermediateCode *code,
   return true;
 }
 
+static bool EmitMemImmediateAssign(CCodeOut &out,const CIntermediateCode *code,
+                                   const CIntermediateCode &node,bool used);
+
 static bool EmitDirectMemAssign(CCodeOut &out, const CIntermediateCode *code,
                                 const CIntermediateCode &node,
-                                unsigned stack_slots)
+                                unsigned stack_slots,unsigned depth=0)
 {
-  if (node.code != IC_ASSIGN || node.locked)
+  if (node.code != IC_ASSIGN || node.locked || depth>=128)
     return false;
   const auto &target = code[node.left], &source = code[node.right];
   auto reg = ICLocalReg(source);
@@ -400,6 +403,18 @@ static bool EmitDirectMemAssign(CCodeOut &out, const CIntermediateCode *code,
     return true;
   }
 
+  if (source.code==IC_ASSIGN && IsInt(target.type) && IsInt(source.type) &&
+      source.type==code[source.left].type && DirectAddress(code,code[source.left],src)) {
+    // OptIC4 forwards the address as a pointer. CmpMinTypePointed
+    // writes pt back unchanged, so ICAssign still copies a full qword.
+    if (!EmitDirectMemAssign(out,code,source,stack_slots,depth+1) &&
+        !EmitMemImmediateAssign(out,code,source,false))
+      return false;
+    CCodeOut::CSourceLine line(out,node.line_num);
+    out.Memory(CMemOp::Load,RT_I64,src.base,src.index,src.shift,src.disp,3);
+    out.Memory(CMemOp::Store,target.type,dst.base,dst.index,dst.shift,dst.disp,3);
+    return true;
+  }
   const bool memory = !reg && DirectAddress(code, source, src);
   const bool copy_float =
       memory && target.type == RT_F64 && source.type == RT_F64;
@@ -411,6 +426,7 @@ static bool EmitDirectMemAssign(CCodeOut &out, const CIntermediateCode *code,
       return true;
     unsigned budget = 128;
     if ((!ICIsAddEct(source.code) && source.code != IC_SUB &&
+         source.code != IC_MUL && source.code != IC_DIV && source.code != IC_MOD &&
          source.code != IC_SHL_CONST && source.code != IC_SHR_CONST) ||
         !OptStableStoreValue(code, node.right, budget))
       return false;
@@ -518,50 +534,6 @@ static bool EmitRaxAssign(CCodeOut &out,const CIntermediateCode *code,
     }
   } else if (!ICRaxCompound(out,node.code,target.type,symbol,address.disp,used))
     out.failed=true;
-  return true;
-}
-
-static bool EmitLocalAddSubConst(CCodeOut &out,const CIntermediateCode *code,
-                                 const CIntermediateCode &node,bool used,
-                                 unsigned depth,unsigned stack_slots)
-{
-  if (node.code!=IC_ASSIGN || node.locked)
-    return false;
-  const auto &target=code[node.left],&rhs=code[node.right];
-  if (!target.local_reg || node.type!=target.type ||
-      (target.type!=RT_I32 && target.type!=RT_U32) || !IsInt(rhs.type))
-    return false;
-
-  uint64_t amount;
-  if (rhs.code==IC_ADD_CONST || rhs.code==IC_SUB_CONST)
-    amount=rhs.data;
-  else if ((rhs.code==IC_ADD || rhs.code==IC_SUB) &&
-           code[rhs.right].code==IC_IMM_I64)
-    amount=code[rhs.right].data;
-  else
-    return false;
-  const auto delta=rhs.code==IC_SUB || rhs.code==IC_SUB_CONST?0-amount:amount;
-  if (delta==uint64_t(int64_t(int32_t(delta))))
-    return false;
-
-  // ICAddSubEctImm uses a full-width register and the low immediate
-  // dword when the assignment supplies a 32-bit destination type.
-  CCodeOut::CSourceLine line(out,node.line_num);
-  const auto reg=target.local_reg,src=code[rhs.left].local_reg;
-  if (src) {
-    if (src!=reg)
-      out.LocalMove(reg,src);
-  } else {
-    if (!EmitValue(out,code,rhs.left,depth+1,stack_slots,code[rhs.left].type)) {
-      out.failed=true;
-      return true;
-    }
-    out.LocalStore(reg);
-  }
-  out.Bytes(reg>=8?0x49:0x48,0x81,0xC0|(reg&7));
-  out.Immediate(delta,4);
-  if (used)
-    out.LocalLoad(reg);
   return true;
 }
 
@@ -1250,12 +1222,13 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
   // OptIC4 folds a direct MOV or REG into the consuming instruction.
   // Keep its load on the operator line when both operands folded.
   const auto &lhs=code[node.left];
+  CDirectAddress direct;
   if (node.rhs.kind!=COptRhsKind::Stack && lhs.code==IC_DEREF &&
-      (lhs.local_reg || FrameAddress(lhs.address))) {
+      (lhs.local_reg || DirectAddress(code,lhs,direct))) {
     if (lhs.local_reg)
       out.LocalLoad(lhs.local_reg);
     else
-      out.Memory(CMemOp::Load,lhs.type,5,16,0,lhs.address.disp);
+      out.Memory(CMemOp::Load,lhs.type,direct.base,direct.index,direct.shift,direct.disp);
   } else if (!Emit(out, code, node.left, depth + 1, stack_slots))
     return false;
   auto left = code[node.left].type;

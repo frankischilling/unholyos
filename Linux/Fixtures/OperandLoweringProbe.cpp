@@ -147,7 +147,7 @@ void AddressBytes()
         {0x48,0xC7,0x85,0,0xFF,0xFF,0xFF},"MOV qword [RBP-256],imm32");
   Check(!ICModr1(store_imm,RT_F64,5,16,0,-8).count,
         "Reject floating immediate store");
-  const auto add8 = CMemOp::AddImm8, add_full = CMemOp::AddImmFull;
+  const auto add8 = CMemOp::UpdateImm8, add_full = CMemOp::UpdateImmFull;
   Bytes(ICModr1(add8, RT_U8, 7, 16, 0, 1), {0x80, 0x47, 0x01},
         "ADD byte [RDI+1],imm8");
   Bytes(ICModr1(add_full, RT_U16, 7, 12, 1, 0), {0x66, 0x42, 0x81, 0x04, 0x67},
@@ -158,6 +158,22 @@ void AddressBytes()
         "ADD dword [RDI+4],imm32");
   Check(!ICModr1(add_full, RT_F64, 7, 16, 0, 0).count,
         "Reject floating immediate add");
+  Bytes(ICModr1(add8,RT_I64,6,16,0,16,6),{0x48,0x83,0x76,0x10},
+        "XOR qword [RSI+16],imm8");
+  Bytes(ICModr1(add_full,RT_U16,7,16,0,2,4),{0x66,0x81,0x67,2},
+        "AND word [RDI+2],imm16");
+  Bytes(ICModr1(add8,RT_U8,13,16,0,0,1),{0x41,0x80,0x4D,0},
+        "OR byte [R13],imm8");
+  const auto bit_update=CMemOp::UpdateBit;
+  Bytes(ICModr1(bit_update,RT_U32,6,16,0,16,5),{0x0F,0xBA,0x6E,16},
+        "BTS dword [RSI+16],imm8");
+  Bytes(ICModr1(bit_update,RT_I64,13,12,3,8,6),{0x4B,0x0F,0xBA,0x74,0xE5,8},
+        "BTR qword [R13+R12*8+8],imm8");
+  Bytes(ICModr1(bit_update,RT_U32,CMEM_RIP,16,0,4,7),{0x0F,0xBA,0x3D,4,0,0,0},
+        "BTC dword [RIP+4],imm8");
+  Check(!ICModr1(bit_update,RT_U8,6,16,0,0,5).count &&
+        !ICModr1(bit_update,RT_U32,6,16,0,0,4).count &&
+        !ICModr1(add8,RT_U32,6,16,0,0,7).count,"Invalid update modes");
   const auto update = CMemOp::Update;
   Bytes(ICUpdateReg(IC_ADD, 11, 0), {0x49, 0x01, 0xC3}, "ADD R11,RAX");
   Bytes(ICUpdateReg(IC_SUB, 6, 15), {0x4C, 0x29, 0xFE}, "SUB RSI,R15");

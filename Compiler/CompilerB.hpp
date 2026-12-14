@@ -755,9 +755,13 @@ constexpr bool ICIsAddEct(CICode op)
 {
   return op == IC_ADD || op == IC_AND || op == IC_OR || op == IC_XOR;
 }
+bool EmitLocalAddSubConst(CCodeOut &out,const CIntermediateCode *code,
+                          const CIntermediateCode &node,bool used,
+                          unsigned depth,unsigned stack_slots);
 bool ICAddSubStore(CCodeOut &out, const CIntermediateCode *code,
                    const CIntermediateCode &rhs, CRawType type,
                    const CDirectAddress &dst);
+uint8_t ICBitEquGroup(CICode op,uint64_t value,uint8_t &bit);
 bool ICRegBitEqu(CCodeOut &out, CICode op, uint8_t reg, uint64_t value);
 bool ICRegArithmetic(CCodeOut &out, const CIntermediateCode *code,
                      const CIntermediateCode &rhs, uint8_t reg);

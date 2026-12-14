@@ -6145,6 +6145,23 @@ loads the left operand into RCX. HolyC can read the right value with
 without loading it into RAX. Constant integer returns use the immediate
 forms from `ICMov`, including its flag-setting zero idiom.
 
+`Compiler/OptPass4.HC::OptPass4` can pass the address of an inner
+assignment to the next store. In `Compiler/OptLib.HC::CmpMinTypePointed`,
+the assignment writes `pt` back unchanged. A chained store from an I8
+slot to an I64 slot therefore reads eight bytes starting at the I8 slot.
+`StoreLineProbe.HC` initializes those bytes and checks the qword, the
+surrounding bytes and RAX in both JIT and loaded code. The C++ emitter
+handles direct integer destinations in discarded chains. It keeps the
+general expression path when an address needs evaluation.
+
+`Compiler/BackA.HC::ICAddSubEctImm` updates memory at the destination
+width for immediate arithmetic. `ICAndEqu`, `ICOrEqu` and `ICXorEqu` in
+`Compiler/BackC.HC` send selected masks to `BackB.HC::ICBitOps`. Those
+instructions use a dword for bits 0 through 31 and a qword for bits
+32 through 63. The displacement of a RIP-relative update accounts for the
+trailing immediate. When both integer operands fold, the debugger
+records the arithmetic line instead of a separate left operand load.
+
 `Compiler/PrsExp.HC::PrsExpression2` leaves two `IC_NOP1` slots for
 `&&` and `||`. Reducing a pending comparison after reading the operator
 can move the first slot to the next line. The C++ parser saves the two

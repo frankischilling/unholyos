@@ -20,6 +20,50 @@ static bool ICAddSubEctImm(CCodeOut &out, CICode op, uint8_t reg,
   return true;
 }
 
+bool EmitLocalAddSubConst(CCodeOut &out,const CIntermediateCode *code,
+                          const CIntermediateCode &node,bool used,
+                          unsigned depth,unsigned stack_slots)
+{
+  if (node.code!=IC_ASSIGN || node.locked)
+    return false;
+  const auto &target=code[node.left],&rhs=code[node.right];
+  if (!target.local_reg || node.type!=target.type ||
+      (target.type!=RT_I32 && target.type!=RT_U32) || !IsInt(rhs.type))
+    return false;
+
+  uint64_t amount;
+  if (rhs.code==IC_ADD_CONST || rhs.code==IC_SUB_CONST)
+    amount=rhs.data;
+  else if ((rhs.code==IC_ADD || rhs.code==IC_SUB) &&
+           code[rhs.right].code==IC_IMM_I64)
+    amount=code[rhs.right].data;
+  else
+    return false;
+  const auto delta=rhs.code==IC_SUB || rhs.code==IC_SUB_CONST?0-amount:amount;
+  if (delta==uint64_t(int64_t(int32_t(delta))))
+    return false;
+
+  // ICAddSubEctImm uses a full-width register and the low immediate
+  // dword when the assignment supplies a 32-bit destination type.
+  CCodeOut::CSourceLine line(out,node.line_num);
+  const auto reg=target.local_reg,src=code[rhs.left].local_reg;
+  if (src) {
+    if (src!=reg)
+      out.LocalMove(reg,src);
+  } else {
+    if (!EmitValue(out,code,rhs.left,depth+1,stack_slots,code[rhs.left].type)) {
+      out.failed=true;
+      return true;
+    }
+    out.LocalStore(reg);
+  }
+  out.Bytes(reg>=8?0x49:0x48,0x81,0xC0|(reg&7));
+  out.Immediate(delta,4);
+  if (used)
+    out.LocalLoad(reg);
+  return true;
+}
+
 bool ICAddSubStore(CCodeOut &out, const CIntermediateCode *code,
                    const CIntermediateCode &rhs, CRawType type,
                    const CDirectAddress &dst)
@@ -63,7 +107,7 @@ bool ICAddSubStore(CCodeOut &out, const CIntermediateCode *code,
   else if (delta) {
     const bool short_imm =
         width == 1 || delta == uint64_t(int64_t(int8_t(delta)));
-    out.Memory(short_imm ? CMemOp::AddImm8 : CMemOp::AddImmFull, type, dst.base,
+    out.Memory(short_imm ? CMemOp::UpdateImm8 : CMemOp::UpdateImmFull, type, dst.base,
                dst.index, dst.shift, dst.disp);
     out.Immediate(delta, short_imm ? 1 : width);
   }
@@ -241,17 +285,59 @@ void IntBinary(CCodeOut &out, CICode op, bool uns)
   }
 }
 
+static bool ICAddSubEctImm(CCodeOut &out,const CIntermediateCode *code,
+                           const CIntermediateCode &target,CICode op,uint64_t value)
+{
+  CBranchMemory dst;
+  uint8_t bit;
+  if (const auto group=ICBitEquGroup(op,value,bit)) {
+    if (!ICBranchMemory(out,code,target,dst,1))
+      return false;
+    // BackB.HC::ICBitOps uses a dword for indices below 32.
+    ICBranchMemOp(out,CMemOp::UpdateBit,bit<32?RT_U32:RT_U64,dst,group,1);
+    out.Immediate(bit,1);
+    return true;
+  }
+  if (op==IC_SUB) {
+    op=IC_ADD;
+    value=0-value;
+  }
+  const auto type=target.type;
+  const auto width=TypeSize(type);
+  if (width==8 && value!=uint64_t(int64_t(int32_t(value))))
+    return false;
+  const bool unit=op==IC_ADD && (value==1 || value==UINT64_MAX);
+  const bool small=width==1 || value==uint64_t(int64_t(int8_t(value)));
+  const unsigned suffix=unit?0:small?1:width==2?2:4;
+  if (!ICBranchMemory(out,code,target,dst,suffix))
+    return false;
+  if (unit)
+    ICBranchMemOp(out,CMemOp::IncDec,type,dst,value!=1);
+  else if (value || op==IC_AND) {
+    const auto group=op==IC_ADD?0:op==IC_OR?1:op==IC_AND?4:6;
+    ICBranchMemOp(out,small?CMemOp::UpdateImm8:CMemOp::UpdateImmFull,
+                  type,dst,group,suffix);
+    out.Immediate(value,suffix);
+  }
+  return true;
+}
+
 bool ICAddSubEctEqu(CCodeOut &out, const CIntermediateCode *code,
                     const CIntermediateCode &node, unsigned stack_slots)
 {
   if (node.code < IC_AND_EQU || node.code > IC_SUB_EQU || node.locked)
     return false;
   const auto &target = code[node.left], &rhs = code[node.right];
-  if (node.type != target.type || !IsInt(target.type) ||
-      TypeSize(target.type) != 8 || !IsInt(rhs.type) || TypeSize(rhs.type) != 8)
+  if (node.type!=target.type || !IsInt(target.type) || !IsInt(rhs.type))
     return false;
   const auto reg = ICLocalReg(rhs), dst = ICLocalReg(target);
   const auto op = ICCompoundOp(node.code);
+  if (!dst && rhs.code==IC_IMM_I64) {
+    CCodeOut::CSourceLine line(out,node.line_num);
+    return ICAddSubEctImm(out,code,target,op,rhs.data);
+  }
+  if (TypeSize(target.type)!=8 || TypeSize(rhs.type)!=8)
+    return false;
   CDirectAddress direct;
   if (!dst) {
     if (!reg || !DirectAddress(code, target, direct))
