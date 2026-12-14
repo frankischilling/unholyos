@@ -37,6 +37,12 @@ static uint64_t VerifyNativeBootStorage(const std::string &output)
   return pml2;
 }
 
+static uint64_t BootCPU(CMonitor &vm)
+{
+  constexpr auto adam = SYS_FIXED_AREA + offsetof(CSysFixedArea, adam);
+  return ReadPhysical<1>(vm, adam + offsetof(CTask, gs))[0];
+}
+
 static uint64_t VerifyHandoff(CMonitor &vm, const std::string &output,
                               const CBootMedia &media,
                               const std::string &registers, bool desktop,
@@ -70,9 +76,12 @@ static uint64_t VerifyHandoff(CMonitor &vm, const std::string &output,
                               std::regex(R"(CR3=([0-9a-f]+))")) &&
             std::stoull(match[1].str(), nullptr, 16) == pml4,
         "QEMU registers disagree with kernel long mode handoff");
-  Check(registers.find("GS =0060 0000000000100200") != std::string::npos,
-        "GS does not point to the bootstrap CPU");
-  constexpr uint64_t boot_cpu_idle_task = 0x100200 + 0x40;
+  const auto cpu = BootCPU(vm);
+  Check(cpu >= heap && cpu <= UINT32_MAX - MP_PROCESSORS_NUM * sizeof(CCPU) &&
+            std::regex_search(registers, match, std::regex(R"(GS =0060 ([0-9a-f]+))")) &&
+            std::stoull(match[1].str(), nullptr, 16) == cpu,
+        "GS and Adam must point to the live code-heap CPU table");
+  const auto boot_cpu_idle_task = cpu + offsetof(CCPU, idle_task);
   const auto expected_task =
       desktop ? ReadPhysical<1>(vm, boot_cpu_idle_task)[0] : 0x100300;
   Check(expected_task && std::regex_search(registers, match,
@@ -790,12 +799,14 @@ static void VerifyInterrupts(CMonitor &vm, const std::string &output,
   auto counters = ReadPhysical<2>(vm, std::stoull(match[1].str(), nullptr, 16));
   uint64_t timer_read = std::stoull(match[2].str(), nullptr, 16);
   uint64_t ticks = counters[0] - 1;
-  auto idle_ticks = ReadPhysical<1>(vm, 0x100220)[0];
-  auto swaps = ReadPhysical<1>(vm, 0x100250)[0];
+  const auto cpu0 = BootCPU(vm);
+  auto idle_ticks = ReadPhysical<1>(vm, cpu0 + offsetof(CCPU, idle_pt_hits))[0];
+  auto swaps = ReadPhysical<1>(vm, cpu0 + offsetof(CCPU, swap_cnter))[0];
   auto adam_swaps = ReadPhysical<1>(vm, 0x1004B8)[0];
   Check(counters[0] >= 3 && counters[1] == ticks * 1193 &&
             timer_read <= counters[1] + 1193 &&
-            ReadPhysical<1>(vm, 0x100230)[0] == ticks && idle_ticks <= ticks &&
+            ReadPhysical<1>(vm, cpu0 + offsetof(CCPU, total_jiffies))[0] == ticks &&
+            idle_ticks <= ticks &&
             swaps >= ticks - idle_ticks && adam_swaps <= swaps,
         "PIT timer and task restoration counters disagree");
   if (startup)

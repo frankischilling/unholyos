@@ -1,7 +1,7 @@
 %include "Kernel/KernelA.inc"
 
 GLOBAL COREAP_16BIT_INIT,AP_GDT_PTR,COREAP_16BIT_INIT_END
-EXTERN mp_cnt_initial,mp_cnt_lock,mp_admission_closed,mp_sipi_cpus,mp_start_ready
+EXTERN mp_cnt_initial,mp_cnt_lock,mp_admission_closed,cpu_structs,mp_start_ready
 EXTERN SYS_ENTER_LONG_MODE,SET_GS_BASE,SET_FS_BASE,TASK_CONTEXT_RESTORE,SysHlt
 
 SECTION .text
@@ -51,7 +51,7 @@ AP_32BIT_INIT:
 	MOV	EDI,EAX
 	MOV	ESI,EAX
 	SHL	ESI,8			; sizeof(CCPU)
-	ADD	ESI,[mp_sipi_cpus]
+	ADD	ESI,[cpu_structs]
 	LEA	ESP,[ESI+CCPU_SIZE]	; top of CCPU.start_stk
 	PUSH	DWORD 0
 	POPFD

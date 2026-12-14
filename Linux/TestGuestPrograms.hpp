@@ -984,6 +984,15 @@ inline void CCharacterGraphicsTest::RunPrograms()
     Check(ipi.find("MP IPI checks 1F") != std::string::npos,
           ("Multicore interrupt probe failed\n" + ipi).c_str());
     std::cout << "MP IPI checks 1F\n";
+    if (reference)
+      upload(fs::absolute("Linux/Fixtures/MultiProcRestartProbe.HC"), true);
+    else
+      cmd(R"hc(ExeFile2("::/MultiProcRestartProbe.HC");0;)hc");
+    auto restart=visible(wait_text("MP restart "));
+    const auto restarted="MP restart "+std::to_string(count)+" FF DONE";
+    Check(restart.find(restarted)!=std::string::npos,
+          ("Multicore restart failed\n"+restart).c_str());
+    std::cout<<restarted<<'\n';
     std::cout << "Verified Seth tasks, job results and timers with "
               << count << " configured CPUs\n";
     return;

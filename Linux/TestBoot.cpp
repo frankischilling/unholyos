@@ -326,14 +326,10 @@ int main(int argc, char **argv)
             "Invalid QEMU CPU count");
       fs::create_directories(dir);
       if (!reference) {
-        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/MultiProcProbe.HC",
-                              "MultiProcProbe.HC");
-        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/MultiProcIPIProbe.HC",
-                              "MultiProcIPIProbe.HC");
-        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/ProfilerMPProbe.HC",
-                              "ProfilerMPProbe.HC");
-        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/PITTimerProbe.HC",
-                              "PITTimerProbe.HC");
+        for (auto probe : {"MultiProcProbe.HC", "MultiProcIPIProbe.HC",
+                           "MultiProcRestartProbe.HC", "ProfilerMPProbe.HC",
+                           "PITTimerProbe.HC"})
+          VerifyHostModuleMedia(argv[3], fs::path("Linux/Fixtures") / probe, probe);
         for (const char *demo : {"Lock.HC", "Interrupts.HC"})
           VerifyHostModuleMedia(argv[3], fs::path("Demo/MultiCore") / demo, demo, "Demo/MultiCore");
       }

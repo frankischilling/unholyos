@@ -1216,6 +1216,13 @@ loading the compiler, following `Kernel/KMain.HC`. The window manager
 resamples before each refresh using the PIT or HPET calibration in
 `Kernel/KMisc.UCPP`, following `Adam/WinMgr.HC::WinMgrSleep`.
 
+`Kernel/MultiProc.UCPP::Core0Init` allocates the full `cpu_structs`
+table from Adam's code heap, following `Kernel/MultiProc.HC`. The
+32-bit startup code needs the table below 4 GiB. Adam and GS switch
+from the temporary boot record to slot zero before interrupt setup,
+even on a single CPU. `Core0TaskInit` creates the idle task once the
+boot drive is ready.
+
 `Kernel/MultiProc.asm` follows `COREAP_16BIT_INIT` and `AP_32BIT_INIT`
 in `Kernel/MultiProc.HC`. Core 0 copies the real-mode entry to
 `0x97000`, supplies the live GDT pointer, and sends INIT and two SIPIs.
@@ -1248,8 +1255,14 @@ low memory, following `Kernel/KStart32.HC`.
 Core 0 forwards PIT ticks via the local APIC. Secondary CPUs update
 their own counters and wake their own runnable queues without
 advancing the global jiffy twice. The PS/2 service stays on Core 0.
-The startup path covers the reference's xAPIC mapping. Core restart,
-cross-core debugger entry, and x2APIC machines remain unverified.
+On a live restart, `Core0StartMP` calls `MPHalt` and deletes the waiting
+and completed jobs on each old Seth task. As in `Kernel/MultiProc.HC`,
+it leaves the old task allocations in place. It clears the secondary
+slots and resets the startup barrier before sending INIT. The native
+code waits up to 100 ms per Seth task before publishing the count.
+The reference waits without a timeout. The startup path covers the
+reference's xAPIC mapping. Cross-core debugger entry and x2APIC
+machines remain unverified.
 
 `Kernel/KMisc.UCPP` follows `Kernel/KMisc.HC::SysTimerRead` and
 `IntCore0TimerHndlr`. On multiple CPUs, both use `SEMA_SYS_TIMER`
