@@ -1,0 +1,396 @@
+{
+  "name": "HolyC",
+  "scopeName": "source.holyc",
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#assembly" },
+    { "include": "#compile-time" },
+    { "include": "#directives" },
+    { "include": "#strings" },
+    { "include": "#characters" },
+    { "include": "#doldoc" },
+    { "include": "#keywords" },
+    { "include": "#numbers" },
+    { "include": "#symbols" },
+    { "include": "#operators" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        { "include": "#block-comment" },
+        { "include": "#line-comment" }
+      ]
+    },
+    "block-comment": {
+      "name": "comment.block.holyc",
+      "begin": "/\\*",
+      "end": "\\*/",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.definition.comment.begin.holyc"
+        }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.definition.comment.end.holyc"
+        }
+      },
+      "patterns": [
+        { "include": "#block-comment" },
+        { "include": "#doldoc" }
+      ]
+    },
+    "line-comment": {
+      "name": "comment.line.double-slash.holyc",
+      "begin": "//",
+      "end": "$",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.definition.comment.holyc"
+        }
+      },
+      "patterns": [
+        { "include": "#doldoc" }
+      ]
+    },
+    "assembly": {
+      "name": "meta.asm.holyc",
+      "begin": "\\b(asm)\\b",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.other.asm.holyc"
+        }
+      },
+      "end": "(\\})|(?!(?:/\\*|//))(?=[^\\s{])",
+      "patterns": [
+        { "include": "#comments" },
+        { "include": "#asm-body" }
+      ],
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.definition.block.end.holyc"
+        }
+      }
+    },
+    "asm-body": {
+      "name": "meta.block.asm.holyc",
+      "begin": "\\{",
+      "end": "(?=\\})",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.definition.block.begin.holyc"
+        }
+      },
+      "patterns": [
+        { "include": "#comments" },
+        { "include": "#compile-time" },
+        { "include": "#directives" },
+        { "include": "#strings" },
+        { "include": "#characters" },
+        { "include": "#doldoc" },
+        {
+          "match": "(?:^|(?<=[{;]))[ \\t]*\\K(@@[A-Za-z0-9_]*|[A-Za-z_]\\w*)[ \\t]*(::?)(?!:)",
+          "captures": {
+            "1": {
+              "name": "entity.name.label.holyc"
+            },
+            "2": {
+              "name": "punctuation.separator.label.holyc"
+            }
+          }
+        },
+        {
+          "name": "variable.other.label.holyc",
+          "match": "(?<![\\w@])@@[A-Za-z0-9_]+\\b"
+        },
+        { "include": "#registers" },
+        {
+          "name": "keyword.other.directive.asm.holyc",
+          "match": "\\b(?:ALIGN|BINFILE|DU8|DU16|DU32|DU64|DUP|IMPORT|LIST|NOLIST|ORG|USE16|USE32|USE64)\\b"
+        },
+        { "include": "#opcodes" },
+        { "include": "#keywords" },
+        { "include": "#numbers" },
+        { "include": "#operators" }
+      ]
+    },
+    "registers": {
+      "name": "variable.language.register.holyc",
+      "match": "\\b(?:[ABCD][HL]|(?:E|R)?(?:[ABCD]X|[BS]P|[SD]I)|R(?:[BS]P|[SD]I)u8|R(?:[89]|1[0-5])(?:u(?:8|16|32|64))?|[CDEFGS]S|(?:ST|MM|XMM)[0-7])\\b"
+    },
+    "opcodes": {
+      "comment": "Mnemonics from Compiler/OpCodes.DD in the pinned TempleOS source.",
+      "patterns": [
+        {
+          "name": "keyword.other.mnemonic.holyc",
+          "match": "\\b(?:AAA|AAD|AAM|AAS|ADC|ADD|AND|ARPL|BOUND|BSF|BSR|BSWAP|BT|BTC|BTR|BTS|CALL|CBW|CDQ|CDQE|CHPXCHG8B|CLC|CLD|CLFLUSH|CLI|CLTS|CMC|CMOVA|CMOVAE|CMOVB|CMOVBE|CMOVE)\\b"
+        },
+        {
+          "name": "keyword.other.mnemonic.holyc",
+          "match": "\\b(?:CMOVG|CMOVGE|CMOVL|CMOVLE|CMOVNE|CMOVNO|CMOVNP|CMOVNS|CMOVO|CMOVP|CMOVS|CMP|CMPSB|CMPSD|CMPSQ|CMPSW|CMPXCHG|CPUID|CQO|CWD|CWDE|DAA|DAS|DEC|DIV|ENTER|F2XM1|FABS|FADD|FADDP|FCHS|FCLEX)\\b"
+        },
+        {
+          "name": "keyword.other.mnemonic.holyc",
+          "match": "\\b(?:FCOMI|FCOMIP|FCOS|FDECSTP|FDIV|FDIVP|FDIVR|FDIVRP|FFREE|FILD|FIMUL|FINCSTP|FINIT|FISTP|FISTTP|FLD|FLD1|FLDCW|FLDL2E|FLDL2T|FLDLG2|FLDLN2|FLDPI|FLDZ|FMUL|FMULP|FNCLEX|FNINIT|FPATAN|FPREM|FPTAN|FRNDINT)\\b"
+        },
+        {
+          "name": "keyword.other.mnemonic.holyc",
+          "match": "\\b(?:FRSTOR|FSAVE|FSCALE|FSIN|FSQRT|FST|FSTCW|FSTP|FSTSW|FSUB|FSUBP|FSUBR|FSUBRP|FTST|FWAIT|FXAM|FXCH|FXRSTOR|FXSAVE|FXTRACT|FYL2X|FYL2XP1|HLT|IDIV|IMUL|IMUL2|IN|INC|INS|INSB|INSD|INSW)\\b"
+        },
+        {
+          "name": "keyword.other.mnemonic.holyc",
+          "match": "\\b(?:INT|INT3|INTO|INVD|INVLPG|IRET|JA|JAE|JB|JBE|JCXZ|JE|JG|JGE|JL|JLE|JMP|JNE|JNO|JNP|JNS|JO|JP|JS|LAHF|LAR|LEA|LEAVE|LGDT|LIDT|LLDT|LMSW)\\b"
+        },
+        {
+          "name": "keyword.other.mnemonic.holyc",
+          "match": "\\b(?:LOCK|LODSB|LODSD|LODSQ|LODSW|LOOP|LOOPE|LOOPNE|LSL|LTR|MOV|MOVSB|MOVSD|MOVSQ|MOVSW|MOVSX|MOVSXD|MOVZX|MOV_CR0_EAX|MOV_CR0_RAX|MOV_CR2_EAX|MOV_CR2_RAX|MOV_CR3_EAX|MOV_CR3_RAX|MOV_CR4_EAX|MOV_CR4_RAX|MOV_EAX_CR0|MOV_EAX_CR2|MOV_EAX_CR3|MOV_EAX_CR4|MOV_RAX_CR0|MOV_RAX_CR2)\\b"
+        },
+        {
+          "name": "keyword.other.mnemonic.holyc",
+          "match": "\\b(?:MOV_RAX_CR3|MOV_RAX_CR4|MUL|NEG|NOP|NOP2|NOT|OR|OUT|OUTSB|OUTSD|OUTSW|PAUSE|POP|POPAD|POPAW|POPFD|POPFW|PUSH|PUSHAD|PUSHAW|PUSHFD|PUSHFW|RCL|RCL1|RCR|RCR1|RDMSR|RDTSC|REPE_CMPSB|REPE_CMPSD|REPE_CMPSQ)\\b"
+        },
+        {
+          "name": "keyword.other.mnemonic.holyc",
+          "match": "\\b(?:REPE_CMPSW|REPE_SCASB|REPE_SCASD|REPE_SCASQ|REPE_SCASW|REPNE_CMPSB|REPNE_CMPSD|REPNE_CMPSQ|REPNE_CMPSW|REPNE_SCASB|REPNE_SCASD|REPNE_SCASQ|REPNE_SCASW|REP_INSB|REP_INSD|REP_INSW|REP_LODSB|REP_LODSD|REP_LODSQ|REP_LODSW|REP_MOVSB|REP_MOVSD|REP_MOVSQ|REP_MOVSW|REP_OUTSB|REP_OUTSD|REP_OUTSW|REP_STOSB|REP_STOSD|REP_STOSQ|REP_STOSW|RET)\\b"
+        },
+        {
+          "name": "keyword.other.mnemonic.holyc",
+          "match": "\\b(?:RET1|RETF|RETF1|REX|REX2|ROL|ROL1|ROR|ROR1|RSM|SAHF|SAR|SAR1|SBB|SCASB|SCASD|SCASQ|SCASW|SEGCS|SEGDS|SEGES|SEGFS|SEGGS|SEGSS|SETA|SETAE|SETB|SETBE|SETE|SETG|SETGE|SETL)\\b"
+        },
+        {
+          "name": "keyword.other.mnemonic.holyc",
+          "match": "\\b(?:SETLE|SETNE|SETNO|SETNP|SETNS|SETO|SETP|SETS|SGDT|SHL|SHL1|SHLD|SHR|SHR1|SHRD|SIDT|SLDT|SMSW|STC|STD|STI|STOSB|STOSD|STOSQ|STOSW|STR|SUB|TEST|VERR|VERW|WAIT|WBINVD)\\b"
+        },
+        {
+          "name": "keyword.other.mnemonic.holyc",
+          "match": "\\b(?:WRMSR|XADD|XCHG|XLATB|XOR)\\b"
+        }
+      ]
+    },
+    "directives": {
+      "patterns": [
+        {
+          "match": "(#\\s*define)\\b(?:[ \\t]+([A-Za-z_]\\w*))?",
+          "captures": {
+            "1": {
+              "name": "keyword.control.directive.holyc"
+            },
+            "2": {
+              "name": "entity.name.constant.preprocessor.holyc"
+            }
+          }
+        },
+        {
+          "name": "keyword.control.directive.holyc",
+          "match": "#\\s*(?:assert|else|endif|help_file|help_index|if|ifaot|ifdef|ifjit|ifndef|include)\\b"
+        }
+      ]
+    },
+    "strings": {
+      "name": "string.quoted.double.holyc",
+      "begin": "\"",
+      "end": "\"",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.definition.string.begin.holyc"
+        }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.definition.string.end.holyc"
+        }
+      },
+      "patterns": [
+        { "include": "#escapes" },
+        {
+          "name": "constant.other.doldoc.holyc",
+          "match": "\\$\\$(?:(?:AN|BD|BG|BK|BT|CB|CL|CM|CR|CU|DA|ER|FD|FG|FO|HC|HD|HL|HX|IB|ID|IS|IV|LK|LM|LS|MA|MK|MU|PB|PL|PT|RM|SO|SP|SR|SX|SY|TB|TR|TX|UL|WW)(?=[,\\-+$])|(?:BLACK|BLUE|GREEN|CYAN|RED|PURPLE|BROWN|LTGRAY|DKGRAY|LTBLUE|LTGREEN|LTCYAN|LTRED|LTPURPLE|YELLOW|WHITE)(?=\\$\\$))(?:\\\\.|[^\"\\\\$]|\\$(?!\\$))*\\$\\$"
+        },
+        { "include": "#dollar-escape" }
+      ]
+    },
+    "characters": {
+      "name": "string.quoted.single.holyc",
+      "begin": "'",
+      "end": "'|$",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.definition.string.begin.holyc"
+        }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.definition.string.end.holyc"
+        }
+      },
+      "patterns": [
+        { "include": "#escapes" },
+        { "include": "#dollar-escape" }
+      ]
+    },
+    "doldoc": {
+      "name": "constant.other.doldoc.holyc",
+      "match": "(?<!\\$)\\$(?:AN|BD|BG|BK|BT|CB|CL|CM|CR|CU|DA|ER|FD|FG|FO|HC|HD|HL|HX|IB|ID|IS|IV|LK|LM|LS|MA|MK|MU|PB|PL|PT|RM|SO|SP|SR|SX|SY|TB|TR|TX|UL|WW)(?=[,\\-+$])(?:[^\"$]|\"(?:\\\\.|[^\"\\\\])*\")*\\$(?!\\$)"
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "match": "\\b(class|union)[ \\t]+([A-Za-z_]\\w*)",
+          "captures": {
+            "1": {
+              "name": "storage.type.declaration.holyc"
+            },
+            "2": {
+              "name": "entity.name.type.holyc"
+            }
+          }
+        },
+        {
+          "name": "keyword.control.holyc",
+          "match": "\\b(?:break|case|catch|default|do|else|end|for|goto|if|return|start|switch|try|while)\\b"
+        },
+        {
+          "match": "\\b(reg)[ \\t]+((?:[ABCD][HL]|(?:E|R)?(?:[ABCD]X|[BS]P|[SD]I)|R(?:[BS]P|[SD]I)u8|R(?:[89]|1[0-5])(?:u(?:8|16|32|64))?|[CDEFGS]S|(?:ST|MM|XMM)[0-7]))(?!\\w)",
+          "captures": {
+            "1": {
+              "name": "storage.modifier.holyc"
+            },
+            "2": {
+              "name": "variable.language.register.holyc"
+            }
+          }
+        },
+        {
+          "name": "storage.type.holyc",
+          "match": "\\b(?:Bool|[IU](?:0|8|16|32|64)i?|F64i?|class|union)\\b"
+        },
+        {
+          "name": "storage.modifier.holyc",
+          "match": "\\b(?:_extern|_import|_intern|argpop|extern|haserrcode|import|interrupt|noargpop|noreg|public|reg|static)\\b"
+        },
+        {
+          "name": "keyword.other.holyc",
+          "match": "\\b(?:defined|lastclass|lock|no_warn|offset|sizeof)\\b"
+        },
+        {
+          "name": "constant.language.holyc",
+          "match": "\\b(?:TRUE|FALSE|NULL|ON|OFF)\\b"
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.integer.hexadecimal.holyc",
+          "match": "\\b0[xX][0-9A-Fa-f]+\\b"
+        },
+        {
+          "name": "constant.numeric.integer.binary.holyc",
+          "match": "\\b0[bB][01]+\\b"
+        },
+        {
+          "comment": "The negative lookbehind and lookahead preserve the dots in case ranges.",
+          "name": "constant.numeric.float.holyc",
+          "match": "(?<![\\w.])(?:[0-9]+\\.(?!\\.)[0-9]*(?:[eE]-?[0-9]+)?|\\.[0-9]+(?:[eE]-?[0-9]+)?|[0-9]+[eE]-?[0-9]+)(?!\\w)"
+        },
+        {
+          "name": "constant.numeric.integer.decimal.holyc",
+          "match": "\\b[0-9]+\\b"
+        }
+      ]
+    },
+    "symbols": {
+      "patterns": [
+        {
+          "match": "^[ \\t]*(?!(?:case|default|start|end)\\b)([A-Za-z_]\\w*)[ \\t]*(:)(?!:)",
+          "captures": {
+            "1": {
+              "name": "entity.name.label.holyc"
+            },
+            "2": {
+              "name": "punctuation.separator.label.holyc"
+            }
+          }
+        },
+        {
+          "name": "constant.other.preprocessor.holyc",
+          "match": "\\b(?:__[A-Z][A-Z0-9_]*__|[A-Z][A-Z0-9]*_[A-Z0-9_]+)\\b"
+        },
+        {
+          "name": "entity.name.function.holyc",
+          "match": "\\b[A-Za-z_]\\w*(?=[ \\t]*\\()"
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.holyc",
+          "match": "\\.\\.\\.?|<<=?|>>=?|<=|>=|==|!=|&&|\\|\\||\\^\\^|\\+\\+|--|->|[-+*/%&|^]=|[+\\-*/%<>=!~&|^`]|\\$\\$"
+        },
+        {
+          "name": "punctuation.separator.holyc",
+          "match": "[,;:.]"
+        }
+      ]
+    },
+    "compile-time": {
+      "name": "meta.preprocessor.exe.holyc",
+      "begin": "(#\\s*exe)\\b",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.control.directive.holyc"
+        }
+      },
+      "end": "(\\})|(?!(?:/\\*|//))(?=[^\\s{])",
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.definition.block.end.holyc"
+        }
+      },
+      "patterns": [
+        { "include": "#comments" },
+        { "include": "#compile-time-body" }
+      ]
+    },
+    "compile-time-body": {
+      "begin": "\\{",
+      "end": "(?=\\})",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.definition.block.begin.holyc"
+        }
+      },
+      "patterns": [
+        { "include": "#code-block" },
+        { "include": "$self" }
+      ]
+    },
+    "code-block": {
+      "begin": "\\{",
+      "end": "\\}",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.definition.block.begin.holyc"
+        }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.definition.block.end.holyc"
+        }
+      },
+      "patterns": [
+        { "include": "#code-block" },
+        { "include": "$self" }
+      ]
+    },
+    "escapes": {
+      "name": "constant.character.escape.holyc",
+      "match": "\\\\(?:[xX][0-9A-Fa-f]{0,2}|[0dnrt'\"\\\\`])"
+    },
+    "dollar-escape": {
+      "name": "constant.character.escape.holyc",
+      "match": "\\$\\$"
+    }
+  }
+}
