@@ -119,8 +119,21 @@ GrUpdateVGAWords:
 .next:
 	DEC	ECX
 	MOV	RAX,[RSI+RCX*8]
-	GR_REVERSE_BYTES
-	MOV	[RDI+RCX*8],RAX
+	; XLATB writes AL, making the next index depend on that lookup.
+	; Keep the source in RAX and assemble the translated bytes in R8.
+	MOVZX	R8D,AL
+	MOVZX	R8D,BYTE [RBX+R8]
+%assign lane 1
+%rep 7
+	SHR	RAX,8
+	MOVZX	R9D,AL
+	MOVZX	R9D,BYTE [RBX+R9]
+	SHL	R9,lane*8
+	OR	R8,R9
+%assign lane lane+1
+%endrep
+%undef lane
+	MOV	[RDI+RCX*8],R8
 	MOVZX	ECX,WORD [RDX+RCX*2]
 	TEST	ECX,ECX
 	JNZ	.next

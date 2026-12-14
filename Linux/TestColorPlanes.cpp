@@ -10,8 +10,19 @@
 
 extern "C" {
 void DCBlotColor4(uint8_t *,const uint8_t *,uint8_t *,uint64_t);
+void GrUpdateVGAWords(volatile uint64_t *,const uint8_t *,const uint16_t *,unsigned);
 // Other entry points in GrAsm.asm reference these globals.
-uint64_t gr,text,rev_bits_table;
+uint64_t gr,text;
+uint8_t *rev_bits_table;
+}
+
+static std::array<uint8_t,256> ReverseTable()
+{
+  std::array<uint8_t,256> table{};
+  for (unsigned i=0;i<table.size();i++)
+    for (unsigned bit=0;bit<8;bit++)
+      table[i]|=((i>>bit)&1)<<(7-bit);
+  return table;
 }
 
 static void Pack(uint8_t *planes,const uint8_t *pixels,uint8_t *cache,size_t count)
@@ -60,6 +71,57 @@ static int VerifyPlanes()
   return 0;
 }
 
+static int VerifyVGAWords()
+{
+  // GrUpdateVGAPlanes links only the changed words in each 32-line band.
+  // The indices start at one. An empty list never reaches the assembly.
+  constexpr size_t words=320;
+  static auto table=ReverseTable();
+  rev_bits_table=table.data();
+  std::array<uint16_t,words> order,links;
+  std::array<uint64_t,words+2> output;
+  std::array<uint8_t,words*8+7> pixels;
+  std::mt19937 random(12345);
+  unsigned cases=0;
+  for (unsigned mode=0;mode<3;mode++) {
+    if (mode)
+      for (unsigned i=0;i<table.size();i++)
+        table[i]=mode==1 ? i : random();
+    for (size_t offset=0;offset<8;offset++) {
+      for (size_t i=0;i<words;i++) {
+        order[i]=i;
+        for (unsigned lane=0;lane<8;lane++)
+          pixels[offset+8*i+lane]=i+lane*37;
+      }
+      for (unsigned count:{1,2,5,63,159,319,320}) {
+        std::shuffle(order.begin(),order.end(),random);
+        for (auto &word:output)
+          word=(uint64_t(random())<<32)|random();
+        auto expected=output;
+        unsigned head=0;
+        for (unsigned j=0;j<count;j++) {
+          const auto index=order[j];
+          links[index]=head;
+          head=index+1;
+          uint64_t word=0;
+          for (unsigned lane=0;lane<8;lane++)
+            word|=uint64_t(table[pixels[offset+8*index+lane]])<<(lane*8);
+          expected[head]=word;
+        }
+        GrUpdateVGAWords(output.data()+1,pixels.data()+offset,links.data(),head);
+        if (output!=expected) {
+          std::cerr<<"VGA word mismatch at table "<<mode<<", offset "<<offset
+                   <<", count "<<count<<'\n';
+          return 1;
+        }
+        cases++;
+      }
+    }
+  }
+  std::cout<<cases<<" VGA word lists matched the byte table\n";
+  return 0;
+}
+
 static void MeasurePlanes()
 {
   constexpr size_t words=640*480/8;
@@ -86,8 +148,39 @@ static void MeasurePlanes()
   }
 }
 
+// Use RAM to measure just the list traversal and byte lookups. Real VGA
+// aperture writes also pay the cost of the virtual machine's display device.
+static void MeasureVGAWords()
+{
+  static auto table=ReverseTable();
+  rev_bits_table=table.data();
+  constexpr unsigned words=320;
+  std::array<uint16_t,words> links;
+  std::array<uint8_t,words*8> pixels;
+  std::array<uint64_t,words> output;
+  std::mt19937 random(47);
+  for (auto &pixel:pixels)
+    pixel=random();
+  for (unsigned i=0;i<words;i++)
+    links[i]=i;
+  for (unsigned count:{5U,63U,words}) {
+    std::array<double,11> times;
+    const auto iterations=800000/count;
+    for (auto &time:times) {
+      const auto start=std::chrono::steady_clock::now();
+      for (unsigned i=0;i<iterations;i++)
+        GrUpdateVGAWords(output.data(),pixels.data(),links.data(),count);
+      const auto elapsed=std::chrono::steady_clock::now()-start;
+      time=std::chrono::duration<double,std::nano>(elapsed).count()/(iterations*count);
+    }
+    std::ranges::sort(times);
+    std::cout<<count<<" VGA words in RAM, median "<<times[5]<<" ns/word\n";
+  }
+}
+
 int main()
 {
-  if (VerifyPlanes()) return 1;
+  if (VerifyPlanes() || VerifyVGAWords()) return 1;
   MeasurePlanes();
+  MeasureVGAWords();
 }
