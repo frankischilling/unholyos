@@ -12,21 +12,35 @@ bool ICFCmpAndBranch(CCodeOut &out, const CIntermediateCode *code,
   const bool imm1 = FltConst(left, a), imm2 = FltConst(right, b);
   // Check both addresses before emitting either load. A computed address
   // can call a function and must go through the expression path.
-  if ((!imm1 &&
-       (left.type != RT_F64 || !ICBranchMemory(out, code, left, lhs))) ||
-      (!imm2 &&
-       (right.type != RT_F64 || !ICBranchMemory(out, code, right, rhs))))
+  if ((!imm1 && (left.type!=RT_F64 ||
+                 (!left.local_reg && !ICBranchMemory(out,code,left,lhs)))) ||
+      (!imm2 && (right.type!=RT_F64 ||
+                 (!right.local_reg && !ICBranchMemory(out,code,right,rhs)))))
     return false;
-  CCodeOut::CSourceLine line(out, cmp.line_num);
+  // OptBrZero and OptBrNotZero keep the branch's line when they free
+  // the comparison. BackFB.HC pushes the right register first.
+  if (right.local_reg)
+    out.PushReg(right.local_reg);
+  if (left.local_reg)
+    out.PushReg(left.local_reg);
   if (imm1)
     FltLoadConst(out, a);
+  else if (left.local_reg)
+    out.FloatMem(0xDD,0,0);
   else
     ICBranchMemOp(out, CMemOp::FltLoad, RT_F64, lhs);
   if (imm2)
     FltLoadConst(out, b);
+  else if (right.local_reg)
+    out.FloatMem(0xDD,0,left.local_reg!=0);
   else
     ICBranchMemOp(out, CMemOp::FltLoad, RT_F64, rhs);
   out.Bytes(0xDF, 0xF1, 0xDD, 0xC0, 0xD9, 0xF7); // FCOMIP / FFREE / FINCSTP
+  // POP RBX discards each slot without touching the flags or RAX.
+  if (left.local_reg)
+    out.Bytes(0x5B);
+  if (right.local_reg)
+    out.Bytes(0x5B);
   const auto cc = FltBranchCondition(cmp.code) ^ (branch.code == IC_BR_ZERO);
   out.LabelConditionBranch(branch, cc, code[branch.right].data);
   return true;

@@ -206,6 +206,8 @@ constexpr CTextProbe help_idx_probes[]{
     {"help-idx", "/HelpIdxProbe.HC", "", "Help index checks ", "Help index editor ",
      "Help index checks 3FF\nHelp index editor 1\n", {}, true}};
 constexpr CTextProbe source_map_probes[]{
+    {"float-line", "/FloatLineProbe.HC", "", "Float lines ",
+     "DONE", "Float lines 3FE3E3E3E 33E3E3E3E DONE\n", {}, true},
     {"store-line", "/StoreLineProbe.HC", "", "Store lines ",
      "DONE", "Store lines FEFDFFEA3C FEFDFFEA3C DONE\n", {}, true},
     {"word-bit", "/WordBitProbe.HC", "", "Word bits ",
