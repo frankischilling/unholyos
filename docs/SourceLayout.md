@@ -3987,9 +3987,11 @@ For a supplementary descriptor with a non-RedSea publisher, it keeps
 `FSt_ISO9660`, records the root extent in optical sectors, and sets the
 drive's logical size in 512-byte blocks. The allocation-sector cache is
 reserved for RedSea media on this path. This enables `BlkRead` and the
-raw image reader through the logical end of the disc. The file and
-directory commands follow `DskDrv.HC::Drv` and the active filesystem
-dispatch, which accept RedSea and FAT32.
+raw image reader through the logical end of the disc. The pinned
+`Kernel/BlkDev/MakeBlkDev.HC` includes RedSea and FAT32. UnholyOS also
+uses `Kernel/BlkDev/FileSysISO.HC` for single-extent Joliet reads.
+The [ISO directory checks](ISO9660.md#directory-dates-and-filenames)
+cover the shared date record and filename conversion.
 UnholyOS reports the same diagnostic for other identifiers, clears drive
 geometry before probing, and restores the physical capacity if the RedSea
 header fails validation. A rejected descriptor leaves the drive size at zero.

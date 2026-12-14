@@ -189,6 +189,30 @@ static int TestISO9660Writer(const char *qemu,const fs::path &media,const fs::pa
     const auto kernel=capture("stage2.bin","ODKERNEL");
     test.enter_setup("Free(od_image);Free(od_boot_image);");
 
+    test.enter_setup("CDateStruct od_ds;MemSet(&od_ds,0,sizeof(od_ds));");
+    test.enter_setup("od_ds.year=2024;od_ds.mon=2;od_ds.day_of_mon=29;");
+    test.enter_setup("od_ds.hour=1;od_ds.min=23;od_ds.sec=45;od_ds.sec100=67;");
+    test.enter_setup(R"(DirMk("B:/Stamp");)");
+    test.enter_setup(R"(FileWrite("B:/Stamp/Leap.TXT","x",1,Struct2Date(&od_ds));)");
+    test.enter_setup(R"(ISO9660ISO("B:/Dates","B:/Stamp/*");)");
+    test.enter_setup(R"(od_image=FileRead("B:/Dates.ISO",&od_size);)");
+    test.cmd(R"("ODDATE %X %X %X\n",od_image,od_size,Fs;)");
+    const auto dates=capture("dates.iso","ODDATE");
+    test.enter_setup("Free(od_image);");
+    const auto stamps=AuthoredISOTrees(dates,false);
+    Check(stamps.files.size()==1 && stamps.files.contains("Leap.TXT"),
+          "Missing timestamped file");
+    for (unsigned sector:{16,17}) {
+      const auto root=ReadLE(dates,sector*DVD_BLK_SIZE+158,4)*DVD_BLK_SIZE;
+      // Skip the self and parent records to reach the only file.
+      const auto parent=root+dates.at(root);
+      const auto file=parent+dates.at(parent);
+      constexpr uint8_t stamp[]{124,2,29,1,23,45,67};
+      Check(file+25<=dates.size() &&
+            std::equal(std::begin(stamp),std::end(stamp),dates.begin()+file+18),
+            "Wrong ISO directory timestamp");
+    }
+
     const auto tree=AuthoredISOTrees(ordinary,false);
     Check(tree.files.size()==54 && tree.directories.size()==3 &&
           tree.directories.front().size>DVD_BLK_SIZE,"Truncated authored tree");

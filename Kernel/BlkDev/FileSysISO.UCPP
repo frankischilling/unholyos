@@ -1,59 +1,40 @@
-#include "../KernelB.UHPP"
+#include "FileSysISO.UHPP"
 
 namespace {
 
-struct CISO1DirEntry
-{
-  uint8_t len,ext_attr_len;
-  CPalindromeU32 loc,size;
-  uint8_t date[7],flags,interleave,gap;
-  CPalindromeU16 vol_seq_num;
-  uint8_t name_len;
-};
-
-static_assert(sizeof(CISO1DirEntry)==33 && offsetof(CISO1DirEntry,name_len)==32);
-
-constexpr uint8_t ISO1_ATTR_DIR=2,ISO1_ATTR_MULTI_EXTENT=0x80;
 constexpr size_t iso_spc=DVD_BLK_SIZE/BLK_SIZE;
 
-static CDate ISO1DateStruct2CDate(const uint8_t *date)
+static CDate ISO1DateStruct2CDate(const CISO1Date &dt)
 {
-  if (!date[1] || !date[2] || date[2]>31 ||
-      date[3]>23 || date[4]>59 || date[5]>59)
-    return {};
   CDateStruct ds{};
-  ds.year=1900+date[0];
-  ds.mon=date[1];
-  ds.day_of_mon=date[2];
-  ds.hour=date[3];
-  ds.min=date[4];
-  ds.sec=date[5];
+  ds.day_of_mon=dt.day;
+  ds.mon=dt.mon;
+  ds.year=dt.year+ISO1_BASE_YEAR;
+  ds.sec100=dt.sec100;
+  ds.sec=dt.sec;
+  ds.min=dt.min;
+  ds.hour=dt.hour;
   return Struct2Date(ds);
 }
 
 static bool ISO1FromName(char *dst,const uint8_t *src,size_t len)
 {
+  MemSet(dst,0,CDIR_FILENAME_LEN);
   if (len==1 && src[0]<=1) {
     dst[0]='.';
     if (src[0])
       dst[1]='.';
-    return true;
+  } else {
+    // ISO1FromName reads the low byte of each complete Joliet pair.
+    for (size_t i=0;i<len/2;i++) {
+      const uint8_t ch=src[2*i+1];
+      if (ch==';')
+        break;
+      if (i>=CDIR_FILENAME_LEN-1 || !(char_bmp_filename[ch/32]&(1U<<(ch%32))))
+        return false;
+      dst[i]=ch;
+    }
   }
-  if (len&1)
-    return false;
-  size_t out=0;
-  for (size_t i=0;i<len;i+=2) {
-    if (src[i] || !src[i+1])
-      return false;
-    if (src[i+1]==';')
-      break;
-    if (out==CDIR_FILENAME_LEN-1)
-      return false;
-    dst[out++]=src[i+1];
-  }
-  // Only the single-byte identifiers supported by TempleOS are exposed.
-  if (dst[0]=='.' && (!dst[1] || (dst[1]=='.' && !dst[2])))
-    return false;
   return FileNameChk(dst);
 }
 
