@@ -453,20 +453,18 @@ private:
 
   bool PrsGoToLabel()
   {
-    auto *name = cc.cur_str;
-    cc.cur_str = nullptr;
-    auto *label = Lex(state) == ':' ? coc.GoToLabelFind(name, true) : nullptr;
-    Free(const_cast<char *>(name));
-    if (!label || label->defined) {
-      if (cc.token != ':')
-        state.parse_error = "Undefined identifier at ";
-      else if (label)
-        state.parse_error = "Duplicate goto label at ";
+    auto *label = coc.GoToLabelFind(cc.cur_str, true);
+    if (!label)
+      return false;
+    if (label->defined) {
+      state.parse_error = "Duplicate goto label at ";
       return false;
     }
+    // PrsStmt.HC binds the label while last_line_num still belongs to the name.
     label->defined = true;
     coc.Append(label->ic);
-    return Consume(':');
+    Lex(state);
+    return Consume(':', "Undefined identifier at ");
   }
 
   bool PrsLocal(CHashFun &fun, CHashClass *base, bool is_static = false,

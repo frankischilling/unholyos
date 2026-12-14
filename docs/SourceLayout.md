@@ -2149,6 +2149,13 @@ closing parenthesis. `BranchLineProbe.HC` puts those tokens on separate
 lines, compares the JIT and loaded module maps with TempleOS and runs
 both paths through the generated code.
 
+`PrsGoToLabel` in `Compiler/PrsStmt.cpp` follows Terry A. Davis's
+`Compiler/PrsStmt.HC` by binding the label before reading the colon.
+`ICAdd` in `Compiler/PrsLib.HC` uses the line where the lexer started
+looking for the identifier. That can be a blank line before the label.
+`LabelLineProbe.HC` checks a forward jump and a backward loop in the
+JIT and in a loaded module, with one colon on its own line.
+
 The loop and switch body supply their own `break` target. `if` and ordinary
 blocks retain it, whereas `lock`, `try` and `catch` start without an
 enclosing target. This follows `PrsStmt` and `PrsTryBlk` in the pinned
@@ -2703,6 +2710,8 @@ TempleOS reads its omitted first array bound as zero and reports a
 missing semicolon at the first nested initializer. The
 `test-statement-diagnostics` target checks this case and the message,
 token, source link, and line for malformed declarations and statements.
+For a duplicate label the diagnostic points to the repeated name. For a
+missing colon it points to the token after the name.
 
 `Adam/WinMgr.cpp` follows `WinKeyNavMenu` and the mouse menu loop in
 `Adam/WinMgr.HC`. Mouse selection starts at the screen's top edge.
