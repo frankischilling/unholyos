@@ -206,6 +206,8 @@ constexpr CTextProbe help_idx_probes[]{
     {"help-idx", "/HelpIdxProbe.HC", "", "Help index checks ", "Help index editor ",
      "Help index checks 3FF\nHelp index editor 1\n", {}, true}};
 constexpr CTextProbe source_map_probes[]{
+    {"index-frame", "/IndexFrameProbe.HC", "", "Indexed frame ",
+     "DONE", "Indexed frame FFF 111 DONE\n", {}, true},
     {"queue-frame", "/QueueFrameProbe.HC", "", "Queue frame ",
      "DONE", "Queue frame 777 111 DONE\n", {}, true},
     {"sub-reg", "/SubRegProbe.HC", "", "Switch registers ",
