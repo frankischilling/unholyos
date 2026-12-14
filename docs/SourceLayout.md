@@ -3786,8 +3786,12 @@ The generic path and lookup helpers in `DskFile.cpp` dispatch to either
 filesystem; directory contexts, `Cd`, masks, recursive listings, whole-file
 reads, and parent search use the same native `CDirEntry` ABI. Names follow
 the reference's case-sensitive lookup and limited long-name support:
-ASCII VFAT names of up to 25 characters, validated sequence and checksum,
-or the short name when no supported valid long name is present. The
+Terry A. Davis's `Kernel/BlkDev/FileSysFAT.HC::DirLongNameFill` takes
+the low byte of 13 code units from slot one and 12 from slot two. A zero
+low byte ends that part of the name. The reader keeps this 25-byte prefix
+even when the disk holds a longer name. It tracks all 20 possible slots
+for deletion and checks their sequence and checksum. A failed checksum
+selects the short name. The
 short alias of a valid long name is not an alternate lookup, matching
 the pinned reader. `FAT32FileFind` and the write path share a directory
 scan. They check the attributes and name before decoding the matching
@@ -3795,7 +3799,7 @@ entry's cluster and timestamp. The HolyC entries `FAT32FileFind` and
 `RedSeaFileFind` accept a drive, directory cluster, leaf name, result
 pointer and flags. Unlike the higher-level `FileFind`, neither allocates
 a full path. Both raise `FUF` before clearing the result if the flag
-mask is invalid. Unicode conversion, longer VFAT names, boot-time
+mask is invalid. The writer accepts up to 25 ASCII characters. Boot-time
 selection of the active FAT and complete diagnostics remain pending.
 
 On a mounted FAT32 drive, exact lookups and whole-file reads use the

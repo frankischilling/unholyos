@@ -80,6 +80,15 @@ The same probe calls `FAT32FileFind` and `RedSeaFileFind` with the
 original five-argument signatures. It checks names, attributes, result
 clearing, directory filters and exceptions on invalid flags. The
 reference and native guests both print `FAT32 whole reads FFFFF DONE`.
+
+`Fat32NamesProbe.HC` changes the long-name slots of the test file that
+spans root clusters 2 and 9. It checks a 25-byte name, the discarded
+26th character, nonzero high bytes, a zero low byte, a third slot and
+a bad checksum. It restores the original root before testing deletion.
+In `SUB` it extends a new file's name to 20 slots. The test reads the
+directory after deletion and checks all 21 entries, including the short
+name, as well as the neighboring file. The test runs on a disposable
+snapshot with `make test-cluster-entry`.
 The native driver also checks both `FUF` exceptions in the serial log.
 
 ## Buffered seeks and failed reads
