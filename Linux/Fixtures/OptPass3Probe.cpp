@@ -172,6 +172,50 @@ void NarrowArgumentProbe()
         "narrow parameter keeps its word-sized argument slot");
 }
 
+void CallArgumentProbe()
+{
+  for (const int offset:{-8,16}) {
+    CProbe p;
+    auto &slot=p.Member(p.i64,offset,REG_ALLOC);
+    auto &keep=p.Member(p.i64,-16,REG_ALLOC);
+    auto s=p.Access(slot),k=p.Access(keep);
+    auto push=p.Add(IC_PUSH,RT_I64,p.Address(slot));
+    p.code[push].runtime=false;
+    p.Add(IC_CALL,RT_U0,push,1);
+    auto after=p.Access(slot);
+    p.Run();
+    Check(!p.code[s].local_reg && !p.code[after].local_reg && !p.Promoted(slot),
+          "a call can write the addressed member");
+    Check(p.plan.count==1 && p.Promoted(keep) && p.code[k].local_reg==keep.reg,
+          "keep an unrelated local in a register across the call");
+  }
+  for (const int delta:{0,8,16}) {
+    CProbe p;
+    CArrayDim dim{};
+    auto &array=p.Member(p.i64,-24);
+    array.dim.next=&dim;
+    array.size=16;
+    auto &keep=p.Member(p.i64,-8);
+    auto k=p.Access(keep);
+    auto addr=p.Add(IC_HOLYC_TYPECAST,RT_I64,p.Address(array));
+    if (delta)
+      addr=p.Add(IC_ADD_CONST,RT_I64,addr,NO_IC,delta);
+    auto push=p.Add(IC_PUSH,RT_I64,addr);
+    p.code[push].runtime=false;
+    p.Add(IC_CALL,RT_U0,push,1);
+    p.Run();
+    Check(bool(p.code[k].local_reg)==!delta,
+          "only pass the start of an array without exposing other members");
+  }
+  CProbe p;
+  auto &slot=p.Member(p.i64,-8);
+  auto &keep=p.Member(p.i64,-16);
+  p.Access(keep);
+  p.Add(IC_PUSH,RT_I64,p.Address(slot));
+  p.Run();
+  Check(!p.plan.count,"explicit Push still exposes the frame");
+}
+
 void FrameExposureProbe()
 {
   for (const auto &[offset,escape]:{std::pair{0,false},std::pair{4,false},
@@ -377,6 +421,7 @@ int main()
     PressureProbe();
     AliasProbe();
     NarrowArgumentProbe();
+    CallArgumentProbe();
     FrameExposureProbe();
     ContextProbe();
     ControlProbe();

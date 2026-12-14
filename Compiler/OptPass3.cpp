@@ -80,13 +80,17 @@ static bool OptBoundedFrameAccess(const CHashFun &fun,
                                   const CIntermediateCode &node,int64_t offset,
                                   int64_t origin)
 {
-  const auto width=TypeSize(node.type);
-  if (node.code!=IC_DEREF || node.dim || !width)
+  // OptPass3.HC charges a frame LEA to the member whose address was
+  // taken. PushArg uses a non-runtime IC_PUSH for ordinary call arguments.
+  const bool argument=node.code==IC_PUSH && !node.runtime &&
+                      node.type==RT_I64 && offset==origin;
+  const auto width=argument?1U:TypeSize(node.type);
+  if ((!argument && node.code!=IC_DEREF) || node.dim || !width)
     return false;
   for (auto *m=fun.cls.member_lst_and_root;m;m=m->next)
     if (!(m->flags&(MLF_STATIC|MLF_DOT_DOT_DOT)) && m->size>=int64_t(width) &&
         origin==m->offset && offset>=origin &&
-        (offset!=origin || width<uint64_t(m->size)) &&
+        (argument || offset!=origin || width<uint64_t(m->size)) &&
         uint64_t(offset)-uint64_t(origin)<=m->size-width &&
         (m->offset<0 ? m->offset>=fun.cls.size && m->size<=-m->offset :
          m->offset>=16 && !(m->offset%8) && m->size==8 &&

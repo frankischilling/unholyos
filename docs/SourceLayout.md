@@ -5752,8 +5752,9 @@ The allocation is conservative. A promoted parameter is loaded at its
 declared width at entry and retains the full register value on later
 reads. Its ABI slot still occupies eight bytes. Floating-point
 values, aggregates, arrays, static storage, `noreg` members and unsupported named registers
-also stay in memory. An escaped frame address disables automatic allocation
-for the function. This can keep the index of a local array in memory where
+also stay in memory. An address passed directly to a function keeps the
+addressed member in memory. Other escapes can disable automatic allocation
+for the whole function. This can keep the index of a local array in memory where
 `OptPass3.HC` uses a register, which also changes how the load's conversion
 flags are forwarded. A named register uses its own address check, and pointer
 retypes that keep the same raw type still access that register. This lets
@@ -6083,10 +6084,18 @@ terminal results, including the default input in `AsmAndC1.HC` and
 single frame member, following the address accounting in
 `Compiler/OptPass3.HC`. A partial access, including one at the first byte,
 keeps that member in memory while other eligible locals can use registers.
-When an address escapes or crosses a member boundary, the allocator retains
-the whole-frame check. A
-dereference through the full slot's explicit address preserves the memory
-operand used by the reference x87 conversion.
+The reference counts each frame LEA against the member that contains its
+offset. When a call takes the address of a local, parameter or array at
+its starting offset, the C++ allocator checks each candidate separately.
+The callee can change the addressed slot, so later reads still use memory.
+`Linux/Fixtures/CallFrameProbe.HC` checks the JIT member records and runs
+the same writes in JIT and loaded AOT code.
+
+The C++ check remains conservative for a displaced address passed to a
+call, a pointer stored for later use or an access across a member boundary.
+An explicit HolyC `Push` still disables automatic register allocation.
+A dereference through the full slot's explicit address preserves the
+memory operand used by the reference x87 conversion.
 
 ## Stack temporaries and branch layout
 
