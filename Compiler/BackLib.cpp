@@ -144,6 +144,29 @@ CCodeBytes ICBitMemory(CICode op,uint8_t base,uint8_t index,bool immediate,int64
   return code;
 }
 
+CCodeBytes ICBitTestReg(CRawType type,uint8_t reg,unsigned bit)
+{
+  if (!IsInt(type) || reg>=16 || bit>=64)
+    return {};
+  CCodeBytes code{};
+  const auto test_type=ICBitTestType(type,bit);
+  if (test_type==RT_U8) {
+    if (reg>=4)
+      ICU8(code,reg>=8?0x41:0x40);
+    ICU8(code,0xF6);
+    ICU8(code,0xC0|(reg&7));
+    ICU8(code,1U<<bit);
+  } else {
+    if (test_type==RT_U64 || reg>=8)
+      ICU8(code,0x40|(test_type==RT_U64?8:0)|(reg>=8));
+    ICU8(code,0x0F);
+    ICU8(code,0xBA);
+    ICU8(code,0xE0|(reg&7));
+    ICU8(code,bit);
+  }
+  return code;
+}
+
 static uint8_t ICUpdateOpcode(uint8_t op)
 {
   switch (op) {

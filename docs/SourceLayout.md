@@ -6092,6 +6092,15 @@ selects byte TEST or a wider BT. Other masks that fit in 32 bits use
 the AL, AX or EAX forms in `Compiler/BackC.HC::ICAndBranch`. The
 probes check the selected condition flags and accumulator values.
 
+`Compiler/BackC.HC::ICBrBitOps` uses byte TEST below bit 8 and
+dword BT for bits 8 through 31. For example, `Compiler/OptPass5.HC`
+checks `MDF_IMM` at bit 9 of a 16-bit `CICType` field. The dword read
+can include a neighboring field. For masks at bit 32 and above, a
+64-bit operand selects qword BT. A narrow operand keeps dword BT,
+so the processor uses the low five bits of the index. These tests
+leave RAX intact. `WordBitProbe.HC` exercises both outcomes in JIT
+and loaded code, including an adjacent field and bit 32 on a register.
+
 For a condition such as `if (x&mask)`, `Compiler/OptLib.HC` combines
 the AND and the branch. When both operands are direct integers,
 `Compiler/BackC.HC::ICAndBranch` tests the narrower width. It can use
