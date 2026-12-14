@@ -33,7 +33,7 @@ static void VerifyKeyboardSoundDemos(CCharacterGraphicsTest &test)
   test.wait_text("Down:");
   // MorseWaitKey measures the time between guest messages. Queue both
   // edges of the dot together and start timing the dash after Snd(74).
-  GuestKeyStroke(test.vm,"a");
+  KeyboardEvents(test.vm,KeyboardEvent("a",true)+","+KeyboardEvent("a",false));
   test.wait_text(".E ");
   wait_note(0);
   KeyboardKey(test.vm,"a",true);
