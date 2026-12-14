@@ -63,6 +63,31 @@ UnholyOS kernel entry and `vmware.log` for the virtual CPU monitor.
 Confirm the desktop separately. The guest's FPS display uses the last
 window refresh interval. Sampling it can miss stalls and repeated frames.
 
+## File Manager keyboard check
+
+Build both DVD configurations with the pinned DVD available locally.
+
+```sh
+make -j12 vmware vmware-reference TEMPLEOS_REFERENCE_ISO=/path/to/TOS_Distro.ISO
+vmrun -T ws start /path/to/VMs/TempleOS-DVD/Boot.vmx nogui
+vmrun -T ws start /path/to/VMs/UnholyOS-DVD/Boot.vmx nogui
+```
+
+The comparison used Workstation 17.6.4 build 24832109 in ULM mode
+with the settings above, `build/unholyos.iso` and the
+[stock DVD](ScheduledFrames.md). The UnholyOS serial log reached
+`UnholyOS: kernel entered in 64-bit mode`. Both desktops showed two
+terminals. The test sent keys through temporary loopback-only display
+connections. Use the Workstation console instead for a manual run.
+
+Maximize the terminal with `WinMax;`. Enter the `fm_keys` declaration,
+`FMWatch` definition and `KeyDevAdd` call from
+[`RunFileManager`](../Linux/TestFileManager.hpp). Enter `FileMgr;0;`,
+press Z, Alt+R, Down and Shift+Escape, then enter the line that calls
+`KeyDevRem` and prints the counter. Both guests returned to `T:/Home>`
+and printed `FM keys 111`. The [automated test](Boot.md#file-manager-and-pickers)
+also checks the selected filename on a scratch RAM disk.
+
 ## Measure window updates during a game
 
 On each live DVD, paste or type this helper at the HolyC prompt. It

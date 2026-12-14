@@ -91,6 +91,25 @@ inline void CCharacterGraphicsTest::RunFileManager()
   const auto choose_menu = [&](std::string_view name) {
     click_cell(visible(wait_text(name)).find(name), mouse);
   };
+  enter_setup("I64 fm_keys=0;");
+  enter_setup("Bool FMWatch(I64 ch,I64 sc) {");
+  enter_setup("if (!Fs->put_doc||Fs->put_doc->desc!='FileMan') return FALSE;");
+  enter_setup("if (ch=='z') {fm_keys+=1;return TRUE;}");
+  enter_setup("if (sc&SCF_ALT && sc.u8[0]==0x13) {fm_keys+=10;return TRUE;}");
+  enter_setup("if (sc.u8[0]==SC_CURSOR_DOWN) fm_keys+=100;");
+  enter_setup("return FALSE;}");
+  enter_setup("CKeyDevEntry *fm_watch=KeyDevAdd(&FMWatch,NULL,0x20000000);");
+  open_manager();
+  key("z");
+  key("alt-r");
+  key("down");
+  wait([&](const Cells &) { return selected("Choice.HC"); },
+       "The key hook did not pass the arrow through to DolDoc");
+  close_manager();
+  enter_setup(R"(KeyDevRem(fm_watch);"FM keys %d\n",fm_keys;)");
+  wait_text("FM keys 111");
+  std::cout << "File Manager dispatched ordinary, Alt and cursor keys through PutKey\n";
+
   open_manager();
   key("ret");
   wait_text("MOUNT ISO.C FILE");
