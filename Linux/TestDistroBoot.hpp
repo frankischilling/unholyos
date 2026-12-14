@@ -852,7 +852,17 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     const bool supplemental_install=mode=="--supplemental-install";
     const bool supplemental_raw=mode.starts_with("--supplemental-raw");
-    CMonitor vm(qemu, hard_drive ? fs::path{} : media, dir, "pc", "512", false,
+    const char *machine = "pc";
+    const auto *accel = std::getenv("FRAME_ACCEL");
+    if (accel) {
+      Check(std::getenv("SCHEDULED_FRAMES") || std::getenv("SCHEDULED_PROFILE") ||
+            std::getenv("SCHEDULED_LOS"),
+            "FRAME_ACCEL requires SCHEDULED_FRAMES, SCHEDULED_PROFILE or SCHEDULED_LOS");
+      Check(std::string_view(accel) == "tcg" || std::string_view(accel) == "kvm",
+            "FRAME_ACCEL must be tcg or kvm");
+      machine = std::string_view(accel) == "kvm" ? "pc,accel=kvm" : "pc,accel=tcg";
+    }
+    CMonitor vm(qemu, hard_drive ? fs::path{} : media, dir, machine, "512", false,
                 hard_drive ? media : (supplemental_install || supplemental_raw) ? dir/"owned.img" : fs::path{},
                 supplemental_install,
                 reference || mode=="--dirty-vga" || mode=="--dc-callback-identity" ||
@@ -914,6 +924,14 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
              mode=="--game-template")
       vm.ResetDeadline(90s);
     vm.Connect();
+    if (accel) {
+      const auto reply = vm.Command(R"({"execute":"query-kvm"})");
+      const bool kvm = std::string_view(accel) == "kvm";
+      Check(reply.find(kvm ? R"("enabled": true)" : R"("enabled": false)") !=
+                std::string::npos,
+            "QEMU did not confirm the requested frame accelerator");
+      std::cout << "Frame accelerator " << accel << " confirmed by QEMU\n";
+    }
     if (hard_drive)
       ChooseHDBoot(vm, dir);
     const auto boot = reference ? "" : vm.Boot(dir / "serial.log");

@@ -208,3 +208,67 @@ and matched both seeded stock color and depth buffers. Of 959 samples,
 `GrProbabilityDepthSpan.next`. These are profile timings, not evidence
 of normal 60 Hz display updates. Neither game established a remaining
 frame-rate deficit in these samples. No runtime change was made.
+
+## Comparing VM accelerators
+
+Terry A. Davis's `Sup1Bin/QEMU/emu1core` starts QEMU with KVM and the
+host CPU. It also requests `kernel_irqchip=off`. That last option depends
+on the host. On this WSL machine QEMU 8.2.2 rejected it with
+`KVM does not support userspace APIC`. KVM worked with its default
+interrupt controller. The normal Linux launcher tries KVM when the
+device exists and allows a software fallback. The comparison below
+requires the selected accelerator and checks QEMU's `query-kvm` reply.
+
+Keep the same CPU model, VM size and host affinity in all four runs.
+Run one VM at a time. KVM requires access to `/dev/kvm`.
+
+```sh
+make -j8 all build/unholyos-probes.iso build/Linux/TestBoot
+SCHEDULED_FRAMES=1 FRAME_ACCEL=tcg taskset -c 6 build/Linux/TestBoot \
+  --tree-checkers qemu-system-x86_64 build/unholyos-probes.iso build/tcg-uh
+SCHEDULED_FRAMES=1 FRAME_ACCEL=kvm taskset -c 6 build/Linux/TestBoot \
+  --tree-checkers qemu-system-x86_64 build/unholyos-probes.iso build/kvm-uh
+SCHEDULED_FRAMES=1 FRAME_ACCEL=tcg taskset -c 6 build/Linux/TestBoot \
+  --tree-checkers-reference qemu-system-x86_64 build/TOS_Distro.ISO build/tcg-stock
+SCHEDULED_FRAMES=1 FRAME_ACCEL=kvm taskset -c 6 build/Linux/TestBoot \
+  --tree-checkers-reference qemu-system-x86_64 build/TOS_Distro.ISO build/kvm-stock
+```
+
+The host reads the observation count directly about every 30 ms.
+When it sees at least 45 intervals, it reports the rate from the first
+nonzero sample to the last, alongside guest elapsed time divided by host
+elapsed time over those intervals. Polling adds uncertainty at both
+ends. A ratio near one means the guest clock kept pace during that
+sample. The original 90 guest intervals still supply the frame
+percentiles. Neither clock measures physical display latency.
+
+### Windows
+
+With native QEMU 9.2.0 and WHPX on this Windows host, the UnholyOS
+DVD reached the terminal but `winmgr.updates` stayed at 7 for six
+seconds. QEMU logged an interrupt injection failure. With
+`-accel whpx,kernel-irqchip=off`, the counter advanced and the terminal
+accepted keys. The [Windows launcher](Boot.md) uses this setting.
+The window manager still uses the period in TempleOS
+`Kernel/KernelA.HH`, 1001/30000 seconds. Increasing the refresh target
+would change how often programs receive drawing callbacks.
+
+For the interactive comparison I used the distribution build from
+`04cc8ad6` and the stock DVD on a Core i7-13700H. I ran the Windows
+command in [Boot](Boot.md) with each DVD, once with the WHPX setting
+above and once with `-accel tcg`. To read the update counter and send
+keys, I replaced `-serial stdio` with
+`-serial file:boot.log -monitor none -qmp stdio -no-reboot`.
+UnholyOS logged entry to the 64-bit kernel. Both guests opened
+TreeCheckers and displayed the board. One initial TCG run of UnholyOS
+missed part of the typed command. I repeated it with more time between
+keys and checked the resulting screen before counting updates.
+
+| Guest | WHPX updates/s | TCG updates/s |
+| --- | ---: | ---: |
+| UnholyOS | 30.02 | 29.83 |
+| TempleOS | 30.04 | 29.89 |
+
+Each sample covered about six host seconds with one VM running. The
+boards were unseeded. Both accelerators kept up in these short samples.
+They say little about heavier scenes or how many frames SDL displayed.

@@ -7,12 +7,24 @@ make -j4 --output-sync=target all
 make run
 ```
 
-For a native Windows QEMU launch, run this from the repository after building
-the ISO in WSL.
+On Linux, `make run` tries KVM when `/dev/kvm` exists. QEMU can fall back
+to software emulation if the device is unavailable. Use
+`make run QEMU_ACCEL=kvm` to require acceleration or
+`make run QEMU_ACCEL=tcg` to reproduce a software run.
+
+From a Windows drive in WSL, use `make run-windows` to start the native
+Windows QEMU executable with Windows Hypervisor Platform (WHPX).
+Both run targets accept `RUN_ISO=path/to/disc.iso` to boot another DVD.
+To start the same Windows VM from PowerShell after building in WSL, run
 
 ```powershell
-qemu-system-x86_64.exe -machine pc,pcspk-audiodev=spk -audiodev sdl,id=spk -cpu qemu64 -m 512 -boot d -cdrom build/unholyos.iso -serial stdio
+qemu-system-x86_64.exe -machine pc,pcspk-audiodev=spk -accel whpx,kernel-irqchip=off -display sdl -audiodev sdl,id=spk -cpu qemu64 -smp 1 -m 512 -rtc clock=rt -boot d -cdrom build/unholyos.iso -serial stdio
 ```
+
+The Windows command requires WHPX. If it is unavailable, replace
+`-accel whpx,kernel-irqchip=off` with `-accel tcg`. See the
+[VM comparison](ScheduledFrames.md#comparing-vm-accelerators) for the
+interrupt setting and how to check frame timing against the host clock.
 
 Both commands send the emulated PC speaker to SDL. Adjust QEMU's app volume
 in the Windows Volume Mixer if the tone is too loud. To run without audio,
