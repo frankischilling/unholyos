@@ -82,10 +82,17 @@ static bool Cell(std::ostream &out,fs::path dir,const std::string &source)
   Thumbnail(out,dir/"first.ppm");
   Thumbnail(out,dir/"last.ppm");
   out<<"<div>"<<status<<" &middot; "<<changed<<" pixels changed</div>";
-  if (status.find("returned")==status.npos)
-    out<<"<b>"<<std::fixed<<std::setprecision(2)<<count/elapsed<<"</b> updates/s";
-  else
+  if (status.find("returned")!=status.npos)
     out<<"Program returned";
+  else if (status.find('-')!=status.npos)
+    out<<"Program changed state";
+  else {
+    const double rate=count/elapsed;
+    out<<"<b>"<<std::fixed<<std::setprecision(3)<<rate<<"</b> updates/s";
+    if (rate<30)
+      out<<" <span class=slow>Below 30</span>";
+  }
+  out<<"<div>"<<count<<" updates in "<<std::fixed<<std::setprecision(2)<<elapsed<<" s</div>";
   out<<"</td>";
   return true;
 }
@@ -104,8 +111,10 @@ p{max-width:80ch}table{width:100%;border-collapse:collapse}
 th,td{text-align:left;padding:12px 6px;border-bottom:1px solid #aac3c6}
 thead{position:sticky;top:0;background:#17394a;color:white}
 img{margin-right:3px;border:1px solid #c6d1d5}b{color:#075749}strong{color:#a53618}
+.slow{background:#fff1cb;color:#733c00;border-radius:4px;padding:2px 5px}
+#filter:checked~table tbody tr:not(:has(.slow)){display:none}
 </style><h1>UnholyOS and TempleOS on KVM</h1>
-<p>Each pair of images shows the start and end of a three-second sample.
+<p>Each pair of images shows the start and end of a timed sample.
 The rate counts window manager updates per host second. A program can
 redraw the same frame or run its own loop between updates. Concurrent
 VMs share CPU time. Use isolated runs for performance comparisons.</p>
@@ -114,6 +123,11 @@ VMs share CPU time. Use isolated runs for performance comparisons.</p>
 <b>screen</b> records the visible result without either signal.
 Hyphenated labels show transitions. Pixel counts exclude the outer
 16 pixels on each edge. The original programs are by Terry A. Davis.</p>
+<p>The stock window period is 1001/30000 seconds, or about 29.97 updates/s.
+The filter uses a strict 30 updates/s threshold. One extra update in a
+three-second sample changes the result by about 0.33 updates/s.</p>
+<input type=checkbox id=filter>
+<label for=filter>Show only programs below 30 updates/s on either guest</label>
 <table><thead><tr><th>Source<th>TempleOS<th>UnholyOS</tr></thead><tbody>
 )";
   unsigned missing=0;

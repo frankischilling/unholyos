@@ -37,18 +37,24 @@ For a quick coverage pass, use parallel Make jobs. Run suspected
 slowdowns separately with the same host CPU affinity. For example,
 
 ```sh
-taskset -c 6 make -j1 catalog/Demo/Games/Talons catalog-reference/Demo/Games/Talons
+taskset -c 6 make -j1 CATALOG_SECONDS=12 catalog/Demo/Games/Talons catalog-reference/Demo/Games/Talons
 ```
 
 ## Interpreting a row
 
 The stock `Kernel/KernelA.HH` defines `WINMGR_PERIOD` as 1001/30000 seconds.
-The rate counts `winmgr.updates` over three host seconds. Guest scheduling,
+The rate counts `winmgr.updates` over three host seconds by default.
+Set `CATALOG_SECONDS` to a positive whole number for a longer sample.
+Talons, X-Caliber and ToTheFront wait for the drawing callback and two
+completed updates to keep startup work out of the timing. Guest scheduling,
 the timing of two monitor reads and other VMs affect the result. A
 `draw` label means the owner installed a drawing callback. `settings`
 records a change in saved task settings. `screen` means the driver
 observed the screen without either signal. The report omits a rate
-when it sees a return to the prompt. Two identical captures can be a
+when a program changes state or returns to the prompt. The filter shows
+any row with a rate below 30 on either guest, including runs close to the
+stock period. A single update changes a three-second result by about
+0.33 updates per second. Two identical captures can be a
 stationary board, a prompt or two frames at the same animation phase.
 
 The rate is a window manager measurement. It cannot establish display

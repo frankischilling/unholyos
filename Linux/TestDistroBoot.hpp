@@ -865,6 +865,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                 hard_drive ? media : (supplemental_install || supplemental_raw) ? dir/"owned.img" : fs::path{},
                 supplemental_install,
                 reference || mode=="--dirty-vga" || mode=="--dc-callback-identity" ||
+                    mode=="--text-foreground" ||
                     (mode=="--horizontal-lines" && (std::getenv("COVERED_SPAN_BENCH") ||
                                                      std::getenv("THIN_LINE3_BENCH") ||
                                                      std::getenv("THIN_PLOT_BENCH"))) ||
