@@ -278,7 +278,34 @@ void BarrierProbe()
     auto node=p.Binary();
     p.fun.cls.flags|=FF_DOT_DOT_DOT;
     p.Run();
-    Check(!p.Selected(node) && !p.Mask(),"variadic function fallback");
+    Check(!p.Selected(node) && !p.Mask(),"missing variadic frame fallback");
+  }
+  for (bool no_reg_var:{false,true}) {
+    CProbe p;
+    CHashClass i64{};
+    i64.flags=CF_INTERNAL_TYPE;
+    i64.raw_type=RT_I64;
+    i64.size=8;
+    CArrayDim dim{nullptr,127,1};
+    CMemberLst argc{},argv{};
+    argc.next=&argv;
+    argc.member_class=argv.member_class=&i64;
+    argc.flags=argv.flags=MLF_DOT_DOT_DOT;
+    argc.size=argv.size=8;
+    argc.offset=16;
+    argv.offset=24;
+    argc.dim.total_cnt=1;
+    argv.dim.next=&dim;
+    argv.dim.total_cnt=127;
+    p.fun.cls.flags=FF_DOT_DOT_DOT;
+    p.fun.cls.member_lst_and_root=&argc;
+    CHashFun callee{};
+    auto lhs=p.Frame(16),rhs=p.Add(IC_CALL,RT_I64,NO_IC,0,
+                                   reinterpret_cast<uintptr_t>(&callee));
+    auto outer=p.Add(IC_ADD,RT_I64,lhs,rhs);
+    OptPass6(p.code.data(),p.code.size(),&p.fun,no_reg_var);
+    Check(p.Selected(outer)!=no_reg_var && p.Mask()!=no_reg_var,
+          "variadic calls use the same R9 save rule as fixed calls");
   }
   {
     CProbe p;

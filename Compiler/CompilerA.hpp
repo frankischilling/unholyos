@@ -1010,6 +1010,7 @@ inline void OptPass012(CIntermediateCode *code,uint32_t count)
 }
 bool OptIntBinary(CICode op, uint64_t a, uint64_t b, bool uns, uint64_t &res);
 bool OptAsmRegSafe(const uint8_t *bytes,size_t size);
+bool OptArgFrame(const CHashFun &fun);
 void OptPass3(CIntermediateCode *code, uint32_t count, CHashFun &fun,
               COptRegPlan &plan, bool no_reg_var);
 bool OptAddress(const CIntermediateCode *code,uint32_t root,COptAddress &addr,
