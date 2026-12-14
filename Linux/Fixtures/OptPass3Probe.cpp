@@ -159,6 +159,27 @@ void AliasProbe()
   Check(unsupported.reg==REG_NONE,"unsupported named register reports fallback");
 }
 
+void FloatRegisterProbe()
+{
+  CProbe p;
+  auto &named=p.Member(p.f64,16,10);
+  auto &requested=p.Member(p.f64,-8,REG_ALLOC);
+  auto &ordinary=p.Member(p.f64,-16);
+  auto &fixed=p.Member(p.f64,24,REG_NONE);
+  const auto x=p.Access(named),y=p.Access(requested);
+  const auto bits=p.Access(requested,&p.i64);
+  const auto a=p.Access(ordinary),b=p.Access(fixed);
+  p.Run();
+  Check(p.plan.count==2 && named.reg==10 && p.Promoted(named) &&
+        p.code[x].local_reg==10,"named F64 parameter keeps R10");
+  Check(p.Promoted(requested) && requested.reg!=10 &&
+        p.code[y].local_reg==requested.reg && p.code[bits].local_reg==requested.reg,
+        "an explicit reg F64 local and its integer view share a register");
+  Check(!p.Promoted(ordinary) && !p.Promoted(fixed) &&
+        !p.code[a].local_reg && !p.code[b].local_reg,
+        "ordinary and noreg F64 slots stay in memory");
+}
+
 void NarrowArgumentProbe()
 {
   CProbe p;
@@ -482,14 +503,14 @@ void FrameExposureProbe()
     CProbe p;
     auto &target=p.Member(p.i64,-8,REG_ALLOC);
     auto &narrow=p.Member(p.u8,-9,REG_ALLOC);
-    auto &fp=p.Member(p.f64,-24,REG_ALLOC);
+    auto &fp=p.Member(p.f64,-24);
     auto t=p.Access(target),n=p.Access(narrow),f=p.Access(fp);
     p.Run();
     Check(p.plan.count==2 && p.Promoted(target) && p.code[t].local_reg &&
           p.Promoted(narrow) && p.code[n].local_reg,
           "word and narrow integers can share register allocation");
     Check(!p.Promoted(fp) && !p.code[f].local_reg,
-          "floating slots still use memory");
+          "ordinary floating slots stay in memory");
     const auto &word=p.plan.regs[0].m==&target?p.plan.regs[0]:p.plan.regs[1];
     const auto &small=p.plan.regs[0].m==&narrow?p.plan.regs[0]:p.plan.regs[1];
     Check(word.offset==-8 && small.offset==-9,"register locals keep their original offsets");
@@ -661,6 +682,7 @@ int main()
     AllocationProbe();
     PressureProbe();
     AliasProbe();
+    FloatRegisterProbe();
     NarrowArgumentProbe();
     CallArgumentProbe();
     FrameFieldProbe();
