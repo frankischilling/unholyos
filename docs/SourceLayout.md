@@ -5753,11 +5753,21 @@ declared width at entry and retains the full register value on later
 reads. Its ABI slot still occupies eight bytes. Floating-point
 values, aggregates, arrays, static storage, `noreg` members and unsupported named registers
 also stay in memory. An address passed directly to a function keeps the
-addressed member in memory. Other escapes can disable automatic allocation
+addressed member in memory. The bit instructions also keep a direct
+frame base in memory when the member spans at least eight bytes.
+For example, `Compiler/OptPass3.HC` passes `&used_reg_mask` to `Bts`.
+The bit index and other locals can still use registers.
+
+Other escapes can disable automatic allocation
 for the whole function. This can keep the index of a local array in memory where
 `OptPass3.HC` uses a register, which also changes how the load's conversion
-flags are forwarded. A named register uses its own address check, and pointer
-retypes that keep the same raw type still access that register. This lets
+flags are forwarded. A named register uses its own address check.
+Pointer views with the same raw type share a register whether the compiler
+or the programmer chose it. Each view keeps its own stride.
+`Compiler/OptPass789A.HC` advances `ptr` by one, two or four bytes as
+it writes jump tables. `FrameViewProbe.HC` checks mixed byte and word
+stores alongside a local bit mask in JIT and loaded AOT code.
+Register sharing also lets
 the HolyC and assembly in `Adam/Gr/GrScrn.HC::GrUpdateTextBG` share `dst`
 in RSI, `w1` in R12, and `c` in R13. `OPTf_NO_REG_VAR` and inline assembly
 disable automatic allocation while preserving explicit assignments.
