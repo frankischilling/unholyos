@@ -2539,6 +2539,14 @@ text mode for the current frame. The text-mode presenter samples blink
 at presentation time, and the graphics background and foreground each
 sample it when their layer is drawn.
 
+`GrScrn.UCPP::GrUpdateTextModeText` takes the pending flush once and
+passes the live text, cache and VGA pointers to `GrAsm.asm`. The cell loop
+shares the selection, inversion and blink operations with the background
+and foreground loops. As in `Adam/Gr/GrScrn.HC::GrUpdateTextModeText`, the
+text path clears bit 15 after applying the attributes. It writes the cache
+before the video word, even when a caller redirects video into RAM.
+See [VGA scanline checks](VGAScanlines.md) for the VMware comparison.
+
 `Adam/Win.UCPP` translates `DrawWinGrid`, `WinGrid`, and `CtrlAltG`
 from `Adam/Win.HC`. `WinFinalUpdate` draws the grid and coordinates
 before the progress bars, menu, and pointer. The grid form edits the

@@ -71,18 +71,6 @@ extern "C" void GrZoomInScrnCpp()
                       table, stride, cols, rows, zoom, tail);
 }
 
-static uint8_t TextAttr(uint32_t ch, bool blink)
-{
-  uint8_t attr = ch >> 8;
-  if (ch & ATTRF_SEL)
-    attr ^= 0xFF;
-  static_assert(ATTRF_INVERT == (ATTRF_BLINK << 1));
-  const auto swaps = ch ^ (blink ? ch << 1 : 0U);
-  if (swaps & ATTRF_INVERT)
-    attr = (attr << 4) | (attr >> 4);
-  return attr;
-}
-
 static bool GrTextBlink()
 {
   return (__atomic_load_n(&cnts.jiffies,__ATOMIC_RELAXED)*5/JIFFY_FREQ)&1;
@@ -229,14 +217,7 @@ static void GrUpdateTextModeText(bool blink)
   auto *dst =
       reinterpret_cast<volatile uint16_t *>(text.vga_text_alias);
   const bool flush = GrTakeVGAFlush();
-  const auto cells = GrTextCells();
-  for (int64_t i = 0; i < cells; i++) {
-    const auto ch = gr.text_base[i];
-    uint16_t cell =
-        (ch & 0xFF) | (static_cast<uint16_t>(TextAttr(ch, blink) & 0x7F) << 8);
-    if (flush || gr.vga_text_cache[i] != cell)
-      dst[i] = gr.vga_text_cache[i] = cell;
-  }
+  GrUpdateTextModeCells(dst,gr.text_base,gr.vga_text_cache,GrTextCells(),flush,blink);
 }
 
 extern "C" void GrUpdateVGAWords(volatile uint64_t *vga, const uint8_t *cache,

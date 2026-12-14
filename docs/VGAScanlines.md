@@ -61,3 +61,61 @@ The difference between the revised and reference medians was smaller
 than the variation between samples. This workload suspends the window
 manager and forces every plane through the VGA aperture. It cannot
 measure interactive frame rate.
+
+## VGA text
+
+`make test-color-planes` compares the assembly against the operations in
+`Adam/Gr/GrScrn.HC::GrUpdateTextModeText`. It checks all 256 attributes
+with all 16 flag combinations, both blink phases and both flush states.
+Half the cache starts with matching words. The test fills video RAM with
+0xFFFF so even an unnecessary write to a clean cell changes the result.
+It also checks 96 cases with separate and overlapping buffers.
+
+I booted both DVDs with the VMware settings above. In a maximized terminal
+with autocomplete off, I ran the following code on each guest. The first
+check covers the text mask, selection and inversion. The second changes
+one word in video RAM and another in the source. Only the changed source
+word should reach video RAM on the next pass.
+
+```c
+U0 TextTime(){
+  I64 i,k,n=TEXT_ROWS*TEXT_COLS,t[5],ok=0;F64 start;
+  U8 *old=text.vga_text_alias;U16 *v=CAlloc(2*n);
+  U32 *s=CAlloc(4*n),*o=gr.text_base;
+  Bool b=Suspend(sys_winmgr_task);
+  text.vga_text_alias=v;gr.text_base=s;
+  s[0]=0x2E58;s[1]=0x40002E58;s[2]=0x20002E58;
+  VGAFlush;GrUpdateTextModeText;
+  if(v[0]==0x2E58&&v[1]==0x5158&&v[2]==0x6258)ok++;
+  v[0]=0xFFFF;s[1]=0x2E58;GrUpdateTextModeText;
+  if(v[0]==0xFFFF&&v[1]==0x2E58)ok++;
+  for (k=0;k<5;k++) {
+    start=tS;
+    for (i=0;i<1000;i++) GrUpdateTextModeText;
+    t[k]=ToI64((tS-start)*1000000);
+  }
+  text.vga_text_alias=old;gr.text_base=o;VGAFlush;
+  Suspend(sys_winmgr_task,b);Free(s);Free(v);
+  "Pass %d\n",ok;
+  for (k=0;k<5;k++) "Batch %d us\n",t[k];
+}
+TextTime;
+```
+
+Both guests printed `Pass 2`. The median of five batches of 1,000 cached
+updates was 5,762 µs on UnholyOS and 8,945 µs on TempleOS. These calls
+used RAM and a suspended window manager.
+
+After restoring the desktop, I measured the window manager separately.
+Both guests counted 297 updates in 9,929 guest milliseconds, about 29.9
+updates per second. This sample covers the terminal with no game running.
+
+```c
+U0 Rate(){
+  I64 a=winmgr.updates;
+  F64 t=tS;
+  Sleep(10000);
+  "Count %d %d\n",winmgr.updates-a,ToI64((tS-t)*1000);
+}
+Rate;
+```

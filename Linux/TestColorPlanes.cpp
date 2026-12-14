@@ -13,6 +13,7 @@ void DCBlotColor4(uint8_t *,const uint8_t *,uint8_t *,uint64_t);
 void GrUpdateLine64(volatile uint8_t **,const uint8_t **,size_t,uint8_t **);
 void GrUpdateLine64FlushCache(volatile uint8_t **,const uint8_t **,size_t,uint8_t **);
 void GrUpdateVGAWords(volatile uint64_t *,const uint8_t *,const uint16_t *,unsigned);
+void GrUpdateTextModeCells(volatile uint16_t *,const uint32_t *,uint16_t *,int64_t,bool,bool);
 // Other entry points in GrAsm.asm reference these globals.
 uint64_t gr,text;
 uint8_t *rev_bits_table;
@@ -124,6 +125,78 @@ static int VerifyVGALines()
           }
   }
   std::cout<<cases<<" VGA line comparisons and pointer advances passed\n";
+  return 0;
+}
+
+static uint16_t TextCell(uint32_t ch,bool blink)
+{
+  uint8_t attr=ch>>8;
+  if (ch&(1U<<30))
+    attr^=255;
+  if (ch&(1U<<29))
+    attr=(attr<<4)|(attr>>4);
+  if ((ch&(1U<<28)) && blink)
+    attr=(attr<<4)|(attr>>4);
+  return (ch&255)|((attr&127)<<8);
+}
+
+static int VerifyTextMode()
+{
+  // Each attribute appears with every combination of the four flags.
+  // The displacement bits and underline must not reach the VGA word.
+  constexpr size_t count=256*16;
+  std::array<uint32_t,count> src;
+  std::array<uint16_t,count> vga,cache,expected;
+  for (unsigned i=0;i<count;i++)
+    src[i]=((i>>8)<<28)|0x03FF0000|((i&255)<<8)|(255-(i&255));
+  for (bool blink:{false,true})
+    for (bool flush:{false,true}) {
+      for (unsigned i=0;i<count;i++) {
+        expected[i]=TextCell(src[i],blink);
+        cache[i]=expected[i]^(i&1);
+        vga[i]=0xFFFF;
+      }
+      GrUpdateTextModeCells(vga.data(),src.data(),cache.data(),count,flush,blink);
+      for (unsigned i=0;i<count;i++)
+        if (cache[i]!=expected[i] || vga[i]!=((flush || (i&1)) ? expected[i] : 0xFFFF)) {
+          std::cerr<<"VGA text mismatch at cell "<<i<<", flush "<<flush
+                   <<", blink "<<blink<<'\n';
+          return 1;
+        }
+    }
+
+  // Compare the whole buffer, including bytes outside the active cells.
+  struct Layout {unsigned dst,src,cache;};
+  constexpr Layout layouts[]={{9,64,176},{68,64,176},{9,64,69},
+                              {9,64,10},{68,64,67},{65,64,65}};
+  std::mt19937 random(73);
+  for (auto [d,s,c]:layouts)
+    for (unsigned n:{0,1,2,23})
+      for (bool blink:{false,true})
+        for (bool flush:{false,true}) {
+          std::array<uint8_t,256> bytes;
+          for (auto &b:bytes) b=random();
+          auto want=bytes;
+          for (unsigned i=0;i<n;i++) {
+            uint32_t ch;
+            std::memcpy(&ch,want.data()+s+i*4,4);
+            auto cell=TextCell(ch,blink);
+            auto *entry=want.data()+c+i*2;
+            if (flush || std::memcmp(entry,&cell,2)) {
+              std::memcpy(entry,&cell,2);
+              std::memcpy(want.data()+d+i*2,&cell,2);
+            }
+          }
+          GrUpdateTextModeCells(reinterpret_cast<uint16_t *>(bytes.data()+d),
+                                reinterpret_cast<uint32_t *>(bytes.data()+s),
+                                reinterpret_cast<uint16_t *>(bytes.data()+c),n,flush,blink);
+          if (bytes!=want) {
+            std::cerr<<"VGA text overlap mismatch at offsets "<<d<<' '<<s<<' '<<c
+                     <<", count "<<n<<", flush "<<flush<<", blink "<<blink<<'\n';
+            return 1;
+          }
+        }
+  std::cout<<"VGA text attributes, cache hits and overlapping writes passed\n";
   return 0;
 }
 
@@ -269,7 +342,7 @@ static void MeasureVGAWords()
 
 int main()
 {
-  if (VerifyPlanes() || VerifyVGALines() || VerifyVGAWords()) return 1;
+  if (VerifyPlanes() || VerifyVGALines() || VerifyTextMode() || VerifyVGAWords()) return 1;
   MeasurePlanes();
   MeasureVGALines();
   MeasureVGAWords();
