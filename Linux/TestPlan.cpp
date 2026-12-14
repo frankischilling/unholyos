@@ -171,6 +171,7 @@ static unsigned Weight(std::string_view target)
       {"test-heap-log-native", 35},
       {"test-help-idx", 5},
       {"test-home-default-tools", 15},
+      {"test-home-snippets", 30},
       {"test-home-startup", 5},
       {"test-horizontal-lines", 15},
       {"test-host-disc", 10},

@@ -59,7 +59,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--wallpaper-fish" || mode == "--wallpaper-fish-reference" ||
       mode == "--wallpaper-ctrl" || mode == "--wallpaper-ctrl-reference" ||
       mode == "--slider-demo" || mode == "--slider-demo-reference" ||
-      mode == "--bling" || mode == "--bling-reference" ||
+      mode == "--bling" || mode == "--bling-reference" || mode == "--home-snippets" ||
       mode == "--supplemental-theme" || mode == "--supplemental-theme-reference" ||
       mode == "--supplemental-hymns" || mode == "--supplemental-hymns-reference" ||
       mode == "--supplemental-awake" || mode == "--supplemental-awake-reference" ||

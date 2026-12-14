@@ -79,6 +79,7 @@
 #include "TestWallPaperCtrl.hpp"
 #include "TestSliderDemo.hpp"
 #include "TestBling.hpp"
+#include "TestHomeSnippets.hpp"
 #include "TestSupplementalTheme.hpp"
 #include "TestSupplementalHymns.hpp"
 #include "TestFillTri.hpp"
@@ -1216,6 +1217,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--web-log-demos")) {
       VerifyWebLogDemos(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode=="--home-snippets") {
+      VerifyHomeSnippets(test);
       vm.Quit();
       return 0;
     }
