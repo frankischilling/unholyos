@@ -60,6 +60,15 @@ static void VerifySupplementalRaw(CCharacterGraphicsTest &test,const fs::path &b
     test.cmd(R"("ISO raw %d\n",ib && isz==5 && !MemCmp(ib,"HELLO",5) && !ib[5];)");
     test.wait_text_at_column("ISO raw 1",1);
     test.enter_setup("Free(ib);");
+    test.enter_setup(R"(ib=FileReadRaw("T:/PAIR.HC",&isz,&ia);)");
+    test.cmd(R"("ISO pair %d\n",ib && isz==5 && !MemCmp(ib,"HELLO",5) && !ib[5];)");
+    test.wait_text_at_column("ISO pair 1",1);
+    test.enter_setup("Free(ib);CDirEntry jentry;CDateStruct jdate;");
+    test.enter_setup(R"(Bool jfound=FileFind("T:/PAIR.HC",&jentry);)");
+    test.enter_setup("Date2Struct(&jdate,jentry.datetime);");
+    test.cmd(R"("ISO date %d %d %d %d %d %d\n",jfound,jentry.size,jdate.year,jdate.mon,jdate.day_of_mon,jdate.sec100;)");
+    test.wait_text_at_column("ISO date 1 5 2026 12 8 67",1);
+    test.enter_setup("Free(jentry.full_name);");
   }
   std::cout<<"The original supplemental FileRaw utility preserved raw archives and whole-file data\n";
 }

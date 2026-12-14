@@ -1,5 +1,5 @@
 #include "DskISORedSea.UHPP"
-#include "../../../Kernel/KernelB.UHPP"
+#include "../../../Kernel/BlkDev/FileSysISO.UHPP"
 
 extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);
 
@@ -15,18 +15,11 @@ struct CCDVDUserData
   uint16_t path_entry_num;
 };
 
-struct CISO1DirEntry
-{
-  uint8_t len,ext_attr_len,loc[8],size[8],date[7],flags,interleave,gap;
-  uint8_t vol_seq_num[4],name_len;
-};
-
 struct CISO1PathEntry
 {
   uint8_t name_len,ext_attr_len,loc[4],parent[2];
 };
 
-static_assert(sizeof(CISO1DirEntry)==33 && offsetof(CISO1DirEntry,name_len)==32);
 static_assert(sizeof(CISO1PathEntry)==8 && offsetof(CISO1PathEntry,parent)==6);
 
 struct CISO1Layout
@@ -156,26 +149,15 @@ static void DVDDirRecord(uint8_t *dst,const CDirEntry &de,const char *name,
                          size_t len,bool wide,bool special)
 {
   CISO1DirEntry entry{};
-  CDateStruct ds;
-  Date2Struct(ds,de.datetime);
-  if (ds.year>=1900 && ds.year<=2155) {
-    entry.date[0]=ds.year-1900;
-    entry.date[1]=ds.mon;
-    entry.date[2]=ds.day_of_mon;
-    entry.date[3]=ds.hour;
-    entry.date[4]=ds.min;
-    entry.date[5]=ds.sec;
-  }
+  Date2ISO1(entry.date,de.datetime);
   auto &data=DVDUserData(de);
-  if (de.attr&RS_ATTR_DIR) {
-    entry.flags=2;
-    DVDPutBoth(entry.loc,DVDDirLoc(data,wide),4);
-    DVDPutBoth(entry.size,data.dir_blks[wide]*DVD_BLK_SIZE,4);
-  } else {
-    DVDPutBoth(entry.loc,data.loc,4);
-    DVDPutBoth(entry.size,de.size,4);
-  }
-  DVDPutBoth(entry.vol_seq_num,1,2);
+  const bool dir=de.attr&RS_ATTR_DIR;
+  entry.flags=dir?ISO1_ATTR_DIR:0;
+  const uint32_t loc=dir?DVDDirLoc(data,wide):data.loc;
+  const uint32_t size=dir?data.dir_blks[wide]*DVD_BLK_SIZE:de.size;
+  entry.loc={loc,__builtin_bswap32(loc)};
+  entry.size={size,__builtin_bswap32(size)};
+  entry.vol_seq_num={1,0x0100};
   entry.name_len=len<<(wide && !special);
   entry.len=DVDDirRecordSize(entry.name_len);
   MemCpy(dst,&entry,sizeof(entry));

@@ -1,0 +1,41 @@
+#pragma once
+
+#include "../KernelB.UHPP"
+
+constexpr int ISO1_BASE_YEAR=1900;
+constexpr uint8_t ISO1_ATTR_DIR=2,ISO1_ATTR_MULTI_EXTENT=0x80;
+
+struct CISO1Date
+{
+  uint8_t year,mon,day,hour,min,sec,sec100;
+};
+
+// The variable-length identifier follows name_len on the disc.
+struct CISO1DirEntry
+{
+  uint8_t len,ext_attr_len;
+  CPalindromeU32 loc,size;
+  CISO1Date date;
+  uint8_t flags,interleave,gap;
+  CPalindromeU16 vol_seq_num;
+  uint8_t name_len;
+};
+
+static_assert(sizeof(CISO1Date)==7 && offsetof(CISO1Date,sec100)==6);
+static_assert(sizeof(CISO1DirEntry)==33 && offsetof(CISO1DirEntry,loc)==2 &&
+              offsetof(CISO1DirEntry,size)==10 && offsetof(CISO1DirEntry,date)==18 &&
+              offsetof(CISO1DirEntry,flags)==25 && offsetof(CISO1DirEntry,vol_seq_num)==28 &&
+              offsetof(CISO1DirEntry,name_len)==32);
+
+inline void Date2ISO1(CISO1Date &dst,CDate cdt)
+{
+  CDateStruct ds;
+  Date2Struct(ds,cdt);
+  dst.year=ds.year-ISO1_BASE_YEAR;
+  dst.mon=ds.mon;
+  dst.day=ds.day_of_mon;
+  dst.hour=ds.hour;
+  dst.min=ds.min;
+  dst.sec=ds.sec;
+  dst.sec100=ds.sec100;
+}

@@ -59,6 +59,13 @@ static Bytes SupplementaryDVD()
     constexpr uint8_t joliet_name[]{0,'R',0,'E',0,'A',0,'D',0,'.',0,'T',0,'X',0,'T',0,';',0,'1'};
     record(directory+68,file_sector,5,false,supplementary ?
            std::span<const uint8_t>(joliet_name) : std::span<const uint8_t>(primary_name));
+    if (supplementary) {
+      // The high bytes and the incomplete final pair do not enter the name.
+      constexpr uint8_t pairs[]{1,'P',2,'A',3,'I',4,'R',5,'.',6,'H',7,'C',8};
+      const size_t pos=directory+68+disc[directory+68];
+      record(pos,file_sector,5,false,pairs);
+      disc[pos+24]=67;
+    }
   }
   descriptor(18,ISOT_TERMINATOR);
   std::copy_n("HELLO",5,disc.begin()+file_sector*DVD_BLK_SIZE);
@@ -210,6 +217,7 @@ static int TestDVDSupplementary(const char *qemu,const fs::path &boot_media,
 
     CMonitor vm(qemu,boot_media,dir,"pc","512",false,disk,false,reference);
     vm.Connect();
+    vm.ResetDeadline(90s);
     const auto boot=reference ? "" : vm.Boot(dir/"serial.log");
     auto test=OriginalKernelTerminal(vm,dir,boot,reference);
     // Use normal key timing while checking disc operations, including command echo.
@@ -238,6 +246,7 @@ static int TestDVDSupplementary(const char *qemu,const fs::path &boot_media,
       test.wait_text("JOLFILE 1");
       test.enter_setup("Free(jfile);");
     }
+    vm.ResetDeadline(120s);
     test.enter_setup("BlkRead(jd,jb,0,jd->size);");
     test.enter_setup(R"("JOLBUF %X %X %X\n",jb,jd->size,Fs;)");
     const auto [address,blocks,task]=test.addresses("JOLBUF ",{1,1,1});
@@ -295,6 +304,7 @@ static void VerifyDVDDescriptorRemount(const char *qemu,const fs::path &media,
   fs::create_directories(dir);
   CMonitor vm(qemu,media,dir,"pc","512",false);
   vm.Connect();
+  vm.ResetDeadline(90s);
   const auto boot=vm.Boot(dir/"serial.log");
   auto test=OriginalKernelTerminal(vm,dir,boot,false);
   const auto symbols=ReadBootSymbols(vm);
@@ -303,6 +313,8 @@ static void VerifyDVDDescriptorRemount(const char *qemu,const fs::path &media,
   Check(test.in_memory(test.base,sizeof(CCharacterGraphicsTest::Cells)),
         "Invalid DVD remount terminal text buffer");
   test.wait_text("T:/Home>");
+  // Start the media-change interval after the desktop has booted.
+  vm.ResetDeadline(30s);
   test.cmd("WinMax;AutoComplete(0);");
 
   ChangeDVD(vm,invalid);
@@ -313,6 +325,7 @@ static void VerifyDVDDescriptorRemount(const char *qemu,const fs::path &media,
         "The media change did not report the unsupported descriptor");
   test.snapshot("dvd-rejected");
 
+  vm.ResetDeadline(30s);
   ChangeDVD(vm,media);
   test.cmd(R"(DskChg('T');"DVD restored %d %d\n",dd->fs_type,Cd("/Home");)");
   test.wait_text("DVD restored 1 1");
