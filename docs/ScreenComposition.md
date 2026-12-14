@@ -84,3 +84,39 @@ and use a separate capture directory. Compare the fill records in
 `rays.bin`, `ray-edges.bin` and `branches.bin` and the window results in
 `checks.bin` and `messages.bin`. The overlay timings cover 400 calls per
 sample. Only the scheduled test measures desktop and game frame intervals.
+
+### Results for 0160d8c2
+
+GCC 13.3.0 and NASM 2.16.01 built the images above. QEMU 8.2.2 booted
+each DVD separately with `-machine pc -cpu qemu64 -smp 1 -m 512 -rtc
+clock=rt -boot d -cdrom IMAGE -display none -monitor none -serial
+file:serial.log -qmp stdio -no-reboot`. The window pump, fill and stock
+tests also use the driver's debug console and GDB socket. The UnholyOS
+serial log reached `UnholyOS: kernel entered in 64-bit mode`.
+
+With both revisions pinned to WSL CPU 6, the median time for 400 blits
+fell in all three cases. Each run checked all 307,200 destination bytes
+per case and all 256 transparency masks.
+
+| Overlay | Parent e537106c, ms | 0160d8c2, ms |
+| --- | ---: | ---: |
+| Sparse | 47.81 | 37.01 |
+| Mixed | 113.85 | 97.39 |
+| Opaque | 80.99 | 72.37 |
+
+The scheduled runs used 90 consecutive frame intervals per workload.
+The TreeCheckers map and the blink-off board crop matched the stock
+hashes. All three fill captures and both window pump captures matched
+the stock DVD byte for byte.
+
+| Guest | Desktop FPS | TreeCheckers FPS | Game work p50, ms | Game work p95, ms | Game intervals over 50 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| TempleOS | 29.89 | 21.24 | 44.46 | 65.52 | 26 |
+| e537106c | 29.47 | 29.96 | 15.22 | 24.79 | 1 |
+| 0160d8c2 | 29.33 | 29.61 | 14.83 | 26.13 | 3 |
+
+Another run of 0160d8c2 measured 29.71 desktop FPS and 29.29 game FPS.
+Median game work took 13.18 ms and four intervals exceeded 50 ms. These
+samples show lower median work and a slightly worse tail than the parent.
+They do not establish a sustained FPS gain over the parent. Earlier runs
+with competing VMs had startup timeouts and much longer frame times.
