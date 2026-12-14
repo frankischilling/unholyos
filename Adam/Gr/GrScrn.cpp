@@ -312,15 +312,14 @@ static void GrUpdateVGAPlanes(volatile uint64_t *vga,const uint8_t *src,uint8_t 
     for (unsigned mask = 1; mask < 16; mask++) {
       if (!heads[mask])
         continue;
-      OutU8(0x3C4, 2);
-      OutU8(0x3C5, mask);
+      // One indexed VGA write selects the map mask and its data together.
+      OutU16(0x3C4, 2 | mask << 8);
       unsigned p = __builtin_ctz(mask);
       GrUpdateVGAWords(vga + base / sizeof(uint64_t),
                        cache + p * vga_plane_bytes + base, links[p], heads[mask]);
     }
   }
-  OutU8(0x3C4, 2);
-  OutU8(0x3C5, 8);
+  OutU16(0x3C4, 2 | 8 << 8);
 }
 
 extern "C" void GrUpdateVGAGraphicsCpp()

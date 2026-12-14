@@ -490,10 +490,12 @@ static void WaitDistroDesktop(CCharacterGraphicsTest &test,const char *prompt,
 
 #include "TestAccountHome.hpp"
 #include "TestDistroStorage.hpp"
+#include "TestCatalog.hpp"
 
 static int TestDistroBoot(const char *qemu, const fs::path &media,
                           const fs::path &dir, bool hard_drive, bool reference,
-                          std::string_view mode, const char *cpus="1")
+                          std::string_view mode, const char *cpus="1",
+                          const char *catalog=nullptr)
 {
   try {
     if (mode == "--supplemental-reindent")
@@ -853,9 +855,9 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     const bool supplemental_install=mode=="--supplemental-install";
     const bool supplemental_raw=mode.starts_with("--supplemental-raw");
     const char *machine = "pc";
-    const auto *accel = std::getenv("FRAME_ACCEL");
+    const auto *accel = catalog ? "kvm" : std::getenv("FRAME_ACCEL");
     if (accel) {
-      Check(std::getenv("SCHEDULED_FRAMES") || std::getenv("SCHEDULED_PROFILE") ||
+      Check(catalog || std::getenv("SCHEDULED_FRAMES") || std::getenv("SCHEDULED_PROFILE") ||
             std::getenv("SCHEDULED_LOS"),
             "FRAME_ACCEL requires SCHEDULED_FRAMES, SCHEDULED_PROFILE or SCHEDULED_LOS");
       Check(std::string_view(accel) == "tcg" || std::string_view(accel) == "kvm",
@@ -913,7 +915,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     const bool distro_boot=mode=="--distro-boot" || mode=="--distro-hd-boot";
     // The full distribution loads Adam and its dictionary before the prompt.
     // Keep that startup budget independent of the test's interaction budget.
-    if (supplemental_raw)
+    if (supplemental_raw || catalog)
       vm.ResetDeadline(120s);
     else if (!reference || mode.starts_with("--sup1-") || supplemental_install ||
              mode.starts_with("--sprite-raw") || mode.starts_with("--mouse-demo") ||
@@ -945,6 +947,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         .desktop = CDesktopTest::None};
     WaitDistroDesktop(test,hard_drive && !reference ? "D:/Home>" : "T:/Home>",
                      mode=="--account-home-reference");
+    if (catalog) {
+      ObserveCatalog(test,catalog);
+      vm.Quit();
+      return 0;
+    }
     if (!reference)
       vm.ResetDeadline(distro_boot ? 90s : 30s);
     if (mode.starts_with("--to-the-front")) {
