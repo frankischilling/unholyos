@@ -751,25 +751,6 @@ static bool EmitFloatUpdate(CCodeOut &out,const CIntermediateCode *code,
   return !out.failed;
 }
 
-static bool EmitBitOp(CCodeOut &out, const CIntermediateCode *code,
-                      const CIntermediateCode &node, unsigned depth,
-                      unsigned stack_slots, bool used)
-{
-  const auto &bit = code[node.right];
-  bool immediate = bit.code == IC_IMM_I64 && int64_t(bit.data) < 64;
-  if (!immediate) {
-    if (!Emit(out, code, node.right, depth + 1, stack_slots))
-      return false;
-    out.Bytes(0x50);
-  }
-  if (!Emit(out, code, node.left, depth + 1, stack_slots + !immediate))
-    return false;
-  if (!immediate)
-    out.Bytes(0x59); // POP RCX
-  ICBitOps(out, node.code, immediate, bit.data, used);
-  return true;
-}
-
 static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
                  unsigned depth, unsigned stack_slots)
 {

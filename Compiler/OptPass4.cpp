@@ -163,6 +163,11 @@ void OptPass4(CCodeCtrl &coc)
   OptPass4(code,coc.Count());
 }
 
+static bool OptNonPtrReg(uint8_t reg)
+{
+  return reg==12 || reg==13; // REGG_LOCAL_NON_PTR_VARS
+}
+
 void OptPass4(CIntermediateCode *code,uint32_t count)
 {
   bool safe=true;
@@ -183,10 +188,19 @@ void OptPass4(CIntermediateCode *code,uint32_t count)
     if (node.code==IC_DEREF && !node.local_reg && node.left<i &&
         TypeSize(node.type))
       OptAddress(code,node.left,node.address);
-    else if ((node.code==IC_ADD_CONST || node.code==IC_SUB_CONST) && node.left<i) {
+    else if (IC_BT<=node.code && node.code<=IC_LBTC && node.left<i) {
+      // OptIC4 excludes REGG_LOCAL_NON_PTR_VARS from a displaced LEA.
+      COptAddress addr;
+      if (OptAddress(code,node.left,addr)) {
+        const auto base=addr.base==NO_IC?0:ICLocalReg(code[addr.base]);
+        if (addr.index!=NO_IC || !OptNonPtrReg(base))
+          node.address=addr;
+      }
+    } else if ((node.code==IC_ADD_CONST || node.code==IC_SUB_CONST) && node.left<i) {
       const auto &base=code[node.left];
       // OptIC4 uses LEA for a constant displacement from a pointer register.
-      if (ICLocalReg(base) && base.cls && base.cls->ptr_stars_cnt)
+      const auto reg=ICLocalReg(base);
+      if (reg && !OptNonPtrReg(reg) && base.cls && base.cls->ptr_stars_cnt)
         OptAddress(code,i,node.address);
     }
   }

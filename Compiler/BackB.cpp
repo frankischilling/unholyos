@@ -220,27 +220,95 @@ bool ICRegBitEqu(CCodeOut &out, CICode op, uint8_t reg, uint64_t value)
   return true;
 }
 
-// RAX holds the bit-field address; RCX holds a variable bit index.
-// The reference uses a 32-bit memory operand for immediate indices below 32.
-void ICBitOps(CCodeOut &out, CICode op, bool immediate, int64_t bit, bool used)
+static void ICBitOps(CCodeOut &out,CICode op,const CBranchMemory &mem,uint8_t index,
+                     bool immediate,int64_t bit,bool used)
 {
-  bool locked = op >= IC_LBTS && op <= IC_LBTC;
-  unsigned kind = locked ? op - IC_LBTS + 1 : op - IC_BT;
-  unsigned base = 0; // RAX
-  if (used) {
-    out.Bytes(0x48, 0x89, 0xC2, 0x31, 0xC0); // MOV RDX,RAX / XOR EAX,EAX
-    base = 2;
+  auto ins=ICBitMemory(op,mem.address,index,immediate,bit,false);
+  if (!ins.count) {
+    out.failed=true;
+    return;
   }
-  if (locked)
-    out.Bytes(0xF0);
-  if (!immediate || bit >= 32)
-    out.Bytes(0x48);
-  if (immediate)
-    out.Bytes(0x0F, 0xBA, 0x20 + (kind << 3) + base, bit);
-  else
-    out.Bytes(0x0F, 0xA3 + (kind << 3), 0x08 + base);
   if (used)
-    out.Bytes(0x0F, 0x92, 0xC0); // SETC AL (return the previous bit)
+    out.Bytes(0x31,0xC0); // XOR EAX,EAX
+  if (mem.symbol) {
+    // The immediate follows the disp32 and contributes to the RIP bias.
+    if (immediate)
+      --ins.count;
+    if (!out.RipInstruction(ins,mem.symbol,mem.address.disp,immediate))
+      out.failed=true;
+    if (immediate)
+      out.Bytes(bit);
+  } else
+    out.Instruction(ins);
+  if (used)
+    out.Bytes(0x0F,0x92,0xC0); // SETC AL
+}
+
+bool EmitBitOp(CCodeOut &out,const CIntermediateCode *code,
+               const CIntermediateCode &node,unsigned depth,unsigned slots,bool used)
+{
+  // PrsFunCall emits IC_CALL_START before the argument code. Even when
+  // no registers need saving, its line points at the first argument.
+  out.RecordSourceLine();
+  const auto &ptr=code[node.left],&bit=code[node.right];
+  const bool immediate=bit.code==IC_IMM_I64 && int64_t(bit.data)<64;
+  auto index=ICLocalReg(bit);
+  CBranchMemory number,mem,pointer;
+
+  // OptPass4.HC folds the address of an lvalue into the bit instruction.
+  // A pointer held in memory needs a separate load into RCX.
+  CIntermediateCode target{};
+  target.code=IC_DEREF;
+  target.type=RT_I64;
+  target.left=node.left;
+  target.address=node.address;
+  const bool direct=IsInt(ptr.type) && ICBranchMemory(out,code,target,mem,immediate);
+  if (!direct && !(IsInt(ptr.type) && ICBranchMemory(out,code,ptr,pointer))) {
+    // An address expression can overwrite the index. Keep a register
+    // index in place only when the expression cannot change it.
+    unsigned budget=128;
+    const bool save=!immediate && (!index || !OptStableStoreValue(code,node.left,budget));
+    if (save) {
+      if (!index && !EmitValue(out,code,node.right,depth+1,slots,bit.type))
+        return false;
+      out.PushReg(index);
+    }
+    if (!EmitValue(out,code,node.left,depth+1,slots+save,ptr.type))
+      return false;
+    if (used)
+      out.Bytes(0x48,0x89,0xC1); // MOV RCX,RAX
+    if (save) {
+      out.Bytes(0x5A); // POP RDX
+      index=2;
+    }
+    mem={{uint8_t(used?1:0),16,0,0},nullptr};
+    ICBitOps(out,node.code,mem,index,immediate,bit.data,used);
+    return !out.failed;
+  }
+
+  // Compute the index before reading the pointer. A call can change it.
+  const bool computed=!immediate && !index && bit.code!=IC_IMM_I64 &&
+                      (!IsInt(bit.type) || !ICBranchMemory(out,code,bit,number));
+  if (computed && !EmitValue(out,code,node.right,depth+1,slots,bit.type))
+    return false;
+  if (!direct) {
+    ICBranchMemOp(out,CMemOp::Load,ptr.type,pointer,1);
+    mem={{1,16,0,0},nullptr};
+  }
+  if (computed) {
+    if (used) {
+      out.Bytes(0x48,0x89,0xC2); // MOV RDX,RAX
+      index=2;
+    }
+  } else if (!immediate && !index) {
+    index=2; // RDX
+    if (bit.code==IC_IMM_I64)
+      out.MoveImmediate(index,bit.data);
+    else
+      ICBranchMemOp(out,CMemOp::Load,bit.type,number,index);
+  }
+  ICBitOps(out,node.code,mem,index,immediate,bit.data,used);
+  return !out.failed;
 }
 
 // The pointer is evaluated after the divisor. A failed DIV must not store

@@ -38,6 +38,24 @@ void AddressBytes()
   Bytes(ICBitMemory(IC_LBTS,6,14,false,0),{0xF0,0x4C,0x0F,0xAB,0x36},"LOCK BTS [RSI],R14");
   Bytes(ICBitMemory(IC_LBTC,15,2,false,0),{0xF0,0x49,0x0F,0xBB,0x17},"LOCK BTC [R15],RDX");
   Bytes(ICBitMemory(IC_BT,0,0,true,64),{},"Bit 64 needs an index register");
+  Bytes(ICBitMemory(IC_BT,{6,16,0,8},0,true,1,false),
+        {0x0F,0xBA,0x66,8,1},"Value BT reads carry even below bit eight");
+  Bytes(ICBitMemory(IC_BT,{6,16,0,8},0,true,1,true),
+        {0xF6,0x46,8,2},"Branch TEST reads ZF");
+  Bytes(ICBitMemory(IC_LBTC,{12,16,0,0},13,false,0,false),
+        {0xF0,0x4D,0x0F,0xBB,0x2C,0x24},"LOCK BTC [R12],R13");
+  Bytes(ICBitMemory(IC_BTS,{5,16,0,-8},0,true,31,false),
+        {0x0F,0xBA,0x6D,0xF8,31},"BTS dword frame slot");
+  Bytes(ICBitMemory(IC_LBTR,{13,12,3,128},14,false,0,false),
+        {0xF0,0x4F,0x0F,0xB3,0xB4,0xE5,128,0,0,0},"LOCK BTR [R13+R12*8+128],R14");
+  Bytes(ICBitMemory(IC_LBTS,{CMEM_RIP,16,0,8},0,true,50,false),
+        {0xF0,0x48,0x0F,0xBA,0x2D,8,0,0,0,50},"LOCK BTS with trailing immediate");
+  Bytes(ICBitMemory(IC_BT,{CMEM_RIP,16,0,-4},11,false,0,false),
+        {0x4C,0x0F,0xA3,0x1D,0xFC,0xFF,0xFF,0xFF},"BT [RIP-4],R11");
+  Bytes(ICBitMemory(IC_BT,{CMEM_RIP,2,0,0},1,false,0,false),{},"Invalid RIP index");
+  Bytes(ICBitMemory(IC_BT,{6,16,0,0},16,false,0,false),{},"Invalid bit register");
+  Bytes(ICBitMemory(IC_BT,{6,16,0,0},0,true,-1,false),
+        {0x0F,0xBA,0x26,0xFF},"Negative immediate BT");
   Bytes(ICBitTestReg(RT_U16,1,0),{0xF6,0xC1,1},"TEST CL,1");
   Bytes(ICBitTestReg(RT_U8,6,7),{0x40,0xF6,0xC6,0x80},"TEST SIL,128");
   Bytes(ICBitTestReg(RT_I32,15,7),{0x41,0xF6,0xC7,0x80},"TEST R15B,128");

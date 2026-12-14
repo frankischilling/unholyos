@@ -3065,6 +3065,24 @@ LightTable passes its `U0` plot callback to `Line`, which uses the low
 byte of the callback result to decide whether to continue. Materializing
 the previous bit caused the line to stop at the first newly set bit.
 
+`Compiler/OptPass4.HC::OptIC4` folds a field, frame or global address into
+the memory operand of BT, BTS, BTR and BTC. The displaced LEA rule excludes
+R12 and R13, the two registers in `REGG_LOCAL_NON_PTR_VARS`. With a direct
+address, a discarded result leaves RAX intact. A computed address can
+leave its value in RAX. A used result clears EAX before the operation
+and copies carry into AL. Even a low bit needs BT here. Only a conditional
+branch can use TEST and read the zero flag instead.
+
+`Compiler/BackLib.HC::ICModr1` has a limitation for a pointer explicitly
+assigned to R12. Its plain displacement form omits the SIB byte. In a
+TempleOS guest, `Bts(p,3)` emitted `41 0F BA 2C 03` and left the intended
+word unchanged. The CPU consumes 03 as the SIB byte. The C++ encoder
+includes 24 before the immediate to keep the access on the named word.
+`Linux/Fixtures/OperandLoweringProbe.cpp` checks the R12 encoding.
+`BitOperandProbe.HC` compares the register, frame, global, indexed and
+computed forms in the JIT and a loaded module. It also checks the
+source lines before and after address folding.
+
 The DVD includes Terry A. Davis's raw VGA lectures at their original paths.
 
 - `Demo/Lectures/GraphicsCPULoad.HC` (blob `80f22b30b0d25b9ae28452914894d2203db60648`)
