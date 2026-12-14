@@ -6122,8 +6122,18 @@ The callee can change the addressed slot, so later reads still use memory.
 `Linux/Fixtures/CallFrameProbe.HC` checks the JIT member records and runs
 the same writes in JIT and loaded AOT code.
 
-The C++ check remains conservative for a displaced address passed to a
-call, a pointer stored for later use or an access across a member boundary.
+The assembler also passes the address of a field inside a record.
+`Compiler/Asm.HC::PrsAsmInst` copies into `&cur.disp.num`. The allocator
+keeps `cur` in memory and can still assign registers to other locals.
+`Compiler/PrsStmt.HC::PrsSwitch` initializes a local queue, compares links
+with `&head` and swaps the limits of descending case ranges. The queue
+operations require room for both links. Each swap checks both addresses
+at the width used by `Compiler/BackC.HC::ICSwap`.
+`Linux/Fixtures/QueueFrameProbe.HC` checks the register assignments, queue
+order, field writes and all four swap widths.
+
+The C++ check remains conservative for a displaced array address passed to
+a call, a pointer stored for later use or an access across a member boundary.
 An explicit HolyC `Push` still disables automatic register allocation.
 A dereference through the full slot's explicit address preserves the
 memory operand used by the reference x87 conversion.
