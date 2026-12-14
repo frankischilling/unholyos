@@ -1084,10 +1084,33 @@ from `Kernel/KLoad.cpp` when linked in a TOSB module.
 `start`/`end` groups. Each group has its own `break` target. Dispatch
 and fallthrough share the group entry code through `IC_SUB_CALL`.
 
-`Compiler/BackC.cpp` emits the jump table and the bounds check for
-`switch ()`, following `ICSwitch` in `Compiler/BackC.HC`. The current
-back end stores fixed 32-bit relative offsets. TempleOS also selects
-smaller entries when the destinations fit.
+`PrsSwitch` records the dispatch at the closing parenthesis or bracket.
+The first token inside the braces marks the base of the jump table
+offsets. A case label uses the first token after `case`. A default label
+uses the colon, and a break target uses `end` or the closing brace.
+
+`Compiler/BackC.cpp::ICSwitch` uses the index in RAX and jumps through
+RBX. Terry A. Davis's `Compiler/BackC.HC` can also use other index
+registers. The bounds check for `switch ()` uses a short or near JAE.
+`switch []` skips that check. Both forms keep the indexed dispatch at
+17 bytes, including padding after the jump.
+
+`Compiler/PrsLib.cpp::COCCompile` lays out strings and tables after the
+function body. Following `Compiler/OptPass789A.HC`, the compiler chooses
+signed byte, unsigned byte, signed word or unsigned word offsets from the
+first label. Larger distances need absolute 32-bit entries. The AOT
+loader relocates the table address, the base of a relative table and
+each absolute entry. A second JIT layout recalculates table widths and
+offsets after the code heap allocation.
+
+`make test-source-map` runs `Linux/Fixtures/SwitchMapProbe.HC`. The
+probe checks which lines have debugger addresses and exercises nested
+cases, fallthrough, breaks and defaults. It runs five functions with
+different distances between cases, checks their load opcodes and calls
+each function with both case values, a gap and two out-of-range values.
+Another switch checks a 128-entry range and a short jump to the default.
+The stock DVD and UnholyOS both returned `3F7DF74 3F7DF74 FFF FFF`
+for JIT and loaded code. The masks do not compare exact addresses.
 
 ## Cooperative task scheduling
 
@@ -5571,7 +5594,7 @@ release or externally forced replacement of optical media remain limitations.
 through the active compiler's option record. `Compiler/Lex.cpp::LexGetChar`
 sends printable input to the key device as Terry A. Davis's `LexGetChar` does, including
 characters read from DolDoc source. `Trace` calls the instruction decoder on
-the emitted JIT and AOT bodies from `BackC.cpp::COCCompile` and on resolved
+the emitted JIT and AOT bodies from `PrsLib.cpp::COCCompile` and on resolved
 standalone JIT assembly from `Asm.cpp`. The trace decoder stays within the
 emitted allocation.
 [TempleOS Debugging Overview](https://tinkeros.github.io/WbTempleOS/Doc/DbgOverview.html)
@@ -5580,7 +5603,7 @@ emitted allocation.
 Its default follows the public declaration in `Compiler/CompilerB.HH`.
 `Compiler/PrsLib.cpp` marks instructions when the parser creates them, so
 turning tracing off inside `#exe` leaves the current region marked.
-`BackC.cpp::COCCompile` lists the marked indexed intermediate code for
+`PrsLib.cpp::COCCompile` lists the marked indexed intermediate code for
 passes 0–6, then disassembles the selected statement ranges during layouts
 7–9 and final emission in pass 10. Layout tracing reads a separate byte
 buffer, so it uses the same relocation and branch relaxation steps as a
@@ -5594,7 +5617,7 @@ actual `1.00001` operand. The demo's TSC samples also depend on VM scheduling.
 `Compiler/OptPass012.cpp` implements the constant simplification and
 immediate-operation parts of `OptPass012.HC`. The parser already constructs
 typed, indexed expression trees, so the pass operates on their links instead
-of reconstructing the reference's postfix queue. `BackC.cpp::COCCompile`
+of reconstructing the reference's postfix queue. `PrsLib.cpp::COCCompile`
 runs the optimizer before sizing and emitting either JIT or AOT code.
 The emitter handles `IC_ADD_CONST`, `IC_SUB_CONST`, `IC_SHL_CONST`, and
 `IC_SHR_CONST` using the reference opcode identifiers.

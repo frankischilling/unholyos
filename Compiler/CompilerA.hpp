@@ -737,7 +737,20 @@ struct CCodeLabel
 struct CSwitchTable
 {
   int64_t lo;
-  uint32_t range, dft;
+  uint32_t range, dft, begin;
+  uint32_t flags=0, addr=0;
+
+  const uint32_t *Targets() const
+  {
+    return reinterpret_cast<const uint32_t *>(this+1);
+  }
+
+  unsigned Width() const
+  {
+    if (flags&(CMF_I8_JMP_TABLE|CMF_U8_JMP_TABLE))
+      return 1;
+    return flags&(CMF_I16_JMP_TABLE|CMF_U16_JMP_TABLE) ? 2 : 4;
+  }
 };
 
 struct CCodeArrayDim
@@ -986,12 +999,15 @@ void OptPass3(CIntermediateCode *code, uint32_t count, CHashFun &fun,
               COptRegPlan &plan, bool no_reg_var);
 bool OptAddress(const CIntermediateCode *code,uint32_t root,COptAddress &addr,
                 int64_t *frame_base=nullptr);
+void OptPass4(CCodeCtrl &coc);
 void OptPass4(CIntermediateCode *code,uint32_t count);
 void OptPass5(CIntermediateCode *code,uint32_t count);
 void OptPass6(CIntermediateCode *code,uint32_t count,CHashFun *fun,
               bool no_reg_var = false);
 bool OptContextTransfer(const CIntermediateCode &node);
 bool OptPass789A(CIntermediateCode *code,uint32_t count);
+bool COCMiscLayout(CIntermediateCode *code,uint32_t count,size_t &end,bool reserve_wide);
+bool COCMiscEmit(const CIntermediateCode *code,uint32_t count,uint8_t *buf,CAOT *aot);
 extern "C" CHashClass *OptClassFwd(CHashClass *type);
 bool DirectAddress(const CIntermediateCode *code,const CIntermediateCode &node,
                     CDirectAddress &direct);

@@ -662,17 +662,17 @@ private:
     auto fallthrough = sub ? coc.LabelNew() : NO_IC;
     if (sub)
       coc.Append(IC_JMP, NO_IC, fallthrough);
-    coc.Append(label);
-    SubSwitchCalls(sub);
-    coc.Append(fallthrough);
     Lex(state);
-
+    coc.Append(label);
     if (dft) {
-      if (sw.has_default)
+      if (sw.has_default || !Consume(':', "Expecting ':' at "))
         return false;
       sw.has_default = true;
-      return Consume(':', "Expecting ':' at ");
     }
+    SubSwitchCalls(sub);
+    coc.Append(fallthrough);
+    if (dft)
+      return !coc.failed;
 
     int64_t lo, hi;
     if (cc.token == ':') {
@@ -754,6 +754,7 @@ private:
     while (!coc.failed && cc.token > TK_EOF) {
       auto keyword = PrsKeyWord(cc);
       if (keyword == KW_END || cc.token == '}') {
+        coc.Append(brk);
         if (keyword == KW_END) {
           if (!sub) {
             state.parse_error = "Missing '}' at ";
@@ -770,7 +771,6 @@ private:
           if (!Consume('}'))
             return false;
         }
-        coc.Append(brk);
         return !coc.failed;
       }
       if (keyword == KW_START) {
@@ -796,10 +796,7 @@ private:
     }
     Lex(state);
     auto value = PrsExpression(state, coc);
-    if (value == NO_IC || !TypeSize(coc.code[value].type) ||
-        !Consume(open == '(' ? ')' : ']',
-                 open == '(' ? "Missing ')' at " : "Missing ']' at ") ||
-        !Consume('{', "Expecting '{' at "))
+    if (value == NO_IC || !TypeSize(coc.code[value].type))
       return false;
     CSwitchParse sw;
     sw.dft = coc.LabelNew();
@@ -807,6 +804,12 @@ private:
     auto op = open == '(' ? IC_SWITCH : IC_NOBOUND_SWITCH;
     auto dispatch = coc.Add({0, value, NO_IC, op, RT_U0, false, false, false});
     coc.Append(dispatch);
+    if (!Consume(open == '(' ? ')' : ']',
+                 open == '(' ? "Missing ')' at " : "Missing ']' at ") ||
+        !Consume('{', "Expecting '{' at "))
+      return false;
+    auto begin = coc.LabelNew();
+    coc.Append(begin);
     if (!PrsSwitchBody(sw, depth, nullptr) || !sw.cases)
       return false;
     if (!sw.has_default)
@@ -822,7 +825,7 @@ private:
                CurrentTask()->data_heap));
     if (!table)
       return false;
-    *table = {sw.lo, range, sw.dft};
+    *table = {sw.lo, range, sw.dft, begin};
     coc.code[dispatch].data = reinterpret_cast<uintptr_t>(table);
     coc.has_misc_data = true;
     auto *targets = reinterpret_cast<uint32_t *>(table + 1);

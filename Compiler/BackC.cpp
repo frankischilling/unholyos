@@ -1,5 +1,4 @@
 #include "CompilerB.hpp"
-#include "../Kernel/KCfg.hpp"
 #include <bit>
 
 static void FunAddress(CCodeOut &out, const CHashFun &fun, bool indirect)
@@ -1229,7 +1228,16 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     IntBinary(out,op,false);
     return true;
   }
-  if (!Emit(out, code, node.left, depth + 1, stack_slots))
+  // OptIC4 folds a direct MOV or REG into the consuming instruction.
+  // Keep its load on the operator line when both operands folded.
+  const auto &lhs=code[node.left];
+  if (node.rhs.kind!=COptRhsKind::Stack && lhs.code==IC_DEREF &&
+      (lhs.local_reg || FrameAddress(lhs.address))) {
+    if (lhs.local_reg)
+      out.LocalLoad(lhs.local_reg);
+    else
+      out.Memory(CMemOp::Load,lhs.type,5,16,0,lhs.address.disp);
+  } else if (!Emit(out, code, node.left, depth + 1, stack_slots))
     return false;
   auto left = code[node.left].type;
   if (op == IC_QUE_INIT) {
@@ -1607,6 +1615,46 @@ static bool EmitConditionalBranch(CCodeOut &out,const CIntermediateCode *code,
   return true;
 }
 
+void CCodeOut::ICSwitch(CIntermediateCode &node,const CIntermediateCode *code)
+{
+  const auto &sw=*reinterpret_cast<const CSwitchTable *>(node.data);
+  if (sw.lo)
+    AddSub(false,sw.lo);
+  if (node.code==IC_SWITCH) {
+    if (sw.range<=INT8_MAX)
+      Bytes(0x48,0x83,0xF8,sw.range); // CMP RAX,imm8
+    else {
+      Bytes(0x48,0x81,0xF8); // CMP RAX,imm32
+      Immediate(sw.range,4);
+    }
+    LabelConditionBranch(node,3,code[sw.dft].data); // JAE default
+  }
+
+  const auto address=[&](uint64_t offset) {
+    if (aot && buf && !AOTRelAdd(*aot,aot->size+size,nullptr,nullptr,IET_ABS_ADDR))
+      failed=true;
+    Immediate((aot?aot->size:jit_base)+offset,4);
+  };
+  // BackC.HC keeps the indexed load through JMP RBX at 17 bytes. The
+  // padding lets layout choose a narrower table without moving any label.
+  const auto start=size;
+  switch (sw.flags) {
+    case CMF_I8_JMP_TABLE:  Bytes(0x48,0x0F,0xBE,0x98); break;
+    case CMF_U8_JMP_TABLE:  Bytes(0x0F,0xB6,0x98); break;
+    case CMF_I16_JMP_TABLE: Bytes(0x48,0x0F,0xBF,0x1C,0x45); break;
+    case CMF_U16_JMP_TABLE: Bytes(0x0F,0xB7,0x1C,0x45); break;
+    default:                Bytes(0x8B,0x1C,0x85); break;
+  }
+  address(sw.addr);
+  if (sw.flags) {
+    Bytes(0x81,0xC3); // ADD EBX,begin
+    address(code[sw.begin].data);
+  }
+  Bytes(0xFF,0xE3); // JMP RBX
+  while (size-start<17)
+    Byte(0x90);
+}
+
 static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
                      unsigned stack_slots, bool function_body)
 {
@@ -1661,8 +1709,7 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
     case IC_NOBOUND_SWITCH:
       if (!EmitValue(out,code,node.left,0,stack_slots,RT_I64))
         return false;
-      out.Switch(*reinterpret_cast<const CSwitchTable *>(node.data), code,
-                 node.code == IC_NOBOUND_SWITCH);
+      out.ICSwitch(node,code);
       break;
     case IC_BR_ZERO:
     case IC_BR_NOT_ZERO:
@@ -1746,8 +1793,8 @@ static void ICLocalVarInit(CCodeOut &out,int32_t size,uint8_t value)
   out.Bytes(0x48,0x5F); // POP RDI
 }
 
-static bool EmitFunction(CCodeOut &out, CCodeCtrl &coc, uint32_t root,
-                         CRawType type,const CHashFun *fun,int frame_init)
+bool EmitFunction(CCodeOut &out, CCodeCtrl &coc, uint32_t root,
+                  CRawType type,const CHashFun *fun,int frame_init)
 {
   unsigned stack_slots = 0;
   const bool interrupt = fun && (fun->cls.flags & FF_INTERRUPT);
@@ -1804,189 +1851,4 @@ static bool EmitFunction(CCodeOut &out, CCodeCtrl &coc, uint32_t root,
   } else
     out.Bytes(0xC3); // RET
   return true;
-}
-
-static bool SizeFunction(CCodeOut &out,CCodeCtrl &coc,uint32_t root,
-                         CRawType type,const CHashFun *fun,int frame_init,uint64_t mask,
-                         CICTraceSpan *spans,unsigned first_pass=7)
-{
-  constexpr uint64_t layout_passes=0x380;
-  CTraceImage image;
-  for (unsigned pass=0;;pass++) {
-    const unsigned stage=first_pass+pass<9 ? first_pass+pass : 9;
-    const bool tracing=mask&(uint64_t{1}<<stage);
-    out.SetTraceSpans(tracing ? spans : nullptr,tracing && spans ? &image : nullptr);
-    if (tracing)
-      coc.cmp->pass=stage;
-    out.size=0;
-    if (!EmitFunction(out,coc,root,type,fun,frame_init) || out.failed ||
-        out.size>INT32_MAX) {
-      out.SetTraceSpans(nullptr);
-      return false;
-    }
-    if (tracing)
-      COCTraceCode(stage,spans,out.TraceCount(),image.Data());
-    // Each round preserves earlier selections and assembly offsets.
-    if (pass==32)
-      break;
-    const bool changed=OptPass789A(coc.code,coc.Count());
-    if (!changed && !((mask&layout_passes)>>(stage+1)))
-      break;
-  }
-  out.SetTraceSpans(nullptr);
-  return true;
-}
-
-struct CTraceSpans
-{
-  CICTraceSpan *items=nullptr;
-  ~CTraceSpans() {if (items) Free(items);}
-};
-
-uint8_t *COCCompile(CCodeCtrl &coc, uint32_t root, CRawType type,
-                    CHashFun *fun, CAOT *aot, size_t *bytes)
-{
-  if (coc.failed || !coc.GoToLabelsDefined())
-    return nullptr;
-  auto *cc=coc.cmp;
-  if (cc)
-    cc->flags=(cc->flags&~CCF_PASS_TRACE_PRESENT) |
-              (coc.trace_present ? CCF_PASS_TRACE_PRESENT : 0);
-  const uint64_t mask=coc.trace_present ? cc->saved_pass_trace : 0;
-  const auto trace_pass=[&](unsigned pass) {
-    if (mask&(uint64_t{1}<<pass)) {
-      cc->pass=pass;
-      COCTracePass(coc,pass);
-    }
-  };
-  trace_pass(0);
-  OptPass01(coc.code,coc.Count());
-  trace_pass(1);
-  OptPass02(coc.code,coc.Count());
-  trace_pass(2);
-  const bool no_reg_var = GetOptionCpp(OPTf_NO_REG_VAR);
-  COptRegPlan locals;
-  if (fun) {
-    OptPass3(coc.code,coc.Count(),*fun,locals,no_reg_var);
-    if (coc.cmp)
-      for (unsigned i=0;i<locals.count;i++)
-        if (locals.regs[i].automatic && locals.regs[i].m->size<8)
-          NarrowRegWarning(*coc.cmp,*locals.regs[i].m,*fun);
-  }
-  trace_pass(3);
-  OptPass4(coc.code,coc.Count());
-  trace_pass(4);
-  OptPass5(coc.code,coc.Count());
-  trace_pass(5);
-  OptPass6(coc.code,coc.Count(),fun,no_reg_var);
-  trace_pass(6);
-  for (uint32_t i=0;i<coc.Count();i++) {
-    coc.code[i].branch_end=0;
-    coc.code[i].short_branch=false;
-    coc.code[i].elide_branch=false;
-    if (coc.code[i].code==IC_LABEL)
-      coc.code[i].data=UINT64_MAX;
-  }
-  CTraceSpans trace;
-  if (mask&0x780)
-    trace.items=reinterpret_cast<CICTraceSpan *>(
-        MAlloc((size_t(coc.Count())+1)*sizeof(CICTraceSpan),CurrentTask()->data_heap));
-  // Keep sizing and emission on the same compile-time setting.
-  const int frame_init=fun && sys_var_init_flag ? sys_var_init_val : -1;
-  CFloatConsts float_consts;
-  const bool use_imm64=aot && GetOptionCpp(OPTf_USE_IMM64);
-  CCodeOut size(nullptr,aot,locals,float_consts,use_imm64);
-  if (!SizeFunction(size,coc,root,type,fun,frame_init,mask,trace.items))
-    return nullptr;
-  const auto reserved_code=size.size;
-  auto total_size=reserved_code;
-  if (coc.has_misc_data)
-    for (uint32_t i = 0; i < coc.Count(); ++i) {
-      auto &node = coc.code[i];
-      if (node.code != IC_STR_CONST)
-        continue;
-      if (node.left > INT32_MAX - total_size)
-        return nullptr;
-      node.right = total_size;
-      total_size += node.left;
-    }
-  auto float_start=total_size;
-  if (float_consts.count>(INT32_MAX-total_size)/sizeof(uint64_t))
-    return nullptr;
-  total_size+=float_consts.count*sizeof(uint64_t);
-  auto *result = MAlloc(total_size, CurrentTask()->code_heap);
-  if (!result)
-    return nullptr;
-  const auto reserved_size=total_size;
-  if (!aot && size.needs_jit_layout) {
-    // The allocation bounds determine which JIT addresses fit in 32 bits.
-    size.JitRange(result,reserved_size);
-    if (!SizeFunction(size,coc,root,type,fun,frame_init,mask,trace.items,9) ||
-        size.size>reserved_code) {
-      Free(result);
-      return nullptr;
-    }
-    auto shrink=reserved_code-size.size;
-    if (shrink && coc.has_misc_data)
-      for (uint32_t i=0;i<coc.Count();i++)
-        if (coc.code[i].code==IC_STR_CONST)
-          coc.code[i].right-=shrink;
-    float_start-=shrink;
-    total_size-=shrink;
-  }
-  if (coc.asm_first)
-    AsmLabelsLayout(*coc.asm_first);
-  CDbgInfo *dbg_info = nullptr;
-  const uint32_t base = aot ? aot->size : reinterpret_cast<uintptr_t>(result);
-  if (fun && coc.min_line) {
-    const CDbgInfo info{coc.min_line, coc.max_line, {}};
-    dbg_info = reinterpret_cast<CDbgInfo *>(CAlloc(info.Size(), CurrentTask()->data_heap));
-    if (!dbg_info) {
-      Free(result);
-      return nullptr;
-    }
-    dbg_info->min_line = info.min_line;
-    dbg_info->max_line = info.max_line;
-    auto *lines = reinterpret_cast<uint32_t *>(
-        reinterpret_cast<uint8_t *>(dbg_info) + offsetof(CDbgInfo, body));
-    lines[0] = base;
-    lines[info.max_line - info.min_line + size_t{1}] = base + total_size;
-  }
-  CCodeOut out(result,aot,locals,float_consts,use_imm64,float_start);
-  constexpr uint64_t final_pass=uint64_t{1}<<10;
-  if (mask&final_pass) {
-    cc->pass=10;
-    out.SetTraceSpans(trace.items);
-  }
-  out.JitRange(result,reserved_size);
-  if (dbg_info)
-    out.SourceMap(*dbg_info,base);
-  if (!EmitFunction(out,coc,root,type,fun,frame_init) || out.failed ||
-      out.size!=size.size ||
-      (coc.asm_first && !AsmPublish(*coc.asm_first, result))) {
-    Free(dbg_info);
-    Free(result);
-    return nullptr;
-  }
-  if (dbg_info)
-    fun->cls.sym.dbg_info = dbg_info;
-  if (coc.has_misc_data)
-    for (uint32_t i = 0; i < coc.Count(); ++i) {
-      const auto &node = coc.code[i];
-      if (node.code == IC_STR_CONST)
-        MemCpy(result + node.right, reinterpret_cast<const void *>(node.data),
-               node.left);
-    }
-  COCFloatConstsCopy(result+float_start,float_consts);
-  if (mask&final_pass)
-    COCTraceCode(10,trace.items,out.TraceCount(),result);
-  if (cc && (cc->opts&OPTF_TRACE))
-    TraceCode(result,total_size);
-  if (cc) {
-    cc->pass=10;
-    cc->saved_pass_trace=cc->pass_trace;
-  }
-  if (bytes)
-    *bytes = total_size;
-  return result;
 }

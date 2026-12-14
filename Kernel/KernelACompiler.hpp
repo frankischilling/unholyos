@@ -77,6 +77,9 @@ struct CExeGlblAlias
 };
 
 struct CIntermediateCode;
+constexpr uint32_t CMF_I8_JMP_TABLE=0x04, CMF_U8_JMP_TABLE=0x08,
+                   CMF_I16_JMP_TABLE=0x10, CMF_U16_JMP_TABLE=0x20;
+
 struct CCodeMisc;
 class CPrsStk;
 struct CAOTCtrl;
