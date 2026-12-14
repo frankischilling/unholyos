@@ -1,0 +1,21 @@
+# MakeBootMedia.mk collects the ISO names before this file is included.
+SOURCE_MAP_PROBES := $(addprefix Linux/Fixtures/,SourceMapProbe.HC \
+	ExternMapProbe.HC AsmMapOrderProbe.HC FrameLineProbe.HC BranchLineProbe.HC \
+	LabelLineProbe.HC StoreLineProbe.HC SwitchMapProbe.HC FoldLineProbe.HC \
+	FloatLineProbe.HC DecBranchProbe.HC InlineMapProbe.HC CallFrameProbe.HC \
+	FrameViewProbe.HC SubRegProbe.HC QueueFrameProbe.HC IndexFrameProbe.HC \
+	AliasFrameProbe.HC MaskBranchProbe.HC WordBitProbe.HC ExprMapProbe.HC \
+	FunSegCacheProbe.HC StackProbe.HC NativeSourceMapProbe.HC)
+
+$(SOURCE_MAP_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) \
+		$(SOURCE_MAP_PROBES) $(TEST_NATIVE_MAP_FILES) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(SOURCE_MAP_PROBES)) $(TEST_NATIVE_MAP_ARGS)
+
+.PHONY: test-source-map test-native-source-map
+test-source-map: $(SOURCE_MAP_TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --source-map "$(QEMU)" $(SOURCE_MAP_TEST_ISO)
+
+test-native-source-map: $(SOURCE_MAP_TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --native-source-map "$(QEMU)" $(SOURCE_MAP_TEST_ISO)
+
+test: test-source-map test-native-source-map

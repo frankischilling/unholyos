@@ -279,15 +279,6 @@ GOD_DOODLE_PROBE := Linux/Fixtures/GodDoodleProbe.HC
 GOD_DOODLE_TEST_ISO := $(BUILD)/god-doodle-test.iso
 HELP_IDX_PROBE := Linux/Fixtures/HelpIdxProbe.HC
 HELP_IDX_TEST_ISO := $(BUILD)/help-idx-test.iso
-SOURCE_MAP_PROBE := Linux/Fixtures/SourceMapProbe.HC
-EXPR_MAP_PROBE := Linux/Fixtures/ExprMapProbe.HC
-MAP_LINK_PROBES := $(addprefix Linux/Fixtures/,ExternMapProbe.HC AsmMapOrderProbe.HC \
-	FrameLineProbe.HC BranchLineProbe.HC LabelLineProbe.HC StoreLineProbe.HC SwitchMapProbe.HC FoldLineProbe.HC FloatLineProbe.HC \
-	InlineMapProbe.HC CallFrameProbe.HC FrameViewProbe.HC SubRegProbe.HC \
-	QueueFrameProbe.HC IndexFrameProbe.HC AliasFrameProbe.HC MaskBranchProbe.HC WordBitProbe.HC)
-FUN_SEG_CACHE_PROBE := Linux/Fixtures/FunSegCacheProbe.HC
-STACK_PROBE := Linux/Fixtures/StackProbe.HC
-NATIVE_SOURCE_MAP_PROBE := Linux/Fixtures/NativeSourceMapProbe.HC
 SOURCE_MAP_TEST_ISO := $(BUILD)/source-map-test.iso
 RAW_VGA_PROBE := Linux/Fixtures/RawVGAProbe.HC
 RAW_VGA_TEST_ISO := $(BUILD)/raw-vga-test.iso
@@ -946,9 +937,6 @@ $(GOD_VOCAB_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(GOD
 $(GOD_DOODLE_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(GOD_DOODLE_PROBE) $(GOD_HELP) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --file-at $(GOD_HELP) $(GOD_HELP) --dir Home --file $(GOD_DOODLE_PROBE)
 
-$(SOURCE_MAP_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(SOURCE_MAP_PROBE) $(MAP_LINK_PROBES) $(EXPR_MAP_PROBE) $(FUN_SEG_CACHE_PROBE) $(STACK_PROBE) $(NATIVE_SOURCE_MAP_PROBE) $(TEST_NATIVE_MAP_FILES) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
-	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(SOURCE_MAP_PROBE) $(addprefix --file ,$(MAP_LINK_PROBES)) --file $(EXPR_MAP_PROBE) --file $(FUN_SEG_CACHE_PROBE) --file $(STACK_PROBE) --file $(NATIVE_SOURCE_MAP_PROBE) $(TEST_NATIVE_MAP_ARGS)
-
 VGA_PLANE_PROBES := Linux/Fixtures/VGAPlanes.HC Linux/Fixtures/VGAOverlapProbe.HC \
 	Linux/Fixtures/VGAUncachedOverlapProbe.HC Linux/Fixtures/VGAApertureProbe.HC
 $(RAW_VGA_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(RAW_VGA_PROBE) $(VGA_PLANE_PROBES) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
@@ -1440,17 +1428,7 @@ test-help-idx: $(HELP_IDX_TEST_ISO) $(BOOT_TEST)
 
 test: test-help-idx
 
-.PHONY: test-source-map
-test-source-map: $(SOURCE_MAP_TEST_ISO) $(BOOT_TEST)
-	$(BOOT_TEST) --source-map "$(QEMU)" $(SOURCE_MAP_TEST_ISO)
-
-test: test-source-map
-
-.PHONY: test-native-source-map
-test-native-source-map: $(SOURCE_MAP_TEST_ISO) $(BOOT_TEST)
-	$(BOOT_TEST) --native-source-map "$(QEMU)" $(SOURCE_MAP_TEST_ISO)
-
-test: test-native-source-map
+include Linux/MakeSourceMap.mk
 
 .PHONY: test-raw-vga
 test-raw-vga: $(RAW_VGA_TEST_ISO) $(BOOT_TEST)

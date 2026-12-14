@@ -5807,9 +5807,12 @@ allocated narrow internal integer types other than `Bool`.
 
 The allocation is conservative. A promoted parameter is loaded at its
 declared width at entry and retains the full register value on later
-reads. Its ABI slot still occupies eight bytes. Variables declared as
-`F64`, aggregates, arrays, static storage, `noreg` members and unsupported named registers
-also stay in memory. An address passed directly to a function keeps the
+reads. Its ABI slot still occupies eight bytes. An ordinary `F64` stays
+in memory. As in `OptPass3.HC`, an explicit `reg` makes an `F64` eligible
+for allocation, and a named request such as `F64 reg R10 x` selects a
+specific register. Its integer view shares the same register.
+Aggregates, arrays, static storage, `noreg` members and unsupported named
+registers stay in memory. An address passed directly to a function keeps the
 addressed member in memory. The bit instructions also keep a direct
 frame base in memory when the member spans at least eight bytes.
 For example, `Compiler/OptPass3.HC` passes `&used_reg_mask` to `Bts`.
@@ -6318,6 +6321,13 @@ against it with `FCOMIP`. The branch uses those flags after `FFREE` and
 branches as a greater left operand in this sequence. The separate
 signed-bit tests against positive zero still follow `OptPass012.HC`.
 
+For register operands, `BackFB.cpp` pushes the right operand before
+the left. After the comparison it pops each temporary into RBX to keep
+the flags and RAX intact. The debugger records the folded branch at the
+line chosen by `OptLib.HC::OptBrZero` or `OptBrNotZero`.
+`FloatLineProbe.HC` checks those lines, explicit register assignments
+and bit-preserving copies of negative zero and a NaN payload.
+
 `BackC.cpp` follows `BackLib.HC::ICMov` for direct F64 copies and literal
 stores. It uses RBX for a memory copy or a large immediate. For a direct
 F64 argument to an integer parameter, `BackFA.cpp` pushes the source
@@ -6349,6 +6359,16 @@ at 64 bits. A memory operand updates at its declared width and its
 address is evaluated once. INC and DEC preserve carry. The backend
 reads the old value for a used postfix result and the new value for a
 used prefix result. A standalone update in a function skips that read.
+
+In `if (--n)` and `if (! --n)`, `OptLib.HC` folds the update into the
+branch. The reference calls the prefix operation `IC_MM_`. The C++
+parser calls it `IC__MM`. For an unlocked integer unit decrement,
+`BackB.cpp` and `BackC.cpp` branch on the flags left by DEC.
+An extra TEST here would clear overflow. For a scaled pointer in a
+register or directly addressable slot, the compiler adds the negative
+stride and branches on the resulting flags. `DecBranchProbe.HC` exercises the zero
+and nonzero paths, signed word overflow, indexed byte writes, a loop
+and the distinct postfix result. Both probes run in `make test-source-map`.
 
 `PrsExp.HC::PrsExpression` consumes a prefix update at
 `PE_DEREFERENCE` before applying pending explicit unary dereferences.
