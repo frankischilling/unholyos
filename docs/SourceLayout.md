@@ -3064,6 +3064,11 @@ skipping carry materialization when a function discards the bit result.
 LightTable passes its `U0` plot callback to `Line`, which uses the low
 byte of the callback result to decide whether to continue. Materializing
 the previous bit caused the line to stop at the first newly set bit.
+The index expression matters too. In `Demo/Graphics/LightTable.HC::BmpPlot`,
+`Bts(bmp,y*bmp_width+x)` leaves the row offset in RAX. Keeping the final
+sum there instead stopped the line when its low byte reached zero.
+`BackB.cpp::ICBitIndex` uses RDX for the sum in place of the temporary
+selected by `Compiler/OptPass6.HC::OptPass6Lag`.
 
 `Compiler/OptPass4.HC::OptIC4` folds a field, frame or global address into
 the memory operand of BT, BTS, BTR and BTC. The displaced LEA rule excludes

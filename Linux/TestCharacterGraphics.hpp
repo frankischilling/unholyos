@@ -207,7 +207,7 @@ constexpr CTextProbe help_idx_probes[]{
      "Help index checks 3FF\nHelp index editor 1\n", {}, true}};
 constexpr CTextProbe source_map_probes[]{
     {"bit-operand", "/BitOperandProbe.HC", "", "Bit operands ",
-     "DONE", "Bit operands 3FFFF 3FFFF DONE\n", {}, true},
+     "DONE", "Bit operands FFFFF FFFFF DONE\n", {}, true},
     {"pointer-operand", "/PointerOperandProbe.HC", "", "Pointer operands ",
      "DONE", "Pointer operands 1FFFF 1FFFF DONE\n", {}, true},
     {"left-operand", "/LeftOperandProbe.HC", "", "Left operands ",

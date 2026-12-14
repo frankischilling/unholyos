@@ -80,6 +80,19 @@ U8 *bit_operand_code=
     "public I64 BOCall(I64 noreg *p)\n"
     "{\n"
     "  return Bts(p,BOChange(&p));\n"
+    "}\n"
+    "I64 bo_w=32,bo_h=2;\n"
+    "public I64 BOPlot(U8 *p,I64 x,I64 y,I64)\n"
+    "{\n"
+    "  if (0<=x<bo_w && 0<=y<bo_h)\n"
+    "    Bts(p,y*bo_w+x);\n"
+    "  return GetRAX;\n"
+    "}\n"
+    "public I64 BOAdd(I64 reg RSI *p,I64 reg RDI i)\n"
+    "{\n"
+    "  SetRAX(55);\n"
+    "  Bts(p,i+2);\n"
+    "  return GetRAX;\n"
     "}\n";
 
 Bool BOMapped(CHashSrcSym *sym,I64 line)
@@ -144,6 +157,15 @@ I64 BOResult(I64 kind)
   if (!(sym=HashFind("BOCall",Fs->hash_table,kind))) return -1;
   k=HashVal(sym);
   if (!k(p) && k(p) && p[1]==30 && p[0]==0x100000000 && p[2]==99) bits|=131072;
+  I64 (*plot)(U8 *p,I64 x,I64 y,I64 z);
+  if (!(sym=HashFind("BOPlot",Fs->hash_table,kind))) return -1;
+  plot=HashVal(sym);
+  p[0]=0;
+  if (plot(p,3,1,0)==32 && !plot(p,5,0,0) &&
+      plot(p,0,1,0)==32 && p[0]==0x900000020) bits|=262144;
+  if (!(sym=HashFind("BOAdd",Fs->hash_table,kind))) return -1;
+  f=HashVal(sym);
+  if (f(p,0)==55 && p[0]==0x900000024) bits|=524288;
   return bits;
 }
 

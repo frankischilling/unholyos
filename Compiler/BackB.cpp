@@ -244,6 +244,38 @@ static void ICBitOps(CCodeOut &out,CICode op,const CBranchMemory &mem,uint8_t in
     out.Bytes(0x0F,0x92,0xC0); // SETC AL
 }
 
+// OptPass6Lag gives the sum its own temporary. Line reads AL after a
+// void callback, so the sum must not overwrite the preceding product.
+static bool ICBitIndex(CCodeOut &out,const CIntermediateCode *code,
+                       const CIntermediateCode &bit,unsigned depth,unsigned slots)
+{
+  if ((bit.code!=IC_ADD && bit.code!=IC_ADD_CONST) || !IsInt(bit.type) ||
+      TypeSize(bit.type)!=8 || bit.chain || bit.cmp_link || bit.locked)
+    return false;
+  const auto &left=code[bit.left];
+  if (!IsInt(left.type))
+    return false;
+  const bool constant=bit.code==IC_ADD_CONST;
+  const auto reg=constant?16:ICLocalReg(code[bit.right]);
+  if (constant && int64_t(bit.data)!=int32_t(bit.data))
+    return false;
+  if (!reg && (bit.rhs.kind!=COptRhsKind::Memory || bit.rhs.from_left))
+    return false;
+  CCodeOut::CSourceLine line(out,bit.line_num);
+  const auto base=ICLocalReg(left);
+  if (!base && !EmitValue(out,code,bit.left,depth+1,slots,left.type)) {
+    out.failed=true;
+    return true;
+  }
+  if (reg)
+    out.Memory(CMemOp::Lea,RT_I64,base,reg,0,constant?int32_t(bit.data):0,2);
+  else {
+    out.LocalMove(2,base);
+    out.Instruction(ICBinaryRhs(IC_ADD,bit.rhs,2));
+  }
+  return true;
+}
+
 bool EmitBitOp(CCodeOut &out,const CIntermediateCode *code,
                const CIntermediateCode &node,unsigned depth,unsigned slots,bool used)
 {
@@ -287,6 +319,8 @@ bool EmitBitOp(CCodeOut &out,const CIntermediateCode *code,
   }
 
   // Compute the index before reading the pointer. A call can change it.
+  if (!used && ICBitIndex(out,code,bit,depth+1,slots))
+    index=2; // RDX is free until ICBitOps consumes the sum.
   const bool computed=!immediate && !index && bit.code!=IC_IMM_I64 &&
                       (!IsInt(bit.type) || !ICBranchMemory(out,code,bit,number));
   if (computed && !EmitValue(out,code,node.right,depth+1,slots,bit.type))
