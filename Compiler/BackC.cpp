@@ -321,8 +321,8 @@ static bool EmitArg(CCodeOut &out,const CIntermediateCode *code,uint32_t index,
       }
     }
     if (node.code==IC_DEREF) {
-      if (const auto reg=ICLocalReg(node)) {
-        out.PushReg(reg);
+      if (node.local_reg) {
+        out.PushReg(node.local_reg);
         return true;
       }
       CBranchMemory mem;
@@ -483,9 +483,10 @@ static bool EmitRaxAssign(CCodeOut &out,const CIntermediateCode *code,
 
   if (target.local_reg) {
     CCodeOut::CSourceLine line(out,node.line_num);
-    if (plain)
+    if (plain) {
+      out.Convert(RT_I64,target.type);
       out.LocalStore(target.local_reg);
-    else if (!ICRaxCompound(out,node.code,target.type,nullptr,0,used,target.local_reg))
+    } else if (!ICRaxCompound(out,node.code,target.type,nullptr,0,used,target.local_reg))
       out.failed=true;
     return true;
   }

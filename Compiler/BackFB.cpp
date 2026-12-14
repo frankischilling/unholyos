@@ -53,16 +53,22 @@ bool ICFIncDec(CCodeOut &out, const CIntermediateCode *code,
     return false;
   const auto &target = code[node.left];
   CBranchMemory mem;
-  if (target.type != RT_F64 || !ICBranchMemory(out, code, target, mem))
+  if (target.type!=RT_F64 || (!target.local_reg && !ICBranchMemory(out,code,target,mem)))
     return false;
   CCodeOut::CSourceLine line(out, node.line_num);
   const bool save_old = used && (node.code == IC_PP_ || node.code == IC_MM_);
   const bool inc = node.code == IC_PP_ || node.code == IC__PP;
-  ICBranchMemOp(out, CMemOp::Load, RT_F64, mem);
+  if (target.local_reg)
+    out.LocalLoad(target.local_reg);
+  else
+    ICBranchMemOp(out, CMemOp::Load, RT_F64, mem);
   if (save_old)
     out.Bytes(0x48, 0x8B, 0xD0); // MOV RDX,RAX
   ICCopyTemplate(out, inc ? CMP_TEMPLATE_INC : CMP_TEMPLATE_DEC);
-  ICBranchMemOp(out, CMemOp::Store, RT_F64, mem);
+  if (target.local_reg)
+    out.LocalStore(target.local_reg);
+  else
+    ICBranchMemOp(out, CMemOp::Store, RT_F64, mem);
   if (save_old)
     out.Bytes(0x48, 0x8B, 0xC2); // MOV RAX,RDX
   return true;
