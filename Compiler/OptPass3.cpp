@@ -389,19 +389,40 @@ void OptLabelUses(CIntermediateCode *code,uint32_t count)
   }
 }
 
+bool OptAsmRegSafe(const uint8_t *bytes,size_t size)
+{
+  // The flag saves and spin waits in Kernel/Job.HC neither read frame
+  // members nor touch the registers used for locals and temporaries.
+  for (size_t i=0;i<size;i++)
+    switch (bytes[i]) {
+      case 0x90:                       // NOP
+      case 0x9C: case 0x9D:           // PUSHFD, POPFD
+      case 0xFA: case 0xFB:           // CLI, STI
+        break;
+      case 0xF3:
+        if (++i==size || bytes[i]!=0x90) // PAUSE
+          return false;
+        break;
+      default:
+        return false;
+    }
+  return true;
+}
+
 void OptPass3(CIntermediateCode *code,uint32_t count,CHashFun &fun,
               COptRegPlan &plan,bool no_reg_var)
 {
   plan.count=0;
   fun.used_reg_mask&=~OPT_LOCAL_REGS;
   fun.clobbered_reg_mask&=~OPT_LOCAL_REGS;
-  bool safe=!(fun.cls.flags&FF_DOT_DOT_DOT), has_asm=false;
+  bool safe=!(fun.cls.flags&FF_DOT_DOT_DOT), opaque_asm=false;
   unsigned sub_depth=0;
   for (uint32_t i=0;i<count;i++) {
     code[i].local_reg=0;
     switch (code[i].code) {
       case IC_ASM:
-        has_asm=true;
+        if (!code[i].asm_reg_safe)
+          opaque_asm=true;
         break;
       case IC_GET_RAX: case IC_SET_RAX:
         // OptPass3.HC allows register locals around the accumulator.
@@ -423,7 +444,7 @@ void OptPass3(CIntermediateCode *code,uint32_t count,CHashFun &fun,
   if (sub_depth)
     safe=false;
   bool bounded_access=false;
-  const bool frame_exposed=safe && !has_asm &&
+  const bool frame_exposed=safe && !opaque_asm &&
       OptFrameExposed(code,count,fun,nullptr,&bounded_access);
 
   if (safe) {
@@ -435,7 +456,7 @@ void OptPass3(CIntermediateCode *code,uint32_t count,CHashFun &fun,
         OptRegAdd(plan,*m,m->reg);
   }
 
-  if (safe && !has_asm && !no_reg_var && !frame_exposed) {
+  if (safe && !opaque_asm && !no_reg_var && !frame_exposed) {
     // CInit.HC orders REGG_LOCAL_VARS by register number. OptPass3.HC
     // uses R12/R13 for nonpointers when the general set is too small.
     constexpr uint8_t reg_vars[]{6,7,10,11,14,15};

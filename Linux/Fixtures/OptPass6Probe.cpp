@@ -212,6 +212,16 @@ void SubSwitchProbe()
 
 void BarrierProbe()
 {
+  {
+    CProbe p;
+    auto first=p.Binary();
+    auto pause=p.Add(IC_ASM);
+    p.code[pause].asm_reg_safe=true;
+    auto last=p.Binary();
+    p.Run();
+    Check(p.Selected(first) && p.Selected(last) && p.Mask(),
+          "temporary registers before and after PAUSE");
+  }
   constexpr CICode barriers[]{
       IC_ASM,IC_ASM_ADDR,IC_GET_LABEL,IC_GET_RFLAGS,IC_CALL_TRY,
       IC_CATCH_ENTRY,IC_SUB_CALL,IC_SUB_ENTRY,IC_RET};

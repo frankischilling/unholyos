@@ -99,7 +99,11 @@ void OptPass6(CIntermediateCode *code,uint32_t count,CHashFun *fun,
         if (!OptSubSwitch(code,count,code[i],sub_depth))
           safe=false;
         break;
-      case IC_ASM: case IC_ASM_ADDR: case IC_GET_LABEL:
+      case IC_ASM:
+        if (!code[i].asm_reg_safe)
+          safe=false;
+        break;
+      case IC_ASM_ADDR: case IC_GET_LABEL:
       case IC_CALL_TRY: case IC_CATCH_ENTRY:
         safe=false;
         break;

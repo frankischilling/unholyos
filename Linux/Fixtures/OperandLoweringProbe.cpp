@@ -523,6 +523,18 @@ void OperandSelection()
 
 void AddressSelection()
 {
+  {
+    CProbe p;
+    auto field=p.Frame(RT_I64,-8);
+    auto expr=p.Add(IC_XOR,RT_I64,field,p.Int(17));
+    auto wait=p.Add(IC_ASM,RT_U0);
+    p.code[wait].asm_reg_safe=true;
+    OptPass4(p.code.data(),p.code.size());
+    p.Run();
+    Check(p.code[field].address.valid && p.code[field].address.disp==-8,
+          "PAUSE leaves frame operands available");
+    p.Choice(expr,COptRhsKind::Imm32,17,0,"PAUSE allows an immediate operand");
+  }
   CProbe p;
   auto frame=p.Add(IC_RBP,RT_I64,NO_IC,NO_IC,uint64_t(-160));
   auto index=p.Add(IC_CALL,RT_I64,NO_IC,0);
