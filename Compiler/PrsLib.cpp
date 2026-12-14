@@ -1,4 +1,5 @@
 #include "CompilerB.hpp"
+#include "../Kernel/KCfg.hpp"
 
 extern "C" int64_t PrsKeyWordCpp(const CCmpCtrl &cc)
 {
@@ -341,4 +342,180 @@ uint32_t CCodeCtrl::LocalLValue(const CMemberLst &member)
                           IC_RBP, RT_I64, false, false, true});
   return LValue(address, *member.member_class, member.dim.next,
                 FunPtrBase(member.fun_ptr));
+}
+
+static bool SizeFunction(CCodeOut &out,CCodeCtrl &coc,uint32_t root,
+                         CRawType type,const CHashFun *fun,int frame_init,uint64_t mask,
+                         CICTraceSpan *spans,unsigned first_pass=7)
+{
+  constexpr uint64_t layout_passes=0x380;
+  CTraceImage image;
+  for (unsigned pass=0;;pass++) {
+    const unsigned stage=first_pass+pass<9 ? first_pass+pass : 9;
+    const bool tracing=mask&(uint64_t{1}<<stage);
+    out.SetTraceSpans(tracing ? spans : nullptr,tracing && spans ? &image : nullptr);
+    if (tracing)
+      coc.cmp->pass=stage;
+    out.size=0;
+    if (!EmitFunction(out,coc,root,type,fun,frame_init) || out.failed ||
+        out.size>INT32_MAX) {
+      out.SetTraceSpans(nullptr);
+      return false;
+    }
+    if (tracing)
+      COCTraceCode(stage,spans,out.TraceCount(),image.Data());
+    // Each round preserves earlier selections and assembly offsets.
+    if (pass==32)
+      break;
+    const bool changed=OptPass789A(coc.code,coc.Count());
+    if (!changed && !((mask&layout_passes)>>(stage+1)))
+      break;
+  }
+  out.SetTraceSpans(nullptr);
+  return true;
+}
+
+struct CTraceSpans
+{
+  CICTraceSpan *items=nullptr;
+  ~CTraceSpans() {if (items) Free(items);}
+};
+
+uint8_t *COCCompile(CCodeCtrl &coc, uint32_t root, CRawType type,
+                    CHashFun *fun, CAOT *aot, size_t *bytes)
+{
+  if (coc.failed || !coc.GoToLabelsDefined())
+    return nullptr;
+  auto *cc=coc.cmp;
+  if (cc)
+    cc->flags=(cc->flags&~CCF_PASS_TRACE_PRESENT) |
+              (coc.trace_present ? CCF_PASS_TRACE_PRESENT : 0);
+  const uint64_t mask=coc.trace_present ? cc->saved_pass_trace : 0;
+  const auto trace_pass=[&](unsigned pass) {
+    if (mask&(uint64_t{1}<<pass)) {
+      cc->pass=pass;
+      COCTracePass(coc,pass);
+    }
+  };
+  trace_pass(0);
+  OptPass01(coc.code,coc.Count());
+  trace_pass(1);
+  OptPass02(coc.code,coc.Count());
+  trace_pass(2);
+  const bool no_reg_var = GetOptionCpp(OPTf_NO_REG_VAR);
+  COptRegPlan locals;
+  if (fun) {
+    OptPass3(coc.code,coc.Count(),*fun,locals,no_reg_var);
+    if (coc.cmp)
+      for (unsigned i=0;i<locals.count;i++)
+        if (locals.regs[i].automatic && locals.regs[i].m->size<8)
+          NarrowRegWarning(*coc.cmp,*locals.regs[i].m,*fun);
+  }
+  trace_pass(3);
+  OptPass4(coc);
+  trace_pass(4);
+  OptPass5(coc.code,coc.Count());
+  trace_pass(5);
+  OptPass6(coc.code,coc.Count(),fun,no_reg_var);
+  trace_pass(6);
+  for (uint32_t i=0;i<coc.Count();i++) {
+    coc.code[i].branch_end=0;
+    coc.code[i].short_branch=false;
+    coc.code[i].elide_branch=false;
+    if (coc.code[i].code==IC_LABEL)
+      coc.code[i].data=UINT64_MAX;
+  }
+  CTraceSpans trace;
+  if (mask&0x780)
+    trace.items=reinterpret_cast<CICTraceSpan *>(
+        MAlloc((size_t(coc.Count())+1)*sizeof(CICTraceSpan),CurrentTask()->data_heap));
+  // Keep sizing and emission on the same compile-time setting.
+  const int frame_init=fun && sys_var_init_flag ? sys_var_init_val : -1;
+  CFloatConsts float_consts;
+  const bool use_imm64=aot && GetOptionCpp(OPTf_USE_IMM64);
+  CCodeOut size(nullptr,aot,locals,float_consts,use_imm64);
+  if (!SizeFunction(size,coc,root,type,fun,frame_init,mask,trace.items))
+    return nullptr;
+  const auto reserved_code=size.size;
+  auto total_size=reserved_code;
+  const bool resize=!aot && size.needs_jit_layout;
+  if (!COCMiscLayout(coc,total_size,resize && coc.asm_first))
+    return nullptr;
+  auto float_start=total_size;
+  if (float_consts.count>(INT32_MAX-total_size)/sizeof(uint64_t))
+    return nullptr;
+  total_size+=float_consts.count*sizeof(uint64_t);
+  auto *result = MAlloc(total_size, CurrentTask()->code_heap);
+  if (!result)
+    return nullptr;
+  const auto reserved_size=total_size;
+  if (resize) {
+    // The allocation bounds determine which JIT addresses fit in 32 bits.
+    size.JitRange(result,reserved_size);
+    if (!SizeFunction(size,coc,root,type,fun,frame_init,mask,trace.items,9) ||
+        size.size>reserved_code) {
+      Free(result);
+      return nullptr;
+    }
+    auto end=size.size;
+    if (!COCMiscLayout(coc,end,false) || end>float_start) {
+      Free(result);
+      return nullptr;
+    }
+    total_size-=float_start-end;
+    float_start=end;
+  }
+  if (coc.asm_first)
+    AsmLabelsLayout(*coc.asm_first);
+  CDbgInfo *dbg_info = nullptr;
+  const uint32_t base = aot ? aot->size : reinterpret_cast<uintptr_t>(result);
+  if (fun && coc.min_line) {
+    const CDbgInfo info{coc.min_line, coc.max_line, {}};
+    dbg_info = reinterpret_cast<CDbgInfo *>(CAlloc(info.Size(), CurrentTask()->data_heap));
+    if (!dbg_info) {
+      Free(result);
+      return nullptr;
+    }
+    dbg_info->min_line = info.min_line;
+    dbg_info->max_line = info.max_line;
+    auto *lines = reinterpret_cast<uint32_t *>(
+        reinterpret_cast<uint8_t *>(dbg_info) + offsetof(CDbgInfo, body));
+    lines[0] = base;
+    lines[info.max_line - info.min_line + size_t{1}] = base + total_size;
+  }
+  CCodeOut out(result,aot,locals,float_consts,use_imm64,float_start);
+  constexpr uint64_t final_pass=uint64_t{1}<<10;
+  if (mask&final_pass) {
+    cc->pass=10;
+    out.SetTraceSpans(trace.items);
+  }
+  out.JitRange(result,reserved_size);
+  if (dbg_info)
+    out.SourceMap(*dbg_info,base);
+  if (!EmitFunction(out,coc,root,type,fun,frame_init) || out.failed ||
+      out.size!=size.size ||
+      (coc.asm_first && !AsmPublish(*coc.asm_first, result))) {
+    Free(dbg_info);
+    Free(result);
+    return nullptr;
+  }
+  if (!COCMiscEmit(coc,result,aot)) {
+    Free(dbg_info);
+    Free(result);
+    return nullptr;
+  }
+  if (dbg_info)
+    fun->cls.sym.dbg_info = dbg_info;
+  COCFloatConstsCopy(result+float_start,float_consts);
+  if (mask&final_pass)
+    COCTraceCode(10,trace.items,out.TraceCount(),result);
+  if (cc && (cc->opts&OPTF_TRACE))
+    TraceCode(result,total_size);
+  if (cc) {
+    cc->pass=10;
+    cc->saved_pass_trace=cc->pass_trace;
+  }
+  if (bytes)
+    *bytes = total_size;
+  return result;
 }

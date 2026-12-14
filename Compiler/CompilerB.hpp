@@ -557,30 +557,7 @@ public:
     PatchBranch(end,target,node.short_branch);
   }
 
-  void Switch(const CSwitchTable &sw, const CIntermediateCode *code,
-              bool nobound)
-  {
-    if (sw.lo) {
-      Bytes(0x48, 0xBA); // MOV RDX,imm64
-      Immediate(sw.lo, 8);
-      Bytes(0x48, 0x29, 0xD0); // SUB RAX,RDX
-    }
-    if (!nobound) {
-      Bytes(0x48, 0x3D); // CMP RAX,imm32
-      Immediate(sw.range, 4);
-      Bytes(0x0F, 0x83); // JAE default
-      Immediate(0, 4);
-      PatchBranch(size, code[sw.dft].data);
-    }
-    Bytes(0x48, 0x8D, 0x15); // LEA RDX,[RIP+table]
-    Immediate(9, 4);
-    Bytes(0x48, 0x63, 0x04, 0x82);       // MOVSXD RAX,DWORD [RDX+RAX*4]
-    Bytes(0x48, 0x01, 0xD0, 0xFF, 0xE0); // ADD RAX,RDX / JMP RAX
-    auto table = size;
-    const auto *targets = reinterpret_cast<const uint32_t *>(&sw + 1);
-    for (uint32_t i = 0; i < sw.range; ++i)
-      Immediate(code[targets[i]].data - table, 4);
-  }
+  void ICSwitch(CIntermediateCode &node,const CIntermediateCode *code);
 
   void Extend(CRawType type, uint8_t modrm)
   {
@@ -752,6 +729,11 @@ private:
   size_t trace_count=0;
 };
 
+
+bool EmitFunction(CCodeOut &out,CCodeCtrl &coc,uint32_t root,
+                  CRawType type,const CHashFun *fun,int frame_init);
+bool COCMiscLayout(CCodeCtrl &coc,size_t &end,bool reserve_wide);
+bool COCMiscEmit(const CCodeCtrl &coc,uint8_t *buf,CAOT *aot);
 
 uint8_t CmpCondition(CICode op,bool uns);
 struct CBranchMemory
