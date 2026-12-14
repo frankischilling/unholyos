@@ -97,9 +97,8 @@ bool PrsType(CCmpState &state, CHashClass *&base, CPrsDeclarator &decl,
     base = cls;
     forward = false;
   }
-  if (local && !PrsReg(state, decl.reg))
-    return false;
-
+  // PrsVarLst consumes register qualifiers before PrsType reads the stars.
+  // After the stars, even a keyword can be the declarator's name.
   unsigned stars = 0;
   if (cc.token == '(') {
     while (Lex(state) == '*')

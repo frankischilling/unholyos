@@ -27,6 +27,17 @@ void Bytes(CCodeBytes code,std::initializer_list<uint8_t> expected,
 
 void AddressBytes()
 {
+  Bytes(ICBitMemory(IC_BT,1,0,true,7),{0xF6,0x01,0x80},"TEST bit 7 in [RCX]");
+  Bytes(ICBitMemory(IC_BT,1,0,true,-1),{0xF6,0x01,0},"Signed immediate TEST mask");
+  Bytes(ICBitMemory(IC_BT,10,0,true,8),{0x41,0x0F,0xBA,0x22,8},"BT bit 8 in [R10]");
+  Bytes(ICBitMemory(IC_BTS,2,0,true,31),{0x0F,0xBA,0x2A,31},"BTS bit 31");
+  Bytes(ICBitMemory(IC_LBTR,13,0,true,32),
+        {0xF0,0x49,0x0F,0xBA,0x75,0,32},"LOCK BTR bit 32 in [R13]");
+  Bytes(ICBitMemory(IC_BTC,12,0,true,63),
+        {0x49,0x0F,0xBA,0x3C,0x24,63},"BTC bit 63 in [R12]");
+  Bytes(ICBitMemory(IC_LBTS,6,14,false,0),{0xF0,0x4C,0x0F,0xAB,0x36},"LOCK BTS [RSI],R14");
+  Bytes(ICBitMemory(IC_LBTC,15,2,false,0),{0xF0,0x49,0x0F,0xBB,0x17},"LOCK BTC [R15],RDX");
+  Bytes(ICBitMemory(IC_BT,0,0,true,64),{},"Bit 64 needs an index register");
   constexpr auto lea=CMemOp::Lea,load=CMemOp::Load,store=CMemOp::Store;
   Bytes(ICModr1(lea,RT_I64,0,16,0,0),{0x48,0x8D,0x00},"LEA RAX base");
   Bytes(ICModr1(lea,RT_I64,5,16,0,0),{0x48,0x8D,0x45,0},"LEA RBP zero disp");
