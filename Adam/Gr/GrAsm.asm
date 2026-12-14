@@ -62,65 +62,9 @@ GrBlot3Outside:
 	INC	EAX
 	RET
 
+; Translate RAX through the live byte table in RBX. Keep the original
+; bytes separate from the result in R8 so each lookup can start early.
 %macro GR_REVERSE_BYTES 0
-%rep 8
-	XLATB
-	ROR	RAX,8
-%endrep
-%endmacro
-
-GrUpdateLine64:
-	XOR	EAX,EAX
-	JMP	GrUpdateLineCommon
-GrUpdateLine64FlushCache:
-	MOV	EAX,1
-GrUpdateLineCommon:
-	PUSH	RBP
-	PUSH	RBX
-	MOV	EBP,EAX
-	TEST	RDX,RDX
-	JZ	.done
-	MOV	R11,RDI
-	MOV	R10,RSI
-	MOV	R9,RCX
-	MOV	RSI,[R10]
-	MOV	RBX,[REL rev_bits_table]
-	MOV	RCX,RDX
-	MOV	RDI,[R9]
-	MOV	R8,[R11]
-
-.next:
-	LODSQ
-	TEST	EBP,EBP
-	JNZ	.write
-	CMP	QWORD [RDI],RAX
-	JE	.advance
-.write:	MOV	QWORD [RDI],RAX
-	GR_REVERSE_BYTES
-	MOV	QWORD [R8],RAX
-
-.advance:
-	ADD	RDI,8
-	ADD	R8,8
-	DEC	RCX
-	JNZ	.next
-	MOV	QWORD [R11],R8
-	MOV	QWORD [R9],RDI
-	MOV	QWORD [R10],RSI
-.done:
-	POP	RBX
-	POP	RBP
-	RET
-
-; Write one band list, using the same byte order as GrUpdateLine64.
-GrUpdateVGAWords:
-	PUSH	RBX
-	MOV	RBX,[REL rev_bits_table]
-.next:
-	DEC	ECX
-	MOV	RAX,[RSI+RCX*8]
-	; XLATB writes AL, making the next index depend on that lookup.
-	; Keep the source in RAX and assemble the translated bytes in R8.
 	MOVZX	R8D,AL
 	MOVZX	R8D,BYTE [RBX+R8]
 %assign lane 1
@@ -133,6 +77,68 @@ GrUpdateVGAWords:
 %assign lane lane+1
 %endrep
 %undef lane
+%endmacro
+
+; GrScrn.HC passes one row at a time. Preserve the source, cache, VGA
+; order for every word, including redirected and overlapping buffers.
+%macro GR_UPDATE_LINE64 1
+	TEST	RDX,RDX
+	JZ	%%empty
+	PUSH	RBX
+	PUSH	RCX
+	MOV	R11,RDI
+	MOV	R10,RSI
+	MOV	RSI,[R10]
+	MOV	RBX,[REL rev_bits_table]
+	MOV	RDI,[RCX]
+	MOV	RCX,RDX
+	MOV	RDX,[R11]
+%%next:
+	MOV	RAX,[RSI]
+%if %1
+	MOV	[RDI],RAX
+	GR_REVERSE_BYTES
+	MOV	[RDX],R8
+%else
+	CMP	[RDI],RAX
+	JNE	%%dirty
+%endif
+%%advance:
+	ADD	RSI,8
+	ADD	RDI,8
+	ADD	RDX,8
+	DEC	RCX
+	JNZ	%%next
+	POP	RCX
+	MOV	[R11],RDX
+	MOV	[RCX],RDI
+	MOV	[R10],RSI
+	POP	RBX
+%%empty:
+	RET
+%if !%1
+%%dirty:
+	MOV	[RDI],RAX
+	GR_REVERSE_BYTES
+	MOV	[RDX],R8
+	JMP	%%advance
+%endif
+%endmacro
+
+GrUpdateLine64:
+	GR_UPDATE_LINE64 0
+
+GrUpdateLine64FlushCache:
+	GR_UPDATE_LINE64 1
+
+; Write one band list, using the same byte order as GrUpdateLine64.
+GrUpdateVGAWords:
+	PUSH	RBX
+	MOV	RBX,[REL rev_bits_table]
+.next:
+	DEC	ECX
+	MOV	RAX,[RSI+RCX*8]
+	GR_REVERSE_BYTES
 	MOV	[RDI+RCX*8],R8
 	MOVZX	ECX,WORD [RDX+RCX*2]
 	TEST	ECX,ECX

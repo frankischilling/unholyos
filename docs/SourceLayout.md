@@ -2617,9 +2617,12 @@ the planes for each group. The cache scan walks each plane in address order
 and compares eight words at a time. If any word differs, the scan copies
 the changed words and records their plane bits. If a band is clean, the
 update skips building and traversing its lists.
-`GrAsm.asm::GrUpdateVGAWords` walks each group and uses the eight
-`XLATB` and `ROR` pairs from the reference
-`GrAsm.HC::_GR_UPDATE_LINE64` to reverse the bits in each byte. The final
+`GrAsm.asm::GrUpdateVGAWords` walks each group. It shares the byte
+translation macro with both scanline routines. The macro reads the live
+`rev_bits_table` eight times, as in `GrAsm.HC::_GR_UPDATE_LINE64`.
+Separate registers hold the input and translated bytes so each index
+can advance independently of the previous table read.
+[Scanline tests](VGAScanlines.md) cover aliases and custom tables. The final
 map mask selects plane 3. A forced flush sends every word of each plane
 through `GrUpdateLine64FlushCache`.
 The flush consumes the image-cache flag and selects the plane mask in the
