@@ -6015,7 +6015,7 @@ at each store. A compound assignment with a used result still loads it.
 When an unused 64-bit integer update has both operands in registers, it
 emits the operation directly on the destination, following
 `Compiler/BackA.HC::ICAddSubEctEqu`.
-Branches on a 64-bit register local test that register directly, following
+Branches on an integer register local test that register directly, following
 `Compiler/BackB.HC::ICTestAndBranch`. For literal AND masks, the
 single-bit cases in `Compiler/OptPass3.HC` use `ICBrBitOps`, which
 selects byte TEST or a wider BT. Other masks that fit in 32 bits use
@@ -6027,9 +6027,31 @@ direct integer memory operand into the destination register. When both
 operands are in memory and the assignment result is discarded, the copy
 uses RBX and leaves RAX intact. `Compiler/BackB.HC::ICCmpAndBranch`
 extends a direct narrow right operand into RAX before comparing it with
-the left qword in memory. `ICTestAndBranch` tests a direct byte in memory
+the left qword in memory. If both memory operands need extension, it
+loads the left operand into RCX. HolyC can read the right value with
+`GetRAX` after the branch. `ICTestAndBranch` tests a direct byte in memory
 without loading it into RAX. Constant integer returns use the immediate
 forms from `ICMov`, including its flag-setting zero idiom.
+
+`Compiler/PrsExp.HC::PrsExpression2` leaves two `IC_NOP1` slots for
+`&&` and `||`. Reducing a pending comparison after reading the operator
+can move the first slot to the next line. The C++ parser saves the two
+line numbers on the logical expression. `Compiler/OptLib.cpp::OptBranch`
+uses them for the branches that `OptBrZero` and `OptBrNotZero` put in
+those slots. A folded operand shares the branch's debugger entry.
+
+The parser records a string at its first token before `LexExtStr` joins
+adjacent literals. The first token from a `#exe` block uses the stream's
+line number, following the final `Lex` in `Compiler/PrsStmt.HC::PrsStreamBlk`.
+For a register destination, `Compiler/OptPass789A.HC` passes the string
+address to `Compiler/BackLib.HC::ICLea`. Both JIT and AOT code can use
+a single RIP-relative LEA because the string follows the function body.
+
+`Linux/Fixtures/FoldLineProbe.HC` checks these line entries, branch
+results and RAX in JIT and loaded AOT functions. It also tests unsigned
+remainders by powers of two. The C++ optimizer stores those AND masks
+on the operation itself. `OptAndBranchImm` reads that field and leaves
+masks wider than 32 bits to the full integer operation.
 
 The DVD carries all eight original `Demo/Asm` programs by Terry A. Davis
 from the pinned TempleOS tree. `make test-assembler-demos` verifies the

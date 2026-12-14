@@ -646,7 +646,7 @@ int64_t MemberLstSize(const CHashClass &cls);
 
 struct CIntermediateCode
 {
-  uint64_t data;
+  uint64_t data; // IC_AND_AND and IC_OR_OR keep the first IC_NOP1 line here.
   uint32_t left, right;
   CICode code;
   CRawType type;
@@ -1025,8 +1025,9 @@ constexpr bool ICSingleBit(uint64_t mask)
 bool OptAndBranchImm(const CIntermediateCode *code,const CIntermediateCode &node,
                     uint32_t &operand,uint64_t &mask);
 bool OptStableStoreValue(const CIntermediateCode *code,uint32_t index,unsigned &budget);
+uint32_t ICLine(const CCmpCtrl *cc);
 bool OptBranch(CCodeCtrl &coc, uint32_t value, CICode branch, uint32_t target,
-               unsigned depth = 0);
+               unsigned depth = 0,uint32_t line = 0);
 bool LexExpression(CCmpState &state, uint64_t &result);
 bool LexAsmCall(CCmpState &state, const CHashFun &fun, CRawType &type, uint64_t &result);
 uint8_t *COCCompile(CCodeCtrl &coc, uint32_t root, CRawType type,

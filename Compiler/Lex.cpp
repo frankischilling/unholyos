@@ -1191,6 +1191,8 @@ int64_t Lex(CCmpState &state)
     case KW_EXE:
       if (Lex(state) != '{' || !PrsStreamBlk(state))
         return cc.token = TK_ERROR;
+      // PrsStreamBlk calls Lex again after pushing the generated source.
+      cc.last_line_num=cc.lex_include_stk->line_num;
       break;
     default:
       return LexEnd(cc, cc.token);

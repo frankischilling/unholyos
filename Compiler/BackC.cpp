@@ -358,6 +358,9 @@ static bool EmitLocalRegAssign(CCodeOut &out,const CIntermediateCode *code,
     CCodeOut::CSourceLine source_line(out,source.line_num);
     out.Memory(CMemOp::Load,source.type,direct.base,direct.index,direct.shift,
                direct.disp,target.local_reg);
+  } else if (source.code==IC_STR_CONST && TypeSize(target.type)==8) {
+    CCodeOut::CSourceLine source_line(out,source.line_num);
+    out.StringAddress(source.right,target.local_reg);
   } else if (source.code==IC_IMM_I64)
     out.MoveImmediate(target.local_reg,source.data);
   else if (!source.local_reg)
@@ -1449,6 +1452,22 @@ static bool KeepFloatBranchRhs(const CIntermediateCode *code,const CIntermediate
   }
 }
 
+static bool EmitBranchValue(CCodeOut &out,const CIntermediateCode *code,
+                            uint32_t index,unsigned stack_slots)
+{
+  const auto &operand=code[index];
+  CBranchMemory mem;
+  // OptIC4 folds the load into the branch. Keep separate producers
+  // such as calls and address calculations on their own source lines.
+  if (auto reg=ICLocalReg(operand))
+    out.LocalLoad(reg);
+  else if (IsInt(operand.type) && ICBranchMemory(out,code,operand,mem))
+    ICBranchMemOp(out,CMemOp::Load,operand.type,mem);
+  else
+    return Emit(out,code,index,0,stack_slots);
+  return !out.failed;
+}
+
 static bool EmitComparisonChain(CCodeOut &out,const CIntermediateCode *code,
                                 CIntermediateCode &branch,uint32_t *links,
                                 unsigned count,unsigned stack_slots)
@@ -1456,12 +1475,14 @@ static bool EmitComparisonChain(CCodeOut &out,const CIntermediateCode *code,
   auto left=ICF64Value(code,code[links[count-1]].left);
   auto left_type=code[left].type;
   auto left_reg=ICLocalReg(code[left]);
-  if (!left_reg && !Emit(out,code,left,0,stack_slots))
+  if (!left_reg && !EmitBranchValue(out,code,left,stack_slots))
     return false;
   const auto target=code[branch.right].data;
   const bool branch_on_false=branch.code==IC_BR_ZERO;
   for (unsigned i=count;i--;) {
     const auto &cmp=code[links[i]];
+    // OptBrZero turns each IC_PUSH_CMP into a separate comparison branch.
+    CCodeOut::CSourceLine line(out,i?cmp.line_num:branch.line_num);
     const auto &rhs=code[ICF64Value(code,cmp.right)];
     const auto right_reg=ICLocalReg(rhs);
     CBranchMemory mem;
@@ -1482,7 +1503,6 @@ static bool EmitComparisonChain(CCodeOut &out,const CIntermediateCode *code,
     } else if (!i && !floating && TypeSize(rhs.type)==8 &&
                ICBranchMemory(out,code,rhs,mem)) {
       // A final comparison does not need to preserve the RHS for a chain.
-      CCodeOut::CSourceLine line(out,rhs.line_num);
       ICBranchMemOp(out,CMemOp::CmpRegMem,rhs.type,mem,left_reg);
     } else {
       // Snapshot the left value before evaluating an operand with side effects.
@@ -1502,7 +1522,7 @@ static bool EmitComparisonChain(CCodeOut &out,const CIntermediateCode *code,
           out.LocalMove(1,right_reg);
         else {
           out.Bytes(0x50); // PUSH RAX
-          if (!Emit(out,code,cmp.right,0,stack_slots+1))
+          if (!EmitBranchValue(out,code,cmp.right,stack_slots+1))
             return false;
           out.LocalMove(1,0);
           out.Bytes(0x58); // POP RAX
@@ -1558,23 +1578,8 @@ static bool EmitConditionalBranch(CCodeOut &out,const CIntermediateCode *code,
     const bool swap=integer && CompareImm32(left);
     if (integer && (swap || CompareImm32(right)))
       return EmitCompareImmBranch(out,code,condition,branch,swap,stack_slots);
-    if (integer && TypeSize(left.type)==8) {
-      CBranchMemory lhs,rhs;
-      const auto reg=ICLocalReg(right);
-      const bool extend=TypeSize(right.type)<8 && ICBranchMemory(out,code,right,rhs);
-      if ((reg || extend) && ICBranchMemory(out,code,left,lhs)) {
-        // ICCmpAndBranch loads the narrow operand into RAX, then reads the left.
-        if (extend) {
-          CCodeOut::CSourceLine line(out,right.line_num);
-          ICBranchMemOp(out,CMemOp::Load,right.type,rhs);
-        }
-        ICBranchMemOp(out,CMemOp::CmpMemReg,left.type,lhs,reg);
-        const bool uns=condition.cmp_unsigned || IsUnsigned(left.type) || IsUnsigned(right.type);
-        out.LabelConditionBranch(branch,CmpCondition(condition.code,uns)^(branch.code==IC_BR_ZERO),
-                                 code[branch.right].data);
-        return !out.failed;
-      }
-    }
+    if (integer && ICCmpAndBranch(out,code,branch,condition))
+      return !out.failed;
     if (!integer && condition.code >= IC_LESS && !condition.cmp_f64_zero &&
         ICFCmpAndBranch(out, code, branch, condition))
       return !out.failed;
@@ -1592,7 +1597,7 @@ static bool EmitConditionalBranch(CCodeOut &out,const CIntermediateCode *code,
       if (EmitBitTestBranch(out,code,code[operand],std::countr_zero(mask),branch))
         return !out.failed;
     } else {
-      if (!Emit(out,code,operand,0,stack_slots))
+      if (!EmitBranchValue(out,code,operand,stack_slots))
         return false;
       out.TestImmediate(uint32_t(mask));
       out.LabelBranch(branch,branch.code,code[branch.right].data);
@@ -1604,10 +1609,10 @@ static bool EmitConditionalBranch(CCodeOut &out,const CIntermediateCode *code,
     // ICTestAndBranch uses TEST byte [mem],0xFF without touching RAX.
     ICBranchMemOp(out,CMemOp::TestBit,condition.type,mem,0,1);
     out.Bytes(UINT8_MAX);
-  } else if (const auto reg=ICLocalReg(condition); reg && TypeSize(condition.type)==8)
+  } else if (const auto reg=ICLocalReg(condition))
     out.Test(reg);
   else {
-    if (!Emit(out,code,branch.left,0,stack_slots))
+    if (!EmitBranchValue(out,code,branch.left,stack_slots))
       return false;
     out.Test();
   }

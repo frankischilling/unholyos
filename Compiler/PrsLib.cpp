@@ -198,7 +198,7 @@ CCodeCtrl::~CCodeCtrl()
   Free(code);
 }
 
-static uint32_t ICLine(const CCmpCtrl *cc)
+uint32_t ICLine(const CCmpCtrl *cc)
 {
   return cc && cc->last_line_num > 0 && uint64_t(cc->last_line_num) <= UINT32_MAX
       ? cc->last_line_num : 0;

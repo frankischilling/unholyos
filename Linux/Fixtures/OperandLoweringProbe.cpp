@@ -263,6 +263,23 @@ struct CProbe
   }
 };
 
+void RemainderMasks()
+{
+  CProbe p;
+  auto x=p.Frame(RT_U64,16);
+  auto op=p.Add(IC_AND,RT_U64,x,NO_IC);
+  auto &node=p.code[op];
+  uint32_t operand;
+  uint64_t mask;
+  for (uint64_t bits:{0ULL,1ULL,3ULL,0xFFFFFFFFULL}) {
+    node.data=bits;
+    Check(OptAndBranchImm(p.code.data(),node,operand,mask) &&
+          operand==x && mask==bits,"Unsigned remainder mask on the AND node");
+  }
+  node.data=0x1FFFFFFFFULL;
+  Check(!OptAndBranchImm(p.code.data(),node,operand,mask),"Keep all 33 mask bits");
+}
+
 void OperandSelection()
 {
   constexpr auto imm=COptRhsKind::Imm32,reg=COptRhsKind::Reg,
@@ -414,6 +431,7 @@ int main()
     AddressBytes();
     BinaryBytes();
     OperandSelection();
+    RemainderMasks();
     AddressSelection();
     std::cout<<"Operand lowering: "<<checks<<" checks passed\n";
   } catch (const std::exception &error) {

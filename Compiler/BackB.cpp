@@ -29,6 +29,39 @@ void ICBranchMemOp(CCodeOut &out,CMemOp op,CRawType type,const CBranchMemory &me
     out.failed=true;
 }
 
+bool ICCmpAndBranch(CCodeOut &out,const CIntermediateCode *code,
+                    CIntermediateCode &branch,const CIntermediateCode &cmp)
+{
+  const auto &left=code[cmp.left],&right=code[cmp.right];
+  const auto r1=ICLocalReg(left),r2=ICLocalReg(right);
+  CBranchMemory lhs,rhs;
+  if ((!r1 && !ICBranchMemory(out,code,left,lhs)) ||
+      (!r2 && !ICBranchMemory(out,code,right,rhs)))
+    return false;
+
+  if (!r2 && TypeSize(right.type)==8) {
+    if (!r1)
+      ICBranchMemOp(out,CMemOp::Load,left.type,lhs);
+    ICBranchMemOp(out,CMemOp::CmpRegMem,right.type,rhs,r1);
+  } else {
+    // BackB.HC loads a narrow memory RHS into RAX first. GetRAX can
+    // observe that value on either side of the branch.
+    if (!r2)
+      ICBranchMemOp(out,CMemOp::Load,right.type,rhs);
+    if (!r1 && TypeSize(left.type)==8)
+      ICBranchMemOp(out,CMemOp::CmpMemReg,left.type,lhs,r2);
+    else {
+      if (!r1)
+        ICBranchMemOp(out,CMemOp::Load,left.type,lhs,1); // RCX
+      out.CompareRegisters(r1?r1:1,r2);
+    }
+  }
+  const bool uns=cmp.cmp_unsigned || IsUnsigned(left.type) || IsUnsigned(right.type);
+  out.LabelConditionBranch(branch,CmpCondition(cmp.code,uns)^(branch.code==IC_BR_ZERO),
+                           code[branch.right].data);
+  return true;
+}
+
 bool EmitBitTestBranch(CCodeOut &out,const CIntermediateCode *code,
                         const CIntermediateCode &operand,unsigned bit,CIntermediateCode &branch)
 {
