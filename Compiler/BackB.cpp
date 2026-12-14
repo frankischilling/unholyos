@@ -62,6 +62,22 @@ bool ICCmpAndBranch(CCodeOut &out,const CIntermediateCode *code,
   return true;
 }
 
+bool ICTestAndBranch(CCodeOut &out,const CIntermediateCode *code,
+                     CIntermediateCode &branch,const CIntermediateCode &condition)
+{
+  CBranchMemory mem;
+  if (const auto reg=ICLocalReg(condition))
+    out.Test(reg);
+  else if (TypeSize(condition.type)==1 && ICBranchMemory(out,code,condition,mem,1)) {
+    // TEST byte [mem],0xFF leaves RAX intact.
+    ICBranchMemOp(out,CMemOp::TestBit,condition.type,mem,0,1);
+    out.Bytes(UINT8_MAX);
+  } else
+    return false;
+  out.LabelBranch(branch,branch.code,code[branch.right].data);
+  return true;
+}
+
 bool EmitBitTestBranch(CCodeOut &out,const CIntermediateCode *code,
                         const CIntermediateCode &operand,unsigned bit,CIntermediateCode &branch)
 {

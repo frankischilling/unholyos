@@ -174,6 +174,22 @@ CCodeBytes ICUpdateReg(CICode op, uint8_t dst, uint8_t src)
   return code;
 }
 
+CCodeBytes ICTestReg(CRawType type,uint8_t r1,uint8_t r2)
+{
+  if (!IsInt(type) || r1>=16 || r2>=16)
+    return {};
+  CCodeBytes code{};
+  auto width=TypeSize(type);
+  if (width==2)
+    ICU8(code,0x66);
+  uint8_t rex=0x40 | (width==8?8:0) | (r1>=8?4:0) | (r2>=8);
+  if (rex!=0x40 || (width==1 && (r1>=4 || r2>=4)))
+    ICU8(code,rex);
+  ICU8(code,width==1?0x84:0x85);
+  ICU8(code,0xC0 | (r1&7)<<3 | (r2&7));
+  return code;
+}
+
 CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
                     uint8_t shift,int32_t disp,uint8_t group,uint8_t update_reg)
 {
@@ -212,6 +228,7 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
     case CMemOp::CmpImmFull:
     case CMemOp::AddImm8:
     case CMemOp::AddImmFull:
+    case CMemOp::TestReg:
       if (!IsInt(type))
         return {};
       break;
@@ -239,7 +256,7 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
       return {};
   }
   const uint8_t slash=op==CMemOp::Lea || op==CMemOp::Load || op==CMemOp::Store ||
-                      op==CMemOp::CmpRegMem || op==CMemOp::CmpMemReg ||
+                      op==CMemOp::CmpRegMem || op==CMemOp::CmpMemReg || op==CMemOp::TestReg ||
                       op==CMemOp::FltArith || op==CMemOp::IncDec?group:
                       op==CMemOp::FltStore?3:op==CMemOp::Push?6:
                       op==CMemOp::CmpImm8 || op==CMemOp::CmpImmFull?7:
@@ -252,11 +269,11 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
   CCodeBytes code{};
   if (width==2 && (op==CMemOp::Store || op==CMemOp::StoreImm || op==CMemOp::IncDec ||
                    op==CMemOp::AddImm8 || op==CMemOp::AddImmFull ||
-                   op==CMemOp::CmpImm8 || op==CMemOp::CmpImmFull))
+                   op==CMemOp::CmpImm8 || op==CMemOp::CmpImmFull || op==CMemOp::TestReg))
     ICU8(code,0x66);
   if (modr.rex)
     ICU8(code,modr.rex);
-  else if (op==CMemOp::Store && width==1 && 4<=slash && slash<8)
+  else if ((op==CMemOp::Store || op==CMemOp::TestReg) && width==1 && 4<=slash && slash<8)
     ICU8(code,0x40); // Select SPL/BPL/SIL/DIL instead of AH/CH/DH/BH.
   switch (op) {
     case CMemOp::Lea:
@@ -306,6 +323,9 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
     case CMemOp::CmpRegMem:
     case CMemOp::CmpMemReg:
       ICU8(code,op==CMemOp::CmpRegMem?0x3B:0x39);
+      break;
+    case CMemOp::TestReg:
+      ICU8(code,width==1?0x84:0x85);
       break;
     case CMemOp::TestBit:
       if (width==1)

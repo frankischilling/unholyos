@@ -625,7 +625,7 @@ struct CCodeBytes
 
 enum class CMemOp : uint8_t {
   Lea, Load, Store, Push, FltLoad, FltArith, FltStore, CmpImm8, CmpImmFull,
-  IncDec, Update, StoreImm, CmpRegMem, CmpMemReg, TestBit, AddImm8, AddImmFull
+  IncDec, Update, StoreImm, CmpRegMem, CmpMemReg, TestBit, TestReg, AddImm8, AddImmFull
 };
 constexpr uint8_t CMEM_RIP=16;
 
@@ -1020,6 +1020,7 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,
                     uint8_t group=0,uint8_t update_reg=0);
 CCodeBytes ICBinaryRhs(CICode op,const COptRhs &rhs,uint8_t left_reg=0);
 CCodeBytes ICUpdateReg(CICode op,uint8_t dst,uint8_t src);
+CCodeBytes ICTestReg(CRawType type,uint8_t r1,uint8_t r2);
 constexpr bool ICSingleBit(uint64_t mask)
 {
   return mask && !(mask&(mask-1));

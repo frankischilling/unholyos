@@ -206,6 +206,8 @@ constexpr CTextProbe help_idx_probes[]{
     {"help-idx", "/HelpIdxProbe.HC", "", "Help index checks ", "Help index editor ",
      "Help index checks 3FF\nHelp index editor 1\n", {}, true}};
 constexpr CTextProbe source_map_probes[]{
+    {"mask-branch", "/MaskBranchProbe.HC", "", "Mask branches ",
+     "DONE", "Mask branches FFFFF FFFFF DONE\n", {}, true},
     {"alias-frame", "/AliasFrameProbe.HC", "", "Frame aliases ",
      "DONE", "Frame aliases 7777DD 111111 DONE\n", {}, true},
     {"index-frame", "/IndexFrameProbe.HC", "", "Indexed frame ",

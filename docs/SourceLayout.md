@@ -6092,6 +6092,16 @@ selects byte TEST or a wider BT. Other masks that fit in 32 bits use
 the AL, AX or EAX forms in `Compiler/BackC.HC::ICAndBranch`. The
 probes check the selected condition flags and accumulator values.
 
+For a condition such as `if (x&mask)`, `Compiler/OptLib.HC` combines
+the AND and the branch. When both operands are direct integers,
+`Compiler/BackC.HC::ICAndBranch` tests the narrower width. It can use
+one memory operand, including an indexed address. For two memory
+operands it loads the first into RCX. A multi-bit literal wider than
+32 bits goes into RDX. These forms leave RAX intact. The sign flag
+comes from the high bit of the tested width. The guest probe reads
+both registers and flags in JIT and loaded code. Expressions that need
+evaluation, such as a post-increment, still use the expression emitter.
+
 `Compiler/BackC.HC::ICAssign` and `Compiler/BackLib.HC::ICMov` load a
 direct integer memory operand into the destination register. When both
 operands are in memory and the assignment result is discarded, the copy
