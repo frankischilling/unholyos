@@ -6528,6 +6528,18 @@ at 64 bits. A memory operand updates at its declared width and its
 address is evaluated once. INC and DEC preserve carry. The backend
 reads the old value for a used postfix result and the new value for a
 used prefix result. A standalone update in a function skips that read.
+For a top-level statement, `Compiler/CMain.HC::LexStmt2Bin` clears
+`ICF_RES_NOT_USED` on the last node. `BackC.UCPP::EmitBody` applies
+the same rule so a loop increment can leave RAX alone while a final
+postfix expression still returns the old value.
+
+`GlobalIncDecProbe.HC` checks RAX, carry, signed byte and unsigned word
+results, and a top-level loop in both JIT and loaded code. The emitter
+uses RIP-relative INC and DEC for reachable globals and statics. A
+constant field offset stays in the memory operand even around inline
+assembly. This avoids an extra address calculation that could change
+carry. An indirect expression that needs a temporary still evaluates
+the address once.
 
 In `if (--n)` and `if (! --n)`, `OptLib.HC` folds the update into the
 branch. The reference calls the prefix operation `IC_MM_`. The C++

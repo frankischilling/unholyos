@@ -589,16 +589,23 @@ void AddressSelection()
     auto other=q.Add(IC_DEREF,RT_I64,field);
     auto indexed=q.Add(IC_ADD,RT_I64,field,a);
     auto array=q.Add(IC_DEREF,RT_U8,indexed);
+    auto inc=q.Add(IC_DEREF,RT_I8,field);
+    auto dec=q.Add(IC_DEREF,RT_U16,field);
+    auto scaled=q.Add(IC_DEREF,RT_I64,field);
+    q.Add(IC__PP,RT_I8,inc,NO_IC,1);
+    q.Add(IC_MM_,RT_U16,dec,NO_IC,1);
+    q.Add(IC_PP_,RT_I64,scaled,NO_IC,8);
     q.Add(IC_BR_ZERO,RT_U0,byte);
     q.Add(IC_BR_NOT_ZERO,RT_U0,flags);
     q.Add(IC_BR_NOT_ZERO,RT_U0,array);
     OptPass4(q.code.data(),q.code.size());
     Check(!q.code[a].address.valid,"Flag observer disables address folding");
-    for (auto i:{byte,word}) {
+    for (auto i:{byte,word,inc,dec}) {
       const auto &addr=q.code[i].address;
       Check(addr.valid && addr.base==base && addr.disp==17 && addr.index==NO_IC,
-            "Fold a fixed field into a branch around a flag observer");
+            "Fold a fixed field into a branch or unit update around a flag observer");
     }
+    Check(!q.code[scaled].address.valid,"Keep scaled pointer arithmetic explicit");
     Check(!q.code[other].address.valid && !q.code[array].address.valid,
           "Keep other loads and computed indices explicit");
   }

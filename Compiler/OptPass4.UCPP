@@ -186,7 +186,7 @@ static bool OptNonPtrReg(uint8_t reg)
   return reg==12 || reg==13; // REGG_LOCAL_NON_PTR_VARS
 }
 
-static void OptBranchField(CIntermediateCode *code,uint32_t index)
+static void OptFixedField(CIntermediateCode *code,uint32_t index)
 {
   auto &load=code[index];
   if (load.code!=IC_DEREF || load.local_reg || !IsInt(load.type) ||
@@ -214,21 +214,25 @@ void OptPass4(CIntermediateCode *code,uint32_t count)
       safe=false;
   }
   if (!safe) {
-    // The branch's TEST or CMP supplies the flags. A constant field
-    // displacement can stay in that instruction even around inline asm.
-    // In particular, TEST byte [RIP+disp32],imm8 leaves RAX alone.
+    // TEST and CMP supply their own flags. INC and DEC need the incoming
+    // carry, so keep a fixed displacement inside the instruction there too.
     for (uint32_t i=0;i<count;i++) {
       const auto &br=code[i];
+      if (IC__PP<=br.code && br.code<=IC_MM_ && br.left<i &&
+          br.data==1 && !br.locked && IsInt(br.type)) {
+        OptFixedField(code,br.left);
+        continue;
+      }
       if ((br.code!=IC_BR_ZERO && br.code!=IC_BR_NOT_ZERO) || br.left>=i)
         continue;
       const auto &arg=code[br.left];
       if (arg.code==IC_AND || ICIsComparison(arg.code)) {
         if (arg.left<br.left)
-          OptBranchField(code,arg.left);
+          OptFixedField(code,arg.left);
         if (arg.right<br.left)
-          OptBranchField(code,arg.right);
+          OptFixedField(code,arg.right);
       } else
-        OptBranchField(code,br.left);
+        OptFixedField(code,br.left);
     }
     return;
   }
