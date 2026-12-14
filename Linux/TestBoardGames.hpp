@@ -54,15 +54,49 @@ static void VerifyFlapBat(CCharacterGraphicsTest &test)
   std::cout<<"FlapBat processed its wings and restored the task settings\n";
 }
 
+static void ScheduledFrameSetup(CCharacterGraphicsTest &test,bool profile,
+                                std::array<uint64_t,3> &observations,
+                                uint64_t &starts,std::array<uint64_t,2> &profiler)
+{
+  if (test.reference)
+    test.upload("Linux/Fixtures/ScheduledFramesProbe.HC");
+  else
+    test.cmd(R"(ExeFile("::/Linux/Fixtures/ScheduledFramesProbe.HC");)");
+  // Stock HolyC globals can hold old data until SFArm runs. Initialize
+  // the counter before the host can poll it, even with queued input.
+  test.cmd(R"(sf_mode=sf_count=0;"SFADDR %X %X %X\n",&sf_count,sf_times,sf_updates;)");
+  observations=test.addresses("SFADDR ",{8,91*8,91*8});
+  test.cmd(R"("SFSTART %X %X %X\n",sf_starts,&pf_array,&pf_buf_in_ptr;)");
+  const auto fields=test.addresses("SFSTART ",{91*8,8,8});
+  starts=fields[0];
+  if (profile)
+    profiler={fields[1],fields[2]};
+}
+
 static void ScheduledFrameReport(CCharacterGraphicsTest &test,const char *name,
                                  const std::array<uint64_t,3> &fields,
                                  uint64_t starts,uint64_t updates,
                                  const std::array<uint64_t,2> &prof)
 {
   constexpr size_t count=91;
-  test.wait([&](const auto &) {
-    return ReadPhysical<1>(test.vm,fields[0])[0]==count;
-  },"Scheduled screen observation did not complete",1200);
+  // Poll the counter directly. Copying TextBase to a host file every
+  // poll can stall the VM, especially across a mounted Windows drive.
+  uint64_t first = 0;
+  Clock::time_point start, finish;
+  for (unsigned attempt = 0;; ++attempt) {
+    Check(attempt < 1200, "Scheduled screen observation did not complete");
+    const auto observed = ReadPhysical<1>(test.vm, fields[0])[0];
+    Check(observed <= count, "Invalid scheduled frame count");
+    if (observed == count) {
+      finish = Clock::now();
+      break;
+    }
+    if (observed && !first) {
+      start = Clock::now();
+      first = observed;
+    }
+    std::this_thread::sleep_for(30ms);
+  }
   const auto capture=[&](uint64_t addr,const char *suffix) {
     return CaptureCompilerMemory(test.vm,test.dir/(std::string(name)+suffix),
                                  addr,count*sizeof(uint64_t));
@@ -92,6 +126,13 @@ static void ScheduledFrameReport(CCharacterGraphicsTest &test,const char *name,
     }
   }
   const auto fps=(count-1)/(time(times,count-1)-time(times,0));
+  if (first && count - first >= count / 2) {
+    const auto elapsed = std::chrono::duration<double>(finish - start).count();
+    const auto guest = time(times, count - 1) - time(times, first - 1);
+    std::cout << name << " host observed " << (count - first) / elapsed
+              << " FPS over " << count - first << " intervals, guest/host time "
+              << guest / elapsed << '\n';
+  }
   std::ranges::sort(intervals);
   std::ranges::sort(work);
   std::cout<<name<<" scheduled "<<fps<<" FPS; frame ms p50 "
@@ -129,17 +170,7 @@ static void VerifyBoardGame(CCharacterGraphicsTest &test,bool guns)
   uint64_t starts=0;
   if (scheduled) {
     test.vm.ResetDeadline(180s);
-    if (test.reference)
-      test.upload("Linux/Fixtures/ScheduledFramesProbe.HC");
-    else
-      test.cmd(R"(ExeFile("::/Linux/Fixtures/ScheduledFramesProbe.HC");)");
-    test.cmd(R"("SFADDR %X %X %X\n",&sf_count,sf_times,sf_updates;)");
-    observations=test.addresses("SFADDR ",{8,91*8,91*8});
-    test.cmd(R"("SFSTART %X %X %X\n",sf_starts,&pf_array,&pf_buf_in_ptr;)");
-    const auto fields=test.addresses("SFSTART ",{91*8,8,8});
-    starts=fields[0];
-    if (profile)
-      profiler={fields[1],fields[2]};
+    ScheduledFrameSetup(test,profile,observations,starts,profiler);
     test.move_pointer(320,240,mouse);
     test.cmd("DocClear(,1);SFDesktopText;");
     test.wait_text("Scheduled desktop row 40");

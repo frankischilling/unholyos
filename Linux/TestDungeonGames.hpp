@@ -33,17 +33,7 @@ static void VerifyDungeonGame(CCharacterGraphicsTest &test,std::string_view mode
   std::array<uint64_t,2> profiler{};
   uint64_t starts=0;
   if (scheduled) {
-    if (test.reference)
-      test.upload("Linux/Fixtures/ScheduledFramesProbe.HC");
-    else
-      test.cmd(R"(ExeFile("::/Linux/Fixtures/ScheduledFramesProbe.HC");)");
-    test.cmd(R"("SFADDR %X %X %X\n",&sf_count,sf_times,sf_updates;)");
-    observations=test.addresses("SFADDR ",{8,91*8,91*8});
-    test.cmd(R"("SFSTART %X %X %X\n",sf_starts,&pf_array,&pf_buf_in_ptr;)");
-    const auto fields=test.addresses("SFSTART ",{91*8,8,8});
-    starts=fields[0];
-    if (profile)
-      profiler={fields[1],fields[2]};
+    ScheduledFrameSetup(test,profile,observations,starts,profiler);
     test.cmd(profile ? "SFArm(2,TRUE);" : "SFArm(2,FALSE);");
   }
   test.cmd("ExeFile(\"T:/Demo/Games/"+name+".HC"+(test.reference ? ".Z" : "")+"\");");

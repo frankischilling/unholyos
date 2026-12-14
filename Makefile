@@ -1902,8 +1902,7 @@ test-sprite-mesh-editor: $(SPRITE_CODE_TEST_ISO) $(BOOT_TEST)
 
 test: test-sprite-mesh-editor
 
-run: $(ISO)
-	$(QEMU) -machine pc,pcspk-audiodev=spk -audiodev "$(QEMU_AUDIODEV)" -cpu qemu64 -m 512 -boot d -cdrom $< -serial stdio
+include Linux/MakeQemu.mk
 
 include Linux/MakeDistroTests.mk
 
