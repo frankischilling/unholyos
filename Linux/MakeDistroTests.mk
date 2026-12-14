@@ -107,8 +107,8 @@ DISTRO_APP_TESTS += test-assignment-address test-register-arithmetic test-bling
 DISTRO_APP_TESTS += test-float-equality
 DISTRO_APP_TESTS += test-ostest-build test-ostest-prefix-titanium
 .PHONY: test-flood-spans-4
-test-flood-spans-4: $(ISO) $(BOOT_TEST)
-	$(BOOT_TEST) --flood-spans "$(QEMU)" $(ISO) $(BUILD)/flood-spans-4 4
+test-flood-spans-4: $(DISTRO_PROBE_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --flood-spans "$(QEMU)" $(DISTRO_PROBE_ISO) $(BUILD)/flood-spans-4 4
 
 test: test-flood-spans-4
 
@@ -144,8 +144,8 @@ test: $(RANGE_DEMO_TESTS)
 
 PCI_INTERRUPT_TESTS := test-pci-interrupts-1 test-pci-interrupts-4
 .PHONY: $(PCI_INTERRUPT_TESTS)
-$(PCI_INTERRUPT_TESTS): test-pci-interrupts-%: $(ISO) $(BOOT_TEST)
-	$(BOOT_TEST) --pci-interrupts "$(QEMU)" $(ISO) $(BUILD)/pci-interrupts-$* $*
+$(PCI_INTERRUPT_TESTS): test-pci-interrupts-%: $(DISTRO_PROBE_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --pci-interrupts "$(QEMU)" $(DISTRO_PROBE_ISO) $(BUILD)/pci-interrupts-$* $*
 
 test: $(PCI_INTERRUPT_TESTS)
 
@@ -155,35 +155,48 @@ test-mp-radix: $(MP_RADIX_TEST_ISO) $(BOOT_TEST)
 
 test: test-mp-radix
 
+DISTRO_PROBE_TESTS := test-lines-demo test-void-args test-screen-compose test-horizontal-lines \
+	test-bitmap-transform test-flood-spans test-supplemental-binrep test-supplemental-runtime \
+	test-supplemental-editing test-supplemental-movie-bmp test-supplemental-reindent \
+	test-supplemental-sprite-conversion test-supplemental-key-help test-disk-demos \
+	test-file-templates test-language-templates test-search-demos test-web-log-demos \
+	test-dictionary-marker test-word-defaults test-float-equality
+ifneq ($(strip $(SCHEDULED_FRAMES) $(SCHEDULED_PROFILE) $(SCHEDULED_LOS)),)
+DISTRO_PROBE_TESTS += test-big-guns test-tree-checkers test-to-the-front test-dun-gen test-black-diamond
+endif
+
 .PHONY: $(DISTRO_APP_TESTS) test-ostest-prefix
-$(DISTRO_APP_TESTS) test-ostest-prefix: test-%: $(ISO) $(BOOT_TEST)
-	$(BOOT_TEST) --$* "$(QEMU)" $(ISO) $(BUILD)/$*
+$(DISTRO_PROBE_TESTS): test-%: $(DISTRO_PROBE_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --$* "$(QEMU)" $< $(BUILD)/$*
+
+$(filter-out $(DISTRO_PROBE_TESTS),$(DISTRO_APP_TESTS)) test-ostest-prefix: test-%: $(ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --$* "$(QEMU)" $< $(BUILD)/$*
 
 test: test-digital-logic $(DISTRO_APP_TESTS)
 
 .PHONY: test-thin-line3
-test-thin-line3: $(ISO) $(BOOT_TEST)
-	THIN_LINE3_BENCH=1 $(BOOT_TEST) --horizontal-lines "$(QEMU)" $(ISO) $(BUILD)/thin-line3
+test-thin-line3: $(DISTRO_PROBE_ISO) $(BOOT_TEST)
+	THIN_LINE3_BENCH=1 $(BOOT_TEST) --horizontal-lines "$(QEMU)" $(DISTRO_PROBE_ISO) $(BUILD)/thin-line3
 
 test: test-thin-line3
 
 .PHONY: test-thin-plot
-test-thin-plot: $(ISO) $(BOOT_TEST)
-	THIN_PLOT_BENCH=1 $(BOOT_TEST) --horizontal-lines "$(QEMU)" $(ISO) $(BUILD)/thin-plot
+test-thin-plot: $(DISTRO_PROBE_ISO) $(BOOT_TEST)
+	THIN_PLOT_BENCH=1 $(BOOT_TEST) --horizontal-lines "$(QEMU)" $(DISTRO_PROBE_ISO) $(BUILD)/thin-plot
 
 test: test-thin-plot
 
 .PHONY: test-glyphs
-test-glyphs: $(ISO) $(BOOT_TEST)
-	GLYPH_BENCH=1 $(BOOT_TEST) --screen-compose "$(QEMU)" $(ISO) $(BUILD)/glyphs
+test-glyphs: $(DISTRO_PROBE_ISO) $(BOOT_TEST)
+	GLYPH_BENCH=1 $(BOOT_TEST) --screen-compose "$(QEMU)" $(DISTRO_PROBE_ISO) $(BUILD)/glyphs
 
 test: test-glyphs
 
 .PHONY: test-supplemental-raw
-test-supplemental-raw: $(ISO) $(BOOT_TEST) $(FAT_WRITE_DISK)
+test-supplemental-raw: $(DISTRO_PROBE_ISO) $(BOOT_TEST) $(FAT_WRITE_DISK)
 	mkdir -p $(BUILD)/supplemental-raw
 	cp $(FAT_WRITE_DISK) $(BUILD)/supplemental-raw/owned.img
-	$(BOOT_TEST) --supplemental-raw "$(QEMU)" $(ISO) $(BUILD)/supplemental-raw
+	$(BOOT_TEST) --supplemental-raw "$(QEMU)" $(DISTRO_PROBE_ISO) $(BUILD)/supplemental-raw
 
 test: test-supplemental-raw
 

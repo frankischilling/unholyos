@@ -45,36 +45,6 @@ DISTRO_ARGS += $(foreach demo,$(DOC_BIN_DEMOS),--compress-at $(demo).Z $(demo))
 include Linux/MakeSupplemental.mk
 DISTRO_MEDIA += $(SUPPLEMENTAL_FILES) Linux/MakeSupplemental.mk Linux/SupplementalFiles.mk Linux/MakeDemoAssets.mk
 DISTRO_ARGS += $(SUPPLEMENTAL_ARGS)
-SUPPLEMENTAL_RAW_PROBE := Linux/Fixtures/SupplementalRawProbe.HC
-SUPPLEMENTAL_CVT_CMP_PROBE := Linux/Fixtures/SupplementalCvtCmpProbe.HC
-DISTRO_MEDIA += $(SUPPLEMENTAL_CVT_CMP_PROBE)
-DISTRO_ARGS += --file-at $(SUPPLEMENTAL_CVT_CMP_PROBE) $(SUPPLEMENTAL_CVT_CMP_PROBE)
-SUPPLEMENTAL_HYMN_CHECK := Linux/Fixtures/SupplementalHymnCheck.HC
-DISTRO_MEDIA += $(SUPPLEMENTAL_HYMN_CHECK)
-DISTRO_ARGS += --file-at $(SUPPLEMENTAL_HYMN_CHECK) $(SUPPLEMENTAL_HYMN_CHECK)
-SUPPLEMENTAL_FILE_BMP_PROBE := Linux/Fixtures/SupplementalFileBMPProbe.HC
-DISTRO_MEDIA += $(SUPPLEMENTAL_FILE_BMP_PROBE)
-DISTRO_ARGS += --file-at $(SUPPLEMENTAL_FILE_BMP_PROBE) $(SUPPLEMENTAL_FILE_BMP_PROBE)
-SUPPLEMENTAL_EDITING_PROBE := Linux/Fixtures/SupplementalEditingProbe.HC
-DISTRO_MEDIA += $(SUPPLEMENTAL_EDITING_PROBE)
-DISTRO_ARGS += --file-at $(SUPPLEMENTAL_EDITING_PROBE) $(SUPPLEMENTAL_EDITING_PROBE)
-SUPPLEMENTAL_REINDENT_PROBE := Linux/Fixtures/SupplementalReindentProbe.HC
-DISTRO_MEDIA += $(SUPPLEMENTAL_REINDENT_PROBE)
-DISTRO_ARGS += --file-at $(SUPPLEMENTAL_REINDENT_PROBE) $(SUPPLEMENTAL_REINDENT_PROBE)
-SUPPLEMENTAL_SPRITE_PROBE := Linux/Fixtures/SupplementalSpriteProbe.HC
-DISTRO_MEDIA += $(SUPPLEMENTAL_SPRITE_PROBE)
-DISTRO_ARGS += --file-at $(SUPPLEMENTAL_SPRITE_PROBE) $(SUPPLEMENTAL_SPRITE_PROBE)
-SUPPLEMENTAL_KEY_HELP_PROBE := Linux/Fixtures/SupplementalKeyHelpProbe.HC
-DISTRO_MEDIA += $(SUPPLEMENTAL_KEY_HELP_PROBE)
-DISTRO_ARGS += --file-at $(SUPPLEMENTAL_KEY_HELP_PROBE) $(SUPPLEMENTAL_KEY_HELP_PROBE)
-VOID_ARGS_PROBE := Linux/Fixtures/VoidArgsProbe.HC
-DISTRO_MEDIA += $(VOID_ARGS_PROBE)
-DISTRO_ARGS += --file-at $(VOID_ARGS_PROBE) $(VOID_ARGS_PROBE)
-DISTRO_MEDIA += $(SUPPLEMENTAL_RAW_PROBE)
-DISTRO_ARGS += --file-at $(SUPPLEMENTAL_RAW_PROBE) $(SUPPLEMENTAL_RAW_PROBE)
-BINREP_PATCH_PROBE := Linux/Fixtures/BinRepPatchProbe.HC
-DISTRO_MEDIA += $(BINREP_PATCH_PROBE)
-DISTRO_ARGS += --file-at $(BINREP_PATCH_PROBE) $(BINREP_PATCH_PROBE)
 DISTRO_MEDIA += Adam/DevInfo.HC
 DISTRO_ARGS += --file-at Adam/DevInfo.HC "$(ADAM_STARTUP_ROOT)Adam/DevInfo.HC"
 CORE_LANGUAGE_DEMOS := $(addprefix Demo/,DateTime.HC Define.HC Exceptions.HC KeyBitMap.HC MemDemo.HC MsgLoop.HC NullCase.HC ParenWarn.HC Print.HC RandDemo.HC ScrnCodes.HC SubSwitch.HC)
@@ -82,13 +52,9 @@ DISTRO_MEDIA += $(CORE_LANGUAGE_DEMOS)
 DISTRO_ARGS += $(foreach source,$(CORE_LANGUAGE_DEMOS),--file-at $(source) $(source))
 DISTRO_MEDIA += Demo/OnceDemo.HC
 DISTRO_ARGS += --file-at Demo/OnceDemo.HC Demo/OnceDemo.HC
-DISK_BLOCK_PROBE := Linux/Fixtures/DiskBlockExceptionProbe.HC Linux/Fixtures/DiskDumpProbe.HC
-DISTRO_MEDIA += $(DISK_BLOCK_PROBE)
-DISTRO_ARGS += $(foreach probe,$(DISK_BLOCK_PROBE),--file-at $(probe) $(probe))
 DICTIONARY_MARKER_DEMO := Demo/SuggestSpelling.HC
-DICTIONARY_MARKER_PROBE := Linux/Fixtures/DictionaryMarkerProbe.HC
-DISTRO_MEDIA += $(DICTIONARY_MARKER_DEMO) $(DICTIONARY_MARKER_PROBE)
-DISTRO_ARGS += $(foreach file,$(DICTIONARY_MARKER_DEMO) $(DICTIONARY_MARKER_PROBE),--file-at $(file) $(file))
+DISTRO_MEDIA += $(DICTIONARY_MARKER_DEMO)
+DISTRO_ARGS += $(foreach file,$(DICTIONARY_MARKER_DEMO),--file-at $(file) $(file))
 DISTRO_MEDIA += Doc/Comm.HC
 DISTRO_ARGS += --file-at Doc/Comm.HC Doc/Comm.HC
 DISTRO_MEDIA += Misc/DoDistro.HC
@@ -103,7 +69,7 @@ DISTRO_MEDIA += $(NATIVE_KERNEL_IMAGE_MODULE)
 DISTRO_ARGS += --file-at Compiler/Native/NativeKernelImage.BIN $(NATIVE_KERNEL_IMAGE_MODULE)
 DISTRO_MEDIA += Demo/Lectures/InterruptDemo.HC
 DISTRO_ARGS += --file-at Demo/Lectures/InterruptDemo.HC Demo/Lectures/InterruptDemo.HC
-PCI_INTERRUPT_FILES := Demo/Lectures/PCIInterrupts.HC Linux/Fixtures/PCIInterruptsProbe.HC
+PCI_INTERRUPT_FILES := Demo/Lectures/PCIInterrupts.HC
 DISTRO_MEDIA += $(PCI_INTERRUPT_FILES)
 DISTRO_ARGS += $(foreach asset,$(PCI_INTERRUPT_FILES),--file-at $(asset) $(asset))
 COMPILER_LECTURES := $(addprefix Demo/Lectures/,NegDisp.HC Optimization.HC FixedPointAdvanced.HC MiniCompiler.HC AndNotMod.HC FixedPoint.HC) Demo/SubIntAccess.HC
@@ -125,56 +91,29 @@ DOLDOC_DEMOS += Demo/DolDoc/MenuSprite.HC Demo/DolDoc/NumBible.HC
 DISTRO_MEDIA += $(DOLDOC_DEMOS)
 DISTRO_ARGS += $(foreach asset,$(DOLDOC_DEMOS),--file-at $(asset) $(asset))
 FILE_TEMPLATE_DEMOS := $(addprefix Demo/Templates/,Util1.HC Util2.HC)
-FILE_MASK_RETRY_PROBE := Linux/Fixtures/FileMaskRetryProbe.HC
-DISTRO_MEDIA += $(FILE_TEMPLATE_DEMOS) $(FILE_MASK_RETRY_PROBE)
-DISTRO_ARGS += $(foreach asset,$(FILE_TEMPLATE_DEMOS) $(FILE_MASK_RETRY_PROBE),--file-at $(asset) $(asset))
+DISTRO_MEDIA += $(FILE_TEMPLATE_DEMOS)
+DISTRO_ARGS += $(foreach asset,$(FILE_TEMPLATE_DEMOS),--file-at $(asset) $(asset))
 LANGUAGE_TEMPLATE_DEMOS := $(addprefix Demo/Templates/,Lex1.HC Registry1.HC)
-LANGUAGE_TEMPLATE_PROBE := Linux/Fixtures/LanguageTemplatesProbe.HC
-DISTRO_MEDIA += $(LANGUAGE_TEMPLATE_DEMOS) $(LANGUAGE_TEMPLATE_PROBE)
-DISTRO_ARGS += $(foreach asset,$(LANGUAGE_TEMPLATE_DEMOS) $(LANGUAGE_TEMPLATE_PROBE),--file-at $(asset) $(asset))
+DISTRO_MEDIA += $(LANGUAGE_TEMPLATE_DEMOS)
+DISTRO_ARGS += $(foreach asset,$(LANGUAGE_TEMPLATE_DEMOS),--file-at $(asset) $(asset))
 RANGE_DEMOS := Demo/MagicPairs.HC Demo/Templates/MultiCore1.HC
 DISTRO_MEDIA += $(RANGE_DEMOS)
 DISTRO_ARGS += $(foreach asset,$(RANGE_DEMOS),--file-at $(asset) $(asset))
 DEBUGGER_DEMOS := Demo/DbgDemo.HC Demo/Spy.HC
 DISTRO_MEDIA += $(DEBUGGER_DEMOS)
 DISTRO_ARGS += $(foreach asset,$(DEBUGGER_DEMOS),--file-at $(asset) $(asset))
-SEARCH_DEMOS := Demo/PhoneNumWords.HC Demo/DolDoc/UnusedDefine.HC Linux/Fixtures/SearchDemosProbe.HC
+SEARCH_DEMOS := Demo/PhoneNumWords.HC Demo/DolDoc/UnusedDefine.HC
 SEARCH_DEMOS += Demo/WordSearch.HC $(addprefix Apps/Vocabulary/,Load.HC Run.HC VocabQuiz.HC)
 DISTRO_MEDIA += $(SEARCH_DEMOS)
 DISTRO_ARGS += $(foreach asset,$(SEARCH_DEMOS),--file-at $(asset) $(asset))
 WEB_LOG_DEMOS := $(addprefix Demo/WebLogDemo/,WebLogRep.HC WebLogScramble.HC \
 	access_150211.LOG access_150212.LOG access_150213.LOG \
 	access_170605.log access_170606.log access_170622.log)
-WEB_LOG_PROBE := Linux/Fixtures/WebLogDemoProbe.HC
 SPRITE_GAME_APPS := $(addprefix Apps/Strut/,Load.HC Run.HC Strut.HC) Demo/Games/Zing.HC Demo/Games/ElephantWalk.HC
 DISTRO_MEDIA += $(SPRITE_GAME_APPS)
 DISTRO_ARGS += $(foreach asset,$(SPRITE_GAME_APPS),--file-at $(asset) $(asset))
-DISTRO_MEDIA += $(WEB_LOG_DEMOS) $(WEB_LOG_PROBE)
-DISTRO_ARGS += $(foreach asset,$(WEB_LOG_DEMOS) $(WEB_LOG_PROBE),--file-at $(asset) $(asset))
-HORIZONTAL_LINES_PROBE := Linux/Fixtures/HorizontalLinesProbe.HC
-DISTRO_MEDIA += $(HORIZONTAL_LINES_PROBE)
-DISTRO_ARGS += --file-at $(HORIZONTAL_LINES_PROBE) $(HORIZONTAL_LINES_PROBE)
-DIAGONAL_LINES_PROBE := Linux/Fixtures/DiagonalLineProbe.HC
-DISTRO_MEDIA += $(DIAGONAL_LINES_PROBE)
-DISTRO_ARGS += --file-at $(DIAGONAL_LINES_PROBE) $(DIAGONAL_LINES_PROBE)
-BITMAP_TRANSFORM_PROBE := Linux/Fixtures/BitmapTransformProbe.HC
-DISTRO_MEDIA += $(BITMAP_TRANSFORM_PROBE)
-DISTRO_ARGS += --file-at $(BITMAP_TRANSFORM_PROBE) $(BITMAP_TRANSFORM_PROBE)
-WORD_DEFAULT_PROBE := Linux/Fixtures/WordDefaultProbe.HC
-DISTRO_MEDIA += $(WORD_DEFAULT_PROBE)
-DISTRO_ARGS += --file-at $(WORD_DEFAULT_PROBE) $(WORD_DEFAULT_PROBE)
-FLOAT_EQUALITY_PROBE := Linux/Fixtures/FloatEqualityProbe.HC
-DISTRO_MEDIA += $(FLOAT_EQUALITY_PROBE)
-DISTRO_ARGS += --file-at $(FLOAT_EQUALITY_PROBE) $(FLOAT_EQUALITY_PROBE)
-FLOOD_SPAN_PROBE := Linux/Fixtures/FloodSpanBench.HC
-DISTRO_MEDIA += $(FLOOD_SPAN_PROBE)
-DISTRO_ARGS += --file-at $(FLOOD_SPAN_PROBE) $(FLOOD_SPAN_PROBE)
-SCREEN_COMPOSE_PROBE := Linux/Fixtures/ScreenComposeBench.HC
-DISTRO_MEDIA += $(SCREEN_COMPOSE_PROBE)
-DISTRO_ARGS += --file-at $(SCREEN_COMPOSE_PROBE) $(SCREEN_COMPOSE_PROBE)
-SCHEDULED_FRAMES_PROBE := Linux/Fixtures/ScheduledFramesProbe.HC
-DISTRO_MEDIA += $(SCHEDULED_FRAMES_PROBE)
-DISTRO_ARGS += --file-at $(SCHEDULED_FRAMES_PROBE) $(SCHEDULED_FRAMES_PROBE)
+DISTRO_MEDIA += $(WEB_LOG_DEMOS)
+DISTRO_ARGS += $(foreach asset,$(WEB_LOG_DEMOS),--file-at $(asset) $(asset))
 REFERENCE_DOCS := $(addprefix Doc/,Asm.DD AutoComplete.DD Bit.DD BlkChain.DD Boot.DD CharOverview.DD Charter.DD \
 	ChgLog.DD CompilerOverview.DD CutCorners.DD D3.DD Date.DD DbgFunSeg.DD \
 	DbgOverview.DD Define.DD Demands.DD Directives.DD DolDocOverview.DD FAQ.DD \
@@ -234,12 +173,35 @@ POST_INSTALL_PROBE := Linux/Fixtures/PostInstallProbe.HC
 MP_RADIX_TEST_ISO := $(BUILD)/mp-radix-test.iso
 QSORT4_PROBE := Linux/Fixtures/QSort4Probe.HC
 SCALED_INC_DEC_PROBE := Linux/Fixtures/ScaledIncDecProbe.HC
-$(ISO) $(HDD_IMAGE) $(HOME_DEFAULT_TOOLS_ISO) $(ACCOUNT_HOME_ISO) $(MP_RADIX_TEST_ISO): $(AC_STANDBY)
-$(ISO) $(HDD_IMAGE) $(HOME_DEFAULT_TOOLS_ISO) $(ACCOUNT_HOME_ISO) $(MP_RADIX_TEST_ISO): private DISTRO_STANDBY_ARGS := --compress-at $(AC_STANDBY).Z $(AC_STANDBY)
 
-$(ISO) $(HOME_DEFAULT_TOOLS_ISO) $(ACCOUNT_HOME_ISO) $(MP_RADIX_TEST_ISO): $(KERNEL) $(NATIVE_MAP_FILES)
-$(ISO) $(HOME_DEFAULT_TOOLS_ISO) $(ACCOUNT_HOME_ISO) $(MP_RADIX_TEST_ISO): private BOOT_KERNEL := $(KERNEL)
-$(ISO) $(HOME_DEFAULT_TOOLS_ISO) $(ACCOUNT_HOME_ISO) $(MP_RADIX_TEST_ISO): private BOOT_MAP_ARGS := $(NATIVE_MAP_ARGS)
+# Only the probe DVD needs host test files. The installer copies the entire DVD.
+DISTRO_PROBE_ISO := $(BUILD)/unholyos-probes.iso
+DISTRO_PROBES := $(addprefix Linux/Fixtures/,\
+	BinRepPatchProbe.HC BitmapTransformProbe.HC DiagonalLineProbe.HC \
+	DictionaryMarkerProbe.HC DiskBlockExceptionProbe.HC DiskDumpProbe.HC \
+	FileMaskRetryProbe.HC FloatEqualityProbe.HC FloodSpanBench.HC \
+	HorizontalLinesProbe.HC LanguageTemplatesProbe.HC PCIInterruptsProbe.HC \
+	ScheduledFramesProbe.HC ScreenComposeBench.HC SearchDemosProbe.HC \
+	SupplementalCvtCmpProbe.HC SupplementalEditingProbe.HC SupplementalFileBMPProbe.HC \
+	SupplementalHymnCheck.HC SupplementalKeyHelpProbe.HC SupplementalRawProbe.HC \
+	SupplementalReindentProbe.HC SupplementalSpriteProbe.HC VoidArgsProbe.HC \
+	WebLogDemoProbe.HC WordDefaultProbe.HC)
+$(DISTRO_PROBE_ISO): $(DISTRO_PROBES)
+$(DISTRO_PROBE_ISO): private BOOT_FIXTURE_ARGS := $(foreach probe,$(DISTRO_PROBES),--file-at $(probe) $(probe))
+
+.PHONY: test-distro-probes
+test-distro-probes: $(ISO) $(DISTRO_PROBE_ISO) $(SUPPLEMENTAL_TOOL)
+	$(SUPPLEMENTAL_TOOL) verify-probes $(ISO) $(DISTRO_PROBE_ISO) $(DISTRO_PROBES)
+
+test-supplemental-media: test-distro-probes
+
+DISTRO_DVDS := $(ISO) $(DISTRO_PROBE_ISO) $(HOME_DEFAULT_TOOLS_ISO) $(ACCOUNT_HOME_ISO) $(MP_RADIX_TEST_ISO)
+$(DISTRO_DVDS) $(HDD_IMAGE): $(AC_STANDBY)
+$(DISTRO_DVDS) $(HDD_IMAGE): private DISTRO_STANDBY_ARGS := --compress-at $(AC_STANDBY).Z $(AC_STANDBY)
+
+$(DISTRO_DVDS): $(KERNEL) $(NATIVE_MAP_FILES)
+$(DISTRO_DVDS): private BOOT_KERNEL := $(KERNEL)
+$(DISTRO_DVDS): private BOOT_MAP_ARGS := $(NATIVE_MAP_ARGS)
 $(HOME_DEFAULT_TOOLS_ISO): $(HOME_DEFAULT_TOOLS_PROBE) $(POST_INSTALL_PROBE)
 $(HOME_DEFAULT_TOOLS_ISO): private BOOT_FIXTURE_ARGS := --file $(HOME_DEFAULT_TOOLS_PROBE) --file $(POST_INSTALL_PROBE)
 $(ACCOUNT_HOME_ISO): $(ACCOUNT_HOME_FILES) $(ACCOUNT_HOME_PROBE)
@@ -259,7 +221,7 @@ $(TEST_ISO): private BOOT_MAP_ARGS := $(TEST_NATIVE_MAP_ARGS)
 $(TEST_ISO): private BOOT_FIXTURE_ARGS := --file-at Linux/Fixtures/ScreenProbe.HC Linux/Fixtures/ScreenProbe.HC \
 	--file-at Linux/Fixtures/FileMgrProbe.HC Linux/Fixtures/FileMgrProbe.HC --file Linux/Fixtures/DVDInstallerProbe.HC \
 	$(addprefix --file ,$(WIN_MOUSE_PROBES))
-$(ISO) $(TEST_ISO) $(HOME_DEFAULT_TOOLS_ISO) $(ACCOUNT_HOME_ISO) $(MP_RADIX_TEST_ISO): $(LOADER) $(ISO_TOOL) $(DISTRO_MEDIA) Linux/MakeDistro.mk
+$(DISTRO_DVDS) $(TEST_ISO): $(LOADER) $(ISO_TOOL) $(DISTRO_MEDIA) Linux/MakeDistro.mk
 	$(ISO_TOOL) $(LOADER) $(BOOT_KERNEL) $@ $(DISTRO_ARGS) $(BOOT_MAP_ARGS) $(BOOT_FIXTURE_ARGS) --dir Tmp/ScrnShots
 
 .PHONY: test-home-default-tools

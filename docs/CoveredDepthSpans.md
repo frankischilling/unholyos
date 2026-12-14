@@ -37,16 +37,16 @@ CPU 14, sequentially. CPUs 14 and 15 are reported as siblings in
 WSL. The physical Windows host is not isolated.
 
 ```sh
-taskset -c 0-13 make -j6 BUILD=build/gcc build/gcc/unholyos.iso build/gcc/Linux/TestBoot
+taskset -c 0-13 make -j6 BUILD=build/gcc build/gcc/unholyos-probes.iso build/gcc/Linux/TestBoot
 taskset -c 0-13 make -j6 BUILD=build/clang CXX=clang++-20 HOSTCXX=clang++-20 \
-  build/clang/unholyos.iso build/clang/Linux/TestBoot
+  build/clang/unholyos-probes.iso build/clang/Linux/TestBoot
 COVERED_SPAN_BENCH=1 taskset -c 14 build/gcc/Linux/TestBoot --horizontal-lines \
   qemu-system-x86_64 /path/to/baseline.iso build/span-baseline-a
 COVERED_SPAN_BENCH=1 taskset -c 14 build/gcc/Linux/TestBoot --horizontal-lines \
-  qemu-system-x86_64 build/gcc/unholyos.iso build/span-candidate-a
+  qemu-system-x86_64 build/gcc/unholyos-probes.iso build/span-candidate-a
 # Repeat in reverse order, with separate capture directories.
 COVERED_SPAN_BENCH=1 taskset -c 14 build/gcc/Linux/TestBoot --horizontal-lines \
-  qemu-system-x86_64 build/clang/unholyos.iso build/span-clang
+  qemu-system-x86_64 build/clang/unholyos-probes.iso build/span-clang
 COVERED_SPAN_BENCH=1 taskset -c 14 build/gcc/Linux/TestBoot --horizontal-lines-reference \
   qemu-system-x86_64 /path/to/TOS_Distro.ISO build/span-stock
 ```

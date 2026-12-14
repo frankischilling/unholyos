@@ -176,6 +176,14 @@ master boot record. It then boots each partition from the master boot
 menu with the DVD detached, checks the HolyC result of `42` and verifies
 both copies of the supplemental files on each partition.
 
+The host compares each DVD file with its copy on both partitions. It also
+checks the two files that `InstallDrv` adds to `Home`. Three files should
+change when `Adam/Opt/Boot/BootHDIns.HC` runs `MakeAll`. The check expands
+both rebuilt maps and the compiler, checks the compiler's `TOSB` signature
+and requires the new boot kernel at `/Kernel.BIN.C`. This checks that the
+build produced readable output. It does not compare generated machine code
+with a stock build.
+
 ## Deferred account install
 
 `TOSStdIns` copies Terry A. Davis's account example to `/Home` and

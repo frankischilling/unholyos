@@ -1231,7 +1231,13 @@ from another CPU to exercise both paths.
 `IsSysDbg` from Terry A. Davis's `Kernel/KMisc.HC`. The ATA command
 delay and the busy-wait fallback share the PIC mask read used by
 `PortNop`. `BCnt` uses the live `set_bits_table` for all eight bytes.
-`HPET` reads the mapped main counter. `SysDbg` changes bit zero of
+`Kernel/KMisc.HC::HPET` reads the mapped main counter as one I64.
+A virtual device can split that load across a low-word rollover, pairing
+the previous low word with the next high word. At 100 MHz the resulting
+time can jump roughly 43 seconds ahead and expire a pending ATA command.
+`Kernel/KMisc.hpp` reads the high word on either side of the low word and
+repeats the sample if the high word changes. The guest still returns the
+full counter in ticks. `SysDbg` changes bit zero of
 `SEMA_DEBUG` and returns its previous value. `DbgMode` uses its own
 semaphore. `KernelMiscProbe.HC` checks these calls from HolyC source
 and from a compiled module.

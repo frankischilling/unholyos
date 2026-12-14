@@ -17,6 +17,7 @@ $(SUPPLEMENTAL_TOOL): Linux/Bootstrap/SupplementalMedia.cpp Linux/BootMedia.hpp 
 
 .PHONY: test-supplemental-media
 test-supplemental-media: $(ISO) $(HDD_IMAGE) $(SUPPLEMENTAL_TOOL)
+	$(SUPPLEMENTAL_TOOL) verify-hd $(ISO) $(HDD_IMAGE) $(HDD_KERNEL) $(HDD_KERNEL_MAP)
 	$(SUPPLEMENTAL_TOOL) verify-iso $(ISO) $(SUPPLEMENTAL_ARGS)
 	$(SUPPLEMENTAL_TOOL) verify-fat $(HDD_IMAGE) 0 $(SUPPLEMENTAL_ARGS)
 
@@ -25,6 +26,7 @@ test-supplemental-install: $(ISO) $(FAT_WRITE_DISK) $(BOOT_TEST) $(SUPPLEMENTAL_
 	mkdir -p $(BUILD)/supplemental-install
 	cp $(FAT_WRITE_DISK) $(BUILD)/supplemental-install/owned.img
 	$(BOOT_TEST) --supplemental-install "$(QEMU)" $(ISO) $(BUILD)/supplemental-install
+	$(SUPPLEMENTAL_TOOL) verify-copy $(ISO) $(BUILD)/supplemental-install/owned.img
 	$(SUPPLEMENTAL_TOOL) verify-fat $(BUILD)/supplemental-install/owned.img 0 $(SUPPLEMENTAL_ARGS)
 
 test: test-supplemental-media test-supplemental-install

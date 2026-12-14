@@ -106,19 +106,19 @@ with the same VM settings. Other work on the shared host can still
 affect measurements.
 
 ```sh
-make -j6 BUILD=build/gcc build/gcc/unholyos.iso build/gcc/Linux/TestBoot
+make -j6 BUILD=build/gcc build/gcc/unholyos-probes.iso build/gcc/Linux/TestBoot
 make -j6 BUILD=build/clang CXX=clang++-20 HOSTCXX=clang++-20 \
-  build/clang/unholyos.iso build/clang/Linux/TestBoot
+  build/clang/unholyos-probes.iso build/clang/Linux/TestBoot
 SCHEDULED_FRAMES=1 taskset -c 14 build/gcc/Linux/TestBoot --tree-checkers \
-  qemu-system-x86_64 build/gcc/unholyos.iso build/gcc-scheduled
+  qemu-system-x86_64 build/gcc/unholyos-probes.iso build/gcc-scheduled
 SCHEDULED_FRAMES=1 taskset -c 14 build/clang/Linux/TestBoot --tree-checkers \
-  qemu-system-x86_64 build/clang/unholyos.iso build/clang-scheduled
+  qemu-system-x86_64 build/clang/unholyos-probes.iso build/clang-scheduled
 SCHEDULED_FRAMES=1 taskset -c 14 build/gcc/Linux/TestBoot --tree-checkers-reference \
   qemu-system-x86_64 /path/to/TempleOS.iso build/stock-scheduled
 SCHEDULED_PROFILE=1 taskset -c 14 build/gcc/Linux/TestBoot --tree-checkers \
-  qemu-system-x86_64 build/gcc/unholyos.iso build/gcc-scheduled-profile
+  qemu-system-x86_64 build/gcc/unholyos-probes.iso build/gcc-scheduled-profile
 build/gcc/Linux/TestBoot --flood-spans qemu-system-x86_64 \
-  build/gcc/unholyos.iso build/gcc-flood-spans
+  build/gcc/unholyos-probes.iso build/gcc-flood-spans
 build/gcc/Linux/TestBoot --flood-spans-reference qemu-system-x86_64 \
   /path/to/TempleOS.iso build/stock-flood-spans
 ```

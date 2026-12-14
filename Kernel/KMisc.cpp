@@ -1,4 +1,5 @@
 #include "KernelB.hpp"
+#include "KMisc.hpp"
 
 #include <bit>
 
@@ -129,8 +130,8 @@ extern "C" uint64_t SysTimerRead()
 
 extern "C" uint64_t HPET()
 {
-  return *reinterpret_cast<volatile uint64_t *>(dev.uncached_alias +
-                                                HPET_MAIN_CNT);
+  auto *counter=reinterpret_cast<volatile uint32_t *>(dev.uncached_alias+HPET_MAIN_CNT);
+  return HPETRead(counter);
 }
 
 uint64_t GetTSC()

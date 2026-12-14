@@ -52,13 +52,13 @@ deficit that warranted a runtime optimization.
 ## Reproduction
 
 ```sh
-taskset -c 0-13 make -j6 BUILD=build/gcc build/gcc/unholyos.iso build/gcc/Linux/TestBoot
+taskset -c 0-13 make -j6 BUILD=build/gcc build/gcc/unholyos-probes.iso build/gcc/Linux/TestBoot
 taskset -c 0-13 make -j6 BUILD=build/clang CXX=clang++-20 HOSTCXX=clang++-20 \
-  build/clang/unholyos.iso build/clang/Linux/TestBoot
+  build/clang/unholyos-probes.iso build/clang/Linux/TestBoot
 SCHEDULED_LOS=1 taskset -c 14 build/gcc/Linux/TestBoot --to-the-front \
-  qemu-system-x86_64 build/gcc/unholyos.iso build/gcc-ttf-los
+  qemu-system-x86_64 build/gcc/unholyos-probes.iso build/gcc-ttf-los
 SCHEDULED_LOS=1 taskset -c 14 build/clang/Linux/TestBoot --to-the-front \
-  qemu-system-x86_64 build/clang/unholyos.iso build/clang-ttf-los
+  qemu-system-x86_64 build/clang/unholyos-probes.iso build/clang-ttf-los
 SCHEDULED_LOS=1 taskset -c 14 build/gcc/Linux/TestBoot --to-the-front-reference \
   qemu-system-x86_64 /path/to/TempleOS.iso build/stock-ttf-los
 ```

@@ -29,13 +29,13 @@ Run each sample sequentially on CPU 14. Other work on the shared host
 can affect individual intervals.
 
 ```sh
-make -j6 BUILD=build/gcc build/gcc/unholyos.iso build/gcc/Linux/TestBoot
+make -j6 BUILD=build/gcc build/gcc/unholyos-probes.iso build/gcc/Linux/TestBoot
 make -j6 BUILD=build/clang CXX=clang++-20 HOSTCXX=clang++-20 \
-  build/clang/unholyos.iso build/clang/Linux/TestBoot
+  build/clang/unholyos-probes.iso build/clang/Linux/TestBoot
 SCHEDULED_FRAMES=1 taskset -c 14 build/gcc/Linux/TestBoot --black-diamond \
-  qemu-system-x86_64 build/gcc/unholyos.iso build/gcc-black-diamond
+  qemu-system-x86_64 build/gcc/unholyos-probes.iso build/gcc-black-diamond
 SCHEDULED_FRAMES=1 taskset -c 14 build/clang/Linux/TestBoot --black-diamond \
-  qemu-system-x86_64 build/clang/unholyos.iso build/clang-black-diamond
+  qemu-system-x86_64 build/clang/unholyos-probes.iso build/clang-black-diamond
 SCHEDULED_FRAMES=1 taskset -c 14 build/gcc/Linux/TestBoot --black-diamond-reference \
   qemu-system-x86_64 /path/to/TempleOS.iso build/stock-black-diamond
 ```

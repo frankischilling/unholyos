@@ -33,16 +33,16 @@ GCC 13.3.0, Clang 20.1.2, QEMU 8.2.2, `pc`, `qemu64`, one vCPU,
 a shared WSL host; other host activity was not isolated.
 
 ```sh
-make -j4 BUILD=build/gcc build/gcc/unholyos.iso build/gcc/Linux/TestBoot
+make -j4 BUILD=build/gcc build/gcc/unholyos-probes.iso build/gcc/Linux/TestBoot
 make -j4 BUILD=build/clang CXX=clang++-20 HOSTCXX=clang++-20 \
-  build/clang/unholyos.iso build/clang/Linux/TestBoot
+  build/clang/unholyos-probes.iso build/clang/Linux/TestBoot
 THIN_LINE3_BENCH=1 taskset -c 14 build/gcc/Linux/TestBoot --horizontal-lines \
   qemu-system-x86_64 /path/to/baseline.iso build/line3-baseline-a
 THIN_LINE3_BENCH=1 taskset -c 14 build/gcc/Linux/TestBoot --horizontal-lines \
-  qemu-system-x86_64 build/gcc/unholyos.iso build/line3-candidate-a
+  qemu-system-x86_64 build/gcc/unholyos-probes.iso build/line3-candidate-a
 # Repeat in reverse order with separate capture directories.
 THIN_LINE3_BENCH=1 taskset -c 14 build/clang/Linux/TestBoot --horizontal-lines \
-  qemu-system-x86_64 build/clang/unholyos.iso build/line3-clang
+  qemu-system-x86_64 build/clang/unholyos-probes.iso build/line3-clang
 THIN_LINE3_BENCH=1 taskset -c 14 build/gcc/Linux/TestBoot --horizontal-lines-reference \
   qemu-system-x86_64 /path/to/TOS_Distro.ISO build/line3-stock
 ```
