@@ -1083,15 +1083,30 @@ from `Kernel/KLoad.cpp` when linked in a TOSB module.
 `Compiler/PrsStmt.HC` for case ranges, implicit case values, and
 `start`/`end` groups. Each group has its own `break` target. Dispatch
 and fallthrough share the group entry code through `IC_SUB_CALL`.
+Even an empty prefix keeps its source label. For two consecutive
+`start:` lines, the second line can have an address before the first
+case emits any instructions.
+
+`OptPass3.HC` and `OptPass6.HC` keep the function's register plan for
+these local calls. UnholyOS marks the entry with `IC_SUB_ENTRY` to
+track the extra return address while aligning calls to C++ adapters.
+An ordinary `IC_RET` ends the prefix. An early function return jumps
+straight to the shared epilogue. In that case the first register pop
+can take the address after the prefix call. `SubRegProbe.HC` checks
+that address against the CALL in both systems, including loaded code.
 
 `PrsSwitch` records the dispatch at the closing parenthesis or bracket.
 The first token inside the braces marks the base of the jump table
 offsets. A case label uses the first token after `case`. A default label
 uses the colon, and a break target uses `end` or the closing brace.
 
-`Compiler/BackC.cpp::ICSwitch` uses the index in RAX and jumps through
-RBX. Terry A. Davis's `Compiler/BackC.HC` can also use other index
-registers. The bounds check for `switch ()` uses a short or near JAE.
+`Compiler/BackC.cpp::ICSwitch` follows Terry A. Davis's
+`Compiler/BackC.HC` in dispatching directly through a register index.
+For a zero-based table, a folded memory operand or a register whose low
+three bits select RSP uses RDX. The latter avoids a SIB escape for
+byte loads. These forms leave RAX intact. Expressions that still need
+evaluation and indices adjusted by a nonzero lower bound use RAX.
+The bounds check for `switch ()` uses a short or near JAE.
 `switch []` skips that check. Both forms keep the indexed dispatch at
 17 bytes, including padding after the jump.
 
@@ -1111,6 +1126,10 @@ each function with both case values, a gap and two out-of-range values.
 Another switch checks a 128-entry range and a short jump to the default.
 The stock DVD and UnholyOS both returned `3F7DF74 3F7DF74 FFF FFF`
 for JIT and loaded code. The masks do not compare exact addresses.
+`SubRegProbe.HC` also checks nested shared prefixes, the register
+records for their locals, and the value of `GetRAX` after dispatch.
+It exercises all five encodings with R13 as the index, including the
+REX.B and REX.X prefixes and relocation of the table in a loaded module.
 
 ## Cooperative task scheduling
 
@@ -5771,8 +5790,10 @@ Register sharing also lets
 the HolyC and assembly in `Adam/Gr/GrScrn.HC::GrUpdateTextBG` share `dst`
 in RSI, `w1` in R12, and `c` in R13. `OPTf_NO_REG_VAR` and inline assembly
 disable automatic allocation while preserving explicit assignments.
-Try/catch, known context transfers, subroutine control flow, label addresses,
-explicit flag reads, and variadic functions keep the memory lowering.
+Try/catch, known context transfers, label addresses, explicit flag reads
+and variadic functions keep the memory lowering. The allocator checks
+that sub-switch calls target a group entry and that group entries and
+returns balance. A catch return cannot close a group.
 Reference stack layout and full clobber metadata remain open.
 The verified paths use named registers and
 typed frame accesses. Arbitrary aliases fabricated from external stack

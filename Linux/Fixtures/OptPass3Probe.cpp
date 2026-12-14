@@ -415,6 +415,34 @@ void ContextProbe()
   }
 }
 
+void SubSwitchProbe()
+{
+  for (int8_t reg:{REG_UNDEF,REG_ALLOC,int8_t(15)}) {
+    CProbe p;
+    auto &m=p.Member(p.i64,-8,reg);
+    auto before=p.Access(m);
+    auto outer=p.Add(IC_LABEL,RT_U0);
+    p.code[outer].next=p.Add(IC_SUB_ENTRY,RT_U0);
+    auto inner=p.Add(IC_LABEL,RT_U0);
+    p.code[inner].next=p.Add(IC_SUB_ENTRY,RT_U0);
+    auto body=p.Access(m);
+    p.Add(IC_RET,RT_U0);
+    p.Add(IC_SUB_CALL,RT_U0,NO_IC,inner);
+    p.Add(IC_RET,RT_U0);
+    auto call=p.Add(IC_SUB_CALL,RT_U0,NO_IC,outer);
+    auto after=p.Access(m);
+    p.Run();
+    Check(p.plan.count==1 && p.Promoted(m) &&
+          (reg!=15 || m.reg==reg),"nested switch groups share a register plan");
+    Check(p.code[before].local_reg==m.reg && p.code[body].local_reg==m.reg &&
+          p.code[after].local_reg==m.reg,"local stays live across group calls");
+    p.code[call].right=before;
+    p.Run();
+    Check(!p.plan.count && !p.code[body].local_reg,
+          "a non-label call target cancels promotion");
+  }
+}
+
 void ControlProbe()
 {
   for (auto op:{IC_CALL_TRY,IC_CATCH_ENTRY,IC_SUB_CALL,
@@ -469,6 +497,7 @@ int main()
     FrameViewProbe();
     FrameExposureProbe();
     ContextProbe();
+    SubSwitchProbe();
     ControlProbe();
     NamedAssemblyProbe();
     std::cout<<"OptPass3: "<<checks<<" checks passed\n";

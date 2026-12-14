@@ -717,8 +717,12 @@ private:
       return false;
     CSubSwitch sub{parent, NO_IC, coc.LabelNew()};
     auto keyword = PrsKeyWord(cc);
-    if (keyword != KW_CASE && keyword != KW_DFT && keyword != KW_START &&
-        keyword != KW_END) {
+    if (keyword == KW_CASE || keyword == KW_DFT || keyword == KW_START ||
+        keyword == KW_END) {
+      // PrsSwitch keeps the label even when the empty prefix needs no
+      // CALL. Its line can be the next nested start token.
+      coc.Append(coc.LabelNew());
+    } else {
       auto fallthrough = coc.LabelNew();
       auto jump =
           coc.Add({0, NO_IC, fallthrough, IC_JMP, RT_U0, false, false, false});

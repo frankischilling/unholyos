@@ -1005,6 +1005,8 @@ void OptPass5(CIntermediateCode *code,uint32_t count);
 void OptPass6(CIntermediateCode *code,uint32_t count,CHashFun *fun,
               bool no_reg_var = false);
 bool OptContextTransfer(const CIntermediateCode &node);
+bool OptSubSwitch(const CIntermediateCode *code,uint32_t count,
+                  const CIntermediateCode &node,unsigned &depth);
 bool OptPass789A(CIntermediateCode *code,uint32_t count);
 bool COCMiscLayout(CIntermediateCode *code,uint32_t count,size_t &end,bool reserve_wide);
 bool COCMiscEmit(const CIntermediateCode *code,uint32_t count,uint8_t *buf,CAOT *aot);
