@@ -281,6 +281,12 @@ void BinaryBytes()
   Bytes(ICBinaryRhs(IC_XOR,{reg,0,14}),{0x49,0x33,0xC6},"XOR R14");
   Bytes(ICBinaryRhs(IC_ADD,{memory,-128,5}),{0x48,0x03,0x45,0x80},
         "ADD frame disp8");
+  Bytes(ICBinaryRhs(IC_ADD,{memory,0,6}),{0x48,0x03,0x06},"ADD RAX,[RSI]");
+  Bytes(ICBinaryRhs(IC_SUB,{memory,0,13}),{0x49,0x2B,0x45,0},"SUB RAX,[R13]");
+  Bytes(ICBinaryRhs(IC_AND,{memory,0,CMEM_RIP}),{0x48,0x23,0x05,0,0,0,0},
+        "AND RAX,[RIP] leaves four bytes for the relocation");
+  Bytes(ICBinaryRhs(IC_XOR,{memory,-16,CMEM_RIP}),{0x48,0x33,0x05,0xF0,0xFF,0xFF,0xFF},
+        "XOR RAX,[RIP-16]");
   Bytes(ICBinaryRhs(IC_SUB,{memory,-129,5}),
         {0x48,0x2B,0x85,0x7F,0xFF,0xFF,0xFF},"SUB frame disp32");
   Bytes(ICBinaryRhs(IC_MUL,{memory,128,5}),
@@ -400,6 +406,18 @@ void OperandSelection()
   auto left_index=p.Add(IC_DIV,RT_I64,indexed,call_rhs);
   auto left_narrow=p.Add(IC_LESS,RT_I64,narrow,call_rhs);
   auto mask=p.Add(IC_AND,RT_U64,frameu,large);
+  auto ptr=p.Add(IC_DEREF,RT_I64,base);
+  auto byte=p.Add(IC_DEREF,RT_U8,index);
+  auto indirect=p.Add(IC_DEREF,RT_I64,frame64);
+  auto address=p.Add(IC_GLBL_ADDR,RT_I64);
+  auto global=p.Add(IC_DEREF,RT_I64,address);
+  auto field=p.Add(IC_DEREF,RT_U32,address);
+  p.code[field].address={address,NO_IC,12,0,true};
+  auto read=p.Add(IC_ADD,RT_I64,ptr,call_rhs);
+  auto subptr=p.Add(IC_SUB,RT_I64,call_rhs,ptr);
+  auto read_byte=p.Add(IC_DIV,RT_I64,byte,call_rhs);
+  auto read_global=p.Add(IC_AND,RT_I64,global,call_rhs);
+  auto read_field=p.Add(IC_GREATER,RT_I64,field,call_rhs);
   p.Run();
   p.Choice(add,memory,-8,5,"Direct I64 frame RHS");
   p.Choice(sub,reg,0,15,"Promoted register RHS");
@@ -416,6 +434,14 @@ void OperandSelection()
   p.Choice(left_index,memory,-8,12,"Use a direct indexed dividend");
   p.Choice(left_narrow,memory,-10,5,"Extend a narrow left comparison operand");
   p.Choice(mask,memory,24,5,"Load the wide mask before reading memory");
+  p.Choice(read,memory,0,12,"Bare register base on the left");
+  p.Choice(subptr,memory,0,12,"Bare register base on the right");
+  p.Choice(read_byte,memory,0,13,"Narrow load from a zero displacement");
+  p.Choice(read_global,memory,0,CMEM_RIP,"Global operand needs RIP validation");
+  p.Choice(read_field,memory,12,CMEM_RIP,"Preserve field offset until relocation");
+  Check(p.code[read].rhs.from_left && !p.code[subptr].rhs.from_left &&
+        p.code[read_global].rhs.from_left && p.code[read_field].rhs.from_left,
+        "Keep operand order for direct pointers and globals");
   for (auto i:{left_frame,left_reg,left_index,left_narrow,mask})
     Check(p.code[i].rhs.from_left,"Mark the selected operand as ARG1");
   Check(!p.code[indexed_op].rhs.from_left && p.code[left_index].rhs.index==13 &&
@@ -427,6 +453,8 @@ void OperandSelection()
         "Operand selection does not alter evaluation tree");
 
   std::vector<uint32_t> rejected;
+  rejected.push_back(p.Add(IC_ADD,RT_I64,indirect,call_rhs));
+  rejected.push_back(p.Add(IC_SUB,RT_I64,call_rhs,byte));
   for (auto r:{large,zero_extended,narrow,floating,badreg,invalid,computed,
                nonframe,wide_offset,converted,call_rhs})
     rejected.push_back(p.Add(IC_ADD,RT_I64,left,r));

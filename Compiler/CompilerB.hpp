@@ -199,8 +199,12 @@ public:
   bool RipMemory(CMemOp op,CRawType type,const void *symbol,int32_t addend,
                  uint8_t group=0,unsigned suffix=0)
   {
-    auto ins=ICModr1(op,type,CMEM_RIP,16,0,0,group);
-    if (!ins.count || !RipAddressable(symbol,addend,suffix))
+    return RipInstruction(ICModr1(op,type,CMEM_RIP,16,0,0,group),symbol,addend,suffix);
+  }
+
+  bool RipInstruction(CCodeBytes ins,const void *symbol,int32_t addend,unsigned suffix=0)
+  {
+    if (ins.count<4 || !RipAddressable(symbol,addend,suffix))
       return false;
     // RIP advances past any immediate following the displacement.
     if (aot) {
@@ -770,7 +774,8 @@ bool ICAddSubEctEqu(CCodeOut &out, const CIntermediateCode *code,
 void ICBinaryOperands(CCodeOut &out,bool use_r9);
 void IntBinary(CCodeOut &out,CICode op,bool uns);
 bool ICDirectLeft(CCodeOut &out,const CIntermediateCode *code,
-                  const CIntermediateCode &node,CIntermediateCode *branch=nullptr);
+                  const CIntermediateCode &node,const void *symbol,
+                  CIntermediateCode *branch=nullptr);
 uint8_t FltArithGroup(CICode op,bool reverse);
 bool ICFOpStore(CCodeOut &out,const CIntermediateCode *code,
                 const CIntermediateCode &node);

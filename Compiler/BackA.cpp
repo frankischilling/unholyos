@@ -289,24 +289,25 @@ void IntBinary(CCodeOut &out, CICode op, bool uns)
 }
 
 bool ICDirectLeft(CCodeOut &out,const CIntermediateCode *code,
-                  const CIntermediateCode &node,CIntermediateCode *branch)
+                  const CIntermediateCode &node,const void *symbol,CIntermediateCode *branch)
 {
   const auto &left=code[node.left];
   const auto &arg=node.rhs;
   const auto reg=arg.kind==COptRhsKind::Reg?arg.reg:0;
   const auto op=node.code;
   const bool qword=reg || TypeSize(left.type)==8;
+  const CBranchMemory mem{{arg.reg,arg.index,arg.shift,arg.disp},symbol};
   auto load=[&](uint8_t dst) {
     if (reg)
       out.LocalMove(dst,reg);
     else
-      out.Memory(CMemOp::Load,left.type,arg.reg,arg.index,arg.shift,arg.disp,dst);
+      ICBranchMemOp(out,CMemOp::Load,left.type,mem,dst);
   };
   if (branch) {
     if (reg)
       out.CompareRegisters(reg,0);
     else if (qword)
-      out.Memory(CMemOp::CmpMemReg,left.type,arg.reg,arg.index,arg.shift,arg.disp);
+      ICBranchMemOp(out,CMemOp::CmpMemReg,left.type,mem);
     else {
       load(1);
       out.CompareRegisters(1,0);
@@ -318,7 +319,10 @@ bool ICDirectLeft(CCodeOut &out,const CIntermediateCode *code,
     // ICSub negates arg2 in RAX, then adds the folded arg1.
     if (op==IC_SUB)
       out.Bytes(0x48,0xF7,0xD8); // NEG RAX
-    out.Instruction(ICBinaryRhs(op==IC_SUB?IC_ADD:op,arg));
+    const auto ins=ICBinaryRhs(op==IC_SUB?IC_ADD:op,arg);
+    if (symbol)
+      return out.RipInstruction(ins,symbol,arg.disp);
+    out.Instruction(ins);
   } else if (op==IC_MUL) {
     if (!reg)
       load(1);

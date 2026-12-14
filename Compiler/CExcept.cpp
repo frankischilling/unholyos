@@ -206,6 +206,9 @@ static void ICPut(const CIntermediateCode &node,unsigned pass)
   } else if (pass>=5 && node.rhs.kind==COptRhsKind::Reg) {
     const uint64_t reg[]{node.rhs.reg,reinterpret_cast<uintptr_t>("ST_U64_REGS")};
     PrintCpp(node.rhs.from_left?" $PURPLE$ARG1:$FG$REG %Z":" $PURPLE$ARG2:$FG$REG %Z",2,reg);
+  } else if (pass>=5 && node.rhs.kind==COptRhsKind::Memory && node.rhs.reg==CMEM_RIP) {
+    const uint64_t disp=uint64_t(node.rhs.disp);
+    PrintCpp(" $PURPLE$ARG1:$FG$%X[RIP]",1,&disp);
   } else if (pass>=5 && node.rhs.kind==COptRhsKind::Memory) {
     const auto &rhs=node.rhs;
     const auto regs=reinterpret_cast<uintptr_t>("ST_U64_REGS");

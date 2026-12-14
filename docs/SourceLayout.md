@@ -5962,6 +5962,17 @@ and `StackTempLiveProbe.HC` checks the spill and restore around calls.
 This selection excludes comparison chains, inline assembly, explicit
 processor state and addresses that need a computed base or index.
 
+`Compiler/OptPass4.HC::OptIC4` uses displacement zero for a register
+pointer. In `Kernel/KDate.HC::Struct2Date` this includes the first
+byte of `CDateStruct`. A pointer stored in a frame slot needs its own
+load and retains the earlier read. For a global left operand, the
+emitter checks the symbol and displacement against the current JIT
+allocation or AOT module before evaluating the right expression.
+`CCodeOut::RipInstruction` patches the trailing disp32 or records
+the module relocation. Unreachable symbols use the ordinary address
+path. `PointerOperandProbe.HC` covers these operand forms in JIT and
+loaded code.
+
 `BackC.cpp` uses promoted pointer and index registers directly in memory
 operands, as in `Compiler/OptPass4.HC`. Its conditional branches follow
 `Compiler/BackB.HC::ICCmpAndBranch` by comparing qword memory with a
