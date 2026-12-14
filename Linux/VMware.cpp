@@ -1,0 +1,113 @@
+// Create a Workstation VM around a RedSea DVD or a private copy of a boot disk.
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+
+namespace fs=std::filesystem;
+
+static void Write(const fs::path &path,const std::string &text)
+{
+  std::ofstream out;
+  out.exceptions(std::ios::failbit|std::ios::badbit);
+  out.open(path,std::ios::binary);
+  out<<text;
+  out.close();
+}
+
+static void Disk(const fs::path &dir,const fs::path &image)
+{
+  const auto bytes=fs::file_size(image);
+  if (bytes<512 || bytes%512)
+    throw std::runtime_error("IDE image needs whole 512-byte sectors");
+  const auto sectors=bytes/512;
+  fs::copy_file(image,dir/"UnholyOS-flat.vmdk");
+  Write(dir/"UnholyOS.vmdk",
+        "# Disk DescriptorFile\nversion=1\nCID=fffffffe\nparentCID=ffffffff\n"
+        "createType=\"monolithicFlat\"\n\n# Extent description\nRW "+std::to_string(sectors)+
+        " FLAT \"UnholyOS-flat.vmdk\" 0\n\n"
+        "ddb.adapterType = \"ide\"\n"
+        "ddb.geometry.cylinders = \""+std::to_string(std::max<uintmax_t>(1,sectors/1008))+"\"\n"
+        "ddb.geometry.heads = \"16\"\n"
+        "ddb.geometry.sectors = \"63\"\n");
+}
+
+int main(int argc,char **argv)
+try {
+  if (argc!=4)
+    throw std::runtime_error("Usage: VMware dvd|stock|disk image vm-directory");
+  const std::string mode=argv[1];
+  const bool disk=mode=="disk";
+  if (!disk && mode!="dvd" && mode!="stock")
+    throw std::runtime_error("Unknown VMware boot medium");
+  const fs::path image=fs::canonical(argv[2]),dir=fs::absolute(argv[3]);
+  if (!fs::is_regular_file(image) || !fs::file_size(image))
+    throw std::runtime_error("Missing boot image");
+  const std::string name=disk ? "UnholyOS" : mode=="stock" ? "TempleOS DVD" : "UnholyOS DVD";
+  const auto config=dir/"Boot.vmx";
+  if (fs::exists(dir)) {
+    if (!fs::is_regular_file(config) ||
+        (disk && (!fs::is_regular_file(dir/"UnholyOS.vmdk") ||
+                  !fs::is_regular_file(dir/"UnholyOS-flat.vmdk"))))
+      throw std::runtime_error("Incomplete VM directory. Choose a fresh VMWARE_DIR");
+    if (!disk) {
+      std::ifstream in(config);
+      const std::string key="ide1:0.fileName = \"";
+      std::string line,medium;
+      while (std::getline(in,line))
+        if (line.starts_with(key) && line.rfind('"')>key.size())
+          medium=line.substr(key.size(),line.rfind('"')-key.size());
+      std::replace(medium.begin(),medium.end(),'\\','/');
+      std::error_code ec;
+      if (medium.empty() || !fs::equivalent(dir/medium,image,ec))
+        throw std::runtime_error("Existing VM uses a different DVD. Choose a fresh VMWARE_DIR");
+    }
+    std::cout<<"Keeping existing machine "<<config<<'\n';
+    return 0;
+  }
+  const auto iso=fs::relative(image,dir).generic_string();
+  if (!disk && (iso.empty() || iso.find_first_of("\"\n\r|")!=iso.npos))
+    throw std::runtime_error("Cannot represent the DVD path in a VMX file");
+  if (!fs::create_directories(dir))
+    throw std::runtime_error("Cannot create VM directory");
+  if (disk)
+    Disk(dir,image);
+  std::string vmx=
+    ".encoding = \"UTF-8\"\n"
+    "config.version = \"8\"\n"
+    "virtualHW.version = \"17\"\n"
+    "displayName = \""+name+"\"\n"
+    "guestOS = \"other-64\"\n"
+    "firmware = \"bios\"\n"
+    "memsize = \"1024\"\n"
+    "numvcpus = \"1\"\n"
+    "svga.present = \"TRUE\"\n"
+    "mks.enable3d = \"FALSE\"\n"
+    "gui.enableStretchGuest = \"TRUE\"\n"
+    "floppy0.present = \"FALSE\"\n"
+    "ethernet0.present = \"FALSE\"\n"
+    "usb.present = \"FALSE\"\n"
+    "sound.present = \"FALSE\"\n"
+    "serial0.present = \"TRUE\"\n"
+    "serial0.fileType = \"file\"\n"
+    "serial0.fileName = \"serial.log\"\n"
+    "serial0.startConnected = \"TRUE\"\n";
+  if (disk)
+    vmx+="ide0:0.present = \"TRUE\"\n"
+         "ide0:0.fileName = \"UnholyOS.vmdk\"\n"
+         "ide0:0.deviceType = \"disk\"\n"
+         "bios.bootOrder = \"hdd\"\n";
+  else
+    vmx+="ide1:0.present = \"TRUE\"\n"
+         "ide1:0.fileName = \""+iso+"\"\n"
+         "ide1:0.deviceType = \"cdrom-image\"\n"
+         "ide1:0.startConnected = \"TRUE\"\n"
+         "bios.bootOrder = \"cdrom\"\n";
+  Write(config,vmx);
+  std::cout<<"Created "<<config<<'\n';
+} catch (const std::exception &err) {
+  std::cerr<<err.what()<<'\n';
+  return 1;
+}
