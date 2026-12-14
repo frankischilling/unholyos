@@ -6329,6 +6329,12 @@ narrow assignment leaves the full RAX value intact. A consumed
 assignment loads the stored value at its declared width. Assigning
 to F64 converts the incoming integer before the store.
 
+For a discarded integer assignment to a fixed symbol, the compiler
+can evaluate the right operand without pushing the destination address.
+This matters when a call reads RSP. In `make test-window-pump`, the
+caller compares its stack pointer with an earlier sample and stores
+the result in a global array. Both samples must see the same stack.
+
 `BackA.HC::ICAddSubEctEqu` updates fixed integer storage for `+=`, `-=`,
 `&=`, `|=` and `^=` with `GetRAX` as the right operand. A discarded
 qword result uses one RIP-relative memory instruction. For a narrow
