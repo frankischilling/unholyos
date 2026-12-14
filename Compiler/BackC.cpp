@@ -1206,7 +1206,10 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
   CBranchMemory mem{};
   if (node.rhs.from_left && (node.rhs.reg!=CMEM_RIP ||
       ICBranchMemory(out,code,code[node.left],mem))) {
-    if (!Emit(out,code,node.right,depth+1,stack_slots))
+    // OptPass5 folds MDF_IMM even when it takes a MOV to load all 64 bits.
+    if (code[node.right].code==IC_IMM_I64)
+      out.MoveRAX(code[node.right].data);
+    else if (!Emit(out,code,node.right,depth+1,stack_slots))
       return false;
     return ICDirectLeft(out,code,node,mem.symbol);
   }
@@ -1329,10 +1332,14 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     out.Bytes(0x51); // Reuse the preceding comparison's right operand.
     left = code[code[node.left].right].type;
   } else if (use_r9) {
+    // OptPass6 assigns REGG_STK_TMP to the producer of the left result.
+    CCodeOut::CSourceLine source(out,lhs.line_num);
     out.Bytes(0x49,0x89,0xC1); // MOV R9,RAX
     out.r9_live=true;
-  } else
+  } else {
+    CCodeOut::CSourceLine source(out,logical?node.line_num:lhs.line_num);
     out.Bytes(0x50);
+  }
   if (!Emit(out, code, node.right, depth + 1,
             stack_slots + (node.chain ? 2 : use_r9 ? 0 : 1)))
     return false;
@@ -1439,7 +1446,9 @@ static bool EmitBranchValue(CCodeOut &out,const CIntermediateCode *code,
   CBranchMemory mem;
   // OptIC4 folds the load into the branch. Keep separate producers
   // such as calls and address calculations on their own source lines.
-  if (auto reg=ICLocalReg(operand))
+  if (operand.code==IC_IMM_I64)
+    out.MoveRAX(operand.data);
+  else if (auto reg=ICLocalReg(operand))
     out.LocalLoad(reg);
   else if (IsInt(operand.type) && ICBranchMemory(out,code,operand,mem))
     ICBranchMemOp(out,CMemOp::Load,operand.type,mem);

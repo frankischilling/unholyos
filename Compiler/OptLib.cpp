@@ -20,12 +20,16 @@ bool OptBranch(CCodeCtrl &coc, uint32_t value, CICode branch, uint32_t target,
   if (node.code == IC_AND_AND || node.code == IC_OR_OR) {
     // OptBrZero and OptBrNotZero turn the two IC_NOP1 slots from
     // PrsExpression2 into branches. Each keeps its original token line.
+    const auto left_line=uint32_t(node.data);
+    auto right_line=uint32_t(node.data>>32);
+    if (!right_line)
+      right_line=node.line_num;
     if ((node.code == IC_AND_AND) == (branch == IC_BR_ZERO))
-      return OptBranch(coc, node.left, branch, target, depth + 1,node.data) &&
-             OptBranch(coc, node.right, branch, target, depth + 1,node.line_num);
+      return OptBranch(coc, node.left, branch, target, depth + 1,left_line) &&
+             OptBranch(coc, node.right, branch, target, depth + 1,right_line);
     auto done = coc.LabelNew();
-    if (!OptBranch(coc, node.left, opposite, done, depth + 1,node.data) ||
-        !OptBranch(coc, node.right, branch, target, depth + 1,node.line_num))
+    if (!OptBranch(coc, node.left, opposite, done, depth + 1,left_line) ||
+        !OptBranch(coc, node.right, branch, target, depth + 1,right_line))
       return false;
     coc.Append(done);
     if (line)

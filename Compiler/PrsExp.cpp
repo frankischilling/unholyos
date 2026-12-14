@@ -20,6 +20,7 @@ struct CPrsPrec
 {
   // Right-hand parses at this level share the last lexed operator.
   unsigned max = PREC_TERM, left = PREC_MAX;
+  uint32_t pop_first = NO_IC;
   bool warn_after_op = false;
 };
 
@@ -1041,15 +1042,27 @@ private:
       ParenWarning(cc);
   }
 
-  uint32_t Binary(uint32_t left, CBinaryOp op, unsigned depth, CPrsPrec &expr,
-                  bool pending=false)
+  uint32_t Binary(uint32_t left, CBinaryOp op, unsigned depth, CPrsPrec &expr)
   {
     const bool logical=op.code==IC_AND_AND || op.code==IC_OR_OR;
     auto logical_line=logical ? ICLine(&cc) : 0;
+    auto end=coc.Count();
     Lex(state);
-    // PE_POP_HIGHER adds another IC_NOP1 after reducing a pending operator.
-    if (logical && pending)
-      logical_line=ICLine(&cc);
+    // PrsExpression2 lexes past the incoming operator before PE_POP_HIGHER.
+    // The recursive parser has already emitted that run of PrsAddOp nodes.
+    if (expr.pop_first!=NO_IC) {
+      auto line=ICLine(&cc);
+      // For a && b && c the first IC_NOP1 after b precedes Lex.
+      // OptBrZero uses that slot even though the value op comes later.
+      auto &first=coc.code[expr.pop_first];
+      if (logical && (first.code==IC_AND_AND || first.code==IC_OR_OR))
+        first.data|=uint64_t(logical_line)<<32;
+      for (auto i=expr.pop_first;i<end;i++)
+        coc.code[i].line_num=line;
+      expr.pop_first=NO_IC;
+      if (logical)
+        logical_line=line;
+    }
     if (expr.warn_after_op) {
       ParenWarning(cc);
       expr.warn_after_op = false;
@@ -1066,6 +1079,8 @@ private:
       return NO_IC;
     if (!TypeSize(coc.code[left].type) || !TypeSize(coc.code[right].type))
       return NO_IC;
+    if (expr.pop_first==NO_IC)
+      expr.pop_first=coc.Count();
     if (assignment) {
       auto *cls = coc.code[left].cls;
       if ((op.code == IC_ADD_EQU || op.code == IC_SUB_EQU) && cls &&
@@ -1110,7 +1125,6 @@ private:
   {
     CPrsParen paren;
     auto left = Term(depth, expr, paren);
-    bool pending=false;
     if (left != NO_IC)
       PrsParen(expr, paren, PrsBinaryOp(cc.token));
     while (left != NO_IC) {
@@ -1118,8 +1132,7 @@ private:
       if (!op.precedence || op.precedence > max_prec ||
           (op.precedence == max_prec && !op.right_assoc))
         break;
-      left = Binary(left, op, depth, expr,pending);
-      pending=true;
+      left = Binary(left, op, depth, expr);
     }
     if (cc.token == '(' || cc.token == '[' || cc.token == '.' ||
         cc.token == TK_DEREFERENCE || cc.token == TK_PLUS_PLUS ||

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <initializer_list>
+
 static void VerifyAfterEgypt(CCharacterGraphicsTest &test,const fs::path &boot_media)
 {
   test.vm.ResetDeadline(300s);
@@ -41,14 +43,30 @@ static void VerifyAfterEgypt(CCharacterGraphicsTest &test,const fs::path &boot_m
   test.wait([&](const auto &) {return read(updates)>camp_update+1;},
             "AfterEgypt camp stopped refreshing",600);
   test.snapshot("AfterEgypt-camp");
+  // A capture can land partway through a redraw. Locate the buttons in
+  // order in one screen so that the click uses the same menu we checked.
+  auto wait_menu=[&](std::initializer_list<std::string_view> buttons,const char *error) {
+    return test.visible(test.wait([&](const auto &cells) {
+      const auto screen=test.visible(cells);
+      size_t pos=0;
+      for (auto button:buttons) {
+        pos=screen.find(button,pos);
+        if (pos==std::string::npos)
+          return false;
+        pos+=button.size();
+      }
+      return true;
+    },error));
+  };
+  auto turn=[&] {
+    return wait_menu({"Break Camp","Hold Court","Quit"},"AfterEgypt turn menu is incomplete");
+  };
   test.key("spc");
-  auto menu=test.visible(test.wait_text("Break Camp"));
-  if (menu.find("Quit")==std::string::npos)
-    menu=test.visible(test.wait_text("Quit"));
+  auto menu=turn();
   test.snapshot("AfterEgypt-turn");
   test.click_cell(menu.find("Hold Court"),mouse);
-  const auto court=test.visible(test.wait_text("Show Mercy"));
-  Check(court.find("Punish")!=std::string::npos,"AfterEgypt court is missing its choices");
+  const auto court=wait_menu({"Show Mercy","Punish","Really Punish"},
+                             "AfterEgypt court is missing its choices");
   test.snapshot("AfterEgypt-court");
   test.click_cell(court.find("Show Mercy"),mouse);
   test.wait([&](const auto &) {return read(draw)!=old_draw && read(animate)!=old_animate &&
@@ -58,9 +76,7 @@ static void VerifyAfterEgypt(CCharacterGraphicsTest &test,const fs::path &boot_m
   test.wait([&](const auto &) {return read(updates)>next_update+1;},
             "AfterEgypt next camp stopped refreshing",600);
   test.key("spc");
-  menu=test.visible(test.wait_text("Break Camp"));
-  if (menu.find("Quit")==std::string::npos)
-    menu=test.visible(test.wait_text("Quit"));
+  menu=turn();
   test.click_cell(menu.find("Quit"),mouse);
   test.wait([&](const auto &cells) {
     return read(animate)==old_animate && read(draw)==old_draw &&
