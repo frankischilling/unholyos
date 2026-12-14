@@ -1098,6 +1098,20 @@ The expected mask is `MP IPI checks 1F`. The reboot test runs the
 `Reboot` command and Ctrl-Alt-Delete with both one and four vCPUs, and
 checks that each reset returns to the terminal.
 
+`MultiProcRestartProbe.HC` follows the halt test. It starts the secondary
+CPUs again, then restarts them with interrupts disabled on Core 0. On
+CPU 1 it leaves one completed job and one waiting behind a busy worker.
+The probe checks that both queues empty, the waiting job never runs,
+and each new Seth accepts work on its own CPU. It also checks Core 0's
+table and task pointers, the caller's interrupt flag and every CPU's
+timer. The expected result is `MP restart 4 FF DONE` with four vCPUs.
+
+In VMware Workstation with four vCPUs, BIOS and 1 GiB of RAM, both
+DVDs reported one CPU after `MPHalt` and four after each of two calls
+to `Core0StartMP`. Both kept the original CPU table address. A job
+returning `Gs->num*100+n` returned 307 on CPU 3 after the first call,
+then 101, 202 and 303 on CPUs 1 through 3 after the second.
+
 ```sh
 make -j4 test-multiproc test-reboot
 build/Linux/TestBoot --multiproc-reference qemu-system-x86_64 \

@@ -180,7 +180,10 @@ extern "C" void KMainCpp()
     BootSerialReport("Could not register system definitions\r\n");
     return;
   }
-  Core0Init();
+  if (!Core0Init()) {
+    BootInitError("the CPU table or task-state segment\r\n");
+    return;
+  }
   if (!IntInit1()) {
     BootInitError("the interrupt table\r\n");
     return;

@@ -907,7 +907,7 @@ static uint64_t VerifyGodVocabulary(CMonitor &vm, uint64_t god,
 
 static uint64_t VerifyBootstrapTSS(CMonitor &vm, uint64_t owner)
 {
-  constexpr uint64_t boot_cpu = SYS_FIXED_AREA + 0x200;
+  const auto boot_cpu = BootCPU(vm);
   auto tss = ReadPhysical<1>(vm, boot_cpu + offsetof(CCPU, tss))[0];
   uint64_t used = VerifyCompilerAllocation(vm, tss, owner, sizeof(CTSS));
   Check(ReadPhysical<1>(vm, tss + offsetof(CTSS, io_map_offset), 'h')[0] ==
@@ -1139,6 +1139,8 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
   const auto directory_header = ReadPhysical<2>(vm, directory - 16);
   const uint64_t directory_data_used =
       pool && directory_header[0] == expected_data_hc ? directory_header[1] : 0;
+  const auto cpu_used = VerifyCompilerAllocation(vm, BootCPU(vm), adam_hc,
+                                                  MP_PROCESSORS_NUM * sizeof(CCPU));
   const uint64_t tss_used = VerifyBootstrapTSS(vm, expected_data_hc);
   const uint64_t doc_hash_used=VerifyDolDocHash(vm,symbols.exports.at("doldoc"),
                                                 expected_data_hc,compiler.initialized);
@@ -1153,7 +1155,7 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
   // Default registration retains code and inline strings for StrCpy,
   // two HashPublic calls, and Print. Includes the four allocation headers.
   const uint64_t registry_code_used = desktop ? 272 : 0;
-  uint64_t code_used = 0x42840 + fault_used +
+  uint64_t code_used = 0x42840 + fault_used + cpu_used +
                        compiler.code_used + source_used[0] +
                        registry_code_used + (pool ? 0x5E8 : boot_used) -
                        directory_data_used;
@@ -1261,8 +1263,10 @@ static void VerifyFixedArea(CMonitor &vm, const CBootMedia &media,
                             const std::string &output, bool desktop,
                             const CCompilerState &compiler,const CBootSymbols &symbols)
 {
-  constexpr uint64_t fixed = 0x100000, boot_cpu = fixed + 0x200,
-                     adam = fixed + 0x300;
+  constexpr uint64_t fixed = 0x100000, adam = fixed + 0x300;
+  const auto boot_cpu = BootCPU(vm);
+  Check(ReadPhysical<1>(vm, symbols.exports.at("SYS_CPU_STRUCTS"))[0] == boot_cpu,
+        "The AP startup table differs from Adam's CPU record");
   uint64_t e801 = ReadPhysical<1>(vm, 0x7C40, 'h')[0];
   uint64_t ram_end = fixed + e801 * 1024;
   Check(heap < ram_end, "Code pool starts beyond E801 RAM");
@@ -1339,7 +1343,7 @@ static void VerifyFixedArea(CMonitor &vm, const CBootMedia &media,
   Check(idle_task[0] == idle && static_cast<uint32_t>(idle_task[1]) == 0x536B7354 &&
             static_cast<uint32_t>(idle_task[3]) == 8 &&
             ReadPhysical<3>(vm, idle + 0x78) == std::array<uint64_t, 3>{adam, idle, idle} &&
-            ReadPhysical<1>(vm, idle + 0x1A8)[0] == boot_cpu,
+            ReadPhysical<1>(vm, idle + offsetof(CTask, gs))[0] == boot_cpu,
         "Invalid idle task record");
   VerifyPools(vm, dir, heap, ram_end, output, range_bytes, symbol_used,
               key_device_used, e820, idle, graphics, music, disk, winmgr, left, right,

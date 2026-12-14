@@ -406,9 +406,9 @@ Linux/make_tosz
   TSC cycles. Adam enters the server loop after terminal startup so it can
   service jobs. Application processors start their own Seth tasks and
   service explicitly assigned jobs. The kernel broadcasts interrupts and
-  halts other cores before reboot. Restarting application processors
-  within the same boot and routing cross-core faults into the debugger
-  remain open.
+  halts other cores before reboot. `Core0StartMP` can restart secondary
+  CPUs after a halt or with jobs still queued. Routing cross-core faults
+  into the debugger remains open.
 - `Adam/MakeAdam.UCPP` compiles the unchanged `Adam/AExts.HC` declarations
   before the math, training, memory, task-report and ODE sources during ordinary boot.
   The boot probe verifies all 88 declarations resolve to callable entries.
