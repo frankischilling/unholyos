@@ -770,6 +770,8 @@ bool ICAddSubEctEqu(CCodeOut &out, const CIntermediateCode *code,
 void ICBinaryOperands(CCodeOut &out,bool use_r9);
 void IntBinary(CCodeOut &out,CICode op,bool uns);
 uint8_t FltArithGroup(CICode op,bool reverse);
+bool ICFOpStore(CCodeOut &out,const CIntermediateCode *code,
+                const CIntermediateCode &node);
 uint16_t ICBuiltInFloatConst(uint64_t bits,bool no_builtin_const);
 bool FltConst(const CIntermediateCode &node, uint64_t &bits);
 void FltLoadConst(CCodeOut &out, uint64_t bits);

@@ -128,6 +128,14 @@ void AddressBytes()
   Check(!ICModr1(test,RT_F64,5,16,0,-8,1).count &&
         !ICModr1(test,RT_U32,5,16,0,-8,16).count,"Invalid TEST memory operands");
   const auto push=CMemOp::Push;
+  const auto pop=CMemOp::Pop;
+  Bytes(ICModr1(pop,RT_F64,5,16,0,-8),{0x48,0x8F,0x45,0xF8},"POP qword [RBP-8]");
+  Bytes(ICModr1(pop,RT_F64,10,15,3,16),{0x4B,0x8F,0x44,0xFA,0x10},
+        "POP qword [R10+R15*8+16]");
+  Bytes(ICModr1(pop,RT_I64,CMEM_RIP,16,0,64),{0x48,0x8F,0x05,64,0,0,0},
+        "POP qword [RIP+64]");
+  Bytes(ICModr1(pop,RT_I32,5),{},"Reject narrow POP");
+  Bytes(ICModr1(pop,RT_F64,5,16,0,0,1),{},"Reject invalid POP group");
   Bytes(ICModr1(store,RT_I64,CMEM_RIP,16,0,128),
         {0x48,0x89,0x05,0x80,0,0,0},"MOV qword [RIP+128],RAX");
   Bytes(ICModr1(store,RT_I16,CMEM_RIP,16,0,-8),

@@ -1399,7 +1399,7 @@ inline void CCharacterGraphicsTest::RunPrograms()
       const bool source_map = std::string_view(probe.name) == "source-map";
       const std::string_view probe_name=probe.name;
       const bool map_project=probe_name=="branch-line" || probe_name=="label-line" ||
-          probe_name=="dec-branch" || probe_name=="empty-update" ||
+          probe_name=="dec-branch" || probe_name=="empty-update" || probe_name=="float-store" ||
           probe_name=="fold-line" || probe_name=="store-line" || probe_name=="float-line" ||
           probe_name=="inline-map" || probe_name=="call-frame" || probe_name=="frame-view" ||
           probe_name=="switch-map" || probe_name=="frame-line" || probe_name=="sub-reg" ||

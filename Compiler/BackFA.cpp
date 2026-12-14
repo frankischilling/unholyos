@@ -46,6 +46,123 @@ bool ICFPush(CCodeOut &out, const CIntermediateCode *code,
   return true;
 }
 
+struct CFloatOperand
+{
+  CBranchMemory mem{};
+  uint64_t bits=0;
+  uint8_t reg=0;
+  bool imm=false;
+};
+
+static bool ICFStoreOperand(CCodeOut &out,const CIntermediateCode *code,
+                            const CIntermediateCode &node,CFloatOperand &arg)
+{
+  if (FltConst(node,arg.bits)) {
+    arg.imm=true;
+    return true;
+  }
+  if (node.type!=RT_F64 || node.code!=IC_DEREF || node.locked)
+    return false;
+  if ((arg.reg=node.local_reg))
+    return true;
+  if (!ICBranchMemory(out,code,node,arg.mem))
+    return false;
+  // OptIC4 cannot fold a displacement into a non-pointer variable.
+  const auto &addr=arg.mem.address;
+  return (addr.base!=12 && addr.base!=13) || (!addr.disp && addr.index==16);
+}
+
+static void ICFModArg(CCodeOut &out,const CFloatOperand &arg,uint8_t reg)
+{
+  if (arg.imm)
+    out.MoveImmediate(reg,arg.bits);
+  else if (arg.reg)
+    out.LocalMove(reg,arg.reg);
+  else
+    ICBranchMemOp(out,CMemOp::Load,RT_F64,arg.mem,reg);
+}
+
+bool ICFOpStore(CCodeOut &out,const CIntermediateCode *code,
+                const CIntermediateCode &node)
+{
+  if (node.code!=IC_ASSIGN || node.type!=RT_F64 || node.locked)
+    return false;
+  const auto &op=code[ICF64Value(code,node.right)];
+  if (op.type!=RT_F64 || op.locked)
+    return false;
+  CFloatOperand dst,lhs,rhs;
+  auto arithmetic=op.code;
+  switch (op.code) {
+    case IC_ADD: case IC_SUB: case IC_MUL: case IC_DIV: case IC_MOD:
+      if (!ICFStoreOperand(out,code,code[ICF64Value(code,op.right)],rhs))
+        return false;
+      break;
+    case IC_ADD_CONST: case IC_SUB_CONST: case IC_F64_SUBR_CONST: case IC_F64_MUL_CONST:
+      arithmetic=op.code==IC_ADD_CONST?IC_ADD:op.code==IC_F64_MUL_CONST?IC_MUL:IC_SUB;
+      rhs.imm=true;
+      rhs.bits=op.data;
+      break;
+    default:
+      return false;
+  }
+  if (!ICFStoreOperand(out,code,code[node.left],dst) || dst.imm ||
+      !ICFStoreOperand(out,code,code[ICF64Value(code,op.left)],lhs) ||
+      (lhs.imm && rhs.imm))
+    return false;
+
+  // OptPass6 gives an unused assignment's destination to the arithmetic
+  // instruction. Only that instruction remains in the debugger map.
+  CCodeOut::CSourceLine line(out,op.line_num);
+  if (op.code==IC_MOD) {
+    // ICFMod uses the FPREM template and leaves the remainder in RAX.
+    ICFModArg(out,rhs,0);
+    ICFModArg(out,lhs,2);
+    ICCopyTemplate(out,CMP_TEMPLATE_MOD);
+    if (dst.reg)
+      out.LocalStore(dst.reg);
+    else
+      ICBranchMemOp(out,CMemOp::Store,RT_F64,dst.mem);
+    return true;
+  }
+
+  // ICFOp pushes the right operand first. Reuse the oldest slot for
+  // the rounded result and pop it directly into the destination.
+  if (rhs.reg)
+    out.PushReg(rhs.reg);
+  if (lhs.reg)
+    out.PushReg(lhs.reg);
+  if (!lhs.reg && !rhs.reg)
+    out.StackAdjust(-8);
+  // ICFOp loads a built-in constant first, including on the right.
+  // The other literals stay in the RIP-relative constant pool.
+  const bool swap=rhs.imm && ICBuiltInFloatConst(rhs.bits,GetOptionCpp(OPTf_NO_BUILTIN_CONST));
+  const auto &first=swap?rhs:lhs,&second=swap?lhs:rhs;
+  if (first.imm)
+    FltLoadConst(out,first.bits);
+  else if (first.reg)
+    out.FloatMem(0xDD,0,0);
+  else
+    ICBranchMemOp(out,CMemOp::FltLoad,RT_F64,first.mem);
+  const auto group=FltArithGroup(arithmetic,swap!=(op.code==IC_F64_SUBR_CONST));
+  if (second.imm)
+    out.FloatConstant(0xDC,group,second.bits);
+  else if (second.reg)
+    out.FloatMem(0xDC,group,first.reg!=0);
+  else
+    ICBranchMemOp(out,CMemOp::FltArith,RT_F64,second.mem,group);
+  const bool pair=lhs.reg && rhs.reg;
+  out.FloatMem(0xDD,3,pair);
+  if (pair)
+    out.StackAdjust(8);
+  if (dst.reg) {
+    if (dst.reg>=8)
+      out.Bytes(0x49);
+    out.Bytes(0x58+(dst.reg&7));
+  } else
+    ICBranchMemOp(out,CMemOp::Pop,RT_F64,dst.mem);
+  return true;
+}
+
 static void FltCompareStack(CCodeOut &out,bool reverse)
 {
   out.FloatMem(0xDD,0,reverse?1:0);
