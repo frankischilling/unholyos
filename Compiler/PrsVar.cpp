@@ -99,6 +99,8 @@ bool PrsType(CCmpState &state, CHashClass *&base, CPrsDeclarator &decl,
   }
   // PrsVarLst consumes register qualifiers before PrsType reads the stars.
   // After the stars, even a keyword can be the declarator's name.
+  if (decl.local_start)
+    LexSavePosition(cc,*decl.local_start);
   unsigned stars = 0;
   if (cc.token == '(') {
     while (Lex(state) == '*')

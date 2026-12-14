@@ -20,7 +20,8 @@ U0 ScrollProbeUpdate(CTask *task)
 U0 ScrollControlsProbe()
 {
   CCtrl *c=CAlloc(sizeof(CCtrl));
-  U0 (*update)(CTask *task)=fp_update_ctrls;
+  U0 (*update)(CTask *task);
+  update=fp_update_ctrls;
   "ctrl layout %d %d %d %d\n",sizeof(CCtrl),sizeof(CWinScroll),
       offset(CCtrl.left_click),offset(CWinScroll.flags);
   c->flags=CTRLF_SHOW;

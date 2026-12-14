@@ -10,6 +10,14 @@ void LexBackupLastChar(CCmpCtrl &cc)
   cc.flags&=~CCF_USE_LAST_U16;
 }
 
+void LexSavePosition(CCmpCtrl &cc,CLexFile &saved)
+{
+  saved=*cc.lex_include_stk;
+  saved.buf_ptr=cc.cur_buf_ptr;
+  saved.last_U16=cc.flags&CCF_USE_LAST_U16?cc.last_U16:0;
+  saved.next=cc.lex_include_stk;
+}
+
 extern "C" void LexPushCpp(CCmpCtrl &cc)
 {
   LexBackupLastChar(cc);
@@ -24,9 +32,9 @@ extern "C" void LexPushCpp(CCmpCtrl &cc)
   cc.lex_prs_stk=tmpf;
 }
 
-extern "C" void LexPopRestoreCpp(CCmpCtrl &cc)
+void LexRestorePosition(CCmpCtrl &cc,const CLexFile &saved)
 {
-  auto *tmpf=cc.lex_prs_stk;
+  auto *tmpf=&saved;
   cc.cur_buf_ptr=tmpf->buf_ptr;
   if ((cc.last_U16=tmpf->last_U16))
     cc.flags|=CCF_USE_LAST_U16;
@@ -44,6 +52,12 @@ extern "C" void LexPopRestoreCpp(CCmpCtrl &cc)
     if (old_word!=word)
       __builtin_memcpy(dst+i,&word,sizeof(word));
   }
+}
+
+extern "C" void LexPopRestoreCpp(CCmpCtrl &cc)
+{
+  auto *tmpf=cc.lex_prs_stk;
+  LexRestorePosition(cc,*tmpf);
   cc.lex_prs_stk=tmpf->next;
   Free(tmpf);
 }

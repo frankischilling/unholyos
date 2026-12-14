@@ -1072,6 +1072,21 @@ enables both options while compiling the original Adam sources, as
 `StartOS.HC` does before its Adam include. Each native source compile
 has its own compiler context, so the options end with that compile.
 
+`Compiler/PrsVar.HC::PrsVarLst` parses an automatic local initializer
+as an assignment after adding the member. For a plain name,
+`PrsLocalAssignment` passes the declared lvalue to the expression parser
+at the equals sign. For a function pointer or an array, `PrsType` saves
+the lexer position just after the opening parenthesis or name. The
+parser restores that token and reads the rest of the declarator again.
+The saved position applies only within one include frame.
+
+This explains why `I64 (*fn)()=123;` reports an invalid lvalue at
+`INT:7B`, while `I64 (*fn)(I64 n)=123;` expects a dot at `n`. A local
+array declaration with an initializer reuses the dimension as a
+subscript. The diagnostics test compiles that example without calling it.
+Static locals, global declarations and default arguments keep their
+own initialization rules.
+
 The compiler also registers the 65-byte `CCntsGlbls` guest class
 from `Kernel/KernelA.HH`. Its typed `cnts` symbol aliases the
 kernel storage defined in `Kernel/KGlbls.cpp` and uses the export

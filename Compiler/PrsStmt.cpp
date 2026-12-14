@@ -474,6 +474,9 @@ private:
     do {
       Lex(state);
       CPrsDeclarator decl;
+      CLexFile start;
+      if (!is_static)
+        decl.local_start=&start;
       decl.reg = reg;
       reg = REG_UNDEF;
       if (!PrsType(state, base, decl, 0, CPrsDeclScope::Local) || !decl.name ||
@@ -521,22 +524,29 @@ private:
         return false;
       member->offset = fun.cls.size = -frame;
       if (cc.token == '=') {
-        // The initializer assigns through the declared name, including repeats.
-        auto *target = MemberFind(member->str, &fun.cls);
-        --target->use_cnt;
-        auto type = ClassRawType(*target->member_class);
-        if (target->dim.next || !TypeSize(type))
+        // PrsVarLst replays the declarator as an assignment expression.
+        // A callback starts at '(' and array brackets become subscripts.
+        uint32_t assignment;
+        if (member->fun_ptr || member->dim.next) {
+          if (start.next!=cc.lex_include_stk || start.buf!=cc.lex_include_stk->buf)
+            return false;
+          LexRestorePosition(cc,start);
+          cc.token=member->fun_ptr?'(':int64_t(TK_IDENT);
+          cc.hash_entry=nullptr;
+          cc.local_var_entry=member->fun_ptr?nullptr:MemberFind(member->str,&fun.cls);
+          assignment=PrsExpression(state,coc);
+        } else {
+          // A plain name is already at '='. Use the same operator parser
+          // without scanning the name again or backing up across includes.
+          auto *target=MemberFind(member->str,&fun.cls);
+          if (!target)
+            return false;
+          assignment=PrsLocalAssignment(state,coc,*target);
+        }
+        if (assignment==NO_IC)
           return false;
-        Lex(state);
-        auto value = PrsExpression(state, coc);
-        if (value == NO_IC || !TypeSize(coc.code[value].type))
-          return false;
-        auto slot = coc.LocalLValue(*target);
-        if (slot == NO_IC)
-          return false;
-        auto store =
-            coc.Add({0, slot, value, IC_ASSIGN, type, false, false, true});
-        coc.Append(IC_END_EXP, store);
+        member->use_cnt=0;
+        coc.Append(IC_END_EXP,assignment);
       }
     } while (cc.token == ',');
     return Consume(';');
