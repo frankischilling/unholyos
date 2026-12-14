@@ -108,14 +108,18 @@ static void VerifyDungeonGame(CCharacterGraphicsTest &test,std::string_view mode
     },"Dungeon restart did not restore its starting state",800);
   } else {
     const auto x=global("x"),y=global("y"),top=global("scrn_top_y");
-    const auto old_x=read(x),old_y=read(y),old_top=read(top);
-    test.wait([&](const auto &) {return read(y)>old_y && read(top)>old_top;},
-              "BlackDiamond did not scroll downhill",800);
+    // BlackDiamond installs DrawIt before Init sorts the obstacles and
+    // bd_restart centers the skier. The globals can still be zero here.
+    const auto center=read(task+offsetof(CTask,pix_width))/2;
+    const auto old_y=read(y),old_top=read(top);
+    test.wait([&](const auto &) {
+      return center && read(x)==center && read(y)>old_y && read(top)>old_top;
+    },"BlackDiamond did not start downhill from the center",800);
     test.key("right");
-    test.wait([&](const auto &) {return read(x)==old_x+10;},
+    test.wait([&](const auto &) {return read(x)==center+10;},
               "BlackDiamond did not move right",800);
     test.key("left");
-    test.wait([&](const auto &) {return read(x)==old_x;},
+    test.wait([&](const auto &) {return read(x)==center;},
               "BlackDiamond did not move left",800);
     test.snapshot("black-diamond-playing");
     const auto objects=global("obj_saved_y");
