@@ -47,7 +47,22 @@ static void ObserveCatalog(CCharacterGraphicsTest &test, std::string source)
     test.click_cell(screen.find(label),mouse);
   };
   enter("Seed(12345);DocClear(,1);");
-  enter("#include \"::/"+file+"\";");
+  // These two programs attach to the desktop for the life of the session.
+  // A terminal include prints a warning and returns without drawing.
+  const bool fish=file=="Demo/Graphics/WallPaperFish";
+  const bool slider=file=="Demo/Graphics/WallPaperCtrl";
+  uint64_t link=0,installed_hook=0,critter=0;
+  if (fish) {
+    const auto wallpaper=InstallWallPaperFish(test);
+    link=wallpaper.callback;
+    installed_hook=read(link);
+    critter=wallpaper.critter;
+  } else if (slider) {
+    const auto control=InstallWallPaperCtrl(test);
+    link=control.link;
+    installed_hook=control.control;
+  } else
+    enter("#include \"::/"+file+"\";");
   std::this_thread::sleep_for(650ms);
 
   auto key=[&](const char *name) {
@@ -120,6 +135,10 @@ static void ObserveCatalog(CCharacterGraphicsTest &test, std::string source)
           screen.find("File not found")==screen.npos,"Guest reported an error");
     if (read(popup) || read(focus)!=owner)
       return std::string("popup");
+    if (link) {
+      Check(installed_hook && read(link)==installed_hook,"Desktop callback was removed");
+      return std::string(fish ? "wallpaper" : "control");
+    }
     if (read(draw)!=old_draw)
       return std::string("draw");
     if (read(settings)!=old_settings)
@@ -130,12 +149,15 @@ static void ObserveCatalog(CCharacterGraphicsTest &test, std::string source)
     return std::string("screen");
   };
   const auto initial=state("first");
+  const auto old_x=fish ? read(critter) : 0;
   const auto start=Clock::now();
   const auto count=read(updates);
   std::this_thread::sleep_for(std::chrono::seconds(seconds));
   const auto end=read(updates);
   const auto elapsed=std::chrono::duration<double>(Clock::now()-start).count();
   const auto final=state("last");
+  if (fish)
+    Check(read(critter)!=old_x,"Wallpaper animation stopped");
   const auto first=ReadVGA(test.dir/"first.ppm");
   const auto last=ReadVGA(test.dir/"last.ppm");
   // Ignore the clock and the terminal border.
@@ -146,6 +168,8 @@ static void ObserveCatalog(CCharacterGraphicsTest &test, std::string source)
       changed+=first[p]!=last[p] || first[p+1]!=last[p+1] || first[p+2]!=last[p+2];
     }
   const auto status=initial==final ? final : initial+"-"+final;
+  if (fish)
+    Check(changed,"No wallpaper motion visible in the catalog captures");
   Check(end>count,"Window updates stopped");
   std::cout<<"Catalog "<<source<<" "<<status<<" "<<changed<<" changed pixels"
            <<" "<<end-count<<" window updates in "<<elapsed<<" s, "
