@@ -43,8 +43,10 @@ AdamTaskAOTProbe
 AdamTaskProbe
 
 UAsmAOTProbe
+CompilerTablesAOT
 
 UAsmProbe
+CompilerTablesProbe
 AsmDataListProbe
 AsmMemberOffsetProbe
 UAsmNativeProbe

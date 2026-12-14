@@ -1725,7 +1725,7 @@ int main(int argc, char **argv)
     if (backend_probe && reference)
       text_probes=text_probes.first(5);
     if (uasm_probe && reference)
-      text_probes=text_probes.first(1);
+      text_probes=text_probes.first(mode=="--uasm-reference"?2:1);
     char path[] = "/tmp/unholyos-interactive-XXXXXX";
     if (argc == 4 && !mkdtemp(path))
       return 1;
@@ -1823,8 +1823,8 @@ int main(int argc, char **argv)
           VerifyHostModuleMedia(argv[3],"Linux/Fixtures/AdamTaskProbe.HC",
                                 "AdamTaskProbe.HC");
         if (uasm_aot)
-          VerifyHostModuleMedia(argv[3],"Linux/Fixtures/UAsmProbe.HC",
-                                "UAsmProbe.HC");
+          for (auto file : {"UAsmProbe.HC","CompilerTablesProbe.HC"})
+            VerifyHostModuleMedia(argv[3],fs::path("Linux/Fixtures")/file,file);
       }
       const bool large_memory = class_records_probe || function_records_probe ||
                                 function_records_layout_probe || adam_mem_large ||

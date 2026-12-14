@@ -846,6 +846,8 @@ constexpr CTextProbe rip_address_probe{
 constexpr CTextProbe uasm_probes[]{
     {"uasm","/UAsmProbe.HC","","UAsm integer expressions ","UAsm probe ",
      "UAsm integer expressions 1F\nUAsm probe FFF\n",{},true},
+    {"compiler-tables","/CompilerTablesProbe.HC","","Compiler tables ","DONE",
+     "Compiler tables FF DONE\n",{},true},
     {"uasm-native","/UAsmNativeProbe.HC","","UAsm native ","UAsm native ",
      "UAsm native 3F\n",{},true},
     {"asm-data-list","/AsmDataListProbe.HC","","Asm data list ","DONE",
@@ -854,6 +856,8 @@ constexpr CTextProbe uasm_probes[]{
      "Asm member offsets 7F DONE\n",{},true},
     uasm_order_probe,uasm_listing_probe,uasm_operand_probe,uasm_funrep_probe};
 constexpr CTextProbe uasm_aot_probes[]{
+    {"compiler-tables-aot","/CompilerTablesAOT.HC","","Tables compile ","Tables load ",
+     "Tables compile 0\nCompiler tables FF DONE\nTables load 1\n",{},true},
     {"uasm-aot","/UAsmAOTProbe.HC","","UAsm AOT compile ","RIP address AOT load ",
      "UAsm AOT compile 0\nUAsm integer expressions 1F\nUAsm probe FFF\nUAsm AOT load 1\n"
      "Asm data AOT compile 0\nAsm data list 3F DONE\nAsm data AOT load 1\n"

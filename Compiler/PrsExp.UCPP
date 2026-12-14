@@ -2,18 +2,9 @@
 #include "CompilerA.UHPP"
 #include "RuntimeHeaders.UHPP"
 
-constexpr unsigned ASSOCF_LEFT = 1, ASSOCF_RIGHT = 2, ASSOC_MASK = 3;
-
 static unsigned PrsBinaryPrec(CBinaryOp op)
 {
-  if (op.right_assoc)
-    return op.precedence | ASSOCF_RIGHT;
-  switch (op.code) {
-  case IC_SHL: case IC_SHR: case IC_DIV: case IC_MOD: case IC_SUB:
-    return op.precedence | ASSOCF_LEFT;
-  default:
-    return op.precedence;
-  }
+  return op.precedence | op.assoc;
 }
 
 struct CPrsPrec
@@ -34,72 +25,13 @@ constexpr int64_t CH_BACKTICK = 0x60;
 
 CBinaryOp PrsBinaryOp(int64_t token)
 {
-  switch (token) {
-  case CH_BACKTICK:
-    return {IC_POWER, PREC_EXP, true};
-  case TK_SHL:
-    return {IC_SHL, PREC_EXP, false};
-  case TK_SHR:
-    return {IC_SHR, PREC_EXP, false};
-  case '*':
-    return {IC_MUL, PREC_MUL, false};
-  case '/':
-    return {IC_DIV, PREC_MUL, false};
-  case '%':
-    return {IC_MOD, PREC_MUL, false};
-  case '&':
-    return {IC_AND, PREC_AND, false};
-  case '^':
-    return {IC_XOR, PREC_XOR, false};
-  case '|':
-    return {IC_OR, PREC_OR, false};
-  case '+':
-    return {IC_ADD, PREC_ADD, false};
-  case '-':
-    return {IC_SUB, PREC_ADD, false};
-  case '<':
-    return {IC_LESS, PREC_CMP, false};
-  case '>':
-    return {IC_GREATER, PREC_CMP, false};
-  case TK_LESS_EQU:
-    return {IC_LESS_EQU, PREC_CMP, false};
-  case TK_GREATER_EQU:
-    return {IC_GREATER_EQU, PREC_CMP, false};
-  case TK_EQU_EQU:
-    return {IC_EQU_EQU, PREC_CMP2, false};
-  case TK_NOT_EQU:
-    return {IC_NOT_EQU, PREC_CMP2, false};
-  case TK_AND_AND:
-    return {IC_AND_AND, PREC_AND_AND, false};
-  case TK_XOR_XOR:
-    return {IC_XOR_XOR, PREC_XOR_XOR, false};
-  case TK_OR_OR:
-    return {IC_OR_OR, PREC_OR_OR, false};
-  case '=':
-    return {IC_ASSIGN, PREC_ASSIGN, true};
-  case TK_SHL_EQU:
-    return {IC_SHL_EQU, PREC_ASSIGN, true};
-  case TK_SHR_EQU:
-    return {IC_SHR_EQU, PREC_ASSIGN, true};
-  case TK_MUL_EQU:
-    return {IC_MUL_EQU, PREC_ASSIGN, true};
-  case TK_DIV_EQU:
-    return {IC_DIV_EQU, PREC_ASSIGN, true};
-  case TK_MOD_EQU:
-    return {IC_MOD_EQU, PREC_ASSIGN, true};
-  case TK_AND_EQU:
-    return {IC_AND_EQU, PREC_ASSIGN, true};
-  case TK_OR_EQU:
-    return {IC_OR_EQU, PREC_ASSIGN, true};
-  case TK_XOR_EQU:
-    return {IC_XOR_EQU, PREC_ASSIGN, true};
-  case TK_ADD_EQU:
-    return {IC_ADD_EQU, PREC_ASSIGN, true};
-  case TK_SUB_EQU:
-    return {IC_SUB_EQU, PREC_ASSIGN, true};
-  default:
-    return {IC_IMM_I64, 0, false};
+  if (uint64_t(token) < TK_TKS_NUM) {
+    const auto op = cmp.binary_ops[token];
+    if (op)
+      return {CICode(op & 0xFFFF), uint8_t((op >> 16) & ~ASSOC_MASK),
+              uint8_t((op >> 16) & ASSOC_MASK)};
   }
+  return {IC_IMM_I64, 0, 0};
 }
 
 constexpr unsigned PRS_STK_MAX = 127;
@@ -1130,7 +1062,7 @@ private:
     while (left != NO_IC) {
       auto op = PrsBinaryOp(cc.token);
       if (!op.precedence || op.precedence > max_prec ||
-          (op.precedence == max_prec && !op.right_assoc))
+          (op.precedence == max_prec && op.assoc!=ASSOCF_RIGHT))
         break;
       left = Binary(left, op, depth, expr);
     }

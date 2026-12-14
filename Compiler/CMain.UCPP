@@ -722,9 +722,23 @@ extern "C" int64_t StreamExePrintCpp(const char *fmt, int64_t argc,
 
 int64_t CInitStatus = 0;
 
+bool CmpInitTables()
+{
+  if (cmp.binary_ops)
+    return true;
+  if (!CmpFillTables(adam_task->data_heap))
+    return false;
+  // CMain.HC sets ic_class before AsmHashLoad fills internal_types.
+  auto &nop = cmp.ic_nop;
+  nop.base.next = nop.base.last = &nop;
+  nop.ic_class = cmp.internal_types[RT_I64];
+  nop.base.ic_code = IC_NOP1;
+  return true;
+}
+
 extern "C" void CInitCpp()
 {
   CInitStatus = -1;
-  if (CmpLoadDefines() && AsmHashLoad())
+  if (CmpLoadDefines() && CmpInitTables() && AsmHashLoad())
     CInitStatus = 1;
 }

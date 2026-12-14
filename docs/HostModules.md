@@ -268,11 +268,10 @@ The C++ initializer zeroes unused name bytes. The reference copies
 those bytes from temporary string storage; [Source layout](SourceLayout.md#compiler-primitive-types)
 records that difference and the remaining registration gaps.
 
-Registration still occurs in each native compiler child table when
-that table is first used. The reference instead builds one shared
-`cmp.asm_hash` in `AsmHashLoad` and populates `cmp.internal_types`.
-This export does not change `CInitCpp`'s phases or supply the missing
-`CCmpGlbls`, `CmpFillTables`, and `cmp.ic_nop` state.
+`AsmHashLoad` registers the primitives in `cmp.asm_hash` and populates
+`cmp.internal_types`. Temporary compilation scopes also own local
+type records. Both `cmp` and `uasm` are module exports, so loaded code
+can inspect the same tables as the interactive compiler.
 
 The compiler's nine public HolyC adapters live beside their C++
 implementations, in the order of Terry A. Davis's corresponding
@@ -345,7 +344,7 @@ binds the native reverse imports, and then calls `LoadPass2`.
 | ---: | --- |
 | `0` | The module entry has not run |
 | `-1` | The entry has begun; initialization has not succeeded |
-| `1` | `CmpLoadDefines` and `AsmHashLoad` both succeeded |
+| `1` | Definitions, compiler tables and opcode dictionary loaded successfully |
 
 KMain requires both successful `LoadPass2` and status `1` before setting
 `RLF_COMPILER` and continuing. Missing module, binding failure, or
@@ -360,10 +359,11 @@ reads `::/Compiler/OpCodes.DD` from the boot volume. These absolute
 paths are explicit differences from `Kernel/KMain.HC` and
 `Compiler/AsmInit.HC`.
 
-The implemented `CInitCpp` calls `CmpLoadDefines` before `AsmHashLoad`.
-It does not reproduce the full `Compiler/CMain.HC` initialization sequence:
-`CmpFillTables`, the `cmp.ic_nop` setup, and `UAsmHashLoad` are not
-performed there. The startup-test ISO's
+`CInitCpp` loads the definitions, calls `CmpInitTables` to run
+`CmpFillTables` and set up `cmp.ic_nop`, then calls `AsmHashLoad`.
+The dictionary loader builds both disassembler views before making
+the dictionary available. It also initializes the lexer tables on an
+early successful file read. The startup-test ISO's
 opcode-resource probe runs between reverse-import binding and the
 module entry so it can still test a missing first read, successful
 retry, and cached reuse. That probe remains in `Linux/BootProbe.cpp`.
@@ -455,9 +455,7 @@ Separate native failure checks verify the lists' initialization phase
 and their 70 allocations totaling 5,360 bytes. [Boot.md](Boot.md#compiler-definition-lists)
 records the inputs, commands, observed results, and source-link difference.
 
-This adds the first step of pinned `Compiler/CMain.HC::CInit`.
-`CmpFillTables`, the `cmp.ic_nop` setup, and `UAsmHashLoad` remain
-unfinished. Adam's later globals and compiler metadata still need
+Adam's later globals and compiler metadata still need
 their own registration work before Adam can be separated.
 
 ## Relocation mapping

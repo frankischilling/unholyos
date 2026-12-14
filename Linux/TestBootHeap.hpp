@@ -1068,9 +1068,8 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
           "Compiler failure allocated Adam graphics state");
   }
   // The dictionary retains REP_OUTSB's empty 16-byte instruction entry.
-  // OpCodes.DD supplies 924 non-alias entries, including 909 in the 64-bit table.
-  const uint64_t asm_hash_used = compiler.initialized ? 0x10528 +
-      CompilerAllocationSize(924 * 8) + CompilerAllocationSize(909 * 8) : 0;
+  // VerifyCompilerTables accounts for the type records and sorted table views.
+  const uint64_t asm_hash_used = compiler.initialized ? 0x10528 : 0;
   std::smatch raw_screen;
   Check(std::regex_search(output,raw_screen,
                          std::regex(R"(raw screen (0x[0-9a-f]+))")),

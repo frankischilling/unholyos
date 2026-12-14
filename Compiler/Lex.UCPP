@@ -723,42 +723,6 @@ static int64_t LexDot(CCmpCtrl &cc)
   return LexEnd(cc, TK_DOT_DOT);
 }
 
-struct CLexOp
-{
-  char second;
-  int16_t token;
-};
-
-struct CLexOps
-{
-  CLexOp by_char[128][3];
-};
-
-static constexpr auto dual_tokens = [] {
-  CLexOps t{};
-  t.by_char['!'][0] = {'=', TK_NOT_EQU};
-  t.by_char['&'][0] = {'&', TK_AND_AND};
-  t.by_char['&'][1] = {'=', TK_AND_EQU};
-  t.by_char['*'][0] = {'=', TK_MUL_EQU};
-  t.by_char['+'][0] = {'+', TK_PLUS_PLUS};
-  t.by_char['+'][1] = {'=', TK_ADD_EQU};
-  t.by_char['-'][0] = {'>', TK_DEREFERENCE};
-  t.by_char['-'][1] = {'-', TK_MINUS_MINUS};
-  t.by_char['-'][2] = {'=', TK_SUB_EQU};
-  t.by_char['/'][0] = {'=', TK_DIV_EQU};
-  t.by_char[':'][0] = {':', TK_DBL_COLON};
-  t.by_char['<'][0] = {'=', TK_LESS_EQU};
-  t.by_char['<'][1] = {'<', TK_SHL};
-  t.by_char['='][0] = {'=', TK_EQU_EQU};
-  t.by_char['>'][0] = {'=', TK_GREATER_EQU};
-  t.by_char['>'][1] = {'>', TK_SHR};
-  t.by_char['^'][0] = {'^', TK_XOR_XOR};
-  t.by_char['^'][1] = {'=', TK_XOR_EQU};
-  t.by_char['|'][0] = {'|', TK_OR_OR};
-  t.by_char['|'][1] = {'=', TK_OR_EQU};
-  t.by_char['%'][0] = {'=', TK_MOD_EQU};
-  return t;
-}();
 
 static bool LexBlockComment(CCmpCtrl &cc)
 {
@@ -828,33 +792,30 @@ static int64_t LexToken(CCmpCtrl &cc, bool raw)
         return LexEnd(cc, TK_EOF);
       continue;
     }
-    case '/': {
-      int64_t next = LexGetChar(cc);
-      if (next == '*') {
-        if (!LexBlockComment(cc))
-          return cc.token = TK_EOF;
-        continue;
-      }
-      if (next == '/') {
-        LexSkipEolCpp(cc);
-        if (cc.flags & CCF_KEEP_NEW_LINES)
-          return LexEnd(cc, '\n');
-        continue;
-      }
-      cc.flags |= CCF_USE_LAST_U16;
-      break;
-    }
     default:
       break;
     }
     if (ch < '!' || ch > '~' || ch == '\\')
       continue;
-    const auto &ops = dual_tokens.by_char[ch];
-    if (ops[0].token) {
+    auto pair = cmp.dual_U16_tokens1[ch];
+    if (pair) {
       const int64_t next = LexGetChar(cc);
-      for (const auto &op : ops) {
-        if (op.token && op.second == next) {
-          int64_t token = op.token;
+      if (uint16_t(pair) == next) {
+        if (pair >> 16)
+          return LexEnd(cc, pair >> 16);
+        if (!LexBlockComment(cc))
+          return cc.token = TK_EOF;
+        continue;
+      }
+      if ((pair = cmp.dual_U16_tokens2[ch])) {
+        if (uint16_t(pair) == next) {
+          auto token = pair >> 16;
+          if (!token) {
+            LexSkipEolCpp(cc);
+            if (cc.flags & CCF_KEEP_NEW_LINES)
+              return LexEnd(cc, '\n');
+            continue;
+          }
           if (token == TK_SHL || token == TK_SHR) {
             if (LexGetChar(cc) == '=')
               token = token == TK_SHL ? TK_SHL_EQU : TK_SHR_EQU;
@@ -863,6 +824,9 @@ static int64_t LexToken(CCmpCtrl &cc, bool raw)
           }
           return LexEnd(cc, token);
         }
+        pair = cmp.dual_U16_tokens3[ch];
+        if (pair && uint16_t(pair) == next)
+          return LexEnd(cc, pair >> 16);
       }
       cc.flags |= CCF_USE_LAST_U16;
     }
