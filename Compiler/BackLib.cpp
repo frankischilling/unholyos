@@ -249,10 +249,17 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
       break;
     case CMemOp::CmpImm8:
     case CMemOp::CmpImmFull:
-    case CMemOp::AddImm8:
-    case CMemOp::AddImmFull:
     case CMemOp::TestReg:
       if (!IsInt(type))
+        return {};
+      break;
+    case CMemOp::UpdateImm8:
+    case CMemOp::UpdateImmFull:
+      if (!IsInt(type) || (group!=0 && group!=1 && group!=4 && group!=6))
+        return {};
+      break;
+    case CMemOp::UpdateBit:
+      if (!IsInt(type) || width<4 || group<5 || group>7)
         return {};
       break;
     case CMemOp::TestBit:
@@ -280,7 +287,8 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
   }
   const uint8_t slash=op==CMemOp::Lea || op==CMemOp::Load || op==CMemOp::Store ||
                       op==CMemOp::CmpRegMem || op==CMemOp::CmpMemReg || op==CMemOp::TestReg ||
-                      op==CMemOp::FltArith || op==CMemOp::IncDec?group:
+                      op==CMemOp::FltArith || op==CMemOp::IncDec || op==CMemOp::UpdateBit ||
+                      op==CMemOp::UpdateImm8 || op==CMemOp::UpdateImmFull?group:
                       op==CMemOp::FltStore?3:op==CMemOp::Push?6:
                       op==CMemOp::CmpImm8 || op==CMemOp::CmpImmFull?7:
                       op==CMemOp::Update?update_reg:
@@ -291,7 +299,7 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
 
   CCodeBytes code{};
   if (width==2 && (op==CMemOp::Store || op==CMemOp::StoreImm || op==CMemOp::IncDec ||
-                   op==CMemOp::AddImm8 || op==CMemOp::AddImmFull ||
+                   op==CMemOp::UpdateImm8 || op==CMemOp::UpdateImmFull ||
                    op==CMemOp::CmpImm8 || op==CMemOp::CmpImmFull || op==CMemOp::TestReg))
     ICU8(code,0x66);
   if (modr.rex)
@@ -339,9 +347,9 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
       break;
     case CMemOp::CmpImm8:
     case CMemOp::CmpImmFull:
-    case CMemOp::AddImm8:
-    case CMemOp::AddImmFull:
-      ICU8(code,width==1?0x80:op==CMemOp::CmpImm8 || op==CMemOp::AddImm8?0x83:0x81);
+    case CMemOp::UpdateImm8:
+    case CMemOp::UpdateImmFull:
+      ICU8(code,width==1?0x80:op==CMemOp::CmpImm8 || op==CMemOp::UpdateImm8?0x83:0x81);
       break;
     case CMemOp::CmpRegMem:
     case CMemOp::CmpMemReg:
@@ -350,11 +358,12 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
     case CMemOp::TestReg:
       ICU8(code,width==1?0x84:0x85);
       break;
+    case CMemOp::UpdateBit:
     case CMemOp::TestBit:
       if (width==1)
         ICU8(code,0xF6); // TEST r/m8,imm8
       else {
-        ICU8(code,0x0F); // BT r/m32 or r/m64,imm8
+        ICU8(code,0x0F); // BT, BTS, BTR or BTC r/m32 or r/m64,imm8
         ICU8(code,0xBA);
       }
       break;

@@ -82,6 +82,23 @@ Bool AddressNativeR9Spill(U8 *name,U8 *entry)
   return saves>0 && saves==restores;
 }
 
+// BranchFar now fits in a short jump with direct memory updates.
+// Keep a separate body over 127 bytes even with imm8 encodings.
+I64 AddressNativeLongBranch(I64 noreg n)
+{
+  I64 noreg value=0;
+  if (n) {
+    value+=1;  value+=2;  value+=3;  value+=4;
+    value+=5;  value+=6;  value+=7;  value+=8;
+    value+=9;  value+=10; value+=11; value+=12;
+    value+=13; value+=14; value+=15; value+=16;
+    value+=17; value+=18; value+=19; value+=20;
+    value+=21; value+=22; value+=23; value+=24;
+    value+=25; value+=26; value+=27; value+=28;
+  }
+  return value;
+}
+
 // The condition lowering emits TEST RAX,RAX followed by JZ/JNZ.
 Bool AddressNativeBranch(U8 *name,U8 *entry,Bool short_form)
 {
@@ -248,7 +265,9 @@ U0 AddressFoldNativeProbe()
       AddressNativeR9Spill("StackTempCall",&StackTempCall) &&
       StackTempCall(13,7)==20) res|=0x400;
   if (AddressNativeBranch("BranchNear",&BranchNear,TRUE) &&
-      AddressNativeBranch("BranchFar",&BranchFar,FALSE) &&
+      AddressNativeBranch("BranchFar",&BranchFar,TRUE) &&
+      AddressNativeBranch("AddressNativeLongBranch",&AddressNativeLongBranch,FALSE) &&
+      AddressNativeLongBranch(0)==0 && AddressNativeLongBranch(1)==406 &&
       AddressNativeBranch("BranchLoop",&BranchLoop,TRUE) &&
       AddressNativeBackJump()) res|=0x800;
   if (AddressNativeBytes("AddressFoldPromotedLoad",&AddressFoldPromotedLoad,
