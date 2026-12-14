@@ -90,7 +90,7 @@ void OptPass6(CIntermediateCode *code,uint32_t count,CHashFun *fun,
               bool no_reg_var)
 {
   constexpr uint32_t r9_mask=1U<<9; // REGG_STK_TMP in KernelA.HH.
-  bool safe=(!fun || !(fun->cls.flags&FF_DOT_DOT_DOT)) && !no_reg_var;
+  bool safe=!no_reg_var && (!fun || OptArgFrame(*fun));
   unsigned sub_depth=0;
   for (uint32_t i=0;i<count;i++) {
     code[i].stack_reg=false;

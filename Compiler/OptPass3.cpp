@@ -1,11 +1,47 @@
 #include "CompilerA.hpp"
 
+bool OptArgFrame(const CHashFun &fun)
+{
+  if (!(fun.cls.flags&FF_DOT_DOT_DOT))
+    return true;
+  // PrsDotDotDot adds two members after the fixed parameters without
+  // increasing arg_cnt. Only argc is a register candidate.
+  const int64_t offset=16+8LL*fun.arg_cnt;
+  bool argc=false,argv=false;
+  for (auto *m=fun.cls.member_lst_and_root;m;m=m->next) {
+    if (!(m->flags&MLF_DOT_DOT_DOT))
+      continue;
+    if (!m->member_class || m->member_class->ptr_stars_cnt ||
+        ClassRawType(*m->member_class)!=RT_I64 || (m->flags&MLF_STATIC) || m->size!=8)
+      return false;
+    auto *dim=m->dim.next;
+    if (!argc && m->offset==offset && !dim && m->dim.total_cnt==1)
+      argc=true;
+    else if (!argv && m->offset==offset+8 && dim && !dim->next &&
+             dim->cnt==127 && dim->total_cnt==1 && m->dim.total_cnt==127)
+      argv=true;
+    else
+      return false;
+  }
+  return argc && argv;
+}
+
+static bool OptArgSlot(const CHashFun &fun,const CMemberLst &m)
+{
+  if (m.size!=8 || m.offset<16 || m.offset%8)
+    return false;
+  const auto slot=uint64_t(m.offset-16)/8;
+  if (m.flags&MLF_DOT_DOT_DOT)
+    return (fun.cls.flags&FF_DOT_DOT_DOT) && slot==fun.arg_cnt;
+  return slot<fun.arg_cnt;
+}
+
 // OptPass012 has already established the operand tree. Score each frame
 // member by direct dereferences, rejecting addresses that escape the lvalue.
 static bool OptFrameMember(const CHashFun &fun,const CMemberLst &m)
 {
   if (!m.member_class || m.dim.next ||
-      m.dim.total_cnt!=1 || (m.flags&(MLF_STATIC|MLF_DOT_DOT_DOT)) ||
+      m.dim.total_cnt!=1 || (m.flags&MLF_STATIC) ||
       m.reg==REG_NONE)
     return false;
   auto type=ClassRawType(*m.member_class);
@@ -19,8 +55,7 @@ static bool OptFrameMember(const CHashFun &fun,const CMemberLst &m)
     return m.size==width && !(m.offset%width) &&
            m.offset>=fun.cls.size && m.offset<=-width &&
            (width==8 || fun.cls.size>=INT32_MIN+64);
-  return m.size==8 && m.offset>=16 && !(m.offset%8) &&
-         uint64_t(m.offset-16)/8<fun.arg_cnt;
+  return OptArgSlot(fun,m);
 }
 
 static bool OptFrameRef(const CIntermediateCode *code,uint32_t count,
@@ -73,10 +108,10 @@ static bool OptDirectFrameAccess(const CHashFun &fun,
     return false;
   for (auto *m=fun.cls.member_lst_and_root;m;m=m->next)
     if (offset==m->offset && m->size>=int64_t(width) &&
-        !(m->flags&(MLF_STATIC|MLF_DOT_DOT_DOT)) && !m->dim.next &&
+        !(m->flags&MLF_STATIC) && !m->dim.next &&
         m->dim.total_cnt==1 && OptFrameAccess(node,*m))
       return offset<0?offset>=fun.cls.size && offset<=-int64_t(width):
-          offset>=16 && !(offset%8) && uint64_t(offset-16)/8<fun.arg_cnt;
+          OptArgSlot(fun,*m);
   return false;
 }
 
@@ -116,6 +151,11 @@ static bool OptBoundedFrameAccess(const CHashFun &fun,
   const auto width=OptFrameWidth(node,right,offset!=origin);
   if (!width || node.dim)
     return false;
+  // argv is the start of the caller's trailing words. Its declared
+  // dimension is a parser convention, not the number of words supplied.
+  if ((fun.cls.flags&FF_DOT_DOT_DOT) && origin==24+8LL*fun.arg_cnt &&
+      offset>=origin && (node.code==IC_DEREF || node.code==IC_PUSH))
+    return true;
   for (auto *m=fun.cls.member_lst_and_root;m;m=m->next)
     if (!(m->flags&(MLF_STATIC|MLF_DOT_DOT_DOT)) && m->size>=int64_t(width) &&
         origin==m->offset && offset>=origin &&
@@ -140,7 +180,7 @@ static bool OptFrameIndex(const CIntermediateCode *code,uint32_t count,uint32_t 
   const auto &add=code[i];
   if (add.code!=IC_ADD || add.left>=i || add.right>=i || i+1>=count ||
       code[i+1].code!=IC_DEREF || code[i+1].left!=i || offset<origin ||
-      origin>=0 || origin<INT32_MIN || origin<fun.cls.size || offset>=0)
+      origin<INT32_MIN || origin<fun.cls.size || offset>INT32_MAX)
     return false;
   // Taking &a[i] casts the ADD itself, bypassing the element load.
   if (i+2<count && code[i+2].code==IC_HOLYC_TYPECAST && code[i+2].left==i)
@@ -152,9 +192,14 @@ static bool OptFrameIndex(const CIntermediateCode *code,uint32_t count,uint32_t 
       base.cls!=element+1 || !base.cls->ptr_stars_cnt)
     return false;
   for (auto *m=fun.cls.member_lst_and_root;m;m=m->next) {
-    if (origin!=m->offset || m->size<=offset-origin || m->size>-origin ||
-        !m->member_class || (m->flags&(MLF_STATIC|MLF_DOT_DOT_DOT)) ||
-        base.dim->cnt>(m->size-(offset-origin))/element->size)
+    if (origin!=m->offset || !m->member_class || (m->flags&MLF_STATIC))
+      continue;
+    if ((m->flags&MLF_DOT_DOT_DOT) && (fun.cls.flags&FF_DOT_DOT_DOT) &&
+        origin==24+8LL*fun.arg_cnt && offset==origin &&
+        m->dim.next==base.dim && m->member_class==element)
+      return true;
+    if ((origin<0 ? m->size>-origin : !OptArgSlot(fun,*m)) ||
+        m->size<=offset-origin || base.dim->cnt>(m->size-(offset-origin))/element->size)
       continue;
     if (m->dim.next==base.dim && m->member_class==element && offset==origin)
       return true;
@@ -415,7 +460,8 @@ void OptPass3(CIntermediateCode *code,uint32_t count,CHashFun &fun,
   plan.count=0;
   fun.used_reg_mask&=~OPT_LOCAL_REGS;
   fun.clobbered_reg_mask&=~OPT_LOCAL_REGS;
-  bool safe=!(fun.cls.flags&FF_DOT_DOT_DOT), opaque_asm=false;
+  bool safe=OptArgFrame(fun);
+  bool opaque_asm=false;
   unsigned sub_depth=0;
   for (uint32_t i=0;i<count;i++) {
     code[i].local_reg=0;

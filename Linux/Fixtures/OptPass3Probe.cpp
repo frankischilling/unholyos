@@ -301,16 +301,19 @@ void FrameFieldProbe()
 
 void FrameIndexProbe()
 {
-  enum Kind { Array,Field,Word };
+  enum Kind { Array,Field,Word,FirstArg,LastArg,Misaligned,PastArgs,ShortSlot };
   enum Use { Index,TooMany,WrongAxis,Escape,NoLoad,WrongOffset };
-  for (auto kind:{Array,Field,Word})
+  for (auto kind:{Array,Field,Word,FirstArg,LastArg,Misaligned,PastArgs,ShortSlot})
     for (auto use:{Index,TooMany,WrongAxis,Escape,NoLoad,WrongOffset}) {
       CProbe p;
       CHashClass types[]{p.u8,p.ptr};
       CArrayDim dim{nullptr,use==TooMany?9:8,1},other=dim;
       const int displacement=kind==Field?8:0;
       p.aggregate.size=16;
-      auto &slot=p.Member(kind==Array?types[0]:kind==Field?p.aggregate:p.i64,-24);
+      const int offsets[]{-24,-24,-24,16,24,17,32,16};
+      auto &slot=p.Member(kind==Array?types[0]:kind==Field?p.aggregate:p.i64,offsets[kind]);
+      if (kind==ShortSlot)
+        slot.size=4;
       CMemberLst field{};
       if (kind==Array) {
         slot.dim.next=&dim;
@@ -324,7 +327,7 @@ void FrameIndexProbe()
       }
       auto &index=p.Member(p.i64,-32),&keep=p.Member(p.i64,-40);
       auto k=p.Access(keep);
-      auto s=kind==Word?p.Access(slot):NO_IC;
+      auto s=kind>=Word?p.Access(slot):NO_IC;
       auto base=p.Address(slot);
       if (displacement || use==WrongOffset)
         base=p.Add(IC_ADD_CONST,RT_I64,base,NO_IC,displacement+(use==WrongOffset));
@@ -340,11 +343,62 @@ void FrameIndexProbe()
       if (use==Escape)
         p.Add(IC_HOLYC_TYPECAST,RT_I64,addr);
       p.Run();
-      Check(bool(p.code[i].local_reg)==(use==Index) &&
-            bool(p.code[k].local_reg)==(use==Index),
+      const bool valid=use==Index && kind<=LastArg;
+      Check(bool(p.code[i].local_reg)==valid && bool(p.code[k].local_reg)==valid,
             "the index must refer to the declared array at its original offset");
       Check(!p.Promoted(slot) && (s==NO_IC || !p.code[s].local_reg),
             "indexed writes and direct reads use the same memory");
+    }
+}
+
+void VarArgProbe()
+{
+  enum Use { Count,Forward,Index,Fixed,Escape,BadOffset,BadDim,Static,Duplicate,NoCount };
+  for (unsigned fixed:{0U,1U,2U})
+    for (auto use:{Count,Forward,Index,Fixed,Escape,BadOffset,BadDim,Static,Duplicate,NoCount}) {
+      CProbe p;
+      p.fun.arg_cnt=fixed;
+      p.fun.cls.flags=FF_DOT_DOT_DOT;
+      for (unsigned n=0;n<fixed;n++)
+        p.Access(p.Member(p.i64,16+8*n));
+      CHashClass types[]{p.i64,p.ptr};
+      CArrayDim dim{nullptr,use==BadDim?126:127,1};
+      auto &argc=p.Member(types[0],16+8*fixed);
+      auto &argv=p.Member(types[0],24+8*fixed+(use==BadOffset));
+      argc.flags=use==NoCount?0:MLF_DOT_DOT_DOT;
+      argv.flags=MLF_DOT_DOT_DOT;
+      if (use==Static)
+        argv.flags|=MLF_STATIC;
+      argv.dim.next=&dim;
+      argv.dim.total_cnt=127;
+      if (use==Duplicate)
+        p.Member(types[0],argc.offset).flags=MLF_DOT_DOT_DOT;
+      auto &keep=p.Member(p.i64,-8);
+      auto k=p.Access(keep),c=p.Access(argc);
+      if (use==Forward) {
+        auto push=p.Add(IC_PUSH,RT_I64,p.Address(argv));
+        p.code[push].runtime=false;
+        p.Add(IC_CALL,RT_U0,push,1);
+      } else if (use==Index || use==Escape) {
+        auto cast=p.Add(IC_HOLYC_TYPECAST,RT_I64,p.Address(argv));
+        p.code[cast].dim=&dim;
+        p.code[cast].cls=types+1;
+        auto addr=p.Add(IC_ADD,RT_I64,cast,c);
+        auto load=p.Add(IC_DEREF,RT_I64,addr);
+        p.code[load].cls=types;
+        if (use==Escape)
+          p.Add(IC_HOLYC_TYPECAST,RT_I64,addr);
+      } else if (use==Fixed) {
+        auto a=p.Add(IC_ADD_CONST,RT_I64,p.Address(argv),NO_IC,16);
+        auto load=p.Add(IC_DEREF,RT_I64,a);
+        p.code[load].cls=types;
+      }
+      p.Run();
+      const bool valid=use<=Fixed;
+      Check(p.plan.count==(valid?fixed+2:0) && !p.Promoted(argv),
+            "argv stays in the caller's frame");
+      Check(bool(p.code[c].local_reg)==valid && bool(p.code[k].local_reg)==valid,
+            "only a well-formed variadic frame can use register locals");
     }
 }
 
@@ -771,6 +825,7 @@ int main()
     CallArgumentProbe();
     FrameFieldProbe();
     FrameIndexProbe();
+    VarArgProbe();
     FrameAliasProbe();
     FrameViewProbe();
     FrameExposureProbe();
