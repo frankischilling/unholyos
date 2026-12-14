@@ -369,6 +369,8 @@ static bool EmitLocalRegAssign(CCodeOut &out,const CIntermediateCode *code,
            ICRegArithmetic(out,code,source,target.local_reg);
   else if (target.local_reg!=source.local_reg)
     out.LocalMove(target.local_reg,source.local_reg);
+  else
+    out.RecordSourceLine();
   if (used)
     out.LocalLoad(target.local_reg);
   return true;

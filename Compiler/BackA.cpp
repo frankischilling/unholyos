@@ -9,8 +9,11 @@ static bool ICAddSubEctImm(CCodeOut &out, CICode op, uint8_t reg,
   }
   if (value != uint64_t(int64_t(int32_t(value))))
     return false;
-  if (!value && op != IC_AND)
+  if (!value && op != IC_AND) {
+    // OptPass789A records the surviving operation even when ic_cnt is zero.
+    out.RecordSourceLine();
     return true;
+  }
   if (op == IC_ADD && (value == 1 || value == UINT64_MAX))
     out.Bytes(reg >= 8 ? 0x49 : 0x48, 0xFF,
               (value == 1 ? 0xC0 : 0xC8) | (reg & 7));
@@ -318,7 +321,8 @@ bool ICAddSubEctImm(CCodeOut &out,const CIntermediateCode *code,
     ICBranchMemOp(out,small?CMemOp::UpdateImm8:CMemOp::UpdateImmFull,
                   type,dst,group,suffix);
     out.Immediate(value,suffix);
-  }
+  } else
+    out.RecordSourceLine();
   return true;
 }
 
