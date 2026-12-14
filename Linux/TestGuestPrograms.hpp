@@ -1401,7 +1401,8 @@ inline void CCharacterGraphicsTest::RunPrograms()
       const bool map_project=probe_name=="branch-line" || probe_name=="fold-line" ||
           probe_name=="inline-map" || probe_name=="call-frame" || probe_name=="frame-view" ||
           probe_name=="switch-map" || probe_name=="frame-line" || probe_name=="sub-reg" ||
-          probe_name=="extern-map" || probe_name=="expression-map";
+          probe_name=="extern-map" || probe_name=="expression-map" ||
+          probe_name=="queue-frame";
       const bool asm_map = std::string_view(probe.name) == "asm-map-order";
       const bool funseg_cache = std::string_view(probe.name) == "funseg-cache";
       const bool stack_probe = std::string_view(probe.name) == "stack-probe";

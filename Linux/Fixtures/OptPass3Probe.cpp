@@ -216,6 +216,68 @@ void CallArgumentProbe()
   Check(!p.plan.count,"explicit Push still exposes the frame");
 }
 
+void FrameFieldProbe()
+{
+  for (const int delta:{-1,1,8,15,16}) {
+    CProbe p;
+    p.aggregate.size=16;
+    auto &slot=p.Member(p.aggregate,-24);
+    auto &keep=p.Member(p.i64,-8);
+    auto k=p.Access(keep);
+    auto addr=p.Add(IC_ADD_CONST,RT_I64,p.Address(slot),NO_IC,delta);
+    auto push=p.Add(IC_PUSH,RT_I64,addr);
+    p.code[push].runtime=false;
+    p.Add(IC_CALL,RT_U0,push,1);
+    p.Run();
+    Check(bool(p.code[k].local_reg)==(delta>=0 && delta<16) && !p.Promoted(slot),
+          "only field addresses inside the original record remain local to it");
+  }
+  for (const auto op:{IC_QUE_INIT,IC_QUE_INS,IC_QUE_INS_REV,IC_QUE_REM})
+    for (int delta:{0,8,9}) {
+      CProbe p;
+      p.aggregate.size=24;
+      auto &head=p.Member(p.aggregate,-32);
+      auto &entry=p.Member(p.aggregate,-56);
+      auto &keep=p.Member(p.i64,-8);
+      auto k=p.Access(keep);
+      auto addr=p.Add(IC_ADD_CONST,RT_I64,p.Address(head),NO_IC,delta);
+      if (op==IC_QUE_INS || op==IC_QUE_INS_REV)
+        p.Add(op,RT_U0,p.Address(entry),addr);
+      else
+        p.Add(op,RT_U0,addr);
+      p.Run();
+      Check(bool(p.code[k].local_reg)==(delta<=8),
+            "each queue address must have room for both links");
+    }
+  for (const auto op:{IC_SWAP_U8,IC_SWAP_U16,IC_SWAP_U32,IC_SWAP_I64})
+    for (bool fits:{false,true}) {
+      CProbe p;
+      p.aggregate.size=16;
+      auto &slot=p.Member(p.aggregate,-24);
+      auto &other=p.Member(p.i64,-32);
+      auto &keep=p.Member(p.i64,-8);
+      auto k=p.Access(keep),o=p.Access(other);
+      int delta=16-(1<<(op-IC_SWAP_U8))+!fits;
+      auto addr=p.Add(IC_ADD_CONST,RT_I64,p.Address(slot),NO_IC,delta);
+      p.Add(op,RT_U0,p.Address(other),addr);
+      p.Run();
+      Check(!p.code[o].local_reg && bool(p.code[k].local_reg)==fits,
+            "both swap operands cover the full access width");
+    }
+  for (const auto op:{IC_EQU_EQU,IC_NOT_EQU})
+    for (bool reverse:{false,true}) {
+      CProbe p;
+      auto &slot=p.Member(p.i64,-16);
+      auto &keep=p.Member(p.i64,-8);
+      auto s=p.Access(slot),k=p.Access(keep);
+      auto addr=p.Address(slot),value=p.Add(IC_IMM_I64,RT_I64);
+      p.Add(op,RT_I64,reverse?value:addr,reverse?addr:value);
+      p.Run();
+      Check(!p.code[s].local_reg && p.code[k].local_reg,
+            "address comparison leaves only the compared local in memory");
+    }
+}
+
 void FrameViewProbe()
 {
   for (int offset:{-8,16}) {
@@ -494,6 +556,7 @@ int main()
     AliasProbe();
     NarrowArgumentProbe();
     CallArgumentProbe();
+    FrameFieldProbe();
     FrameViewProbe();
     FrameExposureProbe();
     ContextProbe();

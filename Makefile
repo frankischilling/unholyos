@@ -283,7 +283,8 @@ SOURCE_MAP_PROBE := Linux/Fixtures/SourceMapProbe.HC
 EXPR_MAP_PROBE := Linux/Fixtures/ExprMapProbe.HC
 MAP_LINK_PROBES := $(addprefix Linux/Fixtures/,ExternMapProbe.HC AsmMapOrderProbe.HC \
 	FrameLineProbe.HC BranchLineProbe.HC SwitchMapProbe.HC FoldLineProbe.HC \
-	InlineMapProbe.HC CallFrameProbe.HC FrameViewProbe.HC SubRegProbe.HC)
+	InlineMapProbe.HC CallFrameProbe.HC FrameViewProbe.HC SubRegProbe.HC \
+	QueueFrameProbe.HC)
 FUN_SEG_CACHE_PROBE := Linux/Fixtures/FunSegCacheProbe.HC
 STACK_PROBE := Linux/Fixtures/StackProbe.HC
 NATIVE_SOURCE_MAP_PROBE := Linux/Fixtures/NativeSourceMapProbe.HC

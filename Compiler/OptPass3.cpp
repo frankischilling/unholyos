@@ -75,25 +75,45 @@ static bool OptDirectFrameAccess(const CHashFun &fun,
   return false;
 }
 
+static unsigned OptFrameWidth(const CIntermediateCode &node,bool right,bool displaced)
+{
+  // BackC.HC addresses both operands of these instructions. A queue
+  // entry needs room for next and last, even when it is a nested field.
+  const auto op=node.code;
+  if (op==IC_QUE_INS || op==IC_QUE_INS_REV)
+    return sizeof(CQue);
+  if (IC_SWAP_U8<=op && op<=IC_SWAP_I64)
+    return 1U<<(op-IC_SWAP_U8);
+  if (op==IC_EQU_EQU || op==IC_NOT_EQU)
+    return 1;
+  if (right)
+    return 0;
+  if (op==IC_QUE_INIT || op==IC_QUE_REM)
+    return sizeof(CQue);
+  if (op==IC_PUSH && !node.runtime && node.type==RT_I64)
+    return 1;
+  if (IC_BT<=op && op<=IC_LBTC && !displaced)
+    return 8;
+  return op==IC_DEREF?TypeSize(node.type):0;
+}
+
 static bool OptBoundedFrameAccess(const CHashFun &fun,
                                   const CIntermediateCode &node,int64_t offset,
-                                  int64_t origin)
+                                  int64_t origin,bool right=false)
 {
   // OptPass3.HC charges a frame LEA to the member whose address was
-  // taken. PushArg uses a non-runtime IC_PUSH for ordinary call arguments.
-  const bool argument=node.code==IC_PUSH && !node.runtime &&
-                      node.type==RT_I64 && offset==origin;
-  // BT and its modifying forms use the frame address as a memory base.
-  // Like a pointer argument it leaves the member's LEA outstanding.
-  const bool bit_base=IC_BT<=node.code && node.code<=IC_LBTC && offset==origin;
-  const auto width=argument?1U:bit_base?8U:TypeSize(node.type);
-  if ((!argument && !bit_base && node.code!=IC_DEREF) || node.dim || !width)
+  // taken. Keep a displaced field address inside its original record.
+  const auto width=OptFrameWidth(node,right,offset!=origin);
+  if (!width || node.dim)
     return false;
   for (auto *m=fun.cls.member_lst_and_root;m;m=m->next)
     if (!(m->flags&(MLF_STATIC|MLF_DOT_DOT_DOT)) && m->size>=int64_t(width) &&
         origin==m->offset && offset>=origin &&
-        (argument || bit_base || offset!=origin || width<uint64_t(m->size)) &&
-        uint64_t(offset)-uint64_t(origin)<=m->size-width &&
+        (node.code!=IC_DEREF || offset!=origin || width<uint64_t(m->size)) &&
+        (node.code==IC_DEREF || offset==origin ||
+         (m->member_class && !m->dim.next && m->dim.total_cnt==1 &&
+          ClassRawType(*m->member_class)==RT_AGGREGATE)) &&
+        uint64_t(offset)-uint64_t(origin)<=uint64_t(m->size)-width &&
         (m->offset<0 ? m->offset>=fun.cls.size && m->size<=-m->offset :
          m->offset>=16 && !(m->offset%8) && m->size==8 &&
          uint64_t(m->offset-16)/8<fun.arg_cnt))
@@ -146,8 +166,11 @@ static bool OptFrameExposed(const CIntermediateCode *code,uint32_t count,
         node.code!=IC_JMP && node.code!=IC_SUB_CALL &&
         node.code!=IC_BR_ZERO && node.code!=IC_BR_NOT_ZERO &&
         node.code!=IC_RETURN_VAL && node.code!=IC_RET &&
-        frame_ref(node.right,offset))
-      return true;
+        frame_ref(node.right,offset,1,&origin)) {
+      if (!bounded_access || !OptBoundedFrameAccess(fun,node,offset,origin,true))
+        return true;
+      *bounded_access=true;
+    }
     if (node.code==IC_CALL_INDIRECT &&
         frame_ref(node.call_target,offset))
       return true;
