@@ -206,6 +206,8 @@ constexpr CTextProbe help_idx_probes[]{
     {"help-idx", "/HelpIdxProbe.HC", "", "Help index checks ", "Help index editor ",
      "Help index checks 3FF\nHelp index editor 1\n", {}, true}};
 constexpr CTextProbe source_map_probes[]{
+    {"pointer-operand", "/PointerOperandProbe.HC", "", "Pointer operands ",
+     "DONE", "Pointer operands 1FFFF 1FFFF DONE\n", {}, true},
     {"left-operand", "/LeftOperandProbe.HC", "", "Left operands ",
      "DONE", "Left operands 1FFFFF 1FFFFF DONE\n", {}, true},
     {"float-store", "/FloatStoreProbe.HC", "", "Float stores ",

@@ -1222,16 +1222,18 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     IntBinary(out,op,false);
     return true;
   }
-  if (node.rhs.from_left) {
+  CBranchMemory mem{};
+  if (node.rhs.from_left && (node.rhs.reg!=CMEM_RIP ||
+      ICBranchMemory(out,code,code[node.left],mem))) {
     if (!Emit(out,code,node.right,depth+1,stack_slots))
       return false;
-    return ICDirectLeft(out,code,node);
+    return ICDirectLeft(out,code,node,mem.symbol);
   }
   // OptIC4 folds a direct MOV or REG into the consuming instruction.
   // Keep its load on the operator line when both operands folded.
   const auto &lhs=code[node.left];
   CDirectAddress direct;
-  if (node.rhs.kind!=COptRhsKind::Stack && lhs.code==IC_DEREF &&
+  if (!node.rhs.from_left && node.rhs.kind!=COptRhsKind::Stack && lhs.code==IC_DEREF &&
       (lhs.local_reg || DirectAddress(code,lhs,direct))) {
     if (lhs.local_reg)
       out.LocalLoad(lhs.local_reg);
@@ -1307,7 +1309,7 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
       out.Bytes(0x48,0xC1,modrm,node.data);
     return true;
   }
-  if (node.rhs.kind!=COptRhsKind::Stack) {
+  if (!node.rhs.from_left && node.rhs.kind!=COptRhsKind::Stack) {
     if (op==IC_DIV || op==IC_MOD || op==IC_SHL || op==IC_SHR) {
       // ICDiv, ICMod and ICShift load their second operand into RCX.
       const auto &rhs=node.rhs;
@@ -1666,10 +1668,12 @@ static bool EmitConditionalBranch(CCodeOut &out,const CIntermediateCode *code,
       return EmitCompareImmBranch(out,code,condition,branch,swap,stack_slots);
     if (integer && ICCmpAndBranch(out,code,branch,condition))
       return !out.failed;
-    if (condition.rhs.from_left) {
+    CBranchMemory mem{};
+    if (condition.rhs.from_left && (condition.rhs.reg!=CMEM_RIP ||
+        ICBranchMemory(out,code,left,mem))) {
       if (!EmitBranchValue(out,code,condition.right,stack_slots))
         return false;
-      return ICDirectLeft(out,code,condition,&branch);
+      return ICDirectLeft(out,code,condition,mem.symbol,&branch);
     }
     if (!integer && condition.code >= IC_LESS && !condition.cmp_f64_zero &&
         ICFCmpAndBranch(out, code, branch, condition))

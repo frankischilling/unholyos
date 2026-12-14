@@ -49,7 +49,17 @@ static COptRhs OptDirectArg(const CIntermediateCode *code,uint32_t i,uint32_t op
   if (arg.code!=IC_DEREF || arg.left>=i || (!left && TypeSize(arg.type)!=8))
     return {};
   const auto &addr=arg.address;
-  if (!addr.valid || (addr.base!=NO_IC && addr.base>=op) ||
+  const auto base=addr.valid?addr.base:arg.left;
+  if (left && base<op && addr.index==NO_IC &&
+      (code[base].code==IC_GLBL_ADDR || code[base].code==IC_DATA_ADDR))
+    return {COptRhsKind::Memory,addr.disp,CMEM_RIP,16,0,true};
+  // OptIC4 turns a bare register pointer into MDF_DISP with displacement zero.
+  if (!addr.valid) {
+    if (const auto reg=ICLocalReg(code[base]); reg && TypeSize(code[base].type)==8)
+      return {COptRhsKind::Memory,0,reg,16,0,left};
+    return {};
+  }
+  if ((addr.base!=NO_IC && addr.base>=op) ||
       (addr.index!=NO_IC && addr.index>=op) || addr.shift>3)
     return {};
   if (addr.base==NO_IC && addr.index==NO_IC &&
