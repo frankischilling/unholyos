@@ -6322,8 +6322,10 @@ model and selection of more reference operand forms remain incomplete.
 label that immediately jumps elsewhere. `OptLabelLinks` follows the
 statement list because a loop step can appear earlier in the node array
 than the body. It uses the unused right operand of each label for the
-forward link and clears it before register allocation. A folded condition
-can still write RAX, so its jump remains an execution point.
+forward link and clears it before register allocation. A final break
+falls through to the switch exit before the compiler follows a jump
+at that exit. A folded condition can still write RAX, so a jump that
+evaluates one remains an execution point.
 
 `Compiler/OptPass4.cpp` drops statements after a jump or return up to
 the next label. It keeps inline assembly and stack boundaries for catch

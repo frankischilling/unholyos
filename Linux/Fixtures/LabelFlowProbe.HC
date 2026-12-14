@@ -43,6 +43,22 @@ U8 *flow_code=
     "      break;\n"
     "  }\n"
     "  return sum;\n"
+    "}\n"
+    "public I64 FLNested(I64 n)\n"
+    "{\n"
+    "  I64 sum=0;\n"
+    "  if (n) {\n"
+    "    switch (n) {\n"
+    "      case 1:\n"
+    "        sum=2;\n"
+    "        break;\n"
+    "      default:\n"
+    "        sum=3;\n"
+    "        break;\n"
+    "    }\n"
+    "  } else\n"
+    "    sum=4;\n"
+    "  return sum;\n"
     "}\n";
 
 I64 FLCheck(I64 mask)
@@ -71,6 +87,13 @@ I64 FLCheck(I64 mask)
   if (!map || map->min_line!=26 || map->max_line<42) return -9;
   for (i=28;i<=42;i++)
     if (map->body[i-26]) bits|=1<<i;
+  if (!(sym=HashFind("FLNested",Fs->hash_table,mask))) return -10;
+  f=HashVal(sym);
+  if (f(0)!=4 || f(1)!=2 || f(2)!=3) return -11;
+  map=sym->dbg_info;
+  if (!map || map->min_line!=44 || map->max_line<58) return -12;
+  for (i=46;i<=58;i++)
+    if (map->body[i-44]) bits|=1<<i;
   return bits;
 }
 

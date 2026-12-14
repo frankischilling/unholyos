@@ -240,7 +240,8 @@ void LabelProbe()
   OptLabelLinks(p.code.data(),branch);
   Check(p.code[branch].right==done,"forward conditional through an unconditional jump");
   Check(p.code[jump].right==exit,"keep the value of a folded branch");
-  Check(p.code[back].right==loop && p.code[repeat].right==loop,"stop at a jump cycle");
+  Check(p.code[back].code==IC_END_EXP && p.code[repeat].code==IC_JMP &&
+        p.code[repeat].right==loop,"remove the fallthrough and keep the jump cycle");
   Check(p.code[alias].right==NO_IC && p.code[other].right==NO_IC,"release label links");
 
   CProbe q;
@@ -257,6 +258,19 @@ void LabelProbe()
   Check(q.code[test].right==last,"coalesce adjacent labels without recursive descent");
   OptLabelLinks(q.code.data(),test);
   Check(q.code[test].right==last,"repeat forwarding after a second layout");
+
+  CProbe r;
+  auto outer=r.Add(IC_LABEL,RT_U0),inner=r.Add(IC_LABEL,RT_U0);
+  auto end_case=r.Add(IC_JMP,RT_U0,NO_IC,inner);
+  auto end_if=r.Add(IC_JMP,RT_U0,NO_IC,outer);
+  auto otherwise=r.Add(IC_END_EXP,RT_U0,r.Int(4));
+  r.code[end_case].next=inner;
+  r.code[inner].next=end_if;
+  r.code[end_if].next=otherwise;
+  r.code[otherwise].next=outer;
+  OptLabelLinks(r.code.data(),end_case);
+  Check(r.code[end_case].code==IC_END_EXP && r.code[end_if].right==outer,
+        "drop a final break before forwarding the enclosing jump");
 }
 
 void ControlProbe()
