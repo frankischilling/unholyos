@@ -37,7 +37,8 @@ U0 PaletteProbeFocus()
 {
   CBGR48 saved[COLORS_NUM],standard,custom,disabled;
   I64 normal_exit;
-  U0 (*old_hook)()=fp_set_std_palette;
+  U0 (*old_hook)();
+  old_hook=fp_set_std_palette;
   CTask *focus=sys_focus_task;
   palette_probe_focus=0;
   palette_probe_resets=0;

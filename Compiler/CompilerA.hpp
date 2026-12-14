@@ -305,6 +305,9 @@ static_assert(offsetof(CHashGlblVar,size)==offsetof(CHashClass,size) &&
 constexpr int8_t REG_REGS_NUM = 16;
 constexpr int8_t REG_UNDEF = INT8_MIN, REG_NONE = 32, REG_ALLOC = 33;
 bool PrsReg(CCmpState &state, int8_t &reg);
+void LexSavePosition(CCmpCtrl &cc,CLexFile &saved);
+void LexRestorePosition(CCmpCtrl &cc,const CLexFile &saved);
+
 struct CPrsDeclarator
 {
   CPrsDeclarator() = default;
@@ -321,6 +324,7 @@ struct CPrsDeclarator
   CHashFun *fun_ptr = nullptr;
   int8_t reg = REG_UNDEF;
   bool named_export = false;
+  CLexFile *local_start=nullptr;
 };
 
 inline CHashFun *FunPtrBase(CHashFun *fun)
@@ -981,6 +985,7 @@ uint32_t PrsBinaryValue(CCodeCtrl &coc, CHashTable *table, uint32_t left,
 uint32_t PrsCastValue(CCmpState &state, CCodeCtrl &coc, uint32_t value,
                       unsigned depth);
 uint32_t PrsExpression(CCmpState &state, CCodeCtrl &coc);
+uint32_t PrsLocalAssignment(CCmpState &state,CCodeCtrl &coc,const CMemberLst &member);
 uint32_t PrsVarExpression(CCmpState &state, CCodeCtrl &coc);
 uint32_t PrsPrint(CCmpState &state, CCodeCtrl &coc);
 const char *ICName(CICode code);

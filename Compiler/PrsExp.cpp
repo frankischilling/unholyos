@@ -370,6 +370,15 @@ public:
     return PrsFunCall(fun, 0, CS_ASM);
   }
 
+  uint32_t ParseLocalAssignment(const CMemberLst &member)
+  {
+    CPrsPrec expr;
+    const auto left=coc.LocalLValue(member);
+    if (left==NO_IC)
+      return NO_IC;
+    return Binary(left,PrsBinaryOp('='),0,expr);
+  }
+
   uint32_t PrsPrint()
   {
     const bool print = cc.token == TK_STR;
@@ -968,7 +977,10 @@ private:
       }
       if (hash->type & HTT_CLASS) {
         uint64_t result;
-        return PrsOffsetOf(state, result) ? Int(result) : NO_IC;
+        if (PrsOffsetOf(state,result))
+          return Int(result);
+        state.expression_error=true;
+        return NO_IC;
       }
       if (hash->type & HTT_EXPORT_SYS_SYM) {
         auto *sym = reinterpret_cast<const CHashExport *>(hash);
@@ -1127,6 +1139,12 @@ uint32_t PrsExpression(CCmpState &state, CCodeCtrl &coc)
 {
   CPrsStk ps(state,coc,state.cc.htc.fun,true);
   return ps.Parse();
+}
+
+uint32_t PrsLocalAssignment(CCmpState &state,CCodeCtrl &coc,const CMemberLst &member)
+{
+  CPrsStk ps(state,coc,state.cc.htc.fun,true);
+  return ps.ParseLocalAssignment(member);
 }
 
 uint32_t PrsVarExpression(CCmpState &state, CCodeCtrl &coc)
