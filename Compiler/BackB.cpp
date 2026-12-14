@@ -66,7 +66,19 @@ bool ICTestAndBranch(CCodeOut &out,const CIntermediateCode *code,
                      CIntermediateCode &branch,const CIntermediateCode &condition)
 {
   CBranchMemory mem;
-  if (const auto reg=ICLocalReg(condition))
+  // OptBrZero and OptBrNotZero pair a prefix decrement with ICFlagBranch.
+  // The DEC or scaled pointer ADD supplies ZF. A separate TEST would
+  // replace the other flags and loading the result would clobber RAX.
+  if (condition.code==IC__MM && !condition.locked && condition.data &&
+      IsInt(condition.type)) {
+    const auto &target=code[condition.left];
+    if (target.local_reg) {
+      if (!ICDirectIncDec(code,condition))
+        return false;
+      ICRegIncDec(out,condition,target.local_reg,false,false);
+    } else if (!ICAddSubEctImm(out,code,target,IC_SUB,condition.data))
+      return false;
+  } else if (const auto reg=ICLocalReg(condition))
     out.Test(reg);
   else if (condition.type==RT_F64 && condition.code==IC_DEREF && condition.local_reg)
     out.Test(condition.local_reg);

@@ -1685,6 +1685,13 @@ static bool EmitConditionalBranch(CCodeOut &out,const CIntermediateCode *code,
   }
   if (ICAndBranch(out,code,branch,condition) || ICTestAndBranch(out,code,branch,condition))
     return !out.failed;
+  if (condition.code==IC__MM && condition.data==1 && ICDirectIncDec(code,condition)) {
+    // Even when the address needs evaluation, DEC supplies the flags.
+    if (!EmitAddress(out,code,code[condition.left],CMemOp::IncDec,1,stack_slots,1))
+      return false;
+    out.LabelBranch(branch,branch.code,code[branch.right].data);
+    return !out.failed;
+  }
   if (!EmitBranchValue(out,code,branch.left,stack_slots))
     return false;
   out.Test();

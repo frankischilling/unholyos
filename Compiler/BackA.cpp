@@ -285,8 +285,8 @@ void IntBinary(CCodeOut &out, CICode op, bool uns)
   }
 }
 
-static bool ICAddSubEctImm(CCodeOut &out,const CIntermediateCode *code,
-                           const CIntermediateCode &target,CICode op,uint64_t value)
+bool ICAddSubEctImm(CCodeOut &out,const CIntermediateCode *code,
+                    const CIntermediateCode &target,CICode op,uint64_t value)
 {
   CBranchMemory dst;
   uint8_t bit;

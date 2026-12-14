@@ -355,7 +355,9 @@ Linux/make_tosz
   connected work, preserving the reference's representation and ABI.
   `OptPass012.cpp` implements typed simplification and immediate lowering
   in the current indexed expression IR. `OptPass3.cpp` assigns eligible
-  frame members to four preserved registers and the backend emits their
+  frame members to RSI, RDI, R10, R11, R14 and R15. R12 and R13 can
+  hold nonpointer members under register pressure. Explicit `reg`
+  requests also allow floating-point locals. The backend emits their
   loads, stores and updates. `OptPass4.cpp` folds eligible addresses,
   `OptPass5.cpp` selects simple right operands, and `BackLib.cpp` encodes
   their memory and arithmetic instructions. `OptPass6.cpp` selects a single
