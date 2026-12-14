@@ -639,7 +639,7 @@ import holyc DocTopHC DocTop
 import holyc DocReadHC DocRead
 import holyc DocPutHC DocPut
 import holyc DocDisplayHC DocDisplay
-import holyc DocPutKeyHC DocPutKey
+import holyc Cd2DirEntryHC Cd2DirEntry
 import holyc SettingsPushHC SettingsPush
 import holyc SettingsPopHC SettingsPop
 import holyc MenuFilePushHC MenuFilePush
@@ -693,7 +693,6 @@ import holyc Let2BlkDevTypeHC Let2BlkDevType
 import holyc DrvHC Drv
 import holyc PutExceptHC PutExcept
 import holyc GrPutCharHC GrPutChar
-import holyc WinToTopHC WinToTop
 import holyc FlushMsgsHC FlushMsgs
 import holyc DelTreeHC DelTree
 import holyc DelHC Del

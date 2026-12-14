@@ -432,8 +432,10 @@ Linux/make_tosz
   document entries. `DocClipBoard.cpp` supplies inclusive range copy and
   cut and the shared clipboard used by the editor. Both native toolchains
   execute the tree fixture in JIT and AOT mode, including a caught Break
-  and read-only media. Clipboard integration in the file manager and
-  sprite editor remains outstanding.
+  and read-only media. `Linux/TestFileManager.hpp` checks copying a
+  selected file into another directory with Shift+Insert.
+  `Linux/TestGuestPrograms.hpp` checks the sprite editor's Insert Clip
+  command and compares the resulting sprite bytes.
 - `Adam/ARegistry.cpp` initializes the registry before user startup and
   implements the original branch defaults, execution, counts, writes,
   and appends. The Once queue uses the original branch and run-level

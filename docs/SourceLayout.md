@@ -7489,29 +7489,37 @@ the function result.
 F4 and Shift+F4 in `DocPutKey.cpp` insert the file or directory
 returned by the picker. The picker functions from `DocPopUp.HC`
 live with the other module-loaded popups in `DocPopUpGet.cpp`.
-`Adam/ABlkDev/FileMgr.cpp` builds the drive and directory tree,
-opens the current directory, and follows the reference Escape and
-Shift+Escape selection rules. `FMRename`, `FMMkDir`, and `FMDelete`
+`Adam/ABlkDev/FileMgr.cpp` builds the drive and directory tree.
+`FMRebuildDocDrv` moves to the document end after each drive heading.
+An uninitialized ATAPI drive keeps the `DEF2_NOT_INITIALIZED` bit on
+its root entry. The picker calls `Kernel/BlkDev/DskStrA.HC::Cd2DirEntry`
+through the kernel's HolyC export to locate the current directory.
+Escape accepts the selection and Shift+Escape cancels.
+`FMRename`, `FMMkDir`, and `FMDelete`
 reuse the filename and confirmation forms. `FMRebuildDoc` keeps the
 open branches and restores the selection when its path still exists.
 `FileMgr.HC::FMCopy` pastes the selected files and directory trees at the
 current directory or beside the current file. It skips an entry when its
-parent tree is already included. Shift+arrow passes through the usual
-DolDoc selection code. Ctrl+V and Shift+Insert paste and rebuild the tree.
+parent tree is already included. File Manager handles its own shortcuts
+and passes regular keys through `Kernel/KeyDev.HC::PutKey`. A keyboard
+device can consume a key or let it continue to DolDoc. This includes
+Alt characters that would otherwise invoke file actions. Shift+arrow
+selects entries. Ctrl+V and Shift+Insert paste and rebuild the tree.
 `PopUpFMRight` opens on Enter or right-click and uses the two-column
 button layout from `FileMgr.HC`. `FMRightClick` posts the same key
 messages as the reference. The media actions reuse `DskChg`, `MountFile`,
 `Unmount`, `Fmt`, and `RedSeaISO`. `FMFmtDrv` retains the confirmation
 before formatting the selected drive.
 Dragging a file or directory shows its tag beside the mouse pointer
-through `FMFinalScrnUpdateCpp`. The file manager uses the cursor calculation
-from `WinMgr.HC::WinCursorPosSet` for both mouse messages. In the drop path
+through `FMFinalScrnUpdateCpp`. On press, File Manager saves the entry
+the window manager already selected. On release it converts the message
+coordinates back to screen pixels and calls `WinCursorPosSetCpp` once.
+It accepts a target only in its own displayed document. In the drop path
 from `FileMgr.HC::FileMgr`, `FMDrop` requires a source with a parent, rejects
 moves into descendants, and removes a source directory only after `CopyTree`
 reports a complete copy of its listed contents.
 The distribution includes Terry A. Davis's original `Doc/FileMgr.DD`
-and `Doc/FileMgrPullDown.DD`. The Burn ISO action still needs the
-`DVDImageWrite` backend.
+and `Doc/FileMgrPullDown.DD`. The Burn ISO action calls `DVDImageWrite`.
 
 `Ctrl+L` opens `DocWidgetWiz.cpp::PopUpWidgetType`. The link choice
 uses `PopUpLinkType`, `GetLink`, and `EdInsLink` from `DocWidgetWiz.HC`.

@@ -7608,6 +7608,12 @@ the pickers from the DolDoc command line. F4 inserts the selected
 filename. Shift+F4 inserts the directory. Shift+Escape cancels the
 picker and preserves the input already typed at the prompt. GCC,
 Clang, and the pinned TempleOS guest passed the picker checks.
+
+The test installs a HolyC keyboard device at priority `0x20000000`.
+It consumes Z and Alt+R, passes Down on to DolDoc and checks that the
+cursor reaches `Choice.HC`. The three events add 1, 10 and 100 to the
+counter. The old direct call to `DocPutKey` left the counter at zero.
+
 The same test opens File Manager, presses Enter to open its menu, and
 uses Make Directory to create `Made`. It copies `Choice.HC` into `Made`
 using Shift+Down, Ctrl+C, and Shift+Insert. Right-click opens the menu
