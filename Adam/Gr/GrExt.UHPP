@@ -157,6 +157,8 @@ extern "C" void GrUpdateTextBGRow(uint8_t *dst,const uint32_t *src,int64_t cols,
 extern "C" void GrUpdateTextFGRow(uint8_t *dst, const uint32_t *src, int64_t cols,
                                   int64_t stride, int64_t pan, bool blink,
                                   const uint8_t *body, const uint8_t *end);
+extern "C" void GrUpdateTextModeCells(volatile uint16_t *vga,const uint32_t *src,
+                                      uint16_t *cache,int64_t cells,bool flush,bool blink);
 extern "C" uint8_t *GrZoomPlane(uint8_t *dst, const uint8_t *src,
                                const uint8_t *table, int64_t stride,
                                int64_t cols, int64_t rows,

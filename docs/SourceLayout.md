@@ -2539,6 +2539,14 @@ text mode for the current frame. The text-mode presenter samples blink
 at presentation time, and the graphics background and foreground each
 sample it when their layer is drawn.
 
+`GrScrn.UCPP::GrUpdateTextModeText` takes the pending flush once and
+passes the live text, cache and VGA pointers to `GrAsm.asm`. The cell loop
+shares the selection, inversion and blink operations with the background
+and foreground loops. As in `Adam/Gr/GrScrn.HC::GrUpdateTextModeText`, the
+text path clears bit 15 after applying the attributes. It writes the cache
+before the video word, even when a caller redirects video into RAM.
+See [VGA scanline checks](VGAScanlines.md) for the VMware comparison.
+
 `Adam/Win.UCPP` translates `DrawWinGrid`, `WinGrid`, and `CtrlAltG`
 from `Adam/Win.HC`. `WinFinalUpdate` draws the grid and coordinates
 before the progress bars, menu, and pointer. The grid form edits the
@@ -2617,9 +2625,12 @@ the planes for each group. The cache scan walks each plane in address order
 and compares eight words at a time. If any word differs, the scan copies
 the changed words and records their plane bits. If a band is clean, the
 update skips building and traversing its lists.
-`GrAsm.asm::GrUpdateVGAWords` walks each group and uses the eight
-`XLATB` and `ROR` pairs from the reference
-`GrAsm.HC::_GR_UPDATE_LINE64` to reverse the bits in each byte. The final
+`GrAsm.asm::GrUpdateVGAWords` walks each group. It shares the byte
+translation macro with both scanline routines. The macro reads the live
+`rev_bits_table` eight times, as in `GrAsm.HC::_GR_UPDATE_LINE64`.
+Separate registers hold the input and translated bytes so each index
+can advance independently of the previous table read.
+[Scanline tests](VGAScanlines.md) cover aliases and custom tables. The final
 map mask selects plane 3. A forced flush sends every word of each plane
 through `GrUpdateLine64FlushCache`.
 The flush consumes the image-cache flag and selects the plane mask in the
