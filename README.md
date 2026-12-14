@@ -10,4 +10,6 @@ VMware Workstation is the default for interactive use. Run `make run` from Linux
 
 See [VMware setup](docs/VMware.md), [DVD boot](docs/Boot.md) and [hard-drive boot](docs/HDBoot.md). The [development guide](docs/Development.md) covers UnholyC++, HolyC and the milestones through self-hosting. The [DolDoc boot guide](Doc/Boot.DD) uses the native document format.
 
+The DVD and hard disk include [optional HolyC aliases for `cd`, `del` and `ed`](docs/Snippets.md) in `~/Snippets`.
+
 [HolyC syntax highlighting for VS Code](tools/vscode-holyc/README.md)

@@ -314,6 +314,7 @@ static void PrintBootUsage(const char *program)
             << " --wallpaper-ctrl[-reference] qemu image.iso capture-dir\n"
             << " --slider-demo[-reference] qemu image.iso capture-dir\n"
             << " --bling[-reference] qemu image.iso capture-dir\n"
+            << " --home-snippets qemu image.iso capture-dir\n"
             << " --supplemental-theme[-reference] qemu image.iso capture-dir\n"
             << " --supplemental-hymns[-reference] qemu image.iso capture-dir\n"
             << " --supplemental-awake[-reference] qemu image.iso capture-dir\n"

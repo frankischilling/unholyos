@@ -791,7 +791,7 @@ static void VerifyHome(const Bytes &disc, uint64_t root, bool supplemental)
           "Expected an empty RedSea Home fixture");
     return;
   }
-  std::set<std::string_view> expected{"Sup1", "Sup2", "Sup3", "Supplemental"};
+  std::set<std::string_view> expected{"Snippets", "Sup1", "Sup2", "Sup3", "Supplemental"};
   for (size_t entry = pos + 128; entry < end; entry += 64) {
     const auto name = RedSeaName(disc, entry);
     if (name.empty())
@@ -799,9 +799,9 @@ static void VerifyHome(const Bytes &disc, uint64_t root, bool supplemental)
     Check(expected.erase(name) == 1, "Unexpected RedSea Home entry");
     const auto child = VerifyMediaDirectory(disc, home, name);
     Check(!RedSeaName(disc, child * blk + 128).empty(),
-          "Empty supplemental disc directory");
+          "Empty directory under RedSea Home");
   }
-  Check(expected.empty(), "Missing supplemental disc directory");
+  Check(expected.empty(), "Missing directory under RedSea Home");
 }
 
 static CBootMedia VerifyMedia(const fs::path &iso, const fs::path &kernel_path,

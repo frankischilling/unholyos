@@ -291,6 +291,10 @@ static const Bytes &FindFile(const CFiles &files,const std::string &name)
 static void VerifyDistribution(const CFiles &dvd)
 {
   Require(!dvd.empty(),"Empty distribution DVD");
+  for (const char *file:{"CdAlias.HC","DelAlias.HC","EdAlias.HC"}) {
+    const std::string path=std::string("Home/Snippets/")+file;
+    Require(FindFile(dvd,path)==FileRead(path),"Snippet differs from source: "+path);
+  }
   for (const auto &[name,data]:dvd)
     Require(!name.starts_with("Linux/"),"Host file on distribution DVD: "+name);
 }

@@ -5,6 +5,7 @@ Linux/Fixtures/UnholyCPPSource.HC text eol=lf
 Doc/*.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/Games/TreeCheckers.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Home/Supplemental/** -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof,-space-before-tab
+Home/Snippets/*.HC -text
 Demo/**/*.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Doc/Start.DD -text
 Doc/Profiler.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof

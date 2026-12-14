@@ -104,6 +104,7 @@ DISTRO_APP_TESTS += test-asm-label-products
 DISTRO_APP_TESTS += test-asm-label-layout
 DISTRO_APP_TESTS += test-pointer-right
 DISTRO_APP_TESTS += test-assignment-address test-register-arithmetic test-bling
+DISTRO_APP_TESTS += test-home-snippets
 DISTRO_APP_TESTS += test-float-equality
 DISTRO_APP_TESTS += test-ostest-build test-ostest-prefix-titanium
 .PHONY: test-flood-spans-4
