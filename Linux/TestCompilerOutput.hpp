@@ -134,14 +134,21 @@ constexpr std::string_view internal_types_output =
     "IT float 1\n"
     "IT runtime F\n"
     "IT DONE\n";
-constexpr CTextProbe internal_types_probes[]{
+// The serial log retains the compiler warning that DocClear erases on screen.
+const std::string internal_types_serial =
+    std::string(". . . . WARNING: Using 64-bit reg var.\n"
+                " $LK,\"FL:T:/InternalTypesProbe.HC,101\"$ 'saved' in 'InternalTypesTable'\n") +
+    std::string(internal_types_output);
+const CTextProbe internal_types_probes[]{
     {"internal-types", "/InternalTypesProbe.HC", "/InternalTypesProbe.BIN.Z",
-     "IT table ", "IT DONE", internal_types_output}};
+     "IT table ", "IT DONE", internal_types_serial, {}, false, nullptr, false,
+     internal_types_output}};
 const std::string internal_types_aot_output =
     std::string(internal_types_output) +
     "IT AOT compile 0\nIT AOT load 1\nIT AOT DONE\n";
 const CTextProbe internal_types_reference_probes[]{
-    internal_types_probes[0],
+    {"internal-types", "/InternalTypesProbe.HC", "", "IT table ", "IT DONE",
+     internal_types_output},
     {"internal-types-aot", "/InternalTypesAOTProbe.HC", "", "IT table ",
      "IT AOT DONE", internal_types_aot_output}};
 

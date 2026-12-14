@@ -382,8 +382,23 @@ static bool EmitDirectMemAssign(CCodeOut &out, const CIntermediateCode *code,
   const auto &target = code[node.left], &source = code[node.right];
   auto reg = ICLocalReg(source);
   CDirectAddress dst, src;
-  if (node.type != target.type || !DirectAddress(code, target, dst))
+  if (node.type != target.type)
     return false;
+  if (!DirectAddress(code,target,dst)) {
+    // OptIC4 folds a fixed symbol into ICAssign. Saving its address on
+    // the stack would change RSP for calls that produce the value.
+    CBranchMemory mem;
+    if (!IsInt(target.type) || !IsInt(source.type) ||
+        !ICBranchMemory(out,code,target,mem))
+      return false;
+    CCodeOut::CSourceLine line(out,node.line_num);
+    if (!reg && !EmitValue(out,code,node.right,1,stack_slots,target.type,
+                           CValueUse::Convert))
+      out.failed=true;
+    if (!out.failed)
+      ICBranchMemOp(out,CMemOp::Store,target.type,mem,reg);
+    return true;
+  }
 
   const bool memory = !reg && DirectAddress(code, source, src);
   const bool copy_float =
