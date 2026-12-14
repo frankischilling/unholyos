@@ -1,6 +1,25 @@
 #pragma once
 
 #include "../Kernel/KExts.hpp"
+#include "../Kernel/KMisc.hpp"
+
+// Advance one tick per MMIO transaction, including the high-word reads.
+static constexpr uint64_t TestHPETRead(uint64_t start)
+{
+  struct CCounter {
+    uint64_t ticks;
+    constexpr uint32_t operator[](unsigned word)
+    {
+      return ticks++ >> (32*word);
+    }
+  } counter{start};
+  return HPETRead(counter);
+}
+
+static_assert(TestHPETRead(0x2FFFFFFFD)==0x2FFFFFFFE);
+static_assert(TestHPETRead(0x2FFFFFFFE)==0x300000001);
+static_assert(TestHPETRead(0x2FFFFFFFF)==0x300000002);
+static_assert(TestHPETRead(UINT64_MAX)==2);
 
 static uint64_t VerifyNativeBootStorage(const std::string &output)
 {
