@@ -278,6 +278,55 @@ void FrameFieldProbe()
     }
 }
 
+void FrameIndexProbe()
+{
+  enum Kind { Array,Field,Word };
+  enum Use { Index,TooMany,WrongAxis,Escape,NoLoad,WrongOffset };
+  for (auto kind:{Array,Field,Word})
+    for (auto use:{Index,TooMany,WrongAxis,Escape,NoLoad,WrongOffset}) {
+      CProbe p;
+      CHashClass types[]{p.u8,p.ptr};
+      CArrayDim dim{nullptr,use==TooMany?9:8,1},other=dim;
+      const int displacement=kind==Field?8:0;
+      p.aggregate.size=16;
+      auto &slot=p.Member(kind==Array?types[0]:kind==Field?p.aggregate:p.i64,-24);
+      CMemberLst field{};
+      if (kind==Array) {
+        slot.dim.next=&dim;
+        slot.dim.total_cnt=slot.size=8;
+      } else {
+        field.dim.next=&dim;
+        field.member_class=types;
+        field.offset=displacement;
+        field.size=8;
+        slot.member_class->member_lst_and_root=&field;
+      }
+      auto &index=p.Member(p.i64,-32),&keep=p.Member(p.i64,-40);
+      auto k=p.Access(keep);
+      auto s=kind==Word?p.Access(slot):NO_IC;
+      auto base=p.Address(slot);
+      if (displacement || use==WrongOffset)
+        base=p.Add(IC_ADD_CONST,RT_I64,base,NO_IC,displacement+(use==WrongOffset));
+      auto cast=p.Add(IC_HOLYC_TYPECAST,RT_I64,base);
+      p.code[cast].dim=use==WrongAxis?&other:&dim;
+      p.code[cast].cls=types+1;
+      auto i=p.Access(index);
+      auto addr=p.Add(IC_ADD,RT_I64,cast,i);
+      if (use!=NoLoad) {
+        auto load=p.Add(IC_DEREF,RT_U8,addr);
+        p.code[load].cls=types;
+      }
+      if (use==Escape)
+        p.Add(IC_HOLYC_TYPECAST,RT_I64,addr);
+      p.Run();
+      Check(bool(p.code[i].local_reg)==(use==Index) &&
+            bool(p.code[k].local_reg)==(use==Index),
+            "the index must refer to the declared array at its original offset");
+      Check(!p.Promoted(slot) && (s==NO_IC || !p.code[s].local_reg),
+            "indexed writes and direct reads use the same memory");
+    }
+}
+
 void FrameViewProbe()
 {
   for (int offset:{-8,16}) {
@@ -557,6 +606,7 @@ int main()
     NarrowArgumentProbe();
     CallArgumentProbe();
     FrameFieldProbe();
+    FrameIndexProbe();
     FrameViewProbe();
     FrameExposureProbe();
     ContextProbe();

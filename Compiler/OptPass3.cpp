@@ -121,6 +121,43 @@ static bool OptBoundedFrameAccess(const CHashFun &fun,
   return false;
 }
 
+static bool OptFrameIndex(const CIntermediateCode *code,uint32_t count,uint32_t i,
+                          const CHashFun &fun,int64_t offset,int64_t origin)
+{
+  // PrsUnaryModifier leaves the array dimension on the base of the ADD.
+  // OptPass3.HC counts that LEA against the array's owner before OptPass4
+  // combines the index and displacement.
+  const auto &add=code[i];
+  if (add.code!=IC_ADD || add.left>=i || add.right>=i || i+1>=count ||
+      code[i+1].code!=IC_DEREF || code[i+1].left!=i || offset<origin ||
+      origin>=0 || origin<INT32_MIN || origin<fun.cls.size || offset>=0)
+    return false;
+  // Taking &a[i] casts the ADD itself, bypassing the element load.
+  if (i+2<count && code[i+2].code==IC_HOLYC_TYPECAST && code[i+2].left==i)
+    return false;
+  const auto &base=code[add.left];
+  const auto *element=code[i+1].cls;
+  if (base.code!=IC_HOLYC_TYPECAST || !base.dim || base.dim->next ||
+      base.dim->cnt<=0 || base.dim->total_cnt!=1 || !element || element->size<=0 ||
+      base.cls!=element+1 || !base.cls->ptr_stars_cnt)
+    return false;
+  for (auto *m=fun.cls.member_lst_and_root;m;m=m->next) {
+    if (origin!=m->offset || m->size<=offset-origin || m->size>-origin ||
+        !m->member_class || (m->flags&(MLF_STATIC|MLF_DOT_DOT_DOT)) ||
+        base.dim->cnt>(m->size-(offset-origin))/element->size)
+      continue;
+    if (m->dim.next==base.dim && m->member_class==element && offset==origin)
+      return true;
+    // This includes the integer views installed by CmpIntMembers.
+    if (!m->dim.next && !m->member_class->ptr_stars_cnt)
+      for (auto *field=m->member_class->member_lst_and_root;field;field=field->next)
+        if (field->offset==offset-origin && field->dim.next==base.dim &&
+            field->member_class==element && !(field->flags&MLF_STATIC))
+          return true;
+  }
+  return false;
+}
+
 static bool OptFrameExposed(const CIntermediateCode *code,uint32_t count,
                             const CHashFun &fun,const CMemberLst *named=nullptr,
                             bool *bounded_access=nullptr)
@@ -157,7 +194,8 @@ static bool OptFrameExposed(const CIntermediateCode *code,uint32_t count,
       int64_t derived;
       if (!exact_reg && OptFrameAddress(code,count,i,derived))
         continue; // Check the users of the derived address.
-      if (!bounded_access || !OptBoundedFrameAccess(fun,node,offset,origin))
+      if (!bounded_access || (!OptBoundedFrameAccess(fun,node,offset,origin) &&
+                              !OptFrameIndex(code,count,i,fun,offset,origin)))
         return true;
       *bounded_access=true;
     }

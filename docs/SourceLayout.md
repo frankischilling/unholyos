@@ -5777,10 +5777,19 @@ frame base in memory when the member spans at least eight bytes.
 For example, `Compiler/OptPass3.HC` passes `&used_reg_mask` to `Bts`.
 The bit index and other locals can still use registers.
 
-Other escapes can disable automatic allocation
-for the whole function. This can keep the index of a local array in memory where
-`OptPass3.HC` uses a register, which also changes how the load's conversion
-flags are forwarded. A named register uses its own address check.
+For a one-dimensional local array, `Compiler/PrsExp.HC::PrsUnaryModifier`
+scales the index by the element size. The allocator identifies the array
+by its dimension record and frame offset before `OptPass4.HC` combines
+the base and index. The array stays in memory while the index can occupy
+a register. This includes the byte view of `k` in `Compiler/Lex.HC::Lex`
+and the partition entries in `Kernel/BlkDev/DskAddDev.HC::BlkDevAdd`.
+`IndexFrameProbe.HC` checks the register assignments and the order of
+index updates in JIT and loaded AOT code.
+
+The check covers the declared extent of the array. HolyC still permits
+unchecked indexing. Taking the address of a dynamically indexed element
+or passing a partially indexed array can disable automatic allocation
+for the whole function. A named register uses its own address check.
 Pointer views with the same raw type share a register whether the compiler
 or the programmer chose it. Each view keeps its own stride.
 `Compiler/OptPass789A.HC` advances `ptr` by one, two or four bytes as
