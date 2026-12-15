@@ -20,8 +20,7 @@ static void VerifyHomeSnippets(CCharacterGraphicsTest &test)
   test.cmd("cd");
   test.wait_text("T:/Home>");
 
-  test.enter_setup("CBlkDev *sdisk=BlkDevNextFreeSlot('B',BDT_RAM);");
-  test.enter_setup("sdisk->max_blk=511;BlkDevAdd(sdisk,,0,1);");
+  test.setup_ram_disk("sdisk", 'B', 511);
   test.enter_setup(R"(FileWrite("B:/Scratch.TXT","Alias editor probe",18);)");
   test.cmd(R"("Scratch exists %d\n",!!FileFind("B:/Scratch.TXT");)");
   test.wait_text_at_column("Scratch exists 1",1);

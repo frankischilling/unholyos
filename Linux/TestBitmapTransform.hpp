@@ -5,8 +5,7 @@ static void VerifyBitmapTransform(CCharacterGraphicsTest &test,bool upload)
   test.vm.ResetDeadline(120s);
   test.cmd("WinMax;AutoComplete(0);");
   if (test.reference || upload) {
-    test.enter_setup("CBlkDev *btbd=BlkDevNextFreeSlot('B',BDT_RAM);");
-    test.enter_setup("btbd->max_blk=511;BlkDevAdd(btbd,,0,1);Drv('B');");
+    test.setup_ram_disk("btbd", 'B', 511, "Drv('B');");
     test.upload(fs::absolute("Linux/Fixtures/BitmapTransformProbe.HC"),false,false);
     test.enter_setup(R"(FileWrite("BT.HC",cgprobe,StrLen(cgprobe));Free(cgprobe);)");
     test.enter_setup(R"(DocClear(,1);ExeFile("BT.HC");)");

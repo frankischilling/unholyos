@@ -96,8 +96,7 @@ static void VerifyMPRadix(CCharacterGraphicsTest &test)
 static void VerifyScaledIncDec(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(120s);
-  test.enter_setup("CBlkDev *sibd=BlkDevNextFreeSlot('B',BDT_RAM);");
-  test.enter_setup("sibd->max_blk=511;BlkDevAdd(sibd,,0,1);Drv('B');");
+  test.setup_ram_disk("sibd", 'B', 511, "Drv('B');");
   if (test.reference) {
     test.upload(fs::absolute("Linux/Fixtures/ScaledIncDecProbe.HC"),false,false);
     test.enter_setup(R"(FileWrite("SI.HC",cgprobe,StrLen(cgprobe));Free(cgprobe);)");

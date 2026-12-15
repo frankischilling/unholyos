@@ -589,6 +589,16 @@ struct CCharacterGraphicsTest
     key("ret");
   }
 
+  void setup_ram_disk(const std::string &name, char drive, unsigned max_blk,
+                      const std::string &after = {}) {
+    enter_setup("CBlkDev *" + name + "=BlkDevNextFreeSlot('" + drive + "',BDT_RAM);");
+    // BlkDevInit can still be formatting the disk when the command echo appears.
+    const auto marker = std::string("RAM") + drive + "=";
+    enter_setup(name + "->max_blk=" + std::to_string(max_blk) + ";\"" + marker +
+                "%d\\n\",BlkDevAdd(" + name + ",,0,1);" + after);
+    wait_text(marker + "1");
+  }
+
   void snapshot(const char *name) {
     fs::copy_file(path, dir / (std::string(name) + ".bin"),
                   fs::copy_options::overwrite_existing);
@@ -716,6 +726,16 @@ struct CCharacterGraphicsTest
     return result;
   }
 
+  bool quick_pointer() const {
+    // Keep the original timing for editor dialogs that transfer focus
+    // between clicks, including the interactive search and replace menu.
+    return !reference && (desktop == CDesktopTest::SpriteCode ||
+                          desktop == CDesktopTest::SpriteResourceActions ||
+                          desktop == CDesktopTest::DocGraphics ||
+                          desktop == CDesktopTest::FileManager ||
+                          desktop == CDesktopTest::TerminalFileMenu);
+  }
+
   void move_pointer(int64_t x, int64_t y, const std::array<uint64_t, 3> &mouse,
                     int64_t tolerance = 1) {
     auto coords = ReadPhysical<2>(vm, mouse[0]);
@@ -734,7 +754,7 @@ struct CCharacterGraphicsTest
       // WinMsUpdate publishes ms.pos after consuming a mouse packet.
       // Allow the full interval for a snapped or delayed movement.
       const auto previous = coords;
-      const unsigned polls = reference ? 1 : 5;
+      const unsigned polls = quick_pointer() ? 5 : 1;
       for (unsigned j = 0; j < polls; j++) {
         std::this_thread::sleep_for(75ms / polls);
         coords = ReadPhysical<2>(vm, mouse[0]);
@@ -778,7 +798,7 @@ struct CCharacterGraphicsTest
       }
       throw std::runtime_error(error.str());
     }
-    if (down || reference) {
+    if (down || !quick_pointer()) {
       std::this_thread::sleep_for(down ? 180ms : 400ms);
       return;
     }

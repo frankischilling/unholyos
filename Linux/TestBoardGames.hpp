@@ -4,8 +4,7 @@ static void VerifyFlapBat(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(180s);
   test.cmd("WinMax;AutoComplete(0);DocClear(,1);Seed(12345);");
-  test.enter_setup("CBlkDev *fb=BlkDevNextFreeSlot('B',BDT_RAM);");
-  test.enter_setup("fb->max_blk=511;BlkDevAdd(fb,,FALSE,TRUE);");
+  test.setup_ram_disk("fb", 'B', 511);
   test.enter_setup("CDoc *fbsaved=sys_registry_doc;");
   test.enter_setup(R"(sys_registry_doc=DocNew("B:/FlapRegistry.HC.Z");)");
   test.enter_setup(R"("MOUSE %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");

@@ -3,8 +3,7 @@
 static void VerifyDriveReports(CCharacterGraphicsTest &test)
 {
   test.cmd("WinMax;AutoComplete(0);DocClear(,1);");
-  test.enter_setup("CBlkDev *v=BlkDevNextFreeSlot('A',BDT_RAM);");
-  test.enter_setup("v->max_blk=2047;BlkDevAdd(v,,FALSE,TRUE);");
+  test.setup_ram_disk("v", 'A', 2047);
   test.enter_setup("CDoc *r=DocNew,*old=Fs->put_doc;");
   test.cmd("U0 RRun(U8 *name) {");
   test.cmd("DocClear(r,1);Fs->put_doc=r;ExeFile(name);Fs->put_doc=old;}");

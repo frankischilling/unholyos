@@ -4,8 +4,7 @@ static void VerifyFloatEquality(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(180s);
   test.enter_setup("WinMax;AutoComplete(0);");
-  test.enter_setup("CBlkDev *febd=BlkDevNextFreeSlot('B',BDT_RAM);");
-  test.enter_setup("febd->max_blk=511;BlkDevAdd(febd,,0,1);Drv('B');");
+  test.setup_ram_disk("febd", 'B', 511, "Drv('B');");
   if (test.reference) {
     test.upload(fs::absolute("Linux/Fixtures/FloatEqualityProbe.HC"),false,false);
     test.enter_setup(R"(FileWrite("FE.HC",cgprobe,StrLen(cgprobe));Free(cgprobe);)");

@@ -70,8 +70,7 @@ static void VerifyDolDocDemos(CCharacterGraphicsTest &test)
   profile(false);
   test.wait_text("T:/Demo/DolDoc>");
 
-  test.enter_setup("CBlkDev *ddbd=BlkDevNextFreeSlot('B',BDT_RAM);");
-  test.enter_setup("ddbd->max_blk=511;BlkDevAdd(ddbd,,0,1);");
+  test.setup_ram_disk("ddbd", 'B', 511);
   test.enter_setup(R"(DirMk("B:/BRANCH");)");
   test.enter_setup(R"(FileWrite("B:/BRANCH/LEAF.TXT","leaf",4);)");
   test.enter_setup("Drv('B');");

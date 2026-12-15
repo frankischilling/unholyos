@@ -142,6 +142,11 @@ before pressing Enter. Setup and ordinary commands share QEMU's `sendkey`
 queue so one command cannot overtake another when the guest is busy.
 The stock DVD, slow input modes and desktop tests keep their previous
 keyboard timing. Desktop tests can mix commands with held keys and shortcuts.
+For RAM disk setup, the command echo only confirms that the line arrived.
+The driver also waits for `BlkDevAdd` to return one mounted drive before
+typing the next line. In Clang run 49520104708 the mount took 90 ms and
+the statement test received `Drv('BI64 dsz;U8 *dout;` in place of
+`Drv('B');I64 dsz;U8 *dout;`.
 
 The December 15 comparison used warm GCC builds on one host under QEMU 8.2.2.
 Each run had four host CPUs and the same `build/unholyos.iso`. All 15
@@ -160,12 +165,15 @@ make -rR -j4 --output-sync=target test-asm-label-chains test-asm-label-products 
   test-aot-typed-asm-import test-aot-module-order
 ```
 
-For mouse movement on UnholyOS, the driver checks `ms.pos` every 15 ms
-for up to 75 ms per packet. It still checks the final position twice,
+The sprite editor, sprite resource, DolDoc graphics, file manager and
+terminal file menu tests on UnholyOS check `ms.pos` every 15 ms
+for up to 75 ms per packet. The driver checks the final position twice,
 100 ms apart. On release it waits for the window manager to clear
 `ms.left_dbl_time` or `ms.right_dbl_time` and gives the receiving task
 time to handle the message. The release wait ranges from 200 to 400 ms.
-The stock DVD keeps the original mouse timing.
+The stock DVD and other tests keep the original mouse timing. Both
+compilers saw a pending mouse release in the interactive replace menu
+with faster input on the first CI run. That test keeps its full delays.
 
 These December 15 runs used GCC and QEMU 8.2.2 with four parallel tests
 on four host CPUs. Both drivers used identical ISO files. All 17 saved

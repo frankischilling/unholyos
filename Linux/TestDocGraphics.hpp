@@ -115,8 +115,7 @@ inline void CCharacterGraphicsTest::RunDocBorderTitle()
   std::cout << "Live terminal and editor titles scrolled with drive colors\n";
 
   vm.ResetDeadline(90s);
-  enter_setup("CBlkDev *bdrive=BlkDevNextFreeSlot('B',BDT_RAM);");
-  enter_setup("bdrive->max_blk=511;BlkDevAdd(bdrive,,0,1);");
+  setup_ram_disk("bdrive", 'B', 511);
   enter_setup(R"(FileWrite("B:/FileTitle.TXT","Title body\n",11);)");
   cmd(R"("BFP %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
   const auto mouse=addresses("BFP ", {16, 1, 1});
@@ -214,8 +213,7 @@ inline void CCharacterGraphicsTest::RunTerminalFileMenu()
   enter_setup(R"("MENU FILE %s\n",tf;Free(tf);)");
   wait_text("MENU FILE T:/Doc/Start.DD");
 
-  enter_setup("CBlkDev *td=BlkDevNextFreeSlot('B',BDT_RAM);");
-  enter_setup("td->max_blk=4095;BlkDevAdd(td,,0,1);");
+  setup_ram_disk("td", 'B', 4095);
   enter_setup(R"(FileWrite("B:/FILE0.TXT","menu bytes",10);)");
   auto file_link = [&](std::string_view path) {
     enter_setup("DocClear(,1);");

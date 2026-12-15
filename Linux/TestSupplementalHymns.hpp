@@ -190,8 +190,7 @@ static void VerifySupplementalHymns(CCharacterGraphicsTest &test,
             {2, 0x59042BD4795E9B9B}};
   if (test.reference) {
     // Restore the boot volume for battlehymnsolo's external sprite.
-    test.enter_setup("CBlkDev *hbd=BlkDevNextFreeSlot('B',BDT_RAM);");
-    test.enter_setup("hbd->max_blk=4095;BlkDevAdd(hbd,,0,1);Drv('B');");
+    test.setup_ram_disk("hbd", 'B', 4095, "Drv('B');");
     const char *media = std::getenv("UNHOLYOS_SUPPLEMENTAL_MEDIA");
     Check(media,
           "Set UNHOLYOS_SUPPLEMENTAL_MEDIA to the original disc directory");

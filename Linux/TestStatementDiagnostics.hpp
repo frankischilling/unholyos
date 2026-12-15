@@ -30,8 +30,7 @@ static void VerifyStatementDiagnostics(CCharacterGraphicsTest &test)
   };
   test.vm.ResetDeadline(300s);
   test.enter_setup("WinMax;AutoComplete(0);");
-  test.enter_setup("CBlkDev *sdbd=BlkDevNextFreeSlot('B',BDT_RAM);");
-  test.enter_setup("sdbd->max_blk=511;BlkDevAdd(sdbd,,0,1);");
+  test.setup_ram_disk("sdbd", 'B', 511);
   test.enter_setup("Drv('B');I64 dsz;U8 *dout;");
   test.enter_setup("class SDPair {I64 n;};");
   test.enter_setup("DocClear(,1);");

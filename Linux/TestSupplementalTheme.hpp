@@ -9,8 +9,7 @@ static void VerifySupplementalTheme(CCharacterGraphicsTest &test)
     const char *media = std::getenv("UNHOLYOS_SUPPLEMENTAL_MEDIA");
     Check(media,
           "Set UNHOLYOS_SUPPLEMENTAL_MEDIA to the original disc directory");
-    test.enter_setup("CBlkDev *tbd=BlkDevNextFreeSlot('B',BDT_RAM);");
-    test.enter_setup("tbd->max_blk=511;BlkDevAdd(tbd,,0,1);Drv('B');");
+    test.setup_ram_disk("tbd", 'B', 511, "Drv('B');");
     ChangeDVD(vm, fs::path(media) / "TOS_Supplemental1.ISO.C");
     test.enter_setup("DskChg('T');Drv('B');");
   }

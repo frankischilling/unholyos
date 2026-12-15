@@ -4,8 +4,7 @@ static void VerifySupplementalBinRep(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(240s);
   test.enter_setup("WinMax;AutoComplete(0);");
-  test.enter_setup("CBlkDev *brbd=BlkDevNextFreeSlot('B',BDT_RAM);");
-  test.enter_setup("brbd->max_blk=511;BlkDevAdd(brbd,,0,1);Drv('B');");
+  test.setup_ram_disk("brbd", 'B', 511, "Drv('B');");
   const auto copy=[&](const fs::path &source,const char *name) {
     test.cmd("DocClear(,1);");
     test.upload(fs::absolute(source),false,false);

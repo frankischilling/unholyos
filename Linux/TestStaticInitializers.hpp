@@ -6,8 +6,7 @@ static void VerifyStaticInitializers(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(300s);
   test.enter_setup("WinMax;AutoComplete(0);");
-  test.enter_setup("CBlkDev *slbd=BlkDevNextFreeSlot('B',BDT_RAM);");
-  test.enter_setup("slbd->max_blk=511;BlkDevAdd(slbd,,0,1);Drv('B');");
+  test.setup_ram_disk("slbd", 'B', 511, "Drv('B');");
   test.enter_setup("I64 dsz;U8 *dout;");
   test.enter_setup("U8 *slsrc=CAlloc(512);");
   auto write=[&](std::string_view name,

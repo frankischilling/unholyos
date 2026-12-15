@@ -40,8 +40,7 @@ static void VerifyF64FileDemos(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(150s);
   test.enter_setup("WinMax;AutoComplete(0);");
-  test.enter_setup("CBlkDev *sfbd=BlkDevNextFreeSlot('B',BDT_RAM);");
-  test.enter_setup(R"(sfbd->max_blk=1023;BlkDevAdd(sfbd,,0,1);HomeSet("B:/");)");
+  test.setup_ram_disk("sfbd", 'B', 1023, "HomeSet(\"B:/\");");
   test.enter_setup("I64 sfsize;U8 *sfdata;");
   test.enter_setup(R"(Cd("T:/Demo/SortFileDemo");)");
   test.cmd(test.reference ?
