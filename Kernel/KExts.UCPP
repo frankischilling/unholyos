@@ -26,7 +26,8 @@ bool DocImportsBind(CHashTable *table)
 {
   constexpr const char *names[]{
       "DocUnlock","DocBottom","DocGetStr2","PopUpPickLst",
-      "__unholyos_sysv.DocPrintPartialData"};
+      "__unholyos_sysv.DocPrintPartialData","__unholyos_sysv.DocLinkPath",
+      "__unholyos_sysv.DocLinkSymbol","__unholyos_sysv.DocLinkHelp"};
   constexpr size_t count=sizeof(names)/sizeof(*names);
   uintptr_t entries[count];
   for (size_t i=0;i<count;i++) {
@@ -37,6 +38,9 @@ bool DocImportsBind(CHashTable *table)
     entries[i]=entry->val;
   }
   doc_imports={entries[0],entries[1],entries[2],entries[3],
-               reinterpret_cast<decltype(doc_imports.DocPrintPartialData)>(entries[4])};
+               reinterpret_cast<decltype(doc_imports.DocPrintPartialData)>(entries[4]),
+               reinterpret_cast<decltype(doc_imports.DocLinkPath)>(entries[5]),
+               reinterpret_cast<decltype(doc_imports.DocLinkSymbol)>(entries[6]),
+               reinterpret_cast<decltype(doc_imports.DocLinkHelp)>(entries[7])};
   return true;
 }

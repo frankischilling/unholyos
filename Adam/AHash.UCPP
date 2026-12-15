@@ -1,5 +1,6 @@
 #include "AHash.UHPP"
 #include "DolDoc/DolDoc.UHPP"
+#include "../Kernel/KExts.UHPP"
 
 extern "C" int64_t HashTypeNumCpp(const CHash *entry);
 extern "C" uint64_t HashValCpp(const CHash *entry);
@@ -290,7 +291,8 @@ extern "C" void WhoCpp(const char *fu_flags, CHashTable *h, const char *idx,
       progress.val = progress.max = 0;
   }
   if (doc) {
-    if (doc->head.next == &doc->head && (!idx || !DocLinkHelp(*doc,idx)))
+    if (doc->head.next==&doc->head &&
+        (!idx || !doc_imports.DocLinkHelp || !doc_imports.DocLinkHelp(doc,idx)))
       DocPrintCpp(doc, "No Match", 0, nullptr);
     else
       DocRecalc(*doc);

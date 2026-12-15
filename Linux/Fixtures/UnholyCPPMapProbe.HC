@@ -18,12 +18,14 @@ Bool NativeMapInterior(CHashExport *sym)
     return FALSE;
   U32 *row=tail+3;
   I64 i;
-  for (i=1;i+1<tail[2];i++,row+=3)
-    if (row[4] && row[6]>row[3]+1) {
-      U8 *point=sym->val+row[3]+1;
-      return SrcLineNum(point,1)==row[4] &&
+  for (i=0;i<tail[2];i++,row+=3) {
+    I64 end=i+1<tail[2] ? row[3] : tail[-1]-sym->val;
+    if (row[1] && end>row[0]+1) {
+      U8 *point=sym->val+row[0]+1;
+      return SrcLineNum(point,1)==row[1] &&
           NativeMapFile(point,"/Compiler/CMain.UCPP");
     }
+  }
   return FALSE;
 }
 
