@@ -15,6 +15,7 @@
 #include "TestSpriteGames.hpp"
 #include "TestBoardGames.hpp"
 #include "TestOriginalApps.hpp"
+#include "TestNeoFetch.hpp"
 #include "TestDungeonGames.hpp"
 #include "TestSupplementalGames.hpp"
 #include "TestGameLifecycle.hpp"
@@ -953,6 +954,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (!reference)
       vm.ResetDeadline(distro_boot ? 90s : 30s);
+    if (mode=="--neofetch" || mode=="--neofetch-reference") {
+      VerifyNeoFetch(test);
+      vm.Quit();
+      return 0;
+    }
     if (mode.starts_with("--to-the-front")) {
       VerifyToTheFront(test);
       vm.Quit();

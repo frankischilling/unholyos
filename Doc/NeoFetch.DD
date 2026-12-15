@@ -1,0 +1,17 @@
+$WW,1$$FG,5$$TX+CX,"NeoFetch"$$FG$
+
+NeoFetch prints a color system summary in the HolyC terminal.
+
+On the UnholyOS distribution, run:
+
+$FG,2$ExeFile("::/Apps/NeoFetch/NeoFetch.HC");$FG$
+
+On TempleOS, copy the same HolyC file to a writable drive and run it with
+ExeFile. Once loaded, call NeoFetch; again to refresh the report.
+
+The heap row reports pages in use and total capacity in the kernel's code
+and data block pools. A shared pool is counted once. The terminal row
+reports columns and rows. CPU and uptime are sampled when the report runs.
+
+The display is inspired by Neofetch by Dylan Araps.
+https://github.com/dylanaraps/neofetch
