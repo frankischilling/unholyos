@@ -15,7 +15,7 @@ static unsigned Weight(std::string_view target)
   // rounded to five seconds. Sum all invocations belonging to a Make target.
   // The hymn previews and theme use local QEMU timings.
   // Adam failures and FixedPoint use the four Dec 15 runs in docs/Boot.md.
-  // Dec 15 local GCC runs with paired key events cover the assembler label
+  // Dec 15 local GCC runs with faster setup cover the assembler label
   // tests, AOT imports and module order, and the supplemental runtime.
   constexpr std::pair<std::string_view,unsigned> weights[]{
       {"test-account-home", 5},
@@ -30,16 +30,16 @@ static unsigned Weight(std::string_view target)
       {"test-aot-import-calls", 30},
       {"test-aot-import-data", 25},
       {"test-aot-import-power", 30},
-      {"test-aot-module-order", 30},
-      {"test-aot-typed-asm-import", 35},
+      {"test-aot-module-order", 40},
+      {"test-aot-typed-asm-import", 40},
       {"test-array-cast", 10},
       {"test-asm-calls", 5},
       {"test-asm-directives", 5},
       {"test-asm-float", 5},
       {"test-asm-grammar", 5},
-      {"test-asm-label-chains", 45},
-      {"test-asm-label-layout", 25},
-      {"test-asm-label-products", 45},
+      {"test-asm-label-chains", 60},
+      {"test-asm-label-layout", 30},
+      {"test-asm-label-products", 55},
       {"test-asm-label-sums", 35},
       {"test-assembler-demos", 25},
       {"test-ata-partitions", 10},
@@ -308,7 +308,7 @@ static unsigned Weight(std::string_view target)
       {"test-supplemental-key-help", 15},
       {"test-supplemental-point-records", 15},
       {"test-supplemental-processor-defines", 30},
-      {"test-supplemental-runtime", 50},
+      {"test-supplemental-runtime", 45},
       {"test-supplemental-theme", 55},
       {"test-system-defines", 5},
       {"test-task-cleanup-1", 20},

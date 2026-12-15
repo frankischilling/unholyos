@@ -459,20 +459,6 @@ static void TypeGuestText(CMonitor &vm, std::string_view text, bool quick)
   });
 }
 
-static void TapSetupKey(CMonitor &vm, std::string_view key)
-{
-  // Send both edges together so a delayed release cannot overlap the next
-  // character. Leave time for the guest to drain its keyboard FIFO.
-  const bool shift=key.starts_with("shift-");
-  if (shift)
-    key.remove_prefix(6);
-  auto events=KeyboardEvent(key,true)+","+KeyboardEvent(key,false);
-  if (shift)
-    events=KeyboardEvent("shift",true)+","+events+","+KeyboardEvent("shift",false);
-  KeyboardEvents(vm,events);
-  std::this_thread::sleep_for(5ms);
-}
-
 // Uses the same QMP input and physical-memory readers as the boot tests.
 struct CCharacterGraphicsTest
 {
@@ -588,9 +574,10 @@ struct CCharacterGraphicsTest
   }
 
   void enter_setup(std::string_view line) {
+    // Keep setup and ordinary input on the same QEMU sendkey queue.
     // Desktop tests interleave setup with held keys and multi-key shortcuts.
     if (!reference && quick_commands && desktop == CDesktopTest::None)
-      GuestTextKeys(line, [&](std::string_view key) { TapSetupKey(vm, key); });
+      GuestTextKeys(line, [&](const std::string &key) { TapGuestKey(vm, key, 2ms, 7ms); });
     else
       type(line, true);
     wait_text(line);
