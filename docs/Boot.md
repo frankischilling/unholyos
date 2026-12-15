@@ -136,10 +136,11 @@ The original Bling program discards a frame if its first 20 rows take
 more than 100 ms. The profiler checks for an idle interrupt during a
 60 ms sleep.
 
-For setup lines that the test checks on screen, `enter_setup` holds each
-key for 2 ms and waits 7 ms between characters. It checks the full line
-before pressing Enter. Setup and ordinary commands share QEMU's `sendkey`
-queue so one command cannot overtake another when the guest is busy.
+For UnholyOS terminal commands, `cmd` and `enter_setup` hold each
+key for 2 ms and wait 7 ms between characters. Both use QEMU's
+`sendkey` queue so one command cannot overtake another when the guest
+is busy. `enter_setup` checks the full line before pressing Enter.
+Both keep the 35 ms Enter hold and 65 ms pause after submitting a line.
 The stock DVD, slow input modes and desktop tests keep their previous
 keyboard timing. Desktop tests can mix commands with held keys and shortcuts.
 For RAM disk setup, the command echo only confirms that the line arrived.
@@ -198,24 +199,43 @@ each target to one shard. The weights use rounded mean timings from the
 December 11, 2026 GCC and Clang main runs (48867238070 and 48867238039).
 They include all TestBoot invocations for each target. Local GCC timings
 from December 15 replace those estimates for the assembler label tests,
-AOT imports, module order and supplemental runtime. Runs 49506604638,
-49506604877, 49511311309 and 49511311296 also supplied timings for
-`test-distro-boot` (both DVD and hard disk), `test-dvd-supplementary`,
-`test-source-map`, `test-doc-highlight` and `test-native-raw-compiler`.
-Runs 49513758686 and 49513758825 supplied the latest source map, Bling
+AOT imports, module order and the four terminal tests below. The float
+branch test took 22.69 and 26.14 seconds with Clang after adding the
+indirect update cases to the same guest session. Runs 49506604638,
+49506604877, 49511311309 and 49511311296 supplied timings for
+`test-dvd-supplementary` and `test-doc-highlight`.
+Runs 49513758686 and 49513758825 supplied the Bling
 and CPURep timings. Bling and CPURep occupy their runner alone, so the
 planner counts four times their measured duration before rounding.
 The sprite and terminal file menu weights use local mouse test timings.
 The file menu took 57.28 seconds, down from 61.74 seconds.
-The Adam failure
-cases and FixedPoint lecture used to share a shard. Their updated weights
-come from runs 49494377980, 49494377944, 49496756551 and 49496756566
+The Adam failure cases and FixedPoint lecture used to share a shard.
+Their weights come from runs 49494377980, 49494377944, 49496756551 and 49496756566
 on December 15. The planner starts them on separate shards. Unmeasured targets
 default to 20 seconds. The serial 512 MiB startup and guest-built DVD
 checks start ahead of shorter cases. RAM boot, PoleZeros, function-record,
 assembler, and multicore checks can run in parallel. Compiler failure tests
 run in separate groups for module loading, opcodes, Adam startup, and desktop
 fallbacks. Each workflow reports its shard results directly.
+
+The December 15 terminal comparison used GCC, QEMU 8.2.2 and four host
+CPUs. The table gives seconds per Make target with the driver from
+`c4068bc6` and two runs with shorter command intervals. The four targets
+ran together. The distribution boot target runs DVD and disk in sequence.
+The distribution and source map ISOs and the four guest-built files
+for the compiler, linker, kernel and packer matched byte for byte.
+
+| Test | Previous | Run 1 | Run 2 |
+| --- | ---: | ---: | ---: |
+| Distribution boot | 92.29 | 72.33 | 75.12 |
+| Source map | 48.46 | 37.59 | 38.62 |
+| Raw compiler | 44.89 | 39.76 | 44.40 |
+| Supplemental runtime | 45.92 | 40.16 | 42.07 |
+
+```sh
+make -rR -j4 --output-sync=target CI_SHARD=1 test-native-raw-compiler \
+  test-source-map test-distro-boot test-supplemental-runtime
+```
 
 The stock DVD runners use a private Unix socket for each QEMU GDB
 connection. Reference tests can run together when their capture

@@ -1059,7 +1059,7 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
       return Emit(out,code,node.left,depth+1,stack_slots);
     if (ICDirectIncDec(code,node))
       return EmitDirectIncDec(out,code,node,depth+1,stack_slots,true);
-    if (ICFIncDec(out, code, node, true))
+    if (ICFIncDec(out,code,node,true,depth,stack_slots))
       return !out.failed;
     const auto &target = code[node.left];
     const bool postfix = op == IC_PP_ || op == IC_MM_;
@@ -1799,7 +1799,7 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
             return false;
           break;
         }
-        if (ICFIncDec(out,code,expression,false) ||
+        if (ICFIncDec(out,code,expression,false,1,stack_slots) ||
             ICFOpStore(out,code,expression) ||
             EmitLocalRegAssign(out,code,expression,false) ||
             EmitMemImmediateAssign(out,code,expression,false) ||

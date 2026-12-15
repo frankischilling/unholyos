@@ -46,6 +46,35 @@ bool ICFCmpAndBranch(CCodeOut &out, const CIntermediateCode *code,
   return true;
 }
 
+// OptPass4.HC folds LEA into a by-value operand. A bare pointer still
+// needs an indirect load and store through the same register.
+static bool ICFDisplaced(const CIntermediateCode *code,const COptAddress &mem)
+{
+  return mem.valid && (mem.disp || (mem.index!=NO_IC &&
+      (code[mem.index].code!=IC_IMM_I64 || code[mem.index].data)));
+}
+
+static const CIntermediateCode *ICFPointer(const CIntermediateCode *code,
+                                           const CIntermediateCode &target)
+{
+  const auto &mem=target.address;
+  const auto base=mem.valid?mem.base:target.left;
+  if (target.local_reg || base==NO_IC || ICFDisplaced(code,mem))
+    return nullptr;
+  const auto &addr=code[base];
+  if (addr.code==IC_DEREF && (addr.local_reg || FrameAddress(addr.address)))
+    return &addr;
+  return nullptr;
+}
+
+static void ICFLoadPointer(CCodeOut &out,const CIntermediateCode &addr,uint8_t reg)
+{
+  if (const auto src=addr.local_reg)
+    out.Bytes(0x48|(src>=8),0x8B,0xC0|(reg<<3)|(src&7));
+  else
+    out.Memory(CMemOp::Load,RT_I64,5,16,0,addr.address.disp,reg);
+}
+
 static void ICFUpdate(CCodeOut &out,CICode op,const CFloatOperand &dst,
                       const CIntermediateCode *pointer,const CFloatOperand *rhs,bool used)
 {
@@ -56,10 +85,7 @@ static void ICFUpdate(CCodeOut &out,CICode op,const CFloatOperand &dst,
   if (dst.reg)
     out.PushReg(dst.reg);
   else if (pointer) {
-    if (pointer->local_reg)
-      out.LocalMove(1,pointer->local_reg);
-    else
-      out.Memory(CMemOp::Load,RT_I64,5,16,0,pointer->address.disp,1);
+    ICFLoadPointer(out,*pointer,1);
     out.Memory(CMemOp::Push,RT_F64,1,16,0,0);
   }
 
@@ -107,25 +133,17 @@ bool ICFOpEqu(CCodeOut &out,const CIntermediateCode *code,
   const auto &mem=target.address;
   const auto reg=target.local_reg;
   const bool frame=FrameAddress(mem);
-  const bool indexed=mem.index!=NO_IC &&
-      (code[mem.index].code!=IC_IMM_I64 || code[mem.index].data);
-  const bool displaced=mem.valid && (mem.disp || indexed);
-  const auto base=mem.valid?mem.base:target.left;
-  const auto *addr=base==NO_IC?nullptr:&code[base];
-  // OptIC4 folds a displacement or index into a by-value update. A bare
-  // pointer is fetched after the RHS and leaves RAX alone even when used.
-  const bool late_ptr=!reg && !frame && !displaced && addr && addr->code==IC_DEREF &&
-      (addr->local_reg || FrameAddress(addr->address));
+  // A bare pointer is fetched after the RHS and leaves RAX alone even when used.
+  const auto *pointer=ICFPointer(code,target);
   CFloatOperand dst,rhs;
   if (node.type==RT_F64 &&
-      (late_ptr || (ICFStoreOperand(out,code,target,dst) && !dst.imm))) {
-    const auto *pointer=late_ptr?addr:nullptr;
+      (pointer || (ICFStoreOperand(out,code,target,dst) && !dst.imm))) {
     if (ICFStoreOperand(out,code,code[ICF64Value(code,node.right)],rhs)) {
       ICFUpdate(out,op,dst,pointer,&rhs,used);
       return !out.failed;
     }
     unsigned budget=32;
-    if (reg || frame || dst.mem.symbol || late_ptr || FltMemoryChain(code,node.right,budget)) {
+    if (reg || frame || pointer || dst.mem.symbol || FltMemoryChain(code,node.right,budget)) {
       if (!EmitFloat(out,code,node.right,depth+1,slots))
         return false;
       ICFUpdate(out,op,dst,pointer,nullptr,used);
@@ -134,7 +152,7 @@ bool ICFOpEqu(CCodeOut &out,const CIntermediateCode *code,
   }
 
   // Save a computed address before an expression that may change its base.
-  const bool saved_addr=!reg && !frame && !late_ptr;
+  const bool saved_addr=!reg && !frame && !pointer;
   if (saved_addr) {
     if (!EmitAddress(out,code,target,CMemOp::Lea,depth+1,slots))
       return false;
@@ -149,12 +167,8 @@ bool ICFOpEqu(CCodeOut &out,const CIntermediateCode *code,
   const int32_t disp=frame?mem.disp:0;
   if (saved_addr)
     out.PopReg(2);
-  else if (late_ptr) {
-    if (addr->local_reg)
-      out.LocalMove(2,addr->local_reg);
-    else
-      out.Memory(CMemOp::Load,RT_I64,5,16,0,addr->address.disp,2);
-  }
+  else if (pointer)
+    ICFLoadPointer(out,*pointer,2);
   if (reg)
     out.PushReg(reg);
   out.Memory(CMemOp::FltArith,RT_F64,dest,16,0,disp,FltArithGroup(op,true));
@@ -166,24 +180,41 @@ bool ICFOpEqu(CCodeOut &out,const CIntermediateCode *code,
     EmitAssignResult(out,node,target,frame);
   } else {
     out.Memory(CMemOp::FltStore,RT_F64,dest,16,0,disp);
-    if (used && (frame || displaced || (addr && (addr->code==IC_RBP ||
+    const auto base=mem.valid?mem.base:target.left;
+    const auto *addr=base==NO_IC?nullptr:&code[base];
+    if (used && (frame || ICFDisplaced(code,mem) || (addr && (addr->code==IC_RBP ||
         addr->code==IC_DATA_ADDR || addr->code==IC_GLBL_ADDR || addr->code==IC_IMM_I64))))
       out.Memory(CMemOp::Load,RT_F64,dest,16,0,disp);
   }
   return !out.failed;
 }
 
-bool ICFIncDec(CCodeOut &out, const CIntermediateCode *code,
-               const CIntermediateCode &node, bool used)
+bool ICFIncDec(CCodeOut &out,const CIntermediateCode *code,
+               const CIntermediateCode &node,bool used,unsigned depth,unsigned slots)
 {
   if (node.code < IC__PP || node.code > IC_MM_ || node.locked || !node.data ||
       node.type != RT_F64)
     return false;
   const auto &target = code[node.left];
-  CBranchMemory mem;
-  if (target.type!=RT_F64 || (!target.local_reg && !ICBranchMemory(out,code,target,mem)))
+  if (target.type!=RT_F64)
     return false;
   CCodeOut::CSourceLine line(out, node.line_num);
+  CBranchMemory mem;
+  if (!target.local_reg) {
+    if (const auto *pointer=ICFPointer(code,target)) {
+      ICFLoadPointer(out,*pointer,1);
+      mem={{1,16,0,0},nullptr};
+    } else if (!ICBranchMemory(out,code,target,mem)) {
+      // Evaluate calls and pointer updates once, before using RDX for
+      // the old value in ICFPostIncDec.
+      if (!EmitAddress(out,code,target,CMemOp::Lea,depth+1,slots)) {
+        out.failed=true;
+        return true;
+      }
+      out.Bytes(0x48,0x8B,0xC8); // MOV RCX,RAX
+      mem={{1,16,0,0},nullptr};
+    }
+  }
   const bool save_old = used && (node.code == IC_PP_ || node.code == IC_MM_);
   const bool inc = node.code == IC_PP_ || node.code == IC__PP;
   if (target.local_reg)
