@@ -43,7 +43,7 @@ DISTRO_ARGS += $(DOC_LINK_ARGS)
 include Linux/MakeSupplemental.mk
 DISTRO_MEDIA += $(SUPPLEMENTAL_FILES) Linux/MakeSupplemental.mk Linux/SupplementalFiles.mk Linux/MakeDemoAssets.mk
 DISTRO_ARGS += $(SUPPLEMENTAL_ARGS)
-HOME_SNIPPETS := $(addprefix Home/Snippets/,CdAlias.HC DelAlias.HC EdAlias.HC Stretch.HC)
+HOME_SNIPPETS := $(addprefix Home/Snippets/,CdAlias.HC DelAlias.HC EdAlias.HC Stretch.HC Mac.HC PhotoBooth.HC)
 IMAC_FILES := Home/WebCam.HC Home/WebCamMeter.HC Home/WebCamSnap.HC Home/MacDrives.HC \
               Doc/iMac.DD Doc/WebCam.DD Doc/MacInput.DD Doc/MacAudio.DD Doc/MacStorage.DD Doc/MacDVD.DD
 DISTRO_MEDIA += $(HOME_SNIPPETS) $(IMAC_FILES)

@@ -420,6 +420,8 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"ATAProbe", I64, FF_RET1, {{"base0", I64}, {"base1", I64}, {"unit", I64}}},
       {"EFIStretch", I64, FF_RET1, {{"value", I64, true, ~uint64_t{0}}}},
       {"EFIDim", I64, FF_RET1, {{"value", I64, true, ~uint64_t{0}}}},
+      {"MacInfo", I64, FF_RET1, {{"item", I64}, {"drv_let", U8, true}}},
+      {"WebCamPreview", I64, FF_RET1, {{"value", I64, true, ~uint64_t{0}}}},
       {"WebCamStart", Bool, FF_RET1, {{"preview", Bool, true}}},
       {"WebCamRead", I64, FF_RET1,
        {{"dst", U8Ptr}, {"capacity", I64}, {"after", I64, true}}},

@@ -9,6 +9,21 @@ $LK,"DVD drives and disc files",A="FI:::/Doc/MacDVD.DD"$
 $LK,"Speakers, headphones and microphone",A="FI:::/Doc/MacAudio.DD"$
 $LK,"Display, keyboard, mouse and wheel",A="FI:::/Doc/MacInput.DD"$
 
+$FG,5$Query a driver$FG$
+$FG,2$I64 MacInfo(I64 item,U8 drv_let=0);$FG$
+Use single quotes and the exact capitalization below. A query never opens the camera or microphone. Unknown names and non-EFI boots return -1. Values describe the instant you call. Check again after a device change.
+
+$FG,2$MacInfo('RAM')>>20;$FG$ gives usable MiB at boot.
+$FG,2$MacInfo('Width'); MacInfo('Height');$FG$ give panel pixels.
+$FG,2$MacInfo('Keys'); MacInfo('Mouse');$FG$ report attached USB input.
+$FG,2$MacInfo('Drive','D');$FG$ identifies a mounted device.
+$FG,2$MacInfo('Codec'); MacInfo('Phones');$FG$ report sound hardware.
+$FG,2$MacInfo('Camera');$FG$ reports the iSight session. Only its owner can read $FG,2$MacInfo('Frames');$FG$ and $FG,2$MacInfo('Errors');$FG$.
+
+$FG,5$Reusable HolyC$FG$
+$FG,2$#include "~/Snippets/Mac.HC"$FG$
+This $LK,"library",A="FI:::/Home/Snippets/Mac.HC"$ defines MacDrive, MacUSBWritable, WebCamWait, WebCamRGB, WebCamLuma and WebCamSave. It does no I/O on your devices when loaded. The kernel calls in these guides work without the library. The $LK,"Photo Booth example",A="FI:::/Home/Snippets/PhotoBooth.HC"$ shows how to write a camera program.
+
 $FG,5$CPU and RAM$FG$
 $FG,2$mp_cnt;$FG$ gives the processor count. $FG,2$CPURep(TRUE);$FG$ reports CPU details. See $LK,"MultiCore",A="FI:::/Doc/MultiCore.DD"$ for jobs on other cores. Run window and camera code from a normal Core0 terminal.
 

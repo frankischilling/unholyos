@@ -6,6 +6,7 @@
 
 extern "C" uint64_t ScanKeyCpp(int64_t *,int64_t *,uint8_t);
 #include "../BlkDev/DskAddDev.UHPP"
+#include "../BlkDev/DskAHCI.UHPP"
 #include "../BootEFI.UHPP"
 
 extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);
@@ -992,7 +993,7 @@ void ISightService()
 const uint8_t *ISightDisplay(const CTask *task)
 {
   return sys_efi.frame && __atomic_load_n(&camera_state,__ATOMIC_ACQUIRE)==2 &&
-         cam_preview && task==__atomic_load_n(&cam_owner,__ATOMIC_ACQUIRE) &&
+         __atomic_load_n(&cam_preview,__ATOMIC_RELAXED) && task==__atomic_load_n(&cam_owner,__ATOMIC_ACQUIRE) &&
          cam_frames?cam->bgr:nullptr;
 }
 
@@ -1035,7 +1036,7 @@ extern "C" int64_t WebCamStartCpp(uint8_t preview)
     return 0;
   }
   __atomic_store_n(&cam_lease,GetTSC()+Ticks(2000),__ATOMIC_RELEASE);
-  cam_preview=preview;
+  __atomic_store_n(&cam_preview,preview,__ATOMIC_RELAXED);
   __atomic_store_n(&cam_owner,CurrentTask(),__ATOMIC_RELEASE);
   __atomic_store_n(&camera_state,2,__ATOMIC_RELEASE);
   return 1;
@@ -1045,6 +1046,16 @@ static bool CameraOwned()
 {
   return sys_efi.frame && __atomic_load_n(&camera_state,__ATOMIC_ACQUIRE)==2 &&
          __atomic_load_n(&cam_owner,__ATOMIC_ACQUIRE)==CurrentTask();
+}
+
+extern "C" int64_t WebCamPreviewCpp(int64_t value)
+{
+  if (!CameraOwned() || value< -1 || value>1)
+    return -1;
+  if (value>=0)
+    __atomic_store_n(&cam_preview,value!=0,__ATOMIC_RELAXED);
+  __atomic_store_n(&cam_lease,GetTSC()+Ticks(2000),__ATOMIC_RELEASE);
+  return __atomic_load_n(&cam_preview,__ATOMIC_RELAXED);
 }
 
 extern "C" int64_t WebCamReadCpp(uint8_t *dst,int64_t capacity,int64_t after)
@@ -1445,6 +1456,50 @@ int64_t MountUSB()
   }
   __atomic_clear(&mounting,__ATOMIC_RELEASE);
   return count;
+}
+
+// HolyC packs a single-quoted name into the low bytes of an I64.
+static consteval uint64_t MacKey(const char *s)
+{
+  uint64_t key=0;
+  for (unsigned i=0;s[i];i++)
+    key|=uint64_t(s[i])<<(8*i);
+  return key;
+}
+
+extern "C" int64_t MacInfoCpp(uint64_t item,uint8_t letter)
+{
+  if (!sys_efi.dvd)
+    return -1;
+  switch (item) {
+    case MacKey("RAM"): return BIOSTotalMem();
+    case MacKey("Width"): return sys_efi.width;
+    case MacKey("Height"): return sys_efi.height;
+    case MacKey("Keys"): return keyboard!=nullptr;
+    case MacKey("Mouse"): return mouse!=nullptr;
+    case MacKey("Codec"): return hd_status.vendor;
+    case MacKey("Phones"):
+      return hd_status.subsystem==0x106B3C00 && hd_status.stage>=6 &&
+             hd_status.stage<=8?int(hd_status.phones):-1;
+    case MacKey("Camera"): return __atomic_load_n(&camera_state,__ATOMIC_ACQUIRE);
+    case MacKey("Frames"): return CameraOwned()?int64_t(cam_frames):-1;
+    case MacKey("Errors"): return CameraOwned()?int64_t(cam_errors):-1;
+    case MacKey("Drive"): {
+      if (letter<'A' || letter>'Z')
+        return -1;
+      auto *bd=Let2BlkDevCpp(letter,false);
+      if (!bd)
+        return 0;
+      if (bd->type==BDT_ATAPI)
+        return bd->base0?MacKey("DVD"):MacKey("Image");
+      if (bd->type==BDT_ATA && bd->base0==USB_DISK_PORT)
+        return StorageReady(*bd)?MacKey("USB"):0;
+      if (bd->type==BDT_ATA && AHCIMatches(*bd))
+        return MacKey("AHCI");
+      return MacKey("Other");
+    }
+    default: return -1;
+  }
 }
 
 bool USBKeyboard() { return keyboard; }

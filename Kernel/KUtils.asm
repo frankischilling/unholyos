@@ -487,6 +487,8 @@ EXTERN FSizeCpp,FOpenGuestCpp,FCloseCpp,FBlkReadGuestCpp,FBlkWriteGuestCpp
 EXTERN FileAttrCpp,CopySingleCpp
 EXTERN DelGuestCpp,CopyCpp,MoveCpp,CopyTreeCpp,DelTreeCpp,TouchCpp,DirMkGuestCpp,ScanFlagsCpp
 EXTERN DskChkCpp,DskPrtCpp,DrvViewCpp,DskViewCpp,DrvUnusedCpp
+EXTERN MacInfoCpp,WebCamPreviewCpp
+GLOBAL MacInfoHC,WebCamPreviewHC
 EXTERN EFIStretchCpp,EFIDimCpp
 GLOBAL EFIStretchHC,EFIDimHC
 EXTERN WebCamStartCpp,WebCamReadCpp,WebCamStopCpp
@@ -1109,6 +1111,8 @@ HOLYC_CPP ATAPIStartStopHC,ATAPIStartStopCpp,3
 HOLYC_CPP ATAProbeHC,ATAProbeCpp,3
 HOLYC_CPP MountIDEAutoHC,MountIDEAutoCpp,0
 HOLYC_CPP ISightPreviewHC,ISightPreviewCpp,0
+HOLYC_CPP MacInfoHC,MacInfoCpp,2
+HOLYC_CPP WebCamPreviewHC,WebCamPreviewCpp,1
 HOLYC_CPP WebCamStartHC,WebCamStartCpp,1
 HOLYC_CPP WebCamReadHC,WebCamReadCpp,3
 HOLYC_CPP WebCamStopHC,WebCamStopCpp,0
