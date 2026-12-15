@@ -1,6 +1,7 @@
 #include "CompilerB.UHPP"
 
-extern "C" const uint32_t CMP_TEMPLATES[], CMP_TEMPLATES_DONT_PUSH_POP[];
+extern "C" const uint32_t CMP_TEMPLATES[], CMP_TEMPLATES_DONT_POP[],
+                          CMP_TEMPLATES_DONT_PUSH_POP[];
 
 bool ICFCmpAndBranch(CCodeOut &out, const CIntermediateCode *code,
                      CIntermediateCode &branch, const CIntermediateCode &cmp)
@@ -190,7 +191,7 @@ bool ICFOpEqu(CCodeOut &out,const CIntermediateCode *code,
 }
 
 bool ICFIncDec(CCodeOut &out,const CIntermediateCode *code,
-               const CIntermediateCode &node,bool used,unsigned depth,unsigned slots)
+               const CIntermediateCode &node,CFloatResult result,unsigned depth,unsigned slots)
 {
   if (node.code < IC__PP || node.code > IC_MM_ || node.locked || !node.data ||
       node.type != RT_F64)
@@ -215,7 +216,7 @@ bool ICFIncDec(CCodeOut &out,const CIntermediateCode *code,
       mem={{1,16,0,0},nullptr};
     }
   }
-  const bool save_old = used && (node.code == IC_PP_ || node.code == IC_MM_);
+  const bool save_old=result!=CFloatResult::Discard && (node.code==IC_PP_ || node.code==IC_MM_);
   const bool inc = node.code == IC_PP_ || node.code == IC__PP;
   if (target.local_reg)
     out.LocalLoad(target.local_reg);
@@ -223,7 +224,8 @@ bool ICFIncDec(CCodeOut &out,const CIntermediateCode *code,
     ICBranchMemOp(out, CMemOp::Load, RT_F64, mem);
   if (save_old)
     out.Bytes(0x48, 0x8B, 0xD0); // MOV RDX,RAX
-  ICCopyTemplate(out, inc ? CMP_TEMPLATE_INC : CMP_TEMPLATE_DEC);
+  ICCopyTemplate(out,inc?CMP_TEMPLATE_INC:CMP_TEMPLATE_DEC,
+                 result==CFloatResult::Linked?CFloatTemplate::DontPop:CFloatTemplate::Normal);
   if (target.local_reg)
     out.LocalStore(target.local_reg);
   else
@@ -233,14 +235,15 @@ bool ICFIncDec(CCodeOut &out,const CIntermediateCode *code,
   return true;
 }
 
-bool ICCopyTemplate(CCodeOut &out, CmpTemplate id, bool dont_push_pop)
+bool ICCopyTemplate(CCodeOut &out,CmpTemplate id,CFloatTemplate mode)
 {
   if (id >= CMP_TEMPLATE_COUNT) {
     out.failed = true;
     return false;
   }
   const auto *table =
-      dont_push_pop ? CMP_TEMPLATES_DONT_PUSH_POP : CMP_TEMPLATES;
+      mode==CFloatTemplate::DontPushPop ? CMP_TEMPLATES_DONT_PUSH_POP :
+      mode==CFloatTemplate::DontPop ? CMP_TEMPLATES_DONT_POP : CMP_TEMPLATES;
   uint32_t start = table[id], end = table[id + 1];
   if (start < sizeof(uint32_t) * (CMP_TEMPLATE_COUNT + 1) || end <= start ||
       end > table[CMP_TEMPLATE_COUNT] || end - start > 128) {
@@ -267,7 +270,7 @@ bool ICFTemplateFun(CCodeOut &out, CICode op, CRawType type, bool dont_push_pop)
     default: return false;
   }
   if (dont_push_pop)
-    return ICCopyTemplate(out, id, true);
+    return ICCopyTemplate(out,id,CFloatTemplate::DontPushPop);
   // Keep the earlier direct FILD path for existing integer trig operands.
   // New intrinsic operands enter as binary64 values.
   if (type!=RT_F64 && (op==IC_SQRT || op==IC_SIN || op==IC_COS)) {

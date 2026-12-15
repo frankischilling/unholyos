@@ -163,6 +163,26 @@ CMP_TEMPLATES:
   POP RAX
 .end:
 
+; An adjacent x87 consumer reads the extended result. The lvalue still
+; receives a rounded binary64 through RAX. Only INC and DEC use this table.
+GLOBAL CMP_TEMPLATES_DONT_POP
+CMP_TEMPLATES_DONT_POP:
+  DD .inc-CMP_TEMPLATES_DONT_POP,.dec-CMP_TEMPLATES_DONT_POP
+  TIMES 18 DD .end-CMP_TEMPLATES_DONT_POP
+.inc:
+  PUSH RAX
+  FLD1
+  FADD QWORD [RSP]
+  FST QWORD [RSP]
+  POP RAX
+.dec:
+  PUSH RAX
+  FLD1
+  FSUBR QWORD [RSP]
+  FST QWORD [RSP]
+  POP RAX
+.end:
+
 ; Compiler/Templates.HC keeps the operand and the result in ST0 when
 ; adjacent floating-point operations share the x87 stack.
 GLOBAL CMP_TEMPLATES_DONT_PUSH_POP

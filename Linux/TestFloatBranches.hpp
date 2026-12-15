@@ -32,7 +32,10 @@ static void VerifyFloatBranches(CCharacterGraphicsTest &test)
             {"FBLiteral", 39, 0xA470E50454A6312A},
             {"FSFrame", 28, 0x700870DD4DF04BC9},
             {"FSReg", 33, 0x317D2E1607FE9096},
-            {"FSOld", 39, 0x7D60E0DD8C534312}};
+            {"FSOld", 39, 0x7D60E0DD8C534312},
+            {"FSImplicit", 40, 0x86286695AD1A5357},
+            {"FSDecrement", 42, 0x40B6FAECC1FA8FDF},
+            {"FSIncrement", 47, 0x9A631385A72A0800}};
   for (unsigned i = 0; i < std::size(stock); i += 3) {
     const auto marker = "FBCODE" + std::to_string(i) + " ";
     test.cmd("\"" + marker + "%X %X %X\\n\",&" + stock[i].name + ",&" +
@@ -51,14 +54,14 @@ static void VerifyFloatBranches(CCharacterGraphicsTest &test)
     }
   }
   test.enter_setup(R"("FB source %X %X\n",_FloatBranches,_FloatSteps;)");
-  test.wait_text("FB source FFFF FF");
+  test.wait_text("FB source FFFF 1FFFF");
   test.cmd(R"("FB compile %d\n",Cmp("FB.HC",,"FB.BIN");)");
   test.wait_text("FB compile 0");
   test.enter_setup(R"(Load("FB.BIN",LDF_SILENT);)");
   test.enter_setup("_extern _FloatBranches I64 FBLoaded();");
   test.enter_setup("_extern _FloatSteps I64 FSLoaded();");
   test.enter_setup(R"("FB module %X %X\n",FBLoaded,FSLoaded;)");
-  test.wait_text("FB module FFFF FF");
+  test.wait_text("FB module FFFF 1FFFF");
   std::cout << "Float branches matched in source and module code\n";
   test.enter_setup("Free(cgprobe);DocClear(,1);");
   test.upload(fs::absolute("Linux/Fixtures/FloatChainProbe.HC"), false, false,
