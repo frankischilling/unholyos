@@ -25,7 +25,7 @@ void GrExtents(CDC *dc, int64_t left, int64_t top, int64_t right,
     dc->max_y = bottom;
 }
 
-static void GrWritePixel(CDC &dc, uint8_t &dst, CColorROPU16 color)
+static void GrWritePixel(CDC &dc,uint8_t &dst,CColorROPU16 color,uint8_t bkcolor)
 {
   switch (color.rop) {
   case ROPB_EQU:
@@ -33,7 +33,7 @@ static void GrWritePixel(CDC &dc, uint8_t &dst, CColorROPU16 color)
     dst = color.color;
     break;
   case ROPB_COLLISION:
-    if (dst != TRANSPARENT && dst != dc.bkcolor.c0.color)
+    if (dst!=TRANSPARENT && dst!=bkcolor)
       dc.collision_cnt++;
     break;
   case ROPB_XOR:
@@ -47,6 +47,8 @@ extern "C" uint64_t GrPlot0Cpp(CDC *dc, int64_t x, int64_t y)
   if (!dc)
     dc = gr.dc;
   CColorROPU32 color = dc->color;
+  // GrPlot0 saves bkcolor before a depth store can change it.
+  const auto bkcolor=dc->bkcolor.c0.color;
   if (dc->flags & DCF_LOCATE_NEAREST)
     GrNearest(dc, x, y);
   if (dc->flags & DCF_RECORD_EXTENTS)
@@ -67,7 +69,7 @@ extern "C" uint64_t GrPlot0Cpp(CDC *dc, int64_t x, int64_t y)
           : (color.c1.rop & ROPBF_DITHER) && ((x ^ y) & 1))
     color.c0.color = color.c1.color;
 
-  GrWritePixel(*dc, dc->body[d], color.c0);
+  GrWritePixel(*dc,dc->body[d],color.c0,bkcolor);
   return true;
 }
 
@@ -1119,6 +1121,7 @@ extern "C" void GrProbabilityRay8(uint8_t *pixels, int64_t step,
 
 int64_t GrRayLen(CDC *dc, int64_t *x1, int64_t y, int64_t z, int32_t *db)
 {
+  const auto bkcolor=dc->bkcolor.c0.color;
   int64_t x = *x1, res = 0, x3;
   if (!GrRayStart(dc, x, y, z))
     return 0;
@@ -1173,7 +1176,7 @@ int64_t GrRayLen(CDC *dc, int64_t *x1, int64_t y, int64_t z, int32_t *db)
                          ? RandU16Cpp() < dc->dither_probability_u16
                          : (color.c1.rop & ROPBF_DITHER) && ((px ^ y) & 1);
     GrWritePixel(*dc, dst[px],
-                 {alternate ? color.c1.color : color.c0.color, color.c0.rop});
+                 {alternate ? color.c1.color : color.c0.color, color.c0.rop},bkcolor);
     res++;
     return true;
   };
@@ -1230,6 +1233,7 @@ extern "C" int64_t GrProbabilityDepthSpan(uint8_t *pixels,int32_t *depth,
 static int64_t GrSpan(CDC &dc, int64_t first, int64_t last, int64_t across,
                       int64_t z1, int64_t z2, bool vertical)
 {
+  const auto bkcolor=dc.bkcolor.c0.color;
   const bool screen = dc.flags & DCF_SCRN_BITMAP;
   auto *task = dc.win_task;
   if (screen) {
@@ -1368,7 +1372,7 @@ static int64_t GrSpan(CDC &dc, int64_t first, int64_t last, int64_t across,
     if (char_clear && depth >= 0 && depth <= dc.depth_buf[d]) {
       dc.depth_buf[d] = depth;
       GrWritePixel(dc, dc.body[d],
-                   {alternate ? color.c1.color : color.c0.color, color.c0.rop});
+                   {alternate ? color.c1.color : color.c0.color, color.c0.rop},bkcolor);
       res++;
     }
     // The reference samples after every position, even a rejected pixel.
