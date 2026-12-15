@@ -90,8 +90,11 @@ extern "C" char *DocLinkPathModule(const char *name)
   return entry.full_name;
 }
 
-extern "C" char *DocLinkSymbolModule(const char *name)
+extern "C" char *DocLinkSymbolModule(const char *name,const char *filename)
 {
+  if (filename && FileFindCpp(filename,nullptr,
+                              FUF_JUST_FILES|FUF_Z_OR_NOT_Z|FUF_SCAN_PARENTS))
+    return nullptr;
   auto *index=reinterpret_cast<char *>(
       FileReadCpp("::/Doc/Source/Symbols.TXT.Z",nullptr,nullptr));
   if (!index)
@@ -105,7 +108,7 @@ extern "C" char *DocLinkSymbolModule(const char *name)
     if (size_t(end-row)>size && row[size]=='\t' && !StrNCmpCpp(row,name,size)) {
       *end=0;
       const uint64_t arg=reinterpret_cast<uintptr_t>(row+size+1);
-      link=MStrPrintCpp("FL:::/Doc/Source/%s",1,&arg);
+      link=MStrPrintCpp("FL:::/%s",1,&arg);
       break;
     }
     row=*end ? end+1 : end;

@@ -24,14 +24,58 @@ static void EmitTopic(std::ostream &out,std::string_view name,
 {
   if (name.find_first_of("$\"\\\r\n")!=name.npos)
     throw std::runtime_error("Invalid link index name in "+link.file);
-  out<<"$LK,\""<<name<<"\",A=\"FL:::/Doc/Source/"
+  out<<"$LK,\""<<name<<"\",A=\"FL:::/"
      <<link.file<<','<<link.line<<"\"$\n";
+}
+
+static void LoadAnchors(const fs::path &list,const fs::path &root,
+                        std::map<std::string,CSourceLink> &symbols)
+{
+  std::ifstream index(list);
+  if (!index)
+    throw std::runtime_error("Could not open "+list.string());
+  std::set<std::string> names;
+  std::string row;
+  while (std::getline(index,row)) {
+    if (row.ends_with('\r'))
+      row.pop_back();
+    const auto first=row.find('\t'),second=row.find('\t',first+1);
+    if (!first || first==row.npos || second==row.npos ||
+        second==first+1 || second+1==row.size())
+      throw std::runtime_error("Invalid documented source anchor: "+row);
+    const auto name=row.substr(0,first),file=row.substr(first+1,second-first-1);
+    const auto needle=row.substr(second+1);
+    if (!names.insert(name).second)
+      throw std::runtime_error("Duplicate documented source anchor: "+name);
+    constexpr std::string_view prefix="Doc/Source/";
+    std::ifstream source(file.starts_with(prefix) ? root/file.substr(prefix.size())
+                                                 : fs::path(file),std::ios::binary);
+    if (!source)
+      throw std::runtime_error("Missing source for "+name+" in "+file);
+    unsigned line=0;
+    std::string text;
+    for (unsigned current=1;std::getline(source,text);current++) {
+      const auto nul=text.find('\0');
+      if (nul!=text.npos)
+        text.resize(nul);
+      if (text.find(needle)!=text.npos) {
+        if (line)
+          throw std::runtime_error("Ambiguous source anchor for "+name+" in "+file);
+        line=current;
+      }
+      if (nul!=text.npos)
+        break;
+    }
+    if (!line)
+      throw std::runtime_error("Missing source anchor for "+name+" in "+file);
+    symbols.insert_or_assign(name,CSourceLink{file,line,0});
+  }
 }
 
 int main(int argc,char **argv)
 try {
-  if (argc!=4)
-    throw std::runtime_error("Usage: DocLinkIndex source-directory symbol-index topic-index");
+  if (argc!=5)
+    throw std::runtime_error("Usage: DocLinkIndex source-directory anchors symbol-index topic-index");
   const fs::path root=argv[1];
   const std::regex named(R"(^(?:#define|(?:public[ \t]+)?(?:class|union))[ \t]+([A-Za-z_]\w*))");
   const std::regex routine(R"(^(?:(?:public|extern|inline|interrupt|_extern[ \t]+\w+)[ \t]+)*[A-Za-z_]\w*[ \t*]+([A-Za-z_]\w*)[ \t]*\()");
@@ -45,7 +89,7 @@ try {
       files.insert(file.path());
 
   for (const auto &path:files) {
-    const auto file=path.lexically_relative(root).generic_string();
+    const auto file="Doc/Source/"+path.lexically_relative(root).generic_string();
     std::ifstream in(path,std::ios::binary);
     if (!in)
       throw std::runtime_error("Could not open "+path.string());
@@ -85,7 +129,8 @@ try {
     }
   }
 
-  std::ofstream sym_out(argv[2]),topic_out(argv[3]);
+  LoadAnchors(argv[2],root,symbols);
+  std::ofstream sym_out(argv[3]),topic_out(argv[4]);
   for (const auto &[name,link]:symbols)
     if (!link.ambiguous)
       sym_out<<name<<'\t'<<link.file<<','<<link.line<<'\n';

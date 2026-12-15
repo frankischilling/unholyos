@@ -7840,6 +7840,9 @@ The distribution puts them under `/Doc/Source` and builds the lookup indexes
 with `Linux/Bootstrap/DocLinkIndex.cpp`. DolDoc looks there when a source
 link's original path is absent on the boot drive. Keeping these files under
 the documentation tree keeps original startup files available for reading.
+`Linux/DocLinkAnchors.tsv` supplies exact source targets for documented
+types, globals, intrinsics, and defines that lack live source metadata.
+The index builder checks each anchor against its source file.
 
 `MapFileLoad` in `Adam/AHash.UCPP` loads binary maps under the owning
 task's symbol table and relocates nonzero entries against the loaded

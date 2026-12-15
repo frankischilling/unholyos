@@ -51,5 +51,14 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.wait_text("Data Types/Circular Queue");
   test.snapshot("doldoc-source-topic");
   test.key("shift-esc");
+  test.enter_setup(R"(Ed("MN:ST_LINK_TYPES");)");
+  test.wait_text("DefineLstLoadCpp(\"ST_LINK_TYPES\"");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("MN:progress4_max");)");
+  test.wait_text("I64 progress4_max;");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("MN:ToUpper");)");
+  test.wait_text("IC_TOUPPER I64 ToUpper");
+  test.key("shift-esc");
   std::cout<<"DolDoc opened the native wrapper, UCPP implementation, original HolyC, and archived help topic\n";
 }
