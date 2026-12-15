@@ -1,6 +1,7 @@
 *.UCPP linguist-language=C++
 *.UHPP linguist-language=C++
 Linux/Fixtures/DocLinkSources/** -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof,-space-before-tab
+Linux/Fixtures/DocLinkHistory/** -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof,-space-before-tab
 Linux/Fixtures/UnholyCPPMapProbe.HC text eol=lf
 Linux/Fixtures/UnholyCPPSource.HC text eol=lf
 Doc/*.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof

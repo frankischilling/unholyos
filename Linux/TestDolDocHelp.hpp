@@ -60,5 +60,14 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.enter_setup(R"(Ed("MN:ToUpper");)");
   test.wait_text("IC_TOUPPER I64 ToUpper");
   test.key("shift-esc");
+  test.enter_setup(R"(Ed("FF:::/Doc/ChgLog.DD,Profanity");)");
+  const auto change = test.visible(test.wait([](const auto &cells) {
+    return CCharacterGraphicsTest::visible(cells).find("Added chk for Profanity")!=std::string::npos;
+  }, "Missing the historical changelog link", 900));
+  test.click_cell(change.find("Added chk for Profanity") + sizeof("Added chk for ") - 1,mouse);
+  test.wait_text("public I64 Profanity(");
+  test.snapshot("doldoc-history-link");
+  test.key("shift-esc");
+  test.key("shift-esc");
   std::cout<<"DolDoc opened the native wrapper, UCPP implementation, original HolyC, and archived help topic\n";
 }

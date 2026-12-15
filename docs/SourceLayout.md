@@ -7835,6 +7835,10 @@ use an unambiguous definition or declaration from that source.
 
 The original navigation targets in `Linux/Fixtures/DocLinkSources` are
 unmodified files by Terry A. Davis from the pinned [TempleOS source tree](https://github.com/cia-foundation/TempleOS/tree/c26482bb6ad3f80106d28504ec5db3c6a360732c).
+The changelog link to `Profanity` opens the original
+`Demo/AcctExample/TOS/TOSMisc.HC` from [TempleOS 5.02](https://github.com/cia-foundation/TempleOS/blob/4b32f058d593619fc898a0827f9ce582002905b2/Demo/AcctExample/TOS/TOSMisc.HC).
+The pinned release had removed that function. The historical file is
+packaged for this link and stays out of the live symbol and topic indexes.
 
 The distribution puts them under `/Doc/Source` and builds the lookup indexes
 with `Linux/Bootstrap/DocLinkIndex.cpp`. DolDoc looks there when a source
