@@ -22,11 +22,6 @@ GRAPHICS_DEMOS += Demo/Graphics/SunMoon.HC
 
 DISTRO_AC_WORDS := Adam/AutoComplete/ACWords.DATA.Z
 DISTRO_AC_DEFS := $(BUILD)/Adam/AutoComplete/ACDefs.DATA
-EXPAND_ARCHIVE := $(BUILD)/Linux/Bootstrap/ExpandArchive
-
-$(EXPAND_ARCHIVE): Linux/Bootstrap/ExpandArchive.cpp Linux/BootMedia.hpp Kernel/Compress.UCPP Kernel/Compress.UHPP
-	mkdir -p $(@D)
-	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ -x c++ Linux/Bootstrap/ExpandArchive.cpp Kernel/Compress.UCPP
 
 $(DISTRO_AC_DEFS): Adam/AutoComplete/ACDefs.DATA.Z $(EXPAND_ARCHIVE)
 	mkdir -p $(@D)

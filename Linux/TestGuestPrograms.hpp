@@ -127,6 +127,12 @@ inline void CCharacterGraphicsTest::RunPrograms()
   if (screen_capture) {
     cmd("CBlkDev *scbd=BlkDevNextFreeSlot('B',BDT_RAM);");
     cmd("scbd->max_blk=4095;BlkDevAdd(scbd,,0,1);HomeSet(\"B:/\");");
+    if (!reference)
+      wait([&](const Cells &cells) {
+        const auto screen = visible(cells);
+        const auto setup = screen.find("scbd->max_blk=4095;");
+        return setup != std::string::npos && screen.find(prompt, setup) != std::string::npos;
+      }, "RAM drive setup did not return to the terminal");
     cmd("Let2Drv('B',0)->drv_let;");
     wait_text("=66");
     cmd("CTask *sct=gr.dc->win_task;");

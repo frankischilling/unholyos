@@ -1,7 +1,7 @@
 # The test driver spends most of its time waiting for QEMU.
 BOOT_TEST_CXXFLAGS ?= $(HOSTCXXFLAGS:-O2=-O0)
 BOOT_TEST_OBJECTS := $(BUILD)/Linux/TestBoot.o $(BUILD)/Linux/TestBootFont.o \
-                     $(BUILD)/Linux/TestBootCompress.o
+                     $(HOST_COMPRESS)
 
 $(BOOT_TEST): $(BOOT_TEST_OBJECTS)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $^
@@ -14,8 +14,4 @@ $(BUILD)/Linux/TestBootFont.o: Kernel/FontStd.UCPP Linux/MakeTestBoot.mk
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -MMD -MP -x c++ -c -o $@ $<
 
-$(BUILD)/Linux/TestBootCompress.o: Kernel/Compress.UCPP Linux/MakeTestBoot.mk
-	mkdir -p $(@D)
-	$(HOSTCXX) $(HOSTCXXFLAGS) -MMD -MP -x c++ -c -o $@ $<
-
--include $(BOOT_TEST_OBJECTS:.o=.d)
+-include $(filter-out $(HOST_COMPRESS:.o=.d),$(BOOT_TEST_OBJECTS:.o=.d))

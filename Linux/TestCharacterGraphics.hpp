@@ -574,24 +574,28 @@ struct CCharacterGraphicsTest
   }
 
   void training_input() {
+    auto dismiss = [&](std::string_view prompt_text) {
+      wait_text(prompt_text);
+      key("spc");
+      wait([&](const Cells &cells) {
+        return visible(cells).find(prompt_text) == std::string::npos;
+      }, "Training popup still owns the keyboard");
+    };
     const auto training = visible(wait_text("Training string"));
     Check(training.find("Training output 27") != std::string::npos,
           "InPrint did not format the training message");
     key("x");
-    wait_text("Press the <f> key.");
-    key("spc");
+    dismiss("Press the <f> key.");
     key("f");
     key("g");
     Check(visible(wait_text("Training key")).find("fg") != std::string::npos,
           "InGetStr did not echo the requested characters");
     key("x");
-    wait_text("Press the <F1> key");
-    key("spc");
+    dismiss("Press the <F1> key");
     key("f1");
     wait_text("Training choice");
     key("x");
-    wait_text("Press <a>, <b> or <c>.");
-    key("spc");
+    dismiss("Press <a>, <b> or <c>.");
     key("b");
     wait_text("Training until key");
     key("right");
@@ -740,6 +744,7 @@ struct CCharacterGraphicsTest
   }
 
   void click_cell(size_t index, const std::array<uint64_t, 3> &mouse) {
+    Check(index<81*60 && index%81<80,"Missing or invalid mouse target in text layer");
     click_pixel((index % 81) * 8 + 4, (index / 81) * 8 + 4, mouse);
   }
 
@@ -810,16 +815,17 @@ struct CCharacterGraphicsTest
   }
 
   void upload(const fs::path &source, bool clear = false,
-                    bool execute = true, bool slow = false) {
+                    bool execute = true, bool confirm_input = false) {
     auto expected = FileRead(source);
     Check(!expected.empty() && expected.size() <= 64 * 1024,
           "Reference transfer must contain at most 64 KiB");
     const size_t allocation = (expected.size() + 1 + 4095) & ~size_t(4095);
     auto send=[&](std::string_view line) {
-      if (slow) {
-        type(line,false);
-        key("ret");
-      } else
+      // Wait for the command echo before submitting transfer setup on the
+      // rewrite. The stock DVD keeps its original keyboard intervals.
+      if (confirm_input && !reference && quick_commands)
+        enter_setup(line);
+      else
         cmd(line);
     };
     send(std::string(probe_declared ? "cgprobe" : "U8 *cgprobe") + "=CAlloc(" +

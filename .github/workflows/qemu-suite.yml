@@ -34,34 +34,33 @@ jobs:
       - uses: ./.github/actions/install-tools
         with:
           packages: ${{ inputs.packages }}
-      - name: Set compiler cache directory and hour
-        id: cache-period
-        run: |
-          echo "CCACHE_DIR=$RUNNER_TEMP/ccache" >> "$GITHUB_ENV"
-          echo "hour=$(date -u +%F-%H)" >> "$GITHUB_OUTPUT"
       - name: Restore compiler cache
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
         id: compiler-cache
         with:
           path: ${{ runner.temp }}/ccache
-          key: ccache-v2-${{ runner.arch }}-${{ inputs.compiler }}-${{ steps.cache-period.outputs.hour }}
+          key: ccache-v3-${{ runner.arch }}-${{ inputs.compiler }}-${{ github.sha }}
           restore-keys: |
+            ccache-v3-${{ runner.arch }}-${{ inputs.compiler }}-
             ccache-v2-${{ runner.arch }}-${{ inputs.compiler }}-
-            ccache-v1-${{ runner.arch }}-${{ inputs.compiler }}-
       - name: Run assigned tests
         env:
+          CCACHE_DIR: ${{ runner.temp }}/ccache
           SHARD: ${{ matrix.shard }}
           SHARD_COUNT: ${{ strategy.job-total }}
         run: |
           qemu-system-x86_64 --version
           ccache --zero-stats
-          make build/Linux/TestPlan HOSTCXX="ccache $COMPILER"
-          make -qp test CXX="ccache $COMPILER" HOSTCXX="ccache $COMPILER" > "$RUNNER_TEMP/make-db" || test "$?" -eq 1
+          build=(make -rR CXX="ccache $COMPILER" HOSTCXX="ccache $COMPILER")
+          "${build[@]}" build/Linux/TestPlan
+          "${build[@]}" -qp test > "$RUNNER_TEMP/make-db" || test "$?" -eq 1
           targets=$(build/Linux/TestPlan "$SHARD" "$SHARD_COUNT" < "$RUNNER_TEMP/make-db")
           echo "Shard $SHARD of $SHARD_COUNT will run: $targets"
           read -ra tests <<< "$targets"
-          make -j4 --output-sync=target CXX="ccache $COMPILER" HOSTCXX="ccache $COMPILER" "${tests[@]}"
+          "${build[@]}" -j4 --output-sync=target "${tests[@]}"
       - name: Report compiler cache use
+        env:
+          CCACHE_DIR: ${{ runner.temp }}/ccache
         if: ${{ !cancelled() && steps.compiler-cache.outcome == 'success' }}
         run: ccache --show-stats
       - name: Save compiler cache
