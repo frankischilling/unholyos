@@ -141,7 +141,12 @@ key for 2 ms and waits 7 ms between characters. It checks the full line
 before pressing Enter. Setup and ordinary commands share QEMU's `sendkey`
 queue so one command cannot overtake another when the guest is busy.
 The stock DVD, slow input modes and desktop tests keep their previous
-timing. Desktop tests can mix commands with held keys and shortcuts.
+keyboard timing. Desktop tests can mix commands with held keys and shortcuts.
+For RAM disk setup, the command echo only confirms that the line arrived.
+The driver also waits for `BlkDevAdd` to return one mounted drive before
+typing the next line. In Clang run 49520104708 the mount took 90 ms and
+the statement test received `Drv('BI64 dsz;U8 *dout;` in place of
+`Drv('B');I64 dsz;U8 *dout;`.
 
 The December 15 comparison used warm GCC builds on one host under QEMU 8.2.2.
 Each run had four host CPUs and the same `build/unholyos.iso`. All 15
@@ -160,6 +165,33 @@ make -rR -j4 --output-sync=target test-asm-label-chains test-asm-label-products 
   test-aot-typed-asm-import test-aot-module-order
 ```
 
+The sprite editor, sprite resource, DolDoc graphics, file manager and
+terminal file menu tests on UnholyOS check `ms.pos` every 15 ms
+for up to 75 ms per packet. The driver checks the final position twice,
+100 ms apart. On release it waits for the window manager to clear
+`ms.left_dbl_time` or `ms.right_dbl_time` and gives the receiving task
+time to handle the message. The release wait ranges from 200 to 400 ms.
+The stock DVD and other tests keep the original mouse timing. In the
+Code Tools test, the driver checks that the compile error popup owns
+focus and is waiting for input before clicking OKAY. It also checks
+that the editor regains focus at the error line.
+
+These December 15 runs used GCC and QEMU 8.2.2 with four parallel tests
+on four host CPUs. Both drivers used identical ISO files. All 17 saved
+sprite payloads matched byte for byte. The table gives seconds per test.
+
+| Test | Before | After |
+| --- | ---: | ---: |
+| Sprite code | 114.78 | 99.53 |
+| Sprite drawing | 81.01 | 67.12 |
+| Sprite bitmap | 47.51 | 41.10 |
+| DolDoc graphics | 66.29 | 63.04 |
+
+```sh
+make -rR -j4 --output-sync=target test-sprite-code test-sprite-drawing \
+  test-sprite-bitmap test-doc-graphics
+```
+
 `Linux/TestPlan.cpp`
 reads the prerequisites of `make test` from GNU Make's database and assigns
 each target to one shard. The weights use rounded mean timings from the
@@ -170,6 +202,11 @@ AOT imports, module order and supplemental runtime. Runs 49506604638,
 49506604877, 49511311309 and 49511311296 also supplied timings for
 `test-distro-boot` (both DVD and hard disk), `test-dvd-supplementary`,
 `test-source-map`, `test-doc-highlight` and `test-native-raw-compiler`.
+Runs 49513758686 and 49513758825 supplied the latest source map, Bling
+and CPURep timings. Bling and CPURep occupy their runner alone, so the
+planner counts four times their measured duration before rounding.
+The sprite and terminal file menu weights use local mouse test timings.
+The file menu took 57.28 seconds, down from 61.74 seconds.
 The Adam failure
 cases and FixedPoint lecture used to share a shard. Their updated weights
 come from runs 49494377980, 49494377944, 49496756551 and 49496756566

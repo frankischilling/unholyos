@@ -16,9 +16,8 @@ static void VerifyWindowControlPass(CCharacterGraphicsTest &test)
   test.wait_text("Control ready 42", 600);
   test.enter_setup("ControlFrames;Free(df_ctrl);");
   test.cmd(R"("%s %d %d DONE\n","Frame ctrl",df_draw,df_task;)");
-  const auto result=test.visible(test.wait_text("Frame ctrl "));
-  if (result.find("Frame ctrl 0 1 DONE")==std::string::npos)
-    throw std::runtime_error("Unexpected control update counts\n"+result);
+  // The menu can echo the format argument before the result reaches the terminal.
+  test.wait_text("Frame ctrl 0 1 DONE");
   std::cout << "The task update hook controlled widget geometry across three frames\n";
 }
 
@@ -28,8 +27,11 @@ static void VerifyWindowGrab(CCharacterGraphicsTest &test,
   auto &vm = test.vm;
   test.cmd(R"(WinMax;if(!ac.task)ACInit;WinToTop;"Pane ready %d\n",TaskValidate(ac.task);)");
   test.wait_text("Pane ready 1");
-  test.cmd("CTask *pane=ac.task;Suspend(pane);");
-  test.cmd("DocPut(pane)->flags&=~DOCF_SIZE_MIN;");
+  // Suspending AutoComplete inside DocLock can block WinCursorPosSet on the first click.
+  test.cmd("CTask *pane=ac.task;CDoc *pd=DocPut(pane);");
+  test.cmd(R"(DocLock(pd);Suspend(pane);"Pane free %d\n",DocUnlock(pd);)");
+  test.wait_text("Pane free 1");
+  test.cmd("pd->flags&=~DOCF_SIZE_MIN;");
   test.cmd("WinHorz(45,72,pane);WinVert(10,34,pane);");
   test.cmd("U8 *gp=&winmgr.grab_scroll;");
   test.cmd("I64 *gx=&Fs->scroll_x,*gq=&pane->scroll_x;");

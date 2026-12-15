@@ -4,8 +4,7 @@ static void VerifyRegisterArithmetic(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(180s);
   test.enter_setup("WinMax;AutoComplete(0);");
-  test.enter_setup("CBlkDev *rbd=BlkDevNextFreeSlot('B',BDT_RAM);");
-  test.enter_setup("rbd->max_blk=511;BlkDevAdd(rbd,,0,1);Drv('B');");
+  test.setup_ram_disk("rbd", 'B', 511, "Drv('B');");
   test.upload(fs::absolute("Linux/Fixtures/RegisterArithmeticProbe.HC"), false,
               false, true);
   test.enter_setup(R"(FileWrite("Reg.HC",cgprobe,StrLen(cgprobe));)");

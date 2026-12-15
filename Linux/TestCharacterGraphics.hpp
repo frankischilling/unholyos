@@ -589,6 +589,16 @@ struct CCharacterGraphicsTest
     key("ret");
   }
 
+  void setup_ram_disk(const std::string &name, char drive, unsigned max_blk,
+                      const std::string &after = {}) {
+    enter_setup("CBlkDev *" + name + "=BlkDevNextFreeSlot('" + drive + "',BDT_RAM);");
+    // BlkDevInit can still be formatting the disk when the command echo appears.
+    const auto marker = std::string("RAM") + drive + "=";
+    enter_setup(name + "->max_blk=" + std::to_string(max_blk) + ";\"" + marker +
+                "%d\\n\",BlkDevAdd(" + name + ",,0,1);" + after);
+    wait_text(marker + "1");
+  }
+
   void snapshot(const char *name) {
     fs::copy_file(path, dir / (std::string(name) + ".bin"),
                   fs::copy_options::overwrite_existing);
@@ -596,27 +606,28 @@ struct CCharacterGraphicsTest
                (dir / (std::string(name) + ".ppm")).string() + R"("}})");
   }
 
-  void training_input(std::array<uint64_t, 3> tasks = {}) {
+  bool input_ready(const std::array<uint64_t, 3> &tasks, bool popup) {
     const auto [owner, focus_slot, popup_slot] = tasks;
-    auto ready = [&](bool popup) {
-      // The stock reference run supplies only the visible prompts.
-      if (!owner)
-        return true;
-      const auto child = ReadPhysical<1>(vm, popup_slot)[0];
-      const auto task = popup ? child : owner;
-      if ((!popup && child) || !in_memory(task, sizeof(CTask)) ||
-          ReadPhysical<1>(vm, focus_slot)[0] != task)
-        return false;
-      return (ReadPhysical<1>(vm, task + offsetof(CTask, task_flags))[0] &
-              TASKF_AWAITING_MSG) != 0;
-    };
+    // The stock reference run supplies only the visible prompts.
+    if (!owner)
+      return true;
+    const auto child = ReadPhysical<1>(vm, popup_slot)[0];
+    const auto task = popup ? child : owner;
+    if ((!popup && child) || !in_memory(task, sizeof(CTask)) ||
+        ReadPhysical<1>(vm, focus_slot)[0] != task)
+      return false;
+    return (ReadPhysical<1>(vm, task + offsetof(CTask, task_flags))[0] &
+            TASKF_AWAITING_MSG) != 0;
+  }
+
+  void training_input(std::array<uint64_t, 3> tasks = {}) {
     auto dismiss = [&](std::string_view prompt_text) {
       wait([&](const Cells &cells) {
-        return visible(cells).find(prompt_text) != std::string::npos && ready(true);
+        return visible(cells).find(prompt_text) != std::string::npos && input_ready(tasks, true);
       }, "Training popup did not take keyboard focus");
       key("spc");
       wait([&](const Cells &cells) {
-        return visible(cells).find(prompt_text) == std::string::npos && ready(false);
+        return visible(cells).find(prompt_text) == std::string::npos && input_ready(tasks, false);
       }, "Training task did not regain keyboard focus");
     };
     const auto training = visible(wait_text("Training string"));
@@ -716,25 +727,41 @@ struct CCharacterGraphicsTest
     return result;
   }
 
+  bool quick_pointer() const {
+    // Only the measured graphics and file tests use shorter mouse waits.
+    return !reference && (desktop == CDesktopTest::SpriteCode ||
+                          desktop == CDesktopTest::SpriteResourceActions ||
+                          desktop == CDesktopTest::DocGraphics ||
+                          desktop == CDesktopTest::FileManager ||
+                          desktop == CDesktopTest::TerminalFileMenu);
+  }
+
   void move_pointer(int64_t x, int64_t y, const std::array<uint64_t, 3> &mouse,
                     int64_t tolerance = 1) {
+    auto coords = ReadPhysical<2>(vm, mouse[0]);
     for (unsigned i = 0; i < 90; i++) {
-      const auto coords = ReadPhysical<2>(vm, mouse[0]);
       auto dx = x - int64_t(coords[0]), dy = y - int64_t(coords[1]);
       if (std::abs(dx) <= tolerance && std::abs(dy) <= tolerance) {
         std::this_thread::sleep_for(100ms);
-        const auto settled = ReadPhysical<2>(vm, mouse[0]);
-        if (std::abs(x - int64_t(settled[0])) <= tolerance &&
-            std::abs(y - int64_t(settled[1])) <= tolerance)
+        coords = ReadPhysical<2>(vm, mouse[0]);
+        if (std::abs(x - int64_t(coords[0])) <= tolerance &&
+            std::abs(y - int64_t(coords[1])) <= tolerance)
           return;
         continue;
       }
       MouseMove(vm, std::clamp(dx, int64_t(-40), int64_t(40)) * 2,
                 std::clamp(dy, int64_t(-40), int64_t(40)) * 2);
-      // The packet and pointer update can land in successive refreshes.
-      std::this_thread::sleep_for(75ms);
+      // WinMsUpdate publishes ms.pos after consuming a mouse packet.
+      // Allow the full interval for a snapped or delayed movement.
+      const auto previous = coords;
+      const unsigned polls = quick_pointer() ? 5 : 1;
+      for (unsigned j = 0; j < polls; j++) {
+        std::this_thread::sleep_for(75ms / polls);
+        coords = ReadPhysical<2>(vm, mouse[0]);
+        if (coords != previous)
+          break;
+      }
     }
-    const auto coords = ReadPhysical<2>(vm, mouse[0]);
     throw std::runtime_error("Mouse did not reach " + std::to_string(x) + "," +
                              std::to_string(y) + " from " + std::to_string(int64_t(coords[0])) +
                              "," + std::to_string(int64_t(coords[1])));
@@ -771,7 +798,21 @@ struct CCharacterGraphicsTest
       }
       throw std::runtime_error(error.str());
     }
-    std::this_thread::sleep_for(down ? 180ms : 400ms);
+    if (down || !quick_pointer()) {
+      std::this_thread::sleep_for(down ? 180ms : 400ms);
+      return;
+    }
+    // WinQueButton can defer the release until the double-click window
+    // closes. Leave time for the receiving task to handle its message.
+    static_assert(offsetof(CMsStateGlbls, left_dbl_time) == 144 &&
+                  offsetof(CMsStateGlbls, right_dbl_time) == 152);
+    const auto state = mouse[0] - offsetof(CMsStateGlbls, pos);
+    const auto deadline = state + (right ? offsetof(CMsStateGlbls, right_dbl_time)
+                                        : offsetof(CMsStateGlbls, left_dbl_time));
+    std::this_thread::sleep_for(100ms);
+    for (unsigned j = 0; j < 8 && ReadPhysical<1>(vm, deadline)[0]; j++)
+      std::this_thread::sleep_for(25ms);
+    std::this_thread::sleep_for(100ms);
   }
 
   void click_pixel(int64_t x, int64_t y, const std::array<uint64_t, 3> &mouse,

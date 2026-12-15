@@ -23,8 +23,7 @@ static void VerifyAOTModuleOrder(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(240s);
   test.enter_setup("WinMax;AutoComplete(0);");
-  test.enter_setup("CBlkDev *ordbd=BlkDevNextFreeSlot('B',BDT_RAM);");
-  test.enter_setup("ordbd->max_blk=511;BlkDevAdd(ordbd,,0,1);Drv('B');");
+  test.setup_ram_disk("ordbd", 'B', 511, "Drv('B');");
   test.enter_setup("I64 aotsize;U8 *aotbin;");
   auto read=[&](const char *name,const char *tag,size_t expected_size) {
     return CaptureAOTModule(test,name,tag,expected_size,expected_size);
@@ -129,8 +128,7 @@ static void VerifyAOTImportCalls(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(240s);
   test.enter_setup("WinMax;AutoComplete(0);");
-  test.enter_setup("CBlkDev *callbd=BlkDevNextFreeSlot('B',BDT_RAM);");
-  test.enter_setup("callbd->max_blk=511;BlkDevAdd(callbd,,0,1);Drv('B');");
+  test.setup_ram_disk("callbd", 'B', 511, "Drv('B');");
   test.enter_setup("U8 *callsrc=CAlloc(512);");
   test.enter_setup(R"(CatPrint(callsrc,"import I64i PeerA(I64i x);\n");)");
   test.enter_setup(R"(CatPrint(callsrc,"import I64i PeerB(I64i x);\n");)");
@@ -222,8 +220,7 @@ static void VerifyAOTImportData(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(240s);
   test.enter_setup("WinMax;AutoComplete(0);");
-  test.enter_setup("CBlkDev *databd=BlkDevNextFreeSlot('B',BDT_RAM);");
-  test.enter_setup("databd->max_blk=511;BlkDevAdd(databd,,0,1);Drv('B');");
+  test.setup_ram_disk("databd", 'B', 511, "Drv('B');");
   test.enter_setup("U8 *datasrc=CAlloc(128);");
   test.enter_setup(R"(CatPrint(datasrc,"import I64i AotWatch;\n");)");
   test.enter_setup(R"(CatPrint(datasrc,"I64i ImportPeek(){AotWatch++;\n");)");
@@ -273,8 +270,7 @@ static void VerifyAOTImportPower(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(240s);
   test.enter_setup("WinMax;AutoComplete(0);");
-  test.enter_setup("CBlkDev *powbd=BlkDevNextFreeSlot('B',BDT_RAM);");
-  test.enter_setup("powbd->max_blk=511;BlkDevAdd(powbd,,0,1);Drv('B');");
+  test.setup_ram_disk("powbd", 'B', 511, "Drv('B');");
   test.enter_setup("U8 *powsrc=CAlloc(512);");
   test.enter_setup(R"(CatPrint(powsrc,"asm {IMPORT SYS_POW;DU64 SYS_POW;}\n");)");
   test.enter_setup(R"(CatPrint(powsrc,"asm {DU64 SYS_POW;}\n");)");
@@ -368,8 +364,7 @@ static void VerifyAOTAsmImportExpr(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(240s);
   test.enter_setup("WinMax;AutoComplete(0);");
-  test.enter_setup("CBlkDev *exbd=BlkDevNextFreeSlot('B',BDT_RAM);");
-  test.enter_setup("exbd->max_blk=511;BlkDevAdd(exbd,,0,1);Drv('B');");
+  test.setup_ram_disk("exbd", 'B', 511, "Drv('B');");
   test.enter_setup("U8 *exsrc=CAlloc(256);");
   test.enter_setup(R"(CatPrint(exsrc,"asm {IMPORT Target;\n");)");
   test.enter_setup(R"(CatPrint(exsrc,"Slot::\nDU64 12-Target;\n");)");
@@ -422,8 +417,7 @@ static void VerifyAOTTypedAsmImport(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(240s);
   test.enter_setup("WinMax;AutoComplete(0);");
-  test.enter_setup("CBlkDev *typedbd=BlkDevNextFreeSlot('B',BDT_RAM);");
-  test.enter_setup("typedbd->max_blk=511;BlkDevAdd(typedbd,,0,1);Drv('B');");
+  test.setup_ram_disk("typedbd", 'B', 511, "Drv('B');");
   test.enter_setup("I64 aotsize;U8 *aotbin,*typedsrc=CAlloc(256);");
   test.enter_setup(R"(CatPrint(typedsrc,"import I64i AotWatch;\n");)");
   test.enter_setup(R"(CatPrint(typedsrc,"asm {DU64 &AotWatch+5;\n");)");
@@ -522,8 +516,7 @@ static void VerifyAOTAsmLabelDistances(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(240s);
   test.enter_setup("WinMax;AutoComplete(0);");
-  test.enter_setup("CBlkDev *distbd=BlkDevNextFreeSlot('B',BDT_RAM);");
-  test.enter_setup("distbd->max_blk=511;BlkDevAdd(distbd,,0,1);Drv('B');");
+  test.setup_ram_disk("distbd", 'B', 511, "Drv('B');");
   test.enter_setup("I64 aotsize;U8 *aotbin,*distsrc=CAlloc(512);");
   test.enter_setup(R"(CatPrint(distsrc,"import I64i AotWatch;\n");)");
   test.enter_setup(R"(CatPrint(distsrc,"asm {StartMark:\nDU64 17;\n");)");
@@ -603,8 +596,7 @@ static void VerifyAsmLabelSums(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(240s);
   test.enter_setup("WinMax;AutoComplete(0);");
-  test.enter_setup("CBlkDev *sumbd=BlkDevNextFreeSlot('B',BDT_RAM);");
-  test.enter_setup("sumbd->max_blk=511;BlkDevAdd(sumbd,,0,1);Drv('B');");
+  test.setup_ram_disk("sumbd", 'B', 511, "Drv('B');");
   test.enter_setup("I64 aotsize;U8 *aotbin,*sum=CAlloc(512);");
   test.enter_setup(R"(CatPrint(sum,"asm {SJA:\nDU64 17;\nSJB:\nDU64 19;\n");)");
   test.enter_setup(R"(CatPrint(sum,"SJC:\nDU64 23;\nSJD:\nDU64 29;\n");)");
@@ -686,8 +678,7 @@ static void VerifyAsmLabelChains(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(240s);
   test.enter_setup("WinMax;AutoComplete(0);");
-  test.enter_setup("CBlkDev *chainbd=BlkDevNextFreeSlot('B',BDT_RAM);");
-  test.enter_setup("chainbd->max_blk=511;BlkDevAdd(chainbd,,0,1);Drv('B');");
+  test.setup_ram_disk("chainbd", 'B', 511, "Drv('B');");
   test.enter_setup("I64 aotsize;U8 *aotbin,*chain=CAlloc(512);");
   test.enter_setup(R"(CatPrint(chain,"asm {S0:\nDU64 17;\nS1:\nDU64 19;\n");)");
   test.enter_setup(R"(CatPrint(chain,"S2:\nDU64 23;\nS3:\nDU64 29;\n");)");
@@ -832,8 +823,7 @@ static void VerifyAsmLabelProducts(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(240s);
   test.enter_setup("WinMax;AutoComplete(0);");
-  test.enter_setup("CBlkDev *prodbd=BlkDevNextFreeSlot('B',BDT_RAM);");
-  test.enter_setup("prodbd->max_blk=511;BlkDevAdd(prodbd,,0,1);Drv('B');");
+  test.setup_ram_disk("prodbd", 'B', 511, "Drv('B');");
   test.enter_setup("I64 aotsize;U8 *aotbin,*prod=CAlloc(512);");
   auto labels=[&] {
     test.enter_setup(R"(CatPrint(prod,"L0:\nDU64 17;\nL1:\nDU64 19;\n");)");
@@ -966,8 +956,7 @@ static void VerifyAsmLabelLayout(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(240s);
   test.enter_setup("WinMax;AutoComplete(0);");
-  test.enter_setup("CBlkDev *padbd=BlkDevNextFreeSlot('B',BDT_RAM);");
-  test.enter_setup("padbd->max_blk=511;BlkDevAdd(padbd,,0,1);Drv('B');");
+  test.setup_ram_disk("padbd", 'B', 511, "Drv('B');");
   test.enter_setup("I64 aotsize;U8 *aotbin,*pad=CAlloc(512);");
   test.enter_setup(R"(StrCpy(pad,"asm {Pj0:\nDU8 0x31,0x32,0x33,0x34;\nPj1:\n");)");
   test.enter_setup(R"(CatPrint(pad,"DU8 (Pj1-Pj0) DUP (0x55);\nDU8 0x66;\n");)");

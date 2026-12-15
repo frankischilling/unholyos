@@ -4,8 +4,7 @@ static void VerifyFloatBranches(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(300s);
   test.enter_setup("WinMax;AutoComplete(0);");
-  test.enter_setup("CBlkDev *fbd=BlkDevNextFreeSlot('B',BDT_RAM);");
-  test.enter_setup("fbd->max_blk=511;BlkDevAdd(fbd,,0,1);Drv('B');");
+  test.setup_ram_disk("fbd", 'B', 511, "Drv('B');");
   test.upload(fs::absolute("Linux/Fixtures/FloatBranchesProbe.HC"), false,
               false, true);
   test.enter_setup(R"(FileWrite("FB.HC",cgprobe,StrLen(cgprobe));)");

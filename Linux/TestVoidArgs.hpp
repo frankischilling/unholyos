@@ -4,8 +4,7 @@ static void VerifyVoidArgs(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(180s);
   test.cmd("WinMax;AutoComplete(0);DocClear(,1);");
-  test.enter_setup("CBlkDev *vabd=BlkDevNextFreeSlot('B',BDT_RAM);");
-  test.enter_setup("vabd->max_blk=511;BlkDevAdd(vabd,,FALSE,TRUE);");
+  test.setup_ram_disk("vabd", 'B', 511);
   const auto fixture=fs::path("Linux/Fixtures/VoidArgsProbe.HC");
   if (test.reference) {
     test.upload(fixture,false,false);

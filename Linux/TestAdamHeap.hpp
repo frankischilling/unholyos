@@ -4,8 +4,7 @@ static void VerifyAdamHeap(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(240s);
   test.enter_setup("WinMax;AutoComplete(0);");
-  test.enter_setup("CBlkDev *ahbd=BlkDevNextFreeSlot('B',BDT_RAM);");
-  test.enter_setup("ahbd->max_blk=511;BlkDevAdd(ahbd,,0,1);Drv('B');");
+  test.setup_ram_disk("ahbd", 'B', 511, "Drv('B');");
   test.upload(fs::absolute("Linux/Fixtures/AdamHeapProbe.HC"), false, false,
               true);
   test.enter_setup(

@@ -4,8 +4,7 @@ static void VerifyDiskDemos(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(180s);
   test.enter_setup("WinMax;AutoComplete(0);");
-  test.enter_setup("CBlkDev *demo_bd=BlkDevNextFreeSlot('B',BDT_RAM);");
-  test.enter_setup("demo_bd->max_blk=511;BlkDevAdd(demo_bd,,0,1);");
+  test.setup_ram_disk("demo_bd", 'B', 511);
   if (test.reference) {
     test.upload(fs::absolute("Linux/Fixtures/DiskBlockExceptionProbe.HC"),false,false);
     test.enter_setup(R"(FileWrite("B:/BlkErr.HC",cgprobe,StrLen(cgprobe));)");

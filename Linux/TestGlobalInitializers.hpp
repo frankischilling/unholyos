@@ -4,8 +4,7 @@ static void VerifyGlobalInitializers(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(240s);
   test.enter_setup("WinMax;AutoComplete(0);");
-  test.enter_setup("CBlkDev *gvbd=BlkDevNextFreeSlot('B',BDT_RAM);");
-  test.enter_setup("gvbd->max_blk=511;BlkDevAdd(gvbd,,0,1);Drv('B');");
+  test.setup_ram_disk("gvbd", 'B', 511, "Drv('B');");
   test.enter_setup("I64 dsz;U8 *dout;");
   auto write=[&](const std::string &name,std::string_view source) {
     test.enter_setup("FileWrite(\""+name+"\",\""+std::string(source)+"\\n\","+

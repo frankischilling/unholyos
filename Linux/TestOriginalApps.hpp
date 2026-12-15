@@ -50,8 +50,7 @@ static void VerifyOriginalApp(CCharacterGraphicsTest &test,std::string_view mode
     VerifyTitaniumAsset(test);
     test.cmd("DocClear(,1);Seed(12345);");
   }
-  test.enter_setup("CBlkDev *agbd=BlkDevNextFreeSlot('B',BDT_RAM);");
-  test.enter_setup("agbd->max_blk=511;BlkDevAdd(agbd,,FALSE,TRUE);");
+  test.setup_ram_disk("agbd", 'B', 511);
   test.enter_setup("CDoc *agsaved=sys_registry_doc;");
   test.enter_setup(R"(sys_registry_doc=DocNew("B:/AppGameRegistry.HC.Z");)");
   test.enter_setup(R"("MOUSE %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");

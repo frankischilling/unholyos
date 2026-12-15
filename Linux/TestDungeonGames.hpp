@@ -14,9 +14,7 @@ static void VerifyDungeonGame(CCharacterGraphicsTest &test,std::string_view mode
   const auto name=DungeonGameName(mode);
   const bool dungeon=name=="DunGen",castle=name=="CastleFrankenstein";
   test.cmd("WinMax;AutoComplete(0);DocClear(,1);Seed(12345);");
-  test.enter_setup("CBlkDev *dgbd=BlkDevNextFreeSlot('B',BDT_RAM);");
-  test.enter_setup(R"(dgbd->max_blk=1023;"Game RAM disk %d\n",BlkDevAdd(dgbd,,FALSE,TRUE);)");
-  test.wait_text("Game RAM disk 1");
+  test.setup_ram_disk("dgbd", 'B', 1023);
   test.enter_setup("CDoc *dgsaved=sys_registry_doc;");
   test.enter_setup(R"(sys_registry_doc=DocNew("B:/DungeonRegistry.HC.Z");)");
   test.enter_setup(R"("DG %X %X %X\n",Fs,&winmgr.updates,gr.dc;)");

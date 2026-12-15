@@ -19,6 +19,8 @@ static unsigned Weight(std::string_view target)
   // tests, AOT imports and module order, and the supplemental runtime.
   // Disk boots, supplementary DVD, source maps, document highlighting
   // and the raw compiler use the Dec 15 hosted timings in docs/Boot.md.
+  // Mouse timings use the Dec 15 local runs. Bling and CPURep run alone
+  // on their shards, so charge them for all four Make slots.
   constexpr std::pair<std::string_view,unsigned> weights[]{
       {"test-account-home", 5},
       {"test-adam-help", 15},
@@ -55,6 +57,7 @@ static unsigned Weight(std::string_view target)
       {"test-bit-field", 5},
       {"test-bitmap-points", 20},
       {"test-bitmap-transform", 15},
+      {"test-bling", 50},
       {"test-boot-case-3072", 25},
       {"test-boot-case-512", 65},
       {"test-boot-case-no-hpet", 30},
@@ -91,7 +94,7 @@ static unsigned Weight(std::string_view target)
       {"test-compiler-warning", 30},
       {"test-computed-scalar-deref", 5},
       {"test-core-language-demos", 35},
-      {"test-cpu-rep", 5},
+      {"test-cpu-rep", 25},
       {"test-debugger", 40},
       {"test-debugger-demos", 40},
       {"test-demo-blot", 5},
@@ -271,13 +274,13 @@ static unsigned Weight(std::string_view target)
       {"test-snd-wave", 5},
       {"test-sound-effects", 5},
       {"test-source-directives", 5},
-      {"test-source-map", 45},
+      {"test-source-map", 50},
       {"test-span", 30},
       {"test-speedline-demo", 15},
-      {"test-sprite-bitmap", 45},
-      {"test-sprite-code", 115},
+      {"test-sprite-bitmap", 40},
+      {"test-sprite-code", 100},
       {"test-sprite-curves", 5},
-      {"test-sprite-drawing", 85},
+      {"test-sprite-drawing", 65},
       {"test-sprite-geometry", 5},
       {"test-sprite-interpolation", 5},
       {"test-sprite-mesh", 5},
@@ -319,7 +322,7 @@ static unsigned Weight(std::string_view target)
       {"test-task-report", 35},
       {"test-task-shortcuts", 10},
       {"test-task-wait", 5},
-      {"test-terminal-file-menu", 65},
+      {"test-terminal-file-menu", 55},
       {"test-text-desktop", 15},
       {"test-text-foreground", 40},
       {"test-the-dead", 15},

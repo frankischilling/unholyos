@@ -4,8 +4,7 @@ static void VerifyOSTestSuiteBuild(CCharacterGraphicsTest &test,std::string_view
 {
   test.vm.ResetDeadline(180s);
   test.cmd("WinMax;AutoComplete(0);DocClear(,1);");
-  test.enter_setup("CBlkDev *tsbd=BlkDevNextFreeSlot('B',BDT_RAM);");
-  test.enter_setup("tsbd->max_blk=4095;BlkDevAdd(tsbd,,FALSE,TRUE);");
+  test.setup_ram_disk("tsbd", 'B', 4095);
   const auto source=FileRead("Misc/OSTestSuite.HC");
   test.cmd(R"(I64 tslen;U8 *tssrc=FileRead("T:/Misc/OSTestSuite.HC",&tslen);)");
   test.cmd(R"("TSSRC %X %X %X\n",tssrc,tslen,Fs;)");

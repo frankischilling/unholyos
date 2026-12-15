@@ -4,8 +4,7 @@ static void VerifyAssignmentAddress(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(300s);
   test.enter_setup("WinMax;AutoComplete(0);");
-  test.enter_setup("CBlkDev *abd=BlkDevNextFreeSlot('B',BDT_RAM);");
-  test.enter_setup("abd->max_blk=511;BlkDevAdd(abd,,0,1);Drv('B');");
+  test.setup_ram_disk("abd", 'B', 511, "Drv('B');");
   test.upload(fs::absolute("Linux/Fixtures/AssignmentAddressProbe.HC"), false,
               false, true);
   test.enter_setup(R"(FileWrite("Addr.HC",cgprobe,StrLen(cgprobe));)");

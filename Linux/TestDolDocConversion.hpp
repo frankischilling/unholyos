@@ -37,8 +37,7 @@ static void VerifyDolDocConversion(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(140s);
   test.enter_setup("WinMax;AutoComplete(0);");
-  test.enter_setup("CBlkDev *cvbd=BlkDevNextFreeSlot('B',BDT_RAM);");
-  test.enter_setup(R"(cvbd->max_blk=1023;BlkDevAdd(cvbd,,0,1);HomeSet("B:/");)");
+  test.setup_ram_disk("cvbd", 'B', 1023, "HomeSet(\"B:/\");");
   test.enter_setup(R"(Cd("T:/Demo/ToHtmlToTXTDemo");)");
   test.enter_setup("I64 cvsize;U8 *cvdata;");
   test.cmd(test.reference ?
