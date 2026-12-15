@@ -98,6 +98,10 @@ static bool Screen(CBootServices &bs,CBootEFI &boot)
     return false;
   boot.frame=base+U64((h-480)/2)*pitch+(w-640)/2*4;
   boot.pitch=pitch;
+#ifdef EFI_USB_PANEL
+  // The diagnostic image uses the unused margin below the desktop.
+  boot.usb_panel=h>=528;
+#endif
   return true;
 }
 
@@ -173,7 +177,7 @@ extern "C" U64 EfiMain(void *image,CSystemTable *st)
     print(buf);
   };
   print(u"UnholyOS EFI\r\n");
-  CBootEFI boot{U64(EFI_DVD),U64(EFI_DVD_END)-U64(EFI_DVD),0,0,0};
+  CBootEFI boot{U64(EFI_DVD),U64(EFI_DVD_END)-U64(EFI_DVD),0,0,0,0};
   auto *e=KernelExtent();
   if (!e || e->shift>3 || boot.bytes%2048 || !e->blocks ||
       U64(e->lba)+e->blocks>boot.bytes/2048)

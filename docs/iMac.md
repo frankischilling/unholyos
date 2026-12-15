@@ -9,6 +9,11 @@ sha256sum build/EFI/BOOT/BOOTX64.EFI
 
 The loader uses Clang 20's Windows x64 target, NASM and GNU ld with
 `i386pep` support. Set `EFI_CXX` to another Clang executable if needed.
+Use the default GCC build for the guest kernel on this iMac. Check the
+size of `build/0000Boot/0000Kernel.BIN.C` against the 553,984-byte gap
+from 0x7C00 to 0x8F000. A Clang 20 guest build exceeded this gap even
+though it fit the BIOS test layout.
+
 Copy `build/EFI/BOOT/BOOTX64.EFI` to `/EFI/BOOT/BOOTX64.EFI` on a spare
 FAT volume. Keep any existing bootloader safe. Check the copy's SHA-256
 and unmount the volume. Hold Option (left Alt on a PC keyboard) at startup
@@ -49,6 +54,38 @@ disk. Changes on B disappear when the machine restarts.
   PS/2 remains available when the matching USB device is absent.
   Hubs, hotplug, keyboard LEDs, wheel reports and USB storage after
   firmware exit are outside this driver.
+
+## Diagnosing input on the iMac
+
+The first physical USB boot reached the desktop but input failed.
+`make efi-usb-debug` produces `build/EFI/BOOT/BOOTX64-USB.EFI`. Copy it
+to the usual `/EFI/BOOT/BOOTX64.EFI` path for a diagnostic boot. On a
+display at least 528 pixels tall it shows one line below the desktop.
+The regular `make efi` image omits the line.
+
+Read the two groups from left to right. Each starts with a PCI device
+number (1A or 1D) and a routing result. U means EHCI released the ports.
+F means firmware still owns them, H means the controller failed to halt,
+E means it kept its ports, B indicates a register problem and Z indicates
+a power transition failure. A dash means no matching EHCI controller.
+
+The next three pairs show the two root ports of UHCI functions 0, 1
+and 2. A dot means empty. K and M identify the keyboard and mouse. If
+enumeration stops, the letter gives the last step. R is reset, D is the
+device descriptor, A is the assigned address, C is the configuration
+descriptor, S selects the configuration and P selects the boot protocol.
+L means a long descriptor, + a duplicate device, and X a transfer error.
+A dash also marks unused functions and non-boot devices.
+
+Move the mouse and press a few keys. The hexadecimal K and M counts
+should change with the reports, and Poll should keep advancing. Include
+the TD status and both controller groups in a photo if input stops.
+
+In QEMU 8.2.2 with OVMF and no i8042, the diagnostic image booted from
+a FAT16 USB stick on ICH9 EHCI 1A port 4. The UHCI companions picked up
+a keyboard on 1A port 2 and a mouse on 1D port 1. The panel showed U for
+both groups and recorded 32 keyboard reports and one mouse report. The
+terminal printed 42. The iMac uses ICH8M and still needs a second test.
 
 ## On-demand SATA access
 

@@ -6,7 +6,8 @@
 struct CBootEFI
 {
   uint64_t dvd,bytes,frame;
-  uint32_t pitch,rgb;
+  uint32_t pitch;
+  uint16_t rgb,usb_panel;
 };
 
 static_assert(sizeof(CBootEFI)==32);
