@@ -1,5 +1,6 @@
 #include "../KernelB.UHPP"
 #include "KUSB.UHPP"
+#include "HDA.UHPP"
 #include "KUSBStorage.UHPP"
 #include "../BlkDev/DskAddDev.UHPP"
 #include "../BootEFI.UHPP"
@@ -108,14 +109,29 @@ void Panel()
   add(" M "); hex(mouse_reports,4);
   add(" Poll "); hex(polls,4);
   add(" TD "); hex(last_error,8);
-  for (unsigned i=0;msg[i];i++) {
-    auto glyph=text.font[uint8_t(msg[i])];
-    for (unsigned y=0;y<16;y++) {
-      auto *dst=reinterpret_cast<volatile uint32_t *>(
-          sys_efi.frame+(GR_HEIGHT+8+y)*sys_efi.pitch)+i*8;
-      for (unsigned x=0;x<8;x++)
-        dst[x]=(glyph>>((y/2)*8+x))&1?0xFFFFFF:0;
+  auto line=[&](unsigned row) {
+    for (unsigned i=0;msg+i<out;i++) {
+      auto glyph=text.font[uint8_t(msg[i])];
+      for (unsigned y=0;y<16;y++) {
+        auto *dst=reinterpret_cast<volatile uint32_t *>(
+            sys_efi.frame+(GR_HEIGHT+row+y)*sys_efi.pitch)+i*8;
+        for (unsigned x=0;x<8;x++)
+          dst[x]=(glyph>>((y/2)*8+x))&1?0xFFFFFF:0;
+      }
     }
+  };
+  line(8);
+  if (sys_efi.height>=GR_HEIGHT+80) {
+    out=msg;
+    add("HDA "); hex(hd_status.vendor,8);
+    add(" "); hex(hd_status.subsystem,8);
+    add(" Stage "); hex(hd_status.stage,2);
+    add(" HP "); hex(hd_status.phones,1);
+    add(" DMA "); hex(hd_status.position,4);
+    add(" St "); hex(hd_status.status,2);
+    add(" RAM "); hex(BIOSTotalMem()>>20,4);
+    add(" MiB");
+    line(24);
   }
 }
 

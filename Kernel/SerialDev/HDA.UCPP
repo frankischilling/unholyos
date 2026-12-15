@@ -2,6 +2,8 @@
 #include "HDA.UHPP"
 #include "../BootEFI.UHPP"
 
+CHDStatus hd_status;
+
 // Intel High Definition Audio 1.0a sections 3 and 7. All queues and
 // stream buffers live in the identity-mapped kernel BSS below 4 GiB.
 namespace {
@@ -47,6 +49,7 @@ uint32_t Verb(unsigned node,unsigned verb,unsigned data=0)
   __atomic_thread_fence(__ATOMIC_RELEASE);
   Reg<uint16_t>(0x48)=slot;
   if (!Wait(0x58,255,uint8_t(reply+1))) {
+    hd_status.stage=0xE0|hd_status.stage;
     fault=true;
     return UINT32_MAX;
   }
@@ -83,6 +86,7 @@ bool Stream(unsigned off,unsigned tag,CHDEntry *list,uint32_t *buf,unsigned byte
 void Route()
 {
   bool phones=Verb(0x15,0xF09)>>31;
+  hd_status.phones=phones;
   Verb(0x14,0x300,phones?0xB080:0xB000);
   Verb(0x16,0x300,phones?0xB080:0xB000);
   Verb(0x15,0x300,phones?0xB000:0xB080);
@@ -95,12 +99,14 @@ void HDInit()
   if ((id!=0x284B8086 && id!=0x293E8086 && id!=0x26688086) ||
       cnts.time_stamp_freq<=0)
     return;
+  hd_status.stage=1;
   auto bar=PCIReadU32(0,27,0,16);
   if ((bar&1) || bar<0x10000 || bar>0xFFFFC00F ||
       ((bar&4) && PCIReadU32(0,27,0,20)))
     return;
   PCIWriteU16(0,27,0,4,PCIReadU16(0,27,0,4)|6);
   regs=dev.uncached_alias+(bar&~15U);
+  hd_status.stage=2;
   Reg(0x20)=0;
   Reg(8)=0;
   if (!Wait(8,1,0))
@@ -109,6 +115,7 @@ void HDInit()
   Reg(8)=1;
   if (!Wait(8,1,1))
     return;
+  hd_status.stage=3;
   BusyCpp(1000);
   unsigned caps=Reg<uint16_t>(0),mask=Reg<uint16_t>(14)&0x7FFF;
   if (!mask || !(caps>>12) || !(Reg<uint8_t>(0x4E)&Reg<uint8_t>(0x5E)&64))
@@ -126,10 +133,14 @@ void HDInit()
   Reg<uint16_t>(0x5A)=1;
   Reg<uint8_t>(0x5C)=3;
   Reg<uint8_t>(0x4C)=2;
-  auto vendor=Verb(0,0xF00);
-  realtek=vendor==0x10EC0885 && Verb(1,0xF20)==0x106B3C00;
+  hd_status.stage=4;
+  auto vendor=hd_status.vendor=Verb(0,0xF00);
+  if (vendor==0x10EC0885)
+    hd_status.subsystem=Verb(1,0xF20);
+  realtek=vendor==0x10EC0885 && hd_status.subsystem==0x106B3C00;
   if (!realtek && vendor!=0x1AF40022 && vendor!=0x1AF40012)
     return;
+  hd_status.stage=5;
   Verb(1,0x705);
   BusyCpp(1000);
   Verb(2,0x706,0x10);
@@ -152,6 +163,7 @@ void HDInit()
     Verb(3,0x707,0x40);
   }
   if (!fault) {
+    hd_status.stage=6;
     ready=true;
     BootSerialReport(realtek?"HDA iMac audio ready\r\n":"HDA virtual audio ready\r\n");
   }
@@ -161,6 +173,10 @@ void HDTone(unsigned period)
 {
   if (!ready)
     return;
+  if (Reg<uint8_t>(output)&2) {
+    hd_status.position=Reg(output+4);
+    hd_status.status=Reg<uint8_t>(output+3);
+  }
   Reg<uint8_t>(output)=0;
   if (!period || !Wait(output,2,0))
     return;
@@ -171,7 +187,7 @@ void HDTone(unsigned period)
   unsigned frames=HDSquare(wave,period,SYS_TIMER_FREQ);
   if (!fault && frames) {
     // Two descriptors, each starting at a 128-byte boundary.
-    Stream(output,1,play,wave,frames*4);
+    hd_status.stage=Stream(output,1,play,wave,frames*4)?8:7;
   }
 }
 

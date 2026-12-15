@@ -164,8 +164,22 @@ display at least 528 pixels tall it shows one line below the desktop.
 For an installed hard drive, `make efi-hd-usb-debug` builds
 `build/EFI/BOOT/BOOTX64-HD-USB.EFI` with the same display. Both
 regular images omit the line. H marks a hub and + a duplicate HID.
+On a screen at least 560 pixels tall the second line shows the
+HDA codec and subsystem IDs, initialization stage, headphone sense,
+last playback position, stream status and usable MiB in hexadecimal.
+After `Mute(OFF);Beep(60);` check the stage. Values 00 through 03
+mean the controller or rings were unavailable. Stage 04 means the
+codec did not match. Stage 05 configures the codec and 06 means ready.
+Stage 07 indicates a stream reset or start failure. At 08 playback
+started. A high nibble of E indicates a verb timeout. The DMA value
+is sampled when the note stops. A moving DMA position alone cannot
+verify speaker output.
+
 With a virtual hub on controller 1A and direct devices on 1D, the
 keyboard entered `6*7;` and the mouse moved after removing the hub.
+On the physical iMac both wired devices failed when hub support first
+shipped for testing. Giving direct ports priority restored the keyboard
+and mouse, and `Let2Drv('D')->size;` returned 134215680.
 
 Read the two groups from left to right. Each starts with a PCI device
 number (1A or 1D) and a routing result. U means EHCI released the ports.
