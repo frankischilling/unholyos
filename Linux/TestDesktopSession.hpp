@@ -692,9 +692,11 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
     cmd(R"(U8 *ci="public I64i CmpStaleExport;\nCmpStaleExport=UnboundCmpName;\n";)");
     cmd(R"(FileWrite("Partial.HC",ci,StrLen(ci));)");
     cmd(R"("DI %X\n",Cmp("Partial.HC",,"Bad.BIN");)");
-    wait_text("DI 2");
-    const auto rejected = save_diagnostic("compiler-partial.bin");
-    Check(rejected.find(R"(Invalid lval at "UnboundCmpName")") != std::string::npos &&
+    // The diagnostic can scroll the short return value off the left edge.
+    wait_text("Warns:0 Code:0 Size:0");
+    const auto rejected = save_diagnostic("compiler-partial.bin", true);
+    Check(rejected.find("DI 2\n") != std::string::npos &&
+              rejected.find(R"(Invalid lval at "UnboundCmpName")") != std::string::npos &&
               rejected.find("FL:A:/Partial.HC,2") != std::string::npos &&
               rejected.find("Errs:2 Warns:0 Code:0 Size:0") != std::string::npos,
           "Failed partial Cmp reported the wrong error, source, or output size");

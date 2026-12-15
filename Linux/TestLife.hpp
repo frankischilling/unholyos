@@ -13,7 +13,8 @@ static void VerifyLife(CCharacterGraphicsTest &test,bool aot)
   const auto old_draw=ReadPhysical<1>(vm,draw)[0];
   if (aot) {
     test.enter_setup("CBlkDev *ld=BlkDevNextFreeSlot('B',BDT_RAM);");
-    test.enter_setup("ld->max_blk=511;BlkDevAdd(ld,,0,1);");
+    test.enter_setup(R"(ld->max_blk=511;"Life RAM %d\n",BlkDevAdd(ld,,0,1);)");
+    test.wait_text("Life RAM 1");
     test.enter_setup(R"("LC %d\n",Cmp("::/Demo/Graphics/Life.HC",,"B:/Life.BIN");)");
     test.wait_text("LC 0");
     test.enter_setup(R"(Load("B:/Life.BIN");)");

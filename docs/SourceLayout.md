@@ -6040,6 +6040,17 @@ reference's indirect form, the store leaves the prior accumulator as the
 expression result. The backend probe checks that case with a right-hand call
 whose return bits are known.
 
+`Compiler/OptPass4.HC::OptIC4` marks folded addresses with `ICF_BY_VAL`.
+For a direct `F64` update, the C++ emitter uses the frame, indexed memory
+or RIP-relative location in both the x87 arithmetic instruction and the
+store. It reloads the rounded value only when the expression needs it.
+Register operands use stack slots in right-to-left order. With two
+registers the store replaces the older slot before the destination pop.
+These forms preserve RAX when the statement discards the result.
+For a bare pointer, `ICFOpEqu` reads the pointer into RCX and uses a
+snapshot of the old value on the stack. Calls that can change a computed
+address still require saving that address across the right expression.
+
 `Compiler/BackLib.UCPP::ICBuiltInFloatConst` selects the same x87 constant
 instructions as `Compiler/BackLib.HC`. `OPTf_NO_BUILTIN_CONST` keeps π and
 the logarithm constants at binary64. Ordinary floating literals use

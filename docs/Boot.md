@@ -8133,6 +8133,25 @@ timestamp rule. It verifies the debugger record sizes through the
 HolyC type information. Both native builds and pinned TempleOS report
 `Function segment cache 3F`.
 
+`Linux/Fixtures/FloatUpdateProbe.HC` runs 24 compound assignments as JIT
+functions and again from a loaded module. Each hexadecimal digit checks
+the first source line (1), the continuation line (2), the return bits
+or saved RAX (4), and the destination and neighboring cells (8). The
+pinned compiler reports `E` for every case. Only the continuation line
+has a code address. The cases include aliased operands, a stack-resident
+pointer, register pairs, indexed memory, a global and a sum whose low
+bit would disappear if rounded before the update.
+
+The full source map test includes this probe. To run it separately with
+QEMU 8.2.2, PC, one qemu64 CPU and 512 MiB, use the following commands.
+
+```sh
+make -j4 build/Linux/TestBoot build/source-map-test.iso
+build/Linux/TestBoot --float-update qemu-system-x86_64 build/source-map-test.iso build/update
+build/Linux/TestBoot --float-update-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/update-reference
+```
+
 `Linux/Fixtures/StackProbe.HC` checks the HolyC stack record and its
 inclusive bounds, live callers, and the saved return address and frames
 of a suspended child. It checks the 56-byte difference between the

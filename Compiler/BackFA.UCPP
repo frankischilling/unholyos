@@ -46,16 +46,8 @@ bool ICFPush(CCodeOut &out, const CIntermediateCode *code,
   return true;
 }
 
-struct CFloatOperand
-{
-  CBranchMemory mem{};
-  uint64_t bits=0;
-  uint8_t reg=0;
-  bool imm=false;
-};
-
-static bool ICFStoreOperand(CCodeOut &out,const CIntermediateCode *code,
-                            const CIntermediateCode &node,CFloatOperand &arg)
+bool ICFStoreOperand(CCodeOut &out,const CIntermediateCode *code,
+                     const CIntermediateCode &node,CFloatOperand &arg)
 {
   if (FltConst(node,arg.bits)) {
     arg.imm=true;
@@ -154,11 +146,9 @@ bool ICFOpStore(CCodeOut &out,const CIntermediateCode *code,
   out.FloatMem(0xDD,3,pair);
   if (pair)
     out.StackAdjust(8);
-  if (dst.reg) {
-    if (dst.reg>=8)
-      out.Bytes(0x49);
-    out.Bytes(0x58+(dst.reg&7));
-  } else
+  if (dst.reg)
+    out.PopReg(dst.reg);
+  else
     ICBranchMemOp(out,CMemOp::Pop,RT_F64,dst.mem);
   return true;
 }

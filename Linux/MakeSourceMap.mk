@@ -3,7 +3,7 @@ SOURCE_MAP_PROBES := $(addprefix Linux/Fixtures/,SourceMapProbe.HC \
 	ExternMapProbe.HC AsmMapOrderProbe.HC FrameLineProbe.HC BranchLineProbe.HC \
 	LabelLineProbe.HC StoreLineProbe.HC SwitchMapProbe.HC FoldLineProbe.HC \
 	FloatLineProbe.HC DecBranchProbe.HC EmptyUpdateProbe.HC \
-	FloatStoreProbe.HC LeftOperandProbe.HC PointerOperandProbe.HC \
+	FloatStoreProbe.HC FloatUpdateProbe.HC LeftOperandProbe.HC PointerOperandProbe.HC \
 	RankProbe.HC ArgumentFrameProbe.HC SegmentStoreProbe.HC \
 	AsmLocalProbe.HC ConditionFieldProbe.HC \
 	DeadLabelProbe.HC OperatorLineProbe.HC LabelFlowProbe.HC BitOperandProbe.HC \
