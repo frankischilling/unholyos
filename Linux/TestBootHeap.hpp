@@ -1119,15 +1119,13 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
   const uint64_t terminal_used =
       desktop ? VerifyAdamTerminalHeap(vm, expected_data_hc, adam) : 0;
   std::smatch menu_report;
-  uint64_t editor_template=0,adam_menu=0,editor_menu_used=0;
+  uint64_t adam_menu=0,editor_menu_used=0;
   if (desktop && std::regex_search(output,menu_report,
-                                    std::regex(R"(editor menu template (0x[0-9a-f]+))"))) {
-    editor_template=std::stoull(menu_report[1].str(),nullptr,16);
+                                    std::regex(R"(editor menu (0x[0-9a-f]+))"))) {
     adam_menu=ReadPhysical<1>(vm,adam+offsetof(CTask,cur_menu))[0];
-    Check(adam_menu && adam_menu!=editor_template,
-          "Adam did not get a private copy of the editor menu");
-    editor_menu_used=VerifyEditorMenu(vm,editor_template,expected_data_hc,adam)+
-                     VerifyEditorMenu(vm,adam_menu,expected_data_hc,adam);
+    Check(adam_menu && adam_menu==std::stoull(menu_report[1].str(),nullptr,16),
+          "Adam's editor menu changed during startup");
+    editor_menu_used=VerifyEditorMenu(vm,adam_menu,expected_data_hc,adam);
   }
   // The two God FIFOs each use a 32-byte record and a 16 KiB buffer.
   const uint64_t god_fifo_used = desktop ? 2 * (32 + 16 + 33 * page - 24) : 0;
@@ -1178,12 +1176,12 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
     VerifyCompilerAllocation(vm, task_header[3], heaps[1], 1024 * 8);
     Check(task_header[0] == adam_table && task_header[1] == 1023 &&
               !task_header[2], "Startup task did not inherit Adam's namespace");
-    if (editor_template && (task==left || task==right)) {
+    const bool terminal_menu=adam_menu && (task==left || task==right);
+    if (terminal_menu) {
       const auto menu=ReadPhysical<1>(vm,task+offsetof(CTask,cur_menu))[0];
-      Check(menu && menu!=editor_template && menu!=adam_menu &&
-                ReadPhysical<3>(vm,menu)[2]==task,
+      Check(menu && menu!=adam_menu,
             "Startup terminal did not get a private editor menu");
-      VerifyCompilerAllocation(vm,menu,heaps[1],sizeof(CMenu));
+      VerifyEditorMenu(vm,menu,heaps[1],task);
     }
     code_used += task_allocation[1];
     code.alloced += task_code.alloced;
@@ -1195,8 +1193,11 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
       Check(data_hc[0] == expected_data_hc &&
                 task_data.alloced > 256 * 1024,
             "Invalid startup task data heap usage");
-      Check(!task_code.used && !task_code.alloced,
-            "Startup task allocated duplicate compiler class records");
+      // MenuNewSub frees each compiled argument. MAllocSmallChunk keeps
+      // the first 16 pages for the terminal's next code allocation.
+      const uint64_t menu_bytes=terminal_menu ? 16*page : 0;
+      Check(!task_code.used && task_code.alloced==menu_bytes,
+            "Unexpected code heap usage after startup menu parsing");
       data_used += code_hc[1] + data_hc[1];
       data_alloced += task_data.alloced;
       data_used_ranges.insert(data_used_ranges.end(), task_data.ranges.begin(),

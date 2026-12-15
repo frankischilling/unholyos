@@ -174,6 +174,7 @@ void EdLineDown(CDoc &doc, int64_t sc);
 void EdCharDel(CDoc &doc);
 void EdLineDel(CDoc &doc);
 bool EdCharIns(CDoc &doc, int64_t ch, int64_t sc);
+extern "C" void DocTopCpp(CDoc *doc);
 extern "C" void DocBottomCpp(CDoc *doc);
 extern "C" void DocCenterCpp(CDoc *doc, int64_t recalc_flags);
 extern "C" void DocCollapseCpp(uint8_t collapse, CDoc *doc);

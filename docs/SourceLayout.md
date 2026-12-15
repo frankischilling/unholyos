@@ -2391,10 +2391,12 @@ button therefore leaves its state storage in place.
 original 15-column scrolling field beside the task address. The bottom
 border uses the editing-status callbacks from `Adam/DolDoc/DocEd.HC`.
 The editor uses a 16-column title and the original line and column fields.
-`DocTermNew` uses Terry A. Davis's unchanged `Doc/EdPullDown.DD` from
-the boot volume when it is present. Adam parses the menu during startup.
-Each terminal gets its own entries for checked states and shortcuts
-without allocating a second compiler namespace. The focused editor
+`DocTermNew` calls `MenuFile` for each terminal, as in
+`Adam/DolDoc/DocTerm.HC`. The distribution includes Terry A. Davis's
+unchanged `Doc/EdPullDown.DD`. Each terminal reads the current file on
+the boot volume and owns its checked states and shortcuts. Minimal test
+images can omit the file, so the rewrite checks for it before parsing.
+The focused editor
 supplies the File, Edit, Insert, Program, View and Help pull-downs at the
 screen's top edge and through the GUI key.
 `DocEd` lets `Refresh(2, TRUE)` request full refreshes for entry into the
@@ -7753,8 +7755,14 @@ also verifies that an enclosing break lock stays held. `DocPutKey.UCPP` follows
 `Adam/DolDoc/DocPutKey.HC` for Ctrl+A Save As, Ctrl+S Save, and
 Ctrl+Shift+S Toggle AutoSave. After Save As, the editor resolves the
 new filename before replacing its directory context. F5 uses that
-context to resolve relative file links. Raw-mode editing and the
-terminal's editor pull-down menu remain pending.
+context to resolve relative file links. In raw mode, `Ed` delegates to
+`EdLiteCpp` in `Kernel/EdLite.UCPP`.
+
+As in `Adam/DolDoc/DocEd.HC`, `DocEd` recalculates the border and the
+document while tag callbacks can still see the caller's documents.
+Unless the caller supplies `DOF_DONT_HOME`, `DocTop` from
+`Adam/DolDoc/DocRecalcLib.HC` recalculates the document again as it
+moves to the top. The editor then installs the new documents on the task.
 
 The formatting shortcuts in `Adam/DolDoc/DocPutKey.HC` go through
 `DocPutKey.UCPP` and the existing DolDoc parser. Ctrl+I inserts

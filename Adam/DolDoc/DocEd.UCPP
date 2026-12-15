@@ -135,12 +135,12 @@ extern "C" uint64_t DocEdCpp(CDoc *doc, int64_t dof_flags)
   bind("$DA+BD+RD-TRM,A=\"Line:%%04d \"$", doc->line);
   bind("$DA+BD+RD-TRM,A=\"Col:%%04d\"$", doc->col);
   DocPutS(*border, "\n", 1);
-  if (!(dof_flags & DOF_DONT_HOME)) {
-    doc->cur_entry = doc->head.next;
-    doc->cur_col = doc->cur_entry->min_col;
-    doc->top_line_num = doc->line_start_col = 0;
-    DocFormFwd(*doc);
-  }
+
+  // Tag callbacks during initial layout still see the caller's documents.
+  DocRecalc(*border);
+  DocRecalc(*doc);
+  if (!(dof_flags & DOF_DONT_HOME))
+    DocTopCpp(doc);
   task->border_doc = border;
   if (doc != old_display)
     doc->parent_doc = old_display;
@@ -148,13 +148,13 @@ extern "C" uint64_t DocEdCpp(CDoc *doc, int64_t dof_flags)
   if (!(dof_flags & DOF_DONT_TEXT_ATTR))
     task->text_attr = 0xF0;
   task->display_flags |= DISPLAYF_NOT_RAW;
-  if (!(dof_flags & DOF_DONT_SHOW))
+  if (!(dof_flags & DOF_DONT_SHOW)) {
     task->display_flags |= DISPLAYF_SHOW;
+    WinZBufUpdateCpp();
+  }
   if (dof_flags & DOF_SIZE_MIN)
     doc->flags |= DOCF_SIZE_MIN;
-  DocRecalc(*doc);
   DocUnlock(*doc);
-  WinZBufUpdateCpp();
   if (!(dof_flags & DOF_DONT_WINMGR_SYNC)) {
     RefreshCpp(2, true);
     if (doc->flags & DOCF_SIZE_MIN)

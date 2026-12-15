@@ -1234,6 +1234,8 @@ static int TestCompilerDiagnostics(int argc, char **argv, std::string_view mode)
     return 1;
   const auto dir = argc == 5 ? fs::absolute(argv[4]) : fs::path(path);
   try {
+    if (diagnostic == CDesktopTest::MenuDiagnostic && !reference)
+      VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DocTermProbe.HC", "DocTermProbe.HC");
     if (diagnostic == CDesktopTest::ExternImportOption && !reference)
       for (const auto *source : {"ExternImportOption.PRJ", "ExternImportOptionInvalid.HC"})
         VerifyHostModuleMedia(argv[3], fs::path("Linux/Fixtures") / source, source);

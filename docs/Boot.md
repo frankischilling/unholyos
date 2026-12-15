@@ -7620,6 +7620,14 @@ terminal DolDoc links to `FL:A:/BadMenu.HC,3` and shows the linked source line.
 The same active menu remains on the stack after the exception. Symbolic
 backtrace rendering depends on the guest's own symbol information.
 
+The same session runs `Linux/Fixtures/DocTermProbe.HC`. It writes two
+versions of `A:/Doc/EdPullDown.DD` and starts a child terminal for each.
+Each child temporarily selects A as the boot drive. The test checks the
+menu owner, action values 73 and 94, and the parent's original menu.
+It also counts tag callbacks before `DocEd` replaces the caller's documents
+and checks that Escape and Shift+Escape restore them. Both compiler builds
+and stock TempleOS printed `Terminal setup F` in QEMU 8.2.2.
+
 ```sh
 make -j4 test-menu-diagnostic
 build/Linux/TestBoot --menu-diagnostic-reference qemu-system-x86_64 \
