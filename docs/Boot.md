@@ -114,8 +114,16 @@ controller, the kernel cannot mount the DVD. Select Clang with
 `make test` also builds `build/unholyos-startup-test.iso` with the original `StartOS.HC.Z`, compiler fixtures, and eleven TOSB module fixtures. The guest asks for `/StartOS.HC` through `FileRead` and reports the length and checksum of the expanded bytes. At 512 MiB, 3 GiB, and 4.5 GiB, the test scans the lexer fixtures, compiles and runs scalar HolyC expressions and functions, compiles and runs the original `Demo/Print.HC` from source, and runs the compiled modules from the RedSea DVD. `build/unholyos.iso` is the standard boot image.
 
 The GCC and Clang workflows each start ten shards in parallel. Each shard
-builds the tools and images its tests need. The workflows cache Ubuntu package
-downloads and reuse C++ compilation results with ccache. The main branch
+builds the tools and images its tests need. On a cache miss, APT downloads
+the packages missing from the runner image. Each job unpacks them under
+`$RUNNER_TEMP/qemu-tools`. The cache key includes the runner image version
+because a different image can require different libraries. Ubuntu's QEMU
+looks for firmware under absolute system paths, so `Linux/RunQemu.cpp`
+passes the unpacked QEMU, SeaBIOS and iPXE directories with `-L` before
+forwarding the test arguments. Local Make targets still use `$(QEMU)`
+directly.
+
+The workflows reuse C++ compilation results with ccache. The main branch
 saves one compiler cache per toolchain on each successful run of shard 2.
 Each shard restores the most recent matching compiler cache. The planner
 and media tools compile to individual host objects and share the host
@@ -125,7 +133,10 @@ while guests boot or wait for input. `Linux/TestPlan.cpp`
 reads the prerequisites of `make test` from GNU Make's database and assigns
 each target to one shard. The weights use rounded mean timings from the
 December 11, 2026 GCC and Clang main runs (48867238070 and 48867238039).
-They include all TestBoot invocations for each target. Unmeasured targets
+They include all TestBoot invocations for each target. The Adam failure
+cases and FixedPoint lecture used to share a shard. Their updated weights
+come from runs 49494377980, 49494377944, 49496756551 and 49496756566
+on December 15. The planner starts them on separate shards. Unmeasured targets
 default to 20 seconds. The serial 512 MiB startup and guest-built DVD
 checks start ahead of shorter cases. RAM boot, PoleZeros, function-record,
 assembler, and multicore checks can run in parallel. Compiler failure tests

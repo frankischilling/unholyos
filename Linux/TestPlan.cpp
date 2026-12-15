@@ -14,6 +14,7 @@ static unsigned Weight(std::string_view target)
   // Mean TestBoot times from the GCC and Clang main runs on 2026-12-11,
   // rounded to five seconds. Sum all invocations belonging to a Make target.
   // The hymn previews and theme use local QEMU timings.
+  // Adam failures and FixedPoint use the four Dec 15 runs in docs/Boot.md.
   constexpr std::pair<std::string_view,unsigned> weights[]{
       {"test-account-home", 5},
       {"test-adam-help", 15},
@@ -75,7 +76,7 @@ static unsigned Weight(std::string_view target)
       {"test-color-conversions", 5},
       {"test-comm", 15},
       {"test-compiler-defines", 5},
-      {"test-compiler-failures-adam", 35},
+      {"test-compiler-failures-adam", 120},
       {"test-compiler-failures-desktop", 70},
       {"test-compiler-failures-module", 30},
       {"test-compiler-failures-opcodes", 15},
@@ -146,7 +147,7 @@ static unsigned Weight(std::string_view target)
       {"test-file-diff", 15},
       {"test-file-manager", 55},
       {"test-fixed-array-init", 5},
-      {"test-fixed-point-lecture", 90},
+      {"test-fixed-point-lecture", 105},
       {"test-flap-bat", 25},
       {"test-float-equality", 15},
       {"test-flood-spans", 30},
