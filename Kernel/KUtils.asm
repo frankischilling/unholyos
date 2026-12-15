@@ -487,6 +487,8 @@ EXTERN FSizeCpp,FOpenGuestCpp,FCloseCpp,FBlkReadGuestCpp,FBlkWriteGuestCpp
 EXTERN FileAttrCpp,CopySingleCpp
 EXTERN DelGuestCpp,CopyCpp,MoveCpp,CopyTreeCpp,DelTreeCpp,TouchCpp,DirMkGuestCpp,ScanFlagsCpp
 EXTERN DskChkCpp,DskPrtCpp,DrvViewCpp,DskViewCpp,DrvUnusedCpp
+EXTERN ISightPreviewCpp
+GLOBAL ISightPreviewHC
 EXTERN ATARepCpp,ATARepFindCpp,ATAIDDrvsCpp,ATAMountCpp,MountIDEAutoCpp
 EXTERN ATAPIStartStopCpp,ATAProbeCpp
 EXTERN CompressBufCpp,ExpandBufCpp
@@ -1102,6 +1104,7 @@ HOLYC_CPP ATAMountHC,ATAMountCpp,5
 HOLYC_CPP ATAPIStartStopHC,ATAPIStartStopCpp,3
 HOLYC_CPP ATAProbeHC,ATAProbeCpp,3
 HOLYC_CPP MountIDEAutoHC,MountIDEAutoCpp,0
+HOLYC_CPP ISightPreviewHC,ISightPreviewCpp,0
 HOLYC_CPP DrvViewHC,DrvViewCpp,1
 HOLYC_CPP DskViewHC,DskViewCpp,1
 HOLYC_CPP DrvUnusedHC,DrvUnusedCpp,1

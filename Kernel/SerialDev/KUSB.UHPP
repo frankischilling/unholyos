@@ -2,6 +2,7 @@
 
 #include <stdint.h>
 
+bool ISightDisplay();
 void USBInitAll();
 void USBPoll();
 void USBService();

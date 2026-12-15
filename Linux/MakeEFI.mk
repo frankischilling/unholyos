@@ -40,7 +40,7 @@ test-ahci: $(BUILD)/Linux/TestAHCI
 
 test: test-ahci
 
-$(BUILD)/Linux/TestUSB: Linux/TestUSB.cpp Kernel/SerialDev/KUSB.UHPP Kernel/SerialDev/KUSBStorage.UHPP
+$(BUILD)/Linux/TestUSB: Linux/TestUSB.cpp Kernel/SerialDev/KUSB.UHPP Kernel/SerialDev/KUSBStorage.UHPP Kernel/SerialDev/KUSBVideo.UHPP
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
 

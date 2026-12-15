@@ -1,6 +1,7 @@
 #include "../../Kernel/KernelB.UHPP"
 #include "GrExt.UHPP"
 #include "../../Kernel/BootEFI.UHPP"
+#include "../../Kernel/SerialDev/KUSB.UHPP"
 #include "../DolDoc/DolDoc.UHPP"
 #include "GrGlbls.UHPP"
 #include "GrScrnEFI.UHPP"
@@ -334,7 +335,8 @@ extern "C" void GrUpdateVGAGraphicsCpp()
   auto *alias = text.vga_alias;
   const bool flush = GrTakeVGAFlush();
   if (sys_efi.frame && words==GR_WIDTH/64 && gr.zoomed_dc->height==GR_HEIGHT) {
-    GrUpdateEFI(src,cache,flush);
+    if (!ISightDisplay())
+      GrUpdateEFI(src,cache,flush);
     return;
   }
   if (alias==aperture && words==GR_WIDTH/64 &&

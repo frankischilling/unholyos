@@ -1,5 +1,27 @@
 # Live EFI boot on iMac8,1
 
+## Built-in iSight
+
+From `D:/Home`, enter `#include "WebCam.HC"` to start a local color
+preview. Press any key to close it. The program does not record video
+or audio. Keep the EFI loader and `Compiler/Compiler.BIN` from the same
+build so the HolyC declaration and kernel entry point agree.
+
+The iMac8,1 here has an Apple 05ac:8502 on EHCI 00:1d.7 port 4.
+The driver checks the device ID, negotiates UVC 1.0 YUY2 at 320 by 240
+and doubles pixels into the centered EFI desktop. It drops damaged or
+incomplete frames. The window manager stops the stream if the program
+exits or frames stop arriving. If a drive already uses that controller,
+the preview reports it as busy. The Bluetooth controller (05ac:820f)
+and infrared receiver (05ac:8242) are separate devices.
+
+This extends the supplemental `KUSB.HC` work. The reference has no
+iSight interface. The preview uses the EFI screen update in place of
+the usual indexed image while the camera is active.
+
+## Build
+
+
 Build the regular RedSea DVD and its x86-64 EFI wrapper on Linux or WSL.
 
 ```sh

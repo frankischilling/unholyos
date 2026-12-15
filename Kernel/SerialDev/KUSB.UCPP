@@ -2,6 +2,9 @@
 #include "KUSB.UHPP"
 #include "HDA.UHPP"
 #include "KUSBStorage.UHPP"
+#include "KUSBVideo.UHPP"
+
+extern "C" uint64_t ScanKeyCpp(int64_t *,int64_t *,uint8_t);
 #include "../BlkDev/DskAddDev.UHPP"
 #include "../BootEFI.UHPP"
 
@@ -592,17 +595,17 @@ bool HighWait(volatile uint32_t &reg,unsigned mask,unsigned value,unsigned ms)
   return false;
 }
 
-bool HighReady()
+bool HighReady(CEHCI *bus=high_disk,unsigned port=high_port)
 {
-  return high_disk && (high_disk->op[17+high_port]&0x2007)==5;
+  return bus && (bus->op[17+port]&0x2007)==5;
 }
 
 bool HighPacket(unsigned addr,unsigned ep,unsigned pid,unsigned toggle,
-                void *data,unsigned bytes)
+                void *data,unsigned bytes,CEHCI *bus=high_disk,unsigned port=high_port)
 {
-  if (bytes>sizeof(high_buf) || high_fault || !HighReady())
+  if (bytes>sizeof(high_buf) || high_fault || !HighReady(bus,port))
     return false;
-  auto *op=high_disk->op;
+  auto *op=bus->op;
   if (bytes && pid!=1)
     MemCpy(high_buf,data,bytes);
   high_td.next=high_td.alt=1;
@@ -627,7 +630,7 @@ bool HighPacket(unsigned addr,unsigned ep,unsigned pid,unsigned toggle,
   }
   __atomic_thread_fence(__ATOMIC_SEQ_CST);
   auto status=high_td.token;
-  if (!done || (status&0x7FFF007C) || !HighReady()) {
+  if (!done || (status&0x7FFF007C) || !HighReady(bus,port)) {
     bulk_error=status;
     return false;
   }
@@ -636,11 +639,13 @@ bool HighPacket(unsigned addr,unsigned ep,unsigned pid,unsigned toggle,
   return true;
 }
 
-bool HighControl(unsigned addr,CUSBRequest req,uint8_t *data=nullptr)
+bool HighControl(unsigned addr,CUSBRequest req,uint8_t *data=nullptr,
+                 CEHCI *bus=high_disk,unsigned port=high_port)
 {
-  return HighPacket(addr,0,2,0,&req,8) &&
-         (!req.length || HighPacket(addr,0,1,1,data,req.length)) &&
-         HighPacket(addr,0,req.length?0:1,1,nullptr,0);
+  unsigned in=req.type>>7;
+  return HighPacket(addr,0,2,0,&req,8,bus,port) &&
+         (!req.length || HighPacket(addr,0,in,1,data,req.length,bus,port)) &&
+         HighPacket(addr,0,req.length?!in:1,1,nullptr,0,bus,port);
 }
 
 bool HighStop()
@@ -655,7 +660,7 @@ bool HighStop()
   return halted;
 }
 
-bool HighConfigure(CEHCI &bus,unsigned device,unsigned port)
+bool HighReset(CEHCI &bus,unsigned device,unsigned port)
 {
   auto *op=bus.op;
   PCIWriteU16(0,device,7,4,PCIReadU16(0,device,7,4)|6);
@@ -682,7 +687,12 @@ bool HighConfigure(CEHCI &bus,unsigned device,unsigned port)
   if (!HighWait(state,0x100,0,100))
     return false;
   Delay(20);
-  if (!HighReady())
+  return HighReady(&bus,port);
+}
+
+bool HighConfigure(CEHCI &bus,unsigned device,unsigned port)
+{
+  if (!HighReset(bus,device,port))
     return false;
   uint8_t data[256];
   disk_stage='D';
@@ -711,9 +721,153 @@ bool HighConfigure(CEHCI &bus,unsigned device,unsigned port)
   return true;
 }
 
+unsigned camera_state;
+
+// The iMac's built-in camera is on 00:1d.7 port four. Keep DMA in
+// low memory and use a separate periodic list from the disk's async queue.
+constexpr unsigned cam_slots=64,cam_port=3;
+alignas(4096) uint32_t cam_list[1024];
+CUSBVideoTD cam_td[cam_slots];
+alignas(4096) uint8_t cam_data[cam_slots][8*3072];
+uint8_t cam_image[320*240*2];
+CUSBVideoFrame cam_frame;
+unsigned cam_bytes,cam_cursor,cam_frames,cam_errors;
+uint64_t cam_lease,cam_deadline;
+
+void CameraOff()
+{
+  auto *op=high_bus[1].op;
+  op[0]=0;
+  if (!HighWait(op[1],1<<12,1<<12,100))
+    high_fault=true;
+  // Reset the streaming interface before returning it to the companion.
+  op[17+cam_port]=0x1102;
+  Delay(55);
+  op[17+cam_port]=0x1000;
+  HighWait(op[17+cam_port],0x100,0,100);
+  op[16]=0;
+  MemSet(cam_image,0,sizeof(cam_image));
+  MemSet(cam_data,0,sizeof(cam_data));
+  VGAFlush();
+}
+
+// Return the failed negotiation step for the terminal diagnostic.
+unsigned CameraStart()
+{
+  auto &bus=high_bus[1];
+  if (!HighReset(bus,29,cam_port))
+    return 1;
+  auto control=[&](CUSBRequest req,uint8_t *data=nullptr) {
+    return HighControl(1,req,data,&bus,cam_port);
+  };
+  uint8_t desc[2048];
+  if (!HighControl(0,{0x80,6,0x100,0,18},desc,&bus,cam_port) ||
+      desc[0]!=18 || desc[1]!=1 || desc[7]!=64 ||
+      desc[8]!=0xAC || desc[9]!=5 || desc[10]!=2 || desc[11]!=0x85)
+    return 2;
+  if (!HighControl(0,{0,5,1,0,0},nullptr,&bus,cam_port))
+    return 3;
+  Delay(10);
+  if (!control({0x80,6,0x200,0,9},desc) || desc[1]!=2 || desc[5]!=1)
+    return 4;
+  uint16_t len=desc[2]|desc[3]<<8;
+  if (len<9 || len>sizeof(desc) || !control({0x80,6,0x200,0,len},desc) ||
+      !ISightMode(desc,len,1).alt || !control({0,9,1,0,0}))
+    return 5;
+  Delay(20);
+  // UVC 1.0 VS_PROBE_CONTROL and VS_COMMIT_CONTROL. Format 2, frame 3
+  // is the camera's YUY2 320x240 mode, 333333 units of 100 ns per frame.
+  uint8_t probe[26]{1,0,2,3,0x15,0x16,5,0};
+  if (!control({0x21,1,0x100,1,26},probe) ||
+      !control({0xA1,0x81,0x100,1,26},probe))
+    return 6;
+  uint32_t payload;
+  MemCpy(&payload,probe+22,4);
+  auto mode=ISightMode(desc,len,payload);
+  if (!mode.alt || probe[2]!=2 || probe[3]!=3)
+    return 7;
+  if (!control({0x21,1,0x200,1,26},probe) ||
+      !control({1,11,uint16_t(mode.alt),1,0}))
+    return 8;
+  cam_bytes=mode.Bytes();
+  cam_frame={};
+  cam_frames=cam_errors=0;
+  for (unsigned i=0;i<cam_slots;i++)
+    cam_td[i].Init(Phys(cam_data[i]),mode);
+  for (unsigned i=0;i<1024;i++)
+    cam_list[i]=Phys(cam_td+i%cam_slots);
+  auto *op=bus.op;
+  __atomic_thread_fence(__ATOMIC_SEQ_CST);
+  op[5]=Phys(cam_list);
+  cam_cursor=((op[3]>>3)+2)&1023;
+  op[0]=0x10011;
+  if (!HighWait(op[1],1<<14,1<<14,100))
+    return 9;
+  cam_deadline=GetTSC()+Ticks(4000);
+  return 0;
+}
+
+void CameraDraw()
+{
+  // Double each pixel into the normal 640x480 desktop rectangle.
+  for (unsigned y=0;y<240;y++) {
+    auto *row=reinterpret_cast<volatile uint32_t *>(sys_efi.frame+2*y*sys_efi.pitch);
+    auto *next=row+sys_efi.pitch/4;
+    auto *p=cam_image+640*y;
+    for (unsigned x=0;x<640;x+=4,p+=4) {
+      auto a=USBVideoColor(p[0],p[1],p[3],sys_efi.rgb);
+      auto b=USBVideoColor(p[2],p[1],p[3],sys_efi.rgb);
+      row[x]=a;
+      row[x+1]=a;
+      row[x+2]=b;
+      row[x+3]=b;
+      next[x]=a;
+      next[x+1]=a;
+      next[x+2]=b;
+      next[x+3]=b;
+    }
+  }
+}
+
+void CameraPoll()
+{
+  auto *op=high_bus[1].op;
+  unsigned now=(op[3]>>3)&1023;
+  unsigned elapsed=(now-cam_cursor)&1023;
+  if (elapsed>1021)
+    return;
+  if (elapsed>=cam_slots-2) {
+    cam_frame.bad=true;
+    cam_cursor=(now-cam_slots+4)&1023;
+  }
+  while (cam_cursor!=now) {
+    unsigned slot=cam_cursor%cam_slots;
+    auto &td=cam_td[slot];
+    for (unsigned i=0;i<8;i++) {
+      uint32_t status=td.transaction[i];
+      unsigned n=(status>>16)&4095;
+      if ((status>>28) || n>cam_bytes) {
+        ++cam_errors;
+        cam_frame.bad=true;
+      } else if (n) {
+        __atomic_thread_fence(__ATOMIC_ACQUIRE);
+        if (cam_frame.Packet(cam_data[slot]+i*cam_bytes,n,cam_image,sizeof(cam_image))) {
+          CameraDraw();
+          ++cam_frames;
+          cam_deadline=GetTSC()+Ticks(3000);
+        }
+      }
+    }
+    td.Arm(cam_bytes);
+    cam_cursor=(cam_cursor+1)&1023;
+  }
+}
+
 void HighProbe()
 {
   for (unsigned b=0;b<2;b++) {
+    if (b==1 && __atomic_load_n(&camera_state,__ATOMIC_ACQUIRE))
+      continue;
     auto &bus=high_bus[b];
     for (unsigned i=0;i<bus.ports && !high_fault;i++) {
       char stage=ports[b][i+i/2];
@@ -816,6 +970,70 @@ void Poll(CUSBPort &p)
 }
 }
 
+// The window manager closes abandoned previews even in text mode.
+void ISightService()
+{
+  if (__atomic_load_n(&camera_state,__ATOMIC_ACQUIRE)!=2)
+    return;
+  auto lease=__atomic_load_n(&cam_lease,__ATOMIC_ACQUIRE);
+  if (!(SYS_RUN_LEVEL&RLF_VGA) || GetTSC()>=lease || GetTSC()>=cam_deadline ||
+      !HighReady(&high_bus[1],cam_port)) {
+    CameraOff();
+    __atomic_store_n(&camera_state,0,__ATOMIC_RELEASE);
+  }
+}
+
+bool ISightDisplay()
+{
+  if (__atomic_load_n(&camera_state,__ATOMIC_ACQUIRE)!=2)
+    return false;
+  CameraPoll();
+  return true;
+}
+
+extern "C" int64_t ISightPreviewCpp()
+{
+  if (!sys_efi.frame || !sys_efi.dvd || !(SYS_RUN_LEVEL&RLF_VGA) ||
+      !sys_winmgr_task || high_bus[1].ports<=cam_port || high_fault) {
+    PutS("iSight needs the iMac EFI USB controller.\n");
+    return 0;
+  }
+  if (__atomic_test_and_set(&transferring,__ATOMIC_ACQUIRE)) {
+    PutS("USB busy. Try again.\n");
+    return 0;
+  }
+  if (high_disk==&high_bus[1] || __atomic_load_n(&camera_state,__ATOMIC_ACQUIRE)) {
+    __atomic_clear(&transferring,__ATOMIC_RELEASE);
+    PutS("iSight controller busy.\n");
+    return 0;
+  }
+  __atomic_store_n(&camera_state,1,__ATOMIC_RELEASE);
+  bulk_error=0;
+  unsigned step=CameraStart();
+  if (step) {
+    CameraOff();
+    __atomic_store_n(&camera_state,0,__ATOMIC_RELEASE);
+  }
+  __atomic_clear(&transferring,__ATOMIC_RELEASE);
+  if (step) {
+    uint64_t args[]{step,bulk_error};
+    PrintCpp("iSight setup %d TD %08X\n",2,args);
+    return 0;
+  }
+  __atomic_store_n(&cam_lease,GetTSC()+Ticks(2000),__ATOMIC_RELEASE);
+  __atomic_store_n(&camera_state,2,__ATOMIC_RELEASE);
+  bool closing=false;
+  while (__atomic_load_n(&camera_state,__ATOMIC_ACQUIRE)==2) {
+    if (!closing)
+      closing=ScanKeyCpp(nullptr,nullptr,false);
+    __atomic_store_n(&cam_lease,closing?0:GetTSC()+Ticks(2000),__ATOMIC_RELEASE);
+    SleepCpp(10);
+  }
+  uint64_t args[]{cam_frames,cam_errors};
+  PrintCpp("iSight closed. %d frames, %d USB errors.\n",2,args);
+  return cam_frames;
+}
+
 void USBInitAll()
 {
   TimeCal();
@@ -845,6 +1063,7 @@ void USBLEDs(uint32_t sc)
 // remain nonblocking even during a port reset or a stalled SET_REPORT.
 void USBService()
 {
+  ISightService();
   static uint64_t next;
   if (!sys_num_usb || GetTSC()<next || __atomic_load_n(&mounting,__ATOMIC_ACQUIRE))
     return;

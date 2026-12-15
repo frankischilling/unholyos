@@ -534,6 +534,7 @@
       KERNEL_EXPORT("ATAMount", reinterpret_cast<uintptr_t>(ATAMountHC))
       KERNEL_EXPORT("ATAPIStartStop", reinterpret_cast<uintptr_t>(ATAPIStartStopHC))
       KERNEL_EXPORT("ATAProbe", reinterpret_cast<uintptr_t>(ATAProbeHC))
+      KERNEL_EXPORT("ISightPreview", reinterpret_cast<uintptr_t>(ISightPreviewHC))
       KERNEL_EXPORT("MountIDEAuto", reinterpret_cast<uintptr_t>(MountIDEAutoHC))
       KERNEL_EXPORT("DrvView", reinterpret_cast<uintptr_t>(DrvViewHC))
       KERNEL_EXPORT("DskView", reinterpret_cast<uintptr_t>(DskViewHC))
