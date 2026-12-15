@@ -198,7 +198,8 @@ extern "C" U64 EfiMain(void *image,CSystemTable *st)
     return unsupported;
   auto *kernel=EFI_DVD+pos;
   U64 len=*reinterpret_cast<const U64 *>(kernel+24);
-  if (len<5400 || len>0x96600-0x7C00 || len>boot.bytes-pos ||
+  U64 payload=*reinterpret_cast<const U64 *>(kernel+16);
+  if (payload<5400 || payload>=len || len>0x96600-0x7C00 || len>boot.bytes-pos ||
       *reinterpret_cast<const U32 *>(kernel+4)!=0x42534F54 ||
       *reinterpret_cast<const U32 *>(kernel+5280)!=0x314D4152)
     return unsupported;
@@ -236,11 +237,11 @@ extern "C" U64 EfiMain(void *image,CSystemTable *st)
     }
     // iMac8,1 reserves the page at 0x8F000 for ACPI NVS. The kernel
     // ends below it and the initial stack lives on the other side.
-    if (Available(0x7000,0x7C00+len,bytes,stride)<0x7C00+len ||
+    if (Available(0x7000,0x7C00+payload,bytes,stride)<0x7C00+payload ||
         Available(0x96000,0x97000,bytes,stride)<0x97000) {
       if (!attempt) {
         print(u"Fixed kernel addresses or low memory unavailable. Limits ");
-        hex(Available(0x7000,0x7C00+len,bytes,stride));
+        hex(Available(0x7000,0x7C00+payload,bytes,stride));
         hex(Available(0x96000,0x97000,bytes,stride));
         hex(low);
         hex(ram.count);
@@ -252,7 +253,7 @@ extern "C" U64 EfiMain(void *image,CSystemTable *st)
     boot.mp_page=Available(0x97000,0x98000,bytes,stride)==0x98000;
     U64 result=bs.exit_boot(image,key);
     if (!result)
-      EFI_ENTER(kernel,len,&boot,&ram,source,lba);
+      EFI_ENTER(reinterpret_cast<const U8 *>(boot.dvd+pos),payload,&boot,&ram,source,lba);
     if (result!=((1ULL<<63)|2))
       return result;
   }

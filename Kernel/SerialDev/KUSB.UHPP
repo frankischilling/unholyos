@@ -21,6 +21,26 @@ struct CUSBHid
   uint16_t report_bytes;
 };
 
+inline bool USBPreferHid(bool active_downstream,bool new_downstream)
+{
+  return active_downstream && !new_downstream;
+}
+
+inline bool USBHubFind(const uint8_t *d,unsigned size,CUSBHid &hub)
+{
+  bool found=false;
+  for (;size>=2 && d[0]>=2 && d[0]<=size;size-=d[0],d+=d[0]) {
+    if (d[1]==4)
+      found=d[0]>=9 && !d[3] && d[5]==9 && !d[7];
+    if (found && d[1]==5 && d[0]>=7 && (d[2]&0xF0)==128 &&
+        (d[2]&15) && d[3]==3 && d[4] && d[4]<=8 && !d[5] && d[6]) {
+      hub={0,0,uint8_t(d[2]&15),d[4],0};
+      return true;
+    }
+  }
+  return false;
+}
+
 // Stop at each interface boundary. A composite keyboard can expose an
 // unrelated consumer-control endpoint immediately after its boot interface.
 inline bool USBHidFind(const uint8_t *p,unsigned bytes,CUSBHid &hid)

@@ -7,6 +7,7 @@
 #include "KExts.UHPP"
 #include "KernelB.UHPP"
 #include "KLoadRecords.UHPP"
+#include "BootEFI.UHPP"
 
 struct CLoadImport
 {
@@ -218,8 +219,18 @@ bool LoadKernel(CTask &task)
   MemCpy(&header,image,sizeof(header));
   if (base!=MEM_BOOT_BASE || header.org!=base ||
       header.bin_signature!=BIN_SIGNATURE_VAL || header.file_size>limit-start ||
-      header.patch_table_offset<BIN_HEADER_SIZE || header.patch_table_offset>=header.file_size ||
-      start+header.patch_table_offset!=SYS_BOOT_PATCH_TABLE_BASE)
+      header.patch_table_offset<BIN_HEADER_SIZE || header.patch_table_offset>=header.file_size)
+    return false;
+  if (sys_efi.dvd) {
+    // Firmware keeps the source payload and export records out of the heap.
+    // Only the fixed-address executable and its data need to fit below NVS.
+    uint64_t source=SYS_BOOT_PATCH_TABLE_BASE-header.patch_table_offset;
+    if (source<sys_efi.dvd || source>UINT32_MAX ||
+        (sys_efi.bytes ? source+header.file_size>sys_efi.dvd+sys_efi.bytes
+                       : source!=sys_efi.dvd))
+      return false;
+    image=reinterpret_cast<const uint8_t *>(source);
+  } else if (start+header.patch_table_offset!=SYS_BOOT_PATCH_TABLE_BASE)
     return false;
 
   auto *kernel=reinterpret_cast<CHashGeneric *>(CAlloc(sizeof(CHashGeneric),task.data_heap));
