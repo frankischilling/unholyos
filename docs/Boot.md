@@ -1194,6 +1194,15 @@ task that sleeps, wakes on its assigned CPU, and returns. The probe
 checks a task with a parent on another CPU, the invalid-CPU exception,
 and locked memory updates.
 
+The dying queue test holds CPU 1's queue lock while its child exits.
+`Kernel/KTask.HC::TaskEnd` clears the task signature before writing
+`wake_jiffy`. A fixed 10 ms sleep left the timing of the second read
+to the scheduler. GCC run 49532035387 reported `MP dying queue 0 1`.
+The probe now waits up to 2,000 ticks for both changes. It checks that
+the wake time is at least `DYING_JIFFIES` after the signal to exit,
+that the task stays out of the queue while locked and that it appears
+after the lock is released.
+
 The two- and four-CPU runs also execute Terry A. Davis's unmodified
 `Demo/MultiCore/Lock.HC` and require all 33,554,432 locked increments
 to be counted. The unlocked count varies with scheduling. The demo's
