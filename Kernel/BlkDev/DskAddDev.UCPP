@@ -1,6 +1,7 @@
 #include "../KernelB.UHPP"
 #include "../BootEFI.UHPP"
 #include "DskAddDev.UHPP"
+#include "DskAHCI.UHPP"
 #include "../../Adam/Opt/Boot/DskISORedSea.UHPP"
 
 static uint8_t *ram_owned[BLKDEVS_NUM];
@@ -766,6 +767,14 @@ extern "C" uint64_t GetBaseUnitCpp(CBlkDev *bd)
 static CDrv *BootHDMount()
 {
   auto let=blkdev.boot_drv_let;
+  if (sys_efi.dvd) {
+    TimeCal();
+    if (sys_efi.bytes || !MountAHCI())
+      return nullptr;
+    auto *drive=MountedDrive(let);
+    return drive && drive->bd && AHCIMatches(*drive->bd) && BlkDevInitCpp(drive->bd)
+               ? drive : nullptr;
+  }
   auto *drive=MountedDrive(let);
   if (!drive) {
     auto *hd=BlkDevNextFreeSlot(let,BDT_ATA);

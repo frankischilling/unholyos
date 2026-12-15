@@ -85,7 +85,12 @@ In QEMU 8.2.2 with OVMF and no i8042, the diagnostic image booted from
 a FAT16 USB stick on ICH9 EHCI 1A port 4. The UHCI companions picked up
 a keyboard on 1A port 2 and a mouse on 1D port 1. The panel showed U for
 both groups and recorded 32 keyboard reports and one mouse report. The
-terminal printed 42. The iMac uses ICH8M and still needs a second test.
+terminal printed 42. On the physical ICH8M, the second boot reached the desktop with both
+devices working. The operator confirmed pointer motion and entered
+`MountIDEAuto;`. It reported the expected 312,581,808 sectors and left
+the GPT disk unmounted. The same session showed an empty T:/Home
+listing and an error opening a file under T:/Doc. The live DVD still
+needs a separate check on this machine.
 
 ## On-demand SATA access
 
@@ -107,6 +112,43 @@ multipliers, ATAPI over SATA and disks with 4 KiB logical sectors are
 unsupported. The driver uses one command slot, 48-bit DMA commands,
 512-byte sectors and a 32-bit block range. A command failure takes the
 disk offline until reboot.
+
+## Persistent EFI hard drive
+
+`make -j12 --output-sync=target efi-hd test-ahci` builds a matched pair.
+Use `build/EFI/BOOT/BOOTX64-HD.EFI` as the boot application and put
+`build/unholyos-hd.img` at `/UNHOLYOS.IMG` in the root of the EFI system
+partition. Keep the application in a separate boot directory if another
+loader already uses the fallback path. Do not replace a used image when
+updating the loader. The image contains the guest's files and changes.
+
+This path extends `Kernel/BlkDev/DskAddDev.HC` at hard-drive startup.
+The application loads the hard-drive kernel. The kernel finds the disk
+image on the first SATA disk, checks the GPT header and partition array
+CRCs, and follows the FAT32 root directory. It requires one EFI system
+partition, 128 GPT entries of 128 bytes each, two mirrored FATs and a
+contiguous disk image. The parent filesystem stays unmounted in the guest.
+The driver translates sector numbers into the image and allows writes
+only inside its single partition. The existing FAT32 mount opens D.
+The boot drive keeps files on disk. B remains temporary.
+
+Use a clean filesystem with a verified backup. A broken or cross-linked
+parent filesystem can invalidate the allocation information. Keep exclusive
+access to the image while the guest runs. If the image is fragmented, the
+loader stops. The live USB can still boot independently.
+
+For a VM check, use a disposable GPT disk with a FAT32 EFI partition.
+Place the application at `/EFI/BOOT/BOOTX64.EFI` and the image at the
+root. VMware Workstation 17.6.4 booted this disk on SATA 0:0 with EFI,
+one CPU, 1024 MiB of RAM and 3D disabled. The serial log showed the
+image mount and reached the 64-bit kernel after Adam startup.
+
+For the QEMU check below, replace both disk definitions with
+`-drive format=raw,file=persist.img` and keep the Q35 controller and
+USB options. In QEMU 8.2.2 the guest opened D:/Home, listed Sup1, Sup2,
+Sup3 and Supplemental, and wrote a file with
+`FileWrite("OK.TXT","TEST42",6);`. After a cold boot
+`Type("OK.TXT");` printed `TEST42`.
 
 ### SATA checks
 

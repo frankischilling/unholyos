@@ -137,6 +137,7 @@ static U64 Available(U64 start,U64 limit,U64 bytes,U64 stride)
 extern "C" const U8 EFI_DVD[],EFI_DVD_END[];
 extern "C" [[noreturn]] void EFI_ENTER(const U8 *,U64,CBootEFI *,U64,U32,U32);
 
+#ifndef EFI_HARD_DRIVE
 struct [[gnu::packed]] CExtent
 {
   U32 lba;
@@ -156,6 +157,8 @@ static const CExtent *KernelExtent()
   }
   return nullptr;
 }
+
+#endif
 
 extern "C" U64 EfiMain(void *image,CSystemTable *st)
 {
@@ -178,12 +181,18 @@ extern "C" U64 EfiMain(void *image,CSystemTable *st)
   };
   print(u"UnholyOS EFI\r\n");
   CBootEFI boot{U64(EFI_DVD),U64(EFI_DVD_END)-U64(EFI_DVD),0,0,0,0};
+#ifdef EFI_HARD_DRIVE
+  U64 pos=0;
+  U32 source=3,lba=0;
+#else
   auto *e=KernelExtent();
   if (!e || e->shift>3 || boot.bytes%2048 || !e->blocks ||
       U64(e->lba)+e->blocks>boot.bytes/2048)
     return unsupported;
   U64 pos=U64(e->lba)*2048+e->shift*512;
-  if (pos>boot.bytes-5400)
+  U32 source=4+(e->shift<<16),lba=e->lba;
+#endif
+  if (boot.bytes<5400 || pos>boot.bytes-5400)
     return unsupported;
   auto *kernel=EFI_DVD+pos;
   U64 len=*reinterpret_cast<const U64 *>(kernel+24);
@@ -203,7 +212,13 @@ extern "C" U64 EfiMain(void *image,CSystemTable *st)
       reinterpret_cast<U8 *>(copy)[i]=EFI_DVD[i];
     boot.dvd=copy;
   }
+#ifdef EFI_HARD_DRIVE
+  // Keep the common EFI entry and pass no DVD extent to the hard-drive kernel.
+  boot.bytes=0;
+  print(u"Starting UnholyOS from the SATA disk image.\r\n");
+#else
   print(u"Starting the live DVD in RAM.\r\n");
+#endif
   if (st->out)
     st->out->clear(st->out);
   for (unsigned attempt=0;attempt<3;attempt++) {
@@ -230,7 +245,7 @@ extern "C" U64 EfiMain(void *image,CSystemTable *st)
     }
     U64 result=bs.exit_boot(image,key);
     if (!result)
-      EFI_ENTER(kernel,len,&boot,limit|(low<<32),4+(e->shift<<16),e->lba);
+      EFI_ENTER(kernel,len,&boot,limit|(low<<32),source,lba);
     if (result!=((1ULL<<63)|2))
       return result;
   }

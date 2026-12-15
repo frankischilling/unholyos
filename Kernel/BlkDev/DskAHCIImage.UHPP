@@ -1,0 +1,133 @@
+#pragma once
+
+#include <stdint.h>
+
+// Read-only discovery for the EFI hard-drive build. Only the contiguous
+// sectors of UNHOLYOS.IMG can back the guest disk. Never mount the parent
+// EFI filesystem as a guest drive.
+namespace AHCIImage {
+inline uint16_t U16(const uint8_t *p)
+{
+  return p[0]|p[1]<<8;
+}
+
+inline uint32_t U32(const uint8_t *p)
+{
+  return U16(p)|uint32_t(U16(p+2))<<16;
+}
+
+inline uint64_t U64(const uint8_t *p)
+{
+  return U32(p)|uint64_t(U32(p+4))<<32;
+}
+
+inline uint32_t CRC(uint32_t crc,const uint8_t *p,unsigned bytes)
+{
+  while (bytes--) {
+    crc^=*p++;
+    for (unsigned i=0;i<8;i++)
+      crc=(crc>>1)^(0xEDB88320U&-(crc&1));
+  }
+  return crc;
+}
+
+struct CExtent
+{
+  uint64_t start,count;
+};
+
+template<class Read>
+bool ESP(Read read,uint64_t sectors,CExtent &esp)
+{
+  uint8_t s[512];
+  if (sectors<128 || !read(0,s) || U16(s+510)!=0xAA55 || s[450]!=0xEE ||
+      !read(1,s) || U64(s)!=0x5452415020494645ULL || U32(s+12)!=92 ||
+      U64(s+24)!=1 || U64(s+32)!=sectors-1 || U64(s+72)!=2 ||
+      U32(s+80)!=128 || U32(s+84)!=128)
+    return false;
+  uint32_t header=U32(s+16),entries=U32(s+88);
+  uint64_t min=U64(s+40),max=U64(s+48);
+  for (unsigned i=16;i<20;i++)
+    s[i]=0;
+  if (~CRC(~0U,s,92)!=header || min<34 || max>=sectors-33 || min>max)
+    return false;
+  uint32_t crc=~0U;
+  esp={};
+  for (unsigned i=2;i<34;i++) {
+    if (!read(i,s))
+      return false;
+    crc=CRC(crc,s,512);
+    for (unsigned j=0;j<512;j+=128) {
+      auto *p=s+j;
+      if (U64(p)!=0x11D2F81FC12A7328ULL || U64(p+8)!=0x3BC93EC9A0004BBAULL)
+        continue;
+      auto first=U64(p+32),last=U64(p+40);
+      if (esp.count || first<min || last>max || first>last || (U64(p+48)&(1ULL<<60)))
+        return false;
+      esp={first,last-first+1};
+    }
+  }
+  return esp.count && ~crc==entries;
+}
+
+template<class Read>
+bool Find(Read read,uint64_t sectors,CExtent &image)
+{
+  CExtent esp;
+  uint8_t s[512],fat[512],mirror[512];
+  if (!ESP(read,sectors,esp) || !read(esp.start,s) || U16(s+510)!=0xAA55 ||
+      U16(s+11)!=512 || s[16]!=2 || U16(s+17) || U16(s+22) || (U16(s+40)&0x80))
+    return false;
+  uint64_t size=U32(s+32),reserved=U16(s+14),length=U32(s+36),spc=s[13];
+  uint64_t data=reserved+length*2,cluster=U32(s+44);
+  if (!reserved || !length || !spc || spc>128 || (spc&(spc-1)) ||
+      size>esp.count || data>=size)
+    return false;
+  uint64_t clusters=(size-data)/spc+2;
+  if (clusters<65527 || clusters>length*128 || clusters>0x0FFFFFF0)
+    return false;
+  uint64_t cached=0;
+  auto next=[&](uint64_t clus)->uint32_t {
+    auto block=esp.start+reserved+clus/128;
+    if (block!=cached) {
+      if (!read(block,fat) || !read(block+length,mirror))
+        return 0;
+      cached=block;
+    }
+    auto i=(clus%128)*4;
+    auto entry=U32(fat+i);
+    return entry==U32(mirror+i)?entry&0x0FFFFFFF:0;
+  };
+  auto sector=[&](uint64_t clus) {return esp.start+data+(clus-2)*spc;};
+  for (unsigned n=0;n<64 && cluster>=2 && cluster<clusters;n++) {
+    for (unsigned j=0;j<spc;j++) {
+      if (!read(sector(cluster)+j,s))
+        return false;
+      for (unsigned i=0;i<512;i+=32) {
+        auto *p=s+i;
+        if (!*p)
+          return false;
+        unsigned match=0;
+        while (match<11 && p[match]=="UNHOLYOSIMG"[match])
+          match++;
+        if ((p[11]&0x19) || match!=11)
+          continue;
+        uint64_t bytes=U32(p+28),start=U16(p+26)|uint32_t(U16(p+20))<<16;
+        uint64_t blocks=bytes/512,count=(blocks+spc-1)/spc;
+        if (bytes%512 || blocks<=2048 || start<2 || start+count>clusters ||
+            (cluster>=start && cluster<start+count))
+          return false;
+        for (uint64_t k=0;k<count;k++) {
+          auto entry=next(start+k);
+          if (k+1==count?entry<0x0FFFFFF8:entry!=start+k+1)
+            return false;
+        }
+        image={sector(start),blocks};
+        return true;
+      }
+    }
+    cluster=next(cluster);
+  }
+  return false;
+}
+}

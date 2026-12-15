@@ -151,7 +151,7 @@ extern "C" void KMainCpp()
   OutU8(0x61, InU8(0x61) & ~3);
   asm volatile("movq %%fs:0,%0" : "=r"(adam_task));
   if (sys_efi.dvd)
-    BootSerialReport("EFI live DVD\r\n");
+    BootSerialReport(sys_efi.bytes?"EFI live DVD\r\n":"EFI hard drive\r\n");
   if (!BlkPoolsInit(adam_task)) {
     BootInitError("memory pools\r\n");
     return;
@@ -213,7 +213,7 @@ extern "C" void KMainCpp()
     return;
   }
   if (sys_efi.dvd)
-    BootPutS("Mounting the live DVD");
+    BootPutS(sys_efi.bytes?"Mounting the live DVD":"Mounting UNHOLYOS.IMG");
   adam_task->cur_dv = BlkDevsInitAll();
   blkdev.ins_base0=kcfg_boot_dvd_base0;
   blkdev.ins_base1=kcfg_boot_dvd_base1;

@@ -1,9 +1,91 @@
 #include "../Kernel/BlkDev/DskAHCI.UHPP"
 #include <cassert>
 #include <cstdio>
+#include <cstring>
+#include <vector>
+#include "../Kernel/BlkDev/DskAHCIImage.UHPP"
+
+static void ImageChecks()
+{
+  using namespace AHCIImage;
+  std::vector<uint8_t> boot(35*512);
+  auto *s=boot.data();
+  auto *header=s+512,*entry=header+512,*bpb=s+34*512;
+  auto put=[](uint8_t *p,uint32_t x) {std::memcpy(p,&x,4);};
+  s[450]=0xEE;
+  s[510]=0x55;
+  s[511]=0xAA;
+  std::memcpy(header,"EFI PART",8);
+  put(header+12,92);
+  put(header+24,1);
+  put(header+32,79999);
+  put(header+40,34);
+  put(header+48,79966);
+  put(header+72,2);
+  put(header+80,128);
+  put(header+84,128);
+  put(entry,0xC12A7328);
+  put(entry+4,0x11D2F81F);
+  put(entry+8,0xA0004BBA);
+  put(entry+12,0x3BC93EC9);
+  put(entry+32,2048);
+  put(entry+40,74047);
+  put(header+88,~CRC(~0U,entry,128*128));
+  put(header+16,~CRC(~0U,header,92));
+  bpb[12]=2;
+  bpb[13]=1;
+  bpb[14]=32;
+  bpb[16]=2;
+  put(bpb+32,72000);
+  put(bpb+36,600);
+  put(bpb+44,2);
+  bpb[510]=0x55;
+  bpb[511]=0xAA;
+  bool bad_copy=false,fragmented=false;
+  auto read=[&](uint64_t blk,uint8_t *out) {
+    if (blk<34)
+      std::memcpy(out,s+512*blk,512);
+    else if (blk==2048)
+      std::memcpy(out,bpb,512);
+    else if (blk==3280) {
+      std::memset(out,0,512);
+      std::memcpy(out,"UNHOLYOSIMG",11);
+      out[26]=3;
+      put(out+28,4096*512);
+    } else if (blk>=2080 && blk<3280) {
+      unsigned index=(blk-2080)%600*128;
+      for (unsigned i=0;i<128;i++) {
+        unsigned clus=index+i;
+        put(out+i*4,clus==4098?0x0FFFFFFF:clus+1);
+      }
+      if (index==128 && (fragmented || (bad_copy && blk>=2680)))
+        put(out,301);
+    } else
+      return false;
+    return true;
+  };
+  CExtent disk{};
+  assert(Find(read,80000,disk) && disk.start==3281 && disk.count==4096);
+  bad_copy=true;
+  assert(!Find(read,80000,disk));
+  fragmented=true;
+  assert(!Find(read,80000,disk));
+  bad_copy=fragmented=false;
+  entry[72]=1;
+  assert(!Find(read,80000,disk));
+  entry[72]=0;
+  header[8]=1;
+  assert(!Find(read,80000,disk));
+  header[8]=0;
+  bpb[13]=3;
+  assert(!Find(read,80000,disk));
+  bpb[13]=1;
+  assert(!Find(read,79999,disk));
+}
 
 int main()
 {
+  ImageChecks();
   uint16_t id[256]{};
   assert(!AHCISectors(id));
   id[49]=0x300;
