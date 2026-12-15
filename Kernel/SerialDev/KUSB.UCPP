@@ -37,7 +37,7 @@ struct CUSBPort
   uint8_t report[64],last[8];
   CUSBHid hid;
   uint8_t addr,max_packet,toggle,repeat_key;
-  bool slow,wheel;
+  bool slow,wheel,downstream;
   char *stage;
   unsigned retries;
   uint64_t repeat_at;
@@ -308,6 +308,7 @@ bool Enumerate(CUSB &u,uint16_t reg,unsigned slot,char &stage)
 {
   auto &p=u.port[slot];
   p.addr=0;
+  p.downstream=slot>=2;
   p.max_packet=8;
   stage='D';
   if (!Control(u,p,{0x80,6,0x100,0,8}) || u.data[1]!=1 ||
@@ -349,7 +350,9 @@ bool Enumerate(CUSB &u,uint16_t reg,unsigned slot,char &stage)
     return true;
   }
   auto &device=p.hid.protocol==1?keyboard:mouse;
-  if (device) {
+  // A Bluetooth hub can present both boot interfaces before the wired
+  // devices enumerate. Give a direct connection priority on every bus.
+  if (device && !USBPreferHid(device->downstream,p.downstream)) {
     stage='+';
     return true;
   }
@@ -366,6 +369,10 @@ bool Enumerate(CUSB &u,uint16_t reg,unsigned slot,char &stage)
     return false;
   if (p.hid.protocol==1)
     Control(u,p,{0x21,10,0,p.hid.interface,0});
+  auto flags=GetRFlags();
+  asm volatile("cli" ::: "memory");
+  if (device)
+    Release(*device);
   p.leds=255;
   if (p.hid.protocol==2) {
     ++ms_hard.install_attempts;
@@ -376,6 +383,7 @@ bool Enumerate(CUSB &u,uint16_t reg,unsigned slot,char &stage)
   stage=p.hid.protocol==1?'K':'M';
   PollNext(p);
   device=&p;
+  SetRFlags(flags);
   BootSerialReport(p.hid.protocol==1?"UHCI keyboard\r\n":
                    p.wheel?"UHCI wheel mouse\r\n":"UHCI mouse\r\n");
   return true;

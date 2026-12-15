@@ -21,6 +21,11 @@ struct CUSBHid
   uint16_t report_bytes;
 };
 
+inline bool USBPreferHid(bool active_downstream,bool new_downstream)
+{
+  return active_downstream && !new_downstream;
+}
+
 inline bool USBHubFind(const uint8_t *d,unsigned size,CUSBHid &hub)
 {
   bool found=false;

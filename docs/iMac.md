@@ -72,7 +72,9 @@ disk. Changes on B disappear when the machine restarts.
   device is absent. WinMgr checks root ports every 125 ms, releases
   held keys and buttons on disconnect and updates keyboard LEDs through
   HID SET_REPORT. Each hub reports changed ports through its interrupt
-  endpoint. Nested hubs and storage behind a hub are unsupported.
+  endpoint. A keyboard or mouse on a root port takes priority over
+  the same kind of device on a hub, even if the hub appeared first.
+  Nested hubs and storage behind a hub are unsupported.
 
 ## USB storage
 
@@ -154,7 +156,11 @@ The first physical USB boot reached the desktop but input failed.
 `make efi-usb-debug` produces `build/EFI/BOOT/BOOTX64-USB.EFI`. Copy it
 to the usual `/EFI/BOOT/BOOTX64.EFI` path for a diagnostic boot. On a
 display at least 528 pixels tall it shows one line below the desktop.
-The regular `make efi` image omits the line.
+For an installed hard drive, `make efi-hd-usb-debug` builds
+`build/EFI/BOOT/BOOTX64-HD-USB.EFI` with the same display. Both
+regular images omit the line. H marks a hub and + a duplicate HID.
+With a virtual hub on controller 1A and direct devices on 1D, the
+keyboard entered `6*7;` and the mouse moved after removing the hub.
 
 Read the two groups from left to right. Each starts with a PCI device
 number (1A or 1D) and a routing result. U means EHCI released the ports.
@@ -167,7 +173,7 @@ and 2. A dot means empty. K and M identify the keyboard and mouse. If
 enumeration stops, the letter gives the last step. R is reset, D is the
 device descriptor, A is the assigned address, C is the configuration
 descriptor, S selects the configuration and P selects the boot protocol.
-L means a long descriptor, + a duplicate device, and X a transfer error.
+L means a long descriptor and X a transfer error.
 A dash also marks unused functions and non-boot devices.
 
 Move the mouse and press a few keys. The hexadecimal K and M counts
