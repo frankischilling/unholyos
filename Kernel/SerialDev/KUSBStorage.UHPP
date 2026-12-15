@@ -7,8 +7,8 @@ struct CUSBBulk
 };
 
 // USB Mass Storage Bulk-Only Transport 1.0. Only accept SCSI transparent
-// full-speed devices. Do not join endpoints from different interfaces.
-inline bool USBBulkFind(const uint8_t *d,unsigned n,CUSBBulk &bulk)
+// full-speed or high-speed devices. Do not join endpoints from different interfaces.
+inline bool USBBulkFind(const uint8_t *d,unsigned n,CUSBBulk &bulk,bool high=false)
 {
   unsigned remaining=0;
   uint8_t interrupt=0;
@@ -29,7 +29,7 @@ inline bool USBBulkFind(const uint8_t *d,unsigned n,CUSBBulk &bulk)
       // Bulk-Only Transport uses just its two bulk endpoints.
       if (d[3]==3 && (d[2]&128) && !interrupt && d[4] && d[4]<=64 && !d[5] && d[6])
         interrupt=endpoint;
-      else if (d[3]==2 && d[4]==64 && !d[5]) {
+      else if (d[3]==2 && (d[4]+256*d[5])==(high?512:64)) {
         auto &pipe=d[2]&128?pair.input:pair.output;
         if (pipe)
           return false;

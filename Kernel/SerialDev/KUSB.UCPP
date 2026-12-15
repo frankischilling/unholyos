@@ -74,6 +74,14 @@ struct CUSBStorage
   bool offline;
 };
 CUSBStorage disk;
+struct CEHCI
+{
+  volatile uint32_t *op;
+  unsigned ports;
+};
+CEHCI high_bus[2];
+CEHCI *high_disk;
+unsigned high_port;
 bool transferring,mounting;
 char disk_stage;
 uint32_t bulk_error;
@@ -387,7 +395,7 @@ bool Enumerate(CUSB &u,uint16_t reg,unsigned slot,char &stage,unsigned attempt)
       stage='H';
       return HubInit(u,slot);
     }
-    if (slot<2 && !p.slow && !disk.port && USBBulkFind(u.data,bytes,endpoints)) {
+    if (slot<2 && !p.slow && !disk.port && !high_disk && USBBulkFind(u.data,bytes,endpoints)) {
       if (!Control(u,p,{0,9,u.data[5],0,0}))
         return false;
       Delay(15);
@@ -533,7 +541,192 @@ char CompanionPorts(unsigned d)
   }
   op[16]=0;
   Delay(100);
-  return op[16]&1?'E':'U';
+  if (op[16]&1)
+    return 'E';
+  unsigned count=cap[1]&15;
+  if (count && count<=6)
+    high_bus[d==29]={op,count};
+  return 'U';
+}
+
+// EHCI 1.0 sections 3.5 and 3.6. Only the storage probe and the
+// serialized disk transport use this asynchronous schedule. Keep every
+// controller-owned byte in the low kernel, including on timeout.
+struct alignas(32) CEHCITD
+{
+  uint32_t next,alt;
+  volatile uint32_t token;
+  uint32_t pages[5];
+};
+struct alignas(32) CEHCIHead
+{
+  uint32_t link,endpoint,caps,current,next,alt,token,pages[5];
+};
+static_assert(sizeof(CEHCITD)==32 && offsetof(CEHCIHead,next)==16 &&
+              offsetof(CEHCIHead,pages)==28 && sizeof(CEHCIHead)==64);
+CEHCIHead high_head;
+CEHCITD high_td;
+alignas(4096) uint8_t high_buf[4096];
+bool high_fault;
+
+bool HighWait(volatile uint32_t &reg,unsigned mask,unsigned value,unsigned ms)
+{
+  auto start=GetTSC();
+  do {
+    if ((reg&mask)==value)
+      return true;
+    asm volatile("pause");
+  } while (GetTSC()-start<Ticks(ms));
+  return false;
+}
+
+bool HighReady()
+{
+  return high_disk && (high_disk->op[17+high_port]&0x2007)==5;
+}
+
+bool HighPacket(unsigned addr,unsigned ep,unsigned pid,unsigned toggle,
+                void *data,unsigned bytes)
+{
+  if (bytes>sizeof(high_buf) || high_fault || !HighReady())
+    return false;
+  auto *op=high_disk->op;
+  if (bytes && pid!=1)
+    MemCpy(high_buf,data,bytes);
+  high_td.next=high_td.alt=1;
+  high_td.pages[0]=Phys(high_buf);
+  high_td.token=(toggle<<31)|(bytes<<16)|(3<<10)|(pid<<8)|128;
+  high_head.link=Phys(&high_head)|2;
+  high_head.endpoint=addr|(ep<<8)|(2<<12)|(1<<14)|(1<<15)|
+                     ((ep?512U:64U)<<16)|(4U<<28);
+  high_head.caps=1U<<30;
+  high_head.current=high_head.token=0;
+  high_head.alt=1;
+  high_head.next=Phys(&high_td);
+  __atomic_thread_fence(__ATOMIC_RELEASE);
+  op[6]=Phys(&high_head);
+  op[0]=0x10021;
+  bool done=HighWait(high_td.token,128,0,ep?2000:300);
+  op[0]=0x10001;
+  if (!HighWait(op[1],1<<15,0,100)) {
+    high_fault=true;
+    return false;
+  }
+  __atomic_thread_fence(__ATOMIC_ACQUIRE);
+  auto status=high_td.token;
+  if (!done || (status&0x7FFF007C) || !HighReady()) {
+    bulk_error=status;
+    return false;
+  }
+  if (bytes && pid==1)
+    MemCpy(data,high_buf,bytes);
+  return true;
+}
+
+bool HighControl(unsigned addr,CUSBRequest req,uint8_t *data=nullptr)
+{
+  return HighPacket(addr,0,2,0,&req,8) &&
+         (!req.length || HighPacket(addr,0,1,1,data,req.length)) &&
+         HighPacket(addr,0,req.length?0:1,1,nullptr,0);
+}
+
+bool HighStop()
+{
+  auto *op=high_disk->op;
+  op[0]=0;
+  bool halted=HighWait(op[1],1<<12,1<<12,100);
+  op[16]=0;
+  high_disk=nullptr;
+  if (!halted)
+    high_fault=true;
+  return halted;
+}
+
+bool HighConfigure(CEHCI &bus,unsigned device,unsigned port)
+{
+  auto *op=bus.op;
+  PCIWriteU16(0,device,7,4,PCIReadU16(0,device,7,4)|6);
+  op[0]=2;
+  if (!HighWait(op[0],2,0,100))
+    return false;
+  op[2]=0;
+  op[4]=0;
+  op[0]=0x10001;
+  if (!HighWait(op[1],1<<12,0,100))
+    return false;
+  // Changing CONFIGFLAG routes all ports. Return every other port to
+  // its companion immediately, including the wired keyboard and mouse.
+  op[16]=1;
+  for (unsigned i=0;i<bus.ports;i++)
+    op[17+i]=i==port?0x1000:0x3000;
+  Delay(100);
+  auto &state=op[17+port];
+  if (!(state&1))
+    return false;
+  state=0x1102;
+  Delay(60);
+  state=0x1000;
+  if (!HighWait(state,0x100,0,100))
+    return false;
+  Delay(20);
+  if (!HighReady())
+    return false;
+  uint8_t data[256];
+  disk_stage='D';
+  if (!HighControl(0,{0x80,6,0x100,0,18},data) || data[0]!=18 ||
+      data[1]!=1 || data[7]!=64 || !HighControl(0,{0,5,1,0,0}))
+    return false;
+  Delay(10);
+  disk_stage='I';
+  if (!HighControl(1,{0x80,6,0x200,0,9},data) || data[0]!=9 || data[1]!=2)
+    return false;
+  uint16_t bytes=data[2]|data[3]<<8;
+  CUSBBulk pipes{};
+  if (bytes<9 || bytes>sizeof(data) ||
+      !HighControl(1,{0x80,6,0x200,0,bytes},data) ||
+      !USBBulkFind(data,bytes,pipes,true) ||
+      !HighControl(1,{0,9,data[5],0,0}))
+    return false;
+  Delay(20);
+  disk={nullptr,nullptr,pipes,0,0,0,0,disk.generation+1,0,0,0,false};
+  BootSerialReport("EHCI mass storage ready\r\n");
+  return true;
+}
+
+void HighProbe()
+{
+  for (unsigned b=0;b<2;b++) {
+    auto &bus=high_bus[b];
+    for (unsigned i=0;i<bus.ports && !high_fault;i++) {
+      char stage=ports[b][i+i/2];
+      // A port without a UHCI companion reports connection only in PORTSC.
+      if (stage!='D' && stage!='A' && stage!='R' &&
+          !((stage=='-' || stage=='.') && (bus.op[17+i]&0x2001)==1))
+        continue;
+      disk_stage='E';
+      bulk_error=0;
+      high_disk=&bus;
+      high_port=i;
+      if (HighConfigure(bus,b?29:26,i))
+        return;
+      HighStop();
+    }
+  }
+}
+
+void HighService()
+{
+  if (!high_disk || __atomic_test_and_set(&transferring,__ATOMIC_ACQUIRE))
+    return;
+  if (!HighReady())
+    HighStop();
+  else {
+    auto *op=high_disk->op;
+    for (unsigned i=0;i<high_disk->ports;i++)
+      if (i!=high_port && (op[17+i]&0x2001)==1)
+        op[17+i]=0x3000;
+  }
+  __atomic_clear(&transferring,__ATOMIC_RELEASE);
 }
 
 void Key(uint8_t usage,bool up)
@@ -633,6 +826,7 @@ void USBService()
   if (!sys_num_usb || GetTSC()<next || __atomic_load_n(&mounting,__ATOMIC_ACQUIRE))
     return;
   next=GetTSC()+Ticks(125);
+  HighService();
   for (unsigned i=0;i<sys_num_usb;i++) {
     auto &u=sys_usb_devs[i];
     for (unsigned slot=0;slot<2;slot++) {
@@ -695,10 +889,21 @@ CUSBTD bulk_td[64];
 
 bool Bulk(bool in,void *buffer,unsigned bytes)
 {
-  auto &q=disk.host->bulk;
   auto &toggle=in?disk.in_toggle:disk.out_toggle;
   auto ep=in?disk.endpoints.input:disk.endpoints.output;
   auto *data=static_cast<uint8_t *>(buffer);
+  if (high_disk) {
+    while (bytes) {
+      unsigned n=bytes>4096?4096:bytes;
+      if (!HighPacket(1,ep,in?1:0,toggle,data,n))
+        return false;
+      toggle^=((n+511)/512)&1;
+      data+=n;
+      bytes-=n;
+    }
+    return true;
+  }
+  auto &q=disk.host->bulk;
   while (bytes) {
     unsigned n=bytes>sizeof(bounce)?sizeof(bounce):bytes;
     if (!in)
@@ -747,8 +952,8 @@ bool Bulk(bool in,void *buffer,unsigned bytes)
 
 bool StorageReady(const CBlkDev &bd)
 {
-  return disk.port && !disk.offline && bd.base1==disk.generation &&
-         (InU16(disk.reg)&7)==5;
+  return !disk.offline && bd.base1==disk.generation &&
+         (high_disk?HighReady():disk.port && (InU16(disk.reg)&7)==5);
 }
 
 bool Scsi(const CBlkDev &bd,uint8_t op,uint32_t blk,uint8_t count,void *buf)
@@ -808,8 +1013,19 @@ bool USBFlush(const CBlkDev &bd)
 
 static int64_t MountStick()
 {
-  if (!disk.port || !disk.generation)
+  if (!disk.port && !high_disk) {
+    if (__atomic_test_and_set(&transferring,__ATOMIC_ACQUIRE))
+      return 0;
+    // An old drive may still refer to the previous generation. Keep its
+    // write window closed while a new device is at the default address.
+    disk.offline=true;
+    disk.first=disk.end=disk.sectors=0;
+    HighProbe();
+    __atomic_clear(&transferring,__ATOMIC_RELEASE);
+  }
+  if ((!disk.port && !high_disk) || !disk.generation)
     return 0;
+  disk_stage='T';
   CBlkDev probe{};
   probe.base0=USB_DISK_PORT;
   probe.base1=disk.generation;
@@ -892,8 +1108,10 @@ int64_t MountUSB()
   auto count=MountStick();
   if (sys_efi.usb_panel) {
     uint64_t args[]{uintptr_t(ports[0]),uintptr_t(ports[1]),uint8_t(disk_stage),
-                    disk.sectors,disk.port?bulk_error:last_error};
+                    disk.sectors,disk_stage!='-'?bulk_error:last_error};
     PrintCpp("USB 1A %s 1D %s\nDisk %c %d sectors TD %08X\n",5,args);
+    if (high_disk)
+      PutS("EHCI high speed\n");
   }
   __atomic_clear(&mounting,__ATOMIC_RELEASE);
   return count;
