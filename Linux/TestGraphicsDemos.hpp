@@ -70,7 +70,7 @@ inline void CCharacterGraphicsTest::RunGames()
     };
     auto click = [&](const char *name, uint64_t addr, int x, int y) {
       move_pointer(x0 + x, y0 + y, pointer, 0);
-      frames(4);
+      frames(2);
       const std::array<uint64_t, 2> target{uint64_t(x0 + x), uint64_t(y0 + y)};
       Check(ReadPhysical<2>(vm, mouse) == target,
             "Spline mouse drifted before the click");
@@ -80,41 +80,51 @@ inline void CCharacterGraphicsTest::RunGames()
         while (bool(ReadPhysical<1>(vm, addr, 'b')[0]) != down && tries++ < 100)
           std::this_thread::sleep_for(30ms);
         Check(tries < 100, "Spline mouse button was not consumed");
-        frames(4);
+        frames(2);
+        Check(ReadPhysical<2>(vm,mouse)==target,"Spline mouse moved during the click");
       }
+    };
+    // BSpline.HC draws after GetMsg returns the button release. The mouse
+    // state can change before GrCircle has finished writing the buffer.
+    auto drawing = [&](const std::string &name,uint64_t expected) {
+      uint64_t hash=0;
+      for (unsigned attempt=0;attempt<30;attempt++) {
+        auto bytes=bitmap(name);
+        hash=fingerprint(bytes);
+        if (hash==expected)
+          return bytes;
+        frames(1);
+      }
+      std::ostringstream error;
+      error<<name<<" drawing hash "<<std::hex<<hash<<", expected "<<expected;
+      throw std::runtime_error(error.str());
     };
     // These complete drawing buffers were captured on the pinned guest.
     constexpr uint64_t initial = 0x24CDA718D8961325;
     constexpr uint64_t point_hashes[] = {
         0xF989890895D2A096, 0xDCF117DDEBC20395, 0x924113F1B3D82546,
         0xE7FD6E2559370945, 0x6324DC5288E4889E};
-    auto before = bitmap("spline-initial");
-    Check(fingerprint(before) == initial, "BSpline initial drawing differs");
+    auto before = drawing("spline-initial",initial);
     unsigned i = 0;
     for (auto [x,y] : {std::pair{130,130}, std::pair{360,100},
                        std::pair{400,290}, std::pair{200,320},
                        std::pair{110,230}}) {
       click("left", lb, x, y);
-      auto after = bitmap("spline-point" + std::to_string(++i));
+      auto after = drawing("spline-point" + std::to_string(i+1),point_hashes[i]);
+      ++i;
       Check(std::count(after.begin(), after.end(), uint8_t(2)) >
                 std::count(before.begin(), before.end(), uint8_t(2)),
             "BSpline did not mark a clicked control point");
-      if (fingerprint(after) != point_hashes[i - 1])
-        throw std::runtime_error("BSpline control point " + std::to_string(i) +
-                                 " differs from the pinned guest");
       before = std::move(after);
     }
     click("right", rb, 300, 380);
     wait_text("PRESS A KEY");
-    frames(4);
-    auto drawn = bitmap("spline-drawn");
+    auto drawn = drawing("spline-drawn",0xFE26C3D4972FD4F0);
     Check(std::count(drawn.begin(), drawn.end(), uint8_t(4)) > 100 &&
               std::count(drawn.begin(), drawn.end(), uint8_t(1)) > 100,
           "BSpline did not draw both closed curves");
     auto hash = fingerprint(drawn);
     std::cout << "BSpline drawing " << std::hex << hash << std::dec << '\n';
-    Check(hash == 0xFE26C3D4972FD4F0,
-          "BSpline closed curves differ from the pinned guest");
     snapshot("spline-drawn");
     key("ret");
     wait_text("T:/Home>");

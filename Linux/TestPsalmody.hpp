@@ -4,8 +4,7 @@ static void VerifyPsalmody(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(150s);
   test.cmd("WinMax;AutoComplete(0);");
-  test.cmd("CBlkDev *psbd=BlkDevNextFreeSlot('B',BDT_RAM);");
-  test.cmd(R"(psbd->max_blk=4095;BlkDevAdd(psbd,,0,1);HomeSet("B:/");)");
+  test.setup_ram_disk("psbd",'B',4095,"HomeSet(\"B:/\");");
   test.cmd(R"("PM %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
   const auto mouse=test.addresses("PM ",{16,1,1});
   test.cmd(R"("PW %X %X %X\n",&Fs->pix_left,&Fs->pix_top,Fs;)");
