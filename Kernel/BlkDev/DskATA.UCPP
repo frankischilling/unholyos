@@ -1,4 +1,11 @@
 #include "../KernelB.UHPP"
+#include "../BootEFI.UHPP"
+
+// Port zero is reserved for the read-only DVD carried by the EFI loader.
+static bool EFIDvd(const CBlkDev &bd)
+{
+  return sys_efi.dvd && bd.type==BDT_ATAPI && !bd.base0;
+}
 
 constexpr uint8_t ATA_NOP = 0, ATA_READ = 0x20, ATA_WRITE = 0x30,
                   ATA_PACKET = 0xA0,
@@ -121,6 +128,8 @@ static bool ATAGetRes(const CBlkDev &bd, uint64_t deadline, uint8_t *buf,
 
 uint32_t ATAProbe(const CBlkDev &bd)
 {
+  if (EFIDvd(bd))
+    return BDT_ATAPI;
   CATAChannelLock lock(bd);
   ATASel(bd);
   uint64_t deadline = ATADeadline(100);
@@ -409,6 +418,8 @@ static bool ATAPIWritePktWord(const CBlkDev &bd, uint64_t deadline,
 static int ATAPIDiscPacket(const CBlkDev &bd,const uint16_t (&packet)[6],
                            void *buf,int64_t bytes,uint64_t milliseconds)
 {
+  if (EFIDvd(bd))
+    return -1;
   auto deadline=ATADeadline(milliseconds);
   auto recover=[&] {
     ATARecoverPIO(bd,0);
@@ -465,6 +476,8 @@ extern "C" int ATAPIDiscPacketCpp(const CBlkDev &bd,const uint16_t (&packet)[6],
 static bool ATAPIStartStop(const CBlkDev &bd,uint64_t deadline,bool start,
                            CBlkDev *report=nullptr)
 {
+  if (EFIDvd(bd))
+    return start;
   ATASel(bd);
   ATACmd(bd, ATA_PACKET);
   if (report) {
@@ -499,6 +512,8 @@ extern "C" bool ATAPIStartStopCpp(CBlkDev *bd,uint64_t timeout,uint8_t start)
 
 bool ATAPIPreventRemoval(const CBlkDev &bd, bool prevent)
 {
+  if (EFIDvd(bd))
+    return true;
   CATAChannelLock lock(bd);
   uint64_t deadline=ATADeadline(5000);
   ATASel(bd);
@@ -523,6 +538,11 @@ static bool ATAPIWaitReady(const CBlkDev &bd, uint64_t deadline)
 
 bool ATAPIReadCapacity(CBlkDev &bd)
 {
+  if (EFIDvd(bd)) {
+    bd.blk_size=DVD_BLK_SIZE;
+    bd.max_blk=sys_efi.bytes/BLK_SIZE-1;
+    return true;
+  }
   CATAChannelLock lock(bd);
   uint32_t data[2];
   constexpr uint16_t capacity[6]{0x2500,0,0,0,0,0};
@@ -576,6 +596,15 @@ bool ATAPIReadBlks2(const CBlkDev &bd, uint8_t *buf, uint32_t lba,
 {
   if (!count || uint64_t{lba} + count - 1 > UINT32_MAX)
     return false;
+  if (EFIDvd(bd)) {
+    if (!buf || uint64_t(lba)+count>sys_efi.bytes/DVD_BLK_SIZE)
+      return false;
+    MemCpy(buf,reinterpret_cast<const void *>(sys_efi.dvd+uint64_t(lba)*DVD_BLK_SIZE),
+           uint64_t(count)*DVD_BLK_SIZE);
+    __atomic_add_fetch(&blkdev.read_cnt,uint64_t(count)*(DVD_BLK_SIZE/BLK_SIZE),
+                       __ATOMIC_RELAXED);
+    return true;
+  }
   CATAChannelLock lock(bd);
   for (unsigned retry = 0; retry <= ATA_PIO_RETRIES; ++retry) {
     if (ATAPIReadBlksOnce(bd, buf, lba, count)) {

@@ -1,0 +1,30 @@
+EFI_CXX ?= clang++-20
+EFI_DIR := $(BUILD)/EFI/BOOT
+EFI_APP := $(EFI_DIR)/BOOTX64.EFI
+EFI_OBJ := $(BUILD)/EFI/BootEFI
+
+.PHONY: efi test-usb-hid
+
+$(BUILD)/Linux/TestUSB: Linux/TestUSB.cpp Kernel/SerialDev/KUSB.UHPP
+	mkdir -p $(@D)
+	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
+
+test-usb-hid: $(BUILD)/Linux/TestUSB
+	$<
+
+test: test-usb-hid
+
+efi: $(EFI_APP)
+
+$(EFI_OBJ).obj: Adam/Opt/Boot/BootEFI.UCPP Kernel/BootEFI.UHPP
+	mkdir -p $(@D)
+	$(EFI_CXX) -x c++ -std=c++20 -target x86_64-pc-windows-msvc -Os -Wall -Wextra -Werror \
+	  -ffreestanding -fno-exceptions -fno-rtti -fno-stack-protector -mno-red-zone -c $< -o $@
+
+$(EFI_OBJ).asm.obj: Adam/Opt/Boot/BootEFI.asm Kernel/KernelA.inc $(ISO)
+	mkdir -p $(@D)
+	$(NASM) -f win64 -DEFI_ISO='"$(ISO)"' $< -o $@
+
+$(EFI_APP): $(EFI_OBJ).obj $(EFI_OBJ).asm.obj
+	mkdir -p $(@D)
+	$(LD) -mi386pep --subsystem 10 --image-base 0x30000000 -e EfiMain -s -o $@ $^

@@ -1,0 +1,17 @@
+#pragma once
+
+#include <stdint.h>
+
+// Native extension after CKernel and CRAMBoot. The ISO stays outside the heap.
+struct CBootEFI
+{
+  uint64_t dvd,bytes,frame;
+  uint32_t pitch,rgb;
+};
+
+static_assert(sizeof(CBootEFI)==32);
+#ifdef UNHOLYOS_BOOT_TESTS
+static constexpr CBootEFI sys_efi{};
+#else
+extern "C" CBootEFI sys_efi;
+#endif

@@ -1,0 +1,82 @@
+#pragma once
+
+#include <stdint.h>
+
+void USBInitAll();
+void USBPoll();
+bool USBKeyboard();
+bool USBMouse();
+void KbdStageByte(uint8_t raw_byte);
+
+struct CUSBHid
+{
+  uint8_t protocol,interface,endpoint,size;
+};
+
+// Stop at each interface boundary. A composite keyboard can expose an
+// unrelated consumer-control endpoint immediately after its boot interface.
+inline bool USBHidFind(const uint8_t *p,unsigned bytes,CUSBHid &hid)
+{
+  uint8_t protocol=0,number=0;
+  while (bytes>=2 && p[0]>=2 && p[0]<=bytes) {
+    if (p[1]==4) {
+      protocol=0;
+      if (p[0]>=9 && !p[3] && p[5]==3 && p[6]==1 && (p[7]==1 || p[7]==2)) {
+        number=p[2];
+        protocol=p[7];
+      }
+    } else if (protocol && p[1]==5 && p[0]>=7 && (p[2]&0xF0)==0x80 &&
+               (p[2]&15) && (p[3]&3)==3 && !p[5] &&
+               p[4]>=(protocol==1?8:3) && p[4]<=64 && p[6]) {
+      hid={protocol,number,uint8_t(p[2]&15),p[4]};
+      return true;
+    }
+    bytes-=p[0];
+    p+=p[0];
+  }
+  return false;
+}
+
+inline uint8_t USBScanCode(unsigned usage)
+{
+  // USB boot usages to set 1. The high bit encodes a leading E0.
+  constexpr uint8_t codes[]{
+    0,0,0,0,0x1E,0x30,0x2E,0x20,0x12,0x21,0x22,0x23,0x17,0x24,0x25,0x26,
+    0x32,0x31,0x18,0x19,0x10,0x13,0x1F,0x14,0x16,0x2F,0x11,0x2D,0x15,0x2C,2,3,
+    4,5,6,7,8,9,10,11,0x1C,1,14,15,0x39,12,13,0x1A,
+    0x1B,0x2B,0x2B,0x27,0x28,0x29,0x33,0x34,0x35,0x3A,59,60,61,62,63,64,
+    65,66,67,68,87,88,0xB7,70,0,0xD2,0xC7,0xC9,0xD3,0xCF,0xD1,0xCD,
+    0xCB,0xD0,0xC8,69,0xB5,55,74,78,0x9C,79,80,81,75,76,77,71,
+    72,73,82,83,86,0xDD
+  };
+  constexpr uint8_t modifiers[]{29,42,56,0xDB,0x9D,54,0xB8,0xDC};
+  if (usage>=224 && usage<232)
+    return modifiers[usage-224];
+  return usage<sizeof(codes)?codes[usage]:0;
+}
+
+inline bool USBKeyDown(const uint8_t *report,uint8_t key)
+{
+  for (unsigned i=2;i<8;i++)
+    if (report[i]==key)
+      return true;
+  return false;
+}
+
+template<class Send>
+bool USBKeys(const uint8_t *last,const uint8_t *report,Send send)
+{
+  for (unsigned i=2;i<8;i++)
+    if (report[i] && report[i]<4)
+      return false; // Hold the previous keys across a rollover report.
+  for (unsigned i=2;i<8;i++)
+    if (last[i] && !USBKeyDown(report,last[i]))
+      send(last[i],true);
+  for (unsigned i=0;i<8;i++)
+    if ((last[0]^report[0])&(1<<i))
+      send(224+i,!(report[0]&(1<<i)));
+  for (unsigned i=2;i<8;i++)
+    if (report[i] && !USBKeyDown(last,report[i]))
+      send(report[i],false);
+  return true;
+}

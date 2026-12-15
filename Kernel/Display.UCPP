@@ -1,7 +1,16 @@
 #include "KernelB.UHPP"
+#include "BootEFI.UHPP"
 #include "../Adam/Gr/GrGlbls.UHPP"
 
 constexpr unsigned BOOT_FONT_HEIGHT = 16;
+
+static void EFIRawByte(unsigned offset,uint8_t bits)
+{
+  auto *dst=reinterpret_cast<volatile uint32_t *>(
+      sys_efi.frame+offset/(GR_WIDTH/8)*sys_efi.pitch+offset%(GR_WIDTH/8)*32);
+  for (unsigned i=0;i<8;i++)
+    dst[i]=bits&(128>>i)?0xFFFFFF:0;
+}
 
 extern "C" void RawPutChar(int64_t ch)
 {
@@ -73,13 +82,19 @@ extern "C" void RawPutChar(int64_t ch)
     constexpr unsigned scroll_bytes = row_bytes * font_height;
     constexpr unsigned image_bytes = row_bytes * GR_HEIGHT;
 
-    OutU8(0x3C4, 2);
-    OutU8(0x3C5, 0x0F);
+    if (!sys_efi.frame) {
+      OutU8(0x3C4, 2);
+      OutU8(0x3C5, 0x0F);
+    }
     if (scroll) {
       auto *image = text.raw_scrn_image;
       MemCpy(image, image + scroll_bytes, image_bytes - scroll_bytes);
       MemSet(image + image_bytes - scroll_bytes, 0, scroll_bytes);
-      MemCpy(text.vga_alias, image, image_bytes);
+      if (sys_efi.frame) {
+        for (unsigned i=0;i<image_bytes;i++)
+          EFIRawByte(i,image[i]);
+      } else
+        MemCpy(text.vga_alias, image, image_bytes);
       text.raw_col -= text.cols;
       row = text.rows - 1;
     }
@@ -93,7 +108,10 @@ extern "C" void RawPutChar(int64_t ch)
     for (unsigned i = 0; i < font_height; i++, glyph >>= 8) {
       const auto bits = rev_bits_table[uint8_t(glyph)];
       image[i * row_bytes] = bits;
-      video[i * row_bytes] = bits;
+      if (sys_efi.frame)
+        EFIRawByte(offset+i*row_bytes,bits);
+      else
+        video[i * row_bytes] = bits;
     }
     SetRFlags(flags);
   }
@@ -158,6 +176,18 @@ void BootPutS(const char *text)
     return;
   }
   if (SYS_RUN_LEVEL & RLF_VGA) {
+    if (sys_efi.frame && ::text.font) {
+      for (unsigned col=0;col<TEXT_COLS;col++) {
+        auto glyph=::text.font[uint8_t(*text)];
+        if (*text)
+          text++;
+        else
+          glyph=0;
+        for (unsigned i=0;i<8;i++,glyph>>=8)
+          EFIRawByte(i*TEXT_COLS+col,rev_bits_table[uint8_t(glyph)]);
+      }
+      return;
+    }
     if (!SYS_FONT_ADDRESS)
       return;
 
