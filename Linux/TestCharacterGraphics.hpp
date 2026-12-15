@@ -574,24 +574,28 @@ struct CCharacterGraphicsTest
   }
 
   void training_input() {
+    auto dismiss = [&](std::string_view prompt_text) {
+      wait_text(prompt_text);
+      key("spc");
+      wait([&](const Cells &cells) {
+        return visible(cells).find(prompt_text) == std::string::npos;
+      }, "Training popup still owns the keyboard");
+    };
     const auto training = visible(wait_text("Training string"));
     Check(training.find("Training output 27") != std::string::npos,
           "InPrint did not format the training message");
     key("x");
-    wait_text("Press the <f> key.");
-    key("spc");
+    dismiss("Press the <f> key.");
     key("f");
     key("g");
     Check(visible(wait_text("Training key")).find("fg") != std::string::npos,
           "InGetStr did not echo the requested characters");
     key("x");
-    wait_text("Press the <F1> key");
-    key("spc");
+    dismiss("Press the <F1> key");
     key("f1");
     wait_text("Training choice");
     key("x");
-    wait_text("Press <a>, <b> or <c>.");
-    key("spc");
+    dismiss("Press <a>, <b> or <c>.");
     key("b");
     wait_text("Training until key");
     key("right");

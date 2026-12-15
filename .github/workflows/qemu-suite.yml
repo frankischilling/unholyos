@@ -57,7 +57,7 @@ jobs:
           targets=$(build/Linux/TestPlan "$SHARD" "$SHARD_COUNT" < "$RUNNER_TEMP/make-db")
           echo "Shard $SHARD of $SHARD_COUNT will run: $targets"
           read -ra tests <<< "$targets"
-          "${build[@]}" -j5 --output-sync=target "${tests[@]}"
+          "${build[@]}" -j4 --output-sync=target "${tests[@]}"
       - name: Report compiler cache use
         env:
           CCACHE_DIR: ${{ runner.temp }}/ccache

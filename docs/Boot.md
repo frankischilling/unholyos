@@ -120,7 +120,7 @@ saves one compiler cache per toolchain on each successful run of shard 2.
 Each shard restores the most recent matching compiler cache. The planner
 and media tools compile to individual host objects and share the host
 compression object with the boot test driver. Compiler-generated dependency
-files track changes to their headers. Each shard runs up to five Make jobs
+files track changes to their headers. Each shard runs up to four Make jobs
 while guests boot or wait for input. `Linux/TestPlan.cpp`
 reads the prerequisites of `make test` from GNU Make's database and assigns
 each target to one shard. The weights use rounded mean timings from the
