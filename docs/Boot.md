@@ -225,6 +225,13 @@ An instrumented run compared every cached result with a second read
 through `xp` on the same stopped guest. The 3072 MiB, 4608 MiB,
 secondary-slave and q35 cases all matched.
 
+Live guest tests look up individual exports using `SYS_HASH_STR` from
+`Kernel/KHashA.HC`. They read the matching bucket in each table and
+compare the export type and full name without touching the guest's use
+counts. The stopped boot checks still walk every table, including imports,
+modules and duplicate names. The 3072 MiB case also compares each export
+address from the full walk with the result of a lookup by name.
+
 On December 15 the GCC 3072 MiB boot case ran three times with each
 reader against the same `build/unholyos-test.iso` in QEMU 8.2.2.
 The median fell from 14.95 to 4.47 seconds. The planner uses local
@@ -7639,8 +7646,10 @@ The same session runs `Linux/Fixtures/DocTermProbe.HC`. It writes two
 versions of `A:/Doc/EdPullDown.DD` and starts a child terminal for each.
 Each child temporarily selects A as the boot drive. The test checks the
 menu owner, action values 73 and 94, and the parent's original menu.
-It also counts tag callbacks before `DocEd` replaces the caller's documents
-and checks that Escape and Shift+Escape restore them. Both compiler builds
+It counts tag callbacks in the editor task before `DocEd` replaces the
+caller's documents. The window manager may run the same callback during
+a redraw. The test also checks that Escape and Shift+Escape restore the
+caller's documents. Both compiler builds
 and stock TempleOS printed `Terminal setup F` in QEMU 8.2.2.
 
 ```sh

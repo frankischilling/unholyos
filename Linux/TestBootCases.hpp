@@ -231,6 +231,12 @@ static void TestBoot(const char *qemu, const fs::path &iso,
     CacheBootRAM(vm,dir);
     uint64_t heap = VerifyHandoff(vm,output,media,registers,desktop,pml2);
     const auto symbols = ReadBootSymbols(vm);
+    if (desktop && !startup && std::string_view(memory)=="3072") {
+      for (const auto &[name,value]:symbols.exports)
+        if (ReadBootExport(vm,name)!=value)
+          throw std::runtime_error("Hash lookup disagrees with boot export "+name);
+      std::cout<<"Checked "<<symbols.exports.size()<<" boot exports by name\n";
+    }
     if (phase == CBootPhase::AdamSourceFailed)
       for (const auto *slot :
            {"sprite_source_sizes", "gr_blot_source", "dc_diff_source",

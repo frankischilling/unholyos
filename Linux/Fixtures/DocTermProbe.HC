@@ -32,7 +32,8 @@ Bool DTMenu(I64 action)
 
 U8 *DTTag(CDoc *doc,CDocEntry *,CTask *task)
 {
-  if (Fs->put_doc!=doc && Fs->display_doc!=doc)
+  // The window manager can also recalculate the document after publication.
+  if (Fs==doc->win_task && Fs->put_doc!=doc && Fs->display_doc!=doc)
     dt_layouts++;
   return StrNew("Visible",task);
 }

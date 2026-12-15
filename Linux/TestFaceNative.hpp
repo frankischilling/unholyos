@@ -64,13 +64,12 @@ static void VerifyFaceNative(CCharacterGraphicsTest &test)
             << us[2] << " and 128 four-face meshes in us " << us[3] << " "
             << us[4] << " " << us[5] << std::endl;
   if (!test.reference) {
-    const auto symbols = ReadBootSymbols(vm);
-    Check(mesh == symbols.exports.at("Gr3Mesh"), "Wrong native mesh entry");
+    Check(mesh == ReadBootExport(vm,"Gr3Mesh"), "Wrong native mesh entry");
     test.cmd(R"("FCCODE %X %X %X\n",&GrFillTri0,&GrFillPoly3,&GrLine3;)");
     const auto code = test.addresses("FCCODE ", {1, 1, 1});
-    Check(code[0] == symbols.exports.at("GrFillTri0") &&
-              code[1] == symbols.exports.at("GrFillPoly3") &&
-              code[2] == symbols.exports.at("GrLine3"),
+    Check(code[0] == ReadBootExport(vm,"GrFillTri0") &&
+              code[1] == ReadBootExport(vm,"GrFillPoly3") &&
+              code[2] == ReadBootExport(vm,"GrLine3"),
           "Wrong native polygon or line entry");
   }
   test.cmd("6*7;");

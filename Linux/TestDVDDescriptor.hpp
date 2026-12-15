@@ -225,8 +225,7 @@ static int TestDVDSupplementary(const char *qemu,const fs::path &boot_media,
     if (reference)
       test.WaitDesktop("T:/Home>");
     else {
-      const auto symbols=ReadBootSymbols(vm);
-      test.base=ReadPhysical<1>(vm,symbols.exports.at("gr")+offsetof(CGrGlbls,text_base))[0];
+      test.base=ReadPhysical<1>(vm,ReadBootExport(vm,"gr")+offsetof(CGrGlbls,text_base))[0];
       test.wait_text("T:/Home>");
     }
     vm.ResetDeadline(120s);
@@ -307,8 +306,7 @@ static void VerifyDVDDescriptorRemount(const char *qemu,const fs::path &media,
   vm.ResetDeadline(90s);
   const auto boot=vm.Boot(dir/"serial.log");
   auto test=OriginalKernelTerminal(vm,dir,boot,false);
-  const auto symbols=ReadBootSymbols(vm);
-  test.base=ReadPhysical<1>(vm,symbols.exports.at("gr")+
+  test.base=ReadPhysical<1>(vm,ReadBootExport(vm,"gr")+
                               offsetof(CGrGlbls,text_base))[0];
   Check(test.in_memory(test.base,sizeof(CCharacterGraphicsTest::Cells)),
         "Invalid DVD remount terminal text buffer");

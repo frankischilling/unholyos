@@ -15,12 +15,11 @@ static void VerifyTaskCleanup(CCharacterGraphicsTest &test, unsigned cpus)
   const auto data = FileRead(
       CaptureGuestFile(vm, test.dir / "checks.bin", values, count * 8));
   if (!test.reference) {
-    const auto symbols = ReadBootSymbols(vm);
     const auto code = ReadPhysical<3>(vm, entries);
     constexpr const char *names[]{"TaskKillDying", "Core0StartMP",
                                   "CoreAPSethTask"};
     for (size_t i = 0; i < std::size(names); i++)
-      Check(code[i] == symbols.exports.at(names[i]),
+      Check(code[i] == ReadBootExport(vm,names[i]),
             (std::string("Unexpected task entry for ") + names[i]).c_str());
   }
   for (size_t i = 0; i < count; i++)

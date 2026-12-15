@@ -234,7 +234,7 @@ static void MeasureScreenOverlay(CCharacterGraphicsTest &test)
   constexpr size_t pixels=640*480;
   const auto fields=test.addresses("OB ",{pixels,pixels,1});
   if (!test.reference)
-    Check(fields[2] == ReadBootSymbols(test.vm).exports.at("DCBlotColor8"),
+    Check(fields[2] == ReadBootExport(test.vm,"DCBlotColor8"),
           "Screen overlay did not resolve to the native entry");
   const auto capture=[&](const std::string &name,uint64_t address) {
     return CaptureCompilerMemory(test.vm,test.dir/(name+".bin"),address,pixels);

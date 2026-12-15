@@ -109,8 +109,7 @@ static int TestWindowDrag(const char *qemu, const fs::path &iso,
     if (reference)
       t.WaitDesktop("T:/Home>");
     else {
-      const auto symbols = ReadBootSymbols(vm);
-      t.base = ReadPhysical<1>(vm, symbols.exports.at("gr") +
+      t.base = ReadPhysical<1>(vm, ReadBootExport(vm,"gr") +
                                        offsetof(CGrGlbls, text_base))[0];
       Check(t.in_memory(t.base, sizeof(CCharacterGraphicsTest::Cells)),
             "Invalid text buffer");

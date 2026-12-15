@@ -15,12 +15,11 @@ static void VerifyHeapLog(CCharacterGraphicsTest &test)
   const auto text =
       FileRead(CaptureGuestFile(vm, test.dir / "report.bin", doc, 32768));
   if (!test.reference) {
-    const auto symbols = ReadBootSymbols(vm);
     const auto code = ReadPhysical<5>(vm, entries);
     const char *names[]{"HeapLogMAlloc", "HeapLogFree", "HeapLog",
                         "HeapLogAddrRep", "HeapLogSizeRep"};
     for (size_t i = 0; i < std::size(names); ++i)
-      Check(code[i] == symbols.exports.at("__unholyos_holyc." +
+      Check(code[i] == ReadBootExport(vm,"__unholyos_holyc." +
                                           std::string(names[i]) + "Guest"),
             (std::string("Unexpected entry for ") + names[i]).c_str());
   }

@@ -44,12 +44,11 @@ static void VerifyMatrixNative(CCharacterGraphicsTest &test)
   for (auto f : ReadPhysical<32>(vm, status))
     Check(f == 0xff, "Matrix return or allocation differs from stock");
   if (!test.reference) {
-    const auto symbols = ReadBootSymbols(vm);
     test.cmd(R"("MXCODE %X %X %X\n",mx_mul,mx_scale,&Mat4x4RotZ;)");
     const auto code = test.addresses("MXCODE ", {1, 1, 1});
-    Check(code[0] == symbols.exports.at("Mat4x4MulMat4x4Equ") &&
-              code[1] == symbols.exports.at("Mat4x4Scale") &&
-              code[2] == symbols.exports.at("Mat4x4RotZ"),
+    Check(code[0] == ReadBootExport(vm,"Mat4x4MulMat4x4Equ") &&
+              code[1] == ReadBootExport(vm,"Mat4x4Scale") &&
+              code[2] == ReadBootExport(vm,"Mat4x4RotZ"),
           "Unexpected native matrix entry point");
   }
   const auto us = ReadPhysical<6>(vm, times);

@@ -36,10 +36,9 @@ static void VerifyWindowPump(CCharacterGraphicsTest &test)
   const auto actual = FileRead(CaptureGuestFile(vm, test.dir / "messages.bin",
                                                 events, sizeof(messages)));
   if (!test.reference) {
-    const auto symbols = ReadBootSymbols(vm);
     const auto code = ReadPhysical<std::size(names)>(vm, entries);
     for (size_t i = 0; i < std::size(names); i++)
-      Check(code[i] == symbols.exports.at(names[i]),
+      Check(code[i] == ReadBootExport(vm,names[i]),
             (std::string("Unexpected window entry for ") + names[i]).c_str());
   }
   for (size_t i = 0; i < count; i++)

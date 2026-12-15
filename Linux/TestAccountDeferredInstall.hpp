@@ -38,8 +38,7 @@ static void RunAccountInstall(const char *qemu,const fs::path &disk,
   ChooseHDBoot(vm,dir,'C');
   const auto boot=vm.Boot(dir/"serial.log");
   auto test=OriginalKernelTerminal(vm,dir,boot,false);
-  const auto symbols=ReadBootSymbols(vm);
-  test.base=ReadPhysical<1>(vm,symbols.exports.at("gr")+offsetof(CGrGlbls,text_base))[0];
+  test.base=ReadPhysical<1>(vm,ReadBootExport(vm,"gr")+offsetof(CGrGlbls,text_base))[0];
   vm.ResetDeadline(180s);
   const auto cells=test.wait([&](const auto &c) {
     const auto screen=test.visible(c);

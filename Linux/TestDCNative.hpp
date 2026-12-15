@@ -9,10 +9,9 @@ static void VerifyDCFills(CCharacterGraphicsTest &test)
       test.addresses("DFFILLS ", {cases * colors, cases * depths, 5 * 8});
   const auto entries = ReadPhysical<5>(vm, meta);
   if (!test.reference) {
-    const auto symbols = ReadBootSymbols(vm);
-    Check(entries[0] == symbols.exports.at("DCFill") &&
-              entries[1] == symbols.exports.at("DCClear") &&
-              entries[2] == symbols.exports.at("DCDepthBufRst"),
+    Check(entries[0] == ReadBootExport(vm,"DCFill") &&
+              entries[1] == ReadBootExport(vm,"DCClear") &&
+              entries[2] == ReadBootExport(vm,"DCDepthBufRst"),
           "Wrong native fill entry");
   }
   Check(entries[3] == 1 && entries[4] == cases,
@@ -90,14 +89,13 @@ static void VerifyDCNative(CCharacterGraphicsTest &test)
             << " and four 640x480 color passes in us " << us[3] << " " << us[4]
             << " " << us[5] << std::endl;
   if (!test.reference) {
-    const auto symbols = ReadBootSymbols(vm);
-    Check(lighting == symbols.exports.at("DCLighting"),
+    Check(lighting == ReadBootExport(vm,"DCLighting"),
           "Wrong default lighting entry");
     test.cmd(R"("DRCODE %X %X %X\n",&DCNew,&DCSave,&DCMono;)");
     const auto code = test.addresses("DRCODE ", {1, 1, 1});
-    Check(code[0] == symbols.exports.at("DCNew") &&
-              code[1] == symbols.exports.at("DCSave") &&
-              code[2] == symbols.exports.at("DCMono"),
+    Check(code[0] == ReadBootExport(vm,"DCNew") &&
+              code[1] == ReadBootExport(vm,"DCSave") &&
+              code[2] == ReadBootExport(vm,"DCMono"),
           "Wrong native device context entry");
   }
   test.cmd("CBlkDev *drbd=BlkDevNextFreeSlot('B',BDT_RAM);");

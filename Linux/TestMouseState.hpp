@@ -26,14 +26,13 @@ static void VerifyMouseState(CCharacterGraphicsTest &test)
   const auto messages =
       FileRead(CaptureGuestFile(vm, test.dir / "clicks.bin", clicks, 16 * 8));
   if (!test.reference) {
-    const auto symbols = ReadBootSymbols(vm);
     const auto code = ReadPhysical<10>(vm, entries);
     const char *names[]{"MsInit",        "MsHardSpeedSet", "MsHardSetPre",
                         "MsHardSetPost", "MsHardSet",      "WinQueIPMsgs",
                         "WinCalcIdles",  "old_ms",         "ms_hard_last",
                         "MsHardHndlr"};
     for (size_t i = 0; i < std::size(names); i++)
-      Check(code[i] == symbols.exports.at(names[i]),
+      Check(code[i] == ReadBootExport(vm,names[i]),
             (std::string("Unexpected mouse entry for ") + names[i]).c_str());
   }
   auto verify = [](const Bytes &bytes, const auto &expected, const char *name) {

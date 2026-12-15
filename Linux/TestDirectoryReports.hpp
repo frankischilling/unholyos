@@ -16,7 +16,6 @@ static void VerifyDirectoryReports(CCharacterGraphicsTest &test)
       FileRead(CaptureGuestFile(vm, test.dir / "report.bin", doc, 4096));
   const auto code = ReadPhysical<8>(vm, entries);
   if (!test.reference) {
-    const auto symbols = ReadBootSymbols(vm);
     const char *names[]{"DirTreeSerializeSize",
                         "DirTreeSerializeFill",
                         "DirTreeUnserialize2",
@@ -25,7 +24,7 @@ static void VerifyDirectoryReports(CCharacterGraphicsTest &test)
                         "SizeRep1",
                         "SizeRep2"};
     for (size_t i = 0; i < std::size(names); i++)
-      Check(code[i] == symbols.exports.at(names[i]),
+      Check(code[i] == ReadBootExport(vm,names[i]),
             (std::string("Unexpected entry for ") + names[i]).c_str());
   }
 

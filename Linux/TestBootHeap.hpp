@@ -1113,9 +1113,9 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
                               pool ? data_bytes : code_bytes,
                               pool ? data.ranges : code.ranges);
   const uint64_t registry_used =
-      desktop ? VerifyRegistryHeap(vm, expected_data_hc, adam) : 0;
+      desktop ? VerifyRegistryHeap(vm, expected_data_hc, adam, symbols) : 0;
   const uint64_t clipboard_used =
-      desktop ? VerifyClipboardHeap(vm, expected_data_hc, adam) : 0;
+      desktop ? VerifyClipboardHeap(vm, expected_data_hc, adam, symbols) : 0;
   const uint64_t terminal_used =
       desktop ? VerifyAdamTerminalHeap(vm, expected_data_hc, adam) : 0;
   std::smatch menu_report;

@@ -10,9 +10,8 @@ static void VerifyFloodBranches(CCharacterGraphicsTest &test)
   const auto [records, fill, ray] =
       test.addresses("FBROWS ", {cases * stride, 1, 1}, 1800);
   if (!test.reference) {
-    const auto symbols = ReadBootSymbols(test.vm);
-    Check(fill == symbols.exports.at("GrFloodFill") &&
-              ray == symbols.exports.at("GrFloodFillRay"),
+    Check(fill == ReadBootExport(test.vm,"GrFloodFill") &&
+              ray == ReadBootExport(test.vm,"GrFloodFillRay"),
           "Branching fills did not resolve to the native entries");
   }
   const auto data = FileRead(CaptureGuestFile(
@@ -100,9 +99,8 @@ static void VerifyRayEdges(CCharacterGraphicsTest &test)
   const auto [records, minus, ray] =
       test.addresses("RAYEDGE ", {cases * stride, 1, 1}, 1800);
   if (!test.reference) {
-    const auto symbols = ReadBootSymbols(test.vm);
-    Check(minus == symbols.exports.at("GrRayLenMinus") &&
-              ray == symbols.exports.at("GrRayLen"),
+    Check(minus == ReadBootExport(test.vm,"GrRayLenMinus") &&
+              ray == ReadBootExport(test.vm,"GrRayLen"),
           "Horizontal rays did not resolve to the native entries");
   }
   const auto data = FileRead(CaptureGuestFile(
@@ -158,9 +156,8 @@ static void VerifyFloodRays(CCharacterGraphicsTest &test)
   const auto [records, fill, ray] =
       test.addresses("FRDATA ", {bytes, 1, 1}, 1800);
   if (!test.reference) {
-    const auto symbols = ReadBootSymbols(test.vm);
-    Check(fill == symbols.exports.at("GrFloodFill") &&
-              ray == symbols.exports.at("GrFloodFillRay"),
+    Check(fill == ReadBootExport(test.vm,"GrFloodFill") &&
+              ray == ReadBootExport(test.vm,"GrFloodFillRay"),
           "Flood fill did not resolve to the native entries");
   }
   const auto data = FileRead(

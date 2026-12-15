@@ -55,19 +55,18 @@ static void VerifyInkNative(CCharacterGraphicsTest &test)
             << us[5] << " and 2048 labels in us " << us[6] << " " << us[7]
             << " " << us[8] << std::endl;
   if (!test.reference) {
-    const auto symbols = ReadBootSymbols(vm);
-    Check(cursor == symbols.exports.at("DrawStdMs"), "Wrong standard cursor");
+    Check(cursor == ReadBootExport(vm,"DrawStdMs"), "Wrong standard cursor");
     test.cmd(R"("INKCODE %X %X %X\n",&GrPutChar,&GrPrint,&GrVPrint;)");
     const auto code = test.addresses("INKCODE ", {1, 1, 1});
-    Check(code[0] == symbols.exports.at("GrPutChar") &&
-              code[1] == symbols.exports.at("GrPrint") &&
-              code[2] == symbols.exports.at("GrVPrint"),
+    Check(code[0] == ReadBootExport(vm,"GrPutChar") &&
+              code[1] == ReadBootExport(vm,"GrPrint") &&
+              code[2] == ReadBootExport(vm,"GrVPrint"),
           "Wrong character or print entry");
     test.cmd(R"("INK3D %X %X %X\n",&GrPutChar3,&GrPrint3,&GrVPrint3;)");
     const auto code3 = test.addresses("INK3D ", {1, 1, 1});
-    Check(code3[0] == symbols.exports.at("GrPutChar3") &&
-              code3[1] == symbols.exports.at("GrPrint3") &&
-              code3[2] == symbols.exports.at("GrVPrint3"),
+    Check(code3[0] == ReadBootExport(vm,"GrPutChar3") &&
+              code3[1] == ReadBootExport(vm,"GrPrint3") &&
+              code3[2] == ReadBootExport(vm,"GrVPrint3"),
           "Wrong transformed text entry");
   }
   test.cmd("6*7;");

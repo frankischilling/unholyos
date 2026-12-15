@@ -787,8 +787,7 @@ struct CCharacterGraphicsTest
       error << "Missing " << button << " button " << action << " at "
             << int64_t(pos[0]) << ',' << int64_t(pos[1]);
       if (!reference) {
-        const auto symbols = ReadBootSymbols(vm);
-        const auto hard = symbols.exports.at("ms_hard");
+        const auto hard = ReadBootExport(vm,"ms_hard");
         const auto buttons =
             ReadPhysical<2>(vm, hard + offsetof(CMsHardStateGlbls, bttns), 'b');
         const auto queues =

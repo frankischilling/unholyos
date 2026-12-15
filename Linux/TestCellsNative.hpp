@@ -64,14 +64,13 @@ static void VerifyCellsNative(CCharacterGraphicsTest &test)
             << us[5] << " and labels in us " << us[6] << " " << us[7] << " "
             << us[8] << std::endl;
   if (!test.reference) {
-    const auto symbols = ReadBootSymbols(vm);
-    Check(standard == symbols.exports.at("PaletteSetStd"),
+    Check(standard == ReadBootExport(vm,"PaletteSetStd"),
           "Wrong palette callback");
     test.cmd(R"("CELLSCODE %X %X %X\n",&TextBorder,&TextRect,&TextPrint;)");
     const auto code = test.addresses("CELLSCODE ", {1, 1, 1});
-    Check(code[0] == symbols.exports.at("TextBorder") &&
-              code[1] == symbols.exports.at("TextRect") &&
-              code[2] == symbols.exports.at("TextPrint"),
+    Check(code[0] == ReadBootExport(vm,"TextBorder") &&
+              code[1] == ReadBootExport(vm,"TextRect") &&
+              code[2] == ReadBootExport(vm,"TextPrint"),
           "Wrong native text layer entry");
   }
   test.cmd("6*7;");
