@@ -348,6 +348,15 @@ test-distro-boot: $(ISO) $(HDD_IMAGE) $(BOOT_TEST)
 
 test: test-distro-boot
 
+.PHONY: test-neofetch test-neofetch-reference
+test-neofetch: $(ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --neofetch "$(QEMU)" $(ISO) $(BUILD)/neofetch
+
+test-neofetch-reference: $(BOOT_TEST)
+	$(BOOT_TEST) --neofetch-reference "$(QEMU)" "$(TEMPLEOS_REFERENCE_ISO)" $(BUILD)/neofetch-reference
+
+test: test-neofetch
+
 .PHONY: test-supplemental-hymns-hd
 test-supplemental-hymns-hd: $(HDD_IMAGE) $(BOOT_TEST)
 	$(BOOT_TEST) --supplemental-hymns-hd "$(QEMU)" $(HDD_IMAGE) $(BUILD)/supplemental-hymns-hd
