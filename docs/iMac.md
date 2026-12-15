@@ -274,7 +274,22 @@ inner MBR and FAT32 layout as the image, with the volume at sector 2048
 relative to the partition. This type takes priority over the EFI file.
 Use it only for a prepared UnholyOS disk. The driver rejects overlaps,
 duplicate containers, bad CRCs and read-only containers. It leaves
-other GPT partitions outside the guest.
+other GPT partitions outside the boot drive.
+
+### Read-only GPT data volumes
+
+On a live EFI boot, `MountIDEAuto;` can read FAT32 Microsoft Basic Data
+partitions on the first SATA disk. A GPT USB stick uses the same reader.
+The driver checks the protective MBR, primary GPT header, partition array
+and overlaps. It considers up to ten Basic Data entries and ignores EFI
+system partitions, hidden volumes, platform-required volumes and volumes
+marked against automatic mounting. The GPT device stays read-only. This
+path does not expose Mint's ext4 volume or the EFI boot files.
+
+In QEMU 8.2.2 a 320 MiB USB disk with an ESP, two visible FAT32 data
+volumes and one hidden volume mounted the visible volumes at F and G.
+Both reported the expected marker file, FileWrite returned zero and the
+SHA-256 of the whole disk stayed the same.
 
 Run `make test-efi-memory test-ahci` for fragmented maps, descriptor
 limits, remapped RAM, GPT selection and partition bounds. In VMware

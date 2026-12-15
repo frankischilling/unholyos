@@ -93,6 +93,37 @@ static void ImageChecks()
   seal();
   assert(!Find(read,80000,disk));
   std::memset(dedicated,0,128);
+  put(s+454,1);
+  put(s+458,79999);
+  put(dedicated,0xEBD0A0A2);
+  put(dedicated+4,0x4433B9E5);
+  put(dedicated+8,0xB668C087);
+  put(dedicated+12,0xC79926B7);
+  put(dedicated+32,75000);
+  put(dedicated+40,79966);
+  CExtent esp{};
+  CData data{};
+  auto scan=[&]() {return Partitions(read,80000,esp,disk,&data);};
+  assert(!scan());
+  seal();
+  assert(scan() && data.count==1 && data.index[0]==1 &&
+         data.part[0].start==75000 && data.part[0].count==4967);
+  s[466]=12;
+  assert(!scan());
+  s[466]=0;
+  for (unsigned bit:{0,62,63}) {
+    dedicated[48+bit/8]=1<<(bit%8);
+    seal();
+    assert(!scan());
+    dedicated[48+bit/8]=0;
+  }
+  dedicated[55]=16;
+  seal();
+  assert(scan());
+  put(dedicated+32,74047);
+  seal();
+  assert(!scan());
+  std::memset(dedicated,0,128);
   seal();
   bad_copy=true;
   assert(!Find(read,80000,disk));

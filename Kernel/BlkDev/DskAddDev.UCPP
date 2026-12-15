@@ -2,6 +2,8 @@
 #include "../BootEFI.UHPP"
 #include "DskAddDev.UHPP"
 #include "DskAHCI.UHPP"
+#include "DskAHCIImage.UHPP"
+#include "../SerialDev/KUSBStorage.UHPP"
 #include "../../Adam/Opt/Boot/DskISORedSea.UHPP"
 
 static uint8_t *ram_owned[BLKDEVS_NUM];
@@ -123,6 +125,27 @@ bool ATAPartitions(CBlkDev &bd,CATAPartition (&parts)[DRVS_NUM],size_t &count)
     if (!BlkDevReadBytes(bd,reinterpret_cast<uint8_t *>(&mbr),table*BLK_SIZE,
                          sizeof(mbr)) || mbr.signature!=0xAA55)
       return false;
+    if (sys_efi.dvd && !table && mbr.p[0].type==0xEE &&
+        (bd.flags&BDF_READ_ONLY) && (bd.base0==USB_DISK_PORT || AHCIMatches(bd))) {
+      AHCIImage::CExtent esp,disk;
+      AHCIImage::CData data{};
+      auto read=[&](uint64_t blk,uint8_t *p) {
+        return BlkDevReadBytes(bd,p,blk*BLK_SIZE,BLK_SIZE);
+      };
+      if (!AHCIImage::Partitions(read,limit,esp,disk,&data))
+        return false;
+      for (unsigned i=0;i<data.count;i++) {
+        auto &extent=data.part[i];
+        uint8_t boot[BLK_SIZE];
+        if (!read(extent.start,boot) || AHCIImage::U16(boot+510)!=0xAA55 ||
+            AHCIImage::U16(boot+11)!=BLK_SIZE || AHCIImage::U16(boot+22) ||
+            !AHCIImage::U32(boot+36) || !AHCIImage::U32(boot+32))
+          continue;
+        // FAT32Init checks the BPB against this extent before publication.
+        parts[count++]={0,extent.start,data.index[i],uint32_t(extent.count),0,0x0C};
+      }
+      return count!=0;
+    }
     uint32_t link=0;
     bool linked=false;
     for (uint8_t i=0;i<4;i++) {
