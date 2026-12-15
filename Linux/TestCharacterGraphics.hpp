@@ -92,7 +92,9 @@ constexpr CTextProbe blot_probes[]{
      "Transparent blot errors 0\nGlyph word errors 0\nFlood word errors 0\nOpaque blot errors 0\n",
      {}, true},
     {"blot-order", "/BlotOrderProbe.HC", "", "Blot order ", "DONE",
-     "Blot order 0 0 0 0 0 DONE\n", {}, true}};
+     "Blot order 0 0 0 0 0 DONE\n", {}, true},
+    {"blot-corners", "/BlotCornersProbe.HC", "", "Blot corners ", "DONE",
+     "Blot corners 0 DONE\n", {}, true}};
 
 constexpr CTextProbe math_probes[]{{"math-helpers", "/MathHelpersProbe.HC",
                                     "/MathHelpersProbe.BIN.Z", "round -21 ",

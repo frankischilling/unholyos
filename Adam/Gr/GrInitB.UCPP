@@ -172,7 +172,7 @@ extern "C" bool GrInitStart(CHashTable *table)
   gr.fp_wall_paper=reinterpret_cast<uintptr_t>(BootTextLayerHC);
   GrBindBitmapSource(*blot,*diff);
   if (auto *blot3=source("GrBlot3"))
-    GrBindBlot3Source(*blot3,source("DCTransform"));
+    GrBindBlot3Source(*blot3);
   if (line)
     GrBindLineSource(*line);
   if (auto *fill=source("GrFloodFill"))
