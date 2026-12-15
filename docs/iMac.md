@@ -53,8 +53,9 @@ disk. Changes on B disappear when the machine restarts.
   `DontProbe` is set. `MountIDEAuto;` also runs this probe on demand.
   Native channels use their PCI command and control BARs. Compatibility
   channels use the primary and secondary IDE ports. An empty drive can
-  register before a disc is inserted. Check `Dir("T:/*");` on an internal
-  boot with a data DVD. A live boot already uses T, so check U there.
+  register before a disc is inserted. With a data DVD inserted, run
+  `Drv('T');` before `Dir("T:/*");` on an internal boot. Selecting the
+  drive initializes the media. A live boot uses T, so check U there.
 * `Kernel/Display.HC` and `Adam/Gr/GrScrn.HC` write VGA memory. EFI uses
   the current 32-bit Apple Screen Info or GOP framebuffer. The desktop
   stays 640 by 480 internally. `GrUpdateVGAGraphics` converts groups of eight
@@ -205,7 +206,11 @@ enumeration stops, the letter gives the last step. R is reset, D is the
 device descriptor, A is the assigned address, C is the configuration
 descriptor, S selects the configuration and P selects the boot protocol.
 L means a long descriptor and X a transfer error.
-A dash also marks unused functions and non-boot devices.
+A dash also marks unused functions and non-boot devices. Cold boot and
+hotplug use the same three attempts. After a failed request, a second
+reset gives the device longer to recover and assigns an address before
+asking for the first eight bytes. A full-speed device can also retry
+with a 64-byte request.
 
 Move the mouse and press a few keys. The hexadecimal K and M counts
 should change with the reports, and Poll should keep advancing. Include
@@ -276,8 +281,11 @@ limits, remapped RAM, GPT selection and partition bounds. In VMware
 Workstation 17.6.4 with EFI, two processors, 4096 MiB, SATA 0:0 and an
 IDE data DVD at 1:0, the kernel reported 0xffdbb000 bytes of usable RAM,
 registered the ATAPI device and loaded Adam above 4 GiB. This checks
-drive detection. Reading a disc on the physical Optiarc still needs
-a hardware test.
+drive detection. In a separate run, a HolyC startup file selected
+`Drv('T');`, read `T:/Compiler/OpCodes.DD` from `build/unholyos.iso`
+and wrote a copy on D. All 26,808 bytes matched the host file. The
+same read before drive selection returned no data. Reading a disc on
+the physical Optiarc still needs a hardware test.
 
 A separate Q35 test used a 64 GiB container on a sparse 160 GB disk.
 `Let2Drv('D')->size;` reported 134215680 sectors. After a cold boot
