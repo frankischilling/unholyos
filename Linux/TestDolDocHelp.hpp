@@ -31,7 +31,7 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
     return;
   test.key("shift-esc");
   test.key("shift-esc");
-  test.wait_text("T:/Home>");
+  test.wait_text("/Home>");
   test.enter_setup(R"(Ed("MN:DocGoToLine");)");
   test.wait_text("HOLYC_CPP DocGoToLineHC,DocGoToLineCpp");
   test.snapshot("doldoc-wrapper-link");
