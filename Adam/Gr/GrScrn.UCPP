@@ -3,6 +3,7 @@
 #include "../../Kernel/BootEFI.UHPP"
 #include "../DolDoc/DolDoc.UHPP"
 #include "GrGlbls.UHPP"
+#include "GrScrnEFI.UHPP"
 #include "../Ctrls/CtrlsA.UHPP"
 #include "../AMathODE.UHPP"
 
@@ -309,22 +310,12 @@ static void GrUpdateVGAPlanes(volatile uint64_t *vga,const uint8_t *src,uint8_t 
 static void GrUpdateEFI(const uint8_t *src,uint8_t *cache,bool flush)
 {
   extern uint32_t efi_palette[COLORS_NUM];
-  for (unsigned y=0;y<GR_HEIGHT;y++) {
-    auto *dst=reinterpret_cast<volatile uint32_t *>(sys_efi.frame+y*sys_efi.pitch);
-    for (unsigned x=0;x<GR_WIDTH;x+=8,src++,cache++) {
-      auto a=src[0],b=src[vga_plane_bytes],c=src[2*vga_plane_bytes],d=src[3*vga_plane_bytes];
-      if (!flush && a==cache[0] && b==cache[vga_plane_bytes] &&
-          c==cache[2*vga_plane_bytes] && d==cache[3*vga_plane_bytes])
-        continue;
-      cache[0]=a;
-      cache[vga_plane_bytes]=b;
-      cache[2*vga_plane_bytes]=c;
-      cache[3*vga_plane_bytes]=d;
-      for (unsigned i=0;i<8;i++)
-        dst[x+i]=efi_palette[((a>>i)&1)|(((b>>i)&1)<<1)|
-                             (((c>>i)&1)<<2)|(((d>>i)&1)<<3)];
-    }
-  }
+  static CGrEFIScreen screen;
+  static_assert(GR_WIDTH==CGrEFIScreen::width && GR_HEIGHT==CGrEFIScreen::height);
+  const auto &s=sys_efi;
+  auto origin=uintptr_t(s.frame)-(s.height-GR_HEIGHT)/2*s.pitch-(s.width-GR_WIDTH)/2*4;
+  screen.Update(reinterpret_cast<volatile uint32_t *>(origin),s.pitch/4,s.width,s.height,
+                efi_palette,src,cache,flush,__atomic_load_n(&efi_stretch,__ATOMIC_RELAXED));
 }
 
 extern "C" void GrUpdateVGAGraphicsCpp()

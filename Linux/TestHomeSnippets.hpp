@@ -4,6 +4,8 @@ static void VerifyHomeSnippets(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(90s);
   test.cmd("WinMax;AutoComplete(0);DocClear(,1);");
+  test.cmd(R"(ExeFile("~/Snippets/Stretch.HC");)");
+  test.wait_text("EFI stretch unavailable.");
   test.enter_setup("I64 saved_input=fp_getstr2;");
   test.enter_setup(R"(AdamFile("~/Snippets/CdAlias.HC");)");
   test.enter_setup(R"(AdamFile("~/Snippets/DelAlias.HC");)");

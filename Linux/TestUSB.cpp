@@ -3,8 +3,46 @@
 #include <cstdio>
 #include <vector>
 
+static void TestWheel()
+{
+  // Report descriptor read from the iMac's PixArt 093A:2510.
+  uint8_t pixart[]{
+    5,1,9,2,0xA1,1,9,1,0xA1,0,5,9,0x19,1,0x29,3,
+    0x15,0,0x25,1,0x95,8,0x75,1,0x81,2,5,1,9,0x30,9,0x31,
+    9,0x38,0x15,0x81,0x25,0x7F,0x75,8,0x95,3,0x81,6,0xC0,0xC0
+  };
+  assert(USBWheelReport(pixart,sizeof(pixart)));
+  for (unsigned n=0;n<sizeof(pixart);n++)
+    assert(!USBWheelReport(pixart,n));
+  pixart[33]=0x32;
+  assert(!USBWheelReport(pixart,sizeof(pixart)));
+  pixart[33]=0x38;
+  pixart[34]=0x85;
+  assert(!USBWheelReport(pixart,sizeof(pixart)));
+
+  uint8_t report[]{5,0xFD,4,0};
+  std::vector<unsigned> packet;
+  auto send=[&](uint8_t b) {packet.push_back(b);};
+  USBMousePacket(report,false,send);
+  assert((packet==std::vector<unsigned>{0x3D,0xFD,0xFC}));
+  for (int z=-128;z<=127;z++) {
+    packet.clear();
+    report[3]=uint8_t(z);
+    USBMousePacket(report,true,send);
+    assert(packet.size()>=4 && packet.size()%4==0 && packet.size()<=76);
+    int delta=0;
+    for (unsigned i=0;i<packet.size();i+=4) {
+      assert(packet[i]==(i?0x0D:0x3D) && packet[i+1]==(i?0:0xFD) &&
+             packet[i+2]==(i?0:0xFC) && packet[i+3]<16);
+      delta+=int(packet[i+3]&7)-int(packet[i+3]&8);
+    }
+    assert(delta==-z);
+  }
+}
+
 int main()
 {
+  TestWheel();
   // The iMac's HP keyboard exposes a second, non-boot HID interface.
   uint8_t config[]{
     9,2,59,0,2,1,0,128,50,
@@ -20,7 +58,7 @@ int main()
   assert(!USBHidFind(config,sizeof(config),hid));
   config[16]=2;
   assert(USBHidFind(config,sizeof(config),hid));
-  assert(hid.protocol==2 && hid.size==4);
+  assert(hid.protocol==2 && hid.size==4 && hid.report_bytes==63);
   config[29]=1;
   assert(!USBHidFind(config,sizeof(config),hid));
   config[18]=0;
@@ -40,5 +78,5 @@ int main()
   const std::vector<unsigned> expected{7,263,42,9,265,298,8,264};
   assert(keys==expected && USBScanCode(40)==28 && USBScanCode(79)==0xCD);
   assert(USBScanCode(228)==0x9D && !USBScanCode(255));
-  std::puts("USB boot reports, composite interfaces and key transitions passed");
+  std::puts("USB boot reports, wheel, composite interfaces and key transitions passed");
 }
