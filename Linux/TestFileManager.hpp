@@ -333,6 +333,14 @@ inline void CCharacterGraphicsTest::RunFileManager()
                "built, mounted, and unmounted a RedSea image, and changed directories\n";
 
   vm.ResetDeadline(80s);
+  const auto wait_filename_return = [&] {
+    wait([&](const Cells &cells) {
+      const auto text = visible(cells);
+      return text.find("FileName:") == std::string::npos &&
+             text.find("B:/Pick/Made>") != std::string::npos &&
+             input_ready(tasks, false, TASKF_IDLE);
+    }, "The terminal did not regain keyboard focus after the filename form closed");
+  };
   const auto edit_default_name = [&](char digit) {
     std::string label = "FileName:B:/Form0.TXT";
     const auto digit_at = label.find('0');
@@ -342,6 +350,7 @@ inline void CCharacterGraphicsTest::RunFileManager()
     label[digit_at] = digit;
     wait_text(label);
     key("esc");
+    wait_filename_return();
   };
   enter_setup(R"(U8 *typed=FileNameForm("B:/Form0.TXT");)");
   edit_default_name('1');
@@ -354,8 +363,12 @@ inline void CCharacterGraphicsTest::RunFileManager()
   wait_text("FN popup B:/Form2.TXT");
 
   enter_setup("DocClear(,1);typed=PopUpFileName;");
-  wait_text("FileName:");
+  wait([&](const Cells &cells) {
+    return visible(cells).find("FileName:") != std::string::npos &&
+           input_ready(tasks, true, TASKF_IDLE);
+  }, "The filename popup did not take keyboard focus");
   key("shift-esc");
+  wait_filename_return();
   enter_setup(R"("FN canceled %d\n",typed==NULL;)");
   wait_text("FN canceled 1");
   std::cout << "Filename forms returned both edited names and handled cancel\n";
