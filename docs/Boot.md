@@ -117,7 +117,8 @@ The GCC and Clang workflows each start ten shards in parallel. Each shard
 builds the tools and images its tests need. On a cache miss, APT downloads
 the packages missing from the runner image. Each job unpacks them under
 `$RUNNER_TEMP/qemu-tools`. The cache key includes the runner image version
-because a different image can require different libraries. Ubuntu's QEMU
+and a hash of the package inventory. Runners with the same image version
+can have different QEMU libraries installed. Ubuntu's QEMU
 looks for firmware under absolute system paths, so `Linux/RunQemu.cpp`
 passes the unpacked QEMU, SeaBIOS and iPXE directories with `-L` before
 forwarding the test arguments. Local Make targets still use `$(QEMU)`
@@ -129,7 +130,10 @@ Each shard restores the most recent matching compiler cache. The planner
 and media tools compile to individual host objects and share the host
 compression object with the boot test driver. Compiler-generated dependency
 files track changes to their headers. Each shard runs up to four Make jobs
-while guests boot or wait for input. `Linux/TestPlan.cpp`
+while guests boot or wait for input. On the shard that runs `test-cpu-rep`,
+Make waits for the other tests to finish before it starts the profiler
+guest. The probe checks for an idle interrupt during a 60 ms sleep.
+`Linux/TestPlan.cpp`
 reads the prerequisites of `make test` from GNU Make's database and assigns
 each target to one shard. The weights use rounded mean timings from the
 December 11, 2026 GCC and Clang main runs (48867238070 and 48867238039).

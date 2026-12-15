@@ -1683,12 +1683,24 @@ Only `GrPlot3` considers thickness. For the top task or a DC with
 and scroll offsets, clip to both rectangles and use screen coordinates
 for dither. Other windows use the native HolyC entries and
 `GrClipPoint` to test the coverage map as well.
-Brushes, probability dither, extent tracking and transformed 3D points
-still use the compiled source.
+Brushes, probability dither, extent tracking, thick pens, transforms and
+reflections use the corresponding C++ point routines. A transform can
+change the pen color. `GrPlot3` restores the incoming color after both
+passes, while `GrPlot3B` keeps the change. The adapters retain the
+compiled entries for missing buffers, missing transform callbacks and
+unknown raster operations.
 `make test-bitmap-points` exercises the public functions, compares the
 padded color and depth rasters with stock TempleOS and checks eight
 transformed window draws. The same fixture runs on the original DVD
 with `TestBoot --bitmap-points-reference`.
+
+`PointPensProbe.HC` compares the padded color and depth buffers, drawing
+state and next random value with the stock DVD. It checks custom brushes,
+mirror-only draws, no-draw tracking and pen widths on both sides of the
+64-pixel cutoff. The last case points the depth buffer at `dc->bkcolor`.
+In `GrBitMap.HC`, `GrPlot0`, `GrRayLen`, `GrHLine` and `GrVLine` save the
+background color before writing depth. A collision test reads the pixel
+after the store and compares it with that saved color.
 
 `make test-window-points` checks all four point functions against a
 checkerboard of covered cells. It repeats the calls with each coverage
@@ -1904,11 +1916,13 @@ groups, and uses the paired or individual stores for mixed groups and
 tails. Equal depths count as hits; negative depths are rejected. The
 HolyC fixture checks every eight-pixel acceptance mask, including ties,
 negative depths, unaligned endpoints, and untouched row padding.
-Ordinary windowed and probability-dithered copy or mono spans also use
-the existing native rasterizer through explicit kernel imports, with
-the same depth, character-cell coverage, and random-sample order.
-Unusual window geometry, aliased buffers, extent and collision modes,
-and multicore draws retain the loaded HolyC entry from `GrBitMap.HC`.
+The C++ span routine handles ordinary window geometry, XOR, collision,
+both dither modes, nearest-point and extent tracking, and suppressed
+drawing. It advances the probability dither sequence at each position,
+even when the depth test rejects a pixel. Short constant-depth spans
+use the same paired stores and tail as longer runs. Unusual window
+geometry, overlapping image and depth buffers, and multicore draws
+retain the loaded HolyC entry from `GrBitMap.HC`.
 The window dither probe checks reversed, clipped horizontal and vertical
 spans, rejected depth samples, padding and the final random seed.
 After compiling `GrPrimatives.HC`, Adam binds `GrFillCircle`, `GrLine3`

@@ -1660,6 +1660,11 @@ test-pci-bios: $(DEV_INFO_TEST_ISO) $(BOOT_TEST)
 test: test-dev-info test-pci-bios
 
 .PHONY: test-cpu-rep
+# ProfilerProbe needs a real idle interrupt during its 60 ms sleep.
+# Let the other guests on this runner finish before measuring it.
+ifeq ($(CI_SHARD),1)
+test-cpu-rep: | $(filter-out test-cpu-rep,$(MAKECMDGOALS))
+endif
 test-cpu-rep: $(CPU_REP_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --cpu-rep "$(QEMU)" $(CPU_REP_TEST_ISO)
 

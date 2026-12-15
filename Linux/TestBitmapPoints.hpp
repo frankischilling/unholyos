@@ -60,4 +60,39 @@ static void VerifyBitmapPoints(CCharacterGraphicsTest &test)
   Check(
       results == expected,
       "Point results, collision counts or drawing state differ from TempleOS");
+  test.upload(fs::absolute("Linux/Fixtures/PointPensProbe.HC"),true,true,true);
+  const auto pens=test.addresses("PENRESULT ",{120,120,120},1200);
+  const auto colors=ReadPhysical<15>(test.vm,pens[0]);
+  const auto depths=ReadPhysical<15>(test.vm,pens[1]);
+  const auto states=ReadPhysical<15>(test.vm,pens[2]);
+  // Stock PointPensProbe covers tracking, brushes, transforms, reflection,
+  // thick pens on either side of the circle cutoff and aliased depth writes.
+  constexpr struct { uint64_t color, depth, state; } pen_results[]={
+    {0x8998A45E0F989095,0x5D99CCB949F85AA7,0x182F24DD30DB9D78},
+    {0xAC4AB8BC56AB5780,0x7F0AF303A954A880,0xD953AB962715A4FD},
+    {0xB26CEB9A6D4E771B,0x7F0AF303A954A880,0x31F3C889A9B85130},
+    {0xAADE36EE5CFBC8AC,0xFD37B6A05ED0A73B,0xD4B486DF24656334},
+    {0xD565E76F95F2A29D,0xFC8F5E69D8D9B600,0x91CDAA01F060A52F},
+    {0xB058EFB444439C72,0x6D5E8737D27345C6,0x30148330CF2359F9},
+    {0x1332ADF60E91FCF1,0x0FD64301296536E3,0x931A2693A02E68A0},
+    {0x0569B7843767AD2C,0x005C11115F337368,0x1E1EAC3CE8B3A299},
+    {0xE0B2BAD174D57E39,0x2504DADA078AB88D,0x2AF339E8DFA6FFB0},
+    {0x1282CC4B12FC6462,0x2FAA37F465E6D9AE,0x62B1E96FC85EF723},
+    {0x8840DFEF703F74CD,0x5C4E5BA581CF59CB,0x62B1E96F61EEF714},
+    {0x55CD6ED15A778B14,0x79E8777675F61732,0x62B1E96F61EEFFC9},
+    {0xE283EF0B07F2F76F,0x7F0AF303A954A880,0xD3772EEB2EC69452},
+    {0xAA873A8E8F01AFA3,0x7F0AF303A954A880,0x24377D2D6ED185C8},
+    {0x0000001A7A2B4200,0x000000069E8AD080,0}
+  };
+  static_assert(std::size(pen_results)==colors.size());
+  for (unsigned i=0;i<colors.size();i++) {
+    const auto &expected_pen=pen_results[i];
+    if (colors[i]!=expected_pen.color || depths[i]!=expected_pen.depth ||
+        states[i]!=expected_pen.state) {
+      std::cerr<<"Pen "<<i<<" color, depth and state "<<std::hex<<colors[i]
+               <<' '<<depths[i]<<' '<<states[i]<<std::dec<<'\n';
+      Check(false,"Point pen differs from TempleOS");
+    }
+  }
+  std::cout<<"Point pens matched all 15 color, depth and state checks\n";
 }

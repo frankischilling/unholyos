@@ -15,6 +15,7 @@ EXTERN gr_plot_source,gr_peek_source,gr_plot3b_source,gr_plot3_source
 %define CDC_BKCOLOR           164
 %define CDC_BRUSH             192
 %define CDC_THICK             228
+%define CDC_TRANSFORM         232
 %define CDC_COLLISION_CNT     304
 %define CDC_WIN_TASK          368
 %define CDC_BODY              384
@@ -38,7 +39,7 @@ EXTERN gr_plot_source,gr_peek_source,gr_plot3b_source,gr_plot3_source
 
 SECTION .text
 
-; RAX is the DC. Leave the HolyC arguments intact for the native entry
+; RAX is the DC. Leave the HolyC arguments intact for the C++ entry
 ; when the window needs the per-cell IsPixCovered0 test.
 %macro GR_WINDOW 2
 	MOV	R9,[RAX+CDC_WIN_TASK]
@@ -101,32 +102,33 @@ GrPeekGuestHC:
 	JMP	[REL gr_peek_source]
 
 ; GrPlot ignores depth and thickness. GrPlot3B ignores thickness alone.
-; Keep the original stack intact until all checks for a HolyC fallback pass.
+; The fifth argument names the matching C++ adapter. It takes the
+; original coordinates and performs its own clipping after callbacks.
 %macro GR_POINT 5
 %1:
 	MOV	RAX,[RSP+8]
 	TEST	RAX,RAX
 	JZ	.source
-%if %3 == 4
-	TEST	DWORD [RAX+CDC_FLAGS],POINT_FLAGS|DCF_TRANSFORMATION|DCF_SYMMETRY
-	JNZ	.source
-%if %4
-	CMP	DWORD [RAX+CDC_THICK],2
-	JGE	.source
-%endif
-%else
-	TEST	DWORD [RAX+CDC_FLAGS],POINT_FLAGS
-	JNZ	.source
-%endif
-	CMP	QWORD [RAX+CDC_BRUSH],0
-	JNE	.source
 	CMP	QWORD [RAX+CDC_BODY],0
 	JE	.source
 	MOV	R8D,[RAX+CDC_COLOR]
-	TEST	R8D,ROPF_PROBABILITY_DITHER
-	JNZ	.source
 	CMP	BYTE [RAX+CDC_COLOR+1],ROPB_MONO
 	JA	.source
+	CMP	QWORD [RAX+CDC_BRUSH],0
+	JNE	.general
+	TEST	R8D,ROPF_PROBABILITY_DITHER
+	JNZ	.general
+%if %3 == 4
+	TEST	DWORD [RAX+CDC_FLAGS],POINT_FLAGS|DCF_TRANSFORMATION|DCF_SYMMETRY
+	JNZ	.general
+%if %4
+	CMP	DWORD [RAX+CDC_THICK],2
+	JGE	.general
+%endif
+%else
+	TEST	DWORD [RAX+CDC_FLAGS],POINT_FLAGS
+	JNZ	%5
+%endif
 %if %3 == 4
 	; Both 3D routines set db_z even if GrPlot1 clips the point.
 	MOV	R9,[RSP+32]
@@ -143,6 +145,7 @@ GrPeekGuestHC:
 	GR_INDEX .done
 	XOR	ECX,EDX	; Screen coordinates determine dither parity.
 %if %3 == 4
+	MOV	CH,[RAX+CDC_BKCOLOR]	; GrPlot0 snapshots this before writing depth.
 	MOV	RDX,[RAX+CDC_DEPTH_BUF]
 	TEST	RDX,RDX
 	JZ	.color
@@ -158,6 +161,8 @@ GrPeekGuestHC:
 .color:
 	ADD	R9,[RAX+CDC_BODY]
 	MOV	EDX,R8D
+	CMP	DH,ROPB_COLLISION
+	JE	.collision
 	TEST	R8D,ROPF_DITHER
 	JZ	.write
 	TEST	CL,1
@@ -168,8 +173,6 @@ GrPeekGuestHC:
 .write:
 	CMP	DH,ROPB_XOR
 	JE	.xor
-	CMP	DH,ROPB_COLLISION
-	JE	.collision
 	MOV	[R9],DL
 .done:
 %if %4
@@ -185,10 +188,27 @@ GrPeekGuestHC:
 	MOV	DL,[R9]
 	CMP	DL,TRANSPARENT
 	JE	.done
+%if %3 == 4
+	CMP	DL,CH
+%else
 	CMP	DL,[RAX+CDC_BKCOLOR]
+%endif
 	JE	.done
 	INC	QWORD [RAX+CDC_COLLISION_CNT]
 	JMP	.done
+.general:
+%if %3 == 4
+	TEST	DWORD [RAX+CDC_FLAGS],DCF_TRANSFORMATION
+	JZ	.brush
+	CMP	QWORD [RAX+CDC_TRANSFORM],0
+	JE	.source
+.brush:
+%endif
+	MOV	RDX,[RAX+CDC_BRUSH]
+	TEST	RDX,RDX
+	JZ	%5
+	CMP	QWORD [RDX+CDC_BODY],0
+	JNE	%5
 .source:
 	JMP	[REL %2]
 %endmacro
