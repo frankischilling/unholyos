@@ -171,9 +171,10 @@ for up to 75 ms per packet. The driver checks the final position twice,
 100 ms apart. On release it waits for the window manager to clear
 `ms.left_dbl_time` or `ms.right_dbl_time` and gives the receiving task
 time to handle the message. The release wait ranges from 200 to 400 ms.
-The stock DVD and other tests keep the original mouse timing. Both
-compilers saw a pending mouse release in the interactive replace menu
-with faster input on the first CI run. That test keeps its full delays.
+The stock DVD and other tests keep the original mouse timing. In the
+Code Tools test, the driver checks that the compile error popup owns
+focus and is waiting for input before clicking OKAY. It also checks
+that the editor regains focus at the error line.
 
 These December 15 runs used GCC and QEMU 8.2.2 with four parallel tests
 on four host CPUs. Both drivers used identical ISO files. All 17 saved

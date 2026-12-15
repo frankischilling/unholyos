@@ -606,27 +606,28 @@ struct CCharacterGraphicsTest
                (dir / (std::string(name) + ".ppm")).string() + R"("}})");
   }
 
-  void training_input(std::array<uint64_t, 3> tasks = {}) {
+  bool input_ready(const std::array<uint64_t, 3> &tasks, bool popup) {
     const auto [owner, focus_slot, popup_slot] = tasks;
-    auto ready = [&](bool popup) {
-      // The stock reference run supplies only the visible prompts.
-      if (!owner)
-        return true;
-      const auto child = ReadPhysical<1>(vm, popup_slot)[0];
-      const auto task = popup ? child : owner;
-      if ((!popup && child) || !in_memory(task, sizeof(CTask)) ||
-          ReadPhysical<1>(vm, focus_slot)[0] != task)
-        return false;
-      return (ReadPhysical<1>(vm, task + offsetof(CTask, task_flags))[0] &
-              TASKF_AWAITING_MSG) != 0;
-    };
+    // The stock reference run supplies only the visible prompts.
+    if (!owner)
+      return true;
+    const auto child = ReadPhysical<1>(vm, popup_slot)[0];
+    const auto task = popup ? child : owner;
+    if ((!popup && child) || !in_memory(task, sizeof(CTask)) ||
+        ReadPhysical<1>(vm, focus_slot)[0] != task)
+      return false;
+    return (ReadPhysical<1>(vm, task + offsetof(CTask, task_flags))[0] &
+            TASKF_AWAITING_MSG) != 0;
+  }
+
+  void training_input(std::array<uint64_t, 3> tasks = {}) {
     auto dismiss = [&](std::string_view prompt_text) {
       wait([&](const Cells &cells) {
-        return visible(cells).find(prompt_text) != std::string::npos && ready(true);
+        return visible(cells).find(prompt_text) != std::string::npos && input_ready(tasks, true);
       }, "Training popup did not take keyboard focus");
       key("spc");
       wait([&](const Cells &cells) {
-        return visible(cells).find(prompt_text) == std::string::npos && ready(false);
+        return visible(cells).find(prompt_text) == std::string::npos && input_ready(tasks, false);
       }, "Training task did not regain keyboard focus");
     };
     const auto training = visible(wait_text("Training string"));
@@ -727,8 +728,7 @@ struct CCharacterGraphicsTest
   }
 
   bool quick_pointer() const {
-    // Keep the original timing for editor dialogs that transfer focus
-    // between clicks, including the interactive search and replace menu.
+    // Only the measured graphics and file tests use shorter mouse waits.
     return !reference && (desktop == CDesktopTest::SpriteCode ||
                           desktop == CDesktopTest::SpriteResourceActions ||
                           desktop == CDesktopTest::DocGraphics ||

@@ -51,6 +51,11 @@ inline void CCharacterGraphicsTest::RunDocRenumAsm()
   Check(indented == formatted, "The reindent result differs from stock TempleOS");
   cmd(R"("CTM %X %X %X\n", &ms.pos.x, &ms.lb, &ms.rb;0;)");
   const auto mouse = addresses("CTM ", {16, 1, 1});
+  std::array<uint64_t, 3> tasks{};
+  if (!reference) {
+    enter_setup(R"("CTF %X %X %X\n",Fs,&sys_focus_task,&Fs->popup_task;0;)");
+    tasks = addresses("CTF ", {sizeof(CTask), 8, 8});
+  }
   const auto choose = [&](std::string_view choice) {
     const auto screen = visible(wait_text(choice));
     click_cell(screen.find(choice), mouse);
@@ -119,9 +124,15 @@ inline void CCharacterGraphicsTest::RunDocRenumAsm()
   wait_text("return CodeCheckMissing;");
   open_tools();
   choose("Compile Check");
-  wait_text("Has Errors");
+  wait([&](const Cells &cells) {
+    return visible(cells).find("Has Errors") != std::string::npos &&
+           input_ready(tasks, true);
+  }, "The compile error popup did not take focus");
   choose("OKAY");
-  wait_text("Line:0003");
+  wait([&](const Cells &cells) {
+    return visible(cells).find("Line:0003") != std::string::npos &&
+           input_ready(tasks, false);
+  }, "The editor did not regain focus on the error line");
   key("shift-esc");
   wait_text(prompt);
 
