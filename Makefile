@@ -66,11 +66,16 @@ WINMGR_KERNEL_OBJ := $(BUILD)/Adam/WinMgrKernel.asm.o
 ODE_KERNEL_OBJ := $(BUILD)/Adam/AMathODEKernel.asm.o
 ASM_OBJ := $(ASM_SRC:%.asm=$(BUILD)/%.asm.o) $(WINMGR_KERNEL_OBJ) $(ODE_KERNEL_OBJ)
 CXX_OBJ := $(CXX_SRC:%.UCPP=$(BUILD)/%.o)
-TEST_STARTUP_OBJ := $(BUILD)/Linux/KernelTest/Kernel/KMain.o $(BUILD)/Linux/KernelTest/StartOS.o
+# The instrumented BIOS kernel shares low memory with its relocated loader.
+# Keep the EFI drivers in the distribution image, which boots through both paths.
+TEST_STARTUP := Kernel/KMain StartOS Kernel/PCIBIOS Kernel/Display Kernel/BlkDev/DskATA \
+	Kernel/BlkDev/DskAddDev Kernel/SerialDev/Keyboard Kernel/SerialDev/Mouse Adam/Gr/GrPalette Adam/Gr/GrScrn
+BIOS_STARTUP_OBJ := $(addprefix $(BUILD)/,$(addsuffix .o,$(TEST_STARTUP)))
+TEST_STARTUP_OBJ := $(patsubst $(BUILD)/%,$(BUILD)/Linux/KernelTest/%,$(BIOS_STARTUP_OBJ))
 TEST_PROBE_OBJ := $(GUEST_TEST_SRC:%.cpp=$(BUILD)/%.o)
 TEST_ASM_OBJ := $(ASM_OBJ) $(GUEST_TEST_ASM_SRC:%.asm=$(BUILD)/%.asm.o)
-TEST_CXX_OBJ := $(subst $(BUILD)/StartOS.o,$(BUILD)/Linux/KernelTest/StartOS.o,\
-	$(subst $(BUILD)/Kernel/KMain.o,$(BUILD)/Linux/KernelTest/Kernel/KMain.o,$(CXX_OBJ))) $(TEST_PROBE_OBJ)
+TEST_CXX_OBJ := $(foreach obj,$(CXX_OBJ),$(if $(filter $(obj),$(BIOS_STARTUP_OBJ)),\
+	$(patsubst $(BUILD)/%,$(BUILD)/Linux/KernelTest/%,$(obj)),$(obj))) $(TEST_PROBE_OBJ)
 COMPILER_ASM_OBJ := $(COMPILER_ASM_SRC:%.asm=$(BUILD)/%.asm.o)
 COMPILER_CXX_OBJ := $(COMPILER_CXX_SRC:%.UCPP=$(BUILD)/%.o)
 COMPILER_OBJECT := $(BUILD)/Compiler/Compiler.o

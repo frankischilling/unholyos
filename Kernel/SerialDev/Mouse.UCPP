@@ -1,5 +1,6 @@
 #include "../KernelB.UHPP"
 #include "KUSB.UHPP"
+#include "../BootEFI.UHPP"
 
 #include <bit>
 
@@ -369,9 +370,10 @@ extern "C" void KbdMsHndlr(bool poll_kbd, bool poll_ms)
   }
   if (!kbd.fifo2 || !ms_hard.fifo2)
     return;
-  USBPoll();
-  if (!kbd.rst && ((poll_kbd && !USBKeyboard()) ||
-      (poll_ms && ms_hard.installed && !USBMouse() && !ms_hard.irqs_working))) {
+  if (sys_efi.dvd)
+    USBPoll();
+  if (!kbd.rst && ((poll_kbd && !(sys_efi.dvd && USBKeyboard())) ||
+      (poll_ms && ms_hard.installed && !(sys_efi.dvd && USBMouse()) && !ms_hard.irqs_working))) {
     auto flags = GetRFlags();
     asm volatile("cli" ::: "memory");
     for (unsigned i=0;i<64;i++) {

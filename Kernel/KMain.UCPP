@@ -245,7 +245,7 @@ extern "C" void KMainCpp()
   }
   if (!KbdInit())
     BootInitError("the PS/2 keyboard\r\n");
-  if (USBMouse() || MsHardDrvrInstall())
+  if ((sys_efi.dvd && USBMouse()) || MsHardDrvrInstall())
     KbdMsService();
   else
     BootInitError("the PS/2 mouse\r\n");
