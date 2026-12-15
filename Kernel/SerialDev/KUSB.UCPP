@@ -556,16 +556,18 @@ struct alignas(32) CEHCITD
 {
   uint32_t next,alt;
   volatile uint32_t token;
-  uint32_t pages[5];
+  uint32_t pages[5],upper[5];
 };
 struct alignas(32) CEHCIHead
 {
-  uint32_t link,endpoint,caps,current,next,alt,token,pages[5];
+  uint32_t link,endpoint,caps,current,next,alt,token,pages[5],upper[5];
 };
-static_assert(sizeof(CEHCITD)==32 && offsetof(CEHCIHead,next)==16 &&
-              offsetof(CEHCIHead,pages)==28 && sizeof(CEHCIHead)==64);
-CEHCIHead high_head;
-CEHCITD high_td;
+// 64-bit controllers fetch the extended buffer pointers even for low DMA.
+static_assert(offsetof(CEHCITD,upper)==32 && sizeof(CEHCITD)==64 && offsetof(CEHCIHead,next)==16 &&
+              offsetof(CEHCIHead,pages)==28 && offsetof(CEHCIHead,upper)==48 &&
+              sizeof(CEHCIHead)==96);
+alignas(128) CEHCIHead high_head;
+alignas(64) CEHCITD high_td;
 alignas(4096) uint8_t high_buf[4096];
 bool high_fault;
 
@@ -603,16 +605,17 @@ bool HighPacket(unsigned addr,unsigned ep,unsigned pid,unsigned toggle,
   high_head.current=high_head.token=0;
   high_head.alt=1;
   high_head.next=Phys(&high_td);
-  __atomic_thread_fence(__ATOMIC_RELEASE);
+  __atomic_thread_fence(__ATOMIC_SEQ_CST);
   op[6]=Phys(&high_head);
   op[0]=0x10021;
   bool done=HighWait(high_td.token,128,0,ep?2000:300);
   op[0]=0x10001;
   if (!HighWait(op[1],1<<15,0,100)) {
     high_fault=true;
+    bulk_error=high_td.token;
     return false;
   }
-  __atomic_thread_fence(__ATOMIC_ACQUIRE);
+  __atomic_thread_fence(__ATOMIC_SEQ_CST);
   auto status=high_td.token;
   if (!done || (status&0x7FFF007C) || !HighReady()) {
     bulk_error=status;
@@ -674,7 +677,10 @@ bool HighConfigure(CEHCI &bus,unsigned device,unsigned port)
   uint8_t data[256];
   disk_stage='D';
   if (!HighControl(0,{0x80,6,0x100,0,18},data) || data[0]!=18 ||
-      data[1]!=1 || data[7]!=64 || !HighControl(0,{0,5,1,0,0}))
+      data[1]!=1 || data[7]!=64)
+    return false;
+  disk_stage='A';
+  if (!HighControl(0,{0,5,1,0,0}))
     return false;
   Delay(10);
   disk_stage='I';
@@ -709,6 +715,11 @@ void HighProbe()
       high_port=i;
       if (HighConfigure(bus,b?29:26,i))
         return;
+      if (sys_efi.usb_panel) {
+        uint64_t args[]{b?29U:26U,i+1,uint8_t(disk_stage),
+                        disk_stage=='E'?0U:high_td.token,bus.op[17+i],bus.op[1]};
+        PrintCpp("EHCI %X.%d %c TD %08X\nPort %08X St %08X\n",6,args);
+      }
       HighStop();
     }
   }
