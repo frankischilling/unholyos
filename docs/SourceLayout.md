@@ -6566,13 +6566,17 @@ stores. It uses RBX for a memory copy or a large immediate. For a direct
 F64 argument to an integer parameter, `BackFA.UCPP` pushes the source
 qword and truncates it in place with `FISTTP`. The converted argument
 also passes through RAX. `BackFB.UCPP::ICFIncDec` follows `ICFPreIncDec`
-and `ICFPostIncDec` for direct operands. A used postfix expression saves
-the old value in RDX. A discarded increment leaves the new value in RAX.
+and `ICFPostIncDec` for direct and indirect operands. The compiler loads
+a bare pointer into RCX. If the address depends on a call or a pointer
+update, the compiler evaluates it once and keeps it in RCX for both
+memory accesses. A used postfix expression saves the old value in RDX.
+A discarded increment or decrement leaves the new value in RAX.
 
-`make test-float-branches` checks six complete functions against stock
-machine code and runs 16 checks as source and as a loaded HolyC module.
+`make test-float-branches` checks nine complete functions against stock
+machine code and runs 24 checks as source and as a loaded HolyC module.
 They cover both operand orders, infinities, NaNs, signed zero, register
-values, indexed updates and a global limit. Use
+values, indexed updates and a global limit. `FloatStepsProbe.HC` checks
+the stored value, the return register and side effects in the index. Use
 `TestBoot --float-branches-reference` with the stock DVD to repeat the
 comparison.
 

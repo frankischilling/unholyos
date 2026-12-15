@@ -837,8 +837,8 @@ void EmitAssignResult(CCodeOut &out,const CIntermediateCode &node,
                       const CIntermediateCode &target,bool frame);
 bool ICFOpEqu(CCodeOut &out,const CIntermediateCode *code,
               const CIntermediateCode &node,bool used,unsigned depth,unsigned slots);
-bool ICFIncDec(CCodeOut &out, const CIntermediateCode *code,
-               const CIntermediateCode &node, bool used);
+bool ICFIncDec(CCodeOut &out,const CIntermediateCode *code,
+               const CIntermediateCode &node,bool used,unsigned depth,unsigned slots);
 bool ICRaxCompound(CCodeOut &out,CICode code,CRawType type,
                     const void *rip_symbol,int32_t disp,bool used,uint8_t local_reg=0);
 void ICCompoundAssign(CCodeOut &out,CIntermediateCode node,
