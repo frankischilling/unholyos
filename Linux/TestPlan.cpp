@@ -17,6 +17,8 @@ static unsigned Weight(std::string_view target)
   // Adam failures and FixedPoint use the four Dec 15 runs in docs/Boot.md.
   // Dec 15 local GCC runs with faster setup cover the assembler label
   // tests, AOT imports and module order, and the supplemental runtime.
+  // Disk boots, supplementary DVD, source maps, document highlighting
+  // and the raw compiler use the Dec 15 hosted timings in docs/Boot.md.
   constexpr std::pair<std::string_view,unsigned> weights[]{
       {"test-account-home", 5},
       {"test-adam-help", 15},
@@ -106,14 +108,14 @@ static unsigned Weight(std::string_view target)
       {"test-disk-check", 5},
       {"test-disk-check-source", 5},
       {"test-disk-demos", 25},
-      {"test-distro-boot", 65},
+      {"test-distro-boot", 90},
       {"test-doc-border-labels", 5},
       {"test-doc-callbacks", 25},
       {"test-doc-clipboard", 15},
       {"test-doc-display", 15},
       {"test-doc-find", 50},
       {"test-doc-graphics", 65},
-      {"test-doc-highlight", 10},
+      {"test-doc-highlight", 30},
       {"test-doc-list", 30},
       {"test-doc-plain-toggle", 15},
       {"test-doc-print", 5},
@@ -136,7 +138,7 @@ static unsigned Weight(std::string_view target)
       {"test-dsk-prt-source", 5},
       {"test-dvd-installer-source", 5},
       {"test-dvd-loader-boundary", 5},
-      {"test-dvd-supplementary", 25},
+      {"test-dvd-supplementary", 90},
       {"test-dvd-volume-descriptor", 25},
       {"test-elephant-walk", 25},
       {"test-endian", 5},
@@ -225,7 +227,7 @@ static unsigned Weight(std::string_view target)
       {"test-native-imports", 5},
       {"test-native-kernel-image", 25},
       {"test-native-link", 15},
-      {"test-native-raw-compiler", 35},
+      {"test-native-raw-compiler", 55},
       {"test-native-source-map", 5},
       {"test-nested-redsea", 5},
       {"test-ode-steps", 35},
@@ -269,7 +271,7 @@ static unsigned Weight(std::string_view target)
       {"test-snd-wave", 5},
       {"test-sound-effects", 5},
       {"test-source-directives", 5},
-      {"test-source-map", 5},
+      {"test-source-map", 45},
       {"test-span", 30},
       {"test-speedline-demo", 15},
       {"test-sprite-bitmap", 45},

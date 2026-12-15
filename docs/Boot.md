@@ -166,7 +166,11 @@ each target to one shard. The weights use rounded mean timings from the
 December 11, 2026 GCC and Clang main runs (48867238070 and 48867238039).
 They include all TestBoot invocations for each target. Local GCC timings
 from December 15 replace those estimates for the assembler label tests,
-AOT imports, module order and supplemental runtime. The Adam failure
+AOT imports, module order and supplemental runtime. Runs 49506604638,
+49506604877, 49511311309 and 49511311296 also supplied timings for
+`test-distro-boot` (both DVD and hard disk), `test-dvd-supplementary`,
+`test-source-map`, `test-doc-highlight` and `test-native-raw-compiler`.
+The Adam failure
 cases and FixedPoint lecture used to share a shard. Their updated weights
 come from runs 49494377980, 49494377944, 49496756551 and 49496756566
 on December 15. The planner starts them on separate shards. Unmeasured targets
