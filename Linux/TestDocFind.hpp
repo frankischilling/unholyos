@@ -111,11 +111,9 @@ inline void CCharacterGraphicsTest::RunDocRenumAsm()
             "asm {\nAgain::\n@@05:\n  JMP @@05\n}\n",
         "The Code Tools menu produced different local labels");
 
-  if (!reference) {
-    cmd("CBlkDev *ctbd=BlkDevNextFreeSlot('B',BDT_RAM);0;");
-    cmd("ctbd->max_blk=4095;BlkDevAdd(ctbd,,0,1);0;");
-  }
-  cmd("CodeToolsCheck;");
+  if (!reference)
+    setup_ram_disk("ctbd", 'B', 4095);
+  enter_setup("CodeToolsCheck;");
   wait_text("CTC 1 0");
   cmd("CodeToolsCheckNew(1);DocEd(code_doc);0;");
   wait_text("return CodeCheckMissing;");
