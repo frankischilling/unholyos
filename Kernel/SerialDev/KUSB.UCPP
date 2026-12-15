@@ -726,10 +726,16 @@ unsigned camera_state;
 // The iMac's built-in camera is on 00:1d.7 port four. Keep DMA in
 // low memory and use a separate periodic list from the disk's async queue.
 constexpr unsigned cam_slots=64,cam_port=3;
-alignas(4096) uint32_t cam_list[1024];
-CUSBVideoTD cam_td[cam_slots];
-alignas(4096) uint8_t cam_data[cam_slots][8*3072];
-uint8_t cam_image[320*240*2],cam_bgr[320*240*3];
+struct alignas(4096) CCameraBuffers
+{
+  uint32_t list[1024];
+  CUSBVideoTD td[cam_slots];
+  alignas(4096) uint8_t data[cam_slots][8*3072];
+  uint8_t image[320*240*2],bgr[320*240*3];
+};
+static_assert(offsetof(CCameraBuffers,data)%4096==0);
+uint8_t *cam_alloc;
+CCameraBuffers *cam;
 bool cam_copy,cam_preview;
 CTask *cam_owner;
 CUSBVideoFrame cam_frame;
@@ -740,7 +746,8 @@ void CameraOff()
 {
   auto *op=high_bus[1].op;
   op[0]=0;
-  if (!HighWait(op[1],1<<12,1<<12,100))
+  bool halted=HighWait(op[1],1<<12,1<<12,100);
+  if (!halted)
     high_fault=true;
   // Reset the streaming interface before returning it to the companion.
   op[17+cam_port]=0x1102;
@@ -748,9 +755,13 @@ void CameraOff()
   op[17+cam_port]=0x1000;
   HighWait(op[17+cam_port],0x100,0,100);
   op[16]=0;
-  MemSet(cam_bgr,0,sizeof(cam_bgr));
-  MemSet(cam_image,0,sizeof(cam_image));
-  MemSet(cam_data,0,sizeof(cam_data));
+  // Never return pages to the heap while the controller could still DMA.
+  MemSet(cam,0,sizeof(*cam));
+  if (halted) {
+    Free(cam_alloc);
+    cam_alloc=nullptr;
+    cam=nullptr;
+  }
   VGAFlush();
 }
 
@@ -796,12 +807,12 @@ unsigned CameraStart()
   cam_frame={};
   cam_frames=cam_errors=0;
   for (unsigned i=0;i<cam_slots;i++)
-    cam_td[i].Init(Phys(cam_data[i]),mode);
+    cam->td[i].Init(Phys(cam->data[i]),mode);
   for (unsigned i=0;i<1024;i++)
-    cam_list[i]=Phys(cam_td+i%cam_slots);
+    cam->list[i]=Phys(cam->td+i%cam_slots);
   auto *op=bus.op;
   __atomic_thread_fence(__ATOMIC_SEQ_CST);
-  op[5]=Phys(cam_list);
+  op[5]=Phys(cam->list);
   cam_cursor=((op[3]>>3)+2)&1023;
   op[0]=0x10011;
   if (!HighWait(op[1],1<<14,1<<14,100))
@@ -815,7 +826,7 @@ void CameraPublish()
 {
   if (__atomic_test_and_set(&cam_copy,__ATOMIC_ACQUIRE))
     return;
-  USBVideoBGR(cam_bgr,cam_image,sizeof(cam_image));
+  USBVideoBGR(cam->bgr,cam->image,sizeof(cam->image));
   ++cam_frames;
   __atomic_clear(&cam_copy,__ATOMIC_RELEASE);
 }
@@ -833,7 +844,7 @@ void CameraPoll()
   }
   while (cam_cursor!=now) {
     unsigned slot=cam_cursor%cam_slots;
-    auto &td=cam_td[slot];
+    auto &td=cam->td[slot];
     for (unsigned i=0;i<8;i++) {
       uint32_t status=td.transaction[i];
       unsigned n=(status>>16)&4095;
@@ -842,7 +853,7 @@ void CameraPoll()
         cam_frame.bad=true;
       } else if (n) {
         __atomic_thread_fence(__ATOMIC_ACQUIRE);
-        if (cam_frame.Packet(cam_data[slot]+i*cam_bytes,n,cam_image,sizeof(cam_image))) {
+        if (cam_frame.Packet(cam->data[slot]+i*cam_bytes,n,cam->image,sizeof(cam->image))) {
           CameraPublish();
           cam_deadline=GetTSC()+Ticks(3000);
         }
@@ -982,7 +993,7 @@ const uint8_t *ISightDisplay(const CTask *task)
 {
   return sys_efi.frame && __atomic_load_n(&camera_state,__ATOMIC_ACQUIRE)==2 &&
          cam_preview && task==__atomic_load_n(&cam_owner,__ATOMIC_ACQUIRE) &&
-         cam_frames?cam_bgr:nullptr;
+         cam_frames?cam->bgr:nullptr;
 }
 
 extern "C" int64_t WebCamStartCpp(uint8_t preview)
@@ -1001,6 +1012,15 @@ extern "C" int64_t WebCamStartCpp(uint8_t preview)
     PutS("iSight controller busy.\n");
     return 0;
   }
+  // The code heap is identity mapped below 2 GiB. Allocate only on open
+  // so unused camera buffers never displace the disk cache on BIOS boots.
+  cam_alloc=CAlloc(sizeof(CCameraBuffers)+4095,adam_task->code_heap);
+  if (!cam_alloc) {
+    __atomic_clear(&transferring,__ATOMIC_RELEASE);
+    PutS("No low memory for iSight.\n");
+    return 0;
+  }
+  cam=reinterpret_cast<CCameraBuffers *>((uintptr_t(cam_alloc)+4095)&~uintptr_t(4095));
   __atomic_store_n(&camera_state,1,__ATOMIC_RELEASE);
   bulk_error=0;
   unsigned step=CameraStart();
@@ -1029,7 +1049,7 @@ static bool CameraOwned()
 
 extern "C" int64_t WebCamReadCpp(uint8_t *dst,int64_t capacity,int64_t after)
 {
-  if (!dst || capacity<int64_t(sizeof(cam_bgr)) || after<0)
+  if (!dst || capacity<int64_t(sizeof(cam->bgr)) || after<0)
     return -2;
   if (!CameraOwned())
     return -1;
@@ -1040,7 +1060,7 @@ extern "C" int64_t WebCamReadCpp(uint8_t *dst,int64_t capacity,int64_t after)
     __atomic_store_n(&cam_lease,GetTSC()+Ticks(2000),__ATOMIC_RELEASE);
     result=0;
     if (cam_frames>after) {
-      MemCpy(dst,cam_bgr,sizeof(cam_bgr));
+      MemCpy(dst,cam->bgr,sizeof(cam->bgr));
       result=cam_frames;
     }
   }

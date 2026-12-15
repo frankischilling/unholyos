@@ -405,7 +405,7 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
     wait_text("Help & Index, Quick Start: Cmd line", right_pane, 1, 6, 1);
     wait_text("Directory of T:/Home", right_pane, 1, 8, 1);
     wait_text("DATE_ TIME_ SIZE", right_pane, 1, 9, 1);
-    wait_text("0200 .", right_pane, 1, 10);
+    wait_text(supplemental ? "0400 ." : "0200 .", right_pane, 1, 10);
     wait_text("0000 ..", right_pane, 1, 11);
     if (supplemental) {
       wait_text("Snippets", right_pane, 1, 12);
@@ -413,8 +413,12 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
       wait_text("Sup2", right_pane, 1, 14);
       wait_text("Sup3", right_pane, 1, 15);
       wait_text("Supplemental", right_pane, 1, 16);
+      wait_text("MacDrives.HC", right_pane, 1, 17);
+      wait_text("WebCam.HC", right_pane, 1, 18);
+      wait_text("WebCamMeter.HC", right_pane, 1, 19);
+      wait_text("WebCamSnap.HC", right_pane, 1, 20);
     }
-    wait_text("T:/Home>", right_pane, 1, supplemental ? 17 : 12, 1);
+    wait_text("T:/Home>", right_pane, 1, supplemental ? 21 : 12, 1);
   }
   keys({"3", "5", "shift-equal", "8", "backspace", "7", "semicolon", "ret"});
   wait_text("ans=0x0000002A=42");
@@ -541,7 +545,7 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
   wait_text(start_body);
   wait_text("ans=0x00000001=1");
   type_cmd("DocClear(,1);Dir;");
-  wait_text(supplemental ? "ans=0x00000007=7" : "ans=0x00000002=2");
+  wait_text(supplemental ? "ans=0x0000000B=11" : "ans=0x00000002=2");
   wait_text("Directory of T:/Home");
   type_cmd("Dir(\"::/Doc/St?rt.DD*\",1);");
   wait_text("Directory of T:/Doc");
