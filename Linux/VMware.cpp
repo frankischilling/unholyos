@@ -36,12 +36,16 @@ static void Disk(const fs::path &dir,const fs::path &image)
 
 int main(int argc,char **argv)
 try {
-  if (argc!=4)
-    throw std::runtime_error("Usage: VMware dvd|stock|disk image vm-directory");
+  if (argc<4 || argc>5)
+    throw std::runtime_error("Usage: VMware dvd|stock|disk image vm-directory [paste-pipe-name]");
   const std::string mode=argv[1];
   const bool disk=mode=="disk";
   if (!disk && mode!="dvd" && mode!="stock")
     throw std::runtime_error("Unknown VMware boot medium");
+  const std::string pipe=argc==5 ? argv[4] : "";
+  if (!pipe.empty() && (mode=="stock" ||
+      pipe.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_")!=pipe.npos))
+    throw std::runtime_error("Supply a local pipe name for an UnholyOS VM");
   const fs::path image=fs::canonical(argv[2]),dir=fs::absolute(argv[3]);
   if (!fs::is_regular_file(image) || !fs::file_size(image))
     throw std::runtime_error("Missing boot image");
@@ -63,6 +67,14 @@ try {
       std::error_code ec;
       if (medium.empty() || !fs::equivalent(dir/medium,image,ec))
         throw std::runtime_error("Existing VM uses a different DVD. Choose a fresh VMWARE_DIR");
+    }
+    if (!pipe.empty()) {
+      std::ifstream in(config);
+      const std::string key=R"(serial1.fileName = "\\.\pipe\)"+pipe+'"';
+      std::string line;
+      while (std::getline(in,line) && line!=key) {}
+      if (line!=key)
+        throw std::runtime_error("Existing VM uses a different paste configuration. See docs/HostPaste.md");
     }
     std::cout<<"Keeping existing machine "<<config<<'\n';
     return 0;
@@ -94,6 +106,13 @@ try {
     "serial0.fileType = \"file\"\n"
     "serial0.fileName = \"serial.log\"\n"
     "serial0.startConnected = \"TRUE\"\n";
+  if (!pipe.empty())
+    vmx+="serial1.present = \"TRUE\"\n"
+         "serial1.fileType = \"pipe\"\n"
+         R"(serial1.fileName = "\\.\pipe\)"+pipe+"\"\n"
+         "serial1.pipe.endPoint = \"server\"\n"
+         "serial1.startConnected = \"TRUE\"\n"
+         "serial1.tryNoRxLoss = \"TRUE\"\n";
   if (disk)
     vmx+="ide0:0.present = \"TRUE\"\n"
          "ide0:0.fileName = \"UnholyOS.vmdk\"\n"

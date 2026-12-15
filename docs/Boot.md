@@ -2,6 +2,8 @@
 
 Build on Linux with GNU Make, a C++20 compiler with an x86-64 ELF target, GNU binutils, and NASM. VMware Workstation is the default for interactive boots. On Windows, build from a Windows drive in Ubuntu under WSL. See [VMware setup](VMware.md) for the desktop, a persistent C drive and the stock DVD.
 
+[Host paste](HostPaste.md) covers VMware Workstation and QEMU.
+
 ```sh
 make -j4 --output-sync=target all
 make run

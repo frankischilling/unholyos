@@ -43,6 +43,7 @@ CXX_SRC := Kernel/KMain.UCPP Kernel/KGlbls.UCPP Kernel/KInts.UCPP Kernel/KMisc.U
 	$(KERNEL_UTILS_SRC) Adam/Opt/Utils/FileBMP.UCPP \
 	$(KERNEL_BOOT_SRC) StartOS.UCPP
 CXX_SRC += Compiler/CHashSize.UCPP
+CXX_SRC += Adam/HostPaste.UCPP
 GUEST_TEST_SRC := Linux/BootProbe.cpp Linux/BootModuleProbe.cpp Linux/BootKernelCfgProbe.cpp Linux/BootSoundProbe.cpp
 GUEST_TEST_ASM_SRC := Linux/BootProbe.asm
 COMPILER_ASM_SRC := Compiler/CExcept.asm Compiler/CMain.asm Compiler/CMisc.asm Compiler/LexLib.asm Compiler/Templates.asm $(COMPILER_BLKDEV_ASM) $(COMPILER_AC_ASM) Adam/Ctrls/CtrlsA.asm Adam/DolDoc/DocCodeTools.asm Adam/DolDoc/DocGet.asm Adam/DolDoc/DocNew.asm Adam/DolDoc/DocPopUpGet.asm Adam/DolDoc/DocRecalcLib.asm Adam/DolDoc/DocWidgetWiz.asm Adam/Gr/SpriteBitMap.asm Adam/Gr/SpriteCode.asm Adam/Gr/SpriteEd.asm Adam/Gr/SpriteMain.asm Adam/Gr/SpriteMesh.asm Adam/Gr/SpriteSideBar.asm Adam/WinMgr.asm
@@ -1776,7 +1777,7 @@ test-doc-highlight: $(TEST_ISO) $(BOOT_TEST)
 test: test-doc-highlight
 
 .PHONY: test-doc-clipboard
-test-doc-clipboard: $(TEST_ISO) $(BOOT_TEST)
+test-doc-clipboard: $(TEST_ISO) $(BOOT_TEST) host-paste
 	$(BOOT_TEST) --doc-clipboard "$(QEMU)" $(TEST_ISO)
 
 test: test-doc-clipboard

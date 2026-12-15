@@ -8,8 +8,11 @@ QEMU_ACCEL ?= whpx
 endif
 endif
 QEMU_ACCEL ?= $(if $(wildcard /dev/kvm),kvm:tcg,tcg)
+QEMU_PASTE_PORT ?=
+QEMU_PASTE_ARGS = $(if $(QEMU_PASTE_PORT),-serial tcp:127.0.0.1:$(QEMU_PASTE_PORT)$(comma)server=on$(comma)wait=off)
+comma := ,
 RUN_ARGS = -audiodev "$(QEMU_AUDIODEV)" -cpu qemu64 -smp 1 -m 512 \
-           -rtc clock=rt -boot d -cdrom "$<" -serial stdio
+           -rtc clock=rt -boot d -cdrom "$<" -serial stdio $(QEMU_PASTE_ARGS)
 
 .PHONY: run-qemu
 ifeq ($(QEMU_ACCEL),whpx)
@@ -25,3 +28,10 @@ endif
 run-windows: $(RUN_ISO)
 	"$(QEMU_WINDOWS)" -machine pc,pcspk-audiodev=spk \
 	  -accel whpx,kernel-irqchip=off -display sdl $(RUN_ARGS)
+
+.PHONY: host-paste
+host-paste: $(BUILD)/Linux/HostPaste
+
+$(BUILD)/Linux/HostPaste: Linux/HostPaste.cpp Kernel/SerialDev/HostPasteProtocol.UHPP
+	mkdir -p $(@D)
+	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<

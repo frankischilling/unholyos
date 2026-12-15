@@ -1,6 +1,7 @@
 # VMware Workstation is the interactive default. Tests still use QEMU.
 VMWARE_DIR ?= VMs
 VMWARE_UI ?= gui
+VMWARE_PASTE_PIPE ?=
 ifdef WSL_INTEROP
 VMRUN ?= /mnt/c/Program Files (x86)/VMware/VMware Workstation/vmrun.exe
 vmx_path = $(shell wslpath -a -w "$(VMWARE_DIR)/$(1)/Boot.vmx")
@@ -23,7 +24,7 @@ $(VMWARE_TOOL): Linux/VMware.cpp
 
 RUN_ISO ?= $(ISO)
 vmware: $(VMWARE_TOOL) $(RUN_ISO)
-	$(VMWARE_TOOL) dvd "$(RUN_ISO)" "$(VMWARE_DIR)/UnholyOS-DVD"
+	$(VMWARE_TOOL) dvd "$(RUN_ISO)" "$(VMWARE_DIR)/UnholyOS-DVD" "$(VMWARE_PASTE_PIPE)"
 
 vmware-reference: $(VMWARE_TOOL)
 	$(VMWARE_TOOL) stock "$(TEMPLEOS_REFERENCE_ISO)" "$(VMWARE_DIR)/TempleOS-DVD"
@@ -31,7 +32,7 @@ vmware-reference: $(VMWARE_TOOL)
 # Keep the C: kernel out of the normal D: hard-drive build.
 vmware-hd: $(VMWARE_TOOL)
 	$(MAKE) BUILD="$(BUILD)/ide-c" HDD_BOOT_LETTER=C hard-drive
-	$(VMWARE_TOOL) disk "$(BUILD)/ide-c/unholyos-hd.img" "$(VMWARE_DIR)/UnholyOS"
+	$(VMWARE_TOOL) disk "$(BUILD)/ide-c/unholyos-hd.img" "$(VMWARE_DIR)/UnholyOS" "$(VMWARE_PASTE_PIPE)"
 
 run-vmware: vmware
 	"$(VMRUN)" -T ws start "$(call vmx_path,UnholyOS-DVD)" $(VMWARE_UI)
