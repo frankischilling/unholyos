@@ -67,8 +67,29 @@ disk. Changes on B disappear when the machine restarts.
   four-byte packets to `MsHardHndlr` in `Kernel/SerialDev/Mouse.HC` order.
   A larger wheel delta takes several signed nibbles. Other boot mice keep
   the three-byte protocol. PS/2 remains available when the matching USB
-  device is absent. Hubs, hotplug, keyboard LEDs and USB storage after
-  firmware exit are outside this driver.
+  device is absent. WinMgr checks root ports every 125 ms, releases
+  held keys and buttons on disconnect and updates keyboard LEDs through
+  HID SET_REPORT. USB hubs still need a separate driver.
+
+## USB storage
+
+Connect one full-speed USB mass storage device directly to the iMac.
+Use a disposable stick with one primary MBR FAT32 partition, 512-byte
+sectors and 64-byte bulk endpoints. After the desktop starts, run
+`MountIDEAuto;` and `Dir("F:/*");`. The driver uses the first available
+hard-drive letter starting at F. The EFI boot stick might use FAT16,
+which the guest cannot mount.
+
+The driver uses SCSI READ CAPACITY, READ(10), WRITE(10) and SYNCHRONIZE
+CACHE over USB Bulk-Only Transport. Raw writes must stay in the selected
+partition. Close files and switch back to D before unplugging the device.
+After reconnecting, run `MountIDEAuto;` again. Old drive records cannot
+write to a different device. A busy drive can prevent remounting.
+
+QEMU 8.2.2 with two UHCI controllers and PS/2 disabled detected a
+replacement keyboard and wheel mouse. A virtual FAT32 stick mounted on
+F. After the guest wrote a file, the host read it with mtools. The guest
+read the same bytes after reconnecting the stick to the other controller.
 
 ## Display size, wheel and CPU checks
 

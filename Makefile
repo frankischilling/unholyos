@@ -70,7 +70,7 @@ CXX_OBJ := $(CXX_SRC:%.UCPP=$(BUILD)/%.o)
 # Keep the EFI drivers in the distribution image, which boots through both paths.
 TEST_STARTUP := Kernel/KMain StartOS Kernel/PCIBIOS Kernel/KeyDev Kernel/MultiProc \
 	Kernel/Display Kernel/BlkDev/DskATA Kernel/BlkDev/DskATAId \
-	Kernel/BlkDev/DskAddDev Kernel/SerialDev/Keyboard Kernel/SerialDev/Mouse Adam/Gr/GrPalette Adam/Gr/GrScrn
+	Kernel/BlkDev/DskAddDev Kernel/SerialDev/Keyboard Kernel/SerialDev/Mouse Adam/WinMgr Adam/Gr/GrPalette Adam/Gr/GrScrn
 BIOS_STARTUP_OBJ := $(addprefix $(BUILD)/,$(addsuffix .o,$(TEST_STARTUP)))
 TEST_STARTUP_OBJ := $(patsubst $(BUILD)/%,$(BUILD)/Linux/KernelTest/%,$(BIOS_STARTUP_OBJ))
 TEST_PROBE_OBJ := $(GUEST_TEST_SRC:%.cpp=$(BUILD)/%.o)

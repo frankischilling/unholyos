@@ -1,5 +1,7 @@
 #include "../KernelB.UHPP"
 #include "KUSB.UHPP"
+#include "KUSBStorage.UHPP"
+#include "../BlkDev/DskAddDev.UHPP"
 #include "../BootEFI.UHPP"
 
 // Extend Terry A. Davis's Sup1CodeScraps/KUSB.HC for boot HID devices
@@ -39,20 +41,36 @@ struct CUSBPort
   char *stage;
   unsigned retries;
   uint64_t repeat_at;
+  bool connected;
+  uint8_t leds;
 };
 
 struct alignas(4096) CUSB
 {
   uint32_t frame_lst[1024];
-  CUSBQueue control;
+  CUSBQueue control,bulk;
   CUSBTD td;
   CUSBRequest setup;
   uint8_t data[256];
   CUSBPort port[2];
+  uint16_t io;
 };
 static_assert(offsetof(CUSB,control)==4096);
 CUSB sys_usb_devs[6];
 unsigned sys_num_usb;
+uint8_t wanted_leds;
+struct CUSBStorage
+{
+  CUSB *host;
+  CUSBPort *port;
+  CUSBBulk endpoints;
+  uint16_t reg;
+  uint8_t in_toggle,out_toggle;
+  uint32_t tag,generation,sectors,first,end;
+  bool offline;
+};
+CUSBStorage disk;
+bool transferring,mounting;
 CUSBPort *keyboard,*mouse;
 char other;
 char routing[2]{'-','-'};
@@ -184,12 +202,12 @@ bool Control(CUSB &u,const CUSBPort &p,CUSBRequest req)
     unsigned n=req.length-i;
     if (n>p.max_packet)
       n=p.max_packet;
-    if (Packet(u,p,pid_in,toggle,u.data+i,n)!=int(n))
+    if (Packet(u,p,req.type&128?pid_in:pid_out,toggle,u.data+i,n)!=int(n))
       return false;
     toggle^=1;
     i+=n;
   }
-  return Packet(u,p,req.length?pid_out:pid_in,1,nullptr,0)==0;
+  return Packet(u,p,(req.type&128)?pid_out:pid_in,1,nullptr,0)==0;
 }
 
 void PollNext(CUSBPort &p)
@@ -199,11 +217,13 @@ void PollNext(CUSBPort &p)
 
 bool USBInitPort(CUSB &u,uint16_t reg,unsigned slot,char &stage)
 {
-  if (!(InU16(reg)&1)) {
+  auto &p=u.port[slot];
+  p.stage=&stage;
+  p.connected=InU16(reg)&1;
+  if (!p.connected) {
     stage='.';
     return true;
   }
-  auto &p=u.port[slot];
   stage='R';
   OutU16(reg,0x200);
   Delay(60);
@@ -239,7 +259,17 @@ bool USBInitPort(CUSB &u,uint16_t reg,unsigned slot,char &stage)
   if (bytes<9 || !Control(u,p,{0x80,6,0x200,0,bytes}))
     return false;
   if (!USBHidFind(u.data,bytes,p.hid)) {
-    stage='-';
+    CUSBBulk endpoints{};
+    if (!p.slow && !disk.port && USBBulkFind(u.data,bytes,endpoints)) {
+      if (!Control(u,p,{0,9,u.data[5],0,0}))
+        return false;
+      Delay(15);
+      auto generation=disk.generation+1;
+      disk={&u,&p,endpoints,reg,0,0,0,generation,0,0,0,false};
+      stage='S';
+      BootSerialReport("UHCI mass storage ready\r\n");
+    } else
+      stage='-';
     return true;
   }
   auto &device=p.hid.protocol==1?keyboard:mouse;
@@ -260,10 +290,16 @@ bool USBInitPort(CUSB &u,uint16_t reg,unsigned slot,char &stage)
     return false;
   if (p.hid.protocol==1)
     Control(u,p,{0x21,10,0,p.hid.interface,0});
-  device=&p;
+  p.leds=255;
+  if (p.hid.protocol==2) {
+    ++ms_hard.install_attempts;
+    ms_hard.has_wheel=p.wheel;
+    ms_hard.pkt_size=p.wheel?4:3;
+    ms_hard.installed=ms_hard.evt=true;
+  }
   stage=p.hid.protocol==1?'K':'M';
-  p.stage=&stage;
   PollNext(p);
+  device=&p;
   BootSerialReport(p.hid.protocol==1?"UHCI keyboard\r\n":
                    p.wheel?"UHCI wheel mouse\r\n":"UHCI mouse\r\n");
   return true;
@@ -290,7 +326,10 @@ void USBInitOne(unsigned d,unsigned f)
   if (d==26 || d==29)
     PCIWriteU8(0,d,f,0xC4,0);
   auto &u=sys_usb_devs[sys_num_usb++];
-  u.control.next=terminate;
+  u.io=io;
+  u.control.next=Phys(&u.bulk)|queue_head;
+  u.bulk.next=terminate;
+  u.bulk.element=terminate;
   u.control.element=terminate;
   u.port[0].queue.next=Phys(&u.port[1].queue)|queue_head;
   u.port[1].queue.next=Phys(&u.control)|queue_head;
@@ -375,6 +414,19 @@ void Key(uint8_t usage,bool up)
   KbdStageByte((code&127)|(up?128:0));
 }
 
+void Release(CUSBPort &p)
+{
+  p.queue.element=terminate;
+  uint8_t empty[8]{};
+  if (&p==keyboard) {
+    USBKeys(p.last,empty,Key);
+    keyboard=nullptr;
+  } else if (&p==mouse) {
+    USBMousePacket(empty,p.wheel,MsHardStageByte);
+    mouse=nullptr;
+  }
+}
+
 void Poll(CUSBPort &p)
 {
   uint32_t status=p.td.status;
@@ -389,15 +441,8 @@ void Poll(CUSBPort &p)
       return;
     }
     *p.stage='X';
-    if (&p==keyboard) {
-      uint8_t empty[8]{};
-      USBKeys(p.last,empty,Key);
-      keyboard=nullptr;
-    } else {
-      uint8_t empty[4]{};
-      USBMousePacket(empty,p.wheel,MsHardStageByte);
-      mouse=nullptr;
-    }
+    Release(p);
+    p.connected=false;
     return;
   }
   p.retries=0;
@@ -441,12 +486,244 @@ void USBInitAll()
         USBInitOne(d,f);
   }
   Panel();
-  if (mouse) {
-    ++ms_hard.install_attempts;
-    ms_hard.has_wheel=mouse->wheel;
-    ms_hard.pkt_size=mouse->wheel?4:3;
-    ms_hard.installed=ms_hard.evt=true;
+}
+
+void USBLEDs(uint32_t sc)
+{
+  __atomic_store_n(&wanted_leds,USBLEDReport(sc),__ATOMIC_RELAXED);
+}
+
+// Only WinMgr runs control transfers. Scheduler and interrupt polling must
+// remain nonblocking even during a port reset or a stalled SET_REPORT.
+void USBService()
+{
+  static uint64_t next;
+  if (!sys_num_usb || GetTSC()<next || __atomic_load_n(&mounting,__ATOMIC_ACQUIRE))
+    return;
+  next=GetTSC()+Ticks(125);
+  for (unsigned i=0;i<sys_num_usb;i++) {
+    auto &u=sys_usb_devs[i];
+    for (unsigned slot=0;slot<2;slot++) {
+      auto &p=u.port[slot];
+      uint16_t reg=u.io+16+slot*2;
+      auto status=InU16(reg);
+      if (p.connected!=bool(status&1) || (status&2)) {
+        auto flags=GetRFlags();
+        asm volatile("cli" ::: "memory");
+        if (disk.port==&p) {
+          if (__atomic_test_and_set(&transferring,__ATOMIC_ACQUIRE)) {
+            SetRFlags(flags);
+            continue;
+          }
+          disk.port=nullptr;
+          __atomic_clear(&transferring,__ATOMIC_RELEASE);
+        }
+        Release(p);
+        SetRFlags(flags);
+        OutU16(reg,0xA);
+        Delay(2);
+        // Both queue heads are linked into the frame list. Preserve the
+        // horizontal link and let the controller retire the last transfer.
+        p.toggle=p.repeat_key=p.retries=0;
+        MemSet(p.last,0,sizeof(p.last));
+        if (status&1)
+          Delay(100);
+        if (!USBInitPort(u,reg,slot,*p.stage))
+          OutU16(reg,0);
+      }
+      auto leds=__atomic_load_n(&wanted_leds,__ATOMIC_RELAXED);
+      if (&p==keyboard && p.leds!=leds) {
+        u.data[0]=leds;
+        Control(u,p,{0x21,9,0x200,p.hid.interface,1});
+        p.leds=leds;
+      }
+    }
   }
+}
+
+namespace {
+alignas(64) uint8_t bounce[4096];
+CUSBTD bulk_td[64];
+
+bool Bulk(bool in,void *buffer,unsigned bytes)
+{
+  auto &q=disk.host->bulk;
+  auto &toggle=in?disk.in_toggle:disk.out_toggle;
+  auto ep=in?disk.endpoints.input:disk.endpoints.output;
+  auto *data=static_cast<uint8_t *>(buffer);
+  while (bytes) {
+    unsigned n=bytes>sizeof(bounce)?sizeof(bounce):bytes;
+    if (!in)
+      MemCpy(bounce,data,n);
+    unsigned num=(n+63)/64;
+    for (unsigned i=0;i<num;i++) {
+      unsigned last=i+1==num,len=last?n-i*64:64;
+      auto &td=bulk_td[i];
+      td.link=last?terminate:Phys(&bulk_td[i+1])|4;
+      td.token=(in?pid_in:pid_out)|(disk.port->addr<<8)|(ep<<15)|
+               (toggle<<19)|((len-1)<<21);
+      td.buffer=Phys(bounce+64*i);
+      td.status=active|(3<<27)|2047;
+      toggle^=1;
+    }
+    __atomic_thread_fence(__ATOMIC_RELEASE);
+    q.element=Phys(bulk_td);
+    auto start=GetTSC();
+    for (unsigned i=0;i<num;i++) {
+      auto &td=bulk_td[i];
+      while ((td.status&active) || (!(td.status&errors) &&
+             i+1==num && !(q.element&terminate))) {
+        if (GetTSC()-start>Ticks(2000)) {
+          q.element=terminate;
+          Delay(2);
+          return false;
+        }
+        asm volatile("pause");
+      }
+      if ((td.status&errors) || ((td.status^td.token>>21)&2047)) {
+        q.element=terminate;
+        Delay(2);
+        return false;
+      }
+    }
+    __atomic_thread_fence(__ATOMIC_ACQUIRE);
+    if (in)
+      MemCpy(data,bounce,n);
+    data+=n;
+    bytes-=n;
+  }
+  return true;
+}
+
+bool StorageReady(const CBlkDev &bd)
+{
+  return disk.port && !disk.offline && bd.base1==disk.generation &&
+         (InU16(disk.reg)&7)==5;
+}
+
+bool Scsi(const CBlkDev &bd,uint8_t op,uint32_t blk,uint8_t count,void *buf)
+{
+  if (__atomic_test_and_set(&transferring,__ATOMIC_ACQUIRE))
+    return false;
+  bool ok=false;
+  if (StorageReady(bd) && uint64_t(blk)+count<=disk.sectors) {
+    auto cmd=USBCommand(++disk.tag,op,blk,count);
+    CUSBCSW csw{};
+    if (!Bulk(false,&cmd,sizeof(cmd)) ||
+        (cmd.bytes && !Bulk(cmd.flags,buf,cmd.bytes)) ||
+        !Bulk(true,&csw,sizeof(csw)) ||
+        csw.signature!=0x53425355 || csw.tag!=cmd.tag || csw.status>1) {
+      disk.offline=true;
+      BootSerialReport("USB disk offline. Reconnect to retry.\r\n");
+    } else
+      ok=csw.Valid(cmd) && StorageReady(bd);
+  }
+  __atomic_clear(&transferring,__ATOMIC_RELEASE);
+  return ok;
+}
+}
+
+bool USBReadCapacity(CBlkDev &bd)
+{
+  if (!StorageReady(bd) || !disk.sectors)
+    return false;
+  bd.max_blk=disk.sectors-1;
+  bd.blk_size=BLK_SIZE;
+  bd.max_reads=bd.max_writes=128;
+  return true;
+}
+
+bool USBRead(const CBlkDev &bd,uint8_t *p,uint32_t blk,uint8_t count)
+{
+  return count && Scsi(bd,0x28,blk,count,p);
+}
+
+bool USBWritable(const CBlkDev &bd,uint64_t pos,uint64_t bytes)
+{
+  uint64_t end=uint64_t(disk.end)*BLK_SIZE;
+  return StorageReady(bd) && disk.first && pos>=uint64_t(disk.first)*BLK_SIZE &&
+         pos<end && bytes<=end-pos;
+}
+
+bool USBWrite(const CBlkDev &bd,const uint8_t *p,uint32_t blk,uint8_t count)
+{
+  return count && USBWritable(bd,uint64_t(blk)*BLK_SIZE,count*BLK_SIZE) &&
+         Scsi(bd,0x2A,blk,count,const_cast<uint8_t *>(p));
+}
+
+bool USBFlush(const CBlkDev &bd)
+{
+  return Scsi(bd,0x35,0,0,nullptr);
+}
+
+static int64_t MountStick()
+{
+  if (!disk.port || !disk.generation)
+    return 0;
+  CBlkDev probe{};
+  probe.base0=USB_DISK_PORT;
+  probe.base1=disk.generation;
+  {
+    CMemLock mount(mount_flags);
+    CMemLock lock(disk_lock_flags);
+    for (size_t i=0;i<BLKDEVS_NUM;i++) {
+      auto &bd=blkdev.blkdevs[i];
+      if (bd.bd_signature==BD_SIGNATURE_VAL && bd.base0==USB_DISK_PORT) {
+        if (bd.base1==probe.base1 || !BlkDevDeleteReady(&bd))
+          return 0;
+        BlkDevDelete(bd);
+      }
+    }
+  }
+  uint32_t cap[2]{};
+  for (unsigned i=0;!Scsi(probe,0x25,0,0,cap);i++) {
+    if (i==2 || !StorageReady(probe))
+      return 0;
+    Delay(100);
+  }
+  if (__builtin_bswap32(cap[1])!=BLK_SIZE || cap[0]==UINT32_MAX)
+    return 0;
+  disk.sectors=__builtin_bswap32(cap[0])+1;
+  CMasterBoot mbr;
+  if (!USBRead(probe,reinterpret_cast<uint8_t *>(&mbr),0,1) || mbr.signature!=0xAA55)
+    return 0;
+  // Accept one FAT32 primary partition. Keep sector zero and all space
+  // outside the volume read-only, even for a raw block write.
+  uint32_t first=0,end=0;
+  for (unsigned i=0;i<4;i++) {
+    CMBRPrt part;
+    MemCpy(&part,reinterpret_cast<uint8_t *>(&mbr)+446+i*16,16);
+    if (!part.type)
+      continue;
+    if (first || !MBRFAT32Type(part.type) || !part.offset || !part.size ||
+        uint64_t(part.offset)+part.size>disk.sectors)
+      return 0;
+    first=part.offset;
+    end=first+part.size;
+  }
+  if (!first || !StorageReady(probe))
+    return 0;
+  auto *bd=BlkDevNextFreeSlot('F',BDT_ATA);
+  if (!bd)
+    return 0;
+  bd->base0=probe.base0;
+  bd->base1=probe.base1;
+  bd->flags&=~BDF_READ_CACHE;
+  if (!BlkDevAddCpp(bd,INT64_MIN,false,false) || !StorageReady(probe))
+    return 0;
+  disk.first=first;
+  disk.end=end;
+  BootSerialReport("USB mounted FAT32 partition\r\n");
+  return 1;
+}
+
+int64_t MountUSB()
+{
+  if (__atomic_test_and_set(&mounting,__ATOMIC_ACQUIRE))
+    return 0;
+  auto count=MountStick();
+  __atomic_clear(&mounting,__ATOMIC_RELEASE);
+  return count;
 }
 
 bool USBKeyboard() { return keyboard; }

@@ -1,0 +1,65 @@
+#pragma once
+#include <stdint.h>
+
+struct CUSBBulk
+{
+  uint8_t input,output;
+};
+
+// USB Mass Storage Bulk-Only Transport 1.0. Only accept SCSI transparent
+// full-speed devices. Do not join endpoints from different interfaces.
+inline bool USBBulkFind(const uint8_t *d,unsigned n,CUSBBulk &bulk)
+{
+  bool disk=false;
+  for (;n>=2 && d[0]>=2 && d[0]<=n;n-=d[0],d+=d[0]) {
+    if (d[1]==4) {
+      disk=d[0]>=9 && !d[3] && d[4]==2 && d[5]==8 && d[6]==6 && d[7]==0x50;
+      bulk={};
+    } else if (disk && d[1]==5 && d[0]>=7 && (d[2]&15) && !(d[2]&0x70) &&
+               d[3]==2 && d[4]==64 && !d[5]) {
+      (d[2]&128?bulk.input:bulk.output)=d[2]&15;
+      if (bulk.input && bulk.output)
+        return true;
+    }
+  }
+  return false;
+}
+
+struct [[gnu::packed]] CUSBCBW
+{
+  uint32_t signature,tag,bytes;
+  uint8_t flags,lun,len,op,flags2;
+  uint32_t block;
+  uint8_t group;
+  uint16_t count;
+  uint8_t pad[7];
+};
+
+struct [[gnu::packed]] CUSBCSW
+{
+  uint32_t signature,tag,residue;
+  uint8_t status;
+
+  bool Valid(const CUSBCBW &cmd) const
+  {
+    return signature==0x53425355 && tag==cmd.tag && !residue && !status;
+  }
+};
+static_assert(sizeof(CUSBCBW)==31 && __builtin_offsetof(CUSBCBW,op)==15 &&
+              sizeof(CUSBCSW)==13);
+
+inline CUSBCBW USBCommand(uint32_t tag,uint8_t op,uint32_t blk,uint16_t count)
+{
+  return {0x43425355,tag,op==0x25?8U:unsigned(count)*512,
+          uint8_t(op==0x2A?0:128),0,10,op,0,__builtin_bswap32(blk),0,
+          __builtin_bswap16(count),{}};
+}
+
+struct CBlkDev;
+constexpr uint32_t USB_DISK_PORT=0xFFFFFFFE;
+bool USBReadCapacity(CBlkDev &bd);
+bool USBRead(const CBlkDev &bd,uint8_t *p,uint32_t blk,uint8_t count);
+bool USBWrite(const CBlkDev &bd,const uint8_t *p,uint32_t blk,uint8_t count);
+bool USBFlush(const CBlkDev &bd);
+bool USBWritable(const CBlkDev &bd,uint64_t pos,uint64_t bytes);
+int64_t MountUSB();
