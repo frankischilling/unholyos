@@ -611,7 +611,8 @@ struct CCharacterGraphicsTest
                (dir / (std::string(name) + ".ppm")).string() + R"("}})");
   }
 
-  bool input_ready(const std::array<uint64_t, 3> &tasks, bool popup) {
+  bool input_ready(const std::array<uint64_t, 3> &tasks, bool popup,
+                   uint64_t waiting=TASKF_AWAITING_MSG) {
     const auto [owner, focus_slot, popup_slot] = tasks;
     // The stock reference run supplies only the visible prompts.
     if (!owner)
@@ -622,7 +623,7 @@ struct CCharacterGraphicsTest
         ReadPhysical<1>(vm, focus_slot)[0] != task)
       return false;
     return (ReadPhysical<1>(vm, task + offsetof(CTask, task_flags))[0] &
-            TASKF_AWAITING_MSG) != 0;
+            waiting) != 0;
   }
 
   void training_input(std::array<uint64_t, 3> tasks = {}) {
