@@ -7,9 +7,27 @@ the image cache. `GrUpdateLine64FlushCache` writes every word.
 The original `XLATB` and `ROR` pairs feed each lookup through the result
 of the previous one. In `Adam/Gr/GrAsm.asm`, the input stays in RAX and
 the result accumulates in R8. Each byte still indexes the current table.
-Each word reaches the cache before the VGA store, and that store finishes
-before the next source word is read. This matters when a caller redirects
+In the two scanline routines, each word reaches the cache before the VGA
+store, which finishes before the next source word is read. This matters
+when a caller redirects
 VGA to memory that overlaps the source or cache.
+
+## Hardware aperture
+
+The window manager normally writes to the VGA aperture with separate
+source and image buffers. A virtual display can trap each individual
+store. `GrUpdateVGAWords` follows the changed words for one map mask
+backwards, filling a 512-byte stack buffer from the end. Each gap or
+full buffer starts a new run. A forward `REP MOVSB` writes just the
+adjacent bytes, leaving clean words untouched. On a forced redraw,
+`GrUpdateVGAFlushPlane` walks each plane forwards, saves the raw words
+in the image cache and sends the translated bytes to VGA.
+
+`Adam/Gr/GrScrn.HC::GrUpdateVGAGraphics` visits one word at a time.
+The rewrite keeps that order for other screen sizes, redirected video,
+overlapping buffers and byte tables that can see the writes. For example,
+if `rev_bits_table` points into the cache, the first lookup of byte 8
+has to happen before the second word changes it.
 
 ## Reproduce the checks
 
@@ -18,6 +36,15 @@ then repeat with `BUILD=build/clang CXX=clang++-20 HOSTCXX=clang++-20`.
 The host test checks 4,608 scanline cases, including unaligned overlaps,
 clean words, zero length, pointer advances and three byte tables.
 The guest tests check the redirected aperture and zoom levels 2 through 8.
+
+The host test also checks 864 lists of changed words and 288 forced
+writes, including partial runs, gaps and full 38,400-byte planes.
+`Linux/Fixtures/VGARunsProbe.HC` reads back all four planes and checks
+the cache and final map mask. It starts with a matching cache and a
+custom byte table, changes 66-word runs separated by gaps, then tests
+the lookup into the cache. Compare the same fixture on the stock DVD
+with `build/Linux/TestBoot --raw-vga-reference qemu-system-x86_64 <stock-iso> build/stock-runs`.
+The expected line is `VGA runs 7 DONE`.
 
 For the RAM measurements, I linked the same GCC test driver with the old
 and new assembly objects and alternated five runs on logical CPU 4 in WSL.
