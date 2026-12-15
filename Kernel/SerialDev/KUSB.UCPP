@@ -85,6 +85,7 @@ unsigned high_port;
 bool transferring,mounting;
 char disk_stage;
 uint32_t bulk_error;
+uint64_t disk_failure;
 CUSBPort *keyboard,*mouse;
 char other;
 char routing[2]{'-','-'};
@@ -119,8 +120,15 @@ void Panel()
   add(ports[1]);
   add("  K "); hex(key_reports,4);
   add(" M "); hex(mouse_reports,4);
-  add(" Poll "); hex(polls,4);
-  add(" TD "); hex(last_error,8);
+  auto failure=__atomic_load_n(&disk_failure,__ATOMIC_RELAXED);
+  if (failure) {
+    add(" Op "); hex(failure>>40,2);
+    *out++=char(failure>>32);
+    add(" Err "); hex(failure,8);
+  } else {
+    add(" Poll "); hex(polls,4);
+    add(" TD "); hex(last_error,8);
+  }
   auto line=[&](unsigned row) {
     for (unsigned i=0;msg+i<out;i++) {
       auto glyph=text.font[uint8_t(msg[i])];
@@ -975,14 +983,29 @@ bool Scsi(const CBlkDev &bd,uint8_t op,uint32_t blk,uint8_t count,void *buf)
   if (StorageReady(bd) && uint64_t(blk)+count<=disk.sectors) {
     auto cmd=USBCommand(++disk.tag,op,blk,count);
     CUSBCSW csw{};
-    if (!Bulk(false,&cmd,sizeof(cmd)) ||
-        (cmd.bytes && !Bulk(cmd.flags,buf,cmd.bytes)) ||
-        !Bulk(true,&csw,sizeof(csw)) ||
-        csw.signature!=0x53425355 || csw.tag!=cmd.tag || csw.status>1) {
+    char phase='C';
+    bulk_error=0;
+    if (Bulk(false,&cmd,sizeof(cmd))) {
+      phase='D';
+      if (!cmd.bytes || Bulk(cmd.flags,buf,cmd.bytes)) {
+        phase='S';
+        if (Bulk(true,&csw,sizeof(csw)))
+          phase='R';
+      }
+    }
+    if (phase!='R' || csw.signature!=0x53425355 || csw.tag!=cmd.tag || csw.status>1) {
       disk.offline=true;
       BootSerialReport("USB disk offline. Reconnect to retry.\r\n");
     } else
       ok=csw.Valid(cmd) && StorageReady(bd);
+    // Keep the first failure visible even if FAT cleanup issues more commands.
+    if (!ok && sys_efi.usb_panel && disk_stage=='M') {
+      uint64_t empty=0;
+      uint32_t detail=phase=='R'?(uint32_t(csw.status)<<24)|(csw.residue&0xFFFFFF):bulk_error;
+      uint64_t report=(uint64_t(op)<<40)|(uint64_t(phase)<<32)|detail;
+      __atomic_compare_exchange_n(&disk_failure,&empty,report,false,
+                                  __ATOMIC_RELAXED,__ATOMIC_RELAXED);
+    }
   }
   __atomic_clear(&transferring,__ATOMIC_RELEASE);
   return ok;
@@ -1104,6 +1127,7 @@ static int64_t MountStick()
   auto mounted=BlkDevAddCpp(bd,INT64_MIN,false,false);
   if (!mounted || !StorageReady(probe))
     return 0;
+  __atomic_store_n(&disk_failure,0,__ATOMIC_RELAXED);
   disk_stage='M';
   disk.first=first;
   disk.end=end;
