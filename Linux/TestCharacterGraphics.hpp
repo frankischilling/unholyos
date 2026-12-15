@@ -573,13 +573,28 @@ struct CCharacterGraphicsTest
                (dir / (std::string(name) + ".ppm")).string() + R"("}})");
   }
 
-  void training_input() {
+  void training_input(std::array<uint64_t, 3> tasks = {}) {
+    const auto [owner, focus_slot, popup_slot] = tasks;
+    auto ready = [&](bool popup) {
+      // The stock reference run supplies only the visible prompts.
+      if (!owner)
+        return true;
+      const auto child = ReadPhysical<1>(vm, popup_slot)[0];
+      const auto task = popup ? child : owner;
+      if ((!popup && child) || !in_memory(task, sizeof(CTask)) ||
+          ReadPhysical<1>(vm, focus_slot)[0] != task)
+        return false;
+      return (ReadPhysical<1>(vm, task + offsetof(CTask, task_flags))[0] &
+              TASKF_AWAITING_MSG) != 0;
+    };
     auto dismiss = [&](std::string_view prompt_text) {
-      wait_text(prompt_text);
+      wait([&](const Cells &cells) {
+        return visible(cells).find(prompt_text) != std::string::npos && ready(true);
+      }, "Training popup did not take keyboard focus");
       key("spc");
       wait([&](const Cells &cells) {
-        return visible(cells).find(prompt_text) == std::string::npos;
-      }, "Training popup still owns the keyboard");
+        return visible(cells).find(prompt_text) == std::string::npos && ready(false);
+      }, "Training task did not regain keyboard focus");
     };
     const auto training = visible(wait_text("Training string"));
     Check(training.find("Training output 27") != std::string::npos,

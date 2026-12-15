@@ -176,8 +176,10 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
       wait_text("* Use <CTRL-ALT-f> to toggle between Std Font and Cyrillic Font.");
       snapshot("tip-of-day");
       std::cout << "Displayed the seeded tip from the original Tips.DD\n";
+      enter_setup(R"("TRTASK %X %X %X\n",Fs,&sys_focus_task,&Fs->popup_task;)");
+      const auto tasks = addresses("TRTASK ", {sizeof(CTask), 8, 8});
       cmd(R"(ExeFile2("::/InputTrainingProbe.HC");0;)");
-      training_input();
+      training_input(tasks);
       snapshot("training-input");
       std::cout << "Training result FF\n";
       cmd(R"(ExeFile2("::/FileEditorProbe.HC");0;)");
