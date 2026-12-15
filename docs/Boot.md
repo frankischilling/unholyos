@@ -129,7 +129,10 @@ Each shard restores the most recent matching compiler cache. The planner
 and media tools compile to individual host objects and share the host
 compression object with the boot test driver. Compiler-generated dependency
 files track changes to their headers. Each shard runs up to four Make jobs
-while guests boot or wait for input. `Linux/TestPlan.cpp`
+while guests boot or wait for input. On the shard that runs `test-cpu-rep`,
+Make waits for the other tests to finish before it starts the profiler
+guest. The probe checks for an idle interrupt during a 60 ms sleep.
+`Linux/TestPlan.cpp`
 reads the prerequisites of `make test` from GNU Make's database and assigns
 each target to one shard. The weights use rounded mean timings from the
 December 11, 2026 GCC and Clang main runs (48867238070 and 48867238039).
