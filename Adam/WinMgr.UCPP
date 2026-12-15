@@ -3,6 +3,8 @@
 #include "Gr/GrGlbls.UHPP"
 #include "Menu.UHPP"
 #include "ASnd.UHPP"
+#include "../Kernel/SerialDev/KUSB.UHPP"
+#include "../Kernel/BootEFI.UHPP"
 #include "Ctrls/CtrlsA.UHPP"
 #include <bit>
 
@@ -774,6 +776,8 @@ extern "C" [[noreturn]] void WinMgrLoopCpp()
     if (SYS_RUN_LEVEL & RLF_ADAM_SERVER)
       TaskKillDying();
     WinMgrSleepCpp();
+    if (sys_efi.dvd)
+      USBService();
     if (!WinTaskDerivedValsUpdate())
       continue;
     if (auto *task = WinTaskAt(ms.pos.x, ms.pos.y))

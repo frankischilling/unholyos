@@ -1,6 +1,12 @@
 #include "../KernelB.UHPP"
 #include "../BootEFI.UHPP"
 #include "DskAHCI.UHPP"
+#include "../SerialDev/KUSBStorage.UHPP"
+
+static bool IsUSB(const CBlkDev &bd)
+{
+  return sys_efi.dvd && bd.base0==USB_DISK_PORT;
+}
 
 static bool IsAHCI(const CBlkDev &bd)
 {
@@ -138,7 +144,7 @@ uint32_t ATAProbe(const CBlkDev &bd)
 {
   if (EFIDvd(bd))
     return BDT_ATAPI;
-  if (IsAHCI(bd))
+  if (IsAHCI(bd) || IsUSB(bd))
     return BDT_ATA;
   CATAChannelLock lock(bd);
   ATASel(bd);
@@ -188,6 +194,8 @@ static bool ATAIdentify(const CBlkDev &bd, uint16_t (&id)[256])
 
 bool ATAReadCapacity(CBlkDev &bd)
 {
+  if (IsUSB(bd))
+    return USBReadCapacity(bd);
   CATAChannelLock lock(bd);
   uint16_t id[256];
   if (!ATAIdentify(bd,id) || !(id[49] & (1<<9)))
@@ -209,6 +217,8 @@ bool ATAReadCapacity(CBlkDev &bd)
 
 bool ATAIdentifyRecord(CBlkDev &bd)
 {
+  if (IsUSB(bd))
+    return false;
   uint16_t id[256];
   {
     CATAChannelLock lock(bd);
@@ -287,8 +297,8 @@ extern "C" void ATAReadBlksCpp(CBlkDev *bd,uint8_t *buf,int64_t blk,int64_t cnt)
 
 static bool ATAReadBlks(CBlkDev &bd,uint8_t *buf,uint32_t lba,uint8_t cnt)
 {
-  if (IsAHCI(bd)) {
-    if (!AHCIRead(buf,lba,cnt))
+  if (IsAHCI(bd) || IsUSB(bd)) {
+    if (!(IsUSB(bd)?USBRead(bd,buf,lba,cnt):AHCIRead(buf,lba,cnt)))
       return false;
     __atomic_add_fetch(&blkdev.read_cnt,cnt,__ATOMIC_RELAXED);
     bd.flags&=~BDF_LAST_WAS_WRITE;
@@ -312,7 +322,7 @@ static bool ATAReadBlks(CBlkDev &bd,uint8_t *buf,uint32_t lba,uint8_t cnt)
 
 bool ATAReadBytes(CBlkDev &bd,uint8_t *buf,uint64_t pos,size_t bytes)
 {
-  if (bd.max_blk<0 || bd.max_blk>=(IsAHCI(bd)?0x100000000LL:0x10000000) || bd.blk_size!=BLK_SIZE)
+  if (bd.max_blk<0 || bd.max_blk>=((IsAHCI(bd)||IsUSB(bd))?0x100000000LL:0x10000000) || bd.blk_size!=BLK_SIZE)
     return false;
   uint64_t limit=(uint64_t(bd.max_blk)+1)*BLK_SIZE;
   if (pos>limit || bytes>limit-pos)
@@ -373,8 +383,8 @@ static bool ATAWriteBlksOnce(CBlkDev &bd,const uint8_t *buf,uint32_t lba,uint8_t
 static bool ATAWriteBlks(CBlkDev &bd,const uint8_t *buf,uint32_t lba,uint8_t cnt,
                          bool count_writes)
 {
-  if (IsAHCI(bd)) {
-    if (!AHCIWrite(buf,lba,cnt))
+  if (IsAHCI(bd) || IsUSB(bd)) {
+    if (!(IsUSB(bd)?USBWrite(bd,buf,lba,cnt):AHCIWrite(buf,lba,cnt)))
       return false;
     bd.flags|=BDF_LAST_WAS_WRITE;
     if (count_writes)
@@ -399,7 +409,7 @@ extern "C" void ATAWriteBlksCpp(CBlkDev *bd,uint8_t *buf,int64_t blk,int64_t cnt
 bool ATAWriteBytes(CBlkDev &bd,const uint8_t *buf,uint64_t pos,size_t bytes,
                    bool count_writes)
 {
-  if (bd.max_blk<0 || bd.max_blk>=(IsAHCI(bd)?0x100000000LL:0x10000000))
+  if (bd.max_blk<0 || bd.max_blk>=((IsAHCI(bd)||IsUSB(bd))?0x100000000LL:0x10000000))
     return false;
   uint64_t limit=(uint64_t(bd.max_blk)+1)*BLK_SIZE;
   if (bd.type!=BDT_ATA || bd.blk_size!=BLK_SIZE ||
@@ -409,6 +419,8 @@ bool ATAWriteBytes(CBlkDev &bd,const uint8_t *buf,uint64_t pos,size_t bytes,
   if (!bytes)
     return true;
   // Reject the entire request before splitting it into DMA transfers.
+  if (IsUSB(bd) && !USBWritable(bd,pos,bytes))
+    return false;
   if (IsAHCI(bd) && !AHCIWritable(pos,bytes))
     return false;
   CATAChannelLock lock(bd);
@@ -435,6 +447,8 @@ bool ATAWriteBytes(CBlkDev &bd,const uint8_t *buf,uint64_t pos,size_t bytes,
     bytes-=take;
   }
   // Success means the controller has finished writing its cache as well.
+  if (IsUSB(bd))
+    return USBFlush(bd);
   if (IsAHCI(bd))
     return AHCIFlush();
   ATACmd(bd,ATA_FLUSH);

@@ -4,6 +4,13 @@
 
 void USBInitAll();
 void USBPoll();
+void USBService();
+void USBLEDs(uint32_t sc);
+
+inline uint8_t USBLEDReport(uint32_t sc)
+{
+  return ((sc>>13)&1)|((sc>>11)&2)|((sc>>12)&4);
+}
 bool USBKeyboard();
 bool USBMouse();
 void KbdStageByte(uint8_t raw_byte);

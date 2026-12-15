@@ -32,7 +32,7 @@ test-ahci: $(BUILD)/Linux/TestAHCI
 
 test: test-ahci
 
-$(BUILD)/Linux/TestUSB: Linux/TestUSB.cpp Kernel/SerialDev/KUSB.UHPP
+$(BUILD)/Linux/TestUSB: Linux/TestUSB.cpp Kernel/SerialDev/KUSB.UHPP Kernel/SerialDev/KUSBStorage.UHPP
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
 

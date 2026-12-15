@@ -1,4 +1,5 @@
 #include "../Kernel/SerialDev/KUSB.UHPP"
+#include "../Kernel/SerialDev/KUSBStorage.UHPP"
 #include <cassert>
 #include <cstdio>
 #include <vector>
@@ -42,6 +43,21 @@ static void TestWheel()
 
 int main()
 {
+  assert(USBLEDReport(1<<12)==2 && USBLEDReport(1<<13)==1 &&
+         USBLEDReport(1<<14)==4 && USBLEDReport(0xFFFFFFFF)==7);
+  uint8_t cfg[]{9,4,1,0,2,8,6,80,0,7,5,0x81,2,64,0,0,7,5,2,2,64,0,0};
+  CUSBBulk bulk{};
+  assert(USBBulkFind(cfg,sizeof(cfg),bulk) && bulk.input==1 && bulk.output==2);
+  for (unsigned i=0;i<sizeof(cfg);i++)
+    assert(!USBBulkFind(cfg,i,bulk));
+  cfg[18]=0x82;
+  assert(!USBBulkFind(cfg,sizeof(cfg),bulk));
+  auto cmd=USBCommand(9,0x28,0x12345678,128);
+  assert(cmd.block==0x78563412 && cmd.bytes==65536 && cmd.count==0x8000 && cmd.flags==128);
+  CUSBCSW status{0x53425355,9,0,0};
+  assert(status.Valid(cmd));
+  status.tag=8;
+  assert(!status.Valid(cmd));
   TestWheel();
   // The iMac's HP keyboard exposes a second, non-boot HID interface.
   uint8_t config[]{

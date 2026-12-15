@@ -2,6 +2,7 @@
 #include "../KStart16.UHPP"
 #include "../BootEFI.UHPP"
 #include "DskAHCI.UHPP"
+#include "../SerialDev/KUSBStorage.UHPP"
 
 extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);
 extern "C" int64_t GetCharCpp(int64_t *scan_code,uint8_t echo,uint8_t raw_cursor);
@@ -282,7 +283,7 @@ int64_t MountEFIDVD()
 extern "C" int64_t MountIDEAutoCpp()
 {
   if (sys_efi.dvd)
-    return blkdev.mount_ide_auto_cnt=MountAHCI()+MountEFIDVD();
+    return blkdev.mount_ide_auto_cnt=MountAHCI()+MountEFIDVD()+MountUSB();
   int64_t res=0;
   CATARep *head=nullptr,*ata_drv=nullptr,*atapi_drv=nullptr;
   ATARepCpp(false,true,&head);

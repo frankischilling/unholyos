@@ -141,8 +141,10 @@ static bool KbdKeyCmd(uint8_t value, bool report_ack = false)
 
 static void KbdLEDsSet(uint32_t sc, bool report_ack)
 {
-  if (sys_efi.dvd && USBKeyboard())
+  if (sys_efi.dvd && USBKeyboard()) {
+    USBLEDs(sc);
     return;
+  }
   uint8_t state = (sc >> 14) & 1;
   state |= (sc >> 12) & 2;
   state |= (sc >> 10) & 4;
