@@ -17,9 +17,11 @@ Bool NativeMapInterior(CHashExport *sym)
   if (tail[0]!=0x3152534E)
     return FALSE;
   U32 *row=tail+3;
-  I64 i;
+  I64 i,end;
   for (i=0;i<tail[2];i++,row+=3) {
-    I64 end=i+1<tail[2] ? row[3] : tail[-1]-sym->val;
+    end=tail[-1]-sym->val;
+    if (i+1<tail[2])
+      end=row[3];
     if (row[1] && end>row[0]+1) {
       U8 *point=sym->val+row[0]+1;
       return SrcLineNum(point,1)==row[1] &&
