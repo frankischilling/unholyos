@@ -209,14 +209,29 @@ and CPURep timings. Bling and CPURep occupy their runner alone, so the
 planner counts four times their measured duration before rounding.
 The sprite and terminal file menu weights use local mouse test timings.
 The file menu took 57.28 seconds, down from 61.74 seconds.
-The Adam failure cases and FixedPoint lecture used to share a shard.
-Their weights come from runs 49494377980, 49494377944, 49496756551 and 49496756566
-on December 15. The planner starts them on separate shards. Unmeasured targets
+The FixedPoint weight comes from runs 49494377980, 49494377944,
+49496756551 and 49496756566 on December 15. Unmeasured targets
 default to 20 seconds. The serial 512 MiB startup and guest-built DVD
 checks start ahead of shorter cases. RAM boot, PoleZeros, function-record,
 assembler, and multicore checks can run in parallel. Compiler failure tests
 run in separate groups for module loading, opcodes, Adam startup, and desktop
 fallbacks. Each workflow reports its shard results directly.
+
+After QEMU stops at idle, the boot checks read 64 KiB blocks of usable
+E820 RAM above the first MiB with `pmemsave`. The test keeps up to 64 MiB
+per stopped guest and discards the blocks before resuming. Reads across
+a block boundary, narrower reads and device accesses still use `xp`.
+An instrumented run compared every cached result with a second read
+through `xp` on the same stopped guest. The 3072 MiB, 4608 MiB,
+secondary-slave and q35 cases all matched.
+
+On December 15 the GCC 3072 MiB boot case ran three times with each
+reader against the same `build/unholyos-test.iso` in QEMU 8.2.2.
+The median fell from 14.95 to 4.47 seconds. The planner uses local
+Clang timings with four Make jobs for the boot and compiler failure
+targets. The Adam failures took 22.78 seconds, the desktop fallback
+50.91 seconds, the module cases 4.30 seconds and the opcode cases 1.72
+seconds. These times include the guest boot and all host checks.
 
 The December 15 terminal comparison used GCC, QEMU 8.2.2 and four host
 CPUs. The table gives seconds per Make target with the driver from

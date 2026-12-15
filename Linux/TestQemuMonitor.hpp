@@ -234,6 +234,49 @@ public:
     deadline = Clock::now() + timeout;
   }
 
+  // Only the stopped boot checks use this cache. Limit bulk reads to whole
+  // blocks of E820 RAM so a pointer near a device never triggers extra I/O.
+  void CacheStoppedRAM(const fs::path &dir,uint64_t base,uint64_t size)
+  {
+    if (size>=block_size && base<=UINT64_MAX-size) {
+      dump=dir/"stopped-ram.bin";
+      ram.emplace_back(base,base+size-block_size);
+    }
+  }
+
+  void DropStoppedRAM()
+  {
+    ram.clear();
+    blocks.clear();
+  }
+
+  bool ReadStoppedRAM(uint64_t addr,std::span<uint64_t> values)
+  {
+    if (ram.empty())
+      return false;
+    const uint64_t base=addr & ~(block_size-1);
+    const auto offset=addr-base;
+    if (values.size_bytes()>block_size-offset)
+      return false;
+    auto block=blocks.find(base);
+    if (block==blocks.end()) {
+      if (blocks.size()>=1024 ||
+          std::none_of(ram.begin(),ram.end(),[base](auto range) {
+            return range.first<=base && base<=range.second;
+          }))
+        return false;
+      Command(R"({"execute":"pmemsave","arguments":{"val":)"+
+              std::to_string(base)+R"(,"size":)"+std::to_string(block_size)+
+              R"(,"filename":")"+dump.string()+R"("}})");
+      auto bytes=FileRead(dump);
+      Check(bytes.size()==block_size,"Incomplete stopped guest RAM block");
+      block=blocks.emplace(base,std::move(bytes)).first;
+    }
+    for (size_t i=0;i<values.size();i++)
+      values[i]=ReadLE(block->second,offset+8*i,8);
+    return true;
+  }
+
   void Quit()
   {
     Command(R"({"execute":"quit"})");
@@ -310,6 +353,10 @@ private:
   }
 
   CQemuSockets sockets;
+  static constexpr uint64_t block_size=64*1024;
+  fs::path dump;
+  std::vector<std::pair<uint64_t,uint64_t>> ram;
+  std::map<uint64_t,Bytes> blocks;
   Clock::time_point deadline;
   std::string buffer, guest_reset;
   pid_t pid;
@@ -320,10 +367,12 @@ template <size_t Count>
 static std::array<uint64_t, Count> ReadPhysical(CMonitor &vm, uint64_t addr,
                                                 char width = 'g')
 {
+  std::array<uint64_t, Count> values;
+  if (width=='g' && vm.ReadStoppedRAM(addr,values))
+    return values;
   std::ostringstream command;
   command << "xp /" << Count << width << "x 0x" << std::hex << addr;
   const std::string reply = vm.Hmp(command.str());
-  std::array<uint64_t, Count> values;
   size_t pos = 0, count = 0;
   while ((pos = reply.find("0x", pos)) != std::string::npos) {
     pos += 2;

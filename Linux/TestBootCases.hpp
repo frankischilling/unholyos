@@ -8,6 +8,13 @@ constexpr std::string_view capture_probe_output =
     ". . . . ERROR: File not found: \"B:/CaptureProbeMissing.GR.Z\".\n"
     "capture probe 7F\n";
 
+static void CacheBootRAM(CMonitor &vm,const fs::path &dir)
+{
+  for (const auto &entry:ReadE820(vm))
+    if (entry.type==1 && entry.base>=0x100000)
+      vm.CacheStoppedRAM(dir,entry.base,entry.size);
+}
+
 static void VerifyGuestISO(const char *qemu, CMonitor &vm,
                            const fs::path &dir, const fs::path &source,
                            const fs::path &kernel, const char *memory,
@@ -131,11 +138,13 @@ static void VerifyGuestISO(const char *qemu, CMonitor &vm,
     CheckFontText(boot);
     auto registers = StopAtIdle(rebuilt);
     rebuilt.ResetDeadline(60s);
+    CacheBootRAM(rebuilt,reboot);
     const auto pml2=VerifyNativeBootStorage(boot);
     VerifyHandoff(rebuilt,boot,media,registers,true,pml2);
     VerifyBootDrive(rebuilt, boot, media, true, false);
     VerifyCompiler(rebuilt, reboot, boot, media, CBootPhase::Desktop,
                    ReadBootSymbols(rebuilt),pml2);
+    rebuilt.DropStoppedRAM();
     rebuilt.Command(R"({"execute":"cont"})");
     DriveUserTask(rebuilt, reboot, boot, true, false);
     rebuilt.Command(R"({"execute":"quit"})");
@@ -219,6 +228,7 @@ static void TestBoot(const char *qemu, const fs::path &iso,
       Check(output.find("ERROR:") == std::string::npos,
             "The fixed-argument GrVPrint must compile before binding fails");
     const auto pml2=VerifyNativeBootStorage(output);
+    CacheBootRAM(vm,dir);
     uint64_t heap = VerifyHandoff(vm,output,media,registers,desktop,pml2);
     const auto symbols = ReadBootSymbols(vm);
     if (phase == CBootPhase::AdamSourceFailed)
@@ -239,6 +249,7 @@ static void TestBoot(const char *qemu, const fs::path &iso,
     VerifyDVDSearch(output,host_bridge==0x29C08086,secondary_slave);
     VerifyBootDrive(vm, output, media, host_bridge == 0x12378086,
                     secondary_slave);
+    vm.DropStoppedRAM();
 
     if (startup) {
       Check(output.find("UnholyOS: opcode resource checks "
@@ -881,6 +892,7 @@ static void TestWindowSetupFailure(const char *qemu, const fs::path &dir,
             output.find(BOOT_MARKER) == std::string::npos,
         "The graphics exception stopped startup at the wrong phase");
   vm.Hmp("stop");
+  CacheBootRAM(vm,dir);
   const auto symbols = ReadBootSymbols(vm);
   const auto level =
       ReadPhysical<1>(vm, symbols.exports.at("SYS_RUN_LEVEL"), 'w')[0];
