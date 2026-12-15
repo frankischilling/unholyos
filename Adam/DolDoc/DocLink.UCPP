@@ -175,13 +175,17 @@ extern "C" int64_t EdLinkCvtCpp(const char *link_st, char **_filename,
       if (res == LK_MAN_PAGE) {
         auto *sym = HashSourceSymbol(
             HashFind(filename2, task->hash_table, HTG_SRC_SYM));
-        const auto *link=sym && sym->src_link && *sym->src_link ? sym->src_link : nullptr;
-        auto *original=!link && doc_imports.DocLinkSymbol
-            ? doc_imports.DocLinkSymbol(filename2) : nullptr;
-        if (!link)
-          link=original;
-        res=link ? EdLinkCvtCpp(link,&filename,&needle_str,&num,edf_dof_flags) : -1;
-        Free(original);
+        res=sym && sym->src_link && *sym->src_link
+            ? EdLinkCvtCpp(sym->src_link,&filename,&needle_str,&num,edf_dof_flags)
+            : -1;
+        if (doc_imports.DocLinkSymbol &&
+            (res<=LK_FILE_LINE || (res>=LK_PLAIN && res<=LK_PLAIN_LINE)))
+          if (auto *original=doc_imports.DocLinkSymbol(filename2,filename)) {
+            Free(filename);
+            Free(needle_str);
+            res=EdLinkCvtCpp(original,&filename,&needle_str,&num,edf_dof_flags);
+            Free(original);
+          }
         filename2 = nullptr;
       }
       switch (res) {

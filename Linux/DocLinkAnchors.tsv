@@ -1,0 +1,57 @@
+CMusicGlbls	Adam/ASnd.UHPP	struct [[gnu::packed]] CMusicGlbls
+sprite_elem_base_sizes	Adam/Gr/SpriteNew.UCPP	int64_t sprite_elem_base_sizes[
+MakeAll	Doc/Source/Adam/Opt/Boot/BootHDIns.HC	U0 MakeAll()
+Sqrt	Doc/Source/Kernel/KernelB.HH	IC_SQRT F64 Sqrt(
+sys_var_init_flag	Doc/Source/Kernel/KernelB.HH	U8 sys_var_init_flag;
+QueIns	Doc/Source/Kernel/KernelB.HH	IC_QUE_INS U0 QueIns(
+QueRem	Doc/Source/Kernel/KernelB.HH	IC_QUE_REM U0 QueRem(
+Carry	Doc/Source/Kernel/KernelB.HH	IC_CARRY I64 Carry(
+char_bmp_alpha	Doc/Source/Kernel/KernelC.HH	public extern U32 char_bmp_alpha[16],
+char_bmp_alpha_numeric	Doc/Source/Kernel/KernelC.HH	public extern U32 char_bmp_alpha[16],
+gr_x_offsets2	Doc/Source/Adam/Gr/GrMath.HC	gr_x_offsets2[4]={
+gr_y_offsets2	Doc/Source/Adam/Gr/GrMath.HC	gr_y_offsets2[4]={
+ms	Kernel/KGlbls.UCPP	CMsStateGlbls ms, ms_last;
+I64	Doc/Source/Kernel/KernelA.HH	I64i union I64
+intermediate_code_table	Doc/Source/Compiler/CInit.HC	CIntermediateStruct intermediate_code_table[
+progress1	Doc/Source/Kernel/KernelB.HH	I64 progress1;
+progress4	Doc/Source/Kernel/KernelB.HH	I64 progress4;
+progress1_max	Doc/Source/Kernel/KernelB.HH	I64 progress1_max;
+progress4_max	Doc/Source/Kernel/KernelB.HH	I64 progress4_max;
+progress1_t0	Doc/Source/Kernel/KernelB.HH	F64 progress1_t0;
+progress4_t0	Doc/Source/Kernel/KernelB.HH	F64 progress4_t0;
+progress1_tf	Doc/Source/Kernel/KernelB.HH	F64 progress1_tf;
+progress4_tf	Doc/Source/Kernel/KernelB.HH	F64 progress4_tf;
+CallStkGrow	Doc/Source/Kernel/KernelC.HH	I64 CallStkGrow(
+sys_staff_mode_flag	Doc/Source/Kernel/KernelB.HH	U8 sys_staff_mode_flag;
+sys_heap_init_flag	Doc/Source/Kernel/KernelB.HH	U8 sys_heap_init_flag;
+ST_COLORS	Kernel/KDefine.UCPP	DefineLstLoadCpp("ST_COLORS",
+Bt	Doc/Source/Kernel/KernelB.HH	IC_BT Bool Bt(
+Fs	Doc/Source/Kernel/KernelB.HH	IC_FS CTask *Fs(
+Yield	Kernel/Sched.asm	_YIELD:
+ST_FILE_UTIL_FLAGS	Kernel/KDefine.UCPP	DefineLstLoadCpp("ST_FILE_UTIL_FLAGS",
+CColorROPU32	Doc/Source/Kernel/KernelA.HH	public U32 class CColorROPU32
+ToBool	Doc/Source/Kernel/KernelB.HH	IC_TO_BOOL Bool ToBool(
+HashStr	Doc/Source/Kernel/KernelC.HH	I64 HashStr(U8 *st);
+ToI64	Doc/Source/Kernel/KernelB.HH	IC_TO_I64 I64 ToI64(
+ToF64	Doc/Source/Kernel/KernelB.HH	IC_TO_F64 F64 ToF64(
+U16	Doc/Source/Kernel/KernelA.HH	U16i union U16
+text	Kernel/KGlbls.UCPP	CTextGlbls text;
+LBts	Doc/Source/Kernel/KernelB.HH	IC_LBTS Bool LBts(
+LBtr	Doc/Source/Kernel/KernelB.HH	IC_LBTR Bool LBtr(
+LBtc	Doc/Source/Kernel/KernelB.HH	IC_LBTC Bool LBtc(
+CDate	Doc/Source/Kernel/KernelA.HH	public I64 class CDate
+char_bmp_filename	Doc/Source/Kernel/KernelC.HH	char_bmp_filename[16],
+cmp_type_flags_src_code	Doc/Source/Compiler/Lex.HC	I64 cmp_type_flags_src_code[
+ST_LINK_TYPES	Adam/DolDoc/DocInit.UCPP	DefineLstLoadCpp("ST_LINK_TYPES",
+CColorROPU16	Doc/Source/Kernel/KernelA.HH	public U16 class CColorROPU16
+ST_INT_NAMES	Kernel/KDefine.UCPP	"ST_INT_NAMES",
+CallExtNum	Doc/Source/Kernel/KernelB.HH	I64 CallExtNum(
+ST_RAW_TYPES	Compiler/CInit.UCPP	DefineLstLoadCpp("ST_RAW_TYPES",
+ST_FILE_ATTRS	Kernel/KDefine.UCPP	DefineLstLoadCpp("ST_FILE_ATTRS",
+ST_BLKDEV_TYPES	Kernel/KDefine.UCPP	DefineLstLoadCpp("ST_BLKDEV_TYPES",
+ST_DRV_TYPES	Kernel/KDefine.UCPP	DefineLstLoadCpp("ST_DRV_TYPES",
+Gs	Doc/Source/Kernel/KernelB.HH	IC_GS CCPU *Gs(
+CMemUsed	Kernel/KernelA.UHPP	struct CMemUsed
+GetTSC	Doc/Source/Kernel/KernelB.HH	IC_RDTSC I64 GetTSC(
+local_time_offset	Kernel/KGlbls.UCPP	CDate local_time_offset;
+ToUpper	Doc/Source/Kernel/KernelB.HH	IC_TOUPPER I64 ToUpper(
