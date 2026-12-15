@@ -50,7 +50,6 @@ jobs:
           SHARD_COUNT: ${{ strategy.job-total }}
         run: |
           qemu="$RUNNER_TEMP/qemu-tools/RunQemu"
-          "$qemu" --version
           ccache --zero-stats
           build=(make -rR QEMU="$qemu" CXX="ccache $COMPILER" HOSTCXX="ccache $COMPILER")
           "${build[@]}" build/Linux/TestPlan

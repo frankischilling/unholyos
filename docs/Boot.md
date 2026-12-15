@@ -117,7 +117,8 @@ The GCC and Clang workflows each start ten shards in parallel. Each shard
 builds the tools and images its tests need. On a cache miss, APT downloads
 the packages missing from the runner image. Each job unpacks them under
 `$RUNNER_TEMP/qemu-tools`. The cache key includes the runner image version
-because a different image can require different libraries. Ubuntu's QEMU
+and a hash of the package inventory. Runners with the same image version
+can have different QEMU libraries installed. Ubuntu's QEMU
 looks for firmware under absolute system paths, so `Linux/RunQemu.cpp`
 passes the unpacked QEMU, SeaBIOS and iPXE directories with `-L` before
 forwarding the test arguments. Local Make targets still use `$(QEMU)`
