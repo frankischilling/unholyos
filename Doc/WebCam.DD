@@ -1,7 +1,7 @@
 $WW,1$$FG,5$$TX+CX,"iSight video"$$FG$
 
 At the Home prompt, type $FG,2$#include "WebCam.HC"$FG$
-The $LK,"preview launcher",A="FI:::/Home/WebCam.HC"$ opens a separate terminal. Click its title bar and press a key to stop the camera. The original terminal remains available. A smaller window scales the image down. Use normal screen zoom for the preview.
+The $LK,"preview launcher",A="FI:::/Home/WebCam.HC"$ opens a separate terminal. Click its title bar and press a key to stop the camera. The original terminal remains available. Drag a corner to change both the width and height. The picture grows or shrinks to fit the window and stays centered at 4:3. WebCamRead always returns 320x240 pixels. Use normal screen zoom for the preview.
 
 $FG,5$Read a frame$FG$
 $FG,2$Bool WebCamStart(Bool preview=FALSE);$FG$

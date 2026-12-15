@@ -314,22 +314,14 @@ static CGrVideo preview;
 // controls and the pointer can replace the marker before the EFI copy.
 static void GrCameraWin(CTask *task,const uint8_t *bgr)
 {
-  if (task->pix_width<8 || task->pix_height<8 || gr.scrn_zoom!=1)
-    return;
-  unsigned w=task->pix_width<320?task->pix_width:320;
-  unsigned h=task->pix_height<240?task->pix_height:240;
-  if (w*3>h*4)
-    w=h*4/3;
-  else
-    h=w*3/4;
-  int64_t x=task->pix_left+(task->pix_width-w)/2;
-  int64_t y=task->pix_top+(task->pix_height-h)/2;
-  if (x<0 || y<0 || x>GR_WIDTH-w || y>GR_HEIGHT-h)
+  if (gr.scrn_zoom!=1)
     return;
   auto *p=gr.dc2->body;
-  preview={bgr,p,unsigned(x),unsigned(y),w,h,bool(sys_efi.rgb)};
-  for (unsigned j=y;j<y+h;j++)
-    for (unsigned i=x;i<x+w;i++)
+  preview=CGrVideo::Fit(bgr,p,task->pix_left,task->pix_top,
+                        task->pix_width,task->pix_height,sys_efi.rgb);
+  int x=preview.left,y=preview.top;
+  for (int j=y<0?0:y;j<y+preview.h && j<GR_HEIGHT;j++)
+    for (int i=x<0?0:x;i<x+preview.w && i<GR_WIDTH;i++)
       if (task->win_z_num>=gr.win_z_buf[j/8*TEXT_COLS+i/8])
         p[j*GR_WIDTH+i]=0x70;
 }

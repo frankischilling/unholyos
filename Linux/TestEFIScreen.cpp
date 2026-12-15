@@ -82,10 +82,14 @@ static void CheckVideo()
   std::vector<uint32_t> ram(n);
   uint32_t colors[16]{0x123456};
   CGrEFIScreen screen{};
+  screen.Update(ram.data(),640,640,480,colors,src.data(),cache.data(),true,false,0);
   auto draw=[&](CGrVideo v) {
     screen.Update(ram.data(),640,640,480,colors,src.data(),cache.data(),false,false,0,v);
   };
-  CGrVideo v{frame.data(),overlay.data(),11,8,320,240,false};
+  auto fit=[&](int x,int y,int w,int h) {
+    return CGrVideo::Fit(frame.data(),overlay.data(),x,y,w,h,false);
+  };
+  auto v=fit(11,8,320,240);
   frame[2]=255;
   overlay[8*640+12]=0;
   draw(v);
@@ -97,6 +101,35 @@ static void CheckVideo()
   draw(v);
   if (ram[8*640+11]!=colors[0] || ram[8*640+320]!=255)
     std::abort();
+  for (unsigned i=0;i<320*240;i++) {
+    frame[3*i]=i%320;
+    frame[3*i+1]=i/320;
+    frame[3*i+2]=255;
+  }
+  auto check=[&](CGrVideo view,int left,int top,int w,int h) {
+    draw(view);
+    for (int y=0;y<480;y++)
+      for (int x=0;x<640;x++) {
+        unsigned i=y*640+x;
+        auto expected=colors[0];
+        if (x>=left && x<left+w && y>=top && y<top+h && overlay[i]==0x70)
+          expected=0xFF0000 | ((y-top)*240/h<<8) | ((x-left)*320/w&255);
+        if (ram[i]!=expected) {
+          std::fprintf(stderr,"Preview %dx%d at (%d,%d), pixel (%d,%d): %x != %x\n",
+                       w,h,left,top,x,y,ram[i],expected);
+          std::abort();
+        }
+      }
+  };
+  for (int scale=3;scale<=160;scale++)
+    check(fit(0,0,4*scale,3*scale),0,0,4*scale,3*scale);
+  check(fit(8,16,624,456),16,16,608,456);
+  check(fit(24,0,400,480),24,90,400,300);
+  check(fit(-32,-16,512,384),-32,-16,512,384);
+  check(fit(256,224,512,384),256,224,512,384);
+  check(fit(40,24,160,120),40,24,160,120);
+  check(fit(640,0,320,240),0,0,0,0);
+  check(fit(0,0,0,0),0,0,0,0);
   draw({});
   if (ram[8*640+320]!=colors[0])
     std::abort();
