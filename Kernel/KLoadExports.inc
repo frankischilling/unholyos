@@ -948,6 +948,7 @@
       KERNEL_EXPORT("ode_alloced_factor_ptr", reinterpret_cast<uintptr_t>(&ode_alloced_factor_ptr))
       KERNEL_EXPORT("Freq2Ona", reinterpret_cast<uintptr_t>(Freq2OnaHC))
       KERNEL_EXPORT("Snd", reinterpret_cast<uintptr_t>(SndHC))
+      KERNEL_EXPORT("HDMicRead", reinterpret_cast<uintptr_t>(HDMicReadHC))
       KERNEL_EXPORT("ScrnCast", reinterpret_cast<uintptr_t>(ScrnCastHC))
       KERNEL_EXPORT("GR2MV", reinterpret_cast<uintptr_t>(GR2MVHC))
       KERNEL_EXPORT("SndShift", reinterpret_cast<uintptr_t>(SndShiftHC))

@@ -1,0 +1,213 @@
+#include "../KernelB.UHPP"
+#include "HDA.UHPP"
+#include "../BootEFI.UHPP"
+
+// Intel High Definition Audio 1.0a sections 3 and 7. All queues and
+// stream buffers live in the identity-mapped kernel BSS below 4 GiB.
+namespace {
+constexpr unsigned format=0x11; // 48 kHz, 16-bit stereo.
+uintptr_t regs;
+unsigned output,codec;
+bool ready,realtek,recording,fault;
+alignas(128) volatile uint32_t commands[256];
+alignas(128) volatile uint64_t responses[256];
+alignas(128) CHDEntry play[2];
+alignas(128) CHDEntry capture[2];
+alignas(128) uint32_t wave[4096],mic[8192];
+
+template<class T=uint32_t>
+volatile T &Reg(unsigned offset)
+{
+  return *reinterpret_cast<volatile T *>(regs+offset);
+}
+
+bool Wait(unsigned offset,unsigned mask,unsigned value)
+{
+  auto start=GetTSC();
+  do {
+    if ((Reg<uint8_t>(offset)&mask)==value)
+      return true;
+    asm volatile("pause");
+  } while (GetTSC()-start<uint64_t(cnts.time_stamp_freq)/50);
+  return false;
+}
+
+void Address(unsigned offset,const volatile void *ptr)
+{
+  Reg(offset)=uintptr_t(ptr);
+  Reg(offset+4)=0;
+}
+
+uint32_t Verb(unsigned node,unsigned verb,unsigned data=0)
+{
+  if (fault)
+    return UINT32_MAX;
+  uint8_t slot=Reg<uint16_t>(0x48)+1,reply=Reg<uint16_t>(0x58);
+  commands[slot]=(codec<<28)|(node<<20)|(verb<<8)|data;
+  __atomic_thread_fence(__ATOMIC_RELEASE);
+  Reg<uint16_t>(0x48)=slot;
+  if (!Wait(0x58,255,uint8_t(reply+1))) {
+    fault=true;
+    return UINT32_MAX;
+  }
+  __atomic_thread_fence(__ATOMIC_ACQUIRE);
+  uint32_t result=responses[uint8_t(reply+1)];
+  Reg<uint8_t>(0x5D)=1;
+  return result;
+}
+
+bool Stream(unsigned off,unsigned tag,CHDEntry *list,uint32_t *buf,unsigned bytes)
+{
+  Reg<uint8_t>(off)=0;
+  if (!Wait(off,2,0))
+    return false;
+  Reg<uint8_t>(off)=1;
+  if (!Wait(off,1,1))
+    return false;
+  Reg<uint8_t>(off)=0;
+  if (!Wait(off,1,0))
+    return false;
+  list[0]={uintptr_t(buf),bytes,0};
+  list[1]={uintptr_t(buf)+(tag==2?bytes:0),bytes,0};
+  Reg<uint8_t>(off+3)=0x1C;
+  Reg<uint8_t>(off+2)=tag<<4;
+  Reg(off+8)=bytes*2;
+  Reg<uint16_t>(off+12)=1;
+  Reg<uint16_t>(off+18)=format;
+  Address(off+24,list);
+  __atomic_thread_fence(__ATOMIC_RELEASE);
+  Reg<uint8_t>(off)=2;
+  return Wait(off,2,2);
+}
+
+void Route()
+{
+  bool phones=Verb(0x15,0xF09)>>31;
+  Verb(0x14,0x300,phones?0xB080:0xB000);
+  Verb(0x16,0x300,phones?0xB080:0xB000);
+  Verb(0x15,0x300,phones?0xB000:0xB080);
+}
+}
+
+void HDInit()
+{
+  auto id=PCIReadU32(0,27,0,0);
+  if ((id!=0x284B8086 && id!=0x293E8086 && id!=0x26688086) ||
+      cnts.time_stamp_freq<=0)
+    return;
+  auto bar=PCIReadU32(0,27,0,16);
+  if ((bar&1) || bar<0x10000 || bar>0xFFFFC00F ||
+      ((bar&4) && PCIReadU32(0,27,0,20)))
+    return;
+  PCIWriteU16(0,27,0,4,PCIReadU16(0,27,0,4)|6);
+  regs=dev.uncached_alias+(bar&~15U);
+  Reg(0x20)=0;
+  Reg(8)=0;
+  if (!Wait(8,1,0))
+    return;
+  BusyCpp(150);
+  Reg(8)=1;
+  if (!Wait(8,1,1))
+    return;
+  BusyCpp(1000);
+  unsigned caps=Reg<uint16_t>(0),mask=Reg<uint16_t>(14)&0x7FFF;
+  if (!mask || !(caps>>12) || !(Reg<uint8_t>(0x4E)&Reg<uint8_t>(0x5E)&64))
+    return;
+  output=0x80+((caps>>8)&15)*32;
+  codec=__builtin_ctz(mask);
+  Reg<uint8_t>(0x4E)=2;
+  Reg<uint8_t>(0x5E)=2;
+  Address(0x40,commands);
+  Address(0x50,responses);
+  Reg<uint16_t>(0x48)=0;
+  Reg<uint16_t>(0x4A)=0x8000;
+  Reg<uint16_t>(0x4A)=0;
+  Reg<uint16_t>(0x58)=0x8000;
+  Reg<uint16_t>(0x5A)=1;
+  Reg<uint8_t>(0x5C)=3;
+  Reg<uint8_t>(0x4C)=2;
+  auto vendor=Verb(0,0xF00);
+  realtek=vendor==0x10EC0885 && Verb(1,0xF20)==0x106B3C00;
+  if (!realtek && vendor!=0x1AF40022 && vendor!=0x1AF40012)
+    return;
+  Verb(1,0x705);
+  BusyCpp(1000);
+  Verb(2,0x706,0x10);
+  Verb(2,0x200,format);
+  if (realtek) {
+    // iMac8,1 routes DAC 2 through mixer 0x0C. GPIO 0 enables the amp.
+    Verb(1,0x716,1);
+    Verb(1,0x717,1);
+    Verb(1,0x715,1);
+    Verb(0x0C,0x300,0x7000);
+    Verb(0x0C,0x300,0x7180);
+    Verb(0x0C,0x300,0xB02C);
+    for (unsigned pin=0x14;pin<=0x16;pin++) {
+      Verb(pin,0x701,0);
+      Verb(pin,0x707,pin==0x15?0xC4:0x40);
+    }
+    Route();
+  } else {
+    Verb(2,0x300,0xB04A);
+    Verb(3,0x707,0x40);
+  }
+  if (!fault) {
+    ready=true;
+    BootSerialReport(realtek?"HDA iMac audio ready\r\n":"HDA virtual audio ready\r\n");
+  }
+}
+
+void HDTone(unsigned period)
+{
+  if (!ready)
+    return;
+  Reg<uint8_t>(output)=0;
+  if (!period || !Wait(output,2,0))
+    return;
+  if (realtek && !__atomic_test_and_set(&recording,__ATOMIC_ACQUIRE)) {
+    Route();
+    __atomic_clear(&recording,__ATOMIC_RELEASE);
+  }
+  unsigned frames=HDSquare(wave,period,SYS_TIMER_FREQ);
+  if (!fault && frames) {
+    // Two descriptors, each starting at a 128-byte boundary.
+    Stream(output,1,play,wave,frames*4);
+  }
+}
+
+// Caller supplies space for two signed 16-bit samples per frame.
+// Start input only for an explicit read. Never DMA into a caller buffer.
+extern "C" int64_t HDMicReadCpp(uint16_t *samples,int64_t frames)
+{
+  if (!sys_efi.dvd || !samples || frames<=0 || frames>4096 ||
+      !ready || fault || output==0x80 ||
+      __atomic_test_and_set(&recording,__ATOMIC_ACQUIRE))
+    return 0;
+  unsigned adc=realtek?7:4;
+  if (realtek) {
+    Verb(0x18,0x707,0x24);
+    Verb(0x18,0x300,0x7001);
+    Verb(0x24,0x300,0x7000);
+    Verb(7,0x300,0x7018);
+  }
+  Verb(adc,0x706,0x20);
+  Verb(adc,0x200,format);
+  int64_t done=0;
+  if (!fault && Stream(0x80,2,capture,mic,16384)) {
+    auto start=GetTSC();
+    while (Reg(0x84)<frames*4 && GetTSC()-start<uint64_t(cnts.time_stamp_freq)/6)
+      asm volatile("pause");
+    Reg<uint8_t>(0x80)=0;
+    if (Wait(0x80,2,0) && Reg(0x84)>=frames*4) {
+      __atomic_thread_fence(__ATOMIC_ACQUIRE);
+      MemCpy(samples,mic,frames*4);
+      done=frames;
+    }
+  }
+  Reg<uint8_t>(0x80)=0;
+  Verb(adc,0x706,0);
+  if (realtek)
+    Verb(0x18,0x707,0);
+  __atomic_clear(&recording,__ATOMIC_RELEASE);
+  return done;
+}

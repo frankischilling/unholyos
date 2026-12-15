@@ -1690,6 +1690,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"Ona2Freq", F64, FF_RET1, {{"ona", I64}}},
       {"Freq2Ona", I8, FF_RET1, {{"freq", F64}}},
       {"Snd", U0, FF_RET1, {{"ona", I8, true}}},
+      {"HDMicRead", I64, FF_RET1, {{"samples", U16Ptr}, {"frames", I64}}},
       {"ScrnCast",
        Bool,
        FF_RET1,

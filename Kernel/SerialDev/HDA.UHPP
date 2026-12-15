@@ -1,0 +1,36 @@
+#pragma once
+#include <stdint.h>
+
+void HDInit();
+void HDTone(unsigned period);
+extern "C" int64_t HDMicReadCpp(uint16_t *samples,int64_t frames);
+
+struct CHDEntry
+{
+  uint64_t addr;
+  uint32_t bytes,flags;
+};
+static_assert(sizeof(CHDEntry)==16 && __builtin_offsetof(CHDEntry,bytes)==8);
+
+// Choose a whole number of cycles so the cyclic DMA buffer has no seam.
+// The timer divisor is the same one Snd writes to PIT channel two.
+inline unsigned HDSquare(uint32_t *p,unsigned period,unsigned rate)
+{
+  if (!rate || !period || rate>=24000ULL*period || period>65535)
+    return 0;
+  uint64_t divisor=48000ULL*period;
+  unsigned cycles=uint64_t(rate)*4096/divisor;
+  if (!cycles)
+    cycles=1;
+  unsigned frames=(cycles*divisor+rate/2)/rate;
+  if (frames>4096)
+    return 0;
+  unsigned phase=0;
+  for (unsigned i=0;i<frames;i++) {
+    p[i]=phase*2<frames?0x18001800:0xE800E800;
+    phase+=cycles;
+    if (phase>=frames)
+      phase-=frames;
+  }
+  return frames;
+}
