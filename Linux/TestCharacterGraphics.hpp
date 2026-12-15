@@ -718,23 +718,30 @@ struct CCharacterGraphicsTest
 
   void move_pointer(int64_t x, int64_t y, const std::array<uint64_t, 3> &mouse,
                     int64_t tolerance = 1) {
+    auto coords = ReadPhysical<2>(vm, mouse[0]);
     for (unsigned i = 0; i < 90; i++) {
-      const auto coords = ReadPhysical<2>(vm, mouse[0]);
       auto dx = x - int64_t(coords[0]), dy = y - int64_t(coords[1]);
       if (std::abs(dx) <= tolerance && std::abs(dy) <= tolerance) {
         std::this_thread::sleep_for(100ms);
-        const auto settled = ReadPhysical<2>(vm, mouse[0]);
-        if (std::abs(x - int64_t(settled[0])) <= tolerance &&
-            std::abs(y - int64_t(settled[1])) <= tolerance)
+        coords = ReadPhysical<2>(vm, mouse[0]);
+        if (std::abs(x - int64_t(coords[0])) <= tolerance &&
+            std::abs(y - int64_t(coords[1])) <= tolerance)
           return;
         continue;
       }
       MouseMove(vm, std::clamp(dx, int64_t(-40), int64_t(40)) * 2,
                 std::clamp(dy, int64_t(-40), int64_t(40)) * 2);
-      // The packet and pointer update can land in successive refreshes.
-      std::this_thread::sleep_for(75ms);
+      // WinMsUpdate publishes ms.pos after consuming a mouse packet.
+      // Allow the full interval for a snapped or delayed movement.
+      const auto previous = coords;
+      const unsigned polls = reference ? 1 : 5;
+      for (unsigned j = 0; j < polls; j++) {
+        std::this_thread::sleep_for(75ms / polls);
+        coords = ReadPhysical<2>(vm, mouse[0]);
+        if (coords != previous)
+          break;
+      }
     }
-    const auto coords = ReadPhysical<2>(vm, mouse[0]);
     throw std::runtime_error("Mouse did not reach " + std::to_string(x) + "," +
                              std::to_string(y) + " from " + std::to_string(int64_t(coords[0])) +
                              "," + std::to_string(int64_t(coords[1])));
@@ -771,7 +778,21 @@ struct CCharacterGraphicsTest
       }
       throw std::runtime_error(error.str());
     }
-    std::this_thread::sleep_for(down ? 180ms : 400ms);
+    if (down || reference) {
+      std::this_thread::sleep_for(down ? 180ms : 400ms);
+      return;
+    }
+    // WinQueButton can defer the release until the double-click window
+    // closes. Leave time for the receiving task to handle its message.
+    static_assert(offsetof(CMsStateGlbls, left_dbl_time) == 144 &&
+                  offsetof(CMsStateGlbls, right_dbl_time) == 152);
+    const auto state = mouse[0] - offsetof(CMsStateGlbls, pos);
+    const auto deadline = state + (right ? offsetof(CMsStateGlbls, right_dbl_time)
+                                        : offsetof(CMsStateGlbls, left_dbl_time));
+    std::this_thread::sleep_for(100ms);
+    for (unsigned j = 0; j < 8 && ReadPhysical<1>(vm, deadline)[0]; j++)
+      std::this_thread::sleep_for(25ms);
+    std::this_thread::sleep_for(100ms);
   }
 
   void click_pixel(int64_t x, int64_t y, const std::array<uint64_t, 3> &mouse,
