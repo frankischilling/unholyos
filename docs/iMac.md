@@ -33,8 +33,12 @@ disk. Changes on B disappear when the machine restarts.
   `Kernel/KStart16.asm` enters `CORE0_32BIT_INIT` through a compatibility
   stub. The EFI extension follows the existing CKernel and RAM boot data.
 * `Kernel/Mem/BlkPool.HC` assumes a contiguous code pool above 16 MiB.
-  The EFI loader stops at the first unavailable range or 1 GiB and needs
-  at least 192 MiB of low address space. It checks the initial heap,
+  The EFI loader passes usable RAM as up to 47 sorted E820 entries.
+  It merges adjacent boot services and conventional memory after firmware
+  exit, excluding runtime pages and loader allocations. The first range
+  above 16 MiB must reach 192 MiB. The code pool ends at or before the
+  first hole. The data pool can use separate ranges above it, including
+  RAM remapped above 4 GiB. The loader checks the initial heap,
   kernel and stack separately. The iMac reserves 0x8F000 through 0x8FFFF
   for ACPI NVS. The kernel must end before that page. EFI checks the page at 0x97000 for the
   startup vector used by `Kernel/MultiProc.HC` in `Core0StartMP`. If the
@@ -42,8 +46,13 @@ disk. Changes on B disappear when the machine restarts.
   disables startup of additional processors.
 * `Kernel/PCIBIOS.HC` calls BIOS32. EFI uses PCI configuration mechanism 1.
   `Kernel/BlkDev/DskAddDev.HC` normally probes IDE. EFI skips automatic
-  disk discovery and uses port zero for its virtual ATAPI DVD. Reads
-  still go through `ISOInit` and the RedSea filesystem.
+  disk discovery on live USB and uses port zero for its virtual ATAPI DVD.
+  The hard-drive build probes bus-zero IDE optical units unless
+  `DontProbe` is set. `MountIDEAuto;` also runs this probe on demand.
+  Native channels use their PCI command and control BARs. Compatibility
+  channels use the primary and secondary IDE ports. An empty drive can
+  register before a disc is inserted. Check `Dir("T:/*");` on an internal
+  boot with a data DVD. A live boot already uses T, so check U there.
 * `Kernel/Display.HC` and `Adam/Gr/GrScrn.HC` write VGA memory. EFI uses
   the current 32-bit Apple Screen Info or GOP framebuffer. The desktop
   stays 640 by 480 internally. `GrUpdateVGAGraphics` converts groups of eight
@@ -129,12 +138,12 @@ Boot the EFI file and enter `MountIDEAuto;` in the HolyC terminal to
 probe the first active SATA disk on the first AHCI controller. The EFI
 path through Terry A. Davis's `Kernel/BlkDev/DskATAId.HC` entry point
 uses `Kernel/BlkDev/DskAHCI.UCPP`. BIOS retains the IDE probe.
-An EFI boot alone does not probe the disk.
+The live EFI boot leaves the SATA disk alone until this call.
 
 The driver reports the sector count after IDENTIFY and a read of sector
 zero. On the iMac's current disk, look for `AHCI disk 312581808 sectors`
-and `GPT disk left unmounted`. A return value of zero means no new
-mount. This is the expected result for a protective MBR.
+and `GPT disk left unmounted`. The return value counts newly registered
+drives, including IDE optical drives.
 
 One primary MBR partition containing RedSea or FAT32 can mount at the
 first free hard-drive letter. Writes are limited to that partition, even
@@ -162,6 +171,23 @@ contiguous disk image. The parent filesystem stays unmounted in the guest.
 The driver translates sector numbers into the image and allows writes
 only inside its single partition. The existing FAT32 mount opens D.
 The boot drive keeps files on disk. B remains temporary.
+
+For a disk larger than the EFI partition, the hard-drive loader also
+recognizes a dedicated GPT partition with type GUID
+`588ce627-f03a-4049-bcc5-d1ace01894b0`. Its contents have the same
+inner MBR and FAT32 layout as the image, with the volume at sector 2048
+relative to the partition. This type takes priority over the EFI file.
+Use it only for a prepared UnholyOS disk. The driver rejects overlaps,
+duplicate containers, bad CRCs and read-only containers. It leaves
+other GPT partitions outside the guest.
+
+Run `make test-efi-memory test-ahci` for fragmented maps, descriptor
+limits, remapped RAM, GPT selection and partition bounds. In VMware
+Workstation 17.6.4 with EFI, two processors, 4096 MiB, SATA 0:0 and an
+IDE data DVD at 1:0, the kernel reported 0xffdbb000 bytes of usable RAM,
+registered the ATAPI device and loaded Adam above 4 GiB. This checks
+drive detection. Reading a disc on the physical Optiarc still needs
+a hardware test.
 
 The physical iMac8,1 booted the image from its internal SATA drive with
 the USB stick removed. The operator reached D:/Home and compiled snippets.

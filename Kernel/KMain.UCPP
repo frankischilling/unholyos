@@ -156,6 +156,13 @@ extern "C" void KMainCpp()
     BootInitError("memory pools\r\n");
     return;
   }
+  if (sys_efi.dvd) {
+    BootSerialReport("EFI usable RAM ");
+    SerialPutHex(BIOSTotalMem());
+    SerialPutS(" data pool ");
+    SerialPutHex(SYS_DATA_BP?SYS_DATA_BP->alloced_u8s:0);
+    SerialPutS("\r\n");
+  }
   if (!SysGlblsInit()) {
     BootInitError("kernel globals\r\n");
     return;

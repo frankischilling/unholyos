@@ -69,7 +69,10 @@ sys_efi:		TIMES 4 DQ 0
 
 BITS 32
 ; BootEFI enters flat compatibility mode with the DVD extent in ESI:EBX
-; and the two RAM limits in EBP and EDI. Use the normal 32-bit entry.
+; EBP holds the low heap length and EDI the number of E820 records.
+%if MEM_E820-$$ != 68 || MEM_PHYSICAL_SPACE-$$ != 1028
+	%error EFI memory handoff differs from CKernel
+%endif
 CORE0_EFI_INIT:
 %if CORE0_EFI_INIT-$$ != SYS_RAM_BOOT_OFFSET+64
 	%error EFI handoff layout differs from BootEFI
@@ -93,20 +96,9 @@ CORE0_EFI_INIT:
 	MOV	DWORD [SYS_RUN_LEVEL],(1<<RLf_16BIT)|(1<<RLf_VGA)
 	MOV	DWORD [MEM_BOOT_BASE],SYS_KERNEL_BASE
 	MOV	DWORD [SYS_BOOT_PATCH_TABLE_BASE],BOOT_RAM_BASE+__patch_table_offset
-	SUB	EBP,SYS_FIXED_AREA
-	MOV	[MEM_E820+8],EBP
 	SHR	EBP,10
 	MOV	[MEM_E801],BP
-	; UncachedAliasAlloc starts at MEM_PHYSICAL_SPACE. Keep the entire
-	; 32-bit PCI aperture and the loader's DVD below that alias.
-	MOV	DWORD [MEM_PHYSICAL_SPACE+4],1
-	MOV	DWORD [MEM_E820],SYS_FIXED_AREA
-	MOV	DWORD [MEM_E820+16],1
-	MOV	DWORD [MEM_E820+20],SYS_16MEG_AREA_LIMIT
-	SUB	EDI,SYS_16MEG_AREA_LIMIT
-	MOV	[MEM_E820+28],EDI
-	MOV	DWORD [MEM_E820+36],1
-	MOV	DWORD [SYS_E820_COUNT],2
+	MOV	[SYS_E820_COUNT],EDI
 	JMP	CORE0_32BIT_INIT
 
 BITS 16

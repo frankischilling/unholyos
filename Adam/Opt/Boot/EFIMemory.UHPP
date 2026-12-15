@@ -1,0 +1,78 @@
+#pragma once
+#include <stdint.h>
+
+struct CDesc
+{
+  uint32_t type,pad;
+  uint64_t start,virt,pages,attr;
+};
+
+struct [[gnu::packed]] CEFIRange
+{
+  uint64_t base,len;
+  uint32_t type;
+};
+
+// CKernel holds 48 E820 records including the terminator. The fixed low
+// heap stays separate, even when a descriptor crosses the 16 MiB boundary.
+struct CEFIMemory
+{
+  CEFIRange ranges[48];
+  uint64_t physical;
+  uint32_t count;
+
+  bool Build(const uint8_t *map,uint64_t bytes,uint64_t stride,uint64_t low)
+  {
+    if (stride<sizeof(CDesc) || stride%8 || bytes%stride ||
+        low<0x400000 || low>0x1000000)
+      return false;
+    count=1;
+    physical=1ULL<<32;
+    ranges[0]={0x100000,low-0x100000,1};
+    for (uint64_t i=0;i<bytes;i+=stride) {
+      auto &d=*reinterpret_cast<const CDesc *>(map+i);
+      if ((d.type!=3 && d.type!=4 && d.type!=7) || d.attr>>63 || !d.pages)
+        continue;
+      if ((d.start&4095) || d.pages>(UINT64_MAX-d.start)/4096)
+        return false;
+      uint64_t hi=d.start+d.pages*4096;
+      if (hi<=0x1000000)
+        continue;
+      uint64_t lo=d.start<0x1000000?0x1000000:d.start;
+      // Avoid page table exhaustion on corrupt descriptors.
+      if (hi>(1ULL<<39))
+        return false;
+      if (hi>physical)
+        physical=(hi+0x3FFFFFFF)&~0x3FFFFFFFULL;
+      unsigned n=1;
+      while (n<count && ranges[n].base<lo)
+        n++;
+      auto &prev=ranges[n-1];
+      uint64_t end=prev.base+prev.len;
+      if (end>lo || (n<count && hi>ranges[n].base))
+        return false;
+      if (n>1 && end==lo) {
+        prev.len+=hi-lo;
+        if (n<count && hi==ranges[n].base) {
+          prev.len+=ranges[n].len;
+          --count;
+          for (;n<count;n++)
+            ranges[n]=ranges[n+1];
+        }
+      } else if (n<count && hi==ranges[n].base) {
+        ranges[n].base=lo;
+        ranges[n].len+=hi-lo;
+      } else {
+        if (count==47)
+          return false;
+        for (unsigned j=count++;j>n;j--)
+          ranges[j]=ranges[j-1];
+        ranges[n]={lo,hi-lo,1};
+      }
+    }
+    ranges[count]={};
+    return count>1 && ranges[1].base==0x1000000 && ranges[1].len>=0xB000000;
+  }
+};
+static_assert(sizeof(CEFIRange)==20 && __builtin_offsetof(CEFIMemory,physical)==960 &&
+              __builtin_offsetof(CEFIMemory,count)==968);

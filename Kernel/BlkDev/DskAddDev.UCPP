@@ -764,6 +764,8 @@ extern "C" uint64_t GetBaseUnitCpp(CBlkDev *bd)
          (kcfg_dont_probe || !BootDVDProbeAll(*bd)) && GetBaseUnitPrompt(*bd);
 }
 
+int64_t MountEFIDVD();
+
 static CDrv *BootHDMount()
 {
   auto let=blkdev.boot_drv_let;
@@ -771,6 +773,8 @@ static CDrv *BootHDMount()
     TimeCal();
     if (sys_efi.bytes || !MountAHCI())
       return nullptr;
+    if (!kcfg_dont_probe)
+      MountEFIDVD();
     auto *drive=MountedDrive(let);
     return drive && drive->bd && AHCIMatches(*drive->bd) && BlkDevInitCpp(drive->bd)
                ? drive : nullptr;
