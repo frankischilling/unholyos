@@ -1,6 +1,14 @@
 #pragma once
 #include <stdint.h>
 
+struct CHDStatus
+{
+  uint32_t vendor,subsystem;
+  uint16_t position;
+  uint8_t stage,status,phones;
+};
+extern CHDStatus hd_status;
+
 void HDInit();
 void HDTone(unsigned period);
 extern "C" int64_t HDMicReadCpp(uint16_t *samples,int64_t frames);

@@ -791,6 +791,10 @@ HOLYC_CPP CtrlAltVHC,CtrlAltVCpp,1
 ; BIOS-only probe kernels have no EFI callback to register.
 SECTION .text.CtrlAltWHC progbits alloc exec nowrite align=1
 HOLYC_CPP CtrlAltWHC,CtrlAltWCpp,1
+GLOBAL CtrlAltYHC
+EXTERN CtrlAltYCpp
+SECTION .text.CtrlAltYHC progbits alloc exec nowrite align=1
+HOLYC_CPP CtrlAltYHC,CtrlAltYCpp,1
 SECTION .text
 HOLYC_CPP CtrlAltXHC,CtrlAltXCpp,1
 HOLYC_CPP CtrlAltZHC,CtrlAltZCpp,1

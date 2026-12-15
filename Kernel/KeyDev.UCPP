@@ -1,8 +1,8 @@
 #include "KernelB.UHPP"
 #include "BootEFI.UHPP"
 
-uint8_t efi_stretch;
-extern "C" void CtrlAltWHC();
+uint8_t efi_stretch,efi_dim;
+extern "C" void CtrlAltWHC(),CtrlAltYHC();
 
 extern "C" {
 CKeyDevGlbls keydev;
@@ -128,6 +128,9 @@ bool KeyDevInit()
                     "Cmd /Stretch EFI display",nullptr,false);
   CtrlAltCBSetCpp('X', reinterpret_cast<uintptr_t>(CtrlAltXHC),
                   "Cmd /Kill Focused Task", nullptr, true);
+  if (sys_efi.frame)
+    CtrlAltCBSetCpp('Y',reinterpret_cast<uintptr_t>(CtrlAltYHC),
+                    "Cmd /Cycle EFI brightness",nullptr,false);
   return KeyDevAddCpp(reinterpret_cast<uintptr_t>(KDInputFilterPutKeyHC),
                      reinterpret_cast<uintptr_t>(KDInputFilterPutSHC), 0x40000000, false) &&
          KeyDevAddCpp(reinterpret_cast<uintptr_t>(KDRawPutKeyHC),
@@ -326,6 +329,14 @@ extern "C" void CtrlAltWCpp(int64_t sc)
 extern "C" void CtrlAltXCpp(int64_t)
 {
   __atomic_fetch_or(&sys_ctrl_alt_flags, 1U << CTRL_ALT_X, __ATOMIC_RELAXED);
+}
+
+extern "C" void CtrlAltYCpp(int64_t sc)
+{
+  if (!sys_efi.frame || (sc && uint8_t(kbd.scan_code)==uint8_t(sc) &&
+                         !(kbd.scan_code&SCF_KEY_UP)))
+    return;
+  __atomic_fetch_add(&efi_dim,1,__ATOMIC_RELAXED);
 }
 
 void KbdCtrlAltKey(int64_t sc, bool in_irq)
