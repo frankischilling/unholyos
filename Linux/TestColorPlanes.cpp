@@ -13,6 +13,7 @@ void DCBlotColor4(uint8_t *,const uint8_t *,uint8_t *,uint64_t);
 void GrUpdateLine64(volatile uint8_t **,const uint8_t **,size_t,uint8_t **);
 void GrUpdateLine64FlushCache(volatile uint8_t **,const uint8_t **,size_t,uint8_t **);
 void GrUpdateVGAWords(volatile uint64_t *,const uint8_t *,const uint16_t *,unsigned);
+void GrUpdateVGAFlushPlane(volatile uint8_t *,const uint8_t *,uint8_t *,size_t);
 void GrUpdateTextModeCells(volatile uint16_t *,const uint32_t *,uint16_t *,int64_t,bool,bool);
 // Other entry points in GrAsm.asm reference these globals.
 uint64_t gr,text;
@@ -217,37 +218,81 @@ static int VerifyVGAWords()
       for (unsigned i=0;i<table.size();i++)
         table[i]=mode==1 ? i : random();
     for (size_t offset=0;offset<8;offset++) {
-      for (size_t i=0;i<words;i++) {
-        order[i]=i;
+      for (size_t i=0;i<words;i++)
         for (unsigned lane=0;lane<8;lane++)
           pixels[offset+8*i+lane]=i+lane*37;
-      }
-      for (unsigned count:{1,2,5,63,159,319,320}) {
-        std::shuffle(order.begin(),order.end(),random);
-        for (auto &word:output)
-          word=(uint64_t(random())<<32)|random();
-        auto expected=output;
-        unsigned head=0;
-        for (unsigned j=0;j<count;j++) {
-          const auto index=order[j];
-          links[index]=head;
-          head=index+1;
-          uint64_t word=0;
-          for (unsigned lane=0;lane<8;lane++)
-            word|=uint64_t(table[pixels[offset+8*index+lane]])<<(lane*8);
-          expected[head]=word;
+      for (unsigned layout=0;layout<3;layout++) {
+        for (unsigned i=0;i<words;i++)
+          order[i]=i;
+        if (layout==1)
+          std::shuffle(order.begin(),order.end(),random);
+        else if (layout==2)
+          std::stable_partition(order.begin(),order.end(),[](unsigned i){return i%67!=0;});
+        for (unsigned count:{1,2,5,63,64,65,127,128,129,159,319,320}) {
+          for (auto &word:output)
+            word=(uint64_t(random())<<32)|random();
+          auto expected=output;
+          unsigned head=0;
+          for (unsigned j=0;j<count;j++) {
+            const auto index=order[j];
+            links[index]=head;
+            head=index+1;
+            uint64_t word=0;
+            for (unsigned lane=0;lane<8;lane++)
+              word|=uint64_t(table[pixels[offset+8*index+lane]])<<(lane*8);
+            expected[head]=word;
+          }
+          GrUpdateVGAWords(output.data()+1,pixels.data()+offset,links.data(),head);
+          if (output!=expected) {
+            std::cerr<<"VGA word mismatch at table "<<mode<<", offset "<<offset
+                     <<", count "<<count<<", layout "<<layout<<'\n';
+            return 1;
+          }
+          cases++;
         }
-        GrUpdateVGAWords(output.data()+1,pixels.data()+offset,links.data(),head);
-        if (output!=expected) {
-          std::cerr<<"VGA word mismatch at table "<<mode<<", offset "<<offset
-                   <<", count "<<count<<'\n';
-          return 1;
-        }
-        cases++;
       }
     }
   }
   std::cout<<cases<<" VGA word lists matched the byte table\n";
+  return 0;
+}
+
+static int VerifyVGAFlush()
+{
+  static auto table=ReverseTable();
+  rev_bits_table=table.data();
+  std::mt19937 random(83);
+  unsigned cases=0;
+  for (unsigned mode=0;mode<3;mode++) {
+    if (mode)
+      for (unsigned i=0;i<table.size();i++)
+        table[i]=mode==1 ? i : random();
+    for (size_t count:{0,1,63,64,65,127,128,129,319,320,4799,4800})
+      for (size_t offset=0;offset<8;offset++) {
+        const size_t bytes=count*8;
+        std::vector<uint8_t> src(bytes+32),cache(bytes+32),vga(bytes+32);
+        for (auto &b:src) b=random();
+        for (auto &b:cache) b=random();
+        for (auto &b:vga) b=random();
+        const size_t s=8+offset,c=15-offset,d=8+((offset+3)%8);
+        for (size_t i=0;i<bytes;i+=16)
+          std::memcpy(cache.data()+c+i,src.data()+s+i,8);
+        const auto input=src;
+        auto image=cache,expected=vga;
+        for (size_t i=0;i<bytes;i++) {
+          image[c+i]=input[s+i];
+          expected[d+i]=table[input[s+i]];
+        }
+        GrUpdateVGAFlushPlane(vga.data()+d,src.data()+s,cache.data()+c,count);
+        if (input!=src || image!=cache || expected!=vga) {
+          std::cerr<<"VGA flush mismatch at table "<<mode<<", count "<<count
+                   <<", offset "<<offset<<'\n';
+          return 1;
+        }
+        cases++;
+      }
+  }
+  std::cout<<cases<<" forced VGA writes matched the cache and byte table\n";
   return 0;
 }
 
@@ -342,7 +387,8 @@ static void MeasureVGAWords()
 
 int main()
 {
-  if (VerifyPlanes() || VerifyVGALines() || VerifyTextMode() || VerifyVGAWords()) return 1;
+  if (VerifyPlanes() || VerifyVGALines() || VerifyTextMode() ||
+      VerifyVGAWords() || VerifyVGAFlush()) return 1;
   MeasurePlanes();
   MeasureVGALines();
   MeasureVGAWords();

@@ -2683,8 +2683,12 @@ translation macro with both scanline routines. The macro reads the live
 Separate registers hold the input and translated bytes so each index
 can advance independently of the previous table read.
 [Scanline tests](VGAScanlines.md) cover aliases and custom tables. The final
-map mask selects plane 3. A forced flush sends every word of each plane
-through `GrUpdateLine64FlushCache`.
+map mask selects plane 3. On the hardware aperture, the assembly packs
+adjacent changed words into runs of up to 512 bytes for `REP MOVSB`.
+`GrUpdateVGAFlushPlane` copies every word on a forced flush, including
+cache hits. A byte table that can observe writes to the cache or aperture
+uses the original word order through `GrUpdateLine64` and
+`GrUpdateLine64FlushCache`.
 The flush consumes the image-cache flag and selects the plane mask in the
 sequencer, as in `Adam/Gr/GrScrn.HC::GrUpdateVGAGraphics`. The graphics
 controller retains its index, enable set/reset, data rotate, and bit mask.

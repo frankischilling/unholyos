@@ -1,7 +1,7 @@
 %include "Kernel/KernelA.inc"
 
 GLOBAL GrUpdateLine64,GrUpdateLine64FlushCache,DCBlotColor4,IsPixCovered0Cpp
-GLOBAL GrUpdateVGAWords
+GLOBAL GrUpdateVGAWords,GrUpdateVGAFlushPlane
 GLOBAL GrUpdateTextBGRow,GrUpdateTextFGRow,GrUpdateTextModeCells
 GLOBAL GrBlot3Outside
 GLOBAL GrZoomPlane
@@ -131,20 +131,79 @@ GrUpdateLine64:
 GrUpdateLine64FlushCache:
 	GR_UPDATE_LINE64 1
 
-; Write one band list, using the same byte order as GrUpdateLine64.
+%define VGA_RUN_BYTES 512
+
+; The list is one-based and runs backwards. Stage adjacent words in
+; address order so a single REP MOVSB can write them to the VGA aperture.
+; GrUpdateVGAPlanes only uses this entry for disjoint RAM and VGA.
 GrUpdateVGAWords:
 	PUSH	RBX
+	SUB	RSP,VGA_RUN_BYTES
+	MOV	R10,RDI
+	MOV	R11,RSI
 	MOV	RBX,[REL rev_bits_table]
 .next:
+	LEA	RSI,[RSP+VGA_RUN_BYTES]
+.word:
 	DEC	ECX
-	MOV	RAX,[RSI+RCX*8]
+	MOV	RAX,[R11+RCX*8]
 	GR_REVERSE_BYTES
-	MOV	[RDI+RCX*8],R8
-	MOVZX	ECX,WORD [RDX+RCX*2]
+	SUB	RSI,8
+	MOV	[RSI],R8
+	MOVZX	EAX,WORD [RDX+RCX*2]
+	TEST	EAX,EAX
+	JZ	.emit
+	CMP	EAX,ECX
+	JNE	.emit
+	CMP	RSI,RSP
+	JNE	.word
+.emit:
+	LEA	RDI,[R10+RCX*8]
+	LEA	RCX,[RSP+VGA_RUN_BYTES]
+	SUB	RCX,RSI
+	REP MOVSB
+	MOV	ECX,EAX
 	TEST	ECX,ECX
 	JNZ	.next
+	ADD	RSP,VGA_RUN_BYTES
 	POP	RBX
 	RET
+
+; Forced updates visit every word in plane order, including cache hits.
+; Keep the unmodified word in the cache and reverse only the VGA copy.
+GrUpdateVGAFlushPlane:
+	TEST	RCX,RCX
+	JZ	.empty
+	PUSH	RBX
+	SUB	RSP,VGA_RUN_BYTES
+	MOV	RBX,[REL rev_bits_table]
+	MOV	R10,RSI
+	MOV	R11,RCX
+.next:
+	XOR	ECX,ECX
+.word:
+	MOV	RAX,[R10+RCX]
+	MOV	[RDX+RCX],RAX
+	GR_REVERSE_BYTES
+	MOV	[RSP+RCX],R8
+	ADD	ECX,8
+	DEC	R11
+	JZ	.emit
+	CMP	ECX,VGA_RUN_BYTES
+	JNE	.word
+.emit:
+	ADD	R10,RCX
+	ADD	RDX,RCX
+	MOV	RSI,RSP
+	REP MOVSB
+	TEST	R11,R11
+	JNZ	.next
+	ADD	RSP,VGA_RUN_BYTES
+	POP	RBX
+.empty:
+	RET
+
+%undef VGA_RUN_BYTES
 
 ; Swap paired groups of bits across the diagonal of an eight-row matrix.
 %macro GR_TRANSPOSE_BITS 2
