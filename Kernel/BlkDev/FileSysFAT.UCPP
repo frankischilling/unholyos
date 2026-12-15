@@ -357,10 +357,10 @@ static uint64_t FAT32SetLinkBatch(CDrv &dv, const uint32_t *chain,
   auto end = first + 1;
   while (end < count && chain[end] / slots == block)
     end++;
-  if (end == first + 1) {
-    auto link = clear ? 0 : end < count ? chain[end] : 0x0FFFFFFF;
-    return FAT32SetLink(dv, chain[first], link) ? end : first;
-  }
+  // Even one link can reuse the sectors below. A four-byte write would
+  // make the block driver fetch each FAT sector again before updating it.
+  if (dv.fat_blk_dirty&1)
+    return first;
 
   uint64_t p1 = (uint64_t(dv.fat1) + block) * BLK_SIZE,
            p2 = (uint64_t(dv.fat2) + block) * BLK_SIZE;
@@ -1348,8 +1348,18 @@ static uint64_t FAT32Write(CDrv &dv,const char *path,const uint8_t *data,
     uint32_t c=count?FAT32AllocClus(dv,0,count,attr&RS_ATTR_CONTIGUOUS):0x0FFFFFFF;
     if (!c) return 0;
     entry.clus=c;entry.size=size;entry.attr=attr;entry.datetime=date;
-    bool okay=FAT32WriteChain(dv,c,0,data,size) &&
-              FAT32WriteChain(dv,c,size,nullptr,count*clus_size-size);
+    // Write a short file and its zero padding in one aligned transfer.
+    // Keep the streaming path available when the heap is tight.
+    auto *padded=count==1 && size<clus_size ?
+        reinterpret_cast<uint8_t *>(CAlloc(clus_size,CurrentTask()->data_heap)) : nullptr;
+    bool okay;
+    if (padded) {
+      MemCpy(padded,data,size);
+      okay=FAT32WriteChain(dv,c,0,padded,clus_size);
+      Free(padded);
+    } else
+      okay=FAT32WriteChain(dv,c,0,data,size) &&
+           FAT32WriteChain(dv,c,size,nullptr,count*clus_size-size);
     if (okay && exists) {
       FAT32DirFields(pos.raw,entry,dv);
       okay=BlkDevWriteBytes(*dv.bd,reinterpret_cast<const uint8_t *>(&pos.raw),pos.short_pos,sizeof(pos.raw));
