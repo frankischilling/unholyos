@@ -1702,25 +1702,35 @@ The original line tables describe the HolyC bodies. Four adapters retain
 the original entries for `GrBlot`, `DCDiff`, `GrHLine` and `GrVLine`.
 If startup fails, Adam restores the bindings and clears the saved addresses.
 
-The HolyC `GrBlot` entry uses native copy, MONO and XOR operations on
-separate bitmaps. It also counts collisions when the bitmaps overlap.
-Shifted opaque blits and overlapping drawing calls use the original
-`GrBitMap.HC::GrBlot`. So do transparent window blits that need both
-coverage checks and per-pixel tracking or probability dithering.
-`DCDiff` uses the native scan for equal-sized offscreen bitmaps with
-matching strides, including padded rows. It retains the compiled entry
-for screen or opaque updates and incompatible dimensions.
+The HolyC `GrBlot` entry draws shifted and overlapping bitmaps in
+`Adam/Gr/GrBitMap.UCPP`. It counts collisions eight pixels at a time.
+A hit requires a nontransparent source and a destination that differs
+from both TRANSPARENT and the background color. As in Terry A. Davis's
+`Adam/Gr/GrBitMap.HC::GrBlot`, this count ignores window depth.
 
-Opaque blits read a word's source pixels before writing the corresponding
-destination pixels, including when the two contexts share storage.
-The EQU, MONO and XOR paths in `GrBlot` use the clipping masks in
-`gr.to_8_bits`. The MONO path applies `gr.to_8_colors` to each word.
-`Adam/Gr/GrBitMap.HC:GrBlot` combines adjacent machine words even at
-the edge of the source allocation. The C++ edge load supplies zero for
-bytes beyond the bitmap. The default masks discard those bytes. A caller
-that changes the masks can observe this difference.
-`BlotWordProbe.HC` checks clipped offsets, edge masks, window coverage
-and overlapping source and destination pixels in the guest.
+Opaque EQU, MONO and XOR blits read each source word before writing the
+corresponding destination word. When the source starts one to seven
+bytes before the destination, the next read includes part of the word
+just written. The inner loop keeps that value and combines it with the
+next destination word. The clipping masks come from `gr.to_8_bits`.
+MONO also applies `gr.to_8_colors` to each word.
+
+The C++ edge load supplies zero for bytes outside the image. The default
+masks discard those bytes. When a custom mask exposes them, the adapter
+uses the compiled HolyC entry to preserve the original adjacent reads.
+It also uses that entry for unaligned opaque bodies or strides. Before
+Adam binds the original entry, only the bounded C++ load is available.
+
+`DCDiff` compares rows of the update's logical width. Its reverse scan
+starts at the end of each physical allocation. The column scans use
+each bitmap's own stride. This also works for opaque and screen updates
+and for a larger base. The adapter keeps the HolyC entry for dimensions
+that would take the scan beyond the base.
+
+`make test-boot-graphics` runs `BlotWordProbe.HC` and `BlotOrderProbe.HC`.
+The probes check clipped offsets, both edge masks, overlap in each
+direction, collision counts, window coverage, the random seed after
+probability dithering and differences between unequal bitmaps.
 `StoreOrderProbe.HC` checks the pointer updates used by the word blitter.
 Following `Compiler/BackB.HC::ICAssignPostIncDec`, a store through a
 postfix pointer evaluates the value, stores it, and then advances the

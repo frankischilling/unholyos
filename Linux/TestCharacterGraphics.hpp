@@ -87,6 +87,13 @@ constexpr std::string_view sprite_flood_output =
     "sprite flood single 026661834AEEFF05 66901F20C6B79EE1\n"
     "sprite flood F\n";
 
+constexpr CTextProbe blot_probes[]{
+    {"blot", "/BlotWordProbe.HC", "", "Transparent blot errors", "Opaque blot errors",
+     "Transparent blot errors 0\nGlyph word errors 0\nFlood word errors 0\nOpaque blot errors 0\n",
+     {}, true},
+    {"blot-order", "/BlotOrderProbe.HC", "", "Blot order ", "DONE",
+     "Blot order 0 0 0 0 0 DONE\n", {}, true}};
+
 constexpr CTextProbe math_probes[]{{"math-helpers", "/MathHelpersProbe.HC",
                                     "/MathHelpersProbe.BIN.Z", "round -21 ",
                                     "Math helpers done", math_helpers_output}};
