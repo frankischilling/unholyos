@@ -72,6 +72,8 @@ struct CUSBStorage
   uint8_t in_toggle,out_toggle;
   uint32_t tag,generation,sectors,first,end;
   bool offline;
+  uint32_t id;
+  bool write_through;
 };
 CUSBStorage disk;
 struct CEHCI
@@ -408,7 +410,7 @@ bool Enumerate(CUSB &u,uint16_t reg,unsigned slot,char &stage,unsigned attempt)
         return false;
       Delay(15);
       auto generation=disk.generation+1;
-      disk={&u,&p,endpoints,reg,0,0,0,generation,0,0,0,false};
+      disk={&u,&p,endpoints,reg,0,0,0,generation,0,0,0,false,0,false};
       bulk_error=0;
       stage='S';
       BootSerialReport("UHCI mass storage ready\r\n");
@@ -687,6 +689,8 @@ bool HighConfigure(CEHCI &bus,unsigned device,unsigned port)
   if (!HighControl(0,{0x80,6,0x100,0,18},data) || data[0]!=18 ||
       data[1]!=1 || data[7]!=64)
     return false;
+  uint32_t id;
+  MemCpy(&id,data+8,sizeof(id));
   disk_stage='A';
   if (!HighControl(0,{0,5,1,0,0}))
     return false;
@@ -702,7 +706,7 @@ bool HighConfigure(CEHCI &bus,unsigned device,unsigned port)
       !HighControl(1,{0,9,data[5],0,0}))
     return false;
   Delay(20);
-  disk={nullptr,nullptr,pipes,0,0,0,0,disk.generation+1,0,0,0,false};
+  disk={nullptr,nullptr,pipes,0,0,0,0,disk.generation+1,0,0,0,false,id,false};
   BootSerialReport("EHCI mass storage ready\r\n");
   return true;
 }
@@ -975,12 +979,12 @@ bool StorageReady(const CBlkDev &bd)
          (high_disk?HighReady():disk.port && (InU16(disk.reg)&7)==5);
 }
 
-bool Scsi(const CBlkDev &bd,uint8_t op,uint32_t blk,uint8_t count,void *buf)
+bool ScsiLocked(const CBlkDev &bd,uint8_t op,uint32_t blk,uint8_t count,void *buf)
 {
-  if (__atomic_test_and_set(&transferring,__ATOMIC_ACQUIRE))
-    return false;
   bool ok=false;
   if (StorageReady(bd) && uint64_t(blk)+count<=disk.sectors) {
+    if (op==0x35 && disk.write_through)
+      return true;
     auto cmd=USBCommand(++disk.tag,op,blk,count);
     CUSBCSW csw{};
     char phase='C';
@@ -996,6 +1000,10 @@ bool Scsi(const CBlkDev &bd,uint8_t op,uint32_t blk,uint8_t count,void *buf)
     if (phase!='R' || csw.signature!=0x53425355 || csw.tag!=cmd.tag || csw.status>1) {
       disk.offline=true;
       BootSerialReport("USB disk offline. Reconnect to retry.\r\n");
+    } else if (op==0x35 && disk.id==0x653D0930 && csw.status==1 && !csw.residue) {
+      uint8_t sense[18]{};
+      if (ScsiLocked(bd,3,0,0,sense) && USBUnsupportedSync(disk.id,sense))
+        disk.write_through=ok=true;
     } else
       ok=csw.Valid(cmd) && StorageReady(bd);
     // Keep the first failure visible even if FAT cleanup issues more commands.
@@ -1007,6 +1015,14 @@ bool Scsi(const CBlkDev &bd,uint8_t op,uint32_t blk,uint8_t count,void *buf)
                                   __ATOMIC_RELAXED,__ATOMIC_RELAXED);
     }
   }
+  return ok;
+}
+
+bool Scsi(const CBlkDev &bd,uint8_t op,uint32_t blk,uint8_t count,void *buf)
+{
+  if (__atomic_test_and_set(&transferring,__ATOMIC_ACQUIRE))
+    return false;
+  bool ok=ScsiLocked(bd,op,blk,count,buf);
   __atomic_clear(&transferring,__ATOMIC_RELEASE);
   return ok;
 }

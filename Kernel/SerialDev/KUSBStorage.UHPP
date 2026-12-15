@@ -80,6 +80,14 @@ inline CUSBCBW USBCommand(uint32_t tag,uint8_t op,uint32_t blk,uint16_t count)
           __builtin_bswap16(count),{}};
 }
 
+// DataTraveler 2.0 has no caching mode page. Only accept fixed sense
+// ILLEGAL REQUEST / INVALID COMMAND OPERATION CODE for its cache flush.
+inline bool USBUnsupportedSync(uint32_t id,const uint8_t *sense)
+{
+  return id==0x653D0930 && (sense[0]&127)==0x70 && (sense[2]&15)==5 &&
+         sense[7]>=6 && sense[12]==0x20 && !sense[13];
+}
+
 struct CBlkDev;
 constexpr uint32_t USB_DISK_PORT=0xFFFFFFFE;
 bool USBReadCapacity(CBlkDev &bd);
