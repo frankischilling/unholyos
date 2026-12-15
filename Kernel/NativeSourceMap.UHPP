@@ -1,0 +1,29 @@
+#pragma once
+
+#include <stddef.h>
+#include <stdint.h>
+
+constexpr uint32_t NATIVE_SOURCE_ROWS=0x3152534E; // NSR1
+
+struct CNativeSourceRows
+{
+  uint32_t signature,size,count;
+};
+
+struct CNativeSourceRow
+{
+  uint32_t offset,line,file;
+};
+
+static_assert(sizeof(CNativeSourceRows)==12 && sizeof(CNativeSourceRow)==12);
+
+inline const CNativeSourceRows *NativeSourceRows(const void *data,size_t size)
+{
+  const auto *header=static_cast<const CNativeSourceRows *>(data);
+  if (size<sizeof(*header) || header->signature!=NATIVE_SOURCE_ROWS ||
+      header->size>size || header->size<sizeof(*header) ||
+      !header->count ||
+      header->count>(header->size-sizeof(*header))/sizeof(CNativeSourceRow))
+    return nullptr;
+  return header;
+}

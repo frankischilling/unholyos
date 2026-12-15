@@ -1,6 +1,7 @@
 #include "DocSource.UHPP"
 #include "../God/GodBible.UHPP"
 #include "../../Compiler/CompilerA.UHPP"
+#include "../../Kernel/KExts.UHPP"
 
 extern "C" void DocEdHC(), DocEntryRunHC(), DocWriteHC(), DocLinkChkTypeHC();
 extern "C" void DocFileReadHC();
@@ -174,10 +175,13 @@ extern "C" int64_t EdLinkCvtCpp(const char *link_st, char **_filename,
       if (res == LK_MAN_PAGE) {
         auto *sym = HashSourceSymbol(
             HashFind(filename2, task->hash_table, HTG_SRC_SYM));
-        res = sym && sym->src_link && *sym->src_link
-                  ? EdLinkCvtCpp(sym->src_link, &filename, &needle_str, &num,
-                                 edf_dof_flags)
-                  : -1;
+        const auto *link=sym && sym->src_link && *sym->src_link ? sym->src_link : nullptr;
+        auto *original=!link && doc_imports.DocLinkSymbol
+            ? doc_imports.DocLinkSymbol(filename2) : nullptr;
+        if (!link)
+          link=original;
+        res=link ? EdLinkCvtCpp(link,&filename,&needle_str,&num,edf_dof_flags) : -1;
+        Free(original);
         filename2 = nullptr;
       }
       switch (res) {
@@ -276,7 +280,8 @@ extern "C" int64_t EdLinkCvtCpp(const char *link_st, char **_filename,
     if (res >= 0 && filename2)
       filename = LK_DOC <= res && res <= LK_DOC_LINE
                      ? StrNew(filename2, task->data_heap)
-                     : FileNameAbs(filename2, *task, FUF_Z_OR_NOT_Z);
+                     : doc_imports.DocLinkPath ? doc_imports.DocLinkPath(filename2)
+                                               : FileNameAbs(filename2,*task,FUF_Z_OR_NOT_Z);
     Free(st);
   }
   if (_filename)

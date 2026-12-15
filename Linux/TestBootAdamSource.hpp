@@ -2,6 +2,7 @@
 
 #include "../Adam/ASnd.UHPP"
 #include "../Adam/Gr/SpriteMesh.UHPP"
+#include "../Kernel/NativeSourceMap.UHPP"
 
 constexpr std::string_view adam_doc_defines[]{
     "DD_TEMPLEOS_AGE", "DD_TEMPLEOS_LOC", "DD_KERNEL", "DD_KERNEL_END",
@@ -635,7 +636,12 @@ private:
     const auto size = info.Size();
     Check(info.min_line && size && info.body[0] == map.start,
           "Native source map does not start at the exported address");
-    Allocation(map.lines, 1, size);
+    const auto data=Read<2>(map.lines+size);
+    const CNativeSourceRows rows{uint32_t(data[0]),uint32_t(data[0]>>32),uint32_t(data[1])};
+    Check(rows.signature==NATIVE_SOURCE_ROWS && rows.size>=sizeof(rows) &&
+              rows.count && rows.count<=(rows.size-sizeof(rows))/sizeof(CNativeSourceRow),
+          "Invalid native address-ordered source map");
+    Allocation(map.lines,1,size+rows.size);
 
     const auto sentinel = map.lines + size - sizeof(uint32_t);
     const auto end = uint32_t(Read<1>(sentinel & ~uint64_t{7})[0] >>

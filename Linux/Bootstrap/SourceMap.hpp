@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../../Kernel/KernelA.UHPP"
+#include "../../Kernel/NativeSourceMap.UHPP"
 #include "../BootMedia.hpp"
 
 #include <algorithm>
@@ -8,6 +9,7 @@
 #include <cerrno>
 #include <charconv>
 #include <cstdio>
+#include <fstream>
 #include <map>
 #include <memory>
 #include <spawn.h>
@@ -30,6 +32,43 @@ struct CSourceMapLine
   std::string file;
   uint32_t line;
 };
+
+static std::map<std::string,CSourceMapLine,std::less<>> SourceMapWrappers()
+{
+  std::map<std::string,CSourceMapLine,std::less<>> wrappers;
+  const auto read=[&](const std::filesystem::path &path) {
+    if (path.extension()!=".asm")
+      return;
+    std::ifstream in(path);
+    std::string row;
+    for (uint32_t line=1;std::getline(in,row);line++) {
+      const auto start=row.find_first_not_of(" \t");
+      if (start==row.npos)
+        continue;
+      const std::string_view text(row.data()+start,row.size()-start);
+      const auto space=text.find_first_of(" \t");
+      const auto macro=text.substr(0,space);
+      if (space==text.npos || (macro!="HOLYC_CPP" && macro!="HOLYC_PRINT"))
+        continue;
+      const auto label=text.find_first_not_of(" \t",space);
+      const auto end=text.find_first_of(", \t",label);
+      if (label==text.npos || end==text.npos)
+        continue;
+      auto [entry,inserted]=wrappers.try_emplace(std::string(text.substr(label,end-label)),
+                                                CSourceMapLine{path.generic_string(),line});
+      if (!inserted)
+        entry->second={};
+    }
+  };
+  for (const auto *dir:{"Kernel","Adam","Compiler"})
+    for (const auto &file:std::filesystem::recursive_directory_iterator(dir))
+      if (file.is_regular_file())
+        read(file.path());
+  for (const auto &file:std::filesystem::directory_iterator("."))
+    if (file.is_regular_file())
+      read(file.path().lexically_normal());
+  return wrappers;
+}
 
 static std::string SourceMapPath(std::string_view path)
 {
@@ -159,34 +198,40 @@ class CSourceMap
 {
 public:
   void Add(const CSourceMapExport &entry,
-           const std::map<uint64_t, CSourceMapLine> &lines)
+           const std::map<uint64_t, CSourceMapLine> &lines,
+           const CSourceMapLine *wrapper)
   {
     const auto first = lines.lower_bound(entry.start);
-    if (first == lines.end() || first->first >= entry.limit)
+    if (!wrapper && (first == lines.end() || first->first >= entry.limit))
       return;
-    const auto &file = first->second.file;
+    const auto &location=wrapper ? *wrapper : first->second;
+    const auto &file=location.file;
     std::map<uint32_t, uint32_t> body;
-    for (auto row = first; row != lines.end() && row->first < entry.limit;
-         ++row)
-      if (row->second.file == file)
-        body.try_emplace(row->second.line,
-                         entry.offset + row->first - entry.start);
+    if (wrapper)
+      body.emplace(location.line,entry.offset);
+    else
+      for (auto row=first;row!=lines.end() && row->first<entry.limit;++row)
+        if (row->second.file==file)
+          body.try_emplace(row->second.line,entry.offset+row->first-entry.start);
     const uint32_t min = body.begin()->first, max = body.rbegin()->first;
-    const uint64_t size =
+    const uint64_t classic_size =
         offsetof(CDbgInfo, body) + (uint64_t{max} - min + 2) * sizeof(uint32_t);
-    if (size > UINT32_MAX ||
+    if (classic_size > UINT32_MAX ||
         entry.offset + entry.limit - entry.start > UINT32_MAX ||
         entry.name.find_first_of("$\"\\\r\n") != entry.name.npos ||
         file.find_first_of("$\"\\,\r\n") != file.npos)
       throw std::runtime_error("Invalid source map extent or name for " +
                                entry.name);
+    auto rows=Rows(entry,lines,first,wrapper);
+    if (classic_size+rows.size()>UINT32_MAX)
+      throw std::runtime_error("Oversized native source map for "+entry.name);
     ++count;
     text += "$LK,\"" + entry.name + "\",A=\"FL:::/" + file + "," +
-            std::to_string(first->second.line) +
+            std::to_string(location.line) +
             "\",BI=" + std::to_string(count) + "$\n";
     U32(count);
     U32(0);
-    U32(size);
+    U32(classic_size+rows.size());
     U32(1);
     U32(min);
     U32(max);
@@ -196,6 +241,7 @@ public:
       U32(address != body.end() ? address->second : 0);
     }
     U32(entry.offset + entry.limit - entry.start);
+    bins.insert(bins.end(),rows.begin(),rows.end());
   }
 
   Bytes Save() const
@@ -213,9 +259,70 @@ private:
   Bytes bins;
   uint32_t count = 0;
 
-  void U32(uint32_t value)
+  static Bytes Rows(const CSourceMapExport &entry,
+                    const std::map<uint64_t,CSourceMapLine> &lines,
+                    std::map<uint64_t,CSourceMapLine>::const_iterator first,
+                    const CSourceMapLine *wrapper)
+  {
+    std::vector<CNativeSourceRow> rows;
+    std::map<std::string,uint32_t> paths;
+    Bytes strings;
+    const auto add=[&](uint64_t pc,const CSourceMapLine *line) {
+      uint32_t file=0;
+      if (line) {
+        auto [path,added]=paths.try_emplace(line->file,strings.size());
+        if (added) {
+          strings.insert(strings.end(),path->first.begin(),path->first.end());
+          strings.push_back(0);
+        }
+        file=path->second;
+      }
+      rows.push_back({uint32_t(pc-entry.start),line ? line->line : 0,file});
+    };
+    if (wrapper)
+      add(entry.start,wrapper);
+    else {
+      const CSourceMapLine *previous=nullptr;
+      uint64_t next=entry.start;
+      for (auto at=first;at!=lines.end() && at->first<entry.limit;++at) {
+        if (at->first>next) {
+          add(next,nullptr);
+          previous=nullptr;
+        }
+        if (!previous || at->second.line!=previous->line ||
+            at->second.file!=previous->file)
+          add(at->first,&at->second);
+        previous=&at->second;
+        next=at->first+1;
+      }
+      if (next<entry.limit)
+        add(next,nullptr);
+    }
+    const auto string_offset=sizeof(CNativeSourceRows)+rows.size()*sizeof(rows[0]);
+    if (string_offset>UINT32_MAX || strings.size()>UINT32_MAX-string_offset)
+      throw std::runtime_error("Oversized native source rows for "+entry.name);
+    Bytes out;
+    out.reserve(string_offset+strings.size());
+    AppendU32(out,NATIVE_SOURCE_ROWS);
+    AppendU32(out,string_offset+strings.size());
+    AppendU32(out,rows.size());
+    for (const auto &row:rows) {
+      AppendU32(out,row.offset);
+      AppendU32(out,row.line);
+      AppendU32(out,row.line ? string_offset+row.file : 0);
+    }
+    out.insert(out.end(),strings.begin(),strings.end());
+    return out;
+  }
+
+  static void AppendU32(Bytes &bytes,uint32_t value)
   {
     for (unsigned byte = 0; byte < 4; ++byte)
-      bins.push_back(value >> (byte * 8));
+      bytes.push_back(value >> (byte * 8));
+  }
+
+  void U32(uint32_t value)
+  {
+    AppendU32(bins,value);
   }
 };

@@ -7828,15 +7828,29 @@ selection and a multi-megabyte DolDoc save.
 files from the active symbol tables. They place the help file before the
 symbols in each topic and link symbols to their source. `HelpComment`
 reads the plain DolDoc source at the cursor position used by TempleOS's
-hidden editor task. Some native header metadata is still missing.
-`HI:` links open these reports through `DocEd.UCPP`.
+hidden editor task. `HI:` links open these reports through `DocEd.UCPP`.
+When the live index has no matching entries, DolDoc can link to the matching
+help sections in Terry A. Davis's original source. Unresolved `MN:` links can
+use an unambiguous definition or declaration from that source.
+
+The original navigation targets in `Linux/Fixtures/DocLinkSources` are
+unmodified files by Terry A. Davis from the pinned [TempleOS source tree](https://github.com/cia-foundation/TempleOS/tree/c26482bb6ad3f80106d28504ec5db3c6a360732c).
+
+The distribution puts them under `/Doc/Source` and builds the lookup indexes
+with `Linux/Bootstrap/DocLinkIndex.cpp`. DolDoc looks there when a source
+link's original path is absent on the boot drive. Keeping these files under
+the documentation tree keeps original startup files available for reading.
 
 `MapFileLoad` in `Adam/AHash.UCPP` loads binary maps under the owning
 task's symbol table and relocates nonzero entries against the loaded
 module's payload. It preserves an existing line table when another map
 updates the symbol's source link. It rejects binary records whose line
 range would extend beyond the allocated data. `Kernel/FunSeg.UCPP`
-exports `SrcLineNum`, `SrcFileName`, and `SrcEdLink`. `FunSegFind`
+exports `SrcLineNum`, `SrcFileName`, and `SrcEdLink`. Native maps add an
+address-ordered table after the compatible `CDbgInfo` record so repeated
+and reordered source lines resolve at the instruction address. A NASM
+wrapper resolves to its macro call in the assembly file.
+`FunSegFind`
 searches the current task's symbol tables in normal mode. In debugger
 mode it searches each active CPU's task list, as in `Kernel/FunSeg.HC`.
 UnholyOS currently starts one CPU. `StrPrintFunSeg` formats the names

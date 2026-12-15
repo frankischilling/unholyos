@@ -1,4 +1,5 @@
 #include "KernelB.UHPP"
+#include "NativeSourceMap.UHPP"
 #include "../Adam/DolDoc/DolDoc.UHPP"
 
 static bool HasLower(const char *name)
@@ -235,6 +236,61 @@ static bool HasMappedSource(const CDbgInfo &info, uintptr_t addr, int64_t count)
   return false;
 }
 
+static const CNativeSourceRows *ExportSourceRows(const CHashSrcSym &sym,
+                                                 const CDbgInfo &info)
+{
+  if (!(sym.hash.type&HTT_EXPORT_SYS_SYM))
+    return nullptr;
+  const auto size=info.Size(),allocation=MSize2(&info);
+  if (!size || allocation<sizeof(CMemUsed)+size)
+    return nullptr;
+  return NativeSourceRows(reinterpret_cast<const uint8_t *>(&info)+size,
+                          allocation-sizeof(CMemUsed)-size);
+}
+
+static const CNativeSourceRow *ExportSourceRow(const CNativeSourceRows &map,
+                                              const CDbgInfo &info,
+                                              uintptr_t addr,int64_t count)
+{
+  const auto *body=reinterpret_cast<const uint32_t *>(&info)+2;
+  if (count<=0 || addr<body[0] ||
+      addr>=body[uint64_t(info.max_line)-info.min_line+1])
+    return nullptr;
+  const auto offset=addr-body[0];
+  const auto *rows=reinterpret_cast<const CNativeSourceRow *>(&map+1);
+  uint32_t lo=0,hi=map.count;
+  while (lo<hi) {
+    const auto mid=lo+(hi-lo)/2;
+    if (rows[mid].offset<=offset)
+      lo=mid+1;
+    else
+      hi=mid;
+  }
+  return lo && rows[lo-1].line ? &rows[lo-1] : nullptr;
+}
+
+static char *ExportSourceFile(const CNativeSourceRows &map,
+                              const CNativeSourceRow &row,CTask *mem_task)
+{
+  if (row.file<sizeof(map)+size_t(map.count)*sizeof(row) || row.file>=map.size)
+    return nullptr;
+  const auto *path=reinterpret_cast<const char *>(&map)+row.file;
+  const auto *end=reinterpret_cast<const char *>(&map)+map.size;
+  const auto *nul=path;
+  while (nul<end && *nul)
+    nul++;
+  if (nul==end || nul==path)
+    return nullptr;
+  auto *file=reinterpret_cast<char *>(MAlloc(nul-path+4,MemTaskHeap(mem_task)));
+  if (file) {
+    file[0]=blkdev.boot_drv_let;
+    file[1]=':';
+    file[2]='/';
+    MemCpy(file+3,path,nul-path+1);
+  }
+  return file;
+}
+
 const CHashSrcSym *HashSourceSymbol(const CHash *entry)
 {
   if (!entry || !(entry->type & HTG_SRC_SYM))
@@ -246,7 +302,8 @@ const CHashSrcSym *HashSourceSymbol(const CHash *entry)
   if (!(fun.cls.flags & FF__EXTERN))
     return sym;
   const auto *exported = reinterpret_cast<const CHashExport *>(
-      HashFind(entry->str, CurrentTask()->hash_table, HTT_EXPORT_SYS_SYM));
+      HashFind(sym->import_name ? sym->import_name : entry->str,
+               CurrentTask()->hash_table,HTT_EXPORT_SYS_SYM));
   if (exported && exported->val == reinterpret_cast<uintptr_t>(fun.exe_addr))
     return &exported->sym;
   return sym;
@@ -272,8 +329,13 @@ extern "C" int64_t SrcLineNumCpp(uintptr_t addr, int64_t count)
   auto *sym = HashSourceSymbol(FunSegFind(addr, offset));
   if (!sym)
     return -1;
-  if (auto *map = static_cast<const CDbgInfo *>(sym->dbg_info))
+  if (auto *map = static_cast<const CDbgInfo *>(sym->dbg_info)) {
+    if (auto *rows=ExportSourceRows(*sym,*map)) {
+      const auto *row=ExportSourceRow(*rows,*map,addr,count);
+      return row ? int64_t(row->line) : -1;
+    }
     return LineFromMap(*map, SourceMapAddress(*sym, addr), count);
+  }
   if (!sym->src_link)
     return -1;
   const char *line = sym->src_link;
@@ -289,9 +351,14 @@ extern "C" char *SrcFileNameCpp(uintptr_t addr, int64_t count, CTask *mem_task)
   auto *sym = HashSourceSymbol(FunSegFind(addr, offset));
   if (!sym || !sym->src_link)
     return nullptr;
-  if (auto *map = static_cast<const CDbgInfo *>(sym->dbg_info))
+  if (auto *map = static_cast<const CDbgInfo *>(sym->dbg_info)) {
+    if (auto *rows=ExportSourceRows(*sym,*map)) {
+      const auto *row=ExportSourceRow(*rows,*map,addr,count);
+      return row ? ExportSourceFile(*rows,*row,mem_task) : nullptr;
+    }
     if (!HasMappedSource(*map, SourceMapAddress(*sym, addr), count))
       return nullptr;
+  }
   auto *file = StrNew(sym->src_link, MemTaskHeap(mem_task));
   if (file) {
     StrFirstRemCpp(file, reinterpret_cast<const uint8_t *>(":"), nullptr);
