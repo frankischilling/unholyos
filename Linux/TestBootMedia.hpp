@@ -789,22 +789,34 @@ static void VerifyHome(const Bytes &disc, uint64_t root, bool supplemental)
   const auto home = VerifyMediaDirectory(disc, root, "Home");
   const auto pos = home * blk;
   const auto end = RedSeaDirectory(disc, home);
-  Check(end - pos == blk, "Invalid RedSea Home directory size");
+  Check(end-pos==(supplemental?2:1)*blk, "Invalid RedSea Home directory size");
   if (!supplemental) {
     Check(RedSeaName(disc, pos + 128).empty(),
           "Expected an empty RedSea Home fixture");
     return;
   }
   std::set<std::string_view> expected{"Snippets", "Sup1", "Sup2", "Sup3", "Supplemental"};
+  std::set<std::string_view> programs{"WebCam.HC","WebCamMeter.HC","WebCamSnap.HC","MacDrives.HC"};
   for (size_t entry = pos + 128; entry < end; entry += 64) {
     const auto name = RedSeaName(disc, entry);
     if (name.empty())
       break;
+    if (programs.erase(name)) {
+      const auto bytes=FileRead(fs::path("Home")/name);
+      auto start=ReadLE(disc,entry+40,8);
+      Check(ReadLE(disc,entry,2)==0x800 && !bytes.empty() &&
+            ReadLE(disc,entry+48,8)==bytes.size() && start<disc.size()/blk &&
+            bytes.size()<=disc.size()-start*blk &&
+            std::equal(bytes.begin(),bytes.end(),disc.begin()+start*blk),
+            "Packaged Home program differs from source");
+      continue;
+    }
     Check(expected.erase(name) == 1, "Unexpected RedSea Home entry");
     const auto child = VerifyMediaDirectory(disc, home, name);
     Check(!RedSeaName(disc, child * blk + 128).empty(),
           "Empty directory under RedSea Home");
   }
+  Check(programs.empty(), "Missing iMac program under RedSea Home");
   Check(expected.empty(), "Missing directory under RedSea Home");
 }
 
