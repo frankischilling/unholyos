@@ -37,6 +37,9 @@ DISTRO_ARGS = $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC)
 # Sup1Hymns/battlehymnsolo.HC imports the first binary from SpritePut.HC.Z.
 DISTRO_MEDIA += $(DOC_BIN_DEMOS)
 DISTRO_ARGS += $(foreach demo,$(DOC_BIN_DEMOS),--compress-at $(demo).Z $(demo))
+include Linux/MakeDocLinks.mk
+DISTRO_MEDIA += $(DOC_LINK_FILES)
+DISTRO_ARGS += $(DOC_LINK_ARGS)
 include Linux/MakeSupplemental.mk
 DISTRO_MEDIA += $(SUPPLEMENTAL_FILES) Linux/MakeSupplemental.mk Linux/SupplementalFiles.mk Linux/MakeDemoAssets.mk
 DISTRO_ARGS += $(SUPPLEMENTAL_ARGS)

@@ -229,6 +229,7 @@ constexpr int64_t DFT_ADDR_LINK_BIN_SIZE = 64;
 extern "C" int64_t EdLinkCvtCpp(const char *link_st, char **filename,
                                char **needle, int64_t *num, int64_t flags);
 extern "C" char *DocLinkFileCpp(const char *link_st, CTask *mem_task);
+bool DocLinkHelp(CDoc &doc,const char *name);
 bool DocNativeSource(const char *filename);
 bool DocFileEd(int64_t type, const char *filename, const char *needle,
                int64_t *num, int64_t flags);

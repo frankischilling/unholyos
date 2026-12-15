@@ -8,20 +8,41 @@ Bool NativeMapFile(U8 *pc,U8 *path)
   return found;
 }
 
+Bool NativeMapInterior(CHashExport *sym)
+{
+  CDbgInfo *dbg=sym->dbg_info;
+  if (!dbg)
+    return FALSE;
+  U32 *tail=dbg->body+dbg->max_line-dbg->min_line+2;
+  if (tail[0]!=0x3152534E)
+    return FALSE;
+  U32 *row=tail+3;
+  I64 i;
+  for (i=1;i+1<tail[2];i++,row+=3)
+    if (row[4] && row[6]>row[3]+1) {
+      U8 *point=sym->val+row[3]+1;
+      return SrcLineNum(point,1)==row[4] &&
+          NativeMapFile(point,"/Compiler/CMain.UCPP");
+    }
+  return FALSE;
+}
+
 U0 NativeMapProbe()
 {
   CHashTable *table=Fs->hash_table;
   U8 *kpc=HashVal(HashFind("__unholyos_sysv.MSize",table,HTT_EXPORT_SYS_SYM));
+  CHashExport *compiler=HashFind("__unholyos_sysv.ExePutS",table,HTT_EXPORT_SYS_SYM);
   I64 checks=0;
-  native_map_cpc=HashVal(HashFind("__unholyos_sysv.ExePutS",table,HTT_EXPORT_SYS_SYM));
+  native_map_cpc=HashVal(compiler);
   if (FileFind("::/Kernel/Kernel.MAP.Z") && FileFind("::/Compiler/Compiler.MAP.Z") &&
       FileFind("::/Kernel/KernelA.UHPP"))
     checks|=1;
   if (NativeMapFile(kpc,"/Kernel/Mem/MAllocFree.UCPP") && SrcLineNum(kpc,64)>0)
     checks|=2;
-  if (NativeMapFile(native_map_cpc,"/Compiler/CMain.UCPP") && SrcLineNum(native_map_cpc,64)>0)
+  if (NativeMapFile(native_map_cpc,"/Compiler/CMain.UCPP") &&
+      SrcLineNum(native_map_cpc,64)>0 && NativeMapInterior(compiler))
     checks|=4;
-  if (NativeMapFile(&Cmp,"/Kernel/KernelA.inc"))
+  if (NativeMapFile(&Cmp,"/Compiler/CMain.asm"))
     checks|=8;
   "Native boot maps %X\n",checks;
 }

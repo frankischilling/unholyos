@@ -26,6 +26,43 @@ extern "C" char *DocEntryLinkCpp(CDoc *doc, CDocEntryBase *entry)
   return base;
 }
 
+static char *DocLinkPath(const char *name,CTask &task)
+{
+  constexpr auto flags=FUF_JUST_FILES|FUF_Z_OR_NOT_Z;
+  auto *path=FileNameAbs(name,task);
+  if (!path)
+    return nullptr;
+  CDirEntry entry;
+  if (FileFindCpp(path,&entry,flags)) {
+    Free(path);
+    return entry.full_name;
+  }
+  if (path[0]!=blkdev.boot_drv_let || path[1]!=':' || path[2]!='/')
+    return path;
+
+  constexpr char root[]="/Doc/Source/";
+  const char *src=path+2;
+  const bool archived=!StrNICmpCpp(src,root,sizeof(root)-1);
+  const bool supplemental=!StrNICmpCpp(src,"/Home/Sup",9) &&
+      src[9]>='1' && src[9]<='3' && src[10]=='/';
+  if (archived)
+    src+=sizeof(root)-2;
+  else if (supplemental)
+    src+=10;
+  else if (!StrNICmpCpp(src,"/Home/",6))
+    src+=5; // TempleOS distributed these Home files at the source root.
+  const uint64_t arg=reinterpret_cast<uintptr_t>(src);
+  const char *format=archived ? "::%s" : supplemental
+      ? "::/Home/Supplemental%s" : "::/Doc/Source%s";
+  auto *other=MStrPrintCpp(format,1,&arg);
+  const bool found=other && FileFindCpp(other,&entry,flags);
+  Free(other);
+  if (!found)
+    return path;
+  Free(path);
+  return entry.full_name;
+}
+
 bool DocNativeSource(const char *filename)
 {
   if (!filename)
@@ -35,6 +72,65 @@ bool DocNativeSource(const char *filename)
   const auto *ext=FileExtDot(DocLinkBaseName(filename));
   return ext && !StrNICmpCpp(ext,".inc",4) &&
          (!ext[4] || !StrNICmpCpp(ext+4,".Z",3));
+}
+
+static char *DocLinkSymbol(const char *name)
+{
+  auto *index=reinterpret_cast<char *>(
+      FileReadCpp("::/Doc/Source/Symbols.TXT.Z",nullptr,nullptr));
+  if (!index)
+    return nullptr;
+  char *link=nullptr;
+  const auto size=StrLen(name);
+  for (auto *row=index;*row;) {
+    auto *end=row;
+    while (*end && *end!='\n')
+      end++;
+    if (size_t(end-row)>size && row[size]=='\t' && !StrNCmpCpp(row,name,size)) {
+      *end=0;
+      const uint64_t arg=reinterpret_cast<uintptr_t>(row+size+1);
+      link=MStrPrintCpp("FL:::/Doc/Source/%s",1,&arg);
+      break;
+    }
+    row=*end ? end+1 : end;
+  }
+  Free(index);
+  return link;
+}
+
+static const char *DocLinkTopic(const char *name)
+{
+  constexpr const char *aliases[][2]{
+      {"Doc","DolDoc"},{"Circular Queue","Data Types/Circular Queue"},
+      {"Math/CMathODE","Math/ODE"}};
+  for (const auto &alias:aliases)
+    if (!StrNCmpCpp(name,alias[0],StrLen(alias[0])+1))
+      return alias[1];
+  return name;
+}
+
+bool DocLinkHelp(CDoc &doc,const char *name)
+{
+  auto *index=DocReadCpp("::/Doc/Source/Topics.DD.Z",0);
+  if (!index)
+    return false;
+  bool found=false;
+  name=DocLinkTopic(name);
+  const auto size=StrLen(name);
+  for (auto *entry=index->head.next;entry!=&index->head;entry=entry->next)
+    if (entry->Type()==DOCT_LINK && entry->tag && !StrNCmpCpp(entry->tag,name,size)) {
+      auto *link=DocEntryLinkCpp(index,entry);
+      if (link) {
+        const uint64_t args[]{reinterpret_cast<uintptr_t>(entry->tag),
+                              reinterpret_cast<uintptr_t>(DocLinkBaseName(link)),
+                              reinterpret_cast<uintptr_t>(link)};
+        DocPrintCpp(&doc,"$LK,\"%Q (%Q)\",A=\"%Q\"$\n",3,args);
+        Free(link);
+        found=true;
+      }
+    }
+  DocDelCpp(index);
+  return found;
 }
 
 extern "C" CDoc *DocFileReadCpp(const char *filename, uint64_t flags,
@@ -174,10 +270,12 @@ extern "C" int64_t EdLinkCvtCpp(const char *link_st, char **_filename,
       if (res == LK_MAN_PAGE) {
         auto *sym = HashSourceSymbol(
             HashFind(filename2, task->hash_table, HTG_SRC_SYM));
-        res = sym && sym->src_link && *sym->src_link
-                  ? EdLinkCvtCpp(sym->src_link, &filename, &needle_str, &num,
-                                 edf_dof_flags)
-                  : -1;
+        const auto *link=sym && sym->src_link && *sym->src_link ? sym->src_link : nullptr;
+        auto *original=link ? nullptr : DocLinkSymbol(filename2);
+        if (!link)
+          link=original;
+        res=link ? EdLinkCvtCpp(link,&filename,&needle_str,&num,edf_dof_flags) : -1;
+        Free(original);
         filename2 = nullptr;
       }
       switch (res) {
@@ -276,7 +374,7 @@ extern "C" int64_t EdLinkCvtCpp(const char *link_st, char **_filename,
     if (res >= 0 && filename2)
       filename = LK_DOC <= res && res <= LK_DOC_LINE
                      ? StrNew(filename2, task->data_heap)
-                     : FileNameAbs(filename2, *task, FUF_Z_OR_NOT_Z);
+                     : DocLinkPath(filename2, *task);
     Free(st);
   }
   if (_filename)

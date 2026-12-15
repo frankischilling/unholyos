@@ -154,9 +154,7 @@ static bool WhoMatch(const CHash &entry, bool publics)
 
 static void WhoPrint(CDoc *doc, const CHash &ptr, bool indexed, bool publics)
 {
-  auto *sym = ptr.type & HTG_SRC_SYM
-                  ? reinterpret_cast<const CHashSrcSym *>(&ptr)
-                  : nullptr;
+  auto *sym=HashSourceSymbol(&ptr);
   const uint64_t name = reinterpret_cast<uintptr_t>(ptr.str);
   char *comment = nullptr;
   if (sym && sym->src_link) {
@@ -292,7 +290,7 @@ extern "C" void WhoCpp(const char *fu_flags, CHashTable *h, const char *idx,
       progress.val = progress.max = 0;
   }
   if (doc) {
-    if (doc->head.next == &doc->head)
+    if (doc->head.next == &doc->head && (!idx || !DocLinkHelp(*doc,idx)))
       DocPrintCpp(doc, "No Match", 0, nullptr);
     else
       DocRecalc(*doc);

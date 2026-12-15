@@ -27,4 +27,25 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.wait_text("DolDoc is a TempleOS document type");
   test.snapshot("doldoc-overview");
   std::cout<<"DolDoc help opened the original document\n";
+  if (test.reference)
+    return;
+  test.key("shift-esc");
+  test.key("shift-esc");
+  test.wait_text("T:/Home>");
+  test.enter_setup(R"(Ed("MN:DocGoToLine");)");
+  test.wait_text("HOLYC_CPP DocGoToLineHC,DocGoToLineCpp");
+  test.snapshot("doldoc-wrapper-link");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("FF:::/Adam/DolDoc/DocFind.UCPP,DocGoToLineCpp");)");
+  test.wait_text("bool DocGoToLineCpp(CDoc *doc");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("FF:::/Kernel/KMain.HC,StartOS");)");
+  test.wait_text("try ExeFile");
+  test.snapshot("doldoc-original-source-link");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("HI:Circular Queue");)");
+  test.wait_text("Data Types/Circular Queue");
+  test.snapshot("doldoc-source-topic");
+  test.key("shift-esc");
+  std::cout<<"DolDoc opened the native wrapper, UCPP implementation, original HolyC, and archived help topic\n";
 }

@@ -816,13 +816,25 @@ static Bytes MakeMap(const CElfFile &elf, const fs::path &input,
                      std::span<const std::vector<CSourceMapExport>> exports)
 {
   CSourceMap map;
+  const auto wrappers=SourceMapWrappers();
+  std::map<std::pair<size_t,uint64_t>,const CSourceMapLine *> sites;
+  for (const auto &symbol:elf.symbols) {
+    const auto section=symbol.header.st_shndx;
+    const auto site=wrappers.find(symbol.name);
+    if (section>=elf.sections.size() || site==wrappers.end() || site->second.file.empty())
+      continue;
+    const auto offset=symbol.header.st_value-elf.sections[section].header.sh_addr;
+    sites.emplace(std::make_pair(section,offset),&site->second);
+  }
   for (size_t i = 0; i < exports.size(); ++i) {
     if (exports[i].empty())
       continue;
     const auto lines = SourceMapLines(input, elf.sections[i].name,
                                       addr2line, exports[i]);
-    for (const auto &entry : exports[i])
-      map.Add(entry, lines);
+    for (const auto &entry : exports[i]) {
+      const auto site=sites.find({i,entry.start});
+      map.Add(entry,lines,site==sites.end() ? nullptr : site->second);
+    }
   }
   return map.Save();
 }
