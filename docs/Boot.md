@@ -135,11 +135,42 @@ while guests boot or wait for input. Make runs `test-bling` and
 The original Bling program discards a frame if its first 20 rows take
 more than 100 ms. The profiler checks for an idle interrupt during a
 60 ms sleep.
+
+For setup lines that the test checks on screen, `enter_setup` holds each
+key for 2 ms and waits 7 ms between characters. It checks the full line
+before pressing Enter. Setup and ordinary commands share QEMU's `sendkey`
+queue so one command cannot overtake another when the guest is busy.
+The stock DVD, slow input modes and desktop tests keep their previous
+timing. Desktop tests can mix commands with held keys and shortcuts.
+
+The December 15 comparison used warm GCC builds on one host under QEMU 8.2.2.
+Each run had four host CPUs and the same `build/unholyos.iso`. All 15
+captured BIN files matched byte for byte. The table shows each TestBoot
+invocation in seconds. The four tests ran in parallel.
+
+| Test | Before | After |
+| --- | ---: | ---: |
+| Assembler label chains | 77.86 | 58.08 |
+| Assembler label products | 70.57 | 53.40 |
+| Typed assembler imports | 52.53 | 40.73 |
+| Module order | 49.19 | 38.42 |
+
+```sh
+make -rR -j4 --output-sync=target test-asm-label-chains test-asm-label-products \
+  test-aot-typed-asm-import test-aot-module-order
+```
+
 `Linux/TestPlan.cpp`
 reads the prerequisites of `make test` from GNU Make's database and assigns
 each target to one shard. The weights use rounded mean timings from the
 December 11, 2026 GCC and Clang main runs (48867238070 and 48867238039).
-They include all TestBoot invocations for each target. The Adam failure
+They include all TestBoot invocations for each target. Local GCC timings
+from December 15 replace those estimates for the assembler label tests,
+AOT imports, module order and supplemental runtime. Runs 49506604638,
+49506604877, 49511311309 and 49511311296 also supplied timings for
+`test-distro-boot` (both DVD and hard disk), `test-dvd-supplementary`,
+`test-source-map`, `test-doc-highlight` and `test-native-raw-compiler`.
+The Adam failure
 cases and FixedPoint lecture used to share a shard. Their updated weights
 come from runs 49494377980, 49494377944, 49496756551 and 49496756566
 on December 15. The planner starts them on separate shards. Unmeasured targets
