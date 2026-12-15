@@ -55,10 +55,19 @@ extern "C" char *DocLinkPathModule(const char *name)
     Free(path);
     return entry.full_name;
   }
-  if (path[0]!=blkdev.boot_drv_let || path[1]!=':' || path[2]!='/')
+  if (path[1]!=':' || path[2]!='/')
     return path;
 
   constexpr char root[]="/Doc/Source/";
+  if (path[0]!=blkdev.boot_drv_let) {
+    // Original source sometimes names the drive it was written on.
+    auto *cwd=DirCurCpp(nullptr,nullptr);
+    const bool reading_source=cwd && cwd[0]==blkdev.boot_drv_let &&
+        cwd[1]==':' && DocPathPrefix(cwd+2,root);
+    Free(cwd);
+    if (!reading_source)
+      return path;
+  }
   const char *src=path+2;
   const bool archived=DocPathPrefix(src,root);
   const bool supplemental=DocPathPrefix(src,"/Home/Sup") &&

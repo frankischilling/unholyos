@@ -43,6 +43,10 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.wait_text("try ExeFile");
   test.snapshot("doldoc-original-source-link");
   test.key("shift-esc");
+  test.cmd(R"(CDoc *link_doc=DocRead("::/Doc/Source/Kernel/KLoad.HC.Z");)");
+  test.cmd(R"("Archived drive link %d\n",DocLinkChk(link_doc,"FF:D:/Kernel/KStart32.HC,CPatchTableAbsAddr");)");
+  test.wait_text("Archived drive link 1");
+  test.cmd("DocDel(link_doc);");
   test.enter_setup(R"(Ed("HI:Circular Queue");)");
   test.wait_text("Data Types/Circular Queue");
   test.snapshot("doldoc-source-topic");
