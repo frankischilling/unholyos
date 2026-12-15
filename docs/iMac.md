@@ -79,9 +79,9 @@ disk. Changes on B disappear when the machine restarts.
 
 ## USB storage
 
-Connect one full-speed USB mass storage device directly to the iMac.
+Connect one full-speed or high-speed USB mass storage device directly to the iMac.
 Use a disposable stick with one primary MBR FAT32 partition, 512-byte
-sectors and 64-byte bulk endpoints. After the desktop starts, run
+sectors and 64-byte UHCI or 512-byte EHCI bulk endpoints. After the desktop starts, run
 `MountIDEAuto;` and `Dir("F:/*");`. The driver uses the first available
 hard-drive letter starting at F. The EFI boot stick might use FAT16,
 which the guest cannot mount.
@@ -95,7 +95,20 @@ On a diagnostic build, `MountIDEAuto;` prints the root port state and
 the last storage step. A dash means no storage interface. T means the
 device was detected, C queries capacity, R reads the MBR, P checks
 the partition, F opens FAT32 and M means the volume mounted. The TD
-value records the last failed bulk transfer, if any.
+value records the last failed transfer, if any. E, D and I indicate an
+EHCI port reset, device descriptor and interface probe respectively.
+
+If UHCI cannot enumerate a device, `MountIDEAuto;` tries the matching
+ICH8M or ICH9 EHCI port. The driver returns the other ports to their
+companions and keeps the asynchronous schedule idle between transfers.
+Only the storage interface uses EHCI. Removing the device stops the
+controller and returns all ports to UHCI. Reconnect and run the probe
+again to mount a replacement.
+
+In QEMU 8.2.2, an ICH9 EHCI controller at 1A.7 detected a virtual
+stick on port four after boot. The diagnostic printed `EHCI high speed`
+and the guest wrote and read back four bytes on F. In a separate run,
+a write after disconnect returned zero.
 
 The driver uses SCSI READ CAPACITY, READ(10), WRITE(10) and SYNCHRONIZE
 CACHE over USB Bulk-Only Transport. Raw writes must stay in the selected

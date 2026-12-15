@@ -67,6 +67,13 @@ int main()
   assert(USBBulkFind(kingston,sizeof(kingston),bulk) && bulk.input==1 && bulk.output==2);
   for (unsigned i=0;i<sizeof(kingston);i++)
     assert(!USBBulkFind(kingston,i,bulk));
+  kingston[22]=kingston[29]=0;
+  kingston[23]=kingston[30]=2;
+  assert(!USBBulkFind(kingston,sizeof(kingston),bulk));
+  assert(USBBulkFind(kingston,sizeof(kingston),bulk,true) && bulk.input==1 && bulk.output==2);
+  kingston[22]=kingston[29]=64;
+  kingston[23]=kingston[30]=0;
+  assert(!USBBulkFind(kingston,sizeof(kingston),bulk,true));
   kingston[34]=0x81;
   assert(!USBBulkFind(kingston,sizeof(kingston),bulk));
   kingston[34]=0x83;
