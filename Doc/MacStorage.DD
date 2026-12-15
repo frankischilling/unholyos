@@ -2,8 +2,21 @@ $WW,1$$FG,5$$TX+CX,"Internal disk and USB storage"$$FG$
 
 $FG,2$#include "MacDrives.HC"$FG$ from Home runs the $LK,"drive list",A="FI:::/Home/MacDrives.HC"$. It calls $FG,2$MountIDEAuto;$FG$ and checks letters with $FG,2$Let2Drv(letter,FALSE)$FG$. The return is a CDrv pointer or NULL. The mount count alone does not identify a letter. Check paths before writing.
 
+$FG,5$Find a device by type$FG$
+$FG,2$I64 MountIDEAuto();
+CDrv *Let2Drv(U8 drv_let=0,Bool except=TRUE);
+CBlkDev *DrvIsWritable(U8 drv_let=0,Bool except=FALSE);$FG$
+MountIDEAuto scans AHCI, DVD and USB on EFI. Zero new mounts can mean the drive is already present. Use an uppercase letter. Zero as a drive argument to Let2Drv or DrvIsWritable selects the current drive. With except FALSE a failed lookup returns NULL. DrvIsWritable checks the filesystem's write policy. It cannot predict I/O errors.
+
+$FG,2$MacInfo('Drive','F');$FG$ returns a packed name for one uppercase letter. Compare it with 'USB', 'AHCI', 'DVD', 'Image' for the EFI boot image or 'Other'. Zero means no drive or a disconnected stick. Minus one means invalid letter or no EFI support.
+
+$FG,2$#include "~/Snippets/Mac.HC"
+MountIDEAuto;
+MacDrive('USB');$FG$
+$FG,2$U8 MacDrive(I64 kind,U8 first='A');$FG$ scans mounted letters starting at first and returns the first match or zero. To continue, pass the previous result plus one. $FG,2$Bool MacUSBWritable(U8 letter);$FG$ requires both a connected USB drive and write permission. Neither helper mounts a device.
+
 $FG,5$D drive$FG$
-On this iMac, D is persistent FAT32 inside a 64 GiB partition on the internal AHCI disk. $FG,2$Let2Drv('D')->size;$FG$ reports 134215680 blocks of 512 bytes including metadata. Do not use this as free space. Mint remains on a separate partition.
+On this iMac, D is persistent FAT32 inside a 64 GiB partition on the internal AHCI disk. $FG,2$Let2Drv('D')->size;$FG$ reports 134215680 blocks of 512 bytes including metadata. Do not use this as free space. Mint remains on a separate partition. $FG,2$I64 DrvUnused(U8 drv_let=0);$FG$ scans allocation data and returns free bytes. This can take time on a large disk.
 
 $FG,5$F drive$FG$
 Plug one stick directly into a USB port, wait five seconds and run:
@@ -11,12 +24,27 @@ $FG,2$MountIDEAuto;
 Dir("F:/*");$FG$
 The driver searches from F for a free letter. It supports one primary MBR FAT32 partition with 512-byte sectors. FAT16, exFAT, NTFS and disks behind hubs are unsupported. Visible FAT32 Microsoft Basic Data partitions on GPT are read-only. EFI system and hidden partitions are skipped.
 
+$FG,5$File I/O$FG$
+$FG,2$Bool FileFind(U8 *filename,CDirEntry *_de=NULL,I64 fuf_flags=0);
+U8 *FileRead(U8 *filename,I64 *_size=NULL,I64 *_attr=NULL);
+I64 FileWrite(U8 *filename,U8 *fbuf,I64 size,CDate cdt=0,I64 attr=0);$FG$
+FileFind tests existence. FileRead loads the whole file or returns NULL. Pass &n for its byte count. FileWrite takes a byte count and optional date and attributes. Handle errors even after a successful drive lookup. Media can be removed between calls.
+
 $FG,5$Write six bytes to a new file$FG$
 Check the letter first. FileWrite can replace an existing file.
-$FG,2$if (!FileFind("F:/TRY.TXT"))
-  FileWrite("F:/TRY.TXT","TEST42",6);
-Type("F:/TRY.TXT");$FG$
+$FG,2$#include "~/Snippets/Mac.HC"
+if (MacUSBWritable('F') && !FileFind("F:/TRY.TXT"))
+  if (FileWrite("F:/TRY.TXT","TEST42",6))
+    Type("F:/TRY.TXT");$FG$
 FileWrite returns the starting cluster on success and zero on failure. FileRead returns an allocated buffer. Use its byte count for binary data and Free the buffer when finished.
+
+$FG,5$Large files$FG$
+$FG,2$CFile *FOpen(U8 *filename,U8 *flags,I64 cnt=0);
+I64 FSize(CFile *f);
+Bool FBlkRead(CFile *f,U8 *buf,I64 blk=FFB_NEXT_BLK,I64 cnt=1);
+Bool FBlkWrite(CFile *f,U8 *buf,I64 blk=FFB_NEXT_BLK,I64 cnt=1);
+U0 FClose(CFile *f);$FG$
+Use FOpen with "r" to read. "w" creates or replaces a file. "w+" opens one for update or creates it. Check for NULL. FSize gives bytes. FBlkRead and FBlkWrite operate on blocks of 512 bytes relative to the file. Block zero starts the file. Omit blk for the next block. Supply at least cnt*512 bytes, check the result and handle exceptions. FAT32 also supports fragmented files. Close every open handle before removing media.
 
 Wait for operations to finish and close open files before removal. Reconnect and run MountIDEAuto again. Look the drive up again instead of reusing old drive pointers. On a diagnostic build, Disk M means mounted. C checks capacity, R reads sector zero, P checks partitions and F opens the filesystem.
 

@@ -12,11 +12,46 @@ Supply at least 230400 writable bytes. A positive result is the sequence number 
 
 Pixels are top down, 960 bytes per row, three bytes per pixel. For x from 0 to 319 and y from 0 to 239, set i=3*(320*y+x). Blue is dst[i], green is dst[i+1] and red is dst[i+2].
 
+$FG,2$I64 WebCamPreview(I64 value=-1);$FG$
+From the owning task, use 1 to show video in its window, 0 to hide it, or omit the argument to query. Returns the current setting or -1 for an invalid argument or no ownership. This renews the session. Hiding the picture leaves the sensor on. Use WebCamStop to switch it off.
+
+$FG,2$MacInfo('Camera');$FG$ gives 0 when idle, 1 during setup and 2 during streaming or shutdown. This shows ownership state, not whether the hardware is present. $FG,2$MacInfo('Frames');$FG$ counts published images. $FG,2$MacInfo('Errors');$FG$ counts bad USB transactions. These counters return -1 outside the owning task. Queries do not renew the session.
+
 $FG,2$I64 WebCamStop();$FG$
-Stops the caller's session and returns the frame count, or -1 if inactive. Call from the same task. Poll at least once per second. The driver closes after two seconds without a read, four seconds without a first complete frame or three seconds without a subsequent frame. $FG,2$ISightPreview;$FG$ manages its own session until a key is pressed.
+Stops the caller's session and returns the frame count, or -1 if inactive. Call from the same task. Poll at least once per second. The driver closes after two seconds without a read, four seconds without a first complete frame or three seconds without a subsequent frame. $FG,2$I64 ISightPreview();$FG$ manages its own session until a key is pressed or the stream ends. It returns the number of frames or zero on startup failure. Use WebCam.HC to keep the calling terminal available.
+
+$FG,5$Write a camera program$FG$
+$FG,2$#include "~/Snippets/Mac.HC"
+U0 CenterPixel()
+{
+  I64 n;
+  U8 *b=MAlloc(MAC_FRAME_BYTES);
+  if (!b) return;
+  if (WebCamStart(TRUE)) {
+    n=WebCamWait(b,MAC_FRAME_BYTES);
+    WebCamStop;
+    if (n>0)
+      "Frame %d RGB %06X\n",n,WebCamRGB(b,160,120);
+  }
+  Free(b);
+}
+CenterPixel;$FG$
+
+$FG,2$I64 WebCamWait(U8 *buf,I64 capacity,I64 after=0,I64 tries=400);$FG$
+Retries WebCamRead with Sleep(10) between attempts. Returns its sequence or negative error. Zero means no frame within the attempt limit. Zero or negative tries skip the read. Use Sleep in your own polling loops so input and other windows can run.
+
+$FG,2$I64 WebCamRGB(U8 *buf,I64 x,I64 y);
+I64 WebCamLuma(U8 *buf,I64 x,I64 y);$FG$
+Pass a complete MAC_FRAME_BYTES buffer. The top left pixel is (0,0). MAC_FRAME_WIDTH is 320 and MAC_FRAME_HEIGHT is 240. The results are packed 0xRRGGBB and brightness from 0 to 255. Both return -1 for NULL or bad coordinates. Neither checks the length of the allocation.
+
+$FG,2$Bool WebCamSave(U8 *path,U8 *buf,I64 capacity);$FG$
+Writes one complete BGR frame as a 230454 byte BMP. TRUE means FileWrite succeeded. FALSE means invalid input, an existing file, allocation failure or write failure. The buffer stays yours. Stop capture before slow disk operations. Choose a new filename for each photo.
 
 $FG,5$Programs to try from Home$FG$
-$FG,2$#include "WebCamMeter.HC"$FG$ runs a $LK,"brightness meter",A="FI:::/Home/WebCamMeter.HC"$ on the center 16x16 pixels. Press a key to stop. It saves nothing.
+$FG,2$#include "~/Snippets/PhotoBooth.HC"$FG$ opens a live preview in the current terminal. Wait for a picture. Space saves the latest frame to ~/Booth.BMP and closes the camera. Any other key cancels. Rename Booth.BMP before the next shot. For a separate window use
+$FG,2$User("ExeFile(\"~/Snippets/PhotoBooth.HC\");\n");$FG$
+
+$FG,2$#include "WebCamMeter.HC"$FG$ runs a $LK,"brightness meter",A="FI:::/Home/WebCamMeter.HC"$ on a 20 by 15 grid across the picture and a 16 by 16 square at the center. Cover the lens to compare both readings. The meter measures the scene and does not change display brightness. Press any key to stop. It saves nothing.
 
 $FG,2$#include "WebCamSnap.HC"$FG$ takes a $LK,"single picture",A="FI:::/Home/WebCamSnap.HC"$ and saves ~/Sight.BMP. Rename the previous file first. The 54-byte BMP header specifies a negative height for top-down rows. No sound is recorded.
 

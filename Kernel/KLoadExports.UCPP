@@ -196,7 +196,7 @@ void FSizeHC(), FOpenHC(), FCloseHC(), FBlkReadHC(), FBlkWriteHC();
 void FileAttrHC(), CopySingleHC();
 void DelHC(),CopyHC(),MoveHC(),CopyTreeHC(),DelTreeHC(),TouchHC(),DirMkHC(),ScanFlagsHC();
 void DskChkHC(),DskPrtHC(),DrvViewHC(),DskViewHC(),DrvUnusedHC();
-void EFIStretchHC(),EFIDimHC();
+void EFIStretchHC(),EFIDimHC(),MacInfoHC(),WebCamPreviewHC();
 void ISightPreviewHC(),WebCamStartHC(),WebCamReadHC(),WebCamStopHC();
 void ATARepHC(),ATARepFindHC(),ATAIDDrvsHC(),ATAMountHC(),MountIDEAutoHC();
 void ATAPIStartStopHC(),ATAProbeHC();

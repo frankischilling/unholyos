@@ -291,7 +291,7 @@ static const Bytes &FindFile(const CFiles &files,const std::string &name)
 static void VerifyDistribution(const CFiles &dvd)
 {
   Require(!dvd.empty(),"Empty distribution DVD");
-  for (const char *file:{"CdAlias.HC","DelAlias.HC","EdAlias.HC","Stretch.HC"}) {
+  for (const char *file:{"CdAlias.HC","DelAlias.HC","EdAlias.HC","Stretch.HC","Mac.HC","PhotoBooth.HC"}) {
     const std::string path=std::string("Home/Snippets/")+file;
     Require(FindFile(dvd,path)==FileRead(path),"Snippet differs from source: "+path);
   }

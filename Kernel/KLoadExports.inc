@@ -536,6 +536,8 @@
       KERNEL_EXPORT("ATAProbe", reinterpret_cast<uintptr_t>(ATAProbeHC))
       KERNEL_EXPORT("EFIStretch", reinterpret_cast<uintptr_t>(EFIStretchHC))
       KERNEL_EXPORT("EFIDim", reinterpret_cast<uintptr_t>(EFIDimHC))
+      KERNEL_EXPORT("MacInfo", reinterpret_cast<uintptr_t>(MacInfoHC))
+      KERNEL_EXPORT("WebCamPreview", reinterpret_cast<uintptr_t>(WebCamPreviewHC))
       KERNEL_EXPORT("WebCamStart", reinterpret_cast<uintptr_t>(WebCamStartHC))
       KERNEL_EXPORT("WebCamRead", reinterpret_cast<uintptr_t>(WebCamReadHC))
       KERNEL_EXPORT("WebCamStop", reinterpret_cast<uintptr_t>(WebCamStopHC))

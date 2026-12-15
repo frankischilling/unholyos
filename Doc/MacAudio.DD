@@ -1,5 +1,13 @@
 $WW,1$$FG,5$$TX+CX,"iMac audio"$$FG$
 
+$FG,2$MacInfo('Codec');$FG$ returns the HDA vendor and device ID. This iMac reports 0x10EC0885. Zero means no ID was read. $FG,2$MacInfo('Phones');$FG$ reports the last Realtek jack check, 1 for headphones, 0 for speakers or -1 if unavailable. It does not poll the jack on demand.
+
+$FG,2$U0 Snd(I8 ona=0);
+U0 Beep(I8 ona=62,Bool busy=FALSE);
+Bool IsMute();
+Bool Mute(Bool val);$FG$
+Mute returns the old flag. Save it to restore the user's setting. Leave busy FALSE to let other tasks run during a beep.
+
 $FG,2$Snd(60);Sleep(500);Snd;$FG$
 Start a tone, wait half a second and stop it. Snd uses the TempleOS piano key number. Zero is silence. $FG,2$Beep(60);$FG$ plays a short tone. See $LK,"Sound",A="FI:::/Doc/Snd.DD"$.
 

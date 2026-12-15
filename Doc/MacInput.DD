@@ -1,10 +1,12 @@
 $WW,1$$FG,5$$TX+CX,"Display and wired input"$$FG$
 
+$FG,2$MacInfo('Width'); MacInfo('Height');$FG$ give the horizontal and vertical EFI framebuffer dimensions in pixels. Use the task's pix_width and pix_height for window drawing.
+
 $FG,2$I64 EFIStretch(I64 value=-1);$FG$
 Read the current setting with no argument. Set 0 for centered 640x480 or 1 for full panel scaling. Ctrl-Alt-W toggles the same setting. The HolyC graphics coordinates stay at 640x480.
 
 $FG,2$I64 EFIDim(I64 value=-1);$FG$
-Read with no argument. Set 0 for full brightness or 1, 2 or 3 for progressively dimmer pixels. Ctrl-Alt-Y cycles these levels. This adjusts the final video colors rather than the backlight. Both calls return the resulting value or -1 for invalid input or unavailable EFI graphics.
+Read with no argument. Set 0 for full brightness or 1, 2 or 3 for progressively dimmer pixels. Ctrl-Alt-Y cycles these levels. This adjusts the final video colors and leaves the backlight setting alone. Both calls return the resulting value or -1 for invalid input or unavailable EFI graphics.
 
 $FG,2$I64 old=EFIDim;
 if (old>=0) {
@@ -14,9 +16,19 @@ if (old>=0) {
 }$FG$
 
 $FG,5$Keyboard and mouse$FG$
+$FG,2$MacInfo('Keys'); MacInfo('Mouse');$FG$ each return 1 for a connected USB keyboard or mouse, 0 for absent and -1 when the EFI interface is unavailable. These calls leave input messages queued.
+
 Wired USB boot devices can attach directly or through one full-speed hub. Prefer direct ports. Caps Lock, Scroll Lock and Num Lock update keyboard LEDs. Reconnect a device to retry enumeration.
 
 $FG,2$ms.pos.x; ms.pos.y; ms.pos.z; ms.has_wheel;$FG$
 The first two fields give screen position. The third tracks wheel motion. Scroll over a long DolDoc listing to test it. Click the desired terminal before typing. $FG,2$GetKey;$FG$ waits for a key. $FG,2$ScanKey;$FG$ checks without waiting and consumes a key-down message if present. Sleep between polls so the other tasks can run.
+
+$FG,2$Bool ScanKey(I64 *_ch=NULL,I64 *_scan_code=NULL,Bool echo=FALSE);
+I64 GetKey(I64 *_scan_code=NULL,Bool echo=FALSE,Bool raw_cursor=FALSE);$FG$
+ScanKey returns TRUE if it retrieved a key. GetKey returns the character. Optional pointers receive the character or scan code. Keep input in the task that owns the window.
+
+$FG,2$I64 ch,sc;
+while (!ScanKey(&ch,&sc)) Sleep(10);
+"Key %d scan %X\n",ch,sc;$FG$
 
 $LK,"iSight",A="FI:::/Doc/WebCam.DD"$   $LK,"iMac hardware",A="FI:::/Doc/iMac.DD"$

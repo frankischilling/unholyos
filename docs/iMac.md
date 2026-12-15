@@ -23,6 +23,24 @@ iSight interface. The window manager draws the preview after DolDoc. The EFI scr
 update substitutes color pixels only where the preview marker remains
 visible after controls, other windows and the mouse pointer are drawn.
 
+## Programming the drivers
+
+Open `Ed("D:/Doc/iMac.DD");` for the API index. `MacInfo` takes
+a HolyC packed name such as `'Drive'` and an optional uppercase letter.
+It reports the current device type through the mounted block device and
+checks the USB connection and disk generation. A letter can be reused.
+Check its type again after reconnecting. Display, audio and camera status
+queries never start capture.
+
+Include `~/Snippets/Mac.HC` for drive discovery, bounded frame waits,
+RGB and luma sampling and BMP output. `WebCamPreview` lets a program
+show or hide live video while it owns a stream. Call `WebCamStop` to
+release it. `~/Snippets/PhotoBooth.HC` reads frames in a yielding loop,
+then closes the camera before saving a shot requested with Space.
+Other keys cancel. These additions extend the supplemental
+`Sup1CodeScraps/KUSB.HC` example and the window update in
+`Adam/Gr/GrScrn.HC` without changing the reference task or drive records.
+
 ## Build
 
 

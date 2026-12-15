@@ -2,11 +2,20 @@ $WW,1$$FG,5$$TX+CX,"Reading data DVDs"$$FG$
 
 Insert a readable data disc in the Optiarc. An empty drive can register before media is present. The internal installation normally uses T for the first ATAPI drive. The live EFI DVD already uses T, so check U for the physical drive. Run $LK,"MacDrives.HC",A="FI:::/Home/MacDrives.HC"$ to list letters.
 
+$FG,2$#include "~/Snippets/Mac.HC"
+MountIDEAuto;
+MacDrive('DVD');$FG$
+This returns the first ATAPI letter or zero. A registered drive can be empty. The EFI boot image has kind 'Image'. Check $FG,2$MacInfo('Drive','T')=='DVD';$FG$ before using T for physical media.
+
 $FG,2$MountIDEAuto;
 Drv('T');
 Dir("T:/*");$FG$
 
-Drv selects the drive and initializes the inserted media. Return with $FG,2$Drv('D');$FG$ when done. Close files before changing discs. Use $FG,2$DskChg('T');$FG$ to signal a media change, then select the drive again.
+Drv selects the drive and initializes the inserted media. Return with $FG,2$Drv('D');$FG$ when done. Close files before changing discs. $FG,2$Bool Drv(U8 drv_let);$FG$ selects the root on success. $FG,2$U0 DskChg(U8 drv_let=0);$FG$ refreshes the drive after a media change and selects it. Invalid letters, unavailable media and pinned files can cause a Drv exception.
+
+$FG,2$CBlkDev *Let2BlkDev(U8 drv_let=0,Bool except=TRUE);
+Bool ATAPIStartStop(CBlkDev *bd,F64 timeout,Bool start);$FG$
+For an identified physical DVD drive, look up the block device with except FALSE and check for NULL. Start or stop the spindle with TRUE or FALSE and an absolute deadline such as tS+5.0. The result reports command success. This is not an eject command. Never send ATAPI commands to USB or AHCI disks.
 
 $FG,5$Read a file from the UnholyOS DVD$FG$
 $FG,2$I64 n=0;
