@@ -1,0 +1,82 @@
+#pragma once
+
+#include <stddef.h>
+#include <stdint.h>
+
+struct CBlkDev;
+int64_t MountAHCI();
+bool AHCIMatches(const CBlkDev &bd);
+bool AHCIIdentify(uint16_t (&id)[256]);
+bool AHCIRead(uint8_t *buf,uint32_t blk,uint8_t cnt);
+bool AHCIWrite(const uint8_t *buf,uint32_t blk,uint8_t cnt);
+bool AHCIFlush();
+bool AHCIWritable(uint64_t pos,size_t bytes);
+
+struct CAHCIWindow
+{
+  uint64_t first,end;
+
+  bool Contains(uint64_t pos,size_t bytes) const
+  {
+    return first && pos>=first*512 && pos<end*512 && bytes<=end*512-pos;
+  }
+};
+
+// The iMac drive exceeds the 28-bit PIO limit. Keep the MBR block numbers
+// and 512-byte logical sectors used by Kernel/BlkDev/DskAddDev.HC.
+inline uint64_t AHCISectors(const uint16_t (&id)[256])
+{
+  if ((id[49]&0x300)!=0x300 || (id[83]&0xC400)!=0x4400 ||
+      ((id[106]&0xD000)==0x5000 && (id[117]!=256 || id[118])))
+    return 0;
+  uint64_t blocks=id[100]|uint64_t(id[101])<<16|uint64_t(id[102])<<32|uint64_t(id[103])<<48;
+  return blocks<=0x100000000ULL?blocks:0;
+}
+
+struct CAHCITable
+{
+  uint8_t fis[64],atapi[16],reserved[48];
+  uint32_t base,high,pad,bytes_minus_one;
+};
+
+struct CAHCIHeader
+{
+  uint32_t flags;
+  volatile uint32_t transferred;
+  uint32_t table,high,reserved[4];
+};
+
+static_assert(sizeof(CAHCITable)==144 && offsetof(CAHCITable,base)==128 &&
+              sizeof(CAHCIHeader)==32 && offsetof(CAHCIHeader,table)==8);
+constexpr uint8_t AHCI_ID=0xEC,AHCI_READ=0x25,AHCI_WRITE=0x35,AHCI_FLUSH=0xEA;
+
+inline bool AHCICommand(CAHCIHeader &h,CAHCITable &t,uint32_t table,uint32_t data,
+                        uint8_t cmd,uint32_t blk,uint8_t cnt,uint64_t blocks)
+{
+  bool rw=cmd==AHCI_READ || cmd==AHCI_WRITE;
+  if (rw) {
+    if (!cnt || cnt>128 || uint64_t(blk)+cnt>blocks)
+      return false;
+  } else if (blk || !((cmd==AHCI_ID && cnt==1) || (cmd==AHCI_FLUSH && !cnt)))
+    return false;
+  t={};
+  t.fis[0]=0x27;
+  t.fis[1]=0x80;
+  t.fis[2]=cmd;
+  if (rw) {
+    t.fis[4]=blk;
+    t.fis[5]=blk>>8;
+    t.fis[6]=blk>>16;
+    t.fis[7]=0x40;
+    t.fis[8]=blk>>24;
+    t.fis[12]=cnt;
+  }
+  if (cnt) {
+    t.base=data;
+    t.bytes_minus_one=uint32_t(cnt)*512-1;
+  }
+  h.flags=5|(cmd==AHCI_WRITE?64:0)|(cnt?0x10000:0);
+  h.transferred=0;
+  h.table=table;
+  return true;
+}

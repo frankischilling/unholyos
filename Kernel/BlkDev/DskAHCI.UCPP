@@ -1,0 +1,235 @@
+#include "../KernelB.UHPP"
+#include "DskAHCI.UHPP"
+#include "DskAddDev.UHPP"
+
+extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);
+
+// AHCI 1.3.1 sections 3, 4 and 10. The EFI guest owns one disk, one
+// command slot and one DMA buffer. A timed-out transfer can never touch a
+// caller's memory after the request returns.
+namespace {
+struct CAHCIPort
+{
+  volatile uint32_t clb,clbu,fb,fbu,is,ie,cmd,reserved,tfd,sig,ssts,sctl,serr,sact,ci;
+};
+static_assert(offsetof(CAHCIPort,cmd)==0x18 && offsetof(CAHCIPort,ci)==0x38);
+
+alignas(1024) CAHCIHeader list[32];
+alignas(256) uint8_t received[256];
+alignas(128) CAHCITable table;
+alignas(4096) uint8_t data[128*BLK_SIZE];
+CAHCIPort *port;
+uint32_t base;
+uint64_t sectors;
+CAHCIWindow writable;
+bool offline,mounting;
+
+uint32_t Phys(const void *p)
+{
+  return uint32_t(reinterpret_cast<uintptr_t>(p));
+}
+
+bool Wait(volatile uint32_t &reg,uint32_t mask,uint32_t value,unsigned ms)
+{
+  auto start=GetTSC(),ticks=uint64_t(cnts.time_stamp_freq)/1000*ms;
+  do {
+    if ((reg&mask)==value)
+      return true;
+    asm volatile("pause");
+  } while (GetTSC()-start<ticks);
+  return false;
+}
+
+bool Stop(CAHCIPort &p)
+{
+  p.cmd=p.cmd&~1U;
+  if (!Wait(p.cmd,1<<15,0,500))
+    return false;
+  p.cmd=p.cmd&~16U;
+  return Wait(p.cmd,1<<14,0,500);
+}
+
+bool Start()
+{
+  if (port || offline)
+    return port && !offline;
+  auto pci=PCIClassFind(0x010601,0);
+  if (pci<0 || cnts.time_stamp_freq<=0)
+    return false;
+  uint8_t b=pci>>16,d=pci>>8,f=pci;
+  auto bar=PCIReadU32(b,d,f,0x24);
+  auto command=PCIReadU16(b,d,f,4);
+  if (bar<0x10000 || bar>0xFFFFE000 || (bar&0x3FF) || !(command&2))
+    return false;
+  auto *hba=reinterpret_cast<volatile uint32_t *>(dev.uncached_alias+bar);
+  if (hba[0]==UINT32_MAX || (hba[1]&0x80000001U)!=0x80000000U)
+    return false;
+  if (hba[4]>=0x10200 && (hba[9]&1)) {
+    hba[10]=2;
+    if (!Wait(hba[10],0x11,0,2200))
+      return false;
+  }
+  uint32_t ports=hba[3];
+  for (unsigned i=0;i<32;i++) {
+    if (!(ports&(1U<<i)))
+      continue;
+    uint32_t addr=bar+0x100+i*0x80;
+    auto &p=*reinterpret_cast<CAHCIPort *>(dev.uncached_alias+addr);
+    if ((p.ssts&0xF0F)!=0x103 || p.sig!=0x101 || p.sact || p.ci ||
+        !Wait(p.tfd,0x88,0,500))
+      continue;
+    p.ie=0;
+    if (!Stop(p))
+      return false;
+    PCIWriteU16(b,d,f,4,command|4);
+    p.clbu=0;
+    p.clb=Phys(list);
+    p.fbu=0;
+    p.fb=Phys(received);
+    p.serr=UINT32_MAX;
+    p.is=UINT32_MAX;
+    p.cmd=p.cmd|16;
+    p.cmd=p.cmd|1;
+    base=addr;
+    port=&p;
+    return true;
+  }
+  return false;
+}
+
+bool Issue(uint8_t cmd,uint32_t blk,uint8_t cnt)
+{
+  if (!port || offline || !AHCICommand(list[0],table,Phys(&table),Phys(data),
+                                      cmd,blk,cnt,sectors))
+    return false;
+  auto &p=*port;
+  constexpr uint32_t errors=0x7D000000;
+  if (!p.sact && !p.ci && Wait(p.tfd,0x88,0,500)) {
+    p.is=UINT32_MAX;
+    __atomic_thread_fence(__ATOMIC_RELEASE);
+    p.ci=1;
+    uint64_t start=GetTSC(),timeout=uint64_t(cnts.time_stamp_freq)*5;
+    while ((p.ci&1) && !(p.is&errors) && GetTSC()-start<timeout)
+      asm volatile("pause");
+    __atomic_thread_fence(__ATOMIC_ACQUIRE);
+    if (!(p.ci&1) && !(p.is&errors) && !(p.tfd&0xA9) &&
+        list[0].transferred==cnt*BLK_SIZE)
+      return true;
+  }
+  offline=true;
+  Stop(p);
+  BootSerialReport("AHCI command failed. Disk offline.\r\n");
+  return false;
+}
+}
+
+bool AHCIMatches(const CBlkDev &bd)
+{
+  return port && bd.base0==base && !bd.base1 && !bd.unit;
+}
+
+bool AHCIIdentify(uint16_t (&id)[256])
+{
+  if (!Issue(AHCI_ID,0,1))
+    return false;
+  MemCpy(id,data,BLK_SIZE);
+  auto count=AHCISectors(id);
+  if (!count || (sectors && count!=sectors))
+    return false;
+  sectors=count;
+  return true;
+}
+
+bool AHCIRead(uint8_t *buf,uint32_t blk,uint8_t cnt)
+{
+  if (!Issue(AHCI_READ,blk,cnt))
+    return false;
+  MemCpy(buf,data,cnt*BLK_SIZE);
+  return true;
+}
+
+bool AHCIWritable(uint64_t pos,size_t bytes)
+{
+  return !offline && writable.Contains(pos,bytes);
+}
+
+bool AHCIWrite(const uint8_t *buf,uint32_t blk,uint8_t cnt)
+{
+  if (cnt>128 || !AHCIWritable(uint64_t(blk)*BLK_SIZE,cnt*BLK_SIZE))
+    return false;
+  MemCpy(data,buf,cnt*BLK_SIZE);
+  return Issue(AHCI_WRITE,blk,cnt);
+}
+
+bool AHCIFlush()
+{
+  return Issue(AHCI_FLUSH,0,0);
+}
+
+// Only an explicit MountIDEAuto call on EFI can start the controller.
+// Restrict writes to one supported primary MBR partition. In particular
+// the protective MBR on the iMac is never published as a drive.
+static int64_t MountOne()
+{
+  if (!Start()) {
+    PutS("No ready AHCI disk\n");
+    return 0;
+  }
+  for (unsigned i=0;i<BLKDEVS_NUM;i++) {
+    auto &bd=blkdev.blkdevs[i];
+    if (bd.bd_signature==BD_SIGNATURE_VAL && AHCIMatches(bd))
+      return 0;
+  }
+  writable={};
+  CAHCIWindow window{};
+  CBlkDev disk{};
+  disk.type=BDT_ATA;
+  disk.base0=base;
+  CMasterBoot mbr;
+  if (!ATAReadCapacity(disk) ||
+      !ATAReadBytes(disk,reinterpret_cast<uint8_t *>(&mbr),0,sizeof(mbr))) {
+    PutS("AHCI identify or sector zero read failed\n");
+    return 0;
+  }
+  const uint64_t args[]{sectors};
+  PrintCpp("AHCI disk %d sectors\n",1,args);
+  BootSerialReport("AHCI identified disk and read sector zero\r\n");
+  if (mbr.signature!=0xAA55)
+    return 0;
+  for (unsigned i=0;i<4;i++) {
+    CMBRPrt part;
+    MemCpy(&part,reinterpret_cast<const uint8_t *>(&mbr)+
+                  offsetof(CMasterBoot,p)+i*sizeof(part),sizeof(part));
+    if (!part.type)
+      continue;
+    if (part.type==0xEE) {
+      PutS("GPT disk left unmounted\n");
+      return 0;
+    }
+    if (window.end || (!MBRFAT32Type(part.type) && part.type!=MBR_PT_REDSEA) ||
+        !part.offset || !part.size || uint64_t(part.offset)+part.size>sectors)
+      return 0;
+    window.first=part.offset;
+    window.end=window.first+part.size;
+  }
+  if (!window.end)
+    return 0;
+  auto *bd=BlkDevNextFreeSlot(blkdev.first_hd_drv_let,BDT_ATA);
+  if (!bd)
+    return 0;
+  bd->base0=base;
+  if (!BlkDevAddCpp(bd,INT64_MIN,false,false))
+    return 0;
+  writable=window;
+  BootSerialReport("AHCI mounted partition\r\n");
+  return 1;
+}
+
+int64_t MountAHCI()
+{
+  if (__atomic_test_and_set(&mounting,__ATOMIC_ACQUIRE))
+    return 0;
+  int64_t count=MountOne();
+  __atomic_clear(&mounting,__ATOMIC_RELEASE);
+  return count;
+}
