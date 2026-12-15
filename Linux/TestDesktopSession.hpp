@@ -515,14 +515,22 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
     const auto mouse = addresses("AEADDR ", {16, 1, 24});
     enter_setup(R"(ExWait;"ASCII events %d %d\n",ae[1],ae[2];)");
     key("ctrl-alt-a");
-    wait_text("Sel Char and Press <ESC>");
     constexpr std::string_view anchor = "PQRSTUVWXYZ";
-    const auto cells = wait_text(anchor);
-    const auto offset = visible(cells).find(anchor);
-    const auto x = offset % 81, y = offset / 81;
-    Check(x + 16 <= 80 && y >= 5 && y + 10 < 60,
-          "The character chooser grid is outside the screen");
-    const auto top = y - 5;
+    size_t x = 0, top = 0;
+    // The text layer can expose row five before the last row is drawn.
+    const auto cells = wait([&](const Cells &frame) {
+      const auto screen = visible(frame);
+      const auto offset = screen.find(anchor);
+      if (offset == std::string::npos ||
+          screen.find("Sel Char and Press <ESC>") == std::string::npos)
+        return false;
+      x = offset % 81;
+      const auto y = offset / 81;
+      Check(x + 16 <= 80 && y >= 5 && y + 10 < 60,
+            "The character chooser grid is outside the screen");
+      top = y - 5;
+      return uint8_t(frame[(top + 15) * 80 + x + 15]) == 0xFF;
+    }, "The character chooser did not draw through character 0xFF");
     for (unsigned i = 0; i < 256; ++i) {
       const auto expected = i < CH_SHIFT_SPACE || i == 0x7F ? ' ' : i;
       Check(uint8_t(cells[(top + i / 16) * 80 + x + i % 16]) == expected,
