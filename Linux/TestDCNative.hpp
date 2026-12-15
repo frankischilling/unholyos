@@ -98,8 +98,7 @@ static void VerifyDCNative(CCharacterGraphicsTest &test)
               code[2] == ReadBootExport(vm,"DCMono"),
           "Wrong native device context entry");
   }
-  test.cmd("CBlkDev *drbd=BlkDevNextFreeSlot('B',BDT_RAM);");
-  test.cmd("drbd->max_blk=4095;BlkDevAdd(drbd,,0,1);");
+  test.setup_ram_disk("drbd",'B',4095);
   test.cmd("DocClear(,1);");
   test.upload(fs::absolute("Linux/Fixtures/BitmapDiffProbe.HC"), true, true,
               true);

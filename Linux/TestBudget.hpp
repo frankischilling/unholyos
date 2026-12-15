@@ -4,9 +4,8 @@ static void VerifyBudget(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(150s);
   test.cmd("WinMax;AutoComplete(0);");
-  test.cmd("CBlkDev *bdgt=BlkDevNextFreeSlot('B',BDT_RAM);");
-  test.cmd(R"(bdgt->max_blk=4095;BlkDevAdd(bdgt,,0,1);HomeSet("B:/");)");
-  test.cmd(R"("BGT %X %X %X\n",&Fs->put_doc,&Fs->display_doc,Fs;)");
+  test.setup_ram_disk("bdgt",'B',4095,"HomeSet(\"B:/\");");
+  test.enter_setup(R"("BGT %X %X %X\n",&Fs->put_doc,&Fs->display_doc,Fs;)");
   const auto slots=test.addresses("BGT ");
   const auto put=slots[0],display=slots[1];
   const auto read=[&](uint64_t addr) { return ReadPhysical<1>(test.vm,addr)[0]; };
@@ -61,7 +60,7 @@ static void VerifyBudget(CCharacterGraphicsTest &test)
 
   test.cmd("I64 bgsize,bgattr;");
   test.cmd(R"(U8 *bgdata=FileRead("~/Budget/Bgt.DATA.Z",&bgsize,&bgattr);)");
-  test.cmd(R"("BGTFILE %X %X %X\n",bgdata,&bgsize,&bgattr;)");
+  test.enter_setup(R"("BGTFILE %X %X %X\n",bgdata,&bgsize,&bgattr;)");
   const auto [data,size,attr]=test.addresses("BGTFILE ",{48,8,8});
   Check(read(size)==48 && (read(attr)&RS_ATTR_COMPRESSED),
         "Budget did not save one packed ledger entry in the compressed file");

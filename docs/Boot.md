@@ -2534,6 +2534,10 @@ point, after drawing the curves, and after exit) were identical across
 the two guests. The completed 640×480 curve drawing has SHA-256
 `02f9a0f7f46b19ece113744ae9f5cd210e0ad26c3129ff2ae54a31577a2a038f`.
 The regression compares the complete buffer fingerprints at each phase.
+The demo draws each circle after receiving a button release. The test
+checks the pointer position on both button transitions, then allows up
+to 30 samples on successive refreshes for the expected drawing to appear.
+It sends each click once and reports both hashes if the drawing differs.
 On Enter, both guests clear the drawing to transparent, preserve their
 previous window-inhibit mask and three scroll offsets, and execute
 another terminal expression returning 63.
@@ -2541,10 +2545,10 @@ another terminal expression returning 63.
 Run the focused native and reference tests using QEMU 8.2.2:
 
 ```sh
-make -j4 BUILD=build/gr-splines
-make BUILD=build/gr-splines build/gr-splines/Linux/TestBoot
+make -j4 BUILD=build/gr-splines build/gr-splines/unholyos-test.iso \
+  build/gr-splines/Linux/TestBoot
 build/gr-splines/Linux/TestBoot --spline qemu-system-x86_64 \
-  build/gr-splines/unholyos.iso build/gr-splines/spline-native
+  build/gr-splines/unholyos-test.iso build/gr-splines/spline-native
 build/gr-splines/Linux/TestBoot --spline-reference qemu-system-x86_64 \
   <reference.iso> build/gr-splines/spline-reference
 make -j4 BUILD=build/gr-splines test
@@ -3767,7 +3771,9 @@ reference file-error diagnostics remain pending.
 ## Budget
 
 `make test-budget` starts Terry A. Davis's original `Run.HC.Z`
-from the standard DVD with a fresh RedSea RAM home. QEMU enters a
+from the standard DVD with a fresh RedSea RAM home. The driver waits for
+`BlkDevAdd` to return success before typing the address query. It checks
+the echoed command before pressing Enter. QEMU enters a
 dated transfer from BANK to CASH through the original forms. It
 uses Ctrl+Left, Ctrl+Right, and Tab in the amount form, saves with
 Escape, and reopens the ledger. GCC, Clang, and pinned TempleOS

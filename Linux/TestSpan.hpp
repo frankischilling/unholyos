@@ -6,17 +6,12 @@
 static void VerifySpan(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(120s);
-  // Keep the stock key intervals while entering the RAM disk and address queries.
-  const bool quick=test.quick_commands;
-  test.quick_commands=false;
   test.cmd("WinMax;AutoComplete(0);DocClear(,1);");
-  test.cmd("CBlkDev *spbd=BlkDevNextFreeSlot('B',BDT_RAM);");
-  test.cmd(R"(spbd->max_blk=4095;BlkDevAdd(spbd,,0,1);HomeSet("B:/");)");
+  test.setup_ram_disk("spbd",'B',4095,"HomeSet(\"B:/\");");
   test.cmd(R"("MOUSE %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
   const auto mouse=test.addresses("MOUSE ",{16,1,1});
   test.cmd(R"("SPAN %X %X %X\n",&Fs->next_ode,&Fs->draw_it,&Fs->animate_task;)");
   const auto [head,draw,animate]=test.addresses("SPAN ");
-  test.quick_commands=quick;
   const auto read=[&](uint64_t addr) { return ReadPhysical<1>(test.vm,addr)[0]; };
   const auto old_ode=read(head),old_draw=read(draw),old_animate=read(animate);
   test.cmd(test.reference ? R"(ExeFile("T:/Apps/Span/Run.HC.Z");)" :

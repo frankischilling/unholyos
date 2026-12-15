@@ -735,7 +735,7 @@ struct CCharacterGraphicsTest
 
   bool quick_pointer() const {
     // Only the measured graphics and file tests use shorter mouse waits.
-    return !reference && (desktop == CDesktopTest::SpriteCode ||
+    return !reference && (spline || desktop == CDesktopTest::SpriteCode ||
                           desktop == CDesktopTest::SpriteResourceActions ||
                           desktop == CDesktopTest::DocGraphics ||
                           desktop == CDesktopTest::FileManager ||

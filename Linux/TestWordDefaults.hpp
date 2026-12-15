@@ -4,8 +4,7 @@ static void VerifyWordDefaults(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(180s);
   test.cmd("WinMax;AutoComplete(0);");
-  test.cmd("CBlkDev *wdbd=BlkDevNextFreeSlot('B',BDT_RAM);");
-  test.cmd("wdbd->max_blk=511;BlkDevAdd(wdbd,,0,1);Drv('B');");
+  test.setup_ram_disk("wdbd",'B',511,"Drv('B');");
   if (test.reference) {
     const auto path=fs::absolute("Linux/Fixtures/WordDefaultProbe.HC");
     test.upload(path,false,false);
