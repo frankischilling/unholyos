@@ -90,6 +90,17 @@ int main()
   assert(status.Valid(cmd));
   status.tag=8;
   assert(!status.Valid(cmd));
+  uint8_t invalid[18]{0xF0,0,5,0,0,0,0,11,0,0,0,0,0x20};
+  assert(USBUnsupportedSync(0x653D0930,invalid));
+  assert(!USBUnsupportedSync(0x653D0931,invalid));
+  invalid[0]=0x71;
+  assert(!USBUnsupportedSync(0x653D0930,invalid));
+  invalid[0]=0x70;
+  invalid[2]=3;
+  assert(!USBUnsupportedSync(0x653D0930,invalid));
+  invalid[2]=5;
+  invalid[12]=0x24;
+  assert(!USBUnsupportedSync(0x653D0930,invalid));
   TestWheel();
   // The iMac's HP keyboard exposes a second, non-boot HID interface.
   uint8_t config[]{
