@@ -17,8 +17,9 @@ static unsigned Weight(std::string_view target)
   // Adam failures and FixedPoint use the four Dec 15 runs in docs/Boot.md.
   // Dec 15 local GCC runs with faster setup cover the assembler label
   // tests, AOT imports and module order, and the supplemental runtime.
-  // Disk boots, supplementary DVD, source maps, document highlighting
-  // and the raw compiler use the Dec 15 hosted timings in docs/Boot.md.
+  // Supplementary DVD and document highlighting use Dec 15 hosted times.
+  // Disk boots, source maps, the raw compiler and float branches use
+  // the Dec 15 local timings with shorter command intervals.
   // Mouse timings use the Dec 15 local runs. Bling and CPURep run alone
   // on their shards, so charge them for all four Make slots.
   constexpr std::pair<std::string_view,unsigned> weights[]{
@@ -111,7 +112,7 @@ static unsigned Weight(std::string_view target)
       {"test-disk-check", 5},
       {"test-disk-check-source", 5},
       {"test-disk-demos", 25},
-      {"test-distro-boot", 90},
+      {"test-distro-boot", 75},
       {"test-doc-border-labels", 5},
       {"test-doc-callbacks", 25},
       {"test-doc-clipboard", 15},
@@ -156,6 +157,7 @@ static unsigned Weight(std::string_view target)
       {"test-fixed-array-init", 5},
       {"test-fixed-point-lecture", 105},
       {"test-flap-bat", 25},
+      {"test-float-branches", 25},
       {"test-float-equality", 15},
       {"test-flood-spans", 30},
       {"test-flood-spans-4", 35},
@@ -230,7 +232,7 @@ static unsigned Weight(std::string_view target)
       {"test-native-imports", 5},
       {"test-native-kernel-image", 25},
       {"test-native-link", 15},
-      {"test-native-raw-compiler", 55},
+      {"test-native-raw-compiler", 40},
       {"test-native-source-map", 5},
       {"test-nested-redsea", 5},
       {"test-ode-steps", 35},
@@ -274,7 +276,7 @@ static unsigned Weight(std::string_view target)
       {"test-snd-wave", 5},
       {"test-sound-effects", 5},
       {"test-source-directives", 5},
-      {"test-source-map", 50},
+      {"test-source-map", 40},
       {"test-span", 30},
       {"test-speedline-demo", 15},
       {"test-sprite-bitmap", 40},
@@ -313,7 +315,7 @@ static unsigned Weight(std::string_view target)
       {"test-supplemental-key-help", 15},
       {"test-supplemental-point-records", 15},
       {"test-supplemental-processor-defines", 30},
-      {"test-supplemental-runtime", 45},
+      {"test-supplemental-runtime", 40},
       {"test-supplemental-theme", 55},
       {"test-system-defines", 5},
       {"test-task-cleanup-1", 20},

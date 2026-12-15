@@ -514,9 +514,19 @@ struct CCharacterGraphicsTest
     TypeGuestText(vm, text, command && !reference && quick_commands);
   }
 
+  void type_command(std::string_view text)
+  {
+    // Keep terminal input on one sendkey queue. Desktop tests mix
+    // commands with held keys and shortcuts and need the longer interval.
+    if (!reference && quick_commands && desktop == CDesktopTest::None)
+      GuestTextKeys(text, [&](const std::string &key) { TapGuestKey(vm, key, 2ms, 7ms); });
+    else
+      type(text, true);
+  }
+
   void cmd(std::string_view text)
   {
-    type(text, true);
+    type_command(text);
     key("ret");
   }
 
@@ -579,12 +589,7 @@ struct CCharacterGraphicsTest
   }
 
   void enter_setup(std::string_view line) {
-    // Keep setup and ordinary input on the same QEMU sendkey queue.
-    // Desktop tests interleave setup with held keys and multi-key shortcuts.
-    if (!reference && quick_commands && desktop == CDesktopTest::None)
-      GuestTextKeys(line, [&](const std::string &key) { TapGuestKey(vm, key, 2ms, 7ms); });
-    else
-      type(line, true);
+    type_command(line);
     wait_text(line);
     key("ret");
   }
