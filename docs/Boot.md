@@ -2545,10 +2545,10 @@ another terminal expression returning 63.
 Run the focused native and reference tests using QEMU 8.2.2:
 
 ```sh
-make -j4 BUILD=build/gr-splines
-make BUILD=build/gr-splines build/gr-splines/Linux/TestBoot
+make -j4 BUILD=build/gr-splines build/gr-splines/unholyos-test.iso \
+  build/gr-splines/Linux/TestBoot
 build/gr-splines/Linux/TestBoot --spline qemu-system-x86_64 \
-  build/gr-splines/unholyos.iso build/gr-splines/spline-native
+  build/gr-splines/unholyos-test.iso build/gr-splines/spline-native
 build/gr-splines/Linux/TestBoot --spline-reference qemu-system-x86_64 \
   <reference.iso> build/gr-splines/spline-reference
 make -j4 BUILD=build/gr-splines test
