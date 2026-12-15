@@ -75,8 +75,36 @@ static void Check(unsigned w,unsigned h)
   verify(false,0);
 }
 
+static void CheckVideo()
+{
+  constexpr unsigned n=640*480;
+  std::vector<uint8_t> src(n/2),cache(n/2),overlay(n,0x70),frame(320*240*3);
+  std::vector<uint32_t> ram(n);
+  uint32_t colors[16]{0x123456};
+  CGrEFIScreen screen{};
+  auto draw=[&](CGrVideo v) {
+    screen.Update(ram.data(),640,640,480,colors,src.data(),cache.data(),false,false,0,v);
+  };
+  CGrVideo v{frame.data(),overlay.data(),11,8,320,240,false};
+  frame[2]=255;
+  overlay[8*640+12]=0;
+  draw(v);
+  if (ram[8*640+11]!=0xFF0000 || ram[8*640+12]!=colors[0] ||
+      ram[8*640+10]!=colors[0])
+    std::abort();
+  v.left=320;
+  v.rgb=true;
+  draw(v);
+  if (ram[8*640+11]!=colors[0] || ram[8*640+320]!=255)
+    std::abort();
+  draw({});
+  if (ram[8*640+320]!=colors[0])
+    std::abort();
+}
+
 int main()
 {
+  CheckVideo();
   Check(640,480);
   Check(641,481);
   Check(1024,768);

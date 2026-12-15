@@ -1,0 +1,20 @@
+$WW,1$$FG,5$$TX+CX,"iMac audio"$$FG$
+
+$FG,2$Snd(60);Sleep(500);Snd;$FG$
+Start a tone, wait half a second and stop it. Snd uses the TempleOS piano key number. Zero is silence. $FG,2$Beep(60);$FG$ plays a short tone. See $LK,"Sound",A="FI:::/Doc/Snd.DD"$.
+
+Ctrl-Alt-M toggles mute. $FG,2$IsMute;$FG$ reads the flag and $FG,2$Mute(FALSE);$FG$ clears it. The HDA driver checks the Realtek headphone jack at the start of each note. Stop the current sound and play another after plugging in headphones.
+
+$FG,5$Microphone$FG$
+$FG,2$I64 HDMicRead(U16 *samples,I64 frames);$FG$
+Call only when you want to capture sound. Supply space for 1 to 4096 stereo frames, four bytes per frame. Samples are interleaved signed 16-bit left and right values at 48000 frames per second. The result is the count captured or zero on failure.
+
+$FG,2$U16 *s=MAlloc(4096);
+if (s) {
+  "%d frames\n",HDMicRead(s,1024);
+  Free(s);
+}$FG$
+
+This reads into memory and saves no file. Speakers were heard on the iMac. Check the physical jack and microphone independently. The camera program never calls HDMicRead.
+
+$LK,"iMac hardware",A="FI:::/Doc/iMac.DD"$

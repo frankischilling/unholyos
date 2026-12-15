@@ -1,3 +1,3 @@
-// Local preview only. Any key closes the iSight.
-"iSight  320x240  |  Press any key to close.\n";
-ISightPreview;
+// A separate user task leaves the launching terminal available.
+"Click the iSight window and press a key to stop.\n";
+User("ISightPreview;\n");

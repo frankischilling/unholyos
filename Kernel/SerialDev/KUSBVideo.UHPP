@@ -118,3 +118,14 @@ inline uint32_t USBVideoColor(int y,int u,int v,bool rgb)
   unsigned blue=USBVideoClamp((c+516*d)>>8);
   return rgb?(blue<<16)|(green<<8)|red:(red<<16)|(green<<8)|blue;
 }
+
+inline void USBVideoBGR(uint8_t *out,const uint8_t *p,unsigned n)
+{
+  for (;n>=4;n-=4,p+=4)
+    for (unsigned k=0;k<4;k+=2) {
+      unsigned c=USBVideoColor(p[k],p[1],p[3],false);
+      *out++=uint8_t(c);
+      *out++=uint8_t(c>>8);
+      *out++=uint8_t(c>>16);
+    }
+}

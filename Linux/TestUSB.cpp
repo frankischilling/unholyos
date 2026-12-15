@@ -76,6 +76,10 @@ static void TestISight()
   assert(!frame.Packet(a,4,out,4) && !frame.Packet(a,4,out,4));
   assert(!frame.Packet(b,4,out,4));
   assert(!frame.Packet(a,1,out,4));
+  uint8_t pair[]{16,128,235,128},bgr[7]{0,0,0,0,0,0,42};
+  USBVideoBGR(bgr,pair,4);
+  assert(!bgr[0] && !bgr[1] && !bgr[2] && bgr[3]==255 && bgr[4]==255 &&
+         bgr[5]==255 && bgr[6]==42);
   assert(USBVideoColor(16,128,128,false)==0);
   assert(USBVideoColor(235,128,128,true)==0xFFFFFF);
   assert(USBVideoColor(81,90,240,false)==0xFF0000);

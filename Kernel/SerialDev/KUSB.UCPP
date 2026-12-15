@@ -729,7 +729,9 @@ constexpr unsigned cam_slots=64,cam_port=3;
 alignas(4096) uint32_t cam_list[1024];
 CUSBVideoTD cam_td[cam_slots];
 alignas(4096) uint8_t cam_data[cam_slots][8*3072];
-uint8_t cam_image[320*240*2];
+uint8_t cam_image[320*240*2],cam_bgr[320*240*3];
+bool cam_copy,cam_preview;
+CTask *cam_owner;
 CUSBVideoFrame cam_frame;
 unsigned cam_bytes,cam_cursor,cam_frames,cam_errors;
 uint64_t cam_lease,cam_deadline;
@@ -746,6 +748,7 @@ void CameraOff()
   op[17+cam_port]=0x1000;
   HighWait(op[17+cam_port],0x100,0,100);
   op[16]=0;
+  MemSet(cam_bgr,0,sizeof(cam_bgr));
   MemSet(cam_image,0,sizeof(cam_image));
   MemSet(cam_data,0,sizeof(cam_data));
   VGAFlush();
@@ -807,26 +810,14 @@ unsigned CameraStart()
   return 0;
 }
 
-void CameraDraw()
+// Skip a frame if its previous copy is still being read on another CPU.
+void CameraPublish()
 {
-  // Double each pixel into the normal 640x480 desktop rectangle.
-  for (unsigned y=0;y<240;y++) {
-    auto *row=reinterpret_cast<volatile uint32_t *>(sys_efi.frame+2*y*sys_efi.pitch);
-    auto *next=row+sys_efi.pitch/4;
-    auto *p=cam_image+640*y;
-    for (unsigned x=0;x<640;x+=4,p+=4) {
-      auto a=USBVideoColor(p[0],p[1],p[3],sys_efi.rgb);
-      auto b=USBVideoColor(p[2],p[1],p[3],sys_efi.rgb);
-      row[x]=a;
-      row[x+1]=a;
-      row[x+2]=b;
-      row[x+3]=b;
-      next[x]=a;
-      next[x+1]=a;
-      next[x+2]=b;
-      next[x+3]=b;
-    }
-  }
+  if (__atomic_test_and_set(&cam_copy,__ATOMIC_ACQUIRE))
+    return;
+  USBVideoBGR(cam_bgr,cam_image,sizeof(cam_image));
+  ++cam_frames;
+  __atomic_clear(&cam_copy,__ATOMIC_RELEASE);
 }
 
 void CameraPoll()
@@ -852,8 +843,7 @@ void CameraPoll()
       } else if (n) {
         __atomic_thread_fence(__ATOMIC_ACQUIRE);
         if (cam_frame.Packet(cam_data[slot]+i*cam_bytes,n,cam_image,sizeof(cam_image))) {
-          CameraDraw();
-          ++cam_frames;
+          CameraPublish();
           cam_deadline=GetTSC()+Ticks(3000);
         }
       }
@@ -973,25 +963,29 @@ void Poll(CUSBPort &p)
 // The window manager closes abandoned previews even in text mode.
 void ISightService()
 {
-  if (__atomic_load_n(&camera_state,__ATOMIC_ACQUIRE)!=2)
+  if (!sys_efi.frame || __atomic_load_n(&camera_state,__ATOMIC_ACQUIRE)!=2)
     return;
   auto lease=__atomic_load_n(&cam_lease,__ATOMIC_ACQUIRE);
   if (!(SYS_RUN_LEVEL&RLF_VGA) || GetTSC()>=lease || GetTSC()>=cam_deadline ||
       !HighReady(&high_bus[1],cam_port)) {
+    if (__atomic_test_and_set(&cam_copy,__ATOMIC_ACQUIRE))
+      return;
     CameraOff();
+    __atomic_store_n(&cam_owner,nullptr,__ATOMIC_RELEASE);
+    __atomic_clear(&cam_copy,__ATOMIC_RELEASE);
     __atomic_store_n(&camera_state,0,__ATOMIC_RELEASE);
-  }
+  } else
+    CameraPoll();
 }
 
-bool ISightDisplay()
+const uint8_t *ISightDisplay(const CTask *task)
 {
-  if (__atomic_load_n(&camera_state,__ATOMIC_ACQUIRE)!=2)
-    return false;
-  CameraPoll();
-  return true;
+  return sys_efi.frame && __atomic_load_n(&camera_state,__ATOMIC_ACQUIRE)==2 &&
+         cam_preview && task==__atomic_load_n(&cam_owner,__ATOMIC_ACQUIRE) &&
+         cam_frames?cam_bgr:nullptr;
 }
 
-extern "C" int64_t ISightPreviewCpp()
+extern "C" int64_t WebCamStartCpp(uint8_t preview)
 {
   if (!sys_efi.frame || !sys_efi.dvd || !(SYS_RUN_LEVEL&RLF_VGA) ||
       !sys_winmgr_task || high_bus[1].ports<=cam_port || high_fault) {
@@ -1021,9 +1015,55 @@ extern "C" int64_t ISightPreviewCpp()
     return 0;
   }
   __atomic_store_n(&cam_lease,GetTSC()+Ticks(2000),__ATOMIC_RELEASE);
+  cam_preview=preview;
+  __atomic_store_n(&cam_owner,CurrentTask(),__ATOMIC_RELEASE);
   __atomic_store_n(&camera_state,2,__ATOMIC_RELEASE);
+  return 1;
+}
+
+static bool CameraOwned()
+{
+  return sys_efi.frame && __atomic_load_n(&camera_state,__ATOMIC_ACQUIRE)==2 &&
+         __atomic_load_n(&cam_owner,__ATOMIC_ACQUIRE)==CurrentTask();
+}
+
+extern "C" int64_t WebCamReadCpp(uint8_t *dst,int64_t capacity,int64_t after)
+{
+  if (!dst || capacity<int64_t(sizeof(cam_bgr)) || after<0)
+    return -2;
+  if (!CameraOwned())
+    return -1;
+  if (__atomic_test_and_set(&cam_copy,__ATOMIC_ACQUIRE))
+    return 0;
+  int64_t result=-1;
+  if (CameraOwned()) {
+    __atomic_store_n(&cam_lease,GetTSC()+Ticks(2000),__ATOMIC_RELEASE);
+    result=0;
+    if (cam_frames>after) {
+      MemCpy(dst,cam_bgr,sizeof(cam_bgr));
+      result=cam_frames;
+    }
+  }
+  __atomic_clear(&cam_copy,__ATOMIC_RELEASE);
+  return result;
+}
+
+extern "C" int64_t WebCamStopCpp()
+{
+  if (!CameraOwned())
+    return -1;
+  __atomic_store_n(&cam_lease,0,__ATOMIC_RELEASE);
+  while (CameraOwned())
+    SleepCpp(5);
+  return cam_frames;
+}
+
+extern "C" int64_t ISightPreviewCpp()
+{
+  if (!WebCamStartCpp(true))
+    return 0;
   bool closing=false;
-  while (__atomic_load_n(&camera_state,__ATOMIC_ACQUIRE)==2) {
+  while (CameraOwned()) {
     if (!closing)
       closing=ScanKeyCpp(nullptr,nullptr,false);
     __atomic_store_n(&cam_lease,closing?0:GetTSC()+Ticks(2000),__ATOMIC_RELEASE);
