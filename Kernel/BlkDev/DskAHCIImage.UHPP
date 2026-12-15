@@ -35,12 +35,26 @@ struct CExtent
   uint64_t start,count;
 };
 
+struct CData
+{
+  CExtent part[10];
+  uint8_t index[10];
+  unsigned count;
+};
+
 template<class Read>
-bool Partitions(Read read,uint64_t sectors,CExtent &esp,CExtent &disk)
+bool Partitions(Read read,uint64_t sectors,CExtent &esp,CExtent &disk,CData *data=nullptr)
 {
   uint8_t s[512];
-  if (sectors<128 || !read(0,s) || U16(s+510)!=0xAA55 || s[450]!=0xEE ||
-      !read(1,s) || U64(s)!=0x5452415020494645ULL || U32(s+12)!=92 ||
+  if (sectors<128 || !read(0,s) || U16(s+510)!=0xAA55 || s[450]!=0xEE)
+    return false;
+  if (data) {
+    data->count=0;
+    if (sectors>UINT32_MAX || U32(s+454)!=1 || U32(s+458)!=sectors-1 ||
+        s[466] || s[482] || s[498])
+      return false;
+  }
+  if (!read(1,s) || U64(s)!=0x5452415020494645ULL || U32(s+12)!=92 ||
       U64(s+24)!=1 || U64(s+32)!=sectors-1 || U64(s+72)!=2 ||
       U32(s+80)!=128 || U32(s+84)!=128)
     return false;
@@ -72,6 +86,18 @@ bool Partitions(Read read,uint64_t sectors,CExtent &esp,CExtent &disk)
         if (first<used[k].start+used[k].count && last>=used[k].start)
           return false;
       used[n++]={first,last-first+1};
+      if (data) {
+        // Microsoft Basic Data. Skip platform, hidden and no-automount
+        // partitions even though this path never enables writes.
+        if (a==0x4433B9E5EBD0A0A2ULL && b==0xC79926B7B668C087ULL &&
+            !(U64(p+48)&0xC000000000000001ULL)) {
+          if (data->count==10)
+            return false;
+          data->index[data->count]=(i-2)*4+j/128;
+          data->part[data->count++]=used[n-1];
+        }
+        continue;
+      }
       CExtent *target=nullptr;
       if (a==0x11D2F81FC12A7328ULL && b==0x3BC93EC9A0004BBAULL)
         target=&esp;
@@ -85,7 +111,7 @@ bool Partitions(Read read,uint64_t sectors,CExtent &esp,CExtent &disk)
       }
     }
   }
-  return (esp.count || disk.count) && ~crc==entries;
+  return ~crc==entries && (data?data->count!=0:esp.count || disk.count);
 }
 
 template<class Read>

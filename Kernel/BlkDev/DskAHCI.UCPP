@@ -230,7 +230,8 @@ static int64_t MountOne()
   BootSerialReport("AHCI identified disk and read sector zero\r\n");
   if (mbr.signature!=0xAA55)
     return 0;
-  for (unsigned i=0;i<4;i++) {
+  bool gpt=sys_efi.bytes && mbr.p[0].type==0xEE;
+  for (unsigned i=0;!gpt && i<4;i++) {
     CMBRPrt part;
     MemCpy(&part,reinterpret_cast<const uint8_t *>(&mbr)+
                   offsetof(CMasterBoot,p)+i*sizeof(part),sizeof(part));
@@ -246,7 +247,7 @@ static int64_t MountOne()
     window.first=part.offset;
     window.end=window.first+part.size;
   }
-  if (!window.end)
+  if (!gpt && !window.end)
     return 0;
   if (image.count) {
     uint8_t sector[BLK_SIZE];
@@ -259,11 +260,17 @@ static int64_t MountOne()
   if (!bd)
     return 0;
   bd->base0=base;
-  if (!BlkDevAddCpp(bd,INT64_MIN,false,false))
+  if (gpt)
+    bd->flags|=BDF_READ_ONLY;
+  auto mounted=BlkDevAddCpp(bd,INT64_MIN,false,false);
+  if (!mounted) {
+    if (gpt)
+      PutS("GPT disk left unmounted\n");
     return 0;
+  }
   writable=window;
   BootSerialReport("AHCI mounted partition\r\n");
-  return 1;
+  return mounted;
 }
 
 int64_t MountAHCI()
