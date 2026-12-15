@@ -91,6 +91,33 @@ replacement keyboard and wheel mouse. A virtual FAT32 stick mounted on
 F. After the guest wrote a file, the host read it with mtools. The guest
 read the same bytes after reconnecting the stick to the other controller.
 
+## Built-in sound
+
+`Kernel/KMisc.HC` in Terry A. Davis's source uses a PIT divisor for
+`Snd`. EFI keeps that path and sends the same divisor to the HDA driver.
+The driver builds a repeating stereo square wave at 48 kHz. On the
+iMac8,1 ALC889A it checks the headphone jack when each new note starts.
+Try `Beep(60);` with the jack empty and again with headphones plugged in.
+The speaker pins are 0x14 and 0x16. Pin 0x15 drives the jack.
+
+`HDMicRead` is an extension. It reads 1 to 4096 stereo frames on
+request. The caller supplies four bytes per frame. The result is the
+number of frames copied, or zero if the capture failed. Each frame holds
+two signed 16-bit samples. For example, run the following with the
+matching compiler installed.
+
+```c
+U16 *samples=MAlloc(4096);
+HDMicRead(samples,1024);
+Free(samples);
+```
+
+`make test-hda` checks note duration, sample bounds and stereo levels.
+QEMU 8.2.2 with an ICH9 HDA controller at 00:1b.0 and hda-duplex
+produced a 440.235 Hz recording for `Snd(60);`. A separate run with the
+null audio backend returned 1024 frames. The virtual codec uses different
+pins. These tests leave physical routing and input levels unverified.
+
 ## Display size, wheel and CPU checks
 
 Press **Ctrl+Alt+W** on an EFI display larger than 640 by 480. Press it

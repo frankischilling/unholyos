@@ -1,6 +1,7 @@
 #include "KernelB.UHPP"
 #include "BootEFI.UHPP"
 #include "SerialDev/KUSB.UHPP"
+#include "SerialDev/HDA.UHPP"
 #ifdef UNHOLYOS_BOOT_TESTS
 #include "../Linux/BootProbe.hpp"
 #endif
@@ -249,6 +250,7 @@ extern "C" void KMainCpp()
   if (sys_efi.dvd) {
     BootPutS("Starting USB input");
     USBInitAll();
+    HDInit();
   }
   if (!KbdInit())
     BootInitError("the PS/2 keyboard\r\n");

@@ -417,7 +417,7 @@ void CPURepHC(), PCIRepHC(), MemBIOSRepHC(), MemPageRepHC();
 void SysTimerReadHC(), tSHC(), TimeCalHC(), BlinkHC(), BusyHC(), SleepUntilHC(), SleepHC(), Ona2FreqHC(), Freq2OnaHC();
 void EndianU16HC(), EndianU32HC(), EndianI64HC();
 void PortNopHC(), BCntHC(), HPETHC(), SysDbgHC(), IsSysDbgHC();
-void SndHC(), ScrnCastHC(), SndRstHC(), BeepHC(), MuteHC(), IsMuteHC();
+void HDMicReadHC(), SndHC(), ScrnCastHC(), SndRstHC(), BeepHC(), MuteHC(), IsMuteHC();
 void SilentHC(), IsSilentHC();
 void GR2MVHC(), SndShiftHC(), AUWriteHC();
 void SawHC(), FullSawHC(), CawHC(), FullCawHC(), TriHC(), FullTriHC();

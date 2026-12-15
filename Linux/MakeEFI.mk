@@ -12,7 +12,15 @@ $(BUILD)/Linux/TestEFIMemory: Linux/TestEFIMemory.cpp Adam/Opt/Boot/EFIMemory.UH
 test-efi-memory: $(BUILD)/Linux/TestEFIMemory
 	$<
 
-test: test-efi-memory
+test: test-efi-memory test-hda
+
+.PHONY: test-hda
+$(BUILD)/Linux/TestHDA: Linux/TestHDA.cpp Kernel/SerialDev/HDA.UHPP
+	mkdir -p $(@D)
+	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
+
+test-hda: $(BUILD)/Linux/TestHDA
+	$<
 
 $(BUILD)/Linux/TestEFIScreen: Linux/TestEFIScreen.cpp Adam/Gr/GrScrnEFI.UHPP
 	mkdir -p $(@D)
