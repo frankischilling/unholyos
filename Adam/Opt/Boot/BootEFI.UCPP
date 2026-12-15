@@ -108,11 +108,8 @@ static bool Screen(CBootServices &bs,CBootEFI &boot)
   return true;
 }
 
-struct CDesc
-{
-  U32 type,pad;
-  U64 start,virt,pages,attr;
-};
+#include "EFIMemory.UHPP"
+static CEFIMemory ram;
 
 static U8 memory_map[128*1024] __attribute__((aligned(8)));
 
@@ -138,7 +135,7 @@ static U64 Available(U64 start,U64 limit,U64 bytes,U64 stride)
 }
 
 extern "C" const U8 EFI_DVD[],EFI_DVD_END[];
-extern "C" [[noreturn]] void EFI_ENTER(const U8 *,U64,CBootEFI *,U64,U32,U32);
+extern "C" [[noreturn]] void EFI_ENTER(const U8 *,U64,CBootEFI *,CEFIMemory *,U32,U32);
 
 #ifndef EFI_HARD_DRIVE
 struct [[gnu::packed]] CExtent
@@ -230,20 +227,23 @@ extern "C" U64 EfiMain(void *image,CSystemTable *st)
     U64 bytes=sizeof(memory_map),key,stride;
     U32 version;
     if (bs.map(&bytes,memory_map,&key,&stride,&version) ||
-        stride<sizeof(CDesc) || bytes%stride)
+        bytes>sizeof(memory_map) || stride<sizeof(CDesc) || stride%8 || bytes%stride)
       return unsupported;
     auto low=Available(0x100000,0x1000000,bytes,stride);
-    auto limit=Available(0x1000000,0x40000000,bytes,stride)&~0xFFFFULL;
+    if (!ram.Build(memory_map,bytes,stride,low)) {
+      print(u"Invalid or fragmented EFI memory map.\r\n");
+      return unsupported;
+    }
     // iMac8,1 reserves the page at 0x8F000 for ACPI NVS. The kernel
     // ends below it and the initial stack lives on the other side.
-    if (low<0x400000 || limit<0xC000000 || Available(0x7000,0x7C00+len,bytes,stride)<0x7C00+len ||
+    if (Available(0x7000,0x7C00+len,bytes,stride)<0x7C00+len ||
         Available(0x96000,0x97000,bytes,stride)<0x97000) {
       if (!attempt) {
         print(u"Fixed kernel addresses or low memory unavailable. Limits ");
         hex(Available(0x7000,0x7C00+len,bytes,stride));
         hex(Available(0x96000,0x97000,bytes,stride));
         hex(low);
-        hex(limit);
+        hex(ram.count);
         print(u"\r\n");
       }
       return unsupported;
@@ -252,7 +252,7 @@ extern "C" U64 EfiMain(void *image,CSystemTable *st)
     boot.mp_page=Available(0x97000,0x98000,bytes,stride)==0x98000;
     U64 result=bs.exit_boot(image,key);
     if (!result)
-      EFI_ENTER(kernel,len,&boot,limit|(low<<32),source,lba);
+      EFI_ENTER(kernel,len,&boot,&ram,source,lba);
     if (result!=((1ULL<<63)|2))
       return result;
   }

@@ -229,10 +229,60 @@ extern "C" CBlkDev *ATAMountCpp(uint8_t first_drv_let,int64_t type,int64_t base0
   return BlkDevAddCpp(res,INT64_MIN,false,false)?res:nullptr;
 }
 
+// EFI can leave ICH8M IDE in PCI native mode. Compatibility channels
+// always use the legacy ports regardless of the contents of their BARs.
+int64_t MountEFIDVD()
+{
+  int64_t count=0;
+  for (unsigned d=0;d<32;d++) {
+    if (PCIReadU16(0,d,0,0)==0xFFFF)
+      continue;
+    unsigned functions=PCIReadU8(0,d,0,14)&128?8:1;
+    for (unsigned f=0;f<functions;f++) {
+      auto cls=PCIReadU32(0,d,f,8);
+      if (cls>>16!=0x0101)
+        continue;
+      auto command=PCIReadU16(0,d,f,4);
+      if (!(command&1))
+        continue;
+      for (unsigned ch=0;ch<2;ch++) {
+        uint32_t cmd=ch?0x170:0x1F0,ctrl=ch?0x374:0x3F4;
+        if (cls&(0x100U<<(ch*2))) {
+          cmd=PCIReadU32(0,d,f,0x10+ch*8);
+          ctrl=PCIReadU32(0,d,f,0x14+ch*8);
+          if ((cmd&7)!=1 || (ctrl&3)!=1 || cmd<8 || ctrl<4 ||
+              cmd>UINT16_MAX || ctrl>UINT16_MAX)
+            continue;
+          cmd&=~7U;
+          ctrl&=~3U;
+        }
+        for (unsigned unit=0;unit<2;unit++) {
+          bool present=false;
+          for (size_t i=0;i<BLKDEVS_NUM;i++) {
+            auto &bd=blkdev.blkdevs[i];
+            if (bd.bd_signature==BD_SIGNATURE_VAL && bd.base0==cmd && bd.unit==unit)
+              present=true;
+          }
+          CBlkDev probe{};
+          probe.base0=cmd;
+          probe.base1=ctrl;
+          probe.unit=unit;
+          if (!present && ATAProbe(probe)==BDT_ATAPI &&
+              ATAMountCpp(blkdev.first_dvd_drv_let,BDT_ATAPI,cmd,ctrl,unit)) {
+            BootSerialReport("EFI mounted ATAPI drive\r\n");
+            count++;
+          }
+        }
+      }
+    }
+  }
+  return count;
+}
+
 extern "C" int64_t MountIDEAutoCpp()
 {
   if (sys_efi.dvd)
-    return blkdev.mount_ide_auto_cnt=MountAHCI();
+    return blkdev.mount_ide_auto_cnt=MountAHCI()+MountEFIDVD();
   int64_t res=0;
   CATARep *head=nullptr,*ata_drv=nullptr,*atapi_drv=nullptr;
   ATARepCpp(false,true,&head);

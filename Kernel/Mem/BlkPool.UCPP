@@ -1,4 +1,5 @@
 #include "../KernelB.UHPP"
+#include "../BootEFI.UHPP"
 
 static void BlkPoolMemInit(uintptr_t base,uint64_t bytes)
 {
@@ -79,13 +80,28 @@ bool BlkPoolsInit(CTask *task)
   else if (total > 0x80000000)
     code_limit = total / 4;
 
+  // EFI can put the loader, runtime services or ACPI inside the code pool.
+  // Keep code contiguous and give the remaining extents to the data pool.
+  if (sys_efi.dvd) {
+    const auto &first=MEM_E820[1];
+    if (first.type!=1 || first.base!=SYS_16MEG_AREA_LIMIT)
+      return false;
+    if (total<=0x80000000) {
+      code_limit=first.base+first.len;
+      // A small island above a hole cannot hold even the initial RAM disk.
+      if (MEM_E820[2].type && total>0x10000000)
+        code_limit=code_limit<total/2?code_limit:total/2;
+    } else if (code_limit>first.base+first.len)
+      code_limit=first.base+first.len;
+    code_limit&=~uint64_t(MEM_PAG_SIZE-1);
+  }
   if (code_limit <= SYS_16MEG_AREA_LIMIT ||
       !BlkPoolAdd(SYS_CODE_BP, SYS_16MEG_AREA_LIMIT,
                   (code_limit - SYS_16MEG_AREA_LIMIT) >> MEM_PAG_BITS,true))
     return false;
   MEM_HEAP_LIMIT = code_limit - 1;
 
-  if (code_limit < total) {
+  if (code_limit < total || (sys_efi.dvd && MEM_E820[2].type)) {
     for (const auto &range : MEM_E820) {
       if (!range.type)
         break;

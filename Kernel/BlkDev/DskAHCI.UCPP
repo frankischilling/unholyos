@@ -213,12 +213,12 @@ static int64_t MountOne()
     auto read=[](uint64_t blk,uint8_t *p) {return AHCIRead(p,blk,1);};
     AHCIImage::CExtent found{};
     if (!AHCIImage::Find(read,sectors,found)) {
-      BootSerialReport("No contiguous UNHOLYOS.IMG on the EFI partition\r\n");
+      BootSerialReport("No valid UnholyOS disk container or contiguous image\r\n");
       return 0;
     }
     image=found;
     disk.max_blk=image.count-1;
-    BootSerialReport("AHCI opened UNHOLYOS.IMG\r\n");
+    BootSerialReport("AHCI opened UnholyOS disk\r\n");
   }
   if (!ATAReadBytes(disk,reinterpret_cast<uint8_t *>(&mbr),0,sizeof(mbr))) {
     PutS("AHCI identify or sector zero read failed\n");
