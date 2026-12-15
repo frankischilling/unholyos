@@ -10,6 +10,8 @@ static bool IsAHCI(const CBlkDev &bd)
 // Port zero is reserved for the read-only DVD carried by the EFI loader.
 static bool EFIDvd(const CBlkDev &bd)
 {
+  if (!sys_efi.bytes)
+    return false;
   return sys_efi.dvd && bd.type==BDT_ATAPI && !bd.base0;
 }
 

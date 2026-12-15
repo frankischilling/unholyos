@@ -1,5 +1,7 @@
 #include "../KernelB.UHPP"
 #include "DskAHCI.UHPP"
+#include "DskAHCIImage.UHPP"
+#include "../BootEFI.UHPP"
 #include "DskAddDev.UHPP"
 
 extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);
@@ -22,6 +24,7 @@ CAHCIPort *port;
 uint32_t base;
 uint64_t sectors;
 CAHCIWindow writable;
+AHCIImage::CExtent image;
 bool offline,mounting;
 
 uint32_t Phys(const void *p)
@@ -109,13 +112,26 @@ bool Issue(uint8_t cmd,uint32_t blk,uint8_t cnt)
     __atomic_thread_fence(__ATOMIC_RELEASE);
     p.ci=1;
     uint64_t start=GetTSC(),timeout=uint64_t(cnts.time_stamp_freq)*5;
-    while ((p.ci&1) && !(p.is&errors) && GetTSC()-start<timeout)
+    // VMware can clear PxCI before the final byte count is visible.
+    // Require all completion fields before releasing the DMA buffer.
+    do {
+      if (p.is&errors)
+        break;
+      if (!(p.ci&1) && !(p.tfd&0xA9) && list[0].transferred==cnt*BLK_SIZE &&
+          !(p.is&errors)) {
+        __atomic_thread_fence(__ATOMIC_ACQUIRE);
+        return true;
+      }
       asm volatile("pause");
-    __atomic_thread_fence(__ATOMIC_ACQUIRE);
-    if (!(p.ci&1) && !(p.is&errors) && !(p.tfd&0xA9) &&
-        list[0].transferred==cnt*BLK_SIZE)
-      return true;
+    } while (GetTSC()-start<timeout);
   }
+  SerialPutS("AHCI cmd/lba/ci/is/tfd/bytes/freq ");
+  uint64_t status[]{cmd,blk,p.ci,p.is,p.tfd,list[0].transferred,uint64_t(cnts.time_stamp_freq)};
+  for (auto value:status) {
+    SerialPutHex(value);
+    SerialPutS(" ");
+  }
+  SerialPutS("\r\n");
   offline=true;
   Stop(p);
   BootSerialReport("AHCI command failed. Disk offline.\r\n");
@@ -137,12 +153,18 @@ bool AHCIIdentify(uint16_t (&id)[256])
   if (!count || (sectors && count!=sectors))
     return false;
   sectors=count;
+  if (image.count) {
+    id[60]=id[100]=image.count;
+    id[61]=id[101]=image.count>>16;
+    id[102]=id[103]=0;
+  }
   return true;
 }
 
 bool AHCIRead(uint8_t *buf,uint32_t blk,uint8_t cnt)
 {
-  if (!Issue(AHCI_READ,blk,cnt))
+  if ((image.count && uint64_t(blk)+cnt>image.count) ||
+      !Issue(AHCI_READ,image.start+blk,cnt))
     return false;
   MemCpy(buf,data,cnt*BLK_SIZE);
   return true;
@@ -158,7 +180,7 @@ bool AHCIWrite(const uint8_t *buf,uint32_t blk,uint8_t cnt)
   if (cnt>128 || !AHCIWritable(uint64_t(blk)*BLK_SIZE,cnt*BLK_SIZE))
     return false;
   MemCpy(data,buf,cnt*BLK_SIZE);
-  return Issue(AHCI_WRITE,blk,cnt);
+  return Issue(AHCI_WRITE,image.start+blk,cnt);
 }
 
 bool AHCIFlush()
@@ -166,9 +188,8 @@ bool AHCIFlush()
   return Issue(AHCI_FLUSH,0,0);
 }
 
-// Only an explicit MountIDEAuto call on EFI can start the controller.
-// Restrict writes to one supported primary MBR partition. In particular
-// the protective MBR on the iMac is never published as a drive.
+// The live DVD probes only on request. The hard-drive loader selects its
+// own image before the regular MBR mount. Never publish the parent disk.
 static int64_t MountOne()
 {
   if (!Start()) {
@@ -186,13 +207,26 @@ static int64_t MountOne()
   disk.type=BDT_ATA;
   disk.base0=base;
   CMasterBoot mbr;
-  if (!ATAReadCapacity(disk) ||
-      !ATAReadBytes(disk,reinterpret_cast<uint8_t *>(&mbr),0,sizeof(mbr))) {
+  if (!ATAReadCapacity(disk))
+    return 0;
+  if (!sys_efi.bytes && !image.count) {
+    auto read=[](uint64_t blk,uint8_t *p) {return AHCIRead(p,blk,1);};
+    AHCIImage::CExtent found{};
+    if (!AHCIImage::Find(read,sectors,found)) {
+      BootSerialReport("No contiguous UNHOLYOS.IMG on the EFI partition\r\n");
+      return 0;
+    }
+    image=found;
+    disk.max_blk=image.count-1;
+    BootSerialReport("AHCI opened UNHOLYOS.IMG\r\n");
+  }
+  if (!ATAReadBytes(disk,reinterpret_cast<uint8_t *>(&mbr),0,sizeof(mbr))) {
     PutS("AHCI identify or sector zero read failed\n");
     return 0;
   }
   const uint64_t args[]{sectors};
-  PrintCpp("AHCI disk %d sectors\n",1,args);
+  if (sys_efi.bytes)
+    PrintCpp("AHCI disk %d sectors\n",1,args);
   BootSerialReport("AHCI identified disk and read sector zero\r\n");
   if (mbr.signature!=0xAA55)
     return 0;
@@ -207,13 +241,20 @@ static int64_t MountOne()
       return 0;
     }
     if (window.end || (!MBRFAT32Type(part.type) && part.type!=MBR_PT_REDSEA) ||
-        !part.offset || !part.size || uint64_t(part.offset)+part.size>sectors)
+        !part.offset || !part.size || uint64_t(part.offset)+part.size>uint64_t(disk.max_blk)+1)
       return 0;
     window.first=part.offset;
     window.end=window.first+part.size;
   }
   if (!window.end)
     return 0;
+  if (image.count) {
+    uint8_t sector[BLK_SIZE];
+    if (window.first!=2048 || !AHCIRead(sector,window.first,1) ||
+        AHCIImage::U16(sector+510)!=0xAA55 ||
+        AHCIImage::U64(sector+71)!=0x534F594C4F484E55ULL)
+      return 0;
+  }
   auto *bd=BlkDevNextFreeSlot(blkdev.first_hd_drv_let,BDT_ATA);
   if (!bd)
     return 0;

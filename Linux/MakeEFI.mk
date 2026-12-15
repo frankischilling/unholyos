@@ -5,7 +5,7 @@ EFI_OBJ := $(BUILD)/EFI/BootEFI
 
 .PHONY: efi test-usb-hid test-ahci
 
-$(BUILD)/Linux/TestAHCI: Linux/TestAHCI.cpp Kernel/BlkDev/DskAHCI.UHPP
+$(BUILD)/Linux/TestAHCI: Linux/TestAHCI.cpp Kernel/BlkDev/DskAHCI.UHPP Kernel/BlkDev/DskAHCIImage.UHPP
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
 
@@ -25,11 +25,18 @@ test: test-usb-hid
 
 efi: $(EFI_APP)
 
-.PHONY: efi-usb-debug
+.PHONY: efi-usb-debug efi-hd
+efi-hd: $(EFI_DIR)/BOOTX64-HD.EFI $(HDD_IMAGE)
+
+$(EFI_OBJ)-HD.obj: private EFI_DEFINES := -DEFI_HARD_DRIVE
+$(EFI_OBJ)-HD.asm.obj: Adam/Opt/Boot/BootEFI.asm Kernel/KernelA.inc $(HDD_KERNEL)
+	mkdir -p $(@D)
+	$(NASM) -f win64 -DEFI_ISO='"$(HDD_KERNEL)"' $< -o $@
+
 efi-usb-debug: $(EFI_DIR)/BOOTX64-USB.EFI
 
 $(EFI_OBJ)-USB.obj: private EFI_DEFINES := -DEFI_USB_PANEL
-$(EFI_OBJ).obj $(EFI_OBJ)-USB.obj: Adam/Opt/Boot/BootEFI.UCPP Kernel/BootEFI.UHPP
+$(EFI_OBJ).obj $(EFI_OBJ)-USB.obj $(EFI_OBJ)-HD.obj: Adam/Opt/Boot/BootEFI.UCPP Kernel/BootEFI.UHPP
 	mkdir -p $(@D)
 	$(EFI_CXX) -x c++ -std=c++20 -target x86_64-pc-windows-msvc -Os -Wall -Wextra -Werror \
 	  -ffreestanding -fno-exceptions -fno-rtti -fno-stack-protector -mno-red-zone $(EFI_DEFINES) -c $< -o $@
@@ -40,6 +47,7 @@ $(EFI_OBJ).asm.obj: Adam/Opt/Boot/BootEFI.asm Kernel/KernelA.inc $(ISO)
 
 $(EFI_APP): $(EFI_OBJ).obj $(EFI_OBJ).asm.obj
 $(EFI_DIR)/BOOTX64-USB.EFI: $(EFI_OBJ)-USB.obj $(EFI_OBJ).asm.obj
-$(EFI_APP) $(EFI_DIR)/BOOTX64-USB.EFI:
+$(EFI_DIR)/BOOTX64-HD.EFI: $(EFI_OBJ)-HD.obj $(EFI_OBJ)-HD.asm.obj
+$(EFI_APP) $(EFI_DIR)/BOOTX64-USB.EFI $(EFI_DIR)/BOOTX64-HD.EFI:
 	mkdir -p $(@D)
 	$(LD) -mi386pep --subsystem 10 --image-base 0x30000000 -e EfiMain -s -o $@ $^
