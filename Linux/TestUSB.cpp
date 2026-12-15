@@ -61,6 +61,22 @@ int main()
     assert(!USBBulkFind(cfg,i,bulk));
   cfg[18]=0x82;
   assert(!USBBulkFind(cfg,sizeof(cfg),bulk));
+  // DataTraveler 0930:653D layout with full-speed packet sizes.
+  uint8_t kingston[]{9,2,39,0,1,1,0,128,100,9,4,0,0,3,8,6,80,0,
+                     7,5,0x81,2,64,0,0,7,5,2,2,64,0,0,7,5,0x83,3,8,0,16};
+  assert(USBBulkFind(kingston,sizeof(kingston),bulk) && bulk.input==1 && bulk.output==2);
+  for (unsigned i=0;i<sizeof(kingston);i++)
+    assert(!USBBulkFind(kingston,i,bulk));
+  kingston[34]=0x81;
+  assert(!USBBulkFind(kingston,sizeof(kingston),bulk));
+  kingston[34]=0x83;
+  kingston[35]=2;
+  kingston[36]=64;
+  assert(!USBBulkFind(kingston,sizeof(kingston),bulk));
+  auto ready=USBCommand(7,0,0,0),sense=USBCommand(8,3,0,0);
+  assert(ready.len==6 && !ready.bytes && !ready.op && !ready.block);
+  assert(sense.len==6 && sense.flags==128 && sense.bytes==18 && sense.op==3 &&
+         reinterpret_cast<const uint8_t *>(&sense)[19]==18);
   auto cmd=USBCommand(9,0x28,0x12345678,128);
   assert(cmd.block==0x78563412 && cmd.bytes==65536 && cmd.count==0x8000 && cmd.flags==128);
   CUSBCSW status{0x53425355,9,0,0};

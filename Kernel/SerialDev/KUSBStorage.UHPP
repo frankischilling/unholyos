@@ -10,16 +10,36 @@ struct CUSBBulk
 // full-speed devices. Do not join endpoints from different interfaces.
 inline bool USBBulkFind(const uint8_t *d,unsigned n,CUSBBulk &bulk)
 {
-  bool disk=false;
+  unsigned remaining=0;
+  uint8_t interrupt=0;
+  CUSBBulk pair{};
   for (;n>=2 && d[0]>=2 && d[0]<=n;n-=d[0],d+=d[0]) {
     if (d[1]==4) {
-      disk=d[0]>=9 && !d[3] && d[4]==2 && d[5]==8 && d[6]==6 && d[7]==0x50;
-      bulk={};
-    } else if (disk && d[1]==5 && d[0]>=7 && (d[2]&15) && !(d[2]&0x70) &&
-               d[3]==2 && d[4]==64 && !d[5]) {
-      (d[2]&128?bulk.input:bulk.output)=d[2]&15;
-      if (bulk.input && bulk.output)
+      remaining=0;
+      interrupt=0;
+      pair={};
+      if (d[0]>=9 && !d[3] && (d[4]==2 || d[4]==3) &&
+          d[5]==8 && d[6]==6 && d[7]==0x50)
+        remaining=d[4];
+    } else if (remaining && d[1]==5) {
+      if (d[0]<7 || !(d[2]&15) || (d[2]&0x70))
+        return false;
+      uint8_t endpoint=d[2]&15;
+      // The Kingston 0930:653D advertises an extra interrupt IN pipe.
+      // Bulk-Only Transport uses just its two bulk endpoints.
+      if (d[3]==3 && (d[2]&128) && !interrupt && d[4] && d[4]<=64 && !d[5] && d[6])
+        interrupt=endpoint;
+      else if (d[3]==2 && d[4]==64 && !d[5]) {
+        auto &pipe=d[2]&128?pair.input:pair.output;
+        if (pipe)
+          return false;
+        pipe=endpoint;
+      } else
+        return false;
+      if (!--remaining && pair.input && pair.output && pair.input!=interrupt) {
+        bulk=pair;
         return true;
+      }
     }
   }
   return false;
@@ -50,6 +70,11 @@ static_assert(sizeof(CUSBCBW)==31 && __builtin_offsetof(CUSBCBW,op)==15 &&
 
 inline CUSBCBW USBCommand(uint32_t tag,uint8_t op,uint32_t blk,uint16_t count)
 {
+  // TEST UNIT READY and REQUEST SENSE use six-byte commands. The latter
+  // puts its allocation length in byte four instead of a block address.
+  if (op==0 || op==3)
+    return {0x43425355,tag,op?18U:0U,uint8_t(op?128:0),0,6,op,0,
+            op?18U<<16:0U,0,0,{}};
   return {0x43425355,tag,op==0x25?8U:unsigned(count)*512,
           uint8_t(op==0x2A?0:128),0,10,op,0,__builtin_bswap32(blk),0,
           __builtin_bswap16(count),{}};

@@ -85,6 +85,17 @@ sectors and 64-byte bulk endpoints. After the desktop starts, run
 hard-drive letter starting at F. The EFI boot stick might use FAT16,
 which the guest cannot mount.
 
+The Kingston DataTraveler 0930:653D reports a third endpoint for
+interrupts. The driver checks the two bulk endpoints and leaves the
+interrupt endpoint unused. The probe sends TEST UNIT READY and reads
+sense data on a failed command before requesting capacity.
+
+On a diagnostic build, `MountIDEAuto;` prints the root port state and
+the last storage step. A dash means no storage interface. T means the
+device was detected, C queries capacity, R reads the MBR, P checks
+the partition, F opens FAT32 and M means the volume mounted. The TD
+value records the last failed bulk transfer, if any.
+
 The driver uses SCSI READ CAPACITY, READ(10), WRITE(10) and SYNCHRONIZE
 CACHE over USB Bulk-Only Transport. Raw writes must stay in the selected
 partition. Close files and switch back to D before unplugging the device.
@@ -123,7 +134,8 @@ Free(samples);
 QEMU 8.2.2 with an ICH9 HDA controller at 00:1b.0 and hda-duplex
 produced a 440.235 Hz recording for `Snd(60);`. A separate run with the
 null audio backend returned 1024 frames. The virtual codec uses different
-pins. These tests leave physical routing and input levels unverified.
+pins. The iMac operator heard the test tone on the built-in speakers.
+Headphone switching and physical input levels still need testing.
 
 ## Display size, wheel and CPU checks
 
