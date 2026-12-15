@@ -237,7 +237,7 @@ void PollNext(CUSBPort &p)
 }
 
 void Release(CUSBPort &p);
-bool Enumerate(CUSB &u,uint16_t reg,unsigned slot,char &stage);
+bool Enumerate(CUSB &u,uint16_t reg,unsigned slot,char &stage,unsigned attempt=0);
 
 bool HubStatus(CUSB &u,CUSBPort &hub,uint16_t port,uint16_t &bits)
 {
@@ -301,7 +301,7 @@ bool HubInit(CUSB &u,unsigned slot)
   return true;
 }
 
-bool USBInitPort(CUSB &u,uint16_t reg,unsigned slot,char &stage)
+bool USBInitPort(CUSB &u,uint16_t reg,unsigned slot,char &stage,unsigned attempt)
 {
   auto &p=u.port[slot];
   p.stage=&stage;
@@ -316,31 +316,61 @@ bool USBInitPort(CUSB &u,uint16_t reg,unsigned slot,char &stage)
   OutU16(reg,0);
   Delay(12);
   OutU16(reg,0x0E);
-  Delay(15);
+  Delay(attempt?60:15);
   auto status=InU16(reg);
   if ((status&5)!=5)
     return false;
   p.slow=status&0x100;
-  return Enumerate(u,reg,slot,stage);
+  return Enumerate(u,reg,slot,stage,attempt);
 }
 
-bool Enumerate(CUSB &u,uint16_t reg,unsigned slot,char &stage)
+void RootPort(CUSB &u,uint16_t reg,unsigned slot,char &stage)
+{
+  for (unsigned attempt=0;attempt<3;attempt++) {
+    if (USBInitPort(u,reg,slot,stage,attempt))
+      return;
+    last_error=u.td.status;
+    OutU16(reg,0);
+    if (attempt<2)
+      Delay(100);
+  }
+}
+
+bool Enumerate(CUSB &u,uint16_t reg,unsigned slot,char &stage,unsigned attempt)
 {
   auto &p=u.port[slot];
   p.addr=0;
   p.downstream=slot>=2;
   p.max_packet=8;
+  auto address=[&]() {
+    stage='A';
+    if (!Control(u,p,{0,5,uint16_t(slot+1),0,0}))
+      return false;
+    p.addr=slot+1;
+    Delay(10);
+    return true;
+  };
+  // Some full-speed devices will not answer a short descriptor request
+  // at address zero. Retry after assigning the address or with a larger IN.
+  if (attempt==1 && !address())
+    return false;
   stage='D';
-  if (!Control(u,p,{0x80,6,0x100,0,8}) || u.data[1]!=1 ||
+  if (attempt==2 && !p.slow) {
+    u.setup={0x80,6,0x100,0,64};
+    if (Packet(u,p,pid_setup,0,&u.setup,8)!=8)
+      return false;
+    int n=Packet(u,p,pid_in,1,u.data,64);
+    if (n<8 || n>18 || Packet(u,p,pid_out,1,nullptr,0)!=0)
+      return false;
+  } else if (!Control(u,p,{0x80,6,0x100,0,8}))
+    return false;
+  if (u.data[0]!=18 || u.data[1]!=1 ||
       (u.data[7]!=8 && u.data[7]!=16 && u.data[7]!=32 && u.data[7]!=64) ||
       (p.slow && u.data[7]!=8))
     return false;
   p.max_packet=u.data[7];
-  stage='A';
-  if (!Control(u,p,{0,5,uint16_t(slot+1),0,0}))
+  if (!p.addr && !address())
     return false;
-  p.addr=slot+1;
-  Delay(10);
   stage='C';
   if (!Control(u,p,{0x80,6,0x200,0,9}) || u.data[0]!=9 || u.data[1]!=2)
     return false;
@@ -459,13 +489,7 @@ void USBInitOne(unsigned d,unsigned f)
   for (unsigned slot=0;slot<2;slot++) {
     uint16_t reg=io+16+slot*2;
     auto &stage=(d==26 || d==29) && f<3 ? ports[d==29][3*f+slot] : other;
-    for (unsigned i=0;i<3;i++) {
-      if (USBInitPort(u,reg,slot,stage))
-        break;
-      last_error=u.td.status;
-      OutU16(reg,0);
-      Delay(100);
-    }
+    RootPort(u,reg,slot,stage);
   }
 }
 
@@ -639,8 +663,7 @@ void USBService()
         MemSet(p.last,0,sizeof(p.last));
         if (status&1)
           Delay(100);
-        if (!USBInitPort(u,reg,slot,*p.stage))
-          OutU16(reg,0);
+        RootPort(u,reg,slot,*p.stage);
       }
       if (p.children && !(p.td.status&active) && (p.queue.element&terminate)) {
         __atomic_thread_fence(__ATOMIC_ACQUIRE);
@@ -865,7 +888,7 @@ int64_t MountUSB()
   auto count=MountStick();
   if (sys_efi.usb_panel) {
     uint64_t args[]{uintptr_t(ports[0]),uintptr_t(ports[1]),uint8_t(disk_stage),
-                    disk.sectors,bulk_error};
+                    disk.sectors,disk.port?bulk_error:last_error};
     PrintCpp("USB 1A %s 1D %s\nDisk %c %d sectors TD %08X\n",5,args);
   }
   __atomic_clear(&mounting,__ATOMIC_RELEASE);
