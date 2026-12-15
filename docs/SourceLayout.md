@@ -1862,8 +1862,20 @@ along their positive screen axes,
 `GrBlot3ScaleWindow` clips the sampling grid once. It skips the second
 sample in each vertical pair and keeps both horizontal passes. The second
 column can expose pixels left by the first through transparent samples.
-Custom transforms, symmetry, probability dither, extent
-tracking and multicore drawing keep the compiled HolyC body.
+The native entry also handles user transforms, symmetry, probability
+dithering, extent tracking and multicore drawing. With no transform,
+symmetry or depth buffer, it delegates to `GrBlot`. It retains the
+compiled entry for missing buffers, invalid strides, empty source
+images and missing transform callbacks.
+
+As in Terry A. Davis's `Adam/Gr/GrPrimatives.HC::GrBlot3`, the three
+corners and sample spacing use the original image dimensions. A transform
+can change the dimensions used by `GrPeek` and enable symmetry before
+the first pass. `BlotCornersProbe.HC` changes both dimensions during
+the first callback and enables reflection during the third. It checks
+both passes, mirror-only drawing, a collapsed axis, collision counts
+and extent tracking with drawing disabled.
+
 `test-bitmap-transform` checks seven complete color/depth rasters and
 state records against the pinned DVD, including overlapping source and
 destination, and times three identical 384-blit transformed workloads.

@@ -1203,7 +1203,8 @@ static void GrBlot3PlainWalk(CDC &dc,const CDC &img,const CD3I64 &p,
 }
 
 static bool GrBlot3Pass(CDC &dc, CDC &img, const CD3I64 &p1, const CD3I64 &p2,
-                        const CD3I64 &p3, CColorROPU32 old_color)
+                        const CD3I64 &p3, CColorROPU32 old_color, int64_t w,
+                        int64_t h)
 {
   CD3I64 dp1{int64_t(uint64_t(p2.x) - p1.x), int64_t(uint64_t(p2.y) - p1.y),
              int64_t(uint64_t(p2.z) - p1.z)};
@@ -1216,15 +1217,15 @@ static bool GrBlot3Pass(CDC &dc, CDC &img, const CD3I64 &p1, const CD3I64 &p2,
   if (GrBlot3Outside(&dc,&img,&p1,d1+d2))
     return true;
   // TempleOS doubles both sampling axes when either projected length changes.
-  if (d1 != img.width || d2 != img.height) {
+  if (d1 != w || d2 != h) {
     d1 *= 2;
     d2 *= 2;
   }
   auto fixed = [](int64_t value) { return int64_t(uint64_t(value) << 32); };
   dp1 = {fixed(dp1.x) / d1, fixed(dp1.y) / d1, fixed(dp1.z) / d1};
   dp2 = {fixed(dp2.x) / d2, fixed(dp2.y) / d2, fixed(dp2.z) / d2};
-  auto dw = fixed(img.width) / d1, dh = fixed(img.height) / d2;
-  if (GrBlot3Plain(dc,img,old_color)) {
+  auto dw = fixed(w) / d1, dh = fixed(h) / d2;
+  if (w==img.width && h==img.height && GrBlot3Plain(dc,img,old_color)) {
     if (dc.flags&DCF_SCRN_BITMAP) {
       if (dc.depth_buf)
         GrBlot3PlainWalk<true, true>(dc, img, p1, dp1, dp2, d1, d2, dw, dh,
@@ -1239,16 +1240,31 @@ static bool GrBlot3Pass(CDC &dc, CDC &img, const CD3I64 &p1, const CD3I64 &p2,
       GrBlot3PlainWalk<false>(dc,img,p1,dp1,dp2,d1,d2,dw,dh,old_color);
     return true;
   }
+  // GrPeek has to translate the source coordinates for a window. A bitmap
+  // needs only one horizontal bounds check per column, even for self-copies.
+  const bool window=img.flags&DCF_SCRN_BITMAP;
+  if (!window && (!img.body || img.width<=0 || img.height<=0))
+    return true;
+  const uint32_t width=img.width,height=img.height;
+  const int64_t stride=img.width_internal;
   // The previous destination pixel carries across columns.
   bool first = true;
   int64_t last_x = 0, last_y = 0;
   uint64_t x = 0, fx = fixed(p1.x), fy = fixed(p1.y), fz = fixed(p1.z);
   for (int64_t j = 0; j <= d1; j++) {
+    const uint32_t sx=x>>32;
+    if (!window && sx>=width)
+      break;
     uint64_t y = 0, x2 = fx, y2 = fy, z2 = fz;
     for (int64_t i = 0; i <= d2; i++) {
       int64_t nx = int32_t(x2 >> 32), ny = int32_t(y2 >> 32);
       if (first || nx != last_x || ny != last_y) {
-        auto color=GrPeekCpp(&img,int32_t(x>>32),int32_t(y>>32));
+        const uint32_t sy=y>>32;
+        int64_t color=-1;
+        if (window)
+          color=GrPeekCpp(&img,int32_t(sx),int32_t(sy));
+        else if (sy<height)
+          color=img.body[sy*stride+sx];
         const bool mono = dc.color.c0.rop == ROPB_MONO;
         if (color >= 0 && (mono ? color != 0 : color != TRANSPARENT)) {
           if (mono) {
@@ -1259,11 +1275,10 @@ static bool GrBlot3Pass(CDC &dc, CDC &img, const CD3I64 &p1, const CD3I64 &p2,
             dc.color.c0.rop = old_color.c0.rop;
             dc.color.c0.color = color;
           }
-          if (dc.depth_buf) {
+          if (dc.depth_buf)
             dc.db_z = int32_t(z2 >> 32);
-            GrPlot1(&dc, nx, ny);
-          } else
-            GrPlotCpp(&dc, nx, ny);
+          // Both plot entries clip the same way with the brush cleared.
+          GrPlot1(&dc, nx, ny);
         }
       }
       first = false;
@@ -1317,8 +1332,11 @@ extern "C" int64_t GrBlot3Cpp(CDC *dc, int64_t x1, int64_t y1, int64_t z1,
   auto *old_brush = dc->brush;
   int64_t res = 0;
   if (dc->depth_buf || (dc->flags & (DCF_TRANSFORMATION | DCF_SYMMETRY))) {
-    CD3I64 p1{x1, y1, z1}, p2{int64_t(uint64_t(x1) + img->width), y1, z1},
-        p3{x1, int64_t(uint64_t(y1) + img->height), z1};
+    // GrBlot3 captures the source size before the first transform. GrPeek
+    // still clips against the dimensions left by the last callback.
+    const int64_t w=img->width,h=img->height;
+    CD3I64 p1{x1, y1, z1}, p2{int64_t(uint64_t(x1) + w), y1, z1},
+        p3{x1, int64_t(uint64_t(y1) + h), z1};
     if (dc->flags & DCF_TRANSFORMATION) {
       DCTransformPoint(*dc, p1);
       DCTransformPoint(*dc, p2);
@@ -1329,10 +1347,10 @@ extern "C" int64_t GrBlot3Cpp(CDC *dc, int64_t x1, int64_t y1, int64_t z1,
       DCReflectCpp(dc, &a.x, &a.y, &a.z);
       DCReflectCpp(dc, &b.x, &b.y, &b.z);
       DCReflectCpp(dc, &c.x, &c.y, &c.z);
-      res = GrBlot3Pass(*dc, *img, a, b, c, old_color);
+      res = GrBlot3Pass(*dc, *img, a, b, c, old_color, w, h);
     }
     if (!(dc->flags & DCF_SYMMETRY) || !(dc->flags & DCF_JUST_MIRROR))
-      res |= GrBlot3Pass(*dc, *img, p1, p2, p3, old_color);
+      res |= GrBlot3Pass(*dc, *img, p1, p2, p3, old_color, w, h);
   } else
     res = GrBlotCpp(dc, x1, y1, img);
   dc->color = old_color;
@@ -1344,13 +1362,11 @@ extern "C" {
 uintptr_t gr_blot3_source;
 void GrBlot3GuestHC();
 }
-static uintptr_t gr_transform_source;
 
-void GrBindBlot3Source(CHashFun &blot,CHashFun *transform)
+void GrBindBlot3Source(CHashFun &blot)
 {
   auto *guest=reinterpret_cast<uint8_t *>(GrBlot3GuestHC);
   if (blot.exe_addr!=guest) {
-    gr_transform_source=transform ? reinterpret_cast<uintptr_t>(transform->exe_addr) : 0;
     __atomic_store_n(&gr_blot3_source,reinterpret_cast<uintptr_t>(blot.exe_addr),
                      __ATOMIC_RELEASE);
     blot.exe_addr=guest;
@@ -1359,15 +1375,10 @@ void GrBindBlot3Source(CHashFun &blot,CHashFun *transform)
 
 extern "C" int64_t GrBlot3GuestCpp(CDC *dc,int64_t x,int64_t y,int64_t z,CDC *img)
 {
-  if (!dc || !img || !GrBlot3Plain(*dc,*img,dc->color) ||
-      (dc->flags&DCF_SYMMETRY) || !(dc->depth_buf || (dc->flags&DCF_TRANSFORMATION)))
+  if (!dc || !img || !dc->body || !img->body || dc->width_internal<dc->width ||
+      img->width_internal<img->width || img->width<=0 || img->height<=0 ||
+      ((dc->flags&DCF_TRANSFORMATION) && !dc->transform))
     return -1;
-  if (dc->flags&DCF_TRANSFORMATION) {
-    auto fp=reinterpret_cast<uintptr_t>(dc->transform);
-    if (fp!=reinterpret_cast<uintptr_t>(DCTransformHC) &&
-        (!gr_transform_source || fp!=gr_transform_source))
-      return -1;
-  }
   return GrBlot3Cpp(dc,x,y,z,img);
 }
 
