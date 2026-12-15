@@ -1,0 +1,66 @@
+#pragma once
+
+#include <stdint.h>
+
+// The desktop, cursor and capture buffers stay in TempleOS coordinates.
+// Stretch only the last copy, after GrZoomInScrn and the planar conversion.
+struct CGrEFIScreen
+{
+  static constexpr unsigned width=640,height=480,plane=width*height/8;
+  uint16_t columns[width+1];
+  bool full;
+
+  void Update(volatile uint32_t *base,unsigned pitch,unsigned w,unsigned h,
+              const uint32_t *palette,const uint8_t *src,uint8_t *cache,
+              bool flush,bool stretch)
+  {
+    if (full!=stretch) {
+      full=stretch;
+      flush=true;
+      if (full) {
+        // First output column whose nearest source pixel is x.
+        for (unsigned x=0;x<=width;x++)
+          columns[x]=(x*w+width-1)/width;
+      } else {
+        // Erase the old borders without touching framebuffer row padding.
+        for (unsigned y=0;y<h;y++)
+          for (unsigned x=0;x<w;x++)
+            base[y*pitch+x]=0;
+      }
+    }
+    if (!stretch) {
+      base+=(h-height)/2*pitch+(w-width)/2;
+      h=height;
+    }
+    unsigned top=0;
+    for (unsigned y=0;y<height;y++) {
+      unsigned end=((y+1)*h+height-1)/height;
+      auto *dst=base+top*pitch;
+      for (unsigned x=0;x<width;x+=8,src++,cache++) {
+        auto a=src[0],b=src[plane],c=src[2*plane],d=src[3*plane];
+        if (!flush && a==cache[0] && b==cache[plane] &&
+            c==cache[2*plane] && d==cache[3*plane])
+          continue;
+        cache[0]=a;
+        cache[plane]=b;
+        cache[2*plane]=c;
+        cache[3*plane]=d;
+        uint32_t pixels[8];
+        for (unsigned i=0;i<8;i++)
+          pixels[i]=palette[((a>>i)&1)|(((b>>i)&1)<<1)|
+                            (((c>>i)&1)<<2)|(((d>>i)&1)<<3)];
+        if (!stretch) {
+          for (unsigned i=0;i<8;i++)
+            dst[x+i]=pixels[i];
+          continue;
+        }
+        auto *line=dst;
+        for (unsigned row=top;row<end;row++,line+=pitch)
+          for (unsigned i=0;i<8;i++)
+            for (unsigned j=columns[x+i];j<columns[x+i+1];j++)
+              line[j]=pixels[i];
+      }
+      top=end;
+    }
+  }
+};

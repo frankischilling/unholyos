@@ -229,7 +229,7 @@ extern "C" void KMainCpp()
     BootInitError("the idle task\r\n");
     return;
   }
-  if (!sys_efi.dvd && !kcfg_no_mp) {
+  if ((!sys_efi.dvd || sys_efi.mp_page) && !kcfg_no_mp) {
     BootPutS("MultiCore Start");
     Core0StartMP();
     SYS_RUN_LEVEL |= RLF_MP;

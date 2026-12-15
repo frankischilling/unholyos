@@ -241,7 +241,7 @@ GLOBAL Char2ScanCodeHC,ScanCode2CharHC,KbdTypeMaticHC,KbdMsEvtTimeHC
 GLOBAL KbdMsHndlrHC,KbdMsgsQueHC
 GLOBAL KeyDescSetHC,KeyDevAddHC,KeyDevRemHC
 GLOBAL CtrlAltCBSetHC,CtrlAltCHC,CtrlAltDHC,CtrlAltFHC,CtrlAltMHC
-GLOBAL CtrlAltNHC,CtrlAltTHC,CtrlAltVHC,CtrlAltXHC,CtrlAltZHC
+GLOBAL CtrlAltNHC,CtrlAltTHC,CtrlAltVHC,CtrlAltWHC,CtrlAltXHC,CtrlAltZHC
 GLOBAL Scrn2ClipHC,CtrlAltSHC
 GLOBAL KDInputFilterPutKeyHC,KDInputFilterPutSHC,KDRawPutKeyHC,KDRawPutSHC
 GLOBAL KDDocPutKeyHC,KDDocPutSHC
@@ -314,7 +314,7 @@ EXTERN Char2ScanCodeCpp,ScanCode2CharCpp,KbdTypeMaticCpp,KbdMsEvtTimeCpp
 EXTERN KbdMsHndlr,KbdMsgsQue
 EXTERN KeyDescSetCpp,KeyDevAddCpp,KeyDevRemCpp
 EXTERN CtrlAltCBSetCpp,CtrlAltCCpp,CtrlAltDCpp,CtrlAltFCpp,CtrlAltMCpp
-EXTERN CtrlAltNCpp,CtrlAltTCpp,CtrlAltVCpp,CtrlAltXCpp,CtrlAltZCpp
+EXTERN CtrlAltNCpp,CtrlAltTCpp,CtrlAltVCpp,CtrlAltWCpp,CtrlAltXCpp,CtrlAltZCpp
 EXTERN Scrn2ClipCpp,CtrlAltSCpp
 EXTERN KDInputFilterPutKeyCpp,KDInputFilterPutSCpp,KDRawPutKeyCpp,KDRawPutSCpp
 EXTERN KDDocPutKeyCpp,KDDocPutSCpp
@@ -788,6 +788,10 @@ HOLYC_CPP CtrlAltMHC,CtrlAltMCpp,1
 HOLYC_CPP CtrlAltNHC,CtrlAltNCpp,1
 HOLYC_CPP CtrlAltTHC,CtrlAltTCpp,1
 HOLYC_CPP CtrlAltVHC,CtrlAltVCpp,1
+; BIOS-only probe kernels have no EFI callback to register.
+SECTION .text.CtrlAltWHC progbits alloc exec nowrite align=1
+HOLYC_CPP CtrlAltWHC,CtrlAltWCpp,1
+SECTION .text
 HOLYC_CPP CtrlAltXHC,CtrlAltXCpp,1
 HOLYC_CPP CtrlAltZHC,CtrlAltZCpp,1
 HOLYC_CPP Scrn2ClipHC,Scrn2ClipCpp,1

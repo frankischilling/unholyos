@@ -3,7 +3,16 @@ EFI_DIR := $(BUILD)/EFI/BOOT
 EFI_APP := $(EFI_DIR)/BOOTX64.EFI
 EFI_OBJ := $(BUILD)/EFI/BootEFI
 
-.PHONY: efi test-usb-hid test-ahci
+.PHONY: efi test-usb-hid test-ahci test-efi-screen
+
+$(BUILD)/Linux/TestEFIScreen: Linux/TestEFIScreen.cpp Adam/Gr/GrScrnEFI.UHPP
+	mkdir -p $(@D)
+	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
+
+test-efi-screen: $(BUILD)/Linux/TestEFIScreen
+	$<
+
+test: test-efi-screen
 
 $(BUILD)/Linux/TestAHCI: Linux/TestAHCI.cpp Kernel/BlkDev/DskAHCI.UHPP Kernel/BlkDev/DskAHCIImage.UHPP
 	mkdir -p $(@D)

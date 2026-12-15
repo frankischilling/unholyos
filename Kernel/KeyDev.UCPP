@@ -1,4 +1,8 @@
 #include "KernelB.UHPP"
+#include "BootEFI.UHPP"
+
+uint8_t efi_stretch;
+extern "C" void CtrlAltWHC();
 
 extern "C" {
 CKeyDevGlbls keydev;
@@ -119,6 +123,9 @@ bool KeyDevInit()
                   "Cmd /Terminal Window", nullptr, false);
   CtrlAltCBSetCpp('V', reinterpret_cast<uintptr_t>(CtrlAltVHC),
                   "Cmd /VGA Flush", nullptr, true);
+  if (sys_efi.frame && (sys_efi.width>GR_WIDTH || sys_efi.height>GR_HEIGHT))
+    CtrlAltCBSetCpp('W',reinterpret_cast<uintptr_t>(CtrlAltWHC),
+                    "Cmd /Stretch EFI display",nullptr,false);
   CtrlAltCBSetCpp('X', reinterpret_cast<uintptr_t>(CtrlAltXHC),
                   "Cmd /Kill Focused Task", nullptr, true);
   return KeyDevAddCpp(reinterpret_cast<uintptr_t>(KDInputFilterPutKeyHC),
@@ -304,6 +311,16 @@ extern "C" void CtrlAltTCpp(int64_t)
 extern "C" void CtrlAltVCpp(int64_t)
 {
   VGAFlush();
+}
+
+extern "C" void CtrlAltWCpp(int64_t sc)
+{
+  // The task callback sees the previous scan code until it returns.
+  // Ignore typematic repeats. A HolyC invocation passes zero.
+  if (!sys_efi.frame || (sc && uint8_t(kbd.scan_code)==uint8_t(sc) &&
+                         !(kbd.scan_code&SCF_KEY_UP)))
+    return;
+  __atomic_fetch_xor(&efi_stretch,1,__ATOMIC_RELAXED);
 }
 
 extern "C" void CtrlAltXCpp(int64_t)

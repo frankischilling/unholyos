@@ -36,24 +36,55 @@ disk. Changes on B disappear when the machine restarts.
   The EFI loader stops at the first unavailable range or 1 GiB and needs
   at least 192 MiB of low address space. It checks the initial heap,
   kernel and stack separately. The iMac reserves 0x8F000 through 0x8FFFF
-  for ACPI NVS. The kernel must end before that page. EFI starts one CPU.
+  for ACPI NVS. The kernel must end before that page. EFI checks the page at 0x97000 for the
+  startup vector used by `Kernel/MultiProc.HC` in `Core0StartMP`. If the
+  page is unavailable, the kernel stays on one CPU. `CFG_NO_MP` still
+  disables startup of additional processors.
 * `Kernel/PCIBIOS.HC` calls BIOS32. EFI uses PCI configuration mechanism 1.
   `Kernel/BlkDev/DskAddDev.HC` normally probes IDE. EFI skips automatic
   disk discovery and uses port zero for its virtual ATAPI DVD. Reads
   still go through `ISOInit` and the RedSea filesystem.
 * `Kernel/Display.HC` and `Adam/Gr/GrScrn.HC` write VGA memory. EFI uses
   the current 32-bit Apple Screen Info or GOP framebuffer. The desktop
-  stays 640 by 480. `GrUpdateVGAGraphics` converts changed groups of eight
+  stays 640 by 480 internally. `GrUpdateVGAGraphics` converts groups of eight
   pixels from the original four planes. `GrPaletteColorSet` keeps the
   VGA DAC's six bits per channel. This path leaves the Radeon mode alone.
 * `Kernel/SerialDev/KUSB.UCPP` extends the UHCI work in Terry's
   `Sup1CodeScraps/KUSB.HC`. It handles the ICH8M EHCI companion handoff,
   then enumerates directly attached USB boot keyboards and mice on Intel
   UHCI root ports. Attach them before boot. The driver feeds set 1
-  bytes into `KbdBuildSC` and three-byte packets into `MsHardHndlr`.
-  PS/2 remains available when the matching USB device is absent.
-  Hubs, hotplug, keyboard LEDs, wheel reports and USB storage after
+  bytes into `KbdBuildSC`. A mouse with a button byte followed by signed
+  relative X, Y and wheel bytes uses HID report protocol. The driver sends
+  four-byte packets to `MsHardHndlr` in `Kernel/SerialDev/Mouse.HC` order.
+  A larger wheel delta takes several signed nibbles. Other boot mice keep
+  the three-byte protocol. PS/2 remains available when the matching USB
+  device is absent. Hubs, hotplug, keyboard LEDs and USB storage after
   firmware exit are outside this driver.
+
+## Display size, wheel and CPU checks
+
+Press **Ctrl+Alt+W** on an EFI display larger than 640 by 480. Press it
+again to return to the centered view. In `D:/Home` or `T:/Home` you can
+also run `ExeFile("Snippets/Stretch.HC");`. The snippet uses the same
+callback registered through `Kernel/KeyDev.HC`'s `CtrlAltCBSet` interface.
+The initial view is centered after every boot.
+
+Stretch fills the entire panel, so a circle looks wider on a widescreen
+monitor. It replicates pixels after the existing zoom and palette steps.
+Mouse coordinates, screenshots and the HolyC drawing surface stay at
+640 by 480. Return to the centered view to see the USB diagnostic line.
+
+Enter `mp_cnt;` to count the running processors. Each number after CPU
+on the top line shows the load on one processor. Enter `ms.has_wheel;`
+to check wheel detection. Run `Dir("/Doc/*");` and turn the wheel in both
+directions over the terminal.
+
+`make test-efi-screen test-usb-hid test-multiproc` checks the framebuffer
+at five sizes including 1680 by 1050, the PixArt report descriptor,
+signed wheel deltas and the BIOS processor startup path. In VMware
+Workstation 17.6.4 the EFI hard drive reached Adam with two vCPUs
+configured. In the Q35 USB setup below, `mp_cnt;` returned 2 and
+`ms.has_wheel;` returned 1.
 
 ## Diagnosing input on the iMac
 
@@ -131,6 +162,14 @@ contiguous disk image. The parent filesystem stays unmounted in the guest.
 The driver translates sector numbers into the image and allows writes
 only inside its single partition. The existing FAT32 mount opens D.
 The boot drive keeps files on disk. B remains temporary.
+
+The physical iMac8,1 booted the image from its internal SATA drive with
+the USB stick removed. The operator reached D:/Home and compiled snippets.
+After a restart, the guest registry and a modified snippet were present
+in the image. Linux's read-only FAT checker flagged the parent entry in
+`/Tmp`. For a child of the root, `Kernel/BlkDev/FileSysFAT.HC` records the
+root cluster in `..`, as does the guest. Keep a backup before using host
+filesystem tools on a guest image.
 
 Use a clean filesystem with a verified backup. A broken or cross-linked
 parent filesystem can invalidate the allocation information. Keep exclusive

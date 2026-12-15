@@ -93,10 +93,13 @@ static bool Screen(CBootServices &bs,CBootEFI &boot)
     pitch=m->info->stride*4;
     boot.rgb=m->info->format==0;
   }
-  if (!base || base>=1ULL<<32 || w<640 || h<480 || pitch%4 || w>pitch/4 ||
+  if (!base || base>=1ULL<<32 || w<640 || h<480 || w>65535 || h>65535 ||
+      pitch%4 || w>pitch/4 ||
       U64(pitch)*h>size || U64(pitch)*h>(1ULL<<32)-base)
     return false;
   boot.frame=base+U64((h-480)/2)*pitch+(w-640)/2*4;
+  boot.width=w;
+  boot.height=h;
   boot.pitch=pitch;
 #ifdef EFI_USB_PANEL
   // The diagnostic image uses the unused margin below the desktop.
@@ -180,7 +183,9 @@ extern "C" U64 EfiMain(void *image,CSystemTable *st)
     print(buf);
   };
   print(u"UnholyOS EFI\r\n");
-  CBootEFI boot{U64(EFI_DVD),U64(EFI_DVD_END)-U64(EFI_DVD),0,0,0,0};
+  CBootEFI boot{};
+  boot.dvd=U64(EFI_DVD);
+  boot.bytes=U64(EFI_DVD_END)-boot.dvd;
 #ifdef EFI_HARD_DRIVE
   U64 pos=0;
   U32 source=3,lba=0;
@@ -243,6 +248,8 @@ extern "C" U64 EfiMain(void *image,CSystemTable *st)
       }
       return unsupported;
     }
+    // Kernel/MultiProc.HC starts the other CPUs at vector 0x97.
+    boot.mp_page=Available(0x97000,0x98000,bytes,stride)==0x98000;
     U64 result=bs.exit_boot(image,key);
     if (!result)
       EFI_ENTER(kernel,len,&boot,limit|(low<<32),source,lba);

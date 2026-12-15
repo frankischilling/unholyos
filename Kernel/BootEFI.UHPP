@@ -5,12 +5,18 @@
 // Native extension after CKernel and CRAMBoot. The ISO stays outside the heap.
 struct CBootEFI
 {
-  uint64_t dvd,bytes,frame;
+  uint64_t dvd,bytes;
+  // The loader validates the whole framebuffer below 4 GiB.
+  uint32_t frame;
+  uint16_t width,height;
   uint32_t pitch;
-  uint16_t rgb,usb_panel;
+  uint8_t rgb,mp_page;
+  uint16_t usb_panel;
 };
 
-static_assert(sizeof(CBootEFI)==32);
+static_assert(sizeof(CBootEFI)==32 && __builtin_offsetof(CBootEFI,frame)==16 &&
+              __builtin_offsetof(CBootEFI,pitch)==24);
+extern uint8_t efi_stretch;
 #ifdef UNHOLYOS_BOOT_TESTS
 static constexpr CBootEFI sys_efi{};
 #else
