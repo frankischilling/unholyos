@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstring>
+
 constexpr std::string_view flood_fill_output =
     "fill region 48 A1B582AFB5972DE5\n"
     "fill boundary 48 8421AE126C7CED25\n"
@@ -405,11 +407,8 @@ static void TapGuestKey(CMonitor &vm, const std::string &name,
   std::this_thread::sleep_for(interval);
 }
 
-static void TypeGuestText(CMonitor &vm, std::string_view text, bool quick)
+static void GuestTextKeys(std::string_view text, auto tap)
 {
-  const auto hold = quick ? 4ms : 35ms;
-  const auto interval = quick ? 12ms : 65ms;
-  auto tap = [&](std::string name) { TapGuestKey(vm, name, hold, interval); };
   for (char ch : text) {
     if (ch >= 'A' && ch <= 'Z')
       tap("shift-" + std::string(1, char(ch + 'a' - 'A')));
@@ -449,6 +448,29 @@ static void TypeGuestText(CMonitor &vm, std::string_view text, bool quick)
       }
     }
   }
+}
+
+static void TypeGuestText(CMonitor &vm, std::string_view text, bool quick)
+{
+  const auto hold = quick ? 4ms : 35ms;
+  const auto interval = quick ? 12ms : 65ms;
+  GuestTextKeys(text, [&](const std::string &name) {
+    TapGuestKey(vm, name, hold, interval);
+  });
+}
+
+static void TapSetupKey(CMonitor &vm, std::string_view key)
+{
+  // Send both edges together so a delayed release cannot overlap the next
+  // character. Leave time for the guest to drain its keyboard FIFO.
+  const bool shift=key.starts_with("shift-");
+  if (shift)
+    key.remove_prefix(6);
+  auto events=KeyboardEvent(key,true)+","+KeyboardEvent(key,false);
+  if (shift)
+    events=KeyboardEvent("shift",true)+","+events+","+KeyboardEvent("shift",false);
+  KeyboardEvents(vm,events);
+  std::this_thread::sleep_for(5ms);
 }
 
 // Uses the same QMP input and physical-memory readers as the boot tests.
@@ -508,24 +530,29 @@ struct CCharacterGraphicsTest
   }
 
   Cells capture() {
+    constexpr size_t size = std::tuple_size_v<Cells> * sizeof(Cells::value_type);
     vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
-               std::to_string(base) + R"(,"size":19200,"filename":")" +
+               std::to_string(base) + R"(,"size":)" + std::to_string(size) + R"(,"filename":")" +
                path.string() + R"("}})");
     const auto bytes = FileRead(path);
-    Check(bytes.size() == 19200, "Incomplete character graphics text layer");
+    Check(bytes.size() == size, "Incomplete character graphics text layer");
     Cells cells{};
-    for (size_t i = 0; i < cells.size(); i++)
-      cells[i] = ReadLE(bytes, i * 4, 4);
+    if constexpr (std::endian::native == std::endian::little)
+      std::memcpy(cells.data(), bytes.data(), size);
+    else
+      for (size_t i = 0; i < cells.size(); i++)
+        cells[i] = ReadLE(bytes, i * 4, 4);
     return cells;
   }
 
   static std::string visible(const Cells &cells) {
-    std::string result;
+    std::string result(cells.size() + cells.size() / 80, ' ');
+    auto *out = result.data();
     for (size_t i = 0; i < cells.size(); i++) {
       unsigned char c = cells[i];
-      result += c >= 32 && c < 127 ? char(c) : ' ';
+      *out++ = c >= 32 && c < 127 ? char(c) : ' ';
       if (i % 80 == 79)
-        result += '\n';
+        *out++ = '\n';
     }
     return result;
   }
@@ -561,7 +588,11 @@ struct CCharacterGraphicsTest
   }
 
   void enter_setup(std::string_view line) {
-    type(line, true);
+    // Desktop tests interleave setup with held keys and multi-key shortcuts.
+    if (!reference && quick_commands && desktop == CDesktopTest::None)
+      GuestTextKeys(line, [&](std::string_view key) { TapSetupKey(vm, key); });
+    else
+      type(line, true);
     wait_text(line);
     key("ret");
   }

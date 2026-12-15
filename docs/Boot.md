@@ -135,6 +135,24 @@ while guests boot or wait for input. Make runs `test-bling` and
 The original Bling program discards a frame if its first 20 rows take
 more than 100 ms. The profiler checks for an idle interrupt during a
 60 ms sleep.
+
+For setup lines that the test checks on screen, `enter_setup` sends the
+press and release of each key in one QMP input request. A shifted key
+includes both Shift events. The driver waits 5 ms between characters and
+still waits for the full line to appear before pressing Enter. The stock
+DVD, slow input modes and desktop tests keep their previous timing.
+Desktop tests can mix commands with held keys and modifier shortcuts.
+
+On December 15, a local warm GCC run of the following targets took 74.48
+seconds before this change and 47.15 seconds with it. Both runs used QEMU
+8.2.2 and the same `build/unholyos.iso`. All 15 captured BIN files matched
+byte for byte. These times cover the four targets together on one host.
+
+```sh
+make -rR -j4 --output-sync=target test-asm-label-chains test-asm-label-products \
+  test-aot-typed-asm-import test-aot-module-order
+```
+
 `Linux/TestPlan.cpp`
 reads the prerequisites of `make test` from GNU Make's database and assigns
 each target to one shard. The weights use rounded mean timings from the
