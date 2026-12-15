@@ -181,7 +181,7 @@ static uint64_t GrBlotEdge(const CDC &img, int64_t offset)
 }
 
 template <bool Xor>
-static inline void GrBlotWord(uint8_t *dst, const uint8_t *src, uint64_t mask)
+static inline uint64_t GrBlotWord(uint8_t *dst, const uint8_t *src, uint64_t mask)
 {
   // Snapshot one word at a time even when the two contexts overlap.
   uint64_t ink;
@@ -193,12 +193,30 @@ static inline void GrBlotWord(uint8_t *dst, const uint8_t *src, uint64_t mask)
     ink ^= old;
   }
   __builtin_memcpy(dst, &ink, 8);
+  return ink;
 }
 
 template <bool Xor>
 static void GrBlotWords(uint8_t *dst, const uint8_t *src, int64_t count,
                         uint64_t mask)
 {
+  const auto distance=uintptr_t(dst)-uintptr_t(src);
+  if (distance>0 && distance<8 && count>1) {
+    // The next source straddles the word just stored and the untouched
+    // destination. Keep the stored value instead of reloading part of it.
+    const auto shift=distance*8;
+    auto prev=GrBlotWord<Xor>(dst,src,mask);
+    while (--count) {
+      dst+=8;
+      uint64_t old;
+      __builtin_memcpy(&old,dst,8);
+      prev=((prev>>(64-shift))|(old<<shift))&mask;
+      if constexpr (Xor)
+        prev^=old;
+      __builtin_memcpy(dst,&prev,8);
+    }
+    return;
+  }
   for (; count >= 4; count -= 4, dst += 32, src += 32) {
     GrBlotWord<Xor>(dst, src, mask);
     GrBlotWord<Xor>(dst + 8, src + 8, mask);
@@ -209,10 +227,28 @@ static void GrBlotWords(uint8_t *dst, const uint8_t *src, int64_t count,
     GrBlotWord<Xor>(dst, src, mask);
 }
 
-static void GrBlotOpaque(CDC &dc, const CGrClip &c, const CDC &img)
+static bool GrBlotNativeWords(const CDC &dc,const CDC &img,const CGrClip &c,
+                              const CGrWordSpan &span)
+{
+  // The HolyC word loop aligns both addresses down on every row.
+  if ((uintptr_t(img.body)|uintptr_t(dc.body)|img.width_internal|dc.width_internal)&7 ||
+      img.width_internal<img.width || dc.width_internal<dc.width)
+    return false;
+
+  // A custom mask can expose bytes before or after the source allocation.
+  // Only the first and last rows can cross these boundaries.
+  const int64_t before=((c.x+c.w1)&7)-c.w1-c.h1*img.width_internal;
+  if (before>0 && (~span.first_keep & ((uint64_t(1)<<(8*before))-1)))
+    return false;
+  const int64_t after=c.w2+((-(c.x+c.w2))&7)-(img.height-c.h2+1)*img.width_internal;
+  const auto last=span.trailing ? span.last_keep : span.first_keep;
+  return after<=0 || !(~last & (~uint64_t(0)<<(8*(8-after))));
+}
+
+static void GrBlotOpaque(CDC &dc, const CGrClip &c, const CDC &img,
+                         const CGrWordSpan &span)
 {
   const int64_t left = c.x + c.w1;
-  const auto span = GrWordSpan(left, c.x + c.w2);
   const auto color = dc.color.c0;
   const auto mask =
       color.rop == ROPB_MONO ? gr.to_8_colors[color.color] : ~uint64_t(0);
@@ -269,11 +305,44 @@ static bool GrBlotSeparateBodies(const CDC &dc, const CDC &img)
                  : dst-src>=uint64_t(img.width_internal)*img.height;
 }
 
-static void GrBlotTransparent(CDC &dc, const CGrClip &c, const CDC &img)
+static inline uint64_t GrNonzeroBytes(uint64_t pixels)
 {
   constexpr uint64_t low=0x7F7F7F7F7F7F7F7F, high=~low;
+  // Set the high bit of each nonzero byte without carrying into its neighbor.
+  return (((pixels&low)+low)|pixels)&high;
+}
+
+static void GrBlotCollision(CDC &dc,const CGrClip &c,const CDC &img)
+{
+  constexpr uint64_t ones=0x0101010101010101;
+  const uint64_t background=ones*dc.bkcolor.c0.color;
+  uint64_t hits=0;
+  for (int64_t j=c.h1;j<c.h2;j++) {
+    const auto *src=img.body+j*img.width_internal+c.w1;
+    const auto *dst=dc.body+(j+c.y)*dc.width_internal+(c.x+c.w1);
+    int64_t n=c.w2-c.w1;
+    for (;n>=8;n-=8,src+=8,dst+=8) {
+      uint64_t a,b;
+      __builtin_memcpy(&a,src,8);
+      __builtin_memcpy(&b,dst,8);
+      const auto active=GrNonzeroBytes(~a)&GrNonzeroBytes(~b)&
+                        GrNonzeroBytes(b^background);
+      hits+=((active>>7)*ones)>>56;
+    }
+    for (;n;n--,src++,dst++)
+      if (*dst!=TRANSPARENT && *dst!=dc.bkcolor.c0.color && *src!=TRANSPARENT)
+        hits++;
+  }
+  dc.collision_cnt+=hits;
+}
+
+static void GrBlotTransparent(CDC &dc, const CGrClip &c, const CDC &img)
+{
   const bool mono=dc.color.c0.rop==ROPB_MONO;
   const bool xor_pixels=dc.color.c0.rop==ROPB_XOR;
+  const bool plot=(dc.flags&(DCF_LOCATE_NEAREST|DCF_RECORD_EXTENTS)) ||
+                  (dc.color.c1.rop&ROPBF_PROBABILITY_DITHER);
+  const bool words=!plot && GrBlotSeparateBodies(dc,img);
   const auto *win_task=
       (dc.flags&(DCF_SCRN_BITMAP|DCF_ON_TOP))==DCF_SCRN_BITMAP
           ? dc.win_task : nullptr;
@@ -293,16 +362,21 @@ static void GrBlotTransparent(CDC &dc, const CGrClip &c, const CDC &img)
       if (right-x<n) n=right-x;
       if (!win_task || uint64_t(cell)>=cells ||
           win_z>=win_z_buf[cell]) {
-        if (n==8) {
+        if (words && n==8) {
           uint64_t ink;
           __builtin_memcpy(&ink,src,8);
-          const uint64_t active=mono ? ink : ~ink;
-          // Test each byte for nonzero without a carry between bytes.
-          const uint64_t bits=(((active&low)+low)|active)&high;
-          const uint64_t paint=(bits>>7)*255;
+          const uint64_t paint=(GrNonzeroBytes(mono ? ink : ~ink)>>7)*255;
           if (paint)
             GrWriteEdge(dst,mono ? color8 : ink,~paint,xor_pixels);
+        } else if (plot) {
+          for (int64_t i=0;i<n;i++)
+            if (mono ? src[i]!=0 : src[i]!=TRANSPARENT) {
+              if (!mono)
+                dc.color.c0.color=src[i];
+              GrPlot0Cpp(&dc,x+i,row);
+            }
         } else {
+          // Overlap here is pixel ordered, unlike the opaque word stores.
           for (int64_t i=0;i<n;i++) {
             if (mono ? src[i]!=0 : src[i]!=TRANSPARENT) {
               if (xor_pixels) dst[i]^=src[i];
@@ -319,65 +393,45 @@ static void GrBlotTransparent(CDC &dc, const CGrClip &c, const CDC &img)
   }
 }
 
-extern "C" int64_t GrBlotCpp(CDC *dc, int64_t x, int64_t y, CDC *img)
-{
-  if (!dc)
-    dc = gr.dc;
-  CGrClip c;
-  if (!GrClipArea(dc, x, y, img->width, img->height, false, c))
-    return 0;
-  if ((dc->flags & DCF_DONT_DRAW) || !dc->body || !img->body)
-    return 1;
-
-  const auto old_color = dc->color;
-  auto *db = dc->depth_buf;
-  dc->depth_buf = nullptr;
-  dc->color.c1.rop &= ~ROPBF_DITHER;
-  const auto color = dc->color.c0;
-  if ((img->flags & DCF_NO_TRANSPARENTS) &&
-      (color.rop == ROPB_EQU || color.rop == ROPB_MONO ||
-       color.rop == ROPB_XOR)) {
-    GrBlotOpaque(*dc, c, *img);
-  } else if ((color.rop==ROPB_EQU || color.rop==ROPB_MONO || color.rop==ROPB_XOR) &&
-             !(dc->flags&(DCF_LOCATE_NEAREST|DCF_RECORD_EXTENTS)) &&
-             !(dc->color.c1.rop&ROPBF_PROBABILITY_DITHER) &&
-             GrBlotSeparateBodies(*dc,*img)) {
-    GrBlotTransparent(*dc,c,*img);
-  } else {
-    for (int64_t j = c.h1; j < c.h2; j++) {
-      const auto *src = img->body + j * img->width_internal + c.w1;
-      auto *dst = dc->body + (j + c.y) * dc->width_internal + c.x + c.w1;
-      const int64_t row = j + c.y;
-      for (int64_t i = c.w1; i < c.w2;) {
-        const int64_t col = i + c.x;
-        if (color.rop == ROPB_COLLISION) {
-          if (*dst != TRANSPARENT && *dst != dc->bkcolor.c0.color &&
-              *src != TRANSPARENT)
-            dc->collision_cnt++;
-        } else if (GrPixelVisible(dc, col, row, false)) {
-          if (color.rop == ROPB_MONO) {
-            if (*src)
-              GrPlot0Cpp(dc, col, row);
-          } else if ((color.rop == ROPB_EQU || color.rop == ROPB_XOR) &&
-                     *src != TRANSPARENT) {
-            dc->color.c0.color = *src;
-            GrPlot0Cpp(dc, col, row);
-          }
-        }
-        src++;
-        dst++;
-        i++;
-      }
-    }
-  }
-  dc->depth_buf = db;
-  dc->color = old_color;
-  return 1;
-}
-
 extern "C" {
 void GrBlotHC(), DCDiffHC();
 uintptr_t gr_blot_source, dc_diff_source;
+}
+
+extern "C" int64_t GrBlotCpp(CDC *dc,int64_t x,int64_t y,CDC *img)
+{
+  if (!dc)
+    dc=gr.dc;
+  CGrClip c;
+  if (!GrClipArea(dc,x,y,img->width,img->height,false,c))
+    return 0;
+  if ((dc->flags&DCF_DONT_DRAW) || !dc->body || !img->body)
+    return 1;
+
+  const auto old_color=dc->color;
+  const auto rop=old_color.c0.rop;
+  const bool opaque=(img->flags&DCF_NO_TRANSPARENTS) && rop!=ROPB_COLLISION;
+  CGrWordSpan span{};
+  if (opaque) {
+    span=GrWordSpan(c.x+c.w1,c.x+c.w2);
+    if (!GrBlotNativeWords(*dc,*img,c,span))
+      if (auto source=__atomic_load_n(&gr_blot_source,__ATOMIC_ACQUIRE))
+        return CallHolyC4(source,uintptr_t(dc),x,y,uintptr_t(img));
+  }
+  auto *db=dc->depth_buf;
+  dc->depth_buf=nullptr;
+  dc->color.c1.rop&=~ROPBF_DITHER;
+  if (rop==ROPB_COLLISION)
+    GrBlotCollision(*dc,c,*img);
+  else if (rop<=ROPB_MONO) {
+    if (opaque)
+      GrBlotOpaque(*dc,c,*img,span);
+    else
+      GrBlotTransparent(*dc,c,*img);
+  }
+  dc->depth_buf=db;
+  dc->color=old_color;
+  return 1;
 }
 
 void GrBindBitmapSource(CHashFun &blot, CHashFun &diff)
@@ -394,34 +448,12 @@ void GrBindBitmapSource(CHashFun &blot, CHashFun &diff)
   bind(diff, dc_diff_source, DCDiffHC);
 }
 
-static bool GrBlotNative(const CDC &dc, int64_t x, const CDC &img)
+extern "C" int64_t GrBlotGuestCpp(CDC *dc,int64_t x,int64_t y,CDC *img)
 {
-  if (!dc.body || !img.body || dc.color.c0.rop > ROPB_MONO)
-    return false;
-  if (dc.color.c0.rop == ROPB_COLLISION)
-    return true;
-  if (!GrBlotSeparateBodies(dc, img))
-    return false;
-  if (img.flags & DCF_NO_TRANSPARENTS) {
-    if (dc.flags & DCF_SCRN_BITMAP)
-      x += uint64_t(dc.win_task->pix_left) + dc.win_task->scroll_x;
-    // With a shifted source, caller-supplied edge masks can expose bytes
-    // outside the image. The compiled blitter preserves those reads.
-    return !(x & 7) && !(img.width_internal & 7) && !(dc.width_internal & 7);
-  }
-  if (!(dc.flags & DCF_SCRN_BITMAP) || (dc.flags & DCF_ON_TOP))
-    return true;
-  return !(dc.flags & (DCF_LOCATE_NEAREST | DCF_RECORD_EXTENTS)) &&
-         !(dc.color.c1.rop & ROPBF_PROBABILITY_DITHER);
-}
-
-extern "C" int64_t GrBlotGuestCpp(CDC *dc, int64_t x, int64_t y, CDC *img)
-{
-  const auto source = __atomic_load_n(&gr_blot_source, __ATOMIC_ACQUIRE);
-  if (!source || (dc && img && GrBlotNative(*dc, x, *img)))
-    return GrBlotCpp(dc, x, y, img);
-  return CallHolyC4(source, reinterpret_cast<uintptr_t>(dc), x, y,
-                    reinterpret_cast<uintptr_t>(img));
+  if (!dc || !img || !dc->body || !img->body || dc->color.c0.rop>ROPB_MONO)
+    if (auto source=__atomic_load_n(&gr_blot_source,__ATOMIC_ACQUIRE))
+      return CallHolyC4(source,uintptr_t(dc),x,y,uintptr_t(img));
+  return GrBlotCpp(dc,x,y,img);
 }
 
 [[gnu::always_inline]] static constexpr uint64_t GrPlaneBits(uint64_t b)
@@ -578,12 +610,17 @@ static int64_t GrDiffRows(const uint8_t *base,const uint8_t *update,
   return row;
 }
 
+static bool GrDiffFits(const CDC *base,const CDC *update)
+{
+  return base && update && base->body && update->body &&
+         update->width>0 && update->height>0 &&
+         base->height>=update->height && base->width>=update->width &&
+         base->width_internal>=base->width && update->width_internal>=update->width;
+}
+
 extern "C" CDC *DCDiffCpp(CDC *base,CDC *update)
 {
-  if (!base || !update || !base->body || !update->body ||
-      base->width!=update->width || base->height!=update->height ||
-      base->width_internal!=update->width_internal ||
-      update->width<=0 || update->height<=0)
+  if (!GrDiffFits(base,update))
     return nullptr;
   const int64_t width=update->width,stride=update->width_internal,
                 height=update->height;
@@ -591,13 +628,14 @@ extern "C" CDC *DCDiffCpp(CDC *base,CDC *update)
   const auto y1=GrDiffRows(base->body,update->body,width,height,width);
   if (y1==height)
     return nullptr;
-  const auto bottom=stride*height-width;
-  const auto y2=height-1-GrDiffRows(base->body+bottom,update->body+bottom,width,
+  const auto *base_end=base->body+int64_t(base->width_internal)*base->height;
+  const auto *update_end=update->body+stride*height;
+  const auto y2=height-1-GrDiffRows(base_end-width,update_end-width,width,
                                    height-1-y1,-width);
   // GrPeek0 in the reference uses the physical stride for the X bounds.
   int64_t x1=width-1,x2=0;
   for (int64_t y=y1;y<=y2;y++) {
-    const auto *row_base=base->body+y*stride;
+    const auto *row_base=base->body+y*base->width_internal;
     const auto *row_update=update->body+y*stride;
     x1=GrDiffFirst(row_base,row_update,x1);
     x2=GrDiffLast(row_base,row_update,x2+1,width);
@@ -615,13 +653,7 @@ extern "C" CDC *DCDiffCpp(CDC *base,CDC *update)
 extern "C" CDC *DCDiffGuestCpp(CDC *base, CDC *update)
 {
   const auto source = __atomic_load_n(&dc_diff_source, __ATOMIC_ACQUIRE);
-  if (!source ||
-      (base && update && base->body && update->body && update->width > 0 &&
-       update->height > 0 && base->height == update->height &&
-       base->width == update->width &&
-       base->width_internal == update->width_internal &&
-       update->width_internal >= update->width &&
-       !(update->flags & (DCF_SCRN_BITMAP | DCF_NO_TRANSPARENTS))))
+  if (!source || GrDiffFits(base,update))
     return DCDiffCpp(base, update);
   return reinterpret_cast<CDC *>(
       CallHolyC2(source, reinterpret_cast<uintptr_t>(base),

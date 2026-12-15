@@ -185,15 +185,7 @@ int main(int argc, char **argv)
                             "AOT zero globals load 1\n", {}, true});
   if ((argc == 4 || argc == 5) &&
       (mode == "--opaque-blot" || mode == "--opaque-blot-reference"))
-    return TestTextProgram(argc, argv, mode.ends_with("-reference"),
-                           {"blot",
-                            "/BlotWordProbe.HC",
-                            "",
-                            "Transparent blot errors",
-                            "Opaque blot errors",
-                            "Transparent blot errors 0\nGlyph word errors 0\nFlood word errors 0\nOpaque blot errors 0\n",
-                            {},
-                            true});
+    return TestTextProgram(argc, argv, mode.ends_with("-reference"), blot_probes);
   if ((argc == 4 || argc == 5) &&
       (mode == "--window-coverage" || mode == "--window-coverage-reference"))
     return TestTextProgram(argc, argv, mode.ends_with("-reference"),
