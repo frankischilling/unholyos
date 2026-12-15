@@ -195,10 +195,16 @@ static void VerifyBoardGame(CCharacterGraphicsTest &test,bool guns)
                                 "::/Demo/Games/TreeCheckers.HC";
   test.cmd("ExeFile(\""+path+(test.reference ? ".Z" : "")+"\");");
   if (guns) {
-    auto cells=test.wait_text("I refuse to rip-off the original");
-    test.click_cell(test.visible(cells).find("OKAY"),mouse);
-    cells=test.wait_text("The map scrolls.");
-    test.click_cell(test.visible(cells).find("OKAY"),mouse);
+    // The heading can appear a frame before the button.
+    for (const auto *heading:{"I refuse to rip-off the original","The map scrolls."}) {
+      size_t button=std::string::npos;
+      test.wait([&](const auto &cells) {
+        const auto screen=test.visible(cells);
+        button=screen.find("OKAY");
+        return screen.find(heading)!=std::string::npos && button!=std::string::npos;
+      },"BigGuns instructions did not finish drawing");
+      test.click_cell(button,mouse);
+    }
   } else {
     // The popup can become visible while DocEd is still arranging its window.
     // Read the focused popup's actual selection once it is waiting for input.

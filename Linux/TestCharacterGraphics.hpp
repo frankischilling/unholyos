@@ -740,6 +740,7 @@ struct CCharacterGraphicsTest
   }
 
   void click_cell(size_t index, const std::array<uint64_t, 3> &mouse) {
+    Check(index<81*60 && index%81<80,"Missing or invalid mouse target in text layer");
     click_pixel((index % 81) * 8 + 4, (index / 81) * 8 + 4, mouse);
   }
 
@@ -810,16 +811,17 @@ struct CCharacterGraphicsTest
   }
 
   void upload(const fs::path &source, bool clear = false,
-                    bool execute = true, bool slow = false) {
+                    bool execute = true, bool confirm_input = false) {
     auto expected = FileRead(source);
     Check(!expected.empty() && expected.size() <= 64 * 1024,
           "Reference transfer must contain at most 64 KiB");
     const size_t allocation = (expected.size() + 1 + 4095) & ~size_t(4095);
     auto send=[&](std::string_view line) {
-      if (slow) {
-        type(line,false);
-        key("ret");
-      } else
+      // Wait for the command echo before submitting transfer setup on the
+      // rewrite. The stock DVD keeps its original keyboard intervals.
+      if (confirm_input && !reference && quick_commands)
+        enter_setup(line);
+      else
         cmd(line);
     };
     send(std::string(probe_declared ? "cgprobe" : "U8 *cgprobe") + "=CAlloc(" +

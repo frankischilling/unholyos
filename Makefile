@@ -644,16 +644,8 @@ $(KERNEL) $(TEST_KERNEL) $(HDD_KERNEL) $(HDD_TEST_KERNEL):
 	mkdir -p $(@D)
 	$(BIN_TOOL) --kernel-image $< $@
 
-$(ISO_TOOL): Linux/Bootstrap/MakeISO.cpp Adam/Opt/Boot/DskISORedSea.UCPP Kernel/Compress.UCPP \
-	Adam/Opt/Boot/DskISORedSea.UHPP Linux/BootMedia.hpp Kernel/Compress.UHPP $(KERNEL_A_HEADERS) Kernel/KernelB.UHPP Kernel/KStart16.UHPP
-	mkdir -p $(@D)
-	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ -x c++ $(filter %.cpp %.UCPP,$^)
-
+include Linux/MakeBootstrap.mk
 include Linux/MakeTestBoot.mk
-
-$(TEST_PLAN): Linux/TestPlan.cpp
-	mkdir -p $(@D)
-	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
 
 include Linux/MakeBootTools.mk
 
@@ -719,10 +711,6 @@ $(KERNEL_MAP) $(TEST_KERNEL_MAP) $(HDD_KERNEL_MAP):
 $(COMPILER_MAP): $(COMPILER_OBJECT) $(COMPILER_BINDINGS) $(BIN_TOOL)
 	$(BIN_TOOL) --compiler-map $< $(COMPILER_BINDINGS) $@ $(ADDR2LINE)
 
-$(BIN_TOOL): Linux/Bootstrap/MakeBIN.cpp Linux/BootMedia.hpp Linux/Bootstrap/SourceMap.hpp $(KERNEL_A_HEADERS)
-	mkdir -p $(@D)
-	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
-
 $(MAKE_BIN_TEST): Linux/TestMakeBIN.cpp Compiler/Native/NativeLink.UCPP Compiler/Native/NativeLink.UHPP Linux/BootMedia.hpp $(KERNEL_A_HEADERS)
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ -x c++ $(filter %.cpp %.UCPP,$^)
@@ -762,10 +750,6 @@ $(LATE_IMPORT_PROVIDER): $(LATE_IMPORT_PROVIDER_OBJECT) Linux/Fixtures/LateImpor
 
 $(LOAD_API_CONSUMER): $(LOAD_API_CONSUMER_OBJECT) Linux/Fixtures/LoadApiConsumer.bindings $(BIN_TOOL)
 	$(BIN_TOOL) $(LOAD_API_CONSUMER_OBJECT) Linux/Fixtures/LoadApiConsumer.bindings $@
-
-$(FAT_TOOL): Linux/Bootstrap/MakeFAT32.cpp Linux/Bootstrap/MakeFAT32Boot.hpp Kernel/Compress.UCPP Kernel/Compress.UHPP $(KERNEL_A_HEADERS) Kernel/KernelB.UHPP Kernel/BlkDev/DskAddDev.UHPP
-	mkdir -p $(@D)
-	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ -x c++ $(filter %.cpp %.UCPP,$^)
 
 $(FAT_DISK): $(FAT_TOOL)
 	$(FAT_TOOL) $@
