@@ -50,7 +50,55 @@ disk. Changes on B disappear when the machine restarts.
   Hubs, hotplug, keyboard LEDs, wheel reports and USB storage after
   firmware exit are outside this driver.
 
-## Checks
+## On-demand SATA access
+
+Boot the EFI file and enter `MountIDEAuto;` in the HolyC terminal to
+probe the first active SATA disk on the first AHCI controller. The EFI
+path through Terry A. Davis's `Kernel/BlkDev/DskATAId.HC` entry point
+uses `Kernel/BlkDev/DskAHCI.UCPP`. BIOS retains the IDE probe.
+An EFI boot alone does not probe the disk.
+
+The driver reports the sector count after IDENTIFY and a read of sector
+zero. On the iMac's current disk, look for `AHCI disk 312581808 sectors`
+and `GPT disk left unmounted`. A return value of zero means no new
+mount. This is the expected result for a protective MBR.
+
+One primary MBR partition containing RedSea or FAT32 can mount at the
+first free hard-drive letter. Writes are limited to that partition, even
+for raw block operations. Partitioning, GPT mounts, hotplug, port
+multipliers, ATAPI over SATA and disks with 4 KiB logical sectors are
+unsupported. The driver uses one command slot, 48-bit DMA commands,
+512-byte sectors and a 32-bit block range. A command failure takes the
+disk offline until reboot.
+
+### SATA checks
+
+`make -j12 --output-sync=target efi test-ahci test-distro-boot` builds
+the live image and checks capacity decoding, command tables, partition
+bounds and the BIOS boot paths. For a separate runtime check, put the
+EFI file on a disposable GPT image as described below. Use a second
+disposable raw SATA image with a primary FAT32 partition.
+
+```sh
+qemu-system-x86_64 -machine q35,i8042=off,usb=off -cpu core2duo -smp 2 -m 4096 \
+  -drive if=pflash,format=raw,readonly=on,file=OVMF_CODE_4M.fd \
+  -drive if=pflash,format=raw,file=OVMF_VARS_4M.fd \
+  -drive if=none,id=boot,format=raw,file=boot.img,snapshot=on \
+  -device ide-hd,drive=boot,bus=ide.1,bootindex=1 \
+  -drive if=none,id=sata,format=raw,file=sata.img \
+  -device ide-hd,drive=sata,bus=ide.0 \
+  -device ich9-usb-uhci1,id=usb1,addr=1d.0 \
+  -device ich9-usb-uhci4,id=usb2,addr=1a.0 \
+  -device usb-kbd,bus=usb1.0,port=2 -device usb-mouse,bus=usb2.0,port=1 \
+  -display none -monitor stdio -serial file:ahci.log -no-reboot
+```
+
+Under QEMU 8.2.2, `MountIDEAuto;` mounted the test disk as C.
+`FileWrite("C:/U.TXT","TEST42",6);` wrote six bytes. After a cold boot
+and another mount, `Type("C:/U.TXT");` printed `TEST42`. With a GPT disk
+in the same slot, the probe returned zero and its SHA-256 stayed the same.
+
+## Boot and input checks
 
 `make test-usb-hid` checks a composite keyboard, a mouse interface,
 truncated descriptors, rollover, modifiers and key transitions.

@@ -1,5 +1,7 @@
 #include "../KernelB.UHPP"
 #include "../KStart16.UHPP"
+#include "../BootEFI.UHPP"
+#include "DskAHCI.UHPP"
 
 extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);
 extern "C" int64_t GetCharCpp(int64_t *scan_code,uint8_t echo,uint8_t raw_cursor);
@@ -229,6 +231,8 @@ extern "C" CBlkDev *ATAMountCpp(uint8_t first_drv_let,int64_t type,int64_t base0
 
 extern "C" int64_t MountIDEAutoCpp()
 {
+  if (sys_efi.dvd)
+    return blkdev.mount_ide_auto_cnt=MountAHCI();
   int64_t res=0;
   CATARep *head=nullptr,*ata_drv=nullptr,*atapi_drv=nullptr;
   ATARepCpp(false,true,&head);

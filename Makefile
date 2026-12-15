@@ -68,7 +68,7 @@ ASM_OBJ := $(ASM_SRC:%.asm=$(BUILD)/%.asm.o) $(WINMGR_KERNEL_OBJ) $(ODE_KERNEL_O
 CXX_OBJ := $(CXX_SRC:%.UCPP=$(BUILD)/%.o)
 # The instrumented BIOS kernel shares low memory with its relocated loader.
 # Keep the EFI drivers in the distribution image, which boots through both paths.
-TEST_STARTUP := Kernel/KMain StartOS Kernel/PCIBIOS Kernel/Display Kernel/BlkDev/DskATA \
+TEST_STARTUP := Kernel/KMain StartOS Kernel/PCIBIOS Kernel/Display Kernel/BlkDev/DskATA Kernel/BlkDev/DskATAId \
 	Kernel/BlkDev/DskAddDev Kernel/SerialDev/Keyboard Kernel/SerialDev/Mouse Adam/Gr/GrPalette Adam/Gr/GrScrn
 BIOS_STARTUP_OBJ := $(addprefix $(BUILD)/,$(addsuffix .o,$(TEST_STARTUP)))
 TEST_STARTUP_OBJ := $(patsubst $(BUILD)/%,$(BUILD)/Linux/KernelTest/%,$(BIOS_STARTUP_OBJ))
