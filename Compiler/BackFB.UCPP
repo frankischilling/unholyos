@@ -46,17 +46,131 @@ bool ICFCmpAndBranch(CCodeOut &out, const CIntermediateCode *code,
   return true;
 }
 
-void ICFOpEqu(CCodeOut &out,CICode op,uint8_t base,int32_t disp,bool stack_result)
+static void ICFUpdate(CCodeOut &out,CICode op,const CFloatOperand &dst,
+                      const CIntermediateCode *pointer,const CFloatOperand *rhs,bool used)
 {
-  // ST0 already holds the right operand. FSUBR and FDIVR keep the
-  // destination as the left operand.
-  out.Memory(CMemOp::FltArith,RT_F64,base,16,0,disp,FltArithGroup(op,true));
-  if (stack_result) {
-    out.Bytes(0x50);
+  const bool stacked=dst.reg || pointer;
+  const bool pushed=rhs && rhs->reg;
+  if (pushed)
+    out.PushReg(rhs->reg);
+  if (dst.reg)
+    out.PushReg(dst.reg);
+  else if (pointer) {
+    if (pointer->local_reg)
+      out.LocalMove(1,pointer->local_reg);
+    else
+      out.Memory(CMemOp::Load,RT_I64,5,16,0,pointer->address.disp,1);
+    out.Memory(CMemOp::Push,RT_F64,1,16,0,0);
+  }
+
+  // A linked x87 expression already left its value in ST0.
+  if (rhs) {
+    if (rhs->imm)
+      FltLoadConst(out,rhs->bits);
+    else if (pushed)
+      out.FloatMem(0xDD,0,stacked);
+    else
+      ICBranchMemOp(out,CMemOp::FltLoad,RT_F64,rhs->mem);
+  }
+  const auto group=FltArithGroup(op,true);
+  if (stacked)
+    out.FloatMem(0xDC,group,0);
+  else
+    ICBranchMemOp(out,CMemOp::FltArith,RT_F64,dst.mem,group);
+
+  // Round once. With two pushed registers the result replaces the older
+  // slot, so popping it into the destination leaves RAX undisturbed.
+  if (dst.reg) {
+    out.FloatMem(0xDD,3,pushed);
+    if (pushed)
+      out.StackAdjust(8);
+    out.PopReg(dst.reg);
+    if (used)
+      out.LocalLoad(dst.reg);
+  } else if (pointer) {
+    out.Memory(CMemOp::FltStore,RT_F64,1,16,0,0);
+    out.StackAdjust(pushed?16:8);
+  } else {
+    ICBranchMemOp(out,CMemOp::FltStore,RT_F64,dst.mem);
+    if (pushed)
+      out.StackAdjust(8);
+    if (used)
+      ICBranchMemOp(out,CMemOp::Load,RT_F64,dst.mem);
+  }
+}
+
+bool ICFOpEqu(CCodeOut &out,const CIntermediateCode *code,
+              const CIntermediateCode &node,bool used,unsigned depth,unsigned slots)
+{
+  const auto op=ICCompoundOp(node.code);
+  const auto &target=code[node.left];
+  const auto &mem=target.address;
+  const auto reg=target.local_reg;
+  const bool frame=FrameAddress(mem);
+  const bool indexed=mem.index!=NO_IC &&
+      (code[mem.index].code!=IC_IMM_I64 || code[mem.index].data);
+  const bool displaced=mem.valid && (mem.disp || indexed);
+  const auto base=mem.valid?mem.base:target.left;
+  const auto *addr=base==NO_IC?nullptr:&code[base];
+  // OptIC4 folds a displacement or index into a by-value update. A bare
+  // pointer is fetched after the RHS and leaves RAX alone even when used.
+  const bool late_ptr=!reg && !frame && !displaced && addr && addr->code==IC_DEREF &&
+      (addr->local_reg || FrameAddress(addr->address));
+  CFloatOperand dst,rhs;
+  if (node.type==RT_F64 &&
+      (late_ptr || (ICFStoreOperand(out,code,target,dst) && !dst.imm))) {
+    const auto *pointer=late_ptr?addr:nullptr;
+    if (ICFStoreOperand(out,code,code[ICF64Value(code,node.right)],rhs)) {
+      ICFUpdate(out,op,dst,pointer,&rhs,used);
+      return !out.failed;
+    }
+    unsigned budget=32;
+    if (reg || frame || dst.mem.symbol || late_ptr || FltMemoryChain(code,node.right,budget)) {
+      if (!EmitFloat(out,code,node.right,depth+1,slots))
+        return false;
+      ICFUpdate(out,op,dst,pointer,nullptr,used);
+      return !out.failed;
+    }
+  }
+
+  // Save a computed address before an expression that may change its base.
+  const bool saved_addr=!reg && !frame && !late_ptr;
+  if (saved_addr) {
+    if (!EmitAddress(out,code,target,CMemOp::Lea,depth+1,slots))
+      return false;
+    out.Bytes(0x50); // PUSH RAX
+    ++slots;
+  }
+
+  if (!EmitFloat(out,code,node.right,depth+1,slots))
+    return false;
+
+  const uint8_t dest=reg?4:frame?5:2;
+  const int32_t disp=frame?mem.disp:0;
+  if (saved_addr)
+    out.PopReg(2);
+  else if (late_ptr) {
+    if (addr->local_reg)
+      out.LocalMove(2,addr->local_reg);
+    else
+      out.Memory(CMemOp::Load,RT_I64,5,16,0,addr->address.disp,2);
+  }
+  if (reg)
+    out.PushReg(reg);
+  out.Memory(CMemOp::FltArith,RT_F64,dest,16,0,disp,FltArithGroup(op,true));
+  if (reg || node.type!=RT_F64) {
+    if (!reg)
+      out.PushReg(0);
     out.FloatMem(0xDD,3,0);
-    out.Bytes(0x58);
-  } else
-    out.Memory(CMemOp::FltStore,RT_F64,base,16,0,disp);
+    out.PopReg(0);
+    EmitAssignResult(out,node,target,frame);
+  } else {
+    out.Memory(CMemOp::FltStore,RT_F64,dest,16,0,disp);
+    if (used && (frame || displaced || (addr && (addr->code==IC_RBP ||
+        addr->code==IC_DATA_ADDR || addr->code==IC_GLBL_ADDR || addr->code==IC_IMM_I64))))
+      out.Memory(CMemOp::Load,RT_F64,dest,16,0,disp);
+  }
+  return !out.failed;
 }
 
 bool ICFIncDec(CCodeOut &out, const CIntermediateCode *code,

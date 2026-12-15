@@ -216,6 +216,10 @@ constexpr CTextProbe god_doodle_probes[]{
 constexpr CTextProbe help_idx_probes[]{
     {"help-idx", "/HelpIdxProbe.HC", "", "Help index checks ", "Help index editor ",
      "Help index checks 3FF\nHelp index editor 1\n", {}, true}};
+constexpr CTextProbe float_update_probe{
+    "float-update", "/FloatUpdateProbe.HC", "", "Float updates ",
+    "DONE", "Float updates EEEEEEEEEEEEEEEE EEEEEEEEEEEEEEEE\n"
+    "Float chains EEEEEEEE EEEEEEEE DONE\n", {}, true};
 constexpr CTextProbe source_map_probes[]{
     {"rank", "/RankProbe.HC", "", "Rank ",
      "DONE", "Rank BEF67A EB0FADC76 BAFEC6D7 BE067A F F DONE\n", {}, true},
@@ -242,6 +246,7 @@ constexpr CTextProbe source_map_probes[]{
     {"float-store", "/FloatStoreProbe.HC", "", "Float stores ",
      "DONE", "Float stores DB6DB6EFADB6DB6 DB6DB6EFADB6DB6\n"
      "Float operands EB6DB6DB6DB6DB6 EB6DB6DB6DB6DB6 DONE\n", {}, true},
+    float_update_probe,
     {"empty-update", "/EmptyUpdateProbe.HC", "", "Empty updates ",
      "DONE", "Empty updates 3F3F 3F3F DONE\n", {}, true},
     {"dec-branch", "/DecBranchProbe.HC", "", "Decrement branches ",
