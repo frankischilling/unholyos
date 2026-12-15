@@ -7,19 +7,38 @@
 struct CGrVideo
 {
   const uint8_t *bgr,*overlay;
-  unsigned left,top,w,h;
+  int left,top,w,h;
   bool rgb;
 
-  bool Span(unsigned x,unsigned y) const
+  static CGrVideo Fit(const uint8_t *frame,const uint8_t *mask,int64_t x,int64_t y,
+                      int64_t width,int64_t height,bool rgb)
   {
-    return bgr && x+7>=left && x<left+w && y-top<h;
+    if (width<8 || height<8)
+      return {};
+    int64_t scale=width/4;
+    if (scale>height/3)
+      scale=height/3;
+    if (scale>160)
+      scale=160;
+    int w=4*scale,h=3*scale;
+    x+=(width-w)/2;
+    y+=(height-h)/2;
+    if (x<=-w || x>=640 || y<=-h || y>=480)
+      return {};
+    return {frame,mask,int(x),int(y),w,h,rgb};
   }
 
-  uint32_t Pixel(unsigned x,unsigned y,uint32_t fallback,unsigned dim) const
+  bool Span(int x,int y) const
   {
-    if (x-left>=w || y-top>=h || overlay[y*640+x]!=0x70)
+    return bgr && x+7>=left && x<left+w && y>=top && y<top+h;
+  }
+
+  uint32_t Pixel(int x,int y,uint32_t fallback,unsigned dim,unsigned step) const
+  {
+    if (x<left || x>=left+w || overlay[y*640+x]!=0x70)
       return fallback;
-    auto *p=bgr+3*((y-top)*240/h*320+(x-left)*320/w);
+    unsigned row=(y-top)*step>>20,col=(x-left)*step>>20;
+    auto *p=bgr+3*(row*320+col);
     unsigned b=p[0],g=p[1],r=p[2];
     if (dim) {
       b=b*(5-dim)/5;
@@ -77,6 +96,9 @@ struct CGrEFIScreen
       base+=(h-height)/2*pitch+(w-width)/2;
       h=height;
     }
+    // Both axes use the same step. Round up so exact pixel boundaries
+    // stay exact. The error stays below 640/2^20 < 1/640 pixel.
+    unsigned step=video.bgr?((320u<<20)+video.w-1)/video.w:0;
     unsigned top=0;
     for (unsigned y=0;y<height;y++) {
       unsigned end=((y+1)*h+height-1)/height;
@@ -97,7 +119,7 @@ struct CGrEFIScreen
                             (((c>>i)&1)<<2)|(((d>>i)&1)<<3)];
         if (live)
           for (unsigned i=0;i<8;i++)
-            pixels[i]=video.Pixel(x+i,y,pixels[i],dim);
+            pixels[i]=video.Pixel(x+i,y,pixels[i],dim,step);
         if (!stretch) {
           for (unsigned i=0;i<8;i++)
             dst[x+i]=pixels[i];
