@@ -210,7 +210,7 @@ $(MP_RADIX_TEST_ISO): private BOOT_FIXTURE_ARGS := --file $(QSORT4_PROBE) --file
 
 # Diagnostic media keep the two startup terminals for the task and heap probes.
 WIN_MOUSE_PROBES := $(addprefix Linux/Fixtures/,DocMouseReleaseProbe.HC \
-	DocPendingReleaseProbe.HC ControlCaptureOriginProbe.HC MenuFocusProbe.HC \
+	DocPendingReleaseProbe.HC ControlCaptureOriginProbe.HC MenuFocusProbe.HC DocTermProbe.HC \
 	WindowPixelBoundsProbe.HC WindowBorderUnwindProbe.HC DocReleaseUnwindProbe.HC \
 	WindowGrabUnwindProbe.HC WindowPointerProbe.HC)
 $(TEST_ISO): $(TEST_KERNEL) $(TEST_NATIVE_MAP_FILES) Linux/Fixtures/ScreenProbe.HC Linux/Fixtures/FileMgrProbe.HC Linux/Fixtures/DVDInstallerProbe.HC $(WIN_MOUSE_PROBES)

@@ -782,6 +782,13 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
           "Missing menu parser source link or source line");
     cmd("MenuPop;");
     std::cout << "Malformed menu reported its source and preserved the menu stack\n";
+    vm.ResetDeadline(120s);
+    if (reference)
+      upload("Linux/Fixtures/DocTermProbe.HC", true);
+    else
+      cmd(R"(ExeFile2("::/DocTermProbe.HC");0;)");
+    wait_text("Terminal setup F");
+    std::cout << "New terminals read both menus and DocEd ran its initial layout callbacks\n";
     return;
   }
   if (desktop == CDesktopTest::DictionaryGenerator ||

@@ -14,7 +14,8 @@ static unsigned Weight(std::string_view target)
   // Mean TestBoot times from the GCC and Clang main runs on 2026-12-11,
   // rounded to five seconds. Sum all invocations belonging to a Make target.
   // The hymn previews and theme use local QEMU timings.
-  // Adam failures and FixedPoint use the four Dec 15 runs in docs/Boot.md.
+  // Boot and compiler failure weights use the Dec 15 Clang measurements
+  // with bulk reads of stopped guest RAM. FixedPoint uses hosted timings.
   // Dec 15 local GCC runs with faster setup cover the assembler label
   // tests, AOT imports and module order, and the supplemental runtime.
   // Supplementary DVD and document highlighting use Dec 15 hosted times.
@@ -59,19 +60,20 @@ static unsigned Weight(std::string_view target)
       {"test-bitmap-points", 20},
       {"test-bitmap-transform", 15},
       {"test-bling", 50},
-      {"test-boot-case-3072", 25},
-      {"test-boot-case-512", 65},
-      {"test-boot-case-no-hpet", 30},
+      {"test-boot-case-3072", 5},
+      {"test-boot-case-4608", 5},
+      {"test-boot-case-512", 50},
+      {"test-boot-case-no-hpet", 5},
       {"test-boot-case-q35", 5},
-      {"test-boot-case-secondary-slave", 25},
+      {"test-boot-case-secondary-slave", 5},
       {"test-boot-database", 50},
       {"test-boot-database-persistent", 85},
       {"test-boot-graphics", 30},
       {"test-boot-music", 55},
       {"test-boot-ram-dvd", 25},
       {"test-boot-ram-hd", 15},
-      {"test-boot-startup-3072", 35},
-      {"test-boot-startup-4608", 35},
+      {"test-boot-startup-3072", 45},
+      {"test-boot-startup-4608", 40},
       {"test-boot-startup-512", 120},
       {"test-boot-storage", 45},
       {"test-bounce", 15},
@@ -84,10 +86,10 @@ static unsigned Weight(std::string_view target)
       {"test-color-conversions", 5},
       {"test-comm", 15},
       {"test-compiler-defines", 5},
-      {"test-compiler-failures-adam", 120},
-      {"test-compiler-failures-desktop", 70},
-      {"test-compiler-failures-module", 30},
-      {"test-compiler-failures-opcodes", 15},
+      {"test-compiler-failures-adam", 25},
+      {"test-compiler-failures-desktop", 50},
+      {"test-compiler-failures-module", 5},
+      {"test-compiler-failures-opcodes", 5},
       {"test-compiler-lectures", 30},
       {"test-compiler-parser-warning", 10},
       {"test-compiler-pass-trace", 5},

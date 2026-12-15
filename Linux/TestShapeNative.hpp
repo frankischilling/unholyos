@@ -68,8 +68,7 @@ static void VerifyShapeNative(CCharacterGraphicsTest &test)
             << us[7] << " " << us[8] << " and 64 flat splines in us " << us[9]
             << " " << us[10] << " " << us[11] << std::endl;
   if (!test.reference) {
-    const auto symbols = ReadBootSymbols(vm);
-    Check(entry == symbols.exports.at("Gr2BSpline3"),
+    Check(entry == ReadBootExport(vm,"Gr2BSpline3"),
           "Wrong native spline entry");
   }
   test.cmd("6*7;");

@@ -56,10 +56,9 @@ static void VerifyCurveNative(CCharacterGraphicsTest &test)
   if (!test.reference) {
     test.cmd(R"("CVCODE %X %X %X\n",&Bezier2,&BSpline3,&Ellipse;)");
     const auto code = test.addresses("CVCODE ", {1, 1, 1});
-    const auto symbols = ReadBootSymbols(vm);
-    Check(code[0] == symbols.exports.at("Bezier2") &&
-              code[1] == symbols.exports.at("BSpline3") &&
-              code[2] == symbols.exports.at("Ellipse"),
+    Check(code[0] == ReadBootExport(vm,"Bezier2") &&
+              code[1] == ReadBootExport(vm,"BSpline3") &&
+              code[2] == ReadBootExport(vm,"Ellipse"),
           "Wrong native curve entry");
   }
   test.cmd("6*7;");

@@ -165,7 +165,7 @@ static int TestISO9660Writer(const char *qemu,const fs::path &media,const fs::pa
     vm.Connect();
     const auto log=vm.Boot(dir/"serial.log");
     auto test=OriginalKernelTerminal(vm,dir,log,false);
-    test.base=ReadPhysical<1>(vm,ReadBootSymbols(vm).exports.at("gr")+
+    test.base=ReadPhysical<1>(vm,ReadBootExport(vm,"gr")+
                                   offsetof(CGrGlbls,text_base))[0];
     test.wait_text("T:/Home>");
     vm.ResetDeadline(150s);

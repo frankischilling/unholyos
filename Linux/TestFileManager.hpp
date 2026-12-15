@@ -48,6 +48,9 @@ inline void CCharacterGraphicsTest::RunFileManager()
   const auto mouse = addresses("FMMS ", {16, 1, 1});
   enter_setup(R"("FMDC %X %X %X\n",&Fs->put_doc,&sys_clip_doc,Fs;)");
   const auto docs = addresses("FMDC ");
+  std::array<uint64_t,3> tasks{};
+  if (!reference)
+    tasks={docs[2],ReadBootExport(vm,"sys_focus_task"),docs[2]+offsetof(CTask,popup_task)};
   const auto read_ptr = [&](uint64_t address) { return ReadPhysical<1>(vm, address)[0]; };
   const auto has_tag = [&](uint64_t entry, std::string_view name) {
     if (!in_memory(entry, sizeof(CDocEntryBase)))
@@ -73,6 +76,15 @@ inline void CCharacterGraphicsTest::RunFileManager()
     wait_text("File Manager");
   };
   const auto close_manager = [&] {
+    // The directory tree stays visible behind confirmation dialogs.
+    // FileMgr discards input while another task has focus. Its GetMsg
+    // loop sets TASKF_IDLE while waiting for the next key or mouse event.
+    wait([&](const Cells &cells) {
+      const auto text=visible(cells);
+      return text.find("File Manager")!=std::string::npos &&
+             text.find("Format Drive 'B'?")==std::string::npos &&
+             input_ready(tasks,false,TASKF_IDLE);
+    }, "File Manager did not regain keyboard focus");
     key("shift-esc");
     wait([&](const Cells &cells) {
       const auto text = visible(cells);
@@ -191,7 +203,8 @@ inline void CCharacterGraphicsTest::RunFileManager()
     const auto text = visible(cells);
     return text.find("Delete: B:/Pick/ChoicX.HC") == std::string::npos &&
            text.find("File Manager") != std::string::npos &&
-           text.find("ChoicX.HC") != std::string::npos;
+           text.find("ChoicX.HC") != std::string::npos &&
+           input_ready(tasks,false,TASKF_IDLE);
   }, "Cancelling the deletion did not keep the file");
   key("delete");
   wait_text("Delete: B:/Pick/ChoicX.HC");

@@ -698,9 +698,8 @@ static void WaitForOnceStartup(CMonitor &vm)
   constexpr auto once = RLF_ONCE_ADAM | RLF_ONCE_USER;
   constexpr auto idle = TASKF_IDLE | TASKF_AWAITING_MSG;
   vm.ResetDeadline(15s);
-  const auto symbols = ReadBootSymbols(vm);
-  const auto level = symbols.exports.at("SYS_RUN_LEVEL");
-  const auto winmgr = ReadPhysical<1>(vm, symbols.exports.at("sys_winmgr_task"))[0];
+  const auto level = ReadBootExport(vm,"SYS_RUN_LEVEL");
+  const auto winmgr = ReadPhysical<1>(vm,ReadBootExport(vm,"sys_winmgr_task"))[0];
   const auto user = ReadPhysical<1>(vm, winmgr + offsetof(CTask, last_task))[0];
   Check(user && user != winmgr, "Missing first terminal for Once startup");
   for (unsigned attempt = 0; attempt < 150; attempt++) {

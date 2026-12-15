@@ -26,8 +26,7 @@ static int TestStaffMode(const char *qemu,const fs::path &image,
     if (reference || boot.find("text base ")!=std::string::npos)
       test.WaitDesktop("T:/Home>");
     else {
-      const auto symbols=ReadBootSymbols(vm);
-      test.base=ReadPhysical<1>(vm,symbols.exports.at("gr")+
+      test.base=ReadPhysical<1>(vm,ReadBootExport(vm,"gr")+
                                offsetof(CGrGlbls,text_base))[0];
       Check(test.in_memory(test.base,sizeof(CCharacterGraphicsTest::Cells)),
             "Invalid text buffer");

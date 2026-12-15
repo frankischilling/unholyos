@@ -5,7 +5,6 @@
 #include "../Adam/Gr/GrGlbls.UHPP"
 #include "../Adam/Gr/GrExt.UHPP"
 #include "../Adam/DolDoc/DolDoc.UHPP"
-#include "../Adam/Menu.UHPP"
 #include "../Compiler/CompilerA.UHPP"
 
 [[gnu::noinline]] void BootHexField(const char *label, uint64_t value)
@@ -1578,8 +1577,8 @@ void BootProbe()
 {
   BootHexReport("text base ",reinterpret_cast<uintptr_t>(gr.text_base));
   BootHexLast(", compiler run level ", SYS_RUN_LEVEL);
-  if (auto *menu=MenuEditorTemplate())
-    BootHexLine("editor menu template ",reinterpret_cast<uintptr_t>(menu));
+  if (FileFindCpp("::/Doc/EdPullDown.DD",nullptr,FUF_JUST_FILES))
+    BootHexLine("editor menu ",reinterpret_cast<uintptr_t>(adam_task->cur_menu));
   auto &task=*adam_task;
   if (task.cur_dv) {
     const auto &dvd=*task.cur_dv;

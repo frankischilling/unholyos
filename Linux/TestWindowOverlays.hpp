@@ -31,10 +31,9 @@ static void VerifyWindowOverlays(CCharacterGraphicsTest &test)
   const auto raster = FileRead(
       CaptureGuestFile(vm, test.dir / "overlays.bin", pixels, 4 * frame));
   if (!test.reference) {
-    const auto symbols = ReadBootSymbols(vm);
     const auto code = ReadPhysical<std::size(names)>(vm, entries);
     for (size_t i = 0; i < std::size(names); i++)
-      Check(code[i] == symbols.exports.at(names[i]),
+      Check(code[i] == ReadBootExport(vm,names[i]),
             (std::string("Unexpected window entry for ") + names[i]).c_str());
   }
   constexpr auto expected = [] {

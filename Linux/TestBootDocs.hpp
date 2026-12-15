@@ -82,9 +82,9 @@ static uint64_t VerifyAdamTerminalHeap(CMonitor &vm, uint64_t owner,
   return used;
 }
 
-static uint64_t VerifyClipboardHeap(CMonitor &vm, uint64_t owner, uint64_t adam)
+static uint64_t VerifyClipboardHeap(CMonitor &vm, uint64_t owner, uint64_t adam,
+                                    const CBootSymbols &symbols)
 {
-  const auto symbols = ReadBootSymbols(vm);
   const auto doc = ReadPhysical<1>(vm, symbols.exports.at("sys_clip_doc"))[0];
   const auto used = VerifyAdamDocumentHeap(vm, doc, owner, adam);
   const auto head = doc + offsetof(CDoc, head);
@@ -98,9 +98,9 @@ static uint64_t VerifyClipboardHeap(CMonitor &vm, uint64_t owner, uint64_t adam)
   return used;
 }
 
-static uint64_t VerifyRegistryHeap(CMonitor &vm, uint64_t owner, uint64_t adam)
+static uint64_t VerifyRegistryHeap(CMonitor &vm, uint64_t owner, uint64_t adam,
+                                   const CBootSymbols &symbols)
 {
-  const auto symbols = ReadBootSymbols(vm);
   const auto doc = ReadPhysical<1>(vm, symbols.exports.at("sys_registry_doc"))[0];
   auto used = VerifyAdamDocumentHeap(vm, doc, owner, adam);
   const auto head = doc + offsetof(CDoc, head);

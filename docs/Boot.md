@@ -209,14 +209,36 @@ and CPURep timings. Bling and CPURep occupy their runner alone, so the
 planner counts four times their measured duration before rounding.
 The sprite and terminal file menu weights use local mouse test timings.
 The file menu took 57.28 seconds, down from 61.74 seconds.
-The Adam failure cases and FixedPoint lecture used to share a shard.
-Their weights come from runs 49494377980, 49494377944, 49496756551 and 49496756566
-on December 15. The planner starts them on separate shards. Unmeasured targets
+The FixedPoint weight comes from runs 49494377980, 49494377944,
+49496756551 and 49496756566 on December 15. Unmeasured targets
 default to 20 seconds. The serial 512 MiB startup and guest-built DVD
 checks start ahead of shorter cases. RAM boot, PoleZeros, function-record,
 assembler, and multicore checks can run in parallel. Compiler failure tests
 run in separate groups for module loading, opcodes, Adam startup, and desktop
 fallbacks. Each workflow reports its shard results directly.
+
+After QEMU stops at idle, the boot checks read 64 KiB blocks of usable
+E820 RAM above the first MiB with `pmemsave`. The test keeps up to 64 MiB
+per stopped guest and discards the blocks before resuming. Reads across
+a block boundary, narrower reads and device accesses still use `xp`.
+An instrumented run compared every cached result with a second read
+through `xp` on the same stopped guest. The 3072 MiB, 4608 MiB,
+secondary-slave and q35 cases all matched.
+
+Live guest tests look up individual exports using `SYS_HASH_STR` from
+`Kernel/KHashA.HC`. They read the matching bucket in each table and
+compare the export type and full name without touching the guest's use
+counts. The stopped boot checks still walk every table, including imports,
+modules and duplicate names. The 3072 MiB case also compares each export
+address from the full walk with the result of a lookup by name.
+
+On December 15 the GCC 3072 MiB boot case ran three times with each
+reader against the same `build/unholyos-test.iso` in QEMU 8.2.2.
+The median fell from 14.95 to 4.47 seconds. The planner uses local
+Clang timings with four Make jobs for the boot and compiler failure
+targets. The Adam failures took 22.78 seconds, the desktop fallback
+50.91 seconds, the module cases 4.30 seconds and the opcode cases 1.72
+seconds. These times include the guest boot and all host checks.
 
 The December 15 terminal comparison used GCC, QEMU 8.2.2 and four host
 CPUs. The table gives seconds per Make target with the driver from
@@ -7619,6 +7641,16 @@ drive and starts with a valid menu on the stack. Both guests report
 terminal DolDoc links to `FL:A:/BadMenu.HC,3` and shows the linked source line.
 The same active menu remains on the stack after the exception. Symbolic
 backtrace rendering depends on the guest's own symbol information.
+
+The same session runs `Linux/Fixtures/DocTermProbe.HC`. It writes two
+versions of `A:/Doc/EdPullDown.DD` and starts a child terminal for each.
+Each child temporarily selects A as the boot drive. The test checks the
+menu owner, action values 73 and 94, and the parent's original menu.
+It counts tag callbacks in the editor task before `DocEd` replaces the
+caller's documents. The window manager may run the same callback during
+a redraw. The test also checks that Escape and Shift+Escape restore the
+caller's documents. Both compiler builds
+and stock TempleOS printed `Terminal setup F` in QEMU 8.2.2.
 
 ```sh
 make -j4 test-menu-diagnostic

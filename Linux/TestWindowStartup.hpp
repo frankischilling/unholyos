@@ -15,8 +15,7 @@ static void VerifyWindowStartup(CCharacterGraphicsTest &test)
       CaptureGuestFile(vm, test.dir / "checks.bin", values, count * 8));
   const auto first = ReadPhysical<1>(vm, updates)[0];
   if (!test.reference) {
-    const auto symbols = ReadBootSymbols(vm);
-    Check(ReadPhysical<1>(vm, symbols.exports.at("sys_winmgr_task"))[0] ==
+    Check(ReadPhysical<1>(vm, ReadBootExport(vm,"sys_winmgr_task"))[0] ==
               manager,
           "Unexpected window manager task");
   }

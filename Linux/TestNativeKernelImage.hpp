@@ -77,8 +77,7 @@ static int TestNativeKernelImage(char **argv)
     const auto boot=vm.Boot(second/"serial.log");
     auto test=OriginalKernelTerminal(vm,second,boot,false);
     // Production kernels omit the test-only serial text-buffer address.
-    const auto symbols=ReadBootSymbols(vm);
-    test.base=ReadPhysical<1>(vm,symbols.exports.at("gr")+
+    test.base=ReadPhysical<1>(vm,ReadBootExport(vm,"gr")+
                              offsetof(CGrGlbls,text_base))[0];
     Check(test.in_memory(test.base,sizeof(CCharacterGraphicsTest::Cells)),
           "Invalid production text buffer");
