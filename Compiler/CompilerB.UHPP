@@ -837,8 +837,9 @@ void EmitAssignResult(CCodeOut &out,const CIntermediateCode &node,
                       const CIntermediateCode &target,bool frame);
 bool ICFOpEqu(CCodeOut &out,const CIntermediateCode *code,
               const CIntermediateCode &node,bool used,unsigned depth,unsigned slots);
+enum class CFloatResult { Discard, Value, Linked };
 bool ICFIncDec(CCodeOut &out,const CIntermediateCode *code,
-               const CIntermediateCode &node,bool used,unsigned depth,unsigned slots);
+               const CIntermediateCode &node,CFloatResult result,unsigned depth,unsigned slots);
 bool ICRaxCompound(CCodeOut &out,CICode code,CRawType type,
                     const void *rip_symbol,int32_t disp,bool used,uint8_t local_reg=0);
 void ICCompoundAssign(CCodeOut &out,CIntermediateCode node,
@@ -858,7 +859,8 @@ bool EmitBitOp(CCodeOut &out,const CIntermediateCode *code,
 void ICModU64(CCodeOut &out);
 void ICSwap(CCodeOut &out,CICode op,uint8_t left,uint8_t right);
 void ICPort(CCodeOut &out,CICode op,bool immediate,uint8_t port);
-bool ICCopyTemplate(CCodeOut &out, CmpTemplate id, bool dont_push_pop = false);
+enum class CFloatTemplate { Normal, DontPop, DontPushPop };
+bool ICCopyTemplate(CCodeOut &out,CmpTemplate id,CFloatTemplate mode=CFloatTemplate::Normal);
 bool ICFTemplateFun(CCodeOut &out, CICode op, CRawType type,
                     bool dont_push_pop = false);
 uintptr_t CmpSysExport(const char *name);

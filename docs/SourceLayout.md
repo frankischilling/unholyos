@@ -6572,11 +6572,22 @@ update, the compiler evaluates it once and keeps it in RCX for both
 memory accesses. A used postfix expression saves the old value in RDX.
 A discarded increment or decrement leaves the new value in RAX.
 
-`make test-float-branches` checks nine complete functions against stock
-machine code and runs 24 checks as source and as a loaded HolyC module.
+`BackFA.HC::CmpNoteFloatOp` links an update to the next x87 operation.
+For a linked increment or decrement, `Templates.asm` uses the two
+`CMP_TEMPLATES_DONT_POP` entries from `Compiler/Templates.HC`. FST
+rounds the stored value to binary64 and leaves the extended result in
+ST0. RAX still holds the original value after a used postfix update.
+An implicit integer return consumes ST0 with FISTTP. An explicit
+`ToI64` consumes RAX. With `a=4.75`, an I64 function returning `a++`
+returns 5, while one returning `ToI64(a++)` returns 4.
+
+`make test-float-branches` checks twelve complete functions against stock
+machine code and runs 33 checks as source and as a loaded HolyC module.
 They cover both operand orders, infinities, NaNs, signed zero, register
 values, indexed updates and a global limit. `FloatStepsProbe.HC` checks
-the stored value, the return register and side effects in the index. Use
+the stored value, the return register and side effects in the index.
+At 2^53 the increment rounds away in memory, but the following
+subtraction still sees the extra unit in ST0. Use
 `TestBoot --float-branches-reference` with the stock DVD to repeat the
 comparison.
 

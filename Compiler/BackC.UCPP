@@ -94,6 +94,8 @@ bool EmitFloat(CCodeOut &out,const CIntermediateCode *code,uint32_t index,
   }
   if (node.code==IC_DEREF && node.type==RT_F64 && !node.local_reg)
     return EmitAddress(out,code,node,CMemOp::FltLoad,depth+1,slots);
+  if (ICFIncDec(out,code,node,CFloatResult::Linked,depth,slots))
+    return !out.failed;
   if (!FloatOp(node)) {
     if (!Emit(out,code,index,depth,slots)) return false;
     out.Bytes(0x50); // PUSH RAX
@@ -1059,7 +1061,7 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
       return Emit(out,code,node.left,depth+1,stack_slots);
     if (ICDirectIncDec(code,node))
       return EmitDirectIncDec(out,code,node,depth+1,stack_slots,true);
-    if (ICFIncDec(out,code,node,true,depth,stack_slots))
+    if (ICFIncDec(out,code,node,CFloatResult::Value,depth,stack_slots))
       return !out.failed;
     const auto &target = code[node.left];
     const bool postfix = op == IC_PP_ || op == IC_MM_;
@@ -1799,7 +1801,7 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
             return false;
           break;
         }
-        if (ICFIncDec(out,code,expression,false,1,stack_slots) ||
+        if (ICFIncDec(out,code,expression,CFloatResult::Discard,1,stack_slots) ||
             ICFOpStore(out,code,expression) ||
             EmitLocalRegAssign(out,code,expression,false) ||
             EmitMemImmediateAssign(out,code,expression,false) ||
@@ -1818,6 +1820,14 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
           code[node.left].code==IC_IMM_I64) {
         CCodeOut::CSourceLine source_line(out,code[node.left].line_num);
         out.MoveImmediate(0,code[node.left].data);
+      } else if (node.code==IC_RETURN_VAL && node.left!=NO_IC && IsInt(type) &&
+                 ICFIncDec(out,code,code[node.left],CFloatResult::Linked,0,stack_slots)) {
+        // BackFA.HC links the implicit result conversion to ST0. An
+        // explicit ToI64 instead reads the original postfix value in RAX.
+        if (out.failed) return false;
+        out.Bytes(0x48,0x83,0xEC,0x08); // SUB RSP,8
+        out.FloatMem(0xDD,1,0); // FISTTP qword [RSP]
+        out.Bytes(0x58);
       } else if (node.left != NO_IC &&
           !EmitValue(out, code, node.left, 0, stack_slots,
                      node.code == IC_RETURN_VAL ? type : code[node.left].type))

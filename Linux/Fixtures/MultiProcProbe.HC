@@ -234,13 +234,15 @@ Bool MPProbeDyingQueue()
   }
   // CPUf_DYING_TASK_QUE is bit 1 in the original CCPU.cpu_flags.
   while (LBts(&cpu->cpu_flags,1)) PAUSE;
+  I64 earliest=cnts.jiffies+DYING_JIFFIES;
   mp_probe_dying_go=TRUE;
   deadline=cnts.jiffies+2000;
-  while (TaskValidate(task) && cnts.jiffies<deadline) Yield;
-  if (!TaskValidate(task)) {
-    Sleep(10);
-    held=cpu->last_dying!=task && cnts.jiffies<task->wake_jiffy;
-  }
+  // TaskEnd clears the signature before it sets wake_jiffy. Keep the
+  // queue locked until the other CPU has published both changes.
+  while ((TaskValidate(task) || task->wake_jiffy<earliest) &&
+         cnts.jiffies<deadline) Yield;
+  held=!TaskValidate(task) && cpu->last_dying!=task &&
+       task->wake_jiffy>=earliest && cnts.jiffies<task->wake_jiffy;
   LBtr(&cpu->cpu_flags,1);
   deadline=cnts.jiffies+2000;
   while (cpu->last_dying!=task && cnts.jiffies<deadline) Yield;
