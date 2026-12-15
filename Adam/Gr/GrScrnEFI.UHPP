@@ -4,16 +4,43 @@
 
 // The desktop, cursor and capture buffers stay in TempleOS coordinates.
 // Stretch only the last copy, after GrZoomInScrn and the planar conversion.
+struct CGrVideo
+{
+  const uint8_t *bgr,*overlay;
+  unsigned left,top,w,h;
+  bool rgb;
+
+  bool Span(unsigned x,unsigned y) const
+  {
+    return bgr && x+7>=left && x<left+w && y-top<h;
+  }
+
+  uint32_t Pixel(unsigned x,unsigned y,uint32_t fallback,unsigned dim) const
+  {
+    if (x-left>=w || y-top>=h || overlay[y*640+x]!=0x70)
+      return fallback;
+    auto *p=bgr+3*((y-top)*240/h*320+(x-left)*320/w);
+    unsigned b=p[0],g=p[1],r=p[2];
+    if (dim) {
+      b=b*(5-dim)/5;
+      g=g*(5-dim)/5;
+      r=r*(5-dim)/5;
+    }
+    return rgb?(b<<16)|(g<<8)|r:(r<<16)|(g<<8)|b;
+  }
+};
+
 struct CGrEFIScreen
 {
   static constexpr unsigned width=640,height=480,plane=width*height/8;
   uint16_t columns[width+1];
+  CGrVideo previous;
   bool full;
   uint8_t dim;
 
   void Update(volatile uint32_t *base,unsigned pitch,unsigned w,unsigned h,
               const uint32_t *palette,const uint8_t *src,uint8_t *cache,
-              bool flush,bool stretch,uint8_t level)
+              bool flush,bool stretch,uint8_t level,CGrVideo video={})
   {
     // Dim only the last framebuffer copy. Keep the six-bit DAC values
     // and the screen capture independent of monitor brightness.
@@ -56,7 +83,8 @@ struct CGrEFIScreen
       auto *dst=base+top*pitch;
       for (unsigned x=0;x<width;x+=8,src++,cache++) {
         auto a=src[0],b=src[plane],c=src[2*plane],d=src[3*plane];
-        if (!flush && a==cache[0] && b==cache[plane] &&
+        bool live=video.Span(x,y);
+        if (!flush && !live && !previous.Span(x,y) && a==cache[0] && b==cache[plane] &&
             c==cache[2*plane] && d==cache[3*plane])
           continue;
         cache[0]=a;
@@ -67,6 +95,9 @@ struct CGrEFIScreen
         for (unsigned i=0;i<8;i++)
           pixels[i]=palette[((a>>i)&1)|(((b>>i)&1)<<1)|
                             (((c>>i)&1)<<2)|(((d>>i)&1)<<3)];
+        if (live)
+          for (unsigned i=0;i<8;i++)
+            pixels[i]=video.Pixel(x+i,y,pixels[i],dim);
         if (!stretch) {
           for (unsigned i=0;i<8;i++)
             dst[x+i]=pixels[i];
@@ -80,5 +111,6 @@ struct CGrEFIScreen
       }
       top=end;
     }
+    previous=video;
   }
 };

@@ -1,0 +1,26 @@
+$WW,1$$FG,5$$TX+CX,"iSight video"$$FG$
+
+At the Home prompt, type $FG,2$#include "WebCam.HC"$FG$
+The $LK,"preview launcher",A="FI:::/Home/WebCam.HC"$ opens a separate terminal. Click its title bar and press a key to stop the camera. The original terminal remains available. A smaller window scales the image down. Use normal screen zoom for the preview.
+
+$FG,5$Read a frame$FG$
+$FG,2$Bool WebCamStart(Bool preview=FALSE);$FG$
+Open the built-in iSight and request 320x240 YUY2 at 30 fps. Actual delivery depends on USB and desktop timing. TRUE draws a live view in the calling task. FALSE still turns the camera on. Only one task can own it. Stop the viewer before running another camera program.
+
+$FG,2$I64 WebCamRead(U8 *dst,I64 capacity,I64 after=0);$FG$
+Supply at least 230400 writable bytes. A positive result is the sequence number of the latest complete frame. Pass that number as after to wait for a newer frame. Zero means retry after a short Sleep. Minus one means no session owned by this task. Minus two means NULL, a short buffer or a negative sequence. Only a positive result changes dst. Slow readers may skip frames.
+
+Pixels are top down, 960 bytes per row, three bytes per pixel. For x from 0 to 319 and y from 0 to 239, set i=3*(320*y+x). Blue is dst[i], green is dst[i+1] and red is dst[i+2].
+
+$FG,2$I64 WebCamStop();$FG$
+Stops the caller's session and returns the frame count, or -1 if inactive. Call from the same task. Poll at least once per second. The driver closes after two seconds without a read, four seconds without a first complete frame or three seconds without a subsequent frame. $FG,2$ISightPreview;$FG$ manages its own session until a key is pressed.
+
+$FG,5$Programs to try from Home$FG$
+$FG,2$#include "WebCamMeter.HC"$FG$ runs a $LK,"brightness meter",A="FI:::/Home/WebCamMeter.HC"$ on the center 16x16 pixels. Press a key to stop. It saves nothing.
+
+$FG,2$#include "WebCamSnap.HC"$FG$ takes a $LK,"single picture",A="FI:::/Home/WebCamSnap.HC"$ and saves ~/Sight.BMP. Rename the previous file first. The 54-byte BMP header specifies a negative height for top-down rows. No sound is recorded.
+
+$FG,5$If setup fails$FG$
+This driver expects Apple 05AC:8502 at 1D.7 port 4. Move a USB disk to the other controller before opening the camera if the controller is busy. Steps 1-3 check the port and identity, 4-5 read configuration, 6-8 select the format and endpoint, and 9 starts periodic transfers. Frames with USB errors are discarded.
+
+$LK,"iMac hardware",A="FI:::/Doc/iMac.DD"$

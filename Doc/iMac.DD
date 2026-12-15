@@ -1,0 +1,18 @@
+$WW,1$$FG,5$$TX+CX,"iMac hardware in HolyC"$$FG$
+
+From Home, open this page with $FG,2$Ed("::/Doc/iMac.DD");$FG$
+Select a link below to see programs, arguments and hardware limits.
+
+$LK,"iSight preview and frame data",A="FI:::/Doc/WebCam.DD"$
+$LK,"USB sticks and internal storage",A="FI:::/Doc/MacStorage.DD"$
+$LK,"DVD drives and disc files",A="FI:::/Doc/MacDVD.DD"$
+$LK,"Speakers, headphones and microphone",A="FI:::/Doc/MacAudio.DD"$
+$LK,"Display, keyboard, mouse and wheel",A="FI:::/Doc/MacInput.DD"$
+
+$FG,5$CPU and RAM$FG$
+$FG,2$mp_cnt;$FG$ gives the processor count. $FG,2$CPURep(TRUE);$FG$ reports CPU details. See $LK,"MultiCore",A="FI:::/Doc/MultiCore.DD"$ for jobs on other cores. Run window and camera code from a normal Core0 terminal.
+
+The EFI loader excludes firmware and reserved pages. The iMac8,1 reported 4055 MiB of usable memory from 4 GiB installed. This figure includes memory already used by the system. Use $FG,2$MAlloc(bytes)$FG$ for a buffer, check for NULL and call $FG,2$Free(buf);$FG$ once when done. $FG,2$CAlloc(bytes)$FG$ gives a zeroed buffer. See $LK,"Memory",A="FI:::/Doc/MemOverview.DD"$.
+
+$FG,5$Device scope$FG$
+The camera is Apple 05AC:8502. Bluetooth 05AC:820F and the infrared receiver 05AC:8242 are separate. They have no guest control API yet. The EFI display uses the firmware video mode. Hardware backlight and Radeon acceleration are unavailable.

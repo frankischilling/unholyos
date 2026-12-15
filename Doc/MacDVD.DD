@@ -1,0 +1,21 @@
+$WW,1$$FG,5$$TX+CX,"Reading data DVDs"$$FG$
+
+Insert a readable data disc in the Optiarc. An empty drive can register before media is present. The internal installation normally uses T for the first ATAPI drive. The live EFI DVD already uses T, so check U for the physical drive. Run $LK,"MacDrives.HC",A="FI:::/Home/MacDrives.HC"$ to list letters.
+
+$FG,2$MountIDEAuto;
+Drv('T');
+Dir("T:/*");$FG$
+
+Drv selects the drive and initializes the inserted media. Return with $FG,2$Drv('D');$FG$ when done. Close files before changing discs. Use $FG,2$DskChg('T');$FG$ to signal a media change, then select the drive again.
+
+$FG,5$Read a file from the UnholyOS DVD$FG$
+$FG,2$I64 n=0;
+U8 *p=FileRead("T:/Compiler/OpCodes.DD",&n);
+if (p) {
+  "Read %d bytes.\n",n;
+  Free(p);
+}$FG$
+
+Choose a path present on your disc. This example loads the whole file into memory. The VMware IDE DVD test read the sample file byte for byte. Physical Optiarc reading still needs a disc test. This page covers data files, not DVD movies or burning.
+
+$LK,"USB and disk",A="FI:::/Doc/MacStorage.DD"$   $LK,"iMac hardware",A="FI:::/Doc/iMac.DD"$

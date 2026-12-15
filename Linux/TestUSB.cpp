@@ -1,5 +1,6 @@
 #include "../Kernel/SerialDev/KUSB.UHPP"
 #include "../Kernel/SerialDev/KUSBStorage.UHPP"
+#include "../Kernel/SerialDev/KUSBVideo.UHPP"
 #include <cassert>
 #include <cstdio>
 #include <vector>
@@ -41,8 +42,53 @@ static void TestWheel()
   }
 }
 
+static void TestISight()
+{
+  uint8_t format[]{
+    9,4,1,0,0,14,2,0,0,
+    27,36,4,2,7,'Y','U','Y','2',0,0,16,0,128,0,0,170,0,56,155,113,16,1,0,0,0,0,
+    26,36,5,3,0,64,1,240,0,0,0,0,0,0,0,0,0,0,88,2,0,21,22,5,0,0,
+    9,4,1,2,1,14,2,0,0,7,5,130,5,0,2,1,
+    9,4,1,4,1,14,2,0,0,7,5,130,5,0,11,1
+  };
+  for (unsigned i=0;i<sizeof(format);i++)
+    assert(!ISightMode(format,i,600).alt);
+  assert(ISightMode(format,sizeof(format),512).alt==2);
+  auto mode=ISightMode(format,sizeof(format),600);
+  assert(mode.alt==4 && mode.packet==768 && mode.mult==2);
+  assert(!ISightMode(format,sizeof(format),1537).alt);
+  format[14]='X';
+  assert(!ISightMode(format,sizeof(format),512).alt);
+  CUSBVideoTD td{};
+  td.Init(0x100000,mode);
+  assert(td.page[0]==0x100201 && td.page[1]==0x101B00 && td.page[2]==0x102002);
+  assert(td.transaction[7]==(0x86000000U|7*1536));
+  CUSBVideoFrame frame{};
+  uint8_t a[]{2,0,16,128},b[]{2,2,235,128},out[4]{};
+  assert(!frame.Packet(a,4,out,4));
+  assert(frame.Packet(b,4,out,4) && out[0]==16 && out[2]==235);
+  assert(!frame.Packet(b,4,out,4));
+  a[1]=65;
+  b[1]=3;
+  assert(!frame.Packet(a,4,out,4) && !frame.Packet(b,4,out,4));
+  a[1]=0;
+  b[1]=2;
+  assert(!frame.Packet(a,4,out,4) && !frame.Packet(a,4,out,4));
+  assert(!frame.Packet(b,4,out,4));
+  assert(!frame.Packet(a,1,out,4));
+  uint8_t pair[]{16,128,235,128},bgr[7]{0,0,0,0,0,0,42};
+  USBVideoBGR(bgr,pair,4);
+  assert(!bgr[0] && !bgr[1] && !bgr[2] && bgr[3]==255 && bgr[4]==255 &&
+         bgr[5]==255 && bgr[6]==42);
+  assert(USBVideoColor(16,128,128,false)==0);
+  assert(USBVideoColor(235,128,128,true)==0xFFFFFF);
+  assert(USBVideoColor(81,90,240,false)==0xFF0000);
+  assert(USBVideoColor(81,90,240,true)==0xFF);
+}
+
 int main()
 {
+  TestISight();
   assert(USBLEDReport(1<<12)==2 && USBLEDReport(1<<13)==1 &&
          USBLEDReport(1<<14)==4 && USBLEDReport(0xFFFFFFFF)==7);
   uint8_t cfg[]{9,4,1,0,2,8,6,80,0,7,5,0x81,2,64,0,0,7,5,2,2,64,0,0};
@@ -137,5 +183,5 @@ int main()
   const std::vector<unsigned> expected{7,263,42,9,265,298,8,264};
   assert(keys==expected && USBScanCode(40)==28 && USBScanCode(79)==0xCD);
   assert(USBScanCode(228)==0x9D && !USBScanCode(255));
-  std::puts("USB boot reports, wheel, composite interfaces and key transitions passed");
+  std::puts("USB input, iSight modes, transfers, frame assembly and color checks passed");
 }

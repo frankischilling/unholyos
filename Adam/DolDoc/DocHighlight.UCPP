@@ -238,7 +238,7 @@ template<unsigned capacity> struct SourceWords {
 constexpr int unholy_type=16;
 
 constexpr auto cpp_words=[] {
-  SourceWords<1250> table;
+  SourceWords<896> table;
   table.Add(BLUE,
     "alignas alignof and and_eq asm auto bitand bitor bool break case catch char "
     "char8_t char16_t char32_t class compl concept const consteval constexpr constinit "
@@ -254,7 +254,7 @@ constexpr auto cpp_words=[] {
 }();
 
 constexpr auto nasm_words=[] {
-  SourceWords<2900> table;
+  SourceWords<2048> table;
   table.Add(CYAN,
     "bits use16 use32 use64 default rel abs section segment global extern common absolute "
     "org cpu align alignb struc endstruc istruc at iend incbin times equ db dw dd dq dt "

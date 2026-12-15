@@ -1,0 +1,131 @@
+#pragma once
+
+#include <stdint.h>
+
+// Apple 05ac:8502, configuration 1, video streaming interface 1.
+struct CUSBVideoMode
+{
+  unsigned alt,packet,mult;
+  unsigned Bytes() const { return packet*mult; }
+};
+
+inline CUSBVideoMode ISightMode(const uint8_t *data,unsigned len,unsigned payload)
+{
+  CUSBVideoMode best{};
+  unsigned alt=0;
+  bool yuy2=false,frame=false;
+  if (!payload || payload>3072)
+    return best;
+  while (len) {
+    auto p=data;
+    unsigned n=p[0];
+    if (n<2 || n>len)
+      return {};
+    if (p[1]==4) {
+      if (n<9)
+        return {};
+      alt=p[2]==1 && p[5]==14 && p[6]==2?p[3]:0;
+      yuy2=false;
+    } else if (p[1]==0x24 && n>=27 && p[2]==4) {
+      yuy2=p[3]==2 && p[5]=='Y' && p[6]=='U' && p[7]=='Y' && p[8]=='2' &&
+           p[21]==16;
+    } else if (yuy2 && p[1]==0x24 && n>=26 && p[2]==5 && p[3]==3 &&
+               p[5]==64 && p[6]==1 && p[7]==240 && !p[8])
+      frame=true;
+    else if (alt && p[1]==5 && n>=7 && p[2]==0x82 && (p[3]&3)==1 && p[6]==1) {
+      unsigned w=p[4]|p[5]<<8;
+      CUSBVideoMode m{alt,w&2047,1+(w>>11)};
+      if (m.packet<=1024 && m.mult<=3 && m.Bytes()>=payload &&
+          (!best.alt || m.Bytes()<best.Bytes()))
+        best=m;
+    }
+    data+=n;
+    len-=n;
+  }
+  return frame?best:CUSBVideoMode{};
+}
+
+// EHCI section 3.3. Eight microframes use at most six data pages.
+struct alignas(128) CUSBVideoTD
+{
+  uint32_t next;
+  volatile uint32_t transaction[8];
+  uint32_t page[7],upper[7];
+
+  void Init(uint32_t base,CUSBVideoMode mode)
+  {
+    next=1;
+    for (unsigned i=0;i<7;i++) {
+      page[i]=base+4096*i;
+      upper[i]=0;
+    }
+    page[0]|=(2<<8)|1;
+    page[1]|=(1<<11)|mode.packet;
+    page[2]|=mode.mult;
+    Arm(mode.Bytes());
+  }
+
+  void Arm(unsigned bytes)
+  {
+    for (unsigned i=0;i<8;i++)
+      transaction[i]=0x80000000U|(bytes<<16)|(i*bytes);
+  }
+};
+static_assert(sizeof(CUSBVideoTD)==128 && __builtin_offsetof(CUSBVideoTD,page)==36 &&
+              __builtin_offsetof(CUSBVideoTD,upper)==64);
+
+// USB Video Class uncompressed payloads. Publish complete frames only.
+struct CUSBVideoFrame
+{
+  unsigned used;
+  uint8_t fid;
+  bool bad,ended;
+
+  bool Packet(const uint8_t *p,unsigned n,uint8_t *dst,unsigned size)
+  {
+    if (n<2 || p[0]<2 || p[0]>n) {
+      bad=true;
+      return false;
+    }
+    unsigned flags=p[1];
+    if (fid!=(flags&1)) {
+      fid=flags&1;
+      used=0;
+      bad=ended=false;
+    }
+    if (ended)
+      return false;
+    if ((flags&64) || n-p[0]>size-used)
+      bad=true;
+    if (!bad)
+      for (unsigned i=p[0];i<n;i++)
+        dst[used++]=p[i];
+    ended=flags&2;
+    return ended && !bad && used==size;
+  }
+};
+
+inline unsigned USBVideoClamp(int c)
+{
+  return c<0?0:c>255?255:c;
+}
+
+inline uint32_t USBVideoColor(int y,int u,int v,bool rgb)
+{
+  int c=298*(y-16)+128,d=u-128,e=v-128;
+  unsigned red=USBVideoClamp((c+409*e)>>8);
+  unsigned green=USBVideoClamp((c-100*d-208*e)>>8);
+  unsigned blue=USBVideoClamp((c+516*d)>>8);
+  return rgb?(blue<<16)|(green<<8)|red:(red<<16)|(green<<8)|blue;
+}
+
+inline void USBVideoBGR(uint8_t *out,const uint8_t *p,unsigned n)
+{
+  for (;n>=4;n-=4,p+=4)
+    for (unsigned k=0;k<4;k+=2) {
+      unsigned c=USBVideoColor(p[k],p[1],p[3],false);
+      *out++=uint8_t(c);
+      *out++=uint8_t(c>>8);
+      *out++=uint8_t(c>>16);
+    }
+}

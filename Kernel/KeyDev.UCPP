@@ -2,6 +2,25 @@
 #include "BootEFI.UHPP"
 
 uint8_t efi_stretch,efi_dim;
+
+static int64_t EFIDisplayValue(uint8_t &field,int64_t value,unsigned mask)
+{
+  if (!sys_efi.frame || value< -1 || value>int64_t(mask))
+    return -1;
+  if (value>=0)
+    __atomic_store_n(&field,uint8_t(value),__ATOMIC_RELAXED);
+  return __atomic_load_n(&field,__ATOMIC_RELAXED)&mask;
+}
+
+extern "C" int64_t EFIStretchCpp(int64_t value)
+{
+  return EFIDisplayValue(efi_stretch,value,1);
+}
+
+extern "C" int64_t EFIDimCpp(int64_t value)
+{
+  return EFIDisplayValue(efi_dim,value,3);
+}
 extern "C" void CtrlAltWHC(),CtrlAltYHC();
 
 extern "C" {

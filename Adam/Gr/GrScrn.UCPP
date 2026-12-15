@@ -1,6 +1,7 @@
 #include "../../Kernel/KernelB.UHPP"
 #include "GrExt.UHPP"
 #include "../../Kernel/BootEFI.UHPP"
+#include "../../Kernel/SerialDev/KUSB.UHPP"
 #include "../DolDoc/DolDoc.UHPP"
 #include "GrGlbls.UHPP"
 #include "GrScrnEFI.UHPP"
@@ -307,16 +308,42 @@ static void GrUpdateVGAPlanes(volatile uint64_t *vga,const uint8_t *src,uint8_t 
   OutU16(0x3C4, 2 | 8 << 8);
 }
 
+static CGrVideo preview;
+
+// Reserve only visible cells in the camera task. Normal window drawing,
+// controls and the pointer can replace the marker before the EFI copy.
+static void GrCameraWin(CTask *task,const uint8_t *bgr)
+{
+  if (task->pix_width<8 || task->pix_height<8 || gr.scrn_zoom!=1)
+    return;
+  unsigned w=task->pix_width<320?task->pix_width:320;
+  unsigned h=task->pix_height<240?task->pix_height:240;
+  if (w*3>h*4)
+    w=h*4/3;
+  else
+    h=w*3/4;
+  int64_t x=task->pix_left+(task->pix_width-w)/2;
+  int64_t y=task->pix_top+(task->pix_height-h)/2;
+  if (x<0 || y<0 || x>GR_WIDTH-w || y>GR_HEIGHT-h)
+    return;
+  auto *p=gr.dc2->body;
+  preview={bgr,p,unsigned(x),unsigned(y),w,h,bool(sys_efi.rgb)};
+  for (unsigned j=y;j<y+h;j++)
+    for (unsigned i=x;i<x+w;i++)
+      if (task->win_z_num>=gr.win_z_buf[j/8*TEXT_COLS+i/8])
+        p[j*GR_WIDTH+i]=0x70;
+}
+
 static void GrUpdateEFI(const uint8_t *src,uint8_t *cache,bool flush)
 {
   extern uint32_t efi_palette[COLORS_NUM];
-  static CGrEFIScreen screen;
+  static CGrEFIScreen screen{};
   static_assert(GR_WIDTH==CGrEFIScreen::width && GR_HEIGHT==CGrEFIScreen::height);
   const auto &s=sys_efi;
   auto origin=uintptr_t(s.frame)-(s.height-GR_HEIGHT)/2*s.pitch-(s.width-GR_WIDTH)/2*4;
   screen.Update(reinterpret_cast<volatile uint32_t *>(origin),s.pitch/4,s.width,s.height,
                 efi_palette,src,cache,flush,__atomic_load_n(&efi_stretch,__ATOMIC_RELAXED),
-                __atomic_load_n(&efi_dim,__ATOMIC_RELAXED)&3);
+                __atomic_load_n(&efi_dim,__ATOMIC_RELAXED)&3,preview);
 }
 
 extern "C" void GrUpdateVGAGraphicsCpp()
@@ -404,6 +431,10 @@ static bool GrUpdateTaskWin(CTask *task)
                                 reinterpret_cast<uintptr_t>(task));
   } else if (!(task->win_inhibit & WIF_SELF_DOC))
     DocUpdateTaskDocs(task);
+
+  if (sys_efi.frame && drawn && TaskValidateCpp(task))
+    if (auto *bgr=ISightDisplay(task))
+      GrCameraWin(task,bgr);
 
   if (drawn && TaskValidateCpp(task) && task->draw_it) {
     bool dedicated_page;
@@ -504,6 +535,7 @@ bool GrUpdateScrn()
     GrUpdateTextBG(view,GrTextBlink());
     GrUpdateTextFG(view,GrTextBlink());
   }
+  preview={};
   GrUpdateTasksCpp();
   if (graphics)
     DCBlotColor8Cpp(gr.dc2, gr.dc);

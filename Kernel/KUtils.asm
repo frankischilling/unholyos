@@ -487,6 +487,12 @@ EXTERN FSizeCpp,FOpenGuestCpp,FCloseCpp,FBlkReadGuestCpp,FBlkWriteGuestCpp
 EXTERN FileAttrCpp,CopySingleCpp
 EXTERN DelGuestCpp,CopyCpp,MoveCpp,CopyTreeCpp,DelTreeCpp,TouchCpp,DirMkGuestCpp,ScanFlagsCpp
 EXTERN DskChkCpp,DskPrtCpp,DrvViewCpp,DskViewCpp,DrvUnusedCpp
+EXTERN EFIStretchCpp,EFIDimCpp
+GLOBAL EFIStretchHC,EFIDimHC
+EXTERN WebCamStartCpp,WebCamReadCpp,WebCamStopCpp
+GLOBAL WebCamStartHC,WebCamReadHC,WebCamStopHC
+EXTERN ISightPreviewCpp
+GLOBAL ISightPreviewHC
 EXTERN ATARepCpp,ATARepFindCpp,ATAIDDrvsCpp,ATAMountCpp,MountIDEAutoCpp
 EXTERN ATAPIStartStopCpp,ATAProbeCpp
 EXTERN CompressBufCpp,ExpandBufCpp
@@ -1102,6 +1108,12 @@ HOLYC_CPP ATAMountHC,ATAMountCpp,5
 HOLYC_CPP ATAPIStartStopHC,ATAPIStartStopCpp,3
 HOLYC_CPP ATAProbeHC,ATAProbeCpp,3
 HOLYC_CPP MountIDEAutoHC,MountIDEAutoCpp,0
+HOLYC_CPP ISightPreviewHC,ISightPreviewCpp,0
+HOLYC_CPP WebCamStartHC,WebCamStartCpp,1
+HOLYC_CPP WebCamReadHC,WebCamReadCpp,3
+HOLYC_CPP WebCamStopHC,WebCamStopCpp,0
+HOLYC_CPP EFIStretchHC,EFIStretchCpp,1
+HOLYC_CPP EFIDimHC,EFIDimCpp,1
 HOLYC_CPP DrvViewHC,DrvViewCpp,1
 HOLYC_CPP DskViewHC,DskViewCpp,1
 HOLYC_CPP DrvUnusedHC,DrvUnusedCpp,1
