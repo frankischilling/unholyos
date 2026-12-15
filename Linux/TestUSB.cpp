@@ -46,6 +46,13 @@ int main()
   assert(USBLEDReport(1<<12)==2 && USBLEDReport(1<<13)==1 &&
          USBLEDReport(1<<14)==4 && USBLEDReport(0xFFFFFFFF)==7);
   uint8_t cfg[]{9,4,1,0,2,8,6,80,0,7,5,0x81,2,64,0,0,7,5,2,2,64,0,0};
+  CUSBHid hub{};
+  uint8_t ports[]{9,4,0,0,1,9,0,0,0,7,5,0x81,3,2,0,12};
+  assert(USBHubFind(ports,sizeof(ports),hub) && hub.size==2 && hub.endpoint==1);
+  for (unsigned i=0;i<sizeof(ports);i++)
+    assert(!USBHubFind(ports,i,hub));
+  ports[7]=2;
+  assert(!USBHubFind(ports,sizeof(ports),hub));
   CUSBBulk bulk{};
   assert(USBBulkFind(cfg,sizeof(cfg),bulk) && bulk.input==1 && bulk.output==2);
   for (unsigned i=0;i<sizeof(cfg);i++)

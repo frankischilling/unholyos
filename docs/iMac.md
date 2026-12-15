@@ -10,9 +10,11 @@ sha256sum build/EFI/BOOT/BOOTX64.EFI
 The loader uses Clang 20's Windows x64 target, NASM and GNU ld with
 `i386pep` support. Set `EFI_CXX` to another Clang executable if needed.
 Use the default GCC build for the guest kernel on this iMac. Check the
-size of `build/0000Boot/0000Kernel.BIN.C` against the 553,984-byte gap
-from 0x7C00 to 0x8F000. A Clang 20 guest build exceeded this gap even
-though it fit the BIOS test layout.
+little-endian 64-bit value at offset 16 in `build/0000Boot/0000Kernel.BIN.C`
+against the 553,984-byte gap from 0x7C00 to 0x8F000. This is the size up
+to the patch table. EFI keeps the patch table in the original image.
+`Kernel/KLoad.UCPP` reads the exports there after checking the bounds.
+BIOS still places the table immediately after the kernel.
 
 Copy `build/EFI/BOOT/BOOTX64.EFI` to `/EFI/BOOT/BOOTX64.EFI` on a spare
 FAT volume. Keep any existing bootloader safe. Check the copy's SHA-256
@@ -60,8 +62,8 @@ disk. Changes on B disappear when the machine restarts.
   VGA DAC's six bits per channel. This path leaves the Radeon mode alone.
 * `Kernel/SerialDev/KUSB.UCPP` extends the UHCI work in Terry's
   `Sup1CodeScraps/KUSB.HC`. It handles the ICH8M EHCI companion handoff,
-  then enumerates directly attached USB boot keyboards and mice on Intel
-  UHCI root ports. Attach them before boot. The driver feeds set 1
+  then enumerates USB boot keyboards and mice on Intel UHCI root ports
+  and through one level of full-speed hubs with up to eight ports. The driver feeds set 1
   bytes into `KbdBuildSC`. A mouse with a button byte followed by signed
   relative X, Y and wheel bytes uses HID report protocol. The driver sends
   four-byte packets to `MsHardHndlr` in `Kernel/SerialDev/Mouse.HC` order.
@@ -69,7 +71,8 @@ disk. Changes on B disappear when the machine restarts.
   the three-byte protocol. PS/2 remains available when the matching USB
   device is absent. WinMgr checks root ports every 125 ms, releases
   held keys and buttons on disconnect and updates keyboard LEDs through
-  HID SET_REPORT. USB hubs still need a separate driver.
+  HID SET_REPORT. Each hub reports changed ports through its interrupt
+  endpoint. Nested hubs and storage behind a hub are unsupported.
 
 ## USB storage
 
@@ -90,6 +93,8 @@ QEMU 8.2.2 with two UHCI controllers and PS/2 disabled detected a
 replacement keyboard and wheel mouse. A virtual FAT32 stick mounted on
 F. After the guest wrote a file, the host read it with mtools. The guest
 read the same bytes after reconnecting the stick to the other controller.
+With a keyboard and mouse on an emulated hub, moving the keyboard to a
+different port restored input and `mp_cnt;` printed 2.
 
 ## Built-in sound
 
@@ -236,6 +241,10 @@ IDE data DVD at 1:0, the kernel reported 0xffdbb000 bytes of usable RAM,
 registered the ATAPI device and loaded Adam above 4 GiB. This checks
 drive detection. Reading a disc on the physical Optiarc still needs
 a hardware test.
+
+A separate Q35 test used a 64 GiB container on a sparse 160 GB disk.
+`Let2Drv('D')->size;` reported 134215680 sectors. After a cold boot
+`Type("LARGE.TXT");` returned the five bytes written before shutdown.
 
 The physical iMac8,1 booted the image from its internal SATA drive with
 the USB stick removed. The operator reached D:/Home and compiled snippets.

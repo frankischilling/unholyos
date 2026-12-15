@@ -42,7 +42,8 @@ struct CUSBPort
   unsigned retries;
   uint64_t repeat_at;
   bool connected;
-  uint8_t leds;
+  uint8_t leds,children;
+  char label;
 };
 
 struct alignas(4096) CUSB
@@ -52,7 +53,7 @@ struct alignas(4096) CUSB
   CUSBTD td;
   CUSBRequest setup;
   uint8_t data[256];
-  CUSBPort port[2];
+  CUSBPort port[18];
   uint16_t io;
 };
 static_assert(offsetof(CUSB,control)==4096);
@@ -215,6 +216,71 @@ void PollNext(CUSBPort &p)
   Submit(p.queue,p.td,p,pid_in,p.hid.endpoint,p.toggle,p.report,p.hid.size);
 }
 
+void Release(CUSBPort &p);
+bool Enumerate(CUSB &u,uint16_t reg,unsigned slot,char &stage);
+
+bool HubStatus(CUSB &u,CUSBPort &hub,uint16_t port,uint16_t &bits)
+{
+  if (!Control(u,hub,{0xA3,0,0,port,4}))
+    return false;
+  bits=u.data[0]|uint16_t(u.data[1])<<8;
+  unsigned changes=u.data[2]&31;
+  for (unsigned i=0;i<5;i++)
+    if ((changes>>i)&1)
+      if (!Control(u,hub,{0x23,1,uint16_t(16+i),port,0}))
+        return false;
+  return true;
+}
+
+void HubPort(CUSB &u,unsigned slot,uint16_t port)
+{
+  auto &hub=u.port[slot];
+  unsigned index=2+slot*8+port-1;
+  auto &p=u.port[index];
+  uint16_t bits;
+  if (!HubStatus(u,hub,port,bits))
+    return;
+  Release(p);
+  p.toggle=p.repeat_key=p.retries=0;
+  MemSet(p.last,0,sizeof(p.last));
+  if (!(bits&1) || (bits&8))
+    return;
+  Delay(100);
+  if (!Control(u,hub,{0x23,3,4,port,0}))
+    return;
+  for (unsigned i=0;i<10;i++) {
+    Delay(15);
+    if (!HubStatus(u,hub,port,bits) || !(bits&1))
+      return;
+    if ((bits&0x13)==3) {
+      p.slow=bits&0x200;
+      p.stage=&p.label;
+      if (!Enumerate(u,0,index,p.label))
+        Control(u,hub,{0x23,1,1,port,0});
+      return;
+    }
+  }
+}
+
+bool HubInit(CUSB &u,unsigned slot)
+{
+  auto &p=u.port[slot];
+  if (!Control(u,p,{0,9,u.data[5],0,0}) ||
+      !Control(u,p,{0xA0,6,0x2900,0,7}) || u.data[1]!=0x29 ||
+      !u.data[2] || u.data[2]>8 || u.data[2]>=p.hid.size*8)
+    return false;
+  unsigned delay=u.data[5]*2+20;
+  p.children=u.data[2];
+  for (uint16_t port=1;port<=p.children;port++)
+    Control(u,p,{0x23,3,8,port,0});
+  Delay(delay);
+  for (uint16_t port=1;port<=p.children;port++)
+    HubPort(u,slot,port);
+  BootSerialReport("UHCI hub ready\r\n");
+  PollNext(p);
+  return true;
+}
+
 bool USBInitPort(CUSB &u,uint16_t reg,unsigned slot,char &stage)
 {
   auto &p=u.port[slot];
@@ -234,8 +300,14 @@ bool USBInitPort(CUSB &u,uint16_t reg,unsigned slot,char &stage)
   auto status=InU16(reg);
   if ((status&5)!=5)
     return false;
-  p.addr=0;
   p.slow=status&0x100;
+  return Enumerate(u,reg,slot,stage);
+}
+
+bool Enumerate(CUSB &u,uint16_t reg,unsigned slot,char &stage)
+{
+  auto &p=u.port[slot];
+  p.addr=0;
   p.max_packet=8;
   stage='D';
   if (!Control(u,p,{0x80,6,0x100,0,8}) || u.data[1]!=1 ||
@@ -260,7 +332,11 @@ bool USBInitPort(CUSB &u,uint16_t reg,unsigned slot,char &stage)
     return false;
   if (!USBHidFind(u.data,bytes,p.hid)) {
     CUSBBulk endpoints{};
-    if (!p.slow && !disk.port && USBBulkFind(u.data,bytes,endpoints)) {
+    if (slot<2 && !p.slow && USBHubFind(u.data,bytes,p.hid)) {
+      stage='H';
+      return HubInit(u,slot);
+    }
+    if (slot<2 && !p.slow && !disk.port && USBBulkFind(u.data,bytes,endpoints)) {
       if (!Control(u,p,{0,9,u.data[5],0,0}))
         return false;
       Delay(15);
@@ -331,10 +407,13 @@ void USBInitOne(unsigned d,unsigned f)
   u.bulk.next=terminate;
   u.bulk.element=terminate;
   u.control.element=terminate;
-  u.port[0].queue.next=Phys(&u.port[1].queue)|queue_head;
-  u.port[1].queue.next=Phys(&u.control)|queue_head;
-  for (auto &p:u.port)
-    p.queue.element=terminate;
+  auto *next=&u.control;
+  for (unsigned n=18;n--;) {
+    auto &q=u.port[n].queue;
+    q.next=Phys(next)|queue_head;
+    q.element=terminate;
+    next=&q;
+  }
   for (unsigned i=0;i<1024;i++)
     u.frame_lst[i]=Phys(i%8?&u.control:&u.port[0].queue)|queue_head;
   __atomic_thread_fence(__ATOMIC_RELEASE);
@@ -518,6 +597,9 @@ void USBService()
           disk.port=nullptr;
           __atomic_clear(&transferring,__ATOMIC_RELEASE);
         }
+        for (unsigned j=0;j<p.children;j++)
+          Release(u.port[2+slot*8+j]);
+        p.children=0;
         Release(p);
         SetRFlags(flags);
         OutU16(reg,0xA);
@@ -531,6 +613,20 @@ void USBService()
         if (!USBInitPort(u,reg,slot,*p.stage))
           OutU16(reg,0);
       }
+      if (p.children && !(p.td.status&active) && (p.queue.element&terminate)) {
+        __atomic_thread_fence(__ATOMIC_ACQUIRE);
+        unsigned bytes=(p.td.status+1)&2047;
+        if (!(p.td.status&errors) && bytes && bytes<=p.hid.size) {
+          for (unsigned j=1;j<=p.children && j<bytes*8;j++)
+            if (p.report[j/8]&(1<<(j&7)))
+              HubPort(u,slot,j);
+          p.toggle^=1;
+          PollNext(p);
+        } else
+          p.connected=false;
+      }
+    }
+    for (auto &p:u.port) {
       auto leds=__atomic_load_n(&wanted_leds,__ATOMIC_RELAXED);
       if (&p==keyboard && p.leds!=leds) {
         u.data[0]=leds;
