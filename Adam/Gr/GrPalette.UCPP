@@ -1,4 +1,8 @@
 #include "../../Kernel/KernelB.UHPP"
+#include "../../Kernel/BootEFI.UHPP"
+
+static CBGR48 efi_dac[COLORS_NUM];
+uint32_t efi_palette[COLORS_NUM];
 
 CBGR48 *gr_palette_std;
 
@@ -20,7 +24,7 @@ static void GrPaletteUnlock(uint64_t flags)
 
 extern "C" void GrPaletteIndicesSetCpp()
 {
-  if (!(SYS_RUN_LEVEL & RLF_VGA))
+  if (sys_efi.frame || !(SYS_RUN_LEVEL & RLF_VGA))
     return;
   auto flags = GrPaletteLock();
   InU8(VGAP_INPUT_STAT);
@@ -39,6 +43,19 @@ void GrPaletteColorSet(int64_t color_num, CBGR48 bgr48)
   if (!(SYS_RUN_LEVEL & RLF_VGA))
     return;
   auto flags = GrPaletteLock();
+  if (sys_efi.frame) {
+    auto expand=[](unsigned v) { return (v>>10)*0xFFFF/63; };
+    unsigned i=color_num&15;
+    auto &c=efi_dac[i];
+    c.r=expand(bgr48.r);
+    c.g=expand(bgr48.g);
+    c.b=expand(bgr48.b);
+    auto r=sys_efi.rgb?c.b:c.r,b=sys_efi.rgb?c.r:c.b;
+    efi_palette[i]=((r>>8)<<16)|(c.g&0xFF00)|(b>>8);
+    VGAFlush();
+    GrPaletteUnlock(flags);
+    return;
+  }
   OutU8(VGAP_PALETTE_MASK, 0xFF);
   OutU8(VGAP_REG_WRITE, color_num);
   OutU8(VGAP_PALETTE_DATA, bgr48.r >> 10);
@@ -53,6 +70,11 @@ CBGR48 GrPaletteColorGet(int64_t color_num)
   if (!(SYS_RUN_LEVEL & RLF_VGA))
     return res;
   auto flags = GrPaletteLock();
+  if (sys_efi.frame) {
+    res=efi_dac[color_num&15];
+    GrPaletteUnlock(flags);
+    return res;
+  }
   OutU8(VGAP_PALETTE_MASK, 0xFF);
   OutU8(VGAP_REG_READ, color_num);
   res.r = (0xFFFFULL << 10) * InU8(VGAP_PALETTE_DATA) / 0xFC00;

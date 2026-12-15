@@ -9,6 +9,8 @@ make -j4 --output-sync=target all
 make run
 ```
 
+For an Intel iMac, see [live EFI boot and USB input](iMac.md).
+
 ## Running the DVD in QEMU
 
 On Linux, `make run-qemu` tries KVM when `/dev/kvm` exists. QEMU can fall back

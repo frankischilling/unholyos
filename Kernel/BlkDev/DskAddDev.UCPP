@@ -1,4 +1,5 @@
 #include "../KernelB.UHPP"
+#include "../BootEFI.UHPP"
 #include "DskAddDev.UHPP"
 #include "../../Adam/Opt/Boot/DskISORedSea.UHPP"
 
@@ -407,7 +408,7 @@ static int64_t BlkDevAddATA(CBlkDev *bd,int64_t prt_num,bool whole_drv,bool make
 static int64_t BlkDevAddATAPI(CBlkDev *bd,bool make_free)
 {
   if (bd->first_drv_let<'T' || bd->first_drv_let>'Z' ||
-      !bd->base0 || bd->base0>UINT16_MAX-7 || bd->unit>1)
+      (!bd->base0 && !sys_efi.dvd) || bd->base0>UINT16_MAX-7 || bd->unit>1)
     return 0;
   char letter=bd->first_drv_let;
   if (!make_free)
@@ -792,7 +793,7 @@ CDrv *BlkDevsInitAll()
   auto source=SYS_BOOT_SRC&0xFFFF;
   if (source<BOOT_SRC_RAM || source>BOOT_SRC_DVD)
     return nullptr;
-  if (kcfg_mount_ide_auto)
+  if (!sys_efi.dvd && kcfg_mount_ide_auto)
     MountIDEAutoCpp();
   // The B prompt in Misc/DoDistro.HC takes blocks. Misc/OSInstall.HC
   // supplies a fixed block count for a hard-drive installation.
@@ -811,12 +812,12 @@ CDrv *BlkDevsInitAll()
   auto *dvd = BlkDevNextFreeSlot(blkdev.boot_drv_let, BDT_ATAPI);
   if (!dvd)
     return nullptr;
-  bool probe=!kcfg_boot_dvd_base0;
+  bool probe=!sys_efi.dvd && !kcfg_boot_dvd_base0;
   if (probe) {
     if ((kcfg_dont_probe || !BootDVDProbeAll(*dvd)) &&
         (!GetBaseUnitPrompt(*dvd) || !blkdev.dvd_boot_is_good))
       return nullptr;
-  } else {
+  } else if (!sys_efi.dvd) {
     dvd->base0=kcfg_boot_dvd_base0;
     dvd->base1=kcfg_boot_dvd_base1;
     dvd->unit=kcfg_boot_dvd_unit;
@@ -829,7 +830,7 @@ CDrv *BlkDevsInitAll()
 
   blkdev.dvd_boot_is_good = true;
   // Discover the primary legacy IDE disk without touching its contents.
-  if (!kcfg_mount_ide_auto && kcfg_mount_primary_hd &&
+  if (!sys_efi.dvd && !kcfg_mount_ide_auto && kcfg_mount_primary_hd &&
       (dvd->base0!=0x1F0 || dvd->unit!=0)) {
     if (auto *disk=BlkDevNextFreeSlot(blkdev.first_hd_drv_let,BDT_ATA)) {
       disk->base0=0x1F0;

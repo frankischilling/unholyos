@@ -1,0 +1,234 @@
+#include "../../../Kernel/BootEFI.UHPP"
+#include <stddef.h>
+
+using U8=uint8_t;
+using U32=uint32_t;
+using U64=uint64_t;
+struct CGuid
+{
+  U32 a;
+  uint16_t b,c;
+  U8 d[8];
+};
+
+struct CConsole
+{
+  void *reset;
+  U64 (*print)(CConsole *,const char16_t *);
+  void *test,*query,*mode,*attribute;
+  U64 (*clear)(CConsole *);
+};
+
+struct CBootServices
+{
+  U64 header[3];
+  void *tpl[2];
+  U64 (*alloc)(U32,U32,U64,U64 *);
+  void *free;
+  U64 (*map)(U64 *,void *,U64 *,U64 *,U32 *);
+  void *pool_through_unload[21];
+  U64 (*exit_boot)(void *,U64);
+  void *counter_through_handles[10];
+  U64 (*locate)(const CGuid *,void *,void **);
+};
+
+struct CSystemTable
+{
+  U64 header[8];
+  CConsole *out;
+  U64 err_and_runtime[3];
+  CBootServices *boot;
+};
+
+static_assert(offsetof(CSystemTable,boot)==96 &&
+              offsetof(CBootServices,map)==56 &&
+              offsetof(CBootServices,exit_boot)==232 &&
+              offsetof(CBootServices,locate)==320);
+
+struct CGopInfo
+{
+  U32 version,width,height,format,masks[4],stride;
+};
+
+struct CGopMode
+{
+  U32 count,current;
+  CGopInfo *info;
+  U64 size,base,bytes;
+};
+
+struct CGop
+{
+  void *query,*set,*blt;
+  CGopMode *mode;
+};
+
+struct CAppleScreen
+{
+  U64 (*info)(CAppleScreen *,U64 *,U64 *,U32 *,U32 *,U32 *,U32 *);
+};
+
+static bool Screen(CBootServices &bs,CBootEFI &boot)
+{
+  static constexpr CGuid apple{0xe316e100,0x0751,0x4c49,
+                               {0x90,0x56,0x48,0x6c,0x7e,0x47,0x29,0x03}};
+  static constexpr CGuid gop{0x9042a9de,0x23dc,0x4a38,
+                             {0x96,0xfb,0x7a,0xde,0xd0,0x80,0x51,0x6a}};
+  U64 base=0,size=0;
+  U32 pitch=0,w=0,h=0,depth=0;
+  void *p=nullptr;
+  if (!bs.locate(&apple,nullptr,&p) && p) {
+    auto *s=static_cast<CAppleScreen *>(p);
+    if (s->info(s,&base,&size,&pitch,&w,&h,&depth) || depth!=32)
+      base=0;
+  }
+  if (!base && !bs.locate(&gop,nullptr,&p) && p) {
+    auto *m=static_cast<CGop *>(p)->mode;
+    if (!m || !m->info || m->info->format>1 || m->info->stride>0x3FFFFFFF)
+      return false;
+    base=m->base;
+    size=m->bytes;
+    w=m->info->width;
+    h=m->info->height;
+    pitch=m->info->stride*4;
+    boot.rgb=m->info->format==0;
+  }
+  if (!base || base>=1ULL<<32 || w<640 || h<480 || pitch%4 || w>pitch/4 ||
+      U64(pitch)*h>size || U64(pitch)*h>(1ULL<<32)-base)
+    return false;
+  boot.frame=base+U64((h-480)/2)*pitch+(w-640)/2*4;
+  boot.pitch=pitch;
+  return true;
+}
+
+struct CDesc
+{
+  U32 type,pad;
+  U64 start,virt,pages,attr;
+};
+
+static U8 memory_map[128*1024] __attribute__((aligned(8)));
+
+// BlkPoolsInit assumes contiguous low memory. Stop at the first hole,
+// runtime region or loader allocation, including the embedded DVD.
+static U64 Available(U64 start,U64 limit,U64 bytes,U64 stride)
+{
+  while (start<limit) {
+    U64 next=start;
+    for (U64 i=0;i<bytes;i+=stride) {
+      auto *d=reinterpret_cast<CDesc *>(memory_map+i);
+      if ((d->type==3 || d->type==4 || d->type==7) && !(d->attr>>63) &&
+          d->start<=start && d->pages>(start-d->start)/4096) {
+        next=d->start+d->pages*4096;
+        break;
+      }
+    }
+    if (next<=start)
+      break;
+    start=next;
+  }
+  return start<limit?start:limit;
+}
+
+extern "C" const U8 EFI_DVD[],EFI_DVD_END[];
+extern "C" [[noreturn]] void EFI_ENTER(const U8 *,U64,CBootEFI *,U64,U32,U32);
+
+struct [[gnu::packed]] CExtent
+{
+  U32 lba;
+  uint16_t blocks,shift;
+};
+
+static const CExtent *KernelExtent()
+{
+  constexpr char marker[]="UNHOLYOS-CD-LBA!";
+  const auto *sector=EFI_DVD+21*2048;
+  for (unsigned i=0;i<=2048-16-sizeof(CExtent);i++) {
+    unsigned j=0;
+    while (j<16 && sector[i+j]==marker[j])
+      j++;
+    if (j==16)
+      return reinterpret_cast<const CExtent *>(sector+i+16);
+  }
+  return nullptr;
+}
+
+extern "C" U64 EfiMain(void *image,CSystemTable *st)
+{
+  constexpr U64 unsupported=(1ULL<<63)|3;
+  auto &bs=*st->boot;
+  auto print=[&](const char16_t *msg) {
+    if (st->out)
+      st->out->print(st->out,msg);
+    while (*msg) {
+      asm volatile("outb %0,%1" : : "a"(U8(*msg)),"d"(uint16_t(0x3F8)));
+      msg++;
+    }
+  };
+  auto hex=[&](U64 value) {
+    char16_t buf[12]{u'0',u'x'};
+    for (unsigned i=0;i<8;i++)
+      buf[2+i]=u"0123456789ABCDEF"[(value>>(28-4*i))&15];
+    buf[10]=' ';
+    print(buf);
+  };
+  print(u"UnholyOS EFI\r\n");
+  CBootEFI boot{U64(EFI_DVD),U64(EFI_DVD_END)-U64(EFI_DVD),0,0,0};
+  auto *e=KernelExtent();
+  if (!e || e->shift>3 || boot.bytes%2048 || !e->blocks ||
+      U64(e->lba)+e->blocks>boot.bytes/2048)
+    return unsupported;
+  U64 pos=U64(e->lba)*2048+e->shift*512;
+  if (pos>boot.bytes-5400)
+    return unsupported;
+  auto *kernel=EFI_DVD+pos;
+  U64 len=*reinterpret_cast<const U64 *>(kernel+24);
+  if (len<5400 || len>0x96600-0x7C00 || len>boot.bytes-pos ||
+      *reinterpret_cast<const U32 *>(kernel+4)!=0x42534F54 ||
+      *reinterpret_cast<const U32 *>(kernel+5280)!=0x314D4152)
+    return unsupported;
+  if (!Screen(bs,boot)) {
+    print(u"No usable Apple or GOP framebuffer.\r\n");
+    return unsupported;
+  }
+  if (boot.dvd+boot.bytes>1ULL<<32) {
+    U64 copy=0xFFFFFFFF;
+    if (bs.alloc(1,2,(boot.bytes+4095)/4096,&copy))
+      return unsupported;
+    for (U64 i=0;i<boot.bytes;i++)
+      reinterpret_cast<U8 *>(copy)[i]=EFI_DVD[i];
+    boot.dvd=copy;
+  }
+  print(u"Starting the live DVD in RAM.\r\n");
+  if (st->out)
+    st->out->clear(st->out);
+  for (unsigned attempt=0;attempt<3;attempt++) {
+    U64 bytes=sizeof(memory_map),key,stride;
+    U32 version;
+    if (bs.map(&bytes,memory_map,&key,&stride,&version) ||
+        stride<sizeof(CDesc) || bytes%stride)
+      return unsupported;
+    auto low=Available(0x100000,0x1000000,bytes,stride);
+    auto limit=Available(0x1000000,0x40000000,bytes,stride)&~0xFFFFULL;
+    // iMac8,1 reserves the page at 0x8F000 for ACPI NVS. The kernel
+    // ends below it and the initial stack lives on the other side.
+    if (low<0x400000 || limit<0xC000000 || Available(0x7000,0x7C00+len,bytes,stride)<0x7C00+len ||
+        Available(0x96000,0x97000,bytes,stride)<0x97000) {
+      if (!attempt) {
+        print(u"Fixed kernel addresses or low memory unavailable. Limits ");
+        hex(Available(0x7000,0x7C00+len,bytes,stride));
+        hex(Available(0x96000,0x97000,bytes,stride));
+        hex(low);
+        hex(limit);
+        print(u"\r\n");
+      }
+      return unsupported;
+    }
+    U64 result=bs.exit_boot(image,key);
+    if (!result)
+      EFI_ENTER(kernel,len,&boot,limit|(low<<32),4+(e->shift<<16),e->lba);
+    if (result!=((1ULL<<63)|2))
+      return result;
+  }
+  return unsupported;
+}

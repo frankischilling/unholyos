@@ -1,0 +1,340 @@
+#include "../KernelB.UHPP"
+#include "KUSB.UHPP"
+
+// Extend Terry A. Davis's Sup1CodeScraps/KUSB.HC for boot HID devices
+// directly attached to Intel UHCI root ports. The kernel maps DMA memory
+// below 4 GiB at its physical address.
+namespace {
+constexpr uint32_t active=1<<23,low_speed=1<<26,errors=0x76U<<16;
+constexpr uint32_t terminate=1,queue_head=2;
+constexpr uint8_t pid_setup=0x2D,pid_in=0x69,pid_out=0xE1;
+struct alignas(16) CUSBTD
+{
+  uint32_t link;
+  volatile uint32_t status;
+  uint32_t token,buffer;
+};
+struct alignas(16) CUSBQueue
+{
+  uint32_t next;
+  volatile uint32_t element;
+};
+struct CUSBRequest
+{
+  uint8_t type,request;
+  uint16_t value,index,length;
+};
+static_assert(sizeof(CUSBTD)==16 && offsetof(CUSBTD,buffer)==12 &&
+              sizeof(CUSBQueue)==16 && sizeof(CUSBRequest)==8);
+
+struct CUSBPort
+{
+  CUSBQueue queue;
+  CUSBTD td;
+  uint8_t report[64],last[8];
+  CUSBHid hid;
+  uint8_t addr,max_packet,toggle,repeat_key;
+  bool slow;
+  uint64_t repeat_at;
+};
+
+struct alignas(4096) CUSB
+{
+  uint32_t frame_lst[1024];
+  CUSBQueue control;
+  CUSBTD td;
+  CUSBRequest setup;
+  uint8_t data[256];
+  CUSBPort port[2];
+};
+static_assert(offsetof(CUSB,control)==4096);
+CUSB sys_usb_devs[6];
+unsigned sys_num_usb;
+CUSBPort *keyboard,*mouse;
+
+uint32_t Phys(const void *p)
+{
+  return uint32_t(reinterpret_cast<uintptr_t>(p));
+}
+
+uint64_t Ticks(unsigned ms)
+{
+  return uint64_t(cnts.time_stamp_freq)/1000*ms;
+}
+
+void Delay(unsigned ms)
+{
+  auto now=GetTSC(),ticks=Ticks(ms);
+  while (GetTSC()-now<ticks)
+    asm volatile("pause");
+}
+
+void Submit(CUSBQueue &q,CUSBTD &td,const CUSBPort &p,unsigned pid,unsigned ep,
+            unsigned toggle,void *buf,unsigned len)
+{
+  td.link=terminate;
+  td.token=pid|(p.addr<<8)|(ep<<15)|(toggle<<19)|(((len-1)&2047)<<21);
+  td.buffer=Phys(buf);
+  td.status=active|(3<<27)|(p.slow?low_speed:0)|2047;
+  __atomic_thread_fence(__ATOMIC_RELEASE);
+  q.element=Phys(&td);
+}
+
+int Packet(CUSB &u,const CUSBPort &p,unsigned pid,unsigned toggle,void *buf,unsigned len)
+{
+  Submit(u.control,u.td,p,pid,0,toggle,buf,len);
+  auto start=GetTSC();
+  // The controller retires the TD before it advances the queue. Reusing
+  // the TD in that window can lose the next transaction.
+  while ((u.td.status&active) || !(u.control.element&terminate)) {
+    if ((!(u.td.status&active) && (u.td.status&errors)) ||
+        GetTSC()-start>Ticks(250)) {
+      u.control.element=terminate;
+      Delay(2);
+      return -1;
+    }
+  }
+  __atomic_thread_fence(__ATOMIC_ACQUIRE);
+  if (u.td.status&errors) {
+    u.control.element=terminate;
+    Delay(2);
+    return -1;
+  }
+  return (u.td.status+1)&2047;
+}
+
+bool Control(CUSB &u,const CUSBPort &p,CUSBRequest req)
+{
+  u.setup=req;
+  if (req.length>sizeof(u.data) ||
+      Packet(u,p,pid_setup,0,&u.setup,8)!=8)
+    return false;
+  unsigned toggle=1;
+  for (unsigned i=0;i<req.length;) {
+    unsigned n=req.length-i;
+    if (n>p.max_packet)
+      n=p.max_packet;
+    if (Packet(u,p,pid_in,toggle,u.data+i,n)!=int(n))
+      return false;
+    toggle^=1;
+    i+=n;
+  }
+  return Packet(u,p,req.length?pid_out:pid_in,1,nullptr,0)==0;
+}
+
+void PollNext(CUSBPort &p)
+{
+  Submit(p.queue,p.td,p,pid_in,p.hid.endpoint,p.toggle,p.report,p.hid.size);
+}
+
+void USBInitPort(CUSB &u,uint16_t reg,unsigned slot)
+{
+  if (!(InU16(reg)&1))
+    return;
+  OutU16(reg,0x200);
+  Delay(55);
+  OutU16(reg,0);
+  Delay(12);
+  OutU16(reg,0x0E);
+  Delay(12);
+  auto status=InU16(reg);
+  if ((status&5)!=5)
+    return;
+  auto &p=u.port[slot];
+  p.slow=status&0x100;
+  p.max_packet=8;
+  if (!Control(u,p,{0x80,6,0x100,0,8}) || u.data[1]!=1 ||
+      (u.data[7]!=8 && u.data[7]!=16 && u.data[7]!=32 && u.data[7]!=64) ||
+      (p.slow && u.data[7]!=8)) {
+    OutU16(reg,0);
+    return;
+  }
+  p.max_packet=u.data[7];
+  if (!Control(u,p,{0,5,uint16_t(slot+1),0,0})) {
+    OutU16(reg,0);
+    return;
+  }
+  p.addr=slot+1;
+  Delay(3);
+  if (!Control(u,p,{0x80,6,0x200,0,9}) || u.data[0]!=9 || u.data[1]!=2)
+    return;
+  uint16_t bytes=u.data[2]|(u.data[3]<<8);
+  if (bytes<9 || !Control(u,p,{0x80,6,0x200,0,bytes}) ||
+      !USBHidFind(u.data,bytes,p.hid))
+    return;
+  auto &device=p.hid.protocol==1?keyboard:mouse;
+  if (device || !Control(u,p,{0,9,u.data[5],0,0}) ||
+      !Control(u,p,{0x21,11,0,p.hid.interface,0}))
+    return;
+  // SET_IDLE is optional for boot mice.
+  if (p.hid.protocol==1)
+    Control(u,p,{0x21,10,0,p.hid.interface,0});
+  device=&p;
+  PollNext(p);
+  BootSerialReport(p.hid.protocol==1?"UHCI keyboard\r\n":"UHCI mouse\r\n");
+}
+
+void USBInitOne(unsigned d,unsigned f)
+{
+  if (sys_num_usb>=6)
+    return;
+  auto bar=PCIReadU32(0,d,f,0x20);
+  if (!(bar&1) || bar>0xFFFF || bar<0x20)
+    return;
+  uint16_t io=bar&~31U;
+  PCIWriteU16(0,d,f,4,PCIReadU16(0,d,f,4)|5);
+  PCIWriteU16(0,d,f,0xC0,0x2000);
+  OutU16(io+4,0);
+  OutU16(io,0);
+  Delay(3);
+  OutU16(io,2);
+  Delay(10);
+  if (InU16(io)&2)
+    return;
+  auto &u=sys_usb_devs[sys_num_usb++];
+  u.control.next=terminate;
+  u.control.element=terminate;
+  u.port[0].queue.next=Phys(&u.port[1].queue)|queue_head;
+  u.port[1].queue.next=Phys(&u.control)|queue_head;
+  for (auto &p:u.port)
+    p.queue.element=terminate;
+  for (unsigned i=0;i<1024;i++)
+    u.frame_lst[i]=Phys(i%8?&u.control:&u.port[0].queue)|queue_head;
+  __atomic_thread_fence(__ATOMIC_RELEASE);
+  OutU16(io+2,0x3F);
+  OutU16(io+6,0);
+  OutU32(io+8,Phys(&u));
+  OutU8(io+12,64);
+  OutU16(io,0xC1);
+  Delay(20);
+  USBInitPort(u,io+16,0);
+  USBInitPort(u,io+18,1);
+}
+
+// ICH8M EHCI companions share the external ports. Stop the high-speed
+// schedule before returning the ports to UHCI. The DVD is already in RAM.
+bool CompanionPorts(unsigned d)
+{
+  auto id=PCIReadU32(0,d,7,0);
+  if (id!=0x28368086 && id!=0x283A8086)
+    return true;
+  auto bar=PCIReadU32(0,d,7,16);
+  if (!bar || (bar&15) || !(PCIReadU16(0,d,7,4)&2))
+    return false;
+  auto *cap=reinterpret_cast<volatile uint32_t *>(dev.uncached_alias+bar);
+  unsigned offset=cap[0]&255,legacy=(cap[2]>>8)&255;
+  if (offset<16 || offset%4)
+    return false;
+  if (legacy>=0x40 && legacy<=0xF8 && PCIReadU8(0,d,7,legacy)==1) {
+    PCIWriteU8(0,d,7,legacy+3,1);
+    for (unsigned i=0;PCIReadU8(0,d,7,legacy+2)&1;i++) {
+      if (i>=100)
+        return false;
+      Delay(10);
+    }
+    PCIWriteU16(0,d,7,legacy+4,0);
+  }
+  auto *op=cap+offset/4;
+  op[2]=0;
+  op[0]=op[0]&~1U;
+  Delay(5);
+  if (!(op[1]&(1<<12)))
+    return false;
+  op[16]=0;
+  Delay(30);
+  return true;
+}
+
+void Key(uint8_t usage,bool up)
+{
+  auto code=USBScanCode(usage);
+  if (!code)
+    return;
+  if (code&128)
+    KbdStageByte(0xE0);
+  KbdStageByte((code&127)|(up?128:0));
+}
+
+void Poll(CUSBPort &p)
+{
+  uint32_t status=p.td.status;
+  if ((status&active) || (!(status&errors) && !(p.queue.element&terminate)))
+    return;
+  __atomic_thread_fence(__ATOMIC_ACQUIRE);
+  if (status&errors) {
+    p.queue.element=terminate;
+    if (&p==keyboard) {
+      uint8_t empty[8]{};
+      USBKeys(p.last,empty,Key);
+      keyboard=nullptr;
+    } else {
+      MsHardStageByte(8);
+      MsHardStageByte(0);
+      MsHardStageByte(0);
+      mouse=nullptr;
+    }
+    return;
+  }
+  unsigned n=(status+1)&2047;
+  if (&p==keyboard && n==8) {
+    if (USBKeys(p.last,p.report,[&](uint8_t usage,bool up) {
+      Key(usage,up);
+      if (up && usage==p.repeat_key)
+        p.repeat_key=0;
+      if (!up && usage<224 && usage!=57 && usage!=71 && usage!=83) {
+        p.repeat_key=usage;
+        p.repeat_at=GetTSC()+Ticks(500);
+      }
+    }))
+      MemCpy(p.last,p.report,8);
+  } else if (&p==mouse && n>=3) {
+    uint8_t x=p.report[1],y=-p.report[2];
+    MsHardStageByte(8|(p.report[0]&7)|((x&128)>>3)|((y&128)>>2));
+    MsHardStageByte(x);
+    MsHardStageByte(y);
+  }
+  p.toggle^=1;
+  PollNext(p);
+}
+}
+
+void USBInitAll()
+{
+  TimeCal();
+  if (cnts.time_stamp_freq<=0)
+    return;
+  for (unsigned d=0;d<32;d++) {
+    if (PCIReadU16(0,d,0,0)==0xFFFF)
+      continue;
+    if ((d==26 || d==29) && !CompanionPorts(d))
+      continue;
+    for (unsigned f=0;f<8;f++)
+      if (PCIReadU16(0,d,f,0)==0x8086 && PCIReadU32(0,d,f,8)>>8==0x0C0300)
+        USBInitOne(d,f);
+  }
+  if (mouse) {
+    ++ms_hard.install_attempts;
+    ms_hard.pkt_size=3;
+    ms_hard.installed=ms_hard.evt=true;
+  }
+}
+
+bool USBKeyboard() { return keyboard; }
+bool USBMouse() { return mouse; }
+
+void USBPoll()
+{
+  if (!keyboard && !mouse)
+    return;
+  auto flags=GetRFlags();
+  asm volatile("cli" ::: "memory");
+  if (keyboard)
+    Poll(*keyboard);
+  if (keyboard && keyboard->repeat_key && GetTSC()>=keyboard->repeat_at) {
+    Key(keyboard->repeat_key,false);
+    keyboard->repeat_at=GetTSC()+Ticks(40);
+  }
+  if (mouse)
+    Poll(*mouse);
+  SetRFlags(flags);
+}

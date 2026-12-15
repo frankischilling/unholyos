@@ -10,7 +10,7 @@ GLOBAL kcfg_first_dvd_drv_let,kcfg_mount_ide_auto,kcfg_no_mp,kcfg_dont_probe
 GLOBAL kcfg_boot_dvd_base0,kcfg_boot_dvd_base1,kcfg_boot_dvd_unit
 GLOBAL kcfg_boot_hd_base0,kcfg_boot_hd_base1,kcfg_boot_hd_unit,kcfg_boot_hd_prt_num
 GLOBAL kcfg_cache_min,kcfg_cache_max,kcfg_cache_limit
-EXTERN SYS_RUN_LEVEL,__sys_run_level_offset
+EXTERN SYS_RUN_LEVEL,__sys_run_level_offset,sys_efi
 EXTERN SYS_INIT_PAGE_TABLES,SYS_INIT_16MEG_SYS_CODE_BP,SYS_ENTER_LONG_MODE
 EXTERN SYS_SERIAL_INIT,SYS_NO_BOOT_MEMORY,MEM_E801,__bss_start,__bss_end
 EXTERN SYS_FIND_PCIBIOS_SERVICE_DIR,SYS_FIND_PCI_SERVICES,CORE0_64BIT_INIT
@@ -50,8 +50,11 @@ CORE0_32BIT_INIT:
 
 	; The linker resolves startup addresses at the BIOS load address.
 	BTS	DWORD [SYS_RUN_LEVEL],RLf_PATCHED
+	CMP	DWORD [sys_efi],0
+	JNE	.pages
 	CALL	SYS_FIND_PCIBIOS_SERVICE_DIR
 	CALL	SYS_FIND_PCI_SERVICES
+.pages:
 	CALL	SYS_INIT_PAGE_TABLES
 	CALL	SYS_INIT_16MEG_SYS_CODE_BP
 	PUSH	DWORD 0

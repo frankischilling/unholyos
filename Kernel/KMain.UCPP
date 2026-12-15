@@ -1,4 +1,6 @@
 #include "KernelB.UHPP"
+#include "BootEFI.UHPP"
+#include "SerialDev/KUSB.UHPP"
 #ifdef UNHOLYOS_BOOT_TESTS
 #include "../Linux/BootProbe.hpp"
 #endif
@@ -72,9 +74,11 @@ static bool SysGrInit()
                            0xC0,0xC8,0xD9,0xBC};
     __builtin_memcpy(text.border_chars+2,border,sizeof(border));
   } else {
-    OutU8(0x3C4,2);
-    OutU8(0x3C5,0x0F);
-    MemSet(text.vga_alias,0,GR_WIDTH*GR_HEIGHT/8);
+    if (!sys_efi.frame) {
+      OutU8(0x3C4,2);
+      OutU8(0x3C5,0x0F);
+      MemSet(text.vga_alias,0,GR_WIDTH*GR_HEIGHT/8);
+    }
     text.raw_scrn_image=CAlloc(GR_WIDTH*GR_HEIGHT/8,adam_task->data_heap);
     if (!text.raw_scrn_image)
       return false;
@@ -91,9 +95,12 @@ static void TimersInit()
   OutU8(0x40, SYS_TIMER0_PERIOD >> 8);
 
   if (PCIReadU16(0, 31, 0, 0) == 0x8086) {
-    uintptr_t rcba = PCIReadU32(0, 31, 0, 0xF0) & ~0x3FFFU;
-    auto *hpet_config = reinterpret_cast<volatile uint32_t *>(rcba + 0x3404);
-    *hpet_config = (*hpet_config & 3) | 0x80;
+    auto reg=PCIReadU32(0,31,0,0xF0);
+    uintptr_t rcba=reg&~0x3FFFU;
+    if (!sys_efi.dvd || (rcba && reg!=UINT32_MAX && (reg&1))) {
+      auto *hpet_config=reinterpret_cast<volatile uint32_t *>(rcba+0x3404);
+      *hpet_config=(*hpet_config&3)|0x80;
+    }
   }
 
   uintptr_t alias = dev.uncached_alias;
@@ -143,6 +150,8 @@ extern "C" void KMainCpp()
 {
   OutU8(0x61, InU8(0x61) & ~3);
   asm volatile("movq %%fs:0,%0" : "=r"(adam_task));
+  if (sys_efi.dvd)
+    BootSerialReport("EFI live DVD\r\n");
   if (!BlkPoolsInit(adam_task)) {
     BootInitError("memory pools\r\n");
     return;
@@ -188,6 +197,8 @@ extern "C" void KMainCpp()
     BootInitError("the interrupt table\r\n");
     return;
   }
+  if (sys_efi.dvd)
+    BootPutS("Starting timers");
   TimersInit();
   IntsInit();
   if (!IntInit2()) {
@@ -201,6 +212,8 @@ extern "C" void KMainCpp()
     BootSerialReport("Could not allocate drive tables\r\n");
     return;
   }
+  if (sys_efi.dvd)
+    BootPutS("Mounting the live DVD");
   adam_task->cur_dv = BlkDevsInitAll();
   blkdev.ins_base0=kcfg_boot_dvd_base0;
   blkdev.ins_base1=kcfg_boot_dvd_base1;
@@ -216,7 +229,7 @@ extern "C" void KMainCpp()
     BootInitError("the idle task\r\n");
     return;
   }
-  if (!kcfg_no_mp) {
+  if (!sys_efi.dvd && !kcfg_no_mp) {
     BootPutS("MultiCore Start");
     Core0StartMP();
     SYS_RUN_LEVEL |= RLF_MP;
@@ -226,9 +239,13 @@ extern "C" void KMainCpp()
     return;
   }
   MsInit();
+  if (sys_efi.dvd) {
+    BootPutS("Starting USB input");
+    USBInitAll();
+  }
   if (!KbdInit())
     BootInitError("the PS/2 keyboard\r\n");
-  if (MsHardDrvrInstall())
+  if (USBMouse() || MsHardDrvrInstall())
     KbdMsService();
   else
     BootInitError("the PS/2 mouse\r\n");
