@@ -1,5 +1,6 @@
 #include "../KernelB.UHPP"
 #include "HDA.UHPP"
+#include "../BootEFI.UHPP"
 
 // Intel High Definition Audio 1.0a sections 3 and 7. All queues and
 // stream buffers live in the identity-mapped kernel BSS below 4 GiB.
@@ -178,7 +179,8 @@ void HDTone(unsigned period)
 // Start input only for an explicit read. Never DMA into a caller buffer.
 extern "C" int64_t HDMicReadCpp(uint16_t *samples,int64_t frames)
 {
-  if (!samples || frames<=0 || frames>4096 || !ready || fault || output==0x80 ||
+  if (!sys_efi.dvd || !samples || frames<=0 || frames>4096 ||
+      !ready || fault || output==0x80 ||
       __atomic_test_and_set(&recording,__ATOMIC_ACQUIRE))
     return 0;
   unsigned adc=realtek?7:4;
