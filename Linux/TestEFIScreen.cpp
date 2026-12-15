@@ -20,8 +20,9 @@ static void Check(unsigned w,unsigned h)
     src[i]=(i*91)^(i/128)^(i/plane*47);
 
   CGrEFIScreen screen{};
+  unsigned dim=0;
   auto draw=[&](bool full,bool flush=false) {
-    screen.Update(base,pitch,w,h,colors,src.data(),cache.data(),flush,full);
+    screen.Update(base,pitch,w,h,colors,src.data(),cache.data(),flush,full,dim);
     if (src!=cache)
       std::abort();
   };
@@ -37,7 +38,9 @@ static void Check(unsigned w,unsigned h)
             unsigned color=0;
             for (unsigned p=0;p<4;p++)
               color|=((src[p*plane+sy*80+sx/8]>>(sx%8))&1)<<p;
-            expected=colors[color];
+            expected=0;
+            for (unsigned shift=0;shift<24;shift+=8)
+              expected|=((colors[color]>>shift&255)*(5-dim)/5)<<shift;
           }
         }
         if (ram[line*pitch+x]!=expected) {
@@ -59,6 +62,15 @@ static void Check(unsigned w,unsigned h)
   colors[0]^=0xBEE;
   draw(true,true);
   verify(true,0);
+  colors[8]=0xFFFF00;
+  colors[14]=0x00A1FF;
+  for (dim=1;dim<=3;dim++) {
+    draw(true);
+    verify(true,0);
+    draw(false);
+    verify(false,0);
+  }
+  dim=0;
   draw(false);
   verify(false,0);
 }

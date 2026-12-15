@@ -315,7 +315,8 @@ static void GrUpdateEFI(const uint8_t *src,uint8_t *cache,bool flush)
   const auto &s=sys_efi;
   auto origin=uintptr_t(s.frame)-(s.height-GR_HEIGHT)/2*s.pitch-(s.width-GR_WIDTH)/2*4;
   screen.Update(reinterpret_cast<volatile uint32_t *>(origin),s.pitch/4,s.width,s.height,
-                efi_palette,src,cache,flush,__atomic_load_n(&efi_stretch,__ATOMIC_RELAXED));
+                efi_palette,src,cache,flush,__atomic_load_n(&efi_stretch,__ATOMIC_RELAXED),
+                __atomic_load_n(&efi_dim,__ATOMIC_RELAXED)&3);
 }
 
 extern "C" void GrUpdateVGAGraphicsCpp()

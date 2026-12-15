@@ -133,6 +133,11 @@ also run `ExeFile("Snippets/Stretch.HC");`. The snippet uses the same
 callback registered through `Kernel/KeyDev.HC`'s `CtrlAltCBSet` interface.
 The initial view is centered after every boot.
 
+Press **Ctrl+Alt+Y** to cycle through 80%, 60%, 40% and full brightness.
+This scales the RGB channels in the last EFI copy. It leaves the panel
+backlight, `GrPaletteColorGet` and captured pixels unchanged. A Q35 test
+sampled white pixels at 255, 204, 153, 102 and 255 across four presses.
+
 Stretch fills the entire panel, so a circle looks wider on a widescreen
 monitor. It replicates pixels after the existing zoom and palette steps.
 Mouse coordinates, screenshots and the HolyC drawing surface stay at

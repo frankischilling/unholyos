@@ -9,11 +9,29 @@ struct CGrEFIScreen
   static constexpr unsigned width=640,height=480,plane=width*height/8;
   uint16_t columns[width+1];
   bool full;
+  uint8_t dim;
 
   void Update(volatile uint32_t *base,unsigned pitch,unsigned w,unsigned h,
               const uint32_t *palette,const uint8_t *src,uint8_t *cache,
-              bool flush,bool stretch)
+              bool flush,bool stretch,uint8_t level)
   {
+    // Dim only the last framebuffer copy. Keep the six-bit DAC values
+    // and the screen capture independent of monitor brightness.
+    uint32_t colors[16];
+    if (dim!=level) {
+      dim=level;
+      flush=true;
+    }
+    if (dim) {
+      unsigned scale=5-dim;
+      for (unsigned i=0;i<16;i++) {
+        unsigned c=palette[i];
+        colors[i]=((c&255)*scale/5) |
+                  (((c>>8&255)*scale/5)<<8) |
+                  (((c>>16&255)*scale/5)<<16);
+      }
+      palette=colors;
+    }
     if (full!=stretch) {
       full=stretch;
       flush=true;
