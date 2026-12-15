@@ -96,6 +96,8 @@ extern "C" CDoc *DocNewCpp(const char *filename, CTask *task);
 void DocUndoDel(CDocUndo *undo);
 void DocUndoCntSet(CDoc &doc);
 bool DocCaptureUndo(CDoc &doc, bool force = false);
+bool DocPutPlainText(CDoc &doc,const char *src,size_t size);
+void HostPasteText(CDoc &doc);
 void DocUndoRestore(CDoc &doc);
 void DocRst(CDoc &doc, bool is_old);
 void DocFlagsToggle(CDoc &doc, uint64_t tog_flags);

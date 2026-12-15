@@ -41,6 +41,21 @@ static bool PutBase(CDoc &doc, uint8_t type, const char *text = nullptr,
   return true;
 }
 
+bool DocPutPlainText(CDoc &doc,const char *src,size_t size)
+{
+  const auto *end=src+size;
+  while (src!=end) {
+    const auto *first=src;
+    while (src!=end && *src!='\n' && *src!='\t')
+      src++;
+    if (src!=first && !PutBase(doc,DOCT_TEXT,first,src-first))
+      return false;
+    if (src!=end && !PutBase(doc,*src++=='\n' ? DOCT_NEW_LINE : DOCT_TAB))
+      return false;
+  }
+  return true;
+}
+
 CDocEntryBase *DocPutS(CDoc &doc, const char *src, size_t size,
                        const CDocReadContext *context)
 {

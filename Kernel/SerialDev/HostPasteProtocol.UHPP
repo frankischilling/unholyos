@@ -1,0 +1,15 @@
+#pragma once
+
+#include <stddef.h>
+#include <stdint.h>
+
+namespace HostPaste {
+constexpr uint8_t request[]{'U','H','P',1};
+constexpr uint8_t acknowledge=6, reject=21;
+constexpr size_t block_size=16, max_size=16384;
+
+constexpr bool TextByte(unsigned ch)
+{
+  return ch=='\n' || ch=='\t' || (ch>=0x20 && ch<=0x7E);
+}
+}

@@ -31,6 +31,7 @@ class CMonitor
       directory=name;
       gdb=directory+"/gdb";
       uart=directory+"/uart";
+      paste=directory+"/paste";
     }
 
     ~CQemuSockets()
@@ -38,12 +39,14 @@ class CMonitor
       if (!directory.empty()) {
         unlink(gdb.c_str());
         unlink(uart.c_str());
+        unlink(paste.c_str());
         rmdir(directory.c_str());
       }
     }
 
     std::string gdb;
     std::string uart;
+    std::string paste;
   private:
     std::string directory;
   };
@@ -54,8 +57,8 @@ public:
            const fs::path &disk={}, bool persistent_disk=false, bool debugcon=false,
            bool allow_reboot=false, const fs::path &disk_fault={},
            const char *cpus="1", const fs::path &optical_fault={},
-           bool serial_socket=false)
-      : sockets(debugcon || serial_socket),deadline(Clock::now() + 30s)
+           bool serial_socket=false, bool paste_socket=false)
+      : sockets(debugcon || serial_socket || paste_socket),deadline(Clock::now() + 30s)
   {
     std::string image = iso.empty() ? std::string{} : fs::absolute(iso).string();
     std::string optical = optical_fault.empty()
@@ -100,6 +103,7 @@ public:
     std::string log = (dir / "qemu.log").string();
     std::string debug = "file:" + (dir / "debugcon.bin").string();
     std::string gdb_server = "unix:" + sockets.gdb + ",server=on,wait=off";
+    std::string paste_server = "unix:" + sockets.paste + ",server=on,wait=off";
     const char *no_reboot = allow_reboot ? nullptr : "-no-reboot";
 
     int fd[2];
@@ -155,6 +159,13 @@ public:
                "-qmp","stdio",no_reboot,static_cast<char *>(nullptr));
         _exit(127);
       }
+      if (paste_socket) {
+        execlp(qemu,qemu,"-machine",machine,"-cpu","qemu64","-smp",cpus,"-m",memory,
+               "-rtc",rtc,"-boot","d",optical_option,optical_value,"-display","none",
+               "-monitor","none","-serial",serial.c_str(),"-serial",paste_server.c_str(),
+               "-qmp","stdio",no_reboot,static_cast<char *>(nullptr));
+        _exit(127);
+      }
       execlp(qemu, qemu, "-machine", machine, "-cpu", "qemu64", "-smp", cpus, "-m", memory,
              "-rtc", rtc, "-boot", "d", secondary_slave ? "-drive" : optical_option,
              secondary_slave ? drive.c_str() : optical_value, "-display",
@@ -176,6 +187,7 @@ public:
 
   const std::string &GdbSocketPath() const { return sockets.gdb; }
   const std::string &SerialSocketPath() const { return sockets.uart; }
+  const std::string &PasteSocketPath() const { return sockets.paste; }
 
   ~CMonitor()
   {

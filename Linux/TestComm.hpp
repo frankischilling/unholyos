@@ -48,11 +48,18 @@ public:
 
   void Send(uint8_t byte)
   {
-    ssize_t size;
-    do {
-      size=send(fd,&byte,1,MSG_NOSIGNAL|MSG_DONTWAIT);
-    } while (size<0 && errno==EINTR);
-    Check(size==1,"Could not send a UART receive byte");
+    Send({&byte,1});
+  }
+
+  void Send(std::span<const uint8_t> bytes)
+  {
+    while (!bytes.empty()) {
+      const auto size=send(fd,bytes.data(),bytes.size(),MSG_NOSIGNAL|MSG_DONTWAIT);
+      if (size<0 && errno==EINTR)
+        continue;
+      Check(size>0,"Could not send UART receive bytes");
+      bytes=bytes.subspan(size);
+    }
   }
 
 private:

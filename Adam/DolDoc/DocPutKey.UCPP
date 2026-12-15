@@ -111,6 +111,11 @@ extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
       CallHolyC4(doc->user_put_key, reinterpret_cast<uintptr_t>(doc),
                  reinterpret_cast<uintptr_t>(doc->user_put_data), ch, sc))
     return;
+  constexpr auto paste_mask=SCF_CTRL|SCF_SHIFT|SCF_ALT|SCF_KEY_DESC|SCF_KEY_UP;
+  if (ch==CH_CTRLV && (sc&paste_mask)==(SCF_CTRL|SCF_SHIFT)) {
+    HostPasteText(*doc);
+    return;
+  }
   {
     CDocLock lock(*doc);
     if (!DocCleanScanCode(uint8_t(sc)))

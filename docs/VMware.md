@@ -57,6 +57,7 @@ the channels probed in Terry A. Davis's `Kernel/BlkDev/DskATAId.HC`.
 The guest writes planar VGA, so these machines leave 3D acceleration
 off. Network adapters, USB, floppy and sound cards are disabled.
 The VM files do not enable remote control or require VMware Tools.
+See [host paste](HostPaste.md) to add a clipboard pipe to an UnholyOS VM.
 
 Use `VMWARE_UI=nogui` for a background boot. Check `serial.log` for the
 UnholyOS kernel entry and `vmware.log` for the virtual CPU monitor.

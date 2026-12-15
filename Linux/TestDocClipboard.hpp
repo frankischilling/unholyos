@@ -1,6 +1,51 @@
 #pragma once
 
 #include "../Adam/Gr/Gr.UHPP"
+#include "../Kernel/SerialDev/HostPasteProtocol.UHPP"
+#include "TestComm.hpp"
+
+static void VerifyHostPaste(CCharacterGraphicsTest &test)
+{
+  using namespace HostPaste;
+  CCommTestPeer peer(test.vm.PasteSocketPath());
+  constexpr uint8_t ack[]{acknowledge}, nak[]{reject};
+  const auto start=[&](size_t size) {
+    test.key("ctrl-shift-v");
+    peer.Expect(request);
+    const uint8_t header[]{uint8_t(size),uint8_t(size>>8)};
+    peer.Send(header);
+  };
+  constexpr std::string_view sample="$FG,2$ % \"[]\"\n\tHost line 2";
+  start(sample.size());
+  for (size_t i=0;i<sample.size();i+=block_size) {
+    peer.Expect(ack);
+    peer.Send({reinterpret_cast<const uint8_t *>(sample.data()+i),
+               std::min(block_size,sample.size()-i)});
+  }
+  peer.Expect(ack);
+  test.wait_text("abcdefab$FG,2$ % \"[]\"");
+  test.wait_text("Host line 2");
+
+  start(max_size+1);
+  peer.Expect(nak);
+  start(2);
+  peer.Expect(ack);
+  const uint8_t invalid[]{'X',0};
+  peer.Send(invalid);
+  peer.Expect(nak);
+  start(2);
+  peer.Expect(ack);
+  peer.Send('X');
+  peer.Expect(nak);
+  test.wait_text("Host line 2  ");
+  start(1);
+  peer.Expect(ack);
+  peer.Send('!');
+  peer.Expect(ack);
+  test.wait_text("Host line 2!");
+  test.snapshot("host-pasted");
+  std::cout<<"Host paste preserved literal multiline text and recovered from invalid and incomplete transfers\n";
+}
 
 inline void CCharacterGraphicsTest::RunDocClipboard()
 {
@@ -38,6 +83,8 @@ inline void CCharacterGraphicsTest::RunDocClipboard()
   key("ctrl-v");
   wait_text("abcdefab  ");
   snapshot("clipboard-pasted");
+  if (!reference)
+    VerifyHostPaste(*this);
   key("esc");
   wait_text("T:/Home>");
   cmd(R"hc(DocRst(cb,1);if(cb->head.next==cb)"CLR %X\n",1;0;)hc");
@@ -166,7 +213,8 @@ static int TestDocClipboard(int argc, char **argv, bool reference)
     for (auto action : {CDesktopTest::DocClipboard, CDesktopTest::RevFile}) {
       const auto run = dir / (action == CDesktopTest::DocClipboard ? "keys" : "rev");
       fs::create_directories(run);
-      CMonitor vm(argv[2], argv[3], run, "pc", "512", false, {}, false, reference);
+      CMonitor vm(argv[2],argv[3],run,"pc","512",false,{},false,reference,
+                  false,{},"1",{},false,!reference && action==CDesktopTest::DocClipboard);
       vm.Connect();
       DriveCharacterGraphics(vm, run, reference ? "" : vm.Boot(run / "serial.log"),
                              reference, false, false, false, false, false,

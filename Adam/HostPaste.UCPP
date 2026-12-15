@@ -1,0 +1,134 @@
+#include "DolDoc/DolDoc.UHPP"
+#include "../Kernel/SerialDev/HostPasteProtocol.UHPP"
+
+extern "C" void SleepCpp(int64_t ms);
+
+namespace {
+using namespace HostPaste;
+constexpr uint16_t com=0x2F8, status=com+5;
+constexpr uint8_t rx_ready=1, rx_error=0x1E, tx_ready=0x20;
+bool busy;
+
+class CClipboardPort
+{
+  bool acquired=!__atomic_test_and_set(&busy,__ATOMIC_ACQUIRE);
+public:
+  ~CClipboardPort()
+  {
+    if (acquired)
+      __atomic_clear(&busy,__ATOMIC_RELEASE);
+  }
+
+  bool Init() const
+  {
+    if (!acquired || InU8(status)==0xFF)
+      return false;
+    OutU8(com+3,0x03);
+    OutU8(com+1,0);
+    OutU8(com+3,0x83);
+    OutU8(com,1);
+    OutU8(com+1,0);
+    OutU8(com+3,0x03);
+    OutU8(com+2,0x07);
+    OutU8(com+4,0x03);
+    return (InU8(com+2)&0xC0)==0xC0;
+  }
+};
+
+uint64_t Ticks()
+{
+  return __atomic_load_n(&cnts.jiffies,__ATOMIC_RELAXED);
+}
+
+bool Send(uint8_t ch)
+{
+  const auto end=Ticks()+200;
+  do {
+    if (InU8(status)&tx_ready) {
+      OutU8(com,ch);
+      return true;
+    }
+    SleepCpp(1);
+  } while (Ticks()<end);
+  return false;
+}
+
+bool Receive(uint8_t *dst,size_t size,uint64_t end)
+{
+  while (size) {
+    auto flags=InU8(status);
+    if (flags&rx_error)
+      return false;
+    if (flags&rx_ready) {
+      *dst++=InU8(com);
+      size--;
+    } else {
+      if (Ticks()>=end)
+        return false;
+      SleepCpp(1);
+    }
+  }
+  return true;
+}
+
+bool LoadText(uint8_t *text,size_t size)
+{
+  const auto end=Ticks()+30000;
+  while (size) {
+    const auto count=size<block_size ? size : block_size;
+    const auto block_end=Ticks()+1000;
+    if (!Send(acknowledge) ||
+        !Receive(text,count,block_end<end ? block_end : end))
+      return false;
+    for (size_t i=0;i<count;i++)
+      if (!TextByte(text[i]))
+        return false;
+    text+=count;
+    size-=count;
+  }
+  return true;
+}
+
+bool InsertText(CDoc &doc,const char *text,size_t size)
+{
+  auto *source=DocNewCpp(nullptr,nullptr);
+  if (!source)
+    return false;
+  bool inserted=false;
+  {
+    CDocLock lock(doc);
+    if (!(doc.flags&DOCF_FORM) && !DocDataEntry(*doc.cur_entry)) {
+      source->settings_head.dft_text_attr=doc.settings_head.dft_text_attr;
+      if (DocPutPlainText(*source,text,size)) {
+        doc.flags|=DOCF_UNDO_DIRTY;
+        DocCaptureUndo(doc);
+        inserted=DocInsDoc(doc,*source);
+      }
+    }
+  }
+  DocDelCpp(source);
+  return inserted;
+}
+}
+
+void HostPasteText(CDoc &doc)
+{
+  CClipboardPort port;
+  if (!port.Init())
+    return;
+  for (auto ch:HostPaste::request)
+    if (!Send(ch))
+      return;
+  uint8_t header[2];
+  if (!Receive(header,sizeof(header),Ticks()+1000))
+    return;
+  const size_t size=header[0]|size_t(header[1])<<8;
+  if (!size)
+    return;
+  auto *text=size<=HostPaste::max_size
+      ? static_cast<uint8_t *>(MAlloc(size,CurrentTask()->data_heap)) : nullptr;
+  const bool inserted=text && LoadText(text,size) &&
+      InsertText(doc,reinterpret_cast<char *>(text),size);
+  Free(text);
+  Send(inserted ? HostPaste::acknowledge : HostPaste::reject);
+}
