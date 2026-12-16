@@ -76,6 +76,23 @@ bool XScratchInit(uint64_t (&pages)[N],unsigned count,uint64_t first)
 
 unsigned XCameraStart();
 uint32_t XCameraStatus();
+enum class XVideoEvent { Port,Overrun,Transfer,Invalid };
+
+constexpr XVideoEvent XVideoCompletion(uint32_t control,uint32_t status,
+                                      uint64_t pointer,uint32_t expected)
+{
+  unsigned type=(control>>10)&63;
+  if (type==34)
+    return XVideoEvent::Port;
+  if (type!=32 || (control>>24)!=1 || ((control>>16)&31)!=3)
+    return XVideoEvent::Invalid;
+  // xHCI 4.17.4. Ring overrun is an endpoint notification. It doesn't
+  // complete a buffer or identify the next transfer ring entry.
+  if (status>>24==15)
+    return XVideoEvent::Overrun;
+  return pointer==expected?XVideoEvent::Transfer:XVideoEvent::Invalid;
+}
+
 bool XCameraReady();
 bool XCameraStop();
 void XCameraPoll(void (*packet)(const uint8_t *,unsigned));

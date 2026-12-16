@@ -29,6 +29,26 @@ static void TestPS2()
   assert(reads==16);
 }
 
+static void TestCameraPause()
+{
+  constexpr uint32_t stream=(1<<24)|(3<<16)|(32<<10)|1;
+  constexpr uint32_t next=0x8120;
+  static_assert(XVideoCompletion(34<<10,0,0,next)==XVideoEvent::Port);
+  static_assert(XVideoCompletion(stream,15<<24,0,next)==XVideoEvent::Overrun);
+  static_assert(XVideoCompletion(stream,1<<24,next,next)==XVideoEvent::Transfer);
+  static_assert(XVideoCompletion(stream,13<<24,next,next)==XVideoEvent::Transfer);
+  static_assert(XVideoCompletion(stream,1<<24,next+16,next)==XVideoEvent::Invalid);
+  static_assert(XVideoCompletion(stream,1<<24,0x100008120,next)==XVideoEvent::Invalid);
+  static_assert(XVideoCompletion(stream^(1<<16),15<<24,0,next)==XVideoEvent::Invalid);
+  CUSBVideoFrame frame{};
+  uint8_t image[4]{},first[]{2,0,1,2},last[]{2,2,3,4},fresh[]{2,3,5,6,7,8};
+  assert(!frame.Packet(first,sizeof(first),image,4));
+  frame.bad=true;
+  assert(!frame.Packet(last,sizeof(last),image,4));
+  assert(frame.Packet(fresh,sizeof(fresh),image,4));
+  assert(image[0]==5 && image[3]==8);
+}
+
 static void TestScratch()
 {
   static_assert(XScratchCount(0x84000054)==16);
@@ -138,6 +158,7 @@ int main()
 {
   TestPS2();
   TestScratch();
+  TestCameraPause();
   TestISight();
   assert(USBLEDReport(1<<12)==2 && USBLEDReport(1<<13)==1 &&
          USBLEDReport(1<<14)==4 && USBLEDReport(0xFFFFFFFF)==7);

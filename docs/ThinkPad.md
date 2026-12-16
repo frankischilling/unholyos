@@ -69,6 +69,14 @@ frames intact. Run `#include "WebCam.HC"`
 in the Home directory to open the preview and press a key in its window
 to close it.
 
+On BIOS builds, the window manager also polls the camera inside
+`WinMgrSleep` during border drags, resizing and menu navigation.
+The transfer ring holds 1023 high-speed intervals, about 128 ms.
+If the ring runs dry, the driver drops the incomplete frame and
+resumes at the next queued buffer. A delayed refresh checks for
+completed frames before checking the frame timeout. If the preview
+stops on its own, record the reason and status above the frame count.
+
 For setup errors, steps 30 through 33 cover PCI identification,
 register bounds and scratchpad allocation. Steps 34 through 36 check
 the capability list, BIOS ownership and USB 2 port mapping. Steps

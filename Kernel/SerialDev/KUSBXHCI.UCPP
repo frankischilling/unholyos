@@ -11,8 +11,10 @@ struct CTrb
 };
 static_assert(sizeof(CTrb)==16 && offsetof(CTrb,control)==12);
 
-constexpr unsigned slots=512,events=1024,scratch_count=16;
-struct alignas(16384) CXCamera
+// Cover nearly 128 ms of high-speed microframes. Keep each ring in one
+// 64 KiB segment even when the allocation starts halfway through one.
+constexpr unsigned slots=1024,events=2048,scratch_count=16;
+struct alignas(32768) CXCamera
 {
   CTrb event[events],stream[slots];
   CTrb command[16],control[64];
@@ -22,7 +24,7 @@ struct alignas(16384) CXCamera
   alignas(4096) uint8_t scratch[scratch_count][4096];
   alignas(4096) uint8_t setup[4096],video[slots][4096];
 };
-static_assert(offsetof(CXCamera,stream)%8192==0 && offsetof(CXCamera,video)%4096==0);
+static_assert(offsetof(CXCamera,stream)==32768 && offsetof(CXCamera,video)%4096==0);
 static_assert(offsetof(CXCamera,dcbaa)%64==0 && offsetof(CXCamera,segment)%64==0 &&
               offsetof(CXCamera,pages)%64==0 && offsetof(CXCamera,scratch)%4096==0);
 CXCamera *dma;
@@ -253,10 +255,11 @@ unsigned XCameraStart()
   detail=0;
   if (allocation)
     return 1;
-  allocation=CAlloc(sizeof(CXCamera)+16383,adam_task->code_heap);
+  constexpr uintptr_t mask=alignof(CXCamera)-1;
+  allocation=CAlloc(sizeof(CXCamera)+mask,adam_task->code_heap);
   if (!allocation)
     return 2;
-  dma=reinterpret_cast<CXCamera *>((uintptr_t(allocation)+16383)&~uintptr_t(16383));
+  dma=reinterpret_cast<CXCamera *>((uintptr_t(allocation)+mask)&~mask);
   if (auto step=Controller())
     return step;
   uint8_t desc[2048]{};
@@ -291,6 +294,7 @@ unsigned XCameraStart()
     return 9;
   for (unsigned i=0;i<slots-1;i++)
     Queue(i);
+  detail=0;
   running=true;
   door[1]=3;
   return 0;
@@ -298,21 +302,35 @@ unsigned XCameraStart()
 
 bool XCameraReady()
 {
-  return running && (*port&3)==3 && !(op[1]&0x1005);
+  if (!running)
+    return false;
+  uint32_t link=*port,status=op[1];
+  if ((link&3)==3 && !(status&0x1005))
+    return true;
+  detail=(link&3)==3?status:link;
+  return false;
 }
 
 void XCameraPoll(void (*packet)(const uint8_t *,unsigned))
 {
   CTrb e;
   unsigned count=0;
-  while (count<slots-1 && Next(e)) {
-    unsigned type=(e.control>>10)&63;
-    if (type==34)
-      continue;
-    if (type!=32 || (e.control>>24)!=1 || ((e.control>>16)&31)!=3 ||
-        e.high || e.low!=Addr(&dma->stream[consumer])) {
-      running=false;
-      return;
+  bool resume=false;
+  while (count++<events && Next(e)) {
+    switch (XVideoCompletion(e.control,e.status,e.low|(uint64_t(e.high)<<32),
+                             Addr(&dma->stream[consumer]))) {
+      case XVideoEvent::Port:
+        continue;
+      case XVideoEvent::Overrun:
+        packet(nullptr,0);
+        resume=true;
+        continue;
+      case XVideoEvent::Invalid:
+        detail=e.status;
+        running=false;
+        return;
+      case XVideoEvent::Transfer:
+        break;
     }
     unsigned code=e.status>>24,left=e.status&0xFFFFFF;
     if ((code==1 || code==13) && left<=bytes)
@@ -321,9 +339,9 @@ void XCameraPoll(void (*packet)(const uint8_t *,unsigned))
       packet(nullptr,0);
     Queue(consumer);
     consumer=(consumer+1)%(slots-1);
-    count++;
+    resume=true;
   }
-  if (count)
+  if (resume)
     door[1]=3;
 }
 

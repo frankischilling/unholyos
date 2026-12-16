@@ -742,6 +742,7 @@ CTask *cam_owner;
 CUSBVideoFrame cam_frame;
 unsigned cam_bytes,cam_cursor,cam_frames,cam_errors;
 uint64_t cam_lease,cam_deadline;
+const char *cam_stop;
 
 void CameraOff()
 {
@@ -1006,16 +1007,32 @@ void ISightService()
   if (__atomic_load_n(&camera_state,__ATOMIC_ACQUIRE)!=2)
     return;
   auto lease=__atomic_load_n(&cam_lease,__ATOMIC_ACQUIRE);
-  if (!(SYS_RUN_LEVEL&RLF_VGA) || GetTSC()>=lease || GetTSC()>=cam_deadline ||
-      !(BootAHCI()?XCameraReady():HighReady(&high_bus[1],cam_port))) {
-    if (__atomic_test_and_set(&cam_copy,__ATOMIC_ACQUIRE))
-      return;
-    CameraOff();
-    __atomic_store_n(&cam_owner,nullptr,__ATOMIC_RELEASE);
-    __atomic_clear(&cam_copy,__ATOMIC_RELEASE);
-    __atomic_store_n(&camera_state,0,__ATOMIC_RELEASE);
-  } else
-    CameraPoll();
+  const char *reason=nullptr;
+  if (!(SYS_RUN_LEVEL&RLF_VGA))
+    reason="display off";
+  else if (lease && GetTSC()>=lease)
+    reason="owner timeout";
+  else if (lease) {
+    if (!(BootAHCI()?XCameraReady():HighReady(&high_bus[1],cam_port)))
+      reason="USB stopped";
+    else {
+      // A queued frame can renew the deadline after a slow refresh.
+      CameraPoll();
+      if (BootAHCI() && !XCameraReady())
+        reason="USB event";
+      else if (GetTSC()>=cam_deadline)
+        reason="frame timeout";
+      else
+        return;
+    }
+  }
+  if (__atomic_test_and_set(&cam_copy,__ATOMIC_ACQUIRE))
+    return;
+  cam_stop=reason;
+  CameraOff();
+  __atomic_store_n(&cam_owner,nullptr,__ATOMIC_RELEASE);
+  __atomic_clear(&cam_copy,__ATOMIC_RELEASE);
+  __atomic_store_n(&camera_state,0,__ATOMIC_RELEASE);
 }
 
 const uint8_t *ISightDisplay(const CTask *task)
@@ -1127,6 +1144,10 @@ extern "C" int64_t ISightPreviewCpp()
       closing=ScanKeyCpp(nullptr,nullptr,false);
     __atomic_store_n(&cam_lease,closing?0:GetTSC()+Ticks(2000),__ATOMIC_RELEASE);
     SleepCpp(10);
+  }
+  if (BootAHCI() && cam_stop) {
+    uint64_t why[]{uintptr_t(cam_stop),XCameraStatus()};
+    PrintCpp("Webcam %s, status %08X.\n",2,why);
   }
   uint64_t args[]{cam_frames,cam_errors};
   PrintCpp(BootAHCI()?"Webcam closed. %d frames, %d USB errors.\n":
