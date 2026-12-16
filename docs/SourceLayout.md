@@ -7865,6 +7865,19 @@ destinations against their source lines and looks up literal `A="MN:…"`
 identifiers in the text sections of HolyC and DolDoc files. This scan
 does not evaluate generated links or run the editor.
 
+`Compiler/PrsStmt.HC` calls `HashSrcFileSet` in `PrsFunJoin` while
+the current token is `(`. If the next character is a newline,
+`Compiler/Lex.HC` has already counted it. For example, `MN:Bsf`
+selects line 10 of `Kernel/KernelB.HH`, where its argument starts.
+`MN:StrLen` selects line 61, where the whole declaration fits on one line.
+
+On a read-only ATAPI boot, the first fallback lookup saves a copy of
+the DVD's expanded index in Adam's heap. It stays tied to the running
+build for that session, even if the disc is ejected. The index takes about 215 KiB.
+The editor still resolves each destination on the mounted filesystem.
+Writable installations read the index on demand so changes take effect
+without a restart.
+
 `MapFileLoad` in `Adam/AHash.UCPP` loads binary maps under the owning
 task's symbol table and relocates nonzero entries against the loaded
 module's payload. It preserves an existing line table when another map

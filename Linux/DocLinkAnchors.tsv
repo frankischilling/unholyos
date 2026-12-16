@@ -3,7 +3,6 @@ sprite_elem_base_sizes	Adam/Gr/SpriteNew.UCPP	int64_t sprite_elem_base_sizes[
 MakeAll	Doc/Source/Adam/Opt/Boot/BootHDIns.HC	U0 MakeAll()
 Sqrt	Doc/Source/Kernel/KernelB.HH	IC_SQRT F64 Sqrt(
 sys_var_init_flag	Doc/Source/Kernel/KernelB.HH	U8 sys_var_init_flag;
-QueIns	Doc/Source/Kernel/KernelB.HH	IC_QUE_INS U0 QueIns(
 QueRem	Doc/Source/Kernel/KernelB.HH	IC_QUE_REM U0 QueRem(
 Carry	Doc/Source/Kernel/KernelB.HH	IC_CARRY I64 Carry(
 char_bmp_alpha	Doc/Source/Kernel/KernelC.HH	public extern U32 char_bmp_alpha[16],
@@ -25,7 +24,6 @@ CallStkGrow	Doc/Source/Kernel/KernelC.HH	I64 CallStkGrow(
 sys_staff_mode_flag	Doc/Source/Kernel/KernelB.HH	U8 sys_staff_mode_flag;
 sys_heap_init_flag	Doc/Source/Kernel/KernelB.HH	U8 sys_heap_init_flag;
 ST_COLORS	Kernel/KDefine.UCPP	DefineLstLoadCpp("ST_COLORS",
-Bt	Doc/Source/Kernel/KernelB.HH	IC_BT Bool Bt(
 Fs	Doc/Source/Kernel/KernelB.HH	IC_FS CTask *Fs(
 Yield	Kernel/Sched.asm	_YIELD:
 ST_FILE_UTIL_FLAGS	Kernel/KDefine.UCPP	DefineLstLoadCpp("ST_FILE_UTIL_FLAGS",
@@ -36,9 +34,6 @@ ToI64	Doc/Source/Kernel/KernelB.HH	IC_TO_I64 I64 ToI64(
 ToF64	Doc/Source/Kernel/KernelB.HH	IC_TO_F64 F64 ToF64(
 U16	Doc/Source/Kernel/KernelA.HH	U16i union U16
 text	Kernel/KGlbls.UCPP	CTextGlbls text;
-LBts	Doc/Source/Kernel/KernelB.HH	IC_LBTS Bool LBts(
-LBtr	Doc/Source/Kernel/KernelB.HH	IC_LBTR Bool LBtr(
-LBtc	Doc/Source/Kernel/KernelB.HH	IC_LBTC Bool LBtc(
 CDate	Doc/Source/Kernel/KernelA.HH	public I64 class CDate
 char_bmp_filename	Doc/Source/Kernel/KernelC.HH	char_bmp_filename[16],
 cmp_type_flags_src_code	Doc/Source/Compiler/Lex.HC	I64 cmp_type_flags_src_code[

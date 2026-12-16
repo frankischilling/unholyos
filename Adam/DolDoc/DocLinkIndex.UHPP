@@ -4,7 +4,7 @@
 
 // Symbols.TXT is sorted by case-sensitive name. Keep both bounds at
 // row boundaries so even a one-row range shrinks on a miss.
-static char *DocSymbolFind(char *index,size_t bytes,const char *name)
+static const char *DocSymbolFind(const char *index,size_t bytes,const char *name)
 {
   auto *end=index+bytes;
   while (index<end) {

@@ -30,8 +30,10 @@ static void VerifyDocLinks(const CFiles &dvd)
       while (std::getline(input,row))
         lines.push_back(row);
     }
-    Require(number.ec==std::errc{} && number.ptr==end && line && line<=lines.size() &&
-            lines[line-1].find(needle)!=std::string::npos,
+    Require(number.ec==std::errc{} && number.ptr==end && line && line<=lines.size(),
+            "Invalid source position "+target);
+    const bool continued=line>1 && lines[line-2].ends_with(needle+"(");
+    Require(continued || lines[line-1].find(needle)!=std::string::npos,
             "Missing "+needle+" at "+target);
   };
 
@@ -57,7 +59,11 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "DocForm\tDoc/Source/Adam/DolDoc/DocForm.HC,209",
                            "GrBlot\tAdam/Gr/GrBitMap.HC,71",
                            "KMain\tDoc/Source/Kernel/KMain.HC,135",
-                           "Bsf\tDoc/Source/Kernel/KernelB.HH,9",
+                           "Bsf\tDoc/Source/Kernel/KernelB.HH,10",
+                           "Bsr\tDoc/Source/Kernel/KernelB.HH,12",
+                           "Bt\tDoc/Source/Kernel/KernelB.HH,14",
+                           "QueIns\tDoc/Source/Kernel/KernelB.HH,68",
+                           "StrLen\tDoc/Source/Kernel/KernelB.HH,61",
                            "MAlloc\tDoc/Source/Kernel/KernelC.HH,573"}) {
     const std::string row=target;
     const auto tab=row.find('\t');

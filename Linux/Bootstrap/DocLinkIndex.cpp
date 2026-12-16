@@ -128,6 +128,7 @@ try {
       const auto nul=row.find('\0');
       if (nul!=row.npos)
         row.resize(nul);
+      const bool newline=row.ends_with('(') && nul==row.npos && !in.eof();
       StripComments(row,block);
       constexpr std::string_view directive="#help_index \"";
       if (row.starts_with(directive)) {
@@ -154,9 +155,13 @@ try {
                              file=="Doc/Source/Kernel/KEnd.HC";
         const unsigned rank=alternate ? 0 :
                             prototype ? (path.ends_with(".HH") ? 2 : 1) : 3;
-        auto [symbol,added]=symbols.try_emplace(match[function ? 2 : 1].str(),CSourceLink{file,line,rank});
+        // PrsFunJoin records the lexer position just after '('. LexGetChar
+        // has already counted a newline there, even before the first argument.
+        const unsigned location=line+(function && newline && size_t(match.length())==row.size());
+        auto [symbol,added]=symbols.try_emplace(match[function ? 2 : 1].str(),
+                                               CSourceLink{file,location,rank});
         if (!added && symbol->second.rank<rank)
-          symbol->second={file,line,rank};
+          symbol->second={file,location,rank};
         else if (!added && symbol->second.rank==rank)
           symbol->second.ambiguous=true;
       }
