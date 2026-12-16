@@ -822,7 +822,7 @@ uint8_t FltBranchCompare(CCodeOut &out,CICode op,CRawType left,CRawType right);
 void FltBranchCompareX87(CCodeOut &out,CRawType left,bool keep_right);
 void FltEqualityFlags(CCodeOut &out,CRawType left,CRawType right);
 void FltBinary(CCodeOut &out,const CIntermediateCode &node,
-               CRawType left,CRawType right,unsigned stack_slots);
+               CRawType left,CRawType right);
 bool ICFCmpAndBranch(CCodeOut &out, const CIntermediateCode *code,
                      CIntermediateCode &branch, const CIntermediateCode &cmp);
 inline bool FrameAddress(const COptAddress &addr)
@@ -864,7 +864,7 @@ bool ICRaxCompound(CCodeOut &out,CICode code,CRawType type,
                     const void *rip_symbol,int32_t disp,bool used,uint8_t local_reg=0);
 void ICCompoundAssign(CCodeOut &out,CIntermediateCode node,
                       const CIntermediateCode &rhs,CRawType left,CRawType right,
-                      bool by_val,unsigned stack_slots,
+                      bool by_val,
                       uint8_t local_reg=0,const COptAddress *frame=nullptr);
 bool ICLockedUpdate(CCodeOut &out, CICode op, CRawType type, bool postfix);
 bool ICUnary(CCodeOut &out,CICode op,CRawType type);

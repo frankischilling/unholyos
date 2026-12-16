@@ -600,7 +600,7 @@ constexpr CTextProbe backend_probes[]{
      "FP promote contexts 7F\nFP promote producers FF\nFP promote consumers FF\n"
      "FP promote addresses 7F DONE\n",{},true},
     {"intrinsic","/IntrinsicProbe.HC","","Intrinsic ","Intrinsic ",
-     "Intrinsic 7FF 4433221122 DONE\n",{},true},
+     "Intrinsic FFF 4433221122 DONE\n",{},true},
     {"backend-native","/BackendNativeProbe.HC","","Backend native ","Backend native ",
      "Backend native 7FF\n",{},true},
     div_fault_probe};
@@ -608,7 +608,7 @@ constexpr CTextProbe backend_aot_probes[]{
     {"backend-aot","/BackendAOTProbe.HC","","Backend AOT compile ","Backend AOT load ",
      "Backend AOT compile 0\nBackend updates FFF\nBackend probe 7FFFFFF\nBackend AOT load 1\n",{},true},
     {"intrinsic-aot","/IntrinsicAOTProbe.HC","","Intrinsic AOT compile ","Intrinsic AOT load ",
-     "Intrinsic AOT compile 0\nIntrinsic 7FF 4433221122 DONE\nIntrinsic AOT load 1\n",{},true},
+     "Intrinsic AOT compile 0\nIntrinsic FFF 4433221122 DONE\nIntrinsic AOT load 1\n",{},true},
     {"float-convert-aot","/FloatConvertAOTProbe.HC","","FP AOT compile ","FP AOT load ",
      "FP AOT compile 0\nFP exact 1 1 1 1 1\nFP bias 0 0 1 1 0\nFP implicit 0 0\n"
      "FP sub 1 1 DONE\nFP AOT load 1\n",{},true},

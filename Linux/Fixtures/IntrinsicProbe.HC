@@ -140,6 +140,45 @@ I64 IntrinsicMark(I64 x)
   return x;
 }
 
+I64 IntrinsicZero()
+{
+  return GetRBP;
+}
+
+I64 IntrinsicOne(I64 noreg a)
+{
+  if (a!=1) return 0;
+  return GetRBP;
+}
+
+I64 IntrinsicTwo(I64 noreg a,I64 noreg b)
+{
+  if (a!=1 || b!=2) return 0;
+  return GetRBP;
+}
+
+I64 IntrinsicMany(I64 base,...)
+{
+  if (base!=10 || argc!=2 || argv[0]!=20 || argv[1]!=30) return 0;
+  return GetRBP;
+}
+
+Bool IntrinsicStack()
+{
+  I64 noreg (*f)(I64 n);
+  I64 noreg top,zero,one,two,indir,many,after;
+  f=&IntrinsicOne;
+  top=GetRSP;
+  zero=IntrinsicZero;
+  one=IntrinsicOne(1);
+  two=IntrinsicTwo(1,2);
+  indir=f(1);
+  many=IntrinsicMany(10,20,30);
+  after=GetRSP;
+  return top-zero==16 && top-one==24 && top-two==32 &&
+         top-indir==32 && top-many==48 && top==after;
+}
+
 U0 IntrinsicProbe()
 {
   CQue head,a,b;
@@ -159,6 +198,7 @@ U0 IntrinsicProbe()
   if (IntrinsicTreeCaller(13,7)==18 && IntrinsicTreeCaller(5,0)==6)
     bits|=0x200;
   if (IntrinsicDeclarations(13)) bits|=0x400;
+  if (IntrinsicStack) bits|=0x800;
   "Intrinsic %X %X DONE\n",bits,data;
 }
 

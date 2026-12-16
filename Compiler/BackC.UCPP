@@ -828,14 +828,11 @@ bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     stack_slots+=spilled;
     auto *fun = reinterpret_cast<CHashFun *>(node.data);
     uint32_t slots = node.right, arg = node.left;
-    bool indirect_call = op == IC_CALL_INDIRECT;
-    // SysTryHC aligns its own C++ call and saves the unpadded guest stack.
-    bool pad =
-        op != IC_CALL_TRY && !((stack_slots + slots + indirect_call) & 1);
-    if (pad)
-      out.StackAdjust(-8);
+    const bool indirect_call = op == IC_CALL_INDIRECT;
+    // PrsFunCall puts the first argument next to the return address.
+    // HC_FRAME_INVOKE handles alignment inside the native adapter.
     if (indirect_call) {
-      if (!Emit(out, code, node.call_target, depth + 1, stack_slots + pad))
+      if (!Emit(out, code, node.call_target, depth + 1, stack_slots))
         return false;
       out.Bytes(0x50); // Keep the target below the arguments.
     }
@@ -843,7 +840,7 @@ bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     for (uint32_t pushed = 0; pushed < slots; ++pushed) {
       const auto &push = code[arg];
       if (!EmitArg(out,code,push.left,depth+1,
-                   stack_slots+pad+indirect_call+pushed,push.type))
+                   stack_slots+indirect_call+pushed,push.type))
         return false;
       arg = push.right;
     }
@@ -853,7 +850,7 @@ bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
       out.Immediate(disp,disp<=INT8_MAX?1:4);
     } else
       FunCall(out,*fun);
-    uint32_t drop = pad + indirect_call + (FunPopsArgs(*fun) ? 0 : slots);
+    const uint32_t drop=indirect_call+(FunPopsArgs(*fun)?0:slots);
     if (drop)
       out.StackAdjust(8 * drop);
     out.RestoreR9(spilled);
@@ -894,8 +891,7 @@ bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
       if (!EmitValue(out,code,node.right,depth+1,stack_slots,right,use))
         return false;
       if (op!=IC_ASSIGN)
-        ICCompoundAssign(out,node,rhs,target.type,right,true,
-                         stack_slots,target.local_reg);
+        ICCompoundAssign(out,node,rhs,target.type,right,true,target.local_reg);
       EmitAssignResult(out,node,target,false);
       return true;
     }
@@ -979,7 +975,7 @@ bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
       ICCompoundAssign(out, node, rhs, target.type,right,
                        mode==IC_IMM_I64 || mode==IC_DATA_ADDR ||
                            mode==IC_GLBL_ADDR || mode==IC_RBP,
-                       stack_slots+!frame,0,frame?&target.address:nullptr);
+                       0,frame?&target.address:nullptr);
     }
     if (!frame)
       out.Bytes(0x5A); // POP RDX
@@ -1261,7 +1257,7 @@ bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
   }
   ICBinaryOperands(out,use_r9);
   if (!logical && (left == RT_F64 || right == RT_F64 || op == IC_POWER))
-    FltBinary(out, node, left, right, stack_slots);
+    FltBinary(out,node,left,right);
   else if (op==IC_DIV || op==IC_MOD || op==IC_SHR)
     IntBinary(out, op, IsUnsigned(node.type));
   else

@@ -515,7 +515,7 @@ bool ICLockedUpdate(CCodeOut &out, CICode op, CRawType type, bool postfix)
 
 void ICCompoundAssign(CCodeOut &out, CIntermediateCode node,
                       const CIntermediateCode &rhs, CRawType left,
-                      CRawType right, bool by_val, unsigned stack_slots,
+                      CRawType right, bool by_val,
                       uint8_t local_reg, const COptAddress *frame)
 {
   auto op=ICCompoundOp(node.code);
@@ -564,7 +564,7 @@ void ICCompoundAssign(CCodeOut &out, CIntermediateCode node,
   }
   if (!bit_op && (left == RT_F64 || right == RT_F64)) {
     node.code = op;
-    FltBinary(out, node, left, right, stack_slots);
+    FltBinary(out,node,left,right);
     out.Convert(RT_F64, left);
     out.Extend(left, 0xC0);
   } else {

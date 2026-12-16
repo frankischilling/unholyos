@@ -362,7 +362,7 @@ void FltBranchCompareX87(CCodeOut &out,CRawType left,bool keep_right)
 }
 
 void FltBinary(CCodeOut &out, const CIntermediateCode &node,
-               CRawType left,CRawType right,unsigned stack_slots)
+               CRawType left,CRawType right)
 {
   auto op = node.code;
   if (op==IC_AND || op==IC_OR || op==IC_XOR || op==IC_SHL || op==IC_SHR) {
@@ -393,16 +393,11 @@ void FltBinary(CCodeOut &out, const CIntermediateCode &node,
       out.Bytes(0x48,0x89,0xC1); // MOV RCX,RAX
     }
     out.Bytes(0x58,0x5A); // POP RAX / POP RDX
-    bool spilled=out.SpillR9();
-    bool pad = !((stack_slots+spilled) & 1);
-    if (pad)
-      out.Bytes(0x48, 0x83, 0xEC, 8); // SUB RSP,8
+    const bool spilled=out.SpillR9();
     if (aot)
       out.AOTPowCall();
     else
       out.Bytes(0xFF,0xD1); // CALL RCX
-    if (pad)
-      out.Bytes(0x48, 0x83, 0xC4, 8); // ADD RSP,8
     out.RestoreR9(spilled);
     return;
   }

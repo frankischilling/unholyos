@@ -5932,8 +5932,8 @@ When the left result lives in R9 and the right result arrives in RAX,
 the emitter uses R9 directly. For a discarded compound assignment to a
 64-bit register local, `ICAddSubEctEqu` can then update that register
 from RAX. Used results, locked updates and floating-point conversions
-keep their own paths. The call adapter accounts for the callee's
-clobber mask when aligning the stack.
+keep their own paths. The compiler checks the callee's clobber mask
+before saving R9.
 
 `OptPass4.HC::OptIC4` and `BackLib.HC::ICLea` distinguish a plain pointer
 store from a folded displacement. For a register plus a small constant
@@ -6475,8 +6475,11 @@ tracks whether R9 is live. Nested expressions use the stack while the
 slot is occupied. A direct HolyC call uses the callee's clobber mask.
 The compiler propagates that mask to the caller even when the caller
 has no temporary of its own. A call with an unknown target or a native
-adapter saves live R9 before evaluating arguments, includes the save in
-stack alignment, and restores R9 after cleanup.
+adapter saves live R9 before evaluating arguments and restores it after
+cleanup. As in `PrsExp.HC::PrsFunCall`, only the indirect target and
+arguments occupy the call's stack slots. `Kernel/KernelA.inc::HC_FRAME_INVOKE`
+aligns the stack at the C++ boundary. The HolyC caller no longer inserts
+an extra word for alignment.
 
 As in `OptPass6.HC::OptPass6Lag`, the mask omits writes hidden in raw
 assembly. An inline `MOV R9` in a known callee can therefore replace a
