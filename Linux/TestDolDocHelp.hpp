@@ -60,6 +60,21 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.enter_setup(R"(Ed("MN:ToUpper");)");
   test.wait_text("IC_TOUPPER I64 ToUpper");
   test.key("shift-esc");
+  test.enter_setup(R"(Ed("MN:Bsf");)");
+  test.wait_text("IC_BSF I64 Bsf(");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("FF:::/Adam/TaskSettings.HC,SettingsPush");)");
+  test.wait_text("CTaskSettings *SettingsPush(");
+  test.key("shift-esc");
+  test.cmd("U0 LinkTargetProbe() {}");
+  test.cmd(R"(CHashFun *link_sym=HashFind("LinkTargetProbe",Fs->hash_table,HTT_FUN);)");
+  test.cmd(R"(U8 *saved_link=link_sym->src_link,*link_word=NULL; I64 link_num;)");
+  test.cmd(R"(link_sym->src_link="DN:word,3";)");
+  test.cmd(R"(EdLinkCvt("MN:LinkTargetProbe",&link_word,,&link_num);)");
+  test.cmd(R"(link_sym->src_link=saved_link;)");
+  test.cmd(R"("Nested definition %s %d\n",link_word,link_num;)");
+  test.wait_text("Nested definition word 3");
+  test.cmd("Free(link_word);");
   test.enter_setup(R"(Ed("FF:::/Doc/ChgLog.DD,Profanity");)");
   const auto change = test.visible(test.wait([](const auto &cells) {
     return CCharacterGraphicsTest::visible(cells).find("Added chk for Profanity")!=std::string::npos;

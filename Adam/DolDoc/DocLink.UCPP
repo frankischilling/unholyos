@@ -186,9 +186,10 @@ extern "C" int64_t EdLinkCvtCpp(const char *link_st, char **_filename,
             res=EdLinkCvtCpp(original,&filename,&needle_str,&num,edf_dof_flags);
             Free(original);
           }
+        // The recursive call already converted the target, including HI,
+        // DN and BF links. DocLink.HC returns through lc_done here.
         filename2 = nullptr;
-      }
-      switch (res) {
+      } else switch (res) {
       case LK_ADDR: {
         int64_t count = DFT_ADDR_LINK_BIN_SIZE;
         if (auto *ptr = StrLastOccCpp(filename2,

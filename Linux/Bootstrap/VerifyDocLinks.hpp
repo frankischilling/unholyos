@@ -1,0 +1,106 @@
+#pragma once
+
+#include "../../Adam/DolDoc/DocLinkIndex.UHPP"
+#include <charconv>
+#include <sstream>
+
+// Check the installed files, including compression and the line numbers
+// seen by the editor. Stop before the binary records at the end of a DolDoc.
+static void VerifyDocLinks(const CFiles &dvd)
+{
+  auto text=[&](std::string path) {
+    if (!dvd.contains(path))
+      path+=".Z";
+    auto data=Expand(path,FindFile(dvd,path));
+    return std::string(data.begin(),std::find(data.begin(),data.end(),0));
+  };
+  std::map<std::string,std::vector<std::string>> sources;
+  auto check=[&](const std::string &target,const std::string &needle) {
+    const auto comma=target.rfind(',');
+    Require(comma!=target.npos,"Missing line number in "+target);
+    const auto file=target.substr(0,comma);
+    const auto *end=target.data()+target.size();
+    size_t line=0;
+    auto number=std::from_chars(target.data()+comma+1,end,line);
+    auto [it,added]=sources.try_emplace(file);
+    auto &lines=it->second;
+    if (added) {
+      std::istringstream input(text(file));
+      std::string row;
+      while (std::getline(input,row))
+        lines.push_back(row);
+    }
+    Require(number.ec==std::errc{} && number.ptr==end && line && line<=lines.size() &&
+            lines[line-1].find(needle)!=std::string::npos,
+            "Missing "+needle+" at "+target);
+  };
+
+  auto index=text("Doc/Source/Symbols.TXT");
+  auto lookup=[&](const std::string &key) {
+    return DocSymbolFind(index.data(),index.size(),key.c_str());
+  };
+  std::string previous;
+  size_t symbols=0,topics=0;
+  for (size_t pos=0;pos<index.size();) {
+    const auto tab=index.find('\t',pos),nl=index.find('\n',pos);
+    Require(tab<nl && nl!=index.npos,"Malformed DolDoc symbol index");
+    const auto key=index.substr(pos,tab-pos);
+    Require(previous<key && lookup(key)==index.data()+tab+1,"Wrong DolDoc lookup for "+key);
+    check(index.substr(tab+1,nl-tab-1),key=="Yield" ? "_YIELD:" : key);
+    previous=key;
+    pos=nl+1;
+    symbols++;
+  }
+  for (const char *miss:{"","DocPrin","DocPrint_","SettingsPUSH","regs","~"})
+    Require(!lookup(miss),std::string("Spurious DolDoc match for ")+miss);
+  for (const char *target:{"SettingsPush\tDoc/Source/Adam/TaskSettings.HC,3",
+                           "DocForm\tDoc/Source/Adam/DolDoc/DocForm.HC,209",
+                           "GrBlot\tAdam/Gr/GrBitMap.HC,71",
+                           "KMain\tDoc/Source/Kernel/KMain.HC,135",
+                           "Bsf\tDoc/Source/Kernel/KernelB.HH,9",
+                           "MAlloc\tDoc/Source/Kernel/KernelC.HH,573"}) {
+    const std::string row=target;
+    const auto tab=row.find('\t');
+    auto *path=lookup(row.substr(0,tab));
+    Require(path && std::string_view(path).starts_with(row.substr(tab+1)+"\n"),
+            "Wrong symbol destination for "+row);
+  }
+  std::istringstream help(text("Doc/Source/Topics.DD"));
+  std::string row;
+  while (std::getline(help,row)) {
+    constexpr std::string_view prefix="$LK,\"",separator="\",A=\"FL:::/";
+    const auto at=row.find(separator);
+    Require(row.starts_with(prefix) && at!=row.npos && row.ends_with("\"$"),
+            "Invalid help topic link "+row);
+    const auto start=at+separator.size();
+    check(row.substr(start,row.size()-start-2),row.substr(prefix.size(),at-prefix.size()));
+    topics++;
+  }
+  Require(topics>0,"Empty DolDoc topic index");
+  size_t links=0;
+  std::set<std::string> names;
+  constexpr std::string_view marker="A=\"MN:";
+  for (const auto &[path,packed]:dvd) {
+    const auto file=SourceName(path);
+    if (!file.ends_with(".DD") && !file.ends_with(".HC") && !file.ends_with(".HH"))
+      continue;
+    const auto source=text(path);
+    for (size_t pos=0;(pos=source.find(marker,pos))!=source.npos;) {
+      pos+=marker.size();
+      const auto end=source.find('"',pos);
+      if (end==source.npos)
+        break;
+      const auto key=source.substr(pos,end-pos);
+      pos=end+1;
+      if (key.empty() || key.find_first_not_of(
+          "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")!=key.npos)
+        continue;
+      Require(lookup(key),"Unindexed MN:"+key+" in "+path);
+      names.insert(key);
+      links++;
+    }
+  }
+  std::cout<<"Verified "<<symbols<<" DolDoc symbols and "<<topics<<" topic links in "
+           <<sources.size()<<" source files\n";
+  std::cout<<"Resolved "<<links<<" literal MN links to "<<names.size()<<" distinct names\n";
+}

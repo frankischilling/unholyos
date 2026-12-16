@@ -72,32 +72,63 @@ static void LoadAnchors(const fs::path &list,const fs::path &root,
   }
 }
 
+// Keep strings intact for #help_index. A comment can contain an entire
+// example program, including directives and routines at the left margin.
+static void StripComments(std::string &row,bool &block)
+{
+  char quote=0;
+  for (size_t i=0;i<row.size();i++) {
+    const char ch=row[i],next=row[i+1];
+    if (block) {
+      row[i]=' ';
+      if (ch=='*' && next=='/') {
+        row[++i]=' ';
+        block=false;
+      }
+    } else if (quote) {
+      if (ch=='\\')
+        i++;
+      else if (ch==quote)
+        quote=0;
+    } else if (ch=='"' || ch=='\'')
+      quote=ch;
+    else if (ch=='/' && next=='/') {
+      row.resize(i);
+      break;
+    } else if (ch=='/' && next=='*') {
+      row[i]=' ';
+      row[++i]=' ';
+      block=true;
+    }
+  }
+}
+
 int main(int argc,char **argv)
 try {
-  if (argc!=5)
-    throw std::runtime_error("Usage: DocLinkIndex source-directory anchors symbol-index topic-index");
-  const fs::path root=argv[1];
-  const std::regex named(R"(^(?:#define|(?:public[ \t]+)?(?:class|union))[ \t]+([A-Za-z_]\w*))");
-  const std::regex routine(R"(^(?:(?:public|extern|inline|interrupt|_extern[ \t]+\w+)[ \t]+)*[A-Za-z_]\w*[ \t*]+([A-Za-z_]\w*)[ \t]*\()");
+  if (argc!=6)
+    throw std::runtime_error("Usage: DocLinkIndex source-directory anchors symbol-index topic-index inputs");
+  const std::string root=argv[1];
+  const std::regex named(R"(^(?:#define|(?:public\s+)?(?:[IU]\d+i?\s+)?(?:class|union))\s+([A-Za-z_]\w*))");
+  const std::regex routine(R"(^(?:public\s+)?(?:(extern|import|_(?:extern|intern)\s+\w+)\s+)?(?:(?:inline|interrupt)\s+)*[A-Za-z_]\w*[\t *]+([A-Za-z_]\w*)\s*\()");
   const std::regex label(R"(^([A-Za-z_]\w*)::)");
   std::map<std::string,CSourceLink> symbols;
   std::map<std::string,std::vector<CSourceLink>> topics;
-  std::set<fs::path> files;
-  for (const auto &file:fs::recursive_directory_iterator(root))
-    if (file.is_regular_file() && (file.path().extension()==".HC" ||
-                                  file.path().extension()==".HH"))
-      files.insert(file.path());
-
-  for (const auto &path:files) {
-    const auto file="Doc/Source/"+path.lexically_relative(root).generic_string();
+  std::ifstream inputs(argv[5]);
+  std::string path;
+  while (std::getline(inputs,path)) {
+    if (!path.ends_with(".HC") && !path.ends_with(".HH"))
+      continue;
+    const auto file=path.starts_with(root) ? "Doc/Source/"+path.substr(root.size()) : path;
     std::ifstream in(path,std::ios::binary);
     if (!in)
-      throw std::runtime_error("Could not open "+path.string());
+      throw std::runtime_error("Could not open "+path);
     std::string row;
+    bool block=false;
     for (unsigned line=1;std::getline(in,row);line++) {
       const auto nul=row.find('\0');
       if (nul!=row.npos)
         row.resize(nul);
+      StripComments(row,block);
       constexpr std::string_view directive="#help_index \"";
       if (row.starts_with(directive)) {
         const auto end=row.find('"',directive.size());
@@ -114,11 +145,16 @@ try {
         }
       }
       std::smatch match;
-      if (std::regex_search(row,match,named) || std::regex_search(row,match,label) ||
-          std::regex_search(row,match,routine)) {
-        const unsigned rank=path.extension()==".HH" || row.starts_with("extern") ||
-                            row.starts_with("_extern") ? 1 : 2;
-        auto [symbol,added]=symbols.try_emplace(match[1].str(),CSourceLink{file,line,rank});
+      const bool function=std::regex_search(row,match,routine);
+      if (function || std::regex_search(row,match,named) || std::regex_search(row,match,label)) {
+        // Kernel.PRJ includes KMain.HC and MakeAdam.HC includes ASnd.HC.
+        // Keep the alternate sources available without hiding those symbols.
+        const bool prototype=function && match[1].matched;
+        const bool alternate=file.starts_with("Doc/Source/Adam/Snd/") ||
+                             file=="Doc/Source/Kernel/KEnd.HC";
+        const unsigned rank=alternate ? 0 :
+                            prototype ? (path.ends_with(".HH") ? 2 : 1) : 3;
+        auto [symbol,added]=symbols.try_emplace(match[function ? 2 : 1].str(),CSourceLink{file,line,rank});
         if (!added && symbol->second.rank<rank)
           symbol->second={file,line,rank};
         else if (!added && symbol->second.rank==rank)
@@ -129,6 +165,8 @@ try {
     }
   }
 
+  if (!inputs.eof())
+    throw std::runtime_error("Could not read the source list");
   LoadAnchors(argv[2],root,symbols);
   std::ofstream sym_out(argv[3]),topic_out(argv[4]);
   for (const auto &[name,link]:symbols)

@@ -7848,6 +7848,23 @@ the documentation tree keeps original startup files available for reading.
 types, globals, intrinsics, and defines that lack live source metadata.
 The index builder checks each anchor against its source file.
 
+The index covers the pinned Adam, Compiler and Kernel HolyC sources. It
+uses the Adam files already on the DVD and keeps the remaining originals
+under `/Doc/Source`. The image builders read the same list of compressed
+files for RedSea and FAT32. The index prefers a function body over its
+prototype. Where two versions exist, it follows `Adam/MakeAdam.HC` for
+`ASnd.HC` and `Kernel/Kernel.PRJ` for `KMain.HC`. It omits ambiguous names
+of equal priority unless a documented anchor resolves them.
+
+As in `Adam/DolDoc/DocLink.HC`, `EdLinkCvt` returns the converted target
+of an `MN:` link without parsing its type a second time. A live source
+location takes precedence, including a native assembly wrapper. When
+it is missing, `DocLinkSymbolModule` searches the sorted index by name.
+`make test-supplemental-media` checks the installed symbol and topic
+destinations against their source lines and looks up literal `A="MN:…"`
+identifiers in the text sections of HolyC and DolDoc files. This scan
+does not evaluate generated links or run the editor.
+
 `MapFileLoad` in `Adam/AHash.UCPP` loads binary maps under the owning
 task's symbol table and relocates nonzero entries against the loaded
 module's payload. It preserves an existing line table when another map

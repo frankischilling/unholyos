@@ -1,0 +1,32 @@
+#pragma once
+
+#include <stddef.h>
+
+// Symbols.TXT is sorted by case-sensitive name. Keep both bounds at
+// row boundaries so even a one-row range shrinks on a miss.
+static char *DocSymbolFind(char *index,size_t bytes,const char *name)
+{
+  auto *end=index+bytes;
+  while (index<end) {
+    auto *row=index+(end-index)/2;
+    while (row>index && row[-1]!='\n')
+      row--;
+    const auto *key=name;
+    auto *p=row;
+    while (p<end && *p!='\t' && *p!='\n' && *key && *p==*key) {
+      p++;
+      key++;
+    }
+    if (p<end && *p=='\t' && !*key)
+      return p+1;
+    if (p<end && *p!='\t' && *p!='\n' &&
+        static_cast<unsigned char>(*p)>static_cast<unsigned char>(*key))
+      end=row;
+    else {
+      while (p<end && *p!='\n')
+        p++;
+      index=p<end ? p+1 : end;
+    }
+  }
+  return nullptr;
+}
