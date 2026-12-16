@@ -55,12 +55,33 @@ multi-finger gestures.
 
 The integrated 04f2:b39a camera uses USB 2 port 12 on the Intel 8c31
 controller. `WebCamStart` takes ownership of xHCI on demand and resets
-the controller. Other xHCI devices can lose their connections. The
+the controller. Other xHCI devices can lose their connections.
+The W541 reports HCSPARAMS2 value 0x84000054. The driver supplies
+sixteen 4 KiB scratchpad pages through the first entry of the device
+context base address array before starting the controller. The
 driver selects YUY2 format 1, frame 3 and the smallest alternate setting
 that can carry the negotiated payload. `WebCamRead` returns 320 by 240
 BGR frames. Preview uses the VGA palette. Run `#include "WebCam.HC"`
 in the Home directory to open the preview and press a key in its window
 to close it.
+
+For setup errors, steps 30 through 33 cover PCI identification,
+register bounds and scratchpad allocation. Steps 34 through 36 check
+the capability list, BIOS ownership and USB 2 port mapping. Steps
+37 through 40 stop, reset and start the controller. Steps 41 and 42
+check the connection and port reset. Steps 43 and 44 enable the slot
+and address the camera. Steps 4 through 9 read descriptors, negotiate
+the video format and configure the stream.
+
+## Processor activity
+
+`CPURep(TRUE);` runs a worker on each online processor for two seconds.
+Check each row for context switches and elapsed cycles. The desktop
+samples idle ticks every quarter second. As in Terry A. Davis's
+`Adam/WinMgr.HC` and `Adam/WallPaper.HC`, the displayed load runs
+from 1% to 99%. An idle processor can show 1% for many samples.
+
+## Audio
 
 The extension to `Kernel/KMisc.HC` mirrors the speaker timer period to
 the ALC3232 audio codec. The W541 route uses mixer 0x0C, speaker pin

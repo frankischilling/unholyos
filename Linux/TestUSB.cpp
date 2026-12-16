@@ -29,6 +29,22 @@ static void TestPS2()
   assert(reads==16);
 }
 
+static void TestScratch()
+{
+  static_assert(XScratchCount(0x84000054)==16);
+  static_assert(XScratchCount(0x04000054)==0);
+  static_assert(XScratchCount(0x08200000)==33);
+  static_assert(XScratchCount(0xFFE00000)==1023);
+  uint64_t pages[16]{};
+  assert(!XScratchInit(pages,17,4096));
+  assert(!XScratchInit(pages,16,4097));
+  assert(!XScratchInit(pages,16,0xFFFF1000));
+  assert(XScratchInit(pages,0,4096) && !pages[0]);
+  assert(XScratchInit(pages,16,0xFFFF0000));
+  for (unsigned i=0;i<16;i++)
+    assert(pages[i]==0xFFFF0000+4096*i);
+}
+
 static void TestWheel()
 {
   // Report descriptor read from the iMac's PixArt 093A:2510.
@@ -121,6 +137,7 @@ static void TestISight()
 int main()
 {
   TestPS2();
+  TestScratch();
   TestISight();
   assert(USBLEDReport(1<<12)==2 && USBLEDReport(1<<13)==1 &&
          USBLEDReport(1<<14)==4 && USBLEDReport(0xFFFFFFFF)==7);

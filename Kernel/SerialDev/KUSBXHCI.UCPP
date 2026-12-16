@@ -11,21 +11,26 @@ struct CTrb
 };
 static_assert(sizeof(CTrb)==16 && offsetof(CTrb,control)==12);
 
-constexpr unsigned slots=512,events=1024;
+constexpr unsigned slots=512,events=1024,scratch_count=16;
 struct alignas(16384) CXCamera
 {
   CTrb event[events],stream[slots];
   CTrb command[16],control[64];
   alignas(64) uint64_t dcbaa[2],segment[2];
+  alignas(64) uint64_t pages[scratch_count];
   alignas(64) uint32_t input[5*16],output[32*16];
+  alignas(4096) uint8_t scratch[scratch_count][4096];
   alignas(4096) uint8_t setup[4096],video[slots][4096];
 };
 static_assert(offsetof(CXCamera,stream)%8192==0 && offsetof(CXCamera,video)%4096==0);
+static_assert(offsetof(CXCamera,dcbaa)%64==0 && offsetof(CXCamera,segment)%64==0 &&
+              offsetof(CXCamera,pages)%64==0 && offsetof(CXCamera,scratch)%4096==0);
 CXCamera *dma;
 uint8_t *allocation;
 volatile uint32_t *op,*door,*intr,*port;
 unsigned stride,command_pos,control_pos,event_pos,event_cycle,stream_cycle,consumer,bytes;
 bool running;
+uint32_t detail;
 
 uint32_t Addr(const void *p)
 {
@@ -85,11 +90,13 @@ bool Completion(unsigned type,CTrb &trb)
     if (Next(e)) {
       if (((e.control>>10)&63)==34)
         continue;
+      detail=e.status;
       return ((e.control>>10)&63)==type && (e.status>>24)==1 &&
              (e.control>>24)==1 && !e.high && e.low==Addr(&trb);
     }
     asm volatile("pause");
   } while (GetTSC()-start<uint64_t(cnts.time_stamp_freq)/2);
+  detail=op[1];
   return false;
 }
 
@@ -129,30 +136,41 @@ bool Control(uint8_t type,uint8_t request,uint16_t value,uint16_t index,
   return true;
 }
 
-bool Controller()
+unsigned Failure(unsigned step,uint32_t status)
 {
-  if (PCIReadU32(0,20,0,0)!=0x8C318086 || PCIReadU32(0,20,0,0x2C)!=0x221117AA ||
-      cnts.time_stamp_freq<=0)
-    return false;
+  detail=status;
+  return step;
+}
+
+unsigned Controller()
+{
+  auto id=PCIReadU32(0,20,0,0);
+  if (id!=0x8C318086 || PCIReadU32(0,20,0,0x2C)!=0x221117AA || cnts.time_stamp_freq<=0)
+    return Failure(30,id);
   uint32_t bar=PCIReadU32(0,20,0,16);
   if ((bar&1) || bar<0x10000 || bar>0xFFFF000F || ((bar&4) && PCIReadU32(0,20,0,20)))
-    return false;
+    return Failure(31,bar);
   PCIWriteU16(0,20,0,4,PCIReadU16(0,20,0,4)|6);
   auto *cap=reinterpret_cast<volatile uint32_t *>(dev.uncached_alias+(bar&~15U));
   unsigned len=cap[0]&255,db=cap[5]&~3U,rt=cap[6]&~31U;
   if (len<32 || (len&3) || db<32 || db>0xFFF8 || rt<32 || rt>0xFFC0 ||
-      (cap[1]>>24)<12 || (cap[2]&0xFBE00000))
-    return false;
+      (cap[1]>>24)<12)
+    return Failure(32,cap[1]);
+  unsigned pages=XScratchCount(cap[2]);
+  if (!XScratchInit(dma->pages,pages,uintptr_t(dma->scratch)))
+    return Failure(33,cap[2]);
+  if (pages)
+    dma->dcbaa[0]=Addr(dma->pages);
   unsigned ext=cap[4]>>16,root=0;
   for (unsigned n=0;ext && n<64;n++) {
     if (ext>0x3FFC)
-      return false;
+      return Failure(34,ext);
     auto *p=cap+ext;
     unsigned header=p[0],next=(header>>8)&255;
     if ((header&255)==1) {
       p[0]=header|(1<<24);
       if (!Wait(p[0],1<<16,0,1000))
-        return false;
+        return Failure(35,p[0]);
       p[1]=0;
     }
     if ((header&255)==2 && header>>24==2 && ((p[2]>>8)&255)>=12)
@@ -160,17 +178,18 @@ bool Controller()
     ext=next?ext+next:0;
   }
   if (!root || root>(cap[1]>>24) || ext)
-    return false;
+    return Failure(36,root);
   stride=(cap[4]&4)?16:8;
   auto *regs=cap+len/4;
   if (!(regs[2]&1) || !Wait(regs[1],1<<11,0,1000))
-    return false;
+    return Failure(37,regs[1]);
   regs[0]=0;
   if (!Wait(regs[1],1,1,100))
-    return false;
+    return Failure(38,regs[1]);
   regs[0]=2;
+  BusyCpp(1000); // Intel requires a quiet interval after HCRST.
   if (!Wait(regs[0],2,0,1000) || !Wait(regs[1],1<<11,0,1000))
-    return false;
+    return Failure(39,regs[1]);
   op=regs;
   door=cap+db/4;
   intr=cap+rt/4+8;
@@ -188,17 +207,19 @@ bool Controller()
   Pointer(intr+4,Addr(dma->segment));
   op[0]=1;
   if (!Wait(op[1],1,0,100))
-    return false;
+    return Failure(40,op[1]);
   // Route only USB2 port 12 to the Intel controller.
   if (PCIReadU32(0,20,0,0xD4)&(1<<11))
     PCIWriteU32(0,20,0,0xD0,PCIReadU32(0,20,0,0xD0)|(1<<11));
   *port=1<<9;
-  if (!Wait(*port,1,1,500))
-    return false;
+  if (!Wait(*port,1,1,1500))
+    return Failure(41,*port);
   BusyCpp(100000);
   *port=(1<<9)|(1<<4);
-  if (!Wait(*port,0x13,3,500) || ((*port>>10)&15)!=3 || !Command(9))
-    return false;
+  if (!Wait(*port,0x13,3,500) || ((*port>>10)&15)!=3)
+    return Failure(42,*port);
+  if (!Command(9))
+    return 43;
   BusyCpp(10000);
   auto *slot=dma->input+stride;
   auto *ep=slot+stride;
@@ -208,7 +229,7 @@ bool Controller()
   ep[1]=(64<<16)|(4<<3)|(3<<1);
   ep[2]=Addr(dma->control)|1;
   ep[4]=8;
-  return Command(11);
+  return Command(11)?0:44;
 }
 
 void Queue(unsigned i)
@@ -222,16 +243,22 @@ void Queue(unsigned i)
 }
 }
 
+uint32_t XCameraStatus()
+{
+  return detail;
+}
+
 unsigned XCameraStart()
 {
+  detail=0;
   if (allocation)
     return 1;
   allocation=CAlloc(sizeof(CXCamera)+16383,adam_task->code_heap);
   if (!allocation)
     return 2;
   dma=reinterpret_cast<CXCamera *>((uintptr_t(allocation)+16383)&~uintptr_t(16383));
-  if (!Controller())
-    return 3;
+  if (auto step=Controller())
+    return step;
   uint8_t desc[2048]{};
   if (!Control(0x80,6,0x100,0,18,desc) || desc[0]!=18 || desc[1]!=1 || desc[7]!=64 ||
       desc[8]!=0xF2 || desc[9]!=4 || desc[10]!=0x9A || desc[11]!=0xB3)

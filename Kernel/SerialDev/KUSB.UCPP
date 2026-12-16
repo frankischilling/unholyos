@@ -1059,7 +1059,7 @@ extern "C" int64_t WebCamStartCpp(uint8_t preview)
   }
   __atomic_clear(&transferring,__ATOMIC_RELEASE);
   if (step) {
-    uint64_t args[]{step,bulk_error};
+    uint64_t args[]{step,BootAHCI()?XCameraStatus():bulk_error};
     PrintCpp(BootAHCI()?"Webcam setup %d status %08X\n":"iSight setup %d TD %08X\n",2,args);
     return 0;
   }
