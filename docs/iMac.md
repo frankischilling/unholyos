@@ -289,7 +289,9 @@ needs a separate check on this machine.
 Boot the EFI file and enter `MountIDEAuto;` in the HolyC terminal to
 probe the first active SATA disk on the first AHCI controller. The EFI
 path through Terry A. Davis's `Kernel/BlkDev/DskATAId.HC` entry point
-uses `Kernel/BlkDev/DskAHCI.UCPP`. BIOS retains the IDE probe.
+uses `Kernel/BlkDev/DskAHCI.UCPP`. The standard BIOS image retains the
+IDE probe. The [ThinkPad W541 BIOS build](ThinkPad.md) uses the same
+AHCI driver with a primary MBR partition selected at build time.
 The live EFI boot leaves the SATA disk alone until this call.
 
 The driver reports the sector count after IDENTIFY and a read of sector

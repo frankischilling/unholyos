@@ -2,13 +2,19 @@
 
 UnholyOS is a freestanding C++20 and x86 assembly rewrite of Terry A. Davis's TempleOS. The familiar parts are still there. You work in a HolyC terminal on a 640 × 480 desktop, edit DolDoc files, and run classic TempleOS programs and demos. The biggest additions are in the hardware it can use, the way files and text reach the guest, and the tools available to build and inspect the system.
 
-This comparison covers UnholyOS `d3bdff39` and the final TempleOS source snapshot `c26482b`. Hardware and VM results come from the linked project records. [UnholyOS revision](https://github.com/frankischilling/unholyos/commit/d3bdff39260799097b81d0b89561e68e4c76ef94) · [Stock TempleOS features](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Doc/Features.DD)
+This comparison covers UnholyOS through [`a18b9043`](https://github.com/frankischilling/unholyos/commit/a18b90436d17a9d7ec69b12057339e44589106f0) and the [final TempleOS source snapshot](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Doc/Features.DD). Hardware and VM results come from the linked project records.
 
 ## Boot and display
 
 Stock TempleOS starts through BIOS and can boot from a DVD or a hard disk. UnholyOS keeps those paths and adds x86-64 UEFI boot. The live EFI loader carries the DVD image with it, mounts that image read-only, and gives you a temporary RedSea RAM disk. The persistent EFI build boots from a prepared disk image on an AHCI drive. That image can live in the EFI system partition or in a dedicated GPT partition. Files saved to the persistent boot volume survive a restart.
 
 On EFI, UnholyOS can draw through GOP or the Apple framebuffer. The desktop still draws at 640 × 480. **Ctrl+Alt+W** switches between the centered desktop and a stretched view. Stretch fills the panel, so a widescreen display can make circles look wider. **Ctrl+Alt+Y** cycles through software dimming levels by scaling the output colors. The panel backlight stays at its current setting. [EFI boot and disk setup](https://github.com/frankischilling/unholyos/blob/main/docs/iMac.md) · [Display controls](https://github.com/frankischilling/unholyos/blob/main/Doc/MacInput.DD)
+
+## ThinkPad W541
+
+The [W541 BIOS build](docs/ThinkPad.md) boots directly from a 65 GiB FAT32 partition on the Intel QM87 SATA controller in AHCI mode. On the test machine, GRUB chainloaded the volume alongside Linux. All eight threads of the four-core i7-4710MQ ran work in `CPURep(TRUE);`. The desktop reported about 15.4 GiB free from 16 GiB installed.
+
+The built-in keyboard, touchpad and TrackPoint use the i8042 controller. Both pointers work in relative PS/2 mode. The Realtek ALC3232 played sound. The built-in webcam streams through Intel xHCI. The preview uses the desktop's 16 colors while HolyC programs can read the full 320 × 240 BGR frame. [Guest hardware guide](Doc/ThinkPad.DD) · [Webcam tests](https://github.com/frankischilling/unholyos/pull/1028)
 
 ## USB keyboards and mice
 
@@ -32,7 +38,7 @@ Stock TempleOS uses the PC speaker. UnholyOS can also send the same `Snd` and `B
 
 The project's tests recorded a tone and read microphone frames in QEMU. The iMac's built-in speakers also played the test tone. Physical headphone switching and microphone levels have separate verification gaps. [Intel HDA changes and tests](https://github.com/frankischilling/unholyos/pull/1001) · [Audio guide](https://github.com/frankischilling/unholyos/blob/main/Doc/MacAudio.DD)
 
-## iSight, Photo Booth and hardware APIs
+## Webcams, Photo Booth and hardware APIs
 
 On the iMac8,1, the built-in iSight can show a color preview in its own resizable window. The preview keeps its 4:3 proportions as the window changes size. HolyC can start or stop capture, show or hide the preview, and read a 320 × 240 BGR frame. `WebCamSnap.HC` and `PhotoBooth.HC` save a still image as a BMP. `WebCamMeter.HC` reads brightness from the picture.
 
@@ -74,6 +80,6 @@ There are also changes to how windows route input, how tasks are cleaned up, and
 
 ## What still needs testing
 
-The documented USB paths cover specific Intel controllers and device types. The iSight driver targets the built-in camera on the iMac8,1. Physical optical reading, headphone switching, and microphone levels still need checks in the cited hardware records. Matching the full HolyC language and runtime, all tools and games, and behavior across the supported hardware remains broader than the individual tests reported here. [Hardware tracking](https://github.com/frankischilling/unholyos/issues/992) · [Rewrite audit](https://github.com/frankischilling/unholyos/blob/main/docs/RewriteAudit.md)
+The camera drivers target the built-in devices on the iMac8,1 and ThinkPad W541. Other USB cameras remain untested. The W541 still needs physical headphone and microphone checks and a driver for its SATA optical drive. Matching the full HolyC language and runtime, all tools and games, and behavior across the supported hardware remains broader than the individual tests reported here. [iMac hardware tracking](https://github.com/frankischilling/unholyos/issues/992) · [W541 limits](docs/ThinkPad.md#hardware-coverage) · [Rewrite audit](docs/RewriteAudit.md)
 
 For source mappings and remaining differences, see the [rewrite audit](docs/RewriteAudit.md) and [source layout](docs/SourceLayout.md).

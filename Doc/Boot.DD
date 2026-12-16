@@ -1,5 +1,7 @@
 $WW,1$$FG,5$$TX+CX,"Booting from DVD"$$FG$
 
+For the $LK,"ThinkPad W541",A="FI:::/Doc/ThinkPad.DD"$ use the BIOS AHCI disk build. The laptop boots from a 65 GiB FAT32 partition on the SATA SSD. Its SATA DVD drive is unsupported. See docs/ThinkPad.md before building for a shared disk.
+
 UnholyOS boots from a RedSea DVD image on a PC with a BIOS. The BIOS starts the DVD boot sector in 16-bit real mode. The boot sector loads the kernel from the disc. The kernel enters 32-bit protected mode, sets up paging, and enters 64-bit mode.
 
 Build and test the disc on Linux or on Ubuntu under WSL.

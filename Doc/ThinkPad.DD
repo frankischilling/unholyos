@@ -1,0 +1,25 @@
+$WW,1$$FG,5$$TX+CX,"ThinkPad W541"$$FG$
+
+The BIOS AHCI build starts at C:/Home on the SATA SSD. Open this guide with $FG,2$Ed("::/Doc/ThinkPad.DD");$FG$
+
+$FG,5$Camera$FG$
+Opening the camera resets the Intel xHCI controller. Other USB devices on that controller can disconnect. Finish any transfers first.
+
+From Home, type $FG,2$#include "WebCam.HC"$FG$ for a separate window. The $LK,"launcher",A="FI:::/Home/WebCam.HC"$ calls it iSight. Use normal zoom. Drag the title bar to move it or the lower right corner to resize it. Click in the window and press a key to stop.
+
+For diagnostics, run $FG,2$ISightPreview;$FG$ in the terminal. On exit, check the frame count, USB errors and any stream restarts. If it closes by itself, record the reason and status above the count. See $LK,"Webcam help",A="FI:::/Doc/WebCam.DD"$ for recovery and frame data.
+
+$FG,5$Keyboard, pointing and sound$FG$
+The built-in keyboard, touchpad and TrackPoint use i8042. The pointers send relative PS/2 movement. Multi-finger gestures are unavailable.
+
+$FG,2$Beep(60);$FG$ plays a short tone. Check $FG,2$IsMute;$FG$ if it is silent. The W541 played sound through the Realtek ALC3232. Headphone switching and microphone capture still need testing. See $LK,"Audio",A="FI:::/Doc/MacAudio.DD"$.
+
+$FG,5$Processors and memory$FG$
+$FG,2$mp_cnt;$FG$ gives the number of online processors. $FG,2$CPURep(TRUE);$FG$ runs a two-second test. On the four-core i7-4710MQ, rows 00 through 07 showed cycles and context switches. The desktop load display ranges from 1% at idle to 99% under load.
+
+The test machine had 16 GiB installed and about 15.4 GiB free after startup. The BIOS reserves part of memory. See $LK,"MultiCore",A="FI:::/Doc/MultiCore.DD"$ and $LK,"Memory",A="FI:::/Doc/MemOverview.DD"$.
+
+$FG,5$Disk and display$FG$
+The 65 GiB FAT32 C drive keeps files across restarts. The BIOS loader reads the kernel at an absolute disk sector. Rebuild the image before moving the partition. See $LK,"Boot",A="FI:::/Doc/Boot.DD"$ and the host guide in docs/ThinkPad.md.
+
+The VGA desktop stays at 640x480 with 16 colors. The W541 build has no GPU acceleration, networking, Bluetooth, SATA DVD, battery, fingerprint, SD reader or TPM driver.
