@@ -741,7 +741,10 @@ bool cam_copy,cam_preview;
 CTask *cam_owner;
 CUSBVideoFrame cam_frame;
 unsigned cam_bytes,cam_cursor,cam_frames,cam_errors;
+unsigned cam_restarts;
+bool cam_restarting;
 uint64_t cam_lease,cam_deadline;
+const char *cam_stop;
 
 void CameraOff()
 {
@@ -781,6 +784,8 @@ unsigned CameraStart()
   if (BootAHCI()) {
     cam_frame={};
     cam_frames=cam_errors=0;
+    cam_restarts=0;
+    cam_restarting=false;
     auto step=XCameraStart();
     cam_deadline=GetTSC()+Ticks(4000);
     return step;
@@ -855,7 +860,8 @@ void CameraPacket(const uint8_t *data,unsigned bytes)
     cam_frame.bad=true;
   } else if (bytes && cam_frame.Packet(data,bytes,cam->image,sizeof(cam->image))) {
     CameraPublish();
-    cam_deadline=GetTSC()+Ticks(3000);
+    cam_restarting=false;
+    cam_deadline=GetTSC()+Ticks(BootAHCI()?1000:3000);
   }
 }
 
@@ -1006,16 +1012,43 @@ void ISightService()
   if (__atomic_load_n(&camera_state,__ATOMIC_ACQUIRE)!=2)
     return;
   auto lease=__atomic_load_n(&cam_lease,__ATOMIC_ACQUIRE);
-  if (!(SYS_RUN_LEVEL&RLF_VGA) || GetTSC()>=lease || GetTSC()>=cam_deadline ||
-      !(BootAHCI()?XCameraReady():HighReady(&high_bus[1],cam_port))) {
-    if (__atomic_test_and_set(&cam_copy,__ATOMIC_ACQUIRE))
-      return;
-    CameraOff();
-    __atomic_store_n(&cam_owner,nullptr,__ATOMIC_RELEASE);
-    __atomic_clear(&cam_copy,__ATOMIC_RELEASE);
-    __atomic_store_n(&camera_state,0,__ATOMIC_RELEASE);
-  } else
-    CameraPoll();
+  const char *reason=nullptr;
+  if (!(SYS_RUN_LEVEL&RLF_VGA))
+    reason="display off";
+  else if (lease && GetTSC()>=lease)
+    reason="owner timeout";
+  else if (lease) {
+    if (!(BootAHCI()?XCameraReady():HighReady(&high_bus[1],cam_port)))
+      reason="USB stopped";
+    else {
+      // A queued frame can renew the deadline after a slow refresh.
+      CameraPoll();
+      if (BootAHCI() && !XCameraReady())
+        reason="USB event";
+      else if (GetTSC()<cam_deadline)
+        return;
+      else if (!BootAHCI() || cam_restarting)
+        reason="frame timeout";
+      else if (!XCameraRestart())
+        reason="restart failed";
+      else {
+        // Keep the last complete image visible. Don't retry again until
+        // the camera has delivered a fresh frame.
+        cam_frame={};
+        cam_restarting=true;
+        ++cam_restarts;
+        cam_deadline=GetTSC()+Ticks(4000);
+        return;
+      }
+    }
+  }
+  if (__atomic_test_and_set(&cam_copy,__ATOMIC_ACQUIRE))
+    return;
+  cam_stop=reason;
+  CameraOff();
+  __atomic_store_n(&cam_owner,nullptr,__ATOMIC_RELEASE);
+  __atomic_clear(&cam_copy,__ATOMIC_RELEASE);
+  __atomic_store_n(&camera_state,0,__ATOMIC_RELEASE);
 }
 
 const uint8_t *ISightDisplay(const CTask *task)
@@ -1127,6 +1160,14 @@ extern "C" int64_t ISightPreviewCpp()
       closing=ScanKeyCpp(nullptr,nullptr,false);
     __atomic_store_n(&cam_lease,closing?0:GetTSC()+Ticks(2000),__ATOMIC_RELEASE);
     SleepCpp(10);
+  }
+  if (BootAHCI() && cam_restarts) {
+    uint64_t count[]{cam_restarts};
+    PrintCpp("Webcam stream restarts: %d.\n",1,count);
+  }
+  if (BootAHCI() && cam_stop) {
+    uint64_t why[]{uintptr_t(cam_stop),XCameraStatus()};
+    PrintCpp("Webcam %s, status %08X.\n",2,why);
   }
   uint64_t args[]{cam_frames,cam_errors};
   PrintCpp(BootAHCI()?"Webcam closed. %d frames, %d USB errors.\n":

@@ -29,6 +29,56 @@ static void TestPS2()
   assert(reads==16);
 }
 
+static void TestCameraWrap()
+{
+  constexpr unsigned slots=1024;
+  CXVideoRing<slots> ring;
+  unsigned link=0,owned[slots]{},cycle=1;
+  auto queue=[&] {
+    assert(!ring.Full());
+    if (ring.AtLink())
+      link=ring.cycle;
+    owned[ring.producer]=ring.cycle;
+    ring.Advance();
+  };
+  while (!ring.Full())
+    queue();
+  assert(ring.producer==slots-2 && !link);
+  for (unsigned i=0;i<256*(slots-1);i++) {
+    unsigned pos=i%(slots-1);
+    assert(ring.consumer==pos && owned[pos]==cycle);
+    ring.Complete();
+    queue();
+    // The CPU can see completion of the last buffer before the host
+    // controller fetches the link. Its cycle must still match.
+    if (pos==slots-2) {
+      assert(link==cycle);
+      cycle^=1;
+    }
+    assert(ring.Full() && owned[ring.producer]!=ring.cycle);
+  }
+}
+
+static void TestCameraPause()
+{
+  constexpr uint32_t stream=(1<<24)|(3<<16)|(32<<10)|1;
+  constexpr uint32_t next=0x8120;
+  static_assert(XVideoCompletion(34<<10,0,0,next)==XVideoEvent::Port);
+  static_assert(XVideoCompletion(stream,15<<24,0,next)==XVideoEvent::Overrun);
+  static_assert(XVideoCompletion(stream,1<<24,next,next)==XVideoEvent::Transfer);
+  static_assert(XVideoCompletion(stream,13<<24,next,next)==XVideoEvent::Transfer);
+  static_assert(XVideoCompletion(stream,1<<24,next+16,next)==XVideoEvent::Invalid);
+  static_assert(XVideoCompletion(stream,1<<24,0x100008120,next)==XVideoEvent::Invalid);
+  static_assert(XVideoCompletion(stream^(1<<16),15<<24,0,next)==XVideoEvent::Invalid);
+  CUSBVideoFrame frame{};
+  uint8_t image[4]{},first[]{2,0,1,2},last[]{2,2,3,4},fresh[]{2,3,5,6,7,8};
+  assert(!frame.Packet(first,sizeof(first),image,4));
+  frame.bad=true;
+  assert(!frame.Packet(last,sizeof(last),image,4));
+  assert(frame.Packet(fresh,sizeof(fresh),image,4));
+  assert(image[0]==5 && image[3]==8);
+}
+
 static void TestScratch()
 {
   static_assert(XScratchCount(0x84000054)==16);
@@ -138,6 +188,8 @@ int main()
 {
   TestPS2();
   TestScratch();
+  TestCameraWrap();
+  TestCameraPause();
   TestISight();
   assert(USBLEDReport(1<<12)==2 && USBLEDReport(1<<13)==1 &&
          USBLEDReport(1<<14)==4 && USBLEDReport(0xFFFFFFFF)==7);

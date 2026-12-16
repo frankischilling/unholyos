@@ -682,6 +682,10 @@ static void WinMgrInput(CTask *task)
 
 extern "C" int64_t WinMgrSleepCpp(uint8_t flush_msgs)
 {
+  // Border drags and menu loops call WinMgrSleep without returning to
+  // WinMgrLoop. Only the window manager may consume camera completions.
+  if (BootAHCI() && CurrentTask()==sys_winmgr_task)
+    USBService();
   TimeCal();
   constexpr auto one = std::bit_cast<uint64_t>(1.0);
   constexpr auto hundredth = std::bit_cast<uint64_t>(WIN_HUNDREDTH);
@@ -776,7 +780,7 @@ extern "C" [[noreturn]] void WinMgrLoopCpp()
     if (SYS_RUN_LEVEL & RLF_ADAM_SERVER)
       TaskKillDying();
     WinMgrSleepCpp();
-    if (sys_efi.dvd || BootAHCI())
+    if (sys_efi.dvd)
       USBService();
     if (!WinTaskDerivedValsUpdate())
       continue;

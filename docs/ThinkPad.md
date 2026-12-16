@@ -69,6 +69,20 @@ frames intact. Run `#include "WebCam.HC"`
 in the Home directory to open the preview and press a key in its window
 to close it.
 
+On BIOS builds, the window manager also polls the camera inside
+`WinMgrSleep` during border drags, resizing and menu navigation.
+The transfer ring queues 1022 high-speed intervals, about 128 ms.
+One entry stays free. The driver changes the link cycle only after
+the controller has completed a transfer on the next lap.
+If the ring runs dry, the driver drops the incomplete frame and
+resumes at the next queued buffer. A delayed refresh checks for
+completed frames before checking the frame timeout. After one second
+without a new frame during streaming, the driver stops the video
+endpoint, refills its ring and resumes at the first buffer. The first
+frame on startup or after recovery gets four seconds. A second timeout
+without a complete frame closes the stream. The terminal reports any
+restarts and the reason for an unexpected stop above the frame count.
+
 For setup errors, steps 30 through 33 cover PCI identification,
 register bounds and scratchpad allocation. Steps 34 through 36 check
 the capability list, BIOS ownership and USB 2 port mapping. Steps
