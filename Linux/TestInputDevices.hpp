@@ -710,6 +710,9 @@ static void DriveStartupInput(CMonitor &vm,const fs::path &serial)
   DriveScreen(vm,serial);
   DriveFontText(vm,serial);
   DrivePrompts(vm,serial);
+  // The remaining tests build a bootable ISO inside the guest. Give them
+  // their own interval after the final interactive prompt has completed.
+  vm.ResetDeadline(60s);
 }
 
 static void CheckFontText(const std::string &output)

@@ -580,12 +580,31 @@ static void VerifySupplementalMovieBMP(CCharacterGraphicsTest &test,const fs::pa
   VerifyBitmapMovie(test);
 }
 
+static void VerifySortedHeader(const fs::path &source,const fs::path &dest)
+{
+  const auto original=ReadText(source),sorted=ReadText(dest);
+  if (!original.empty() && original==sorted)
+    return;
+  // SHCompareSection orders the empty leading section by address. If it
+  // lands between two named sections, SortHeader omits that one separator.
+  if (original.size()==sorted.size()+1) {
+    const size_t pos=std::mismatch(sorted.begin(),sorted.end(),original.begin()).first-
+                     sorted.begin();
+    if (pos && original[pos-1]=='\n' &&
+        std::string_view(original).substr(pos).starts_with("\n#help_index ") &&
+        original.compare(pos+1,original.npos,sorted,pos,sorted.npos)==0) {
+      std::cout<<source.filename()<<" skipped the section separator at byte "<<pos<<'\n';
+      return;
+    }
+  }
+  throw std::runtime_error("Unexpected SortHeaders output for "+source.string());
+}
+
 static void VerifySupplementalEditing(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(240s);
   test.cmd("WinMax;AutoComplete(0);DocClear(,1);");
-  test.cmd("CBlkDev *sebd=BlkDevNextFreeSlot('B',BDT_RAM);");
-  test.cmd("sebd->max_blk=511;BlkDevAdd(sebd,,0,1);");
+  test.setup_ram_disk("sebd",'B',2047);
   const auto source=fs::absolute("Home/Supplemental/Sup1Utils/SortHeaders.HC");
   const std::string dest=test.reference ? "B:/SortHeaders.HC" :
     "T:/Home/Supplemental/Sup1Utils/SortHeaders.HC.Z";
@@ -608,6 +627,29 @@ static void VerifySupplementalEditing(CCharacterGraphicsTest &test)
   if (test.visible(cells).find("SE SORT 1 103 CF69814E91ED21A DONE")==std::string::npos)
     throw std::runtime_error("Original SortHeader produced different bytes\n"+test.visible(cells));
   std::cout<<"Original SortHeader sorted both sections and declarations (103 bytes, CF69814E91ED21A)\n";
+  test.cmd("DocClear(,1);");
+  if (test.reference)
+    test.upload(fs::absolute("Linux/Fixtures/HeaderSortProbe.HC"),true);
+  else
+    test.enter_setup(R"(ExeFile("T:/Linux/Fixtures/HeaderSortProbe.HC");)");
+  const auto report=test.visible(test.wait_text("SORT DONE",900));
+  std::ofstream(test.dir/"header-sort.txt")<<report;
+  Check(report.find("Sorting Headers...")!=std::string::npos,
+        "SortHeaders did not run");
+  const fs::path root="Linux/Fixtures/DocLinkSources";
+  const fs::path sources[]{root/"Kernel/KernelB.HH",root/"Kernel/KernelC.HH",
+      root/"Kernel/KExts.HC",root/"Compiler/CExts.HC",root/"Compiler/CompilerB.HH",
+      "Adam/AExts.HC"};
+  for (size_t i=0;i<std::size(sources);i++) {
+    const auto [address,len,task]=test.addresses("SORT "+std::to_string(i)+" ",{1,1,1});
+    Check(task && len<=65536 && test.in_memory(address,len),
+          "Unexpected sorted header size");
+    CaptureGuestFile(test.vm,test.dir/sources[i].filename(),address,len);
+  }
+  test.enter_setup("I64 si;for (si=0;si<6;si++) Free(sorted_headers[si]);");
+  for (const auto &path:sources)
+    VerifySortedHeader(path,test.dir/path.filename());
+  std::cout<<"SortHeaders processed all six installed headers on a RAM disk\n";
 }
 
 static void VerifySupplementalReindent(CCharacterGraphicsTest &test)

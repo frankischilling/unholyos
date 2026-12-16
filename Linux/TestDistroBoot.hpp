@@ -9,6 +9,7 @@
 #include "TestSupplemental.hpp"
 #include "TestSupplementalRaw.hpp"
 #include "TestSupplementalBinRep.hpp"
+#include "TestCompilerHeaders.hpp"
 #include "TestSupplementalRuntime.hpp"
 #include "TestSupplementalDebugAdam.hpp"
 #include "TestSupplementalBMPView.hpp"
@@ -878,6 +879,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                     mode=="--bmp-codecs" ||
                     mode=="--assignment-address" ||
                     mode=="--register-arithmetic" ||
+                    mode=="--compiler-headers" ||
                     mode=="--float-branches" ||
                     mode=="--adam-math-native" ||
                     mode=="--training-native" ||
@@ -1454,6 +1456,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--supplemental-raw")) {
       VerifySupplementalRaw(test,media);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--compiler-headers")) {
+      VerifyCompilerHeaders(test);
       vm.Quit();
       return 0;
     }

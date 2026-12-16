@@ -6972,8 +6972,8 @@ between boots.
 
 `test-supplemental-debug-adam` assembles the seven files listed in
 `Demo/AcctExample/TOS/TOSDistro.HC` under `B:/Adam` on a temporary RAM
-drive. It loads the original `Sup1Distro/DbgMakeAdam.HC` as `MakeAdam.HC`
-with `DbgMount.HC` and the five ordinary Adam includes. The forward
+drive. It loads the original `Sup1Distro/DbgMakeAdam.HC` as `MakeAdam.HC.Z`
+with `DbgMount.HC.Z` and the five compressed Adam includes. The forward
 declaration in `AExts.HC` returns `U8` and names its argument
 `caller_is_prtdsk`. The debug definition returns `I64` and names the
 argument `repartition`. The test checks the unused extern, return type
@@ -7280,15 +7280,15 @@ modifiers, description colors, quote escaping and 32-byte sort keys.
 hash table, records 128 comparisons and saves four DolDoc documents
 from `Tips.DD` with seeds 12345 through 12348. The captures include
 shifted spaces and link markup. The first nine descriptions link to
-all nine functions in `Training.HC`. The stock DVD names the file
-`Training.HC.Z`. The driver checks the original stock bytes and
-compares a copy without those nine archive suffixes. Both
-`keys.bin` files retain the actual names.
+all nine functions in `Training.HC`. Both DVDs store `Training.HC.Z`.
+The test compares the full descriptions including the compressed
+filenames and source line numbers.
 
 ```sh
 make -j4 test-training-native
 build/Linux/TestBoot --training-native-reference qemu-system-x86_64 \
   "$TEMPLEOS_REFERENCE_ISO" build/training-stock
+cmp build/training-stock/keys.bin build/training-native/keys.bin
 cmp build/training-stock/sort.bin build/training-native/sort.bin
 cmp build/training-stock/tips.bin build/training-native/tips.bin
 ```

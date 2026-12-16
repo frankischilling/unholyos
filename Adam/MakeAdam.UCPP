@@ -101,14 +101,19 @@ bool AdamSourceLoad(const char *file,CExeCode **retained_code,int64_t flags)
   SerialPutS(file);
   SerialPutS("\r\n");
   // A missing include is normally treated as empty by the HolyC lexer.
-  auto *source=FileReadCpp(file,nullptr,nullptr);
+  uint64_t attr;
+  auto *source=FileReadCpp(file,nullptr,&attr);
   if (!source)
     return false;
   Free(source);
-  const uint64_t name=reinterpret_cast<uintptr_t>(file);
+  // MakeAdam.HC includes the basename. Lex defaults it to HC.Z on the
+  // distribution, and the key map displays that name in the source link.
+  const char *suffix=attr&RS_ATTR_COMPRESSED ? ".Z" : "";
+  const uint64_t name[]{reinterpret_cast<uintptr_t>(file),
+                        reinterpret_cast<uintptr_t>(suffix)};
   auto *program=MStrPrintCpp(
       "#exe {Option(OPTf_WARN_PAREN,ON);Option(OPTf_WARN_DUP_TYPES,ON);}\n"
-      "#include \"%s\";",1,&name);
+      "#include \"%s%s\";",2,name);
   if (!program)
     return false;
   const auto result=ExePutSRetained(program,file,flags,nullptr,retained_code);

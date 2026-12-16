@@ -6,9 +6,8 @@ static void VerifySupplementalDebugAdam(CCharacterGraphicsTest &test,
   auto &vm = test.vm;
   vm.ResetDeadline(360s);
   test.cmd("WinMax;AutoComplete(0);DocClear(,1);");
-  test.cmd("CBlkDev *dbd=BlkDevNextFreeSlot('B',BDT_RAM);");
-  test.cmd("dbd->max_blk=2047;BlkDevAdd(dbd,,0,1);");
-  test.enter_setup(R"(Drv('B');DirMk("B:/Adam");)");
+  test.setup_ram_disk("dbd",'B',2047,"Drv('B');");
+  test.enter_setup(R"(DirMk("B:/Adam");)");
 
   // Demo/AcctExample/TOS/TOSDistro.HC builds the debug Adam directory
   // from five ordinary Adam sources and two files from Sup1Distro.
@@ -26,10 +25,9 @@ static void VerifySupplementalDebugAdam(CCharacterGraphicsTest &test,
     const auto n = std::to_string(++copied);
     wait_for("ans=0x0000000" + n + "=" + n);
   };
-  for (std::string name : {"AExts", "AMath", "Training", "AMem", "TaskRep"}) {
-    name += test.reference ? ".HC.Z" : ".HC";
+  for (const std::string name : {"AExts.HC.Z","AMath.HC.Z","Training.HC.Z",
+                                  "AMem.HC.Z","TaskRep.HC.Z"})
     copy("T:/Adam/" + name, name);
-  }
   std::string root = "T:/Home/Supplemental/Sup1Distro/";
   if (test.reference) {
     auto *media = std::getenv("UNHOLYOS_SUPPLEMENTAL_MEDIA");
@@ -77,7 +75,8 @@ static void VerifySupplementalDebugAdam(CCharacterGraphicsTest &test,
   test.cmd(R"(CBlkDev *da=Let2BlkDev('A');)");
   test.cmd(R"("Debug disk %X %X\n",da->max_blk,da->drv_offset;)");
   wait_for("Debug disk 400 58");
-  test.cmd(R"(FileWrite("A:/Check.TXT","TaskRep",7);)");
+  test.enter_setup(R"("Debug write %d\n",!!FileWrite("A:/Check.TXT","TaskRep",7);)");
+  wait_for("Debug write 1");
   test.cmd(R"(U8 *dr=FileRead("A:/Check.TXT");)");
   test.cmd(R"("Debug read %s DONE\n",dr;Free(dr);)");
   wait_for("Debug read TaskRep DONE");

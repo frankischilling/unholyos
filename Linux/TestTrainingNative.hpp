@@ -18,24 +18,8 @@ static void VerifyTrainingNative(CCharacterGraphicsTest &test)
     Check(hash == stock,
           (std::string("Training output differs in ") + file).c_str());
   };
-  auto entries =
-      FileRead(CaptureGuestFile(vm, test.dir / "keys.bin", key_data, keys));
-  if (test.reference) {
-    verify(entries, 0x2700dbf4fe2bc313ULL, "stock key descriptions");
-    // Keep keys.bin intact. Only the DVD stores Training.HC compressed.
-    constexpr std::string_view path = "FL:T:/Adam/Training.HC";
-    for (size_t i = 0; i < 9; i++) {
-      auto *row = entries.data() + i * 192;
-      std::string_view line(reinterpret_cast<const char *>(row), 128);
-      const auto pos = line.find(path);
-      Check(pos != line.npos && line.substr(pos + path.size(), 3) == ".Z,",
-            "Missing stock training link");
-      auto *ext = row + pos + path.size();
-      std::move(ext + 2, row + 128, ext);
-      row[126] = row[127] = 0;
-    }
-  }
-  verify(entries, 0x3daa4724d94b4d27ULL, "key descriptions");
+  verify(FileRead(CaptureGuestFile(vm, test.dir / "keys.bin", key_data, keys)),
+         0x2700dbf4fe2bc313ULL, "key descriptions and Training.HC.Z source links");
   verify(FileRead(CaptureGuestFile(vm, test.dir / "sort.bin", sort_data, sort)),
          0xefa5b6b173f525e0ULL, "sort keys");
   verify(FileRead(CaptureGuestFile(vm, test.dir / "tips.bin", tip_data, tips)),

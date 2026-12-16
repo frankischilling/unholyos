@@ -1,4 +1,3 @@
-CMusicGlbls	Adam/ASnd.UHPP	struct [[gnu::packed]] CMusicGlbls
 sprite_elem_base_sizes	Adam/Gr/SpriteNew.UCPP	int64_t sprite_elem_base_sizes[
 MakeAll	Doc/Source/Adam/Opt/Boot/BootHDIns.HC	U0 MakeAll()
 Sqrt	Doc/Source/Kernel/KernelB.HH	IC_SQRT F64 Sqrt(
@@ -11,7 +10,7 @@ gr_x_offsets2	Doc/Source/Adam/Gr/GrMath.HC	gr_x_offsets2[4]={
 gr_y_offsets2	Doc/Source/Adam/Gr/GrMath.HC	gr_y_offsets2[4]={
 ms	Kernel/KGlbls.UCPP	CMsStateGlbls ms, ms_last;
 I64	Doc/Source/Kernel/KernelA.HH	I64i union I64
-intermediate_code_table	Doc/Source/Compiler/CInit.HC	CIntermediateStruct intermediate_code_table[
+intermediate_code_table	Compiler/CInit.UCPP	const CIntermediateStruct intermediate_code_table[]{
 progress1	Doc/Source/Kernel/KernelB.HH	I64 progress1;
 progress4	Doc/Source/Kernel/KernelB.HH	I64 progress4;
 progress1_max	Doc/Source/Kernel/KernelB.HH	I64 progress1_max;
@@ -27,18 +26,15 @@ ST_COLORS	Kernel/KDefine.UCPP	DefineLstLoadCpp("ST_COLORS",
 Fs	Doc/Source/Kernel/KernelB.HH	IC_FS CTask *Fs(
 Yield	Kernel/Sched.asm	_YIELD:
 ST_FILE_UTIL_FLAGS	Kernel/KDefine.UCPP	DefineLstLoadCpp("ST_FILE_UTIL_FLAGS",
-CColorROPU32	Doc/Source/Kernel/KernelA.HH	public U32 class CColorROPU32
 ToBool	Doc/Source/Kernel/KernelB.HH	IC_TO_BOOL Bool ToBool(
 HashStr	Doc/Source/Kernel/KernelC.HH	I64 HashStr(U8 *st);
 ToI64	Doc/Source/Kernel/KernelB.HH	IC_TO_I64 I64 ToI64(
 ToF64	Doc/Source/Kernel/KernelB.HH	IC_TO_F64 F64 ToF64(
 U16	Doc/Source/Kernel/KernelA.HH	U16i union U16
 text	Kernel/KGlbls.UCPP	CTextGlbls text;
-CDate	Doc/Source/Kernel/KernelA.HH	public I64 class CDate
 char_bmp_filename	Doc/Source/Kernel/KernelC.HH	char_bmp_filename[16],
 cmp_type_flags_src_code	Doc/Source/Compiler/Lex.HC	I64 cmp_type_flags_src_code[
 ST_LINK_TYPES	Adam/DolDoc/DocInit.UCPP	DefineLstLoadCpp("ST_LINK_TYPES",
-CColorROPU16	Doc/Source/Kernel/KernelA.HH	public U16 class CColorROPU16
 ST_INT_NAMES	Kernel/KDefine.UCPP	"ST_INT_NAMES",
 CallExtNum	Doc/Source/Kernel/KernelB.HH	I64 CallExtNum(
 ST_RAW_TYPES	Compiler/CInit.UCPP	DefineLstLoadCpp("ST_RAW_TYPES",
