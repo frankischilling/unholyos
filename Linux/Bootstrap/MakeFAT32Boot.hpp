@@ -172,6 +172,12 @@ static void WriteBootDisk(const char *disk,std::string_view letter,const char *m
     std::string_view option=argv[i++];
     if (option=="--dir" && i<argc && BootPath(root,argv[i++]).is_dir)
       continue;
+    if (option=="--compress-list" && i<argc) {
+      CompressList(argv[i++],[&](const std::string &name,const std::string &source) {
+        BootFile(BootPath(root,name),CompressFile(source.c_str(),true));
+      });
+      continue;
+    }
     if ((option=="--file-at" || option=="--compress-at") && i+1<argc) {
       auto &entry=BootPath(root,argv[i++]);
       const char *source=argv[i++];

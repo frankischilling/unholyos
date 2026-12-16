@@ -310,10 +310,13 @@ static void VerifyProbes(CFiles dvd,const CFiles &probes,int argc,char **argv)
   std::cout<<"Verified distribution DVD and "<<argc<<" test files\n";
 }
 
+#include "VerifyDocLinks.hpp"
+
 static void VerifyBootDisk(const CFiles &dvd,const CFiles &disk,
                            const fs::path &kernel,const fs::path &map)
 {
   VerifyDistribution(dvd);
+  VerifyDocLinks(dvd);
   for (const auto &[name,data]:dvd) {
     if (name=="0000Boot/0000Kernel.BIN.C") continue;
     const auto &file=FindFile(disk,name);

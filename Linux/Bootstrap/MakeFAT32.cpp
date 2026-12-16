@@ -11,6 +11,7 @@
 #include <algorithm>
 
 #include "../../Kernel/Compress.UHPP"
+#include "CompressList.hpp"
 #include "../../Kernel/BlkDev/DskAddDev.UHPP"
 
 // A small, sparse FAT32 disk with two mirrored FATs and a primary MBR partition.
@@ -203,7 +204,7 @@ int main(int argc,char **argv)
       std::cerr<<"Usage: MakeFAT32 disk.img "
                  "[invalid|writable|dictionary defs words|generator input source]\n"
                  "       MakeFAT32 disk.img boot letter mbr stage2 vbr kernel "
-                 "[--dir path|--file-at path source|--compress-at path source]...\n";
+                 "[--dir path|--file-at path source|--compress-at path source|--compress-list list]...\n";
       return 2;
     }
     std::ofstream out(argv[1],std::ios::binary|std::ios::trunc);

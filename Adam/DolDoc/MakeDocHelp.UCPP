@@ -1,4 +1,5 @@
 #include "DolDoc.UHPP"
+#include "DocLinkIndex.UHPP"
 
 bool DocHelpRegister(const char *index,const char *file,const char *source,
                      uint64_t line)
@@ -95,23 +96,21 @@ extern "C" char *DocLinkSymbolModule(const char *name,const char *filename)
   if (filename && FileFindCpp(filename,nullptr,
                               FUF_JUST_FILES|FUF_Z_OR_NOT_Z|FUF_SCAN_PARENTS))
     return nullptr;
+  size_t bytes;
   auto *index=reinterpret_cast<char *>(
-      FileReadCpp("::/Doc/Source/Symbols.TXT.Z",nullptr,nullptr));
+      FileReadCpp("::/Doc/Source/Symbols.TXT.Z",&bytes,nullptr));
   if (!index)
     return nullptr;
   char *link=nullptr;
-  const auto size=StrLen(name);
-  for (auto *row=index;*row;) {
-    auto *end=row;
-    while (*end && *end!='\n')
+  if (auto *path=DocSymbolFind(index,bytes,name)) {
+    auto *end=path;
+    while (end<index+bytes && *end!='\n')
       end++;
-    if (size_t(end-row)>size && row[size]=='\t' && !StrNCmpCpp(row,name,size)) {
+    if (end<index+bytes && end>path) {
       *end=0;
-      const uint64_t arg=reinterpret_cast<uintptr_t>(row+size+1);
+      const uint64_t arg=reinterpret_cast<uintptr_t>(path);
       link=MStrPrintCpp("FL:::/%s",1,&arg);
-      break;
     }
-    row=*end ? end+1 : end;
   }
   Free(index);
   return link;
