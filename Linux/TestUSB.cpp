@@ -29,6 +29,36 @@ static void TestPS2()
   assert(reads==16);
 }
 
+static void TestCameraWrap()
+{
+  constexpr unsigned slots=1024;
+  CXVideoRing<slots> ring;
+  unsigned link=0,owned[slots]{},cycle=1;
+  auto queue=[&] {
+    assert(!ring.Full());
+    if (ring.AtLink())
+      link=ring.cycle;
+    owned[ring.producer]=ring.cycle;
+    ring.Advance();
+  };
+  while (!ring.Full())
+    queue();
+  assert(ring.producer==slots-2 && !link);
+  for (unsigned i=0;i<256*(slots-1);i++) {
+    unsigned pos=i%(slots-1);
+    assert(ring.consumer==pos && owned[pos]==cycle);
+    ring.Complete();
+    queue();
+    // The CPU can see completion of the last buffer before the host
+    // controller fetches the link. Its cycle must still match.
+    if (pos==slots-2) {
+      assert(link==cycle);
+      cycle^=1;
+    }
+    assert(ring.Full() && owned[ring.producer]!=ring.cycle);
+  }
+}
+
 static void TestCameraPause()
 {
   constexpr uint32_t stream=(1<<24)|(3<<16)|(32<<10)|1;
@@ -158,6 +188,7 @@ int main()
 {
   TestPS2();
   TestScratch();
+  TestCameraWrap();
   TestCameraPause();
   TestISight();
   assert(USBLEDReport(1<<12)==2 && USBLEDReport(1<<13)==1 &&

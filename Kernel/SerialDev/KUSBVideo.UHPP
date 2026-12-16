@@ -76,6 +76,26 @@ bool XScratchInit(uint64_t (&pages)[N],unsigned count,uint64_t first)
 
 unsigned XCameraStart();
 uint32_t XCameraStatus();
+
+// The last entry links back to the beginning. Leave one data entry
+// unowned so the link changes cycle only after a transfer beyond it.
+template<unsigned N>
+struct CXVideoRing
+{
+  static_assert(N>=4);
+  unsigned consumer=0,producer=0,cycle=1;
+
+  bool Full() const { return (producer+1)%(N-1)==consumer; }
+  bool AtLink() const { return producer==N-2; }
+  void Advance()
+  {
+    if (AtLink())
+      cycle^=1;
+    producer=(producer+1)%(N-1);
+  }
+  void Complete() { consumer=(consumer+1)%(N-1); }
+};
+
 enum class XVideoEvent { Port,Overrun,Transfer,Invalid };
 
 constexpr XVideoEvent XVideoCompletion(uint32_t control,uint32_t status,
@@ -94,6 +114,7 @@ constexpr XVideoEvent XVideoCompletion(uint32_t control,uint32_t status,
 }
 
 bool XCameraReady();
+bool XCameraRestart();
 bool XCameraStop();
 void XCameraPoll(void (*packet)(const uint8_t *,unsigned));
 
