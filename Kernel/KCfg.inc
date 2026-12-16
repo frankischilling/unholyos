@@ -46,6 +46,9 @@
 %ifndef KCFG_BOOT_HD_PRT_NUM
 %define KCFG_BOOT_HD_PRT_NUM -1
 %endif
+%ifndef KCFG_AHCI_BOOT_LBA
+%define KCFG_AHCI_BOOT_LBA 0
+%endif
 %ifndef KCFG_HOME_DIR
 %define KCFG_HOME_DIR "::/Home"
 %endif
@@ -94,6 +97,9 @@
 %endif
 %if KCFG_BOOT_HD_BASE0 < 1 || KCFG_BOOT_HD_BASE0 > 0xFFF8 || KCFG_BOOT_HD_BASE1 < 1 || KCFG_BOOT_HD_BASE1 > 0xFFFD || KCFG_BOOT_HD_UNIT < 0 || KCFG_BOOT_HD_UNIT > 1 || KCFG_BOOT_HD_PRT_NUM < -1
 %error Invalid configured ATA ports, unit or partition
+%endif
+%if KCFG_AHCI_BOOT_LBA && (KCFG_AHCI_BOOT_LBA < 2048 || KCFG_AHCI_BOOT_LBA > 0xFFFFFFFF || KCFG_MOUNT_IDE_AUTO || KCFG_BOOT_DRV_LET != KCFG_FIRST_HD_DRV_LET)
+%error AHCI boot needs an MBR start sector, the first disk letter and IDE auto-mount disabled
 %endif
 %if KCFG_CACHE_MIN < 0 || KCFG_CACHE_MAX < KCFG_CACHE_MIN || KCFG_CACHE_MAX > 0x7FFFFFFF || KCFG_CACHE_LIMIT < 1 || KCFG_CACHE_LIMIT > 0xFFFFFFFF
 %error Invalid disk cache scaling range

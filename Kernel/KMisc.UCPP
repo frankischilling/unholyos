@@ -242,7 +242,7 @@ extern "C" void SndCpp(int8_t ona)
   if (!ona) {
     scrncast.ona = ona;
     OutU8(0x61, InU8(0x61) & ~3);
-    if (sys_efi.dvd)
+    if (sys_efi.dvd || BootAHCI())
       HDTone(0);
   } else if (ona != scrncast.ona) {
     scrncast.ona = ona;
@@ -253,7 +253,7 @@ extern "C" void SndCpp(int8_t ona)
     OutU8(0x42, period);
     OutU8(0x42, period >> 8);
     OutU8(0x61, 3 | InU8(0x61));
-    if (sys_efi.dvd)
+    if (sys_efi.dvd || BootAHCI())
       HDTone(period);
   }
 

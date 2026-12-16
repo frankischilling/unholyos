@@ -57,6 +57,14 @@ static void TestISight()
   auto mode=ISightMode(format,sizeof(format),600);
   assert(mode.alt==4 && mode.packet==768 && mode.mult==2);
   assert(!ISightMode(format,sizeof(format),1537).alt);
+  format[12]=1;
+  format[73]=0x81;
+  format[89]=0x81;
+  assert(W541Mode(format,sizeof(format),512).alt==2);
+  assert(W541Mode(format,sizeof(format),600).alt==4);
+  assert(!ISightMode(format,sizeof(format),512).alt);
+  format[12]=2;
+  format[73]=format[89]=0x82;
   format[14]='X';
   assert(!ISightMode(format,sizeof(format),512).alt);
   CUSBVideoTD td{};
@@ -183,5 +191,5 @@ int main()
   const std::vector<unsigned> expected{7,263,42,9,265,298,8,264};
   assert(keys==expected && USBScanCode(40)==28 && USBScanCode(79)==0xCD);
   assert(USBScanCode(228)==0x9D && !USBScanCode(255));
-  std::puts("USB input, iSight modes, transfers, frame assembly and color checks passed");
+  std::puts("USB input, iSight and W541 modes, transfers, frame assembly and color checks passed");
 }

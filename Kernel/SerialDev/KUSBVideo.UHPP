@@ -2,18 +2,19 @@
 
 #include <stdint.h>
 
-// Apple 05ac:8502, configuration 1, video streaming interface 1.
+// Both cameras stream YUY2 on interface 1, frame 3.
 struct CUSBVideoMode
 {
   unsigned alt,packet,mult;
   unsigned Bytes() const { return packet*mult; }
 };
 
-inline CUSBVideoMode ISightMode(const uint8_t *data,unsigned len,unsigned payload)
+inline CUSBVideoMode USBVideoMode(const uint8_t *data,unsigned len,unsigned payload,
+                                  uint8_t format,uint8_t endpoint)
 {
   CUSBVideoMode best{};
   unsigned alt=0;
-  bool yuy2=false,frame=false;
+  bool streaming=false,yuy2=false,frame=false;
   if (!payload || payload>3072)
     return best;
   while (len) {
@@ -24,15 +25,16 @@ inline CUSBVideoMode ISightMode(const uint8_t *data,unsigned len,unsigned payloa
     if (p[1]==4) {
       if (n<9)
         return {};
-      alt=p[2]==1 && p[5]==14 && p[6]==2?p[3]:0;
+      streaming=p[2]==1 && p[5]==14 && p[6]==2;
+      alt=streaming?p[3]:0;
       yuy2=false;
-    } else if (p[1]==0x24 && n>=27 && p[2]==4) {
-      yuy2=p[3]==2 && p[5]=='Y' && p[6]=='U' && p[7]=='Y' && p[8]=='2' &&
+    } else if (streaming && p[1]==0x24 && n>=27 && p[2]==4) {
+      yuy2=p[3]==format && p[5]=='Y' && p[6]=='U' && p[7]=='Y' && p[8]=='2' &&
            p[21]==16;
     } else if (yuy2 && p[1]==0x24 && n>=26 && p[2]==5 && p[3]==3 &&
                p[5]==64 && p[6]==1 && p[7]==240 && !p[8])
       frame=true;
-    else if (alt && p[1]==5 && n>=7 && p[2]==0x82 && (p[3]&3)==1 && p[6]==1) {
+    else if (alt && p[1]==5 && n>=7 && p[2]==endpoint && (p[3]&3)==1 && p[6]==1) {
       unsigned w=p[4]|p[5]<<8;
       CUSBVideoMode m{alt,w&2047,1+(w>>11)};
       if (m.packet<=1024 && m.mult<=3 && m.Bytes()>=payload &&
@@ -44,6 +46,21 @@ inline CUSBVideoMode ISightMode(const uint8_t *data,unsigned len,unsigned payloa
   }
   return frame?best:CUSBVideoMode{};
 }
+
+inline CUSBVideoMode ISightMode(const uint8_t *data,unsigned len,unsigned payload)
+{
+  return USBVideoMode(data,len,payload,2,0x82);
+}
+
+inline CUSBVideoMode W541Mode(const uint8_t *data,unsigned len,unsigned payload)
+{
+  return USBVideoMode(data,len,payload,1,0x81);
+}
+
+unsigned XCameraStart();
+bool XCameraReady();
+bool XCameraStop();
+void XCameraPoll(void (*packet)(const uint8_t *,unsigned));
 
 // EHCI section 3.3. Eight microframes use at most six data pages.
 struct alignas(128) CUSBVideoTD

@@ -17,7 +17,7 @@ struct CBootEFI
 static_assert(sizeof(CBootEFI)==32 && __builtin_offsetof(CBootEFI,frame)==16 &&
               __builtin_offsetof(CBootEFI,pitch)==24);
 extern uint8_t efi_stretch,efi_dim;
-#ifdef UNHOLYOS_BOOT_TESTS
+#if defined(UNHOLYOS_BOOT_TESTS) || defined(UNHOLYOS_BIOS_AHCI)
 static constexpr CBootEFI sys_efi{};
 #else
 extern "C" CBootEFI sys_efi;

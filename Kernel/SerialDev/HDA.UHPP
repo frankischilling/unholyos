@@ -9,6 +9,11 @@ struct CHDStatus
 };
 extern CHDStatus hd_status;
 
+constexpr bool HDThinkPad(uint32_t controller,uint32_t vendor,uint32_t subsystem)
+{
+  return controller==0x8C208086 && vendor==0x10EC0292 && subsystem==0x17AA2211;
+}
+
 void HDInit();
 void HDTone(unsigned period);
 extern "C" int64_t HDMicReadCpp(uint16_t *samples,int64_t frames);

@@ -4,6 +4,10 @@
 
 int main()
 {
+  static_assert(HDThinkPad(0x8C208086,0x10EC0292,0x17AA2211));
+  static_assert(!HDThinkPad(0x8C208086,0x10EC0292,0x17AA2210));
+  static_assert(!HDThinkPad(0x8C208086,0x10EC0885,0x17AA2211));
+  static_assert(!HDThinkPad(0x284B8086,0x10EC0292,0x17AA2211));
   uint32_t wave[4097]{};
   constexpr unsigned rate=18333*65536U/1000;
   assert(!HDSquare(wave,0,rate));
