@@ -205,8 +205,9 @@ test-supplemental-media: test-distro-probes
 
 DISTRO_DVDS := $(ISO) $(DISTRO_PROBE_ISO) $(HOME_DEFAULT_TOOLS_ISO) $(ACCOUNT_HOME_ISO) $(MP_RADIX_TEST_ISO)
 $(DISTRO_DVDS) $(HDD_IMAGE): $(AC_STANDBY)
-# SortHeaders and TOSDistro use the exact compressed name.
-$(DISTRO_DVDS) $(HDD_IMAGE) $(ORIGINAL_IMAGES): private ADAM_COMPRESSED := Adam/AExts.HC
+# TOSDistro copies these exact names into the debug Adam project.
+$(DISTRO_DVDS) $(HDD_IMAGE) $(ORIGINAL_IMAGES): private ADAM_COMPRESSED := \
+	$(addprefix Adam/,AExts.HC AMath.HC Training.HC AMem.HC TaskRep.HC)
 $(DISTRO_DVDS) $(HDD_IMAGE): private DISTRO_STANDBY_ARGS := --compress-at $(AC_STANDBY).Z $(AC_STANDBY)
 
 $(DISTRO_DVDS): $(KERNEL) $(NATIVE_MAP_FILES)

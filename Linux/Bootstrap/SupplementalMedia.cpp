@@ -326,9 +326,10 @@ static void VerifyBootDisk(const CFiles &dvd,const CFiles &disk,
             "Wrong DolDoc source: "+name);
     Require(!dvd.contains(path),"Duplicate uncompressed header: "+name);
   }
-  const std::string exts="Adam/AExts.HC";
-  Require(!dvd.contains(exts) && Expand(exts+".Z",FindFile(dvd,exts+".Z"))==FileRead(exts),
-          "Missing or duplicate Adam declarations");
+  for (const std::string file:{"Adam/AExts.HC","Adam/AMath.HC","Adam/Training.HC",
+                              "Adam/AMem.HC","Adam/TaskRep.HC"})
+    Require(!dvd.contains(file) && Expand(file+".Z",FindFile(dvd,file+".Z"))==FileRead(file),
+            "Wrong debug Adam source: "+file);
   VerifyDocLinks(dvd);
   for (const auto &[name,data]:dvd) {
     if (name=="0000Boot/0000Kernel.BIN.C") continue;

@@ -7088,7 +7088,10 @@ report.
 
 `Adam/MakeAdam.UCPP` compiles the original `AExts.HC`, `AMath.HC`, `Training.HC`,
 `AMem.HC`, `TaskRep.HC`, and `AMathODE.HC` before calling the graphics
-startup in `Adam/Gr/MakeGr.UCPP`. The graphics startup follows the source
+startup in `Adam/Gr/MakeGr.UCPP`. The first five use the compressed names
+that `Demo/AcctExample/TOS/TOSDistro.HC` copies into its debug project.
+`AdamSourceLoad` uses the file attributes to preserve the `.Z` suffix
+in the compiler's source links. The graphics startup follows the source
 order in `Adam/Gr/MakeGr.HC` for its loaded includes. It supplies the
 graphics AOT declarations and publishes the native adapters after the
 DolDoc setup succeeds. Adam owns the JIT functions and typed symbols
