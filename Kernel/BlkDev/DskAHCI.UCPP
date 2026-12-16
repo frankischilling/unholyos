@@ -6,7 +6,7 @@
 
 extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);
 
-// AHCI 1.3.1 sections 3, 4 and 10. The EFI guest owns one disk, one
+// AHCI 1.3.1 sections 3, 4 and 10. The guest owns one disk, one
 // command slot and one DMA buffer. A timed-out transfer can never touch a
 // caller's memory after the request returns.
 namespace {
@@ -188,8 +188,8 @@ bool AHCIFlush()
   return Issue(AHCI_FLUSH,0,0);
 }
 
-// The live DVD probes only on request. The hard-drive loader selects its
-// own image before the regular MBR mount. Never publish the parent disk.
+// The live DVD probes only on request. The BIOS loader supplies the start
+// sector of its volume. The EFI hard-drive loader selects a disk image.
 static int64_t MountOne()
 {
   if (!Start()) {
@@ -209,6 +209,24 @@ static int64_t MountOne()
   CMasterBoot mbr;
   if (!ATAReadCapacity(disk))
     return 0;
+  if (!sys_efi.dvd) {
+    auto read=[](uint64_t blk,uint8_t *p) {return AHCIRead(p,blk,1);};
+    AHCIImage::CExtent volume{};
+    int part=AHCIImage::BootPartition(read,sectors,kcfg_ahci_boot_lba,volume);
+    if (part<0) {
+      BootSerialReport("AHCI boot partition rejected\r\n");
+      return 0;
+    }
+    auto *bd=BlkDevNextFreeSlot(blkdev.first_hd_drv_let,BDT_ATA);
+    if (!bd)
+      return 0;
+    bd->base0=base;
+    if (BlkDevAddCpp(bd,part,false,false)!=1)
+      return 0;
+    writable={volume.start,volume.start+volume.count};
+    BootSerialReport("AHCI mounted BIOS boot partition\r\n");
+    return 1;
+  }
   if (!sys_efi.bytes && !image.count) {
     auto read=[](uint64_t blk,uint8_t *p) {return AHCIRead(p,blk,1);};
     AHCIImage::CExtent found{};
@@ -275,6 +293,8 @@ static int64_t MountOne()
 
 int64_t MountAHCI()
 {
+  if (!sys_efi.dvd && !kcfg_ahci_boot_lba)
+    return 0;
   if (__atomic_test_and_set(&mounting,__ATOMIC_ACQUIRE))
     return 0;
   int64_t count=MountOne();

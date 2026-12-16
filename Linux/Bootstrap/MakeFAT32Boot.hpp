@@ -80,7 +80,8 @@ static size_t BootDirSize(const CHDBootEntry &entry)
 static void BootAllocate(CHDBootEntry &entry,std::vector<uint8_t> &fat,uint32_t &next)
 {
   size_t size=entry.is_dir?BootDirSize(entry):entry.data.size();
-  uint32_t count=(size+sizeof(Cluster)-1)/sizeof(Cluster);
+  const uint32_t bytes=spc*sector_size;
+  uint32_t count=(size+bytes-1)/bytes;
   if (count>clusters+2-next)
     throw std::runtime_error("FAT32 boot volume is full");
   if (count) {

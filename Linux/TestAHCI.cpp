@@ -142,9 +142,55 @@ static void ImageChecks()
   assert(!Find(read,79999,disk));
 }
 
+static void BIOSChecks()
+{
+  using namespace AHCIImage;
+  uint8_t mbr[512]{},boot[512]{};
+  auto put=[](uint8_t *p,uint32_t x) {std::memcpy(p,&x,4);};
+  constexpr uint32_t start=363802624,size=136314880;
+  mbr[510]=boot[510]=0x55;
+  mbr[511]=boot[511]=0xAA;
+  mbr[450]=0x0B;
+  put(mbr+454,2048);
+  put(mbr+458,2097152);
+  mbr[466]=0x83;
+  put(mbr+470,2099200);
+  put(mbr+474,start-2099200);
+  mbr[482]=0x0C;
+  put(mbr+486,start);
+  put(mbr+490,size);
+  boot[12]=2;
+  put(boot+28,start);
+  put(boot+32,size);
+  std::memcpy(boot+71,"UNHOLYOS   ",11);
+  auto read=[&](uint64_t blk,uint8_t *out) {
+    if (blk && blk!=start)
+      return false;
+    std::memcpy(out,blk?boot:mbr,512);
+    return true;
+  };
+  CExtent volume{};
+  assert(BootPartition(read,start+size,start,volume)==2);
+  assert(volume.start==start && volume.count==size);
+  assert(BootPartition(read,start+size,2048,volume)<0);
+  assert(BootPartition(read,start+size-1,start,volume)<0);
+  put(mbr+474,start-2099200+1);
+  assert(BootPartition(read,start+size,start,volume)<0);
+  put(mbr+474,start-2099200);
+  mbr[466]=0x0F;
+  assert(BootPartition(read,start+size,start,volume)<0);
+  mbr[466]=0x83;
+  boot[71]='X';
+  assert(BootPartition(read,start+size,start,volume)<0);
+  boot[71]='U';
+  put(boot+28,2048);
+  assert(BootPartition(read,start+size,start,volume)<0);
+}
+
 int main()
 {
   ImageChecks();
+  BIOSChecks();
   uint16_t id[256]{};
   assert(!AHCISectors(id));
   id[49]=0x300;

@@ -745,6 +745,15 @@ uint64_t cam_lease,cam_deadline;
 
 void CameraOff()
 {
+  if (kcfg_ahci_boot_lba) {
+    if (!XCameraStop())
+      high_fault=true;
+    Free(cam_alloc);
+    cam_alloc=nullptr;
+    cam=nullptr;
+    VGAFlush();
+    return;
+  }
   auto *op=high_bus[1].op;
   op[0]=0;
   bool halted=HighWait(op[1],1<<12,1<<12,100);
@@ -769,6 +778,13 @@ void CameraOff()
 // Return the failed negotiation step for the terminal diagnostic.
 unsigned CameraStart()
 {
+  if (kcfg_ahci_boot_lba) {
+    cam_frame={};
+    cam_frames=cam_errors=0;
+    auto step=XCameraStart();
+    cam_deadline=GetTSC()+Ticks(4000);
+    return step;
+  }
   auto &bus=high_bus[1];
   if (!HighReset(bus,29,cam_port))
     return 1;
@@ -832,8 +848,23 @@ void CameraPublish()
   __atomic_clear(&cam_copy,__ATOMIC_RELEASE);
 }
 
+void CameraPacket(const uint8_t *data,unsigned bytes)
+{
+  if (!data) {
+    ++cam_errors;
+    cam_frame.bad=true;
+  } else if (bytes && cam_frame.Packet(data,bytes,cam->image,sizeof(cam->image))) {
+    CameraPublish();
+    cam_deadline=GetTSC()+Ticks(3000);
+  }
+}
+
 void CameraPoll()
 {
+  if (kcfg_ahci_boot_lba) {
+    XCameraPoll(CameraPacket);
+    return;
+  }
   auto *op=high_bus[1].op;
   unsigned now=(op[3]>>3)&1023;
   unsigned elapsed=(now-cam_cursor)&1023;
@@ -854,10 +885,7 @@ void CameraPoll()
         cam_frame.bad=true;
       } else if (n) {
         __atomic_thread_fence(__ATOMIC_ACQUIRE);
-        if (cam_frame.Packet(cam->data[slot]+i*cam_bytes,n,cam->image,sizeof(cam->image))) {
-          CameraPublish();
-          cam_deadline=GetTSC()+Ticks(3000);
-        }
+        CameraPacket(cam->data[slot]+i*cam_bytes,n);
       }
     }
     td.Arm(cam_bytes);
@@ -975,11 +1003,11 @@ void Poll(CUSBPort &p)
 // The window manager closes abandoned previews even in text mode.
 void ISightService()
 {
-  if (!sys_efi.frame || __atomic_load_n(&camera_state,__ATOMIC_ACQUIRE)!=2)
+  if (__atomic_load_n(&camera_state,__ATOMIC_ACQUIRE)!=2)
     return;
   auto lease=__atomic_load_n(&cam_lease,__ATOMIC_ACQUIRE);
   if (!(SYS_RUN_LEVEL&RLF_VGA) || GetTSC()>=lease || GetTSC()>=cam_deadline ||
-      !HighReady(&high_bus[1],cam_port)) {
+      !(kcfg_ahci_boot_lba?XCameraReady():HighReady(&high_bus[1],cam_port))) {
     if (__atomic_test_and_set(&cam_copy,__ATOMIC_ACQUIRE))
       return;
     CameraOff();
@@ -992,16 +1020,16 @@ void ISightService()
 
 const uint8_t *ISightDisplay(const CTask *task)
 {
-  return sys_efi.frame && __atomic_load_n(&camera_state,__ATOMIC_ACQUIRE)==2 &&
+  return __atomic_load_n(&camera_state,__ATOMIC_ACQUIRE)==2 &&
          __atomic_load_n(&cam_preview,__ATOMIC_RELAXED) && task==__atomic_load_n(&cam_owner,__ATOMIC_ACQUIRE) &&
          cam_frames?cam->bgr:nullptr;
 }
 
 extern "C" int64_t WebCamStartCpp(uint8_t preview)
 {
-  if (!sys_efi.frame || !sys_efi.dvd || !(SYS_RUN_LEVEL&RLF_VGA) ||
-      !sys_winmgr_task || high_bus[1].ports<=cam_port || high_fault) {
-    PutS("iSight needs the iMac EFI USB controller.\n");
+  if ((!kcfg_ahci_boot_lba && (!sys_efi.frame || !sys_efi.dvd || high_bus[1].ports<=cam_port)) ||
+      !(SYS_RUN_LEVEL&RLF_VGA) || !sys_winmgr_task || high_fault) {
+    PutS("Webcam controller unavailable.\n");
     return 0;
   }
   if (__atomic_test_and_set(&transferring,__ATOMIC_ACQUIRE)) {
@@ -1010,7 +1038,7 @@ extern "C" int64_t WebCamStartCpp(uint8_t preview)
   }
   if (high_disk==&high_bus[1] || __atomic_load_n(&camera_state,__ATOMIC_ACQUIRE)) {
     __atomic_clear(&transferring,__ATOMIC_RELEASE);
-    PutS("iSight controller busy.\n");
+    PutS("Webcam controller busy.\n");
     return 0;
   }
   // The code heap is identity mapped below 2 GiB. Allocate only on open
@@ -1018,7 +1046,7 @@ extern "C" int64_t WebCamStartCpp(uint8_t preview)
   cam_alloc=CAlloc(sizeof(CCameraBuffers)+4095,adam_task->code_heap);
   if (!cam_alloc) {
     __atomic_clear(&transferring,__ATOMIC_RELEASE);
-    PutS("No low memory for iSight.\n");
+    PutS("No low memory for webcam.\n");
     return 0;
   }
   cam=reinterpret_cast<CCameraBuffers *>((uintptr_t(cam_alloc)+4095)&~uintptr_t(4095));
@@ -1032,7 +1060,7 @@ extern "C" int64_t WebCamStartCpp(uint8_t preview)
   __atomic_clear(&transferring,__ATOMIC_RELEASE);
   if (step) {
     uint64_t args[]{step,bulk_error};
-    PrintCpp("iSight setup %d TD %08X\n",2,args);
+    PrintCpp(kcfg_ahci_boot_lba?"Webcam setup %d status %08X\n":"iSight setup %d TD %08X\n",2,args);
     return 0;
   }
   __atomic_store_n(&cam_lease,GetTSC()+Ticks(2000),__ATOMIC_RELEASE);
@@ -1044,7 +1072,7 @@ extern "C" int64_t WebCamStartCpp(uint8_t preview)
 
 static bool CameraOwned()
 {
-  return sys_efi.frame && __atomic_load_n(&camera_state,__ATOMIC_ACQUIRE)==2 &&
+  return __atomic_load_n(&camera_state,__ATOMIC_ACQUIRE)==2 &&
          __atomic_load_n(&cam_owner,__ATOMIC_ACQUIRE)==CurrentTask();
 }
 
@@ -1101,7 +1129,8 @@ extern "C" int64_t ISightPreviewCpp()
     SleepCpp(10);
   }
   uint64_t args[]{cam_frames,cam_errors};
-  PrintCpp("iSight closed. %d frames, %d USB errors.\n",2,args);
+  PrintCpp(kcfg_ahci_boot_lba?"Webcam closed. %d frames, %d USB errors.\n":
+           "iSight closed. %d frames, %d USB errors.\n",2,args);
   return cam_frames;
 }
 

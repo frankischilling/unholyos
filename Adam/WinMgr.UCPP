@@ -776,7 +776,7 @@ extern "C" [[noreturn]] void WinMgrLoopCpp()
     if (SYS_RUN_LEVEL & RLF_ADAM_SERVER)
       TaskKillDying();
     WinMgrSleepCpp();
-    if (sys_efi.dvd)
+    if (sys_efi.dvd || kcfg_ahci_boot_lba)
       USBService();
     if (!WinTaskDerivedValsUpdate())
       continue;

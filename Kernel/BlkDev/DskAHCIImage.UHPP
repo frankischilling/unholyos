@@ -2,8 +2,8 @@
 
 #include <stdint.h>
 
-// Read-only discovery for the EFI hard-drive build. Use a dedicated
-// GPT extent or a contiguous image. Keep the parent disk outside the guest.
+// The BIOS loader selects a primary MBR volume. EFI uses a dedicated
+// GPT extent or a contiguous image.
 namespace AHCIImage {
 inline uint16_t U16(const uint8_t *p)
 {
@@ -34,6 +34,41 @@ struct CExtent
 {
   uint64_t start,count;
 };
+
+// DskAddDev.HC numbers nonempty entries. Require disjoint primary
+// partitions before giving the BIOS boot volume a writable sector range.
+template<class Read>
+int BootPartition(Read read,uint64_t sectors,uint32_t start,CExtent &result)
+{
+  uint8_t mbr[512],boot[512];
+  if (start<2048 || !read(0,mbr) || U16(mbr+510)!=0xAA55)
+    return -1;
+  CExtent used[4];
+  int selected=-1,count=0;
+  for (unsigned i=0;i<4;i++) {
+    auto *p=mbr+446+16*i;
+    auto type=p[4];
+    if (!type)
+      continue;
+    uint64_t first=U32(p+8),size=U32(p+12);
+    if (type==0xEE || type==5 || type==15 || type==0x85 ||
+        !first || !size || first+size>sectors)
+      return -1;
+    for (int j=0;j<count;j++)
+      if (first<used[j].start+used[j].count && first+size>used[j].start)
+        return -1;
+    if (first==start && (type==0x0B || type==0x0C))
+      selected=count;
+    used[count++]={first,size};
+  }
+  if (selected<0 || !read(start,boot) || U16(boot+510)!=0xAA55 ||
+      U16(boot+11)!=512 || U32(boot+28)!=start ||
+      U32(boot+32)!=used[selected].count || U64(boot+71)!=0x534F594C4F484E55ULL ||
+      U16(boot+79)!=0x2020 || boot[81]!=' ')
+    return -1;
+  result=used[selected];
+  return selected;
+}
 
 struct CData
 {

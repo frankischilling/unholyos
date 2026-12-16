@@ -157,8 +157,8 @@ extern "C" void KMainCpp()
     BootInitError("memory pools\r\n");
     return;
   }
-  if (sys_efi.dvd) {
-    BootSerialReport("EFI usable RAM ");
+  if (sys_efi.dvd || kcfg_ahci_boot_lba) {
+    BootSerialReport(sys_efi.dvd?"EFI usable RAM ":"BIOS usable RAM ");
     SerialPutHex(BIOSTotalMem());
     SerialPutS(" data pool ");
     SerialPutHex(SYS_DATA_BP?SYS_DATA_BP->alloced_u8s:0);
@@ -240,6 +240,11 @@ extern "C" void KMainCpp()
   if ((!sys_efi.dvd || sys_efi.mp_page) && !kcfg_no_mp) {
     BootPutS("MultiCore Start");
     Core0StartMP();
+    if (kcfg_ahci_boot_lba) {
+      BootSerialReport("Online processors ");
+      SerialPutHex(mp_cnt);
+      SerialPutS("\r\n");
+    }
     SYS_RUN_LEVEL |= RLF_MP;
   }
   if (!KbdMsInit()) {
@@ -250,8 +255,9 @@ extern "C" void KMainCpp()
   if (sys_efi.dvd) {
     BootPutS("Starting USB input");
     USBInitAll();
-    HDInit();
   }
+  if (sys_efi.dvd || kcfg_ahci_boot_lba)
+    HDInit();
   if (!KbdInit())
     BootInitError("the PS/2 keyboard\r\n");
   if ((sys_efi.dvd && USBMouse()) || MsHardDrvrInstall())

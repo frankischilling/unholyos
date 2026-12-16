@@ -1,4 +1,5 @@
 #include <array>
+#include <charconv>
 #include <cstdint>
 #include <fstream>
 #include <iostream>
@@ -14,12 +15,26 @@
 #include "CompressList.hpp"
 #include "../../Kernel/BlkDev/DskAddDev.UHPP"
 
-// A small, sparse FAT32 disk with two mirrored FATs and a primary MBR partition.
-constexpr uint32_t sector_size=512, spc=2, reserved=32, fat_sects=513,
-                   clusters=65536, part=2048, first=reserved+2*fat_sects,
-                   total=first+clusters*spc;
+// Default geometry for the small IDE disk and filesystem fixtures.
+constexpr uint32_t sector_size=512,reserved=32;
+static uint32_t spc=2,fat_sects=513,clusters=65536,part=2048,
+                first=reserved+2*fat_sects,total=first+clusters*spc;
 using Sector=std::array<uint8_t,sector_size>;
-using Cluster=std::array<uint8_t,sector_size*spc>;
+using Cluster=std::array<uint8_t,sector_size*2>;
+
+static void AHCIPosition(std::string_view lba)
+{
+  auto end=lba.data()+lba.size();
+  auto parsed=std::from_chars(lba.data(),end,part);
+  // Leave more than 64 GiB of file space after FATs and system files.
+  total=65U*1024*1024*2;
+  if (parsed.ec!=std::errc{} || parsed.ptr!=end || part<2048 || part>UINT32_MAX-total)
+    throw std::runtime_error("Invalid AHCI boot partition start");
+  spc=64;
+  fat_sects=(total/spc+2+127)/128;
+  first=reserved+2*fat_sects;
+  clusters=(total-first)/spc;
+}
 
 static void Put16(uint8_t *p,uint16_t n)
 {
@@ -97,7 +112,7 @@ static std::vector<uint8_t> ReadFile(const char *path,bool allow_empty=false)
   std::ifstream file(path, std::ios::binary | std::ios::ate);
   const auto size = file.tellg();
   if (size < 0 || (!allow_empty && !size) ||
-      uint64_t(size) > uint64_t(clusters) * sizeof(Cluster))
+      uint64_t(size)>std::min<uint64_t>(UINT32_MAX,uint64_t(clusters)*spc*sector_size))
     throw std::runtime_error(std::string("Invalid FAT32 input size: ")+path);
   std::vector<uint8_t> data(static_cast<size_t>(size));
   if (!file.seekg(0).read(reinterpret_cast<char *>(data.data()), data.size()))
@@ -181,7 +196,8 @@ static void WriteHeaders(std::ofstream &out,const Sector &mbr,const Sector &boot
   Write(out,part,boot);Write(out,part+6,boot);
   Sector info{};
   Put32(info.data(),0x41615252);Put32(info.data()+484,0x61417272);
-  Put32(info.data()+488,0xFFFFFFFF);Put32(info.data()+492,next);
+  Put32(info.data()+488,spc==64?clusters+2-next:0xFFFFFFFF);
+  Put32(info.data()+492,next);
   Put32(info.data()+508,0xAA550000);
   Write(out,part+1,info);Write(out,part+7,info);
 }
@@ -193,7 +209,12 @@ int main(int argc,char **argv)
   try {
     std::string_view mode=argc>2?argv[2]:"";
     if (argc>=8 && mode=="boot") {
-      WriteBootDisk(argv[1],argv[3],argv[4],argv[5],argv[6],argv[7],argc-8,argv+8);
+      int options=8;
+      if (argc>=10 && std::string_view(argv[8])=="--ahci-lba") {
+        AHCIPosition(argv[9]);
+        options=10;
+      }
+      WriteBootDisk(argv[1],argv[3],argv[4],argv[5],argv[6],argv[7],argc-options,argv+options);
       return 0;
     }
     const bool dictionary = argc == 5 && mode == "dictionary";
@@ -204,7 +225,7 @@ int main(int argc,char **argv)
       std::cerr<<"Usage: MakeFAT32 disk.img "
                  "[invalid|writable|dictionary defs words|generator input source]\n"
                  "       MakeFAT32 disk.img boot letter mbr stage2 vbr kernel "
-                 "[--dir path|--file-at path source|--compress-at path source|--compress-list list]...\n";
+                 "[--ahci-lba sector] [--dir path|--file-at path source|--compress-at path source|--compress-list list]...\n";
       return 2;
     }
     std::ofstream out(argv[1],std::ios::binary|std::ios::trunc);

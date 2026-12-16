@@ -792,11 +792,11 @@ int64_t MountEFIDVD();
 static CDrv *BootHDMount()
 {
   auto let=blkdev.boot_drv_let;
-  if (sys_efi.dvd) {
+  if (sys_efi.dvd || kcfg_ahci_boot_lba) {
     TimeCal();
     if (sys_efi.bytes || !MountAHCI())
       return nullptr;
-    if (!kcfg_dont_probe)
+    if (sys_efi.dvd && !kcfg_dont_probe)
       MountEFIDVD();
     auto *drive=MountedDrive(let);
     return drive && drive->bd && AHCIMatches(*drive->bd) && BlkDevInitCpp(drive->bd)

@@ -322,8 +322,19 @@ static void GrCameraWin(CTask *task,const uint8_t *bgr)
   int x=preview.left,y=preview.top;
   for (int j=y<0?0:y;j<y+preview.h && j<GR_HEIGHT;j++)
     for (int i=x<0?0:x;i<x+preview.w && i<GR_WIDTH;i++)
-      if (task->win_z_num>=gr.win_z_buf[j/8*TEXT_COLS+i/8])
-        p[j*GR_WIDTH+i]=0x70;
+      if (task->win_z_num>=gr.win_z_buf[j/8*TEXT_COLS+i/8]) {
+        if (sys_efi.frame)
+          p[j*GR_WIDTH+i]=0x70;
+        else {
+          auto *pixel=bgr+3*((j-y)*240/preview.h*320+(i-x)*320/preview.w);
+          unsigned peak=pixel[0]>pixel[1]?pixel[0]:pixel[1];
+          if (pixel[2]>peak)
+            peak=pixel[2];
+          unsigned threshold=peak*2/3;
+          p[j*GR_WIDTH+i]=(peak>=160?8:0)|(pixel[2]>threshold?4:0)|
+                          (pixel[1]>threshold?2:0)|(pixel[0]>threshold?1:0);
+        }
+      }
 }
 
 static void GrUpdateEFI(const uint8_t *src,uint8_t *cache,bool flush)
@@ -424,7 +435,7 @@ static bool GrUpdateTaskWin(CTask *task)
   } else if (!(task->win_inhibit & WIF_SELF_DOC))
     DocUpdateTaskDocs(task);
 
-  if (sys_efi.frame && drawn && TaskValidateCpp(task))
+  if ((sys_efi.frame || kcfg_ahci_boot_lba) && drawn && TaskValidateCpp(task))
     if (auto *bgr=ISightDisplay(task))
       GrCameraWin(task,bgr);
 
