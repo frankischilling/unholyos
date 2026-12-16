@@ -1,9 +1,33 @@
 #include "../Kernel/SerialDev/KUSB.UHPP"
 #include "../Kernel/SerialDev/KUSBStorage.UHPP"
 #include "../Kernel/SerialDev/KUSBVideo.UHPP"
+#include "../Kernel/SerialDev/Mouse.UHPP"
 #include <cassert>
 #include <cstdio>
 #include <vector>
+
+static void TestPS2()
+{
+  for (unsigned c=0;c<256;c++) {
+    assert((KbdMsConfig(c,false)&0x73)==0x61);
+    assert((KbdMsConfig(c,true)&0x73)==0x43);
+    assert((KbdMsConfig(c,true)&0x8C)==(c&0x8C));
+  }
+  unsigned reads=0;
+  std::vector<unsigned> sent;
+  auto send=[&](uint8_t cmd) {sent.push_back(cmd);return cmd!=0xF6;};
+  assert(MsHardRelative(send,[&](uint8_t &v) {
+    if (++reads<6)
+      return false;
+    v=reads==6?0xAA:0;
+    return true;
+  }));
+  assert(reads==7 && (sent==std::vector<unsigned>{0xFF,0xF6,0xF4}));
+  reads=0;
+  assert(!MsHardRelative([](uint8_t cmd) {return cmd!=0xF4;},
+                         [&](uint8_t &) {reads++;return false;}));
+  assert(reads==16);
+}
 
 static void TestWheel()
 {
@@ -96,6 +120,7 @@ static void TestISight()
 
 int main()
 {
+  TestPS2();
   TestISight();
   assert(USBLEDReport(1<<12)==2 && USBLEDReport(1<<13)==1 &&
          USBLEDReport(1<<14)==4 && USBLEDReport(0xFFFFFFFF)==7);

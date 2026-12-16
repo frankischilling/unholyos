@@ -1,5 +1,6 @@
 #include "../KernelB.UHPP"
 #include "KUSB.UHPP"
+#include "Mouse.UHPP"
 #include "../BootEFI.UHPP"
 
 #include <bit>
@@ -149,6 +150,8 @@ void MsHardStageByte(uint8_t raw_byte)
   auto &packet = *ms_hard.fifo;
   if (now - uint64_t(ms_hard.timestamp) > uint64_t(cnts.time_stamp_freq) / 8)
     packet.out_ptr = packet.in_ptr;
+  if (BootAHCI() && !FifoCnt(packet) && !(raw_byte&8))
+    return;
   ms_hard.timestamp = now;
   FifoIns(packet, raw_byte);
   if (FifoCnt(packet) == ms_hard.pkt_size) {
@@ -194,6 +197,22 @@ static bool MsHardGetType()
 
 static bool MsHardRst()
 {
+  if (BootAHCI()) {
+    ms_hard.has_ext_bttns=ms_hard.has_wheel=false;
+    ms_hard.pkt_size=3;
+    KbdCmdSend(KBD_CTRL,0xAD);
+    bool enabled=KbdCmdSend(KBD_CTRL,0xA8);
+    if (enabled)
+      enabled=MsHardRelative(KbdMsCmdAck,[](uint8_t &b) {return KbdCmdRead(b,true);});
+    // Read the controller byte with both ports quiet. Always restore the
+    // keyboard, including when a touchpad did not acknowledge streaming.
+    KbdCmdSend(KBD_CTRL,0xA7);
+    KbdMsConfigure(true);
+    KbdCmdSend(KBD_CTRL,0xAE);
+    bool aux=KbdCmdSend(KBD_CTRL,0xA8);
+    BootSerialReport(enabled?"PS/2 relative pointer ready\r\n":"PS/2 pointer polling\r\n");
+    return aux;
+  }
   uint8_t reply;
   bool okay = KbdCmdSend(KBD_CTRL, 0xAD) && KbdCmdSend(KBD_CTRL, 0xA8) &&
               KbdMsCmdAck(0xFF) && KbdCmdRead(reply, true) && reply == 0xAA &&
@@ -372,7 +391,8 @@ extern "C" void KbdMsHndlr(bool poll_kbd, bool poll_ms)
     return;
   if (sys_efi.dvd)
     USBPoll();
-  if (!kbd.rst && ((poll_kbd && !(sys_efi.dvd && USBKeyboard())) ||
+  if (!kbd.rst && ((BootAHCI() && poll_ms) ||
+      (poll_kbd && !(sys_efi.dvd && USBKeyboard())) ||
       (poll_ms && ms_hard.installed && !(sys_efi.dvd && USBMouse()) && !ms_hard.irqs_working))) {
     auto flags = GetRFlags();
     asm volatile("cli" ::: "memory");
