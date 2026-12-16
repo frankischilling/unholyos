@@ -69,8 +69,9 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.cmd(R"("Source rows %d %d %d\n",bsf_line,bt_line,len_line;)");
   test.wait_text("Source rows 10 14 61");
   test.cmd(R"(U8 *source_path=DocLinkFile("FI:::/Doc/Source/Kernel/KernelB.HH");)");
-  test.cmd(R"("Source path %s\n",source_path;Free(source_path);)");
-  test.wait_text("Source path T:/Doc/Source/Kernel/KernelB.HH.Z");
+  test.cmd(R"("Source path %d %s\n",*source_path==blkdev.boot_drv_let,source_path+1;)");
+  test.wait_text("Source path 1 :/Doc/Source/Kernel/KernelB.HH.Z");
+  test.cmd("Free(source_path);");
   test.enter_setup(R"(Ed("FF:::/Adam/TaskSettings.HC,SettingsPush");)");
   test.wait_text("CTaskSettings *SettingsPush(");
   test.key("shift-esc");
