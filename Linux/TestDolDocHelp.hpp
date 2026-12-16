@@ -63,6 +63,14 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.enter_setup(R"(Ed("MN:Bsf");)");
   test.wait_text("IC_BSF I64 Bsf(");
   test.key("shift-esc");
+  test.cmd("I64 bsf_line,bt_line,len_line;");
+  test.cmd(R"(EdLinkCvt("MN:Bsf",,,&bsf_line);EdLinkCvt("MN:Bt",,,&bt_line);)");
+  test.cmd(R"(EdLinkCvt("MN:StrLen",,,&len_line);)");
+  test.cmd(R"("Source rows %d %d %d\n",bsf_line,bt_line,len_line;)");
+  test.wait_text("Source rows 10 14 61");
+  test.cmd(R"(U8 *source_path=DocLinkFile("FI:::/Doc/Source/Kernel/KernelB.HH");)");
+  test.cmd(R"("Source path %s\n",source_path;Free(source_path);)");
+  test.wait_text("Source path T:/Doc/Source/Kernel/KernelB.HH.Z");
   test.enter_setup(R"(Ed("FF:::/Adam/TaskSettings.HC,SettingsPush");)");
   test.wait_text("CTaskSettings *SettingsPush(");
   test.key("shift-esc");

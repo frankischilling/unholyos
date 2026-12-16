@@ -45,12 +45,40 @@ static const char *DocLinkBaseName(const char *path)
       name=path+1;
   return name;
 }
+
+// These paths are already absolute. On a RedSea DVD the directory lookup
+// can try both leaf names without changing the caller's directory twice.
+static bool DocDVDFile(const char *path,CRedSeaDirEntry &entry,size_t &prefix)
+{
+  if (*path!=blkdev.boot_drv_let || path[1]!=':' || path[2]!='/' ||
+      StrLen(DocLinkBaseName(path))>=CDIR_FILENAME_LEN)
+    return false;
+  const auto *dv=Let2DrvCpp(*path,false);
+  return dv && dv->fs_type==FSt_REDSEA && dv->bd && dv->bd->type==BDT_ATAPI &&
+         FsFileLookup(*dv,path+2,true,false,entry,prefix);
+}
+
 extern "C" char *DocLinkPathModule(const char *name)
 {
   constexpr auto flags=FUF_JUST_FILES|FUF_Z_OR_NOT_Z;
   auto *path=FileNameAbs(name,*CurrentTask());
   if (!path)
     return nullptr;
+  CRedSeaDirEntry dvd;
+  size_t prefix;
+  if (DocDVDFile(path,dvd,prefix)) {
+    prefix+=2;
+    if (!StrNCmpCpp(path+prefix,dvd.name,CDIR_FILENAME_LEN))
+      return path;
+    const size_t len=StrLen(dvd.name)+1;
+    auto *full=reinterpret_cast<char *>(MAlloc(prefix+len,CurrentTask()->data_heap));
+    if (full) {
+      MemCpy(full,path,prefix);
+      MemCpy(full+prefix,dvd.name,len);
+      Free(path);
+      return full;
+    }
+  }
   CDirEntry entry;
   if (FileFindCpp(path,&entry,flags)) {
     Free(path);
@@ -91,14 +119,46 @@ extern "C" char *DocLinkPathModule(const char *name)
   return entry.full_name;
 }
 
+static constexpr char symbol_file[]="::/Doc/Source/Symbols.TXT.Z";
+static const char *dvd_symbols;
+static size_t dvd_symbol_bytes;
+static const CBlkDev *symbol_dvd;
+
+static const CBlkDev *DocBootDVD()
+{
+  const auto *dv=Let2DrvCpp(blkdev.boot_drv_let,false);
+  const auto *bd=dv ? dv->bd : nullptr;
+  return bd && bd->type==BDT_ATAPI &&
+         (bd->flags&(BDF_READ_ONLY|BDF_READ_ONLY_OVERRIDE))==BDF_READ_ONLY ? bd : nullptr;
+}
+
+void DocLinkIndexInit()
+{
+  // The DVD index describes the running build. Publish it with Adam's
+  // source table so readers never have to expand it or modify shared rows.
+  const auto *dvd=DocBootDVD();
+  if (dvd && !dvd_symbols && FileFindCpp(symbol_file,nullptr,FUF_JUST_FILES)) {
+    symbol_dvd=dvd;
+    dvd_symbols=reinterpret_cast<const char *>(FileReadCpp(symbol_file,&dvd_symbol_bytes,nullptr));
+  }
+}
+
 extern "C" char *DocLinkSymbolModule(const char *name,const char *filename)
 {
-  if (filename && FileFindCpp(filename,nullptr,
-                              FUF_JUST_FILES|FUF_Z_OR_NOT_Z|FUF_SCAN_PARENTS))
-    return nullptr;
-  size_t bytes;
-  auto *index=reinterpret_cast<char *>(
-      FileReadCpp("::/Doc/Source/Symbols.TXT.Z",&bytes,nullptr));
+  if (filename) {
+    CRedSeaDirEntry dvd;
+    size_t prefix;
+    if (DocDVDFile(filename,dvd,prefix) ||
+        FileFindCpp(filename,nullptr,FUF_JUST_FILES|FUF_Z_OR_NOT_Z|FUF_SCAN_PARENTS))
+      return nullptr;
+  }
+  size_t bytes=dvd_symbol_bytes;
+  const char *index=dvd_symbols && DocBootDVD()==symbol_dvd ? dvd_symbols : nullptr;
+  uint8_t *owned=nullptr;
+  if (!index) {
+    owned=FileReadCpp(symbol_file,&bytes,nullptr);
+    index=reinterpret_cast<const char *>(owned);
+  }
   if (!index)
     return nullptr;
   char *link=nullptr;
@@ -107,12 +167,17 @@ extern "C" char *DocLinkSymbolModule(const char *name,const char *filename)
     while (end<index+bytes && *end!='\n')
       end++;
     if (end<index+bytes && end>path) {
-      *end=0;
-      const uint64_t arg=reinterpret_cast<uintptr_t>(path);
-      link=MStrPrintCpp("FL:::/%s",1,&arg);
+      constexpr char prefix[]="FL:::/";
+      const size_t len=end-path;
+      link=reinterpret_cast<char *>(MAlloc(sizeof(prefix)+len,CurrentTask()->data_heap));
+      if (link) {
+        MemCpy(link,prefix,sizeof(prefix)-1);
+        MemCpy(link+sizeof(prefix)-1,path,len);
+        link[sizeof(prefix)-1+len]=0;
+      }
     }
   }
-  Free(index);
+  Free(owned);
   return link;
 }
 
