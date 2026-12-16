@@ -76,4 +76,4 @@ There are also changes to how windows route input, how tasks are cleaned up, and
 
 The documented USB paths cover specific Intel controllers and device types. The iSight driver targets the built-in camera on the iMac8,1. Physical optical reading, headphone switching, and microphone levels still need checks in the cited hardware records. Matching the full HolyC language and runtime, all tools and games, and behavior across the supported hardware remains broader than the individual tests reported here. [Hardware tracking](https://github.com/frankischilling/unholyos/issues/992) · [Rewrite audit](https://github.com/frankischilling/unholyos/blob/main/docs/RewriteAudit.md)
 
-The [technical comparison](feature-comparison.md) has the subsystem tables and test links. The [tracked-path inventory](tracked-path-inventory.tsv) lists all 2,848 distinct paths across the two source trees and identifies unchanged files, edited files, and possible source translations.
+For source mappings and remaining differences, see the [rewrite audit](docs/RewriteAudit.md) and [source layout](docs/SourceLayout.md).
