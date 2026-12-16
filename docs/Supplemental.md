@@ -100,9 +100,10 @@ guest-compiled TOSB module. The compiler seeds the patch-table `IET_*`
 tags and `IEF_IMM_NOT_REL` flag from the pinned `Kernel/KernelA.HH`.
 The AOT fixture asserts every value, and BinRep must report the absolute
 address record and both exports before the module is loaded and its function
-called. The stock comparison (`--supplemental-binrep-reference`) transfers
-the same source bytes to a RAM disk and includes the original `KernelA.HH`
-when compiling the fixture, since stock AOT starts without those defines.
+called. Both guests compile the same RAM disk project. It includes
+`T:/Kernel/KernelA.HH` before the patch fixture. The stock comparison
+(`--supplemental-binrep-reference`) transfers the original BinRep source
+and the fixture to the RAM disk.
 
 These checks establish packaging, file access and the exercised utility
 behavior; they do not establish execution compatibility for every supplemental
@@ -173,8 +174,16 @@ closes the servant after the command returns.
 declarations and the blank line between sections. The result matches the
 pinned stock DVD (`CF69814E91ED21A`, using the same rolling fingerprint as
 the hymn tests). `TestBoot --supplemental-editing-reference` transfers the
-original source and test fixture to the stock guest. The test does not call
-`SortHeaders`, which would rewrite the system headers.
+original source and the fixtures to the stock guest.
+
+Both guests also run `SortHeaders` on disposable copies of all six files
+under `B:/Kernel`, `B:/Compiler` and `B:/Adam`. The test saves every result
+and compares it with the corresponding installed source. The original
+`SHCompareSection` sorts the empty initial section by address. If it lands
+between named sections, `SortHeader` skips one blank separator. We observed
+this before `Debugging/Unassemble` in the stock guest and before `Bit` in
+UnholyOS. The test checks every declaration and accepts at most one missing
+blank line immediately before a help section in each file.
 
 `make test-supplemental-cyrillic-font` copies the original
 `Sup1Utils/CyrillicFont.HC` to a RedSea RAM disk, verifies its expanded bytes

@@ -7866,10 +7866,22 @@ The changelog link to `Profanity` opens the original
 The pinned release had removed that function. The historical file is
 packaged for this link and stays out of the live symbol and topic indexes.
 
-The distribution puts them under `/Doc/Source` and builds the lookup indexes
-with `Linux/Bootstrap/DocLinkIndex.cpp`. DolDoc looks there when a source
-link's original path is absent on the boot drive. Keeping these files under
-the documentation tree keeps original startup files available for reading.
+The source archive is under `/Doc/Source`. The distribution also installs
+`Kernel/KernelA.HH`, `Compiler/CompilerA.HH`, `Kernel/KernelB.HH`,
+`Kernel/KernelC.HH` and `Compiler/CompilerB.HH` at the paths used by
+`StartOS.HC`. All five have a `.Z` suffix on disk. The same applies to
+`Kernel/KExts.HC`, `Compiler/CExts.HC` and `Adam/AExts.HC`, which
+`Sup1Utils/SortHeaders.HC` opens by their exact compressed names.
+An explicit link to the archive still opens its copy. When both paths
+exist, the generated symbol and help links use the installed file.
+
+`make test-compiler-headers` writes a project and its source to a RedSea
+RAM drive. It includes the five headers in startup order with the import
+options from `Compiler/Compiler.PRJ`, then compiles and loads the module.
+The test checks for missing include diagnostics even if `Cmp` returns zero.
+The native desktop still initializes its own declarations at startup.
+
+`Linux/Bootstrap/DocLinkIndex.cpp` builds the lookup indexes.
 `Linux/DocLinkAnchors.tsv` supplies exact source targets for documented
 types, globals, intrinsics, and defines that lack live source metadata.
 The index builder checks each anchor against its source file.
@@ -7881,6 +7893,13 @@ files for RedSea and FAT32. The index prefers a function body over its
 prototype. Where two versions exist, it follows `Adam/MakeAdam.HC` for
 `ASnd.HC` and `Kernel/Kernel.PRJ` for `KMain.HC`. It omits ambiguous names
 of equal priority unless a documented anchor resolves them.
+
+For a HolyC class or union with one matching native definition, the index
+points to its `.UHPP` record. Forward declarations do not count. The
+`CCodeCtrl` and `CIntermediateCode` links open the ABI records in
+`Kernel/KernelACompiler.UHPP`. The optimizer uses different structures
+with the original names. The link for `intermediate_code_table` opens the
+table in `Compiler/CInit.UCPP`.
 
 As in `Adam/DolDoc/DocLink.HC`, `EdLinkCvt` returns the converted target
 of an `MN:` link without parsing its type a second time. A live source
@@ -7899,7 +7918,7 @@ selects line 10 of `Kernel/KernelB.HH`, where its argument starts.
 
 On a read-only ATAPI boot, the first fallback lookup saves a copy of
 the DVD's expanded index in Adam's heap. It stays tied to the running
-build for that session, even if the disc is ejected. The index takes about 215 KiB.
+build for that session, even if the disc is ejected.
 The editor still resolves each destination on the mounted filesystem.
 Writable installations read the index on demand so changes take effect
 without a restart.

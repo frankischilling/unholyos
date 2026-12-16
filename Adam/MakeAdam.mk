@@ -7,4 +7,5 @@ ADAM_STARTUP_SOURCES += Adam/Gr/SpriteEd.HC
 ADAM_STARTUP_SOURCES += Adam/Gr/SpriteMain.HC
 # Keep the original sources for help links and the original startup image.
 ADAM_STARTUP_SOURCES += Adam/Gr/ScrnCast.HC Adam/Gr/GrEnd.HC Adam/ASnd.HC
+AdamSourceArg = $(if $(filter $(ADAM_COMPRESSED),$(1)),--compress-at $(1).Z,--file-at $(1)) "$(ADAM_STARTUP_ROOT)$(1)"
 ADAM_STARTUP_DOCS := Doc/TextBase.DD Doc/GRFiles.DD Doc/Transform.DD Doc/Sprite.DD Doc/Profiler.DD Doc/DolDoc.DD Doc/Ctrls.DD Doc/God.DD

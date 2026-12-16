@@ -1,12 +1,14 @@
-# These files are opened by DolDoc. Keep them outside the guest startup paths.
+# Preserve the archived path even when a program also needs the source in place.
 DocLinkOriginals = $(wildcard $(1)*.HC $(1)*.HH $(1)*.PRJ $(1)*.DD) \
 	$(foreach dir,$(wildcard $(1)*/),$(call DocLinkOriginals,$(dir)))
 DOC_LINK_ROOT := Linux/Fixtures/DocLinkSources/
 DOC_LINK_ORIGINALS := $(sort $(call DocLinkOriginals,$(DOC_LINK_ROOT)))
-# Adam already ships these HolyC files at their original paths. Index each
-# source once, keeping the archived copy where a link already uses it.
-DOC_LINK_ADAM := $(filter-out $(patsubst $(DOC_LINK_ROOT)%,%,$(DOC_LINK_ORIGINALS)),\
-	$(filter %.HC,$(call DocLinkOriginals,Adam/)))
+HOLYC_HEADERS := Kernel/KernelA.HH Compiler/CompilerA.HH Kernel/KernelB.HH \
+                 Kernel/KernelC.HH Compiler/CompilerB.HH Kernel/KExts.HC Compiler/CExts.HC
+DOC_LINK_ARCHIVED := $(patsubst $(DOC_LINK_ROOT)%,%,$(DOC_LINK_ORIGINALS))
+DOC_LINK_ADAM_SOURCES := $(filter %.HC %.HH,$(call DocLinkOriginals,Adam/))
+DOC_LINK_ADAM := $(filter-out $(DOC_LINK_ARCHIVED),$(DOC_LINK_ADAM_SOURCES))
+DOC_LINK_INSTALLED := $(HOLYC_HEADERS) $(filter $(DOC_LINK_ARCHIVED),$(DOC_LINK_ADAM_SOURCES))
 DOC_LINK_TOS_502 := Linux/Fixtures/DocLinkHistory/TOSMisc.HC
 DOC_LINK_TOOL := $(BUILD)/Linux/DocLinkIndex
 DOC_LINK_ANCHORS := Linux/DocLinkAnchors.tsv
@@ -29,9 +31,9 @@ $(DOC_LINK_TOOL): Linux/Bootstrap/DocLinkIndex.cpp
 .PHONY: doc-link-inputs
 $(DOC_LINK_INPUTS): doc-link-inputs
 	mkdir -p $(@D)
-	@printf '%s\n' $(DOC_LINK_ORIGINALS) $(DOC_LINK_ADAM) > $@.tmp
+	@printf '%s\n' $(DOC_LINK_ORIGINALS) $(DOC_LINK_ADAM) $(filter %.UHPP,$(NATIVE_MAP_SOURCES)) > $@.tmp
 	@if cmp -s $@.tmp $@; then rm $@.tmp; else mv $@.tmp $@; fi
 
-$(DOC_LINK_INDEXES) &: $(DOC_LINK_TOOL) $(DOC_LINK_INPUTS) $(DOC_LINK_ORIGINALS) $(DOC_LINK_ADAM) $(DOC_LINK_ANCHORS) $(NATIVE_MAP_SOURCES)
+$(DOC_LINK_INDEXES) &: $(DOC_LINK_TOOL) $(DOC_LINK_INPUTS) $(DOC_LINK_ORIGINALS) $(DOC_LINK_ADAM_SOURCES) $(DOC_LINK_ANCHORS) $(NATIVE_MAP_SOURCES) Linux/MakeDocLinks.mk
 	mkdir -p $(@D)
-	$(DOC_LINK_TOOL) $(DOC_LINK_ROOT) $(DOC_LINK_ANCHORS) $(DOC_LINK_INDEXES) $(DOC_LINK_INPUTS)
+	$(DOC_LINK_TOOL) $(DOC_LINK_ROOT) $(DOC_LINK_ANCHORS) $(DOC_LINK_INDEXES) $(DOC_LINK_INPUTS) $(DOC_LINK_INSTALLED)

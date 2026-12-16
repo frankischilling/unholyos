@@ -40,6 +40,10 @@ DISTRO_ARGS += $(foreach demo,$(DOC_BIN_DEMOS),--compress-at $(demo).Z $(demo))
 include Linux/MakeDocLinks.mk
 DISTRO_MEDIA += $(DOC_LINK_FILES)
 DISTRO_ARGS += $(DOC_LINK_ARGS)
+# StartOS.HC includes five headers. SortHeaders.HC also opens KExts and
+# CExts. Keep the editable copies separate from the DolDoc source archive.
+DISTRO_HEADER_ARGS := $(foreach file,$(HOLYC_HEADERS),--compress-at $(file).Z $(DOC_LINK_ROOT)$(file))
+DISTRO_ARGS += $(DISTRO_HEADER_ARGS)
 include Linux/MakeSupplemental.mk
 DISTRO_MEDIA += $(SUPPLEMENTAL_FILES) Linux/MakeSupplemental.mk Linux/SupplementalFiles.mk Linux/MakeDemoAssets.mk
 DISTRO_ARGS += $(SUPPLEMENTAL_ARGS)
@@ -184,7 +188,7 @@ DISTRO_PROBES := $(addprefix Linux/Fixtures/,\
 	BinRepPatchProbe.HC BitmapTransformProbe.HC DiagonalLineProbe.HC \
 	DictionaryMarkerProbe.HC DiskBlockExceptionProbe.HC DiskDumpProbe.HC \
 	FileMaskRetryProbe.HC FloatEqualityProbe.HC FloodSpanBench.HC \
-	HorizontalLinesProbe.HC LanguageTemplatesProbe.HC PCIInterruptsProbe.HC \
+	HeaderSortProbe.HC HorizontalLinesProbe.HC LanguageTemplatesProbe.HC PCIInterruptsProbe.HC \
 	ScheduledFramesProbe.HC ScreenComposeBench.HC SearchDemosProbe.HC \
 	SupplementalCvtCmpProbe.HC SupplementalEditingProbe.HC SupplementalFileBMPProbe.HC \
 	SupplementalHymnCheck.HC SupplementalKeyHelpProbe.HC SupplementalRawProbe.HC \
@@ -201,6 +205,8 @@ test-supplemental-media: test-distro-probes
 
 DISTRO_DVDS := $(ISO) $(DISTRO_PROBE_ISO) $(HOME_DEFAULT_TOOLS_ISO) $(ACCOUNT_HOME_ISO) $(MP_RADIX_TEST_ISO)
 $(DISTRO_DVDS) $(HDD_IMAGE): $(AC_STANDBY)
+# SortHeaders and TOSDistro use the exact compressed name.
+$(DISTRO_DVDS) $(HDD_IMAGE) $(ORIGINAL_IMAGES): private ADAM_COMPRESSED := Adam/AExts.HC
 $(DISTRO_DVDS) $(HDD_IMAGE): private DISTRO_STANDBY_ARGS := --compress-at $(AC_STANDBY).Z $(AC_STANDBY)
 
 $(DISTRO_DVDS): $(KERNEL) $(NATIVE_MAP_FILES)

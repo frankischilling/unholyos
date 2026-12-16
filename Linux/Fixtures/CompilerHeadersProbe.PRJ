@@ -1,0 +1,11 @@
+// Header order and options from Terry A. Davis's Compiler/Compiler.PRJ.
+#exe {Option(OPTf_KEEP_PRIVATE,ON);}
+#include "::/Kernel/KernelA.HH"
+#include "::/Compiler/CompilerA.HH"
+#exe {Option(OPTf_EXTERNS_TO_IMPORTS,ON);};
+#include "::/Kernel/KernelB.HH"
+#include "::/Kernel/KernelC.HH"
+#include "::/Compiler/CompilerB.HH"
+#exe {Option(OPTf_EXTERNS_TO_IMPORTS,OFF);};
+#exe {Option(OPTf_KEEP_PRIVATE,OFF);};
+#include "B:/Test.HC"

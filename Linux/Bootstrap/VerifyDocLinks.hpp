@@ -19,6 +19,12 @@ static void VerifyDocLinks(const CFiles &dvd)
     const auto comma=target.rfind(',');
     Require(comma!=target.npos,"Missing line number in "+target);
     const auto file=target.substr(0,comma);
+    constexpr std::string_view prefix="Doc/Source/";
+    if (file.starts_with(prefix)) {
+      const auto installed=file.substr(prefix.size());
+      Require(!dvd.contains(installed) && !dvd.contains(installed+".Z"),
+              "DolDoc bypasses the installed source for "+target);
+    }
     const auto *end=target.data()+target.size();
     size_t line=0;
     auto number=std::from_chars(target.data()+comma+1,end,line);
@@ -59,17 +65,36 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "DocForm\tDoc/Source/Adam/DolDoc/DocForm.HC,209",
                            "GrBlot\tAdam/Gr/GrBitMap.HC,71",
                            "KMain\tDoc/Source/Kernel/KMain.HC,135",
-                           "Bsf\tDoc/Source/Kernel/KernelB.HH,10",
-                           "Bsr\tDoc/Source/Kernel/KernelB.HH,12",
-                           "Bt\tDoc/Source/Kernel/KernelB.HH,14",
-                           "QueIns\tDoc/Source/Kernel/KernelB.HH,68",
-                           "StrLen\tDoc/Source/Kernel/KernelB.HH,61",
-                           "MAlloc\tDoc/Source/Kernel/KernelC.HH,573"}) {
+                           "Bsf\tKernel/KernelB.HH,10",
+                           "Bsr\tKernel/KernelB.HH,12",
+                           "Bt\tKernel/KernelB.HH,14",
+                           "QueIns\tKernel/KernelB.HH,68",
+                           "StrLen\tKernel/KernelB.HH,61",
+                           "I64\tKernel/KernelA.HH,105",
+                           "IC_ADD\tCompiler/CompilerA.HH,83",
+                           "MAlloc\tKernel/KernelC.HH,573"}) {
     const std::string row=target;
     const auto tab=row.find('\t');
     auto *path=lookup(row.substr(0,tab));
     Require(path && std::string_view(path).starts_with(row.substr(tab+1)+"\n"),
             "Wrong symbol destination for "+row);
+  }
+  for (const char *target:{"COptReg\tCompiler/CompilerA.UHPP",
+                           "CIntermediateStruct\tCompiler/CompilerA.UHPP",
+                           "CIntermediateCode\tKernel/KernelACompiler.UHPP",
+                           "CCodeCtrl\tKernel/KernelACompiler.UHPP",
+                           "CBlkDev\tKernel/KernelA.UHPP",
+                           "CDate\tKernel/KernelA.UHPP",
+                           "CColorROPU32\tKernel/KernelA.UHPP",
+                           "CMusicGlbls\tAdam/ASnd.UHPP",
+                           "CCPU\tKernel/KernelAMultiProc.UHPP",
+                           "CTask\tKernel/KernelA.UHPP",
+                           "intermediate_code_table\tCompiler/CInit.UCPP"}) {
+    const std::string row=target;
+    const auto tab=row.find('\t');
+    auto *path=lookup(row.substr(0,tab));
+    Require(path && std::string_view(path).starts_with(row.substr(tab+1)+","),
+            "Wrong native source for "+row);
   }
   std::istringstream help(text("Doc/Source/Topics.DD"));
   std::string row;

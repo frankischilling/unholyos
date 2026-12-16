@@ -20,12 +20,12 @@ struct CSourceLink
 };
 
 static void EmitTopic(std::ostream &out,std::string_view name,
-                      const CSourceLink &link)
+                      std::string_view file,unsigned line)
 {
   if (name.find_first_of("$\"\\\r\n")!=name.npos)
-    throw std::runtime_error("Invalid link index name in "+link.file);
+    throw std::runtime_error("Invalid link index name in "+std::string(file));
   out<<"$LK,\""<<name<<"\",A=\"FL:::/"
-     <<link.file<<','<<link.line<<"\"$\n";
+     <<file<<','<<line<<"\"$\n";
 }
 
 static void LoadAnchors(const fs::path &list,const fs::path &root,
@@ -103,19 +103,68 @@ static void StripComments(std::string &row,bool &block)
   }
 }
 
+// A forward declaration is common in these headers. Keep the line with the
+// name only when we also see the opening brace of the definition.
+static void NativeRecords(const std::string &path,
+                          std::map<std::string,CSourceLink> &records)
+{
+  std::ifstream in(path);
+  if (!in)
+    throw std::runtime_error("Could not open "+path);
+  static const std::regex record(
+      R"(^(?:struct|union)\s+(?:(?:\[\[.*?\]\]|alignas\([^)]+\))\s+)*(C\w+)\s*(\{.*)?$)");
+  bool block=false;
+  std::string row,name;
+  unsigned start=0;
+  for (unsigned line=1;std::getline(in,row);line++) {
+    StripComments(row,block);
+    const auto pos=row.find_first_not_of(" \t\r");
+    if (pos==row.npos)
+      continue;
+    std::smatch match;
+    if (std::regex_match(row,match,record)) {
+      name=match[1].str();
+      start=line;
+      if (!match[2].matched)
+        continue;
+    } else if (row[pos]!='{')
+      name.clear();
+    if (name.empty())
+      continue;
+    auto [symbol,added]=records.try_emplace(name,CSourceLink{path,start,0});
+    if (!added)
+      symbol->second.ambiguous=true;
+    name.clear();
+  }
+}
+
 int main(int argc,char **argv)
 try {
-  if (argc!=6)
-    throw std::runtime_error("Usage: DocLinkIndex source-directory anchors symbol-index topic-index inputs");
+  if (argc<6)
+    throw std::runtime_error("Usage: DocLinkIndex source-directory anchors symbol-index topic-index inputs [installed-files...]");
   const std::string root=argv[1];
+  // Resolve both parsed and explicit anchors to the file that the compiler
+  // opens. An explicit FI link to the source archive still opens its own copy.
+  const std::set<std::string_view> installed(argv+6,argv+argc);
+  const auto destination=[&](std::string_view file) {
+    constexpr std::string_view prefix="Doc/Source/";
+    if (file.starts_with(prefix) && installed.contains(file.substr(prefix.size())))
+      file.remove_prefix(prefix.size());
+    return file;
+  };
   const std::regex named(R"(^(?:#define|(?:public\s+)?(?:[IU]\d+i?\s+)?(?:class|union))\s+([A-Za-z_]\w*))");
   const std::regex routine(R"(^(?:public\s+)?(?:(extern|import|_(?:extern|intern)\s+\w+)\s+)?(?:(?:inline|interrupt)\s+)*[A-Za-z_]\w*[\t *]+([A-Za-z_]\w*)\s*\()");
   const std::regex label(R"(^([A-Za-z_]\w*)::)");
-  std::map<std::string,CSourceLink> symbols;
+  std::map<std::string,CSourceLink> symbols,native;
+  std::set<std::string> records;
   std::map<std::string,std::vector<CSourceLink>> topics;
   std::ifstream inputs(argv[5]);
   std::string path;
   while (std::getline(inputs,path)) {
+    if (path.ends_with(".UHPP")) {
+      NativeRecords(path,native);
+      continue;
+    }
     if (!path.ends_with(".HC") && !path.ends_with(".HH"))
       continue;
     const auto file=path.starts_with(root) ? "Doc/Source/"+path.substr(root.size()) : path;
@@ -147,7 +196,10 @@ try {
       }
       std::smatch match;
       const bool function=std::regex_search(row,match,routine);
-      if (function || std::regex_search(row,match,named) || std::regex_search(row,match,label)) {
+      const bool declaration=!function && std::regex_search(row,match,named);
+      if (declaration && !row.starts_with("#define"))
+        records.insert(match[1].str());
+      if (function || declaration || std::regex_search(row,match,label)) {
         // Kernel.PRJ includes KMain.HC and MakeAdam.HC includes ASnd.HC.
         // Keep the alternate sources available without hiding those symbols.
         const bool prototype=function && match[1].matched;
@@ -172,14 +224,22 @@ try {
 
   if (!inputs.eof())
     throw std::runtime_error("Could not read the source list");
+  for (const auto &name:records) {
+    // The optimizer has its own CCodeCtrl and CIntermediateCode. HolyC
+    // exposes the saved records from KernelA.HH through the ABI variants.
+    const auto found=native.find(name=="CCodeCtrl" || name=="CIntermediateCode"
+                                 ? name+"ABI" : name);
+    if (found!=native.end() && !found->second.ambiguous && !symbols.at(name).ambiguous)
+      symbols.at(name)=found->second;
+  }
   LoadAnchors(argv[2],root,symbols);
   std::ofstream sym_out(argv[3]),topic_out(argv[4]);
   for (const auto &[name,link]:symbols)
     if (!link.ambiguous)
-      sym_out<<name<<'\t'<<link.file<<','<<link.line<<'\n';
+      sym_out<<name<<'\t'<<destination(link.file)<<','<<link.line<<'\n';
   for (const auto &[name,links]:topics)
     for (const auto &link:links)
-      EmitTopic(topic_out,name,link);
+      EmitTopic(topic_out,name,destination(link.file),link.line);
   sym_out.close();
   topic_out.close();
   if (!sym_out || !topic_out || symbols.empty() || topics.empty())

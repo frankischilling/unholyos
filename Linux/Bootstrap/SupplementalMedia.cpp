@@ -316,6 +316,19 @@ static void VerifyBootDisk(const CFiles &dvd,const CFiles &disk,
                            const fs::path &kernel,const fs::path &map)
 {
   VerifyDistribution(dvd);
+  for (const char *path:{"Kernel/KernelA.HH","Compiler/CompilerA.HH","Kernel/KernelB.HH",
+                         "Kernel/KernelC.HH","Compiler/CompilerB.HH","Kernel/KExts.HC",
+                         "Compiler/CExts.HC"}) {
+    const auto name=std::string(path)+".Z";
+    const auto original=FileRead(fs::path("Linux/Fixtures/DocLinkSources")/path);
+    Require(Expand(name,FindFile(dvd,name))==original,"Wrong HolyC header: "+name);
+    Require(Expand(name,FindFile(dvd,"Doc/Source/"+name))==original,
+            "Wrong DolDoc source: "+name);
+    Require(!dvd.contains(path),"Duplicate uncompressed header: "+name);
+  }
+  const std::string exts="Adam/AExts.HC";
+  Require(!dvd.contains(exts) && Expand(exts+".Z",FindFile(dvd,exts+".Z"))==FileRead(exts),
+          "Missing or duplicate Adam declarations");
   VerifyDocLinks(dvd);
   for (const auto &[name,data]:dvd) {
     if (name=="0000Boot/0000Kernel.BIN.C") continue;

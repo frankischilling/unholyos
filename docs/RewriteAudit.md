@@ -362,20 +362,24 @@ Linux/make_tosz
   loads, stores and updates. `OptPass4.UCPP` folds eligible addresses,
   `OptPass5.UCPP` selects simple right operands, and `BackLib.UCPP` encodes
   their memory and arithmetic instructions. `OptPass6.UCPP` selects a single
-  R9 temporary for compatible expression trees; `OptPass789A.UCPP` relaxes
+  R9 temporary for compatible expression trees. `OptPass789A.UCPP` relaxes
   ordinary local branches during repeated layout. Full operand-location
   analysis, register selection, stack layout, remaining backend optimizations
-  and reference code-generation parity remain outstanding. R9 is spilled
-  and restored around ordinary direct and indirect calls. The new intrinsic
-  probes verify selected integer and x87 instructions, their typed metadata,
-  exact constant folds and JIT/AOT execution; `SYS_POW` uses the reference
+  and reference code-generation parity remain outstanding. A direct call
+  uses the callee's register mask. Indirect calls and native adapters
+  preserve a live R9 temporary. HolyC uses eight-byte argument slots.
+  The adapter aligns the stack when it enters C++. The intrinsic probes
+  check frame distances and register effects in JIT and AOT code.
+  `SYS_POW` uses the reference
   register ABI and a named module relocation. Template variants, general
   clobber analysis and other intrinsic families remain incomplete. Locked
   and unlocked bit operations, memory swaps, unsigned quotient/remainder
   updates, and port I/O now have native instruction lowering. Source-level
   `_intern` declarations work for the supported opcode and arity set in
-  JIT and AOT. Remaining intrinsic opcodes and complete operand-location
-  selection are still needed for the original headers and startup.
+  JIT and AOT. The five original HolyC startup headers now compile
+  together on the distribution DVD. The compiler uses the 185 entries
+  from `Compiler/CInit.HC` for instruction metadata. This does not verify
+  every operand combination or every path through `StartOS.HC`.
 - The 16 functions from `Adam/AMath.HC` have C++ and x87 implementations.
   Desktop startup retains the original source records and binds the native
   addresses. `test-adam-math-native` checks the desktop functions and

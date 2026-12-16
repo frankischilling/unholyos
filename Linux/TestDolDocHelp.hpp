@@ -68,10 +68,27 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.cmd(R"(EdLinkCvt("MN:StrLen",,,&len_line);)");
   test.cmd(R"("Source rows %d %d %d\n",bsf_line,bt_line,len_line;)");
   test.wait_text("Source rows 10 14 61");
-  test.cmd(R"(U8 *source_path=DocLinkFile("FI:::/Doc/Source/Kernel/KernelB.HH");)");
-  test.cmd(R"("Source path %d %s\n",*source_path==blkdev.boot_drv_let,source_path+1;)");
-  test.wait_text("Source path 1 :/Doc/Source/Kernel/KernelB.HH.Z");
-  test.cmd("Free(source_path);");
+  test.enter_setup("U8 *source_path;");
+  auto verify_source=[&](const std::string &link,const std::string &path) {
+    test.cmd("DocClear(,1);");
+    test.enter_setup("source_path=DocLinkFile(\""+link+"\");");
+    test.cmd(R"("Source path %d %s\n",*source_path==blkdev.boot_drv_let,source_path+1;)");
+    test.wait_text("Source path 1 :/"+path);
+    test.cmd("Free(source_path);");
+  };
+  verify_source("MN:Bsf","Kernel/KernelB.HH.Z");
+  verify_source("MN:progress4_max","Kernel/KernelB.HH.Z");
+  verify_source("MN:IC_ADD","Compiler/CompilerA.HH.Z");
+  verify_source("MN:COptReg","Compiler/CompilerA.UHPP");
+  verify_source("MN:CIntermediateCode","Kernel/KernelACompiler.UHPP");
+  verify_source("MN:intermediate_code_table","Compiler/CInit.UCPP");
+  test.enter_setup(R"(Ed("MN:COptReg");)");
+  test.wait_text("struct COptReg");
+  test.key("shift-esc");
+  verify_source("FI:::/Doc/Source/Kernel/KernelB.HH","Doc/Source/Kernel/KernelB.HH.Z");
+  test.enter_setup(R"(Ed("FF:::/Kernel/KernelB.HH,IC_QUE_INS");)");
+  test.wait_text("IC_QUE_INS U0 QueIns(");
+  test.key("shift-esc");
   test.enter_setup(R"(Ed("FF:::/Adam/TaskSettings.HC,SettingsPush");)");
   test.wait_text("CTaskSettings *SettingsPush(");
   test.key("shift-esc");
@@ -93,5 +110,5 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.snapshot("doldoc-history-link");
   test.key("shift-esc");
   test.key("shift-esc");
-  std::cout<<"DolDoc opened the native wrapper, UCPP implementation, original HolyC, and archived help topic\n";
+  std::cout<<"DolDoc opened native code, installed HolyC headers and the source archive\n";
 }
