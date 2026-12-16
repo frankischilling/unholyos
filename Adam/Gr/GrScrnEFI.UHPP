@@ -2,6 +2,80 @@
 
 #include <stdint.h>
 
+// Mix the standard VGA colors within a 4x4 cell. Each entry carries the
+// residual from the last choice, so dim colors retain their brightness.
+struct CGrVideoVGA
+{
+  uint8_t tile[4096][16];
+  bool ready;
+
+  // Adam/Gr/GrPalette.HC gr_palette_std, in units of 17 per channel.
+  struct Color { int r,g,b; };
+  static constexpr Color colors[]={
+    {0,0,0},{0,0,10},{0,10,0},{0,10,10},
+    {10,0,0},{10,0,10},{10,5,0},{10,10,10},
+    {5,5,5},{5,5,15},{5,15,5},{5,15,15},
+    {15,5,5},{15,5,15},{15,15,5},{15,15,15}
+  };
+
+  static constexpr int Light(unsigned i)
+  {
+    return 3*colors[i].r+6*colors[i].g+colors[i].b;
+  }
+
+  void Init()
+  {
+    if (ready)
+      return;
+    for (unsigned i=0;i<4096;i++) {
+      auto *row=tile[i];
+      int r=0,g=0,b=0;
+      for (unsigned n=0;n<16;n++) {
+        r+=i>>8;
+        g+=(i>>4)&15;
+        b+=i&15;
+        unsigned best=0;
+        int score=INT32_MAX;
+        for (unsigned k=0;k<16;k++) {
+          int dr=r-colors[k].r,dg=g-colors[k].g,db=b-colors[k].b;
+          int cost=3*dr*dr+5*dg*dg+2*db*db;
+          if (cost<score) {
+            best=k;
+            score=cost;
+          }
+        }
+        r-=colors[best].r;
+        g-=colors[best].g;
+        b-=colors[best].b;
+        // Place dark and light samples consistently across adjacent hues.
+        unsigned j=n;
+        while (j && Light(row[j-1])>Light(best)) {
+          row[j]=row[j-1];
+          j--;
+        }
+        row[j]=best;
+      }
+    }
+    ready=true;
+  }
+
+  uint8_t Pixel(const uint8_t *bgr,unsigned x,unsigned y) const
+  {
+    static constexpr uint8_t order[]{0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5};
+    unsigned sample=order[(y&3)*4+(x&3)];
+    unsigned r=bgr[2],g=bgr[1],b=bgr[0];
+    unsigned hi=r>g?r:g,lo=r<g?r:g;
+    // Keep low-light sensor noise from adding chroma to neutral shadows.
+    if ((b>hi?b:hi)-(b<lo?b:lo)<18) {
+      static constexpr uint8_t gray[]{0,8,7,15};
+      unsigned light=(3*r+6*g+b)*16;
+      return gray[(light+sample*850+425)/(16*850)];
+    }
+    unsigned index=((r+8)/17)*256+((g+8)/17)*16+(b+8)/17;
+    return tile[index][sample];
+  }
+};
+
 // The desktop, cursor and capture buffers stay in TempleOS coordinates.
 // Stretch only the last copy, after GrZoomInScrn and the planar conversion.
 struct CGrVideo

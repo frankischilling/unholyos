@@ -135,8 +135,58 @@ static void CheckVideo()
     std::abort();
 }
 
+static void CheckVGA()
+{
+  CGrVideoVGA v{};
+  v.Init();
+  for (unsigned i=0;i<16;i++) {
+    auto c=v.colors[i];
+    uint8_t pixel[]{uint8_t(c.b*17),uint8_t(c.g*17),uint8_t(c.r*17)};
+    for (unsigned j=0;j<16;j++)
+      if (v.Pixel(pixel,j%4,j/4)!=i)
+        std::abort();
+  }
+  int last=-1;
+  for (int i=0;i<256;i++) {
+    uint8_t pixel[]{uint8_t(i),uint8_t(i),uint8_t(i)};
+    int sum=0;
+    for (unsigned j=0;j<16;j++) {
+      auto c=v.colors[v.Pixel(pixel,j%4,j/4)];
+      if (c.r!=c.g || c.b!=c.g)
+        std::abort();
+      sum+=17*c.r;
+    }
+    if (sum<last || std::abs(sum-16*i)>48)
+      std::abort();
+    last=sum;
+  }
+  for (auto &row:v.tile)
+    for (auto color:row)
+      if (color>=16)
+        std::abort();
+  constexpr uint8_t samples[][3]{
+    {7,12,15},{35,39,41},{40,73,110},{90,130,180},{160,190,225},{115,106,65}
+  };
+  for (auto &pixel:samples) {
+    int sum[3]{};
+    for (unsigned j=0;j<16;j++) {
+      auto color=v.Pixel(pixel,j%4,j/4);
+      if (v.Pixel(pixel,j%4+4,j/4+4)!=color)
+        std::abort();
+      sum[0]+=17*v.colors[color].b;
+      sum[1]+=17*v.colors[color].g;
+      sum[2]+=17*v.colors[color].r;
+    }
+    for (unsigned i=0;i<3;i++)
+      if (std::abs(sum[i]-16*pixel[i])>16*16)
+        std::abort();
+  }
+  std::puts("VGA camera palette and 256 neutral levels passed");
+}
+
 int main()
 {
+  CheckVGA();
   CheckVideo();
   Check(640,480);
   Check(641,481);

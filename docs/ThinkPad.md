@@ -61,7 +61,11 @@ sixteen 4 KiB scratchpad pages through the first entry of the device
 context base address array before starting the controller. The
 driver selects YUY2 format 1, frame 3 and the smallest alternate setting
 that can carry the negotiated payload. `WebCamRead` returns 320 by 240
-BGR frames. Preview uses the VGA palette. Run `#include "WebCam.HC"`
+BGR frames. The BIOS preview uses a 4 by 4 dither pattern to mix
+the standard colors from `Adam/Gr/GrPalette.HC` without changing
+the desktop palette. Near-neutral pixels use the four gray levels.
+The preview conversion in `Adam/Gr/GrScrn.UCPP` leaves the BGR
+frames intact. Run `#include "WebCam.HC"`
 in the Home directory to open the preview and press a key in its window
 to close it.
 
