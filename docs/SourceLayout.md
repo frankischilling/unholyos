@@ -7871,9 +7871,9 @@ the current token is `(`. If the next character is a newline,
 selects line 10 of `Kernel/KernelB.HH`, where its argument starts.
 `MN:StrLen` selects line 61, where the whole declaration fits on one line.
 
-On a read-only ATAPI boot, Adam keeps the DVD's expanded symbol index
-with its startup source table. It stays tied to the running build for
-that session, even if the disc is ejected. The index takes about 215 KiB.
+On a read-only ATAPI boot, the first fallback lookup saves a copy of
+the DVD's expanded index in Adam's heap. It stays tied to the running
+build for that session, even if the disc is ejected. The index takes about 215 KiB.
 The editor still resolves each destination on the mounted filesystem.
 Writable installations read the index on demand so changes take effect
 without a restart.

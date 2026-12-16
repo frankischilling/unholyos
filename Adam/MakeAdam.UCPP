@@ -216,7 +216,6 @@ bool MakeAdam()
     return fail("/Adam/ADefine.UCPP");
   if (const auto *file=MakeGrStart(table,graphics))
     return fail(file);
-  DocLinkIndexInit();
   // Publish the solver and the original HolyC budget together after startup.
   ode_update = reinterpret_cast<uintptr_t>(ODEsUpdateHC);
   ode_alloced_factor_ptr = reinterpret_cast<COdeF64 *>(factor->data_addr);

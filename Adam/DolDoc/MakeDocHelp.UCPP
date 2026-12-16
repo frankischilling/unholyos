@@ -120,9 +120,14 @@ extern "C" char *DocLinkPathModule(const char *name)
 }
 
 static constexpr char symbol_file[]="::/Doc/Source/Symbols.TXT.Z";
-static const char *dvd_symbols;
-static size_t dvd_symbol_bytes;
-static const CBlkDev *symbol_dvd;
+
+struct CDocSymbolIndex
+{
+  const CBlkDev *dvd;
+  size_t bytes;
+};
+
+static CDocSymbolIndex *dvd_symbols;
 
 static const CBlkDev *DocBootDVD()
 {
@@ -132,15 +137,31 @@ static const CBlkDev *DocBootDVD()
          (bd->flags&(BDF_READ_ONLY|BDF_READ_ONLY_OVERRIDE))==BDF_READ_ONLY ? bd : nullptr;
 }
 
-void DocLinkIndexInit()
+static const char *DocSymbolIndex(size_t &bytes,uint8_t *&owned)
 {
-  // The DVD index describes the running build. Publish it with Adam's
-  // source table so readers never have to expand it or modify shared rows.
   const auto *dvd=DocBootDVD();
-  if (dvd && !dvd_symbols && FileFindCpp(symbol_file,nullptr,FUF_JUST_FILES)) {
-    symbol_dvd=dvd;
-    dvd_symbols=reinterpret_cast<const char *>(FileReadCpp(symbol_file,&dvd_symbol_bytes,nullptr));
+  auto *index=__atomic_load_n(&dvd_symbols,__ATOMIC_ACQUIRE);
+  if (index && index->dvd==dvd) {
+    bytes=index->bytes;
+    return reinterpret_cast<const char *>(index+1);
   }
+
+  // Keep the boot DVD map in Adam's heap only after a fallback needs it.
+  // Concurrent readers use their own buffers until a complete copy is ready.
+  owned=FileReadCpp(symbol_file,&bytes,nullptr);
+  if (owned && dvd && !index && adam_task && bytes<=SIZE_MAX-sizeof(CDocSymbolIndex)) {
+    auto *copy=reinterpret_cast<CDocSymbolIndex *>(
+        MAlloc(sizeof(CDocSymbolIndex)+bytes,adam_task->data_heap));
+    if (copy) {
+      copy->dvd=dvd;
+      copy->bytes=bytes;
+      MemCpy(copy+1,owned,bytes);
+      if (!__atomic_compare_exchange_n(&dvd_symbols,&index,copy,false,
+                                        __ATOMIC_RELEASE,__ATOMIC_RELAXED))
+        Free(copy);
+    }
+  }
+  return reinterpret_cast<const char *>(owned);
 }
 
 extern "C" char *DocLinkSymbolModule(const char *name,const char *filename)
@@ -152,13 +173,9 @@ extern "C" char *DocLinkSymbolModule(const char *name,const char *filename)
         FileFindCpp(filename,nullptr,FUF_JUST_FILES|FUF_Z_OR_NOT_Z|FUF_SCAN_PARENTS))
       return nullptr;
   }
-  size_t bytes=dvd_symbol_bytes;
-  const char *index=dvd_symbols && DocBootDVD()==symbol_dvd ? dvd_symbols : nullptr;
+  size_t bytes;
   uint8_t *owned=nullptr;
-  if (!index) {
-    owned=FileReadCpp(symbol_file,&bytes,nullptr);
-    index=reinterpret_cast<const char *>(owned);
-  }
+  const auto *index=DocSymbolIndex(bytes,owned);
   if (!index)
     return nullptr;
   char *link=nullptr;
