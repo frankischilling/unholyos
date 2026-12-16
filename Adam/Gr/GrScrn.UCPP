@@ -309,6 +309,7 @@ static void GrUpdateVGAPlanes(volatile uint64_t *vga,const uint8_t *src,uint8_t 
 }
 
 static CGrVideo preview;
+static CGrVideoVGA preview_vga;
 
 // Reserve only visible cells in the camera task. Normal window drawing,
 // controls and the pointer can replace the marker before the EFI copy.
@@ -320,19 +321,16 @@ static void GrCameraWin(CTask *task,const uint8_t *bgr)
   preview=CGrVideo::Fit(bgr,p,task->pix_left,task->pix_top,
                         task->pix_width,task->pix_height,sys_efi.rgb);
   int x=preview.left,y=preview.top;
+  if (BootAHCI())
+    preview_vga.Init();
   for (int j=y<0?0:y;j<y+preview.h && j<GR_HEIGHT;j++)
     for (int i=x<0?0:x;i<x+preview.w && i<GR_WIDTH;i++)
       if (task->win_z_num>=gr.win_z_buf[j/8*TEXT_COLS+i/8]) {
         if (sys_efi.frame)
           p[j*GR_WIDTH+i]=0x70;
-        else {
+        else if (BootAHCI()) {
           auto *pixel=bgr+3*((j-y)*240/preview.h*320+(i-x)*320/preview.w);
-          unsigned peak=pixel[0]>pixel[1]?pixel[0]:pixel[1];
-          if (pixel[2]>peak)
-            peak=pixel[2];
-          unsigned threshold=peak*2/3;
-          p[j*GR_WIDTH+i]=(peak>=160?8:0)|(pixel[2]>threshold?4:0)|
-                          (pixel[1]>threshold?2:0)|(pixel[0]>threshold?1:0);
+          p[j*GR_WIDTH+i]=preview_vga.Pixel(pixel,i-x,j-y);
         }
       }
 }
