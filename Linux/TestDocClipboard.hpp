@@ -4,7 +4,7 @@
 #include "../Kernel/SerialDev/HostPasteProtocol.UHPP"
 #include "TestComm.hpp"
 
-static void VerifyHostPaste(CCharacterGraphicsTest &test)
+static std::string VerifyHostPaste(CCharacterGraphicsTest &test)
 {
   using namespace HostPaste;
   CCommTestPeer peer(test.vm.PasteSocketPath());
@@ -15,18 +15,30 @@ static void VerifyHostPaste(CCharacterGraphicsTest &test)
     const uint8_t header[]{uint8_t(size),uint8_t(size>>8)};
     peer.Send(header);
   };
+  const auto start_extended=[&](uint32_t size) {
+    start(extended_header);
+    peer.Expect(ack);
+    const uint8_t length[]{uint8_t(size),uint8_t(size>>8),
+                           uint8_t(size>>16),uint8_t(size>>24)};
+    peer.Send(length);
+  };
+  const auto send_text=[&](std::string_view text) {
+    for (size_t i=0;i<text.size();i+=block_size) {
+      peer.Expect(ack);
+      peer.Send({reinterpret_cast<const uint8_t *>(text.data()+i),
+                 std::min(block_size,text.size()-i)});
+    }
+    peer.Expect(ack);
+  };
   constexpr std::string_view sample="$FG,2$ % \"[]\"\n\tHost line 2";
   start(sample.size());
-  for (size_t i=0;i<sample.size();i+=block_size) {
-    peer.Expect(ack);
-    peer.Send({reinterpret_cast<const uint8_t *>(sample.data()+i),
-               std::min(block_size,sample.size()-i)});
-  }
-  peer.Expect(ack);
+  send_text(sample);
   test.wait_text("abcdefab$FG,2$ % \"[]\"");
   test.wait_text("Host line 2");
 
-  start(max_size+1);
+  start(legacy_max_size+1);
+  peer.Expect(nak);
+  start_extended(max_size+1);
   peer.Expect(nak);
   start(2);
   peer.Expect(ack);
@@ -45,6 +57,19 @@ static void VerifyHostPaste(CCharacterGraphicsTest &test)
   test.wait_text("Host line 2!");
   test.snapshot("host-pasted");
   std::cout<<"Host paste preserved literal multiline text and recovered from invalid and incomplete transfers\n";
+
+  std::string large(48*1024,'a');
+  for (size_t i=0;i<large.size();i+=64) {
+    large[i]='\n';
+    large[i+1]='A'+(i/64)%26;
+  }
+  constexpr std::string_view end="\nHost paste end";
+  large.replace(large.size()-end.size(),end.size(),end);
+  test.vm.ResetDeadline(90s);
+  start_extended(large.size());
+  send_text(large);
+  test.wait_text("Host paste end");
+  return large;
 }
 
 inline void CCharacterGraphicsTest::RunDocClipboard()
@@ -83,10 +108,17 @@ inline void CCharacterGraphicsTest::RunDocClipboard()
   key("ctrl-v");
   wait_text("abcdefab  ");
   snapshot("clipboard-pasted");
+  std::string large;
   if (!reference)
-    VerifyHostPaste(*this);
+    large=VerifyHostPaste(*this);
   key("esc");
   wait_text("T:/Home>");
+  if (!reference) {
+    cmd("U8 *dout;I64 dsz;");
+    const auto saved=save_diagnostic("large-host-paste.dd",false,"cb");
+    Check(saved.find(large)!=std::string::npos,"Large host paste changed the text");
+    std::cout<<"Host pasted and saved "<<large.size()<<" bytes unchanged\n";
+  }
   cmd(R"hc(DocRst(cb,1);if(cb->head.next==cb)"CLR %X\n",1;0;)hc");
   wait_text("CLR 1");
   std::cout << "Clipboard shortcuts selected, copied, cut and pasted text\n";
