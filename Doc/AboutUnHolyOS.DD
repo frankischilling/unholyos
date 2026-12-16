@@ -1,0 +1,27 @@
+$WW,1$$FG,5$$TX+CX,"About UnholyOS"$$FG$
+
+$FG,5$About me$FG$
+
+I'm Frank. I study Information Technology at Wentworth Institute of Technology
+and work as an IT technician. I read source code to learn how software works.
+I also wrote a HolyC compiler in OCaml.
+
+$FG,5$About the project$FG$
+
+I'm rewriting Terry A. Davis's TempleOS in freestanding C++20 and x86 assembly.
+UnholyOS boots to a desktop where you can evaluate expressions in a HolyC
+terminal.
+
+I want UnholyOS to match TempleOS 1:1, including how the desktop behaves, how
+it stores files, and how it compiles and runs original HolyC programs without
+edits. One compatibility check will be compiling the original TempleOS compiler
+and kernel inside UnholyOS.
+
+After full compatibility, I'll bootstrap the native toolchain and use it to
+rebuild UnholyOS and produce a bootable ISO entirely inside the guest.
+
+$FG,5$Source and links$FG$
+
+$TX,"https://github.com/frankischilling/unholyos",HTML="https://github.com/frankischilling/unholyos"$
+$TX,"Development guide (docs/Development.md)",HTML="https://github.com/frankischilling/unholyos/blob/main/docs/Development.md"$
+$LK,"About TempleOS",A="FI:::/Doc/AboutTempleOS.DD"$
