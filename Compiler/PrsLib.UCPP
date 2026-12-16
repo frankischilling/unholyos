@@ -117,6 +117,8 @@ CHashFun *PrsFunNew()
   fun->cls.last_in_member_lst =
       reinterpret_cast<CMemberLst *>(&fun->cls.member_lst_and_root);
   fun->cls.size = 0;
+  fun->used_reg_mask=REGG_CLOBBERED|REGG_SAVED|REGG_STK_TMP;
+  fun->clobbered_reg_mask=REGG_CLOBBERED|REGG_STK_TMP;
   return fun;
 }
 

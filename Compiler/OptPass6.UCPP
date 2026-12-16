@@ -42,8 +42,7 @@ static bool OptR9Safe(const CIntermediateCode *code,uint32_t i,
     case IC_ASM_ADDR_SLOT:
       return true;
     case IC_CALL: case IC_CALL_INDIRECT:
-      // The emitter spills the live lowest virtual stack slot before
-      // target/argument evaluation and restores it after call cleanup.
+      // Calls that can overwrite R9 save the live slot before argument evaluation.
       return node.data && !OptContextTransfer(node);
     case IC_DEREF: {
       if (node.local_reg)
@@ -89,7 +88,7 @@ static bool OptR9Safe(const CIntermediateCode *code,uint32_t i,
 void OptPass6(CIntermediateCode *code,uint32_t count,CHashFun *fun,
               bool no_reg_var)
 {
-  constexpr uint32_t r9_mask=1U<<9; // REGG_STK_TMP in KernelA.HH.
+  uint32_t clobbered=REGG_CLOBBERED;
   bool safe=!no_reg_var && (!fun || OptArgFrame(*fun));
   unsigned sub_depth=0;
   for (uint32_t i=0;i<count;i++) {
@@ -100,11 +99,22 @@ void OptPass6(CIntermediateCode *code,uint32_t count,CHashFun *fun,
           safe=false;
         break;
       case IC_ASM:
+        // OptPass6Lag does not infer a callee's mask from inline bytes.
+        // A direct HolyC call can observe an explicit write to R9.
         if (!code[i].asm_reg_safe)
           safe=false;
         break;
+      case IC_CALL: case IC_CALL_INDIRECT:
+        clobbered|=OptCallClobbers(code[i]);
+        if (OptContextTransfer(code[i]))
+          safe=false;
+        break;
+      case IC_POWER:
+        clobbered|=REGG_STK_TMP;
+        break;
       case IC_ASM_ADDR: case IC_GET_LABEL:
       case IC_CALL_TRY: case IC_CATCH_ENTRY:
+        clobbered|=REGG_STK_TMP;
         safe=false;
         break;
       default:
@@ -112,6 +122,10 @@ void OptPass6(CIntermediateCode *code,uint32_t count,CHashFun *fun,
           safe=false;
         break;
     }
+  }
+  if (fun) {
+    fun->used_reg_mask=(fun->used_reg_mask&~REGG_STK_TMP)|clobbered;
+    fun->clobbered_reg_mask=clobbered;
   }
   if (!safe || sub_depth)
     return;
@@ -133,8 +147,8 @@ void OptPass6(CIntermediateCode *code,uint32_t count,CHashFun *fun,
     }
   }
   if (fun && used) {
-    // Other compiler passes may already account for R9. Only add bits.
-    fun->used_reg_mask|=r9_mask;
-    fun->clobbered_reg_mask|=r9_mask;
+    // A temporary used by this function also has to be visible to its callers.
+    fun->used_reg_mask|=REGG_STK_TMP;
+    fun->clobbered_reg_mask|=REGG_STK_TMP;
   }
 }

@@ -168,8 +168,7 @@ static void VerifySpriteOutline(CCharacterGraphicsTest &test)
   test.cmd("DocClear(,1);");
   test.enter_setup(R"(U8 *ed_src="EdSprite.HC";)");
   test.enter_setup(R"(U8 *ed_bin="B:/EdSprite.BIN";)");
-  test.enter_setup("I64 ed_err=Cmp(ed_src,,ed_bin);");
-  test.cmd(R"("EDCMP %d DONE\n",ed_err;)");
+  test.enter_setup(R"("EDCMP %d DONE\n",Cmp(ed_src,,ed_bin);)");
   test.wait_text("EDCMP 0 DONE");
   test.cmd(R"(DocClear(,1);Load("B:/EdSprite.BIN");)");
   VerifyOutlineAttachments(test,"EDAOT");

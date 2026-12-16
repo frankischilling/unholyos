@@ -319,7 +319,8 @@ public:
 
   void LocalMove(uint8_t dst,uint8_t src)
   {
-    Bytes(0x48|(src>=8?4:0)|(dst>=8?1:0),0x89,0xC0|((src&7)<<3)|(dst&7));
+    if (dst!=src)
+      Bytes(0x48|(dst>=8?4:0)|(src>=8?1:0),0x8B,0xC0|((dst&7)<<3)|(src&7));
   }
 
   void CompareRegisters(uint8_t left,uint8_t right)
@@ -480,8 +481,8 @@ public:
   bool failed = false;
   bool r9_live=false;
 
-  // A call is an opaque R9 clobber. Spill before evaluating its target
-  // or arguments, so those expressions may also use the temporary.
+  // Spill before evaluating the target or arguments. Nested calls with a
+  // live slot make their own decision when the outer callee preserves R9.
   bool SpillR9()
   {
     bool saved=r9_live;
@@ -494,8 +495,10 @@ public:
 
   void RestoreR9(bool saved)
   {
-    if (saved) Bytes(0x41,0x59); // POP R9
-    r9_live=saved;
+    if (saved) {
+      Bytes(0x41,0x59); // POP R9
+      r9_live=true;
+    }
   }
 
   void Immediate(uint64_t bits, unsigned bytes)
@@ -819,12 +822,29 @@ uint8_t FltBranchCompare(CCodeOut &out,CICode op,CRawType left,CRawType right);
 void FltBranchCompareX87(CCodeOut &out,CRawType left,bool keep_right);
 void FltEqualityFlags(CCodeOut &out,CRawType left,CRawType right);
 void FltBinary(CCodeOut &out,const CIntermediateCode &node,
-               CRawType left,CRawType right,unsigned stack_slots);
+               CRawType left,CRawType right);
 bool ICFCmpAndBranch(CCodeOut &out, const CIntermediateCode *code,
                      CIntermediateCode &branch, const CIntermediateCode &cmp);
 inline bool FrameAddress(const COptAddress &addr)
 {
   return addr.valid && addr.base==NO_IC && addr.index==NO_IC;
+}
+
+bool Emit(CCodeOut &out,const CIntermediateCode *code,uint32_t index,
+          unsigned depth=0,unsigned stack_slots=0);
+
+inline bool FloatOp(const CIntermediateCode &node)
+{
+  if (node.type!=RT_F64) return false;
+  switch (node.code) {
+    case IC_ADD: case IC_SUB: case IC_MUL: case IC_DIV:
+    case IC_ADD_CONST: case IC_SUB_CONST: case IC_F64_SUBR_CONST: case IC_F64_MUL_CONST:
+    case IC_SQR: case IC_ABS: case IC_SQRT:
+    case IC_SIN: case IC_COS: case IC_TAN: case IC_ATAN:
+      return true;
+    default:
+      return false;
+  }
 }
 
 bool FltMemoryChain(const CIntermediateCode *code,uint32_t index,unsigned &budget);
@@ -844,7 +864,7 @@ bool ICRaxCompound(CCodeOut &out,CICode code,CRawType type,
                     const void *rip_symbol,int32_t disp,bool used,uint8_t local_reg=0);
 void ICCompoundAssign(CCodeOut &out,CIntermediateCode node,
                       const CIntermediateCode &rhs,CRawType left,CRawType right,
-                      bool by_val,unsigned stack_slots,
+                      bool by_val,
                       uint8_t local_reg=0,const COptAddress *frame=nullptr);
 bool ICLockedUpdate(CCodeOut &out, CICode op, CRawType type, bool postfix);
 bool ICUnary(CCodeOut &out,CICode op,CRawType type);
@@ -853,12 +873,9 @@ bool ICAddSubEctImm(CCodeOut &out,const CIntermediateCode *code,
 bool ICDirectIncDec(const CIntermediateCode *code,const CIntermediateCode &node);
 void ICRegIncDec(CCodeOut &out,const CIntermediateCode &node,uint8_t reg,
                  bool read_old,bool read_new);
-void ICMinMax(CCodeOut &out,CICode op);
+void ICToBool(CCodeOut &out,uint8_t reg);
 bool EmitBitOp(CCodeOut &out,const CIntermediateCode *code,
                const CIntermediateCode &node,unsigned depth,unsigned slots,bool used);
-void ICModU64(CCodeOut &out);
-void ICSwap(CCodeOut &out,CICode op,uint8_t left,uint8_t right);
-void ICPort(CCodeOut &out,CICode op,bool immediate,uint8_t port);
 enum class CFloatTemplate { Normal, DontPop, DontPushPop };
 bool ICCopyTemplate(CCodeOut &out,CmpTemplate id,CFloatTemplate mode=CFloatTemplate::Normal);
 bool ICFTemplateFun(CCodeOut &out, CICode op, CRawType type,

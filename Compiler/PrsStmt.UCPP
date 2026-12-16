@@ -883,30 +883,11 @@ struct CPrsDecl
 // Other IC records can carry unrelated indices, labels or data addresses.
 static int PrsInternalArgCount(uint64_t op)
 {
-  switch (op) {
-  case IC_FS: case IC_GS: case IC_GET_RFLAGS: case IC_RDTSC: case IC_CARRY:
-  case IC_GET_RAX: case IC_GET_RBP: case IC_GET_RSP: case IC_POP:
-    return 0;
-  case IC_TO_I64: case IC_TO_F64: case IC_TO_BOOL: case IC_TOUPPER:
-  case IC_IN_U8: case IC_IN_U16: case IC_IN_U32:
-  case IC_BSF: case IC_BSR: case IC_QUE_INIT: case IC_QUE_REM:
-  case IC_STRLEN: case IC_ABS_I64: case IC_SIGN_I64:
-  case IC_SQR_I64: case IC_SQR_U64: case IC_SQR: case IC_ABS:
-  case IC_SQRT: case IC_SIN: case IC_COS: case IC_TAN: case IC_ATAN:
-  case IC_PUSH: case IC_SET_RAX: case IC_SET_RBP: case IC_SET_RSP:
-  case IC_SET_RFLAGS: case IC_CLFLUSH: case IC_INVLPG:
-    return 1;
-  case IC_OUT_U8: case IC_OUT_U16: case IC_OUT_U32:
-  case IC_BT: case IC_BTS: case IC_BTR: case IC_BTC:
-  case IC_LBTS: case IC_LBTR: case IC_LBTC:
-  case IC_QUE_INS: case IC_QUE_INS_REV:
-  case IC_SWAP_U8: case IC_SWAP_U16: case IC_SWAP_U32: case IC_SWAP_I64:
-  case IC_MIN_I64: case IC_MIN_U64: case IC_MAX_I64: case IC_MAX_U64:
-  case IC_MOD_U64:
-    return 2;
-  default:
-    return -1;
-  }
+  if (op==IC_FS || op==IC_GS || (IC_TO_I64<=op && op<=IC_TOUPPER) ||
+      (IC_PUSH<=op && op<=IC_SET_RSP) || (IC_RDTSC<=op && op<=IC_STRLEN) ||
+      (IC_SWAP_U8<=op && op<=IC_ATAN))
+    return intermediate_code_table[op].arg_cnt;
+  return -1;
 }
 
 static const CHashExport *PrsExternSym(const char *name, CHashTable *table)

@@ -252,6 +252,10 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
       if (!wide || group)
         return {};
       break;
+    case CMemOp::Div:
+      if (!wide || !IsInt(type) || group)
+        return {};
+      break;
     case CMemOp::CmpRegMem:
     case CMemOp::CmpMemReg:
       if (!wide || !IsInt(type))
@@ -299,7 +303,7 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
                       op==CMemOp::CmpRegMem || op==CMemOp::CmpMemReg || op==CMemOp::TestReg ||
                       op==CMemOp::FltArith || op==CMemOp::IncDec || op==CMemOp::UpdateBit ||
                       op==CMemOp::UpdateImm8 || op==CMemOp::UpdateImmFull?group:
-                      op==CMemOp::FltStore?3:op==CMemOp::Push?6:
+                      op==CMemOp::FltStore?3:op==CMemOp::Push || op==CMemOp::Div?6:
                       op==CMemOp::CmpImm8 || op==CMemOp::CmpImmFull?7:
                       op==CMemOp::Update?update_reg:
                       op==CMemOp::TestBit && width!=1?4:0;
@@ -350,6 +354,9 @@ CCodeBytes ICModr1(CMemOp op,CRawType type,uint8_t base,uint8_t index,
       break;
     case CMemOp::Pop:
       ICU8(code,0x8F);
+      break;
+    case CMemOp::Div:
+      ICU8(code,0xF7);
       break;
     case CMemOp::FltLoad:
     case CMemOp::FltStore:

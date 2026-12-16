@@ -67,7 +67,7 @@ I64 AddressNativeR9Saves(U8 *name,U8 *entry)
 {
   I64 size=AddressNativeCodeSize(name,entry),i,count=0;
   for (i=0;i+3<=size;i++)
-    if (entry[i]==0x49 && entry[i+1]==0x89 && entry[i+2]==0xC1)
+    if (entry[i]==0x4C && entry[i+1]==0x8B && entry[i+2]==0xC8)
       count++;
   return count;
 }
@@ -280,8 +280,8 @@ U0 AddressFoldNativeProbe()
       AddressNativeBytes("AddressFoldCmpLeft",&AddressFoldCmpLeft,0x00E57C394F,5) &&
       AddressNativeBytes("AddressFoldNarrowAdd",&AddressFoldNarrowAdd,0xC20349,3))
     res|=0x1000;
-  if (AddressNativeBytes("AddressFoldSwap",&AddressFoldSwap,0x0A8B41,3) &&
-      AddressNativeBytes("AddressFoldSwap",&AddressFoldSwap,0x1289410B8941,6))
+  if (AddressNativeBytes("AddressFoldSwap",&AddressFoldSwap,0x128B410B8B41,6) &&
+      AddressNativeBytes("AddressFoldSwap",&AddressFoldSwap,0x1389410A8941,6))
     res|=0x2000;
   if (AddressNativeMem("AddressFoldIndexedSub",&AddressFoldIndexedSub,
           0x2B,-1,TRUE,-1,8,0,0) &&

@@ -35,174 +35,211 @@ static void FunCall(CCodeOut &out,CHashFun &fun)
   }
 }
 
-static bool Emit(CCodeOut &out,const CIntermediateCode *code,uint32_t index,
-                 unsigned depth=0,unsigned stack_slots=0);
-
-static bool FloatOp(const CIntermediateCode &node)
+// PrsFunCall places the last argument first. A register or folded memory
+// operand can go straight to its consumer. A computed first argument may
+// change the second, so save that value before running the expression.
+struct CIntrinsicArg
 {
-  if (node.type!=RT_F64) return false;
-  switch (node.code) {
-    case IC_ADD: case IC_SUB: case IC_MUL: case IC_DIV:
-    case IC_ADD_CONST: case IC_SUB_CONST: case IC_F64_SUBR_CONST: case IC_F64_MUL_CONST:
-    case IC_SQR: case IC_ABS: case IC_SQRT:
-    case IC_SIN: case IC_COS: case IC_TAN: case IC_ATAN:
-      return true;
-    default:
-      return false;
+  const CIntermediateCode &node;
+  CBranchMemory mem{};
+  uint8_t reg;
+  bool ready;
+
+  CIntrinsicArg(CCodeOut &out,const CIntermediateCode *code,uint32_t index)
+      : node(code[index]),reg(ICLocalReg(node)),
+        ready(reg || node.code==IC_IMM_I64 ||
+              (IsInt(node.type) && ICBranchMemory(out,code,node,mem))) {}
+
+  void Load(CCodeOut &out,uint8_t dst) const
+  {
+    if (reg) {
+      if (reg!=dst)
+        out.LocalMove(dst,reg);
+    } else if (node.code==IC_IMM_I64)
+      out.MoveImmediate(dst,node.data);
+    else
+      ICBranchMemOp(out,CMemOp::Load,node.type,mem,dst);
   }
+};
+
+static void ICQueInit(CCodeOut &out,uint8_t head)
+{
+  out.Memory(CMemOp::Store,RT_I64,head,16,0,0,head);
+  out.Memory(CMemOp::Store,RT_I64,head,16,0,8,head);
 }
 
-static bool FltMemOperand(const CIntermediateCode *code,const CIntermediateCode &node)
+static void ICQueIns(CCodeOut &out,uint8_t entry,uint8_t pred)
 {
-  if (node.code!=IC_DEREF || node.type!=RT_F64 || node.local_reg ||
-      !node.address.valid || node.address.index!=NO_IC)
-    return false;
-  if (node.address.base==NO_IC)
-    return true;
-  const auto &base=code[node.address.base];
-  return base.code==IC_DEREF && (base.local_reg || FrameAddress(base.address));
+  out.Memory(CMemOp::Load,RT_I64,pred,16,0,0,3);
+  out.Memory(CMemOp::Store,RT_I64,pred,16,0,0,entry);
+  out.Memory(CMemOp::Store,RT_I64,entry,16,0,0,3);
+  out.Memory(CMemOp::Store,RT_I64,entry,16,0,8,pred);
+  out.Memory(CMemOp::Store,RT_I64,3,16,0,8,entry);
 }
 
-bool FltMemoryChain(const CIntermediateCode *code,uint32_t index,unsigned &budget)
+static void ICQueInsRev(CCodeOut &out,uint8_t entry,uint8_t succ)
 {
-  if (index==NO_IC || !budget)
-    return false;
-  --budget;
-  const auto &node=code[ICF64Value(code,index)];
-  uint64_t bits;
-  if (FltConst(node,bits) || FltMemOperand(code,node))
-    return true;
-  if (!FloatOp(node) || !FltMemoryChain(code,node.left,budget))
-    return false;
-  return node.right==NO_IC || FltMemoryChain(code,node.right,budget);
+  out.Memory(CMemOp::Load,RT_I64,succ,16,0,8,3);
+  out.Memory(CMemOp::Store,RT_I64,3,16,0,0,entry);
+  out.Memory(CMemOp::Store,RT_I64,entry,16,0,0,succ);
+  out.Memory(CMemOp::Store,RT_I64,entry,16,0,8,3);
+  out.Memory(CMemOp::Store,RT_I64,succ,16,0,8,entry);
 }
 
-// BackFA.HC links adjacent x87 operations. A store to an F64 variable or
-// the argument stack rounds the result, while FISTTP consumes ST0 directly.
-bool EmitFloat(CCodeOut &out,const CIntermediateCode *code,uint32_t index,
-               unsigned depth,unsigned slots)
+static void ICQueRem(CCodeOut &out,uint8_t entry)
 {
-  if (depth>=512) return false;
-  index=ICF64Value(code,index);
-  const auto &node=code[index];
-  if (node.code==IC_F64_PROMOTE)
-    return EmitFloat(out,code,node.left,depth+1,slots);
-  uint64_t bits;
-  if (FltConst(node,bits)) {
-    FltLoadConst(out,bits);
-    return true;
+  out.Memory(CMemOp::Load,RT_I64,entry,16,0,0,3);
+  out.Memory(CMemOp::Load,RT_I64,entry,16,0,8,2);
+  out.Memory(CMemOp::Store,RT_I64,2,16,0,0,3);
+  out.Memory(CMemOp::Store,RT_I64,3,16,0,8,2);
+}
+
+static void ICMinMax(CCodeOut &out,CICode op,uint8_t reg)
+{
+  const uint8_t condition=op==IC_MIN_I64?0x4F:op==IC_MAX_I64?0x4C:
+                          op==IC_MIN_U64?0x47:0x42;
+  const auto rex=reg>=8?0x49:0x48,mod=0xC0|(reg&7);
+  out.Bytes(rex,0x3B,mod); // CMP RAX,reg
+  out.Bytes(rex,0x0F,condition,mod);
+}
+
+static void ICSqr(CCodeOut &out,CICode op,CRawType type)
+{
+  out.Convert(type,RT_I64);
+  out.Bytes(0x48,0xF7,op==IC_SQR_I64?0xE8:0xE0); // IMUL or MUL RAX
+}
+
+static void ICModU64(CCodeOut &out,uint8_t divisor,const CBranchMemory *mem)
+{
+  out.Memory(CMemOp::Load,RT_U64,1); // MOV RAX,[RCX]
+  out.MoveImmediate(2,0);
+  if (mem)
+    ICBranchMemOp(out,CMemOp::Div,RT_U64,*mem);
+  else
+    out.Bytes(divisor>=8?0x49:0x48,0xF7,0xF0|(divisor&7));
+  // A divide fault leaves the original dividend at [RCX].
+  out.Memory(CMemOp::Store,RT_U64,1);
+  out.LocalMove(0,2);
+}
+
+static void ICSwap(CCodeOut &out,CICode op,uint8_t first,uint8_t second)
+{
+  constexpr CRawType types[]{RT_U8,RT_U16,RT_U32,RT_U64};
+  const auto type=types[op-IC_SWAP_U8];
+  if (first==second) {
+    out.LocalMove(0,first);
+    first=0;
   }
-  if (node.code==IC_DEREF && node.type==RT_F64 && !node.local_reg)
-    return EmitAddress(out,code,node,CMemOp::FltLoad,depth+1,slots);
-  if (ICFIncDec(out,code,node,CFloatResult::Linked,depth,slots))
-    return !out.failed;
-  if (!FloatOp(node)) {
-    if (!Emit(out,code,index,depth,slots)) return false;
-    out.Bytes(0x50); // PUSH RAX
-    if (node.type==RT_F64) out.FloatMem(0xDD,0,0); // FLD
-    else out.FloatMem(0xDF,5,0); // FILD
-    out.Bytes(0x58);
-    return true;
-  }
-  CCodeOut::CSourceLine line(out,node.line_num);
-  const auto op=node.code;
-  if (IC_SQR <= op && op <= IC_ATAN) {
-    if (!EmitFloat(out, code, node.left, depth + 1, slots))
-      return false;
-    return ICFTemplateFun(out, op, RT_F64, true);
-  }
-  if (op==IC_ADD_CONST || op==IC_SUB_CONST ||
-      op==IC_F64_SUBR_CONST || op==IC_F64_MUL_CONST) {
-    const auto arithmetic=op==IC_ADD_CONST?IC_ADD:op==IC_F64_MUL_CONST?IC_MUL:IC_SUB;
-    const bool reverse=op==IC_F64_SUBR_CONST;
-    const auto builtin=ICBuiltInFloatConst(node.data,GetOptionCpp(OPTf_NO_BUILTIN_CONST));
-    const auto &left=code[ICF64Value(code,node.left)];
-    if (builtin && FltMemOperand(code,left)) {
-      out.Bytes(builtin&255,builtin>>8);
-      return EmitAddress(out,code,left,CMemOp::FltArith,depth+1,slots,
-                         FltArithGroup(arithmetic,!reverse));
-    }
-    if (!EmitFloat(out,code,node.left,depth+1,slots)) return false;
-    if (builtin) {
-      out.Bytes(builtin&255,builtin>>8);
-      out.Bytes(0xDE,0xC1+8*FltArithGroup(arithmetic,!reverse));
-    } else
-      out.FloatConstant(0xDC,FltArithGroup(arithmetic,reverse),node.data);
-    return true;
-  }
-  const auto &left=code[ICF64Value(code,node.left)],&right=code[ICF64Value(code,node.right)];
-  if (FltMemOperand(code,right)) {
-    if (!EmitFloat(out,code,node.left,depth+1,slots)) return false;
-    return EmitAddress(out,code,right,CMemOp::FltArith,depth+1,slots,
-                       FltArithGroup(op,false));
-  }
-  unsigned chain_budget=32;
-  CDirectAddress left_address;
-  if (FloatOp(right) && left.type==RT_F64 &&
-      (FltMemOperand(code,left) || DirectAddress(code,left,left_address)) &&
-      FltMemoryChain(code,node.right,chain_budget)) {
-    // ICFOp can keep the right expression in ST0 and take the left from memory.
-    if (!EmitFloat(out,code,node.right,depth+1,slots)) return false;
-    return EmitAddress(out,code,left,CMemOp::FltArith,depth+1,slots,
-                       FltArithGroup(op,true));
-  }
-  uint64_t left_bits,right_bits;
-  const bool left_const=FltConst(left,left_bits);
-  const bool right_const=FltConst(right,right_bits);
-  const bool no_builtin_const=(left_const || right_const) && GetOptionCpp(OPTf_NO_BUILTIN_CONST);
-  const auto right_builtin=right_const?ICBuiltInFloatConst(right_bits,no_builtin_const):0;
-  // ICFOp loads the built-in first and uses the other operand from memory.
-  if (right_builtin && FltMemOperand(code,left)) {
-    out.Bytes(right_builtin&255,right_builtin>>8);
-    return EmitAddress(out,code,left,CMemOp::FltArith,depth+1,slots,
-                       FltArithGroup(op,true));
-  }
-  // ICFOp takes an ordinary literal directly as a memory operand.
-  if (right_const && !right_builtin) {
-    if (!EmitFloat(out,code,node.left,depth+1,slots)) return false;
-    out.FloatConstant(0xDC,FltArithGroup(op,false),right_bits);
-    return true;
-  }
-  if (left_const && FloatOp(right) && !ICBuiltInFloatConst(left_bits,no_builtin_const)) {
-    if (!EmitFloat(out,code,node.right,depth+1,slots)) return false;
-    out.FloatConstant(0xDC,FltArithGroup(op,true),left_bits);
-    return true;
-  }
-  const bool left_f64=left.type==RT_F64 || left_const;
-  const bool right_f64=right.type==RT_F64 || right_const;
-  const bool simple=(right_f64 || !FloatOp(left)) &&
-      (right.code==IC_IMM_F64 || right.code==IC_IMM_I64 ||
-       (right.code==IC_DEREF && (right.local_reg || FrameAddress(right.address))));
-  if (simple) {
-    if (!EmitFloat(out,code,node.left,depth+1,slots) ||
-        !EmitFloat(out,code,node.right,depth+1,slots)) return false;
-    // FADDP, FMULP, FSUBP or FDIVP ST1,ST0.
-    out.Bytes(0xDE,0xC1+8*FltArithGroup(op,true));
+  // BackC.HC reads both values before writing the first argument. The
+  // order of the two stores matters when the fields overlap.
+  out.Memory(CMemOp::Load,type,second,16,0,0,1);
+  out.Memory(CMemOp::Load,type,first,16,0,0,2);
+  out.Memory(CMemOp::Store,type,first,16,0,0,1);
+  out.Memory(CMemOp::Store,type,second,16,0,0,2);
+}
+
+static bool ICPort(CCodeOut &out,const CIntermediateCode *code,
+                   const CIntermediateCode &node,unsigned depth,unsigned slots)
+{
+  const CIntrinsicArg port(out,code,node.left);
+  const bool input=node.code<=IC_IN_U32;
+  const auto width=input?node.code-IC_IN_U8:node.code-IC_OUT_U8;
+  const bool literal=port.node.code==IC_IMM_I64;
+  const bool immediate=literal && int64_t(port.node.data)<=UINT8_MAX;
+  if (!input && !EmitValue(out,code,node.right,depth+1,slots,RT_I64))
+    return false;
+  if (literal && !immediate) {
+    if (input)
+      out.MoveImmediate(0,0);
+    out.Bytes(0x66,0xBA); // MOV DX,imm16
+    out.Immediate(port.node.data,2);
   } else {
-    // A runtime integer conversion starts a new x87 chain in OptPass789A.HC.
-    // Also save the left value before a right operand with side effects.
-    if (left_const)
-      out.MoveRAX(left_bits);
-    else if (!Emit(out,code,node.left,depth+1,slots))
-      return false;
-    out.Bytes(0x50); // PUSH RAX
-    if (!left_f64 && FloatOp(right)) {
-      if (!Emit(out,code,node.right,depth+1,slots+1)) return false;
-      out.FloatMem(0xDF,5,0); // FILD
-      out.Bytes(0x48,0x89,0x04,0x24); // MOV [RSP],RAX
-      out.FloatMem(0xDC,FltArithGroup(op,false),0);
-    } else {
-      if (!EmitFloat(out,code,node.right,depth+1,slots+1)) return false;
-      if (left_f64)
-        out.FloatMem(0xDC,FltArithGroup(op,true),0);
+    if (!immediate) {
+      if (port.ready)
+        port.Load(out,2);
       else {
-        out.FloatMem(0xDF,5,0); // FILD
-        out.Bytes(0xDE,0xC1+8*FltArithGroup(op,false));
+        if (!input) out.PushReg(0);
+        if (!EmitValue(out,code,node.left,depth+1,slots+!input,RT_I64))
+          return false;
+        out.LocalMove(2,0);
+        if (!input) out.Bytes(0x58);
       }
     }
-    out.Bytes(0x58); // POP RAX
+    if (input)
+      out.MoveImmediate(0,0);
   }
-  return true;
+  if (width==1) out.Bytes(0x66);
+  out.Bytes((input?0xE4:0xE6)+(width!=0)+(immediate?0:8));
+  if (immediate) out.Bytes(port.node.data);
+  return !out.failed;
+}
+
+static bool ICIntrinsic(CCodeOut &out,const CIntermediateCode *code,
+                 const CIntermediateCode &node,unsigned depth,unsigned slots)
+{
+  const auto op=node.code;
+  if (IC_IN_U8<=op && op<=IC_OUT_U32)
+    return ICPort(out,code,node,depth,slots);
+  const CIntrinsicArg left(out,code,node.left);
+  if (op==IC_QUE_INIT || op==IC_QUE_REM || op==IC_TO_BOOL) {
+    if (!left.reg && !EmitValue(out,code,node.left,depth+1,slots,RT_I64))
+      return false;
+    if (op==IC_QUE_INIT)
+      ICQueInit(out,left.reg);
+    else if (op==IC_QUE_REM)
+      ICQueRem(out,left.reg);
+    else
+      ICToBool(out,left.reg);
+    return !out.failed;
+  }
+
+  const CIntrinsicArg right(out,code,node.right);
+  const bool limit=IC_MIN_I64<=op && op<=IC_MAX_U64;
+  const bool swap=IC_SWAP_U8<=op && op<=IC_SWAP_I64;
+  const bool mod=op==IC_MOD_U64;
+  const bool divide_mem=mod && left.ready && right.ready && !right.reg &&
+                        right.node.code==IC_DEREF && TypeSize(right.node.type)==8;
+  uint8_t first=mod?1:left.reg,second=right.reg;
+  if (limit && first)
+    second=0;
+  else if (!second)
+    second=mod || swap?3:2;
+
+  if (!left.ready) {
+    if (!EmitValue(out,code,node.right,depth+1,slots,RT_I64))
+      return false;
+    out.PushReg(0);
+    if (!EmitValue(out,code,node.left,depth+1,slots+1,RT_I64))
+      return false;
+    if (mod)
+      out.LocalMove(1,0);
+    second=mod || swap?3:2;
+    out.Bytes(0x58+second);
+  } else {
+    if (!divide_mem) {
+      if (right.ready)
+        right.Load(out,second);
+      else {
+        if (!EmitValue(out,code,node.right,depth+1,slots,RT_I64))
+          return false;
+        if (second)
+          out.LocalMove(second,0);
+      }
+    }
+    left.Load(out,first);
+  }
+
+  if (op==IC_QUE_INS)
+    ICQueIns(out,first,second);
+  else if (op==IC_QUE_INS_REV)
+    ICQueInsRev(out,first,second);
+  else if (limit)
+    ICMinMax(out,op,first?first:second);
+  else if (mod)
+    ICModU64(out,second,divide_mem?&right.mem:nullptr);
+  else
+    ICSwap(out,op,first,second);
+  return !out.failed;
 }
 
 static bool ForwardLoad(const CIntermediateCode *code,
@@ -693,8 +730,8 @@ static bool IsFloatUpdate(CICode op)
   return op==IC_ADD_EQU || op==IC_SUB_EQU || op==IC_MUL_EQU || op==IC_DIV_EQU;
 }
 
-static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
-                 unsigned depth, unsigned stack_slots)
+bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
+          unsigned depth, unsigned stack_slots)
 {
   // The parser has a fixed nesting limit. A flat expression can still have
   // a deeper tree on the left than it did on the operator stack.
@@ -764,79 +801,14 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
   }
   if (op==IC_RDTSC)
     return ICCopyTemplate(out,CMP_TEMPLATE_RDTSC);
-  if (op>=IC_IN_U8 && op<=IC_IN_U32) {
-    const auto &port=code[node.left];
-    bool immediate=port.code==IC_IMM_I64 && int64_t(port.data)<=255;
-    if (!immediate && !Emit(out,code,node.left,depth+1,stack_slots))
-      return false;
-    ICPort(out,op,immediate,port.data);
-    return true;
-  }
-  if (op>=IC_OUT_U8 && op<=IC_OUT_U32) {
-    const auto &port=code[node.left];
-    bool immediate=port.code==IC_IMM_I64 && int64_t(port.data)<=255;
-    if (!Emit(out,code,node.right,depth+1,stack_slots)) return false;
-    if (!immediate) {
-      out.Bytes(0x50); // Preserve value across port evaluation.
-      if (!Emit(out,code,node.left,depth+1,stack_slots+1)) return false;
-      out.Bytes(0x48,0x89,0xC2,0x58); // MOV RDX,RAX / POP RAX
-    }
-    ICPort(out,op,immediate,port.data);
-    return true;
-  }
+  if ((op>=IC_IN_U8 && op<=IC_OUT_U32) || (op>=IC_QUE_INIT && op<=IC_QUE_REM) ||
+      (op>=IC_SWAP_U8 && op<=IC_SWAP_I64) || (op>=IC_MIN_I64 && op<=IC_MOD_U64) ||
+      op==IC_TO_BOOL)
+    return ICIntrinsic(out,code,node,depth,stack_slots);
   if (op>=IC_BT && op<=IC_LBTC)
     return EmitBitOp(out,code,node,depth,stack_slots,true);
-  if ((op>=IC_SWAP_U8 && op<=IC_SWAP_I64) || op==IC_MOD_U64) {
-    if (const auto left=ICLocalReg(code[node.left]); left && op!=IC_MOD_U64) {
-      const auto right=ICLocalReg(code[node.right]);
-      if (!right && !Emit(out,code,node.right,depth+1,stack_slots))
-        return false;
-      ICSwap(out,op,left,right);
-      return !out.failed;
-    }
-    if (!Emit(out,code,node.right,depth+1,stack_slots)) return false;
-    out.Bytes(0x50);
-    if (!Emit(out,code,node.left,depth+1,stack_slots+1)) return false;
-    out.Bytes(0x59); // POP RCX
-    if (op==IC_MOD_U64) ICModU64(out);
-    else ICSwap(out,op,0,1);
-    return !out.failed;
-  }
   if ((op==IC_FS || op==IC_GS || op==IC_DEREF) && out.MovSegment(code,node))
     return !out.failed;
-  if (op == IC_QUE_INS || op == IC_QUE_INS_REV) {
-    if (!Emit(out, code, node.right, depth + 1, stack_slots))
-      return false;
-    out.Bytes(0x50); // PUSH predecessor or successor
-    if (!Emit(out, code, node.left, depth + 1, stack_slots + 1))
-      return false;
-    out.Bytes(0x59); // POP RCX
-    if (op == IC_QUE_INS) {
-      out.Bytes(0x48,0x8B,0x11);      // MOV RDX,[RCX]
-      out.Bytes(0x48,0x89,0x01);      // MOV [RCX],RAX
-      out.Bytes(0x48,0x89,0x10);      // MOV [RAX],RDX
-      out.Bytes(0x48,0x89,0x48,0x08); // MOV [RAX+8],RCX
-      out.Bytes(0x48,0x89,0x42,0x08); // MOV [RDX+8],RAX
-    } else {
-      out.Bytes(0x48,0x8B,0x51,0x08); // MOV RDX,[RCX+8]
-      out.Bytes(0x48,0x89,0x02);      // MOV [RDX],RAX
-      out.Bytes(0x48,0x89,0x08);      // MOV [RAX],RCX
-      out.Bytes(0x48,0x89,0x50,0x08); // MOV [RAX+8],RDX
-      out.Bytes(0x48,0x89,0x41,0x08); // MOV [RCX+8],RAX
-    }
-    return true;
-  }
-  if (op>=IC_MIN_I64 && op<=IC_MAX_U64) {
-    if (!Emit(out, code, node.right, depth + 1, stack_slots))
-      return false;
-    out.Convert(code[node.right].type, RT_I64);
-    out.Bytes(0x50); // PUSH RAX
-    if (!Emit(out, code, node.left, depth + 1, stack_slots + 1))
-      return false;
-    out.Convert(code[node.left].type, RT_I64);
-    ICMinMax(out,op);
-    return true;
-  }
   if (op == IC_ADDR) {
     const auto &fun = *reinterpret_cast<const CHashFun *>(node.data);
     bool indirect = !out.AOT() && (fun.cls.flags & CF_EXTERN);
@@ -852,18 +824,15 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     return true;
   }
   if (op == IC_CALL || op == IC_CALL_INDIRECT || op == IC_CALL_TRY) {
-    bool spilled=out.SpillR9();
+    const bool spilled=(OptCallClobbers(node)&REGG_STK_TMP) && out.SpillR9();
     stack_slots+=spilled;
     auto *fun = reinterpret_cast<CHashFun *>(node.data);
     uint32_t slots = node.right, arg = node.left;
-    bool indirect_call = op == IC_CALL_INDIRECT;
-    // SysTryHC aligns its own C++ call and saves the unpadded guest stack.
-    bool pad =
-        op != IC_CALL_TRY && !((stack_slots + slots + indirect_call) & 1);
-    if (pad)
-      out.StackAdjust(-8);
+    const bool indirect_call = op == IC_CALL_INDIRECT;
+    // PrsFunCall puts the first argument next to the return address.
+    // HC_FRAME_INVOKE handles alignment inside the native adapter.
     if (indirect_call) {
-      if (!Emit(out, code, node.call_target, depth + 1, stack_slots + pad))
+      if (!Emit(out, code, node.call_target, depth + 1, stack_slots))
         return false;
       out.Bytes(0x50); // Keep the target below the arguments.
     }
@@ -871,7 +840,7 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     for (uint32_t pushed = 0; pushed < slots; ++pushed) {
       const auto &push = code[arg];
       if (!EmitArg(out,code,push.left,depth+1,
-                   stack_slots+pad+indirect_call+pushed,push.type))
+                   stack_slots+indirect_call+pushed,push.type))
         return false;
       arg = push.right;
     }
@@ -881,7 +850,7 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
       out.Immediate(disp,disp<=INT8_MAX?1:4);
     } else
       FunCall(out,*fun);
-    uint32_t drop = pad + indirect_call + (FunPopsArgs(*fun) ? 0 : slots);
+    const uint32_t drop=indirect_call+(FunPopsArgs(*fun)?0:slots);
     if (drop)
       out.StackAdjust(8 * drop);
     out.RestoreR9(spilled);
@@ -922,8 +891,7 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
       if (!EmitValue(out,code,node.right,depth+1,stack_slots,right,use))
         return false;
       if (op!=IC_ASSIGN)
-        ICCompoundAssign(out,node,rhs,target.type,right,true,
-                         stack_slots,target.local_reg);
+        ICCompoundAssign(out,node,rhs,target.type,right,true,target.local_reg);
       EmitAssignResult(out,node,target,false);
       return true;
     }
@@ -1007,7 +975,7 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
       ICCompoundAssign(out, node, rhs, target.type,right,
                        mode==IC_IMM_I64 || mode==IC_DATA_ADDR ||
                            mode==IC_GLBL_ADDR || mode==IC_RBP,
-                       stack_slots+!frame,0,frame?&target.address:nullptr);
+                       0,frame?&target.address:nullptr);
     }
     if (!frame)
       out.Bytes(0x5A); // POP RDX
@@ -1165,17 +1133,9 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
   } else if (!Emit(out, code, node.left, depth + 1, stack_slots))
     return false;
   auto left = code[node.left].type;
-  if (op == IC_QUE_INIT) {
-    out.Bytes(0x48,0x89,0x00);      // MOV [RAX],RAX
-    out.Bytes(0x48,0x89,0x40,0x08); // MOV [RAX+8],RAX
-    return true;
-  }
-  if (op == IC_QUE_REM) {
-    out.Bytes(0x48,0x8B,0x08);      // MOV RCX,[RAX]
-    out.Bytes(0x48,0x8B,0x50,0x08); // MOV RDX,[RAX+8]
-    out.Bytes(0x48,0x89,0x0A);      // MOV [RDX],RCX
-    out.Bytes(0x48,0x89,0x51,0x08); // MOV [RCX+8],RDX
-    return true;
+  if (op==IC_SQR_I64 || op==IC_SQR_U64) {
+    ICSqr(out,op,left);
+    return !out.failed;
   }
   if (ICUnary(out,op,left) || ICFTemplateFun(out,op,left))
     return true;
@@ -1273,7 +1233,7 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
   } else if (use_r9) {
     // OptPass6 assigns REGG_STK_TMP to the producer of the left result.
     CCodeOut::CSourceLine source(out,lhs.line_num);
-    out.Bytes(0x49,0x89,0xC1); // MOV R9,RAX
+    out.LocalMove(9,0);
     out.r9_live=true;
   } else {
     CCodeOut::CSourceLine source(out,logical?node.line_num:lhs.line_num);
@@ -1297,7 +1257,7 @@ static bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
   }
   ICBinaryOperands(out,use_r9);
   if (!logical && (left == RT_F64 || right == RT_F64 || op == IC_POWER))
-    FltBinary(out, node, left, right, stack_slots);
+    FltBinary(out,node,left,right);
   else if (op==IC_DIV || op==IC_MOD || op==IC_SHR)
     IntBinary(out, op, IsUnsigned(node.type));
   else
