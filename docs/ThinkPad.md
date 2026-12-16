@@ -28,6 +28,20 @@ The BIOS supplies the usable RAM map. Startup reports that total and the
 number of processors that joined the scheduler on the serial console.
 The built-in keyboard and pointing devices use the existing i8042 path.
 
+The W541 reserves memory below the usual 2 GiB code heap limit.
+`BlkPoolsInit` in `Kernel/Mem/BlkPool.HC` assumes that the code heap
+is contiguous. The AHCI build stops it at the end of the usable E820
+range containing 16 MiB. Higher usable ranges go to the data heap.
+
+The AHCI version of `BHD_CODE` in `Adam/Opt/Boot/BootHD.HC` keeps
+the BIOS stack below the kernel and aligns the disk address packet.
+The first message is `UnholyOS reading kernel`. In `Kernel/KStart16.HC`,
+`CORE0_16BIT_INIT` tries legacy VGA mode 12h if VBE rejects that mode.
+It displays `UnholyOS BIOS memory map` before reading E820.
+The AHCI build skips the BIOS32 service calls in `Kernel/KStart32.HC`
+and uses the PCI configuration ports for `Kernel/PCIBIOS.HC` requests.
+If startup stops, record the last message on the panel.
+
 ## Camera and sound
 
 The integrated 04f2:b39a camera uses USB 2 port 12 on the Intel 8c31

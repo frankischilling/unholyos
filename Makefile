@@ -17,6 +17,7 @@ CXXFLAGS := -x c++ -std=c++20 -Os -Wall -Wextra -Werror -ffreestanding -fno-pie 
 	-mno-red-zone -mgeneral-regs-only -MMD -MP
 ifeq ($(BIOS_AHCI),1)
 CXXFLAGS += -DUNHOLYOS_BIOS_AHCI
+AHCI_ASM := -DUNHOLYOS_BIOS_AHCI
 endif
 KERNEL_CXXFLAGS = $(CXXFLAGS:-Os=-Oz)
 ifneq ($(findstring clang,$(CXX)),)
@@ -537,7 +538,7 @@ $(LOADER): Adam/Opt/Boot/BootDVD.asm Kernel/KernelA.inc
 
 $(HDD_LOADERS): $(BUILD)/%.BIN: %.asm Kernel/KernelA.inc
 	mkdir -p $(@D)
-	$(NASM) -f bin -o $@ $<
+	$(NASM) $(AHCI_ASM) -f bin -o $@ $<
 
 $(BUILD)/Adam/Opt/Boot/DskISORedSea.asm.o: NASMFLAGS += -D'BDVD_FILE="$(LOADER)"'
 $(BUILD)/Adam/Opt/Boot/DskISORedSea.asm.o: $(LOADER)
@@ -550,7 +551,7 @@ $(BUILD)/Adam/Opt/Boot/BootHDIns.asm.o: NASMFLAGS += -D'BHD_FILE="$(BUILD)/Adam/
 $(BUILD)/Adam/Opt/Boot/BootHDIns.asm.o: $(word 3,$(HDD_LOADERS))
 
 $(BUILD)/Kernel/KStart16.asm.o $(BUILD)/Kernel/KStart32.asm.o: Kernel/KCfg.inc
-$(BUILD)/Kernel/KStart16.asm.o $(BUILD)/Kernel/KStart32.asm.o: NASMFLAGS += $(KCFG_NASMFLAGS)
+$(BUILD)/Kernel/KStart16.asm.o $(BUILD)/Kernel/KStart32.asm.o: NASMFLAGS += $(KCFG_NASMFLAGS) $(AHCI_ASM)
 
 $(BUILD)/Kernel/KStart32HD.asm.o: Kernel/KStart32.asm Kernel/KernelA.inc Kernel/KCfg.inc
 	mkdir -p $(@D)

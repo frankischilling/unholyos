@@ -21,9 +21,9 @@ static void PCIUnlock(uint64_t flags)
 static uint32_t PCIConfig(uint32_t service,int64_t bus,int64_t dev,int64_t fun,int64_t rg,int64_t val=0)
 {
   auto flags=PCILock();
-  if (sys_efi.dvd) {
-    // EFI has no BIOS32 PCI service. Serialize the address/data pair under
-    // the same lock as FarCall32 and preserve the caller's access width.
+  if (sys_efi.dvd || BootAHCI()) {
+    // EFI and the BIOS AHCI build use PCI configuration mechanism 1.
+    // Keep the address and data pair under the FarCall32 lock.
     uint32_t res=UINT32_MAX;
     if (uint64_t(bus)<256 && uint64_t(dev)<32 && uint64_t(fun)<8 &&
         uint64_t(rg)<256 && !(rg&((1U<<((service-0xB108)%3))-1))) {
@@ -83,7 +83,7 @@ extern "C" void PCIWriteU32(int64_t bus,int64_t dev,int64_t fun,int64_t rg,int64
 
 extern "C" int64_t PCIClassFind(int64_t class_code,int64_t n)
 {
-  if (sys_efi.dvd) {
+  if (sys_efi.dvd || BootAHCI()) {
     for (unsigned b=0;b<SYS_PCI_BUSES;b++)
       for (unsigned d=0;d<32;d++) {
         if (PCIReadU16(b,d,0,0)==0xFFFF)

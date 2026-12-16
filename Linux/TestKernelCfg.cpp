@@ -5,6 +5,19 @@
 
 int main()
 {
+  struct Range { uint64_t base,len,type; };
+  constexpr Range w541[]{
+    {0,0x9D000,1},{0x9D000,0x3000,2},{0x100000,0x68ACD000,1},
+    {0x68BCD000,0x14162000,2},{0x100000000,0x37E600000,1},{}
+  };
+  static_assert(KCfgCodeLimit(w541,0x1000000,0x80000000)==0x68BCD000);
+  static_assert(KCfgCodeLimit(w541,0x1000000,0x40000000)==0x40000000);
+  static_assert(!KCfgCodeLimit(w541,0x70000000,0x80000000));
+  constexpr Range hole[]{{0x100000,0x90000000,1},{0x50000000,0x20000,2},{}};
+  static_assert(KCfgCodeLimit(hole,0x1000000,0x80000000)==0x50000000);
+  constexpr Range invalid[]{{0x100000,UINT64_MAX,1},{}};
+  static_assert(!KCfgCodeLimit(invalid,0x1000000,0x80000000));
+
   static_assert(KCfgHomeDrive("::/Home",'T')=='T');
   static_assert(KCfgHomeDrive("d:/Account",'T')=='D');
   static_assert(!KCfgHomeDrive("",'T'));

@@ -105,9 +105,15 @@ BITS 16
 
 CORE0_16BIT_INIT:
 	CLI
+%ifdef UNHOLYOS_BIOS_AHCI
+	XOR	CX,CX
+	MOV	SS,CX
+	MOV	SP,BOOT_RAM_BASE
+%else
 	MOV	CX,(BOOT_RAM_LIMIT-BOOT_STK_SIZE)>>4
 	MOV	SS,CX
 	MOV	SP,BOOT_STK_SIZE
+%endif
 	JMP	SYS_KERNEL_SEG:(.segment-SYS_KERNEL)
 .segment:
 	MOV	CX,CS
@@ -126,7 +132,23 @@ CORE0_16BIT_INIT:
 	MOV	BX,0x12
 	INT	0x10
 	CMP	AX,0x004F
+%ifdef UNHOLYOS_BIOS_AHCI
+	JE	.graphics
+	; Legacy mode 12h can be available without a VBE mode number.
+	MOV	AX,0x0012
+	INT	0x10
+	MOV	AH,0x0F
+	INT	0x10
+	AND	AL,0x7F
+	CMP	AL,0x12
+	JE	.graphics
+	MOV	AX,3
+	INT	0x10
+	JMP	.memory
+.graphics:
+%else
 	JNE	.memory
+%endif
 	BTS	DWORD [SYS_RUN_LEVEL-SYS_KERNEL],RLf_VGA
 
 	; Save the BIOS font for the early screen.
@@ -146,9 +168,35 @@ CORE0_16BIT_INIT:
 %endif
 
 .memory:
+%ifdef UNHOLYOS_BIOS_AHCI
+	PUSH	CS
+	POP	DS
+	MOV	SI,.message-SYS_KERNEL
+.print:
+	CLD
+	LODSB
+	TEST	AL,AL
+	JZ	.e801
+	MOV	BX,15
+	MOV	AH,0x0E
+	INT	0x10
+	JMP	.print
+.message:
+	DB "UnholyOS BIOS memory map",13,10,0
+.e801:
+	XOR	CX,CX
+	XOR	DX,DX
+%endif
 	MOV	AX,0xE801
 	INT	0x15
 	JC	.e820
+%ifdef UNHOLYOS_BIOS_AHCI
+	TEST	CX,CX
+	JNZ	.save_e801
+	MOV	CX,AX
+	MOV	DX,BX
+.save_e801:
+%endif
 	MOV	[MEM_E801-SYS_KERNEL],CX
 	MOV	[MEM_E801+2-SYS_KERNEL],DX
 
@@ -167,6 +215,19 @@ CORE0_16BIT_INIT:
 	JNE	.memory_limit
 	CMP	ECX,MEM_E820_SIZE
 	JB	.memory_limit
+%ifdef UNHOLYOS_BIOS_AHCI
+	; Some firmware implements E820 but leaves the E801 result empty.
+	CMP	DWORD [DI+16],1
+	JNE	.record
+	CMP	DWORD [DI],SYS_FIXED_AREA
+	JNE	.record
+	CMP	DWORD [DI+4],0
+	JNE	.record
+	CMP	DWORD [DI+8],SYS_16MEG_AREA_LIMIT-SYS_FIXED_AREA
+	JB	.record
+	MOV	WORD [MEM_E801-SYS_KERNEL],15*1024
+.record:
+%endif
 	INC	DWORD [SYS_E820_COUNT-SYS_KERNEL]
 	CMP	DWORD [SYS_E820_COUNT-SYS_KERNEL],MEM_E820_ENTRIES_NUM-1
 	JAE	.memory_limit
@@ -205,6 +266,7 @@ CORE0_16BIT_INIT:
 	MOV	[MEM_PHYSICAL_SPACE-SYS_KERNEL],EAX
 	MOV	[MEM_PHYSICAL_SPACE+4-SYS_KERNEL],EDX
 
+%ifndef UNHOLYOS_BIOS_AHCI
 	XOR	DX,DX
 	MOV	AX,0xB101
 	INT	0x1A
@@ -213,9 +275,13 @@ CORE0_16BIT_INIT:
 	MOVZX	CX,CL
 	INC	CX
 	MOV	[SYS_PCI_BUSES-SYS_KERNEL],CX
+%endif
 
 .protected:
 	CLI
+%ifdef UNHOLYOS_BIOS_AHCI
+	CLD
+%endif
 	IN	AL,0x92
 	AND	AL,0xFE
 	OR	AL,2

@@ -98,7 +98,7 @@ static void TimersInit()
   if (PCIReadU16(0, 31, 0, 0) == 0x8086) {
     auto reg=PCIReadU32(0,31,0,0xF0);
     uintptr_t rcba=reg&~0x3FFFU;
-    if (!sys_efi.dvd || (rcba && reg!=UINT32_MAX && (reg&1))) {
+    if ((!BootAHCI() && !sys_efi.dvd) || (rcba && reg!=UINT32_MAX && (reg&1))) {
       auto *hpet_config=reinterpret_cast<volatile uint32_t *>(rcba+0x3404);
       *hpet_config=(*hpet_config&3)|0x80;
     }
@@ -185,6 +185,8 @@ extern "C" void KMainCpp()
     BootInitError("text globals\r\n");
     return;
   }
+  if (BootAHCI())
+    BootPutS("UnholyOS 64-bit kernel");
   constexpr char adam_name[]="Adam Task CPU00";
   MemCpy(adam_task->task_name,adam_name,sizeof(adam_name));
   MemCpy(adam_task->task_title,adam_task->task_name,sizeof(adam_name));
@@ -205,7 +207,7 @@ extern "C" void KMainCpp()
     BootInitError("the interrupt table\r\n");
     return;
   }
-  if (sys_efi.dvd)
+  if (sys_efi.dvd || BootAHCI())
     BootPutS("Starting timers");
   TimersInit();
   IntsInit();
@@ -222,7 +224,13 @@ extern "C" void KMainCpp()
   }
   if (sys_efi.dvd)
     BootPutS(sys_efi.bytes?"Mounting the live DVD":"Mounting UNHOLYOS.IMG");
+  if (BootAHCI())
+    BootPutS("Mounting SATA boot partition");
   adam_task->cur_dv = BlkDevsInitAll();
+  if (BootAHCI() && !adam_task->cur_dv) {
+    BootCompilerError("Could not mount the SATA boot partition");
+    return;
+  }
   blkdev.ins_base0=kcfg_boot_dvd_base0;
   blkdev.ins_base1=kcfg_boot_dvd_base1;
   blkdev.ins_unit=kcfg_boot_dvd_unit;
@@ -256,8 +264,12 @@ extern "C" void KMainCpp()
     BootPutS("Starting USB input");
     USBInitAll();
   }
+  if (BootAHCI())
+    BootPutS("Starting audio");
   if (sys_efi.dvd || BootAHCI())
     HDInit();
+  if (BootAHCI())
+    BootPutS("Starting keyboard and mouse");
   if (!KbdInit())
     BootInitError("the PS/2 keyboard\r\n");
   if ((sys_efi.dvd && USBMouse()) || MsHardDrvrInstall())

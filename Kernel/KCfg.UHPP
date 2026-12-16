@@ -26,6 +26,27 @@ constexpr bool BootAHCI()
 #endif
 }
 
+// Only a single usable E820 span can back the contiguous low code heap.
+template<class Map>
+constexpr uint64_t KCfgCodeLimit(const Map &map,uint64_t base,uint64_t limit)
+{
+  uint64_t end=base;
+  for (const auto &r:map) {
+    if (!r.type)
+      break;
+    if (!r.len)
+      continue;
+    if (r.len>UINT64_MAX-r.base)
+      return 0;
+    if (r.type==1) {
+      if (r.base<=base && r.base+r.len>base)
+        end=r.base+r.len;
+    } else if (r.base+r.len>base && r.base<limit)
+      limit=r.base;
+  }
+  return limit<=base || end<=base?0:(end<limit?end:limit);
+}
+
 constexpr uint64_t KCfgScale2Mem(uint64_t mem, uint32_t min, uint32_t max,
                                  uint32_t limit)
 {
