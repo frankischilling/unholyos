@@ -82,7 +82,10 @@ bool BlkPoolsInit(CTask *task)
 
   // EFI can put the loader, runtime services or ACPI inside the code pool.
   // Keep code contiguous and give the remaining extents to the data pool.
-  if (sys_efi.dvd) {
+  if (BootAHCI()) {
+    code_limit=KCfgCodeLimit(MEM_E820,SYS_16MEG_AREA_LIMIT,code_limit);
+    code_limit&=~uint64_t(MEM_PAG_SIZE-1);
+  } else if (sys_efi.dvd) {
     const auto &first=MEM_E820[1];
     if (first.type!=1 || first.base!=SYS_16MEG_AREA_LIMIT)
       return false;
