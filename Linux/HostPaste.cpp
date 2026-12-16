@@ -178,7 +178,7 @@ std::string PasteText(std::basic_string_view<Char> input)
     if (!TextByte(ch))
       throw std::runtime_error("Paste requires plain ASCII text");
     if (out.size()==max_size)
-      throw std::runtime_error("Paste exceeds 16 KiB");
+      throw std::runtime_error("Paste exceeds 1 MiB");
     out+=static_cast<char>(ch);
   }
   return out;
@@ -218,7 +218,7 @@ std::string StdinText()
   char ch;
   while (std::cin.get(ch)) {
     if (input.size()==max_size*2)
-      throw std::runtime_error("Paste exceeds 16 KiB");
+      throw std::runtime_error("Paste exceeds 1 MiB");
     input+=ch;
   }
   if (!std::cin.eof())
@@ -239,9 +239,18 @@ void WaitRequest(CChannel &channel,bool once)
 
 bool Transfer(CChannel &channel,const std::string &text)
 {
-  const char header[]{static_cast<char>(text.size()),
-                      static_cast<char>(text.size()>>8)};
+  const auto size=text.size();
+  const bool extended=size>legacy_max_size;
+  const auto prefix=extended ? extended_header : size;
+  const char header[]{static_cast<char>(prefix),static_cast<char>(prefix>>8)};
   channel.Write(header,sizeof(header));
+  if (extended) {
+    if (channel.Read(2000)!=acknowledge)
+      return false;
+    const char length[]{static_cast<char>(size),static_cast<char>(size>>8),
+                        static_cast<char>(size>>16),static_cast<char>(size>>24)};
+    channel.Write(length,sizeof(length));
+  }
   if (text.empty())
     return false;
   for (size_t offset=0;offset<text.size();offset+=block_size) {
@@ -249,7 +258,7 @@ bool Transfer(CChannel &channel,const std::string &text)
       return false;
     channel.Write(text.data()+offset,std::min(block_size,text.size()-offset));
   }
-  return channel.Read(2000)==acknowledge;
+  return channel.Read(extended ? 30000 : 2000)==acknowledge;
 }
 }
 

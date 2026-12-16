@@ -5,10 +5,13 @@ the UnholyOS terminal or DolDoc editor. On Windows the helper reads the
 current clipboard for each paste. Leave it running for repeated pastes.
 Ctrl+V and Shift+Insert use the guest clipboard as usual.
 
-Paste supports up to 16 KiB of printable ASCII, tabs, and line breaks.
-It normalizes Windows line endings and inserts dollar signs as literal
-text. Pasting at the command prompt leaves the text in the terminal
-for review.
+Paste supports up to 1 MiB of printable ASCII, tabs, and line breaks after
+normalizing line endings. For pastes over 16 KiB, build both the helper and
+the guest from this version. Large transfers can take time over the serial
+port. The guest inserts the text after receiving the whole paste. Dollar
+signs are inserted literally, and text pasted at the prompt stays there
+for review. Paste long files into the editor so they fit outside the
+terminal's scrollback limit.
 
 ## Build the Windows helper
 

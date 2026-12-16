@@ -6,7 +6,8 @@
 namespace HostPaste {
 constexpr uint8_t request[]{'U','H','P',1};
 constexpr uint8_t acknowledge=6, reject=21;
-constexpr size_t block_size=16, max_size=16384;
+constexpr uint16_t extended_header=UINT16_MAX;
+constexpr size_t block_size=16, legacy_max_size=16*1024, max_size=1024*1024;
 
 constexpr bool TextByte(unsigned ch)
 {

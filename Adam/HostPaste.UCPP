@@ -73,7 +73,7 @@ bool Receive(uint8_t *dst,size_t size,uint64_t end)
 
 bool LoadText(uint8_t *text,size_t size)
 {
-  const auto end=Ticks()+30000;
+  const auto end=Ticks()+30000+size/block_size*8;
   while (size) {
     const auto count=size<block_size ? size : block_size;
     const auto block_end=Ticks()+1000;
@@ -122,10 +122,18 @@ void HostPasteText(CDoc &doc)
   uint8_t header[2];
   if (!Receive(header,sizeof(header),Ticks()+1000))
     return;
-  const size_t size=header[0]|size_t(header[1])<<8;
+  size_t size=header[0]|size_t(header[1])<<8;
   if (!size)
     return;
-  auto *text=size<=HostPaste::max_size
+  size_t limit=legacy_max_size;
+  if (size==extended_header) {
+    uint8_t length[4];
+    if (!Send(acknowledge) || !Receive(length,sizeof(length),Ticks()+1000))
+      return;
+    size=length[0]|size_t(length[1])<<8|size_t(length[2])<<16|size_t(length[3])<<24;
+    limit=max_size;
+  }
+  auto *text=size && size<=limit
       ? static_cast<uint8_t *>(MAlloc(size,CurrentTask()->data_heap)) : nullptr;
   const bool inserted=text && LoadText(text,size) &&
       InsertText(doc,reinterpret_cast<char *>(text),size);
