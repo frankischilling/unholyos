@@ -44,10 +44,10 @@ include Linux/MakeSupplemental.mk
 DISTRO_MEDIA += $(SUPPLEMENTAL_FILES) Linux/MakeSupplemental.mk Linux/SupplementalFiles.mk Linux/MakeDemoAssets.mk
 DISTRO_ARGS += $(SUPPLEMENTAL_ARGS)
 HOME_SNIPPETS := $(addprefix Home/Snippets/,CdAlias.HC DelAlias.HC EdAlias.HC Stretch.HC Mac.HC PhotoBooth.HC)
-IMAC_FILES := Home/WebCam.HC Home/WebCamMeter.HC Home/WebCamSnap.HC Home/MacDrives.HC \
-              Doc/iMac.DD Doc/WebCam.DD Doc/MacInput.DD Doc/MacAudio.DD Doc/MacStorage.DD Doc/MacDVD.DD
-DISTRO_MEDIA += $(HOME_SNIPPETS) $(IMAC_FILES)
-DISTRO_ARGS += $(foreach source,$(IMAC_FILES),--file-at $(source) $(source))
+HARDWARE_FILES := Home/WebCam.HC Home/WebCamMeter.HC Home/WebCamSnap.HC Home/MacDrives.HC \
+                  Doc/iMac.DD Doc/ThinkPad.DD Doc/WebCam.DD Doc/MacInput.DD Doc/MacAudio.DD Doc/MacStorage.DD Doc/MacDVD.DD
+DISTRO_MEDIA += $(HOME_SNIPPETS) $(HARDWARE_FILES)
+DISTRO_ARGS += $(foreach source,$(HARDWARE_FILES),--file-at $(source) $(source))
 DISTRO_ARGS += $(foreach source,$(HOME_SNIPPETS),--file-at $(source) $(source))
 DISTRO_MEDIA += Adam/DevInfo.HC
 DISTRO_ARGS += --file-at Adam/DevInfo.HC "$(ADAM_STARTUP_ROOT)Adam/DevInfo.HC"

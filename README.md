@@ -1,6 +1,6 @@
 # UnholyOS
 
-UnholyOS, also called BlasphemyOS, is a freestanding C++20 and x86-64 assembly rewrite of Terry A. Davis's TempleOS. It boots into the familiar 640 × 480 desktop with a native HolyC compiler and DolDoc editor. On supported hardware, you can boot with UEFI, plug in a FAT32 USB stick, and open a live preview from an iMac's built-in camera.
+UnholyOS, also called BlasphemyOS, is a freestanding C++20 and x86-64 assembly rewrite of Terry A. Davis's TempleOS. It boots into the familiar 640 × 480 desktop with a native HolyC compiler and DolDoc editor. Tested machines include the [ThinkPad W541](docs/ThinkPad.md) with legacy BIOS and the [iMac8,1](docs/iMac.md) with EFI.
 
 ![UnholyOS desktop running in QEMU, with a HolyC terminal evaluating 1+2](docs/unholyos.png)
 
@@ -10,6 +10,7 @@ UnholyOS, also called BlasphemyOS, is a freestanding C++20 and x86-64 assembly r
 
 ### Boot and hardware
 
+- **ThinkPad W541.** Boot from a 65 GiB FAT32 partition on the SATA SSD. The built-in keyboard, touchpad, TrackPoint, audio output and webcam worked on a W541 with 16 GiB of RAM and all eight hardware threads online. Press **F1** and choose **ThinkPad W541** for the [in-guest guide](Doc/ThinkPad.DD).
 - **UEFI and BIOS.** Boot a live DVD or use a persistent disk. On EFI, switch between a centered desktop and full-panel stretch with **Ctrl+Alt+W**. Use **Ctrl+Alt+Y** to dim the output. The drawing surface stays at 640 × 480. [EFI and iMac guide](docs/iMac.md)
 - **USB and SATA.** Supported Intel controllers can handle wired USB keyboards and mice, including wheel input and reconnects. Read and write supported directly attached MBR FAT32 sticks. EFI builds add AHCI disk access and read-only mounting for eligible GPT FAT32 data partitions. [Storage and device limits](Doc/MacStorage.DD)
 - **Data discs.** Read supported Joliet discs and create ISO9660/Joliet images inside the guest, with optional El Torito boot data. The stock RedSea ISO workflow is still available. [ISO authoring](docs/ISO9660.md)
@@ -36,6 +37,7 @@ make run
 | Persistent `C:` drive in VMware | `make run-vmware-hd` |
 | Live DVD in QEMU | `make run-qemu` |
 | Build EFI media for supported hardware | `make efi` or `make efi-hd` |
+| Build a standalone [W541 BIOS/SATA image](docs/ThinkPad.md#build-the-disk-image) | `make ahci-hd AHCI_BOOT_LBA=2048` |
 
 [VMware setup](docs/VMware.md) · [QEMU and DVD boot](docs/Boot.md) · [Hard-drive boot](docs/HDBoot.md) · [EFI setup](docs/iMac.md) · [DolDoc boot guide](Doc/Boot.DD)
 

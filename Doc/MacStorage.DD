@@ -1,5 +1,7 @@
 $WW,1$$FG,5$$TX+CX,"Internal disk and USB storage"$$FG$
 
+This page covers EFI on the iMac. The $LK,"ThinkPad W541",A="FI:::/Doc/ThinkPad.DD"$ BIOS build mounts the selected primary FAT32 partition on the SATA SSD as C. MacInfo returns -1 on BIOS boots.
+
 $FG,2$#include "MacDrives.HC"$FG$ from Home runs the $LK,"drive list",A="FI:::/Home/MacDrives.HC"$. It calls $FG,2$MountIDEAuto;$FG$ and checks letters with $FG,2$Let2Drv(letter,FALSE)$FG$. The return is a CDrv pointer or NULL. The mount count alone does not identify a letter. Check paths before writing.
 
 $FG,5$Find a device by type$FG$

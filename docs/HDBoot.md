@@ -3,6 +3,12 @@
 For the default VMware Workstation setup, use `make run-vmware-hd`.
 The [VMware guide](VMware.md) explains how to keep the C drive across builds.
 
+For a [ThinkPad W541 on SATA](ThinkPad.md#build-the-disk-image), use
+`make ahci-hd` and set `AHCI_BOOT_LBA` to the first sector of the target
+primary partition. That build mounts a 65 GiB FAT32 volume as C. The
+standalone image includes an MBR. Never copy the whole image onto a
+shared disk.
+
 ## Standalone image for QEMU
 
 Build a standalone image with GNU Make, GCC or Clang, GNU binutils, and NASM.

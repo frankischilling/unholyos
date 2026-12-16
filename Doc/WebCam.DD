@@ -1,11 +1,13 @@
-$WW,1$$FG,5$$TX+CX,"iSight video"$$FG$
+$WW,1$$FG,5$$TX+CX,"ThinkPad and iSight video"$$FG$
+
+The $LK,"ThinkPad W541",A="FI:::/Doc/ThinkPad.DD"$ BIOS AHCI build uses the integrated 04F2:B39A camera on Intel xHCI port 12. Opening it resets the controller and may disconnect other USB devices. Finish any transfers first. The iMac8,1 EFI build uses Apple's built-in iSight on EHCI.
 
 At the Home prompt, type $FG,2$#include "WebCam.HC"$FG$
 The $LK,"preview launcher",A="FI:::/Home/WebCam.HC"$ opens a separate terminal. Click its title bar and press a key to stop the camera. The original terminal remains available. Drag a corner to change both the width and height. The picture grows or shrinks to fit the window and stays centered at 4:3. WebCamRead always returns 320x240 pixels. Use normal screen zoom for the preview.
 
 $FG,5$Read a frame$FG$
 $FG,2$Bool WebCamStart(Bool preview=FALSE);$FG$
-Open the built-in iSight and request 320x240 YUY2 at 30 fps. Actual delivery depends on USB and desktop timing. TRUE draws a live view in the calling task. FALSE still turns the camera on. Only one task can own it. Stop the viewer before running another camera program.
+Open the built-in camera and request 320x240 YUY2 at 30 fps. Actual delivery depends on USB and desktop timing. TRUE draws a live view in the calling task. FALSE still turns the camera on. Only one task can own it. Stop the viewer before running another camera program.
 
 $FG,2$I64 WebCamRead(U8 *dst,I64 capacity,I64 after=0);$FG$
 Supply at least 230400 writable bytes. A positive result is the sequence number of the latest complete frame. Pass that number as after to wait for a newer frame. Zero means retry after a short Sleep. Minus one means no session owned by this task. Minus two means NULL, a short buffer or a negative sequence. Only a positive result changes dst. Slow readers may skip frames.
@@ -15,10 +17,19 @@ Pixels are top down, 960 bytes per row, three bytes per pixel. For x from 0 to 3
 $FG,2$I64 WebCamPreview(I64 value=-1);$FG$
 From the owning task, use 1 to show video in its window, 0 to hide it, or omit the argument to query. Returns the current setting or -1 for an invalid argument or no ownership. This renews the session. Hiding the picture leaves the sensor on. Use WebCamStop to switch it off.
 
-$FG,2$MacInfo('Camera');$FG$ gives 0 when idle, 1 during setup and 2 during streaming or shutdown. This shows ownership state, not whether the hardware is present. $FG,2$MacInfo('Frames');$FG$ counts published images. $FG,2$MacInfo('Errors');$FG$ counts bad USB transactions. These counters return -1 outside the owning task. Queries do not renew the session.
+On EFI, $FG,2$MacInfo('Camera');$FG$ gives 0 when idle, 1 during setup and 2 during streaming or shutdown. $FG,2$MacInfo('Frames');$FG$ counts published images. $FG,2$MacInfo('Errors');$FG$ counts bad USB transactions. These counters return -1 outside the owning task. Queries do not renew the session. On the W541 BIOS build all MacInfo queries return -1.
 
 $FG,2$I64 WebCamStop();$FG$
-Stops the caller's session and returns the frame count, or -1 if inactive. Call from the same task. Poll at least once per second. The driver closes after two seconds without a read, four seconds without a first complete frame or three seconds without a subsequent frame. $FG,2$I64 ISightPreview();$FG$ manages its own session until a key is pressed or the stream ends. It returns the number of frames or zero on startup failure. Use WebCam.HC to keep the calling terminal available.
+Stops the caller's session and returns the frame count, or -1 if inactive. Call from the same task. While streaming, call WebCamRead or WebCamPreview at least once a second. The session expires after two seconds without renewal.
+
+$FG,2$ISightPreview;$FG$ manages its own session until a key is pressed or the stream ends. It returns the frame count or zero on startup failure. Run it directly in the terminal to keep the closing messages visible.
+
+$FG,5$If video stops$FG$
+The W541 preview mixes the 16 VGA colors. WebCamRead still returns full BGR pixels. The driver discards incomplete frames and keeps polling while windows move. It allows four seconds for the first frame. After a one-second gap during streaming, or a missing first frame, it restarts the video endpoint once. A complete frame allows another recovery later.
+
+On exit, check the frame and USB error counts. A restart count appears if the driver restarted the stream. "frame timeout" means no complete frame arrived in the four seconds after restart. "owner timeout" means the task stopped renewing its session. For a USB or restart failure, record the message and status code.
+
+The iMac allows four seconds for the first frame and three seconds between frames.
 
 $FG,5$Write a camera program$FG$
 $FG,2$#include "~/Snippets/Mac.HC"
@@ -56,6 +67,8 @@ $FG,2$#include "WebCamMeter.HC"$FG$ runs a $LK,"brightness meter",A="FI:::/Home/
 $FG,2$#include "WebCamSnap.HC"$FG$ takes a $LK,"single picture",A="FI:::/Home/WebCamSnap.HC"$ and saves ~/Sight.BMP. Rename the previous file first. The 54-byte BMP header specifies a negative height for top-down rows. No sound is recorded.
 
 $FG,5$If setup fails$FG$
-This driver expects Apple 05AC:8502 at 1D.7 port 4. Move a USB disk to the other controller before opening the camera if the controller is busy. Steps 1-3 check the port and identity, 4-5 read configuration, 6-8 select the format and endpoint, and 9 starts periodic transfers. Frames with USB errors are discarded.
+On the W541, record the setup step and status. Steps 1-2 concern buffers, 30-36 identify the controller and port, 37-40 start the controller, 41-44 reset and address the camera, and 4-9 select the video mode and stream.
+
+On the iMac, the driver expects Apple 05AC:8502 at 1D.7 port 4. Move a USB disk to the other controller before opening the camera if the controller is busy. Steps 1-3 check the port and identity, 4-5 read configuration, 6-8 select the format and endpoint, and 9 starts periodic transfers. Frames with USB errors are discarded.
 
 $LK,"iMac hardware",A="FI:::/Doc/iMac.DD"$

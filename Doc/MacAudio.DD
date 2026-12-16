@@ -1,6 +1,8 @@
-$WW,1$$FG,5$$TX+CX,"iMac audio"$$FG$
+$WW,1$$FG,5$$TX+CX,"iMac and ThinkPad audio"$$FG$
 
-$FG,2$MacInfo('Codec');$FG$ returns the HDA vendor and device ID. This iMac reports 0x10EC0885. Zero means no ID was read. $FG,2$MacInfo('Phones');$FG$ reports the last Realtek jack check, 1 for headphones, 0 for speakers or -1 if unavailable. It does not poll the jack on demand.
+On the $LK,"ThinkPad W541",A="FI:::/Doc/ThinkPad.DD"$ BIOS AHCI build, Snd and Beep use the Realtek ALC3232. Audio output worked on the laptop. Headphone switching and microphone recording still need physical checks. MacInfo returns -1 on BIOS boots.
+
+On the iMac, $FG,2$MacInfo('Codec');$FG$ returns the HDA vendor and device ID. The iMac8,1 reports 0x10EC0885. Zero means no ID was read. $FG,2$MacInfo('Phones');$FG$ reports the last Realtek jack check, 1 for headphones, 0 for speakers or -1 if unavailable. It does not poll the jack on demand.
 
 $FG,2$U0 Snd(I8 ona=0);
 U0 Beep(I8 ona=62,Bool busy=FALSE);
