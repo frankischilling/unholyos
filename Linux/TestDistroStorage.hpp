@@ -78,12 +78,14 @@ static void VerifyDistroStorage(CCharacterGraphicsTest &test)
   Check(bytes == 0x40003d8 && bytes / sizeof(CCacheBlk) * BLK_SIZE == cache,
         "Unexpected disk cache at 512 MiB");
   Check(free == (last - root) * BLK_SIZE, "Unexpected free space on drive B");
-  test.cmd(R"(FileWrite("B:/DriveProbe.TXT","RedSea",6);)");
-  test.cmd(R"(U8 *boot_s=FileRead("B:/DriveProbe.TXT");)");
-  test.cmd(R"(Bool boot_ok=!StrCmp(boot_s,"RedSea");)");
+  test.enter_setup(R"("RAM write %d\n",!!FileWrite("B:/DriveProbe.TXT","RedSea",6);)");
+  test.wait_text("RAM write 1");
+  test.enter_setup(R"(U8 *boot_s=FileRead("B:/DriveProbe.TXT");)");
+  test.enter_setup(R"(Bool boot_ok=boot_s && !StrCmp(boot_s,"RedSea");)");
   test.cmd(R"("    RAM file %d %d\n",boot_ok,boot_space-DrvUnused('B');)");
   test.wait_text("RAM file 1 512");
-  test.cmd(R"(Free(boot_s);Del("B:/DriveProbe.TXT");)");
+  test.enter_setup(R"(Free(boot_s);"RAM del %d\n",Del("B:/DriveProbe.TXT");)");
+  test.wait_text("RAM del 1");
   test.cmd(R"("    RAM freed %d\n",DrvUnused('B')==boot_space;)");
   test.wait_text("RAM freed 1");
   std::cout << "Verified drive B, RedSea allocation and " << cache
