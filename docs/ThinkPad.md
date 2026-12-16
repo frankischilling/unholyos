@@ -42,6 +42,15 @@ The AHCI build skips the BIOS32 service calls in `Kernel/KStart32.HC`
 and uses the PCI configuration ports for `Kernel/PCIBIOS.HC` requests.
 If startup stops, record the last message on the panel.
 
+The keyboard keeps the translated scan set used by the BIOS menu.
+`KbdInit` in `Kernel/SerialDev/Keyboard.HC` enables scanning without
+requiring the embedded controller to accept a scan set change.
+`MsHardRst` in `Kernel/SerialDev/Mouse.HC` waits up to two seconds for
+the auxiliary self-test and asks for three-byte relative packets.
+`KbdMsHndlr` checks both ports on each window manager pass, including
+after an interrupt has arrived. This path does not use SMBus or expose
+multi-finger gestures.
+
 ## Camera and sound
 
 The integrated 04f2:b39a camera uses USB 2 port 12 on the Intel 8c31

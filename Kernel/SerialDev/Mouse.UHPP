@@ -1,0 +1,29 @@
+#pragma once
+
+#include <stdint.h>
+
+// Enable translation and IRQ1. Keep the keyboard clock running even
+// when an auxiliary device fails its reset.
+constexpr uint8_t KbdMsConfig(uint8_t config,bool auxiliary)
+{
+  return (config&~0x33)|0x41|(auxiliary?2:0x20);
+}
+
+// Each read has the ordinary 125 ms command deadline. A pointing device
+// can take substantially longer to finish its power-on self-test.
+template<class Command,class Read>
+bool MsHardRelative(Command send,Read read)
+{
+  uint8_t reply;
+  if (send(0xFF)) {
+    for (unsigned i=0;i<16;i++)
+      if (read(reply) && reply==0xAA) {
+        read(reply); // Device ID follows BAT. Some devices omit it.
+        break;
+      }
+  }
+  // Start from standard three-byte relative packets. A missing optional
+  // acknowledgement must not leave the auxiliary port disabled.
+  send(0xF6);
+  return send(0xF4);
+}
