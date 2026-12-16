@@ -15,6 +15,9 @@ include $(KERNEL_SOURCE_LISTS) $(ADAM_SOURCE_LISTS)
 CXXFLAGS := -x c++ -std=c++20 -Os -Wall -Wextra -Werror -ffreestanding -fno-pie \
 	-fno-exceptions -fno-rtti -fno-stack-protector -fno-asynchronous-unwind-tables \
 	-mno-red-zone -mgeneral-regs-only -MMD -MP
+ifeq ($(BIOS_AHCI),1)
+CXXFLAGS += -DUNHOLYOS_BIOS_AHCI
+endif
 KERNEL_CXXFLAGS = $(CXXFLAGS:-Os=-Oz)
 ifneq ($(findstring clang,$(CXX)),)
 # Keep repeated instruction sequences out of the low-memory kernel image.

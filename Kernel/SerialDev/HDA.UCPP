@@ -138,7 +138,7 @@ void HDInit()
   auto vendor=hd_status.vendor=Verb(0,0xF00);
   if (vendor==0x10EC0885 || vendor==0x10EC0292)
     hd_status.subsystem=Verb(1,0xF20);
-  thinkpad=HDThinkPad(id,vendor,hd_status.subsystem);
+  thinkpad=BootAHCI() && HDThinkPad(id,vendor,hd_status.subsystem);
   realtek=vendor==0x10EC0885 && hd_status.subsystem==0x106B3C00;
   if (!thinkpad && !realtek && vendor!=0x1AF40022 && vendor!=0x1AF40012)
     return;
@@ -209,7 +209,7 @@ void HDTone(unsigned period)
 // Start input only for an explicit read. Never DMA into a caller buffer.
 extern "C" int64_t HDMicReadCpp(uint16_t *samples,int64_t frames)
 {
-  if ((!sys_efi.dvd && !kcfg_ahci_boot_lba) || !samples || frames<=0 || frames>4096 ||
+  if ((!sys_efi.dvd && !BootAHCI()) || !samples || frames<=0 || frames>4096 ||
       !ready || fault || output==0x80 ||
       __atomic_test_and_set(&recording,__ATOMIC_ACQUIRE))
     return 0;

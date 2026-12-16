@@ -792,7 +792,7 @@ int64_t MountEFIDVD();
 static CDrv *BootHDMount()
 {
   auto let=blkdev.boot_drv_let;
-  if (sys_efi.dvd || kcfg_ahci_boot_lba) {
+  if (sys_efi.dvd || BootAHCI()) {
     TimeCal();
     if (sys_efi.bytes || !MountAHCI())
       return nullptr;

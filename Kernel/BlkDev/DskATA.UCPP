@@ -10,7 +10,7 @@ static bool IsUSB(const CBlkDev &bd)
 
 static bool IsAHCI(const CBlkDev &bd)
 {
-  return (sys_efi.dvd || kcfg_ahci_boot_lba) && AHCIMatches(bd);
+  return (sys_efi.dvd || BootAHCI()) && AHCIMatches(bd);
 }
 
 // Port zero is reserved for the read-only DVD carried by the EFI loader.

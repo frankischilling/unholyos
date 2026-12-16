@@ -209,7 +209,7 @@ static int64_t MountOne()
   CMasterBoot mbr;
   if (!ATAReadCapacity(disk))
     return 0;
-  if (!sys_efi.dvd) {
+  if (BootAHCI()) {
     auto read=[](uint64_t blk,uint8_t *p) {return AHCIRead(p,blk,1);};
     AHCIImage::CExtent volume{};
     int part=AHCIImage::BootPartition(read,sectors,kcfg_ahci_boot_lba,volume);
@@ -293,7 +293,7 @@ static int64_t MountOne()
 
 int64_t MountAHCI()
 {
-  if (!sys_efi.dvd && !kcfg_ahci_boot_lba)
+  if (!sys_efi.dvd && !BootAHCI())
     return 0;
   if (__atomic_test_and_set(&mounting,__ATOMIC_ACQUIRE))
     return 0;

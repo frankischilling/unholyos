@@ -14,13 +14,17 @@ extern const uint16_t kcfg_boot_dvd_base0,kcfg_boot_dvd_base1;
 extern const uint8_t kcfg_boot_hd_unit;
 extern const uint16_t kcfg_boot_hd_base0,kcfg_boot_hd_base1;
 extern const int64_t kcfg_boot_hd_prt_num;
-#ifdef UNHOLYOS_BOOT_TESTS
-// The instrumented boot fixtures use IDE and have a fixed real-mode size.
-constexpr uint32_t kcfg_ahci_boot_lba=0;
-#else
 extern const uint32_t kcfg_ahci_boot_lba;
-#endif
 extern const uint32_t kcfg_cache_min, kcfg_cache_max, kcfg_cache_limit;
+
+constexpr bool BootAHCI()
+{
+#ifdef UNHOLYOS_BIOS_AHCI
+  return true;
+#else
+  return false;
+#endif
+}
 
 constexpr uint64_t KCfgScale2Mem(uint64_t mem, uint32_t min, uint32_t max,
                                  uint32_t limit)
