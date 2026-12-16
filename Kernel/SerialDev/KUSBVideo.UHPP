@@ -57,7 +57,25 @@ inline CUSBVideoMode W541Mode(const uint8_t *data,unsigned len,unsigned payload)
   return USBVideoMode(data,len,payload,1,0x81);
 }
 
+// HCSPARAMS2 splits Max Scratchpad Buffers around the restore flag.
+constexpr unsigned XScratchCount(uint32_t caps)
+{
+  return ((caps>>16)&0x3E0)|(caps>>27);
+}
+
+template<unsigned N>
+bool XScratchInit(uint64_t (&pages)[N],unsigned count,uint64_t first)
+{
+  if (count>N || (first&4095) || first>UINT32_MAX ||
+      first+uint64_t(count)*4096>0x100000000ULL)
+    return false;
+  for (unsigned i=0;i<count;i++)
+    pages[i]=first+4096*i;
+  return true;
+}
+
 unsigned XCameraStart();
+uint32_t XCameraStatus();
 bool XCameraReady();
 bool XCameraStop();
 void XCameraPoll(void (*packet)(const uint8_t *,unsigned));
