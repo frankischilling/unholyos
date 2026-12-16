@@ -73,12 +73,9 @@ bool Receive(uint8_t *dst,size_t size,uint64_t end)
 
 bool LoadText(uint8_t *text,size_t size)
 {
-  const auto end=Ticks()+30000+size/block_size*8;
   while (size) {
     const auto count=size<block_size ? size : block_size;
-    const auto block_end=Ticks()+1000;
-    if (!Send(acknowledge) ||
-        !Receive(text,count,block_end<end ? block_end : end))
+    if (!Send(acknowledge) || !Receive(text,count,Ticks()+1000))
       return false;
     for (size_t i=0;i<count;i++)
       if (!TextByte(text[i]))
