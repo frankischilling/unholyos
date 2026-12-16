@@ -350,6 +350,42 @@ bool CmpDefine(CHashTable *table, const char *name, const char *value)
   return true;
 }
 
+// A few diagnostic names in CInit.HC differ from the symbols in CompilerA.HH.
+static const char *CmpICSuffix(unsigned op)
+{
+  static constexpr const char *branches[]{
+      "BR_EQU_EQU2","BR_NOT_EQU2","BR_LESS2","BR_GREATER_EQU2",
+      "BR_GREATER2","BR_LESS_EQU2"};
+  static constexpr const char *limits[]{"MIN_I64","MIN_U64","MAX_I64","MAX_U64"};
+  if (IC_BR_EQU_EQU2<=op && op<=IC_BR_LESS_EQU2)
+    return branches[op-IC_BR_EQU_EQU2];
+  if (IC_MIN_I64<=op && op<=IC_MAX_U64)
+    return limits[op-IC_MIN_I64];
+  switch (op) {
+  case IC_SWAP_I64: return "SWAP_I64";
+  case IC_SQR_I64: return "SQR_I64";
+  case IC_SQR_U64: return "SQR_U64";
+  default: return intermediate_code_table[op].name;
+  }
+}
+
+static bool CmpICDefines(CHashTable *table)
+{
+  constexpr char hex[]="0123456789ABCDEF";
+  char name[32]="IC_";
+  for (unsigned op=0;op<IC_ICS_NUM;op++) {
+    const char *suffix=CmpICSuffix(op);
+    const auto len=StrLen(suffix);
+    if (len>=sizeof(name)-3)
+      return false;
+    MemCpy(name+3,suffix,len+1);
+    const char value[]{'0','x',hex[op>>4],hex[op&15],0};
+    if (!CmpDefine(table,name,value))
+      return false;
+  }
+  return true;
+}
+
 static bool CmpFillHash(CHashTable *table)
 {
   if (!AsmHashLoad())
@@ -428,7 +464,7 @@ static bool CmpFillHash(CHashTable *table)
     entry->val = v.value;
     HashAdd(&entry->sym.hash, table);
   }
-  constexpr struct {
+  static constexpr struct {
     const char *name, *data;
   } defines[]{
       {"NULL", "0"}, {"TRUE", "1"}, {"FALSE", "0"}, {"ON", "1"}, {"OFF", "0"},
@@ -476,6 +512,78 @@ static bool CmpFillHash(CHashTable *table)
       {"KW_STATIC", "41"}, {"KW_LOCK", "42"}, {"KW_DEFINED", "43"},
       {"KW_INTERRUPT", "44"}, {"KW_HASERRCODE", "45"}, {"KW_ARGPOP", "46"},
       {"KW_NOARGPOP", "47"},
+      {"Ff_ARGPOP","10"}, {"Ff_NOARGPOP","11"}, {"Ff_DOT_DOT_DOT","14"}, {"Ff_RET1","15"},
+      {"MDf_STK","8"}, {"MDf_IMM","9"}, {"MDf_REG","10"}, {"MDf_DISP","11"}, {"MDf_SIB","12"},
+      {"MDf_RIP_DISP32","13"}, {"MDF_NULL","0x0000"}, {"MDF_STK","0x0100"}, {"MDF_IMM","0x0200"},
+      {"MDF_REG","0x0400"}, {"MDF_DISP","0x0800"}, {"MDF_SIB","0x1000"},
+      {"MDF_RIP_DISP32","0x2000"}, {"MDG_MASK","0xFF00"},
+      {"MDG_REG_DISP_SIB","(MDF_REG|MDF_DISP|MDF_SIB)"},
+      {"MDG_DISP_SIB_RIP","(MDF_DISP|MDF_SIB|MDF_RIP_DISP32)"},
+      {"MDG_REG_DISP_SIB_RIP","(MDF_REG|MDG_DISP_SIB_RIP)"}, {"ICF_RES_TO_F64","0x000000001"},
+      {"ICF_RES_TO_INT","0x000000002"}, {"ICF_ARG1_TO_F64","0x000000004"},
+      {"ICF_ARG1_TO_INT","0x000000008"}, {"ICF_ARG2_TO_F64","0x000000010"},
+      {"ICF_ARG2_TO_INT","0x000000020"}, {"ICF_USE_F64","0x000000040"},
+      {"ICF_USE_UNSIGNED","0x000000080"}, {"ICF_USE_INT","0x000000100"},
+      {"ICF_RES_NOT_USED","0x000000200"}, {"ICF_CODE_FINAL","0x000000400"},
+      {"ICF_BY_VAL","0x000000800"}, {"ICF_SHORT_JMP","0x000001000"},
+      {"ICF_PUSH_RES","0x000002000"}, {"ICF_PASS_TRACE","0x000004000"},
+      {"ICF_RES_WAS_STK","0x000008000"}, {"ICF_ARG1_WAS_STK","0x000010000"},
+      {"ICF_ARG2_WAS_STK","0x000020000"}, {"ICF_PUSH_CMP","0x000040000"},
+      {"ICF_POP_CMP","0x000080000"}, {"ICF_SWAP","0x000100000"}, {"ICf_DONT_PUSH_FLOAT0","21"},
+      {"ICf_DONT_POP_FLOAT0","24"}, {"ICF_ALT_TEMPLATE","0x008000000"},
+      {"ICF_LOCK","0x010000000"}, {"ICf_LOCK","28"}, {"ICF_NO_RIP","0x020000000"},
+      {"ICF_DEL_PREV_INS","0x040000000"}, {"ICF_PREV_DELETED","0x080000000"},
+      {"ICF_DONT_RESTORE","0x100000000"}, {"ICG_NO_CVT_MASK","0x1FFFFFF00"}, {"REG_RAX","0"},
+      {"REG_RCX","1"}, {"REG_RDX","2"}, {"REG_RBX","3"}, {"REG_RSP","4"}, {"REG_RBP","5"},
+      {"REG_RSI","6"}, {"REG_RDI","7"}, {"REG_R8","8"}, {"REG_RIP","16"}, {"REG_ALLOC","33"},
+      {"REG_UNDEF","I8_MIN"}, {"CCF_NO_DEFINES","0x010"}, {"CCF_IN_IF","0x020"},
+      {"CCF_KEEP_DOT","0x100"}, {"CCF_KEEP_SIGN_NUM","0x200"}, {"CCF_KEEP_AT_SIGN","0x400"},
+      {"CCF_NO_CHAR_CONST","0x800"}, {"CCf_PASS_TRACE_PRESENT","12"},
+      {"CCF_NOT_CONST","0x0000020000"}, {"CCF_NO_REG_OPT","0x0000040000"},
+      {"CCF_IN_QUOTES","0x0000080000"}, {"CCF_EXE_BLK","0x0000100000"},
+      {"CCF_HAS_MISC_DATA","0x0000200000"}, {"CCF_HAS_RETURN","0x0000400000"},
+      {"CCF_ASM_EXPRESSIONS","0x0000800000"}, {"CCF_UNRESOLVED","0x0001000000"},
+      {"CCF_LOCAL","0x0002000000"}, {"CCF_FUN_EXP","0x0004000000"}, {"CCf_FUN_EXP","26"},
+      {"CCF_POSTINC","0x0008000000"}, {"CCF_POSTDEC","0x0010000000"},
+      {"CCF_PREINC","0x0020000000"}, {"CCF_PREDEC","0x0040000000"}, {"CCF_ARRAY","0x0080000000"},
+      {"CCF_RAX","0x0100000000"}, {"CCF_LAST_WAS_DOT","0x0400000000"},
+      {"CCF_AOT_COMPILE","0x0800000000"}, {"CCf_AOT_COMPILE","35"},
+      {"CCF_NO_ABSS","0x1000000000"}, {"CCF_PAREN","0x2000000000"}, {"CCf_PAREN","37"},
+      {"CCF_CLASS_DOL_OFFSET","0x4000000000"}, {"CCF_DONT_MAKE_RES","0x8000000000"},
+      {"IS_0_ARG","0"}, {"IS_1_ARG","1"}, {"IS_2_ARG","2"}, {"IS_V_ARG","3"}, {"IST_NULL","0"},
+      {"IST_DEREF","1"}, {"IST_ASSIGN","2"}, {"IST_CMP","3"}, {"IC_ICS_NUM","0xB9"},
+      {"AKW_ALIGN","64"}, {"AKW_ORG","65"}, {"AKW_I0","66"}, {"AKW_I8","67"}, {"AKW_I16","68"},
+      {"AKW_I32","69"}, {"AKW_I64","70"}, {"AKW_U0","71"}, {"AKW_U8","72"}, {"AKW_U16","73"},
+      {"AKW_U32","74"}, {"AKW_U64","75"}, {"AKW_F64","76"}, {"AKW_DU8","77"}, {"AKW_DU16","78"},
+      {"AKW_DU32","79"}, {"AKW_DU64","80"}, {"AKW_DUP","81"}, {"AKW_USE16","82"},
+      {"AKW_USE32","83"}, {"AKW_USE64","84"}, {"AKW_IMPORT","85"}, {"AKW_LIST","86"},
+      {"AKW_NOLIST","87"}, {"AKW_BINFILE","88"}, {"KW_KWS_NUM","89"},
+      {"CMP_TEMPLATE_INC","0x00"}, {"CMP_TEMPLATE_DEC","0x01"}, {"CMP_TEMPLATE_MOD","0x02"},
+      {"CMP_TEMPLATE_LESS","0x03"}, {"CMP_TEMPLATE_GREATER","0x04"},
+      {"CMP_TEMPLATE_LESS_EQU","0x05"}, {"CMP_TEMPLATE_GREATER_EQU","0x06"},
+      {"CMP_TEMPLATE_STRLEN","0x07"}, {"CMP_TEMPLATE_RDTSC","0x08"},
+      {"CMP_TEMPLATE_SIGN_I64","0x09"}, {"CMP_TEMPLATE_FSTP","0x0A"},
+      {"CMP_TEMPLATE_FLD","0x0B"}, {"CMP_TEMPLATE_SQR","0x0C"}, {"CMP_TEMPLATE_ABS","0x0D"},
+      {"CMP_TEMPLATE_SQRT","0x0E"}, {"CMP_TEMPLATE_SIN","0x0F"}, {"CMP_TEMPLATE_COS","0x10"},
+      {"CMP_TEMPLATE_TAN","0x11"}, {"CMP_TEMPLATE_ATAN","0x12"}, {"ASSOCF_LEFT","1"},
+      {"ASSOCF_RIGHT","2"}, {"ASSOC_MASK","3"}, {"PREC_NULL","0x00"}, {"PREC_TERM","0x04"},
+      {"PREC_UNARY_POST","0x08"}, {"PREC_UNARY_PRE","0x0C"}, {"PREC_EXP","0x10"},
+      {"PREC_MUL","0x14"}, {"PREC_AND","0x18"}, {"PREC_XOR","0x1C"}, {"PREC_OR","0x20"},
+      {"PREC_ADD","0x24"}, {"PREC_CMP","0x28"}, {"PREC_CMP2","0x2C"}, {"PREC_AND_AND","0x30"},
+      {"PREC_XOR_XOR","0x34"}, {"PREC_OR_OR","0x38"}, {"PREC_ASSIGN","0x3C"},
+      {"PREC_MAX","0x40"}, {"FSF_PUBLIC","0x01"}, {"FSF_ASM","0x02"}, {"FSF_STATIC","0x04"},
+      {"FSF__","0x08"}, {"FSF_INTERRUPT","(1<<Ff_INTERRUPT)"},
+      {"FSF_HASERRCODE","(1<<Ff_HASERRCODE)"}, {"FSF_ARGPOP","(1<<Ff_ARGPOP)"},
+      {"FSF_NOARGPOP","(1<<Ff_NOARGPOP)"},
+      {"FSG_FUN_FLAGS1","(FSF_INTERRUPT|FSF_HASERRCODE|FSF_ARGPOP|FSF_NOARGPOP)"},
+      {"FSG_FUN_FLAGS2","(FSG_FUN_FLAGS1|FSF_PUBLIC)"}, {"PRS0_NULL","0x000000"},
+      {"PRS0__EXTERN","0x000001"}, {"PRS0__INTERN","0x000002"}, {"PRS0__IMPORT","0x000003"},
+      {"PRS0_EXTERN","0x000004"}, {"PRS0_IMPORT","0x000005"}, {"PRS0_TYPECAST","0x000006"},
+      {"PRS1B_NULL","0"}, {"PRS1_NULL","0x000000"}, {"PRS1B_LOCAL_VAR","1"},
+      {"PRS1_LOCAL_VAR","0x000100"}, {"PRS1B_FUN_ARG","2"}, {"PRS1_FUN_ARG","0x000200"},
+      {"PRS1B_CLASS","3"}, {"PRS1_CLASS","0x000300"}, {"PRS1B_STATIC_LOCAL_VAR","4"},
+      {"PRS1_STATIC_LOCAL_VAR","0x000400"}, {"PRS1B__EXTERN_IMPORT","5"},
+      {"PRS1_NOT_REALLY__EXTERN","0x000500"}, {"PRSF_UNION","0x010000"},
       {"_CFG_HEAP_DBG", "FALSE"},
       {"MEM_PAG_BITS", "9"},
       {"MEM_PAG_SIZE", "(1<<MEM_PAG_BITS)"},
@@ -923,7 +1031,8 @@ static bool CmpFillHash(CHashTable *table)
       {"RT_U64", "11"}, {"RT_F32", "12"}, {"RT_UF32", "13"},
       {"RT_F64", "14"}, {"RT_UF64", "15"},
       {"RT_RTS_NUM","16"},{"TK_TKS_NUM","0x127"},{"IC_BODY_SIZE","0x83"},
-      {"REG_REGS_NUM","16"},{"REGG_LOCAL_VARS","0xCCC0"},{"REGG_LOCAL_NON_PTR_VARS","0x3000"},
+      {"REGG_CLOBBERED","0x013F"},{"REGG_SAVED","0x0030"},
+      {"REGG_STK_TMP","0x0200"},{"REGG_LOCAL_VARS","0xCCC0"},{"REGG_LOCAL_NON_PTR_VARS","0x3000"},
       {"REGT_NONE","0"},{"REGT_R8","1"},{"REGT_R16","2"},{"REGT_R32","3"},
       {"REGT_R64","4"},{"REGT_SEG","5"},{"REGT_FSTK","6"},{"REGT_MM","7"},{"REGT_XMM","8"},
       {"OCF_ALIAS","1"},{"IEF_OP_SIZE16","1"},{"IEF_OP_SIZE32","2"},
@@ -1072,6 +1181,8 @@ static bool CmpFillHash(CHashTable *table)
   for (const auto &v : defines)
     if (!CmpDefine(table, v.name, v.data))
       return false;
+  if (!CmpICDefines(table))
+    return false;
   auto *task = CmpKernelClass(table, "CTask", sizeof(CTask));
   return task && CmpKernelRecords(table, task) && CmpAdamRecords(table, task) &&
          CmpGlblsInit(table) && CmpLexData(table, task) && CmpRuntimeHeaders(table);

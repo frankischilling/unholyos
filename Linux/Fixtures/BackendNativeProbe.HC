@@ -157,7 +157,7 @@ U0 BackendNativeProbe()
       BackendNativeBytes("BackendNativeLocked",&BackendNativeLocked,0x0F,0xAB) &&
       BackendNativeBytes("BackendNativeImmediate",&BackendNativeImmediate,0xBA,0x36) &&
       BackendNativeBytes("BackendNativeImmediate64",&BackendNativeImmediate64,0xBA,0x3E) &&
-      BackendNativeBytes("BackendNativeModulo",&BackendNativeModulo,0xF7,0xF1))
+      BackendNativeBytes("BackendNativeModulo",&BackendNativeModulo,0xF7,0xF6))
     res|=512;
   if (BackendNativeBytes("BackendNativePortOut",&BackendNativePortOut,0x66,0xEF) &&
       BackendNativeBytes("BackendNativePortOut",&BackendNativePortOut,0x66,0xE7) &&

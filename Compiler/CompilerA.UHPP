@@ -429,119 +429,200 @@ constexpr size_t TypeSize(CRawType type)
                           : 0;
 }
 
+enum : uint8_t
+{
+  IS_0_ARG,IS_1_ARG,IS_2_ARG,IS_V_ARG
+};
+
+enum : uint8_t
+{
+  IST_NULL,IST_DEREF,IST_ASSIGN,IST_CMP
+};
+
+struct CIntermediateStruct
+{
+  uint8_t arg_cnt,res_cnt,type;
+  bool fpop,not_const,pad[3];
+  const char *name;
+};
+static_assert(sizeof(CIntermediateStruct)==16 &&
+              __builtin_offsetof(CIntermediateStruct,fpop)==3 &&
+              __builtin_offsetof(CIntermediateStruct,not_const)==4 &&
+              __builtin_offsetof(CIntermediateStruct,name)==8);
+
+extern const CIntermediateStruct intermediate_code_table[];
+
 enum CICode : uint8_t
 {
+  IC_END = 0x00,
   IC_NOP1 = 0x01,
   IC_END_EXP = 0x02,
+  IC_NOP2 = 0x03,
   IC_LABEL = 0x04,
+  IC_CALL_START = 0x05,
+  IC_CALL_END = 0x06,
+  IC_CALL_END2 = 0x07,
   IC_RETURN_VAL = 0x08,
+  IC_RETURN_VAL2 = 0x09,
   IC_IMM_I64 = 0x0A,
-  IC_IMM_F64,
-  IC_STR_CONST,
+  IC_IMM_F64 = 0x0B,
+  IC_STR_CONST = 0x0C,
+  IC_ABS_ADDR = 0x0D,
+  IC_ADDR_IMPORT = 0x0E,
+  IC_HEAP_GLBL = 0x0F,
+  IC_SIZEOF = 0x10,
+  IC_TYPE = 0x11,
   IC_GET_LABEL = 0x12,
   IC_RBP = 0x13,
+  IC_REG = 0x14,
   IC_FS = 0x15,
   IC_MOV_FS = 0x16,
   IC_GS = 0x17,
   IC_MOV_GS = 0x18,
+  IC_LEA = 0x19,
+  IC_MOV = 0x1A,
   IC_TO_I64 = 0x1B,
   IC_TO_F64 = 0x1C,
   IC_TO_BOOL = 0x1D,
   IC_TOUPPER = 0x1E,
   IC_HOLYC_TYPECAST = 0x1F,
   IC_ADDR = 0x20,
-  IC_DEREF = 0x24,
-  IC__PP = 0x27,
-  IC__MM,
-  IC_PP_,
-  IC_MM_,
   IC_COM = 0x21,
-  IC_NOT,
-  IC_UNARY_MINUS,
+  IC_NOT = 0x22,
+  IC_UNARY_MINUS = 0x23,
+  IC_DEREF = 0x24,
+  IC_DEREF_PP = 0x25,
+  IC_DEREF_MM = 0x26,
+  IC__PP = 0x27,
+  IC__MM = 0x28,
+  IC_PP_ = 0x29,
+  IC_MM_ = 0x2A,
   IC_SHL = 0x2B,
-  IC_SHR,
-  IC_SHL_CONST,
-  IC_SHR_CONST,
+  IC_SHR = 0x2C,
+  IC_SHL_CONST = 0x2D,
+  IC_SHR_CONST = 0x2E,
   IC_POWER = 0x2F,
-  IC_MUL,
-  IC_DIV,
-  IC_MOD,
-  IC_AND,
-  IC_OR,
-  IC_XOR,
-  IC_ADD,
-  IC_SUB,
-  IC_ADD_CONST,
-  IC_SUB_CONST,
+  IC_MUL = 0x30,
+  IC_DIV = 0x31,
+  IC_MOD = 0x32,
+  IC_AND = 0x33,
+  IC_OR = 0x34,
+  IC_XOR = 0x35,
+  IC_ADD = 0x36,
+  IC_SUB = 0x37,
+  IC_ADD_CONST = 0x38,
+  IC_SUB_CONST = 0x39,
   IC_EQU_EQU = 0x3A,
-  IC_NOT_EQU,
-  IC_LESS,
-  IC_GREATER_EQU,
-  IC_GREATER,
-  IC_LESS_EQU,
+  IC_NOT_EQU = 0x3B,
+  IC_LESS = 0x3C,
+  IC_GREATER_EQU = 0x3D,
+  IC_GREATER = 0x3E,
+  IC_LESS_EQU = 0x3F,
+  IC_PUSH_CMP = 0x40,
   IC_AND_AND = 0x41,
-  IC_OR_OR,
-  IC_XOR_XOR,
+  IC_OR_OR = 0x42,
+  IC_XOR_XOR = 0x43,
   IC_ASSIGN = 0x44,
+  IC_ASSIGN_PP = 0x45,
+  IC_ASSIGN_MM = 0x46,
   IC_SHL_EQU = 0x47,
-  IC_SHR_EQU,
-  IC_MUL_EQU,
-  IC_DIV_EQU,
-  IC_MOD_EQU,
-  IC_AND_EQU,
-  IC_OR_EQU,
-  IC_XOR_EQU,
-  IC_ADD_EQU,
-  IC_SUB_EQU,
+  IC_SHR_EQU = 0x48,
+  IC_MUL_EQU = 0x49,
+  IC_DIV_EQU = 0x4A,
+  IC_MOD_EQU = 0x4B,
+  IC_AND_EQU = 0x4C,
+  IC_OR_EQU = 0x4D,
+  IC_XOR_EQU = 0x4E,
+  IC_ADD_EQU = 0x4F,
+  IC_SUB_EQU = 0x50,
   IC_JMP = 0x51,
-  IC_SUB_CALL,
-  IC_SWITCH,
-  IC_NOBOUND_SWITCH,
+  IC_SUB_CALL = 0x52,
+  IC_SWITCH = 0x53,
+  IC_NOBOUND_SWITCH = 0x54,
+  IC_ADD_RSP = 0x55,
+  IC_ADD_RSP1 = 0x56,
+  IC_ENTER = 0x57,
+  IC_PUSH_REGS = 0x58,
+  IC_POP_REGS = 0x59,
+  IC_LEAVE = 0x5A,
   IC_RET = 0x5B,
   IC_CALL = 0x5C,
-  IC_CALL_INDIRECT,
+  IC_CALL_INDIRECT = 0x5D,
+  IC_CALL_INDIRECT2 = 0x5E,
+  IC_CALL_IMPORT = 0x5F,
+  IC_CALL_EXTERN = 0x60,
   IC_ASM = 0x61,
   IC_PUSH = 0x62,
-  IC_POP,
-  IC_CLFLUSH,
-  IC_INVLPG,
+  IC_POP = 0x63,
+  IC_CLFLUSH = 0x64,
+  IC_INVLPG = 0x65,
   IC_IN_U8 = 0x66,
-  IC_IN_U16,
-  IC_IN_U32,
-  IC_OUT_U8,
-  IC_OUT_U16,
-  IC_OUT_U32,
+  IC_IN_U16 = 0x67,
+  IC_IN_U32 = 0x68,
+  IC_OUT_U8 = 0x69,
+  IC_OUT_U16 = 0x6A,
+  IC_OUT_U32 = 0x6B,
   IC_GET_RFLAGS = 0x6C,
-  IC_CARRY,
-  IC_SET_RFLAGS,
-  IC_GET_RAX,
-  IC_SET_RAX,
-  IC_GET_RBP,
-  IC_SET_RBP,
-  IC_GET_RSP,
-  IC_SET_RSP,
+  IC_CARRY = 0x6D,
+  IC_SET_RFLAGS = 0x6E,
+  IC_GET_RAX = 0x6F,
+  IC_SET_RAX = 0x70,
+  IC_GET_RBP = 0x71,
+  IC_SET_RBP = 0x72,
+  IC_GET_RSP = 0x73,
+  IC_SET_RSP = 0x74,
   IC_RIP = 0x75,
   IC_RDTSC = 0x76,
   IC_BT = 0x77,
-  IC_BTS,
-  IC_BTR,
-  IC_BTC,
-  IC_LBTS,
-  IC_LBTR,
-  IC_LBTC,
+  IC_BTS = 0x78,
+  IC_BTR = 0x79,
+  IC_BTC = 0x7A,
+  IC_LBTS = 0x7B,
+  IC_LBTR = 0x7C,
+  IC_LBTC = 0x7D,
   IC_BSF = 0x7E,
   IC_BSR = 0x7F,
   IC_QUE_INIT = 0x80,
-  IC_QUE_INS,
-  IC_QUE_INS_REV,
-  IC_QUE_REM,
-  IC_STRLEN,
+  IC_QUE_INS = 0x81,
+  IC_QUE_INS_REV = 0x82,
+  IC_QUE_REM = 0x83,
+  IC_STRLEN = 0x84,
   IC_BR_ZERO = 0x85,
-  IC_BR_NOT_ZERO,
+  IC_BR_NOT_ZERO = 0x86,
+  IC_BR_CARRY = 0x87,
+  IC_BR_NOT_CARRY = 0x88,
+  IC_BR_EQU_EQU = 0x89,
+  IC_BR_NOT_EQU = 0x8A,
+  IC_BR_LESS = 0x8B,
+  IC_BR_GREATER_EQU = 0x8C,
+  IC_BR_GREATER = 0x8D,
+  IC_BR_LESS_EQU = 0x8E,
+  IC_BR_EQU_EQU2 = 0x8F,
+  IC_BR_NOT_EQU2 = 0x90,
+  IC_BR_LESS2 = 0x91,
+  IC_BR_GREATER_EQU2 = 0x92,
+  IC_BR_GREATER2 = 0x93,
+  IC_BR_LESS_EQU2 = 0x94,
+  IC_BR_AND_ZERO = 0x95,
+  IC_BR_AND_NOT_ZERO = 0x96,
+  IC_BR_MM_ZERO = 0x97,
+  IC_BR_MM_NOT_ZERO = 0x98,
+  IC_BR_AND_AND_ZERO = 0x99,
+  IC_BR_AND_AND_NOT_ZERO = 0x9A,
+  IC_BR_OR_OR_ZERO = 0x9B,
+  IC_BR_OR_OR_NOT_ZERO = 0x9C,
+  IC_BR_BT = 0x9D,
+  IC_BR_BTS = 0x9E,
+  IC_BR_BTR = 0x9F,
+  IC_BR_BTC = 0xA0,
+  IC_BR_NOT_BT = 0xA1,
+  IC_BR_NOT_BTS = 0xA2,
+  IC_BR_NOT_BTR = 0xA3,
+  IC_BR_NOT_BTC = 0xA4,
   IC_SWAP_U8 = 0xA5,
-  IC_SWAP_U16,
-  IC_SWAP_U32,
-  IC_SWAP_I64,
+  IC_SWAP_U16 = 0xA6,
+  IC_SWAP_U32 = 0xA7,
+  IC_SWAP_I64 = 0xA8,
   IC_ABS_I64 = 0xA9,
   IC_SIGN_I64 = 0xAA,
   IC_MIN_I64 = 0xAB,
@@ -550,14 +631,16 @@ enum CICode : uint8_t
   IC_MAX_U64 = 0xAE,
   IC_MOD_U64 = 0xAF,
   IC_SQR_I64 = 0xB0,
-  IC_SQR_U64,
-  IC_SQR,
-  IC_ABS,
+  IC_SQR_U64 = 0xB1,
+  IC_SQR = 0xB2,
+  IC_ABS = 0xB3,
   IC_SQRT = 0xB4,
-  IC_SIN,
-  IC_COS,
-  IC_TAN,
-  IC_ATAN,
+  IC_SIN = 0xB5,
+  IC_COS = 0xB6,
+  IC_TAN = 0xB7,
+  IC_ATAN = 0xB8,
+  IC_ICS_NUM = 0xB9,
+
   IC_SUB_ENTRY = 0xF0,
   IC_CALL_TRY,
   IC_CATCH_ENTRY,
@@ -569,7 +652,6 @@ enum CICode : uint8_t
   IC_F64_PROMOTE,
   IC_F64_SUBR_CONST,
   IC_F64_MUL_CONST,
-  IC_ABS_ADDR,
   IC_ASM_ADDR_SLOT,
 };
 
@@ -636,7 +718,7 @@ struct CCodeBytes
 enum class CMemOp : uint8_t {
   Lea, Load, Store, Push, Pop, FltLoad, FltArith, FltStore, CmpImm8, CmpImmFull,
   IncDec, Update, StoreImm, CmpRegMem, CmpMemReg, TestBit, TestReg,
-  UpdateImm8, UpdateImmFull, UpdateBit
+  UpdateImm8, UpdateImmFull, UpdateBit, Div
 };
 constexpr uint8_t CMEM_RIP=16;
 
@@ -686,8 +768,22 @@ struct CICTraceSpan
   size_t start,bytes;
 };
 
+constexpr uint16_t REGG_CLOBBERED=0x013F, REGG_SAVED=0x0030, REGG_STK_TMP=0x0200;
 constexpr uint16_t REGG_LOCAL_VARS=0xCCC0, REGG_LOCAL_NON_PTR_VARS=0x3000;
 constexpr uint16_t OPT_LOCAL_REGS=REGG_LOCAL_VARS|REGG_LOCAL_NON_PTR_VARS;
+static_assert(REGG_STK_TMP==(1U<<9) && !(REGG_STK_TMP&OPT_LOCAL_REGS));
+
+// PrsStmt.HC starts a forward declaration with R9 in its clobber mask.
+// A pointer signature alone says nothing about the code at its target.
+inline uint32_t OptCallClobbers(const CIntermediateCode &node)
+{
+  const auto *fun=reinterpret_cast<const CHashFun *>(node.data);
+  if (node.code!=IC_CALL || !fun || (fun->cls.flags&(CF_EXTERN|FF__EXTERN)) ||
+      (fun->cls.sym.hash.type&(HTF_IMPORT|HTF_UNRESOLVED)) ||
+      (fun->clobbered_reg_mask&REGG_CLOBBERED)!=REGG_CLOBBERED)
+    return REGG_CLOBBERED|REGG_STK_TMP;
+  return fun->clobbered_reg_mask;
+}
 
 constexpr uint8_t ICLocalReg(const CIntermediateCode &node)
 {
@@ -726,15 +822,18 @@ int64_t OptMVCompare(const void *a,const void *b);
 
 struct COptReg
 {
-  CMemberLst *m;
   int64_t offset;
-  uint8_t reg;
-  bool automatic;
+  CMemberLst *m;
 };
+static_assert(sizeof(COptReg)==16 && __builtin_offsetof(COptReg,m)==8);
 
 struct COptRegPlan
 {
-  COptReg regs[8];
+  struct Slot : COptReg
+  {
+    uint8_t reg;
+    bool automatic;
+  } regs[8];
   unsigned count = 0;
 };
 

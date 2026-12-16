@@ -372,7 +372,7 @@ static void OptRegAdd(COptRegPlan &plan,CMemberLst &m,uint8_t reg)
     plan.regs[pos]=plan.regs[pos-1];
     --pos;
   }
-  plan.regs[pos]={&m,m.offset,reg,m.reg==REG_UNDEF || m.reg==REG_ALLOC};
+  plan.regs[pos]={{m.offset,&m},reg,m.reg==REG_UNDEF || m.reg==REG_ALLOC};
 }
 
 static void OptRegAssign(COptRegPlan &plan,COptMemberVar *mv,size_t count,

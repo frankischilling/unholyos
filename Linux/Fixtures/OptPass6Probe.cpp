@@ -71,9 +71,9 @@ void SelectionProbe()
     p.fun.clobbered_reg_mask=1U<<2;
     p.Run();
     Check(p.Selected(node),"integer binary stack temporary");
-    Check(p.Mask() && p.fun.used_reg_mask==((1U<<14)|(1U<<9)) &&
-          p.fun.clobbered_reg_mask==((1U<<2)|(1U<<9)),
-          "R9 metadata retains other register bits");
+    Check(p.Mask() && p.fun.used_reg_mask==((1U<<14)|0x33F) &&
+          p.fun.clobbered_reg_mask==0x33F,
+          "R9 joins the volatile registers while R14 remains saved");
   }
   CProbe p;
   auto node=p.Binary(IC_XOR,RT_U8);
@@ -173,8 +173,8 @@ void AddressProbe()
     Check(p.Selected(outer),"promoted nonvolatile register load");
     p.code[rhs].local_reg=9;
     p.Run();
-    Check(!p.Selected(outer) && p.Mask(),
-          "R9 operand rejected on rerun without clearing metadata");
+    Check(!p.Selected(outer) && !p.Mask(),
+          "rerunning allocation drops an unused temporary");
   }
   for (auto kind:{COptRhsKind::Imm32,COptRhsKind::Reg,COptRhsKind::Memory}) {
     CProbe p;
@@ -232,8 +232,7 @@ void BarrierProbe()
     Check(p.Selected(node) && p.Mask(),"initial temporary selected");
     p.Add(op);
     p.Run();
-    Check(!p.Selected(node) && p.Mask(),
-          "opaque function resets selection but preserves R9 metadata");
+    Check(!p.Selected(node),"opaque function resets selection");
   }
   constexpr CICode rhs_barriers[]{
       IC_CALL,IC_CALL_INDIRECT,IC_ASSIGN,IC_ADD_EQU,IC__PP,IC_PP_,
@@ -304,8 +303,8 @@ void BarrierProbe()
                                    reinterpret_cast<uintptr_t>(&callee));
     auto outer=p.Add(IC_ADD,RT_I64,lhs,rhs);
     OptPass6(p.code.data(),p.code.size(),&p.fun,no_reg_var);
-    Check(p.Selected(outer)!=no_reg_var && p.Mask()!=no_reg_var,
-          "variadic calls use the same R9 save rule as fixed calls");
+    Check(p.Selected(outer)!=no_reg_var && p.Mask(),
+          "an unknown callee can overwrite R9 with register allocation disabled");
   }
   {
     CProbe p;
@@ -315,9 +314,9 @@ void BarrierProbe()
     p.fun.clobbered_reg_mask=(1U<<9)|(1U<<2);
     p.Run();
     Check(!p.Selected(node) &&
-          p.fun.used_reg_mask==((1U<<9)|(1U<<14)) &&
-          p.fun.clobbered_reg_mask==((1U<<9)|(1U<<2)),
-          "fallback preserves preexisting R9 and other register metadata");
+          p.fun.used_reg_mask==((1U<<14)|0x13F) &&
+          p.fun.clobbered_reg_mask==0x13F,
+          "fallback retains saved locals and clears stale temporary metadata");
   }
   {
     CProbe p;
@@ -339,6 +338,40 @@ void BarrierProbe()
     Check(!p.Selected(cmp) && !p.Selected(chain) && !p.Selected(logical),
           "comparison chains and logical operations excluded");
   }
+}
+
+void CallMaskProbe()
+{
+  CProbe p;
+  CHashFun callee{};
+  callee.clobbered_reg_mask=REGG_CLOBBERED;
+  const auto call=p.Add(IC_CALL,RT_I64,NO_IC,0,reinterpret_cast<uintptr_t>(&callee));
+  p.Run();
+  Check(p.fun.clobbered_reg_mask==0x13F && !p.Mask(),"known leaf preserves R9");
+  callee.clobbered_reg_mask|=REGG_STK_TMP;
+  p.Run();
+  Check(p.Mask(),"direct call propagates the callee's temporary");
+  callee.clobbered_reg_mask=REGG_CLOBBERED;
+  callee.cls.flags=CF_EXTERN;
+  p.Run();
+  Check(p.Mask(),"forward declarations remain conservative");
+  callee.cls.flags=FF__EXTERN;
+  p.Run();
+  Check(p.Mask(),"native entry may use the temporary");
+  callee.cls.flags=0;
+  callee.cls.sym.hash.type=HTF_IMPORT;
+  p.Run();
+  Check(p.Mask(),"import is still unresolved");
+  callee.cls.sym.hash.type=0;
+  p.code[call].code=IC_CALL_INDIRECT;
+  p.Run();
+  Check(p.Mask(),"a pointer signature cannot certify its target");
+  p.code[call].code=IC_ASM;
+  p.Run();
+  Check(!p.Mask(),"inline instruction bytes do not contribute a compiler temporary");
+  p.code[call].asm_reg_safe=true;
+  p.Run();
+  Check(!p.Mask(),"register-safe assembly leaves the temporary alone");
 }
 
 void BoundsProbe()
@@ -382,6 +415,7 @@ int main()
     AddressProbe();
     SubSwitchProbe();
     BarrierProbe();
+    CallMaskProbe();
     BoundsProbe();
     std::cout<<"OptPass6: "<<checks<<" checks passed\n";
   } catch (const std::exception &e) {

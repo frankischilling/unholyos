@@ -119,6 +119,11 @@ void AddressBytes()
   Bytes(ICModr1(load,RT_U64,8,16,0,-1),{0x49,0x8B,0x40,0xFF},
         "MOV unsigned qword extended base");
   Bytes(ICModr1(load,RT_F64,0,16,0,0),{0x48,0x8B,0},"MOV raw F64 bits");
+  Bytes(ICModr1(CMemOp::Div,RT_U64,5,16,0,24),{0x48,0xF7,0x75,24},"DIV qword [RBP+24]");
+  Bytes(ICModr1(CMemOp::Div,RT_I64,13,12,3,0),{0x4B,0xF7,0x74,0xE5,0},
+        "DIV qword [R13+R12*8]");
+  Check(!ICModr1(CMemOp::Div,RT_U32,5).count && !ICModr1(CMemOp::Div,RT_F64,5).count,
+        "ModU64 needs an extended integer divisor");
   const auto cmp_reg_mem=CMemOp::CmpRegMem,cmp_mem_reg=CMemOp::CmpMemReg;
   Bytes(ICModr1(cmp_reg_mem,RT_I64,13,12,3,0,15),
         {0x4F,0x3B,0x7C,0xE5,0},"CMP R15,[R13+R12*8]");

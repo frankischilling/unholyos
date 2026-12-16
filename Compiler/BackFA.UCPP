@@ -1,5 +1,158 @@
 #include "CompilerB.UHPP"
 
+static bool FltMemOperand(const CIntermediateCode *code,const CIntermediateCode &node)
+{
+  if (node.code!=IC_DEREF || node.type!=RT_F64 || node.local_reg ||
+      !node.address.valid || node.address.index!=NO_IC)
+    return false;
+  if (node.address.base==NO_IC)
+    return true;
+  const auto &base=code[node.address.base];
+  return base.code==IC_DEREF && (base.local_reg || FrameAddress(base.address));
+}
+
+bool FltMemoryChain(const CIntermediateCode *code,uint32_t index,unsigned &budget)
+{
+  if (index==NO_IC || !budget)
+    return false;
+  --budget;
+  const auto &node=code[ICF64Value(code,index)];
+  uint64_t bits;
+  if (FltConst(node,bits) || FltMemOperand(code,node))
+    return true;
+  if (!FloatOp(node) || !FltMemoryChain(code,node.left,budget))
+    return false;
+  return node.right==NO_IC || FltMemoryChain(code,node.right,budget);
+}
+
+// BackFA.HC links adjacent x87 operations. A store to an F64 variable or
+// the argument stack rounds the result, while FISTTP consumes ST0 directly.
+bool EmitFloat(CCodeOut &out,const CIntermediateCode *code,uint32_t index,
+               unsigned depth,unsigned slots)
+{
+  if (depth>=512) return false;
+  index=ICF64Value(code,index);
+  const auto &node=code[index];
+  if (node.code==IC_F64_PROMOTE)
+    return EmitFloat(out,code,node.left,depth+1,slots);
+  uint64_t bits;
+  if (FltConst(node,bits)) {
+    FltLoadConst(out,bits);
+    return true;
+  }
+  if (node.code==IC_DEREF && node.type==RT_F64 && !node.local_reg)
+    return EmitAddress(out,code,node,CMemOp::FltLoad,depth+1,slots);
+  if (ICFIncDec(out,code,node,CFloatResult::Linked,depth,slots))
+    return !out.failed;
+  if (!FloatOp(node)) {
+    if (!Emit(out,code,index,depth,slots)) return false;
+    out.Bytes(0x50); // PUSH RAX
+    if (node.type==RT_F64) out.FloatMem(0xDD,0,0); // FLD
+    else out.FloatMem(0xDF,5,0); // FILD
+    out.Bytes(0x58);
+    return true;
+  }
+  CCodeOut::CSourceLine line(out,node.line_num);
+  const auto op=node.code;
+  if (IC_SQR <= op && op <= IC_ATAN) {
+    if (!EmitFloat(out, code, node.left, depth + 1, slots))
+      return false;
+    return ICFTemplateFun(out, op, RT_F64, true);
+  }
+  if (op==IC_ADD_CONST || op==IC_SUB_CONST ||
+      op==IC_F64_SUBR_CONST || op==IC_F64_MUL_CONST) {
+    const auto arithmetic=op==IC_ADD_CONST?IC_ADD:op==IC_F64_MUL_CONST?IC_MUL:IC_SUB;
+    const bool reverse=op==IC_F64_SUBR_CONST;
+    const auto builtin=ICBuiltInFloatConst(node.data,GetOptionCpp(OPTf_NO_BUILTIN_CONST));
+    const auto &left=code[ICF64Value(code,node.left)];
+    if (builtin && FltMemOperand(code,left)) {
+      out.Bytes(builtin&255,builtin>>8);
+      return EmitAddress(out,code,left,CMemOp::FltArith,depth+1,slots,
+                         FltArithGroup(arithmetic,!reverse));
+    }
+    if (!EmitFloat(out,code,node.left,depth+1,slots)) return false;
+    if (builtin) {
+      out.Bytes(builtin&255,builtin>>8);
+      out.Bytes(0xDE,0xC1+8*FltArithGroup(arithmetic,!reverse));
+    } else
+      out.FloatConstant(0xDC,FltArithGroup(arithmetic,reverse),node.data);
+    return true;
+  }
+  const auto &left=code[ICF64Value(code,node.left)],&right=code[ICF64Value(code,node.right)];
+  if (FltMemOperand(code,right)) {
+    if (!EmitFloat(out,code,node.left,depth+1,slots)) return false;
+    return EmitAddress(out,code,right,CMemOp::FltArith,depth+1,slots,
+                       FltArithGroup(op,false));
+  }
+  unsigned chain_budget=32;
+  CDirectAddress left_address;
+  if (FloatOp(right) && left.type==RT_F64 &&
+      (FltMemOperand(code,left) || DirectAddress(code,left,left_address)) &&
+      FltMemoryChain(code,node.right,chain_budget)) {
+    // ICFOp can keep the right expression in ST0 and take the left from memory.
+    if (!EmitFloat(out,code,node.right,depth+1,slots)) return false;
+    return EmitAddress(out,code,left,CMemOp::FltArith,depth+1,slots,
+                       FltArithGroup(op,true));
+  }
+  uint64_t left_bits,right_bits;
+  const bool left_const=FltConst(left,left_bits);
+  const bool right_const=FltConst(right,right_bits);
+  const bool no_builtin_const=(left_const || right_const) && GetOptionCpp(OPTf_NO_BUILTIN_CONST);
+  const auto right_builtin=right_const?ICBuiltInFloatConst(right_bits,no_builtin_const):0;
+  // ICFOp loads the built-in first and uses the other operand from memory.
+  if (right_builtin && FltMemOperand(code,left)) {
+    out.Bytes(right_builtin&255,right_builtin>>8);
+    return EmitAddress(out,code,left,CMemOp::FltArith,depth+1,slots,
+                       FltArithGroup(op,true));
+  }
+  // ICFOp takes an ordinary literal directly as a memory operand.
+  if (right_const && !right_builtin) {
+    if (!EmitFloat(out,code,node.left,depth+1,slots)) return false;
+    out.FloatConstant(0xDC,FltArithGroup(op,false),right_bits);
+    return true;
+  }
+  if (left_const && FloatOp(right) && !ICBuiltInFloatConst(left_bits,no_builtin_const)) {
+    if (!EmitFloat(out,code,node.right,depth+1,slots)) return false;
+    out.FloatConstant(0xDC,FltArithGroup(op,true),left_bits);
+    return true;
+  }
+  const bool left_f64=left.type==RT_F64 || left_const;
+  const bool right_f64=right.type==RT_F64 || right_const;
+  const bool simple=(right_f64 || !FloatOp(left)) &&
+      (right.code==IC_IMM_F64 || right.code==IC_IMM_I64 ||
+       (right.code==IC_DEREF && (right.local_reg || FrameAddress(right.address))));
+  if (simple) {
+    if (!EmitFloat(out,code,node.left,depth+1,slots) ||
+        !EmitFloat(out,code,node.right,depth+1,slots)) return false;
+    // FADDP, FMULP, FSUBP or FDIVP ST1,ST0.
+    out.Bytes(0xDE,0xC1+8*FltArithGroup(op,true));
+  } else {
+    // A runtime integer conversion starts a new x87 chain in OptPass789A.HC.
+    // Also save the left value before a right operand with side effects.
+    if (left_const)
+      out.MoveRAX(left_bits);
+    else if (!Emit(out,code,node.left,depth+1,slots))
+      return false;
+    out.Bytes(0x50); // PUSH RAX
+    if (!left_f64 && FloatOp(right)) {
+      if (!Emit(out,code,node.right,depth+1,slots+1)) return false;
+      out.FloatMem(0xDF,5,0); // FILD
+      out.Bytes(0x48,0x89,0x04,0x24); // MOV [RSP],RAX
+      out.FloatMem(0xDC,FltArithGroup(op,false),0);
+    } else {
+      if (!EmitFloat(out,code,node.right,depth+1,slots+1)) return false;
+      if (left_f64)
+        out.FloatMem(0xDC,FltArithGroup(op,true),0);
+      else {
+        out.FloatMem(0xDF,5,0); // FILD
+        out.Bytes(0xDE,0xC1+8*FltArithGroup(op,false));
+      }
+    }
+    out.Bytes(0x58); // POP RAX
+  }
+  return true;
+}
+
 uint8_t FltArithGroup(CICode op,bool reverse)
 {
   switch (op) {

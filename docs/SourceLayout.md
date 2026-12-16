@@ -1787,11 +1787,29 @@ and TempleOS took 16,222 µs. The probe times the drawing calls in the guest.
 
 ## Processor intrinsics
 
-`Kernel/KernelB.HH` declares processor intrinsics using the numeric
-opcodes in `Compiler/CompilerA.HH`. `PrsStmt` accepts the reference
-declarations for the carry flag, stack, register and cache operations.
-The native compiler reserves the pinned `IC_FS` and `IC_GS` values for
-the current task and current CPU.
+`Compiler/CompilerA.UHPP` follows the 185 opcode numbers in Terry A.
+Davis's `Compiler/CompilerA.HH`. The native parser uses the argument
+counts from `Compiler/CInit.HC::intermediate_code_table` for the
+`_intern` declarations in `Kernel/KernelB.HH`. Only expression intrinsics
+can appear in those declarations. For example, `PrsExp` emits `IC_RIP`
+for the current address (`$$` in a source file). It has a result of its
+own and cannot serve as an internal function. The compiler still uses
+private codes starting at 0xF0 for native operations.
+
+`AsmInit.UCPP` installs the header names in the startup hash table.
+Thirteen opcode names differ from their diagnostic strings, including
+`IC_SWAP_I64` and the trace label `SWAP_U64`. The guest sees the original
+16-byte `CIntermediateStruct` and `COptReg` records. The register plan
+keeps the selected register and automatic allocation flag outside the
+two fields of `COptReg`.
+
+`BackC.UCPP` follows `BackC.HC::ICQueInit` through `ICSwap`. Queue
+operations can use register pointers without changing RAX. Swap loads
+both values and stores through the first argument before the second.
+The order matters for overlapping regions. `ICModU64` divides by a
+register or a qword memory operand and writes the quotient only after
+the division succeeds. `IntrinsicProbe.HC` checks these effects in source
+and loaded code, including right-to-left argument evaluation.
 
 `Compiler/BackC.UCPP` emits the register and memory instructions used by
 `Compiler/OptPass789A.HC`. It keeps temporary expression words separate
@@ -5914,8 +5932,8 @@ When the left result lives in R9 and the right result arrives in RAX,
 the emitter uses R9 directly. For a discarded compound assignment to a
 64-bit register local, `ICAddSubEctEqu` can then update that register
 from RAX. Used results, locked updates and floating-point conversions
-keep their own paths. The call adapter still aligns the stack and saves
-a live R9 across calls, even when a TempleOS leaf leaves R9 alone.
+keep their own paths. The call adapter accounts for the callee's
+clobber mask when aligning the stack.
 
 `OptPass4.HC::OptIC4` and `BackLib.HC::ICLea` distinguish a plain pointer
 store from a folded displacement. For a register plus a small constant
@@ -6120,7 +6138,7 @@ right result in RAX and adding the left qword. A comparison branch
 uses the operand order in `BackB.HC::ICCmpAndBranch`. The native trace
 identifies the folded operand as ARG1. A computed left value can still
 need R9 across a call. `LeftOperandProbe.HC` checks both compiler modes
-and `StackTempLiveProbe.HC` checks the spill and restore around calls.
+and `StackTempLiveProbe.HC` checks direct and indirect calls separately.
 This selection excludes comparison chains, assembly that can touch
 register locals, explicit processor state and addresses that need a
 computed base or index.
@@ -6453,14 +6471,19 @@ memory operand used by the reference x87 conversion.
 `OptPass6.UCPP` implements the single R9 temporary from the reference
 `OptPass6Lag` for selected integer binary expressions. It checks the
 evaluated right subtree, including folded address operands. The emitter
-tracks whether R9 is live: nested expressions use the stack while the
-slot is occupied. Before evaluating an ordinary call's arguments or
-indirect target, it spills a live R9 and includes the spill in stack
-alignment and restores the slot after call cleanup. Unrecognized assembly,
-variadic functions, explicit flag reads and nonlocal control flow disable
-selection. Function metadata records the additional used and clobbered
-register bit without clearing other bits. The full register-lifetime
-model and selection of more reference operand forms remain incomplete.
+tracks whether R9 is live. Nested expressions use the stack while the
+slot is occupied. A direct HolyC call uses the callee's clobber mask.
+The compiler propagates that mask to the caller even when the caller
+has no temporary of its own. A call with an unknown target or a native
+adapter saves live R9 before evaluating arguments, includes the save in
+stack alignment, and restores R9 after cleanup.
+
+As in `OptPass6.HC::OptPass6Lag`, the mask omits writes hidden in raw
+assembly. An inline `MOV R9` in a known callee can therefore replace a
+live temporary. The indirect call in `StackTempLiveProbe.HC` preserves
+the temporary across the same callee. Unrecognized assembly, variadic
+functions, explicit flag reads and nonlocal control flow still limit
+where the compiler selects R9.
 
 `Compiler/OptPass012.HC` forwards adjacent labels and branches to a
 label that immediately jumps elsewhere. `OptLabelLinks` follows the

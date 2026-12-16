@@ -16,6 +16,29 @@ void Check(bool result,const char *name)
   ++checks;
 }
 
+void IntermediateTableProbe()
+{
+  // FNV-1a of the five fields and zero-terminated names in the 185 rows
+  // of Terry A. Davis's Compiler/CInit.HC at c26482bb. Skip padding and pointers.
+  uint64_t hash=14695981039346656037ULL;
+  auto mix=[&](uint8_t b) {hash=(hash^b)*1099511628211ULL;};
+  for (unsigned i=0;i<IC_ICS_NUM;i++) {
+    const auto &is=intermediate_code_table[i];
+    mix(is.arg_cnt);
+    mix(is.res_cnt);
+    mix(is.type);
+    mix(is.fpop);
+    mix(is.not_const);
+    const char *name=ICName(CICode(i));
+    Check(name && *name,"Intermediate opcode name");
+    while (*name)
+      mix(*name++);
+    mix(0);
+    Check((is.type==IST_CMP)==ICIsComparison(CICode(i)),"Comparison group");
+  }
+  Check(hash==0x1323ce7244e2a129ULL,"Intermediate opcode descriptions");
+}
+
 struct CProbe
 {
   CHashClass i64{},u8{},f64{},ptr{},aggregate{};
@@ -886,6 +909,7 @@ int main()
 {
   try {
     Check(CmpFillTables(nullptr),"Compiler register tables");
+    IntermediateTableProbe();
     RegisterTableProbe();
     AllocationProbe();
     PressureProbe();

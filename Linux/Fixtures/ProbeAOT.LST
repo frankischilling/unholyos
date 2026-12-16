@@ -20,6 +20,7 @@ FloatConvertAOTProbe
 FloatPoolAOTProbe
 FloatFoldAOTProbe
 FloatPromoteAOTProbe
+IntrinsicAOTProbe
 DivFaultAOTProbe
 
 BackendProbe
@@ -27,6 +28,7 @@ FloatConvertProbe
 FloatPoolProbe
 FloatFoldProbe
 FloatPromoteProbe
+IntrinsicProbe
 BackendNativeProbe
 DivFaultProbe
 
