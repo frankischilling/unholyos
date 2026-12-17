@@ -413,6 +413,129 @@ bool EmitBitOp(CCodeOut &out,const CIntermediateCode *code,
   return !out.failed;
 }
 
+bool EmitDirectIncDec(CCodeOut &out,const CIntermediateCode *code,
+                      const CIntermediateCode &node,unsigned depth,
+                      unsigned slots,bool result)
+{
+  CCodeOut::CSourceLine line(out,node.line_num);
+  const auto &target=code[node.left];
+  const bool postfix=node.code==IC_PP_ || node.code==IC_MM_;
+  const bool dec=node.code==IC__MM || node.code==IC_MM_;
+  const bool read_old=result && postfix;
+  const bool read_new=result && !postfix;
+
+  if (const auto reg=target.local_reg) {
+    ICRegIncDec(out,node,reg,read_old,read_new);
+    return !out.failed;
+  }
+
+  // BackB.HC updates addressable operands in place. A discarded result
+  // leaves RAX intact, including for RIP-relative globals and statics.
+  CBranchMemory mem;
+  const auto delta=dec?0-node.data:node.data;
+  const unsigned suffix=node.data==1?0:delta==uint64_t(int64_t(int8_t(delta)))?1:4;
+  if (!ICBranchMemory(out,code,target,mem,suffix)) {
+    if (!result && !node.locked && !suffix)
+      return EmitAddress(out,code,target,CMemOp::IncDec,depth,slots,dec);
+    if (!EmitAddress(out,code,target,CMemOp::Lea,depth,slots))
+      return false;
+    if (read_old) out.LocalMove(1,0);
+    mem={{uint8_t(read_old),16,0,0},nullptr};
+  }
+  if (read_old) ICBranchMemOp(out,CMemOp::Load,target.type,mem);
+  if (node.locked) out.Bytes(0xF0);
+  if (!suffix)
+    ICBranchMemOp(out,CMemOp::IncDec,target.type,mem,dec);
+  else {
+    ICBranchMemOp(out,suffix==1?CMemOp::UpdateImm8:CMemOp::UpdateImmFull,
+                  target.type,mem,0,suffix);
+    out.Immediate(delta,suffix);
+  }
+  if (read_new) ICBranchMemOp(out,CMemOp::Load,target.type,mem);
+  return !out.failed;
+}
+
+bool ICAssignPostIncDec(CCodeOut &out,const CIntermediateCode *code,
+                        const CIntermediateCode &node,bool used,unsigned depth,unsigned stack_slots)
+{
+  const auto &target=code[node.left],&address=code[target.left];
+  const auto &pointer=code[address.left];
+  const bool inc=address.code==IC_PP_;
+  if (node.type==target.type && IsInt(target.type) && IsInt(code[node.right].type) &&
+      pointer.code==IC_DEREF && TypeSize(pointer.type)==8 && ICDirectIncDec(code,address)) {
+    const auto reg=ICLocalReg(pointer);
+    CBranchMemory mem{};
+    const bool direct=reg || ICBranchMemory(out,code,pointer,mem);
+    const bool indirect=!direct && !pointer.address.valid &&
+        ICBranchMemory(out,code,code[pointer.left],mem);
+    if (direct || indirect) {
+      const CIntOperand value(out,code,node.right);
+      if (!value.ready && !Emit(out,code,node.right,depth+1,stack_slots))
+        return false;
+      CCodeOut::CSourceLine line(out,node.line_num);
+      const uint8_t base=reg?reg:indirect?1:2;
+      if (indirect) {
+        ICBranchMemOp(out,CMemOp::Load,RT_I64,mem,2);
+        mem={{2,16,0,0},nullptr};
+      }
+      if (!reg)
+        ICBranchMemOp(out,CMemOp::Load,RT_I64,mem,base);
+      // ICMov copies a memory operand through RBX. A used assignment
+      // reads its source again, even when only the low byte was stored.
+      if (value.node.code==IC_IMM_I64)
+        ICStoreImmediate(out,target.type,base,value.node,used);
+      else {
+        const uint8_t src=value.reg?value.reg:value.ready?3:0;
+        if (src==3) value.Load(out,src);
+        out.Memory(CMemOp::Store,target.type,base,16,0,0,src);
+        if (used && value.ready) value.Load(out,0);
+      }
+      if (reg)
+        ICRegIncDec(out,address,reg,false,false);
+      else if (address.data==1)
+        ICBranchMemOp(out,CMemOp::IncDec,RT_I64,mem,!inc);
+      else {
+        const auto delta=inc?address.data:0-address.data;
+        const bool small=delta==uint64_t(int64_t(int8_t(delta)));
+        ICBranchMemOp(out,CMemOp::Store,RT_I64,mem,base);
+        ICBranchMemOp(out,small?CMemOp::UpdateImm8:CMemOp::UpdateImmFull,
+                      RT_I64,mem,0,small?1:4);
+        out.Immediate(delta,small?1:4);
+      }
+      return !out.failed;
+    }
+  }
+  if (!EmitValue(out,code,node.right,depth+1,stack_slots,target.type,CValueUse::Convert))
+    return false;
+  out.Bytes(0x50); // Save the RHS while locating the pointer.
+  if (pointer.local_reg) {
+    out.LocalLoad(pointer.local_reg);
+  } else {
+    if (!EmitAddress(out,code,pointer,CMemOp::Lea,depth+1,stack_slots+1))
+      return false;
+    out.Bytes(0x48,0x89,0xC1); // MOV RCX,RAX
+    out.Load(pointer.type);
+  }
+  out.Bytes(0x48,0x89,0xC2,0x58); // MOV RDX,RAX and POP RAX
+  out.Extend(target.type,0xC0);
+  EmitAssignResult(out,node,target,false);
+  // BackB.HC updates the pointer after the store.
+  if (!pointer.local_reg && address.data==1 && TypeSize(pointer.type)==8) {
+    out.Bytes(0x48,0xFF,inc?0x01:0x09); // INC or DEC QWORD [RCX]
+  } else {
+    out.Bytes(0x50,0x48,0x89,0xD0); // PUSH RAX and MOV RAX,RDX
+    out.AddSub(inc,address.data);
+    if (pointer.local_reg) {
+      out.LocalStore(pointer.local_reg);
+    } else {
+      out.Bytes(0x48,0x89,0xCA); // MOV RDX,RCX
+      out.Store(pointer.type);
+    }
+    out.Bytes(0x58); // POP RAX
+  }
+  return true;
+}
+
 void ICToBool(CCodeOut &out,uint8_t reg)
 {
   out.Test(reg);

@@ -27,6 +27,7 @@ UnaryInputAOTProbe
 LogicalValueAOTProbe
 CompareValueAOTProbe
 DivideValueAOTProbe
+PointerStoreAOTProbe
 DivFaultAOTProbe
 
 BackendProbe
@@ -41,6 +42,7 @@ UnaryInputProbe
 LogicalValueProbe
 CompareValueProbe
 DivideValueProbe
+PointerStoreProbe
 BackendNativeProbe
 DivFaultProbe
 
