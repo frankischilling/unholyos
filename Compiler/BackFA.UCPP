@@ -54,11 +54,8 @@ bool EmitFloat(CCodeOut &out,const CIntermediateCode *code,uint32_t index,
   }
   CCodeOut::CSourceLine line(out,node.line_num);
   const auto op=node.code;
-  if (IC_SQR <= op && op <= IC_ATAN) {
-    if (!EmitFloat(out, code, node.left, depth + 1, slots))
-      return false;
-    return ICFTemplateFun(out, op, RT_F64, true);
-  }
+  if (IC_SQR<=op && op<=IC_ATAN)
+    return ICFTemplateFun(out,code,node,depth,slots,true);
   if (op==IC_ADD_CONST || op==IC_SUB_CONST ||
       op==IC_F64_SUBR_CONST || op==IC_F64_MUL_CONST) {
     const auto arithmetic=op==IC_ADD_CONST?IC_ADD:op==IC_F64_MUL_CONST?IC_MUL:IC_SUB;

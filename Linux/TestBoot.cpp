@@ -1800,8 +1800,8 @@ int main(int argc, char **argv)
                                 "AddressFoldProbe.HC");
         if (backend_aot) {
           for (auto *name:{"BackendProbe.HC","IntrinsicProbe.HC","OperandPairProbe.HC",
-                           "BitArgumentProbe.HC","UnaryInputProbe.HC","LogicalValueProbe.HC",
-                           "CompareValueProbe.HC","DivideValueProbe.HC","PointerStoreProbe.HC"})
+                           "BitArgumentProbe.HC","UnaryInputProbe.HC","LiteralIntrinsicProbe.HC",
+                           "LogicalValueProbe.HC","CompareValueProbe.HC","DivideValueProbe.HC","PointerStoreProbe.HC"})
             VerifyHostModuleMedia(argv[3],std::string("Linux/Fixtures/")+name,name);
         }
         if (backend_aot || divide_fault_aot)

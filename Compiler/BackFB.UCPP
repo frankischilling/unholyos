@@ -285,3 +285,43 @@ bool ICFTemplateFun(CCodeOut &out, CICode op, CRawType type, bool dont_push_pop)
   }
   return true;
 }
+
+bool ICFTemplateFun(CCodeOut &out,const CIntermediateCode *code,
+                    const CIntermediateCode &node,unsigned depth,unsigned slots,bool linked)
+{
+  if (depth>=512)
+    return false;
+  const auto index=ICF64Value(code,node.left);
+  const auto &arg=code[index];
+  CCodeOut::CSourceLine line(out,node.line_num);
+  // An adjacent floating-point producer leaves ST0 live. Otherwise
+  // ICFTemplateFun receives the binary64 operand in RAX.
+  const bool from_st0=FloatOp(arg) || arg.code==IC_F64_PROMOTE ||
+                      (arg.type==RT_F64 && IC__PP<=arg.code && arg.code<=IC_MM_);
+  if (from_st0) {
+    if (!EmitFloat(out,code,index,depth+1,slots))
+      return false;
+    if (!linked)
+      out.Bytes(0x48,0x83,0xEC,8); // SUB RSP,8
+  } else {
+    uint64_t bits;
+    if (FltConst(arg,bits))
+      out.MoveImmediate(0,bits);
+    else if (!EmitValue(out,code,index,depth+1,slots,RT_F64))
+      return false;
+    if (!linked)
+      return ICFTemplateFun(out,node.code,RT_F64);
+    out.Bytes(0x50);
+    out.FloatMem(0xDD,0,0); // FLD qword [RSP]
+  }
+  // Share the operation bytes across the three linked forms in Templates.HC.
+  if (!ICFTemplateFun(out,node.code,RT_F64,true))
+    return false;
+  if (!from_st0)
+    out.Bytes(0x48,0x83,0xC4,8); // ADD RSP,8
+  else if (!linked) {
+    out.FloatMem(0xDD,3,0); // FSTP qword [RSP]
+    out.Bytes(0x58);
+  }
+  return !out.failed;
+}

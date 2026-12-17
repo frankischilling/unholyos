@@ -440,7 +440,7 @@ private:
         // Keep last_arg on the original expression for a following lastclass.
         // The intrinsic consumes operands directly, without IC_PUSH slots.
         auto from=coc.code[arg].type;
-        if (opcode!=IC_TO_I64 && opcode!=IC_TO_F64 &&
+        if (opcode!=IC_TO_I64 && opcode!=IC_TO_F64 && opcode!=IC_TO_BOOL &&
             (from==RT_F64)!=(type==RT_F64)) {
           arg=Add({0,arg,NO_IC,type==RT_F64?IC_TO_F64:IC_TO_I64,
                    type==RT_F64?RT_F64:RT_I64,false,false,coc.code[arg].runtime});

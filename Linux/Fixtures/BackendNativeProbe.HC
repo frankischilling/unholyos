@@ -122,8 +122,7 @@ U0 BackendNativeProbe()
       BackendNativeBytes("BackendNativeScan",&BackendNativeScan,0x0F,0xBD) &&
       BackendNativeScan(0x8000000000000010)==67) res|=4;
   if (BackendNativeBytes("BackendNativeFloat",&BackendNativeFloat,0xD9,0xE1) &&
-      (BackendNativeBytes("BackendNativeFloat",&BackendNativeFloat,0xD8,0xC8) ||
-       BackendNativeBytes("BackendNativeFloat",&BackendNativeFloat,0xDC,0xC8)) &&
+      BackendNativeBytes("BackendNativeFloat",&BackendNativeFloat,0xD8,0xC8) &&
       BackendNativeFloat(-2.5)(I64)==0x4019000000000000) res|=8;
   if (BackendNativeBytes("BackendNativeTrig",&BackendNativeTrig,0xD9,0xF2) &&
       BackendNativeBytes("BackendNativeTrig",&BackendNativeTrig,0xD9,0xF3) &&

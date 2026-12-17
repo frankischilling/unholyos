@@ -927,7 +927,8 @@ bool ICAddSubEctImm(CCodeOut &out,const CIntermediateCode *code,
 bool ICDirectIncDec(const CIntermediateCode *code,const CIntermediateCode &node);
 void ICRegIncDec(CCodeOut &out,const CIntermediateCode &node,uint8_t reg,
                  bool read_old,bool read_new);
-void ICToBool(CCodeOut &out,uint8_t reg);
+bool ICToBool(CCodeOut &out,const CIntermediateCode *code,
+              const CIntermediateCode &node,unsigned depth,unsigned slots);
 bool ICIntrinsicPair(CCodeOut &out,const CIntermediateCode *code,
                      const CIntermediateCode &node,unsigned depth,
                      unsigned slots,uint8_t first,uint8_t &second);
@@ -937,4 +938,6 @@ enum class CFloatTemplate { Normal, DontPop, DontPushPop };
 bool ICCopyTemplate(CCodeOut &out,CmpTemplate id,CFloatTemplate mode=CFloatTemplate::Normal);
 bool ICFTemplateFun(CCodeOut &out, CICode op, CRawType type,
                     bool dont_push_pop = false);
+bool ICFTemplateFun(CCodeOut &out,const CIntermediateCode *code,
+                    const CIntermediateCode &node,unsigned depth,unsigned slots,bool linked);
 uintptr_t CmpSysExport(const char *name);

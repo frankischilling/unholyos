@@ -122,20 +122,18 @@ void IntegerProbe()
   p.Value(cast,0x1234,"literal bit cast");
   Check(p.code[cast].type==RT_U8 && p.code[cast].cls==&cls &&
         p.code[cast].grouped,"cast metadata");
-  p.Value(minv,-17,"minimum intrinsic");
-  p.Value(maxv,2,"maximum intrinsic");
-  p.Value(sqr,289,"square intrinsic");
-  p.Value(usqr,1,"unsigned square wraps");
-  p.Value(umin,2,"unsigned minimum");
-  p.Value(umax,UINT64_MAX,"unsigned maximum");
-  p.Value(abs,17,"integer absolute");
-  p.Value(absmin,INT64_MIN,"integer absolute wraps");
-  p.Value(sign,-1,"negative sign");
-  p.Value(signzero,0,"zero sign");
-  p.Value(signpos,1,"positive sign");
+  Check(p.code[minv].code==IC_MIN_I64 && p.code[maxv].code==IC_MAX_I64 &&
+        p.code[umin].code==IC_MIN_U64 && p.code[umax].code==IC_MAX_U64 &&
+        p.code[minv].left==two && p.code[minv].right==neg,
+        "literal min/max keep both comparison operands");
+  Check(p.code[sqr].code==IC_SQR_I64 && p.code[usqr].code==IC_SQR_U64,
+        "literal squares retain the high half in RDX");
+  Check(p.code[abs].code==IC_ABS_I64 && p.code[absmin].code==IC_ABS_I64 &&
+        p.code[sign].code==IC_SIGN_I64 && p.code[signzero].code==IC_SIGN_I64 &&
+        p.code[signpos].code==IC_SIGN_I64,"absolute value and sign retain flags");
   p.Value(boolean,1,"integer Boolean conversion");
-  p.Value(upper,'Z',"ASCII uppercase");
-  p.Value(unchanged,0x10061,"uppercase uses full character value");
+  Check(p.code[upper].code==IC_TOUPPER && p.code[unchanged].code==IC_TOUPPER &&
+        p.code[p.code[unchanged].left].data==0x10061,"uppercase keeps full operand");
   p.Value(lowbit,4,"low bit scan");
   p.Value(highbit,63,"high bit scan");
   p.Value(scan_zero,UINT64_MAX,"zero bit scan");
@@ -169,6 +167,9 @@ void FloatProbe()
   auto divzero=p.Add(IC_DIV,RT_F64,one,zero);
   auto rounded=p.Add(IC_ADD,RT_F64,one,p.Float(0x1p-25));
   auto fractional=p.Add(IC_TO_I64,RT_I64,y);
+  auto trunc=p.Add(IC_TO_I64,RT_I64,p.Float(-1.75));
+  auto sign_bit=p.Add(IC_TO_BOOL,RT_I8,negzero);
+  auto small=p.Add(IC_TO_BOOL,RT_I8,p.Float(0.125));
   auto nan=p.Add(IC_LESS,RT_I64,p.Float(std::bit_cast<double>(0x7FF8000000000000ULL)),one);
   auto sqr=p.Add(IC_SQR,RT_F64,p.Float(-2.5));
   auto abs=p.Add(IC_ABS,RT_F64,p.Float(-2.5));
@@ -191,15 +192,18 @@ void FloatProbe()
   p.Value(not_zero,0,"raw floating truth");
   p.Value(to_int,3,"exact float to integer");
   p.FloatValue(to_float,-17.0,"exact integer to float");
-  p.FloatValue(sqr,6.25,"exact floating square");
-  p.FloatValue(abs,2.5,"floating absolute");
-  p.FloatValue(abszero,0.0,"floating absolute clears sign of zero");
+  Check(p.code[sqr].code==IC_SQR && p.code[abs].code==IC_ABS &&
+        p.code[abszero].code==IC_ABS,"literal math intrinsics retain x87 templates");
+  p.Value(fractional,1,"literal conversion truncates toward zero");
+  p.Value(trunc,-1,"negative literal conversion truncates toward zero");
+  p.Value(sign_bit,1,"literal Boolean tests the sign bit of negative zero");
+  p.Value(small,1,"literal Boolean precedes the implicit integer conversion");
   Check(p.code[rounded_sqr].code==IC_SQR && p.code[absnan].code==IC_ABS,
         "floating intrinsics retain rounding and exceptional cases");
   p.FloatValue(rounded,0x1.0000008p0,"literal addition uses the compiler x87 precision");
   p.Value(inexact,0x3FD5555555555555,"literal division rounds at compile time");
-  Check(p.code[divzero].code==IC_DIV && p.code[fractional].code==IC_TO_I64 &&
-        p.code[nan].code==IC_LESS,"rounding and exceptional cases stay executable");
+  Check(p.code[divzero].code==IC_DIV && p.code[nan].code==IC_LESS,
+        "exceptional operations stay executable");
 }
 
 void FloatChainProbe()
