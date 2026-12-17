@@ -10,7 +10,7 @@ I64i LockTick()
   return LockAcc;
 }
 
-I64i LockCarry(U8i reg R12 *p)
+I64i LockCarry(U8i reg R11 *p)
 {
   asm {
     MOV EAX,65

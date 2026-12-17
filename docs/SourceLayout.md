@@ -6730,6 +6730,11 @@ with `make test-register-allocation`. It checks carry across a byte DEC,
 RAX across discarded updates, the stride of a pointer on the stack,
 and the old and new values of indexed operands. Its qword total mirrors
 the register addition in `Demo/Templates/MultiCore1.HC`.
+The byte test uses R11 for its pointer. With R12, the pinned compiler
+emits `F0 41 FE 0C` followed immediately by `0F 92 C4` for SETC AH.
+The processor consumes the 0F as a SIB byte. This is the same
+`BackLib.HC::ICModr1` displacement case discussed above. The native
+emitter supplies the required SIB byte for R12.
 
 `PrsExp.HC::PrsExpression` consumes a prefix update at
 `PE_DEREFERENCE` before applying pending explicit unary dereferences.
