@@ -6575,8 +6575,21 @@ As in `OptPass6.HC::OptPass6Lag`, the mask omits writes hidden in raw
 assembly. An inline `MOV R9` in a known callee can therefore replace a
 live temporary. The indirect call in `StackTempLiveProbe.HC` preserves
 the temporary across the same callee. Unrecognized assembly, variadic
-functions, explicit flag reads and nonlocal control flow still limit
+functions, explicit accumulator access and nonlocal control flow still limit
 where the compiler selects R9.
+
+For two computed arguments to `QueIns`, `QueInsRev`, the four swaps,
+`ModU64` and port output, the last argument is evaluated first. It can
+occupy R9 while the first argument runs. In a nested `ModU64` with R9
+already in use, the divisor stays on the stack. `OperandPairProbe.HC`
+checks both cases and the effect of inline assembly in a direct call.
+
+`PrsExp.HC::PrsFunCall` puts `IC_CALL_START` after the target expression
+of an indirect call. The emitter evaluates that expression, saves any
+live R9 with the register encoding from `BackLib.HC::ICPushRegs`, then
+pushes the target and arguments. After cleanup it uses `ICPopRegs` order
+to restore R9. Resolved JIT function addresses can use an immediate
+store. Externs still read their address slot and modules keep relocations.
 
 `Compiler/OptPass012.HC` forwards adjacent labels and branches to a
 label that immediately jumps elsewhere. `OptLabelLinks` follows the

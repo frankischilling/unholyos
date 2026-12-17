@@ -76,8 +76,8 @@ Bool AddressNativeR9Spill(U8 *name,U8 *entry)
 {
   I64 size=AddressNativeCodeSize(name,entry),i,saves=0,restores=0;
   for (i=0;i+2<=size;i++) {
-    if (entry[i]==0x41 && entry[i+1]==0x51) saves++;
-    if (entry[i]==0x41 && entry[i+1]==0x59) restores++;
+    if (entry[i]==0x49 && entry[i+1]==0x51) saves++;
+    if (entry[i]==0x49 && entry[i+1]==0x59) restores++;
   }
   return saves>0 && saves==restores;
 }
