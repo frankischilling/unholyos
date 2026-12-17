@@ -204,10 +204,13 @@ static void IntDiv(CCodeOut &out,bool uns)
     out.Bytes(0x48,0x99,0x48,0xF7,0xF9); // CQO / IDIV RCX
 }
 
-static void IntShift(CCodeOut &out,CICode op,bool uns,uint8_t reg)
+void ICShift(CCodeOut &out,CICode op,bool uns,uint8_t reg,const uint64_t *count)
 {
   const uint8_t group=op==IC_SHL?0xE0:uns?0xE8:0xF8;
-  out.Bytes(reg>=8?0x49:0x48,0xD3,group+(reg&7)); // SHL/SHR/SAR reg,CL
+  const uint8_t opcode=!count ? 0xD3 : *count==1 ? 0xD1 : 0xC1;
+  out.Bytes(reg>=8?0x49:0x48,opcode,group+(reg&7));
+  if (opcode==0xC1)
+    out.Bytes(uint8_t(*count));
 }
 
 bool ICLoadAsmAddr(CCodeOut &out,const CIntermediateCode &node,uint8_t reg)
@@ -359,6 +362,125 @@ bool ICMulEqu(CCodeOut &out,const CIntermediateCode *code,const CIntermediateCod
   return true;
 }
 
+// ICDivEqu and ICShiftEqu take their second operand in RCX unless the
+// shift count fits in the instruction. Keep their pointer registers distinct.
+static bool ICUpdateOperands(CCodeOut &out,const CIntermediateCode *code,
+                             const CIntermediateCode &node,unsigned depth,
+                             unsigned stack_slots,CICode op,CBranchMemory &mem)
+{
+  const auto &dst=code[node.left],&rhs=code[node.right];
+  const bool shift=op==IC_SHL || op==IC_SHR;
+  const uint8_t pointer=shift ? 2 : 3; // RDX for shifts, RBX across DIV/IDIV.
+  const bool literal=rhs.code==IC_IMM_I64;
+  const auto reg=ICLocalReg(dst),second=ICLocalReg(rhs);
+  CBranchMemory src{};
+  const bool direct=reg || ICBranchMemory(out,code,dst,mem);
+  const bool fixed=reg || mem.symbol || (direct && mem.address.base==5 &&
+                                         mem.address.index==16);
+  const bool folded=literal || second || rhs.code==IC_GET_RAX ||
+                    ICBranchMemory(out,code,rhs,src);
+  // Evaluate an address with side effects once, before the right operand.
+  const bool save=!direct || (!fixed && !folded);
+  if (save) {
+    if (!EmitAddress(out,code,dst,CMemOp::Lea,depth+1,stack_slots))
+      return false;
+    out.Bytes(0x50); // PUSH RAX
+  }
+  if (literal) {
+    if (!shift)
+      out.MoveImmediate(1,rhs.data);
+  } else if (second)
+    out.LocalMove(1,second);
+  else if (rhs.code==IC_GET_RAX)
+    out.LocalMove(1,0);
+  else if (folded)
+    ICBranchMemOp(out,CMemOp::Load,rhs.type,src,1);
+  else {
+    if (!EmitValue(out,code,node.right,depth+1,stack_slots+save,rhs.type))
+      return false;
+    out.LocalMove(1,0);
+  }
+  if (!fixed) {
+    const auto &addr=mem.address;
+    if (save)
+      out.Bytes(0x58+pointer);
+    else if (addr.index==16 && !addr.disp)
+      out.LocalMove(pointer,addr.base);
+    else
+      out.Memory(CMemOp::Lea,RT_I64,addr.base,addr.index,addr.shift,addr.disp,pointer);
+    mem.address={pointer,16,0,0};
+  }
+  return !out.failed;
+}
+
+bool ICDivEqu(CCodeOut &out,const CIntermediateCode *code,const CIntermediateCode &node,
+              bool used,unsigned depth,unsigned stack_slots)
+{
+  if ((node.code!=IC_DIV_EQU && node.code!=IC_MOD_EQU) || node.locked)
+    return false;
+  const auto &dst=code[node.left],&rhs=code[node.right];
+  const auto type=dst.type;
+  if (node.type!=type || !IsInt(type) || !IsInt(rhs.type))
+    return false;
+  if (rhs.code==IC_IMM_I64 && rhs.data && !(rhs.data&(rhs.data-1)))
+    return false; // OptPass012 uses a shift or mask for powers of two.
+  CCodeOut::CSourceLine line(out,node.line_num);
+  const auto reg=ICLocalReg(dst);
+  CBranchMemory mem{};
+  if (!ICUpdateOperands(out,code,node,depth,stack_slots,ICCompoundOp(node.code),mem)) {
+    out.failed=true;
+    return true;
+  }
+  if (reg)
+    out.LocalLoad(reg);
+  else
+    ICBranchMemOp(out,CMemOp::Load,type,mem);
+  IntDiv(out,IsUnsigned(type));
+  const uint8_t result=node.code==IC_MOD_EQU ? 2 : 0;
+  if (reg)
+    out.LocalMove(reg,result);
+  else
+    ICBranchMemOp(out,CMemOp::Store,type,mem,result);
+  if (used && result)
+    out.LocalLoad(result);
+  return true;
+}
+
+bool ICShiftEqu(CCodeOut &out,const CIntermediateCode *code,const CIntermediateCode &node,
+                bool used,unsigned depth,unsigned stack_slots)
+{
+  if (node.locked || (node.code!=IC_SHL_EQU && node.code!=IC_SHR_EQU &&
+                      node.code!=IC_MUL_EQU && node.code!=IC_DIV_EQU))
+    return false;
+  const auto &dst=code[node.left],&rhs=code[node.right];
+  const auto type=dst.type;
+  if (node.type!=type || !IsInt(type) || !IsInt(rhs.type))
+    return false;
+  auto op=ICCompoundOp(node.code);
+  auto count=rhs.data;
+  if (op==IC_MUL || op==IC_DIV) {
+    if (rhs.code!=IC_IMM_I64 || !count || (count&(count-1)))
+      return false;
+    count=__builtin_ctzll(count);
+    op=op==IC_MUL ? IC_SHL : IC_SHR;
+  }
+  CCodeOut::CSourceLine line(out,node.line_num);
+  const auto reg=ICLocalReg(dst);
+  CBranchMemory mem{};
+  if (!ICUpdateOperands(out,code,node,depth,stack_slots,op,mem)) {
+    out.failed=true;
+    return true;
+  }
+  if (!reg)
+    ICBranchMemOp(out,CMemOp::Load,type,mem);
+  ICShift(out,op,IsUnsigned(type),reg,rhs.code==IC_IMM_I64 ? &count : nullptr);
+  if (!reg)
+    ICBranchMemOp(out,CMemOp::Store,type,mem);
+  else if (used)
+    out.LocalLoad(reg);
+  return true;
+}
+
 void IntBinary(CCodeOut &out, CICode op, bool uns)
 {
   switch (op) {
@@ -385,7 +507,7 @@ void IntBinary(CCodeOut &out, CICode op, bool uns)
     break;
   case IC_SHL:
   case IC_SHR:
-    IntShift(out,op,uns,0);
+    ICShift(out,op,uns,0);
     break;
   case IC_DIV:
   case IC_MOD:
@@ -565,7 +687,7 @@ bool ICRaxCompound(CCodeOut &out,CICode code,CRawType type,
       result=local_reg;
       if (!local_reg && !memory(CMemOp::Load))
         return false;
-      IntShift(out,op,IsUnsigned(type),result);
+      ICShift(out,op,IsUnsigned(type),result);
     }
   } else {
     // ICAddSubEctEqu can update an unused qword in place.

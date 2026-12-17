@@ -5861,6 +5861,17 @@ shift separately. For ordinary integer division, remainder, and variable
 right shifts, `Compiler/BackA.HC::ICDiv`, `ICMod`, and `ICShift` use the
 signedness of the wider raw operand class. The constant folder considers
 whether either operand is unsigned.
+
+For integer compound assignments, `Compiler/BackA.HC::ICDivEqu` keeps
+an indirect destination in RBX while the CPU divides. The quotient
+remains in RAX and the remainder in RDX. A discarded `%=` stores RDX
+without copying it to RAX. `ICShiftEqu` uses RDX for a pointer and
+shifts a register local in place. Only a variable count needs RCX.
+The native back end selects the same immediate shifts for multiplication
+and division assignments by powers of two. `DivideStoreProbe.HC` checks
+the registers, stored values and expression results before and after
+loading the compiled module.
+
 Constant branches retain
 evaluation order and comparison-chain links. As in
 `Compiler/OptPass012.HC::IC_MUL`, the compiler evaluates literal binary64

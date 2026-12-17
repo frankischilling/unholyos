@@ -876,6 +876,8 @@ bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
         EmitMemImmediateAssign(out,code,node,true) ||
         EmitRaxAssign(out,code,node,true) ||
         ICMulEqu(out,code,node,true,depth,stack_slots) ||
+        ICDivEqu(out,code,node,true,depth,stack_slots) ||
+        ICShiftEqu(out,code,node,true,depth,stack_slots) ||
         EmitLocalAddSubConst(out,code,node,true,depth,stack_slots))
       return !out.failed;
     const auto &target = code[node.left];
@@ -1198,12 +1200,7 @@ bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     return true;
   }
   if (op == IC_SHL_CONST || op == IC_SHR_CONST) {
-    bool uns=IsUnsigned(node.type);
-    uint8_t modrm=op==IC_SHL_CONST?0xE0:uns?0xE8:0xF8;
-    if (node.data==1)
-      out.Bytes(0x48,0xD1,modrm);
-    else
-      out.Bytes(0x48,0xC1,modrm,node.data);
+    ICShift(out,op==IC_SHL_CONST?IC_SHL:IC_SHR,IsUnsigned(node.type),0,&node.data);
     return true;
   }
   if (!node.rhs.from_left && node.rhs.kind!=COptRhsKind::Stack) {
@@ -1798,6 +1795,8 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
             EmitDirectMemAssign(out,code,expression,stack_slots) ||
             EmitRaxAssign(out,code,expression,false) ||
             ICMulEqu(out,code,expression,false,1,stack_slots) ||
+            ICDivEqu(out,code,expression,false,1,stack_slots) ||
+            ICShiftEqu(out,code,expression,false,1,stack_slots) ||
             EmitLocalAddSubConst(out,code,expression,false,1,stack_slots) ||
             ICAddSubEctEqu(out,code,expression,stack_slots)) {
           if (out.failed)
