@@ -85,13 +85,14 @@ CMP_TEMPLATES:
   FINCSTP
   ADD RSP,16
 .strlen:
-  MOV RDX,RAX
+  ; Keep the register forms emitted by Templates.HC @@45.
+  DB 0x48,0x8B,0xD0 ; MOV RDX,RAX
 .strlen_loop:
-  MOV CL,[RAX]
+  MOV BL,[RAX]
   INC RAX
-  TEST CL,CL
+  TEST BL,BL
   JNZ .strlen_loop
-  SUB RAX,RDX
+  DB 0x48,0x2B,0xC2 ; SUB RAX,RDX
   DEC RAX
 .rdtsc:
   RDTSC

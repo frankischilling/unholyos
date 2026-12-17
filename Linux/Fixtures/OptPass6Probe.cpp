@@ -270,9 +270,20 @@ void BarrierProbe()
     p.Run();
     Check(!p.Selected(node),"opaque function resets selection");
   }
+  for (auto op:{IC_STRLEN,IC_IN_U8,IC_IN_U16,IC_IN_U32}) {
+    CProbe p;
+    auto lhs=p.Frame(-8),arg=p.Frame(-16);
+    auto rhs=p.Add(op,RT_I64,arg);
+    auto outer=p.Add(IC_ADD,RT_I64,lhs,rhs);
+    p.Run();
+    Check(p.Selected(outer) && p.Mask(),"input and length preserve the outer slot");
+    p.code[arg].code=IC_ASSIGN;
+    p.Run();
+    Check(!p.Selected(outer),"check the operand before reserving R9");
+  }
   constexpr CICode rhs_barriers[]{
       IC_CALL,IC_CALL_INDIRECT,IC_ASSIGN,IC_ADD_EQU,IC__PP,IC_PP_,
-      IC_STRLEN,IC_QUE_REM,IC_FS,IC_GS,IC_ADDR,IC_POWER,IC_DIV,IC_MOD};
+      IC_QUE_REM,IC_FS,IC_GS,IC_ADDR,IC_POWER,IC_DIV,IC_MOD};
   for (auto op:rhs_barriers) {
     CProbe p;
     auto lhs=p.Frame(-8),a=p.Frame(-16),b=p.Frame(-24);
