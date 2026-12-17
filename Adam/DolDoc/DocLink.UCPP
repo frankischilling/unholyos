@@ -155,22 +155,20 @@ extern "C" int64_t EdLinkCvtCpp(const char *link_st, char **_filename,
   auto *task = CurrentTask();
   char *filename = nullptr, *needle_str = nullptr;
   int64_t num = 1, res = -1;
-  if (!link_st || !*link_st)
-    link_st = edf_dof_flags & EDF_BAIL ? nullptr : blkdev.tmp_filename;
+  if (!link_st || !*link_st) {
+    if (edf_dof_flags&EDF_BAIL)
+      return -1;
+    link_st=blkdev.tmp_filename;
+  }
   auto *st = link_st ? StrNew(link_st, task->data_heap) : nullptr;
   if (st) {
     char *filename2 = st;
     res = LK_FILE;
     if (StrLen(st) > 3 && st[2] == ':') {
-      constexpr const char *types[]{
-          "FI", "FA", "FF", "FL", "MN", "PI", "PF", "PL", "BF", "DN",
-          "HI", "AD", "AI", "AA", "AF", "AL"};
-      res = -1;
-      for (size_t i = 0; i < sizeof(types) / sizeof(*types); i++)
-        if (!StrNICmpCpp(types[i], st, 2)) {
-          res = i;
-          break;
-        }
+      constexpr uint64_t LMF_IGNORE_CASE=1;
+      st[2]=0;
+      res=DefineMatchCpp(reinterpret_cast<const uint8_t *>(st),"ST_LINK_TYPES",
+                         LMF_IGNORE_CASE);
       filename2 = st + 3;
       if (res == LK_MAN_PAGE) {
         auto *sym = HashSourceSymbol(
@@ -229,7 +227,7 @@ extern "C" int64_t EdLinkCvtCpp(const char *link_st, char **_filename,
           needle_str = StrNew(ptr, task->data_heap);
         }
         const auto book = DefineMatchCpp(reinterpret_cast<const uint8_t *>(filename2),
-                                         "ST_BIBLE_BOOKS", 1); // LMF_IGNORE_CASE
+                                         "ST_BIBLE_BOOKS", LMF_IGNORE_CASE);
         if (book < 0)
           res = -1;
         else {
