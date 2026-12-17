@@ -56,6 +56,10 @@ bool EmitFloat(CCodeOut &out,const CIntermediateCode *code,uint32_t index,
   const auto op=node.code;
   if (IC_SQR<=op && op<=IC_ATAN)
     return ICFTemplateFun(out,code,node,depth,slots,true);
+  if (node.stack_reg)
+    return ICFOp(out,code,node,depth,slots,CFloatResult::Linked);
+  if (ICFForward(out,code,node,depth,slots,CFloatResult::Linked))
+    return !out.failed;
   if (op==IC_ADD_CONST || op==IC_SUB_CONST ||
       op==IC_F64_SUBR_CONST || op==IC_F64_MUL_CONST) {
     const auto arithmetic=op==IC_ADD_CONST?IC_ADD:op==IC_F64_MUL_CONST?IC_MUL:IC_SUB;
@@ -148,6 +152,147 @@ bool EmitFloat(CCodeOut &out,const CIntermediateCode *code,uint32_t index,
     out.Bytes(0x58); // POP RAX
   }
   return true;
+}
+
+static void ICFResult(CCodeOut &out,CFloatResult result,unsigned words,uint8_t dest)
+{
+  if (result==CFloatResult::Linked) {
+    if (words)
+      out.Bytes(0x48,0x83,0xC4,8*words);
+  } else {
+    out.FloatMem(0xDD,3,words-1);
+    if (words==2)
+      out.Bytes(0x48,0x83,0xC4,8);
+    out.PopReg(dest);
+  }
+}
+
+// OptPass6 forwards the adjacent producer in R8 for arg1 and RAX for
+// arg2. ICFOp can then consume the other operand directly.
+bool ICFForward(CCodeOut &out,const CIntermediateCode *code,
+                const CIntermediateCode &node,unsigned depth,unsigned slots,CFloatResult result)
+{
+  const auto op=node.code;
+  if (depth>=512 || (op!=IC_ADD && op!=IC_SUB && op!=IC_MUL && op!=IC_DIV))
+    return false;
+  const auto left=ICF64Value(code,node.left),right=ICF64Value(code,node.right);
+  auto computed=[](const CIntermediateCode &arg) {
+    return FloatOp(arg) || (arg.type==RT_F64 &&
+           (arg.code==IC_CALL || arg.code==IC_CALL_INDIRECT));
+  };
+  const bool first=computed(code[left]);
+  if (first==computed(code[right]))
+    return false;
+  CFloatOperand other;
+  if (!ICFStoreOperand(out,code,code[first?right:left],other))
+    return false;
+
+  CCodeOut::CSourceLine line(out,node.line_num);
+  const auto index=first?left:right;
+  const auto &arg=code[index];
+  const bool linked=FloatOp(arg);
+  if (!(linked ? EmitFloat(out,code,index,depth+1,slots) :
+                 Emit(out,code,index,depth+1,slots))) {
+    out.failed=true;
+    return true;
+  }
+  if (first && (!linked || (IC_SQR<=arg.code && arg.code<=IC_ATAN)))
+    out.LocalMove(8,0);
+  const auto builtin=other.imm?ICBuiltInFloatConst(other.bits,GetOptionCpp(OPTf_NO_BUILTIN_CONST)):0;
+  unsigned words=0;
+  if (other.reg && (first || linked)) {
+    out.PushReg(other.reg);
+    words++;
+  }
+  if (!linked) {
+    out.PushReg(first?8:0);
+    words++;
+    if (!first && other.reg) {
+      out.PushReg(other.reg);
+      words++;
+    }
+  }
+  if (!words && result==CFloatResult::Value) {
+    out.Bytes(0x48,0x83,0xEC,8);
+    words++;
+  }
+  if (builtin) {
+    out.Bytes(builtin&255,builtin>>8);
+    if (linked)
+      out.Bytes(0xDE,0xC1+8*FltArithGroup(op,first));
+    else
+      out.FloatMem(0xDC,FltArithGroup(op,first),0);
+  } else if (!linked && !first && !other.reg) {
+    if (other.imm)
+      out.FloatConstant(0xDD,0,other.bits);
+    else
+      ICBranchMemOp(out,CMemOp::FltLoad,RT_F64,other.mem);
+    out.FloatMem(0xDC,FltArithGroup(op,false),0);
+  } else {
+    if (!linked)
+      out.FloatMem(0xDD,0,0);
+    const auto group=FltArithGroup(op,linked && !first);
+    if (other.reg)
+      out.FloatMem(0xDC,group,!linked);
+    else if (other.imm)
+      out.FloatConstant(0xDC,group,other.bits);
+    else
+      ICBranchMemOp(out,CMemOp::FltArith,RT_F64,other.mem,group);
+  }
+  ICFResult(out,result,words,0);
+  return true;
+}
+
+// Compiler/BackFA.HC::ICFOp. The left result crosses a binary64
+// boundary. The right result can still be live in ST0.
+bool ICFOp(CCodeOut &out,const CIntermediateCode *code,
+           const CIntermediateCode &node,unsigned depth,unsigned slots,
+           CFloatResult result,uint8_t dest)
+{
+  if (depth>=512)
+    return false;
+  CCodeOut::CSourceLine line(out,node.line_num);
+  const auto &left=code[node.left],&right=code[node.right];
+  const bool reg=!out.r9_live;
+  if (reg && left.stack_reg) {
+    if (!ICFOp(out,code,left,depth+1,slots,CFloatResult::Value,9))
+      return false;
+  } else if (reg && (left.code==IC_ADD || left.code==IC_SUB ||
+                     left.code==IC_MUL || left.code==IC_DIV) &&
+             FltMemOperand(code,code[left.left]) && FltMemOperand(code,code[left.right])) {
+    out.Bytes(0x48,0x83,0xEC,8);
+    if (!EmitFloat(out,code,node.left,depth+1,slots+1))
+      return false;
+    out.FloatMem(0xDD,3,0);
+    out.PopReg(9);
+  } else {
+    if (!Emit(out,code,node.left,depth+1,slots))
+      return false;
+    if (reg)
+      out.LocalMove(9,0);
+    else {
+      out.PushReg(0);
+      slots++;
+    }
+  }
+  out.r9_live=true;
+  const bool linked=FloatOp(right);
+  bool ok=linked ? EmitFloat(out,code,node.right,depth+1,slots) :
+                   Emit(out,code,node.right,depth+1,slots);
+  out.r9_live=!reg;
+  if (!ok)
+    return false;
+  if (!linked)
+    out.PushReg(0);
+  if (reg)
+    out.PushReg(9);
+  // A call returns in RAX. With both operands on the stack load the
+  // left slot first, including when an outer operation already owns R9.
+  if (!linked)
+    out.FloatMem(0xDD,0,!reg);
+  out.FloatMem(0xDC,FltArithGroup(node.code,linked),!linked && reg);
+  ICFResult(out,result,linked?1:2,dest);
+  return !out.failed;
 }
 
 uint8_t FltArithGroup(CICode op,bool reverse)

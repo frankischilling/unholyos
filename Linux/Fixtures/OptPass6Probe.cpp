@@ -81,6 +81,33 @@ void SelectionProbe()
   Check(p.Selected(node) && !p.Mask(),"standalone narrow integer expression");
 }
 
+void FloatPairProbe()
+{
+  for (auto op:{IC_ADD,IC_SUB,IC_MUL,IC_DIV}) {
+    CProbe p;
+    auto x=p.Frame(16,RT_F64),y=p.Frame(24,RT_F64);
+    auto a=p.Add(IC_SQR,RT_F64,x);
+    auto b=p.Add(IC_ABS,RT_F64,y);
+    auto pair=p.Add(op,RT_F64,a,b);
+    auto nested=p.Add(op,RT_F64,a,pair);
+    p.Run();
+    Check(p.Selected(pair) && p.Selected(nested) && p.Mask(),
+          "computed float pairs need a slot across the right operand");
+    OptPass6(p.code.data(),p.code.size(),&p.fun,true);
+    Check(!p.Selected(pair) && !p.Selected(nested) && !p.Mask(),
+          "disabling register variables clears float slots");
+  }
+  CProbe p;
+  auto x=p.Frame(16,RT_F64);
+  auto y=p.Add(IC_ABS,RT_F64,x);
+  auto mem=p.Add(IC_SUB,RT_F64,x,y);
+  auto literal=p.Add(IC_ADD,RT_F64,y,p.Add(IC_IMM_F64,RT_F64));
+  auto cast=p.Add(IC_MUL,RT_F64,p.Add(IC_TO_F64,RT_F64,p.Int()),y);
+  p.Run();
+  Check(!p.Selected(mem) && !p.Selected(literal) && !p.Selected(cast) && !p.Mask(),
+        "folded and converted float operands stay on their existing paths");
+}
+
 void BitOperandProbe()
 {
   for (auto op:{IC_BT,IC_BTS,IC_BTR,IC_BTC,IC_LBTS,IC_LBTR,IC_LBTC}) {
@@ -480,6 +507,7 @@ int main()
 {
   try {
     SelectionProbe();
+    FloatPairProbe();
     BitOperandProbe();
     LifetimeProbe();
     AddressProbe();

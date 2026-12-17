@@ -1798,12 +1798,12 @@ int main(int argc, char **argv)
         if (address_fold_aot)
           VerifyHostModuleMedia(argv[3],"Linux/Fixtures/AddressFoldProbe.HC",
                                 "AddressFoldProbe.HC");
-        if (backend_aot) {
+        if (backend_aot)
           for (auto *name:{"BackendProbe.HC","IntrinsicProbe.HC","OperandPairProbe.HC",
                            "BitArgumentProbe.HC","UnaryInputProbe.HC","LiteralIntrinsicProbe.HC",
-                           "LogicalValueProbe.HC","CompareValueProbe.HC","DivideValueProbe.HC","PointerStoreProbe.HC"})
+                           "FloatStackProbe.HC","LogicalValueProbe.HC","CompareValueProbe.HC",
+                           "DivideValueProbe.HC","PointerStoreProbe.HC"})
             VerifyHostModuleMedia(argv[3],std::string("Linux/Fixtures/")+name,name);
-        }
         if (backend_aot || divide_fault_aot)
           VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DivFaultProbe.HC",
                                 "DivFaultProbe.HC");
