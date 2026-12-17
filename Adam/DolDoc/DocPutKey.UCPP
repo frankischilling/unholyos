@@ -87,7 +87,7 @@ static bool DocFormatKey(CDoc &doc,int64_t ch,int64_t sc)
   return true;
 }
 
-static void DocKeyDispatch(CDoc *doc, int64_t ch, int64_t sc);
+static void DocKeyDispatch(CDoc *doc,int64_t ch,int64_t sc,uint64_t &error);
 
 extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
 {
@@ -104,18 +104,21 @@ extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
     HostPasteText(*doc);
     return;
   }
+  uint64_t error=0;
   {
     CDocLock lock(*doc);
     if (!DocCleanScanCode(uint8_t(sc)))
       doc->flags |= DOCF_UNDO_DIRTY;
     DocCaptureUndo(*doc);
-    DocKeyDispatch(doc, ch, sc);
+    DocKeyDispatch(doc,ch,sc,error);
   }
+  if (error)
+    RaiseHolyC(error);
   if (!(doc->flags & DOCF_DONT_SWAP_OUT))
     _YIELD();
 }
 
-static void DocKeyDispatch(CDoc *doc, int64_t ch, int64_t sc)
+static void DocKeyDispatch(CDoc *doc,int64_t ch,int64_t sc,uint64_t &error)
 {
   if ((sc & SCF_KEY_DESC) ||
       (ch == CH_CTRLF && (sc & (SCF_ALT | SCF_SHIFT)) == SCF_SHIFT)) {
@@ -191,7 +194,9 @@ static void DocKeyDispatch(CDoc *doc, int64_t ch, int64_t sc)
       name = DocLinkFileCpp(link, nullptr);
       Free(link);
     } else {
-      DocWriteCpp(doc, false);
+      DocWriteChecked(doc,false,error);
+      if (error)
+        return;
       name = StrNew(doc->filename.name, CurrentTask()->data_heap);
     }
     if (auto *run = DirFileCpp(name, "Run", "HC.Z")) {
@@ -289,7 +294,7 @@ static void DocKeyDispatch(CDoc *doc, int64_t ch, int64_t sc)
     return;
   }
   if (!shift && ch == CH_CTRLA) {
-    if (DocWriteCpp(doc, true)) {
+    if (DocWriteChecked(doc,true,error)) {
       if (auto *name = FileNameAbs(doc->filename.name, *CurrentTask())) {
         DirContextDelCpp(doc->filename.dirc, true);
         doc->filename.dirc = DirContextNewCpp(name, false, false, false);
@@ -330,7 +335,7 @@ static void DocKeyDispatch(CDoc *doc, int64_t ch, int64_t sc)
     if (shift)
       __atomic_fetch_xor(&doc->flags, DOCF_AUTO_SAVE, __ATOMIC_SEQ_CST);
     else
-      DocWriteCpp(doc, false);
+      DocWriteChecked(doc,false,error);
     return;
   }
   if (ch == CH_CTRLT) {

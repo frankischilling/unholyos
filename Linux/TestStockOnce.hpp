@@ -18,14 +18,7 @@ static int TestStockOnce(int argc, char **argv)
     for (auto file : {"Tips.DD", "Customize.DD", "HelpIndex.DD", "AboutTempleOS.DD",
                       "Welcome.DD", "DemoIndex.DD", "CmdLineOverview.DD", "Credits.DD"})
       VerifyHostModuleMedia(argv[3], fs::path("Doc") / file, file, "Doc");
-    for (char part : std::string_view("0123456789ABC")) {
-      std::string file = "Tour";
-      if (part != '0')
-        file += part;
-      file += ".IN";
-      VerifyHostModuleMedia(argv[3], fs::path("Misc/Tour") / file,
-                            file.c_str(), "Misc/Tour");
-    }
+    VerifyTourFiles(argv[3]);
     for (const auto &[stock, phase] :
          {std::pair{CStockStartup::Decline, "decline"},
           std::pair{CStockStartup::Tour, "tour"},

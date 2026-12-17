@@ -46,8 +46,8 @@ static int TestATAWrite(char **argv,std::string_view mode)
             "The raw ATA source probe did not verify its transfers and bounds");
       Check(output.find("UnholyOS: ATA partial sectors 0x0000000000000001\r\n")!=std::string::npos,
             "ATA partial sector write or restore failed");
-      CheckProgramOutput(output,"/Fat32RejectProbe.HC",
-                         "Make Directory:C:/NEW\nFAT32 reject probe 1F\n",'1');
+      Check(TextProbeOutput(output,fat_reject_probe,fat_reject_probe.source)==fat_reject_probe.expected,
+            "FAT32 protection or malformed chain handling differed after ATA writes");
       vm.Quit();
       Check(FileRead(disk)==expected,"ATA disk bytes differed from expected image");
     }

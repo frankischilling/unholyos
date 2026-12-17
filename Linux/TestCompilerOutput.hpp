@@ -1044,6 +1044,10 @@ constexpr CTextProbe task_wait_probe{
     "task-wait", "/TaskWaitProbe.HC", "", "Task waits ", "DONE",
     "Task waits FF DONE\n", {}, true};
 
+constexpr std::string_view fat_reject_exceptions[]{"BlkDev"};
+constexpr CTextProbe fat_reject_probe{
+    "fat32-reject","/Fat32RejectProbe.HC","","FAT32 reject probe ","1F",
+    "Make Directory:C:/NEW\nFAT32 reject probe 1F\n",fat_reject_exceptions};
 constexpr std::string_view fat_whole_exceptions[]{"FUF","FUF"};
 constexpr std::string_view fat_walk_exceptions[]{"BlkDev","Drv","Drv"};
 constexpr std::string_view fat_chain_exceptions[]{"BlkDev","BlkDev","BlkDev"};

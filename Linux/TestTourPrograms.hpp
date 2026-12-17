@@ -1,0 +1,118 @@
+#pragma once
+
+static void VerifyTourFiles(const fs::path &media)
+{
+  for (char part : std::string_view("0123456789ABC")) {
+    std::string file = "Tour";
+    if (part != '0')
+      file += part;
+    file += ".IN";
+    VerifyHostModuleMedia(media, fs::path("Misc/Tour") / file,
+                          file.c_str(), "Misc/Tour");
+  }
+}
+
+inline void CCharacterGraphicsTest::RunTourPrograms()
+{
+  vm.ResetDeadline(210s);
+  cmd("WinMax;AutoComplete(0);");
+  upload(fs::absolute("Linux/Fixtures/DocProtectedProbe.HC"),true);
+  wait_text("Protected saves 1F DONE");
+  // F5 calls DocWrite before PopUpFile. Point :: at writable media for
+  // this exercise while running the unmodified tour from the DVD.
+  setup_ram_disk("tp_disk",'A',2047);
+  enter_setup(R"(DirMk("A:/Demo");DirMk("A:/Demo/Games");)");
+  enter_setup(R"(U8 *tp_file="T:/Demo/Games/CastleFrankenstein.HC";)");
+  if (reference)
+    enter_setup(R"(tp_file="T:/Demo/Games/CastleFrankenstein.HC.Z";)");
+  enter_setup(R"(I64 tp_size;U8 *tp_buf=FileRead(tp_file,&tp_size);)");
+  enter_setup(R"(tp_file="A:/Demo/Games/CastleFrankenstein.HC.Z";)");
+  enter_setup(R"("Game copy %d\n",!!FileWrite(tp_file,tp_buf,tp_size);Free(tp_buf);)");
+  wait_text("Game copy 1");
+  enter_setup("blkdev.boot_drv_let='A';");
+  cmd(R"("TPM %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
+  const auto mouse=addresses("TPM ",{16,1,1});
+  cmd(R"("TP %X %X %X\n",Fs,&sys_focus_task,&winmgr.updates;)");
+  const auto [term,focus,updates]=addresses("TP ");
+  const auto read=[&](uint64_t address) {
+    return in_memory(address,8)?ReadPhysical<1>(vm,address)[0]:0;
+  };
+  const auto playing=[&](uint64_t task) {
+    return task && read(task+offsetof(CTask,animate_task)) &&
+           read(task+offsetof(CTask,song_task)) && read(task+offsetof(CTask,draw_it));
+  };
+  auto play=[&](bool popup,const char *label) {
+    uint64_t task=0;
+    wait([&](const Cells &) {
+      task=popup?read(focus):term;
+      return (!popup || task!=term) && playing(task);
+    },"CastleFrankenstein did not start in the expected task",600);
+    const auto start=read(updates);
+    std::cout<<label<<" started\n";
+    key("up");
+    wait([&](const Cells &) {return read(updates)>=start+6 && playing(task);},
+         "CastleFrankenstein did not stay active while moving");
+    snapshot(label);
+    key("shift-esc");
+    wait([&](const Cells &) {
+      return !read(task+offsetof(CTask,animate_task)) &&
+             !read(task+offsetof(CTask,song_task));
+    },"CastleFrankenstein did not release its animation and song tasks");
+    return task;
+  };
+
+  // Follow Terry A. Davis's Misc/Tour/Tour3.IN from the distribution DVD.
+  cmd(R"(Cd("T:/Misc/Tour");InFile("Tour");)");
+  constexpr std::string_view chapter="Part  3: Editing and running programs";
+  wait_text(chapter);
+  key("down");
+  key("down");
+  key("spc");
+  wait_text(R"(Cd("::/Demo/Games");Dir;)");
+  key("ret");
+  wait_text(R"(Ed("CastleFrankenstein.HC.Z");)");
+  key("ret");
+  wait_text("first-person-shooter");
+  wait_text("Okay");
+  snapshot("tour-program-editor");
+  key("spc");
+  wait_text("to abort the editor.");
+  key("shift-esc");
+  wait_text(R"(#include "CastleFrankenstein";)");
+  key("ret");
+  play(false,"tour-include");
+  wait_text("run it again.");
+  wait_text("A:/Demo/Games>CastleFrankenstein;");
+  key("ret");
+  play(false,"tour-repeat");
+  wait_text("Extended ASCII.");
+  wait_text("Okay");
+  key("spc");
+  wait_text("in the editor to run");
+  const auto editor=read(focus);
+  key("f5");
+  wait_text("to kill the task.");
+  const auto popup=play(true,"tour-run-file");
+  Check(editor && editor!=popup && read(focus)==popup,
+        "F5 did not leave a separate task focused for Ctrl-Alt-X");
+  key("ctrl-alt-x");
+  wait_text("to abort the editor.");
+  constexpr std::string_view source="//Uses fixed-point.";
+  click_cell(visible(wait_text(source)).find(source),mouse);
+  wait([&](const Cells &) {return read(focus)==editor;},
+       "The original editor did not regain focus after Ctrl-Alt-X");
+  key("shift-esc");
+  wait_text("DemoIndex");
+  wait_text("Okay");
+  key("spc");
+  wait_text(chapter);
+  snapshot("tour-programs-complete");
+  key("shift-esc");
+  wait([&](const Cells &cells) {
+    return visible(cells).find(chapter)==std::string::npos &&
+           visible(cells).find("T:/Home>")!=std::string::npos;
+  },"The tour did not return to the original terminal");
+  cmd(R"(blkdev.boot_drv_let='T';"Tour home %s\n",Fs->cur_dir;)");
+  wait_text("Tour home /Home");
+  std::cout<<"Edited CastleFrankenstein and ran it by include, function call and F5\n";
+}
