@@ -221,6 +221,11 @@ void DrvFATWriteThrough(CBlkDev *bd,const uint8_t *buf,uint64_t pos,
         !BlkDevSameBacking(*dv.bd,*bd))
       continue;
     bool own=&dv==origin,dirty=dv.fat_blk_dirty&1;
+    // RedSea flushes its bitmap through BlkWrite. A successful sector
+    // write enters the drive's read cache even on a cache miss.
+    if (own && okay && dv.fs_type==FSt_REDSEA && (dv.bd->flags&BDF_READ_CACHE) &&
+        bytes==BLK_SIZE && !(pos%BLK_SIZE))
+      DskCacheAddCpp(&dv,buf,pos/BLK_SIZE,1);
     auto &state=fat_cache[i];
     if (dv.fis && (dv.fs_type&FSG_TYPE_MASK)==FSt_FAT32 &&
         dv.file_system_info_sect>dv.drv_offset && dv.file_system_info_sect<dv.fat1 &&

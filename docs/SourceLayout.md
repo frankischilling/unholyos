@@ -5746,6 +5746,9 @@ scan will switch sectors, the rewrite flushes the edit before linking any
 nodes because a raw bitmap write invalidates the queue. Direct allocation
 and release flush edits under the drive lock and validate the root before
 changing the requested bits.
+These two operations keep unrelated cached blocks. When read caching is
+enabled, a successful bitmap write adds the sector to the drive cache,
+including when the only previous copy was in `CDrv.cur_fat_blk`.
 
 The scan checks 64 bits at a time and stops at the partition end.
 `RedSeaBitmapProbe.HC` checks the selected sector, dirty bit, queue order

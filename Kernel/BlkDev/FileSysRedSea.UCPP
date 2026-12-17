@@ -622,7 +622,6 @@ extern "C" void RedSeaFreeClusCpp(CDrv *dv, int64_t c, int64_t cnt)
     return;
   }
   CDiskLock lock(*dv);
-  DskCacheInvalidateDevice(dv->bd);
   if (!RedSeaClusterRange(*dv,c,cnt) || !RedSeaCleanBitmap(*dv) ||
       !RedSeaNativeWriteReady(*dv))
     return;
@@ -641,7 +640,6 @@ extern "C" int64_t RedSeaAllocClusCpp(CDrv *dv, int64_t cnt)
   uint64_t c = INVALID_CLUS;
   {
     CDiskLock lock(*dv);
-    DskCacheInvalidateDevice(dv->bd);
     CRedSeaDirEntry root;
     if (cnt<=dv->size && RedSeaCleanBitmap(*dv) && RedSeaNativeWriteReady(*dv) &&
         RedSeaAllocatedDir(*dv, {uint64_t(dv->root_clus), 0}, root))

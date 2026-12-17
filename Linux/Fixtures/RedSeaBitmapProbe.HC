@@ -4,6 +4,16 @@ class CBitmapRun {
   I64 start,size;
 };
 
+Bool BitmapCacheHit(CDrv *dv,I64 blk)
+{
+  U8 buf[512],*p=buf;
+  I64 n=1,c=blk;
+  U0 (*fetch)(CDrv *drive,U8 **ptr,I64 *block,I64 *count);
+  fetch=&RCache;
+  (*fetch)(dv,&p,&c,&n);
+  return !n && !MemCmp(buf,dv->bd->RAM_dsk+blk*512,512);
+}
+
 I64 BitmapRunProbe(Bool large)
 {
   CBlkDev *bd=NULL;
@@ -11,11 +21,14 @@ I64 BitmapRunProbe(Bool large)
   CBitmapRun *head,*p;
   U8 letter='B',*saved=DirCur,*base,*disk;
   I64 a,b,c,d,n,res=0;
+  U8 buf[512];
   U0 (*build)(CDrv *drive),(*drop)(CDrv *drive);
+  U0 (*invalidate)(CDrv *drive);
   U0 (*select)(CDrv *drive,I64 cluster,I64 copy);
   U0 (*release)(CDrv *drive,I64 cluster,I64 count);
   build=&RedSeaFreeLstBuild;
   drop=&RedSeaFreeFreeLst;
+  invalidate=&DskCacheInvalidate2;
   select=&DrvFATBlkSet;
   release=&RedSeaFreeClus;
   if (Let2Drv(letter,FALSE)) letter='A';
@@ -97,6 +110,18 @@ I64 BitmapRunProbe(Bool large)
     if (disk[7]==0x40 && disk[8]==2 &&
         (large && disk[511]==0x40 && disk[512]==2 ||
          !large && disk[15]==0x40 && disk[16]==2)) res|=128;
+    // A cluster update must leave an unrelated cached block resident.
+    bd->flags|=BDF_READ_CACHE;
+    (*invalidate)(dv);
+    if (BlkRead(dv,buf,a+91,1) && BitmapCacheHit(dv,a+91)) {
+      c=ClusAlloc(dv,0,2);
+      if (BitmapCacheHit(dv,a+91)) res|=256;
+      if (BitmapCacheHit(dv,dv->fat1)) res|=512;
+      (*invalidate)(dv);
+      BlkRead(dv,buf,a+91,1);
+      (*release)(dv,c,2);
+      if (BitmapCacheHit(dv,a+91) && BitmapCacheHit(dv,dv->fat1)) res|=1024;
+    }
   } catch {
     Fs->catch_except=TRUE;
     dv->fat_blk_dirty=0;
