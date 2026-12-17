@@ -16,6 +16,14 @@ static bool OptStackInt(const CIntermediateCode &node)
   return IsInt(node.type) && !node.chain && !node.cmp_link;
 }
 
+static bool OptIntrinsicPair(CICode op)
+{
+  return ICIsMinMax(op) || op==IC_MOD_U64 ||
+         op==IC_QUE_INS || op==IC_QUE_INS_REV ||
+         (IC_SWAP_U8<=op && op<=IC_SWAP_I64) ||
+         (IC_OUT_U8<=op && op<=IC_OUT_U32);
+}
+
 // Only inspect operands the emitter can actually evaluate. In particular,
 // the right field of a constant operation is not a second expression.
 // Bound work even for an unusually deep or heavily shared operand DAG.
@@ -62,6 +70,7 @@ static bool OptR9Safe(const CIntermediateCode *code,uint32_t i,
     case IC_TO_BOOL: case IC_TOUPPER: case IC_BSF: case IC_BSR:
       return child(node.left);
     case IC_MIN_I64: case IC_MIN_U64: case IC_MAX_I64: case IC_MAX_U64:
+    case IC_MOD_U64:
       return child(node.right) && child(node.left);
     // Do not keep R9 live through a potentially trapping divide.
     case IC_DIV: case IC_MOD:
@@ -138,18 +147,18 @@ void OptPass6(CIntermediateCode *code,uint32_t count,CHashFun *fun,
   bool used=false;
   for (uint32_t i=0;i<count;i++) {
     auto &node=code[i];
-    const bool limit=ICIsMinMax(node.code);
-    if ((!limit && !OptStackBinary(node.code)) || !OptStackInt(node) ||
+    const bool pair=OptIntrinsicPair(node.code);
+    if ((!pair && (!OptStackBinary(node.code) || !OptStackInt(node))) ||
         node.rhs.kind!=COptRhsKind::Stack || node.left>=i || node.right>=i ||
         !OptStackInt(code[node.left]) || !OptStackInt(code[node.right]))
       continue;
     // PrsFunCall evaluates the last argument first. Only computed pairs
     // need a temporary here. Leave direct operands to ICIntrinsic.
-    if (limit && (code[node.left].code==IC_DEREF || code[node.right].code==IC_DEREF ||
-                  code[node.left].code==IC_IMM_I64 || code[node.right].code==IC_IMM_I64))
+    if (pair && (code[node.left].code==IC_DEREF || code[node.right].code==IC_DEREF ||
+                 code[node.left].code==IC_IMM_I64 || code[node.right].code==IC_IMM_I64))
       continue;
     unsigned budget=512;
-    if (OptR9Safe(code,limit?node.left:node.right,0,budget)) {
+    if (OptR9Safe(code,pair?node.left:node.right,0,budget)) {
       node.stack_reg=true;
       used=true;
     }

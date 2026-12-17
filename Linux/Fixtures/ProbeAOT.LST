@@ -21,6 +21,7 @@ FloatPoolAOTProbe
 FloatFoldAOTProbe
 FloatPromoteAOTProbe
 IntrinsicAOTProbe
+OperandPairAOTProbe
 DivFaultAOTProbe
 
 BackendProbe
@@ -29,6 +30,7 @@ FloatPoolProbe
 FloatFoldProbe
 FloatPromoteProbe
 IntrinsicProbe
+OperandPairProbe
 BackendNativeProbe
 DivFaultProbe
 

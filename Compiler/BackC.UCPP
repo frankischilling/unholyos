@@ -138,6 +138,34 @@ static void ICSwap(CCodeOut &out,CICode op,uint8_t first,uint8_t second)
   out.Memory(CMemOp::Store,type,second,16,0,0,2);
 }
 
+// The last argument is already in RAX. Keep it in the first virtual
+// stack slot while evaluating the other argument. OUT needs it back
+// in RAX after moving the port to RDX.
+static bool ICIntrinsicPair(CCodeOut &out,const CIntermediateCode *code,
+                            const CIntermediateCode &node,unsigned depth,
+                            unsigned slots,uint8_t first,uint8_t &second)
+{
+  const bool use_r9=node.stack_reg && !out.r9_live;
+  if (use_r9) {
+    out.LocalMove(9,0);
+    out.r9_live=true;
+  } else
+    out.PushReg(0);
+  if (!EmitValue(out,code,node.left,depth+1,slots+!use_r9,RT_I64))
+    return false;
+  if (first)
+    out.LocalMove(first,0);
+  if (use_r9) {
+    out.r9_live=false;
+    if (second)
+      second=9;
+    else
+      out.LocalMove(0,9);
+  } else
+    out.Bytes(0x58+second);
+  return !out.failed;
+}
+
 static bool ICPort(CCodeOut &out,const CIntermediateCode *code,
                    const CIntermediateCode &node,unsigned depth,unsigned slots)
 {
@@ -157,12 +185,14 @@ static bool ICPort(CCodeOut &out,const CIntermediateCode *code,
     if (!immediate) {
       if (port.ready)
         port.Load(out,2);
-      else {
-        if (!input) out.PushReg(0);
-        if (!EmitValue(out,code,node.left,depth+1,slots+!input,RT_I64))
+      else if (input) {
+        if (!EmitValue(out,code,node.left,depth+1,slots,RT_I64))
           return false;
         out.LocalMove(2,0);
-        if (!input) out.Bytes(0x58);
+      } else {
+        uint8_t value=0;
+        if (!ICIntrinsicPair(out,code,node,depth,slots,2,value))
+          return false;
       }
     }
     if (input)
@@ -208,23 +238,9 @@ static bool ICIntrinsic(CCodeOut &out,const CIntermediateCode *code,
   if (!left.ready) {
     if (!EmitValue(out,code,node.right,depth+1,slots,RT_I64))
       return false;
-    const bool use_r9=limit && node.stack_reg && !out.r9_live;
-    if (use_r9) {
-      out.LocalMove(9,0);
-      out.r9_live=true;
-    } else
-      out.PushReg(0);
-    if (!EmitValue(out,code,node.left,depth+1,slots+!use_r9,RT_I64))
+    second=mod || swap?3:2;
+    if (!ICIntrinsicPair(out,code,node,depth,slots,first,second))
       return false;
-    if (mod)
-      out.LocalMove(1,0);
-    if (use_r9) {
-      second=9;
-      out.r9_live=false;
-    } else {
-      second=mod || swap?3:2;
-      out.Bytes(0x58+second);
-    }
   } else {
     if (!divide_mem) {
       if (right.ready)
@@ -529,12 +545,17 @@ static bool EmitMemImmediateAssign(CCodeOut &out,const CIntermediateCode *code,
     return false;
   const auto &target=code[node.left],&source=code[node.right];
   const bool fp = target.type == RT_F64 && source.code == IC_IMM_F64;
+  // PrsExp.HC makes a resolved JIT function address an immediate.
+  // Externs still read the entry slot and AOT addresses need a fixup.
+  const bool address=source.code==IC_ADDR && !out.AOT() && source.fun_ptr &&
+                     source.fun_ptr->exe_addr && !(source.fun_ptr->cls.flags&CF_EXTERN);
   if (target.local_reg || node.type != target.type ||
-      (!fp && (!IsInt(target.type) || source.code != IC_IMM_I64 ||
+      (!fp && (!IsInt(target.type) || (!address && source.code != IC_IMM_I64) ||
                !IsInt(source.type))))
     return false;
   const auto width=TypeSize(target.type);
-  const auto value=int64_t(source.data);
+  const auto value=address?reinterpret_cast<int64_t>(source.fun_ptr->exe_addr):
+                           int64_t(source.data);
   // ICMov uses a sign-extended imm32 for qwords or stages the literal in RBX.
   const unsigned suffix=width<8?width:(INT32_MIN<=value && value<=INT32_MAX?4:0);
   CBranchMemory mem{};
@@ -544,9 +565,9 @@ static bool EmitMemImmediateAssign(CCodeOut &out,const CIntermediateCode *code,
   CCodeOut::CSourceLine line(out,node.line_num);
   if (suffix) {
     ICBranchMemOp(out,CMemOp::StoreImm,fp?RT_I64:target.type,mem,0,suffix);
-    out.Immediate(source.data,suffix);
+    out.Immediate(value,suffix);
   } else {
-    out.MoveImmediate(3,source.data);
+    out.MoveImmediate(3,value);
     ICBranchMemOp(out,CMemOp::Store,target.type,mem,3);
   }
   if (used)
@@ -843,18 +864,18 @@ bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     return true;
   }
   if (op == IC_CALL || op == IC_CALL_INDIRECT || op == IC_CALL_TRY) {
+    const bool indirect_call = op == IC_CALL_INDIRECT;
+    // PrsFunCall emits IC_CALL_START after the target expression.
+    if (indirect_call && !Emit(out,code,node.call_target,depth+1,stack_slots))
+      return false;
     const bool spilled=(OptCallClobbers(node)&REGG_STK_TMP) && out.SpillR9();
     stack_slots+=spilled;
     auto *fun = reinterpret_cast<CHashFun *>(node.data);
     uint32_t slots = node.right, arg = node.left;
-    const bool indirect_call = op == IC_CALL_INDIRECT;
     // PrsFunCall puts the first argument next to the return address.
     // HC_FRAME_INVOKE handles alignment inside the native adapter.
-    if (indirect_call) {
-      if (!Emit(out, code, node.call_target, depth + 1, stack_slots))
-        return false;
+    if (indirect_call)
       out.Bytes(0x50); // Keep the target below the arguments.
-    }
     // Arguments are evaluated and pushed from right to left.
     for (uint32_t pushed = 0; pushed < slots; ++pushed) {
       const auto &push = code[arg];

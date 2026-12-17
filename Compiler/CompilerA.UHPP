@@ -753,7 +753,7 @@ struct CIntermediateCode
   uint8_t local_reg = 0; // Promoted IC_DEREF operand; zero uses memory.
   COptAddress address{};
   COptRhs rhs{};
-  bool stack_reg=false; // The left result can remain in R9 during RHS evaluation.
+  bool stack_reg=false; // The first computed operand can remain in R9.
   bool short_branch=false;
   bool elide_branch=false;
   bool trace=false;

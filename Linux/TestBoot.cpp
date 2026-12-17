@@ -1721,7 +1721,7 @@ int main(int argc, char **argv)
     if (address_fold_probe && reference)
       text_probes=text_probes.first(1);
     if (backend_probe && reference)
-      text_probes=text_probes.first(6);
+      text_probes=text_probes.first(7);
     if (uasm_probe && reference)
       text_probes=text_probes.first(mode=="--uasm-reference"?3:1);
     char path[] = "/tmp/unholyos-interactive-XXXXXX";
@@ -1799,10 +1799,8 @@ int main(int argc, char **argv)
           VerifyHostModuleMedia(argv[3],"Linux/Fixtures/AddressFoldProbe.HC",
                                 "AddressFoldProbe.HC");
         if (backend_aot) {
-          VerifyHostModuleMedia(argv[3],"Linux/Fixtures/BackendProbe.HC",
-                                "BackendProbe.HC");
-          VerifyHostModuleMedia(argv[3],"Linux/Fixtures/IntrinsicProbe.HC",
-                                "IntrinsicProbe.HC");
+          for (auto *name:{"BackendProbe.HC","IntrinsicProbe.HC","OperandPairProbe.HC"})
+            VerifyHostModuleMedia(argv[3],std::string("Linux/Fixtures/")+name,name);
         }
         if (backend_aot || divide_fault_aot)
           VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DivFaultProbe.HC",

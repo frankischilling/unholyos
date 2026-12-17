@@ -481,13 +481,13 @@ public:
   bool failed = false;
   bool r9_live=false;
 
-  // Spill before evaluating the target or arguments. Nested calls with a
+  // Spill after computing the target and before arguments. Nested calls with a
   // live slot make their own decision when the outer callee preserves R9.
   bool SpillR9()
   {
     bool saved=r9_live;
     if (saved) {
-      Bytes(0x41,0x51); // PUSH R9
+      PushReg(9);
       r9_live=false;
     }
     return saved;
@@ -496,7 +496,7 @@ public:
   void RestoreR9(bool saved)
   {
     if (saved) {
-      Bytes(0x41,0x59); // POP R9
+      PopReg(9);
       r9_live=true;
     }
   }
