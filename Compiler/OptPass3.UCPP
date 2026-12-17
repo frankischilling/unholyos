@@ -462,21 +462,66 @@ void OptLabelUses(CIntermediateCode *code,uint32_t count)
 
 bool OptAsmRegSafe(const uint8_t *bytes,size_t size)
 {
-  // The flag saves and spin waits in Kernel/Job.HC neither read frame
-  // members nor touch the registers used for locals and temporaries.
-  for (size_t i=0;i<size;i++)
-    switch (bytes[i]) {
+  // Recognize complete instructions using only the four low scratch
+  // registers. Reject frame references and anything that can alias R9
+  // or a local. Pending fixups are excluded by CAsm::RegSafe.
+  static_assert((REGG_CLOBBERED&15)==15 && !((OPT_LOCAL_REGS|REGG_STK_TMP)&15));
+  for (size_t i=0;i<size;) {
+    auto op=bytes[i++];
+    switch (op) {
       case 0x90:                       // NOP
       case 0x9C: case 0x9D:           // PUSHFD, POPFD
       case 0xFA: case 0xFB:           // CLI, STI
-        break;
+        continue;
       case 0xF3:
-        if (++i==size || bytes[i]!=0x90) // PAUSE
+        if (i==size || bytes[i++]!=0x90) // PAUSE
+          return false;
+        continue;
+    }
+    // Only REX.W without register extensions. A MOV immediate may
+    // contain arbitrary bytes, including what looks like a prefix.
+    const bool wide=op==0x48;
+    if (wide) {
+      if (i==size)
+        return false;
+      op=bytes[i++];
+    }
+    size_t imm=0;
+    switch (op) {
+      case 0x0F:
+        // OpCodes.DD requests REX.W for CPUID in 64-bit mode.
+        if (i==size || (bytes[i]!=0x31 && bytes[i]!=0xA2))
+          return false;
+        ++i;
+        break;
+      case 0xB8: case 0xB9: case 0xBA: case 0xBB:
+        imm=wide?8:4;
+        break;
+      case 0xC7: // MOV r/m,imm32
+        if (i==size || (bytes[i++]&0xFC)!=0xC0)
+          return false;
+        imm=4;
+        break;
+      case 0xC1: // Shift or rotate r/m by imm8.
+        if (i==size || (bytes[i++]&0xC4)!=0xC0)
+          return false;
+        imm=1;
+        break;
+      case 0x01: case 0x03: case 0x09: case 0x0B: // ADD, OR
+      case 0x21: case 0x23: case 0x29: case 0x2B: // AND, SUB
+      case 0x31: case 0x33: case 0x39: case 0x3B: // XOR, CMP
+      case 0x85: case 0x89: case 0x8B: // TEST, MOV
+        // Mod=11 and neither three-bit register field exceeds RBX.
+        if (i==size || (bytes[i++]&0xE4)!=0xC0)
           return false;
         break;
       default:
         return false;
     }
+    if (imm>size-i)
+      return false;
+    i+=imm;
+  }
   return true;
 }
 

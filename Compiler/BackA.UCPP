@@ -121,8 +121,24 @@ bool ICRegArithmetic(CCodeOut &out, const CIntermediateCode *code,
                      const CIntermediateCode &rhs, uint8_t reg)
 {
   const auto op = rhs.code;
-  if (TypeSize(rhs.type) != 8 || rhs.locked || rhs.left == NO_IC ||
-      (!ICIsAddEct(op) && op != IC_SHL_CONST && op != IC_SHR_CONST))
+  if (TypeSize(rhs.type)!=8 || rhs.locked || rhs.left==NO_IC)
+    return false;
+  // OptPass6 gives an unused assignment's destination to its producer.
+  // ICAddSubEctImm loads a memory operand into that register before ADD.
+  if (reg && (op==IC_ADD_CONST || op==IC_SUB_CONST ||
+      ((op==IC_ADD || op==IC_SUB) && rhs.right!=NO_IC &&
+       code[rhs.right].code==IC_IMM_I64))) {
+    const auto &src=code[rhs.left];
+    const auto imm=op==IC_ADD_CONST || op==IC_SUB_CONST ? rhs.data : code[rhs.right].data;
+    const auto delta=op==IC_SUB_CONST || op==IC_SUB ? 0-imm : imm;
+    CDirectAddress addr;
+    if (delta==uint64_t(int64_t(int32_t(delta))) && IsInt(src.type) &&
+        TypeSize(src.type)==8 && DirectAddress(code,src,addr)) {
+      out.Memory(CMemOp::Load,src.type,addr.base,addr.index,addr.shift,addr.disp,reg);
+      return ICAddSubEctImm(out,IC_ADD,reg,delta);
+    }
+  }
+  if (!ICIsAddEct(op) && op!=IC_SHL_CONST && op!=IC_SHR_CONST)
     return false;
   const auto left = ICLocalReg(code[rhs.left]);
   if (!left || TypeSize(code[rhs.left].type) != 8)
