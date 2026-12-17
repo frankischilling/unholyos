@@ -81,6 +81,35 @@ void SelectionProbe()
   Check(p.Selected(node) && !p.Mask(),"standalone narrow integer expression");
 }
 
+void BitOperandProbe()
+{
+  for (auto op:{IC_BT,IC_BTS,IC_BTR,IC_BTC,IC_LBTS,IC_LBTR,IC_LBTC}) {
+    CProbe p;
+    CHashFun leaf{};
+    leaf.clobbered_reg_mask=REGG_CLOBBERED;
+    const auto fn=reinterpret_cast<uintptr_t>(&leaf);
+    auto bit=p.Add(IC_CALL,RT_I64,NO_IC,0,fn);
+    auto ptr=p.Add(IC_CALL,RT_I64,NO_IC,0,fn);
+    auto pair=p.Add(op,RT_U8,ptr,bit);
+    auto outer=p.Add(IC_ADD,RT_I64,p.Frame(-8),pair);
+    p.Run();
+    Check(p.Selected(pair) && p.Selected(outer) && p.Mask(),
+          "computed bit index and enclosing expression compete for R9");
+    p.Run(false);
+    Check(p.Selected(pair),"standalone computed bit index");
+  }
+  CProbe p;
+  auto ptr=p.Add(IC_ADD_CONST,RT_I64,p.Frame(-8),NO_IC,16);
+  auto bit=p.Add(IC_COM,RT_I64,p.Frame(-16));
+  auto folded=p.Add(IC_BTS,RT_U8,ptr,bit);
+  p.code[folded].address.valid=true;
+  auto literal=p.Add(IC_LBTR,RT_U8,ptr,p.Int(31));
+  auto direct=p.Add(IC_BT,RT_U8,p.Frame(-8),bit);
+  p.Run();
+  Check(!p.Selected(folded) && !p.Selected(literal) && !p.Selected(direct) && !p.Mask(),
+        "folded bit addresses and direct operands need no temporary");
+}
+
 void LifetimeProbe()
 {
   {
@@ -418,6 +447,7 @@ int main()
 {
   try {
     SelectionProbe();
+    BitOperandProbe();
     LifetimeProbe();
     AddressProbe();
     SubSwitchProbe();
