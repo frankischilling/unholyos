@@ -244,7 +244,7 @@ static int64_t ACDDefBlocks()
 
 extern "C" void ACInitCpp(const char *mask)
 {
-  SYS_RUN_LEVEL &= ~RLF_AUTO_COMPLETE;
+  __atomic_fetch_and(&SYS_RUN_LEVEL,~RLF_AUTO_COMPLETE,__ATOMIC_RELEASE);
   AutoCompleteCpp(false);
   while (__atomic_fetch_or(&ac.flags, ACF_INIT_IN_PROGRESS, __ATOMIC_ACQUIRE) &
          ACF_INIT_IN_PROGRESS)
@@ -296,9 +296,11 @@ extern "C" void ACInitCpp(const char *mask)
     if (mask)
       ACMainFileLstTraverseCpp(mask);
     ACDWordsLoadCpp();
-    SYS_RUN_LEVEL |= RLF_AUTO_COMPLETE;
   }
+  const bool ready=ac.hash_table!=nullptr;
   __atomic_fetch_and(&ac.flags, ~ACF_INIT_IN_PROGRESS, __ATOMIC_RELEASE);
+  if (ready)
+    __atomic_fetch_or(&SYS_RUN_LEVEL,RLF_AUTO_COMPLETE,__ATOMIC_RELEASE);
   AutoCompleteCpp(true);
 }
 

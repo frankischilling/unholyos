@@ -63,7 +63,7 @@ static uint64_t VerifyHandoff(CMonitor &vm, const std::string &output,
   auto [lba, source, shift, entries, physical, mapped, pml4, heap, level] =
       fields;
   Check(lba == media.lba && shift == media.shift && source == 4 &&
-            entries > 0 && entries < 48 && level == 0xAFF,
+            entries > 0 && entries < 48 && level == 0xFFF,
         "Incorrect BIOS DVD handoff");
   Check(mapped == physical + (1ULL << 32) && physical >= (1ULL << 29),
         "Incorrect identity mapped address space");
@@ -345,9 +345,15 @@ static CCompilerState VerifyCompiler(CMonitor &vm, const fs::path &dir,
   if (phase == CBootPhase::Desktop)
     run_level &= ~(RLF_ONCE_ADAM | RLF_ONCE_USER); // The first terminal runs Once asynchronously.
   Check(run_level ==
-            (phase == CBootPhase::Desktop ? 0x5FAFFu
-             : CompilerInitialized(phase) ? 0x1AFFu : 0xAFFu),
+            (phase == CBootPhase::Desktop ? 0x5FFFFu
+             : CompilerInitialized(phase) ? 0x1FFFu : 0xFFFu),
         "Unexpected run level for the boot phase");
+  const auto debug=ReadPhysical<1>(vm,semas+SEMA_DBG_MODE*sizeof(CSema))[0]&1;
+  Check(bool(debug)==!CompilerInitialized(phase),
+        "Debug mode must end when compiler initialization succeeds");
+  const auto capture=symbols.exports.at("scrncast");
+  Check(ReadPhysical<1>(vm,capture+offsetof(CScrnCastGlbls,t0_now))[0]!=0,
+        "Missing initial screen capture date");
   std::smatch match;
   Check(std::regex_search(output, match,
                          std::regex(R"(compiler imports (0x[0-9a-f]+))")),

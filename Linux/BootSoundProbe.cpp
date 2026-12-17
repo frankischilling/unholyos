@@ -41,9 +41,7 @@ void BootSoundReport(const CDrv &dvd, CTask &task)
   auto *mod = Load(*ram, "/SoundRecord.BIN.Z", task, LDF_JUST_LOAD);
   if (!mod)
     return;
-  auto old_debug = DbgModeCpp(false);
   bool okay = LoadPass2(*mod);
-  DbgModeCpp(old_debug);
   auto &head = scrncast.snd_head;
   constexpr int8_t notes[]{0, 60, 60, 0};
   unsigned count = 0;
@@ -67,10 +65,8 @@ void BootSoundReport(const CDrv &dvd, CTask &task)
   }
   Free(fmt);
   scrncast.print_fmt = nullptr;
-  old_debug = DbgModeCpp(false);
   if (BootFileProgramReport(dvd, "/AUProbe.HC").okay)
     BootGuestFileReport(*ram, "/AUProbe.AU");
   if (BootFileProgramReport(dvd, "/MusicProbe.HC").okay)
     BootGuestFileReport(*ram, "/MusicProbe.AU");
-  DbgModeCpp(old_debug);
 }
