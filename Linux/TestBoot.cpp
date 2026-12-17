@@ -1764,8 +1764,9 @@ int main(int argc, char **argv)
                               "VarInitRuntimeProbe.HC");
       }
       if (sound_effects && !reference)
-        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/SoundEffectsProbe.HC",
-                              "SoundEffectsProbe.HC");
+        for (const auto &probe:sound_effects_probes)
+          VerifyHostModuleMedia(argv[3],std::string("Linux/Fixtures")+probe.source,
+                                probe.source+1);
       if (waveform && !reference)
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/WaveformProbe.HC",
                               "WaveformProbe.HC");

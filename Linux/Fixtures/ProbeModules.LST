@@ -4,6 +4,7 @@ MusicPrecision
 WaveformProbe
 SndWaveProbe
 SndFileProbe
+ScrnCastProbe
 SoundEffectsProbe
 HashLookupProbe
 FramePtrProbe

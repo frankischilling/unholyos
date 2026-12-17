@@ -151,7 +151,7 @@ extern "C" void WallPaper(CTask *_task)
                  sizeof(args) / sizeof(*args), args);
   }
   TextPrint(fs, 0, 0, white, "%s", wall->top_line);
-  if (scrncast.record)
+  if (__atomic_load_n(&scrncast.record,__ATOMIC_ACQUIRE))
     TextPrint(fs, 44 - 4, 0, red, "*");
   for (int64_t i = 0; i < count; i++)
     TextPrint(fs, 44 + i * 2, 0, i & 1 ? white : yellow, "%2tf",

@@ -580,7 +580,7 @@ static void WinScrnCast()
   auto *alias = scrncast.dc2_alias;
   auto *dc = scrncast.dc;
   if (!__atomic_load_n(&scrncast.record, __ATOMIC_ACQUIRE) ||
-      scrncast.just_audio) {
+      __atomic_load_n(&scrncast.just_audio,__ATOMIC_RELAXED)) {
     if (dc) {
       DCDelCpp(dc);
       scrncast.dc = nullptr;

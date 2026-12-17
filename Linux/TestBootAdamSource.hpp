@@ -283,6 +283,9 @@ public:
           "Missing native screen update declarations");
     Check(movie_limit && recording_functions==std::set<std::string>{"GR2MV","SndShift","AUWrite"},
           "Missing native recording declarations");
+    Check(speaker_functions==std::set<std::string>{"Snd","SndRst","Ona2Freq","Freq2Ona",
+              "ScrnCast","Beep","Mute","IsMute"} && capture_data,
+          "Missing kernel speaker or capture bindings");
     Check(draw_std_ms &&
               ReadPhysical<1>(vm, graphics + offsetof(CGrGlbls, fp_draw_ms))[0] ==
                   draw_std_ms,
@@ -425,7 +428,8 @@ private:
   using CSourceLines=std::vector<std::pair<std::string,std::string>>;
   CSourceLines sound_source,shortcut_source,screen_source,recording_source;
   std::set<std::string> sound_functions,sound_defines,shortcut_functions,screen_functions;
-  std::set<std::string> recording_functions;
+  std::set<std::string> recording_functions,speaker_functions;
+  bool capture_data=false;
   bool movie_limit=false;
   static constexpr std::string_view sound_link="FL:::/Adam/ASnd.HC,",
                                     shortcut_link="FL:::/Adam/Gr/GrEnd.HC,",
@@ -1320,7 +1324,16 @@ private:
               const bool shortcut=link.starts_with(shortcut_link);
               const bool screen=link.starts_with(screen_link);
               const bool recording=link.starts_with(recording_link);
-              if (recording || screen || shortcut || link.starts_with(sound_link)) {
+              if (link.starts_with("FL:::/Doc/Source/Kernel/KMisc.HC.Z,")) {
+                Check((uint16_t(fun[10]>>48)&(FF__EXTERN|FF_RET1))==(FF__EXTERN|FF_RET1) &&
+                          (fun[2]&(HTF_PUBLIC|HTF_UNRESOLVED))==HTF_PUBLIC && !fun[5] &&
+                          fun[19]==boot_symbols->exports.at(name) &&
+                          ReadGuestName(vm,fun[4])==(name=="ScrnCast" ?
+                              "ScrnCast;Cmd Line (Typically)" : "Snd") &&
+                          speaker_functions.insert(name).second,
+                      ("Invalid kernel sound function "+name).c_str());
+                adam_runtime.insert(name);
+              } else if (recording || screen || shortcut || link.starts_with(sound_link)) {
                 const auto line=NativeDeclaration(name,link,fun[4]);
                 auto &functions=recording ? recording_functions : screen ? screen_functions :
                     shortcut ? shortcut_functions : sound_functions;
@@ -1372,8 +1385,8 @@ private:
             Check(!classes, "Typed global in the wrong Adam table");
             const auto var = Read<17>(address);
             const auto name = ReadGuestName(vm, var[1]);
-            // AdamRecords attaches a source link to the native music binding.
-            const bool from_source = var[3] && name != "music";
+            // The two native sound aliases carry source links too.
+            const bool from_source = var[3] && name!="music" && name!="scrncast";
             Allocation(address, from_source ? 0 : 1, sizeof(CHashGlblVar), name);
             String(var[1]);
             String(var[3]);
@@ -1390,6 +1403,13 @@ private:
                     "Invalid graphics storage alias");
               gr_data = data;
               gr_type = var[offsetof(CHashGlblVar, var_class) / 8];
+            } else if (name=="scrncast") {
+              Check(!capture_data && data==boot_symbols->exports.at(name) &&
+                        var[8]==sizeof(CScrnCastGlbls) && var[9]==(GVF_ALIAS|GVF_IMPORT) &&
+                        ReadGuestName(vm,var[3])=="FL:::/Doc/Source/Kernel/KGlbls.HC.Z,29" &&
+                        ReadGuestName(vm,var[4])=="ScrnCast;Cmd Line (Typically)",
+                    "Invalid screen recording storage alias");
+              capture_data=true;
             } else if (name=="music") {
               const auto link=ReadGuestName(vm,var[3]);
               const auto line=NativeDeclaration(name,link,var[4]);

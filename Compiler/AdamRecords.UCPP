@@ -959,11 +959,27 @@ static bool CmpSoundEffectFrameData(CHashTable *table)
 
 bool CmpAdamSourceLinks(CHashTable *table)
 {
-  enum {Screen,Shortcut,Movie,Audio,Sound,Wave,Music,Clock};
-  const char *index[]{"Graphics/Scrn","Graphics/Scrn",
-      "ScrnCast;Graphics/Device Contexts;Graphics/GR Files","ScrnCast;Snd/AU Files",
-      "Snd","Snd/Math;Math","Snd/Music","Snd/Music;Time/Seconds"};
-  const char *gr_files[]{"Gr/GrScrn.HC","Gr/GrEnd.HC","Gr/ScrnCast.HC","Gr/ScrnCast.HC"};
+  enum {Screen,Shortcut,Movie,Audio,Sound,Wave,Music,Clock,
+        CaptureData,Speaker,Capture,CaptureGlobal};
+  const struct {
+    const char *file,*index;
+  } sections[]{
+    {"Adam/Gr/GrScrn.HC","Graphics/Scrn"},
+    {"Adam/Gr/GrEnd.HC","Graphics/Scrn"},
+    {"Adam/Gr/ScrnCast.HC","ScrnCast;Graphics/Device Contexts;Graphics/GR Files"},
+    {"Adam/Gr/ScrnCast.HC","ScrnCast;Snd/AU Files"},
+    {"Adam/ASnd.HC","Snd"},
+    {"Adam/ASnd.HC","Snd/Math;Math"},
+    {"Adam/ASnd.HC","Snd/Music"},
+    {"Adam/ASnd.HC","Snd/Music;Time/Seconds"},
+    {"Kernel/KernelA.HH","ScrnCast;Snd/AU Files"},
+    // KernelC.HH supplies the index. Use the archived implementation until
+    // MapFileLoad installs the running kernel's source locations.
+    {"Doc/Source/Kernel/KMisc.HC.Z","Snd"},
+    {"Doc/Source/Kernel/KMisc.HC.Z","ScrnCast;Cmd Line (Typically)"},
+    {"Doc/Source/Kernel/KGlbls.HC.Z","ScrnCast;Cmd Line (Typically)"},
+  };
+  static_assert(sizeof(sections)/sizeof(*sections)==CaptureGlobal+1);
   // These links open Terry A. Davis's original declarations and help comments.
   const struct {
     const char *name;
@@ -972,6 +988,14 @@ bool CmpAdamSourceLinks(CHashTable *table)
     bool is_public;
     uint32_t type=HTT_FUN;
   } symbols[]{
+    {"CAUData",3775,CaptureData,true,HTT_CLASS},
+    {"CSndData",3781,CaptureData,false,HTT_CLASS},
+    {"CScrnCastGlbls",3788,CaptureData,true,HTT_CLASS},
+    {"scrncast",29,CaptureGlobal,true,HTT_GLBL_VAR},
+    {"Ona2Freq",163,Speaker,true}, {"Freq2Ona",171,Speaker,true},
+    {"Snd",179,Speaker,true}, {"ScrnCast",206,Capture,true},
+    {"SndRst",225,Speaker,true}, {"Beep",237,Speaker,true},
+    {"Mute",251,Speaker,true}, {"IsMute",265,Speaker,true},
     {"GrUpdateTaskODEs",3,Screen,false}, {"GrUpdateTaskWin",18,Screen,false},
     {"GrUpdateTasks",58,Screen,false}, {"GrFixZoomScale",95,Screen,false},
     {"GrScaleZoom",107,Screen,true}, {"GrZoomInScrn",124,Screen,false},
@@ -1006,12 +1030,12 @@ bool CmpAdamSourceLinks(CHashTable *table)
         HashSingleTableFind(entry.name,table,entry.type));
     if (!sym)
       return false;
-    char link[40];
-    const char *file=entry.section<=Audio ? gr_files[entry.section] : "ASnd.HC";
+    char link[64];
+    const auto &[file,index]=sections[entry.section];
     const uint64_t args[]{reinterpret_cast<uintptr_t>(file),entry.line};
-    StrPrintJoin(link,"FL:::/Adam/%s,%d",2,args);
+    StrPrintJoin(link,"FL:::/%s,%d",2,args);
     sym->src_link=StrNew(link,heap);
-    sym->idx=StrNew(index[entry.section],heap);
+    sym->idx=StrNew(index,heap);
     if (!sym->src_link || !sym->idx)
       return false;
     if (!entry.is_public)

@@ -124,6 +124,8 @@ constexpr CTextProbe doc_song_probes[]{
      "Doc songs FF\n", {}, true}};
 
 constexpr CTextProbe sound_effects_probes[]{
+    {"scrncast-flags","/ScrnCastProbe.HC","/ScrnCastProbe.BIN.Z",
+     "Capture flags "," DONE","Capture flags 1FF DONE\n"},
     {"sound-effects", "/SoundEffectsProbe.HC", "/SoundEffectsProbe.BIN.Z",
      "Sound effects ", "Sound effects 3F", "Sound effects 3F\n"}};
 
