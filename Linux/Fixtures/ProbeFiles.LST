@@ -24,6 +24,7 @@ StreamProtectProbe
 ClusterLockProbe
 DiskCacheProbe
 DiskCacheWrap
+DiskUnlockProbe
 StorageLifecycleProbe
 DirectoryLockProbe
 WholeFileReadProbe

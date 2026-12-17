@@ -1477,8 +1477,8 @@ int main(int argc, char **argv)
        mode == "--task-wait" || mode == "--task-wait-reference" ||
        std::string_view(argv[1]) == "--cluster-entry" ||
        std::string_view(argv[1]) == "--cluster-entry-reference" ||
-       std::string_view(argv[1]) == "--disk-cache" ||
-       std::string_view(argv[1]) == "--disk-cache-reference" ||
+       mode=="--disk-cache" || mode=="--disk-cache-reference" ||
+       mode=="--disk-cache-smp" || mode=="--disk-cache-smp-reference" ||
        std::string_view(argv[1]) == "--storage-lifecycle" ||
        mode == "--storage-lifecycle-reference" || mode == "--drive-path-exception" || mode == "--drive-path-exception-reference" ||
        mode == "--file-write-path" || mode == "--file-write-path-reference" || mode == "--whole-file-read" || mode == "--whole-file-read-reference" || mode == "--whole-file-extent" || mode == "--whole-file-extent-reference" ||
@@ -1695,7 +1695,7 @@ int main(int argc, char **argv)
     else if (cluster_entry_probe)
       text_probes = cluster_entry_probes;
     else if (disk_cache_probe)
-      text_probes = disk_cache_probes;
+      text_probes = mode.starts_with("--disk-cache-smp") ? disk_cache_smp_probes : disk_cache_probes;
     else if (storage_lifecycle_probe)
       text_probes = mode.starts_with("--drive-path-exception") ? std::span(&drive_path_exception_probe,1) :
           mode.starts_with("--file-write-path") ? std::span(&file_write_path_probe,1) :
@@ -1831,7 +1831,7 @@ int main(int argc, char **argv)
                                 mode == "--var-init-runtime-reference";
       const char *memory = large_memory ? "3072" : "512";
       CMonitor vm(argv[2], argv[3], dir, "pc", memory, false, {}, false,
-                  reference);
+                  reference,false,{},mode.starts_with("--disk-cache-smp")?"4":"1");
       vm.Connect();
       if (!text_probes.empty() && !reference && !bit_field_probe &&
           !function_records_layout_probe && !memory_dump_probe && !doc_song &&

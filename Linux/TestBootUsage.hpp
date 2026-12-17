@@ -196,7 +196,7 @@ static void PrintBootUsage(const char *program)
             << " --file-bmp-reference qemu templeos.iso FileBMP.HC capture-dir\n"
             << " --bmp-codecs[-reference] qemu image.iso capture-dir\n"
             << " --cluster-entry[-reference] qemu image.iso [capture-dir]\n"
-            << " --disk-cache[-reference] qemu image.iso [capture-dir]\n"
+            << " --disk-cache[-smp][-reference] qemu image.iso [capture-dir]\n"
             << " --storage-lifecycle[-reference] qemu image.iso [capture-dir]\n"
             << " --drive-path-exception[-reference] qemu image.iso [capture-dir]\n"
             << " --file-write-path[-reference] qemu image.iso [capture-dir]\n"
