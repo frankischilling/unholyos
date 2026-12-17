@@ -44,6 +44,7 @@ DISTRO_APP_TESTS += test-sup1-dining-stars test-sup1-pilgrims
 DISTRO_APP_TESTS += test-sup1-after-egypt
 DISTRO_APP_TESTS += test-supplemental-binrep
 DISTRO_APP_TESTS += test-compiler-headers
+DISTRO_APP_TESTS += test-tour-programs
 DISTRO_APP_TESTS += test-supplemental-runtime
 DISTRO_APP_TESTS += test-supplemental-editing
 DISTRO_APP_TESTS += test-supplemental-cyrillic-font

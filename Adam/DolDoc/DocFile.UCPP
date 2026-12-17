@@ -225,12 +225,9 @@ extern "C" uint8_t *DocSaveNoCursorCpp(CDoc *doc)
   return data;
 }
 
-extern "C" uint64_t FileWriteCpp(const char *filename, const uint8_t *data,
-                                 uint64_t size, uint64_t datetime,
-                                 uint64_t attr);
-
-extern "C" uint64_t DocWriteCpp(CDoc *doc, uint8_t prompt)
+uint64_t DocWriteChecked(CDoc *doc,uint8_t prompt,uint64_t &error)
 {
+  error=0;
   if (!doc || doc->doc_signature != DOC_SIGNATURE_VAL)
     return 0;
   if ((prompt && !DocFileNameForm(doc->filename)) ||
@@ -240,9 +237,24 @@ extern "C" uint64_t DocWriteCpp(CDoc *doc, uint8_t prompt)
   auto *data = DocSave(*doc, &size);
   if (!data)
     return 0;
-  FileWriteCpp(doc->filename.name, data, size, 0, doc->file_attr);
+  FileWriteChecked(doc->filename.name,data,size,0,doc->file_attr,error);
   Free(data);
-  return 1;
+  return !error;
+}
+
+extern "C" uint64_t DocWriteCpp(CDoc *doc,uint8_t prompt)
+{
+  uint64_t error;
+  return DocWriteChecked(doc,prompt,error);
+}
+
+extern "C" uint64_t DocWriteGuestCpp(CDoc *doc,uint8_t prompt)
+{
+  uint64_t error;
+  auto res=DocWriteChecked(doc,prompt,error);
+  if (error)
+    RaiseHolyC(error);
+  return res;
 }
 
 bool DocInsDoc(CDoc &doc, CDoc &source)

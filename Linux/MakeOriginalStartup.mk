@@ -85,14 +85,14 @@ $(ORIGINAL_STARTUP_HDD): $(ORIGINAL_STARTUP_HDD_KERNEL) $(ORIGINAL_STARTUP_HDD_M
 
 $(ORIGINAL_INSTALL_ISO): private ORIGINAL_MEDIA_MAP := $(ORIGINAL_STARTUP_MAP)
 $(ORIGINAL_INSTALL_ISO): $(ORIGINAL_STARTUP_KERNEL) $(ORIGINAL_STARTUP_MAP) $(LOADER) $(ISO_TOOL) \
-		Once.HC Misc/OSInstall.HC $(STOCK_TOUR) \
+		Once.HC Misc/OSInstall.HC \
 		$(addprefix $(TEMPLEOS_STARTUP_ROOT)/,$(ORIGINAL_INSTALL_PROJECTS))
 	$(ISO_TOOL) $(LOADER) $(ORIGINAL_STARTUP_KERNEL) $@ \
 		$(subst --file-at Compiler/Compiler.BIN $(COMPILER_MODULE),--compress-at Compiler/Compiler.BIN.Z $(COMPILER_MODULE),$(ORIGINAL_MEDIA_ARGS)) \
 		$(foreach path,$(ORIGINAL_INSTALL_PROJECTS),--file-at $(path) "$(ADAM_STARTUP_ROOT)$(path)") \
 		--compress-at Once.HC.Z Once.HC --compress-at Misc/OSInstall.HC.Z Misc/OSInstall.HC \
 		--compress-at MakeHome.HC.Z "$(ADAM_STARTUP_ROOT)MakeHome.HC" \
-		$(foreach path,$(STOCK_TOUR),--file-at $(path) $(path)) --dir Tmp/ScrnShots
+		--dir Tmp/ScrnShots
 
 # The account enables MountIDEAuto starting at C and installs the MBR from C.
 $(ACCOUNT_DEFERRED_BOOT): Kernel/KStart32.asm Kernel/KernelA.inc Kernel/KCfg.inc Linux/MakeOriginalStartup.mk

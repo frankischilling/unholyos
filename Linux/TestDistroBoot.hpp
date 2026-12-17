@@ -10,6 +10,7 @@
 #include "TestSupplementalRaw.hpp"
 #include "TestSupplementalBinRep.hpp"
 #include "TestCompilerHeaders.hpp"
+#include "TestTourPrograms.hpp"
 #include "TestSupplementalRuntime.hpp"
 #include "TestSupplementalDebugAdam.hpp"
 #include "TestSupplementalBMPView.hpp"
@@ -501,6 +502,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                           const char *catalog=nullptr)
 {
   try {
+    if (mode=="--tour-programs") {
+      VerifyTourFiles(media);
+      VerifyHostModuleMedia(media,"Demo/Games/CastleFrankenstein.HC",
+                            "CastleFrankenstein.HC","Demo/Games");
+    }
     if (mode == "--supplemental-reindent")
       VerifyHostModuleMedia(media,"Linux/Fixtures/SupplementalReindentProbe.HC",
                             "SupplementalReindentProbe.HC","Linux/Fixtures");
@@ -871,7 +877,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                 hard_drive ? media : (supplemental_install || supplemental_raw) ? dir/"owned.img" : fs::path{},
                 supplemental_install,
                 reference || mode=="--dirty-vga" || mode=="--dc-callback-identity" ||
-                    mode=="--text-foreground" ||
+                    mode=="--text-foreground" || mode=="--tour-programs" ||
                     (mode=="--horizontal-lines" && (std::getenv("COVERED_SPAN_BENCH") ||
                                                      std::getenv("THIN_LINE3_BENCH") ||
                                                      std::getenv("THIN_PLOT_BENCH"))) ||
@@ -1460,6 +1466,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--supplemental-raw")) {
       VerifySupplementalRaw(test,media);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--tour-programs")) {
+      test.RunTourPrograms();
       vm.Quit();
       return 0;
     }

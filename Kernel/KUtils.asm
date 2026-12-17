@@ -518,7 +518,7 @@ EXTERN StrPrintHexCpp,MPrintDateCpp,MPrintTimeCpp
 EXTERN PutS,PutHexCpp,IsRawCpp,DefineLstLoadCpp,DefineSubCpp,DefineMatchCpp
 EXTERN DefineCpp,DefineLoadCpp,DefineCntCpp,DefinePrintCpp
 EXTERN Color2StrCpp,Str2ColorU16Cpp,Str2ColorU32Cpp
-EXTERN DocNewCpp,DocRstCpp,DocDelCpp,DocLoadCpp,DocSizeCpp,DocSaveCpp,DocWriteCpp
+EXTERN DocNewCpp,DocRstCpp,DocDelCpp,DocLoadCpp,DocSizeCpp,DocSaveCpp,DocWriteGuestCpp
 EXTERN DocEntrySizeCpp
 EXTERN DocReadCpp,DocTypeCpp,TypeCpp
 EXTERN DocCutCpp,DocCopyCpp,DocTreeFindCpp,DocTreeFFindCpp,DocTreeMakeCpp
@@ -786,7 +786,6 @@ HOLYC_CPP GRReadHC,GRReadCpp,2
 HOLYC_CPP DCScrnCaptureHC,DCScrnCaptureCpp,2
 HOLYC_CPP GRScrnCaptureReadHC,GRScrnCaptureReadCpp,4,1
 HOLYC_CPP GRScrnCaptureWriteHC,GRScrnCaptureWriteCpp,2
-%undef HC_SHARED_RETURNS
 HOLYC_CPP Mat4x4MulMat4x4EquHC,Mat4x4MulMat4x4EquCpp,3
 HOLYC_CPP Mat4x4MulMat4x4NewHC,Mat4x4MulMat4x4NewCpp,3
 HOLYC_CPP Mat4x4RotXHC,Mat4x4RotXCpp,2
@@ -798,7 +797,6 @@ HOLYC_CPP Mat4x4TranslationAddHC,Mat4x4TranslationAddCpp,4
 HOLYC_CPP DCSymmetrySetHC,DCSymmetrySetCpp,5
 HOLYC_CPP Mat4x4EquHC,Mat4x4EquCpp,2
 HOLYC_CPP Mat4x4NewHC,Mat4x4NewCpp,2
-%define HC_SHARED_RETURNS
 HOLYC_PRINT KeyDescSetHC,KeyDescSetCpp,1,1
 HOLYC_CPP KeyDevAddHC,KeyDevAddCpp,4
 HOLYC_CPP KeyDevRemHC,KeyDevRemCpp,1
@@ -1285,7 +1283,7 @@ HOLYC_CPP DocLoadHC,DocLoadCpp,3
 HOLYC_CPP DocSizeHC,DocSizeCpp,1
 HOLYC_CPP DocEntrySizeHC,DocEntrySizeCpp,2
 HOLYC_CPP DocSaveHC,DocSaveCpp,2
-HOLYC_CPP DocWriteHC,DocWriteCpp,2
+HOLYC_CPP DocWriteHC,DocWriteGuestCpp,2
 HOLYC_CPP DocReadHC,DocReadCpp,2
 HOLYC_CPP DocCutHC,DocCutCpp,3
 HOLYC_CPP DocCopyHC,DocCopyCpp,3
@@ -1370,8 +1368,8 @@ HOLYC_CPP OnceExeHC,OnceExeCpp,0
 %else
 	LEA	R8,[RBP+48]
 %endif
-	HC_FRAME_CALL %2
-	RET
+	HC_FRAME_INVOKE %2
+	JMP	HC_RETURN_0
 %endmacro
 DOC_TREE_PRINT DocTreeWriteHC,DocTreeWriteCpp,4
 DOC_TREE_PRINT DocTreeAppendHC,DocTreeAppendCpp,4
@@ -1497,16 +1495,16 @@ DefineLoadHC:
 	MOV	RDI,[RBP+16]
 	MOV	RSI,[RBP+24]
 	MOV	RDX,RBP
-	HC_FRAME_CALL DefineLoadCpp
-	RET	16
+	HC_FRAME_INVOKE DefineLoadCpp
+	JMP	HC_RETURN_2
 
 DefineLstLoadHC:
 	HC_FRAME_ENTER
 	MOV	RDI,[RBP+16]
 	MOV	RSI,[RBP+24]
 	MOV	RDX,RBP
-	HC_FRAME_CALL DefineLstLoadCpp
-	RET	16
+	HC_FRAME_INVOKE DefineLstLoadCpp
+	JMP	HC_RETURN_2
 
 CALL_HOLYC_CALLBACK CallHolyC1,1
 CALL_HOLYC_CALLBACK CallHolyC2,2

@@ -464,18 +464,27 @@ extern "C" uint8_t *FileReadGuestCpp(const char *filename,size_t *out_size,
   return data;
 }
 
-static uint64_t FileWriteChecked(const char *filename,const uint8_t *data,
-                                 uint64_t count,uint64_t date,uint64_t attr,
-                                 bool *bad_drive)
+uint64_t FileWriteChecked(const char *filename,const uint8_t *data,
+                          uint64_t count,uint64_t date,uint64_t attr,
+                          uint64_t &error)
 {
+  error=0;
   auto &task = *CurrentTask();
   auto *absname = FileNameAbs(filename, task);
   if (!absname)
     return 0;
-  auto *dirc = DirContextNewChecked(filename,false,true,false,bad_drive);
+  bool bad_drive=false;
+  auto *dirc = DirContextNewChecked(filename,false,true,false,&bad_drive);
   auto *dv = dirc ? task.cur_dv : nullptr;
   char *path = nullptr;
-  if (dv && WritableFS(*dv)) {
+  if (bad_drive)
+    error=0x767244; // Drv
+  else if (dv && dv->bd &&
+           (dv->fs_type==FSt_REDSEA || dv->fs_type==FSt_FAT32) &&
+           (dv->bd->flags&(BDF_READ_ONLY|BDF_READ_ONLY_OVERRIDE))==BDF_READ_ONLY &&
+           FileNameChk(dirc->mask))
+    error=0x7665446B6C42; // BlkDev
+  else if (dv && WritableFS(*dv)) {
     if (!FileNameChk(dirc->mask))
       FileNameError(dirc->mask);
     else if (task.cur_dir)
@@ -530,15 +539,16 @@ static uint64_t FileWriteChecked(const char *filename,const uint8_t *data,
 extern "C" uint64_t FileWriteCpp(const char *filename,const uint8_t *data,
                                  uint64_t count,uint64_t date,uint64_t attr)
 {
-  return FileWriteChecked(filename,data,count,date,attr,nullptr);
+  uint64_t error;
+  return FileWriteChecked(filename,data,count,date,attr,error);
 }
 
 extern "C" uint64_t FileWriteGuestCpp(const char *filename,const uint8_t *data,
                                       uint64_t count,uint64_t date,uint64_t attr)
 {
-  bool bad_drive=false;
-  auto res=FileWriteChecked(filename,data,count,date,attr,&bad_drive);
-  if (bad_drive)
-    RaiseHolyC(0x767244); // Drv
+  uint64_t error;
+  auto res=FileWriteChecked(filename,data,count,date,attr,error);
+  if (error)
+    RaiseHolyC(error);
   return res;
 }
