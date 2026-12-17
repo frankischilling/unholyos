@@ -2,8 +2,19 @@
 
 static void VerifyHomeSnippets(CCharacterGraphicsTest &test)
 {
-  test.vm.ResetDeadline(90s);
+  test.vm.ResetDeadline(120s);
   test.cmd("WinMax;AutoComplete(0);DocClear(,1);");
+  test.cmd(R"(Ed("~/Snippets/README.DD");)");
+  test.wait_text("UnholyOS Snippets");
+  test.key("shift-esc");
+  test.wait_text("T:/Home>");
+  test.cmd(R"(ExeFile("~/Snippets/CompilerExamples/DefaultArgument.HC");)");
+  test.wait_text_at_column("Default scale 21",1);
+  test.wait_text_at_column("Explicit scale 14",1);
+  test.cmd(R"(ExeFile("~/Snippets/CompilerExamples/FunctionPointer.HC");)");
+  test.wait_text_at_column("Indirect result 36",1);
+  test.cmd(R"(ExeFile("~/Snippets/CompilerExamples/FormattedOutput.HC");)");
+  test.wait_text_at_column("Hex 2A decimal 42",1);
   test.cmd(R"(ExeFile("~/Snippets/Stretch.HC");)");
   test.wait_text("EFI stretch unavailable.");
   test.cmd(R"(#include "~/Snippets/Mac.HC")");
@@ -21,7 +32,16 @@ static void VerifyHomeSnippets(CCharacterGraphicsTest &test)
   test.enter_setup(R"(AdamFile("~/Snippets/DelAlias.HC");)");
   test.enter_setup(R"(AdamFile("~/Snippets/EdAlias.HC");)");
 
-  // Exercise all three handlers with the last one still on top.
+  test.enter_setup(R"(AdamFile("~/Snippets/Cal.HC");)");
+  test.enter_setup(R"(AdamFile("~/Snippets/LsAlias.HC");)");
+  test.enter_setup(R"(AdamFile("~/Snippets/ClearAlias.HC");)");
+
+  // Exercise all six handlers with the last one still on top.
+  test.cmd("clear");
+  test.cmd("ls --help");
+  test.wait_text("Usage: ls [-l] [path or mask]");
+  test.cmd("cal --help");
+  test.wait_text("Usage: cal [-m|-s] [-3|-y]");
   test.cmd("cd ~/Snippets");
   test.wait_text("T:/Home/Snippets>");
   test.cmd("Ed ?");
@@ -32,7 +52,7 @@ static void VerifyHomeSnippets(CCharacterGraphicsTest &test)
   test.cmd("cd");
   test.wait_text("T:/Home>");
 
-  test.setup_ram_disk("sdisk", 'B', 511);
+  test.setup_ram_disk("sdisk", 'B', 8191);
   test.enter_setup("frame=CAlloc(MAC_FRAME_BYTES);");
   test.cmd(R"("Saved %d\n",WebCamSave("B:/Test.BMP",frame,MAC_FRAME_BYTES);)");
   test.wait_text_at_column("Saved 1",1);
@@ -51,9 +71,15 @@ static void VerifyHomeSnippets(CCharacterGraphicsTest &test)
   test.cmd("del B:/Scratch.TXT");
   test.cmd(R"("Scratch removed %d\n",!FileFind("B:/Scratch.TXT");)");
   test.wait_text_at_column("Scratch removed 1",1);
+  test.enter_setup("ClearAliasOff;LsAliasOff;CalOff;");
   test.enter_setup("EdAliasOff;DelAliasOff;CdAliasOff;");
   test.cmd(R"("Input restored %d\n",fp_getstr2==saved_input;)");
   test.wait_text_at_column("Input restored 1",1);
   test.snapshot("aliases");
-  std::cout<<"Home snippets changed directory, edited and removed a RAM file and restored input\n";
+  test.enter_setup(R"(#include "~/Snippets/FileManager/FileManager.HC")");
+  test.enter_setup(R"(#include "~/Snippets/FileManager/Tests.HC")");
+  test.cmd(R"("Manager result %d\n",FileManagerTest;)");
+  test.wait_text_at_column("Manager result 0",1);
+  test.snapshot("manager");
+  std::cout<<"Home snippets opened the catalog and ran compiler examples, aliases and file manager tests\n";
 }

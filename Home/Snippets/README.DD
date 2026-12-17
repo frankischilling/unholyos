@@ -1,0 +1,46 @@
+$WW,1$$FG,5$$TX+CX,"UnholyOS Snippets"$$FG$
+
+Open a guide below to load a tool at the HolyC prompt.
+To return here, press F1 and choose Snippets or type
+
+$FG,2$Ed("~/Snippets/README.DD");$FG$
+
+$FG,5$Prompt aliases$FG$
+
+$LK,"Cal",A="FI:::/Home/Snippets/Cal.DD"$ prints calendars at the prompt.
+$LK,"CdAlias",A="FI:::/Home/Snippets/CdAlias.DD"$ changes the current directory.
+$LK,"ClearAlias",A="FI:::/Home/Snippets/ClearAlias.DD"$ clears the terminal.
+$LK,"DelAlias",A="FI:::/Home/Snippets/DelAlias.DD"$ removes files and folders.
+$LK,"EdAlias",A="FI:::/Home/Snippets/EdAlias.DD"$ opens the editor with ed or Ed.
+$LK,"LsAlias",A="FI:::/Home/Snippets/LsAlias.DD"$ lists files and directories.
+
+Load only the aliases you want with AdamFile(). To replace an alias that
+is already loaded, turn it off before loading the replacement. Turn
+stacked aliases off in reverse load order. To start an alias at boot,
+put its AdamFile() call in your personal Once.HC or Once.HC.Z.
+
+$FG,5$HolyC utilities and examples$FG$
+
+$LK,"Compiler Examples",A="FI:::/Home/Snippets/CompilerExamples/README.DD"$ covers arguments, pointers, and printing.
+$LK,"DeskLinks",A="FI:::/Home/Snippets/DeskLinks.DD"$ prints a clickable launch page.
+$LK,"FileManager",A="FI:::/Home/Snippets/FileManager/README.DD"$ manages files and USB drives in two panes.
+$LK,"FindSrc",A="FI:::/Home/Snippets/FindSrc.DD"$ searches source code by language.
+$LK,"HexHead",A="FI:::/Home/Snippets/HexHead.DD"$ previews the start of a small file.
+$LK,"PlotCSV",A="FI:::/Home/Snippets/PlotCSV/README.DD"$ draws a chart from a single column.
+$LK,"RecentNotes",A="FI:::/Home/Snippets/RecentNotes.DD"$ links to recently modified notes.
+$LK,"ScratchForm",A="FI:::/Home/Snippets/ScratchForm.DD"$ prepares a linked project entry.
+
+$FG,5$Display and webcam$FG$
+
+$LK,"Stretch.HC",A="FI:::/Home/Snippets/Stretch.HC"$ toggles stretching on supported EFI displays.
+$LK,"Mac.HC",A="FI:::/Home/Snippets/Mac.HC"$ defines hardware and webcam helpers.
+$LK,"PhotoBooth.HC",A="FI:::/Home/Snippets/PhotoBooth.HC"$ previews the camera and saves a snapshot.
+
+$FG,5$Windows clipboard$FG$
+
+$LK,"Paste into UnholyOS",A="FI:::/Home/Snippets/Paste.DD"$ sends host clipboard text to a guest.
+
+$FG,5$Guest help$FG$
+
+$LK,"HolyC prompt",A="FI:::/Doc/CmdLineOverview.DD"$
+$LK,"DolDoc reference",A="FI:::/Doc/DolDocOverview.DD"$

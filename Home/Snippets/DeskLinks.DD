@@ -1,0 +1,17 @@
+$WW,1$$FG,5$$TX+CX,"DeskLinks"$$FG$
+
+Print a small launch page in the terminal with links to the boot guide,
+the date and time demo, and the HolyC print demo.
+
+$FG,5$Load and run$FG$
+
+$FG,2$ExeFile("~/Snippets/DeskLinks.HC");
+DeskLinks;$FG$
+
+Select a link to open the file in the editor. To print a custom link,
+pass its label and guest path to DeskLink(). For example, use an
+existing notes file in your home directory.
+
+$FG,2$DeskLink("Project notes","~/Project.DD");$FG$
+
+$LK,"DeskLinks.HC",A="FI:::/Home/Snippets/DeskLinks.HC"$   $LK,"Snippet catalog",A="FI:::/Home/Snippets/README.DD"$

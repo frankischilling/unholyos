@@ -291,12 +291,35 @@ static const Bytes &FindFile(const CFiles &files,const std::string &name)
 static void VerifyDistribution(const CFiles &dvd)
 {
   Require(!dvd.empty(),"Empty distribution DVD");
-  for (const char *file:{"CdAlias.HC","DelAlias.HC","EdAlias.HC","Stretch.HC","Mac.HC","PhotoBooth.HC"}) {
-    const std::string path=std::string("Home/Snippets/")+file;
-    Require(FindFile(dvd,path)==FileRead(path),"Snippet differs from source: "+path);
+  const std::string root="Home/Snippets/";
+  std::set<std::string> linked;
+  for (const auto &[path,data]:dvd) {
+    Require(!path.starts_with("Linux/"),"Host file on distribution DVD: "+path);
+    if (!path.starts_with(root))
+      continue;
+    Require(data==FileRead(path),"Snippet differs from source: "+path);
+    if (!path.ends_with(".DD"))
+      continue;
+    const std::string guide(data.begin(),data.end());
+    Require(guide.find("~/unholyos-snippets/")==guide.npos,"External snippet path in "+path);
+    for (size_t pos=0;(pos=guide.find("A=\"",pos))!=guide.npos;) {
+      pos+=3;
+      const auto end=guide.find('"',pos);
+      const auto link=guide.substr(pos,end-pos);
+      Require(end!=guide.npos && (link.starts_with("FI:::/") || link.starts_with("PI:::/")),
+              "Invalid snippet link in "+path+": "+link);
+      const auto target=link.substr(6);
+      Require(dvd.contains(target) || dvd.contains(target+".Z"),"Broken link in "+path+": "+link);
+      linked.insert(target);
+      pos=end+1;
+    }
   }
-  for (const auto &[name,data]:dvd)
-    Require(!name.starts_with("Linux/"),"Host file on distribution DVD: "+name);
+  for (const char *file:{"README.DD","CdAlias.HC","DelAlias.HC","EdAlias.HC","Stretch.HC",
+                         "Mac.HC","PhotoBooth.HC","FileManager/Tests.HC","PlotCSV/Example.CSV"})
+    FindFile(dvd,root+file);
+  for (const auto &[path,data]:dvd)
+    if (path.starts_with(root))
+      Require(linked.contains(path),"Unlinked snippet: "+path);
 }
 
 static void VerifyProbes(CFiles dvd,const CFiles &probes,int argc,char **argv)

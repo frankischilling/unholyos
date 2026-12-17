@@ -1,0 +1,23 @@
+$WW,1$$FG,5$$TX+CX,"EdAlias"$$FG$
+
+Open the UnholyOS editor with ed or Ed. By itself, ed opens the
+temporary editor file. With a path, it opens that guest file.
+
+$FG,5$Load$FG$
+
+$FG,2$AdamFile("~/Snippets/EdAlias.HC");$FG$
+
+$FG,5$Try it$FG$
+
+$FG,2$ed
+Ed ::/Doc/Boot.DD
+ed ~/Notes/first draft.DD
+ed --help$FG$
+
+Enter one unquoted path. Use / as the directory separator. Spaces in
+the filename are allowed. From HolyC, you can still call Ed("Test.HC");.
+
+Turn it off with EdAliasOff; or enable it again with
+Adam("EdAliasOn;");. Turn stacked aliases off in reverse load order.
+
+$LK,"EdAlias.HC",A="FI:::/Home/Snippets/EdAlias.HC"$   $LK,"Snippet catalog",A="FI:::/Home/Snippets/README.DD"$

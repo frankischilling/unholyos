@@ -1,0 +1,58 @@
+$WW,1$$FG,5$$TX+CX,"Paste into UnholyOS"$$FG$
+
+Get Paste into UnholyOS.ps1 from the unholyos-snippets repository.
+Run it in PowerShell on the Windows host. It sends
+clipboard text as keystrokes to a QEMU or VMware Workstation guest.
+
+$FG,5$Check the connection and paste$FG$
+
+Open a guest editor or terminal where you want the text to go. From the
+host's Paste folder, check your guest connection, then run without -Check
+to paste.
+
+$FG,2$& '.\Paste into UnholyOS.ps1' -Check
+& '.\Paste into UnholyOS.ps1'$FG$
+
+$FG,5$QEMU$FG$
+
+QEMU accepts a local QMP monitor. With a free port, add this to the
+QEMU launch options.
+
+$FG,2$-qmp tcp:127.0.0.1:4444,server=on,wait=off$FG$
+
+Select QEMU with -Hypervisor QEMU. Use -QemuPid to pick a specific
+process. If you use window keystrokes, focus the QEMU console first.
+
+$FG,5$VMware Workstation$FG$
+
+With the guest powered off, set a unique local VNC port in its .vmx file.
+The helper uses a loopback console without a VNC password.
+
+$FG,2$RemoteDisplay.vnc.enabled = "TRUE"
+RemoteDisplay.vnc.ip = "127.0.0.1"
+RemoteDisplay.vnc.port = "5901"$FG$
+
+Start the guest and use -Hypervisor VMware. Specify the .vmx with
+-VmxPath when the guest uses a generic name or several guests match.
+Keep the target guest editor focused during a paste.
+
+Use -Text for a short string or increase -HoldMs and -GapMs if input
+is dropped. The helper accepts printable ASCII and newlines. Check the
+last line in the guest before saving a long paste.
+
+$FG,5$Copy DolDoc files$FG$
+
+Transfer .DD files as files, for example from a FAT32 volume in
+$LK,"File Manager",A="FI:::/Home/Snippets/FileManager/README.DD"$.
+Ed() parses the saved file as DolDoc. Plain() shows its source.
+UnholyOS HostPaste inserts clipboard text literally. Saving that text
+from the formatted editor escapes the dollar signs, so the commands
+appear as text when reopened. Replace such a copy with the original
+file from the collection and reopen it with Ed().
+
+If clipboard paste is your only option, start with a new .DD file.
+Open it from the prompt with Plain("NewGuide.DD");, paste the raw
+file contents, and press Esc to save. Then open it with
+Ed("NewGuide.DD"); to see the formatting.
+
+$LK,"Snippet catalog",A="FI:::/Home/Snippets/README.DD"$

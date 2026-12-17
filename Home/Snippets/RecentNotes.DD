@@ -1,0 +1,15 @@
+$WW,1$$FG,5$$TX+CX,"RecentNotes"$$FG$
+
+List the ten most recently modified DolDoc notes under a folder. The
+search includes .DD and .DD.Z files in subdirectories. Equal timestamps
+are ordered by full path.
+
+$FG,5$Load and run$FG$
+
+$FG,2$ExeFile("~/Snippets/RecentNotes.HC");
+RecentNotes("~/Notes");$FG$
+
+Use a directory that exists in your guest. Run RecentNotes; to search
+your entire home directory. Select one of the results to open the note.
+
+$LK,"RecentNotes.HC",A="FI:::/Home/Snippets/RecentNotes.HC"$   $LK,"Snippet catalog",A="FI:::/Home/Snippets/README.DD"$

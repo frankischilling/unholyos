@@ -1,0 +1,15 @@
+$WW,1$$FG,5$$TX+CX,"ScratchForm"$$FG$
+
+Use a DolDoc form to prepare a project entry with a title, a guest file
+path, and optional notes. The terminal displays a preview of the entry.
+
+$FG,5$Load and run$FG$
+
+$FG,2$ExeFile("~/Snippets/ScratchForm.HC");
+ScratchForm;$FG$
+
+Enter a title and a path such as ~/Project.DD. Use Tab to move between
+fields. Press Esc to submit or Shift+Esc to cancel. Select the title in
+the terminal to open the linked file.
+
+$LK,"ScratchForm.HC",A="FI:::/Home/Snippets/ScratchForm.HC"$   $LK,"Snippet catalog",A="FI:::/Home/Snippets/README.DD"$

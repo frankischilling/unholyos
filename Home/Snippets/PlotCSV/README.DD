@@ -1,0 +1,19 @@
+$WW,1$$FG,5$$TX+CX,"PlotCSV"$$FG$
+
+Plot a line chart in the terminal from one column of decimal numbers.
+The chart labels show the sample count, minimum, and maximum.
+Samples are spaced evenly in file order.
+
+$FG,5$Load and run$FG$
+
+$FG,2$ExeFile("~/Snippets/PlotCSV/PlotCSV.HC");
+PlotCSV("~/Snippets/PlotCSV/Example.CSV");$FG$
+
+Use one unquoted number per line, with no header. Blank lines are
+allowed. The parser accepts signed numbers, fractions, scientific
+notation, and LF or CRLF line endings. Use up to 512 samples, up to 18
+digits before the exponent, and exponents from -100 to 100. Keep the
+file at or below 64 KiB.
+
+$LK,"Example.CSV",A="PI:::/Home/Snippets/PlotCSV/Example.CSV"$   $LK,"PlotCSV.HC",A="FI:::/Home/Snippets/PlotCSV/PlotCSV.HC"$
+$LK,"Snippet catalog",A="FI:::/Home/Snippets/README.DD"$

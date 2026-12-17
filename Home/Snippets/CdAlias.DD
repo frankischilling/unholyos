@@ -1,0 +1,24 @@
+$WW,1$$FG,5$$TX+CX,"CdAlias"$$FG$
+
+Use lowercase cd at the prompt to change the current directory.
+The alias passes the path to the native HolyC Cd() function.
+
+$FG,5$Load$FG$
+
+$FG,2$AdamFile("~/Snippets/CdAlias.HC");$FG$
+
+$FG,5$Try it$FG$
+
+$FG,2$cd                  $FG$Go to your home directory
+$FG,2$cd ..               $FG$Go up one directory
+$FG,2$cd /                $FG$Go to the root of the current drive
+$FG,2$cd ::/Demo          $FG$Open Demo on the boot drive
+$FG,2$cd --help           $FG$Show usage
+
+Use / between directories. Enter one unquoted path. Native calls such
+as Cd("::/Demo"); remain available for use in HolyC code.
+
+Turn it off with CdAliasOff; or enable it again with
+Adam("CdAliasOn;");. Turn stacked aliases off in reverse load order.
+
+$LK,"CdAlias.HC",A="FI:::/Home/Snippets/CdAlias.HC"$   $LK,"Snippet catalog",A="FI:::/Home/Snippets/README.DD"$
