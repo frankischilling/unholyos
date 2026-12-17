@@ -1305,20 +1305,17 @@ bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
   if (node.asm_distance && IsInt(left) && IsInt(right) &&
       ICAsmDistanceResult(out,op,use_r9))
     return true;
-  if (op==IC_MUL && IsInt(left) && IsInt(right)) {
+  if ((op==IC_MUL || ICIsAddEct(op)) && IsInt(left) && IsInt(right)) {
     // The right operand is already in RAX. Consume the left slot in
     // place, or pop it into RCX when an outer expression owns R9.
     if (use_r9)
       out.r9_live=false;
     else
       out.Bytes(0x59); // POP RCX
-    out.Instruction(ICMulReg(IsUnsigned(node.type),use_r9?9:1));
+    const uint8_t reg=use_r9?9:1;
+    out.Instruction(op==IC_MUL ? ICMulReg(IsUnsigned(node.type),reg) :
+                    ICBinaryRhs(op,{COptRhsKind::Reg,0,reg}));
     return !out.failed;
-  }
-  if (use_r9 && ICIsAddEct(op)) {
-    out.Instruction(ICBinaryRhs(op,{COptRhsKind::Reg,0,9}));
-    out.r9_live=false;
-    return true;
   }
   ICBinaryOperands(out,use_r9);
   if (!logical && (left == RT_F64 || right == RT_F64 || op == IC_POWER))

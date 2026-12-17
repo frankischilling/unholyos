@@ -71,6 +71,7 @@ static bool OptR9Safe(const CIntermediateCode *code,uint32_t i,
     case IC_HOLYC_TYPECAST: case IC_TO_I64: case IC_SQR_I64:
     case IC_SQR_U64: case IC_ABS_I64: case IC_SIGN_I64:
     case IC_TO_BOOL: case IC_TOUPPER: case IC_BSF: case IC_BSR:
+    case IC_STRLEN: case IC_IN_U8: case IC_IN_U16: case IC_IN_U32:
       return child(node.left);
     case IC_MIN_I64: case IC_MIN_U64: case IC_MAX_I64: case IC_MAX_U64:
     case IC_MOD_U64:

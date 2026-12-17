@@ -23,6 +23,7 @@ FloatPromoteAOTProbe
 IntrinsicAOTProbe
 OperandPairAOTProbe
 BitArgumentAOTProbe
+UnaryInputAOTProbe
 DivFaultAOTProbe
 
 BackendProbe
@@ -33,6 +34,7 @@ FloatPromoteProbe
 IntrinsicProbe
 OperandPairProbe
 BitArgumentProbe
+UnaryInputProbe
 BackendNativeProbe
 DivFaultProbe
 
