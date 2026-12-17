@@ -95,7 +95,15 @@ has transferred does not qualify for this return value.
 injects a persistent read error at sector 4000 on the first boot and
 a persistent write error at sector 4001 on the second. The host checks
 the entire image after each boot. Run `TestBoot --ata-whole-device-reference`
-with the original DVD for the same two probes.
+with the original DVD for the same probes.
+
+`Kernel/BlkDev/DskClus.HC` passes block errors through to the caller.
+`ClusBlkRead` and `ClusBlkWrite` release the drive only if they acquired
+it. The test repeats the failed read under a caller-held lock and checks
+that the same task still owns both the drive and its controller. It also
+reads back the failed write to distinguish its return value from the
+bytes on disk. The whole-drive mount has zero sectors per cluster, so
+`ClusRead` with a count of one returns the starting cluster without I/O.
 
 ## Drive and controller ownership
 

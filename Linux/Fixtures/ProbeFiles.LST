@@ -37,6 +37,7 @@ FileWritePathProbe
 KernelHelpersProbe
 DrivePathExceptionProbe
 FatPendingProbe
+FatExtentProbe
 DirectoryScanLockProbe
 StorageLifecycleNativeProbe
 ResidentFileNativeProbe

@@ -191,33 +191,42 @@ extern "C" uint64_t BlkWriteCpp(CDrv *dv,const uint8_t *buf,int64_t blk,int64_t 
   return BlkTransfer(dv,nullptr,buf,blk,count)==CBlkResult::Done;
 }
 
-static uint64_t BlkGuestTransfer(CDrv *dv,uint8_t *dst,const uint8_t *src,
-                                 int64_t blk,int64_t cnt,bool write)
+bool BlkGuestTransfer(CDrv *dv,uint8_t *dst,const uint8_t *src,int64_t blk,
+                      int64_t cnt,uint64_t &error)
 {
+  error=0;
   auto result=BlkTransfer(dv,dst,src,blk,cnt);
   // DskATA.HC ATAWriteBlks only waits for BSY to clear after the last
   // sector. Preserve that return value at the HolyC boundary. Never add
   // failed data to the cache or report a successful native write.
   if (result==CBlkResult::Done || result==CBlkResult::ATAIdleError)
     return true;
-  // BlkTransfer has released any locks it acquired before we raise.
-  auto *bd=BlkDevChkCpp(DrvChkCpp(dv,true)->bd,true);
-  if (result==CBlkResult::ATAError ||
-      (write && (bd->flags&BDF_READ_ONLY) && !(bd->flags&BDF_READ_ONLY_OVERRIDE)))
-    RaiseHolyC(0x7665446B6C42); // BlkDev
-  if (!BlkRange(dv,blk,cnt))
-    RaiseHolyC(0x767244); // Drv
+  // DskClus must drop its own drive lock before raising the block error.
+  if (!DrvChkCpp(dv,false))
+    error=0x767244; // Drv
+  else if (!BlkDevChkCpp(dv->bd,false) || result==CBlkResult::ATAError ||
+           (src && (dv->bd->flags&BDF_READ_ONLY) &&
+            !(dv->bd->flags&BDF_READ_ONLY_OVERRIDE)))
+    error=0x7665446B6C42; // BlkDev
+  else if (!BlkRange(dv,blk,cnt))
+    error=0x767244;
   return false;
 }
 
 extern "C" uint64_t BlkReadGuestCpp(CDrv *dv,uint8_t *buf,int64_t blk,int64_t cnt)
 {
-  return BlkGuestTransfer(dv,buf,nullptr,blk,cnt,false);
+  uint64_t error;
+  bool okay=BlkGuestTransfer(dv,buf,nullptr,blk,cnt,error);
+  if (error) RaiseHolyC(error);
+  return okay;
 }
 
 extern "C" uint64_t BlkWriteGuestCpp(CDrv *dv,const uint8_t *buf,int64_t blk,int64_t cnt)
 {
-  return BlkGuestTransfer(dv,nullptr,buf,blk,cnt,true);
+  uint64_t error;
+  bool okay=BlkGuestTransfer(dv,nullptr,buf,blk,cnt,error);
+  if (error) RaiseHolyC(error);
+  return okay;
 }
 
 extern "C" void BlkWriteZeroCpp(CDrv *dv, int64_t blk, int64_t cnt)

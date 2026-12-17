@@ -6,6 +6,7 @@ StringDefinesProbe
 
 AtaWholeProbe
 AtaFaultProbe
+AtaClusterProbe
 AtaLBA48Probe
 DskPrtProbe
 ATAReportProbe

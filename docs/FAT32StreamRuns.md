@@ -32,6 +32,23 @@ from block 1 over block 3. Seeking back to block 0 before closing flushes
 only block 2 and preserves block 3. Both guests reproduce this behavior
 on the scratch disk.
 
+## Contiguous files
+
+For a file opened with `c`, `Kernel/BlkDev/DskCFile.HC` passes
+`Clus2Blk(dv,f->de.clus)+blk` to `BlkRead` or `BlkWrite`. The guest can
+change the selected FAT sector while the file is open. The transfer
+still uses the same blocks and leaves the pending edit alone.
+
+UnholyOS validates an existing contiguous FAT32 chain at open, an
+additional check for fragmented or damaged files. Each guest transfer
+checks the file and volume bounds. Native transfers also recheck the
+chain. Mounted images keep their separate backing and prefix checks.
+
+`make test-fat-sector-cache` exercises a five-block file on a drive with
+two sectors per cluster. It checks a pending end marker, writes across
+cluster boundaries, catches `BlkDev` after enabling write protection and
+checks the file position and contents after reopening.
+
 ## Cluster calls and the selected FAT
 
 `Kernel/BlkDev/DskClus.HC::ClusNumNext` calls `DrvFATBlkSet` and reads
