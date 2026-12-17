@@ -598,6 +598,14 @@ extern "C" bool ATAPIStartStopCpp(CBlkDev *bd,uint64_t timeout,uint8_t start)
   return ATAPIStartStop(*bd,deadline,start,bd);
 }
 
+#ifdef UNHOLYOS_BIOS_AHCI
+bool AHCIDVDEject(const CBlkDev &bd)
+{
+  CATAChannelLock lock(bd);
+  return AHCIDVDMatches(bd) && AHCIDVDTray(true,AHCIDVDPacket);
+}
+#endif
+
 bool ATAPIPreventRemoval(const CBlkDev &bd, bool prevent)
 {
   if (EFIDvd(bd))

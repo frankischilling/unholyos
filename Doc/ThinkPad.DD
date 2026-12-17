@@ -30,6 +30,9 @@ Run $FG,2$ATARep;$FG$ and press p for the SATA disk and DVD model names. $FG,2$D
 Insert a disc, wait for it to spin up and type
 $FG,2$DskChg('T');
 Dir;$FG$
-Use the letter from DrvRep. Return to the SSD with $FG,2$Drv('C');$FG$ before ejecting. Repeat DskChg after each swap.
+Use the letter from DrvRep. To open the tray, close disc files and unmount any images on the DVD. Type
+$FG,2$Drv('C');
+DVDEject('T');$FG$
+One means the drive accepted the command. Zero means the drive was busy, unavailable or refused it. Insert the new disc, wait for spin-up and repeat DskChg.
 
 The drive reads RedSea and ISO 9660, including Joliet. A movie DVD with an ISO directory can show VIDEO_TS. UDF-only discs, movie playback and burning are unsupported.

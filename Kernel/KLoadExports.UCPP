@@ -175,6 +175,7 @@ void DrvBlkDevDelHC();
 void BlkDevDelHC();
 void DskCacheInvalidateHC();
 void DskChgHC();
+void DVDEjectHC();
 void DrvFATBlkCleanHC();
 void DrvFATBlkSetHC();
 void Drv2LetHC();
