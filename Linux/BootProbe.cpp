@@ -1023,15 +1023,24 @@ static void BootProbeReport(const CDrv &dv, CTask &task, const char *path,
          reinterpret_cast<const void *>(
              reinterpret_cast<CHashExport *>(entry)->val),
          sizeof(result));
-  SerialPutS(label);
-  SerialPutHex(result);
-  SerialPutS("\r\n");
+  BootSerialReport(label);
+  BootHexLast(" ",result);
 }
 
-static void BootAdamProbeReport(const char *path,const char *symbol,
-                                const char *label)
+static void BootExportGroup(const char *&p,const char *end)
 {
-  BootProbeReport(*adam_task->cur_dv,*adam_task,path,symbol,label);
+  // Each module supplies a path, result symbol and serial label.
+  // Resolve HashCaller's pending imports between the two groups.
+  while (p && p<end) {
+    const auto *path=p;
+    p+=StrLen(p)+1;
+    if (!*path || p>=end) break;
+    const auto *symbol=p;
+    p+=StrLen(p)+1;
+    if (!*symbol || p>=end || !*p) break;
+    BootProbeReport(*adam_task->cur_dv,*adam_task,path,symbol,p);
+    p+=StrLen(p)+1;
+  }
 }
 
 static void BootCmpReport(const CDrv &dvd, CTask &task)
@@ -1051,7 +1060,7 @@ static void BootCmpReport(const CDrv &dvd, CTask &task)
     Free(map);
   }
   BootProbeReport(*ram, task, "/CmpOutput.BIN.Z", "CmpProbeResult",
-                  "UnholyOS: AOT result ");
+                  "AOT result");
   BootSerialReport("executing /CmpPrint.BIN.Z\r\n");
   auto *print = Load(*ram, "/CmpPrint.BIN.Z", task, LDF_JUST_LOAD);
   if (print && LoadPass2(*print))
@@ -1299,13 +1308,11 @@ static void BootJobReport(const CDrv &dvd)
 
 static void BootKeyboardReport(const CDrv &dvd)
 {
-  auto old_debug = DbgModeCpp(false);
   BootFileProgramReport(dvd, "/KeyboardProbe.HC");
   auto level = SYS_RUN_LEVEL;
   SYS_RUN_LEVEL |= RLF_DOC;
   BootFileProgramReport(dvd, "/MsgLoop.HC");
   SYS_RUN_LEVEL = level;
-  DbgModeCpp(old_debug);
 }
 
 static void BootAsmListingReport(const CDrv &dvd, CTask &task)
@@ -1629,21 +1636,16 @@ void BootProbe()
     BootAggregateReport(dvd);
     BootCompoundReport(dvd);
     BootModuleReport(dvd, task);
-    BootAdamProbeReport("/RuntimeProbe.BIN",
-                    "RuntimeProbeResult", "UnholyOS: runtime probe ");
-    BootAdamProbeReport("/FileReadProbe.BIN",
-                    "FileReadProbeResult", "UnholyOS: file probe ");
-    BootAdamProbeReport("/ExceptProbe.BIN",
-                    "ExceptProbeResult", "UnholyOS: exception probe ");
-    BootAdamProbeReport("/FormatProbe.BIN",
-                    "FormatProbeResult", "UnholyOS: format probe ");
+    size_t export_size;
+    auto *exports=BootProbeListRead(dvd,"/Linux/ProbeExports.LST",export_size);
+    const char *next=exports,*end=exports?exports+export_size:nullptr;
+    BootExportGroup(next,end);
     auto *hash_caller =
         Load(dvd, "/HashCaller.BIN", task, LDF_JUST_LOAD);
     if (hash_caller &&
         BootPendingImport(task, "/HashCaller", "HashTargetFn") &&
         BootPendingImport(task, "/HashCaller", "HashTargetVar")) {
-      BootAdamProbeReport("/HashProbe.BIN",
-                      "HashProbeResult", "UnholyOS: hash probe ");
+      BootProbeReport(*task.cur_dv,task,"/HashProbe.BIN","HashProbeResult","hash probe");
       if (!HashSingleTableFind("HashTargetFn", task.hash_table,
                                HTT_IMPORT_SYS_SYM) &&
           !HashSingleTableFind("HashTargetVar", task.hash_table,
@@ -1651,13 +1653,8 @@ void BootProbe()
           LoadPass2(*hash_caller))
         BootSerialReport("typed imports resolved\r\n");
     }
-    BootAdamProbeReport("/DocProbe.BIN",
-                    "DocProbeResult", "UnholyOS: document probe ");
-    BootAdamProbeReport("/CompilerRuntimeProbe.BIN",
-                    "CompilerRuntimeProbeResult",
-                    "UnholyOS: compiler runtime probe ");
-    BootAdamProbeReport("/FileWriteProbe.BIN",
-                    "FileWriteProbeResult", "UnholyOS: write probe ");
+    BootExportGroup(next,end);
+    Free(exports);
     BootProbeList(dvd,"/Linux/ProbeRecords.LST",true);
     if (HashFind("VarInitStringCheck", task.hash_table, HTT_EXPORT_SYS_SYM) &&
         HashFind("var_init_rows", task.hash_table, HTT_EXPORT_SYS_SYM))

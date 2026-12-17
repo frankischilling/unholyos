@@ -19,7 +19,6 @@ static bool SysGlblsInit()
   sys_focus_task = adam_task;
   DbgModeCpp(true);
   QueInit(sys_macro_head.next, sys_macro_head.last);
-  scrncast.snd_head.next = scrncast.snd_head.last = &scrncast.snd_head;
 
   auto *hc = adam_task->data_heap;
   rev_bits_table = MAlloc(256, hc);
@@ -49,6 +48,11 @@ static bool SysGlblsInit()
   pow10_I64[0] = 0;
   for (int i = -limit; i <= limit; i++)
     pow10_I64[i + bias] = Pow10Bits(i);
+
+  scrncast.snd_head.next=scrncast.snd_head.last=&scrncast.snd_head;
+  scrncast.t0_now=Now();
+  scrncast.t0_tS=tSCpp();
+  scrncast.ona=scrncast.snd_head.ona=0;
 
   QueInit(dev.pci_head.next, dev.pci_head.last);
   dev.mem64_ptr = MEM_MAPPED_SPACE;
@@ -207,6 +211,7 @@ extern "C" void KMainCpp()
     BootInitError("the interrupt table\r\n");
     return;
   }
+  SYS_RUN_LEVEL |= RLF_RAW;
   if (sys_efi.dvd || BootAHCI())
     BootPutS("Starting timers");
   TimersInit();
@@ -245,6 +250,7 @@ extern "C" void KMainCpp()
     BootInitError("the idle task\r\n");
     return;
   }
+  SYS_RUN_LEVEL |= RLF_BLKDEV;
   if ((!sys_efi.dvd || sys_efi.mp_page) && !kcfg_no_mp) {
     BootPutS("MultiCore Start");
     Core0StartMP();
@@ -253,7 +259,7 @@ extern "C" void KMainCpp()
       SerialPutHex(mp_cnt);
       SerialPutS("\r\n");
     }
-    SYS_RUN_LEVEL |= RLF_MP;
+    __atomic_fetch_or(&SYS_RUN_LEVEL,RLF_MP,__ATOMIC_RELEASE);
   }
   if (!KbdMsInit()) {
     BootSerialReport("Could not allocate keyboard and mouse FIFOs\r\n");
@@ -303,11 +309,12 @@ extern "C" void KMainCpp()
     BootCompilerError("Could not initialize compiler module");
     return;
   }
-  SYS_RUN_LEVEL |= RLF_COMPILER;
+  __atomic_fetch_or(&SYS_RUN_LEVEL,RLF_COMPILER,__ATOMIC_RELEASE);
+  DbgModeCpp(false);
   cnts.time_stamp_freq_initial = TimeCal();
   if (!StartOS())
     return;
-  SYS_RUN_LEVEL |= RLF_ADAM_SERVER;
+  __atomic_fetch_or(&SYS_RUN_LEVEL,RLF_ADAM_SERVER,__ATOMIC_RELEASE);
   BootSerialReport("kernel entered in 64-bit mode\r\n");
   SrvTaskContCpp();
 }

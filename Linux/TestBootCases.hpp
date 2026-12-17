@@ -902,7 +902,8 @@ static void TestWindowSetupFailure(const char *qemu, const fs::path &dir,
   const auto symbols = ReadBootSymbols(vm);
   const auto level =
       ReadPhysical<1>(vm, symbols.exports.at("SYS_RUN_LEVEL"), 'w')[0];
-  Check((level & RLF_DOC) &&
+  constexpr auto ready=RLF_RAW | RLF_BLKDEV | RLF_COMPILER | RLF_DOC;
+  Check((level & ready) == ready &&
             !(level & (RLF_WINMGR | RLF_HOME | RLF_ADAM_SERVER)) &&
             !ReadPhysical<1>(vm, symbols.exports.at("sys_winmgr_task"))[0],
         "Failed window manager was published");

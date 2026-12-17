@@ -12,7 +12,6 @@ bool StartOS()
     return false;
   table->next=task->hash_table;
   task->hash_table=table;
-  DbgModeCpp(false);
 
   // The compiler module has resolved its native DocTop import. Let the
   // original DolDoc sources supply their own public definition.
@@ -94,7 +93,7 @@ bool StartOS()
     return false;
   }
 
-  SYS_RUN_LEVEL |= RLF_DOC;
+  __atomic_fetch_or(&SYS_RUN_LEVEL,RLF_DOC,__ATOMIC_RELEASE);
   DocTermNewCpp();
   if (!adam_task->put_doc) {
     SerialPutS("UnholyOS: Could not create Adam's terminal document\r\n");
@@ -115,7 +114,7 @@ bool StartOS()
   adam_task->display_flags|=DISPLAYF_CHILDREN_NOT_ON_TOP|DISPLAYF_SHOW;
   WinZBufUpdateCpp();
   if (RegInit()) {
-    SYS_RUN_LEVEL |= RLF_REGISTRY;
+    __atomic_fetch_or(&SYS_RUN_LEVEL,RLF_REGISTRY,__ATOMIC_RELEASE);
     if (!ins_reg.registered)
       InsUnregCpp(0);
   } else
@@ -125,8 +124,7 @@ bool StartOS()
   if (DrvIsWritableCpp(0, false))
     DirMkCpp("/Tmp", 0);
   AMouseInit();
-  DbgModeCpp(false);
-  SYS_RUN_LEVEL |= RLF_HOME;
+  __atomic_fetch_or(&SYS_RUN_LEVEL,RLF_HOME,__ATOMIC_RELEASE);
   if (!MakeHome(kernel_symbols))
     SerialPutS("UnholyOS: Could not start the user task\r\n");
   return true;
