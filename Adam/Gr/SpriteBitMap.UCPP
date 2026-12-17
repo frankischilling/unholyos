@@ -134,6 +134,23 @@ extern "C" void GrBitMapEdPrepPersistentDCCpp(CDC *dc, int64_t xx1, int64_t yy1,
   SpriteGrBlot(dc, xx1, yy1, img);
 }
 
+static uint64_t GrBitMapEdDifferent(uint64_t v)
+{
+  // Set the high bit in each nonzero byte without carrying into its neighbor.
+  constexpr uint64_t low = 0x7F7F7F7F7F7F7F7FULL;
+  return (((v & low) + low) | v) & ~low;
+}
+
+static bool GrBitMapEdEmpty8(const uint8_t *src, uint64_t background)
+{
+  uint64_t pixels;
+  __builtin_memcpy(&pixels, src, sizeof(pixels));
+  if (pixels == background || pixels == UINT64_MAX)
+    return true;
+  static_assert(TRANSPARENT == 0xFF);
+  return !(GrBitMapEdDifferent(pixels ^ background) & GrBitMapEdDifferent(~pixels));
+}
+
 extern "C" void GrBitMapEdTrimToExtentsCpp(CDC **_img, int64_t *xx1,
                                            int64_t *yy1, int64_t *xx2,
                                            int64_t *yy2, uint32_t bkcolor)
@@ -146,21 +163,42 @@ extern "C" void GrBitMapEdTrimToExtentsCpp(CDC **_img, int64_t *xx1,
                        : img->body[y * img->width_internal + x];
     return c != bkcolor && c != TRANSPARENT;
   };
-  for (; y1 < y2; ++y1)
-    for (auto x = x1; x <= x2; ++x)
-      if (filled(x, y1))
-        goto tr_y2;
-tr_y2:
-  for (; y1 < y2; --y2)
-    for (auto x = x1; x <= x2; ++x)
-      if (filled(x, y2))
-        goto tr_x1;
-tr_x1:
+  // Off-screen DCs store one byte per pixel. Skip whole groups only
+  // inside the visible width. GrPeek handles clipping on screen DCs.
+  const bool direct = img->body && !(img->flags & DCF_SCRN_BITMAP);
+  const uint64_t background =
+      bkcolor <= 255 ? bkcolor * 0x0101010101010101ULL : UINT64_MAX;
+  const auto empty_row = [&](int64_t y) {
+    int64_t x = 0;
+    if (direct) {
+      const auto *row = img->body + y * img->width_internal;
+      for (; x + 7 <= x2; x += 8)
+        if (!GrBitMapEdEmpty8(row + x, background))
+          return false;
+    }
+    for (; x <= x2; ++x)
+      if (filled(x, y))
+        return false;
+    return true;
+  };
+  while (y1 < y2 && empty_row(y1)) ++y1;
+  while (y1 < y2 && empty_row(y2)) --y2;
+  const auto empty_columns = [&](int64_t x) {
+    for (auto y = y1; y <= y2; ++y)
+      if (!GrBitMapEdEmpty8(img->body + y * img->width_internal + x, background))
+        return false;
+    return true;
+  };
+  // Leave the bottom right pixel when the whole image is empty.
+  if (direct)
+    while (x1 + 8 <= x2 && empty_columns(x1)) x1 += 8;
   for (; x1 < x2; ++x1)
     for (auto y = y1; y <= y2; ++y)
       if (filled(x1, y))
         goto tr_x2;
 tr_x2:
+  if (direct)
+    while (x1 + 8 <= x2 && empty_columns(x2 - 7)) x2 -= 8;
   for (; x1 < x2; --x2)
     for (auto y = y1; y <= y2; ++y)
       if (filled(x2, y))
@@ -192,11 +230,7 @@ static uint64_t GrBitMapEdMatches(const uint8_t *src, uint64_t background,
 {
   uint64_t pixels;
   __builtin_memcpy(&pixels, src, sizeof(pixels));
-  pixels ^= background;
-  // Set bit 7 in each matching byte. Masking before the add prevents a
-  // carry into the next pixel. Etch tests for the opposite color class.
-  constexpr uint64_t low = 0x7F7F7F7F7F7F7F7FULL;
-  return ~(((pixels & low) + low) | pixels | low) ^ invert;
+  return GrBitMapEdDifferent(pixels ^ background) ^ 0x8080808080808080ULL ^ invert;
 }
 
 static void GrBitMapEdOutline(CDC *img, int64_t width, uint32_t color,

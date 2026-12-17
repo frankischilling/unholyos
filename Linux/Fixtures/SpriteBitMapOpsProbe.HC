@@ -34,6 +34,53 @@ U0 SpriteBitMapOpsProbe()
   "Bitmap operations %d\n",result;
 }
 
+// GrBitMapEdTrimToExtents in Terry A. Davis's Adam/Gr/SpriteBitMap.HC
+// keeps the last pixel when all rows are empty. Width excludes padding.
+U0 SpriteTrimRows()
+{
+  CDC *img;
+  I64 w,x,i,c,x1,y1,x2,y2,points=0,empty=0,corners=0;
+  for (w=1;w<=35;w++) {
+    for (x=0;x<w;x++) {
+      img=DCNew(w,5);
+      DCFill(img,WHITE);
+      MemSet(img->body+w,RED,img->width_internal-w);
+      MemSet(img->body+img->width_internal,TRANSPARENT,w);
+      for (i=0;i<w;i+=2) {
+        img->body[i]=TRANSPARENT;
+        img->body[2*img->width_internal+i]=TRANSPARENT;
+      }
+      if (x&1) c=BLUE;
+      else c=WHITE^0x80;
+      img->body[2*img->width_internal+x]=c;
+      x1=-11;y1=8;x2=w-11;y2=13;
+      GrBitMapEdTrimToExtents(&img,&x1,&y1,&x2,&y2,WHITE);
+      if (x1==x-11 && y1==10 && x2==x-10 && y2==11 &&
+          img->width==1 && img->height==1 && GrPeek(img,0,0)==c)
+        points++;
+      DCDel(img);
+    }
+    img=DCNew(w,5);
+    DCFill(img,WHITE);
+    MemSet(img->body+4*img->width_internal,TRANSPARENT,w);
+    x1=y1=0;x2=w;y2=5;
+    GrBitMapEdTrimToExtents(&img,&x1,&y1,&x2,&y2,WHITE);
+    if (x1==w-1 && y1==4 && x2==w && y2==5 &&
+        img->width==1 && img->height==1) empty++;
+    DCDel(img);
+    img=DCNew(w,5);
+    DCFill(img,BLUE);
+    img->body[w-1]=WHITE;
+    img->body[4*img->width_internal]=RED;
+    x1=y1=0;x2=w;y2=5;
+    GrBitMapEdTrimToExtents(&img,&x1,&y1,&x2,&y2,BLUE);
+    if (!x1 && !y1 && x2==w && y2==5 &&
+        GrPeek(img,w-1,0)==WHITE && GrPeek(img,0,4)==RED) corners++;
+    DCDel(img);
+  }
+  "Trim rows %d %d %d\n",points,empty,corners;
+}
+
 U0 SpriteBitMapDirectProbe()
 {
   CDoc *doc=DocNew;

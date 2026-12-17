@@ -21,6 +21,29 @@ inline void CCharacterGraphicsTest::RunSpriteBitMap()
   const auto choose = [&](std::string_view label) {
     click_cell(visible(wait_text(label)).find(label), mouse);
   };
+  // Undo and Trim reopen the same menu. The old pixels can outlive the
+  // popup, and the next task can reuse its address.
+  const auto menu_task = [&](uint64_t previous) {
+    uint64_t number = 0;
+    wait(
+        [&](const Cells &cells) {
+          if (visible(cells).find("Sprite BitMap Menu") == std::string::npos)
+            return false;
+          const auto popup = ReadPhysical<1>(vm, owner + offsetof(CTask, popup_task))[0];
+          if (!in_memory(popup, sizeof(CTask)) ||
+              ReadPhysical<1>(vm, anchor[2])[0] != popup)
+            return false;
+          number = ReadPhysical<1>(vm, popup + offsetof(CTask, task_num))[0];
+          return number != previous;
+        },
+        "The sprite bitmap menu did not regain focus");
+    return number;
+  };
+  const auto reopen_menu = [&](std::string_view label) {
+    const auto previous = menu_task(UINT64_MAX);
+    choose(label);
+    menu_task(previous);
+  };
   const auto mode = [&](std::string_view label) {
     wait(
         [&](const Cells &) {
@@ -73,8 +96,7 @@ inline void CCharacterGraphicsTest::RunSpriteBitMap()
   mode("Point");
   click(23, 22);
   reopen();
-  choose("Undo");
-  wait_text("Sprite BitMap Menu");
+  reopen_menu("Undo");
   choose("Rect");
   mode("Rect");
   drag(13, 11, 15, 13);
@@ -87,8 +109,7 @@ inline void CCharacterGraphicsTest::RunSpriteBitMap()
   mode("Paste Transparent");
   click(18, 16);
   reopen();
-  choose("Trim to Extents");
-  wait_text("Sprite BitMap Menu");
+  reopen_menu("Trim to Extents");
   choose("Exit  Sprite");
   const auto capture_sprite = [&](const char *name) {
     wait(
@@ -173,22 +194,20 @@ inline void CCharacterGraphicsTest::RunSpriteBitMap()
   vm.ResetDeadline(160s);
   cmd("DocClear(,1);SpriteBitMapOpsProbe;");
   wait_text("Bitmap operations 7");
-  std::cout << "The original bitmap editor outlined, trimmed, and etched its image\n";
+  cmd("SpriteTrimRows;");
+  wait_text("Trim rows 630 35 35");
+  std::cout << "The bitmap editor outlined and etched its image and passed 700 trim cases\n";
 
   cmd("SpriteBitMapDirectProbe;");
-  wait_text("Sprite BitMap Menu");
-  choose("Trim to Extents");
-  wait_text("Sprite BitMap Menu");
+  reopen_menu("Trim to Extents");
   choose("+] Sprite Main Menu");
   wait_text("Bitmap direct 1");
   std::cout << "The direct bitmap menu trimmed its image and restored the entry flags\n";
 
   vm.ResetDeadline(160s);
   cmd("DocClear(,1);SpriteBitMapCancelProbe;");
-  wait_text("Sprite BitMap Menu");
-  choose("Trim to Extents");
-  wait_text("Sprite BitMap Menu");
-  choose("Line");
+  reopen_menu("Trim to Extents");
+  choose("Line ");
   mode("Line");
   key("shift-esc");
   wait_text("Trim cancel -1 13 24 14 25");
