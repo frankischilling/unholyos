@@ -38,6 +38,30 @@ U0 FatPendingProbe()
   base=dv->cur_fat_blk;
   base[16]=0xA0000000;
   dv->fat_blk_dirty|=1;
+  bd->flags=(bd->flags|BDF_READ_ONLY)&~BDF_READ_ONLY_OVERRIDE;
+  try {
+    (*clean)(dv,3);
+  } catch {
+    if (Fs->except_ch=='BlkDev' && dv->fat_blk_dirty && !dv->owning_task &&
+        !bd->owning_task && PendingCopies(dv,16,0)) bits|=32;
+    Fs->catch_except=TRUE;
+  }
+  try {
+    (*clean)(dv,2);
+    (*select)(dv,16,2);
+    if (dv->fat_blk_dirty && base[16]==0xA0000000) bits|=64;
+  } catch {
+    Fs->catch_except=TRUE;
+  }
+  dv->fs_type=0;
+  try {
+    (*clean)(dv,3);
+    if (dv->fat_blk_dirty) bits|=128;
+  } catch {
+    Fs->catch_except=TRUE;
+  }
+  dv->fs_type=FSt_FAT32;
+  bd->flags&=~BDF_READ_ONLY;
   try {
     c=ClusAlloc(dv,0,257,TRUE);
     if (c==17 && !dv->fat_blk_dirty && PendingCopies(dv,16,0xA0000000))
