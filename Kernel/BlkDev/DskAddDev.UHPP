@@ -28,8 +28,7 @@ static_assert(sizeof(CMasterBoot) == BLK_SIZE &&
 
 struct CATAPartition
 {
-  uint64_t table, offset, prt_num;
-  uint32_t size;
+  uint64_t table, offset, prt_num, size;
   uint8_t slot, type;
 };
 

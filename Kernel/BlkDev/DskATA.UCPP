@@ -1,6 +1,7 @@
 #include "../KernelB.UHPP"
 #include "../BootEFI.UHPP"
 #include "DskAHCI.UHPP"
+#include "DskATA.UHPP"
 #include "../SerialDev/KUSBStorage.UHPP"
 
 static bool IsUSB(const CBlkDev &bd)
@@ -22,6 +23,9 @@ static bool EFIDvd(const CBlkDev &bd)
 }
 
 constexpr uint8_t ATA_NOP = 0, ATA_READ = 0x20, ATA_WRITE = 0x30,
+                  ATA_READ_EXT = 0x24, ATA_WRITE_EXT = 0x34,
+                  ATA_READ_MULTI = 0xC4, ATA_WRITE_MULTI = 0xC5,
+                  ATA_READ_MULTI_EXT = 0x29, ATA_WRITE_MULTI_EXT = 0x39,
                   ATA_PACKET = 0xA0,
                   ATA_FLUSH = 0xE7, ATA_ID_DEV = 0xEC;
 constexpr uint8_t ATAS_ERR = 1, ATAS_DRQ = 8, ATAS_DF = 0x20,
@@ -192,13 +196,13 @@ static bool ATAIdentify(const CBlkDev &bd, uint16_t (&id)[256])
                    sizeof(id));
 }
 
-bool ATAReadCapacity(CBlkDev &bd)
+bool ATAReadCapacity(CBlkDev &bd,uint16_t (&id)[256])
 {
+  bd.flags&=~BDF_EXT_SIZE;
   if (IsUSB(bd))
     return USBReadCapacity(bd);
   CATAChannelLock lock(bd);
-  uint16_t id[256];
-  if (!ATAIdentify(bd,id) || !(id[49] & (1<<9)))
+  if (!ATAIdentify(bd,id))
     return false;
   if (IsAHCI(bd)) {
     bd.max_blk=int64_t(AHCISectors(id))-1;
@@ -206,32 +210,26 @@ bool ATAReadCapacity(CBlkDev &bd)
     bd.max_reads=bd.max_writes=128;
     return bd.max_blk>=0;
   }
-  uint32_t sectors=uint32_t(id[60]) | uint32_t(id[61])<<16;
+  bool extended;
+  uint64_t sectors=ATASectors(id,extended);
   if (!sectors)
     return false;
-  bd.max_blk=(sectors>0x10000000?0x10000000:sectors)-1;
+  if (extended)
+    bd.flags|=BDF_EXT_SIZE;
+  bd.max_blk=sectors-1;
   bd.blk_size=BLK_SIZE;
-  bd.max_reads=bd.max_writes=128;
+  bd.max_reads=128;
+  bd.max_writes=1;
   return true;
 }
 
-bool ATAIdentifyRecord(CBlkDev &bd)
+bool ATAReadCapacity(CBlkDev &bd)
 {
-  if (IsUSB(bd))
-    return false;
   uint16_t id[256];
-  {
-    CATAChannelLock lock(bd);
-    if (!ATAIdentify(bd,id))
-      return false;
-  }
-  auto *record=reinterpret_cast<uint16_t *>(
-      MAlloc(sizeof(id),adam_task->data_heap));
-  if (!record)
+  if (!ATAReadCapacity(bd,id))
     return false;
-  MemCpy(record,id,sizeof(id));
-  Free(bd.dev_id_record);
-  bd.dev_id_record=record;
+  if (bd.dev_id_record && !IsUSB(bd))
+    MemCpy(bd.dev_id_record,id,sizeof(id));
   return true;
 }
 
@@ -259,19 +257,36 @@ static bool ATARecoverPIO(const CBlkDev &bd, uint8_t ready = ATAS_DRDY)
   return ATAPIOReady(bd, ATADeadline(5000), ready);
 }
 
-static bool ATABlkSel(const CBlkDev &bd,uint32_t lba,uint8_t cnt,uint64_t deadline)
+static uint64_t ATASectorLimit(const CBlkDev &bd)
 {
-  if (!cnt || uint64_t(lba)+cnt>0x10000000 ||
-      uint64_t(lba)+cnt>uint64_t(bd.max_blk)+1)
+  if (IsAHCI(bd) || IsUSB(bd))
+    return 1ULL<<32;
+  return bd.flags&BDF_EXT_SIZE?ATA_LBA48_SECTORS:ATA_LBA28_SECTORS;
+}
+
+static bool ATABlkSel(const CBlkDev &bd,uint64_t lba,uint8_t cnt,uint64_t deadline)
+{
+  const auto limit=bd.flags&BDF_EXT_SIZE?ATA_LBA48_SECTORS:ATA_LBA28_SECTORS;
+  if (!cnt || lba>limit-cnt || lba+cnt>uint64_t(bd.max_blk)+1)
     return false;
   ATASel(bd);
   if (!ATAPIOReady(bd,deadline))
     return false;
-  OutU8(bd.base0+ATAR0_SEL,0xE0 | bd.unit<<4 | (lba>>24));
+  uint8_t head=lba>>24;
+  if (bd.flags&BDF_EXT_SIZE) {
+    // ATABlkSel writes the high register bank first. A batch has at most
+    // 128 sectors, so the high count byte is always zero.
+    OutU8(bd.base0+2,0);
+    OutU8(bd.base0+3,lba>>24);
+    OutU8(bd.base0+4,lba>>32);
+    OutU8(bd.base0+5,lba>>40);
+    head=0x0F;
+  }
   OutU8(bd.base0+2,cnt);
   OutU8(bd.base0+3,lba);
   OutU8(bd.base0+4,lba>>8);
   OutU8(bd.base0+5,lba>>16);
+  OutU8(bd.base0+ATAR0_SEL,0xE0 | bd.unit<<4 | head);
   return true;
 }
 
@@ -295,7 +310,21 @@ extern "C" void ATAReadBlksCpp(CBlkDev *bd,uint8_t *buf,int64_t blk,int64_t cnt)
     RaiseHolyC(0x7665446B6C42); // BlkDev
 }
 
-static bool ATAReadBlks(CBlkDev &bd,uint8_t *buf,uint32_t lba,uint8_t cnt)
+static uint8_t ATADataCmd(const CBlkDev &bd,bool write,unsigned retry)
+{
+  // IDENTIFY word 59 records the active multiple-sector setting. A reset
+  // during recovery can clear it before the next IDENTIFY.
+  bool ext=bd.flags&BDF_EXT_SIZE;
+  if (!retry && bd.dev_id_record && (bd.dev_id_record[59]&0x100) &&
+      (bd.dev_id_record[59]&0xFF)) {
+    if (write) return ext?ATA_WRITE_MULTI_EXT:ATA_WRITE_MULTI;
+    return ext?ATA_READ_MULTI_EXT:ATA_READ_MULTI;
+  }
+  if (write) return ext?ATA_WRITE_EXT:ATA_WRITE;
+  return ext?ATA_READ_EXT:ATA_READ;
+}
+
+static bool ATAReadBlks(CBlkDev &bd,uint8_t *buf,uint64_t lba,uint8_t cnt)
 {
   if (IsAHCI(bd) || IsUSB(bd)) {
     if (!(IsUSB(bd)?USBRead(bd,buf,lba,cnt):AHCIRead(buf,lba,cnt)))
@@ -307,7 +336,7 @@ static bool ATAReadBlks(CBlkDev &bd,uint8_t *buf,uint32_t lba,uint8_t cnt)
   for (unsigned retry = 0; retry <= ATA_PIO_RETRIES; ++retry) {
     const auto deadline = ATADeadline(1000 + uint64_t(cnt) * 10);
     if (ATABlkSel(bd, lba, cnt, deadline)) {
-      ATACmd(bd, ATA_READ);
+      ATACmd(bd,ATADataCmd(bd,false,retry));
       if (ATAGetRes(bd, deadline, buf, size_t(cnt) * BLK_SIZE, BLK_SIZE)) {
         __atomic_add_fetch(&blkdev.read_cnt, cnt, __ATOMIC_RELAXED);
         bd.flags &= ~BDF_LAST_WAS_WRITE;
@@ -322,7 +351,7 @@ static bool ATAReadBlks(CBlkDev &bd,uint8_t *buf,uint32_t lba,uint8_t cnt)
 
 bool ATAReadBytes(CBlkDev &bd,uint8_t *buf,uint64_t pos,size_t bytes)
 {
-  if (bd.max_blk<0 || bd.max_blk>=((IsAHCI(bd)||IsUSB(bd))?0x100000000LL:0x10000000) || bd.blk_size!=BLK_SIZE)
+  if (uint64_t(bd.max_blk)>=ATASectorLimit(bd) || bd.blk_size!=BLK_SIZE)
     return false;
   uint64_t limit=(uint64_t(bd.max_blk)+1)*BLK_SIZE;
   if (pos>limit || bytes>limit-pos)
@@ -351,18 +380,18 @@ bool ATAReadBytes(CBlkDev &bd,uint8_t *buf,uint64_t pos,size_t bytes)
   return true;
 }
 
-static bool ATAWriteBlksOnce(CBlkDev &bd,const uint8_t *buf,uint32_t lba,uint8_t cnt,
-                             bool count_writes)
+static bool ATAWriteBlksOnce(CBlkDev &bd,const uint8_t *buf,uint64_t lba,uint8_t cnt,
+                             bool count_writes,unsigned retry)
 {
   if (!ATABlkSel(bd,lba,cnt,ATADeadline(1000)))
     return false;
-  ATACmd(bd,ATA_WRITE);
+  ATACmd(bd,ATADataCmd(bd,true,retry));
   bd.flags|=BDF_LAST_WAS_WRITE;
   uint16_t port=bd.base0+ATAR0_DATA;
   for (unsigned i=0;i<cnt;i++) {
     if (!ATAWaitDRQ(bd,ATADeadline(1000)))
       return false;
-    // ATAWriteBlks sends one sector per DRQ with RepOutU32.
+    // ATAWriteBlks checks DRQ before each sector, including a short final group.
     size_t U32s_avail = BLK_SIZE / sizeof(uint32_t);
     asm volatile("cld; rep outsl"
                  : "+S"(buf), "+c"(U32s_avail)
@@ -380,7 +409,7 @@ static bool ATAWriteBlksOnce(CBlkDev &bd,const uint8_t *buf,uint32_t lba,uint8_t
   return true;
 }
 
-static bool ATAWriteBlks(CBlkDev &bd,const uint8_t *buf,uint32_t lba,uint8_t cnt,
+static bool ATAWriteBlks(CBlkDev &bd,const uint8_t *buf,uint64_t lba,uint8_t cnt,
                          bool count_writes)
 {
   if (IsAHCI(bd) || IsUSB(bd)) {
@@ -392,7 +421,7 @@ static bool ATAWriteBlks(CBlkDev &bd,const uint8_t *buf,uint32_t lba,uint8_t cnt
     return true;
   }
   for (unsigned retry = 0; retry <= ATA_PIO_RETRIES; ++retry) {
-    if (ATAWriteBlksOnce(bd,buf,lba,cnt,count_writes))
+    if (ATAWriteBlksOnce(bd,buf,lba,cnt,count_writes,retry))
       return true;
     if (!ATARecoverPIO(bd))
       break;
@@ -409,7 +438,7 @@ extern "C" void ATAWriteBlksCpp(CBlkDev *bd,uint8_t *buf,int64_t blk,int64_t cnt
 bool ATAWriteBytes(CBlkDev &bd,const uint8_t *buf,uint64_t pos,size_t bytes,
                    bool count_writes)
 {
-  if (bd.max_blk<0 || bd.max_blk>=((IsAHCI(bd)||IsUSB(bd))?0x100000000LL:0x10000000))
+  if (uint64_t(bd.max_blk)>=ATASectorLimit(bd))
     return false;
   uint64_t limit=(uint64_t(bd.max_blk)+1)*BLK_SIZE;
   if (bd.type!=BDT_ATA || bd.blk_size!=BLK_SIZE ||

@@ -1,5 +1,82 @@
 #pragma once
 
+#include "../Kernel/BlkDev/DskATA.UHPP"
+
+static_assert([] {
+  uint16_t id[256]{};
+  bool ext=true;
+  id[49]=0x200;
+  id[60]=1234;
+  id[83]=0x4400;
+  id[100]=256;
+  id[102]=1;
+  if (ATASectors(id,ext)!=1234 || ext) return false;
+  id[86]=0x400;
+  if (ATASectors(id,ext)!=0x100000100ULL || !ext) return false;
+  id[103]=1;
+  if (ATASectors(id,ext) || ext) return false;
+  id[103]=0;
+  id[106]=0x5000;
+  id[117]=2048;
+  return !ATASectors(id,ext) && !ext;
+}());
+
+static int TestATALBA48(int argc,char **argv)
+{
+  static constexpr std::string_view exceptions[]{"BlkDev"};
+  constexpr CTextProbe probe{
+      "ata-lba48", "/AtaLBA48Probe.HC", "", "ATA LBA48 ",
+      "ATA LBA48 ", "ATA LBA48 3F\n", exceptions};
+  char path[]="/tmp/unholyos-ata-lba48-XXXXXX";
+  if (argc==4 && !mkdtemp(path))
+    return 1;
+  auto dir=argc==5?fs::absolute(argv[4]):fs::path(path);
+  try {
+    if (argc==5)
+      Check(fs::create_directory(dir),"ATA capture directory already exists");
+    VerifyHostModuleMedia(argv[3],"Linux/Fixtures/AtaLBA48Probe.HC","AtaLBA48Probe.HC");
+    constexpr uint64_t last=0x1000000FF,first=0xFFFFFFF,blk=512;
+    const auto disk=dir/"owned.img";
+    std::ofstream out(disk,std::ios::binary);
+    out.seekp(last*blk);
+    out.put(0x69);
+    out.seekp((last+1)*blk-1);
+    out.put(char(0x96));
+    out.close();
+    Check(bool(out),"Could not create sparse ATA image");
+    CMonitor vm(argv[2],argv[3],dir,"pc","512",false,disk,true);
+    vm.Connect();
+    CheckBootSourceProbe(vm.Boot(dir/"serial.log"),probe,dir);
+    vm.Quit();
+
+    Check(fs::file_size(disk)==(last+1)*blk,"ATA disk size changed");
+    std::ifstream in(disk,std::ios::binary);
+    auto sector=[&](uint64_t lba,uint8_t value) {
+      Bytes data(blk);
+      in.seekg(lba*blk);
+      in.read(reinterpret_cast<char *>(data.data()),blk);
+      if (!in || data!=Bytes(blk,value))
+        throw std::runtime_error("Wrong data at LBA "+std::to_string(lba));
+    };
+    sector(first-1,0);
+    for (unsigned i=0;i<130;i++)
+      sector(first+i,i+1);
+    sector(first+130,0);
+    sector(last-1,0);
+    sector(last,0xA5);
+    // A truncated address would alias the start of the disk.
+    for (unsigned i=0;i<129;i++)
+      sector(i,0);
+    sector(uint32_t(last),0);
+    if (argc==4)
+      fs::remove_all(dir);
+    return 0;
+  } catch (const std::exception &error) {
+    std::cerr<<error.what()<<'\n'<<"Evidence: "<<dir<<'\n';
+    return 1;
+  }
+}
+
 constexpr CTextProbe ata_whole_probe{
     "ata-whole-device",  "/AtaWholeProbe.HC",     "", "Whole ATA device ",
     "Whole ATA device ", "Whole ATA device 0F\n", {}, true};

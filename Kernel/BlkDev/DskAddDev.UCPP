@@ -256,7 +256,7 @@ static bool ATAReplaceReady(CBlkDev &bd,size_t first,size_t end)
 
 static int64_t ATARemount(CBlkDev &bd,CBlkDev &device,
                          const CATAPartition *parts,size_t count,
-                         int64_t prt_num,bool whole_drv)
+                         int64_t prt_num,bool whole_drv,const uint16_t *id=nullptr)
 {
   CDrv drives['L'-'C'+1]{};
   size_t first=bd.first_drv_let-'A',ready=0;
@@ -283,7 +283,9 @@ static int64_t ATARemount(CBlkDev &bd,CBlkDev &device,
     bd.blk_size=device.blk_size;
     bd.max_reads=device.max_reads;
     bd.max_writes=device.max_writes;
-    bd.flags|=BDF_INITIALIZED;
+    bd.flags=(bd.flags&~BDF_EXT_SIZE)|(device.flags&BDF_EXT_SIZE)|BDF_INITIALIZED;
+    if (id && bd.dev_id_record && bd.base0!=USB_DISK_PORT)
+      MemCpy(bd.dev_id_record,id,BLK_SIZE);
     for (size_t i=0;i<ready;i++)
       ATADrivePublish(blkdev.drvs[first+i],drives[i],bd);
   }
@@ -372,7 +374,8 @@ static int64_t BlkDevAddATA(CBlkDev *bd,int64_t prt_num,bool whole_drv,bool make
   }
   CBlkDev device;
   MemCpy(&device,bd,sizeof(device));
-  if (ATAProbe(device)!=BDT_ATA || !ATAReadCapacity(device))
+  uint16_t id[256];
+  if (!ATAReadCapacity(device,id))
     return 0;
   device.bd_signature=BD_SIGNATURE_VAL;
   CATAPartition parts[DRVS_NUM];
@@ -384,12 +387,12 @@ static int64_t BlkDevAddATA(CBlkDev *bd,int64_t prt_num,bool whole_drv,bool make
         !ATAReadBytes(device,sector,0,sizeof(sector)))
       return 0;
     parts[0]={0,uint64_t(device.drv_offset),0,
-              uint32_t(device.max_blk+1-device.drv_offset),0,MBR_PT_REDSEA};
+              uint64_t(device.max_blk+1-device.drv_offset),0,MBR_PT_REDSEA};
     count=1;
   } else if (!ATAPartitions(device,parts,count) && bd->bd_signature==BD_SIGNATURE_VAL)
     return 0;
   if (bd->bd_signature==BD_SIGNATURE_VAL)
-    return ATARemount(*bd,device,parts,count,prt_num,whole_drv);
+    return ATARemount(*bd,device,parts,count,prt_num,whole_drv,id);
   int64_t res=0;
   char letter=device.first_drv_let;
   for (size_t i=0;i<count;i++) {
@@ -424,7 +427,14 @@ static int64_t BlkDevAddATA(CBlkDev *bd,int64_t prt_num,bool whole_drv,bool make
     device.flags|=BDF_INITIALIZED;
     BlkDevShareController(device);
     MemCpy(bd,&device,sizeof(device));
-    ATAIdentifyRecord(*bd);
+    if (bd->base0!=USB_DISK_PORT) {
+      auto *record=reinterpret_cast<uint16_t *>(MAlloc(sizeof(id),adam_task->data_heap));
+      if (record) {
+        MemCpy(record,id,sizeof(id));
+        Free(bd->dev_id_record);
+        bd->dev_id_record=record;
+      }
+    }
   }
   return res;
 }

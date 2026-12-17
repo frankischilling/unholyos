@@ -1,0 +1,24 @@
+#pragma once
+
+#include <stdint.h>
+
+constexpr uint64_t ATA_LBA28_SECTORS=1ULL<<28,ATA_LBA48_SECTORS=1ULL<<48;
+
+// IDENTIFY reports the number of user-addressable sectors. CBlkDev stores
+// the last sector instead. Keep the two units separate until mount.
+constexpr uint64_t ATASectors(const uint16_t (&id)[256],bool &extended)
+{
+  extended=false;
+  if (!(id[49]&0x200) ||
+      ((id[106]&0xD000)==0x5000 && (id[117]!=256 || id[118])))
+    return 0;
+  if ((id[83]&0xC400)==0x4400 && (id[86]&0x400)) {
+    uint64_t n=id[100]|uint64_t(id[101])<<16|uint64_t(id[102])<<32|uint64_t(id[103])<<48;
+    if (!n || n>ATA_LBA48_SECTORS)
+      return 0;
+    extended=true;
+    return n;
+  }
+  uint32_t n=id[60]|uint32_t(id[61])<<16;
+  return n>ATA_LBA28_SECTORS?ATA_LBA28_SECTORS:n;
+}

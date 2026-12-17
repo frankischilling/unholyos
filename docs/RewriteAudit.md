@@ -304,7 +304,8 @@ Linux/make_tosz
   recovery after persistent hardware I/O errors, general open-stream lifetime,
   persistent FSInfo ownership, removable-media
   behavior and multi-CPU locking still need work. ATA discovery follows
-  extended partition chains, and `Fmt` can initialize mounted logical volumes.
+  extended partition chains. [IDE addressing](ATA.md) covers 28-bit and
+  48-bit PIO and the whole-drive tests. `Fmt` can initialize mounted logical volumes.
   `DskPrt` can partition a writable ATA device and can obtain a device
   through interactive `Mount(TRUE)`. Guest build configuration and
   general ISO9660 filesystem support remain open.
