@@ -5,6 +5,7 @@ CompilerDefinesProbe
 StringDefinesProbe
 
 AtaWholeProbe
+AtaFaultProbe
 AtaLBA48Probe
 DskPrtProbe
 ATAReportProbe

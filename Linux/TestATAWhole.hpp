@@ -99,22 +99,39 @@ static int TestATAWhole(int argc, char **argv, bool reference)
     out.write(reinterpret_cast<const char *>(image.data()), image.size());
     out.close();
     Check(bool(out), "Could not create the blank ATA image");
-    if (!reference)
+    if (!reference) {
       VerifyHostModuleMedia(argv[3], "Linux/Fixtures/AtaWholeProbe.HC",
                             "AtaWholeProbe.HC");
+      VerifyHostModuleMedia(argv[3], "Linux/Fixtures/AtaFaultProbe.HC",
+                            "AtaFaultProbe.HC");
+    }
     std::fill(image.end() - blk, image.end(), 0xA5);
     for (const char *phase : {"write", "reboot"}) {
       auto run = dir / phase;
       fs::create_directory(run);
+      const bool read=std::string_view(phase)=="write";
+      const auto fault=run/"persistent.conf";
+      WriteQemuDiskFault(fault,read?"read_aio":"write_aio",read?4000:4001,false,
+                         read?"read":"write");
+      constexpr std::string_view errors[]{"BlkDev","BlkDev"};
+      // ATAWriteBlks checks BSY after the last sector. An idle ERR can
+      // return success to HolyC even though the disk kept the old bytes.
+      const CTextProbe probes[]{ata_whole_probe,
+          {"ata-fault","/AtaFaultProbe.HC","","ATA faults ","DONE",
+           read?"ATA faults 6EE DONE\n":"ATA faults 56D DONE\n",
+           std::span(errors).first(read?2:0),true}};
       CMonitor vm(argv[2], argv[3], run, "pc", "512", false, disk, true,
-                  reference);
+                  reference, false, fault);
       vm.Connect();
       if (reference)
         DriveCharacterGraphics(vm, run, "", true, false, false, false, false,
                                false, false, false, false,
-                               std::span(&ata_whole_probe, 1));
-      else
-        CheckBootSourceProbe(vm.Boot(run / "serial.log"), ata_whole_probe, run);
+                               probes);
+      else {
+        const auto output=vm.Boot(run/"serial.log");
+        for (const auto &probe:probes)
+          CheckBootSourceProbe(output,probe,run);
+      }
       vm.Quit();
       Check(FileRead(disk) == image,
             "The whole-device write changed other sectors");

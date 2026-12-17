@@ -76,6 +76,27 @@ disc changes, set `UNHOLYOS_SUPPLEMENTAL_MEDIA` to the directory holding
 `TOS_Supplemental1.ISO.C` through `TOS_Supplemental3.ISO.C` and run
 `make test-supplemental-raw`. The test reads one hymn from each disc.
 
+## Persistent PIO errors
+
+`Kernel/BlkDev/DskATA.HC` gives `ATAReadBlks` three retries. After the
+fourth failed attempt, HolyC callers of `BlkRead` and contiguous RedSea
+`FBlkRead` catch `BlkDev`. A failed file read leaves `fblk_num` unchanged.
+The transfer releases locks it acquired and keeps locks the caller owned.
+
+`ATAWriteBlks` checks for DRQ before each sector. After transferring the
+last sector it only waits for BSY to clear. On the stock DVD, a one-sector
+write that ended with an idle ERR returned true even though the disk
+kept its old bytes. The HolyC `BlkWrite` entry preserves that result if
+retries end in the same state. Native writes still report failure, and
+the cache invalidates the failed range. An error before the last sector
+has transferred does not qualify for this return value.
+
+`make test-ata-whole-device` uses a private 12,000-sector image. QEMU
+injects a persistent read error at sector 4000 on the first boot and
+a persistent write error at sector 4001 on the second. The host checks
+the entire image after each boot. Run `TestBoot --ata-whole-device-reference`
+with the original DVD for the same two probes.
+
 ## Drive and controller ownership
 
 `Kernel/BlkDev/DskDrv.HC::DrvUnlock` releases the block device first.

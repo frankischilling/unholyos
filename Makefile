@@ -380,7 +380,7 @@ FAT_FORMAT_PROBE := Linux/Fixtures/Fat32FormatProbe.HC
 ATA_PARTITIONS_ISO := $(BUILD)/ata-partitions-test.iso
 ATA_PARTITIONS_PROBE := Linux/Fixtures/AtaPartitionsProbe.HC
 ATA_WHOLE_ISO := $(BUILD)/ata-whole-test.iso
-ATA_WHOLE_PROBE := Linux/Fixtures/AtaWholeProbe.HC
+ATA_WHOLE_PROBE := Linux/Fixtures/AtaWholeProbe.HC Linux/Fixtures/AtaFaultProbe.HC
 ATA_EXT_ISO := $(BUILD)/ata-lba48-test.iso
 ATA_EXT_PROBE := Linux/Fixtures/AtaLBA48Probe.HC
 ATA_REPORT_ISO := $(BUILD)/ata-report-test.iso
@@ -1036,7 +1036,7 @@ test: test-ata-partitions
 $(ATA_WHOLE_ISO): $(ATA_WHOLE_PROBE)
 $(ATA_EXT_ISO): $(ATA_EXT_PROBE)
 $(ATA_WHOLE_ISO) $(ATA_EXT_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
-	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(filter $(ATA_WHOLE_PROBE) $(ATA_EXT_PROBE),$^)
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(filter $(ATA_WHOLE_PROBE) $(ATA_EXT_PROBE),$^))
 
 .PHONY: test-ata-whole-device
 test-ata-whole-device: $(BOOT_TEST) $(ATA_WHOLE_ISO) $(ATA_EXT_ISO)
