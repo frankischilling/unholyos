@@ -166,6 +166,7 @@ extern "C" void SysMacroStripKeyCpp(CJob *macro_head, int64_t arg1, int64_t arg2
 extern "C" void PlaySysMacroCpp(uint64_t n);
 extern "C" void EdMacroUtilCpp();
 extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc);
+void EdUndoFilter(CDoc &doc);
 extern "C" int64_t DocGetKeyCpp(int64_t *sc);
 extern "C" char *DocScanLineCpp(CDoc *doc, CDocEntryBase *entry,
                                 int64_t *cur_col, CDocEntryBase **end);
@@ -195,6 +196,7 @@ extern "C" void EdCodeTools2Cpp(CDoc *doc, int64_t tool_action, bool beep);
 extern "C" void EdCodeToolsCpp(CDoc *doc);
 extern "C" void EdInsWidgetWizCpp(CDoc *doc);
 extern "C" void TemplateCtrlSliderCpp(CDoc *doc);
+extern "C" int64_t PopUpReplaceSkipAllCancelCpp(const char *header,const char *footer);
 int64_t EdFindReplace(CDoc &doc);
 void EdGoToLine(CDoc &doc);
 extern "C" bool DocFindCpp(CDoc *doc, int64_t start_line_num, const char *needle,

@@ -263,52 +263,64 @@ enum : int64_t
   RSAC_ALL
 };
 
-static int64_t PopUpReplaceSkipAllCancel()
+extern "C" int64_t PopUpReplaceSkipAllCancelCpp(const char *header,const char *footer)
 {
   auto *doc = DocNewCpp(nullptr, nullptr);
   if (!doc)
     return DOCM_CANCEL;
+  if (header)
+    DocPutS(*doc,header,StrLen(header));
   constexpr char buttons[] =
-      "$CM+LX,1,4$$BT,\"REPLACE\",LE=0$"
-      "$CM+LX,17,0$$BT,\"SKIP\",LE=1$"
-      "$CM+LX,1,3$$BT,\"ALL\",LE=2$"
+      "$CM+LX,1,4$$BT,\"REPLACE\",LE=RSAC_REPLACE$"
+      "$CM+LX,17,0$$BT,\"SKIP\",LE=RSAC_SKIP$"
+      "$CM+LX,1,3$$BT,\"ALL\",LE=RSAC_ALL$"
       "$CM+LX,17,0$$BT,\"CANCEL\",LE=DOCM_CANCEL$\n";
   DocPutS(*doc, buttons, sizeof(buttons) - 1);
+  if (footer)
+    DocPutS(*doc,footer,StrLen(footer));
   const auto cmd = PopUpMenuCpp(doc, 0);
   DocDelCpp(doc);
   return cmd;
 }
 
-static int64_t EdFilterLines(CDoc &doc, int64_t lines, int64_t sf_flags)
+static int64_t EdFilterLines(CDoc &doc,int64_t lines,int64_t sf_flags)
 {
-  int64_t matched = 0;
-  for (auto *doc_ce = doc.head.next; doc_ce != &doc.head; doc_ce = doc_ce->next) {
-    if ((doc_ce->de_flags & DOCEF_TAG) && doc_ce->tag &&
-        !(doc_ce->de_flags & DOCEF_FILTER_SKIP) &&
-        StrFindCpp(doc.find_replace->find_text, doc_ce->tag, sf_flags)) {
-      doc_ce->type |= ATTRF_SEL;
+  int64_t matched=0,low=INT64_MIN,high=INT64_MAX;
+  // The backward search in DocFind.HC stops at the first row outside
+  // the window. Keep the lowest row since the previous match.
+  for (auto *e=doc.head.next;e!=&doc.head;e=e->next) {
+    e->type&=~ATTRF_SEL;
+    if (e->y<low) low=e->y;
+    if (e->de_flags&DOCEF_FILTER_SKIP) continue;
+    if ((e->de_flags&DOCEF_TAG) && e->tag &&
+        StrFindCpp(doc.find_replace->find_text,e->tag,sf_flags)) {
       matched++;
-    } else
-      doc_ce->type &= ~ATTRF_SEL;
+      low=e->y;
+      e->type|=ATTRF_SEL;
+    } else if (low<=int64_t(uint64_t(e->y)-lines)) {
+      // Both bits mark a tentative skip. Previously hidden entries
+      // have only FILTER_SKIP and must stay hidden on a second filter.
+      e->type|=ATTRF_SEL;
+      e->de_flags|=DOCEF_FILTER_SKIP;
+    }
   }
 
-  for (auto *doc_ce = doc.head.next; doc_ce != &doc.head; doc_ce = doc_ce->next) {
-    if (doc_ce->de_flags & DOCEF_FILTER_SKIP)
-      continue;
-    bool found = false;
-    for (auto *doc_e = doc_ce; doc_e != &doc.head &&
-         int64_t(doc_ce->y) - doc_e->y < lines; doc_e = doc_e->last)
-      if ((found = doc_e->type & ATTRF_SEL))
-        break;
-    if (!found)
-      for (auto *doc_e = doc_ce; doc_e != &doc.head &&
-           int64_t(doc_e->y) - doc_ce->y < lines; doc_e = doc_e->next)
-        if ((found = doc_e->type & ATTRF_SEL))
-          break;
-    if (!found)
-      doc_ce->de_flags |= DOCEF_FILTER_SKIP;
+  // The forward search has the opposite bound. Keep the highest row
+  // through the next match, including intervening hidden entries.
+  for (auto *e=doc.head.last;e!=&doc.head;e=e->last) {
+    if (e->y>high) high=e->y;
+    if (!(e->type&ATTRF_SEL)) continue;
+    e->type&=~ATTRF_SEL;
+    if (e->de_flags&DOCEF_FILTER_SKIP) {
+      if (high<int64_t(uint64_t(e->y)+lines))
+        e->de_flags&=~DOCEF_FILTER_SKIP;
+    } else {
+      high=e->y;
+      // HolyC wraps both signed bounds before the strict comparisons.
+      if (e->y<=int64_t(uint64_t(e->y)-lines) && e->y>=int64_t(uint64_t(e->y)+lines))
+        e->de_flags|=DOCEF_FILTER_SKIP;
+    }
   }
-  EdSelAllCpp(&doc, false);
   return matched;
 }
 
@@ -335,7 +347,7 @@ static int64_t EdFindReplaceTags(CDoc &doc, int64_t cmd, int64_t sf_flags)
         if (cmd != RSAC_ALL) {
           DocCenterCpp(&doc, RECALCt_NORMAL);
           DocUnlock(doc);
-          cmd = PopUpReplaceSkipAllCancel();
+          cmd = PopUpReplaceSkipAllCancelCpp("",nullptr);
           DocLock(doc);
           if (cmd < 0) {
             done = true;

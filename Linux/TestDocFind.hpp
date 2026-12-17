@@ -316,5 +316,22 @@ inline void CCharacterGraphicsTest::RunDocFind()
   wait_text("DFR 4 blue blue redder");
   wait_text("DFS 1 hello red blue");
   wait_text("DFB 93 91");
+  if (reference)
+    upload(fs::absolute("Linux/Fixtures/DocFilterProbe.HC"),true);
+  else
+    enter_setup(R"(ExeFile("::/DocFilterProbe.HC");)");
+  wait_text("Filter API 7FF DONE");
+  cmd(R"("DFC %d\n",PopUpReplaceSkipAllCancel("Top %d\n","Bottom %s\n");)");
+  wait_text("REPLACE");
+  const auto menu=visible(wait_text("CANCEL"));
+  const auto top=menu.rfind("Top %d",menu.find("REPLACE"));
+  const auto bottom=menu.find("Bottom %s",menu.find("CANCEL"));
+  Check(top!=std::string::npos && bottom!=std::string::npos,
+        "Replacement dialog lost its header or footer");
+  choose("CANCEL");
+  wait_text("DFC -1");
+  cmd(R"("DFA %d %d %d\n",RSAC_REPLACE,RSAC_SKIP,PopUpReplaceSkipAllCancel;)");
+  choose("ALL");
+  wait_text("DFA 0 1 2");
   std::cout << "DolDoc search, replace, filter and cursor checks passed\n";
 }
