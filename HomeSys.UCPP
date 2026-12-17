@@ -4,6 +4,7 @@
 #include "Compiler/CompilerA.UHPP"
 
 extern "C" int64_t HomeOnceJobHC(uint8_t *);
+extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);
 
 static bool HomeOnceJob(CTask *task)
 {
@@ -52,7 +53,7 @@ extern "C" void SrvStartUpCpp()
   WinZBufUpdateCpp();
 }
 
-bool StartUpTasks()
+extern "C" bool StartUpTasks()
 {
   auto *user1 = UserCpp(nullptr, 0, nullptr);
   if (!user1)
@@ -69,6 +70,8 @@ bool StartUpTasks()
   WinToTopCpp(user1, false);
   WinTileVertCpp();
   WinZBufUpdateCpp();
+  const auto time=tSCpp();
+  PrintCpp("Boot Time:%7.3fs\n",1,&time);
   auto *path = FileNameAbs("Once.HC.Z", *user1);
   auto *dv = path && *path && path[1] == ':' ? PathDrive(*user1, path[0])
                                              : nullptr;
@@ -86,12 +89,19 @@ bool StartUpTasks()
   return started;
 }
 
-extern "C" void UserStartUpHC(), SrvStartUpHC();
+extern "C" void UserStartUpHC(), SrvStartUpHC(), StartUpTasksHC();
 
 bool HomeSysInit()
 {
-  const CHomeExport exports[]{{"UserStartUp", UserStartUpHC},
-                              {"SrvStartUp", SrvStartUpHC}};
-  return HomeExports(exports, 2,
-                     "extern U0 UserStartUp();extern U0 SrvStartUp();");
+  const CHomeExport exports[]{{"UserStartUp",UserStartUpHC},
+                              {"SrvStartUp",SrvStartUpHC},
+                              {"StartUpTasks",StartUpTasksHC}};
+  if (!HomeExports(exports,3,"extern U0 UserStartUp();extern U0 SrvStartUp();"
+                             "extern U0 StartUpTasks();") || !StartUpTasks())
+    return false;
+  uint64_t date;
+  MemCpy(&date,SYS_COMPILE_TIME,sizeof(date));
+  const uint64_t args[]{sys_os_version,date,date};
+  PrintCpp("\nTempleOS V%5.3f\t%D %T\n\n",3,args);
+  return true;
 }

@@ -88,7 +88,7 @@ extern "C" bool MakeHome(CHashTable *kernel)
     return false;
   if (!HomeInclude("~/HomeSys.HC.Z",&found))
     return false;
-  if (!found && (!HomeSysInit() || !StartUpTasks()))
+  if (!found && !HomeSysInit())
     return false;
   CdCpp("..",false);
   return true;

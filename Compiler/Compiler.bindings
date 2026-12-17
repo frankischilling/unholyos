@@ -713,6 +713,7 @@ import holyc YorNHC YorN
 import holyc RebootHC Reboot
 
 import data SYS_CODE_BP SYS_CODE_BP
+import data SYS_COMPILE_TIME SYS_COMPILE_TIME
 import data SYS_DATA_BP SYS_DATA_BP
 import data SYS_RUN_LEVEL SYS_RUN_LEVEL
 import data SYS_RAM_REBOOT SYS_RAM_REBOOT
@@ -765,6 +766,7 @@ import data sys_cur_submenu_entry sys_cur_submenu_entry
 import data sys_focus_task sys_focus_task
 import data sys_clip_doc sys_clip_doc
 import data sys_task_being_scrn_updated sys_task_being_scrn_updated
+import data sys_os_version sys_os_version
 import data sys_var_init_flag SYS_VAR_INIT_FLAG
 import data sys_var_init_val SYS_VAR_INIT_VAL
 import data sys_winmgr_task sys_winmgr_task

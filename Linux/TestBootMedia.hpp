@@ -555,7 +555,9 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
   Check(native_imports == 150 + std::size(home_imports) + std::size(doc_output_imports) +
             std::size(iso_writer_imports) + std::size(doc_conversion_imports) +
             std::size(win_registry_imports) + std::size(ode_imports) &&
-            data_imports == 58 && import_names.contains("doldoc") &&
+            data_imports == 60 && import_names.contains("doldoc") &&
+            import_names.contains("SYS_COMPILE_TIME") &&
+            import_names.contains("sys_os_version") &&
             import_names.contains("ode_update") &&
             std::ranges::all_of(ode_imports, [&](auto name) {
               return import_names.contains("__unholyos_sysv." + std::string(name));

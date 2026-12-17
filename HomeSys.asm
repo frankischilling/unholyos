@@ -1,13 +1,14 @@
 %include "Kernel/KernelA.inc"
 
-GLOBAL UserStartUpHC,SrvStartUpHC,HomeOnceJobHC
-EXTERN UserStartUpCpp,SrvStartUpCpp,OnceExeHC
+GLOBAL UserStartUpHC,SrvStartUpHC,StartUpTasksHC,HomeOnceJobHC
+EXTERN UserStartUpCpp,SrvStartUpCpp,StartUpTasks,OnceExeHC
 
 SECTION .text
 BITS 64
 
 HOLYC_CPP UserStartUpHC,UserStartUpCpp,0
 HOLYC_CPP SrvStartUpHC,SrvStartUpCpp,0
+HOLYC_CPP StartUpTasksHC,StartUpTasks,0
 
 HomeOnceJobHC:
 	CALL	OnceExeHC

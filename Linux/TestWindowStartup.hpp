@@ -5,6 +5,9 @@ static void VerifyWindowStartup(CCharacterGraphicsTest &test)
   auto &vm = test.vm;
   vm.ResetDeadline(180s);
   test.cmd("WinMax;AutoComplete(0);");
+  test.upload(fs::absolute("Linux/Fixtures/HomeMessagesProbe.HC"),true,true,true);
+  test.wait_text("Home messages F DONE");
+  std::cout << "Home messages F DONE\n";
   test.upload(fs::absolute("Linux/Fixtures/WindowStartupProbe.HC"), true, true,
               true);
   test.cmd("    WindowStartupRun;");
