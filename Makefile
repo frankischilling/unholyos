@@ -95,7 +95,7 @@ TEST_KERNEL_MAP := $(BUILD)/Linux/KernelTest.MAP
 COMPILER_MAP := $(BUILD)/Compiler/Compiler.MAP
 NATIVE_CODE := $(ASM_SRC) $(CXX_SRC) $(COMPILER_ASM_SRC) $(COMPILER_CXX_SRC) $(HDD_BOOT_SOURCES)
 NATIVE_MAP_SOURCES := $(sort $(NATIVE_CODE) Kernel/KernelA.inc \
-	Kernel/KLoadExports.inc Kernel/KLoadNativeExports.inc Adam/DolDoc/DocExports.inc \
+	Kernel/KLoadExports.inc Kernel/KLoadNativeExports.inc Adam/DolDoc/DocExports.inc Compiler/RuntimeDisk.inc \
 	$(patsubst ./%,%,$(wildcard $(addsuffix *.UHPP,$(sort $(dir $(NATIVE_CODE)))))))
 NATIVE_MAP_FILES := $(KERNEL_MAP) $(COMPILER_MAP) $(NATIVE_MAP_SOURCES)
 NATIVE_MAP_ARGS := --compress-at Kernel/Kernel.MAP.Z $(KERNEL_MAP) \
@@ -205,7 +205,7 @@ FAT_CLUSTER_PROBES := $(addprefix Linux/Fixtures/,Fat32WholeProbe.HC Fat32NamesP
 FAT_CLUSTER_TEST_ISO := $(BUILD)/fat32-cluster-test.iso
 DISK_CHECK_PROBE := Linux/Fixtures/DskChkProbe.HC
 DISK_CHECK_TEST_ISO := $(BUILD)/disk-check-test.iso
-DISK_CACHE_PROBES := Linux/Fixtures/DiskCacheProbe.HC Linux/Fixtures/DiskCacheWrap.HC Linux/Fixtures/DiskUnlockProbe.HC
+DISK_CACHE_PROBES := Linux/Fixtures/DiskCacheProbe.HC Linux/Fixtures/DiskCacheWrap.HC Linux/Fixtures/DiskCacheWait.HC Linux/Fixtures/DiskUnlockProbe.HC
 DISK_CACHE_TEST_ISO := $(BUILD)/disk-cache-test.iso
 FAT_SECTOR_CACHE_PROBE := $(addprefix Linux/Fixtures/,FatSectorCacheProbe.HC FatPendingProbe.HC DirectoryScanLockProbe.HC FatSectorCacheNativeProbe.HC Fat32WholeExtentProbe.HC)
 FAT_SECTOR_CACHE_TEST_ISO := $(BUILD)/fat-sector-cache-test.iso

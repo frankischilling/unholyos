@@ -44,12 +44,13 @@ static CCacheBlk *CacheHashHead(CCacheBlk **table,size_t i)
 
 extern "C" void DskCacheInitCpp(int64_t size_in_U8s)
 {
-  CMemLock lock(sys_semas[SEMA_DSK_CACHE].flags);
+  CYieldLock lock(sys_semas[SEMA_DSK_CACHE]);
+  auto *old=blkdev.cache_base;
+  __atomic_store_n(&blkdev.cache_base,nullptr,__ATOMIC_RELEASE);
   Free(blkdev.cache_ctrl);
-  Free(blkdev.cache_base);
+  Free(old);
   Free(blkdev.cache_hash_table);
   blkdev.cache_ctrl=nullptr;
-  blkdev.cache_base=nullptr;
   blkdev.cache_hash_table=nullptr;
   if (size_in_U8s<0x2000 || !adam_task)
     return;
@@ -80,16 +81,16 @@ extern "C" void DskCacheInitCpp(int64_t size_in_U8s)
   blkdev.cache_size=cnt*BLK_SIZE;
   blkdev.cache_ctrl=ctrl;
   blkdev.cache_hash_table=table;
-  blkdev.cache_base=base;
+  __atomic_store_n(&blkdev.cache_base,base,__ATOMIC_RELEASE);
 }
 
-static CCacheBlk *DskCacheHash(int64_t blk)
+extern "C" CCacheBlk *DskCacheHash(int64_t blk)
 {
   return CacheHashHead(blkdev.cache_hash_table,
                        uint64_t(blk)&(DSK_CACHE_HASH_SIZE-1));
 }
 
-static void DskCacheQueRem(CCacheBlk *tmpc)
+extern "C" void DskCacheQueRem(CCacheBlk *tmpc)
 {
   NextLRU(tmpc->last_lru)=tmpc->next_lru;
   LastLRU(tmpc->next_lru)=tmpc->last_lru;
@@ -97,7 +98,7 @@ static void DskCacheQueRem(CCacheBlk *tmpc)
   LastHash(tmpc->next_hash)=tmpc->last_hash;
 }
 
-static void DskCacheQueIns(CCacheBlk *tmpc)
+extern "C" void DskCacheQueIns(CCacheBlk *tmpc)
 {
   CacheLRUIns(tmpc,LastLRU(blkdev.cache_ctrl));
   auto *tmp_l=DskCacheHash(tmpc->blk),*tmp_n=NextHash(tmp_l);
@@ -106,7 +107,7 @@ static void DskCacheQueIns(CCacheBlk *tmpc)
   NextHash(tmp_l)=LastHash(tmp_n)=tmpc;
 }
 
-static CCacheBlk *DskCacheFind(CDrv *dv,int64_t blk)
+extern "C" CCacheBlk *DskCacheFind(CDrv *dv,int64_t blk)
 {
   auto *tmpc1=DskCacheHash(blk);
   for (auto *tmpc=NextHash(tmpc1);tmpc!=tmpc1;tmpc=tmpc->next_hash)
@@ -123,9 +124,9 @@ static bool CacheRange(int64_t blk,int64_t cnt)
 extern "C" void DskCacheAddCpp(CDrv *dv,const uint8_t *buf,int64_t blk,
                                 int64_t cnt)
 {
-  if (!dv || !buf || !CacheRange(blk,cnt))
+  if (!DskCacheEnabled() || !dv || !buf || !CacheRange(blk,cnt))
     return;
-  CMemLock lock(sys_semas[SEMA_DSK_CACHE].flags);
+  CYieldLock lock(sys_semas[SEMA_DSK_CACHE]);
   if (!blkdev.cache_base)
     return;
   while (cnt-->0) {
@@ -144,7 +145,9 @@ extern "C" void DskCacheAddCpp(CDrv *dv,const uint8_t *buf,int64_t blk,
 
 static void DskCacheInvalidate(CDrv *dv,CBlkDev *bd)
 {
-  CMemLock lock(sys_semas[SEMA_DSK_CACHE].flags);
+  if (!DskCacheEnabled())
+    return;
+  CYieldLock lock(sys_semas[SEMA_DSK_CACHE]);
   if (!blkdev.cache_base)
     return;
   auto *ctrl=blkdev.cache_ctrl;
@@ -179,8 +182,8 @@ void DskCacheInvalidateDevice(CBlkDev *bd)
 void DskCacheWriteThrough(CBlkDev *bd,const uint8_t *buf,uint64_t pos,
                           size_t bytes,bool okay)
 {
-  if (!bytes) return;
-  CMemLock lock(sys_semas[SEMA_DSK_CACHE].flags);
+  if (!DskCacheEnabled() || !bytes) return;
+  CYieldLock lock(sys_semas[SEMA_DSK_CACHE]);
   if (!blkdev.cache_base) return;
   // Small writes to directory entries and FAT links usually touch one
   // bucket. Keep the reverse LRU walk for failures and overlapping input.
@@ -236,10 +239,10 @@ void DskCacheWriteThrough(CBlkDev *bd,const uint8_t *buf,uint64_t pos,
 extern "C" void RCacheCpp(CDrv *dv,uint8_t **_buf,int64_t *_blk,
                            int64_t *_cnt)
 {
-  if (!dv || !_buf || !*_buf || !_blk || !_cnt ||
+  if (!DskCacheEnabled() || !dv || !_buf || !*_buf || !_blk || !_cnt ||
       !CacheRange(*_blk,*_cnt))
     return;
-  CMemLock lock(sys_semas[SEMA_DSK_CACHE].flags);
+  CYieldLock lock(sys_semas[SEMA_DSK_CACHE]);
   if (!blkdev.cache_base)
     return;
   // Fetch leading blocks, then trailing blocks. Reads do not change LRU order.

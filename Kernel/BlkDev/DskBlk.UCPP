@@ -272,7 +272,7 @@ bool DrvReadBytes(const CDrv &drive,uint8_t *buf,uint64_t pos,size_t bytes)
   int64_t blk=pos/BLK_SIZE;
   int64_t last=(pos+bytes-1)/BLK_SIZE;
   if (!BlkRange(dv,blk,last-blk+1)) return false;
-  if (!(drive.bd->flags&BDF_READ_CACHE) || !blkdev.cache_base)
+  if (!(drive.bd->flags&BDF_READ_CACHE) || !DskCacheEnabled())
     return BlkDevReadBytes(*drive.bd,buf,pos,bytes);
   size_t offset=pos%BLK_SIZE;
   uint8_t sector[BLK_SIZE];

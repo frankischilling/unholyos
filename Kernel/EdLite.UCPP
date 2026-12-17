@@ -345,7 +345,7 @@ extern "C" void FixSetCpp(const char *filename, int64_t line)
       return;
     link = copy;
   }
-  CMemLock lock(sys_semas[SEMA_FIX].flags);
+  CYieldLock lock(sys_semas[SEMA_FIX]);
   Free(dbg.fix_file_line);
   dbg.fix_file_line = link;
 }
@@ -353,7 +353,7 @@ extern "C" void FixSetCpp(const char *filename, int64_t line)
 extern "C" bool FixCpp(int64_t edf_dof_flags)
 {
   auto *st = [&] {
-    CMemLock lock(sys_semas[SEMA_FIX].flags);
+    CYieldLock lock(sys_semas[SEMA_FIX]);
     return dbg.fix_file_line ? StrNew(dbg.fix_file_line, CurrentTask()->data_heap)
                             : nullptr;
   }();

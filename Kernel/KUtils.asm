@@ -77,6 +77,10 @@ GLOBAL BlkDevUnlockHC
 GLOBAL BlkDevInitHC
 GLOBAL BlkDevsReleaseHC
 GLOBAL DskCacheInitHC
+GLOBAL DskCacheHashHC
+GLOBAL DskCacheQueRemHC
+GLOBAL DskCacheQueInsHC
+GLOBAL DskCacheFindHC
 GLOBAL DskCacheAddHC
 GLOBAL DskCacheInvalidate2HC
 GLOBAL RCacheHC
@@ -421,6 +425,10 @@ EXTERN BlkDevUnlockCpp
 EXTERN BlkDevInitCpp
 EXTERN BlkDevsReleaseCpp
 EXTERN DskCacheInitCpp
+EXTERN DskCacheHash
+EXTERN DskCacheQueRem
+EXTERN DskCacheQueIns
+EXTERN DskCacheFind
 EXTERN DskCacheAddCpp
 EXTERN DskCacheInvalidate2Cpp
 EXTERN RCacheCpp
@@ -949,6 +957,10 @@ HOLYC_CPP BlkDevUnlockHC,BlkDevUnlockCpp,2
 HOLYC_CPP BlkDevInitHC,BlkDevInitCpp,1
 HOLYC_CPP BlkDevsReleaseHC,BlkDevsReleaseCpp,0
 HOLYC_CPP DskCacheInitHC,DskCacheInitCpp,1
+HOLYC_CPP DskCacheHashHC,DskCacheHash,1
+HOLYC_CPP DskCacheQueRemHC,DskCacheQueRem,1
+HOLYC_CPP DskCacheQueInsHC,DskCacheQueIns,1
+HOLYC_CPP DskCacheFindHC,DskCacheFind,2
 HOLYC_CPP DskCacheAddHC,DskCacheAddCpp,4
 HOLYC_CPP DskCacheInvalidate2HC,DskCacheInvalidate2Cpp,1
 HOLYC_CPP RCacheHC,RCacheCpp,4
