@@ -460,11 +460,32 @@ void OptLabelUses(CIntermediateCode *code,uint32_t count)
   }
 }
 
-bool OptAsmRegSafe(const uint8_t *bytes,size_t size)
+// OptPass3.HC counts label uses in IC_ASM. A MOV to a frame slot does
+// not take the HolyC variable's address or update its register copy.
+static bool OptAsmFrameMove(const uint8_t *bytes,size_t size,size_t &i,
+                            const CHashFun *fun,int width)
 {
-  // Recognize complete instructions using only the four low scratch
-  // registers. Reject frame references and anything that can alias R9
-  // or a local. Pending fixups are excluded by CAsm::RegSafe.
+  if (!fun || i==size)
+    return false;
+  const auto modrm=bytes[i++];
+  if ((modrm&7)!=5 || (width!=1 && (modrm&0x20)))
+    return false;
+  int32_t disp;
+  if ((modrm&0xC0)==0x40 && i<size)
+    disp=int8_t(bytes[i++]);
+  else if ((modrm&0xC0)==0x80 && size-i>=4) {
+    __builtin_memcpy(&disp,bytes+i,4);
+    i+=4;
+  } else
+    return false;
+  return (disp>=fun->cls.size && disp<=-width) ||
+         (disp>=16 && int64_t(disp)+width<=16+8LL*fun->arg_cnt);
+}
+
+bool OptAsmRegSafe(const uint8_t *bytes,size_t size,const CHashFun *fun)
+{
+  // Only the four low scratch registers and fixed frame slots are
+  // available here. CAsm::RegSafe rejects pending fixups.
   static_assert((REGG_CLOBBERED&15)==15 && !((OPT_LOCAL_REGS|REGG_STK_TMP)&15));
   for (size_t i=0;i<size;) {
     auto op=bytes[i++];
@@ -478,6 +499,14 @@ bool OptAsmRegSafe(const uint8_t *bytes,size_t size)
         if (i==size || bytes[i++]!=0x90) // PAUSE
           return false;
         continue;
+    }
+    if (op==0x66) {
+      if (i==size || (bytes[i]!=0x89 && bytes[i]!=0x8B))
+        return false;
+      ++i;
+      if (!OptAsmFrameMove(bytes,size,i,fun,2))
+        return false;
+      continue;
     }
     // Only REX.W without register extensions. A MOV immediate may
     // contain arbitrary bytes, including what looks like a prefix.
@@ -516,10 +545,21 @@ bool OptAsmRegSafe(const uint8_t *bytes,size_t size)
           return false;
         imm=1;
         break;
+      case 0x88: case 0x8A:
+        if (wide || !OptAsmFrameMove(bytes,size,i,fun,1))
+          return false;
+        break;
+      case 0x89: case 0x8B:
+        if (i<size && bytes[i]<0xC0) {
+          if (!OptAsmFrameMove(bytes,size,i,fun,wide?8:4))
+            return false;
+          break;
+        }
+        [[fallthrough]];
       case 0x01: case 0x03: case 0x09: case 0x0B: // ADD, OR
       case 0x21: case 0x23: case 0x29: case 0x2B: // AND, SUB
       case 0x31: case 0x33: case 0x39: case 0x3B: // XOR, CMP
-      case 0x85: case 0x89: case 0x8B: // TEST, MOV
+      case 0x85: // TEST
         // Mod=11 and neither three-bit register field exceeds RBX.
         if (i==size || (bytes[i++]&0xE4)!=0xC0)
           return false;
