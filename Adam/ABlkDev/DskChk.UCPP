@@ -88,7 +88,11 @@ uint8_t *ChkDskReadMap(CDrv *dv,int64_t size,bool fat32)
     return nullptr;
   int64_t bytes=fat32 ? size*4 : (size+7)>>3;
   int64_t blocks=(bytes+BLK_SIZE-1)/BLK_SIZE;
-  auto *map=CAlloc(blocks*BLK_SIZE+sizeof(uint32_t),CurrentTask()->data_heap);
+  auto *map=MAlloc(blocks*BLK_SIZE+sizeof(uint32_t),CurrentTask()->data_heap);
+  // FAT32ChkDskChain accepts c==size. Keep its extra entry zero when
+  // the map ends on a sector boundary. BlkRead fills all earlier bytes.
+  if (map)
+    __builtin_memset(map+blocks*BLK_SIZE,0,sizeof(uint32_t));
   if (map && !BlkReadCpp(dv,map,dv->fat1,blocks)) {
     Free(map);
     map=nullptr;
@@ -455,6 +459,13 @@ extern "C" void DskViewCpp(uint8_t drv_let)
 
 namespace {
 
+uint64_t DrvMapWord(const void *p)
+{
+  uint64_t bits;
+  __builtin_memcpy(&bits,p,sizeof(bits));
+  return bits;
+}
+
 int64_t RedSeaUnusedDrvSpace(CDrv *dv)
 {
   int64_t l=RedSeaMapSize(dv),res=l;
@@ -462,8 +473,7 @@ int64_t RedSeaUnusedDrvSpace(CDrv *dv)
   if (!bitmap)
     return 0;
   for (int64_t i=0;i<l;i+=64) {
-    uint64_t bits;
-    __builtin_memcpy(&bits,bitmap+(i>>3),sizeof(bits));
+    uint64_t bits=DrvMapWord(bitmap+(i>>3));
     if (l-i<64)
       bits&=(1ULL<<(l-i))-1;
     if (!bits)
@@ -486,13 +496,12 @@ int64_t FAT32UnusedDrvSpace(CDrv *dv)
     return 0;
   // DrvUnused tests the entire FAT entry, including the upper four bits.
   for (;i+8<=l;i+=8) {
-    uint64_t words[4];
-    __builtin_memcpy(words,bitmap+i,sizeof(words));
-    if (!(words[0]|words[1]|words[2]|words[3]))
+    auto *p=bitmap+i;
+    if (!(DrvMapWord(p)|DrvMapWord(p+2)|DrvMapWord(p+4)|DrvMapWord(p+6)))
       res+=8;
     else
       for (int j=0;j<8;j++)
-        res+=!bitmap[i+j];
+        res+=!p[j];
   }
   for (;i<l;i++)
     res+=!bitmap[i];
