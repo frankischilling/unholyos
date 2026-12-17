@@ -272,8 +272,9 @@ extern "C" void SndCpp(int8_t ona)
 extern "C" uint64_t ScrnCastCpp(uint8_t val, uint8_t just_audio,
                                 const char *print_fmt)
 {
-  scrncast.just_audio = just_audio != 0;
-  bool old = __atomic_exchange_n(&scrncast.record, false, __ATOMIC_ACQ_REL);
+  __atomic_store_n(&scrncast.just_audio,just_audio,__ATOMIC_RELAXED);
+  // LBtr returns the old low bit. Snd still tests the entire Bool byte.
+  const auto old=__atomic_fetch_and(&scrncast.record,0xFE,__ATOMIC_ACQ_REL)&1;
   if (val && !old) {
     auto *fmt = print_fmt ? StrNew(print_fmt, adam_task->data_heap) : nullptr;
     Free(scrncast.print_fmt);
@@ -281,7 +282,7 @@ extern "C" uint64_t ScrnCastCpp(uint8_t val, uint8_t just_audio,
     scrncast.t0_now = Now();
     scrncast.snd_head.tS = scrncast.t0_tS = tSCpp();
     scrncast.snd_head.ona = scrncast.ona;
-    __atomic_store_n(&scrncast.record, true, __ATOMIC_RELEASE);
+    __atomic_fetch_or(&scrncast.record,1,__ATOMIC_RELEASE);
   }
   SndCpp(0);
   return old;

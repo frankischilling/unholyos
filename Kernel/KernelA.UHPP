@@ -595,7 +595,7 @@ struct [[gnu::packed]] CScrnCastGlbls
   uint64_t t0_now, t0_tS;
   char *print_fmt;
   CDC *dc, *dc2_alias;
-  bool record, just_audio;
+  uint8_t record, just_audio;
   int8_t ona;
 };
 
@@ -606,6 +606,7 @@ static_assert(sizeof(CScrnCastGlbls) == 68 &&
               offsetof(CScrnCastGlbls, t0_now) == 25 &&
               offsetof(CScrnCastGlbls, print_fmt) == 41 &&
               offsetof(CScrnCastGlbls, record) == 65 &&
+              offsetof(CScrnCastGlbls, just_audio) == 66 &&
               offsetof(CScrnCastGlbls, ona) == 67);
 
 struct CDbgInfo

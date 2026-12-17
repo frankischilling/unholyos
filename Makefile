@@ -414,7 +414,7 @@ DOC_RUN_KEY_TEST_ISO := $(BUILD)/doc-run-key-test.iso
 DOC_SONG_PROBE := Linux/Fixtures/DocSongProbe.HC
 DOC_SONG_TEST_ISO := $(BUILD)/doc-song-test.iso
 WAVEFORM_TEST_ISO := $(BUILD)/waveform-test.iso
-SOUND_EFFECTS_PROBE := Linux/Fixtures/SoundEffectsProbe.HC
+SOUND_EFFECTS_PROBE := Linux/Fixtures/SoundEffectsProbe.HC Linux/Fixtures/ScrnCastProbe.HC
 SOUND_EFFECTS_TEST_ISO := $(BUILD)/sound-effects-test.iso
 SCREEN_CAST_VIDEO_TEST_ISO := $(BUILD)/screencast-video-test.iso
 MULTIPROC_PROBES := $(addprefix Linux/Fixtures/,MultiProcProbe.HC MultiProcIPIProbe.HC ProfilerMPProbe.HC PITTimerProbe.HC)
@@ -1106,7 +1106,7 @@ $(DOC_SONG_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(COMP
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(DOC_SONG_PROBE)
 
 $(SOUND_EFFECTS_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(SOUND_EFFECTS_PROBE) $(FILE_WRITE_PROBE)
-	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home --file $(SOUND_EFFECTS_PROBE) --file $(FILE_WRITE_PROBE)
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home $(foreach probe,$(SOUND_EFFECTS_PROBE),--file $(probe)) --file $(FILE_WRITE_PROBE)
 
 include Linux/MakeScreenCast.mk
 
