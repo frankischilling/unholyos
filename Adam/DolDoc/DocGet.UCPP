@@ -3,7 +3,7 @@
 
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 
-static void EdUndoFilter(CDoc &doc)
+void EdUndoFilter(CDoc &doc)
 {
   CDocLock lock(doc);
   for (auto *doc_e = doc.head.next; doc_e != &doc.head; doc_e = doc_e->next)
