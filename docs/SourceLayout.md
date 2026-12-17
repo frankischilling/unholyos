@@ -6478,8 +6478,11 @@ has no temporary of its own. A call with an unknown target or a native
 adapter saves live R9 before evaluating arguments and restores it after
 cleanup. As in `PrsExp.HC::PrsFunCall`, only the indirect target and
 arguments occupy the call's stack slots. `Kernel/KernelA.inc::HC_FRAME_INVOKE`
-aligns the stack at the C++ boundary. The HolyC caller no longer inserts
-an extra word for alignment.
+aligns the stack at the C++ boundary. For more than six arguments the
+adapter pushes the remaining words in reverse order from the HolyC frame.
+If their count is odd, it pushes one padding word first. Argument seven
+then sits next to the C++ return address. The adapter restores the stack
+from RBP before returning to HolyC with the original argument count.
 
 As in `OptPass6.HC::OptPass6Lag`, the mask omits writes hidden in raw
 assembly. An inline `MOV R9` in a known callee can therefore replace a
@@ -7506,6 +7509,12 @@ character layer, including nested comments, multiline quotes, and both
 values of `HL`. The HolyC `DocHighlight` entry point also returns the
 null-terminated array of character and attribute words used by the
 original `ToHtml.HC` demos.
+
+The C++ and NASM editor modes extend `Adam/DolDoc/DocHighlight.HC` for
+the rewrite's own source files. Each slot in their compile-time index
+stores five color bits and an 11-bit offset into a pool of counted words.
+The lookup compares the full spelling on collisions. This leaves more
+room for boot probes below the relocated DVD loader.
 
 `Adam/DolDoc/DocMacro.UCPP` follows Terry A. Davis's macro recorder and
 editor menu. `Kernel/Job.UCPP` records key-down messages while recording is
