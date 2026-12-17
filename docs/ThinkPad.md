@@ -112,6 +112,15 @@ The W541 reserves memory below the usual 2 GiB code heap limit.
 is contiguous. The AHCI build stops it at the end of the usable E820
 range containing 16 MiB. Higher usable ranges go to the data heap.
 
+On systems with at most 2 GiB of RAM, the two heaps normally share
+one pool. When a firmware reservation splits usable RAM, the BIOS AHCI
+build caps the code pool at half the usable memory or the first hole,
+whichever comes first. This leaves room for data below the hole.
+VMware Workstation 17.6.4 with 1 GiB of RAM left only 1 MiB above its
+ACPI reservation. With that range alone, the kernel could not allocate
+the interrupt stacks. The split let the same guest mount the SATA boot
+partition with one and four processors.
+
 The AHCI version of `BHD_CODE` in `Adam/Opt/Boot/BootHD.HC` keeps
 the BIOS stack below the kernel and aligns the disk address packet.
 The first message is `UnholyOS reading kernel`. In `Kernel/KStart16.HC`,
