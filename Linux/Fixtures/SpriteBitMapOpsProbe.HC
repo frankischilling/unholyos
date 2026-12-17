@@ -81,6 +81,31 @@ U0 SpriteTrimRows()
   "Trim rows %d %d %d\n",points,empty,corners;
 }
 
+U0 SpriteCropRows()
+{
+  CDC *src=DCNew(48,8),*dst;
+  I64 x,y,w,i,j,n=0;
+  for (i=0;i<48*8;i++)
+    src->body[i]=(i*37+11)&255;
+  for (x=0;x<8;x++)
+    for (w=1;w<=48-x;w++) {
+      dst=DCExt(src,x+w-1,6,x,1);
+      if (dst->width!=w || dst->height!=6 || dst->color || dst->thick!=1)
+        goto bad;
+      for (y=0;y<6;y++) {
+        i=y*dst->width_internal;
+        if (MemCmp(dst->body+i,src->body+(y+1)*48+x,w)) goto bad;
+        for (j=w;j<dst->width_internal;j++)
+          if (dst->body[i+j]!=TRANSPARENT) goto bad;
+      }
+      n++;
+bad:
+      DCDel(dst);
+    }
+  DCDel(src);
+  "Crop rows %d DONE\n",n;
+}
+
 U0 SpriteBitMapDirectProbe()
 {
   CDoc *doc=DocNew;

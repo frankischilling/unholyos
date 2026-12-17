@@ -196,7 +196,9 @@ inline void CCharacterGraphicsTest::RunSpriteBitMap()
   wait_text("Bitmap operations 7");
   cmd("SpriteTrimRows;");
   wait_text("Trim rows 630 35 35");
-  std::cout << "The bitmap editor outlined and etched its image and passed 700 trim cases\n";
+  cmd("SpriteCropRows;");
+  wait_text("Crop rows 356 DONE");
+  std::cout << "The bitmap editor passed 700 trims and 356 crops with padding checks\n";
 
   cmd("SpriteBitMapDirectProbe;");
   reopen_menu("Trim to Extents");

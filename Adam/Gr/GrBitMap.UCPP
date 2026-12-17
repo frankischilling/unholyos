@@ -551,6 +551,26 @@ extern "C" CDC *DCExtCpp(CDC *dc,int64_t x1,int64_t y1,int64_t x2,int64_t y2,
   }
   CDC *res=DCNewCpp(uint64_t(x2)-x1+1,uint64_t(y2)-y1+1,task,false);
   if (res) {
+    // A transparent source pixel leaves the new transparent fill intact.
+    // For a contained rectangle this gives the source bytes verbatim.
+    // Opaque blits have their own edge masks and word alignment rules.
+    if (dc->body && !(dc->flags&(DCF_SCRN_BITMAP|DCF_NO_TRANSPARENTS)) &&
+        x1>=0 && y1>=0 && x2<dc->width && y2<dc->height &&
+        dc->width_internal>=dc->width) {
+      const auto *src=dc->body+y1*dc->width_internal+x1;
+      auto *dst=res->body;
+      const int64_t w=res->width,h=res->height,stride=res->width_internal;
+      if (w==dc->width_internal && w==stride)
+        MemCpy(dst,src,w*h);
+      else
+        for (int64_t y=0;y<h;y++) {
+          MemCpy(dst,src+y*dc->width_internal,w);
+          if (stride>w)
+            MemSet(dst+w,TRANSPARENT,stride-w);
+          dst+=stride;
+        }
+      return res;
+    }
     DCFillCpp(res,TRANSPARENT);
     GrBlotCpp(res,-uint64_t(x1),-uint64_t(y1),dc);
   }
