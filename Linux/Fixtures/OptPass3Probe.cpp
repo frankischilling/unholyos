@@ -836,6 +836,40 @@ void NamedAssemblyProbe()
         !p.code[automatic].local_reg,"only the addressed named local falls back");
 }
 
+void AssemblyFrameProbe()
+{
+  CProbe p;
+  p.fun.cls.size=-256;
+  for (unsigned width:{1,2,4,8}) {
+    for (unsigned op:{0x89,0x8B}) {
+      for (int disp:{-257,-256,-129,-128,-8,-7,-4,-2,-1,0,8,15,16,24,25,28,30,31,32,
+                    INT32_MIN,INT32_MAX}) {
+        const bool local=disp>=-256 && disp<=-int(width);
+        const bool arg=disp>=16 && disp<=32-int(width);
+        const bool small=disp>=-128 && disp<=127;
+        uint8_t ins[7];
+        size_t n=0;
+        if (width==2 || width==8)
+          ins[n++]=width==2?0x66:0x48;
+        ins[n++]=op-(width==1);
+        const size_t modrm=n++;
+        for (unsigned i=0;i<(small?1U:4U);i++)
+          ins[n++]=uint32_t(disp)>>(8*i);
+        for (unsigned reg=0;reg<8;reg++) {
+          ins[modrm]=(small?0x45:0x85)|(reg<<3);
+          Check(OptAsmRegSafe(ins,n,&p.fun)==((local || arg) && (width==1 || reg<4)),
+                "only scratch MOV operands inside the fixed frame");
+          Check(!OptAsmRegSafe(ins,n-1,&p.fun) && !OptAsmRegSafe(ins,n),
+                "frame MOV needs the entire displacement and a function");
+        }
+      }
+    }
+  }
+  constexpr uint8_t moves[]{0x48,0x8B,0x55,16,0x48,0x89,0x55,0xF8,0x90,0x49,0x89,0xC1};
+  Check(OptAsmRegSafe(moves,9,&p.fun) && !OptAsmRegSafe(moves,sizeof(moves),&p.fun),
+        "frame loads and stores do not hide a write to R9");
+}
+
 void AssemblyLocalsProbe()
 {
   constexpr uint8_t block[]{0x9C,0xFA,0xF3,0x90,0xFB,0x9D,0x90};
@@ -976,6 +1010,7 @@ int main()
     SubSwitchProbe();
     ControlProbe();
     NamedAssemblyProbe();
+    AssemblyFrameProbe();
     AssemblyLocalsProbe();
     LabelUseProbe();
     std::free(cmp.to_reg_vars_map);

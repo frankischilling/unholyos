@@ -135,9 +135,14 @@ bool ICRegArithmetic(CCodeOut &out, const CIntermediateCode *code,
       rhs.rhs.kind==COptRhsKind::Imm32 && !rhs.rhs.from_left) {
     const auto &src=code[rhs.left];
     const auto from=ICLocalReg(src);
-    if (TypeSize(src.type)!=8 || (!from && src.code!=IC_GET_RAX))
+    if (TypeSize(src.type)!=8 || !IsInt(src.type))
       return false;
-    if (reg!=from)
+    CDirectAddress addr;
+    if (DirectAddress(code,src,addr))
+      out.Memory(CMemOp::Load,src.type,addr.base,addr.index,addr.shift,addr.disp,reg);
+    else if (!from && src.code!=IC_GET_RAX)
+      return false;
+    else if (reg!=from)
       out.LocalMove(reg,from);
     out.Instruction(ICBinaryRhs(IC_MUL,rhs.rhs,reg));
     return true;

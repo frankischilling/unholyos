@@ -136,7 +136,7 @@ public:
   bool RegSafe() const
   {
     // A pending fixup can change the bytes after register allocation.
-    return !fixups && !rip && !expressions && OptAsmRegSafe(buf,size);
+    return !fixups && !rip && !expressions && OptAsmRegSafe(buf,size,cc.htc.fun);
   }
 
   size_t Layout(size_t offset)
