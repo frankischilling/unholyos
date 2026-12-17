@@ -198,7 +198,7 @@ DOC_CALLBACKS_PROBE += Linux/Fixtures/CompilerTraceProbe.HC
 DOC_CALLBACKS_PROBE += Linux/Fixtures/CompilerPassTraceProbe.HC Linux/Fixtures/DocRecalcEntriesProbe.HC Linux/Fixtures/DocBinTagProbe.HC Linux/Fixtures/KernelCProbe.HC Linux/Fixtures/ProgressResetProbe.HC
 DOC_CALLBACKS_PROBE += Linux/Fixtures/DocKeySwapProbe.HC Linux/Fixtures/DocLinkTypesProbe.HC Linux/Fixtures/DocAnswerProbe.HC
 DOC_CALLBACKS_TEST_ISO := $(BUILD)/doc-callbacks-test.iso
-TASK_PROBES := Linux/Fixtures/TaskOutputProbe.HC Linux/Fixtures/CharEchoProbe.HC Linux/Fixtures/TaskWaitProbe.HC
+TASK_PROBES := Linux/Fixtures/TaskOutputProbe.HC Linux/Fixtures/CharEchoProbe.HC Linux/Fixtures/TaskWaitProbe.HC Linux/Fixtures/TaskKeyQueueProbe.HC
 CLUSTER_ENTRY_PROBES := $(addprefix Linux/Fixtures/,ClusterEntryProbe.HC ClusterProtectProbe.HC StreamProtectProbe.HC ClusterLockProbe.HC)
 CLUSTER_ENTRY_TEST_ISO := $(BUILD)/cluster-entry-test.iso
 FAT_CLUSTER_PROBES := $(addprefix Linux/Fixtures/,Fat32WholeProbe.HC Fat32NamesProbe.HC Fat32WalkProbe.HC Fat32BufferProbe.HC Fat32ChainCacheProbe.HC Fat32ClusterProbe.HC Fat32ClusterProtectProbe.HC Fat32TouchProbe.HC Fat32InfoProbe.HC)
@@ -1285,7 +1285,7 @@ test-task-output: $(DOC_CALLBACKS_TEST_ISO) $(BOOT_TEST)
 .PHONY: test-task-wait
 test-task-wait: $(DOC_CALLBACKS_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --task-wait "$(QEMU)" $(DOC_CALLBACKS_TEST_ISO)
-
+	$(BOOT_TEST) --task-wait-smp "$(QEMU)" $(DOC_CALLBACKS_TEST_ISO)
 test: test-task-output test-task-wait
 
 .PHONY: test-cluster-entry

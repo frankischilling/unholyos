@@ -75,6 +75,31 @@ The `--ostest-run` mode continues to the suite's own completion message
 or reports a stall.
 An elapsed-time message alone does not verify the later games.
 
+## RawHide through TreeCheckers
+
+`make test-ostest-games` runs stages 18 through 24 separately. The driver
+checks Terry A. Davis's full DVD source byte for byte and compiles the whole
+suite. It then copies two ranges to the guest RAM disk, the declarations
+before `OSTestSuite()` and the statements from `TS("RawHide")` up to
+`TS("RadixDort")` exclusive. It sets the original counter to 18 and runs
+these files with the original game and input routines.
+
+The scratch registry starts with X-Caliber's two tips dismissed
+(`msg_flags=3` in `Apps/X-Caliber/X-Caliber.HC`). The driver checks the
+stage number, description and live drawing callback in a new user task
+for RawHide, KeepAway, XCaliber, Wenceslas, BomberGolf, TheDead and
+TreeCheckers. All seven calls must return. The saved settings run passed
+on both the pinned DVD and UnholyOS with one CPU and 512 MiB of RAM.
+
+```sh
+build/Linux/TestBoot --ostest-games qemu-system-x86_64 build/unholyos.iso build/late
+build/Linux/TestBoot --ostest-games-reference qemu-system-x86_64 /path/to/pinned.iso build/late-stock
+```
+
+Use `make test-ostest-games-fresh` or `--ostest-games-fresh-reference`
+to keep the original registry defaults. This run can stall at the tip
+described below. Both modes leave the installed registry untouched.
+
 ## Remaining work
 
 The baseline native suite advanced past absent BlackDiamond and Talons
@@ -84,8 +109,9 @@ Restoring the six source files fixed those media omissions without changing
 the suite or its assertions. The remaining thirteen demo paths are now
 restored, and the prefix additionally requires actual live draw callbacks
 for Varoom, Rocket, RocketScience, BattleLines, BigGuns, FlapBat, Titanium and
-ToTheFront. Later demos are packaged but not yet individually validated by
-this test. The multicore load test
+ToTheFront. The separate run covers stages 18 through 24. It does not
+verify the transitions from the earlier games or the later demos.
+The multicore load test
 depends on the native compiler build path, which is still incomplete.
 Both the native GCC run and the pinned stock DVD run advanced to XCaliber
 (stage 20) and stalled with the solar-storm tip popup visible. `DoXCaliber` checks for

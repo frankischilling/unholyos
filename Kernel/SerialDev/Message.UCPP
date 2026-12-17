@@ -8,20 +8,17 @@ extern "C" void InputFilterTaskCpp()
   auto *task = CurrentTask();
   auto old_flags = GetRFlags();
   auto *parent = task->last_input_filter_task;
-  task->win_inhibit = WIF_SELF_KEY_DESC;
-  task->task_flags |= TASKF_INPUT_FILTER_TASK;
-  bool old_filter = parent->task_flags & TASKF_FILTER_INPUT;
-  parent->task_flags |= TASKF_FILTER_INPUT;
+  task->win_inhibit = WIG_USER_TASK_DFT;
+  __atomic_fetch_or(&task->task_flags,TASKF_INPUT_FILTER_TASK,__ATOMIC_RELAXED);
+  bool old_filter=__atomic_fetch_or(&parent->task_flags,TASKF_FILTER_INPUT,
+                                    __ATOMIC_ACQ_REL)&TASKF_FILTER_INPUT;
   if (old_filter)
-    task->task_flags |= TASKF_FILTER_INPUT;
-  auto *head = reinterpret_cast<CJob *>(&task->srv_ctrl.next_waiting);
+    __atomic_fetch_or(&task->task_flags,TASKF_FILTER_INPUT,__ATOMIC_RELEASE);
   for (;;) {
     asm volatile("cli" : : : "memory");
-    JobsHndlrCpp(old_flags, task);
-    auto *job = head->next;
-    if (job == head || job->job_code != JOBT_TEXT_INPUT)
+    auto *job=JobInput(task,JOBT_TEXT_INPUT,old_flags);
+    if (!job)
       break;
-    QueRem(*job);
     SetRFlags(old_flags);
     ExePutS(reinterpret_cast<const char *>(job->aux_str), nullptr, 0);
     JobDelCpp(job);
@@ -29,7 +26,8 @@ extern "C" void InputFilterTaskCpp()
   task->next_input_filter_task->last_input_filter_task = task->last_input_filter_task;
   task->last_input_filter_task->next_input_filter_task = task->next_input_filter_task;
   if (!old_filter)
-    task->last_input_filter_task->task_flags &= ~TASKF_FILTER_INPUT;
+    __atomic_fetch_and(&task->last_input_filter_task->task_flags,
+                       ~TASKF_FILTER_INPUT,__ATOMIC_RELEASE);
   task->next_input_filter_task = task->last_input_filter_task = task;
   SetRFlags(old_flags);
 }
@@ -43,15 +41,11 @@ extern "C" int64_t ScanMsgCpp(int64_t *arg1, int64_t *arg2, uint64_t mask,
     KbdMsService();
   auto old_flags = GetRFlags();
   while (TaskValidateCpp(task)) {
-    auto *head = reinterpret_cast<CJob *>(&task->srv_ctrl.next_waiting);
     for (;;) {
       asm volatile("cli" : : : "memory");
-      if (task == CurrentTask())
-        JobsHndlrCpp(old_flags, task);
-      auto *job = head->next;
-      if (job == head || job->job_code != JOBT_MSG)
+      auto *job=JobInput(task,JOBT_MSG,old_flags);
+      if (!job)
         break;
-      QueRem(*job);
       SetRFlags(old_flags);
       auto code = job->msg_code;
       auto b = job->aux2;
@@ -128,7 +122,6 @@ extern "C" uint64_t ScanKeyCpp(int64_t *ch, int64_t *scan_code, uint8_t echo)
 extern "C" int64_t GetKeyCpp(int64_t *scan_code, uint8_t echo, uint8_t raw_cursor)
 {
   auto *task = CurrentTask();
-  auto *head = reinterpret_cast<CJob *>(&task->srv_ctrl.next_waiting);
   int64_t ch, sc;
   bool cursor_on = false;
   while (!ScanKeyCpp(&ch, &sc, false)) {
@@ -139,16 +132,16 @@ extern "C" int64_t GetKeyCpp(int64_t *scan_code, uint8_t echo, uint8_t raw_curso
         cursor_on = cursor;
       }
     }
-    __atomic_fetch_or(&task->task_flags, TASKF_IDLE, __ATOMIC_RELAXED);
     if (IsDbgModeCpp()) {
+      __atomic_fetch_or(&task->task_flags, TASKF_IDLE, __ATOMIC_RELAXED);
       KbdPoll();
     } else {
       auto flags = GetRFlags();
       asm volatile("cli" : : : "memory");
       if (!sys_winmgr_task)
         KbdMsService();
-      if (head->next == head)
-        __atomic_fetch_or(&task->task_flags, TASKF_AWAITING_MSG, __ATOMIC_RELAXED);
+      // A key posted since ScanKey keeps this task runnable across Yield.
+      TaskJobIdle(task,true);
       _YIELD();
       SetRFlags(flags);
     }
