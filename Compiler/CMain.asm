@@ -12,6 +12,8 @@ GLOBAL CInitHC
 EXTERN CInitCpp
 GLOBAL UHC,UiHC,UnHC
 EXTERN UCpp,UiCpp,UnCpp
+GLOBAL InstEntriesCompareHC,InstEntryFindHC,UAsmHashLoadHC
+EXTERN InstEntriesCompareCpp,InstEntryFindCpp,UAsmHashLoadCpp
 
 HOLYC_CPP LexStmt2BinHC,LexStmt2BinCpp,3
 HOLYC_CPP CmpHC,CmpCpp,4
@@ -25,6 +27,9 @@ HOLYC_CPP ExeFile2HC,ExeFile2Cpp,2
 HOLYC_PRINT RunFile2HC,RunFile2Cpp,2
 HOLYC_PRINT StreamExePrintHC,StreamExePrintCpp,1,1
 HOLYC_CPP CInitHC,CInitCpp,0
+HOLYC_CPP InstEntriesCompareHC,InstEntriesCompareCpp,2
+HOLYC_CPP InstEntryFindHC,InstEntryFindCpp,3
+HOLYC_CPP UAsmHashLoadHC,UAsmHashLoadCpp,0
 HOLYC_CPP UHC,UCpp,3
 HOLYC_CPP UiHC,UiCpp,5
 HOLYC_CPP UnHC,UnCpp,3
