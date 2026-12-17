@@ -235,6 +235,8 @@ int main(int argc, char **argv)
     return TestMount(argc,argv,mode);
   if ((argc==4 || argc==5) && (mode=="--ata-report" || mode=="--ata-report-reference"))
     return TestATAReport(argc,argv,mode.ends_with("-reference"));
+  if ((argc==4 || argc==5) && mode=="--ata-lba48")
+    return TestATALBA48(argc,argv);
   if ((argc==4 || argc==5) &&
       (mode=="--dsk-prt" || mode=="--dsk-prt-reference" || mode=="--dsk-prt-source"))
     return TestDskPrt(argc,argv,mode);
