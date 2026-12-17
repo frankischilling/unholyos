@@ -11,7 +11,8 @@ make run
 
 For an Intel iMac, see [live EFI boot and USB input](iMac.md).
 For the ThinkPad W541, use the [BIOS and AHCI disk build](ThinkPad.md).
-The W541 boots from the SATA SSD. Its SATA DVD drive is unsupported.
+The W541 boots from the SATA SSD. After startup, follow the
+[SATA DVD instructions](ThinkPad.md#sata-dvd-drive) to read a disc.
 
 ## Running the DVD in QEMU
 

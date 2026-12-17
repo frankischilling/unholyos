@@ -80,6 +80,6 @@ There are also changes to how windows route input, how tasks are cleaned up, and
 
 ## What still needs testing
 
-The camera drivers target the built-in devices on the iMac8,1 and ThinkPad W541. Other USB cameras remain untested. The W541 still needs physical headphone and microphone checks and a driver for its SATA optical drive. Matching the full HolyC language and runtime, all tools and games, and behavior across the supported hardware remains broader than the individual tests reported here. [iMac hardware tracking](https://github.com/frankischilling/unholyos/issues/992) · [W541 limits](docs/ThinkPad.md#hardware-coverage) · [Rewrite audit](docs/RewriteAudit.md)
+The camera drivers target the built-in devices on the iMac8,1 and ThinkPad W541. Other USB cameras remain untested. The W541 build can read [SATA DVDs](docs/ThinkPad.md#sata-dvd-drive) after booting from the SSD. Headphone and microphone checks still need a physical W541. The rewrite still has gaps in HolyC, the runtime, tools, games and hardware support. [iMac hardware tracking](https://github.com/frankischilling/unholyos/issues/992) · [W541 limits](docs/ThinkPad.md#hardware-coverage) · [Rewrite audit](docs/RewriteAudit.md)
 
 For source mappings and remaining differences, see the [rewrite audit](docs/RewriteAudit.md) and [source layout](docs/SourceLayout.md).

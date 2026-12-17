@@ -442,8 +442,15 @@ static int64_t BlkDevAddATA(CBlkDev *bd,int64_t prt_num,bool whole_drv,bool make
 static int64_t BlkDevAddATAPI(CBlkDev *bd,bool make_free)
 {
   if (bd->first_drv_let<'T' || bd->first_drv_let>'Z' ||
-      (!bd->base0 && !sys_efi.dvd) || bd->base0>UINT16_MAX-7 || bd->unit>1)
+      (!bd->base0 && !sys_efi.dvd) || bd->unit>1 ||
+      (bd->base0>UINT16_MAX-7 && !(BootAHCI() && AHCIDVDMatches(*bd))))
     return 0;
+  if (BootAHCI() && AHCIDVDMatches(*bd))
+    for (unsigned i=0;i<BLKDEVS_NUM;i++) {
+      auto &other=blkdev.blkdevs[i];
+      if (other.bd_signature==BD_SIGNATURE_VAL && AHCIDVDMatches(other))
+        return 0;
+    }
   char letter=bd->first_drv_let;
   if (!make_free)
     while (letter<='Z' && (MountedDrive(letter) ||
@@ -808,6 +815,8 @@ static CDrv *BootHDMount()
       return nullptr;
     if (sys_efi.dvd && !kcfg_dont_probe)
       MountEFIDVD();
+    if (BootAHCI() && !kcfg_dont_probe)
+      MountAHCIDVD();
     auto *drive=MountedDrive(let);
     return drive && drive->bd && AHCIMatches(*drive->bd) && BlkDevInitCpp(drive->bd)
                ? drive : nullptr;

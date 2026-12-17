@@ -114,6 +114,23 @@ static bool ATARepExitAllApplications()
   return ch=='s' || ch=='S';
 }
 
+// PCIClassFind scans the whole bus for each programming interface on
+// AHCI boots. Skip absent interfaces while keeping ATARep's hint order.
+static void IDEInterfaces(uint8_t (&present)[256])
+{
+  for (unsigned b=0;b<SYS_PCI_BUSES;b++)
+    for (unsigned d=0;d<32;d++) {
+      if (PCIReadU16(b,d,0,0)==0xFFFF)
+        continue;
+      unsigned count=PCIReadU8(b,d,0,14)&128?8:1;
+      for (unsigned f=0;f<count;f++) {
+        auto id=PCIReadU32(b,d,f,8);
+        if (id>>16==0x0101)
+          present[(id>>8)&255]=1;
+      }
+    }
+}
+
 // Port of the ATA report in Kernel/BlkDev/DskATAId.HC by Terry A. Davis.
 extern "C" int64_t ATARepCpp(uint8_t pmt,uint8_t just_ide,CATARep **_head)
 {
@@ -122,6 +139,11 @@ extern "C" int64_t ATARepCpp(uint8_t pmt,uint8_t just_ide,CATARep **_head)
   if (pmt && ATARepExitAllApplications())
     return 0;
 
+  uint8_t present[256]{};
+  if (BootAHCI() && !just_ide) {
+    IDEInterfaces(present);
+    MountAHCIDVD();
+  }
   uint64_t unlock_flags=0;
   for (size_t i=0;i<BLKDEVS_NUM;i++)
     if (blkdev.blkdevs[i].bd_signature==BD_SIGNATURE_VAL &&
@@ -129,12 +151,16 @@ extern "C" int64_t ATARepCpp(uint8_t pmt,uint8_t just_ide,CATARep **_head)
       unlock_flags|=uint64_t(1)<<i;
 
   int64_t cnt=0,num_hints=0;
+  if (BootAHCI() && !just_ide)
+    AHCIReport();
   auto report=[&](uint32_t base0,uint32_t base1,const char *name) {
     ATARepEntry(base0,base1,0,name,_head,num_hints);
     ATARepEntry(base0,base1,1,name,_head,num_hints);
   };
   if (!just_ide)
     for (uint64_t k=0;k<256;k++) {
+      if (BootAHCI() && !present[k])
+        continue;
       for (uint32_t i=0;i<=UINT16_MAX;i++) {
         int32_t pci=PCIClassFind(0x010100+k,i);
         if (pci<0)
@@ -282,6 +308,8 @@ int64_t MountEFIDVD()
 
 extern "C" int64_t MountIDEAutoCpp()
 {
+  if (BootAHCI())
+    return blkdev.mount_ide_auto_cnt=MountAHCIDVD();
   if (sys_efi.dvd)
     return blkdev.mount_ide_auto_cnt=MountAHCI()+MountEFIDVD()+MountUSB();
   int64_t res=0;
