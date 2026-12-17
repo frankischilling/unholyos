@@ -302,7 +302,7 @@ DOC_FIND_PROBE := Linux/Fixtures/DocFindProbe.HC
 DOC_RENUM_ASM_PROBE := Linux/Fixtures/DocRenumAsmProbe.HC
 DOC_CODE_TOOLS_PROBE := Linux/Fixtures/DocCodeToolsProbe.HC
 DOC_FIND_TEST_ISO := $(BUILD)/doc-find-test.iso
-DOC_UNDO_PROBE := Linux/Fixtures/DocUndoProbe.HC
+DOC_UNDO_PROBE := Linux/Fixtures/DocUndoProbe.HC Linux/Fixtures/DocUndoApiProbe.HC
 DOC_UNDO_TEST_ISO := $(BUILD)/doc-undo-test.iso
 REGISTRY_DEMO := Demo/RegistryDemo.HC
 REGISTRY_PROBE := Linux/Fixtures/RegistryProbe.HC
@@ -930,7 +930,7 @@ $(DOC_FIND_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(DOC_
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(DOC_FIND_PROBE) --file $(DOC_RENUM_ASM_PROBE) --file $(DOC_CODE_TOOLS_PROBE)
 
 $(DOC_UNDO_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(DOC_UNDO_PROBE) Linux/Fixtures/DocPage.HC $(COMPILER_RESOURCE) $(COMPILER_MODULE)
-	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(DOC_UNDO_PROBE) --file Linux/Fixtures/DocPage.HC
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(DOC_UNDO_PROBE)) --file Linux/Fixtures/DocPage.HC
 
 $(KEY_MAP_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(KEY_MAP_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(KEY_MAP_PROBE)

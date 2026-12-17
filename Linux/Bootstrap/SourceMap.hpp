@@ -33,9 +33,15 @@ struct CSourceMapLine
   uint32_t line;
 };
 
-static std::map<std::string,CSourceMapLine,std::less<>> SourceMapWrappers()
+struct CAssemblySite
 {
-  std::map<std::string,CSourceMapLine,std::less<>> wrappers;
+  CSourceMapLine location;
+  bool label;
+};
+
+static std::map<std::string,CAssemblySite,std::less<>> SourceMapWrappers()
+{
+  std::map<std::string,CAssemblySite,std::less<>> wrappers;
   const auto read=[&](const std::filesystem::path &path) {
     if (path.extension()!=".asm")
       return;
@@ -46,16 +52,29 @@ static std::map<std::string,CSourceMapLine,std::less<>> SourceMapWrappers()
       if (start==row.npos)
         continue;
       const std::string_view text(row.data()+start,row.size()-start);
-      const auto space=text.find_first_of(" \t");
-      const auto macro=text.substr(0,space);
-      if (space==text.npos || (macro!="HOLYC_CPP" && macro!="HOLYC_PRINT"))
-        continue;
-      const auto label=text.find_first_not_of(" \t",space);
-      const auto end=text.find_first_of(", \t",label);
-      if (label==text.npos || end==text.npos)
-        continue;
-      auto [entry,inserted]=wrappers.try_emplace(std::string(text.substr(label,end-label)),
-                                                CSourceMapLine{path.generic_string(),line});
+      const auto space=text.find_first_of(" \t;\r");
+      const auto token=text.substr(0,space);
+      const bool label=token.ends_with(':');
+      std::string_view name;
+      if (label) {
+        if (token.starts_with('.') || token.starts_with('%'))
+          continue;
+        name=token.substr(0,token.size()-1);
+      } else {
+        // These macros define the entry point named by their first argument.
+        if (space==text.npos || (token!="HOLYC_CPP" && token!="HOLYC_PRINT" &&
+            token!="MESH_ENTRY" && token!="GR_DEPTH_GUEST" && token!="GR_PRINT" &&
+            token!="DOC_TREE_PRINT" && token!="HEAP_ALLOC_HOLYC" &&
+            token!="CALL_HOLYC_CALLBACK"))
+          continue;
+        const auto arg=text.find_first_not_of(" \t",space);
+        const auto end=text.find_first_of(", \t",arg);
+        if (arg==text.npos || end==text.npos)
+          continue;
+        name=text.substr(arg,end-arg);
+      }
+      auto [entry,inserted]=wrappers.try_emplace(std::string(name),
+                            CAssemblySite{{path.generic_string(),line},label});
       if (!inserted)
         entry->second={};
     }

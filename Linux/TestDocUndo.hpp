@@ -30,6 +30,11 @@ inline void CCharacterGraphicsTest::RunDocUndo()
     wait_text("Doc undo 1F");
   }
   if (reference)
+    upload("Linux/Fixtures/DocUndoApiProbe.HC",true);
+  else
+    enter_setup(R"(ExeFile("::/DocUndoApiProbe.HC");)");
+  wait_text("Undo API FF border FF DONE");
+  if (reference)
     upload("Linux/Fixtures/DocPage.HC",true);
   else
     enter_setup(R"(ExeFile("::/DocPage.HC");)");

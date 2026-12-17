@@ -36,6 +36,9 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.wait_text("HOLYC_CPP DocGoToLineHC,DocGoToLineCpp");
   test.snapshot("doldoc-wrapper-link");
   test.key("shift-esc");
+  test.enter_setup(R"(Ed("MN:DocUndoDel");)");
+  test.wait_text("DocUndoDelHC:");
+  test.key("shift-esc");
   test.enter_setup(R"(Ed("FF:::/Adam/DolDoc/DocFind.UCPP,DocGoToLineCpp");)");
   test.wait_text("bool DocGoToLineCpp(CDoc *doc");
   test.key("shift-esc");
@@ -82,6 +85,11 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:COptReg","Compiler/CompilerA.UHPP");
   verify_source("MN:CIntermediateCode","Kernel/KernelACompiler.UHPP");
   verify_source("MN:intermediate_code_table","Compiler/CInit.UCPP");
+  verify_source("MN:EdMoreCB","Adam/DolDoc/DocEd.asm");
+  verify_source("MN:DocCaptureUndo","Adam/DolDoc/DocFile.asm");
+  verify_source("MN:EdLinkCvt","Adam/DolDoc/DocLink.asm");
+  verify_source("MN:CAlloc","Kernel/Mem/MAllocFree.asm");
+  verify_source("MN:DocTreeWrite","Kernel/KUtils.asm");
   test.enter_setup(R"(Ed("MN:COptReg");)");
   test.wait_text("struct COptReg");
   test.key("shift-esc");

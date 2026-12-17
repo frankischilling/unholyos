@@ -119,6 +119,8 @@
       KERNEL_EXPORT("MemTaskHeap", reinterpret_cast<uintptr_t>(MemTaskHeap))
       KERNEL_EXPORT("EdCursorRight", reinterpret_cast<uintptr_t>(EdCursorRight))
       KERNEL_EXPORT("DocCaptureUndo", reinterpret_cast<uintptr_t>(DocCaptureUndo))
+      KERNEL_EXPORT("DocUndoRestore", reinterpret_cast<uintptr_t>(DocUndoRestore))
+      KERNEL_EXPORT("DocUndoDel", reinterpret_cast<uintptr_t>(DocUndoDel))
       KERNEL_EXPORT("DocEntryInsert", reinterpret_cast<uintptr_t>(DocEntryInsert))
       KERNEL_EXPORT("DocEntryNewTag", reinterpret_cast<uintptr_t>(DocEntryNewTag))
       KERNEL_EXPORT("DocRemSoftNewLines", reinterpret_cast<uintptr_t>(DocRemSoftNewLines))
