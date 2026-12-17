@@ -693,24 +693,20 @@ static bool DrvRefresh(CDrv &dv,bool invalidate,bool probe)
     return false;
   bool initialized=bd.flags&BDF_INITIALIZED;
   if (!BlkDevEnsureInitialized(bd)) return false;
+  // A fresh optical mount already cleared the block and resident caches.
+  if (!initialized && bd.type==BDT_ATAPI) return true;
   if (invalidate) {
     DskCacheInvalidate2Cpp(&dv);
     DrvResidentClear(dv);
-    if (bd.type==BDT_ATAPI && !(bd.flags&BDF_READ_ONLY_OVERRIDE)) {
+    if (bd.type==BDT_ATAPI && !(bd.flags&BDF_READ_ONLY_OVERRIDE) &&
+        !BlkDevMediaPinned(bd)) {
       uint16_t disabled=dv.fs_type&~FSG_TYPE_MASK;
-      if (initialized) {
-        bool okay=(!probe || (ATAProbe(bd)==BDT_ATAPI &&
-                              ATAPIStartStop(bd,true))) &&
-                  ATAPIReadCapacity(bd) && ISOInit(dv) &&
-                  (dv.fs_type==FSt_ISO9660 || DrvFATCacheInit(dv));
-        dv.fs_type|=disabled;
-        if (!okay) {
-          bd.flags&=~BDF_INITIALIZED;
-          DrvFATCacheReset(dv);
-          return false;
-        }
+      bool okay=ISOInit(dv,probe);
+      dv.fs_type|=disabled;
+      if (!okay) {
+        bd.flags&=~BDF_INITIALIZED;
+        return false;
       }
-      DrvFreeListClear(dv);
     }
   }
   return true;
@@ -732,6 +728,7 @@ static bool DrvChangeMedia(CDrv &dv)
 {
   if (!BlkDevLockTarget(dv.bd)) return false;
   CDiskLock lock(dv);
+  if (BlkDevMediaPinned(*dv.bd)) return false;
   bool invalidate=(dv.bd->flags&(BDF_INITIALIZED|BDF_REMOVABLE))==
                   (BDF_INITIALIZED|BDF_REMOVABLE);
   if (!DrvRefresh(dv,invalidate,invalidate)) return false;
@@ -742,8 +739,6 @@ static bool DrvChangeMedia(CDrv &dv)
 extern "C" void DskChgCpp(uint8_t drv_let)
 {
   auto *dv=Let2DrvCpp(drv_let,true);
-  if (dv->bd && BlkDevMediaPinned(*dv->bd))
-    RaiseHolyC(0x767244); // Drv
   if (!DrvChangeMedia(*dv)) RaiseHolyC(0x767244); // Drv
   DrvCpp(drv_let);
 }

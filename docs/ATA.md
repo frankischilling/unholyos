@@ -53,3 +53,25 @@ stock TempleOS and UnholyOS printed `Whole ATA device 0F` on each boot
 in the same QEMU configuration. The large-disk result covers UnholyOS
 in the two VMs. Physical IDE hardware and stock TempleOS on the large
 image remain unverified.
+
+## Changing an optical disc
+
+`Kernel/BlkDev/DskDrv.HC` locks the drive and invalidates its cache
+on a disc change. `DskCDDVD.HC` starts `ISOInit` with an empty ISO9660
+volume. The C++ driver clears the previous RedSea bitmap, free list,
+volume offsets and root before probing the replacement. An open tray can
+fail READ CAPACITY before the first descriptor arrives. In that case,
+UnholyOS reports `Drv`, leaves the device uninitialized and sets
+`max_blk` to -1. A new `DskChg` can mount the next disc in the same slot.
+The drive lock also protects the check for images that still need the disc.
+
+`BlkDevInit` follows `DskBlkDev.HC` when sizing ATAPI reads. A batch
+uses at most a quarter of the disk cache, rounded down to a DVD sector,
+with a minimum of 128 and a maximum of 8,192 logical blocks.
+
+`make test-dvd-volume-descriptor` rejects a malformed descriptor,
+restores the boot DVD, ejects it and checks the empty drive before
+reloading RedSea. To check raw and expanded file bytes through three
+disc changes, set `UNHOLYOS_SUPPLEMENTAL_MEDIA` to the directory holding
+`TOS_Supplemental1.ISO.C` through `TOS_Supplemental3.ISO.C` and run
+`make test-supplemental-raw`. The test reads one hymn from each disc.

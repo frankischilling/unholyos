@@ -708,6 +708,8 @@ bool ATAPIReadBytes(const CBlkDev &bd, uint8_t *buf, uint64_t pos, size_t bytes)
   uint64_t limit = (uint64_t(bd.max_blk) + 1) * BLK_SIZE;
   if (pos > limit || bytes > limit - pos)
     return false;
+  uint32_t batch=bd.max_reads/(DVD_BLK_SIZE/BLK_SIZE);
+  if (!batch || batch>0x800) batch=0x800;
   uint8_t sector[DVD_BLK_SIZE];
   while (bytes) {
     uint32_t lba = pos / DVD_BLK_SIZE;
@@ -715,7 +717,7 @@ bool ATAPIReadBytes(const CBlkDev &bd, uint8_t *buf, uint64_t pos, size_t bytes)
     size_t take, left = DVD_BLK_SIZE - offset;
     if (!offset && bytes >= DVD_BLK_SIZE) {
       size_t sectors = bytes / DVD_BLK_SIZE;
-      uint32_t count = sectors < 0x800 ? sectors : 0x800;
+      uint32_t count = sectors < batch ? sectors : batch;
       if (!ATAPIReadBlks2(bd, buf, lba, count))
         return false;
       take = size_t{count} * DVD_BLK_SIZE;

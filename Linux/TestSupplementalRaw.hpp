@@ -34,6 +34,7 @@ static void VerifySupplementalRaw(CCharacterGraphicsTest &test,const fs::path &b
   test.cmd("WinMax;AutoComplete(0);DocClear(,1);");
   test.cmd("CBlkDev *rawbd=BlkDevNextFreeSlot('B',BDT_RAM);");
   test.cmd("rawbd->max_blk=511;BlkDevAdd(rawbd,,0,1);Drv('B');");
+  test.wait_text("B:/>");
   test.enter_setup("if(!Let2Drv('C',0))ATAMount('C',BDT_ATA,0x1F0,0x3F4,0);");
   if (test.reference)
     test.upload(fs::absolute("Home/Supplemental/Sup1Utils/FileRaw.HC"),true);
