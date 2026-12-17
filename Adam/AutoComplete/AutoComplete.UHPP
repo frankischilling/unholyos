@@ -4,6 +4,8 @@
 
 struct CTask;
 struct CDoc;
+struct CDocEntryBase;
+struct CHashAC;
 
 constexpr char AC_STANDBY[] = "::/Doc/StandBy.DD.Z";
 inline constexpr char ACD_WORD_FILENAME[] = "/Adam/AutoComplete/ACWords.DATA.Z";
@@ -11,6 +13,15 @@ inline constexpr char ACD_DEF_FILENAME[] = "/Adam/AutoComplete/ACDefs.DATA";
 inline constexpr char ACD_DEF_FILENAME_Z[] = "/Adam/AutoComplete/ACDefs.DATA.Z";
 
 bool ACWordChar(uint8_t ch);
+extern "C" CHashAC *ACHashAddCpp(const char *word);
+extern "C" void ACSingleFileAddCpp(uint8_t *buf);
+extern "C" void ACMainFileLstTraverseCpp(const char *mask);
+extern "C" void ACDDictWordsAddCpp(const char *word);
+extern "C" void ACDocRstCpp(int64_t left,int64_t top);
+extern "C" int64_t ACSkipCrapCpp(const char *src,int64_t len);
+extern "C" int64_t ACPriorWordInStrCpp(const char *src,char *dst,int64_t len,int64_t buf_size);
+extern "C" void ACFillInAddCpp(CHashAC *word);
+extern "C" void ACPutChoicesCpp(CDoc &doc,CDocEntryBase *entry,CTask *task,uint8_t force_refresh);
 extern "C" void ACInitCpp(const char *mask);
 extern "C" void ACDWordsLoadCpp();
 extern "C" uint8_t *ACDWordPtAtCpp(const char *word);

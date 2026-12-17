@@ -186,6 +186,8 @@ constexpr std::string_view compiler_public_names[]{
     "DocEntryDel", "DocEntryCopy", "DocInsEntry", "DocUpdateTaskDocs",
     "DocUndoDel", "DocUndoCntSet", "DocCaptureUndo", "DocUndoRestore",
     "DrawCtrls", "WinCursorPosSet", "ACDFillin", "ACDDef", "ACFillIn", "ACMan",
+    "ACHashAdd", "ACSingleFileAdd", "ACMainFileLstTraverse", "ACDDictWordsAdd",
+    "ACDocRst", "ACSkipCrap", "ACPriorWordInStr", "ACFillInAdd", "ACPutChoices",
     "DocBinDel", "DocDump", "DocPutLine", "DocD", "DocDm", "DBlk", "DClus", "Dump",
     "EdSprite", "FindWiz",
     "DocDblBufStart", "DocDblBufEnd", "DocDblBufSwap", "DocLineRead", "DocLineWrite",
@@ -555,9 +557,16 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "DirTreeDelCpp", "FileUtilityFlags", "DocReadCpp",
       "SettingsPushCpp", "SettingsPopCpp", "StrCpyCpp"};
   constexpr std::string_view win_registry_imports[]{"F64SubBits", "tSCpp", "RegWriteCpp"};
+  constexpr std::string_view ac_imports[]{
+      "ACHashAddCpp", "ACSingleFileAddCpp", "ACMainFileLstTraverseCpp",
+      "ACDDictWordsAddCpp", "ACDocRstCpp", "ACSkipCrapCpp", "ACPriorWordInStrCpp",
+      "ACFillInAddCpp", "ACPutChoicesCpp"};
   Check(native_imports == 150 + std::size(home_imports) + std::size(doc_output_imports) +
             std::size(iso_writer_imports) + std::size(doc_conversion_imports) +
-            std::size(win_registry_imports) + std::size(ode_imports) &&
+            std::size(win_registry_imports) + std::size(ode_imports) + std::size(ac_imports) &&
+            std::ranges::all_of(ac_imports, [&](auto name) {
+              return import_names.contains("__unholyos_sysv." + std::string(name));
+            }) &&
             data_imports == 60 && import_names.contains("doldoc") &&
             import_names.contains("SYS_COMPILE_TIME") &&
             import_names.contains("sys_os_version") &&

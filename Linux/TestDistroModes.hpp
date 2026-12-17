@@ -152,6 +152,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--supplemental-binrep" || mode == "--supplemental-binrep-reference" ||
       mode == "--compiler-headers" || mode == "--compiler-headers-reference" ||
       mode == "--tour-programs" || mode == "--tour-programs-reference" ||
+      mode == "--tour-source" || mode == "--tour-source-reference" ||
       mode == "--supplemental-runtime" || mode == "--supplemental-runtime-reference" ||
       mode == "--supplemental-editing" || mode == "--supplemental-editing-reference" ||
       mode == "--supplemental-movie-bmp" || mode == "--supplemental-movie-bmp-reference" ||

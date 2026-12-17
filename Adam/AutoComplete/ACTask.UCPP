@@ -9,8 +9,10 @@ extern "C" int64_t ScanMsgCpp(int64_t *arg1, int64_t *arg2, uint64_t mask,
 extern "C" bool DocCursorCpp(bool show, CDoc *doc);
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 
-static void ACDDictWordsAdd(const char *word)
+extern "C" void ACDDictWordsAddCpp(const char *word)
 {
+  if (!word || !*word)
+    return;
   auto *record = ACDWordPtAtCpp(word);
   if (!record)
     return;
@@ -26,7 +28,7 @@ static void ACDDictWordsAdd(const char *word)
   acd.num_fillins = i;
 }
 
-static void ACDocRst(int64_t left, int64_t top)
+extern "C" void ACDocRstCpp(int64_t left,int64_t top)
 {
   auto *task = CurrentTask();
   auto *doc = DocPut();
@@ -52,19 +54,29 @@ static void ACDocShow()
   WinZBufUpdateCpp();
 }
 
-static void ACPriorWordInStr(const char *src, char *dst, int64_t len,
-                             size_t buf_size)
+extern "C" int64_t ACSkipCrapCpp(const char *src,int64_t len)
+{
+  while (len>0 && !ACWordChar(src[len-1]))
+    len--;
+  return len;
+}
+
+extern "C" int64_t ACPriorWordInStrCpp(const char *src,char *dst,int64_t len,
+                                       int64_t buf_size)
 {
   int64_t i = len;
   while (i > 0 && ACWordChar(src[i - 1]))
     i--;
-  size_t count = 0;
-  while (i < len && count + 1 < buf_size)
-    dst[count++] = src[i++];
+  int64_t count=0;
+  while (i+count<len && count+1<buf_size) {
+    dst[count]=src[i+count];
+    count++;
+  }
   dst[count] = 0;
+  return i;
 }
 
-static void ACFillInAdd(CHashAC *word)
+extern "C" void ACFillInAddCpp(CHashAC *word)
 {
   if (ac.num_fillins >= AC_FILLINS_NUM &&
       word->hits <= ac.fillin_hits[ac.num_fillins - 1])
@@ -81,8 +93,8 @@ static void ACFillInAdd(CHashAC *word)
     ac.num_fillins++;
 }
 
-static void ACPutChoices(CDoc &focus_doc, CDocEntryBase *entry,
-                         CTask *focus_task, bool force_refresh)
+extern "C" void ACPutChoicesCpp(CDoc &focus_doc,CDocEntryBase *entry,
+                                 CTask *focus_task,uint8_t force_refresh)
 {
   const auto deadline = GetTSC() + (uint64_t(cnts.time_stamp_freq) >> 1);
   int64_t data_col;
@@ -92,7 +104,7 @@ static void ACPutChoices(CDoc &focus_doc, CDocEntryBase *entry,
     return;
   const auto len = int64_t(StrLen(src));
   char word[256];
-  ACPriorWordInStr(src, word, data_col > len ? len : data_col, sizeof(word));
+  ACPriorWordInStrCpp(src,word,data_col>len?len:data_col,sizeof(word));
   Free(src);
   ac.partial_len = StrLen(word);
   if (!force_refresh && ac.cur_word &&
@@ -109,8 +121,8 @@ static void ACPutChoices(CDoc &focus_doc, CDocEntryBase *entry,
       for (auto *item = ac.hash_table->body[i]; item; item = item->next)
         if ((item->type & HTT_WORD) &&
             !StrNCmpCpp(word, item->str, ac.partial_len))
-          ACFillInAdd(reinterpret_cast<CHashAC *>(item));
-  ACDocRst(51, 13);
+          ACFillInAddCpp(reinterpret_cast<CHashAC *>(item));
+  ACDocRstCpp(51,13);
   if (!*word) {
     if (FileFindCpp(AC_STANDBY, nullptr, FUF_JUST_FILES))
       TypeCpp(AC_STANDBY, 0);
@@ -122,12 +134,11 @@ static void ACPutChoices(CDoc &focus_doc, CDocEntryBase *entry,
     const auto *match = ac.fillin_matches[i]->hash.str;
     const uint64_t label[]{uint64_t(i + 1)};
     PrintCpp("$GREEN$F%02d$FG$ ", 1, label);
-    const auto *sym = TaskValidateCpp(focus_task)
-                          ? reinterpret_cast<CHashSrcSym *>(HashFind(
-                                match, focus_task->hash_table, HTG_SRC_SYM))
-                          : nullptr;
+    const auto *entry=TaskValidateCpp(focus_task)?
+        HashFind(match,focus_task->hash_table,HTG_SRC_SYM):nullptr;
+    const auto *sym=HashSourceSymbol(entry);
     if (sym && sym->src_link) {
-      if (sym->hash.type & HTF_PUBLIC)
+      if (entry->type & HTF_PUBLIC)
         PutS("$RED$");
       const uint64_t args[]{reinterpret_cast<uintptr_t>(match),
                             reinterpret_cast<uintptr_t>(sym->src_link)};
@@ -138,7 +149,7 @@ static void ACPutChoices(CDoc &focus_doc, CDocEntryBase *entry,
     }
   }
   if (acd.has_words)
-    ACDDictWordsAdd(word);
+    ACDDictWordsAddCpp(word);
 }
 
 static void ACTaskNormal(int64_t sc, int64_t last_sc, CTask *focus_task,
@@ -157,7 +168,7 @@ static void ACTaskNormal(int64_t sc, int64_t last_sc, CTask *focus_task,
         entry = entry->last;
       while (entry->last != head && entry->last->Type() != DOCT_NEW_LINE)
         entry = entry->last;
-      ACPutChoices(*doc, entry, focus_task, sc != last_sc);
+      ACPutChoicesCpp(*doc,entry,focus_task,sc!=last_sc);
     } else {
       DocUnlock(*doc);
     }
@@ -180,12 +191,12 @@ static void ACTaskCtrl(int64_t sc, int64_t last_sc, CTask *focus_task,
     bool key_desc = TaskValidateCpp(original_focus_task) &&
                     !(original_focus_task->win_inhibit & WIF_SELF_KEY_DESC);
     if (sc & SCF_ALT) {
-      ACDocRst(27, 3);
+      ACDocRstCpp(27,3);
       if (key_desc)
         KeyMapFamily(original_focus_task, 0, !shift, shift);
       KeyMapCtrlAltFamily(!shift, shift);
     } else if (key_desc) {
-      ACDocRst(27, 3);
+      ACDocRstCpp(27,3);
       KeyMapFamily(original_focus_task, SCF_CTRL, !shift, shift);
     }
   }
@@ -197,7 +208,7 @@ static void ACTaskAlt(int64_t sc, int64_t last_sc, CTask *original_focus_task)
   if (sc != last_sc && TaskValidateCpp(original_focus_task) &&
       !(original_focus_task->win_inhibit & WIF_SELF_KEY_DESC)) {
     bool shift = sc & SCF_SHIFT;
-    ACDocRst(27, 3);
+    ACDocRstCpp(27,3);
     KeyMapFamily(original_focus_task, SCF_ALT, !shift, shift);
   }
   ACDocShow();

@@ -315,12 +315,12 @@ constexpr uint64_t FUG_FILE_FIND =
     FUF_JUST_DIRS | FUF_JUST_FILES | FUF_Z_OR_NOT_Z | FUF_SCAN_PARENTS;
 #define UNHOLYCPP_MASK "*.UCPP;*.UHPP;*.UCPP.Z;*.UHPP.Z"
 #define SOURCE_MASK "*.HC*;*.HH*;*.IN*;*.PRJ*;" UNHOLYCPP_MASK
-constexpr char FILEMASK_JIT[] = "*.HC*;*.HH*",
-               FILEMASK_AOT[] = "*.HC*;*.HH*;*.PRJ*",
-               FILEMASK_SRC[] = SOURCE_MASK,
-               FILEMASK_DD[] = SOURCE_MASK ";*.DD*",
-               FILEMASK_TXT[] = SOURCE_MASK ";*.DD*;*.TXT*",
-               FILEMASK_GR[] = "*.GR*";
+static constexpr auto &FILEMASK_JIT="*.HC*;*.HH*";
+static constexpr auto &FILEMASK_AOT="*.HC*;*.HH*;*.PRJ*";
+static constexpr auto &FILEMASK_SRC=SOURCE_MASK;
+static constexpr auto &FILEMASK_DD=SOURCE_MASK ";*.DD*";
+static constexpr auto &FILEMASK_TXT=SOURCE_MASK ";*.DD*;*.TXT*";
+static constexpr auto &FILEMASK_GR="*.GR*";
 
 struct [[gnu::packed]] CBlkDev
 {
