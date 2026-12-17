@@ -35,32 +35,6 @@ static void FunCall(CCodeOut &out,CHashFun &fun)
   }
 }
 
-// OptIC4 forwards registers, literals and direct memory operands to the
-// consuming instruction. Computed expressions need a result slot.
-struct CIntOperand
-{
-  const CIntermediateCode &node;
-  CBranchMemory mem{};
-  uint8_t reg;
-  bool ready;
-
-  CIntOperand(CCodeOut &out,const CIntermediateCode *code,uint32_t index)
-      : node(code[index]),reg(ICLocalReg(node)),
-        ready(reg || node.code==IC_IMM_I64 ||
-              (IsInt(node.type) && ICBranchMemory(out,code,node,mem))) {}
-
-  void Load(CCodeOut &out,uint8_t dst) const
-  {
-    if (reg) {
-      if (reg!=dst)
-        out.LocalMove(dst,reg);
-    } else if (node.code==IC_IMM_I64)
-      out.MoveImmediate(dst,node.data);
-    else
-      ICBranchMemOp(out,CMemOp::Load,node.type,mem,dst);
-  }
-};
-
 static void ICQueInit(CCodeOut &out,uint8_t head)
 {
   out.Memory(CMemOp::Store,RT_I64,head,16,0,0,head);
@@ -640,11 +614,15 @@ void EmitAssignResult(CCodeOut &out,const CIntermediateCode &node,
   }
 }
 
-static bool EmitLogical(CCodeOut &out,const CIntermediateCode *code,
+static bool EmitIntPair(CCodeOut &out,const CIntermediateCode *code,
                         const CIntermediateCode &node,unsigned depth,unsigned slots)
 {
   const CIntOperand left(out,code,node.left),right(out,code,node.right);
-  uint8_t reg=left.reg?left.reg:2;
+  const bool compare=ICIsComparison(node.code);
+  const bool logical=ICIsLogical(node.code);
+  const bool imm_shift=(node.code==IC_SHL || node.code==IC_SHR) &&
+                       right.node.code==IC_IMM_I64;
+  uint8_t reg=left.reg?left.reg:(compare || logical?2:0);
   const bool both=!left.ready && !right.ready;
   const bool use_r9=both && node.stack_reg && !out.r9_live;
   if (!left.ready) {
@@ -659,12 +637,13 @@ static bool EmitLogical(CCodeOut &out,const CIntermediateCode *code,
     } else
       out.PushReg(0);
   }
-  if (right.ready)
-    right.Load(out,1);
-  else if (left.ready && right.node.code==IC_ASSIGN &&
-           IsInt(right.node.type) && TypeSize(right.node.type)==8 &&
-           FrameAddress(code[right.node.left].address) &&
-           EmitDirectMemAssign(out,code,right.node,slots)) {
+  if (right.ready) {
+    if (!imm_shift && (!compare || (!right.reg && !CompareImm32(right.node))))
+      right.Load(out,1);
+  } else if (left.ready && right.node.code==IC_ASSIGN &&
+             IsInt(right.node.type) && TypeSize(right.node.type)==8 &&
+             FrameAddress(code[right.node.left].address) &&
+             EmitDirectMemAssign(out,code,right.node,slots)) {
     // OptIC4 forwards a by-value assignment as a read of its destination.
     const auto &dst=code[right.node.left];
     out.Memory(CMemOp::Load,dst.type,5,16,0,dst.address.disp,1);
@@ -675,13 +654,28 @@ static bool EmitLogical(CCodeOut &out,const CIntermediateCode *code,
   }
   // OptIC4 folds a direct left operand into the final instruction.
   // An assignment on the right can change the value read here.
-  if (left.ready)
-    left.Load(out,reg);
-  else if (use_r9)
+  if (use_r9)
     out.r9_live=false;
   else if (both)
     out.PopReg(reg);
-  ICLogical(out,node.code,reg);
+  if (compare)
+    ICCmp(out,node,left,right,reg);
+  else if (logical) {
+    if (left.ready)
+      left.Load(out,reg);
+    ICLogical(out,node.code,reg);
+  } else {
+    // ICDiv, ICMod and variable shifts take the second operand in RCX
+    // before moving the first into the accumulator.
+    if (left.ready)
+      left.Load(out,0);
+    else
+      out.LocalLoad(reg);
+    if (imm_shift)
+      ICShift(out,node.code,IsUnsigned(node.type),0,&right.node.data);
+    else
+      IntBinary(out,node.code,IsUnsigned(node.type));
+  }
   return !out.failed;
 }
 
@@ -885,8 +879,10 @@ bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
   }
   if (op==IC_RDTSC)
     return ICCopyTemplate(out,CMP_TEMPLATE_RDTSC);
-  if (ICIsLogical(op))
-    return EmitLogical(out,code,node,depth,stack_slots);
+  if (ICIsLogical(op) || ((ICIsComparison(op) || op==IC_DIV || op==IC_MOD ||
+      op==IC_SHL || op==IC_SHR) && !node.chain && !node.cmp_link &&
+      IsInt(code[node.left].type) && IsInt(code[node.right].type)))
+    return EmitIntPair(out,code,node,depth,stack_slots);
   if (op==IC_NOT)
     return ICNot(out,code,node,depth,stack_slots);
   if ((op>=IC_IN_U8 && op<=IC_OUT_U32) || (op>=IC_QUE_INIT && op<=IC_QUE_REM) ||
@@ -1291,22 +1287,6 @@ bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     return true;
   }
   if (!node.rhs.from_left && node.rhs.kind!=COptRhsKind::Stack) {
-    if (op==IC_DIV || op==IC_MOD || op==IC_SHL || op==IC_SHR) {
-      // ICDiv, ICMod and ICShift load their second operand into RCX.
-      const auto &rhs=node.rhs;
-      if (rhs.kind==COptRhsKind::Imm32) {
-        if (rhs.disp<0)
-          out.Bytes(0x48,0xC7,0xC1); // MOV RCX,sign-extended imm32
-        else
-          out.Bytes(0xB9); // MOV ECX,imm32
-        out.Immediate(uint32_t(rhs.disp),4);
-      } else if (rhs.kind==COptRhsKind::Reg)
-        out.LocalMove(1,rhs.reg);
-      else
-        out.Memory(CMemOp::Load,RT_I64,rhs.reg,rhs.index,rhs.shift,rhs.disp,1);
-      IntBinary(out,op,IsUnsigned(node.type));
-      return true;
-    }
     auto ins=ICBinaryRhs(op,node.rhs);
     if (ins.count) {
       out.Instruction(ins);
@@ -1359,12 +1339,6 @@ bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
   if (node.chain)
     out.Bytes(0x5A, 0x48, 0x21, 0xD0); // POP RDX / AND RAX,RDX
   return true;
-}
-
-static bool CompareImm32(const CIntermediateCode &node)
-{
-  return node.code==IC_IMM_I64 &&
-         node.data==uint64_t(int64_t(int32_t(node.data)));
 }
 
 static CICode ReverseComparison(CICode op)

@@ -283,7 +283,7 @@ void BarrierProbe()
   }
   constexpr CICode rhs_barriers[]{
       IC_CALL,IC_CALL_INDIRECT,IC_ASSIGN,IC_ADD_EQU,IC__PP,IC_PP_,
-      IC_QUE_REM,IC_FS,IC_GS,IC_ADDR,IC_POWER,IC_DIV,IC_MOD};
+      IC_QUE_REM,IC_FS,IC_GS,IC_ADDR,IC_POWER};
   for (auto op:rhs_barriers) {
     CProbe p;
     auto lhs=p.Frame(-8),a=p.Frame(-16),b=p.Frame(-24);
@@ -291,6 +291,16 @@ void BarrierProbe()
     auto outer=p.Add(IC_ADD,RT_I64,lhs,rhs);
     p.Run();
     Check(!p.Selected(outer),"unsafe RHS excluded");
+  }
+  for (auto op:{IC_DIV,IC_MOD}) {
+    CProbe p;
+    auto rhs=p.Binary(op);
+    auto outer=p.Add(IC_ADD,RT_I64,p.Frame(-24),rhs);
+    p.Run();
+    Check(p.Selected(outer) && p.Mask(),"live R9 across integer division");
+    p.code[p.code[rhs].right].code=IC_POP;
+    p.Run();
+    Check(!p.Selected(outer),"explicit stack use in a divisor");
   }
   for (auto op:{IC_CALL,IC_CALL_INDIRECT}) {
     CProbe p;
