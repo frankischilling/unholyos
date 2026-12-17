@@ -761,46 +761,86 @@ bool EmitAddress(CCodeOut &out,const CIntermediateCode *code,
   return !out.failed;
 }
 
-static bool EmitDirectIncDec(CCodeOut &out,const CIntermediateCode *code,
-                           const CIntermediateCode &node,unsigned depth,
-                           unsigned slots,bool result)
+void ICStoreImmediate(CCodeOut &out,CRawType type,uint8_t base,
+                      const CIntermediateCode &rhs,bool used)
 {
+  const auto width=TypeSize(type);
+  if (width<8 || CompareImm32(rhs)) {
+    out.Memory(CMemOp::StoreImm,type,base);
+    out.Immediate(rhs.data,width<8?width:4);
+  } else {
+    out.MoveImmediate(3,rhs.data);
+    out.Memory(CMemOp::Store,type,base,16,0,0,3);
+  }
+  if (used) out.MoveImmediate(0,rhs.data);
+}
+
+static bool ICAssign(CCodeOut &out,const CIntermediateCode *code,const CIntermediateCode &node,
+                     bool used,unsigned depth,unsigned slots)
+{
+  if (node.code==IC_ASSIGN && !node.locked) {
+    const auto &dst=code[node.left];
+    if (!dst.local_reg && !dst.address.valid && dst.code==IC_DEREF) {
+      const auto &addr=code[dst.left];
+      if (!addr.locked && (addr.code==IC_PP_ || addr.code==IC_MM_)) {
+        if (!ICAssignPostIncDec(out,code,node,used,depth,slots))
+          out.failed=true;
+        return true;
+      }
+    }
+  }
+  const auto *ptr=OptStorePointer(code,node);
+  if (!ptr)
+    return false;
+  const auto &dst=code[node.left],&rhs=code[node.right];
+  const bool literal=rhs.code==IC_IMM_I64;
+  const bool computed=ptr->code!=IC_DEREF;
+  const bool reg=node.stack_reg && !out.r9_live;
+  const bool spill=computed && !reg && !literal;
+  const auto op=node.code==IC_ASSIGN ? IC_ASSIGN : ICCompoundOp(node.code);
+  // A spilled pointer cannot occupy RCX when the count or divisor needs it.
+  uint8_t base=op==IC_DIV || op==IC_MOD ? 3 : op==IC_SHL || op==IC_SHR ? 2 : 1;
+  if (computed) {
+    if (!Emit(out,code,ptr-code,depth+1,slots)) {
+      out.failed=true;
+      return true;
+    }
+    CCodeOut::CSourceLine line(out,ptr->line_num);
+    if (reg || literal) {
+      base=reg?9:8;
+      if (dst.address.disp)
+        out.Memory(CMemOp::Lea,RT_I64,0,16,0,dst.address.disp,base);
+      else
+        out.LocalMove(base,0);
+      if (reg) out.r9_live=true;
+    } else {
+      if (dst.address.disp)
+        out.Memory(CMemOp::Lea,RT_I64,0,16,0,dst.address.disp);
+      out.PushReg(0);
+    }
+  }
+  if (!literal && !Emit(out,code,node.right,depth+1,slots+spill)) {
+    out.failed=true;
+    return true;
+  }
   CCodeOut::CSourceLine line(out,node.line_num);
-  const auto &target=code[node.left];
-  const bool postfix=node.code==IC_PP_ || node.code==IC_MM_;
-  const bool dec=node.code==IC__MM || node.code==IC_MM_;
-  const bool read_old=result && postfix;
-  const bool read_new=result && !postfix;
-
-  if (const auto reg=target.local_reg) {
-    ICRegIncDec(out,node,reg,read_old,read_new);
-    return !out.failed;
+  if (reg)
+    out.r9_live=false;
+  else if (spill)
+    out.PopReg(base);
+  else if (!computed) {
+    if (ICLocalReg(*ptr))
+      base=ptr->local_reg;
+    else
+      out.Memory(CMemOp::Load,RT_I64,5,16,0,ptr->address.disp,base);
   }
-
-  // BackB.HC updates addressable operands in place. A discarded result
-  // leaves RAX intact, including for RIP-relative globals and statics.
-  CBranchMemory mem;
-  const auto delta=dec?0-node.data:node.data;
-  const unsigned suffix=node.data==1?0:delta==uint64_t(int64_t(int8_t(delta)))?1:4;
-  if (!ICBranchMemory(out,code,target,mem,suffix)) {
-    if (!result && !node.locked && !suffix)
-      return EmitAddress(out,code,target,CMemOp::IncDec,depth,slots,dec);
-    if (!EmitAddress(out,code,target,CMemOp::Lea,depth,slots))
-      return false;
-    if (read_old) out.LocalMove(1,0);
-    mem={{uint8_t(read_old),16,0,0},nullptr};
-  }
-  if (read_old) ICBranchMemOp(out,CMemOp::Load,target.type,mem);
-  if (node.locked) out.Bytes(0xF0);
-  if (!suffix)
-    ICBranchMemOp(out,CMemOp::IncDec,target.type,mem,dec);
-  else {
-    ICBranchMemOp(out,suffix==1?CMemOp::UpdateImm8:CMemOp::UpdateImmFull,
-                  target.type,mem,0,suffix);
-    out.Immediate(delta,suffix);
-  }
-  if (read_new) ICBranchMemOp(out,CMemOp::Load,target.type,mem);
-  return !out.failed;
+  if (op!=IC_ASSIGN)
+    ICPointerUpdate(out,op,dst.type,base,used);
+  else if (literal)
+    ICStoreImmediate(out,dst.type,base,rhs,used);
+  else
+    out.Memory(CMemOp::Store,dst.type,base);
+  return true;
 }
 
 static bool IsFloatUpdate(CICode op)
@@ -949,6 +989,7 @@ bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     if (EmitLocalRegAssign(out,code,node,true) ||
         EmitMemImmediateAssign(out,code,node,true) ||
         EmitRaxAssign(out,code,node,true) ||
+        ICAssign(out,code,node,true,depth,stack_slots) ||
         ICMulEqu(out,code,node,true,depth,stack_slots) ||
         ICDivEqu(out,code,node,true,depth,stack_slots) ||
         ICShiftEqu(out,code,node,true,depth,stack_slots) ||
@@ -990,40 +1031,6 @@ bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     bool frame=FrameAddress(target.address);
     if (!frame) {
       const auto &address=code[target.left];
-      if (op==IC_ASSIGN && !target.address.valid && !address.locked &&
-          (address.code==IC_PP_ || address.code==IC_MM_)) {
-        const auto &pointer=code[address.left];
-        const bool inc=address.code==IC_PP_;
-        if (!EmitValue(out,code,node.right,depth+1,stack_slots,target.type,use))
-          return false;
-        out.Bytes(0x50); // Save the RHS while locating the pointer.
-        if (pointer.local_reg) {
-          out.LocalLoad(pointer.local_reg);
-        } else {
-          if (!EmitAddress(out,code,pointer,CMemOp::Lea,depth+1,stack_slots+1))
-            return false;
-          out.Bytes(0x48,0x89,0xC1); // MOV RCX,RAX
-          out.Load(pointer.type);
-        }
-        out.Bytes(0x48,0x89,0xC2,0x58); // MOV RDX,RAX and POP RAX
-        out.Extend(target.type,0xC0);
-        EmitAssignResult(out,node,target,false);
-        // ICAssignPostIncDec in BackB.HC updates the pointer after the store.
-        if (!pointer.local_reg && address.data==1 && TypeSize(pointer.type)==8) {
-          out.Bytes(0x48,0xFF,inc?0x01:0x09); // INC or DEC QWORD [RCX]
-        } else {
-          out.Bytes(0x50,0x48,0x89,0xD0); // PUSH RAX and MOV RAX,RDX
-          out.AddSub(inc,address.data);
-          if (pointer.local_reg) {
-            out.LocalStore(pointer.local_reg);
-          } else {
-            out.Bytes(0x48,0x89,0xCA); // MOV RDX,RCX
-            out.Store(pointer.type);
-          }
-          out.Bytes(0x58); // POP RAX
-        }
-        return true;
-      }
       const bool local_pointer=address.code==IC_DEREF &&
           (address.local_reg || FrameAddress(address.address));
       const auto &mem=target.address;
@@ -1844,6 +1851,7 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
             EmitMemImmediateAssign(out,code,expression,false) ||
             EmitDirectMemAssign(out,code,expression,stack_slots) ||
             EmitRaxAssign(out,code,expression,false) ||
+            ICAssign(out,code,expression,false,1,stack_slots) ||
             ICMulEqu(out,code,expression,false,1,stack_slots) ||
             ICDivEqu(out,code,expression,false,1,stack_slots) ||
             ICShiftEqu(out,code,expression,false,1,stack_slots) ||

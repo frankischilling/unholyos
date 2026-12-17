@@ -25,6 +25,32 @@ static bool OptIntrinsicPair(CICode op)
          (IC_OUT_U8<=op && op<=IC_OUT_U32);
 }
 
+// OptIC4 can fold a local pointer into the store. A call producing the
+// pointer instead occupies a virtual stack slot across the value call.
+const CIntermediateCode *OptStorePointer(const CIntermediateCode *code,
+                                        const CIntermediateCode &node)
+{
+  if (node.locked || (node.code!=IC_ASSIGN && !ICIsCompoundAssign(node.code)))
+    return nullptr;
+  const auto &dst=code[node.left],&rhs=code[node.right];
+  if (dst.code!=IC_DEREF || dst.local_reg || dst.type!=node.type ||
+      !OptStackInt(dst) || !OptStackInt(rhs) || dst.address.index!=NO_IC ||
+      (rhs.code!=IC_CALL && rhs.code!=IC_CALL_INDIRECT &&
+       !(node.code==IC_ASSIGN && rhs.code==IC_IMM_I64)))
+    return nullptr;
+  const auto base=dst.address.valid?dst.address.base:dst.left;
+  if (base>=node.left || !IsInt(code[base].type) || TypeSize(code[base].type)!=8)
+    return nullptr;
+  const auto &ptr=code[base];
+  if (ptr.code==IC_CALL || ptr.code==IC_CALL_INDIRECT)
+    return &ptr;
+  if (!dst.address.disp && rhs.code!=IC_IMM_I64 && ptr.code==IC_DEREF &&
+      (ICLocalReg(ptr) || (ptr.address.valid && ptr.address.base==NO_IC &&
+                           ptr.address.index==NO_IC)))
+    return &ptr;
+  return nullptr;
+}
+
 // Only inspect operands the emitter can actually evaluate. In particular,
 // the right field of a constant operation is not a second expression.
 // Bound work even for an unusually deep or heavily shared operand DAG.
@@ -44,6 +70,9 @@ static bool OptR9Safe(const CIntermediateCode *code,uint32_t i,
     return child(node.left);
   if (IC_BT<=node.code && node.code<=IC_LBTC)
     return child(node.right) && child(node.left);
+  if ((node.code==IC_ASSIGN || ICIsCompoundAssign(node.code)) &&
+      node.left<i && node.right<i && OptStorePointer(code,node))
+    return child(node.left) && child(node.right);
   switch (node.code) {
     case IC_IMM_I64:
     case IC_RBP:
@@ -150,6 +179,16 @@ void OptPass6(CIntermediateCode *code,uint32_t count,CHashFun *fun,
   bool used=false;
   for (uint32_t i=0;i<count;i++) {
     auto &node=code[i];
+    if ((node.code==IC_ASSIGN || ICIsCompoundAssign(node.code)) &&
+        node.left<i && node.right<i) {
+      const auto *ptr=OptStorePointer(code,node);
+      if (ptr && ptr->code!=IC_DEREF && code[node.right].code!=IC_IMM_I64 &&
+          !OptContextTransfer(code[node.right])) {
+        node.stack_reg=true;
+        used=true;
+      }
+      continue;
+    }
     const bool pair=OptIntrinsicPair(node.code);
     if ((!pair && (!OptStackBinary(node.code) || !OptStackInt(node))) ||
         node.rhs.kind!=COptRhsKind::Stack || node.left>=i || node.right>=i ||

@@ -321,6 +321,39 @@ bool ICMul(CCodeOut &out,const CIntermediateCode *code,const CIntermediateCode &
   return !out.failed;
 }
 
+// BackA.HC keeps the pointer separate from both the incoming value in
+// RAX and the registers the arithmetic instruction overwrites.
+void ICPointerUpdate(CCodeOut &out,CICode op,CRawType type,uint8_t ptr,bool used)
+{
+  uint8_t result=0;
+  const bool div=op==IC_DIV || op==IC_MOD;
+  if (div || op==IC_SHL || op==IC_SHR) {
+    out.LocalMove(1,0);
+    const uint8_t base=div?3:2;
+    out.LocalMove(base,ptr);
+    ptr=base;
+    out.Memory(CMemOp::Load,type,ptr);
+    if (div) {
+      IntDiv(out,IsUnsigned(type));
+      if (op==IC_MOD) result=2;
+    } else
+      ICShift(out,op,IsUnsigned(type),0);
+  } else {
+    out.LocalMove(1,ptr);
+    ptr=1;
+    out.Memory(CMemOp::Load,type,ptr,16,0,0,3);
+    if (op==IC_MUL)
+      out.Instruction(ICMulReg(IsUnsigned(type),3));
+    else {
+      result=3;
+      out.Instruction(ICBinaryRhs(op,{COptRhsKind::Reg,0,0},result));
+    }
+  }
+  out.Memory(CMemOp::Store,type,ptr,16,0,0,result);
+  if (used && result)
+    out.LocalLoad(result);
+}
+
 bool ICMulEqu(CCodeOut &out,const CIntermediateCode *code,const CIntermediateCode &node,
               bool used,unsigned depth,unsigned stack_slots)
 {
