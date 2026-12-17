@@ -249,26 +249,45 @@ static uint64_t RedSeaBlocks(uint64_t bytes)
 struct CRedSeaBitmap
 {
   uint64_t index = UINT64_MAX;
-  uint8_t sector[BLK_SIZE];
+  uint64_t sector[BLK_SIZE/8];
 };
 
-static bool RedSeaClusterUsed(const CDrv &dv, CRedSeaBitmap &map,
-                               uint64_t cluster, bool &used)
+// Search for the first different bit, stopping at the partition boundary
+// even when the last bitmap word has unused bits.
+static uint64_t RedSeaRunEnd(const CDrv &dv,CRedSeaBitmap &map,uint64_t c,
+                             uint64_t end,bool used)
 {
-  uint64_t bit = cluster - dv.data_area;
-  uint64_t index = bit / (BLK_SIZE * 8);
-  if (map.index != index) {
-    if (!DrvFATRead(dv, index, map.sector, 0, sizeof(map.sector)))
-      return false;
-    map.index = index;
+  constexpr uint64_t bits=BLK_SIZE*8;
+  while (c<end) {
+    uint64_t bit=c-dv.data_area,index=bit/bits;
+    if (map.index!=index) {
+      if (!DrvFATRead(dv,index,map.sector,0,sizeof(map.sector)))
+        return INVALID_CLUS;
+      map.index=index;
+    }
+    uint64_t diff=map.sector[bit%bits/64];
+    if (used) diff=~diff;
+    diff&=UINT64_MAX<<(bit%64);
+    c-=bit%64;
+    if (diff) {
+      c+=__builtin_ctzll(diff);
+      return c<end?c:end;
+    }
+    c+=64;
   }
-  used = map.sector[(bit / 8) % BLK_SIZE] & (uint8_t{1} << (bit % 8));
-  return true;
+  return end;
 }
 
 static CFreeLst *RedSeaFreeHead(CDrv &dv)
 {
   return reinterpret_cast<CFreeLst *>(&dv.next_free);
+}
+
+static bool RedSeaCleanBitmap(CDrv &dv)
+{
+  return !(dv.fat_blk_dirty&1) ||
+         (dv.fs_type==FSt_REDSEA && RedSeaWriteDevice(dv) &&
+          (dv.bd->flags&BDF_INITIALIZED) && DrvFreeListValid(dv) && DrvFATClean(dv,3));
 }
 
 static bool RedSeaFreeLstBuild(CDrv &dv)
@@ -277,33 +296,37 @@ static bool RedSeaFreeLstBuild(CDrv &dv)
       !dv.bd || dv.drv_offset<0 || dv.size<=0 || dv.data_area<dv.drv_offset ||
       dv.bd->max_blk<0 || uint64_t(dv.drv_offset)+dv.size>uint64_t(dv.bd->max_blk)+1 ||
       uint64_t(dv.data_area)>=uint64_t(dv.drv_offset)+dv.size ||
-      (dv.fat_blk_dirty&1) || !DrvFreeListValid(dv)) return false;
+      !DrvFreeListValid(dv)) return false;
+  uint64_t end=uint64_t(dv.drv_offset)+dv.size;
+  // DrvFATBlkSet only flushes on a sector change. Do this before linking
+  // any nodes, since a raw bitmap write invalidates the old queue.
+  if ((dv.cur_fat_blk_num || end-dv.data_area>BLK_SIZE*8) &&
+      !RedSeaCleanBitmap(dv)) return false;
   DrvFreeListClear(dv);
   QueInit(dv.next_free,dv.last_free);
   CRedSeaBitmap map;
-  uint64_t end=uint64_t(dv.drv_offset)+dv.size;
   for (uint64_t first=dv.data_area;first<end;) {
-    uint64_t n=0;
-    while (first+n<end) {
-      bool used;
-      if (!RedSeaClusterUsed(dv,map,first+n,used)) {
-        DrvFreeListClear(dv);
-        return false;
-      }
-      if (used) break;
-      n++;
+    auto last=RedSeaRunEnd(dv,map,first,end,false);
+    if (last==INVALID_CLUS) {
+      DrvFreeListClear(dv);
+      return false;
     }
-    if (n) {
+    if (last!=first) {
       auto *p=reinterpret_cast<CFreeLst *>(MAlloc(sizeof(CFreeLst),adam_task->data_heap));
       if (!p) {
         DrvFreeListClear(dv);
         return false;
       }
       p->start=first;
-      p->size=n;
+      p->size=last-first;
       QueIns(*p,*dv.last_free);
     }
-    first+=n+1;
+    if (last==end) break;
+    first=RedSeaRunEnd(dv,map,last,end,true);
+    if (first==INVALID_CLUS) {
+      DrvFreeListClear(dv);
+      return false;
+    }
   }
   return true;
 }
@@ -381,10 +404,9 @@ static bool RedSeaGeometry(const CDrv &dv)
     return false;
   uint64_t end = uint64_t(dv.drv_offset) + dv.size, data = dv.data_area;
   CRedSeaBitmap map;
-  bool used;
   return data < end && uint64_t(dv.root_clus) < end &&
          (end - data - 1) / (BLK_SIZE * 8) < data - dv.drv_offset &&
-         RedSeaClusterUsed(dv, map, data, used) && used;
+         RedSeaRunEnd(dv,map,data,data+1,true)==data+1;
 }
 
 static bool RedSeaNativeWriteReady(CDrv &dv)
@@ -416,7 +438,8 @@ static bool RedSeaMark(const CDrv &dv, uint64_t cluster, uint64_t blocks,
   constexpr uint64_t bits = BLK_SIZE * 8;
   uint64_t first = cluster - dv.data_area, last = first + blocks - 1;
   uint64_t index = first / bits, count = last / bits - index + 1;
-  uint8_t saved[BLK_SIZE], sector[BLK_SIZE];
+  uint8_t saved[BLK_SIZE];
+  uint64_t sector[BLK_SIZE/8];
   auto *old = count == 1 ? saved :
       MAlloc(count * BLK_SIZE, CurrentTask()->data_heap);
   if (!old)
@@ -433,14 +456,16 @@ static bool RedSeaMark(const CDrv &dv, uint64_t cluster, uint64_t blocks,
       uint64_t base = (index + i) * bits;
       uint64_t begin = first > base ? first - base : 0;
       uint64_t end = last - base < bits ? last - base + 1 : bits;
-      for (uint64_t bit = begin; bit < end; bit++) {
-        auto mask = uint8_t{1} << (bit % 8);
+      for (uint64_t word=begin/64;word<=(end-1)/64;word++) {
+        uint64_t mask=UINT64_MAX;
+        if (word==begin/64) mask<<=begin%64;
+        if (word==(end-1)/64) mask&=UINT64_MAX>>(63-(end-1)%64);
         if (used)
-          sector[bit / 8] |= mask;
+          sector[word]|=mask;
         else
-          sector[bit / 8] &= ~mask;
+          sector[word]&=~mask;
       }
-      if (!BlkDevWriteBytes(*dv.bd, sector,
+      if (!BlkDevWriteBytes(*dv.bd, reinterpret_cast<uint8_t *>(sector),
                             (uint64_t(dv.fat1) + index + i) * BLK_SIZE,
                             sizeof(sector),&dv)) {
         // Restore the original bitmap if a later sector write fails.
@@ -485,12 +510,9 @@ uint64_t RedSeaAllocClus(const CDrv &drive, uint64_t blocks, bool dvd_align)
     if (!RedSeaClusterRange(dv,start,blocks)) return INVALID_CLUS;
     // A direct guest RAM edit can bypass the cache invalidation path.
     CRedSeaBitmap map;
-    for (uint64_t i=0;i<blocks;i++) {
-      bool used;
-      if (!RedSeaClusterUsed(dv,map,start+i,used) || used) {
-        DrvFreeListClear(dv);
-        return INVALID_CLUS;
-      }
+    if (RedSeaRunEnd(dv,map,start,start+blocks,false)!=start+blocks) {
+      DrvFreeListClear(dv);
+      return INVALID_CLUS;
     }
     return RedSeaMark(dv,start,blocks,true)?start:INVALID_CLUS;
   }
@@ -499,14 +521,8 @@ uint64_t RedSeaAllocClus(const CDrv &drive, uint64_t blocks, bool dvd_align)
   CRedSeaBitmap map;
   for (uint64_t clus = dv.data_area + 1; clus < end;) {
     uint64_t start = clus;
-    while (clus < end) {
-      bool used;
-      if (!RedSeaClusterUsed(dv, map, clus, used))
-        return INVALID_CLUS;
-      if (used)
-        break;
-      clus++;
-    }
+    clus=RedSeaRunEnd(dv,map,start,end,false);
+    if (clus==INVALID_CLUS) return INVALID_CLUS;
     uint64_t size = clus - start;
     uint64_t padding=(-start)&align_mask;
     if (size >= blocks+padding && size < best_size) {
@@ -515,7 +531,8 @@ uint64_t RedSeaAllocClus(const CDrv &drive, uint64_t blocks, bool dvd_align)
       if (size == blocks+padding)
         break;
     }
-    clus++;
+    clus=RedSeaRunEnd(dv,map,clus,end,true);
+    if (clus==INVALID_CLUS) return INVALID_CLUS;
   }
   if (best != INVALID_CLUS && !RedSeaMark(dv, best, blocks, true))
     return INVALID_CLUS;
@@ -541,12 +558,7 @@ bool RedSeaAllocated(const CDrv &dv, uint64_t c, uint64_t cnt)
   if (!RedSeaClusterRange(dv, c, cnt))
     return false;
   CRedSeaBitmap map;
-  for (uint64_t i = 0; i < cnt; i++) {
-    bool used;
-    if (!RedSeaClusterUsed(dv, map, c + i, used) || !used)
-      return false;
-  }
-  return true;
+  return RedSeaRunEnd(dv,map,c,c+cnt,true)==c+cnt;
 }
 
 static bool RedSeaOverlap(uint64_t a, uint64_t an, uint64_t b, uint64_t bn)
@@ -610,12 +622,13 @@ extern "C" void RedSeaFreeClusCpp(CDrv *dv, int64_t c, int64_t cnt)
     return;
   }
   CDiskLock lock(*dv);
-  DskCacheInvalidateDevice(dv->bd);
-  if (!RedSeaNativeWriteReady(*dv) || !RedSeaClusterRange(*dv, c, cnt))
+  if (!RedSeaClusterRange(*dv,c,cnt) || !RedSeaCleanBitmap(*dv) ||
+      !RedSeaNativeWriteReady(*dv))
     return;
   CRedSeaDirEntry root;
   if (RedSeaAllocatedDir(*dv, {uint64_t(dv->root_clus), 0}, root) &&
-      !RedSeaOverlap(c, cnt, dv->root_clus, RedSeaBlocks(root.size)))
+      !RedSeaOverlap(c, cnt, dv->root_clus, RedSeaBlocks(root.size)) &&
+      (dv->next_free || RedSeaFreeLstBuild(*dv)))
     RedSeaMark(*dv, c, cnt, false);
 }
 
@@ -627,9 +640,8 @@ extern "C" int64_t RedSeaAllocClusCpp(CDrv *dv, int64_t cnt)
   uint64_t c = INVALID_CLUS;
   {
     CDiskLock lock(*dv);
-    DskCacheInvalidateDevice(dv->bd);
     CRedSeaDirEntry root;
-    if (RedSeaNativeWriteReady(*dv) && cnt <= dv->size &&
+    if (cnt<=dv->size && RedSeaCleanBitmap(*dv) && RedSeaNativeWriteReady(*dv) &&
         RedSeaAllocatedDir(*dv, {uint64_t(dv->root_clus), 0}, root))
       c = RedSeaAllocClus(*dv, cnt);
   }
