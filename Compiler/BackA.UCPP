@@ -573,14 +573,16 @@ bool ICDirectLeft(CCodeOut &out,const CIntermediateCode *code,
 }
 
 bool ICAddSubEctImm(CCodeOut &out,const CIntermediateCode *code,
-                    const CIntermediateCode &target,CICode op,uint64_t value)
+                    const CIntermediateCode &target,CICode op,uint64_t value,
+                    bool locked,bool used)
 {
   CBranchMemory dst;
   uint8_t bit;
-  if (const auto group=ICBitEquGroup(op,value,bit)) {
+  if (const auto group=ICBitEquGroup(op,value,bit);group && !used) {
     if (!ICBranchMemory(out,code,target,dst,1))
       return false;
     // BackB.HC::ICBitOps uses a dword for indices below 32.
+    if (locked) out.Bytes(0xF0);
     ICBranchMemOp(out,CMemOp::UpdateBit,bit<32?RT_U32:RT_U64,dst,group,1);
     out.Immediate(bit,1);
     return true;
@@ -598,22 +600,28 @@ bool ICAddSubEctImm(CCodeOut &out,const CIntermediateCode *code,
   const unsigned suffix=unit?0:small?1:width==2?2:4;
   if (!ICBranchMemory(out,code,target,dst,suffix))
     return false;
-  if (unit)
-    ICBranchMemOp(out,CMemOp::IncDec,type,dst,value!=1);
-  else if (value || op==IC_AND) {
-    const auto group=op==IC_ADD?0:op==IC_OR?1:op==IC_AND?4:6;
-    ICBranchMemOp(out,small?CMemOp::UpdateImm8:CMemOp::UpdateImmFull,
-                  type,dst,group,suffix);
-    out.Immediate(value,suffix);
-  } else
+  if (!value && op!=IC_AND)
     out.RecordSourceLine();
+  else {
+    if (locked) out.Bytes(0xF0);
+    if (unit)
+      ICBranchMemOp(out,CMemOp::IncDec,type,dst,value!=1);
+    else {
+      const auto group=op==IC_ADD?0:op==IC_OR?1:op==IC_AND?4:6;
+      ICBranchMemOp(out,small?CMemOp::UpdateImm8:CMemOp::UpdateImmFull,
+                    type,dst,group,suffix);
+      out.Immediate(value,suffix);
+    }
+  }
+  if (used)
+    ICBranchMemOp(out,CMemOp::Load,type,dst);
   return true;
 }
 
 bool ICAddSubEctEqu(CCodeOut &out, const CIntermediateCode *code,
                     const CIntermediateCode &node, unsigned stack_slots)
 {
-  if (node.code < IC_AND_EQU || node.code > IC_SUB_EQU || node.locked)
+  if (node.code < IC_AND_EQU || node.code > IC_SUB_EQU)
     return false;
   const auto &target = code[node.left], &rhs = code[node.right];
   if (node.type!=target.type || !IsInt(target.type) || !IsInt(rhs.type))
@@ -622,19 +630,26 @@ bool ICAddSubEctEqu(CCodeOut &out, const CIntermediateCode *code,
   const auto op = ICCompoundOp(node.code);
   if (!dst && rhs.code==IC_IMM_I64) {
     CCodeOut::CSourceLine line(out,node.line_num);
-    return ICAddSubEctImm(out,code,target,op,rhs.data);
+    return ICAddSubEctImm(out,code,target,op,rhs.data,node.locked);
   }
   if (TypeSize(target.type)!=8 || TypeSize(rhs.type)!=8)
     return false;
-  CDirectAddress direct;
   if (!dst) {
-    if (!reg || !DirectAddress(code, target, direct))
+    CBranchMemory mem;
+    if (!reg || !ICBranchMemory(out,code,target,mem))
       return false;
     CCodeOut::CSourceLine line(out, node.line_num);
-    out.Memory(CMemOp::Update, target.type, direct.base, direct.index,
-               direct.shift, direct.disp, op, reg);
+    if (node.locked) out.Bytes(0xF0);
+    const auto &addr=mem.address;
+    auto ins=ICModr1(CMemOp::Update,target.type,addr.base,addr.index,addr.shift,
+                     mem.symbol?0:addr.disp,op,reg);
+    if (!mem.symbol)
+      out.Instruction(ins);
+    else if (!out.RipInstruction(ins,mem.symbol,addr.disp))
+      out.failed=true;
     return true;
   }
+  if (node.locked) return false;
   CCodeOut::CSourceLine line(out, node.line_num);
   if (rhs.code == IC_IMM_I64)
     return ICRegBitEqu(out, op, dst, rhs.data) ||

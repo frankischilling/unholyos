@@ -471,6 +471,7 @@ bool OptAsmRegSafe(const uint8_t *bytes,size_t size)
     switch (op) {
       case 0x90:                       // NOP
       case 0x9C: case 0x9D:           // PUSHFD, POPFD
+      case 0xF5: case 0xF8: case 0xF9: // CMC, CLC, STC
       case 0xFA: case 0xFB:           // CLI, STI
         continue;
       case 0xF3:
@@ -489,6 +490,14 @@ bool OptAsmRegSafe(const uint8_t *bytes,size_t size)
     size_t imm=0;
     switch (op) {
       case 0x0F:
+        // Without REX, SETcc targets AL through BH. REX changes the
+        // high-byte encodings to SPL, BPL, SIL and DIL.
+        if (!wide && i<size && (bytes[i]&0xF0)==0x90) {
+          ++i;
+          if (i==size || (bytes[i++]&0xF8)!=0xC0)
+            return false;
+          break;
+        }
         // OpCodes.DD requests REX.W for CPUID in 64-bit mode.
         if (i==size || (bytes[i]!=0x31 && bytes[i]!=0xA2))
           return false;
