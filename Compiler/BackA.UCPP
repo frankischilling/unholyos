@@ -223,7 +223,7 @@ uint8_t CmpCondition(CICode op, bool uns)
 static void IntDiv(CCodeOut &out,bool uns)
 {
   if (uns)
-    out.Bytes(0x31,0xD2,0x48,0xF7,0xF1); // XOR EDX,EDX / DIV RCX
+    out.Bytes(0x33,0xD2,0x48,0xF7,0xF1); // XOR EDX,EDX / DIV RCX
   else
     out.Bytes(0x48,0x99,0x48,0xF7,0xF9); // CQO / IDIV RCX
 }
@@ -534,7 +534,7 @@ void IntBinary(CCodeOut &out, CICode op, bool uns)
   case IC_MOD:
     IntDiv(out,uns);
     if (op == IC_MOD)
-      out.Bytes(0x48, 0x89, 0xD0);
+      out.LocalLoad(2);
     break;
   default:
     out.Bytes(0x48, 0x39, 0xC8); // CMP RAX,RCX

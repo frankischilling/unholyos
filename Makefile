@@ -238,7 +238,7 @@ FLOAT_FOLD_PROBE := Linux/Fixtures/FloatFoldProbe.HC
 FLOAT_FOLD_AOT_PROBE := Linux/Fixtures/FloatFoldAOTProbe.HC
 FLOAT_PROMOTE_PROBE := Linux/Fixtures/FloatPromoteProbe.HC
 FLOAT_PROMOTE_AOT_PROBE := Linux/Fixtures/FloatPromoteAOTProbe.HC
-BACKEND_PROBES := $(addprefix Linux/Fixtures/,BackendProbe.HC BackendNativeProbe.HC IntrinsicProbe.HC OperandPairProbe.HC BitArgumentProbe.HC UnaryInputProbe.HC LogicalValueProbe.HC) $(FLOAT_CONVERT_PROBE) $(FLOAT_POOL_PROBE) $(FLOAT_FOLD_PROBE) $(FLOAT_PROMOTE_PROBE) $(DIV_FAULT_PROBE)
+BACKEND_PROBES := $(addprefix Linux/Fixtures/,BackendProbe.HC BackendNativeProbe.HC IntrinsicProbe.HC OperandPairProbe.HC BitArgumentProbe.HC UnaryInputProbe.HC LogicalValueProbe.HC CompareValueProbe.HC DivideValueProbe.HC) $(FLOAT_CONVERT_PROBE) $(FLOAT_POOL_PROBE) $(FLOAT_FOLD_PROBE) $(FLOAT_PROMOTE_PROBE) $(DIV_FAULT_PROBE)
 STREAM_DOC_PROBES := $(addprefix Linux/Fixtures/,StreamDocProbe.HC StreamDocBuild.HC)
 BACKEND_TEST_ISO := $(BUILD)/backend-test.iso
 BACKEND_AOT_PROBE := Linux/Fixtures/BackendAOTProbe.HC
@@ -895,7 +895,7 @@ $(BACKEND_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(BACKE
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(BACKEND_PROBES) $(STREAM_DOC_PROBES))
 
 BACKEND_AOT_PROBES := $(firstword $(BACKEND_PROBES)) $(BACKEND_AOT_PROBE) $(FLOAT_CONVERT_PROBE) $(FLOAT_CONVERT_AOT_PROBE) $(FLOAT_POOL_PROBE) $(FLOAT_POOL_AOT_PROBE) $(FLOAT_FOLD_PROBE) $(FLOAT_FOLD_AOT_PROBE) $(FLOAT_PROMOTE_PROBE) $(FLOAT_PROMOTE_AOT_PROBE) $(DIV_FAULT_PROBE) $(DIV_FAULT_AOT_PROBE)
-BACKEND_AOT_PROBES += $(addprefix Linux/Fixtures/,IntrinsicProbe.HC IntrinsicAOTProbe.HC OperandPairProbe.HC OperandPairAOTProbe.HC BitArgumentProbe.HC BitArgumentAOTProbe.HC UnaryInputProbe.HC UnaryInputAOTProbe.HC LogicalValueProbe.HC LogicalValueAOTProbe.HC)
+BACKEND_AOT_PROBES += $(foreach stem,Intrinsic OperandPair BitArgument UnaryInput LogicalValue CompareValue DivideValue,Linux/Fixtures/$(stem)Probe.HC Linux/Fixtures/$(stem)AOTProbe.HC)
 $(BACKEND_AOT_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(BACKEND_AOT_PROBES) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(BACKEND_AOT_PROBES))
 

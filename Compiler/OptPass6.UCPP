@@ -75,10 +75,9 @@ static bool OptR9Safe(const CIntermediateCode *code,uint32_t i,
       return child(node.left);
     case IC_MIN_I64: case IC_MIN_U64: case IC_MAX_I64: case IC_MAX_U64:
     case IC_MOD_U64:
-      return child(node.right) && child(node.left);
-    // Do not keep R9 live through a potentially trapping divide.
     case IC_DIV: case IC_MOD:
-      return false;
+      // DIV and IDIV use RDX:RAX and RCX. The first stack slot stays live.
+      return child(node.right) && child(node.left);
     default:
       if (!OptStackBinary(node.code))
         return false;

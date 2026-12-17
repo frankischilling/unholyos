@@ -25,6 +25,8 @@ OperandPairAOTProbe
 BitArgumentAOTProbe
 UnaryInputAOTProbe
 LogicalValueAOTProbe
+CompareValueAOTProbe
+DivideValueAOTProbe
 DivFaultAOTProbe
 
 BackendProbe
@@ -37,6 +39,8 @@ OperandPairProbe
 BitArgumentProbe
 UnaryInputProbe
 LogicalValueProbe
+CompareValueProbe
+DivideValueProbe
 BackendNativeProbe
 DivFaultProbe
 
