@@ -168,10 +168,17 @@ extern "C" bool MemRepTaskCpp(CTask *task, uint8_t override_validate)
       RepPrint("TaskQues\t:%010X\n", n);
     RepPrint("BlkDevs\t:%010X\n", BlkDevsSizeCpp());
     RepPrint("Drvs\t:%010X\n", DrvsSizeCpp());
-    if (blkdev.cache_base)
-      RepPrint("DskCache\t:%010X\n", MSize2(blkdev.cache_base) +
-                                         MSize2(blkdev.cache_hash_table) +
-                                         MSize2(blkdev.cache_ctrl));
+    if (DskCacheEnabled()) {
+      int64_t size=0;
+      {
+        CYieldLock lock(SYS_SEMAS[SEMA_DSK_CACHE]);
+        if (blkdev.cache_base)
+          size=MSize2(blkdev.cache_base)+MSize2(blkdev.cache_hash_table)+
+               MSize2(blkdev.cache_ctrl);
+      }
+      if (size)
+        RepPrint("DskCache\t:%010X\n",size);
+    }
     RepPrint("Clip\t:%010X\n", DocSizeCpp(sys_clip_doc));
     RepPrint("AutoComplete:%010X\n", CallExtStr0("AutoCompleteSize"));
     RepPrint("gr.to_8_bits\t:%010X\n", MSize2(gr.to_8_bits));

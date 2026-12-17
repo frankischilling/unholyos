@@ -4907,6 +4907,10 @@ restores the entry task's raw, debugger, single-user and interrupt state.
 It changes line allocation to return safely if memory runs out.
 
 Raw `Ed` calls use `EdLite`. `Fix` opens the saved file-and-line string.
+`FixSet`, `Fix` and the Compile Check action in `Adam/DolDoc/DocCodeTools.HC`
+yield while waiting for `SEMA_FIX`. They release the semaphore before
+opening an editor or moving the cursor. A task waiting on the same CPU
+must give the owner a chance to finish updating `dbg.fix_file_line`.
 `Kernel/FunSeg.UCPP` follows `FunSeg.HC` for `E` and `Man`, which use
 `EdLiteFileLine` in raw mode and the DolDoc editor otherwise. The native
 adapters preserve the reference arguments and defaults.
@@ -5656,6 +5660,21 @@ absolute 512-byte block number. Cache hits do not promote entries;
 in `Misc/DoDistro.HC` selects `Scale2Mem(0x80000,0x8000000)` bytes in
 `Kernel/KCfg.HC::KCfgNew`. The native cache setup in `DskAddDev.UCPP`
 uses that request for the call emitted by `Kernel/KMain.HC::SysGlblsInit`.
+
+As in `Kernel/BlkDev/DskCache.HC`, a disabled cache bypasses
+`SEMA_DSK_CACHE`. A busy cache makes the caller yield. The caller
+checks the base again after acquiring the semaphore in case another
+task disabled the cache during the wait. Initialization publishes the
+new base after setting up both queues. The native `MemRep` also holds
+the semaphore when measuring the three allocations so it cannot read
+freed heap headers during a resize.
+
+HolyC callers of `DskCacheHash`, `DskCacheFind`, `DskCacheQueRem` and
+`DskCacheQueIns` manage the semaphore themselves. `DskCacheHash` returns
+the address of the bucket sentinel as an `I64`. Only its two hash links
+have storage. `Linux/Fixtures/DiskCacheWait.HC` checks collisions,
+removal and reinsertion in both queues, the disabled path, and task
+switches while waiting for the cache and compiler error location.
 
 `Kernel/BlkDev/DskAddDev.UCPP::BlkDevsInitAll` mounts drive B before the
 explicit boot device, following the device list in `DskAddDev.HC`.

@@ -554,6 +554,27 @@ extern CProgress sys_progresses[PROGRESS_BARS_NUM] asm("SYS_PROGRESSES");
 alignas(int64_t) extern CDbgGlbls dbg;
 extern CSema *sys_semas;
 extern "C" CSema SYS_SEMAS[SEMA_SEMAS_NUM];
+
+// For semaphores whose owners can be descheduled on the waiting CPU.
+class CYieldLock
+{
+public:
+  explicit CYieldLock(CSema &sema) : flags(sema.flags)
+  {
+    while (__atomic_fetch_or(&flags,uint64_t{1},__ATOMIC_ACQUIRE)&1)
+      _YIELD();
+  }
+  ~CYieldLock()
+  {
+    __atomic_fetch_and(&flags,~uint64_t{1},__ATOMIC_RELEASE);
+  }
+  CYieldLock(const CYieldLock &)=delete;
+  CYieldLock &operator=(const CYieldLock &)=delete;
+
+private:
+  uint64_t &flags;
+};
+
 extern CScrnCastGlbls scrncast;
 extern CJob sys_macro_head;
 extern CTask *sys_macro_task;
@@ -692,6 +713,11 @@ bool BlkDevEnsureInitialized(CBlkDev &bd);
 extern "C" uint64_t BlkDevInitCpp(CBlkDev *bd);
 void BlkDevsRelease(bool can_yield);
 extern "C" void BlkDevsReleaseCpp();
+inline bool DskCacheEnabled()
+{
+  return __atomic_load_n(&blkdev.cache_base,__ATOMIC_ACQUIRE)!=nullptr;
+}
+
 extern "C" void DskCacheInitCpp(int64_t size_in_U8s);
 extern "C" void DskCacheAddCpp(CDrv *dv,const uint8_t *buf,int64_t blk,int64_t cnt);
 extern "C" void DskCacheInvalidate2Cpp(CDrv *dv);
