@@ -36,7 +36,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                         "CTaskDying", "CFAT32FileInfoSect", "CSndData", "CSoundEffectFrame",
                                         "CInst","CUAsmGlbls","CICType","CICArg","CICTreeLinks",
                                         "CIntermediateCodeBase","CIntermediateCode",
-                                        "CIntermediateStruct","COptReg"};
+                                        "CIntermediateStruct","COptReg","CWho","CCPURep"};
   constexpr std::string_view records[]{"Complex",
                                        "COrder2D3",
                                        "CMass",
@@ -198,7 +198,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CTask"};
   constexpr size_t class_count = std::size(compiler_internal_types) +
                                  std::size(nonpublic) + std::size(records);
-  static_assert(class_count == 219);
+  static_assert(class_count == 221);
   std::map<std::string, uint32_t> expected;
   for (const auto &type : compiler_internal_types)
     expected.emplace(type.name, 0x20);
@@ -252,6 +252,9 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
           Check((hash & 1023) == bucket + i,
                 "Startup class is in the wrong hash bucket");
           const auto block = ReadPhysical<80>(vm, address);
+          if (name == "CWho" || name == "CCPURep")
+            Check(block[8] == (name == "CWho" ? 16 : 26),
+                  "Startup report record has the wrong size");
           if (name == "CGDTEntry" || name == "CGDT")
             Check(block[8] == (name == "CGDTEntry" ? sizeof(CGDTEntry) : sizeof(CGDT)),
                   "Startup GDT record has the wrong size");

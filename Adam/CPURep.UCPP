@@ -1,19 +1,7 @@
-#include "../Kernel/KernelB.UHPP"
+#include "CPURep.UHPP"
 
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 extern "C" void MPCPURepEntry();
-
-struct __attribute__((packed)) CCPURep
-{
-  bool mp_start, mp_end;
-  uint64_t mp_not_done_flags;
-  int64_t *swaps, *cycles;
-};
-
-static_assert(sizeof(CCPURep) == 26 &&
-              offsetof(CCPURep, mp_not_done_flags) == 2 &&
-              offsetof(CCPURep, swaps) == 10 &&
-              offsetof(CCPURep, cycles) == 18);
 
 extern "C" void MPCPURep(CCPURep *cr)
 {

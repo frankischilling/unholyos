@@ -269,7 +269,7 @@ ADAM_STARTUP_PROBES += Linux/Fixtures/GrTextCompositionProbe.HC
 DEV_INFO_TEST_ISO := $(BUILD)/dev-info-test.iso
 DEV_INFO_PROBES := $(addprefix Linux/Fixtures/,DevInfoProbe.HC DevInfoSource.HC PCIBIOSProbe.HC PCIBIOSBuild.HC)
 CPU_REP_TEST_ISO := $(BUILD)/cpu-rep-test.iso
-CPU_REP_PROBES := $(addprefix Linux/Fixtures/,CPURepProbe.HC ProfilerProbe.HC)
+CPU_REP_PROBES := $(addprefix Linux/Fixtures/,CPURepProbe.HC ProfilerProbe.HC CPUWorkersProbe.HC)
 ADAM_STARTUP_TEST_ISO := $(BUILD)/adam-startup-test.iso
 ENDIAN_PROBE := Linux/Fixtures/EndianProbe.HC
 ENDIAN_TEST_ISO := $(BUILD)/endian-test.iso
@@ -1687,7 +1687,7 @@ test-cpu-rep: | $(filter-out test-cpu-rep,$(MAKECMDGOALS))
 endif
 test-cpu-rep: $(CPU_REP_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --cpu-rep "$(QEMU)" $(CPU_REP_TEST_ISO)
-
+	$(BOOT_TEST) --cpu-workers "$(QEMU)" $(CPU_REP_TEST_ISO)
 test: test-cpu-rep
 
 UASM_TESTS := test-uasm-funrep test-asm-directives test-asm-float test-asm-calls test-rip-address test-asm-grammar

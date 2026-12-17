@@ -1,4 +1,6 @@
 #include "../Kernel/KernelB.UHPP"
+#include "../Adam/AHash.UHPP"
+#include "../Adam/CPURep.UHPP"
 #include "../Adam/DolDoc/DocGr.UHPP"
 #include "../Adam/Ctrls/CtrlsBttn.UHPP"
 #include "../Adam/Ctrls/CtrlsSlider.UHPP"
@@ -957,10 +959,43 @@ static bool CmpSoundEffectFrameData(CHashTable *table)
   return true;
 }
 
+static bool CmpReportData(CHashTable *table)
+{
+  auto *who=CmpKernelClass(table,"CWho",sizeof(CWho),false);
+  auto *cpu=CmpKernelClass(table,"CCPURep",sizeof(CCPURep),false);
+  auto *hash=FindType("CHashGeneric",table),*u8=FindType("U8",table);
+  auto *flag=FindType("Bool",table),*i64=FindType("I64",table);
+  if (!who || !cpu || !hash || !u8 || !flag || !i64)
+    return false;
+  const struct {
+    CHashClass *cls;
+    const char *name;
+    CHashClass *type;
+    size_t offset;
+  } fields[]{
+    {who,"h",hash+1,offsetof(CWho,h)},
+    {who,"idx",u8+1,offsetof(CWho,idx)},
+    {cpu,"mp_start",flag,offsetof(CCPURep,mp_start)},
+    {cpu,"mp_end",flag,offsetof(CCPURep,mp_end)},
+    {cpu,"mp_not_done_flags",i64,offsetof(CCPURep,mp_not_done_flags)},
+    {cpu,"swaps",i64+2,offsetof(CCPURep,swaps)},
+    {cpu,"cycles",i64+2,offsetof(CCPURep,cycles)},
+  };
+  auto *heap=CurrentTask()->data_heap;
+  for (const auto &field:fields) {
+    auto *name=StrNew(field.name,heap);
+    if (!name || !MemberAdd(*field.cls,name,*field.type,field.offset)) {
+      Free(name);
+      return false;
+    }
+  }
+  return true;
+}
+
 bool CmpAdamSourceLinks(CHashTable *table)
 {
   enum {Screen,Shortcut,Movie,Audio,Sound,Wave,Music,Clock,
-        CaptureData,Speaker,Capture,CaptureGlobal};
+        CaptureData,Speaker,Capture,CaptureGlobal,Processor,Symbols,Depth,Help,Map};
   const struct {
     const char *file,*index;
   } sections[]{
@@ -978,8 +1013,13 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"Doc/Source/Kernel/KMisc.HC.Z","Snd"},
     {"Doc/Source/Kernel/KMisc.HC.Z","ScrnCast;Cmd Line (Typically)"},
     {"Doc/Source/Kernel/KGlbls.HC.Z","ScrnCast;Cmd Line (Typically)"},
+    {"Doc/Source/Adam/CPURep.HC.Z","Info;Time/CPU Cycles;Processor"},
+    {"Doc/Source/Adam/AHash.HC.Z","Info;Hash/System;Cmd Line (Typically)"},
+    {"Doc/Source/Adam/AHash.HC.Z","Info;Hash;Cmd Line (Typically)"},
+    {"Doc/Source/Adam/AHash.HC.Z","Help System"},
+    {"Doc/Source/Adam/AHash.HC.Z","Hash/System"},
   };
-  static_assert(sizeof(sections)/sizeof(*sections)==CaptureGlobal+1);
+  static_assert(sizeof(sections)/sizeof(*sections)==Map+1);
   // These links open Terry A. Davis's original declarations and help comments.
   const struct {
     const char *name;
@@ -988,6 +1028,14 @@ bool CmpAdamSourceLinks(CHashTable *table)
     bool is_public;
     uint32_t type=HTT_FUN;
   } symbols[]{
+    {"CWho",2,Symbols,false,HTT_CLASS},
+    {"HashEntriesCompare",8,Symbols,false}, {"HashEntriesCompare2",18,Symbols,false},
+    {"HelpIndexCnt",31,Symbols,false}, {"HelpIndexStr",46,Symbols,false},
+    {"HashEntriesCompare3",130,Symbols,false}, {"Who",149,Symbols,true},
+    {"HashDepthRep",328,Depth,true}, {"DocHelpIdx",358,Help,true},
+    {"PopUpHelpIndex",363,Help,true}, {"MapFileLoad",372,Map,true},
+    {"CCPURep",2,Processor,false,HTT_CLASS},
+    {"MPCPURep",10,Processor,false}, {"CPURep",26,Processor,true},
     {"CAUData",3775,CaptureData,true,HTT_CLASS},
     {"CSndData",3781,CaptureData,false,HTT_CLASS},
     {"CScrnCastGlbls",3788,CaptureData,true,HTT_CLASS},
@@ -1582,5 +1630,5 @@ bool CmpAdamRecords(CHashTable *table, CHashClass *task)
          CmpCtrlData(table, task) && CmpTransformFormData(table) &&
          CmpInsRegData(table) &&
          CmpProgressData(table) && CmpODERecords(table,task) && CmpProfilerData(table) &&
-         CmpClassReportData(table, *task);
+         CmpReportData(table) && CmpClassReportData(table, *task);
 }

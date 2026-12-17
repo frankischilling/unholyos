@@ -21,7 +21,7 @@ static const CTextProbe *DocCallbackProbe(std::string_view mode)
 
 static int TestTextProgram(int argc, char **argv, bool reference,
                            std::span<const CTextProbe> probes,
-                           std::span<const CModuleFile> sources={})
+                           std::span<const CModuleFile> sources={},const char *cpus="1")
 {
   char path[] = "/tmp/unholyos-text-program-XXXXXX";
   if (argc == 4 && !mkdtemp(path))
@@ -34,7 +34,7 @@ static int TestTextProgram(int argc, char **argv, bool reference,
         VerifyHostModuleMedia(argv[3],std::string("Linux/Fixtures")+probe.source,
                               probe.source+1);
     CMonitor vm(argv[2], argv[3], dir, "pc", "512", false, {}, false,
-                reference);
+                reference,false,{},cpus);
     vm.Connect();
     DriveCharacterGraphics(
         vm, dir, reference ? "" : vm.Boot(dir / "serial.log"), reference, false,
@@ -286,6 +286,17 @@ static int TestKernelC(int argc,char **argv,bool reference)
   return TestTextProgram(argc,argv,reference,probes,
                          reference ? std::span<const CModuleFile>{sources} :
                                      std::span<const CModuleFile>{});
+}
+
+static int TestCPUWorkers(int argc,char **argv,bool reference)
+{
+  constexpr CTextProbe probes[]{
+    {"cpu-workers","/CPUWorkersProbe.HC","","CPU workers ","DONE",
+     "CPU workers 3F 4 DONE\n",{},true,"B:/CPUWorkersProbe.HC"}};
+  const CModuleFile files[]{
+    {fs::absolute("Linux/Fixtures/CPUWorkersProbe.HC"),"CPUWorkersProbe.HC","cpu-workers-source"}};
+  return TestTextProgram(argc,argv,reference,probes,
+                         reference?std::span(files):std::span<const CModuleFile>{},"4");
 }
 
 static int TestInlineAsmRegisters(int argc,char **argv,bool reference)

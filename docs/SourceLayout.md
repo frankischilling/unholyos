@@ -6478,8 +6478,11 @@ has no temporary of its own. A call with an unknown target or a native
 adapter saves live R9 before evaluating arguments and restores it after
 cleanup. As in `PrsExp.HC::PrsFunCall`, only the indirect target and
 arguments occupy the call's stack slots. `Kernel/KernelA.inc::HC_FRAME_INVOKE`
-aligns the stack at the C++ boundary. The HolyC caller no longer inserts
-an extra word for alignment.
+aligns the stack at the C++ boundary. For more than six arguments the
+adapter pushes the remaining words in reverse order from the HolyC frame.
+If their count is odd, it pushes one padding word first. Argument seven
+then sits next to the C++ return address. The adapter restores the stack
+from RBP before returning to HolyC with the original argument count.
 
 As in `OptPass6.HC::OptPass6Lag`, the mask omits writes hidden in raw
 assembly. An inline `MOV R9` in a known callee can therefore replace a
@@ -7507,6 +7510,12 @@ values of `HL`. The HolyC `DocHighlight` entry point also returns the
 null-terminated array of character and attribute words used by the
 original `ToHtml.HC` demos.
 
+The C++ and NASM editor modes extend `Adam/DolDoc/DocHighlight.HC` for
+the rewrite's own source files. Each slot in their compile-time index
+stores five color bits and an 11-bit offset into a pool of counted words.
+The lookup compares the full spelling on collisions. This leaves more
+room for boot probes below the relocated DVD loader.
+
 `Adam/DolDoc/DocMacro.UCPP` follows Terry A. Davis's macro recorder and
 editor menu. `Kernel/Job.UCPP` records key-down messages while recording is
 enabled and excludes the macro popup task. The recorder groups printable
@@ -7858,6 +7867,13 @@ files from the active symbol tables. They place the help file before the
 symbols in each topic and link symbols to their source. `HelpComment`
 reads the plain DolDoc source at the cursor position used by TempleOS's
 hidden editor task. `HI:` links open these reports through `DocEd.UCPP`.
+Native functions use the compiler's `_extern` calling convention. Their
+source links can point to definitions, so the comment scan stops at an
+opening brace before it reaches a statement in the body. `make test-help-symbols`
+checks the descriptions of `CPURep` and `Who` on the distribution DVD.
+It also checks the private `CWho` record, the three sort callbacks and
+the cursor that `HelpIndexStr` advances through a semicolon-separated list.
+
 When the live index has no matching entries, DolDoc can link to the matching
 help sections in Terry A. Davis's original source. Unresolved `MN:` links can
 use an unambiguous definition or declaration from that source.
@@ -8229,8 +8245,16 @@ The report uses the reference's packed completion record. It explicitly
 parents the workers to the reporting task so task teardown stops the
 workers before their caller's stack and heap are reclaimed. The reference
 uses the scheduler's default parent. The completion word holds 64 worker
-bits. UnholyOS initializes only CPU 0, and multicore reporting remains
-unverified.
+bits. The native report returns early above 64 CPUs.
+
+`Adam/CPURep.UHPP` shares the packed 26-byte record with the compiler.
+The HolyC members `swaps` and `cycles` keep the original `I64 **` types.
+The native worker accesses each array as one 64-bit word per CPU.
+`CCPURep` and `MPCPURep` are private. Their source links and the public
+`CPURep` link open the archived `Adam/CPURep.HC` in the help index.
+`make test-cpu-rep` checks the single-core report and profiler, then
+starts a four-core guest. It looks up the worker, starts one instance
+on each CPU, checks both arrays and reads the four rows of the full report.
 
 `Kernel/KMain.UCPP` enters `SrvTaskContCpp` after starting the terminals
 and sets `RLF_ADAM_SERVER` at the point corresponding to `KMain` in

@@ -286,6 +286,8 @@ public:
     Check(speaker_functions==std::set<std::string>{"Snd","SndRst","Ona2Freq","Freq2Ona",
               "ScrnCast","Beep","Mute","IsMute"} && capture_data,
           "Missing kernel speaker or capture bindings");
+    Check(report_symbols.size()==std::size(reports),
+          "Missing CPU report or help index declarations");
     Check(draw_std_ms &&
               ReadPhysical<1>(vm, graphics + offsetof(CGrGlbls, fp_draw_ms))[0] ==
                   draw_std_ms,
@@ -429,6 +431,41 @@ private:
   CSourceLines sound_source,shortcut_source,screen_source,recording_source;
   std::set<std::string> sound_functions,sound_defines,shortcut_functions,screen_functions;
   std::set<std::string> recording_functions,speaker_functions;
+  std::set<std::string> report_symbols;
+  struct CReportSymbol {
+    const char *name;
+    unsigned line,argc;
+    bool is_public;
+    const char *help;
+  };
+  static constexpr const char *processor="Info;Time/CPU Cycles;Processor",
+                              *symbols="Info;Hash/System;Cmd Line (Typically)";
+  static constexpr CReportSymbol reports[]{
+      {"CCPURep",2,0,false,processor}, {"MPCPURep",10,1,false,processor},
+      {"CPURep",26,1,true,processor}, {"CWho",2,0,false,symbols},
+      {"HashEntriesCompare",8,2,false,symbols}, {"HashEntriesCompare2",18,2,false,symbols},
+      {"HelpIndexCnt",31,2,false,symbols}, {"HelpIndexStr",46,2,false,symbols},
+      {"HashEntriesCompare3",130,2,false,symbols}, {"Who",149,4,true,symbols},
+      {"HashDepthRep",328,1,true,"Info;Hash;Cmd Line (Typically)"},
+      {"DocHelpIdx",358,2,true,"Help System"}, {"PopUpHelpIndex",363,2,true,"Help System"},
+      {"MapFileLoad",372,1,true,"Hash/System"}};
+
+  void ReportDeclaration(const std::string &name,const std::string &link,
+                         uint64_t index,uint32_t type,uint32_t argc)
+  {
+    for (const auto &entry:reports)
+      if (name==entry.name) {
+        const auto path=name.ends_with("CPURep") ? "CPURep" : "AHash";
+        Check(link==std::string("FL:::/Doc/Source/Adam/")+path+".HC.Z,"+
+                        std::to_string(entry.line) &&
+                  index && ReadGuestName(vm,index)==entry.help &&
+                  type==((entry.argc ? HTT_FUN : HTT_CLASS)|(entry.is_public ? HTF_PUBLIC : 0)) &&
+                  argc==entry.argc && report_symbols.insert(name).second,
+              ("Invalid report declaration "+name).c_str());
+        return;
+      }
+    Check(false,("Unexpected report declaration "+name).c_str());
+  }
   bool capture_data=false;
   bool movie_limit=false;
   static constexpr std::string_view sound_link="FL:::/Adam/ASnd.HC,",
@@ -1247,7 +1284,10 @@ private:
             String(cls[6]);
             Check(!cls[5] && !cls[7], "Unexpected Adam class relocation metadata");
             const auto name=!classes || cls[3] ? ReadGuestName(vm,cls[1]) : std::string{};
-            if (name=="CMusicGlbls" || name=="CSoundEffectFrame") {
+            if (name=="CWho" || name=="CCPURep") {
+              Check(classes,"Report class in the wrong Adam table");
+              ReportDeclaration(name,ReadGuestName(vm,cls[3]),cls[4],cls[2],0);
+            } else if (name=="CMusicGlbls" || name=="CSoundEffectFrame") {
               const bool music=name=="CMusicGlbls";
               const auto line=NativeDeclaration(name,ReadGuestName(vm,cls[3]),cls[4]);
               Check(classes && (music ? !music_class : !sound_class) &&
@@ -1324,7 +1364,14 @@ private:
               const bool shortcut=link.starts_with(shortcut_link);
               const bool screen=link.starts_with(screen_link);
               const bool recording=link.starts_with(recording_link);
-              if (link.starts_with("FL:::/Doc/Source/Kernel/KMisc.HC.Z,")) {
+              if (link.starts_with("FL:::/Doc/Source/Adam/AHash.HC.Z,") ||
+                  link.starts_with("FL:::/Doc/Source/Adam/CPURep.HC.Z,")) {
+                ReportDeclaration(name,link,fun[4],fun[2],fun[17]);
+                Check((uint16_t(fun[10]>>48)&(FF__EXTERN|FF_RET1))==(FF__EXTERN|FF_RET1) &&
+                          !fun[5] && fun[19]==boot_symbols->exports.at(name),
+                      ("Invalid report binding "+name).c_str());
+                adam_runtime.insert(name);
+              } else if (link.starts_with("FL:::/Doc/Source/Kernel/KMisc.HC.Z,")) {
                 Check((uint16_t(fun[10]>>48)&(FF__EXTERN|FF_RET1))==(FF__EXTERN|FF_RET1) &&
                           (fun[2]&(HTF_PUBLIC|HTF_UNRESOLVED))==HTF_PUBLIC && !fun[5] &&
                           fun[19]==boot_symbols->exports.at(name) &&

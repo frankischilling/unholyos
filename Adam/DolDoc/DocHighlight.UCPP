@@ -186,17 +186,20 @@ constexpr char Lower(char c) { return c>='A' && c<='Z' ? c+32 : c; }
 constexpr bool Alpha(char c) { return Lower(c)>='a' && Lower(c)<='z'; }
 
 // Build the index at compile time. Compare the spelling on hash collisions.
-template<unsigned capacity> struct SourceWords {
+template<unsigned capacity,unsigned slots> struct SourceWords {
+  // One word holds a five-bit color and an offset to a counted spelling.
+  static constexpr unsigned shift=11,mask=(1U<<shift)-1;
+  static_assert(capacity<=mask+1);
   char text[capacity]{};
-  uint16_t words[512]{};
-  unsigned used=1;
+  uint16_t words[slots]{};
+  unsigned used=1,count=0;
 
   static constexpr unsigned Hash(const char *p,size_t n,bool fold)
   {
     unsigned h=0;
     for (size_t i=0;i<n;i++)
       h=h*31+(fold ? Lower(p[i]) : p[i]);
-    return h%512;
+    return h%slots;
   }
 
   constexpr void Add(uint8_t color,const char *p)
@@ -205,31 +208,34 @@ template<unsigned capacity> struct SourceWords {
       const auto *start=p;
       while (*p && *p!=' ')
         p++;
-      auto n=uint8_t(p-start);
+      const auto n=size_t(p-start);
+      if (n>255 || color>=32 || ++count==slots)
+        __builtin_unreachable();
       auto h=Hash(start,n,false);
       while (words[h])
-        h=(h+1)%512;
-      words[h]=used;
-      text[used++]=color;
+        h=(h+1)%slots;
+      words[h]=(color<<shift)|used;
       text[used++]=n;
-      while (start<p)
-        text[used++]=*start++;
+      for (size_t i=0;i<n;i++)
+        text[used++]=start[i];
+      if (Find(start,n,false)!=color)
+        __builtin_unreachable();
       if (*p)
         p++;
     }
   }
 
-  int Find(const char *p,size_t n,bool fold) const
+  constexpr int Find(const char *p,size_t n,bool fold) const
   {
-    for (auto h=Hash(p,n,fold);words[h];h=(h+1)%512) {
-      const auto *w=text+words[h];
-      if (uint8_t(w[1])!=n)
+    for (auto h=Hash(p,n,fold);words[h];h=(h+1)%slots) {
+      const auto *w=text+(words[h]&mask);
+      if (uint8_t(w[0])!=n)
         continue;
       size_t i=0;
-      while (i<n && w[i+2]==(fold ? Lower(p[i]) : p[i]))
+      while (i<n && w[i+1]==(fold ? Lower(p[i]) : p[i]))
         i++;
       if (i==n)
-        return w[0];
+        return words[h]>>shift;
     }
     return -1;
   }
@@ -238,7 +244,7 @@ template<unsigned capacity> struct SourceWords {
 constexpr int unholy_type=16;
 
 constexpr auto cpp_words=[] {
-  SourceWords<896> table;
+  SourceWords<768,256> table;
   table.Add(BLUE,
     "alignas alignof and and_eq asm auto bitand bitor bool break case catch char "
     "char8_t char16_t char32_t class compl concept const consteval constexpr constinit "
@@ -254,7 +260,7 @@ constexpr auto cpp_words=[] {
 }();
 
 constexpr auto nasm_words=[] {
-  SourceWords<2048> table;
+  SourceWords<1696,512> table;
   table.Add(CYAN,
     "bits use16 use32 use64 default rel abs section segment global extern common absolute "
     "org cpu align alignb struc endstruc istruc at iend incbin times equ db dw dd dq dt "

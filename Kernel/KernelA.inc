@@ -196,12 +196,14 @@
 %macro HC_FRAME_INVOKE 1-2 0
 	AND	RSP,-16
 %if %2>6
-	SUB	RSP,((%2-6)*8+15)&~15
-%assign %%arg 6
+; Pad above the arguments so the seventh word borders the return address.
+%if (%2-6)&1
+	PUSH	RAX
+%endif
+%assign %%arg %2-1
 %rep %2-6
-	MOV	RAX,[RBP+16+%%arg*8]
-	MOV	[RSP+(%%arg-6)*8],RAX
-%assign %%arg %%arg+1
+	PUSH	QWORD [RBP+16+%%arg*8]
+%assign %%arg %%arg-1
 %endrep
 %endif
 	CALL	%1
