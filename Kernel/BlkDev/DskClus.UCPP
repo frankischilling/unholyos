@@ -2,7 +2,6 @@
 
 namespace {
 constexpr uint64_t DRV_EXCEPT = 0x767244;
-constexpr uint64_t BLKDEV_EXCEPT = 0x7665446B6C42;
 constexpr uint64_t FILE_EXCEPT = 0x656C6946;
 constexpr int64_t FAT32_EOC = 0x0FFFFFF8;
 }
@@ -66,39 +65,44 @@ extern "C" int64_t Clus2BlkCpp(CDrv *dv,int64_t c)
   }
 }
 
+static int64_t ClusBlkTransfer(CDrv *dv,uint8_t *dst,const uint8_t *src,
+                                int64_t c,int64_t blks)
+{
+  DrvChkCpp(dv,true);
+  if (blks<=0) return c;
+  const bool unlock=DrvLockCpp(dv);
+  uint64_t error=0;
+  switch (dv->fs_type) {
+    case FSt_REDSEA:
+      if (!BlkGuestTransfer(dv,dst,src,c,blks,error) && !error)
+        error=DRV_EXCEPT;
+      c=dst?int64_t(uint64_t(c)+blks):0;
+      break;
+    case FSt_FAT32:
+      while (blks && dv->spc>0 && 0<c && c<FAT32_EOC) {
+        int64_t i=blks<dv->spc?blks:dv->spc;
+        const auto blk=int64_t(uint64_t(dv->data_area)+uint64_t(c)*dv->spc);
+        if (!BlkGuestTransfer(dv,dst,src,blk,i,error))
+          break;
+        error=FAT32ClusNumNext(*dv,c,1);
+        if (error) break;
+        if (dst) dst+=i*BLK_SIZE;
+        else src+=i*BLK_SIZE;
+        blks-=i;
+      }
+      if (blks && !error)
+        error=DRV_EXCEPT;
+      break;
+    default:
+      error=DRV_EXCEPT;
+  }
+  ClusUnlock(dv,unlock,error);
+  return c;
+}
+
 extern "C" int64_t ClusBlkReadCpp(CDrv *dv,uint8_t *buf,int64_t c,int64_t blks)
 {
-  DrvChkCpp(dv, true);
-  if (blks <= 0)
-    return c;
-  const bool unlock = DrvLockCpp(dv);
-  uint64_t error = 0;
-  switch (dv->fs_type) {
-  case FSt_REDSEA:
-    if (!BlkReadCpp(dv, buf, c, blks))
-      error = DRV_EXCEPT;
-    c = int64_t(uint64_t(c) + uint64_t(blks));
-    break;
-  case FSt_FAT32:
-    while (blks && dv->spc > 0 && 0 < c && c < FAT32_EOC) {
-      int64_t i = blks < dv->spc ? blks : dv->spc;
-      const auto blk = int64_t(uint64_t(dv->data_area) + uint64_t(c) * dv->spc);
-      if (!BlkReadCpp(dv, buf, blk, i))
-        break;
-      error = FAT32ClusNumNext(*dv, c, 1);
-      if (error)
-        break;
-      buf += i * BLK_SIZE;
-      blks -= i;
-    }
-    if (blks && !error)
-      error = DRV_EXCEPT;
-    break;
-  default:
-    error = DRV_EXCEPT;
-  }
-  ClusUnlock(dv, unlock, error);
-  return c;
+  return ClusBlkTransfer(dv,buf,nullptr,c,blks);
 }
 
 extern "C" int64_t ClusReadCpp(CDrv *dv,uint8_t *buf,int64_t c,int64_t cnt)
@@ -107,49 +111,10 @@ extern "C" int64_t ClusReadCpp(CDrv *dv,uint8_t *buf,int64_t c,int64_t cnt)
   return ClusBlkReadCpp(dv,buf,c,int64_t(uint64_t(cnt)*dv->spc));
 }
 
-static uint64_t ClusWriteBlocks(CDrv *dv,const uint8_t *buf,int64_t blk,int64_t cnt)
-{
-  if (BlkWriteCpp(dv,buf,blk,cnt))
-    return 0;
-  // BlkWrite checks write protection before the block range.
-  if ((dv->bd->flags&BDF_READ_ONLY) && !(dv->bd->flags&BDF_READ_ONLY_OVERRIDE))
-    return BLKDEV_EXCEPT;
-  return DRV_EXCEPT;
-}
-
-extern "C" int64_t ClusBlkWriteCpp(CDrv *dv, const uint8_t *buf, int64_t c,
+extern "C" int64_t ClusBlkWriteCpp(CDrv *dv,const uint8_t *buf,int64_t c,
                                    int64_t blks)
 {
-  DrvChkCpp(dv, true);
-  if (blks <= 0)
-    return c;
-  const bool unlock = DrvLockCpp(dv);
-  uint64_t error = 0;
-  switch (dv->fs_type) {
-  case FSt_REDSEA:
-    error = ClusWriteBlocks(dv, buf, c, blks);
-    c = 0;
-    break;
-  case FSt_FAT32:
-    while (blks && dv->spc > 0 && 0 < c && c < FAT32_EOC) {
-      int64_t i = blks < dv->spc ? blks : dv->spc;
-      const auto blk = int64_t(uint64_t(dv->data_area) + uint64_t(c) * dv->spc);
-      error = ClusWriteBlocks(dv, buf, blk, i);
-      if (!error)
-        error = FAT32ClusNumNext(*dv, c, 1);
-      if (error)
-        break;
-      buf += i * BLK_SIZE;
-      blks -= i;
-    }
-    if (blks && !error)
-      error = DRV_EXCEPT;
-    break;
-  default:
-    error = DRV_EXCEPT;
-  }
-  ClusUnlock(dv, unlock, error);
-  return c;
+  return ClusBlkTransfer(dv,nullptr,buf,c,blks);
 }
 
 extern "C" int64_t ClusWriteCpp(CDrv *dv,const uint8_t *buf,int64_t c,

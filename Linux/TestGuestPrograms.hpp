@@ -1445,7 +1445,8 @@ inline void CCharacterGraphicsTest::RunPrograms()
                                   raw_vga || raw_report;
       // Stock Cmp can take longer than the editor wait on a busy QEMU host.
       // Two persistent ATA reads each take four one-second attempts.
-      const unsigned attempts=reference && (map_compile || probe_name=="ata-fault") ? 1000 : 180;
+      const bool ata_retry=probe_name=="ata-fault" || probe_name=="ata-cluster";
+      const unsigned attempts=reference && (map_compile || ata_retry) ? 1000 : 180;
       std::array<uint64_t, 3> mouse{};
       if (god_input || god_song) {
         cmd(R"("GIM %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");

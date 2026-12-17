@@ -868,8 +868,7 @@ bool FAT32FileRead(const CDrv &dv, const CRedSeaDirEntry &entry, uint64_t pos,
 bool FAT32FilesFind(CDrv &dv, CDiskLock &lock, uint64_t clus, const char *directory,
                     const char *mask, uint64_t flags, CDirEntry *parent,
                     CDirEntry *&res, uint64_t &dir_size);
-bool FAT32ReadBlocks(CFile &f, uint8_t *buf, uint64_t blk, uint64_t cnt);
-bool FAT32WriteBlocks(CFile &f, const uint8_t *buf, uint64_t blk, uint64_t cnt);
+bool FAT32StreamExtent(const CFile &f,uint64_t end);
 bool FAT32StreamPrepare(CFile &f, const char *path, int64_t cnt);
 bool FAT32StreamCommit(CFile &f, const char *path);
 bool FAT32StreamEnsure(CFile &f, uint64_t blocks, bool grow);
@@ -956,6 +955,8 @@ extern "C" uint64_t FBlkReadCpp(CFile *f, uint8_t *buf, int64_t blk, int64_t cnt
 extern "C" uint64_t FBlkWriteCpp(CFile *f, const uint8_t *buf, int64_t blk, int64_t cnt);
 extern "C" uint64_t BlkReadCpp(CDrv *dv, uint8_t *buf, int64_t blk, int64_t count);
 extern "C" uint64_t BlkWriteCpp(CDrv *dv, const uint8_t *buf, int64_t blk, int64_t count);
+bool BlkGuestTransfer(CDrv *dv,uint8_t *dst,const uint8_t *src,int64_t blk,
+                      int64_t cnt,uint64_t &error);
 extern "C" int64_t ClusNumNextCpp(CDrv *dv,int64_t c,int64_t cnt);
 extern "C" int64_t Clus2BlkCpp(CDrv *dv,int64_t c);
 extern "C" int64_t ClusBlkReadCpp(CDrv *dv,uint8_t *buf,int64_t c,int64_t blks);

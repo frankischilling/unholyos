@@ -1192,7 +1192,7 @@ int main(int argc, char **argv)
       vm.Connect();
       if (reference)
         DriveCharacterGraphics(vm,dir,"",true,false,false,false,false,false,
-                               false,false,false,sector_cache ? probes.first(4) : probes);
+                               false,false,false,sector_cache ? probes.first(5) : probes);
       else {
         auto boot=vm.Boot(dir/"serial.log");
         for (const auto &probe:probes)

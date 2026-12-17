@@ -997,12 +997,6 @@ extern "C" uint8_t *FAT32FileReadCpp(CDrv *dv,const char *cur_dir,const char *na
   return FsRawFileRead(dv,cur_dir,name,size,attr,FSt_FAT32);
 }
 
-bool FAT32ReadBlocks(CFile &f,uint8_t *buf,uint64_t blk,uint64_t cnt)
-{
-  const auto &dv=*f.dv;
-  return FAT32ReadChain(dv,f.de.clus,blk*BLK_SIZE,buf,cnt*BLK_SIZE);
-}
-
 static bool FAT32NameValid(const char *name)
 {
   size_t len=StrLen(name);
@@ -1639,10 +1633,13 @@ bool FAT32ClusWrite(CDrv &dv,uint32_t clus,const uint8_t *buf,uint64_t blocks)
          BlkDevWriteBytes(*dv.bd,buf,FAT32ClusPos(dv,clus),blocks*BLK_SIZE);
 }
 
-bool FAT32WriteBlocks(CFile &f,const uint8_t *buf,uint64_t blk,uint64_t cnt)
+bool FAT32StreamExtent(const CFile &f,uint64_t end)
 {
-  return FAT32Writable(*f.dv) && FAT32StreamEnsure(f,blk+cnt,false) &&
-         FAT32WriteChain(*f.dv,f.de.clus,blk*BLK_SIZE,buf,cnt*BLK_SIZE);
+  const auto &dv=*f.dv;
+  const uint64_t limit=FAT32ClusLimit(dv),c=f.de.clus;
+  return c>=2 && c<limit && uint64_t(f.de.size)<=UINT32_MAX &&
+         end<=(uint64_t(f.de.size)+BLK_SIZE-1)/BLK_SIZE &&
+         end<=(limit-c)*dv.spc;
 }
 
 extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);

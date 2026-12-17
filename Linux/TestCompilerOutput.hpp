@@ -1149,6 +1149,8 @@ constexpr std::string_view whole_extent_exceptions[]{"Compress","Compress","Comp
 constexpr CTextProbe fat_sector_cache_probes[]{
     {"fat-pending", "/FatPendingProbe.HC", "", "FAT pending ", "DONE",
      "FAT pending 1F DONE\n", {}, true},
+    {"fat-extent", "/FatExtentProbe.HC", "", "FAT extent ", "DONE",
+     "FAT extent 7F DONE\n", fat_reject_exceptions, true},
     {"fat-sector-cache", "/FatSectorCacheProbe.HC", "", "FAT sector cache ",
      "FAT sector cache ", "FAT sector cache FF 3FF\n", {}, true},
     {"directory-scan-lock", "/DirectoryScanLockProbe.HC", "", "Directory scan lock ",
