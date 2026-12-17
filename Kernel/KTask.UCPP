@@ -73,11 +73,8 @@ private:
 {
   task.answer=static_cast<int64_t>(result);
   task.answer_type=type;
-  if (start && cnts.time_stamp_freq>0) {
-    auto elapsed=F64DivBits(F64FromI64(GetTSC()-start),
-                            F64FromI64(cnts.time_stamp_freq));
-    MemCpy(&task.answer_time,&elapsed,sizeof(elapsed));
-  }
+  const auto elapsed=F64SubBits(tSCpp(),start);
+  MemCpy(&task.answer_time,&elapsed,sizeof(elapsed));
   task.new_answer=true;
   cc.pmt_line=0;
 }
@@ -107,7 +104,7 @@ bool ExeCmdLine(CCmpState &state, uint64_t &result)
       }
       bool okay = true;
       if (!(cc.flags & CCF_JUST_LOAD)) {
-        const auto start = cc.flags & CCF_CMD_LINE ? GetTSC() : 0;
+        const auto start=tSCpp();
         okay = CmpCall(state, machine, result);
         if (okay)
           ExeCmdLineAnswer(*CurrentTask(),cc,result,type,start);
@@ -119,7 +116,7 @@ bool ExeCmdLine(CCmpState &state, uint64_t &result)
     }
   }
   if (cc.flags & CCF_JUST_LOAD)
-    result = 1;
+    result=!cc.error_cnt;
   return !state.jit_exception;
 }
 
@@ -183,7 +180,7 @@ extern "C" uint64_t ExeCmdLineCpp(CCmpCtrl *cc)
       continue;
     auto *machine = reinterpret_cast<uint8_t *>(address);
     if (!(cc->flags & CCF_JUST_LOAD)) {
-      auto start = GetTSC();
+      const auto start=tSCpp();
       result = CallHolyC0(machine);
       ExeCmdLineAnswer(task,*cc,result,type,start);
     }
