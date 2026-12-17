@@ -518,15 +518,12 @@ void IntBinary(CCodeOut &out, CICode op, bool uns)
     out.Instruction(ICMulReg(uns,1));
     break;
   case IC_AND:
-  case IC_AND_AND:
     out.Bytes(0x48, 0x21, 0xC8);
     break;
   case IC_OR:
-  case IC_OR_OR:
     out.Bytes(0x48, 0x09, 0xC8);
     break;
   case IC_XOR:
-  case IC_XOR_XOR:
     out.Bytes(0x48, 0x31, 0xC8);
     break;
   case IC_SHL:

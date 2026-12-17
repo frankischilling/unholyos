@@ -7,7 +7,7 @@ static bool OptStackBinary(CICode op)
     case IC_AND: case IC_OR: case IC_XOR: case IC_SHL: case IC_SHR:
       return true;
     default:
-      return ICIsComparison(op);
+      return ICIsComparison(op) || ICIsLogical(op);
   }
 }
 
@@ -163,6 +163,23 @@ void OptPass6(CIntermediateCode *code,uint32_t count,CHashFun *fun,
     if (pair && (code[node.left].code==IC_DEREF || code[node.right].code==IC_DEREF ||
                  code[node.left].code==IC_IMM_I64 || code[node.right].code==IC_IMM_I64))
       continue;
+    if (ICIsLogical(node.code)) {
+      CDirectAddress addr;
+      auto folded=[&](const CIntermediateCode &arg) {
+        if (arg.code!=IC_DEREF)
+          return arg.code==IC_IMM_I64;
+        const auto &a=arg.address;
+        if (arg.left>=i || (a.valid && ((a.base!=NO_IC && a.base>=i) ||
+            (a.index!=NO_IC && a.index>=i))))
+          return true;
+        const auto base=a.valid?a.base:arg.left;
+        return ICLocalReg(arg) || DirectAddress(code,arg,addr) ||
+               (base!=NO_IC && a.index==NO_IC &&
+                (code[base].code==IC_GLBL_ADDR || code[base].code==IC_DATA_ADDR));
+      };
+      if (folded(code[node.left]) || folded(code[node.right]))
+        continue;
+    }
     unsigned budget=512;
     if (OptR9Safe(code,pair?node.left:node.right,0,budget)) {
       node.stack_reg=true;

@@ -114,6 +114,49 @@ bool EmitBitTestBranch(CCodeOut &out,const CIntermediateCode *code,
   return true;
 }
 
+bool ICNot(CCodeOut &out,const CIntermediateCode *code,
+           const CIntermediateCode &node,unsigned depth,unsigned slots)
+{
+  const auto &arg=code[node.left];
+  CBranchMemory mem;
+  if (TypeSize(arg.type)==1 && ICBranchMemory(out,code,arg,mem,1)) {
+    // BackB.HC passes tmpi as ICModr1's first argument. The aligned
+    // pointer exceeds seven, setting REX.R and leaving TEST at /0.
+    ICBranchMemOp(out,CMemOp::TestBit,arg.type,mem,8,1);
+    out.Bytes(0xFF);
+  } else {
+    if (!Emit(out,code,node.left,depth+1,slots))
+      return false;
+    out.Test();
+  }
+  out.Bytes(0x0F,0x94,0xC0,0x48,0x0F,0xB6,0xC0); // SETZ AL / MOVZX RAX,AL
+  return !out.failed;
+}
+
+// ICAndAnd, ICOrOr and ICXorXor consume the right value in RCX.
+// OptBrZero and OptBrNotZero handle short-circuit conditions separately.
+void ICLogical(CCodeOut &out,CICode op,uint8_t left)
+{
+  if (op==IC_XOR_XOR) {
+    out.MoveImmediate(3,0);
+    out.Test(left);
+    out.Bytes(0x74,3,0x48,0xFF,0xC3); // JZ / INC RBX
+  }
+  out.MoveImmediate(0,0);
+  if (op==IC_OR_OR)
+    out.Bytes(left>=8?0x49:0x48,0x0B,0xC8|(left&7)); // OR RCX,left
+  else {
+    if (op==IC_AND_AND) {
+      out.Test(left);
+      out.Bytes(0x74,8);
+    }
+    out.Test(1);
+  }
+  out.Bytes(0x74,3,0x48,0xFF,0xC0); // JZ / INC RAX
+  if (op==IC_XOR_XOR)
+    out.Bytes(0x48,0x33,0xC3); // XOR RAX,RBX
+}
+
 // Scalar unary instructions and the integer intrinsic family.
 bool ICUnary(CCodeOut &out,CICode op,CRawType type)
 {

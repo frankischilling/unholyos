@@ -877,6 +877,9 @@ void ICCompoundAssign(CCodeOut &out,CIntermediateCode node,
                       uint8_t local_reg=0,const COptAddress *frame=nullptr);
 bool ICLockedUpdate(CCodeOut &out, CICode op, CRawType type, bool postfix);
 bool ICUnary(CCodeOut &out,CICode op,CRawType type);
+void ICLogical(CCodeOut &out,CICode op,uint8_t left);
+bool ICNot(CCodeOut &out,const CIntermediateCode *code,
+           const CIntermediateCode &node,unsigned depth,unsigned slots);
 bool ICAddSubEctImm(CCodeOut &out,const CIntermediateCode *code,
                     const CIntermediateCode &target,CICode op,uint64_t value,
                     bool locked=false,bool used=false);

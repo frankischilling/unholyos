@@ -7,7 +7,9 @@ static void VerifyBitmapNative(CCharacterGraphicsTest &test)
   test.cmd("WinMax;AutoComplete(0);");
   test.upload(fs::absolute("Linux/Fixtures/BitmapNativeProbe.HC"), true, true,
               true);
-  test.cmd("    BitmapRun;");
+  // BitmapPlanes writes two of twelve words. BitmapCase also leaves
+  // optional fields untouched. The reference hashes include zero padding.
+  test.cmd("MemSet(bmp_data,0,sizeof(bmp_data));BitmapRun;");
   // Each hash covers the 32 records from this group on the pinned guest.
   constexpr struct
   {

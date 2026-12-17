@@ -24,6 +24,7 @@ IntrinsicAOTProbe
 OperandPairAOTProbe
 BitArgumentAOTProbe
 UnaryInputAOTProbe
+LogicalValueAOTProbe
 DivFaultAOTProbe
 
 BackendProbe
@@ -35,6 +36,7 @@ IntrinsicProbe
 OperandPairProbe
 BitArgumentProbe
 UnaryInputProbe
+LogicalValueProbe
 BackendNativeProbe
 DivFaultProbe
 
