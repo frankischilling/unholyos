@@ -293,6 +293,25 @@ HolyC entry to `CInitCpp`. `HC_FRAME_ENTER`, `HC_FRAME_CALL`, `HOLYC_CPP`, and
 both the kernel and compiler adapters. Including these definitions
 emits no instructions.
 
+The fixed-argument adapters in `Kernel/KUtils.asm` share frame setup
+for zero through eight arguments. The drawing loops and short string
+scans keep their inline setup. `HC_ENTRY_TABLE` removes its own return
+address into RAX before saving RBP. This puts the HolyC caller's return
+address at `[RBP+8]` and the first argument at `[RBP+16]`. RAX is scratch
+in `Kernel/KernelA.HH` (`REGG_CLOBBERED`).
+
+The helper saves RSI, RDI, R10 and R11, loads the six System V argument
+registers as needed and places any remaining words on the aligned stack.
+It returns to the adapter for the direct call. This keeps the native
+return address inside the named adapter. The existing epilogue restores
+the saved registers and removes the HolyC arguments.
+
+`make test-asm-calls test-uasm-aot` checks both incoming stack alignments,
+the saved registers and stack cleanup. The probe clips a line twice,
+changing which of the last two arguments limits its endpoint.
+`make test-snd-wave` also checks the left and right gains passed on the
+stack to `SndWaveAddBuf`.
+
 The reference intentionally imports compiler routines back into the
 kernel. `ExeCmdLine` belongs to
 [`Kernel/KTask.HC`](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/KTask.HC)

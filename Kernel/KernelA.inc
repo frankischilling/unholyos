@@ -193,19 +193,23 @@
 	PUSH	R11
 %endmacro
 
-%macro HC_FRAME_INVOKE 1-2 0
+%macro HC_FRAME_ALIGN 1
 	AND	RSP,-16
-%if %2>6
+%if %1>6
 ; Pad above the arguments so the seventh word borders the return address.
-%if (%2-6)&1
+%if (%1-6)&1
 	PUSH	RAX
 %endif
-%assign %%arg %2-1
-%rep %2-6
+%assign %%arg %1-1
+%rep %1-6
 	PUSH	QWORD [RBP+16+%%arg*8]
 %assign %%arg %%arg-1
 %endrep
 %endif
+%endmacro
+
+%macro HC_FRAME_INVOKE 1-2 0
+	HC_FRAME_ALIGN %2
 	CALL	%1
 %endmacro
 
@@ -241,29 +245,61 @@ HC_RETURN_%+%%argc:
 %define HC_MAX_RETURN_ARGS %1
 %endmacro
 
+%macro HC_FRAME_ARGS 1
+	HC_FRAME_ENTER
+%if %1>=1
+	MOV	RDI,[RBP+16]
+%endif
+%if %1>=2
+	MOV	RSI,[RBP+24]
+%endif
+%if %1>=3
+	MOV	RDX,[RBP+32]
+%endif
+%if %1>=4
+	MOV	RCX,[RBP+40]
+%endif
+%if %1>=5
+	MOV	R8,[RBP+48]
+%endif
+%if %1>=6
+	MOV	R9,[RBP+56]
+%endif
+	HC_FRAME_ALIGN %1
+%endmacro
+
+; Remove the setup call's return address before saving RBP. The C++ call
+; still belongs to the named HolyC entry and sees the original frame chain.
+%macro HC_ENTRY_TABLE 1
+%assign %%argc 0
+%rep %1+1
+HC_ENTRY_%+%%argc:
+	POP	RAX
+	HC_FRAME_ARGS %%argc
+	PUSH	RAX
+	RET
+%assign %%argc %%argc+1
+%endrep
+%define HC_MAX_ENTRY_ARGS %1
+%endmacro
+
+%macro HC_FRAME_SETUP 1
+%ifdef HC_MAX_ENTRY_ARGS
+%ifdef HC_SHARED_RETURNS
+%if %1<=HC_MAX_ENTRY_ARGS
+	CALL	HC_ENTRY_%1
+%exitmacro
+%endif
+%endif
+%endif
+	HC_FRAME_ARGS %1
+%endmacro
+
 ; Widen unsigned SysV results for HolyC. 1 selects the byte form.
 %macro HOLYC_CPP 3-4 0
 %1:
-	HC_FRAME_ENTER
-%if %3>=1
-	MOV	RDI,[RBP+16]
-%endif
-%if %3>=2
-	MOV	RSI,[RBP+24]
-%endif
-%if %3>=3
-	MOV	RDX,[RBP+32]
-%endif
-%if %3>=4
-	MOV	RCX,[RBP+40]
-%endif
-%if %3>=5
-	MOV	R8,[RBP+48]
-%endif
-%if %3>=6
-	MOV	R9,[RBP+56]
-%endif
-	HC_FRAME_INVOKE %2,%3
+	HC_FRAME_SETUP %3
+	CALL	%2
 %ifdef HC_SHARED_RETURNS
 %if %3<=HC_MAX_RETURN_ARGS && (%4=0 || %4=1)
 %if %4=1
