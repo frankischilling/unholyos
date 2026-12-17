@@ -209,7 +209,7 @@ static void ICBitOps(CCodeOut &out,CICode op,const CBranchMemory &mem,uint8_t in
     return;
   }
   if (used)
-    out.Bytes(0x31,0xC0); // XOR EAX,EAX
+    out.Bytes(0x33,0xC0); // ICZero before writing the carry to AL.
   if (mem.symbol) {
     // The immediate follows the disp32 and contributes to the RIP bias.
     if (immediate)
@@ -276,6 +276,18 @@ bool EmitBitOp(CCodeOut &out,const CIntermediateCode *code,
   target.address=node.address;
   const bool direct=IsInt(ptr.type) && ICBranchMemory(out,code,target,mem,immediate);
   if (!direct && !(IsInt(ptr.type) && ICBranchMemory(out,code,ptr,pointer))) {
+    if (node.stack_reg) {
+      // The pointer can stay in RAX for an unused result or carry branch.
+      // A value needs RCX because ICZero clears RAX before the bit operation.
+      const uint8_t base=used?1:0;
+      index=2;
+      if (!EmitValue(out,code,node.right,depth+1,slots,RT_I64) ||
+          !ICIntrinsicPair(out,code,node,depth,slots,base,index))
+        return false;
+      mem={{base,16,0,0},nullptr};
+      ICBitOps(out,node.code,mem,index,false,0,used);
+      return !out.failed;
+    }
     // An address expression can overwrite the index. Keep a register
     // index in place only when the expression cannot change it.
     unsigned budget=128;

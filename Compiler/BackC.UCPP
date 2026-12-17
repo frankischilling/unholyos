@@ -141,9 +141,9 @@ static void ICSwap(CCodeOut &out,CICode op,uint8_t first,uint8_t second)
 // The last argument is already in RAX. Keep it in the first virtual
 // stack slot while evaluating the other argument. OUT needs it back
 // in RAX after moving the port to RDX.
-static bool ICIntrinsicPair(CCodeOut &out,const CIntermediateCode *code,
-                            const CIntermediateCode &node,unsigned depth,
-                            unsigned slots,uint8_t first,uint8_t &second)
+bool ICIntrinsicPair(CCodeOut &out,const CIntermediateCode *code,
+                     const CIntermediateCode &node,unsigned depth,
+                     unsigned slots,uint8_t first,uint8_t &second)
 {
   const bool use_r9=node.stack_reg && !out.r9_live;
   if (use_r9) {
@@ -1521,7 +1521,10 @@ static bool ICBrBitOps(CCodeOut &out,const CIntermediateCode *code,
   const auto &op=code[branch.left];
   CCodeOut::CSourceLine line(out,op.line_num);
   uint8_t condition=2; // Carry
-  if (op.code!=IC_CARRY) {
+  if (op.stack_reg) {
+    if (!EmitBitOp(out,code,op,0,stack_slots,false))
+      return false;
+  } else if (op.code!=IC_CARRY) {
     const auto &ptr=code[op.left],&bit=code[op.right];
     const bool immediate=bit.code==IC_IMM_I64 && int64_t(bit.data)<64;
     auto base=ICLocalReg(ptr),index=ICLocalReg(bit);

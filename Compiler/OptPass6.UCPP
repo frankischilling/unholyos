@@ -20,6 +20,7 @@ static bool OptIntrinsicPair(CICode op)
 {
   return ICIsMinMax(op) || op==IC_MOD_U64 ||
          op==IC_QUE_INS || op==IC_QUE_INS_REV ||
+         (IC_BT<=op && op<=IC_LBTC) ||
          (IC_SWAP_U8<=op && op<=IC_SWAP_I64) ||
          (IC_OUT_U8<=op && op<=IC_OUT_U32);
 }
@@ -41,6 +42,8 @@ static bool OptR9Safe(const CIntermediateCode *code,uint32_t i,
   };
   if (node.code==IC_AND && node.right==NO_IC)
     return child(node.left);
+  if (IC_BT<=node.code && node.code<=IC_LBTC)
+    return child(node.right) && child(node.left);
   switch (node.code) {
     case IC_IMM_I64:
     case IC_RBP:
@@ -153,7 +156,9 @@ void OptPass6(CIntermediateCode *code,uint32_t count,CHashFun *fun,
         !OptStackInt(code[node.left]) || !OptStackInt(code[node.right]))
       continue;
     // PrsFunCall evaluates the last argument first. Only computed pairs
-    // need a temporary here. Leave direct operands to ICIntrinsic.
+    // need a temporary here. Folded addresses and direct operands stay in place.
+    if (IC_BT<=node.code && node.code<=IC_LBTC && node.address.valid)
+      continue;
     if (pair && (code[node.left].code==IC_DEREF || code[node.right].code==IC_DEREF ||
                  code[node.left].code==IC_IMM_I64 || code[node.right].code==IC_IMM_I64))
       continue;
