@@ -187,6 +187,52 @@ static void BIOSChecks()
   assert(BootPartition(read,start+size,start,volume)<0);
 }
 
+static void TrayChecks()
+{
+  unsigned calls=0;
+  auto send=[&](const uint16_t (&cmd)[6],void *buf,int64_t bytes,uint64_t) {
+    assert(!buf && !bytes);
+    if (!calls++)
+      assert(cmd[0]==0x1E00 && !cmd[2]);
+    else
+      assert(cmd[0]==0x1B00 && cmd[2]==0x0200);
+    return 0;
+  };
+  assert(AHCIDVDTray(false,send) && calls==1);
+  calls=0;
+  assert(AHCIDVDTray(true,send) && calls==2);
+  calls=0;
+  auto attention=[&](const uint16_t (&cmd)[6],void *buf,int64_t bytes,uint64_t ms) {
+    if (!calls && cmd[0]==0x1E00) {
+      calls++;
+      return 1;
+    }
+    if (cmd[0]==0x0300) {
+      assert(bytes==-18 && cmd[2]==0x1200 && calls==1);
+      auto *s=static_cast<uint8_t *>(buf);
+      s[0]=0x70;
+      s[2]=6;
+      s[7]=10;
+      s[12]=0x28;
+      calls++;
+      return 0;
+    }
+    if (calls==2) {
+      assert(cmd[0]==0x1E00);
+      calls++;
+      return 0;
+    }
+    return send(cmd,buf,bytes,ms);
+  };
+  assert(AHCIDVDTray(true,attention) && calls==4);
+  calls=0;
+  assert(!AHCIDVDTray(true,[&](const uint16_t (&cmd)[6],void *,int64_t,uint64_t) {
+    assert(cmd[0]==0x1E00);
+    calls++;
+    return -1;
+  }) && calls==1);
+}
+
 static void DVDChecks()
 {
   CAHCIHeader h{};
@@ -225,6 +271,7 @@ static void DVDChecks()
 
 int main()
 {
+  TrayChecks();
   DVDChecks();
   ImageChecks();
   BIOSChecks();

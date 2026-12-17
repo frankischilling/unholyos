@@ -7,6 +7,7 @@ struct CBlkDev;
 int64_t MountAHCI();
 int64_t MountAHCIDVD();
 bool AHCIDVDMatches(const CBlkDev &bd);
+bool AHCIDVDEject(const CBlkDev &bd);
 int AHCIDVDPacket(const uint16_t (&packet)[6],void *buf,int64_t bytes,uint64_t ms);
 void AHCIReport();
 bool AHCIMatches(const CBlkDev &bd);
@@ -71,6 +72,26 @@ inline CDVDSense AHCIDVDSense(const uint8_t (&sense)[18])
   if (key==2 && sense[12]==4 && sense[13]==1)
     return CDVDSense::Starting;
   return CDVDSense::Error;
+}
+
+// MMC PREVENT/ALLOW MEDIUM REMOVAL followed by START STOP UNIT with
+// LoEj set and Start clear. A unit attention consumes the first command.
+template<class Packet>
+bool AHCIDVDTray(bool eject,Packet packet)
+{
+  auto send=[&](const uint16_t (&cmd)[6]) {
+    for (int attempt=0;attempt<3;attempt++) {
+      int result=packet(cmd,nullptr,0,10000);
+      if (result!=1)
+        return result==0;
+      uint8_t sense[18]{};
+      if (packet({0x0300,0,0x1200,0,0,0},sense,-18,5000) ||
+          AHCIDVDSense(sense)!=CDVDSense::Changed)
+        break;
+    }
+    return false;
+  };
+  return send({0x1E00,0,0,0,0,0}) && (!eject || send({0x1B00,0,0x0200,0,0,0}));
 }
 
 // The six words in DskATA are in SCSI order. AHCI takes the actual wire

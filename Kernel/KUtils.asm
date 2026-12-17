@@ -90,6 +90,7 @@ GLOBAL DrvBlkDevDelHC
 GLOBAL BlkDevDelHC
 GLOBAL DskCacheInvalidateHC
 GLOBAL DskChgHC
+GLOBAL DVDEjectHC
 GLOBAL DrvFATBlkCleanHC
 GLOBAL DrvFATBlkSetHC
 GLOBAL Drv2LetHC
@@ -431,6 +432,7 @@ EXTERN DrvBlkDevDelCpp
 EXTERN BlkDevDelCpp
 EXTERN DskCacheInvalidateCpp
 EXTERN DskChgCpp
+EXTERN DVDEjectCpp
 EXTERN DrvFATBlkCleanCpp
 EXTERN DrvFATBlkSetCpp
 EXTERN Drv2LetCpp
@@ -956,6 +958,7 @@ HOLYC_CPP DrvBlkDevDelHC,DrvBlkDevDelCpp,1
 HOLYC_CPP BlkDevDelHC,BlkDevDelCpp,1
 HOLYC_CPP DskCacheInvalidateHC,DskCacheInvalidateCpp,1
 HOLYC_CPP DskChgHC,DskChgCpp,1
+HOLYC_CPP DVDEjectHC,DVDEjectCpp,1
 HOLYC_CPP DrvFATBlkCleanHC,DrvFATBlkCleanCpp,2
 HOLYC_CPP DrvFATBlkSetHC,DrvFATBlkSetCpp,3
 HOLYC_CPP Drv2LetHC,Drv2LetCpp,1

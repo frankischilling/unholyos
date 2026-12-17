@@ -52,6 +52,8 @@ bool ISOInit(CDrv &dv,bool probe)
   if ((probe && !sata && (ATAProbe(bd)!=BDT_ATAPI || !ATAPIStartStop(bd,true))) ||
       !ATAPIReadCapacity(bd))
     return false;
+  if (sata && !BlkDevMediaPinned(bd) && !BlkDevImageBacking(&bd))
+    ATAPIPreventRemoval(bd,false);
   const auto max_blk=bd.max_blk;
   const auto disc_sectors=(uint64_t(max_blk)+1)/spc;
   uint64_t drv_offset=19*spc;

@@ -395,6 +395,7 @@
       KERNEL_EXPORT("BlkDevDel", reinterpret_cast<uintptr_t>(BlkDevDelHC))
       KERNEL_EXPORT("DskCacheInvalidate", reinterpret_cast<uintptr_t>(DskCacheInvalidateHC))
       KERNEL_EXPORT("DskChg", reinterpret_cast<uintptr_t>(DskChgHC))
+      KERNEL_EXPORT("DVDEject", reinterpret_cast<uintptr_t>(DVDEjectHC))
       KERNEL_EXPORT("DrvFATBlkClean", reinterpret_cast<uintptr_t>(DrvFATBlkCleanHC))
       KERNEL_EXPORT("DrvFATBlkSet", reinterpret_cast<uintptr_t>(DrvFATBlkSetHC))
       KERNEL_EXPORT("Drv2Let", reinterpret_cast<uintptr_t>(Drv2LetHC))

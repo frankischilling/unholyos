@@ -41,8 +41,12 @@ DskChg('T');
 Dir;
 ```
 
-Close open files and return to the SSD with `Drv('C');` before pressing the
-tray button. Repeat `DskChg('T');` after replacing the disc. An empty tray,
+Close disc files and unmount any images backed by the DVD. Return to the
+SSD with `Drv('C');`. Press the tray button or run `DVDEject('T');`.
+This BIOS AHCI command unlocks the tray and asks the drive to open it.
+It returns true if the drive accepted the request. It refuses to eject
+the current drive or a disc backing a mounted image. The letter stays
+assigned. Repeat `DskChg('T');` after replacing the disc. An empty tray,
 a read error and an unsupported filesystem have separate diagnostics.
 
 The BIOS AHCI build reads RedSea, Joliet and primary ISO 9660 directories

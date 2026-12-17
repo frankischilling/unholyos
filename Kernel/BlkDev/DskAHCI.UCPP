@@ -317,6 +317,9 @@ int64_t MountAHCIDVD()
     auto *record=reinterpret_cast<uint16_t *>(MAlloc(BLK_SIZE,adam_task->data_heap));
     if (record)
       MemCpy(record,dvd_data,BLK_SIZE);
+    // The previous OS may have left the front-panel button locked.
+    if (!AHCIDVDTray(false,AHCIDVDPacket))
+      BootSerialReport("AHCI DVD tray unlock failed\r\n");
     bd->dev_id_record=record;
     if (!BlkDevAddCpp(bd,INT64_MIN,false,false)) {
       bd->dev_id_record=nullptr;

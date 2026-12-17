@@ -336,6 +336,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"BlkDevDel", U0, FF_RET1, {{"bd", BlkDevPtr}}},
       {"DskCacheInvalidate", U0, FF_RET1, {{"dv", DrvPtr}}},
       {"DskChg", U0, FF_RET1, {{"drv_let", U8, true}}},
+      {"DVDEject", Bool, FF_RET1, {{"drv_let", U8, true, 'T'}}},
       {"DrvFATBlkClean", U0, FF_RET1, {{"dv", DrvPtr}, {"fat_sel", I64, true, 3}}},
       {"DrvFATBlkSet", U0, FF_RET1,
        {{"dv", DrvPtr}, {"c", I64}, {"fat_sel", I64, true, 3}}},

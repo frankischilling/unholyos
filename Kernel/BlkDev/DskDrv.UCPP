@@ -774,6 +774,34 @@ extern "C" void DskChgCpp(uint8_t drv_let)
   DrvCpp(drv_let);
 }
 
+extern "C" uint64_t DVDEjectCpp(uint8_t letter)
+{
+  if (!BootAHCI())
+    return false;
+  auto *dv=Let2DrvCpp(letter,false);
+  if (!dv || dv==CurrentTask()->cur_dv || !dv->bd || dv->bd->type!=BDT_ATAPI ||
+      !AHCIDVDMatches(*dv->bd) || !BlkDevLockTarget(dv->bd))
+    return false;
+  CDiskLock lock(*dv);
+  auto &bd=*dv->bd;
+  if ((bd.flags&(BDF_INIT_IN_PROGRESS|BDF_READ_ONLY_OVERRIDE)) ||
+      (dv->fat_blk_dirty&1) || !DrvFreeListValid(*dv) ||
+      BlkDevMediaPinned(bd) || BlkDevImageBacking(&bd) || DrvHasImageDependents(*dv) ||
+      !AHCIDVDEject(bd))
+    return false;
+  // Keep the assigned letter. A later DskChg must rebuild all media state.
+  DskCacheInvalidate2Cpp(dv);
+  DrvResidentClear(*dv);
+  DrvFreeListClear(*dv);
+  DrvFATCacheDrop(*dv);
+  dv->fs_type=(dv->fs_type&~FSG_TYPE_MASK)|FSt_ISO9660;
+  dv->root_clus=dv->size=dv->data_area=dv->file_system_info_sect=0;
+  dv->fat1=dv->fat2=dv->drv_offset=bd.drv_offset=0;
+  bd.max_blk=-1;
+  bd.flags&=~BDF_INITIALIZED;
+  return true;
+}
+
 extern "C" uint64_t DrvCpp(uint8_t drv_let)
 {
   auto *dv=Let2DrvCpp(drv_let,true);
