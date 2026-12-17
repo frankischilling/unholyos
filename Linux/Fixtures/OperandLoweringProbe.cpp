@@ -303,7 +303,12 @@ void BinaryBytes()
         "IMUL imm32");
   Bytes(ICBinaryRhs(IC_ADD,{reg,0,15}),{0x49,0x03,0xC7},"ADD R15");
   Bytes(ICBinaryRhs(IC_SUB,{reg,0,1}),{0x48,0x2B,0xC1},"SUB RCX");
-  Bytes(ICBinaryRhs(IC_MUL,{reg,0,12}),{0x49,0x0F,0xAF,0xC4},"IMUL R12");
+  Bytes(ICMulReg(false,12),{0x49,0xF7,0xEC},"IMUL R12");
+  Bytes(ICMulReg(true,9),{0x49,0xF7,0xE1},"MUL R9");
+  Bytes(ICMulReg(false,1),{0x48,0xF7,0xE9},"IMUL RCX");
+  Bytes(ICMulReg(true,3),{0x48,0xF7,0xE3},"MUL RBX");
+  Check(!ICMulReg(false,16).count && !ICBinaryRhs(IC_MUL,{reg,0,12}).count,
+        "Invalid or low-half-only register product");
   Bytes(ICBinaryRhs(IC_EQU_EQU,{reg,0,13}),{0x49,0x3B,0xC5},"CMP R13");
   Bytes(ICBinaryRhs(IC_AND,{reg,0,14}),{0x49,0x23,0xC6},"AND R14");
   Bytes(ICBinaryRhs(IC_OR,{reg,0,14}),{0x49,0x0B,0xC6},"OR R14");
@@ -318,8 +323,8 @@ void BinaryBytes()
         "XOR RAX,[RIP-16]");
   Bytes(ICBinaryRhs(IC_SUB,{memory,-129,5}),
         {0x48,0x2B,0x85,0x7F,0xFF,0xFF,0xFF},"SUB frame disp32");
-  Bytes(ICBinaryRhs(IC_MUL,{memory,128,5}),
-        {0x48,0x0F,0xAF,0x85,0x80,0,0,0},"IMUL frame disp32");
+  Check(!ICBinaryRhs(IC_MUL,{memory,128,5}).count,
+        "A memory product needs the full RDX:RAX result");
   Bytes(ICBinaryRhs(IC_GREATER,{memory,0,5}),{0x48,0x3B,0x45,0},
         "CMP frame zero displacement");
   Bytes(ICBinaryRhs(IC_ADD,{memory,-8,12,13,3}),{0x4B,0x03,0x44,0xEC,0xF8},

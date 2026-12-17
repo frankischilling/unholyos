@@ -803,6 +803,10 @@ bool ICRegArithmetic(CCodeOut &out, const CIntermediateCode *code,
 bool ICAddSubEctEqu(CCodeOut &out, const CIntermediateCode *code,
                     const CIntermediateCode &node, unsigned stack_slots);
 void ICBinaryOperands(CCodeOut &out,bool use_r9);
+bool ICMul(CCodeOut &out,const CIntermediateCode *code,const CIntermediateCode &node,
+           unsigned depth,unsigned stack_slots);
+bool ICMulEqu(CCodeOut &out,const CIntermediateCode *code,const CIntermediateCode &node,
+              bool used,unsigned depth,unsigned stack_slots);
 void IntBinary(CCodeOut &out,CICode op,bool uns);
 bool ICDirectLeft(CCodeOut &out,const CIntermediateCode *code,
                   const CIntermediateCode &node,const void *symbol,
