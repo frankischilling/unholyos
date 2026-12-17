@@ -533,7 +533,8 @@ private:
   static constexpr CHomeSignature home_signatures[]{
       {"F",2,8,true},{"R",3,8,true},{"FD",2,8,true},{"RD",3,8,true},
       {"TimeIns",0,0,false},{"MyPutKey",2,1,false},{"MyPutS",1,1,false},
-      {"UserStartUp",0,0,false},{"SrvStartUp",0,0,false}};
+      {"UserStartUp",0,0,false},{"SrvStartUp",0,0,false},
+      {"StartUpTasks",0,0,false}};
 
   static const CHomeSignature *HomeSignature(std::string_view name)
   {
