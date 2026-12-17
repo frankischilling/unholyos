@@ -3,7 +3,7 @@ U0 Fat32RejectProbe()
   U8 *buf;
   CFile *f;
   CBlkDev *bd;
-  I64 res=0,flags;
+  I64 res=0,flags,error=0;
   if (!Let2Drv('C',FALSE)) {
     "FAT32 invalid geometry rejected\n";
     return;
@@ -20,7 +20,13 @@ U0 Fat32RejectProbe()
   f=FOpen("C:/FRAG.BIN","w",2);
   if (!f) res|=8;
   FClose(f);
-  if (!FileWrite("C:/NEW.BIN","x",1) && !FileFind("C:/NEW.BIN") &&
+  try {
+    FileWrite("C:/NEW.BIN","x",1);
+  } catch {
+    error=Fs->except_ch;
+    Fs->catch_except=TRUE;
+  }
+  if (error=='BlkDev' && !FileFind("C:/NEW.BIN") &&
 	!Del("C:/FRAG.BIN") && FileFind("C:/FRAG.BIN") &&
 	!DirMk("C:/NEW")) res|=16;
   bd->flags=flags;

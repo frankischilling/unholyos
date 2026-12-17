@@ -1956,8 +1956,8 @@ int main(int argc, char **argv)
             "fat entry SUB 1024\n"
             "fat entry LongNameExample.txt 333\n"
             "FAT32 read probe 1FFF\n",'1');
-        CheckProgramOutput(output,"/Fat32RejectProbe.HC",
-                           "Make Directory:C:/NEW\nFAT32 reject probe 1F\n",'1');
+        Check(TextProbeOutput(output,fat_reject_probe,fat_reject_probe.source)==fat_reject_probe.expected,
+              "FAT32 protection or malformed chain handling differed");
       }
       vm.Command(R"({"execute":"quit"})");
       std::cout<<(invalid?"Verified FAT32 invalid geometry refusal\n":
