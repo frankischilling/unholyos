@@ -806,9 +806,12 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--bitmap-transform")
       VerifyHostModuleMedia(media,"Linux/Fixtures/BitmapTransformProbe.HC",
                             "BitmapTransformProbe.HC","Linux/Fixtures");
-    if (mode == "--word-defaults")
+    if (mode == "--word-defaults") {
       VerifyHostModuleMedia(media,"Linux/Fixtures/WordDefaultProbe.HC",
                             "WordDefaultProbe.HC","Linux/Fixtures");
+      VerifyHostModuleMedia(media,"Linux/Fixtures/IntrinsicDefaults.HC",
+                            "IntrinsicDefaults.HC","Linux/Fixtures");
+    }
     if (mode == "--float-equality")
       VerifyHostModuleMedia(media,"Linux/Fixtures/FloatEqualityProbe.HC",
                             "FloatEqualityProbe.HC","Linux/Fixtures");
