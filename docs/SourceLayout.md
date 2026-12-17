@@ -238,11 +238,10 @@ source maps still need coverage.
 `Compiler/PrsStmt.HC::PrsFun` emits `IC_ENTER` after parsing the
 arguments. It emits the common exit label and `IC_LEAVE` after
 `PrsStmt` consumes the closing brace. `CPrsStmt` saves the lexer line
-for entry before parsing the body. For AOT code, `PrsFun` takes the
-exit line after lookahead. A following `#include` can make this the
-parent file's line, outside the function's range. JIT code still uses
-the position after the brace because it delays lookahead until after
-compilation. `EmitFunction` in `Compiler/BackC.UCPP` associates the prologue
+for entry before parsing the body. In both compiler modes, `PrsFun`
+takes the exit line after lookahead. A following `#include` can make
+this the parent file's line, outside the function's range.
+`EmitFunction` in `Compiler/BackC.UCPP` associates the prologue
 with the saved line. This lets a split signature and its opening brace
 share an address. As in `Adam/AHash.HC::MapFileLoad`, a zero offset
 stays zero when a module loads. `FrameLineProbe.HC` checks both the
@@ -529,7 +528,10 @@ declaration and writes them with the assembler groups in hash order.
 `PrsStmt.HC::PrsStmt` reads past a function's closing brace before
 `PrsFun` emits code. A following `#exe` can therefore change the
 options for that function. `PrsStmt.UCPP::PrsFun` uses the same lookahead
-in AOT mode.
+in both modes. In `FlagLocalProbe.HC` two identical functions place
+`y` on the stack and in RSI respectively because the following directives
+turn `OPTf_NO_REG_VAR` on and off. The narrow register warning in
+`KernelMiscProbe.HC` points to line 52, the next token after the function.
 
 For a HolyC global declared with `import` or `_import`,
 `OptPass789A.HC::OptPass789A` loads an `IET_IMM_U32` address and sign-extends
@@ -6083,8 +6085,9 @@ disables those choices for the function.
 `AsmLocalProbe.HC` checks function results and source lines in both
 compiler modes and inspects local register assignments after JIT compilation.
 
-Try/catch, known context transfers, label addresses, explicit flag reads
-and variadic functions keep the memory lowering. The allocator checks
+Try/catch, known context transfers and label addresses keep the memory
+lowering. Variadic functions can allocate fixed parameters and `argc`
+when the frame matches `PrsDotDotDot`. The allocator checks
 that sub-switch calls target a group entry and that group entries and
 returns balance. A catch return cannot close a group.
 Reference stack layout and full clobber metadata remain open.
@@ -6606,6 +6609,20 @@ moves to the right of CMP and reverses its relation. A direct memory
 operand uses its declared width, including literal truncation for
 byte and word operands. Register operands use the register width.
 The flags remain available to `GetRFlags` and `Carry`.
+
+As in `Compiler/OptPass3.HC` through `OptPass6.HC`, reading carry or
+saving and restoring flags permits named registers, automatic locals,
+folded operands and the R9 temporary. `OptPass789A.HC` reads carry with
+`SETC AL` and `AND EAX,1`. An unused qword update can take that value
+directly from RAX, leaving it visible to `GetRAX`. With a folded second
+operand, the compiler can put a mask or signed immediate product in R8.
+
+For a register subtraction with a large literal, `BackA.HC::ICAddSubEctImm`
+negates the literal before calling `ICAddEct`. The generated ADD and a
+SUB of the original literal give the same integer but opposite carry.
+`FlagLocalProbe.HC` checks both sides of that boundary, an explicit R13
+write in assembly and the counter, shift and branch patterns from
+Terry A. Davis's `Demo/Carry.HC` in live and loaded code.
 
 `OptPass4.HC::OptIC4` folds fixed global addresses into RIP-relative
 operands. `BackB.UCPP` uses those operands for comparisons, byte tests

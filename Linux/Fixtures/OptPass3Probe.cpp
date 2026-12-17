@@ -780,8 +780,25 @@ void SubSwitchProbe()
 
 void ControlProbe()
 {
+  for (auto op:{IC_GET_RFLAGS,IC_CARRY,IC_SET_RFLAGS}) {
+    CProbe p;
+    auto &named=p.Member(p.i64,-8,13);
+    auto &local=p.Member(p.i64,-16,REG_ALLOC);
+    auto before=p.Access(named);
+    auto flags=p.Access(local);
+    if (op==IC_SET_RFLAGS)
+      p.Add(op,RT_U0,flags);
+    else
+      p.Add(IC_ASSIGN,RT_I64,flags,p.Add(op,RT_I64));
+    auto after=p.Access(named);
+    p.Run();
+    Check(p.Promoted(named) && p.code[before].local_reg==13 &&
+          p.code[after].local_reg==13,"flag intrinsics preserve named registers");
+    Check(p.Promoted(local) && p.code[flags].local_reg==local.reg,
+          "flag intrinsics preserve automatic registers");
+  }
   for (auto op:{IC_CALL_TRY,IC_CATCH_ENTRY,IC_SUB_CALL,
-               IC_SUB_ENTRY,IC_RET,IC_GET_LABEL,IC_GET_RFLAGS}) {
+               IC_SUB_ENTRY,IC_RET,IC_GET_LABEL,IC_SET_RBP,IC_SET_RSP,IC_POP}) {
     CProbe p;
     auto &m=p.Member(p.i64,-8,15);
     auto i=p.Access(m);

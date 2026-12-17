@@ -222,8 +222,15 @@ void BarrierProbe()
     Check(p.Selected(first) && p.Selected(last) && p.Mask(),
           "temporary registers before and after PAUSE");
   }
+  for (auto op:{IC_GET_RFLAGS,IC_SET_RFLAGS,IC_CARRY}) {
+    CProbe p;
+    auto node=p.Binary();
+    p.Add(op,op==IC_SET_RFLAGS?RT_U0:RT_I64,op==IC_SET_RFLAGS?node:NO_IC);
+    p.Run();
+    Check(p.Selected(node) && p.Mask(),"R9 remains available around flag intrinsics");
+  }
   constexpr CICode barriers[]{
-      IC_ASM,IC_ASM_ADDR,IC_GET_LABEL,IC_GET_RFLAGS,IC_CALL_TRY,
+      IC_ASM,IC_ASM_ADDR,IC_GET_LABEL,IC_SET_RSP,IC_CALL_TRY,
       IC_CATCH_ENTRY,IC_SUB_CALL,IC_SUB_ENTRY,IC_RET};
   for (auto op:barriers) {
     CProbe p;

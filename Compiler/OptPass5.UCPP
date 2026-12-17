@@ -78,7 +78,7 @@ void OptPass5(CIntermediateCode *code,uint32_t count)
   for (uint32_t i=0;i<count;i++) {
     code[i].rhs={};
     if ((code[i].code==IC_ASM && !code[i].asm_reg_safe) ||
-        ICExplicitProcessorState(code[i]))
+        (ICExplicitProcessorState(code[i]) && code[i].code!=IC_GET_RAX))
       safe=false;
   }
   if (!safe)

@@ -313,7 +313,9 @@ static int TestInlineAsmRegisters(int argc,char **argv,bool reference)
     {"divide-store","/DivideStoreProbe.HC","","Divide stores ","DONE",
      "Divide stores 3FFF 3FFF DONE\n",{},true,"B:/DivideStoreProbe.HC"},
     {"locked-store","/LockedStoreProbe.HC","","Locked stores ","DONE",
-     "Locked stores FFF FFF DONE\n",{},true,"B:/LockedStoreProbe.HC"}};
+     "Locked stores FFF FFF DONE\n",{},true,"B:/LockedStoreProbe.HC"},
+    {"flag-local","/FlagLocalProbe.HC","","Flag locals ","DONE",
+     "Flag locals FF FF F DONE\n",{},true,"B:/FlagLocalProbe.HC"}};
   const CModuleFile sources[]{
     {fs::absolute("Linux/Fixtures/InlineAsmRegisterProbe.HC"),
      "InlineAsmRegisterProbe.HC","inline-asm-register-source"},
@@ -326,7 +328,9 @@ static int TestInlineAsmRegisters(int argc,char **argv,bool reference)
     {fs::absolute("Linux/Fixtures/DivideStoreProbe.HC"),
      "DivideStoreProbe.HC","divide-store-source"},
     {fs::absolute("Linux/Fixtures/LockedStoreProbe.HC"),
-     "LockedStoreProbe.HC","locked-store-source"}};
+     "LockedStoreProbe.HC","locked-store-source"},
+    {fs::absolute("Linux/Fixtures/FlagLocalProbe.HC"),
+     "FlagLocalProbe.HC","flag-local-source"}};
   return TestTextProgram(argc,argv,reference,probes,
                          reference ? std::span<const CModuleFile>(sources) :
                                      std::span<const CModuleFile>{});

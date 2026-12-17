@@ -1142,11 +1142,12 @@ static bool PrsFun(CCmpState &state, CHashClass &type, char *name,
           uint64_t(cc.lex_include_stk->line_num) <= UINT32_MAX)
         coc.max_line = cc.lex_include_stk->line_num;
     }
-    // AOT lookahead can run a following #exe before code generation.
-    if (!aot || Lex(state) != TK_ERROR) {
+    // PrsStmt.HC reads beyond '}' before either compiler mode emits code.
+    // A following #exe can change the register options for this function.
+    if (Lex(state) != TK_ERROR) {
       // PrsStmt.HC adds the exit label after consuming '}'. A following
       // directive can change last_line_num while returning to a parent file.
-      const auto line = aot ? cc.last_line_num : cc.lex_include_stk->line_num;
+      const auto line = cc.last_line_num;
       if (coc.last != NO_IC)
         coc.code[coc.last].line_num =
             line > 0 && uint64_t(line) <= UINT32_MAX ? line : 0;
@@ -1182,7 +1183,6 @@ static bool PrsFun(CCmpState &state, CHashClass &type, char *name,
   if (!aot) {
     SysSymImportsResolveCpp(resolved_name, 0);
     CurrentTask()->last_fun = fun;
-    Lex(state);
   }
   PrsWarnUnused(cc, *fun);
   return true;

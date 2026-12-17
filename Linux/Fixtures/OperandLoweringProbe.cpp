@@ -518,9 +518,8 @@ void OperandSelection()
   for (auto i:rejected)
     p.Choice(i,stack,0,0,"Unsafe or unimplemented operand keeps stack path");
 
-  // Re-running the pass clears stale annotations when the function can
-  // observe arithmetic flags or contain unmodeled inline instructions.
-  for (auto op:{IC_ASM,IC_GET_RFLAGS}) {
+  // Re-running the pass clears stale annotations around stack changes.
+  for (auto op:{IC_ASM,IC_SET_RSP}) {
     CProbe q;
     auto a=q.Frame(RT_I64,-8),b=q.Int(5);
     auto node=q.Add(IC_XOR,RT_I64,a,b);
@@ -531,14 +530,24 @@ void OperandSelection()
     Check(q.code[delayed].rhs.from_left,"Initial folded left operand");
     q.Add(op,RT_U0);
     q.Run();
-    q.Choice(node,stack,0,0,"Opaque flag observer disables selection");
+    q.Choice(node,stack,0,0,"Opaque stack operation disables selection");
     Check(!q.code[delayed].rhs.from_left && q.code[delayed].rhs.kind==stack,
-          "Reset the left operand when flags are observable");
+          "Reset the left operand after an opaque operation");
   }
 }
 
 void AddressSelection()
 {
+  for (auto op:{IC_CARRY,IC_GET_RFLAGS,IC_SET_RFLAGS}) {
+    CProbe p;
+    auto a=p.Frame(RT_I64,-8),b=p.Int(5);
+    auto expr=p.Add(IC_XOR,RT_I64,a,b);
+    p.Add(op,op==IC_SET_RFLAGS?RT_U0:RT_I64,op==IC_SET_RFLAGS?expr:NO_IC);
+    OptPass4(p.code.data(),p.code.size());
+    p.Run();
+    Check(p.code[a].address.valid,"Flag intrinsics allow frame operands");
+    p.Choice(expr,COptRhsKind::Imm32,5,0,"Flag intrinsics allow immediates");
+  }
   {
     CProbe p;
     auto field=p.Frame(RT_I64,-8);
@@ -593,7 +602,7 @@ void AddressSelection()
         p.code[member].left==sum,"Address analysis retains evaluation tree");
   for (auto node:{overflow,wrong,promoted,linked})
     Check(!p.code[node].address.valid,"Unsafe address remains unmodified");
-  for (auto op:{IC_ASM,IC_GET_RFLAGS}) {
+  for (auto op:{IC_ASM,IC_SET_RSP}) {
     CProbe q;
     auto a=q.Frame(RT_I64,-8);
     q.Add(op,RT_U0);
@@ -615,7 +624,7 @@ void AddressSelection()
     q.Add(IC_BR_NOT_ZERO,RT_U0,flags);
     q.Add(IC_BR_NOT_ZERO,RT_U0,array);
     OptPass4(q.code.data(),q.code.size());
-    Check(!q.code[a].address.valid,"Flag observer disables address folding");
+    Check(!q.code[a].address.valid,"Opaque stack operation disables address folding");
     for (auto i:{byte,word,inc,dec}) {
       const auto &addr=q.code[i].address;
       Check(addr.valid && addr.base==base && addr.disp==17 && addr.index==NO_IC,

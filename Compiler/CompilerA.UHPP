@@ -804,12 +804,14 @@ inline uint32_t ICF64Value(const CIntermediateCode *code,uint32_t index)
   return index;
 }
 
+// Carry, GetRFlags and SetRFlags leave no persistent stack adjustment
+// and do not expose scratch registers to HolyC.
 constexpr bool ICExplicitProcessorState(const CIntermediateCode &node)
 {
   switch (node.code) {
   case IC_PUSH:
     return node.runtime;
-  case IC_POP: case IC_GET_RFLAGS: case IC_CARRY: case IC_SET_RFLAGS:
+  case IC_POP:
   case IC_GET_RAX: case IC_SET_RAX: case IC_SET_RBP: case IC_SET_RSP:
     return true;
   default:

@@ -7,8 +7,16 @@ static bool ICAddSubEctImm(CCodeOut &out, CICode op, uint8_t reg,
     value = 0 - value;
     op = IC_ADD;
   }
-  if (value != uint64_t(int64_t(int32_t(value))))
-    return false;
+  if (value != uint64_t(int64_t(int32_t(value)))) {
+    // BackA.HC passes the negated SUB literal to ICAddEct. A SUB
+    // with the original literal would leave the opposite carry.
+    if (!reg)
+      return false;
+    out.MoveImmediate(0,value);
+    out.Instruction(ICBinaryRhs(op,{COptRhsKind::Reg,0,reg}));
+    out.LocalMove(reg,0);
+    return true;
+  }
   if (!value && op != IC_AND) {
     // OptPass789A records the surviving operation even when ic_cnt is zero.
     out.RecordSourceLine();
@@ -123,6 +131,17 @@ bool ICRegArithmetic(CCodeOut &out, const CIntermediateCode *code,
   const auto op = rhs.code;
   if (TypeSize(rhs.type)!=8 || rhs.locked || rhs.left==NO_IC)
     return false;
+  if (op==IC_MUL && rhs.type==RT_I64 && rhs.right!=NO_IC &&
+      rhs.rhs.kind==COptRhsKind::Imm32 && !rhs.rhs.from_left) {
+    const auto &src=code[rhs.left];
+    const auto from=ICLocalReg(src);
+    if (TypeSize(src.type)!=8 || (!from && src.code!=IC_GET_RAX))
+      return false;
+    if (reg!=from)
+      out.LocalMove(reg,from);
+    out.Instruction(ICBinaryRhs(IC_MUL,rhs.rhs,reg));
+    return true;
+  }
   // OptPass6 gives an unused assignment's destination to its producer.
   // ICAddSubEctImm loads a memory operand into that register before ADD.
   if (reg && (op==IC_ADD_CONST || op==IC_SUB_CONST ||
