@@ -137,7 +137,7 @@ constexpr std::string_view internal_types_output =
 // The serial log retains the compiler warning that DocClear erases on screen.
 const std::string internal_types_serial =
     std::string(". . . . WARNING: Using 64-bit reg var.\n"
-                " $LK,\"FL:T:/InternalTypesProbe.HC,101\"$ 'saved' in 'InternalTypesTable'\n") +
+                " $LK,\"FL:T:/InternalTypesProbe.HC,102\"$ 'saved' in 'InternalTypesTable'\n") +
     std::string(internal_types_output);
 const CTextProbe internal_types_probes[]{
     {"internal-types", "/InternalTypesProbe.HC", "/InternalTypesProbe.BIN.Z",
@@ -353,7 +353,9 @@ constexpr CTextProbe processor_services_probes[]{
     {"timer-profiler", "/TimerProfilerProbe.HC", "/TimerProfilerProbe.BIN.Z",
      "Timer profiler ", "DONE", "Timer profiler FF DONE\n"},
     {"kernel-misc", "/KernelMiscProbe.HC", "/KernelMiscProbe.BIN.Z",
-     "Kernel misc ", "DONE", "Kernel misc 1FF DONE\n"},
+     "Kernel misc ", "DONE", ". . . . WARNING: Using 64-bit reg var.\n"
+     " $LK,\"FL:T:/KernelMiscProbe.HC,52\"$ 'count' in 'KernelMiscProbe'\n"
+     "Kernel misc 1FF DONE\n",{},false,nullptr,false,"Kernel misc 1FF DONE\n"},
     {"physical-memory", "/MemPhysicalProbe.HC", "/MemPhysicalProbe.BIN.Z",
      "Physical memory ", "DONE", "Physical memory FF 3F 3F DONE\n"},
     {"page-pool", "/PagePoolProbe.HC", "/PagePoolProbe.BIN.Z",

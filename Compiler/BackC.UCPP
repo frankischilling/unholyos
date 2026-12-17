@@ -558,14 +558,22 @@ static bool EmitRaxAssign(CCodeOut &out,const CIntermediateCode *code,
                           const CIntermediateCode &node,bool used)
 {
   const bool plain=node.code==IC_ASSIGN;
-  if ((!plain && !ICIsCompoundAssign(node.code)) ||
-      node.locked || code[node.right].code!=IC_GET_RAX)
+  if ((!plain && !ICIsCompoundAssign(node.code)) || node.locked)
+    return false;
+  const auto rhs=code[node.right].code;
+  if (rhs!=IC_GET_RAX && rhs!=IC_CARRY && rhs!=IC_GET_RFLAGS)
     return false;
   const auto &target=code[node.left];
   if (!TypeSize(target.type) || node.type!=target.type ||
       (!plain && !IsInt(target.type)))
     return false;
 
+  CBranchMemory mem;
+  if (!target.local_reg && !FixedDestination(out,code,target,mem))
+    return false;
+  // Carry and GetRFlags produce RAX without evaluating an address first.
+  if (rhs!=IC_GET_RAX && !Emit(out,code,node.right,1,0))
+    return false;
   if (target.local_reg) {
     CCodeOut::CSourceLine line(out,node.line_num);
     if (plain) {
@@ -576,9 +584,6 @@ static bool EmitRaxAssign(CCodeOut &out,const CIntermediateCode *code,
     return true;
   }
 
-  CBranchMemory mem;
-  if (!FixedDestination(out,code,target,mem))
-    return false;
   CCodeOut::CSourceLine line(out,node.line_num);
   if (plain) {
     out.Convert(RT_I64,target.type);
@@ -1149,7 +1154,16 @@ bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
   // Keep its load on the operator line when both operands folded.
   const auto &lhs=code[node.left];
   CDirectAddress direct;
-  if (!node.rhs.from_left && node.rhs.kind!=COptRhsKind::Stack && lhs.code==IC_DEREF &&
+  bool in_r8=false;
+  if (ICIsAddEct(op) && !node.rhs.from_left &&
+      (node.rhs.kind==COptRhsKind::Reg || node.rhs.kind==COptRhsKind::Memory)) {
+    // OptPass6.HC gives a computed first operand R8 when arg2 is folded.
+    CCodeOut::CSourceLine source(out,lhs.line_num);
+    in_r8=ICRegArithmetic(out,code,lhs,8);
+  }
+  if (in_r8)
+    out.LocalMove(0,8);
+  else if (!node.rhs.from_left && node.rhs.kind!=COptRhsKind::Stack && lhs.code==IC_DEREF &&
       (lhs.local_reg || DirectAddress(code,lhs,direct))) {
     if (lhs.local_reg)
       out.LocalLoad(lhs.local_reg);
