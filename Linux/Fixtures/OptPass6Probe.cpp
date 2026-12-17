@@ -383,7 +383,19 @@ void BarrierProbe()
     auto logical=p.Binary(IC_AND_AND);
     p.Run();
     Check(!p.Selected(cmp) && !p.Selected(chain) && !p.Selected(logical),
-          "comparison chains and logical operations excluded");
+          "comparison chains and direct logical operands need no R9 slot");
+  }
+  for (auto op:{IC_AND_AND,IC_OR_OR,IC_XOR_XOR}) {
+    CProbe p;
+    auto a=p.Add(IC_COM,RT_I64,p.Frame(-8));
+    auto b=p.Add(IC_NOT,RT_I64,p.Frame(-16));
+    auto left=p.Add(op,RT_I64,a,p.Int());
+    auto right=p.Add(op,RT_I64,p.Frame(-24),b);
+    auto both=p.Add(op,RT_I64,a,b);
+    auto outer=p.Add(IC_ADD,RT_I64,a,both);
+    p.Run();
+    Check(!p.Selected(left) && !p.Selected(right),"one computed logical operand");
+    Check(p.Selected(both) && p.Selected(outer) && p.Mask(),"nested logical values");
   }
 }
 

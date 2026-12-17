@@ -660,6 +660,11 @@ constexpr bool ICIsComparison(CICode code)
   return IC_EQU_EQU <= code && code <= IC_LESS_EQU;
 }
 
+constexpr bool ICIsLogical(CICode code)
+{
+  return IC_AND_AND<=code && code<=IC_XOR_XOR;
+}
+
 constexpr bool ICIsMinMax(CICode code)
 {
   return IC_MIN_I64<=code && code<=IC_MAX_U64;
