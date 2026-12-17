@@ -147,6 +147,20 @@ check the connection and port reset. Steps 43 and 44 enable the slot
 and address the camera. Steps 4 through 9 read descriptors, negotiate
 the video format and configure the stream.
 
+At step 41, status `000002A0` means that USB 2 port 12 has power and
+is waiting for a device. The controller has yet to detect a connection.
+The driver samples the port every 25 ms and requires 100 ms of stable
+connection before reset. It waits up to four seconds. If the port is
+still empty in RxDetect halfway through and supports independent power
+switching, the driver cycles just that port for an additional 200 ms.
+Step 45 means the Intel USB 2 routing register did not accept the
+handoff to xHCI. Its status is the routing register value.
+
+For a persistent failure, record the step, status and whether the
+machine started from power off or restarted from another OS. In Linux,
+`lsusb -d 04f2:b39a` checks whether the camera is present without
+starting a video stream. Use `lsusb -t` to check its controller and port.
+
 ## Processor activity
 
 `CPURep(TRUE);` runs a worker on each online processor for two seconds.
