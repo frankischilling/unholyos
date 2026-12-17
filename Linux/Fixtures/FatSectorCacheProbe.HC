@@ -180,7 +180,11 @@ I64 FatSectorFAT32()
     (*set_cache)(dv,127,1);
     if (base[127]==0x0FFFFFF8) {
       (*set_cache)(dv,127,0);
-      if (base[127]==0x0FFFFFF8) res|=32;
+      if (base[127]==0x0FFFFFF8) {
+        (*set_cache)(dv,128,0);
+        (*set_cache)(dv,127,2);
+        if (base[127]==0x0FFFFFF8) res|=32;
+      }
     }
   }
   // Restore both copies, then exercise a cross-sector dirty flush.

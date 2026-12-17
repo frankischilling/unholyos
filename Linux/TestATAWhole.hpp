@@ -131,7 +131,7 @@ static int TestATAWhole(int argc, char **argv, bool reference)
       const auto fault=run/"persistent.conf";
       WriteQemuDiskFault(fault,read?"read_aio":"write_aio",read?4000:4001,false,
                          read?"read":"write");
-      constexpr std::string_view errors[]{"BlkDev","BlkDev"};
+      constexpr std::string_view errors[]{"BlkDev","BlkDev","BlkDev","BlkDev"};
       // ATAWriteBlks checks BSY after the last sector. An idle ERR can
       // return success to HolyC even though the disk kept the old bytes.
       const CTextProbe probes[]{ata_whole_probe,
@@ -139,8 +139,8 @@ static int TestATAWhole(int argc, char **argv, bool reference)
            read?"ATA faults 6EE state 1F DONE\n":"ATA faults 56D state 1F DONE\n",
            std::span(errors).first(read?2:0),true},
           {"ata-cluster","/AtaClusterProbe.HC","","ATA cluster ","DONE",
-           read?"ATA cluster 3BA DONE\n":"ATA cluster 375 DONE\n",
-           std::span(errors).first(read?2:0),true}};
+           read?"ATA cluster 3BA bitmap 1BE DONE\n":"ATA cluster 375 bitmap 17D DONE\n",
+           std::span(errors).first(read?4:0),true}};
       CMonitor vm(argv[2], argv[3], run, "pc", "512", false, disk, true,
                   reference, false, fault);
       vm.Connect();

@@ -74,6 +74,14 @@ and both on-disk copies. The stock DVD prints
 `FAT32 chain cache 7FF DONE` with the same fixture. The driver compares
 the original disk image byte for byte after the VM exits.
 
+`make test-fat-sector-cache` also checks the copy selector in
+`Kernel/BlkDev/DskDrv.HC`. On a mirrored FAT, selector 2 skips both
+writes and leaves the dirty bit set. When the sector changes, the same
+selector reads the second copy. A single-copy drive writes its only
+copy regardless of the selector. A protected flush raises `BlkDev`,
+keeps the pending edit and releases the locks it acquired. The test
+then enables writes and checks the edit in both copies.
+
 ## Directory lookup and whole files
 
 The original `FAT32FileRead` in `Kernel/BlkDev/FileSysFAT.HC` reads the

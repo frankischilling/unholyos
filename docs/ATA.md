@@ -127,6 +127,19 @@ reads back the failed write to distinguish its return value from the
 bytes on disk. The whole-drive mount has zero sectors per cluster, so
 `ClusRead` with a count of one returns the starting cluster without I/O.
 
+`AtaClusterProbe.HC` uses a private drive record to place a RedSea
+bitmap over sectors 3999 through 4001 of the test image.
+`Kernel/BlkDev/DskDrv.HC` sets the sector number before calling
+`BlkRead` in both `DrvFATBlkSet` and `DrvFATBlkAlloc`. After a read
+failure the caller catches `BlkDev` and sees the selected number and
+the cleared receive buffer. Selecting that sector again skips the read.
+The probe also checks the single-copy flush on sector 4001.
+
+Native filesystem operations need to know whether the data reached
+the disk. UnholyOS tracks a stale sector outside `CDrv` after a failed
+read or an idle write error. A native lookup reloads the primary copy
+before using a clean buffer marked stale.
+
 ## Drive and controller ownership
 
 `Kernel/BlkDev/DskDrv.HC::DrvUnlock` releases the block device first.
