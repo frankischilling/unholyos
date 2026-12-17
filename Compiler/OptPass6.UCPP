@@ -16,6 +16,25 @@ static bool OptStackInt(const CIntermediateCode &node)
   return IsInt(node.type) && !node.chain && !node.cmp_link;
 }
 
+static bool OptFloatOperand(const CIntermediateCode &node,uint32_t i)
+{
+  if (node.type!=RT_F64 || node.chain || node.cmp_link)
+    return false;
+  switch (node.code) {
+    case IC_CALL: case IC_CALL_INDIRECT:
+      return node.data && !OptContextTransfer(node);
+    case IC_ADD: case IC_SUB: case IC_MUL: case IC_DIV:
+      return node.left<i && node.right<i;
+    case IC_ADD_CONST: case IC_SUB_CONST:
+    case IC_F64_SUBR_CONST: case IC_F64_MUL_CONST:
+    case IC_SQR: case IC_ABS: case IC_SQRT: case IC_SIN:
+    case IC_COS: case IC_TAN: case IC_ATAN:
+      return node.left<i;
+    default:
+      return false;
+  }
+}
+
 static bool OptIntrinsicPair(CICode op)
 {
   return ICIsMinMax(op) || op==IC_MOD_U64 ||
@@ -184,6 +203,18 @@ void OptPass6(CIntermediateCode *code,uint32_t count,CHashFun *fun,
       const auto *ptr=OptStorePointer(code,node);
       if (ptr && ptr->code!=IC_DEREF && code[node.right].code!=IC_IMM_I64 &&
           !OptContextTransfer(code[node.right])) {
+        node.stack_reg=true;
+        used=true;
+      }
+      continue;
+    }
+    // ICFOp can consume a single calculated operand in ST0. Two
+    // producers need a binary64 slot across the second expression.
+    if (node.type==RT_F64) {
+      if ((node.code==IC_ADD || node.code==IC_SUB || node.code==IC_MUL ||
+           node.code==IC_DIV) && node.left<i && node.right<i &&
+          OptFloatOperand(code[node.left],node.left) &&
+          OptFloatOperand(code[node.right],node.right)) {
         node.stack_reg=true;
         used=true;
       }

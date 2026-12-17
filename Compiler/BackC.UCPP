@@ -291,9 +291,15 @@ bool EmitValue(CCodeOut &out,const CIntermediateCode *code,uint32_t index,
     return true;
   }
   if (FloatOp(node) && !IsVoid(type)) {
-    if (IC_SQR<=node.code && node.code<=IC_ATAN &&
+    if (!node.stack_reg && (type==RT_F64 || use==CValueUse::ToI64) &&
+        ICFForward(out,code,node,depth,slots,CFloatResult::Value)) {
+      out.Convert(RT_F64,type);
+      return !out.failed;
+    }
+    if ((node.stack_reg || (IC_SQR<=node.code && node.code<=IC_ATAN)) &&
         (type==RT_F64 || use==CValueUse::ToI64)) {
-      if (!ICFTemplateFun(out,code,node,depth,slots,false))
+      if (node.stack_reg ? !ICFOp(out,code,node,depth,slots,CFloatResult::Value) :
+                           !ICFTemplateFun(out,code,node,depth,slots,false))
         return false;
       out.Convert(RT_F64,type);
       return !out.failed;

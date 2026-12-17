@@ -5922,6 +5922,15 @@ RAX at the ends of a chain. Consecutive operations can share ST0. The
 single-operand NASM spelling `FMUL ST0` selects the `D8 C8` encoding
 that TempleOS emits for `FMUL ST0,ST0` in `Compiler/Templates.HC`.
 
+`BackFA.HC::ICFOp` can use a folded operand after a call has changed it.
+For example, `IFLate` in `FloatStackProbe.HC` starts with 3, calls a
+function that writes 11 and returns 4, then subtracts 4 from 11. With
+two computed F64 operands, `OptPass6.HC` can assign the first result
+to R9. A direct callee that writes R9 in assembly can change the result.
+An indirect call spills the register, and a nested operation uses a
+stack slot while R9 is occupied. The probe checks both call forms and
+the R8 value left by a call multiplied by a memory operand.
+
 Integer operations preserve the existing 64-bit intermediate semantics;
 constant division faults remain executable. As in
 `Compiler/OptPass012.HC::IC_DIV`, run-time division by a literal integer

@@ -25,6 +25,7 @@ OperandPairAOTProbe
 BitArgumentAOTProbe
 UnaryInputAOTProbe
 LiteralIntrinsicAOTProbe
+FloatStackAOTProbe
 LogicalValueAOTProbe
 CompareValueAOTProbe
 DivideValueAOTProbe
@@ -41,6 +42,7 @@ OperandPairProbe
 BitArgumentProbe
 UnaryInputProbe
 LiteralIntrinsicProbe
+FloatStackProbe
 LogicalValueProbe
 CompareValueProbe
 DivideValueProbe

@@ -908,6 +908,11 @@ void EmitAssignResult(CCodeOut &out,const CIntermediateCode &node,
 bool ICFOpEqu(CCodeOut &out,const CIntermediateCode *code,
               const CIntermediateCode &node,bool used,unsigned depth,unsigned slots);
 enum class CFloatResult { Discard, Value, Linked };
+bool ICFForward(CCodeOut &out,const CIntermediateCode *code,
+                const CIntermediateCode &node,unsigned depth,unsigned slots,CFloatResult result);
+bool ICFOp(CCodeOut &out,const CIntermediateCode *code,
+           const CIntermediateCode &node,unsigned depth,unsigned slots,
+           CFloatResult result,uint8_t dest=0);
 bool ICFIncDec(CCodeOut &out,const CIntermediateCode *code,
                const CIntermediateCode &node,CFloatResult result,unsigned depth,unsigned slots);
 bool ICRaxCompound(CCodeOut &out,CICode code,CRawType type,
