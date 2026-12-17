@@ -97,6 +97,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
     MemBlkPtr,
     SoundEffectFramePtr,
     CPURepPtr,
+    WhoPtr,
     PlotFn,
     PutKeyFn,
     PutSFn,
@@ -181,6 +182,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
       FindType("CMemBlk", table) + 1,
       FindType("CSoundEffectFrame", table) + 1,
       FindType("CCPURep", table) + 1,
+      FindType("CWho", table) + 1,
   };
   auto *task = CurrentTask();
   static constexpr char anonymous_arg[]="_anon_";
@@ -1041,6 +1043,16 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"BibleView", U0, FF_RET1, {}},
       {"GodDoodleSprite", U8Ptr, FF_RET1, {{"hex", U8Ptr, true}}},
       {"GodDoodle", U0, FF_RET1, {{"hex", U8Ptr, true}}},
+      {"HashEntriesCompare", I64, FF_RET1, {{"h1", WhoPtr}, {"h2", WhoPtr}},
+       nullptr, 0, NO_HELP_INDEX, false},
+      {"HashEntriesCompare2", I64, FF_RET1, {{"h1", WhoPtr}, {"h2", WhoPtr}},
+       nullptr, 0, NO_HELP_INDEX, false},
+      {"HelpIndexCnt", I64, FF_RET1, {{"ptr", U8Ptr}, {"idx", U8Ptr}},
+       nullptr, 0, NO_HELP_INDEX, false},
+      {"HelpIndexStr", U8Ptr, FF_RET1, {{"_ptr", U8PtrPtr}, {"idx", U8Ptr}},
+       nullptr, 0, NO_HELP_INDEX, false},
+      {"HashEntriesCompare3", I64, FF_RET1, {{"h1", WhoPtr}, {"h2", WhoPtr}},
+       nullptr, 0, NO_HELP_INDEX, false},
       {"Who", U0, FF_RET1, {{"fu_flags", U8Ptr, true}, {"h", HashTablePtr, true},
                             {"idx", U8Ptr, true}, {"doc", DocPtr, true}}},
       {"HashDepthRep", I64, FF_RET1, {{"table", HashTablePtr, true}}},

@@ -160,6 +160,8 @@ GLOBAL GodSongStrHC,GodSongHC
 GLOBAL GodBiblePassageHC,BibleLine2VerseHC,BookLinesHC,BibleVerseHC
 GLOBAL BibleDocHC,BibleViewHC,CtrlAltBHC
 GLOBAL GodDoodleSpriteHC,GodDoodleHC,GodDoodleDrawHC,GodDoodleRunHC
+GLOBAL HashEntriesCompareHC,HashEntriesCompare2HC,HashEntriesCompare3HC
+GLOBAL HelpIndexCntHC,HelpIndexStrHC
 GLOBAL WhoHC,HashDepthRepHC,DocHelpIdxHC,PopUpHelpIndexHC,MapFileLoadHC
 GLOBAL FunSegFindHC,SrcLineNumHC,SrcFileNameHC,SrcEdLinkHC
 GLOBAL EHC,ManHC,EdLiteHC,EdLiteFileLineHC,ToFileLineHC,FixHC
@@ -523,6 +525,8 @@ EXTERN GodSongStrCpp,GodSongCpp
 EXTERN GodBiblePassageCpp,BibleLine2VerseCpp,BookLinesCpp,BibleVerseCpp
 EXTERN BibleDocCpp,BibleViewCpp,CtrlAltBCpp
 EXTERN GodDoodleSpriteCpp,GodDoodleCpp,GodDoodleDrawCpp,GodDoodleRunCpp
+EXTERN HashEntriesCompare,HashEntriesCompare2,HashEntriesCompare3
+EXTERN HelpIndexCnt,HelpIndexStr
 EXTERN WhoCpp,HashDepthRepCpp,DocHelpIdxCpp,PopUpHelpIndexCpp,MapFileLoadCpp
 EXTERN FunSegFindCpp,SrcLineNumCpp,SrcFileNameCpp,SrcEdLink
 EXTERN RegDftCpp,RegExeCpp,RegWriteCpp,RegCntCpp,RegAppendCpp,AdamCpp
@@ -1320,6 +1324,11 @@ HOLYC_CPP GodDoodleSpriteHC,GodDoodleSpriteCpp,1
 HOLYC_CPP GodDoodleHC,GodDoodleCpp,1
 HOLYC_CPP GodDoodleDrawHC,GodDoodleDrawCpp,2
 HOLYC_CPP GodDoodleRunHC,GodDoodleRunCpp,2
+HOLYC_CPP HashEntriesCompareHC,HashEntriesCompare,2
+HOLYC_CPP HashEntriesCompare2HC,HashEntriesCompare2,2
+HOLYC_CPP HelpIndexCntHC,HelpIndexCnt,2
+HOLYC_CPP HelpIndexStrHC,HelpIndexStr,2
+HOLYC_CPP HashEntriesCompare3HC,HashEntriesCompare3,2
 HOLYC_CPP WhoHC,WhoCpp,4
 HOLYC_CPP HashDepthRepHC,HashDepthRepCpp,1
 HOLYC_CPP DocHelpIdxHC,DocHelpIdxCpp,2

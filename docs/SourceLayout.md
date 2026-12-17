@@ -7858,6 +7858,13 @@ files from the active symbol tables. They place the help file before the
 symbols in each topic and link symbols to their source. `HelpComment`
 reads the plain DolDoc source at the cursor position used by TempleOS's
 hidden editor task. `HI:` links open these reports through `DocEd.UCPP`.
+Native functions use the compiler's `_extern` calling convention. Their
+source links can point to definitions, so the comment scan stops at an
+opening brace before it reaches a statement in the body. `make test-help-symbols`
+checks the descriptions of `CPURep` and `Who` on the distribution DVD.
+It also checks the private `CWho` record, the three sort callbacks and
+the cursor that `HelpIndexStr` advances through a semicolon-separated list.
+
 When the live index has no matching entries, DolDoc can link to the matching
 help sections in Terry A. Davis's original source. Unresolved `MN:` links can
 use an unambiguous definition or declaration from that source.

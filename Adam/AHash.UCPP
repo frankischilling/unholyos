@@ -14,15 +14,7 @@ static int64_t StrCmp(const char *a, const char *b)
                    reinterpret_cast<const uint8_t *>(b));
 }
 
-struct CWho
-{
-  const CHash *h;
-  char *idx;
-};
-
-static_assert(sizeof(CWho) == 16 && offsetof(CWho, idx) == 8);
-
-static int64_t HashEntriesCompare(const void *a, const void *b)
+extern "C" int64_t HashEntriesCompare(const void *a,const void *b)
 {
   auto &h1 = *static_cast<const CWho *>(a), &h2 = *static_cast<const CWho *>(b);
   if (auto i = StrCmp(h1.h->str, h2.h->str))
@@ -30,7 +22,7 @@ static int64_t HashEntriesCompare(const void *a, const void *b)
   return HashTypeNumCpp(h1.h) - HashTypeNumCpp(h2.h);
 }
 
-static int64_t HashEntriesCompare2(const void *a, const void *b)
+extern "C" int64_t HashEntriesCompare2(const void *a,const void *b)
 {
   auto &h1 = *static_cast<const CWho *>(a), &h2 = *static_cast<const CWho *>(b);
   const auto i1 = HashValCpp(h1.h), i2 = HashValCpp(h2.h);
@@ -41,7 +33,7 @@ static int64_t HashEntriesCompare2(const void *a, const void *b)
   return int64_t(i1 - i2);
 }
 
-static int64_t HelpIndexCnt(const char *ptr, const char *idx)
+extern "C" int64_t HelpIndexCnt(const char *ptr,const char *idx)
 {
   int64_t cnt = 0;
   const auto len = StrLen(idx);
@@ -54,7 +46,7 @@ static int64_t HelpIndexCnt(const char *ptr, const char *idx)
   return cnt;
 }
 
-static char *HelpIndexStr(const char **_ptr, const char *idx)
+extern "C" char *HelpIndexStr(const char **_ptr,const char *idx)
 {
   const auto len = StrLen(idx);
   auto *ptr = *_ptr;
@@ -107,11 +99,19 @@ static char *HelpComment(const CHash &tmph, const char *src_link)
   auto *entry = doc->cur_entry;
   if (tmph.type & HTT_FUN) {
     auto *fun = reinterpret_cast<const CHashFun *>(&tmph);
-    const char delim = fun->cls.flags & (FF__EXTERN | FF_INTERNAL) ? ';' : '{';
-    while (entry != &doc->head &&
-           (!(entry->de_flags & DOCEF_TAG) || !entry->tag ||
-            !StrOccCpp(reinterpret_cast<const uint8_t *>(entry->tag), delim)))
-      entry = entry->next;
+    const auto flags=fun->cls.flags;
+    // RuntimeHeaders marks native bindings _extern even when the link
+    // opens the original HolyC definition. Stop at its opening brace
+    // before the first statement's semicolon.
+    for (;entry!=&doc->head;entry=entry->next) {
+      if (!(entry->de_flags&DOCEF_TAG) || !entry->tag)
+        continue;
+      auto *tag=reinterpret_cast<const uint8_t *>(entry->tag);
+      if ((flags&(FF__EXTERN|FF_INTERNAL)) && StrOccCpp(tag,';'))
+        break;
+      if (!(flags&FF_INTERNAL) && StrOccCpp(tag,'{'))
+        break;
+    }
   }
   char *res = nullptr;
   if (entry != &doc->head) {
@@ -137,7 +137,7 @@ static char *HelpComment(const CHash &tmph, const char *src_link)
   return res;
 }
 
-static int64_t HashEntriesCompare3(const void *a, const void *b)
+extern "C" int64_t HashEntriesCompare3(const void *a,const void *b)
 {
   auto &h1 = *static_cast<const CWho *>(a), &h2 = *static_cast<const CWho *>(b);
   if (auto i = StrCmp(h1.idx, h2.idx))

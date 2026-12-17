@@ -190,6 +190,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--pointer-right" || mode == "--pointer-right-reference" ||
       mode == "--assignment-address" || mode == "--assignment-address-reference" ||
       mode == "--register-arithmetic" || mode == "--register-arithmetic-reference" ||
+      mode == "--help-symbols" || mode == "--help-symbols-reference" ||
       mode == "--float-equality" || mode == "--float-equality-reference" ||
       mode == "--comm" || mode == "--comm-reference" ||
       mode == "--scroll-bars" || mode == "--scroll-bars-reference" ||

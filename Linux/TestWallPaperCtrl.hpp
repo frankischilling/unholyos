@@ -47,8 +47,9 @@ static CWallPaperCtrlTest InstallWallPaperCtrl(CCharacterGraphicsTest &test)
   test.cmd("CTask *wpc_task=sys_winmgr_task->next_task;");
   test.cmd("while(wpc_task!=sys_winmgr_task){if(wpc_task!=Fs) "
            "LBtr(&wpc_task->display_flags,DISPLAYf_SHOW);wpc_task=wpc_task->next_task;}");
-  test.cmd("WinZBufUpdate;");
-  // The old terminal text can be clipped as the window narrows.
+  // The task loop can scroll the stock prompt past the first character
+  // of WinHorz. Restore the origin before verifying the typed command.
+  test.cmd("WinZBufUpdate;DocPut->line_start_col=0;");
   test.enter_setup("WinHorz(1,26);");
   test.wait([&](const auto &) {
     return ReadPhysical<1>(vm,left_edge)[0]==1 && ReadPhysical<1>(vm,right_edge)[0]==26;

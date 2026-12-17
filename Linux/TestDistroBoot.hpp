@@ -882,6 +882,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                     mode=="--bmp-codecs" ||
                     mode=="--assignment-address" ||
                     mode=="--register-arithmetic" ||
+                    mode=="--help-symbols" ||
                     mode=="--compiler-headers" ||
                     mode=="--float-branches" ||
                     mode=="--adam-math-native" ||
@@ -1602,6 +1603,17 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--assignment-address")) {
       VerifyAssignmentAddress(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--help-symbols")) {
+      test.vm.ResetDeadline(120s);
+      test.enter_setup("WinMax;AutoComplete(0);");
+      test.upload(fs::absolute("Linux/Fixtures/HelpSymbolsProbe.HC"),false,false,true);
+      test.enter_setup("DocClear(,1);");
+      test.cmd("ExePutS(cgprobe);Free(cgprobe);");
+      test.wait_text("Help symbols 1FF DONE");
+      std::cout<<"Help symbols and source comments matched\n";
       vm.Quit();
       return 0;
     }

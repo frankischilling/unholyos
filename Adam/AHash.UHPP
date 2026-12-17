@@ -2,6 +2,14 @@
 
 #include "../Kernel/KernelA.UHPP"
 
+struct CWho
+{
+  const CHash *h;
+  char *idx;
+};
+
+static_assert(sizeof(CWho)==16 && offsetof(CWho,h)==0 && offsetof(CWho,idx)==8);
+
 extern "C" void WhoCpp(const char *fu_flags, CHashTable *h, const char *idx,
                        CDoc *doc);
 extern "C" int64_t HashDepthRepCpp(CHashTable *table);
