@@ -205,7 +205,7 @@ FAT_CLUSTER_PROBES := $(addprefix Linux/Fixtures/,Fat32WholeProbe.HC Fat32NamesP
 FAT_CLUSTER_TEST_ISO := $(BUILD)/fat32-cluster-test.iso
 DISK_CHECK_PROBE := Linux/Fixtures/DskChkProbe.HC
 DISK_CHECK_TEST_ISO := $(BUILD)/disk-check-test.iso
-DISK_CACHE_PROBES := Linux/Fixtures/DiskCacheProbe.HC Linux/Fixtures/DiskCacheWrap.HC
+DISK_CACHE_PROBES := Linux/Fixtures/DiskCacheProbe.HC Linux/Fixtures/DiskCacheWrap.HC Linux/Fixtures/DiskUnlockProbe.HC
 DISK_CACHE_TEST_ISO := $(BUILD)/disk-cache-test.iso
 FAT_SECTOR_CACHE_PROBE := $(addprefix Linux/Fixtures/,FatSectorCacheProbe.HC DirectoryScanLockProbe.HC FatSectorCacheNativeProbe.HC Fat32WholeExtentProbe.HC)
 FAT_SECTOR_CACHE_TEST_ISO := $(BUILD)/fat-sector-cache-test.iso
@@ -1304,6 +1304,7 @@ test: test-disk-check
 .PHONY: test-disk-cache
 test-disk-cache: $(DISK_CACHE_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --disk-cache "$(QEMU)" $(DISK_CACHE_TEST_ISO)
+	$(BOOT_TEST) --disk-cache-smp "$(QEMU)" $(DISK_CACHE_TEST_ISO)
 
 test: test-disk-cache
 

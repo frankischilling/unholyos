@@ -223,14 +223,29 @@ extern "C" uint64_t BlkDevInitCpp(CBlkDev *bd)
   return BlkDevEnsureInitialized(*bd);
 }
 
-extern "C" void BlkDevsReleaseCpp()
+void BlkDevsRelease(bool can_yield)
 {
   if (!blkdev.blkdevs) return;
+  auto *task=CurrentTask();
   for (size_t i=0;i<BLKDEVS_NUM;i++) {
-    auto *bd=&blkdev.blkdevs[i];
-    if (bd->bd_signature==BD_SIGNATURE_VAL && bd->owning_task==CurrentTask())
-      BlkDevUnlockOwner(bd,true);
+    {
+      CMemLock lock(disk_lock_flags);
+      while (i<BLKDEVS_NUM) {
+        auto &bd=blkdev.blkdevs[i];
+        if (bd.bd_signature==BD_SIGNATURE_VAL && bd.owning_task==task &&
+            (bd.locked_flags&1))
+          break;
+        i++;
+      }
+    }
+    if (i<BLKDEVS_NUM && BlkDevUnlockOwner(&blkdev.blkdevs[i],true) && can_yield)
+      _YIELD();
   }
+}
+
+extern "C" void BlkDevsReleaseCpp()
+{
+  BlkDevsRelease(true);
 }
 
 CBlkDev *BlkDevNextFreeSlot(uint8_t first_drv_let,uint32_t type)

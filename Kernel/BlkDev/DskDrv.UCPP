@@ -357,24 +357,54 @@ extern "C" uint64_t DrvLockCpp(CDrv *dv)
   return DrvLockOwner(dv);
 }
 
+// Keep the drive owned through BlkDevUnlock's yield. Another task may
+// acquire the controller in that interval, but must wait for the drive.
+static bool DrvUnlockHeld(CDrv *dv,bool rst,bool can_yield)
+{
+  if (auto *bd=BlkDevLockTarget(dv->bd))
+    if (BlkDevUnlockOwner(bd,rst) && can_yield)
+      _YIELD();
+  if (!DrvUnlockOwner(dv))
+    return false;
+  if (can_yield)
+    _YIELD();
+  return true;
+}
+
 extern "C" uint64_t DrvUnlockCpp(CDrv *dv,uint8_t rst)
 {
   DrvChkCpp(dv,true);
-  if (!DrvUnlockOwner(dv)) return false;
-  if (auto *bd=BlkDevLockTarget(dv->bd)) BlkDevUnlockOwner(bd,rst);
-  _YIELD();
-  return true;
+  {
+    CMemLock lock(disk_lock_flags);
+    if (!(dv->locked_flags&1) || dv->owning_task!=CurrentTask())
+      return false;
+  }
+  return DrvUnlockHeld(dv,rst,true);
+}
+
+void DrvsRelease(bool can_yield)
+{
+  if (!blkdev.drvs) return;
+  auto *task=CurrentTask();
+  for (size_t i=0;i<DRVS_NUM;i++) {
+    {
+      CMemLock lock(disk_lock_flags);
+      while (i<DRVS_NUM) {
+        auto &dv=blkdev.drvs[i];
+        if (dv.dv_signature==DRV_SIGNATURE_VAL && dv.owning_task==task &&
+            (dv.locked_flags&1))
+          break;
+        i++;
+      }
+    }
+    if (i<DRVS_NUM)
+      DrvUnlockHeld(&blkdev.drvs[i],true,can_yield);
+  }
 }
 
 extern "C" void DrvsReleaseCpp()
 {
-  if (!blkdev.drvs) return;
-  for (size_t i=0;i<DRVS_NUM;i++) {
-    auto *dv=&blkdev.drvs[i];
-    if (dv->dv_signature==DRV_SIGNATURE_VAL && DrvUnlockOwner(dv)) {
-      if (auto *bd=BlkDevLockTarget(dv->bd)) BlkDevUnlockOwner(bd,true);
-    }
-  }
+  DrvsRelease(true);
 }
 
 static bool DrvSlot(const CDrv *dv)

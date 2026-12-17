@@ -75,3 +75,19 @@ reloading RedSea. To check raw and expanded file bytes through three
 disc changes, set `UNHOLYOS_SUPPLEMENTAL_MEDIA` to the directory holding
 `TOS_Supplemental1.ISO.C` through `TOS_Supplemental3.ISO.C` and run
 `make test-supplemental-raw`. The test reads one hymn from each disc.
+
+## Drive and controller ownership
+
+`Kernel/BlkDev/DskDrv.HC::DrvUnlock` releases the block device first.
+The caller yields while it still owns the drive, clears the drive lock
+and yields again. A failed unlock leaves both owners alone. The explicit
+`DrvsRelease` and `BlkDevsRelease` calls also yield after each release.
+The native scheduler calls the same cleanup routines without yielding
+inside `TaskEnd`, where it is already switching away from a dying task.
+
+`make test-disk-cache` runs the unlock probe with one and four CPUs.
+One task observes the interval between releases. Another tries to
+unlock the caller's drive, waits for ownership and releases both locks.
+On four CPUs the waiter runs on CPU 1. Use `TestBoot --disk-cache-reference`
+or `TestBoot --disk-cache-smp-reference` with the original DVD to run
+the same fixtures under TempleOS.

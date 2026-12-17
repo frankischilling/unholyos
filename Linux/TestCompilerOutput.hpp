@@ -1066,7 +1066,13 @@ constexpr CTextProbe disk_cache_probes[]{
     {"disk-cache", "/DiskCacheProbe.HC", "", "Disk cache ",
      "Disk cache ", "Disk cache FFFFF\n", disk_cache_exceptions, true},
     {"disk-cache-wrap", "/DiskCacheWrap.HC", "", "Cache wrap ",
-     "Cache wrap ", "Cache wrap 3F\n", {}, true}};
+     "Cache wrap ", "Cache wrap 3F\n", {}, true},
+    {"disk-unlock", "/DiskUnlockProbe.HC", "", "Disk unlock ", "DONE",
+     "Disk unlock 3F 0/1 DONE\n", {}, true}};
+constexpr CTextProbe disk_cache_smp_probes[]{
+    disk_cache_probes[0],disk_cache_probes[1],
+    {"disk-unlock", "/DiskUnlockProbe.HC", "", "Disk unlock ", "DONE",
+     "Disk unlock 3F 1/4 DONE\n", {}, true}};
 constexpr std::string_view storage_lifecycle_exceptions[]{"BlkDev", "Drv", "Drv"};
 constexpr CTextProbe file_write_path_probe{
     "file-write-path", "/FileWritePathProbe.HC", "", "File write path ",

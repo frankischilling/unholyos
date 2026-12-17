@@ -641,8 +641,10 @@ extern "C" CTask *TaskEnd()
     return parent;
   }
 
-  DrvsReleaseCpp();
-  BlkDevsReleaseCpp();
+  // Sched.asm is already switching tasks. Yielding here would save the
+  // scheduler's stack into the dying task and enter TaskEnd again.
+  DrvsRelease(false);
+  BlkDevsRelease(false);
   auto *child_head = reinterpret_cast<CTask *>(
       reinterpret_cast<uintptr_t>(&task->next_child_task) -
       offsetof(CTask, next_sibling_task));
