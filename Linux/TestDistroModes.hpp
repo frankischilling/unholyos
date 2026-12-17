@@ -11,6 +11,7 @@ static bool IsDistroBootMode(std::string_view mode)
   return mode == "--to-the-front" || mode == "--to-the-front-reference" ||
       mode == "--ostest-build" || mode == "--ostest-build-reference" ||
       mode == "--ostest-run" || mode == "--ostest-run-reference" ||
+      mode == "--ostest-apps" || mode == "--ostest-apps-reference" ||
       mode == "--ostest-games" || mode == "--ostest-games-reference" ||
       mode == "--ostest-games-fresh" || mode == "--ostest-games-fresh-reference" ||
       mode == "--ostest-prefix" || mode == "--ostest-prefix-reference" ||

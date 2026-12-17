@@ -49,10 +49,7 @@ public:
 
   ~CExeCmdLineTitle()
   {
-    if (task.title_src!=TTS_LOCKED_CONST) {
-      task.title_src=title_src;
-      MemCpy(task.task_title,title,sizeof(title));
-    }
+    TaskTitleRestore(task,title_src,title);
   }
 
   void Update(const CLexFile *file)
@@ -62,7 +59,6 @@ public:
   }
 
 private:
-  static constexpr uint8_t TTS_LOCKED_CONST=1,TTS_CUR_LEX=4;
   CTask &task;
   uint8_t title_src,title[sizeof(CTask::task_title)];
 };

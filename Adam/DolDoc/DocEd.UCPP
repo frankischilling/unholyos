@@ -98,7 +98,7 @@ extern "C" uint64_t DocEdCpp(CDoc *doc, int64_t dof_flags)
     WinMaxCpp(task);
   bool unlock = DocLock(*doc);
   doc->win_task = task;
-  if (task->title_src != 1) { // TTS_LOCKED_CONST
+  if (task->title_src != TTS_LOCKED_CONST) {
     task->title_src = TTS_ED_FILENAME;
     MemCpy(task->task_title, doc->filename.name, sizeof(task->task_title) - 1);
     task->task_title[sizeof(task->task_title) - 1] = 0;
@@ -175,10 +175,7 @@ extern "C" uint64_t DocEdCpp(CDoc *doc, int64_t dof_flags)
   task->text_attr = old_attr;
   task->display_flags = (task->display_flags & ~DISPLAYF_NOT_RAW) |
                         (old_display_flags & DISPLAYF_NOT_RAW);
-  if (task->title_src != 1) {
-    task->title_src = old_title_src;
-    MemCpy(task->task_title, old_title, sizeof(old_title));
-  }
+  TaskTitleRestore(*task, old_title_src, old_title);
   if (dof_flags & DOF_SIZE_MIN) {
     WinHorzCpp(old_left, old_right, task);
     WinVertCpp(old_top, old_bottom, task);

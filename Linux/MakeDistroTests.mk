@@ -114,7 +114,7 @@ DISTRO_APP_TESTS += test-pointer-right
 DISTRO_APP_TESTS += test-assignment-address test-register-arithmetic test-bling
 DISTRO_APP_TESTS += test-home-snippets test-help-symbols
 DISTRO_APP_TESTS += test-float-equality
-DISTRO_APP_TESTS += test-ostest-build test-ostest-prefix-titanium test-ostest-games
+DISTRO_APP_TESTS += test-ostest-build test-ostest-prefix-titanium test-ostest-apps test-ostest-games
 .PHONY: test-flood-spans-4
 test-flood-spans-4: $(DISTRO_PROBE_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --flood-spans "$(QEMU)" $(DISTRO_PROBE_ISO) $(BUILD)/flood-spans-4 4
