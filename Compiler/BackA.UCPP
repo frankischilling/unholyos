@@ -263,6 +263,102 @@ void ICBinaryOperands(CCodeOut &out,bool use_r9)
     out.Bytes(0x58); // POP RAX
 }
 
+// With arg2 folded, OptPass6 puts a computed arg1 in R8. A direct
+// register can stay in place and a memory operand loads through RCX.
+bool ICMul(CCodeOut &out,const CIntermediateCode *code,const CIntermediateCode &node,
+           unsigned depth,unsigned stack_slots)
+{
+  const auto &left=code[node.left];
+  const auto &arg=node.rhs;
+  CDirectAddress addr;
+  const bool memory=DirectAddress(code,left,addr);
+  auto reg=ICLocalReg(left);
+  if (!reg && !memory) {
+    if (!Emit(out,code,node.left,depth+1,stack_slots))
+      return false;
+    CCodeOut::CSourceLine source(out,left.line_num);
+    out.LocalMove(8,0);
+    reg=8;
+  }
+  if (arg.kind==COptRhsKind::Imm32)
+    out.MoveImmediate(0,uint64_t(int64_t(arg.disp)));
+  else if (arg.kind==COptRhsKind::Reg)
+    out.LocalLoad(arg.reg);
+  else
+    out.Memory(CMemOp::Load,RT_I64,arg.reg,arg.index,arg.shift,arg.disp);
+  if (memory) {
+    out.Memory(CMemOp::Load,left.type,addr.base,addr.index,addr.shift,addr.disp,1);
+    reg=1;
+  }
+  out.Instruction(ICMulReg(IsUnsigned(node.type),reg));
+  return !out.failed;
+}
+
+bool ICMulEqu(CCodeOut &out,const CIntermediateCode *code,const CIntermediateCode &node,
+              bool used,unsigned depth,unsigned stack_slots)
+{
+  if (node.code!=IC_MUL_EQU || node.locked)
+    return false;
+  const auto &dst=code[node.left],&rhs=code[node.right];
+  const auto type=dst.type;
+  if (node.type!=type || !IsInt(type) || !IsInt(rhs.type))
+    return false;
+  const bool literal=rhs.code==IC_IMM_I64;
+  if (literal && rhs.data && !(rhs.data&(rhs.data-1)))
+    return false; // OptPass012 turns this into a shift.
+  const bool imm=literal && !IsUnsigned(type) && rhs.data==uint64_t(int64_t(int32_t(rhs.data)));
+  const auto reg=ICLocalReg(dst);
+  CBranchMemory mem{};
+  const bool indirect=!reg && !ICBranchMemory(out,code,dst,mem);
+  CCodeOut::CSourceLine line(out,node.line_num);
+  if (indirect) {
+    if (!EmitAddress(out,code,dst,CMemOp::Lea,depth+1,stack_slots)) {
+      out.failed=true;
+      return true;
+    }
+    out.Bytes(0x50); // Save the address across the right operand.
+  }
+  if (!imm) {
+    if (literal)
+      out.MoveImmediate(0,rhs.data);
+    else if (!EmitValue(out,code,node.right,depth+1,stack_slots+indirect,rhs.type)) {
+      out.failed=true;
+      return true;
+    }
+  }
+  const bool fixed=reg || mem.symbol || (!indirect && mem.address.base==5 &&
+                                         mem.address.index==16);
+  if (!fixed) {
+    // ICMulEqu holds a pointer in RCX across the load and store.
+    // RDX receives the high half and must survive the write.
+    const auto &addr=mem.address;
+    if (indirect)
+      out.Bytes(0x59); // POP RCX
+    else if (addr.index==16 && !addr.disp)
+      out.LocalMove(1,addr.base);
+    else
+      out.Memory(CMemOp::Lea,RT_I64,addr.base,addr.index,addr.shift,addr.disp,1);
+    mem.address={1,16,0,0};
+  }
+  const uint8_t src=imm && fixed?reg:3;
+  if (reg)
+    out.LocalMove(src,reg);
+  else
+    ICBranchMemOp(out,CMemOp::Load,type,mem,src);
+  if (imm)
+    out.Instruction(ICBinaryRhs(IC_MUL,{COptRhsKind::Imm32,int32_t(rhs.data),0},src));
+  else
+    out.Instruction(ICMulReg(IsUnsigned(type),src));
+  const auto result=imm?src:0;
+  if (reg)
+    out.LocalMove(reg,result);
+  else
+    ICBranchMemOp(out,CMemOp::Store,type,mem,result);
+  if (used && result)
+    out.LocalLoad(result);
+  return true;
+}
+
 void IntBinary(CCodeOut &out, CICode op, bool uns)
 {
   switch (op) {
@@ -273,7 +369,7 @@ void IntBinary(CCodeOut &out, CICode op, bool uns)
     out.Bytes(0x48, 0x29, 0xC8);
     break;
   case IC_MUL:
-    out.Bytes(0x48, 0x0F, 0xAF, 0xC1);
+    out.Instruction(ICMulReg(uns,1));
     break;
   case IC_AND:
   case IC_AND_AND:
@@ -342,8 +438,7 @@ bool ICDirectLeft(CCodeOut &out,const CIntermediateCode *code,
   } else if (op==IC_MUL) {
     if (!reg)
       load(1);
-    out.Bytes(reg>=8?0x49:0x48,0xF7,
-              (IsUnsigned(node.type)?0xE0:0xE8)|(reg?reg&7:1));
+    out.Instruction(ICMulReg(IsUnsigned(node.type),reg?reg:1));
   } else {
     out.LocalMove(1,0); // MOV RCX,RAX
     load(0);
@@ -457,7 +552,7 @@ bool ICRaxCompound(CCodeOut &out,CICode code,CRawType type,
     // ICMulEqu multiplies the incoming RAX by the value loaded in RBX.
     if (!memory(CMemOp::Load,3))
       return false;
-    out.Bytes(0x48,0xF7,IsUnsigned(type)?0xE3:0xEB); // MUL/IMUL RBX
+    out.Instruction(ICMulReg(IsUnsigned(type),3));
   } else if (code<=IC_MOD_EQU) {
     out.LocalMove(1,0); // MOV RCX,RAX
     if (op==IC_DIV || op==IC_MOD) {

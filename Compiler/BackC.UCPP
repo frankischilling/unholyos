@@ -875,6 +875,7 @@ bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     if (EmitLocalRegAssign(out,code,node,true) ||
         EmitMemImmediateAssign(out,code,node,true) ||
         EmitRaxAssign(out,code,node,true) ||
+        ICMulEqu(out,code,node,true,depth,stack_slots) ||
         EmitLocalAddSubConst(out,code,node,true,depth,stack_slots))
       return !out.failed;
     const auto &target = code[node.left];
@@ -1130,6 +1131,9 @@ bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
       return false;
     return ICDirectLeft(out,code,node,mem.symbol);
   }
+  if (op==IC_MUL && !node.rhs.from_left && node.rhs.kind!=COptRhsKind::Stack &&
+      (node.rhs.kind!=COptRhsKind::Imm32 || IsUnsigned(node.type)))
+    return ICMul(out,code,node,depth,stack_slots);
   // OptIC4 folds a direct MOV or REG into the consuming instruction.
   // Keep its load on the operator line when both operands folded.
   const auto &lhs=code[node.left];
@@ -1260,6 +1264,16 @@ bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
   if (node.asm_distance && IsInt(left) && IsInt(right) &&
       ICAsmDistanceResult(out,op,use_r9))
     return true;
+  if (op==IC_MUL && IsInt(left) && IsInt(right)) {
+    // The right operand is already in RAX. Consume the left slot in
+    // place, or pop it into RCX when an outer expression owns R9.
+    if (use_r9)
+      out.r9_live=false;
+    else
+      out.Bytes(0x59); // POP RCX
+    out.Instruction(ICMulReg(IsUnsigned(node.type),use_r9?9:1));
+    return !out.failed;
+  }
   if (use_r9 && ICIsAddEct(op)) {
     out.Instruction(ICBinaryRhs(op,{COptRhsKind::Reg,0,9}));
     out.r9_live=false;
@@ -1783,6 +1797,7 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
             EmitMemImmediateAssign(out,code,expression,false) ||
             EmitDirectMemAssign(out,code,expression,stack_slots) ||
             EmitRaxAssign(out,code,expression,false) ||
+            ICMulEqu(out,code,expression,false,1,stack_slots) ||
             EmitLocalAddSubConst(out,code,expression,false,1,stack_slots) ||
             ICAddSubEctEqu(out,code,expression,stack_slots)) {
           if (out.failed)
