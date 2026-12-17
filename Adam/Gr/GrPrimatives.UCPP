@@ -157,9 +157,9 @@ static int64_t GrSkipRaySeeds(CDC *dc,int64_t x,int64_t y,int64_t count)
   const bool not_color = dc->flags & DCF_FILL_NOT_COLOR;
   const auto target = dc->color2.c0.color;
   const uint64_t repeated=uint64_t(target)*0x0101010101010101ULL;
-  const auto ink = dc->color.c0.color;
-  const bool reject_ink = (ink == target) == not_color;
-  const auto painted = uint64_t(ink) * 0x0101010101010101ULL;
+  const auto painted=GrRayInk(dc,y);
+  const bool reject_ink=((uint8_t(painted)==target)==not_color) &&
+                        ((uint8_t(painted>>8)==target)==not_color);
   while (skipped < count && x >= left) {
     // A return visit often crosses a whole row of already painted cells.
     // Reject four at once only when none can supply a seed.
@@ -280,7 +280,7 @@ done:
 }
 
 extern "C" int64_t GrFloodFillCpp(CDC *dc, int64_t x, int64_t y,
-                                  bool not_color, int64_t z, int32_t *db)
+                                  uint8_t not_color, int64_t z, int32_t *db)
 {
   if (!dc)
     dc = gr.dc;
@@ -1298,7 +1298,7 @@ static bool GrBlot3Pass(CDC &dc, CDC &img, const CD3I64 &p1, const CD3I64 &p2,
 }
 
 extern "C" int64_t GrFloodFill3Cpp(CDC *dc, int64_t x, int64_t y, int64_t z,
-                                   bool not_color)
+                                   uint8_t not_color)
 {
   if (!dc)
     dc = gr.dc;

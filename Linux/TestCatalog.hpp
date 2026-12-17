@@ -2,6 +2,19 @@
 
 #include <charconv>
 
+// A long document can scroll its include command off the top. Only the
+// terminal body has an idle prompt. The title and status can contain paths.
+static bool CatalogPrompt(std::string_view screen)
+{
+  constexpr std::string_view prompt="T:/Home>";
+  constexpr size_t stride=81;
+  if (screen.size()<3*stride)
+    return false;
+  const auto pos=screen.rfind(prompt,screen.size()-stride-1);
+  return pos!=screen.npos && pos>=2*stride && pos%stride==1 &&
+         screen.find_first_not_of(' ',pos+prompt.size())==screen.find('\n',pos);
+}
+
 // Run a single catalog entry in a fresh VM. Some of these programs end
 // after drawing once. Never attribute subsequent terminal updates to them.
 static void ObserveCatalog(CCharacterGraphicsTest &test, std::string source)
@@ -143,8 +156,7 @@ static void ObserveCatalog(CCharacterGraphicsTest &test, std::string source)
       return std::string("draw");
     if (read(settings)!=old_settings)
       return std::string("settings");
-    if (screen.find("T:/Home>")!=screen.npos &&
-        screen.rfind("T:/Home>")>screen.find("#include"))
+    if (CatalogPrompt(screen))
       return std::string("returned");
     return std::string("screen");
   };

@@ -1507,7 +1507,10 @@ that both search algorithms find all three entries. It also loads the
 original `Apps/Vocabulary/Load.HC`, checks the seeded word sequence,
 then restores the 95,293-word dictionary and checks that seed 12345
 selects Brachioganoid. On the UnholyOS DVD it verifies a nonempty
-definition and runs `Run.HC` through the first question and Escape.
+definition and runs `Run.HC` through the first question. The test
+answers correctly, closes the definition window, exits at the next
+question and repeats the seeded quiz with a wrong answer. The sound
+queue must contain note 74 or 46 respectively, followed by a rest.
 On stock media without uncompressed definitions, the original quiz's
 missing-dictionary diagnostic is accepted instead.
 
@@ -2451,6 +2454,13 @@ nearest distance, collision count, random seed and restored drawing
 settings. The final case passes the raster itself as the depth buffer.
 TempleOS draws the first pixel and reports one change. A depth write
 before the pixel read would give zero.
+
+`DitherRaysProbe.HC` checks 8,192 two-direction scans with alternating
+colors. It varies both span endpoints, every possible seed in the row,
+row parity and the boundary comparison. The test compares the returned
+counts, final positions and every byte of both rows, including padding.
+Eight more cases pass 0, 1, 0x80 and 0xFF to `GrFloodFill` and
+`GrFloodFill3` as the HolyC `Bool` boundary flag.
 
 Run the comparisons with one and four CPUs under the same QEMU settings.
 

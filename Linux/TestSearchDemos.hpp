@@ -68,7 +68,9 @@ static void VerifySearchDemos(CCharacterGraphicsTest &test)
     test.cmd(R"(U8 *vocab_def=ACDDefGet("Brachioganoid");"Vocab def %d DONE\n",!!(vocab_def && *vocab_def);Free(vocab_def);)");
     test.wait_text("Vocab def 1 DONE");
   }
-  test.cmd("DocClear(,1);");
+  test.cmd(R"("QUIZ %X %X %X\n",Fs,&sys_focus_task,&Fs->popup_task;)");
+  const auto tasks=test.addresses("QUIZ ",{sizeof(CTask),8,8});
+  test.cmd("DocClear(,1);ScrnCast(ON,TRUE);");
   test.cmd("Seed(12345);ExeFile(\"T:/Apps/Vocabulary/Run"+suffix+"\");");
   bool missing=false;
   test.wait([&](const auto &cells) {
@@ -81,10 +83,42 @@ static void VerifySearchDemos(CCharacterGraphicsTest &test)
     const auto question=test.visible(test.wait_text("Answer:"));
     Check(question.find("Brachioganoid:")!=question.npos,"Quiz omitted its seeded question word");
     std::ofstream(test.dir/"vocabulary-question.txt")<<question;
-    test.key("esc");
+    for (const bool correct:{true,false}) {
+      if (!correct) {
+        test.cmd("DocClear(,1);Seed(12345);VocabQuiz;");
+        test.wait_text("Answer:");
+      }
+      test.wait([&](const auto &cells) {
+        return test.visible(cells).find("2  One of the Brachioganoidei.")!=std::string::npos &&
+               test.input_ready(tasks,false);
+      },"The seeded quiz did not offer its second answer");
+      test.key(correct ? "2" : "1");
+      test.wait_text(correct ? "Correct" : "Incorrect");
+      test.wait([&](const auto &cells) {
+        const auto screen=test.visible(cells);
+        // ACDPopUpDef passes a null parent. The viewer takes focus while
+        // the quiz can prepare its next question on the original task.
+        const auto focus=ReadPhysical<1>(test.vm,tasks[1])[0];
+        return focus!=tasks[0] && test.in_memory(focus,sizeof(CTask)) &&
+               !ReadPhysical<1>(test.vm,tasks[2])[0] &&
+               screen.find("(1) One of the Brachioganoidei.")!=screen.npos;
+      },"Vocabulary did not open the answer definition");
+      test.snapshot(correct ? "vocabulary-correct" : "vocabulary-incorrect");
+      test.key("esc");
+      test.wait([&](const auto &cells) {
+        const auto screen=test.visible(cells);
+        return test.input_ready(tasks,false) && screen.find("(1) One of the")==screen.npos &&
+               screen.rfind("Answer:")!=screen.npos &&
+               screen.rfind("Answer:")>screen.find(correct ? "Correct" : "Incorrect");
+      },"Vocabulary did not return to the next question",600);
+      test.key("esc");
+      test.cmd(R"("Quiz note %d %d DONE\n",scrncast.snd_head.last->last->ona,scrncast.snd_head.last->ona;)");
+      test.wait_text(correct ? "Quiz note 74 0 DONE" : "Quiz note 46 0 DONE");
+    }
+    std::cout<<"Vocabulary showed both answers, played notes 74 and 46 and opened the definition\n";
   } else
     Check(test.reference,"UnholyOS DVD omitted the uncompressed dictionary");
-  test.cmd(R"("Vocab done %d\n",6*7;)");
+  test.cmd(R"(ScrnCast(OFF);"Vocab done %d\n",6*7;)");
   test.wait_text("Vocab done 42");
   std::cout<<"WordSearch and Vocabulary loaded and ran unmodified\n";
 }
