@@ -946,6 +946,8 @@ constexpr CTextProbe file_bmp_probe{
     "BMP bytes 6CB671F2 BA18A194 B90246C7\nBMP checks 3FFF DONE\n", {}, true};
 
 constexpr CTextProbe doc_callbacks_probes[]{
+    {"doc-link-types", "/DocLinkTypesProbe.HC", "", "Doc link types ", "DONE",
+     "Doc link types 3F DONE\n", {}, true},
     {"doc-wrap-runs", "/DocWrapRunsProbe.HC", "", "Doc wrap runs ", "DONE",
      "Doc wrap runs F DONE\n", {}, true},
     {"doc-prune", "/DocPruneProbe.HC", "", "Doc prune ", "DONE",

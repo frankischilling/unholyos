@@ -194,7 +194,8 @@ extern "C" uint64_t DocEdCpp(CDoc *doc, int64_t dof_flags)
 
 extern "C" bool EdCpp(const char *link_st, int64_t edf_dof_flags)
 {
-  char *filename, *needle_str;
+  // EdLinkCvt leaves the outputs untouched on an empty EDF_BAIL link.
+  char *filename=nullptr,*needle_str=nullptr;
   int64_t num;
   const int64_t type = EdLinkCvtCpp(link_st, &filename, &needle_str, &num,
                                     edf_dof_flags);
