@@ -23,6 +23,7 @@
 #include "TestGameLifecycle.hpp"
 #include "TestVoidArgs.hpp"
 #include "TestToTheFront.hpp"
+#include "TestDistroMaps.hpp"
 #include "TestOSTestSuite.hpp"
 #include "TestGrModels.hpp"
 #include "TestBudget.hpp"
@@ -554,7 +555,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         VerifyHostModuleMedia(media,"Linux/Fixtures/ScheduledFramesProbe.HC",
                               "ScheduledFramesProbe.HC","Linux/Fixtures");
     }
-    if (mode == "--strut")
+    if (mode == "--strut" || mode == "--ostest-apps")
       for (const auto *name:{"Load.HC","Run.HC","Strut.HC"})
         VerifyHostModuleMedia(media,fs::path("Apps/Strut")/name,name,"Apps/Strut");
     if (mode == "--zing")
@@ -565,7 +566,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       VerifyHostModuleMedia(media,"Demo/Templates/Game1.HC","Game1.HC","Demo/Templates");
     if (mode == "--circle-trace")
       VerifyHostModuleMedia(media,"Demo/Games/CircleTrace.HC","CircleTrace.HC","Demo/Games");
-    if (mode == "--to-the-front") {
+    if (mode == "--to-the-front" || mode == "--ostest-apps") {
       if (std::getenv("SCHEDULED_FRAMES") || std::getenv("SCHEDULED_PROFILE") ||
           std::getenv("SCHEDULED_LOS"))
         VerifyHostModuleMedia(media,"Linux/Fixtures/ScheduledFramesProbe.HC",
@@ -581,7 +582,24 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (!reference && mode.starts_with("--ostest-")) {
       VerifyHostModuleMedia(media,"Misc/OSTestSuite.HC","OSTestSuite.HC","Misc");
-      if (!mode.starts_with("--ostest-build")) {
+      if (mode=="--ostest-apps") {
+        const auto disc=FileRead(media);
+        const auto root=ReadLE(disc,88*BLK_SIZE+24,8);
+        const auto apps=FindRedSeaEntry(disc,root,"Apps");
+        const auto entry=FindRedSeaEntry(disc,ReadLE(disc,apps+40,8),"Psalmody");
+        const auto dir=ReadLE(disc,entry+40,8);
+        const auto examples=ReadLE(disc,FindRedSeaEntry(disc,dir,"Examples")+40,8);
+        for (const auto *name:{"childish.HC.Z","night.HC.Z","prosper.HC.Z"})
+          DistroArchiveRead(disc,examples,name,FileRead(fs::path("Apps/Psalmody/Examples")/name));
+        // The DVD originals include inline sprites that differ from the Git sources.
+        for (const auto *name:{"JukeBox.HC.Z","Psalmody.HC.Z","PsalmodyDraw.HC.Z",
+                               "PsalmodyFile.HC.Z","PsalmodyMain.HC.Z"})
+          DistroArchiveRead(disc,dir,name,FileRead(fs::path("Apps/Psalmody")/name));
+        for (const auto *name:{"Run.HC","Load.HC","JukePuppet.HC","PsalmodyCtrls.HC"})
+          if (DistroArchiveRead(disc,dir,std::string(name)+".Z")!=
+              FileRead(fs::path("Apps/Psalmody")/name))
+            throw std::runtime_error(std::string("Psalmody source differs on DVD: ")+name);
+      } else if (!mode.starts_with("--ostest-build")) {
         for (const auto *name:{"BlackDiamond.HC","Talons.HC","FlatTops.HC",
                                "DunGen.HC","CastleFrankenstein.HC","ZoneOut.HC",
                                "Varoom.HC","Rocket.HC","RocketScience.HC","BattleLines.HC",
@@ -849,7 +867,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--mass-spring")
       VerifyHostModuleMedia(media, "Demo/Games/MassSpring.HC", "MassSpring.HC",
                             "Demo/Games");
-    if (mode=="--span")
+    if (mode=="--span" || mode=="--ostest-apps")
       for (auto name:{"Install.HC","Load.HC","Run.HC","Span.HH","SpanBridge.HC",
                        "SpanDerive.HC","SpanMain.HC","SpanNew.HC"})
         VerifyHostModuleMedia(media,fs::path("Apps/Span")/name,name,"Apps/Span");

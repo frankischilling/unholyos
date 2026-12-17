@@ -45,6 +45,8 @@ build/Linux/TestBoot --ostest-prefix qemu-system-x86_64 build/unholyos.iso build
 build/Linux/TestBoot --ostest-prefix-reference qemu-system-x86_64 /path/to/pinned.iso build/ostest-stock
 build/Linux/TestBoot --ostest-prefix-titanium qemu-system-x86_64 build/unholyos.iso build/ostest-entry
 build/Linux/TestBoot --ostest-prefix-titanium-reference qemu-system-x86_64 /path/to/pinned.iso build/ostest-stock-entry
+build/Linux/TestBoot --ostest-apps qemu-system-x86_64 build/unholyos.iso build/ostest-apps
+build/Linux/TestBoot --ostest-apps-reference qemu-system-x86_64 /path/to/pinned.iso build/ostest-stock-apps
 build/Linux/TestBoot --ostest-run qemu-system-x86_64 build/unholyos.iso build/ostest-run
 ```
 
@@ -74,6 +76,27 @@ evidence that the original suite completed Titanium or ToTheFront.
 The `--ostest-run` mode continues to the suite's own completion message
 or reports a stall.
 An elapsed-time message alone does not verify the later games.
+
+## ToTheFront through Strut
+
+`make test-ostest-apps` runs stages 13 through 17 on a writable RAM
+disk. The test verifies the full suite on the DVD, compiles it, then
+copies its declarations and the original statements from
+`TS("ToTheFront")` up to but excluding `TS("RawHide")`. It starts the
+counter at 13. This isolates the five applications from the earlier
+Titanium drawing failure.
+
+ToTheFront, Psalmody, Span and Strut must each install a drawing
+callback on a new task under Adam. JukeBox opens a song chooser. The
+test checks for the chooser and a separate child with the locked title
+set by `Apps/Psalmody/JukeBox.HC::SingleSong`. Both systems opened
+`night` and returned from Strut with the counter at 18. This checks
+the song task's lifetime. It does not compare speaker output.
+
+Five Psalmody sources and the three example songs on the rewrite DVD
+come from the original compressed archives. The test compares those
+archives byte for byte and checks that they expand. It compares the
+four sources compressed at build time after expansion.
 
 ## RawHide through TreeCheckers
 
@@ -109,8 +132,9 @@ Restoring the six source files fixed those media omissions without changing
 the suite or its assertions. The remaining thirteen demo paths are now
 restored, and the prefix additionally requires actual live draw callbacks
 for Varoom, Rocket, RocketScience, BattleLines, BigGuns, FlapBat, Titanium and
-ToTheFront. The separate run covers stages 18 through 24. It does not
-verify the transitions from the earlier games or the later demos.
+ToTheFront. The separate runs cover stages 13 through 17 and 18 through
+24. They leave the transitions between those ranges and the later
+demos unverified.
 The multicore load test
 depends on the native compiler build path, which is still incomplete.
 Both the native GCC run and the pinned stock DVD run advanced to XCaliber

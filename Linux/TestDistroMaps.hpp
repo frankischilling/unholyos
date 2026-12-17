@@ -2,27 +2,36 @@
 
 #include "../Kernel/Compress.UHPP"
 
-static Bytes DistroMapRead(const Bytes &disc, const std::string &project)
+static Bytes DistroArchiveRead(const Bytes &disc, uint64_t directory,
+                               const std::string &name,
+                               std::span<const uint8_t> original = {})
 {
-  const auto root = ReadLE(disc, 88 * BLK_SIZE + 24, 8);
-  const auto dir = FindRedSeaEntry(disc, root, project);
-  const auto entry =
-      FindRedSeaEntry(disc, ReadLE(disc, dir + 40, 8), project + ".MAP.Z");
+  const auto entry = FindRedSeaEntry(disc, directory, name);
   const auto start = ReadLE(disc, entry + 40, 8);
   const auto size = ReadLE(disc, entry + 48, 8);
   Check(start < disc.size() / BLK_SIZE &&
             size <= disc.size() - start * BLK_SIZE,
-        "Source map extends past the guest DVD");
+        "Invalid compressed file on the guest DVD");
   const auto *src = disc.data() + start * BLK_SIZE;
+  if (!original.empty() &&
+      (original.size() != size || !std::equal(original.begin(), original.end(), src)))
+    throw std::runtime_error("DVD archive differs from the original " + name);
   CArcCompress header{};
   Check(ArcReadHeader(src, size, header) && header.compressed_size == size &&
             header.expanded_size && header.expanded_size <= disc.size(),
-        "Invalid guest source map header");
+        "Invalid guest archive header");
   Bytes data(header.expanded_size);
   CArcDecodeCtrl ctrl{};
   Check(ArcExpandBuf(src, size, data.data(), data.size(), &ctrl),
-        "Cannot expand the guest source map");
+        "Cannot expand the guest archive");
   return data;
+}
+
+static Bytes DistroMapRead(const Bytes &disc, const std::string &project)
+{
+  const auto root = ReadLE(disc, 88 * BLK_SIZE + 24, 8);
+  const auto dir = FindRedSeaEntry(disc, root, project);
+  return DistroArchiveRead(disc, ReadLE(disc, dir + 40, 8), project + ".MAP.Z");
 }
 
 struct CDistroMap
