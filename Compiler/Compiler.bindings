@@ -205,6 +205,10 @@ export StreamExePrintHC StreamExePrint
 export StreamPrintHC StreamPrint
 export StreamDocHC StreamDoc
 export DocLineReadHC DocLineRead
+export DocCaptureUndoHC DocCaptureUndo
+export DocUndoRestoreHC DocUndoRestore
+export DocUndoDelHC DocUndoDel
+export DocUndoCntSetHC DocUndoCntSet
 export DocLineWriteHC DocLineWrite
 export StreamDirHC StreamDir
 export OptionHC Option
@@ -561,6 +565,8 @@ import native SysGetStr2Cpp __unholyos_sysv.SysGetStr2Cpp
 import native _Z11MemTaskHeapPv __unholyos_sysv.MemTaskHeap
 import native _Z13EdCursorRightR4CDocl __unholyos_sysv.EdCursorRight
 import native _Z14DocCaptureUndoR4CDocb __unholyos_sysv.DocCaptureUndo
+import native _Z14DocUndoRestoreR4CDoc __unholyos_sysv.DocUndoRestore
+import native _Z10DocUndoDelP8CDocUndo __unholyos_sysv.DocUndoDel
 import native _Z14DocEntryInsertR13CDocEntryBaseS0_ __unholyos_sysv.DocEntryInsert
 import native _Z14DocEntryNewTagR4CDocRK13CDocEntryBasePKc __unholyos_sysv.DocEntryNewTag
 import native _Z18DocRemSoftNewLinesR4CDocP13CDocEntryBase __unholyos_sysv.DocRemSoftNewLines

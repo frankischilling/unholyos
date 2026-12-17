@@ -184,6 +184,7 @@ constexpr std::string_view compiler_public_names[]{
     "SpriteEdUpdate", "SpriteSetOrigin", "SpriteSetSettings", "SpriteEdText", "SpriteSelUnselShiftPts",
     "SpriteSideBarTask", "SpriteTransform", "PopUpGetStr2", "PopUpGetStr",
     "DocEntryDel", "DocEntryCopy", "DocInsEntry", "DocUpdateTaskDocs",
+    "DocUndoDel", "DocUndoCntSet", "DocCaptureUndo", "DocUndoRestore",
     "DrawCtrls", "WinCursorPosSet", "ACDFillin", "ACDDef", "ACFillIn", "ACMan",
     "DocBinDel", "DocDump", "DocPutLine", "DocD", "DocDm", "DBlk", "DClus", "Dump",
     "EdSprite", "FindWiz",
@@ -545,6 +546,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "D3MulEquCpp", "D3NormBits", "D3NormSqrBits", "D3SubCpp",
       "D3SubEquCpp", "KillCpp", "MPInt", "SuspendCpp"};
   constexpr std::string_view doc_output_imports[]{
+      "DocUndoRestore", "DocUndoDel",
       "DocEntryNewTag", "DocRemSoftNewLines", "DocPutKeyCpp", "CallHolyC3", "Yield"};
   constexpr std::string_view iso_writer_imports[]{
       "Date2Struct", "DvdPrepareStage1", "DefineCpp", "DirTreeDel2Cpp", "FOpenCpp", "FSizeCpp",
@@ -615,6 +617,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             import_names.contains("__unholyos_sysv.TaskCallerCpp") &&
             import_names.contains("__unholyos_sysv.SrcEdLink") &&
             import_names.contains("__unholyos_sysv.DocCaptureUndo") &&
+            import_names.contains("__unholyos_sysv.DocUndoCntSet") &&
             import_names.contains("__unholyos_sysv.DocEntryCopy") &&
             import_names.contains("__unholyos_sysv.DocInsEntry") &&
             import_names.contains("__unholyos_sysv.DocBinDel") &&

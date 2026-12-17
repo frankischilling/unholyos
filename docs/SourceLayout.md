@@ -362,14 +362,15 @@ sizes in `Adam/Opt/Boot/BootDVD.HC::BOOT_HIGH_LOC_DVD`.
 
 To keep that boundary, selected fixed-argument wrappers in `KUtils.asm`
 share the last five register pops and the return instruction. Each direct
-call still returns into its own wrapper. A jump selects one of seven
-epilogues by argument count. Each restores RSP from RBP, pops R11, R10,
-RDI, RSI and RBP and removes exactly eight bytes per argument. The main
-graphics group, calls that widen the result and calls with more than six
-arguments keep their inline epilogues. Variadic wrappers still leave
-argument cleanup to the caller.
+call still returns into its own wrapper. A jump selects the return for
+zero through eight arguments. Byte results enter three bytes earlier
+to clear the high bits of RAX. Each path restores RSP from RBP, pops
+R11, R10, RDI, RSI and RBP and removes eight bytes per argument. The
+curve and device context wrappers from `Bezier2` through `GRScrnCaptureWrite`
+use these returns. Pixel and line drawing keep their inline returns.
+Variadic wrappers still leave argument cleanup to the caller.
 
-`Kernel/KLoad.UCPP` publishes 45 explicit native function addresses
+`Kernel/KLoad.UCPP` publishes native function addresses
 under `__unholyos_sysv.`. Their suffixes follow the source entry
 names, such as `HashFind` and `StrCmpCpp`; a binding manifest still
 names the exact ELF symbol. These System V entries coexist with the
@@ -7879,7 +7880,8 @@ extents and the screen edges, including when a displayed document changes.
 boot drive as in `Kernel/KTask.HC::TaskInit`.
 `DocLink.UCPP` also evaluates the HolyC expression in an `AD:` link and
 passes the address and byte count to `SrcEdLink`.
-`DocFile.UCPP::DocCaptureUndo` compares signed TSC timestamps, following
+`DocFile.UCPP::DocCaptureUndo` checks `DOCF_ALLOW_UNDO` before taking
+the document lock. It compares signed TSC timestamps, following
 `Adam/DolDoc/DocFile.HC`, and captures the original cursor marker in each
 snapshot. Alt-Backspace restores from the document's undo queue, and
 the file editor shows its count in the border. Restore keeps the break-lock
@@ -7893,6 +7895,12 @@ Ctrl+Shift+S Toggle AutoSave. After Save As, the editor resolves the
 new filename before replacing its directory context. F5 uses that
 context to resolve relative file links. In raw mode, `Ed` delegates to
 `EdLiteCpp` in `Kernel/EdLite.UCPP`.
+
+`DocUndoApiProbe.HC` calls the four undo routines from HolyC. The
+`DocUndoDel` adapter consumes both arguments from `DocNew.HC` and passes
+only the second one to C++. The first is an unused document pointer.
+The probe also calls the six status callbacks from `DocEd.HC` and checks
+the five addresses installed by `DocTerm.HC::DocBorderNew`.
 
 As in `Adam/DolDoc/DocEd.HC`, `DocEd` recalculates the border and the
 document while tag callbacks can still see the caller's documents.
@@ -8102,8 +8110,12 @@ per export, so instructions in another file can lack their own line entry.
 `MakeHome.UCPP` loads both maps before starting the user tasks, following
 `MakeHome.HC`. It attaches them to the table that owns the boot exports.
 A typed HolyC header can use the original export's source information if
-their names and entry addresses match. Assembly adapters can point into
-`Kernel/KernelA.inc` when that is where NASM reports the instruction.
+their names and entry addresses match. For assembly wrappers generated
+by a macro, the map uses the invocation that names the entry point.
+For a hand-written adapter, NASM can attribute the first instructions
+to `HC_FRAME_ENTER` in `Kernel/KernelA.inc`. The map uses the adapter's
+label for that opening sequence and keeps the following instruction
+rows. Only unambiguous names with a matching ELF symbol qualify.
 DolDoc opens the native source extensions in plain-text mode so the
 editor preserves dollar signs in C++ and assembly.
 

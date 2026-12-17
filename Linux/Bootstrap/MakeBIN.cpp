@@ -817,11 +817,12 @@ static Bytes MakeMap(const CElfFile &elf, const fs::path &input,
 {
   CSourceMap map;
   const auto wrappers=SourceMapWrappers();
-  std::map<std::pair<size_t,uint64_t>,const CSourceMapLine *> sites;
+  std::map<std::pair<size_t,uint64_t>,const CAssemblySite *> sites;
   for (const auto &symbol:elf.symbols) {
     const auto section=symbol.header.st_shndx;
     const auto site=wrappers.find(symbol.name);
-    if (section>=elf.sections.size() || site==wrappers.end() || site->second.file.empty())
+    if (section>=elf.sections.size() || site==wrappers.end() ||
+        site->second.location.file.empty() || ELF64_ST_BIND(symbol.header.st_info)==STB_LOCAL)
       continue;
     const auto offset=symbol.header.st_value-elf.sections[section].header.sh_addr;
     sites.emplace(std::make_pair(section,offset),&site->second);
@@ -829,11 +830,22 @@ static Bytes MakeMap(const CElfFile &elf, const fs::path &input,
   for (size_t i = 0; i < exports.size(); ++i) {
     if (exports[i].empty())
       continue;
-    const auto lines = SourceMapLines(input, elf.sections[i].name,
-                                      addr2line, exports[i]);
+    auto lines=SourceMapLines(input,elf.sections[i].name,addr2line,exports[i]);
     for (const auto &entry : exports[i]) {
       const auto site=sites.find({i,entry.start});
-      map.Add(entry,lines,site==sites.end() ? nullptr : site->second);
+      const CSourceMapLine *wrapper=nullptr;
+      if (site!=sites.end()) {
+        if (!site->second->label)
+          wrapper=&site->second->location;
+        else {
+          // NASM attributes a leading HC_FRAME_ENTER to the shared include.
+          // Keep the instruction rows that follow it in a hand-written adapter.
+          for (auto row=lines.lower_bound(entry.start);row!=lines.end() &&
+               row->first<entry.limit && row->second.file=="Kernel/KernelA.inc";++row)
+            row->second=site->second->location;
+        }
+      }
+      map.Add(entry,lines,wrapper);
     }
   }
   return map.Save();
