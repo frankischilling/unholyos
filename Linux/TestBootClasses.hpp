@@ -33,7 +33,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
   constexpr std::string_view nonpublic[]{"U16", "I16", "U32", "I32", "U64", "I64",
                                         "CAOTHeapGlblRef", "CAOTHeapGlbl", "CFind",
                                         "CLexFile", "CLexHashTableContext", "CFPU",
-                                        "CTaskDying", "CFAT32FileInfoSect", "CSoundEffectFrame",
+                                        "CTaskDying", "CFAT32FileInfoSect", "CSndData", "CSoundEffectFrame",
                                         "CInst","CUAsmGlbls","CICType","CICArg","CICTreeLinks",
                                         "CIntermediateCodeBase","CIntermediateCode",
                                         "CIntermediateStruct","COptReg"};
@@ -170,7 +170,6 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CSpritePtMeshU8s",
                                        "CSprite",
                                        "CAUData",
-                                       "CSndData",
                                        "CScrnCastGlbls",
                                        "CMusicGlbls",
                                        "CSndWaveCtrl",
@@ -363,6 +362,9 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
             Check(block[8] == sizeof(CMemRange), "Startup CMemRange record has the wrong size");
           if (name == "CDevGlbls")
             Check(block[8] == sizeof(CDevGlbls), "Startup CDevGlbls record has the wrong size");
+          if (name == "CSndData" || name == "CAUData" || name == "CScrnCastGlbls")
+            Check(block[8] == (name=="CSndData" ? 25 : name=="CAUData" ? 9 : 68),
+                  "Startup sound capture record has the wrong size");
           if (name == "CSoundEffectFrame")
             Check(block[8] == 14,
                   "Startup CSoundEffectFrame record has the wrong size");
