@@ -227,13 +227,19 @@ unsigned Controller()
   op[0]=1;
   if (!Wait(op[1],1,0,100))
     return Failure(40,op[1]);
-  // Route only USB2 port 12 to the Intel controller.
-  if (PCIReadU32(0,20,0,0xD4)&(1<<11))
-    PCIWriteU32(0,20,0,0xD0,PCIReadU32(0,20,0,0xD0)|(1<<11));
-  *port=1<<9;
-  if (!Wait(*port,1,1,1500))
+  // Preserve the other USB2 routes and verify the handoff before power-up.
+  constexpr unsigned camera=1<<11;
+  if (PCIReadU32(0,20,0,0xD4)&camera) {
+    auto route=PCIReadU32(0,20,0,0xD0);
+    if (!(route&camera))
+      PCIWriteU32(0,20,0,0xD0,route|camera);
+    route=PCIReadU32(0,20,0,0xD0);
+    if (!(route&camera))
+      return Failure(45,route);
+  }
+  if (!W541Connect(cap[4],[] {return *port;},[](uint32_t v) {*port=v;},
+                   [](unsigned ms) {BusyCpp(ms*1000);}))
     return Failure(41,*port);
-  BusyCpp(100000);
   *port=(1<<9)|(1<<4);
   if (!Wait(*port,0x13,3,500) || ((*port>>10)&15)!=3)
     return Failure(42,*port);

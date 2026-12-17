@@ -29,6 +29,34 @@ static void TestPS2()
   assert(reads==16);
 }
 
+static void TestCameraConnect()
+{
+  constexpr unsigned power=0x200,empty=0x2A0,attached=0x201;
+  unsigned ms=0;
+  std::vector<unsigned> writes;
+  auto check=[&](unsigned caps,auto status) {
+    ms=0;
+    writes.clear();
+    return W541Connect(caps,[&] {return status(ms);},
+                       [&](unsigned value) {writes.push_back(value);},
+                       [&](unsigned delay) {ms+=delay;});
+  };
+  assert(check(8,[&](unsigned) {return attached;}));
+  assert(ms==100 && writes==std::vector<unsigned>{power});
+  assert(check(8,[&](unsigned t) {return t<50 || t>=150?attached:empty;}));
+  assert(ms==250 && writes.size()==1);
+  assert(check(0,[&](unsigned t) {return t>=2500?attached:empty;}));
+  assert(ms==2600 && writes.size()==1);
+  assert(check(8,[&](unsigned) {return writes.size()==3?attached:empty;}));
+  assert(ms==2325 && (writes==std::vector<unsigned>{power,0,power}));
+  assert(!check(8,[&](unsigned) {return empty;}));
+  assert(ms==4200 && (writes==std::vector<unsigned>{power,0,power}));
+  assert(!check(8,[&](unsigned) {return empty|16;}));
+  assert(ms==4000 && writes.size()==1);
+  assert(!check(8,[&](unsigned) {return empty|8;}));
+  assert(ms==0 && writes.empty());
+}
+
 static void TestCameraWrap()
 {
   constexpr unsigned slots=1024;
@@ -188,6 +216,7 @@ int main()
 {
   TestPS2();
   TestScratch();
+  TestCameraConnect();
   TestCameraWrap();
   TestCameraPause();
   TestISight();

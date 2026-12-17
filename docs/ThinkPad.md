@@ -147,6 +147,22 @@ check the connection and port reset. Steps 43 and 44 enable the slot
 and address the camera. Steps 4 through 9 read descriptors, negotiate
 the video format and configure the stream.
 
+At step 41, status `000002A0` means that USB 2 port 12 has power and
+is waiting for a device. The controller has yet to detect a connection.
+The driver samples the port every 25 ms and requires 100 ms of stable
+connection before reset. It waits up to four seconds. If the port is
+still empty in RxDetect halfway through and supports independent power
+switching, the driver cycles just that port for an additional 200 ms.
+Step 45 means the Intel USB 2 routing register did not accept the
+handoff to xHCI. Its status is the routing register value.
+
+To check startup, run `ISightPreview;` in the terminal, confirm that
+the picture moves, press a key to stop and run it again. If either
+attempt fails, record the step, status and whether the machine started
+from power off or restarted from another OS. In Linux,
+`lsusb -d 04f2:b39a` checks whether the camera is present without
+starting a video stream. Use `lsusb -t` to check its controller and port.
+
 ## Processor activity
 
 `CPURep(TRUE);` runs a worker on each online processor for two seconds.
@@ -167,9 +183,23 @@ the ALC3232 audio codec. The W541 route uses mixer 0x0C, speaker pin
 Run `make test-ahci test-hda test-usb-hid test-kernel-cfg test-efi-screen`
 for the host checks. These include partition bounds, PS/2 setup, video
 transfer ring wraparound, incomplete frames and the VGA preview palette.
+The USB tests also simulate a late or intermittent connection, a port
+that stays empty, a successful power cycle, reset and overcurrent.
 
 VMware Workstation 17.6.4 booted the GRUB chainloader with legacy BIOS,
 SATA, eight virtual CPUs and 16 GiB. USB and sound were disabled in that
 VM. On the laptop, the [updated driver](https://github.com/frankischilling/unholyos/pull/1028)
 ran the direct preview for about 70 seconds until manual close, followed
 by the longer windowed test above. No restart count was recorded.
+
+### Camera startup and reopen
+
+On December 17, 2026, the same W541 reported
+`Webcam setup 41 status 000002A0` after about 1.5 seconds on build
+`005b68f9`. Arch Linux then
+detected the integrated camera on USB 2 port 12 at 480 Mb/s. After
+installing [the connection fix](https://github.com/frankischilling/unholyos/pull/1031)
+(`a12d82ce`) and rebooting from Arch, the operator saw live video on
+the first launch and again after closing and reopening the preview.
+The test did not establish whether the power retry ran. Startup from
+a cold boot remains unverified.

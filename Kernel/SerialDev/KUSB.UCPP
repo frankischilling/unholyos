@@ -1094,6 +1094,10 @@ extern "C" int64_t WebCamStartCpp(uint8_t preview)
   if (step) {
     uint64_t args[]{step,BootAHCI()?XCameraStatus():bulk_error};
     PrintCpp(BootAHCI()?"Webcam setup %d status %08X\n":"iSight setup %d TD %08X\n",2,args);
+    if (BootAHCI() && step==41)
+      PutS("No stable camera connection on USB port 12.\n");
+    if (BootAHCI() && step==45)
+      PutS("USB port 12 did not switch to xHCI.\n");
     return 0;
   }
   __atomic_store_n(&cam_lease,GetTSC()+Ticks(2000),__ATOMIC_RELEASE);

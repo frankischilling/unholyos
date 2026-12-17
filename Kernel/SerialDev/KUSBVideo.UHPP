@@ -57,6 +57,45 @@ inline CUSBVideoMode W541Mode(const uint8_t *data,unsigned len,unsigned payload)
   return USBVideoMode(data,len,payload,1,0x81);
 }
 
+// USB 2 port 12 on the W541. Wait for 100 ms of continuous connection
+// before reset. A powered port in RxDetect can still have no device.
+template<class Read,class Write,class Delay>
+bool W541Connect(uint32_t caps,Read read,Write write,Delay delay)
+{
+  constexpr unsigned power=1<<9,connected=1,enabled=2,overcurrent=1<<3,reset=1<<4;
+  constexpr unsigned link=15<<5,detect=5<<5,per_port_power=1<<3;
+  constexpr unsigned sample_ms=25,window=2000/sample_ms;
+  if (read()&overcurrent)
+    return false;
+  write(power);
+  unsigned stable=0;
+  for (unsigned i=0;i<=2*window;i++) {
+    uint32_t status=read();
+    if (status&overcurrent)
+      return false;
+    if ((status&(power|connected|reset))==(power|connected)) {
+      if (++stable==1+100/sample_ms)
+        return true;
+    } else {
+      stable=0;
+      // HCCPARAMS1.PPC permits switching this port independently.
+      // Never cycle an attached device or a port being reset.
+      if (i==window && (caps&per_port_power) &&
+          (status&(power|link|reset|enabled|connected))==(power|detect)) {
+        write(0);
+        read(); // Flush the posted power write before timing the off interval.
+        delay(200);
+        if (read()&overcurrent)
+          return false;
+        write(power);
+      }
+    }
+    if (i<2*window)
+      delay(sample_ms);
+  }
+  return false;
+}
+
 // HCSPARAMS2 splits Max Scratchpad Buffers around the restore flag.
 constexpr unsigned XScratchCount(uint32_t caps)
 {
