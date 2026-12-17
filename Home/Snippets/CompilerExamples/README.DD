@@ -1,0 +1,30 @@
+$WW,1$$FG,5$$TX+CX,"Compiler Examples"$$FG$
+
+Run these small HolyC programs at the prompt. Each file prints a result
+as soon as the guest compiler runs its top-level statements.
+
+$FG,5$Default argument$FG$
+
+$FG,2$ExeFile("~/Snippets/CompilerExamples/DefaultArgument.HC");$FG$
+
+SnippetScale(7) uses the default factor of 3. SnippetScale(7,2) supplies
+an explicit factor. The lines read Default scale 21 and Explicit scale 14.
+$LK,"DefaultArgument.HC",A="FI:::/Home/Snippets/CompilerExamples/DefaultArgument.HC"$
+
+$FG,5$Function pointer$FG$
+
+$FG,2$ExeFile("~/Snippets/CompilerExamples/FunctionPointer.HC");$FG$
+
+The example declares a typed pointer, assigns SnippetSquare to it, and
+calls through it. The line reads Indirect result 36.
+$LK,"FunctionPointer.HC",A="FI:::/Home/Snippets/CompilerExamples/FunctionPointer.HC"$
+
+$FG,5$Formatted output$FG$
+
+$FG,2$ExeFile("~/Snippets/CompilerExamples/FormattedOutput.HC");$FG$
+
+A standalone string statement formats 42 as both hexadecimal and
+decimal. The line reads Hex 2A decimal 42.
+$LK,"FormattedOutput.HC",A="FI:::/Home/Snippets/CompilerExamples/FormattedOutput.HC"$
+
+$LK,"Snippet catalog",A="FI:::/Home/Snippets/README.DD"$

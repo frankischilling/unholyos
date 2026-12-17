@@ -1,5 +1,6 @@
 // DelAlias.HC
-// Unix-style del commands for TempleOS & UnholyOS.
+// Unix-style del commands for TempleOS and UnholyOS.
+
 // eg. use "del -r /path/to/folder" to delete a folder and all its contents.
 
 // Intercept the TempleOS input routine to expand del commands.

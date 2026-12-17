@@ -1,0 +1,17 @@
+$WW,1$$FG,5$$TX+CX,"ClearAlias"$$FG$
+
+Clear the terminal document by typing clear at the HolyC prompt.
+The alias calls the native DocClear; command.
+
+$FG,5$Load$FG$
+
+$FG,2$AdamFile("~/Snippets/ClearAlias.HC");$FG$
+
+$FG,5$Try it$FG$
+
+$FG,2$clear$FG$
+
+Turn it off with ClearAliasOff; or enable it again with
+Adam("ClearAliasOn;");. Turn stacked aliases off in reverse load order.
+
+$LK,"ClearAlias.HC",A="FI:::/Home/Snippets/ClearAlias.HC"$   $LK,"Snippet catalog",A="FI:::/Home/Snippets/README.DD"$

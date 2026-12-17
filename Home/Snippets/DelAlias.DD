@@ -1,0 +1,24 @@
+$WW,1$$FG,5$$TX+CX,"DelAlias"$$FG$
+
+Remove files and directories on a writable guest drive. Deletion is
+permanent. Try the examples with scratch files or folders you made for
+testing.
+
+$FG,5$Load$FG$
+
+$FG,2$AdamFile("~/Snippets/DelAlias.HC");$FG$
+
+$FG,5$Try it$FG$
+
+$FG,2$del                     $FG$Show usage
+$FG,2$del scratch.txt         $FG$Delete a test file
+$FG,2$del scratch/            $FG$Delete an empty test directory
+$FG,2$del -r scratch tree     $FG$Delete a test directory and its contents
+
+Use one literal unquoted path. Spaces are allowed. A trailing slash
+selects directories. Use -r to remove a directory with contents.
+
+Turn it off with DelAliasOff; or enable it again with
+Adam("DelAliasOn;");. Turn stacked aliases off in reverse load order.
+
+$LK,"DelAlias.HC",A="FI:::/Home/Snippets/DelAlias.HC"$   $LK,"Snippet catalog",A="FI:::/Home/Snippets/README.DD"$

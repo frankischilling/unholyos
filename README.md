@@ -20,7 +20,7 @@ UnholyOS, also called BlasphemyOS, is a freestanding C++20 and x86-64 assembly r
 
 - **Paste from the host.** With the host helper connected, **Ctrl+Shift+V** pastes up to 1 MiB of supported text into the HolyC terminal or DolDoc editor. The guest uses a serial connection over a VMware named pipe or a QEMU loopback socket. [Host Paste setup](docs/HostPaste.md)
 - **Browse and edit source.** DolDoc highlights HolyC, C++, UnholyC++, and NASM. Its source links can open both the rewritten code and the bundled original HolyC. [DolDoc source navigation](UnholyOS-features.md#doldoc-editor-and-source-links)
-- **Programs on the boot media.** Run NeoFetch for a system summary, load the optional `cd`, `del`, and `ed` aliases from Home, or browse all three original TempleOS supplemental discs. [NeoFetch](Doc/NeoFetch.DD) · [Aliases](docs/Snippets.md) · [Supplemental discs](docs/Supplemental.md)
+- **Programs on the boot media.** Press F1 and choose **Snippets** for six prompt commands, a two-pane file manager, charts and HolyC examples. [Snippets](docs/Snippets.md) · [NeoFetch](Doc/NeoFetch.DD) · [Supplemental discs](docs/Supplemental.md)
 
 ## Run UnholyOS
 

@@ -1,0 +1,28 @@
+$WW,1$$FG,5$$TX+CX,"Cal"$$FG$
+
+Print a month, three neighboring months, or a year at the HolyC prompt.
+With no arguments, cal uses the guest's current month.
+
+$FG,5$Load$FG$
+
+$FG,2$AdamFile("~/Snippets/Cal.HC");$FG$
+
+$FG,5$Try it$FG$
+
+$FG,2$cal                 $FG$Current month
+$FG,2$cal 2 2024          $FG$February 2024
+$FG,2$cal 2026            $FG$All twelve months of 2026
+$FG,2$cal -y              $FG$Current year
+$FG,2$cal -3              $FG$Previous, current, and next month
+$FG,2$cal -m 2 2024       $FG$February 2024 with Monday first
+$FG,2$cal 9 1752          $FG$September 1752 with the 2nd followed by the 14th
+$FG,2$cal --help          $FG$Available options
+
+Weeks start on Sunday by default. Use -s to select Sunday explicitly.
+The calendar follows the British reform of 1752. You can also call
+Cal(2,2024); directly from HolyC.
+
+Turn the prompt alias off with CalOff; and turn it back on with
+Adam("CalOn;");. Turn stacked aliases off in reverse load order.
+
+$LK,"Cal.HC",A="FI:::/Home/Snippets/Cal.HC"$   $LK,"Snippet catalog",A="FI:::/Home/Snippets/README.DD"$

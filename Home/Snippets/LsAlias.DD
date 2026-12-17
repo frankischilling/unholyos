@@ -1,0 +1,25 @@
+$WW,1$$FG,5$$TX+CX,"LsAlias"$$FG$
+
+Use ls to list files and directories. The -l option uses the native
+Dir() full format, which includes sizes and block numbers.
+
+$FG,5$Load$FG$
+
+$FG,2$AdamFile("~/Snippets/LsAlias.HC");$FG$
+
+$FG,5$Try it$FG$
+
+$FG,2$ls
+ls -l
+ls ::/Demo
+ls ::/Demo/*.HC
+ls --help$FG$
+
+Use / as the directory separator. Enter paths with spaces directly.
+The * and ? wildcards use the guest's file matching rules. From HolyC,
+you can call Dir("::/Demo",TRUE); for the full listing.
+
+Turn it off with LsAliasOff; or enable it again with
+Adam("LsAliasOn;");. Turn stacked aliases off in reverse load order.
+
+$LK,"LsAlias.HC",A="FI:::/Home/Snippets/LsAlias.HC"$   $LK,"Snippet catalog",A="FI:::/Home/Snippets/README.DD"$

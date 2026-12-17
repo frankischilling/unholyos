@@ -1,0 +1,24 @@
+$WW,1$$FG,5$$TX+CX,"FindSrc"$$FG$
+
+Search for literal text in source files. The native Find() results
+include links to matching lines.
+
+$FG,5$Load and run$FG$
+
+$FG,2$ExeFile("~/Snippets/FindSrc.HC");
+FindSrc("Date2Struct","::/Demo","hc");
+FindSrc("Date2Struct","::/Demo","hc",TRUE,TRUE);$FG$
+
+Arguments, in order, are search text, directory, language, whole-label
+matching, case sensitivity, and recursion. By default the search starts
+in the current directory, uses all languages, ignores case, and descends
+into subdirectories. Set the fourth argument to TRUE for whole labels.
+
+$FG,2$hc     $FG$.HC and .HH
+$FG,2$ucpp   $FG$.UCPP and .UHPP
+$FG,2$asm    $FG$.ASM and .INC
+$FG,2$all    $FG$All of the above
+
+Each preset includes the corresponding .Z files.
+
+$LK,"FindSrc.HC",A="FI:::/Home/Snippets/FindSrc.HC"$   $LK,"Snippet catalog",A="FI:::/Home/Snippets/README.DD"$

@@ -47,7 +47,13 @@ DISTRO_ARGS += $(DISTRO_HEADER_ARGS)
 include Linux/MakeSupplemental.mk
 DISTRO_MEDIA += $(SUPPLEMENTAL_FILES) Linux/MakeSupplemental.mk Linux/SupplementalFiles.mk Linux/MakeDemoAssets.mk
 DISTRO_ARGS += $(SUPPLEMENTAL_ARGS)
-HOME_SNIPPETS := $(addprefix Home/Snippets/,CdAlias.HC DelAlias.HC EdAlias.HC Stretch.HC Mac.HC PhotoBooth.HC)
+SNIPPET_TOOLS := Cal CdAlias ClearAlias DelAlias DeskLinks EdAlias FindSrc HexHead LsAlias RecentNotes ScratchForm
+HOME_SNIPPETS := $(addprefix Home/Snippets/,README.DD Paste.DD Stretch.HC Mac.HC PhotoBooth.HC \
+  $(foreach tool,$(SNIPPET_TOOLS),$(tool).HC $(tool).DD) \
+  CompilerExamples/README.DD CompilerExamples/DefaultArgument.HC \
+  CompilerExamples/FormattedOutput.HC CompilerExamples/FunctionPointer.HC \
+  FileManager/README.DD FileManager/FileManager.HC FileManager/Tests.HC \
+  PlotCSV/README.DD PlotCSV/PlotCSV.HC PlotCSV/Example.CSV)
 HARDWARE_FILES := Home/WebCam.HC Home/WebCamMeter.HC Home/WebCamSnap.HC Home/MacDrives.HC \
                   Doc/iMac.DD Doc/ThinkPad.DD Doc/WebCam.DD Doc/MacInput.DD Doc/MacAudio.DD Doc/MacStorage.DD Doc/MacDVD.DD
 DISTRO_MEDIA += $(HOME_SNIPPETS) $(HARDWARE_FILES)

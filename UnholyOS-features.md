@@ -62,7 +62,7 @@ The rewritten system has both native C++ and assembly files and original HolyC f
 
 The DVD and hard-drive images include all three original TempleOS supplemental discs. The files are available under `/Home/Supplemental` and through the original `~/Sup1`, `~/Sup2`, and `~/Sup3` paths. The change is how those original files are packaged and installed.
 
-The operating system has its own stock-style **Ctrl+D** file manager. The separate **FileManager.HC** in `unholyos-snippets` is the two-pane add-on with compact folder tabs, drive switching, and drag-and-drop copying. [NeoFetch](https://github.com/frankischilling/unholyos/blob/main/Doc/NeoFetch.DD) · [Aliases](https://github.com/frankischilling/unholyos/blob/main/docs/Snippets.md) · [Supplemental media](https://github.com/frankischilling/unholyos/blob/main/docs/Supplemental.md) · [Two-pane File Manager](https://github.com/frankischilling/unholyos-snippets/pull/4)
+**Ctrl+D** opens the stock-style file manager. For two panes, folder tabs and drag-and-drop copying, press **F1**, choose **Snippets** and follow the **FileManager** guide. The DVD and hard disk also include six prompt commands, a CSV plotter, source and note search tools, and HolyC examples. [NeoFetch](https://github.com/frankischilling/unholyos/blob/main/Doc/NeoFetch.DD) · [Snippets](https://github.com/frankischilling/unholyos/blob/main/docs/Snippets.md) · [Supplemental media](https://github.com/frankischilling/unholyos/blob/main/docs/Supplemental.md)
 
 ## HolyC, C++ and the build tools
 

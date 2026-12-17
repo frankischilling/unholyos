@@ -1,0 +1,80 @@
+$WW,1$$FG,1$$TX+CX,"File Manager"$$FG$
+
+Load $LK,"FileManager.HC",A="FI:::/Home/Snippets/FileManager/FileManager.HC"$ once per terminal.
+
+$FG,2$#include "~/Snippets/FileManager/FileManager.HC"
+FileManager;$FG$
+
+To start with your home directory and the RAM disk, use
+
+$FG,2$FileManager("~","B:/");$FG$
+
+$FG,1$Moving around$FG$
+
+Click to select and double-click or right-click to open. Tab switches
+panes. Use the arrow keys to move and Enter to open. Backspace goes up.
+Page Up and Page Down turn pages. Home and End select the first and
+last rows. Click a drive letter to switch volumes. Use View > Go to path
+for ~, B:/ or a relative folder. View > Browse tree opens the native picker.
+Switch between Dark and Light with View > Switch theme.
+
+$FG,1$Small windows$FG$
+
+Use FileManager("~","B:/",FALSE); to keep the terminal's current size.
+Drag the right or bottom edge to resize. F11 maximizes or restores.
+Under 57 columns, click a folder tab or press Tab to switch lists.
+Click the active drive letter for volumes. Drag a row onto the other
+tab to review a copy. Up opens the parent folder. Marks stay in place.
+Short menus have Prev and Next buttons. Click a shortened status message
+to read it in full. Below 20 columns or 12 rows, click the blue area
+or press F11 to maximize.
+
+$FG,1$Shortcuts$FG$
+
+F1 Help    F2 Rename    F3 Hex      F4 Open      F5 Copy
+F6 Move    F7 MkDir     F8 Delete   F9 Menus    F10 Quit
+
+Use arrow keys and Enter in menus. Esc dismisses a menu. In an input
+form, Esc saves and Shift-Esc cancels. Esc on the main screen closes it.
+
+$FG,1$Working with files$FG$
+
+Click the boxes or press Space to mark rows. Insert marks and advances.
+The Select menu can mark, clear or invert the entire filtered list.
+Copy and Move send the marked items to the opposite folder. With no marks
+they use the selected row. You can also drag a row to the other pane.
+Review the list and confirm or cancel. Dropping adds the row to any marks.
+Duplicate and Rename work on the highlighted row in its own directory.
+New creates an empty file. Choose Open to edit it.
+
+$FG,4$Delete is permanent and includes subfolders.$FG$ Existing destination names
+stop a transfer. A stopped batch can leave completed items and partial
+copies. Refresh and check both panes before retrying. Marks clear on reload.
+
+$FG,1$Viewing and finding$FG$
+
+Open uses Ed. Plain shows source. Hex shows the first 256 stored bytes.
+Properties shows file details and volume space. Compare checks the highlighted
+files byte for byte. Zip/Unzip makes a second file using native .Z format.
+Run HC asks before running a trusted .HC or .HC.Z file.
+
+Filter accepts file masks like *.HC;*.HC.Z and keeps folders visible.
+Search also visits subfolders. Locate opens the selected result's folder.
+Reset clears the mask. Find text searches text files using the current
+mask and links to matching lines. Sort cycles through size, date and name.
+
+$FG,1$USB and images$FG$
+
+Use Drives or click the letter beside a path. Check for Read only.
+Rescan USB invokes MountIDEAuto. On the tested EFI build, use an Intel
+UHCI root port and a bulk-only SCSI device with 512-byte sectors and a
+single primary FAT32 partition on an MBR disk. FAT32 names are limited
+to 25 ASCII characters by this driver. The assigned letter may vary.
+
+Mount opens a supported ISO image. Close all files on the volume and
+choose Eject for a USB or image drive. Wait for the unmounted message
+before unplugging. Avoid disconnecting a device during a transfer.
+
+The optional $LK,"guest tests",A="FI:::/Home/Snippets/FileManager/Tests.HC"$ use a new B:/UfmTest directory.
+
+$LK,"Snippet catalog",A="FI:::/Home/Snippets/README.DD"$

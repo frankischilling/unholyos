@@ -1,0 +1,18 @@
+$WW,1$$FG,5$$TX+CX,"HexHead"$$FG$
+
+Show the first 64 bytes of a small file in hexadecimal. Each row begins
+with its offset and contains up to 16 bytes.
+
+$FG,5$Load and run$FG$
+
+$FG,2$ExeFile("~/Snippets/HexHead.HC");
+HexHead("::/Doc/Boot.DD");$FG$
+
+A three-byte file containing ABC prints
+
+$FG,2$0000 41 42 43$FG$
+
+Use small files. FileRead() loads the entire file and expands compressed
+input before the preview is printed.
+
+$LK,"HexHead.HC",A="FI:::/Home/Snippets/HexHead.HC"$   $LK,"Snippet catalog",A="FI:::/Home/Snippets/README.DD"$
