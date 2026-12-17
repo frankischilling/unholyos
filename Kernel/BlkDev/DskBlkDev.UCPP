@@ -194,19 +194,22 @@ bool BlkDevEnsureInitialized(CBlkDev &bd)
           }
         }
       break;
-    case BDT_ATAPI:
-      res=ATAPIReadCapacity(bd);
-      if (res)
-        for (size_t i=0;i<DRVS_NUM;i++) {
-          auto &dv=blkdev.drvs[i];
-          if (dv.dv_signature==DRV_SIGNATURE_VAL && dv.bd==&bd) {
-            uint16_t disabled=dv.fs_type&~FSG_TYPE_MASK;
-            res=ISOInit(dv) && (dv.fs_type==FSt_ISO9660 || DrvFATCacheInit(dv));
-            dv.fs_type|=disabled;
-            if (!res) break;
-          }
+    case BDT_ATAPI: {
+      int64_t blocks=blkdev.cache_size/BLK_SIZE/4 & ~3LL;
+      bd.max_reads=blocks<128?128:blocks>0x800*4?0x800*4:blocks;
+      bd.max_writes=0xFFFF*4;
+      for (size_t i=0;i<DRVS_NUM;i++) {
+        auto &dv=blkdev.drvs[i];
+        if (dv.dv_signature==DRV_SIGNATURE_VAL && dv.bd==&bd) {
+          uint16_t disabled=dv.fs_type&~FSG_TYPE_MASK;
+          DrvResidentClear(dv);
+          res=ISOInit(dv,false);
+          dv.fs_type|=disabled;
+          if (!res) break;
         }
+      }
       break;
+    }
   }
   bd.flags&=~BDF_INIT_IN_PROGRESS;
   if (res) bd.flags|=BDF_INITIALIZED;

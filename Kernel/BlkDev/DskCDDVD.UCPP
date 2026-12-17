@@ -28,18 +28,28 @@ static uint32_t ISO9660Root(const CISOVolumeDescriptor &desc,uint64_t sectors)
   return desc.header.root_dir_record.loc.little;
 }
 
-bool ISOInit(CDrv &dv)
+bool ISOInit(CDrv &dv,bool probe)
 {
   constexpr unsigned spc=DVD_BLK_SIZE/BLK_SIZE;
   constexpr char publisher[] = "TempleOS RedSea";
   auto &bd=*dv.bd;
-  const auto max_blk=bd.max_blk;
-  const auto disc_sectors=(uint64_t(max_blk)+1)/spc;
-  uint64_t drv_offset=19*spc;
+  // An open tray can fail READ CAPACITY before we see any descriptor.
+  // Discard the old volume before issuing commands to the replacement.
+  if ((dv.fat_blk_dirty&1) || !DrvFreeListValid(dv))
+    return false;
+  DrvFreeListClear(dv);
+  DrvFATCacheDrop(dv);
   dv.fs_type=FSt_ISO9660;
   dv.spc=spc;
   dv.data_area=dv.root_clus=dv.drv_offset=bd.drv_offset=dv.size=0;
-  dv.file_system_info_sect=0;
+  dv.fat1=dv.fat2=0;
+  bd.max_blk=-1;
+  if ((probe && (ATAProbe(bd)!=BDT_ATAPI || !ATAPIStartStop(bd,true))) ||
+      !ATAPIReadCapacity(bd))
+    return false;
+  const auto max_blk=bd.max_blk;
+  const auto disc_sectors=(uint64_t(max_blk)+1)/spc;
+  uint64_t drv_offset=19*spc;
   CISOVolumeDescriptor descriptor;
   const auto &iso=descriptor.header;
   for (uint64_t lba = 16; lba < disc_sectors; lba++) {
@@ -65,8 +75,6 @@ bool ISOInit(CDrv &dv)
             return false;
           dv.root_clus=root;
           dv.size=total;
-          dv.fat1=dv.fat2=0;
-          DrvFATCacheDrop(dv);
           const auto *escape=reinterpret_cast<const uint8_t *>(&descriptor)+88;
           if (escape[0]=='%' && escape[1]=='/' &&
               (escape[2]=='@' || escape[2]=='C' || escape[2]=='E'))
@@ -77,8 +85,11 @@ bool ISOInit(CDrv &dv)
           return false;
         bd.max_blk=total-1;
         bd.drv_offset=dv.drv_offset=drv_offset;
-        if (RedSeaInit(dv))
+        if (RedSeaInit(dv) && DrvFATCacheInit(dv))
           return true;
+        dv.fs_type=FSt_ISO9660;
+        dv.spc=spc;
+        dv.size=dv.data_area=dv.root_clus=dv.fat1=dv.fat2=0;
         bd.max_blk=max_blk;
         bd.drv_offset=dv.drv_offset=0;
         return false;

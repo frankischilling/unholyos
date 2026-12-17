@@ -328,8 +328,25 @@ static void VerifyDVDDescriptorRemount(const char *qemu,const fs::path &media,
   test.cmd(R"(DskChg('T');"DVD restored %d %d\n",dd->fs_type,Cd("/Home");)");
   test.wait_text("DVD restored 1 1");
   test.snapshot("dvd-restored");
+
+  vm.ResetDeadline(60s);
+  test.cmd("CBlkDev *db=dd->bd;");
+  test.cmd("I64 limit=blkdev.cache_size/BLK_SIZE/4&~3;");
+  test.cmd(R"("DVD limits %d %d\n",db->max_reads==MaxI64(128,MinI64(8192,limit)),db->max_writes==0x3FFFC;)");
+  test.wait_text("DVD limits 1 1");
+  vm.Command(R"({"execute":"eject","arguments":{"device":"ide1-cd0","force":true}})");
+  test.cmd(R"(de=FALSE;try{DskChg('T');}catch{de=Fs->except_ch=='Drv';Fs->catch_except=TRUE;})");
+  test.cmd(R"("Tray empty %d %d %d %d\n",de,dd->fs_type,dd->size,db->max_blk;)");
+  test.cmd(R"("Tray cache %d %d %d\n",dd->root_clus|dd->fat1|dd->fat2,!!dd->cur_fat_blk,db->flags&BDF_INITIALIZED;)");
+  test.wait_text("Tray empty 1 3 0 -1");
+  test.wait_text("Tray cache 0 0 0");
+  test.snapshot("dvd-ejected");
+  ChangeDVD(vm,media);
+  test.cmd(R"(DskChg('T');"Tray reload %d %d\n",RedSeaValidate('T'),Cd("/Home");)");
+  test.wait_text("Tray reload 1 1");
+  test.snapshot("dvd-reloaded");
   vm.Quit();
-  std::cout<<"DskChg cleared the rejected volume and restored the original DVD\n";
+  std::cout<<"DskChg cleared invalid and ejected media and reloaded the boot DVD\n";
 }
 
 static int TestDVDDescriptor(const char *qemu, const fs::path &media,
