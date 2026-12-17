@@ -1105,7 +1105,7 @@ constexpr CTextProbe fat_cluster_probes[]{
 
 constexpr CTextProbe disk_check_probe{
     "disk-check", "/DskChkProbe.HC", "", "Disk checks ", "Disk checks ",
-    "Disk checks 1F 1F\n", {}, true};
+    "Disk checks 1F 1F maps 3\n", {}, true};
 
 constexpr std::string_view disk_cache_exceptions[]{"BlkDev", "BlkDev"};
 constexpr CTextProbe disk_cache_probes[]{

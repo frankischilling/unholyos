@@ -88,7 +88,11 @@ uint8_t *ChkDskReadMap(CDrv *dv,int64_t size,bool fat32)
     return nullptr;
   int64_t bytes=fat32 ? size*4 : (size+7)>>3;
   int64_t blocks=(bytes+BLK_SIZE-1)/BLK_SIZE;
-  auto *map=CAlloc(blocks*BLK_SIZE+sizeof(uint32_t),CurrentTask()->data_heap);
+  auto *map=MAlloc(blocks*BLK_SIZE+sizeof(uint32_t),CurrentTask()->data_heap);
+  // FAT32ChkDskChain accepts c==size. Keep its extra entry zero when
+  // the map ends on a sector boundary. BlkRead fills all earlier bytes.
+  if (map)
+    __builtin_memset(map+blocks*BLK_SIZE,0,sizeof(uint32_t));
   if (map && !BlkReadCpp(dv,map,dv->fat1,blocks)) {
     Free(map);
     map=nullptr;
@@ -337,15 +341,22 @@ void DrvMapView(CDrv *dv,int64_t s,bool fat32)
     DCFillCpp(nullptr,TRANSPARENT);
     auto *bitmap=ChkDskReadMap(dv,s,fat32);
     if (bitmap) {
-      int64_t i=0;
+      // Carry the remainder so c1 stays floor(i*s/l) without forming i*s.
+      const int64_t step=s/l,frac=s%l;
+      int64_t c1=0,part=0;
       for (int64_t y=0;y<h;y++) {
         if (ScanKeyCpp(nullptr,nullptr,false))
           break;
-        for (int64_t x=0;x<w;x++,i++) {
-          int64_t c1=i*(s/l)+i*(s%l)/l;
+        for (int64_t x=0;x<w;x++) {
           uint8_t color=DrvMapAllocated(bitmap,c1,fat32) ? BLUE : WHITE;
           dc->color={{uint8_t(color^TRANSPARENT),ROPB_XOR},{}};
           GrPlotCpp(dc,x,y);
+          c1+=step;
+          part+=frac;
+          if (part>=l) {
+            part-=l;
+            c1++;
+          }
         }
       }
       Free(bitmap);
@@ -372,15 +383,19 @@ void FAT32DrvView(CDrv *dv)
 extern "C" void DrvViewCpp(uint8_t drv_let)
 {
   auto *dv=Let2DrvCpp(drv_let,true),*old_dv=CurrentTask()->cur_dv;
-  if (DrvCpp(drv_let))
-    switch (dv->fs_type) {
-      case FSt_REDSEA:
+  bool usable=DrvCpp(drv_let);
+  switch (dv->fs_type) {
+    case FSt_REDSEA:
+      if (usable)
         RedSeaDrvView(dv);
-        break;
-      case FSt_FAT32:
+      break;
+    case FSt_FAT32:
+      if (usable)
         FAT32DrvView(dv);
-        break;
-    }
+      break;
+    default:
+      PrintErrCpp("File System Not Supported\n",0,nullptr,nullptr);
+  }
   DrvCpp(Drv2LetCpp(old_dv));
 }
 
@@ -444,27 +459,54 @@ extern "C" void DskViewCpp(uint8_t drv_let)
 
 namespace {
 
-int64_t UnusedMapSpace(CDrv *dv,int64_t l,bool fat32)
+uint64_t DrvMapWord(const void *p)
 {
-  int64_t res=0;
-  auto *bitmap=ChkDskReadMap(dv,l,fat32);
-  if (bitmap) {
-    for (int64_t i=0;i<l;i++)
-      if (!DrvMapAllocated(bitmap,i,fat32))
-        res++;
-    Free(bitmap);
-  }
-  return res*BLK_SIZE*dv->spc;
+  uint64_t bits;
+  __builtin_memcpy(&bits,p,sizeof(bits));
+  return bits;
 }
 
 int64_t RedSeaUnusedDrvSpace(CDrv *dv)
 {
-  return UnusedMapSpace(dv,RedSeaMapSize(dv),false);
+  int64_t l=RedSeaMapSize(dv),res=l;
+  auto *bitmap=ChkDskReadMap(dv,l,false);
+  if (!bitmap)
+    return 0;
+  for (int64_t i=0;i<l;i+=64) {
+    uint64_t bits=DrvMapWord(bitmap+(i>>3));
+    if (l-i<64)
+      bits&=(1ULL<<(l-i))-1;
+    if (!bits)
+      continue;
+    // Count allocated bits in parallel without requiring POPCNT.
+    bits-=(bits>>1)&0x5555555555555555ULL;
+    bits=(bits&0x3333333333333333ULL)+((bits>>2)&0x3333333333333333ULL);
+    bits=(bits+(bits>>4))&0x0F0F0F0F0F0F0F0FULL;
+    res-=bits*0x0101010101010101ULL>>56;
+  }
+  Free(bitmap);
+  return res*BLK_SIZE*dv->spc;
 }
 
 int64_t FAT32UnusedDrvSpace(CDrv *dv)
 {
-  return UnusedMapSpace(dv,FAT32MapSize(dv),true);
+  int64_t l=FAT32MapSize(dv),i=0,res=0;
+  auto *bitmap=reinterpret_cast<uint32_t *>(ChkDskReadMap(dv,l,true));
+  if (!bitmap)
+    return 0;
+  // DrvUnused tests the entire FAT entry, including the upper four bits.
+  for (;i+8<=l;i+=8) {
+    auto *p=bitmap+i;
+    if (!(DrvMapWord(p)|DrvMapWord(p+2)|DrvMapWord(p+4)|DrvMapWord(p+6)))
+      res+=8;
+    else
+      for (int j=0;j<8;j++)
+        res+=!p[j];
+  }
+  for (;i<l;i++)
+    res+=!bitmap[i];
+  Free(bitmap);
+  return res*BLK_SIZE*dv->spc;
 }
 
 } // namespace
