@@ -5739,6 +5739,18 @@ anchored in `CDrv`. Allocation selects the smallest sufficient extent;
 freeing merges the first adjacent extent in queue order. Successful native
 bitmap writes maintain the queue and sector cache; external bitmap writes
 and device resets invalidate the queue so the next allocation rebuilds it.
+Direct releases also rebuild a missing queue before returning the extent.
+As in `Kernel/BlkDev/FileSysRedSea.HC`, a free-list scan confined to the
+selected bitmap sector sees pending edits without writing them. When the
+scan will switch sectors, the rewrite flushes the edit before linking any
+nodes because a raw bitmap write invalidates the queue. Direct allocation
+and release flush edits under the drive lock and validate the root before
+changing the requested bits.
+
+The scan checks 64 bits at a time and stops at the partition end.
+`RedSeaBitmapProbe.HC` checks the selected sector, dirty bit, queue order
+and raw bytes on two RAM disks. Equal-size holes straddle word and sector
+boundaries so the test also checks how the allocator breaks ties.
 Mount-time allocation for an unpublished drive still scans the bitmap.
 `RedSeaValidate` and `RedSeaFmt` expose validation and formatting through the
 HolyC ABI. The native formatter rejects pending dirty allocation metadata.

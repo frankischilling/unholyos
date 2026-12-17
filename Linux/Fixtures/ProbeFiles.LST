@@ -44,6 +44,7 @@ FileBackedRedSeaWriteProbe
 FileBackedRedSeaNativeProbe
 NestedRedSeaProbe
 RedSeaFreeListProbe
+RedSeaBitmapProbe
 RedSeaISOImageProbe
 NestedRedSeaSetup
 NestedRedSeaNativeProbe

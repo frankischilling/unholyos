@@ -1715,7 +1715,7 @@ int main(int argc, char **argv)
     if (file_backed_redsea_probe && reference)
       text_probes=text_probes.first(2);
     if (nested_redsea_probe && reference)
-      text_probes=text_probes.first(2);
+      text_probes=text_probes.first(3);
     if (register_allocation_probe && reference)
       text_probes=text_probes.first(2);
     if (address_fold_probe && reference)

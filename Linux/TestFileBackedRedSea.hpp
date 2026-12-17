@@ -20,6 +20,8 @@ constexpr CTextProbe nested_redsea_probes[]{
      "Nested RedSea ", "Nested RedSea 7F\n", {}, true},
     {"redsea-free-list", "/RedSeaFreeListProbe.HC", "", "RedSea free list ",
      "RedSea free list ", "RedSea free list 7F\n", {}, true},
+    {"redsea-bitmap", "/RedSeaBitmapProbe.HC", "", "RedSea bitmap ",
+     "DONE", "RedSea bitmap FF FF DONE\n", {}, true},
     {"redsea-iso-image", "/RedSeaISOImageProbe.HC", "", "RedSea ISO image ",
      "RedSea ISO image ", "RedSea ISO image FF\n", {}, true},
     {"nested-redsea-native", "/NestedRedSeaNativeProbe.HC", "", "Nested RedSea native ",
