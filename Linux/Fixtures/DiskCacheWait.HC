@@ -51,7 +51,7 @@ U0 DiskCacheWait()
   I64 bits=0,blk=0x40000000,n=1,i;
   U8 *p=dcw_buf;
   CDrv *dv=Let2Drv(':');
-  CCacheBlk *head,*a,*b,*base;
+  CCacheBlk *head,*a,*b,*c,*base;
   U0 (*init)(I64 size);
   U0 (*add)(CDrv *drive,U8 *buf,I64 block,I64 cnt);
   U0 (*fetch)(CDrv *drive,U8 **buf,I64 *block,I64 *cnt);
@@ -84,6 +84,8 @@ U0 DiskCacheWait()
   LBtr(&sys_semas[SEMA_DSK_CACHE],0);
   POPFD
   if (!base) (*init)(0x4000);
+  MemSet(dcw_buf,0x33,BLK_SIZE);
+  (*add)(dv,p,blk+2*DSK_CACHE_HASH_SIZE,1);
   MemSet(dcw_buf,0xA5,BLK_SIZE);
   if (DCWContend(dv,Gs->num)) bits|=2;
   if (DCWContend(dv,(Gs->num+1)%mp_cnt)) bits|=4;
@@ -93,16 +95,19 @@ U0 DiskCacheWait()
   head=(*hash)(blk);
   a=(*find)(dv,blk);
   b=(*find)(dv,blk+DSK_CACHE_HASH_SIZE);
-  if (a && b && a!=b && head==(*hash)(blk+DSK_CACHE_HASH_SIZE) &&
+  c=(*find)(dv,blk+2*DSK_CACHE_HASH_SIZE);
+  if (a && b && c && head==(*hash)(blk+DSK_CACHE_HASH_SIZE) &&
       head->next_hash==b && b->next_hash==a && a->last_hash==b &&
+      a->next_hash==c && c->last_hash==a && c->body[0]==0x33 &&
       a->body[0]==0xA5 && b->body[0]==0x5A) {
     bits|=8;
     (*rem)(a);
-    if (!(*find)(dv,blk) && head->last_hash==b && b->next_hash==head &&
+    if (!(*find)(dv,blk) && c->last_hash==b && b->next_hash==c &&
         b->last_lru!=a) bits|=16;
     (*ins)(a);
     if ((*find)(dv,blk)==a && head->next_hash==a && a->next_hash==b &&
-        b->last_hash==a && blkdev.cache_ctrl->last_lru==a &&
+        b->last_hash==a && b->next_hash==c && c->last_hash==b &&
+        blkdev.cache_ctrl->last_lru==a &&
         a->last_lru==b && b->next_lru==a) bits|=32;
   }
   LBtr(&sys_semas[SEMA_DSK_CACHE],0);
