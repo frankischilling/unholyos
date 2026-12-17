@@ -1723,7 +1723,7 @@ int main(int argc, char **argv)
     if (backend_probe && reference)
       text_probes=text_probes.first(6);
     if (uasm_probe && reference)
-      text_probes=text_probes.first(mode=="--uasm-reference"?2:1);
+      text_probes=text_probes.first(mode=="--uasm-reference"?3:1);
     char path[] = "/tmp/unholyos-interactive-XXXXXX";
     if (argc == 4 && !mkdtemp(path))
       return 1;

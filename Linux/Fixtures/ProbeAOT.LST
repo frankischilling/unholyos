@@ -49,6 +49,7 @@ CompilerTablesAOT
 
 UAsmProbe
 CompilerTablesProbe
+UAsmSearchProbe
 AsmDataListProbe
 AsmMemberOffsetProbe
 UAsmNativeProbe

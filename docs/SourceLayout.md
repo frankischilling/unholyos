@@ -795,6 +795,22 @@ byte as its final opcode, as in `Compiler/Asm.HC`. The
 disassembler preserves the table's tie order, including the `XCHG`
 forms selected for `0x90` and the position of `FWAIT`.
 
+The compiler exports `InstEntriesCompare`, `InstEntryFind` and
+`UAsmHashLoad` for HolyC `extern` declarations. The comparator takes
+two instruction pointers. The native sort adapter dereferences the two
+array slots before comparing them. `InstEntryFind` returns the selected
+record before `Ui` checks the wide form of a 32-bit operation.
+Calling `UAsmHashLoad` builds fresh tables on the calling task's heap.
+Only the startup tables use the cached intervals. A replacement table
+or a changed count starts the search over the full current range.
+
+`Linux/Fixtures/UAsmSearchProbe.HC` compares adjacent entries in both
+directions and hashes the records selected for all 65,536 initial byte
+pairs with zero trailing bytes. It covers 16- and 32-bit operations in
+their own segments and 32- and 64-bit operations in a 64-bit segment.
+It also changes the operand mask, reloads the tables, and checks a
+one-entry table through both `InstEntryFind` and `Ui`.
+
 `Linux/Fixtures/CompilerTablesProbe.HC` checks every byte of the 924
 16/32-bit and 909 64-bit instruction records in sorted order through
 `uasm`. It also hashes all 295 entries of each operator and lexer
