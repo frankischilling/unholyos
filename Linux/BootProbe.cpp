@@ -1178,12 +1178,12 @@ static void BootAsmReport(const CDrv &dvd, CTask &task)
 
 static bool BootAsmBranchCheck(const CTask &task)
 {
-  constexpr struct
+  static constexpr struct
   {
     const char *name;
-    size_t offset, size;
+    uint8_t offset, size;
     uint8_t bytes[5];
-    uint64_t result;
+    uint8_t result;
   } checks[]{
       {"_BRANCH_LITERAL", 0, 4, {0xEB, 2, 0xCC, 0xCC}, 41},
       {"_BRANCH_FORWARD", 0, 2, {0xEB, 0x7F}, 42},

@@ -116,3 +116,54 @@ inline void CCharacterGraphicsTest::RunTourPrograms()
   wait_text("Tour home /Home");
   std::cout<<"Edited CastleFrankenstein and ran it by include, function call and F5\n";
 }
+
+inline void CCharacterGraphicsTest::RunTourSource()
+{
+  vm.ResetDeadline(200s);
+  cmd("WinMax;AutoComplete(0);");
+  upload(fs::absolute("Linux/Fixtures/ACScanProbe.HC"),true);
+  wait_text("AutoComplete words 3FF DONE");
+  cmd(R"(Cd("T:/Misc/Tour");InFile("Tour");)");
+  constexpr std::string_view chapter="Part  6: AutoComplete";
+  wait_text(chapter);
+  for (int i=0;i<5;i++)
+    key("down");
+  key("spc");
+  wait_text("dictionary definitions.",2500);
+  wait_text("Okay");
+  key("spc");
+  wait_text("CTRL-SHIFT-F1");
+  const auto choices=wait_text("F01 BootHDIns",2200);
+  auto first=visible(choices).find("F01 BootHDIns")+4;
+  for (char ch : std::string_view("BootHDIns")) {
+    auto cell=choices[first/81*80+first%81];
+    Check((cell&0x80000FFF)==(0x80000400U|uint8_t(ch)),
+          "The public BootHDIns suggestion lacks its red source link");
+    first++;
+  }
+  snapshot("tour-source-choices");
+  key("ctrl-shift-f1");
+  wait_text("to abort the source");
+  wait_text(reference?"BootHDIns(U8":"BootHDInsHC,BootHDInsCpp,1");
+  snapshot("tour-boot-source");
+  key("shift-esc");
+  wait_text("to autocomplete.");
+  wait_text("F01 BootHDIns");
+  key("ctrl-f1");
+  wait_text("restart the AutoComplete");
+  wait_text("T:/Demo>BootHDIns");
+  snapshot("tour-source-completed");
+  wait_text("Okay");
+  key("spc");
+  wait_text("short symbol");
+  wait_text("Okay");
+  key("spc");
+  wait_text("to abort the source",450);
+  wait_text(reference?"U(U8 *rip":"UHC,UCpp,3");
+  snapshot("tour-disassembler-source");
+  key("shift-esc");
+  wait_text(chapter);
+  key("shift-esc");
+  wait_text("Directory of T:/Home");
+  std::cout<<"Followed AutoComplete and Man source links from the sixth chapter\n";
+}

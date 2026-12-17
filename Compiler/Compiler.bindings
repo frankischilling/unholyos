@@ -305,6 +305,15 @@ export EdHexInsCpp __unholyos_sysv.EdHexInsCpp
 export DocUpdateTaskDocsHC DocUpdateTaskDocs
 export DrawCtrlsHC DrawCtrls
 export WinCursorPosSetHC WinCursorPosSet
+export ACHashAddHC ACHashAdd
+export ACSingleFileAddHC ACSingleFileAdd
+export ACMainFileLstTraverseHC ACMainFileLstTraverse
+export ACDDictWordsAddHC ACDDictWordsAdd
+export ACDocRstHC ACDocRst
+export ACSkipCrapHC ACSkipCrap
+export ACPriorWordInStrHC ACPriorWordInStr
+export ACFillInAddHC ACFillInAdd
+export ACPutChoicesHC ACPutChoices
 export ACDFillinHC ACDFillin
 export ACDDefHC ACDDef
 export ACFillInHC ACFillIn
@@ -555,6 +564,15 @@ import native DocBinDel __unholyos_sysv.DocBinDel
 import native DocUpdateTaskDocs __unholyos_sysv.DocUpdateTaskDocs
 import native DrawCtrlsCpp __unholyos_sysv.DrawCtrlsCpp
 import native WinCursorPosSetCpp __unholyos_sysv.WinCursorPosSetCpp
+import native ACHashAddCpp __unholyos_sysv.ACHashAddCpp
+import native ACSingleFileAddCpp __unholyos_sysv.ACSingleFileAddCpp
+import native ACMainFileLstTraverseCpp __unholyos_sysv.ACMainFileLstTraverseCpp
+import native ACDDictWordsAddCpp __unholyos_sysv.ACDDictWordsAddCpp
+import native ACDocRstCpp __unholyos_sysv.ACDocRstCpp
+import native ACSkipCrapCpp __unholyos_sysv.ACSkipCrapCpp
+import native ACPriorWordInStrCpp __unholyos_sysv.ACPriorWordInStrCpp
+import native ACFillInAddCpp __unholyos_sysv.ACFillInAddCpp
+import native ACPutChoicesCpp __unholyos_sysv.ACPutChoicesCpp
 import native ACDFillin __unholyos_sysv.ACDFillin
 import native ACDDef __unholyos_sysv.ACDDef
 import native ACFillIn __unholyos_sysv.ACFillIn

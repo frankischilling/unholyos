@@ -99,6 +99,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
     SoundEffectFramePtr,
     CPURepPtr,
     WhoPtr,
+    HashACPtr,
     PlotFn,
     PutKeyFn,
     PutSFn,
@@ -185,6 +186,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
       FindType("CSoundEffectFrame", table) + 1,
       FindType("CCPURep", table) + 1,
       FindType("CWho", table) + 1,
+      FindType("CHashAC", table) + 1,
   };
   auto *task = CurrentTask();
   static constexpr char anonymous_arg[]="_anon_";

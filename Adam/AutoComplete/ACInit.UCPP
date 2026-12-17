@@ -155,6 +155,11 @@ static CHashAC *ACHashAdd(const char *word, CHashAC **cache)
   return entry;
 }
 
+extern "C" CHashAC *ACHashAddCpp(const char *word)
+{
+  return ACHashAdd(word,nullptr);
+}
+
 bool ACWordChar(uint8_t ch)
 {
   return char_bmp_alpha_numeric[ch / 32] & (1u << (ch % 32));
@@ -181,7 +186,12 @@ static void ACSingleFileAdd(uint8_t *ptr, CHashAC **cache)
   }
 }
 
-static void ACMainFileLstTraverse(const char *mask)
+extern "C" void ACSingleFileAddCpp(uint8_t *buf)
+{
+  ACSingleFileAdd(buf,nullptr);
+}
+
+extern "C" void ACMainFileLstTraverseCpp(const char *mask)
 {
   auto **cache = reinterpret_cast<CHashAC **>(
       CAlloc(AC_SCAN_CACHE_SIZE * sizeof(CHashAC *), adam_task->data_heap));
@@ -284,7 +294,7 @@ extern "C" void ACInitCpp(const char *mask)
   ac.cur_word = nullptr;
   if (ac.hash_table) {
     if (mask)
-      ACMainFileLstTraverse(mask);
+      ACMainFileLstTraverseCpp(mask);
     ACDWordsLoadCpp();
     SYS_RUN_LEVEL |= RLF_AUTO_COMPLETE;
   }

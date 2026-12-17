@@ -502,8 +502,9 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                           const char *catalog=nullptr)
 {
   try {
-    if (mode=="--tour-programs") {
+    if (mode=="--tour-programs" || mode=="--tour-source")
       VerifyTourFiles(media);
+    if (mode=="--tour-programs") {
       VerifyHostModuleMedia(media,"Demo/Games/CastleFrankenstein.HC",
                             "CastleFrankenstein.HC","Demo/Games");
     }
@@ -878,6 +879,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                 supplemental_install,
                 reference || mode=="--dirty-vga" || mode=="--dc-callback-identity" ||
                     mode=="--text-foreground" || mode=="--tour-programs" ||
+                    mode=="--tour-source" ||
                     (mode=="--horizontal-lines" && (std::getenv("COVERED_SPAN_BENCH") ||
                                                      std::getenv("THIN_LINE3_BENCH") ||
                                                      std::getenv("THIN_PLOT_BENCH"))) ||
@@ -1466,6 +1468,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--supplemental-raw")) {
       VerifySupplementalRaw(test,media);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--tour-source")) {
+      test.RunTourSource();
       vm.Quit();
       return 0;
     }

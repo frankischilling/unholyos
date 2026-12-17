@@ -972,6 +972,7 @@ struct CCharacterGraphicsTest
   void RunTourHelp();
   void RunTourBasics();
   void RunTourPrograms();
+  void RunTourSource();
   void RunTourLinks();
   void StartDocWidgetTest();
   void OpenDocWidget(unsigned row);
