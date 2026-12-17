@@ -194,7 +194,7 @@ static bool ICIntrinsic(CCodeOut &out,const CIntermediateCode *code,
   }
 
   const CIntrinsicArg right(out,code,node.right);
-  const bool limit=IC_MIN_I64<=op && op<=IC_MAX_U64;
+  const bool limit=ICIsMinMax(op);
   const bool swap=IC_SWAP_U8<=op && op<=IC_SWAP_I64;
   const bool mod=op==IC_MOD_U64;
   const bool divide_mem=mod && left.ready && right.ready && !right.reg &&
@@ -208,13 +208,23 @@ static bool ICIntrinsic(CCodeOut &out,const CIntermediateCode *code,
   if (!left.ready) {
     if (!EmitValue(out,code,node.right,depth+1,slots,RT_I64))
       return false;
-    out.PushReg(0);
-    if (!EmitValue(out,code,node.left,depth+1,slots+1,RT_I64))
+    const bool use_r9=limit && node.stack_reg && !out.r9_live;
+    if (use_r9) {
+      out.LocalMove(9,0);
+      out.r9_live=true;
+    } else
+      out.PushReg(0);
+    if (!EmitValue(out,code,node.left,depth+1,slots+!use_r9,RT_I64))
       return false;
     if (mod)
       out.LocalMove(1,0);
-    second=mod || swap?3:2;
-    out.Bytes(0x58+second);
+    if (use_r9) {
+      second=9;
+      out.r9_live=false;
+    } else {
+      second=mod || swap?3:2;
+      out.Bytes(0x58+second);
+    }
   } else {
     if (!divide_mem) {
       if (right.ready)

@@ -7,8 +7,17 @@ static void VerifyRegisterArithmetic(CCharacterGraphicsTest &test)
   test.setup_ram_disk("rbd", 'B', 511, "Drv('B');");
   test.upload(fs::absolute("Linux/Fixtures/RegisterArithmeticProbe.HC"), false,
               false, true);
-  test.enter_setup(R"(FileWrite("Reg.HC",cgprobe,StrLen(cgprobe));)");
-  test.enter_setup(R"(ExeFile("Reg.HC");)");
+  test.enter_setup(R"(FileWrite("Reg.HC",cgprobe,StrLen(cgprobe));Free(cgprobe);)");
+  test.cmd("DocClear(,1);");
+  test.upload(fs::absolute("Linux/Fixtures/RegisterLimits.HC"), false,false,true);
+  test.enter_setup(R"(FileWrite("Limits.HC",cgprobe,StrLen(cgprobe));Free(cgprobe);)");
+  test.enter_setup(R"(ExeFile("Limits.HC");)");
+  test.enter_setup(R"("LIMITCODE %X %X %X\n",&RALow,&RAHigh,&RADirect;)");
+  const auto first=test.addresses("LIMITCODE ",{37,37,37});
+  test.enter_setup(R"("LIMITARGS %X %X %X\n",&RALowU,&RAHidden,&RAArg;)");
+  const auto args=test.addresses("LIMITARGS ",{37,1,1});
+  test.enter_setup(R"("Limit source %X\n",_RegisterLimits;)");
+  test.wait_text("Limit source 1F");
   test.enter_setup(R"("REGCODE %X %X %X\n",&RAPair,&RAStore,&RAImmediate;)");
   const auto code = test.addresses("REGCODE ", {113, 62, 42});
   auto capture = [&](unsigned i, const char *name, size_t size) {
@@ -29,7 +38,26 @@ static void VerifyRegisterArithmetic(CCharacterGraphicsTest &test)
     return code[0]+at+5+int32_t(ReadLE(pair,at+1,4));
   };
   const auto leaf=target(16);
-  Check(test.in_memory(leaf,1),"Invalid RAArg target");
+  Check(leaf==args[2],"Invalid RAArg target");
+  // Both calls move with the JIT heap. Check their targets before
+  // comparing the rest of each body with the original compiler's bytes.
+  const std::array limits{first[0],first[1],first[2],args[0]};
+  constexpr uint8_t conditions[]{0x4F,0x42,0x4C,0x47};
+  for (unsigned i=0;i<limits.size();i++) {
+    auto body=FileRead(CaptureGuestFile(test.vm,test.dir/("limit"+std::to_string(i)+".bin"),
+                                        limits[i],37));
+    for (unsigned at:{11U,20U}) {
+      const auto called=limits[i]+at+5+int32_t(ReadLE(body,at+1,4));
+      Check(called==(i==2 && at==20 ? args[1] : leaf),
+            "Unexpected min/max argument call");
+      std::fill_n(body.begin()+at+1,4,0);
+    }
+    const Bytes stock{0x55,0x48,0x8B,0xEC,0x56,0x48,0x8B,0x75,0x10,
+                      0x6A,7,0xE8,0,0,0,0,0x4C,0x8B,0xC8,0x56,0xE8,0,0,0,0,
+                      0x49,0x3B,0xC1,0x49,0x0F,conditions[i],0xC1,
+                      0x5E,0x5D,0xC2,8,0};
+    Check(body==stock,"Min/max argument registers differ from TempleOS");
+  }
   Bytes expected{0x55,0x48,0x8B,0xEC,0x56,0x49,0x53,0x48,0x8B,0x75,0x18,
                  0x4C,0x8B,0x5D,0x10};
   constexpr uint8_t ops[][3]{{3,0x03,0x01},{7,0x23,0x29},{32,0x0B,0x31},{63,0x33,0x09}};
@@ -56,11 +84,14 @@ static void VerifyRegisterArithmetic(CCharacterGraphicsTest &test)
         "Expected SetRAX, INC, DEC and BTS R14D,8");
   test.enter_setup(R"("Register source %X\n",_RegisterArithmetic;)");
   test.wait_text("Register source FFF");
-  test.enter_setup(R"("Register compile %d\n",Cmp("Reg.HC",,"Reg.BIN");)");
+  test.enter_setup(R"("Register compile %d\n",Cmp("Limits.HC",,"Reg.BIN");)");
   test.wait_text("Register compile 0");
   test.enter_setup(R"(Load("Reg.BIN",LDF_SILENT);)");
   test.enter_setup("_extern _RegisterArithmetic I64 RegLoaded();");
   test.enter_setup(R"("Register module %X\n",RegLoaded;)");
   test.wait_text("Register module FFF");
-  std::cout << "Register arithmetic matched in source and module code\n";
+  test.enter_setup("_extern _RegisterLimits I64 LimitsLoaded();");
+  test.enter_setup(R"("Limit module %X\n",LimitsLoaded;)");
+  test.wait_text("Limit module 1F");
+  std::cout << "Register arithmetic and min/max matched in source and module code\n";
 }
