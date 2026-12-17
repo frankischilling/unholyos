@@ -1319,6 +1319,12 @@ static bool EmitCompareImmBranch(CCodeOut &out,const CIntermediateCode *code,
     auto reg=ICLocalReg(source);
     if (!reg && !Emit(out,code,value,0,stack_slots))
       return false;
+    // OptPass6 assigns R8 to a computed first operand when the other
+    // operand folded. A call still returns through RAX.
+    if (!swap && (source.code==IC_CALL || source.code==IC_CALL_INDIRECT)) {
+      out.LocalMove(8,0);
+      reg=8;
+    }
     out.Instruction(ICBinaryRhs(op,{COptRhsKind::Imm32,bits,0},reg));
   }
   const bool uns=cmp.cmp_unsigned || IsUnsigned(source.type) || IsUnsigned(literal.type);

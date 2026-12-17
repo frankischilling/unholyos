@@ -824,7 +824,30 @@ void AssemblyLocalsProbe()
   constexpr uint8_t block[]{0x9C,0xFA,0xF3,0x90,0xFB,0x9D,0x90};
   Check(OptAsmRegSafe(block,sizeof(block)),"flag save, wait and restore");
   Check(!OptAsmRegSafe(block,3),"reject a truncated PAUSE");
+  constexpr uint8_t clock[]{0x0F,0x31,0x48,0xC1,0xE2,32,0x48,0x03,0xC2};
+  Check(OptAsmRegSafe(clock,sizeof(clock)),"RDTSC, SHL RDX,32 and ADD RAX,RDX");
+  for (size_t n=1;n<sizeof(clock);n++)
+    Check(OptAsmRegSafe(clock,n)==(n==2 || n==6),"clock instruction boundaries");
+  constexpr uint8_t leaf[]{0x33,0xC0,0x48,0x0F,0xA2};
+  Check(OptAsmRegSafe(leaf,sizeof(leaf)),"CPUID uses only scratch registers");
+  constexpr uint8_t imm[]{0x48,0xBB,0x49,0x89,0xC1,0xE8,0xCC,0x0F,0x05,0xF3,0x90};
+  Check(OptAsmRegSafe(imm,sizeof(imm)),"skip the entire MOV RBX immediate");
+  for (size_t n=1;n<10;n++)
+    Check(!OptAsmRegSafe(imm,n),"reject incomplete MOV RBX immediates");
+  constexpr uint8_t extended[]{0x49,0x89,0xC1};
+  Check(!OptAsmRegSafe(extended,sizeof(extended)),"R9 is a live temporary");
+  constexpr uint8_t bad_tail[]{0x0F,0x31,0x48,0x8B,0x34,0x24};
+  Check(!OptAsmRegSafe(bad_tail,sizeof(bad_tail)),"stack load after RDTSC");
   for (unsigned i=0;i<256;i++) {
+    const bool direct=i>=0xC0 && (i&7)<4;
+    uint8_t move[]{0x48,0x8B,uint8_t(i)};
+    Check(OptAsmRegSafe(move,sizeof(move))==(direct && ((i>>3)&7)<4),
+          "MOV requires two scratch registers");
+    uint8_t shift[]{0x48,0xC1,uint8_t(i),8};
+    Check(OptAsmRegSafe(shift,sizeof(shift))==direct,"shift destination register");
+    uint8_t literal[]{0x48,0xC7,uint8_t(i),0,0,0,0};
+    Check(OptAsmRegSafe(literal,sizeof(literal))==(direct && !(i&0x38)),
+          "MOV r64,imm32 requires group zero");
     uint8_t bytes[]{0x90,uint8_t(i),0x9D};
     Check(OptAsmRegSafe(bytes,sizeof(bytes))==
           (i==0x90 || i==0x9C || i==0x9D || i==0xFA || i==0xFB),
