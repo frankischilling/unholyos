@@ -1,7 +1,8 @@
 // Kernel/KTask.HC::ExeCmdLine publishes the last executed statement.
 I64 DocAnswerDelay()
 {
-  Busy(2000);
+  // Busy can finish within one PIT tick when the guest has no HPET.
+  Sleep(8);
   return 37;
 }
 
