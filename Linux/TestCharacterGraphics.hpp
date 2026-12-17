@@ -174,10 +174,10 @@ constexpr std::string_view snd_wave_output =
     "PCM note 85 409D229EC465C89F 84\n"
     "PCM note 97 40AD229EC465C8A4 97\n"
     "PCM note hash AFDD2CA7CF90B33F\n"
-    "PCM done F\n";
+    "PCM done 1F\n";
 constexpr CTextProbe snd_wave_probe{
     "snd-wave", "/SndWaveProbe.HC", "/SndWaveProbe.BIN.Z",
-    "PCM 16 ", "PCM done F", snd_wave_output, {}, true};
+    "PCM 16 ", "PCM done 1F", snd_wave_output, {}, true};
 constexpr CTextProbe snd_file_probe{
     "snd-file", "/SndFileProbe.HC", "/SndFileProbe.BIN.Z",
     "SND empty ", "SND done",

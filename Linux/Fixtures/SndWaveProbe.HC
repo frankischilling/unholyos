@@ -66,6 +66,7 @@ U0 SndWaveProbe()
   I64 checks=0,seed=Fs->rand_seed;
   Bool old=LBts(&Fs->task_flags,TASKf_NONTIMER_RAND);
   U32 sentinel=0x11223344;
+  I16 stereo[2];
   Fs->rand_seed=0x44332211;
 
   if (sizeof(CSndWaveCtrl)==72 && offset(CSndWaveCtrl.next_y)==64 &&
@@ -89,6 +90,12 @@ U0 SndWaveProbe()
   SndWaveAddBuf(swc,&sentinel,1,1000.0);
   if (sentinel==0x11223344 && !swc->phase && !swc->last_y)
     checks|=8;
+  SndWaveCtrlDel(swc);
+  swc=SndWaveCtrlNew(48000,16,2);
+  stereo[0]=stereo[1]=0;
+  SndWaveAddBuf(swc,stereo,1,1000.0,WF_SQUARE,1.0,0.0,0.5);
+  if (!stereo[0] && stereo[1]==16383)
+    checks|=16;
   SndWaveCtrlDel(swc);
   SndWaveRate(8000);
   Fs->rand_seed=0x44332211;

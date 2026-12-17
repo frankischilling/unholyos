@@ -605,6 +605,7 @@ EXTERN CurSongTaskCpp
 SECTION .text
 BITS 64
 
+HC_ENTRY_TABLE 8
 HC_RETURN_TABLE 8
 %define HC_SHARED_RETURNS
 HOLYC_CPP CPUStructInit,CPUStructInitCpp,3
@@ -849,6 +850,8 @@ HOLYC_CPP MemPagAllocHC,MemPagAllocCpp,2
 HOLYC_CPP MemPagFreeHC,MemPagFree,2
 HOLYC_CPP HeapCtrlInitHC,HeapCtrlInitCpp,3
 HOLYC_CPP HeapCtrlDelHC,HeapCtrlDel,1
+; Keep the short string scans inline.
+%undef HC_SHARED_RETURNS
 HOLYC_CPP StrOccHC,StrOccCpp,2
 HOLYC_CPP LstSubHC,LstSub,2
 HOLYC_CPP Spaces2TabsHC,Spaces2TabsCpp,2
@@ -858,6 +861,7 @@ HOLYC_CPP StrFirstRemHC,StrFirstRemCpp,3
 HOLYC_CPP StrLastOccHC,StrLastOccCpp,2
 HOLYC_CPP StrLastRemHC,StrLastRemCpp,3
 HOLYC_CPP StrFindHC,StrFindCpp,3
+%define HC_SHARED_RETURNS
 HOLYC_CPP WildMatchHC,WildMatchCpp,2
 HOLYC_CPP Tabs2SpacesHC,Tabs2SpacesCpp,1
 HOLYC_CPP ScaleIndentHC,ScaleIndentCpp,2
