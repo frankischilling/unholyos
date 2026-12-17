@@ -4021,6 +4021,12 @@ checks the available chain before changing either FAT, retains the
 reserved high bits and groups link updates by FAT sector. Each group
 updates both copies and restores the primary sector if the mirror fails.
 This follows the sector granularity of `DrvFATBlkClean` in TempleOS.
+As in `Kernel/BlkDev/FileSysFAT.HC`, the free-space scan requires all
+32 bits of a slot to be zero. A contiguous allocation records only the
+first cluster and length. The release path checks the chain for cycles
+and overlap with the root directory, keeping one sector at a time under
+the drive lock. Only a fragmented chain needs a second walk to save the
+cluster numbers for rollback.
 Noncontiguous allocation starts after the resident FSInfo
 recent-allocation hint. It records the last allocated cluster and
 sets the free count to unknown. Contiguous allocation and freeing leave
@@ -5707,9 +5713,12 @@ Native allocation and free operations retain immediate persistence,
 independent FAT mirror updates and best-effort rollback. Normal FAT
 link reads and RedSea bitmap reads consume the persistent buffer.
 Raw writes update its clean, selected sector; conflicting overlapping
-writes are rejected while a guest's dirty sector is pending. Native
-allocation and mutation likewise reject a pending dirty buffer rather
-than overwriting it. A private copy selector preserves the public
+writes are rejected while a guest's dirty sector is pending.
+`FAT32AllocClus`, `FAT32AllocContiguousClus` and `FAT32FreeClus` flush
+pending guest edits to both copies under the drive lock before scanning.
+`FatPendingProbe.HC` checks the two copies across sector boundaries and
+checks the FSInfo hint after each allocation mode. Whole-file writers
+still reject pending edits. A private copy selector preserves the public
 `CDrv` layout. Native reads of another sector bypass pending guest
 data, and clean native primary reads may reload FAT1. Explicit cache
 allocation reuses the existing buffer if possible; failed flushes

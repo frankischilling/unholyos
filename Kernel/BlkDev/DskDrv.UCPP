@@ -267,7 +267,7 @@ void DrvFATWriteThrough(CBlkDev *bd,const uint8_t *buf,uint64_t pos,
   }
 }
 
-static bool DrvFATClean(CDrv &dv,int64_t fat_sel)
+bool DrvFATClean(CDrv &dv,int64_t fat_sel)
 {
   if (!(dv.fat_blk_dirty&1)) return true;
   uint64_t blk1,blk2;
