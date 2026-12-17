@@ -531,17 +531,17 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--flap-bat")
       VerifyHostModuleMedia(media, "Demo/Games/FlapBat.HC",
                              "FlapBat.HC", "Demo/Games");
-    if (mode == "--keep-away" || mode == "--titanium" || mode == "--x-caliber") {
-      const auto app=mode=="--keep-away" ? "KeepAway" :
-          mode=="--titanium" ? "Titanium" : "X-Caliber";
-      const auto directory=std::string("Apps/")+app;
+    const auto verify_game=[&](std::string_view app) {
+      const auto directory="Apps/"+std::string(app);
       for (auto name:{"Run.HC","Load.HC"})
         VerifyHostModuleMedia(media,fs::path(directory)/name,name,directory.c_str());
       const auto name=std::string(app)+".HC";
       VerifyHostModuleMedia(media,fs::path(directory)/name,name.c_str(),directory.c_str());
-      if (mode=="--x-caliber")
+      if (app=="X-Caliber")
         VerifyHostModuleMedia(media,fs::path(directory)/"XCCtrls.HC","XCCtrls.HC",directory.c_str());
-    }
+    };
+    if (mode=="--keep-away" || mode=="--titanium" || mode=="--x-caliber")
+      verify_game(mode=="--keep-away" ? "KeepAway" : mode=="--titanium" ? "Titanium" : "X-Caliber");
     if (mode == "--big-guns")
       VerifyHostModuleMedia(media,"Demo/Games/BigGuns.HC","BigGuns.HC","Demo/Games");
     if (mode=="--dun-gen" || mode=="--castle-frankenstein" || mode=="--black-diamond") {
@@ -585,8 +585,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         for (const auto *name:{"BlackDiamond.HC","Talons.HC","FlatTops.HC",
                                "DunGen.HC","CastleFrankenstein.HC","ZoneOut.HC",
                                "Varoom.HC","Rocket.HC","RocketScience.HC","BattleLines.HC",
-                               "BomberGolf.HC","RawHide.HC","Squirt.HC","Wenceslas.HC"})
+                               "BomberGolf.HC","RawHide.HC","Squirt.HC","Wenceslas.HC",
+                               "TheDead.HC","TreeCheckers.HC"})
           VerifyHostModuleMedia(media,fs::path("Demo/Games")/name,name,"Demo/Games");
+        verify_game("KeepAway");
+        verify_game("X-Caliber");
         for (const auto *name:{"Stadium.HC","StadiumBG.GR","StadiumGen.HC"})
           VerifyHostModuleMedia(media,fs::path("Demo/Games/Stadium")/name,name,"Demo/Games/Stadium");
         VerifyHostModuleMedia(media,"Demo/MultiCore/LoadTest.HC","LoadTest.HC","Demo/MultiCore");

@@ -13,6 +13,19 @@ static void VerifyOSTestSuiteBuild(CCharacterGraphicsTest &test,std::string_view
         "Original OSTestSuite source extent differs from the pinned DVD");
   Check(CaptureCompilerMemory(test.vm,test.dir/"OSTestSuite.HC",address,size)==source,
         "Original OSTestSuite bytes differ from the pinned DVD");
+  const bool games=mode.starts_with("--ostest-games");
+  if (games) {
+    // Use the DVD's exact declarations and calls in two separate RAM files.
+    // The normal run below still starts at BlackDiamond on the original DVD.
+    const std::string_view text(reinterpret_cast<const char *>(source.data()),size);
+    const auto defs=text.find("U0 OSTestSuite()");
+    const auto begin=text.find(R"(TS("RawHide");)",defs);
+    const auto end=text.find(R"(TS("RadixDort");)",begin);
+    Check(defs<begin && begin<end && end<size,"Missing late-game suite boundaries");
+    test.enter_setup("FileWrite(\"B:/Defs.HC\",tssrc,"+std::to_string(defs)+");");
+    test.enter_setup("FileWrite(\"B:/Games.HC\",tssrc+"+std::to_string(begin)+","+
+                     std::to_string(end-begin)+");");
+  }
   test.cmd("Free(tssrc);");
   if (test.reference) {
     const auto project=fs::path("Linux/Fixtures/OSTestSuite.PRJ");
@@ -64,14 +77,27 @@ static void VerifyOSTestSuiteBuild(CCharacterGraphicsTest &test,std::string_view
   const auto initial_tasks=tasks();
   Check(initial_tasks.size()>1,"Missing OSTestSuite scheduler task chain");
   test.vm.ResetDeadline(600s);
-  test.cmd(R"(ExeFile("T:/Misc/OSTestSuite.HC");)");
+  if (games) {
+    if (!mode.starts_with("--ostest-games-fresh")) {
+      test.cmd(R"(RegWrite("TempleOS/XCaliber","I64 best_score=0;\nI64 msg_flags=3;\n");)");
+    }
+    test.cmd(R"(ExeFile("B:/Defs.HC");)");
+    test.cmd(R"(ts_t0=tS;ts_i=18;"TS ready %d\n",ts_i;)");
+    test.wait_text("TS ready 18");
+    test.cmd(R"(ExeFile("B:/Games.HC");"TS games %d DONE\n",ts_i;)");
+  } else
+    test.cmd(R"(ExeFile("T:/Misc/OSTestSuite.HC");)");
   const bool prefix=mode.starts_with("--ostest-prefix");
   const bool titanium_entry=mode.starts_with("--ostest-prefix-titanium");
-  constexpr std::string_view names[]{"0. BlackDiamond","1. Talons","2. FlatTops",
+  constexpr std::string_view opening[]{"0. BlackDiamond","1. Talons","2. FlatTops",
       "3. DunGen","4. FPS","5. ZoneOut","6. Varoom","7. Rocket",
       "8. RocketScience","9. BattleLines","10. BigGuns","11. FlapBat",
       "12. Titanium","13. ToTheFront"};
-  std::array<bool,std::size(names)> started{};
+  constexpr std::string_view later[]{"18. RawHide","19. KeepAway","20. XCaliber",
+      "21. Wenceslas","22. BomberGolf","23. TheDead","24. TreeCheckers"};
+  const std::span<const std::string_view> names=games?
+      std::span<const std::string_view>(later):std::span<const std::string_view>(opening);
+  std::vector<bool> started(names.size());
   uint64_t last=UINT64_MAX;
   std::string last_desc;
   auto changed=Clock::now();
@@ -88,20 +114,29 @@ static void VerifyOSTestSuiteBuild(CCharacterGraphicsTest &test,std::string_view
     }
     const auto cells=test.capture();
     // An incremented progress counter alone is not evidence that a game ran.
-    // User() creates another task; require the live draw callback as well.
-    if (stage<std::size(names) && desc.find(names[stage])!=std::string::npos &&
-        !started[stage]) {
+    // User() starts a child of Adam. Exclude popup and input filter tasks.
+    const auto index=games?stage-18:stage;
+    if (index<names.size() && desc.find(names[index])!=std::string::npos &&
+        !started[index]) {
       for (const auto task:tasks()) {
         if (std::find(initial_tasks.begin(),initial_tasks.end(),task)!=initial_tasks.end() ||
             ReadPhysical<1>(test.vm,task+offsetof(CTask,task_signature),'w')[0]!=
                 TASK_SIGNATURE_VAL)
           continue;
-        if (ReadPhysical<1>(test.vm,task+offsetof(CTask,draw_it))[0]) {
-          started[stage]=true;
-          std::cout<<"OSTestSuite entered gameplay for "<<names[stage]<<std::endl;
+        if (ReadPhysical<1>(test.vm,task+offsetof(CTask,parent_task))[0]==progress[2] &&
+            ReadPhysical<1>(test.vm,task+offsetof(CTask,draw_it))[0]) {
+          started[index]=true;
+          std::cout<<"OSTestSuite entered gameplay for "<<names[index]<<std::endl;
           break;
         }
       }
+    }
+    if (games && test.visible(cells).find("TS games 25 DONE")!=std::string::npos) {
+      Check(std::all_of(started.begin(),started.end(),[](bool value){return value;}),
+            "A late game returned without a live draw callback");
+      test.snapshot("ostest-games");
+      std::cout<<"Original game sequences returned from RawHide through TreeCheckers\n";
+      return;
     }
     if (titanium_entry && stage==12 && started[12]) {
       Check(std::all_of(started.begin(),started.begin()+13,[](bool value){return value;}),
@@ -117,7 +152,7 @@ static void VerifyOSTestSuiteBuild(CCharacterGraphicsTest &test,std::string_view
       std::cout<<"Original OSTestSuite ran the first fourteen games and reached Psalmody\n";
       return;
     }
-    if (test.visible(cells).find("Elapsed Time:")!=std::string::npos && stage==0) {
+    if (!games && test.visible(cells).find("Elapsed Time:")!=std::string::npos && stage==0) {
       Check(std::all_of(started.begin(),started.end(),[](bool value){return value;}),
             "OSTestSuite elapsed report appeared without running the original prefix");
       test.snapshot("ostest-completed");

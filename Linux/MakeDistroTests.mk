@@ -114,7 +114,7 @@ DISTRO_APP_TESTS += test-pointer-right
 DISTRO_APP_TESTS += test-assignment-address test-register-arithmetic test-bling
 DISTRO_APP_TESTS += test-home-snippets test-help-symbols
 DISTRO_APP_TESTS += test-float-equality
-DISTRO_APP_TESTS += test-ostest-build test-ostest-prefix-titanium
+DISTRO_APP_TESTS += test-ostest-build test-ostest-prefix-titanium test-ostest-games
 .PHONY: test-flood-spans-4
 test-flood-spans-4: $(DISTRO_PROBE_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --flood-spans "$(QEMU)" $(DISTRO_PROBE_ISO) $(BUILD)/flood-spans-4 4
@@ -174,11 +174,11 @@ ifneq ($(strip $(SCHEDULED_FRAMES) $(SCHEDULED_PROFILE) $(SCHEDULED_LOS)),)
 DISTRO_PROBE_TESTS += test-big-guns test-tree-checkers test-to-the-front test-dun-gen test-black-diamond
 endif
 
-.PHONY: $(DISTRO_APP_TESTS) test-ostest-prefix
+.PHONY: $(DISTRO_APP_TESTS) test-ostest-prefix test-ostest-games-fresh
 $(DISTRO_PROBE_TESTS): test-%: $(DISTRO_PROBE_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --$* "$(QEMU)" $< $(BUILD)/$*
 
-$(filter-out $(DISTRO_PROBE_TESTS),$(DISTRO_APP_TESTS)) test-ostest-prefix: test-%: $(ISO) $(BOOT_TEST)
+$(filter-out $(DISTRO_PROBE_TESTS),$(DISTRO_APP_TESTS)) test-ostest-prefix test-ostest-games-fresh: test-%: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --$* "$(QEMU)" $< $(BUILD)/$*
 
 test: test-digital-logic $(DISTRO_APP_TESTS)

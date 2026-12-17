@@ -129,8 +129,10 @@ extern "C" CJob *TaskTextCpp(CTask *srv, CTask *master, const char *data, int64_
       srv->next_input_filter_task = task;
       task->next_input_filter_task->last_input_filter_task = task;
     }
-  } else
+  } else {
+    asm volatile("cli" : : : "memory");
     task = srv->next_input_filter_task;
+  }
   bool posted = task && JobPost(job, task);
   SetRFlags(old_flags);
   if (!posted) {
@@ -240,11 +242,34 @@ static bool JobRunnable(const CJobCtrl &ctrl)
           job->job_code == JOBT_SPAWN_TASK);
 }
 
-bool TaskJobIdle(CTask *task)
+// The producer may be on another CPU. Inspect and unlink the head under
+// JobPost's lock, then release it before running any pending commands.
+CJob *JobInput(CTask *task,int64_t code,uint64_t run_flags)
+{
+  auto &ctrl=task->srv_ctrl;
+  for (;;) {
+    {
+      CMemLock lock(reinterpret_cast<uint64_t &>(ctrl.flags));
+      auto *job=ctrl.next_waiting;
+      if (job==reinterpret_cast<CJob *>(&ctrl.next_waiting))
+        return nullptr;
+      if (job->job_code==code) {
+        QueRem(*job);
+        return job;
+      }
+      if (task!=CurrentTask() || !JobRunnable(ctrl))
+        return nullptr;
+    }
+    JobsHndlrCpp(run_flags,task);
+  }
+}
+
+bool TaskJobIdle(CTask *task,bool input)
 {
   auto &ctrl = task->srv_ctrl;
   CMemLock lock(reinterpret_cast<uint64_t &>(ctrl.flags));
-  if (JobRunnable(ctrl))
+  if (input ? ctrl.next_waiting!=reinterpret_cast<CJob *>(&ctrl.next_waiting)
+            : JobRunnable(ctrl))
     return false;
   __atomic_fetch_or(&task->task_flags, TASKF_IDLE | TASKF_AWAITING_MSG,
                     __ATOMIC_RELEASE);

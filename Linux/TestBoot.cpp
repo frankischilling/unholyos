@@ -1475,9 +1475,9 @@ int main(int argc, char **argv)
        mode == "--task-output" || mode == "--task-output-reference" ||
        mode == "--hash-lookup" || mode == "--hash-lookup-reference" ||
        mode == "--processor-services" || mode == "--processor-services-reference" ||
-       mode == "--task-wait" || mode == "--task-wait-reference" ||
-       std::string_view(argv[1]) == "--cluster-entry" ||
-       std::string_view(argv[1]) == "--cluster-entry-reference" ||
+       mode=="--task-wait" || mode=="--task-wait-reference" ||
+       mode=="--task-wait-smp" || mode=="--task-wait-smp-reference" ||
+       mode=="--cluster-entry" || mode=="--cluster-entry-reference" ||
        mode=="--disk-cache" || mode=="--disk-cache-reference" ||
        mode=="--disk-cache-smp" || mode=="--disk-cache-smp-reference" ||
        std::string_view(argv[1]) == "--storage-lifecycle" ||
@@ -1692,7 +1692,7 @@ int main(int argc, char **argv)
                                          : std::span<const CTextProbe>(doc_callbacks_probes);
     else if (task_probe)
       text_probes=mode.starts_with("--task-output") ? std::span<const CTextProbe>(task_output_probes)
-                                                   : std::span(&task_wait_probe,1);
+          : mode.starts_with("--task-wait-smp") ? std::span<const CTextProbe>(task_queue_smp) : task_wait_probes;
     else if (cluster_entry_probe)
       text_probes = cluster_entry_probes;
     else if (disk_cache_probe)
@@ -1833,7 +1833,7 @@ int main(int argc, char **argv)
                                 mode == "--var-init-runtime-reference";
       const char *memory = large_memory ? "3072" : "512";
       CMonitor vm(argv[2], argv[3], dir, "pc", memory, false, {}, false,
-                  reference,false,{},mode.starts_with("--disk-cache-smp")?"4":"1");
+                  reference,false,{},mode.starts_with("--disk-cache-smp") || mode.starts_with("--task-wait-smp")?"4":"1");
       vm.Connect();
       if (!text_probes.empty() && !reference && !bit_field_probe &&
           !function_records_layout_probe && !memory_dump_probe && !doc_song &&

@@ -1060,9 +1060,14 @@ constexpr CTextProbe task_output_probes[]{
     {"char-echo", "/CharEchoProbe.HC", "", "Character echo ", "DONE",
      "Character echo 3F 2 2 DONE\n", {}, true}};
 
-constexpr CTextProbe task_wait_probe{
-    "task-wait", "/TaskWaitProbe.HC", "", "Task waits ", "DONE",
-    "Task waits FF DONE\n", {}, true};
+constexpr CTextProbe task_wait_probes[]{
+    {"task-wait", "/TaskWaitProbe.HC", "", "Task waits ", "DONE",
+     "Task waits FF DONE\n", {}, true},
+    {"key-queue", "/TaskKeyQueueProbe.HC", "", "Key queue ", "DONE",
+     "Key queue 1F 0/1 DONE\n", {}, true}};
+constexpr CTextProbe task_queue_smp[]{
+    {"key-queue-smp", "/TaskKeyQueueProbe.HC", "", "Key queue ", "DONE",
+     "Key queue 1F 1/4 DONE\n", {}, true}};
 
 constexpr std::string_view fat_reject_exceptions[]{"BlkDev"};
 constexpr CTextProbe fat_reject_probe{
