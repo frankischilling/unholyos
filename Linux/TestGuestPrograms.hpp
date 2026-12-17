@@ -1444,7 +1444,8 @@ inline void CCharacterGraphicsTest::RunPrograms()
       const bool debugger_probe = map_compile || funseg_cache || stack_probe ||
                                   raw_vga || raw_report;
       // Stock Cmp can take longer than the editor wait on a busy QEMU host.
-      const unsigned attempts = reference && map_compile ? 1000 : 180;
+      // Two persistent ATA reads each take four one-second attempts.
+      const unsigned attempts=reference && (map_compile || probe_name=="ata-fault") ? 1000 : 180;
       std::array<uint64_t, 3> mouse{};
       if (god_input || god_song) {
         cmd(R"("GIM %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");

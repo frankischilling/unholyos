@@ -637,6 +637,8 @@ static uint64_t FReadBuffered(CFile *f, uint8_t *buf, int64_t blk, int64_t cnt,
   return 0;
 }
 
+extern "C" uint64_t BlkReadGuestCpp(CDrv *dv,uint8_t *buf,int64_t blk,int64_t cnt);
+
 static uint64_t FBlkRead2(CFile *f, uint8_t *buf, int64_t blk, int64_t cnt,
                           bool guest)
 {
@@ -670,8 +672,12 @@ static uint64_t FBlkRead2(CFile *f, uint8_t *buf, int64_t blk, int64_t cnt,
     if (__int128(start)+blk+cnt>f->dv->size ||
         !BlkReadCpp(f->dv,buf,start+blk,cnt))
       return false;
-  } else if (!FBlkExtent(f,blk,cnt) || !BlkReadCpp(f->dv,buf,f->de.clus+blk,cnt))
-    return false;
+  } else {
+    if (!FBlkExtent(f,blk,cnt)) return false;
+    // A failed contiguous read leaves fblk_num at the previous position.
+    if (!(guest ? BlkReadGuestCpp(f->dv,buf,f->de.clus+blk,cnt)
+                : BlkReadCpp(f->dv,buf,f->de.clus+blk,cnt))) return false;
+  }
   f->fblk_num = blk + cnt;
   return true;
 }

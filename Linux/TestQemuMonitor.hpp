@@ -4,7 +4,7 @@
 #include <cstdlib>
 
 static void WriteQemuDiskFault(const fs::path &path, const char *event,
-                               uint64_t sector, bool once)
+                               uint64_t sector, bool once,const char *iotype=nullptr)
 {
   std::ofstream config(path);
   config << "[inject-error]\n"
@@ -12,6 +12,8 @@ static void WriteQemuDiskFault(const fs::path &path, const char *event,
          << "errno = \"" << EIO << "\"\n"
          << "sector = \"" << sector << "\"\n"
          << "once = \"" << (once ? "on" : "off") << "\"\n";
+  if (iotype)
+    config << "iotype = \"" << iotype << "\"\n";
   config.close();
   Check(bool(config), "Could not write ATA fault configuration");
 }

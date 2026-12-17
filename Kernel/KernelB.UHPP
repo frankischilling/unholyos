@@ -657,8 +657,9 @@ uint32_t ATAProbe(const CBlkDev &bd);
 bool ATAReadCapacity(CBlkDev &bd);
 bool ATAReadCapacity(CBlkDev &bd,uint16_t (&id)[256]);
 bool ATAReadBytes(CBlkDev &bd, uint8_t *buf, uint64_t pos, size_t bytes);
-bool ATAWriteBytes(CBlkDev &bd,const uint8_t *buf,uint64_t pos,size_t bytes,
-                   bool count_writes);
+enum class CBlkResult : uint8_t {Rejected,Done,ATAError,ATAIdleError};
+CBlkResult ATAWriteBytes(CBlkDev &bd,const uint8_t *buf,uint64_t pos,size_t bytes,
+                         bool count_writes);
 bool ATAPIStartStop(const CBlkDev &bd, bool start);
 bool ATAPIPreventRemoval(const CBlkDev &bd, bool prevent);
 bool ATAPIReadCapacity(CBlkDev &bd);
