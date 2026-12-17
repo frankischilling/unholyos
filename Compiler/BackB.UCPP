@@ -536,8 +536,28 @@ bool ICAssignPostIncDec(CCodeOut &out,const CIntermediateCode *code,
   return true;
 }
 
-void ICToBool(CCodeOut &out,uint8_t reg)
+bool ICToBool(CCodeOut &out,const CIntermediateCode *code,
+              const CIntermediateCode &node,unsigned depth,unsigned slots)
 {
+  const auto &arg=code[node.left];
+  uint8_t reg=ICLocalReg(arg);
+  CBranchMemory mem;
+  if (arg.type==RT_F64 && arg.code==IC_DEREF &&
+      (arg.local_reg || ICBranchMemory(out,code,arg,mem))) {
+    // OptPass4 forwards the converted load to ICToBool in RDX.
+    if (arg.local_reg) {
+      out.PushReg(arg.local_reg);
+      out.FloatMem(0xDD,0,0);
+    } else {
+      out.Bytes(0x48,0x83,0xEC,8); // SUB RSP,8
+      ICBranchMemOp(out,CMemOp::FltLoad,RT_F64,mem);
+    }
+    out.FloatMem(0xDD,1,0); // FISTTP qword [RSP]
+    reg=2;
+    out.PopReg(reg);
+  } else if (!reg && !EmitValue(out,code,node.left,depth+1,slots,RT_I64))
+    return false;
   out.Test(reg);
   out.Bytes(0x0F,0x95,0xC0,0x48,0x0F,0xB6,0xC0); // SETNZ AL / MOVZX RAX,AL
+  return !out.failed;
 }

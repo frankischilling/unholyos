@@ -5909,6 +5909,19 @@ runs the optimizer before sizing and emitting either JIT or AOT code.
 The emitter handles `IC_ADD_CONST`, `IC_SUB_CONST`, `IC_SHL_CONST`, and
 `IC_SHR_CONST` using the reference opcode identifiers.
 
+`OptPass012.HC` tests an immediate's bits for `ToBool` before it applies
+the pending integer conversion. Both `ToBool(-0.0)` and `ToBool(0.125)`
+yield one. Loading 0.125 from an F64 variable first gives the integer
+zero. An explicit `ToI64` also truncates a literal before the test.
+
+`OptPass789A.HC` emits integer squares, absolute values, signs, min/max
+comparisons and character conversion even when their inputs are literals.
+`LiteralIntrinsicProbe.HC` checks carry and RDX across these calls. For
+floating-point templates, `BackFB.UCPP` passes a binary64 value through
+RAX at the ends of a chain. Consecutive operations can share ST0. The
+single-operand NASM spelling `FMUL ST0` selects the `D8 C8` encoding
+that TempleOS emits for `FMUL ST0,ST0` in `Compiler/Templates.HC`.
+
 Integer operations preserve the existing 64-bit intermediate semantics;
 constant division faults remain executable. As in
 `Compiler/OptPass012.HC::IC_DIV`, run-time division by a literal integer

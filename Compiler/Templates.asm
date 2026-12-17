@@ -112,7 +112,7 @@ CMP_TEMPLATES:
 .sqr:
   PUSH RAX
   FLD QWORD [RSP]
-  FMUL ST0,ST0
+  FMUL ST0 ; D8 C8, the ST0 destination encoding from Templates.HC
   FSTP QWORD [RSP]
   POP RAX
 .abs:
@@ -207,7 +207,7 @@ CMP_TEMPLATES_DONT_PUSH_POP:
   FST QWORD [RSP]
   POP RAX
 .sqr:
-  FMUL ST0,ST0
+  FMUL ST0
 .abs:
   FABS
 .sqrt:
