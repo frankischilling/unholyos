@@ -1002,6 +1002,7 @@
       KERNEL_EXPORT("IsSysDbg", reinterpret_cast<uintptr_t>(IsSysDbgHC))
       KERNEL_EXPORT("DbgMode", reinterpret_cast<uintptr_t>(DbgModeHC))
       KERNEL_EXPORT("IsDbgMode", reinterpret_cast<uintptr_t>(IsDbgModeHC))
+      KERNEL_EXPORT("MPCPURep", reinterpret_cast<uintptr_t>(MPCPURepEntry))
       KERNEL_EXPORT("CPURep", reinterpret_cast<uintptr_t>(CPURepHC))
       KERNEL_EXPORT("PCIRep", reinterpret_cast<uintptr_t>(PCIRepHC))
       KERNEL_EXPORT("MemBIOSRep", reinterpret_cast<uintptr_t>(MemBIOSRepHC))

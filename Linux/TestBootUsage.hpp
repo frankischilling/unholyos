@@ -83,6 +83,7 @@ static void PrintBootUsage(const char *program)
             << " --adam-task[-reference|-aot] qemu image.iso [capture-dir]\n"
             << " --dev-info[-source][-reference] | --pci-bios[-reference] qemu image.iso [capture-dir]\n"
             << " --cpu-rep[-reference] qemu image.iso [capture-dir]\n"
+            << " --cpu-workers[-reference] qemu image.iso [capture-dir]\n"
             << " --endian[-reference] qemu image.iso [capture-dir]\n"
             << " --registry[-reference] qemu image.iso [capture-dir]\n"
             << " --once[-reference] qemu image.iso [capture-dir]\n"

@@ -8229,8 +8229,16 @@ The report uses the reference's packed completion record. It explicitly
 parents the workers to the reporting task so task teardown stops the
 workers before their caller's stack and heap are reclaimed. The reference
 uses the scheduler's default parent. The completion word holds 64 worker
-bits. UnholyOS initializes only CPU 0, and multicore reporting remains
-unverified.
+bits. The native report returns early above 64 CPUs.
+
+`Adam/CPURep.UHPP` shares the packed 26-byte record with the compiler.
+The HolyC members `swaps` and `cycles` keep the original `I64 **` types.
+The native worker accesses each array as one 64-bit word per CPU.
+`CCPURep` and `MPCPURep` are private. Their source links and the public
+`CPURep` link open the archived `Adam/CPURep.HC` in the help index.
+`make test-cpu-rep` checks the single-core report and profiler, then
+starts a four-core guest. It looks up the worker, starts one instance
+on each CPU, checks both arrays and reads the four rows of the full report.
 
 `Kernel/KMain.UCPP` enters `SrvTaskContCpp` after starting the terminals
 and sets `RLF_ADAM_SERVER` at the point corresponding to `KMain` in

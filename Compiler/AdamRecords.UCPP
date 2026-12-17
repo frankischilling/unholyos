@@ -1,4 +1,5 @@
 #include "../Kernel/KernelB.UHPP"
+#include "../Adam/CPURep.UHPP"
 #include "../Adam/DolDoc/DocGr.UHPP"
 #include "../Adam/Ctrls/CtrlsBttn.UHPP"
 #include "../Adam/Ctrls/CtrlsSlider.UHPP"
@@ -957,10 +958,38 @@ static bool CmpSoundEffectFrameData(CHashTable *table)
   return true;
 }
 
+static bool CmpCPURepData(CHashTable *table)
+{
+  auto *cls=CmpKernelClass(table,"CCPURep",sizeof(CCPURep),false);
+  auto *flag=FindType("Bool",table),*i64=FindType("I64",table);
+  if (!cls || !flag || !i64)
+    return false;
+  const struct {
+    const char *name;
+    CHashClass *type;
+    size_t offset;
+  } fields[]{
+    {"mp_start",flag,offsetof(CCPURep,mp_start)},
+    {"mp_end",flag,offsetof(CCPURep,mp_end)},
+    {"mp_not_done_flags",i64,offsetof(CCPURep,mp_not_done_flags)},
+    {"swaps",i64+2,offsetof(CCPURep,swaps)},
+    {"cycles",i64+2,offsetof(CCPURep,cycles)},
+  };
+  auto *heap=CurrentTask()->data_heap;
+  for (const auto &field:fields) {
+    auto *name=StrNew(field.name,heap);
+    if (!name || !MemberAdd(*cls,name,*field.type,field.offset)) {
+      Free(name);
+      return false;
+    }
+  }
+  return true;
+}
+
 bool CmpAdamSourceLinks(CHashTable *table)
 {
   enum {Screen,Shortcut,Movie,Audio,Sound,Wave,Music,Clock,
-        CaptureData,Speaker,Capture,CaptureGlobal};
+        CaptureData,Speaker,Capture,CaptureGlobal,Processor};
   const struct {
     const char *file,*index;
   } sections[]{
@@ -978,8 +1007,9 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"Doc/Source/Kernel/KMisc.HC.Z","Snd"},
     {"Doc/Source/Kernel/KMisc.HC.Z","ScrnCast;Cmd Line (Typically)"},
     {"Doc/Source/Kernel/KGlbls.HC.Z","ScrnCast;Cmd Line (Typically)"},
+    {"Doc/Source/Adam/CPURep.HC.Z","Info;Time/CPU Cycles;Processor"},
   };
-  static_assert(sizeof(sections)/sizeof(*sections)==CaptureGlobal+1);
+  static_assert(sizeof(sections)/sizeof(*sections)==Processor+1);
   // These links open Terry A. Davis's original declarations and help comments.
   const struct {
     const char *name;
@@ -988,6 +1018,8 @@ bool CmpAdamSourceLinks(CHashTable *table)
     bool is_public;
     uint32_t type=HTT_FUN;
   } symbols[]{
+    {"CCPURep",2,Processor,false,HTT_CLASS},
+    {"MPCPURep",10,Processor,false}, {"CPURep",26,Processor,true},
     {"CAUData",3775,CaptureData,true,HTT_CLASS},
     {"CSndData",3781,CaptureData,false,HTT_CLASS},
     {"CScrnCastGlbls",3788,CaptureData,true,HTT_CLASS},
@@ -1582,5 +1614,5 @@ bool CmpAdamRecords(CHashTable *table, CHashClass *task)
          CmpCtrlData(table, task) && CmpTransformFormData(table) &&
          CmpInsRegData(table) &&
          CmpProgressData(table) && CmpODERecords(table,task) && CmpProfilerData(table) &&
-         CmpClassReportData(table, *task);
+         CmpCPURepData(table) && CmpClassReportData(table, *task);
 }

@@ -1,0 +1,15 @@
+#pragma once
+
+#include "../Kernel/KernelB.UHPP"
+
+struct __attribute__((packed)) CCPURep
+{
+  uint8_t mp_start,mp_end;
+  uint64_t mp_not_done_flags;
+  // Adam/CPURep.HC declares I64 ** but reads and writes one word per CPU.
+  int64_t *swaps,*cycles;
+};
+
+static_assert(sizeof(CCPURep)==26 && offsetof(CCPURep,mp_start)==0 &&
+              offsetof(CCPURep,mp_end)==1 && offsetof(CCPURep,mp_not_done_flags)==2 &&
+              offsetof(CCPURep,swaps)==10 && offsetof(CCPURep,cycles)==18);

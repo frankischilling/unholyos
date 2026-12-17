@@ -708,6 +708,8 @@ int main(int argc, char **argv)
       return 1;
     }
   }
+  if ((argc==4 || argc==5) && (mode=="--cpu-workers" || mode=="--cpu-workers-reference"))
+    return TestCPUWorkers(argc,argv,mode.ends_with("-reference"));
   if ((argc == 4 || argc == 5) &&
       (mode == "--adam-startup" || mode == "--adam-startup-reference" ||
        mode == "--gr-text-composition" || mode == "--gr-text-composition-reference" ||
@@ -727,8 +729,7 @@ int main(int argc, char **argv)
       probes = dev_info_probes;
     else if (mode.starts_with("--pci-bios"))
       probes = pci_bios_probes;
-    else if (mode.starts_with("--cpu-rep"))
-      probes = cpu_rep_probes;
+    else if (mode.starts_with("--cpu-rep")) probes = cpu_rep_probes;
     else if (mode.starts_with("--endian"))
       probes = endian_probes;
     char path[] = "/tmp/unholyos-adam-startup-XXXXXX";
