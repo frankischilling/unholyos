@@ -146,6 +146,57 @@ static void VerifyRayEdges(CCharacterGraphicsTest &test)
   std::cout << "Verified 4096 horizontal ray records including padding\n";
 }
 
+static void VerifyDitherRays(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(180s);
+  test.upload(fs::absolute("Linux/Fixtures/DitherRaysProbe.HC"),true,true,true);
+  test.cmd("DitherRays;");
+  constexpr int cases=8192,stride=80,bytes=cases*stride+8*24;
+  const auto [records,ray,minus]=test.addresses("DITHERROWS ",{bytes,1,1},1800);
+  if (!test.reference)
+    Check(ray==ReadBootExport(test.vm,"GrRayLen") &&
+              minus==ReadBootExport(test.vm,"GrRayLenMinus"),
+          "Dithered rays did not resolve to the native entries");
+  const auto data=FileRead(CaptureGuestFile(
+      test.vm,test.dir/"dither-rays.bin",records,bytes));
+  for (int i=0;i<cases;i++) {
+    const int left=i&7,right=24+((i>>3)&7),seed=(i>>6)&31,y=(i>>11)&1;
+    std::array<uint8_t,64> pixels;
+    pixels.fill(0xFE);
+    std::fill(pixels.begin()+y*32+left,pixels.begin()+y*32+right+1,0x11);
+    int end=seed,count=0;
+    if (seed<31) {
+      const auto inside=[&](int x){return left<=x && x<=right;};
+      auto paint=[&](int x) {
+        pixels[y*32+x]=((x^y)&1) ? 0xEB : 0x82;
+        count++;
+      };
+      while (inside(end))
+        paint(end++);
+      end--;
+      for (int x=seed-1;inside(x);x--)
+        paint(x);
+    }
+    const int row=i*stride;
+    if (ReadLE(data,row,8)!=uint64_t(count) || ReadLE(data,row+8,8)!=uint64_t(end) ||
+        !std::equal(pixels.begin(),pixels.end(),data.begin()+row+16))
+      throw std::runtime_error("Dithered ray differs in case "+std::to_string(i));
+  }
+  for (int i=0;i<8;i++) {
+    const int row=cases*stride+i*24;
+    std::array<uint8_t,16> pixels;
+    pixels.fill(4);
+    if (!(i&3))
+      std::fill(pixels.begin()+7,pixels.begin()+13,15);
+    Check(ReadLE(data,row,8)==((i&3) ? 10U : 4U) &&
+              std::equal(pixels.begin(),pixels.end(),data.begin()+row+8),
+          "Flood fill ignored a boundary flag byte");
+  }
+  test.cmd("Free(dr_rows);8*9;");
+  test.wait_text("ans=0x00000048=72");
+  std::cout<<"Verified 8192 dithered rays including both row parities and padding\n";
+}
+
 static void VerifyFloodRays(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(180s);
@@ -253,5 +304,6 @@ static void VerifyFloodSpans(CCharacterGraphicsTest &test, std::string cpus)
   }
   VerifyFloodRays(test);
   VerifyRayEdges(test);
+  VerifyDitherRays(test);
   VerifyFloodBranches(test);
 }

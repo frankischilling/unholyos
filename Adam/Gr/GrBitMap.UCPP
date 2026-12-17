@@ -1027,12 +1027,12 @@ static bool GrRayCellsAllowed(const CDC *dc)
 // GrRayStart checked the seed. With an aligned window origin the next
 // cell starts at the same boundary in window and screen coordinates.
 template <bool paint>
-static int64_t GrRayCells(CDC *dc, int64_t x, int64_t y, int64_t step)
+static int64_t GrRayCells(CDC *dc, int64_t x, int64_t y, int64_t step,
+                          uint64_t ink=0)
 {
   auto *row = dc->body + y * dc->width_internal;
   const auto target = uint64_t(dc->color2.c0.color) * 0x0101010101010101ULL;
   const bool not_color = dc->flags & DCF_FILL_NOT_COLOR;
-  const auto ink = uint64_t(dc->color.c0.color) * 0x0101010101010101ULL;
   int64_t left = 0, right = dc->width - 1, res = 0;
   uint64_t cells = 0;
   uint16_t win_z = 0;
@@ -1048,6 +1048,7 @@ static int64_t GrRayCells(CDC *dc, int64_t x, int64_t y, int64_t step)
     }
   }
   const auto first = (y >> 3) * TEXT_COLS;
+  constexpr uint64_t high=0x8080808080808080ULL;
   // Only the leading pixel is clipped. A run can fill the row padding.
   while (x >= left && x <= right) {
     const uint64_t index = first + (x >> 3);
@@ -1056,17 +1057,32 @@ static int64_t GrRayCells(CDC *dc, int64_t x, int64_t y, int64_t step)
     auto *cell = row + (x & ~7);
     const auto offset = x & 7;
     const auto word = GrRayWord(cell);
-    if ((step > 0 ? offset == 0 : offset == 7) && !not_color &&
-        word == target) {
-      if constexpr (paint)
+    if ((step>0 ? offset==0 : offset==7) &&
+        (not_color ? GrRayDiff(word^target)==high : word==target)) {
+      if constexpr (paint) {
+        // The seed cell already matched. Only combine adjacent cells when
+        // no intervening window coverage check can stop the ray.
+        if (!cells && (step>0 ? right-x>=24 : x-left>=31)) {
+          const auto a=GrRayWord(cell+step*8)^target;
+          const auto b=GrRayWord(cell+step*16)^target;
+          const auto c=GrRayWord(cell+step*24)^target;
+          if (not_color ? (GrRayDiff(a)&GrRayDiff(b)&GrRayDiff(c))==high : !(a|b|c)) {
+            for (int i=0;i<4;i++)
+              __builtin_memcpy(cell+i*step*8,&ink,8);
+            res+=32;
+            x+=step*32;
+            continue;
+          }
+        }
         __builtin_memcpy(cell, &ink, 8);
+      }
       res += 8;
       x += step * 8;
       continue;
     }
     uint64_t stop = GrRayDiff(word ^ target);
     if (not_color)
-      stop ^= 0x8080808080808080ULL;
+      stop ^= high;
     const auto room = step > 0 ? 8 - offset : offset + 1;
     int64_t n = room;
     if (step > 0) {
@@ -1079,9 +1095,10 @@ static int64_t GrRayCells(CDC *dc, int64_t x, int64_t y, int64_t step)
     if constexpr (paint) {
       if (n == 8)
         __builtin_memcpy(cell, &ink, 8);
-      else
-        __builtin_memset(cell + (step > 0 ? offset : room - n),
-                         dc->color.c0.color, n);
+      else {
+        const auto start=step>0 ? offset : room-n;
+        __builtin_memcpy(cell+start,reinterpret_cast<const uint8_t *>(&ink)+start,n);
+      }
     }
     res += n;
     if (n < room)
@@ -1128,14 +1145,15 @@ int64_t GrRayLen(CDC *dc, int64_t *x1, int64_t y, int64_t z, int32_t *db)
   const int64_t x2 = x, d = y * dc->width_internal;
   if (!db && !(dc->flags & (DCF_LOCATE_NEAREST | DCF_RECORD_EXTENTS)) &&
       (dc->color.c0.rop == ROPB_EQU || dc->color.c0.rop == ROPB_MONO) &&
-      !(dc->color.c1.rop & (ROPBF_DITHER | ROPBF_PROBABILITY_DITHER)) &&
+      !(dc->color.c1.rop & ROPBF_PROBABILITY_DITHER) &&
       __builtin_bit_cast(uint32_t, dc->color2) <= UINT8_MAX &&
       GrRayCellsAllowed(dc)) {
-    const auto right = GrRayCells<true>(dc, x, y, 1);
+    const auto ink=GrRayInk(dc,y);
+    const auto right = GrRayCells<true>(dc, x, y, 1, ink);
     *x1 = x + right - 1;
     if (dc->flags & DCF_SCRN_BITMAP)
       *x1 -= uint64_t(dc->win_task->scroll_x);
-    return right + GrRayCells<true>(dc, x - 1, y, -1);
+    return right + GrRayCells<true>(dc, x - 1, y, -1, ink);
   }
   auto *dst = dc->body + d;
   if (db)

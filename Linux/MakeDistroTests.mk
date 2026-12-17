@@ -2,6 +2,12 @@
 test-digital-logic: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --digital-logic "$(QEMU)" $(ISO) $(BUILD)/digital-logic
 
+# TimeClock runs on the rebuilt DVD. Vocabulary runs with the word searches.
+.PHONY: test-original-apps
+test-original-apps: test-boot-startup-512 test-search-demos test-digital-logic \
+	test-gr-models test-span test-to-the-front test-keep-away test-titanium \
+	test-x-caliber test-strut test-budget test-psalmody
+
 DISTRO_APP_TESTS := test-raindrops test-mass-spring test-window-zbuf test-gr-models test-pan-text test-palette-demo test-grid-demo test-lines-demo test-raw-graphics-demos test-shadow-demo test-char-animation
 DISTRO_APP_TESTS += test-span
 DISTRO_APP_TESTS += test-sprite-plot-3d test-sprite-raw test-speedline-demo test-wait-cursor test-font-editor test-zoom-planes test-text-foreground

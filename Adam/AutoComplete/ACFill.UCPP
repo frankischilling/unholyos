@@ -78,7 +78,7 @@ static uint8_t *ACDFieldEnd(uint8_t *field, const uint8_t *end)
   return field;
 }
 
-static uint8_t *ACDRecord(const char *word, size_t *record_size)
+static uint8_t *ACDRecord(const char *word,int64_t def_num)
 {
   if (!word || !*word || !ac.hash_table)
     return nullptr;
@@ -120,20 +120,35 @@ static uint8_t *ACDRecord(const char *word, size_t *record_size)
     auto *field = ACDFieldEnd(record + 1, end);
     if (field == end)
       break;
-    if (!StrICmpCpp(word, reinterpret_cast<char *>(record + 1))) {
-      auto *next = field + 1;
-      while (next < end && *next != ACD_WORD_CHAR)
-        next++;
-      const auto length = next - record;
-      result = CAlloc(length + 2, heap);
-      if (result) {
-        MemCpy(result, record, length);
-        if (record_size)
-          *record_size = length;
-      }
-      break;
+    if (StrICmpCpp(word,reinterpret_cast<char *>(record+1))) {
+      record=field;
+      continue;
     }
-    record = field;
+    // ACDDefGet copies just the requested field from the two-block window.
+    // ACDDefsGet keeps the word marker and every field through the last NUL.
+    auto *start=record,*next=field+1;
+    if (def_num) {
+      while (next<end && *next!=ACD_WORD_CHAR) {
+        if (*next++==ACD_DEF_CHAR && !--def_num)
+          break;
+      }
+      if (def_num)
+        break;
+      start=next;
+      next=ACDFieldEnd(start,end);
+    } else
+      while (next<end && *next!=ACD_WORD_CHAR)
+        next++;
+    const auto length=next-start;
+    const bool truncated=start==record && next[-1]!=0;
+    result=MAlloc(length+1+truncated,heap);
+    if (result) {
+      MemCpy(result,start,length);
+      result[length]=ACD_END_CHAR;
+      if (truncated)
+        result[length+1]=ACD_END_CHAR;
+    }
+    break;
   }
   Free(buffer);
   return result;
@@ -141,25 +156,14 @@ static uint8_t *ACDRecord(const char *word, size_t *record_size)
 
 extern "C" uint8_t *ACDDefsGetCpp(const char *word)
 {
-  return ACDRecord(word, nullptr);
+  return ACDRecord(word,0);
 }
 
 extern "C" char *ACDDefGetCpp(const char *word, int64_t def_num)
 {
   if (def_num <= 0)
     return nullptr;
-  size_t size;
-  auto *defs = ACDRecord(word, &size);
-  char *result = nullptr;
-  if (defs)
-    for (auto *field = defs + 1; field < defs + size; field++)
-      if (*field == ACD_DEF_CHAR && !--def_num) {
-        result = StrNew(reinterpret_cast<char *>(field + 1),
-                        CurrentTask()->data_heap);
-        break;
-      }
-  Free(defs);
-  return result;
+  return reinterpret_cast<char *>(ACDRecord(word,def_num));
 }
 
 extern "C" void ACDDefsPutCpp(CDoc *doc, const char *word, int64_t num)

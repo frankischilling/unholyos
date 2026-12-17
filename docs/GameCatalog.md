@@ -14,6 +14,12 @@ entries in `Demo/Games` and the seven in `Apps`. It also runs the other
 That makes 88 distinct launches per DVD. StadiumGen builds an asset.
 It is separate from the playable Stadium program.
 
+`make -j4 test-original-apps` runs the interaction tests for all 12
+directories in Terry A. Davis's `Apps` tree. These include the seven
+catalog applications, Logic, Budget, Psalmody, Vocabulary and TimeClock.
+Vocabulary runs with the search demos. TimeClock runs on the 512 MiB
+guest-built DVD. Each test covers selected actions in the original program.
+
 The driver opens a fresh DVD session per entry. It types the source
 include at the HolyC prompt, checks the typed line, handles startup
 dialogs and saves two VGA images with the intervening window update
@@ -81,7 +87,9 @@ completed updates to keep startup work out of the timing. Guest scheduling,
 the timing of two monitor reads and other VMs affect the result. A
 `draw` label means the owner installed a drawing callback. `settings`
 records a change in saved task settings. `screen` means the driver
-observed the screen without either signal. The report omits a rate
+observed the screen without either signal. An idle prompt on a terminal
+body row counts as `returned` even if the include has scrolled offscreen,
+as it can in `Demo/Graphics/EdSprite.HC`. The report omits a rate
 when a program changes state or returns to the prompt. The filter shows
 any row with a rate below 30 on either guest, including runs close to the
 stock period. A single update changes a three-second result by about

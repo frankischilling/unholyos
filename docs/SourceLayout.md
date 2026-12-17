@@ -1976,8 +1976,12 @@ stack allocation limit rather than writing outside it.
 Adam binds `GrFloodFill` directly to the native entry. Older modules can
 still resolve `__unholyos_holyc.GrFloodFillGuest` to that address.
 The ray scanners compare eight adjacent pixels together when possible.
-Solid, checkerboard and XOR fills can write a whole cell. For probability
-dithering, `GrProbabilityRay8` in `GrBitMap.asm` takes one `RandU16`
+Solid, checkerboard and XOR fills can write a whole cell. When coverage,
+depth and drawing metadata permit it, the solid and checkerboard paths
+combine four adjacent cells if every pixel passes the boundary test. A checkerboard
+starts with the color selected by the translated row. The return scan
+can skip a matching pattern only if both colors reject the seed.
+For probability dithering, `GrProbabilityRay8` in `GrBitMap.asm` takes one `RandU16`
 sample per accepted pixel in the direction of the scan. Depth tests and
 collision counts still run pixel by pixel. Nearest-point tracking uses
 the closest pixel in each accepted cell when the squared distance fits
@@ -7027,6 +7031,10 @@ The DVD adds UnholyC++ examples to Terry A. Davis's `Doc/FileUtils.DD`.
 It includes the original `Demo/PhoneNumWords.HC`,
 `Demo/DolDoc/UnusedDefine.HC`, `Demo/WordSearch.HC`, and the three
 `Apps/Vocabulary` sources by Terry A. Davis from the pinned tree.
+`Adam/AutoComplete/ACFill.UCPP` shares the two-block dictionary read
+between `ACDDefGet` and `ACDDefsGet` from `ACFill.HC`. A numbered lookup
+copies the selected field directly. A full lookup retains the original
+word marker and all fields up to the next word.
 `Adam/Opt/Utils/FindWiz.UCPP` translates `Find.HC::FindWiz`. Ctrl+Shift+F
 opens its `CFind` form using the current document's search settings, then
 opens the file manager's directory picker. Accepting the directory starts
