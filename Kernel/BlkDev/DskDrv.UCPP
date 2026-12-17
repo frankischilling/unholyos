@@ -1,4 +1,5 @@
 #include "../KernelB.UHPP"
+#include "DskAHCI.UHPP"
 
 extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);
 extern "C" void PrintErrCpp(const char *fmt,int64_t argc,const uint64_t *argv,
@@ -867,6 +868,11 @@ extern "C" void DrvRepCpp()
     if (bd->type==BDT_ISO_FILE_READ || bd->type==BDT_ISO_FILE_WRITE) {
       const uint64_t arg=reinterpret_cast<uintptr_t>(bd->file_dsk_name);
       PrintCpp("   File=\"%s\"\n",1,&arg);
+    }
+    if (BootAHCI() && AHCIDVDMatches(*bd) && !(bd->flags&BDF_INITIALIZED)) {
+      const uint64_t letter=drv_let;
+      PrintCpp("   To read or change discs use DskChg('%C');\n$FG$$BG$",1,&letter);
+      continue;
     }
     const uint64_t range[]{uint64_t(dv->drv_offset),
                            uint64_t(dv->drv_offset)+uint64_t(dv->size)-1};

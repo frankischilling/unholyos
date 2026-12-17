@@ -187,8 +187,45 @@ static void BIOSChecks()
   assert(BootPartition(read,start+size,start,volume)<0);
 }
 
+static void DVDChecks()
+{
+  CAHCIHeader h{};
+  CAHCITable t{};
+  auto command=[&](const uint16_t (&packet)[6],unsigned bytes) {
+    return AHCIPacketCommand(h,t,0x8000,0x10000,packet,bytes);
+  };
+  assert(command({0xA800,0x0102,0x0304,0,4,0},8192));
+  assert(h.flags==0x10025 && h.table==0x8000 && !h.transferred);
+  assert(t.fis[0]==0x27 && t.fis[1]==128 && t.fis[2]==0xA0 && t.fis[3]==1);
+  assert(!t.fis[5] && t.fis[6]==32 && t.base==0x10000 && t.bytes_minus_one==8191);
+  const uint8_t read[16]{0xA8,0,1,2,3,4,0,0,0,4};
+  assert(!std::memcmp(t.atapi,read,sizeof(read)));
+  assert(!command({0xA800},8194) && !command({0x0300},17));
+  assert(command({0x2500},8) && t.atapi[0]==0x25 && t.bytes_minus_one==7);
+  assert(command({0x0300,0,0x1200},18) && t.atapi[4]==18 && t.fis[5]==18);
+  assert(command({0x1E00,0,0x100},0));
+  assert(h.flags==0x25 && !t.fis[3] && !t.base && !t.bytes_minus_one && t.atapi[4]==1);
+
+  uint8_t sense[18]{0x70,0,2,0,0,0,0,10,0,0,0,0,0x3A};
+  assert(AHCIDVDSense(sense)==CDVDSense::Empty);
+  sense[12]=4;
+  sense[13]=1;
+  assert(AHCIDVDSense(sense)==CDVDSense::Starting);
+  sense[2]=6;
+  sense[12]=0x28;
+  assert(AHCIDVDSense(sense)==CDVDSense::Changed);
+  sense[12]=0x29;
+  assert(AHCIDVDSense(sense)==CDVDSense::Changed);
+  sense[7]=0;
+  assert(AHCIDVDSense(sense)==CDVDSense::Error);
+  sense[7]=10;
+  sense[2]=3;
+  assert(AHCIDVDSense(sense)==CDVDSense::Error);
+}
+
 int main()
 {
+  DVDChecks();
   ImageChecks();
   BIOSChecks();
   uint16_t id[256]{};
@@ -217,6 +254,8 @@ int main()
   };
   assert(command(AHCI_ID,0,1) && h.flags==0x10005 && t.fis[2]==0xEC);
   assert(t.bytes_minus_one==511 && !t.fis[12]);
+  assert(command(AHCI_PACKET_ID,0,1) && t.fis[2]==0xA1 && h.flags==0x10005);
+  assert(!command(AHCI_PACKET_ID,0,2) && !command(AHCI_PACKET_ID,1,1));
   assert(command(AHCI_READ,0x11020304,128));
   assert(t.fis[0]==0x27 && t.fis[1]==128 && t.fis[2]==0x25);
   assert(t.fis[4]==4 && t.fis[5]==3 && t.fis[6]==2 && t.fis[7]==64 && t.fis[8]==17);
@@ -231,5 +270,5 @@ int main()
   assert(!w.Contains(0,512) && !w.Contains(2048*512-1,2));
   assert(!w.Contains(4096*512-4,5) && !w.Contains(4096*512,1));
   assert(!w.Contains(2048*512,SIZE_MAX) && !CAHCIWindow{}.Contains(0,512));
-  std::puts("AHCI capacity, DMA commands, flush and partition bounds passed");
+  std::puts("AHCI disk commands, partition bounds, ATAPI packets and DVD sense checks passed");
 }

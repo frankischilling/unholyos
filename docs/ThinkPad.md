@@ -21,10 +21,42 @@ controller, subsystem, port and USB IDs. Other W541 configurations may differ.
 | Realtek ALC3232 | Audio output worked. Headphone switching and microphone capture still need physical checks. |
 | Integrated USB camera | The 320 × 240 preview showed corrected colors and shadows. Video stayed live through several minutes of idle time and window moves. |
 
-The W541 build lacks native drivers for the Intel I217-LM Ethernet adapter,
-the SATA optical drive and TPM 1.2. It also lacks GPU acceleration,
+The W541 build lacks native drivers for the Intel I217-LM Ethernet adapter
+and TPM 1.2. It also lacks GPU acceleration,
 Wi-Fi, Bluetooth, battery reporting, fingerprint and SD reader support.
 The webcam uses a dedicated xHCI path. It does not enable other USB devices.
+
+## SATA DVD drive
+
+Boot from the SSD. Run `ATARep;` and press **p**. The AHCI rows show the
+port, drive letter and model. Run `DrvRep;` to see the registered drives.
+The first SATA optical drive normally gets **T**, even with the tray empty.
+If it is missing, run `MountIDEAuto; DrvRep;` to scan again. A count of
+zero can mean the drive already has a letter.
+
+Insert the disc, let it spin up and use the assigned letter.
+
+```c
+DskChg('T');
+Dir;
+```
+
+Close open files and return to the SSD with `Drv('C');` before pressing the
+tray button. Repeat `DskChg('T');` after replacing the disc. An empty tray,
+a read error and an unsupported filesystem have separate diagnostics.
+
+The BIOS AHCI build reads RedSea, Joliet and primary ISO 9660 directories
+on media with 2,048-byte sectors. A DVD with both UDF and ISO 9660 can
+expose `VIDEO_TS` through its ISO directory. UDF-only discs, video playback
+and burning are outside this driver.
+
+The AHCI rows extend Terry A. Davis's `Kernel/BlkDev/DskATAId.HC` report.
+Only IDE devices supply numbered I/O port hints to `ATAMount`. The optical
+port has a separate command list and DMA buffer. Its ATAPI packets feed the
+existing `Kernel/BlkDev/DskCDDVD.HC` volume selection logic. On this build,
+`ISOInit` also accepts a primary ISO directory when there is no usable
+supplementary descriptor. `FileSysISO.HC` uses Joliet pairs in the original.
+The primary directory uses single-byte names.
 
 ## Build the disk image
 

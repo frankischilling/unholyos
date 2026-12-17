@@ -1,4 +1,5 @@
 #include "../KernelB.UHPP"
+#include "DskAHCI.UHPP"
 
 extern "C" void PrintErrCpp(const char *fmt,int64_t argc,const uint64_t *argv,
                             const uintptr_t *frame);
@@ -11,7 +12,7 @@ struct CISOVolumeDescriptor
 
 static_assert(sizeof(CISOVolumeDescriptor)==DVD_BLK_SIZE);
 
-static uint32_t ISO9660Root(const CISOVolumeDescriptor &desc,uint64_t sectors)
+static uint32_t ISO9660Root(const CISOVolumeDescriptor &desc,uint64_t sectors,bool legacy=true)
 {
   constexpr size_t root_offset=156;
   auto *record=reinterpret_cast<const uint8_t *>(&desc)+root_offset;
@@ -25,7 +26,7 @@ static uint32_t ISO9660Root(const CISOVolumeDescriptor &desc,uint64_t sectors)
     return 0;
   }
   // Older images use the TempleOS wrapper's descriptor layout.
-  return desc.header.root_dir_record.loc.little;
+  return legacy?desc.header.root_dir_record.loc.little:0;
 }
 
 bool ISOInit(CDrv &dv,bool probe)
@@ -44,23 +45,44 @@ bool ISOInit(CDrv &dv,bool probe)
   dv.data_area=dv.root_clus=dv.drv_offset=bd.drv_offset=dv.size=0;
   dv.fat1=dv.fat2=0;
   bd.max_blk=-1;
-  if ((probe && (ATAProbe(bd)!=BDT_ATAPI || !ATAPIStartStop(bd,true))) ||
+  bool sata=BootAHCI() && AHCIDVDMatches(bd);
+  // READ CAPACITY consumes unit attention after a SATA media change.
+  if (sata)
+    dv.file_system_info_sect=0;
+  if ((probe && !sata && (ATAProbe(bd)!=BDT_ATAPI || !ATAPIStartStop(bd,true))) ||
       !ATAPIReadCapacity(bd))
     return false;
   const auto max_blk=bd.max_blk;
   const auto disc_sectors=(uint64_t(max_blk)+1)/spc;
   uint64_t drv_offset=19*spc;
+  uint32_t primary_root=0,primary_size=0;
   CISOVolumeDescriptor descriptor;
   const auto &iso=descriptor.header;
-  for (uint64_t lba = 16; lba < disc_sectors; lba++) {
-    if (!ATAPIReadBlks2(bd,reinterpret_cast<uint8_t *>(&descriptor),lba,1))
+  // Bound the descriptor walk on untrusted removable SATA media.
+  constexpr uint64_t first=16;
+  for (uint64_t lba=first;lba<disc_sectors && (!sata || lba<first+256);lba++) {
+    if (!ATAPIReadBlks2(bd,reinterpret_cast<uint8_t *>(&descriptor),lba,1)) {
+      if (sata)
+        PutS("AHCI DVD descriptor read failed\n");
       return false;
+    }
     // The reference selects only entry zero of its descriptor ID list.
     if (StrNCmpCpp(reinterpret_cast<const char *>(iso.id),"CD001",sizeof(iso.id))) {
       PrintErrCpp("File System Not Supported\n",0,nullptr,nullptr);
       return false;
     }
     switch (iso.type) {
+      case ISOT_PRI_VOL_DESC:
+        // Some DVD-Video discs have an ISO bridge alongside UDF. Prefer
+        // RedSea or Joliet if a supplementary descriptor follows.
+        if (sata && iso.version==1 && iso.log_block_size.little==DVD_BLK_SIZE &&
+            iso.log_block_size.big==__builtin_bswap16(DVD_BLK_SIZE) &&
+            iso.vol_space_size.little==__builtin_bswap32(iso.vol_space_size.big) &&
+            iso.vol_space_size.little<=disc_sectors) {
+          primary_size=iso.vol_space_size.little;
+          primary_root=ISO9660Root(descriptor,primary_size,false);
+        }
+        break;
       case ISOT_BOOT_RECORD:
         drv_offset+=3*spc;
         break;
@@ -79,6 +101,10 @@ bool ISOInit(CDrv &dv,bool probe)
           if (escape[0]=='%' && escape[1]=='/' &&
               (escape[2]=='@' || escape[2]=='C' || escape[2]=='E'))
             dv.file_system_info_sect=lba;
+          else if (sata) {
+            dv.root_clus=dv.size=0;
+            break;
+          }
           return true;
         }
         if (drv_offset>=total)
@@ -95,8 +121,19 @@ bool ISOInit(CDrv &dv,bool probe)
         return false;
       }
       case ISOT_TERMINATOR:
+        if (sata && primary_root) {
+          dv.root_clus=primary_root;
+          dv.size=uint64_t(primary_size)*spc;
+          // No Joliet descriptor sector. FileSysISO reads byte identifiers.
+          dv.file_system_info_sect=-1;
+          return true;
+        }
+        if (sata)
+          PutS("DVD file system not supported\n");
         return false;
     }
   }
+  if (sata)
+    PutS("Invalid DVD volume descriptors\n");
   return false;
 }

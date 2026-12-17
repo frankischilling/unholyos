@@ -6,9 +6,8 @@
 
 extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);
 
-// AHCI 1.3.1 sections 3, 4 and 10. The guest owns one disk, one
-// command slot and one DMA buffer. A timed-out transfer can never touch a
-// caller's memory after the request returns.
+// AHCI 1.3.1 sections 3, 4 and 10. Each port owns its command slot
+// and DMA buffer, including while recovering from a timed-out transfer.
 namespace {
 struct CAHCIPort
 {
@@ -22,6 +21,7 @@ alignas(128) CAHCITable table;
 alignas(4096) uint8_t data[128*BLK_SIZE];
 CAHCIPort *port;
 uint32_t base;
+uint32_t controller;
 uint64_t sectors;
 CAHCIWindow writable;
 AHCIImage::CExtent image;
@@ -94,6 +94,7 @@ bool Start()
     p.cmd=p.cmd|16;
     p.cmd=p.cmd|1;
     base=addr;
+    controller=bar;
     port=&p;
     return true;
   }
@@ -187,6 +188,165 @@ bool AHCIFlush()
 {
   return Issue(AHCI_FLUSH,0,0);
 }
+
+#ifdef UNHOLYOS_BIOS_AHCI
+namespace {
+alignas(1024) CAHCIHeader dvd_list[32];
+alignas(256) uint8_t dvd_received[256];
+alignas(128) CAHCITable dvd_table;
+alignas(4096) uint8_t dvd_data[AHCI_PACKET_BYTES];
+CAHCIPort *dvd;
+uint32_t dvd_base;
+bool dvd_offline;
+
+// A packet CHECK CONDITION sets TFES. Restart only this port so the
+// next command can retrieve the drive's sense data without a COMRESET.
+int DVDIssue(uint32_t bytes,uint64_t ms)
+{
+  auto &p=*dvd;
+  auto &h=dvd_list[0];
+  constexpr uint32_t errors=0x7D000000,task_error=1U<<30;
+  if (dvd_offline || p.sact || p.ci || !Wait(p.tfd,0x88,0,500))
+    return -1;
+  p.is=UINT32_MAX;
+  __atomic_thread_fence(__ATOMIC_RELEASE);
+  p.ci=1;
+  uint64_t start=GetTSC(),timeout=uint64_t(cnts.time_stamp_freq)/1000*ms;
+  do {
+    if (p.is&errors)
+      break;
+    if (!(p.ci&1) && !(p.tfd&0xA9) && h.transferred==bytes && !(p.is&errors)) {
+      __atomic_thread_fence(__ATOMIC_ACQUIRE);
+      return 0;
+    }
+    asm volatile("pause");
+  } while (GetTSC()-start<timeout);
+  auto status=p.is&errors;
+  p.cmd=p.cmd&~1U;
+  if (!Wait(p.cmd,1<<15,0,500) || !Wait(p.tfd,0x88,0,500) || p.ci || p.sact) {
+    dvd_offline=true;
+    BootSerialReport("AHCI DVD port offline\r\n");
+    return -1;
+  }
+  p.serr=UINT32_MAX;
+  p.is=UINT32_MAX;
+  p.cmd=p.cmd|1;
+  return status==task_error?1:-1;
+}
+
+bool DVDStart()
+{
+  if (dvd)
+    return !dvd_offline;
+  if (!controller)
+    return false;
+  auto *hba=reinterpret_cast<volatile uint32_t *>(dev.uncached_alias+controller);
+  uint32_t ports=hba[3];
+  for (unsigned i=0;i<32;i++) {
+    if (!(ports&(1U<<i)))
+      continue;
+    uint32_t addr=controller+0x100+i*0x80;
+    auto &p=*reinterpret_cast<CAHCIPort *>(dev.uncached_alias+addr);
+    if (addr==base || (p.ssts&0xF0F)!=0x103 || p.sig!=AHCI_ATAPI_SIG ||
+        p.sact || p.ci || !Wait(p.tfd,0x88,0,500))
+      continue;
+    p.ie=0;
+    if (!Stop(p))
+      return false;
+    p.clbu=0;
+    p.fbu=0;
+    p.clb=Phys(dvd_list);
+    p.fb=Phys(dvd_received);
+    p.serr=UINT32_MAX;
+    p.is=UINT32_MAX;
+    p.cmd=p.cmd|16|(1U<<24);
+    p.cmd=p.cmd|1;
+    dvd_base=addr;
+    dvd=&p;
+    return true;
+  }
+  return false;
+}
+}
+
+bool AHCIDVDMatches(const CBlkDev &bd)
+{
+  return dvd && bd.base0==dvd_base && !bd.base1 && !bd.unit;
+}
+
+int AHCIDVDPacket(const uint16_t (&packet)[6],void *buf,int64_t bytes,uint64_t ms)
+{
+  // No disc writing or formatting on this transport.
+  if (!dvd || dvd_offline || bytes>0 || bytes<-int64_t(AHCI_PACKET_BYTES) ||
+      (bytes && !buf))
+    return -1;
+  switch (packet[0]>>8) {
+    case 0x03: case 0x1B: case 0x1E: case 0x25: case 0xA8: break;
+    default: return -1;
+  }
+  if (!AHCIPacketCommand(dvd_list[0],dvd_table,Phys(&dvd_table),Phys(dvd_data),packet,-bytes))
+    return -1;
+  int result=DVDIssue(-bytes,ms);
+  if (!result && bytes)
+    MemCpy(buf,dvd_data,-bytes);
+  return result;
+}
+
+int64_t MountAHCIDVD()
+{
+  if (__atomic_test_and_set(&mounting,__ATOMIC_ACQUIRE))
+    return 0;
+  auto mount=[]() -> int64_t {
+    if (!DVDStart())
+      return 0;
+    for (unsigned i=0;i<BLKDEVS_NUM;i++) {
+      auto &bd=blkdev.blkdevs[i];
+      if (bd.bd_signature==BD_SIGNATURE_VAL && AHCIDVDMatches(bd))
+        return 0;
+    }
+    // IDENTIFY PACKET DEVICE works with an empty tray.
+    if (!AHCICommand(dvd_list[0],dvd_table,Phys(&dvd_table),Phys(dvd_data),AHCI_PACKET_ID,0,1,0) ||
+        DVDIssue(BLK_SIZE,3000)) {
+      BootSerialReport("AHCI DVD identification failed\r\n");
+      return 0;
+    }
+    auto *bd=BlkDevNextFreeSlot(blkdev.first_dvd_drv_let,BDT_ATAPI);
+    if (!bd)
+      return 0;
+    bd->base0=dvd_base;
+    auto *record=reinterpret_cast<uint16_t *>(MAlloc(BLK_SIZE,adam_task->data_heap));
+    if (record)
+      MemCpy(record,dvd_data,BLK_SIZE);
+    bd->dev_id_record=record;
+    if (!BlkDevAddCpp(bd,INT64_MIN,false,false)) {
+      bd->dev_id_record=nullptr;
+      Free(record);
+      return 0;
+    }
+    BootSerialReport("AHCI registered SATA ATAPI DVD\r\n");
+    return 1;
+  };
+  int64_t count=mount();
+  __atomic_clear(&mounting,__ATOMIC_RELEASE);
+  return count;
+}
+
+// AHCI MMIO addresses cannot serve as IDE port hints in ATAMount.
+void AHCIReport()
+{
+  for (unsigned i=0;i<BLKDEVS_NUM;i++) {
+    auto &bd=blkdev.blkdevs[i];
+    if (bd.bd_signature!=BD_SIGNATURE_VAL || (!AHCIMatches(bd) && !AHCIDVDMatches(bd)))
+      continue;
+    auto *model=DrvModelNumCpp(bd.first_drv_let);
+    const uint64_t args[]{(bd.base0-controller-0x100)/0x80,bd.first_drv_let,
+                          reinterpret_cast<uintptr_t>(model?model:"")};
+    PrintCpp(AHCIMatches(bd)?"\nAHCI port %d  %C: SATA disk %s":
+                             "\nAHCI port %d  %C: ATAPI CD/DVD %s",3,args);
+    Free(model);
+  }
+}
+#endif
 
 // The live DVD probes only on request. The BIOS loader supplies the start
 // sector of its volume. The EFI hard-drive loader selects a disk image.

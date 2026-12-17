@@ -5,6 +5,10 @@
 
 struct CBlkDev;
 int64_t MountAHCI();
+int64_t MountAHCIDVD();
+bool AHCIDVDMatches(const CBlkDev &bd);
+int AHCIDVDPacket(const uint16_t (&packet)[6],void *buf,int64_t bytes,uint64_t ms);
+void AHCIReport();
 bool AHCIMatches(const CBlkDev &bd);
 bool AHCIIdentify(uint16_t (&id)[256]);
 bool AHCIRead(uint8_t *buf,uint32_t blk,uint8_t cnt);
@@ -48,7 +52,54 @@ struct CAHCIHeader
 
 static_assert(sizeof(CAHCITable)==144 && offsetof(CAHCITable,base)==128 &&
               sizeof(CAHCIHeader)==32 && offsetof(CAHCIHeader,table)==8);
-constexpr uint8_t AHCI_ID=0xEC,AHCI_READ=0x25,AHCI_WRITE=0x35,AHCI_FLUSH=0xEA;
+constexpr uint8_t AHCI_ID=0xEC,AHCI_PACKET_ID=0xA1,AHCI_READ=0x25,AHCI_WRITE=0x35,AHCI_FLUSH=0xEA;
+
+constexpr uint32_t AHCI_ATAPI_SIG=0xEB140101;
+constexpr unsigned AHCI_PACKET_BYTES=8192;
+
+enum class CDVDSense { Changed,Starting,Empty,Error };
+
+inline CDVDSense AHCIDVDSense(const uint8_t (&sense)[18])
+{
+  if ((sense[0]&0x7E)!=0x70 || sense[7]<6)
+    return CDVDSense::Error;
+  unsigned key=sense[2]&15;
+  if (key==6 && (sense[12]==0x28 || sense[12]==0x29))
+    return CDVDSense::Changed;
+  if (key==2 && sense[12]==0x3A)
+    return CDVDSense::Empty;
+  if (key==2 && sense[12]==4 && sense[13]==1)
+    return CDVDSense::Starting;
+  return CDVDSense::Error;
+}
+
+// The six words in DskATA are in SCSI order. AHCI takes the actual wire
+// bytes in ACMD, unlike the byte-swapped words sent to an IDE data port.
+inline bool AHCIPacketCommand(CAHCIHeader &h,CAHCITable &t,uint32_t table,uint32_t data,
+                              const uint16_t (&packet)[6],uint32_t bytes)
+{
+  if (bytes>AHCI_PACKET_BYTES || (bytes&1))
+    return false;
+  t={};
+  t.fis[0]=0x27;
+  t.fis[1]=0x80;
+  t.fis[2]=0xA0;
+  for (unsigned i=0;i<6;i++) {
+    t.atapi[i*2]=packet[i]>>8;
+    t.atapi[i*2+1]=packet[i];
+  }
+  if (bytes) {
+    t.fis[3]=1;
+    t.fis[5]=bytes;
+    t.fis[6]=bytes>>8;
+    t.base=data;
+    t.bytes_minus_one=bytes-1;
+  }
+  h.flags=5|32|(bytes?0x10000:0);
+  h.transferred=0;
+  h.table=table;
+  return true;
+}
 
 inline bool AHCICommand(CAHCIHeader &h,CAHCITable &t,uint32_t table,uint32_t data,
                         uint8_t cmd,uint32_t blk,uint8_t cnt,uint64_t blocks)
@@ -57,7 +108,8 @@ inline bool AHCICommand(CAHCIHeader &h,CAHCITable &t,uint32_t table,uint32_t dat
   if (rw) {
     if (!cnt || cnt>128 || uint64_t(blk)+cnt>blocks)
       return false;
-  } else if (blk || !((cmd==AHCI_ID && cnt==1) || (cmd==AHCI_FLUSH && !cnt)))
+  } else if (blk || !(((cmd==AHCI_ID || cmd==AHCI_PACKET_ID) && cnt==1) ||
+                      (cmd==AHCI_FLUSH && !cnt)))
     return false;
   t={};
   t.fis[0]=0x27;
