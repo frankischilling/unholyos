@@ -838,7 +838,15 @@ void AssemblyLocalsProbe()
   Check(!OptAsmRegSafe(extended,sizeof(extended)),"R9 is a live temporary");
   constexpr uint8_t bad_tail[]{0x0F,0x31,0x48,0x8B,0x34,0x24};
   Check(!OptAsmRegSafe(bad_tail,sizeof(bad_tail)),"stack load after RDTSC");
+  constexpr uint8_t carry[]{0xF9,0x0F,0x92,0xC4,0xF5,0xF8};
+  Check(OptAsmRegSafe(carry,sizeof(carry)) && !OptAsmRegSafe(carry,3),
+        "SETC AH requires a complete register operand");
   for (unsigned i=0;i<256;i++) {
+    for (unsigned cond=0x90;cond<0xA0;cond++) {
+      uint8_t set[]{0x48,0x0F,uint8_t(cond),uint8_t(i)};
+      Check(OptAsmRegSafe(set+1,3)==((i&0xF8)==0xC0) && !OptAsmRegSafe(set,4),
+            "SETcc only accepts byte registers without REX");
+    }
     const bool direct=i>=0xC0 && (i&7)<4;
     uint8_t move[]{0x48,0x8B,uint8_t(i)};
     Check(OptAsmRegSafe(move,sizeof(move))==(direct && ((i>>3)&7)<4),
@@ -850,7 +858,7 @@ void AssemblyLocalsProbe()
           "MOV r64,imm32 requires group zero");
     uint8_t bytes[]{0x90,uint8_t(i),0x9D};
     Check(OptAsmRegSafe(bytes,sizeof(bytes))==
-          (i==0x90 || i==0x9C || i==0x9D || i==0xFA || i==0xFB),
+          (i==0x90 || i==0x9C || i==0x9D || i==0xF5 || (0xF8<=i && i<=0xFB)),
           "unknown instructions keep the frame");
     bytes[0]=0xF3;
     Check(OptAsmRegSafe(bytes,sizeof(bytes))==(i==0x90),

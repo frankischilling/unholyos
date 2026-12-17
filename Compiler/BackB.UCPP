@@ -69,14 +69,14 @@ bool ICTestAndBranch(CCodeOut &out,const CIntermediateCode *code,
   // OptBrZero and OptBrNotZero pair a prefix decrement with ICFlagBranch.
   // The DEC or scaled pointer ADD supplies ZF. A separate TEST would
   // replace the other flags and loading the result would clobber RAX.
-  if (condition.code==IC__MM && !condition.locked && condition.data &&
+  if (condition.code==IC__MM && condition.data &&
       IsInt(condition.type)) {
     const auto &target=code[condition.left];
     if (target.local_reg) {
       if (!ICDirectIncDec(code,condition))
         return false;
       ICRegIncDec(out,condition,target.local_reg,false,false);
-    } else if (!ICAddSubEctImm(out,code,target,IC_SUB,condition.data))
+    } else if (!ICAddSubEctImm(out,code,target,IC_SUB,condition.data,condition.locked))
       return false;
   } else if (const auto reg=ICLocalReg(condition))
     out.Test(reg);
@@ -149,10 +149,10 @@ bool ICUnary(CCodeOut &out,CICode op,CRawType type)
 
 bool ICDirectIncDec(const CIntermediateCode *code,const CIntermediateCode &node)
 {
-  return IC__PP<=node.code && node.code<=IC_MM_ && !node.locked &&
+  return IC__PP<=node.code && node.code<=IC_MM_ &&
+         (!node.locked || !code[node.left].local_reg) &&
          IsInt(node.type) && (node.data==1 ||
-         (node.data>1 && node.data<=INT32_MAX && TypeSize(node.type)==8 &&
-          code[node.left].local_reg));
+         (node.data>1 && node.data<=INT32_MAX && TypeSize(node.type)==8));
 }
 
 void ICRegIncDec(CCodeOut &out,const CIntermediateCode &node,uint8_t reg,

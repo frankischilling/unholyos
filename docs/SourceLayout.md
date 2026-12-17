@@ -1352,12 +1352,18 @@ and returns the new task. A queue request without a name gets `"Unnamed"`
 from `Kernel/Job.HC::JobRunOne`.
 
 `lock` in `Compiler/PrsStmt.UCPP` scopes to the next statement or
-block, following `PrsStmt.HC` and `PrsLib.HC`. The native backend
-uses locked XADD for integer increment, decrement, add, and subtract
-updates. Bitwise assignments use a locked CMPXCHG loop so the
-expression can return the value committed by that update. Bit set,
-reset, and complement use the existing locked intrinsics. Other
-compound arithmetic forms are outside this lowering.
+block, following `PrsStmt.HC` and `PrsLib.HC`. The backend puts LOCK on
+the memory update. As in `BackB.HC::ICPostIncDec` and `ICPreIncDec`,
+a used postfix expression loads before the update and a used prefix
+expression loads afterward. A second CPU can intervene between the load
+and the update. Only the update is atomic.
+
+`BackA.UCPP::ICAddSubEctEqu` emits direct locked immediate operations and
+discarded qword updates from registers. For a single-bit mask, the
+discarded forms can use BTS, BTR or BTC. An omitted zero update emits
+no prefix. Other integer add and subtract paths still use XADD, and
+general bitwise assignments use a CMPXCHG loop. Those fallback sequences
+can leave different flags and scratch registers from `BackA.HC`.
 
 `ScanMsg` returns an empty result when a foreign task has an execution or
 text job at the head of its queue. It leaves that job for its owning task
@@ -6066,10 +6072,13 @@ allocation while preserving explicit assignments.
 `Compiler/OptPass3.HC` can allocate registers in functions with inline
 assembly. For example, the job queue functions in `Kernel/Job.HC` save
 and restore flags and use PAUSE in their wait loops. In the C++ compiler,
-`PrsAsmBlk` checks each block before passing it to the optimizer. A block
-made up of NOP, PAUSE, PUSHFD, POPFD, CLI and STI can keep automatic
-register locals, folded operands and the R9 temporary. A pending fixup
-or any other instruction disables those choices for the function.
+`PrsAsmBlk` checks each block before passing it to the optimizer.
+`OptAsmRegSafe` recognizes NOP, PAUSE, PUSHFD, POPFD, CLI, STI, CLC,
+STC, CMC, RDTSC, CPUID and selected moves, shifts and arithmetic on
+scratch registers. It accepts SETcc on AL through BH without REX.
+These blocks can keep automatic register locals, folded operands and
+the R9 temporary. A pending fixup or an unrecognized instruction
+disables those choices for the function.
 `AsmLocalProbe.HC` checks function results and source lines in both
 compiler modes and inspects local register assignments after JIT compilation.
 
@@ -6687,7 +6696,7 @@ intermediate precision of the nested squares in
 
 ## Backend instruction selection and templates
 
-Unlocked integer unit increments and decrements follow
+Integer unit increments and decrements follow
 `BackB.HC::ICPreIncDec` and `ICPostIncDec`. A register operand updates
 at 64 bits. A memory operand updates at its declared width and its
 address is evaluated once. INC and DEC preserve carry. The backend
@@ -6708,13 +6717,19 @@ the address once.
 
 In `if (--n)` and `if (! --n)`, `OptLib.HC` folds the update into the
 branch. The reference calls the prefix operation `IC_MM_`. The C++
-parser calls it `IC__MM`. For an unlocked integer unit decrement,
+parser calls it `IC__MM`. For an integer unit decrement,
 `BackB.UCPP` and `BackC.UCPP` branch on the flags left by DEC.
 An extra TEST here would clear overflow. For a scaled pointer in a
 register or directly addressable slot, the compiler adds the negative
 stride and branches on the resulting flags. `DecBranchProbe.HC` exercises the zero
 and nonzero paths, signed word overflow, indexed byte writes, a loop
 and the distinct postfix result. Both probes run in `make test-source-map`.
+
+`LockedStoreProbe.HC` exercises locked updates in JIT and loaded code
+with `make test-register-allocation`. It checks carry across a byte DEC,
+RAX across discarded updates, the stride of a pointer on the stack,
+and the old and new values of indexed operands. Its qword total mirrors
+the register addition in `Demo/Templates/MultiCore1.HC`.
 
 `PrsExp.HC::PrsExpression` consumes a prefix update at
 `PE_DEREFERENCE` before applying pending explicit unary dereferences.

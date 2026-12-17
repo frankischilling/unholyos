@@ -716,22 +716,26 @@ static bool EmitDirectIncDec(CCodeOut &out,const CIntermediateCode *code,
   // BackB.HC updates addressable operands in place. A discarded result
   // leaves RAX intact, including for RIP-relative globals and statics.
   CBranchMemory mem;
-  if (ICBranchMemory(out,code,target,mem)) {
-    if (read_old) ICBranchMemOp(out,CMemOp::Load,target.type,mem);
+  const auto delta=dec?0-node.data:node.data;
+  const unsigned suffix=node.data==1?0:delta==uint64_t(int64_t(int8_t(delta)))?1:4;
+  if (!ICBranchMemory(out,code,target,mem,suffix)) {
+    if (!result && !node.locked && !suffix)
+      return EmitAddress(out,code,target,CMemOp::IncDec,depth,slots,dec);
+    if (!EmitAddress(out,code,target,CMemOp::Lea,depth,slots))
+      return false;
+    if (read_old) out.LocalMove(1,0);
+    mem={{uint8_t(read_old),16,0,0},nullptr};
+  }
+  if (read_old) ICBranchMemOp(out,CMemOp::Load,target.type,mem);
+  if (node.locked) out.Bytes(0xF0);
+  if (!suffix)
     ICBranchMemOp(out,CMemOp::IncDec,target.type,mem,dec);
-    if (read_new) ICBranchMemOp(out,CMemOp::Load,target.type,mem);
-    return !out.failed;
+  else {
+    ICBranchMemOp(out,suffix==1?CMemOp::UpdateImm8:CMemOp::UpdateImmFull,
+                  target.type,mem,0,suffix);
+    out.Immediate(delta,suffix);
   }
-  if (!result)
-    return EmitAddress(out,code,target,CMemOp::IncDec,depth,slots,dec);
-  if (!EmitAddress(out,code,target,CMemOp::Lea,depth,slots))
-    return false;
-  if (read_old) {
-    out.LocalMove(1,0); // Preserve the address while loading the result.
-    out.Memory(CMemOp::Load,target.type,1,16,0,0);
-  }
-  out.Memory(CMemOp::IncDec,target.type,read_old?1:0,16,0,0,dec);
-  if (read_new) out.Memory(CMemOp::Load,target.type,0,16,0,0);
+  if (read_new) ICBranchMemOp(out,CMemOp::Load,target.type,mem);
   return !out.failed;
 }
 
@@ -888,6 +892,11 @@ bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
         CValueUse::Convert : CValueUse::Value;
     const auto right=op==IC_ASSIGN ? target.type : convert_bitwise ? RT_I64 : rhs.type;
     if (node.locked) {
+      // ICAddSubEctEqu reads a used immediate result after the locked store.
+      if (IC_AND_EQU<=op && op<=IC_SUB_EQU && rhs.code==IC_IMM_I64 &&
+          IsInt(target.type) && target.type==node.type &&
+          ICAddSubEctImm(out,code,target,ICCompoundOp(op),rhs.data,true,true))
+        return !out.failed;
       if (target.local_reg ||
           !EmitAddress(out,code,target,CMemOp::Lea,depth+1,stack_slots))
         return false;
@@ -1619,7 +1628,7 @@ static bool EmitConditionalBranch(CCodeOut &out,const CIntermediateCode *code,
     return !out.failed;
   if (condition.code==IC__MM && condition.data==1 && ICDirectIncDec(code,condition)) {
     // Even when the address needs evaluation, DEC supplies the flags.
-    if (!EmitAddress(out,code,code[condition.left],CMemOp::IncDec,1,stack_slots,1))
+    if (!EmitDirectIncDec(out,code,condition,1,stack_slots,false))
       return false;
     out.LabelBranch(branch,branch.code,code[branch.right].data);
     return !out.failed;

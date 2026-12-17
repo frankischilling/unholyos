@@ -219,7 +219,7 @@ void OptPass4(CIntermediateCode *code,uint32_t count)
     for (uint32_t i=0;i<count;i++) {
       const auto &br=code[i];
       if (IC__PP<=br.code && br.code<=IC_MM_ && br.left<i &&
-          br.data==1 && !br.locked && IsInt(br.type)) {
+          br.data==1 && IsInt(br.type)) {
         OptFixedField(code,br.left);
         continue;
       }

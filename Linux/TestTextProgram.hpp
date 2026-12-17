@@ -311,7 +311,9 @@ static int TestInlineAsmRegisters(int argc,char **argv,bool reference)
     {"product","/ProductProbe.HC","","Product halves ","DONE",
      "Product halves 3FF 3FF DONE\n",{},true,"B:/ProductProbe.HC"},
     {"divide-store","/DivideStoreProbe.HC","","Divide stores ","DONE",
-     "Divide stores 3FFF 3FFF DONE\n",{},true,"B:/DivideStoreProbe.HC"}};
+     "Divide stores 3FFF 3FFF DONE\n",{},true,"B:/DivideStoreProbe.HC"},
+    {"locked-store","/LockedStoreProbe.HC","","Locked stores ","DONE",
+     "Locked stores FFF FFF DONE\n",{},true,"B:/LockedStoreProbe.HC"}};
   const CModuleFile sources[]{
     {fs::absolute("Linux/Fixtures/InlineAsmRegisterProbe.HC"),
      "InlineAsmRegisterProbe.HC","inline-asm-register-source"},
@@ -322,7 +324,9 @@ static int TestInlineAsmRegisters(int argc,char **argv,bool reference)
     {fs::absolute("Linux/Fixtures/ProductProbe.HC"),
      "ProductProbe.HC","product-source"},
     {fs::absolute("Linux/Fixtures/DivideStoreProbe.HC"),
-     "DivideStoreProbe.HC","divide-store-source"}};
+     "DivideStoreProbe.HC","divide-store-source"},
+    {fs::absolute("Linux/Fixtures/LockedStoreProbe.HC"),
+     "LockedStoreProbe.HC","locked-store-source"}};
   return TestTextProgram(argc,argv,reference,probes,
                          reference ? std::span<const CModuleFile>(sources) :
                                      std::span<const CModuleFile>{});
