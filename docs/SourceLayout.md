@@ -7592,8 +7592,27 @@ records the guest checks.
 
 `DocPutKeyDesc.UCPP` keeps the key descriptions from `DocPutKey.HC` in
 the compiler module to fit the resident kernel below the DVD loader.
+In `Kernel/KeyDev.HC`, `KeyDescSet` records the caller's address.
+`DocKeyDesc` captures the address of a RIP-relative LEA at the matching
+description. The source line is an input to the inline assembly so
+the compiler keeps separate sites when two keys use the same text.
+The native source map resolves that address for `KeyMap` and
+`Home/Supplemental/Sup1Utils/PressKeyHelp.HC`. The internal
+`DocKeyCommandCpp` call passes the document flags so Ctrl+P describes
+the active script mode even when the document belongs to another task.
+
+`KeySourceProbe.HC` scans the 256 codes in each of the six modifier
+combinations from `Adam/Training.HC::KeyMap`. It compares the order and
+text with the stock guest, then reads each of the 120 non-character
+destinations and checks that the line contains its key description.
+The test also opens the printable character handler. The separate
+`test-supplemental-key-help` test uses the original utility to open
+the Ctrl+B and Ctrl+U handlers.
 
 `DocPutKey.UCPP` routes Ctrl+T and Ctrl+Shift+T to `DocPlainFlags.UCPP`.
+As in `DocPutKey.HC`, a direct `CH_CTRLT` also works without a Ctrl
+scan flag. The Shift test for `CH_CTRLF` likewise selects the file
+search wizard when HolyC supplies the character directly.
 The document toggle saves and reloads DolDoc with the plain-text flag
 flipped, and preserves the undo queue. The single-entry toggle follows
 `DocPlain.HC::DocEntryToggle` and joins neighboring text across soft

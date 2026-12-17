@@ -1037,6 +1037,12 @@ inline void CCharacterGraphicsTest::RunPrograms()
       cmd(R"("Bitmap source map %d\n",bok && SrcLineNum(bp,64)>0;0;)");
       wait_text_at_column("Bitmap source map 1", 1);
       cmd("Free(bn);0;");
+      cmd(R"hc(ExeFile2("::/KeySourceProbe.HC");0;)hc");
+      wait_text_at_column("Key sources 1FF 120 DONE",1,"Key descriptions opened the wrong source lines");
+      cmd(R"hc("Key editor %d\n",Ed(key_source_link);Free(key_source_link);0;)hc");
+      wait_text("Char  /'");
+      key("shift-esc");
+      wait_text_at_column("Key editor 1",1);
     }
     std::cout << "Boot source maps resolved kernel and compiler addresses and opened source\n";
     return;
