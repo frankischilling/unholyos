@@ -1,5 +1,46 @@
 #pragma once
 
+static void VerifyDriveMap(CCharacterGraphicsTest &test)
+{
+  auto &vm=test.vm;
+  vm.ResetDeadline(90s);
+  test.enter_setup("U8 *rmap=CAlloc(BLK_SIZE);ClusAlloc(rv,,117,TRUE);");
+  test.enter_setup("BlkRead(rv,rmap,rv->fat1,1);");
+  test.enter_setup(R"("MAP %X %X %X\n",gr.dc->body,&Fs->pix_left,&Fs->pix_top;)");
+  auto [body,left,top]=test.addresses("MAP ",{640*480,8,8});
+  test.enter_setup("I64 rn=rv->size+rv->drv_offset-rv->data_area;");
+  test.enter_setup(R"("BITS %X %X %X\n",rmap,&rn,rv;)");
+  auto map=test.addresses("BITS ",{512,8,8});
+  auto count=ReadPhysical<1>(vm,map[1])[0];
+  Check(count>117 && count<=4096,"Unexpected RAM disk bitmap size");
+  auto bits=ReadPhysical<64>(vm,map[0]);
+  test.cmd("DrvView('A');");
+  constexpr unsigned w=624,h=456;
+  uint64_t origin=0;
+  test.wait([&](const auto &) {
+    auto x=ReadPhysical<1>(vm,left)[0],y=ReadPhysical<1>(vm,top)[0];
+    if (x>640-w || y>480-h)
+      return false;
+    origin=y*640+x;
+    return ReadPhysical<1>(vm,body+origin+(h-1)*640+w-1,'b')[0]==15;
+  },"Drive map did not reach the last pixel");
+  const auto file=test.dir/"drive-map.raw";
+  vm.Command(R"({"execute":"pmemsave","arguments":{"val":)"+
+             std::to_string(body)+R"(,"size":307200,"filename":")"+file.string()+R"("}})");
+  auto pixels=FileRead(file);
+  Check(pixels.size()==640*480,"Incomplete drive map");
+  for (unsigned i=0;i<w*h;i++) {
+    auto c=i*count/(w*h);
+    auto color=bits[c/64]>>(c%64)&1?1:15;
+    if (pixels[origin+i/w*640+i%w]!=color)
+      throw std::runtime_error("Wrong drive map pixel "+std::to_string(i));
+  }
+  test.key("spc");
+  test.cmd(R"(Free(rmap);"Map closed %d\n",Fs->cur_dv==Let2Drv('T');)");
+  test.wait_text("Map closed 1");
+  std::cout<<"Checked "<<w*h<<" drive map pixels against "<<count<<" clusters\n";
+}
+
 static void VerifyDriveReports(CCharacterGraphicsTest &test)
 {
   test.cmd("WinMax;AutoComplete(0);DocClear(,1);");
@@ -31,19 +72,25 @@ static void VerifyDriveReports(CCharacterGraphicsTest &test)
       "Free space report omitted the RAM drive");
 
   test.cmd("CDrv *rv=Let2Drv('A');I64 rfs=rv->fs_type;");
-  test.cmd("rv->fs_type=FSt_ISO9660;DrvUnused('A');rv->fs_type=rfs;");
-  constexpr std::string_view unsupported = "File System Not Supported";
-  test.wait(
-      [&](const auto &cells) {
-        const auto text = test.visible(cells);
-        const auto first = text.find(unsupported);
-        return first != std::string::npos &&
-               text.find(unsupported, first + unsupported.size()) !=
-                   std::string::npos;
-      },
-      "DrvUnused did not print both TempleOS diagnostics");
+  VerifyDriveMap(test);
+  test.cmd(R"(Cd("T:/Home");DocClear(,1);)");
+  auto unsupported=[&](const char *name) {
+    test.cmd(std::string("rv->fs_type=FSt_ISO9660;")+name+"('A');rv->fs_type=rfs;");
+    auto message=std::string(name)+" did not print both TempleOS diagnostics";
+    test.wait([&](const auto &cells) {
+      constexpr std::string_view error="File System Not Supported";
+      auto text=test.visible(cells);
+      auto first=text.find(error);
+      return first!=std::string::npos && text.find(error,first+error.size())!=std::string::npos;
+    },message.c_str());
+  };
+  unsupported("DrvUnused");
   test.cmd(R"(U8 *rc=DirCur;"Report directory %s\n",rc;Free(rc);)");
   test.wait_text("Report directory T:/Home");
+  test.cmd("DocClear(,1);");
+  test.wait_text("T:/Home>");
+  unsupported("DrvView");
+  test.wait_text("T:/>");
   test.cmd("Unmount('A');");
   std::cout << "Original block device fields and free space report matched, "
             << report << "\n";
