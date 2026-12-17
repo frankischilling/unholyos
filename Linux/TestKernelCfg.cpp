@@ -17,6 +17,15 @@ int main()
   static_assert(KCfgCodeLimit(hole,0x1000000,0x80000000)==0x50000000);
   constexpr Range invalid[]{{0x100000,UINT64_MAX,1},{}};
   static_assert(!KCfgCodeLimit(invalid,0x1000000,0x80000000));
+  constexpr Range vm[]{{0,0x9F400,1},{0x100000,0x3FDE0000,1},
+                       {0x3FEE0000,0x1F000,3},{0x3FEFF000,0x1000,4},
+                       {0x3FF00000,0x100000,1},{}};
+  constexpr auto total=vm[0].len+vm[1].len+vm[4].len;
+  static_assert(total==0x3FF7F400);
+  static_assert(KCfgPoolBoundary(KCfgCodeLimit(vm,0x1000000,total),total,512)==0x1FFBFA00);
+  static_assert(KCfgPoolBoundary(total,total,512)==total);
+  static_assert(KCfgPoolBoundary(0x10000000,total,512)==0x10000000);
+  static_assert(KCfgPoolBoundary(0x68BCD7FF,0x400000000,512)==0x68BCD600);
 
   static_assert(KCfgHomeDrive("::/Home",'T')=='T');
   static_assert(KCfgHomeDrive("d:/Account",'T')=='D');

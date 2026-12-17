@@ -47,6 +47,17 @@ constexpr uint64_t KCfgCodeLimit(const Map &map,uint64_t base,uint64_t limit)
   return limit<=base || end<=base?0:(end<limit?end:limit);
 }
 
+constexpr uint64_t KCfgPoolBoundary(uint64_t limit,uint64_t total,uint64_t page_size)
+{
+  if (limit==total)
+    return total;
+  // Like the EFI path, leave room for data below the first firmware
+  // reservation when the remaining E820 ranges could be very small.
+  if (total<=0x80000000 && limit>total/2)
+    limit=total/2;
+  return limit&~(page_size-1);
+}
+
 constexpr uint64_t KCfgScale2Mem(uint64_t mem, uint32_t min, uint32_t max,
                                  uint32_t limit)
 {

@@ -1,6 +1,22 @@
 #pragma once
 
 #include "../Kernel/BlkDev/DskATA.UHPP"
+#include "../Kernel/PCIBIOS.UHPP"
+
+static_assert([] {
+  CPCIClassList list;
+  list.Add(0x8A,0x000101);
+  list.Add(0x01,0x001F00);
+  list.Add(0x8A,0x010000);
+  list.Add(0xFF,0x010100);
+  if (list.entries[0]!=0x01001F00 || list.entries[1]!=0x8A000101 ||
+      list.entries[2]!=0x8A010000 || list.entries[3]!=0xFF010100)
+    return false;
+  for (unsigned i=0;i<60;i++)
+    if (!list.Add(0,i))
+      return false;
+  return !list.Add(0,60) && list.count==64 && list.entries[63]==0xFF010100;
+}());
 
 static_assert([] {
   uint16_t id[256]{};
@@ -120,7 +136,7 @@ static int TestATAWhole(int argc, char **argv, bool reference)
       // return success to HolyC even though the disk kept the old bytes.
       const CTextProbe probes[]{ata_whole_probe,
           {"ata-fault","/AtaFaultProbe.HC","","ATA faults ","DONE",
-           read?"ATA faults 6EE DONE\n":"ATA faults 56D DONE\n",
+           read?"ATA faults 6EE state 1F DONE\n":"ATA faults 56D state 1F DONE\n",
            std::span(errors).first(read?2:0),true},
           {"ata-cluster","/AtaClusterProbe.HC","","ATA cluster ","DONE",
            read?"ATA cluster 3BA DONE\n":"ATA cluster 375 DONE\n",

@@ -22,9 +22,24 @@ word 59 reports an active setting. Before the record is available, with
 multiple mode disabled, or on retry after a possible controller reset,
 it uses READ SECTORS and WRITE SECTORS with the same address width.
 
+## Controller discovery
+
+`Kernel/BlkDev/DskATAId.HC` tries both units on each IDE channel.
+`BootDVDProbeAll` checks the controller ports first and tries the legacy
+ports last. `ATARep` uses the legacy ports for each missing pair of I/O
+registers. The boot probe stops at the first matching kernel timestamp.
+
+With a PCI BIOS, both routines use `PCIClassFind` in programming
+interface order. EFI and BIOS AHCI builds read PCI configuration space
+directly. They collect up to 64 IDE controllers in one pass and order
+them by interface, bus, device and function. Larger lists fall back to
+individual class lookups so the report includes every controller.
+`make test-ata-report` checks both hint lists and the priorities that
+`ATAIDDrvs` gives the boot DVD, unit number and hint number.
+
 ## Reproduce the checks
 
-`make -j4 test-ata-whole-device` runs two HolyC programs on private
+`make -j4 test-ata-whole-device` runs HolyC programs on private
 raw IDE disks. `AtaWholeProbe.HC` checks a 12,000-sector disk twice,
 including a cold boot. `AtaLBA48Probe.HC` uses a sparse file in
 `/tmp` with 4,294,967,552 sectors. The host filesystem must support
@@ -82,6 +97,13 @@ disc changes, set `UNHOLYOS_SUPPLEMENTAL_MEDIA` to the directory holding
 fourth failed attempt, HolyC callers of `BlkRead` and contiguous RedSea
 `FBlkRead` catch `BlkDev`. A failed file read leaves `fblk_num` unchanged.
 The transfer releases locks it acquired and keeps locks the caller owned.
+
+`ATACmd` records the command time in `CBlkDev.last_time`.
+`ATAPIWritePktWord` updates it after each packet word. `ATAGetRes`
+clears `BDF_LAST_WAS_WRITE` and zeroes the receive buffer before waiting
+for data. `AtaFaultProbe.HC` fills the buffer with 0xAC and sets the
+write flag before the first read. It checks the buffer, flag and time
+after the read, then checks raw read and write commands on sector 4002.
 
 `ATAWriteBlks` checks for DRQ before each sector. After transferring the
 last sector it only waits for BSY to clear. On the stock DVD, a one-sector

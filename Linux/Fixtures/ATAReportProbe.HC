@@ -3,7 +3,7 @@
 
 I64 ATAReportList(Bool just_ide)
 {
-  CATARep *head=NULL,*ata,*atapi,*next;
+  CATARep *head=NULL,*ata,*atapi,*next,*hd,*dvd,extra;
   I64 cnt=ATARep(FALSE,just_ide,&head),res=0;
   if (cnt==2) res|=1;
   ata=ATARepFind(head,1);
@@ -14,6 +14,21 @@ I64 ATAReportList(Bool just_ide)
       atapi->base1==0x374 && !atapi->unit && !atapi->irq) res|=4;
   if (ata && atapi && head==atapi && atapi->next==ata && !ata->next &&
       !ATARepFind(head,3)) res|=8;
+  if (ata && atapi && ATAIDDrvs(head,&hd,&dvd)==atapi && hd==ata && dvd==atapi)
+    res|=16;
+  MemSet(&extra,0,sizeof(CATARep));
+  extra.next=head;
+  extra.type=BDT_ATAPI;
+  extra.base0=0x1E8;
+  if (atapi && ATAIDDrvs(&extra,NULL,&dvd)==atapi && dvd==atapi)
+    res|=32;
+  extra.type=BDT_ATA;
+  extra.unit=1;
+  if (ata && ATAIDDrvs(&extra,&hd,NULL)==atapi && hd==ata)
+    res|=64;
+  extra.unit=0;
+  if (ATAIDDrvs(&extra,&hd,&dvd)==atapi && hd==&extra && dvd==atapi)
+    res|=128;
   while (head) {
     next=head->next;
     Free(head);

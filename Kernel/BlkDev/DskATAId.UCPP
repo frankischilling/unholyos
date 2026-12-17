@@ -1,13 +1,14 @@
 #include "../KernelB.UHPP"
 #include "../KStart16.UHPP"
 #include "../BootEFI.UHPP"
+#include "../PCIBIOS.UHPP"
 #include "DskAHCI.UHPP"
 #include "../SerialDev/KUSBStorage.UHPP"
 
 extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);
 extern "C" int64_t GetCharCpp(int64_t *scan_code,uint8_t echo,uint8_t raw_cursor);
 
-bool BootDVDProbe(const CBlkDev &bd)
+bool BootDVDProbe(CBlkDev &bd)
 {
   const uint64_t ports[]={bd.base0,bd.base1,bd.unit};
   PrintCpp("Port: %04X,%04X Unit: %02X  ",3,ports);
@@ -40,35 +41,20 @@ bool BootDVDProbe(const CBlkDev &bd)
 static bool BootDVDProbeChannel(CBlkDev &bd, uint16_t base0)
 {
   bd.base0 = base0;
-  for (bd.unit = 0; bd.unit < 2; bd.unit++)
-    if (BootDVDProbe(bd))
-      return true;
-  return false;
+  bd.unit=0;
+  if (BootDVDProbe(bd))
+    return true;
+  bd.unit=1;
+  return BootDVDProbe(bd);
 }
+
+static bool IDEProbe(CBlkDev *boot,CATARep **_head,int64_t &num_hints,bool just_ide);
 
 bool BootDVDProbeAll(CBlkDev &bd)
 {
   bd.base1=0;
-  for (unsigned subclass = 0; subclass < 256; subclass++) {
-    for (unsigned i = 0; i <= UINT16_MAX; i++) {
-      int32_t pci = PCIClassFind(0x010100 | subclass, i);
-      if (pci < 0)
-        break;
-      uint8_t bus = pci >> 16, device = pci >> 8, function = pci;
-      const uint64_t address[]={subclass,bus,device,function};
-      PrintCpp("Subcode:0x%X Bus:0x%X Dev:0x%X Fun:0x%X\n",4,address);
-      constexpr uint8_t bars[]{0x10, 0x18};
-      for (uint8_t reg : bars) {
-        uint32_t cmd = PCIReadU32(bus, device, function, reg);
-        uint32_t ctrl = PCIReadU32(bus, device, function, reg + 4);
-        if ((cmd & 1) && (ctrl & 1) && (cmd & ~7U) && cmd <= UINT16_MAX &&
-            ctrl <= UINT16_MAX &&
-            BootDVDProbeChannel(bd, cmd & ~7U))
-          return true;
-      }
-    }
-  }
-  return BootDVDProbeChannel(bd, 0x1F0) || BootDVDProbeChannel(bd, 0x170);
+  int64_t unused=0;
+  return IDEProbe(&bd,nullptr,unused,false);
 }
 
 static void ATARepEntry(uint16_t base0,uint16_t base1,uint8_t unit,
@@ -114,21 +100,62 @@ static bool ATARepExitAllApplications()
   return ch=='s' || ch=='S';
 }
 
-// PCIClassFind scans the whole bus for each programming interface on
-// AHCI boots. Skip absent interfaces while keeping ATARep's hint order.
-static void IDEInterfaces(uint8_t (&present)[256])
+static bool IDEProbe(CBlkDev *boot,CATARep **_head,int64_t &num_hints,bool just_ide)
 {
-  for (unsigned b=0;b<SYS_PCI_BUSES;b++)
-    for (unsigned d=0;d<32;d++) {
-      if (PCIReadU16(b,d,0,0)==0xFFFF)
+  auto channel=[&](unsigned ch,uint16_t cmd,uint16_t ctrl) {
+    if (boot)
+      return BootDVDProbeChannel(*boot,cmd&~7);
+    const char *name=ch?"Secondary IDE":"Primary IDE";
+    ATARepEntry(cmd,ctrl,0,name,_head,num_hints);
+    ATARepEntry(cmd,ctrl,1,name,_head,num_hints);
+    return false;
+  };
+  auto legacy=[&](unsigned ch) {
+    return channel(ch,ch?0x170:0x1F0,ch?0x376:0x3F6);
+  };
+
+  // The BIOS supplies ordered results. With native PCI access one scan
+  // suffices unless the controllers outnumber the local table.
+  CPCIClassList list;
+  bool native=!just_ide && (sys_efi.dvd || BootAHCI()) &&
+              PCIClassScan(0x0101,0,&list)>=0;
+  bool found=false;
+  unsigned k=0,i=0;
+  while (!just_ide) {
+    uint32_t pci;
+    if (native) {
+      if (i==list.count)
+        break;
+      pci=list.entries[i++];
+      k=pci>>24;
+    } else {
+      if (k==256)
+        break;
+      auto addr=i<=UINT16_MAX?PCIClassFind(0x010100+k,i++):-1;
+      if (addr<0) {
+        k++;
+        i=0;
         continue;
-      unsigned count=PCIReadU8(b,d,0,14)&128?8:1;
-      for (unsigned f=0;f<count;f++) {
-        auto id=PCIReadU32(b,d,f,8);
-        if (id>>16==0x0101)
-          present[(id>>8)&255]=1;
       }
+      pci=addr;
     }
+    found=true;
+    uint8_t bus=pci>>16,dev=pci>>8,fun=pci;
+    const uint64_t args[]={k,bus,dev,fun};
+    if (!boot)
+      PutS("\n");
+    PrintCpp("Subcode:0x%X Bus:0x%X Dev:0x%X Fun:0x%X\n",4,args);
+    for (unsigned ch=0;ch<2;ch++) {
+      auto cmd=PCIReadU32(bus,dev,fun,0x10+ch*8);
+      auto ctrl=PCIReadU32(bus,dev,fun,0x14+ch*8);
+      if ((cmd&1) && (ctrl&1) && (cmd&~7U) && cmd<=UINT16_MAX && ctrl<=UINT16_MAX) {
+        if (channel(ch,cmd,ctrl))
+          return true;
+      } else if (!boot)
+        legacy(ch);
+    }
+  }
+  return (boot || !found) && (legacy(0) || legacy(1));
 }
 
 // Port of the ATA report in Kernel/BlkDev/DskATAId.HC by Terry A. Davis.
@@ -139,54 +166,18 @@ extern "C" int64_t ATARepCpp(uint8_t pmt,uint8_t just_ide,CATARep **_head)
   if (pmt && ATARepExitAllApplications())
     return 0;
 
-  uint8_t present[256]{};
-  if (BootAHCI() && !just_ide) {
-    IDEInterfaces(present);
+  if (BootAHCI() && !just_ide)
     MountAHCIDVD();
-  }
   uint64_t unlock_flags=0;
   for (size_t i=0;i<BLKDEVS_NUM;i++)
     if (blkdev.blkdevs[i].bd_signature==BD_SIGNATURE_VAL &&
         BlkDevLockCpp(&blkdev.blkdevs[i]))
       unlock_flags|=uint64_t(1)<<i;
 
-  int64_t cnt=0,num_hints=0;
+  int64_t num_hints=0;
   if (BootAHCI() && !just_ide)
     AHCIReport();
-  auto report=[&](uint32_t base0,uint32_t base1,const char *name) {
-    ATARepEntry(base0,base1,0,name,_head,num_hints);
-    ATARepEntry(base0,base1,1,name,_head,num_hints);
-  };
-  if (!just_ide)
-    for (uint64_t k=0;k<256;k++) {
-      if (BootAHCI() && !present[k])
-        continue;
-      for (uint32_t i=0;i<=UINT16_MAX;i++) {
-        int32_t pci=PCIClassFind(0x010100+k,i);
-        if (pci<0)
-          break;
-        uint8_t bus=pci>>16,dev=pci>>8,fun=pci;
-        const uint64_t args[]={k,bus,dev,fun};
-        PrintCpp("\nSubcode:0x%X Bus:0x%X Dev:0x%X Fun:0x%X\n",4,args);
-        cnt++;
-        uint32_t d1=PCIReadU32(bus,dev,fun,0x10);
-        uint32_t d2=PCIReadU32(bus,dev,fun,0x14);
-        if ((d1&1) && (d2&1) && (d1&~7U) && d1<=UINT16_MAX && d2<=UINT16_MAX)
-          report(d1,d2,"Primary IDE");
-        else
-          report(0x1F0,0x3F6,"Primary IDE");
-        d1=PCIReadU32(bus,dev,fun,0x18);
-        d2=PCIReadU32(bus,dev,fun,0x1C);
-        if ((d1&1) && (d2&1) && (d1&~7U) && d1<=UINT16_MAX && d2<=UINT16_MAX)
-          report(d1,d2,"Secondary IDE");
-        else
-          report(0x170,0x376,"Secondary IDE");
-      }
-    }
-  if (!cnt) {
-    report(0x1F0,0x3F6,"Primary IDE");
-    report(0x170,0x376,"Secondary IDE");
-  }
+  IDEProbe(nullptr,_head,num_hints,just_ide);
   PutS("\n\n");
   for (size_t i=0;i<BLKDEVS_NUM;i++)
     if (unlock_flags&(uint64_t(1)<<i))

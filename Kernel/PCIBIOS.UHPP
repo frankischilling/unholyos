@@ -1,0 +1,27 @@
+#pragma once
+
+#include <stdint.h>
+
+// A native scan visits bus, device and function in ascending order. Put
+// the programming interface first to match successive PCIClassFind calls.
+struct CPCIClassList
+{
+  uint32_t entries[64];
+  unsigned count=0;
+
+  constexpr bool Add(uint8_t interface_id,uint32_t pci)
+  {
+    if (count==sizeof(entries)/sizeof(*entries))
+      return false;
+    uint32_t key=uint32_t(interface_id)<<24|pci;
+    unsigned i=count++;
+    while (i && entries[i-1]>key) {
+      entries[i]=entries[i-1];
+      i--;
+    }
+    entries[i]=key;
+    return true;
+  }
+};
+
+int64_t PCIClassScan(int64_t class_code,int64_t n,CPCIClassList *list);
