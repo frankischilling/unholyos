@@ -1,16 +1,23 @@
 %include "Kernel/KernelA.inc"
 
-GLOBAL ChkCodePtrHC,ChkOnStkHC,UnusedStkHC,CallerHC,TaskCallerHC,StkRepHC,CallerRepHC
+GLOBAL ChkPtrHC,ChkCodePtrHC,ChkOnStkHC,UnusedStkHC,CallerHC,TaskCallerHC,StkRepHC,CallerRepHC
+EXTERN ChkPtrCpp
 EXTERN ChkCodePtrCpp,ChkOnStkCpp,UnusedStkCpp,CallerCpp,TaskCallerCpp,StkRepCpp,CallerRepCpp
+GLOBAL DHC,DmHC,DaHC
+EXTERN DCpp,DmCpp,DaCpp
+GLOBAL RawPrintHC,RawDHC,RawDmHC,TaskRegAddrHC,RawDrHC,DrHC
+EXTERN RawPrintCpp,RawDCpp,RawDmCpp,TaskRegAddr,RawDrCpp,DrCpp
 GLOBAL SysGetStr2HC
 EXTERN SysGetStr2Cpp
+GLOBAL BptFindHC,BptSHC,BptRHC,BHC,B2HC,GHC,G2HC,SHC,PanicHC,DbgHC
+EXTERN BptFindCpp,BptSCpp,BptRCpp,BCpp,B2Cpp,GCpp,G2Cpp,SCpp,PanicCpp,DbgCpp
 
 SECTION .text
 BITS 64
 
+HOLYC_CPP ChkPtrHC,ChkPtrCpp,1
 HOLYC_CPP ChkCodePtrHC,ChkCodePtrCpp,1
 HOLYC_CPP ChkOnStkHC,ChkOnStkCpp,2
-HOLYC_CPP SysGetStr2HC,SysGetStr2Cpp,1
 
 UnusedStkHC:
 	; Measure the guest stack before C++ alignment and spills.
@@ -50,5 +57,26 @@ CallerRepHC:
 	MOV	RDX,RBP
 	HC_FRAME_CALL CallerRepCpp
 	RET	16
+
+HOLYC_CPP DHC,DCpp,3
+HOLYC_CPP DmHC,DmCpp,2
+HOLYC_CPP DaHC,DaCpp,2
+HOLYC_PRINT RawPrintHC,RawPrintCpp,2
+HOLYC_CPP RawDHC,RawDCpp,3
+HOLYC_CPP RawDmHC,RawDmCpp,3
+HOLYC_CPP TaskRegAddrHC,TaskRegAddr,2
+HOLYC_CPP RawDrHC,RawDrCpp,1
+HOLYC_CPP DrHC,DrCpp,1
+HOLYC_CPP SysGetStr2HC,SysGetStr2Cpp,1
+HOLYC_CPP BptFindHC,BptFindCpp,3
+HOLYC_CPP BptSHC,BptSCpp,3
+HOLYC_CPP BptRHC,BptRCpp,4
+HOLYC_CPP BHC,BCpp,3
+HOLYC_CPP B2HC,B2Cpp,2
+HOLYC_CPP GHC,GCpp,2
+HOLYC_CPP G2HC,G2Cpp,2
+HOLYC_CPP SHC,SCpp,2
+HOLYC_CPP PanicHC,PanicCpp,3
+HOLYC_CPP DbgHC,DbgCpp,2
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

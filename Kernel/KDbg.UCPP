@@ -599,7 +599,7 @@ extern "C" void GCpp(uintptr_t ip, CTask *task)
     return;
   }
   __atomic_fetch_and(&task->task_flags, ~TASKF_DISABLE_BPTS, __ATOMIC_RELAXED);
-  task->rflags &= ~RFLAG_TRAP;
+  __atomic_fetch_and(&task->rflags, ~RFLAG_TRAP, __ATOMIC_RELAXED);
   SuspendCpp(task, false);
   if (task != CurrentTask())
     ExitCpp();
@@ -629,7 +629,7 @@ extern "C" void SCpp(uintptr_t ip, CTask *task)
   if (ip != INVALID_PTR)
     task->rip = ip;
   __atomic_fetch_or(&task->task_flags, TASKF_DISABLE_BPTS, __ATOMIC_RELAXED);
-  task->rflags |= RFLAG_TRAP;
+  __atomic_fetch_or(&task->rflags, RFLAG_TRAP, __ATOMIC_RELAXED);
   SuspendCpp(task, false);
   if (task != CurrentTask())
     ExitCpp();

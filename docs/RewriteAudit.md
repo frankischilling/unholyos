@@ -302,6 +302,16 @@ Linux/make_tosz
 
 ## Remaining kernel work
 
+- The 37 debugger functions in [RuntimeDebugger.inc](../Compiler/RuntimeDebugger.inc)
+  use the visibility and help categories from Terry A. Davis's `Kernel/KernelC.HH`.
+  Their source links open the implementations in `KDbg.HC`, `KMisc.HC` and
+  `Display.HC`. The boot test checks the links, argument counts, flags and
+  entry addresses against the original sources and the running export table.
+  [DebugRecordsProbe.HC](../Linux/Fixtures/DebugRecordsProbe.HC) checks
+  breakpoint insertion, lookup, toggling and removal on a scratch buffer.
+  Both guests printed `Debug records FF DONE`. The interactive debugger
+  test also checks that a single step advances the saved instruction pointer.
+
 - `Kernel/BlkDev/MakeBlkDev.HC` omits the pinned reference's
   `FileSysISO.HC`. UnholyOS uses its directory traversal and
   single-byte name rules for read-only Joliet volumes. Other ordinary

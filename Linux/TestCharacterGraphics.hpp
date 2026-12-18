@@ -315,7 +315,9 @@ constexpr CTextProbe raw_report_probes[]{
     {"raw-report", "/RawReportProbe.HC", "", "Raw report checks ",
      "Raw report checks ", "Raw report checks 3F\n", {}, true},
     {"prompt-input", "/PromptInputProbe.HC", "", "Prompt input ", "DONE",
-     "Prompt input 7F DONE\n", {}, true}};
+     "Prompt input 7F DONE\n", {}, true},
+    {"debug-records", "/DebugRecordsProbe.HC", "", "Debug records ", "DONE",
+     "Debug records FF DONE\n", {}, true}};
 constexpr CTextProbe dictionary_probes[]{
     {"dictionary", "/DictionaryProbe.HC", "", "Dictionary probe ",
      "Dictionary probe 3F", "Dictionary probe 3F\n", {}, true}};

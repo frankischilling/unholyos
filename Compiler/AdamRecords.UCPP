@@ -997,7 +997,9 @@ bool CmpAdamSourceLinks(CHashTable *table)
   enum {Screen,Shortcut,Movie,Audio,Sound,Wave,Music,Clock,
         CaptureData,Speaker,Capture,CaptureGlobal,Processor,Symbols,Depth,Help,Map,
         Registry,Once,Install,TaskGlobals,Cores,Scheduler,Messages,Loader,CompilerInit,
-        DocTask,DocTerm,DocLink,DocFind,FindForm,DebugDump,DebugUnassemble};
+        DocTask,DocTerm,DocLink,DocFind,FindForm,DebugDump,DebugUnassemble,
+        DebugBase,KernelDump,RawOutput,Debugger,DebuggerEntry,DebugBits,RawBits,
+        ModeBits,RawDisplay};
   const struct {
     const char *file,*index;
   } sections[]{
@@ -1036,8 +1038,17 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"Kernel/KernelA.HH","DolDoc"},
     {"Doc/Source/Adam/ADbg.HC.Z","Debugging/Dump"},
     {"Doc/Source/Adam/ADbg.HC.Z","Debugging/Unassemble"},
+    {"Doc/Source/Kernel/KDbg.HC.Z","Debugging"},
+    {"Doc/Source/Kernel/KDbg.HC.Z","Debugging/Dump"},
+    {"Doc/Source/Kernel/KDbg.HC.Z","Debugging/Raw Output"},
+    {"Doc/Source/Kernel/KDbg.HC.Z","Debugging/Debugger"},
+    {"Doc/Source/Kernel/KDbg.HC.Z","Debugging;Debugging/Debugger"},
+    {"Doc/Source/Kernel/KMisc.HC.Z","Debugging"},
+    {"Doc/Source/Kernel/KMisc.HC.Z","Debugging/Raw Output"},
+    {"Doc/Source/Kernel/KMisc.HC.Z","Debugging/Debugger"},
+    {"Doc/Source/Kernel/Display.HC.Z","Debugging/Raw Output"},
   };
-  static_assert(sizeof(sections)/sizeof(*sections)==DebugUnassemble+1);
+  static_assert(sizeof(sections)/sizeof(*sections)==RawDisplay+1);
   // These links open Terry A. Davis's original declarations and help comments.
   const struct {
     const char *name;
@@ -1085,6 +1096,25 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"ClassRep2",2,DebugDump,false}, {"ClassRep",161,DebugDump,true},
     {"ClassRepD",183,DebugDump,true}, {"UpdateRegVarImg",205,DebugDump,false},
     {"FunRep",219,DebugDump,true}, {"Uf",254,DebugUnassemble,true},
+    {"ChkPtr",1,DebugBase,true}, {"ChkCodePtr",16,DebugBase,true},
+    {"ChkOnStk",31,DebugBase,true}, {"UnusedStk",46,DebugBase,true},
+    {"Caller",60,DebugBase,true}, {"TaskCaller",75,DebugBase,true},
+    {"StkRep",104,KernelDump,true}, {"CallerRep",152,KernelDump,true},
+    {"D",172,KernelDump,true}, {"Dm",204,KernelDump,true},
+    {"Da",209,KernelDump,true}, {"RawPrint",217,RawOutput,true},
+    {"RawD",234,RawOutput,true}, {"RawDm",250,RawOutput,true},
+    {"TaskRegAddr",266,KernelDump,false}, {"RawDr",291,RawOutput,false},
+    {"Dr",328,KernelDump,true}, {"BptFind",344,Debugger,false},
+    {"BptS",368,Debugger,true}, {"BptR",389,Debugger,true},
+    {"B",407,Debugger,true}, {"B2",422,Debugger,true},
+    {"G",444,Debugger,true}, {"G2",469,Debugger,true},
+    {"S",479,Debugger,true}, {"Panic",638,DebuggerEntry,true},
+    {"Dbg",649,DebuggerEntry,true}, {"SysDbg",280,DebugBits,true},
+    {"IsSysDbg",285,DebugBits,true}, {"Raw",290,RawBits,true},
+    {"IsRaw",297,RawBits,true}, {"SingleUser",302,DebugBits,true},
+    {"IsSingleUser",307,DebugBits,true}, {"DbgMode",312,ModeBits,true},
+    {"IsDbgMode",317,ModeBits,true}, {"RawPutChar",1,RawDisplay,true},
+    {"VGAFlush",88,RawDisplay,true},
     {"REGISTRY_FILENAME",2,Registry,false,HTT_DEFINE_STR},
     {"sys_registry_doc",3,Registry,false,HTT_GLBL_VAR},
     {"sys_msg_flags",4,Registry,false,HTT_GLBL_VAR},
