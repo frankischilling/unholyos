@@ -434,6 +434,11 @@ Linux/make_tosz
   `BackEquProbe.HC` and `BackBrProbe.HC` check generated instructions
   and execute selected updates and jumps. They supply labels and
   operands directly. Passes 7 through 10 still need integration.
+- `Compiler/BackB.UCPP` emits integer comparisons, branches, bit
+  operations, conversions and pointer updates from linked records.
+  `BackLogicProbe.HC` and `BackJumpProbe.HC` compare instruction
+  bytes and run generated functions. They construct their operands
+  and labels directly.
 - The 11 `Compiler/BackA.HC` entries emit integer instructions for
   linked records. `BackMulProbe.HC` and `BackAddProbe.HC` compare
   instruction bytes and run sixteen emitted functions. They supply

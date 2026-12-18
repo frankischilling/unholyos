@@ -30,4 +30,6 @@ BackTplProbe
 BackFpProbe
 BackEquProbe
 BackBrProbe
+BackLogicProbe
+BackJumpProbe
 AsmFixProbe
