@@ -2,7 +2,7 @@ U0 ProfilerProbe()
 {
   CDoc *saved=Fs->put_doc,*doc=DocNew;
   Bool raw=Raw(FALSE),found_idle=FALSE;
-  I64 checks=0,flags=GetRFlags,i,before,idle=SYS_IDLE_PT;
+  I64 checks=0,flags=GetRFlags,i=0,before,idle=SYS_IDLE_PT,deadline;
   U8 *report;
 
   doc->flags|=DOCF_NO_CURSOR;
@@ -17,15 +17,21 @@ U0 ProfilerProbe()
 
   Prof(1);
   Busy(50000);
-  Sleep(60);
+  // A busy guest can spend the first sleep running other tasks.
+  // Check only newly recorded samples until the idle task runs.
+  deadline=cnts.jiffies+1000;
+  do {
+    Sleep(60);
+    before=pf_buf_in_ptr;
+    for (;i<before;i++)
+      if (pf_array[i]==idle)
+        found_idle=TRUE;
+  } while (!found_idle && cnts.jiffies<deadline);
   CLI
   before=pf_buf_in_ptr;
   if (pf_cpu==0 && pf_depth==1 && before>0 && !(before&1) &&
       Gs->profiler_timer_irq==&ProfTimerInt && pf_jiffy_end>=pf_jiffy_start)
     checks|=2;
-  for (i=0;i<before;i++)
-    if (pf_array[i]==idle)
-      found_idle=TRUE;
   if (found_idle)
     checks|=4;
   pf_array[0]=idle;
