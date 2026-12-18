@@ -92,17 +92,17 @@ bool BlkDevUnlockOwner(CBlkDev *bd,bool rst)
   if (!(bd->locked_flags&1) || bd->owning_task!=CurrentTask())
     return false;
   if (rst) {
+    // BlkDevInit invalidates cached blocks before the next transfer.
+    // Taking SEMA_DSK_CACHE here could yield under disk_lock_flags,
+    // even during TaskEnd on the scheduler stack.
     bd->flags&=~(BDF_INITIALIZED|BDF_INIT_IN_PROGRESS);
-    DskCacheInvalidateDevice(bd);
     if (blkdev.blkdevs)
       for (size_t i=0;i<BLKDEVS_NUM;i++) {
         auto &image=blkdev.blkdevs[i];
         if (image.bd_signature==BD_SIGNATURE_VAL &&
             (image.type==BDT_ISO_FILE_READ || image.type==BDT_ISO_FILE_WRITE) &&
-            BlkDevLockTarget(&image)==bd) {
+            BlkDevLockTarget(&image)==bd)
           image.flags&=~(BDF_INITIALIZED|BDF_INIT_IN_PROGRESS);
-          DskCacheInvalidateDevice(&image);
-        }
       }
     DrvFATCacheResetDevice(bd,true);
   }

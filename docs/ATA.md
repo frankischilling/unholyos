@@ -149,6 +149,23 @@ and yields again. A failed unlock leaves both owners alone. The explicit
 The native scheduler calls the same cleanup routines without yielding
 inside `TaskEnd`, where it is already switching away from a dying task.
 
+HolyC `BlkRead` and `BlkWrite` follow the same release order after a
+transfer or an error. A caller that owns the drive keeps both locks.
+A caller that owns only the controller releases it with the newly
+acquired drive. `BlkWriteZero` also yields after each chunk.
+
+`DskDrv.HC::DrvFATBlkClean` issues separate writes for the primary
+and mirror. When the caller has no drive lock, another task can run
+between those writes. The C++ code rechecks the selected sector after
+reacquiring the drive. A chain walk holds the drive across all links.
+
+Reset clears the initialization flags. `BlkDevInit` discards cached
+blocks before the next transfer. This keeps `TaskEnd` from waiting for
+`SEMA_DSK_CACHE` while holding the disk spinlock. The test lets a task
+exit owning a RAM drive while another task holds that semaphore. It
+checks the old cached byte, changes the backing byte, then verifies
+that the next read returns the new byte.
+
 `make test-disk-cache` runs the unlock probe with one and four CPUs.
 One task observes the interval between releases. Another tries to
 unlock the caller's drive, waits for ownership and releases both locks.

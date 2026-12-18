@@ -154,15 +154,11 @@ static bool BlkRange(const CDrv *dv, int64_t blk, int64_t count)
          blk-dv->drv_offset<=dv->size-count;
 }
 
-static CBlkResult BlkTransfer(CDrv *dv,uint8_t *dst,const uint8_t *src,
-                              int64_t blk,int64_t count,const CDrv *fat_origin=nullptr)
+static CBlkResult BlkTransferHeld(CDrv *dv,uint8_t *dst,const uint8_t *src,
+                                  int64_t blk,int64_t count,const CDrv *fat_origin)
 {
-  if (count<=0) return CBlkResult::Done;
-  if ((!dst && !src) || !BlkRange(dv,blk,count))
-    return CBlkResult::Rejected;
-  CDiskLock lock(*dv);
   auto *bd=dv->bd;
-  if (!BlkDevEnsureInitialized(*bd) || !BlkRange(dv,blk,count))
+  if ((!dst && !src) || !BlkDevEnsureInitialized(*bd) || !BlkRange(dv,blk,count))
     return CBlkResult::Rejected;
   if (dst && (bd->flags&BDF_READ_CACHE)) RCacheCpp(dv,&dst,&blk,&count);
   if (!count) return CBlkResult::Done;
@@ -181,6 +177,16 @@ static CBlkResult BlkTransfer(CDrv *dv,uint8_t *dst,const uint8_t *src,
       !(fat_origin && dv->fs_type==FSt_REDSEA))
     DskCacheAddCpp(dv,dst?dst:src,blk,count);
   return result;
+}
+
+static CBlkResult BlkTransfer(CDrv *dv,uint8_t *dst,const uint8_t *src,
+                              int64_t blk,int64_t count,const CDrv *fat_origin=nullptr)
+{
+  if (count<=0) return CBlkResult::Done;
+  if ((!dst && !src) || !BlkRange(dv,blk,count))
+    return CBlkResult::Rejected;
+  CDiskLock lock(*dv);
+  return BlkTransferHeld(dv,dst,src,blk,count,fat_origin);
 }
 
 extern "C" uint64_t BlkReadCpp(CDrv *dv,uint8_t *buf,int64_t blk,int64_t count)
@@ -217,7 +223,17 @@ static bool BlkGuestResult(CDrv *dv,const uint8_t *src,int64_t blk,int64_t cnt,
 bool BlkGuestTransfer(CDrv *dv,uint8_t *dst,const uint8_t *src,int64_t blk,
                       int64_t cnt,uint64_t &error)
 {
-  return BlkGuestResult(dv,src,blk,cnt,BlkTransfer(dv,dst,src,blk,cnt),error);
+  error=0;
+  if (cnt<=0) return true;
+  if (!DrvChkCpp(dv,false) || !BlkDevLockTarget(dv->bd))
+    return BlkGuestResult(dv,src,blk,cnt,CBlkResult::Rejected,error);
+  // DskBlk.HC releases only a newly acquired drive. The controller
+  // goes first, even if the caller already owned just that lock.
+  const bool unlock=DrvLockCpp(dv);
+  auto result=BlkTransferHeld(dv,dst,src,blk,cnt,nullptr);
+  const bool okay=BlkGuestResult(dv,src,blk,cnt,result,error);
+  if (unlock) DrvUnlockCpp(dv,false);
+  return okay;
 }
 
 uint64_t BlkFATWrite(CDrv &dv,int64_t blk,bool &stale)
