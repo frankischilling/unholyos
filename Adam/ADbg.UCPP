@@ -112,7 +112,7 @@ bool ClassRep2(CDoc &doc, void *_d, const char *class_name,
     return true;
   auto *tmpc = class_name ? reinterpret_cast<CHashClass *>(
       HashFind(class_name, CurrentTask()->hash_table, types)) : nullptr;
-  if (!tmpc || (tmpc->flags & CF_EXTERN)) {
+  if (!tmpc) {
     RepPrint(doc, "Class Not Found.\n");
     return false;
   }
@@ -222,14 +222,15 @@ extern "C" void ClassRepDCpp(void *d, const char *class_name, int64_t max_depth,
   ClassRepDoc(d, class_name, max_depth, fun, offset, true);
 }
 
-static void UpdateRegVarImg(const CHashFun &fun, uint8_t *frame, CTask *task)
+extern "C" void UpdateRegVarImgCpp(const CHashFun *tmpf, uint8_t *_b, CTask *task)
 {
-  for (auto *ml = fun.cls.member_lst_and_root; ml; ml = ml->next) {
-    if (auto *reg = TaskRegAddr(task, ml->reg)) {
+  for (auto *ml = tmpf->cls.member_lst_and_root; ml; ml = ml->next) {
+    if (ml->reg != REG_NONE) {
       auto *tmpc = ml->member_class;
       while (tmpc->fwd_class)
         tmpc = tmpc->fwd_class;
-      MemCpy(frame + ml->offset, reg, tmpc->size);
+      if (auto *reg = TaskRegAddr(task, ml->reg))
+        MemCpy(_b + ml->offset, reg, tmpc->size);
     }
   }
 }
@@ -257,7 +258,7 @@ extern "C" void FunRepCpp(const char *st, uint8_t *rbp, int64_t max_depth,
       return;
     MemCpy(img, rbp + local, size);
     auto *frame = img - local;
-    UpdateRegVarImg(*fun, frame, task);
+    UpdateRegVarImgCpp(fun, frame, task);
     const auto offset = reinterpret_cast<uintptr_t>(rbp) -
                         reinterpret_cast<uintptr_t>(frame);
     ClassRepCpp(frame, st, max_depth, true, static_cast<int64_t>(offset));

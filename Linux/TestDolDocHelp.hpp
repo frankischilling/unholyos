@@ -32,6 +32,15 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.key("shift-esc");
   test.key("shift-esc");
   test.wait_text("/Home>");
+  test.enter_setup(R"(Ed("MN:UpdateRegVarImg");)");
+  test.wait_text("U0 UpdateRegVarImg(CHashFun *tmpf");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("FF:::/Adam/ADbg.UCPP,UpdateRegVarImgCpp");)");
+  test.wait_text("void UpdateRegVarImgCpp(const CHashFun");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("FF:::/Adam/ADbg.asm,UpdateRegVarImgHC:2");)");
+  test.wait_text("HOLYC_CPP UpdateRegVarImgHC,UpdateRegVarImgCpp,3");
+  test.key("shift-esc");
   test.enter_setup(R"(Ed("MN:DocGoToLine");)");
   test.wait_text("public Bool DocGoToLine(CDoc *doc");
   test.snapshot("doldoc-find-link");

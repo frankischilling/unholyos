@@ -467,6 +467,7 @@
       KERNEL_EXPORT("ClassRep2", reinterpret_cast<uintptr_t>(ClassRep2HC))
       KERNEL_EXPORT("ClassRep", reinterpret_cast<uintptr_t>(ClassRepHC))
       KERNEL_EXPORT("ClassRepD", reinterpret_cast<uintptr_t>(ClassRepDHC))
+      KERNEL_EXPORT("UpdateRegVarImg", reinterpret_cast<uintptr_t>(UpdateRegVarImgHC))
       KERNEL_EXPORT("FunRep", reinterpret_cast<uintptr_t>(FunRepHC))
       KERNEL_EXPORT("Uf", reinterpret_cast<uintptr_t>(UfHC))
       KERNEL_EXPORT("DocMax", reinterpret_cast<uintptr_t>(DocMaxHC))

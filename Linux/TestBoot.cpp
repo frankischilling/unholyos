@@ -1678,7 +1678,7 @@ int main(int argc, char **argv)
     else if (uasm_operand)
       text_probes=std::span<const CTextProbe>(&uasm_operand_probe,1);
     else if (uasm_funrep)
-      text_probes=std::span<const CTextProbe>(&uasm_funrep_probe,1);
+      text_probes=uasm_funrep_probes;
     else if (uasm_probe)
       text_probes=uasm_aot?std::span<const CTextProbe>(uasm_aot_probes):
                           std::span<const CTextProbe>(uasm_probes);
@@ -1722,7 +1722,7 @@ int main(int argc, char **argv)
       text_probes=text_probes.first(1);
     if (backend_probe && reference)
       text_probes=text_probes.first(7);
-    if (uasm_probe && reference)
+    if (uasm_probe && reference && !uasm_funrep)
       text_probes=text_probes.first(mode=="--uasm-reference"?3:1);
     char path[] = "/tmp/unholyos-interactive-XXXXXX";
     if (argc == 4 && !mkdtemp(path))

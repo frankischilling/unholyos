@@ -357,6 +357,17 @@ Linux/make_tosz
 
 ## Remaining compiler and Adam work
 
+- HolyC can call all six functions in Terry A. Davis's `Adam/ADbg.HC`.
+  [ADbg.asm](../Adam/ADbg.asm) adapts the HolyC stack arguments for
+  [ADbg.UCPP](../Adam/ADbg.UCPP). `FunRep` and direct calls to
+  `UpdateRegVarImg` use the same code to copy saved registers into a
+  stack image. `ClassRep2` prints a heading for a forward declaration
+  with no members. It reports `Class Not Found.` when lookup fails.
+  [RegVarImgProbe.HC](../Linux/Fixtures/RegVarImgProbe.HC) checks all
+  16 registers, four widths, class forwarding and the untouched bytes
+  around the copies. Both guests printed `Register image 3F DONE` in
+  the function report test.
+
 - HolyC callers can build the parser stacks and circular code queues
   described in Terry A. Davis's `Kernel/KernelA.HH`. The 17 entry points in
   [PrsLib.asm](../Compiler/PrsLib.asm) call the implementations in
