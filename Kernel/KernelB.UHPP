@@ -253,6 +253,7 @@ extern "C" void DbgCpp(const char *msg, int64_t msg_num);
 extern "C" uint64_t CallHolyC0(const uint8_t *entry);
 extern "C" uint64_t CallExtStr0(const char *name);
 extern "C" bool CallHolyC0Checked(const uint8_t *entry, uint64_t *result);
+extern "C" uint64_t ExeCmdLineCpp(CCmpCtrl *cc);
 extern "C" bool CallHolyC1Checked(uintptr_t function, uint64_t arg1);
 extern "C" bool CallHolyC1ResultChecked(uintptr_t function, uint64_t arg1,
                                         uint64_t *result);

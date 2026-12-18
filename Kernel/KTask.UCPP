@@ -147,15 +147,6 @@ extern "C" uint64_t ExeCmdLineCpp(CCmpCtrl *cc)
 {
   if (!cc)
     RaiseHolyC(COMPILER_ERROR);
-  if (__atomic_load_n(&compiler_imports, __ATOMIC_ACQUIRE)) {
-    uint64_t result;
-    int64_t exception;
-    if (ExeCmdLineRun(*cc,result,&exception,false))
-      return cc->flags&CCF_JUST_LOAD ? !cc->error_cnt : result;
-    if (exception)
-      RethrowHolyC();
-    RaiseHolyC(COMPILER_ERROR);
-  }
   auto &task = *CurrentTask();
   const auto *lex = reinterpret_cast<const CHashExport *>(
       HashFind("LexStmt2Bin", task.hash_table, HTT_EXPORT_SYS_SYM));

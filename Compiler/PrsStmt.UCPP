@@ -712,15 +712,8 @@ extern "C" void PrsStreamBlkCpp(CCmpCtrl &cc)
       cc.htc.local_hash_table=task->hash_table;
   cc.flags=(cc.flags&~(CCF_ASM_EXPRESSIONS|CCF_AOT_COMPILE))|CCF_EXE_BLK;
   PrsExpect(cc,'{',"Missing '}' at ");
-  while (cc.token && cc.token!='}') {
-    uint64_t result;
-    int64_t exception;
-    if (!ExeCmdLineRun(cc,result,&exception,false)) {
-      if (exception)
-        RethrowHolyC();
-      RaiseHolyC(COMPILER_ERROR);
-    }
-  }
+  while (cc.token && cc.token!='}')
+    ExeCmdLineCpp(&cc);
   MemCpy(&cc.htc,htc,sizeof(cc.htc));
   cc.flags=(cc.flags&~CCF_EXE_BLK)|(htc->old_flags&(CCF_ASM_EXPRESSIONS|CCF_EXE_BLK|CCF_AOT_COMPILE));
   Free(htc);

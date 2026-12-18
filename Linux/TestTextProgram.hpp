@@ -242,6 +242,10 @@ static bool IsLexQueryProbe(std::string_view mode)
          mode == "--prs-guard-reference" || mode == "--prs-guard-module-reference" ||
          mode == "--prs-block-reference" || mode == "--prs-block-module-reference" ||
          mode == "--prs-inline-reference" || mode == "--prs-inline-module-reference" ||
+         mode == "--prs-buf-reference" || mode == "--prs-buf-module-reference" ||
+         mode == "--prs-link-reference" || mode == "--prs-link-module-reference" ||
+         mode == "--prs-unit-reference" || mode == "--prs-unit-module-reference" ||
+         mode == "--prs-recover-reference" || mode == "--prs-recover-module-reference" ||
          mode == "--asm-fix-reference" || mode == "--asm-fix-module-reference" ||
          mode == "--lex-save-points" || mode == "--lex-save-points-reference" ||
          mode == "--size-offset" || mode == "--size-offset-reference" ||
@@ -326,11 +330,11 @@ static int TestLexQueryProbe(int argc, char **argv, std::string_view mode)
   }
   if (mode=="--cmp-join-reference" || mode=="--cmp-join-module-reference") {
     constexpr CTextProbe source_probe{"cmp-join","/CmpJoinProbe.HC","","Cmp join ",
-        "DONE","Cmp join FFFFFFFFFFF DONE\n",compiler_exception,true,"B:/CmpJoinProbe.HC"};
+        "DONE","Cmp join FFFFFFFFFFF DONE\n",four_compiler_exceptions,true,"B:/CmpJoinProbe.HC"};
     constexpr CTextProbe module_probe{"cmp-join-module","/CmpJoinModuleProbe.HC","",
         "Cmp join ","Join AOT DONE",
         "Cmp join FFFFFFFFFFF DONE\nJoin compile 0\nJoin load 1\nJoin AOT DONE\n",
-        compiler_exception,true};
+        four_compiler_exceptions,true};
     const CModuleFile source{fs::absolute("Linux/Fixtures/CmpJoinProbe.HC"),
                              "CmpJoinProbe.HC","cmp-join-source"};
     const auto &probe=mode=="--cmp-join-reference" ? source_probe : module_probe;
@@ -710,14 +714,62 @@ static int TestLexQueryProbe(int argc, char **argv, std::string_view mode)
   }
   if (mode=="--prs-inline-reference" || mode=="--prs-inline-module-reference") {
     constexpr CTextProbe source_probe{"prs-inline","/PrsInlineProbe.HC","","Prs inline ",
-        "DONE","Prs inline FFFF DONE\n",stmt_exceptions,true,"B:/PrsInlineProbe.HC"};
+        "DONE","Prs inline FFFF DONE\n",four_compiler_exceptions,true,"B:/PrsInlineProbe.HC"};
     constexpr CTextProbe module_probe{"prs-inline-module","/PrsInlineModuleProbe.HC","",
         "Prs inline ","PrsInline AOT DONE",
         "Prs inline FFFF DONE\nPrsInline compile 0\nPrsInline load 1\nPrsInline AOT DONE\n",
-        stmt_exceptions,true};
+        four_compiler_exceptions,true};
     const CModuleFile source{fs::absolute("Linux/Fixtures/PrsInlineProbe.HC"),
                              "PrsInlineProbe.HC","prs-inline-source"};
     const auto &probe=mode=="--prs-inline-reference" ? source_probe : module_probe;
+    return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
+  }
+  if (mode=="--prs-buf-reference" || mode=="--prs-buf-module-reference") {
+    constexpr CTextProbe source_probe{"prs-buf","/PrsBufProbe.HC","","Prs buf ",
+        "DONE","Prs buf FFFF DONE\n",{},true,"B:/PrsBufProbe.HC"};
+    constexpr CTextProbe module_probe{"prs-buf-module","/PrsBufModuleProbe.HC","",
+        "Prs buf ","PrsBuf AOT DONE",
+        "Prs buf FFFF DONE\nPrsBuf compile 0\nPrsBuf load 1\nPrsBuf AOT DONE\n",
+        {},true};
+    const CModuleFile source{fs::absolute("Linux/Fixtures/PrsBufProbe.HC"),
+                             "PrsBufProbe.HC","prs-buf-source"};
+    const auto &probe=mode=="--prs-buf-reference" ? source_probe : module_probe;
+    return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
+  }
+  if (mode=="--prs-link-reference" || mode=="--prs-link-module-reference") {
+    constexpr CTextProbe source_probe{"prs-link","/PrsLinkProbe.HC","","Prs link ",
+        "DONE","Prs link FFFFFF DONE\n",{},true,"B:/PrsLinkProbe.HC"};
+    constexpr CTextProbe module_probe{"prs-link-module","/PrsLinkModuleProbe.HC","",
+        "Prs link ","PrsLink AOT DONE",
+        "Prs link FFFFFF DONE\nPrsLink compile 0\nPrsLink load 1\nPrsLink AOT DONE\n",
+        {},true};
+    const CModuleFile source{fs::absolute("Linux/Fixtures/PrsLinkProbe.HC"),
+                             "PrsLinkProbe.HC","prs-link-source"};
+    const auto &probe=mode=="--prs-link-reference" ? source_probe : module_probe;
+    return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
+  }
+  if (mode=="--prs-unit-reference" || mode=="--prs-unit-module-reference") {
+    constexpr CTextProbe source_probe{"prs-unit","/PrsUnitProbe.HC","","Prs unit ",
+        "DONE","Prs unit FFFF DONE\n",{},true,"B:/PrsUnitProbe.HC"};
+    constexpr CTextProbe module_probe{"prs-unit-module","/PrsUnitModuleProbe.HC","",
+        "Prs unit ","PrsUnit AOT DONE",
+        "Prs unit FFFF DONE\nPrsUnit compile 0\nPrsUnit load 1\nPrsUnit AOT DONE\n",
+        {},true};
+    const CModuleFile source{fs::absolute("Linux/Fixtures/PrsUnitProbe.HC"),
+                             "PrsUnitProbe.HC","prs-unit-source"};
+    const auto &probe=mode=="--prs-unit-reference" ? source_probe : module_probe;
+    return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
+  }
+  if (mode=="--prs-recover-reference" || mode=="--prs-recover-module-reference") {
+    constexpr CTextProbe source_probe{"prs-recover","/PrsRecoverProbe.HC","","Prs recover ",
+        "DONE","Prs recover FFFF DONE\n",four_compiler_exceptions,true,"B:/PrsRecoverProbe.HC"};
+    constexpr CTextProbe module_probe{"prs-recover-module","/PrsRecoverModuleProbe.HC","",
+        "Prs recover ","PrsRecover AOT DONE",
+        "Prs recover FFFF DONE\nPrsRecover compile 0\nPrsRecover load 1\nPrsRecover AOT DONE\n",
+        four_compiler_exceptions,true};
+    const CModuleFile source{fs::absolute("Linux/Fixtures/PrsRecoverProbe.HC"),
+                             "PrsRecoverProbe.HC","prs-recover-source"};
+    const auto &probe=mode=="--prs-recover-reference" ? source_probe : module_probe;
     return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
   }
   if (mode=="--asm-fix-reference" || mode=="--asm-fix-module-reference") {

@@ -221,7 +221,7 @@ constexpr std::string_view var_init_runtime_output =
 constexpr std::string_view function_ptr_cast_output =
     "Function pointer casts 7F DONE\n";
 constexpr std::string_view compiler_exception[]{"Compiler"};
-constexpr std::string_view stmt_exceptions[]{"Compiler","Compiler","Compiler","Compiler"};
+constexpr std::string_view four_compiler_exceptions[]{"Compiler","Compiler","Compiler","Compiler"};
 constexpr std::string_view undefined_extern_exception[]{"UndefExt"};
 constexpr CTextProbe direct_cast_reject_probe{
     "direct-cast-reject", "/FunctionPtrCastRejectProbe.HC", "", "Direct cast rejected ",
@@ -301,9 +301,9 @@ const CTextProbe function_records_probes[]{
     {"opt-br-aot", "/OptBrProbe.BIN.Z", "", "Opt br ", "DONE",
      "Opt br FFFFFFFFFFF DONE\n", {}, true},
     {"cmp-join", "/CmpJoinProbe.HC", "", "Cmp join ", "DONE",
-     "Cmp join FFFFFFFFFFF DONE\n", compiler_exception, true},
+     "Cmp join FFFFFFFFFFF DONE\n", four_compiler_exceptions, true},
     {"cmp-join-aot", "/CmpJoinProbe.BIN.Z", "", "Cmp join ", "DONE",
-     "Cmp join FFFFFFFFFFF DONE\n", compiler_exception, true},
+     "Cmp join FFFFFFFFFFF DONE\n", four_compiler_exceptions, true},
     {"back-lib", "/BackLibProbe.HC", "", "Back lib ", "DONE",
      "Back lib FFFFFFFFF 32D85C43C6A40725 DONE\n", compiler_exception, true},
     {"back-lib-aot", "/BackLibProbe.BIN.Z", "", "Back lib ", "DONE",
@@ -429,9 +429,25 @@ const CTextProbe function_records_probes[]{
     {"prs-block-aot", "/PrsBlockProbe.BIN.Z", "", "Prs block ", "DONE",
      "Prs block FFFF DONE\n", {}, true},
     {"prs-inline", "/PrsInlineProbe.HC", "", "Prs inline ", "DONE",
-     "Prs inline FFFF DONE\n", stmt_exceptions, true},
+     "Prs inline FFFF DONE\n", four_compiler_exceptions, true},
     {"prs-inline-aot", "/PrsInlineProbe.BIN.Z", "", "Prs inline ", "DONE",
-     "Prs inline FFFF DONE\n", stmt_exceptions, true},
+     "Prs inline FFFF DONE\n", four_compiler_exceptions, true},
+    {"prs-buf", "/PrsBufProbe.HC", "", "Prs buf ", "DONE",
+     "Prs buf FFFF DONE\n", {}, true},
+    {"prs-buf-aot", "/PrsBufProbe.BIN.Z", "", "Prs buf ", "DONE",
+     "Prs buf FFFF DONE\n", {}, true},
+    {"prs-link", "/PrsLinkProbe.HC", "", "Prs link ", "DONE",
+     "Prs link FFFFFF DONE\n", {}, true},
+    {"prs-link-aot", "/PrsLinkProbe.BIN.Z", "", "Prs link ", "DONE",
+     "Prs link FFFFFF DONE\n", {}, true},
+    {"prs-unit", "/PrsUnitProbe.HC", "", "Prs unit ", "DONE",
+     "Prs unit FFFF DONE\n", {}, true},
+    {"prs-unit-aot", "/PrsUnitProbe.BIN.Z", "", "Prs unit ", "DONE",
+     "Prs unit FFFF DONE\n", {}, true},
+    {"prs-recover", "/PrsRecoverProbe.HC", "", "Prs recover ", "DONE",
+     "Prs recover FFFF DONE\n", four_compiler_exceptions, true},
+    {"prs-recover-aot", "/PrsRecoverProbe.BIN.Z", "", "Prs recover ", "DONE",
+     "Prs recover FFFF DONE\n", four_compiler_exceptions, true},
     {"asm-fix", "/AsmFixProbe.HC", "", "Asm fix ", "DONE",
      "Asm fix FFFFFFFFFFF DONE\n", compiler_exception, true},
     {"asm-fix-aot", "/AsmFixProbe.BIN.Z", "", "Asm fix ", "DONE",

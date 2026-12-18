@@ -1146,6 +1146,17 @@ static bool LexHelpFile(CCmpCtrl &cc)
   return true;
 }
 
+extern "C" uint64_t LexExpressionCpp(CCmpCtrl &cc);
+extern "C" void PrsStreamBlkCpp(CCmpCtrl &cc);
+
+static bool LexCondition(CCmpState &state,uint64_t &value)
+{
+  if (!state.linked_parser)
+    return LexExpression(state,value);
+  value=LexExpressionCpp(state.cc);
+  return true;
+}
+
 int64_t Lex(CCmpState &state)
 {
   auto &cc=state.cc;
@@ -1207,7 +1218,7 @@ int64_t Lex(CCmpState &state)
       cc.flags |= CCF_IN_IF;
       token = Lex(state);
       uint64_t condition = 0;
-      bool parsed = token > TK_EOF && LexExpression(state, condition);
+      bool parsed = token > TK_EOF && LexCondition(state, condition);
       cc.flags &= ~CCF_IN_IF;
       if (!parsed)
         return cc.token = token == TK_EOF ? TK_EOF : TK_ERROR;
@@ -1232,13 +1243,19 @@ int64_t Lex(CCmpState &state)
       if (Lex(state) <= TK_EOF)
         return cc.token;
       uint64_t condition;
-      if (!LexExpression(state, condition))
+      if (!LexCondition(state, condition))
         return cc.token = TK_ERROR;
       if (!condition)
         LexWarn(cc, "Assert Failed ");
       return cc.token <= TK_EOF ? cc.token : LexEnd(cc, cc.token);
     }
     case KW_EXE:
+      if (state.linked_parser) {
+        if (Lex(state)<=TK_EOF)
+          return cc.token;
+        PrsStreamBlkCpp(cc);
+        return LexEnd(cc,cc.token);
+      }
       if (Lex(state) != '{' || !PrsStreamBlk(state))
         return cc.token = TK_ERROR;
       // PrsStreamBlk calls Lex again after pushing the generated source.
@@ -1253,6 +1270,7 @@ int64_t Lex(CCmpState &state)
 extern "C" int64_t LexCpp(CCmpCtrl &cc)
 {
   CCmpState state{cc};
+  state.linked_parser=true;
   auto error_cnt=cc.error_cnt;
   auto token=Lex(state);
   if (state.jit_exception)

@@ -8,8 +8,8 @@ GLOBAL LexStmt2BinHC
 EXTERN LexStmt2BinCpp
 GLOBAL CmpFixUpJITAsmHC,CmpFixUpAOTAsmHC
 EXTERN CmpFixUpJITAsmCpp,CmpFixUpAOTAsmCpp
-GLOBAL CmpJoinHC,CmpBufHC,CmpJoinAsmHC
-EXTERN CmpJoinCpp,CmpBufCpp,CmpJoinAsmCpp
+GLOBAL CmpJoinHC,CmpBufHC,CmpJoinBodyHC
+EXTERN CmpJoinCpp,CmpBufCpp,CmpJoinBodyCpp
 GLOBAL ExePrintHC,RunFileHC,ExePutS2HC,ExePrint2HC,ExeFile2HC,RunFile2HC
 EXTERN ExePrintCpp,RunFileCpp,ExePutS2Cpp,ExePrint2Cpp,ExeFile2Cpp,RunFile2Cpp
 GLOBAL CInitHC
@@ -22,7 +22,7 @@ EXTERN InstEntriesCompareCpp,InstEntryFindCpp,UAsmHashLoadCpp
 HOLYC_CPP LexStmt2BinHC,LexStmt2BinCpp,3
 HOLYC_CPP CmpJoinHC,CmpJoinCpp,4
 HOLYC_CPP CmpBufHC,CmpBufCpp,5
-HOLYC_CPP CmpJoinAsmHC,CmpJoinAsmCpp,2
+HOLYC_CPP CmpJoinBodyHC,CmpJoinBodyCpp,2
 HOLYC_CPP CmpHC,CmpCpp,4
 HOLYC_CPP ExePutSHC,ExePutSCpp,4
 HOLYC_PRINT ExePrintHC,ExePrintCpp,1
