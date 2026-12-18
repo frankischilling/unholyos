@@ -8,6 +8,9 @@ static void VerifyHomeDefaultTools(CCharacterGraphicsTest &test)
     test.upload("Linux/Fixtures/HomeDefaultToolsProbe.HC", true);
   else
     test.cmd(R"(ExeFile2("::/HomeDefaultToolsProbe.HC");0;)");
+  test.cmd("I64 HomeHi(){return 42;}");
+  test.cmd("U8 hi_buf[4];");
+  test.cmd(R"(U8 *hi_end=HiMemCpy(hi_buf,"abc",4);)");
   struct CProbe
   {
     const char *cmd, *expected;
@@ -15,6 +18,8 @@ static void VerifyHomeDefaultTools(CCharacterGraphicsTest &test)
   };
   const CProbe probes[]{
       {"HomeBootProbe;", "Home boot paths 1", 180},
+      {R"("Hi %d %d\n",HiCall(NULL),HiCall(&HomeHi);)", "Hi 0 42", 180},
+      {R"("Copy %s %d\n",hi_buf,hi_end-hi_buf;)", "Copy abc 4", 180},
       {"HomeFindProbe;", "Home find 6 2 3 1 2 1 1 1", 180},
       {"HomeKeyProbe;", "Home keys 1F", 180},
       {"HomeDocProbe;", "Home doc 7F", 1500},

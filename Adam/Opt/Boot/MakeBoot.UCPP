@@ -1,7 +1,18 @@
 #include "../../../Compiler/CompilerA.UHPP"
+#include "../../../HomeSys.UHPP"
+
+extern "C" void _HI_CALL();
+extern "C" void _HI_MEMCPY();
 
 bool MakeBoot()
 {
+  // A Home override can include BootRAM.HC and define both labels itself.
+  const CHomeExport exports[]{{"_HI_CALL",_HI_CALL,"HiCall"},
+                              {"_HI_MEMCPY",_HI_MEMCPY,"HiMemCpy"}};
+  if (!HomeExports(exports,2,
+      "_extern _HI_CALL I64 HiCall(U8 *machine_code);"
+      "_extern _HI_MEMCPY U8 *HiMemCpy(U8 *dst,U8 *src,I64 cnt);"))
+    return false;
   return ExePutSCpp(
       "#define KERNEL_BIN_C \"Kernel.BIN.C\"\n"
       "#define BOOT_DIR \"/0000Boot\"\n"

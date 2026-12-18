@@ -52,7 +52,7 @@ bool HomeExports(const CHomeExport *exports, unsigned count, const char *decls)
     unsigned i=0;
     for (;i<count;i++) {
       auto *f=reinterpret_cast<CHashFun *>(
-          HashSingleTableFind(exports[i].name,task->hash_table,HTT_FUN));
+          HashSingleTableFind(exports[i].FunName(),task->hash_table,HTT_FUN));
       if (!f || reinterpret_cast<uintptr_t>(f->exe_addr)!=
                     reinterpret_cast<uintptr_t>(exports[i].entry))
         break;
@@ -64,12 +64,13 @@ bool HomeExports(const CHomeExport *exports, unsigned count, const char *decls)
 
   const uint32_t types[]{HTT_FUN, HTT_EXPORT_SYS_SYM};
   for (unsigned i = 0; i < count; i++) {
-    const auto name = exports[i].name;
-    for (const auto type : types)
+    for (const auto type : types) {
+      const auto *name=type==HTT_FUN ? exports[i].FunName() : exports[i].name;
       if (auto *entry = HashSingleTableFind(name, task->hash_table, type)) {
         HashRemove(entry, task->hash_table);
         HashDel(entry);
       }
+    }
   }
   return false;
 }

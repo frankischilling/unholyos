@@ -3597,7 +3597,14 @@ the HolyC calling convention. The search wrappers retain the `/*` and `*`
 masks, argument defaults, and public declarations from `HomeWrappers.HC`.
 The distribution carries Terry A. Davis's pinned `MakeBoot.HC`,
 `MakeUtils.HC`, and their includes at the original paths so a copied
-`Demo/AcctExample/MakeHome.HC` can load them. The compiler exposes
+`Demo/AcctExample/MakeHome.HC` can load them. Only the built-in
+`MakeBoot` publishes the native `_HI_CALL` and `_HI_MEMCPY` labels and
+their `HiCall` and `HiMemCpy` declarations. Publishing them when the
+compiler loads would make the assembler reject the labels in
+`Adam/Opt/Boot/BootRAM.HC` during account startup. The HolyC entries in
+`BootRAM.asm` take stack arguments and return with `RET 8` and `RET 24`.
+The native reboot code uses separate System V entries.
+The compiler exposes
 `KernelA.HH`'s `CKernel`, `CFAT32Boot`, and `CRedSeaBoot` using the native
 records' offsets. `Adam/DolDoc/MakeDoc.HC::doldoc` is exposed with its
 packed layout and a shared duplicate-entry mask for both versions of

@@ -2,8 +2,6 @@ entry CInitHC
 export CInitStatus __unholyos_compiler.CInitStatus
 export CmpLoadDefinesHC CmpLoadDefines
 export CmpFillTablesHC CmpFillTables
-export _HI_CALL _HI_CALL
-export _HI_MEMCPY _HI_MEMCPY
 export BootRAMHC BootRAM
 export BootDVDInsHC BootDVDIns
 export BootHDInsHC BootHDIns
