@@ -5634,6 +5634,16 @@ the filesystem implementations. Native exports and HolyC declarations
 include the public cluster calls, directory publication and private
 filesystem allocation and free routines.
 
+The direct HolyC entries for `FAT32AllocClus`, `FAT32AllocContiguousClus`
+and `FAT32FreeClus` follow `Kernel/BlkDev/FileSysFAT.HC`. They hold the
+drive and break locks across the operation. Ordinary allocations flush
+both copies before publishing FSInfo. Contiguous allocation and release
+visit each copy in turn. On a protected write the caller receives
+`BlkDev` and can retry the pending sector with `DrvFATBlkClean`.
+Only locks acquired by that operation are released. The rewrite still
+checks the chain before freeing it and keeps the separate rollback
+path for file and directory updates.
+
 The FAT32 stream reader and writer check consecutive links one sector
 at a time under the drive lock. Each walk discards its copy of the FAT
 sector before releasing the lock. A fragmented link ends the transfer
@@ -5651,7 +5661,9 @@ checks zero-block writes, the read-only override, and unchanged data
 after a rejected write. `Fat32ClusterProtectProbe.HC` checks the same
 exception tags and lock ownership on a fragmented FAT32 chain, checks
 the invalid-chain exception, and verifies that a partial write across
-the cluster boundary preserves the untouched block. The probe restores
+the cluster boundary preserves the untouched block. It also retries
+protected allocations, frees a chain twice, and checks both FAT copies
+and caller-owned drive and break locks after each failure. The probe restores
 the original bytes and the host verifies the snapshot backing image
 remains unchanged.
 

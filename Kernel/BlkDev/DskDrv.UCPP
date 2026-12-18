@@ -322,6 +322,12 @@ bool DrvFATClean(CDrv &dv,int64_t fat_sel)
   return !DrvFATFlush(dv,fat_sel,false);
 }
 
+// The cluster caller owns the drive and releases it before throwing.
+uint64_t DrvFATBlkFlush(CDrv &dv,int64_t fat_sel)
+{
+  return DrvFATFlush(dv,fat_sel,true);
+}
+
 static bool DrvFATLoad(CDrv &dv,int64_t index,uint8_t copy)
 {
   uint64_t blk;

@@ -424,9 +424,49 @@ static bool FAT32InfoWrite(CDrv &dv,uint32_t recent)
   return true;
 }
 
+// Direct HolyC calls edit the selected FAT sector. A failed BlkWrite
+// leaves that sector and its dirty bit available to DrvFATBlkClean.
+static uint64_t FAT32GuestLinks(CDrv &dv,const CFAT32Chain &chain,uint64_t count,
+                                uint32_t tail,bool contiguous,bool clear)
+{
+  constexpr uint32_t slots=BLK_SIZE/sizeof(uint32_t);
+  auto pass=[&](int64_t copy) -> uint64_t {
+    if (tail) {
+      if (auto error=DrvFATBlkSelect(dv,tail,copy)) return error;
+      dv.cur_fat_blk[tail%slots]=chain[0];
+      dv.fat_blk_dirty|=1;
+    }
+    for (uint64_t i=0;i<count;) {
+      const auto c=chain[i];
+      if (auto error=DrvFATBlkSelect(dv,c,copy)) return error;
+      do {
+        dv.cur_fat_blk[chain[i]%slots]=clear ? 0 : i+1<count ? chain[i+1] : 0x0FFFFFFF;
+        i++;
+      } while (i<count && chain[i]/slots==c/slots);
+      dv.fat_blk_dirty|=1;
+    }
+    return DrvFATBlkFlush(dv,copy);
+  };
+  if (contiguous || clear) {
+    if (auto error=pass(0)) return error;
+    return pass(1);
+  }
+  if (auto error=pass(3)) return error;
+  if (dv.fis && dv.file_system_info_sect) {
+    dv.fis->most_recently_alloced=chain[count-1];
+    dv.fis->free_clus=UINT32_MAX;
+    uint64_t error;
+    auto *data=reinterpret_cast<const uint8_t *>(dv.fis);
+    if (!BlkGuestTransfer(&dv,nullptr,data,dv.file_system_info_sect,1,error))
+      return error ? error : 0x767244;
+  }
+  return 0;
+}
+
 // Scan once, then link the selected free clusters. This avoids publishing a
 // partially allocated chain on an out-of-space failure.
-static uint32_t FAT32AllocClus(CDrv &dv,uint32_t tail,uint64_t count,bool contiguous)
+static uint32_t FAT32AllocClus(CDrv &dv,uint32_t tail,uint64_t count,bool contiguous,
+                               uint64_t *guest_error=nullptr)
 {
   if (dv.fat_blk_dirty&1) return 0;
   uint64_t limit=FAT32ClusLimit(dv);
@@ -462,12 +502,16 @@ static uint32_t FAT32AllocClus(CDrv &dv,uint32_t tail,uint64_t count,bool contig
     }
     uint64_t block=c/(BLK_SIZE/4);
     if (block!=cached) {
-      if (!DrvFATRead(dv,block,table,0,BLK_SIZE))
+      if (guest_error) {
+        *guest_error=DrvFATBlkSelect(dv,c,3);
+        if (*guest_error) break;
+      } else if (!DrvFATRead(dv,block,table,0,BLK_SIZE))
         break;
       cached=block;
     }
     // FileSysFAT.HC tests the complete slot for zero when finding free space.
-    if (c!=dv.root_clus && !table[c%(BLK_SIZE/4)]) {
+    const auto *sector=guest_error ? dv.cur_fat_blk : table;
+    if (c!=dv.root_clus && !sector[c%(BLK_SIZE/4)]) {
       if (chosen.list)
         chosen.list[found]=c;
       else if (!found)
@@ -475,6 +519,15 @@ static uint32_t FAT32AllocClus(CDrv &dv,uint32_t tail,uint64_t count,bool contig
       found++;
     } else if (contiguous)
       found=0;
+  }
+  if (guest_error) {
+    uint32_t first=0;
+    if (found==count) {
+      *guest_error=FAT32GuestLinks(dv,chosen,count,tail,contiguous,false);
+      if (!*guest_error) first=chosen[0];
+    }
+    Free(chosen.list);
+    return first;
   }
   uint64_t linked=0;
   if (found==count) {
@@ -501,7 +554,7 @@ static uint32_t FAT32AllocClus(CDrv &dv,uint32_t tail,uint64_t count,bool contig
   return first;
 }
 
-static bool FAT32FreeClus(CDrv &dv,uint32_t c)
+static bool FAT32FreeClus(CDrv &dv,uint32_t c,uint64_t *guest_error=nullptr)
 {
   if (dv.fat_blk_dirty&1) return false;
   if (!c || c>=FAT32_EOC)
@@ -529,6 +582,11 @@ static bool FAT32FreeClus(CDrv &dv,uint32_t c)
         return false;
       }
   }
+  if (guest_error) {
+    *guest_error=FAT32GuestLinks(dv,chain,count,0,false,true);
+    Free(chain.list);
+    return !*guest_error;
+  }
   uint64_t freed=0;
   while (freed<count) {
     auto next=FAT32SetLinkBatch(dv,chain,freed,count,true);
@@ -547,46 +605,51 @@ static bool FAT32FreeClus(CDrv &dv,uint32_t c)
   return okay;
 }
 
-// Direct cluster operations inherit a sector edited through DrvFATBlkSet.
-// Publish it under the same drive lock before the native scan can evict it.
-static bool FAT32PrepareClus(CDrv &dv)
+// Let BlkWrite handle write protection and its override. Both success
+// and failure release only the locks acquired for this operation.
+template<class Operation>
+static void FAT32ClusUpdate(CDrv &dv,Operation operation)
 {
-  return dv.fs_type==FSt_FAT32 && WritableFS(dv) &&
-         (!(dv.fat_blk_dirty&1) ||
-          ((dv.bd->flags&BDF_INITIALIZED) && DrvFATClean(dv,3)));
+  BlkDevChkCpp(dv.bd,true);
+  const bool unlock_break=BreakLockCpp(nullptr);
+  const bool unlock=DrvLockCpp(&dv);
+  uint64_t error=0x767244;
+  if (dv.fs_type==FSt_FAT32 && dv.bd->type==BDT_ATA &&
+      !(dv.bd->flags&BDF_REMOVABLE) && !BlkDevImageBacking(dv.bd) &&
+      BlkDevEnsureInitialized(*dv.bd)) {
+    error=DrvFATBlkFlush(dv,3);
+    if (!error) {
+      const bool okay=operation(error);
+      if (!okay && !error) error=0x767244;
+    }
+  }
+  if (unlock) DrvUnlockCpp(&dv,false);
+  if (unlock_break) BreakUnlockCpp(nullptr);
+  if (error) RaiseHolyC(error);
+}
+
+static int64_t FAT32GuestAlloc(CDrv *dv,int64_t c,int64_t cnt,bool contiguous)
+{
+  if (cnt<=0) return 0x0FFFFFFF;
+  DrvChkCpp(dv,true);
+  uint32_t first=0;
+  FAT32ClusUpdate(*dv,[&](uint64_t &error) {
+    const bool append=0<c && c<FAT32_EOC;
+    if (append && !FAT32ValidClus(*dv,c)) return false;
+    first=FAT32AllocClus(*dv,append ? c : 0,cnt,contiguous,&error);
+    return first!=0;
+  });
+  return first;
 }
 
 extern "C" int64_t FAT32AllocClusCpp(CDrv *dv,int64_t c,int64_t cnt)
 {
-  if (cnt<=0)
-    return 0x0FFFFFFF;
-  DrvChkCpp(dv,true);
-  uint32_t first=0;
-  {
-    CDiskLock lock(*dv);
-    const bool append=0<c && c<FAT32_EOC;
-    if ((!append || FAT32ValidClus(*dv,c)) && FAT32PrepareClus(*dv))
-      first=FAT32AllocClus(*dv,append ? c : 0,cnt,false);
-  }
-  if (!first)
-    RaiseHolyC(0x767244);
-  return first;
+  return FAT32GuestAlloc(dv,c,cnt,false);
 }
 
 extern "C" int64_t FAT32AllocContiguousClusCpp(CDrv *dv,int64_t cnt)
 {
-  if (cnt<=0)
-    return 0x0FFFFFFF;
-  DrvChkCpp(dv,true);
-  uint32_t first=0;
-  {
-    CDiskLock lock(*dv);
-    if (FAT32PrepareClus(*dv))
-      first=FAT32AllocClus(*dv,0,cnt,true);
-  }
-  if (!first)
-    RaiseHolyC(0x767244);
-  return first;
+  return FAT32GuestAlloc(dv,0,cnt,true);
 }
 
 extern "C" void FAT32FreeClusCpp(CDrv *dv,int64_t c)
@@ -598,15 +661,15 @@ extern "C" void FAT32FreeClusCpp(CDrv *dv,int64_t c)
     PrintErrCpp("Not FAT32 Drv\n",0,nullptr,nullptr);
     return;
   }
-  bool okay;
-  {
-    CDiskLock lock(*dv);
+  FAT32ClusUpdate(*dv,[&](uint64_t &error) {
     uint32_t next;
-    okay=c!=dv->root_clus && FAT32ValidClus(*dv,c) && FAT32PrepareClus(*dv) &&
-         FAT32Link(*dv,c,next) && (!next || FAT32FreeClus(*dv,c));
-  }
-  if (!okay)
-    RaiseHolyC(0x767244);
+    if (c==dv->root_clus || !FAT32ValidClus(*dv,c) || !FAT32Link(*dv,c,next))
+      return false;
+    if (next) return FAT32FreeClus(*dv,c,&error);
+    // FileSysFAT.HC uses a do-while, including when the first slot is zero.
+    error=FAT32GuestLinks(*dv,{uint32_t(c),nullptr},1,0,false,true);
+    return !error;
+  });
 }
 
 // Extend a transfer only over verified, physically consecutive FAT links.
