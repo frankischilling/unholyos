@@ -485,6 +485,23 @@ static bool RedSeaMark(const CDrv &dv, uint64_t cluster, uint64_t blocks,
   return okay;
 }
 
+static CFreeLst *RedSeaBestFree(CDrv &dv,uint64_t blocks,uint64_t align_mask)
+{
+  if (!DrvFreeListValid(dv) || (!dv.next_free && !RedSeaFreeLstBuild(dv)))
+    return nullptr;
+  CFreeLst *best=nullptr;
+  auto *head=RedSeaFreeHead(dv);
+  for (auto *p=dv.next_free;p!=head;p=p->next) {
+    uint64_t padding=(-uint64_t(p->start))&align_mask;
+    if (p->size>0 && uint64_t(p->size)>=blocks+padding &&
+        (!best || p->size<best->size)) {
+      best=p;
+      if (uint64_t(p->size)==blocks+padding) break;
+    }
+  }
+  return best;
+}
+
 uint64_t RedSeaAllocClus(const CDrv &drive, uint64_t blocks, bool dvd_align)
 {
   auto &dv = const_cast<CDrv &>(drive);
@@ -493,18 +510,7 @@ uint64_t RedSeaAllocClus(const CDrv &drive, uint64_t blocks, bool dvd_align)
     return INVALID_CLUS;
   const uint64_t align_mask=dvd_align?DVD_BLK_SIZE/BLK_SIZE-1:0;
   if (dv.dv_signature==DRV_SIGNATURE_VAL) {
-    if (!DrvFreeListValid(dv) || (!dv.next_free && !RedSeaFreeLstBuild(dv)))
-      return INVALID_CLUS;
-    CFreeLst *best=nullptr;
-    auto *head=RedSeaFreeHead(dv);
-    for (auto *p=dv.next_free;p!=head;p=p->next) {
-      uint64_t padding=(-uint64_t(p->start))&align_mask;
-      if (p->size>0 && uint64_t(p->size)>=blocks+padding &&
-          (!best || p->size<best->size)) {
-        best=p;
-        if (uint64_t(p->size)==blocks+padding) break;
-      }
-    }
+    auto *best=RedSeaBestFree(dv,blocks,align_mask);
     if (!best || best->start<=dv.data_area) return INVALID_CLUS;
     uint64_t start=(uint64_t(best->start)+align_mask)&~align_mask;
     if (!RedSeaClusterRange(dv,start,blocks)) return INVALID_CLUS;
@@ -638,13 +644,18 @@ extern "C" int64_t RedSeaAllocClusCpp(CDrv *dv, int64_t cnt)
     RaiseHolyC(0x767244); // Drv
   DrvChkCpp(dv, true);
   uint64_t c = INVALID_CLUS;
+  bool protected_write=false;
   {
     CDiskLock lock(*dv);
     CRedSeaDirEntry root;
-    if (cnt<=dv->size && RedSeaCleanBitmap(*dv) && RedSeaNativeWriteReady(*dv) &&
+    if (dv->bd && dv->fs_type==FSt_REDSEA &&
+        (dv->bd->flags&(BDF_READ_ONLY|BDF_READ_ONLY_OVERRIDE))==BDF_READ_ONLY)
+      protected_write=cnt<=dv->size && RedSeaBestFree(*dv,cnt,0);
+    else if (cnt<=dv->size && RedSeaCleanBitmap(*dv) && RedSeaNativeWriteReady(*dv) &&
         RedSeaAllocatedDir(*dv, {uint64_t(dv->root_clus), 0}, root))
       c = RedSeaAllocClus(*dv, cnt);
   }
+  if (protected_write) RaiseHolyC(0x7665446B6C42); // BlkDev
   if (c == INVALID_CLUS) RaiseHolyC(0x767244); // Drv
   return int64_t(c);
 }
@@ -1185,6 +1196,21 @@ int64_t RedSeaFilesDel(CDrv &dv, const char *cur_dir, const char *mask,
       break;
   }
   return res;
+}
+
+uint64_t RedSeaProtectedWrite(CDrv &dv,const char *dir,const char *name,size_t size)
+{
+  // Replacement writes the directory first. A new file needs a contiguous
+  // extent before the first protected bitmap write can fail.
+  CDiskLock lock(dv,CDiskLock::Mode::Ownership);
+  CRedSeaDirEntry de;
+  auto parent=Name2DirClusCpp(&dv,dir);
+  if (!parent)
+    return 0x767244; // Drv
+  if (size && !RedSeaFileFind(dv,parent,name,de,FUF_JUST_FILES) &&
+      !RedSeaBestFree(dv,(size+BLK_SIZE-1)/BLK_SIZE,0))
+    return 0x767244;
+  return 0x7665446B6C42; // BlkDev
 }
 
 uint64_t RedSeaFileWrite(CDrv &dv, const char *path, const uint8_t *data,

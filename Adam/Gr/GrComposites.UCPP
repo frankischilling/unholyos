@@ -362,7 +362,11 @@ extern "C" int64_t GRScrnCaptureWriteCpp(const char *filename,
   CDC *dc=DCScrnCaptureCpp(include_zoom,nullptr);
   if (!dc)
     return 0;
-  int64_t size=GRWriteCpp(filename,dc,DCSF_COMPRESSED|DCSF_PALETTE_GET);
+  int64_t size;
+  uint64_t error;
+  GRWriteFile(filename,dc,DCSF_COMPRESSED|DCSF_PALETTE_GET,&size,&error);
   DCDelCpp(dc);
+  if (error)
+    RaiseHolyC(error);
   return size;
 }

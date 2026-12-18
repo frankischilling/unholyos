@@ -984,9 +984,11 @@ constexpr CTextProbe cluster_entry_probes[]{
     {"cluster-lock", "/ClusterLockProbe.HC", "", "Cluster lock ",
      "Cluster lock ", "Cluster lock 7\n", cluster_lock_exceptions, true}};
 
+constexpr std::string_view bmp_write_exceptions[]{"BlkDev","BlkDev","BlkDev"};
 constexpr CTextProbe file_bmp_probe{
     "bmp", "/FileBMPProbe.HC", "", "BMP bytes ", "DONE",
-    "BMP bytes 6CB671F2 BA18A194 B90246C7\nBMP checks 3FFF DONE\n", {}, true};
+    "BMP bytes 6CB671F2 BA18A194 B90246C7\nBMP checks 3FFFF DONE\n",
+    bmp_write_exceptions,true};
 
 constexpr CTextProbe doc_callbacks_probes[]{
     {"doc-answer", "/DocAnswerProbe.HC", "", "Doc answer ", "DONE",

@@ -109,6 +109,10 @@ inline void CCharacterGraphicsTest::RunScreenCastVideo()
            std::to_string(delta) + ", expected " + std::to_string(expected[i])).c_str());
   }
   std::cout << "AU timestamps matched both sides of a tick and the sub-tick bias\n";
+  cmd("SCVProtected;0;");
+  wait_text_at_column("SC protected 7FF DONE",1,
+                      "Capture errors, frame deletion or retry differed");
+  std::cout << "Checked protected GR, screen, sound and movie writes and retry\n";
   if (!reference) {
     cmd("SCVWriteFailure;0;");
     wait_text_at_column("SC failure 7 ", 1,
