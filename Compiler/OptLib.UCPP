@@ -1,5 +1,12 @@
 #include "CompilerA.UHPP"
 
+extern "C" CCodeMisc *OptLabelFwdCpp(CCodeMisc *lb)
+{
+  while (lb->fwd)
+    lb=lb->fwd;
+  return lb;
+}
+
 extern "C" CHashClass *OptClassFwd(CHashClass *type)
 {
   while (type->fwd_class)

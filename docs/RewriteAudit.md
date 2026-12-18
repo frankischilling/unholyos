@@ -397,6 +397,12 @@ Linux/make_tosz
   the width of an immediate after the displacement. The probe covers
   selected instructions in all three modes. Other forms and combinations
   of relocations still need comparison.
+- `CmpFixUpJITAsm`, `CmpFixUpAOTAsm` and `OptLabelFwd` operate on the
+  guest's assembly blocks, labels and import queues.
+  [AsmFixProbe.HC](../Linux/Fixtures/AsmFixProbe.HC) checks address
+  adjustments, grouped imports, exports and branch limits. The native
+  `CmpJoin` still uses its own segment records. Guest callers cannot
+  yet compile a whole project through the original `CmpJoin` interface.
 - `Compiler/AsmInit.UCPP` and `CInit.UCPP` expose `AsmPrsInsFlags`,
   `AsmHashLoad`, `CmpLoadDefines` and `CmpFillTables` to HolyC.
   [AsmInitProbe.HC](../Linux/Fixtures/AsmInitProbe.HC) builds a custom

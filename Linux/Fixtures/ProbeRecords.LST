@@ -13,3 +13,4 @@ AsmResolveProbe
 AsmOperandProbe
 AsmInstProbe
 AsmInitProbe
+AsmFixProbe

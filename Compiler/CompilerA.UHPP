@@ -1035,6 +1035,28 @@ constexpr bool AsmShortDisp(int64_t displacement)
   return -124 <= displacement && displacement <= 123;
 }
 
+constexpr bool AsmBranchFits(int64_t delta,unsigned width)
+{
+  switch (width) {
+  case 1: return INT8_MIN<=delta && delta<=INT8_MAX;
+  case 2: return INT16_MIN<=delta && delta<=INT16_MAX;
+  case 4: return INT32_MIN<=delta && delta<=INT32_MAX;
+  default: return true;
+  }
+}
+
+// Instruction fields can be unaligned. A fixed size lets both host
+// compilers emit a single store for each operand width.
+inline void AsmWriteField(uint8_t *ptr,uint64_t value,unsigned width)
+{
+  switch (width) {
+  case 1: *ptr=value; break;
+  case 2: __builtin_memcpy(ptr,&value,2); break;
+  case 4: __builtin_memcpy(ptr,&value,4); break;
+  case 8: __builtin_memcpy(ptr,&value,8); break;
+  }
+}
+
 size_t AsmOrigin(const CAsm &as);
 const CHashExport *AsmExternal(const CCmpCtrl &cc, const CAOT *aot,
                                const char *name);
@@ -1184,6 +1206,7 @@ bool OptSubSwitch(const CIntermediateCode *code,uint32_t count,
 bool OptPass789A(CIntermediateCode *code,uint32_t count);
 bool COCMiscLayout(CIntermediateCode *code,uint32_t count,size_t &end,bool reserve_wide);
 bool COCMiscEmit(const CIntermediateCode *code,uint32_t count,uint8_t *buf,CAOT *aot);
+extern "C" CCodeMisc *OptLabelFwdCpp(CCodeMisc *lb);
 extern "C" CHashClass *OptClassFwd(CHashClass *type);
 bool DirectAddress(const CIntermediateCode *code,const CIntermediateCode &node,
                     CDirectAddress &direct);

@@ -196,10 +196,7 @@ extern "C" bool AsmStoreNumCpp(CCmpCtrl &cc,CAsmNum2 &num2,int64_t cnt,uint8_t U
       AsmUnresolvedAddCpp(cc,num.machine_code,IET_REL_I8+2*index+num2.imm_flag,
                           ctrl.rip,num2.rel,num.local_asm_undef_hash,
                           num.glbl_asm_undef_hash,cc.lex_include_stk->line_num,U8_avail);
-    else if (!num2.imm_flag &&
-             ((width==1 && (num.i<INT8_MIN || num.i>INT8_MAX)) ||
-              (width==2 && (num.i<INT16_MIN || num.i>INT16_MAX)) ||
-              (width==4 && (num.i<INT32_MIN || num.i>INT32_MAX))))
+    else if (!num2.imm_flag && !AsmBranchFits(num.i,width))
       LexExceptCpp(cc,"Branch out of range at ");
     if ((num2.imm_flag ? num.abs_cnts.abs_addres : num.abs_cnts.c_addres)&1) {
       auto *addr=reinterpret_cast<CAOTAbsAddrABI *>(

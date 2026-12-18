@@ -289,7 +289,11 @@ const CTextProbe function_records_probes[]{
     {"asm-init", "/AsmInitProbe.HC", "", "Asm init ", "DONE",
      "Asm init FFFFFFFFF DONE\n", compiler_exception, true},
     {"asm-init-aot", "/AsmInitProbe.BIN.Z", "", "Asm init ", "DONE",
-     "Asm init FFFFFFFFF DONE\n", compiler_exception, true}};
+     "Asm init FFFFFFFFF DONE\n", compiler_exception, true},
+    {"asm-fix", "/AsmFixProbe.HC", "", "Asm fix ", "DONE",
+     "Asm fix FFFFFFFFFFF DONE\n", compiler_exception, true},
+    {"asm-fix-aot", "/AsmFixProbe.BIN.Z", "", "Asm fix ", "DONE",
+     "Asm fix FFFFFFFFFFF DONE\n", compiler_exception, true}};
 const std::string function_records_aot_output =
     function_records_module_output +
     "FR AOT compile 0\nFR AOT load 1\nFR AOT DONE\n";

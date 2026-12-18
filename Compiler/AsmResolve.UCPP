@@ -16,9 +16,7 @@ static bool AsmBranchCheck(int64_t delta,unsigned width,bool deferred,bool U8_av
                            uint64_t line_num,const char *scope,const char *label)
 {
   // Asm.HC checks known I32 offsets. AsmResolve.HC truncates deferred ones.
-  if ((width==1 && (delta<INT8_MIN || delta>INT8_MAX)) ||
-      (width==2 && (delta<INT16_MIN || delta>INT16_MAX)) ||
-      (width==4 && !deferred && (delta<INT32_MIN || delta>INT32_MAX))) {
+  if (!(deferred && width==4) && !AsmBranchFits(delta,width)) {
     const uint64_t args[]{line_num,reinterpret_cast<uintptr_t>(label)};
     PrintErrCpp("Branch out of range at line:%04d %s\n",2,args,nullptr);
     return false;
@@ -445,7 +443,7 @@ static bool AsmWriteValue(CAOT *aot,CAsmValue value,size_t rip,unsigned width,
   }
   if (relative && !AsmBranchCheck(value.num,width,deferred,short_form,line_num,scope_label,label))
     return false;
-  MemCpy(dest,&value.num,width);
+  AsmWriteField(dest,value.num,width);
   return true;
 }
 
@@ -507,7 +505,7 @@ bool AsmResolve(CCmpState &state,CAOT *aot,CCodeCtrl *coc,size_t origin,
       return false;
     const uint8_t type=IET_REL_I8+2*__builtin_ctz(fix.width)+!fix.relative;
     // AsmResolve.HC writes the constant part. LoadOneImport replaces the field.
-    MemCpy(dest+fix.offset,&value.num,fix.width);
+    AsmWriteField(dest+fix.offset,value.num,fix.width);
     if (symbol->imported && !symbol->var)
       return AOTAsmImportAdd(*aot,*symbol,rip,type);
     return AOTRelAdd(*aot,rip,nullptr,import,type);
