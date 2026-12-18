@@ -292,8 +292,7 @@ void NarrowRegWarning(const CCmpCtrl &cc,const CMemberLst &member,const CHashFun
   const auto *file=cc.lex_include_stk;
   const auto &type=member.member_class->sym.hash;
   if (!file || !(type.type&HTT_INTERNAL_TYPE) || !type.str ||
-      !StrCmpCpp(reinterpret_cast<const uint8_t *>(type.str),
-                 reinterpret_cast<const uint8_t *>("Bool")))
+      StrIMatchCpp("Bool",type.str))
     return;
   const uint64_t args[]={reinterpret_cast<uintptr_t>(file->full_name),
                          uint64_t(file->line_num),

@@ -1,5 +1,403 @@
-#include "CompilerA.UHPP"
-#include "../Kernel/KernelB.UHPP"
+#include "CompilerB.UHPP"
+
+// Compiler/OptPass3.HC, Terry A. Davis. HolyC uses postfix instruction queues.
+static void OptRegWarning(const CCmpCtrl &cc,const CMemberLst &m,const char *fmt)
+{
+  auto *file=cc.lex_include_stk;
+  const uint64_t args[]{reinterpret_cast<uintptr_t>(file->full_name),
+                        uint64_t(file->line_num),reinterpret_cast<uintptr_t>(m.str),
+                        reinterpret_cast<uintptr_t>(cc.htc.fun->cls.sym.hash.str)};
+  PrintWarnCpp(fmt,4,args,nullptr);
+}
+
+static void OptAssignRegs(CCmpCtrl &cc,COptReg *regs,COptMemberVar *mv,int64_t count,
+                          const uint8_t *map,int64_t n,bool non_ptr)
+{
+  auto &fun=*cc.htc.fun;
+  int64_t pos=0;
+  for (int64_t j=0;j<count && pos<n;++j) {
+    auto &v=mv[j];
+    auto &m=*v.m;
+    if (non_ptr) {
+      if (OptClassFwd(m.member_class)->ptr_stars_cnt || m.dim.next)
+        continue;
+    } else if (!v.offset_start || (m.dim.next && (m.offset<=0 ||
+               !StrCmpCpp(reinterpret_cast<const uint8_t *>(m.str),
+                          reinterpret_cast<const uint8_t *>("argv")))))
+      continue;
+    while (pos<n && (fun.used_reg_mask&(1U<<map[pos])))
+      ++pos;
+    if (pos==n)
+      break;
+    m.reg=map[pos++];
+    fun.used_reg_mask|=1U<<m.reg;
+    regs[m.reg]={v.offset_start,&m};
+    if (cc.flags&CCF_PASS_TRACE_PRESENT) {
+      const uint64_t args[]{uint64_t(m.reg),reinterpret_cast<uintptr_t>("ST_U64_REGS"),
+                            reinterpret_cast<uintptr_t>(m.str),uint64_t(v.offset_start)};
+      PrintCpp("Reg %Z Var \"%-15ts\" %016X[RBP]\n",4,args);
+    }
+    if (non_ptr)
+      v.offset_start=0;
+    if (m.size<8)
+      NarrowRegWarning(cc,m,fun);
+  }
+}
+
+static void OptAllocateRegs(CCmpCtrl &cc,COptReg *regs,COptMemberVar *mv,int64_t count,
+                            uint32_t used)
+{
+  auto &fun=*cc.htc.fun;
+  fun.used_reg_mask=(fun.used_reg_mask&~OPT_LOCAL_REGS)|used;
+  if ((cc.opts&(1LL<<OPTf_NO_REG_VAR)) || (cc.flags&CCF_NO_REG_OPT))
+    return;
+  QSortNative(mv,count,sizeof(*mv),OptMVCompare);
+  while (count && !mv[count-1].score)
+    --count;
+  int64_t j=0;
+  for (int64_t k=0;k<count;++k) {
+    auto &v=mv[k];
+    if (!v.lea_balance && v.offset_start) {
+      mv[j].m=v.m;
+      mv[j].offset_start=v.offset_start;
+      mv[j++].offset_end=v.offset_end;
+    } else if (v.m->reg==REG_ALLOC)
+      OptRegWarning(cc,*v.m,"Can't reg var\n $LK,\"FL:%s,%d\"$ '%s' in '%s'\n");
+  }
+  if (!j)
+    return;
+  if (cc.flags&CCF_PASS_TRACE_PRESENT) {
+    const uint64_t name=reinterpret_cast<uintptr_t>(fun.cls.sym.hash.str);
+    PrintCpp("Fun:%s\n",1,&name);
+  }
+  if (j>cmp.num_reg_vars)
+    OptAssignRegs(cc,regs,mv,j,cmp.non_ptr_vars_map,cmp.num_non_ptr_vars,true);
+  OptAssignRegs(cc,regs,mv,j,cmp.to_reg_vars_map,cmp.num_reg_vars,false);
+}
+
+static void OptScoreFrame(COptMemberVar *mv,int64_t count,int64_t offset,bool address)
+{
+  for (int64_t j=0;j<count;++j) {
+    auto &v=mv[j];
+    if (address ? v.offset_start<=offset && offset<v.offset_end : v.offset_start==offset) {
+      v.lea_balance+=address ? 1 : -1;
+      ++v.score;
+      break;
+    }
+  }
+}
+
+static CIntermediateCodeABI *OptStackArg(CPrsStkABI &ps,CICArg &arg,CHashClass *&type)
+{
+  auto *src=reinterpret_cast<CIntermediateCodeABI *>(PrsPopCpp(ps));
+  if (src->ic_flags&ICF_RES_TO_F64)
+    type=cmp.internal_types[RT_F64];
+  else if (src->ic_flags&ICF_RES_TO_INT)
+    type=cmp.internal_types[RT_I64];
+  arg.type={uint8_t(CmpRawTypeCpp(type)),MDF_STK>>8};
+  return src;
+}
+
+static void OptLabelUse(const CIntermediateCodeABI &i)
+{
+  auto *lb=reinterpret_cast<CCodeMisc *>(i.ic_data);
+  if (!(i.ic_flags&ICF_PUSH_CMP))
+    lb=OptLabelFwdCpp(lb);
+  ++lb->use_cnt;
+}
+
+static bool OptImm(const CIntermediateCodeABI &i)
+{
+  return i.base.ic_code==IC_IMM_I64 || i.base.ic_code==IC_IMM_F64;
+}
+
+static void OptZeroBranch(CIntermediateCodeABI &i,CIntermediateCodeABI &arg)
+{
+  if (OptImm(arg)) {
+    bool taken=(i.base.ic_code==IC_BR_ZERO)!=bool(arg.ic_data);
+    OptFreeCpp(&arg);
+    if (!taken) {
+      OptFreeCpp(&i);
+      return;
+    }
+    i.arg1.type={};
+    i.base.ic_code=IC_JMP;
+  }
+  OptLabelUse(i);
+}
+
+static bool OptBitBranch(CIntermediateCodeABI &i,CIntermediateCodeABI &arg,bool swap)
+{
+  if (arg.base.ic_code!=IC_IMM_I64 || !ICSingleBit(arg.ic_data))
+    return false;
+  arg.ic_data=__builtin_ctzll(arg.ic_data);
+  i.ic_flags|=ICF_BY_VAL|(swap ? ICF_SWAP : 0);
+  i.base.ic_code=i.base.ic_code==IC_BR_AND_ZERO ? IC_BR_NOT_BT : IC_BR_BT;
+  return true;
+}
+
+extern "C" void OptPass3Cpp(CCmpCtrl &cc,COptReg *regs)
+{
+  auto &ps=*cc.ps;
+  ps.ptr=ps.ptr2=0;
+  for (int j=0;j<REG_REGS_NUM;++j)
+    regs[j]={INT64_MAX,nullptr};
+  uint32_t used=0;
+  int64_t count=0;
+  COptMemberVar *mv=nullptr;
+  if (auto *fun=cc.htc.fun) {
+    size_t capacity=fun->cls.member_cnt;
+    if (fun->cls.flags&FF_DOT_DOT_DOT)
+      capacity+=2;
+    mv=reinterpret_cast<COptMemberVar *>(CAlloc(capacity*sizeof(*mv),CurrentTask()->data_heap));
+    if (capacity && !mv)
+      RaiseHolyC(0x6D654D74754FULL);
+    for (auto *m=fun->cls.member_lst_and_root;m;m=m->next) {
+      auto *c=OptClassFwd(m->member_class);
+      if (m->reg>=0 && m->reg<REG_REGS_NUM) {
+        if (used&(1U<<m->reg))
+          OptRegWarning(cc,*m,"Reg in use\n $LK,\"FL:%s,%d\"$ '%s' in '%s'\n");
+        used|=1U<<m->reg;
+        regs[m->reg]={m->offset,m};
+      } else if ((c->raw_type!=RT_F64 && m->reg!=REG_NONE) || m->reg==REG_ALLOC) {
+        auto &v=mv[count++];
+        if (m->reg==REG_ALLOC)
+          v.score=INT64_MAX/2;
+        v.offset_start=m->offset;
+        v.offset_end=m->offset+(m->size>1 ? m->size : 1);
+        v.m=m;
+      }
+    }
+  }
+
+  CIntermediateCodeABI *next;
+  for (auto *i=cc.coc.coc_head.next;i->base.ic_code;i=next) {
+    const auto code=i->base.ic_code;
+    next=i->base.next;
+    if (code==IC_NOP1) {
+      OptFreeCpp(i);
+      continue;
+    }
+    auto *lag=OptLagCpp(i);
+    auto *lag2=lag ? OptLagCpp(lag) : nullptr;
+    if (!lag)
+      lag=&cmp.ic_nop;
+    if (!lag2)
+      lag2=&cmp.ic_nop;
+    auto *c=i->ic_class;
+    CIntermediateCodeABI *a=nullptr,*b=nullptr;
+    if (code>=IC_ICS_NUM)
+      goto missing;
+    switch (intermediate_code_table[code].arg_cnt) {
+    case IS_V_ARG:
+      ps.ptr-=i->ic_data>>3;
+      break;
+    case IS_2_ARG: {
+      auto *type=i->t.arg2_class;
+      b=OptStackArg(ps,i->arg2,type);
+      i->ic_flags|=ICF_ARG2_WAS_STK;
+      [[fallthrough]];
+    }
+    case IS_1_ARG: {
+      auto *type=i->t.arg1_class;
+      a=OptStackArg(ps,i->arg1,type);
+      i->arg1_type_pointed_to=CmpRawTypePointedCpp(type);
+      i->ic_flags|=ICF_ARG1_WAS_STK;
+      break;
+    }
+    }
+    if (intermediate_code_table[code].res_cnt) {
+      i->res.type={uint8_t(CmpRawTypeCpp(c)),MDF_STK>>8};
+      i->ic_flags|=ICF_RES_WAS_STK;
+      PrsPushCpp(ps,reinterpret_cast<int64_t>(i));
+    }
+
+    switch (code) {
+    case IC_IMM_F64:
+      i->ic_flags&=~ICF_RES_TO_F64;
+      if (i->ic_flags&ICF_RES_TO_INT) {
+        i->ic_data=F64ToI64(i->ic_data,0xC00);
+        i->ic_flags&=~ICF_RES_TO_INT;
+        i->base.ic_code=IC_IMM_I64;
+      }
+      break;
+    case IC_IMM_I64:
+      i->ic_flags&=~ICF_RES_TO_INT;
+      if (i->ic_flags&ICF_RES_TO_F64) {
+        i->ic_data=F64FromI64(i->ic_data);
+        i->ic_flags&=~ICF_RES_TO_F64;
+        i->base.ic_code=IC_IMM_F64;
+      }
+      break;
+    case IC_RBP:
+      i->base.ic_code=IC_REG;
+      i->arg1.reg=5;
+      break;
+    case IC_DEREF:
+      i->arg1_type_pointed_to=i->res.type.raw_type;
+      if (a->base.ic_code==IC_LEA) {
+        i->ic_flags|=a->ic_flags;
+        i->arg1={{i->res.type.raw_type,MDF_DISP>>8},a->arg1.reg,a->arg1.disp};
+        i->arg1_type_pointed_to=CmpRawTypePointedCpp(c);
+        i->base.ic_code=IC_MOV;
+        OptFreeCpp(a);
+        if (i->arg1.reg==5)
+          OptScoreFrame(mv,count,i->arg1.disp,false);
+      } else if (lag->base.ic_code==IC_ADD_CONST && lag2->base.ic_code==IC_REG) {
+        i->ic_flags|=lag2->ic_flags|lag->ic_flags;
+        i->arg1={{i->res.type.raw_type,MDF_DISP>>8},lag2->arg1.reg,i->ic_data};
+        i->arg1_type_pointed_to=CmpRawTypePointedCpp(c);
+        i->base.ic_code=IC_MOV;
+        OptFreeCpp(lag2);
+        OptFreeCpp(lag);
+      }
+      break;
+    case IC__PP: case IC__MM: case IC_PP_: case IC_MM_:
+      CmpMinTypePointedCpp(*i,CmpRawTypePointedCpp(i->t.arg1_class));
+      [[fallthrough]];
+    case IC_DEREF_PP: case IC_DEREF_MM:
+      if (a->base.ic_code==IC_LEA && ICMode(a->arg1,MDF_DISP) && a->arg1.reg==5)
+        OptScoreFrame(mv,count,a->arg1.disp,false);
+      i->arg1_type_pointed_to=i->res.type.raw_type;
+      break;
+    case IC_MUL: case IC_DIV:
+      if (c->raw_type==RT_F64)
+        CmpF2PushPopCpp(*i,*a,*b);
+      break;
+    case IC_ADD:
+      if (c->raw_type==RT_F64)
+        CmpF2PushPopCpp(*i,*a,*b);
+      else if (OptFixupBinaryOp2Cpp(&a,&b)) {
+        i->ic_flags|=a->ic_flags;
+        if (i->t.arg1_tree!=b)
+          i->t.arg1_class=i->t.arg2_class;
+        i->ic_data=a->ic_data;
+        i->base.ic_code=IC_ADD_CONST;
+        i->arg1_type_pointed_to=i->res.type.raw_type;
+        i->arg2.type={};
+        const bool frame=lag2->base.ic_code==IC_REG && lag2->arg1.reg==5;
+        OptFreeCpp(a);
+        if (frame) {
+          i->ic_flags|=lag2->ic_flags;
+          i->base.ic_code=IC_LEA;
+          i->arg1={{i->arg1.type.raw_type,MDF_DISP>>8},5,i->ic_data};
+          OptScoreFrame(mv,count,i->ic_data,true);
+          OptFreeCpp(lag2);
+        }
+      }
+      break;
+    case IC_SUB:
+      if (c->raw_type==RT_F64)
+        CmpF2PushPopCpp(*i,*a,*b);
+      else if (b->base.ic_code==IC_IMM_I64) {
+        i->ic_flags|=b->ic_flags;
+        i->ic_data=b->ic_data;
+        i->base.ic_code=IC_SUB_CONST;
+        i->arg2.type={};
+        OptFreeCpp(b);
+      }
+      break;
+    case IC_LESS: case IC_GREATER_EQU: case IC_GREATER: case IC_LESS_EQU:
+      if (i->ic_flags&ICF_USE_F64)
+        CmpF2PushPopCpp(*i,*a,*b);
+      break;
+    case IC_MUL_EQU: case IC_DIV_EQU: case IC_ADD_EQU: case IC_SUB_EQU:
+      if (c->raw_type==RT_F64)
+        CmpF1PushPopCpp(*i,*b);
+      [[fallthrough]];
+    case IC_ASSIGN_PP: case IC_ASSIGN_MM: case IC_ASSIGN:
+    case IC_SHL_EQU: case IC_SHR_EQU: case IC_MOD_EQU:
+    case IC_AND_EQU: case IC_OR_EQU: case IC_XOR_EQU:
+      if (a->base.ic_code==IC_LEA && ICMode(a->arg1,MDF_DISP) && a->arg1.reg==5)
+        OptScoreFrame(mv,count,a->arg1.disp,false);
+      i->arg1_type_pointed_to=i->res.type.raw_type;
+      CmpMinTypePointedCpp(*i,CmpRawTypePointedCpp(i->t.arg1_class));
+      break;
+    case IC_RETURN_VAL: case IC_RETURN_VAL2:
+      if (c) {
+        if (c->raw_type==RT_F64 && lag->ic_class->raw_type!=RT_F64)
+          lag->ic_flags|=ICF_RES_TO_F64;
+        else if (c->raw_type!=RT_F64 && lag->ic_class->raw_type==RT_F64)
+          lag->ic_flags|=ICF_RES_TO_INT;
+      }
+      break;
+    case IC_SQR: case IC_ABS: case IC_SQRT:
+    case IC_SIN: case IC_COS: case IC_TAN: case IC_ATAN:
+      if (c->raw_type==RT_F64)
+        CmpF1PushPopCpp(*i,*a);
+      break;
+    case IC_NOBOUND_SWITCH: case IC_SWITCH:
+      ++OptLabelFwdCpp(reinterpret_cast<CCodeMisc *>(i->ic_data)->dft)->use_cnt;
+      break;
+    case IC_ASM: {
+      auto *aot=reinterpret_cast<CAOTABI *>(i->ic_data);
+      auto *end=reinterpret_cast<CAOTImportExport *>(&aot->next_ie);
+      for (auto *ie=aot->next_ie;ie!=end;ie=ie->next)
+        if (IET_REL_I0<=ie->type && ie->type<=IET_IMM_I64 && ie->str &&
+            (ie->flags&IEF_GOTO_LABEL))
+          if (auto *lb=COCGoToLabelFindCpp(cc,ie->str))
+            ++lb->use_cnt;
+      break;
+    }
+    case IC_BR_NOT_EQU: case IC_BR_EQU_EQU:
+      if (OptImm(*a) && !a->ic_data) {
+        OptFreeCpp(a);
+        i->arg1=i->arg2;
+        a=b;
+      } else if (OptImm(*b) && !b->ic_data)
+        OptFreeCpp(b);
+      else {
+        OptLabelUse(*i);
+        break;
+      }
+      i->arg2.type={};
+      i->base.ic_code=code==IC_BR_EQU_EQU ? IC_BR_ZERO : IC_BR_NOT_ZERO;
+      [[fallthrough]];
+    case IC_BR_ZERO: case IC_BR_NOT_ZERO:
+      OptZeroBranch(*i,*a);
+      break;
+    case IC_BR_AND_ZERO: case IC_BR_AND_NOT_ZERO:
+      if (!OptBitBranch(*i,*a,false))
+        OptBitBranch(*i,*b,true);
+      OptLabelUse(*i);
+      break;
+    case IC_BR_MM_ZERO: case IC_BR_MM_NOT_ZERO:
+      if (a->base.ic_code==IC_LEA && ICMode(a->arg1,MDF_DISP) && a->arg1.reg==5)
+        OptScoreFrame(mv,count,a->arg1.disp,false);
+      i->arg1_type_pointed_to=CmpRawTypeCpp(c);
+      OptLabelUse(*i);
+      break;
+    case IC_BR_LESS: case IC_BR_GREATER_EQU: case IC_BR_GREATER: case IC_BR_LESS_EQU:
+      if (i->ic_flags&ICF_USE_F64)
+        CmpF2PushPopCpp(*i,*a,*b);
+      [[fallthrough]];
+    case IC_BR_EQU_EQU2: case IC_BR_NOT_EQU2: case IC_BR_LESS2:
+    case IC_BR_GREATER_EQU2: case IC_BR_GREATER2: case IC_BR_LESS_EQU2:
+    case IC_BR_CARRY: case IC_BR_NOT_CARRY: case IC_GET_LABEL:
+    case IC_BR_BT: case IC_BR_BTS: case IC_BR_BTR: case IC_BR_BTC:
+    case IC_BR_NOT_BT: case IC_BR_NOT_BTS: case IC_BR_NOT_BTR: case IC_BR_NOT_BTC:
+    case IC_JMP: case IC_SUB_CALL:
+      OptLabelUse(*i);
+      break;
+    case IC_NOP2:
+      ps.ptr+=i->ic_data;
+      break;
+    case IC_SIZEOF: case IC_LEA: case IC_MOV: case IC_ADD_CONST: case IC_SUB_CONST:
+    case IC_BR_AND_AND_ZERO: case IC_BR_AND_AND_NOT_ZERO:
+    case IC_BR_OR_OR_ZERO: case IC_BR_OR_OR_NOT_ZERO:
+missing:
+      Free(mv);
+      PrintCpp("Pass:%d Missing IC hndlr\n",1,reinterpret_cast<const uint64_t *>(&cc.pass));
+      ICPutCpp(cc,*i);
+      LexExceptCpp(cc,"Compiler Optimization Error at ");
+    }
+  }
+  if (cc.htc.fun) {
+    OptAllocateRegs(cc,regs,mv,count,used);
+    Free(mv);
+  }
+  OptStackCheck(cc);
+}
 
 bool OptArgFrame(const CHashFun &fun)
 {

@@ -150,6 +150,7 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "OptIC6\tCompiler/OptPass6.UCPP",
                            "OptPass6Lag\tCompiler/OptPass6.UCPP",
                            "OptPass6\tCompiler/OptPass6.UCPP",
+                           "OptPass3\tCompiler/OptPass3.UCPP",
                            "OptLabelFwd\tCompiler/OptLib.UCPP",
                            "OptSetNOP1\tCompiler/OptLib.UCPP",
                            "OptSetNOP2\tCompiler/OptLib.UCPP",

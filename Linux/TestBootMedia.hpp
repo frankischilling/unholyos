@@ -181,6 +181,7 @@ constexpr std::string_view compiler_public_names[]{
     "ICDeref",
     "OptPass5",
     "OptIC6", "OptPass6Lag", "OptPass6",
+    "OptPass3",
     "OptLabelFwd", "CmpFixUpJITAsm", "CmpFixUpAOTAsm",
     "OptSetNOP1", "OptSetNOP2", "OptFree", "OptLag",
     "OptLag1", "OptLag2", "OptLead1", "CmpOffset2Reg",
@@ -592,7 +593,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "ACHashAddCpp", "ACSingleFileAddCpp", "ACMainFileLstTraverseCpp",
       "ACDDictWordsAddCpp", "ACDocRstCpp", "ACSkipCrapCpp", "ACPriorWordInStrCpp",
       "ACFillInAddCpp", "ACPutChoicesCpp"};
-  Check(native_imports == 152 + std::size(home_imports) + std::size(doc_output_imports) +
+  Check(native_imports == 153 + std::size(home_imports) + std::size(doc_output_imports) +
             std::size(iso_writer_imports) + std::size(doc_conversion_imports) +
             std::size(win_registry_imports) + std::size(ode_imports) + std::size(ac_imports) &&
             std::ranges::all_of(ac_imports, [&](auto name) {
@@ -690,6 +691,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             import_names.contains("__unholyos_sysv.F64CompareBits") &&
             import_names.contains("__unholyos_sysv.F64ToI64") &&
             import_names.contains("__unholyos_sysv.StrOccCpp") &&
+            import_names.contains("__unholyos_sysv.StrIMatchCpp") &&
             import_names.contains("__unholyos_sysv.Str2ColorU32Cpp") &&
             import_names.contains("__unholyos_sysv.PopUpPrintCpp") &&
             import_names.contains("__unholyos_sysv.Sprite2CodeCpp") &&

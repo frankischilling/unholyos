@@ -202,6 +202,7 @@
       KERNEL_EXPORT("RethrowHolyC",
        reinterpret_cast<uintptr_t>(RethrowHolyC))
       KERNEL_EXPORT("StrCmpCpp", reinterpret_cast<uintptr_t>(StrCmpCpp))
+      KERNEL_EXPORT("StrIMatchCpp", reinterpret_cast<uintptr_t>(StrIMatchCpp))
       KERNEL_EXPORT("TaskCallerCpp", reinterpret_cast<uintptr_t>(TaskCallerCpp))
       KERNEL_EXPORT("QSortI64Native", reinterpret_cast<uintptr_t>(QSortI64Native))
       KERNEL_EXPORT("CallHolyC1Checked", reinterpret_cast<uintptr_t>(CallHolyC1Checked))
