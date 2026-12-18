@@ -431,8 +431,9 @@ Linux/make_tosz
 - `PrsStmt` and `LexStmt2Bin` parse complete functions and statements
   into linked records. The six [statement probes](SourceLayout.md#linked-statements-and-functions)
   exercise JIT functions, AOT storage, nested control flow, inline
-  assembly, stream blocks and errors. The native command loop and module
-  compiler still use the indexed parser in `Compiler/PrsStmtNative.UCPP`.
+  assembly, stream blocks and errors. The prompt and both Adam startup
+  paths use the linked parser. The project compiler and private module
+  probes still use the [indexed parser](SourceLayout.md#linked-statements-and-functions).
 - `Compiler/OptLib.UCPP` exports the linked optimizer routines from
   `Compiler/OptLib.HC`. `OptLibProbe.HC` and `OptBrProbe.HC` exercise
   the instruction queues, numeric conversions, comparison flags,
@@ -482,8 +483,9 @@ Linux/make_tosz
 - The public execution routines in `Compiler/CMain.HC` now use the
   linked parser for text, formatted input, files and nested streams.
   `PrsExecProbe.HC` and `PrsEvalProbe.HC` exercise these calls from
-  source and loaded code. The native terminal, startup loader and
-  retained-code calls still use the indexed compiler.
+  source and loaded code. The native terminal and startup loader use
+  the same statement parser. Adam tracks standalone assembly and
+  retained statements so it can free them if a later include fails.
 - `Compiler/AsmInit.UCPP` and `CInit.UCPP` expose `AsmPrsInsFlags`,
   `AsmHashLoad`, `CmpLoadDefines` and `CmpFillTables` to HolyC.
   [AsmInitProbe.HC](../Linux/Fixtures/AsmInitProbe.HC) builds a custom
@@ -576,9 +578,11 @@ Linux/make_tosz
   original text-base, graphics assembly, palette, and device-context
   routines. Native device contexts and HolyC callers use the original
   standard palette array.
-  Later graphics files still run through the partial native providers.
-  The original `StartOS.HC`, `MakeAdam.HC`, header declarations and remaining
-  startup dependencies still need native execution. `Option` and `GetOption`
+  The linked parser also loads the later graphics and sprite sources.
+  The [original startup tests](Boot.md#original-adam-startup) run
+  `StartOS.HC`, the original headers, `MakeAdam.HC` and Home on DVD
+  and hard drive. Native adapters still share `gr` and `doldoc` with
+  the HolyC code. `Option` and `GetOption`
   now operate on the current compiler context, including the no-register
   optimization gate, and `HashTablePurge` removes superseded entries in
   its own table. Complete option effects and source header support remain

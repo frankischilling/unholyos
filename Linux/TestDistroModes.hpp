@@ -208,7 +208,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--home-default-tools" || mode == "--home-default-tools-reference" ||
       mode == "--post-install" || mode == "--post-install-reference" ||
       mode == "--original-startup" || mode == "--original-startup-reference" ||
-      mode == "--original-startup-hd";
+      mode == "--original-startup-hd" || mode == "--invalid-startup-global";
 }
 
 static bool IsDistroBootCpuMode(std::string_view mode)

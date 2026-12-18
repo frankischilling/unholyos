@@ -12,7 +12,7 @@ bool HomeInclude(const char *name, bool *found)
     *found=present;
   if (!present)
     return true;
-  bool okay=ExeFileLinked(file.full_name,0).okay;
+  bool okay=ExeFile(file.full_name).okay;
   Free(file.full_name);
   return okay;
 }

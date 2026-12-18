@@ -9,7 +9,10 @@ static void QueueAccountInstall(const char *qemu,const fs::path &disk,
   ChooseHDBoot(vm,dir,'C');
   const auto boot=vm.Boot(dir/"serial.log");
   auto test=OriginalKernelTerminal(vm,dir,boot,false);
-  WaitDistroDesktop(test,"C:/Home>");
+  WaitDistroDesktop(test,"Take Tour(y or n)?");
+  test.key("n");
+  test.wait_text("Take Tour(y or n)? NO");
+  test.wait_text("C:/Home>");
   test.cmd(R"(WinMax;AutoComplete(0);"Ready %d\n",6*7;)");
   test.wait_text("Ready 42");
   test.cmd(R"("Projects %d %d\n",FileFind("/Compiler/Compiler.PRJ"),FileFind("/Kernel/Kernel.PRJ");)");

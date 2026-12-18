@@ -83,6 +83,13 @@ struct CExeGlblAlias
   const CExeGlblAlias *next = nullptr;
 };
 
+// Native startup state stays outside the HolyC CCmpCtrl record.
+struct CExeContext
+{
+  CExeCode **retained_code;
+  const CExeGlblAlias *glbl_alias;
+};
+
 struct CIntermediateCode;
 struct CIntermediateCodeABI;
 constexpr uint32_t CMF_I8_JMP_TABLE=0x04, CMF_U8_JMP_TABLE=0x08,
@@ -357,7 +364,6 @@ struct CCmpState
   const char *parse_error=nullptr;
   bool expression_error=false;
   bool linked_parser=false;
-  const CExeGlblAlias *glbl_alias=nullptr;
   CAsm *asm_blk=nullptr;
 };
 

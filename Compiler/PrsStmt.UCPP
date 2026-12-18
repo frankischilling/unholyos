@@ -279,8 +279,8 @@ static void PrsGlblData(CCmpCtrl &cc,CHashGlblVar &g,bool unknown)
   LexPopNoRestoreCpp(cc);
 }
 
-extern "C" void PrsGlblVarLstCpp(CCmpCtrl &cc,int64_t saved,CHashClass *base,
-                                   int64_t initial,int64_t flags)
+static void PrsGlblVarLst(CCmpCtrl &cc,int64_t saved,CHashClass *base,
+                          int64_t initial,int64_t flags,const CExeGlblAlias *binding)
 {
   auto *task=CurrentTask();
   auto *heap=task->data_heap;
@@ -358,12 +358,29 @@ extern "C" void PrsGlblVarLstCpp(CCmpCtrl &cc,int64_t saved,CHashClass *base,
         PrsZeros(cc,bytes);
       }
     } else {
-      g->data_addr=static_cast<uint8_t *>(PrsMemory(MAlloc(bytes,data?heap:task->code_heap)));
-      if (data)
-        g->flags=GVF_DATA_HEAP;
+      auto *shared=binding;
+      while (shared && StrCmpCpp(reinterpret_cast<const uint8_t *>(name),
+                                 reinterpret_cast<const uint8_t *>(shared->name)))
+        shared=shared->next;
+      if (shared) {
+        if (!shared->data || bytes!=shared->size || array || data || ptr ||
+            cc.token=='=' || !(g->sym.import_name=StrNew(name,heap))) {
+          h.str=name;
+          g->dim.next=dim.next;
+          g->fun_ptr=ptr;
+          HashDel(&h);
+          LexExceptCpp(cc,"Invalid bootstrap global alias ");
+        }
+        g->data_addr=shared->data;
+        g->flags=GVF_ALIAS|GVF_IMPORT;
+      } else {
+        g->data_addr=static_cast<uint8_t *>(PrsMemory(MAlloc(bytes,data?heap:task->code_heap)));
+        if (data)
+          g->flags=GVF_DATA_HEAP;
+        if (sys_var_init_flag)
+          MemSet(g->data_addr,sys_var_init_val,bytes);
+      }
       alias=old && (old->sym.hash.type&HTF_UNRESOLVED) && MHeapCtrlCpp(old)==MHeapCtrlCpp(g);
-      if (sys_var_init_flag)
-        MemSet(g->data_addr,sys_var_init_val,bytes);
     }
     g->dim.next=dim.next;
     if (flags&FSF_PUBLIC)
@@ -402,6 +419,12 @@ extern "C" void PrsGlblVarLstCpp(CCmpCtrl &cc,int64_t saved,CHashClass *base,
     }
     LexCpp(cc);
   }
+}
+
+extern "C" void PrsGlblVarLstCpp(CCmpCtrl &cc,int64_t saved,CHashClass *base,
+                                  int64_t initial,int64_t flags)
+{
+  PrsGlblVarLst(cc,saved,base,initial,flags,nullptr);
 }
 
 static void PrsValue(CCmpCtrl &cc,bool end=false)
@@ -906,8 +929,10 @@ extern "C" uint8_t PrsStmtCpp(CCmpCtrl &cc,int64_t tries,CCodeMisc *stop,int64_t
 }
 
 uint8_t PrsStmtRetained(CCmpCtrl &cc,int64_t tries,CCodeMisc *stop,int64_t cmp_flags,
-                        CExeCode **retained_code)
+                        const CExeContext *context)
 {
+  auto **retained_code=context?context->retained_code:nullptr;
+  auto *binding=context?context->glbl_alias:nullptr;
   int64_t flags=0;
   if (cmp_flags&CMPF_ONE_ASM_INS) {
     PrsStmtAsm(cc,flags,true,false,retained_code);
@@ -920,7 +945,7 @@ uint8_t PrsStmtRetained(CCmpCtrl &cc,int64_t tries,CCodeMisc *stop,int64_t cmp_f
     if (cc.token=='{') {
       LexCpp(cc);
       while (cc.token!='}' && cc.token!=TK_EOF)
-        PrsStmtRetained(cc,tries,stop,CMPF_PRS_SEMICOLON,retained_code);
+        PrsStmtRetained(cc,tries,stop,CMPF_PRS_SEMICOLON,context);
       if (cc.lex_include_stk==cc.fun_lex_file)
         cc.max_line=cc.lex_include_stk->line_num;
       LexCpp(cc);
@@ -990,7 +1015,7 @@ uint8_t PrsStmtRetained(CCmpCtrl &cc,int64_t tries,CCodeMisc *stop,int64_t cmp_f
           LexCpp(cc);
           auto *c=PrsClassCpp(cc,k,flags,false);
           if (!cc.htc.fun && cc.token!=';') {
-            PrsGlblVarLstCpp(cc,0,c,0,flags);
+            PrsGlblVarLst(cc,0,c,0,flags,binding);
             flags&=FSF_ASM;
             continue;
           }
@@ -1007,7 +1032,7 @@ uint8_t PrsStmtRetained(CCmpCtrl &cc,int64_t tries,CCodeMisc *stop,int64_t cmp_f
                 return flags&FSF_ASM;
             } else {
               LexCpp(cc);
-              PrsGlblVarLstCpp(cc,0,reinterpret_cast<CHashClass *>(h),0,flags);
+              PrsGlblVarLst(cc,0,reinterpret_cast<CHashClass *>(h),0,flags,binding);
             }
             flags&=FSF_ASM;
             continue;

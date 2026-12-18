@@ -91,13 +91,18 @@ setting builds `build/unholyos-original-startup.iso` and
 `build/unholyos-original-startup-hd.img` for interactive use. The boot
 test uses QEMU PC with a `qemu64` CPU, one vCPU and 512 MiB of RAM. It
 checks that Home and AutoComplete start and evaluates `40+2` at the
-active terminal. The UnholyOS runs check that `StartOS.HC` returned
-to the kernel. On all three boots the test looks up the window manager's
+active terminal. It checks that `Option` takes two arguments and has
+both extern bits clear. The global records for `gr` and `doldoc` must
+point to the variables in the guest and report sizes of 10,507 and
+588 bytes. The UnholyOS runs also compare those addresses against the
+kernel exports and check that `StartOS.HC` returned to the kernel.
+On all three boots the test looks up the window manager's
 terminal button and checks its bounds from (599, 455) to (639, 479).
 `Adam/WallPaper.HC` uses the same 55-byte embedded sprite in
 `DrawTermBttn` and `TermBttnNew`. The hard-drive test also checks that
-startup created `/Tmp`. The standard DVD and hard-drive images use the
-native startup sequence.
+startup created `/Tmp`. A separate test DVD loads `InvalidStartupGlobal.HC`
+in place of `StartOS.HC`. The compiler must reject its one-byte declaration
+of `gr`. The standard DVD and hard-drive images use the native startup sequence.
 
 ## Boot tests
 
