@@ -409,9 +409,7 @@ extern "C" CTask *TaskInitCpp(CTask *task, size_t stk_size)
   if (!task->cur_dir)
     return nullptr;
 
-  uint32_t lo, hi;
-  asm volatile("rdtsc" : "=a"(lo), "=d"(hi));
-  task->rand_seed ^= (uint64_t{hi} << 32) | lo;
+  SeedCpp(0, task);
   return task;
 }
 

@@ -27,7 +27,6 @@ progress1_t0	Doc/Source/Kernel/KernelB.HH	F64 progress1_t0;
 progress4_t0	Doc/Source/Kernel/KernelB.HH	F64 progress4_t0;
 progress1_tf	Doc/Source/Kernel/KernelB.HH	F64 progress1_tf;
 progress4_tf	Doc/Source/Kernel/KernelB.HH	F64 progress4_tf;
-CallStkGrow	Doc/Source/Kernel/KernelC.HH	I64 CallStkGrow(
 sys_staff_mode_flag	Doc/Source/Kernel/KernelB.HH	U8 sys_staff_mode_flag;
 sys_heap_init_flag	Doc/Source/Kernel/KernelB.HH	U8 sys_heap_init_flag;
 ST_COLORS	Kernel/KDefine.UCPP	DefineLstLoadCpp("ST_COLORS",

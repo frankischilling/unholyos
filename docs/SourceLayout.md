@@ -1981,7 +1981,7 @@ colors and covered cells in both guests.
 partial words at either edge. Collision counting reads individual pixels
 and ignores window depth, as in `Adam/Gr/GrBitMap.HC`.
 The unclipped plot tests depth. Clipped 2D drawing bypasses that depth
-test. Probability dithering uses the task RNG from `Kernel/KMathB.UCPP`.
+test. Probability dithering uses the task RNG from `Kernel/KMathB.asm`.
 For screen points, `GrPlot` and `GrPeek` recognize the task immediately
 before the window manager as the top window, even if
 `gr.highest_uncovered` is zero. A covered point in a lower window still
@@ -5136,11 +5136,19 @@ retain the reference's negative-divisor behavior. `RoundI64` removes the
 signed remainder. `CeilI64` keeps its separate negative-input branch,
 including the result of -10 for `CeilI64(-1,10)`.
 
-`Kernel/KMathB.asm::RandU16HC` and `RandU16Cpp` share a leaf entry for
-the zero-argument `RandU16` in `Kernel/KMathB.HC`. It advances the same
-task-local seed, samples the timestamp counter once when timer randomness
-is enabled, and returns the low unsigned 16 bits. Neither ABI requires
-a stack adapter for this call. The other random widths use `KMathB.UCPP`.
+Each zero-argument random function in `Kernel/KMathB.HC` has a separate
+entry in `Kernel/KMathB.asm`. HolyC and C++ share that entry. The integer
+functions return the low bits with the requested sign or zero extension.
+`Rand` masks the low 62 bits and multiplies by the exact power of two
+2^-62. It returns the resulting F64 bits in RAX. All seven entries sample
+the timestamp counter once per call when timer randomness is enabled.
+`TaskInit` calls `Seed(0, task)` to clear the fixed-seed flag and mix in
+the timestamp, as it does in `Kernel/KTask.HC`.
+
+`Kernel/Sched.HC` leaves window updates to callers of `TaskQueIns` and
+`TaskQueRem`. The translations in `Kernel/Sched.UCPP` only relink the
+queue. `TaskDerivedValsUpdate` requests a new Z buffer when the caller
+asks for it and the window is visible.
 
 The floating-point C++ entry points pass binary64 bits through integer
 registers. `F64CompareBits` in `Kernel/KMathA.asm` uses `FCOMIP`, as emitted

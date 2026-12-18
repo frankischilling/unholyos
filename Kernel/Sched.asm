@@ -223,4 +223,11 @@ HANDLE_SYSF_KEY_EVENT:
 	AND	RSP,-16
 	CALL	RebootCpp
 
+GLOBAL TaskQueInsHC
+EXTERN TaskQueInsCpp
+HOLYC_CPP TaskQueInsHC,TaskQueInsCpp,2
+GLOBAL TaskQueRemHC
+EXTERN TaskQueRemCpp
+HOLYC_CPP TaskQueRemHC,TaskQueRemCpp,1
+
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

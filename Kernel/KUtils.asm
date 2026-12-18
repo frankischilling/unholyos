@@ -1,6 +1,6 @@
 %include "Kernel/KernelA.inc"
 
-GLOBAL TaskInit,SET_GS_BASE,SET_FS_BASE,_RET,CallModuleMain,CallHolyC0,CallHolyC2
+GLOBAL SET_GS_BASE,SET_FS_BASE,_RET,CallModuleMain,CallHolyC0,CallHolyC2
 GLOBAL _MEMCPY,_MEMSET,_MEMSET_U16,_MEMSET_U32,_MEMSET_I64,_MEMCMP,_BEQU,_CALL,_CLAMP_I64
 GLOBAL _LBEQU
 GLOBAL _CALL_IND,_CALLEXTNUM,_CALLEXTSTR,CallExtStr0
@@ -210,7 +210,6 @@ GLOBAL DocCursorHC,DocHighlightHC,DocHighlightCursorHC,DocScrollHC
 GLOBAL Struct2DateHC,Date2StructHC,YearStartDateHC,DayOfWeekHC,NowDateTimeStructHC,Bcd2BinHC
 GLOBAL FirstDayOfMonHC,LastDayOfMonHC,FirstDayOfYearHC,LastDayOfYearHC
 GLOBAL DocTermNewHC,DocGetKeyHC,DocScanLineHC
-GLOBAL ExeCmdLineHC
 GLOBAL TextCharHC,TextLenStrHC,TextLenAttrStrHC,TextLenAttrHC,TextPrintHC
 GLOBAL TextRectHC,TextBorderHC,WinZBufUpdateHC
 GLOBAL RawHC,RawPutCharHC,VGAFlushHC,DbgModeHC,IsDbgModeHC,PutFileLinkHC,PutSrcLinkHC,FixSetHC
@@ -221,7 +220,7 @@ GLOBAL EndianU16HC,EndianU32HC,EndianI64HC
 GLOBAL PortNopHC,BCntHC,HPETHC,SysDbgHC,IsSysDbgHC
 GLOBAL BlinkHC
 GLOBAL WallPaperHC,DrawTermBttnHC,LeftClickTermBttnHC
-GLOBAL TaskDerivedValsUpdateHC,WinDerivedValsUpdateHC
+GLOBAL WinDerivedValsUpdateHC
 GLOBAL WinInsideHC
 GLOBAL ScrnCastHC,SndRstHC,BeepHC,MuteHC,IsMuteHC,SilentHC,IsSilentHC
 GLOBAL SndTaskEndCBHC,BeatHC,MusicSetOctaveHC,MusicSetMeterHC,MusicSetNoteLenHC
@@ -231,9 +230,6 @@ GLOBAL SndWaveCtrlNewHC,SndWaveCtrlDelHC,SndWaveAddBufHC
 GLOBAL SndFileCreateHC
 GLOBAL CurSongTaskHC
 GLOBAL SoundEffectEndTaskCBHC,SoundEffectTaskHC,NoiseHC,SweepHC
-GLOBAL TaskQueInsHC,TaskQueRemHC
-GLOBAL TaskKillDyingHC
-GLOBAL BirthWaitHC,DeathWaitHC
 GLOBAL SingleUserHC,IsSingleUserHC,RebootHC
 GLOBAL Char2ScanCodeHC,ScanCode2CharHC,KbdTypeMaticHC,KbdMsEvtTimeHC
 GLOBAL KbdInitHC,KbdMsInitHC,MsHardDrvrInstallHC
@@ -251,9 +247,8 @@ GLOBAL HelpHC,DocTopHC
 GLOBAL DrawStdMsHC,DrawGrabMsHC
 GLOBAL DrawWaitMsHC
 GLOBAL BootTextLayerHC
-GLOBAL SignI64HC,RandI16HC,RandI32HC
-GLOBAL RandU32HC,RandI64HC,RandU64HC,RandHC
-GLOBAL SeedHC,IsPixCovered0HC,GrPlot0HC,GrPeek0HC
+GLOBAL SignI64HC
+GLOBAL IsPixCovered0HC,GrPlot0HC,GrPeek0HC
 GLOBAL GrRectHC,GrRectBHC,GrClampHC
 GLOBAL GrPlotHC,GrLineHC,ClipLineHC
 GLOBAL GrFloodFillHC,GrFloodFill3HC
@@ -295,10 +290,6 @@ GLOBAL Mat4x4EquHC,Mat4x4NewHC
 GLOBAL Mat4x4MulMat4x4EquHC,Mat4x4MulMat4x4NewHC,Mat4x4RotXHC,Mat4x4RotYHC
 GLOBAL Mat4x4RotZHC,Mat4x4ScaleHC,Mat4x4TranslationEquHC,Mat4x4TranslationAddHC
 GLOBAL DCSymmetrySetHC
-EXTERN TaskInitCpp
-EXTERN TaskQueInsCpp,TaskQueRemCpp
-EXTERN TaskKillDying
-EXTERN BirthWaitCpp,DeathWaitCpp
 EXTERN SingleUserCpp,IsSingleUserCpp,RebootCpp
 EXTERN OneTimePopUpCpp,RegOneTimePopUpCpp
 EXTERN Char2ScanCodeCpp,ScanCode2CharCpp,KbdTypeMaticCpp,KbdMsEvtTimeCpp
@@ -315,9 +306,8 @@ EXTERN GrPaletteGetCpp,GrPaletteSetCpp,PaletteSetStdCpp
 EXTERN DrawStdMsCpp,DrawGrabMsCpp
 EXTERN DrawWaitMsCpp
 EXTERN BootTextLayer
-EXTERN SignI64Cpp,RandI16Cpp,RandI32Cpp
-EXTERN RandU32Cpp,RandI64Cpp,RandU64Cpp,RandCpp
-EXTERN SeedCpp,IsPixCovered0Cpp,GrPlot0Cpp,GrPeek0Cpp
+EXTERN SignI64Cpp
+EXTERN IsPixCovered0Cpp,GrPlot0Cpp,GrPeek0Cpp
 EXTERN GrRectCpp,GrRectBCpp,GrClampCpp
 EXTERN GrPlotCpp,GrLineCpp,ClipLineCpp
 EXTERN GrFloodFillCpp,GrFloodFill3Cpp
@@ -560,7 +550,6 @@ EXTERN Struct2DateCpp,Date2StructCpp,YearStartDateCpp,DayOfWeekCpp
 EXTERN NowDateTimeStructCpp,Bcd2BinCpp
 EXTERN FirstDayOfMonCpp,LastDayOfMonCpp,FirstDayOfYearCpp,LastDayOfYearCpp
 EXTERN DocTermNewCpp,DocGetKeyCpp,DocScanLineCpp
-EXTERN ExeCmdLineCpp
 EXTERN TextCharCpp,TextLenStrCpp,TextLenAttrStrCpp,TextLenAttrCpp,TextPrintCpp
 EXTERN TextRectCpp,TextBorderCpp,WinZBufUpdateCpp
 EXTERN RawCpp,RawPutChar,VGAFlush,DbgModeCpp,IsDbgModeCpp,PutFileLinkCpp,PutSrcLinkCpp,FixSetCpp
@@ -570,7 +559,7 @@ EXTERN EndianU16Cpp,EndianU32Cpp,EndianI64Cpp
 EXTERN PortNopCpp,BCntCpp,HPET,SysDbgCpp,IsSysDbgCpp
 EXTERN BlinkCpp
 EXTERN WallPaper,DrawTermBttn,LeftClickTermBttn
-EXTERN TaskDerivedValsUpdateCpp,WinDerivedValsUpdate
+EXTERN WinDerivedValsUpdate
 EXTERN WinInside
 EXTERN ScrnCastCpp,SndRstCpp,BeepCpp,MuteCpp,IsMuteCpp,SilentCpp,IsSilentCpp
 EXTERN SawCpp,FullSawCpp,CawCpp,FullCawCpp,TriCpp,FullTriCpp
@@ -587,16 +576,9 @@ BITS 64
 HC_ENTRY_TABLE 8
 HC_RETURN_TABLE 8
 %define HC_SHARED_RETURNS
-HOLYC_CPP TaskInit,TaskInitCpp,2
-HOLYC_CPP BirthWaitHC,BirthWaitCpp,2
-HOLYC_CPP DeathWaitHC,DeathWaitCpp,2
-HOLYC_CPP TaskQueInsHC,TaskQueInsCpp,2
-HOLYC_CPP TaskQueRemHC,TaskQueRemCpp,1
-HOLYC_CPP TaskKillDyingHC,TaskKillDying,0
 HOLYC_CPP SingleUserHC,SingleUserCpp,1
 HOLYC_CPP IsSingleUserHC,IsSingleUserCpp,0
 HOLYC_CPP RebootHC,RebootCpp,0
-HOLYC_CPP ExeCmdLineHC,ExeCmdLineCpp,1
 HOLYC_CPP Char2ScanCodeHC,Char2ScanCodeCpp,2
 HOLYC_CPP ScanCode2CharHC,ScanCode2CharCpp,1,1
 HOLYC_CPP KbdTypeMaticHC,KbdTypeMaticCpp,1
@@ -620,13 +602,6 @@ HOLYC_CPP DrawWaitMsHC,DrawWaitMsCpp,3
 HOLYC_CPP DrawGrabMsHC,DrawGrabMsCpp,4
 HOLYC_CPP BootTextLayerHC,BootTextLayer,1
 HOLYC_CPP SignI64HC,SignI64Cpp,1
-HOLYC_CPP RandI16HC,RandI16Cpp,0
-HOLYC_CPP RandI32HC,RandI32Cpp,0
-HOLYC_CPP RandU32HC,RandU32Cpp,0
-HOLYC_CPP RandI64HC,RandI64Cpp,0
-HOLYC_CPP RandU64HC,RandU64Cpp,0
-HOLYC_CPP RandHC,RandCpp,0
-HOLYC_CPP SeedHC,SeedCpp,2
 HOLYC_CPP IsPixCovered0HC,IsPixCovered0Cpp,3
 HOLYC_CPP GrPlot0HC,GrPlot0Cpp,3
 HOLYC_CPP GrPeek0HC,GrPeek0Cpp,3
@@ -1331,7 +1306,6 @@ HOLYC_CPP BlinkHC,BlinkCpp,1
 HOLYC_CPP WallPaperHC,WallPaper,1
 HOLYC_CPP DrawTermBttnHC,DrawTermBttn,2
 HOLYC_CPP LeftClickTermBttnHC,LeftClickTermBttn,4
-HOLYC_CPP TaskDerivedValsUpdateHC,TaskDerivedValsUpdateCpp,2
 HOLYC_CPP WinDerivedValsUpdateHC,WinDerivedValsUpdate,1
 HOLYC_CPP WinInsideHC,WinInside,4,1
 HOLYC_CPP BusyHC,BusyCpp,1

@@ -144,11 +144,15 @@ CallStkGrowHC:
 	MOV	RSP,RDX
 	JMP	RBX
 
-; KernelC.HH exposes the command loops without arguments. Their task
-; entry points consume the dummy argument pushed by Spawn.
 GLOBAL TaskValidateHC
 EXTERN TaskValidateCpp
 HOLYC_CPP TaskValidateHC,TaskValidateCpp,1
+GLOBAL BirthWaitHC
+EXTERN BirthWaitCpp
+HOLYC_CPP BirthWaitHC,BirthWaitCpp,2
+GLOBAL DeathWaitHC
+EXTERN DeathWaitCpp
+HOLYC_CPP DeathWaitHC,DeathWaitCpp,2
 GLOBAL KillHC
 EXTERN KillCpp
 HOLYC_CPP KillHC,KillCpp,3
@@ -158,15 +162,26 @@ HOLYC_CPP SuspendHC,SuspendCpp,2
 GLOBAL IsSuspendedHC
 EXTERN IsSuspendedCpp
 HOLYC_CPP IsSuspendedHC,IsSuspendedCpp,1
+GLOBAL TaskInit
+EXTERN TaskInitCpp
+HOLYC_CPP TaskInit,TaskInitCpp,2
 GLOBAL SpawnHC
 EXTERN SpawnCpp
 HOLYC_CPP SpawnHC,SpawnCpp,7
+GLOBAL TaskDerivedValsUpdateHC
+EXTERN TaskDerivedValsUpdateCpp
+HOLYC_CPP TaskDerivedValsUpdateHC,TaskDerivedValsUpdateCpp,2
+GLOBAL ExeCmdLineHC
+EXTERN ExeCmdLineCpp
+HOLYC_CPP ExeCmdLineHC,ExeCmdLineCpp,1
 GLOBAL SrvTaskContHC
 EXTERN SrvTaskContCpp
 HOLYC_CPP SrvTaskContHC,SrvTaskContCpp,0
 GLOBAL UserTaskContHC
 EXTERN _Z12UserTaskContv
 HOLYC_CPP UserTaskContHC,_Z12UserTaskContv,0
+; KernelC.HH exposes the command loops without arguments. Their task
+; entry points consume the dummy argument pushed by Spawn.
 GLOBAL SrvCmdLineHC
 EXTERN SrvCmdLineCpp
 HOLYC_CPP SrvCmdLineHC,SrvCmdLineCpp,1
@@ -176,5 +191,9 @@ HOLYC_CPP UserCmdLineHC,UserCmdLineCpp,1
 GLOBAL UserHC
 EXTERN UserCpp
 HOLYC_PRINT UserHC,UserCpp,1
+
+GLOBAL TaskKillDyingHC
+EXTERN TaskKillDying
+HOLYC_CPP TaskKillDyingHC,TaskKillDying,0
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

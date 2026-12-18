@@ -394,6 +394,7 @@ void TaskLock(CTask *task);
 void TaskUnlock(CTask *task);
 extern "C" bool MakeAdam();
 extern "C" uint64_t RandU16Cpp();
+extern "C" int64_t SeedCpp(int64_t seed, CTask *task);
 extern "C" CDC *DCNewCpp(int64_t width, int64_t height, CTask *task,
                          uint8_t null_bitmap);
 extern "C" CDC *DCAliasCpp(CDC *dc, CTask *task);
