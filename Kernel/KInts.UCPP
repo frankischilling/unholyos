@@ -59,6 +59,11 @@ void INT_FAULT();
 [[noreturn]] void SysHlt();
 }
 
+extern "C" [[noreturn]] void IntDivZeroAP(int64_t rip)
+{
+  MPCrash(CurrentTask(), rip, "Div Zero", 0);
+}
+
 void IntsInit()
 {
   OutU8(0x20, 0x11);

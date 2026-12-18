@@ -2,7 +2,7 @@ GLOBAL IntNop,IntWake,IntSpurious,IRQ_TIMER,INT_FAULT,IntDivZero,IntMPCrash
 EXTERN dev,IntCore0TimerHndlr,Fault2,TASK_CONTEXT_SAVE,TASK_CONTEXT_RESTORE
 EXTERN SYS_IDLE_PT,RESTORE_SETH_TASK_IF_READY,IRQKbdCpp,IRQMsHardCpp,ThrowHC
 GLOBAL IRQKbd,IRQMsHard,IntEntryGetHC,IntEntrySetHC
-EXTERN IntEntryGet,IntEntrySet
+EXTERN IntEntryGet,IntEntrySet,IntDivZeroAP,IntMPCrashCpp
 
 %include "Kernel/KernelA.inc"
 
@@ -79,7 +79,7 @@ IRQ_TIMER:
 .resume:
 	JMP	TASK_CONTEXT_RESTORE
 
-%macro IRQ_PS2 2
+%macro IRQ_FRAME 2
 %1:
 	PUSH	RAX
 	PUSH	RCX
@@ -110,8 +110,8 @@ IRQ_TIMER:
 	IRETQ
 %endmacro
 
-IRQ_PS2 IRQKbd,IRQKbdCpp
-IRQ_PS2 IRQMsHard,IRQMsHardCpp
+IRQ_FRAME IRQKbd,IRQKbdCpp
+IRQ_FRAME IRQMsHard,IRQMsHardCpp
 
 IntDivZero:
 	CMP	QWORD [GS:CCPU_NUM],0
@@ -144,11 +144,13 @@ IntDivZero:
 	POP	RBP
 	IRETQ
 .secondary:
-	PUSH	BYTE 0
-	JMP	INT_FAULT
+	MOV	RDI,[RSP]	; RIP before saving any registers, as in IntDivZero.
+	AND	RSP,-16
+	CLD
+	CALL	IntDivZeroAP
 
-IntMPCrash:
-	PUSH	BYTE 0x30
+IRQ_FRAME IntMPCrash,IntMPCrashCpp
+
 INT_FAULT:
 	PUSH	RAX
 	PUSH	RSI
