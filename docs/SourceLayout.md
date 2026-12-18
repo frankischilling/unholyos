@@ -6107,10 +6107,26 @@ has no successor to trigger that step. The comparison under
 cases and the displacement limits in `OptIC6`. Run the reference with
 `TestBoot --opt-stack-reference` and `TestBoot --opt-stack-module-reference`.
 
-`Compiler/OptPass012.UCPP` implements the constant simplification and
-immediate-operation parts of `OptPass012.HC`. The parser already constructs
-typed, indexed expression trees, so the pass operates on their links instead
-of reconstructing the reference's postfix queue. `PrsLib.UCPP::COCCompile`
+`Compiler/OptPass012.UCPP::OptPass012Cpp` implements the linked queue in
+Terry A. Davis's `Compiler/OptPass012.HC`. Pass zero returns the last typed
+instruction for `PrsExp.HC::PrsFunCall`. Passes one and two rebuild the
+operand trees and class stack as they fold instructions. Eliminated nodes
+stay in the queue as `IC_NOP1`. Signed quotient and remainder folds use
+`OptSignedDivide` in `Compiler/OptPass012.asm` to preserve the processor's
+overflow exception. Literal zero divisors leave the operation in place.
+
+`OptTreeProbe.HC` hashes opcodes, values, flags and class fields across
+24 operators with four operand pairs each for I64, U64 and F64. It omits
+the second class of floating logical operators because the reference can
+read an unset signedness flag there. The rewrite initializes the flag to
+zero. For F64, `IC_NOT` stores the raw zero or one bit pattern. The
+constant shift forms convert the count to F64 before using its low six
+bits. `OptFlowProbe.HC` follows a frame load and multiplication from the
+postfix queue through pass six. The reference driver accepts
+`--opt-tree-reference`, `--opt-tree-module-reference`,
+`--opt-flow-reference` and `--opt-flow-module-reference`.
+
+The native parser constructs typed, indexed trees. `PrsLib.UCPP::COCCompile`
 runs the optimizer before sizing and emitting either JIT or AOT code.
 The emitter handles `IC_ADD_CONST`, `IC_SUB_CONST`, `IC_SHL_CONST`, and
 `IC_SHR_CONST` using the reference opcode identifiers.

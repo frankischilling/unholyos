@@ -22,4 +22,6 @@ TraceRecordsProbe
 OptStackProbe
 OptRegsProbe
 OptAddrProbe
+OptTreeProbe
+OptFlowProbe
 AsmFixProbe
