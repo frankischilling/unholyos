@@ -798,7 +798,8 @@ static bool DrvRefresh(CDrv &dv,bool invalidate,bool probe)
   // A fresh optical mount already cleared the block and resident caches.
   if (!initialized && bd.type==BDT_ATAPI) return true;
   if (invalidate) {
-    DskCacheInvalidate2Cpp(&dv);
+    if (bd.flags&BDF_READ_CACHE)
+      DskCacheInvalidate2Cpp(&dv);
     DrvResidentClear(dv);
     if (bd.type==BDT_ATAPI && !(bd.flags&BDF_READ_ONLY_OVERRIDE) &&
         !BlkDevMediaPinned(bd)) {
@@ -814,35 +815,44 @@ static bool DrvRefresh(CDrv &dv,bool invalidate,bool probe)
   return true;
 }
 
-extern "C" void DskCacheInvalidateCpp(CDrv *dv)
+static bool DskCacheInvalidate(CDrv *dv,bool probe)
 {
   DrvChkCpp(dv,true);
   if (!BlkDevLockTarget(dv->bd)) RaiseHolyC(0x767244);
-  bool okay;
-  {
-    CDiskLock lock(*dv);
-    okay=DrvRefresh(*dv,true,false);
-  }
-  if (!okay) RaiseHolyC(0x767244); // Drv
+  const bool unlock=DrvLockCpp(dv);
+  const bool okay=(!probe || !BlkDevMediaPinned(*dv->bd)) &&
+                  DrvRefresh(*dv,true,probe);
+  if (unlock) DrvUnlockCpp(dv,false);
+  return okay;
 }
 
-static bool DrvChangeMedia(CDrv &dv)
+extern "C" void DskCacheInvalidateCpp(CDrv *dv)
+{
+  if (!DskCacheInvalidate(dv,false)) RaiseHolyC(0x767244); // Drv
+}
+
+static bool DrvChangeMedia(CDrv &dv,bool dsk_chg)
 {
   if (!BlkDevLockTarget(dv.bd)) return false;
+  constexpr auto removable=BDF_INITIALIZED|BDF_REMOVABLE;
+  // DskChg releases the cache lock before Drv changes the current
+  // directory. RedSeaFreeFreeLst then takes a separate drive lock.
+  if (dsk_chg && (dv.bd->flags&removable)==removable)
+    return DskCacheInvalidate(&dv,true);
   CDiskLock lock(dv);
   if (BlkDevMediaPinned(*dv.bd)) return false;
-  bool invalidate=(dv.bd->flags&(BDF_INITIALIZED|BDF_REMOVABLE))==
-                  (BDF_INITIALIZED|BDF_REMOVABLE);
+  bool invalidate=(dv.bd->flags&removable)==removable;
   if (!DrvRefresh(dv,invalidate,invalidate)) return false;
-  DrvFreeListClear(dv);
+  if (!dsk_chg) DrvFreeListClear(dv);
   return true;
 }
 
 extern "C" void DskChgCpp(uint8_t drv_let)
 {
   auto *dv=Let2DrvCpp(drv_let,true);
-  if (!DrvChangeMedia(*dv)) RaiseHolyC(0x767244); // Drv
+  if (!DrvChangeMedia(*dv,true)) RaiseHolyC(0x767244); // Drv
   DrvCpp(drv_let);
+  RedSeaFreeFreeLstCpp(dv);
 }
 
 extern "C" uint64_t DVDEjectCpp(uint8_t letter)
@@ -882,7 +892,7 @@ extern "C" uint64_t DrvCpp(uint8_t drv_let)
       (dv->bd->type==BDT_RAM || dv->bd->type==BDT_ISO_FILE_READ ||
        dv->bd->type==BDT_ISO_FILE_WRITE ||
        (dv->bd->flags&BDF_REMOVABLE)))
-    if (!DrvChangeMedia(*dv)) return false;
+    if (!DrvChangeMedia(*dv,false)) return false;
   auto *dir=StrNew("/",task->data_heap);
   if (!dir)
     return false;

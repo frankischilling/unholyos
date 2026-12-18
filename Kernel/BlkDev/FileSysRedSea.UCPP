@@ -7,9 +7,9 @@ extern "C" void PrintErrCpp(const char *fmt, int64_t argc, const uint64_t *argv,
 
 extern "C" void RedSeaFreeFreeLstCpp(CDrv *dv)
 {
-  DrvChkCpp(dv,true);
-  CDiskLock lock(*dv);
+  const bool unlock=DrvLockCpp(dv);
   if (DrvFreeListValid(*dv)) DrvFreeListClear(*dv);
+  if (unlock) DrvUnlockCpp(dv,false);
 }
 
 bool RedSeaInit(CDrv &dv)
@@ -333,12 +333,9 @@ static bool RedSeaFreeLstBuild(CDrv &dv)
 
 extern "C" void RedSeaFreeLstBuildCpp(CDrv *dv)
 {
-  DrvChkCpp(dv,true);
-  bool okay;
-  {
-    CDiskLock lock(*dv);
-    okay=RedSeaFreeLstBuild(*dv);
-  }
+  const bool unlock=DrvLockCpp(dv);
+  const bool okay=RedSeaFreeLstBuild(*dv);
+  if (unlock) DrvUnlockCpp(dv,false);
   if (!okay) RaiseHolyC(0x767244); //Drv
 }
 

@@ -25,6 +25,7 @@ ClusterLockProbe
 DiskCacheProbe
 DiskCacheWrap
 DiskCacheWait
+CacheChangeProbe
 DiskUnlockProbe
 StorageLifecycleProbe
 DirectoryLockProbe
