@@ -233,7 +233,7 @@ extern "C" void ICMulCpp(CIntermediateCodeABI &i,int64_t rip)
   ICStoreReg(i,i.res,r,rip);
 }
 
-static CICArg ICEquArg(CIntermediateCodeABI &i,int64_t ptr,int64_t rip)
+CICArg ICEquArg(CIntermediateCodeABI &i,int64_t ptr,int64_t rip)
 {
   if (i.ic_flags&ICF_BY_VAL) {
     auto a=i.arg1;

@@ -1200,6 +1200,7 @@ bool CmpInitTables()
     return true;
   if (!CmpFillTables(adam_task->data_heap))
     return false;
+  CmpInitTemplates();
   // CMain.HC sets ic_class before AsmHashLoad fills internal_types.
   auto &nop = cmp.ic_nop;
   nop.base.next = nop.base.last = &nop;

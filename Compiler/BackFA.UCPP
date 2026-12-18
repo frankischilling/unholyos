@@ -1,5 +1,395 @@
 #include "CompilerB.UHPP"
 
+// Terry A. Davis's Compiler/CExts.HC exposes absolute U32 addresses.
+// Templates.asm stores offsets until the compiler module has loaded.
+extern "C" {
+uint32_t cmp_templates[CMP_TEMPLATE_COUNT+1],cmp_templates_dont_pop[CMP_TEMPLATE_COUNT+1],
+         cmp_templates_dont_push[CMP_TEMPLATE_COUNT+1],cmp_templates_dont_push_pop[CMP_TEMPLATE_COUNT+1],
+         cmp_templates_dont_push2[CMP_TEMPLATE_COUNT+1];
+}
+
+static void CmpTemplateTable(uint32_t *dst,const uint32_t *src)
+{
+  for (unsigned j=0;j<=CMP_TEMPLATE_COUNT;++j)
+    dst[j]=reinterpret_cast<uintptr_t>(src)+src[j];
+}
+
+void CmpInitTemplates()
+{
+  CmpTemplateTable(cmp_templates,CMP_TEMPLATES);
+  CmpTemplateTable(cmp_templates_dont_pop,CMP_TEMPLATES_DONT_POP);
+  CmpTemplateTable(cmp_templates_dont_push,CMP_TEMPLATES_DONT_PUSH);
+  CmpTemplateTable(cmp_templates_dont_push_pop,CMP_TEMPLATES_DONT_PUSH_POP);
+  CmpTemplateTable(cmp_templates_dont_push2,CMP_TEMPLATES_DONT_PUSH2);
+}
+
+static uint64_t CmpFloatBit(unsigned bit,int64_t pos)
+{
+  return 1ULL<<((bit+uint64_t(pos))&63);
+}
+
+static void CmpLinkFloat(CIntermediateCodeABI &i,uint64_t bit)
+{
+  if (!(i.ic_flags&bit)) {
+    i.ic_flags|=bit;
+    i.ic_flags&=~ICF_CODE_FINAL;
+  }
+}
+
+extern "C" void CmpNoteFloatOpCpp(CCmpCtrl &cc,CIntermediateCodeABI &i,
+                                  uint8_t dont_pushable,uint8_t dont_popable,int64_t pos)
+{
+  auto *last=cc.last_float_op_ic;
+  if (cc.pass==7 && last && cc.last_dont_popable && dont_pushable) {
+    bool link=false;
+    switch (pos) {
+    case CN_A2: case CN_A1:
+      link=last!=&i && cc.dont_push_float;
+      break;
+    case CN_INST:
+      if (last==&i || cc.dont_push_float) {
+        bool alt=last==&i ? cc.last_float_op_pos!=CN_A1 : last->res.reg!=8;
+        if (intermediate_code_table[i.base.ic_code].arg_cnt==IS_2_ARG && alt)
+          i.ic_flags|=ICF_ALT_TEMPLATE;
+        else
+          i.ic_flags&=~ICF_ALT_TEMPLATE;
+        link=true;
+      }
+      break;
+    case CN_RES:
+      link=last==&i && cc.last_float_op_pos==CN_INST;
+      break;
+    }
+    if (link) {
+      CmpLinkFloat(*last,CmpFloatBit(ICf_DONT_POP_FLOAT0,cc.last_ic_float_op_num));
+      CmpLinkFloat(i,CmpFloatBit(ICf_DONT_PUSH_FLOAT0,cc.cur_ic_float_op_num));
+    }
+  }
+  cc.last_float_op_ic=&i;
+  cc.last_dont_pushable=dont_pushable;
+  cc.last_dont_popable=dont_popable;
+  cc.last_ic_float_op_num=cc.cur_ic_float_op_num++;
+  cc.last_float_op_pos=pos;
+  if (cc.cur_ic_float_op_num>4)
+    RaiseHolyC(COMPILER_ERROR);
+}
+
+extern "C" void CmpSetFloatOpPushPopCpp(CCmpCtrl &cc,CIntermediateCodeABI &i,
+                                        uint8_t *dont_push,uint8_t *dont_pop)
+{
+  if (cc.pass==7) {
+    *dont_push=*dont_pop=0;
+    i.ic_flags&=~ICF_CODE_FINAL;
+  } else {
+    *dont_push=!!(i.ic_flags&CmpFloatBit(ICf_DONT_PUSH_FLOAT0,cc.cur_ic_float_op_num));
+    *dont_pop=!!(i.ic_flags&CmpFloatBit(ICf_DONT_POP_FLOAT0,cc.cur_ic_float_op_num));
+  }
+}
+
+extern "C" void ICCopyTemplateCpp(CCmpCtrl &cc,CIntermediateCodeABI &i,int64_t op,
+                                 uint8_t off,uint8_t pushable,uint8_t popable,int64_t pos)
+{
+  if (uint64_t(op)>=CMP_TEMPLATE_COUNT)
+    RaiseHolyC(COMPILER_ERROR);
+  uint8_t dont_push=0,dont_pop=0;
+  if (!off)
+    CmpSetFloatOpPushPopCpp(cc,i,&dont_push,&dont_pop);
+  auto *table=cmp_templates;
+  if (dont_push && dont_pop)
+    table=cmp_templates_dont_push_pop;
+  else if (dont_push) {
+    table=cmp_templates_dont_push;
+    if ((i.ic_flags&ICF_ALT_TEMPLATE) &&
+        cmp_templates_dont_push2[op]!=cmp_templates_dont_push2[op+1])
+      table=cmp_templates_dont_push2;
+  } else if (dont_pop)
+    table=cmp_templates_dont_pop;
+  auto n=table[op+1]-table[op];
+  if (n>sizeof(i.ic_body) || unsigned(i.base.ic_cnt)>sizeof(i.ic_body)-n)
+    RaiseHolyC(COMPILER_ERROR);
+  MemCpy(i.ic_body+i.base.ic_cnt,reinterpret_cast<const void *>(uintptr_t(table[op])),n);
+  if (!off)
+    CmpNoteFloatOpCpp(cc,i,pushable,popable,pos);
+  i.base.ic_cnt+=n;
+}
+
+static void ICConvert(CCmpCtrl &cc,CIntermediateCodeABI &i,int64_t r1,
+                      uint16_t t2,int64_t r2,int64_t d2,bool to_int,int64_t pos,int64_t rip,
+                      bool record)
+{
+  constexpr int64_t stack=REG_RSP+(REG_RSP<<8);
+  uint8_t dont_push=0,dont_pop=0;
+  if (record)
+    CmpSetFloatOpPushPopCpp(cc,i,&dont_push,&dont_pop);
+  bool pushed=!dont_push && !(uint8_t(t2)>=RT_I64 && (t2&MDG_DISP_SIB_RIP));
+  if (pushed) {
+    ICPushCpp(i,t2,r2,d2,rip);
+    t2=MDF_SIB+RT_I64;
+    r2=stack;
+    d2=0;
+  } else if (!dont_pop)
+    ICAddRSPCpp(i,-8);
+  if (!dont_push)
+    ICSlashOpCpp(i,t2,r2,d2,to_int ? SLASH_OP_FLD : SLASH_OP_FILD,rip);
+  if (record)
+    CmpNoteFloatOpCpp(cc,i,to_int,!to_int,pos);
+  if (dont_pop) {
+    if (pushed)
+      ICAddRSPCpp(i,8);
+  } else {
+    ICSlashOpCpp(i,MDF_SIB+RT_I64,stack,0,to_int ? SLASH_OP_FISTTP : SLASH_OP_FSTP,rip);
+    ICPopCpp(i,MDF_REG+RT_I64,r1,0,rip);
+  }
+}
+
+extern "C" void ICFCvtCpp(CCmpCtrl &cc,CIntermediateCodeABI &i,int64_t r1,
+                          uint16_t t2,int64_t r2,int64_t d2,uint8_t to_int,int64_t pos,int64_t rip)
+{
+  ICConvert(cc,i,r1,t2,r2,d2,to_int,pos,rip,true);
+}
+
+extern "C" void ICFCvt2Cpp(CCmpCtrl &cc,CIntermediateCodeABI &i,int64_t r1,
+                           uint16_t t2,int64_t r2,int64_t d2,uint8_t to_int,int64_t rip)
+{
+  ICConvert(cc,i,r1,t2,r2,d2,to_int,0,rip,false);
+  cc.last_dont_pushable=cc.last_dont_popable=0;
+}
+
+extern "C" int64_t ICBuiltInFloatConstCpp(uint64_t bits);
+extern "C" uintptr_t COCFloatConstFindCpp(CCmpCtrl &cc,uint64_t bits);
+
+constexpr uint16_t ICF_STACK=REG_RSP+(REG_RSP<<8);
+
+struct CFloatArg
+{
+  uint16_t t,r;
+  int64_t d;
+  uint16_t builtin;
+};
+
+static CFloatArg ICFOperand(CCmpCtrl &cc,CIntermediateCodeABI &i,const CICArg &a,
+                           uintptr_t buf,int64_t rip,int &size)
+{
+  if (a.type.raw_type>=RT_I64 && ICMode(a,MDG_DISP_SIB_RIP))
+    return {ICTypeBits(a.type),a.reg,a.disp,0};
+  if (ICMode(a,MDF_IMM)) {
+    if (auto op=ICBuiltInFloatConstCpp(a.disp))
+      return {0,0,0,uint16_t(op)};
+    return {MDF_RIP_DISP32+RT_I64,REG_RIP,int64_t(COCFloatConstFindCpp(cc,a.disp)+buf),0};
+  }
+  ICPushCpp(i,ICTypeBits(a.type),a.reg,a.disp,rip);
+  size+=8;
+  return {MDF_SIB+RT_I64,ICF_STACK,0,0};
+}
+
+static void ICFLoad(CIntermediateCodeABI &i,const CFloatArg &a,int64_t rip)
+{
+  if (a.builtin)
+    ICU16Cpp(i,a.builtin);
+  else
+    ICSlashOpCpp(i,a.t,a.r,a.d,SLASH_OP_FLD,rip);
+}
+
+static void ICFFinish(CCmpCtrl &cc,CIntermediateCodeABI &i,int size,bool linked,int64_t rip)
+{
+  CmpNoteFloatOpCpp(cc,i,true,true,CN_INST);
+  if (linked) {
+    if (size)
+      ICAddRSPCpp(i,size);
+  } else {
+    ICSlashOpCpp(i,MDF_SIB+RT_I64,ICF_STACK,size-8,SLASH_OP_FSTP,rip);
+    if (size>8)
+      ICAddRSPCpp(i,size-8);
+    ICPopCpp(i,ICTypeBits(i.res.type),i.res.reg,i.res.disp,rip);
+  }
+}
+
+extern "C" void ICFUnaryMinusCpp(CCmpCtrl &cc,CIntermediateCodeABI &i,uintptr_t buf,int64_t rip)
+{
+  if (cc.flags&CCF_AOT_COMPILE)
+    buf=cc.aotc->rip;
+  uint8_t dont_push,dont_pop;
+  CmpSetFloatOpPushPopCpp(cc,i,&dont_push,&dont_pop);
+  int size=0;
+  if (!dont_push)
+    ICFLoad(i,ICFOperand(cc,i,i.arg1,buf,rip,size),rip);
+  if (!dont_pop && !size) {
+    size=8;
+    ICAddRSPCpp(i,-8);
+  }
+  ICU16Cpp(i,0xE0D9);
+  ICFFinish(cc,i,size,dont_pop,rip);
+}
+
+extern "C" void ICFModCpp(CCmpCtrl &cc,CIntermediateCodeABI &i,int64_t rip)
+{
+  uint8_t dont_push,dont_pop;
+  CmpSetFloatOpPushPopCpp(cc,i,&dont_push,&dont_pop);
+  ICLoadReg(i,REG_RAX,dont_push && (i.ic_flags&ICF_ALT_TEMPLATE) ? i.arg1 : i.arg2,rip);
+  if (!dont_push)
+    ICLoadReg(i,REG_RDX,i.arg1,rip);
+  ICCopyTemplateCpp(cc,i,CMP_TEMPLATE_MOD,false,false,false,CN_INST);
+  if (!dont_pop)
+    ICStoreReg(i,i.res,REG_RAX,rip);
+}
+
+extern "C" void ICFPowCpp(CCmpCtrl &cc,CIntermediateCodeABI &i,uint8_t *buf,int64_t rip)
+{
+  auto *ex=reinterpret_cast<CHashExport *>(HashFind("SYS_POW",cc.htc.hash_table_lst,
+                                                    HTT_EXPORT_SYS_SYM));
+  ICLoadReg(i,REG_RAX,i.arg2,rip);
+  ICLoadReg(i,REG_RDX,i.arg1,rip);
+  const bool aot=cc.flags&CCF_AOT_COMPILE;
+  if (!ex) {
+    if (!aot)
+      RaiseHolyC(COMPILER_ERROR);
+    auto *heap=CurrentTask()->data_heap;
+    ex=reinterpret_cast<CHashExport *>(CAlloc(sizeof(CHashExport),heap));
+    if (!ex)
+      RaiseHolyC(0x6D654D74754FULL);
+    auto &h=ex->sym.hash;
+    h.str=StrNew("SYS_POW",heap);
+    if (!h.str) {
+      Free(ex);
+      RaiseHolyC(0x6D654D74754FULL);
+    }
+    h.type=HTT_EXPORT_SYS_SYM|HTF_UNRESOLVED|HTF_IMPORT;
+    HashAdd(&h,cc.htc.glbl_hash_table);
+  }
+  auto flags=ex->sym.hash.type;
+  const bool import=aot && (flags&HTF_IMPORT);
+  if (aot && !import && (flags&HTF_UNRESOLVED))
+    RaiseHolyC(COMPILER_ERROR);
+  uint64_t addr=import ? 0 : ex->val;
+  auto disp=int64_t(addr-uint64_t(rip)-i.base.ic_cnt-5);
+  bool wide=import ? GetOptionCpp(OPTf_USE_IMM64) : disp<INT32_MIN || disp>INT32_MAX;
+  if (wide) {
+    if (aot && !import)
+      RaiseHolyC(COMPILER_ERROR);
+    ICU16Cpp(i,0xBB48);
+    ICU64Cpp(i,addr);
+  } else {
+    ICU8Cpp(i,0xE8);
+    ICU32Cpp(i,disp);
+  }
+  if (import && buf) {
+    auto *site=AOTSiteNew(nullptr,uint64_t(rip)+i.base.ic_cnt-(wide ? 8 : 4),
+                          wide ? IET_IMM_I64 : IET_REL_I32);
+    if (!site)
+      RaiseHolyC(0x6D654D74754FULL);
+    site->next=ex->sym.ie_lst;
+    ex->sym.ie_lst=site;
+  }
+  if (wide)
+    ICU16Cpp(i,0xD3FF);
+  i.ic_flags&=~ICF_CODE_FINAL;
+  ICStoreReg(i,i.res,REG_RAX,rip);
+}
+
+extern "C" void ICFOpCpp(CCmpCtrl &cc,CIntermediateCodeABI &i,uint64_t op,uintptr_t buf,
+                         int64_t rip)
+{
+  bool alt=i.ic_flags&ICF_ALT_TEMPLATE;
+  auto &a=alt ? i.arg2 : i.arg1;
+  auto &b=alt ? i.arg1 : i.arg2;
+  if (cc.flags&CCF_AOT_COMPILE)
+    buf=cc.aotc->rip;
+  uint8_t dont_push,dont_pop;
+  CmpSetFloatOpPushPopCpp(cc,i,&dont_push,&dont_pop);
+  CFloatArg x{},y{};
+  int size=0;
+  if (dont_push)
+    y=ICFOperand(cc,i,b,buf,rip,size);
+  else if (ICMode(i.arg1,MDF_STK)) {
+    if (alt) {
+      ICLoadReg(i,REG_RDX,a,rip);
+      ICLoadReg(i,REG_RAX,b,rip);
+    } else {
+      ICLoadReg(i,REG_RAX,b,rip);
+      ICLoadReg(i,REG_RDX,a,rip);
+    }
+    ICU16Cpp(i,0x5052);
+    size=16;
+    x={MDF_SIB+RT_I64,ICF_STACK,8,0};
+    y={MDF_SIB+RT_I64,ICF_STACK,0,0};
+  } else {
+    auto &first=alt ? x : y;
+    auto &second=alt ? y : x;
+    first=ICFOperand(cc,i,i.arg2,buf,rip,size);
+    int before=size;
+    second=ICFOperand(cc,i,i.arg1,buf,rip,size);
+    if (size!=before && first.r==ICF_STACK)
+      first.d+=8;
+  }
+  if (!dont_pop && !size) {
+    size=8;
+    ICAddRSPCpp(i,-8);
+  }
+  if (!dont_push) {
+    if (y.builtin && !x.builtin) {
+      alt=!alt;
+      auto tmp=x;
+      x=y;
+      y=tmp;
+    }
+    ICFLoad(i,x,rip);
+  }
+  if (alt) {
+    if (uint8_t(op)==4)
+      op=SLASH_OP_FSUBR;
+    else if (uint8_t(op)==6)
+      op=SLASH_OP_FDIVR;
+  }
+  if (y.builtin) {
+    ICU16Cpp(i,y.builtin);
+    ICU16Cpp(i,op>>32);
+  } else
+    ICSlashOpCpp(i,y.t,y.r,y.d,op,rip);
+  ICFFinish(cc,i,size,dont_pop,rip);
+}
+
+extern "C" void ICFCmpCpp(CCmpCtrl &cc,CIntermediateCodeABI &i,int64_t op,int64_t rip)
+{
+  uint8_t dont_push,dont_pop;
+  CmpSetFloatOpPushPopCpp(cc,i,&dont_push,&dont_pop);
+  if (!(dont_push && (i.ic_flags&ICF_ALT_TEMPLATE)))
+    ICLoadReg(i,REG_RAX,i.arg2,rip);
+  if (!dont_push || (i.ic_flags&ICF_ALT_TEMPLATE)) {
+    auto r=dont_push ? REG_RAX : REG_RDX;
+    if (i.ic_flags&ICF_POP_CMP)
+      ICPopRegsCpp(i,1<<r);
+    else
+      ICLoadReg(i,r,i.arg1,rip);
+  }
+  if (i.ic_flags&ICF_PUSH_CMP)
+    ICPushRegsCpp(i,1<<REG_RAX);
+  ICCopyTemplateCpp(cc,i,op,false,true,false,CN_INST);
+  ICStoreReg(i,i.res,REG_RAX,rip);
+}
+
+extern "C" void ICFModEquCpp(CCmpCtrl &cc,CIntermediateCodeABI &i,int64_t rip)
+{
+  uint8_t dont_push,dont_pop;
+  CmpSetFloatOpPushPopCpp(cc,i,&dont_push,&dont_pop);
+  if (!dont_push)
+    ICLoadReg(i,REG_RAX,i.arg2,rip);
+  auto a=ICEquArg(i,REG_RCX,rip);
+  auto r=dont_push ? REG_RAX : REG_RDX;
+  ICLoadReg(i,r,a,rip);
+  if (i.arg1_type_pointed_to!=RT_F64)
+    ICFCvt2Cpp(cc,i,r,MDF_REG+RT_I64,r,0,false,rip);
+  ICCopyTemplateCpp(cc,i,CMP_TEMPLATE_MOD,false,false,false,CN_INST);
+  if (i.arg1_type_pointed_to!=RT_F64)
+    ICFCvt2Cpp(cc,i,REG_RAX,MDF_REG+RT_I64,REG_RAX,0,true,rip);
+  ICStoreReg(i,a,REG_RAX,rip);
+  if (i.res.type.mode) {
+    if (i.ic_flags&ICF_BY_VAL)
+      ICMovCpp(i,ICTypeBits(i.res.type),i.res.reg,i.res.disp,ICTypeBits(a.type),a.reg,a.disp,rip);
+    else
+      ICStoreReg(i,i.res,REG_RAX,rip);
+  }
+}
+
 static bool FltMemOperand(const CIntermediateCode *code,const CIntermediateCode &node)
 {
   if (node.code!=IC_DEREF || node.type!=RT_F64 || node.local_reg ||

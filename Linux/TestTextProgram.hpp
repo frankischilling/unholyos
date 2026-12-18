@@ -220,6 +220,8 @@ static bool IsLexQueryProbe(std::string_view mode)
          mode == "--opt-flow-reference" || mode == "--opt-flow-module-reference" ||
          mode == "--back-mul-reference" || mode == "--back-mul-module-reference" ||
          mode == "--back-add-reference" || mode == "--back-add-module-reference" ||
+         mode == "--back-tpl-reference" || mode == "--back-tpl-module-reference" ||
+         mode == "--back-fp-reference" || mode == "--back-fp-module-reference" ||
          mode == "--asm-fix-reference" || mode == "--asm-fix-module-reference" ||
          mode == "--lex-save-points" || mode == "--lex-save-points-reference" ||
          mode == "--size-offset" || mode == "--size-offset-reference" ||
@@ -432,6 +434,30 @@ static int TestLexQueryProbe(int argc, char **argv, std::string_view mode)
     const CModuleFile source{fs::absolute("Linux/Fixtures/BackAddProbe.HC"),
                              "BackAddProbe.HC","back-add-source"};
     const auto &probe=mode=="--back-add-reference" ? source_probe : module_probe;
+    return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
+  }
+  if (mode=="--back-tpl-reference" || mode=="--back-tpl-module-reference") {
+    constexpr CTextProbe source_probe{"back-tpl","/BackTplProbe.HC","","Back tpl ",
+        "DONE","Back tpl FFFF 9952CE423FCAB04D 8067C5FAC643949B 2C88BA96597E715A\nTpl modes 59FE03DF49039B56 B51533AB123B7685 DONE\n",{},true,"B:/BackTplProbe.HC"};
+    constexpr CTextProbe module_probe{"back-tpl-module","/BackTplModuleProbe.HC","",
+        "Back tpl ","BackTpl AOT DONE",
+        "Back tpl FFFF 9952CE423FCAB04D 8067C5FAC643949B 2C88BA96597E715A\nTpl modes 59FE03DF49039B56 B51533AB123B7685 DONE\nBackTpl compile 0\nBackTpl load 1\nBackTpl AOT DONE\n",
+        {},true};
+    const CModuleFile source{fs::absolute("Linux/Fixtures/BackTplProbe.HC"),
+                             "BackTplProbe.HC","back-tpl-source"};
+    const auto &probe=mode=="--back-tpl-reference" ? source_probe : module_probe;
+    return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
+  }
+  if (mode=="--back-fp-reference" || mode=="--back-fp-module-reference") {
+    constexpr CTextProbe source_probe{"back-fp","/BackFpProbe.HC","","Back fp ",
+        "DONE","Back fp 3FFF F84142675B4AA515 75E941A39F01B52E 4021FFFFFFFFFFFF DONE\n",{},true,"B:/BackFpProbe.HC"};
+    constexpr CTextProbe module_probe{"back-fp-module","/BackFpModuleProbe.HC","",
+        "Back fp ","BackFp AOT DONE",
+        "Back fp 3FFF F84142675B4AA515 75E941A39F01B52E 4021FFFFFFFFFFFF DONE\nBackFp compile 0\nBackFp load 1\nBackFp AOT DONE\n",
+        {},true};
+    const CModuleFile source{fs::absolute("Linux/Fixtures/BackFpProbe.HC"),
+                             "BackFpProbe.HC","back-fp-source"};
+    const auto &probe=mode=="--back-fp-reference" ? source_probe : module_probe;
     return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
   }
   if (mode=="--asm-fix-reference" || mode=="--asm-fix-module-reference") {

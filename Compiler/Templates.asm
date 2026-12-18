@@ -25,17 +25,17 @@ CMP_TEMPLATES:
   FSTP QWORD [RSP]
   POP RAX
 .mod:
-  ; RDX=left, RAX=right. Use RSP instead of clobbering preserved RBX.
   PUSH RDX
   PUSH RAX
-  FLD QWORD [RSP]
-  FLD QWORD [RSP+8]
+  DB 0x48,0x8B,0xDC ; MOV RBX,RSP
+  FLD QWORD [RBX]
+  FLD QWORD [RBX+8]
 .mod_retry:
   FPREM
-  FSTSW AX
+  FNSTSW AX
   TEST AX,0x400
   JNZ .mod_retry
-  FSTP QWORD [RSP]
+  FSTP QWORD [RBX]
   FFREE ST0
   FINCSTP
   POP RAX
@@ -97,7 +97,7 @@ CMP_TEMPLATES:
 .rdtsc:
   RDTSC
   SHL RDX,32
-  ADD RAX,RDX
+  DB 0x48,0x03,0xC2 ; ADD RAX,RDX
 .sign:
   TEST RAX,RAX
   JZ .sign_done
@@ -109,67 +109,80 @@ CMP_TEMPLATES:
 .sign_done:
 .fstp:
 .fld:
+; A linked consumer keeps ST0. Otherwise the template returns the result
+; in RAX. Use the same x87 instructions for all three stack conventions.
+%macro TPL_UNARY 2
 .sqr:
-  PUSH RAX
-  FLD QWORD [RSP]
-  FMUL ST0 ; D8 C8, the ST0 destination encoding from Templates.HC
-  FSTP QWORD [RSP]
-  POP RAX
+  %1
+  FMUL ST0
+  %2
 .abs:
-  PUSH RAX
-  FLD QWORD [RSP]
+  %1
   FABS
-  FSTP QWORD [RSP]
-  POP RAX
+  %2
 .sqrt:
-  PUSH RAX
-  FLD QWORD [RSP]
+  %1
   FSQRT
-  FSTP QWORD [RSP]
-  POP RAX
+  %2
 .sin:
-  PUSH RAX
-  FLD QWORD [RSP]
+  %1
   FSIN
-  FSTP QWORD [RSP]
-  POP RAX
+  %2
 .cos:
-  PUSH RAX
-  FLD QWORD [RSP]
+  %1
   FCOS
-  FSTP QWORD [RSP]
-  POP RAX
+  %2
 .tan:
-  PUSH RAX
-  FLD QWORD [RSP]
+  %1
 .tan_retry:
   FPTAN
-  FSTSW AX
+  FNSTSW AX
   TEST AX,0x400
   JNZ .tan_retry
   FFREE ST0
   FINCSTP
-  FSTP QWORD [RSP]
-  POP RAX
+  %2
 .atan:
-  PUSH RAX
-  FLD QWORD [RSP]
+  %1
   FLD1
 .atan_retry:
   FPATAN
-  FSTSW AX
+  FNSTSW AX
   TEST AX,0x400
   JNZ .atan_retry
+  %2
+.end:
+%endmacro
+
+%macro TPL_LOAD 0
+  PUSH RAX
+  FLD QWORD [RSP]
+%endmacro
+%macro TPL_DROP 0
+  ADD RSP,8
+%endmacro
+%macro TPL_RESERVE 0
+  SUB RSP,8
+%endmacro
+%macro TPL_RESULT 0
   FSTP QWORD [RSP]
   POP RAX
-.end:
+%endmacro
+%macro TPL_LINK 0
+%endmacro
 
-; An adjacent x87 consumer reads the extended result. The lvalue still
-; receives a rounded binary64 through RAX. Only INC and DEC use this table.
+%macro TPL_UNARY_OFFSETS 1
+  DD .sqr-%1,.abs-%1,.sqrt-%1,.sin-%1
+  DD .cos-%1,.tan-%1,.atan-%1,.end-%1
+%endmacro
+
+  TPL_UNARY TPL_LOAD,TPL_RESULT
+
 GLOBAL CMP_TEMPLATES_DONT_POP
 CMP_TEMPLATES_DONT_POP:
   DD .inc-CMP_TEMPLATES_DONT_POP,.dec-CMP_TEMPLATES_DONT_POP
-  TIMES 18 DD .end-CMP_TEMPLATES_DONT_POP
+  TIMES 10 DD .fld-CMP_TEMPLATES_DONT_POP
+  TPL_UNARY_OFFSETS CMP_TEMPLATES_DONT_POP
 .inc:
   PUSH RAX
   FLD1
@@ -182,18 +195,67 @@ CMP_TEMPLATES_DONT_POP:
   FSUBR QWORD [RSP]
   FST QWORD [RSP]
   POP RAX
-.end:
+.fld:
+  TPL_LOAD
+  TPL_DROP
+  TPL_UNARY TPL_LOAD,TPL_DROP
 
-; Compiler/Templates.HC keeps the operand and the result in ST0 when
-; adjacent floating-point operations share the x87 stack.
+%macro TPL_COMPARE 2
+  TPL_LOAD
+  FCOMIP ST0,ST1
+  MOV RAX,%1
+%if %2
+  JZ %%equal
+  MOV RAX,1-%1
+%endif
+%if %1 == %2
+  ADC RAX,0
+%else
+  SBB RAX,0
+%endif
+%%equal:
+  FFREE ST0
+  FINCSTP
+  TPL_DROP
+%endmacro
+
+GLOBAL CMP_TEMPLATES_DONT_PUSH
+CMP_TEMPLATES_DONT_PUSH:
+  DD .inc-CMP_TEMPLATES_DONT_PUSH,.dec-CMP_TEMPLATES_DONT_PUSH
+  TIMES 2 DD .less-CMP_TEMPLATES_DONT_PUSH
+  DD .greater-CMP_TEMPLATES_DONT_PUSH,.less_equ-CMP_TEMPLATES_DONT_PUSH
+  DD .greater_equ-CMP_TEMPLATES_DONT_PUSH
+  TIMES 4 DD .fstp-CMP_TEMPLATES_DONT_PUSH
+  DD .sqr-CMP_TEMPLATES_DONT_PUSH
+  TPL_UNARY_OFFSETS CMP_TEMPLATES_DONT_PUSH
+.inc:
+  SUB RSP,8
+  FLD1
+  FADDP ST1,ST0
+  TPL_RESULT
+.dec:
+  SUB RSP,8
+  FLD1
+  FSUBP ST1,ST0
+  TPL_RESULT
+.less:
+  TPL_COMPARE 0,1
+.greater:
+  TPL_COMPARE 0,0
+.less_equ:
+  TPL_COMPARE 1,0
+.greater_equ:
+  TPL_COMPARE 1,1
+.fstp:
+  TPL_RESERVE
+  TPL_RESULT
+  TPL_UNARY TPL_RESERVE,TPL_RESULT
+
 GLOBAL CMP_TEMPLATES_DONT_PUSH_POP
 CMP_TEMPLATES_DONT_PUSH_POP:
   DD .inc-CMP_TEMPLATES_DONT_PUSH_POP,.dec-CMP_TEMPLATES_DONT_PUSH_POP
   TIMES 10 DD .sqr-CMP_TEMPLATES_DONT_PUSH_POP
-  DD .sqr-CMP_TEMPLATES_DONT_PUSH_POP,.abs-CMP_TEMPLATES_DONT_PUSH_POP
-  DD .sqrt-CMP_TEMPLATES_DONT_PUSH_POP,.sin-CMP_TEMPLATES_DONT_PUSH_POP
-  DD .cos-CMP_TEMPLATES_DONT_PUSH_POP,.tan-CMP_TEMPLATES_DONT_PUSH_POP
-  DD .atan-CMP_TEMPLATES_DONT_PUSH_POP,.end-CMP_TEMPLATES_DONT_PUSH_POP
+  TPL_UNARY_OFFSETS CMP_TEMPLATES_DONT_PUSH_POP
 .inc:
   SUB RSP,8
   FLD1
@@ -206,30 +268,44 @@ CMP_TEMPLATES_DONT_PUSH_POP:
   FSUBP ST1,ST0
   FST QWORD [RSP]
   POP RAX
-.sqr:
-  FMUL ST0
-.abs:
-  FABS
-.sqrt:
-  FSQRT
-.sin:
-  FSIN
-.cos:
-  FCOS
-.tan:
-  FPTAN
-  FSTSW AX
+  TPL_UNARY TPL_LINK,TPL_LINK
+
+GLOBAL CMP_TEMPLATES_DONT_PUSH2
+CMP_TEMPLATES_DONT_PUSH2:
+  TIMES 4 DD .less-CMP_TEMPLATES_DONT_PUSH2
+  DD .greater-CMP_TEMPLATES_DONT_PUSH2,.less_equ-CMP_TEMPLATES_DONT_PUSH2
+  DD .greater_equ-CMP_TEMPLATES_DONT_PUSH2
+  TIMES 13 DD .end-CMP_TEMPLATES_DONT_PUSH2
+.less:
+  TPL_COMPARE 0,0
+.greater:
+  TPL_COMPARE 0,1
+.less_equ:
+  TPL_COMPARE 1,1
+.greater_equ:
+  TPL_COMPARE 1,0
+.end:
+
+; The indexed emitter preserves RBX across expressions. Only its remainder
+; operation uses this RSP-relative variant of @@15.
+GLOBAL CMP_NATIVE_MOD
+CMP_NATIVE_MOD:
+  DD .end-.start
+.start:
+  PUSH RDX
+  PUSH RAX
+  FLD QWORD [RSP]
+  FLD QWORD [RSP+8]
+.retry:
+  FPREM
+  FNSTSW AX
   TEST AX,0x400
-  JNZ .tan
+  JNZ .retry
+  FSTP QWORD [RSP]
   FFREE ST0
   FINCSTP
-.atan:
-  FLD1
-.atan_retry:
-  FPATAN
-  FSTSW AX
-  TEST AX,0x400
-  JNZ .atan_retry
+  POP RAX
+  ADD RSP,8
 .end:
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

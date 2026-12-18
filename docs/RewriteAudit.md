@@ -424,6 +424,11 @@ Linux/make_tosz
   the instruction queues, numeric conversions, comparison flags,
   branch rewrites and bit-test calls. The native passes still use
   indexed nodes. These tests exercise individual optimizer calls.
+- `Compiler/BackFA.UCPP` accepts linked records for x87 conversions,
+  arithmetic, comparisons, power calls and template selection. The
+  five tables from `Compiler/Templates.HC` are available to HolyC.
+  `BackTplProbe.HC` and `BackFpProbe.HC` check emitted bytes, stack
+  links and selected results. These tests supply operand locations.
 - The 11 `Compiler/BackA.HC` entries emit integer instructions for
   linked records. `BackMulProbe.HC` and `BackAddProbe.HC` compare
   instruction bytes and run sixteen emitted functions. They supply

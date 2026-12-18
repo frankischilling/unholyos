@@ -105,6 +105,21 @@ extern "C" uint64_t ICModr1Cpp(int64_t r,uint16_t t,int64_t r2,int64_t d);
 extern "C" void ICModr2Cpp(CIntermediateCodeABI &i,uint64_t m,uint16_t t,uint64_t d,int64_t rip);
 extern "C" void ICSlashOpCpp(CIntermediateCodeABI &i,uint16_t t,int64_t r,int64_t d,
                              uint64_t op,int64_t rip);
+extern "C" const uint32_t CMP_TEMPLATES[],CMP_TEMPLATES_DONT_POP[],CMP_TEMPLATES_DONT_PUSH[],
+                          CMP_TEMPLATES_DONT_PUSH_POP[],CMP_TEMPLATES_DONT_PUSH2[];
+extern "C" void ICAddRSPCpp(CIntermediateCodeABI &i,int64_t n,uint8_t optimize=true);
+extern "C" void ICPushCpp(CIntermediateCodeABI &i,uint16_t t,int64_t r,int64_t d,int64_t rip);
+extern "C" void ICPopCpp(CIntermediateCodeABI &i,uint16_t t,int64_t r,int64_t d,int64_t rip);
+extern "C" void ICPopRegsCpp(CIntermediateCodeABI &i,uint64_t mask);
+constexpr uint64_t SLASH_OP_FLD=0x01DDDD00,SLASH_OP_FSTP=0x01DDDD03,
+                   SLASH_OP_FISTTP=0x01DDDD01,SLASH_OP_FILD=0x01DFDF05;
+constexpr uint16_t MDG_DISP_SIB_RIP=MDF_DISP|MDF_SIB|MDF_RIP_DISP32;
+CICArg ICEquArg(CIntermediateCodeABI &i,int64_t ptr,int64_t rip);
+constexpr uint64_t SLASH_OP_FADD=0xC1DE01DCDC00,SLASH_OP_FSUB=0xE9DE01DCDC04,
+                   SLASH_OP_FSUBR=0xE1DE01DCDC05,SLASH_OP_FMUL=0xC9DE01DCDC01,
+                   SLASH_OP_FDIV=0xF9DE01DCDC06,SLASH_OP_FDIVR=0xF1DE01DCDC07;
+enum : uint8_t { CN_A2,CN_A1,CN_INST,CN_RES };
+
 extern "C" void ICPushRegsCpp(CIntermediateCodeABI &i,uint64_t mask);
 extern "C" void ICZeroCpp(CIntermediateCodeABI &i,int64_t r);
 extern "C" void ICTestCpp(CIntermediateCodeABI &i,int64_t r);
