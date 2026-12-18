@@ -71,6 +71,15 @@ visibility, and compares the click handlers installed by `DocNew` and
 `DocTermNew` with their HolyC addresses. The original files live under
 `::/Doc/Source/Adam/DolDoc` on the UnholyOS DVD.
 
+The boot test checks the 28 functions in `DocNew.HC` and `DocFile.HC`
+and follows 98 character and keyboard definitions into `KernelA.HH`.
+The [entry test](../Linux/Fixtures/DocNewEntryProbe.HC) changes the
+defaults for new entries, copies a sprite attachment and removes soft
+line breaks. The [insertion test](../Linux/Fixtures/DocInsertProbe.HC)
+checks the text and cursor at three column boundaries. The
+[keyboard test](../Linux/Fixtures/DocScanCodeProbe.HC) checks the
+scan codes, bit masks and expression text that HolyC programs read.
+
 The boot test checks another 12 functions from `DocFind.HC`, the two
 editor form classes, the ten terminal menu choices and the three replace
 dialog choices. `EdGoToLine` uses the same form as Ctrl+G. The compiler

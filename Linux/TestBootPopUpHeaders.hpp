@@ -3,7 +3,7 @@
 #include "TestBootJobHeaders.hpp"
 
 // The original DVD records each function at its declaration in
-// Terry A. Davis's DocPopUp.HC, DocForm.HC and DocPlain.HC.
+// Terry A. Davis's DocPopUp.HC, DocForm.HC, DocPlain.HC, DocNew.HC and DocFile.HC.
 namespace PopUpHeaders {
 constexpr char ViewOutput[]="DolDoc/Output;StdOut/DolDoc";
 constexpr char FileInput[]="DolDoc/Input;File/FileNames;StdIn/DolDoc";
@@ -14,6 +14,34 @@ constexpr char DocInput[]="DolDoc/Input;StdIn/DolDoc";
 constexpr char DocJob[]="Job/Exe;Task/Job/Exe;Compiler";
 
 constexpr JobHeaders::CBinding bindings[]{
+    {"DocLoad","DocFile.HC.Z,3","DolDoc/File",FF_RET1,3,true},
+    {"DocRead","DocFile.HC.Z,35","DolDoc/File",FF_RET1,2,true},
+    {"DocSave","DocFile.HC.Z,56","DolDoc/File",FF_RET1,2,true},
+    {"DocWrite","DocFile.HC.Z,173","DolDoc/File",FF_RET1,2,true},
+    {"DocInsDoc","DocFile.HC.Z,187",DocMisc,FF_RET1,2,true},
+    {"StreamDoc","DocFile.HC.Z,226","DolDoc/Compiler;Compiler/Directive",FF_RET1,1,true},
+    {"DocCaptureUndo","DocFile.HC.Z,245",DocMisc,FF_RET1,2,false},
+    {"DocUndoRestore","DocFile.HC.Z,276",DocMisc,FF_RET1,1,false},
+    {"DocType","DocFile.HC.Z,300","Graphics/GR Files;DolDoc/Output;StdOut/DolDoc",FF_RET1,3,true},
+    {"Type","DocFile.HC.Z,325","Graphics/GR Files;File/Cmd Line (Typically);DolDoc/Cmd Line (Typically);StdOut;Cmd Line (Typically)",FF_RET1,2,true},
+    {"DocLineRead","DocFile.HC.Z,332","DolDoc/File",FF_RET1,3,true},
+    {"DocLineWrite","DocFile.HC.Z,342","DolDoc/File",FF_RET1,3,true},
+    {"DocLock","DocNew.HC.Z,3",DocMisc,FF_RET1,1,true},
+    {"DocUnlock","DocNew.HC.Z,16",DocMisc,FF_RET1,1,true},
+    {"IsEditableText","DocNew.HC.Z,30",DocMisc,FF_RET1,1,false},
+    {"DocEntryNewBase","DocNew.HC.Z,38",DocMisc,FF_RET1,6,false},
+    {"DocEntryNewTag","DocNew.HC.Z,50",DocMisc,FF_RET1,3,false},
+    {"DocEntryDel","DocNew.HC.Z,63",DocMisc,FF_RET1,2,true},
+    {"DocEntrySize","DocNew.HC.Z,93",DocMisc,FF_RET1,2,true},
+    {"DocUndoDel","DocNew.HC.Z,117",DocMisc,FF_RET1,2,false},
+    {"DocUndoCntSet","DocNew.HC.Z,123",DocMisc,FF_RET1,1,false},
+    {"DocEntryCopy","DocNew.HC.Z,136",DocMisc,FF_RET1,2,true},
+    {"DocRemSoftNewLines","DocNew.HC.Z,175",DocMisc,FF_RET1,2,false},
+    {"DocInsEntry","DocNew.HC.Z,199",DocMisc,FF_RET1,2,true},
+    {"DocRst","DocNew.HC.Z,236",DocMisc,FF_RET1,2,true},
+    {"DocDel","DocNew.HC.Z,311",DocMisc,FF_RET1,1,true},
+    {"DocSize","DocNew.HC.Z,323",DocMisc,FF_RET1,1,true},
+    {"DocNew","DocNew.HC.Z,363",DocMisc,FF_RET1,2,true},
     {"PopUpViewDoc","DocPopUp.HC.Z,2",ViewOutput,FF_RET1,2,true},
     {"PopUpViewPrint","DocPopUp.HC.Z,11",ViewOutput,FF_DOT_DOT_DOT,1,true},
     {"PopUpPickFile","DocPopUp.HC.Z,25",FileInput,FF_RET1,1,true},

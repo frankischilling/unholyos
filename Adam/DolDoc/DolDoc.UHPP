@@ -13,8 +13,7 @@ constexpr uint64_t DOCG_PLAIN_ENTRY =
 
 inline bool IsEditableText(const CDocEntryBase &entry)
 {
-  return entry.Type()==DOCT_TEXT && entry.tag &&
-         !(entry.de_flags&DOCEG_DONT_EDIT);
+  return entry.Type()==DOCT_TEXT && !(entry.de_flags&DOCEG_DONT_EDIT);
 }
 
 enum : uint8_t
@@ -65,6 +64,14 @@ static_assert(sizeof(CDolDocGlbls)==588 &&
               offsetof(CDolDocGlbls,type_flags_chk_dup)==376 &&
               offsetof(CDolDocGlbls,dft_type_flags)==416);
 extern "C" CDolDocGlbls doldoc;
+
+inline uint64_t DocEntryFlags(uint8_t type)
+{
+  if (type==DOCT_TEXT && !doldoc.hash)
+    return DOCEF_TAG;
+  return type<DOCT_TYPES_NUM ? doldoc.dft_de_flags[type] : 0;
+}
+
 inline bool DocDataEntry(const CDocEntryBase &entry)
 {
   const auto type=entry.Type();
@@ -116,7 +123,8 @@ extern "C" uint64_t DocTypeCpp(CDoc *doc, const char *name,
 extern "C" uint64_t TypeCpp(const char *name, int64_t trailing_new_lines);
 extern "C" char *Doc2PlainTextCpp(CDoc *doc, CDocEntryBase *entry);
 extern "C" CDocEntry *PrsDollarCmdCpp(CDoc *doc,const char *st);
-CDocEntryBase *DocEntryNewBase(CDoc &doc, uint32_t type, uint64_t flags = 0);
+CDocEntryBase *DocEntryNewBase(CDoc &doc,uint32_t type,uint64_t flags=0,
+                               int32_t x=0,int32_t y=0,int32_t page_line_num=0);
 CDocEntryBase *DocEntryNewTag(CDoc &doc,const CDocEntryBase &entry,const char *tag);
 CDocEntryBase *DocEntryCopy(CDoc &doc, const CDocEntryBase &entry);
 void DocEntryDel(CDoc &doc, CDocEntryBase &entry);

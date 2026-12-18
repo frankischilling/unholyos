@@ -265,8 +265,12 @@ bool DocInsDoc(CDoc &doc, CDoc &source)
   CDocEntryBase staged{};
   staged.next = staged.last = &staged;
   auto discard = [&] {
-    while (staged.next != &staged)
-      DocEntryDel(doc, *staged.next);
+    while (staged.next!=&staged) {
+      // Each staged attachment belongs to just one new entry until insertion.
+      if (staged.next->de_flags&DOCEF_HAS_BIN)
+        reinterpret_cast<CDocEntry *>(staged.next)->bin_data->use_cnt=1;
+      DocEntryDel(doc,*staged.next);
+    }
     doc.cur_bin_num = bin_num;
     return false;
   };
@@ -280,16 +284,27 @@ bool DocInsDoc(CDoc &doc, CDoc &source)
     DocEntryInsert(*copy, staged);
   }
   DocRemSoftNewLines(doc);
-  if (staged.next != &staged) {
-    auto *first = staged.next;
-    auto *next = first->next;
-    if (!DocInsEntry(doc, *first))
-      return discard();
-    while (next != &staged) {
-      auto *entry = next;
-      next = entry->next;
-      DocEntryInsert(*entry, *doc.cur_entry);
-    }
+  auto *position=doc.cur_entry;
+  const int64_t col=doc.cur_col;
+  if (position->Type()==DOCT_TEXT && col>position->min_col) {
+    if (col<position->max_col) {
+      auto *suffix=DocEntryNewTag(doc,*position,position->tag+col);
+      if (!suffix)
+        return discard();
+      position->tag[col]=0;
+      position->max_col=col;
+      DocEntryInsert(*suffix,*position->next);
+      doc.cur_entry=suffix;
+      doc.cur_col=suffix->min_col;
+    } else
+      doc.cur_entry=position->next;
+  }
+  if (staged.next!=&staged) {
+    auto *prev=doc.cur_entry->last;
+    staged.next->last=prev;
+    staged.last->next=doc.cur_entry;
+    prev->next=staged.next;
+    doc.cur_entry->last=staged.last;
   }
   DocRecalc(doc);
   return true;

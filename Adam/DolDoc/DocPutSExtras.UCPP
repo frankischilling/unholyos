@@ -9,7 +9,7 @@ static bool DocInsertTextRun(CDoc &doc, char *first, char *last)
 {
   auto *entry=doc.cur_entry;
   const size_t size=last-first;
-  if (IsEditableText(*entry)) {
+  if (entry->tag && IsEditableText(*entry)) {
     const auto col=doc.cur_col;
     const size_t len=StrLen(entry->tag);
     if (col<0 || uint64_t(col)>len || size>UINT32_MAX-entry->max_col)
@@ -32,7 +32,7 @@ static bool DocInsertTextRun(CDoc &doc, char *first, char *last)
     if (!inserted)
       return false;
     inserted->type=DOCT_TEXT | doc.settings_head.dft_text_attr<<8;
-    inserted->de_flags=DOCEF_TAG;
+    inserted->de_flags=DocEntryFlags(DOCT_TEXT);
     DocEntryInsert(*inserted,*entry);
     doc.cur_entry=inserted;
     doc.cur_col=size;
