@@ -219,6 +219,13 @@ export EchoHC Echo
 export MemberMetaDataHC MemberMetaData
 export MemberMetaFindHC MemberMetaFind
 export MemberFindHC MemberFind
+export MemberClassBaseFindHC MemberClassBaseFind
+export MemberAddHC MemberAdd
+export MemberLstNewHC MemberLstNew
+export MemberLstCmpHC MemberLstCmp
+export MemberLstDelHC MemberLstDel
+export ClassMemberLstDelHC ClassMemberLstDel
+export MemberLstSizeHC MemberLstSize
 export OptClassFwdHC OptClassFwd
 export InstEntriesCompareHC InstEntriesCompare
 export InstEntryFindHC InstEntryFind

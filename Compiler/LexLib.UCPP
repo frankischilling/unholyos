@@ -156,6 +156,116 @@ extern "C" CMemberLst *MemberFindCpp(const char *name, CHashClass *cls)
   return name ? MemberFind(name, cls) : nullptr;
 }
 
+// The type tree contains the first local of each declaration. Unlike
+// MemberFind, lookup here neither counts a use nor follows base classes.
+static CMemberLst **MemberClassBaseSlot(CHashClass *needle,CHashClass &owner)
+{
+  auto **slot=&owner.member_class_base_root;
+  const auto key=reinterpret_cast<uintptr_t>(needle);
+  while (*slot && (*slot)->member_class_base!=needle) {
+    const auto prior=reinterpret_cast<uintptr_t>((*slot)->member_class_base);
+    slot=key<prior ? &(*slot)->left_class_base : &(*slot)->right_class_base;
+  }
+  return slot;
+}
+
+extern "C" CMemberLst *MemberClassBaseFindCpp(CHashClass *needle,CHashClass *owner)
+{
+  return *MemberClassBaseSlot(needle,*owner);
+}
+
+static CMemberLst **MemberSlot(CHashClass &owner,const char *name,bool check_base)
+{
+  auto *s=reinterpret_cast<const uint8_t *>(name);
+  auto repeatable=[&] {
+    return !StrCmpCpp(s,reinterpret_cast<const uint8_t *>("pad")) ||
+           !StrCmpCpp(s,reinterpret_cast<const uint8_t *>("reserved")) ||
+           !StrCmpCpp(s,reinterpret_cast<const uint8_t *>("_anon_"));
+  };
+  // Count the first match as MemberFind does, in the same walk that
+  // finds the insertion slot. Repeated padding names stay in the tree.
+  bool found=false;
+  auto **link=&owner.member_lst_and_root;
+  while (*link) {
+    auto cmp=StrCmpCpp(reinterpret_cast<const uint8_t *>((*link)->str),s);
+    if (!cmp && !found) {
+      if (check_base)
+        ++(*link)->use_cnt;
+      if (!repeatable())
+        return nullptr;
+      found=true;
+    }
+    link=cmp<=0 ? &(*link)->left : &(*link)->right;
+  }
+  if (!found && check_base && owner.base_class &&
+      MemberFind(name,owner.base_class) && !repeatable())
+    return nullptr;
+  return link;
+}
+
+static void MemberInsert(CCmpCtrl *cc,CMemberLst *member,CHashClass &owner,
+                         CMemberLst **link,bool first_local)
+{
+  *link=member;
+  if (first_local) {
+    member->member_class_base=member->member_class-member->member_class->ptr_stars_cnt;
+    auto **slot=MemberClassBaseSlot(member->member_class_base,owner);
+    if (!*slot)
+      *slot=member;
+    else if (cc && (cc->opts&OPTF_WARN_DUP_TYPES))
+      LexWarn(*cc,"Duplicate type at ");
+  } else
+    member->member_class_base=nullptr;
+  member->left=member->right=nullptr;
+  member->left_class_base=member->right_class_base=nullptr;
+  // The empty tail's next link is the root slot assigned above.
+  if (owner.last_in_member_lst &&
+      owner.last_in_member_lst!=reinterpret_cast<CMemberLst *>(&owner.member_lst_and_root))
+    owner.last_in_member_lst->next=member;
+  owner.last_in_member_lst=member;
+}
+
+extern "C" void MemberAddCpp(CCmpCtrl *cc,CMemberLst *member,CHashClass *owner,
+                             int64_t mode)
+{
+  constexpr int PRS1B_LOCAL_VAR=1;
+  auto **link=MemberSlot(*owner,member->str,true);
+  if (!link)
+    LexExceptCpp(*cc,"Duplicate member at ");
+  MemberInsert(cc,member,*owner,link,mode==PRS1B_LOCAL_VAR);
+}
+
+extern "C" CMemberLst *MemberLstNewCpp(int64_t reg)
+{
+  auto *member=reinterpret_cast<CMemberLst *>(
+      CAlloc(sizeof(CMemberLst),CurrentTask()->data_heap));
+  if (member)
+    member->reg=reg;
+  return member;
+}
+
+CMemberLst *MemberAdd(CHashClass &owner,const char *name,CHashClass &cls,
+                      int64_t offset,CCmpState *state,bool first_local)
+{
+  auto **link=MemberSlot(owner,name,state!=nullptr);
+  if (!link) {
+    if (state)
+      state->parse_error="Duplicate member at ";
+    return nullptr;
+  }
+  auto *member=MemberLstNewCpp(0);
+  if (!member)
+    return nullptr;
+  member->str=name;
+  member->member_class=&cls;
+  member->size=cls.size;
+  member->dim.cnt=member->dim.total_cnt=1;
+  member->offset=offset;
+  MemberInsert(state?&state->cc:nullptr,member,owner,link,first_local);
+  ++owner.member_cnt;
+  return member;
+}
+
 bool MemberLstCmp(const CMemberLst *left, const CMemberLst *right, int64_t count)
 {
   constexpr uint16_t defaults = MLF_DFT_AVAILABLE | MLF_STR_DFT_AVAILABLE;
@@ -165,14 +275,15 @@ bool MemberLstCmp(const CMemberLst *left, const CMemberLst *right, int64_t count
         left->member_class != right->member_class ||
         left->member_class_base != right->member_class_base)
       return false;
-    if ((left->flags & defaults) != (right->flags & defaults))
-      return false;
-    if (left->flags & MLF_STR_DFT_AVAILABLE) {
-      if (StrCmpCpp(reinterpret_cast<const uint8_t *>(left->dft_val),
-                   reinterpret_cast<const uint8_t *>(right->dft_val)))
+    if ((left->flags | right->flags) & MLF_DFT_AVAILABLE) {
+      if ((left->flags & defaults) != (right->flags & defaults))
         return false;
-    } else if ((left->flags & MLF_DFT_AVAILABLE) && left->dft_val != right->dft_val) {
-      return false;
+      if (left->flags & MLF_STR_DFT_AVAILABLE) {
+        if (StrCmpCpp(reinterpret_cast<const uint8_t *>(left->dft_val),
+                     reinterpret_cast<const uint8_t *>(right->dft_val)))
+          return false;
+      } else if (left->dft_val != right->dft_val)
+        return false;
     }
     left = left->next;
     right = right->next;
@@ -180,7 +291,13 @@ bool MemberLstCmp(const CMemberLst *left, const CMemberLst *right, int64_t count
   return count < 0 || (!left && !right);
 }
 
-static void MemberLstDel(CMemberLst *member)
+extern "C" int64_t MemberLstCmpCpp(const CMemberLst *left,const CMemberLst *right,
+                                   int64_t count)
+{
+  return MemberLstCmp(left,right,count);
+}
+
+extern "C" void MemberLstDelCpp(CMemberLst *member)
 {
   while (member) {
     auto *next = member->next;
@@ -227,9 +344,14 @@ int64_t MemberLstSize(const CHashClass &cls)
   return res;
 }
 
+extern "C" int64_t MemberLstSizeCpp(const CHashClass *cls)
+{
+  return MemberLstSize(*cls);
+}
+
 void ClassMemberLstDel(CHashClass *cls)
 {
-  MemberLstDel(cls->member_lst_and_root);
+  MemberLstDelCpp(cls->member_lst_and_root);
   cls->size = 0;
   cls->last_in_member_lst =
       reinterpret_cast<CMemberLst *>(&cls->member_lst_and_root);
@@ -238,4 +360,9 @@ void ClassMemberLstDel(CHashClass *cls)
   cls->member_cnt = 0;
   if (cls->sym.hash.type & HTT_FUN)
     reinterpret_cast<CHashFun *>(cls)->arg_cnt = 0;
+}
+
+extern "C" void ClassMemberLstDelCpp(CHashClass *cls)
+{
+  ClassMemberLstDel(cls);
 }

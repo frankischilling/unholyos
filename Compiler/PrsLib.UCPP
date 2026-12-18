@@ -6,62 +6,6 @@ extern "C" int64_t PrsKeyWordCpp(const CCmpCtrl &cc)
   return PrsKeyWord(cc);
 }
 
-CMemberLst *MemberAdd(CHashClass &owner, const char *name, CHashClass &cls,
-                      int64_t offset, CCmpState *state, bool first_local)
-{
-  auto *s = reinterpret_cast<const uint8_t *>(name);
-  auto repeatable = [&] {
-    return !StrCmpCpp(s, reinterpret_cast<const uint8_t *>("pad")) ||
-           !StrCmpCpp(s, reinterpret_cast<const uint8_t *>("reserved")) ||
-           !StrCmpCpp(s, reinterpret_cast<const uint8_t *>("_anon_"));
-  };
-  if (state && MemberFind(name, &owner) && !repeatable()) {
-    state->parse_error = "Duplicate member at ";
-    return nullptr;
-  }
-  auto **link = &owner.member_lst_and_root;
-  while (*link) {
-    auto cmp = StrCmpCpp(reinterpret_cast<const uint8_t *>((*link)->str), s);
-    if (!cmp && !state && !repeatable())
-      return nullptr;
-    link = cmp <= 0 ? &(*link)->left : &(*link)->right;
-  }
-  auto *member = reinterpret_cast<CMemberLst *>(
-      CAlloc(sizeof(CMemberLst), CurrentTask()->data_heap));
-  if (!member)
-    return nullptr;
-  member->str = name;
-  member->member_class = &cls;
-  if (first_local) {
-    member->member_class_base = &cls - cls.ptr_stars_cnt;
-    auto base = reinterpret_cast<uintptr_t>(member->member_class_base);
-    auto **slot = &owner.member_class_base_root;
-    while (*slot) {
-      auto prior = reinterpret_cast<uintptr_t>((*slot)->member_class_base);
-      if (base == prior)
-        break;
-      slot =
-          base < prior ? &(*slot)->left_class_base : &(*slot)->right_class_base;
-    }
-    if (!*slot)
-      *slot = member;
-    else if (state && (state->cc.opts&OPTF_WARN_DUP_TYPES))
-      LexWarn(state->cc, "Duplicate type at ");
-  }
-  member->size = cls.size;
-  member->dim.cnt = member->dim.total_cnt = 1;
-  member->offset = offset;
-  ++owner.member_cnt;
-  *link = member;
-  // The empty tail's next link is the root slot assigned above.
-  if (owner.last_in_member_lst &&
-      owner.last_in_member_lst !=
-          reinterpret_cast<CMemberLst *>(&owner.member_lst_and_root))
-    owner.last_in_member_lst->next = member;
-  owner.last_in_member_lst = member;
-  return member;
-}
-
 CHashClass *PrsClass(const CCmpCtrl &cc)
 {
   if (cc.token != TK_IDENT || !cc.hash_entry ||

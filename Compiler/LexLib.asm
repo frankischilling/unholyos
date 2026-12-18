@@ -6,6 +6,10 @@ GLOBAL LexPushHC,LexPopRestoreHC,LexPopNoRestoreHC
 EXTERN LexPushCpp,LexPopRestoreCpp,LexPopNoRestoreCpp
 GLOBAL MemberMetaDataHC,MemberMetaFindHC,MemberFindHC
 EXTERN MemberMetaDataCpp,MemberMetaFindCpp,MemberFindCpp
+GLOBAL MemberClassBaseFindHC,MemberAddHC,MemberLstNewHC,MemberLstCmpHC
+EXTERN MemberClassBaseFindCpp,MemberAddCpp,MemberLstNewCpp,MemberLstCmpCpp
+GLOBAL MemberLstDelHC,ClassMemberLstDelHC,MemberLstSizeHC
+EXTERN MemberLstDelCpp,ClassMemberLstDelCpp,MemberLstSizeCpp
 GLOBAL LexExtStrHC
 EXTERN LexExtStrCpp
 
@@ -16,5 +20,12 @@ HOLYC_CPP LexExtStrHC,LexExtStrCpp,3
 HOLYC_CPP MemberMetaDataHC,MemberMetaDataCpp,2
 HOLYC_CPP MemberMetaFindHC,MemberMetaFindCpp,2
 HOLYC_CPP MemberFindHC,MemberFindCpp,2
+HOLYC_CPP MemberClassBaseFindHC,MemberClassBaseFindCpp,2
+HOLYC_CPP MemberAddHC,MemberAddCpp,4
+HOLYC_CPP MemberLstNewHC,MemberLstNewCpp,1
+HOLYC_CPP MemberLstCmpHC,MemberLstCmpCpp,3
+HOLYC_CPP MemberLstDelHC,MemberLstDelCpp,1
+HOLYC_CPP ClassMemberLstDelHC,ClassMemberLstDelCpp,1
+HOLYC_CPP MemberLstSizeHC,MemberLstSizeCpp,1
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits
