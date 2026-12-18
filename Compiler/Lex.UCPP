@@ -168,6 +168,9 @@ void LexSourceDel(CCmpCtrl &cc)
     LexFilePopCpp(cc);
   LinkedLstDelCpp(cc.lex_prs_stk);
   cc.lex_prs_stk = nullptr;
+  // OptPass012 also allocates a parser stack for caller-owned controls.
+  Free(cc.ps);
+  cc.ps=nullptr;
   Free(const_cast<char *>(cc.cur_str));
   Free(const_cast<char *>(cc.cur_help_idx));
   Free(const_cast<char *>(cc.dollar_buf));
@@ -222,7 +225,6 @@ extern "C" void CmpCtrlDelCpp(CCmpCtrl *cc)
   while (cc->lex_include_stk)
     LexFilePopCpp(*cc);
   LinkedLstDelCpp(cc->htc.next);
-  Free(cc->ps);
   LexSourceDel(*cc);
   Free(cc);
 }
