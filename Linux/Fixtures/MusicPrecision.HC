@@ -107,6 +107,50 @@ U0 MPMusicTime()
   "MP time %X %X %X\n",a(I64),b(I64),c(I64);
 }
 
+Bool MPTone(U8 *score,I64 key,I64 notes=1)
+{
+  Play(score);
+  return scrncast.ona==key && music.play_note_num==notes;
+}
+
+U0 MPNotation()
+{
+  I64 bits=0,i,note,hc=adam_task->code_heap,old_c=music.note_map[2];
+  U8 low[5];
+  Bool muted=Mute(FALSE);
+  StrCpy(low,"(4 #");
+  music.mute=FALSE;
+  music.tempo=1e6;
+  if (MPTone("(M3/84qC",51) && music.meter_top==3 && music.meter_bottom==8)
+    bits|=1;
+  if (MPTone("(4B#",63) && MPTone("(4Cb",50)) bits|=2;
+  if (MPTone("(4q@",111) && MPTone("(4h@",112)) bits|=4;
+  if (MPTone("(4q@#",112) && MPTone("(4q?",32)) bits|=8;
+  if (MPTone("(4q:b",59) && MPTone("(4q/#",61)) bits|=16;
+  if (MPTone("(4qX",0) && MPTone("(4q\xE9#",0,2)) bits|=32;
+  for (i=1;i<=32;i++) {
+    low[2]=i;
+    note=0;
+    if (17<=i<=24) note=hc.u8[i-17];
+    if (i==25) note=sizeof(CMusicGlbls)+16;
+    Play(low);
+    if (scrncast.ona(U8)!=(Note2Ona(note+1)&255) || music.play_note_num!=1) break;
+  }
+  if (i==33) bits|=64;
+  music.note_map[2]=5;
+  if (MPTone("(4C",53)) bits|=128;
+  music.note_map[2]=old_c;
+  if (Note2Ona(137)==185 && Note2Ona(240)==288 && Note2Ona(-130,-4)==-166 &&
+      Note2Ona(3,0x7FFFFFFFFFFFFFFF)==-9 && Ona2Note(137)==-11 &&
+      Ona2Octave(137)==-10) bits|=256;
+  Snd;
+  Mute(muted);
+  music.note_len(I64)=0x7FEFFFFFFFFFFFFF;
+  MusicSetNoteLen("t");
+  "MP notation %X %X\n",bits,music.note_len(I64);
+  MusicSettingsRst;
+}
+
 U0 MusicPrecision()
 {
   F64 a=0.25,b=0.9,c=2.5,tiny;
@@ -126,6 +170,7 @@ U0 MusicPrecision()
   MPMod("wt."); MPMod("ht."); MPMod("qt."); MPMod("et."); MPMod("st.");
   MPMod("w.t"); MPMod("h.t"); MPMod("q.t"); MPMod("e.t"); MPMod("s.t");
   MPMod("qtt"); MPMod("stt"); MPMod("q.."); MPMod("s..");
+  MPNotation;
   music.mute=TRUE;
   MPPlayPrecision(1,0.31,307.5,0.37);
   MPPlayPrecision(2,0.29,241.0,0.15);

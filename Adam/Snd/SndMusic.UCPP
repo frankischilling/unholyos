@@ -93,7 +93,7 @@ extern "C" const char *MusicSetNoteLenCpp(const char *st)
     // Adam/ASnd.HC's 0.25 literal rounds one binary64 step above C++'s.
     case 's': music.note_len = 0x3FD0000000000001; break;
     case 't':
-      music.note_len = F64DivBits(F64MulBits(F64(2.0), music.note_len), F64(3.0));
+      music.note_len=SndMulDiv(music.note_len,F64(2.0),F64(3.0));
       break;
     case '.':
       music.note_len = F64MulBits(F64(1.5), music.note_len);
@@ -105,7 +105,8 @@ extern "C" const char *MusicSetNoteLenCpp(const char *st)
 
 extern "C" int64_t Note2OnaCpp(int64_t note, int64_t octave)
 {
-  return static_cast<int8_t>((uint64_t(octave) + (note < 3)) * 12 + note);
+  // HolyC leaves the full expression in RAX. Snd narrows its I8 input.
+  return (uint64_t(octave)+(note<3))*12+note;
 }
 
 extern "C" int64_t Ona2NoteCpp(int8_t ona)
@@ -122,6 +123,21 @@ extern "C" void MusicNoteTicks(uint64_t note_len,uint64_t tempo,uint64_t stacatt
                                int64_t rate,uint64_t *ticks);
 extern "C" int64_t MusicNoteEnd(int64_t start,uint64_t interval);
 extern "C" uint64_t MusicAddCorrection(uint64_t correction,uint64_t interval);
+
+static uint8_t MusicNote(int64_t note)
+{
+  // ASnd.HC tests only the upper bound. Low score bytes can select
+  // fields before note_map and even the JIT global's allocation header.
+  constexpr int64_t base=offsetof(CMusicGlbls,note_map);
+  if (note>=-base)
+    return reinterpret_cast<const uint8_t *>(&music)[base+note];
+  constexpr int64_t start=base+sizeof(CMemUsed);
+  if (note>=-start) {
+    CMemUsed header{adam_task->code_heap,sizeof(CMemUsed)+sizeof(music)};
+    return reinterpret_cast<const uint8_t *>(&header)[start+note];
+  }
+  return 0;
+}
 
 extern "C" void PlayCpp(const char *st, const char *words)
 {
@@ -144,10 +160,10 @@ extern "C" void PlayCpp(const char *st, const char *words)
     } while (last_st != st);
     if (!*st)
       break;
-    int64_t note = *st++ - 'A', ona = 0;
-    if (note >= 0 && note < 7) {
-      note = music.note_map[note];
-      int64_t octave = music.octave;
+    int64_t note=uint8_t(*st++)-'A',ona=0;
+    if (note<7) {
+      note=MusicNote(note);
+      uint64_t octave=music.octave;
       if (*st == 'b') {
         if (--note == 2)
           octave--;

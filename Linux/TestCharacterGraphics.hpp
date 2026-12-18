@@ -45,6 +45,7 @@ constexpr std::string_view music_precision_output =
     "MP stt 3FBC71C71C71C71F\n"
     "MP q.. 4002000000000000\n"
     "MP s.. 3FE2000000000002\n"
+    "MP notation 1FF 7FE5555555555555\n"
     "MP play 1 4000214D0214D022 2\n"
     "MP play 2 3FDA065F9A065FA1 2\n"
     "MP play 3 3FF2D2D2D2D2D2D3 2\n"
