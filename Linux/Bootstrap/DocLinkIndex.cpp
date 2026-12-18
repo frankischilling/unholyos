@@ -243,10 +243,13 @@ try {
       if (declaration && !row.starts_with("#define"))
         records.insert(match[1].str());
       if (function || declaration || std::regex_search(row,match,label)) {
-        // Kernel.PRJ includes KMain.HC and MakeAdam.HC includes ASnd.HC.
-        // Keep the alternate sources available without hiding those symbols.
+        // Follow Kernel.PRJ, MakeAdam.HC, MakeABlkDev.HC and MakeGr.HC.
+        // Keep names unique to an older file accessible through the archive.
         const bool prototype=function && match[1].matched;
         const bool alternate=file.starts_with("Doc/Source/Adam/Snd/") ||
+                             file=="Doc/Source/Adam/ABlkDev/ChkDsk.HC" ||
+                             file=="Doc/Source/Adam/ABlkDev/PrtDsk.HC" ||
+                             file=="Doc/Source/Adam/Gr/GrMV.HC" ||
                              file=="Doc/Source/Kernel/KEnd.HC";
         const unsigned rank=alternate ? 0 :
                             prototype ? (path.ends_with(".HH") ? 2 : 1) : 3;
