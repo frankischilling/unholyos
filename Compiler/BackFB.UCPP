@@ -1,7 +1,6 @@
 #include "CompilerB.UHPP"
 
-extern "C" const uint32_t CMP_TEMPLATES[], CMP_TEMPLATES_DONT_POP[],
-                          CMP_TEMPLATES_DONT_PUSH_POP[];
+extern "C" const uint32_t CMP_NATIVE_MOD[];
 
 bool ICFCmpAndBranch(CCodeOut &out, const CIntermediateCode *code,
                      CIntermediateCode &branch, const CIntermediateCode &cmp)
@@ -245,6 +244,12 @@ bool ICCopyTemplate(CCodeOut &out,CmpTemplate id,CFloatTemplate mode)
       mode==CFloatTemplate::DontPushPop ? CMP_TEMPLATES_DONT_PUSH_POP :
       mode==CFloatTemplate::DontPop ? CMP_TEMPLATES_DONT_POP : CMP_TEMPLATES;
   uint32_t start = table[id], end = table[id + 1];
+  if (table==CMP_TEMPLATES && id==CMP_TEMPLATE_MOD) {
+    auto *code=reinterpret_cast<const uint8_t *>(CMP_NATIVE_MOD+1);
+    for (uint32_t n=0;n<CMP_NATIVE_MOD[0];++n)
+      out.Bytes(code[n]);
+    return true;
+  }
   if (start < sizeof(uint32_t) * (CMP_TEMPLATE_COUNT + 1) || end <= start ||
       end > table[CMP_TEMPLATE_COUNT] || end - start > 128) {
     out.failed = true;

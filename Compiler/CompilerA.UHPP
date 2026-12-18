@@ -748,6 +748,7 @@ constexpr uint8_t CMEM_RIP=16;
 extern "C" CCmpGlbls cmp;
 extern "C" CUAsmGlbls uasm;
 bool CmpFillTables(CHeapCtrl *heap);
+void CmpInitTemplates();
 bool CmpInitTables();
 bool CmpGlblsInit(CHashTable *table);
 int64_t HashEntrySize2(const CHash &entry);

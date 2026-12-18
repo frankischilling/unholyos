@@ -341,7 +341,7 @@ struct CCmpCtrl
   int64_t pass,opts,pass_trace,saved_pass_trace,error_cnt,warning_cnt;
   int64_t cur_ic_float_op_num,last_ic_float_op_num;
   CIntermediateCodeABI *last_float_op_ic;
-  bool last_dont_pushable,last_dont_popable,last_float_op_pos,dont_push_float;
+  uint8_t last_dont_pushable,last_dont_popable,last_float_op_pos,dont_push_float;
   uint8_t pad[4];
   CCodeCtrlABI coc;
   CPrsStkABI *ps;
@@ -386,6 +386,7 @@ static_assert(offsetof(CCmpCtrl, class_dol_offset) == 64 &&
               offsetof(CCmpCtrl, error_cnt) == 344 &&
               offsetof(CCmpCtrl, warning_cnt) == 352 &&
               offsetof(CCmpCtrl, last_float_op_ic) == 376 &&
+              offsetof(CCmpCtrl, last_float_op_pos) == 386 &&
               offsetof(CCmpCtrl, coc) == 392 &&
               offsetof(CCmpCtrl, ps) == 440 &&
               offsetof(CCmpCtrl, aotc) == 448 &&

@@ -26,4 +26,6 @@ OptTreeProbe
 OptFlowProbe
 BackMulProbe
 BackAddProbe
+BackTplProbe
+BackFpProbe
 AsmFixProbe

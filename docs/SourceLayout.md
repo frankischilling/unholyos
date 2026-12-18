@@ -7275,10 +7275,30 @@ unary instructions and min/max selection; `BackFA.UCPP` and `BackFB.UCPP`
 implement floating binary operations and template selection. `BackC.UCPP`
 coordinates expression and statement emission. The module copies bounded,
 position-independent instruction sequences from `Templates.asm`, derived
-from Terry A. Davis's public-domain `Compiler/Templates.HC`. The base
-template table includes floating increment, decrement, remainder,
-comparisons, string length, TSC, sign and unary math; not every entry or
-reference template variant is selected by the current backend.
+from Terry A. Davis's public-domain `Compiler/Templates.HC`. At startup,
+`CmpInitTemplates` converts offsets in all five tables into arrays of
+absolute U32 addresses for the exports in `Compiler/CExts.HC`. The number
+of bytes in a template is the difference between consecutive addresses.
+An empty alternate entry falls back to the ordinary no-push template.
+The linked remainder template uses RBX as in `Templates.HC::@@15`.
+The indexed emitter uses `CMP_NATIVE_MOD` to preserve RBX across its
+expressions. NASM `FNSTSW AX` produces the two bytes DF E0 that the
+reference assembler emits for `FSTSW`.
+
+HolyC can call the eleven routines in `Compiler/BackFA.UCPP`. During
+pass seven, `CmpNoteFloatOp` records links between x87 operations.
+`CCmpCtrl.last_float_op_pos` occupies one byte like the HolyC Bool in
+`Kernel/KernelA.HH`. It holds four distinct positions, including 2 for
+the instruction and 3 for its result. Later passes use the recorded
+flags to omit loads and stores. `ICFPow` records a relative or immediate
+import for `SYS_POW` when an AOT output buffer is present.
+
+`BackTplProbe.HC` checks stack links and the emitted lengths and bytes
+for 19 templates in five modes. `BackFpProbe.HC` checks 3,136 operand
+combinations, executes emitted instructions and inspects power imports.
+The reference driver accepts `--back-tpl-reference` and
+`--back-fp-reference`, plus `--back-tpl-module-reference` and
+`--back-fp-module-reference` for the AOT forms.
 
 `BackFA.UCPP::FltBinary` applies bitwise operations and shifts to binary64
 words, following `Compiler/OptPass789A.HC` and `BackA.HC::ICShift`. It
