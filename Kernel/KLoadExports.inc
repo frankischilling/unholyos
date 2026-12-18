@@ -1261,6 +1261,7 @@
       KERNEL_EXPORT("TipOfDay", reinterpret_cast<uintptr_t>(TipOfDayHC))
       KERNEL_EXPORT("DocPrint", reinterpret_cast<uintptr_t>(DocPrintHC))
       KERNEL_EXPORT("Doc2PlainText", reinterpret_cast<uintptr_t>(Doc2PlainTextHC))
+      KERNEL_EXPORT("PrsDollarCmd", reinterpret_cast<uintptr_t>(PrsDollarCmdHC))
       KERNEL_EXPORT("DocBinsValidate", reinterpret_cast<uintptr_t>(DocBinsValidateHC))
       KERNEL_EXPORT("char_bmp_alpha", reinterpret_cast<uintptr_t>(char_bmp_alpha))
       KERNEL_EXPORT("char_bmp_alpha_numeric",

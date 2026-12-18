@@ -130,17 +130,18 @@ void DocDataFmt(CDoc &doc, CDocEntry &entry, int64_t d)
       return;
     d = size ? DataValue(ptr, entry.raw_type, size) : 0;
   }
-  if (base.de_flags & DOCEF_LST) {
+  if (base.Type()!=DOCT_DATA && (base.de_flags & DOCEF_LST)) {
     auto *list = DocDataList(doc, entry);
-    const char *label = list && 0 <= d && d < list->cnt ? list->sub_idx[d] : "";
-    uint64_t arg = reinterpret_cast<uintptr_t>(label);
-    auto *text = StrPrintJoin(nullptr, "[%s]", 1, &arg);
-    auto *tag = text ? StrNew(text,MemTaskHeap(doc.mem_task)) : nullptr;
-    Free(text);
+    const char *label=list && 0<=d && d<list->cnt ? list->sub_idx[d] : "";
+    const auto len=StrLen(label);
+    auto *tag=reinterpret_cast<char *>(MAlloc(len+3,MemTaskHeap(doc.mem_task)));
     if (tag) {
+      tag[0]='[';
+      MemCpy(tag+1,label,len);
+      tag[len+1]=']';
+      tag[len+2]=0;
       Free(base.tag);
       base.tag = tag;
-      base.min_col = 1;
     }
     return;
   }
@@ -149,8 +150,6 @@ void DocDataFmt(CDoc &doc, CDocEntry &entry, int64_t d)
       base.de_flags |= DOCEF_CHECKED_COLLAPSED;
     else
       base.de_flags &= ~DOCEF_CHECKED_COLLAPSED;
-    if (base.tag && StrLen(base.tag) >= 3)
-      base.tag[1] = d ? 'X' : ' ';
     return;
   }
   // Class reports show at most 40 bytes of a live string.
@@ -166,7 +165,8 @@ void DocDataFmt(CDoc &doc, CDocEntry &entry, int64_t d)
     d = reinterpret_cast<int64_t>(str);
   }
   uint64_t args[]{uint64_t(d), reinterpret_cast<uintptr_t>(entry.my_fmt_data)};
-  auto *text = StrPrintJoin(nullptr, entry.aux_str, 2, args);
+  char buf[STR_LEN];
+  auto *text = StrPrintBuf(buf,sizeof(buf),entry.aux_str,2,args);
   if (!text)
     return;
   auto *heap=MemTaskHeap(doc.mem_task);
@@ -178,7 +178,8 @@ void DocDataFmt(CDoc &doc, CDocEntry &entry, int64_t d)
   if (remalloc && !data) {
     data=CAlloc(2,heap);
     if (!data) {
-      Free(text);
+      if (text!=buf)
+        Free(text);
       return;
     }
     field_len=int64_t(MSize(data))-2;
@@ -194,7 +195,8 @@ void DocDataFmt(CDoc &doc, CDocEntry &entry, int64_t d)
     if (!tag) {
       if (data!=entry.data)
         Free(data);
-      Free(text);
+      if (text!=buf)
+        Free(text);
       return;
     }
     if (grow)
@@ -205,14 +207,13 @@ void DocDataFmt(CDoc &doc, CDocEntry &entry, int64_t d)
   entry.data=data;
   entry.len=field_len;
   MemCpy(base.tag,text,len+1);
-  Free(text);
+  if (text!=buf)
+    Free(text);
   if (term) {
     base.tag[len]='_';
     base.tag[len+1]=0;
   }
   base.max_col=len+term;
-  if (doc.cur_entry==&base && int64_t(doc.cur_col)>base.max_col)
-    doc.cur_col=base.max_col;
 }
 
 bool DocDataScan(CDoc &doc, CDocEntry &entry)

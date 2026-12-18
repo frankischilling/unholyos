@@ -1021,6 +1021,7 @@ static bool CmpFillHash(CHashTable *table)
       {"BIBLE_FILENAME", "\"::/Misc/Bible.TXT.Z\""}, {"LK_BIBLE_FIND", "8"},
       {"BOOT_SRC_NULL", "0"}, {"BOOT_SRC_ROM", "1"}, {"BOOT_SRC_RAM", "2"},
       {"BOOT_SRC_HARDDRV", "3"}, {"BOOT_SRC_DVD", "4"},
+      {"DHT_DOC_CMD", "1"}, {"DHT_DOC_FLAG", "2"}, {"DHT_COLOR", "4"},
       {"DOCT_TEXT", "0"}, {"DOCT_NEW_LINE", "1"}, {"DOCT_SOFT_NEW_LINE", "2"},
       {"DOCT_TAB", "3"}, {"DOCT_PAGE_BREAK", "4"}, {"DOCT_CURSOR", "5"},
       {"DOCT_MARKER", "6"}, {"DOCT_PMT", "7"}, {"DOCT_CLEAR", "8"},

@@ -4912,6 +4912,28 @@ to find valid cursor positions. It honors `DOCEF_SKIP_IN_FORM` and retains
 the original cursor-column reset when it reaches the document head.
 Up and Down use the editor's line movement, including its handling of
 collapsed tree entries in the file picker.
+
+`Compiler/RuntimeForms.inc` exposes the nine routines from Terry A. Davis's
+`Adam/DolDoc/DocForm.HC` and six from `Adam/DolDoc/DocPlain.HC`.
+`DocForm.asm` contains the HolyC form and menu entry points. The kernel
+provides `PrsDollarCmd` and `Doc2PlainText` through `DocPlain.asm`.
+`DocPlainFlags.asm` supplies the compiler module's flag parsers and
+editor commands. The source links point to the original HolyC files.
+
+`PrsDocFlagSingle` and `PrsDocFlags` consume tokens from a caller's
+`CCmpCtrl`. The native document reader scans a bounded string directly.
+Both paths use the flags in `doldoc.hash` and copy blink, invert, selection
+and underline bits into the entry type. Before `DocInit` installs the hash
+table, the reader uses the built-in names. `DocPlainCallProbe.HC` checks
+token consumption, lookup counts and direct calls to both editor commands.
+
+`PrsDollarCmd` encloses list labels in brackets. For inline data it scans
+the label and formats the resulting index, so an alias displays its
+canonical name. `Doc2PlainText` omits redundant macro labels and empty
+labels supplied by a define. `DocDataFmt` leaves the cursor in place
+and updates the checkbox flag. `DocRecalc` updates the visible check
+mark. `DocFormTagProbe.HC` checks these steps separately.
+
 The original `Demo/Dsk/DataBase.HC` and `Demo/DolDoc/Form.HC` run unchanged.
 `DocDataScan` uses the shared `Kernel/StrScan.UCPP` scanner for bound
 fields. `DocEd` saves the caller's documents through `DocPut`,

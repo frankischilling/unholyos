@@ -554,6 +554,10 @@ export SpriteSideBarTaskHC SpriteSideBarTask
 export DocSpriteResourceCpp __unholyos_sysv.DocSpriteResourceCpp
 export DocKeyCommandCpp __unholyos_sysv.DocKeyCommandCpp
 export DocPlainToggleCpp __unholyos_sysv.DocPlainToggleCpp
+export PrsDocFlagSingleHC PrsDocFlagSingle
+export PrsDocFlagsHC PrsDocFlags
+export DocEntryToggleHC DocEntryToggle
+export DocFlagsToggleHC DocFlagsToggle
 export DocPickNameCpp __unholyos_sysv.DocPickNameCpp
 export EdInsWidgetWizCpp __unholyos_sysv.EdInsWidgetWizCpp
 export EdSpriteHC EdSprite

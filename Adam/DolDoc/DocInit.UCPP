@@ -25,9 +25,9 @@ bool DocInit()
   auto *hash=HashTableNew(512,CurrentTask()->data_heap);
   if (!hash)
     return false;
-  if (HashDefineLstAddCpp("ST_DOC_CMDS",1,hash)!=DOCT_TYPES_NUM ||
-      HashDefineLstAddCpp("ST_DOC_FLAGS",2,hash)!=62 ||
-      HashDefineLstAddCpp("ST_COLORS",4,hash)!=16) {
+  if (HashDefineLstAddCpp("ST_DOC_CMDS",DHT_DOC_CMD,hash)!=DOCT_TYPES_NUM ||
+      HashDefineLstAddCpp("ST_DOC_FLAGS",DHT_DOC_FLAG,hash)!=62 ||
+      HashDefineLstAddCpp("ST_COLORS",DHT_COLOR,hash)!=16) {
     HashTableDelCpp(hash);
     return false;
   }

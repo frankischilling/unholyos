@@ -33,4 +33,5 @@
       KERNEL_EXPORT("DocAnchorFind", reinterpret_cast<uintptr_t>(DocAnchorFindHC))
       KERNEL_EXPORT("DocFormFwd", reinterpret_cast<uintptr_t>(DocFormFwdHC))
       KERNEL_EXPORT("DocFormBwd", reinterpret_cast<uintptr_t>(DocFormBwdHC))
+      KERNEL_EXPORT("DocMenuEndTaskCB", reinterpret_cast<uintptr_t>(DocMenuEndTaskCBHC))
       KERNEL_EXPORT("View", reinterpret_cast<uintptr_t>(ViewHC))

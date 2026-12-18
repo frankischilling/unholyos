@@ -13,7 +13,8 @@ bool CmpAdamSourceLinks(CHashTable *table)
         CoreReg,PCIData,CpuHeader,CacheData,PageData,TaskReg,ClockReg,
         FocusData,MiscData,ProgressData,
         Bits,BootData,Calls,ExtTable,Conversion,Length,Circular,PortIO,
-        ViewOutput,FileInput,DocMisc,ListInput,DefineInput,DocInput,DocJob};
+        ViewOutput,FileInput,DocMisc,ListInput,DefineInput,DocInput,DocJob,
+        DocFields,FormInput,DocPlain,DocHash};
   const struct {
     const char *file,*index;
   } sections[]{
@@ -120,8 +121,12 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"Doc/Source/Adam/DolDoc/DocPopUp.HC.Z","DolDoc/Input;Char/Lists;Char/Define;StdIn/DolDoc"},
     {"Doc/Source/Adam/DolDoc/DocPopUp.HC.Z","DolDoc/Input;StdIn/DolDoc"},
     {"Doc/Source/Adam/DolDoc/DocPopUp.HC.Z","Job/Exe;Task/Job/Exe;Compiler"},
+    {"Doc/Source/Adam/DolDoc/DocForm.HC.Z","DolDoc/Form"},
+    {"Doc/Source/Adam/DolDoc/DocForm.HC.Z","DolDoc/Input;StdIn/DolDoc"},
+    {"Doc/Source/Adam/DolDoc/DocPlain.HC.Z","DolDoc"},
+    {"Doc/Source/Adam/DolDoc/MakeDoc.HC.Z","DolDoc"},
   };
-  static_assert(sizeof(sections)/sizeof(*sections)==DocJob+1);
+  static_assert(sizeof(sections)/sizeof(*sections)==DocHash+1);
   // These links open Terry A. Davis's original declarations and help comments.
   const struct {
     const char *name;
@@ -329,6 +334,24 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"AdamFile",263,DocJob,true},
     {"PopUpFile",280,DocJob,true},
     {"PopUpRunFile",304,DocJob,true},
+    {"DocFormFwd",3,DocFields,false},
+    {"DocFormBwd",32,DocFields,false},
+    {"DocDataFmt",59,DocFields,false},
+    {"DocDataScan",131,DocFields,false},
+    {"DocForm",209,FormInput,true},
+    {"DocMenuEndTaskCB",289,FormInput,false},
+    {"DocMenu",295,FormInput,true},
+    {"PopUpMenu",333,FormInput,true},
+    {"PopUpForm",339,FormInput,true},
+    {"DHT_DOC_CMD",17,DocHash,false,HTT_DEFINE_STR},
+    {"DHT_DOC_FLAG",18,DocHash,false,HTT_DEFINE_STR},
+    {"DHT_COLOR",19,DocHash,false,HTT_DEFINE_STR},
+    {"PrsDocFlagSingle",3,DocPlain,false},
+    {"PrsDocFlags",26,DocPlain,false},
+    {"Doc2PlainText",43,DocPlain,false},
+    {"PrsDollarCmd",217,DocPlain,false},
+    {"DocEntryToggle",490,DocPlain,false},
+    {"DocFlagsToggle",586,DocPlain,false},
     {"ClassRep2",2,DebugDump,false}, {"ClassRep",161,DebugDump,true},
     {"ClassRepD",183,DebugDump,true}, {"UpdateRegVarImg",205,DebugDump,false},
     {"FunRep",219,DebugDump,true}, {"Uf",254,DebugUnassemble,true},

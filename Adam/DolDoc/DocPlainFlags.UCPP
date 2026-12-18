@@ -1,4 +1,31 @@
 #include "DolDoc.UHPP"
+#include "../../Compiler/CompilerB.UHPP"
+
+extern "C" int64_t PrsDocFlagSingleCpp(CCmpCtrl *cc,uint64_t *de_flags,
+                                       uint32_t *type,bool turn_on)
+{
+  if (cc->token!=TK_IDENT)
+    return -1;
+  auto *flag=reinterpret_cast<CHashGeneric *>(HashFind(cc->cur_str,doldoc.hash,DHT_DOC_FLAG));
+  if (!flag)
+    return -1;
+  const auto res=flag->user_data0;
+  if (res<64)
+    DocApplyFlag(*de_flags,*type,res,turn_on);
+  LexCpp(*cc);
+  return res;
+}
+
+extern "C" int64_t PrsDocFlagsCpp(CCmpCtrl *cc,uint64_t *de_flags,uint32_t *type)
+{
+  int64_t res=-1;
+  while (cc->token=='+' || cc->token=='-') {
+    const bool turn_on=cc->token=='+';
+    LexCpp(*cc);
+    res=PrsDocFlagSingleCpp(cc,de_flags,type,turn_on);
+  }
+  return res;
+}
 
 static void DocEntryMergeText(CDoc &doc, CDocEntryBase &entry, bool before)
 {
@@ -28,7 +55,7 @@ static void DocEntryMergeText(CDoc &doc, CDocEntryBase &entry, bool before)
   }
 }
 
-static void DocEntryToggle(CDoc &doc)
+extern "C" void DocEntryToggleCpp(CDoc &doc)
 {
   const bool unlocked = DocLock(doc);
   auto *entry = doc.cur_entry;
@@ -88,7 +115,7 @@ static void DocEntryToggle(CDoc &doc)
     DocUnlock(doc);
 }
 
-void DocFlagsToggle(CDoc &doc, uint64_t tog_flags)
+extern "C" void DocFlagsToggleCpp(CDoc &doc, uint64_t tog_flags)
 {
   const bool unlocked = DocLock(doc);
   const auto old_flags = doc.flags;
@@ -119,8 +146,8 @@ extern "C" void DocPlainToggleCpp(CDoc *doc, bool entry)
 {
   if (!(doc->flags & DOCF_FORM)) {
     if (entry)
-      DocEntryToggle(*doc);
+      DocEntryToggleCpp(*doc);
     else
-      DocFlagsToggle(*doc, DOCF_PLAIN_TEXT);
+      DocFlagsToggleCpp(*doc, DOCF_PLAIN_TEXT);
   }
 }
