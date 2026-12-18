@@ -63,6 +63,7 @@ static void PrintBootUsage(const char *program)
             << " --function-pointer-casts-reference qemu image.iso [capture-dir]\n"
             << " --var-init-runtime-reference qemu image.iso [capture-dir]\n"
             << " --function-records-layout[-reference] qemu image.iso [capture-dir]\n"
+            << " --member-list-reference qemu image.iso [capture-dir]\n"
             << " --list-utilities[-reference] qemu image.iso [capture-dir]\n"
             << " --optimizer[-reference] qemu image.iso [capture-dir]\n"
             << " --optimizer-aot qemu image.iso [capture-dir]\n"

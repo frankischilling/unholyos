@@ -224,6 +224,9 @@ constexpr std::string_view direct_cast_exceptions[]{"Compiler"};
 constexpr CTextProbe direct_cast_reject_probe{
     "direct-cast-reject", "/FunctionPtrCastRejectProbe.HC", "", "Direct cast rejected ",
     "DONE", "Direct cast rejected 1 DONE\n", direct_cast_exceptions, true};
+constexpr CTextProbe member_list_probe{
+    "member-list", "/MemberListProbe.HC", "", "Member list ", "DONE",
+    "Member list 1FFFF DONE\n", {}, true};
 const CTextProbe function_records_probes[]{
     {"function-records", "/FunctionRecordsProbe.HC", "", "FR heaps ", "FR DONE",
      function_records_source_output},
@@ -245,7 +248,10 @@ const CTextProbe function_records_probes[]{
      "DONE", function_ptr_cast_output},
     {"function-pointer-casts-aot", "/FunctionPtrCastProbe.BIN.Z", "",
      "Function pointer casts ", "DONE", function_ptr_cast_output},
-    direct_cast_reject_probe};
+    direct_cast_reject_probe,
+    member_list_probe,
+    {"member-list-aot", "/MemberListProbe.BIN.Z", "", "Member list ", "DONE",
+     "Member list 1FFFF DONE\n", {}, true}};
 const std::string function_records_aot_output =
     function_records_module_output +
     "FR AOT compile 0\nFR AOT load 1\nFR AOT DONE\n";

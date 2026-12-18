@@ -5,3 +5,4 @@ FunctionPtrCastProbe
 ParameterSeparatorProbe
 VarInitStringProbe
 VarInitRuntimeProbe
+MemberListProbe

@@ -284,6 +284,10 @@ extern "C" uint64_t MemberMetaDataCpp(const char *name, CMemberLst *member);
 extern "C" CMemberLst *MemberFindCpp(const char *name, CHashClass *cls);
 bool PrsMemberMeta(CCmpState &state, CMemberLst &member);
 static_assert(offsetof(CMemberLst, next) == 0 &&
+              offsetof(CMemberLst, left_class_base) == 24 &&
+              offsetof(CMemberLst, right_class_base) == 32 &&
+              offsetof(CMemberLst, member_class_base) == 56 &&
+              offsetof(CHashClass, member_class_base_root) == 96 &&
               offsetof(CHashClass, last_in_member_lst) == 104);
 CMemberLst *MemberAdd(CHashClass &owner, const char *name, CHashClass &cls,
                       int64_t offset, CCmpState *state = nullptr,

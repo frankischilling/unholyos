@@ -1108,6 +1108,22 @@ enables both options while compiling the original Adam sources, as
 `StartOS.HC` does before its Adam include. Each native source compile
 has its own compiler context, so the options end with that compile.
 
+`Compiler/LexLib.UCPP` and `Compiler/LexLib.asm` expose the private
+`MemberClassBaseFind`, `MemberLstDel` and `ClassMemberLstDel` declarations
+from `Compiler/CompilerB.HH`. HolyC can also declare `MemberLstNew`,
+`MemberAdd`, `MemberLstCmp` and `MemberLstSize` as externs. The parser
+and the HolyC entry point share the name and type trees. The parser
+counts members after insertion, as `Compiler/PrsVar.HC::PrsVarLst` does.
+`MemberAdd` leaves the count to its caller.
+
+`Linux/Fixtures/MemberListProbe.HC` checks the trees, string defaults,
+metadata, array dimensions and heap usage before and after deletion.
+`MemberLstCmp` tests both list pointers before decrementing its limit.
+If just one list ends at that limit, the comparison fails. The fixture
+also compiles a function and looks up the first local by its base type.
+`make test-function-records-source` runs it as source and as a loaded
+module. The stock DVD comparison uses `TestBoot --member-list-reference`.
+
 `Compiler/PrsVar.HC::PrsVarLst` parses an automatic local initializer
 as an assignment after adding the member. For a plain name,
 `PrsLocalAssignment` passes the declared lvalue to the expression parser
