@@ -9,6 +9,33 @@ U32 FileBMPHash(CFileBMP *bmp)
   return hash;
 }
 
+I64 BMPProtected(CDC *dc)
+{
+  CBlkDev *bd=Let2BlkDev('B');
+  I64 flags=bd->flags,i,bits=0;
+  U8 *dst="B:/BMPProbe/Color.BMP",*dir=DirCur;
+  bd->flags|=BDF_READ_ONLY;
+  for (i=0;i<3;i++) {
+    try {
+      switch (i) {
+        case 0: BMPWrite(dst,dc,24); break;
+        case 1: BMPScrnCapture(dst); break;
+        case 2: GR2BMPLst("B:/BMPProbe/A.GR.Z","+d",dst); break;
+      }
+    } catch {
+      if (Fs->except_ch=='BlkDev') bits|=1<<i;
+      Fs->catch_except=TRUE;
+    }
+    Cd(dir);
+  }
+  bd->flags=flags;
+  Free(dir);
+  if (!progress1 && progress1_max==1 && FileFind("B:/BMPProbe/A.GR.Z"))
+    bits|=8;
+  progress1=progress1_max=0;
+  return bits;
+}
+
 U0 FileBMPProbe()
 {
   I64 checks=0,x,size;
@@ -149,6 +176,7 @@ U0 FileBMPProbe()
   dc->x0=16;
   MemSet(dc->body,BLUE,32);
   GRWrite("B:/BMPProbe/B.GR.Z",dc);
+  checks|=BMPProtected(dc)<<14;
   DCDel(dc);
   if (GR2BMPLst("B:/BMPProbe/?.GR.Z","+d","B:/BMPProbe/Frame%d.BMP.Z",10.0)==2) {
     decoded=BMPRead("B:/BMPProbe/Frame1.BMP.Z");

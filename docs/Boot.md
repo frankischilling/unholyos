@@ -423,7 +423,10 @@ dimensions, and GR frame conversion with source deletion on a RAM drive.
 On QEMU 8.2.2, both guests use `pc`, `qemu64`, one vCPU, and 512 MiB.
 The reference run loads the unchanged `FileBMP.HC` from the pinned
 checkout, then runs the same probe.
-Both guests report `BMP checks 3FFF DONE` and the encoder hashes
+The probe also protects the RAM disk during `BMPWrite`, `BMPScrnCapture`
+and `GR2BMPLst`, checks for three `BlkDev` exceptions, then retries
+the conversion using the original frames.
+Both guests report `BMP checks 3FFFF DONE` and the encoder hashes
 `6CB671F2`, `BA18A194`, and `B90246C7` for raw 4-bit, RLE4, and
 32-bit output, respectively.
 
@@ -4090,7 +4093,9 @@ also checks that each restored pair has no difference.
 
 The native runs also block the recording path, then repair it and
 check that the first successful write is a full frame. Export to the
-read-only DVD keeps the original GR file. Both guests use a private
+read-only DVD keeps the original GR file by default. A separate check
+passes `+d` with a disposable frame and verifies that the guest deletes
+it even when the final write fails. Both guests use a private
 64 MiB RedSea RAM disk in QEMU 8.2.2 with `pc`, `qemu64`, 512 MiB, and
 one CPU. The driver saves the movie bytes and zeros the two
 wall-clock timestamps for comparison. The split keyframe has a fixed

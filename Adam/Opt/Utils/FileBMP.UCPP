@@ -119,7 +119,7 @@ extern "C" CFileBMP *BMP24ToCpp(CDC *dc)
   return bmp;
 }
 
-extern "C" int64_t BMPWriteCpp(const char *filename, CDC *dc, int64_t bits)
+static int64_t BMPWrite(const char *filename,CDC *dc,int64_t bits,uint64_t &error)
 {
   CFileBMP *bmp = nullptr;
   if (bits == 4) {
@@ -140,8 +140,17 @@ extern "C" int64_t BMPWriteCpp(const char *filename, CDC *dc, int64_t bits)
     return 0;
   const int64_t size = bmp->file_size;
   if (filename)
-    FileWriteCpp(filename, reinterpret_cast<const uint8_t *>(bmp), size, 0, 0);
+    FileWriteChecked(filename,reinterpret_cast<const uint8_t *>(bmp),size,0,0,error);
   Free(bmp);
+  return size;
+}
+
+extern "C" int64_t BMPWriteCpp(const char *filename,CDC *dc,int64_t bits)
+{
+  uint64_t error=0;
+  auto size=BMPWrite(filename,dc,bits,error);
+  if (error)
+    RaiseHolyC(error);
   return size;
 }
 
@@ -313,8 +322,11 @@ extern "C" int64_t BMPScrnCaptureCpp(const char *filename, int64_t bits,
                                      uint8_t include_zoom)
 {
   auto *dc = DCScrnCaptureCpp(include_zoom, nullptr);
-  const auto size = dc ? BMPWriteCpp(filename, dc, bits) : 0;
+  uint64_t error=0;
+  const auto size=dc ? BMPWrite(filename,dc,bits,error) : 0;
   DCDelCpp(dc);
+  if (error)
+    RaiseHolyC(error);
   return size;
 }
 
@@ -333,6 +345,7 @@ extern "C" int64_t GR2BMPLstCpp(const char *files_find_mask,
   auto *tmpde1 = FilesFindCpp(files_find_mask, flags & FUG_FILES_FIND);
   auto &progress = sys_progresses[0];
   progress.max = LinkedLstCntCpp(tmpde1);
+  uint64_t error=0;
   bool done = false;
   for (auto *tmpde = tmpde1; tmpde; tmpde = tmpde->next) {
     auto *dc = GRReadCpp(tmpde->full_name, nullptr);
@@ -347,12 +360,16 @@ extern "C" int64_t GR2BMPLstCpp(const char *files_find_mask,
       const uint64_t i = res++;
       auto *st = MStrPrintCpp(out_print_fmt, 1, &i);
       if (st)
-        BMPWriteCpp(st, base, 4);
+        BMPWrite(st,base,4,error);
       Free(st);
+      if (error)
+        break;
       done = cdt > INT64_MAX - step;
       if (!done)
         cdt += step;
     }
+    if (error)
+      break;
     if (flags & FUF_DEL) {
       const auto old_silent = SilentCpp(true);
       DelCpp(tmpde->full_name, false, false, true);
@@ -360,8 +377,10 @@ extern "C" int64_t GR2BMPLstCpp(const char *files_find_mask,
     }
     progress.val++;
   }
-  progress.val = progress.max = 0;
   DirTreeDelCpp(tmpde1);
   DCDelCpp(base);
+  if (error)
+    RaiseHolyC(error);
+  progress.val = progress.max = 0;
   return res;
 }

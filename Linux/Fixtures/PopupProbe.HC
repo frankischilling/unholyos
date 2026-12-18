@@ -19,6 +19,8 @@ U0 PopupProbe()
 {
   CPopupProbe form;
   I64 res=0,flags[2],old_flags=sys_msg_flags[0],selected;
+  I64 number;
+  F64 deadline;
   CDoc *doc;
   CTask *popup=NULL;
   flags[0]=flags[1]=0;
@@ -26,8 +28,12 @@ U0 PopupProbe()
   if (PopUpPrint("%d*%d;",6,7)==42 &&
       Fs->popup_task==NULL && Fs==sys_focus_task) res|=1;
   if (!PopUp("Sleep(20);",,&popup) && popup) {
-    Sleep(100);
-    if (!TaskValidate(popup)) res|=2;
+    deadline=tS+2.0;
+    number=-1;
+    if (TaskValidate(popup)) number=popup->task_num;
+    while (TaskValidate(popup) && popup->task_num==number && tS<deadline)
+      Yield;
+    if (!TaskValidate(popup) || popup->task_num!=number) res|=2;
   }
   doc=DocNew;
   DocPrint(doc,"$$BT,\"Menu Alpha\",LE=POPUP_BASE+11$$\n"

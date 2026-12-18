@@ -1539,6 +1539,19 @@ result matches the AU bytes written by stock TempleOS at tick
 boundaries. `make test-screencast-video` checks the timestamp bytes,
 negative zero, and a NaN in the sound queue.
 
+`GR2MV` reuses one compressor and writes each frame directly into the
+movie buffer. The packed header and palette share the `DCSave` code in
+`Adam/Gr/GrDC.UCPP`. A canvas larger than the remaining buffer gets
+a separate compression pass so it can still fit after encoding.
+
+The HolyC capture functions release their temporary buffers before
+raising a file error. As in `Adam/Gr/ScrnCast.HC::GR2MV`, an exception
+leaves the progress counters at the failed write. **Use `+d` only with
+disposable input.** It deletes each GR file as soon as the frame enters
+the movie buffer. A subsequent write failure can lose those frames.
+`Adam/Opt/Utils/FileBMP.HC::GR2BMPLst` writes the corresponding BMP
+files before deleting a source frame.
+
 `Adam/WinMgr.UCPP` follows `WinMgrSleep` and `WinMgrTask` in
 `Adam/WinMgr.HC` for video recording. It keeps an alias of the unzoomed
 composite and samples `tS` after drawing. The elapsed time since recording

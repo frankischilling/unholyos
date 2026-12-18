@@ -10,7 +10,7 @@ inline void CCharacterGraphicsTest::WaitDesktop(std::string_view initial_prompt,
       (desktop == CDesktopTest::None || desktop == CDesktopTest::TopStatements ||
        desktop == CDesktopTest::MultiProc || desktop == CDesktopTest::DocUndo ||
        desktop == CDesktopTest::DocClipboard || desktop == CDesktopTest::RevFile ||
-       desktop == CDesktopTest::CompilerParserWarning);
+       desktop == CDesktopTest::CompilerParserWarning || desktop == CDesktopTest::ScreenCastVideo);
   if (reference) {
     auto debug = dir / "debugcon.bin";
     const auto old_size = fs::exists(debug) ? fs::file_size(debug) : 0;

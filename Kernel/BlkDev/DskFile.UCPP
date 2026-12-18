@@ -216,6 +216,12 @@ uint8_t *FsRawFileRead(CDrv *dv,const char *cur_dir,const char *name,
   return buf;
 }
 
+static bool FileWriteProtected(const CDrv &dv)
+{
+  return dv.bd && (dv.fs_type==FSt_REDSEA || dv.fs_type==FSt_FAT32) &&
+      (dv.bd->flags&(BDF_READ_ONLY|BDF_READ_ONLY_OVERRIDE))==BDF_READ_ONLY;
+}
+
 uint64_t FsRawFileWrite(CDrv *dv,const char *cur_dir,const char *name,
                         const uint8_t *buf,int64_t size,uint64_t date,
                         uint64_t attr,int64_t fs_type)
@@ -225,6 +231,11 @@ uint64_t FsRawFileWrite(CDrv *dv,const char *cur_dir,const char *name,
   if (!FileNameChk(name)) {
     FileNameError(name);
     return 0;
+  }
+  if (FileWriteProtected(*dv)) {
+    if (fs_type==FSt_REDSEA)
+      RaiseHolyC(RedSeaProtectedWrite(*dv,cur_dir,name,size>0?size:0));
+    RaiseHolyC(0x7665446B6C42); // BlkDev
   }
   if (!WritableFS(*dv) || (size>0 && !buf))
     return 0;
@@ -479,12 +490,7 @@ uint64_t FileWriteChecked(const char *filename,const uint8_t *data,
   char *path = nullptr;
   if (bad_drive)
     error=0x767244; // Drv
-  else if (dv && dv->bd &&
-           (dv->fs_type==FSt_REDSEA || dv->fs_type==FSt_FAT32) &&
-           (dv->bd->flags&(BDF_READ_ONLY|BDF_READ_ONLY_OVERRIDE))==BDF_READ_ONLY &&
-           FileNameChk(dirc->mask))
-    error=0x7665446B6C42; // BlkDev
-  else if (dv && WritableFS(*dv)) {
+  else if (dv && (WritableFS(*dv) || FileWriteProtected(*dv))) {
     if (!FileNameChk(dirc->mask))
       FileNameError(dirc->mask);
     else if (task.cur_dir)
@@ -513,7 +519,10 @@ uint64_t FileWriteChecked(const char *filename,const uint8_t *data,
   }
 
   uint64_t cluster = 0;
-  if (!(attr & RS_ATTR_COMPRESSED) || size) {
+  if (FileWriteProtected(*dv))
+    error=dv->fs_type==FSt_REDSEA ?
+        RedSeaProtectedWrite(*dv,task.cur_dir,dirc->mask,size) : 0x7665446B6C42;
+  else if (!(attr & RS_ATTR_COMPRESSED) || size) {
     CDiskLock lock(*dv,CDiskLock::Mode::Ownership);
     cluster = dv->fs_type==FSt_FAT32?
         FAT32FileWrite(*dv,path,data,size,date?date:Now(),attr):
