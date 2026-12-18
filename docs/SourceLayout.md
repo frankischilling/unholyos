@@ -227,8 +227,11 @@ uses RIP-relative references within the module. It emits
 `IET_REL32_EXPORT` for public definitions, `IET_IMM_I64` for typed
 runtime calls, and `IET_MAIN` for top-level statements. The existing
 loader consumes those records. `MapFileWrite` in `Compiler/CHash.UCPP`
-stores DolDoc source links and binary `CDbgInfo` tables. `PrsLib.UCPP`
-records lexer lines on intermediate code. `BackC.UCPP` records addresses
+stores DolDoc source links and binary `CDbgInfo` tables at the supplied
+path. As in `Compiler/CMain.HC`, `Cmp` supplies the default `MAP.Z`
+extension. Direct calls, `CmpJoin` and `CmpBuf` retain the caller's path.
+`PrsLib.UCPP` records lexer lines on intermediate code.
+`BackC.UCPP` records addresses
 for the emitted statement nodes in the final pass. It stores code-heap
 addresses for JIT functions and payload offsets for AOT functions. The
 table starts at the function entry and ends with the code-size sentinel
@@ -6026,6 +6029,17 @@ standalone JIT assembly from `AsmNative.UCPP`. The trace decoder stays within th
 emitted allocation.
 [TempleOS Debugging Overview](https://tinkeros.github.io/WbTempleOS/Doc/DbgOverview.html)
 
+`Compiler/PrsLib.HC::COCHeaderPut` selects the previous pass for a
+listing and the current pass for a header alone. The HolyC entry walks
+the active `CCodeCtrl` queue and prints only instructions marked with
+`ICF_PASS_TRACE`. `Compiler/CExcept.UCPP` formats their class, flags,
+and operands using the pass that just ran.
+[TraceRecordsProbe.HC](../Linux/Fixtures/TraceRecordsProbe.HC) captures
+that output in a document. It also checks the prompt callback in
+`CMisc.HC::CmdLinePmt`, warning counts, the `UndefExt` exception and
+the map file bytes. The reference runs use `TestBoot --trace-records-reference`
+and `TestBoot --trace-records-module-reference`.
+
 `PassTrace` uses the mask and previous-mask return from `Compiler/CMisc.HC`.
 Its default follows the public declaration in `Compiler/CompilerB.HH`.
 `Compiler/PrsLib.UCPP` marks instructions when the parser creates them, so
@@ -8312,9 +8326,10 @@ prototype. Where two versions exist, it follows `Adam/MakeAdam.HC` for
 of equal priority unless a documented anchor resolves them.
 
 When a routine exists only in the HolyC archive and has a unique
-`extern "C"` definition named `<routine>Cpp` at the corresponding
-`.UCPP` path, the symbol index points to that definition. For example,
-`PrsAsmBlk` points to `Compiler/Asm.UCPP`. File links to
+`extern "C"` definition at the corresponding `.UCPP` path, the symbol
+index accepts either the original name or a `Cpp` suffix. For example,
+`CmdLinePmt` points to `Compiler/CMisc.UCPP` and `PrsAsmBlk` points
+to `PrsAsmBlkCpp` in `Compiler/Asm.UCPP`. File links to
 `Compiler/Asm.HC` still open the original. An installed HolyC file
 keeps its own symbols, and explicit anchors take priority.
 

@@ -212,6 +212,7 @@ static bool IsLexQueryProbe(std::string_view mode)
          mode == "--cmp-join-reference" || mode == "--cmp-join-module-reference" ||
          mode == "--back-lib-reference" || mode == "--back-lib-module-reference" ||
          mode == "--back-mov-reference" || mode == "--back-mov-module-reference" ||
+         mode == "--trace-records-reference" || mode == "--trace-records-module-reference" ||
          mode == "--asm-fix-reference" || mode == "--asm-fix-module-reference" ||
          mode == "--lex-save-points" || mode == "--lex-save-points-reference" ||
          mode == "--size-offset" || mode == "--size-offset-reference" ||
@@ -328,6 +329,18 @@ static int TestLexQueryProbe(int argc, char **argv, std::string_view mode)
     const CModuleFile source{fs::absolute("Linux/Fixtures/BackMovProbe.HC"),
                              "BackMovProbe.HC","back-mov-source"};
     const auto &probe=mode=="--back-mov-reference" ? source_probe : module_probe;
+    return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
+  }
+  if (mode=="--trace-records-reference" || mode=="--trace-records-module-reference") {
+    constexpr CTextProbe source_probe{"trace-records","/TraceRecordsProbe.HC","","Trace records ",
+        "DONE","Trace records FFFFFFFFF DONE\n",undefined_extern_exception,true,"B:/TraceRecordsProbe.HC"};
+    constexpr CTextProbe module_probe{"trace-records-module","/TraceRecordsModuleProbe.HC","",
+        "Trace records ","TraceRecords AOT DONE",
+        "Trace records FFFFFFFFF DONE\nTraceRecords compile 0\nTraceRecords load 1\nTraceRecords AOT DONE\n",
+        undefined_extern_exception,true};
+    const CModuleFile source{fs::absolute("Linux/Fixtures/TraceRecordsProbe.HC"),
+                             "TraceRecordsProbe.HC","trace-records-source"};
+    const auto &probe=mode=="--trace-records-reference" ? source_probe : module_probe;
     return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
   }
   if (mode=="--asm-fix-reference" || mode=="--asm-fix-module-reference") {

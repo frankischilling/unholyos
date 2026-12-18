@@ -275,6 +275,21 @@ extern "C" void COCDelCpp(CCmpCtrl &cc,CCodeCtrlABI &coc)
   }
 }
 
+extern "C" void COCHeaderPutCpp(CCmpCtrl &cc,int64_t pass,uint8_t put)
+{
+  if (cc.flags&CCF_PASS_TRACE_PRESENT) {
+    const uint64_t n=uint64_t(pass)-(put!=0);
+    if (uint64_t(cc.saved_pass_trace)&(1ULL<<(n&63))) {
+      COCTraceHeader(n);
+      if (put)
+        for (auto *i=cc.coc.coc_head.next;i->base.ic_code;i=i->base.next)
+          if (i->ic_flags&ICF_PASS_TRACE)
+            ICPutCpp(cc,*i);
+    }
+  }
+  cc.pass=pass;
+}
+
 CFloatConsts::~CFloatConsts()
 {
   for (auto *block=first.next;block;) {

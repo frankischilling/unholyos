@@ -397,6 +397,11 @@ Linux/make_tosz
   the width of an immediate after the displacement. The probe covers
   selected instructions in all three modes. Other forms and combinations
   of relocations still need comparison.
+- `COCHeaderPut` and the diagnostics in `Compiler/CExcept.UCPP` now
+  read the guest's linked instructions. `TraceRecordsProbe.HC` checks
+  selected operand forms and pass masks, direct warning and exception
+  calls, command input and source maps. The native parser still records
+  its own indexed instructions for `COCCompile` and pass tracing.
 - `Compiler/OptLib.UCPP` exports the linked optimizer routines from
   `Compiler/OptLib.HC`. `OptLibProbe.HC` and `OptBrProbe.HC` exercise
   the instruction queues, numeric conversions, comparison flags,

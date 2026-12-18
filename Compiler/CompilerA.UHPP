@@ -133,7 +133,7 @@ constexpr int64_t OPTf_GLBLS_ON_DATA_HEAP = 0x23, OPTf_NO_BUILTIN_CONST = 0x24;
 constexpr int64_t OPTf_USE_IMM64 = 0x25;
 extern "C" uint64_t GetOptionCpp(int64_t num);
 void TraceCode(const uint8_t *code,size_t bytes);
-char *CmdLinePmt();
+extern "C" char *CmdLinePmt();
 
 // The caller owns the root source and filename. The lexer owns nested sources
 // and token text. The caller owns the symbol table.

@@ -147,7 +147,7 @@ static void NativeRoutines(const std::string &path,
   if (!in)
     throw std::runtime_error("Could not open "+path);
   static const std::regex signature(
-      R"(^extern\s+"C"\s+[^;{}(]*[ *&]([A-Za-z_]\w*)Cpp\s*\()");
+      R"(^extern\s+"C"\s+[^;{}(]*[ *&]([A-Za-z_]\w*)\s*\()");
   bool block=false;
   std::string row,name;
   unsigned start=0;
@@ -158,6 +158,8 @@ static void NativeRoutines(const std::string &path,
       name.clear();
       if (std::regex_search(row,match,signature)) {
         name=match[1].str();
+        if (name.ends_with("Cpp"))
+          name.resize(name.size()-3);
         start=line;
       }
     }
