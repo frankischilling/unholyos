@@ -205,9 +205,12 @@ enum : uint8_t
   IET_END = 0,
   IET_REL_I0 = 2,
   IET_REL_I8 = 4,
+  IET_IMM_U8 = 5,
   IET_REL_I16 = 6,
+  IET_IMM_U16 = 7,
   IET_REL_I32 = 8,
   IET_IMM_U32 = 9,
+  IET_REL_I64 = 10,
   IET_IMM_I64 = 11,
   IET_REL32_EXPORT = 16,
   IET_IMM32_EXPORT = 17,
@@ -908,7 +911,9 @@ constexpr uint32_t HTG_TYPE_MASK = 0x1FFFF, HTG_FLAGS_MASK = 0xFF000000;
 constexpr uint32_t HTG_SRC_SYM = HTT_DEFINE_STR | HTT_GLBL_VAR | HTT_FUN |
                                  HTT_CLASS | HTT_EXPORT_SYS_SYM | HTT_HELP_FILE;
 constexpr uint32_t HTF_PRIVATE = 0x00800000, HTF_PUBLIC = 0x01000000,
-                   HTF_IMPORT = 0x04000000, HTF_IMM = 0x08000000,
+                   HTF_EXPORT = 0x02000000, HTF_IMPORT = 0x04000000,
+                   HTF_IMM = 0x08000000, HTF_GOTO_LABEL = 0x10000000,
+                   HTF_RESOLVE = 0x20000000,
                    HTF_UNRESOLVED = 0x40000000;
 
 struct CHash
@@ -918,13 +923,14 @@ struct CHash
   uint32_t type, use_cnt;
 };
 
+struct CAOTImportExport;
 struct CHashSrcSym
 {
   CHash hash;
   const char *src_link, *idx;
   void *dbg_info;
   const char *import_name;
-  void *ie_lst;
+  CAOTImportExport *ie_lst;
 };
 
 struct CHashExport

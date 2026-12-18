@@ -59,6 +59,17 @@ static CAOTBinBlk *AOTWriteBlock(CAOTCtrl &ctrl,size_t rip)
   RaiseHolyC(0x6D654D74754FULL); // OutMem
 }
 
+void AOTPatch(CAOTCtrl &ctrl,size_t rip,uint64_t value,unsigned width)
+{
+  auto *bin=AOTWriteBlock(ctrl,rip);
+  const auto end=rip+width;
+  if ((rip>>AOT_BIN_BLK_BITS)!=((end-1)>>AOT_BIN_BLK_BITS))
+    AOTWriteBlock(ctrl,end-1);
+  AOTCopy(bin,rip,reinterpret_cast<const uint8_t *>(&value),width);
+  if (end>ctrl.num_bin_U8s)
+    ctrl.num_bin_U8s=end;
+}
+
 static void AOTListCode(CAOTCtrl &ctrl,uint64_t value,unsigned width)
 {
   CAsmListing listing;

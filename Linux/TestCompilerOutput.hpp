@@ -236,6 +236,9 @@ constexpr CTextProbe prs_lib_probe{
 constexpr CTextProbe aot_blocks_probe{
     "aot-blocks", "/AOTBlocksProbe.HC", "", "Assembler blocks ", "DONE",
     "Assembler blocks FFFFF DONE\n", {}, true};
+constexpr CTextProbe asm_resolve_probe{
+    "asm-resolve", "/AsmResolveProbe.HC", "", "Asm resolve ", "DONE",
+    "Asm resolve FFFFFFF DONE\n", compiler_exception, true};
 const CTextProbe function_records_probes[]{
     {"function-records", "/FunctionRecordsProbe.HC", "", "FR heaps ", "FR DONE",
      function_records_source_output},
@@ -269,7 +272,10 @@ const CTextProbe function_records_probes[]{
      "Parser library FFFFFFF DONE\n", compiler_exception, true},
     aot_blocks_probe,
     {"aot-blocks-aot", "/AOTBlocksProbe.BIN.Z", "", "Assembler blocks ", "DONE",
-     "Assembler blocks FFFFF DONE\n", {}, true}};
+     "Assembler blocks FFFFF DONE\n", {}, true},
+    asm_resolve_probe,
+    {"asm-resolve-aot", "/AsmResolveProbe.BIN.Z", "", "Asm resolve ", "DONE",
+     "Asm resolve FFFFFFF DONE\n", compiler_exception, true}};
 const std::string function_records_aot_output =
     function_records_module_output +
     "FR AOT compile 0\nFR AOT load 1\nFR AOT DONE\n";

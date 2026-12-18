@@ -360,11 +360,22 @@ Linux/make_tosz
   and `CCmpCtrl.aotc`, write values through the four `AOTStoreCode`
   routines and print source lines with `AsmLineLst`. The native compiler
   keeps a pointer to the last block for sequential writes and stores symbol
-  ranges separately in `CAOTSegment`. The native relocation lists still
-  differ from the public `CAOTImportExport` and `CAsmUnresolvedRef` records.
+  ranges separately in `CAOTSegment`.
   [AOTBlocksProbe.HC](../Linux/Fixtures/AOTBlocksProbe.HC) checks the
   byte order and listing at the boundary. The host also reads the module
   built by the guest and verifies a forward branch spanning two blocks.
+- `Compiler/AsmResolve.UCPP` exposes all four routines from
+  `Compiler/AsmResolve.HC`. [AsmResolveProbe.HC](../Linux/Fixtures/AsmResolveProbe.HC)
+  checks local and global symbols, goto labels, chained imports, exports,
+  external calls and branch limits. The guest and the native linker share
+  the circular `CAOTImportExport` queue and the displacement checks.
+  `AsmResolve` truncates deferred 32-bit displacements while `AsmStoreNum`
+  checks known ones. The native parser still keeps expression fixups in
+  `CAsmFixup` and uses `CAOTReloc` for internal symbol references.
+  `AOTGlblsResolve` clears consumed list heads and frees temporary import
+  names. `AOTLocalsResolve` preserves the task table when a new compiler
+  context still shares it. The source index points HolyC record names
+  to their layouts in `Kernel/KernelACompiler.UHPP`.
 - `UAsm.UCPP` supplies the last missing corresponding compiler path,
   building immutable opcode-table views at compiler initialization and
   exposing `Ui`, `U` and `Un` through the loaded compiler module. It

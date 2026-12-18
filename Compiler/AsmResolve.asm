@@ -1,0 +1,11 @@
+%include "Kernel/KernelA.inc"
+
+BITS 64
+SECTION .text
+GLOBAL AsmResolveHC,AOTLocalsResolveHC,AOTGlblsResolveHC,AsmUnresolvedAddHC
+EXTERN AsmResolveCpp,AOTLocalsResolveCpp,AOTGlblsResolveCpp,AsmUnresolvedAddCpp
+
+HOLYC_CPP AsmResolveHC,AsmResolveCpp,4
+HOLYC_CPP AOTLocalsResolveHC,AOTLocalsResolveCpp,1
+HOLYC_CPP AOTGlblsResolveHC,AOTGlblsResolveCpp,2
+HOLYC_CPP AsmUnresolvedAddHC,AsmUnresolvedAddCpp,9

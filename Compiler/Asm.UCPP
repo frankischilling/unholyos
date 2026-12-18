@@ -203,11 +203,11 @@ public:
   {
     if (dest != buf)
       MemCpy(dest, buf, size);
-    auto *previous=aot ? aot->last_ie : nullptr;
+    auto *previous=aot ? aot->last_rel : nullptr;
     for (auto *fix = fixups; fix; fix = fix->next)
       if (!AsmResolve(state,aot,coc,origin,*fix,dest,base))
         return false;
-    if (aot && !coc && aot->last_ie!=previous)
+    if (aot && !coc && aot->last_rel!=previous)
       AOTAsmAbsOrder(*aot,previous);
     return !aot || !root->imports ||
            AOTAsmImports(*aot, *cc.htc.glbl_hash_table, root->imports, coc != nullptr);
@@ -627,12 +627,17 @@ private:
     // expression. Its import site is relative to the expression's starting RIP.
     CAOT expr_aot;
     MemSet(&expr_aot.ctrl,0,sizeof(expr_aot.ctrl));
+    QueInit(expr_aot.record.next_ie,expr_aot.record.last_ie);
+    expr_aot.glbl_hash_table=cc.htc.glbl_hash_table;
+    expr_aot.record.parent_aot=aot ? &aot->record : nullptr;
     expr_aot.ctrl.rip = origin + size;
     n.type = expr.ctrl.code[n.value].type;
     auto *machine = COCCompile(expr.ctrl, n.value, n.type, nullptr,
                                aot ? &expr_aot : nullptr);
-    if (aot)
+    if (aot) {
       aot->has_module_imports |= expr_aot.has_module_imports;
+      AOTLinksDel(expr_aot);
+    }
     if (!machine)
       return false;
     n.value = NO_IC;
@@ -1020,7 +1025,9 @@ private:
       return;
     }
     uint64_t target;
-    if (short_form && !n.c_address && AsmNumericValue(n,target,true)) {
+    const bool deferred=relative && (short_form || width==4) &&
+                        !AsmNumericValue(n,target,true);
+    if (relative && short_form && !n.c_address && !deferred) {
       if (AsmShortDisp(target-origin-size-width-tail)) {
         SkipNewLines();
         LexWarn(cc,"could use I8 displacement at ");
@@ -1028,7 +1035,7 @@ private:
       short_form=false;
     }
     const auto *label=last_export ? last_export->name : aot ? aot->asm_last_label : nullptr;
-    if (!AsmUnresolvedAdd(cc,hc,fixups,n,size,width,relative,tail,short_form,label)) {
+    if (!AsmUnresolvedAdd(cc,hc,fixups,n,size,width,relative,tail,short_form,deferred,label)) {
       failed = true;
       return;
     }
@@ -1483,7 +1490,7 @@ private:
   bool failed = false;
   CAsmSymbol *symbols = nullptr, *rip = nullptr;
   CAsmSymbol *imports = nullptr, *last_export = nullptr;
-  CAsmUnresolvedRef *fixups = nullptr;
+  CAsmFixup *fixups = nullptr;
   CAsmDeferredExpr *expressions = nullptr;
 };
 

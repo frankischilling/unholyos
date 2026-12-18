@@ -180,6 +180,7 @@ constexpr std::string_view compiler_public_names[]{
     "ICAdd", "COCInit", "COCPush", "COCPopNoFree", "COCPop", "COCAppend", "COCMiscNew",
     "COCGoToLabelFind", "COCFloatConstFind", "COCDel",
     "AOTStoreCodeU8", "AOTStoreCodeU32", "AOTStoreCodeU64", "AOTStoreCodeU8At", "AsmLineLst",
+    "AsmResolve", "AOTLocalsResolve", "AOTGlblsResolve", "AsmUnresolvedAdd",
     "LexFilePush", "LexFilePop", "LexDollar", "LexIncludeStr", "LexDocRead", "LexInStr",
     "LexBackupLastChar", "LexPush", "LexPopRestore", "LexPopNoRestore",
     "LexPutLine", "LexPutPos", "LexPutToken", "LexSkipEol", "LexStmt2Bin", "LexWarn",
@@ -570,7 +571,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "ACHashAddCpp", "ACSingleFileAddCpp", "ACMainFileLstTraverseCpp",
       "ACDDictWordsAddCpp", "ACDocRstCpp", "ACSkipCrapCpp", "ACPriorWordInStrCpp",
       "ACFillInAddCpp", "ACPutChoicesCpp"};
-  Check(native_imports == 151 + std::size(home_imports) + std::size(doc_output_imports) +
+  Check(native_imports == 152 + std::size(home_imports) + std::size(doc_output_imports) +
             std::size(iso_writer_imports) + std::size(doc_conversion_imports) +
             std::size(win_registry_imports) + std::size(ode_imports) + std::size(ac_imports) &&
             std::ranges::all_of(ac_imports, [&](auto name) {
@@ -655,6 +656,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             import_names.contains("__unholyos_sysv.GetMsgCpp") &&
             import_names.contains("__unholyos_sysv.TaskExeCpp") &&
             import_names.contains("__unholyos_sysv.CallHolyC1Checked") &&
+            import_names.contains("__unholyos_sysv.CallHolyC0") &&
             import_names.contains("__unholyos_sysv.GrInitStart") &&
             import_names.contains("__unholyos_sysv.GrInitPrepare") &&
             import_names.contains("__unholyos_sysv.GrInitAbort") &&

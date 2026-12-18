@@ -163,9 +163,16 @@ struct CAsmArgABI
 };
 
 struct CAOTABI;
-struct CAsmUnresolvedRefABI
+constexpr int64_t IEF_IMM_NOT_REL=1,IEF_GOTO_LABEL=1;
+struct CExternUsage
 {
-  CAsmUnresolvedRefABI *next;
+  CExternUsage *next;
+  int64_t rip;
+};
+
+struct CAsmUnresolvedRef
+{
+  CAsmUnresolvedRef *next;
   int64_t type,line_num;
   uint8_t *machine_code;
   int64_t rip,rel_rip;
@@ -175,9 +182,9 @@ struct CAsmUnresolvedRefABI
   bool U8_avail,imm_flag;
 };
 
-struct CAOTImportExportABI
+struct CAOTImportExport
 {
-  CAOTImportExportABI *next,*last;
+  CAOTImportExport *next,*last;
   int64_t rip,flags;
   CAOTABI *aot;
   char *str,*src_link;
@@ -197,7 +204,7 @@ struct CAOTABI
   uint8_t *buf;
   int64_t rip,rip2,aot_U8s,max_align_bits,org;
   CAOTABI *parent_aot;
-  CAOTImportExportABI *next_ie,*last_ie;
+  CAOTImportExport *next_ie,*last_ie;
   CAOTAbsAddrABI *abss;
   CAOTHeapGlbl *heap_glbls;
 };
@@ -210,7 +217,7 @@ struct CAOTCtrl
   size_t num_bin_U8s;
   int64_t max_align_bits;
   uint64_t org;
-  CAsmUnresolvedRefABI *local_unresolved,*glbl_unresolved;
+  CAsmUnresolvedRef *local_unresolved,*glbl_unresolved;
   CAOTAbsAddrABI *abss;
   CAOTHeapGlbl *heap_glbls;
   int64_t lst_col,lst_last_rip;
@@ -224,8 +231,9 @@ struct CAOTCtrl
 static_assert(sizeof(CAOTBinBlk)==65544 && offsetof(CAOTBinBlk,body)==8);
 static_assert(sizeof(CAsmNumABI)==40 && offsetof(CAsmNumABI,abs_cnts)==32);
 static_assert(sizeof(CAsmArgABI)==104 && offsetof(CAsmArgABI,indirect)==96);
-static_assert(sizeof(CAsmUnresolvedRefABI)==74 && offsetof(CAsmUnresolvedRefABI,rip)==32);
-static_assert(sizeof(CAOTImportExportABI)==64 && offsetof(CAOTImportExportABI,type)==56);
+static_assert(sizeof(CAsmUnresolvedRef)==74 && offsetof(CAsmUnresolvedRef,rip)==32);
+static_assert(sizeof(CExternUsage)==16 && offsetof(CExternUsage,rip)==8);
+static_assert(sizeof(CAOTImportExport)==64 && offsetof(CAOTImportExport,type)==56);
 static_assert(sizeof(CAOTAbsAddrABI)==24 && offsetof(CAOTAbsAddrABI,type)==16);
 static_assert(sizeof(CAOTABI)==104 && offsetof(CAOTABI,next_ie)==72);
 static_assert(sizeof(CAOTCtrl)==329 && offsetof(CAOTCtrl,bin)==216 &&

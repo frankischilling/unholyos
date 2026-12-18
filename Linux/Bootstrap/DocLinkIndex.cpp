@@ -225,10 +225,11 @@ try {
   if (!inputs.eof())
     throw std::runtime_error("Could not read the source list");
   for (const auto &name:records) {
-    // The optimizer has its own CCodeCtrl and CIntermediateCode. HolyC
-    // exposes the saved records from KernelA.HH through the ABI variants.
-    const auto found=native.find(name=="CCodeCtrl" || name=="CIntermediateCode"
-                                 ? name+"ABI" : name);
+    // The assembler and optimizer keep private state under some of the
+    // same names. HolyC member offsets refer to the KernelA.HH layout.
+    auto found=native.find(name+"ABI");
+    if (found==native.end())
+      found=native.find(name);
     if (found!=native.end() && !found->second.ambiguous && !symbols.at(name).ambiguous)
       symbols.at(name)=found->second;
   }
