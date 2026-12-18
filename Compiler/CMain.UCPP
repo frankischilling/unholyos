@@ -713,7 +713,8 @@ extern "C" CAOTABI *CmpJoinCpp(CCmpCtrl &cc,int64_t flags,const char *map_name,
   auto *old_ctrl=cc.aotc;
   const bool module=cc.flags&CCF_AOT_COMPILE;
   const bool assembly=(flags&(CMPF_ASM_BLK|CMPF_ONE_ASM_INS)) || !module;
-  CAOT aot{};
+  CAOT aot;
+  MemSet(&aot.ctrl,0,sizeof(aot.ctrl));
   auto *res=reinterpret_cast<CAOTABI *>(CAlloc(sizeof(CAOTABI),task->data_heap));
   if (!res)
     RaiseHolyC(0x6D654D74754FULL);
@@ -760,7 +761,7 @@ extern "C" CAOTABI *CmpJoinCpp(CCmpCtrl &cc,int64_t flags,const char *map_name,
         }
       }
       if (ctrl)
-        aot.ctrl=*ctrl;
+        MemCpy(&aot.ctrl,ctrl,sizeof(aot.ctrl));
       Free(ctrl);
       --cc.aot_depth;
       cc.aot=parent;
