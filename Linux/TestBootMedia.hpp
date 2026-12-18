@@ -202,6 +202,8 @@ constexpr std::string_view compiler_public_names[]{
     "ICQueInsRev", "ICQueRem", "ICMinMax", "ICSqr", "ICModU64",
     "ICSwap", "ICAndEqu", "ICOrEqu", "ICXorEqu", "ICSwitch",
     "ICLocalVarInit",
+    "OptPass789A",
+    "COCCompile",
     "OptLabelFwd", "CmpFixUpJITAsm", "CmpFixUpAOTAsm",
     "OptSetNOP1", "OptSetNOP2", "OptFree", "OptLag",
     "OptLag1", "OptLag2", "OptLead1", "CmpOffset2Reg",

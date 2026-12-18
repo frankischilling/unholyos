@@ -15,6 +15,7 @@ enum CmpTemplate : uint8_t
 };
 
 constexpr size_t CM_CONSTS_NUM=16;
+constexpr uint8_t AAT_ADD_U32=4,AAT_ADD_U64=6,RT_PTR=RT_I64;
 enum : uint32_t {
   CMT_LABEL,CMT_ASM_LABEL,CMT_GOTO_LABEL,CMT_STR_CONST,CMT_JMP_TABLE,
   CMT_FLOAT_CONSTS,CMT_ARRAY_DIM,CMT_HASH_ENTRY
@@ -128,6 +129,8 @@ void ICCmpImm(CIntermediateCodeABI &i,int64_t r,int64_t j,bool mem=false,int64_t
 void ICCmpRegs(CIntermediateCodeABI &i,int64_t r1,int64_t r2);
 CICArg ICDerefArg(uint8_t t,int64_t r);
 void ICArgMov(CIntermediateCodeABI &i,const CICArg &dst,const CICArg &src,int64_t rip);
+void ICBitOps(CIntermediateCodeABI &i,const CICArg &a,const CICArg &b,bool unused,
+              uint32_t op,uint32_t op_imm,int64_t rip);
 extern "C" void ICBitOpsCpp(CIntermediateCodeABI &i,const CICArg &a,const CICArg &b,
                             const CIntermediateCodeABI &next,uint32_t op,uint32_t op_imm,int64_t rip);
 extern "C" void ICAddSubEctEquCpp(CIntermediateCodeABI &i,uint8_t pt,
@@ -183,6 +186,96 @@ inline void ICStoreReg(CIntermediateCodeABI &i,const CICArg &a,int64_t r,int64_t
 
 extern "C" void ICPutCpp(const CCmpCtrl &cc,const CIntermediateCodeABI &i);
 void COCTraceHeader(uint64_t pass);
+
+extern "C" void ICAddEctCpp(CIntermediateCodeABI &i,uint16_t t1,int64_t r1,int64_t d1,
+                            uint16_t t2,int64_t r2,int64_t d2,uint16_t t3,int64_t r3,
+                            int64_t d3,int64_t op,int64_t rip);
+extern "C" void ICSubCpp(CIntermediateCodeABI &i,uint16_t t1,int64_t r1,int64_t d1,
+                         uint16_t t2,int64_t r2,int64_t d2,uint16_t t3,int64_t r3,
+                         int64_t d3,int64_t rip);
+extern "C" void ICMulCpp(CIntermediateCodeABI &i,int64_t rip);
+extern "C" void ICMulEquCpp(CIntermediateCodeABI &i,int64_t rip);
+extern "C" void ICDivCpp(CIntermediateCodeABI &i,int64_t rip);
+extern "C" void ICDivEquCpp(CIntermediateCodeABI &i,uint8_t is_mod,int64_t rip);
+extern "C" void ICModCpp(CIntermediateCodeABI &i,int64_t rip);
+extern "C" void ICShiftCpp(CIntermediateCodeABI &i,uint16_t t1,int64_t r1,int64_t d1,
+                           uint16_t t2,int64_t r2,int64_t d2,uint16_t t3,int64_t r3,
+                           int64_t d3,uint64_t us,uint64_t is,int64_t rip);
+extern "C" void ICShiftEquCpp(CIntermediateCodeABI &i,uint8_t pt,
+                             uint16_t t1,int64_t r1,int64_t d1,uint16_t t2,int64_t r2,
+                             int64_t d2,uint16_t t3,int64_t r3,int64_t d3,
+                             uint64_t us,uint64_t is,int64_t rip);
+extern "C" void ICUnariesCpp(CIntermediateCodeABI &i,uint64_t op,int64_t rip);
+extern "C" void ICNotCpp(CIntermediateCodeABI &i,int64_t rip);
+extern "C" void ICAndAndCpp(CIntermediateCodeABI &i,int64_t rip);
+extern "C" void ICOrOrCpp(CIntermediateCodeABI &i,int64_t rip);
+extern "C" void ICXorXorCpp(CIntermediateCodeABI &i,int64_t rip);
+extern "C" void ICCmpCpp(CIntermediateCodeABI &i,uint16_t us,uint16_t is,int64_t rip);
+extern "C" void ICToUpperCpp(CIntermediateCodeABI &i,int64_t rip);
+extern "C" void ICToI64Cpp(CCmpCtrl &cc,CIntermediateCodeABI &i,int64_t rip);
+extern "C" void ICToF64Cpp(CCmpCtrl &cc,CIntermediateCodeABI &i,int64_t rip);
+extern "C" void ICToBoolCpp(CCmpCtrl *,CIntermediateCodeABI &i,int64_t rip);
+extern "C" void ICPreIncDecCpp(CIntermediateCodeABI &i,uint64_t op,int64_t rip);
+extern "C" void ICPostIncDecCpp(CIntermediateCodeABI &i,uint64_t op,int64_t rip);
+extern "C" void ICDerefPostIncDecCpp(CIntermediateCodeABI &i,uint64_t op,int64_t rip);
+extern "C" void ICAssignPostIncDecCpp(CIntermediateCodeABI &i,uint64_t op,int64_t rip);
+extern "C" void ICCmpAndBranchCpp(CIntermediateCodeABI &i,uint8_t has_res,int64_t rip,
+                                  uint32_t us,uint32_t is,uint32_t not_us,uint32_t not_is,
+                                  uintptr_t buf,int64_t rip2);
+extern "C" void ICTestAndBranchCpp(CIntermediateCodeABI &i,int64_t rip,uint32_t is,
+                                   uintptr_t buf,int64_t rip2);
+extern "C" void ICFlagBranchCpp(CIntermediateCodeABI &i,int64_t rip,uint32_t is,uintptr_t buf);
+extern "C" void ICAndBranchCpp(CIntermediateCodeABI &i,int64_t rip,uint32_t is,
+                               uintptr_t buf,int64_t rip2);
+extern "C" void ICAssignCpp(CIntermediateCodeABI &i,int64_t rip);
+extern "C" void ICBrBitOpsCpp(CIntermediateCodeABI &i,int64_t rip,uint32_t op,
+                               uint32_t op_imm,uint32_t is,uintptr_t buf,int64_t rip2);
+extern "C" void ICQueInitCpp(CIntermediateCodeABI &i,int64_t rip);
+extern "C" void ICQueInsCpp(CIntermediateCodeABI &i,int64_t rip);
+extern "C" void ICQueInsRevCpp(CIntermediateCodeABI &i,int64_t rip);
+extern "C" void ICQueRemCpp(CIntermediateCodeABI &i,int64_t rip);
+extern "C" void ICMinMaxCpp(CIntermediateCodeABI &i,uint8_t op,int64_t rip);
+extern "C" void ICSqrCpp(CIntermediateCodeABI &i,uint64_t op,int64_t rip);
+extern "C" void ICModU64Cpp(CIntermediateCodeABI &i,int64_t rip);
+extern "C" void ICSwapCpp(CIntermediateCodeABI &i,int64_t rip);
+extern "C" void ICAndEquCpp(CIntermediateCodeABI &i,int64_t rip);
+extern "C" void ICOrEquCpp(CIntermediateCodeABI &i,int64_t rip);
+extern "C" void ICXorEquCpp(CIntermediateCodeABI &i,int64_t rip);
+extern "C" void ICSwitchCpp(CIntermediateCodeABI &i,int64_t rip,uint8_t nobound,
+                            CCmpCtrl &cc,uintptr_t buf,int64_t rip2);
+extern "C" void ICLocalVarInitCpp(CIntermediateCodeABI &i);
+extern "C" void ICFUnaryMinusCpp(CCmpCtrl &cc,CIntermediateCodeABI &i,uintptr_t buf,int64_t rip);
+extern "C" void ICFModCpp(CCmpCtrl &cc,CIntermediateCodeABI &i,int64_t rip);
+extern "C" void ICFPowCpp(CCmpCtrl &cc,CIntermediateCodeABI &i,uint8_t *buf,int64_t rip);
+extern "C" void ICFCmpCpp(CCmpCtrl &cc,CIntermediateCodeABI &i,int64_t op,int64_t rip);
+extern "C" void ICFModEquCpp(CCmpCtrl &cc,CIntermediateCodeABI &i,int64_t rip);
+extern "C" void ICFOpEquCpp(CCmpCtrl &cc,CIntermediateCodeABI &i,uint64_t op,
+                            uintptr_t buf,int64_t rip);
+extern "C" uint64_t ICFCmpAndBranchCpp(CCmpCtrl &cc,CIntermediateCodeABI &i,int64_t rip,
+                                       uint32_t us,uint32_t not_us,uintptr_t buf,
+                                       int64_t rip2,uint64_t r2);
+extern "C" void ICFMulCpp(CCmpCtrl &cc,CIntermediateCodeABI &i,uintptr_t buf,int64_t rip);
+extern "C" void ICFDivCpp(CCmpCtrl &cc,CIntermediateCodeABI &i,uintptr_t buf,int64_t rip);
+extern "C" void ICFAddCpp(CCmpCtrl &cc,CIntermediateCodeABI &i,uintptr_t buf,int64_t rip);
+extern "C" void ICFSubCpp(CCmpCtrl &cc,CIntermediateCodeABI &i,uintptr_t buf,int64_t rip);
+extern "C" void ICFPreIncDecCpp(CCmpCtrl &cc,CIntermediateCodeABI &i,int64_t op,int64_t rip);
+extern "C" void ICFPostIncDecCpp(CCmpCtrl &cc,CIntermediateCodeABI &i,int64_t op,int64_t rip);
+extern "C" void ICFTemplateFunCpp(CCmpCtrl &cc,CIntermediateCodeABI &i,int64_t op,int64_t rip);
+extern "C" int64_t ICBuiltInFloatConstCpp(uint64_t bits);
+extern "C" void ICLeaCpp(CIntermediateCodeABI &i,uint16_t t1,int64_t r1,int64_t d1,
+                         uint16_t t2,int64_t r2,int64_t d2,CCmpCtrl &cc,uint8_t *buf,int64_t rip);
+extern "C" void ICDerefCpp(CIntermediateCodeABI &i,int64_t rip);
+extern "C" CIntermediateCodeABI *OptPass012Cpp(CCmpCtrl &cc);
+extern "C" void OptPass3Cpp(CCmpCtrl &cc,COptReg *regs);
+extern "C" void OptPass4Cpp(CCmpCtrl &cc,const COptReg *regs,int64_t *type);
+extern "C" void OptPass5Cpp(CCmpCtrl &cc);
+extern "C" void OptPass6Cpp(CCmpCtrl &cc);
+extern "C" int64_t UnCpp(const uint8_t *rip,int64_t cnt,int64_t seg_size);
+extern "C" void CmpFixUpJITAsmCpp(CCmpCtrl &cc,CAOTABI &aot);
+extern "C" void CmpFixUpAOTAsmCpp(CCmpCtrl &cc,CAOTABI &aot);
+extern "C" void COCDelCpp(CCmpCtrl &cc,CCodeCtrlABI &coc);
+extern "C" void COCHeaderPutCpp(CCmpCtrl &cc,int64_t pass,uint8_t put);
+extern "C" int64_t OptPass789ACpp(CCmpCtrl &cc,const COptReg *regs,uint8_t *buf,CDbgInfo **dbg);
 
 struct CFloatConsts
 {

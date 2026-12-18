@@ -469,7 +469,7 @@ extern "C" void ICLeaCpp(CIntermediateCodeABI &i,uint16_t t1,int64_t r1,int64_t 
         if (!a)
           RaiseHolyC(0x6D654D74754FULL);
         a->next=cc.aotc->abss;
-        a->type=4; // AAT_ADD_U32
+        a->type=AAT_ADD_U32;
         a->rip=uint64_t(rip)+i.base.ic_cnt-4;
         cc.aotc->abss=a;
       }

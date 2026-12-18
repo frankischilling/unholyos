@@ -354,7 +354,7 @@ Linux/make_tosz
   [PrsLibProbe.HC](../Linux/Fixtures/PrsLibProbe.HC) exercises those
   operations, label diagnostics and cleanup in `test-function-records-source`.
   The native expression parser still uses its recursive state and indexed
-  optimizer. Passing a HolyC queue straight to `COCCompile` remains open.
+  optimizer. HolyC callers can pass a linked queue to `COCCompile`.
 - `Compiler/CMain.UCPP` and `Compiler/AsmLib.UCPP` use the linked 64 KiB
   output blocks from `Kernel/KernelA.HH`. HolyC can inspect `CCmpCtrl.aot`
   and `CCmpCtrl.aotc`, write values through the four `AOTStoreCode`
@@ -417,8 +417,14 @@ Linux/make_tosz
   before machine code emission.
 - HolyC callers can run `OptPass5`, `OptIC6`, `OptPass6Lag` and
   `OptPass6` on linked records. `OptStackProbe.HC` supplies the parser
-  stack and operand modes that earlier passes normally produce. The
-  complete linked pipeline from `PrsLib.HC::COCCompile` is still open.
+  stack and operand modes that earlier passes normally produce.
+- `COCCompile` runs the linked passes from `OptPass012` through
+  `OptPass789A`. `OptCodeProbe.HC` builds expressions and functions
+  with `ICAdd`, then executes the generated code. `OptEmitProbe.HC`
+  and `OptPatchProbe.HC` supply operands directly to the late passes.
+  They cover selected jump encodings, conversions, inline assembly,
+  debug maps and AOT records. The native parser still builds indexed
+  trees. These tests start after parsing.
 - `Compiler/OptLib.UCPP` exports the linked optimizer routines from
   `Compiler/OptLib.HC`. `OptLibProbe.HC` and `OptBrProbe.HC` exercise
   the instruction queues, numeric conversions, comparison flags,
@@ -433,7 +439,7 @@ Linux/make_tosz
   increments, arithmetic, template calls and relational branches.
   `BackEquProbe.HC` and `BackBrProbe.HC` check generated instructions
   and execute selected updates and jumps. They supply labels and
-  operands directly. Passes 7 through 10 still need integration.
+  operands directly.
 - `Compiler/BackB.UCPP` emits integer comparisons, branches, bit
   operations, conversions and pointer updates from linked records.
   `BackLogicProbe.HC` and `BackJumpProbe.HC` compare instruction

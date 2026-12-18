@@ -53,7 +53,7 @@ GUEST_TEST_ASM_SRC := Linux/BootProbe.asm
 COMPILER_ASM_SRC := Compiler/CExcept.asm Compiler/CMain.asm Compiler/CMisc.asm Compiler/LexLib.asm Compiler/Templates.asm $(COMPILER_BLKDEV_ASM) $(COMPILER_AC_ASM) Adam/Ctrls/CtrlsA.asm Adam/DolDoc/DocCodeTools.asm Adam/DolDoc/DocGet.asm Adam/DolDoc/DocNew.asm Adam/DolDoc/DocPopUpGet.asm Adam/DolDoc/DocRecalcLib.asm Adam/DolDoc/DocWidgetWiz.asm Adam/Gr/SpriteBitMap.asm Adam/Gr/SpriteCode.asm Adam/Gr/SpriteEd.asm Adam/Gr/SpriteMain.asm Adam/Gr/SpriteMesh.asm Adam/Gr/SpriteSideBar.asm Adam/WinMgr.asm
 COMPILER_ASM_SRC += Compiler/Asm.asm Compiler/AsmInit.asm Compiler/CInit.asm Compiler/AsmLib.asm Compiler/AsmResolve.asm Compiler/CHash.asm Compiler/Lex.asm Compiler/OptLib.asm Compiler/PrsLib.asm Compiler/PrsExp.asm Adam/DolDoc/DocBin.asm Adam/DolDoc/DocFile.asm Adam/DolDoc/DocFind.asm Adam/DolDoc/DocPutS.asm Adam/DolDoc/DocDblBufOps.asm Kernel/BlkDev/DskCDDVDImage.asm HomeSys.asm
 COMPILER_ASM_SRC += HomeWrappers.asm HomeKeyPlugIns.asm $(COMPILER_BOOT_ASM)
-COMPILER_ASM_SRC += Compiler/BackC.asm Compiler/BackB.asm Compiler/BackFB.asm Compiler/BackFA.asm Compiler/BackA.asm Compiler/OptPass012.asm Compiler/OptPass4.asm Compiler/OptPass3.asm Compiler/OptPass6.asm Compiler/OptPass5.asm Compiler/BackLib.asm $(COMPILER_UTILS_ASM)
+COMPILER_ASM_SRC += Compiler/OptPass789A.asm Compiler/BackC.asm Compiler/BackB.asm Compiler/BackFB.asm Compiler/BackFA.asm Compiler/BackA.asm Compiler/OptPass012.asm Compiler/OptPass4.asm Compiler/OptPass3.asm Compiler/OptPass6.asm Compiler/OptPass5.asm Compiler/BackLib.asm $(COMPILER_UTILS_ASM)
 COMPILER_ASM_SRC += Adam/Gr/GrBitMapDepth.asm Adam/Gr/GrPrimativesPoints.asm Adam/WinRegistry.asm
 COMPILER_ASM_SRC += Adam/ABlkDev/ADskADump.asm Adam/AMath.asm Adam/AMem.asm Adam/TaskRep.asm Adam/AMathODE.asm
 COMPILER_CXX_SRC := Compiler/CInit.UCPP Compiler/CMain.UCPP Compiler/Asm.UCPP Compiler/AsmNative.UCPP Compiler/AsmResolve.UCPP Compiler/AsmLib.UCPP Compiler/CHash.UCPP Compiler/CExcept.UCPP Compiler/CMisc.UCPP Compiler/Lex.UCPP Compiler/LexLib.UCPP Compiler/AsmInit.UCPP Compiler/KernelRecords.UCPP Compiler/AdamRecords.UCPP Compiler/RuntimeHeaders.UCPP Compiler/PrsLib.UCPP \
@@ -705,9 +705,9 @@ test-opt-pass6: $(OPT_PASS6_TEST)
 
 test: test-opt-pass6
 
-$(BRANCH_LAYOUT_TEST): Linux/Fixtures/BranchLayoutProbe.cpp Compiler/OptPass789A.UCPP Compiler/CompilerA.UHPP $(KERNEL_A_HEADERS)
+$(BRANCH_LAYOUT_TEST): Linux/Fixtures/BranchLayoutProbe.cpp Compiler/OptPass789A.UCPP Compiler/CompilerA.UHPP Compiler/CompilerB.UHPP $(KERNEL_A_HEADERS)
 	mkdir -p $(@D)
-	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ -x c++ $(filter %.cpp %.UCPP,$^)
+	$(HOSTCXX) $(HOSTCXXFLAGS) -ffunction-sections -fdata-sections -Wl,--gc-sections -o $@ -x c++ $(filter %.cpp %.UCPP,$^)
 
 .PHONY: test-branch-layout
 test-branch-layout: $(BRANCH_LAYOUT_TEST)
@@ -827,7 +827,7 @@ CLASS_RECORDS_PROBES := $(CLASS_RECORDS_PROBE) Linux/Fixtures/ClassOffsetProbe.H
 $(CLASS_RECORDS_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(CLASS_RECORDS_PROBES)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(CLASS_RECORDS_PROBES))
 
-FUNCTION_RECORDS_EXTRA_PROBES := $(addprefix Linux/Fixtures/,MemberListProbe.HC LexStreamProbe.HC PrsLibProbe.HC AOTBlocksProbe.HC AsmResolveProbe.HC AsmOperandProbe.HC AsmInstProbe.HC AsmInitProbe.HC OptLibProbe.HC OptBrProbe.HC CmpJoinProbe.HC BackLibProbe.HC BackMovProbe.HC TraceRecordsProbe.HC OptStackProbe.HC OptRegsProbe.HC OptAddrProbe.HC OptTreeProbe.HC OptFlowProbe.HC BackMulProbe.HC BackAddProbe.HC BackTplProbe.HC BackFpProbe.HC BackEquProbe.HC BackBrProbe.HC BackLogicProbe.HC BackJumpProbe.HC BackQueProbe.HC BackMaskProbe.HC BackCaseProbe.HC AsmFixProbe.HC FunctionPtrCastProbe.HC \
+FUNCTION_RECORDS_EXTRA_PROBES := $(addprefix Linux/Fixtures/,MemberListProbe.HC LexStreamProbe.HC PrsLibProbe.HC AOTBlocksProbe.HC AsmResolveProbe.HC AsmOperandProbe.HC AsmInstProbe.HC AsmInitProbe.HC OptLibProbe.HC OptBrProbe.HC CmpJoinProbe.HC BackLibProbe.HC BackMovProbe.HC TraceRecordsProbe.HC OptStackProbe.HC OptRegsProbe.HC OptAddrProbe.HC OptTreeProbe.HC OptFlowProbe.HC BackMulProbe.HC BackAddProbe.HC BackTplProbe.HC BackFpProbe.HC BackEquProbe.HC BackBrProbe.HC BackLogicProbe.HC BackJumpProbe.HC BackQueProbe.HC BackMaskProbe.HC BackCaseProbe.HC OptEmitProbe.HC OptCodeProbe.HC OptPatchProbe.HC AsmFixProbe.HC FunctionPtrCastProbe.HC \
 	FunctionPtrCastRejectProbe.HC LexExpressionProbe.HC FixedArrayInitProbe.HC SourceDirectivesProbe.HC LexSavePointProbe.HC SizeOffsetProbe.HC LexLiteralProbe.HC ZeroWidthDeclProbe.HC UnaryTypesProbe.HC ComputedScalarDerefProbe.HC)
 $(FUNCTION_RECORDS_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(COMPILER_RESOURCE) $(COMPILER_MODULE) \
 		$(FUNCTION_RECORDS_PROBE) $(FUNCTION_RECORD_LAYOUT_PROBE) $(PARAMETER_SEPARATOR_PROBE) \

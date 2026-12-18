@@ -1,5 +1,987 @@
 #include "CompilerB.UHPP"
 
+// Late passes over Terry A. Davis's linked Compiler/OptPass789A.HC records.
+constexpr uint64_t SLASH_OP_INC=0x0003000000FFFE00,SLASH_OP_DEC=0x052B000000FFFE01,
+                   SLASH_OP_NOT=0xF7F602,SLASH_OP_NEG=0xF7F603,
+                   SLASH_OP_MUL=0xF7F604,SLASH_OP_IMUL=0xF7F605;
+
+static void *OptAlloc(size_t size)
+{
+  void *p=CAlloc(size,CurrentTask()->data_heap);
+  if (!p)
+    RaiseHolyC(0x6D654D74754FULL);
+  return p;
+}
+
+static void OptAbs(CAOTCtrl &aotc,int64_t rip,uint8_t type=AAT_ADD_U64)
+{
+  auto *a=static_cast<CAOTAbsAddrABI *>(OptAlloc(sizeof(CAOTAbsAddrABI)));
+  a->next=aotc.abss;
+  a->type=type;
+  a->rip=rip;
+  aotc.abss=a;
+}
+
+static void OptImport(CHashSrcSym &sym,int64_t rip,uint8_t type)
+{
+  auto *site=AOTSiteNew(nullptr,rip,type);
+  if (!site)
+    RaiseHolyC(0x6D654D74754FULL);
+  site->next=sym.ie_lst;
+  sym.ie_lst=site;
+}
+
+static void OptConvert(CCmpCtrl &cc,CIntermediateCodeABI &i,CICArg &a,int reg,
+                       int64_t f64,int64_t integer,int pos,int64_t rip)
+{
+  if (a.type.mode && (i.ic_flags&(f64|integer))) {
+    ICFCvtCpp(cc,i,reg,ICTypeBits(a.type),a.reg,a.disp,!(i.ic_flags&f64),pos,rip);
+    a.type.raw_type=RT_I64;
+    OptStackReg(a,reg);
+  }
+}
+
+// A true return means the assembler already placed its bytes in the output.
+static bool OptPatch(CCmpCtrl &cc,CIntermediateCodeABI &i,int64_t rip,uint8_t *buf,
+                     int64_t rip2,uint64_t &r2,int64_t &n)
+{
+  auto base=reinterpret_cast<uintptr_t>(buf);
+  bool aot=cc.flags&CCF_AOT_COMPILE;
+  bool abss=aot && buf && !(cc.flags&CCF_NO_ABSS);
+  auto *lb=reinterpret_cast<CCodeMisc *>(i.ic_data);
+  switch (i.base.ic_code) {
+    case IC_ABS_ADDR:
+    case IC_HEAP_GLBL:
+    case IC_RIP:
+      ICU16Cpp(i,0xB848);
+      if (i.base.ic_code==IC_RIP) {
+        ICU64Cpp(i,rip2+i.base.ic_cnt-2);
+        if (abss)
+          OptAbs(*cc.aotc,rip2+i.base.ic_cnt-8);
+      } else if (i.base.ic_code==IC_HEAP_GLBL) {
+        ICU64Cpp(i,0);
+        if (abss && !(cc.flags&CCF_ASM_EXPRESSIONS)) {
+          auto *hg=reinterpret_cast<CAOTHeapGlbl *>(i.ic_data);
+          auto *ref=static_cast<CAOTHeapGlblRef *>(OptAlloc(sizeof(CAOTHeapGlblRef)));
+          ref->next=hg->references;
+          hg->references=ref;
+          ref->rip=rip2+i.base.ic_cnt-8;
+        }
+      } else {
+        ICU64Cpp(i,i.ic_data);
+        if (abss && !(cc.flags&CCF_ASM_EXPRESSIONS))
+          OptAbs(*cc.aotc,rip2+i.base.ic_cnt-8);
+      }
+      ICStoreReg(i,i.res,REG_RAX,rip2);
+      break;
+    case IC_ADDR_IMPORT:
+      ICU8Cpp(i,0xB8);
+      ICU32Cpp(i,0);
+      if (buf && !(cc.flags&CCF_NO_ABSS))
+        OptImport(reinterpret_cast<CHashGlblVar *>(i.ic_data)->sym,rip2+i.base.ic_cnt-4,IET_IMM_U32);
+      ICU24Cpp(i,0xC06348);
+      ICStoreReg(i,i.res,REG_RAX,rip2);
+      break;
+    case IC_BR_CARRY:
+      ICFlagBranchCpp(i,rip,0x72820F,base);
+      break;
+    case IC_BR_NOT_CARRY:
+      ICFlagBranchCpp(i,rip,0x73830F,base);
+      break;
+    case IC_BR_ZERO:
+      ICTestAndBranchCpp(i,rip,0x74840F,base,rip2);
+      break;
+    case IC_BR_NOT_ZERO:
+      ICTestAndBranchCpp(i,rip,0x75850F,base,rip2);
+      break;
+    case IC_BR_MM_ZERO:
+      ICPreIncDecCpp(i,SLASH_OP_DEC,rip2);
+      ICFlagBranchCpp(i,rip,0x74840F,base);
+      break;
+    case IC_BR_MM_NOT_ZERO:
+      ICPreIncDecCpp(i,SLASH_OP_DEC,rip2);
+      ICFlagBranchCpp(i,rip,0x75850F,base);
+      break;
+    case IC_BR_EQU_EQU:
+      ICCmpAndBranchCpp(i,false,rip,0x74840F,0x74840F,0x74840F,0x74840F,base,rip2);
+      break;
+    case IC_BR_EQU_EQU2:
+      ICCmpAndBranchCpp(i,true,rip,0x74840F,0x74840F,0x74840F,0x74840F,base,rip2);
+      break;
+    case IC_BR_NOT_EQU:
+      ICCmpAndBranchCpp(i,false,rip,0x75850F,0x75850F,0x75850F,0x75850F,base,rip2);
+      break;
+    case IC_BR_NOT_EQU2:
+      ICCmpAndBranchCpp(i,true,rip,0x75850F,0x75850F,0x75850F,0x75850F,base,rip2);
+      break;
+    case IC_BR_LESS:
+      if (i.ic_flags&ICF_USE_F64)
+        r2=ICFCmpAndBranchCpp(cc,i,rip,0x72820F,0x77870F,base,rip2,r2);
+      else
+        ICCmpAndBranchCpp(i,false,rip,0x72820F,0x7C8C0F,0x77870F,0x7F8F0F,base,rip2);
+      break;
+    case IC_BR_LESS2:
+      ICCmpAndBranchCpp(i,true,rip,0x72820F,0x7C8C0F,0x77870F,0x7F8F0F,base,rip2);
+      break;
+    case IC_BR_GREATER_EQU:
+      if (i.ic_flags&ICF_USE_F64)
+        r2=ICFCmpAndBranchCpp(cc,i,rip,0x73830F,0x76860F,base,rip2,r2);
+      else
+        ICCmpAndBranchCpp(i,false,rip,0x73830F,0x7D8D0F,0x76860F,0x7E8E0F,base,rip2);
+      break;
+    case IC_BR_GREATER_EQU2:
+      ICCmpAndBranchCpp(i,true,rip,0x73830F,0x7D8D0F,0x76860F,0x7E8E0F,base,rip2);
+      break;
+    case IC_BR_GREATER:
+      if (i.ic_flags&ICF_USE_F64)
+        r2=ICFCmpAndBranchCpp(cc,i,rip,0x77870F,0x72820F,base,rip2,r2);
+      else
+        ICCmpAndBranchCpp(i,false,rip,0x77870F,0x7F8F0F,0x72820F,0x7C8C0F,base,rip2);
+      break;
+    case IC_BR_GREATER2:
+      ICCmpAndBranchCpp(i,true,rip,0x77870F,0x7F8F0F,0x72820F,0x7C8C0F,base,rip2);
+      break;
+    case IC_BR_LESS_EQU:
+      if (i.ic_flags&ICF_USE_F64)
+        r2=ICFCmpAndBranchCpp(cc,i,rip,0x76860F,0x73830F,base,rip2,r2);
+      else
+        ICCmpAndBranchCpp(i,false,rip,0x76860F,0x7E8E0F,0x73830F,0x7D8D0F,base,rip2);
+      break;
+    case IC_BR_LESS_EQU2:
+      ICCmpAndBranchCpp(i,true,rip,0x76860F,0x7E8E0F,0x73830F,0x7D8D0F,base,rip2);
+      break;
+    case IC_BR_BT:
+      ICBrBitOpsCpp(i,rip,0xA30F,0x20BA0F,0x72820F,base,rip2);
+      break;
+    case IC_BR_BTS:
+      ICBrBitOpsCpp(i,rip,0xAB0F,0x28BA0F,0x72820F,base,rip2);
+      break;
+    case IC_BR_BTR:
+      ICBrBitOpsCpp(i,rip,0xB30F,0x30BA0F,0x72820F,base,rip2);
+      break;
+    case IC_BR_BTC:
+      ICBrBitOpsCpp(i,rip,0xBB0F,0x38BA0F,0x72820F,base,rip2);
+      break;
+    case IC_BR_NOT_BT:
+      ICBrBitOpsCpp(i,rip,0xA30F,0x20BA0F,0x73830F,base,rip2);
+      break;
+    case IC_BR_NOT_BTS:
+      ICBrBitOpsCpp(i,rip,0xAB0F,0x28BA0F,0x73830F,base,rip2);
+      break;
+    case IC_BR_NOT_BTR:
+      ICBrBitOpsCpp(i,rip,0xB30F,0x30BA0F,0x73830F,base,rip2);
+      break;
+    case IC_BR_NOT_BTC:
+      ICBrBitOpsCpp(i,rip,0xBB0F,0x38BA0F,0x73830F,base,rip2);
+      break;
+    case IC_BR_AND_ZERO:
+      ICAndBranchCpp(i,rip,0x74840F,base,rip2);
+      break;
+    case IC_BR_AND_NOT_ZERO:
+      ICAndBranchCpp(i,rip,0x75850F,base,rip2);
+      break;
+    case IC_SUB_CALL:
+      lb=OptLabelFwdCpp(lb);
+      ICU8Cpp(i,0xE8);
+      ICU32Cpp(i,reinterpret_cast<uintptr_t>(lb->addr)-(rip+5));
+      break;
+    case IC_JMP: {
+      lb=OptLabelFwdCpp(lb);
+      auto addr=reinterpret_cast<uintptr_t>(lb->addr);
+      int64_t delta=addr-rip;
+      if ((i.ic_flags&ICF_SHORT_JMP) ||
+          (!buf && addr!=INVALID_PTR && INT8_MIN+5<delta && delta<INT8_MAX-5)) {
+        i.ic_flags|=ICF_SHORT_JMP;
+        n=uint64_t(delta)-2;
+        if (buf || n)
+          ICU16Cpp(i,(uint64_t(n)<<8)+0xEB);
+        else
+          i.base.ic_code=IC_NOP1;
+      } else {
+        n=addr-(rip+5);
+        ICU8Cpp(i,0xE9);
+        ICU32Cpp(i,n);
+      }
+      break;
+    }
+    case IC_LABEL:
+      lb->addr=reinterpret_cast<uint8_t *>(rip);
+      if (lb->flags&CMF_POP_CMP) {
+        ICAddRSPCpp(i,-8,false);
+        ICAddRSPCpp(i,8,false);
+      }
+      if (lb->type==CMT_ASM_LABEL)
+        lb->addr=reinterpret_cast<uint8_t *>(uint64_t(rip)+lb->rip);
+      break;
+    case IC_STR_CONST:
+    case IC_GET_LABEL:
+      n=reinterpret_cast<uintptr_t>(lb->addr)+(aot?cc.aotc->rip:base);
+      ICLeaCpp(i,ICTypeBits(i.res.type),i.res.reg,i.res.disp,MDF_RIP_DISP32+RT_PTR,0,n,cc,buf,rip2);
+      break;
+    case IC_ASM: {
+      auto *a=reinterpret_cast<CAOTABI *>(i.ic_data);
+      i.base.ic_cnt+=a->aot_U8s;
+      if (buf) {
+        MemCpy(buf+rip,a->buf,a->aot_U8s);
+        Free(a->buf);
+        a->buf=buf;
+        a->rip=rip;
+        a->rip2=rip2;
+        if (aot)
+          CmpFixUpAOTAsmCpp(cc,*a);
+        else
+          CmpFixUpJITAsmCpp(cc,*a);
+        return true;
+      }
+      break;
+    }
+    case IC_CALL:
+      n=uint64_t(i.ic_data)-(uint64_t(rip2)+5);
+      if ((n<INT32_MIN || n>INT32_MAX) && !aot) {
+        ICU16Cpp(i,0xBB48);
+        ICU64Cpp(i,i.ic_data);
+        ICU16Cpp(i,0xD3FF);
+      } else {
+        ICU8Cpp(i,0xE8);
+        ICU32Cpp(i,n);
+      }
+      break;
+    case IC_CALL_EXTERN:
+      ICU8Cpp(i,0xE8);
+      ICU32Cpp(i,0);
+      if (buf) {
+        auto *f=reinterpret_cast<CHashFun *>(i.ic_data);
+        auto *eu=static_cast<CExternUsage *>(OptAlloc(sizeof(CExternUsage)));
+        eu->next=static_cast<CExternUsage *>(f->ext_lst);
+        f->ext_lst=eu;
+        eu->rip=rip2+1;
+      }
+      break;
+    case IC_CALL_INDIRECT2:
+      ICU16Cpp(i,0xBB48);
+      if (aot)
+        n=rip2+i.base.ic_cnt;
+      ICU64Cpp(i,i.ic_data);
+      ICU16Cpp(i,0x13FF);
+      if (abss)
+        OptAbs(*cc.aotc,n);
+      break;
+    case IC_CALL_IMPORT: {
+      bool wide=GetOptionCpp(OPTf_USE_IMM64);
+      if (wide) {
+        ICU16Cpp(i,0xBB48);
+        ICU64Cpp(i,0);
+      } else {
+        ICU8Cpp(i,0xE8);
+        ICU32Cpp(i,0);
+      }
+      if (buf)
+        OptImport(reinterpret_cast<CHashFun *>(i.ic_data)->cls.sym,rip2+i.base.ic_cnt-(wide?8:4),
+                  wide?IET_IMM_I64:IET_REL_I32);
+      if (wide)
+        ICU16Cpp(i,0xD3FF);
+      break;
+    }
+    default: {
+      uint64_t pass=cc.pass;
+      PrintCpp("Pass:%d Missing IC hndlr\n",1,&pass);
+      ICPutCpp(cc,i);
+      LexExceptCpp(cc,"Compiler Optimization Error at ");
+    }
+  }
+  i.ic_flags&=~ICF_CODE_FINAL;
+  return false;
+}
+
+static uint64_t OptSavedRegs(const CHashFun &f)
+{
+  if (f.cls.flags&FF_INTERRUPT)
+    return REGG_CLOBBERED|(f.used_reg_mask&(OPT_LOCAL_REGS|REGG_STK_TMP));
+  return f.used_reg_mask&OPT_LOCAL_REGS;
+}
+
+static void OptPort(CIntermediateCodeABI &i,int64_t rip,bool out,int width)
+{
+  auto &port=out?i.arg2:i.arg1;
+  bool imm=ICMode(port,MDF_IMM);
+  if (!imm)
+    ICLoadReg(i,REG_RDX,port,rip);
+  if (out)
+    ICLoadReg(i,REG_RAX,i.arg1,rip);
+  else
+    ICU16Cpp(i,0xC033);
+  bool small=imm && port.disp<=UINT8_MAX;
+  if (imm && !small)
+    ICU32Cpp(i,0xBA66+(uint64_t(port.disp)<<16));
+  uint8_t op=(small?0xE4:0xEC)+(out?2:0)+(width!=1);
+  if (width==2)
+    ICU8Cpp(i,0x66);
+  ICU8Cpp(i,op);
+  if (small)
+    ICU8Cpp(i,port.disp);
+}
+
+static bool OptBitUnused(const CCmpCtrl &cc,const CIntermediateCodeABI &i)
+{
+  // At the queue head, the slot after CIntermediateCodeBase holds cc.ps.
+  auto *next=i.base.next;
+  if (&next->base==&cc.coc.coc_head)
+    return reinterpret_cast<uintptr_t>(cc.ps)&ICF_RES_NOT_USED;
+  return next->ic_flags&ICF_RES_NOT_USED;
+}
+
+static bool OptInstruction(CCmpCtrl &cc,CIntermediateCodeABI &i,int64_t rip,uint8_t *buf,
+                           int64_t rip2,const COptReg *regs,uint64_t &r2,int64_t &n)
+{
+  auto &a=i.arg1;
+  auto &b=i.arg2;
+  auto &res=i.res;
+  auto *f=cc.htc.fun;
+  auto base=reinterpret_cast<uintptr_t>(buf);
+  switch (i.base.ic_code) {
+    case IC_LEAVE:
+      if (f)
+        ICPopRegsCpp(i,OptSavedRegs(*f));
+      if (i.ic_data<=INT16_MAX)
+        ICU8Cpp(i,i.ic_data?0xC9:0x5D);
+      else {
+        ICAddRSPCpp(i,i.ic_data);
+        ICU8Cpp(i,0x5D);
+      }
+      if (f && (f->cls.flags&FF_INTERRUPT)) {
+        if (f->cls.flags&FF_HASERRCODE)
+          ICAddRSPCpp(i,8);
+        ICU16Cpp(i,0xCF48);
+      } else if (f && f->arg_cnt && FunPopsArgs(*f)) {
+        ICU8Cpp(i,0xC2);
+        ICU16Cpp(i,f->arg_cnt<<3);
+      } else
+        ICU8Cpp(i,0xC3);
+      break;
+    case IC_RET:
+      ICU8Cpp(i,0xC3);
+      break;
+    case IC_FS:
+      ICZeroCpp(i,REG_RAX);
+      ICU32Cpp(i,0x8B4864);
+      break;
+    case IC_GS:
+      ICZeroCpp(i,REG_RAX);
+      ICU32Cpp(i,0x8B4865);
+      break;
+    case IC_MOV_FS:
+      ICZeroCpp(i,REG_RAX);
+      ICU8Cpp(i,0x64);
+      ICMovCpp(i,ICTypeBits(res.type),res.reg,res.disp,
+               MDF_DISP+CmpRawTypeCpp(i.ic_class),REG_RAX,i.ic_data,rip2);
+      break;
+    case IC_MOV_GS:
+      ICZeroCpp(i,REG_RAX);
+      ICU8Cpp(i,0x65);
+      ICMovCpp(i,ICTypeBits(res.type),res.reg,res.disp,
+               MDF_DISP+CmpRawTypeCpp(i.ic_class),REG_RAX,i.ic_data,rip2);
+      break;
+    case IC_HOLYC_TYPECAST:
+      ICArgMov(i,res,a,rip2);
+      break;
+    case IC_COM:
+      ICUnariesCpp(i,SLASH_OP_NOT,rip2);
+      break;
+    case IC_NOT:
+      ICNotCpp(i,rip2);
+      break;
+    case IC_UNARY_MINUS:
+      if (res.type.raw_type==RT_F64)
+        ICFUnaryMinusCpp(cc,i,base,rip2);
+      else
+        ICUnariesCpp(i,SLASH_OP_NEG,rip2);
+      break;
+    case IC_ADDR:
+    case IC_MOV:
+      ICArgMov(i,res,a,rip2);
+      break;
+    case IC_DEREF:
+      ICDerefCpp(i,rip2);
+      break;
+    case IC_DEREF_PP:
+      ICDerefPostIncDecCpp(i,SLASH_OP_INC,rip2);
+      break;
+    case IC_DEREF_MM:
+      ICDerefPostIncDecCpp(i,SLASH_OP_DEC,rip2);
+      break;
+    case IC__PP:
+      if (i.ic_flags&ICF_USE_INT)
+        ICPostIncDecCpp(i,SLASH_OP_INC,rip2);
+      else
+        ICFPostIncDecCpp(cc,i,CMP_TEMPLATE_INC,rip2);
+      break;
+    case IC__MM:
+      if (i.ic_flags&ICF_USE_INT)
+        ICPostIncDecCpp(i,SLASH_OP_DEC,rip2);
+      else
+        ICFPostIncDecCpp(cc,i,CMP_TEMPLATE_DEC,rip2);
+      break;
+    case IC_PP_:
+      if (i.ic_flags&ICF_USE_INT)
+        ICPreIncDecCpp(i,SLASH_OP_INC,rip2);
+      else
+        ICFPreIncDecCpp(cc,i,CMP_TEMPLATE_INC,rip2);
+      break;
+    case IC_MM_:
+      if (i.ic_flags&ICF_USE_INT)
+        ICPreIncDecCpp(i,SLASH_OP_DEC,rip2);
+      else
+        ICFPreIncDecCpp(cc,i,CMP_TEMPLATE_DEC,rip2);
+      break;
+    case IC_LEA:
+      ICLeaCpp(i,ICTypeBits(res.type),res.reg,res.disp,ICTypeBits(a.type),a.reg,a.disp,cc,buf,rip2);
+      break;
+    case IC_POWER:
+      ICFPowCpp(cc,i,buf,rip2);
+      break;
+    case IC_SHL:
+      ICShiftCpp(i,ICTypeBits(res.type),res.reg,res.disp,ICTypeBits(a.type),a.reg,a.disp,
+                   ICTypeBits(b.type),b.reg,b.disp,0xE0D1E0D3E0C1,0xE0D1E0D3E0C1,rip2);
+      break;
+    case IC_SHR:
+      ICShiftCpp(i,ICTypeBits(res.type),res.reg,res.disp,ICTypeBits(a.type),a.reg,a.disp,
+                   ICTypeBits(b.type),b.reg,b.disp,0xE8D1E8D3E8C1,0xF8D1F8D3F8C1,rip2);
+      break;
+    case IC_MUL:
+      if (i.ic_flags&ICF_USE_INT)
+        ICMulCpp(i,rip2);
+      else
+        ICFMulCpp(cc,i,base,rip2);
+      break;
+    case IC_DIV:
+      if (i.ic_flags&ICF_USE_INT)
+        ICDivCpp(i,rip2);
+      else
+        ICFDivCpp(cc,i,base,rip2);
+      break;
+    case IC_MOD:
+      if (i.ic_flags&ICF_USE_INT)
+        ICModCpp(i,rip2);
+      else
+        ICFModCpp(cc,i,rip2);
+      break;
+    case IC_AND:
+      ICAddEctCpp(i,ICTypeBits(res.type),res.reg,res.disp,ICTypeBits(a.type),a.reg,a.disp,
+                   ICTypeBits(b.type),b.reg,b.disp,0x23,rip2);
+      break;
+    case IC_OR:
+      ICAddEctCpp(i,ICTypeBits(res.type),res.reg,res.disp,ICTypeBits(a.type),a.reg,a.disp,
+                   ICTypeBits(b.type),b.reg,b.disp,0x0B,rip2);
+      break;
+    case IC_XOR:
+      ICAddEctCpp(i,ICTypeBits(res.type),res.reg,res.disp,ICTypeBits(a.type),a.reg,a.disp,
+                   ICTypeBits(b.type),b.reg,b.disp,0x33,rip2);
+      break;
+    case IC_ADD:
+      if (i.ic_flags&ICF_USE_INT)
+        ICAddEctCpp(i,ICTypeBits(res.type),res.reg,res.disp,ICTypeBits(a.type),a.reg,a.disp,
+                   ICTypeBits(b.type),b.reg,b.disp,0x03,rip2);
+      else
+        ICFAddCpp(cc,i,base,rip2);
+      break;
+    case IC_SUB:
+      if (i.ic_flags&ICF_USE_INT)
+        ICSubCpp(i,ICTypeBits(res.type),res.reg,res.disp,ICTypeBits(a.type),a.reg,a.disp,
+                   ICTypeBits(b.type),b.reg,b.disp,rip2);
+      else
+        ICFSubCpp(cc,i,base,rip2);
+      break;
+    case IC_EQU_EQU:
+      ICCmpCpp(i,0x75,0x75,rip2);
+      break;
+    case IC_NOT_EQU:
+      ICCmpCpp(i,0x74,0x74,rip2);
+      break;
+    case IC_LESS:
+      if (i.ic_flags&ICF_USE_INT)
+        ICCmpCpp(i,0x73,0x7D,rip2);
+      else
+        ICFCmpCpp(cc,i,CMP_TEMPLATE_LESS,rip2);
+      break;
+    case IC_GREATER_EQU:
+      if (i.ic_flags&ICF_USE_INT)
+        ICCmpCpp(i,0x72,0x7C,rip2);
+      else
+        ICFCmpCpp(cc,i,CMP_TEMPLATE_GREATER_EQU,rip2);
+      break;
+    case IC_GREATER:
+      if (i.ic_flags&ICF_USE_INT)
+        ICCmpCpp(i,0x76,0x7E,rip2);
+      else
+        ICFCmpCpp(cc,i,CMP_TEMPLATE_GREATER,rip2);
+      break;
+    case IC_LESS_EQU:
+      if (i.ic_flags&ICF_USE_INT)
+        ICCmpCpp(i,0x77,0x7F,rip2);
+      else
+        ICFCmpCpp(cc,i,CMP_TEMPLATE_LESS_EQU,rip2);
+      break;
+    case IC_AND_AND:
+      ICAndAndCpp(i,rip2);
+      break;
+    case IC_OR_OR:
+      ICOrOrCpp(i,rip2);
+      break;
+    case IC_XOR_XOR:
+      ICXorXorCpp(i,rip2);
+      break;
+    case IC_ASSIGN:
+      ICAssignCpp(i,rip2);
+      break;
+    case IC_ASSIGN_PP:
+      ICAssignPostIncDecCpp(i,SLASH_OP_INC,rip2);
+      break;
+    case IC_ASSIGN_MM:
+      ICAssignPostIncDecCpp(i,SLASH_OP_DEC,rip2);
+      break;
+    case IC_SHL_EQU:
+      ICShiftEquCpp(i,i.arg1_type_pointed_to,ICTypeBits(res.type),res.reg,res.disp,
+                   ICTypeBits(a.type),a.reg,a.disp,
+                   ICTypeBits(b.type),b.reg,b.disp,0xE0D1E0D3E0C1,0xE0D1E0D3E0C1,rip2);
+      break;
+    case IC_SHR_EQU:
+      ICShiftEquCpp(i,i.arg1_type_pointed_to,ICTypeBits(res.type),res.reg,res.disp,
+                   ICTypeBits(a.type),a.reg,a.disp,
+                   ICTypeBits(b.type),b.reg,b.disp,0xE8D1E8D3E8C1,0xF8D1F8D3F8C1,rip2);
+      break;
+    case IC_MUL_EQU:
+      if (i.ic_flags&ICF_USE_INT)
+        ICMulEquCpp(i,rip2);
+      else
+        ICFOpEquCpp(cc,i,SLASH_OP_FMUL,base,rip2);
+      break;
+    case IC_DIV_EQU:
+      if (i.ic_flags&ICF_USE_INT)
+        ICDivEquCpp(i,false,rip2);
+      else
+        ICFOpEquCpp(cc,i,SLASH_OP_FDIV,base,rip2);
+      break;
+    case IC_MOD_EQU:
+      if (i.ic_flags&ICF_USE_INT)
+        ICDivEquCpp(i,true,rip2);
+      else
+        ICFModEquCpp(cc,i,rip2);
+      break;
+    case IC_AND_EQU:
+      ICAndEquCpp(i,rip2);
+      break;
+    case IC_OR_EQU:
+      ICOrEquCpp(i,rip2);
+      break;
+    case IC_XOR_EQU:
+      ICXorEquCpp(i,rip2);
+      break;
+    case IC_ADD_EQU:
+      if (i.ic_flags&ICF_USE_INT)
+        ICAddSubEctEquCpp(i,i.arg1_type_pointed_to,ICTypeBits(res.type),res.reg,res.disp,
+                   ICTypeBits(a.type),a.reg,a.disp,
+                   ICTypeBits(b.type),b.reg,b.disp,0x010000000003,rip2);
+      else
+        ICFOpEquCpp(cc,i,SLASH_OP_FADD,base,rip2);
+      break;
+    case IC_SUB_EQU:
+      if (i.ic_flags&ICF_USE_INT)
+        ICAddSubEctEquCpp(i,i.arg1_type_pointed_to,ICTypeBits(res.type),res.reg,res.disp,
+                   ICTypeBits(a.type),a.reg,a.disp,
+                   ICTypeBits(b.type),b.reg,b.disp,0x29000000052B,rip2);
+      else
+        ICFOpEquCpp(cc,i,SLASH_OP_FSUB,base,rip2);
+      break;
+    case IC_SHL_CONST:
+      ICShiftCpp(i,ICTypeBits(res.type),res.reg,res.disp,ICTypeBits(a.type),a.reg,a.disp,
+                 MDF_IMM+RT_I64,0,i.ic_data,0xE0D1E0D3E0C1,0xE0D1E0D3E0C1,rip2);
+      break;
+    case IC_SHR_CONST:
+      ICShiftCpp(i,ICTypeBits(res.type),res.reg,res.disp,ICTypeBits(a.type),a.reg,a.disp,
+                 MDF_IMM+RT_I64,0,i.ic_data,0xE8D1E8D3E8C1,0xF8D1F8D3F8C1,rip2);
+      break;
+    case IC_ADD_CONST:
+      ICAddSubEctImmCpp(i,ICTypeBits(res.type),res.reg,res.disp,ICTypeBits(a.type),a.reg,a.disp,
+                        i.ic_data,0x0003,rip2);
+      break;
+    case IC_SUB_CONST:
+      ICAddSubEctImmCpp(i,ICTypeBits(res.type),res.reg,res.disp,ICTypeBits(a.type),a.reg,a.disp,
+                        i.ic_data,0x052B,rip2);
+      break;
+    case IC_ENTER:
+      ICU32Cpp(i,0xEC8B4855);
+      if (i.ic_data)
+        ICAddRSPCpp(i,0ULL-i.ic_data,false);
+      if (f) {
+        if (!(f->cls.flags&FF_INTERRUPT) && sys_var_init_flag && n)
+          ICLocalVarInitCpp(i);
+        ICPushRegsCpp(i,OptSavedRegs(*f));
+        for (n=0;n<REG_REGS_NUM;n++)
+          if (regs[n].offset>0 && regs[n].offset!=INT64_MAX) {
+            auto *c=OptClassFwd(regs[n].m->member_class);
+            ICMovCpp(i,MDF_REG+RT_I64,n,0,MDF_DISP+c->raw_type,REG_RBP,regs[n].offset,rip2);
+          }
+      }
+      break;
+    case IC_ADD_RSP:
+      ICAddRSPCpp(i,i.ic_data);
+      break;
+    case IC_CALL_INDIRECT:
+      if (i.ic_data>=INT8_MIN && i.ic_data<=INT8_MAX) {
+        ICU24Cpp(i,0x2454FF);
+        ICU8Cpp(i,i.ic_data);
+      } else {
+        ICU24Cpp(i,0x2494FF);
+        ICU32Cpp(i,i.ic_data);
+      }
+      break;
+    case IC_PUSH:
+      ICPushCpp(i,ICTypeBits(a.type),a.reg,a.disp,rip2);
+      break;
+    case IC_POP:
+      ICU8Cpp(i,0x58);
+      break;
+    case IC_INVLPG:
+      ICLoadReg(i,REG_RAX,a,rip2);
+      ICU24Cpp(i,0x38010F);
+      break;
+    case IC_CLFLUSH:
+      ICLoadReg(i,REG_RAX,a,rip2);
+      ICU24Cpp(i,0x38AE0F);
+      break;
+    case IC_GET_RFLAGS:
+      ICU8Cpp(i,0x9C);
+      ICPopCpp(i,MDF_REG+RT_I64,REG_RAX,0,rip2);
+      break;
+    case IC_CARRY:
+      ICU24Cpp(i,0xC0920F);
+      ICU24Cpp(i,0x01E083);
+      break;
+    case IC_RDTSC:
+      ICCopyTemplateCpp(cc,i,CMP_TEMPLATE_RDTSC,true,false,false,CN_INST);
+      break;
+    case IC_SET_RFLAGS:
+      ICPushCpp(i,ICTypeBits(a.type),a.reg,a.disp,rip2);
+      ICU8Cpp(i,0x9D);
+      break;
+    case IC_GET_RBP:
+      ICMovCpp(i,MDF_REG+RT_I64,REG_RAX,0,MDF_REG+RT_I64,REG_RBP,0,rip2);
+      break;
+    case IC_SET_RBP:
+      ICLoadReg(i,REG_RBP,a,rip2);
+      break;
+    case IC_GET_RSP:
+      ICMovCpp(i,MDF_REG+RT_I64,REG_RAX,0,MDF_REG+RT_I64,REG_RSP,0,rip2);
+      break;
+    case IC_SET_RSP:
+      ICLoadReg(i,REG_RSP,a,rip2);
+      break;
+    case IC_RETURN_VAL:
+    case IC_SET_RAX:
+      ICLoadReg(i,REG_RAX,a,rip2);
+      break;
+    case IC_RETURN_VAL2:
+    case IC_GET_RAX:
+      break;
+    case IC_BT:
+      ICBitOps(i,a,b,OptBitUnused(cc,i),0xA30F,0x20BA0F,rip2);
+      break;
+    case IC_BTS:
+    case IC_LBTS:
+      ICBitOps(i,a,b,OptBitUnused(cc,i),0xAB0F,0x28BA0F,rip2);
+      break;
+    case IC_BTR:
+    case IC_LBTR:
+      ICBitOps(i,a,b,OptBitUnused(cc,i),0xB30F,0x30BA0F,rip2);
+      break;
+    case IC_BTC:
+    case IC_LBTC:
+      ICBitOps(i,a,b,OptBitUnused(cc,i),0xBB0F,0x38BA0F,rip2);
+      break;
+    case IC_BSF:
+      ICLoadReg(i,REG_RAX,a,rip2);
+      ICU32Cpp(i,0xC0BC0F48);
+      ICU16Cpp(i,0x0375);
+      ICU24Cpp(i,0xD0F748);
+      break;
+    case IC_BSR:
+      ICLoadReg(i,REG_RAX,a,rip2);
+      ICU32Cpp(i,0xC0BD0F48);
+      ICU16Cpp(i,0x0375);
+      ICU24Cpp(i,0xD0F748);
+      break;
+    case IC_SIGN_I64:
+      ICLoadReg(i,REG_RAX,a,rip2);
+      ICCopyTemplateCpp(cc,i,CMP_TEMPLATE_SIGN_I64,true,false,false,CN_INST);
+      break;
+    case IC_TOUPPER:
+      ICToUpperCpp(i,rip2);
+      break;
+    case IC_TO_I64:
+      ICToI64Cpp(cc,i,rip2);
+      break;
+    case IC_TO_F64:
+      ICToF64Cpp(cc,i,rip2);
+      break;
+    case IC_TO_BOOL:
+      ICToBoolCpp(&cc,i,rip2);
+      break;
+    case IC_SQR:
+      ICFTemplateFunCpp(cc,i,CMP_TEMPLATE_SQR,rip2);
+      break;
+    case IC_ABS:
+      ICFTemplateFunCpp(cc,i,CMP_TEMPLATE_ABS,rip2);
+      break;
+    case IC_SQRT:
+      ICFTemplateFunCpp(cc,i,CMP_TEMPLATE_SQRT,rip2);
+      break;
+    case IC_SIN:
+      ICFTemplateFunCpp(cc,i,CMP_TEMPLATE_SIN,rip2);
+      break;
+    case IC_COS:
+      ICFTemplateFunCpp(cc,i,CMP_TEMPLATE_COS,rip2);
+      break;
+    case IC_TAN:
+      ICFTemplateFunCpp(cc,i,CMP_TEMPLATE_TAN,rip2);
+      break;
+    case IC_ATAN:
+      ICFTemplateFunCpp(cc,i,CMP_TEMPLATE_ATAN,rip2);
+      break;
+    case IC_ABS_I64:
+      ICLoadReg(i,REG_RAX,a,rip2);
+      ICU24Cpp(i,0xC08548);
+      ICU16Cpp(i,0x0379);
+      ICU24Cpp(i,0xD8F748);
+      break;
+    case IC_MIN_I64:
+      ICMinMaxCpp(i,0x4F,rip2);
+      break;
+    case IC_MAX_I64:
+      ICMinMaxCpp(i,0x4C,rip2);
+      break;
+    case IC_MIN_U64:
+      ICMinMaxCpp(i,0x47,rip2);
+      break;
+    case IC_MAX_U64:
+      ICMinMaxCpp(i,0x42,rip2);
+      break;
+    case IC_MOD_U64:
+      ICModU64Cpp(i,rip2);
+      break;
+    case IC_SQR_I64:
+      ICSqrCpp(i,SLASH_OP_IMUL,rip2);
+      break;
+    case IC_SQR_U64:
+      ICSqrCpp(i,SLASH_OP_MUL,rip2);
+      break;
+    case IC_SWAP_U8:
+    case IC_SWAP_U16:
+    case IC_SWAP_U32:
+    case IC_SWAP_I64:
+      ICSwapCpp(i,rip2);
+      break;
+    case IC_QUE_INIT:
+      ICQueInitCpp(i,rip2);
+      break;
+    case IC_QUE_INS:
+      ICQueInsCpp(i,rip2);
+      break;
+    case IC_QUE_INS_REV:
+      ICQueInsRevCpp(i,rip2);
+      break;
+    case IC_QUE_REM:
+      ICQueRemCpp(i,rip2);
+      break;
+    case IC_STRLEN:
+      ICLoadReg(i,REG_RAX,a,rip2);
+      ICCopyTemplateCpp(cc,i,CMP_TEMPLATE_STRLEN,true,false,false,CN_INST);
+      break;
+    case IC_IN_U32:  OptPort(i,rip2,false,4); break;
+    case IC_IN_U16:  OptPort(i,rip2,false,2); break;
+    case IC_IN_U8:   OptPort(i,rip2,false,1); break;
+    case IC_OUT_U32: OptPort(i,rip2,true,4); break;
+    case IC_OUT_U16: OptPort(i,rip2,true,2); break;
+    case IC_OUT_U8:  OptPort(i,rip2,true,1); break;
+    case IC_NOBOUND_SWITCH:
+    case IC_SWITCH:
+      ICSwitchCpp(i,rip,i.base.ic_code==IC_NOBOUND_SWITCH,cc,base,rip2);
+      break;
+    case IC_CALL_START:
+    case IC_PUSH_REGS:
+      ICPushRegsCpp(i,i.ic_data);
+      break;
+    case IC_CALL_END:
+      ICPopRegsCpp(i,i.ic_data);
+      if (res.type.mode)
+        ICStoreReg(i,res,REG_RAX,rip2);
+      break;
+    case IC_POP_REGS:
+      ICPopRegsCpp(i,i.ic_data);
+      break;
+    case IC_PUSH_CMP:
+    case IC_CALL_END2:
+    case IC_END:
+    case IC_ADD_RSP1:
+      break;
+    default:
+      return OptPatch(cc,i,rip,buf,rip2,r2,n);
+  }
+  return false;
+}
+
+static void OptResult(CCmpCtrl &cc,CIntermediateCodeABI &i,int64_t rip)
+{
+  auto &res=i.res;
+  if (!res.type.mode)
+    return;
+  if (i.ic_flags&ICF_RES_TO_F64) {
+    if (i.base.ic_code==IC_PUSH_CMP) {
+      ICU24Cpp(i,0x242CDF);
+      ICU24Cpp(i,0x241CDD);
+    } else {
+      ICFCvtCpp(cc,i,REG_RAX,ICTypeBits(res.type),res.reg,res.disp,false,CN_RES,rip);
+      if (!(i.ic_flags&(1LL<<(ICf_DONT_POP_FLOAT0+cc.cur_ic_float_op_num-1))))
+        ICStoreReg(i,res,REG_RAX,rip);
+    }
+  } else if (i.ic_flags&ICF_RES_TO_INT) {
+    ICFCvtCpp(cc,i,REG_RAX,ICTypeBits(res.type),res.reg,res.disp,true,CN_RES,rip);
+    ICStoreReg(i,res,REG_RAX,rip);
+  }
+}
+
+static int64_t OptData(CCmpCtrl &cc,int64_t rip,uint8_t *buf)
+{
+  auto *end=reinterpret_cast<CCodeMisc *>(&cc.coc.coc_next_misc);
+  for (auto *lb=cc.coc.coc_next_misc;lb!=end;lb=lb->next) {
+    switch (lb->type) {
+      case CMT_STR_CONST:
+        lb->addr=reinterpret_cast<uint8_t *>(rip);
+        if (buf)
+          MemCpy(buf+rip,lb->str,lb->st_len);
+        rip+=lb->st_len;
+        break;
+      case CMT_JMP_TABLE: {
+        lb->addr=reinterpret_cast<uint8_t *>(rip);
+        int width=(lb->flags&(CMF_I8_JMP_TABLE|CMF_U8_JMP_TABLE))?1:
+                  (lb->flags&(CMF_I16_JMP_TABLE|CMF_U16_JMP_TABLE))?2:4;
+        if (buf) {
+          auto *p=buf+rip;
+          for (int64_t j=0;j<lb->range;j++,p+=width) {
+            auto addr=reinterpret_cast<uintptr_t>(lb->jmp_table[j]->addr);
+            if (width!=4)
+              addr-=reinterpret_cast<uintptr_t>(lb->begin->addr);
+            else if ((cc.flags&CCF_AOT_COMPILE) && !(cc.flags&CCF_NO_ABSS)) {
+              OptAbs(*cc.aotc,cc.aotc->rip+rip+4*j,AAT_ADD_U32);
+              addr+=cc.aotc->rip;
+            } else
+              addr+=reinterpret_cast<uintptr_t>(buf);
+            MemCpy(p,&addr,width);
+          }
+        }
+        rip+=width*lb->range;
+        break;
+      }
+      case CMT_FLOAT_CONSTS:
+        lb->addr=reinterpret_cast<uint8_t *>(rip);
+        if (buf)
+          MemCpy(buf+rip,lb->float_consts,lb->num_consts*8);
+        rip+=lb->num_consts*8;
+        break;
+    }
+  }
+  return rip;
+}
+
+extern "C" int64_t OptPass789ACpp(CCmpCtrl &cc,const COptReg *regs,uint8_t *buf,CDbgInfo **dbg)
+{
+  // IC_ENTER reads the pass scratch value before the first register loop.
+  // With initialization enabled, TempleOS emits the fill on entry.
+  int64_t rip=0,n=1;
+  uint64_t r2=0;
+  auto start=(cc.flags&CCF_AOT_COMPILE)?cc.aotc->rip:reinterpret_cast<uintptr_t>(buf);
+  auto lines=uint64_t(cc.max_line)+1-cc.min_line;
+  CDbgInfo *info=nullptr;
+  uint32_t *body=nullptr;
+  if (dbg) {
+    if (lines>(SIZE_MAX-sizeof(CDbgInfo))/4)
+      RaiseHolyC(COMPILER_ERROR);
+    *dbg=info=static_cast<CDbgInfo *>(OptAlloc(sizeof(CDbgInfo)+4*lines));
+    info->min_line=cc.min_line;
+    info->max_line=cc.max_line;
+    body=info->body;
+    body[0]=start;
+  }
+  bool trace=cc.saved_pass_trace&(1ULL<<(cc.pass&63));
+  if ((cc.flags&CCF_PASS_TRACE_PRESENT) && trace)
+    PrintCpp("$BK,1$$LTRED$$IV,1$This code gets merged together and patched.\n"
+             "$FG$$IV,0$$BK,0$",0,nullptr);
+
+  cc.last_float_op_ic=nullptr;
+  auto &head=cc.coc.coc_head;
+  head.ic_last_start=-1;
+  head.ic_cnt=0;
+  for (auto *p=head.next;p->base.ic_code;) {
+    auto &i=*p;
+    p=i.base.next;
+    if ((i.ic_flags&ICF_PASS_TRACE) && trace)
+      ICPutCpp(cc,i);
+    int64_t rip2=start+rip;
+    cc.cur_ic_float_op_num=0;
+    bool skip_copy=false;
+    CICArg saved[3];
+    if (!(i.ic_flags&ICF_CODE_FINAL)) {
+      i.ic_flags=(i.ic_flags&~(ICF_PREV_DELETED|ICF_DONT_RESTORE))|ICF_CODE_FINAL;
+      if (cc.pass==7) {
+        cc.dont_push_float=bool(i.ic_flags&(1LL<<ICf_DONT_PUSH_FLOAT0));
+        i.ic_flags&=~(1LL<<ICf_DONT_PUSH_FLOAT0);
+      }
+      MemCpy(saved,&i.arg1,sizeof(saved));
+      i.base.ic_cnt=0;
+      i.base.ic_last_start=-1;
+      OptConvert(cc,i,i.arg2,REG_RAX,ICF_ARG2_TO_F64,ICF_ARG2_TO_INT,CN_A2,rip2);
+      OptConvert(cc,i,i.arg1,REG_RDX,ICF_ARG1_TO_F64,ICF_ARG1_TO_INT,CN_A1,rip2);
+      if (i.base.ic_code==IC_NOP1 || i.base.ic_code==IC_NOP2) {
+        OptFreeCpp(&i);
+        continue;
+      }
+      skip_copy=OptInstruction(cc,i,rip,buf,rip2,regs,r2,n);
+      if (!skip_copy)
+        OptResult(cc,i,rip2);
+      if (!(i.ic_flags&(ICF_CODE_FINAL|ICF_DONT_RESTORE)))
+        MemCpy(&i.arg1,saved,sizeof(saved));
+    }
+    int64_t cnt=i.base.ic_cnt;
+    if (!skip_copy) {
+      if (i.ic_flags&ICF_DEL_PREV_INS) {
+        if (cc.pass>8)
+          cnt=i.base.ic_last_start;
+        i.ic_flags&=~ICF_DEL_PREV_INS;
+      }
+      if (uint64_t(cnt)>sizeof(i.ic_body) && (buf || i.base.ic_code!=IC_ASM))
+        RaiseHolyC(COMPILER_ERROR);
+      if (cnt && buf)
+        MemCpy(buf+rip,i.ic_body,cnt);
+    }
+    if (body && cc.min_line<=i.ic_line && i.ic_line<=cc.max_line) {
+      n=i.ic_line-cc.min_line;
+      if (!body[n])
+        body[n]=rip2;
+    }
+    if ((i.ic_flags&ICF_PASS_TRACE) && trace && cnt) {
+      PrintCpp("$RED$",0,nullptr);
+      UnCpp(buf?buf+rip:i.ic_body,cnt,64);
+      PrintCpp("$FG$",0,nullptr);
+    }
+    rip+=cnt;
+    if (i.base.ic_cnt>=int(sizeof(i.ic_body)) && i.base.ic_code!=IC_ASM)
+      RaiseHolyC(COMPILER_ERROR);
+  }
+  rip=OptData(cc,rip,buf);
+  if (body)
+    body[lines]=start+rip;
+  return rip;
+}
+
 // The reference's OptPass789A repeats code layout until sizes stop
 // shrinking. The emitter records offsets and this pass selects smaller
 // encodings for the next layout.

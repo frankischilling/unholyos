@@ -310,7 +310,7 @@ static void ICSwitchAddr(CCmpCtrl &cc,CIntermediateCodeABI &i,uintptr_t addr,
     if (!a)
       RaiseHolyC(0x6D654D74754FULL);
     a->next=cc.aotc->abss;
-    a->type=4; // AAT_ADD_U32
+    a->type=AAT_ADD_U32;
     cc.aotc->abss=a;
     a->rip=uint64_t(rip)+i.base.ic_cnt;
     buf=cc.aotc->rip;
