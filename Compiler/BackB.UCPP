@@ -8,8 +8,8 @@ extern "C" void ICUnariesCpp(CIntermediateCodeABI &i,uint64_t op,int64_t rip)
   ICStoreReg(i,i.res,REG_RAX,rip);
 }
 
-static int64_t ICRegOrLoad(CIntermediateCodeABI &i,const CICArg &a,int64_t r,int64_t rip,
-                           bool allow_rax=true)
+int64_t ICRegOrLoad(CIntermediateCodeABI &i,const CICArg &a,int64_t r,int64_t rip,
+                    bool allow_rax)
 {
   if (ICMode(a,MDF_REG) && (allow_rax || a.reg!=REG_RAX))
     return a.reg;
@@ -88,7 +88,7 @@ static bool ICImm32(const CICArg &a)
   return ICMode(a,MDF_IMM) && INT32_MIN<=a.disp && a.disp<=INT32_MAX;
 }
 
-static void ICCmpImm(CIntermediateCodeABI &i,int64_t r,int64_t j,bool mem=false,int64_t d=0)
+void ICCmpImm(CIntermediateCodeABI &i,int64_t r,int64_t j,bool mem,int64_t d)
 {
   const bool small=INT8_MIN<=j && j<=INT8_MAX;
   uint32_t op=(small ? 0x388348 : 0x388148)+(r>7)+((r&7)<<16);
@@ -109,7 +109,7 @@ static void ICCmpImm(CIntermediateCodeABI &i,int64_t r,int64_t j,bool mem=false,
     ICU32Cpp(i,j);
 }
 
-static void ICCmpRegs(CIntermediateCodeABI &i,int64_t r1,int64_t r2)
+void ICCmpRegs(CIntermediateCodeABI &i,int64_t r1,int64_t r2)
 {
   ICU24Cpp(i,0xC03B48+(r2>7)+4*(r1>7)+((r2&7)<<16)+((r1&7)<<19));
 }
@@ -222,12 +222,12 @@ extern "C" void ICToBoolCpp(CCmpCtrl *,CIntermediateCodeABI &i,int64_t rip)
   ICU32Cpp(i,0xC0B60F48);
 }
 
-static CICArg ICDerefArg(uint8_t t,int64_t r)
+CICArg ICDerefArg(uint8_t t,int64_t r)
 {
   return {{t,MDF_DISP>>8},uint16_t(r),0};
 }
 
-static void ICArgMov(CIntermediateCodeABI &i,const CICArg &dst,const CICArg &src,int64_t rip)
+void ICArgMov(CIntermediateCodeABI &i,const CICArg &dst,const CICArg &src,int64_t rip)
 {
   ICMovCpp(i,ICTypeBits(dst.type),dst.reg,dst.disp,ICTypeBits(src.type),src.reg,src.disp,rip);
 }

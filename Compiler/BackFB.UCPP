@@ -78,14 +78,11 @@ extern "C" void ICFOpEquCpp(CCmpCtrl &cc,CIntermediateCodeABI &i,uint64_t op,
   }
 }
 
-void ICBranch(CIntermediateCodeABI &i,int64_t rip,uint32_t op,uintptr_t buf,bool compare)
+void ICJcc(CIntermediateCodeABI &i,int64_t rip,uint32_t op,bool relax,
+           uintptr_t addr,unsigned skip)
 {
-  auto *lb=OptLabelFwdCpp(reinterpret_cast<CCodeMisc *>(i.ic_data));
-  const auto addr=reinterpret_cast<uintptr_t>(lb->addr);
-  auto delta=addr-(uint64_t(rip)+i.base.ic_cnt+2);
-  if (lb->flags&CMF_POP_CMP)
-    delta+=compare && (i.ic_flags&ICF_PUSH_CMP) ? 4 : 8;
-  if ((i.ic_flags&ICF_SHORT_JMP) || (!buf && addr!=INVALID_PTR && delta+128<=255)) {
+  auto delta=addr-(uint64_t(rip)+i.base.ic_cnt+2)+skip;
+  if ((i.ic_flags&ICF_SHORT_JMP) || (relax && addr!=INVALID_PTR && delta+128<=255)) {
     i.ic_flags|=ICF_SHORT_JMP;
     ICU16Cpp(i,(delta<<8)|uint8_t(op>>16));
   } else {
@@ -93,6 +90,16 @@ void ICBranch(CIntermediateCodeABI &i,int64_t rip,uint32_t op,uintptr_t buf,bool
     ICU16Cpp(i,op);
     ICU32Cpp(i,delta-4);
   }
+}
+
+void ICBranch(CIntermediateCodeABI &i,int64_t rip,uint32_t op,uintptr_t buf,bool compare,
+              bool signed_disp)
+{
+  auto *lb=OptLabelFwdCpp(reinterpret_cast<CCodeMisc *>(i.ic_data));
+  unsigned skip=0;
+  if (lb->flags&CMF_POP_CMP)
+    skip=compare && (i.ic_flags&ICF_PUSH_CMP) ? 4 : 8;
+  ICJcc(i,rip,op,!buf && signed_disp,reinterpret_cast<uintptr_t>(lb->addr),skip);
 }
 
 extern "C" uint64_t ICFCmpAndBranchCpp(CCmpCtrl &cc,CIntermediateCodeABI &i,int64_t rip,

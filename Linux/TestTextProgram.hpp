@@ -226,6 +226,9 @@ static bool IsLexQueryProbe(std::string_view mode)
          mode == "--back-br-reference" || mode == "--back-br-module-reference" ||
          mode == "--back-logic-reference" || mode == "--back-logic-module-reference" ||
          mode == "--back-jump-reference" || mode == "--back-jump-module-reference" ||
+         mode == "--back-que-reference" || mode == "--back-que-module-reference" ||
+         mode == "--back-mask-reference" || mode == "--back-mask-module-reference" ||
+         mode == "--back-case-reference" || mode == "--back-case-module-reference" ||
          mode == "--asm-fix-reference" || mode == "--asm-fix-module-reference" ||
          mode == "--lex-save-points" || mode == "--lex-save-points-reference" ||
          mode == "--size-offset" || mode == "--size-offset-reference" ||
@@ -510,6 +513,42 @@ static int TestLexQueryProbe(int argc, char **argv, std::string_view mode)
     const CModuleFile source{fs::absolute("Linux/Fixtures/BackJumpProbe.HC"),
                              "BackJumpProbe.HC","back-jump-source"};
     const auto &probe=mode=="--back-jump-reference" ? source_probe : module_probe;
+    return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
+  }
+  if (mode=="--back-que-reference" || mode=="--back-que-module-reference") {
+    constexpr CTextProbe source_probe{"back-que","/BackQueProbe.HC","","Back que ",
+        "DONE","Back que FFFF 92C075C806398617 87E7C4517D6F3339 DONE\n",{},true,"B:/BackQueProbe.HC"};
+    constexpr CTextProbe module_probe{"back-que-module","/BackQueModuleProbe.HC","",
+        "Back que ","BackQue AOT DONE",
+        "Back que FFFF 92C075C806398617 87E7C4517D6F3339 DONE\nBackQue compile 0\nBackQue load 1\nBackQue AOT DONE\n",
+        {},true};
+    const CModuleFile source{fs::absolute("Linux/Fixtures/BackQueProbe.HC"),
+                             "BackQueProbe.HC","back-que-source"};
+    const auto &probe=mode=="--back-que-reference" ? source_probe : module_probe;
+    return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
+  }
+  if (mode=="--back-mask-reference" || mode=="--back-mask-module-reference") {
+    constexpr CTextProbe source_probe{"back-mask","/BackMaskProbe.HC","","Back mask ",
+        "DONE","Back mask 7FFF A5A9260A7ABF476B 6765C8F521AF94CA DONE\n",{},true,"B:/BackMaskProbe.HC"};
+    constexpr CTextProbe module_probe{"back-mask-module","/BackMaskModuleProbe.HC","",
+        "Back mask ","BackMask AOT DONE",
+        "Back mask 7FFF A5A9260A7ABF476B 6765C8F521AF94CA DONE\nBackMask compile 0\nBackMask load 1\nBackMask AOT DONE\n",
+        {},true};
+    const CModuleFile source{fs::absolute("Linux/Fixtures/BackMaskProbe.HC"),
+                             "BackMaskProbe.HC","back-mask-source"};
+    const auto &probe=mode=="--back-mask-reference" ? source_probe : module_probe;
+    return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
+  }
+  if (mode=="--back-case-reference" || mode=="--back-case-module-reference") {
+    constexpr CTextProbe source_probe{"back-case","/BackCaseProbe.HC","","Back case ",
+        "DONE","Back case FFF F5984DFA43D8427D 6FA5E49BA4F0D80D DONE\n",{},true,"B:/BackCaseProbe.HC"};
+    constexpr CTextProbe module_probe{"back-case-module","/BackCaseModuleProbe.HC","",
+        "Back case ","BackCase AOT DONE",
+        "Back case FFF F5984DFA43D8427D 6FA5E49BA4F0D80D DONE\nBackCase compile 0\nBackCase load 1\nBackCase AOT DONE\n",
+        {},true};
+    const CModuleFile source{fs::absolute("Linux/Fixtures/BackCaseProbe.HC"),
+                             "BackCaseProbe.HC","back-case-source"};
+    const auto &probe=mode=="--back-case-reference" ? source_probe : module_probe;
     return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
   }
   if (mode=="--asm-fix-reference" || mode=="--asm-fix-module-reference") {

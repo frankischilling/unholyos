@@ -122,7 +122,23 @@ enum : uint8_t { CN_A2,CN_A1,CN_INST,CN_RES };
 extern "C" void ICAddSubEctImmCpp(CIntermediateCodeABI &i,uint16_t t1,int64_t r1,int64_t d1,
                                   uint16_t t2,int64_t r2,int64_t d2,int64_t d,
                                   uint64_t op,int64_t rip);
-void ICBranch(CIntermediateCodeABI &i,int64_t rip,uint32_t op,uintptr_t buf,bool compare);
+int64_t ICRegOrLoad(CIntermediateCodeABI &i,const CICArg &a,int64_t r,int64_t rip,
+                    bool allow_rax=true);
+void ICCmpImm(CIntermediateCodeABI &i,int64_t r,int64_t j,bool mem=false,int64_t d=0);
+void ICCmpRegs(CIntermediateCodeABI &i,int64_t r1,int64_t r2);
+CICArg ICDerefArg(uint8_t t,int64_t r);
+void ICArgMov(CIntermediateCodeABI &i,const CICArg &dst,const CICArg &src,int64_t rip);
+extern "C" void ICBitOpsCpp(CIntermediateCodeABI &i,const CICArg &a,const CICArg &b,
+                            const CIntermediateCodeABI &next,uint32_t op,uint32_t op_imm,int64_t rip);
+extern "C" void ICAddSubEctEquCpp(CIntermediateCodeABI &i,uint8_t pt,
+                                  uint16_t t1,int64_t r1,int64_t d1,uint16_t t2,int64_t r2,
+                                  int64_t d2,uint16_t t3,int64_t r3,int64_t d3,
+                                  uint64_t op,int64_t rip);
+void ICJcc(CIntermediateCodeABI &i,int64_t rip,uint32_t op,bool relax,
+           uintptr_t addr,unsigned skip);
+void ICBranch(CIntermediateCodeABI &i,int64_t rip,uint32_t op,uintptr_t buf,bool compare,
+              bool signed_disp=true);
+constexpr int64_t ICF_DONT_RESTORE=0x100000000;
 constexpr int64_t ICF_SHORT_JMP=0x1000;
 constexpr uint16_t ICF_STACK=REG_RSP+(REG_RSP<<8);
 

@@ -231,7 +231,7 @@ stores DolDoc source links and binary `CDbgInfo` tables at the supplied
 path. As in `Compiler/CMain.HC`, `Cmp` supplies the default `MAP.Z`
 extension. Direct calls, `CmpJoin` and `CmpBuf` retain the caller's path.
 `PrsLib.UCPP` records lexer lines on intermediate code.
-`BackC.UCPP` records addresses
+`BackCNative.UCPP` records addresses
 for the emitted statement nodes in the final pass. It stores code-heap
 addresses for JIT functions and payload offsets for AOT functions. The
 table starts at the function entry and ends with the code-size sentinel
@@ -244,7 +244,7 @@ arguments. It emits the common exit label and `IC_LEAVE` after
 for entry before parsing the body. In both compiler modes, `PrsFun`
 takes the exit line after lookahead. A following `#include` can make
 this the parent file's line, outside the function's range.
-`EmitFunction` in `Compiler/BackC.UCPP` associates the prologue
+`EmitFunction` in `Compiler/BackCNative.UCPP` associates the prologue
 with the saved line. This lets a split signature and its opening brace
 share an address. As in `Adam/AHash.HC::MapFileLoad`, a zero offset
 stays zero when a module loads. `FrameLineProbe.HC` checks both the
@@ -760,7 +760,7 @@ and `Compiler/PrsVar.HC::PrsVarLst` for complete classes and declarations
 with zero storage width. They distinguish them from incomplete
 external classes, preserve their member offsets, and allow address
 expressions without allocating extra space in the stack frame or AOT
-image. `BackC.UCPP::CCodeOut::Convert`
+image. `BackCNative.UCPP::CCodeOut::Convert`
 leaves floating-point results unconverted when either side is `I0` or
 `U0`.
 
@@ -1032,7 +1032,7 @@ maps. Machine addresses depend on the emitted code and can differ.
 
 For assembly inside a function, `Compiler/PrsStmt.UCPP` records
 `IC_ASM` as in `PrsStmt` in `Compiler/PrsStmt.HC`. The assembler
-retains the references until `Compiler/BackC.UCPP` assigns code
+retains the references until `Compiler/BackCNative.UCPP` assigns code
 offsets, following the `IC_ASM` case in `Compiler/OptPass789A.HC`.
 The statement compiler and assembler share the function's frame offsets.
 Their named labels use a single function-local table, following
@@ -1235,7 +1235,7 @@ The first token inside the braces marks the base of the jump table
 offsets. A case label uses the first token after `case`. A default label
 uses the colon, and a break target uses `end` or the closing brace.
 
-`Compiler/BackC.UCPP::ICSwitch` follows Terry A. Davis's
+`Compiler/BackCNative.UCPP::ICSwitch` follows Terry A. Davis's
 `Compiler/BackC.HC` in dispatching directly through a register index.
 For a zero-based table, a folded memory operand or a register whose low
 three bits select RSP uses RDX. The latter avoids a SIB escape for
@@ -1925,7 +1925,7 @@ Thirteen opcode names differ from their diagnostic strings, including
 keeps the selected register and automatic allocation flag outside the
 two fields of `COptReg`.
 
-`BackC.UCPP` follows `BackC.HC::ICQueInit` through `ICSwap`. Queue
+`BackCNative.UCPP` follows `BackC.HC::ICQueInit` through `ICSwap`. Queue
 operations can use register pointers without changing RAX. Swap loads
 both values and stores through the first argument before the second.
 The order matters for overlapping regions. `ICModU64` divides by a
@@ -1933,7 +1933,7 @@ register or a qword memory operand and writes the quotient only after
 the division succeeds. `IntrinsicProbe.HC` checks these effects in source
 and loaded code, including right-to-left argument evaluation.
 
-`Compiler/BackC.UCPP` emits the register and memory instructions used by
+`Compiler/BackCNative.UCPP` emits the register and memory instructions used by
 `Compiler/OptPass789A.HC`. It keeps temporary expression words separate
 from the stack items observed by `Push` and `Pop`. The compiler stages raw
 frame addresses in RDX so the right-hand side can read RAX. `GetRSP`
@@ -1975,7 +1975,7 @@ the integer conversion and rounding of both identity rows.
 `GrMath.asm` and `Kernel/KMathA.asm` use the x87 sine and cosine
 instructions from the HolyC templates. The
 compiler registers both names for the reference binary64 value of pi.
-`Compiler/PrsExp.UCPP` and `Compiler/BackC.UCPP` translate the math intrinsics
+`Compiler/PrsExp.UCPP` and `Compiler/BackCNative.UCPP` translate the math intrinsics
 `Sin`, `Cos`, `Sqrt`, `SqrI64`, `MinI64`, and `MaxI64` using the opcodes
 declared in `Kernel/KernelB.HH` and emitted by `Compiler/OptPass789A.HC`.
 `D3I32Norm` and `D3I32Dist` pass the signed integer sum directly to
@@ -4538,7 +4538,7 @@ TempleOS `c26482bb6ad3f80106d28504ec5db3c6a360732c`.
 parenthesized function-pointer declarations. Local variables, globals,
 record members, and parameters carry their signatures in the existing
 `CHashFun` records. An indirect call uses the same argument conversions
-and defaults as a direct call. `Compiler/BackC.UCPP` saves the target
+and defaults as a direct call. `Compiler/BackCNative.UCPP` saves the target
 before evaluating arguments and applies the signature's stack cleanup
 rule. The original backend also uses `IC_CALL_INDIRECT` for this path.
 
@@ -4756,7 +4756,7 @@ floating-point comparisons remain outside this prompt implementation.
 
 ## Queue primitives and source paths
 
-`Compiler/BackC.UCPP` emits the queue operations from `BackC.HC` and
+`Compiler/BackCNative.UCPP` emits the queue operations from `BackC.HC` and
 the string-length operation from `Templates.HC`. The compiler keeps the
 reference opcodes for `QueInit`, `QueIns`, `QueInsRev`, `QueRem`, and
 `StrLen`. `CQue` exposes its two actual pointers. `StrCpy` uses the
@@ -6252,7 +6252,7 @@ nonpointer members first. The selected registers appear in
 the member records and `CHashFun.used_reg_mask`, and the dereference
 nodes carry the register operands for the emitter.
 
-`BackC.UCPP` keeps existing frame offsets and saves the assigned registers
+`BackCNative.UCPP` keeps existing frame offsets and saves the assigned registers
 in the prologue. `OptPass789A.HC::IC_ENTER` loads parameters from their
 argument slots. Allocated locals retain the incoming register contents
 until assigned. The emitter supports direct register loads, assignments, compound
@@ -6439,7 +6439,7 @@ the special RBP, R13, RSP and R12 cases. Typed loads sign- or zero-extend
 narrow integers, and ordinary stores write the destination width. Floating
 loads and stores retain the raw binary64 representation.
 
-When an x87 expression reads an F64 lvalue from memory, `BackC.UCPP` emits
+When an x87 expression reads an F64 lvalue from memory, `BackCNative.UCPP` emits
 `FLD m64fp` from that address. A right operand at a fixed frame offset or
 a fixed offset from a local pointer can go straight into the arithmetic
 instruction. This follows the memory operands in `Compiler/BackFA.HC::ICFOp`
@@ -6496,7 +6496,7 @@ the ball and the human model. The TempleOS disc produced a 59-vertex,
 128-triangle ball and a 112-vertex, 168-triangle human model. Both
 serialized meshes are checked byte for byte via their reference hashes.
 
-`BackC.UCPP` consumes these annotations for direct frame loads, stores,
+`BackCNative.UCPP` consumes these annotations for direct frame loads, stores,
 compound assignments and increments. For a dynamic destination it captures
 the address before evaluating the right operand, then reads the current
 destination value for a compound update. Ordinary pointer increments use
@@ -6512,7 +6512,7 @@ scalar and pointer-pointer dereferences retain their full stride.
 assignment to a foldable address supplies the right operand of another
 assignment. The pinned compiler forwards that slot and applies any
 remaining integer or floating-point result conversion there.
-`BackC.UCPP` writes the inner assignment first, then applies the
+`BackCNative.UCPP` writes the inner assignment first, then applies the
 conversion to the same slot, following `Compiler/OptPass789A.HC`.
 This can read and overwrite eight bytes at a narrow memory destination.
 The probe gives that destination eight bytes of backing storage and
@@ -6556,7 +6556,7 @@ the module relocation. Unreachable symbols use the ordinary address
 path. `PointerOperandProbe.HC` covers these operand forms in JIT and
 loaded code.
 
-`BackC.UCPP` uses promoted pointer and index registers directly in memory
+`BackCNative.UCPP` uses promoted pointer and index registers directly in memory
 operands, as in `Compiler/OptPass4.HC`. Its conditional branches follow
 `Compiler/BackB.HC::ICCmpAndBranch` by comparing qword memory with a
 register. The final link of a comparison chain can use this operand when
@@ -6574,7 +6574,7 @@ The DVD includes Terry A. Davis's original `Demo/Lectures/NegDisp.HC`
 and `Demo/Lectures/Optimization.HC` (pinned blobs
 `a26b50427dc59ad66fea08e081c4629814a4e793` and
 `33f7fa58d1fdb39b6669ca745e27fb7321a7463f`). `OptPass4.UCPP` and
-`BackC.UCPP` emit `LEA` for a promoted pointer plus a signed displacement,
+`BackCNative.UCPP` emit `LEA` for a promoted pointer plus a signed displacement,
 following `Compiler/OptPass4.HC::OptIC4`. `make test-compiler-lectures`
 checks the `+128` and `-128` forms and the return values of all four
 assembly loops in the optimization lecture.
@@ -6607,7 +6607,7 @@ data definitions through the guest's JIT and AOT compilers.
 
 An AOT assembly expression that takes the address of a HolyC `import` global
 uses the ordinary pointer arithmetic and import emission in
-`Compiler/PrsExp.UCPP` and `Compiler/BackC.UCPP`. Following
+`Compiler/PrsExp.UCPP` and `Compiler/BackCNative.UCPP`. Following
 `Compiler/Asm.HC::PrsAsmImm` and `PrsAsmDefine`, the assembler evaluates the
 temporary code with a zero address placeholder and retains its import sites.
 `Compiler/OptPass789A.HC::IC_ADDR_IMPORT` records the site in the temporary
@@ -6727,7 +6727,7 @@ the emitted code for the loops and records the guest-reported times.
 The host allows four minutes for the lecture and polls the terminal every
 250 ms while QEMU runs the loops.
 
-`Compiler/BackC.UCPP` omits the accumulator reload for a discarded F64
+`Compiler/BackCNative.UCPP` omits the accumulator reload for a discarded F64
 compound assignment to a direct frame slot, following
 `Compiler/BackFB.HC::ICFOpEqu`. The x87 operation still rounds to binary64
 at each store. A compound assignment with a used result still loads it.
@@ -6959,7 +6959,7 @@ The displacement changes when earlier branches shrink.
 `Compiler/PrsExp.HC::PrsExpression` marks a comparison that must
 carry its right operand to the next comparison. `OptLib.HC::OptBrZero`
 and `OptBrNotZero` branch as soon as a comparison decides the
-condition. `BackC.UCPP` uses the comparison nodes to emit those branches
+condition. `BackCNative.UCPP` uses the comparison nodes to emit those branches
 and carry the middle operand forward once. A chain used as a value
 evaluates all operands.
 
@@ -7034,7 +7034,7 @@ line chosen by `OptLib.HC::OptBrZero` or `OptBrNotZero`.
 `FloatLineProbe.HC` checks those lines, explicit register assignments
 and bit-preserving copies of negative zero and a NaN payload.
 
-`BackC.UCPP` follows `BackLib.HC::ICMov` for direct F64 copies and literal
+`BackCNative.UCPP` follows `BackLib.HC::ICMov` for direct F64 copies and literal
 stores. It uses RBX for a memory copy or a large immediate. For a direct
 F64 argument to an integer parameter, `BackFA.UCPP` pushes the source
 qword and truncates it in place with `FISTTP`. The converted argument
@@ -7065,7 +7065,7 @@ subtraction still sees the extra unit in ST0. Use
 comparison.
 
 `FloatChainProbe.HC` also checks 16 binary64 results in both compilation
-paths. `BackC.UCPP` passes adjacent unary floating operations to
+paths. `BackCNative.UCPP` passes adjacent unary floating operations to
 `BackFB.UCPP::ICFTemplateFun` with the operand still in ST0.
 `CMP_TEMPLATES_DONT_PUSH_POP` in `Compiler/Templates.asm` follows the
 table of the same name in `Compiler/Templates.HC`. This preserves the
@@ -7081,7 +7081,7 @@ address is evaluated once. INC and DEC preserve carry. The backend
 reads the old value for a used postfix result and the new value for a
 used prefix result. A standalone update in a function skips that read.
 For a top-level statement, `Compiler/CMain.HC::LexStmt2Bin` clears
-`ICF_RES_NOT_USED` on the last node. `BackC.UCPP::EmitBody` applies
+`ICF_RES_NOT_USED` on the last node. `BackCNative.UCPP::EmitBody` applies
 the same rule so a loop increment can leave RAX alone while a final
 postfix expression still returns the old value.
 
@@ -7096,7 +7096,7 @@ the address once.
 In `if (--n)` and `if (! --n)`, `OptLib.HC` folds the update into the
 branch. The reference calls the prefix operation `IC_MM_`. The C++
 parser calls it `IC__MM`. For an integer unit decrement,
-`BackB.UCPP` and `BackC.UCPP` branch on the flags left by DEC.
+`BackB.UCPP` and `BackCNative.UCPP` branch on the flags left by DEC.
 An extra TEST here would clear overflow. For a scaled pointer in a
 register or directly addressable slot, the compiler adds the negative
 stride and branches on the resulting flags. `DecBranchProbe.HC` exercises the zero
@@ -7159,7 +7159,7 @@ entry RAX on direct and forward calls and exercises both stack encodings.
 
 For an unused 64-bit compound result, `BackA.HC::ICAddSubEctEqu` can
 use the return value of a call directly as the source operand and keep
-the destination in its assigned register. `BackC.UCPP` follows that
+the destination in its assigned register. `BackCNative.UCPP` follows that
 path for add, subtract and the three binary bitwise updates.
 A discarded update with a register source can write its qword destination
 with the same arithmetic instruction when the memory address is folded.
@@ -7173,7 +7173,7 @@ and uses RBX for wider constants and narrow memory loads. Call arguments
 use those forms for constants, registers, and memory addressed by the
 frame or assigned registers. A narrow register local passes its full
 register value and leaves RAX intact. For an immediate argument,
-`BackC.UCPP::EmitArg` applies the integer or floating conversion from
+`BackCNative.UCPP::EmitArg` applies the integer or floating conversion from
 `OptPass3.HC` before selecting a push instruction. This keeps the
 caller's RAX intact even when the formal parameter has a different
 numeric type. `ArgumentLiteralProbe.HC` checks the incoming bits and RAX
@@ -7205,7 +7205,7 @@ the stack values, flags, and RAX in source and compiled modules.
 `PrsStmt.HC::PrsFun` rounds the final frame size to eight bytes after
 assigning local offsets. `OptPass789A.HC` emits a stack subtraction and
 selects POP RBP, LEAVE, or ADD RSP followed by POP RBP according to
-the frame size. `Compiler/BackC.UCPP` counts the reserved words when
+the frame size. `Compiler/BackCNative.UCPP` counts the reserved words when
 aligning calls to keep the native bridge ABI. `FrameLayoutProbe.HC`
 checks the stack reservation, carry flag, prologue bytes, and JIT
 metadata.
@@ -7272,7 +7272,7 @@ sign-extended low 32 bits as the addend to the full register.
 `CompilerB.UHPP` contains the shared code emitter. `BackA.UCPP` and
 `BackB.UCPP` implement integer binary operations, compound assignments,
 unary instructions and min/max selection; `BackFA.UCPP` and `BackFB.UCPP`
-implement floating binary operations and template selection. `BackC.UCPP`
+implement floating binary operations and template selection. `BackCNative.UCPP`
 coordinates expression and statement emission. The module copies bounded,
 position-independent instruction sequences from `Templates.asm`, derived
 from Terry A. Davis's public-domain `Compiler/Templates.HC`. At startup,
@@ -7348,6 +7348,33 @@ immediate and register indices and the lock prefix. The reference driver
 accepts `--back-logic-reference`, `--back-jump-reference` and their
 `-module-reference` forms.
 
+`Compiler/BackC.UCPP` accepts the linked instruction records used by
+all sixteen routines in `Compiler/BackC.HC`. The indexed expression
+and function emitter now lives in `Compiler/BackCNative.UCPP`.
+`ICAssign` can fold a preceding address increment into a store and
+leave a NOP in its place. The three bitwise assignments can replace
+a single-bit mask with a bit set, reset or complement instruction.
+
+`ICAndBranch` keeps a near jump when sizing a branch with a known
+target. The reference tests a U64 displacement against both signed
+byte limits. A previously set `ICF_SHORT_JMP` still selects a short
+jump. `ICBrBitOps` can use TEST for the lowest eight bits and branch
+on zero instead of carry.
+
+`ICSwitch` selects signed or unsigned byte and word tables from the
+target offsets. Wider and unresolved targets use absolute entries.
+The dispatch occupies 17 bytes after the bounds check. In AOT code
+the table address and the base of a compressed table have separate
+32-bit absolute address records.
+
+`BackQueProbe.HC` checks 6,400 sequences and executes queue changes,
+swaps and integer operations. `BackMaskProbe.HC` checks 25,600 sequences,
+store folding, branches and updates. `BackCaseProbe.HC` covers another
+25,600 sequences, table selection, bounds and AOT patch locations.
+Use `--back-que-reference`, `--back-mask-reference` or
+`--back-case-reference` for the source tests and the corresponding
+`-module-reference` forms for compiled modules.
+
 `BackFA.UCPP::FltBinary` applies bitwise operations and shifts to binary64
 words, following `Compiler/OptPass789A.HC` and `BackA.HC::ICShift`. It
 converts a mixed integer operand using x87 and operates directly on the
@@ -7369,7 +7396,7 @@ The bit-operation, swap, unsigned remainder and port-I/O families add
 eighteen typed intrinsic signatures from `Kernel/KernelB.HH`.
 `BackB.UCPP` emits memory bit instructions with the reference's immediate
 operand widths and lock prefix, width-specific swaps, `DIV` with quotient
-writeback, and immediate or DX-based port accesses. `BackC.UCPP` preserves
+writeback, and immediate or DX-based port accesses. `BackCNative.UCPP` preserves
 right-to-left operand evaluation and stack alignment while lowering these
 operations. `PrsStmt.UCPP` evaluates `_intern` opcode expressions and creates
 typed function records for implemented intrinsic opcodes. These records
@@ -8549,7 +8576,7 @@ trailing 512-byte units to the free-page hash and uses the regular
 placement if memory is too fragmented for an aligned block.
 
 `Compiler/PrsLib.UCPP` records the lexer line on intermediate code, as
-`ICAdd` does in `Compiler/PrsLib.HC`. `Compiler/BackC.UCPP` and
+`ICAdd` does in `Compiler/PrsLib.HC`. `Compiler/BackCNative.UCPP` and
 `Compiler/CompilerB.UHPP` record the first emitted address for each line
 in the final pass, following `Compiler/OptPass789A.HC`. The native
 emitter walks expression trees, so each child uses its own line while
