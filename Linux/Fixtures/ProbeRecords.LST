@@ -19,4 +19,5 @@ CmpJoinProbe
 BackLibProbe
 BackMovProbe
 TraceRecordsProbe
+OptStackProbe
 AsmFixProbe

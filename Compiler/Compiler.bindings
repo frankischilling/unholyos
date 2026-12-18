@@ -249,6 +249,10 @@ export ICBuiltInFloatConstHC ICBuiltInFloatConst
 export ICMovHC ICMov
 export ICLeaHC ICLea
 export ICDerefHC ICDeref
+export OptPass5HC OptPass5
+export OptIC6HC OptIC6
+export OptPass6LagHC OptPass6Lag
+export OptPass6HC OptPass6
 export OptLabelFwdHC OptLabelFwd
 export OptClassFwdHC OptClassFwd
 export OptSetNOP1HC OptSetNOP1

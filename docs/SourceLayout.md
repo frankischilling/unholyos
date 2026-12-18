@@ -6079,6 +6079,23 @@ preserve the lock flag and consume the call terminator.
 and the links and return values after the edits. The native compiler
 still uses `OptBranch` on indexed nodes.
 
+The HolyC entries in `Compiler/OptPass5.UCPP` and `Compiler/OptPass6.UCPP`
+operate on the same linked queue as `ICAdd`. Pass 5 pops the right operand
+first. It folds `IC_MOV` and `IC_REG` into the consumer and leaves
+`IC_NOP2` in the queue. The first operand's unsigned cast still goes
+through the signed x87 load in `Compiler/BackFA.HC::ICFCvt`. An immediate
+with every bit set therefore becomes `-1.0`.
+
+Pass 6 removes the NOPs and expression boundaries. It can send a result
+straight to an assignment destination or pass it to the next operation
+in RAX or R8. `OptPass6Lag` tracks R9 across calls and updates the
+function's register masks. As in `OptPass6.HC`, the final instruction
+has no successor to trigger that step. The comparison under
+`ICF_PUSH_RES` leaves the result mode unchanged.
+[OptStackProbe.HC](../Linux/Fixtures/OptStackProbe.HC) exercises these
+cases and the displacement limits in `OptIC6`. Run the reference with
+`TestBoot --opt-stack-reference` and `TestBoot --opt-stack-module-reference`.
+
 `Compiler/OptPass012.UCPP` implements the constant simplification and
 immediate-operation parts of `OptPass012.HC`. The parser already constructs
 typed, indexed expression trees, so the pass operates on their links instead
