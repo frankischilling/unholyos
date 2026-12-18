@@ -1484,7 +1484,7 @@ inline void CCharacterGraphicsTest::RunPrograms()
         else
           cmd(load);
         if (map_project && !reference)
-          map_command(fs::path(probe.source).stem().string()+";0;");
+          map_command(fs::path(probe.source).stem().string()+"(TRUE);0;");
         else if (map_project)
           cmd(fs::path(probe.source).stem().string()+"(TRUE);0;");
         else if (asm_map)
@@ -1498,9 +1498,7 @@ inline void CCharacterGraphicsTest::RunPrograms()
         else if (raw_report)
           cmd("RawReportProbe;0;");
         else {
-          cmd(reference
-                  ? "MapProbeMain(TRUE);MapProbeOpen;0;"
-                  : "MapProbeMain;MapProbeOpen;0;");
+          cmd("MapProbeMain(TRUE);MapProbeOpen;0;");
           wait_text("x=x*5;", attempts);
           snapshot("source-map-editor");
           key("shift-esc");

@@ -912,7 +912,9 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                     mode=="--assignment-address" ||
                     mode=="--register-arithmetic" ||
                     mode=="--help-symbols" ||
-                    mode=="--compiler-headers" ||
+                    mode=="--compiler-headers" || mode=="--life-aot" ||
+                    mode=="--sprite-outline" || mode=="--void-args" ||
+                    mode=="--word-defaults" || mode.starts_with("--ostest-") ||
                     mode=="--float-branches" ||
                     mode=="--adam-math-native" ||
                     mode=="--training-native" ||

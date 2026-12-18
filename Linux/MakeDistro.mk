@@ -212,6 +212,9 @@ test-distro-probes: $(ISO) $(DISTRO_PROBE_ISO) $(SUPPLEMENTAL_TOOL)
 test-supplemental-media: test-distro-probes
 
 DISTRO_DVDS := $(ISO) $(DISTRO_PROBE_ISO) $(HOME_DEFAULT_TOOLS_ISO) $(ACCOUNT_HOME_ISO) $(MP_RADIX_TEST_ISO)
+PROBE_HEADER_MEDIA := $(filter-out $(TEST_ISO) $(DISTRO_DVDS),$(BOOT_TEST_MEDIA)) $(BOOT_CFG_TEST_MEDIA)
+$(PROBE_HEADER_MEDIA): $(addprefix $(DOC_LINK_ROOT),$(HOLYC_HEADERS))
+$(PROBE_HEADER_MEDIA): private COMPILER_ISO_ARGS += $(DISTRO_HEADER_ARGS)
 $(DISTRO_DVDS) $(HDD_IMAGE): $(AC_STANDBY)
 # TOSDistro copies these exact names into the debug Adam project.
 $(DISTRO_DVDS) $(HDD_IMAGE) $(ORIGINAL_IMAGES): private ADAM_COMPRESSED := \

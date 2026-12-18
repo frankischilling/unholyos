@@ -13,7 +13,8 @@ static void VerifyLife(CCharacterGraphicsTest &test,bool aot)
   const auto old_draw=ReadPhysical<1>(vm,draw)[0];
   if (aot) {
     test.setup_ram_disk("ld", 'B', 511);
-    test.enter_setup(R"("LC %d\n",Cmp("::/Demo/Graphics/Life.HC",,"B:/Life.BIN");)");
+    test.upload_file("Linux/Fixtures/Life.PRJ","B:/Life.PRJ");
+    test.enter_setup(R"("LC %d\n",Cmp("B:/Life.PRJ",,"B:/Life.BIN");)");
     test.wait_text("LC 0");
     test.enter_setup(R"(Load("B:/Life.BIN");)");
   } else

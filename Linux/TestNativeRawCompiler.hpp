@@ -53,7 +53,7 @@ static int TestNativeRawCompiler(char **argv)
       done("Raw compiler result 285 DONE");
       test.cmd(R"("Raw copy %d DONE\n",Copy("T:/NativeRawExecution.HC","B:/RAW.HC");)");
       done("Raw copy 1 DONE");
-      test.cmd(R"("Raw AOT %d DONE\n",Cmp("B:/RAW.HC",,"B:/RAW.BIN");)");
+      test.cmd(R"("Raw AOT %d DONE\n",Cmp("T:/NativeRawExecution.PRJ",,"B:/RAW.BIN");)");
       done("Raw AOT 0 DONE");
       test.cmd(R"(DocClear(,1);Load("B:/RAW.BIN",LDF_SILENT);)");
       done("Raw compiler result 285 DONE");

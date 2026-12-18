@@ -48,7 +48,7 @@ extern "C" int64_t LastFunCpp(int64_t argc, const uint64_t *argv);
 extern "C" uint64_t FileWriteCpp(const char *name, const uint8_t *data,
                                  uint64_t size, uint64_t date, uint64_t attr);
 
-// Symbol references still need the native segment index until AOTBinMake.
+// The indexed expression compiler keeps symbol references by segment.
 struct CAOTReloc
 {
   CAOTReloc *next;
@@ -339,37 +339,6 @@ bool AOTAsmImports(CAOT &aot, const CHashTable &table, CAsmSymbol *imports,
   return okay;
 }
 
-static bool AOTModuleImports(CAOT &aot, const CHashTable &table)
-{
-  if (!aot.has_module_imports)
-    return true;
-  // AsmResolve.HC resolves the last assembly block first. Its references
-  // precede ordinary calls when they join the same symbol's list.
-  while (auto *group=aot.asm_imports) {
-    aot.asm_imports=group->next;
-    auto *last=group->sites;
-    while (last->next)
-      last=last->next;
-    last->next=group->sym->ie_lst;
-    group->sym->ie_lst=group->sites;
-    Free(group);
-  }
-  for (int64_t i = 0; i <= table.mask; ++i)
-    for (auto *entry = table.body[i]; entry; entry = entry->next) {
-      if (!(entry->type & HTF_IMPORT) || !(entry->type & HTG_SRC_SYM))
-        continue;
-      auto &sym = *reinterpret_cast<CHashSrcSym *>(entry);
-      auto *first=sym.ie_lst;
-      if (!first)
-        continue;
-      const auto *name = sym.import_name ? sym.import_name : sym.hash.str;
-      if (!AOTAppendImports(aot.record,name,first))
-        return false;
-      sym.ie_lst = nullptr;
-    }
-  return true;
-}
-
 bool AOTHeapGlblRefAdd(CAOTHeapGlbl &glbl, int64_t rip)
 {
   auto *ref = reinterpret_cast<CAOTHeapGlblRef *>(
@@ -397,84 +366,6 @@ void AOTRelResolve(CAOT &aot, const void *before, const void *after)
     }
 }
 
-static bool AOTModuleExports(CAOT &aot,CHashTable &table)
-{
-  // AsmResolve.HC walks buckets in order, with the newest name first.
-  CAOTSegment **exports=nullptr;
-  auto *heap=CurrentTask()->data_heap;
-  for (auto *b=aot.first;b;b=b->next) {
-    if (!b->name)
-      continue;
-    if (!exports) {
-      exports=reinterpret_cast<CAOTSegment **>(CAlloc((table.mask+1)*sizeof(*exports),heap));
-      if (!exports)
-        return false;
-    }
-    const auto bucket=HashBucketFindCpp(b->name,&table)-table.body;
-    b->export_next=exports[bucket];
-    exports[bucket]=b;
-  }
-  if (!exports)
-    return true;
-  for (int64_t i=0;i<=table.mask;++i)
-    for (auto *b=exports[i];b;b=b->export_next) {
-      auto *ie=AOTSiteNew(&aot.record,b->rip,IET_REL32_EXPORT);
-      if (!ie || !(ie->str=StrNew(b->name,heap))) {
-        Free(ie);
-        Free(exports);
-        return false;
-      }
-      AOTAppendSites(aot.record,ie);
-    }
-  Free(exports);
-  return true;
-}
-
-static bool CmpJoinNative(CCmpCtrl &cc,CAOT &aot)
-{
-  auto &task = *CurrentTask();
-  CCmpState state{cc};
-  auto *parent=cc.aot;
-  auto *old_ctrl=cc.aotc;
-  auto &res=aot.record;
-  QueInit(res.next,res.last);
-  QueInit(res.next_ie,res.last_ie);
-  aot.ctrl.org=INVALID_PTR;
-  if (!AOTBlock(aot.ctrl,0,&aot))
-    return false;
-  cc.aot = &aot;
-  cc.aotc=&aot.ctrl;
-  ++cc.aot_depth;
-  aot.glbl_hash_table = cc.htc.glbl_hash_table;
-  const bool attach=cc.next==&cc;
-  if (attach)
-    QueIns(cc,*task.last_cc);
-  Lex(state);
-  bool okay = true;
-  while (okay && cc.token != TK_EOF) {
-    uint8_t *machine;
-    CRawType type;
-    okay = LexStmt2Bin(state, machine, type) && !state.jit_exception;
-  }
-  if (okay)
-    okay = AOTGlblsResolve(state, aot) &&
-           AOTModuleExports(aot,*cc.htc.glbl_hash_table) &&
-           AOTModuleImports(aot, *cc.htc.glbl_hash_table);
-  else if (cc.error_cnt)
-    LexPutPos(cc);
-  aot.warning_cnt = cc.warning_cnt;
-  if (attach)
-    QueRem(cc);
-  cc.aot=parent;
-  cc.aotc=old_ctrl;
-  --cc.aot_depth;
-  res.aot_U8s=aot.ctrl.num_bin_U8s;
-  res.max_align_bits=aot.ctrl.max_align_bits;
-  res.org=aot.ctrl.org;
-  res.heap_glbls=aot.ctrl.heap_glbls;
-  return okay;
-}
-
 static void AOTSitesDel(CAOTABI &res)
 {
   auto *head=reinterpret_cast<CAOTImportExport *>(&res.next_ie);
@@ -499,41 +390,24 @@ void AOTLinksDel(CAOT &aot)
   AOTSitesDel(aot.record);
 }
 
+static void AOTHeapGlblsDel(CAOTHeapGlbl *glbl)
+{
+  while (glbl) {
+    auto *next=glbl->next;
+    LinkedLstDelCpp(glbl->references);
+    Free(glbl->str);
+    Free(glbl);
+    glbl=next;
+  }
+}
+
 static void AOTCtrlDel(CAOTCtrl &ctrl)
 {
   AsmUnresolvedListDel(ctrl.local_unresolved);
   AsmUnresolvedListDel(ctrl.glbl_unresolved);
   LinkedLstDelCpp(ctrl.abss);
   LinkedLstDelCpp(ctrl.bin);
-  while (auto *glbl=ctrl.heap_glbls) {
-    ctrl.heap_glbls=glbl->next;
-    LinkedLstDelCpp(glbl->references);
-    Free(glbl->str);
-    Free(glbl);
-  }
-}
-
-static void AOTDel(CAOT &aot, CHashTable *table)
-{
-  AOTAsmRefsDel(aot);
-  AOTCtrlDel(aot.ctrl);
-  LinkedLstDelCpp(aot.first);
-  AOTLinksDel(aot);
-  if (table) {
-    for (int64_t i = 0; i <= table->mask; i++)
-      for (auto *entry = table->body[i]; entry; entry = entry->next)
-        if (entry->type & HTT_FUN) {
-          auto &fun = *reinterpret_cast<CHashFun *>(entry);
-          // Internal declarations store an IC opcode, not allocated code.
-          if (!(fun.cls.flags & (FF__EXTERN | FF_INTERNAL)))
-            Free(fun.exe_addr);
-          for (auto *member = fun.cls.member_lst_and_root; member;
-               member = member->next)
-            if (member->flags & MLF_STATIC)
-              Free(member->static_data);
-        }
-  }
-  HashTableDelCpp(table);
+  AOTHeapGlblsDel(ctrl.heap_glbls);
 }
 
 static uint8_t *PatchRecord(uint8_t *p, uint8_t type, uint32_t rip,
@@ -561,112 +435,73 @@ static bool AOTCopyImage(const CAOTCtrl &ctrl,uint8_t *dst)
   return !left;
 }
 
-static bool AOTImage(CAOT &aot,uint8_t *base)
+static CBinFile *AOTBinMake(CAOTABI &res)
 {
-  if (!AOTCopyImage(aot.ctrl,base))
-    return false;
-  for (auto *rel=aot.first_rel;rel;rel=rel->next) {
-    if (rel->import || (rel->type==IET_ABS_ADDR && !rel->symbol))
-      continue;
-    auto *target=AOTBinBlkFind(aot,rel->symbol);
-    if (!target)
-      return false;
-    if (rel->type==IET_ABS_ADDR) {
-      uint64_t offset=target->rip;
-      MemCpy(base+rel->rip,&offset,sizeof(offset));
-    } else {
-      const int64_t delta=int64_t(target->rip)-int64_t(rel->rip+4)+rel->addend;
-      if (delta<INT32_MIN || delta>INT32_MAX)
-        return false;
-      const int32_t disp=delta;
-      MemCpy(base+rel->rip,&disp,sizeof(disp));
-    }
-  }
-  return true;
-}
-
-static CBinFile *AOTBinMake(CAOT &aot)
-{
-  if (aot.ctrl.num_bin_U8s>INT32_MAX)
+  if (res.aot_U8s<0 || res.aot_U8s>INT32_MAX)
     return nullptr;
-  size_t patches = 1;
-  uint32_t abs_count = 0;
-  auto &res=aot.record;
+  size_t patches=1;
   auto *head=reinterpret_cast<CAOTImportExport *>(&res.next_ie);
   for (auto *ie=res.next_ie;ie!=head;ie=ie->next)
     patches+=6+(ie->str ? StrLen(ie->str) : 0);
-  for (auto *rel=aot.first_rel;rel;rel=rel->next)
-    if (!rel->import && rel->type==IET_ABS_ADDR)
-      abs_count++;
+  uint32_t abs_count=0;
+  for (auto *a=res.abss;a;a=a->next)
+    if (!(a->type&IEF_IMM_NOT_REL))
+      ++abs_count;
   if (abs_count)
-    patches += 6 + sizeof(uint32_t) * size_t(abs_count);
-  for (auto *glbl = aot.ctrl.heap_glbls; glbl; glbl = glbl->next) {
+    patches+=6+sizeof(uint32_t)*size_t(abs_count);
+  for (auto *glbl=res.heap_glbls;glbl;glbl=glbl->next) {
     if (!glbl->references)
       continue;
-    patches += 6 + StrLen(glbl->str) + sizeof(int64_t);
-    for (auto *ref = glbl->references; ref; ref = ref->next)
-      patches += sizeof(uint32_t);
+    patches+=6+(glbl->str ? StrLen(glbl->str) : 0)+sizeof(int64_t);
+    for (auto *ref=glbl->references;ref;ref=ref->next)
+      patches+=sizeof(uint32_t);
   }
 
-  size_t patch_offset = sizeof(CBinFile) + aot.ctrl.num_bin_U8s;
-  size_t size = (patch_offset + patches + 15) & ~size_t{15};
-  auto *bfh = reinterpret_cast<CBinFile *>(
-      CAlloc(size, CurrentTask()->data_heap));
+  const size_t patch_offset=sizeof(CBinFile)+res.aot_U8s;
+  const size_t size=(patch_offset+patches+15)&~size_t{15};
+  auto *bfh=reinterpret_cast<CBinFile *>(CAlloc(size,CurrentTask()->data_heap));
   if (!bfh)
     return nullptr;
-  *bfh = {0x1EEB, uint8_t(aot.ctrl.max_align_bits), 0, BIN_SIGNATURE_VAL, aot.ctrl.org,
-          patch_offset, size};
-
-  auto *base = reinterpret_cast<uint8_t *>(bfh + 1);
-  auto *patch = base + aot.ctrl.num_bin_U8s;
-  // KStart32 reads this record before the normal loader runs.
+  *bfh={0x1EEB,uint8_t(res.max_align_bits),0,BIN_SIGNATURE_VAL,uint64_t(res.org),
+        patch_offset,size};
+  auto *base=reinterpret_cast<uint8_t *>(bfh+1);
+  if (res.aot_U8s)
+    MemCpy(base,res.buf,res.aot_U8s);
+  auto *patch=base+res.aot_U8s;
+  // KStart32 reads the absolute addresses before the normal loader runs.
   if (abs_count) {
-    patch = PatchRecord(patch, IET_ABS_ADDR, abs_count, nullptr);
-    patch += size_t(abs_count) * sizeof(uint32_t);
-    auto *dst = patch;
-    // CMain.HC writes the absolute sites from a list built newest first.
-    for (auto *rel=aot.first_rel;rel;rel=rel->next)
-      if (!rel->import && rel->type==IET_ABS_ADDR) {
-        uint32_t offset=rel->rip;
-        dst -= sizeof(offset);
-        MemCpy(dst, &offset, sizeof(offset));
+    patch=PatchRecord(patch,IET_ABS_ADDR,abs_count,nullptr);
+    for (auto *a=res.abss;a;a=a->next)
+      if (!(a->type&IEF_IMM_NOT_REL)) {
+        uint32_t rip=a->rip;
+        MemCpy(patch,&rip,sizeof(rip));
+        patch+=sizeof(rip);
       }
   }
-  for (auto *glbl = aot.ctrl.heap_glbls; glbl; glbl = glbl->next) {
+  for (auto *glbl=res.heap_glbls;glbl;glbl=glbl->next) {
     if (!glbl->references)
       continue;
-    auto *count_pos = patch + 1;
-    patch = PatchRecord(patch, IET_DATA_HEAP, 0, glbl->str);
-    MemCpy(patch, &glbl->size, sizeof(glbl->size));
-    patch += sizeof(glbl->size);
-    uint32_t count = 0;
-    for (auto *ref = glbl->references; ref; ref = ref->next) {
-      uint32_t rip = ref->rip;
-      MemCpy(patch, &rip, sizeof(rip));
-      patch += sizeof(rip);
-      count++;
+    auto *count_pos=patch+1;
+    patch=PatchRecord(patch,IET_DATA_HEAP,0,glbl->str);
+    MemCpy(patch,&glbl->size,sizeof(glbl->size));
+    patch+=sizeof(glbl->size);
+    uint32_t count=0;
+    for (auto *ref=glbl->references;ref;ref=ref->next) {
+      uint32_t rip=ref->rip;
+      MemCpy(patch,&rip,sizeof(rip));
+      patch+=sizeof(rip);
+      ++count;
     }
-    MemCpy(count_pos, &count, sizeof(count));
-  }
-  if (!AOTImage(aot,base)) {
-    Free(bfh);
-    return nullptr;
+    MemCpy(count_pos,&count,sizeof(count));
   }
   // CMain.HC writes exports first, then the remaining entries in queue order.
-  for (auto *ie=res.next_ie;ie!=head;) {
-    auto *next=ie->next;
-    if (!ie->type || (IET_REL32_EXPORT<=ie->type && ie->type<=IET_IMM64_EXPORT)) {
-      AOTSiteRem(res,*ie);
-      patch=PatchRecord(patch,ie->type,ie->rip,ie->str);
-      Free(ie->str);
-      Free(ie->src_link);
-      Free(ie);
-    }
-    ie=next;
-  }
   for (auto *ie=res.next_ie;ie!=head;ie=ie->next)
-    patch=PatchRecord(patch,ie->type,ie->rip+(ie->aot ? ie->aot->rip2 : 0),ie->str);
-  *patch = IET_END;
+    if (!ie->type || IsExport(ie->type))
+      patch=PatchRecord(patch,ie->type,ie->rip,ie->str);
+  for (auto *ie=res.next_ie;ie!=head;ie=ie->next)
+    if (ie->type && !IsExport(ie->type))
+      patch=PatchRecord(patch,ie->type,ie->rip+(ie->aot ? ie->aot->rip2 : 0),ie->str);
+  *patch=IET_END;
   return bfh;
 }
 
@@ -682,7 +517,9 @@ extern "C" void CmpJoinBodyCpp(CCmpCtrl &cc,int64_t flags)
     LexCpp(cc);
   if (!(flags&CMPF_ONE_ASM_INS))
     flags|=CMPF_PRS_SEMICOLON;
-  if (cc.flags&CCF_AOT_COMPILE) {
+  // Inline assembly shares its function's goto labels. Parsing a separate
+  // statement would discard those labels when LexStmt2Bin pops the block.
+  if ((cc.flags&CCF_AOT_COMPILE) && !(flags&CMPF_ASM_BLK && cc.htc.local_var_lst)) {
     while (cc.token!=TK_EOF) {
       auto *buf=LexStmt2BinCpp(cc,nullptr,flags);
       if (buf!=reinterpret_cast<uint8_t *>(INVALID_PTR)) {
@@ -1024,46 +861,45 @@ extern "C" void CmpFixUpAOTAsmCpp(CCmpCtrl &cc,CAOTABI &aot)
   }
 }
 
-extern "C" int64_t CmpCpp(const char *filename, const char *map_name,
-                          const char *out_name, uint8_t mapfile_drv_let)
+extern "C" int64_t CmpCpp(const char *filename,const char *map_name,
+                          const char *out_name,uint8_t mapfile_drv_let)
 {
-  auto *path = filename ? ExtDftCpp(filename, "PRJ.Z") : nullptr;
-  auto *out = out_name ? ExtDftCpp(out_name, "BIN.Z")
-                       : path ? ExtChgCpp(path, "BIN.Z") : nullptr;
-  auto *table = path && out ? CmpAsmHashNew() : nullptr;
-  if (table && !AdamAOTHeaders(table)) {
-    HashTableDelCpp(table);
-    table = nullptr;
-  }
-  const uint64_t arg = reinterpret_cast<uintptr_t>(path);
-  auto *source = table ? MStrPrintCpp("#include \"%s\"", 1, &arg) : nullptr;
-  CAOT aot;
-  MemSet(&aot.ctrl,0,sizeof(aot.ctrl));
-  CBinFile *bfh = nullptr;
-  uint64_t error = 0;
-  auto *name=source ? StrNew(path,CurrentTask()->data_heap) : nullptr;
-  if (auto *cc=name ? CmpCtrlNew(source,CCF_AOT_COMPILE|CCF_DONT_FREE_BUF,name,table)
-                    : nullptr) {
-    if (CmpJoinNative(*cc,aot))
-      bfh = AOTBinMake(aot);
-    error = cc->error_cnt;
-    CmpCtrlDelCpp(cc);
-  }
-  auto *map=map_name && bfh ? ExtDftCpp(map_name,"MAP.Z") : nullptr;
-  if (!error &&
-      (!bfh || (map_name && (!map || !MapFileWrite(*table,map,mapfile_drv_let))) ||
-       !FileWriteCpp(out, reinterpret_cast<uint8_t *>(bfh), bfh->file_size, 0, 0)))
-    error = 1;
+  auto *path=filename ? ExtDftCpp(filename,"PRJ.Z") : nullptr;
+  const uint64_t arg=reinterpret_cast<uintptr_t>(path);
+  auto *source=path ? MStrPrintCpp("#include \"%s\"",1,&arg) : nullptr;
+  auto *map=map_name ? ExtDftCpp(map_name,"MAP.Z") : nullptr;
+  int64_t errors=0,warnings=0;
+  uint64_t bytes=0,size=0;
+  auto *aot=source && (!map_name || map) ?
+      CmpBufCpp(source,map,&errors,&warnings,mapfile_drv_let) : nullptr;
+  if (aot) {
+    bytes=aot->aot_U8s;
+    if (auto *bfh=AOTBinMake(*aot)) {
+      size=bfh->file_size;
+      auto *out=out_name ? ExtDftCpp(out_name,"BIN.Z") : ExtChgCpp(path,"BIN.Z");
+      // CMain.HC reports compiler diagnostics independently of FileWrite.
+      if (out)
+        FileWriteCpp(out,reinterpret_cast<uint8_t *>(bfh),size,0,0);
+      else
+        ++errors;
+      Free(out);
+      Free(bfh);
+    } else
+      ++errors;
+    LinkedLstDelCpp(aot->abss);
+    AOTHeapGlblsDel(aot->heap_glbls);
+    AOTSitesDel(*aot);
+    Free(aot->buf);
+    QueDelCpp(reinterpret_cast<CQue *>(aot),false);
+    Free(aot);
+  } else if (!errors)
+    errors=1;
   Free(map);
-  uint64_t report[]{error, aot.warning_cnt, bfh ? aot.ctrl.num_bin_U8s : 0,
-                    bfh ? bfh->file_size : 0};
-  PrintCpp("Errs:%d Warns:%d Code:%X Size:%X\n", 4, report);
-  Free(bfh);
-  AOTDel(aot, table);
   Free(source);
-  Free(out);
   Free(path);
-  return error;
+  uint64_t report[]{uint64_t(errors),uint64_t(warnings),bytes,size};
+  PrintCpp("Errs:%d Warns:%d Code:%X Size:%X\n",4,report);
+  return errors;
 }
 
 static bool ExeCmdLineCheckedRun(CCmpCtrl &cc,uint64_t &result,int64_t *exception,

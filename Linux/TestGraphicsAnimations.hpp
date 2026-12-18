@@ -157,19 +157,42 @@ static void VerifySpriteOutline(CCharacterGraphicsTest &test)
   test.cmd(R"(DocClear(,1);ExeFile("EdSprite.HC");)");
   VerifyOutlineAttachments(test,"EDJIT");
   std::cout<<"Original EdSprite.HC produced twelve matching bitmap attachments\n";
-  if (test.reference)
-    return;
-
-  vm.ResetDeadline(150s);
-  test.cmd("CBlkDev *ed_bd=Let2BlkDev('B',FALSE);");
-  test.cmd("if (!ed_bd) ed_bd=BlkDevNextFreeSlot('B',BDT_RAM);");
-  test.cmd("if (!Let2Drv('B',FALSE)) ed_bd->max_blk=511;");
-  test.cmd("if (!Let2Drv('B',FALSE)) BlkDevAdd(ed_bd,,0,1);");
-  test.cmd("DocClear(,1);");
-  test.enter_setup(R"(U8 *ed_src="EdSprite.HC";)");
+  vm.ResetDeadline(240s);
+  test.cmd("Cd(\"T:/\");");
+  test.wait_text("T:/>");
+  test.setup_ram_disk("edbd",'B',511);
+  test.upload_file("Linux/Fixtures/EdSprite.PRJ","B:/EdSprite.PRJ");
+  test.enter_setup(R"(U8 *ed_src="B:/EdSprite.PRJ";)");
   test.enter_setup(R"(U8 *ed_bin="B:/EdSprite.BIN";)");
   test.enter_setup(R"("EDCMP %d DONE\n",Cmp(ed_src,,ed_bin);)");
-  test.wait_text("EDCMP 0 DONE");
+  test.wait_text("EdSprite.HC,0053");
+  test.wait_text("2 Warns:0 Code:0 Size:0");
+  test.wait_text("2 DONE");
+
+  // Both compilers reject a bare binary token at the start of an array
+  // initializer. Parenthesize the tokens in a separate copy for the load test.
+  std::string copy(source.begin(),source.end());
+  size_t pos=copy.find("U8 *in_img[NUM]={");
+  Check(pos!=std::string::npos,"Missing EdSprite input array");
+  for (unsigned i=1;i<=12;i++) {
+    const auto token="$IB,\"<"+std::to_string(i)+">\",BI="+std::to_string(i)+"$";
+    pos=copy.find(token,pos);
+    Check(pos!=std::string::npos,"Missing EdSprite input token");
+    copy.replace(pos,token.size(),"("+token+")");
+    pos+=token.size()+2;
+  }
+  const auto path=test.dir/"Outline.HC";
+  std::ofstream file(path,std::ios::binary);
+  file<<copy;
+  file.close();
+  Check(bool(file),"Could not write the parenthesized EdSprite fixture");
+  test.upload_file(path,"B:/Outline.HC");
+  test.enter_setup(R"(I64 ed_len;U8 *ed_prj=FileRead(ed_src,&ed_len);)");
+  test.enter_setup(R"(StrCpy(StrMatch("::/Demo",ed_prj),"B:/Outline.HC\"\n");)");
+  test.enter_setup(R"(FileWrite(ed_src,ed_prj,StrLen(ed_prj));Free(ed_prj);)");
+  test.enter_setup(R"("EDALT %d OK\n",Cmp(ed_src,,ed_bin);)");
+  test.wait_text("0 OK");
+  test.cmd(R"(Cd("T:/Demo/Graphics");)");
   test.cmd(R"(DocClear(,1);Load("B:/EdSprite.BIN");)");
   VerifyOutlineAttachments(test,"EDAOT");
   std::cout<<"EdSprite.BIN produced the same twelve attachments\n";

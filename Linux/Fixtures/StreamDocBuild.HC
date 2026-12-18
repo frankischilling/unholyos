@@ -7,7 +7,7 @@ U0 StreamDocBuild()
     ram->max_blk=511;
     if (BlkDevAdd(ram,,FALSE,TRUE)!=1) return;
   }
-  err=Cmp("::/StreamDocProbe.HC",,"B:/StreamDocProbe.BIN.Z");
+  err=Cmp("::/StreamDoc.PRJ",,"B:/StreamDocProbe.BIN.Z");
   "StreamDoc AOT compile %d\n",err;
   if (!err)
     "StreamDoc AOT load %d\n",!!Load("B:/StreamDocProbe.BIN.Z",LDF_SILENT);

@@ -5,17 +5,10 @@ static void VerifyWordDefaults(CCharacterGraphicsTest &test)
   test.vm.ResetDeadline(180s);
   test.cmd("WinMax;AutoComplete(0);");
   test.setup_ram_disk("wdbd",'B',511,"Drv('B');");
+  test.upload_file("Linux/Fixtures/WordDefaults.PRJ","WORD.PRJ");
   if (test.reference) {
-    auto write=[&](const char *source,const std::string &name) {
-      auto path=fs::absolute("Linux/Fixtures")/source;
-      test.cmd("DocClear(,1);");
-      test.upload(path,false,false);
-      test.enter_setup("FileWrite(\""+name+"\",cgprobe,"+
-                       std::to_string(fs::file_size(path))+");Free(cgprobe);");
-    };
-    write("WordDefaultProbe.HC","BASE.HC");
-    write("IntrinsicDefaults.HC","WORD.HC");
-    write("WordDefaults.PRJ","WORD.PRJ");
+    test.upload_file("Linux/Fixtures/WordDefaultProbe.HC","BASE.HC");
+    test.upload_file("Linux/Fixtures/IntrinsicDefaults.HC","WORD.HC");
   } else {
     test.enter_setup(R"(Copy("::/Linux/Fixtures/WordDefaultProbe.HC","BASE.HC");)");
     test.enter_setup(R"(Copy("::/Linux/Fixtures/IntrinsicDefaults.HC","WORD.HC");)");
@@ -47,8 +40,7 @@ static void VerifyWordDefaults(CCharacterGraphicsTest &test)
   };
   const auto jit=result();
   std::cout<<"JIT "<<jit<<std::endl;
-  test.cmd(test.reference ? R"(DocClear(,1);"WD compile %d\n",Cmp("WORD.PRJ",,"WORD.BIN");)"
-                          : R"(DocClear(,1);"WD compile %d\n",Cmp("WORD.HC",,"WORD.BIN");)");
+  test.cmd(R"(DocClear(,1);"WD compile %d\n",Cmp("WORD.PRJ",,"WORD.BIN");)");
   test.wait_text("WD compile 0");
   test.cmd(R"(DocClear(,1);Load("WORD.BIN",LDF_SILENT);)");
   const auto aot=result();

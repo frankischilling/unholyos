@@ -16,10 +16,11 @@ of `EdSprite.HC.Z` on the TempleOS DVD. The pinned Git copy lacks eleven
 `0x05` bytes in the binary section, leaving its DolDoc attachment lengths
 out of step with the file. The DVD copy retains all twelve input records
 and has SHA-256 `493c50b17bcb0009b5ffbaf75e35ffd0c01bc499fec246bf35009359870b1efa`.
-`make test-sprite-outline` runs `OutLine` from source and from a guest-built
-module. Both paths check the twelve bitmap attachments against the output
-of the source run on stock TempleOS. Stock `Cmp` reports a parse error in
-the array of embedded sprites on line 53.
+`make test-sprite-outline` checks the twelve bitmap attachments from the
+original source. On both systems `Cmp` reports two errors at the first
+embedded sprite on line 53. The test also writes a separate copy with
+parentheses around each binary token. Both systems compile that copy
+and produce the same twelve bitmaps when they load the module.
 
 `Adam/MakeAdam.UCPP` compiles Terry A. Davis's original `Adam/AExts.HC`
 first, following `Adam/MakeAdam.HC`. Startup calls it through the loaded
@@ -1042,8 +1043,19 @@ each callable result, including offset zero. `AOTGlblsResolve` patches
 forward calls and collects imports and exports. The in-memory result
 retains source links, call widths, heap references and the nested
 assembly queue. A direct JIT call parses one statement into the
-caller's instruction queue. The file writer still uses
-`CmpJoinNative` with the indexed parser and preloaded declarations.
+caller's instruction queue.
+
+`Compiler/CMain.UCPP::CmpCpp` wraps the project in an include and sends
+it through `CmpBuf`, as in `Compiler/CMain.HC::Cmp`. The project supplies
+its own types and imports. `AOTBinMake` writes absolute sites first,
+then heap references, exports and the remaining records in queue order.
+The TOSB file ends on a 16-byte boundary. The compiler reports the
+diagnostic count even when the file system rejects the output write.
+
+One difference from `Compiler/CMain.HC::CmpJoin` concerns inline assembly
+inside functions. The rewrite parses those blocks in the function's
+instruction queue so jumps across blocks and HolyC goto labels keep
+their targets. `InlineAsmProbe.HC` and `GotoProbe.HC` exercise both directions.
 
 On a compiler error, `CmpJoinAbort` unwinds pending stream contexts
 before releasing the module tables. A stream can borrow the task's
@@ -2395,7 +2407,17 @@ declarations. For example, `CursorExcept.HC` redeclares `throw`, and
 `AsmResolveProbe.HC` and `AsmOperandProbe.HC` both declare
 `AOTLocalsResolve`. The linked parser follows the visible symbol at
 each declaration. A second plain extern can hide the definition the
-next probe needs. The project compiler also still uses indexed records.
+next probe needs. During the private boot tests, `ProbeProject.HC` wraps
+standalone sources in a RAM disk project with `ProbeHeaders.HH` and calls
+the guest's `Cmp`. The test removes the macro before interactive input.
+
+`Compiler/PrsExp.HC::PrsUnaryTerm` rejects taking the address of an
+imported function in a compiled project. For the seven private probes
+that pass these addresses to other functions, `MakeProbeProject.cpp`
+writes separate projects with `DU64` import slots. Each slot receives
+the function address from the loader. The source run still reads the
+original file, and the music test checks the addresses against the
+kernel exports.
 
 `Kernel/KTask.UCPP::UserTaskCont` checks `CCF_PMT` after each run and
 calls `PutExcept` after unlocking the output document on a throw.
@@ -9096,10 +9118,9 @@ stack in `make test-function-records-source`. The stock DVD test uses
 `Adam/MakeAdam.UCPP` imports `TaskMemAlloced` and `TaskMemUsed` from
 `Adam/AMem.HC` along with `LowPass1` and the 27 solver routines
 from `Adam/AMathODE.HC`.
-`Cmp` has its own class table. `AdamAOTHeaders` looks up each return
-and argument type in that table, preserving pointer depth, parameter
-names and default values. The loader resolves the imports to Adam's
-native entries. In particular, `Adam/Opt/Utils/MemRep.HC` calls
+Compiled projects declare the Adam functions they use. The loader
+resolves the imports to Adam's native entries. In particular,
+`Adam/Opt/Utils/MemRep.HC` calls
 `ODESize` when counting memory used by an active solver.
 
 ## Adam CPU report and server loop

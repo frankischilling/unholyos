@@ -28,15 +28,8 @@ static void VerifyOSTestSuiteBuild(CCharacterGraphicsTest &test,std::string_view
                      std::to_string(end-begin)+");");
   }
   test.cmd("Free(tssrc);");
-  if (test.reference) {
-    const auto project=fs::path("Linux/Fixtures/OSTestSuite.PRJ");
-    test.upload(project,false,false);
-    test.enter_setup("FileWrite(\"B:/TS.PRJ\",cgprobe,"+
-                     std::to_string(fs::file_size(project))+");Free(cgprobe);");
-  }
-  test.cmd(test.reference ?
-      R"(DocClear(,1);"TS compile %d\n",Cmp("B:/TS.PRJ",,"B:/TS.BIN");)" :
-      R"(DocClear(,1);"TS compile %d\n",Cmp("T:/Misc/OSTestSuite.HC",,"B:/TS.BIN");)");
+  test.upload_file("Linux/Fixtures/OSTestSuite.PRJ","B:/TS.PRJ");
+  test.cmd(R"(DocClear(,1);"TS compile %d\n",Cmp("B:/TS.PRJ",,"B:/TS.BIN");)");
   test.wait_text("TS compile 0");
   test.cmd(R"(I64 tsbinsz;U8 *tsbin=FileRead("B:/TS.BIN",&tsbinsz);)");
   test.cmd(R"("TSBIN %X %X %X\n",tsbin,tsbinsz,Fs;)");

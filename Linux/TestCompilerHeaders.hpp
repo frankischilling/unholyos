@@ -5,16 +5,8 @@ static void VerifyCompilerHeaders(CCharacterGraphicsTest &test)
   test.vm.ResetDeadline(240s);
   test.enter_setup("WinMax;AutoComplete(0);");
   test.setup_ram_disk("hdrbd",'B',511,"Drv('B');");
-  auto write=[&](const char *source,const char *name) {
-    const auto path=fs::absolute("Linux/Fixtures")/source;
-    test.cmd("DocClear(,1);");
-    test.upload(path,false,false,true);
-    test.enter_setup(std::string("\"File %d\\n\",!!FileWrite(\"")+name+
-                     "\",cgprobe,"+std::to_string(fs::file_size(path))+");Free(cgprobe);");
-    test.wait_text("File 1");
-  };
-  write("CompilerHeadersProbe.PRJ","Test.PRJ");
-  write("IntrinsicProbe.HC","Test.HC");
+  test.upload_file("Linux/Fixtures/CompilerHeadersProbe.PRJ","Test.PRJ");
+  test.upload_file("Linux/Fixtures/IntrinsicProbe.HC","Test.HC");
   test.enter_setup(R"(DocClear(,1);"Headers %d DONE\n",Cmp("Test.PRJ",,"Test.BIN.Z");)");
   auto screen=test.visible(test.wait_text("Headers 0 DONE",900));
   // DocRead can return an empty document for a missing include.

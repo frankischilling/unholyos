@@ -7,6 +7,25 @@ DSK_CHK_SOURCE_ISO := $(BUILD)/disk-check-source-test.iso
 BOOT_TEST_MEDIA := $(foreach target,$(filter %_ISO,$(.VARIABLES)),$($(target)))
 BOOT_PROBE_LISTS := $(addprefix Linux/Fixtures/,ProbeFiles.LST ProbeModules.LST ProbeRaster.LST ProbeClasses.LST ProbeAOT.LST ProbeStorage.LST ProbeRecords.LST ProbeFunctions.LST ProbeAsm.LST ProbeGroups.LST ProbeExports.LST)
 BOOT_PROBE_FILES := $(addprefix Linux/Fixtures/,StreamErrorSetup.HC AggregateFillProbe.HC)
+BOOT_PROBE_FILES += Linux/Fixtures/ProbeProject.HC Linux/Fixtures/ProbeHeaders.HH
+PROBE_PROJECT_TOOL := $(BUILD)/Linux/Bootstrap/MakeProbeProject
+$(PROBE_PROJECT_TOOL): Linux/Bootstrap/MakeProbeProject.cpp
+	mkdir -p $(@D)
+	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
+
+define probe_project
+$(BUILD)/Linux/$(1).HC.PRJ: Linux/Fixtures/$(1).HC $(PROBE_PROJECT_TOOL)
+	$(PROBE_PROJECT_TOOL) $$< $$@ $(2)
+$(3): $(BUILD)/Linux/$(1).HC.PRJ
+$(3): private COMPILER_ISO_ARGS += --file-at Linux/$(1).HC.PRJ $(BUILD)/Linux/$(1).HC.PRJ
+endef
+$(eval $(call probe_project,AsmCallProbe,HashGenericAdd FramePtrDel ClipLine,$(UASM_AOT_TEST_ISO)))
+$(eval $(call probe_project,MathHelpersProbe,Min CeilI64,$(MATH_TEST_ISO) $(STARTUP_TEST_ISO)))
+$(eval $(call probe_project,MusicPrecision,Play MusicSettingsRst Beat MusicSetNoteLen tM,$(MUSIC_PRECISION_ISO) $(STARTUP_TEST_ISO)))
+$(eval $(call probe_project,StrScanProbe,StrScan,$(STRINGS_TEST_ISO) $(STARTUP_TEST_ISO)))
+$(eval $(call probe_project,StringUtilitiesProbe,StrFind MStrUtil,$(STRINGS_TEST_ISO) $(STARTUP_TEST_ISO)))
+$(eval $(call probe_project,WildMatchProbe,WildMatch,$(STRINGS_TEST_ISO) $(STARTUP_TEST_ISO)))
+$(eval $(call probe_project,StringCompareProbe,StrICmp StrNCmp StrNICmp,$(STRINGS_TEST_ISO) $(STARTUP_TEST_ISO)))
 BOOT_PROBE_FILES += $(addprefix Linux/Fixtures/,LateImportDecls.HC ShortJumpForward.HC ShortJumpBackward.HC BinFileMissing.HC BinFileMalformed.HC)
 BOOT_CFG_TEST_MEDIA := $(addprefix $(BUILD)/,kernel-cfg-test.iso kernel-cfg-ide-test.iso kernel-cfg-explicit-ide-test.iso)
 

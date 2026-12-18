@@ -14,7 +14,7 @@ U0 AOTZeroGlobalBuild()
   }
   aot_zero_init_flag=TRUE;
   aot_zero_init_value=0xA5;
-  errs=Cmp("::/AOTZeroGlobalProbe.HC",,"B:/AOTZeroGlobal.BIN.Z");
+  errs=Cmp("::/AOTZeroGlobal.PRJ",,"B:/AOTZeroGlobal.BIN.Z");
   aot_zero_init_flag=init_flag;
   aot_zero_init_value=init_value;
   "AOT zero globals compile %d\n",errs;

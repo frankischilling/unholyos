@@ -28,4 +28,3 @@ struct CGrStartup
 const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startup);
 const char *MakeGrStart(CHashTable *table,const CGrStartup &startup);
 void MakeGrAbort(const CGrStartup &startup);
-bool GrAOTHeaders(CHashTable *source,CHashTable *table);
