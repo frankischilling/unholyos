@@ -15,4 +15,5 @@ AsmInstProbe
 AsmInitProbe
 OptLibProbe
 OptBrProbe
+CmpJoinProbe
 AsmFixProbe

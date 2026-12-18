@@ -65,6 +65,15 @@ static void AsmUnresolvedDel(CAsmUnresolvedRef *ref)
   Free(ref);
 }
 
+void AsmUnresolvedListDel(CAsmUnresolvedRef *ref)
+{
+  while (ref) {
+    auto *next=ref->next;
+    AsmUnresolvedDel(ref);
+    ref=next;
+  }
+}
+
 extern "C" void AOTLocalsResolveCpp(CCmpCtrl &cc)
 {
   auto &ctrl=*cc.aotc;
@@ -438,7 +447,7 @@ static bool AsmWriteValue(CAOT *aot,CAsmValue value,size_t rip,unsigned width,
   else if (value.bases) {
     // TOSB records only the offset, even for a byte-sized assembler field.
     if (relative ||
-        !AOTRelAdd(*aot,rip,nullptr,nullptr,IET_ABS_ADDR))
+        !AOTRelAdd(*aot,rip,nullptr,nullptr,IET_ABS_ADDR,0,width))
       return false;
   }
   if (relative && !AsmBranchCheck(value.num,width,deferred,short_form,line_num,scope_label,label))
@@ -492,7 +501,7 @@ bool AsmResolve(CCmpState &state,CAOT *aot,CCodeCtrl *coc,size_t origin,
       if (value.bases && !fix.relative) {
         // Reserve the patch at its original position even if a later block
         // supplies a label needed to finish evaluating the expression.
-        if (!AOTRelAdd(*aot,rip,nullptr,nullptr,IET_ABS_ADDR))
+        if (!AOTRelAdd(*aot,rip,nullptr,nullptr,IET_ABS_ADDR,0,fix.width))
           return false;
         value.bases=0;
       }

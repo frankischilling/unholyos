@@ -982,6 +982,22 @@ and as a loaded module. The corresponding stock DVD runs use
 emits each block. `AOTGlblsResolve` handles references to later blocks.
 JIT assembly publishes its labels after resolving the block.
 
+`Compiler/CMain.UCPP` exposes `CmpJoin` and `CmpBuf` from
+`Compiler/CMain.HC`. The assembly calls in `Compiler/PrsStmt.HC` can
+start on the `asm` keyword or the first opcode. The guest receives a
+`CAOT` linked to the enclosing block. A successful call restores the
+previous compiler context. If a `CMPF_ASM_BLK` error reaches an outer
+`catch`, the handler can inspect the active controller and bytes already
+emitted. The two records live on the guest heap for that reason.
+
+`CmpBuf` uses the native module parser. It shares the block copy and
+symbol fixups with the file writer. The in-memory result retains source
+links and the widths of absolute addresses. Switch code and wide jump
+tables use 32-bit addresses as in `BackC.HC` and `OptPass789A.HC`.
+`CmpJoinProbe.HC` checks the records and executes the returned code.
+The DVD runs use `TestBoot --cmp-join-reference` and
+`TestBoot --cmp-join-module-reference`.
+
 `Compiler/CMain.UCPP` implements the two assembly fixup calls from
 `Compiler/CMain.HC`. `CmpFixUpJITAsm` applies the address of the block,
 publishes exports in the task hash table and resolves each group of

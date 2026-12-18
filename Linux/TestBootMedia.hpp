@@ -173,6 +173,7 @@ constexpr std::string_view compiler_public_names[]{
     "StreamPrint", "StreamDoc", "StreamDir", "MemberMetaData", "MemberMetaFind",
     "MemberFind", "MemberClassBaseFind", "MemberAdd", "MemberLstNew", "MemberLstCmp",
     "MemberLstDel", "ClassMemberLstDel", "MemberLstSize",
+    "CmpJoin", "CmpBuf",
     "OptLabelFwd", "CmpFixUpJITAsm", "CmpFixUpAOTAsm",
     "OptSetNOP1", "OptSetNOP2", "OptFree", "OptLag",
     "OptLag1", "OptLag2", "OptLead1", "CmpOffset2Reg",

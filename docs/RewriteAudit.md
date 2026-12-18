@@ -405,9 +405,14 @@ Linux/make_tosz
 - `CmpFixUpJITAsm`, `CmpFixUpAOTAsm` and `OptLabelFwd` operate on the
   guest's assembly blocks, labels and import queues.
   [AsmFixProbe.HC](../Linux/Fixtures/AsmFixProbe.HC) checks address
-  adjustments, grouped imports, exports and branch limits. The native
-  `CmpJoin` still uses its own segment records. Guest callers cannot
-  yet compile a whole project through the original `CmpJoin` interface.
+  adjustments, grouped imports, exports and branch limits.
+- HolyC can call `CmpJoin` for assembly blocks and `CmpBuf` for source
+  strings. [CmpJoinProbe.HC](../Linux/Fixtures/CmpJoinProbe.HC) covers
+  nested blocks, compiler errors, imports, source links and generated
+  functions. The native module parser still builds segment records and
+  preloads runtime declarations. Direct JIT calls to `CmpJoin` assume
+  assembly, as in the callers in `Compiler/PrsStmt.HC`. Full project
+  compilation through this interface remains unverified.
 - `Compiler/AsmInit.UCPP` and `CInit.UCPP` expose `AsmPrsInsFlags`,
   `AsmHashLoad`, `CmpLoadDefines` and `CmpFillTables` to HolyC.
   [AsmInitProbe.HC](../Linux/Fixtures/AsmInitProbe.HC) builds a custom
