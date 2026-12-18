@@ -10,7 +10,6 @@ DOC_LINK_ADAM_SOURCES := $(filter %.HC %.HH,$(call DocLinkOriginals,Adam/))
 DOC_LINK_ADAM := $(filter-out $(DOC_LINK_ARCHIVED),$(DOC_LINK_ADAM_SOURCES))
 DOC_LINK_INSTALLED := $(HOLYC_HEADERS) $(filter $(DOC_LINK_ARCHIVED),$(DOC_LINK_ADAM_SOURCES))
 DOC_LINK_TOS_502 := Linux/Fixtures/DocLinkHistory/TOSMisc.HC
-DOC_LINK_TOOL := $(BUILD)/Linux/DocLinkIndex
 DOC_LINK_ANCHORS := Linux/DocLinkAnchors.tsv
 DOC_LINK_INPUTS := $(BUILD)/Doc/Source/inputs.list
 DOC_LINK_INDEXES := $(addprefix $(BUILD)/Doc/Source/,Symbols.TXT Topics.DD)
@@ -23,10 +22,6 @@ $(DOC_LINK_LIST): $(DOC_LINK_INPUTS) Linux/MakeDocLinks.mk
 	@printf '%s\t%s\n' $(foreach file,$(DOC_LINK_ORIGINALS),Doc/Source/$(patsubst $(DOC_LINK_ROOT)%,%,$(file)).Z $(file)) \
 		Doc/Source/TempleOS-5.02/TOSMisc.HC.Z $(DOC_LINK_TOS_502) \
 		$(foreach file,$(DOC_LINK_INDEXES),Doc/Source/$(notdir $(file)).Z $(file)) > $@
-
-$(DOC_LINK_TOOL): Linux/Bootstrap/DocLinkIndex.cpp
-	mkdir -p $(@D)
-	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
 
 .PHONY: doc-link-inputs
 $(DOC_LINK_INPUTS): doc-link-inputs

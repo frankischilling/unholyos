@@ -23,6 +23,8 @@ static unsigned Weight(std::string_view target)
   // the Dec 15 local timings with shorter command intervals.
   // Mouse timings use the Dec 15 local runs. Bling and CPURep run alone
   // on their shards, so charge them for all four Make slots.
+  // Dec 18 runs 50322940370 and 50322940458 supplied the new desktop,
+  // multicore and tour estimates and refreshed the two exclusive tests.
   constexpr std::pair<std::string_view,unsigned> weights[]{
       {"test-account-home", 5},
       {"test-adam-help", 15},
@@ -59,7 +61,7 @@ static unsigned Weight(std::string_view target)
       {"test-bit-field", 5},
       {"test-bitmap-points", 20},
       {"test-bitmap-transform", 15},
-      {"test-bling", 50},
+      {"test-bling", 65},
       {"test-boot-case-3072", 5},
       {"test-boot-case-4608", 5},
       {"test-boot-case-512", 50},
@@ -98,7 +100,7 @@ static unsigned Weight(std::string_view target)
       {"test-compiler-warning", 30},
       {"test-computed-scalar-deref", 5},
       {"test-core-language-demos", 35},
-      {"test-cpu-rep", 25},
+      {"test-cpu-rep", 35},
       {"test-debugger", 40},
       {"test-debugger-demos", 40},
       {"test-demo-blot", 5},
@@ -115,12 +117,12 @@ static unsigned Weight(std::string_view target)
       {"test-disk-check", 5},
       {"test-disk-check-source", 5},
       {"test-disk-demos", 25},
-      {"test-distro-boot", 95},
+      {"test-distro-boot", 110},
       {"test-doc-border-labels", 5},
       {"test-doc-callbacks", 25},
-      {"test-doc-clipboard", 15},
+      {"test-doc-clipboard", 65},
       {"test-doc-display", 15},
-      {"test-doc-find", 50},
+      {"test-doc-find", 60},
       {"test-doc-graphics", 65},
       {"test-doc-highlight", 30},
       {"test-doc-list", 30},
@@ -138,7 +140,7 @@ static unsigned Weight(std::string_view target)
       {"test-doc-widget-controls", 45},
       {"test-doldoc-conversion", 25},
       {"test-doldoc-demos", 25},
-      {"test-doldoc-help", 25},
+      {"test-doldoc-help", 50},
       {"test-doldoc-sprite-menu", 30},
       {"test-dont-probe", 5},
       {"test-dsk-prt", 5},
@@ -156,14 +158,14 @@ static unsigned Weight(std::string_view target)
       {"test-file-backed-redsea", 5},
       {"test-file-bmp", 5},
       {"test-file-diff", 15},
-      {"test-file-manager", 55},
+      {"test-file-manager", 65},
       {"test-fixed-array-init", 5},
-      {"test-fixed-point-lecture", 105},
+      {"test-fixed-point-lecture", 75},
       {"test-flap-bat", 25},
       {"test-float-branches", 25},
       {"test-float-equality", 15},
       {"test-flood-spans", 30},
-      {"test-flood-spans-4", 35},
+      {"test-flood-spans-4", 25},
       {"test-font-editor", 30},
       {"test-format-missing-args", 5},
       {"test-frame-ptr", 10},
@@ -196,8 +198,8 @@ static unsigned Weight(std::string_view target)
       {"test-iso9660-writer", 15},
       {"test-keep-away", 25},
       {"test-kernel-c", 5},
-      {"test-kernel-cfg-explicit-ide", 5},
-      {"test-kernel-cfg-ide", 5},
+      {"test-kernel-cfg-explicit-ide", 15},
+      {"test-kernel-cfg-ide", 15},
       {"test-kernel-mp", 15},
       {"test-key-map", 5},
       {"test-keyboard-callbacks", 10},
@@ -229,9 +231,10 @@ static unsigned Weight(std::string_view target)
       {"test-mouse-state", 15},
       {"test-mp-radix", 25},
       {"test-multicore-demos-1", 30},
+      {"test-multicore-demos-4", 55},
       {"test-multiproc-1", 10},
-      {"test-multiproc-2", 35},
-      {"test-multiproc-4", 30},
+      {"test-multiproc-2", 15},
+      {"test-multiproc-4", 15},
       {"test-native-imports", 5},
       {"test-native-kernel-image", 25},
       {"test-native-link", 15},
@@ -245,7 +248,7 @@ static unsigned Weight(std::string_view target)
       {"test-ostest-apps", 40},
       {"test-ostest-build", 15},
       {"test-ostest-games", 45},
-      {"test-ostest-prefix-titanium", 85},
+      {"test-ostest-prefix-titanium", 100},
       {"test-palette-demo", 10},
       {"test-pan-text", 25},
       {"test-pci-bios", 5},
@@ -253,18 +256,18 @@ static unsigned Weight(std::string_view target)
       {"test-pick-3d", 15},
       {"test-pick-demo", 15},
       {"test-pointer-right", 30},
-      {"test-pole-zeros-1", 60},
+      {"test-pole-zeros-1", 35},
       {"test-pole-zeros-4", 35},
       {"test-popup-menus", 15},
       {"test-post-install", 15},
       {"test-predator-prey-1", 35},
-      {"test-predator-prey-4", 45},
+      {"test-predator-prey-4", 75},
       {"test-primes-1", 10},
       {"test-primes-4", 10},
       {"test-processor-services", 10},
       {"test-progress", 40},
       {"test-raindrops", 15},
-      {"test-range-demos-1", 15},
+      {"test-range-demos-1", 30},
       {"test-raw-graphics-demos", 25},
       {"test-raw-reports", 5},
       {"test-raw-vga", 10},
@@ -281,7 +284,7 @@ static unsigned Weight(std::string_view target)
       {"test-snd-wave", 5},
       {"test-sound-effects", 5},
       {"test-source-directives", 5},
-      {"test-source-map", 40},
+      {"test-source-map", 55},
       {"test-span", 30},
       {"test-speedline-demo", 15},
       {"test-sprite-bitmap", 40},
@@ -298,8 +301,8 @@ static unsigned Weight(std::string_view target)
       {"test-stack-grow-demo", 15},
       {"test-staff-mode", 15},
       {"test-startup-exec", 5},
-      {"test-statement-diagnostics", 35},
-      {"test-static-initializers", 55},
+      {"test-statement-diagnostics", 45},
+      {"test-static-initializers", 40},
       {"test-stock-once", 45},
       {"test-storage-lifecycle", 5},
       {"test-storage-services", 5},
@@ -313,13 +316,14 @@ static unsigned Weight(std::string_view target)
       {"test-sup1-rocks", 15},
       {"test-supplemental-bmp-view", 25},
       {"test-supplemental-editing", 20},
-      {"test-supplemental-hd-compile", 35},
+      {"test-supplemental-debug-adam", 40},
+      {"test-supplemental-hd-compile", 25},
       {"test-supplemental-hymns", 35},
       {"test-supplemental-hymns-hd", 35},
       {"test-supplemental-install", 50},
       {"test-supplemental-key-help", 15},
       {"test-supplemental-point-records", 15},
-      {"test-supplemental-processor-defines", 30},
+      {"test-supplemental-processor-defines", 20},
       {"test-supplemental-runtime", 40},
       {"test-supplemental-theme", 55},
       {"test-system-defines", 5},
@@ -338,7 +342,9 @@ static unsigned Weight(std::string_view target)
       {"test-to-the-front", 25},
       {"test-top-statements", 10},
       {"test-tour-basics", 5},
-      {"test-transform-demo", 25},
+      {"test-tour-programs", 30},
+      {"test-tour-source", 45},
+      {"test-transform-demo", 40},
       {"test-tree-checkers", 15},
       {"test-uasm-aot", 5},
       {"test-uasm-funrep", 5},
@@ -357,7 +363,7 @@ static unsigned Weight(std::string_view target)
       {"test-window-grab-unwind", 10},
       {"test-window-overlays", 20},
       {"test-window-pixel-bounds", 10},
-      {"test-window-pointer", 25},
+      {"test-window-pointer", 15},
       {"test-window-pump", 20},
       {"test-window-startup", 20},
       {"test-window-zbuf", 25},
@@ -381,10 +387,42 @@ static unsigned PositiveNumber(std::string_view value)
   return number;
 }
 
+// Prepare the first group of guests before shorter tests can take all
+// the Make slots. Leave test prerequisites to the normal test invocation.
+static void PrintInputs(std::set<std::string> tests)
+{
+  std::set<std::string> inputs;
+  for (std::string line;std::getline(std::cin,line);) {
+    if (!line.starts_with("test-"))
+      continue;
+    const auto colon=line.find(':');
+    if (colon==std::string::npos || !tests.erase(line.substr(0,colon)))
+      continue;
+    std::istringstream dependencies(line.substr(colon+1));
+    for (std::string path;dependencies>>path;) {
+      if (!path.starts_with("build/") && path!="host-paste")
+        continue;
+      constexpr std::string_view allowed="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._/";
+      if (path.find_first_not_of(allowed)!=std::string::npos || path.find("..")!=std::string::npos)
+        throw std::runtime_error("Unexpected build path: "+path);
+      inputs.insert(path);
+    }
+  }
+  if (!tests.empty())
+    throw std::runtime_error("Missing Make target: "+*tests.begin());
+  for (const auto &input:inputs)
+    std::cout<<input<<' ';
+  std::cout<<'\n';
+}
+
 int main(int argc,char **argv) try
 {
+  if (argc>=3 && std::string_view(argv[1])=="--inputs") {
+    PrintInputs({argv+2,argv+argc});
+    return 0;
+  }
   if (argc!=3)
-    throw std::runtime_error("Usage: TestPlan <shard number> <shard count>");
+    throw std::runtime_error("Usage: TestPlan <shard number> <shard count> or TestPlan --inputs <targets...>");
   const unsigned shard_number=PositiveNumber(argv[1]);
   const unsigned shard_count=PositiveNumber(argv[2]);
   if (shard_number>shard_count)
