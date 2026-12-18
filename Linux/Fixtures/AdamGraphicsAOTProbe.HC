@@ -7,7 +7,7 @@ Bool AdamGraphicsAOT()
     bd->max_blk=511;
     if (BlkDevAdd(bd,,FALSE,TRUE)!=1) return FALSE;
   }
-  return !Cmp("::/AdamGraphicsStartupProbe.HC",,"B:/AdamGraphicsStartupProbe.BIN.Z") &&
+  return !BootProbeProject("::/AdamGraphicsStartupProbe.HC",,"B:/AdamGraphicsStartupProbe.BIN.Z") &&
       Load("B:/AdamGraphicsStartupProbe.BIN.Z",LDF_SILENT) &&
       (entry=HashFind("AdamGraphicsTextBase",Fs->hash_table,HTT_EXPORT_SYS_SYM)) &&
       Call(HashVal(entry))==gr.text_base;

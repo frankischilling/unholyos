@@ -169,7 +169,7 @@ static T *AdamMeshClipboard(CHashTable *table,const char *name,const char *type)
 }
 
 template<size_t Count>
-static bool AdamGraphicsArrays(CHashTable *source,CHashTable *aot,
+static bool AdamGraphicsArrays(CHashTable *source,
                               const CAdamGraphicsArray (&arrays)[Count])
 {
   for (const auto &array : arrays) {
@@ -179,38 +179,8 @@ static bool AdamGraphicsArrays(CHashTable *source,CHashTable *aot,
         var->size!=cls->size*array.count || !var->dim.next ||
         var->dim.next->cnt!=array.count || var->dim.next->next)
       return false;
-    if (aot) {
-      auto *aot_cls=FindType(array.type,aot);
-      if (!aot_cls || !CmpKernelGlobal(aot,array.name,aot_cls,var->data_addr,array.count))
-        return false;
-    }
   }
   return true;
-}
-
-bool GrAOTHeaders(CHashTable *source,CHashTable *table)
-{
-  const auto *var=AdamSourceGlobal(source,"gr");
-  if (!var || !var->var_class || !var->data_addr)
-    return false;
-  auto *cls = CmpKernelClass(table, "CGrGlbls", var->size);
-  if (!cls)
-    return false;
-  // The temporary compiler table owns the alias. Adam owns its fields.
-  cls->base_class = var->var_class;
-  if (!CmpKernelGlobal(table, "gr", cls, var->data_addr))
-    return false;
-  const char *names[]{"GR_WIDTH", "GR_HEIGHT", "TEXT_ROWS", "TEXT_COLS",
-                      "SPHT_ELEM_CODE", "GR_PEN_BRUSHES_NUM", "GR_SCRN_ZOOM_MAX",
-                      "GR_FILE_MAX"};
-  for (const char *name : names) {
-    auto *define = reinterpret_cast<const CHashDefineStr *>(
-        HashSingleTableFind(name, source, HTT_DEFINE_STR));
-    if (!define || !CmpDefine(table, name, define->data))
-      return false;
-  }
-  return AdamGraphicsArrays(source,table,adam_palette_arrays) &&
-         AdamGraphicsArrays(source,table,adam_math_arrays);
 }
 
 const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startup)
@@ -280,7 +250,7 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
   auto *rainbow=reinterpret_cast<const CHashDefineStr *>(
       HashSingleTableFind("ST_RAINBOW_10",table,HTT_DEFINE_STR));
   if (!rainbow || rainbow->cnt!=10 || !rainbow->data || !rainbow->sub_idx ||
-      !AdamGraphicsArrays(table,nullptr,adam_palette_arrays))
+      !AdamGraphicsArrays(table,adam_palette_arrays))
     return palette_source;
 
   // Compile the entire file before its GrInit2 entry changes the shared gr.
@@ -319,7 +289,7 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
                                                 {"BSpline3", 5},
                                                 {"ClipLine", 8}};
   if (!AdamSourceLoad(graphics_math, retained_code) ||
-      !AdamGraphicsArrays(table, nullptr, adam_math_arrays) ||
+      !AdamGraphicsArrays(table,adam_math_arrays) ||
       !AdamStageKernelSources(table, startup.geometry, geometry))
     return graphics_math;
   constexpr const char *graphics_bitmap = "/Adam/Gr/GrBitMap.HC";
@@ -410,7 +380,7 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
       !CmpDefine(table, "SPE_EXIT", "0") ||
       !CmpDefine(table, "SPE_CONT", "1") ||
       !AdamSourceLoad(sprite_records, retained_code) ||
-      !AdamGraphicsArrays(table, nullptr, adam_sprite_arrays) ||
+      !AdamGraphicsArrays(table,adam_sprite_arrays) ||
       !AdamStageKernelSources(table, startup.sprite_records, records))
     return sprite_records;
   startup.sprite_sizes =

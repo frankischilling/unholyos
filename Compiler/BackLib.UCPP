@@ -311,7 +311,7 @@ extern "C" void ICTestCpp(CIntermediateCodeABI &i,int64_t r)
 
 extern "C" int64_t ICBuiltInFloatConstCpp(uint64_t bits)
 {
-  if (!(bits<<1))
+  if (!bits)
     return 0xEED9;
   if (bits==0x3FF0000000000000)
     return 0xE8D9;

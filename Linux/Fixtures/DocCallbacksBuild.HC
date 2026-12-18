@@ -7,8 +7,8 @@ U0 DocCallbacksBuild()
     ram->max_blk=4095;
     BlkDevAdd(ram,,FALSE,TRUE);
   }
-  print_err=Cmp("::/DocPrintProbe.HC",,"B:/DocPrint.BIN");
-  err=Cmp("::/DocCallbacksProbe.HC",,"B:/DocCallbacks.BIN");
+  print_err=BootProbeProject("::/DocPrintProbe.HC",,"B:/DocPrint.BIN");
+  err=BootProbeProject("::/DocCallbacksProbe.HC",,"B:/DocCallbacks.BIN");
   "Doc print compile %d\n",print_err;
   if (!print_err)
     Load("B:/DocPrint.BIN",LDF_SILENT);

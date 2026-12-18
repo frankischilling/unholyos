@@ -2,7 +2,7 @@ Bool AdamPaletteAOT()
 {
   CHash *entry;
   Bool (*imports)(CBGR48 *standard,CBGR48 *gray,U8 *rainbow);
-  if (Cmp("::/AdamPaletteProbe.HC",,"B:/AdamPaletteProbe.BIN.Z") ||
+  if (BootProbeProject("::/AdamPaletteProbe.HC",,"B:/AdamPaletteProbe.BIN.Z") ||
       !Load("B:/AdamPaletteProbe.BIN.Z",LDF_SILENT) ||
       !(entry=HashFind("AdamPaletteImports",Fs->hash_table,HTT_EXPORT_SYS_SYM)))
     return FALSE;

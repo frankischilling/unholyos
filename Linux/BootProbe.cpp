@@ -1610,6 +1610,10 @@ void BootProbe()
     auto *trace=KeyDevAddCpp(reinterpret_cast<uintptr_t>(BootProbePutKeyHC),
                             reinterpret_cast<uintptr_t>(BootProbePutSHC),
                             0x50000000,false);
+    // The private boot programs share a project prelude. Drop its macro
+    // before Adam hands the terminal to interactive programs.
+    BootFileProgramReport(dvd,"/Linux/ProbeProject.HC");
+    auto *project=HashSingleTableFind("Cmp",task.hash_table,HTT_DEFINE_STR);
     size_t groups_size;
     auto *groups=BootProbeListRead(dvd,"/Linux/ProbeGroups.LST",groups_size);
     const char *group=groups,*groups_end=groups?groups+groups_size:nullptr;
@@ -1740,6 +1744,8 @@ void BootProbe()
     BootFixedAsmReport(dvd, task);
     BootSwitchReport(dvd, task);
     BootISOReport(dvd);
+    if (project)
+      HashRemDelCpp(project,task.hash_table,1);
     if (trace)
       KeyDevRemCpp(trace);
     DirContextDelCpp(home,true);

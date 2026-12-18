@@ -1,0 +1,19 @@
+#include "::/Kernel/KernelA.HH"
+#include "::/Compiler/CompilerA.HH"
+#exe {Option(OPTf_EXTERNS_TO_IMPORTS,ON);}
+#include "::/Kernel/KernelB.HH"
+#include "::/Kernel/KernelC.HH"
+#include "::/Compiler/CompilerB.HH"
+#include "::/Adam/AExts.HC"
+extern CDC *DCNew(I64 width,I64 height,CTask *task=NULL,Bool null_bitmap=FALSE);
+extern U0 DCDel(CDC *dc);
+extern I64 GrPeek(CDC *dc,I64 x,I64 y);
+extern Bool GrPlot(CDC *dc,I64 x,I64 y);
+extern I64 gr_x_offsets[8],gr_y_offsets[8];
+extern I64 GrRect(CDC *dc,I64 x,I64 y,I64 w,I64 h);
+extern U0 Sprite3(CDC *dc,I64 x,I64 y,I64 z,U8 *elems,Bool just_one_elem=FALSE);
+extern U0 SpriteExtents(U8 *elems,I64 *min_x=NULL,I64 *max_x=NULL,
+                        I64 *min_y=NULL,I64 *max_y=NULL);
+extern CDocEntry *Sprite(U8 *elems,U8 *fmt=NULL);
+#exe {Option(OPTf_EXTERNS_TO_IMPORTS,OFF);}
+#include "::/Demo/Graphics/EdSprite.HC"

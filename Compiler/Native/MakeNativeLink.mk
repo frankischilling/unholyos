@@ -117,11 +117,13 @@ $(RAW_COMPILER_TEST): Linux/TestRawCompilerLink.cpp Compiler/Native/NativeLink.U
 $(RAW_COMPILER_EXPECTED) $(RAW_COMPILER_PATHS) &: $(RAW_COMPILER_TEST) $(RAW_COMPILER_OBJECTS) $(COMPILER_BINDINGS) Compiler/Native/MakeNativeLink.mk
 	$(RAW_COMPILER_TEST) $(BUILD) $(COMPILER_BINDINGS) $(RAW_COMPILER_EXPECTED) $(RAW_COMPILER_PATHS) $(RAW_COMPILER_OBJECTS)
 
+$(RAW_COMPILER_ISO): Linux/Fixtures/NativeRawExecution.PRJ Linux/Fixtures/DocLinkSources/Kernel/KernelA.HH
 $(RAW_COMPILER_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(COMPILER_MODULE) $(NATIVE_LINK_MODULE) $(NATIVE_LINK_CPP) $(NATIVE_LINK_ASM) $(RAW_COMPILER_EXPECTED) $(RAW_COMPILER_PATHS) Linux/Fixtures/NativeRawCompilerProbe.HC Linux/Fixtures/NativeRawExecution.HC Compiler/Native/MakeNativeLink.mk
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home \
 		--file-at Compiler/Native/NativeLink.BIN $(NATIVE_LINK_MODULE) --file Compiler/Native/NativeLink.bindings --file $(COMPILER_BINDINGS) \
 		--file-at NativeLinkCpp.o $(word 1,$(NATIVE_LINK_CPP)) --file-at NativeLinkFile.o $(word 2,$(NATIVE_LINK_CPP)) --file-at NativeLinkAsm.o $(NATIVE_LINK_ASM) \
 		--file $(RAW_COMPILER_EXPECTED) --file $(RAW_COMPILER_PATHS) --file Linux/Fixtures/NativeRawCompilerProbe.HC --file Linux/Fixtures/NativeRawExecution.HC \
+		--file Linux/Fixtures/NativeRawExecution.PRJ --compress-at Kernel/KernelA.HH.Z Linux/Fixtures/DocLinkSources/Kernel/KernelA.HH \
 		$(foreach file,$(RAW_COMPILER_OBJECTS),--file-at Raw/$(patsubst $(BUILD)/%,%,$(file)) $(file)) \
 		--file-at Compiler/Native/NativeKernelImage.BIN $(NATIVE_KERNEL_IMAGE_MODULE) --file Compiler/Native/NativeKernelImage.bindings \
 		--file-at RawKernelImageCpp.o $(word 1,$(NATIVE_KERNEL_IMAGE_CPP)) --file-at RawKernelImageFile.o $(word 2,$(NATIVE_KERNEL_IMAGE_CPP)) \

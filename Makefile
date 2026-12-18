@@ -239,7 +239,7 @@ FLOAT_FOLD_AOT_PROBE := Linux/Fixtures/FloatFoldAOTProbe.HC
 FLOAT_PROMOTE_PROBE := Linux/Fixtures/FloatPromoteProbe.HC
 FLOAT_PROMOTE_AOT_PROBE := Linux/Fixtures/FloatPromoteAOTProbe.HC
 BACKEND_PROBES := $(addprefix Linux/Fixtures/,BackendProbe.HC BackendNativeProbe.HC IntrinsicProbe.HC OperandPairProbe.HC FoldedPairProbe.HC DeltaFlagProbe.HC BitArgumentProbe.HC UnaryInputProbe.HC LiteralIntrinsicProbe.HC FloatStackProbe.HC LogicalValueProbe.HC CompareValueProbe.HC DivideValueProbe.HC PointerStoreProbe.HC) $(FLOAT_CONVERT_PROBE) $(FLOAT_POOL_PROBE) $(FLOAT_FOLD_PROBE) $(FLOAT_PROMOTE_PROBE) $(DIV_FAULT_PROBE)
-STREAM_DOC_PROBES := $(addprefix Linux/Fixtures/,StreamDocProbe.HC StreamDocBuild.HC)
+STREAM_DOC_PROBES := $(addprefix Linux/Fixtures/,StreamDocProbe.HC StreamDocBuild.HC StreamDoc.PRJ)
 BACKEND_TEST_ISO := $(BUILD)/backend-test.iso
 BACKEND_AOT_PROBE := Linux/Fixtures/BackendAOTProbe.HC
 BACKEND_AOT_TEST_ISO := $(BUILD)/backend-aot-test.iso
@@ -507,7 +507,7 @@ MEMORY_DUMP_PROBE := Linux/Fixtures/MemoryDumpProbe.HC
 MEMORY_DUMP_TEST_ISO := $(BUILD)/memory-dump-test.iso
 AOT_DATA_HEAP_PROBES := Linux/Fixtures/HeapGlobals.PRJ Linux/Fixtures/HeapGlobalsInvalid.PRJ \
 	Linux/Fixtures/HeapStaticInit.PRJ Linux/Fixtures/AOTZeroGlobalBuild.HC \
-	Linux/Fixtures/AOTZeroGlobalProbe.HC
+	Linux/Fixtures/AOTZeroGlobalProbe.HC Linux/Fixtures/AOTZeroGlobal.PRJ
 AOT_DATA_HEAP_TEST_ISO := $(BUILD)/aot-data-heap-test.iso
 BIT_FIELD_PROBE := Linux/Fixtures/BitFieldProbe.HC
 BIT_FIELD_TEST_ISO := $(BUILD)/bit-field-test.iso
@@ -1088,11 +1088,6 @@ $(BREAK_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(BREAK_P
 
 $(MATH_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(MATH_PROBE) $(FILE_WRITE_PROBE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(MATH_PROBE) --file $(FILE_WRITE_PROBE)
-
-$(FRAME_PTR_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(HASH_LOOKUP_PROBE) $(FRAME_PTR_PROBE) $(PROCESSOR_INTRINSIC_PROBE) $(PROCESSOR_SERVICES_PROBES) $(PUBLIC_CALL_PROBE) $(SCALAR_DEREF_PROBE) $(AGGREGATE_SCALAR_PROBE) $(FILE_WRITE_PROBE)
-	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home --file $(HASH_LOOKUP_PROBE) --file $(FRAME_PTR_PROBE) \
-		--file $(PROCESSOR_INTRINSIC_PROBE) --file $(PUBLIC_CALL_PROBE) $(foreach probe,$(PROCESSOR_SERVICES_PROBES),--file $(probe)) \
-		--file $(SCALAR_DEREF_PROBE) --file $(AGGREGATE_SCALAR_PROBE) --file $(FILE_WRITE_PROBE)
 
 include Linux/MakeDocConversion.mk
 
@@ -1739,8 +1734,8 @@ test-hash-lookup: $(FRAME_PTR_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --hash-lookup "$(QEMU)" $(FRAME_PTR_TEST_ISO)
 
 .PHONY: test-processor-services
-test-processor-services: $(FRAME_PTR_TEST_ISO) $(BOOT_TEST)
-	$(BOOT_TEST) --processor-services "$(QEMU)" $(FRAME_PTR_TEST_ISO)
+test-processor-services: $(PROCESSOR_TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --processor-services "$(QEMU)" $(PROCESSOR_TEST_ISO)
 
 test: test-frame-ptr test-hash-lookup test-processor-services
 

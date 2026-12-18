@@ -6,22 +6,15 @@ static void VerifyVoidArgs(CCharacterGraphicsTest &test)
   test.cmd("WinMax;AutoComplete(0);DocClear(,1);");
   test.setup_ram_disk("vabd", 'B', 511);
   const auto fixture=fs::path("Linux/Fixtures/VoidArgsProbe.HC");
-  if (test.reference) {
-    test.upload(fixture,false,false);
-    test.enter_setup("FileWrite(\"B:/VA.HC\",cgprobe,"+
-                     std::to_string(fs::file_size(fixture))+");Free(cgprobe);");
-    const auto project=fs::path("Linux/Fixtures/VoidArgs.PRJ");
-    test.upload(project,false,false);
-    test.enter_setup("FileWrite(\"B:/VA.PRJ\",cgprobe,"+
-                     std::to_string(fs::file_size(project))+");Free(cgprobe);");
-  } else
+  test.upload_file("Linux/Fixtures/VoidArgs.PRJ","B:/VA.PRJ");
+  if (test.reference)
+    test.upload_file(fixture,"B:/VA.HC");
+  else
     test.cmd(R"(Copy("T:/Linux/Fixtures/VoidArgsProbe.HC","B:/VA.HC");)");
   test.cmd(R"(DocClear(,1);ExeFile("B:/VA.HC");)");
   const std::string expected="Void args 1234 4321 203 607 801 2";
   test.wait_text(expected);
-  test.cmd(test.reference ?
-      R"(DocClear(,1);"VA compile %d\n",Cmp("B:/VA.PRJ",,"B:/VA.BIN");)" :
-      R"(DocClear(,1);"VA compile %d\n",Cmp("B:/VA.HC",,"B:/VA.BIN");)");
+  test.cmd(R"(DocClear(,1);"VA compile %d\n",Cmp("B:/VA.PRJ",,"B:/VA.BIN");)");
   test.wait_text("VA compile 0");
   test.cmd(R"(DocClear(,1);Load("B:/VA.BIN");)");
   test.wait_text(expected);

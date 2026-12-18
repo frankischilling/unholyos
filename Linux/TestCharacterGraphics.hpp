@@ -649,6 +649,15 @@ struct CCharacterGraphicsTest
     wait_text(marker + "1");
   }
 
+  void upload_file(const fs::path &source,const std::string &name)
+  {
+    cmd("DocClear(,1);");
+    upload(source,false,false,true);
+    enter_setup("\"File %d\\n\",!!FileWrite(\""+name+"\",cgprobe,"+
+                std::to_string(fs::file_size(source))+");Free(cgprobe);");
+    wait_text("File 1");
+  }
+
   void snapshot(const char *name) {
     fs::copy_file(path, dir / (std::string(name) + ".bin"),
                   fs::copy_options::overwrite_existing);
