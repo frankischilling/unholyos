@@ -37,6 +37,294 @@ static unsigned AsmKeyword(const char *name)
   return h ? h->user_data0 : 0;
 }
 
+static bool AsmReadNum(CCmpCtrl &cc,CAsmNumABI &num)
+{
+  num.local_asm_undef_hash=num.glbl_asm_undef_hash=nullptr;
+  if (!AsmExpressionBin(cc,num.machine_code))
+    return false;
+  if (cc.flags&CCF_LOCAL)
+    num.local_asm_undef_hash=cc.asm_undef_hash;
+  else
+    num.glbl_asm_undef_hash=cc.asm_undef_hash;
+  cc.asm_undef_hash=nullptr;
+  if (!(cc.flags&CCF_UNRESOLVED)) {
+    num.i=CallHolyC0(num.machine_code);
+    Free(num.machine_code);
+    num.machine_code=nullptr;
+  }
+  return true;
+}
+
+extern "C" bool PrsAsmImmCpp(CCmpCtrl &cc,CAsmArgABI &arg)
+{
+  if (arg.imm_or_off_present)
+    LexExceptCpp(cc,"Already one immediate at ");
+  arg.imm_or_off_present=true;
+  AsmReadNum(cc,arg.num);
+  return true;
+}
+
+static const CHashReg *AsmOperandReg(const CCmpCtrl &cc)
+{
+  if (cc.token!=TK_IDENT)
+    return nullptr;
+  const CHash *entry=cc.hash_entry;
+  if (!entry)
+    entry=AsmHashFind(cc.cur_str,HTT_REG);
+  return entry && (entry->type&HTG_TYPE_MASK)==HTT_REG ?
+      reinterpret_cast<const CHashReg *>(entry) : nullptr;
+}
+
+extern "C" void PrsAsmArgCpp(CCmpCtrl &cc,CAsmArgABI &arg,uint8_t rel)
+{
+  MemSet(&arg,0,sizeof(arg));
+  arg.seg=arg.reg1=arg.reg2=REG_NONE;
+  arg.scale=1;
+  for (;;) {
+    if (auto *reg=AsmOperandReg(cc)) {
+      arg.reg1_type=reg->reg_type;
+      if (reg->reg_type==REGT_SEG) {
+        arg.seg=reg->reg_num;
+        if (Lex(cc)!=':') {
+          arg.just_seg=true;
+          return;
+        }
+        Lex(cc);
+        continue;
+      }
+      arg.size=reg->reg_type>=REGT_R8 && reg->reg_type<=REGT_R64 ?
+               1<<(reg->reg_type-REGT_R8) : 8;
+      arg.reg1=reg->reg_num;
+      Lex(cc);
+      return;
+    }
+    if (cc.token==TK_IDENT && cc.hash_entry &&
+        (cc.hash_entry->type&(HTT_CLASS|HTT_INTERNAL_TYPE|HTT_ASM_KEYWORD))) {
+      const auto key=AsmKeyword(cc.cur_str);
+      if (key) {
+        if (key>=AKW_I8 && key<=AKW_I64)
+          arg.size=1<<(key-AKW_I8);
+        else if (key>=AKW_U8 && key<=AKW_U64)
+          arg.size=1<<(key-AKW_U8);
+        else
+          LexExceptCpp(cc,"syntax error at ");
+        Lex(cc);
+        continue;
+      }
+    }
+    if (cc.token!='[') {
+      PrsAsmImmCpp(cc,arg);
+      arg.num.abs_cnts=cc.abs_cnts;
+      if (arg.size<=1 && !rel && (cc.abs_cnts.abs_addres&1))
+        arg.size=cc.aotc->seg_size==16 ? 2 : 4;
+      if (cc.token!='[')
+        return;
+    }
+    arg.indirect=true;
+    Lex(cc);
+    while (cc.token && cc.token!=']') {
+      const auto *reg=AsmOperandReg(cc);
+      if (reg && reg->reg_type>=REGT_R16 && reg->reg_type<=REGT_R64) {
+        arg.reg2_type=reg->reg_type;
+        if (arg.reg1==REG_NONE) {
+          if ((reg->reg_num&7)==4) {
+            arg.reg1=4;
+            arg.reg2=reg->reg_num;
+          } else
+            arg.reg1=reg->reg_num;
+        } else
+          arg.reg2=reg->reg_num;
+        Lex(cc);
+      } else if (cc.token=='*') {
+        if (Lex(cc)!=TK_I64)
+          LexExceptCpp(cc,"Expecting scale factor at ");
+        arg.scale=cc.cur_i64;
+        Lex(cc);
+        if (arg.reg2!=REG_NONE) {
+          const auto n=arg.reg1,type=arg.reg1_type;
+          arg.reg1=arg.reg2;
+          arg.reg1_type=arg.reg2_type;
+          arg.reg2=n;
+          arg.reg2_type=type;
+        }
+      } else if (cc.token=='+')
+        Lex(cc);
+      else {
+        PrsAsmImmCpp(cc,arg);
+        arg.num.abs_cnts=cc.abs_cnts;
+      }
+    }
+    if (cc.token!=']')
+      LexExceptCpp(cc,"Missing ']' at ");
+    Lex(cc);
+    return;
+  }
+}
+
+static uint64_t AsmImmediateMask(int64_t value)
+{
+  if (value<0)
+    return value>=INT8_MIN ? 0x8FE : value>=INT16_MIN ? 0x8EE :
+           value>=INT32_MIN ? 0x8CE : 0x88E;
+  return value<=INT8_MAX ? 0xFFE : value<=UINT8_MAX ? 0xFEE :
+         value<=INT16_MAX ? 0xEEE : value<=UINT16_MAX ? 0xECE :
+         value<=INT32_MAX ? 0xCCE : value<=UINT32_MAX ? 0xC8E : 0x88E;
+}
+
+extern "C" int64_t AsmMakeArgMaskCpp(CCmpCtrl &cc,CAsmArgABI &arg)
+{
+  if (arg.just_seg) {
+    constexpr unsigned segs[]{ARGT_ES,ARGT_CS,ARGT_SS,ARGT_DS,ARGT_FS,ARGT_GS};
+    return uint64_t(arg.seg)<6 ? (1LL<<segs[arg.seg])|(1LL<<ARGT_SREG) : 0;
+  }
+  if (arg.reg1_type==REGT_FSTK)
+    return (1LL<<ARGT_STI)|(arg.reg1 ? 0 : 1LL<<ARGT_ST0);
+  auto res=uint64_t(arg.size)<=8 ? cmp.size_arg_mask[arg.size] : 0;
+  if (cc.aotc->seg_size==64)
+    res&=0xFF0FFFFFFF;
+  if (arg.reg1!=REG_NONE && arg.imm_or_off_present && !arg.num.i &&
+      !arg.num.glbl_asm_undef_hash && !arg.num.local_asm_undef_hash)
+    arg.imm_or_off_present=false;
+  if (arg.reg2!=REG_NONE || arg.scale!=1)
+    return res&0x0000FF0000;
+  if (arg.indirect)
+    res&=arg.imm_or_off_present ? 0x00FFFF0000 : 0x000FFF0000;
+  else
+    res&=arg.imm_or_off_present ? 0x000F000FFE : 0x3F0FFFF000;
+  if (arg.seg!=REG_NONE)
+    res&=0x00FFFF0000;
+  if (arg.reg1==REG_NONE)
+    return res&(arg.indirect ? 0x00FFFF0000 : AsmImmediateMask(arg.num.i));
+  res&=0x3F00FFF000;
+  if (!arg.indirect)
+    res&=0xFFFF0FFFFF;
+  switch (arg.reg1) {
+  case 0: return res&~0x3000000000;
+  case 1: return res&~0x2F00000000;
+  case 2: return res&~0x1F00000000;
+  default: return res&~0x3F00000000;
+  }
+}
+
+extern "C" bool AsmStoreNumCpp(CCmpCtrl &cc,CAsmNum2 &num2,int64_t cnt,uint8_t U8_avail)
+{
+  auto &num=num2.num;
+  auto &ctrl=*cc.aotc;
+  if (!num2.imm_flag)
+    num.i=int64_t(uint64_t(num.i)-num2.rel);
+  const auto width=num2.U8_cnt;
+  if (width!=1 && width!=2 && width!=4 && width!=8)
+    return true;
+  const unsigned index=width==1 ? 0 : width==2 ? 1 : width==4 ? 2 : 3;
+  const bool deferred=num.local_asm_undef_hash || num.glbl_asm_undef_hash;
+  if (cnt>1 && num2.imm_flag && !ctrl.lst && !deferred && !(num.abs_cnts.abs_addres&1)) {
+    AOTRepeat(ctrl,num.i,width,cnt);
+    return true;
+  }
+  for (int64_t i=0;i<cnt;++i) {
+    if (deferred)
+      AsmUnresolvedAddCpp(cc,num.machine_code,IET_REL_I8+2*index+num2.imm_flag,
+                          ctrl.rip,num2.rel,num.local_asm_undef_hash,
+                          num.glbl_asm_undef_hash,cc.lex_include_stk->line_num,U8_avail);
+    else if (!num2.imm_flag &&
+             ((width==1 && (num.i<INT8_MIN || num.i>INT8_MAX)) ||
+              (width==2 && (num.i<INT16_MIN || num.i>INT16_MAX)) ||
+              (width==4 && (num.i<INT32_MIN || num.i>INT32_MAX))))
+      LexExceptCpp(cc,"Branch out of range at ");
+    if ((num2.imm_flag ? num.abs_cnts.abs_addres : num.abs_cnts.c_addres)&1) {
+      auto *addr=reinterpret_cast<CAOTAbsAddrABI *>(
+          CAlloc(sizeof(CAOTAbsAddrABI),CurrentTask()->data_heap));
+      if (!addr)
+        RaiseHolyC(0x6D654D74754FULL);
+      addr->next=ctrl.abss;
+      ctrl.abss=addr;
+      addr->rip=ctrl.rip;
+      addr->type=2*index+!num2.imm_flag;
+    }
+    if (width<=2) {
+      AOTStoreCodeU8Cpp(cc,num.i);
+      if (width==1)
+        continue;
+      AOTStoreCodeU8Cpp(cc,num.i>>8);
+    } else if (width==4)
+      AOTStoreCodeU32Cpp(cc,num.i);
+    else
+      AOTStoreCodeU64Cpp(cc,num.i);
+    if (U8_avail && !deferred && !num2.imm_flag && AsmShortDisp(num.i)) {
+      LexWarn(cc,"could use I8 displacement at ");
+      return false;
+    }
+  }
+  return true;
+}
+
+extern "C" {
+uint8_t asm_seg_prefixes[]{0x26,0x2E,0x36,0x3E,0x64,0x65};
+}
+
+extern "C" int64_t AsmLexExpressionCpp(CCmpCtrl &cc);
+
+extern "C" void PrsAsmDefineCpp(CCmpCtrl &cc,int64_t U8_cnt)
+{
+  while (cc.token>TK_EOF && cc.token!=';') {
+    if (cc.token==TK_STR) {
+      for (int64_t i=0;i<cc.cur_str_len-1;++i)
+        AOTStoreCodeU8Cpp(cc,cc.cur_str[i]);
+      Lex(cc);
+    } else {
+      CAsmNum2 n{};
+      n.U8_cnt=U8_cnt;
+      n.imm_flag=true;
+      if (!AsmReadNum(cc,n.num))
+        LexExceptCpp(cc,"Missing expression at ");
+      int64_t cnt=1;
+      if (cc.token==TK_IDENT && cc.hash_entry && (cc.hash_entry->type&HTT_ASM_KEYWORD) &&
+          reinterpret_cast<CHashGeneric *>(cc.hash_entry)->user_data0==AKW_DUP) {
+        if (Lex(cc)!='(')
+          LexExceptCpp(cc,"Expecting '(' at ");
+        Lex(cc);
+        cnt=n.num.i;
+        n.num.i=AsmLexExpressionCpp(cc);
+        if (cc.token!=')')
+          LexExceptCpp(cc,"Expecting ')' at ");
+        Lex(cc);
+        if (n.num.local_asm_undef_hash || n.num.glbl_asm_undef_hash) {
+          Free(n.num.machine_code);
+          LinkedLstDelCpp(n.num.local_asm_undef_hash);
+          LinkedLstDelCpp(n.num.glbl_asm_undef_hash);
+          LexExceptCpp(cc,"Undefined DUP cnt at ");
+        }
+      }
+      n.num.abs_cnts=cc.abs_cnts;
+      AsmStoreNumCpp(cc,n,cnt,false);
+    }
+    if (cc.token==',')
+      Lex(cc);
+  }
+  if (cc.token!=';')
+    LexExceptCpp(cc,"Missing ';' at");
+  Lex(cc);
+}
+
+extern "C" void PrsBinFileCpp(CCmpCtrl &cc)
+{
+  if (cc.token!=TK_STR)
+    LexExceptCpp(cc,"Expecting string at ");
+  auto *path=ExtDftCpp(cc.cur_str,"BIN");
+  if (!path)
+    RaiseHolyC(0x6D654D74754FULL);
+  size_t size=0;
+  auto *buf=FileReadCpp(path,&size,nullptr);
+  Free(path);
+  if (buf)
+    for (size_t i=0;i<size;++i)
+      AOTStoreCodeU8Cpp(cc,buf[i]);
+  Free(buf);
+  if (Lex(cc)!=';')
+    LexExceptCpp(cc,"Missing ';' at");
+  Lex(cc);
+}
+
 bool IsAsmStatement(const CCmpCtrl &cc)
 {
   if (cc.token != TK_IDENT || cc.local_var_entry)
@@ -940,20 +1228,20 @@ private:
     return cc.token == '[' ? PrsAsmAddress(arg, has_disp) : arg.seg < 0;
   }
 
-  void Byte(uint8_t byte, bool list = true)
+  bool Reserve(size_t bytes)
   {
-    if (failed)
-      return;
-    if (size == capacity) {
+    if (bytes>capacity-size) {
       size_t next = capacity ? 2 * capacity : 256;
+      if (next<size+bytes)
+        next=size+bytes;
       if (next > INT32_MAX - origin) {
         failed = true;
-        return;
+        return false;
       }
       auto *ptr = MAlloc(next, hc);
       if (!ptr) {
         failed = true;
-        return;
+        return false;
       }
       if (size)
         MemCpy(ptr, buf, size);
@@ -961,6 +1249,13 @@ private:
       buf = ptr;
       capacity = next;
     }
+    return true;
+  }
+
+  void Byte(uint8_t byte, bool list = true)
+  {
+    if (failed || (size==capacity && !Reserve(1)))
+      return;
     buf[size++] = byte;
     if (list && listing.lst)
       AsmListCode(listing, byte, 1);
@@ -1076,8 +1371,15 @@ private:
             failed = true;
             break;
           }
-          for (uint64_t i = 0; i < count && !failed; ++i)
-            AsmStoreNum(value, width);
+          if (count>1 && !listing.lst && Constant(value)) {
+            const auto bytes=count*width;
+            if (!Reserve(bytes))
+              break;
+            AsmFill(buf+size,AsmPattern(value.addend,width),bytes);
+            size+=bytes;
+          } else
+            for (uint64_t i=0;i<count && !failed;++i)
+              AsmStoreNum(value,width);
         } else
           AsmStoreNum(n, width);
       }
@@ -1104,9 +1406,15 @@ private:
     Free(path);
     if (count > INT32_MAX - origin - size)
       failed = true;
-    if (data)
-      for (size_t i = 0; i < count && !failed; i++)
-        Byte(data[i]);
+    if (data && !failed) {
+      if (listing.lst) {
+        for (size_t i=0;i<count && !failed;++i)
+          Byte(data[i]);
+      } else if (count && Reserve(count)) {
+        MemCpy(buf+size,data,count);
+        size+=count;
+      }
+    }
     Free(data);
     return !failed && Eat(TK_STR) && Eat(';');
   }
@@ -1214,11 +1522,7 @@ private:
       return true;
     if (!Constant(arg.num))
       return width >= (mode == 16 || arg.width == 2 ? 2U : 4U);
-    unsigned shift = 64 - 8 * width;
-    uint64_t value = arg.num.addend;
-    return type <= ARGT_IMM64
-               ? uint64_t(int64_t(value << shift) >> shift) == value
-               : !shift || value >> (64 - shift) == 0;
+    return AsmImmediateMask(arg.num.addend)&(1ULL<<type);
   }
 
   void AsmTableMatch(CAsmTableIns &best, const CInst &ins, const CAsmArg &a,
@@ -1363,8 +1667,7 @@ private:
     const auto &ins = *best.inst;
     auto seg = b.seg >= 0 ? b.seg : a.seg;
     if (seg >= 0) {
-      constexpr uint8_t seg_prefixes[]{0x26, 0x2E, 0x36, 0x3E, 0x64, 0x65};
-      Byte(seg_prefixes[seg]);
+      Byte(asm_seg_prefixes[seg]);
     }
     if (best.operand_prefix)
       Byte(0x66);

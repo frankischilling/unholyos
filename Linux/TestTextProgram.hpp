@@ -204,6 +204,7 @@ static bool IsLexQueryProbe(std::string_view mode)
          mode == "--prs-lib-reference" || mode == "--aot-blocks-reference" ||
          mode == "--aot-blocks-module-reference" ||
          mode == "--asm-resolve-reference" || mode == "--asm-resolve-module-reference" ||
+         mode == "--asm-operand-reference" || mode == "--asm-operand-module-reference" ||
          mode == "--lex-save-points" || mode == "--lex-save-points-reference" ||
          mode == "--size-offset" || mode == "--size-offset-reference" ||
          mode == "--lex-literal" || mode == "--lex-literal-reference" ||
@@ -225,6 +226,18 @@ static int TestLexQueryProbe(int argc, char **argv, std::string_view mode)
     return TestTextProgram(argc,argv,true,aot_blocks_probe);
   if (mode=="--asm-resolve-reference")
     return TestTextProgram(argc,argv,true,asm_resolve_probe);
+  if (mode=="--asm-operand-reference" || mode=="--asm-operand-module-reference") {
+    constexpr CTextProbe source_probe{"asm-operand","/AsmOperandProbe.HC","","Asm operand ",
+        "DONE","Asm operand FFFFFFFFFF DONE\n",compiler_exception,true,"B:/AsmOperandProbe.HC"};
+    constexpr CTextProbe module_probe{"asm-operand-module","/AsmOperandModuleProbe.HC","",
+        "Asm operand ","Operand AOT DONE",
+        "Asm operand FFFFFFFFFF DONE\nOperand compile 0\nOperand load 1\nOperand AOT DONE\n",
+        compiler_exception,true};
+    const CModuleFile source{fs::absolute("Linux/Fixtures/AsmOperandProbe.HC"),
+                             "AsmOperandProbe.HC","asm-operand-source"};
+    const auto &probe=mode=="--asm-operand-reference" ? source_probe : module_probe;
+    return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
+  }
   if (mode=="--asm-resolve-module-reference") {
     constexpr CTextProbe probe{"asm-resolve-module","/AsmResolveModuleProbe.HC","",
         "Asm resolve ","Resolve AOT DONE",

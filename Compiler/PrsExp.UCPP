@@ -558,6 +558,43 @@ private:
     return Add({bits, NO_IC, NO_IC, IC_IMM_I64, RT_I64, false, false, false});
   }
 
+  uint32_t AsmSymbol()
+  {
+    auto *heap=CurrentTask()->data_heap;
+    auto *sym=reinterpret_cast<CHashExport *>(cc.hash_entry);
+    if (!sym) {
+      sym=reinterpret_cast<CHashExport *>(CAlloc(sizeof(CHashExport),CurrentTask()->code_heap));
+      if (!sym)
+        RaiseHolyC(0x6D654D74754FULL);
+      auto &entry=sym->sym.hash;
+      entry.str=cc.cur_str;
+      cc.cur_str=nullptr;
+      const bool local=!cc.htc.local_var_lst && entry.str[0]=='@' && entry.str[1]=='@';
+      entry.type=HTT_EXPORT_SYS_SYM|HTF_UNRESOLVED|(local ? HTF_LOCAL : 0);
+      HashAdd(&entry,local ? cc.htc.local_hash_table : cc.htc.glbl_hash_table);
+    }
+    auto type=sym->sym.hash.type;
+    if (!(type&(HTF_IMM|HTF_IMPORT)))
+      ++cc.abs_cnts.abs_addres;
+    Lex(state);
+    if (!(type&HTF_UNRESOLVED)) {
+      if (type&HTF_IMM)
+        ++cc.abs_cnts.c_addres;
+      return Int(sym->val);
+    }
+    auto *node=reinterpret_cast<CAsmUndefHash *>(MAlloc(sizeof(CAsmUndefHash),heap));
+    if (!node)
+      RaiseHolyC(0x6D654D74754FULL);
+    *node={cc.asm_undef_hash,sym};
+    cc.asm_undef_hash=node;
+    cc.flags|=CCF_UNRESOLVED;
+    if (type&HTF_LOCAL)
+      cc.flags|=CCF_LOCAL;
+    // The expression runs after the label has acquired its final value.
+    auto address=Int(reinterpret_cast<uintptr_t>(&sym->val));
+    return Add({0,address,NO_IC,IC_DEREF,RT_I64,false,false,true});
+  }
+
   uint32_t StringConst(char *text, size_t size, CHashClass *cls)
   {
     if (!text)
@@ -685,6 +722,9 @@ private:
     auto value = UnaryTerm(depth, expr, paren);
     while (value != NO_IC && (cc.token == '[' || cc.token == '(' ||
                               cc.token == '.' || cc.token == TK_DEREFERENCE)) {
+      // In 12[RAX], the assembler consumes the address after the displacement.
+      if (cc.token=='[' && (cc.flags&CCF_ASM_EXPRESSIONS) && !coc.code[value].cls)
+        break;
       paren.postfix = true;
       if (cc.token == '[')
         value = Index(value, depth);
@@ -822,6 +862,15 @@ private:
       if (AsmExpressionValue(state, value)) {
         Lex(state);
         return Int(value);
+      }
+      if (!state.asm_blk && cc.aotc) {
+        if (token=='$') {
+          ++cc.abs_cnts.abs_addres;
+          Lex(state);
+          return Int(cc.aotc->rip);
+        }
+        if (!cc.local_var_entry && (!cc.hash_entry || (cc.hash_entry->type&HTT_EXPORT_SYS_SYM)))
+          return AsmSymbol();
       }
     }
     if (token == '$' && (cc.flags & CCF_CLASS_DOL_OFFSET)) {
@@ -1045,7 +1094,7 @@ private:
         break;
       left = Binary(left, op, depth, expr);
     }
-    if (cc.token == '(' || cc.token == '[' || cc.token == '.' ||
+    if (cc.token == '(' || (cc.token == '[' && !(cc.flags&CCF_ASM_EXPRESSIONS)) || cc.token == '.' ||
         cc.token == TK_DEREFERENCE || cc.token == TK_PLUS_PLUS ||
         cc.token == TK_MINUS_MINUS)
       return NO_IC;
@@ -1122,6 +1171,7 @@ static uint8_t *LexExpressionBin(CCmpState &state, CRawType &type, bool convert,
     if (root == NO_IC || coc.code[root].type == RT_AGGREGATE)
       return nullptr;
     if ((cc.flags & CCF_AOT_COMPILE) && !aot &&
+        (cc.flags&(CCF_ASM_EXPRESSIONS|CCF_UNRESOLVED))!=(CCF_ASM_EXPRESSIONS|CCF_UNRESOLVED) &&
         (coc.code[root].runtime || coc.has_misc_data) &&
         !AOTLiteralExpression(coc))
       return nullptr;

@@ -58,8 +58,11 @@ extern "C" void AsmResolveCpp(CCmpCtrl &cc,CAsmUnresolvedRef &ref,
 
 static void AsmUnresolvedDel(CAsmUnresolvedRef *ref)
 {
-  Free(ref->machine_code);
-  LinkedLstDelCpp(ref->asm_undef_hash);
+  // Repeated sites from one AsmStoreNum call share the compiled expression.
+  if (!ref->next || ref->next->machine_code!=ref->machine_code)
+    Free(ref->machine_code);
+  if (!ref->next || ref->next->asm_undef_hash!=ref->asm_undef_hash)
+    LinkedLstDelCpp(ref->asm_undef_hash);
   Free(ref->str);
   Free(ref);
 }

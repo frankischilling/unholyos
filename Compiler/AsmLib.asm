@@ -5,10 +5,13 @@ SECTION .text
 GLOBAL AOTStoreCodeU8HC,AOTStoreCodeU32HC,AOTStoreCodeU64HC
 EXTERN AOTStoreCodeU8Cpp,AOTStoreCodeU32Cpp,AOTStoreCodeU64Cpp
 GLOBAL AOTStoreCodeU8AtHC,AsmLineLstHC
+GLOBAL AsmLexExpressionHC
+EXTERN AsmLexExpressionCpp
 EXTERN AOTStoreCodeU8AtCpp,AsmLineLstCpp
 
 HOLYC_CPP AOTStoreCodeU8HC,AOTStoreCodeU8Cpp,2
 HOLYC_CPP AOTStoreCodeU32HC,AOTStoreCodeU32Cpp,2
 HOLYC_CPP AOTStoreCodeU64HC,AOTStoreCodeU64Cpp,2
 HOLYC_PRINT AOTStoreCodeU8AtHC,AOTStoreCodeU8AtCpp,2
+HOLYC_CPP AsmLexExpressionHC,AsmLexExpressionCpp,1
 HOLYC_CPP AsmLineLstHC,AsmLineLstCpp,1

@@ -10,3 +10,4 @@ LexStreamProbe
 PrsLibProbe
 AOTBlocksProbe
 AsmResolveProbe
+AsmOperandProbe
