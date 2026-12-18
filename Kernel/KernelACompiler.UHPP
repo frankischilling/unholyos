@@ -357,7 +357,6 @@ struct CCmpState
   const char *parse_error=nullptr;
   bool expression_error=false;
   bool linked_parser=false;
-  CExeCode **retained_code=nullptr;
   const CExeGlblAlias *glbl_alias=nullptr;
   CAsm *asm_blk=nullptr;
 };

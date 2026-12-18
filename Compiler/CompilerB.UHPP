@@ -96,6 +96,8 @@ extern "C" void PrsAsmBlkCpp(CCmpCtrl &cc,int64_t flags);
 extern "C" CAOTABI *CmpJoinCpp(CCmpCtrl &cc,int64_t flags,const char *map_name,uint8_t drv);
 extern "C" uint8_t PrsStmtCpp(CCmpCtrl &cc,int64_t tries=0,CCodeMisc *stop=nullptr,
                               int64_t flags=CMPF_PRS_SEMICOLON);
+uint8_t PrsStmtRetained(CCmpCtrl &cc,int64_t tries,CCodeMisc *stop,int64_t flags,
+                        CExeCode **retained_code);
 void PrsStoreCode(CCmpCtrl &cc,uint8_t *code,int64_t size);
 
 inline void *PrsMemory(void *p)

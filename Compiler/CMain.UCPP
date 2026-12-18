@@ -2,7 +2,8 @@
 #include "../Kernel/KLoadRecords.UHPP"
 #include "CompilerB.UHPP"
 
-extern "C" uint8_t *LexStmt2BinCpp(CCmpCtrl &cc,int64_t *type,int64_t flags)
+static uint8_t *LexStmtRetained(CCmpCtrl &cc,int64_t *type,int64_t flags,
+                                CExeCode **retained_code)
 {
   if (type)
     *type=RT_I64;
@@ -13,7 +14,7 @@ extern "C" uint8_t *LexStmt2BinCpp(CCmpCtrl &cc,int64_t *type,int64_t flags)
   COCInitCpp(cc);
   auto &head=cc.coc.coc_head;
   auto *end=reinterpret_cast<CIntermediateCodeABI *>(&head);
-  if (!PrsStmtCpp(cc,0,nullptr,flags)) {
+  if (!PrsStmtRetained(cc,0,nullptr,flags,retained_code)) {
     if (head.next!=end) {
       head.last->ic_flags&=~ICF_RES_NOT_USED;
       ICAddCpp(cc,IC_RETURN_VAL2,0,nullptr);
@@ -31,6 +32,11 @@ extern "C" uint8_t *LexStmt2BinCpp(CCmpCtrl &cc,int64_t *type,int64_t flags)
   if (cc.aot_depth==2)
     COCAppendCpp(cc,COCPopNoFreeCpp(cc));
   return res;
+}
+
+extern "C" uint8_t *LexStmt2BinCpp(CCmpCtrl &cc,int64_t *type,int64_t flags)
+{
+  return LexStmtRetained(cc,type,flags,nullptr);
 }
 
 extern "C" void PrintErrCpp(const char *fmt, int64_t argc, const uint64_t *argv,
@@ -1060,12 +1066,6 @@ extern "C" int64_t CmpCpp(const char *filename, const char *map_name,
   return error;
 }
 
-CExeResult ExePutS(const char *src, const char *filename, int64_t flags,
-                   const CLexHashTableContext *htc)
-{
-  return ExePutSRetained(src, filename, flags, htc, nullptr);
-}
-
 static bool ExeCmdLineCheckedRun(CCmpCtrl &cc,uint64_t &result,int64_t *exception,
                                  bool lex_first,CExeCode **retained_code);
 
@@ -1099,7 +1099,6 @@ static CExeResult ExeBuffer(const char *src,const char *filename,int64_t flags,
     result.okay=ExeCmdLineCheckedRun(*cc,result.value,&result.exception,true,retained_code);
   else {
     CCmpState state{*cc};
-    state.retained_code=retained_code;
     state.glbl_alias=glbl_alias;
     Lex(state);
     uint64_t value;
@@ -1117,11 +1116,10 @@ static CExeResult ExeBuffer(const char *src,const char *filename,int64_t flags,
   return result;
 }
 
-CExeResult ExePutSRetained(const char *src,const char *filename,int64_t flags,
-                           const CLexHashTableContext *htc,CExeCode **retained_code,
-                           const CExeGlblAlias *glbl_alias)
+CExeResult ExePutS(const char *src,const char *filename,int64_t flags,
+                   const CLexHashTableContext *htc)
 {
-  return ExeBuffer(src,filename,flags,htc,retained_code,glbl_alias,false);
+  return ExeBuffer(src,filename,flags,htc,nullptr,nullptr,false);
 }
 
 CExeResult ExePutSLinked(const char *src,const char *filename,int64_t flags,
@@ -1164,7 +1162,7 @@ extern "C" void ExeCmdLineHC();
 extern "C" uint64_t ExePutSBodyCpp(CCmpCtrl &cc,CExeCode **retained_code)
 {
   LexCpp(cc);
-  return ExeCmdLineRetainedCpp(&cc,retained_code);
+  return ExeCmdLineRetainedCpp(&cc,retained_code,retained_code ? LexStmtRetained : nullptr);
 }
 
 extern "C" bool ExeCmdLineRun(CCmpCtrl &cc,uint64_t &result,int64_t *exception,

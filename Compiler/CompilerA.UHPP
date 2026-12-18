@@ -1266,9 +1266,6 @@ CExeResult ExePutSLinked(const char *src,const char *filename,int64_t flags,
                          CExeCode **retained_code);
 CExeResult ExePutS(const char *src, const char *filename, int64_t flags,
                    const CLexHashTableContext *htc = nullptr);
-CExeResult ExePutSRetained(const char *src, const char *filename, int64_t flags,
-                           const CLexHashTableContext *htc, CExeCode **retained_code,
-                           const CExeGlblAlias *glbl_alias = nullptr);
 bool AdamAOTHeaders(CHashTable *table);
 CExeResult ExeFile(const char *name, int64_t flags = 0,
                    const CExeGlblAlias *glbl_alias = nullptr);
