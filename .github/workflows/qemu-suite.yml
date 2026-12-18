@@ -51,13 +51,18 @@ jobs:
         run: |
           qemu="$RUNNER_TEMP/qemu-tools/RunQemu"
           ccache --zero-stats
-          build=(make -rR -j4 --output-sync=target QEMU="$qemu" CXX="ccache $COMPILER" HOSTCXX="ccache $COMPILER")
+          jobs=4
+          build=(make -rR -j"$jobs" --output-sync=target QEMU="$qemu" CXX="ccache $COMPILER" HOSTCXX="ccache $COMPILER")
           "${build[@]}" build/Linux/TestPlan
           "${build[@]}" -qp test > "$RUNNER_TEMP/make-db" || test "$?" -eq 1
           targets=$(build/Linux/TestPlan "$SHARD" "$SHARD_COUNT" < "$RUNNER_TEMP/make-db")
           echo "Shard $SHARD of $SHARD_COUNT will run: $targets"
           read -ra tests <<< "$targets"
-          "${build[@]}" ci-prepare CI_TESTS="$targets"
+          inputs=$(build/Linux/TestPlan --inputs "${tests[@]:0:jobs}" < "$RUNNER_TEMP/make-db")
+          read -ra files <<< "$inputs"
+          if (( ${#files[@]} )); then
+            "${build[@]}" "${files[@]}"
+          fi
           "${build[@]}" CI_SHARD=1 "${tests[@]}"
       - name: Report compiler cache use
         env:

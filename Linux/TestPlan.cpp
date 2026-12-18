@@ -117,7 +117,7 @@ static unsigned Weight(std::string_view target)
       {"test-disk-check", 5},
       {"test-disk-check-source", 5},
       {"test-disk-demos", 25},
-      {"test-distro-boot", 95},
+      {"test-distro-boot", 110},
       {"test-doc-border-labels", 5},
       {"test-doc-callbacks", 25},
       {"test-doc-clipboard", 65},
@@ -198,8 +198,8 @@ static unsigned Weight(std::string_view target)
       {"test-iso9660-writer", 15},
       {"test-keep-away", 25},
       {"test-kernel-c", 5},
-      {"test-kernel-cfg-explicit-ide", 5},
-      {"test-kernel-cfg-ide", 5},
+      {"test-kernel-cfg-explicit-ide", 15},
+      {"test-kernel-cfg-ide", 15},
       {"test-kernel-mp", 15},
       {"test-key-map", 5},
       {"test-keyboard-callbacks", 10},
@@ -261,7 +261,7 @@ static unsigned Weight(std::string_view target)
       {"test-popup-menus", 15},
       {"test-post-install", 15},
       {"test-predator-prey-1", 35},
-      {"test-predator-prey-4", 60},
+      {"test-predator-prey-4", 75},
       {"test-primes-1", 10},
       {"test-primes-4", 10},
       {"test-processor-services", 10},
@@ -284,7 +284,7 @@ static unsigned Weight(std::string_view target)
       {"test-snd-wave", 5},
       {"test-sound-effects", 5},
       {"test-source-directives", 5},
-      {"test-source-map", 40},
+      {"test-source-map", 55},
       {"test-span", 30},
       {"test-speedline-demo", 15},
       {"test-sprite-bitmap", 40},
@@ -301,7 +301,7 @@ static unsigned Weight(std::string_view target)
       {"test-stack-grow-demo", 15},
       {"test-staff-mode", 15},
       {"test-startup-exec", 5},
-      {"test-statement-diagnostics", 35},
+      {"test-statement-diagnostics", 45},
       {"test-static-initializers", 40},
       {"test-stock-once", 45},
       {"test-storage-lifecycle", 5},
@@ -344,7 +344,7 @@ static unsigned Weight(std::string_view target)
       {"test-tour-basics", 5},
       {"test-tour-programs", 30},
       {"test-tour-source", 45},
-      {"test-transform-demo", 25},
+      {"test-transform-demo", 40},
       {"test-tree-checkers", 15},
       {"test-uasm-aot", 5},
       {"test-uasm-funrep", 5},
@@ -387,10 +387,42 @@ static unsigned PositiveNumber(std::string_view value)
   return number;
 }
 
+// Prepare the first group of guests before shorter tests can take all
+// the Make slots. Leave test prerequisites to the normal test invocation.
+static void PrintInputs(std::set<std::string> tests)
+{
+  std::set<std::string> inputs;
+  for (std::string line;std::getline(std::cin,line);) {
+    if (!line.starts_with("test-"))
+      continue;
+    const auto colon=line.find(':');
+    if (colon==std::string::npos || !tests.erase(line.substr(0,colon)))
+      continue;
+    std::istringstream dependencies(line.substr(colon+1));
+    for (std::string path;dependencies>>path;) {
+      if (!path.starts_with("build/") && path!="host-paste")
+        continue;
+      constexpr std::string_view allowed="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._/";
+      if (path.find_first_not_of(allowed)!=std::string::npos || path.find("..")!=std::string::npos)
+        throw std::runtime_error("Unexpected build path: "+path);
+      inputs.insert(path);
+    }
+  }
+  if (!tests.empty())
+    throw std::runtime_error("Missing Make target: "+*tests.begin());
+  for (const auto &input:inputs)
+    std::cout<<input<<' ';
+  std::cout<<'\n';
+}
+
 int main(int argc,char **argv) try
 {
+  if (argc>=3 && std::string_view(argv[1])=="--inputs") {
+    PrintInputs({argv+2,argv+argc});
+    return 0;
+  }
   if (argc!=3)
-    throw std::runtime_error("Usage: TestPlan <shard number> <shard count>");
+    throw std::runtime_error("Usage: TestPlan <shard number> <shard count> or TestPlan --inputs <targets...>");
   const unsigned shard_number=PositiveNumber(argv[1]);
   const unsigned shard_count=PositiveNumber(argv[2]);
   if (shard_number>shard_count)
