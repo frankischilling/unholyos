@@ -221,6 +221,12 @@ inline void CCharacterGraphicsTest::RunDocFind()
   cmd("WinMax;0;");
   cmd(R"("DFM %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;0;)");
   const auto mouse = addresses("DFM ", {16, 1, 1});
+  cmd(R"("DFInc %d%d%d\n",RIGHT_INCLUDE,RIGHT_AINCLUDE,RIGHT_COPY;0;)");
+  wait_text("DFInc 012");
+  cmd(R"("DFFile %d%d%d\n",RIGHT_MOVE,RIGHT_DELETE,RIGHT_TYPE;0;)");
+  wait_text("DFFile 345");
+  cmd(R"("DFOpen %d%d%d%d\n",RIGHT_ED,RIGHT_MOUNT,RIGHT_PLAIN,RIGHT_INFILE;0;)");
+  wait_text("DFOpen 6789");
   cmd("CDoc *df=DocNew;CEdFindText *dz=df->find_replace;0;");
   cmd(R"("DFP %X %X %X\n",&df->y,&df->cur_col,&dz->filter_lines;0;)");
   const auto pos = addresses("DFP ", {4, 4, 8});
@@ -236,6 +242,12 @@ inline void CCharacterGraphicsTest::RunDocFind()
   };
   cmd(R"(DocPrint(df,"a red one\nb red two\n");0;)");
   cmd(R"(DocPrint(df,"c red three\nplain tail\n");0;)");
+  cmd(R"(EdGoToLine(df);"DFG %d\n",df->cur_entry->y;0;)");
+  wait_text("Go to Line:1");
+  key("2");
+  wait_text("Go to Line:2");
+  key("esc");
+  wait_text("DFG 1");
   cmd("DocEd(df);0;");
   wait_text("plain tail");
 

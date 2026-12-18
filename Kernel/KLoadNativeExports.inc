@@ -78,6 +78,7 @@
       KERNEL_EXPORT("EdGoToFunCpp", reinterpret_cast<uintptr_t>(EdGoToFunCpp))
       KERNEL_EXPORT("PopUpReplaceSkipAllCancelCpp", reinterpret_cast<uintptr_t>(PopUpReplaceSkipAllCancelCpp))
       KERNEL_EXPORT("EdFindReplace", reinterpret_cast<uintptr_t>(EdFindReplace))
+      KERNEL_EXPORT("EdGoToLine", reinterpret_cast<uintptr_t>(EdGoToLine))
       KERNEL_EXPORT("EdUndoFilter", reinterpret_cast<uintptr_t>(EdUndoFilter))
       KERNEL_EXPORT("EdReplaceCpp", reinterpret_cast<uintptr_t>(EdReplaceCpp))
       KERNEL_EXPORT("EdSelAllCpp", reinterpret_cast<uintptr_t>(EdSelAllCpp))

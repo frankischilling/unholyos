@@ -824,8 +824,8 @@ static bool CmpDocData(CHashTable *table, CHashClass &task)
   auto *settings = CmpKernelClass(table, "CDocSettings", sizeof(CDocSettings));
   auto *bin = CmpKernelClass(table, "CDocBin", sizeof(CDocBin));
   auto *filename = CmpKernelClass(table, "CEdFileName", sizeof(CEdFileName));
-  auto *find = CmpKernelClass(table, "CEdFindText", sizeof(CEdFindText));
-  auto *gtl = CmpKernelClass(table, "CEdLineGoTo", sizeof(CEdLineGoTo));
+  auto *find = CmpKernelClass(table, "CEdFindText", sizeof(CEdFindText), false);
+  auto *gtl = CmpKernelClass(table, "CEdLineGoTo", sizeof(CEdLineGoTo), false);
   auto *undo = CmpKernelClass(table, "CDocUndo", sizeof(CDocUndo));
   if (!doc || !base || !entry || !settings || !bin || !filename || !find || !gtl || !undo)
     return false;
