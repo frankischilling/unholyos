@@ -673,7 +673,7 @@ test-opt-pass012: $(OPT_PASS_TEST)
 test: test-opt-pass012
 
 OPT_REG_SOURCES := Compiler/CInit.UCPP Compiler/OptPass3.UCPP Compiler/OptPass4.UCPP Compiler/OptLib.UCPP Kernel/QSort.UCPP \
-	Linux/Fixtures/OptMemory.cpp Compiler/CompilerA.UHPP Kernel/KernelB.UHPP $(KERNEL_A_HEADERS)
+	Linux/Fixtures/OptMemory.cpp Compiler/CompilerA.UHPP Compiler/CompilerB.UHPP Kernel/KernelB.UHPP $(KERNEL_A_HEADERS)
 
 $(OPT_PASS3_TEST): Linux/Fixtures/OptPass3Probe.cpp $(OPT_REG_SOURCES)
 	mkdir -p $(@D)
@@ -827,7 +827,7 @@ CLASS_RECORDS_PROBES := $(CLASS_RECORDS_PROBE) Linux/Fixtures/ClassOffsetProbe.H
 $(CLASS_RECORDS_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(CLASS_RECORDS_PROBES)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(CLASS_RECORDS_PROBES))
 
-FUNCTION_RECORDS_EXTRA_PROBES := $(addprefix Linux/Fixtures/,MemberListProbe.HC LexStreamProbe.HC PrsLibProbe.HC AOTBlocksProbe.HC AsmResolveProbe.HC AsmOperandProbe.HC AsmInstProbe.HC AsmInitProbe.HC AsmFixProbe.HC FunctionPtrCastProbe.HC \
+FUNCTION_RECORDS_EXTRA_PROBES := $(addprefix Linux/Fixtures/,MemberListProbe.HC LexStreamProbe.HC PrsLibProbe.HC AOTBlocksProbe.HC AsmResolveProbe.HC AsmOperandProbe.HC AsmInstProbe.HC AsmInitProbe.HC OptLibProbe.HC OptBrProbe.HC AsmFixProbe.HC FunctionPtrCastProbe.HC \
 	FunctionPtrCastRejectProbe.HC LexExpressionProbe.HC FixedArrayInitProbe.HC SourceDirectivesProbe.HC LexSavePointProbe.HC SizeOffsetProbe.HC LexLiteralProbe.HC ZeroWidthDeclProbe.HC UnaryTypesProbe.HC ComputedScalarDerefProbe.HC)
 $(FUNCTION_RECORDS_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(COMPILER_RESOURCE) $(COMPILER_MODULE) \
 		$(FUNCTION_RECORDS_PROBE) $(FUNCTION_RECORD_LAYOUT_PROBE) $(PARAMETER_SEPARATOR_PROBE) \

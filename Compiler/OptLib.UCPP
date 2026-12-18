@@ -1,4 +1,4 @@
-#include "CompilerA.UHPP"
+#include "CompilerB.UHPP"
 
 extern "C" CCodeMisc *OptLabelFwdCpp(CCodeMisc *lb)
 {
@@ -12,6 +12,348 @@ extern "C" CHashClass *OptClassFwd(CHashClass *type)
   while (type->fwd_class)
     type = type->fwd_class;
   return type;
+}
+
+// Compiler/OptLib.HC, Terry A. Davis. HolyC callers pass linked instructions.
+// The native back end uses indexed nodes in OptBranch below.
+extern "C" CCodeMisc *COCMiscNewCpp(CCmpCtrl &cc,int64_t type);
+
+extern "C" void OptSetNOP1Cpp(CIntermediateCodeABI &i)
+{
+  i.base.ic_code=IC_NOP1;
+  i.ic_flags=0;
+  i.arg1.type.mode=i.res.type.mode=0;
+}
+
+extern "C" void OptSetNOP2Cpp(CIntermediateCodeABI &i,int64_t stk_delta)
+{
+  i.base.ic_code=IC_NOP2;
+  i.ic_data=stk_delta;
+  i.arg1.type.mode=i.res.type.mode=0;
+}
+
+extern "C" CIntermediateCodeABI *OptFreeCpp(CIntermediateCodeABI *i)
+{
+  i->base.last->base.next=i->base.next;
+  i->base.next->base.last=i->base.last;
+  Free(i);
+  return nullptr;
+}
+
+extern "C" CIntermediateCodeABI *OptLagCpp(CIntermediateCodeABI *i)
+{
+  do {
+    if (!i->base.ic_code)
+      return nullptr;
+    i=i->base.last;
+  } while (i->base.ic_code<=IC_END_EXP);
+  return i;
+}
+
+extern "C" CIntermediateCodeABI *OptLag1Cpp(CIntermediateCodeABI *i)
+{
+  do {
+    if (!i->base.ic_code)
+      return nullptr;
+    i=i->base.last;
+  } while (i->base.ic_code==IC_NOP1 || i->base.ic_code==IC_NOP2);
+  return i;
+}
+
+extern "C" CIntermediateCodeABI *OptLag2Cpp(CIntermediateCodeABI *i)
+{
+  do {
+    if (!i->base.ic_code)
+      return nullptr;
+    i=i->base.last;
+  } while (i->base.ic_code<IC_END_EXP);
+  return i;
+}
+
+extern "C" CIntermediateCodeABI *OptLead1Cpp(CIntermediateCodeABI *i)
+{
+  do {
+    i=i->base.next;
+    if (!i->base.ic_code)
+      return nullptr;
+  } while (i->base.ic_code==IC_NOP1 || i->base.ic_code==IC_NOP2);
+  return i;
+}
+
+extern "C" int64_t CmpOffset2RegCpp(int64_t offset,const COptReg *reg_offsets)
+{
+  for (int i=0;i<REG_REGS_NUM;++i)
+    if (offset==reg_offsets[i].offset)
+      return i;
+  return -1;
+}
+
+enum : uint8_t { FBO1_NOT_CONST,FBO1_INT,FBO1_F64 };
+
+static CHashClass *OptResultClass(const CIntermediateCodeABI &i)
+{
+  if (i.ic_flags&ICF_RES_TO_INT)
+    return cmp.internal_types[RT_I64];
+  if (i.ic_flags&ICF_RES_TO_F64)
+    return cmp.internal_types[RT_F64];
+  return OptClassFwd(i.ic_class);
+}
+
+static void OptPromote(CIntermediateCodeABI &i,const CHashClass &type)
+{
+  if (i.base.ic_code==IC_IMM_I64) {
+    i.ic_data=F64FromI64(i.ic_data);
+    i.ic_class=cmp.internal_types[RT_F64];
+    i.base.ic_code=IC_IMM_F64;
+    i.ic_flags&=~ICF_RES_TO_F64;
+  } else if (type.raw_type!=RT_F64)
+    i.ic_flags|=ICF_RES_TO_F64;
+}
+
+static bool OptZeroDeref(const CIntermediateCodeABI &zero,const CIntermediateCodeABI &load,
+                         const CHashClass *type)
+{
+  return zero.base.ic_code==IC_IMM_F64 && !zero.ic_data &&
+         load.base.ic_code==IC_DEREF && type==cmp.internal_types[RT_F64];
+}
+
+// The reference declares Bool but returns three distinct byte values.
+extern "C" uint8_t OptFixupBinaryOp1Cpp(CIntermediateCodeABI &i,CIntermediateCodeABI &a,
+                                       CIntermediateCodeABI &b,uint8_t *is_unsigned)
+{
+  auto *ca=OptResultClass(a),*cb=OptResultClass(b);
+  i.ic_class=ca->raw_type>cb->raw_type ? ca : cb;
+  const bool fp=i.ic_class->raw_type==RT_F64;
+  if (fp) {
+    OptPromote(a,*ca);
+    OptPromote(b,*cb);
+    if (IC_LESS<=i.base.ic_code && i.base.ic_code<=IC_GREATER_EQU) {
+      auto *next=OptLead1Cpp(&i);
+      if (next && next->base.ic_code!=IC_PUSH_CMP && next->base.ic_code!=IC_AND_AND &&
+          (OptZeroDeref(a,b,cb) || OptZeroDeref(b,a,ca))) {
+        // The two ic_code expressions at fb_here1 compare without assigning.
+        a.ic_flags&=~ICF_RES_TO_F64;
+        i.ic_class=a.ic_class=b.ic_class=cmp.internal_types[RT_I64];
+        *is_unsigned=0;
+        return FBO1_NOT_CONST;
+      }
+    }
+  } else
+    *is_unsigned=(ca->raw_type|cb->raw_type)&RTF_UNSIGNED;
+  auto imm=fp ? IC_IMM_F64 : IC_IMM_I64;
+  if (a.base.ic_code!=imm || b.base.ic_code!=imm ||
+      (i.ic_flags&(ICF_PUSH_CMP|ICF_POP_CMP)))
+    return FBO1_NOT_CONST;
+  i.ic_flags|=a.ic_flags|b.ic_flags;
+  OptSetNOP1Cpp(a);
+  OptSetNOP1Cpp(b);
+  return fp ? FBO1_F64 : FBO1_INT;
+}
+
+extern "C" uint8_t OptFixupBinaryOp2Cpp(CIntermediateCodeABI **a,CIntermediateCodeABI **b)
+{
+  auto *first=*a,*second=*b;
+  if (first->base.ic_code==IC_IMM_I64 && !(first->ic_flags&ICF_RES_TO_F64))
+    return true;
+  if (second->base.ic_code!=IC_IMM_I64 || (second->ic_flags&ICF_RES_TO_F64))
+    return false;
+  *a=second;
+  *b=first;
+  return true;
+}
+
+extern "C" uint8_t OptFixupUnaryOpCpp(CIntermediateCodeABI &i,CIntermediateCodeABI &a,
+                                     uint8_t *is_unsigned)
+{
+  i.ic_class=OptClassFwd(a.ic_class);
+  const bool fp=i.ic_class->raw_type==RT_F64;
+  if (fp)
+    OptPromote(a,*i.ic_class);
+  else
+    *is_unsigned=i.ic_class->raw_type&RTF_UNSIGNED;
+  if (a.base.ic_code!=(fp ? IC_IMM_F64 : IC_IMM_I64))
+    return FBO1_NOT_CONST;
+  i.ic_flags|=a.ic_flags;
+  OptSetNOP1Cpp(a);
+  return fp ? FBO1_F64 : FBO1_INT;
+}
+
+static bool OptCallBranch(CIntermediateCodeABI &call,bool nz)
+{
+  auto &op=call.base.ic_code;
+  if (op==IC_CARRY)
+    op=nz ? IC_BR_CARRY : IC_BR_NOT_CARRY;
+  else {
+    if (IC_LBTS<=op && op<=IC_LBTC) {
+      call.ic_flags|=ICF_LOCK;
+      op-=IC_LBTS-IC_BTS;
+    }
+    if (op<IC_BT || op>IC_BTC)
+      return false;
+    op+=(nz ? IC_BR_BT : IC_BR_NOT_BT)-IC_BT;
+  }
+  return true;
+}
+
+static CIntermediateCodeABI *OptBranchSlot(CIntermediateCodeABI *tree,CHashClass *type,
+                                           int64_t label,bool nz)
+{
+  auto *slot=tree->base.next;
+  slot->t.arg1_tree=tree;
+  slot->t.arg1_class=type;
+  slot->ic_data=label;
+  slot->base.ic_code=nz ? IC_BR_NOT_ZERO : IC_BR_ZERO;
+  return slot;
+}
+
+// OptBrZero and OptBrNotZero have the same list edits with opposite
+// conditions. A chain of NOTs only needs one walk backwards.
+static CIntermediateCodeABI *OptBr(CCmpCtrl &cc,CIntermediateCodeABI &i,bool nz)
+{
+  auto &op=i.base.ic_code;
+  auto *prev=OptLagCpp(&i);
+  while (prev && prev->base.ic_code==IC_NOT) {
+    nz=!nz;
+    op=nz ? IC_BR_NOT_ZERO : IC_BR_ZERO;
+    i.ic_class=prev->ic_class;
+    i.ic_flags|=prev->ic_flags;
+    i.t.arg1_class=prev->t.arg1_class;
+    i.t.arg1_tree=prev->t.arg1_tree;
+    OptFreeCpp(prev);
+    prev=OptLagCpp(&i);
+  }
+  if (!prev)
+    return &i;
+  auto code=prev->base.ic_code;
+  if (IC_EQU_EQU<=code && code<=IC_LESS_EQU)
+    op=IC_BR_EQU_EQU+((code-IC_EQU_EQU)^!nz);
+  else if (code==IC_OR_OR)
+    op=nz ? IC_BR_OR_OR_NOT_ZERO : IC_BR_OR_OR_ZERO;
+  else if (code==IC_AND_AND)
+    op=nz ? IC_BR_AND_AND_NOT_ZERO : IC_BR_AND_AND_ZERO;
+  else if (code==IC_AND)
+    op=nz ? IC_BR_AND_NOT_ZERO : IC_BR_AND_ZERO;
+  else if (code==IC_MM_ && cc.pass==2 && !(prev->ic_flags&ICF_RES_TO_F64) &&
+           prev->ic_class->raw_type!=RT_F64)
+    op=nz ? IC_BR_MM_NOT_ZERO : IC_BR_MM_ZERO;
+  else if (code==IC_CALL_END) {
+    auto *call=OptLagCpp(prev);
+    if (!call || !OptCallBranch(*call,nz))
+      return &i;
+    call->ic_data=i.ic_data;
+    prev->base.ic_code=IC_CALL_END2;
+    OptSetNOP1Cpp(i);
+    return prev;
+  } else
+    return &i;
+  i.ic_class=prev->ic_class;
+  i.ic_flags|=prev->ic_flags;
+  i.t.arg1_class=prev->t.arg1_class;
+  i.t.arg2_class=prev->t.arg2_class;
+  i.t.arg1_tree=prev->t.arg1_tree;
+  i.t.arg2_tree=prev->t.arg2_tree;
+  OptFreeCpp(prev);
+  if ((i.ic_flags&ICF_PUSH_CMP) && IC_BR_NOT_EQU<=op && op<=IC_BR_LESS_EQU &&
+      !(i.ic_flags&ICF_USE_F64)) {
+    op+=IC_BR_EQU_EQU2-IC_BR_EQU_EQU;
+    i.ic_flags&=~ICF_PUSH_CMP;
+    auto *push=i.base.next;
+    while (push->base.ic_code && push->base.ic_code!=IC_PUSH_CMP)
+      push=push->base.next;
+    if (push->base.ic_code) {
+      push->t.arg1_tree=&i;
+      OptSetNOP1Cpp(*push);
+    }
+  }
+  auto *result=&i;
+  if (code==IC_OR_OR || code==IC_AND_AND) {
+    const auto target=i.ic_data;
+    const bool first_nz=code==IC_OR_OR;
+    if (nz!=first_nz) {
+      op=IC_LABEL;
+      i.ic_flags=0;
+      i.ic_data=reinterpret_cast<int64_t>(COCMiscNewCpp(cc,CMT_LABEL));
+    }
+    auto *first=OptBranchSlot(i.t.arg1_tree,i.t.arg1_class,i.ic_data,first_nz);
+    OptBr(cc,*first,first_nz);
+    auto *second=OptBranchSlot(i.t.arg2_tree,i.t.arg2_class,target,nz);
+    result=OptBr(cc,*second,nz);
+    if (nz==first_nz)
+      OptSetNOP1Cpp(i);
+  }
+  if ((i.ic_flags&ICF_POP_CMP) && i.t.arg1_tree->base.ic_code==IC_NOP1) {
+    i.t.arg1_tree=i.t.arg1_tree->t.arg1_tree;
+    i.ic_flags&=~ICF_POP_CMP;
+  }
+  return result;
+}
+
+extern "C" CIntermediateCodeABI *OptBrZeroCpp(CCmpCtrl &cc,CIntermediateCodeABI &i)
+{
+  return OptBr(cc,i,false);
+}
+
+extern "C" CIntermediateCodeABI *OptBrNotZeroCpp(CCmpCtrl &cc,CIntermediateCodeABI &i)
+{
+  return OptBr(cc,i,true);
+}
+
+extern "C" void OptFixSizeOfCpp(CIntermediateCodeABI &a,CIntermediateCodeABI &push,
+                                CHashClass *type)
+{
+  if (a.base.ic_code!=IC_MUL || a.t.arg2_tree->base.ic_code!=IC_SIZEOF)
+    return;
+  auto &size=*a.t.arg2_tree;
+  size.base.ic_code=IC_IMM_I64;
+  size.ic_class=push.ic_class=type;
+  if (type->ptr_stars_cnt && type[-1].size!=1)
+    size.ic_data=type[-1].size;
+  else if (&push==&a)
+    size.ic_data=1;
+  else {
+    OptSetNOP1Cpp(size);
+    OptSetNOP1Cpp(a);
+  }
+}
+
+extern "C" int64_t CmpRawTypeCpp(CHashClass *type)
+{
+  return type ? OptClassFwd(type)->raw_type : 0;
+}
+
+extern "C" int64_t CmpRawTypePointedCpp(CHashClass *type)
+{
+  if (type && type->ptr_stars_cnt)
+    --type;
+  return CmpRawTypeCpp(type);
+}
+
+extern "C" void CmpMinTypePointedCpp(CIntermediateCodeABI &i,int64_t pt1)
+{
+  // OptLib.HC writes the current type back, even when pt1 is smaller.
+  auto pt=i.arg1_type_pointed_to;
+  if (pt && pt!=RT_F64 && 0<pt1 && pt1<pt)
+    i.arg1_type_pointed_to=pt;
+}
+
+static bool CmpFPop(const CIntermediateCodeABI &i)
+{
+  return intermediate_code_table[i.base.ic_code].fpop || (i.ic_flags&ICF_RES_TO_F64);
+}
+
+extern "C" void CmpF1PushPopCpp(CIntermediateCodeABI &i,const CIntermediateCodeABI &b)
+{
+  if (CmpFPop(b))
+    i.ic_flags|=1LL<<ICf_DONT_PUSH_FLOAT0;
+}
+
+extern "C" void CmpF2PushPopCpp(CIntermediateCodeABI &i,const CIntermediateCodeABI &a,
+                                const CIntermediateCodeABI &b)
+{
+  if (((b.base.ic_code==IC_MOV || b.base.ic_code==IC_IMM_F64) &&
+       !(b.ic_flags&ICF_RES_TO_F64) && CmpFPop(a)) ||
+      (CmpFPop(b) && !(a.ic_flags&ICF_RES_TO_F64)))
+    i.ic_flags|=1LL<<ICf_DONT_PUSH_FLOAT0;
 }
 
 bool OptBranch(CCodeCtrl &coc, uint32_t value, CICode branch, uint32_t target,
@@ -53,5 +395,10 @@ int64_t OptMVCompare(const void *a,const void *b)
 {
   auto *mv1=static_cast<const COptMemberVar *>(a);
   auto *mv2=static_cast<const COptMemberVar *>(b);
-  return mv2->score-mv1->score;
+  return uint64_t(mv2->score)-uint64_t(mv1->score);
+}
+
+extern "C" int64_t OptMVCompareCpp(const COptMemberVar *a,const COptMemberVar *b)
+{
+  return OptMVCompare(a,b);
 }

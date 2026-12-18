@@ -6025,6 +6025,30 @@ empty and measured loops against the pinned reference bytes. The `FLD`
 displacement varies between builds, so the test follows it to check the
 actual `1.00001` operand. The demo's TSC samples also depend on VM scheduling.
 
+`Compiler/OptLib.UCPP` implements the linked-list operations from
+`Compiler/OptLib.HC`. HolyC calls use `CIntermediateCode` and its
+24-byte queue header. The three backward walks differ at `IC_END_EXP`
+and `IC_NOP2`. `OptSetNOP1` clears the instruction flags, while
+`OptSetNOP2` keeps them and sets the stack delta. Both retain the
+raw type of the first operand and result. `Kernel/KernelA.HH` declares
+`U16 class CICType`, so `CInit.UCPP` marks its 16-bit value assignable
+alongside the two byte fields.
+
+`OptFixupBinaryOp1` and `OptFixupUnaryOp` return 0, 1 or 2 through
+their byte return slots. The comparison with floating zero at
+`fb_here1` changes the classes but leaves `IC_IMM_F64` intact.
+`CmpMinTypePointed` writes back the existing type when the proposed
+type is smaller. [OptLibProbe.HC](../Linux/Fixtures/OptLibProbe.HC)
+checks these details, register offsets and floating stack flags.
+
+`OptBrZero` and `OptBrNotZero` share the list edits in `OptBr`.
+They reuse the two NOP slots that `PrsExp.HC` puts after the operands
+of `&&` and `||`. A negation reverses the branch. The bit-test forms
+preserve the lock flag and consume the call terminator.
+[OptBrProbe.HC](../Linux/Fixtures/OptBrProbe.HC) checks both directions
+and the links and return values after the edits. The native compiler
+still uses `OptBranch` on indexed nodes.
+
 `Compiler/OptPass012.UCPP` implements the constant simplification and
 immediate-operation parts of `OptPass012.HC`. The parser already constructs
 typed, indexed expression trees, so the pass operates on their links instead
