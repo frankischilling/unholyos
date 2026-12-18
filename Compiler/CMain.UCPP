@@ -3,7 +3,7 @@
 #include "CompilerB.UHPP"
 
 static uint8_t *LexStmtRetained(CCmpCtrl &cc,int64_t *type,int64_t flags,
-                                CExeCode **retained_code)
+                                const CExeContext *context)
 {
   if (type)
     *type=RT_I64;
@@ -14,7 +14,7 @@ static uint8_t *LexStmtRetained(CCmpCtrl &cc,int64_t *type,int64_t flags,
   COCInitCpp(cc);
   auto &head=cc.coc.coc_head;
   auto *end=reinterpret_cast<CIntermediateCodeABI *>(&head);
-  if (!PrsStmtRetained(cc,0,nullptr,flags,retained_code)) {
+  if (!PrsStmtRetained(cc,0,nullptr,flags,context)) {
     if (head.next!=end) {
       head.last->ic_flags&=~ICF_RES_NOT_USED;
       ICAddCpp(cc,IC_RETURN_VAL2,0,nullptr);
@@ -1067,14 +1067,15 @@ extern "C" int64_t CmpCpp(const char *filename, const char *map_name,
 }
 
 static bool ExeCmdLineCheckedRun(CCmpCtrl &cc,uint64_t &result,int64_t *exception,
-                                 bool lex_first,CExeCode **retained_code);
+                                 bool lex_first,const CExeContext *context);
 
 static CExeResult ExeBuffer(const char *src,const char *filename,int64_t flags,
-                             const CLexHashTableContext *htc,CExeCode **retained_code,
-                             const CExeGlblAlias *glbl_alias,bool linked)
+                             const CLexHashTableContext *htc,const CExeContext *context)
 {
   auto *task = CurrentTask();
-  if (!CmpAsmHashLoad(task->hash_table))
+  // StartOS.HC declares Option before loading the kernel and compiler headers.
+  // Preloading native declarations would hide the module exports it needs.
+  if ((!context || !context->glbl_alias) && !CmpAsmHashLoad(task->hash_table))
     return {};
   auto *path=filename ? FileNameAbs(filename,*task) : nullptr;
   if (filename && !path)
@@ -1095,11 +1096,10 @@ static CExeResult ExeBuffer(const char *src,const char *filename,int64_t flags,
   }
   QueIns(*cc,*task->last_cc);
   CExeResult result{};
-  if (linked)
-    result.okay=ExeCmdLineCheckedRun(*cc,result.value,&result.exception,true,retained_code);
+  if (context)
+    result.okay=ExeCmdLineCheckedRun(*cc,result.value,&result.exception,true,context);
   else {
     CCmpState state{*cc};
-    state.glbl_alias=glbl_alias;
     Lex(state);
     uint64_t value;
     result.okay=ExeCmdLine(state,value);
@@ -1119,17 +1119,17 @@ static CExeResult ExeBuffer(const char *src,const char *filename,int64_t flags,
 CExeResult ExePutS(const char *src,const char *filename,int64_t flags,
                    const CLexHashTableContext *htc)
 {
-  return ExeBuffer(src,filename,flags,htc,nullptr,nullptr,false);
+  return ExeBuffer(src,filename,flags,htc,nullptr);
 }
 
 CExeResult ExePutSLinked(const char *src,const char *filename,int64_t flags,
                          CExeCode **retained_code)
 {
-  return ExeBuffer(src,filename,flags,nullptr,retained_code,nullptr,true);
+  CExeContext context{retained_code,nullptr};
+  return ExeBuffer(src,filename,flags,nullptr,&context);
 }
 
-static CExeResult ExeIncludeFile(const char *name,int64_t flags,
-                                 const CExeGlblAlias *glbl_alias,bool linked)
+CExeResult ExeFile(const char *name,int64_t flags,const CExeGlblAlias *glbl_alias)
 {
   auto *path = ExtDftCpp(name, "HC.Z");
   if (!path)
@@ -1139,30 +1139,22 @@ static CExeResult ExeIncludeFile(const char *name,int64_t flags,
   Free(path);
   if (!source)
     return {};
-  auto result=ExeBuffer(source,name,flags|CCF_DONT_FREE_BUF,nullptr,nullptr,
-                        glbl_alias,linked);
+  CExeContext context{nullptr,glbl_alias};
+  auto result=ExeBuffer(source,name,flags|CCF_DONT_FREE_BUF,nullptr,&context);
   Free(source);
   return result;
-}
-
-CExeResult ExeFile(const char *name,int64_t flags,const CExeGlblAlias *glbl_alias)
-{
-  return ExeIncludeFile(name,flags,glbl_alias,!glbl_alias && (flags&CCF_CMD_LINE));
-}
-
-CExeResult ExeFileLinked(const char *name,int64_t flags)
-{
-  return ExeIncludeFile(name,flags,nullptr,true);
 }
 
 extern "C" CCmpCtrl *CmpCtrlNewCpp(const char *buf,int64_t flags,const char *filename);
 extern "C" void ExePutSBodyHC();
 extern "C" void ExeCmdLineHC();
 
-extern "C" uint64_t ExePutSBodyCpp(CCmpCtrl &cc,CExeCode **retained_code)
+extern "C" uint64_t ExePutSBodyCpp(CCmpCtrl &cc,const CExeContext *context)
 {
   LexCpp(cc);
-  return ExeCmdLineRetainedCpp(&cc,retained_code,retained_code ? LexStmtRetained : nullptr);
+  if (context && (context->retained_code || context->glbl_alias))
+    return ExeCmdLineRetainedCpp(&cc,context,LexStmtRetained);
+  return ExeCmdLineRetainedCpp(&cc,nullptr,nullptr);
 }
 
 extern "C" bool ExeCmdLineRun(CCmpCtrl &cc,uint64_t &result,int64_t *exception,
@@ -1172,7 +1164,7 @@ extern "C" bool ExeCmdLineRun(CCmpCtrl &cc,uint64_t &result,int64_t *exception,
 }
 
 static bool ExeCmdLineCheckedRun(CCmpCtrl &cc,uint64_t &result,int64_t *exception,
-                                 bool lex_first,CExeCode **retained_code)
+                                 bool lex_first,const CExeContext *context)
 {
   auto &task=*CurrentTask();
   // A HolyC throw skips the command loop's C++ title guard.
@@ -1185,7 +1177,7 @@ static bool ExeCmdLineCheckedRun(CCmpCtrl &cc,uint64_t &result,int64_t *exceptio
   auto arg=reinterpret_cast<uintptr_t>(&cc);
   bool okay=lex_first ?
       CallHolyC2Checked(reinterpret_cast<uintptr_t>(ExePutSBodyHC),arg,
-                       reinterpret_cast<uintptr_t>(retained_code),&result) :
+                       reinterpret_cast<uintptr_t>(context),&result) :
       CallHolyC1ResultChecked(reinterpret_cast<uintptr_t>(ExeCmdLineHC),arg,&result);
   if (exception)
     *exception=okay?0:task.except_ch;

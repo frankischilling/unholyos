@@ -1728,12 +1728,27 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode.starts_with("--original-startup")) {
       Check(reference || boot.find("UnholyOS: Original StartOS.HC returned")!=std::string::npos,
             "Original StartOS.HC did not return to the kernel");
+      vm.ResetDeadline(120s);
       test.wait_text("AutoComplete is in StandBy");
       test.cmd(R"("Adam startup %d %d\n",40+2,Bt(&sys_run_level,RLf_HOME);)");
       test.wait_text("Adam startup 42 1");
       if (hard_drive) {
         test.cmd(R"("Adam Tmp %d\n",DrvIsWritable && IsDir("/Tmp");)");
         test.wait_text("Adam Tmp 1");
+      }
+      test.cmd(R"(CHashFun *opt=HashFind("Option",Fs->hash_table,HTT_FUN);)");
+      test.cmd(R"("Option %d %d %d\n",opt->arg_cnt,Bt(&opt->flags,Cf_EXTERN),)"
+               R"(Bt(&opt->flags,Ff__EXTERN);)");
+      test.wait_text("Option 2 0 0");
+      test.cmd(R"(CHashGlblVar *gg=HashFind("gr",Fs->hash_table,HTT_GLBL_VAR);)");
+      test.cmd(R"(CHashGlblVar *dd=HashFind("doldoc",Fs->hash_table,HTT_GLBL_VAR);)");
+      test.cmd(R"("Adam globals %d %d %d %d\n",gg->data_addr==&gr,dd->data_addr==&doldoc,)"
+               R"(gg->size,dd->size;)");
+      test.wait_text("Adam globals 1 1 10507 588");
+      if (!reference) {
+        test.cmd(R"("Shared %d %d\n",&gr==)"+std::to_string(ReadBootExport(vm,"gr"))+
+                 ",&doldoc=="+std::to_string(ReadBootExport(vm,"doldoc"))+";");
+        test.wait_text("Shared 1 1");
       }
       // TermBttnNew gets these bounds from the sprite in WallPaper.HC.
       test.cmd(

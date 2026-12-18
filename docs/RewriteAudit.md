@@ -431,8 +431,9 @@ Linux/make_tosz
 - `PrsStmt` and `LexStmt2Bin` parse complete functions and statements
   into linked records. The six [statement probes](SourceLayout.md#linked-statements-and-functions)
   exercise JIT functions, AOT storage, nested control flow, inline
-  assembly, stream blocks and errors. The native command loop and module
-  compiler still use the indexed parser in `Compiler/PrsStmtNative.UCPP`.
+  assembly, stream blocks and errors. The prompt and both Adam startup
+  paths use the linked parser. The project compiler and private module
+  probes still use the [indexed parser](SourceLayout.md#linked-statements-and-functions).
 - `Compiler/OptLib.UCPP` exports the linked optimizer routines from
   `Compiler/OptLib.HC`. `OptLibProbe.HC` and `OptBrProbe.HC` exercise
   the instruction queues, numeric conversions, comparison flags,

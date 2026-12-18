@@ -97,7 +97,7 @@ extern "C" CAOTABI *CmpJoinCpp(CCmpCtrl &cc,int64_t flags,const char *map_name,u
 extern "C" uint8_t PrsStmtCpp(CCmpCtrl &cc,int64_t tries=0,CCodeMisc *stop=nullptr,
                               int64_t flags=CMPF_PRS_SEMICOLON);
 uint8_t PrsStmtRetained(CCmpCtrl &cc,int64_t tries,CCodeMisc *stop,int64_t flags,
-                        CExeCode **retained_code);
+                        const CExeContext *context);
 void PrsStoreCode(CCmpCtrl &cc,uint8_t *code,int64_t size);
 
 inline void *PrsMemory(void *p)

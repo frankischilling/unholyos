@@ -142,12 +142,13 @@ extern "C" uint64_t ExeCmdLineCpp(CCmpCtrl *cc)
   return ExeCmdLineRetainedCpp(cc,nullptr,nullptr);
 }
 
-extern "C" uint64_t ExeCmdLineRetainedCpp(CCmpCtrl *cc,CExeCode **retained_code,
+extern "C" uint64_t ExeCmdLineRetainedCpp(CCmpCtrl *cc,const CExeContext *context,
                                          CLexStmtRetained compile)
 {
   if (!cc)
     RaiseHolyC(COMPILER_ERROR);
   auto &task = *CurrentTask();
+  auto **retained_code=context?context->retained_code:nullptr;
   uintptr_t lex_stmt=0;
   if (!compile) {
     const auto *lex=reinterpret_cast<const CHashExport *>(
@@ -163,7 +164,7 @@ extern "C" uint64_t ExeCmdLineRetainedCpp(CCmpCtrl *cc,CExeCode **retained_code,
     title.Update(cc->lex_include_stk);
     cc->flags &= ~CCF_HAS_MISC_DATA;
     int64_t type = RT_I64;
-    auto *machine=compile ? compile(*cc,&type,CMPF_PRS_SEMICOLON,retained_code) :
+    auto *machine=compile ? compile(*cc,&type,CMPF_PRS_SEMICOLON,context) :
         reinterpret_cast<uint8_t *>(CallHolyC3(lex_stmt,reinterpret_cast<uintptr_t>(cc),
                                                reinterpret_cast<uintptr_t>(&type),
                                                CMPF_PRS_SEMICOLON));

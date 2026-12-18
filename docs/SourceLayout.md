@@ -2375,10 +2375,27 @@ passes `CCF_CMD_LINE` to `ExeFile`. The native adapter uses the linked
 parser for that call, catches Compiler and Break, and propagates other
 exceptions after freeing the link strings. The menu test reads the
 instruction queue during the include and calls the resulting function.
-The standard Adam startup uses the linked parser for every source
-include. The original startup profile with shared globals, the private
-noninteractive file probes and the project compiler still use the
-indexed parser.
+Both Adam startup paths use the linked parser for their source
+includes. The original `StartOS.HC` declares `Option` before it reads
+the kernel and compiler headers. Preloading the native signatures
+here would hide the compiler's export. The original startup uses the
+dictionary installed by `AsmHashLoad` and supplies its own headers.
+
+`StartOS.UCPP` gives the command loop two addresses that the native
+kernel already uses. When `PrsGlblVarLst` reaches `gr` in
+`Adam/Gr/GrGlbls.HC` and `doldoc` in `Adam/DolDoc/MakeDoc.HC`, it
+checks the declared size before binding the variable. TempleOS allocates
+these globals on the code heap. Here `GVF_ALIAS` protects the kernel
+storage from `HashDel` and `GVF_IMPORT` lets module code refer to its
+export. The bindings live in a native command context outside `CCmpCtrl`.
+
+The private module tests in `Linux/BootModuleProbe.cpp` use the indexed
+`ExePutS` harness. They share a table across files that repeat extern
+declarations. For example, `CursorExcept.HC` redeclares `throw`, and
+`AsmResolveProbe.HC` and `AsmOperandProbe.HC` both declare
+`AOTLocalsResolve`. The linked parser follows the visible symbol at
+each declaration. A second plain extern can hide the definition the
+next probe needs. The project compiler also still uses indexed records.
 
 `Kernel/KTask.UCPP::UserTaskCont` checks `CCF_PMT` after each run and
 calls `PutExcept` after unlocking the output document on a throw.

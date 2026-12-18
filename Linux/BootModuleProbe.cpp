@@ -24,7 +24,12 @@ CExeResult BootFileProgramReport(const CDrv &dv, const char *path)
   if (!RedSeaFileLookup(dv,path,false,false,entry,prefix))
     return {};
   BootProgramStart(path);
-  auto run = ExeFile(path);
+  // Private probes repeat extern declarations in a shared hash table.
+  // Run them through the indexed ExePutS harness used by the module builds.
+  uint64_t arg=reinterpret_cast<uintptr_t>(path);
+  auto *include=StrPrintJoin(nullptr,"#include \"%s\";",1,&arg);
+  auto run=include?ExePutS(include,path,CCF_DONT_FREE_BUF):CExeResult{};
+  Free(include);
   BootProgramFinish(path,run.okay);
   return run;
 }
