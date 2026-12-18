@@ -1202,10 +1202,21 @@ inline void CCharacterGraphicsTest::RunTourHelp()
               << std::chrono::duration<double>(Clock::now()-held_since).count()
               << " s\n";
     snapshot(i == 4 ? "autocomplete-ctrl-alt" : "autocomplete-ctrl-alt-shift");
-    // Tour1.IN times the hold after the guest sees the modifiers.
-    // A busy guest may spend most of the host interval drawing the list.
-    std::this_thread::sleep_until(
-        std::max(held_since + 2s, Clock::now() + 1200ms));
+    // Tour1.IN starts its one-second timer when the guest sees the keys.
+    // A busy host can spend part of the hold interval outside the VM.
+    if (reference) {
+      std::this_thread::sleep_until(
+          std::max(held_since + 2s, Clock::now() + 1200ms));
+    } else {
+      const auto ticks=ReadBootExport(vm,"cnts")+offsetof(CCntsGlbls,jiffies);
+      const auto start=ReadPhysical<1>(vm,ticks)[0];
+      const auto limit=Clock::now()+10s;
+      std::this_thread::sleep_until(held_since+2s);
+      while (ReadPhysical<1>(vm,ticks)[0]-start<JIFFY_FREQ*6/5) {
+        Check(Clock::now()<limit,"Tour key hold stalled on the guest clock");
+        std::this_thread::sleep_for(50ms);
+      }
+    }
     if (i == 5)
       KeyboardKey(vm, "shift", false);
     KeyboardKey(vm, "alt", false);

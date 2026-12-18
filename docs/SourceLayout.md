@@ -1493,7 +1493,19 @@ back to the waiting HolyC program.
 It wakes Seth only when the queue is empty and Seth is awaiting a message.
 Seth clears its own idle bit after yielding. Both `JobQue` and `SpawnQue`
 yield on a busy queue lock and restore the caller's interrupt state.
-`JobRunOne` runs HolyC callbacks and posts their results to the done queue.
+`Kernel/Job.UCPP::JobRunOne` follows `Kernel/Job.HC`. Its caller locks the
+queue. If no job can run, Seth marks itself as waiting before it releases
+that lock. A job with a master posts its result to the master's done queue.
+For a job without a master, Seth yields while waiting for its own queue lock.
+`Linux/Fixtures/JobResultProbe.HC` holds that lock on CPU 0 and checks that
+another task on CPU 1 can see the return value before Seth marks the job done.
+
+`Compiler/RuntimeJobs.inc` uses the declarations in `Kernel/KernelC.HH`.
+Both `SrvCmdLine` and `UserCmdLine` have zero arguments in the guest hash
+table. The entry points in `Kernel/KTask.asm` still accept the dummy task
+argument from `Spawn`, as the implementations in `Kernel/KTask.HC` do.
+`Kernel/Job.asm` and `Kernel/SerialDev/Message.asm` adapt the HolyC job
+and input calls to the corresponding C++ routines.
 
 `JobPost` clears the receiving task's idle and awaiting-message flags
 with one atomic update while holding the queue lock. It uses the prior

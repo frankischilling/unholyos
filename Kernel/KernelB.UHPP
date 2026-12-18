@@ -194,7 +194,31 @@ void JobCtrlInit(CJobCtrl *ctrl);
 bool JobPost(CJob *job, CTask *task, bool suspend_master = false);
 CJob *JobInput(CTask *task,int64_t code,uint64_t run_flags);
 bool TaskJobIdle(CTask *task,bool input=false);
-int JobRunOne(uint64_t run_flags, CJobCtrl &ctrl);
+inline void JobCtrlAcquire(CJobCtrl &ctrl,bool can_yield)
+{
+  while (__atomic_fetch_or(&ctrl.flags,1,__ATOMIC_ACQUIRE)&1) {
+    if (can_yield)
+      _YIELD();
+    else
+      asm volatile("pause");
+  }
+}
+
+inline uint64_t JobCtrlLock(CJobCtrl &ctrl,bool can_yield)
+{
+  auto rflags=GetRFlags();
+  asm volatile("cli" : : : "memory");
+  JobCtrlAcquire(ctrl,can_yield);
+  return rflags;
+}
+
+inline void JobCtrlUnlock(CJobCtrl &ctrl)
+{
+  __atomic_fetch_and(&ctrl.flags,~int64_t{1},__ATOMIC_RELEASE);
+}
+
+// JOB_DONE leaves the queue locked and interrupts off for the caller's idle check.
+int JobRunOne(uint64_t run_flags,CJobCtrl &ctrl,uint64_t old_flags);
 void JobQueDel(CJob *head);
 extern "C" void JobDelCpp(CJob *job);
 extern "C" void TaskRstAwaitingMsgCpp(CTask *task);

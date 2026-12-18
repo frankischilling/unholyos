@@ -3,6 +3,7 @@
 #include "../Adam/ASnd.UHPP"
 #include "../Adam/Gr/SpriteMesh.UHPP"
 #include "../Kernel/NativeSourceMap.UHPP"
+#include "TestBootJobHeaders.hpp"
 
 constexpr std::string_view adam_doc_defines[]{
     "DD_TEMPLEOS_AGE", "DD_TEMPLEOS_LOC", "DD_KERNEL", "DD_KERNEL_END",
@@ -295,6 +296,7 @@ public:
           "Missing kernel speaker or capture bindings");
     Check(adam_runtime.contains("CInit"),"Missing compiler initialization header");
     Check(block_defines.size()==11,"Missing block pool definition");
+    Check(job_symbols.size()==std::size(JobHeaders::bindings),"Missing job or input binding");
     Check(task_symbols.size()==std::size(task_bindings),
           "Missing task or loader declarations");
     Check(report_symbols.size()==std::size(reports),
@@ -457,6 +459,23 @@ private:
   std::map<std::string,CDebugDeclaration> kernel_debug;
   std::set<std::string> sound_functions,sound_defines,shortcut_functions,screen_functions;
   std::set<std::string> recording_functions,speaker_functions;
+  std::set<std::string> job_symbols;
+  bool JobBinding(const std::string &name,const std::array<uint64_t,21> &fun)
+  {
+    for (const auto &entry:JobHeaders::bindings)
+      if (name==entry.name) {
+        Check(uint32_t(fun[2])==(HTT_FUN|(entry.published ? HTF_PUBLIC : 0)) &&
+                  fun[3] && ReadGuestName(vm,fun[3])=="FL:::/Doc/Source/Kernel/"+
+                      std::string(entry.source) &&
+                  fun[4] && ReadGuestName(vm,fun[4])==entry.index && !fun[5] && !fun[6] &&
+                  (fun[10]>>48)==entry.flags && uint32_t(fun[17])==entry.argc &&
+                  fun[19]==boot_symbols->exports.at(name) && job_symbols.insert(name).second,
+              ("Invalid job or input binding "+name).c_str());
+        return true;
+      }
+    return false;
+  }
+
   std::set<std::string> task_symbols;
   void BlockPoolDefine(const std::string &name,const std::string &link,
                        const std::array<uint64_t,11> &def)
@@ -1605,7 +1624,7 @@ private:
                   }
             }
             Members(fun[11],0,handlers,fun[3]);
-            if (TaskBinding(name,type,fun[3],fun[19],fun[10]>>48,fun[6]))
+            if (TaskBinding(name,type,fun[3],fun[19],fun[10]>>48,fun[6]) || JobBinding(name,fun))
               adam_runtime.insert(name);
             else if (name=="CInit") {
               Check(fun[3] && ReadGuestName(vm,fun[3])=="FL:::/Doc/Source/Compiler/CMain.HC.Z,691" &&

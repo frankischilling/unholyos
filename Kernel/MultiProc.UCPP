@@ -176,31 +176,19 @@ extern "C" [[noreturn]] void CoreAPSethTaskCpp()
   auto *task = CurrentTask();
   for (;;) {
     asm volatile("sti" : : : "memory");
-    do {
+    auto &ctrl=task->srv_ctrl;
+    for (;;) {
       TaskKillDying();
-    } while (JobRunOne(GetRFlags(), task->srv_ctrl));
-    asm volatile("cli" : : : "memory");
-    // Check the queue again under the lock before marking Seth asleep.
-    if (TaskJobIdle(task)) {
-      _YIELD();
-      __atomic_fetch_and(&task->task_flags, ~TASKF_IDLE, __ATOMIC_RELAXED);
+      auto rflags=JobCtrlLock(ctrl,false);
+      if (!JobRunOne(rflags,ctrl,rflags))
+        break;
     }
-  }
-}
-
-static uint64_t SethLock(CJobCtrl *ctrl)
-{
-  auto rflags=GetRFlags();
-  asm volatile("cli" : : : "memory");
-  while (__atomic_fetch_or(&ctrl->flags,1,__ATOMIC_ACQUIRE)&1)
+    __atomic_fetch_or(&task->task_flags,TASKF_AWAITING_MSG,__ATOMIC_RELAXED);
+    JobCtrlUnlock(ctrl);
+    __atomic_fetch_or(&task->task_flags,TASKF_IDLE,__ATOMIC_RELAXED);
     _YIELD();
-  return rflags;
-}
-
-static void SethUnlock(CJobCtrl *ctrl,uint64_t rflags)
-{
-  __atomic_fetch_and(&ctrl->flags,~int64_t{1},__ATOMIC_RELEASE);
-  SetRFlags(rflags);
+    __atomic_fetch_and(&task->task_flags,~TASKF_IDLE,__ATOMIC_RELAXED);
+  }
 }
 
 extern "C" CJob *JobQueCpp(uintptr_t addr, uint8_t *data, int64_t target_cpu,
@@ -227,13 +215,14 @@ extern "C" CJob *JobQueCpp(uintptr_t addr, uint8_t *data, int64_t target_cpu,
   }
   auto *seth=cpu_structs[target_cpu].seth_task;
   auto *ctrl=job->ctrl=&seth->srv_ctrl;
-  auto rflags=SethLock(ctrl);
+  auto rflags=JobCtrlLock(*ctrl,true);
   if (ctrl->next_waiting==reinterpret_cast<CJob *>(ctrl) &&
       (__atomic_fetch_and(&seth->task_flags,~TASKF_AWAITING_MSG,__ATOMIC_RELAXED)&
        TASKF_AWAITING_MSG))
     MPIntSend(I_WAKE,target_cpu);
   QueIns(*job,*ctrl->last_waiting);
-  SethUnlock(ctrl,rflags);
+  JobCtrlUnlock(*ctrl);
+  SetRFlags(rflags);
   return job;
 }
 
@@ -254,9 +243,10 @@ extern "C" CTask *SpawnQueCpp(uintptr_t fp_start_addr,uint8_t *data,
   __atomic_fetch_and(&caller->task_flags, ~TASKF_IDLE, __ATOMIC_RELAXED);
   auto *task = job->spawned_task;
   auto *ctrl=job->ctrl;
-  auto rflags=SethLock(ctrl);
+  auto rflags=JobCtrlLock(*ctrl,true);
   QueRem(*job);
-  SethUnlock(ctrl,rflags);
+  JobCtrlUnlock(*ctrl);
+  SetRFlags(rflags);
   JobDelCpp(job);
   return task;
 }

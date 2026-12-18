@@ -1000,7 +1000,8 @@ bool CmpAdamSourceLinks(CHashTable *table)
         DocTask,DocTerm,DocLink,DocFind,FindForm,DebugDump,DebugUnassemble,
         DebugBase,KernelDump,RawOutput,Debugger,DebuggerEntry,DebugBits,RawBits,
         ModeBits,RawDisplay,Proc,ProcBoot,ProcJob,TaskDeath,Jobs,JobResult,JobTask,
-        TaskMisc,BlkPool};
+        TaskMisc,BlkPool,JobText,JobMsg,JobCompile,JobFile,JobServer,TaskSpawn,
+        MsgInput,KeyPrompt};
   const struct {
     const char *file,*index;
   } sections[]{
@@ -1057,8 +1058,16 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"Doc/Source/Kernel/Job.HC.Z","Task"},
     {"Doc/Source/Kernel/MultiProc.HC.Z","Task/Misc"},
     {"Kernel/KernelA.HH","Memory/BlkPool"},
+    {"Doc/Source/Kernel/Job.HC.Z","Job/Text & Msgs;Task/Job/Text & Msgs"},
+    {"Doc/Source/Kernel/Job.HC.Z","Job/Text & Msgs;Task/Job/Text & Msgs;Messages"},
+    {"Doc/Source/Kernel/Job.HC.Z","Job/Exe;Task/Job/Exe;Compiler"},
+    {"Doc/Source/Kernel/Job.HC.Z","Job/Text & Msgs;Task/Job/Text & Msgs;InFile;StdIn/InFile"},
+    {"Doc/Source/Kernel/KTask.HC.Z","Job/Exe;Task/Job/Exe"},
+    {"Doc/Source/Kernel/KTask.HC.Z","Task;Job/Exe;Task/Job/Exe;MultiCore"},
+    {"Doc/Source/Kernel/SerialDev/Message.HC.Z","Keyboard Devices;Char/Input;StdIn"},
+    {"Doc/Source/Kernel/StrB.HC.Z","Keyboard Devices;Char/Input;StdIn"},
   };
-  static_assert(sizeof(sections)/sizeof(*sections)==BlkPool+1);
+  static_assert(sizeof(sections)/sizeof(*sections)==KeyPrompt+1);
   // These links open Terry A. Davis's original declarations and help comments.
   const struct {
     const char *name;
@@ -1144,6 +1153,26 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"TaskKillDying",528,TaskDeath,false}, {"JobDel",1,Jobs,true},
     {"JobResScan",164,JobResult,true}, {"JobResGet",199,JobResult,true},
     {"TaskWait",221,JobTask,true},
+    {"TaskRstAwaitingMsg",25,Jobs,true}, {"TaskExe",39,Jobs,true},
+    {"JobsHndlr",349,Jobs,true}, {"AdamLog",423,Jobs,true},
+    {"AdamErr",433,Jobs,true}, {"TaskText",75,JobText,true},
+    {"TaskMsg",119,JobMsg,true}, {"PostMsg",242,JobMsg,true},
+    {"PostMsgWait",253,JobMsg,true}, {"Msg",259,JobMsg,true},
+    {"PopUp",376,JobCompile,true}, {"PopUpPrint",397,JobCompile,true},
+    {"Adam",406,JobCompile,true}, {"XTalk",445,JobFile,true},
+    {"XTalkWait",454,JobFile,true}, {"InStr",464,JobFile,true},
+    {"InFile",474,JobFile,true}, {"In",482,JobFile,true},
+    {"XTalkStr",489,JobFile,true}, {"XTalkStrWait",496,JobFile,true},
+    {"SrvTaskCont",368,JobServer,true}, {"UserTaskCont",384,JobServer,true},
+    {"SrvCmdLine",406,JobServer,false}, {"TaskValidate",22,TaskDeath,true},
+    {"Kill",48,TaskDeath,true}, {"Suspend",77,TaskDeath,true},
+    {"IsSuspended",91,TaskDeath,true}, {"UserCmdLine",414,TaskDeath,true},
+    {"User",424,TaskDeath,true}, {"Spawn",242,TaskSpawn,true},
+    {"ScanMsg",37,Messages,true}, {"FlushMsgs",87,Messages,true},
+    {"GetMsg",95,Messages,true}, {"ScanChar",110,MsgInput,true},
+    {"ScanKey",123,MsgInput,true}, {"GetKey",142,MsgInput,true},
+    {"GetChar",182,MsgInput,true}, {"GetStr",193,MsgInput,true},
+    {"GetS",209,MsgInput,true}, {"PressAKey",103,KeyPrompt,true},
     {"REGISTRY_FILENAME",2,Registry,false,HTT_DEFINE_STR},
     {"sys_registry_doc",3,Registry,false,HTT_GLBL_VAR},
     {"sys_msg_flags",4,Registry,false,HTT_GLBL_VAR},

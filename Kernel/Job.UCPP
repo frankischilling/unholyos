@@ -276,26 +276,28 @@ bool TaskJobIdle(CTask *task,bool input)
   return true;
 }
 
-int JobRunOne(uint64_t run_flags, CJobCtrl &ctrl)
+static void JobComplete(CJob *job,CJobCtrl &ctrl)
 {
-  CJob *job;
-  int64_t flags;
-  {
-    CMemLock lock(reinterpret_cast<uint64_t &>(ctrl.flags));
-    if (!JobRunnable(ctrl))
-      return JOB_DONE;
-    job = ctrl.next_waiting;
-    QueRem(*job);
-    flags=__atomic_fetch_or(&job->flags,JOBF_DISPATCHED,__ATOMIC_RELAXED);
-  }
+  QueIns(*job,*ctrl.last_done);
+  __atomic_fetch_or(&job->flags,JOBF_DONE,__ATOMIC_RELEASE);
+}
+
+int JobRunOne(uint64_t run_flags,CJobCtrl &ctrl,uint64_t old_flags)
+{
+  if (!JobRunnable(ctrl))
+    return JOB_DONE;
+  auto *job=ctrl.next_waiting;
+  QueRem(*job);
+  auto flags=__atomic_fetch_or(&job->flags,JOBF_DISPATCHED,__ATOMIC_RELAXED);
+  JobCtrlUnlock(ctrl);
 
   if (job->job_code==JOBT_SPAWN_TASK) {
+    SetRFlags(old_flags);
     job->spawned_task = SpawnCpp(reinterpret_cast<uintptr_t>(job->addr),
         job->fun_arg, job->aux_str ?
             reinterpret_cast<const char *>(job->aux_str) : "Unnamed", -1,
         reinterpret_cast<CTask *>(job->aux1), job->aux2, flags);
   } else {
-    auto old_flags = GetRFlags();
     SetRFlags(run_flags);
     __atomic_fetch_and(&CurrentTask()->task_flags, ~TASKF_IDLE, __ATOMIC_RELAXED);
     if (job->job_code==JOBT_CALL) {
@@ -314,17 +316,16 @@ int JobRunOne(uint64_t run_flags, CJobCtrl &ctrl)
     JobDelCpp(job);
     return result;
   }
-  if (!(flags & JOBF_FREE_ON_COMPLETE)) {
-    auto &done = master ? master->srv_ctrl : ctrl;
-    CMemLock lock(reinterpret_cast<uint64_t &>(done.flags));
-    if (master && !TaskValidateCpp(master)) {
-      JobDelCpp(job);
-      return result;
-    }
-    QueIns(*job, *done.last_done);
-    __atomic_fetch_or(&job->flags, JOBF_DONE, __ATOMIC_RELEASE);
-  }
   if (master) {
+    if (!(flags & JOBF_FREE_ON_COMPLETE)) {
+      auto &done=master->srv_ctrl;
+      CMemLock lock(reinterpret_cast<uint64_t &>(done.flags));
+      if (!TaskValidateCpp(master)) {
+        JobDelCpp(job);
+        return result;
+      }
+      JobComplete(job,done);
+    }
     if ((flags & JOBF_FOCUS_MASTER) && !(master->win_inhibit & WIF_SELF_FOCUS))
       sys_focus_task = master;
     if (flags & JOBF_WAKE_MASTER)
@@ -332,6 +333,12 @@ int JobRunOne(uint64_t run_flags, CJobCtrl &ctrl)
   }
   if (flags & JOBF_FREE_ON_COMPLETE)
     JobDelCpp(job);
+  else if (!master) {
+    auto rflags=JobCtrlLock(ctrl,true);
+    JobComplete(job,ctrl);
+    JobCtrlUnlock(ctrl);
+    SetRFlags(rflags);
+  }
   return result;
 }
 
@@ -341,11 +348,16 @@ extern "C" int64_t JobsHndlrCpp(uint64_t run_flags, CTask *task)
     task = CurrentTask();
   int64_t count = 0;
   auto old_flags = GetRFlags();
+  auto &ctrl=task->srv_ctrl;
   asm volatile("cli" : : : "memory");
+  auto flags=GetRFlags();
   for (;;) {
-    auto action = JobRunOne(run_flags, task->srv_ctrl);
-    if (action == JOB_DONE)
+    JobCtrlAcquire(ctrl,false);
+    auto action=JobRunOne(run_flags,ctrl,flags);
+    if (action==JOB_DONE) {
+      JobCtrlUnlock(ctrl);
       break;
+    }
     if (action == JOB_EXIT &&
         (!CurrentCPU()->num || task != CurrentCPU()->seth_task))
       Exit();
