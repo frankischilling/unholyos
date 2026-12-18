@@ -78,6 +78,7 @@ extern "C" uint64_t DocEdCpp(CDoc *doc, int64_t dof_flags)
   if (!doc || doc->doc_signature != DOC_SIGNATURE_VAL)
     return false;
   auto *task = CurrentTask();
+  auto *old_put=DocPut(),*old_display=DocDisplayCpp(task),*old_border=DocBorderCpp(task);
   auto *border = DocNewCpp(nullptr, task);
   if (!border)
     return false;
@@ -85,11 +86,7 @@ extern "C" uint64_t DocEdCpp(CDoc *doc, int64_t dof_flags)
   constexpr char controls[] = "$CM+TY+LX+NC,0,-1$$TX+RX+BD,\"[X]\"$"
                               "$BK,1$$TX+LX+BD,\"MENU\"$$BK,0$";
   DocPutS(*border, controls, sizeof(controls) - 1);
-  auto *old_put = task->put_doc;
-  auto *old_display = task->display_doc;
-  auto *old_border = task->border_doc;
   auto old_attr = task->text_attr, old_title_src = task->title_src;
-  auto old_display_flags = task->display_flags;
   uint8_t old_title[sizeof(task->task_title)];
   MemCpy(old_title, task->task_title, sizeof(old_title));
   auto old_left = task->win_left, old_right = task->win_right;
@@ -147,9 +144,8 @@ extern "C" uint64_t DocEdCpp(CDoc *doc, int64_t dof_flags)
   task->put_doc = task->display_doc = doc;
   if (!(dof_flags & DOF_DONT_TEXT_ATTR))
     task->text_attr = 0xF0;
-  task->display_flags |= DISPLAYF_NOT_RAW;
   if (!(dof_flags & DOF_DONT_SHOW)) {
-    task->display_flags |= DISPLAYF_SHOW;
+    __atomic_fetch_or(&task->display_flags,DISPLAYF_SHOW,__ATOMIC_RELAXED);
     WinZBufUpdateCpp();
   }
   if (dof_flags & DOF_SIZE_MIN)
@@ -173,8 +169,6 @@ extern "C" uint64_t DocEdCpp(CDoc *doc, int64_t dof_flags)
   task->display_doc = old_display;
   task->put_doc = old_put;
   task->text_attr = old_attr;
-  task->display_flags = (task->display_flags & ~DISPLAYF_NOT_RAW) |
-                        (old_display_flags & DISPLAYF_NOT_RAW);
   TaskTitleRestore(*task, old_title_src, old_title);
   if (dof_flags & DOF_SIZE_MIN) {
     WinHorzCpp(old_left, old_right, task);

@@ -1002,7 +1002,7 @@ constexpr CTextProbe file_bmp_probe{
 
 constexpr CTextProbe doc_callbacks_probes[]{
     {"doc-answer", "/DocAnswerProbe.HC", "", "Doc answer ", "DONE",
-     "Doc answer 1F titles 3F DONE\n", {}, true},
+     "Doc answer 1F titles 3F editor 7 DONE\n", {}, true},
     {"doc-link-types", "/DocLinkTypesProbe.HC", "", "Doc link types ", "DONE",
      "Doc link types 3F DONE\n", {}, true},
     {"doc-wrap-runs", "/DocWrapRunsProbe.HC", "", "Doc wrap runs ", "DONE",
