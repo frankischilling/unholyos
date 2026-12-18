@@ -158,6 +158,38 @@ public:
     return -1;
   }
 
+  CHashGeneric *Find(uint32_t mask)
+  {
+    Peek();
+    const char *tail=ptr;
+    while (tail<end && Ident(*tail))
+      tail++;
+    if (tail==ptr)
+      return nullptr;
+    char buf[STR_LEN];
+    const auto len=size_t(tail-ptr);
+    auto *name=len<sizeof(buf) ? buf :
+        reinterpret_cast<char *>(MAlloc(len+1,CurrentTask()->data_heap));
+    if (!name)
+      return nullptr;
+    MemCpy(name,ptr,len);
+    name[len]=0;
+    auto *entry=reinterpret_cast<CHashGeneric *>(HashFind(name,doldoc.hash,mask));
+    if (name!=buf)
+      Free(name);
+    if (entry)
+      ptr=tail;
+    return entry;
+  }
+
+  int Flag()
+  {
+    if (!doldoc.hash)
+      return Match(flag_names);
+    const auto *entry=Find(DHT_DOC_FLAG);
+    return entry && entry->user_data0<64 ? int(entry->user_data0) : -1;
+  }
+
   bool Number(int64_t &result)
   {
     const char *start = ptr;
@@ -252,12 +284,14 @@ public:
     return true;
   }
 
-  char *String(CHeapCtrl *hc, const char *prefix = "")
+  char *String(CHeapCtrl *hc, const char *prefix = "", bool list = false)
   {
     if (!Eat('"'))
       return nullptr;
+    if (list)
+      prefix="[";
     size_t pre = StrLen(prefix);
-    auto *temp = reinterpret_cast<char *>(MAlloc(pre + (end - ptr) + 1, hc));
+    auto *temp = reinterpret_cast<char *>(MAlloc(pre + (end - ptr) + (list ? 2 : 1), hc));
     if (!temp)
       return nullptr;
     MemCpy(temp, prefix, pre);
@@ -312,8 +346,15 @@ public:
         return nullptr;
       }
     } while (Eat('"'));
+    auto *start=temp;
+    if (list) {
+      if (len>1 && temp[1]=='[')
+        start++;
+      else
+        temp[len++]=']';
+    }
     temp[len] = 0;
-    auto *str = StrNew(temp, hc);
+    auto *str = StrNew(start, hc);
     Free(temp);
     return str;
   }
@@ -330,17 +371,7 @@ private:
 
 static void ApplyFlag(CDocEntry &entry, unsigned index, bool value)
 {
-  uint64_t bit = 1ull << index;
-  if (value)
-    entry.base.de_flags |= bit;
-  else
-    entry.base.de_flags &= ~bit;
-  if (index >= 28 && index <= 31) {
-    if (value)
-      entry.base.type |= bit;
-    else
-      entry.base.type &= ~static_cast<uint32_t>(bit);
-  }
+  DocApplyFlag(entry.base.de_flags,entry.base.type,index,value);
 }
 
 static bool ParseArg(CDollarCmd &cmd, CDocEntry &entry, unsigned index,
@@ -385,7 +416,11 @@ static bool ParseArg(CDollarCmd &cmd, CDocEntry &entry, unsigned index,
     }
     if (index == 0 && base.tag)
       return true;
-    *string = cmd.String(hc, prefix);
+    const bool list=index==0 && base.Type()!=DOCT_CHECK_BOX &&
+                    (base.de_flags&DOCEF_LST);
+    if (list)
+      base.min_col=1;
+    *string = cmd.String(hc, prefix, list);
     if (!*string)
       return false;
     if (index == 2 && base.Type() == DOCT_DATA) {
@@ -446,12 +481,27 @@ static bool ParseArg(CDollarCmd &cmd, CDocEntry &entry, unsigned index,
 
 static bool ParseCommand(CDollarCmd &cmd, CDocEntry &entry, CHeapCtrl *heap)
 {
-  int type = cmd.Match(commands), color = -1;
-  if (type < 0) {
-    color = cmd.Match(colors);
-    if (color < 0)
+  int type,color=-1;
+  if (doldoc.hash) {
+    const auto *symbol=cmd.Find(DHT_DOC_CMD|DHT_COLOR);
+    if (!symbol)
       return false;
-    type = DOCT_FOREGROUND;
+    if (symbol->hash.type&DHT_DOC_CMD) {
+      if (symbol->user_data0>=DOCT_TYPES_NUM)
+        return false;
+      type=symbol->user_data0;
+    } else {
+      type=DOCT_FOREGROUND;
+      color=symbol->user_data0;
+    }
+  } else {
+    type=cmd.Match(commands);
+    if (type<0) {
+      color=cmd.Match(colors);
+      if (color<0)
+        return false;
+      type=DOCT_FOREGROUND;
+    }
   }
   if (type == DOCT_ERROR)
     return false;
@@ -463,7 +513,7 @@ static bool ParseCommand(CDollarCmd &cmd, CDocEntry &entry, CHeapCtrl *heap)
     bool set = cmd.Eat('+');
     if (!set)
       cmd.Eat('-');
-    int idx = cmd.Match(flag_names);
+    int idx = cmd.Flag();
     if (idx < 0)
       return false;
     ApplyFlag(entry, idx, set);
@@ -487,7 +537,7 @@ static bool ParseCommand(CDollarCmd &cmd, CDocEntry &entry, CHeapCtrl *heap)
   uint64_t processed = type == DOCT_DATA ? DOCEF_TAG : 0;
   for (;;) {
     cmd.Commas();
-    int idx = cmd.Match(flag_names);
+    int idx = cmd.Flag();
     if (idx >= 0)
       ApplyFlag(entry, idx, true);
     uint64_t remaining = ~processed & entry.base.de_flags & DOCG_ARGS;
@@ -513,8 +563,21 @@ CDocEntry *PrsDollarCmd(CDoc &doc, const char *text, const char *end,
         ((entry->base.de_flags & DOCEF_BIN_PTR_LINK) &&
          !DocBinPtrRst(doc, *entry, context)))
       DocEntryError(*entry);
+    else if ((entry->base.de_flags & DOCEF_LST) &&
+             ((entry->base.de_flags & DOCEF_REMALLOC_DATA) ||
+              !(entry->base.de_flags & DOCEF_DEREF_DATA))) {
+      DocDataScan(doc,*entry);
+      DocDataFmt(doc,*entry);
+    }
   }
   return entry;
+}
+
+extern "C" CDocEntry *PrsDollarCmdCpp(CDoc *doc,const char *st)
+{
+  if (!doc || !st || doc->doc_signature!=DOC_SIGNATURE_VAL)
+    return nullptr;
+  return PrsDollarCmd(*doc,st,st+StrLen(st),nullptr);
 }
 
 void CDocOut::Put(const void *bytes, size_t size)
@@ -684,8 +747,17 @@ void Doc2PlainText(CDocOut &out, const CDoc &doc, const CDocEntryBase &base)
     unsigned i = __builtin_ctzll(args);
     args &= args - 1;
     const char *str = EntryString(base, i);
-    if (i == 0 && (type == DOCT_DATA || (!str && type == DOCT_MACRO)))
-      continue;
+    if (i==0) {
+      const auto same=[&](const char *other) {
+        return str && other && !StrCmpCpp(reinterpret_cast<const uint8_t *>(str),
+                                          reinterpret_cast<const uint8_t *>(other));
+      };
+      if (type==DOCT_DATA ||
+          (type==DOCT_MACRO && (((flags&DOCEF_LEFT_MACRO) && same(entry.left_macro)) ||
+                               ((flags&DOCEF_RIGHT_MACRO) && same(entry.right_macro)))) ||
+          ((flags&DOCEF_LST) && (flags&DOCEF_DEFINE) && same("[]")))
+        continue;
+    }
     if (i == 11 && (entry.raw_type == (type == DOCT_CHECK_BOX ? 4 : 10) ||
                     entry.raw_type >= sizeof(raw_types) / sizeof(*raw_types)))
       continue;

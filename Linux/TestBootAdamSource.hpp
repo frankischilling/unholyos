@@ -245,6 +245,7 @@ public:
     term_source=ReadSource("Linux/Fixtures/DocLinkSources/Adam/DolDoc/DocTerm.HC");
     link_source=ReadSource("Linux/Fixtures/DocLinkSources/Adam/DolDoc/DocLink.HC");
     find_source=ReadSource("Linux/Fixtures/DocLinkSources/Adam/DolDoc/DocFind.HC");
+    make_doc_source=ReadSource("Linux/Fixtures/DocLinkSources/Adam/DolDoc/MakeDoc.HC");
     debug_source=ReadSource("Linux/Fixtures/DocLinkSources/Adam/ADbg.HC");
     ReadKernelDebugger();
     boot_symbols=&symbols;
@@ -312,7 +313,7 @@ public:
     Check(report_symbols.size()==std::size(reports),
           "Missing CPU report or help index declarations");
     Check(registry_symbols.size()==27,"Missing registry or install declarations");
-    Check(doc_symbols.size()==37,"Missing terminal, link or editor definitions");
+    Check(doc_symbols.size()==40,"Missing terminal, link or editor definitions");
     Check(debug_symbols.size()==6,"Missing Adam debugger definitions");
     Check(kernel_debug_symbols.size()==37,"Missing kernel debugger definitions");
     Check(draw_std_ms &&
@@ -458,7 +459,7 @@ private:
   const CBootSymbols *boot_symbols=nullptr;
   using CSourceLines=std::vector<std::pair<std::string,std::string>>;
   CSourceLines sound_source,shortcut_source,screen_source,recording_source;
-  CSourceLines registry_source,install_source,term_source,link_source,find_source,debug_source;
+  CSourceLines registry_source,install_source,term_source,link_source,find_source,make_doc_source,debug_source;
   std::set<std::string> registry_symbols,doc_symbols,debug_symbols;
   std::set<std::string> kernel_debug_symbols;
   struct CDebugDeclaration {
@@ -609,6 +610,7 @@ private:
                                     term_link="FL:::/Doc/Source/Adam/DolDoc/DocTerm.HC.Z,",
                                     doc_link="FL:::/Doc/Source/Adam/DolDoc/DocLink.HC.Z,",
                                     find_link="FL:::/Doc/Source/Adam/DolDoc/DocFind.HC.Z,",
+                                    make_doc_link="FL:::/Doc/Source/Adam/DolDoc/MakeDoc.HC.Z,",
                                     debug_link="FL:::/Doc/Source/Adam/ADbg.HC.Z,",
                                     sound_link="FL:::/Adam/ASnd.HC,",
                                     shortcut_link="FL:::/Adam/Gr/GrEnd.HC,",
@@ -726,6 +728,9 @@ private:
     } else if (link.starts_with(find_link)) {
       prefix=find_link;
       source=&find_source;
+    } else if (link.starts_with(make_doc_link)) {
+      prefix=make_doc_link;
+      source=&make_doc_source;
     } else if (link.starts_with(debug_link)) {
       prefix=debug_link;
       source=&debug_source;
@@ -1902,7 +1907,8 @@ private:
                   Check(line.starts_with("#define "+name+"\t") ||
                             line.starts_with("#define "+name+" "),
                         "Invalid registry definition");
-                } else if (link.starts_with(find_link) || link.starts_with(term_link)) {
+                } else if (link.starts_with(find_link) || link.starts_with(term_link) ||
+                           link.starts_with(make_doc_link)) {
                   Check(line.starts_with("#define "+name+"\t") && line.ends_with("\t"+value) &&
                             doc_symbols.insert(name).second,
                         ("Invalid editor constant "+name).c_str());

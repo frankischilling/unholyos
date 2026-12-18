@@ -134,7 +134,7 @@ void Str2DateHC(), GetI64HC(), GetF64HC(), GetDateHC();
 void Str2F64HC(), ChkPtrHC(), ClassRep2HC(), ClassRepHC(), ClassRepDHC(),
     UpdateRegVarImgHC(), FunRepHC(), UfHC();
 void DHC(), DmHC(), DaHC();
-void DocMaxHC(), DocDataFmtHC(), DocDataScanHC();
+void DocMaxHC(), DocDataFmtHC(), DocDataScanHC(), DocMenuEndTaskCBHC();
 void DocFormHC(), DocEdHC(), DocFormFwdHC(), DocFormBwdHC(), ViewHC(),
     HomeSetHC(), ToUpperHC();
 void ExtChgHC(), ExtDftHC();
@@ -380,7 +380,7 @@ void InGetStrHC(), InPrintHC(), InGetKeyHC(), InGetCharHC(), InUntilKeyHC(),
      InUntilCharHC(), InViewHC(), InSetMsHC();
 void DocMenuHC(), PopUpMenuHC(), PopUpFormHC(), PopUpHC(), PopUpPrintHC(),
     SrvCmdLineHC(), OneTimePopUpHC(), RegOneTimePopUpHC();
-void DocPrintHC(), Doc2PlainTextHC(), DocBinsValidateHC();
+void DocPrintHC(), Doc2PlainTextHC(), PrsDollarCmdHC(), DocBinsValidateHC();
 void DocPutHC(), DocDisplayHC(), DocBorderHC(), DocRecalcHC(), DocPutKeyHC();
 void DocLockHC(), DocUnlockHC(), DocEntryRunHC(), DocBottomHC(), DocClearHC(), NowHC();
 void DocCursorHC(), DocHighlightHC(), DocHighlightCursorHC(), DocScrollHC();

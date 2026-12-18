@@ -29,7 +29,7 @@ ASM_SRC := Kernel/KStart16.asm Kernel/KStart32.asm Kernel/KStart64.asm Kernel/KU
 	Kernel/KHashA.asm Kernel/KMathA.asm Kernel/KMathB.asm Kernel/StrA.asm Kernel/Compress.asm Kernel/KInts.asm Kernel/KMisc.asm Kernel/KDbg.asm Kernel/KExcept.asm Kernel/KLoad.asm Kernel/KExts.asm Kernel/Sched.asm Kernel/KTask.asm Kernel/MultiProc.asm Kernel/Job.asm Kernel/PCIBIOS.asm \
 	$(KERNEL_MEM_ASM) $(KERNEL_SERIAL_ASM) $(KERNEL_BOOT_ASM) $(ADAM_BLKDEV_ASM) Adam/Training.asm Adam/Win.asm \
 	Adam/ASnd.asm Adam/Snd/SndMath.asm Adam/Snd/SndMusic.asm Adam/Snd/SndEffects.asm Adam/Gr/GrAsm.asm Adam/Gr/GrDC.asm Adam/Gr/GrPrimatives.asm Adam/Gr/GrTextBase.asm Adam/Gr/GrScrn.asm Adam/Gr/ScrnCast.asm Adam/Gr/SpriteNew.asm Adam/Gr/GrSpritePlot.asm \
-	Adam/ADbg.asm Adam/Gr/GrMath.asm Adam/Gr/GrBitMap.asm Adam/DolDoc/DocTerm.asm Adam/DolDoc/DocEd.asm Adam/DolDoc/DocRecalc.asm Adam/DolDoc/DocLink.asm Adam/DolDoc/DocPopUp.asm Adam/DolDoc/DocDblBuf.asm $(KERNEL_UTILS_ASM) Adam/Opt/Utils/FileBMP.asm
+	Adam/ADbg.asm Adam/Gr/GrMath.asm Adam/Gr/GrBitMap.asm Adam/DolDoc/DocTerm.asm Adam/DolDoc/DocEd.asm Adam/DolDoc/DocRecalc.asm Adam/DolDoc/DocLink.asm Adam/DolDoc/DocForm.asm Adam/DolDoc/DocPlain.asm Adam/DolDoc/DocPopUp.asm Adam/DolDoc/DocDblBuf.asm $(KERNEL_UTILS_ASM) Adam/Opt/Utils/FileBMP.asm
 CXX_SRC := Kernel/KMain.UCPP Kernel/KGlbls.UCPP Kernel/KInts.UCPP Kernel/KMisc.UCPP Kernel/KDbg.UCPP Kernel/MultiProc.UCPP Kernel/Display.UCPP Kernel/FontStd.UCPP Kernel/FontCyrillic.UCPP Kernel/SerialDev/Serial.UCPP \
 	Kernel/KTask.UCPP Kernel/Sched.UCPP Kernel/KHashA.UCPP Kernel/KHashB.UCPP Kernel/KLoad.UCPP Kernel/KLoadExports.UCPP Kernel/KMathB.UCPP Kernel/StrA.UCPP \
 	Kernel/KDataTypes.UCPP Kernel/KDate.UCPP Kernel/KExcept.UCPP Kernel/KExts.UCPP Kernel/QSort.UCPP \
@@ -51,7 +51,7 @@ CXX_SRC += Adam/HostPaste.UCPP
 GUEST_TEST_SRC := Linux/BootProbe.cpp Linux/BootModuleProbe.cpp Linux/BootKernelCfgProbe.cpp Linux/BootSoundProbe.cpp
 GUEST_TEST_ASM_SRC := Linux/BootProbe.asm
 COMPILER_ASM_SRC := Compiler/CExcept.asm Compiler/CMain.asm Compiler/CMisc.asm Compiler/LexLib.asm Compiler/Templates.asm $(COMPILER_BLKDEV_ASM) $(COMPILER_AC_ASM) Adam/Ctrls/CtrlsA.asm Adam/DolDoc/DocCodeTools.asm Adam/DolDoc/DocGet.asm Adam/DolDoc/DocNew.asm Adam/DolDoc/DocPopUpGet.asm Adam/DolDoc/DocRecalcLib.asm Adam/DolDoc/DocWidgetWiz.asm Adam/Gr/SpriteBitMap.asm Adam/Gr/SpriteCode.asm Adam/Gr/SpriteEd.asm Adam/Gr/SpriteMain.asm Adam/Gr/SpriteMesh.asm Adam/Gr/SpriteSideBar.asm Adam/WinMgr.asm
-COMPILER_ASM_SRC += Compiler/Asm.asm Compiler/AsmInit.asm Compiler/CInit.asm Compiler/AsmLib.asm Compiler/AsmResolve.asm Compiler/CHash.asm Compiler/Lex.asm Compiler/OptLib.asm Compiler/PrsLib.asm Compiler/PrsExp.asm Compiler/PrsStmt.asm Compiler/PrsVar.asm Adam/DolDoc/DocBin.asm Adam/DolDoc/DocFile.asm Adam/DolDoc/DocFind.asm Adam/DolDoc/DocPutS.asm Adam/DolDoc/DocDblBufOps.asm Kernel/BlkDev/DskCDDVDImage.asm HomeSys.asm
+COMPILER_ASM_SRC += Compiler/Asm.asm Compiler/AsmInit.asm Compiler/CInit.asm Compiler/AsmLib.asm Compiler/AsmResolve.asm Compiler/CHash.asm Compiler/Lex.asm Compiler/OptLib.asm Compiler/PrsLib.asm Compiler/PrsExp.asm Compiler/PrsStmt.asm Compiler/PrsVar.asm Adam/DolDoc/DocBin.asm Adam/DolDoc/DocFile.asm Adam/DolDoc/DocFind.asm Adam/DolDoc/DocPutS.asm Adam/DolDoc/DocPlainFlags.asm Adam/DolDoc/DocDblBufOps.asm Kernel/BlkDev/DskCDDVDImage.asm HomeSys.asm
 COMPILER_ASM_SRC += HomeWrappers.asm HomeKeyPlugIns.asm $(COMPILER_BOOT_ASM)
 COMPILER_ASM_SRC += Compiler/OptPass789A.asm Compiler/BackC.asm Compiler/BackB.asm Compiler/BackFB.asm Compiler/BackFA.asm Compiler/BackA.asm Compiler/OptPass012.asm Compiler/OptPass4.asm Compiler/OptPass3.asm Compiler/OptPass6.asm Compiler/OptPass5.asm Compiler/BackLib.asm $(COMPILER_UTILS_ASM)
 COMPILER_ASM_SRC += Adam/Gr/GrBitMapDepth.asm Adam/Gr/GrPrimativesPoints.asm Adam/WinRegistry.asm
@@ -191,7 +191,7 @@ FILE_BMP_PROBE := Linux/Fixtures/FileBMPProbe.HC
 FILE_BMP_TEST_ISO := $(BUILD)/file-bmp-test.iso
 FILE_DIFF_PROBE := Linux/Fixtures/FileDiffProbe.HC Linux/Fixtures/UnholyCPPSource.HC
 FILE_DIFF_TEST_ISO := $(BUILD)/file-diff-test.iso
-DOC_CALLBACKS_PROBE := $(addprefix Linux/Fixtures/,DocCallbacksProbe.HC DocCallbacksBuild.HC DocDblBufProbe.HC DocFormCursorProbe.HC DocLayoutProbe.HC DocFileLinesProbe.HC DocCodeLexProbe.HC DocTagLengthProbe.HC DocPruneProbe.HC DocWrapRunsProbe.HC DocColumnRefreshProbe.HC)
+DOC_CALLBACKS_PROBE := $(addprefix Linux/Fixtures/,DocCallbacksProbe.HC DocCallbacksBuild.HC DocDblBufProbe.HC DocFormCursorProbe.HC DocFormTagProbe.HC DocPlainCallProbe.HC DocLayoutProbe.HC DocFileLinesProbe.HC DocCodeLexProbe.HC DocTagLengthProbe.HC DocPruneProbe.HC DocWrapRunsProbe.HC DocColumnRefreshProbe.HC)
 DOC_CALLBACKS_PROBE += Linux/Fixtures/DocCompilerQueueProbe.HC Linux/Fixtures/DocDefinesProbe.HC Linux/Fixtures/DocTagSettingsProbe.HC Linux/Fixtures/DocRefreshWaitProbe.HC Linux/Fixtures/DocOrdinaryLayoutProbe.HC
 DOC_CALLBACKS_PROBE += Linux/Fixtures/DocPageRolloverProbe.HC Linux/Fixtures/DocOffscreenRefreshProbe.HC Linux/Fixtures/DocFullScreenRefreshProbe.HC Linux/Fixtures/DocStyleFlagsProbe.HC Linux/Fixtures/DocPageRelativeProbe.HC Linux/Fixtures/DocLinkCallProbe.HC Linux/Fixtures/DocPrintProbe.HC
 DOC_CALLBACKS_PROBE += Linux/Fixtures/CompilerTraceProbe.HC Linux/Fixtures/DocTermLinksProbe.HC

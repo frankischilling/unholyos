@@ -346,7 +346,7 @@ extern "C" void EdCodeTools2Cpp(CDoc *doc, int64_t tool_action, bool beep)
   switch (tool_action) {
   case EF_CMP_CHK:
     if (doc->flags & DOCF_PLAIN_TEXT)
-      DocFlagsToggle(*doc, DOCF_PLAIN_TEXT);
+      DocFlagsToggleCpp(*doc, DOCF_PLAIN_TEXT);
     if (!DocWriteCpp(doc, false) || !EdCompileCheck(*doc)) {
       PopUpOkCpp("Has Errors", nullptr);
       int64_t line = goto_line_num;

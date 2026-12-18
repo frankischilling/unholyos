@@ -3,7 +3,7 @@
 #include "TestBootJobHeaders.hpp"
 
 // The original DVD records each function at its declaration in
-// Terry A. Davis's Adam/DolDoc/DocPopUp.HC.
+// Terry A. Davis's DocPopUp.HC, DocForm.HC and DocPlain.HC.
 namespace PopUpHeaders {
 constexpr char ViewOutput[]="DolDoc/Output;StdOut/DolDoc";
 constexpr char FileInput[]="DolDoc/Input;File/FileNames;StdIn/DolDoc";
@@ -39,5 +39,20 @@ constexpr JobHeaders::CBinding bindings[]{
     {"AdamFile","DocPopUp.HC.Z,263",DocJob,FF_RET1,2,true},
     {"PopUpFile","DocPopUp.HC.Z,280",DocJob,FF_RET1,4,true},
     {"PopUpRunFile","DocPopUp.HC.Z,304",DocJob,FF_DOT_DOT_DOT,2,true},
+    {"DocFormFwd","DocForm.HC.Z,3","DolDoc/Form",FF_RET1,2,false},
+    {"DocFormBwd","DocForm.HC.Z,32","DolDoc/Form",FF_RET1,2,false},
+    {"DocDataFmt","DocForm.HC.Z,59","DolDoc/Form",FF_RET1,3,false},
+    {"DocDataScan","DocForm.HC.Z,131","DolDoc/Form",FF_RET1,2,false},
+    {"DocForm","DocForm.HC.Z,209",DocInput,FF_RET1,5,true},
+    {"DocMenuEndTaskCB","DocForm.HC.Z,289",DocInput,0,0,false},
+    {"DocMenu","DocForm.HC.Z,295",DocInput,FF_RET1,2,true},
+    {"PopUpMenu","DocForm.HC.Z,333",DocInput,FF_RET1,2,true},
+    {"PopUpForm","DocForm.HC.Z,339",DocInput,FF_RET1,5,true},
+    {"PrsDocFlagSingle","DocPlain.HC.Z,3",DocMisc,FF_RET1,4,false},
+    {"PrsDocFlags","DocPlain.HC.Z,26",DocMisc,FF_RET1,3,false},
+    {"Doc2PlainText","DocPlain.HC.Z,43",DocMisc,FF_RET1,2,false},
+    {"PrsDollarCmd","DocPlain.HC.Z,217",DocMisc,FF_RET1,2,false},
+    {"DocEntryToggle","DocPlain.HC.Z,490",DocMisc,FF_RET1,1,false},
+    {"DocFlagsToggle","DocPlain.HC.Z,586",DocMisc,FF_RET1,2,false},
 };
 }

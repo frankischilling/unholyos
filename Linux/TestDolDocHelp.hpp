@@ -138,6 +138,17 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:CEdFindText","Kernel/KernelA.HH.Z");
   verify_source("MN:CEdLineGoTo","Doc/Source/Adam/DolDoc/DocFind.HC.Z");
   verify_source("MN:RIGHT_ED","Doc/Source/Adam/DolDoc/DocTerm.HC.Z");
+  verify_source("MN:DocDataFmt","Doc/Source/Adam/DolDoc/DocForm.HC.Z");
+  verify_source("MN:PrsDocFlags","Doc/Source/Adam/DolDoc/DocPlain.HC.Z");
+  test.enter_setup(R"(Ed("MN:Doc2PlainText");)");
+  test.wait_text("U8 *Doc2PlainText(CDoc *doc");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("FF:::/Adam/DolDoc/DocPlain.UCPP,Doc2PlainTextCpp");)");
+  test.wait_text("char *Doc2PlainTextCpp(");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("FF:::/Adam/DolDoc/DocPlain.asm,Doc2PlainTextHC:2");)");
+  test.wait_text("HOLYC_CPP Doc2PlainTextHC,Doc2PlainTextCpp,2");
+  test.key("shift-esc");
   verify_source("MN:PopUpRangeF64","Doc/Source/Adam/DolDoc/DocPopUp.HC.Z");
   test.enter_setup(R"(Ed("MN:PopUp2");)");
   test.wait_text("public I64 PopUp2(");

@@ -44,7 +44,7 @@ holds the native counterparts of the reference forward declarations.
 | `DocExt.HC` | [DocExt.UHPP](../Adam/DolDoc/DocExt.UHPP) |
 | `DocFile.HC` | [DocFile.UCPP](../Adam/DolDoc/DocFile.UCPP), [DocFile.asm](../Adam/DolDoc/DocFile.asm) |
 | `DocFind.HC` | [DocFind.UCPP](../Adam/DolDoc/DocFind.UCPP) |
-| `DocForm.HC` | [DocForm.UCPP](../Adam/DolDoc/DocForm.UCPP) |
+| `DocForm.HC` | [DocForm.UCPP](../Adam/DolDoc/DocForm.UCPP), [DocForm.asm](../Adam/DolDoc/DocForm.asm) |
 | `DocGet.HC` | [DocGet.UCPP](../Adam/DolDoc/DocGet.UCPP), [DocGet.asm](../Adam/DolDoc/DocGet.asm) |
 | `DocGr.HC` | [DocGr.UCPP](../Adam/DolDoc/DocGr.UCPP), [DocGr.UHPP](../Adam/DolDoc/DocGr.UHPP) |
 | `DocHighlight.HC` | [DocHighlight.UCPP](../Adam/DolDoc/DocHighlight.UCPP) |
@@ -52,7 +52,7 @@ holds the native counterparts of the reference forward declarations.
 | `DocLink.HC` | [DocLink.UCPP](../Adam/DolDoc/DocLink.UCPP), [DocLink.asm](../Adam/DolDoc/DocLink.asm) |
 | `DocMacro.HC` | [DocMacro.UCPP](../Adam/DolDoc/DocMacro.UCPP) |
 | `DocNew.HC` | [DocNew.UCPP](../Adam/DolDoc/DocNew.UCPP), [DocNew.asm](../Adam/DolDoc/DocNew.asm) |
-| `DocPlain.HC` | [DocPlain.UCPP](../Adam/DolDoc/DocPlain.UCPP) |
+| `DocPlain.HC` | [DocPlain.UCPP](../Adam/DolDoc/DocPlain.UCPP), [DocPlain.asm](../Adam/DolDoc/DocPlain.asm), [DocPlainFlags.UCPP](../Adam/DolDoc/DocPlainFlags.UCPP), [DocPlainFlags.asm](../Adam/DolDoc/DocPlainFlags.asm) |
 | `DocPopUp.HC` | [DocPopUp.UCPP](../Adam/DolDoc/DocPopUp.UCPP), [DocPopUp.asm](../Adam/DolDoc/DocPopUp.asm), [DocPopUpGet.UCPP](../Adam/DolDoc/DocPopUpGet.UCPP), [DocPopUpGet.asm](../Adam/DolDoc/DocPopUpGet.asm) |
 | `DocPutKey.HC` | [DocPutKey.UCPP](../Adam/DolDoc/DocPutKey.UCPP), [DocPutKey.UHPP](../Adam/DolDoc/DocPutKey.UHPP) |
 | `DocPutS.HC` | [DocPutS.UCPP](../Adam/DolDoc/DocPutS.UCPP), [DocPutS.asm](../Adam/DolDoc/DocPutS.asm) |
