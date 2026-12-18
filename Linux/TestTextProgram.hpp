@@ -7,6 +7,10 @@ constexpr CTextProbe doc_key_swap_probe{
     "doc-key-swap", "/DocKeySwapProbe.HC", "", "Key swaps ",
     "DONE", "Key swaps 7F 0 2 codes FF DONE\n", {}, true};
 
+constexpr CTextProbe doc_term_links_probe{
+    "doc-term-links", "/DocTermLinksProbe.HC", "", "Terminal links ",
+    "DONE", "Terminal links 3FFF DONE\n", {}, true};
+
 static const CTextProbe *DocCallbackProbe(std::string_view mode)
 {
   constexpr std::string_view suffix = "-reference";
@@ -14,6 +18,8 @@ static const CTextProbe *DocCallbackProbe(std::string_view mode)
     mode.remove_suffix(suffix.size());
   if (mode == "--doc-dbl-buf")
     return &doc_dbl_buf_probe;
+  if (mode == "--doc-term-links")
+    return &doc_term_links_probe;
   if (mode == "--doc-key-swap")
     return &doc_key_swap_probe;
   return nullptr;

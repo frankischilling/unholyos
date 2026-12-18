@@ -387,6 +387,7 @@ void DocCursorHC(), DocHighlightHC(), DocHighlightCursorHC(), DocScrollHC();
 void Struct2DateHC(), Date2StructHC(), YearStartDateHC(), DayOfWeekHC();
 void NowDateTimeStructHC(), Bcd2BinHC();
 void FirstDayOfMonHC(), LastDayOfMonHC(), FirstDayOfYearHC(), LastDayOfYearHC();
+void PopUpTermRightHC(), EdLeftClickLinkHC(), TermRightClickLinkHC();
 void DocBorderNewHC(), DocTermNewHC(), DocGetKeyHC(), DocScanLineHC(), GetStrHC(), GetSHC(),
      UserTaskContHC(), UserCmdLineHC(), UserHC(), ExeCmdLineHC();
 void WinHorzHC(), WinVertHC(), TextCharHC(), TextLenStrHC(), TextLenAttrHC(),
