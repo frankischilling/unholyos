@@ -1722,7 +1722,7 @@ bool CCodeOut::ICSwitch(CIntermediateCode &node,const CIntermediateCode *code,
   }
 
   const auto address=[&](uint64_t offset) {
-    if (aot && buf && !AOTRelAdd(*aot,aot->ctrl.rip+size,nullptr,nullptr,IET_ABS_ADDR))
+    if (aot && buf && !AOTRelAdd(*aot,aot->ctrl.rip+size,nullptr,nullptr,IET_ABS_ADDR,0,4))
       failed=true;
     Immediate((aot?aot->ctrl.rip:jit_base)+offset,4);
   };

@@ -9,9 +9,9 @@ static std::vector<size_t> absolute_sites;
 static bool refuse_site;
 
 bool AOTRelAdd(CAOT &,size_t rip,const void *symbol,const char *name,
-               uint8_t type,int32_t addend)
+               uint8_t type,int32_t addend,unsigned width)
 {
-  if (symbol || name || type!=IET_ABS_ADDR || addend || refuse_site)
+  if (symbol || name || type!=IET_ABS_ADDR || addend || width!=4 || refuse_site)
     return false;
   absolute_sites.push_back(rip);
   return true;

@@ -209,6 +209,7 @@ static bool IsLexQueryProbe(std::string_view mode)
          mode == "--asm-init-reference" || mode == "--asm-init-module-reference" ||
          mode == "--opt-lib-reference" || mode == "--opt-lib-module-reference" ||
          mode == "--opt-br-reference" || mode == "--opt-br-module-reference" ||
+         mode == "--cmp-join-reference" || mode == "--cmp-join-module-reference" ||
          mode == "--asm-fix-reference" || mode == "--asm-fix-module-reference" ||
          mode == "--lex-save-points" || mode == "--lex-save-points-reference" ||
          mode == "--size-offset" || mode == "--size-offset-reference" ||
@@ -289,6 +290,18 @@ static int TestLexQueryProbe(int argc, char **argv, std::string_view mode)
     const CModuleFile source{fs::absolute("Linux/Fixtures/OptBrProbe.HC"),
                              "OptBrProbe.HC","opt-br-source"};
     const auto &probe=mode=="--opt-br-reference" ? source_probe : module_probe;
+    return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
+  }
+  if (mode=="--cmp-join-reference" || mode=="--cmp-join-module-reference") {
+    constexpr CTextProbe source_probe{"cmp-join","/CmpJoinProbe.HC","","Cmp join ",
+        "DONE","Cmp join FFFFFFFFFFF DONE\n",compiler_exception,true,"B:/CmpJoinProbe.HC"};
+    constexpr CTextProbe module_probe{"cmp-join-module","/CmpJoinModuleProbe.HC","",
+        "Cmp join ","Join AOT DONE",
+        "Cmp join FFFFFFFFFFF DONE\nJoin compile 0\nJoin load 1\nJoin AOT DONE\n",
+        compiler_exception,true};
+    const CModuleFile source{fs::absolute("Linux/Fixtures/CmpJoinProbe.HC"),
+                             "CmpJoinProbe.HC","cmp-join-source"};
+    const auto &probe=mode=="--cmp-join-reference" ? source_probe : module_probe;
     return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
   }
   if (mode=="--asm-fix-reference" || mode=="--asm-fix-module-reference") {

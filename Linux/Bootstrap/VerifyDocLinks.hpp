@@ -135,6 +135,8 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "CmpF1PushPop\tCompiler/OptLib.UCPP",
                            "CmpF2PushPop\tCompiler/OptLib.UCPP",
                            "OptMVCompare\tCompiler/OptLib.UCPP",
+                           "CmpJoin\tCompiler/CMain.UCPP",
+                           "CmpBuf\tCompiler/CMain.UCPP",
                            "CmpFixUpJITAsm\tCompiler/CMain.UCPP",
                            "CmpFixUpAOTAsm\tCompiler/CMain.UCPP",
                            "CInit\tCompiler/CMain.UCPP",

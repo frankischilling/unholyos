@@ -764,6 +764,10 @@ static int64_t LexIdent(CCmpCtrl &cc, int64_t ch, bool raw)
     auto *entry = cc.local_var_entry
                       ? nullptr
                       : HashFind(buf, cc.htc.hash_table_lst, cc.htc.hash_mask);
+    // Native task dictionaries keep the assembler table separate. Look
+    // there last so a block's labels and HolyC locals still win.
+    if (!entry && !cc.local_var_entry && (cc.flags&CCF_ASM_EXPRESSIONS))
+      entry=HashFind(buf,cmp.asm_hash,cc.htc.hash_mask&(HTT_OPCODE|HTT_REG|HTT_ASM_KEYWORD));
     if (entry && (entry->type & HTT_DEFINE_STR) &&
         !(cc.flags & CCF_NO_DEFINES)) {
       auto *define = reinterpret_cast<const CHashDefineStr *>(entry);
