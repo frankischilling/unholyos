@@ -159,7 +159,17 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.enter_setup(R"(Ed("FF:::/Kernel/MultiProc.asm,JobQueHC:2");)");
   test.wait_text("HOLYC_CPP JobQueHC,JobQueCpp,8");
   test.key("shift-esc");
-  verify_source("MN:CAlloc","Kernel/Mem/MAllocFree.asm");
+  verify_source("MN:CAlloc","Doc/Source/Kernel/Mem/MAllocFree.HC.Z");
+  verify_source("MN:MSize2","Doc/Source/Kernel/Mem/MAllocFree.HC.Z");
+  test.enter_setup(R"(Ed("MN:CAlloc");)");
+  test.wait_text("U8 *CAlloc(I64 size,CTask *mem_task=NULL)");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("FF:::/Kernel/Mem/MAllocFree.UCPP,CAllocOrThrowCpp");)");
+  test.wait_text("uint8_t *CAllocOrThrowCpp(");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("FF:::/Kernel/Mem/MAllocFree.asm,HEAP_ALLOC_HOLYC CAllocHC");)");
+  test.wait_text("HEAP_ALLOC_HOLYC CAllocHC,");
+  test.key("shift-esc");
   verify_source("MN:DocTreeWrite","Kernel/KUtils.asm");
   test.enter_setup(R"(Ed("MN:COptReg");)");
   test.wait_text("struct COptReg");

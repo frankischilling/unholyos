@@ -8997,6 +8997,17 @@ allocation sizes. The allocator requires a nonzero power of two and
 rejects offsets that would place the displacement outside the allocated
 payload.
 
+`Kernel/Mem/MAllocFree.asm` follows `_MSIZE`, `_MSIZE2` and `_MHEAP_CTRL`
+in `Kernel/Mem/MAllocFree.HC`. Each entry follows a negative displacement
+back to the allocation and leaves that base in RBX. A null argument clears
+both RAX and RBX. The C++ callers use the same non-debug header layout.
+
+`Compiler/RuntimeMemory.inc` supplies the memory signatures from
+`Kernel/KernelB.HH` and `Kernel/KernelC.HH`. Adam links the byte and word
+operations to the header and the heap and page routines to their definitions
+under `Kernel/Mem`. The two block pool aliases are public. The initialization
+flags and memory limits remain private aliases of the kernel's storage.
+
 `Adam/AMem.HC` is preserved from the pinned reference. `CmpHeapData`
 registers the non-debug `CMemUnused`, `CMemUsed`, `CMemBlk`, `CBlkPool`
 and complete `CHeapCtrl` layouts, including the zero-width aliases and

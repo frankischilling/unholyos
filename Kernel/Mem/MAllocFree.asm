@@ -3,7 +3,7 @@
 SECTION .text
 BITS 64
 
-GLOBAL _MALLOC,_FREE,HeapLogCall
+GLOBAL _MALLOC,_FREE,_MSIZE,_MSIZE2,_MHEAP_CTRL,HeapLogCall
 EXTERN MAllocOrThrowCpp,FreeCpp
 EXTERN CAllocOrThrowCpp,AMAllocOrThrowCpp,ACAllocOrThrowFromHolyC
 EXTERN MAllocIdentFromHolyC,AMAllocIdentCpp,MAllocAlignedCpp,CAllocAlignedCpp
@@ -23,6 +23,38 @@ _FREE:
 	MOV	RSI,RBP
 	HC_FRAME_CALL FreeCpp
 	RET	8
+
+; Terry A. Davis's Kernel/Mem/MAllocFree.HC leaves the allocation base
+; in RBX. Aligned pointers store a negative displacement in the size slot.
+%define CMemUsed_HC    0
+%define CMemUsed_SIZE  8
+%define CMemUsed_START 16
+
+%macro HEAP_QUERY 2
+%1:
+	PUSH	RBP
+	MOV	RBP,RSP
+	MOV	RBX,[RBP+16]
+	XOR	RAX,RAX
+	TEST	RBX,RBX
+	JZ	.done
+	MOV	RAX,[RBX+CMemUsed_SIZE-CMemUsed_START]
+	TEST	RAX,RAX
+	JGE	.found
+	ADD	RBX,RAX
+%ifidni %1,_MSIZE
+	MOV	RAX,[RBX+CMemUsed_SIZE-CMemUsed_START]
+.found:	SUB	RAX,CMemUsed_START
+%else
+.found:	MOV	RAX,[RBX+%2-CMemUsed_START]
+%endif
+.done:	POP	RBP
+	RET	8
+%endmacro
+
+HEAP_QUERY _MSIZE,CMemUsed_SIZE
+HEAP_QUERY _MSIZE2,CMemUsed_SIZE
+HEAP_QUERY _MHEAP_CTRL,CMemUsed_HC
 
 ; Each HolyC convenience function originally calls MAlloc or another
 ; convenience function. Keep those return sites visible to Caller.

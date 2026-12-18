@@ -1,5 +1,8 @@
 #include "../KernelB.UHPP"
 
+static_assert(offsetof(CMemUsed,hc)==0 && offsetof(CMemUsed,size)==8 &&
+              sizeof(CMemUsed)==16);
+
 extern "C" void HeapLogCall(uintptr_t entry,uintptr_t addr,const uintptr_t *frame);
 
 [[gnu::always_inline]] static inline bool HeapLogActive()
@@ -302,16 +305,6 @@ extern "C" uint8_t *ACAllocOrThrowCpp(size_t size)
 extern "C" void FreeCpp(void *ptr,const uintptr_t *frame)
 {
   FreeWithFrame(ptr,frame);
-}
-
-extern "C" size_t MSizeCpp(const void *ptr)
-{
-  return MSize(ptr);
-}
-
-extern "C" size_t MSize2Cpp(const void *ptr)
-{
-  return MSize2(ptr);
 }
 
 extern "C" CHeapCtrl *MHeapCtrlCpp(const void *ptr)

@@ -62,6 +62,7 @@ MathEntryProbe
 AdamMemAOTProbe
 
 AdamMemProbe
+HeapEntryProbe
 
 AdamTaskAOTProbe
 
