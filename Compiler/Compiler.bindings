@@ -1,5 +1,7 @@
 entry CInitHC
 export CInitStatus __unholyos_compiler.CInitStatus
+export CmpLoadDefinesHC CmpLoadDefines
+export CmpFillTablesHC CmpFillTables
 export _HI_CALL _HI_CALL
 export _HI_MEMCPY _HI_MEMCPY
 export BootRAMHC BootRAM
@@ -230,6 +232,8 @@ export OptClassFwdHC OptClassFwd
 export InstEntriesCompareHC InstEntriesCompare
 export InstEntryFindHC InstEntryFind
 export UAsmHashLoadHC UAsmHashLoad
+export AsmPrsInsFlagsHC AsmPrsInsFlags
+export AsmHashLoadHC AsmHashLoad
 export UHC U
 export UiHC Ui
 export UnHC Un

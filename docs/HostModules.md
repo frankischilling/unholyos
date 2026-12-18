@@ -234,24 +234,17 @@ outside this comparison.
 
 ## Compiler module ownership and startup
 
-The Makefile lists the compiler's 17 C++ sources and four assembly
+The Makefile lists the compiler's C++ and assembly
 sources separately in `COMPILER_CXX_SRC` and `COMPILER_ASM_SRC`.
 Those objects form `build/Compiler/Compiler.o`; they are absent from
 the kernel ELF link. `MakeBIN` converts that combined object with
 `Compiler/Compiler.bindings`. Every ISO target packages the result
 beside the unchanged `Compiler/OpCodes.DD` resource.
 
-The compiler manifest states each side of the boundary:
-
-| Record | Count | Purpose |
-| --- | ---: | --- |
-| Native imports | 45 | Exact ELF names mapped to the kernel's `__unholyos_sysv.` entries |
-| Data imports | 30 | Existing runtime storage, including the two uppercase aliases above |
-| Public function exports | 9 | Existing HolyC compiler adapters |
-| Public data exports | 1 | The live 170-byte `internal_types_table` |
-| Private native exports | 16 | Native compiler bodies called by kernel and Adam code |
-| Status export | 1 | `CInitStatus` as `__unholyos_compiler.CInitStatus` |
-| Entry | 1 | `CInitHC`, the sole `IET_MAIN` target |
+The [compiler manifest](../Compiler/Compiler.bindings) lists the public
+HolyC names, native calls, data imports and exports. The loader uses
+`CInitHC` as its sole `IET_MAIN` target. The entry records its result
+in `__unholyos_compiler.CInitStatus`.
 
 This manifest is a C++ build addition. The pinned
 `Compiler/Compiler.PRJ` instead turns declarations in the kernel
@@ -273,21 +266,21 @@ records that difference and the remaining registration gaps.
 type records. Both `cmp` and `uasm` are module exports, so loaded code
 can inspect the same tables as the interactive compiler.
 
-The compiler's nine public HolyC adapters live beside their C++
-implementations, in the order of Terry A. Davis's corresponding
-`Compiler/CMain.HC`, `Compiler/CMisc.HC`, and `Compiler/LexLib.HC`
-routines:
+Public HolyC adapters live beside their C++ implementations.
+The following files include the startup and execution routines.
 
 | Assembly file | Adapter symbols |
 | --- | --- |
-| `Compiler/CMain.asm` | `CmpHC`, `ExePutSHC`, `ExeFileHC`, `StreamExePrintHC` |
+| `Compiler/CMain.asm` | `CInitHC`, `CmpHC`, `ExePutSHC`, `ExeFileHC`, `StreamExePrintHC` |
+| `Compiler/CInit.asm` | `CmpLoadDefinesHC`, `CmpFillTablesHC` |
+| `Compiler/AsmInit.asm` | `AsmHashLoadHC`, `AsmPrsInsFlagsHC` |
 | `Compiler/CMisc.asm` | `StreamPrintHC`, `StreamDirHC` |
 | `Compiler/LexLib.asm` | `MemberMetaDataHC`, `MemberMetaFindHC`, `MemberFindHC` |
 
 These C++ ABI additions retain their arguments, saved registers,
 cleanup, and public names. `Kernel/KLoad.UCPP` no longer registers
 them as kernel exports; loading the compiler publishes them.
-`CInitHC` is appended in `Compiler/CMain.asm` and adapts its zero-argument
+`CInitHC` in `Compiler/CMain.asm` adapts its zero-argument
 HolyC entry to `CInitCpp`. `HC_FRAME_ENTER`, `HC_FRAME_CALL`, `HOLYC_CPP`, and
 `HOLYC_PRINT` are defined once in `Kernel/KernelA.inc` and used by
 both the kernel and compiler adapters. Including these definitions
