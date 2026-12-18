@@ -4611,8 +4611,13 @@ Up and Down use the editor's line movement, including its handling of
 collapsed tree entries in the file picker.
 The original `Demo/Dsk/DataBase.HC` and `Demo/DolDoc/Form.HC` run unchanged.
 `DocDataScan` uses the shared `Kernel/StrScan.UCPP` scanner for bound
-fields. The full editor status bar, menu, undo, and task-end handling
-remain incomplete. List selection opens the picker in a popup task.
+fields. `DocEd` saves the caller's documents through `DocPut`,
+`DocDisplay` and `DocBorder`, which validate the document signatures.
+As in `Adam/DolDoc/DocEd.HC`, showing the editor sets the show bit
+without switching raw mode. A tag callback can change raw mode and
+that change survives the editor's return. List selection opens the
+picker in a popup task. Full status bar, menu, undo and task-end
+handling still need verification.
 
 `Kernel/BlkDev/DskDirB.UCPP` exposes `HomeSet`, and the compiler headers expose
 the existing RAM-drive creation and lookup APIs so the database can write

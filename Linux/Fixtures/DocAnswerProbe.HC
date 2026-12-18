@@ -56,6 +56,52 @@ I64 DocTitleCheck()
   return bits;
 }
 
+I64 er_state,er_change;
+U8 *ERTag(CDoc *doc,CDocEntry *,CTask *task)
+{
+  if (Fs==doc->win_task && Fs->display_doc==doc && !er_state) {
+    er_state=1+IsRaw;
+    if (er_change) Raw(er_change==1);
+  }
+  return StrNew("Here",task);
+}
+
+I64 ERCase(Bool raw,I64 change)
+{
+  CDoc *doc=DocNew;
+  CDocEntry *e=DocPrint(doc,"$$TX+TC,\"First\"$$");
+  Bool old=Raw(raw);
+  I64 res;
+  e->tag_cb=&ERTag;
+  er_change=change;
+  er_state=0;
+  TaskMsg(Fs,NULL,MSG_KEY_DOWN,CH_ESC,1,0);
+  res=DocEd(doc,DOF_DONT_WINMGR_SYNC);
+  res+=er_state*10+100*IsRaw;
+  Raw(old);
+  DocDel(doc);
+  return res;
+}
+
+I64 ERCheck()
+{
+  CDoc *p=Fs->put_doc,*d=Fs->display_doc,*b=Fs->border_doc,*doc=DocNew,*tmp=DocNew;
+  I64 sig=tmp->doc_signature,bits=0;
+  if (ERCase(0,0)==11 && ERCase(1,0)==121) bits|=1;
+  if (ERCase(0,1)==111 && ERCase(1,2)==21) bits|=2;
+  TaskMsg(Fs,NULL,MSG_KEY_DOWN,CH_ESC,1,0);
+  tmp->doc_signature=0;
+  Fs->put_doc=Fs->display_doc=Fs->border_doc=tmp;
+  DocEd(doc,DOF_DONT_WINMGR_SYNC|DOF_DONT_SHOW);
+  if (!Fs->put_doc && !Fs->display_doc && !Fs->border_doc && !doc->parent_doc)
+    bits|=4;
+  Fs->put_doc=p;Fs->display_doc=d;Fs->border_doc=b;
+  tmp->doc_signature=sig;
+  DocDel(tmp);
+  DocDel(doc);
+  return bits;
+}
+
 U0 DocAnswerProbe()
 {
   I64 bits=0;
@@ -84,6 +130,6 @@ U0 DocAnswerProbe()
   if (ExePutS("19;",,CCF_JUST_LOAD)==TRUE && !Fs->new_answer &&
       Fs->answer_time==-1.0 && Fs->answer==0x4004000000000000 &&
       Fs->answer_type==RT_F64) bits|=16;
-  "Doc answer %X titles %X DONE\n",bits,DocTitleCheck;
+  "Doc answer %X titles %X editor %X DONE\n",bits,DocTitleCheck,ERCheck;
 }
 DocAnswerProbe;
