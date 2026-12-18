@@ -19,11 +19,19 @@ test-function-records: test-function-records-source $(FUNCTION_RECORDS_TESTS)
 test-function-records-source: $(FUNCTION_RECORDS_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --function-records "$(QEMU)" $<
 
-$(FUNCTION_RECORDS_TESTS): test-%: $(FUNCTION_RECORDS_TEST_ISO) $(BOOT_TEST)
+# Only the source test needs the full ProbeRecords.LST run before the prompt.
+COMPILER_TERMINAL_FILES := $(FUNCTION_RECORD_LAYOUT_PROBE) $(ARRAY_CAST_PROBE) \
+	$(MIXED_CHAIN_PROBE) $(TOP_STMT_PROBE) $(COMPILER_TERMINAL_EXTRA)
+$(COMPILER_TERMINAL_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(COMPILER_RESOURCE) \
+		$(COMPILER_MODULE) $(COMPILER_TERMINAL_FILES) Compiler/MakeTests.mk
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) \
+		--dir Home $(addprefix --file ,$(COMPILER_TERMINAL_FILES))
+
+$(FUNCTION_RECORDS_TESTS): test-%: $(COMPILER_TERMINAL_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --$* "$(QEMU)" $<
 
 .PHONY: test-top-statements
-test-top-statements: $(FUNCTION_RECORDS_TEST_ISO) $(BOOT_TEST)
-	$(BOOT_TEST) --top-statements "$(QEMU)" $(FUNCTION_RECORDS_TEST_ISO)
+test-top-statements: $(COMPILER_TERMINAL_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --top-statements "$(QEMU)" $<
 
 test: test-function-records-source $(FUNCTION_RECORDS_TESTS) test-top-statements

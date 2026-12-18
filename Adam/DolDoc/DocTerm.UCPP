@@ -190,10 +190,11 @@ extern "C" int64_t TermRightClickLinkCpp(CDoc *doc, CDocEntryBase *doc_e)
         PrintCpp("#include \"%s\";\n$PT$$FG$$BG$", 1, &arg);
         WinZBufUpdateCpp();
         const auto run = ExeFile(st, CCF_CMD_LINE);
-        if (run.exception) {
+        constexpr int64_t brk=0x6B61657242;
+        if (run.exception && run.exception!=COMPILER_ERROR && run.exception!=brk) {
           Free(st);
           Free(st2);
-          RaiseHolyC(run.exception);
+          RethrowHolyC();
         }
       } else {
         PrintCpp("Adam(\"#include \\\"%s\\\"\" );\n$PT$$FG$$BG$", 1, &arg);

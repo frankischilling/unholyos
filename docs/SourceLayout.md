@@ -2358,8 +2358,26 @@ The terminal, DolDoc trees, Adam jobs, input filters, numeric prompts,
 registry defaults and address links use this loop through
 `Compiler/CMain.UCPP::ExeCmdLineRun`. With a token already available,
 the compiler calls the kernel's one-argument HolyC `ExeCmdLine` entry.
-Otherwise it calls `Lex` first. The private startup loader and project
-compiler still use the indexed parser.
+Otherwise it calls `Lex` first.
+
+`MakeHome.UCPP::HomeInclude` runs Home overrides and their root
+fallbacks through the linked parser. As in Terry A. Davis's
+`MakeHome.HC`, a file under Home takes precedence. The native startup
+path also uses the linked parser to load the boot defines and the
+declarations for Home wrappers, keyboard handlers and startup hooks.
+`Compiler/PrsStmt.HC::PrsGlblVarLst` sets `FF__EXTERN` for an explicit
+`_extern` declaration. Our plain `extern` declarations name native
+adapters. `HomeExports` verifies each entry address before marking the
+code as externally owned so Adam's cleanup leaves module code intact.
+
+The Include command in `Adam/DolDoc/DocTerm.HC::TermRightClickLink`
+passes `CCF_CMD_LINE` to `ExeFile`. The native adapter uses the linked
+parser for that call, catches Compiler and Break, and propagates other
+exceptions after freeing the link strings. The menu test reads the
+instruction queue during the include and calls the resulting function.
+Adam's retained source loader, the original startup profile with shared
+globals, the private noninteractive file probes and the project compiler
+still use the indexed parser.
 
 `Kernel/KTask.UCPP::UserTaskCont` checks `CCF_PMT` after each run and
 calls `PutExcept` after unlocking the output document on a throw.
@@ -3579,7 +3597,14 @@ the HolyC calling convention. The search wrappers retain the `/*` and `*`
 masks, argument defaults, and public declarations from `HomeWrappers.HC`.
 The distribution carries Terry A. Davis's pinned `MakeBoot.HC`,
 `MakeUtils.HC`, and their includes at the original paths so a copied
-`Demo/AcctExample/MakeHome.HC` can load them. The compiler exposes
+`Demo/AcctExample/MakeHome.HC` can load them. Only the built-in
+`MakeBoot` publishes the native `_HI_CALL` and `_HI_MEMCPY` labels and
+their `HiCall` and `HiMemCpy` declarations. Publishing them when the
+compiler loads would make the assembler reject the labels in
+`Adam/Opt/Boot/BootRAM.HC` during account startup. The HolyC entries in
+`BootRAM.asm` take stack arguments and return with `RET 8` and `RET 24`.
+The native reboot code uses separate System V entries.
+The compiler exposes
 `KernelA.HH`'s `CKernel`, `CFAT32Boot`, and `CRedSeaBoot` using the native
 records' offsets. `Adam/DolDoc/MakeDoc.HC::doldoc` is exposed with its
 packed layout and a shared duplicate-entry mask for both versions of

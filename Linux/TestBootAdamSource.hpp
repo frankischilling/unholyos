@@ -579,6 +579,15 @@ private:
     uint32_t argc;
     uint64_t return_size;
     bool is_public;
+
+    std::string_view Label() const
+    {
+      if (name=="HiCall")
+        return "_HI_CALL";
+      if (name=="HiMemCpy")
+        return "_HI_MEMCPY";
+      return name;
+    }
   };
 
   static bool HeapLogSource(std::string_view link)
@@ -590,7 +599,8 @@ private:
       {"F",2,8,true},{"R",3,8,true},{"FD",2,8,true},{"RD",3,8,true},
       {"TimeIns",0,0,false},{"MyPutKey",2,1,false},{"MyPutS",1,1,false},
       {"UserStartUp",0,0,false},{"SrvStartUp",0,0,false},
-      {"StartUpTasks",0,0,false}};
+      {"StartUpTasks",0,0,false},
+      {"HiCall",1,8,false},{"HiMemCpy",3,8,false}};
 
   static const CHomeSignature *HomeSignature(std::string_view name)
   {
@@ -1375,7 +1385,7 @@ private:
                         uint32_t(fun[17])==home->argc && fun[16] &&
                         bool(fun[2]&HTF_PUBLIC)==home->is_public &&
                         Read<1>(fun[16] + offsetof(CHashClass, size))[0]==home->return_size &&
-                        home_functions.emplace(name, fun[19]).second,
+                        home_functions.emplace(home->Label(),fun[19]).second,
                     ("Invalid Home function " + name).c_str());
             } else if (fun[3]) {
               const auto link = ReadGuestName(vm, fun[3]);
@@ -1653,8 +1663,9 @@ private:
                         image->exports.emplace(name, symbol[8]).second,
                     ("Invalid Adam assembler label " + name).c_str());
             } else
-              Check(HomeSignature(name) && uint32_t(symbol[2]) ==
-                      (HTT_EXPORT_SYS_SYM | HTF_IMM) &&
+              Check(std::ranges::find(home_signatures,name,&CHomeSignature::Label)!=
+                        std::end(home_signatures) &&
+                      uint32_t(symbol[2]) == (HTT_EXPORT_SYS_SYM | HTF_IMM) &&
                       Contains(compiler_payload,symbol[8],1) &&
                       home_exports.emplace(name, symbol[8]).second,
                   "Invalid native Home export");
