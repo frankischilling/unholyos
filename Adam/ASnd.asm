@@ -4,7 +4,7 @@
 BITS 64
 SECTION .text
 
-GLOBAL SndPhaseAddOne,SndFullPhase,SndOneMinusPhase,SndScaleRem
+GLOBAL SndPhaseAddOne,SndFullPhase,SndOneMinusPhase,SndMulDiv
 
 SndPhaseAddOne:
   PUSH RDI
@@ -44,13 +44,14 @@ SndOneMinusPhase:
   POP RAX
   RET
 
-SndScaleRem:
+; Tri, FullTri and MusicSetNoteLen keep the product on the x87 stack.
+SndMulDiv:
   PUSH RDI
   PUSH RSI
   PUSH RDX
-  FLD QWORD [RSP]
+  FLD QWORD [RSP+8]
   FMUL QWORD [RSP+16]
-  FDIV QWORD [RSP+8]
+  FDIV QWORD [RSP]
   FSTP QWORD [RSP+16]
   ADD RSP,16
   POP RAX

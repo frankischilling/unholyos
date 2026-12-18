@@ -5287,8 +5287,21 @@ the division by `JIFFY_FREQ`. The HolyC and C++ entries share the same
 assembly body. Both take no arguments and return the binary64 bits in
 RAX. The probe compares inputs with corrections near half a binary64
 step to catch a premature store of the sum.
-The C++ `Play` entry checks both bounds of the note index and treats
-characters below `A` outside the notation modifiers as rests.
+`Play` reads unsigned score bytes. After modifiers, `Adam/ASnd.HC`
+tests only the upper bound of the note index. For example, `@` selects
+the high byte of `music.note_len`, and a following sharp still belongs
+to that note. The rewrite reads those bytes through the packed music
+record. The JIT allocates `music` on Adam's code heap in
+`Compiler/PrsStmt.HC`. For bytes 17 through 32 the native entry models
+the preceding `CMemUsed` fields from `Kernel/Mem/MAllocFree.HC`. For
+bytes 1 through 16 it uses zero, matching the stock DVD without reading
+unrelated storage. `MusicSetNoteLen` keeps twice the note duration on
+the x87 stack through division by three, so a finite triplet can still
+fit even when its numerator exceeds the binary64 range.
+`Note2Ona` declares an `I8` result but leaves the full integer in RAX.
+For example, `Note2Ona(137)` returns 185. Passing that result to
+`Snd` converts it to the signed byte -71.
+
 Terry A. Davis's original song stays in `Demo/Snd/OhGreat.HC`.
 
 `DocRecalc` in `Adam/DolDoc/DocRecalc.UCPP` follows the `DOCT_SONG`

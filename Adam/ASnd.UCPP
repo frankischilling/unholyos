@@ -18,7 +18,6 @@ extern "C" uint64_t SndPhaseAddOne(uint64_t rem,uint64_t period);
 extern "C" uint64_t SndFullPhase(uint64_t rem,uint64_t period,uint64_t scale,
                                  uint64_t offset);
 extern "C" uint64_t SndOneMinusPhase(uint64_t rem,uint64_t period);
-extern "C" uint64_t SndScaleRem(uint64_t rem,uint64_t period,uint64_t scale);
 
 extern "C" uint64_t SawCpp(uint64_t t,uint64_t period)
 {
@@ -71,7 +70,7 @@ extern "C" uint64_t FullCawCpp(uint64_t t,uint64_t period)
 extern "C" uint64_t TriCpp(uint64_t t,uint64_t period)
 {
   if (period) {
-    t=SndScaleRem(F64RemBits(F64AbsBits(t),period),period,F64(2.0));
+    t=SndMulDiv(F64RemBits(F64AbsBits(t),period),F64(2.0),period);
     if (F64CompareBits(t,F64(1.0))<=0)
       return t;
     else
@@ -83,7 +82,7 @@ extern "C" uint64_t TriCpp(uint64_t t,uint64_t period)
 extern "C" uint64_t FullTriCpp(uint64_t t,uint64_t period)
 {
   if (period) {
-    t=SndScaleRem(F64RemBits(t,period),period,F64(4.0));
+    t=SndMulDiv(F64RemBits(t,period),F64(4.0),period);
     if (F64CompareBits(t,F64(-1.0))<=0) {
       if (F64CompareBits(t,F64(-3.0))<=0)
         return F64AddBits(t,F64(4.0));
