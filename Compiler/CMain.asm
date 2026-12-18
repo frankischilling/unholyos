@@ -14,8 +14,8 @@ GLOBAL CmpJoinHC,CmpBufHC,CmpJoinBodyHC
 EXTERN CmpJoinCpp,CmpBufCpp,CmpJoinBodyCpp
 GLOBAL ExePrintHC,RunFileHC,ExePutS2HC,ExePrint2HC,ExeFile2HC,RunFile2HC
 EXTERN ExePrintCpp,RunFileCpp,ExePutS2Cpp,ExePrint2Cpp,ExeFile2Cpp,RunFile2Cpp
-GLOBAL CInitHC
-EXTERN CInitCpp
+GLOBAL CInitBootHC,CInitHC
+EXTERN CInitBootCpp,CInitCpp
 GLOBAL UHC,UiHC,UnHC
 EXTERN UCpp,UiCpp,UnCpp
 GLOBAL InstEntriesCompareHC,InstEntryFindHC,UAsmHashLoadHC
@@ -38,6 +38,8 @@ HOLYC_PRINT RunFile2HC,RunFile2Cpp,2
 HOLYC_PRINT StreamExePrintHC,StreamExePrintCpp,1,1
 HOLYC_CPP CmpFixUpJITAsmHC,CmpFixUpJITAsmCpp,2
 HOLYC_CPP CmpFixUpAOTAsmHC,CmpFixUpAOTAsmCpp,2
+HOLYC_CPP CInitBootHC,CInitBootCpp,0
+; CompilerB.HH passes Bool first. CMain.HC leaves that word on the stack.
 HOLYC_CPP CInitHC,CInitCpp,0
 HOLYC_CPP InstEntriesCompareHC,InstEntriesCompareCpp,2
 HOLYC_CPP InstEntryFindHC,InstEntryFindCpp,3

@@ -495,8 +495,10 @@ Linux/make_tosz
   tables from the compiler directory. It compares
   the rebuilt disassembler records with all 924 original 16/32-bit
   entries and all 909 original 64-bit entries in the running guest.
-  The boot loader still uses the separate cached entry described in
-  [Source layout](SourceLayout.md#compiler-initialization-lists).
+  The [compiler reload test](HostModules.md) also calls `CInit(FALSE)`
+  from source and a loaded module. It checks that the call leaves its
+  argument on the stack and sets `cmp.ic_nop.ic_class` before replacing
+  the internal types. The boot loader uses `CInitBootHC` for cached startup.
 - `UAsm.UCPP` supplies the last missing corresponding compiler path,
   building immutable opcode-table views at compiler initialization and
   exposing `Ui`, `U` and `Un` through the loaded compiler module. It

@@ -288,6 +288,7 @@ public:
     Check(speaker_functions==std::set<std::string>{"Snd","SndRst","Ona2Freq","Freq2Ona",
               "ScrnCast","Beep","Mute","IsMute"} && capture_data,
           "Missing kernel speaker or capture bindings");
+    Check(adam_runtime.contains("CInit"),"Missing compiler initialization header");
     Check(task_symbols.size()==std::size(task_bindings),
           "Missing task or loader declarations");
     Check(report_symbols.size()==std::size(reports),
@@ -1490,7 +1491,14 @@ private:
             Members(fun[11],0,handlers,fun[3]);
             if (TaskBinding(name,type,fun[3],fun[19],fun[10]>>48,fun[6]))
               adam_runtime.insert(name);
-            else if (const auto *home=HomeSignature(name)) {
+            else if (name=="CInit") {
+              Check(fun[3] && ReadGuestName(vm,fun[3])=="FL:::/Doc/Source/Compiler/CMain.HC.Z,691" &&
+                        fun[4] && ReadGuestName(vm,fun[4])=="Compiler" && !fun[5] && !fun[6] &&
+                        !(fun[2]&(HTF_PUBLIC|HTF_UNRESOLVED)) && (fun[10]>>48)==FF_RET1 &&
+                        uint32_t(fun[17])==1 && fun[19]==boot_symbols->exports.at(name) &&
+                        adam_runtime.insert(name).second,
+                    "Invalid CInit binding");
+            } else if (const auto *home=HomeSignature(name)) {
               Check((uint16_t(fun[10] >> 48) & FF__EXTERN) &&
                         !fun[5] && bool(fun[11])==bool(home->argc) &&
                         uint32_t(fun[17])==home->argc && fun[16] &&

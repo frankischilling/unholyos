@@ -1277,4 +1277,9 @@ extern "C" int64_t ExePutSCpp(const char *src,const char *filename,int64_t flags
 
 bool CmpLoadDefines();
 extern "C" int64_t CInitStatus;
+extern "C" void CInitBootCpp();
+extern "C" void CmpLoadDefinesCpp();
+extern "C" void CmpFillTablesCpp();
+extern "C" void AsmHashLoadCpp();
+extern "C" void UAsmHashLoadCpp();
 extern "C" void CInitCpp();

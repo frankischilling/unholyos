@@ -996,7 +996,7 @@ bool CmpAdamSourceLinks(CHashTable *table)
 {
   enum {Screen,Shortcut,Movie,Audio,Sound,Wave,Music,Clock,
         CaptureData,Speaker,Capture,CaptureGlobal,Processor,Symbols,Depth,Help,Map,
-        Registry,Once,Install,TaskGlobals,Cores,Scheduler,Messages,Loader};
+        Registry,Once,Install,TaskGlobals,Cores,Scheduler,Messages,Loader,CompilerInit};
   const struct {
     const char *file,*index;
   } sections[]{
@@ -1027,8 +1027,9 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"Doc/Source/Kernel/Sched.HC.Z","Task"},
     {"Doc/Source/Kernel/SerialDev/Message.HC.Z","Messages"},
     {"Doc/Source/Kernel/KLoad.HC.Z","Hash/System"},
+    {"Doc/Source/Compiler/CMain.HC.Z","Compiler"},
   };
-  static_assert(sizeof(sections)/sizeof(*sections)==Loader+1);
+  static_assert(sizeof(sections)/sizeof(*sections)==CompilerInit+1);
   // These links open Terry A. Davis's original declarations and help comments.
   const struct {
     const char *name;
@@ -1046,6 +1047,7 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"sys_semas",242,Cores,false,HTT_GLBL_VAR},
     {"TaskContextRestore",99,Scheduler,false}, {"TaskEndNow",150,Scheduler,false},
     {"InputFilterTask",1,Messages,false}, {"SysSymImportsResolve",55,Loader,false},
+    {"CInit",691,CompilerInit,false},
     {"REGISTRY_FILENAME",2,Registry,false,HTT_DEFINE_STR},
     {"sys_registry_doc",3,Registry,false,HTT_GLBL_VAR},
     {"sys_msg_flags",4,Registry,false,HTT_GLBL_VAR},

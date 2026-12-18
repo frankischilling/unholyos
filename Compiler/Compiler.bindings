@@ -1,4 +1,5 @@
-entry CInitHC
+entry CInitBootHC
+export CInitHC CInit
 export CInitStatus __unholyos_compiler.CInitStatus
 export CmpLoadDefinesHC CmpLoadDefines
 export CmpFillTablesHC CmpFillTables

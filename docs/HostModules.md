@@ -243,7 +243,7 @@ beside the unchanged `Compiler/OpCodes.DD` resource.
 
 The [compiler manifest](../Compiler/Compiler.bindings) lists the public
 HolyC names, native calls, data imports and exports. The loader uses
-`CInitHC` as its sole `IET_MAIN` target. The entry records its result
+`CInitBootHC` as its sole `IET_MAIN` target. The entry records its result
 in `__unholyos_compiler.CInitStatus`.
 
 This manifest is a C++ build addition. The pinned
@@ -271,7 +271,7 @@ The following files include the startup and execution routines.
 
 | Assembly file | Adapter symbols |
 | --- | --- |
-| `Compiler/CMain.asm` | `CInitHC`, `CmpHC`, `ExePutSHC`, `ExeFileHC`, `StreamExePrintHC` |
+| `Compiler/CMain.asm` | `CInitBootHC`, `CInitHC`, `CmpHC`, `ExePutSHC`, `ExeFileHC`, `StreamExePrintHC` |
 | `Compiler/CInit.asm` | `CmpLoadDefinesHC`, `CmpFillTablesHC` |
 | `Compiler/AsmInit.asm` | `AsmHashLoadHC`, `AsmPrsInsFlagsHC` |
 | `Compiler/CMisc.asm` | `StreamPrintHC`, `StreamDirHC` |
@@ -280,8 +280,9 @@ The following files include the startup and execution routines.
 These C++ ABI additions retain their arguments, saved registers,
 cleanup, and public names. `Kernel/KLoad.UCPP` no longer registers
 them as kernel exports; loading the compiler publishes them.
-`CInitHC` in `Compiler/CMain.asm` adapts its zero-argument
-HolyC entry to `CInitCpp`. `HC_FRAME_ENTER`, `HC_FRAME_CALL`, `HOLYC_CPP`, and
+`CInitBootHC` in `Compiler/CMain.asm` calls `CInitBootCpp` during boot.
+`CInitHC` adapts the guest's `CInit` call to `CInitCpp`.
+`HC_FRAME_ENTER`, `HC_FRAME_CALL`, `HOLYC_CPP`, and
 `HOLYC_PRINT` are defined once in `Kernel/KernelA.inc` and used by
 both the kernel and compiler adapters. Including these definitions
 emits no instructions.
@@ -350,7 +351,7 @@ kernel system definition lists already exist at this point. Those lists
 are registered by `SysDefinesLoad` before interrupt setup. The loader
 uses `LDF_JUST_LOAD | LDF_SILENT`,
 binds the native reverse imports, and then calls `LoadPass2`.
-`CInitCpp` records initialization in module-owned storage:
+`CInitBootCpp` records initialization in module-owned storage.
 
 | `CInitStatus` | Meaning |
 | ---: | --- |
@@ -371,7 +372,7 @@ reads `::/Compiler/OpCodes.DD` from the boot volume. These absolute
 paths are explicit differences from `Kernel/KMain.HC` and
 `Compiler/AsmInit.HC`.
 
-`CInitCpp` loads the definitions, calls `CmpInitTables` to run
+`CInitBootCpp` loads the definitions, calls `CmpInitTables` to run
 `CmpFillTables` and set up `cmp.ic_nop`, then calls `AsmHashLoad`.
 The dictionary loader builds both disassembler views before making
 the dictionary available. It also initializes the lexer tables on an
@@ -379,6 +380,26 @@ early successful file read. The startup-test ISO's
 opcode-resource probe runs between reverse-import binding and the
 module entry so it can still test a missing first read, successful
 retry, and cached reuse. That probe remains in `Linux/BootProbe.cpp`.
+
+A HolyC call to `CInit` follows Terry A. Davis's `Compiler/CMain.HC`.
+It reloads the definition lists and operator tables, resets the
+`cmp.ic_nop` queue, reads `OpCodes.DD` from the caller's directory and
+rebuilds both disassembler tables. The queue's class pointer keeps the
+previous `RT_I64` value because the assignment precedes `AsmHashLoad`.
+The boot status stays unchanged.
+
+`Compiler/CompilerB.HH` declares `CInit(Bool first)`. The definition
+in `Compiler/CMain.HC` takes no arguments, so a call through the header
+leaves eight bytes on the stack. `CInitHC` preserves this behavior.
+[CompilerInitProbe.HC](../Linux/Fixtures/CompilerInitProbe.HC) measures
+the difference, removes the argument and restores the caller's tables.
+[CompilerInitModuleProbe.HC](../Linux/Fixtures/CompilerInitModuleProbe.HC)
+compiles the same test with the original headers and loads it as a module.
+
+```sh
+make test-compiler-init
+build/Linux/TestBoot --compiler-init-reference qemu-system-x86_64 "$TEMPLEOS_REFERENCE_ISO" build/compiler-init-stock
+```
 
 Adam remains statically linked. Its DolDoc addresses are therefore
 available when compiler imports are resolved. Later separation of
@@ -454,7 +475,7 @@ The native call supplies a null frame, as the other native boot
 definitions do, and records `AD:0x0`. This preserves the established
 native source-link convention; it does not reproduce the reference
 caller's address. The C++ function returns false on the first failed
-registration and leaves earlier entries in place. `CInitCpp` then
+registration and leaves earlier entries in place. `CInitBootCpp` then
 retains status `-1` and skips opcode loading. When all lists register
 but opcode loading fails, all 14 lists remain registered with that
 same failure status. Successful initialization requires both stages.

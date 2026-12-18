@@ -12,6 +12,7 @@ test-bit-field: $(BIT_FIELD_TEST_ISO) $(BOOT_TEST)
 test: test-bit-field
 
 FUNCTION_RECORDS_TESTS := test-function-records-layout test-array-cast test-mixed-chain \
+	test-compiler-init \
 	test-lex-expression test-lex-save-points test-source-directives test-fixed-array-init test-size-offset test-lex-literal test-zero-width test-unary-types test-computed-scalar-deref
 .PHONY: test-function-records-source $(FUNCTION_RECORDS_TESTS)
 test-function-records: test-function-records-source $(FUNCTION_RECORDS_TESTS)
@@ -21,6 +22,7 @@ test-function-records-source: $(FUNCTION_RECORDS_TEST_ISO) $(BOOT_TEST)
 
 # Only the source test needs the full ProbeRecords.LST run before the prompt.
 COMPILER_TERMINAL_FILES := $(FUNCTION_RECORD_LAYOUT_PROBE) $(ARRAY_CAST_PROBE) \
+	Linux/Fixtures/CompilerInitProbe.HC Linux/Fixtures/CompilerInitModuleProbe.HC \
 	$(MIXED_CHAIN_PROBE) $(TOP_STMT_PROBE) $(COMPILER_TERMINAL_EXTRA)
 $(COMPILER_TERMINAL_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(COMPILER_RESOURCE) \
 		$(COMPILER_MODULE) $(COMPILER_TERMINAL_FILES) Compiler/MakeTests.mk
