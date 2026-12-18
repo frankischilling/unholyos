@@ -951,6 +951,7 @@ static void TestCompilerFailures(const char *qemu, const fs::path &iso,
       {"malformed-adam-source", "adam", CBootPhase::AdamSourceFailed, "TaskRep.HC"},
       {"wrong-tip-arguments", "adam", CBootPhase::AdamSourceFailed, "Training.HC"},
       {"invalid-ode-factor", "adam", CBootPhase::AdamSourceFailed, "AMathODE.HC"},
+      {"missing-graphics-label", "adam", CBootPhase::AdamSourceFailed, "Gr/GrAsm.HC"},
       {"failed-graphics-init", "adam", CBootPhase::AdamSourceFailed, "Gr/GrInitB.HC"},
       {"malformed-graphics-math", "adam", CBootPhase::AdamSourceFailed, "Gr/GrMath.HC"},
       {"fixed-argument-print", "adam", CBootPhase::AdamSourceFailed, "Gr/GrBitMap.HC"},
@@ -1034,6 +1035,16 @@ static void TestCompilerFailures(const char *qemu, const fs::path &iso,
                 "Incomplete GrVPrint body");
           std::fill(args, close, ' ');
           std::copy(fixed.begin(), fixed.end(), args);
+        } else if (test.adam_source=="Gr/GrAsm.HC") {
+          // Fail after both assembler blocks have published their labels.
+          const auto gr=FindRedSeaEntry(original,adam_dir,"Gr");
+          const auto entry=FindRedSeaEntry(original,ReadLE(original,gr+40,8),"GrAsm.HC");
+          const auto begin=image.begin()+ReadLE(original,entry+40,8)*512;
+          const auto end=begin+ReadLE(original,entry+48,8);
+          constexpr std::string_view alias="_extern _DC_BLOT_COLOR4";
+          const auto pos=std::search(begin,end,alias.begin(),alias.end());
+          Check(pos!=end,"Missing DCBlotColor4 declaration");
+          pos[alias.size()-1]='5';
         } else if (test.adam_source == "Gr/GrInitB.HC") {
           const auto gr = FindRedSeaEntry(original, adam_dir, "Gr");
           const auto gr_dir = ReadLE(original, gr + 40, 8);

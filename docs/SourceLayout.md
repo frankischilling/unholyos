@@ -7864,12 +7864,15 @@ startup gate prevents publication of the desktop. The graphics rollback
 restores the palette and releases the contexts before Adam frees their
 source tables.
 
-The linked parser handles `AMath.HC`, `Training.HC`, `AMem.HC`,
-`TaskRep.HC`, `AMathODE.HC`, `Gr/GrPalette.HC`, `Gr/GrDC.HC`,
-`Gr/GrInitB.HC` and `Gr/GrComposites.HC`. The other includes still use
-the indexed parser. In particular, the kernel already publishes
-`_TEXT_CHAR` when Adam loads `Gr/GrTextBase.HC`. The linked assembler
-rejects a second definition at another address.
+All 27 files that `MakeAdam` and `MakeGr` load through `AdamSourceLoad`
+use the linked HolyC parser. The compiler installs typed native headers
+before `Adam/AExts.HC` and `Adam/Gr/GrExt.HC` run. `AdamExterns` removes
+forward declarations that would hide those definitions. A plain
+`extern` can also bind directly to a kernel export without setting
+`FF__EXTERN`. Rollback uses the compiled function's line table to
+distinguish its code from a borrowed address. `Adam/WinRegistry.UCPP`
+binds the forward declaration of `winmgr` to the native storage that
+corresponds to the definition in `Adam/Win.HC`.
 
 `Kernel/KTask.HC::ExeCmdLine` keeps a statement's machine code when
 `CCF_HAS_MISC_DATA` is set, even with `CCF_JUST_LOAD`. A single parse
@@ -7880,6 +7883,16 @@ runs so it can release them if startup fails. The private compiler
 trampoline takes a second stack argument for this list. The public
 `ExeCmdLine` still takes one argument and `CCmpCtrl` keeps its layout.
 
+The private command loop passes the same list to the statement parser.
+Each top-level assembly block has its own allocation unless `ORG`
+specifies a destination. Inline assembly shares its enclosing function's
+allocation. `Compiler/CMain.HC::CmpFixUpJITAsm` publishes immediate
+exports with source links. Their typed `_extern` declarations carry
+the help indexes. The kernel supplies the typed text functions during
+early startup and leaves the four `_TEXT_*` labels to `Gr/GrTextBase.HC`.
+The boot test checks that all nine assembly labels point into the two
+retained blocks and that the typed functions use those addresses.
+
 [`AdamSourceRecords.HC`](../Linux/Fixtures/AdamSourceRecords.HC)
 checks the two `fp_hndlr` declarations in `Training.HC` and the last
 source line of `ODEMPTask`. As in `Compiler/PrsStmt.HC::PrsFunJoin`,
@@ -7888,6 +7901,11 @@ link and help index, with `UndefinedExtern` as their entry point.
 The loop in `ODEMPTask` runs forever. `Compiler/OptPass789A.HC`
 records its closing line at the end of the code. Both the stock DVD
 and the rewrite printed `Adam records 1 344 11 1 DONE` under QEMU.
+The boot test also checks the final line of `SpriteSideBarTask2` and
+the declaration lines of the eight `fp_plot` parameters in `GrMath.HC`
+and four callback fields in `GrGlbls.HC`. A callback declared on a
+continuation line links to that line, even when its parent function
+starts on the previous line.
 
 The original `Gr/GrInitA.HC::GrInit1` registers both sprite lists.
 `Gr/Gr.HH` supplies the packed classes, constants and help indexes in the

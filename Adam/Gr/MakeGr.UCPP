@@ -220,7 +220,8 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
   constexpr const char *text_base_source = "/Adam/Gr/GrTextBase.HC";
   constexpr const char *palette_source = "/Adam/Gr/GrPalette.HC";
   constexpr const char *dc_source = "/Adam/Gr/GrDC.HC";
-  const char *files[]{sprite_source,    "/Adam/Gr/Gr.HH", "/Adam/Gr/GrExt.HC",
+  constexpr const char *exts_source="/Adam/Gr/GrExt.HC";
+  const char *files[]{sprite_source,    "/Adam/Gr/Gr.HH", exts_source,
                       graphics_globals, text_base_source, "/Adam/Gr/GrAsm.HC",
                       palette_source,   dc_source};
   static constexpr CAdamKernelSource text_base[]{
@@ -232,9 +233,10 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
   if (!AdamGrDimensions(table))
     return graphics_globals;
   for (const char *file : files) {
-    auto parser=file==dc_source || file==palette_source ?
-        CAdamParser::Linked : CAdamParser::Indexed;
-    if (!AdamSourceLoad(file,retained_code,parser))
+    if (file==exts_source) {
+      if (!AdamExterns(table,file,retained_code))
+        return file;
+    } else if (!AdamSourceLoad(file,retained_code))
       return file;
     if (file==graphics_globals && !AdamGrBind(table,CurrentTask()->data_heap))
       return file;
@@ -283,7 +285,7 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
 
   // Compile the entire file before its GrInit2 entry changes the shared gr.
   constexpr const char *graphics_init="/Adam/Gr/GrInitB.HC";
-  if (!AdamSourceLoad(graphics_init,retained_code,CAdamParser::Linked,CCF_JUST_LOAD))
+  if (!AdamSourceLoad(graphics_init,retained_code,CCF_JUST_LOAD))
     return graphics_init;
   if (!GrInitPrepare(table,&startup.old_palette))
     return graphics_init;
@@ -390,7 +392,7 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
                                                {"DrawWaitMs", 3}};
   static constexpr CAdamKernelSource captures[]{{"GRScrnCaptureRead", 4},
                                                 {"GRScrnCaptureWrite", 2}};
-  if (!AdamSourceLoad(graphics_composites,retained_code,CAdamParser::Linked) ||
+  if (!AdamSourceLoad(graphics_composites,retained_code) ||
       !AdamStageKernelSources(table, startup.composites, composites) ||
       !AdamStageKernelSources(table, startup.cursors, cursors) ||
       !AdamStageKernelSources(table, startup.captures, captures))

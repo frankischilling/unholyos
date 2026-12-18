@@ -21,7 +21,9 @@ static void AdamSourceDel(CHashTable *table, CHashTable *kernel)
       for (auto *entry = table->body[i]; entry; entry = entry->next)
         if (entry->type & HTT_FUN) {
           auto *fun = reinterpret_cast<CHashFun *>(entry);
-          if (!(fun->cls.flags & (CF_EXTERN | FF__EXTERN | FF_INTERNAL)))
+          // A plain extern can borrow a kernel export without FF__EXTERN.
+          // Only the functions compiled here have their own line table.
+          if (fun->cls.sym.dbg_info && !(fun->cls.flags&(CF_EXTERN|FF__EXTERN|FF_INTERNAL)))
             Free(fun->exe_addr);
           for (auto *member = fun->cls.member_lst_and_root; member;
                member = member->next)
@@ -95,8 +97,7 @@ bool AdamAOTHeaders(CHashTable *table)
   return true;
 }
 
-bool AdamSourceLoad(const char *file,CExeCode **retained_code,CAdamParser parser,
-                    int64_t flags)
+bool AdamSourceLoad(const char *file,CExeCode **retained_code,int64_t flags)
 {
   SerialPutS("UnholyOS: loading Adam source ");
   SerialPutS(file);
@@ -117,11 +118,30 @@ bool AdamSourceLoad(const char *file,CExeCode **retained_code,CAdamParser parser
       "#include \"%s%s\";",2,name);
   if (!program)
     return false;
-  auto result=parser==CAdamParser::Linked ?
-      ExePutSLinked(program,file,flags,retained_code) :
-      ExePutSRetained(program,file,flags,nullptr,retained_code);
+  auto result=ExePutSLinked(program,file,flags,retained_code);
   Free(program);
   return result.okay && !result.exception;
+}
+
+// The native headers are installed before AExts.HC and GrExt.HC. Keep
+// those definitions visible when an extern repeats their declarations.
+bool AdamExterns(CHashTable *table,const char *file,CExeCode **retained_code)
+{
+  if (!AdamSourceLoad(file,retained_code))
+    return false;
+  for (int64_t i=0;i<=table->mask;i++)
+    for (auto *h=table->body[i];h;) {
+      auto *next=h->next;
+      if ((h->type&HTT_FUN) && (reinterpret_cast<CHashFun *>(h)->cls.flags&CF_EXTERN)) {
+        auto *prior=reinterpret_cast<CHashFun *>(HashSingleTableFind(h->str,table,HTT_FUN,2));
+        if (prior && (prior->cls.flags&(FF__EXTERN|FF_INTERNAL))) {
+          HashRemove(h,table);
+          HashDel(h);
+        }
+      }
+      h=next;
+    }
+  return true;
 }
 
 bool MakeAdam()
@@ -179,9 +199,9 @@ bool MakeAdam()
   constexpr const char *math_source = "/Adam/AMath.HC";
   // Keep the boot allocation intact until all of Adam's includes succeed.
   task->cur_dir=StrNew("/Adam",data_heap);
-  if (!task->cur_dir || !AdamSourceLoad(exts_source, &retained_code))
+  if (!task->cur_dir || !AdamExterns(table,exts_source,&retained_code))
     return fail(exts_source);
-  if (!AdamSourceLoad(math_source,&retained_code,CAdamParser::Linked) ||
+  if (!AdamSourceLoad(math_source,&retained_code) ||
       !AdamStageSources(table, math, adam_math_adapters))
     return fail(math_source);
   constexpr const char *training_source = "/Adam/Training.HC";
@@ -195,19 +215,19 @@ bool MakeAdam()
       {"KeyMapFamily", 4},
       {"KeyMap", 1},
       {"TipOfDay", 1}};
-  if (!AdamSourceLoad(training_source,&retained_code,CAdamParser::Linked) ||
+  if (!AdamSourceLoad(training_source,&retained_code) ||
       !AdamStageKernelSources(table, training, training_functions))
     return fail(training_source);
   constexpr const char *mem_source = "/Adam/AMem.HC";
-  if (!AdamSourceLoad(mem_source,&retained_code,CAdamParser::Linked) ||
+  if (!AdamSourceLoad(mem_source,&retained_code) ||
       !AdamStageSources(table, mem, adam_mem_adapters))
     return fail(mem_source);
   constexpr const char *task_source = "/Adam/TaskRep.HC";
-  if (!AdamSourceLoad(task_source,&retained_code,CAdamParser::Linked) ||
+  if (!AdamSourceLoad(task_source,&retained_code) ||
       !AdamStageSources(table, tasks, adam_task_adapters))
     return fail(task_source);
   constexpr const char *ode_source = "/Adam/AMathODE.HC";
-  if (!AdamSourceLoad(ode_source,&retained_code,CAdamParser::Linked) ||
+  if (!AdamSourceLoad(ode_source,&retained_code) ||
       !AdamStageSources(table, ode, adam_ode_adapters))
     return fail(ode_source);
 

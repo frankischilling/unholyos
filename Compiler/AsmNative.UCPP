@@ -261,10 +261,8 @@ public:
     bool keep = false;
     for (auto *s = symbols; s; s = s->next)
       keep |= s->exported;
-    const bool owned = size && keep && state.retained_code;
     auto *image = size ? MAlloc(size, CurrentTask()->code_heap) : buf;
-    if ((size && !image) || !Emit(image, 0) ||
-        (owned && !ExeCodeRetain(state.retained_code, image, hc))) {
+    if ((size && !image) || !Emit(image, 0)) {
       if (size)
         Free(image);
       return false;
@@ -272,7 +270,7 @@ public:
     const bool okay = Publish(image);
     if (okay && (cc.opts&OPTF_TRACE))
       TraceCode(image,size);
-    if (size && (!keep || (!owned && !okay)))
+    if (size && (!keep || !okay))
       Free(image);
     return okay;
   }

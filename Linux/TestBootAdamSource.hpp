@@ -320,7 +320,9 @@ public:
       retained = code[0];
       ++retained_statements;
     }
-    Check(retained_statements == 11 && text_help && rainbow_init &&
+    Check(retained_statements==15,("Unexpected Adam statement count "+
+                                   std::to_string(retained_statements)).c_str());
+    Check(text_help && rainbow_init &&
               std::all_of(std::begin(asm_sources), std::end(asm_sources),
                           [](const auto &image) { return image.retained; }),
           "Missing retained Adam assembler blocks or text help registration");
@@ -734,7 +736,30 @@ private:
     }
   }
 
-  void Members(uint64_t address,unsigned depth,uint64_t handler_link=0)
+  struct CAdamCallback {
+    std::string_view member,help;
+    uint32_t argc,line;
+  };
+
+  static constexpr CAdamCallback key_handler{"fp_hndlr","Help System",1,0};
+  static constexpr std::pair<std::string_view,CAdamCallback> plot_handlers[]{
+      {"Line",{"fp_plot","Graphics/Math",4,9}},
+      {"Circle",{"fp_plot","Graphics/Math",4,283}},
+      {"Ellipse",{"fp_plot","Graphics/Math",4,322}},
+      {"RegPoly",{"fp_plot","Graphics/Math",4,390}},
+      {"Bezier2",{"fp_plot","Graphics/Math",4,470}},
+      {"Bezier3",{"fp_plot","Graphics/Math",4,515}},
+      {"BSpline2",{"fp_plot","Graphics/Math",4,564}},
+      {"BSpline3",{"fp_plot","Graphics/Math",4,631}}};
+
+  static constexpr CAdamCallback graphics_callbacks[]{
+      {"fp_final_scrn_update","Graphics",1,22},
+      {"fp_wall_paper","Graphics",1,23},
+      {"fp_draw_ms","Graphics",3,24},
+      {"fp_draw_grab_ms","Graphics",4,25}};
+
+  void Members(uint64_t address,unsigned depth,std::span<const CAdamCallback> handlers={},
+               uint64_t source=0)
   {
     Check(depth < 16, "Recursive Adam callback metadata");
     while (address) {
@@ -746,8 +771,15 @@ private:
       if (flags & 4)
         String(member[16]);
       if (flags & 8) {
-        Callback(member[17],depth+1,handler_link);
-        handler_link=0;
+        if (handlers.empty())
+          Callback(member[17],depth+1);
+        else {
+          const auto &handler=handlers.front();
+          Check(member[5] && ReadGuestName(vm,member[5])==handler.member,
+                "Wrong Adam callback member");
+          Callback(member[17],depth+1,&handler,source);
+          handlers=handlers.subspan(1);
+        }
       }
       if (flags & MLF_STATIC)
         Allocation(member[15], 0, member[11]);
@@ -761,10 +793,11 @@ private:
       }
       address = member[0];
     }
-    Check(!handler_link,"Missing KeyMap handler");
+    Check(handlers.empty(),"Missing Adam callback");
   }
 
-  void Callback(uint64_t pointer,unsigned depth,uint64_t handler_link=0)
+  void Callback(uint64_t pointer,unsigned depth,const CAdamCallback *handler=nullptr,
+                uint64_t source=0)
   {
     Check(pointer >= 168, "Missing Adam callback metadata");
     const auto stars = uint8_t(Read<1>(pointer + 80)[0] >> 32);
@@ -774,14 +807,21 @@ private:
     FunctionRecord(base);
     const auto fun = Read<21>(base);
     Check((fun[2]&0x1FFFF)==0x40,"Invalid Adam callback signature");
-    if (handler_link) {
+    if (handler) {
       String(fun[3]);
       String(fun[4]);
-      Check(fun[19]==boot_symbols->exports.at("UndefinedExtern") &&
-                (uint16_t(fun[10]>>48)&CF_EXTERN) && uint32_t(fun[17])==1 &&
-                fun[3] && ReadGuestName(vm,fun[3])==ReadGuestName(vm,handler_link) &&
-                fun[4] && ReadGuestName(vm,fun[4])=="Help System",
-            "Invalid KeyMap handler declaration");
+      Check(source && fun[3] && fun[4],"Missing Adam callback source or help index");
+      auto link=ReadGuestName(vm,source);
+      if (handler->line) {
+        const auto comma=link.rfind(',');
+        Check(comma!=std::string::npos,"Missing graphics function line number");
+        link.resize(comma+1);
+        link+=std::to_string(handler->line);
+      }
+      Check(stars==1 && fun[19]==boot_symbols->exports.at("UndefinedExtern") &&
+                (uint16_t(fun[10]>>48)&CF_EXTERN) && uint32_t(fun[17])==handler->argc &&
+                ReadGuestName(vm,fun[3])==link && ReadGuestName(vm,fun[4])==handler->help,
+            ("Invalid Adam callback declaration at "+link).c_str());
     } else
       Check(!fun[19],"Unexpected Adam callback entry");
     Members(fun[11], depth);
@@ -1059,10 +1099,10 @@ private:
       draw_std_ms = entry;
     for (uint64_t i = 0; i < lines; i++) {
       const auto addr = address(i);
-      // The infinite loop in ODEMPTask has no epilogue. OptPass789A
-      // records the final line at the first byte past the last jump.
-      if (name=="ODEMPTask" && i+1==lines)
-        Check(addr==end,"ODEMPTask closing line lost its end address");
+      // OptPass789A records the line after these infinite loops at the
+      // first byte past the last jump. Neither function has an epilogue.
+      if ((name=="ODEMPTask" || name=="SpriteSideBarTask2") && i+1==lines)
+        Check(addr==end,(name+" closing line lost its end address").c_str());
       else
         Check(!addr || (addr>=first && addr<end),
               (name+" source line points outside its function").c_str());
@@ -1383,7 +1423,10 @@ private:
                         bool(cls[2] & HTF_PUBLIC) == name.starts_with("CSprite"),
                     ("Invalid original sprite class " + name).c_str());
             }
-            Members(cls[11], 0);
+            if (address==gr_class)
+              Members(cls[11],0,graphics_callbacks,cls[3]);
+            else
+              Members(cls[11],0);
           } else if (type == 0x40) {
             Check(!classes, "Typed function in the wrong Adam table");
             FunctionRecord(address);
@@ -1395,8 +1438,18 @@ private:
             Check(!fun[7] && !fun[20],
                   "Unexpected Adam function relocation metadata");
             const auto name = ReadGuestName(vm, fun[1]);
-            bool key_handler=name=="KeyMapKeyMStrPrint" || name=="KeyMapKeyPrint";
-            Members(fun[11],0,key_handler ? fun[3] : 0);
+            std::span<const CAdamCallback> handlers;
+            if (fun[5]) {
+              if (name=="KeyMapKeyMStrPrint" || name=="KeyMapKeyPrint")
+                handlers={&key_handler,1};
+              else
+                for (const auto &[parent,plot] : plot_handlers)
+                  if (name==parent) {
+                    handlers={&plot,1};
+                    break;
+                  }
+            }
+            Members(fun[11],0,handlers,fun[3]);
             if (const auto *home=HomeSignature(name)) {
               Check((uint16_t(fun[10] >> 48) & FF__EXTERN) &&
                         !fun[5] && bool(fun[11])==bool(home->argc) &&
@@ -1453,7 +1506,8 @@ private:
               } else if (link.find("/Adam/Gr/GrExt.HC,") != std::string::npos) {
                 Check(link.starts_with("FL:") && !fun[5] && fun[19] &&
                           !(fun[2] & HTF_UNRESOLVED) &&
-                          (uint16_t(fun[10] >> 48) & FF__EXTERN) &&
+                          !(uint16_t(fun[10]>>48)&(CF_EXTERN|FF__EXTERN)) &&
+                          fun[19]==boot_symbols->exports.at(name) &&
                           graphics_declarations.contains(name) && graphics_bound.insert(name).second,
                       ("Invalid graphics binding " + name).c_str());
               } else if (auto *image = AsmSource(link);
@@ -1461,6 +1515,7 @@ private:
                 const bool exported = image->aliases.data() == text_aliases ||
                                       name == "IsPixCovered0";
                 Check(link.starts_with("FL:") && bool(fun[2] & HTF_PUBLIC) == exported &&
+                          fun[4] && ReadGuestName(vm,fun[4])==image->help &&
                           !(fun[2] & HTF_UNRESOLVED) && !fun[5] && fun[19] &&
                           image->functions.emplace(name, fun[19]).second,
                       ("Invalid Adam assembler function " + name).c_str());
@@ -1468,12 +1523,12 @@ private:
                 SourceFunction(name, fun);
               else {
                 const auto flags = uint16_t(fun[10] >> 48);
-                const bool unresolved = fun[2] & HTF_UNRESOLVED;
+                const bool unresolved=flags&CF_EXTERN;
                 Check(link.starts_with("FL:") && !fun[5] && fun[19] &&
-                          (flags & (CF_EXTERN | FF__EXTERN)) ==
-                              (unresolved ? CF_EXTERN : FF__EXTERN) &&
+                          !(flags&FF__EXTERN) && !(fun[2]&HTF_UNRESOLVED) &&
+                          fun[19]==boot_symbols->exports.at(unresolved ? "UndefinedExtern" : name) &&
                           adam_declarations.insert(name).second,
-                      "Invalid declaration from Adam/AExts.HC");
+                      ("Invalid declaration from Adam/AExts.HC "+name).c_str());
                 if (!unresolved)
                   adam_bound.insert(name);
               }
@@ -1674,9 +1729,10 @@ private:
             const auto link = symbol[3] ? ReadGuestName(vm, symbol[3]) : std::string{};
             if (auto *image = AsmSource(link)) {
               String(symbol[3]);
-              String(symbol[4]);
-              Check(uint32_t(symbol[2]) == (HTT_EXPORT_SYS_SYM | HTF_PUBLIC | HTF_IMM) &&
-                        link.starts_with("FL:") && ReadGuestName(vm, symbol[4]) == image->help &&
+              // CmpFixUpJITAsm copies the source link into a fresh immediate
+              // export. The typed _extern keeps the help index.
+              Check(uint32_t(symbol[2])==(HTT_EXPORT_SYS_SYM|HTF_IMM) &&
+                        link.starts_with("FL:") && !symbol[4] &&
                         !symbol[5] && !symbol[6] && !symbol[7] &&
                         image->exports.emplace(name, symbol[8]).second,
                     ("Invalid Adam assembler label " + name).c_str());
