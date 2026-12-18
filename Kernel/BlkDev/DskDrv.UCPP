@@ -272,14 +272,19 @@ void DrvFATWriteThrough(CBlkDev *bd,const uint8_t *buf,uint64_t pos,
   }
 }
 
-static uint64_t DrvFATFlush(CDrv &dv,int64_t fat_sel,bool guest)
+static bool DrvFATPending(const CDrv &dv,int64_t fat_sel)
+{
+  return (dv.fat_blk_dirty&1) && (dv.fat1==dv.fat2 ||
+         fat_sel==0 || fat_sel==1 || fat_sel==3);
+}
+
+static uint64_t DrvFATFlush(CDrv &dv,int64_t fat_sel,bool guest,bool unlock_between=false)
 {
   constexpr uint64_t drv=0x767244;
-  if (!(dv.fat_blk_dirty&1)) return 0;
+  if (!DrvFATPending(dv,fat_sel)) return 0;
   bool single=dv.fat1==dv.fat2;
   bool first=single || fat_sel==0 || fat_sel==3;
   bool second=!single && (fat_sel==1 || fat_sel==3);
-  if (!first && !second) return 0;
   uint64_t blk1,blk2;
   if (!dv.cur_fat_blk || !DrvFATSector(dv,dv.cur_fat_blk_num,0,blk1) ||
       !DrvFATSector(dv,dv.cur_fat_blk_num,1,blk2))
@@ -292,6 +297,17 @@ static uint64_t DrvFATFlush(CDrv &dv,int64_t fat_sel,bool guest)
   };
   if (first)
     if (auto error=write(blk1)) return error;
+  if (first && second && unlock_between) {
+    // DskDrv.HC writes the two copies through separate BlkWrite calls.
+    // A waiter may have flushed or replaced this sector in between.
+    auto *bd=dv.bd;
+    const auto index=dv.cur_fat_blk_num;
+    DrvUnlockCpp(&dv,false);
+    DrvLockCpp(&dv);
+    if (dv.bd!=bd) return drv;
+    if (!(dv.fat_blk_dirty&1) || dv.cur_fat_blk_num!=index) return 0;
+    if (!dv.cur_fat_blk || !DrvFATSector(dv,index,1,blk2)) return drv;
+  }
   if (second)
     if (auto error=write(blk2)) return error;
   if (single || second) {
@@ -588,15 +604,14 @@ extern "C" void DrvFATBlkAllocCpp(CDrv *dv)
   DrvChkCpp(dv,true);
   BlkDevChkCpp(dv->bd,true);
   uint64_t error=0x767244,blk;
-  {
-    CDiskLock lock(*dv);
-    if (BlkDevEnsureInitialized(*dv->bd) && DrvFATSector(*dv,0,0,blk)) {
-      Free(dv->cur_fat_blk);
-      dv->cur_fat_blk=reinterpret_cast<uint32_t *>(MAlloc(BLK_SIZE,adam_task->data_heap));
-      dv->fat_blk_dirty=0;
-      error=dv->cur_fat_blk?DrvFATGuestRead(*dv,0,0,blk):0x6D654D74754F; // OutMem
-    }
+  const bool unlock=DrvLockCpp(dv);
+  if (BlkDevEnsureInitialized(*dv->bd) && DrvFATSector(*dv,0,0,blk)) {
+    Free(dv->cur_fat_blk);
+    dv->cur_fat_blk=reinterpret_cast<uint32_t *>(MAlloc(BLK_SIZE,adam_task->data_heap));
+    dv->fat_blk_dirty=0;
+    error=dv->cur_fat_blk?DrvFATGuestRead(*dv,0,0,blk):0x6D654D74754F; // OutMem
   }
+  if (unlock) DrvUnlockCpp(dv,false);
   if (error) RaiseHolyC(error);
 }
 
@@ -605,29 +620,27 @@ extern "C" void DrvFATBlkCleanCpp(CDrv *dv,int64_t fat_sel)
   DrvChkCpp(dv,true);
   if (dv->fs_type!=FSt_FAT32 && dv->fs_type!=FSt_REDSEA) return;
   BlkDevChkCpp(dv->bd,true);
-  uint64_t error;
-  {
-    CDiskLock lock(*dv);
-    error=DrvFATFlush(*dv,fat_sel,true);
-  }
+  if (!DrvFATPending(*dv,fat_sel)) return;
+  const bool unlock=DrvLockCpp(dv);
+  auto error=DrvFATFlush(*dv,fat_sel,true,unlock);
+  if (unlock) DrvUnlockCpp(dv,false);
   if (error) RaiseHolyC(error);
 }
 
-// Callers can hold a drive lock across several links. Return the exception
-// code so the owner can release that lock before raising it.
-uint64_t DrvFATBlkSelect(CDrv &dv, int64_t c, int64_t fat_sel)
+static int64_t DrvFATIndex(const CDrv &dv,int64_t c)
+{
+  if (c>=0 && dv.fs_type==FSt_FAT32) return c/(BLK_SIZE/4);
+  if (dv.fs_type==FSt_REDSEA && c>=dv.data_area && dv.data_area>=0)
+    return (c-dv.data_area)/(BLK_SIZE*8);
+  return -1;
+}
+
+static uint64_t DrvFATSelectHeld(CDrv &dv,int64_t c,int64_t fat_sel,bool unlock_between)
 {
   constexpr uint64_t drv = 0x767244;
-  if (c < 0 || !BlkDevChkCpp(dv.bd, false))
-    return drv;
-  CDiskLock lock(dv);
   if (!BlkDevEnsureInitialized(*dv.bd))
     return drv;
-  int64_t index = -1;
-  if (dv.fs_type == FSt_FAT32)
-    index = c / (BLK_SIZE / 4);
-  else if (dv.fs_type == FSt_REDSEA && c >= dv.data_area && dv.data_area >= 0)
-    index = (c - dv.data_area) / (BLK_SIZE * 8);
+  const auto index=DrvFATIndex(dv,c);
   uint64_t blk;
   const uint8_t copy = fat_sel != 0 && fat_sel != 3;
   if (!DrvFATSector(dv, index, copy, blk) ||
@@ -636,17 +649,47 @@ uint64_t DrvFATBlkSelect(CDrv &dv, int64_t c, int64_t fat_sel)
   // DrvFATBlkSet keeps the selected copy until the sector changes.
   if (dv.cur_fat_blk_num == index)
     return 0;
-  if (auto error=DrvFATFlush(dv,fat_sel,true))
-    return error;
+  if (DrvFATPending(dv,fat_sel)) {
+    if (auto error=DrvFATFlush(dv,fat_sel,true,unlock_between))
+      return error;
+    if (unlock_between) {
+      auto *bd=dv.bd;
+      const auto previous=dv.cur_fat_blk_num;
+      DrvUnlockCpp(&dv,false);
+      DrvLockCpp(&dv);
+      if (dv.bd!=bd || !dv.cur_fat_blk || DrvFATIndex(dv,c)!=index ||
+          !DrvFATSector(dv,index,copy,blk)) return drv;
+      if (dv.cur_fat_blk_num==index) return 0;
+      // A primary-only flush deliberately leaves the dirty bit set.
+      // Keep a new writer's pending sector intact if it changed hands.
+      if ((dv.fat_blk_dirty&1) && (fat_sel!=0 || dv.fat1==dv.fat2 ||
+          dv.cur_fat_blk_num!=previous)) return drv;
+    }
+  }
   return DrvFATGuestRead(dv,index,copy,blk);
+}
+
+// Cluster walks retain their drive lock across the entire chain.
+uint64_t DrvFATBlkSelect(CDrv &dv,int64_t c,int64_t fat_sel)
+{
+  if (c<0 || !BlkDevChkCpp(dv.bd,false)) return 0x767244;
+  CDiskLock lock(dv);
+  return DrvFATSelectHeld(dv,c,fat_sel,false);
 }
 
 extern "C" void DrvFATBlkSetCpp(CDrv *dv, int64_t c, int64_t fat_sel)
 {
   DrvChkCpp(dv, true);
   BlkDevChkCpp(dv->bd, true);
-  if (auto error = DrvFATBlkSelect(*dv, c, fat_sel))
-    RaiseHolyC(error);
+  const auto index=DrvFATIndex(*dv,c);
+  uint64_t blk;
+  if (!DrvFATSector(*dv,index,fat_sel!=0 && fat_sel!=3,blk))
+    RaiseHolyC(0x767244); // Drv
+  if (dv->cur_fat_blk && dv->cur_fat_blk_num==index) return;
+  const bool unlock=DrvLockCpp(dv);
+  auto error=DrvFATSelectHeld(*dv,c,fat_sel,unlock);
+  if (unlock) DrvUnlockCpp(dv,false);
+  if (error) RaiseHolyC(error);
 }
 
 extern "C" CDrv *DrvChkCpp(CDrv *dv,uint8_t except)
