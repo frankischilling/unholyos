@@ -70,6 +70,7 @@ static void PrintBootUsage(const char *program)
             << " --aot-blocks-module-reference qemu image.iso [capture-dir]\n"
             << " --asm-resolve-reference qemu image.iso [capture-dir]\n"
             << " --asm-resolve-module-reference qemu image.iso [capture-dir]\n"
+            << " --call-registers-reference qemu image.iso [capture-dir]\n"
             << " --asm-operand-reference qemu image.iso [capture-dir]\n"
             << " --asm-operand-module-reference qemu image.iso [capture-dir]\n"
             << " --asm-inst-reference qemu image.iso [capture-dir]\n"

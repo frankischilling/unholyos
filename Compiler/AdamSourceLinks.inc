@@ -11,7 +11,8 @@ bool CmpAdamSourceLinks(CHashTable *table)
         MemoryHeader,MemoryPools,MemoryInfo,PoolFunctions,PageFunctions,PageTables,
         HeapCtrl,HeapFunctions,AdamHeap,HeapStr,AdamHeapStr,
         CoreReg,PCIData,CpuHeader,CacheData,PageData,TaskReg,ClockReg,
-        FocusData,MiscData,ProgressData};
+        FocusData,MiscData,ProgressData,
+        Bits,BootData,Calls,ExtTable,Conversion,Length,Circular,PortIO};
   const struct {
     const char *file,*index;
   } sections[]{
@@ -103,8 +104,16 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"Kernel/KernelB.HH","Messages;Windows"},
     {"Kernel/KernelB.HH","Misc"},
     {"Kernel/KernelB.HH","Misc/Progress Bars"},
+    {"Kernel/KernelB.HH","Bit"},
+    {"Kernel/KernelB.HH","Boot"},
+    {"Kernel/KernelB.HH","Call"},
+    {"Kernel/KernelB.HH","Call/System Extern Num"},
+    {"Kernel/KernelB.HH","Char/Conversion"},
+    {"Kernel/KernelB.HH","Char/Operations"},
+    {"Kernel/KernelB.HH","Data Types/Circular Queue"},
+    {"Kernel/KernelB.HH","I/O;Processor/IO Port"},
   };
-  static_assert(sizeof(sections)/sizeof(*sections)==ProgressData+1);
+  static_assert(sizeof(sections)/sizeof(*sections)==PortIO+1);
   // These links open Terry A. Davis's original declarations and help comments.
   const struct {
     const char *name;
@@ -115,6 +124,47 @@ bool CmpAdamSourceLinks(CHashTable *table)
   } symbols[]{
     {"adam_task",8,TaskGlobals,true,HTT_GLBL_VAR},
     {"sys_num_spawned_tasks",9,TaskGlobals,true,HTT_GLBL_VAR},
+    {"Bsf",10,Bits,true},
+    {"Bsr",12,Bits,true},
+    {"Bt",14,Bits,true},
+    {"Btc",16,Bits,true},
+    {"Btr",18,Bits,true},
+    {"Bts",20,Bits,true},
+    {"LBtc",22,Bits,true},
+    {"LBtr",24,Bits,true},
+    {"LBts",26,Bits,true},
+    {"BEqu",28,Bits,true},
+    {"BFieldExtU32",30,Bits,true},
+    {"BFieldOrU32",32,Bits,true},
+    {"LBEqu",34,Bits,true},
+    {"mem_boot_base",37,BootData,false,HTT_GLBL_VAR},
+    {"sys_boot_blk",38,BootData,false,HTT_GLBL_VAR},
+    {"sys_boot_patch_table_base",39,BootData,false,HTT_GLBL_VAR},
+    {"sys_boot_src",40,BootData,false,HTT_GLBL_VAR},
+    {"sys_run_level",41,BootData,false,HTT_GLBL_VAR},
+    {"Call",44,Calls,true},
+    {"CallExtStr",46,Calls,true},
+    {"CallInd",49,Calls,true},
+    {"ext",53,ExtTable,true,HTT_GLBL_VAR},
+    {"CallExtNum",55,ExtTable,true},
+    {"ToUpper",58,Conversion,true},
+    {"StrLen",61,Length,true},
+    {"QueInit",66,Circular,true},
+    {"QueIns",68,Circular,true},
+    {"QueInsRev",70,Circular,true},
+    {"QueRem",72,Circular,true},
+    {"InU16",75,PortIO,true},
+    {"InU32",76,PortIO,true},
+    {"InU8",77,PortIO,true},
+    {"OutU16",78,PortIO,true},
+    {"OutU32",79,PortIO,true},
+    {"OutU8",80,PortIO,true},
+    {"RepInU16",82,PortIO,true},
+    {"RepInU32",84,PortIO,true},
+    {"RepInU8",86,PortIO,true},
+    {"RepOutU16",88,PortIO,true},
+    {"RepOutU32",90,PortIO,true},
+    {"RepOutU8",92,PortIO,true},
     {"sys_focus_task",200,FocusData,true,HTT_GLBL_VAR},
     {"sys_compile_time",204,MiscData,true,HTT_GLBL_VAR},
     {"sys_ctrl_alt_flags",206,MiscData,false,HTT_GLBL_VAR},

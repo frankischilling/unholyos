@@ -3,7 +3,8 @@
 // KernelB.HH uses the instruction numbers from Terry A. Davis's CompilerA.HH.
 namespace ProcessorHeaders {
 enum CIndex { CoreReg, PCIData, CpuHeader, CacheData, PageData, TaskReg, ClockReg,
-              FocusData, MiscData, ProgressData };
+              FocusData, MiscData, ProgressData,
+              Bits, BootData, Calls, ExtTable, Conversion, Length, Circular, PortIO };
 constexpr const char *indexes[]{
     "MultiCore;Processor",
     "PCI",
@@ -15,6 +16,14 @@ constexpr const char *indexes[]{
     "Messages;Windows",
     "Misc",
     "Misc/Progress Bars",
+    "Bit",
+    "Boot",
+    "Call",
+    "Call/System Extern Num",
+    "Char/Conversion",
+    "Char/Operations",
+    "Data Types/Circular Queue",
+    "I/O;Processor/IO Port",
 };
 
 struct CFunction {
@@ -22,9 +31,45 @@ struct CFunction {
   unsigned line,argc,opcode;
   CIndex index;
   const char *label;
+  bool variadic=false;
 };
 
 constexpr CFunction functions[]{
+    {"Bsf",10,1,0x7E,Bits,nullptr},
+    {"Bsr",12,1,0x7F,Bits,nullptr},
+    {"Bt",14,2,0x77,Bits,nullptr},
+    {"Btc",16,2,0x7A,Bits,nullptr},
+    {"Btr",18,2,0x79,Bits,nullptr},
+    {"Bts",20,2,0x78,Bits,nullptr},
+    {"LBtc",22,2,0x7D,Bits,nullptr},
+    {"LBtr",24,2,0x7C,Bits,nullptr},
+    {"LBts",26,2,0x7B,Bits,nullptr},
+    {"BEqu",28,3,0,Bits,"_BEQU"},
+    {"BFieldExtU32",30,3,0,Bits,"_BIT_FIELD_EXT_U32"},
+    {"BFieldOrU32",32,3,0,Bits,"_BIT_FIELD_OR_U32"},
+    {"LBEqu",34,3,0,Bits,"_LBEQU"},
+    {"Call",44,1,0,Calls,"_CALL"},
+    {"CallExtStr",46,1,0,Calls,"_CALLEXTSTR",true},
+    {"CallInd",49,1,0,Calls,"_CALL_IND",true},
+    {"CallExtNum",55,1,0,ExtTable,"_CALLEXTNUM",true},
+    {"ToUpper",58,1,0x1E,Conversion,nullptr},
+    {"StrLen",61,1,0x84,Length,nullptr},
+    {"QueInit",66,1,0x80,Circular,nullptr},
+    {"QueIns",68,2,0x81,Circular,nullptr},
+    {"QueInsRev",70,2,0x82,Circular,nullptr},
+    {"QueRem",72,1,0x83,Circular,nullptr},
+    {"InU16",75,1,0x67,PortIO,nullptr},
+    {"InU32",76,1,0x68,PortIO,nullptr},
+    {"InU8",77,1,0x66,PortIO,nullptr},
+    {"OutU16",78,2,0x6A,PortIO,nullptr},
+    {"OutU32",79,2,0x6B,PortIO,nullptr},
+    {"OutU8",80,2,0x69,PortIO,nullptr},
+    {"RepInU16",82,3,0,PortIO,"_REP_IN_U16"},
+    {"RepInU32",84,3,0,PortIO,"_REP_IN_U32"},
+    {"RepInU8",86,3,0,PortIO,"_REP_IN_U8"},
+    {"RepOutU16",88,3,0,PortIO,"_REP_OUT_U16"},
+    {"RepOutU32",90,3,0,PortIO,"_REP_OUT_U32"},
+    {"RepOutU8",92,3,0,PortIO,"_REP_OUT_U8"},
     {"Gs",245,0,0x17,CoreReg,nullptr},
     {"Carry",251,0,0x6D,CpuHeader,nullptr},
     {"GetRAX",252,0,0x6F,CpuHeader,nullptr},
@@ -63,6 +108,12 @@ struct CAlias {
 };
 
 constexpr CAlias aliases[]{
+    {"mem_boot_base","MEM_BOOT_BASE",37,BootData,false},
+    {"sys_boot_blk","SYS_BOOT_BLK",38,BootData,false},
+    {"sys_boot_patch_table_base","SYS_BOOT_PATCH_TABLE_BASE",39,BootData,false},
+    {"sys_boot_src","SYS_BOOT_SRC",40,BootData,false},
+    {"sys_run_level","SYS_RUN_LEVEL",41,BootData,false},
+    {"ext","SYS_EXTERN_TABLE",53,ExtTable,true},
     {"sys_focus_task","SYS_FOCUS_TASK",200,FocusData,true},
     {"sys_compile_time","SYS_COMPILE_TIME",204,MiscData,true},
     {"sys_ctrl_alt_flags","SYS_CTRL_ALT_FLAGS",206,MiscData,false,1},
@@ -105,7 +156,8 @@ static bool Match(CMonitor &vm,const CBootSymbols &symbols,const std::string &na
   for (const auto &entry:functions) {
     if (name!=entry.name)
       continue;
-    const unsigned flags=(entry.opcode ? FF_INTERNAL : FF__EXTERN)|(entry.argc ? FF_RET1 : 0);
+    const unsigned flags=(entry.opcode ? FF_INTERNAL : FF__EXTERN) |
+                         (entry.variadic ? FF_DOT_DOT_DOT : entry.argc ? FF_RET1 : 0);
     const uint64_t address=entry.opcode ? entry.opcode : symbols.exports.at(entry.label);
     Check(uint32_t(fun[2])==(HTT_FUN|HTF_PUBLIC) && !fun[5] && !fun[6] &&
               Source(vm,entry.line,entry.index,fun[3],fun[4]) && (fun[10]>>48)==flags &&
@@ -124,7 +176,8 @@ static bool Alias(CMonitor &vm,const CBootSymbols &symbols,const std::string &na
       continue;
     Check(uint32_t(var[2])==(HTT_GLBL_VAR|(entry.published ? HTF_PUBLIC : 0)) &&
               Source(vm,entry.line,entry.index,var[3],var[4]) && !var[5] && !var[6] &&
-              var[9]==(GVF_ALIAS|(entry.count ? GVF_ARRAY : 0)) &&
+              var[9]==(GVF_ALIAS|(entry.count ? GVF_ARRAY : 0)|(name=="ext" ? GVF_FUN : 0)) &&
+              bool(var[11])==(name=="ext") &&
               (!entry.count || (var[12] && ReadPhysical<3>(vm,var[12])[1]==entry.count)) &&
               var[15]==symbols.exports.at(entry.label) && seen.insert(name).second,
           ("Invalid KernelB storage alias "+name).c_str());
