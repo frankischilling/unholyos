@@ -935,7 +935,7 @@ extern "C" int64_t OptPass789ACpp(CCmpCtrl &cc,const COptReg *regs,uint8_t *buf,
         cc.dont_push_float=bool(i.ic_flags&(1LL<<ICf_DONT_PUSH_FLOAT0));
         i.ic_flags&=~(1LL<<ICf_DONT_PUSH_FLOAT0);
       }
-      __builtin_memcpy(saved,&i.arg1,sizeof(saved));
+      MemCpy(saved,&i.arg1,sizeof(saved));
       i.base.ic_cnt=0;
       i.base.ic_last_start=-1;
       OptConvert(cc,i,i.arg2,REG_RAX,ICF_ARG2_TO_F64,ICF_ARG2_TO_INT,CN_A2,rip2);
@@ -948,7 +948,7 @@ extern "C" int64_t OptPass789ACpp(CCmpCtrl &cc,const COptReg *regs,uint8_t *buf,
       if (!skip_copy)
         OptResult(cc,i,rip2);
       if (!(i.ic_flags&(ICF_CODE_FINAL|ICF_DONT_RESTORE)))
-        __builtin_memcpy(&i.arg1,saved,sizeof(saved));
+        MemCpy(&i.arg1,saved,sizeof(saved));
     }
     int64_t cnt=i.base.ic_cnt;
     if (!skip_copy) {
