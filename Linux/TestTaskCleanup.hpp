@@ -50,6 +50,14 @@ static void VerifyTaskCleanup(CCharacterGraphicsTest &test, unsigned cpus)
   test.cmd("    SethQueueRun;");
   test.wait_text("Seth queue 3FF DONE");
   std::cout << "Seth queue 3FF DONE\n";
+  test.cmd(R"("Spawn callback %d DONE\n",TCCallback("Spawn","U0");)");
+  test.wait_text("Spawn callback 1 DONE");
+  if (cpus>1) {
+    test.upload(fs::absolute("Linux/Fixtures/JobResultProbe.HC"), true, true, true);
+    test.cmd("    JobResultRun;");
+    test.wait_text("Job result F DONE");
+    std::cout << "Job result F DONE\n";
+  }
   test.cmd("6*7;");
   test.wait_text("ans=0x0000002A=42");
   std::cout << "Task cleanup matched " << count << " checks and "
