@@ -220,11 +220,12 @@ bool CmpRuntimeHeaders(CHashTable *table)
   enum : uint8_t {
     NO_HELP_INDEX, TOS_HELP_INDEX, WINDOWS_HELP_INDEX, MOUSE_HELP_INDEX,
     MOUSE_PTR_HELP_INDEX, MULTICORE_HELP_INDEX, MP_BOOT_HELP_INDEX,
-    MP_JOB_HELP_INDEX, TASK_HELP_INDEX
+    MP_JOB_HELP_INDEX, TASK_HELP_INDEX, HASH_SYSTEM_HELP_INDEX, MESSAGES_HELP_INDEX
   };
   constexpr const char *help_indexes[]{nullptr, "Misc/TOS", "Windows", "Mouse",
                                        "Mouse/Ptr", "MultiCore", "MultiCore;Boot",
-                                       "MultiCore;Job/Exe;Task/Job/Exe", "Task"};
+                                       "MultiCore;Job/Exe;Task/Job/Exe", "Task",
+                                       "Hash/System", "Messages"};
   static constexpr struct
   {
     const char *name;
@@ -236,6 +237,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
     uint8_t internal_op = 0;
     uint8_t help_index = NO_HELP_INDEX;
     bool published = true;
+    bool resolved_extern = false;
   } headers[]{
       {"Print", U0, FF_DOT_DOT_DOT, {{"fmt", U8Ptr}}},
       {"PrintErr", U0, FF_DOT_DOT_DOT, {{"fmt", U8Ptr}}},
@@ -504,6 +506,9 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"HashEntrySize", I64, FF_RET1, {{"tmph", HashSrcSymPtr}}},
       {"HashEntrySize2", I64, FF_RET1, {{"tmph", HashSrcSymPtr}}},
       {"HashTablePurge", I64, FF_RET1, {{"table", HashTablePtr}}},
+      {.name="SysSymImportsResolve", .result=U0, .flags=FF_RET1,
+       .args={{"sptr", U8Ptr}, {"ld_flags", I64, true}},
+       .help_index=HASH_SYSTEM_HELP_INDEX, .published=false, .resolved_extern=true},
       {"HashAdd", U0, FF_RET1, {{"entry", HashPtr}, {"table", HashTablePtr}}, "_HASH_ADD"},
       {"HashSingleTableFind", HashPtr, FF_RET1,
        {{"needle_str", U8Ptr}, {"haystack_table", HashTablePtr}, {"mask", I64},
@@ -1668,6 +1673,8 @@ bool CmpRuntimeHeaders(CHashTable *table)
        {{"_scan_code", I64Ptr, true}, {"echo", Bool, true}, {"raw_cursor", Bool, true}}},
       {"GetChar", I64, FF_RET1,
        {{"_scan_code", I64Ptr, true}, {"echo", Bool, true, 1}, {"raw_cursor", Bool, true}}},
+      {.name="InputFilterTask", .result=U0, .flags=0, .args={},
+       .help_index=MESSAGES_HELP_INDEX, .published=false, .resolved_extern=true},
       {"ScanMsg", I64, FF_RET1, {{"_arg1", I64Ptr, true}, {"_arg2", I64Ptr, true}, {"mask", I64, true, ~uint64_t{1}}, {"task", TaskPtr, true}}},
       {"GetMsg", I64, FF_RET1, {{"_arg1", I64Ptr, true}, {"_arg2", I64Ptr, true}, {"mask", I64, true, ~uint64_t{1}}, {"task", TaskPtr, true}}},
       {"Yield", U0, FF_RET1, {}, "_YIELD"},
@@ -1689,6 +1696,12 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"Suspend", Bool, FF_RET1,
        {{"task", TaskPtr, true}, {"state", Bool, true, 1}}},
       {"IsSuspended", Bool, FF_RET1, {{"task", TaskPtr, true}}},
+      {.name="TaskContextRestore", .result=U0, .flags=FF__EXTERN, .args={},
+       .import_name="_TASK_CONTEXT_RESTORE", .help_index=TASK_HELP_INDEX,
+       .published=false, .resolved_extern=true},
+      {.name="TaskEndNow", .result=U0, .flags=FF__EXTERN, .args={},
+       .import_name="_TASK_END_NOW", .help_index=TASK_HELP_INDEX,
+       .published=false, .resolved_extern=true},
       {"TaskQueIns", U0, FF_RET1, {{"task", TaskPtr}, {"pred", TaskPtr, true}}},
       {"TaskQueRem", U0, FF_RET1, {{"task", TaskPtr}}},
       {.name="TaskKillDying", .result=U0, .flags=FF_RET1, .args={},
@@ -1855,11 +1868,12 @@ bool CmpRuntimeHeaders(CHashTable *table)
       return false;
     fun->cls.sym.hash.type = HTT_FUN | (header.published ? HTF_PUBLIC : 0);
     fun->cls.sym.hash.str = StrNew(header.name, task->data_heap);
-    if (header.import_name)
+    const bool imported = header.import_name && !header.resolved_extern;
+    if (imported)
       fun->cls.sym.import_name = StrNew(header.import_name, task->data_heap);
     if (header.help_index)
       fun->cls.sym.idx = StrNew(help_indexes[header.help_index], task->data_heap);
-    if (!fun->cls.sym.hash.str || (header.import_name && !fun->cls.sym.import_name) ||
+    if (!fun->cls.sym.hash.str || (imported && !fun->cls.sym.import_name) ||
         (header.help_index && !fun->cls.sym.idx)) {
       HashDel(&fun->cls.sym.hash);
       return false;
@@ -1946,7 +1960,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
       }
       ++fun->arg_cnt;
     }
-    fun->cls.flags = FF__EXTERN | header.flags;
+    fun->cls.flags = header.flags | (header.resolved_extern ? 0 : FF__EXTERN);
     if ((header.flags & FF_DOT_DOT_DOT) && !PrsDotDotDot(table,*fun)) {
       HashDel(&fun->cls.sym.hash);
       return false;

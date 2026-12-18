@@ -27,7 +27,30 @@ keyboard and mouse driver until the window manager takes over.
 from `Kernel/KernelA.HH`. `Compiler/RuntimeMultiProc.inc` supplies the
 HolyC declarations from `Kernel/KernelC.HH`.
 
-## Check the timing
+## HolyC bindings
+
+`TaskInit` in `Kernel/KTask.UCPP` takes the next task number from
+`sys_num_spawned_tasks`. HolyC reads the same counter through the public
+declaration in `Kernel/KernelC.HH`. The CPU count, initial count, lock,
+processor table and semaphore array follow `Kernel/KernelB.HH`. Their
+hash records point at the kernel's storage and carry `GVF_ALIAS`.
+
+`TaskContextRestore` and `TaskEndNow` use the two assembly labels in
+`Kernel/Sched.asm`. Both transfer control without returning to the caller.
+The private declarations for `InputFilterTask` and `SysSymImportsResolve`
+use the ordinary function names from `Kernel/KernelC.HH`. Adam's help
+links lead to the corresponding lines in Terry A. Davis's archived
+kernel sources.
+
+A HolyC caller can build a pending import with just the 80 bytes in
+`Kernel/KernelA.HH`'s `CHashImport`. `SysSymImportsResolve` follows
+`module_header_entry` and writes the named patch and its unnamed
+continuations relative to `module_base`. A new name ends the group.
+The loader keeps its validated patch list for the first pass and counts
+any imports still pending when that pass finishes. Compiler startup
+checks this count before it publishes the compiler entry points.
+
+## Check the timing and bindings
 
 ```sh
 make test-task-cleanup-1 test-task-cleanup-2
@@ -40,6 +63,15 @@ at both deadlines, then resumes the manager to observe automatic disposal.
 The two-CPU run also queues two jobs on CPU 1. The first yields beyond the
 delay and the second checks that Seth freed the child between jobs.
 Compare `checks.bin` for each CPU count.
+
+`Linux/Fixtures/TaskBindingsProbe.HC` checks visibility, help indexes,
+function flags and storage aliases. It spawns a child that resolves two
+imports, drains an empty input queue, resumes at a saved instruction
+pointer and exits through `TaskEndNow`. Its patch list exercises unaligned
+relative and immediate writes of one, two, four and eight bytes. The
+next named patch must stay untouched. Compare `bindings.bin` and
+`TaskBindingsProbe-uploaded.bin` between the two systems. The rewrite
+also checks seven live addresses against the boot exports.
 
 Two other tests explicitly request cleanup. The startup probe runs before
 Adam's server loop. The menu test holds a key until the old window's heap

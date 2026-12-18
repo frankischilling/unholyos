@@ -9,13 +9,6 @@
 #include "KLoadRecords.UHPP"
 #include "BootEFI.UHPP"
 
-struct CLoadImport
-{
-  CHashImport entry;
-  CLoadedModule *module;
-  size_t first, past;
-};
-
 struct CLoadRecord
 {
   const uint8_t *raw, *offsets;
@@ -25,7 +18,7 @@ struct CLoadRecord
   uint8_t type;
   uint8_t *storage;
   CHashExport *exported;
-  CLoadImport *imported;
+  CHashImport *imported;
 };
 
 struct CLoadedModule
@@ -75,7 +68,7 @@ static void LoadDiscard(CLoadedModule *module)
       auto &rec = module->records[i];
       Free(rec.storage);
       HashDel(rec.exported ? &rec.exported->sym.hash : nullptr);
-      HashDel(rec.imported ? &rec.imported->entry.sym.hash : nullptr);
+      HashDel(rec.imported ? &rec.imported->sym.hash : nullptr);
     }
     Free(module->records);
   }
@@ -127,39 +120,45 @@ static bool LoadPrepare(CLoadedModule &module, CTask &task)
         return false;
     }
     if (IsImport(rec.type) && *rec.name) {
-      rec.imported = reinterpret_cast<CLoadImport *>(
-          MAlloc(sizeof(CLoadImport), task.data_heap));
+      rec.imported = reinterpret_cast<CHashImport *>(
+          CAlloc(sizeof(CHashImport), task.data_heap));
       if (!rec.imported)
         return false;
-      MemSet(rec.imported, 0, sizeof(CLoadImport));
-      rec.imported->entry.sym.hash.str = StrNew(rec.name, task.data_heap);
-      if (!rec.imported->entry.sym.hash.str)
+      rec.imported->sym.hash.str = StrNew(rec.name, task.data_heap);
+      if (!rec.imported->sym.hash.str)
         return false;
-      rec.imported->entry.sym.hash.type = HTT_IMPORT_SYS_SYM;
-      rec.imported->entry.module_base = ModuleBase(module);
-      rec.imported->module = &module;
-      rec.imported->first = i;
-      size_t j = i + 1;
-      while (j < module.count && IsImport(module.records[j].type) &&
-             !*module.records[j].name)
-        j++;
-      rec.imported->past = j;
+      rec.imported->sym.hash.type = HTT_IMPORT_SYS_SYM;
+      rec.imported->module_base = ModuleBase(module);
     }
   }
   return true;
 }
 
-static void LoadOneImport(const CLoadImport &import, uint64_t address)
+static void LoadImportField(uint8_t *base, uint8_t type, uint32_t offset,
+                            uint64_t address)
 {
-  auto *base = import.entry.module_base;
-  for (size_t i = import.first; i < import.past; i++) {
-    const auto &rec = import.module->records[i];
-    size_t width = ImportWidth(rec.type);
-    auto *target = base + rec.value;
-    uint64_t value =
-        rec.type & 1 ? address
-                     : address - reinterpret_cast<uintptr_t>(target) - width;
-    MemCpy(target, &value, width);
+  const auto width = ImportWidth(type);
+  if (!width)
+    return;
+  auto *target = base + offset;
+  if (!(type & 1))
+    address -= reinterpret_cast<uintptr_t>(target) + width;
+  MemCpy(target, &address, width);
+}
+
+// Kernel/KLoad.HC::LoadOneImport. A HolyC caller can create a CHashImport
+// directly. Only the first patch in the group carries the symbol name.
+static void LoadOneImport(const CHashImport &entry, uint64_t address)
+{
+  auto *src = entry.module_header_entry;
+  if (!src || !IsImport(*src))
+    return;
+  const auto *name = reinterpret_cast<const char *>(src + 5);
+  auto *next = src + 6 + StrLen(name);
+  LoadImportField(entry.module_base, *src, ReadWidth(src + 1, 4), address);
+  while (IsImport(*next) && !next[5]) {
+    LoadImportField(entry.module_base, *next, ReadWidth(next + 1, 4), address);
+    next += 6;
   }
 }
 
@@ -190,9 +189,7 @@ static void SysSymImportsResolve(const char *name, CHashTable *table)
     auto *symbol = FindLinkSymbol(name, table);
     if (!symbol)
       return;
-    auto &import = *reinterpret_cast<CLoadImport *>(entry);
-    LoadOneImport(import, LinkAddress(*symbol));
-    import.module->unresolved--;
+    LoadOneImport(*reinterpret_cast<CHashImport *>(entry), LinkAddress(*symbol));
     entry->type = HTT_INVALID;
   }
 }
@@ -281,10 +278,19 @@ static void LoadPass1(CLoadedModule &module, CHashTable *table, unsigned flags)
     }
     if (rec.imported) {
       if (auto *entry = FindLinkSymbol(rec.name, table)) {
-        LoadOneImport(*rec.imported, LinkAddress(*entry));
-        HashDel(&rec.imported->entry.sym.hash);
+        auto address = LinkAddress(*entry);
+        LoadImportField(base, rec.type, rec.value, address);
+        while (i + 1 < module.count) {
+          const auto &site = module.records[i + 1];
+          if (!IsImport(site.type) || *site.name)
+            break;
+          LoadImportField(base, site.type, site.value, address);
+          ++i;
+        }
+        HashDel(&rec.imported->sym.hash);
+        rec.imported = nullptr;
       } else {
-        HashAdd(&rec.imported->entry.sym.hash, table);
+        HashAdd(&rec.imported->sym.hash, table);
         module.unresolved++;
         if (!(flags & LDF_SILENT)) {
           SerialPutS("Unresolved Reference:");
@@ -292,7 +298,6 @@ static void LoadPass1(CLoadedModule &module, CHashTable *table, unsigned flags)
           SerialPutS("\r\n");
         }
       }
-      rec.imported = nullptr;
     }
     if (rec.offsets && (rec.type != IET_ABS_ADDR || !(flags & LDF_NO_ABSS))) {
       size_t width = rec.type >= IET_DATA_HEAP ? 8 : 4;
@@ -305,6 +310,16 @@ static void LoadPass1(CLoadedModule &module, CHashTable *table, unsigned flags)
       }
     }
   }
+  // A later export in this pass may have satisfied an earlier import.
+  // Capture the count for the compiler startup check before returning
+  // ownership of the pending records to the task's hash table.
+  if (module.unresolved)
+    for (size_t i = 0; i < module.count; ++i) {
+      auto &rec = module.records[i];
+      if (rec.imported && rec.imported->sym.hash.type == HTT_INVALID)
+        --module.unresolved;
+      rec.imported = nullptr;
+    }
 }
 
 extern "C" void LoadPass2Cpp(const uint8_t *src, uint8_t *module_base, int64_t)
@@ -546,7 +561,7 @@ static CLoadedModule *LoadImage(uint8_t *&input, size_t size, const char *path,
     if (rec.offsets)
       rec.offsets = module->image + (rec.offsets - input);
     if (rec.imported)
-      rec.imported->entry.module_header_entry = rec.raw;
+      rec.imported->module_header_entry = rec.raw;
   }
   if (retained)
     module->owns_image = true;

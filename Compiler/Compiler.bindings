@@ -1027,6 +1027,7 @@ import data sys_task_being_scrn_updated sys_task_being_scrn_updated
 import data sys_os_version sys_os_version
 import data sys_var_init_flag SYS_VAR_INIT_FLAG
 import data sys_var_init_val SYS_VAR_INIT_VAL
+import data sys_num_spawned_tasks sys_num_spawned_tasks
 import data sys_winmgr_task sys_winmgr_task
 import data text text
 import data winmgr winmgr

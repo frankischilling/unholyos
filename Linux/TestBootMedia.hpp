@@ -628,7 +628,8 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             std::ranges::all_of(ac_imports, [&](auto name) {
               return import_names.contains("__unholyos_sysv." + std::string(name));
             }) &&
-            data_imports == 60 && import_names.contains("doldoc") &&
+            data_imports == 61 && import_names.contains("doldoc") &&
+            import_names.contains("sys_num_spawned_tasks") &&
             import_names.contains("SYS_COMPILE_TIME") &&
             import_names.contains("sys_os_version") &&
             import_names.contains("ode_update") &&

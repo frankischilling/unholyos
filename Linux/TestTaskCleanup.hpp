@@ -25,8 +25,30 @@ static void VerifyTaskCleanup(CCharacterGraphicsTest &test, unsigned cpus)
   for (size_t i = 0; i < count; i++)
     Check(ReadLE(data, i * 8, 8) == 1,
           ("Task cleanup check " + std::to_string(i) + " failed").c_str());
+  test.upload(fs::absolute("Linux/Fixtures/TaskBindingsProbe.HC"), true, true, true);
+  test.cmd("    TaskBindingsRun;");
+  constexpr size_t binding_count = 24;
+  const auto [checks, addresses, processors] =
+      test.addresses("TBRESULT ", {binding_count * 8, 7 * 8, 8}, 800);
+  Check(processors == cores, "Processor count address changed");
+  const auto bindings = FileRead(
+      CaptureGuestFile(vm, test.dir / "bindings.bin", checks, binding_count * 8));
+  if (!test.reference) {
+    const auto code = ReadPhysical<7>(vm, addresses);
+    constexpr const char *names[]{"sys_num_spawned_tasks", "SYS_MP_CNT_INITIAL",
+                                  "SYS_MP_CNT_LOCK", "_TASK_CONTEXT_RESTORE",
+                                  "_TASK_END_NOW", "InputFilterTask",
+                                  "SysSymImportsResolve"};
+    for (size_t i = 0; i < std::size(names); i++)
+      Check(code[i] == ReadBootExport(vm, names[i]),
+            (std::string("Unexpected task binding for ") + names[i]).c_str());
+  }
+  for (size_t i = 0; i < binding_count; i++)
+    Check(ReadLE(bindings, i * 8, 8) == 1,
+          ("Task binding check " + std::to_string(i) + " failed").c_str());
   test.cmd("6*7;");
   test.wait_text("ans=0x0000002A=42");
-  std::cout << "Task cleanup matched " << count << " checks with " << cpus
+  std::cout << "Task cleanup matched " << count << " checks and "
+            << binding_count << " binding checks with " << cpus
             << (cpus == 1 ? " CPU\n" : " CPUs\n");
 }

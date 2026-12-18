@@ -1114,7 +1114,9 @@ static_assert(sizeof(CHashGlblVar) == 136 &&
               offsetof(CHashGlblVar, heap_glbl) == 128);
 
 static_assert(sizeof(CHash) == 24 && sizeof(CHashSrcSym) == 64 &&
-              sizeof(CHashExport) == 72 && sizeof(CHashImport) == 80);
+              sizeof(CHashExport) == 72 && sizeof(CHashImport) == 80 &&
+              offsetof(CHashImport, module_base) == 64 &&
+              offsetof(CHashImport, module_header_entry) == 72);
 static_assert(sizeof(CHashGeneric) == 48 &&
               offsetof(CHashGeneric, user_data0) == 24 &&
               offsetof(CHashGeneric, user_data2) == 40);

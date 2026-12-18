@@ -532,10 +532,11 @@ static CCompilerState VerifyCompiler(CMonitor &vm, const fs::path &dir,
     const auto found = symbols.imports.find(unresolved);
     Check(found != symbols.imports.end() && found->second.size() == 1,
           "Missing unresolved compiler import record");
-    const auto pending = ReadPhysical<13>(vm, found->second[0]);
-    Check(pending[8] == base && pending[10] == module && pending[11] < records.size() &&
-              pending[12] <= records.size() && pending[11] < pending[12] &&
-              pending[9] == image + records[pending[11]].offset,
+    const auto pending = ReadPhysical<sizeof(CHashImport) / 8>(vm, found->second[0]);
+    const auto site = std::ranges::find_if(records, [&](const auto &record) {
+      return (record.type == 8 || record.type == 11) && record.name == unresolved;
+    });
+    Check(site != records.end() && pending[8] == base && pending[9] == image + site->offset,
           "Unresolved compiler import belongs to the wrong module");
   }
   const auto owner = ReadPhysical<1>(vm, 0x100300 + 0x28)[0];

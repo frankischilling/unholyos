@@ -72,6 +72,7 @@
       KERNEL_EXPORT("SYS_VAR_INIT_FLAG", reinterpret_cast<uintptr_t>(&sys_var_init_flag))
       KERNEL_EXPORT("SYS_VAR_INIT_VAL", reinterpret_cast<uintptr_t>(&sys_var_init_val))
       KERNEL_EXPORT("adam_task", reinterpret_cast<uintptr_t>(&adam_task))
+      KERNEL_EXPORT("sys_num_spawned_tasks", reinterpret_cast<uintptr_t>(&sys_num_spawned_tasks))
       KERNEL_EXPORT("rev_bits_table", reinterpret_cast<uintptr_t>(&rev_bits_table))
       KERNEL_EXPORT("set_bits_table", reinterpret_cast<uintptr_t>(&set_bits_table))
       KERNEL_EXPORT("sys_os_version", reinterpret_cast<uintptr_t>(&sys_os_version))

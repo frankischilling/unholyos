@@ -288,6 +288,8 @@ public:
     Check(speaker_functions==std::set<std::string>{"Snd","SndRst","Ona2Freq","Freq2Ona",
               "ScrnCast","Beep","Mute","IsMute"} && capture_data,
           "Missing kernel speaker or capture bindings");
+    Check(task_symbols.size()==std::size(task_bindings),
+          "Missing task or loader declarations");
     Check(report_symbols.size()==std::size(reports),
           "Missing CPU report or help index declarations");
     Check(registry_symbols.size()==27,"Missing registry or install declarations");
@@ -438,6 +440,42 @@ private:
   std::set<std::string> registry_symbols;
   std::set<std::string> sound_functions,sound_defines,shortcut_functions,screen_functions;
   std::set<std::string> recording_functions,speaker_functions;
+  std::set<std::string> task_symbols;
+  struct CTaskBinding {
+    const char *name,*symbol,*source;
+    uint32_t type;
+    uint16_t flags;
+  };
+  static constexpr CTaskBinding task_bindings[]{
+    {"adam_task","adam_task","KGlbls.HC.Z,8",HTT_GLBL_VAR,GVF_ALIAS},
+    {"sys_num_spawned_tasks","sys_num_spawned_tasks","KGlbls.HC.Z,9",HTT_GLBL_VAR,GVF_ALIAS},
+    {"cpu_structs","SYS_CPU_STRUCTS","KernelB.HH,238",HTT_GLBL_VAR,GVF_ALIAS},
+    {"mp_cnt","SYS_MP_CNT","KernelB.HH,239",HTT_GLBL_VAR,GVF_ALIAS},
+    {"mp_cnt_initial","SYS_MP_CNT_INITIAL","KernelB.HH,240",HTT_GLBL_VAR,GVF_ALIAS},
+    {"mp_cnt_lock","SYS_MP_CNT_LOCK","KernelB.HH,241",HTT_GLBL_VAR,GVF_ALIAS},
+    {"sys_semas","SYS_SEMAS","KernelB.HH,242",HTT_GLBL_VAR,GVF_ALIAS|GVF_ARRAY},
+    {"TaskContextRestore","_TASK_CONTEXT_RESTORE","Sched.HC.Z,99",HTT_FUN,FF__EXTERN},
+    {"TaskEndNow","_TASK_END_NOW","Sched.HC.Z,150",HTT_FUN,FF__EXTERN},
+    {"InputFilterTask","InputFilterTask","SerialDev/Message.HC.Z,1",HTT_FUN,0},
+    {"SysSymImportsResolve","SysSymImportsResolve","KLoad.HC.Z,55",HTT_FUN,FF_RET1},
+  };
+
+  bool TaskBinding(const std::string &name,uint32_t type,uint64_t source,
+                   uint64_t address,uint64_t flags,uint64_t import_name)
+  {
+    for (const auto &binding:task_bindings)
+      if (name==binding.name && type==binding.type) {
+        const std::string root=std::string_view(binding.source).starts_with("KernelB.")
+                                   ? "FL:::/Kernel/" : "FL:::/Doc/Source/Kernel/";
+        Check(source && ReadGuestName(vm,source)==root+binding.source &&
+                  address==boot_symbols->exports.at(binding.symbol) &&
+                  flags==binding.flags && !import_name && task_symbols.insert(name).second,
+              ("Invalid task binding "+name).c_str());
+        return true;
+      }
+    return false;
+  }
+
   std::set<std::string> report_symbols;
   struct CReportSymbol {
     const char *name;
@@ -1450,7 +1488,9 @@ private:
                   }
             }
             Members(fun[11],0,handlers,fun[3]);
-            if (const auto *home=HomeSignature(name)) {
+            if (TaskBinding(name,type,fun[3],fun[19],fun[10]>>48,fun[6]))
+              adam_runtime.insert(name);
+            else if (const auto *home=HomeSignature(name)) {
               Check((uint16_t(fun[10] >> 48) & FF__EXTERN) &&
                         !fun[5] && bool(fun[11])==bool(home->argc) &&
                         uint32_t(fun[17])==home->argc && fun[16] &&
@@ -1543,7 +1583,9 @@ private:
             const auto name = ReadGuestName(vm, var[1]);
             const bool registry=name=="sys_registry_doc" || name=="sys_msg_flags" ||
                                 name=="registry_version" || name=="ins_reg";
-            const bool from_source = var[3] && !registry && name!="music" && name!="scrncast";
+            const bool task_binding=TaskBinding(name,type,var[3],var[15],var[9],var[6]);
+            const bool from_source = var[3] && !registry && !task_binding &&
+                                     name!="music" && name!="scrncast";
             Allocation(address, from_source ? 0 : 1, sizeof(CHashGlblVar), name);
             String(var[1]);
             String(var[3]);
