@@ -30,6 +30,24 @@ constexpr int64_t ICF_ARG1_TO_F64=4,ICF_ARG1_TO_INT=8,ICF_ARG2_TO_F64=16,ICF_ARG
                   ICF_USE_UNSIGNED=0x80,ICF_USE_INT=0x100,ICF_RES_NOT_USED=0x200,
                   ICF_BY_VAL=0x800,ICF_PUSH_RES=0x2000,ICF_ALT_TEMPLATE=0x8000000;
 constexpr unsigned ICf_DONT_PUSH_FLOAT0=21,ICf_DONT_POP_FLOAT0=24,RTF_UNSIGNED=1;
+constexpr int64_t ICF_RES_WAS_STK=0x8000,ICF_ARG1_WAS_STK=0x10000,ICF_ARG2_WAS_STK=0x20000,
+                  ICG_NO_CVT_MASK=0x1FFFFFF00,CCF_NO_REG_OPT=0x40000;
+
+extern "C" void PrsPushCpp(CPrsStkABI &ps,int64_t val);
+extern "C" int64_t PrsPopCpp(CPrsStkABI &ps);
+extern "C" void OptSetNOP1Cpp(CIntermediateCodeABI &i);
+extern "C" void OptSetNOP2Cpp(CIntermediateCodeABI &i,int64_t stk_delta=1);
+extern "C" CIntermediateCodeABI *OptFreeCpp(CIntermediateCodeABI *i);
+extern "C" CIntermediateCodeABI *OptLag1Cpp(CIntermediateCodeABI *i);
+extern "C" void CmpMinTypePointedCpp(CIntermediateCodeABI &i,int64_t pt1);
+extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);
+void OptStackCheck(CCmpCtrl &cc);
+void OptStackTrace(CCmpCtrl &cc,const CIntermediateCodeABI &i,int64_t depth);
+
+inline bool ICMode(const CICArg &a,unsigned mask)
+{
+  return a.type.mode&(mask>>8);
+}
 
 extern "C" void ICPutCpp(const CCmpCtrl &cc,const CIntermediateCodeABI &i);
 void COCTraceHeader(uint64_t pass);

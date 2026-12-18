@@ -402,6 +402,10 @@ Linux/make_tosz
   selected operand forms and pass masks, direct warning and exception
   calls, command input and source maps. The native parser still records
   its own indexed instructions for `COCCompile` and pass tracing.
+- HolyC callers can run `OptPass5`, `OptIC6`, `OptPass6Lag` and
+  `OptPass6` on linked records. `OptStackProbe.HC` supplies the parser
+  stack and operand modes that earlier passes normally produce. The
+  complete linked pipeline from `PrsLib.HC::COCCompile` is still open.
 - `Compiler/OptLib.UCPP` exports the linked optimizer routines from
   `Compiler/OptLib.HC`. `OptLibProbe.HC` and `OptBrProbe.HC` exercise
   the instruction queues, numeric conversions, comparison flags,

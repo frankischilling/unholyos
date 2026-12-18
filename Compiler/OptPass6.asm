@@ -1,0 +1,15 @@
+BITS 64
+%include "Kernel/KernelA.inc"
+SECTION .text
+
+GLOBAL OptIC6HC
+EXTERN OptIC6Cpp
+HOLYC_CPP OptIC6HC,OptIC6Cpp,1,1
+
+GLOBAL OptPass6LagHC
+EXTERN OptPass6LagCpp
+HOLYC_CPP OptPass6LagHC,OptPass6LagCpp,6
+
+GLOBAL OptPass6HC
+EXTERN OptPass6Cpp
+HOLYC_CPP OptPass6HC,OptPass6Cpp,1

@@ -1,4 +1,147 @@
-#include "CompilerA.UHPP"
+#include "CompilerB.UHPP"
+
+// Compiler/OptPass6.HC, Terry A. Davis.
+extern "C" uint8_t OptIC6Cpp(CIntermediateCodeABI &i)
+{
+  if (i.base.ic_code<IC_IMM_I64)
+    return false;
+  auto *prev=OptLag1Cpp(&i);
+  if (!prev || prev->base.ic_code!=IC_ADD_CONST || i.base.ic_code!=IC_DEREF ||
+      !(i.ic_flags&ICF_ARG1_WAS_STK) || !ICMode(i.arg1,MDF_REG) ||
+      !ICMode(prev->res,MDF_REG) || prev->ic_data<INT32_MIN || prev->ic_data>INT32_MAX ||
+      (cmp.non_ptr_vars_mask&(1ULL<<(prev->arg1.reg&63))))
+    return false;
+  i.base.ic_code=IC_MOV;
+  i.arg1.type={i.arg1_type_pointed_to,MDF_DISP>>8};
+  i.arg1.disp=prev->ic_data;
+  if (ICMode(prev->arg1,MDF_REG)) {
+    i.ic_flags=(i.ic_flags&~ICF_ARG1_WAS_STK)|prev->ic_flags;
+    i.arg1.reg=prev->arg1.reg;
+    OptSetNOP2Cpp(*prev,-1);
+  } else
+    prev->base.ic_code=IC_MOV;
+  return true;
+}
+
+static void OptStackReg(CICArg &a,uint16_t reg)
+{
+  a.type.mode=MDF_REG>>8;
+  a.reg=reg;
+  a.disp=0;
+}
+
+extern "C" void OptPass6LagCpp(CCmpCtrl &cc,CPrsStkABI &ps,CIntermediateCodeABI &i,
+                               int64_t &depth,int64_t size,int64_t &clobbered)
+{
+  auto sp=depth,mask=clobbered;
+  const auto code=i.base.ic_code;
+  if ((i.ic_flags&ICF_PASS_TRACE) && (cc.saved_pass_trace&(1<<6)))
+    OptStackTrace(cc,i,sp);
+  if (code==IC_CALL_START) {
+    int64_t saved=size==1 && sp>0 ? REGG_STK_TMP : 0;
+    if (auto *fun=reinterpret_cast<CHashFun *>(i.ic_data)) {
+      if (fun->cls.flags&FF_INTERNAL)
+        saved=0;
+      else {
+        saved&=fun->clobbered_reg_mask;
+        mask|=fun->clobbered_reg_mask;
+      }
+    }
+    i.ic_data=saved;
+    PrsPushCpp(ps,sp);
+    PrsPushCpp(ps,saved);
+  } else if (code==IC_CALL_END) {
+    i.ic_data=PrsPopCpp(ps);
+    sp=PrsPopCpp(ps);
+  } else if (code==IC_CALL_END2) {
+    --ps.ptr;
+    sp=PrsPopCpp(ps);
+  }
+  if (intermediate_code_table[code].arg_cnt==IS_V_ARG)
+    sp-=i.ic_data>>3;
+  constexpr unsigned tmp=__builtin_ctz(REGG_STK_TMP);
+  if (ICMode(i.arg2,MDF_STK) && --sp<size)
+    OptStackReg(i.arg2,tmp);
+  if (ICMode(i.arg1,MDF_STK) && --sp<size)
+    OptStackReg(i.arg1,tmp);
+  if (ICMode(i.res,MDF_STK) && !(i.ic_flags&ICF_PUSH_RES) && ++sp<=size) {
+    OptStackReg(i.res,tmp);
+    mask|=REGG_STK_TMP;
+  }
+  while (OptIC6Cpp(i))
+    ;
+  if (i.res.type.raw_type!=RT_F64 && !(i.ic_flags&ICF_USE_F64))
+    i.ic_flags|=ICF_USE_INT;
+  depth=sp;
+  clobbered=mask;
+}
+
+static bool OptDirectStore(const CIntermediateCodeABI &i,const CIntermediateCodeABI &prev)
+{
+  const auto code=prev.base.ic_code;
+  return i.base.ic_code==IC_ASSIGN && (i.ic_flags&ICF_BY_VAL) &&
+         (i.ic_flags&ICF_RES_NOT_USED) && code!=IC_CALL_END &&
+         code!=IC_CALL_END2 && code!=IC_SET_RAX &&
+         !(i.ic_flags&(ICF_ARG2_TO_F64|ICF_ARG2_TO_INT)) &&
+         !(prev.ic_flags&(ICF_RES_TO_F64|ICF_RES_TO_INT));
+}
+
+extern "C" void OptPass6Cpp(CCmpCtrl &cc)
+{
+  int64_t sp=0,mask=REGG_CLOBBERED;
+  auto &ps=*cc.ps;
+  ps.ptr=ps.ptr2=0;
+  const int64_t size=(cc.opts&(1LL<<OPTf_NO_REG_VAR)) || (cc.flags&CCF_NO_REG_OPT) ? 0 : 1;
+  auto *prev=&cmp.ic_nop,*current=prev;
+  CIntermediateCodeABI *old=nullptr;
+  for (auto *i=cc.coc.coc_head.next;i->base.ic_code;) {
+    auto *next=i->base.next;
+    if (i->base.ic_code>IC_NOP2) {
+      if (current && current->base.ic_code>IC_NOP2)
+        prev=current;
+      current=i;
+      if (ICMode(prev->res,MDF_STK) && !(prev->ic_flags&ICF_PUSH_RES)) {
+        if (ICMode(i->arg2,MDF_STK)) {
+          if (OptDirectStore(*i,*prev)) {
+            prev->res.type={i->arg1_type_pointed_to,i->arg1.type.mode};
+            prev->res.reg=i->arg1.reg;
+            prev->res.disp=i->arg1.disp;
+            prev->ic_flags=(prev->ic_flags&~(ICF_RES_NOT_USED|ICF_RES_WAS_STK)) |
+                           (i->ic_flags&~(ICF_BY_VAL|ICF_ARG1_WAS_STK|ICF_ARG2_WAS_STK));
+            old=nullptr;
+            OptSetNOP1Cpp(*i);
+            current=nullptr;
+          } else {
+            OptStackReg(i->arg2,0);
+            OptStackReg(prev->res,0);
+          }
+        } else if (ICMode(i->arg1,MDF_STK)) {
+          const unsigned reg=intermediate_code_table[i->base.ic_code].arg_cnt==IS_2_ARG ? 8 : 0;
+          OptStackReg(i->arg1,reg);
+          OptStackReg(prev->res,reg);
+        }
+      }
+      // OptPass6.HC compares the PUSH_RES type with MDF_STK without assigning it.
+      if (old!=prev) {
+        if (prev->base.ic_code>IC_NOP2)
+          OptPass6LagCpp(cc,ps,*prev,sp,size,mask);
+        old=prev;
+      }
+    }
+    if (i->base.ic_code<=IC_NOP2)
+      OptFreeCpp(i);
+    i=next;
+  }
+  OptStackCheck(cc);
+  if (auto *fun=cc.htc.fun) {
+    fun->used_reg_mask=(fun->used_reg_mask&~REGG_STK_TMP)|mask;
+    fun->clobbered_reg_mask=mask;
+    if ((cc.flags&CCF_PASS_TRACE_PRESENT) && (cc.saved_pass_trace&(1<<6))) {
+      const uint64_t args[]{fun->used_reg_mask,uint64_t(mask)};
+      PrintCpp("Used      Reg Mask:%04X\nClobbered Reg Mask:%04X\n",2,args);
+    }
+  }
+}
 
 static bool OptStackBinary(CICode op)
 {
