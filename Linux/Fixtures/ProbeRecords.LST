@@ -42,4 +42,10 @@ PrsExprProbe
 PrsDeclProbe
 PrsInitProbe
 PrsCallProbe
+PrsFlowProbe
+PrsCasesProbe
+PrsGlblProbe
+PrsGuardProbe
+PrsBlockProbe
+PrsInlineProbe
 AsmFixProbe

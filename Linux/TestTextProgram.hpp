@@ -236,6 +236,12 @@ static bool IsLexQueryProbe(std::string_view mode)
          mode == "--prs-decl-reference" || mode == "--prs-decl-module-reference" ||
          mode == "--prs-init-reference" || mode == "--prs-init-module-reference" ||
          mode == "--prs-call-reference" || mode == "--prs-call-module-reference" ||
+         mode == "--prs-flow-reference" || mode == "--prs-flow-module-reference" ||
+         mode == "--prs-cases-reference" || mode == "--prs-cases-module-reference" ||
+         mode == "--prs-glbl-reference" || mode == "--prs-glbl-module-reference" ||
+         mode == "--prs-guard-reference" || mode == "--prs-guard-module-reference" ||
+         mode == "--prs-block-reference" || mode == "--prs-block-module-reference" ||
+         mode == "--prs-inline-reference" || mode == "--prs-inline-module-reference" ||
          mode == "--asm-fix-reference" || mode == "--asm-fix-module-reference" ||
          mode == "--lex-save-points" || mode == "--lex-save-points-reference" ||
          mode == "--size-offset" || mode == "--size-offset-reference" ||
@@ -640,6 +646,78 @@ static int TestLexQueryProbe(int argc, char **argv, std::string_view mode)
     const CModuleFile source{fs::absolute("Linux/Fixtures/PrsCallProbe.HC"),
                              "PrsCallProbe.HC","prs-call-source"};
     const auto &probe=mode=="--prs-call-reference" ? source_probe : module_probe;
+    return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
+  }
+  if (mode=="--prs-flow-reference" || mode=="--prs-flow-module-reference") {
+    constexpr CTextProbe source_probe{"prs-flow","/PrsFlowProbe.HC","","Prs flow ",
+        "DONE","Prs flow FFFFFFFFFFFFFF CEB5B358CDBD8682 DONE\n",{},true,"B:/PrsFlowProbe.HC"};
+    constexpr CTextProbe module_probe{"prs-flow-module","/PrsFlowModuleProbe.HC","",
+        "Prs flow ","PrsFlow AOT DONE",
+        "Prs flow FFFFFFFFFFFFFF CEB5B358CDBD8682 DONE\nPrsFlow compile 0\nPrsFlow load 1\nPrsFlow AOT DONE\n",
+        {},true};
+    const CModuleFile source{fs::absolute("Linux/Fixtures/PrsFlowProbe.HC"),
+                             "PrsFlowProbe.HC","prs-flow-source"};
+    const auto &probe=mode=="--prs-flow-reference" ? source_probe : module_probe;
+    return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
+  }
+  if (mode=="--prs-cases-reference" || mode=="--prs-cases-module-reference") {
+    constexpr CTextProbe source_probe{"prs-cases","/PrsCasesProbe.HC","","Prs cases ",
+        "DONE","Prs cases FFFFFFFFFFFF BA48D8CE0B321F03 DONE\n",{},true,"B:/PrsCasesProbe.HC"};
+    constexpr CTextProbe module_probe{"prs-cases-module","/PrsCasesModuleProbe.HC","",
+        "Prs cases ","PrsCases AOT DONE",
+        "Prs cases FFFFFFFFFFFF BA48D8CE0B321F03 DONE\nPrsCases compile 0\nPrsCases load 1\nPrsCases AOT DONE\n",
+        {},true};
+    const CModuleFile source{fs::absolute("Linux/Fixtures/PrsCasesProbe.HC"),
+                             "PrsCasesProbe.HC","prs-cases-source"};
+    const auto &probe=mode=="--prs-cases-reference" ? source_probe : module_probe;
+    return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
+  }
+  if (mode=="--prs-glbl-reference" || mode=="--prs-glbl-module-reference") {
+    constexpr CTextProbe source_probe{"prs-glbl","/PrsGlblProbe.HC","","Prs glbl ",
+        "DONE","Prs glbl FFFFF DONE\n",{},true,"B:/PrsGlblProbe.HC"};
+    constexpr CTextProbe module_probe{"prs-glbl-module","/PrsGlblModuleProbe.HC","",
+        "Prs glbl ","PrsGlbl AOT DONE",
+        "Prs glbl FFFFF DONE\nPrsGlbl compile 0\nPrsGlbl load 1\nPrsGlbl AOT DONE\n",
+        {},true};
+    const CModuleFile source{fs::absolute("Linux/Fixtures/PrsGlblProbe.HC"),
+                             "PrsGlblProbe.HC","prs-glbl-source"};
+    const auto &probe=mode=="--prs-glbl-reference" ? source_probe : module_probe;
+    return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
+  }
+  if (mode=="--prs-guard-reference" || mode=="--prs-guard-module-reference") {
+    constexpr CTextProbe source_probe{"prs-guard","/PrsGuardProbe.HC","","Prs guard ",
+        "DONE","Prs guard FFFFF DONE\n",{},true,"B:/PrsGuardProbe.HC"};
+    constexpr CTextProbe module_probe{"prs-guard-module","/PrsGuardModuleProbe.HC","",
+        "Prs guard ","PrsGuard AOT DONE",
+        "Prs guard FFFFF DONE\nPrsGuard compile 0\nPrsGuard load 1\nPrsGuard AOT DONE\n",
+        {},true};
+    const CModuleFile source{fs::absolute("Linux/Fixtures/PrsGuardProbe.HC"),
+                             "PrsGuardProbe.HC","prs-guard-source"};
+    const auto &probe=mode=="--prs-guard-reference" ? source_probe : module_probe;
+    return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
+  }
+  if (mode=="--prs-block-reference" || mode=="--prs-block-module-reference") {
+    constexpr CTextProbe source_probe{"prs-block","/PrsBlockProbe.HC","","Prs block ",
+        "DONE","Prs block FFFF DONE\n",{},true,"B:/PrsBlockProbe.HC"};
+    constexpr CTextProbe module_probe{"prs-block-module","/PrsBlockModuleProbe.HC","",
+        "Prs block ","PrsBlock AOT DONE",
+        "Prs block FFFF DONE\nPrsBlock compile 0\nPrsBlock load 1\nPrsBlock AOT DONE\n",
+        {},true};
+    const CModuleFile source{fs::absolute("Linux/Fixtures/PrsBlockProbe.HC"),
+                             "PrsBlockProbe.HC","prs-block-source"};
+    const auto &probe=mode=="--prs-block-reference" ? source_probe : module_probe;
+    return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
+  }
+  if (mode=="--prs-inline-reference" || mode=="--prs-inline-module-reference") {
+    constexpr CTextProbe source_probe{"prs-inline","/PrsInlineProbe.HC","","Prs inline ",
+        "DONE","Prs inline FFFF DONE\n",stmt_exceptions,true,"B:/PrsInlineProbe.HC"};
+    constexpr CTextProbe module_probe{"prs-inline-module","/PrsInlineModuleProbe.HC","",
+        "Prs inline ","PrsInline AOT DONE",
+        "Prs inline FFFF DONE\nPrsInline compile 0\nPrsInline load 1\nPrsInline AOT DONE\n",
+        stmt_exceptions,true};
+    const CModuleFile source{fs::absolute("Linux/Fixtures/PrsInlineProbe.HC"),
+                             "PrsInlineProbe.HC","prs-inline-source"};
+    const auto &probe=mode=="--prs-inline-reference" ? source_probe : module_probe;
     return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
   }
   if (mode=="--asm-fix-reference" || mode=="--asm-fix-module-reference") {

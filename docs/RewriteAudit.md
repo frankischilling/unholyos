@@ -428,8 +428,11 @@ Linux/make_tosz
   use the linked parser in `Compiler/PrsExp.UCPP`. The four parser probes
   cover precedence, calls, declarations, globals and static initializers.
   `PrsClass` and `PrsFunJoin` parse class bodies and function headers.
-  The native statement compiler still builds indexed trees. Parsing
-  entire functions and statements through the linked API remains open.
+- `PrsStmt` and `LexStmt2Bin` parse complete functions and statements
+  into linked records. The six [statement probes](SourceLayout.md#linked-statements-and-functions)
+  exercise JIT functions, AOT storage, nested control flow, inline
+  assembly, stream blocks and errors. The native command loop and module
+  compiler still use the indexed parser in `Compiler/PrsStmtNative.UCPP`.
 - `Compiler/OptLib.UCPP` exports the linked optimizer routines from
   `Compiler/OptLib.HC`. `OptLibProbe.HC` and `OptBrProbe.HC` exercise
   the instruction queues, numeric conversions, comparison flags,

@@ -445,6 +445,17 @@ export PrsDotDotDotHC PrsDotDotDot
 export PrsVarLstHC PrsVarLst
 export PrsClassHC PrsClass
 export PrsFunJoinHC PrsFunJoin
+export PrsFunHC PrsFun
+export PrsGlblVarLstHC PrsGlblVarLst
+export PrsIfHC PrsIf
+export PrsWhileHC PrsWhile
+export PrsDoWhileHC PrsDoWhile
+export PrsForHC PrsFor
+export PrsSwitchHC PrsSwitch
+export PrsNoWarnHC PrsNoWarn
+export PrsStreamBlkHC PrsStreamBlk
+export PrsTryBlkHC PrsTryBlk
+export PrsStmtHC PrsStmt
 export COCCompileHC COCCompile
 export MapFileWriteHC MapFileWrite
 export LexStmt2BinHC LexStmt2Bin

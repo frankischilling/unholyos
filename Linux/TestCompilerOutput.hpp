@@ -221,6 +221,7 @@ constexpr std::string_view var_init_runtime_output =
 constexpr std::string_view function_ptr_cast_output =
     "Function pointer casts 7F DONE\n";
 constexpr std::string_view compiler_exception[]{"Compiler"};
+constexpr std::string_view stmt_exceptions[]{"Compiler","Compiler","Compiler","Compiler"};
 constexpr std::string_view undefined_extern_exception[]{"UndefExt"};
 constexpr CTextProbe direct_cast_reject_probe{
     "direct-cast-reject", "/FunctionPtrCastRejectProbe.HC", "", "Direct cast rejected ",
@@ -407,6 +408,30 @@ const CTextProbe function_records_probes[]{
      "Prs call FFFFFF DONE\n", {}, true},
     {"prs-call-aot", "/PrsCallProbe.BIN.Z", "", "Prs call ", "DONE",
      "Prs call FFFFFF DONE\n", {}, true},
+    {"prs-flow", "/PrsFlowProbe.HC", "", "Prs flow ", "DONE",
+     "Prs flow FFFFFFFFFFFFFF CEB5B358CDBD8682 DONE\n", {}, true},
+    {"prs-flow-aot", "/PrsFlowProbe.BIN.Z", "", "Prs flow ", "DONE",
+     "Prs flow FFFFFFFFFFFFFF CEB5B358CDBD8682 DONE\n", {}, true},
+    {"prs-cases", "/PrsCasesProbe.HC", "", "Prs cases ", "DONE",
+     "Prs cases FFFFFFFFFFFF BA48D8CE0B321F03 DONE\n", {}, true},
+    {"prs-cases-aot", "/PrsCasesProbe.BIN.Z", "", "Prs cases ", "DONE",
+     "Prs cases FFFFFFFFFFFF BA48D8CE0B321F03 DONE\n", {}, true},
+    {"prs-glbl", "/PrsGlblProbe.HC", "", "Prs glbl ", "DONE",
+     "Prs glbl FFFFF DONE\n", {}, true},
+    {"prs-glbl-aot", "/PrsGlblProbe.BIN.Z", "", "Prs glbl ", "DONE",
+     "Prs glbl FFFFF DONE\n", {}, true},
+    {"prs-guard", "/PrsGuardProbe.HC", "", "Prs guard ", "DONE",
+     "Prs guard FFFFF DONE\n", {}, true},
+    {"prs-guard-aot", "/PrsGuardProbe.BIN.Z", "", "Prs guard ", "DONE",
+     "Prs guard FFFFF DONE\n", {}, true},
+    {"prs-block", "/PrsBlockProbe.HC", "", "Prs block ", "DONE",
+     "Prs block FFFF DONE\n", {}, true},
+    {"prs-block-aot", "/PrsBlockProbe.BIN.Z", "", "Prs block ", "DONE",
+     "Prs block FFFF DONE\n", {}, true},
+    {"prs-inline", "/PrsInlineProbe.HC", "", "Prs inline ", "DONE",
+     "Prs inline FFFF DONE\n", stmt_exceptions, true},
+    {"prs-inline-aot", "/PrsInlineProbe.BIN.Z", "", "Prs inline ", "DONE",
+     "Prs inline FFFF DONE\n", stmt_exceptions, true},
     {"asm-fix", "/AsmFixProbe.HC", "", "Asm fix ", "DONE",
      "Asm fix FFFFFFFFFFF DONE\n", compiler_exception, true},
     {"asm-fix-aot", "/AsmFixProbe.BIN.Z", "", "Asm fix ", "DONE",

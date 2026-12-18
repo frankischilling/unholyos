@@ -1,8 +1,6 @@
 #include "CompilerB.UHPP"
 
 // Linked initializers and declarations from Terry A. Davis's Compiler/PrsVar.HC.
-extern "C" void AOTStoreCodeU8AtCpp(CCmpCtrl &cc,size_t rip,int64_t argc,const uint64_t *argv);
-
 static uint8_t *PrsBuffer(size_t size,bool data)
 {
   auto *task=CurrentTask();
@@ -424,11 +422,8 @@ static void PrsStatic(CCmpCtrl &cc,CMemberLst &m,int64_t size,int64_t old)
     LexCpp(cc);
     PrsStaticInitCpp(cc,m,2);
     LexPopNoRestoreCpp(cc);
-    if (aot)
-      for (int64_t j=0;j<size;j++) {
-        uint64_t v=m.static_data[j];
-        AOTStoreCodeU8AtCpp(cc,m.static_data_rip+j,1,&v);
-      }
+    if (aot && size>0)
+      AOTPatchBytes(cc,m.static_data_rip,m.static_data,size);
     m.use_cnt=0;
     cc.flags|=CCF_DONT_MAKE_RES;
   }
