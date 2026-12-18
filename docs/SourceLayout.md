@@ -8766,13 +8766,20 @@ to the older files, such as `ChkDsk` and `PrtDsk`, still open the archived
 sources. The index omits ambiguous names of equal priority unless a
 documented anchor resolves them.
 
-When a routine exists only in the HolyC archive and has a unique
-`extern "C"` definition at the corresponding `.UCPP` path, the symbol
-index accepts either the original name or a `Cpp` suffix. For example,
-`CmdLinePmt` points to `Compiler/CMisc.UCPP` and `PrsAsmBlk` points
-to `PrsAsmBlkCpp` in `Compiler/Asm.UCPP`. File links to
-`Compiler/Asm.HC` still open the original. An installed HolyC file
-keeps its own symbols, and explicit anchors take priority.
+For a routine found only in the HolyC archive, the index looks for its
+definition in the corresponding `.UCPP` file. It prefers an `extern "C"`
+entry point with the original name or a `Cpp` suffix. For example,
+`ICU8` points to `ICU8Cpp` in `Compiler/BackLib.UCPP`, which also has a
+private `ICU8` helper. Without an entry point, a unique C++ definition
+such as `SysGrInit` in `Kernel/KMain.UCPP` supplies the target. The index
+ignores forward declarations and keeps the original source when two
+definitions have equal priority.
+
+The editor follows a live symbol's valid source link first. For example,
+`MN:LexGetChar` opens the adapter in `Compiler/Lex.asm` while the index
+records the body in `Compiler/Lex.UCPP`. File links to `Kernel/KMain.HC`
+still open the original. An installed HolyC file keeps its own symbols,
+and explicit anchors take priority in the index.
 
 For a HolyC class or union with one matching native definition, the index
 points to its `.UHPP` record. Forward declarations do not count. The

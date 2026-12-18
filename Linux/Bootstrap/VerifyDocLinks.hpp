@@ -55,6 +55,8 @@ static void VerifyDocLinks(const CFiles &dvd)
     const auto key=index.substr(pos,tab-pos);
     Require(previous<key && lookup(key)==index.data()+tab+1,"Wrong DolDoc lookup for "+key);
     check(index.substr(tab+1,nl-tab-1),key=="Yield" ? "_YIELD:" : key);
+    if (key=="ICU8" || key=="AsmHashLoad")
+      check(index.substr(tab+1,nl-tab-1),key+"Cpp(");
     previous=key;
     pos=nl+1;
     symbols++;
@@ -67,6 +69,7 @@ static void VerifyDocLinks(const CFiles &dvd)
   check("Doc/Source/Compiler/Asm.HC,395","PrsAsmInst");
   check("Doc/Source/Compiler/Asm.HC,904","PrsAsmBlk");
   for (const char *target:{"GrBlot\tAdam/Gr/GrBitMap.HC,71",
+                           "IntDivZero\tDoc/Source/Kernel/KInts.HC,150",
                            "GR2MV\tAdam/Gr/ScrnCast.HC,5",
                            "MV_FILE_MAX\tAdam/Gr/ScrnCast.HC,3",
                            "CPlannedDrv\tAdam/ABlkDev/DskPrt.HC,6",
@@ -103,6 +106,16 @@ static void VerifyDocLinks(const CFiles &dvd)
   for (const char *target:{"SettingsPush\tAdam/TaskSettings.UCPP",
                            "DocForm\tAdam/DolDoc/DocForm.UCPP",
                            "KMain\tKernel/KMain.UCPP",
+                           "SysGlblsInit\tKernel/KMain.UCPP",
+                           "SysGrInit\tKernel/KMain.UCPP",
+                           "TimersInit\tKernel/KMain.UCPP",
+                           "KeyDevInit\tKernel/KeyDev.UCPP",
+                           "JobRunOne\tKernel/Job.UCPP",
+                           "ATAPIReadBlks\tKernel/BlkDev/DskATA.UCPP",
+                           "FAT32Init\tKernel/BlkDev/FileSysFAT.UCPP",
+                           "RedSeaInit\tKernel/BlkDev/FileSysRedSea.UCPP",
+                           "EdInsLink\tAdam/DolDoc/DocWidgetWiz.UCPP",
+                           "LexGetChar\tCompiler/Lex.UCPP",
                            "COptReg\tCompiler/CompilerA.UHPP",
                            "CIntermediateStruct\tCompiler/CompilerA.UHPP",
                            "CIntermediateCode\tKernel/KernelACompiler.UHPP",
