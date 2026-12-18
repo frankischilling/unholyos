@@ -963,6 +963,7 @@ static bool CmpFillHash(CHashTable *table)
       {"DOCEF_NO_CLICK_ON", "0x400000000000000"},
       {"DOCEF_DONT_DRAW", "0x800000000000000"},
       {"GOD_BAD_BITS", "4"}, {"GOD_GOOD_BITS", "24"},
+      {"REGISTRY_FILENAME", "\"~/Registry.HC.Z\""},
       {"BIBLE_FILENAME", "\"::/Misc/Bible.TXT.Z\""}, {"LK_BIBLE_FIND", "8"},
       {"BOOT_SRC_NULL", "0"}, {"BOOT_SRC_ROM", "1"}, {"BOOT_SRC_RAM", "2"},
       {"BOOT_SRC_HARDDRV", "3"}, {"BOOT_SRC_DVD", "4"},

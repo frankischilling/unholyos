@@ -1,5 +1,52 @@
 #include "::/Demo/RegistryDemo.HC"
 
+U0 RegistryReload()
+{
+  CDoc *saved=sys_registry_doc,*loaded;
+  Bool (*cache)(),silent;
+  U0 (*init)();
+  CHash *entry;
+  I64 bits=0,flags=sys_msg_flags[0];
+  F64 version=registry_version;
+  cache=&RegCache;
+  init=&RegInit;
+  if (saved && (*cache)() && sys_registry_doc==saved) bits|=1;
+  if (!StrCmp(REGISTRY_FILENAME,"~/Registry.HC.Z")) bits|=2;
+  entry=HashFind("RegCache",Fs->hash_table,HTT_FUN);
+  if (entry && !(entry->type&HTF_PUBLIC)) bits|=4;
+  entry=HashFind("RegInit",Fs->hash_table,HTT_FUN);
+  if (entry && !(entry->type&HTF_PUBLIC)) bits|=8;
+  sys_registry_doc=NULL;
+  silent=Silent(ON);
+  if (!(*cache)() && Silent(OFF)) bits|=16;
+  loaded=sys_registry_doc;
+  if (loaded && (*cache)() && sys_registry_doc==loaded && !Silent(OFF)) bits|=32;
+  if (loaded && MHeapCtrl(loaded)==Fs->data_heap) bits|=64;
+  sys_registry_doc=DocNew("T:/Scratch.HC.Z");
+  RegWrite("Adam/SysMsgFlags","sys_msg_flags[0]++;\n");
+  RegWrite("Adam/SysRegVer","registry_version=2.0;\n");
+  sys_msg_flags[0]=12;
+  (*init)();
+  if (sys_msg_flags[0]==14 && registry_version==sys_os_version) bits|=128;
+  (*init)();
+  if (sys_msg_flags[0]==15 && registry_version==sys_os_version) bits|=256;
+  RegWrite("Adam/Throw","throw('RegTest');\n");
+  try {
+    (*init)();
+  } catch {
+    if (Fs->except_ch=='RegTest') bits|=512;
+    Fs->catch_except=TRUE;
+  }
+  sys_msg_flags[0]=flags;
+  registry_version=version;
+  DocDel(sys_registry_doc);
+  sys_registry_doc=saved;
+  DocDel(loaded);
+  Silent(silent);
+  "Registry reload %X DONE\n",bits;
+}
+RegistryReload;
+
 public U0 RegistryProbe()
 {
   I64 res=0,old_flags=sys_msg_flags[0];

@@ -7460,12 +7460,17 @@ the `.DD.Z` path the demo opens.
 
 `Adam/ARegistry.UCPP` follows `Adam/ARegistry.HC` for the cached
 `~/Registry.HC.Z` document, branch defaults, execution, counts, writes, and
-appends. The document belongs to Adam's heap. `Kernel/KMain.UCPP` initializes
-it after DolDoc is available and before spawning the user terminals, at
-the registry stage of the reference's `StartOS.HC`. The compiler exposes
-the registry document pointer, message flags array, and version fields with
-their HolyC types. The guest stores the two F64 version values as their
-64-bit representations on the C++ side.
+appends. At boot, Adam calls `RegInit` in `StartOS.UCPP`. The private HolyC
+function `RegCache` returns false on a miss and reads the document into the
+calling task's heap with output silenced. Later calls return true. Code
+that temporarily replaces the cache must restore it before the task exits.
+
+`RegInit` runs the Adam branch again after updating a mismatched version.
+The HolyC entry propagates branch exceptions. The startup caller checks
+the status and resulting version. The guest stores both F64 version values
+as their 64-bit representations on the C++ side. `CmpAdamSourceLinks` maps
+27 functions, globals, and defines to Terry A. Davis's declarations and
+help categories in `Adam/ARegistry.HC` and `Adam/InsReg.HC`.
 
 `RegDft` releases the document lock before dispatching an Adam entry and
 reacquires it to save. A caller waiting for Adam then allows Adam to enter
