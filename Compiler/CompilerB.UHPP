@@ -148,7 +148,7 @@ public:
   void RipAddress()
   {
     if (aot) {
-      const size_t rip = aot->size + size;
+      const size_t rip = aot->ctrl.rip + size;
       MoveRAX(rip);
       if (buf && !AOTRelAdd(*aot, rip + 2, nullptr, nullptr, IET_ABS_ADDR))
         failed = true;
@@ -238,7 +238,7 @@ public:
       return false;
     // RIP advances past any immediate following the displacement.
     if (aot) {
-      if (buf && !AOTRelAdd(*aot,aot->size+size+ins.count-4,symbol,nullptr,
+      if (buf && !AOTRelAdd(*aot,aot->ctrl.rip+size+ins.count-4,symbol,nullptr,
                             IET_REL_I32,int64_t(addend)-suffix))
         failed=true;
     } else {
@@ -379,9 +379,9 @@ public:
     if (aot || (jit_base && jit_base<=INT32_MAX &&
                 jit_span<=INT32_MAX-jit_base)) {
       Byte(0x68); // PUSH imm32
-      if (aot && buf && !AOTRelAdd(*aot,aot->size+size,nullptr,nullptr,IET_ABS_ADDR))
+      if (aot && buf && !AOTRelAdd(*aot,aot->ctrl.rip+size,nullptr,nullptr,IET_ABS_ADDR))
         failed=true;
-      Immediate((aot?aot->size:jit_base)+offset,4);
+      Immediate((aot?aot->ctrl.rip:jit_base)+offset,4);
     } else {
       Bytes(0x48,0x8D,0x1D); // LEA RBX,[RIP+disp32]
       Immediate(offset-(size+4),4);
@@ -395,7 +395,7 @@ public:
       Bytes(0x48, 0xB8); // MOV RAX,imm64
     else
       Bytes(0x48, 0x8D, 0x05); // LEA RAX,[RIP+disp32]
-    if (buf && !AOTRelAdd(*aot, aot->size + size, symbol, name))
+    if (buf && !AOTRelAdd(*aot, aot->ctrl.rip + size, symbol, name))
       failed = true;
     Immediate(0, name ? 8 : 4);
   }
@@ -403,7 +403,7 @@ public:
   void ImportAddress(CHashSrcSym &sym)
   {
     Byte(0xB8); // MOV EAX,imm32
-    if (buf && !AOTImportAdd(*aot,sym,aot->size+size,IET_IMM_U32))
+    if (buf && !AOTImportAdd(*aot,sym,aot->ctrl.rip+size,IET_IMM_U32))
       failed=true;
     Immediate(0,4);
     Bytes(0x48,0x63,0xC0); // MOVSXD RAX,EAX
@@ -412,7 +412,7 @@ public:
   void RelCall(const void *symbol)
   {
     Byte(0xE8); // CALL rel32
-    if (buf && !AOTRelAdd(*aot,aot->size+size,symbol,nullptr,IET_REL_I32))
+    if (buf && !AOTRelAdd(*aot,aot->ctrl.rip+size,symbol,nullptr,IET_REL_I32))
       failed=true;
     Immediate(0,4);
   }
@@ -423,7 +423,7 @@ public:
       Bytes(0x48,0xBB); // MOV RBX,imm64
     else
       Byte(0xE8); // CALL rel32
-    if (buf && !AOTImportAdd(*aot,sym,aot->size+size,
+    if (buf && !AOTImportAdd(*aot,sym,aot->ctrl.rip+size,
                              use_imm64 ? IET_IMM_I64 : IET_REL_I32))
       failed=true;
     Immediate(use_imm64 ? 0 : disp,use_imm64 ? 8 : 4);
@@ -439,7 +439,7 @@ public:
       return;
     }
     if (symbol->sym.hash.type&HTF_IMPORT)
-      ImportCall(symbol->sym,0u-static_cast<uint32_t>(aot->size+size+5));
+      ImportCall(symbol->sym,0u-static_cast<uint32_t>(aot->ctrl.rip+size+5));
     else
       RelCall(symbol);
   }
@@ -467,7 +467,7 @@ public:
   void HeapGlblAddress(CAOTHeapGlbl &glbl)
   {
     Bytes(0x48, 0xB8); // MOV RAX,imm64
-    if (buf && !AOTHeapGlblRefAdd(glbl, aot->size + size))
+    if (buf && !AOTHeapGlblRefAdd(glbl, aot->ctrl.rip + size))
       failed = true;
     Immediate(0, 8);
   }

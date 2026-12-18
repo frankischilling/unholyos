@@ -1722,9 +1722,9 @@ bool CCodeOut::ICSwitch(CIntermediateCode &node,const CIntermediateCode *code,
   }
 
   const auto address=[&](uint64_t offset) {
-    if (aot && buf && !AOTRelAdd(*aot,aot->size+size,nullptr,nullptr,IET_ABS_ADDR))
+    if (aot && buf && !AOTRelAdd(*aot,aot->ctrl.rip+size,nullptr,nullptr,IET_ABS_ADDR))
       failed=true;
-    Immediate((aot?aot->size:jit_base)+offset,4);
+    Immediate((aot?aot->ctrl.rip:jit_base)+offset,4);
   };
   // BackC.HC keeps the indexed load through JMP RBX at 17 bytes. The
   // padding lets layout choose a narrower table without moving any label.

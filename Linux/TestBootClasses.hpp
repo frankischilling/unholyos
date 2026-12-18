@@ -32,6 +32,8 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
         "Startup class table inherited the wrong symbols");
   constexpr std::string_view nonpublic[]{"U16", "I16", "U32", "I32", "U64", "I64",
                                         "CAOTHeapGlblRef", "CAOTHeapGlbl", "CFind",
+                                        "CAOTBinBlk", "CAsmNum", "CAsmArg", "CAsmUnresolvedRef",
+                                        "CAOTImportExport", "CAOTAbsAddr", "CAOT", "CAOTCtrl",
                                         "CLexFile", "CLexHashTableContext", "CFPU",
                                         "CPrsStk", "CCodeMisc", "CAbsCntsI64",
                                         "CAsmUndefHash", "CStreamBlk", "CCodeCtrl",
@@ -200,7 +202,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CTask"};
   constexpr size_t class_count = std::size(compiler_internal_types) +
                                  std::size(nonpublic) + std::size(records);
-  static_assert(class_count == 227);
+  static_assert(class_count == 235);
   std::map<std::string, uint32_t> expected;
   for (const auto &type : compiler_internal_types)
     expected.emplace(type.name, 0x20);
@@ -297,6 +299,15 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
           if (name=="CPrsStk" || name=="CCodeMisc" || name=="CCodeCtrl")
             Check(block[8]==(name=="CPrsStk"?4096:name=="CCodeMisc"?88:48),
                   "Startup parser record has the wrong size");
+          if (name=="CAOTBinBlk" || name=="CAOT" || name=="CAOTCtrl")
+            Check(block[8]==(name=="CAOTBinBlk"?65544:name=="CAOT"?104:329),
+                  "Startup AOT record has the wrong size");
+          if (name=="CAOTImportExport" || name=="CAOTAbsAddr")
+            Check(block[8]==(name=="CAOTImportExport"?64:24),
+                  "Startup AOT relocation record has the wrong size");
+          if (name=="CAsmNum" || name=="CAsmArg" || name=="CAsmUnresolvedRef")
+            Check(block[8]==(name=="CAsmNum"?40:name=="CAsmArg"?104:74),
+                  "Startup assembler operand record has the wrong size");
           if (name=="CAbsCntsI64" || name=="CAsmUndefHash" || name=="CStreamBlk")
             Check(block[8]==(name=="CAbsCntsI64"?8:name=="CAsmUndefHash"?16:24),
                   "Startup compiler context record has the wrong size");

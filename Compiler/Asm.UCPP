@@ -65,10 +65,10 @@ public:
   CAsm(CCmpState &state,CAOT *aot,CCodeCtrl *coc=nullptr)
       : state(state),cc(state.cc),aot(aot),coc(coc),hc(CurrentTask()->data_heap),
         root(coc && coc->asm_first ? coc->asm_first : this),
-        origin(aot && !coc ? aot->size : 0)
+        origin(aot && !coc ? aot->ctrl.rip : 0)
   {
     if (aot && !coc)
-      listing.lst_col = aot->lst_col;
+      listing.lst_col = aot->ctrl.lst_col;
   }
 
   ~CAsm()
@@ -129,7 +129,7 @@ public:
         return false;
     }
     if (aot && !coc)
-      aot->lst_col = listing.lst_col;
+      aot->ctrl.lst_col = listing.lst_col;
     return !failed && (bare ? cc.token != TK_ERROR : cc.token == '}');
   }
 
@@ -141,7 +141,7 @@ public:
 
   size_t Layout(size_t offset)
   {
-    origin = offset + (aot ? aot->size : 0);
+    origin = offset + (aot ? aot->ctrl.rip : 0);
     return size;
   }
 
@@ -187,7 +187,7 @@ public:
 
   void LabelsLayout()
   {
-    size_t base = aot ? aot->size : 0;
+    size_t base = aot ? aot->ctrl.rip : 0;
     for (auto *s = symbols; s; s = s->next)
       if (s->label)
         coc->code[s->label->ic].data = s->block->origin - base + s->offset;
@@ -626,7 +626,8 @@ private:
     // An imported HolyC address in assembly is lowered inside the temporary
     // expression. Its import site is relative to the expression's starting RIP.
     CAOT expr_aot;
-    expr_aot.size = origin + size;
+    MemSet(&expr_aot.ctrl,0,sizeof(expr_aot.ctrl));
+    expr_aot.ctrl.rip = origin + size;
     n.type = expr.ctrl.code[n.value].type;
     auto *machine = COCCompile(expr.ctrl, n.value, n.type, nullptr,
                                aot ? &expr_aot : nullptr);
@@ -1396,7 +1397,7 @@ private:
       return true;
     }
     if (id == AKW_ORG) {
-      auto &address = aot ? aot->org : org;
+      auto &address = aot ? aot->ctrl.org : org;
       uint64_t value;
       if (coc || origin || size || address != INVALID_PTR || !AsmLexExpression(value))
         return false;
@@ -1420,8 +1421,8 @@ private:
         return false;
       if (aot) {
         auto bits = static_cast<uint8_t>(__builtin_ctzll(align));
-        if (bits > aot->max_align_bits)
-          aot->max_align_bits = bits;
+        if (bits > aot->ctrl.max_align_bits)
+          aot->ctrl.max_align_bits = bits;
       }
       while (!failed && ((size + origin) & (align-1)))
         Byte(fill);

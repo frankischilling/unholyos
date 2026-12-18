@@ -461,6 +461,102 @@ bool CmpGlblsInit(CHashTable *table)
          CmpKernelGlobal(table, "uasm", u, &uasm, 0, nullptr, nullptr, false);
 }
 
+static bool CmpAOTData(CHashTable *table,CHashClass *file,CHashClass *undef,
+                       CHashClass *abs)
+{
+  auto *bin=CmpKernelClass(table,"CAOTBinBlk",sizeof(CAOTBinBlk),false);
+  auto *num=CmpKernelClass(table,"CAsmNum",sizeof(CAsmNumABI),false);
+  auto *arg=CmpKernelClass(table,"CAsmArg",sizeof(CAsmArgABI),false);
+  auto *ref=CmpKernelClass(table,"CAsmUnresolvedRef",sizeof(CAsmUnresolvedRefABI),false);
+  auto *ie=CmpKernelClass(table,"CAOTImportExport",sizeof(CAOTImportExportABI),false);
+  auto *addr=CmpKernelClass(table,"CAOTAbsAddr",sizeof(CAOTAbsAddrABI),false);
+  auto *aot=CmpKernelClass(table,"CAOT",sizeof(CAOTABI),false);
+  auto *ctrl=CmpKernelClass(table,"CAOTCtrl",sizeof(CAOTCtrl),false);
+  auto *glbl=FindType("CAOTHeapGlbl",table);
+  if (!bin || !num || !arg || !ref || !ie || !addr || !aot || !ctrl || !glbl)
+    return false;
+  auto *i64=FindType("I64",table);
+  auto *u8=FindType("U8",table);
+  auto *boolean=FindType("Bool",table);
+  const CCmpField fields[]{
+    {"next",bin,bin+1,offsetof(CAOTBinBlk,next)},
+    {"body",bin,u8,offsetof(CAOTBinBlk,body),AOT_BIN_BLK_SIZE},
+    {"i",num,i64,offsetof(CAsmNumABI,i)},
+    {"machine_code",num,u8+1,offsetof(CAsmNumABI,machine_code)},
+    {"local_asm_undef_hash",num,undef+1,offsetof(CAsmNumABI,local_asm_undef_hash)},
+    {"glbl_asm_undef_hash",num,undef+1,offsetof(CAsmNumABI,glbl_asm_undef_hash)},
+    {"abs_cnts",num,abs,offsetof(CAsmNumABI,abs_cnts)},
+    {"num",arg,num,offsetof(CAsmArgABI,num)},
+    {"seg",arg,i64,offsetof(CAsmArgABI,seg)},
+    {"size",arg,i64,offsetof(CAsmArgABI,size)},
+    {"reg1",arg,i64,offsetof(CAsmArgABI,reg1)},
+    {"reg2",arg,i64,offsetof(CAsmArgABI,reg2)},
+    {"reg1_type",arg,i64,offsetof(CAsmArgABI,reg1_type)},
+    {"reg2_type",arg,i64,offsetof(CAsmArgABI,reg2_type)},
+    {"scale",arg,i64,offsetof(CAsmArgABI,scale)},
+    {"indirect",arg,boolean,offsetof(CAsmArgABI,indirect)},
+    {"imm_or_off_present",arg,boolean,offsetof(CAsmArgABI,imm_or_off_present)},
+    {"just_seg",arg,boolean,offsetof(CAsmArgABI,just_seg)},
+    {"pad",arg,u8,offsetof(CAsmArgABI,pad),5},
+    {"next",ref,ref+1,offsetof(CAsmUnresolvedRefABI,next)},
+    {"type",ref,i64,offsetof(CAsmUnresolvedRefABI,type)},
+    {"line_num",ref,i64,offsetof(CAsmUnresolvedRefABI,line_num)},
+    {"machine_code",ref,u8+1,offsetof(CAsmUnresolvedRefABI,machine_code)},
+    {"rip",ref,i64,offsetof(CAsmUnresolvedRefABI,rip)},
+    {"rel_rip",ref,i64,offsetof(CAsmUnresolvedRefABI,rel_rip)},
+    {"aot",ref,aot+1,offsetof(CAsmUnresolvedRefABI,aot)},
+    {"str",ref,u8+1,offsetof(CAsmUnresolvedRefABI,str)},
+    {"asm_undef_hash",ref,undef+1,offsetof(CAsmUnresolvedRefABI,asm_undef_hash)},
+    {"U8_avail",ref,boolean,offsetof(CAsmUnresolvedRefABI,U8_avail)},
+    {"imm_flag",ref,boolean,offsetof(CAsmUnresolvedRefABI,imm_flag)},
+    {"next",ie,ie+1,offsetof(CAOTImportExportABI,next)},
+    {"last",ie,ie+1,offsetof(CAOTImportExportABI,last)},
+    {"rip",ie,i64,offsetof(CAOTImportExportABI,rip)},
+    {"flags",ie,i64,offsetof(CAOTImportExportABI,flags)},
+    {"aot",ie,aot+1,offsetof(CAOTImportExportABI,aot)},
+    {"str",ie,u8+1,offsetof(CAOTImportExportABI,str)},
+    {"src_link",ie,u8+1,offsetof(CAOTImportExportABI,src_link)},
+    {"type",ie,u8,offsetof(CAOTImportExportABI,type)},
+    {"pad",ie,u8,offsetof(CAOTImportExportABI,pad),7},
+    {"next",addr,addr+1,offsetof(CAOTAbsAddrABI,next)},
+    {"rip",addr,i64,offsetof(CAOTAbsAddrABI,rip)},
+    {"type",addr,u8,offsetof(CAOTAbsAddrABI,type)},
+    {"pad",addr,u8,offsetof(CAOTAbsAddrABI,pad),7},
+    {"next",aot,aot+1,offsetof(CAOTABI,next)},
+    {"last",aot,aot+1,offsetof(CAOTABI,last)},
+    {"buf",aot,u8+1,offsetof(CAOTABI,buf)},
+    {"rip",aot,i64,offsetof(CAOTABI,rip)},
+    {"rip2",aot,i64,offsetof(CAOTABI,rip2)},
+    {"aot_U8s",aot,i64,offsetof(CAOTABI,aot_U8s)},
+    {"max_align_bits",aot,i64,offsetof(CAOTABI,max_align_bits)},
+    {"org",aot,i64,offsetof(CAOTABI,org)},
+    {"parent_aot",aot,aot+1,offsetof(CAOTABI,parent_aot)},
+    {"next_ie",aot,ie+1,offsetof(CAOTABI,next_ie)},
+    {"last_ie",aot,ie+1,offsetof(CAOTABI,last_ie)},
+    {"abss",aot,addr+1,offsetof(CAOTABI,abss)},
+    {"heap_glbls",aot,glbl+1,offsetof(CAOTABI,heap_glbls)},
+    {"rip",ctrl,i64,offsetof(CAOTCtrl,rip)},
+    {"arg1",ctrl,arg,offsetof(CAOTCtrl,arg1)},
+    {"arg2",ctrl,arg,offsetof(CAOTCtrl,arg2)},
+    {"bin",ctrl,bin+1,offsetof(CAOTCtrl,bin)},
+    {"num_bin_U8s",ctrl,i64,offsetof(CAOTCtrl,num_bin_U8s)},
+    {"max_align_bits",ctrl,i64,offsetof(CAOTCtrl,max_align_bits)},
+    {"org",ctrl,i64,offsetof(CAOTCtrl,org)},
+    {"local_unresolved",ctrl,ref+1,offsetof(CAOTCtrl,local_unresolved)},
+    {"glbl_unresolved",ctrl,ref+1,offsetof(CAOTCtrl,glbl_unresolved)},
+    {"abss",ctrl,addr+1,offsetof(CAOTCtrl,abss)},
+    {"heap_glbls",ctrl,glbl+1,offsetof(CAOTCtrl,heap_glbls)},
+    {"lst_col",ctrl,i64,offsetof(CAOTCtrl,lst_col)},
+    {"lst_last_rip",ctrl,i64,offsetof(CAOTCtrl,lst_last_rip)},
+    {"last_label",ctrl,u8+1,offsetof(CAOTCtrl,last_label)},
+    {"lst_last_line",ctrl,u8+1,offsetof(CAOTCtrl,lst_last_line)},
+    {"lst_last_lfn",ctrl,file+1,offsetof(CAOTCtrl,lst_last_lfn)},
+    {"seg_size",ctrl,i64,offsetof(CAOTCtrl,seg_size)},
+    {"lst",ctrl,boolean,offsetof(CAOTCtrl,lst)},
+  };
+  return CmpFields(fields);
+}
+
 bool CmpLexData(CHashTable *table, CHashClass *task)
 {
   auto *ps=CmpKernelClass(table,"CPrsStk",sizeof(CPrsStkABI),false);
@@ -475,6 +571,8 @@ bool CmpLexData(CHashTable *table, CHashClass *task)
   if (!ps || !misc || !abs || !undef || !stream || !coc || !cc || !file || !htc)
     return false;
   abs->raw_type=RT_I64;
+  if (!CmpAOTData(table,file,undef,abs))
+    return false;
   auto *u16=FindType("U16",table);
   auto *u32=FindType("U32",table);
   auto *boolean=FindType("Bool",table);
@@ -579,6 +677,7 @@ bool CmpLexData(CHashTable *table, CHashClass *task)
     {"fun_lex_file",cc,file+1,offsetof(CCmpCtrl,fun_lex_file)},
     {"next_stream_blk",cc,stream+1,offsetof(CCmpCtrl,next_stream_blk)},
     {"last_stream_blk",cc,stream+1,offsetof(CCmpCtrl,last_stream_blk)},
+    {"aot",cc,FindType("CAOT",table)+1,offsetof(CCmpCtrl,aot)},
     {"pass",cc,i64,offsetof(CCmpCtrl,pass)},
     {"opts",cc,i64,offsetof(CCmpCtrl,opts)},
     {"pass_trace",cc,i64,offsetof(CCmpCtrl,pass_trace)},
@@ -595,6 +694,7 @@ bool CmpLexData(CHashTable *table, CHashClass *task)
     {"pad",cc,u8,offsetof(CCmpCtrl,pad),4},
     {"coc",cc,coc,offsetof(CCmpCtrl,coc)},
     {"ps",cc,ps+1,offsetof(CCmpCtrl,ps)},
+    {"aotc",cc,FindType("CAOTCtrl",table)+1,offsetof(CCmpCtrl,aotc)},
     {"aot_depth",cc,i64,offsetof(CCmpCtrl,aot_depth)},
     {"pmt_line",cc,i64,offsetof(CCmpCtrl,pmt_line)},
     {"next_cc",task,cc+1,offsetof(CTask,next_cc)},

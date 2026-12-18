@@ -354,8 +354,17 @@ Linux/make_tosz
   [PrsLibProbe.HC](../Linux/Fixtures/PrsLibProbe.HC) exercises those
   operations, label diagnostics and cleanup in `test-function-records-source`.
   The native expression parser still uses its recursive state and indexed
-  optimizer. Passing a HolyC queue straight to `COCCompile` and exposing
-  the reference `CCmpCtrl.aot` and `CCmpCtrl.aotc` records remain open.
+  optimizer. Passing a HolyC queue straight to `COCCompile` remains open.
+- `Compiler/CMain.UCPP` and `Compiler/AsmLib.UCPP` use the linked 64 KiB
+  output blocks from `Kernel/KernelA.HH`. HolyC can inspect `CCmpCtrl.aot`
+  and `CCmpCtrl.aotc`, write values through the four `AOTStoreCode`
+  routines and print source lines with `AsmLineLst`. The native compiler
+  keeps a pointer to the last block for sequential writes and stores symbol
+  ranges separately in `CAOTSegment`. The native relocation lists still
+  differ from the public `CAOTImportExport` and `CAsmUnresolvedRef` records.
+  [AOTBlocksProbe.HC](../Linux/Fixtures/AOTBlocksProbe.HC) checks the
+  byte order and listing at the boundary. The host also reads the module
+  built by the guest and verifies a forward branch spanning two blocks.
 - `UAsm.UCPP` supplies the last missing corresponding compiler path,
   building immutable opcode-table views at compiler initialization and
   exposing `Ui`, `U` and `Un` through the loaded compiler module. It

@@ -179,6 +179,7 @@ constexpr std::string_view compiler_public_names[]{
     "PrsPush", "PrsPop", "PrsPush2", "PrsPop2", "PrsPopDeref", "PrsClassNew", "PrsFunNew",
     "ICAdd", "COCInit", "COCPush", "COCPopNoFree", "COCPop", "COCAppend", "COCMiscNew",
     "COCGoToLabelFind", "COCFloatConstFind", "COCDel",
+    "AOTStoreCodeU8", "AOTStoreCodeU32", "AOTStoreCodeU64", "AOTStoreCodeU8At", "AsmLineLst",
     "LexFilePush", "LexFilePop", "LexDollar", "LexIncludeStr", "LexDocRead", "LexInStr",
     "LexBackupLastChar", "LexPush", "LexPopRestore", "LexPopNoRestore",
     "LexPutLine", "LexPutPos", "LexPutToken", "LexSkipEol", "LexStmt2Bin", "LexWarn",

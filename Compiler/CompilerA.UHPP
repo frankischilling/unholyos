@@ -356,9 +356,9 @@ bool PrsMemberPath(CCmpState &state, CHashClass *&cls, uint64_t &offset,
 bool PrsArrayDims(CCmpState &state, CArrayDim &dim, size_t item_size);
 uint8_t *PrsVarAlloc(CCmpState &state, CHashClass &cls, const CArrayDim &dim,
                      CHeapCtrl *heap, uint64_t align = 1);
-struct CAOTBinBlk;
+struct CAOTSegment;
 bool PrsVarInit(CCmpState &state, CHashClass &cls, const CArrayDim &dim,
-                uint8_t *data, const CAOTBinBlk *slot = nullptr);
+                uint8_t *data, const CAOTSegment *slot = nullptr);
 constexpr unsigned PTR_STARS_NUM = 4;
 
 enum CRawType : uint8_t
@@ -927,14 +927,15 @@ private:
   uint32_t used = 0, capacity = 0;
 };
 
-struct CAOTBinBlk
+struct CAOTSegment
 {
-  CAOTBinBlk *next;
+  CAOTSegment *next;
   const void *symbol;
   const char *name;
   size_t rip, size;
   bool main;
-  CAOTBinBlk *export_next = nullptr;
+  CAOTSegment *export_next = nullptr;
+  CAOTBinBlk *storage = nullptr;
 };
 
 struct CAOTImportExport;
@@ -943,19 +944,20 @@ struct CAsmDeferredExpr;
 
 struct CAOT
 {
+  CAOTABI record{};
+  CAOTCtrl ctrl;
+  CAOTBinBlk *tail = nullptr;
+  size_t tail_index = 0;
   CHashTable *glbl_hash_table = nullptr;
-  CAOTBinBlk *first = nullptr, *last = nullptr;
+  CAOTSegment *first = nullptr, *last = nullptr;
   CAOTImportExport *first_ie = nullptr, *last_ie = nullptr;
-  CAOTHeapGlbl *heap_glbls = nullptr;
   CAsmAOTRef *asm_unresolved = nullptr;
   const char *asm_last_label = nullptr;
   CAsmDeferredExpr *asm_expressions = nullptr;
-  size_t size = 0, warning_cnt = 0;
-  uint8_t max_align_bits = 0;
+  size_t warning_cnt = 0;
   bool has_module_imports = false;
-  uint64_t org = INVALID_PTR;
-  unsigned lst_col = 0;
 };
+static_assert(offsetof(CAOT,record)==0 && offsetof(CAOT,ctrl)==sizeof(CAOTABI));
 
 struct CAsmListing
 {
@@ -1039,18 +1041,20 @@ bool AsmUnresolvedAdd(CCmpCtrl &cc, CHeapCtrl *hc, CAsmUnresolvedRef *&fixups,
                       const CAsmNum &n, size_t offset, unsigned width,
                       bool relative, unsigned tail, bool short_form,
                       const char *scope_label);
-bool AOTAsmBind(CAOT &aot, CAOTBinBlk &block);
+bool AOTAsmBind(CAOT &aot, CAOTSegment &block);
 bool AOTGlblsResolve(CCmpState &state, CAOT &aot);
 void AOTAsmRefsDel(CAOT &aot);
 
 void AsmLineLst(CCmpCtrl &cc, CAsmListing &listing, size_t rip);
 void AsmListCode(CAsmListing &listing, uint64_t value, unsigned width);
 bool MapFileWrite(const CHashTable &table, const char *name, uint8_t drv_let);
-void AOTFill(CAOTBinBlk &block, const uint8_t *body);
-CAOTBinBlk *AOTStore(CAOT &aot, const void *symbol, const char *name,
+CAOTBinBlk *AOTBlock(CAOTCtrl &ctrl,size_t index,CAOT *owner=nullptr);
+void AOTCopy(CAOTBinBlk *block,size_t rip,const uint8_t *body,size_t size);
+void AOTFill(CAOTSegment &block, const uint8_t *body);
+CAOTSegment *AOTStore(CAOT &aot, const void *symbol, const char *name,
                      const uint8_t *body, size_t size, bool main = false,
                      size_t align = 8);
-const CAOTBinBlk *AOTBinBlkFind(const CAOT &aot, const void *symbol);
+const CAOTSegment *AOTBinBlkFind(const CAOT &aot, const void *symbol);
 bool AOTLabel(CAOT &aot, const void *symbol, const char *name, size_t rip);
 bool AOTRelAdd(CAOT &aot, size_t rip, const void *symbol, const char *name,
                 uint8_t type = IET_IMM_I64, int32_t addend = 0);

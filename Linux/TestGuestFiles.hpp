@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../Kernel/Compress.UHPP"
+
 static int TestFat32ReadOnly(int argc,char **argv,bool reference)
 {
   constexpr CTextProbe probe{"fat32-readonly","/Fat32ReadOnlyProbe.HC","",
@@ -120,6 +122,30 @@ static fs::path CaptureGuestFile(CMonitor &vm, const fs::path &dir,
   auto addr = std::stoull(output.substr(address, size_pos - address), nullptr, 16);
   auto size = std::stoull(output.substr(size_pos + 7), nullptr, 16);
   return CaptureGuestFile(vm, dir / name, addr, size);
+}
+
+static void CheckFunctionModules(CMonitor &vm,const fs::path &dir,const std::string &output)
+{
+  CaptureGuestFile(vm,dir,output,"FunctionRecordsProbe.BIN.Z");
+  CaptureGuestFile(vm,dir,output,"ParameterSeparatorProbe.BIN.Z");
+  CaptureGuestFile(vm,dir,output,"VarInitRuntimeProbe.BIN.Z");
+  auto bytes=FileRead(CaptureGuestFile(vm,dir,output,"AOTBlocksProbe.BIN.Z"));
+  CArcCompress header{};
+  Check(ArcReadHeader(bytes.data(),bytes.size(),header) &&
+        header.compressed_size==bytes.size() && header.expanded_size<1024*1024,
+        "Invalid assembler block probe archive");
+  Bytes image(header.expanded_size);
+  CArcDecodeCtrl ctrl{};
+  Check(ArcExpandBuf(bytes.data(),bytes.size(),image.data(),image.size(),&ctrl) &&
+        image.size()>=32 && HasBytes(image,4,"TOSB"),
+        "Cannot expand the assembler block probe module");
+  // AOTBlocksProbe.HC puts the jump two displacement bytes before the boundary.
+  constexpr size_t jump=32+65533;
+  Check(ReadLE(image,16,8)>jump+17 && image.size()>jump+17 &&
+        image[jump]==0xE9 && ReadLE(image,jump+1,4)==12 &&
+        std::all_of(image.begin()+jump+5,image.begin()+jump+17,
+                    [](uint8_t b) { return b==0xCC; }),
+        "Forward jump across the first assembler block has the wrong displacement");
 }
 
 static void VerifyAU(CMonitor &vm, const fs::path &dir,
