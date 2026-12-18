@@ -100,8 +100,9 @@ On all three boots the test looks up the window manager's
 terminal button and checks its bounds from (599, 455) to (639, 479).
 `Adam/WallPaper.HC` uses the same 55-byte embedded sprite in
 `DrawTermBttn` and `TermBttnNew`. The hard-drive test also checks that
-startup created `/Tmp`. The standard DVD and hard-drive images use the
-native startup sequence.
+startup created `/Tmp`. A separate test DVD loads `InvalidStartupGlobal.HC`
+in place of `StartOS.HC`. The compiler must reject its one-byte declaration
+of `gr`. The standard DVD and hard-drive images use the native startup sequence.
 
 ## Boot tests
 

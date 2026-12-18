@@ -971,6 +971,16 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (hard_drive)
       ChooseHDBoot(vm, dir);
+    if (mode=="--invalid-startup-global") {
+      auto output=vm.WaitSerial(dir/"serial.log","UnholyOS: Original StartOS.HC failed");
+      Check(output.find("Invalid bootstrap global alias")!=output.npos &&
+            output.find("Except:Compiler:")!=output.npos &&
+            output.find(BOOT_MARKER)==output.npos,
+            "StartOS did not reject the mismatched graphics record");
+      vm.Quit();
+      std::cout<<"Rejected a one-byte declaration for the shared graphics record\n";
+      return 0;
+    }
     const auto boot = reference ? "" : vm.Boot(dir / "serial.log");
     CCharacterGraphicsTest test{
         .vm = vm, .dir = dir, .boot = boot,

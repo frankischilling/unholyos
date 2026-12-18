@@ -7,6 +7,7 @@ original-startup-iso original-startup-hd test-original-startup test-original-ker
 	$(error Set TEMPLEOS_STARTUP_ROOT to the pinned TempleOS source directory)
 else
 ORIGINAL_STARTUP_ISO := $(BUILD)/unholyos-original-startup.iso
+INVALID_STARTUP_ISO := $(BUILD)/invalid-startup-global.iso
 ORIGINAL_INSTALL_ISO := $(BUILD)/unholyos-original-install.iso
 ORIGINAL_STARTUP_HDD := $(BUILD)/unholyos-original-startup-hd.img
 ORIGINAL_STARTUP_OBJ := $(BUILD)/Kernel/StartOSOriginal.o
@@ -136,7 +137,14 @@ test-original-install-wizard: $(ORIGINAL_INSTALL_ISO) $(BOOT_TEST) $(SUPPLEMENTA
 	$(SUPPLEMENTAL_TOOL) verify-fat "$$(cat $(BUILD)/original-install-wizard/installed-disk.txt)" 0 $(SUPPLEMENTAL_ARGS)
 	$(SUPPLEMENTAL_TOOL) verify-fat "$$(cat $(BUILD)/original-install-wizard/installed-disk.txt)" 1 $(SUPPLEMENTAL_ARGS)
 
-test-original-startup: $(ORIGINAL_STARTUP_ISO) $(ORIGINAL_STARTUP_HDD) $(BOOT_TEST)
+$(INVALID_STARTUP_ISO): $(ORIGINAL_STARTUP_KERNEL) $(LOADER) $(ISO_TOOL) $(COMPILER_MODULE) \
+		$(COMPILER_RESOURCE) Linux/Fixtures/InvalidStartupGlobal.HC Linux/MakeOriginalStartup.mk
+	$(ISO_TOOL) $(LOADER) $(ORIGINAL_STARTUP_KERNEL) $@ --dir Home \
+		--file-at $(COMPILER_RESOURCE) $(COMPILER_RESOURCE) --file-at Compiler/Compiler.BIN $(COMPILER_MODULE) \
+		--file-at StartOS.HC Linux/Fixtures/InvalidStartupGlobal.HC
+
+test-original-startup: $(ORIGINAL_STARTUP_ISO) $(ORIGINAL_STARTUP_HDD) $(INVALID_STARTUP_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --invalid-startup-global "$(QEMU)" $(INVALID_STARTUP_ISO) $(BUILD)/invalid-startup-global
 	$(BOOT_TEST) --original-startup "$(QEMU)" $(ORIGINAL_STARTUP_ISO) $(BUILD)/original-startup
 	$(BOOT_TEST) --original-startup-hd "$(QEMU)" $(ORIGINAL_STARTUP_HDD) $(BUILD)/original-startup-hd
 
