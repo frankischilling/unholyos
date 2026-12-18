@@ -34,9 +34,8 @@ struct CPrintArgs
 class CPrintOut
 {
 public:
-  explicit CPrintOut(char *dst)
-      : data(dst), heap(dst ? nullptr : CurrentTask()->data_heap),
-        capacity(dst ? SIZE_MAX : 0)
+  explicit CPrintOut(char *dst, size_t size = SIZE_MAX)
+      : data(dst), initial(dst), capacity(dst ? size : 0)
   {
   }
 
@@ -66,7 +65,7 @@ public:
   {
     Put(0);
     if (!ok) {
-      if (heap)
+      if (data != initial)
         Free(data);
       return nullptr;
     }
@@ -85,27 +84,28 @@ private:
       return false;
     if (count <= capacity - length)
       return true;
-    if (count > SIZE_MAX - length || !heap)
+    if (count > SIZE_MAX - length)
       return ok = false;
     size_t need = length + count;
     size_t grow = capacity <= (SIZE_MAX - 1) / 2 ? capacity * 2 + 1 : need;
-    if (grow < 144)
-      grow = 144;
+    if (grow < STR_LEN)
+      grow = STR_LEN;
     if (grow < need)
       grow = need;
-    auto *next = reinterpret_cast<char *>(MAlloc(grow, heap));
+    auto *next = reinterpret_cast<char *>(MAlloc(grow, CurrentTask()->data_heap));
     if (!next)
       return ok = false;
     if (length)
       MemCpy(next, data, length);
-    Free(data);
+    if (data != initial)
+      Free(data);
     data = next;
     capacity = MSize(next);
     return true;
   }
 
   char *data;
-  CHeapCtrl *heap;
+  char *initial;
   size_t length = 0, capacity;
   bool ok = true;
 };
@@ -721,12 +721,12 @@ static void OutFormatted(CPrintOut &out, char kind, CPrintFmt fmt,
   Free(allocated);
 }
 
-extern "C" char *StrPrintJoin(char *dst, const char *fmt, int64_t argc,
-                              const uint64_t *argv)
+extern "C" char *StrPrintBuf(char *dst, size_t size, const char *fmt, int64_t argc,
+                             const uint64_t *argv)
 {
   if (!fmt)
     RaiseHolyC(STR_PRINT_ERROR);
-  CPrintOut out(dst);
+  CPrintOut out(dst, size);
   CPrintArgs args{argv, argc, 0};
   while (*fmt && !args.error && out.Good()) {
     char ch = *fmt++;
@@ -742,13 +742,19 @@ extern "C" char *StrPrintJoin(char *dst, const char *fmt, int64_t argc,
   }
   auto *result = out.Finish();
   if (args.error || !result) {
-    if (!dst)
+    if (result != dst)
       Free(result);
     if (args.undefined)
       UndefinedDefine(args.undefined);
     RaiseHolyC(STR_PRINT_ERROR);
   }
   return result;
+}
+
+extern "C" char *StrPrintJoin(char *dst, const char *fmt, int64_t argc,
+                              const uint64_t *argv)
+{
+  return StrPrintBuf(dst, SIZE_MAX, fmt, argc, argv);
 }
 
 extern "C" char *CatPrintCpp(char *dst, const char *fmt, int64_t argc,

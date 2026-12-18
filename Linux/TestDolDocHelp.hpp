@@ -138,6 +138,16 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:CEdFindText","Kernel/KernelA.HH.Z");
   verify_source("MN:CEdLineGoTo","Doc/Source/Adam/DolDoc/DocFind.HC.Z");
   verify_source("MN:RIGHT_ED","Doc/Source/Adam/DolDoc/DocTerm.HC.Z");
+  verify_source("MN:PopUpRangeF64","Doc/Source/Adam/DolDoc/DocPopUp.HC.Z");
+  test.enter_setup(R"(Ed("MN:PopUp2");)");
+  test.wait_text("public I64 PopUp2(");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("FF:::/Adam/DolDoc/DocPopUp.UCPP,PopUp2Cpp");)");
+  test.wait_text("int64_t PopUp2Cpp(");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("FF:::/Adam/DolDoc/DocPopUp.asm,PopUp2HC:2");)");
+  test.wait_text("HOLYC_CPP PopUp2HC,PopUp2Cpp,6");
+  test.key("shift-esc");
   test.enter_setup(R"(Ed("MN:EdLinkCvt");)");
   test.wait_text("public I64 EdLinkCvt(");
   test.key("shift-esc");

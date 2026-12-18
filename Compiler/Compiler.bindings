@@ -733,6 +733,7 @@ import native PopUpPrintCpp __unholyos_sysv.PopUpPrintCpp
 import native Sprite2CodeCpp __unholyos_sysv.Sprite2CodeCpp
 import native SpriteEditorImports __unholyos_sysv.SpriteEditorImports
 import native _Z14SpriteElemSizePKhm __unholyos_sysv.SpriteElemSize
+import native StrPrintBuf __unholyos_sysv.StrPrintBuf
 import native StrPrintJoin __unholyos_sysv.StrPrintJoin
 import native SysSymImportsResolveCpp __unholyos_sysv.SysSymImportsResolveCpp
 import native _Z10ExeCmdLineR9CCmpStateRm __unholyos_sysv.ExeCmdLine

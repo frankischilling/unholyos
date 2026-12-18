@@ -1000,7 +1000,9 @@ constexpr CTextProbe once_probes[]{
 
 constexpr CTextProbe popup_probes[]{
     {"popup-menus", "/PopupProbe.HC", "", "Popup probe ", "Popup probe ",
-     "Popup probe 1FF\n", {}, true}};
+     "Popup probe 1FF\n", {}, true},
+    {"popup-ranges", "/PopUpRangeProbe.HC", "", "Range probe ", "Range probe ",
+     "Range probe 3F 3FF4000000000000 3FF0000000000000 3FFFFFFFFFFFFFFF DONE\n", {}, true}};
 
 constexpr CTextProbe ins_reg_probes[]{
     {"ins-reg", "/InsRegProbe.HC", "", "InsReg probe ", "InsReg probe ",

@@ -4,6 +4,7 @@
 #include "../Adam/Gr/SpriteMesh.UHPP"
 #include "../Kernel/NativeSourceMap.UHPP"
 #include "TestBootJobHeaders.hpp"
+#include "TestBootPopUpHeaders.hpp"
 #include "TestBootMathHeaders.hpp"
 #include "TestBootMemoryHeaders.hpp"
 #include "TestBootProcessorHeaders.hpp"
@@ -300,6 +301,7 @@ public:
     Check(adam_runtime.contains("CInit"),"Missing compiler initialization header");
     Check(block_defines.size()==11,"Missing block pool definition");
     Check(job_symbols.size()==std::size(JobHeaders::bindings),"Missing job or input binding");
+    Check(popup_symbols.size()==std::size(PopUpHeaders::bindings),"Missing popup binding");
     Check(math_symbols.size()==std::size(MathHeaders::bindings),"Missing math binding");
     Check(memory_symbols.size()==std::size(MemoryHeaders::functions)+
                                  std::size(MemoryHeaders::aliases),"Missing memory binding");
@@ -467,18 +469,18 @@ private:
   std::map<std::string,CDebugDeclaration> kernel_debug;
   std::set<std::string> sound_functions,sound_defines,shortcut_functions,screen_functions;
   std::set<std::string> recording_functions,speaker_functions;
-  std::set<std::string> job_symbols,math_symbols,memory_symbols,processor_symbols;
-  bool JobBinding(const std::string &name,const std::array<uint64_t,21> &fun)
+  std::set<std::string> job_symbols,popup_symbols,math_symbols,memory_symbols,processor_symbols;
+  bool FunctionBinding(const std::string &name,const std::array<uint64_t,21> &fun,
+                       const auto &bindings,const char *root,std::set<std::string> &found)
   {
-    for (const auto &entry:JobHeaders::bindings)
+    for (const auto &entry:bindings)
       if (name==entry.name) {
         Check(uint32_t(fun[2])==(HTT_FUN|(entry.published ? HTF_PUBLIC : 0)) &&
-                  fun[3] && ReadGuestName(vm,fun[3])=="FL:::/Doc/Source/Kernel/"+
-                      std::string(entry.source) &&
+                  fun[3] && ReadGuestName(vm,fun[3])==root+std::string(entry.source) &&
                   fun[4] && ReadGuestName(vm,fun[4])==entry.index && !fun[5] && !fun[6] &&
                   (fun[10]>>48)==entry.flags && uint32_t(fun[17])==entry.argc &&
-                  fun[19]==boot_symbols->exports.at(name) && job_symbols.insert(name).second,
-              ("Invalid job or input binding "+name).c_str());
+                  fun[19]==boot_symbols->exports.at(name) && found.insert(name).second,
+              ("Invalid function binding "+name).c_str());
         return true;
       }
     return false;
@@ -1633,7 +1635,10 @@ private:
             }
             Members(fun[11],0,handlers,fun[3]);
             if (TaskBinding(name,type,fun[3],fun[19],fun[10]>>48,fun[6]) ||
-                JobBinding(name,fun) || MathHeaders::Match(vm,*boot_symbols,name,fun,math_symbols) ||
+                FunctionBinding(name,fun,JobHeaders::bindings,"FL:::/Doc/Source/Kernel/",job_symbols) ||
+                FunctionBinding(name,fun,PopUpHeaders::bindings,"FL:::/Doc/Source/Adam/DolDoc/",
+                                popup_symbols) ||
+                MathHeaders::Match(vm,*boot_symbols,name,fun,math_symbols) ||
                 MemoryHeaders::Match(vm,*boot_symbols,name,fun,memory_symbols) ||
                 ProcessorHeaders::Match(vm,*boot_symbols,name,fun,processor_symbols))
               adam_runtime.insert(name);

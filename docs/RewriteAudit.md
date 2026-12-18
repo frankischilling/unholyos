@@ -53,7 +53,7 @@ holds the native counterparts of the reference forward declarations.
 | `DocMacro.HC` | [DocMacro.UCPP](../Adam/DolDoc/DocMacro.UCPP) |
 | `DocNew.HC` | [DocNew.UCPP](../Adam/DolDoc/DocNew.UCPP), [DocNew.asm](../Adam/DolDoc/DocNew.asm) |
 | `DocPlain.HC` | [DocPlain.UCPP](../Adam/DolDoc/DocPlain.UCPP) |
-| `DocPopUp.HC` | [DocPopUp.UCPP](../Adam/DolDoc/DocPopUp.UCPP), [DocPopUp.asm](../Adam/DolDoc/DocPopUp.asm) |
+| `DocPopUp.HC` | [DocPopUp.UCPP](../Adam/DolDoc/DocPopUp.UCPP), [DocPopUp.asm](../Adam/DolDoc/DocPopUp.asm), [DocPopUpGet.UCPP](../Adam/DolDoc/DocPopUpGet.UCPP), [DocPopUpGet.asm](../Adam/DolDoc/DocPopUpGet.asm) |
 | `DocPutKey.HC` | [DocPutKey.UCPP](../Adam/DolDoc/DocPutKey.UCPP), [DocPutKey.UHPP](../Adam/DolDoc/DocPutKey.UHPP) |
 | `DocPutS.HC` | [DocPutS.UCPP](../Adam/DolDoc/DocPutS.UCPP), [DocPutS.asm](../Adam/DolDoc/DocPutS.asm) |
 | `DocRecalc.HC` | [DocRecalc.UCPP](../Adam/DolDoc/DocRecalc.UCPP), [DocRecalc.asm](../Adam/DolDoc/DocRecalc.asm) |

@@ -849,6 +849,28 @@ static void BootStreamReport(const CDrv &dv)
                ((!thrown.okay && thrown.exception == STR_PRINT_ERROR &&
                  !nested.okay && nested.exception == STR_PRINT_ERROR) << 2) |
                ((recovery.okay && recovery.value == 164 && clean) << 3));
+
+  char label[STR_LEN+1];
+  label[STR_LEN]='!';
+  const uint64_t one=0x3ff0000000000000ULL;
+  auto *row=StrPrintBuf(label,STR_LEN,"%9.4f",1,&one);
+  unsigned checks=row==label && !StrCmpCpp(reinterpret_cast<uint8_t *>(row),
+                                           reinterpret_cast<const uint8_t *>("   1.0000"));
+  if (row!=label)
+    Free(row);
+  unsigned bit=2;
+  for (uint64_t width:{STR_LEN-1,STR_LEN,STR_LEN*3}) {
+    const uint64_t args[]{width,one};
+    row=StrPrintBuf(label,STR_LEN,"%*.4f",2,args);
+    if ((row==label)==(width<STR_LEN) && StrLen(row)==width && label[STR_LEN]=='!' &&
+        !StrCmpCpp(reinterpret_cast<uint8_t *>(row+width-6),
+                   reinterpret_cast<const uint8_t *>("1.0000")))
+      checks|=bit;
+    if (row!=label)
+      Free(row);
+    bit<<=1;
+  }
+  BootHexLine("range label checks ",checks | ((adam_task->data_heap->used_u8s==data_used)<<4));
 }
 
 static void BootMemoryReport(const CDrv &dv)

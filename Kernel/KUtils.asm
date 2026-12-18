@@ -25,7 +25,6 @@ GLOBAL DocFormHC,DocEdHC,DocFormFwdHC,DocFormBwdHC,ViewHC,HomeSetHC,ToUpperHC
 GLOBAL DocMenuHC,PopUpMenuHC,PopUpFormHC,DocMenuTryHC,DocMenuEndTaskCBHC
 GLOBAL PopUpColorHC,PopUpColorLightingHC,PopUpTransformHC
 GLOBAL DitherColorDrawItHC,DitherColor2HC,PopUpColorDitherHC
-GLOBAL PopUp1HC,PopUp2HC,PopUpOkHC,PopUpCancelOkHC
 GLOBAL EdHC,PopUpEdHC,EdLeftClickLinkHC,DocEntryLinkHC
 GLOBAL DocFindHC,DocGoToLineHC,DocAnchorFindHC,DocCenterHC,DocCollapseHC
 GLOBAL EdCurU8HC,EdCursorLeftHC,EdCursorRightHC,EdFindNextHC,EdSelAllHC
@@ -453,7 +452,6 @@ EXTERN DocFormCpp,DocEdCpp,DocFormFwdCpp,DocFormBwdCpp,ViewCpp,HomeSetCpp,ToUppe
 EXTERN DocMenuCpp,PopUpMenuCpp,PopUpFormCpp,DocMenuTryCpp,DocMenuEndTaskCBCpp
 EXTERN PopUpColorCpp,PopUpColorLightingCpp,PopUpTransformCpp
 EXTERN DitherColorDrawItCpp,DitherColor2Cpp,PopUpColorDitherCpp
-EXTERN PopUp1Cpp,PopUp2Cpp,PopUpOkCpp,PopUpCancelOkCpp
 EXTERN EdCpp,PopUpEdCpp,EdLeftClickLinkCpp,DocEntryLinkCpp
 EXTERN DocFindCpp,DocGoToLineCpp,DocAnchorFindCpp,DocCenterCpp,DocCollapseCpp
 EXTERN EdCurU8Cpp,EdCursorLeftCpp,EdCursorRightCpp,EdFindNextCpp,EdSelAllCpp
@@ -953,10 +951,6 @@ HOLYC_CPP PopUpTransformHC,PopUpTransformCpp,1,1
 HOLYC_CPP DitherColorDrawItHC,DitherColorDrawItCpp,2
 HOLYC_CPP DitherColor2HC,DitherColor2Cpp,1
 HOLYC_CPP PopUpColorDitherHC,PopUpColorDitherCpp,1
-HOLYC_CPP PopUp1HC,PopUp1Cpp,4
-HOLYC_CPP PopUp2HC,PopUp2Cpp,6
-HOLYC_CPP PopUpOkHC,PopUpOkCpp,2,1
-HOLYC_CPP PopUpCancelOkHC,PopUpCancelOkCpp,2,1
 HOLYC_CPP PopUpFormHC,PopUpFormCpp,5
 HOLYC_CPP DocMenuTryHC,DocMenuTryCpp,2
 HOLYC_CPP DocMenuEndTaskCBHC,DocMenuEndTaskCBCpp,0

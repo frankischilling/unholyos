@@ -1540,6 +1540,14 @@ inline void CCharacterGraphicsTest::RunPrograms()
         cmd(std::string("ExeFile2(\"::") + probe.source + "\");0;");
       else
         cmd(std::string("ExeFile(\"::") + probe.source + "\");0;");
+      if (probe_name=="popup-ranges") {
+        for (const auto *label:{"Signed choices","Rounded choices","Factor choices",
+                               "Log choices","Alias name","Button choices"}) {
+          wait_text(label);
+          key(std::string_view(label)=="Button choices" ? "tab" : "down");
+          key("spc");
+        }
+      }
       if (std::string_view(probe.name) == "popup-menus") {
         wait_text("Menu Beta");
         snapshot("popup-menu");

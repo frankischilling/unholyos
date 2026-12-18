@@ -72,7 +72,15 @@ bool AdamExterns(CHashTable *table,const char *file,CExeCode **retained_code)
       auto *next=h->next;
       if ((h->type&HTT_FUN) && (reinterpret_cast<CHashFun *>(h)->cls.flags&CF_EXTERN)) {
         auto *prior=reinterpret_cast<CHashFun *>(HashSingleTableFind(h->str,table,HTT_FUN,2));
-        if (prior && (prior->cls.flags&(FF__EXTERN|FF_INTERNAL))) {
+        // A translated function can already have its final HolyC flags.
+        // The matching system export distinguishes it from a forward declaration.
+        bool resolved=prior && (prior->cls.flags&(FF__EXTERN|FF_INTERNAL));
+        if (!resolved && prior && !(prior->cls.flags&CF_EXTERN) && prior->exe_addr) {
+          const auto *entry=reinterpret_cast<CHashExport *>(
+              HashFind(h->str,table,HTT_EXPORT_SYS_SYM));
+          resolved=entry && entry->val==reinterpret_cast<uintptr_t>(prior->exe_addr);
+        }
+        if (resolved) {
           HashRemove(h,table);
           HashDel(h);
         }

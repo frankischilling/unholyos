@@ -245,13 +245,15 @@ static uint64_t PopUpRangeF64(uint64_t lo, uint64_t hi, uint64_t by,
   if (header)
     DocPutS(*doc, header, StrLen(header));
   DocPrintCpp(doc, "$LTBLUE$", 0, nullptr);
+  char buf[STR_LEN];
   for (uint64_t d = lo; F64CompareBits(d, hi) <= 0;) {
-    auto *label = StrPrintJoin(nullptr, fmt, 1, &d);
+    auto *label = StrPrintBuf(buf, sizeof(buf), fmt, 1, &d);
     if (!label)
       break;
     const uint64_t args[]{reinterpret_cast<uintptr_t>(label), d};
     DocPrintCpp(doc, "$MU,\"%s\",LE=0x%X$\n", 2, args);
-    Free(label);
+    if (label != buf)
+      Free(label);
     const auto next = multiply ? F64MulBits(d, by) : F64AddBits(d, by);
     if (F64CompareBits(next, d) != 1)
       break;
