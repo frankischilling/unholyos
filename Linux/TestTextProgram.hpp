@@ -215,6 +215,7 @@ static bool IsLexQueryProbe(std::string_view mode)
          mode == "--trace-records-reference" || mode == "--trace-records-module-reference" ||
          mode == "--opt-stack-reference" || mode == "--opt-stack-module-reference" ||
          mode == "--opt-regs-reference" || mode == "--opt-regs-module-reference" ||
+         mode == "--opt-addr-reference" || mode == "--opt-addr-module-reference" ||
          mode == "--asm-fix-reference" || mode == "--asm-fix-module-reference" ||
          mode == "--lex-save-points" || mode == "--lex-save-points-reference" ||
          mode == "--size-offset" || mode == "--size-offset-reference" ||
@@ -367,6 +368,18 @@ static int TestLexQueryProbe(int argc, char **argv, std::string_view mode)
     const CModuleFile source{fs::absolute("Linux/Fixtures/OptRegsProbe.HC"),
                              "OptRegsProbe.HC","opt-regs-source"};
     const auto &probe=mode=="--opt-regs-reference" ? source_probe : module_probe;
+    return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
+  }
+  if (mode=="--opt-addr-reference" || mode=="--opt-addr-module-reference") {
+    constexpr CTextProbe source_probe{"opt-addr","/OptAddrProbe.HC","","Opt addr ",
+        "DONE","Opt addr FFFFFFFFFF DONE\n",{},true,"B:/OptAddrProbe.HC"};
+    constexpr CTextProbe module_probe{"opt-addr-module","/OptAddrModuleProbe.HC","",
+        "Opt addr ","Addr AOT DONE",
+        "Opt addr FFFFFFFFFF DONE\nAddr compile 0\nAddr load 1\nAddr AOT DONE\n",
+        {},true};
+    const CModuleFile source{fs::absolute("Linux/Fixtures/OptAddrProbe.HC"),
+                             "OptAddrProbe.HC","opt-addr-source"};
+    const auto &probe=mode=="--opt-addr-reference" ? source_probe : module_probe;
     return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
   }
   if (mode=="--asm-fix-reference" || mode=="--asm-fix-module-reference") {

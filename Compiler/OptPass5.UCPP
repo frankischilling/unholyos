@@ -17,9 +17,8 @@ void OptStackCheck(CCmpCtrl &cc)
   }
 }
 
-static void OptFoldArg(CPrsStkABI &ps,CIntermediateCodeABI &i,CICArg &arg,bool first)
+void OptFoldArg(CIntermediateCodeABI *src,CIntermediateCodeABI &i,CICArg &arg,bool first)
 {
-  auto *src=reinterpret_cast<CIntermediateCodeABI *>(PrsPopCpp(ps));
   if (src->base.ic_code!=IC_MOV && src->base.ic_code!=IC_REG)
     return;
   auto &a=src->arg1;
@@ -64,9 +63,9 @@ extern "C" void OptPass5Cpp(CCmpCtrl &cc)
       for (uint16_t bits=i->ic_data;bits;bits&=bits-1)
         ps.ptr+=code==IC_PUSH_REGS ? 1 : -1;
     if (ICMode(i->arg2,MDF_STK))
-      OptFoldArg(ps,*i,i->arg2,false);
+      OptFoldArg(reinterpret_cast<CIntermediateCodeABI *>(PrsPopCpp(ps)),*i,i->arg2,false);
     if (ICMode(i->arg1,MDF_STK))
-      OptFoldArg(ps,*i,i->arg1,true);
+      OptFoldArg(reinterpret_cast<CIntermediateCodeABI *>(PrsPopCpp(ps)),*i,i->arg1,true);
     if (ICMode(i->res,MDF_STK) && !(i->ic_flags&ICF_RES_NOT_USED))
       PrsPushCpp(ps,reinterpret_cast<int64_t>(i));
   }

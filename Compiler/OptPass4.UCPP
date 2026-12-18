@@ -1,4 +1,369 @@
-#include "CompilerA.UHPP"
+#include "CompilerB.UHPP"
+
+// Compiler/OptPass4.HC, Terry A. Davis.
+static uint16_t OptScale(int64_t shift)
+{
+  return shift==1 ? 0x4000 : shift==2 ? 0x8000 : 0xC000;
+}
+
+static bool OptDisp(int64_t d,uint16_t reg)
+{
+  return INT32_MIN<=d && d<=INT32_MAX && !(cmp.non_ptr_vars_mask&(1ULL<<(reg&63)));
+}
+
+extern "C" uint8_t OptIC4Cpp(CIntermediateCodeABI &i)
+{
+  if (i.base.ic_code<IC_IMM_I64)
+    return false;
+  auto *prev=OptLag1Cpp(&i);
+  if (!prev)
+    return false;
+  if (prev->base.ic_code && ICMode(prev->res,MDF_STK) && !(prev->ic_flags&ICF_PUSH_RES)) {
+    auto code=prev->base.ic_code;
+    bool mov=code==IC_MOV || code==IC_REG;
+    if (i.base.ic_code==IC_ADD_CONST && ICMode(i.arg1,MDF_STK) && ICMode(prev->arg1,MDF_REG)) {
+      auto reg=prev->arg1.reg;
+      if (mov && OptDisp(i.ic_data,reg)) {
+        i.ic_flags|=prev->ic_flags&ICG_NO_CVT_MASK;
+        i.base.ic_code=IC_LEA;
+        i.arg1={{i.arg1.type.raw_type,MDF_DISP>>8},reg,i.ic_data};
+        OptFreeCpp(prev);
+        return true;
+      }
+      if (!mov && code==IC_SHL_CONST && INT32_MIN<=i.ic_data && i.ic_data<=INT32_MAX &&
+          reg!=REG_RSP && 1<=prev->ic_data && prev->ic_data<=3) {
+        i.ic_flags|=prev->ic_flags&ICG_NO_CVT_MASK;
+        i.base.ic_code=IC_LEA;
+        i.arg1={{i.arg1.type.raw_type,MDF_SIB>>8},
+                uint16_t((reg<<8)|REG_NONE|OptScale(prev->ic_data)),i.ic_data};
+        OptFreeCpp(prev);
+        return true;
+      }
+    }
+    if (mov) {
+      if (ICMode(i.arg2,MDF_STK)) {
+        OptFoldArg(prev,i,i.arg2,false);
+        return true;
+      }
+      if (ICMode(i.arg1,MDF_STK)) {
+        OptFoldArg(prev,i,i.arg1,true);
+        return true;
+      }
+    }
+    if (i.base.ic_code==IC_DEREF && ICMode(i.arg1,MDF_STK)) {
+      if (code==IC_ADD_CONST && ICMode(prev->arg1,MDF_REG) &&
+          OptDisp(prev->ic_data,prev->arg1.reg)) {
+        i.ic_flags|=prev->ic_flags;
+        i.base.ic_code=IC_MOV;
+        i.arg1={{i.arg1_type_pointed_to,MDF_DISP>>8},prev->arg1.reg,prev->ic_data};
+        OptSetNOP2Cpp(*prev,-1);
+        return true;
+      }
+      if (code==IC_LEA) {
+        i.ic_flags|=prev->ic_flags;
+        i.base.ic_code=IC_MOV;
+        i.arg1=prev->arg1;
+        i.arg1.type.raw_type=i.arg1_type_pointed_to;
+        OptFreeCpp(prev);
+        return true;
+      }
+    }
+  }
+  if (i.base.ic_code==IC_DEREF && ICMode(i.arg1,MDF_REG)) {
+    i.arg1.type={i.arg1_type_pointed_to,MDF_DISP>>8};
+    i.arg1.disp=0;
+    i.base.ic_code=IC_MOV;
+    return true;
+  }
+  return false;
+}
+
+static int64_t OptFrameReg(const CICArg &a,const COptReg *regs)
+{
+  return ICMode(a,MDF_DISP) && a.reg==REG_RBP ? CmpOffset2RegCpp(a.disp,regs) : -1;
+}
+
+static bool OptImmediateAddress(const CIntermediateCodeABI &i)
+{
+  return i.arg1.type.mode==MDF_IMM>>8 && i.arg1.type.raw_type==RT_I64 &&
+         0<=i.arg1.disp && i.arg1.disp<=INT32_MAX;
+}
+
+static bool OptRipAddress(const CIntermediateCodeABI &i)
+{
+  return !(i.ic_flags&ICF_NO_RIP) && (i.base.ic_code==IC_ABS_ADDR ||
+         (i.base.ic_code==IC_MOV && OptImmediateAddress(i)));
+}
+
+static void OptRipArg(CICArg &arg,const CIntermediateCodeABI &src,uint8_t raw)
+{
+  arg.type={raw,MDF_RIP_DISP32>>8};
+  arg.reg=REG_RIP;
+  arg.disp=src.base.ic_code==IC_ABS_ADDR ? src.ic_data : src.arg1.disp;
+}
+
+static bool OptAddReg(const CIntermediateCodeABI &i)
+{
+  return i.base.ic_code==IC_REG || (i.base.ic_code==IC_MOV &&
+         i.arg1.type.mode==MDF_REG>>8 && i.arg1.type.raw_type==RT_I64);
+}
+
+static void OptSib(CIntermediateCodeABI &i,CIntermediateCodeABI &a,CIntermediateCodeABI &b,
+                   const COptReg *regs)
+{
+  int64_t disp=0;
+  if (!OptAddReg(a)) {
+    if (a.base.ic_code!=IC_LEA || !ICMode(a.arg1,MDF_DISP) || OptFrameReg(a.arg1,regs)>=0)
+      return;
+    disp=a.arg1.disp;
+  }
+  uint16_t base=a.arg1.reg,index=b.arg1.reg,scale=0;
+  if (OptAddReg(b)) {
+    if (index==REG_RSP) {
+      if (base==REG_RSP)
+        return;
+      index=base;
+      base=REG_RSP;
+    }
+  } else if (b.base.ic_code==IC_SHL_CONST && b.arg1.type.mode==MDF_REG>>8 &&
+             b.arg1.type.raw_type==RT_I64 && b.ic_data<=3 && index!=REG_RSP)
+    scale=OptScale(b.ic_data);
+  else
+    return;
+  i.ic_flags|=(a.ic_flags|b.ic_flags)&ICG_NO_CVT_MASK;
+  OptSetNOP2Cpp(a);
+  OptFreeCpp(&b);
+  i.base.ic_code=IC_LEA;
+  i.arg1={{RT_I64,MDF_SIB>>8},uint16_t((base+(index<<8))|scale),disp};
+  i.arg1_type_pointed_to=RT_I64;
+  i.arg2.type.mode=0;
+}
+
+static void OptAssignAddr(CIntermediateCodeABI &i,CIntermediateCodeABI &addr,const COptReg *regs)
+{
+  bool update=i.base.ic_code==IC_ASSIGN_PP || i.base.ic_code==IC_ASSIGN_MM;
+  if (update)
+    i.ic_class2=i.t.class2;
+  if (addr.base.ic_code==IC_LEA) {
+    if (!ICMode(addr.arg1,MDF_DISP|MDF_SIB))
+      return;
+    auto reg=OptFrameReg(addr.arg1,regs);
+    i.ic_flags|=addr.ic_flags;
+    if (reg>=0)
+      OptStackReg(i.arg1,reg);
+    else {
+      i.arg1.type.mode=addr.arg1.type.mode;
+      i.arg1.reg=addr.arg1.reg;
+      i.arg1.disp=addr.arg1.disp;
+    }
+    OptSetNOP2Cpp(addr);
+    auto *next=i.base.next;
+    if (ICMode(i.res,MDF_STK) && next->base.ic_code && ICMode(next->arg2,MDF_STK) && !update) {
+      i.res=next->arg2=i.arg1;
+      CmpMinTypePointedCpp(*next,i.arg1_type_pointed_to);
+    }
+    i.ic_flags|=ICF_BY_VAL;
+  } else if (OptRipAddress(addr)) {
+    i.ic_flags|=addr.ic_flags|ICF_BY_VAL;
+    OptRipArg(i.arg1,addr,i.arg1.type.raw_type);
+    OptSetNOP2Cpp(addr);
+  }
+}
+
+static void OptBitAddr(CIntermediateCodeABI &i,CIntermediateCodeABI &b)
+{
+  if (i.ic_flags&ICF_BY_VAL)
+    return;
+  auto *addr=&b;
+  if (b.base.ic_code==IC_ADDR) {
+    if (ICMode(b.arg1,MDF_STK) && ICMode(b.res,MDF_STK)) {
+      addr=OptLag1Cpp(&b);
+      if (!addr || !addr->base.ic_code)
+        return;
+      if (addr->base.ic_code==IC_LEA) {
+        if (ICMode(addr->arg1,MDF_IMM|MDF_REG|MDF_DISP|MDF_SIB|MDF_RIP_DISP32)) {
+          i.ic_flags|=b.ic_flags|addr->ic_flags|ICF_BY_VAL;
+          i.arg2=addr->arg1;
+          OptFreeCpp(&b);
+          OptFreeCpp(addr);
+        }
+        return;
+      }
+      if (!OptRipAddress(*addr))
+        return;
+      i.ic_flags|=b.ic_flags;
+      OptFreeCpp(&b);
+    } else if (!OptImmediateAddress(b) || (b.ic_flags&ICF_NO_RIP))
+      return;
+  } else if (b.base.ic_code!=IC_MOV || !ICMode(b.res,MDF_STK) || !OptRipAddress(b))
+    return;
+  i.ic_flags|=addr->ic_flags|ICF_BY_VAL;
+  OptRipArg(i.arg2,*addr,i.arg2.type.raw_type);
+  OptFreeCpp(addr);
+}
+
+extern "C" void OptPass4Cpp(CCmpCtrl &cc,const COptReg *regs,int64_t *type)
+{
+  auto &ps=*cc.ps;
+  ps.ptr=ps.ptr2=0;
+  if (type)
+    *type=RT_I64;
+  bool dead=false;
+  CIntermediateCodeABI *next;
+  for (auto *i=cc.coc.coc_head.next;i->base.ic_code;i=next) {
+    const auto code=i->base.ic_code;
+    next=i->base.next;
+    if (dead && code!=IC_LABEL) {
+      if (code==IC_JMP || code==IC_SUB_CALL) {
+        auto *lb=OptLabelFwdCpp(reinterpret_cast<CCodeMisc *>(i->ic_data));
+        if (lb->use_cnt>0)
+          --lb->use_cnt;
+      }
+      OptFreeCpp(i);
+      continue;
+    }
+    auto *a=&cmp.ic_nop,*b=a;
+    if (code>=IC_ICS_NUM)
+      goto missing;
+    switch (intermediate_code_table[code].arg_cnt) {
+    case IS_V_ARG:
+      ps.ptr-=i->ic_data>>3;
+      break;
+    case IS_2_ARG:
+      b=reinterpret_cast<CIntermediateCodeABI *>(PrsPopCpp(ps));
+      [[fallthrough]];
+    case IS_1_ARG:
+      a=reinterpret_cast<CIntermediateCodeABI *>(PrsPopCpp(ps));
+      break;
+    }
+    switch (code) {
+    case IC_IMM_I64: case IC_TYPE: case IC_IMM_F64:
+      i->arg1.type={RT_I64,MDF_IMM>>8};
+      i->arg1.disp=i->ic_data;
+      if (code==IC_IMM_F64)
+        i->arg1_type_pointed_to=RT_F64;
+      i->base.ic_code=IC_MOV;
+      break;
+    case IC_MOV:
+      if (auto reg=OptFrameReg(i->arg1,regs);reg>=0)
+        OptStackReg(i->arg1,reg);
+      break;
+    case IC_DEREF:
+      if (a->base.ic_code==IC_LEA) {
+        if (auto reg=OptFrameReg(a->arg1,regs);reg>=0) {
+          i->ic_flags|=a->ic_flags;
+          i->base.ic_code=IC_REG;
+          OptStackReg(i->arg1,reg);
+          OptFreeCpp(a);
+        }
+      } else if (OptRipAddress(*a)) {
+        i->ic_flags|=a->ic_flags;
+        i->base.ic_code=IC_MOV;
+        OptRipArg(i->arg1,*a,i->arg1_type_pointed_to);
+        OptFreeCpp(a);
+      }
+      break;
+    case IC_BR_MM_ZERO: case IC_BR_MM_NOT_ZERO:
+    case IC_DEREF_PP: case IC_DEREF_MM: case IC__PP: case IC__MM: case IC_PP_: case IC_MM_:
+      if (a->base.ic_code==IC_LEA) {
+        i->ic_flags|=a->ic_flags|ICF_BY_VAL;
+        if (auto reg=OptFrameReg(a->arg1,regs);reg>=0)
+          OptStackReg(i->arg1,reg);
+        else
+          i->arg1=a->arg1;
+        OptSetNOP2Cpp(*a);
+      } else if (OptRipAddress(*a)) {
+        i->ic_flags|=a->ic_flags|ICF_BY_VAL;
+        OptRipArg(i->arg1,*a,i->arg1_type_pointed_to);
+        OptFreeCpp(a);
+      }
+      break;
+    case IC_ADD:
+      OptSib(*i,*a,*b,regs);
+      break;
+    case IC_ASSIGN_PP: case IC_ASSIGN_MM: case IC_ASSIGN:
+    case IC_SHL_EQU: case IC_SHR_EQU: case IC_MUL_EQU: case IC_DIV_EQU: case IC_MOD_EQU:
+    case IC_AND_EQU: case IC_OR_EQU: case IC_XOR_EQU: case IC_ADD_EQU: case IC_SUB_EQU:
+      OptAssignAddr(*i,*a,regs);
+      break;
+    case IC_RETURN_VAL: case IC_RETURN_VAL2:
+      if (!i->ic_class) {
+        if (type) {
+          auto *lag=i;
+          while ((lag=OptLag1Cpp(lag)) && lag->base.ic_code)
+            if (lag->ic_class) {
+              if (lag->ic_flags&ICF_RES_TO_F64)
+                *type=RT_F64;
+              else if (lag->ic_flags&ICF_RES_TO_INT)
+                *type=RT_I64;
+              else
+                *type=lag->ic_class->raw_type;
+              break;
+            }
+        }
+        i->ic_class=cmp.internal_types[RT_I64];
+      } else if (type)
+        *type=i->ic_class->raw_type;
+      break;
+    case IC_NOP1:
+      OptFreeCpp(i);
+      continue;
+    case IC_BR_BT: case IC_BR_BTS: case IC_BR_BTR: case IC_BR_BTC:
+    case IC_BR_NOT_BT: case IC_BR_NOT_BTS: case IC_BR_NOT_BTR: case IC_BR_NOT_BTC:
+    case IC_BT: case IC_BTS: case IC_BTR: case IC_BTC:
+    case IC_LBTS: case IC_LBTR: case IC_LBTC:
+      OptBitAddr(*i,*b);
+      break;
+    case IC_BR_EQU_EQU: case IC_BR_NOT_EQU: case IC_BR_LESS:
+    case IC_BR_GREATER_EQU: case IC_BR_GREATER: case IC_BR_LESS_EQU:
+    case IC_BR_EQU_EQU2: case IC_BR_NOT_EQU2: case IC_BR_LESS2:
+    case IC_BR_GREATER_EQU2: case IC_BR_GREATER2: case IC_BR_LESS_EQU2:
+    case IC_BR_CARRY: case IC_BR_NOT_CARRY: case IC_BR_ZERO: case IC_BR_NOT_ZERO:
+      if (i->ic_flags&ICF_PUSH_CMP) {
+        auto *lb=reinterpret_cast<CCodeMisc *>(i->ic_data);
+        lb->flags|=CMF_POP_CMP;
+        lb->fwd=nullptr;
+      }
+      break;
+    case IC_LABEL:
+      if (reinterpret_cast<CCodeMisc *>(i->ic_data)->use_cnt)
+        dead=false;
+      break;
+    case IC_JMP: case IC_RET:
+      dead=true;
+      break;
+    case IC_NOP2:
+      ps.ptr+=i->ic_data;
+      break;
+    case IC_CALL_END: case IC_END_EXP: {
+      auto *lag=OptLag2Cpp(i);
+      if (!lag)
+        lag=&cmp.ic_nop;
+      if (!(lag->ic_flags&ICF_PUSH_RES)) {
+        if (i->ic_flags&ICF_RES_NOT_USED) {
+          lag->ic_flags|=ICF_RES_NOT_USED;
+          lag->res.type.mode=0;
+        } else if (ICMode(i->arg1,MDF_STK) && ICMode(lag->res,MDF_STK)) {
+          OptStackReg(i->arg1,0);
+          OptStackReg(lag->res,0);
+        }
+      }
+      break;
+    }
+    case IC_SIZEOF: case IC_BR_AND_AND_ZERO: case IC_BR_AND_AND_NOT_ZERO:
+    case IC_BR_OR_OR_ZERO: case IC_BR_OR_OR_NOT_ZERO:
+missing:
+      PrintCpp("Pass:%d Missing IC hndlr\n",1,reinterpret_cast<const uint64_t *>(&cc.pass));
+      ICPutCpp(cc,*i);
+      LexExceptCpp(cc,"Compiler Optimization Error at ");
+    }
+    while (OptIC4Cpp(*i))
+      ;
+    if (intermediate_code_table[i->base.ic_code].res_cnt)
+      PrsPushCpp(ps,reinterpret_cast<int64_t>(i));
+  }
+  OptStackCheck(cc);
+}
 
 bool OptStableStoreValue(const CIntermediateCode *code,uint32_t index,unsigned &budget)
 {

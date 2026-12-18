@@ -1,0 +1,11 @@
+BITS 64
+%include "Kernel/KernelA.inc"
+SECTION .text
+
+GLOBAL OptIC4HC
+EXTERN OptIC4Cpp
+HOLYC_CPP OptIC4HC,OptIC4Cpp,1,1
+
+GLOBAL OptPass4HC
+EXTERN OptPass4Cpp
+HOLYC_CPP OptPass4HC,OptPass4Cpp,3
