@@ -5,7 +5,10 @@
 #include "::/Kernel/KernelC.HH"
 #include "::/Compiler/CompilerB.HH"
 #include "::/Adam/AExts.HC"
+extern U0 DocLoad(CDoc *doc,U8 *src2,I64 size);
 extern U8 *DocSave(CDoc *doc,I64 *_size=NULL);
+extern CDoc *Doc2TXT(CDoc *doc_in);
+extern U0 ToTXT(U8 *_in_name,U8 *_out_name=NULL,I64 width=70);
 extern U0 DocDataScan(CDoc *doc,CDocEntry *doc_e);
 extern I64 DocEntryRun(CDoc *doc,CDocEntry *doc_e,Bool exited,I64 *_has_action=NULL);
 extern U0 DocPrintAtomic(CDoc *doc=NULL,U8 *fmt,...);
