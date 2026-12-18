@@ -418,11 +418,9 @@ addresses. The loader prepares the exports before publishing the module.
 `SYS_SEMAS` and its lowercase alias point to aligned kernel storage,
 following the static semaphore storage in `Kernel/KStart32.HC`.
 
-`Compiler/Compiler.bindings` imports 44 of those native functions and
-32 data symbols. It exports twelve public adapters, 16 native
-compiler bodies under `__unholyos_sysv.`, and the module-owned
-`__unholyos_compiler.CInitStatus`. The twelve public names are published
-by the module rather than `LoadKernel`. `CInitHC` in
+`Compiler/Compiler.bindings` lists the native imports, public HolyC
+adapters, compiler bodies under `__unholyos_sysv.`, and the module-owned
+`__unholyos_compiler.CInitStatus`. `CInitHC` in
 `Compiler/CMain.asm` is the sole `IET_MAIN` target.
 
 The reference has calls in both directions across this module boundary.
@@ -687,6 +685,23 @@ native-import fixture. Its pinned-guest bridge is test
 scaffolding, not native C++ support in TempleOS.
 
 ## Compiler initialization lists
+
+`Compiler/CMain.HC` calls `CInit` at module startup. A lookup for
+`CInit` with `HTT_EXPORT_SYS_SYM` returned no callable address on the
+reference DVD. The guest probe calls the four functions used by
+`CInit` directly. `CmpLoadDefines` registers the definition lists and
+`CmpFillTables` allocates fresh operator and register tables, resetting
+both register counts. The probe then calls `AsmHashLoad` and
+`UAsmHashLoad` in order.
+
+The guest's `AsmHashLoad` reads `OpCodes.DD` in the current directory
+and uses the active `ST_ARG_TYPES` list. It sets `cmp.asm_hash` before
+parsing. A duplicate opcode or alias raises `Compiler` and leaves the
+partial table visible. Adam's hash chain changes only after the internal
+types are installed. The module entry keeps its own cached boot path
+and status reporting. Both paths share the dictionary parser. The
+parser bounds each form at four opcode bytes and each opcode at 32 forms
+to fit the storage in `Compiler/AsmInit.HC`.
 
 `Compiler/CInit.UCPP` retains `Compiler/CInit.HC::CmpLoadDefines` in its
 reference subsystem and preserves all 14 list names, entries, and call

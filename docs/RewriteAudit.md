@@ -397,6 +397,15 @@ Linux/make_tosz
   the width of an immediate after the displacement. The probe covers
   selected instructions in all three modes. Other forms and combinations
   of relocations still need comparison.
+- `Compiler/AsmInit.UCPP` and `CInit.UCPP` expose `AsmPrsInsFlags`,
+  `AsmHashLoad`, `CmpLoadDefines` and `CmpFillTables` to HolyC.
+  [AsmInitProbe.HC](../Linux/Fixtures/AsmInitProbe.HC) builds a custom
+  dictionary, catches a duplicate alias, then reloads the lists and
+  tables from the compiler directory. It compares
+  the rebuilt disassembler records with all 924 original 16/32-bit
+  entries and all 909 original 64-bit entries in the running guest.
+  The boot loader still uses the separate cached entry described in
+  [Source layout](SourceLayout.md#compiler-initialization-lists).
 - `UAsm.UCPP` supplies the last missing corresponding compiler path,
   building immutable opcode-table views at compiler initialization and
   exposing `Ui`, `U` and `Un` through the loaded compiler module. It

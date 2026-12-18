@@ -12,3 +12,4 @@ AOTBlocksProbe
 AsmResolveProbe
 AsmOperandProbe
 AsmInstProbe
+AsmInitProbe
