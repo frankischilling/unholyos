@@ -3988,7 +3988,7 @@ RedSea entries receive filesystem validation. NTFS and other disk types
 keep their reference drive records for low-level access. ATA devices
 retain the caller's write-protection flag, as in TempleOS. `DskBlk.UCPP` dispatches reads and protected
 block writes to that device. `DskATA.UCPP` implements `ATABlkSel` and
-`ATAWriteBlks` using LBA28 PIO sector transfers, with channel-wide
+`ATAWriteBlks` using LBA28 and LBA48 PIO transfers, with channel-wide
 serialization, bounded status polling, and a cache flush. Each write
 sends 128 doublewords per sector, matching the `RepOutU32` call in
 `Kernel/BlkDev/DskATA.HC`. Both drivers allow three retries. The native PIO
@@ -3999,9 +3999,10 @@ retrying. The byte-range helper preserves untouched bytes of partial
 sectors. Raw writes require
 the device to be writable or `BDF_READ_ONLY_OVERRIDE` to be set; the
 read-only flag remains in effect for filesystem mutations.
-Extended partitions, general automatic IDE discovery, LBA48, multiple
-mode and physical-sector sizes other than 512 bytes remain
-pending.
+The driver follows extended partition chains and uses multiple mode
+when the device reports an active setting. It requires 512-byte logical
+sectors. See [IDE addressing](ATA.md) for controller discovery and the
+limits of the hardware tests.
 
 The generic path and lookup helpers in `DskFile.UCPP` dispatch to either
 filesystem; directory contexts, `Cd`, masks, recursive listings, whole-file
@@ -4124,6 +4125,9 @@ For an occupied letter, `make_free` remounts the same physical ATA
 device. The rewrite keeps unrelated devices at their existing letters.
 ATAPI registration starts with the reference `FSt_ISO9660` marker and
 zero size. Reading a supported RedSea disc initializes the drive.
+`DskATA.UCPP::ATARBlks` and `ATAPIReadBlks` implement the reference's
+[DVD read-ahead and cache order](ATA.md#changing-an-optical-disc).
+Boot probing and volume descriptor reads use `ATAPIReadBlks2` directly.
 `DskCDDVD.UCPP::ISOInit` uses the packed `CISOPriDesc` fields. The reference
 `DskCDDVD.HC::ISOInit` enters its descriptor switch only for `CD001`.
 For a supplementary descriptor with a non-RedSea publisher, it keeps

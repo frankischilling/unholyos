@@ -399,8 +399,7 @@ static void VerifySupplementalRuntime(CCharacterGraphicsTest &test,
       "Sup1Utils/CvtSong500.HC"};
   const bool full_disc = !test.reference || media_dir;
   {
-    test.cmd("CBlkDev *srbd=BlkDevNextFreeSlot('B',BDT_RAM);");
-    test.cmd("srbd->max_blk=4095;BlkDevAdd(srbd,,0,1);");
+    test.setup_ram_disk("srbd",'B',4095);
     for (auto folder : {"Sup1Utils", "Sup1Hymns", "Sup2Hymns", "Sup3Hymns"})
       test.enter_setup("DirMk(\"B:/" + std::string(folder) + "\");");
     if (full_disc)
@@ -453,8 +452,7 @@ static void VerifySupplementalCyrillicFont(CCharacterGraphicsTest &test,const fs
 {
   test.vm.ResetDeadline(180s);
   test.cmd("WinMax;AutoComplete(0);DocClear(,1);");
-  test.cmd("CBlkDev *fontbd=BlkDevNextFreeSlot('B',BDT_RAM);");
-  test.cmd("fontbd->max_blk=4095;BlkDevAdd(fontbd,,0,1);");
+  test.setup_ram_disk("fontbd",'B',4095);
   if (test.reference) {
     const char *media_dir=std::getenv("UNHOLYOS_SUPPLEMENTAL_MEDIA");
     Check(media_dir,"Missing supplemental reference media directory");
@@ -538,8 +536,7 @@ static void VerifySupplementalMovieBMP(CCharacterGraphicsTest &test,const fs::pa
 {
   test.vm.ResetDeadline(180s);
   test.cmd("WinMax;AutoComplete(0);DocClear(,1);");
-  test.cmd("CBlkDev *mbd=BlkDevNextFreeSlot('B',BDT_RAM);");
-  test.cmd("mbd->max_blk=4095;BlkDevAdd(mbd,,0,1);");
+  test.setup_ram_disk("mbd",'B',4095);
   if (test.reference) {
     const char *media_dir=std::getenv("UNHOLYOS_SUPPLEMENTAL_MEDIA");
     Check(media_dir,"Missing supplemental reference media directory");
@@ -656,8 +653,7 @@ static void VerifySupplementalReindent(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(180s);
   test.cmd("WinMax;AutoComplete(0);DocClear(,1);");
-  test.cmd("CBlkDev *ribd=BlkDevNextFreeSlot('B',BDT_RAM);");
-  test.cmd("ribd->max_blk=511;BlkDevAdd(ribd,,0,1);");
+  test.setup_ram_disk("ribd",'B',511);
   const auto source=fs::absolute("Home/Supplemental/Sup1Utils/Reindent.HC");
   const std::string dest=test.reference ? "B:/Reindent.HC" :
       "T:/Home/Supplemental/Sup1Utils/Reindent.HC.Z";

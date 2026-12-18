@@ -80,9 +80,29 @@ UnholyOS reports `Drv`, leaves the device uninitialized and sets
 `max_blk` to -1. A new `DskChg` can mount the next disc in the same slot.
 The drive lock also protects the check for images that still need the disc.
 
-`BlkDevInit` follows `DskBlkDev.HC` when sizing ATAPI reads. A batch
-uses at most a quarter of the disk cache, rounded down to a DVD sector,
-with a minimum of 128 and a maximum of 8,192 logical blocks.
+`BlkDevInit` follows `DskBlkDev.HC` when sizing ATAPI reads. It sets
+`max_reads` to a quarter of the cache, rounded down to a DVD sector
+and limited to 128 through 8,192 logical blocks per batch.
+
+On a `BlkRead` miss, `ATARBlks` splits the uncached range into batches.
+Following Terry A. Davis's `DskATA.HC::ATAPIReadBlks`, each read starts
+`max_reads` blocks before the request, rounded down to a DVD sector or
+clamped to block zero. It spans twice the batch limit plus two DVD
+sectors, clipped to the volume end and rounded up to whole sectors.
+Overlapping batches count separately in `blkdev.read_cnt`. When caching
+is enabled, the driver caches each full read, then `BlkRead` puts the
+requested blocks at the newest end of the list.
+
+The C++ driver reuses one buffer sized for the first read. It counts
+whole sectors when allocating, including when HolyC sets an odd batch
+limit. After the last failed attempt it returns false and leaves that
+batch out of the cache. The reference copies the final buffer even if
+the last attempt fails.
+
+`make test-disk-cache` runs `DVDReadAheadProbe.HC` on one and four CPUs.
+With a limit of eight blocks, one miss in the middle reads 24 blocks,
+one at the end reads 12 and a 19-block request reads 72. The probe
+also checks the first read across the RedSea partition boundary.
 
 `make test-dvd-volume-descriptor` rejects a malformed descriptor,
 restores the boot DVD, ejects it and checks the empty drive before
