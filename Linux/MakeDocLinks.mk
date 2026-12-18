@@ -31,7 +31,7 @@ $(DOC_LINK_TOOL): Linux/Bootstrap/DocLinkIndex.cpp
 .PHONY: doc-link-inputs
 $(DOC_LINK_INPUTS): doc-link-inputs
 	mkdir -p $(@D)
-	@printf '%s\n' $(DOC_LINK_ORIGINALS) $(DOC_LINK_ADAM) $(filter %.UHPP,$(NATIVE_MAP_SOURCES)) > $@.tmp
+	@printf '%s\n' $(DOC_LINK_ORIGINALS) $(DOC_LINK_ADAM) $(filter %.UHPP %.UCPP,$(NATIVE_MAP_SOURCES)) > $@.tmp
 	@if cmp -s $@.tmp $@; then rm $@.tmp; else mv $@.tmp $@; fi
 
 $(DOC_LINK_INDEXES) &: $(DOC_LINK_TOOL) $(DOC_LINK_INPUTS) $(DOC_LINK_ORIGINALS) $(DOC_LINK_ADAM_SOURCES) $(DOC_LINK_ANCHORS) $(NATIVE_MAP_SOURCES) Linux/MakeDocLinks.mk

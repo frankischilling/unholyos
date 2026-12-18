@@ -61,10 +61,12 @@ static void VerifyDocLinks(const CFiles &dvd)
   }
   for (const char *miss:{"","DocPrin","DocPrint_","SettingsPUSH","regs","~"})
     Require(!lookup(miss),std::string("Spurious DolDoc match for ")+miss);
-  for (const char *target:{"SettingsPush\tDoc/Source/Adam/TaskSettings.HC,3",
-                           "DocForm\tDoc/Source/Adam/DolDoc/DocForm.HC,209",
-                           "GrBlot\tAdam/Gr/GrBitMap.HC,71",
-                           "KMain\tDoc/Source/Kernel/KMain.HC,135",
+  check("Doc/Source/Adam/TaskSettings.HC,3","SettingsPush");
+  check("Doc/Source/Adam/DolDoc/DocForm.HC,209","DocForm");
+  check("Doc/Source/Kernel/KMain.HC,135","KMain");
+  check("Doc/Source/Compiler/Asm.HC,395","PrsAsmInst");
+  check("Doc/Source/Compiler/Asm.HC,904","PrsAsmBlk");
+  for (const char *target:{"GrBlot\tAdam/Gr/GrBitMap.HC,71",
                            "Bsf\tKernel/KernelB.HH,10",
                            "Bsr\tKernel/KernelB.HH,12",
                            "Bt\tKernel/KernelB.HH,14",
@@ -79,7 +81,10 @@ static void VerifyDocLinks(const CFiles &dvd)
     Require(path && std::string_view(path).starts_with(row.substr(tab+1)+"\n"),
             "Wrong symbol destination for "+row);
   }
-  for (const char *target:{"COptReg\tCompiler/CompilerA.UHPP",
+  for (const char *target:{"SettingsPush\tAdam/TaskSettings.UCPP",
+                           "DocForm\tAdam/DolDoc/DocForm.UCPP",
+                           "KMain\tKernel/KMain.UCPP",
+                           "COptReg\tCompiler/CompilerA.UHPP",
                            "CIntermediateStruct\tCompiler/CompilerA.UHPP",
                            "CIntermediateCode\tKernel/KernelACompiler.UHPP",
                            "CCodeCtrl\tKernel/KernelACompiler.UHPP",
@@ -102,7 +107,13 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "CMusicGlbls\tAdam/ASnd.UHPP",
                            "CCPU\tKernel/KernelAMultiProc.UHPP",
                            "CTask\tKernel/KernelA.UHPP",
-                           "intermediate_code_table\tCompiler/CInit.UCPP"}) {
+                           "intermediate_code_table\tCompiler/CInit.UCPP",
+                           "PrsAsmInst\tCompiler/Asm.UCPP",
+                           "PrsAsmBlk\tCompiler/Asm.UCPP",
+                           "AsmStoreNum\tCompiler/Asm.UCPP",
+                           "AsmLexExpression\tCompiler/AsmLib.UCPP",
+                           "AOTLocalsResolve\tCompiler/AsmResolve.UCPP",
+                           "AsmUnresolvedAdd\tCompiler/AsmResolve.UCPP"}) {
     const std::string row=target;
     const auto tab=row.find('\t');
     auto *path=lookup(row.substr(0,tab));

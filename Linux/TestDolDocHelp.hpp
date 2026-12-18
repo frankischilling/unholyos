@@ -85,6 +85,12 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:COptReg","Compiler/CompilerA.UHPP");
   verify_source("MN:CIntermediateCode","Kernel/KernelACompiler.UHPP");
   verify_source("MN:intermediate_code_table","Compiler/CInit.UCPP");
+  test.enter_setup(R"(Ed("FF:::/Compiler/Asm.UCPP,PrsAsmInstCpp");)");
+  test.wait_text("bool PrsAsmInstCpp(");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("FF:::/Compiler/Asm.HC,PrsAsmInst");)");
+  test.wait_text("Bool PrsAsmInst(");
+  test.key("shift-esc");
   verify_source("MN:EdMoreCB","Adam/DolDoc/DocEd.asm");
   verify_source("MN:DocCaptureUndo","Adam/DolDoc/DocFile.asm");
   verify_source("MN:EdLinkCvt","Adam/DolDoc/DocLink.asm");

@@ -11,3 +11,4 @@ PrsLibProbe
 AOTBlocksProbe
 AsmResolveProbe
 AsmOperandProbe
+AsmInstProbe

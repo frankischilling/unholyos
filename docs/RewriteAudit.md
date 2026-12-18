@@ -387,8 +387,16 @@ Linux/make_tosz
   layouts, an unaligned repeat across three blocks and a late local label.
   If the expression compiler fails, `PrsAsmDefine` reports a missing
   expression to avoid retrying the same token after `LexSkipEol`.
-  The native instruction selector still has its own operand state.
-  `PrsAsmInst` and `PrsAsmBlk` remain to be exposed to HolyC callers.
+- `PrsAsmInst` and `PrsAsmBlk` now accept the guest's instruction table
+  and assembler controls. [AsmInstProbe.HC](../Linux/Fixtures/AsmInstProbe.HC)
+  checks the resulting bytes, executes a generated function, and inspects
+  imports, local branches, exported labels and function label records.
+  The native parser in `Compiler/AsmNative.UCPP` still keeps separate
+  operand and relocation state. Its 64-bit addressing now follows
+  `Compiler/Asm.HC::PrsAsmInst` for numeric targets in brackets, including
+  the width of an immediate after the displacement. The probe covers
+  selected instructions in all three modes. Other forms and combinations
+  of relocations still need comparison.
 - `UAsm.UCPP` supplies the last missing corresponding compiler path,
   building immutable opcode-table views at compiler initialization and
   exposing `Ui`, `U` and `Un` through the loaded compiler module. It
