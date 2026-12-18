@@ -1835,7 +1835,7 @@ int main(int argc, char **argv)
       CMonitor vm(argv[2], argv[3], dir, "pc", memory, false, {}, false,
                   reference,false,{},mode.starts_with("--disk-cache-smp") || mode.starts_with("--task-wait-smp")?"4":"1");
       vm.Connect();
-      if (mode=="--processor-services")
+      if (mode=="--processor-services" || mode=="--function-records")
         vm.ResetDeadline(90s);
       if (!text_probes.empty() && !reference && !bit_field_probe &&
           !function_records_layout_probe && !memory_dump_probe && !doc_song &&

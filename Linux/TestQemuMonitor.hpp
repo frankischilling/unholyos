@@ -211,8 +211,9 @@ public:
   std::string WaitSerial(const fs::path &serial, std::string_view marker,
                          size_t offset = 0)
   {
+    std::string output;
     while (Clock::now() < deadline) {
-      std::string output = ReadText(serial);
+      output = ReadText(serial);
       output.erase(0, offset);
       if (output.find(marker) != std::string::npos)
         return output;
@@ -228,7 +229,18 @@ public:
       }
       std::this_thread::sleep_for(50ms);
     }
-    throw std::runtime_error("Timed out waiting for " + std::string(marker));
+    std::string error = "Timed out waiting for " + std::string(marker);
+    constexpr auto prefix = "UnholyOS: executing "sv;
+    const auto pos = output.rfind(prefix);
+    if (pos != output.npos) {
+      auto path = output.substr(pos + prefix.size(), 128);
+      path.erase(std::find_if(path.begin(), path.end(), [](unsigned char ch) {
+        return ch < ' ' || ch > '~';
+      }), path.end());
+      if (!path.empty())
+        error += " (last program started: " + path + ")";
+    }
+    throw std::runtime_error(error);
   }
 
   std::string Boot(const fs::path &serial, size_t offset = 0)
