@@ -181,6 +181,7 @@ constexpr std::string_view compiler_public_names[]{
     "ICDeref",
     "OptPass5",
     "OptIC6", "OptPass6Lag", "OptPass6",
+    "OptPass3",
     "OptLabelFwd", "CmpFixUpJITAsm", "CmpFixUpAOTAsm",
     "OptSetNOP1", "OptSetNOP2", "OptFree", "OptLag",
     "OptLag1", "OptLag2", "OptLead1", "CmpOffset2Reg",

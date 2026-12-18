@@ -402,6 +402,10 @@ Linux/make_tosz
   selected operand forms and pass masks, direct warning and exception
   calls, command input and source maps. The native parser still records
   its own indexed instructions for `COCCompile` and pass tracing.
+- `OptPass3` accepts linked operand trees and fills the caller's
+  `COptReg` array. `OptRegsProbe.HC` checks frame accesses, escaping
+  addresses, register pressure, diagnostics, branch folds and goto
+  references. It constructs the input trees directly.
 - HolyC callers can run `OptPass5`, `OptIC6`, `OptPass6Lag` and
   `OptPass6` on linked records. `OptStackProbe.HC` supplies the parser
   stack and operand modes that earlier passes normally produce. The

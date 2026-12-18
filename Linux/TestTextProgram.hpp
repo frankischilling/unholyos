@@ -214,6 +214,7 @@ static bool IsLexQueryProbe(std::string_view mode)
          mode == "--back-mov-reference" || mode == "--back-mov-module-reference" ||
          mode == "--trace-records-reference" || mode == "--trace-records-module-reference" ||
          mode == "--opt-stack-reference" || mode == "--opt-stack-module-reference" ||
+         mode == "--opt-regs-reference" || mode == "--opt-regs-module-reference" ||
          mode == "--asm-fix-reference" || mode == "--asm-fix-module-reference" ||
          mode == "--lex-save-points" || mode == "--lex-save-points-reference" ||
          mode == "--size-offset" || mode == "--size-offset-reference" ||
@@ -354,6 +355,18 @@ static int TestLexQueryProbe(int argc, char **argv, std::string_view mode)
     const CModuleFile source{fs::absolute("Linux/Fixtures/OptStackProbe.HC"),
                              "OptStackProbe.HC","opt-stack-source"};
     const auto &probe=mode=="--opt-stack-reference" ? source_probe : module_probe;
+    return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
+  }
+  if (mode=="--opt-regs-reference" || mode=="--opt-regs-module-reference") {
+    constexpr CTextProbe source_probe{"opt-regs","/OptRegsProbe.HC","","Opt regs ",
+        "DONE","Opt regs FFFFFFFFF DONE\n",{},true,"B:/OptRegsProbe.HC"};
+    constexpr CTextProbe module_probe{"opt-regs-module","/OptRegsModuleProbe.HC","",
+        "Opt regs ","Regs AOT DONE",
+        "Opt regs FFFFFFFFF DONE\nRegs compile 0\nRegs load 1\nRegs AOT DONE\n",
+        {},true};
+    const CModuleFile source{fs::absolute("Linux/Fixtures/OptRegsProbe.HC"),
+                             "OptRegsProbe.HC","opt-regs-source"};
+    const auto &probe=mode=="--opt-regs-reference" ? source_probe : module_probe;
     return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
   }
   if (mode=="--asm-fix-reference" || mode=="--asm-fix-module-reference") {

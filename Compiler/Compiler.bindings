@@ -253,6 +253,7 @@ export OptPass5HC OptPass5
 export OptIC6HC OptIC6
 export OptPass6LagHC OptPass6Lag
 export OptPass6HC OptPass6
+export OptPass3HC OptPass3
 export OptLabelFwdHC OptLabelFwd
 export OptClassFwdHC OptClassFwd
 export OptSetNOP1HC OptSetNOP1
@@ -599,6 +600,7 @@ import native PutFileLinkCpp __unholyos_sysv.PutFileLinkCpp
 import native PutS __unholyos_sysv.PutS
 import native RaiseHolyC __unholyos_sysv.RaiseHolyC
 import native StrCmpCpp __unholyos_sysv.StrCmpCpp
+import native StrIMatchCpp __unholyos_sysv.StrIMatchCpp
 import native CallerCpp __unholyos_sysv.CallerCpp
 import native HeapCtrlInitCpp __unholyos_sysv.HeapCtrlInitCpp
 import native HeapCtrlDel __unholyos_sysv.HeapCtrlDel

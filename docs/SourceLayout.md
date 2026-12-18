@@ -6199,7 +6199,24 @@ and AOT output.
 register hints on local and parameter declarations. The parser retains the
 hint in `CMemberLst.reg`. Static variables remain in memory.
 
-`OptPass3.UCPP` gives explicit RSI, RDI, and R10 through R15 requests
+The HolyC entry for `Compiler/OptPass3.HC` walks the linked instructions
+and reads the operand classes from `CICTreeLinks`. It records which
+operands came from the stack before folding frame addresses, arithmetic
+and conditional branches. A reference from inline assembly counts as a
+use of its goto label. A comparison with `ICF_PUSH_CMP` counts the
+original label before forwarding.
+
+For register allocation, each frame address adds to the member's
+`lea_balance`. A load or store at its starting offset subtracts one.
+A nonzero balance keeps the member in memory. `QSortNative` orders
+the remaining candidates by score. As in `OptPass3.HC`, the narrow
+register warning skips internal type names containing `Bool` in any
+case. [OptRegsProbe.HC](../Linux/Fixtures/OptRegsProbe.HC) checks
+the queue, label counts, register assignments and warning text.
+The reference modes are `--opt-regs-reference` and
+`--opt-regs-module-reference`.
+
+The indexed pass in `OptPass3.UCPP` gives explicit RSI, RDI, and R10 through R15 requests
 priority, including parameters used only from inline assembly. It scores
 direct accesses for automatic allocation to RSI, RDI, R10, R11, R14 and
 R15 in that order. A member with one access can qualify, as in
