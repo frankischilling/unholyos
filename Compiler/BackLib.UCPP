@@ -2,9 +2,7 @@
 
 // Linked intermediate instructions from Terry A. Davis's Compiler/BackLib.HC.
 // HolyC passes the two CICType bytes together in a single argument slot.
-extern "C" CIntermediateCodeABI *OptLag1Cpp(CIntermediateCodeABI *i);
-
-constexpr int REG_RCX=1,REG_RBX=3,REG_RBP=5;
+constexpr int REG_RCX=1,REG_RBX=3;
 
 static unsigned ICMode(uint16_t t)
 {

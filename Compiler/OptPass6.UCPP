@@ -23,13 +23,6 @@ extern "C" uint8_t OptIC6Cpp(CIntermediateCodeABI &i)
   return true;
 }
 
-static void OptStackReg(CICArg &a,uint16_t reg)
-{
-  a.type.mode=MDF_REG>>8;
-  a.reg=reg;
-  a.disp=0;
-}
-
 extern "C" void OptPass6LagCpp(CCmpCtrl &cc,CPrsStkABI &ps,CIntermediateCodeABI &i,
                                int64_t &depth,int64_t size,int64_t &clobbered)
 {

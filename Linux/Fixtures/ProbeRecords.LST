@@ -21,4 +21,5 @@ BackMovProbe
 TraceRecordsProbe
 OptStackProbe
 OptRegsProbe
+OptAddrProbe
 AsmFixProbe

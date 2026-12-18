@@ -6079,6 +6079,17 @@ preserve the lock flag and consume the call terminator.
 and the links and return values after the edits. The native compiler
 still uses `OptBranch` on indexed nodes.
 
+The HolyC entry in `Compiler/OptPass4.UCPP` reads the register offsets
+from pass 3, removes unreachable instructions and folds addresses into
+loads, stores and bit tests. `OptIC4` repeats until the current instruction
+stops changing. It shares the immediate conversions and operand widths
+in `OptFoldArg` with pass 5. A scaled index without a base uses
+`REG_NONE` (32). RIP-relative operands use `REG_RIP` (16).
+[OptAddrProbe.HC](../Linux/Fixtures/OptAddrProbe.HC) checks these forms,
+return types and label counts. It also runs passes 3 through 6 on a
+frame load followed by an integer multiply. The reference modes are
+`--opt-addr-reference` and `--opt-addr-module-reference`.
+
 The HolyC entries in `Compiler/OptPass5.UCPP` and `Compiler/OptPass6.UCPP`
 operate on the same linked queue as `ICAdd`. Pass 5 pops the right operand
 first. It folds `IC_MOV` and `IC_REG` into the consumer and leaves

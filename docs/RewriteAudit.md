@@ -406,6 +406,10 @@ Linux/make_tosz
   `COptReg` array. `OptRegsProbe.HC` checks frame accesses, escaping
   addresses, register pressure, diagnostics, branch folds and goto
   references. It constructs the input trees directly.
+- `OptIC4` and `OptPass4` fold addresses in the linked queue.
+  `OptAddrProbe.HC` follows a frame load and multiply through passes
+  3 to 6. It starts with a typed tree and checks the final operands
+  before machine code emission.
 - HolyC callers can run `OptPass5`, `OptIC6`, `OptPass6Lag` and
   `OptPass6` on linked records. `OptStackProbe.HC` supplies the parser
   stack and operand modes that earlier passes normally produce. The
