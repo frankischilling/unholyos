@@ -59,8 +59,10 @@ static void VerifyMouseState(CCharacterGraphicsTest &test)
   static_assert(std::size(expected) == 40 && std::size(events) == 16);
   verify(data, expected, "Mouse state check");
   verify(messages, events, "Mouse message");
+  test.upload(fs::absolute("Linux/Fixtures/InputInitProbe.HC"), true, true, true);
+  test.wait_text("Input install 1F");
   test.cmd("6*7;");
   test.wait_text("ans=0x0000002A=42");
-  std::cout << "Mouse reset, motion, click state and idle accounting matched "
-               "the stock DVD\n";
+  std::cout << "Mouse motion, clicks, idle accounting and PS/2 reinitialization "
+               "matched the stock DVD\n";
 }

@@ -105,9 +105,9 @@ extern "C" void MsInit()
   GridInitCpp();
 }
 
-bool KbdMsInit()
+bool KbdMsInit(bool reset)
 {
-  if (kbd.fifo)
+  if (kbd.fifo && !reset)
     return true;
   auto *kbd_fifo = FifoU8New(8);
   auto *kbd_fifo2 = FifoU8New(0x1000);
@@ -140,6 +140,12 @@ bool KbdMsInit()
   MemCpy(&ms_hard_last, &ms_hard, sizeof(ms_hard));
   SetRFlags(flags);
   return true;
+}
+
+extern "C" void KbdMsInitCpp()
+{
+  if (!KbdMsInit(true))
+    RaiseHolyC(0x6D654D74754FULL);
 }
 
 void MsHardStageByte(uint8_t raw_byte)
@@ -197,8 +203,8 @@ static bool MsHardGetType()
 
 static bool MsHardRst()
 {
+  ms_hard.has_ext_bttns=ms_hard.has_wheel=false;
   if (BootAHCI()) {
-    ms_hard.has_ext_bttns=ms_hard.has_wheel=false;
     ms_hard.pkt_size=3;
     KbdCmdSend(KBD_CTRL,0xAD);
     bool enabled=KbdCmdSend(KBD_CTRL,0xA8);
@@ -214,6 +220,7 @@ static bool MsHardRst()
     return aux;
   }
   uint8_t reply;
+  KbdCmdFlush();
   bool okay = KbdCmdSend(KBD_CTRL, 0xAD) && KbdCmdSend(KBD_CTRL, 0xA8) &&
               KbdMsCmdAck(0xFF) && KbdCmdRead(reply, true) && reply == 0xAA &&
               KbdCmdRead(reply, true);
@@ -229,10 +236,9 @@ static bool MsHardRst()
            KbdCmdSend(KBD_PORT, (reply | 2) & ~0x20);
 
   KbdCmdSend(KBD_CTRL, 0xAE);
-  if (!okay)
-    KbdCmdSend(KBD_CTRL, 0xA7);
   ms_hard.pkt_size = ms_hard.has_wheel || ms_hard.has_ext_bttns ? 4 : 3;
-  return okay;
+  // Mouse.HC keeps IRQ12 enabled even when a command went unanswered.
+  return true;
 }
 
 extern "C" void MsHardSpeedSet()
@@ -333,14 +339,7 @@ static void KbdMsRst()
 {
   auto flags = GetRFlags();
   asm volatile("cli" ::: "memory");
-  if (auto freq = cnts.HPET_freq) {
-    const auto start = HPET();
-    const auto ticks = freq * 3 / 100;
-    while (HPET() - start < ticks)
-      InU8(KBD_PORT);
-  } else
-    for (unsigned i = 0; i < 30000; ++i)
-      InU8(KBD_PORT);
+  KbdCmdFlush();
   FifoFlush(*kbd.fifo2);
   FifoFlush(*ms_hard.fifo2);
   FifoFlush(*kbd.scan_code_fifo);
@@ -349,7 +348,7 @@ static void KbdMsRst()
   SetRFlags(flags);
 }
 
-bool MsHardDrvrInstall()
+extern "C" bool MsHardDrvrInstall(int64_t)
 {
   auto flags = GetRFlags();
   asm volatile("cli" : : : "memory");
@@ -362,6 +361,7 @@ bool MsHardDrvrInstall()
   bool okay = MsHardRst();
   if (okay)
     OutU8(0xA1, InU8(0xA1) & ~0x10);
+  KbdMsRst();
   ++ms_hard.install_attempts;
   ms_hard.installed = ms_hard.evt = okay;
   ms_hard.install_in_progress = false;

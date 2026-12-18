@@ -1560,7 +1560,8 @@ for controller setup, the translated scan tables, and the
 runs from the scheduler and message scanner until the window manager
 takes over. The HolyC `KbdMsgsQue` entry returns the last key message
 code, or `MSG_NULL` when no scan code was delivered. `KbdMsInit` allocates
-the five input FIFOs from the task heap.
+the five input FIFOs from the task heap. See [PS/2 initialization](PS2.md)
+for repeated HolyC calls and the mouse installer’s calling convention.
 
 The `KbdMsHndlr` entry in `Kernel/SerialDev/Mouse.UCPP` processes buffered
 keyboard and mouse data before the original window manager sleeps. Both
