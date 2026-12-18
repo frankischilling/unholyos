@@ -176,6 +176,9 @@ constexpr std::string_view compiler_public_names[]{
     "OptClassFwd", "InstEntriesCompare", "InstEntryFind", "UAsmHashLoad",
     "U", "Ui", "Un", "Option", "GetOption", "PassTrace", "Trace", "Echo", "EdRenumAsm",
     "CmpCtrlNew", "CmpCtrlDel", "CmpCtrlSize", "Lex", "PrsKeyWord", "LexGetChar", "LexFirstRem", "LexAttachDoc",
+    "PrsPush", "PrsPop", "PrsPush2", "PrsPop2", "PrsPopDeref", "PrsClassNew", "PrsFunNew",
+    "ICAdd", "COCInit", "COCPush", "COCPopNoFree", "COCPop", "COCAppend", "COCMiscNew",
+    "COCGoToLabelFind", "COCFloatConstFind", "COCDel",
     "LexFilePush", "LexFilePop", "LexDollar", "LexIncludeStr", "LexDocRead", "LexInStr",
     "LexBackupLastChar", "LexPush", "LexPopRestore", "LexPopNoRestore",
     "LexPutLine", "LexPutPos", "LexPutToken", "LexSkipEol", "LexStmt2Bin", "LexWarn",
@@ -566,7 +569,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "ACHashAddCpp", "ACSingleFileAddCpp", "ACMainFileLstTraverseCpp",
       "ACDDictWordsAddCpp", "ACDocRstCpp", "ACSkipCrapCpp", "ACPriorWordInStrCpp",
       "ACFillInAddCpp", "ACPutChoicesCpp"};
-  Check(native_imports == 150 + std::size(home_imports) + std::size(doc_output_imports) +
+  Check(native_imports == 151 + std::size(home_imports) + std::size(doc_output_imports) +
             std::size(iso_writer_imports) + std::size(doc_conversion_imports) +
             std::size(win_registry_imports) + std::size(ode_imports) + std::size(ac_imports) &&
             std::ranges::all_of(ac_imports, [&](auto name) {
@@ -625,6 +628,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             import_names.contains("__unholyos_sysv.MSize") &&
             import_names.contains("__unholyos_sysv.MSize2") &&
             import_names.contains("__unholyos_sysv.LinkedLstSizeCpp") &&
+            import_names.contains("__unholyos_sysv.QueDelCpp") &&
             import_names.contains("__unholyos_sysv.PutFileLinkCpp") &&
             import_names.contains("__unholyos_sysv.QSortNative") &&
             import_names.contains("__unholyos_sysv.QSortI64Native") &&
