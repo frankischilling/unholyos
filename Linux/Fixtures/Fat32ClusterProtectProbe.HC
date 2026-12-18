@@ -13,6 +13,55 @@ I64 FatProtectedWrite(CDrv *dv,U8 *buf,I64 c,I64 count,Bool whole=FALSE)
   return error;
 }
 
+I64 FatProtectedLinks(CDrv *dv)
+{
+  CBlkDev *bd=dv->bd;
+  I64 flags=bd->flags,saved=dv->fis->most_recently_alloced,i,c,error,res=0;
+  U32 a[128],b[128];
+  U0 (*release)(CDrv *drive,I64 cluster);
+  U0 (*clean)(CDrv *drive,I64 copy);
+  release=&FAT32FreeClus;
+  clean=&DrvFATBlkClean;
+  if (!BlkRead(dv,a,dv->fat1,1) || !BlkRead(dv,b,dv->fat2,1) ||
+      a[16] || a[17] || b[16] || b[17]) return 0;
+  bd->flags&=~(BDF_READ_CACHE|BDF_READ_ONLY_OVERRIDE);
+  dv->fis->most_recently_alloced=15;
+  for (i=0;i<4;i++) {
+    error=c=0;
+    if (i==1) DrvLock(dv);
+    if (i==3) BreakLock;
+    try {
+      if (i>=2)
+        (*release)(dv,16);
+      else
+        c=ClusAlloc(dv,0,2,i);
+    } catch {
+      error=Fs->except_ch;
+      Fs->catch_except=TRUE;
+    }
+    if (error=='BlkDev' && !c && !dv->cur_fat_blk_num && dv->fat_blk_dirty &&
+        dv->fis->most_recently_alloced==15 && Bt(&Fs->task_flags,TASKf_BREAK_LOCKED)==(i==3) &&
+        (i==1 && dv->owning_task==Fs && bd->owning_task==Fs ||
+         i!=1 && !dv->owning_task && !bd->owning_task)) res|=1<<i;
+    if (i==1) DrvUnlock(dv);
+    if (i==3) BreakUnlock;
+    if (dv->cur_fat_blk[16]==17*(i<2) &&
+        dv->cur_fat_blk[17]==0x0FFFFFFF*(i<2) &&
+        BlkRead(dv,a,dv->fat1,1) && BlkRead(dv,b,dv->fat2,1) &&
+        a[16]==17*(i==2) && a[16]==b[16] && a[17]==b[17]) res|=16<<i;
+    bd->flags|=BDF_READ_ONLY_OVERRIDE;
+    (*clean)(dv,3);
+    if (!dv->fat_blk_dirty && BlkRead(dv,a,dv->fat1,1) &&
+        BlkRead(dv,b,dv->fat2,1) && a[16]==dv->cur_fat_blk[16] &&
+        a[17]==dv->cur_fat_blk[17] && a[16]==b[16] && a[17]==b[17]) res|=256<<i;
+    if (!i) (*release)(dv,16);
+    bd->flags&=~BDF_READ_ONLY_OVERRIDE;
+  }
+  dv->fis->most_recently_alloced=saved;
+  bd->flags=flags;
+  return res;
+}
+
 U0 Fat32ClusterProtectProbe()
 {
   CDrv *dv=Let2Drv('C',FALSE);
@@ -56,6 +105,7 @@ U0 Fat32ClusterProtectProbe()
   if (FatProtectedWrite(dv,buf,-1,1)=='Drv' &&
       !dv->owning_task && !bd->owning_task)
     bits|=32;
+  if (dv->fis) bits|=FatProtectedLinks(dv)<<8;
   bd->flags|=BDF_READ_ONLY_OVERRIDE;
   if (ClusBlkWrite(dv,buf,5,3)==7 && ClusRead(dv,out,5,2)==7 &&
       !MemCmp(out,buf,3*BLK_SIZE) &&

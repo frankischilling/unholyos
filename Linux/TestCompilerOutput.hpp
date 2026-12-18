@@ -1102,9 +1102,11 @@ constexpr std::string_view fat_whole_exceptions[]{"FUF","FUF"};
 constexpr std::string_view fat_walk_exceptions[]{"BlkDev","Drv","Drv"};
 constexpr std::string_view fat_chain_exceptions[]{"BlkDev","BlkDev","BlkDev"};
 constexpr std::string_view fat_open_exceptions[]{"File","File","Drv","Drv"};
+constexpr std::string_view fat_cluster_protect_exceptions[]{
+    "BlkDev","BlkDev","BlkDev","Drv","BlkDev","BlkDev","BlkDev","BlkDev"};
 constexpr CTextProbe fat_cluster_protect_probe{
     "fat32-cluster-protect", "/Fat32ClusterProtectProbe.HC", "", "FAT32 cluster protection ",
-    "DONE", "FAT32 cluster protection FF DONE\n", cluster_protect_exceptions, true};
+    "DONE", "FAT32 cluster protection FFFFF DONE\n", fat_cluster_protect_exceptions, true};
 constexpr CTextProbe fat_cluster_probes[]{
     {"fat32-whole", "/Fat32WholeProbe.HC", "", "FAT32 whole reads ",
      "DONE", "FAT32 whole reads FFFFF DONE\n", fat_whole_exceptions},
