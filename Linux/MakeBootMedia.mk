@@ -1,3 +1,7 @@
+COMPILER_TERMINAL_ISO := $(BUILD)/compiler-terminal-test.iso
+COMPILER_TERMINAL_EXTRA := $(addprefix Linux/Fixtures/,LexExpressionProbe.HC FixedArrayInitProbe.HC \
+	SourceDirectivesProbe.HC LexSavePointProbe.HC SizeOffsetProbe.HC LexLiteralProbe.HC \
+	ZeroWidthDeclProbe.HC UnaryTypesProbe.HC ComputedScalarDerefProbe.HC)
 DSK_PRT_SOURCE_ISO := $(BUILD)/dsk-prt-source-test.iso
 DSK_CHK_SOURCE_ISO := $(BUILD)/disk-check-source-test.iso
 BOOT_TEST_MEDIA := $(foreach target,$(filter %_ISO,$(.VARIABLES)),$($(target)))
