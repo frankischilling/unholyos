@@ -22,6 +22,8 @@ FloatFoldAOTProbe
 FloatPromoteAOTProbe
 IntrinsicAOTProbe
 OperandPairAOTProbe
+FoldedPairAOTProbe
+DeltaFlagAOTProbe
 BitArgumentAOTProbe
 UnaryInputAOTProbe
 LiteralIntrinsicAOTProbe
@@ -39,6 +41,8 @@ FloatFoldProbe
 FloatPromoteProbe
 IntrinsicProbe
 OperandPairProbe
+FoldedPairProbe
+DeltaFlagProbe
 BitArgumentProbe
 UnaryInputProbe
 LiteralIntrinsicProbe

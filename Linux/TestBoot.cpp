@@ -1799,8 +1799,8 @@ int main(int argc, char **argv)
           VerifyHostModuleMedia(argv[3],"Linux/Fixtures/AddressFoldProbe.HC",
                                 "AddressFoldProbe.HC");
         if (backend_aot)
-          for (auto *name:{"BackendProbe.HC","IntrinsicProbe.HC","OperandPairProbe.HC",
-                           "BitArgumentProbe.HC","UnaryInputProbe.HC","LiteralIntrinsicProbe.HC",
+          for (auto *name:{"BackendProbe.HC","IntrinsicProbe.HC","OperandPairProbe.HC","FoldedPairProbe.HC",
+                           "DeltaFlagProbe.HC","BitArgumentProbe.HC","UnaryInputProbe.HC","LiteralIntrinsicProbe.HC",
                            "FloatStackProbe.HC","LogicalValueProbe.HC","CompareValueProbe.HC",
                            "DivideValueProbe.HC","PointerStoreProbe.HC"})
             VerifyHostModuleMedia(argv[3],std::string("Linux/Fixtures/")+name,name);

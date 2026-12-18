@@ -111,24 +111,31 @@ static void ICSwap(CCodeOut &out,CICode op,uint8_t first,uint8_t second)
   out.Memory(CMemOp::Store,type,second,16,0,0,2);
 }
 
-// The last argument is already in RAX. Keep it in the first virtual
-// stack slot while evaluating the other argument. OUT needs it back
-// in RAX after moving the port to RDX.
+// OptPass4 leaves a folded operand in place until the intrinsic reads
+// it. Only a computed last argument occupies a slot across the first.
 bool ICIntrinsicPair(CCodeOut &out,const CIntermediateCode *code,
-                     const CIntermediateCode &node,unsigned depth,
+                     const CIntermediateCode &node,const CIntOperand &right,unsigned depth,
                      unsigned slots,uint8_t first,uint8_t &second)
 {
-  const bool use_r9=node.stack_reg && !out.r9_live;
-  if (use_r9) {
-    out.LocalMove(9,0);
-    out.r9_live=true;
-  } else
-    out.PushReg(0);
-  if (!EmitValue(out,code,node.left,depth+1,slots+!use_r9,RT_I64))
+  const bool use_r9=!right.ready && node.stack_reg && !out.r9_live;
+  if (!right.ready) {
+    if (!EmitValue(out,code,node.right,depth+1,slots,RT_I64))
+      return false;
+    if (use_r9) {
+      out.LocalMove(9,0);
+      out.r9_live=true;
+    } else {
+      out.PushReg(0);
+      slots++;
+    }
+  }
+  if (!EmitValue(out,code,node.left,depth+1,slots,RT_I64))
     return false;
   if (first)
     out.LocalMove(first,0);
-  if (use_r9) {
+  if (right.ready)
+    right.Load(out,second);
+  else if (use_r9) {
     out.r9_live=false;
     if (second)
       second=9;
@@ -147,7 +154,7 @@ static bool ICPort(CCodeOut &out,const CIntermediateCode *code,
   const auto width=input?node.code-IC_IN_U8:node.code-IC_OUT_U8;
   const bool literal=port.node.code==IC_IMM_I64;
   const bool immediate=literal && int64_t(port.node.data)<=UINT8_MAX;
-  if (!input && !EmitValue(out,code,node.right,depth+1,slots,RT_I64))
+  if (!input && port.ready && !EmitValue(out,code,node.right,depth+1,slots,RT_I64))
     return false;
   if (literal && !immediate) {
     if (input)
@@ -164,7 +171,8 @@ static bool ICPort(CCodeOut &out,const CIntermediateCode *code,
         out.LocalMove(2,0);
       } else {
         uint8_t value=0;
-        if (!ICIntrinsicPair(out,code,node,depth,slots,2,value))
+        const CIntOperand data(out,code,node.right);
+        if (!ICIntrinsicPair(out,code,node,data,depth,slots,2,value))
           return false;
       }
     }
@@ -198,7 +206,9 @@ static bool ICIntrinsic(CCodeOut &out,const CIntermediateCode *code,
   const bool limit=ICIsMinMax(op);
   const bool swap=IC_SWAP_U8<=op && op<=IC_SWAP_I64;
   const bool mod=op==IC_MOD_U64;
-  const bool divide_mem=mod && left.ready && right.ready && !right.reg &&
+  // ICModU64 divides directly by a qword frame or indexed operand.
+  // RIP-relative and narrower divisors go through RBX.
+  const bool divide_mem=mod && right.ready && !right.reg && !right.mem.symbol &&
                         right.node.code==IC_DEREF && TypeSize(right.node.type)==8;
   uint8_t first=mod?1:left.reg,second=right.reg;
   if (limit && first)
@@ -206,27 +216,24 @@ static bool ICIntrinsic(CCodeOut &out,const CIntermediateCode *code,
   else if (!second)
     second=mod || swap?3:2;
 
-  if (limit && left.ready && right.ready) {
-    // ICMinMax loads the first folded operand before the second.
-    left.Load(out,first);
-    right.Load(out,second);
+  if (right.ready && (left.ready || divide_mem)) {
+    if (left.ready)
+      left.Load(out,first);
+    else {
+      if (!EmitValue(out,code,node.left,depth+1,slots,RT_I64))
+        return false;
+      out.LocalMove(first,0);
+    }
+    if (!divide_mem)
+      right.Load(out,second);
   } else if (!left.ready) {
-    if (!EmitValue(out,code,node.right,depth+1,slots,RT_I64))
-      return false;
-    second=mod || swap?3:2;
-    if (!ICIntrinsicPair(out,code,node,depth,slots,first,second))
+    if (!ICIntrinsicPair(out,code,node,right,depth,slots,first,second))
       return false;
   } else {
-    if (!divide_mem) {
-      if (right.ready)
-        right.Load(out,second);
-      else {
-        if (!EmitValue(out,code,node.right,depth+1,slots,RT_I64))
-          return false;
-        if (second)
-          out.LocalMove(second,0);
-      }
-    }
+    if (!EmitValue(out,code,node.right,depth+1,slots,RT_I64))
+      return false;
+    if (second)
+      out.LocalMove(second,0);
     left.Load(out,first);
   }
 
@@ -1291,10 +1298,8 @@ bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
       out.Bytes(0x48, 0xF7, op == IC_COM ? 0xD0 : 0xD8);
     return true;
   }
-  if (op == IC_ADD_CONST || op == IC_SUB_CONST) {
-    out.AddSub(op==IC_ADD_CONST,node.data);
-    return true;
-  }
+  if (op==IC_ADD_CONST || op==IC_SUB_CONST)
+    return ICAddSubEctImm(out,op==IC_ADD_CONST?IC_ADD:IC_SUB,0,node.data);
   if (op == IC_AND && node.right == NO_IC) {
     if (node.data<=INT32_MAX) {
       out.Instruction(ICBinaryRhs(op,{COptRhsKind::Imm32,int32_t(node.data),0}));
@@ -1550,44 +1555,11 @@ static bool ICBrBitOps(CCodeOut &out,const CIntermediateCode *code,
   const auto &op=code[branch.left];
   CCodeOut::CSourceLine line(out,op.line_num);
   uint8_t condition=2; // Carry
-  if (op.stack_reg) {
-    if (!EmitBitOp(out,code,op,0,stack_slots,false))
+  if (op.code!=IC_CARRY) {
+    if (!EmitBitOp(out,code,op,0,stack_slots,false,true))
       return false;
-  } else if (op.code!=IC_CARRY) {
-    const auto &ptr=code[op.left],&bit=code[op.right];
-    const bool immediate=bit.code==IC_IMM_I64 && int64_t(bit.data)<64;
-    auto base=ICLocalReg(ptr),index=ICLocalReg(bit);
-    // HolyC evaluates the bit number first. Preserve it across a call
-    // or other expression that computes the address.
-    CBranchMemory mem,number;
-    const bool direct=!base && ICBranchMemory(out,code,ptr,mem);
-    const bool load=!immediate && !index && (base || direct) &&
-                    (bit.code==IC_IMM_I64 || ICBranchMemory(out,code,bit,number));
-    const bool save=!immediate && !load && (!index || (!base && !direct));
-    if (save) {
-      if (!index && !Emit(out,code,op.right,1,stack_slots))
-        return false;
-      out.PushReg(index);
-    }
-    if (!base) {
-      if (direct) {
-        base=1; // RCX
-        ICBranchMemOp(out,CMemOp::Load,ptr.type,mem,base);
-      } else if (!Emit(out,code,op.left,1,stack_slots+save))
-        return false;
-    }
-    if (load) {
-      index=2; // RDX
-      if (bit.code==IC_IMM_I64)
-        out.MoveImmediate(index,bit.data);
-      else
-        ICBranchMemOp(out,CMemOp::Load,bit.type,number,index);
-    } else if (save) {
-      out.Bytes(0x5A); // POP RDX
-      index=2;
-    }
-    out.Instruction(ICBitMemory(op.code,base,index,immediate,bit.data));
-    if (op.code==IC_BT && immediate && int64_t(bit.data)<8)
+    const auto &bit=code[op.right];
+    if (op.code==IC_BT && bit.code==IC_IMM_I64 && int64_t(bit.data)<8)
       condition=5; // TEST sets ZF instead of CF.
   }
   out.LabelConditionBranch(branch,condition^(branch.code==IC_BR_ZERO),

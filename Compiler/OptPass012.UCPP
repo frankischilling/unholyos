@@ -389,10 +389,10 @@ static void OptStrength(CIntermediateCode &node,const CIntermediateCode *code)
   switch (node.code) {
     case IC_ADD:
     case IC_SUB:
-      if (n==uint64_t(int64_t(int32_t(n)))) {
-        node.code=node.code==IC_ADD?IC_ADD_CONST:IC_SUB_CONST;
-        node.data=n;
-      }
+      // OptPass3 retains all 64 bits. BackA tests the signed displacement
+      // after negating a subtraction literal.
+      node.code=node.code==IC_ADD?IC_ADD_CONST:IC_SUB_CONST;
+      node.data=n;
       break;
     case IC_SHL:
     case IC_SHR:

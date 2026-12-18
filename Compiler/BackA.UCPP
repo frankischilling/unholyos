@@ -1,7 +1,6 @@
 #include "CompilerB.UHPP"
 
-static bool ICAddSubEctImm(CCodeOut &out, CICode op, uint8_t reg,
-                           uint64_t value)
+bool ICAddSubEctImm(CCodeOut &out,CICode op,uint8_t reg,uint64_t value)
 {
   if (op == IC_SUB) {
     value = 0 - value;
@@ -10,11 +9,14 @@ static bool ICAddSubEctImm(CCodeOut &out, CICode op, uint8_t reg,
   if (value != uint64_t(int64_t(int32_t(value)))) {
     // BackA.HC passes the negated SUB literal to ICAddEct. A SUB
     // with the original literal would leave the opposite carry.
-    if (!reg)
-      return false;
-    out.MoveImmediate(0,value);
-    out.Instruction(ICBinaryRhs(op,{COptRhsKind::Reg,0,reg}));
-    out.LocalMove(reg,0);
+    if (reg) {
+      out.MoveImmediate(0,value);
+      out.Instruction(ICBinaryRhs(op,{COptRhsKind::Reg,0,reg}));
+      out.LocalMove(reg,0);
+    } else {
+      out.MoveImmediate(1,value);
+      out.Instruction(ICBinaryRhs(op,{COptRhsKind::Reg,0,1}));
+    }
     return true;
   }
   if (!value && op != IC_AND) {

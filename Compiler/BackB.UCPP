@@ -277,9 +277,9 @@ bool ICRegBitEqu(CCodeOut &out, CICode op, uint8_t reg, uint64_t value)
 }
 
 static void ICBitOps(CCodeOut &out,CICode op,const CBranchMemory &mem,uint8_t index,
-                     bool immediate,int64_t bit,bool used)
+                     bool immediate,int64_t bit,bool used,bool branch)
 {
-  auto ins=ICBitMemory(op,mem.address,index,immediate,bit,false);
+  auto ins=ICBitMemory(op,mem.address,index,immediate,bit,branch);
   if (!ins.count) {
     out.failed=true;
     return;
@@ -333,7 +333,7 @@ static bool ICBitIndex(CCodeOut &out,const CIntermediateCode *code,
 }
 
 bool EmitBitOp(CCodeOut &out,const CIntermediateCode *code,
-               const CIntermediateCode &node,unsigned depth,unsigned slots,bool used)
+               const CIntermediateCode &node,unsigned depth,unsigned slots,bool used,bool branch)
 {
   // PrsFunCall emits IC_CALL_START before the argument code. Even when
   // no registers need saving, its line points at the first argument.
@@ -352,37 +352,22 @@ bool EmitBitOp(CCodeOut &out,const CIntermediateCode *code,
   target.address=node.address;
   const bool direct=IsInt(ptr.type) && ICBranchMemory(out,code,target,mem,immediate);
   if (!direct && !(IsInt(ptr.type) && ICBranchMemory(out,code,ptr,pointer))) {
-    if (node.stack_reg) {
-      // The pointer can stay in RAX for an unused result or carry branch.
-      // A value needs RCX because ICZero clears RAX before the bit operation.
-      const uint8_t base=used?1:0;
-      index=2;
-      if (!EmitValue(out,code,node.right,depth+1,slots,RT_I64) ||
-          !ICIntrinsicPair(out,code,node,depth,slots,base,index))
+    // A result needs RCX because ICZero clears RAX. A carry branch
+    // or discarded result can keep the pointer in RAX.
+    const uint8_t base=used?1:0;
+    if (immediate) {
+      if (!EmitValue(out,code,node.left,depth+1,slots,ptr.type))
         return false;
-      mem={{base,16,0,0},nullptr};
-      ICBitOps(out,node.code,mem,index,false,0,used);
-      return !out.failed;
-    }
-    // An address expression can overwrite the index. Keep a register
-    // index in place only when the expression cannot change it.
-    unsigned budget=128;
-    const bool save=!immediate && (!index || !OptStableStoreValue(code,node.left,budget));
-    if (save) {
-      if (!index && !EmitValue(out,code,node.right,depth+1,slots,bit.type))
+      if (used)
+        out.LocalMove(1,0);
+    } else {
+      const CIntOperand arg(out,code,node.right);
+      if (!index) index=2;
+      if (!ICIntrinsicPair(out,code,node,arg,depth,slots,base,index))
         return false;
-      out.PushReg(index);
     }
-    if (!EmitValue(out,code,node.left,depth+1,slots+save,ptr.type))
-      return false;
-    if (used)
-      out.Bytes(0x48,0x89,0xC1); // MOV RCX,RAX
-    if (save) {
-      out.Bytes(0x5A); // POP RDX
-      index=2;
-    }
-    mem={{uint8_t(used?1:0),16,0,0},nullptr};
-    ICBitOps(out,node.code,mem,index,immediate,bit.data,used);
+    mem={{base,16,0,0},nullptr};
+    ICBitOps(out,node.code,mem,index,immediate,bit.data,used,branch);
     return !out.failed;
   }
 
@@ -409,7 +394,7 @@ bool EmitBitOp(CCodeOut &out,const CIntermediateCode *code,
     else
       ICBranchMemOp(out,CMemOp::Load,bit.type,number,index);
   }
-  ICBitOps(out,node.code,mem,index,immediate,bit.data,used);
+  ICBitOps(out,node.code,mem,index,immediate,bit.data,used,branch);
   return !out.failed;
 }
 
