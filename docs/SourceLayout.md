@@ -2034,6 +2034,19 @@ continues to read the hardware stack pointer. As in
 `BackA.HC::ICAddSubEctImm`, adding or subtracting an immediate unit
 step in place uses INC or DEC, preserving the carry flag.
 
+`SetRBP` and `SetRSP` follow `Compiler/OptPass789A.HC`. The compiler
+moves a register or directly addressable local into RBP or RSP without
+overwriting RAX. `Linux/Fixtures/RestoreRegsProbe.HC` saves each pointer
+in a register and in a stack slot, restores it and reads `GetRAX`.
+The earlier code left the pointer in RAX in all four cases.
+
+`Compiler/RuntimeProcessor.inc` records the processor intrinsics and
+assembly calls from `Kernel/KernelB.HH`. `Compiler/AdamSourceLinks.inc`
+binds the declarations to their header lines and help categories. The
+progress fields share storage with `sys_progresses`, including the four
+description arrays used by `Adam/Win.HC`. The boot test checks the
+processor records and storage aliases against the live export table.
+
 For plain `GetRAX` assignments to fixed stack slots, `OptPass4.HC`
 uses an RBP-relative operand. `BackC.HC::ICAssign` writes only the
 destination width and reloads the stored value if the expression uses
