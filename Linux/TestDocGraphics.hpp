@@ -295,7 +295,9 @@ inline void CCharacterGraphicsTest::RunTerminalFileMenu()
     enter_setup(R"(ExeFile("::/Adam/Opt/Boot/BootDVDIns.HC",CCF_CMD_LINE);)");
   enter_setup(R"(DirMk("B:/IMGSRC");)");
   enter_setup(R"(FileWrite("B:/IMGSRC/DATA.TXT","menu bytes",10);)");
-  enter_setup(R"(RedSeaISO("B:/Menu.ISO.C","B:/IMGSRC");)");
+  // Wait for the ISO writer to return before typing the next menu command.
+  enter_setup(R"(RedSeaISO("B:/Menu.ISO.C","B:/IMGSRC");"ISO ready %d\n",1;)");
+  wait_text("ISO ready 1");
   menu = file_link("B:/Menu.ISO.C");
   click_cell(menu.find("Mount           ISO.C"), mouse);
   enter_setup(R"(mi=FileRead("M:/DATA.TXT");)");

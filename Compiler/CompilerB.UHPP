@@ -79,6 +79,48 @@ inline bool ICMode(const CICArg &a,unsigned mask)
   return a.type.mode&(mask>>8);
 }
 
+constexpr int REG_RAX=0,REG_RCX=1,REG_RDX=2,REG_RBX=3;
+constexpr unsigned MDG_REG_DISP_SIB=MDF_REG|MDF_DISP|MDF_SIB,
+                   MDG_REG_DISP_SIB_RIP=MDG_REG_DISP_SIB|MDF_RIP_DISP32;
+constexpr uint64_t SLASH_OP_IMM_U8=0x838000,SLASH_OP_IMM_U32=0x818300;
+
+inline unsigned ICMode(uint16_t t)
+{
+  return t<256 ? 0 : 1U<<(31-__builtin_clz(unsigned(t)));
+}
+
+inline uint16_t ICTypeBits(CICType t)
+{
+  return t.raw_type|(t.mode<<8);
+}
+
+extern "C" void ICU8Cpp(CIntermediateCodeABI &i,uint8_t b);
+extern "C" void ICRexCpp(CIntermediateCodeABI &i,uint8_t b);
+extern "C" void ICOpSizeRexCpp(CIntermediateCodeABI &i,uint8_t b);
+extern "C" void ICU16Cpp(CIntermediateCodeABI &i,uint16_t w);
+extern "C" void ICU24Cpp(CIntermediateCodeABI &i,uint32_t d);
+extern "C" void ICU32Cpp(CIntermediateCodeABI &i,uint32_t d);
+extern "C" void ICU64Cpp(CIntermediateCodeABI &i,uint64_t q);
+extern "C" uint64_t ICModr1Cpp(int64_t r,uint16_t t,int64_t r2,int64_t d);
+extern "C" void ICModr2Cpp(CIntermediateCodeABI &i,uint64_t m,uint16_t t,uint64_t d,int64_t rip);
+extern "C" void ICSlashOpCpp(CIntermediateCodeABI &i,uint16_t t,int64_t r,int64_t d,
+                             uint64_t op,int64_t rip);
+extern "C" void ICPushRegsCpp(CIntermediateCodeABI &i,uint64_t mask);
+extern "C" void ICZeroCpp(CIntermediateCodeABI &i,int64_t r);
+extern "C" void ICTestCpp(CIntermediateCodeABI &i,int64_t r);
+extern "C" void ICMovCpp(CIntermediateCodeABI &i,uint16_t t1,int64_t r1,int64_t d1,
+                         uint16_t t2,int64_t r2,int64_t d2,int64_t rip);
+
+inline void ICLoadReg(CIntermediateCodeABI &i,int64_t r,const CICArg &a,int64_t rip)
+{
+  ICMovCpp(i,MDF_REG+RT_I64,r,0,ICTypeBits(a.type),a.reg,a.disp,rip);
+}
+
+inline void ICStoreReg(CIntermediateCodeABI &i,const CICArg &a,int64_t r,int64_t rip)
+{
+  ICMovCpp(i,ICTypeBits(a.type),a.reg,a.disp,MDF_REG+RT_I64,r,0,rip);
+}
+
 extern "C" void ICPutCpp(const CCmpCtrl &cc,const CIntermediateCodeABI &i);
 void COCTraceHeader(uint64_t pass);
 

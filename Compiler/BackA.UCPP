@@ -1,5 +1,446 @@
 #include "CompilerB.UHPP"
 
+// Integer instruction selection from Terry A. Davis's Compiler/BackA.HC.
+// The HolyC entry points receive each CICType in one stack slot.
+static void ICLock(CIntermediateCodeABI &i)
+{
+  if (i.ic_flags&ICF_LOCK)
+    ICU8Cpp(i,0xF0);
+}
+
+static void ICArithModr(CIntermediateCodeABI &i,int64_t r,uint16_t t,int64_t base,
+                        int64_t disp,uint8_t op,int64_t rip)
+{
+  auto m=ICModr1Cpp(r,t,base,disp);
+  ICLock(i);
+  ICRexCpp(i,m>>8);
+  ICU16Cpp(i,(uint8_t(m>>16)<<8)|op);
+  ICModr2Cpp(i,m,0,disp,rip);
+}
+
+static void ICArithRegs(CIntermediateCodeABI &i,int64_t dst,int64_t src,uint8_t op)
+{
+  auto rex=0x48+(dst>7 ? 4 : 0)+(src>7);
+  ICLock(i);
+  ICU24Cpp(i,0xC00000+rex+((src&7)<<16)+((dst&7)<<19)+(op<<8));
+}
+
+static void ICSwapArgs(uint16_t &t2,int64_t &r2,int64_t &d2,uint16_t &t3,int64_t &r3,int64_t &d3)
+{
+  auto t=t2;
+  auto r=r2,d=d2;
+  t2=t3;
+  r2=r3;
+  d2=d3;
+  t3=t;
+  r3=r;
+  d3=d;
+}
+
+extern "C" void ICAddEctCpp(CIntermediateCodeABI &i,uint16_t t1,int64_t r1,int64_t d1,
+                            uint16_t t2,int64_t r2,int64_t d2,uint16_t t3,int64_t r3,
+                            int64_t d3,int64_t op,int64_t rip)
+{
+  int64_t res=REG_RAX;
+  bool swap=r3!=res;
+  if (swap)
+    ICSwapArgs(t2,r2,d2,t3,r3,d3);
+  if (uint8_t(t2)>=RT_I64 && r2!=res && (t2&MDG_REG_DISP_SIB_RIP)) {
+    if ((t1&MDF_REG) && !(r2==r1 && (t2&MDG_REG_DISP_SIB)))
+      res=r1;
+    ICMovCpp(i,MDF_REG+RT_I64,res,0,t3,r3,d3,rip);
+    ICArithModr(i,res,t2,r2,d2,op,rip);
+  } else {
+    int64_t tmp=t2&MDF_REG ? r2 : REG_RCX;
+    if (t1&MDF_REG)
+      res=r1;
+    if (tmp==res)
+      res=REG_RDX;
+    if (swap) {
+      if (r3==tmp && (t3&MDG_REG_DISP_SIB))
+        tmp=REG_RCX;
+      ICMovCpp(i,MDF_REG+RT_I64,tmp,0,t2,r2,d2,rip);
+      ICMovCpp(i,MDF_REG+RT_I64,res,0,t3,r3,d3,rip);
+    } else {
+      if (r2==res && (t2&MDG_REG_DISP_SIB))
+        res=REG_RDX;
+      ICMovCpp(i,MDF_REG+RT_I64,res,0,t3,r3,d3,rip);
+      ICMovCpp(i,MDF_REG+RT_I64,tmp,0,t2,r2,d2,rip);
+    }
+    ICArithRegs(i,res,tmp,op);
+  }
+  ICMovCpp(i,t1,r1,d1,MDF_REG+RT_I64,res,0,rip);
+}
+
+extern "C" void ICAddSubEctImmCpp(CIntermediateCodeABI &i,uint16_t t1,int64_t r1,int64_t d1,
+                                  uint16_t t2,int64_t r2,int64_t d2,int64_t d,
+                                  uint64_t op,int64_t rip)
+{
+  if (uint8_t(op)==0x2B) {
+    op=3;
+    d=0ULL-d;
+  }
+  uint8_t code=op,slash=op>>8;
+  bool skip=!d && (code==3 || code==0x33 || code==0x0B);
+  bool small=INT8_MIN<=d && d<=INT8_MAX,wide=INT32_MIN<=d && d<=INT32_MAX;
+  if (t1&MDF_REG) {
+    if (!(t2&MDF_REG)) {
+      ICMovCpp(i,t1,r1,d1,t2,r2,d2,rip);
+      t2=t1;
+      r2=r1;
+      d2=d1;
+    }
+    if (r1==r2) {
+      auto bits=0xC00048+(r1>7)+((r1&7)<<16);
+      if (skip)
+        return;
+      if (code==3 && (d==1 || d==-1)) {
+        ICU24Cpp(i,bits+0xFF00+((d==1 ? slash : 1)<<19));
+        return;
+      }
+      if (wide) {
+        ICU24Cpp(i,bits+(small ? 0x8300 : 0x8100)+(slash<<19));
+        if (small)
+          ICU8Cpp(i,d);
+        else
+          ICU32Cpp(i,d);
+        return;
+      }
+    }
+    if (code==3 && wide && !(cmp.non_ptr_vars_mask&(1ULL<<(r2&63)))) {
+      auto m=ICModr1Cpp(r1,MDF_DISP+RT_I64,r2,d);
+      ICU24Cpp(i,(m&0xFF0000)|0x8D48|uint8_t(m>>8));
+      ICModr2Cpp(i,m,0,d,rip);
+      return;
+    }
+  }
+  switch (ICMode(t1)) {
+  case MDF_REG: case MDF_DISP: case MDF_SIB: case MDF_RIP_DISP32: {
+    if (t1!=t2 || r1!=r2 || d1!=d2) {
+      ICMovCpp(i,t1,r1,d1,t2,r2,d2,rip);
+      t2=t1;
+      r2=r1;
+      d2=d1;
+    }
+    if (skip)
+      return;
+    auto width=uint8_t(t1)&~RTF_UNSIGNED;
+    if (code==3 && (d==1 || d==-1)) {
+      auto m=ICModr1Cpp(d==-1 ? 1 : slash,t1,r1,d1);
+      if (!(t1&MDF_REG))
+        ICLock(i);
+      if (width==RT_I16)
+        ICOpSizeRexCpp(i,m>>8);
+      else
+        ICRexCpp(i,m>>8);
+      ICU16Cpp(i,(uint8_t(m>>16)<<8)+(width==RT_I8 ? 0xFE : 0xFF));
+      ICModr2Cpp(i,m,0,d1,rip);
+      return;
+    }
+    if (small || width==RT_I8) {
+      ICSlashOpCpp(i,t1,r1,d1,SLASH_OP_IMM_U8+slash,uint64_t(rip)+1);
+      ICU8Cpp(i,d);
+      return;
+    }
+    if (wide || uint8_t(t1)<RT_I64) {
+      ICSlashOpCpp(i,t1,r1,d1,SLASH_OP_IMM_U32+slash,rip);
+      if (width==RT_I16)
+        ICU16Cpp(i,d);
+      else
+        ICU32Cpp(i,d);
+      return;
+    }
+    break;
+  }
+  case MDF_STK:
+    ICAddSubEctImmCpp(i,MDF_REG+RT_I64,REG_RAX,0,t2,r2,d2,d,op,rip);
+    ICPushRegsCpp(i,1<<REG_RAX);
+    return;
+  }
+  ICAddEctCpp(i,t1,r1,d1,MDF_IMM+RT_I64,0,d,t2,r2,d2,code,rip);
+}
+
+extern "C" void ICSubCpp(CIntermediateCodeABI &i,uint16_t t1,int64_t r1,int64_t d1,
+                         uint16_t t2,int64_t r2,int64_t d2,uint16_t t3,int64_t r3,
+                         int64_t d3,int64_t rip)
+{
+  bool swap=r3!=REG_RAX;
+  if (swap)
+    ICSwapArgs(t2,r2,d2,t3,r3,d3);
+  if (uint8_t(t2)>=RT_I64 && uint8_t(r2)!=REG_RAX &&
+      (!(t2&MDF_SIB) || ((r2>>8)&15)!=REG_RAX) && (t2&MDG_REG_DISP_SIB_RIP)) {
+    ICMovCpp(i,MDF_REG+RT_I64,REG_RAX,0,t3,r3,d3,rip);
+    if (!swap)
+      ICU24Cpp(i,0xD8F748);
+    ICArithModr(i,REG_RAX,t2,r2,d2,swap ? 0x2B : 3,rip);
+    r2=REG_RAX;
+  } else {
+    bool load=!(t3&MDF_REG) || uint8_t(t3)<RT_I64;
+    if (load)
+      ICMovCpp(i,MDF_REG+RT_I64,REG_RAX,0,t3,r3,d3,rip);
+    ICMovCpp(i,MDF_REG+RT_I64,REG_RCX,0,t2,r2,d2,rip);
+    r2=REG_RCX;
+    if (load) {
+      r2=swap ? REG_RAX : REG_RCX;
+      r3=swap ? REG_RCX : REG_RAX;
+      swap=false;
+    }
+    if (swap)
+      ICU24Cpp(i,0xD9F748);
+    ICArithRegs(i,r2,r3,swap ? 3 : 0x2B);
+  }
+  ICMovCpp(i,t1,r1,d1,MDF_REG+RT_I64,r2,0,rip);
+}
+
+static void ICMulImm(CIntermediateCodeABI &i,int64_t r,int64_t d)
+{
+  auto bits=(r>7 ? 0xC0004D : 0xC00048)+((r&7)<<16)+((r&7)<<19);
+  if (INT8_MIN<=d && d<=INT8_MAX)
+    ICU32Cpp(i,(uint32_t(d)<<24)+0x6B00+bits);
+  else {
+    ICU24Cpp(i,0x6900+bits);
+    ICU32Cpp(i,d);
+  }
+}
+
+extern "C" void ICMulCpp(CIntermediateCodeABI &i,int64_t rip)
+{
+  bool alt=ICMode(i.arg1,MDF_IMM);
+  auto &a=alt ? i.arg2 : i.arg1;
+  auto &b=alt ? i.arg1 : i.arg2;
+  bool uns=i.ic_class->raw_type&RTF_UNSIGNED;
+  int64_t r=REG_RAX;
+  if (!uns && ICMode(b,MDF_IMM) && INT32_MIN<=b.disp && b.disp<=INT32_MAX) {
+    if (ICTypeBits(i.res.type)==MDF_REG+RT_I64) {
+      r=i.res.reg;
+      ICMovCpp(i,MDF_REG+RT_I64,r,i.res.disp,ICTypeBits(a.type),a.reg,a.disp,rip);
+    } else
+      ICLoadReg(i,r,a,rip);
+    ICMulImm(i,r,b.disp);
+  } else {
+    auto src=REG_RCX;
+    if (alt)
+      ICLoadReg(i,src,a,rip);
+    ICLoadReg(i,REG_RAX,b,rip);
+    if (!alt) {
+      if (!ICMode(a,MDF_REG) || a.type.raw_type<RT_I64)
+        ICLoadReg(i,src,a,rip);
+      else
+        src=a.reg;
+    }
+    ICU24Cpp(i,(uns ? 0xE0F748 : 0xE8F748)+(src>7)+((src&7)<<16));
+  }
+  ICStoreReg(i,i.res,r,rip);
+}
+
+static CICArg ICEquArg(CIntermediateCodeABI &i,int64_t ptr,int64_t rip)
+{
+  if (i.ic_flags&ICF_BY_VAL) {
+    auto a=i.arg1;
+    a.type.raw_type=i.arg1_type_pointed_to;
+    return a;
+  }
+  ICLoadReg(i,ptr,i.arg1,rip);
+  CICArg a{};
+  a.type.raw_type=i.arg1_type_pointed_to;
+  a.type.mode=MDF_DISP>>8;
+  a.reg=ptr;
+  return a;
+}
+
+extern "C" void ICMulEquCpp(CIntermediateCodeABI &i,int64_t rip)
+{
+  auto d=i.arg2.disp;
+  auto r=REG_RAX;
+  bool uns=i.ic_class->raw_type&RTF_UNSIGNED;
+  if (!uns && ICMode(i.arg2,MDF_IMM) && INT32_MIN<=d && d<=INT32_MAX) {
+    auto a=ICEquArg(i,REG_RCX,rip);
+    if ((i.ic_flags&ICF_BY_VAL) && ICTypeBits(i.arg1.type)==MDF_REG+RT_I64)
+      r=i.arg1.reg;
+    else {
+      if (!(i.ic_flags&ICF_BY_VAL))
+        r=REG_RBX;
+      ICLoadReg(i,r,a,rip);
+    }
+    ICMulImm(i,r,d);
+    ICStoreReg(i,a,r,rip);
+  } else {
+    ICLoadReg(i,REG_RAX,i.arg2,rip);
+    auto a=ICEquArg(i,REG_RCX,rip);
+    ICLoadReg(i,REG_RBX,a,rip);
+    ICU24Cpp(i,uns ? 0xE3F748 : 0xEBF748);
+    ICStoreReg(i,a,REG_RAX,rip);
+  }
+  if (i.res.type.mode)
+    ICStoreReg(i,i.res,r,rip);
+}
+
+static void ICDivRCX(CIntermediateCodeABI &i)
+{
+  if (i.ic_class->raw_type&RTF_UNSIGNED) {
+    ICZeroCpp(i,REG_RDX);
+    ICU24Cpp(i,0xF1F748);
+  } else {
+    ICU16Cpp(i,0x9948);
+    ICU24Cpp(i,0xF9F748);
+  }
+}
+
+extern "C" void ICDivCpp(CIntermediateCodeABI &i,int64_t rip)
+{
+  ICLoadReg(i,REG_RCX,i.arg2,rip);
+  ICLoadReg(i,REG_RAX,i.arg1,rip);
+  ICDivRCX(i);
+  ICStoreReg(i,i.res,REG_RAX,rip);
+}
+
+extern "C" void ICDivEquCpp(CIntermediateCodeABI &i,uint8_t is_mod,int64_t rip)
+{
+  ICLoadReg(i,REG_RCX,i.arg2,rip);
+  auto a=ICEquArg(i,REG_RBX,rip);
+  ICLoadReg(i,REG_RAX,a,rip);
+  ICDivRCX(i);
+  auto r=is_mod ? REG_RDX : REG_RAX;
+  ICStoreReg(i,a,r,rip);
+  if (i.res.type.mode)
+    ICStoreReg(i,i.res,r,rip);
+}
+
+extern "C" void ICModCpp(CIntermediateCodeABI &i,int64_t rip)
+{
+  ICLoadReg(i,REG_RCX,i.arg2,rip);
+  ICLoadReg(i,REG_RAX,i.arg1,rip);
+  ICDivRCX(i);
+  ICStoreReg(i,i.res,REG_RDX,rip);
+}
+
+extern "C" void ICAddSubEctEquCpp(CIntermediateCodeABI &i,uint8_t pt,
+                                  uint16_t t1,int64_t r1,int64_t d1,uint16_t t2,int64_t r2,
+                                  int64_t d2,uint16_t t3,int64_t r3,int64_t d3,
+                                  uint64_t op,int64_t rip)
+{
+  int64_t res=REG_RAX;
+  uint16_t dst=(t2&MDG_MASK)+pt;
+  if (i.ic_flags&ICF_BY_VAL) {
+    if (t3&MDF_IMM) {
+      ICAddSubEctImmCpp(i,dst,r2,d2,dst,r2,d2,d3,op,rip);
+      if (t1&MDG_MASK)
+        ICMovCpp(i,t1,r1,d1,dst,r2,d2,rip);
+      return;
+    }
+    if (pt>=RT_I64 && !(t1&MDG_MASK) && (t2&MDG_REG_DISP_SIB_RIP)) {
+      int64_t tmp=r3;
+      if (!(t3&MDF_REG)) {
+        tmp=REG_RCX;
+        ICMovCpp(i,MDF_REG+RT_I64,tmp,0,t3,r3,d3,rip);
+      }
+      ICArithModr(i,tmp,dst,r2,d2,op>>40,rip);
+      return;
+    }
+    if (pt>=RT_I64 && uint8_t(t3)>=RT_I64 && (t3&MDG_REG_DISP_SIB_RIP)) {
+      res=r2;
+      if (!(t2&MDF_REG)) {
+        res=REG_RCX;
+        ICMovCpp(i,MDF_REG+RT_I64,res,0,t2,r2,d2,rip);
+      }
+      ICArithModr(i,res,(t3&MDG_MASK)+pt,r3,d3,op,rip);
+    } else {
+      ICMovCpp(i,MDF_REG+RT_I64,REG_RAX,0,t3,r3,d3,rip);
+      res=r2;
+      if (!(t2&MDF_REG) || r2==REG_RAX) {
+        res=REG_RCX;
+        ICMovCpp(i,MDF_REG+RT_I64,res,0,dst,r2,d2,rip);
+      }
+      ICArithRegs(i,res,REG_RAX,op);
+    }
+    ICMovCpp(i,dst,r2,d2,MDF_REG+RT_I64,res,0,rip);
+  } else {
+    uint8_t byte_op=op>>16,wide_op=op>>24;
+    bool imm=(t3&MDF_IMM) && byte_op && uint64_t(d3)<=UINT32_MAX;
+    if (imm && (i.ic_flags&ICF_RES_NOT_USED) && (t2&MDF_REG) && d3<=INT8_MAX) {
+      ICSlashOpCpp(i,MDF_DISP+pt,r2,0,SLASH_OP_IMM_U8+uint8_t(op>>32),rip);
+      ICU8Cpp(i,d3);
+      return;
+    }
+    if (imm && (byte_op==0x24 || pt<RT_I64)) {
+      ICMovCpp(i,MDF_REG+RT_I64,REG_RCX,0,t2,r2,d2,rip);
+      ICMovCpp(i,MDF_REG+RT_I64,REG_RAX,0,MDF_DISP+pt,REG_RCX,0,rip);
+      ICLock(i);
+      if (byte_op==0x24 || d3>UINT16_MAX) {
+        ICU16Cpp(i,(wide_op<<8)+0x40);
+        ICU32Cpp(i,d3);
+      } else if (d3>UINT8_MAX) {
+        ICU24Cpp(i,(wide_op<<16)+0x4066);
+        ICU16Cpp(i,d3);
+      } else {
+        ICU16Cpp(i,(byte_op<<8)+0x40);
+        ICU8Cpp(i,d3);
+      }
+    } else {
+      ICMovCpp(i,MDF_REG+RT_I64,REG_RAX,0,t3,r3,d3,rip);
+      ICMovCpp(i,MDF_REG+RT_I64,REG_RCX,0,t2,r2,d2,rip);
+      ICMovCpp(i,MDF_REG+RT_I64,REG_RBX,0,MDF_DISP+pt,REG_RCX,0,rip);
+      res=REG_RBX;
+      ICArithRegs(i,res,REG_RAX,op);
+    }
+    ICMovCpp(i,MDF_DISP+pt,REG_RCX,0,MDF_REG+RT_I64,res,0,rip);
+  }
+  if (t1&MDG_MASK)
+    ICMovCpp(i,t1,r1,d1,MDF_REG+RT_I64,res,0,rip);
+}
+
+static void ICShiftReg(CIntermediateCodeABI &i,int64_t r,bool imm,int64_t count,
+                       uint64_t us,uint64_t is,bool assign)
+{
+  if ((i.ic_class->raw_type&RTF_UNSIGNED) || (i.ic_flags&ICF_USE_UNSIGNED))
+    is=us;
+  uint16_t op=is>>(!imm ? 16 : count==1 ? 32 : 0);
+  auto rex=0x48+(r>7);
+  op+=(r&7)<<8;
+  if (assign) {
+    ICU8Cpp(i,rex);
+    ICU16Cpp(i,op);
+  } else
+    ICU24Cpp(i,rex+(op<<8));
+  if (imm && count!=1)
+    ICU8Cpp(i,count);
+}
+
+extern "C" void ICShiftCpp(CIntermediateCodeABI &i,uint16_t t1,int64_t r1,int64_t d1,
+                           uint16_t t2,int64_t r2,int64_t d2,uint16_t t3,int64_t r3,
+                           int64_t d3,uint64_t us,uint64_t is,int64_t rip)
+{
+  auto res=t1&MDF_REG ? r1 : REG_RAX;
+  if (!(t3&MDF_IMM))
+    ICMovCpp(i,MDF_REG+RT_I64,REG_RCX,0,t3,r3,d3,rip);
+  ICMovCpp(i,MDF_REG+RT_I64,res,0,t2,r2,d2,rip);
+  ICShiftReg(i,res,t3&MDF_IMM,d3,us,is,false);
+  ICMovCpp(i,t1,r1,d1,MDF_REG+RT_I64,res,0,rip);
+}
+
+extern "C" void ICShiftEquCpp(CIntermediateCodeABI &i,uint8_t pt,
+                             uint16_t t1,int64_t r1,int64_t d1,uint16_t t2,int64_t r2,
+                             int64_t d2,uint16_t t3,int64_t r3,int64_t d3,
+                             uint64_t us,uint64_t is,int64_t rip)
+{
+  if (!(t3&MDF_IMM))
+    ICMovCpp(i,MDF_REG+RT_I64,REG_RCX,0,t3,r3,d3,rip);
+  if (!(i.ic_flags&ICF_BY_VAL)) {
+    ICMovCpp(i,MDF_REG+RT_I64,REG_RDX,0,t2,r2,d2,rip);
+    t2=MDF_DISP;
+    r2=REG_RDX;
+    d2=0;
+  }
+  t2=(t2&MDG_MASK)+pt;
+  auto res=t2&MDF_REG ? r2 : REG_RAX;
+  if (!(t2&MDF_REG))
+    ICMovCpp(i,MDF_REG+RT_I64,res,0,t2,r2,d2,rip);
+  ICShiftReg(i,res,t3&MDF_IMM,d3,us,is,true);
+  ICMovCpp(i,t2,r2,d2,MDF_REG+RT_I64,res,0,rip);
+  if (t1&MDG_MASK)
+    ICMovCpp(i,t1,r1,d1,MDF_REG+RT_I64,res,0,rip);
+}
+
 bool ICAddSubEctImm(CCodeOut &out,CICode op,uint8_t reg,uint64_t value)
 {
   if (op == IC_SUB) {

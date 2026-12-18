@@ -257,6 +257,17 @@ export OptPass3HC OptPass3
 export OptIC4HC OptIC4
 export OptPass4HC OptPass4
 export OptPass012HC OptPass012
+export ICAddEctHC ICAddEct
+export ICAddSubEctImmHC ICAddSubEctImm
+export ICSubHC ICSub
+export ICMulHC ICMul
+export ICMulEquHC ICMulEqu
+export ICDivHC ICDiv
+export ICDivEquHC ICDivEqu
+export ICModHC ICMod
+export ICAddSubEctEquHC ICAddSubEctEqu
+export ICShiftHC ICShift
+export ICShiftEquHC ICShiftEqu
 export OptLabelFwdHC OptLabelFwd
 export OptClassFwdHC OptClassFwd
 export OptSetNOP1HC OptSetNOP1
