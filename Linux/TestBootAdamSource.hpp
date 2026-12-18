@@ -1021,6 +1021,9 @@ private:
     const auto code_size = Allocation(first, 0);
     Check(entry && entry == fun[19] && end > first && end - first <= code_size,
           "Adam source line table has the wrong code extent");
+    if (entry!=first)
+      Check((fun[18]&0x033F0000033FULL)==0x033F0000033FULL,
+            (name+" lost the native register masks").c_str());
     if (auto saved = saved_entries.find(name); saved != saved_entries.end())
       Check(ReadPhysical<1>(vm, saved->second)[0] == first,
             (name + " lost its compiled HolyC fallback").c_str());

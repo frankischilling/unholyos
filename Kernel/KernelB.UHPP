@@ -98,6 +98,14 @@ inline void SetRFlags(uint64_t flags)
   asm volatile("pushq %0; popfq" : : "r"(flags) : "cc", "memory");
 }
 
+// A C++ adapter may use R9 even when the original HolyC body left it alone.
+inline void BindNativeEntry(CHashFun &fun,uint8_t *entry)
+{
+  fun.used_reg_mask|=REGG_CLOBBERED|REGG_STK_TMP;
+  fun.clobbered_reg_mask|=REGG_CLOBBERED|REGG_STK_TMP;
+  fun.exe_addr=entry;
+}
+
 extern "C" void _YIELD(), _RET();
 extern "C" uint64_t TaskValidateCpp(CTask *task);
 extern "C" int64_t BirthWaitCpp(CTask **_task,int64_t task_num);

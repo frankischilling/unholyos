@@ -472,6 +472,14 @@ it adds a dimension to an imported global. This follows
 `Compiler/PrsStmt.HC::PrsGlblVarLst`. The linked parser relies on that
 flag to index `Kernel/KernelB.HH::sys_semas` without an extra load.
 
+`Compiler/OptPass6.HC::OptPass6Lag` reads each callee's register mask
+before it decides whether to save R9. When `Adam/MakeAdam.UHPP` binds
+a compiled function to a C++ adapter, it adds the adapter's scratch
+registers to both masks. Undoing the binding restores the original
+address and masks together. Without that change, the indexed store
+in `DCNativeProbe.HC::DRBitmap` could lose its address across the
+call to `Adam/Gr/GrDC.HC::DCColorChg`.
+
 `Compiler/PrsExp.HC::PrsUnaryTerm` and `PrsUnaryModifier` take the
 address of a variable or field by advancing its class pointer. At four
 stars this would leave the five-record allocation. `PrsAddressClass`

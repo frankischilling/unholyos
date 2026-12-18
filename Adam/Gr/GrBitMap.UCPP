@@ -443,7 +443,7 @@ void GrBindBitmapSource(CHashFun &blot, CHashFun &diff)
     if (fun.exe_addr != reinterpret_cast<uint8_t *>(entry)) {
       __atomic_store_n(&saved, reinterpret_cast<uintptr_t>(fun.exe_addr),
                        __ATOMIC_RELEASE);
-      fun.exe_addr = reinterpret_cast<uint8_t *>(entry);
+      BindNativeEntry(fun,reinterpret_cast<uint8_t *>(entry));
     }
   };
   bind(blot, gr_blot_source, GrBlotHC);
