@@ -1464,6 +1464,9 @@ private:
             String(var[4]);
             String(var[6]);
             Check(!var[5] && !var[7], "Unexpected Adam global relocation metadata");
+            if (!from_source)
+              Check(bool(var[9]&GVF_ARRAY)==bool(var[12]),
+                    ("Array flag and dimensions disagree for "+name).c_str());
             const auto data = var[offsetof(CHashGlblVar, data_addr) / 8];
             if (registry) {
               const auto line=NativeDeclaration(name,ReadGuestName(vm,var[3]),var[4]);

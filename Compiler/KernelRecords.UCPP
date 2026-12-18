@@ -57,6 +57,7 @@ bool CmpKernelGlobal(CHashTable *table, const char *name, CHashClass *cls,
     }
     axis->cnt = count;
     axis->total_cnt = 1;
+    var->flags |= GVF_ARRAY;
     var->dim.next = axis;
     var->size = cls->size * count;
   }

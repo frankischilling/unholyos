@@ -460,6 +460,18 @@ borrowed context chain before disposal so the caller can keep using it.
 `PrsEvalProbe.HC` checks the visibility of a local define during two
 stream evaluations and the queue left by an exception.
 
+When a statement in `#exe` throws, `Kernel/KTask.UCPP::ExeCmdLineCpp`
+releases its temporary machine code unless the statement has embedded
+data. The nonthrowing text entry unwinds its own stream blocks before
+passing a runtime error back to the caller. This extra cleanup keeps
+the task queues and heap totals stable across the nested formatting
+failure in `Linux/BootProbe.cpp::BootStreamReport`.
+
+`Compiler/KernelRecords.UCPP::CmpKernelGlobal` sets `GVF_ARRAY` when
+it adds a dimension to an imported global. This follows
+`Compiler/PrsStmt.HC::PrsGlblVarLst`. The linked parser relies on that
+flag to index `Kernel/KernelB.HH::sys_semas` without an extra load.
+
 `Compiler/PrsExp.HC::PrsUnaryTerm` and `PrsUnaryModifier` take the
 address of a variable or field by advancing its class pointer. At four
 stars this would leave the five-record allocation. `PrsAddressClass`
