@@ -236,7 +236,14 @@ export UnHC Un
 export CmpCtrlNewHC CmpCtrlNew
 export CmpCtrlDelHC CmpCtrlDel
 export CmpCtrlSizeHC CmpCtrlSize
+export LexBackupLastCharHC LexBackupLastChar
+export LexFilePushHC LexFilePush
+export LexFilePopHC LexFilePop
+export LexDollarHC LexDollar
 export LexGetCharHC LexGetChar
+export LexIncludeStrHC LexIncludeStr
+export LexDocReadHC LexDocRead
+export LexInStrHC LexInStr
 export LexSkipEolHC LexSkipEol
 export LexFirstRemHC LexFirstRem
 export LexAttachDocHC LexAttachDoc

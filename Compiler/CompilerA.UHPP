@@ -144,7 +144,7 @@ CCmpCtrl *CmpCtrlNew(const char *buf,int64_t flags,char *filename=nullptr,
                     CHashTable *table=nullptr);
 extern "C" void CmpCtrlDelCpp(CCmpCtrl *cc);
 void LexSourceDel(CCmpCtrl &cc);
-void LexBackupLastChar(CCmpCtrl &cc);
+extern "C" void LexBackupLastChar(CCmpCtrl &cc);
 // An attached include owns the document. The caller owns a root document.
 bool LexAttachDoc(CCmpCtrl &cc, CDoc &doc, CLexFile *root = nullptr,
                   CDocEntryBase *entry = nullptr, uint32_t col = 0);

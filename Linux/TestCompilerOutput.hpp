@@ -227,6 +227,9 @@ constexpr CTextProbe direct_cast_reject_probe{
 constexpr CTextProbe member_list_probe{
     "member-list", "/MemberListProbe.HC", "", "Member list ", "DONE",
     "Member list 1FFFF DONE\n", {}, true};
+constexpr CTextProbe lex_stream_probe{
+    "lex-stream", "/LexStreamProbe.HC", "", "Lex stream ", "DONE",
+    "Lex stream 1FFFFF DONE\n", {}, true};
 const CTextProbe function_records_probes[]{
     {"function-records", "/FunctionRecordsProbe.HC", "", "FR heaps ", "FR DONE",
      function_records_source_output},
@@ -251,7 +254,10 @@ const CTextProbe function_records_probes[]{
     direct_cast_reject_probe,
     member_list_probe,
     {"member-list-aot", "/MemberListProbe.BIN.Z", "", "Member list ", "DONE",
-     "Member list 1FFFF DONE\n", {}, true}};
+     "Member list 1FFFF DONE\n", {}, true},
+    lex_stream_probe,
+    {"lex-stream-aot", "/LexStreamProbe.BIN.Z", "", "Lex stream ", "DONE",
+     "Lex stream 1FFFFF DONE\n", {}, true}};
 const std::string function_records_aot_output =
     function_records_module_output +
     "FR AOT compile 0\nFR AOT load 1\nFR AOT DONE\n";
