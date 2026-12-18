@@ -135,6 +135,102 @@ static_assert(sizeof(CCodeMisc)==88 && offsetof(CCodeMisc,type)==48 &&
 static_assert(sizeof(CAbsCntsI64)==8 && offsetof(CAbsCntsI64,externs)==4);
 static_assert(sizeof(CAsmUndefHash)==16 && offsetof(CAsmUndefHash,hash)==8);
 
+constexpr unsigned AOT_BIN_BLK_BITS=16,AOT_BIN_BLK_SIZE=1U<<AOT_BIN_BLK_BITS;
+
+// KernelA.HH uses packed records for the assembler's linked output blocks.
+// The native emitter's symbol and relocation records live in CompilerA.UHPP.
+#pragma pack(push,1)
+struct CAOTBinBlk
+{
+  CAOTBinBlk *next;
+  uint8_t body[AOT_BIN_BLK_SIZE];
+};
+
+struct CAsmNumABI
+{
+  int64_t i;
+  uint8_t *machine_code;
+  CAsmUndefHash *local_asm_undef_hash,*glbl_asm_undef_hash;
+  CAbsCntsI64 abs_cnts;
+};
+
+struct CAsmArgABI
+{
+  CAsmNumABI num;
+  int64_t seg,size,reg1,reg2,reg1_type,reg2_type,scale;
+  bool indirect,imm_or_off_present,just_seg;
+  uint8_t pad[5];
+};
+
+struct CAOTABI;
+struct CAsmUnresolvedRefABI
+{
+  CAsmUnresolvedRefABI *next;
+  int64_t type,line_num;
+  uint8_t *machine_code;
+  int64_t rip,rel_rip;
+  CAOTABI *aot;
+  char *str;
+  CAsmUndefHash *asm_undef_hash;
+  bool U8_avail,imm_flag;
+};
+
+struct CAOTImportExportABI
+{
+  CAOTImportExportABI *next,*last;
+  int64_t rip,flags;
+  CAOTABI *aot;
+  char *str,*src_link;
+  uint8_t type,pad[7];
+};
+
+struct CAOTAbsAddrABI
+{
+  CAOTAbsAddrABI *next;
+  int64_t rip;
+  uint8_t type,pad[7];
+};
+
+struct CAOTABI
+{
+  CAOTABI *next,*last;
+  uint8_t *buf;
+  int64_t rip,rip2,aot_U8s,max_align_bits,org;
+  CAOTABI *parent_aot;
+  CAOTImportExportABI *next_ie,*last_ie;
+  CAOTAbsAddrABI *abss;
+  CAOTHeapGlbl *heap_glbls;
+};
+
+struct CAOTCtrl
+{
+  size_t rip;
+  CAsmArgABI arg1,arg2;
+  CAOTBinBlk *bin;
+  size_t num_bin_U8s;
+  int64_t max_align_bits;
+  uint64_t org;
+  CAsmUnresolvedRefABI *local_unresolved,*glbl_unresolved;
+  CAOTAbsAddrABI *abss;
+  CAOTHeapGlbl *heap_glbls;
+  int64_t lst_col,lst_last_rip;
+  const char *last_label,*lst_last_line;
+  CLexFile *lst_last_lfn;
+  int64_t seg_size;
+  bool lst;
+};
+#pragma pack(pop)
+
+static_assert(sizeof(CAOTBinBlk)==65544 && offsetof(CAOTBinBlk,body)==8);
+static_assert(sizeof(CAsmNumABI)==40 && offsetof(CAsmNumABI,abs_cnts)==32);
+static_assert(sizeof(CAsmArgABI)==104 && offsetof(CAsmArgABI,indirect)==96);
+static_assert(sizeof(CAsmUnresolvedRefABI)==74 && offsetof(CAsmUnresolvedRefABI,rip)==32);
+static_assert(sizeof(CAOTImportExportABI)==64 && offsetof(CAOTImportExportABI,type)==56);
+static_assert(sizeof(CAOTAbsAddrABI)==24 && offsetof(CAOTAbsAddrABI,type)==16);
+static_assert(sizeof(CAOTABI)==104 && offsetof(CAOTABI,next_ie)==72);
+static_assert(sizeof(CAOTCtrl)==329 && offsetof(CAOTCtrl,bin)==216 &&
+              offsetof(CAOTCtrl,lst_col)==280 && offsetof(CAOTCtrl,lst)==328);
+
 struct CIntermediateCodeBase
 {
   CIntermediateCodeABI *next, *last;
@@ -257,6 +353,7 @@ static_assert(offsetof(CCmpCtrl, class_dol_offset) == 64 &&
               offsetof(CCmpCtrl, lex_prs_stk) == 272 &&
               offsetof(CCmpCtrl, next_stream_blk) == 288 &&
               offsetof(CCmpCtrl, last_stream_blk) == 296 &&
+              offsetof(CCmpCtrl, aot) == 304 &&
               offsetof(CCmpCtrl, opts) == 320 &&
               offsetof(CCmpCtrl, pass_trace) == 328 &&
               offsetof(CCmpCtrl, error_cnt) == 344 &&

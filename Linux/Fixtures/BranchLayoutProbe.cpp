@@ -202,20 +202,20 @@ void SwitchProbe()
     end=start;
     Check(COCMiscLayout(code,count,end,false) && t.sw.addr==start &&
           t.sw.flags==r.flags && end==start+2*t.sw.Width(),"switch table width");
-    CAOT aot;
-    aot.size=128;
+    CAOT aot{};
+    aot.ctrl.rip=128;
     uint8_t buf[12]{};
     absolute_sites.clear();
     Check(COCMiscEmit(code,count,buf,&aot),"emit switch table");
     auto width=t.sw.Width();
     for (unsigned j=0;j<2;j++) {
-      uint32_t want=(j?r.hi:r.lo)+(r.flags?0:base+aot.size);
+      uint32_t want=(j?r.hi:r.lo)+(r.flags?0:base+aot.ctrl.rip);
       Check(!std::memcmp(buf+start+j*width,&want,width),"switch entry value");
     }
     if (r.flags)
       Check(absolute_sites.empty(),"relative table has no entry relocations");
     else {
-      Check(absolute_sites==std::vector<size_t>{start+aot.size,start+aot.size+4},
+      Check(absolute_sites==std::vector<size_t>{start+aot.ctrl.rip,start+aot.ctrl.rip+4},
             "absolute table relocation sites");
       refuse_site=true;
       Check(!COCMiscEmit(code,count,buf,&aot),"reject failed absolute relocation");

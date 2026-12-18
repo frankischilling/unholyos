@@ -643,7 +643,7 @@ uint8_t *COCCompile(CCodeCtrl &coc, uint32_t root, CRawType type,
   if (coc.asm_first)
     AsmLabelsLayout(*coc.asm_first);
   CDbgInfo *dbg_info = nullptr;
-  const uint32_t base = aot ? aot->size : reinterpret_cast<uintptr_t>(result);
+  const uint32_t base = aot ? aot->ctrl.rip : reinterpret_cast<uintptr_t>(result);
   if (fun && coc.min_line) {
     const CDbgInfo info{coc.min_line, coc.max_line, {}};
     dbg_info = reinterpret_cast<CDbgInfo *>(CAlloc(info.Size(), CurrentTask()->data_heap));

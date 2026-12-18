@@ -3,6 +3,126 @@
 
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 
+// Compiler/AsmLib.HC stores the output in zeroed 64 KiB blocks. Native
+// sequential writes can start at the tail, while backpatches start at bin.
+CAOTBinBlk *AOTBlock(CAOTCtrl &ctrl,size_t index,CAOT *owner)
+{
+  auto *block=ctrl.bin;
+  size_t i=0;
+  if (owner && owner->tail && index>=owner->tail_index) {
+    block=owner->tail;
+    i=owner->tail_index;
+  }
+  if (block && i==index)
+    return block;
+  auto *heap=CurrentTask()->data_heap;
+  if (!block) {
+    block=reinterpret_cast<CAOTBinBlk *>(CAlloc(sizeof(CAOTBinBlk),heap));
+    if (!block)
+      return nullptr;
+    ctrl.bin=block;
+  }
+  while (i<index) {
+    if (!block->next) {
+      block->next=reinterpret_cast<CAOTBinBlk *>(CAlloc(sizeof(CAOTBinBlk),heap));
+      if (!block->next)
+        return nullptr;
+    }
+    block=block->next;
+    ++i;
+  }
+  if (owner && index>=owner->tail_index) {
+    owner->tail=block;
+    owner->tail_index=index;
+  }
+  return block;
+}
+
+void AOTCopy(CAOTBinBlk *block,size_t rip,const uint8_t *body,size_t size)
+{
+  size_t offset=rip&(AOT_BIN_BLK_SIZE-1);
+  while (size) {
+    const size_t room=AOT_BIN_BLK_SIZE-offset;
+    const auto count=size<room ? size : room;
+    MemCpy(block->body+offset,body,count);
+    body+=count;
+    size-=count;
+    offset=0;
+    block=block->next;
+  }
+}
+
+static CAOTBinBlk *AOTWriteBlock(CAOTCtrl &ctrl,size_t rip)
+{
+  if (auto *bin=AOTBlock(ctrl,rip>>AOT_BIN_BLK_BITS))
+    return bin;
+  RaiseHolyC(0x6D654D74754FULL); // OutMem
+}
+
+static void AOTListCode(CAOTCtrl &ctrl,uint64_t value,unsigned width)
+{
+  CAsmListing listing;
+  listing.lst_col=ctrl.lst_col;
+  AsmListCode(listing,value,width);
+  ctrl.lst_col=listing.lst_col;
+}
+
+extern "C" void AOTStoreCodeU8Cpp(CCmpCtrl &cc,uint8_t b)
+{
+  auto &ctrl=*cc.aotc;
+  auto *bin=AOTWriteBlock(ctrl,ctrl.rip);
+  bin->body[ctrl.rip++&(AOT_BIN_BLK_SIZE-1)]=b;
+  if (ctrl.lst)
+    AOTListCode(ctrl,b,1);
+  if (ctrl.rip>ctrl.num_bin_U8s)
+    ctrl.num_bin_U8s=ctrl.rip;
+}
+
+template<class T> static void AOTStoreCode(CCmpCtrl &cc,T value)
+{
+  auto &ctrl=*cc.aotc;
+  const size_t offset=ctrl.rip&(AOT_BIN_BLK_SIZE-1);
+  // A word ending exactly at the boundary also lists as individual bytes.
+  if (offset+sizeof(T)>=AOT_BIN_BLK_SIZE) {
+    for (size_t i=0;i<sizeof(T);++i)
+      AOTStoreCodeU8Cpp(cc,uint8_t(value>>(i*8)));
+    return;
+  }
+  auto *bin=AOTWriteBlock(ctrl,ctrl.rip);
+  __builtin_memcpy(bin->body+offset,&value,sizeof(value));
+  ctrl.rip+=sizeof(value);
+  if (ctrl.lst)
+    AOTListCode(ctrl,value,sizeof(value));
+  if (ctrl.rip>ctrl.num_bin_U8s)
+    ctrl.num_bin_U8s=ctrl.rip;
+}
+
+extern "C" void AOTStoreCodeU32Cpp(CCmpCtrl &cc,uint32_t d)
+{
+  AOTStoreCode(cc,d);
+}
+
+extern "C" void AOTStoreCodeU64Cpp(CCmpCtrl &cc,uint64_t q)
+{
+  AOTStoreCode(cc,q);
+}
+
+extern "C" void AOTStoreCodeU8AtCpp(CCmpCtrl &cc,size_t rip,int64_t argc,
+                                    const uint64_t *argv)
+{
+  auto &ctrl=*cc.aotc;
+  while (argc>0) {
+    auto *bin=AOTWriteBlock(ctrl,rip);
+    size_t offset=rip&(AOT_BIN_BLK_SIZE-1);
+    do {
+      bin->body[offset++]=uint8_t(*argv++);
+      ++rip;
+    } while (--argc && offset<AOT_BIN_BLK_SIZE);
+  }
+  if (rip>ctrl.num_bin_U8s)
+    ctrl.num_bin_U8s=rip;
+}
+
 void AsmListCode(CAsmListing &listing, uint64_t value, unsigned width)
 {
   if (listing.lst_col >= 24) {
@@ -27,6 +147,36 @@ static void AsmListLinePrefix(CAsmListing &listing)
   const uint64_t rip = listing.lst_last_rip;
   PrintCpp("%08X ", 1, &rip);
   listing.lst_col = 0;
+}
+
+extern "C" void AsmLineLstCpp(CCmpCtrl &cc)
+{
+  auto &ctrl=*cc.aotc;
+  auto *file=cc.lex_include_stk;
+  auto *line=file->line_start;
+  if (ctrl.lst && ctrl.lst_last_lfn==file && line) {
+    auto *prev=ctrl.lst_last_line;
+    if (prev) {
+      while (file->flags&LFSF_DOC ?
+             reinterpret_cast<const CDocEntryBase *>(prev)->y <
+             reinterpret_cast<const CDocEntryBase *>(line)->y : *prev && prev!=line) {
+        CAsmListing listing;
+        listing.lst_col=ctrl.lst_col;
+        listing.lst_last_rip=ctrl.lst_last_rip;
+        AsmListLinePrefix(listing);
+        ctrl.lst_col=0;
+        prev=LexPutLine(*file,prev);
+        if (!prev)
+          break;
+      }
+      ctrl.lst_last_line=prev;
+    } else
+      ctrl.lst_last_line=line;
+  } else {
+    ctrl.lst_last_line=nullptr;
+    ctrl.lst_last_lfn=file;
+  }
+  ctrl.lst_last_rip=ctrl.rip;
 }
 
 void AsmLineLst(CCmpCtrl &cc, CAsmListing &listing, size_t rip)

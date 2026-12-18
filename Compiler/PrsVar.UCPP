@@ -412,7 +412,7 @@ static bool PrsScalarInitExpr(CCmpState &state, CHashClass &cls, uint8_t *dst,
 }
 
 static bool PrsScalarInit(CCmpState &state, CHashClass &cls, uint8_t *dst,
-                          const uint8_t *base, const CAOTBinBlk *slot)
+                          const uint8_t *base, const CAOTSegment *slot)
 {
   auto &cc=state.cc;
   auto *aot = slot ? cc.aot : nullptr;
@@ -423,7 +423,7 @@ static bool PrsScalarInit(CCmpState &state, CHashClass &cls, uint8_t *dst,
     auto *str = LexExtStr(cc, len);
     if (!str)
       return false;
-    uint64_t rip = aot->size;
+    uint64_t rip = aot->ctrl.rip;
     bool okay = cc.token != TK_ERROR &&
                 AOTStore(*aot, nullptr, nullptr,
                          reinterpret_cast<const uint8_t *>(str), len, false, 1) &&
@@ -471,7 +471,7 @@ static bool PrsInitSize(CHashClass &cls, uint64_t count, uint64_t &size,
 }
 
 static bool PrsVarInit2(CCmpState &state, CHashClass &decl, const CArrayDim *axis,
-                        uint8_t *&dst, const uint8_t *base, const CAOTBinBlk *slot,
+                        uint8_t *&dst, const uint8_t *base, const CAOTSegment *slot,
                         unsigned depth)
 {
   auto &cc=state.cc;
@@ -555,7 +555,7 @@ uint8_t *PrsVarAlloc(CCmpState &state, CHashClass &cls, const CArrayDim &dim,
 }
 
 bool PrsVarInit(CCmpState &state, CHashClass &cls, const CArrayDim &dim,
-                uint8_t *data, const CAOTBinBlk *slot)
+                uint8_t *data, const CAOTSegment *slot)
 {
   if (state.cc.token != '=')
     return true;

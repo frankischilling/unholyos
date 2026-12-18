@@ -51,7 +51,7 @@ CXX_SRC += Adam/HostPaste.UCPP
 GUEST_TEST_SRC := Linux/BootProbe.cpp Linux/BootModuleProbe.cpp Linux/BootKernelCfgProbe.cpp Linux/BootSoundProbe.cpp
 GUEST_TEST_ASM_SRC := Linux/BootProbe.asm
 COMPILER_ASM_SRC := Compiler/CExcept.asm Compiler/CMain.asm Compiler/CMisc.asm Compiler/LexLib.asm Compiler/Templates.asm $(COMPILER_BLKDEV_ASM) $(COMPILER_AC_ASM) Adam/Ctrls/CtrlsA.asm Adam/DolDoc/DocCodeTools.asm Adam/DolDoc/DocGet.asm Adam/DolDoc/DocNew.asm Adam/DolDoc/DocPopUpGet.asm Adam/DolDoc/DocRecalcLib.asm Adam/DolDoc/DocWidgetWiz.asm Adam/Gr/SpriteBitMap.asm Adam/Gr/SpriteCode.asm Adam/Gr/SpriteEd.asm Adam/Gr/SpriteMain.asm Adam/Gr/SpriteMesh.asm Adam/Gr/SpriteSideBar.asm Adam/WinMgr.asm
-COMPILER_ASM_SRC += Compiler/CHash.asm Compiler/Lex.asm Compiler/OptLib.asm Compiler/PrsLib.asm Compiler/PrsExp.asm Adam/DolDoc/DocBin.asm Adam/DolDoc/DocFile.asm Adam/DolDoc/DocFind.asm Adam/DolDoc/DocPutS.asm Adam/DolDoc/DocDblBufOps.asm Kernel/BlkDev/DskCDDVDImage.asm HomeSys.asm
+COMPILER_ASM_SRC += Compiler/AsmLib.asm Compiler/CHash.asm Compiler/Lex.asm Compiler/OptLib.asm Compiler/PrsLib.asm Compiler/PrsExp.asm Adam/DolDoc/DocBin.asm Adam/DolDoc/DocFile.asm Adam/DolDoc/DocFind.asm Adam/DolDoc/DocPutS.asm Adam/DolDoc/DocDblBufOps.asm Kernel/BlkDev/DskCDDVDImage.asm HomeSys.asm
 COMPILER_ASM_SRC += HomeWrappers.asm HomeKeyPlugIns.asm $(COMPILER_BOOT_ASM)
 COMPILER_ASM_SRC += $(COMPILER_UTILS_ASM)
 COMPILER_ASM_SRC += Adam/Gr/GrBitMapDepth.asm Adam/Gr/GrPrimativesPoints.asm Adam/WinRegistry.asm
@@ -827,7 +827,7 @@ CLASS_RECORDS_PROBES := $(CLASS_RECORDS_PROBE) Linux/Fixtures/ClassOffsetProbe.H
 $(CLASS_RECORDS_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(CLASS_RECORDS_PROBES)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(CLASS_RECORDS_PROBES))
 
-FUNCTION_RECORDS_EXTRA_PROBES := $(addprefix Linux/Fixtures/,MemberListProbe.HC LexStreamProbe.HC PrsLibProbe.HC FunctionPtrCastProbe.HC \
+FUNCTION_RECORDS_EXTRA_PROBES := $(addprefix Linux/Fixtures/,MemberListProbe.HC LexStreamProbe.HC PrsLibProbe.HC AOTBlocksProbe.HC FunctionPtrCastProbe.HC \
 	FunctionPtrCastRejectProbe.HC LexExpressionProbe.HC FixedArrayInitProbe.HC SourceDirectivesProbe.HC LexSavePointProbe.HC SizeOffsetProbe.HC LexLiteralProbe.HC ZeroWidthDeclProbe.HC UnaryTypesProbe.HC ComputedScalarDerefProbe.HC)
 $(FUNCTION_RECORDS_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(COMPILER_RESOURCE) $(COMPILER_MODULE) \
 		$(FUNCTION_RECORDS_PROBE) $(FUNCTION_RECORD_LAYOUT_PROBE) $(PARAMETER_SEPARATOR_PROBE) \

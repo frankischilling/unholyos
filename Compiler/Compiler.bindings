@@ -269,6 +269,11 @@ export COCMiscNewHC COCMiscNew
 export COCGoToLabelFindHC COCGoToLabelFind
 export COCFloatConstFindHC COCFloatConstFind
 export COCDelHC COCDel
+export AOTStoreCodeU8HC AOTStoreCodeU8
+export AOTStoreCodeU32HC AOTStoreCodeU32
+export AOTStoreCodeU64HC AOTStoreCodeU64
+export AOTStoreCodeU8AtHC AOTStoreCodeU8At
+export AsmLineLstHC AsmLineLst
 export LexPutLineHC LexPutLine
 export LexPutPosHC LexPutPos
 export LexPutTokenHC LexPutToken

@@ -1855,9 +1855,7 @@ int main(int argc, char **argv)
           const char *paths[]{text_probes[0].source, text_probes[1].source,
                               text_probes[2].source, text_probes[3].source};
           CheckBootProbeOrder(output, paths);
-          CaptureGuestFile(vm, dir, output, "FunctionRecordsProbe.BIN.Z");
-          CaptureGuestFile(vm, dir, output, "ParameterSeparatorProbe.BIN.Z");
-          CaptureGuestFile(vm, dir, output, "VarInitRuntimeProbe.BIN.Z");
+          CheckFunctionModules(vm,dir,output);
           Check(output.find("UnholyOS: AOT default exports\r\n") != std::string::npos,
                 "AOT function or global without public modifier was not exported");
           std::cout << "Function records matched in source and loaded AOT code\n";

@@ -114,10 +114,10 @@ bool COCMiscEmit(const CIntermediateCode *code,uint32_t count,uint8_t *buf,CAOT 
       auto *ptr=buf+sw.addr;
       const auto width=sw.Width();
       const auto base=sw.flags ? 0-code[sw.begin].data :
-                               (aot?aot->size:reinterpret_cast<uintptr_t>(buf));
+                               (aot?aot->ctrl.rip:reinterpret_cast<uintptr_t>(buf));
       for (uint32_t j=0;j<sw.range;j++) {
         if (aot && !sw.flags &&
-            !AOTRelAdd(*aot,aot->size+(ptr-buf),nullptr,nullptr,IET_ABS_ADDR))
+            !AOTRelAdd(*aot,aot->ctrl.rip+(ptr-buf),nullptr,nullptr,IET_ABS_ADDR))
           return false;
         auto value=base+code[sw.Targets()[j]].data;
         for (unsigned k=0;k<width;k++)
