@@ -995,7 +995,8 @@ static bool CmpReportData(CHashTable *table)
 bool CmpAdamSourceLinks(CHashTable *table)
 {
   enum {Screen,Shortcut,Movie,Audio,Sound,Wave,Music,Clock,
-        CaptureData,Speaker,Capture,CaptureGlobal,Processor,Symbols,Depth,Help,Map};
+        CaptureData,Speaker,Capture,CaptureGlobal,Processor,Symbols,Depth,Help,Map,
+        Registry,Once,Install};
   const struct {
     const char *file,*index;
   } sections[]{
@@ -1018,8 +1019,11 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"Doc/Source/Adam/AHash.HC.Z","Info;Hash;Cmd Line (Typically)"},
     {"Doc/Source/Adam/AHash.HC.Z","Help System"},
     {"Doc/Source/Adam/AHash.HC.Z","Hash/System"},
+    {"Doc/Source/Adam/ARegistry.HC.Z","Registry"},
+    {"Doc/Source/Adam/ARegistry.HC.Z","Boot/Once;Registry/Once"},
+    {"Doc/Source/Adam/InsReg.HC.Z","Registry/Install Registration"},
   };
-  static_assert(sizeof(sections)/sizeof(*sections)==Map+1);
+  static_assert(sizeof(sections)/sizeof(*sections)==Install+1);
   // These links open Terry A. Davis's original declarations and help comments.
   const struct {
     const char *name;
@@ -1028,6 +1032,25 @@ bool CmpAdamSourceLinks(CHashTable *table)
     bool is_public;
     uint32_t type=HTT_FUN;
   } symbols[]{
+    {"REGISTRY_FILENAME",2,Registry,false,HTT_DEFINE_STR},
+    {"sys_registry_doc",3,Registry,false,HTT_GLBL_VAR},
+    {"sys_msg_flags",4,Registry,false,HTT_GLBL_VAR},
+    {"registry_version",5,Registry,false,HTT_GLBL_VAR},
+    {"RegCache",7,Registry,false}, {"RegDft",19,Registry,true},
+    {"RegExe",43,Registry,true}, {"RegWrite",49,Registry,true},
+    {"RegCnt",57,Registry,true}, {"RegAppend",75,Registry,true},
+    {"OneTimePopUp",83,Registry,true}, {"RegOneTimePopUp",101,Registry,false},
+    {"RegInit",108,Registry,false},
+    {"AOnceFlush",125,Once,true}, {"OnceFlush",130,Once,true},
+    {"AOnce",135,Once,true}, {"Once",144,Once,true},
+    {"AOnceDrv",153,Once,true}, {"OnceDrv",166,Once,true},
+    {"OnceExe",179,Once,true},
+    {"ins_reg",3,Install,true,HTT_GLBL_VAR},
+    {"RR_UNREGISTER",9,Install,false,HTT_DEFINE_STR},
+    {"RR_REGISTER",10,Install,false,HTT_DEFINE_STR},
+    {"RR_REREGISTER",11,Install,false,HTT_DEFINE_STR},
+    {"InsReg",13,Install,true}, {"InsRereg",56,Install,true},
+    {"InsUnreg",61,Install,true},
     {"CWho",2,Symbols,false,HTT_CLASS},
     {"HashEntriesCompare",8,Symbols,false}, {"HashEntriesCompare2",18,Symbols,false},
     {"HelpIndexCnt",31,Symbols,false}, {"HelpIndexStr",46,Symbols,false},

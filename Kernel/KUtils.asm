@@ -169,6 +169,7 @@ GLOBAL HelpIndexCntHC,HelpIndexStrHC
 GLOBAL WhoHC,HashDepthRepHC,DocHelpIdxHC,PopUpHelpIndexHC,MapFileLoadHC
 GLOBAL FunSegFindHC,SrcLineNumHC,SrcFileNameHC,SrcEdLinkHC
 GLOBAL EHC,ManHC,EdLiteHC,EdLiteFileLineHC,ToFileLineHC,FixHC
+GLOBAL RegCacheHC,RegInitHC
 GLOBAL RegDftHC,RegExeHC,RegWriteHC,RegCntHC,RegAppendHC,AdamHC
 GLOBAL OneTimePopUpHC,RegOneTimePopUpHC,PopUpHC,PopUpPrintHC,SrvCmdLineHC
 GLOBAL InsRegHC,InsReregHC,InsUnregHC
@@ -537,6 +538,7 @@ EXTERN HashEntriesCompare,HashEntriesCompare2,HashEntriesCompare3
 EXTERN HelpIndexCnt,HelpIndexStr
 EXTERN WhoCpp,HashDepthRepCpp,DocHelpIdxCpp,PopUpHelpIndexCpp,MapFileLoadCpp
 EXTERN FunSegFindCpp,SrcLineNumCpp,SrcFileNameCpp,SrcEdLink
+EXTERN RegCacheCpp,RegInitCpp
 EXTERN RegDftCpp,RegExeCpp,RegWriteCpp,RegCntCpp,RegAppendCpp,AdamCpp
 EXTERN InsRegCpp,InsReregCpp,InsUnregCpp
 EXTERN AOnceFlushCpp,OnceFlushCpp,AOnceCpp,OnceCpp,AOnceDrvCpp,OnceDrvCpp,OnceExeCpp
@@ -1314,11 +1316,13 @@ HOLYC_CPP ExeDocHC,ExeDocCpp,2
 HOLYC_CPP DocCompileHC,DocCompileCpp,1
 HOLYC_CPP DocTreeExeHC,DocTreeExeCpp,2
 HOLYC_CPP DocTreeFExeHC,DocTreeFExeCpp,2
+HOLYC_CPP RegCacheHC,RegCacheCpp,0
 HOLYC_CPP RegDftHC,RegDftCpp,3
 HOLYC_CPP RegExeHC,RegExeCpp,1
 HOLYC_PRINT RegWriteHC,RegWriteCpp,2
 HOLYC_CPP RegCntHC,RegCntCpp,1
 HOLYC_PRINT RegAppendHC,RegAppendCpp,2
+HOLYC_CPP RegInitHC,RegInitCpp,0
 HOLYC_CPP GodBitsInsHC,GodBitsInsCpp,2
 HOLYC_CPP GodHexInsHC,GodHexInsCpp,1
 HOLYC_CPP GodBitsHC,GodBitsCpp,2

@@ -235,6 +235,8 @@ public:
     shortcut_source=ReadSource("Adam/Gr/GrEnd.HC");
     screen_source=ReadSource("Adam/Gr/GrScrn.HC");
     recording_source=ReadSource("Adam/Gr/ScrnCast.HC");
+    registry_source=ReadSource("Linux/Fixtures/DocLinkSources/Adam/ARegistry.HC");
+    install_source=ReadSource("Linux/Fixtures/DocLinkSources/Adam/InsReg.HC");
     boot_symbols=&symbols;
     const auto ode = ReadText("Adam/AMathODE.HC");
     const std::regex define(R"((?:^|\n)#define[ \t]+(\w+)[ \t]+([^\r\n]+))");
@@ -288,6 +290,7 @@ public:
           "Missing kernel speaker or capture bindings");
     Check(report_symbols.size()==std::size(reports),
           "Missing CPU report or help index declarations");
+    Check(registry_symbols.size()==27,"Missing registry or install declarations");
     Check(draw_std_ms &&
               ReadPhysical<1>(vm, graphics + offsetof(CGrGlbls, fp_draw_ms))[0] ==
                   draw_std_ms,
@@ -429,6 +432,8 @@ private:
   const CBootSymbols *boot_symbols=nullptr;
   using CSourceLines=std::vector<std::pair<std::string,std::string>>;
   CSourceLines sound_source,shortcut_source,screen_source,recording_source;
+  CSourceLines registry_source,install_source;
+  std::set<std::string> registry_symbols;
   std::set<std::string> sound_functions,sound_defines,shortcut_functions,screen_functions;
   std::set<std::string> recording_functions,speaker_functions;
   std::set<std::string> report_symbols;
@@ -468,7 +473,9 @@ private:
   }
   bool capture_data=false;
   bool movie_limit=false;
-  static constexpr std::string_view sound_link="FL:::/Adam/ASnd.HC,",
+  static constexpr std::string_view registry_link="FL:::/Doc/Source/Adam/ARegistry.HC.Z,",
+                                    install_link="FL:::/Doc/Source/Adam/InsReg.HC.Z,",
+                                    sound_link="FL:::/Adam/ASnd.HC,",
                                     shortcut_link="FL:::/Adam/Gr/GrEnd.HC,",
                                     screen_link="FL:::/Adam/Gr/GrScrn.HC,",
                                     recording_link="FL:::/Adam/Gr/ScrnCast.HC,";
@@ -539,7 +546,13 @@ private:
   {
     auto prefix=sound_link;
     auto *source=&sound_source;
-    if (link.starts_with(recording_link)) {
+    if (link.starts_with(registry_link)) {
+      prefix=registry_link;
+      source=&registry_source;
+    } else if (link.starts_with(install_link)) {
+      prefix=install_link;
+      source=&install_source;
+    } else if (link.starts_with(recording_link)) {
       prefix=recording_link;
       source=&recording_source;
     } else if (link.starts_with(screen_link)) {
@@ -553,6 +566,8 @@ private:
     const auto number=std::stoull(std::string(link.substr(prefix.size())));
     Check(number && number<=source->size(),"Native Adam source line is out of range");
     const auto &[line,help]=(*source)[number-1];
+    if (source==&registry_source || source==&install_source)
+      Check(registry_symbols.emplace(name).second,"Duplicate registry declaration");
     Check(line.find(name)!=std::string::npos && ReadGuestName(vm,index)==help,
           "Native Adam source declaration or help index differs");
     return line;
@@ -1364,7 +1379,15 @@ private:
               const bool shortcut=link.starts_with(shortcut_link);
               const bool screen=link.starts_with(screen_link);
               const bool recording=link.starts_with(recording_link);
-              if (link.starts_with("FL:::/Doc/Source/Adam/AHash.HC.Z,") ||
+              if (link.starts_with(registry_link) || link.starts_with(install_link)) {
+                const auto line=NativeDeclaration(name,link,fun[4]);
+                Check((uint16_t(fun[10]>>48)&FF__EXTERN) && !fun[5] &&
+                          fun[19]==boot_symbols->exports.at(name) &&
+                          bool(fun[2]&HTF_PUBLIC)==line.starts_with("public ") &&
+                          line.find(name+"(")!=std::string_view::npos,
+                      ("Invalid registry binding "+name).c_str());
+                adam_runtime.insert(name);
+              } else if (link.starts_with("FL:::/Doc/Source/Adam/AHash.HC.Z,") ||
                   link.starts_with("FL:::/Doc/Source/Adam/CPURep.HC.Z,")) {
                 ReportDeclaration(name,link,fun[4],fun[2],fun[17]);
                 Check((uint16_t(fun[10]>>48)&(FF__EXTERN|FF_RET1))==(FF__EXTERN|FF_RET1) &&
@@ -1432,8 +1455,9 @@ private:
             Check(!classes, "Typed global in the wrong Adam table");
             const auto var = Read<17>(address);
             const auto name = ReadGuestName(vm, var[1]);
-            // The two native sound aliases carry source links too.
-            const bool from_source = var[3] && name!="music" && name!="scrncast";
+            const bool registry=name=="sys_registry_doc" || name=="sys_msg_flags" ||
+                                name=="registry_version" || name=="ins_reg";
+            const bool from_source = var[3] && !registry && name!="music" && name!="scrncast";
             Allocation(address, from_source ? 0 : 1, sizeof(CHashGlblVar), name);
             String(var[1]);
             String(var[3]);
@@ -1441,7 +1465,12 @@ private:
             String(var[6]);
             Check(!var[5] && !var[7], "Unexpected Adam global relocation metadata");
             const auto data = var[offsetof(CHashGlblVar, data_addr) / 8];
-            if (name == "gr") {
+            if (registry) {
+              const auto line=NativeDeclaration(name,ReadGuestName(vm,var[3]),var[4]);
+              Check(data==boot_symbols->exports.at(name) && (var[9]&GVF_ALIAS) &&
+                        bool(var[2]&HTF_PUBLIC)==line.starts_with("public "),
+                    ("Invalid registry storage alias "+name).c_str());
+            } else if (name == "gr") {
               Check(!gr_data && var[8] == sizeof(CGrGlbls) &&
                         var[9] == (GVF_ALIAS | GVF_IMPORT) &&
                         ReadGuestName(vm, var[6]) == "gr" &&
@@ -1551,7 +1580,11 @@ private:
                 Check(line.starts_with("#define ") && uint32_t(def[2])==HTT_DEFINE_STR &&
                           def[10]==UINT64_MAX && !def[9],"Invalid native Adam define");
                 const auto value=ReadGuestName(vm,def[8]);
-                if (name=="MV_FILE_MAX") {
+                if (link.starts_with(registry_link) || link.starts_with(install_link)) {
+                  Check(line.starts_with("#define "+name+"\t") ||
+                            line.starts_with("#define "+name+" "),
+                        "Invalid registry definition");
+                } else if (name=="MV_FILE_MAX") {
                   Check(!movie_limit && link.starts_with(recording_link) &&
                             value=="0x007FF000","Invalid movie file size define");
                   movie_limit=true;

@@ -368,6 +368,7 @@ void HelpIndexCntHC(), HelpIndexStrHC();
 void WhoHC(), HashDepthRepHC(), DocHelpIdxHC(), PopUpHelpIndexHC(), MapFileLoadHC();
 void FunSegFindHC(), SrcLineNumHC(), SrcFileNameHC(), SrcEdLinkHC();
 void EHC(), ManHC(), EdLiteHC(), EdLiteFileLineHC(), ToFileLineHC(), FixHC();
+void RegCacheHC(), RegInitHC();
 void RegDftHC(), RegExeHC(), RegWriteHC(), RegCntHC(), RegAppendHC(), AdamHC();
 uint64_t RegWriteCpp(const char *path,const char *fmt,int64_t argc,const uint64_t *argv);
 void InsRegHC(), InsReregHC(), InsUnregHC();

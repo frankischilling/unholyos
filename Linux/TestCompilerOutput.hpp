@@ -762,10 +762,10 @@ constexpr CTextProbe doc_tree_aot_probes[]{
 
 constexpr CTextProbe registry_probes[]{
     {"registry","/RegistryProbe.HC","","High Score:","Registry probe ",
-     "High Score:1.23000\nVal:1234\nRegistry probe 7F flags 123\n",{},true}};
+     "High Score:1.23000\nVal:1234\nRegistry reload 3FF DONE\nRegistry probe 7F flags 123\n",{},true}};
 constexpr CTextProbe registry_reference_probes[]{
     {"registry","/RegistryProbe.HC","","High Score:","Registry probe ",
-     "High Score:1.23000\nVal:1234\nRegistry probe 7F flags 0\n",{},true}};
+     "High Score:1.23000\nVal:1234\nRegistry reload 3FF DONE\nRegistry probe 7F flags 0\n",{},true}};
 
 constexpr CTextProbe once_probes[]{
     {"once", "/OnceProbe.HC", "", "Once probe ", "Once probe ",
