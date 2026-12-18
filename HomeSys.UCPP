@@ -36,7 +36,7 @@ extern "C" void UserStartUpCpp()
   if (!DocPut())
     return;
   TypeCpp("::/Doc/Start.DD", 1);
-  task->display_flags |= DISPLAYF_SHOW;
+  __atomic_fetch_or(&task->display_flags,DISPLAYF_SHOW,__ATOMIC_RELAXED);
   WinToTopCpp(task, false);
   WinZBufUpdateCpp();
   DirCpp("*", false);
@@ -46,9 +46,7 @@ extern "C" void SrvStartUpCpp()
 {
   auto *task = CurrentTask();
   DocTermNewCpp();
-  WinHorzCpp(task->win_left, TEXT_COLS - 2, task);
-  WinVertCpp(task->win_top, TEXT_ROWS - 2, task);
-  task->display_flags |= DISPLAYF_SHOW;
+  __atomic_fetch_or(&task->display_flags,DISPLAYF_SHOW,__ATOMIC_RELAXED);
   WinToTopCpp(task, false);
   WinZBufUpdateCpp();
 }

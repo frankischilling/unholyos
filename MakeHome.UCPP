@@ -68,6 +68,8 @@ extern "C" bool MakeHome(CHashTable *kernel)
     return false;
   if (found)
     return true;
+  if (!CdCpp("::/",false))
+    return false;
   if (!HomeInclude("~/HomeLocalize.HC.Z",&found))
     return false;
   if (!found)

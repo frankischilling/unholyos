@@ -3395,9 +3395,12 @@ lookahead. Some of the reference's form actions remain pending.
 formats optional startup text before passing it to `XTalk`, as in
 `Kernel/KTask.HC`. `UserCmdLine` and `SrvCmdLine` call the named
 `UserStartUp` and `SrvStartUp` hooks through `_CALLEXTSTR` in the current
-task's hash chain. The loaded compiler module runs `MakeHome.UCPP`,
+task's hash chain. `MakeAdam.UCPP` enters `/Adam` to load its sources and
+returns to the root before startup calls any Home override.
+The loaded compiler module runs `MakeHome.UCPP`,
 which first looks for the complete `~/MakeHome` override. The native
-sequence runs `HomeLocalize`, `MakeBoot` and `MakeUtils`. The utility
+sequence enters the boot drive root for the built-in `MakeHome`, then
+runs `HomeLocalize`, `MakeBoot` and `MakeUtils`. The utility
 loader enters `/Adam/Opt/Utils` and returns to `/Adam/Opt` before the
 wrappers load. Startup runs `HomeWrappers`, loads both symbol maps, then
 runs `HomeKeyPlugIns` and `HomeSys`. Each source search prefers
@@ -3424,7 +3427,9 @@ can override the inherited hook. `TaskInit` takes the initial window bounds
 from `text.cols` and `text.rows` once graphics is initialized.
 The native user hook in `HomeSys.UCPP` loads
 the original `::/Doc/Start.DD` without overriding the window bounds from
-`TaskInit`, as in `HomeSys.HC::UserStartUp`. Boot waits until each user task reaches
+`TaskInit`, as in `HomeSys.HC::UserStartUp`. Both `UserStartUp` and
+`SrvStartUp` preserve any bounds the caller set before entering the hook.
+Boot waits until each user task reaches
 its prompt before raising the first and calling `WinTileVert`.
 `Adam/DolDoc/DocInit.UCPP` supplies the native `DD_OS_NAME_VERSION` title
 `UnholyOS` used by the document. The original `ADefine.HC` publishes

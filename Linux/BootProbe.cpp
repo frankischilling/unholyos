@@ -1593,6 +1593,8 @@ void BootProbe()
     const auto was_raw=RawCpp(true);
     const auto doc_level=SYS_RUN_LEVEL&RLF_DOC;
     const bool full_screen=FileFindCpp("/RasterProbe.HC",nullptr,FUF_JUST_FILES);
+    // The pre-DolDoc fixtures use a user task's starting directory.
+    auto *home=full_screen ? DirContextNewCpp("/Home",false,false,true) : nullptr;
     const auto left=task.win_left,right=task.win_right;
     const auto top=task.win_top,bottom=task.win_bottom;
     if (full_screen) {
@@ -1736,6 +1738,7 @@ void BootProbe()
     BootISOReport(dvd);
     if (trace)
       KeyDevRemCpp(trace);
+    DirContextDelCpp(home,true);
     if (full_screen) {
       WinHorzCpp(left,right,&task);
       WinVertCpp(top,bottom,&task);

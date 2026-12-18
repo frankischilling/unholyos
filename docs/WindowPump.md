@@ -47,6 +47,9 @@ The startup tests upload `Linux/Fixtures/WindowStartupProbe.HC` and save
 their results in `checks.bin`. The probe checks geometry, the heaps of all
 four families of pens, the zoom tables and the shared screen buffers.
 The screen alias shares its bitmap with `gr.dc2` and has its own matrix.
+Two child tasks set their own window bounds before calling `SrvStartUp`
+and `UserStartUp`. Each hook must keep those text and pixel bounds,
+attach the terminal and border documents and show the window.
 
 `make test-compiler-failures-adam` also boots a temporary DVD copy that
 throws at the first zoom allocation. The driver checks the exception,

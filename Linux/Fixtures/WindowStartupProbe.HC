@@ -1,5 +1,24 @@
 // Heap ownership in Terry A. Davis's Adam/Gr/GrInitB.HC and Adam/WinMgr.HC.
-I64 ws[24];
+I64 ws[32];
+
+U0 WSStart(U8 *user)
+{
+  I64 i=24;
+  if (user)
+    i=28;
+  WinHorz(5,37);
+  WinVert(4,19);
+  if (user)
+    UserStartUp;
+  else
+    SrvStartUp;
+  ws[i]=Fs->win_left==5 && Fs->win_right==37 && Fs->win_width==33;
+  ws[i+1]=Fs->win_top==4 && Fs->win_bottom==19 && Fs->win_height==16;
+  ws[i+2]=Fs->pix_left==40 && Fs->pix_top==32 &&
+        Fs->pix_width==264 && Fs->pix_height==128;
+  ws[i+3]=DocPut && DocPut==DocDisplay && DocBorder &&
+        Bt(&Fs->display_flags,DISPLAYf_SHOW);
+}
 
 Bool WSContext(CDC *dc,CTask *task)
 {
@@ -60,5 +79,7 @@ U0 WindowStartupRun()
         ws[20+j]=FALSE;
     }
   }
+  DeathWait(Spawn(&WSStart));
+  DeathWait(Spawn(&WSStart,"User"));
   "WSRESULT %X %X %X\n",ws,mgr,&winmgr.updates;
 }
