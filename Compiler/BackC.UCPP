@@ -818,6 +818,9 @@ static bool ICAssign(CCodeOut &out,const CIntermediateCode *code,const CIntermed
   const bool literal=rhs.code==IC_IMM_I64;
   const bool computed=ptr->code!=IC_DEREF;
   const bool reg=node.stack_reg && !out.r9_live;
+  if (computed && !node.stack_reg && !literal &&
+      rhs.code!=IC_CALL && rhs.code!=IC_CALL_INDIRECT)
+    return false;
   const bool spill=computed && !reg && !literal;
   const auto op=node.code==IC_ASSIGN ? IC_ASSIGN : ICCompoundOp(node.code);
   // A spilled pointer cannot occupy RCX when the count or divisor needs it.
