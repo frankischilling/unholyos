@@ -479,6 +479,11 @@ Linux/make_tosz
   import widths, generated source and error recovery. The native file
   compiler still builds indexed segments and preloads declarations.
   Full project compilation through the linked parser remains unverified.
+- The public execution routines in `Compiler/CMain.HC` now use the
+  linked parser for text, formatted input, files and nested streams.
+  `PrsExecProbe.HC` and `PrsEvalProbe.HC` exercise these calls from
+  source and loaded code. The native terminal, startup loader and
+  retained-code calls still use the indexed compiler.
 - `Compiler/AsmInit.UCPP` and `CInit.UCPP` expose `AsmPrsInsFlags`,
   `AsmHashLoad`, `CmpLoadDefines` and `CmpFillTables` to HolyC.
   [AsmInitProbe.HC](../Linux/Fixtures/AsmInitProbe.HC) builds a custom

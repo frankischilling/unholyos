@@ -622,7 +622,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "ACHashAddCpp", "ACSingleFileAddCpp", "ACMainFileLstTraverseCpp",
       "ACDDictWordsAddCpp", "ACDocRstCpp", "ACSkipCrapCpp", "ACPriorWordInStrCpp",
       "ACFillInAddCpp", "ACPutChoicesCpp"};
-  Check(native_imports == 155 + std::size(home_imports) + std::size(doc_output_imports) +
+  Check(native_imports == 156 + std::size(home_imports) + std::size(doc_output_imports) +
             std::size(iso_writer_imports) + std::size(doc_conversion_imports) +
             std::size(win_registry_imports) + std::size(ode_imports) + std::size(ac_imports) &&
             std::ranges::all_of(ac_imports, [&](auto name) {
@@ -651,6 +651,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
               return import_names.contains("__unholyos_sysv." + std::string(name));
             }) &&
             import_names.contains("__unholyos_sysv.ExeCmdLineCpp") &&
+            import_names.contains("__unholyos_sysv.CallHolyC1ResultChecked") &&
             import_names.contains("char_bmp_safe_dollar") &&
             import_names.contains("gr_point_offsets") &&
             holyc_imports == std::size(holyc_import_names) &&

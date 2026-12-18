@@ -718,8 +718,7 @@ static void CmpJoinResult(CCmpCtrl &cc,CAOTABI &res)
   ctrl.heap_glbls=nullptr;
 }
 
-static void CmpJoinAbort(CCmpCtrl &cc,CAOTCtrl &ctrl,CAOTABI &res,
-                         CLexHashTableContext *outer,const CCodeCtrlABI &coc)
+static void CmpStreamAbort(CCmpCtrl &cc,CLexHashTableContext *outer)
 {
   // A throw inside #exe can leave the task table in every htc slot.
   // Unwind the stream contexts before releasing the compiler's tables.
@@ -733,6 +732,12 @@ static void CmpJoinAbort(CCmpCtrl &cc,CAOTCtrl &ctrl,CAOTABI &res,
     Free(stream->body);
     Free(stream);
   }
+}
+
+static void CmpJoinAbort(CCmpCtrl &cc,CAOTCtrl &ctrl,CAOTABI &res,
+                         CLexHashTableContext *outer,const CCodeCtrlABI &coc)
+{
+  CmpStreamAbort(cc,outer);
   while (cc.coc.coc_next && cc.coc.coc_next!=coc.coc_next)
     COCPopCpp(cc);
   cc.coc=coc;
@@ -1130,105 +1135,145 @@ CExeResult ExeFile(const char *name, int64_t flags, const CExeGlblAlias *glbl_al
   return result;
 }
 
-int64_t ExeAnswer(const CExeResult &result)
+extern "C" CCmpCtrl *CmpCtrlNewCpp(const char *buf,int64_t flags,const char *filename);
+extern "C" void ExePutSBodyHC();
+
+extern "C" uint64_t ExePutSBodyCpp(CCmpCtrl &cc)
 {
-  constexpr int64_t brk = 0x6B61657242; // Break
-  if (result.exception && result.exception != COMPILER_ERROR &&
-      result.exception != brk)
-    RethrowHolyC();
-  return static_cast<int64_t>(result.value);
+  LexCpp(cc);
+  return ExeCmdLineCpp(&cc);
 }
 
-extern "C" int64_t ExePutSCpp(const char *src, const char *filename,
-                              int64_t flags, const CLexHashTableContext *htc)
+static int64_t ExeSource(const char *src,const char *filename,int64_t flags,
+                         const CLexHashTableContext *htc,bool propagate)
 {
-  return ExeAnswer(ExePutS(src,filename,flags|CCF_DONT_FREE_BUF,htc));
-}
-
-static CExeResult ExePrint(const char *fmt, int64_t argc, const uint64_t *argv)
-{
-  auto *source = StrPrintJoin(nullptr, fmt, argc, argv);
-  if (!source)
-    return {};
-  auto result = ExePutS(source, nullptr, 0);
-  Free(source);
+  auto *task=CurrentTask();
+  auto *cc=CmpCtrlNewCpp(src,flags|CCF_DONT_FREE_BUF,filename?filename:blkdev.tmp_filename);
+  if (task->last_cc!=reinterpret_cast<CCmpCtrl *>(&task->next_cc)) {
+    cc->opts=task->last_cc->opts;
+    if (htc) {
+      cc->flags=(cc->flags&~CCF_ASM_EXPRESSIONS)|(htc->old_flags&CCF_ASM_EXPRESSIONS);
+      cc->htc=*htc;
+    }
+  }
+  QueIns(*cc,*task->last_cc);
+  auto *outer=cc->htc.next;
+  uint64_t result=0;
+  if (propagate)
+    result=ExePutSBodyCpp(*cc);
+  else if (!CallHolyC1ResultChecked(reinterpret_cast<uintptr_t>(ExePutSBodyHC),
+                                    reinterpret_cast<uintptr_t>(cc),&result)) {
+    constexpr int64_t brk=0x6B61657242;
+    bool caught=task->except_ch==COMPILER_ERROR || task->except_ch==brk;
+    if (!caught && cc->htc.next==outer)
+      RethrowHolyC();
+    QueRem(*cc);
+    if (cc->htc.next!=outer) {
+      CmpStreamAbort(*cc,outer);
+      while (cc->coc.coc_next)
+        COCPopCpp(*cc);
+      cc->htc.next=nullptr;
+      CmpCtrlDelCpp(cc);
+    }
+    if (!caught)
+      RethrowHolyC();
+    return 0;
+  }
+  QueRem(*cc);
+  if (htc && cc->htc.next==htc->next)
+    cc->htc.next=nullptr;
+  CmpCtrlDelCpp(cc);
   return result;
 }
 
-extern "C" int64_t ExePrintCpp(const char *fmt, int64_t argc,
-                                const uint64_t *argv)
+extern "C" int64_t ExePutSCpp(const char *src,const char *filename,int64_t flags,
+                              const CLexHashTableContext *htc)
 {
-  return ExeAnswer(ExePrint(fmt, argc, argv));
+  return ExeSource(src,filename,flags,htc,false);
 }
 
-extern "C" int64_t ExeFileCpp(const char *name, int64_t flags)
+static int64_t ExeFormat(const char *fmt,int64_t argc,const uint64_t *argv,bool propagate)
 {
-  return ExeAnswer(ExeFile(name, flags));
+  auto *buf=StrPrintJoin(nullptr,fmt,argc,argv);
+  if (!buf)
+    RaiseHolyC(0x6D654D74754FULL);
+  auto res=ExeSource(buf,nullptr,0,nullptr,propagate);
+  Free(buf);
+  return res;
 }
 
-extern "C" int64_t RunFileCpp(const char *name, int64_t flags, int64_t argc,
-                               const uint64_t *argv)
+extern "C" int64_t ExePrintCpp(const char *fmt,int64_t argc,const uint64_t *argv)
 {
-  ExeFileCpp(name, flags);
-  return LastFunCpp(argc, argv);
+  return ExeFormat(fmt,argc,argv,false);
 }
 
-static int64_t ExeAnswer2(const CExeResult &result)
+static int64_t ExeInclude(const char *name,int64_t flags,bool propagate)
 {
-  if (result.exception)
-    RethrowHolyC();
-  if (!result.okay)
-    RaiseHolyC(COMPILER_ERROR);
-  return static_cast<int64_t>(result.value);
+  auto *path=ExtDftCpp(name,"HC.Z");
+  if (!path)
+    return 0;
+  auto arg=reinterpret_cast<uintptr_t>(path);
+  auto *buf=MStrPrintCpp("#include \"%s\";",1,&arg);
+  if (!buf)
+    RaiseHolyC(0x6D654D74754FULL);
+  auto res=ExeSource(buf,name,flags,nullptr,propagate);
+  Free(buf);
+  Free(path);
+  return res;
 }
 
-extern "C" int64_t ExePutS2Cpp(const char *src, const char *filename,
-                                int64_t flags)
+extern "C" int64_t ExeFileCpp(const char *name,int64_t flags)
 {
-  return ExeAnswer2(ExePutS(src,filename,flags|CCF_DONT_FREE_BUF));
+  return ExeInclude(name,flags,false);
 }
 
-extern "C" int64_t ExePrint2Cpp(const char *fmt, int64_t argc,
-                                 const uint64_t *argv)
+extern "C" int64_t RunFileCpp(const char *name,int64_t flags,int64_t argc,const uint64_t *argv)
 {
-  return ExeAnswer2(ExePrint(fmt, argc, argv));
+  ExeFileCpp(name,flags);
+  return LastFunCpp(argc,argv);
 }
 
-extern "C" int64_t ExeFile2Cpp(const char *name, int64_t flags)
+extern "C" int64_t ExePutS2Cpp(const char *src,const char *filename,int64_t flags)
 {
-  return ExeAnswer2(ExeFile(name, flags));
+  return ExeSource(src,filename,flags,nullptr,true);
 }
 
-extern "C" int64_t RunFile2Cpp(const char *name, int64_t flags, int64_t argc,
-                                const uint64_t *argv)
+extern "C" int64_t ExePrint2Cpp(const char *fmt,int64_t argc,const uint64_t *argv)
 {
-  ExeFile2Cpp(name, flags);
-  return LastFunCpp(argc, argv);
+  return ExeFormat(fmt,argc,argv,true);
+}
+
+extern "C" int64_t ExeFile2Cpp(const char *name,int64_t flags)
+{
+  return ExeInclude(name,flags,true);
+}
+
+extern "C" int64_t RunFile2Cpp(const char *name,int64_t flags,int64_t argc,const uint64_t *argv)
+{
+  ExeFile2Cpp(name,flags);
+  return LastFunCpp(argc,argv);
 }
 
 extern "C" int64_t StreamExePrintCpp(const char *fmt, int64_t argc,
                                      const uint64_t *argv,
                                      const uintptr_t *frame)
 {
-  auto *task = CurrentTask();
-  auto *cc = task->last_cc;
-  if (cc == reinterpret_cast<CCmpCtrl *>(&task->next_cc)) {
-    PrintErrCpp("Not Compiling\n", 0, nullptr, frame);
-    return 0;
-  }
-  if (!(cc->flags & CCF_EXE_BLK)) {
-    PrintErrCpp("StreamExePrint only allowed in AOT compiled #exe{} mode.\n", 0,
-                nullptr, frame);
-    RaiseHolyC(COMPILER_ERROR);
-  }
-  if (!cc->htc.next)
-    return 0;
-  auto *source = StrPrintJoin(nullptr, fmt, argc, argv);
+  auto *source=StrPrintJoin(nullptr,fmt,argc,argv);
   if (!source)
-    return 0;
-  auto result = ExePutS(source, nullptr, 0, cc->htc.next);
+    RaiseHolyC(0x6D654D74754FULL);
+  int64_t result=0;
+  auto *task=CurrentTask();
+  auto *cc=task->last_cc;
+  if (cc==reinterpret_cast<CCmpCtrl *>(&task->next_cc))
+    PrintErrCpp("Not Compiling\n",0,nullptr,frame);
+  else {
+    if (!(cc->flags&CCF_EXE_BLK))
+      LexExceptCpp(*cc,"StreamExePrint only allowed in AOT compiled #exe{} mode.");
+    if (cc->htc.next)
+      result=ExePutSCpp(source,nullptr,0,cc->htc.next);
+  }
   Free(source);
-  return ExeAnswer(result);
+  return result;
 }
 
 int64_t CInitStatus = 0;

@@ -792,8 +792,6 @@ struct CICTraceSpan
   size_t start,bytes;
 };
 
-constexpr uint16_t REGG_CLOBBERED=0x013F, REGG_SAVED=0x0030, REGG_STK_TMP=0x0200;
-constexpr uint16_t REGG_LOCAL_VARS=0xCCC0, REGG_LOCAL_NON_PTR_VARS=0x3000;
 constexpr uint16_t OPT_LOCAL_REGS=REGG_LOCAL_VARS|REGG_LOCAL_NON_PTR_VARS;
 static_assert(REGG_STK_TMP==(1U<<9) && !(REGG_STK_TMP&OPT_LOCAL_REGS));
 
@@ -1273,7 +1271,6 @@ CExeResult ExeFile(const char *name, int64_t flags = 0,
 CExeResult ExeDoc(CDoc &doc, int64_t flags = 0);
 uint64_t DocResult(CExeResult result);
 CExeResult DocTreeExe(CDoc *doc, const char *path);
-int64_t ExeAnswer(const CExeResult &result);
 extern "C" int64_t ExeFileCpp(const char *name, int64_t flags);
 
 bool CmpLoadDefines();

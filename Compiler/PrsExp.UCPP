@@ -15,6 +15,30 @@ static CIntermediateCodeABI *PrsInt(CCmpCtrl &cc,int64_t op,int64_t value=0,int6
   return ICAddCpp(cc,op,value,cmp.internal_types[RT_I64],flags);
 }
 
+static CHashClass *PrsAddressClass(CCmpCtrl &cc,CHashClass *c)
+{
+  unsigned stars=c->ptr_stars_cnt;
+  if (stars<PTR_STARS_NUM)
+    return c+1;
+
+  // A four-star lvalue still needs an address while building the expression.
+  // Keep that extra level in the code control, outside the public class table.
+  auto *cm=COCMiscNewCpp(cc,CMT_HASH_ENTRY);
+  auto *types=static_cast<CHashClass *>(PrsMemory(
+      CAlloc((stars+2)*sizeof(CHashClass),CurrentTask()->code_heap)));
+  cm->h=&types->sym.hash;
+  auto *root=c-stars;
+  for (unsigned i=0;i<=stars+1;++i) {
+    types[i].sym.hash.type=HTT_CLASS;
+    types[i].ptr_stars_cnt=i;
+    types[i].raw_type=i?RT_PTR:root->raw_type;
+    types[i].size=i?sizeof(uint8_t *):root->size;
+    if (i<=stars)
+      types[i].fwd_class=root+i;
+  }
+  return types+stars+1;
+}
+
 static void PrsScale(CCmpCtrl &cc)
 {
   PrsInt(cc,IC_SIZEOF,1);
@@ -150,7 +174,7 @@ extern "C" void PrsExpression2Cpp(CCmpCtrl &cc,int64_t *max_prec,CPrsStkABI &ps)
             ++cc.abs_cnts.c_addres;
             if (intermediate_code_table[i->base.ic_code].type==IST_DEREF)
               OptFreeCpp(i);
-            ++c;
+            c=PrsAddressClass(cc,c);
           }
           if (top)
             ICAddCpp(cc,top,0,OptClassFwd(c));
@@ -515,7 +539,9 @@ static void PrsPrec(int64_t &prec,int64_t n)
 
 static void PrsFunPtr(CCmpCtrl &cc,CPrsStkABI &ps,CHashFun *f)
 {
-  PrsPopDerefCpp(ps);
+  // Only the final star denotes the function. Earlier stars load pointer cells.
+  if (f->cls.ptr_stars_cnt==1)
+    PrsPopDerefCpp(ps);
   cc.flags|=CCF_FUN_EXP;
   PrsPush2Cpp(ps,reinterpret_cast<int64_t>(f-f->cls.ptr_stars_cnt));
 }
@@ -571,7 +597,7 @@ static int64_t PrsLocal(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **local,CArrayDim
 {
   auto *m=cc.local_var_entry;
   cc.flags&=~(CCF_RAX|CCF_ARRAY|CCF_FUN_EXP);
-  auto *c=m->member_class+1;
+  auto *c=PrsAddressClass(cc,m->member_class);
   if ((m->flags&MLF_FUN) && !(cc.flags&CCF_ASM_EXPRESSIONS))
     PrsFunPtr(cc,ps,m->fun_ptr);
   if (m->dim.next) {
@@ -595,7 +621,7 @@ static int64_t PrsLocal(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **local,CArrayDim
   } else {
     if (m->dim.next && m->offset>0 &&
         StrCmpCpp(reinterpret_cast<const uint8_t *>(m->str),reinterpret_cast<const uint8_t *>("argv"))) {
-      ++c;
+      c=PrsAddressClass(cc,c);
       cc.flags&=~CCF_ARRAY;
     }
     ICAddCpp(cc,IC_RBP,0,c);
@@ -609,7 +635,7 @@ static int64_t PrsLocal(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **local,CArrayDim
 
 static int64_t PrsGlobal(CCmpCtrl &cc,CPrsStkABI &ps,CHashGlblVar &g,CArrayDim **dim)
 {
-  auto *c=g.var_class+1;
+  auto *c=PrsAddressClass(cc,g.var_class);
   cc.flags&=~(CCF_RAX|CCF_ARRAY|CCF_FUN_EXP);
   if (g.flags&GVF_ARRAY) {
     *dim=g.dim.next;
@@ -832,7 +858,7 @@ extern "C" int64_t PrsUnaryModifierCpp(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **
         LexExceptCpp(cc,"Invalid class at ");
       m=PrsField(cc,c);
       LexCpp(cc);
-      c=m->member_class+1;
+      c=PrsAddressClass(cc,m->member_class);
       ICAddCpp(cc,IC_IMM_I64,m->offset,c);
       cc.flags&=~(CCF_RAX|CCF_ARRAY|CCF_FUN_EXP);
       if (m->dim.next) {
@@ -869,11 +895,11 @@ extern "C" int64_t PrsUnaryModifierCpp(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **
       *dim=d.next;
       if (*dim) {
         cc.flags|=CCF_ARRAY;
-        ++c;
+        c=PrsAddressClass(cc,c);
         COCMiscNewCpp(cc,CMT_ARRAY_DIM)->dim=*dim;
       }
       if (!(cc.flags&(CCF_RAX|CCF_ARRAY)))
-        ++c;
+        c=PrsAddressClass(cc,c);
       cc.coc.coc_head.last->ic_class=c;
       ICAddCpp(cc,IC_HOLYC_TYPECAST,paren,c);
       if (cc.token!=')')

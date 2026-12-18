@@ -326,7 +326,7 @@ void GrBindFloodFillSource(CHashFun &fill)
     __atomic_store_n(&gr_flood_fill_source,
                      reinterpret_cast<uintptr_t>(fill.exe_addr),
                      __ATOMIC_RELEASE);
-    fill.exe_addr = entry;
+    BindNativeEntry(fill,entry);
   }
 }
 
@@ -507,7 +507,7 @@ void GrBindLineSource(CHashFun &line)
   if (line.exe_addr != guest) {
     __atomic_store_n(&gr_line_source, reinterpret_cast<uintptr_t>(line.exe_addr),
                      __ATOMIC_RELEASE);
-    line.exe_addr = guest;
+    BindNativeEntry(line,guest);
   }
 }
 
@@ -1369,7 +1369,7 @@ void GrBindBlot3Source(CHashFun &blot)
   if (blot.exe_addr!=guest) {
     __atomic_store_n(&gr_blot3_source,reinterpret_cast<uintptr_t>(blot.exe_addr),
                      __ATOMIC_RELEASE);
-    blot.exe_addr=guest;
+    BindNativeEntry(blot,guest);
   }
 }
 

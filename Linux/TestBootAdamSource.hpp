@@ -1021,6 +1021,9 @@ private:
     const auto code_size = Allocation(first, 0);
     Check(entry && entry == fun[19] && end > first && end - first <= code_size,
           "Adam source line table has the wrong code extent");
+    if (entry!=first)
+      Check((fun[18]&0x033F0000033FULL)==0x033F0000033FULL,
+            (name+" lost the native register masks").c_str());
     if (auto saved = saved_entries.find(name); saved != saved_entries.end())
       Check(ReadPhysical<1>(vm, saved->second)[0] == first,
             (name + " lost its compiled HolyC fallback").c_str());
@@ -1464,6 +1467,9 @@ private:
             String(var[4]);
             String(var[6]);
             Check(!var[5] && !var[7], "Unexpected Adam global relocation metadata");
+            if (!from_source)
+              Check(bool(var[9]&GVF_ARRAY)==bool(var[12]),
+                    ("Array flag and dimensions disagree for "+name).c_str());
             const auto data = var[offsetof(CHashGlblVar, data_addr) / 8];
             if (registry) {
               const auto line=NativeDeclaration(name,ReadGuestName(vm,var[3]),var[4]);

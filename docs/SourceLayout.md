@@ -450,6 +450,48 @@ offsets 0, 8, and 16. The assembly dispatch preserves the hidden
 return-storage argument. Their public HolyC adapters retain the
 reference's integer return convention.
 
+The HolyC entries for `ExePutS`, `ExePrint`, `ExeFile`, `RunFile` and
+their throwing variants in `Compiler/CMain.UCPP` use the linked parser.
+As in Terry A. Davis's `Compiler/CMain.HC`, a child compiler inherits
+options from the task's last compiler. `StreamExePrint` evaluates text
+in the enclosing hash context during `#exe`. The child detaches the
+borrowed context chain before disposal so the caller can keep using it.
+`PrsExecProbe.HC` checks nested calls, argument order and file loading.
+`PrsEvalProbe.HC` checks the visibility of a local define during two
+stream evaluations and the queue left by an exception.
+
+When a statement in `#exe` throws, `Kernel/KTask.UCPP::ExeCmdLineCpp`
+releases its temporary machine code unless the statement has embedded
+data. The nonthrowing text entry unwinds its own stream blocks before
+passing a runtime error back to the caller. This extra cleanup keeps
+the task queues and heap totals stable across the nested formatting
+failure in `Linux/BootProbe.cpp::BootStreamReport`.
+
+`Compiler/KernelRecords.UCPP::CmpKernelGlobal` sets `GVF_ARRAY` when
+it adds a dimension to an imported global. This follows
+`Compiler/PrsStmt.HC::PrsGlblVarLst`. The linked parser relies on that
+flag to index `Kernel/KernelB.HH::sys_semas` without an extra load.
+
+`Compiler/OptPass6.HC::OptPass6Lag` reads each callee's register mask
+before it decides whether to save R9. When `Adam/MakeAdam.UHPP` binds
+a compiled function to a C++ adapter, it adds the adapter's scratch
+registers to both masks. Undoing the binding restores the original
+address and masks together. Without that change, the indexed store
+in `DCNativeProbe.HC::DRBitmap` could lose its address across the
+call to `Adam/Gr/GrDC.HC::DCColorChg`.
+
+`Compiler/PrsExp.HC::PrsUnaryTerm` and `PrsUnaryModifier` take the
+address of a variable or field by advancing its class pointer. At four
+stars this would leave the five-record allocation. `PrsAddressClass`
+creates a temporary level owned by the code control and forwards the
+lower levels to the original records. The public limit remains four.
+For a callback with multiple stars, `PrsFunPtr` keeps explicit loads
+of the intervening pointer cells. Unconditionally popping a dereference
+as in the original sent the indirect call to a stack address here.
+`FunctionRecordsProbe.HC` checks the four signatures, results, stack
+and heap cleanup. The multi-level callback case still lacks a successful
+reference run.
+
 The HolyC `ExeCmdLine` export in `Kernel/KTask.UCPP` follows
 `Kernel/KTask.HC`. It calls the loaded compiler's HolyC
 `LexStmt2Bin` from the task's symbol table and passes
@@ -2980,8 +3022,9 @@ freeing the lexer context and raises the exception after cleanup.
 report in `LexStmt2Bin`. The expression error report follows the token
 diagnostic when the original `PrsExpression` would find the operator stack
 still populated. `CmpJoin` repeats the source position and `Cmp` returns
-the number of errors. `ExeFile` returns zero on a parser failure and
-`ExeFile2` raises `Compiler` after native cleanup. Boot failures print
+the number of errors. On a parser failure the HolyC `ExeFile` removes
+the child compiler and returns zero. `ExeFile2` propagates `Compiler`
+with the child still on the queue. Boot failures print
 the source position while the startup namespace can still roll back.
 Boot-phase debugger entry and warnings from partially declared functions
 remain pending.

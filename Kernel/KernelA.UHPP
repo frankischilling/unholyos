@@ -1057,6 +1057,9 @@ struct CHashClass
   CHashClass *base_class, *fwd_class;
 };
 
+constexpr uint16_t REGG_CLOBBERED=0x013F, REGG_SAVED=0x0030, REGG_STK_TMP=0x0200;
+constexpr uint16_t REGG_LOCAL_VARS=0xCCC0, REGG_LOCAL_NON_PTR_VARS=0x3000;
+
 struct CHashFun
 {
   CHashClass cls;
