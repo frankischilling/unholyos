@@ -246,6 +246,8 @@ static bool IsLexQueryProbe(std::string_view mode)
          mode == "--prs-link-reference" || mode == "--prs-link-module-reference" ||
          mode == "--prs-unit-reference" || mode == "--prs-unit-module-reference" ||
          mode == "--prs-recover-reference" || mode == "--prs-recover-module-reference" ||
+         mode == "--prs-exec-reference" || mode == "--prs-exec-module-reference" ||
+         mode == "--prs-eval-reference" || mode == "--prs-eval-module-reference" ||
          mode == "--asm-fix-reference" || mode == "--asm-fix-module-reference" ||
          mode == "--lex-save-points" || mode == "--lex-save-points-reference" ||
          mode == "--size-offset" || mode == "--size-offset-reference" ||
@@ -770,6 +772,30 @@ static int TestLexQueryProbe(int argc, char **argv, std::string_view mode)
     const CModuleFile source{fs::absolute("Linux/Fixtures/PrsRecoverProbe.HC"),
                              "PrsRecoverProbe.HC","prs-recover-source"};
     const auto &probe=mode=="--prs-recover-reference" ? source_probe : module_probe;
+    return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
+  }
+  if (mode=="--prs-exec-reference" || mode=="--prs-exec-module-reference") {
+    constexpr CTextProbe source_probe{"prs-exec","/PrsExecProbe.HC","","Prs exec ",
+        "DONE","Prs exec FFFF DONE\n",{},true,"B:/PrsExecProbe.HC"};
+    constexpr CTextProbe module_probe{"prs-exec-module","/PrsExecModuleProbe.HC","",
+        "Prs exec ","PrsExec AOT DONE",
+        "Prs exec FFFF DONE\nPrsExec compile 0\nPrsExec load 1\nPrsExec AOT DONE\n",
+        {},true};
+    const CModuleFile source{fs::absolute("Linux/Fixtures/PrsExecProbe.HC"),
+                             "PrsExecProbe.HC","prs-exec-source"};
+    const auto &probe=mode=="--prs-exec-reference" ? source_probe : module_probe;
+    return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
+  }
+  if (mode=="--prs-eval-reference" || mode=="--prs-eval-module-reference") {
+    constexpr CTextProbe source_probe{"prs-eval","/PrsEvalProbe.HC","","Prs eval ",
+        "DONE","Prs eval FFFF DONE\n",{},true,"B:/PrsEvalProbe.HC"};
+    constexpr CTextProbe module_probe{"prs-eval-module","/PrsEvalModuleProbe.HC","",
+        "Prs eval ","PrsEval AOT DONE",
+        "Prs eval FFFF DONE\nPrsEval compile 0\nPrsEval load 1\nPrsEval AOT DONE\n",
+        {},true};
+    const CModuleFile source{fs::absolute("Linux/Fixtures/PrsEvalProbe.HC"),
+                             "PrsEvalProbe.HC","prs-eval-source"};
+    const auto &probe=mode=="--prs-eval-reference" ? source_probe : module_probe;
     return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
   }
   if (mode=="--asm-fix-reference" || mode=="--asm-fix-module-reference") {

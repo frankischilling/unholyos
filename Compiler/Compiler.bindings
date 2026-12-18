@@ -712,6 +712,7 @@ import native MHeapCtrlCpp __unholyos_sysv.MHeapCtrlCpp
 import native TaskCallerCpp __unholyos_sysv.TaskCallerCpp
 import native _Z14QSortI64NativePllPFlllE __unholyos_sysv.QSortI64Native
 import native CallHolyC1Checked __unholyos_sysv.CallHolyC1Checked
+import native CallHolyC1ResultChecked __unholyos_sysv.CallHolyC1ResultChecked
 import native CallHolyC0 __unholyos_sysv.CallHolyC0
 import native GrInitStart __unholyos_sysv.GrInitStart
 import native GrInitPrepare __unholyos_sysv.GrInitPrepare

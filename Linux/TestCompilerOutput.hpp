@@ -221,11 +221,12 @@ constexpr std::string_view var_init_runtime_output =
 constexpr std::string_view function_ptr_cast_output =
     "Function pointer casts 7F DONE\n";
 constexpr std::string_view compiler_exception[]{"Compiler"};
+constexpr std::string_view direct_cast_exceptions[]{"Compiler","Compiler"};
 constexpr std::string_view four_compiler_exceptions[]{"Compiler","Compiler","Compiler","Compiler"};
 constexpr std::string_view undefined_extern_exception[]{"UndefExt"};
 constexpr CTextProbe direct_cast_reject_probe{
     "direct-cast-reject", "/FunctionPtrCastRejectProbe.HC", "", "Direct cast rejected ",
-    "DONE", "Direct cast rejected 1 DONE\n", compiler_exception, true};
+    "DONE", "Direct cast rejected 1 DONE\n", direct_cast_exceptions, true};
 constexpr CTextProbe member_list_probe{
     "member-list", "/MemberListProbe.HC", "", "Member list ", "DONE",
     "Member list 1FFFF DONE\n", {}, true};
@@ -448,6 +449,14 @@ const CTextProbe function_records_probes[]{
      "Prs recover FFFF DONE\n", four_compiler_exceptions, true},
     {"prs-recover-aot", "/PrsRecoverProbe.BIN.Z", "", "Prs recover ", "DONE",
      "Prs recover FFFF DONE\n", four_compiler_exceptions, true},
+    {"prs-exec", "/PrsExecProbe.HC", "", "Prs exec ", "DONE",
+     "Prs exec FFFF DONE\n", {}, true},
+    {"prs-exec-aot", "/PrsExecProbe.BIN.Z", "", "Prs exec ", "DONE",
+     "Prs exec FFFF DONE\n", {}, true},
+    {"prs-eval", "/PrsEvalProbe.HC", "", "Prs eval ", "DONE",
+     "Prs eval FFFF DONE\n", {}, true},
+    {"prs-eval-aot", "/PrsEvalProbe.BIN.Z", "", "Prs eval ", "DONE",
+     "Prs eval FFFF DONE\n", {}, true},
     {"asm-fix", "/AsmFixProbe.HC", "", "Asm fix ", "DONE",
      "Asm fix FFFFFFFFFFF DONE\n", compiler_exception, true},
     {"asm-fix-aot", "/AsmFixProbe.BIN.Z", "", "Asm fix ", "DONE",
