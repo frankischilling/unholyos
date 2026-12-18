@@ -300,7 +300,6 @@ extern "C" [[noreturn]] void SrvCmdLineCpp(int64_t)
   SrvTaskContCpp();
 }
 
-static int64_t sys_num_spawned_tasks;
 uint64_t task_tree_flags;
 
 struct CTaskEnding

@@ -511,7 +511,9 @@ static void BootCompilerTableDel(CHashTable *table)
     for (auto *entry = table->body[i]; entry; entry = entry->next)
       if (entry->type & HTT_FUN) {
         auto *fun = reinterpret_cast<CHashFun *>(entry);
-        if (!(fun->cls.flags & FF__EXTERN)) {
+        // Only the fixture's own definitions have source links in this table.
+        // A resolved plain extern can point directly into the kernel.
+        if (fun->cls.sym.src_link && !(fun->cls.flags & FF__EXTERN)) {
           Free(fun->exe_addr);
           for (auto *member = fun->cls.member_lst_and_root; member;
                member = member->next)

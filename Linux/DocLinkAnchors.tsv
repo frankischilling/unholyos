@@ -9,6 +9,14 @@ char_bmp_alpha_numeric	Doc/Source/Kernel/KernelC.HH	public extern U32 char_bmp_a
 gr_x_offsets2	Doc/Source/Adam/Gr/GrMath.HC	gr_x_offsets2[4]={
 gr_y_offsets2	Doc/Source/Adam/Gr/GrMath.HC	gr_y_offsets2[4]={
 ms	Kernel/KGlbls.UCPP	CMsStateGlbls ms, ms_last;
+adam_task	Kernel/KGlbls.UCPP	CTask *adam_task,
+sys_num_spawned_tasks	Kernel/KGlbls.UCPP	int64_t sys_num_spawned_tasks;
+cpu_structs	Kernel/KGlbls.UCPP	CCPU *cpu_structs;
+mp_cnt	Kernel/KGlbls.UCPP	int64_t mp_cnt;
+mp_cnt_initial	Kernel/MultiProc.UCPP	uint64_t mp_cnt_initial = 1,
+mp_cnt_lock	Kernel/MultiProc.UCPP	, mp_cnt_lock = 1;
+sys_semas	Kernel/KGlbls.UCPP	CSema *sys_semas;
+SysSymImportsResolve	Kernel/KLoad.UCPP	static void SysSymImportsResolve(
 I64	Doc/Source/Kernel/KernelA.HH	I64i union I64
 intermediate_code_table	Compiler/CInit.UCPP	const CIntermediateStruct intermediate_code_table[]{
 progress1	Doc/Source/Kernel/KernelB.HH	I64 progress1;

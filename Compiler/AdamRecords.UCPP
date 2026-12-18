@@ -996,7 +996,7 @@ bool CmpAdamSourceLinks(CHashTable *table)
 {
   enum {Screen,Shortcut,Movie,Audio,Sound,Wave,Music,Clock,
         CaptureData,Speaker,Capture,CaptureGlobal,Processor,Symbols,Depth,Help,Map,
-        Registry,Once,Install};
+        Registry,Once,Install,TaskGlobals,Cores,Scheduler,Messages,Loader};
   const struct {
     const char *file,*index;
   } sections[]{
@@ -1022,8 +1022,13 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"Doc/Source/Adam/ARegistry.HC.Z","Registry"},
     {"Doc/Source/Adam/ARegistry.HC.Z","Boot/Once;Registry/Once"},
     {"Doc/Source/Adam/InsReg.HC.Z","Registry/Install Registration"},
+    {"Doc/Source/Kernel/KGlbls.HC.Z","Task"},
+    {"Kernel/KernelB.HH","MultiCore"},
+    {"Doc/Source/Kernel/Sched.HC.Z","Task"},
+    {"Doc/Source/Kernel/SerialDev/Message.HC.Z","Messages"},
+    {"Doc/Source/Kernel/KLoad.HC.Z","Hash/System"},
   };
-  static_assert(sizeof(sections)/sizeof(*sections)==Install+1);
+  static_assert(sizeof(sections)/sizeof(*sections)==Loader+1);
   // These links open Terry A. Davis's original declarations and help comments.
   const struct {
     const char *name;
@@ -1032,6 +1037,15 @@ bool CmpAdamSourceLinks(CHashTable *table)
     bool is_public;
     uint32_t type=HTT_FUN;
   } symbols[]{
+    {"adam_task",8,TaskGlobals,true,HTT_GLBL_VAR},
+    {"sys_num_spawned_tasks",9,TaskGlobals,true,HTT_GLBL_VAR},
+    {"cpu_structs",238,Cores,true,HTT_GLBL_VAR},
+    {"mp_cnt",239,Cores,true,HTT_GLBL_VAR},
+    {"mp_cnt_initial",240,Cores,false,HTT_GLBL_VAR},
+    {"mp_cnt_lock",241,Cores,false,HTT_GLBL_VAR},
+    {"sys_semas",242,Cores,false,HTT_GLBL_VAR},
+    {"TaskContextRestore",99,Scheduler,false}, {"TaskEndNow",150,Scheduler,false},
+    {"InputFilterTask",1,Messages,false}, {"SysSymImportsResolve",55,Loader,false},
     {"REGISTRY_FILENAME",2,Registry,false,HTT_DEFINE_STR},
     {"sys_registry_doc",3,Registry,false,HTT_GLBL_VAR},
     {"sys_msg_flags",4,Registry,false,HTT_GLBL_VAR},
@@ -1106,7 +1120,8 @@ bool CmpAdamSourceLinks(CHashTable *table)
     const uint64_t args[]{reinterpret_cast<uintptr_t>(file),entry.line};
     StrPrintJoin(link,"FL:::/%s,%d",2,args);
     sym->src_link=StrNew(link,heap);
-    sym->idx=StrNew(index,heap);
+    if (!sym->idx)
+      sym->idx=StrNew(index,heap);
     if (!sym->src_link || !sym->idx)
       return false;
     if (!entry.is_public)
@@ -1616,12 +1631,16 @@ static bool CmpClassReportData(CHashTable *table, CHashClass &task)
       cls->last_in_member_lst = m;
     }
   }
-  auto *cpus = reinterpret_cast<void *>(CmpSysExport("cpu_structs"));
-  auto *count = reinterpret_cast<void *>(CmpSysExport("mp_cnt"));
+  auto *cpus = reinterpret_cast<void *>(CmpSysExport("SYS_CPU_STRUCTS"));
+  auto *count = reinterpret_cast<void *>(CmpSysExport("SYS_MP_CNT"));
+  auto *initial = reinterpret_cast<void *>(CmpSysExport("SYS_MP_CNT_INITIAL"));
+  auto *lock = reinterpret_cast<void *>(CmpSysExport("SYS_MP_CNT_LOCK"));
   auto *sys_gdt = reinterpret_cast<void *>(CmpSysExport("SYS_GDT"));
-  return cpus && count && sys_gdt &&
-         CmpKernelGlobal(table, "cpu_structs", cpu + 1, cpus) &&
-         CmpKernelGlobal(table, "mp_cnt", i64, count) &&
+  return cpus && count && initial && lock && sys_gdt &&
+         CmpKernelAlias(table, "cpu_structs", cpu + 1, cpus, "MultiCore", true) &&
+         CmpKernelAlias(table, "mp_cnt", i64, count, "MultiCore", true) &&
+         CmpKernelAlias(table, "mp_cnt_initial", i64, initial, "MultiCore", false) &&
+         CmpKernelAlias(table, "mp_cnt_lock", i64, lock, "MultiCore", false) &&
          CmpKernelGlobal(table, "sys_gdt", FindType("CGDT", table), sys_gdt);
 }
 

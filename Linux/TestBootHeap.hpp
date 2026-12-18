@@ -233,7 +233,7 @@ static uint64_t VerifyKernelSymbols(CMonitor &vm, uint64_t table_body,
                   entry[0] == owner &&
                   entry[1] == (module     ? 64u
                                : define   ? 104u
-                               : imported ? 120u
+                               : imported ? BootAllocationSize(sizeof(CHashImport))
                                           : 88u) &&
                   entry[3] >= 16,
               "Invalid boot symbol allocation");
