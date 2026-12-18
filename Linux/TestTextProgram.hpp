@@ -207,6 +207,8 @@ static bool IsLexQueryProbe(std::string_view mode)
          mode == "--asm-operand-reference" || mode == "--asm-operand-module-reference" ||
          mode == "--asm-inst-reference" || mode == "--asm-inst-module-reference" ||
          mode == "--asm-init-reference" || mode == "--asm-init-module-reference" ||
+         mode == "--opt-lib-reference" || mode == "--opt-lib-module-reference" ||
+         mode == "--opt-br-reference" || mode == "--opt-br-module-reference" ||
          mode == "--asm-fix-reference" || mode == "--asm-fix-module-reference" ||
          mode == "--lex-save-points" || mode == "--lex-save-points-reference" ||
          mode == "--size-offset" || mode == "--size-offset-reference" ||
@@ -263,6 +265,30 @@ static int TestLexQueryProbe(int argc, char **argv, std::string_view mode)
     const CModuleFile source{fs::absolute("Linux/Fixtures/AsmInitProbe.HC"),
                              "AsmInitProbe.HC","asm-init-source"};
     const auto &probe=mode=="--asm-init-reference" ? source_probe : module_probe;
+    return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
+  }
+  if (mode=="--opt-lib-reference" || mode=="--opt-lib-module-reference") {
+    constexpr CTextProbe source_probe{"opt-lib","/OptLibProbe.HC","","Opt lib ",
+        "DONE","Opt lib FFFFFFF DONE\n",{},true,"B:/OptLibProbe.HC"};
+    constexpr CTextProbe module_probe{"opt-lib-module","/OptLibModuleProbe.HC","",
+        "Opt lib ","Lib AOT DONE",
+        "Opt lib FFFFFFF DONE\nLib compile 0\nLib load 1\nLib AOT DONE\n",
+        {},true};
+    const CModuleFile source{fs::absolute("Linux/Fixtures/OptLibProbe.HC"),
+                             "OptLibProbe.HC","opt-lib-source"};
+    const auto &probe=mode=="--opt-lib-reference" ? source_probe : module_probe;
+    return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
+  }
+  if (mode=="--opt-br-reference" || mode=="--opt-br-module-reference") {
+    constexpr CTextProbe source_probe{"opt-br","/OptBrProbe.HC","","Opt br ",
+        "DONE","Opt br FFFFFFFFFFF DONE\n",{},true,"B:/OptBrProbe.HC"};
+    constexpr CTextProbe module_probe{"opt-br-module","/OptBrModuleProbe.HC","",
+        "Opt br ","Branch AOT DONE",
+        "Opt br FFFFFFFFFFF DONE\nBranch compile 0\nBranch load 1\nBranch AOT DONE\n",
+        {},true};
+    const CModuleFile source{fs::absolute("Linux/Fixtures/OptBrProbe.HC"),
+                             "OptBrProbe.HC","opt-br-source"};
+    const auto &probe=mode=="--opt-br-reference" ? source_probe : module_probe;
     return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
   }
   if (mode=="--asm-fix-reference" || mode=="--asm-fix-module-reference") {

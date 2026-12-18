@@ -368,6 +368,9 @@ bool CmpGlblsInit(CHashTable *table)
     return false;
   reg->base_class = op->base_class = FindType("CHash", table);
   ic->base_class = base;
+  // KernelA.HH declares U16 class CICType. Its fields and the whole
+  // 16-bit word are both assignable in OptLib.HC.
+  type->flags|=CF_INTERNAL_TYPE;
   type->raw_type = RT_U16;
   auto *cls = FindType("CHashClass", table) + 1;
   auto *u8 = FindType("U8", table);

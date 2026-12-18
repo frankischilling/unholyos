@@ -20,7 +20,10 @@ enum : uint32_t {
   CMT_FLOAT_CONSTS,CMT_ARRAY_DIM,CMT_HASH_ENTRY
 };
 constexpr uint32_t CMF_POP_CMP=1,CMF_DEFINED=2;
-constexpr int64_t ICF_PASS_TRACE=0x4000,ICF_LOCK=0x10000000;
+constexpr int64_t ICF_RES_TO_F64=1,ICF_RES_TO_INT=2,ICF_USE_F64=0x40,
+                  ICF_PASS_TRACE=0x4000,ICF_PUSH_CMP=0x40000,ICF_POP_CMP=0x80000,
+                  ICF_LOCK=0x10000000;
+constexpr unsigned ICf_DONT_PUSH_FLOAT0=21,RTF_UNSIGNED=1;
 
 struct CFloatConsts
 {

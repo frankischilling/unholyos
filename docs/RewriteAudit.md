@@ -397,6 +397,11 @@ Linux/make_tosz
   the width of an immediate after the displacement. The probe covers
   selected instructions in all three modes. Other forms and combinations
   of relocations still need comparison.
+- `Compiler/OptLib.UCPP` exports the linked optimizer routines from
+  `Compiler/OptLib.HC`. `OptLibProbe.HC` and `OptBrProbe.HC` exercise
+  the instruction queues, numeric conversions, comparison flags,
+  branch rewrites and bit-test calls. The native passes still use
+  indexed nodes. These tests exercise individual optimizer calls.
 - `CmpFixUpJITAsm`, `CmpFixUpAOTAsm` and `OptLabelFwd` operate on the
   guest's assembly blocks, labels and import queues.
   [AsmFixProbe.HC](../Linux/Fixtures/AsmFixProbe.HC) checks address

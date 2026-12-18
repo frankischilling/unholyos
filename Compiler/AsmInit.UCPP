@@ -1103,7 +1103,7 @@ static bool CmpFillHash(CHashTable *table)
       {"RT_I32", "8"}, {"RT_U32", "9"}, {"RT_I64", "10"}, {"RT_PTR", "10"},
       {"RT_U64", "11"}, {"RT_F32", "12"}, {"RT_UF32", "13"},
       {"RT_F64", "14"}, {"RT_UF64", "15"},
-      {"RT_RTS_NUM","16"},{"TK_TKS_NUM","0x127"},{"IC_BODY_SIZE","0x83"},
+      {"RT_RTS_NUM","16"},{"RTF_UNSIGNED","1"},{"TK_TKS_NUM","0x127"},{"IC_BODY_SIZE","0x83"},
       {"REGG_CLOBBERED","0x013F"},{"REGG_SAVED","0x0030"},
       {"REGG_STK_TMP","0x0200"},{"REGG_LOCAL_VARS","0xCCC0"},{"REGG_LOCAL_NON_PTR_VARS","0x3000"},
       {"REGT_NONE","0"},{"REGT_R8","1"},{"REGT_R16","2"},{"REGT_R32","3"},
