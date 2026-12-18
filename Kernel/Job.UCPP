@@ -407,17 +407,18 @@ extern "C" int64_t PopUpPrintCpp(const char *fmt, int64_t argc,
 
 int64_t AdamText(const char *src)
 {
-  auto *task = CurrentTask();
-  auto *job = TaskExeCpp(adam_task, task, src, 0);
+  auto *task=CurrentTask();
+  const bool local=task==adam_task;
+  if (!local)
+    TaskWaitCpp(adam_task,false);
+  auto *job=TaskExeCpp(adam_task,task,src,local?0:JOBF_WAKE_MASTER);
   if (!job)
     return 0;
-  if (task == adam_task) {
-    JobsHndlrCpp(GetRFlags(), task);
-    int64_t res;
-    JobResScanCpp(job, &res);
-    return res;
-  }
-  return JobResGetCpp(job);
+  if (local)
+    JobsHndlrCpp(GetRFlags(),task);
+  int64_t res;
+  JobResScanCpp(job,&res);
+  return res;
 }
 
 extern "C" int64_t AdamCpp(const char *fmt, int64_t argc, const uint64_t *argv)
