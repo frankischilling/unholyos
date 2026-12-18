@@ -203,6 +203,11 @@ constexpr std::string_view compiler_public_names[]{
     "ICSwap", "ICAndEqu", "ICOrEqu", "ICXorEqu", "ICSwitch",
     "ICLocalVarInit",
     "OptPass789A",
+    "PrsAddOp", "PrsExpression2", "PrsExpression", "PrsSizeOf",
+    "PrsOffsetOf", "PrsFunCall", "PrsUnaryTerm", "PrsUnaryModifier",
+    "PrsVarInit", "PrsVarInit2", "PrsGlblInit", "PrsStaticInit",
+    "PrsArrayDims", "PrsType", "PrsDotDotDot", "PrsVarLst",
+    "PrsClass", "PrsFunJoin",
     "COCCompile",
     "OptLabelFwd", "CmpFixUpJITAsm", "CmpFixUpAOTAsm",
     "OptSetNOP1", "OptSetNOP2", "OptFree", "OptLag",
@@ -546,7 +551,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
   const auto records = CompilerRecords(expected);
   std::set<std::string> import_names, export_names;
   constexpr std::string_view holyc_import_names[]{
-      "Arg", "PutChars",
+      "Arg", "PutChars", "HashAddAfter",
       "DCRst", "DCSymmetry3Set", "GrLine3", "GrArrow3", "GrRect3", "GrCircle3",
       "GrEllipse3", "GrRegPoly3", "PopUpColor", "PopUpColorDither",
       "DCScrnCapture", "DCExt", "DCColorChg", "GrScaleZoom", "GrPrint3",

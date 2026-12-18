@@ -753,7 +753,7 @@ Their base records retain raw type `RT_PTR`, as in `PrsClassNew`; a
 the complete forwarding chain, matching `OptLib.HC::OptClassFwd`.
 Each primitive uses `PrsClassNew`'s existing allocation for one base
 record and four pointer records. `PrsClass` accepts both zero-width
-raw types, and the explicit cast path in `PrsExp.UCPP` accepts them as
+raw types, and the explicit cast path in `PrsExpNative.UCPP` accepts them as
 source or destination types. It still rejects unsupported aggregate
 casts. The declaration paths follow `Compiler/PrsStmt.HC::PrsClass`
 and `Compiler/PrsVar.HC::PrsVarLst` for complete classes and declarations
@@ -766,12 +766,12 @@ leaves floating-point results unconverted when either side is `I0` or
 
 Zero-width pointer increments and decrements compile with a zero stride.
 `BackB.HC::ICPreIncDec` and `ICPostIncDec` use the pointee size, and
-`BackA.HC::ICAddSubEctImm` omits the zero update. `PrsExp.UCPP::IncDec`
+`BackA.HC::ICAddSubEctImm` omits the zero update. `PrsExpNative.UCPP::IncDec`
 and the increment/decrement emitter preserve the pointer value without
 writing it back. `ZeroWidthDeclProbe.HC` exercises prefix and postfix
 updates on local pointers, empty classes, indirect lvalues, and AOT code.
 
-`PrsExp.UCPP::Cast` follows `Compiler/PrsExp.HC::PrsUnaryModifier` for
+`PrsExpNative.UCPP::Cast` follows `Compiler/PrsExp.HC::PrsUnaryModifier` for
 postfix array casts. It reads the dimensions through `PrsArrayDims` and
 keeps them with the intermediate code until code generation finishes.
 An unparenthesized lvalue supplies its storage address. A parenthesized
@@ -788,8 +788,8 @@ the compile environment needs those definitions, as in stock `Cmp`.
 
 As in `Compiler/AsmInit.HC`, the last registration for a raw type wins.
 `cmp.internal_types[RT_I8]` points to `Bool` in `cmp.asm_hash` and
-`RT_PTR` shares the `I64i` entry. The native compiler still creates
-separately owned type records for temporary compilation scopes.
+`RT_PTR` shares the `I64i` entry. Temporary compilation scopes
+inherit the dictionary and own their class declarations.
 Destroying a scope leaves the dictionary and its type slots intact.
 
 `Kernel/KernelACompiler.UHPP` preserves the 536-byte `CCmpGlbls` and
@@ -1120,7 +1120,7 @@ falls in the reference's range of -124 to 123. A target known during
 parsing contributes to the compiler's warning count. A warning
 printed later by `AsmResolve` leaves that count unchanged.
 
-`PrsOffsetOf` in `Compiler/PrsExp.UCPP` follows the member path in
+`PrsOffsetOf` in `Compiler/PrsExpNative.UCPP` follows the member path in
 `Compiler/PrsExp.HC` and sums byte offsets for a path such as
 `CTask.last_fun`. The assembler uses that value in data and instruction
 operands. It shares the same `sizeof` and `offset` parsing with HolyC
@@ -1165,7 +1165,7 @@ division when the left pointer names a zero-byte marker. In particular,
 subtracting a byte pointer from `&g->start` for a `CSprite` raises
 `DivZero`. Cast to `U8 *` before subtracting to measure the byte offset.
 
-`Compiler/PrsExp.UCPP` follows `PrsExpression2` in `Compiler/PrsExp.HC`
+`Compiler/PrsExpNative.UCPP` follows `PrsExpression2` in `Compiler/PrsExp.HC`
 for `OPTf_WARN_PAREN`. It tracks surrounding operators through the
 expression parser and suppresses the warning in macro expansion, as in
 `Compiler/CExcept.HC::ParenWarning`. The local declaration parser uses
@@ -1975,7 +1975,7 @@ the integer conversion and rounding of both identity rows.
 `GrMath.asm` and `Kernel/KMathA.asm` use the x87 sine and cosine
 instructions from the HolyC templates. The
 compiler registers both names for the reference binary64 value of pi.
-`Compiler/PrsExp.UCPP` and `Compiler/BackCNative.UCPP` translate the math intrinsics
+`Compiler/PrsExpNative.UCPP` and `Compiler/BackCNative.UCPP` translate the math intrinsics
 `Sin`, `Cos`, `Sqrt`, `SqrI64`, `MinI64`, and `MaxI64` using the opcodes
 declared in `Kernel/KernelB.HH` and emitted by `Compiler/OptPass789A.HC`.
 `D3I32Norm` and `D3I32Dist` pass the signed integer sum directly to
@@ -2954,7 +2954,7 @@ in `Compiler/CExcept.HC`. It prints the token, file link and source line,
 and passes the location to `FixSet` after Adam starts. `MenuNew` reports before
 freeing the lexer context and raises the exception after cleanup.
 
-`PrsStmt.UCPP` and `PrsExp.UCPP` pass parser errors through the same source
+`PrsStmt.UCPP` and `PrsExpNative.UCPP` pass parser errors through the same source
 report in `LexStmt2Bin`. The expression error report follows the token
 diagnostic when the original `PrsExpression` would find the operator stack
 still populated. `CmpJoin` repeats the source position and `Cmp` returns
@@ -3553,7 +3553,7 @@ cursor position permits rejoining the fragments before reflow. Complex
 tag editing and the complete DolDoc wrapping and highlighting rules
 remain pending.
 
-`Compiler/PrsExp.UCPP` handles `TK_INS_BIN` as in `PrsExp.HC`. It retains
+`Compiler/PrsExpNative.UCPP` handles `TK_INS_BIN` as in `PrsExp.HC`. It retains
 the attachment's exact byte length in the generated image and gives
 HolyC a `U8 *` to the bytes. `Adam/Gr/Gr.UHPP` maps the packed element
 records from `Gr.HH`. `SpriteNew.UCPP` follows `SpriteElemSize` and
@@ -3755,7 +3755,7 @@ The native insertion path assigns the number when it attaches the resource.
 element list. The edit menu applies text changes to the working sprite.
 Adam compiles Terry A. Davis's original `SpriteSideBar.HC` after
 `SpriteCode.HC`. Its element list uses `&SPf_SEL` as a bit index.
-`Compiler/PrsExp.UCPP` follows the reference's unary `&` on an integer
+`Compiler/PrsExpNative.UCPP` follows the reference's unary `&` on an integer
 literal by preserving the literal's bits and giving the result a pointer type.
 Adam binds all four sidebar functions after that file compiles.
 `SpriteSideBarPickNew` sets both selection bits on each menu entry.
@@ -4548,7 +4548,7 @@ calls. It also rebinds a pointer while evaluating an argument.
 Pointer arithmetic loses the callable signature, as in the pinned
 compiler. Relocatable initializers are still pending.
 
-`Compiler/PrsExp.UCPP` follows `PrsUnaryModifier` in `Compiler/PrsExp.HC` for
+`Compiler/PrsExpNative.UCPP` follows `PrsUnaryModifier` in `Compiler/PrsExp.HC` for
 postfix function-pointer casts. The cast parses an unnamed signature through
 `PrsType` and keeps it alive until code emission finishes. A call through
 a declared pointer uses the declaration for argument conversion, default
@@ -4717,7 +4717,7 @@ the existing RAM-drive creation and lookup APIs so the database can write
 to a writable home directory. The same unchanged database also writes to
 FAT32 ATA storage through the buffered file-stream APIs, with record
 creation, editing, cancellation, and cold-reboot retrieval tested against
-the pinned guest. `Compiler/PrsExp.UCPP` accepts address-of on
+the pinned guest. `Compiler/PrsExpNative.UCPP` accepts address-of on
 array expressions used by the original form's `StrCpy(&fds.name, ...)`.
 `Kernel/KLoad.UCPP` exposes the existing `_STRCPY` adapter under its HolyC
 name; the `ToUpper` adapter in `Kernel/StrA.UCPP` supplies the reference
@@ -6162,7 +6162,39 @@ compared as bytes. The guest never executes them in this test.
 Use `--opt-code-reference`, `--opt-emit-reference` and
 `--opt-patch-reference` or the matching `-module-reference` forms.
 
-The native parser constructs typed, indexed trees. `PrsLib.UCPP::COCCompile`
+### Linked expression and declaration parsers
+
+`Compiler/PrsExp.UCPP` follows Terry A. Davis's `Compiler/PrsExp.HC`.
+The five public `LexExpression` routines use the linked parser, including
+when the assembler requests an expression. They save the caller's code
+queue and pass trace flag, compile the expression with `COCCompile` and
+restore the caller's queue. A function pointer cast puts the pointer
+companion in `CMT_HASH_ENTRY`. When releasing that record, `COCDel` in
+`PrsLib.UCPP` finds the allocation base before calling `HashDel`.
+
+`PrsClass` and `PrsFunJoin` in `Compiler/PrsStmt.UCPP` use the linked
+declaration routines from `Compiler/PrsVar.HC`. For fixed byte arrays
+longer than the string, `PrsVarInit2` zeroes the excess bytes. The
+reference copies the declared count even past the end of the token.
+`AsmInit.UCPP` links Adam's kernel table to the assembler dictionary.
+The lexer sees the same internal classes as `cmp.internal_types`.
+For example, a declaration of `U8 *` selects the first pointer record
+after the shared `U8`. The named `I64` union still forwards to `I64i`.
+
+`PrsExprProbe.HC` hashes the linked instructions, precedence, flags,
+data and results for 144 operator pairs. `PrsDeclProbe.HC` checks layout,
+metadata, variadic arguments, defaults and local offsets.
+`PrsInitProbe.HC` checks scalar conversions, arrays, records and AOT
+string fixups. `PrsCallProbe.HC` executes calls and indexed field updates.
+Run `make test-function-records-source` to check source and loaded modules.
+The matching reference modes are `--prs-expr-reference`,
+`--prs-decl-reference`, `--prs-init-reference` and `--prs-call-reference`,
+with `-module-reference` in place of `-reference` for AOT.
+
+### Indexed expression trees
+
+The native statement parser uses `PrsExpNative.UCPP` to construct
+typed, indexed trees. `PrsLib.UCPP::COCCompile`
 runs the optimizer before sizing and emitting either JIT or AOT code.
 The emitter handles `IC_ADD_CONST`, `IC_SUB_CONST`, `IC_SHL_CONST`, and
 `IC_SHR_CONST` using the reference opcode identifiers.
@@ -6538,7 +6570,7 @@ the address before evaluating the right operand, then reads the current
 destination value for a compound update. Ordinary pointer increments use
 the full pointee size rather than truncating the immediate to eight bits.
 For a class pointer directly updated inside an arrow expression,
-`PrsExp.UCPP` preserves the reference's one-byte stride: the reference's
+`PrsExpNative.UCPP` preserves the reference's one-byte stride: the reference's
 `PrsUnaryModifier` changes the class on the update before its emission.
 The prefix and postfix forms of both increment and decrement were checked
 for packed three-byte and 136-byte classes. Standalone updates and direct
@@ -6618,7 +6650,7 @@ assembly loops in the optimization lecture.
 Terry A. Davis's original `Demo/Lectures/FixedPointAdvanced.HC` also ships
 on the DVD (pinned blob `a4ef676cd78fb4f29bf608085559258290f265ae`).
 `Compiler/AsmNative.UCPP` evaluates parenthesized HolyC calls in immediate operands
-and data definitions through `Compiler/PrsExp.UCPP`, following
+and data definitions through `Compiler/PrsExpNative.UCPP`, following
 `Compiler/Asm.HC::PrsAsmImm` and `PrsAsmDefine`. An expression outside the
 call can still carry a relocation. Calls that require unresolved addresses
 in their arguments need the reference's deferred expression evaluation.
@@ -6643,7 +6675,7 @@ data definitions through the guest's JIT and AOT compilers.
 
 An AOT assembly expression that takes the address of a HolyC `import` global
 uses the ordinary pointer arithmetic and import emission in
-`Compiler/PrsExp.UCPP` and `Compiler/BackCNative.UCPP`. Following
+`Compiler/PrsExpNative.UCPP` and `Compiler/BackCNative.UCPP`. Following
 `Compiler/Asm.HC::PrsAsmImm` and `PrsAsmDefine`, the assembler evaluates the
 temporary code with a zero address placeholder and retains its import sites.
 `Compiler/OptPass789A.HC::IC_ADDR_IMPORT` records the site in the temporary
@@ -7169,7 +7201,7 @@ arithmetic for an assignment. In `8+slots[0]=42`, the addition operates
 on the byte address of `slots[0]`. For an I64 array this writes 42 to
 `slots[1]`. Parentheses around the entire sum finish the addition before
 the check and produce an invalid lvalue. The integer case in
-`PrsExp.UCPP` also handles the assignment to `ROP_EQU+color` in
+`PrsExpNative.UCPP` also handles the assignment to `ROP_EQU+color` in
 `Sup1Graphics/Bling.HC`. The zero offset leaves the address unchanged
 and the integer assignment stores the raw bits in an F64 variable.
 `make test-assignment-address` checks the results in both source and
@@ -7179,7 +7211,7 @@ probe runs on the original DVD with `TestBoot --assignment-address-reference`.
 For a two-dimensional F64 array, stock `rows[i]+3` advances three bytes
 while `&rows[i][3]` advances three elements from the start of the row.
 `PrsExp.HC` leaves the partial index as an addition with a remaining
-dimension. `PrsExp.UCPP` records that distinction for `PrsBinaryValue`
+dimension. `PrsExpNative.UCPP` records that distinction for `PrsBinaryValue`
 while retaining the stride for the next subscript. `RowOffsetsProbe.HC`
 checks 16 offsets in the same test, including global and local arrays,
 an explicit pointer cast, and the last dimension of a U16 cube.

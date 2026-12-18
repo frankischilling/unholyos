@@ -427,6 +427,24 @@ export ICClassPutHC ICClassPut
 export ICArgPutHC ICArgPut
 export ICPutHC ICPut
 export COCHeaderPutHC COCHeaderPut
+export PrsAddOpHC PrsAddOp
+export PrsExpression2HC PrsExpression2
+export PrsExpressionHC PrsExpression
+export PrsSizeOfHC PrsSizeOf
+export PrsOffsetOfHC PrsOffsetOf
+export PrsFunCallHC PrsFunCall
+export PrsUnaryTermHC PrsUnaryTerm
+export PrsUnaryModifierHC PrsUnaryModifier
+export PrsVarInitHC PrsVarInit
+export PrsVarInit2HC PrsVarInit2
+export PrsGlblInitHC PrsGlblInit
+export PrsStaticInitHC PrsStaticInit
+export PrsArrayDimsHC PrsArrayDims
+export PrsTypeHC PrsType
+export PrsDotDotDotHC PrsDotDotDot
+export PrsVarLstHC PrsVarLst
+export PrsClassHC PrsClass
+export PrsFunJoinHC PrsFunJoin
 export COCCompileHC COCCompile
 export MapFileWriteHC MapFileWrite
 export LexStmt2BinHC LexStmt2Bin
@@ -788,6 +806,7 @@ import native _Z14DocEntryInsertR13CDocEntryBaseS0_ __unholyos_sysv.DocEntryInse
 import native _Z14DocEntryNewTagR4CDocRK13CDocEntryBasePKc __unholyos_sysv.DocEntryNewTag
 import native _Z18DocRemSoftNewLinesR4CDocP13CDocEntryBase __unholyos_sysv.DocRemSoftNewLines
 import native DocPutKeyCpp __unholyos_sysv.DocPutKeyCpp
+import holyc _HASH_ADD_AFTER HashAddAfter
 import native CallHolyC3 __unholyos_sysv.CallHolyC3
 import native _YIELD __unholyos_sysv.Yield
 import native _Z13DocUndoCntSetR4CDoc __unholyos_sysv.DocUndoCntSet

@@ -261,7 +261,13 @@ extern "C" void COCDelCpp(CCmpCtrl &cc,CCodeCtrlABI &coc)
     case CMT_JMP_TABLE: Free(cm->jmp_table); break;
     case CMT_FLOAT_CONSTS: Free(cm->float_consts); break;
     case CMT_ARRAY_DIM: LinkedLstDelCpp(cm->dim); break;
-    case CMT_HASH_ENTRY: HashDel(cm->h); break;
+    case CMT_HASH_ENTRY:
+      // PrsUnaryModifier stores the pointer companion on a function cast.
+      if (cm->h && (cm->h->type&HTT_FUN))
+        HashDel(&FunPtrBase(reinterpret_cast<CHashFun *>(cm->h))->cls.sym.hash);
+      else
+        HashDel(cm->h);
+      break;
     }
     Free(cm->str);
     Free(cm);

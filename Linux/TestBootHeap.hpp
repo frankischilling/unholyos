@@ -1093,7 +1093,7 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
     Check(adam_table != kernel_table && classes != kernel_table &&
               classes != adam_table, "Missing Adam startup namespaces");
     VerifyAdamClassRecords(vm, classes, adam_hc, expected_data_hc, code,
-                           pool ? data : code, kernel_table);
+                           pool ? data : code, kernel_table, symbols.exports.at("cmp"));
     CAdamSourceAllocations graph(vm, dir, adam_hc, expected_data_hc,
                                  code, pool ? data : code);
     std::smatch retained;
@@ -1398,9 +1398,11 @@ static void VerifyFixedArea(CMonitor &vm, const CBootMedia &media,
             ReadPhysical<1>(vm, fpu, 'h')[0] == 0x37F,
         "Invalid Adam FPU image");
   const auto adam_hash = ReadPhysical<1>(vm, adam + 0x3D0)[0];
+  const auto dictionary = compiler.initialized ?
+      ReadPhysical<1>(vm, symbols.exports.at("cmp"))[0] : 0;
   Check((adam_hash != hash) == desktop &&
             ReadPhysical<4>(vm, hash) ==
-                std::array<uint64_t, 4>{0, 1023, 0, top + 0x28},
+                std::array<uint64_t, 4>{dictionary, 1023, 0, top + 0x28},
         "Invalid Adam hash table");
 
   auto idle_hash = ReadPhysical<1>(vm, idle + 0x3D0)[0];

@@ -423,8 +423,13 @@ Linux/make_tosz
   with `ICAdd`, then executes the generated code. `OptEmitProbe.HC`
   and `OptPatchProbe.HC` supply operands directly to the late passes.
   They cover selected jump encodings, conversions, inline assembly,
-  debug maps and AOT records. The native parser still builds indexed
-  trees. These tests start after parsing.
+  debug maps and AOT records. These tests start after parsing.
+- HolyC callers of `LexExpression2Bin` and the expression evaluators
+  use the linked parser in `Compiler/PrsExp.UCPP`. The four parser probes
+  cover precedence, calls, declarations, globals and static initializers.
+  `PrsClass` and `PrsFunJoin` parse class bodies and function headers.
+  The native statement compiler still builds indexed trees. Parsing
+  entire functions and statements through the linked API remains open.
 - `Compiler/OptLib.UCPP` exports the linked optimizer routines from
   `Compiler/OptLib.HC`. `OptLibProbe.HC` and `OptBrProbe.HC` exercise
   the instruction queues, numeric conversions, comparison flags,

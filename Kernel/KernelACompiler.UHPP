@@ -93,7 +93,7 @@ struct CHashExport;
 struct CAOTCtrl;
 
 // KernelA.HH records visible to HolyC. The native expression parser keeps
-// its recursive state in PrsExp.UCPP.
+// its recursive state in PrsExpNative.UCPP.
 struct CPrsStkABI
 {
   int64_t ptr,stk[255],ptr2,stk2[255];

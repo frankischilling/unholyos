@@ -1,8 +1,127 @@
-#include "../Kernel/KernelB.UHPP"
-#include "CompilerA.UHPP"
+#include "CompilerB.UHPP"
+#include "../Kernel/KernelC.UHPP"
 
-extern "C" void PrintWarnCpp(const char *fmt, int64_t argc, const uint64_t *argv,
-                             const uintptr_t *frame);
+// Linked declarations from Terry A. Davis's Compiler/PrsStmt.HC.
+extern "C" CHashClass *PrsClassCpp(CCmpCtrl &cc,int64_t keyword,int64_t flags,uint8_t is_extern)
+{
+  if (cc.token!=TK_IDENT)
+    LexExceptCpp(cc,"Expecting identifier at ");
+  auto *table=cc.htc.glbl_hash_table;
+  CHashClass *c=nullptr;
+  if (!is_extern) {
+    auto *hash=(cc.flags&CCF_AOT_COMPILE?HashFind:HashSingleTableFind)(cc.cur_str,table,HTT_CLASS,1);
+    c=reinterpret_cast<CHashClass *>(hash);
+    if (c && !(c->flags&CF_EXTERN))
+      c=nullptr;
+    if (c && c->sym.hash.use_cnt<3)
+      UnusedExternWarningCpp(cc,*c);
+  }
+  if (c) {
+    Free(const_cast<char *>(c->sym.src_link));
+    Free(const_cast<char *>(c->sym.idx));
+    c->sym.src_link=c->sym.idx=nullptr;
+  } else {
+    c=PrsClassNewCpp();
+    c->sym.hash.str=cc.cur_str;
+    cc.cur_str=nullptr;
+    HashAdd(&c->sym.hash,table);
+  }
+  if (is_extern) {
+    __atomic_fetch_or(&c->flags,CF_EXTERN,__ATOMIC_SEQ_CST);
+    HashSrcFileSetCpp(&cc,&c->sym,0);
+    LexCpp(cc);
+    return c;
+  }
+  __atomic_fetch_and(&c->flags,~CF_EXTERN,__ATOMIC_SEQ_CST);
+  if (flags&FSF_PUBLIC)
+    c->sym.hash.type|=HTF_PUBLIC;
+  c->sym.hash.use_cnt=0;
+  HashSrcFileSetCpp(&cc,&c->sym,cc.last_U16=='\n'?-1:0);
+  if (LexCpp(cc)==':') {
+    if (LexCpp(cc)!=TK_IDENT || !cc.hash_entry || !(cc.hash_entry->type&HTT_CLASS))
+      LexExceptCpp(cc,"Invalid class at ");
+    auto *base=reinterpret_cast<CHashClass *>(cc.hash_entry);
+    if (LexCpp(cc)==',')
+      LexExceptCpp(cc,"Only one base class allowed at this time at ");
+    c->base_class=base;
+    c->size+=base->size;
+  }
+  PrsVarLstCpp(cc,*c,(PRS1B_CLASS<<8)|(keyword==KW_UNION?PRSF_UNION:0));
+  c->size+=c->neg_offset;
+  return c;
+}
+
+extern "C" void UndefinedExternHC();
+
+extern "C" CHashFun *PrsFunJoinCpp(CCmpCtrl &cc,CHashClass *result,const char *name,int64_t flags)
+{
+  auto *table=cc.htc.glbl_hash_table;
+  CHashFun *f=nullptr;
+  CHashClass *header_return=nullptr;
+  CMemberLst *header_lst=nullptr;
+  int64_t header_args=0;
+  if (name) {
+    if (cc.flags&CCF_AOT_COMPILE) {
+      f=reinterpret_cast<CHashFun *>(HashFind(name,table,HTT_FUN));
+      if (f && (f->cls.sym.hash.type&HTF_IMPORT))
+        f=nullptr;
+    } else {
+      f=reinterpret_cast<CHashFun *>(HashSingleTableFind(name,table,HTT_FUN));
+      if (f && !(f->cls.flags&CF_EXTERN))
+        f=nullptr;
+    }
+    if (f && f->cls.sym.hash.use_cnt<3)
+      UnusedExternWarningCpp(cc,f->cls);
+  }
+  if (f) {
+    f->used_reg_mask=REGG_CLOBBERED|REGG_SAVED|REGG_STK_TMP;
+    Free(const_cast<char *>(f->cls.sym.src_link));
+    Free(const_cast<char *>(f->cls.sym.idx));
+    f->cls.sym.src_link=f->cls.sym.idx=nullptr;
+    Free(const_cast<char *>(name));
+    header_args=f->arg_cnt;
+    header_lst=f->cls.member_lst_and_root;
+    header_return=f->return_class;
+    f->cls.member_lst_and_root=nullptr;
+    ClassMemberLstDel(&f->cls);
+  } else {
+    f=static_cast<CHashFun *>(PrsMemory(PrsFunNew()));
+    f->cls.sym.hash.str=name;
+    f->exe_addr=cc.flags&CCF_AOT_COMPILE?reinterpret_cast<uint8_t *>(cc.aotc->rip):
+                                        reinterpret_cast<uint8_t *>(UndefinedExternHC);
+    __atomic_fetch_or(&f->cls.flags,CF_EXTERN,__ATOMIC_SEQ_CST);
+    f->cls.flags|=flags&FSG_FUN_FLAGS1;
+    if (name)
+      HashAdd(&f->cls.sym.hash,table);
+  }
+  auto &sym=f->cls.sym;
+  sym.hash.type=(sym.hash.type&~HTF_PUBLIC)|((flags&FSF_PUBLIC)?HTF_PUBLIC:0);
+  f->return_class=result;
+  sym.hash.use_cnt=0;
+  HashSrcFileSetCpp(&cc,&sym,0);
+  PrsVarLstCpp(cc,f->cls,PRS1B_FUN_ARG<<8);
+  f->arg_cnt=f->cls.member_cnt;
+  if (f->arg_cnt && f->arg_cnt<=INT16_MAX/8 && !(f->cls.flags&FF_DOT_DOT_DOT))
+    __atomic_fetch_or(&f->cls.flags,FF_RET1,__ATOMIC_SEQ_CST);
+  for (auto *m=f->cls.member_lst_and_root;m;m=m->next)
+    m->offset+=16;
+  f->cls.size=0;
+  if (header_return) {
+    if (GetOptionCpp(0x13)) {
+      uint64_t arg=reinterpret_cast<uintptr_t>(sym.hash.str);
+      if (f->return_class!=header_return) {
+        PrintWarnCpp("Fun Header return mismatch '%s'\n",1,&arg,nullptr);
+        cc.warning_cnt++;
+      }
+      if (!MemberLstCmp(f->cls.member_lst_and_root,header_lst,header_args)) {
+        PrintWarnCpp("Fun header args mismatch '%s'\n",1,&arg,nullptr);
+        cc.warning_cnt++;
+      }
+    }
+    MemberLstDelCpp(header_lst);
+  }
+  return f;
+}
 
 static bool PrsClassBody(CCmpState &state, CHashClass &owner, bool overlay,
                          unsigned depth)
@@ -864,7 +983,6 @@ private:
   bool has_return = false;
 };
 
-extern "C" void UndefinedExternHC();
 extern "C" void SysSymImportsResolveCpp(const char *name, int64_t flags);
 
 struct CPrsDecl
