@@ -11,6 +11,30 @@ inline void CCharacterGraphicsTest::RunFileManager()
   enter_setup(R"(Cd("B:/Pick");)");
   wait_text("B:/Pick>");
 
+  // The file command also starts with the directory name. Wait for the
+  // current input, its printed result and a fresh prompt before typing again.
+  const auto finish_pick = [&](const std::string &value) {
+    const auto input = "B:/Pick>\"" + value;
+    wait([&](const Cells &cells) {
+      const auto text = visible(cells);
+      const auto pos = text.rfind("B:/Pick>");
+      return pos != std::string::npos && text.find("press <ESC>") == std::string::npos &&
+             text.compare(pos, input.size() + 1, input + " ") == 0;
+    }, "Picker did not insert the selection at the current prompt");
+    type("\\n\";");
+    const auto command = input + "\\n\";";
+    wait_text(command);
+    key("ret");
+    wait([&](const Cells &cells) {
+      const auto text = visible(cells);
+      const auto pos = text.find(command);
+      if (pos == std::string::npos)
+        return false;
+      const auto result = text.find(value + " ", pos + command.size());
+      return result != std::string::npos && text.find("B:/Pick>", result) != std::string::npos;
+    }, "Picker command did not print the selection and return to the prompt");
+  };
+
   type("\"");
   key("f4");
   wait_text("Pick file and press <ESC>");
@@ -18,18 +42,14 @@ inline void CCharacterGraphicsTest::RunFileManager()
   snapshot("picker-file");
   key("down");
   key("esc");
-  wait_text("\"B:/Pick/Choice.HC");
-  cmd("\\n\";");
-  wait_text("B:/Pick/Choice.HC ");
+  finish_pick("B:/Pick/Choice.HC");
 
   type("\"");
   key("shift-f4");
   wait_text("Pick directory and press <ESC>");
   snapshot("picker-directory");
   key("esc");
-  wait_text("B:/Pick>\"B:/Pick");
-  cmd("\\n\";");
-  wait_text("B:/Pick ");
+  finish_pick("B:/Pick");
 
   type("\"Cancel");
   key("f4");
