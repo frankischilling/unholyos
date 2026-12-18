@@ -1665,10 +1665,21 @@ inline void CCharacterGraphicsTest::RunDocWidgetControls()
   std::cout << "Saved macro, menu value, button, check box, list, data, and hex widgets\n";
 
   vm.ResetDeadline(90s);
+  const auto wait_closed = [&](std::string_view header) {
+    wait([&](const Cells &cells) {
+      const auto screen = visible(cells);
+      return screen.find(header) == std::string::npos &&
+             screen.find("T:/Home>") != std::string::npos;
+    }, "The popup did not return to the prompt");
+  };
+  const auto select_second = [&](std::string_view header) {
+    wait_text(header);
+    key("down");
+    key("spc");
+    wait_closed(header);
+  };
   enter_setup(R"(I64 pv=PopUpRangeI64(3,9,3,"Range\x20choices\n");)");
-  wait_text("Range choices");
-  key("down");
-  key("spc");
+  select_second("Range choices");
   enter_setup(R"("POP range %d\n",pv;)");
   wait_text("POP range 6");
 
@@ -1683,6 +1694,7 @@ inline void CCharacterGraphicsTest::RunDocWidgetControls()
            screen.find(prompt, first + prompt.size()) != std::string::npos;
   }, "The integer popup did not retry after an out-of-range input");
   cmd("2*3");
+  wait_closed(prompt);
   enter_setup(R"("POP number %d\n",pv;)");
   wait_text("POP number 6");
 
@@ -1692,11 +1704,7 @@ inline void CCharacterGraphicsTest::RunDocWidgetControls()
     if (!yes)
       key("tab");
     key("spc");
-    wait([&](const Cells &cells) {
-      const auto screen = visible(cells);
-      return screen.find("Pick answer") == std::string::npos &&
-             screen.find("T:/Home>") != std::string::npos;
-    }, "The yes/no popup did not return to the prompt");
+    wait_closed("Pick answer");
   };
   answer(false);
   enter_setup(R"("POP no %d\n",pv;)");
@@ -1710,14 +1718,10 @@ inline void CCharacterGraphicsTest::RunDocWidgetControls()
   enter_setup(R"(F64 pf=PopUpGetF64("Float value (%3.1f):",1.0,1.0,2.0);)");
   wait_text("Float value (1.0):");
   cmd("1.25+0.5");
+  wait_closed("Float value (1.0):");
   enter_setup(R"("POP float %.2f\n",pf;)");
   wait_text("POP float 1.75");
 
-  const auto select_second = [&](std::string_view header) {
-    wait_text(header);
-    key("down");
-    key("spc");
-  };
   enter_setup(R"(pf=PopUpRangeF64(0.5,1.5,0.5,"%.2f","Linear\x20range\n");)");
   select_second("Linear range");
   enter_setup(R"("POP linear %.2f\n",pf;)");

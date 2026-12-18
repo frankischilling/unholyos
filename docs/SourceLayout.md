@@ -3656,6 +3656,24 @@ integer overflow.
 The floating point prompt and ranges use the HolyC stack ABI for their
 F64 arguments and results. `PopUpRangeF64` and `PopUpRangeF64Exp` stop
 when the next value fails to advance or is unordered.
+The two range functions reuse a `STR_LEN` buffer for each label, as in
+Terry A. Davis's `Adam/DolDoc/DocPopUp.HC`. The private `StrPrintBuf`
+entry in `Kernel/StrPrint.UCPP` grows the output on the heap if the label
+and its terminator would exceed that buffer. The HolyC `StrPrintJoin`
+entry keeps its original four arguments. `PopUpRangeProbe.HC` checks
+the selected values independently of the printed labels. With endpoints
+1 and 8 and four log steps, the second entry has bits `3FFFFFFFFFFFFFFF`
+on the original DVD.
+
+`Compiler/RuntimePopUp.inc` supplies the 25 declarations from
+`DocPopUp.HC`. `PopUpCd` and `PopUpGetStr2` stay private. The source
+links open the original declarations in `Doc/Source/Adam/DolDoc/DocPopUp.HC.Z`.
+`Adam/MakeAdam.UCPP` loads the native definitions before `Adam/AExts.HC`.
+When a forward declaration repeats a translated function, `AdamExterns`
+checks the executable address against the system export before removing
+the redundant declaration. The original `Adam/MakeAdam.HC` includes
+`AExts` first and gets the definitions later through `DolDoc/MakeDoc`.
+
 `Kernel/KTask.UCPP` starts `UserCmdLine` and runs the native compiler using
 the line stream from `Compiler/CMisc.UCPP` and `Compiler/Lex.UCPP`.
 `CmdLinePmt` adds the trailing semicolon used by the reference's lexer

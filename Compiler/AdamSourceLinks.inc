@@ -12,7 +12,8 @@ bool CmpAdamSourceLinks(CHashTable *table)
         HeapCtrl,HeapFunctions,AdamHeap,HeapStr,AdamHeapStr,
         CoreReg,PCIData,CpuHeader,CacheData,PageData,TaskReg,ClockReg,
         FocusData,MiscData,ProgressData,
-        Bits,BootData,Calls,ExtTable,Conversion,Length,Circular,PortIO};
+        Bits,BootData,Calls,ExtTable,Conversion,Length,Circular,PortIO,
+        ViewOutput,FileInput,DocMisc,ListInput,DefineInput,DocInput,DocJob};
   const struct {
     const char *file,*index;
   } sections[]{
@@ -112,8 +113,15 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"Kernel/KernelB.HH","Char/Operations"},
     {"Kernel/KernelB.HH","Data Types/Circular Queue"},
     {"Kernel/KernelB.HH","I/O;Processor/IO Port"},
+    {"Doc/Source/Adam/DolDoc/DocPopUp.HC.Z","DolDoc/Output;StdOut/DolDoc"},
+    {"Doc/Source/Adam/DolDoc/DocPopUp.HC.Z","DolDoc/Input;File/FileNames;StdIn/DolDoc"},
+    {"Doc/Source/Adam/DolDoc/DocPopUp.HC.Z","DolDoc"},
+    {"Doc/Source/Adam/DolDoc/DocPopUp.HC.Z","DolDoc/Input;Char/Lists;StdIn/DolDoc"},
+    {"Doc/Source/Adam/DolDoc/DocPopUp.HC.Z","DolDoc/Input;Char/Lists;Char/Define;StdIn/DolDoc"},
+    {"Doc/Source/Adam/DolDoc/DocPopUp.HC.Z","DolDoc/Input;StdIn/DolDoc"},
+    {"Doc/Source/Adam/DolDoc/DocPopUp.HC.Z","Job/Exe;Task/Job/Exe;Compiler"},
   };
-  static_assert(sizeof(sections)/sizeof(*sections)==PortIO+1);
+  static_assert(sizeof(sections)/sizeof(*sections)==DocJob+1);
   // These links open Terry A. Davis's original declarations and help comments.
   const struct {
     const char *name;
@@ -296,6 +304,31 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"PopUpReplaceSkipAllCancel",368,DocFind,false}, {"EdFindReplace",383,DocFind,false},
     {"EdReplace",543,DocFind,true}, {"CEdLineGoTo",573,DocFind,false,HTT_CLASS},
     {"EdGoToLine",578,DocFind,false}, {"CEdFindText",1234,FindForm,false,HTT_CLASS},
+    {"PopUpViewDoc",2,ViewOutput,true},
+    {"PopUpViewPrint",11,ViewOutput,true},
+    {"PopUpPickFile",25,FileInput,true},
+    {"PopUpPickDir",40,FileInput,true},
+    {"FileNameForm",55,FileInput,true},
+    {"PopUpFileName",68,FileInput,true},
+    {"PopUpCd",77,DocMisc,false},
+    {"PopUpPickLst",90,ListInput,true},
+    {"PopUpPickDefineSub",110,DefineInput,true},
+    {"PopUp1",116,DocInput,true},
+    {"PopUp2",128,DocInput,true},
+    {"PopUpOk",147,DocInput,true},
+    {"PopUpNoYes",152,DocInput,true},
+    {"PopUpCancelOk",157,DocInput,true},
+    {"PopUpGetStr2",162,DocInput,false},
+    {"PopUpGetStr",173,DocInput,true},
+    {"PopUpGetI64",181,DocInput,true},
+    {"PopUpGetF64",189,DocInput,true},
+    {"PopUpRangeI64",197,DocInput,true},
+    {"PopUpRangeF64",214,DocInput,true},
+    {"PopUpRangeF64Exp",235,DocInput,true},
+    {"PopUpRangeF64Log",256,DocInput,true},
+    {"AdamFile",263,DocJob,true},
+    {"PopUpFile",280,DocJob,true},
+    {"PopUpRunFile",304,DocJob,true},
     {"ClassRep2",2,DebugDump,false}, {"ClassRep",161,DebugDump,true},
     {"ClassRepD",183,DebugDump,true}, {"UpdateRegVarImg",205,DebugDump,false},
     {"FunRep",219,DebugDump,true}, {"Uf",254,DebugUnassemble,true},

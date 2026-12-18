@@ -335,7 +335,7 @@ AC_DICT_PROBE := Linux/Fixtures/DictionaryProbe.HC
 AC_WORDS := Adam/AutoComplete/ACWords.DATA
 AC_DEFS := Adam/AutoComplete/ACDefs.DATA
 AC_DICT_ARGS := --compress-at $(AC_WORDS).Z $(AC_WORDS) --file-at $(AC_DEFS) $(AC_DEFS)
-POPUP_PROBE := Linux/Fixtures/PopupProbe.HC
+POPUP_PROBE := Linux/Fixtures/PopupProbe.HC Linux/Fixtures/PopUpRangeProbe.HC
 POPUP_DEMO := Demo/DolDoc/MenuBttn.HC
 POPUP_TEST_ISO := $(BUILD)/popup-test.iso
 INS_REG_PROBE := Linux/Fixtures/InsRegProbe.HC
@@ -979,7 +979,7 @@ $(STOCK_ONCE_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) Once
 		$(foreach asset,$(STARTUP_TIPS) $(HELP_DOCS) $(STOCK_TOUR),--file-at $(asset) $(asset))
 
 $(POPUP_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(POPUP_PROBE) $(POPUP_DEMO) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
-	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(POPUP_PROBE) --file-at $(POPUP_DEMO) $(POPUP_DEMO)
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(foreach file,$(POPUP_PROBE),--file $(file)) --file-at $(POPUP_DEMO) $(POPUP_DEMO)
 
 $(INS_REG_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(INS_REG_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(INS_REG_PROBE)

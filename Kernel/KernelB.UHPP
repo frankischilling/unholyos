@@ -320,6 +320,9 @@ const char *DefineText(const char *name, bool &defined);
 const char *DefineSub(int64_t index, const char *name, bool &defined);
 [[noreturn]] void UndefinedDefine(const char *name);
 extern "C" const char *LstSub(int64_t index, const char *list);
+// Free the result only when the formatted string outgrows buf.
+extern "C" char *StrPrintBuf(char *buf, size_t size, const char *fmt, int64_t argc,
+                             const uint64_t *argv);
 extern "C" char *StrPrintJoin(char *dst, const char *fmt, int64_t argc,
                               const uint64_t *argv);
 extern "C" char *CatPrintCpp(char *dst, const char *fmt, int64_t argc,

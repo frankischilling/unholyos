@@ -609,7 +609,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "D3SubEquCpp", "KillCpp", "MPInt", "SuspendCpp"};
   constexpr std::string_view doc_output_imports[]{
       "DocUndoRestore", "DocUndoDel", "EdFindReplace", "EdGoToLine", "EdUndoFilter",
-      "PopUpReplaceSkipAllCancelCpp",
+      "PopUpReplaceSkipAllCancelCpp", "StrPrintBuf",
       "DocEntryNewTag", "DocRemSoftNewLines", "DocPutKeyCpp", "CallHolyC3", "Yield"};
   constexpr std::string_view iso_writer_imports[]{
       "Date2Struct", "DvdPrepareStage1", "DefineCpp", "DirTreeDel2Cpp", "FOpenCpp", "FSizeCpp",

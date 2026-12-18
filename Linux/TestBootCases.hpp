@@ -460,6 +460,8 @@ static void TestBoot(const char *qemu, const fs::path &iso,
                 output.find("stream checks 0x000000000000000f") !=
                     std::string::npos,
             "The source file result or compile-time stream cleanup failed");
+      Check(output.find("range label checks 0x000000000000001f")!=std::string::npos,
+            "Range labels used the wrong buffer, lost digits or leaked storage");
       CheckProgramOutput(output, "/MemoryProbe.HC",
                          "grid 12 -280 2 1100000\nptr 2 2 24 8\n"
                          "local 5492 narrow 255\nbyte -1 187 255 -1\n"
