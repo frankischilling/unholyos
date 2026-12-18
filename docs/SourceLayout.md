@@ -6168,6 +6168,15 @@ and restore flags and use PAUSE in their wait loops. In the C++ compiler,
 `OptAsmRegSafe` recognizes NOP, PAUSE, PUSHFD, POPFD, CLI, STI, CLC,
 STC, CMC, RDTSC, CPUID and selected moves, shifts and arithmetic on
 scratch registers. It accepts SETcc on AL through BH without REX.
+For fixed RBP offsets the compiler checks the full operand against the
+local or argument area. MOVSX, MOVZX and MOVSXD use the source width.
+Integer arithmetic, immediate stores, shifts and unary updates can
+access a stack slot while HolyC keeps a separate register copy.
+`AsmMathProbe.HC` checks these results in JIT and AOT code, including
+products, division and exchanges. In `Compiler/OpCodes.DD` the single
+register form of BSWAP has `/R` and lacks `+R`. As in `Compiler/Asm.HC`,
+the encoder leaves the last opcode byte at `C8`. A 32-bit operand swaps
+EAX and a 64-bit operand swaps RAX, even when the source names ECX or R10.
 These blocks can keep automatic register locals, folded operands and
 the R9 temporary. A pending fixup or an unrecognized instruction
 disables those choices for the function.
