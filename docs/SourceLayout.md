@@ -5857,7 +5857,14 @@ teardown. A live file-backed device prevents deletion of its backing device.
 `DskCacheInvalidate` and `DskChg` ensure initialization, clear applicable
 cached state, refresh removable ATAPI metadata, and reset the current
 directory to the root on disk change. The read-only override is respected.
-Complete removable-media failure/retry behavior remains unverified.
+On an initialized device, `DskCacheInvalidate` removes block entries only
+with `BDF_READ_CACHE` set. Re-enabling the flag can expose a previous read.
+Device reset still discards stale blocks during reinitialization.
+`DskChg` releases the drive after refreshing removable media, changes the
+current drive and then locks it again to clear the RedSea free list.
+`CacheChangeProbe.HC` checks these transitions with a RAM disk. It also
+checks lock ownership and context switches when the caller owns the
+drive or just its controller. Physical media retries need separate testing.
 
 ## Optical disc images
 
