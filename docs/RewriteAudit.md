@@ -64,6 +64,13 @@ holds the native counterparts of the reference forward declarations.
 | `DocWidgetWiz.HC` | [DocWidgetWiz.UCPP](../Adam/DolDoc/DocWidgetWiz.UCPP), [DocWidgetWiz.UHPP](../Adam/DolDoc/DocWidgetWiz.UHPP), [DocWidgetWiz.asm](../Adam/DolDoc/DocWidgetWiz.asm) |
 | `MakeDoc.HC` | [MakeDoc.UCPP](../Adam/DolDoc/MakeDoc.UCPP), [MakeDocHelp.UCPP](../Adam/DolDoc/MakeDocHelp.UCPP) |
 
+The [terminal link probe](../Linux/Fixtures/DocTermLinksProbe.HC) follows
+the ten function names in Terry A. Davis's `DocTerm.HC` and `DocLink.HC`.
+It reads the definition at each destination, checks the help index and
+visibility, and compares the click handlers installed by `DocNew` and
+`DocTermNew` with their HolyC addresses. The original files live under
+`::/Doc/Source/Adam/DolDoc` on the UnholyOS DVD.
+
 ### Documents and menus
 
 All 113 reference `.DD` files have the original tracked path.

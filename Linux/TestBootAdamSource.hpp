@@ -237,6 +237,8 @@ public:
     recording_source=ReadSource("Adam/Gr/ScrnCast.HC");
     registry_source=ReadSource("Linux/Fixtures/DocLinkSources/Adam/ARegistry.HC");
     install_source=ReadSource("Linux/Fixtures/DocLinkSources/Adam/InsReg.HC");
+    term_source=ReadSource("Linux/Fixtures/DocLinkSources/Adam/DolDoc/DocTerm.HC");
+    link_source=ReadSource("Linux/Fixtures/DocLinkSources/Adam/DolDoc/DocLink.HC");
     boot_symbols=&symbols;
     const auto ode = ReadText("Adam/AMathODE.HC");
     const std::regex define(R"((?:^|\n)#define[ \t]+(\w+)[ \t]+([^\r\n]+))");
@@ -294,6 +296,7 @@ public:
     Check(report_symbols.size()==std::size(reports),
           "Missing CPU report or help index declarations");
     Check(registry_symbols.size()==27,"Missing registry or install declarations");
+    Check(doc_symbols.size()==10,"Missing terminal or link definitions");
     Check(draw_std_ms &&
               ReadPhysical<1>(vm, graphics + offsetof(CGrGlbls, fp_draw_ms))[0] ==
                   draw_std_ms,
@@ -437,8 +440,8 @@ private:
   const CBootSymbols *boot_symbols=nullptr;
   using CSourceLines=std::vector<std::pair<std::string,std::string>>;
   CSourceLines sound_source,shortcut_source,screen_source,recording_source;
-  CSourceLines registry_source,install_source;
-  std::set<std::string> registry_symbols;
+  CSourceLines registry_source,install_source,term_source,link_source;
+  std::set<std::string> registry_symbols,doc_symbols;
   std::set<std::string> sound_functions,sound_defines,shortcut_functions,screen_functions;
   std::set<std::string> recording_functions,speaker_functions;
   std::set<std::string> task_symbols;
@@ -516,6 +519,8 @@ private:
   bool movie_limit=false;
   static constexpr std::string_view registry_link="FL:::/Doc/Source/Adam/ARegistry.HC.Z,",
                                     install_link="FL:::/Doc/Source/Adam/InsReg.HC.Z,",
+                                    term_link="FL:::/Doc/Source/Adam/DolDoc/DocTerm.HC.Z,",
+                                    doc_link="FL:::/Doc/Source/Adam/DolDoc/DocLink.HC.Z,",
                                     sound_link="FL:::/Adam/ASnd.HC,",
                                     shortcut_link="FL:::/Adam/Gr/GrEnd.HC,",
                                     screen_link="FL:::/Adam/Gr/GrScrn.HC,",
@@ -593,6 +598,12 @@ private:
     } else if (link.starts_with(install_link)) {
       prefix=install_link;
       source=&install_source;
+    } else if (link.starts_with(term_link)) {
+      prefix=term_link;
+      source=&term_source;
+    } else if (link.starts_with(doc_link)) {
+      prefix=doc_link;
+      source=&link_source;
     } else if (link.starts_with(recording_link)) {
       prefix=recording_link;
       source=&recording_source;
@@ -1511,7 +1522,17 @@ private:
               const bool shortcut=link.starts_with(shortcut_link);
               const bool screen=link.starts_with(screen_link);
               const bool recording=link.starts_with(recording_link);
-              if (link.starts_with(registry_link) || link.starts_with(install_link)) {
+              if (link.starts_with(term_link) || link.starts_with(doc_link)) {
+                const auto line=NativeDeclaration(name,link,fun[4]);
+                Check(uint16_t(fun[10]>>48)==(name=="DocTermNew" ? 0 : FF_RET1) &&
+                          !fun[5] && !fun[6] && !(fun[2]&HTF_UNRESOLVED) &&
+                          fun[19]==boot_symbols->exports.at(name) &&
+                          bool(fun[2]&HTF_PUBLIC)==line.starts_with("public ") &&
+                          line.find(name+"(")!=std::string_view::npos &&
+                          doc_symbols.insert(name).second,
+                      ("Invalid DolDoc binding "+name).c_str());
+                adam_runtime.insert(name);
+              } else if (link.starts_with(registry_link) || link.starts_with(install_link)) {
                 const auto line=NativeDeclaration(name,link,fun[4]);
                 Check((uint16_t(fun[10]>>48)&FF__EXTERN) && !fun[5] &&
                           fun[19]==boot_symbols->exports.at(name) &&

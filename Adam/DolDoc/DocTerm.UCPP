@@ -101,7 +101,7 @@ enum : int64_t
   RIGHT_INFILE,
 };
 
-static int64_t PopUpTermRight(const char *header)
+extern "C" int64_t PopUpTermRightCpp(const char *header)
 {
   auto *doc = DocNewCpp(nullptr, nullptr);
   if (!doc)
@@ -175,7 +175,7 @@ extern "C" int64_t TermRightClickLinkCpp(CDoc *doc, CDocEntryBase *doc_e)
   auto *st = DocLinkFileCpp(st2, nullptr);
   if (st) {
     DocUnlock(*doc);
-    const auto action = PopUpTermRight(st);
+    const auto action = PopUpTermRightCpp(st);
     const uint64_t arg = reinterpret_cast<uintptr_t>(st);
     if (action >= 0)
       DocBottomCpp(doc);

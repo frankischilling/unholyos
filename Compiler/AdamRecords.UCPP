@@ -996,7 +996,8 @@ bool CmpAdamSourceLinks(CHashTable *table)
 {
   enum {Screen,Shortcut,Movie,Audio,Sound,Wave,Music,Clock,
         CaptureData,Speaker,Capture,CaptureGlobal,Processor,Symbols,Depth,Help,Map,
-        Registry,Once,Install,TaskGlobals,Cores,Scheduler,Messages,Loader,CompilerInit};
+        Registry,Once,Install,TaskGlobals,Cores,Scheduler,Messages,Loader,CompilerInit,
+        DocTask,DocTerm,DocLink};
   const struct {
     const char *file,*index;
   } sections[]{
@@ -1028,8 +1029,11 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"Doc/Source/Kernel/SerialDev/Message.HC.Z","Messages"},
     {"Doc/Source/Kernel/KLoad.HC.Z","Hash/System"},
     {"Doc/Source/Compiler/CMain.HC.Z","Compiler"},
+    {"Doc/Source/Adam/DolDoc/DocTerm.HC.Z","DolDoc/Task;StdOut/Task"},
+    {"Doc/Source/Adam/DolDoc/DocTerm.HC.Z","DolDoc"},
+    {"Doc/Source/Adam/DolDoc/DocLink.HC.Z","DolDoc/Link"},
   };
-  static_assert(sizeof(sections)/sizeof(*sections)==CompilerInit+1);
+  static_assert(sizeof(sections)/sizeof(*sections)==DocLink+1);
   // These links open Terry A. Davis's original declarations and help comments.
   const struct {
     const char *name;
@@ -1048,6 +1052,12 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"TaskContextRestore",99,Scheduler,false}, {"TaskEndNow",150,Scheduler,false},
     {"InputFilterTask",1,Messages,false}, {"SysSymImportsResolve",55,Loader,false},
     {"CInit",691,CompilerInit,false},
+    {"DocBorderNew",2,DocTask,true}, {"DocTermNew",39,DocTask,true},
+    {"PopUpTermRight",66,DocTerm,false}, {"EdLeftClickLink",90,DocTerm,false},
+    {"TermRightClickLink",105,DocTerm,false},
+    {"DocEntryLink",47,DocLink,true}, {"DocFileEd",58,DocLink,false},
+    {"EdLinkCvt",180,DocLink,true}, {"DocLinkChk",298,DocLink,true},
+    {"DocLinkFile",335,DocLink,true},
     {"REGISTRY_FILENAME",2,Registry,false,HTT_DEFINE_STR},
     {"sys_registry_doc",3,Registry,false,HTT_GLBL_VAR},
     {"sys_msg_flags",4,Registry,false,HTT_GLBL_VAR},

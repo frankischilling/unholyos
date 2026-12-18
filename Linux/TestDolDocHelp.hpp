@@ -112,7 +112,16 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.key("shift-esc");
   verify_source("MN:EdMoreCB","Adam/DolDoc/DocEd.asm");
   verify_source("MN:DocCaptureUndo","Adam/DolDoc/DocFile.asm");
-  verify_source("MN:EdLinkCvt","Adam/DolDoc/DocLink.asm");
+  verify_source("MN:EdLinkCvt","Doc/Source/Adam/DolDoc/DocLink.HC.Z");
+  test.enter_setup(R"(Ed("MN:EdLinkCvt");)");
+  test.wait_text("public I64 EdLinkCvt(");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("FF:::/Adam/DolDoc/DocLink.UCPP,EdLinkCvtCpp");)");
+  test.wait_text("int64_t EdLinkCvtCpp(");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("FF:::/Adam/DolDoc/DocLink.asm,EdLinkCvtHC:2");)");
+  test.wait_text("EdLinkCvtHC:");
+  test.key("shift-esc");
   verify_source("MN:CAlloc","Kernel/Mem/MAllocFree.asm");
   verify_source("MN:DocTreeWrite","Kernel/KUtils.asm");
   test.enter_setup(R"(Ed("MN:COptReg");)");

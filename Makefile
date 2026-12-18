@@ -194,7 +194,8 @@ FILE_DIFF_TEST_ISO := $(BUILD)/file-diff-test.iso
 DOC_CALLBACKS_PROBE := $(addprefix Linux/Fixtures/,DocCallbacksProbe.HC DocCallbacksBuild.HC DocDblBufProbe.HC DocFormCursorProbe.HC DocLayoutProbe.HC DocFileLinesProbe.HC DocCodeLexProbe.HC DocTagLengthProbe.HC DocPruneProbe.HC DocWrapRunsProbe.HC DocColumnRefreshProbe.HC)
 DOC_CALLBACKS_PROBE += Linux/Fixtures/DocCompilerQueueProbe.HC Linux/Fixtures/DocDefinesProbe.HC Linux/Fixtures/DocTagSettingsProbe.HC Linux/Fixtures/DocRefreshWaitProbe.HC Linux/Fixtures/DocOrdinaryLayoutProbe.HC
 DOC_CALLBACKS_PROBE += Linux/Fixtures/DocPageRolloverProbe.HC Linux/Fixtures/DocOffscreenRefreshProbe.HC Linux/Fixtures/DocFullScreenRefreshProbe.HC Linux/Fixtures/DocStyleFlagsProbe.HC Linux/Fixtures/DocPageRelativeProbe.HC Linux/Fixtures/DocLinkCallProbe.HC Linux/Fixtures/DocPrintProbe.HC
-DOC_CALLBACKS_PROBE += Linux/Fixtures/CompilerTraceProbe.HC
+DOC_CALLBACKS_PROBE += Linux/Fixtures/CompilerTraceProbe.HC Linux/Fixtures/DocTermLinksProbe.HC
+DOC_TERM_SOURCES := Adam/DolDoc/DocLink.HC Adam/DolDoc/DocTerm.HC
 DOC_CALLBACKS_PROBE += Linux/Fixtures/CompilerPassTraceProbe.HC Linux/Fixtures/DocRecalcEntriesProbe.HC Linux/Fixtures/DocBinTagProbe.HC Linux/Fixtures/KernelCProbe.HC Linux/Fixtures/ProgressResetProbe.HC
 DOC_CALLBACKS_PROBE += Linux/Fixtures/DocKeySwapProbe.HC Linux/Fixtures/DocLinkTypesProbe.HC Linux/Fixtures/DocAnswerProbe.HC
 DOC_CALLBACKS_TEST_ISO := $(BUILD)/doc-callbacks-test.iso
@@ -850,7 +851,8 @@ $(FILE_DIFF_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(FIL
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(FILE_DIFF_PROBE))
 
 $(DOC_CALLBACKS_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(DOC_CALLBACKS_PROBE) $(TASK_PROBES) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
-	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(DOC_CALLBACKS_PROBE) $(TASK_PROBES))
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(DOC_CALLBACKS_PROBE) $(TASK_PROBES)) \
+		$(foreach src,$(DOC_TERM_SOURCES),--compress-at Doc/Source/$(src).Z $(DOC_LINK_ROOT)$(src))
 
 $(CLUSTER_ENTRY_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(CLUSTER_ENTRY_PROBES) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(CLUSTER_ENTRY_PROBES))
@@ -1153,6 +1155,7 @@ $(STRINGS_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(STRIN
 include Compiler/Native/MakeNativeLink.mk
 include Compiler/Native/MakeNativeKernelImage.mk
 include Linux/MakeDistro.mk
+$(DOC_CALLBACKS_TEST_ISO): $(addprefix $(DOC_LINK_ROOT),$(DOC_TERM_SOURCES))
 
 .PHONY: hard-drive test-hard-drive-boot test-partition-boot-install test-master-boot-install
 hard-drive: $(HDD_IMAGE)
@@ -1270,6 +1273,7 @@ test-doc-callbacks: $(DOC_CALLBACKS_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --doc-callbacks-aot "$(QEMU)" $(DOC_CALLBACKS_TEST_ISO)
 	$(BOOT_TEST) --doc-dbl-buf "$(QEMU)" $(DOC_CALLBACKS_TEST_ISO)
 	$(BOOT_TEST) --doc-key-swap "$(QEMU)" $(DOC_CALLBACKS_TEST_ISO)
+	$(BOOT_TEST) --doc-term-links "$(QEMU)" $(DOC_CALLBACKS_TEST_ISO)
 
 test: test-doc-callbacks
 
