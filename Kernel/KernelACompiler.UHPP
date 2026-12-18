@@ -154,6 +154,22 @@ struct CAsmNumABI
   CAbsCntsI64 abs_cnts;
 };
 
+struct CAsmNum2
+{
+  CAsmNumABI num;
+  int64_t U8_cnt,rel;
+  bool imm_flag;
+};
+
+struct CAsmIns
+{
+  CInst *tmpins;
+  CAsmNum2 imm,disp;
+  int64_t U8_cnt,last_opcode_U8,REX,ModrM,SIB;
+  bool has_REX,has_ModrM,has_SIB,has_addr_prefix,has_operand_prefix,is_dft;
+  uint8_t pad[2];
+};
+
 struct CAsmArgABI
 {
   CAsmNumABI num;
@@ -230,6 +246,9 @@ struct CAOTCtrl
 
 static_assert(sizeof(CAOTBinBlk)==65544 && offsetof(CAOTBinBlk,body)==8);
 static_assert(sizeof(CAsmNumABI)==40 && offsetof(CAsmNumABI,abs_cnts)==32);
+static_assert(sizeof(CAsmNum2)==57 && offsetof(CAsmNum2,imm_flag)==56);
+static_assert(sizeof(CAsmIns)==170 && offsetof(CAsmIns,disp)==65 &&
+              offsetof(CAsmIns,U8_cnt)==122 && offsetof(CAsmIns,has_REX)==162);
 static_assert(sizeof(CAsmArgABI)==104 && offsetof(CAsmArgABI,indirect)==96);
 static_assert(sizeof(CAsmUnresolvedRef)==74 && offsetof(CAsmUnresolvedRef,rip)==32);
 static_assert(sizeof(CExternUsage)==16 && offsetof(CExternUsage,rip)==8);

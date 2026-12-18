@@ -376,6 +376,19 @@ Linux/make_tosz
   names. `AOTLocalsResolve` preserves the task table when a new compiler
   context still shares it. The source index points HolyC record names
   to their layouts in `Kernel/KernelACompiler.UHPP`.
+- `Compiler/Asm.UCPP` exposes `PrsAsmImm`, `PrsAsmArg`, `AsmMakeArgMask`,
+  `AsmStoreNum`, `PrsAsmDefine` and `PrsBinFile`. `Compiler/AsmLib.UCPP`
+  supplies `AsmLexExpression`. The expression parser leaves the brackets
+  in `12[RAX]` for the assembler and reads forward labels through their
+  hash entries when the expression runs. Repeated constants can fill
+  blocks directly when the caller needs neither a listing nor relocation
+  records. [AsmOperandProbe.HC](../Linux/Fixtures/AsmOperandProbe.HC)
+  exercises these calls, including the packed `CAsmIns` and `CAsmNum2`
+  layouts, an unaligned repeat across three blocks and a late local label.
+  If the expression compiler fails, `PrsAsmDefine` reports a missing
+  expression to avoid retrying the same token after `LexSkipEol`.
+  The native instruction selector still has its own operand state.
+  `PrsAsmInst` and `PrsAsmBlk` remain to be exposed to HolyC callers.
 - `UAsm.UCPP` supplies the last missing corresponding compiler path,
   building immutable opcode-table views at compiler initialization and
   exposing `Ui`, `U` and `Un` through the loaded compiler module. It

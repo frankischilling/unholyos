@@ -90,6 +90,8 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "CAOTBinBlk\tKernel/KernelACompiler.UHPP",
                            "CAOTCtrl\tKernel/KernelACompiler.UHPP",
                            "CAsmNum\tKernel/KernelACompiler.UHPP",
+                           "CAsmNum2\tKernel/KernelACompiler.UHPP",
+                           "CAsmIns\tKernel/KernelACompiler.UHPP",
                            "CAsmArg\tKernel/KernelACompiler.UHPP",
                            "CAsmUnresolvedRef\tKernel/KernelACompiler.UHPP",
                            "CAsmUndefHash\tKernel/KernelACompiler.UHPP",

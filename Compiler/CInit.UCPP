@@ -466,6 +466,9 @@ static bool CmpAOTData(CHashTable *table,CHashClass *file,CHashClass *undef,
 {
   auto *bin=CmpKernelClass(table,"CAOTBinBlk",sizeof(CAOTBinBlk),false);
   auto *num=CmpKernelClass(table,"CAsmNum",sizeof(CAsmNumABI),false);
+  auto *num2=CmpKernelClass(table,"CAsmNum2",sizeof(CAsmNum2),false);
+  auto *ins=CmpKernelClass(table,"CAsmIns",sizeof(CAsmIns),false);
+  auto *inst=FindType("CInst",table);
   auto *arg=CmpKernelClass(table,"CAsmArg",sizeof(CAsmArgABI),false);
   auto *ref=CmpKernelClass(table,"CAsmUnresolvedRef",sizeof(CAsmUnresolvedRef),false);
   auto *ie=FindType("CAOTImportExport",table);
@@ -473,7 +476,8 @@ static bool CmpAOTData(CHashTable *table,CHashClass *file,CHashClass *undef,
   auto *aot=CmpKernelClass(table,"CAOT",sizeof(CAOTABI),false);
   auto *ctrl=CmpKernelClass(table,"CAOTCtrl",sizeof(CAOTCtrl),false);
   auto *glbl=FindType("CAOTHeapGlbl",table);
-  if (!bin || !num || !arg || !ref || !ie || !addr || !aot || !ctrl || !glbl)
+  if (!bin || !num || !num2 || !ins || !inst || !arg || !ref || !ie ||
+      !addr || !aot || !ctrl || !glbl)
     return false;
   auto *i64=FindType("I64",table);
   auto *u8=FindType("U8",table);
@@ -486,6 +490,25 @@ static bool CmpAOTData(CHashTable *table,CHashClass *file,CHashClass *undef,
     {"local_asm_undef_hash",num,undef+1,offsetof(CAsmNumABI,local_asm_undef_hash)},
     {"glbl_asm_undef_hash",num,undef+1,offsetof(CAsmNumABI,glbl_asm_undef_hash)},
     {"abs_cnts",num,abs,offsetof(CAsmNumABI,abs_cnts)},
+    {"num",num2,num,offsetof(CAsmNum2,num)},
+    {"U8_cnt",num2,i64,offsetof(CAsmNum2,U8_cnt)},
+    {"rel",num2,i64,offsetof(CAsmNum2,rel)},
+    {"imm_flag",num2,boolean,offsetof(CAsmNum2,imm_flag)},
+    {"tmpins",ins,inst+1,offsetof(CAsmIns,tmpins)},
+    {"imm",ins,num2,offsetof(CAsmIns,imm)},
+    {"disp",ins,num2,offsetof(CAsmIns,disp)},
+    {"U8_cnt",ins,i64,offsetof(CAsmIns,U8_cnt)},
+    {"last_opcode_U8",ins,i64,offsetof(CAsmIns,last_opcode_U8)},
+    {"REX",ins,i64,offsetof(CAsmIns,REX)},
+    {"ModrM",ins,i64,offsetof(CAsmIns,ModrM)},
+    {"SIB",ins,i64,offsetof(CAsmIns,SIB)},
+    {"has_REX",ins,boolean,offsetof(CAsmIns,has_REX)},
+    {"has_ModrM",ins,boolean,offsetof(CAsmIns,has_ModrM)},
+    {"has_SIB",ins,boolean,offsetof(CAsmIns,has_SIB)},
+    {"has_addr_prefix",ins,boolean,offsetof(CAsmIns,has_addr_prefix)},
+    {"has_operand_prefix",ins,boolean,offsetof(CAsmIns,has_operand_prefix)},
+    {"is_dft",ins,boolean,offsetof(CAsmIns,is_dft)},
+    {"pad",ins,u8,offsetof(CAsmIns,pad),2},
     {"num",arg,num,offsetof(CAsmArgABI,num)},
     {"seg",arg,i64,offsetof(CAsmArgABI,seg)},
     {"size",arg,i64,offsetof(CAsmArgABI,size)},

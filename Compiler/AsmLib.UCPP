@@ -70,6 +70,54 @@ void AOTPatch(CAOTCtrl &ctrl,size_t rip,uint64_t value,unsigned width)
     ctrl.num_bin_U8s=end;
 }
 
+uint64_t AsmPattern(uint64_t value,unsigned width)
+{
+  if (width==1)
+    return uint8_t(value)*0x0101010101010101ULL;
+  if (width==2)
+    return uint16_t(value)*0x0001000100010001ULL;
+  if (width==4)
+    return uint32_t(value)*0x0000000100000001ULL;
+  return value;
+}
+
+void AsmFill(uint8_t *dst,uint64_t pattern,size_t bytes)
+{
+  auto count=bytes>>3;
+  if (count)
+    asm volatile("rep stosq" : "+D"(dst), "+c"(count) : "a"(pattern) : "memory");
+  if (bytes&7)
+    MemCpy(dst,&pattern,bytes&7);
+}
+
+void AOTRepeat(CAOTCtrl &ctrl,uint64_t value,unsigned width,size_t count)
+{
+  if (count>(SIZE_MAX-ctrl.rip)/width)
+    RaiseHolyC(0x6D654D74754FULL);
+  auto bytes=count*width;
+  auto pattern=AsmPattern(value,width);
+  auto *block=AOTWriteBlock(ctrl,ctrl.rip);
+  auto offset=ctrl.rip&(AOT_BIN_BLK_SIZE-1);
+  if (bytes>AOT_BIN_BLK_SIZE-offset)
+    AOTWriteBlock(ctrl,ctrl.rip+bytes-1);
+  ctrl.rip+=bytes;
+  if (ctrl.num_bin_U8s<ctrl.rip)
+    ctrl.num_bin_U8s=ctrl.rip;
+  while (bytes) {
+    const auto room=AOT_BIN_BLK_SIZE-offset;
+    const auto chunk=room<bytes ? room : bytes;
+    AsmFill(block->body+offset,pattern,chunk);
+    bytes-=chunk;
+    // Only the first block can end partway through the repeating pattern.
+    if (bytes && (chunk&7)) {
+      const auto shift=(chunk&7)*8;
+      pattern=(pattern>>shift)|(pattern<<(64-shift));
+    }
+    offset=0;
+    block=block->next;
+  }
+}
+
 static void AOTListCode(CAOTCtrl &ctrl,uint64_t value,unsigned width)
 {
   CAsmListing listing;
@@ -132,6 +180,40 @@ extern "C" void AOTStoreCodeU8AtCpp(CCmpCtrl &cc,size_t rip,int64_t argc,
   }
   if (rip>ctrl.num_bin_U8s)
     ctrl.num_bin_U8s=rip;
+}
+
+extern "C" uint64_t IsLexExpression2BinCpp(CCmpCtrl &cc,uint8_t **machine_code);
+extern "C" void LexSkipEolCpp(CCmpCtrl &cc);
+
+bool AsmExpressionBin(CCmpCtrl &cc,uint8_t *&code)
+{
+  cc.asm_undef_hash=nullptr;
+  cc.flags&=~(CCF_UNRESOLVED|CCF_LOCAL);
+  cc.abs_cnts={};
+  if (!IsLexExpression2BinCpp(cc,&code)) {
+    LexSkipEolCpp(cc);
+    return false;
+  }
+  if (cc.abs_cnts.externs) {
+    Free(code);
+    code=nullptr;
+    LexExceptCpp(cc,"Extern Not Allowed at ");
+  }
+  return true;
+}
+
+extern "C" int64_t AsmLexExpressionCpp(CCmpCtrl &cc)
+{
+  uint8_t *code;
+  if (!AsmExpressionBin(cc,code))
+    return 0;
+  if (cc.flags&CCF_UNRESOLVED) {
+    Free(code);
+    LexExceptCpp(cc,"Undefined sym at ");
+  }
+  auto res=CallHolyC0(code);
+  Free(code);
+  return res;
 }
 
 void AsmListCode(CAsmListing &listing, uint64_t value, unsigned width)
