@@ -81,6 +81,23 @@ extern "C" void PrsVarLstCpp(CCmpCtrl &cc,CHashClass &cls,int64_t mode,int64_t u
 extern "C" CHashClass *PrsClassCpp(CCmpCtrl &cc,int64_t keyword,int64_t flags,uint8_t is_extern);
 extern "C" CHashFun *PrsFunJoinCpp(CCmpCtrl &cc,CHashClass *result,const char *name,int64_t flags);
 
+constexpr int64_t CCF_HAS_RETURN=0x400000;
+constexpr int PRS0__EXTERN=1,PRS0__INTERN=2,PRS0__IMPORT=3,PRS0_IMPORT=5,
+              PRS1_NOT_REALLY__EXTERN=0x500,FSF_ASM=2,FSF_STATIC=4,FSF__=8,
+              FSG_FUN_FLAGS2=FSG_FUN_FLAGS1|FSF_PUBLIC;
+
+extern "C" void SysSymImportsResolveCpp(const char *name,int64_t flags);
+extern "C" CHeapCtrl *MHeapCtrlCpp(const void *ptr);
+extern "C" void PrsGlblInitCpp(CCmpCtrl &cc,CHashGlblVar &g,int64_t pass);
+extern "C" CCodeCtrlABI *COCPopNoFreeCpp(CCmpCtrl &cc);
+extern "C" int64_t PrsFunCallCpp(CCmpCtrl &cc,CPrsStkABI *ps,uint8_t indirect,CHashFun *f);
+extern "C" void LexIncludeStrCpp(CCmpCtrl &cc,const char *name,char *src,uint8_t actual_file);
+extern "C" void PrsAsmBlkCpp(CCmpCtrl &cc,int64_t flags);
+extern "C" CAOTABI *CmpJoinCpp(CCmpCtrl &cc,int64_t flags,const char *map_name,uint8_t drv);
+extern "C" uint8_t PrsStmtCpp(CCmpCtrl &cc,int64_t tries=0,CCodeMisc *stop=nullptr,
+                              int64_t flags=CMPF_PRS_SEMICOLON);
+void PrsStoreCode(CCmpCtrl &cc,uint8_t *code,int64_t size);
+
 inline void *PrsMemory(void *p)
 {
   if (!p)

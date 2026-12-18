@@ -208,6 +208,8 @@ constexpr std::string_view compiler_public_names[]{
     "PrsVarInit", "PrsVarInit2", "PrsGlblInit", "PrsStaticInit",
     "PrsArrayDims", "PrsType", "PrsDotDotDot", "PrsVarLst",
     "PrsClass", "PrsFunJoin",
+    "PrsFun", "PrsGlblVarLst", "PrsIf", "PrsWhile", "PrsDoWhile", "PrsFor",
+    "PrsSwitch", "PrsNoWarn", "PrsStreamBlk", "PrsTryBlk", "PrsStmt",
     "COCCompile",
     "OptLabelFwd", "CmpFixUpJITAsm", "CmpFixUpAOTAsm",
     "OptSetNOP1", "OptSetNOP2", "OptFree", "OptLag",

@@ -250,7 +250,7 @@ share an address. As in `Adam/AHash.HC::MapFileLoad`, a zero offset
 stays zero when a module loads. `FrameLineProbe.HC` checks both the
 first function at offset zero and a later function with a split header.
 
-`Compiler/PrsStmt.UCPP` follows `PrsFunJoin` and `PrsGlblVarLst` for
+`Compiler/PrsStmtNative.UCPP` follows `PrsFunJoin` and `PrsGlblVarLst` for
 typed declarations. The expression parser and back end retain the
 declared types at call and data access sites. The AOT writer uses
 `IET_IMM_I64` for `import` and `_import` fixups. A forward JIT call
@@ -462,11 +462,11 @@ Both entries share the answer and prompt reset code in the low-memory
 kernel.
 
 `Compiler/PrsStmt.HC` marks AOT function definitions and globals in
-the module payload for export. `Compiler/PrsStmt.UCPP` emits those
+the module payload for export. `Compiler/PrsStmtNative.UCPP` emits those
 names with or without a `public` qualifier. AOT globals on the data
 heap keep their allocation and reference records.
 
-`PrsStmt.UCPP::PrsGlobal` publishes the symbol before the initializer is
+`PrsStmtNative.UCPP::PrsGlobal` publishes the symbol before the initializer is
 parsed and evaluated, following `PrsStmt.HC::PrsGlblVarLst`. JIT globals
 use the code heap by default. `OPTf_GLBLS_ON_DATA_HEAP` places their data
 on the data heap. If a JIT initializer or statement terminator fails,
@@ -481,7 +481,7 @@ and reserves the declared number of bytes before parsing the initializer.
 `PrsGlobal` uses that order, including the shared module offset when an
 empty global is followed by another declaration with the same alignment.
 
-`Compiler/PrsStmt.UCPP::PrsLocal` follows the static-local branch of Terry
+`Compiler/PrsStmtNative.UCPP::PrsLocal` follows the static-local branch of Terry
 A. Davis's `Compiler/PrsVar.HC::PrsVarLst`. It rounds storage up to eight
 bytes and keeps the member's logical size. JIT statics reserve code-heap
 storage and fill the rounded extent when `sys_var_init_flag` is set.
@@ -528,7 +528,7 @@ RBX. The compiler collects those sites from newest to oldest on the
 declaration and writes them with the assembler groups in hash order.
 `PrsStmt.HC::PrsStmt` reads past a function's closing brace before
 `PrsFun` emits code. A following `#exe` can therefore change the
-options for that function. `PrsStmt.UCPP::PrsFun` uses the same lookahead
+options for that function. `PrsStmtNative.UCPP::PrsFun` uses the same lookahead
 in both modes. In `FlagLocalProbe.HC` two identical functions place
 `y` on the stack and in RSI respectively because the following directives
 turn `OPTf_NO_REG_VAR` on and off. The narrow register warning in
@@ -902,7 +902,7 @@ the layout and access in an AOT module.
 declaration, it can parse another
 class body and link its record to the preceding type through
 `fwd_class`. The new class keeps its own member layout and size.
-`Compiler/PrsStmt.UCPP::PrsTopLevel` leaves the next statement for the
+`Compiler/PrsStmtNative.UCPP::PrsTopLevel` leaves the next statement for the
 parser when a completed class body has no following declarator.
 `make test-class-records` checks adjacent classes, a statement after a
 class body, fields and forward links, and both source execution and a
@@ -927,7 +927,7 @@ count. Only the base receives size zero and the tail pointer to its own
 function-specific fields. Compile-time assertions cover the complete
 `CHashFun` size and field offsets.
 
-Named functions in `PrsStmt.UCPP`, pointer signatures in `PrsVar.UCPP`, and
+Named functions in `PrsStmtNative.UCPP`, pointer signatures in `PrsVar.UCPP`, and
 runtime headers in `RuntimeHeaders.UCPP` use this constructor. Their callers still
 set the return class, names, flags, arguments, defaults, and executable
 address. `PrsFunPtrNew` returns the selected companion, while existing
@@ -1030,7 +1030,7 @@ bucket, including forward references across assembly blocks.
 and function line ranges in the two guest-built compiler and kernel
 maps. Machine addresses depend on the emitted code and can differ.
 
-For assembly inside a function, `Compiler/PrsStmt.UCPP` records
+For assembly inside a function, `Compiler/PrsStmtNative.UCPP` records
 `IC_ASM` as in `PrsStmt` in `Compiler/PrsStmt.HC`. The assembler
 retains the references until `Compiler/BackCNative.UCPP` assigns code
 offsets, following the `IC_ASM` case in `Compiler/OptPass789A.HC`.
@@ -1136,7 +1136,7 @@ for DolDoc. Listing output uses provisional instruction bytes from
 
 `Compiler/CExcept.UCPP::LexWarn` follows `Compiler/CExcept.HC` for the
 current lexer location and the function's source link. `Compiler/Lex.UCPP`
-uses it for false `#assert` directives. `Compiler/PrsStmt.UCPP` uses the
+uses it for false `#assert` directives. `Compiler/PrsStmtNative.UCPP` uses the
 reference return-value warnings and reports an unused explicit extern
 when its definition joins the current namespace. Class and union
 definitions use the same warning when completing an unused forward
@@ -1214,7 +1214,7 @@ from `Kernel/KLoad.UCPP` when linked in a TOSB module.
 
 ## HolyC switch statements
 
-`PrsSwitch` in `Compiler/PrsStmt.UCPP` follows `PrsSwitch` in
+`PrsSwitch` in `Compiler/PrsStmtNative.UCPP` follows `PrsSwitch` in
 `Compiler/PrsStmt.HC` for case ranges, implicit case values, and
 `start`/`end` groups. Each group has its own `break` target. Dispatch
 and fallthrough share the group entry code through `IC_SUB_CALL`.
@@ -1438,7 +1438,7 @@ It posts a spawn request to the selected Seth task, waits for the result,
 and returns the new task. A queue request without a name gets `"Unnamed"`
 from `Kernel/Job.HC::JobRunOne`.
 
-`lock` in `Compiler/PrsStmt.UCPP` scopes to the next statement or
+`lock` in `Compiler/PrsStmtNative.UCPP` scopes to the next statement or
 block, following `PrsStmt.HC` and `PrsLib.HC`. The backend puts LOCK on
 the memory update. As in `BackB.HC::ICPostIncDec` and `ICPreIncDec`,
 a used postfix expression loads before the update and a used prefix
@@ -2371,7 +2371,7 @@ return the last expression's value, as in `Compiler/PrsStmt.HC` and
 comma before the semicolon. Leading and consecutive commas are also
 accepted in function bodies, `for` initializers, and `for` increments.
 The increment accepts a statement, including a block or conditional.
-`PrsStmt.UCPP::PrsLoop` parses it before the body and links its instructions
+`PrsStmtNative.UCPP::PrsLoop` parses it before the body and links its instructions
 after the body, as `PrsFor` does in `Compiler/PrsStmt.HC`.
 
 The lexer position determines which line the debugger marks for a branch.
@@ -2382,7 +2382,7 @@ closing parenthesis. `BranchLineProbe.HC` puts those tokens on separate
 lines, compares the JIT and loaded module maps with TempleOS and runs
 both paths through the generated code.
 
-`PrsGoToLabel` in `Compiler/PrsStmt.UCPP` follows Terry A. Davis's
+`PrsGoToLabel` in `Compiler/PrsStmtNative.UCPP` follows Terry A. Davis's
 `Compiler/PrsStmt.HC` by binding the label before reading the colon.
 `ICAdd` in `Compiler/PrsLib.HC` uses the line where the lexer started
 looking for the identifier. That can be a blank line before the label.
@@ -2954,7 +2954,7 @@ in `Compiler/CExcept.HC`. It prints the token, file link and source line,
 and passes the location to `FixSet` after Adam starts. `MenuNew` reports before
 freeing the lexer context and raises the exception after cleanup.
 
-`PrsStmt.UCPP` and `PrsExpNative.UCPP` pass parser errors through the same source
+`PrsStmtNative.UCPP` and `PrsExpNative.UCPP` pass parser errors through the same source
 report in `LexStmt2Bin`. The expression error report follows the token
 diagnostic when the original `PrsExpression` would find the operator stack
 still populated. `CmpJoin` repeats the source position and `Cmp` returns
@@ -2964,7 +2964,7 @@ the source position while the startup namespace can still roll back.
 Boot-phase debugger entry and warnings from partially declared functions
 remain pending.
 
-`Compiler/PrsStmt.UCPP` reports missing global declaration terminators as
+`Compiler/PrsStmtNative.UCPP` reports missing global declaration terminators as
 `PrsStmt.HC::PrsGlblVarLst` does. It also reports the expected delimiters
 and keywords for conditional, loop, switch, and catch statements.
 `Compiler/PrsVar.UCPP` follows `PrsVar.HC` for negative array bounds, missing
@@ -3171,7 +3171,7 @@ then presses Escape and verifies that the canvas is cleared.
 
 The distribution includes Terry A. Davis's unchanged `Demo/Graphics/Life.HC`
 (pinned blob `b3c57ae990c61a73d5e355f79237c9c40b6dc78a`).
-`Compiler/PrsStmt.UCPP` accepts the comma in `I64 cur_dc,;` as
+`Compiler/PrsStmtNative.UCPP` accepts the comma in `I64 cur_dc,;` as
 `Compiler/PrsStmt.HC::PrsGlblVarLst` does. `make test-life-demo` runs the
 source directly. `make test-life-aot` compiles it with `Cmp`, loads the
 result, and runs the same interaction. Both tests draw with the mouse,
@@ -4600,7 +4600,7 @@ declaration before reading the next statement.
 
 ## Class member metadata
 
-`Compiler/PrsStmt.UCPP` tracks the class offset used by
+`Compiler/PrsStmtNative.UCPP` tracks the class offset used by
 `Compiler/PrsVar.HC::PrsVarLst`. In a declaration, `$$` gives the current
 byte offset. An inherited class starts at the size of its base. Members of
 an anonymous union share the union's origin. `Adam/WallPaper.HC` uses
@@ -4888,7 +4888,7 @@ cursor columns, soft wraps, and form data in both guests.
 
 ## HolyC exception statements
 
-`Compiler/PrsStmt.UCPP` follows `PrsTryBlk` in `Compiler/PrsStmt.HC`.
+`Compiler/PrsStmtNative.UCPP` follows `PrsTryBlk` in `Compiler/PrsStmt.HC`.
 The generated code installs the catch and cleanup labels with
 `SysTry` from `Kernel/KExcept.HC`. A handler can accept by setting
 `Fs->catch_except`. Declining leaves the original exception for the next
@@ -6191,9 +6191,40 @@ The matching reference modes are `--prs-expr-reference`,
 `--prs-decl-reference`, `--prs-init-reference` and `--prs-call-reference`,
 with `-module-reference` in place of `-reference` for AOT.
 
+### Linked statements and functions
+
+`Compiler/PrsStmt.UCPP` follows Terry A. Davis's `Compiler/PrsStmt.HC`.
+HolyC calls to `LexStmt2Bin` enter `CMain.UCPP`, which asks `PrsStmt`
+for a queue of instructions. `PrsFun` saves that queue, adds the entry
+and exit records around the body and calls `COCCompile`. A JIT function
+gets an executable address. An AOT function gets an offset in the current
+binary. The last partial word is zero padded to avoid reading beyond
+the generated code in `PrsFun` and `LexStmt2Bin`.
+
+`PrsGlblVarLst` and the static branch of `PrsVarLst` patch initialized
+bytes across 64 KiB blocks in `AsmLib.UCPP`. For an inferred JIT array
+length, `PrsGlblVarLst` uses the computed byte count for the optional
+initial fill. The reference uses a local count that can be unset there.
+`PrsSwitch` parses the rest of an oversized switch before reporting the
+range error. It skips case allocations once the table cannot fit and
+frees the pending list on range and duplicate errors.
+
+`PrsFlowProbe.HC` calls seven generated functions with 32 inputs each.
+`PrsCasesProbe.HC` calls six with 64 inputs each, including reversed
+ranges and nested sub-switches. `PrsGlblProbe.HC` checks global
+storage, imports, exports and a string crossing a block boundary.
+`PrsGuardProbe.HC` checks streams, static locals, early returns and
+exception frames. `PrsBlockProbe.HC` inspects lock flags, comma
+sequences and nested AOT output. `PrsInlineProbe.HC` updates a stack
+local with assembly and checks the token after four rejected statements.
+Use `make test-function-records-source` for both forms of each probe.
+The reference modes use `--prs-<name>-reference` and
+`--prs-<name>-module-reference` with `flow`, `cases`, `glbl`, `guard`,
+`block` or `inline`.
+
 ### Indexed expression trees
 
-The native statement parser uses `PrsExpNative.UCPP` to construct
+The native statement parser in `PrsStmtNative.UCPP` uses `PrsExpNative.UCPP` to construct
 typed, indexed trees. `PrsLib.UCPP::COCCompile`
 runs the optimizer before sizing and emitting either JIT or AOT code.
 The emitter handles `IC_ADD_CONST`, `IC_SUB_CONST`, `IC_SHL_CONST`, and
@@ -6290,7 +6321,7 @@ and AOT output.
 
 ## Frame operand allocation
 
-`PrsVar.UCPP` and `PrsStmt.UCPP` recognize `reg`, `noreg`, and named
+`PrsVar.UCPP` and `PrsStmtNative.UCPP` recognize `reg`, `noreg`, and named
 register hints on local and parameter declarations. The parser retains the
 hint in `CMemberLst.reg`. Static variables remain in memory.
 
@@ -7466,7 +7497,7 @@ eighteen typed intrinsic signatures from `Kernel/KernelB.HH`.
 operand widths and lock prefix, width-specific swaps, `DIV` with quotient
 writeback, and immediate or DX-based port accesses. `BackCNative.UCPP` preserves
 right-to-left operand evaluation and stack alignment while lowering these
-operations. `PrsStmt.UCPP` evaluates `_intern` opcode expressions and creates
+operations. `PrsStmtNative.UCPP` evaluates `_intern` opcode expressions and creates
 typed function records for implemented intrinsic opcodes. These records
 hold an opcode rather than a machine-code address, so `AOTDel` does not
 free it. Unsupported opcodes, wrong arities and variadic or array arguments
