@@ -1,5 +1,36 @@
 #include "CompilerB.UHPP"
 #include "../Kernel/KCfg.UHPP"
+#include "../Kernel/KernelC.UHPP"
+
+extern "C" void PrintErrCpp(const char *fmt,int64_t argc,const uint64_t *argv,
+                            const uintptr_t *frame);
+
+// Compiler/PrsLib.HC uses slot zero as the initial stack position.
+extern "C" void PrsPushCpp(CPrsStkABI &ps,int64_t val)
+{
+  ps.stk[++ps.ptr]=val;
+}
+
+extern "C" int64_t PrsPopCpp(CPrsStkABI &ps)
+{
+  return ps.stk[ps.ptr--];
+}
+
+extern "C" void PrsPush2Cpp(CPrsStkABI &ps,int64_t val)
+{
+  ps.stk2[++ps.ptr2]=val;
+}
+
+extern "C" int64_t PrsPop2Cpp(CPrsStkABI &ps)
+{
+  return ps.stk2[ps.ptr2--];
+}
+
+extern "C" void PrsPopDerefCpp(CPrsStkABI &ps)
+{
+  if (uint16_t(ps.stk[ps.ptr])==IC_DEREF)
+    ps.ptr-=2;
+}
 
 extern "C" int64_t PrsKeyWordCpp(const CCmpCtrl &cc)
 {
@@ -64,6 +95,184 @@ CHashFun *PrsFunNew()
   fun->used_reg_mask=REGG_CLOBBERED|REGG_SAVED|REGG_STK_TMP;
   fun->clobbered_reg_mask=REGG_CLOBBERED|REGG_STK_TMP;
   return fun;
+}
+
+static void *PrsAlloc(void *ptr)
+{
+  if (!ptr)
+    RaiseHolyC(0x6D654D74754FULL); // OutMem
+  return ptr;
+}
+
+extern "C" CHashClass *PrsClassNewCpp()
+{
+  return static_cast<CHashClass *>(PrsAlloc(PrsClassNew()));
+}
+
+extern "C" CHashFun *PrsFunNewCpp()
+{
+  auto *fun=static_cast<CHashFun *>(PrsAlloc(PrsFunNew()));
+  // Only the native emitter starts with conservative register masks.
+  fun->used_reg_mask=fun->clobbered_reg_mask=0;
+  return fun;
+}
+
+extern "C" CIntermediateCodeABI *ICAddCpp(CCmpCtrl &cc,int64_t op,int64_t arg,
+                                          CHashClass *c,int64_t flags)
+{
+  auto *ic=static_cast<CIntermediateCodeABI *>(
+      PrsAlloc(MAlloc(sizeof(CIntermediateCodeABI),CurrentTask()->data_heap)));
+  ic->base.ic_code=uint16_t(op);
+  ic->base.ic_precedence=uint16_t(uint64_t(op)>>16);
+  ic->ic_data=arg;
+  ic->ic_class=c;
+  if (cc.pass_trace) {
+    cc.flags|=CCF_PASS_TRACE_PRESENT;
+    flags|=ICF_PASS_TRACE;
+  }
+  if (cc.lock_cnt)
+    flags|=ICF_LOCK;
+  ic->ic_flags=flags;
+  ic->ic_line=cc.last_line_num;
+  auto &head=cc.coc.coc_head;
+  ic->base.next=reinterpret_cast<CIntermediateCodeABI *>(&head);
+  ic->base.last=head.last;
+  head.last->base.next=ic;
+  head.last=ic;
+  return ic;
+}
+
+extern "C" void COCInitCpp(CCmpCtrl &cc)
+{
+  auto &coc=cc.coc;
+  QueInit(coc.coc_head.next,coc.coc_head.last);
+  QueInit(coc.coc_next_misc,coc.coc_last_misc);
+  coc.coc_head.ic_code=IC_END;
+}
+
+extern "C" void COCPushCpp(CCmpCtrl &cc)
+{
+  auto *saved=static_cast<CCodeCtrlABI *>(
+      PrsAlloc(MAlloc(sizeof(CCodeCtrlABI),CurrentTask()->data_heap)));
+  *saved=cc.coc;
+  cc.coc.coc_next=saved;
+}
+
+extern "C" CCodeCtrlABI *COCPopNoFreeCpp(CCmpCtrl &cc)
+{
+  auto *saved=cc.coc.coc_next;
+  cc.coc=*saved;
+  return saved;
+}
+
+extern "C" void COCPopCpp(CCmpCtrl &cc)
+{
+  Free(COCPopNoFreeCpp(cc));
+}
+
+extern "C" void COCAppendCpp(CCmpCtrl &cc,CCodeCtrlABI *saved)
+{
+  // Saved queues keep the original sentinels in cc, even after COCPush.
+  auto &coc=cc.coc;
+  auto &head=coc.coc_head;
+  auto *end=reinterpret_cast<CIntermediateCodeABI *>(&head);
+  if (saved->coc_head.next!=end) {
+    head.last->base.next=saved->coc_head.next;
+    saved->coc_head.next->base.last=head.last;
+    head.last=saved->coc_head.last;
+    head.last->base.next=end;
+  }
+  auto *tail=reinterpret_cast<CCodeMisc *>(&coc.coc_next_misc);
+  if (saved->coc_next_misc!=tail) {
+    coc.coc_last_misc->next=saved->coc_next_misc;
+    saved->coc_next_misc->last=coc.coc_last_misc;
+    coc.coc_last_misc=saved->coc_last_misc;
+    coc.coc_last_misc->next=tail;
+  }
+  Free(saved);
+}
+
+extern "C" CCodeMisc *COCMiscNewCpp(CCmpCtrl &cc,int64_t type)
+{
+  auto *cm=static_cast<CCodeMisc *>(
+      PrsAlloc(CAlloc(sizeof(CCodeMisc),CurrentTask()->data_heap)));
+  cm->addr=reinterpret_cast<uint8_t *>(INVALID_PTR);
+  cm->type=type;
+  QueIns(*cm,*cc.coc.coc_last_misc);
+  return cm;
+}
+
+extern "C" CCodeMisc *COCGoToLabelFindCpp(CCmpCtrl &cc,const char *name)
+{
+  auto *end=reinterpret_cast<CCodeMisc *>(&cc.coc.coc_next_misc);
+  for (auto *cm=cc.coc.coc_next_misc;cm!=end;cm=cm->next)
+    if ((cm->type==CMT_GOTO_LABEL || cm->type==CMT_ASM_LABEL) &&
+        !StrCmpCpp(reinterpret_cast<const uint8_t *>(cm->str),
+                   reinterpret_cast<const uint8_t *>(name)))
+      return cm;
+  return nullptr;
+}
+
+extern "C" uintptr_t COCFloatConstFindCpp(CCmpCtrl &cc,uint64_t bits)
+{
+  auto *end=reinterpret_cast<CCodeMisc *>(&cc.coc.coc_next_misc);
+  for (auto *cm=cc.coc.coc_next_misc;cm!=end;cm=cm->next)
+    if (cm->type==CMT_FLOAT_CONSTS) {
+      auto *values=cm->float_consts;
+      const auto addr=reinterpret_cast<uintptr_t>(cm->addr);
+      // HolyC equality compares the bits, including signed zero and NaN payloads.
+      for (int64_t i=0;i<cm->num_consts;i++)
+        if (values[i]==bits)
+          return addr+i*sizeof(uint64_t);
+      if (cm->num_consts<int64_t(CM_CONSTS_NUM)) {
+        const auto i=cm->num_consts++;
+        values[i]=bits;
+        return addr+i*sizeof(uint64_t);
+      }
+    }
+  auto *cm=COCMiscNewCpp(cc,CMT_FLOAT_CONSTS);
+  auto *values=static_cast<uint64_t *>(
+      PrsAlloc(MAlloc(CM_CONSTS_NUM*sizeof(uint64_t),CurrentTask()->data_heap)));
+  cm->float_consts=values;
+  values[cm->num_consts++]=bits;
+  return reinterpret_cast<uintptr_t>(cm->addr);
+}
+
+extern "C" void COCDelCpp(CCmpCtrl &cc,CCodeCtrlABI &coc)
+{
+  char *undef=nullptr;
+  QueDelCpp(reinterpret_cast<CQue *>(&coc.coc_head),false);
+  auto *end=reinterpret_cast<CCodeMisc *>(&coc.coc_next_misc);
+  for (auto *cm=coc.coc_next_misc;cm!=end;) {
+    auto *next=cm->next;
+    switch (cm->type) {
+    case CMT_GOTO_LABEL:
+    case CMT_ASM_LABEL:
+      if (!(cm->flags&CMF_DEFINED)) {
+        Free(undef);
+        undef=cm->str;
+        cm->str=nullptr;
+      } else if (!cm->use_cnt) {
+        auto name=reinterpret_cast<uintptr_t>(cm->str);
+        PrintWarnCpp("Unused label %s\n",1,&name,nullptr);
+        LexWarn(cc,"Unused label at ");
+      }
+      break;
+    case CMT_JMP_TABLE: Free(cm->jmp_table); break;
+    case CMT_FLOAT_CONSTS: Free(cm->float_consts); break;
+    case CMT_ARRAY_DIM: LinkedLstDelCpp(cm->dim); break;
+    case CMT_HASH_ENTRY: HashDel(cm->h); break;
+    }
+    Free(cm->str);
+    Free(cm);
+    cm=next;
+  }
+  if (undef) {
+    auto name=reinterpret_cast<uintptr_t>(undef);
+    PrintErrCpp("Undefined goto label %s\n",1,&name,nullptr);
+    Free(undef);
+    LexExceptCpp(cc,"Undefined goto label at ");
+  }
 }
 
 CFloatConsts::~CFloatConsts()

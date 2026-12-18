@@ -221,6 +221,8 @@ extern "C" void CmpCtrlDelCpp(CCmpCtrl *cc)
     return;
   while (cc->lex_include_stk)
     LexFilePopCpp(*cc);
+  LinkedLstDelCpp(cc->htc.next);
+  Free(cc->ps);
   LexSourceDel(*cc);
   Free(cc);
 }

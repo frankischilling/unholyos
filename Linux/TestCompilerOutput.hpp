@@ -220,16 +220,19 @@ constexpr std::string_view var_init_runtime_output =
     "Runtime initializers 3F DONE\n";
 constexpr std::string_view function_ptr_cast_output =
     "Function pointer casts 7F DONE\n";
-constexpr std::string_view direct_cast_exceptions[]{"Compiler"};
+constexpr std::string_view compiler_exception[]{"Compiler"};
 constexpr CTextProbe direct_cast_reject_probe{
     "direct-cast-reject", "/FunctionPtrCastRejectProbe.HC", "", "Direct cast rejected ",
-    "DONE", "Direct cast rejected 1 DONE\n", direct_cast_exceptions, true};
+    "DONE", "Direct cast rejected 1 DONE\n", compiler_exception, true};
 constexpr CTextProbe member_list_probe{
     "member-list", "/MemberListProbe.HC", "", "Member list ", "DONE",
     "Member list 1FFFF DONE\n", {}, true};
 constexpr CTextProbe lex_stream_probe{
     "lex-stream", "/LexStreamProbe.HC", "", "Lex stream ", "DONE",
     "Lex stream 1FFFFF DONE\n", {}, true};
+constexpr CTextProbe prs_lib_probe{
+    "prs-lib", "/PrsLibProbe.HC", "", "Parser library ", "DONE",
+    "Parser library FFFFFFF DONE\n", compiler_exception, true};
 const CTextProbe function_records_probes[]{
     {"function-records", "/FunctionRecordsProbe.HC", "", "FR heaps ", "FR DONE",
      function_records_source_output},
@@ -257,7 +260,10 @@ const CTextProbe function_records_probes[]{
      "Member list 1FFFF DONE\n", {}, true},
     lex_stream_probe,
     {"lex-stream-aot", "/LexStreamProbe.BIN.Z", "", "Lex stream ", "DONE",
-     "Lex stream 1FFFFF DONE\n", {}, true}};
+     "Lex stream 1FFFFF DONE\n", {}, true},
+    prs_lib_probe,
+    {"prs-lib-aot", "/PrsLibProbe.BIN.Z", "", "Parser library ", "DONE",
+     "Parser library FFFFFFF DONE\n", compiler_exception, true}};
 const std::string function_records_aot_output =
     function_records_module_output +
     "FR AOT compile 0\nFR AOT load 1\nFR AOT DONE\n";

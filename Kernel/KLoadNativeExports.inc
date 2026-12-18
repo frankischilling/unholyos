@@ -173,6 +173,7 @@
       KERNEL_EXPORT("SrcEdLink", reinterpret_cast<uintptr_t>(SrcEdLink))
       KERNEL_EXPORT("LinkedLstDelCpp",
        reinterpret_cast<uintptr_t>(LinkedLstDelCpp))
+      KERNEL_EXPORT("QueDelCpp", reinterpret_cast<uintptr_t>(QueDelCpp))
       KERNEL_EXPORT("LinkedLstSizeCpp",
        reinterpret_cast<uintptr_t>(LinkedLstSizeCpp))
       KERNEL_EXPORT("LstMatchCpp", reinterpret_cast<uintptr_t>(LstMatchCpp))

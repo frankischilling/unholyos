@@ -343,6 +343,19 @@ Linux/make_tosz
 
 ## Remaining compiler and Adam work
 
+- HolyC callers can build the parser stacks and circular code queues
+  described in Terry A. Davis's `Kernel/KernelA.HH`. The 17 entry points in
+  [PrsLib.asm](../Compiler/PrsLib.asm) call the implementations in
+  [PrsLib.UCPP](../Compiler/PrsLib.UCPP). As in `Compiler/PrsLib.HC`,
+  `COCPush` copies the queue heads while the links still point into the
+  active compiler control. `COCPopNoFree` restores those heads and gives
+  the caller the saved allocation. `COCFloatConstFind` compares all 64 bits
+  of each constant, including the sign of zero and NaN payloads.
+  [PrsLibProbe.HC](../Linux/Fixtures/PrsLibProbe.HC) exercises those
+  operations, label diagnostics and cleanup in `test-function-records-source`.
+  The native expression parser still uses its recursive state and indexed
+  optimizer. Passing a HolyC queue straight to `COCCompile` and exposing
+  the reference `CCmpCtrl.aot` and `CCmpCtrl.aotc` records remain open.
 - `UAsm.UCPP` supplies the last missing corresponding compiler path,
   building immutable opcode-table views at compiler initialization and
   exposing `Ui`, `U` and `Un` through the loaded compiler module. It

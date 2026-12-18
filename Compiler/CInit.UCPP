@@ -463,11 +463,29 @@ bool CmpGlblsInit(CHashTable *table)
 
 bool CmpLexData(CHashTable *table, CHashClass *task)
 {
+  auto *ps=CmpKernelClass(table,"CPrsStk",sizeof(CPrsStkABI),false);
+  auto *misc=CmpKernelClass(table,"CCodeMisc",sizeof(CCodeMisc),false);
+  auto *abs=CmpKernelClass(table,"CAbsCntsI64",sizeof(CAbsCntsI64),false);
+  auto *undef=CmpKernelClass(table,"CAsmUndefHash",sizeof(CAsmUndefHash),false);
+  auto *stream=CmpKernelClass(table,"CStreamBlk",sizeof(CStreamBlk),false);
+  auto *coc=CmpKernelClass(table,"CCodeCtrl",sizeof(CCodeCtrlABI),false);
   auto *cc=CmpKernelClass(table,"CCmpCtrl",sizeof(CCmpCtrl));
   auto *file=CmpKernelClass(table,"CLexFile",sizeof(CLexFile),false);
   auto *htc=CmpKernelClass(table,"CLexHashTableContext",sizeof(CLexHashTableContext),false);
-  if (!cc || !file || !htc)
+  if (!ps || !misc || !abs || !undef || !stream || !coc || !cc || !file || !htc)
     return false;
+  abs->raw_type=RT_I64;
+  auto *u16=FindType("U16",table);
+  auto *u32=FindType("U32",table);
+  auto *boolean=FindType("Bool",table);
+  auto *fun=FindType("CHashFun",table)+1;
+  auto *member=FindType("CMemberLst",table)+1;
+  auto *sym=FindType("CHashExport",table)+1;
+  auto *dim=FindType("CArrayDim",table)+1;
+  auto *h=FindType("CHash",table)+1;
+  auto *base=FindType("CIntermediateCodeBase",table);
+  auto *ic=FindType("CIntermediateCode",table)+1;
+  auto *f64=FindType("F64",table);
   auto *i64=FindType("I64",table);
   auto *i32=FindType("I32",table);
   auto *u8=FindType("U8",table);
@@ -476,6 +494,40 @@ bool CmpLexData(CHashTable *table, CHashClass *task)
   auto *doc=FindType("CDoc",table)+1;
   auto *entry=FindType("CDocEntry",table)+1;
   const CCmpField members[]{
+    {"ptr",ps,i64,offsetof(CPrsStkABI,ptr)},
+    {"stk",ps,i64,offsetof(CPrsStkABI,stk),255},
+    {"ptr2",ps,i64,offsetof(CPrsStkABI,ptr2)},
+    {"stk2",ps,i64,offsetof(CPrsStkABI,stk2),255},
+    {"next",misc,misc+1,offsetof(CCodeMisc,next)},
+    {"last",misc,misc+1,offsetof(CCodeMisc,last)},
+    {"fwd",misc,misc+1,offsetof(CCodeMisc,fwd)},
+    {"dft",misc,misc+1,offsetof(CCodeMisc,dft)},
+    {"begin",misc,misc+1,offsetof(CCodeMisc,begin)},
+    {"str",misc,u8+1,offsetof(CCodeMisc,str)},
+    {"type",misc,u32,offsetof(CCodeMisc,type)},
+    {"flags",misc,u32,offsetof(CCodeMisc,flags)},
+    {"use_cnt",misc,i64,offsetof(CCodeMisc,use_cnt)},
+    {"addr",misc,u8+1,offsetof(CCodeMisc,addr)},
+    {"st_len",misc,i64,offsetof(CCodeMisc,st_len)},
+    {"num_consts",misc,i64,offsetof(CCodeMisc,num_consts)},
+    {"range",misc,i64,offsetof(CCodeMisc,range)},
+    {"rip",misc,i64,offsetof(CCodeMisc,rip)},
+    {"jmp_table",misc,misc+2,offsetof(CCodeMisc,jmp_table)},
+    {"float_consts",misc,f64+1,offsetof(CCodeMisc,float_consts)},
+    {"dim",misc,dim,offsetof(CCodeMisc,dim)},
+    {"h",misc,h,offsetof(CCodeMisc,h)},
+    {"abs_addres",abs,u16,offsetof(CAbsCntsI64,abs_addres)},
+    {"c_addres",abs,u16,offsetof(CAbsCntsI64,c_addres)},
+    {"externs",abs,u32,offsetof(CAbsCntsI64,externs)},
+    {"next",undef,undef+1,offsetof(CAsmUndefHash,next)},
+    {"hash",undef,sym,offsetof(CAsmUndefHash,hash)},
+    {"next",stream,stream+1,offsetof(CStreamBlk,next)},
+    {"last",stream,stream+1,offsetof(CStreamBlk,last)},
+    {"body",stream,u8+1,offsetof(CStreamBlk,body)},
+    {"coc_next",coc,coc+1,offsetof(CCodeCtrlABI,coc_next)},
+    {"coc_next_misc",coc,misc+1,offsetof(CCodeCtrlABI,coc_next_misc)},
+    {"coc_last_misc",coc,misc+1,offsetof(CCodeCtrlABI,coc_last_misc)},
+    {"coc_head",coc,base,offsetof(CCodeCtrlABI,coc_head)},
     {"next",file,file+1,offsetof(CLexFile,next)},
     {"buf",file,u8+1,offsetof(CLexFile,buf)},
     {"buf_ptr",file,u8+1,offsetof(CLexFile,buf_ptr)},
@@ -488,6 +540,11 @@ bool CmpLexData(CHashTable *table, CHashClass *task)
     {"depth",file,i32,offsetof(CLexFile,depth)},
     {"last_U16",file,u8,offsetof(CLexFile,last_U16)},
     {"pad",file,u8,offsetof(CLexFile,pad),sizeof(CLexFile::pad)},
+    {"next",htc,htc+1,offsetof(CLexHashTableContext,next)},
+    {"old_flags",htc,i64,offsetof(CLexHashTableContext,old_flags)},
+    {"hash_mask",htc,i64,offsetof(CLexHashTableContext,hash_mask)},
+    {"local_var_lst",htc,fun,offsetof(CLexHashTableContext,local_var_lst)},
+    {"fun",htc,fun,offsetof(CLexHashTableContext,fun)},
     {"hash_table_lst",htc,hash,offsetof(CLexHashTableContext,hash_table_lst)},
     {"define_hash_table",htc,hash,offsetof(CLexHashTableContext,define_hash_table)},
     {"local_hash_table",htc,hash,offsetof(CLexHashTableContext,local_hash_table)},
@@ -505,17 +562,39 @@ bool CmpLexData(CHashTable *table, CHashClass *task)
     {"dollar_cnt",cc,i64,offsetof(CCmpCtrl,dollar_cnt)},
     {"cur_help_idx",cc,u8+1,offsetof(CCmpCtrl,cur_help_idx)},
     {"last_U16",cc,i64,offsetof(CCmpCtrl,last_U16)},
+    {"min_line",cc,i64,offsetof(CCmpCtrl,min_line)},
+    {"max_line",cc,i64,offsetof(CCmpCtrl,max_line)},
+    {"last_line_num",cc,i64,offsetof(CCmpCtrl,last_line_num)},
+    {"lock_cnt",cc,i64,offsetof(CCmpCtrl,lock_cnt)},
+    {"char_bmp_alpha_numeric",cc,u32+1,offsetof(CCmpCtrl,char_bmp_alpha_numeric)},
     {"htc",cc,htc,offsetof(CCmpCtrl,htc)},
     {"hash_entry",cc,generic,offsetof(CCmpCtrl,hash_entry)},
+    {"abs_cnts",cc,abs,offsetof(CCmpCtrl,abs_cnts)},
+    {"asm_undef_hash",cc,undef+1,offsetof(CCmpCtrl,asm_undef_hash)},
+    {"local_var_entry",cc,member,offsetof(CCmpCtrl,local_var_entry)},
+    {"lb_leave",cc,misc+1,offsetof(CCmpCtrl,lb_leave)},
     {"cur_buf_ptr",cc,u8+1,offsetof(CCmpCtrl,cur_buf_ptr)},
     {"lex_include_stk",cc,file+1,offsetof(CCmpCtrl,lex_include_stk)},
     {"lex_prs_stk",cc,file+1,offsetof(CCmpCtrl,lex_prs_stk)},
+    {"fun_lex_file",cc,file+1,offsetof(CCmpCtrl,fun_lex_file)},
+    {"next_stream_blk",cc,stream+1,offsetof(CCmpCtrl,next_stream_blk)},
+    {"last_stream_blk",cc,stream+1,offsetof(CCmpCtrl,last_stream_blk)},
     {"pass",cc,i64,offsetof(CCmpCtrl,pass)},
     {"opts",cc,i64,offsetof(CCmpCtrl,opts)},
     {"pass_trace",cc,i64,offsetof(CCmpCtrl,pass_trace)},
     {"saved_pass_trace",cc,i64,offsetof(CCmpCtrl,saved_pass_trace)},
     {"error_cnt",cc,i64,offsetof(CCmpCtrl,error_cnt)},
     {"warning_cnt",cc,i64,offsetof(CCmpCtrl,warning_cnt)},
+    {"cur_ic_float_op_num",cc,i64,offsetof(CCmpCtrl,cur_ic_float_op_num)},
+    {"last_ic_float_op_num",cc,i64,offsetof(CCmpCtrl,last_ic_float_op_num)},
+    {"last_float_op_ic",cc,ic,offsetof(CCmpCtrl,last_float_op_ic)},
+    {"last_dont_pushable",cc,boolean,offsetof(CCmpCtrl,last_dont_pushable)},
+    {"last_dont_popable",cc,boolean,offsetof(CCmpCtrl,last_dont_popable)},
+    {"last_float_op_pos",cc,boolean,offsetof(CCmpCtrl,last_float_op_pos)},
+    {"dont_push_float",cc,boolean,offsetof(CCmpCtrl,dont_push_float)},
+    {"pad",cc,u8,offsetof(CCmpCtrl,pad),4},
+    {"coc",cc,coc,offsetof(CCmpCtrl,coc)},
+    {"ps",cc,ps+1,offsetof(CCmpCtrl,ps)},
     {"aot_depth",cc,i64,offsetof(CCmpCtrl,aot_depth)},
     {"pmt_line",cc,i64,offsetof(CCmpCtrl,pmt_line)},
     {"next_cc",task,cc+1,offsetof(CTask,next_cc)},

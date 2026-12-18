@@ -144,7 +144,7 @@ extern "C" void StreamPrintCpp(const char *fmt, int64_t argc,
   auto &stream = *cc->last_stream_blk;
   auto *text = StrPrintJoin(nullptr, fmt, argc, argv);
   if (!text) {
-    stream.error = true;
+    ++cc->error_cnt;
     return;
   }
   if (!stream.body) {
@@ -162,7 +162,7 @@ extern "C" void StreamPrintCpp(const char *fmt, int64_t argc,
     Free(stream.body);
     stream.body = body;
   } else
-    stream.error = true;
+    ++cc->error_cnt;
   Free(text);
 }
 
