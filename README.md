@@ -22,6 +22,8 @@ UnholyOS, also called BlasphemyOS, is a freestanding C++20 and x86-64 assembly r
 - **Browse and edit source.** DolDoc highlights HolyC, C++, UnholyC++, and NASM. Its source links can open both the rewritten code and the bundled original HolyC. [DolDoc source navigation](UnholyOS-features.md#doldoc-editor-and-source-links)
 - **Programs on the boot media.** Press F1 and choose **Snippets** for six prompt commands, a two-pane file manager, charts and HolyC examples. [Snippets](docs/Snippets.md) · [NeoFetch](Doc/NeoFetch.DD) · [Supplemental discs](docs/Supplemental.md)
 
+![Two-pane file manager showing the FileManager source files on T: and a USB drive on F:](docs/file-manager.png)
+
 ## Run UnholyOS
 
 Build on Linux or Ubuntu under WSL with GNU Make, GCC or Clang with an x86-64 ELF target, GNU binutils, and NASM. Install VMware Workstation for the default interactive setup, or use QEMU.
