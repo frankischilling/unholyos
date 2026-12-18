@@ -256,6 +256,7 @@ export OptPass6HC OptPass6
 export OptPass3HC OptPass3
 export OptIC4HC OptIC4
 export OptPass4HC OptPass4
+export OptPass012HC OptPass012
 export OptLabelFwdHC OptLabelFwd
 export OptClassFwdHC OptClassFwd
 export OptSetNOP1HC OptSetNOP1
@@ -619,6 +620,7 @@ import native F64MulBits __unholyos_sysv.F64MulBits
 import native F64DivBits __unholyos_sysv.F64DivBits
 import native F64AddBits __unholyos_sysv.F64AddBits
 import native F64SubBits __unholyos_sysv.F64SubBits
+import native F64RemBits __unholyos_sysv.F64RemBits
 import native tSCpp __unholyos_sysv.tSCpp
 import native RegWriteCpp __unholyos_sysv.RegWriteCpp
 import native F64CompareBits __unholyos_sysv.F64CompareBits

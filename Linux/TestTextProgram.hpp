@@ -216,6 +216,8 @@ static bool IsLexQueryProbe(std::string_view mode)
          mode == "--opt-stack-reference" || mode == "--opt-stack-module-reference" ||
          mode == "--opt-regs-reference" || mode == "--opt-regs-module-reference" ||
          mode == "--opt-addr-reference" || mode == "--opt-addr-module-reference" ||
+         mode == "--opt-tree-reference" || mode == "--opt-tree-module-reference" ||
+         mode == "--opt-flow-reference" || mode == "--opt-flow-module-reference" ||
          mode == "--asm-fix-reference" || mode == "--asm-fix-module-reference" ||
          mode == "--lex-save-points" || mode == "--lex-save-points-reference" ||
          mode == "--size-offset" || mode == "--size-offset-reference" ||
@@ -380,6 +382,30 @@ static int TestLexQueryProbe(int argc, char **argv, std::string_view mode)
     const CModuleFile source{fs::absolute("Linux/Fixtures/OptAddrProbe.HC"),
                              "OptAddrProbe.HC","opt-addr-source"};
     const auto &probe=mode=="--opt-addr-reference" ? source_probe : module_probe;
+    return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
+  }
+  if (mode=="--opt-tree-reference" || mode=="--opt-tree-module-reference") {
+    constexpr CTextProbe source_probe{"opt-tree","/OptTreeProbe.HC","","Opt tree ",
+        "DONE","Opt tree FFFFF 8A741F31ED47B8C6 338708B10869D411 3253CE3903ED21F4 DONE\n",{},true,"B:/OptTreeProbe.HC"};
+    constexpr CTextProbe module_probe{"opt-tree-module","/OptTreeModuleProbe.HC","",
+        "Opt tree ","Tree AOT DONE",
+        "Opt tree FFFFF 8A741F31ED47B8C6 338708B10869D411 3253CE3903ED21F4 DONE\nTree compile 0\nTree load 1\nTree AOT DONE\n",
+        {},true};
+    const CModuleFile source{fs::absolute("Linux/Fixtures/OptTreeProbe.HC"),
+                             "OptTreeProbe.HC","opt-tree-source"};
+    const auto &probe=mode=="--opt-tree-reference" ? source_probe : module_probe;
+    return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
+  }
+  if (mode=="--opt-flow-reference" || mode=="--opt-flow-module-reference") {
+    constexpr CTextProbe source_probe{"opt-flow","/OptFlowProbe.HC","","Opt flow ",
+        "DONE","Opt flow FFFFFFFF DONE\n",{},true,"B:/OptFlowProbe.HC"};
+    constexpr CTextProbe module_probe{"opt-flow-module","/OptFlowModuleProbe.HC","",
+        "Opt flow ","Flow AOT DONE",
+        "Opt flow FFFFFFFF DONE\nFlow compile 0\nFlow load 1\nFlow AOT DONE\n",
+        {},true};
+    const CModuleFile source{fs::absolute("Linux/Fixtures/OptFlowProbe.HC"),
+                             "OptFlowProbe.HC","opt-flow-source"};
+    const auto &probe=mode=="--opt-flow-reference" ? source_probe : module_probe;
     return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
   }
   if (mode=="--asm-fix-reference" || mode=="--asm-fix-module-reference") {

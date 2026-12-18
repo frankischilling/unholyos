@@ -32,7 +32,7 @@ constexpr int64_t ICF_ARG1_TO_F64=4,ICF_ARG1_TO_INT=8,ICF_ARG2_TO_F64=16,ICF_ARG
 constexpr unsigned ICf_DONT_PUSH_FLOAT0=21,ICf_DONT_POP_FLOAT0=24,RTF_UNSIGNED=1;
 constexpr int64_t ICF_RES_WAS_STK=0x8000,ICF_ARG1_WAS_STK=0x10000,ICF_ARG2_WAS_STK=0x20000,
                   ICF_SWAP=0x100000,ICF_NO_RIP=0x20000000,
-                  ICG_NO_CVT_MASK=0x1FFFFFF00,CCF_NO_REG_OPT=0x40000;
+                  ICG_NO_CVT_MASK=0x1FFFFFF00,CCF_NOT_CONST=0x20000,CCF_NO_REG_OPT=0x40000;
 constexpr uint16_t REG_RSP=4,REG_RBP=5,REG_RIP=16;
 
 extern "C" void PrsPushCpp(CPrsStkABI &ps,int64_t val);
@@ -43,6 +43,16 @@ extern "C" CIntermediateCodeABI *OptFreeCpp(CIntermediateCodeABI *i);
 extern "C" CIntermediateCodeABI *OptLagCpp(CIntermediateCodeABI *i);
 extern "C" CIntermediateCodeABI *OptLag1Cpp(CIntermediateCodeABI *i);
 extern "C" CIntermediateCodeABI *OptLag2Cpp(CIntermediateCodeABI *i);
+extern "C" CIntermediateCodeABI *OptLead1Cpp(CIntermediateCodeABI *i);
+enum : uint8_t { FBO1_NOT_CONST,FBO1_INT,FBO1_F64 };
+extern "C" uint8_t OptFixupBinaryOp1Cpp(CIntermediateCodeABI &i,CIntermediateCodeABI &a,
+                                       CIntermediateCodeABI &b,uint8_t *is_unsigned);
+extern "C" uint8_t OptFixupUnaryOpCpp(CIntermediateCodeABI &i,CIntermediateCodeABI &a,
+                                     uint8_t *is_unsigned);
+extern "C" CIntermediateCodeABI *OptBrZeroCpp(CCmpCtrl &cc,CIntermediateCodeABI &i);
+extern "C" CIntermediateCodeABI *OptBrNotZeroCpp(CCmpCtrl &cc,CIntermediateCodeABI &i);
+extern "C" void OptFixSizeOfCpp(CIntermediateCodeABI &a,CIntermediateCodeABI &push,
+                                CHashClass *type);
 extern "C" int64_t CmpOffset2RegCpp(int64_t offset,const COptReg *reg_offsets);
 extern "C" uint8_t OptFixupBinaryOp2Cpp(CIntermediateCodeABI **a,CIntermediateCodeABI **b);
 extern "C" int64_t CmpRawTypeCpp(CHashClass *type);

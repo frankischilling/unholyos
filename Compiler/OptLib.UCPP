@@ -88,8 +88,6 @@ extern "C" int64_t CmpOffset2RegCpp(int64_t offset,const COptReg *reg_offsets)
   return -1;
 }
 
-enum : uint8_t { FBO1_NOT_CONST,FBO1_INT,FBO1_F64 };
-
 static CHashClass *OptResultClass(const CIntermediateCodeABI &i)
 {
   if (i.ic_flags&ICF_RES_TO_INT)
