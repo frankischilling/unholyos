@@ -460,15 +460,15 @@ void OptLabelUses(CIntermediateCode *code,uint32_t count)
   }
 }
 
-// OptPass3.HC counts label uses in IC_ASM. A MOV to a frame slot does
-// not take the HolyC variable's address or update its register copy.
-static bool OptAsmFrameMove(const uint8_t *bytes,size_t size,size_t &i,
-                            const CHashFun *fun,int width)
+// OptPass3.HC counts label uses in IC_ASM. Fixed frame operands address
+// the original stack slots independently of the HolyC register copies.
+static bool OptAsmOperand(const uint8_t *bytes,size_t size,size_t &i,
+                          const CHashFun *fun,int width,bool high_byte)
 {
-  if (!fun || i==size)
-    return false;
   const auto modrm=bytes[i++];
-  if ((modrm&7)!=5 || (width!=1 && (modrm&0x20)))
+  if (modrm>=0xC0)
+    return (modrm&7)<4 || high_byte;
+  if (!fun || (modrm&7)!=5)
     return false;
   int32_t disp;
   if ((modrm&0xC0)==0x40 && i<size)
@@ -484,8 +484,8 @@ static bool OptAsmFrameMove(const uint8_t *bytes,size_t size,size_t &i,
 
 bool OptAsmRegSafe(const uint8_t *bytes,size_t size,const CHashFun *fun)
 {
-  // Only the four low scratch registers and fixed frame slots are
-  // available here. CAsm::RegSafe rejects pending fixups.
+  // CAsm::RegSafe rejects fixups. Only RAX through RBX and their low
+  // and high bytes are scratch here. REX changes AH..BH to SPL..DIL.
   static_assert((REGG_CLOBBERED&15)==15 && !((OPT_LOCAL_REGS|REGG_STK_TMP)&15));
   for (size_t i=0;i<size;) {
     auto op=bytes[i++];
@@ -500,71 +500,99 @@ bool OptAsmRegSafe(const uint8_t *bytes,size_t size,const CHashFun *fun)
           return false;
         continue;
     }
-    if (op==0x66) {
-      if (i==size || (bytes[i]!=0x89 && bytes[i]!=0x8B))
-        return false;
-      ++i;
-      if (!OptAsmFrameMove(bytes,size,i,fun,2))
-        return false;
-      continue;
-    }
-    // Only REX.W without register extensions. A MOV immediate may
-    // contain arbitrary bytes, including what looks like a prefix.
-    const bool wide=op==0x48;
-    if (wide) {
+    const bool wide=op==0x48,word=op==0x66;
+    if (wide || word) {
       if (i==size)
         return false;
       op=bytes[i++];
     }
+    const int width=wide?8:word?2:4;
+    const size_t literal=word?2:4;
+    if ((0x90<=op && op<=0x93) || op==0x98 || op==0x99) // XCHG, sign extension
+      continue;
     size_t imm=0;
-    switch (op) {
-      case 0x0F:
-        // Without REX, SETcc targets AL through BH. REX changes the
-        // high-byte encodings to SPL, BPL, SIL and DIL.
-        if (!wide && i<size && (bytes[i]&0xF0)==0x90) {
-          ++i;
-          if (i==size || (bytes[i++]&0xF8)!=0xC0)
+    if (op==0x0F) {
+      if (i==size)
+        return false;
+      op=bytes[i++];
+      if (!word && (op==0x31 || op==0xA2)) // RDTSC, CPUID
+        continue;
+      if (!word && op>=0xC8 && op<=0xCB) // BSWAP
+        continue;
+      if (i==size)
+        return false;
+      if (op==0xAF) { // IMUL2 reg,r/m
+        if ((bytes[i]&0x20) || !OptAsmOperand(bytes,size,i,fun,width,false))
+          return false;
+        continue;
+      }
+      if (!wide && !word && (op&0xF0)==0x90) { // SETcc
+        if ((bytes[i++]&0xF8)!=0xC0)
+          return false;
+        continue;
+      }
+      // MOVZX, MOVSX. The destination register has the wider type.
+      if ((op&0xF6)!=0xB6 || (word && (op&1)) || (bytes[i]&0x20) ||
+          !OptAsmOperand(bytes,size,i,fun,1+(op&1),!wide && !(op&1)))
+        return false;
+      continue;
+    }
+    if (op>=0xB8 && op<=0xBB) // MOV r16/32/64,imm
+      imm=width;
+    else if (op>=0xB0 && op<=0xB7 && !wide && !word)
+      imm=1;
+    else if (op<0x40 && (op&6)==4) { // AL or AX/EAX/RAX,imm
+      if (!(op&1) && (wide || word))
+        return false;
+      imm=(op&1)?literal:1;
+    } else {
+      if (i==size)
+        return false;
+      const unsigned reg=(bytes[i]>>3)&7;
+      const bool byte=!(op&1);
+      if (byte && (wide || word))
+        return false;
+      switch (op) {
+        case 0x69: case 0x6B: // IMUL2 with an immediate
+          if (reg>=4)
+            return false;
+          imm=op==0x69?literal:1;
+          break;
+        case 0xC6: case 0xC7: // MOV r/m,imm
+          if (reg)
+            return false;
+          imm=byte?1:literal;
+          break;
+        case 0x80: case 0x81: case 0x83: // arithmetic r/m,imm
+          imm=op==0x81?literal:1;
+          break;
+        case 0xC0: case 0xC1: // shift or rotate by imm8
+          imm=1;
+          break;
+        case 0xD0: case 0xD1: case 0xD2: case 0xD3: // by 1 or CL
+          break;
+        case 0xFE: case 0xFF: // INC, DEC
+          if (reg>1)
             return false;
           break;
-        }
-        // OpCodes.DD requests REX.W for CPUID in 64-bit mode.
-        if (i==size || (bytes[i]!=0x31 && bytes[i]!=0xA2))
-          return false;
-        ++i;
-        break;
-      case 0xB8: case 0xB9: case 0xBA: case 0xBB:
-        imm=wide?8:4;
-        break;
-      case 0xC7: // MOV r/m,imm32
-        if (i==size || (bytes[i++]&0xFC)!=0xC0)
-          return false;
-        imm=4;
-        break;
-      case 0xC1: // Shift or rotate r/m by imm8.
-        if (i==size || (bytes[i++]&0xC4)!=0xC0)
-          return false;
-        imm=1;
-        break;
-      case 0x88: case 0x8A:
-        if (wide || !OptAsmFrameMove(bytes,size,i,fun,1))
-          return false;
-        break;
-      case 0x89: case 0x8B:
-        if (i<size && bytes[i]<0xC0) {
-          if (!OptAsmFrameMove(bytes,size,i,fun,wide?8:4))
+        case 0xF6: case 0xF7: // TEST, NOT, NEG, MUL, IMUL, DIV, IDIV
+          if (!reg)
+            imm=byte?1:literal;
+          else if (reg==1)
             return false;
           break;
-        }
-        [[fallthrough]];
-      case 0x01: case 0x03: case 0x09: case 0x0B: // ADD, OR
-      case 0x21: case 0x23: case 0x29: case 0x2B: // AND, SUB
-      case 0x31: case 0x33: case 0x39: case 0x3B: // XOR, CMP
-      case 0x85: // TEST
-        // Mod=11 and neither three-bit register field exceeds RBX.
-        if (i==size || (bytes[i++]&0xE4)!=0xC0)
-          return false;
-        break;
-      default:
+        case 0x63: // MOVSXD
+          if (!wide || reg>=4 || !OptAsmOperand(bytes,size,i,fun,4,false))
+            return false;
+          continue;
+        default:
+          // ADD, OR, ADC, SBB, AND, SUB, XOR, CMP, TEST, XCHG and MOV.
+          if (!((op<0x40 && (op&7)<4) || (op>=0x84 && op<=0x8B)) ||
+              (!byte && reg>=4))
+            return false;
+          break;
+      }
+      if (!OptAsmOperand(bytes,size,i,fun,byte?1:width,byte))
         return false;
     }
     if (imm>size-i)

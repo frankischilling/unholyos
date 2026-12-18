@@ -1275,7 +1275,11 @@ private:
         form.last += ins.arg1 == ARGT_STI ? a.reg : b.reg;
       else
         return;
-    } else if (ins.slash_val != SV_NONE)
+    // In Asm.HC a lone R32 or R64 without +R leaves the opcode
+    // unchanged. OpCodes.DD uses this form for BSWAP.
+    } else if (ins.slash_val != SV_NONE &&
+               !(argc==1 && ins.slash_val==SV_R_REG &&
+                 (ins.arg1==ARGT_R32 || ins.arg1==ARGT_R64)))
       return;
 
     if ((form.operand_prefix || form.addr_prefix) &&

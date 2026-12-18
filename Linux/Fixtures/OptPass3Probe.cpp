@@ -868,6 +868,45 @@ void AssemblyFrameProbe()
   constexpr uint8_t moves[]{0x48,0x8B,0x55,16,0x48,0x89,0x55,0xF8,0x90,0x49,0x89,0xC1};
   Check(OptAsmRegSafe(moves,9,&p.fun) && !OptAsmRegSafe(moves,sizeof(moves),&p.fun),
         "frame loads and stores do not hide a write to R9");
+
+  for (unsigned reg=0;reg<8;reg++) {
+    for (unsigned rm=0;rm<8;rm++) {
+      const auto modrm=uint8_t(0xC0|(reg<<3)|rm);
+      uint8_t extend[]{0x48,0x0F,0xB6,modrm};
+      Check(OptAsmRegSafe(extend,4)==(reg<4 && rm<4) &&
+            OptAsmRegSafe(extend+1,3)==(reg<4),"MOVZX rejects SPL through DIL");
+      extend[2]=0xBF;
+      Check(OptAsmRegSafe(extend+1,3)==(reg<4 && rm<4),
+            "MOVSX must read a scratch word");
+      uint8_t add[]{0x66,0x13,modrm};
+      Check(OptAsmRegSafe(add,3)==(reg<4 && rm<4),"ADC needs two scratch words");
+      uint8_t unary[]{0x48,0xFF,modrm};
+      Check(OptAsmRegSafe(unary,3)==(reg<2 && rm<4),
+            "INC and DEC exclude indirect calls, jumps and pushes");
+      unary[1]=0xF7;
+      Check(OptAsmRegSafe(unary,3)==(reg>=2 && rm<4),
+            "negation, products and division take a single operand");
+    }
+  }
+  for (int disp:{-9,-8,-4,-2,-1,0,8,15,16,24,25,28,30,31,32}) {
+    const auto d=uint8_t(disp);
+    auto fits=[&](int width) {
+      return disp<=-width || (disp>=16 && disp+width<=32);
+    };
+    uint8_t narrow[]{0x48,0x0F,0xB7,0x55,d};
+    Check(OptAsmRegSafe(narrow,5,&p.fun)==fits(2),"MOVZX checks the source width");
+    uint8_t sign[]{0x48,0x63,0x4D,d};
+    Check(OptAsmRegSafe(sign,4,&p.fun)==fits(4),"MOVSXD reads four bytes");
+    uint8_t store[]{0x48,0xC7,0x45,d,0x49,0x89,0xC1,0xCC,0x49,0x89,0xC1};
+    for (size_t n=1;n<=sizeof(store);n++)
+      Check(OptAsmRegSafe(store,n,&p.fun)==(n==8 && fits(8)),
+            "MOV consumes imm32 and writes a complete qword");
+    uint8_t rotate[]{0x66,0xC1,0x4D,d,3};
+    Check(!OptAsmRegSafe(rotate,4,&p.fun) &&
+          OptAsmRegSafe(rotate,5,&p.fun)==fits(2),"ROR requires an entire count");
+    uint8_t inc[]{0xFE,0x45,d};
+    Check(OptAsmRegSafe(inc,3,&p.fun)==fits(1),"INC fits the final byte");
+  }
 }
 
 void AssemblyLocalsProbe()
@@ -909,7 +948,9 @@ void AssemblyLocalsProbe()
           "MOV r64,imm32 requires group zero");
     uint8_t bytes[]{0x90,uint8_t(i),0x9D};
     Check(OptAsmRegSafe(bytes,sizeof(bytes))==
-          (i==0x90 || i==0x9C || i==0x9D || i==0xF5 || (0xF8<=i && i<=0xFB)),
+          ((i>=0x90 && i<=0x93) || i==0x98 || i==0x99 ||
+           i==0x9C || i==0x9D || i==0xF5 || (0xF8<=i && i<=0xFB) ||
+           (i>=0xB0 && i<=0xB7) || (i<0x40 && (i&7)==4)),
           "unknown instructions keep the frame");
     bytes[0]=0xF3;
     Check(OptAsmRegSafe(bytes,sizeof(bytes))==(i==0x90),
