@@ -1076,9 +1076,10 @@ constexpr CTextProbe compiler_pass_trace_probe{
     "compiler-pass-trace", "/CompilerPassTraceProbe.HC", "", "Compiler pass trace ", "DONE",
     "Compiler pass trace 7F 7F 1 3 DONE\n", {}, true};
 
+constexpr std::string_view task_output_exceptions[]{"LogTag","Hidden"};
 constexpr CTextProbe task_output_probes[]{
     {"task-output", "/TaskOutputProbe.HC", "", "Task output ", "DONE",
-     "Task output 4F DONE\n", {}, true},
+     "Task output 6CF DONE\n",task_output_exceptions,true},
     {"char-echo", "/CharEchoProbe.HC", "", "Character echo ", "DONE",
      "Character echo 3F 2 2 DONE\n", {}, true}};
 

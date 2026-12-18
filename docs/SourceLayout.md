@@ -8665,6 +8665,15 @@ server starts, and single-user mode suppresses those calls. The native
 boot path sends early cross-task diagnostics to serial while Adam is
 still starting.
 
+`Kernel/KExcept.HC::throw` supplies eight callers to a format string
+with six `%p` fields. Once the Adam server starts, `PrepareException`
+uses that format before the catch runs. A non-Adam caller waits for
+Adam and posts a job with `JOBf_WAKE_MASTER`. The server wakes the
+caller after publishing the result. The separate serial trace retains
+all eight addresses. Native frames can name C++ or assembly adapters
+where the HolyC image would name a compiled function. `no_log` skips
+both traces.
+
 `Kernel/KTask.UCPP::UserTaskCont` uses the task's own output document and
 the `DocUnlock` import from `Kernel/KExts.HC` during exception recovery.
 `Adam/DolDoc/MakeDoc.UCPP` binds the HolyC entries when DolDoc starts.
