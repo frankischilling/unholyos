@@ -48,4 +48,8 @@ PrsGlblProbe
 PrsGuardProbe
 PrsBlockProbe
 PrsInlineProbe
+PrsBufProbe
+PrsLinkProbe
+PrsUnitProbe
+PrsRecoverProbe
 AsmFixProbe

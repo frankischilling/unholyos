@@ -993,13 +993,33 @@ previous compiler context. If a `CMPF_ASM_BLK` error reaches an outer
 `catch`, the handler can inspect the active controller and bytes already
 emitted. The two records live on the guest heap for that reason.
 
-`CmpBuf` uses the native module parser. It shares the block copy and
-symbol fixups with the file writer. The in-memory result retains source
-links and the widths of absolute addresses. Switch code and wide jump
-tables use 32-bit addresses as in `BackC.HC` and `OptPass789A.HC`.
+`CmpBuf` attaches a controller to the task's compiler queue. `CmpJoin`
+gives the module a private symbol table over `cmp.asm_hash`. It calls
+`LexStmt2Bin` for each statement and adds an `IET_MAIN` record for
+each callable result, including offset zero. `AOTGlblsResolve` patches
+forward calls and collects imports and exports. The in-memory result
+retains source links, call widths, heap references and the nested
+assembly queue. A direct JIT call parses one statement into the
+caller's instruction queue. The file writer still uses
+`CmpJoinNative` with the indexed parser and preloaded declarations.
+
+On a compiler error, `CmpJoinAbort` unwinds pending stream contexts
+before releasing the module tables. A stream can borrow the task's
+symbol table. `CmpBuf` removes and frees its controller on both exits.
+The reference only calls `CmpCtrlDel` after success. The direct
+`CMPF_ASM_BLK` error path still leaves its records for the outer handler.
+
 `CmpJoinProbe.HC` checks the records and executes the returned code.
 The DVD runs use `TestBoot --cmp-join-reference` and
 `TestBoot --cmp-join-module-reference`.
+`PrsBufProbe.HC` calls through a forward declaration and inspects two
+inline assembly blocks. `PrsLinkProbe.HC` checks 32-bit and 64-bit
+imports and global data heap references. `PrsUnitProbe.HC` follows
+a JIT statement into `ExeCmdLine` and checks three AOT entry points
+selected by directives. `PrsRecoverProbe.HC` compiles and executes a
+fresh buffer after each of four errors. The reference modes use
+`--prs-<name>-reference` and `--prs-<name>-module-reference` with
+`buf`, `link`, `unit` or `recover`.
 
 `Compiler/CMain.UCPP` implements the two assembly fixup calls from
 `Compiler/CMain.HC`. `CmpFixUpJITAsm` applies the address of the block,
@@ -2289,8 +2309,10 @@ The original `DocCodeTools.HC` loads. `Adam/DolDoc/DocTree.HC::ExeDoc`
 uses the compiler queue fields from `Kernel/KernelA.HH`.
 `Compiler/CInit.UCPP` publishes the task's queue links and the compiler's
 links and options. The HolyC entry for `Kernel/KTask.HC::ExeCmdLine`
-uses the native terminal's statement loop when native compiler imports
-are bound. With the original compiler, it calls the HolyC `LexStmt2Bin`.
+looks up the loaded compiler's `LexStmt2Bin` in the task table.
+The linked lexer evaluates `#if` and `#assert` with `LexExpression`
+and uses this same command loop for `#exe` in `PrsStreamBlk`.
+The native terminal and `ExeCmdLineRun` still use the indexed loop.
 `Compiler/AsmInit.UCPP` also exposes the run-level indices and masks from
 `Kernel/KernelA.HH` so the original `Adam/MakeAdam.HC` can set `RLf_DOC`.
 HolyC sees the original `RLF_FULL_HEAPS` value of `0x50`. The native
@@ -2361,7 +2383,7 @@ and increments the active compiler's warning count. `HashEntrySize2`
 exposes the same per-entry accounting used by `HashTableSize2`.
 
 `LexStmt2Bin` follows the public declaration in `CompilerB.HH` and
-adapts the native statement parser to the HolyC stack convention.
+passes the caller's compiler record to the linked statement parser.
 It writes a full `I64` type and returns `INVALID_PTR` for a statement
 that emits no callable code. `CMPF_PRS_SEMICOLON` checks and consumes the
 terminator. `CMPF_ONE_ASM_INS` stops at the first token outside the assembly

@@ -473,13 +473,12 @@ Linux/make_tosz
   guest's assembly blocks, labels and import queues.
   [AsmFixProbe.HC](../Linux/Fixtures/AsmFixProbe.HC) checks address
   adjustments, grouped imports, exports and branch limits.
-- HolyC can call `CmpJoin` for assembly blocks and `CmpBuf` for source
-  strings. [CmpJoinProbe.HC](../Linux/Fixtures/CmpJoinProbe.HC) covers
-  nested blocks, compiler errors, imports, source links and generated
-  functions. The native module parser still builds segment records and
-  preloads runtime declarations. Direct JIT calls to `CmpJoin` assume
-  assembly, as in the callers in `Compiler/PrsStmt.HC`. Full project
-  compilation through this interface remains unverified.
+- HolyC calls to `CmpJoin`, `CmpBuf` and `ExeCmdLine` use the linked
+  parser. [CmpJoinProbe.HC](../Linux/Fixtures/CmpJoinProbe.HC) and the
+  buffer probes cover nested assembly, forward calls, data heap records,
+  import widths, generated source and error recovery. The native file
+  compiler still builds indexed segments and preloads declarations.
+  Full project compilation through the linked parser remains unverified.
 - `Compiler/AsmInit.UCPP` and `CInit.UCPP` expose `AsmPrsInsFlags`,
   `AsmHashLoad`, `CmpLoadDefines` and `CmpFillTables` to HolyC.
   [AsmInitProbe.HC](../Linux/Fixtures/AsmInitProbe.HC) builds a custom
