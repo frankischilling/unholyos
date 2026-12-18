@@ -76,12 +76,24 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
     test.cmd("DocClear(,1);");
     test.enter_setup("source_path=DocLinkFile(\""+link+"\");");
     test.cmd(R"("Source path %d %s\n",*source_path==blkdev.boot_drv_let,source_path+1;)");
-    test.wait_text("Source path 1 :/"+path);
+    auto output=test.visible(test.wait_text("Source path 1 :/"));
+    if (output.find("Source path 1 :/"+path)==std::string::npos)
+      throw std::runtime_error("Wrong destination for "+link+"\n"+output);
     test.cmd("Free(source_path);");
   };
   verify_source("MN:Bsf","Kernel/KernelB.HH.Z");
   verify_source("MN:progress4_max","Kernel/KernelB.HH.Z");
   verify_source("MN:IC_ADD","Compiler/CompilerA.HH.Z");
+  verify_source("MN:KeyDevInit","Kernel/KeyDev.UCPP");
+  verify_source("MN:EdInsLink","Adam/DolDoc/DocWidgetWiz.UCPP");
+  verify_source("MN:LexGetChar","Compiler/Lex.asm");
+  verify_source("FI:::/Kernel/KMain.HC","Doc/Source/Kernel/KMain.HC.Z");
+  test.enter_setup(R"(Ed("MN:SysGrInit");)");
+  test.wait_text("static bool SysGrInit()");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("MN:ICU8");)");
+  test.wait_text("HOLYC_CPP ICU8HC,ICU8Cpp,2");
+  test.key("shift-esc");
   verify_source("MN:ChkDskConfirm","Adam/ABlkDev/DskChk.HC");
   verify_source("MN:ROUND_DRV_TO","Adam/ABlkDev/DskPrt.HC");
   verify_source("MN:ChkDsk","Doc/Source/Adam/ABlkDev/ChkDsk.HC.Z");

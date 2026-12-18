@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace fs=std::filesystem;
@@ -18,6 +19,16 @@ struct CSourceLink
   unsigned rank;
   bool ambiguous=false;
 };
+
+template<class T,class K>
+static void AddSymbol(T &symbols,const K &key,const std::string &file,unsigned line,unsigned rank)
+{
+  auto [symbol,added]=symbols.try_emplace(key,CSourceLink{file,line,rank});
+  if (!added && symbol->second.rank<rank)
+    symbol->second={file,line,rank};
+  else if (!added && symbol->second.rank==rank)
+    symbol->second.ambiguous=true;
+}
 
 static void EmitTopic(std::ostream &out,std::string_view name,
                       std::string_view file,unsigned line)
@@ -138,27 +149,31 @@ static void NativeRecords(const std::string &path,
   }
 }
 
-// A HolyC entry point may have an assembly adapter and a C++ body. Use the
-// body for MN links when its name and source path both match the original.
-static void NativeRoutines(const std::string &path,
-                           std::map<std::string,CSourceLink> &routines)
+using CRoutines=std::map<std::pair<std::string,std::string>,CSourceLink>;
+
+// Link to the body even when the routine is private to this translation
+// unit. The same name in a different file belongs to a different link.
+static void NativeRoutines(const std::string &path,CRoutines &routines)
 {
   std::ifstream in(path);
   if (!in)
     throw std::runtime_error("Could not open "+path);
   static const std::regex signature(
-      R"(^extern\s+"C"\s+[^;{}(]*[ *&]([A-Za-z_]\w*)\s*\()");
+      R"(^(?:extern\s+"C"\s+[^;{}(]*|(?:static\s+)?(?:inline\s+)?(?:const\s+)?[A-Za-z_]\w*))"
+      R"([\t *&]+([A-Za-z_]\w*)\s*\()");
+  const auto original="Doc/Source/"+path.substr(0,path.size()-5)+".HC";
   bool block=false;
   std::string row,name;
-  unsigned start=0;
+  unsigned start=0,rank=0;
   for (unsigned line=1;std::getline(in,row);++line) {
     StripComments(row,block);
-    if (row.starts_with("extern")) {
+    if (!row.empty() && row.find_first_not_of(" \t\r")==0) {
       std::smatch match;
-      name.clear();
       if (std::regex_search(row,match,signature)) {
         name=match[1].str();
-        if (name.ends_with("Cpp"))
+        // Prefer the guest entry point over a private helper such as ICU8.
+        rank=row.starts_with("extern");
+        if (rank && name.ends_with("Cpp"))
           name.resize(name.size()-3);
         start=line;
       }
@@ -168,11 +183,8 @@ static void NativeRoutines(const std::string &path,
     const auto end=row.find_first_of(";{}");
     if (end==row.npos)
       continue;
-    if (row[end]=='{') {
-      auto [symbol,added]=routines.try_emplace(name,CSourceLink{path,start,0});
-      if (!added)
-        symbol->second.ambiguous=true;
-    }
+    if (row[end]=='{')
+      AddSymbol(routines,std::pair{original,name},path,start,rank);
     name.clear();
   }
 }
@@ -194,7 +206,8 @@ try {
   const std::regex named(R"(^(?:#define|(?:public\s+)?(?:[IU]\d+i?\s+)?(?:class|union))\s+([A-Za-z_]\w*))");
   const std::regex routine(R"(^(?:public\s+)?(?:(extern|import|_(?:extern|intern)\s+\w+)\s+)?(?:(?:inline|interrupt)\s+)*[A-Za-z_]\w*[\t *]+([A-Za-z_]\w*)\s*\()");
   const std::regex label(R"(^([A-Za-z_]\w*)::)");
-  std::map<std::string,CSourceLink> symbols,native,routines;
+  std::map<std::string,CSourceLink> symbols,native;
+  CRoutines routines;
   std::set<std::string> records;
   std::map<std::string,std::vector<CSourceLink>> topics;
   std::ifstream inputs(argv[5]);
@@ -256,12 +269,7 @@ try {
         // PrsFunJoin records the lexer position just after '('. LexGetChar
         // has already counted a newline there, even before the first argument.
         const unsigned location=line+(function && newline && size_t(match.length())==row.size());
-        auto [symbol,added]=symbols.try_emplace(match[function ? 2 : 1].str(),
-                                               CSourceLink{file,location,rank});
-        if (!added && symbol->second.rank<rank)
-          symbol->second={file,location,rank};
-        else if (!added && symbol->second.rank==rank)
-          symbol->second.ambiguous=true;
+        AddSymbol(symbols,match[function ? 2 : 1].str(),file,location,rank);
       }
       if (nul!=row.npos)
         break;
@@ -279,14 +287,14 @@ try {
     if (found!=native.end() && !found->second.ambiguous && !symbols.at(name).ambiguous)
       symbols.at(name)=found->second;
   }
-  for (const auto &[name,body]:routines) {
-    auto found=symbols.find(name);
-    if (found==symbols.end() || found->second.ambiguous || body.ambiguous)
+  for (auto &[name,link]:symbols) {
+    constexpr std::string_view prefix="Doc/Source/";
+    if (link.ambiguous || !link.file.starts_with(prefix) ||
+        installed.contains(std::string_view(link.file).substr(prefix.size())))
       continue;
-    auto &link=found->second;
-    const auto original=body.file.substr(0,body.file.size()-5)+".HC";
-    if (link.file=="Doc/Source/"+original && !installed.contains(original))
-      link=body;
+    auto found=routines.find({link.file,name});
+    if (found!=routines.end() && !found->second.ambiguous)
+      link=found->second;
   }
   LoadAnchors(argv[2],root,symbols);
   std::ofstream sym_out(argv[3]),topic_out(argv[4]);
