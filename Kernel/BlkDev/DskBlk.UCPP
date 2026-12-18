@@ -166,8 +166,11 @@ static CBlkResult BlkTransferHeld(CDrv *dv,uint8_t *dst,const uint8_t *src,
   CBlkResult result=CBlkResult::Done;
   if (src)
     result=BlkDevWriteBytesInternal(*bd,src,pos,bytes,fat_origin,nullptr,false);
-  else if (!BlkDevReadBytes(*bd,dst,pos,bytes))
-    result=bd->type==BDT_ATA?CBlkResult::ATAError:CBlkResult::Rejected;
+  else if (bd->type==BDT_ATA || bd->type==BDT_ATAPI) {
+    if (!ATARBlks(*dv,dst,blk,count))
+      return bd->type==BDT_ATA?CBlkResult::ATAError:CBlkResult::Rejected;
+  } else if (!BlkDevReadBytes(*bd,dst,pos,bytes))
+    return CBlkResult::Rejected;
   if (result==CBlkResult::ATAError || result==CBlkResult::Rejected)
     return result;
   uint64_t time=tSCpp();

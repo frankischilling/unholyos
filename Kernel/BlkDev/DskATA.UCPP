@@ -777,6 +777,70 @@ bool ATAPIReadBlks2(CBlkDev &bd, uint8_t *buf, uint32_t lba,
   return false;
 }
 
+struct CATAPIRead
+{
+  uint64_t first,sectors;
+};
+
+static constexpr CATAPIRead ATAPIReadRange(uint64_t blk,uint64_t end,uint64_t max_reads)
+{
+  constexpr uint64_t spc=DVD_BLK_SIZE/BLK_SIZE;
+  const uint64_t blk2=blk<=max_reads?0:(blk-max_reads)&~(spc-1);
+  uint64_t l2=2*max_reads+2*spc;
+  if (l2>end-blk2)
+    l2=end-blk2;
+  return {blk2,(l2+spc-1)/spc};
+}
+
+// HolyC can override max_reads with a value that spans a partial sector.
+static_assert(ATAPIReadRange(117,512,7).sectors==6);
+static_assert(ATAPIReadRange(511,512,8).sectors==3);
+
+static bool ATAPIReadBlks(CDrv &dv,uint8_t *buf,uint64_t blk,uint64_t cnt,
+                          CATAPIRead range,uint8_t *dvd_buf)
+{
+  constexpr uint64_t spc=DVD_BLK_SIZE/BLK_SIZE;
+  auto &bd=*dv.bd;
+  const auto [blk2,n]=range;
+  if (blk2/spc>UINT32_MAX || !ATAPIReadBlks2(bd,dvd_buf,blk2/spc,n))
+    return false;
+  if (bd.flags&BDF_READ_CACHE)
+    DskCacheAddCpp(&dv,dvd_buf,blk2,n*spc);
+  MemCpy(buf,dvd_buf+(blk-blk2)*BLK_SIZE,cnt*BLK_SIZE);
+  return true;
+}
+
+// BlkRead has already consumed the cached prefix and suffix. Each remaining
+// batch gets its own read, even where two DVD windows overlap.
+bool ATARBlks(CDrv &dv,uint8_t *buf,uint64_t blk,uint64_t cnt)
+{
+  auto &bd=*dv.bd;
+  if (bd.type==BDT_ATA)
+    return ATAReadBytes(bd,buf,blk*BLK_SIZE,cnt*BLK_SIZE);
+  const uint64_t max_reads=bd.max_reads;
+  const uint64_t end=uint64_t(dv.drv_offset)+dv.size;
+  if (!max_reads || max_reads>0x800*4 || bd.blk_size!=DVD_BLK_SIZE ||
+      bd.max_blk<0 || end>uint64_t(bd.max_blk)+1 || blk>=end || cnt>end-blk)
+    return false;
+  // Later batches can only get shorter as the end of the volume approaches.
+  auto range=ATAPIReadRange(blk,end,max_reads);
+  auto *dvd_buf=MAlloc(range.sectors*DVD_BLK_SIZE,CurrentTask()->data_heap);
+  if (!dvd_buf)
+    return false;
+  while (cnt) {
+    const uint64_t n=cnt>max_reads?max_reads:cnt;
+    if (!ATAPIReadBlks(dv,buf,blk,n,range,dvd_buf))
+      break;
+    buf+=n*BLK_SIZE;
+    blk+=n;
+    cnt-=n;
+    if (cnt)
+      range=ATAPIReadRange(blk,end,max_reads);
+  }
+  Free(dvd_buf);
+  return !cnt;
+}
+
 bool ATAPIReadBytes(CBlkDev &bd, uint8_t *buf, uint64_t pos, size_t bytes)
 {
   uint64_t limit = (uint64_t(bd.max_blk) + 1) * BLK_SIZE;
