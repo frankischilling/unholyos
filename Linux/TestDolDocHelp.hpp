@@ -32,6 +32,15 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.key("shift-esc");
   test.key("shift-esc");
   test.wait_text("/Home>");
+  test.enter_setup(R"(Ed("MN:TaskRegAddr");)");
+  test.wait_text("I64 *TaskRegAddr(CTask *task,I64 reg_num)");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("FF:::/Kernel/KDbg.UCPP,TaskRegAddr");)");
+  test.wait_text("int64_t *TaskRegAddr(CTask *task");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("FF:::/Kernel/KDbg.asm,TaskRegAddrHC:2");)");
+  test.wait_text("HOLYC_CPP TaskRegAddrHC,TaskRegAddr,2");
+  test.key("shift-esc");
   test.enter_setup(R"(Ed("MN:UpdateRegVarImg");)");
   test.wait_text("U0 UpdateRegVarImg(CHashFun *tmpf");
   test.key("shift-esc");

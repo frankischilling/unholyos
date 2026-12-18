@@ -241,6 +241,7 @@ public:
     link_source=ReadSource("Linux/Fixtures/DocLinkSources/Adam/DolDoc/DocLink.HC");
     find_source=ReadSource("Linux/Fixtures/DocLinkSources/Adam/DolDoc/DocFind.HC");
     debug_source=ReadSource("Linux/Fixtures/DocLinkSources/Adam/ADbg.HC");
+    ReadKernelDebugger();
     boot_symbols=&symbols;
     const auto ode = ReadText("Adam/AMathODE.HC");
     const std::regex define(R"((?:^|\n)#define[ \t]+(\w+)[ \t]+([^\r\n]+))");
@@ -300,6 +301,7 @@ public:
     Check(registry_symbols.size()==27,"Missing registry or install declarations");
     Check(doc_symbols.size()==37,"Missing terminal, link or editor definitions");
     Check(debug_symbols.size()==6,"Missing Adam debugger definitions");
+    Check(kernel_debug_symbols.size()==37,"Missing kernel debugger definitions");
     Check(draw_std_ms &&
               ReadPhysical<1>(vm, graphics + offsetof(CGrGlbls, fp_draw_ms))[0] ==
                   draw_std_ms,
@@ -445,6 +447,13 @@ private:
   CSourceLines sound_source,shortcut_source,screen_source,recording_source;
   CSourceLines registry_source,install_source,term_source,link_source,find_source,debug_source;
   std::set<std::string> registry_symbols,doc_symbols,debug_symbols;
+  std::set<std::string> kernel_debug_symbols;
+  struct CDebugDeclaration {
+    std::string link,help;
+    bool published;
+    unsigned argc,flags;
+  };
+  std::map<std::string,CDebugDeclaration> kernel_debug;
   std::set<std::string> sound_functions,sound_defines,shortcut_functions,screen_functions;
   std::set<std::string> recording_functions,speaker_functions;
   std::set<std::string> task_symbols;
@@ -578,6 +587,36 @@ private:
   std::set<std::string> startup_defines;
   std::pair<uint64_t, uint64_t> compiler_payload{};
   std::map<std::string, uint64_t> home_functions, home_exports;
+
+  void ReadKernelDebugger()
+  {
+    const auto headers=ReadSource("Linux/Fixtures/DocLinkSources/Kernel/KernelC.HH");
+    const std::regex definition(R"(^(public )?\w+ \*?(\w+)\(([^)]*)\))");
+    for (std::string file:{"KDbg.HC","KMisc.HC","Display.HC"}) {
+      const auto path="Linux/Fixtures/DocLinkSources/Kernel/"+file;
+      const auto source=ReadSource(path.c_str());
+      for (size_t i=0;i<source.size();i++) {
+        std::smatch match;
+        if (!std::regex_search(source[i].first,match,definition))
+          continue;
+        const auto name=match[2].str(),args=match[3].str();
+        for (const auto &[line,help]:headers) {
+          if (!help.starts_with("Debugging") ||
+              !(line.starts_with("public extern ") || line.starts_with("extern ")) ||
+              (line.find(" "+name+"(")==line.npos && line.find("*"+name+"(")==line.npos))
+            continue;
+          const bool variadic=args.ends_with(",...");
+          const unsigned argc=!args.empty()+std::count(args.begin(),args.end(),',')-variadic;
+          const unsigned flags=variadic ? FF_DOT_DOT_DOT : argc ? FF_RET1 : 0;
+          const auto link="FL:::/Doc/Source/Kernel/"+file+".Z,"+std::to_string(i+1);
+          kernel_debug.emplace(name,CDebugDeclaration{
+              link,help,line.starts_with("public "),argc,flags});
+          break;
+        }
+      }
+    }
+    Check(kernel_debug.size()==37,"Kernel debugger declaration set changed");
+  }
 
   static CSourceLines ReadSource(const char *path)
   {
@@ -1568,6 +1607,16 @@ private:
                 Check((uint16_t(fun[10]>>48)&(FF__EXTERN|FF_RET1))==(FF__EXTERN|FF_RET1) &&
                           !fun[5] && fun[19]==boot_symbols->exports.at(name),
                       ("Invalid report binding "+name).c_str());
+                adam_runtime.insert(name);
+              } else if (auto it=kernel_debug.find(name);it!=kernel_debug.end()) {
+                const auto &entry=it->second;
+                Check(link==entry.link && fun[4] && ReadGuestName(vm,fun[4])==entry.help &&
+                          bool(fun[2]&HTF_PUBLIC)==entry.published && !(fun[2]&HTF_UNRESOLVED) &&
+                          !fun[5] && !fun[6] && uint32_t(fun[17])==entry.argc &&
+                          uint16_t(fun[10]>>48)==entry.flags &&
+                          fun[19]==boot_symbols->exports.at(name) &&
+                          kernel_debug_symbols.insert(name).second,
+                      ("Invalid kernel debugger binding "+name).c_str());
                 adam_runtime.insert(name);
               } else if (link.starts_with("FL:::/Doc/Source/Kernel/KMisc.HC.Z,")) {
                 Check((uint16_t(fun[10]>>48)&(FF__EXTERN|FF_RET1))==(FF__EXTERN|FF_RET1) &&

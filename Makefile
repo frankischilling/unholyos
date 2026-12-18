@@ -95,7 +95,7 @@ TEST_KERNEL_MAP := $(BUILD)/Linux/KernelTest.MAP
 COMPILER_MAP := $(BUILD)/Compiler/Compiler.MAP
 NATIVE_CODE := $(ASM_SRC) $(CXX_SRC) $(COMPILER_ASM_SRC) $(COMPILER_CXX_SRC) $(HDD_BOOT_SOURCES)
 NATIVE_MAP_SOURCES := $(sort $(NATIVE_CODE) Kernel/KernelA.inc \
-	Kernel/KLoadExports.inc Kernel/KLoadNativeExports.inc Adam/DolDoc/DocExports.inc Compiler/RuntimeDisk.inc Compiler/RuntimeDocFind.inc \
+	Kernel/KLoadExports.inc Kernel/KLoadNativeExports.inc Adam/DolDoc/DocExports.inc Compiler/RuntimeDebugger.inc Compiler/RuntimeDisk.inc Compiler/RuntimeDocFind.inc \
 	$(patsubst ./%,%,$(wildcard $(addsuffix *.UHPP,$(sort $(dir $(NATIVE_CODE)))))))
 NATIVE_MAP_FILES := $(KERNEL_MAP) $(COMPILER_MAP) $(NATIVE_MAP_SOURCES)
 NATIVE_MAP_ARGS := --compress-at Kernel/Kernel.MAP.Z $(KERNEL_MAP) \
@@ -295,7 +295,7 @@ HELP_IDX_TEST_ISO := $(BUILD)/help-idx-test.iso
 SOURCE_MAP_TEST_ISO := $(BUILD)/source-map-test.iso
 RAW_VGA_PROBE := Linux/Fixtures/RawVGAProbe.HC
 RAW_VGA_TEST_ISO := $(BUILD)/raw-vga-test.iso
-RAW_REPORT_PROBES := $(addprefix Linux/Fixtures/,RawReportProbe.HC PromptInputProbe.HC)
+RAW_REPORT_PROBES := $(addprefix Linux/Fixtures/,RawReportProbe.HC PromptInputProbe.HC DebugRecordsProbe.HC)
 RAW_REPORT_TEST_ISO := $(BUILD)/raw-report-test.iso
 DOC_TREE_AOT_PROBE := Linux/Fixtures/DocTreeAOTProbe.HC
 DOC_TREE_TEST_ISO := $(BUILD)/doc-tree-test.iso
