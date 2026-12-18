@@ -81,12 +81,21 @@ BITS 32
 	JMP	.halt32
 
 BITS 64
-GLOBAL TSSBusyHC,MPIntHC,MPIntAllHC,MPNMIntHC,MPHaltHC
-EXTERN TSSBusy,MPInt,MPIntAll,MPNMInt,MPHalt
+GLOBAL TSSBusyHC,CPUStructInit,MPIntHC,MPIntAllHC,MPNMIntHC,MPHaltHC
+EXTERN TSSBusy,CPUStructInitCpp,MPInt,MPIntAll,MPNMInt,MPHalt
 HOLYC_CPP TSSBusyHC,TSSBusy,2
+HOLYC_CPP CPUStructInit,CPUStructInitCpp,3
 HOLYC_CPP MPIntHC,MPInt,2
 HOLYC_CPP MPIntAllHC,MPIntAll,1
 HOLYC_CPP MPNMIntHC,MPNMInt,0
 HOLYC_CPP MPHaltHC,MPHalt,0
+
+GLOBAL CoreAPSethTaskHC,JobQueHC,SpawnQueHC,CoreAPSethInitHC,Core0StartMPHC
+EXTERN CoreAPSethTaskCpp,JobQueCpp,SpawnQueCpp,CoreAPSethInitCpp,Core0StartMP
+HOLYC_CPP CoreAPSethTaskHC,CoreAPSethTaskCpp,0
+HOLYC_CPP JobQueHC,JobQueCpp,8
+HOLYC_CPP SpawnQueHC,SpawnQueCpp,7
+HOLYC_CPP CoreAPSethInitHC,CoreAPSethInitCpp,0
+HOLYC_CPP Core0StartMPHC,Core0StartMP,0
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

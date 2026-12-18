@@ -1,6 +1,6 @@
 %include "Kernel/KernelA.inc"
 
-GLOBAL CPUStructInit,TaskInit,SET_GS_BASE,SET_FS_BASE,_RET,CallModuleMain,CallHolyC0,CallHolyC2
+GLOBAL TaskInit,SET_GS_BASE,SET_FS_BASE,_RET,CallModuleMain,CallHolyC0,CallHolyC2
 GLOBAL _MEMCPY,_MEMSET,_MEMSET_U16,_MEMSET_U32,_MEMSET_I64,_MEMCMP,_BEQU,_CALL,_CLAMP_I64
 GLOBAL _LBEQU
 GLOBAL _CALL_IND,_CALLEXTNUM,_CALLEXTSTR,CallExtStr0
@@ -233,13 +233,12 @@ GLOBAL SndWaveCtrlNewHC,SndWaveCtrlDelHC,SndWaveAddBufHC
 GLOBAL SndFileCreateHC
 GLOBAL CurSongTaskHC
 GLOBAL SoundEffectEndTaskCBHC,SoundEffectTaskHC,NoiseHC,SweepHC
-GLOBAL SpawnHC,SpawnQueHC,TaskValidateHC,SuspendHC,IsSuspendedHC,TaskQueInsHC,TaskQueRemHC
+GLOBAL SpawnHC,TaskValidateHC,SuspendHC,IsSuspendedHC,TaskQueInsHC,TaskQueRemHC
 GLOBAL KillHC,TaskKillDyingHC
 GLOBAL BirthWaitHC,DeathWaitHC
 GLOBAL SingleUserHC,IsSingleUserHC,RebootHC
 GLOBAL JobDelHC,TaskRstAwaitingMsgHC,TaskExeHC,TaskTextHC
 GLOBAL TaskMsgHC,JobResScanHC,JobResGetHC,TaskWaitHC
-GLOBAL CoreAPSethInitHC,CoreAPSethTaskHC,Core0StartMPHC,JobQueHC
 GLOBAL PostMsgHC,PostMsgWaitHC,MsgHC,JobsHndlrHC
 GLOBAL SrvTaskContHC,ScanMsgHC,FlushMsgsHC,GetMsgHC
 GLOBAL InputFilterTaskHC
@@ -304,14 +303,13 @@ GLOBAL Mat4x4MulMat4x4EquHC,Mat4x4MulMat4x4NewHC,Mat4x4RotXHC,Mat4x4RotYHC
 GLOBAL Mat4x4RotZHC,Mat4x4ScaleHC,Mat4x4TranslationEquHC,Mat4x4TranslationAddHC
 GLOBAL DCSymmetrySetHC
 GLOBAL ScanCharHC,ScanKeyHC,GetKeyHC,GetCharHC
-EXTERN CPUStructInitCpp,TaskInitCpp
-EXTERN SpawnCpp,SpawnQueCpp,TaskValidateCpp,SuspendCpp,IsSuspendedCpp,TaskQueInsCpp,TaskQueRemCpp
+EXTERN TaskInitCpp
+EXTERN SpawnCpp,TaskValidateCpp,SuspendCpp,IsSuspendedCpp,TaskQueInsCpp,TaskQueRemCpp
 EXTERN KillCpp,TaskKillDying
 EXTERN BirthWaitCpp,DeathWaitCpp
 EXTERN SingleUserCpp,IsSingleUserCpp,RebootCpp
 EXTERN JobDelCpp,TaskRstAwaitingMsgCpp,TaskExeCpp,TaskTextCpp
 EXTERN TaskMsgCpp,JobResScanCpp,JobResGetCpp,TaskWaitCpp
-EXTERN CoreAPSethInitCpp,CoreAPSethTaskCpp,Core0StartMP,JobQueCpp
 EXTERN PostMsgCpp,PostMsgWaitCpp,MsgCpp,JobsHndlrCpp
 EXTERN SrvTaskContCpp,ScanMsgCpp,FlushMsgsCpp,GetMsgCpp
 EXTERN PopUpCpp,PopUpPrintCpp,SrvCmdLineCpp,OneTimePopUpCpp,RegOneTimePopUpCpp
@@ -605,7 +603,6 @@ BITS 64
 HC_ENTRY_TABLE 8
 HC_RETURN_TABLE 8
 %define HC_SHARED_RETURNS
-HOLYC_CPP CPUStructInit,CPUStructInitCpp,3
 HOLYC_CPP TaskInit,TaskInitCpp,2
 HOLYC_CPP TaskValidateHC,TaskValidateCpp,1
 HOLYC_CPP BirthWaitHC,BirthWaitCpp,2
@@ -626,10 +623,6 @@ HOLYC_CPP TaskTextHC,TaskTextCpp,4
 HOLYC_CPP TaskMsgHC,TaskMsgCpp,6
 HOLYC_CPP JobResScanHC,JobResScanCpp,2
 HOLYC_CPP JobResGetHC,JobResGetCpp,1
-HOLYC_CPP CoreAPSethTaskHC,CoreAPSethTaskCpp,0
-HOLYC_CPP CoreAPSethInitHC,CoreAPSethInitCpp,0
-HOLYC_CPP Core0StartMPHC,Core0StartMP,0
-HOLYC_CPP JobQueHC,JobQueCpp,8
 HOLYC_CPP TaskWaitHC,TaskWaitCpp,2
 HOLYC_CPP PostMsgHC,PostMsgCpp,5
 HOLYC_CPP PostMsgWaitHC,PostMsgWaitCpp,5
@@ -835,7 +828,6 @@ HOLYC_CPP GetCharHC,GetCharCpp,3
 HOLYC_CPP PressAKeyHC,PressAKeyCpp,0
 
 HOLYC_CPP SpawnHC,SpawnCpp,7
-HOLYC_CPP SpawnQueHC,SpawnQueCpp,7
 HOLYC_CPP _MSIZE,MSizeCpp,1
 HOLYC_CPP _MSIZE2,MSize2Cpp,1
 HOLYC_CPP _MHEAP_CTRL,MHeapCtrlCpp,1

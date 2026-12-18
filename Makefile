@@ -620,8 +620,8 @@ $(filter-out $(WINMGR_KERNEL_OBJ) $(ODE_KERNEL_OBJ),$(TEST_ASM_OBJ)) $(COMPILER_
 	mkdir -p $(@D)
 	$(NASM) $(NASMFLAGS) -g -F dwarf -f elf64 -o $@ $<
 
-# TaskWait and JobResGet yield with their frames on the HolyC stack.
-$(BUILD)/Kernel/JobWait.o: private KERNEL_CXXFLAGS += -fno-omit-frame-pointer
+# TaskWait, JobResGet and SpawnQue yield with their frames on the HolyC stack.
+$(BUILD)/Kernel/JobWait.o $(BUILD)/Kernel/MultiProc.o: private KERNEL_CXXFLAGS += -fno-omit-frame-pointer
 
 $(CXX_OBJ): $(BUILD)/%.o: %.UCPP Makefile
 $(TEST_PROBE_OBJ): $(BUILD)/%.o: %.cpp Makefile

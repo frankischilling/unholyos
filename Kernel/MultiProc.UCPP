@@ -7,7 +7,7 @@ constexpr uint32_t LAPIC_APIC_ID = 0xFEE00020, LAPIC_EOI = 0xFEE000B0,
                    LAPIC_ICR_LOW = 0xFEE00300, LAPIC_ICR_HIGH = 0xFEE00310,
                    LAPIC_LVT_ERR = 0xFEE00370;
 constexpr uint32_t LAPICF_APIC_ENABLED = 0x100;
-constexpr size_t MEM_INTERRUPT_STK = MEM_DFT_STK;
+static_assert(offsetof(CJobCtrl,next_waiting)==0);
 
 extern "C" {
 extern uint8_t COREAP_16BIT_INIT[], AP_GDT_PTR[], COREAP_16BIT_INIT_END[];
@@ -43,6 +43,14 @@ extern "C" void TSSBusy(int64_t tr,uint8_t val)
     asm volatile("lock btrl $9,(%0)" : : "r"(entry) : "cc","memory");
 }
 
+static void MPIntSend(uint8_t num,int64_t cpu_num)
+{
+  while (LAPIC(LAPIC_ICR_LOW) & 0x1000)
+    asm volatile("pause");
+  LAPIC(LAPIC_ICR_HIGH) = uint32_t(dev.mp_apic_ids[cpu_num]) << 24;
+  LAPIC(LAPIC_ICR_LOW) = 0x4000 | num;
+}
+
 extern "C" void MPInt(uint8_t num, int64_t cpu_num)
 {
   if (cpu_num < 0 || cpu_num >= __atomic_load_n(&mp_cnt, __ATOMIC_ACQUIRE)) {
@@ -52,10 +60,7 @@ extern "C" void MPInt(uint8_t num, int64_t cpu_num)
   }
   auto rflags = GetRFlags();
   asm volatile("cli" : : : "memory");
-  while (LAPIC(LAPIC_ICR_LOW) & 0x1000)
-    asm volatile("pause");
-  LAPIC(LAPIC_ICR_HIGH) = uint32_t(dev.mp_apic_ids[cpu_num]) << 24;
-  LAPIC(LAPIC_ICR_LOW) = 0x4000 | num;
+  MPIntSend(num,cpu_num);
   SetRFlags(rflags);
 }
 
@@ -183,6 +188,79 @@ extern "C" [[noreturn]] void CoreAPSethTaskCpp()
   }
 }
 
+static uint64_t SethLock(CJobCtrl *ctrl)
+{
+  auto rflags=GetRFlags();
+  asm volatile("cli" : : : "memory");
+  while (__atomic_fetch_or(&ctrl->flags,1,__ATOMIC_ACQUIRE)&1)
+    _YIELD();
+  return rflags;
+}
+
+static void SethUnlock(CJobCtrl *ctrl,uint64_t rflags)
+{
+  __atomic_fetch_and(&ctrl->flags,~int64_t{1},__ATOMIC_RELEASE);
+  SetRFlags(rflags);
+}
+
+extern "C" CJob *JobQueCpp(uintptr_t addr, uint8_t *data, int64_t target_cpu,
+                           int64_t flags, int64_t job_code, const char *aux_str,
+                           int64_t aux1, int64_t aux2)
+{
+  if (target_cpu < 0 || target_cpu >= __atomic_load_n(&mp_cnt, __ATOMIC_ACQUIRE))
+    RaiseHolyC(0x65726F43746C754DULL); // MultCore
+  auto *hc = adam_task->data_heap;
+  auto *job = reinterpret_cast<CJob *>(CAlloc(sizeof(CJob), hc));
+  if (!job)
+    return nullptr;
+  if (aux_str)
+    job->aux_str = reinterpret_cast<uint8_t *>(StrNew(aux_str, hc));
+  job->job_code = job_code;
+  job->addr = reinterpret_cast<decltype(job->addr)>(addr);
+  job->fun_arg = data;
+  job->flags = flags;
+  job->aux1 = aux1;
+  job->aux2 = aux2;
+  if (aux_str && !job->aux_str) {
+    JobDelCpp(job);
+    return nullptr;
+  }
+  auto *seth=cpu_structs[target_cpu].seth_task;
+  auto *ctrl=job->ctrl=&seth->srv_ctrl;
+  auto rflags=SethLock(ctrl);
+  if (ctrl->next_waiting==reinterpret_cast<CJob *>(ctrl) &&
+      (__atomic_fetch_and(&seth->task_flags,~TASKF_AWAITING_MSG,__ATOMIC_RELAXED)&
+       TASKF_AWAITING_MSG))
+    MPIntSend(I_WAKE,target_cpu);
+  QueIns(*job,*ctrl->last_waiting);
+  SethUnlock(ctrl,rflags);
+  return job;
+}
+
+extern "C" CTask *SpawnQueCpp(uintptr_t fp_start_addr,uint8_t *data,
+                              const char *name,int64_t target_cpu,CTask *parent,
+                              int64_t stk_size,uint64_t flags)
+{
+  auto *job = JobQueCpp(fp_start_addr, data, target_cpu,
+                        flags & ~JOBF_FREE_ON_COMPLETE, JOBT_SPAWN_TASK, name,
+                        reinterpret_cast<intptr_t>(parent), stk_size);
+  if (!job)
+    return nullptr;
+  auto *caller = CurrentTask();
+  while (!(__atomic_load_n(&job->flags, __ATOMIC_ACQUIRE) & JOBF_DONE)) {
+    __atomic_fetch_or(&caller->task_flags, TASKF_IDLE, __ATOMIC_RELAXED);
+    _YIELD();
+  }
+  __atomic_fetch_and(&caller->task_flags, ~TASKF_IDLE, __ATOMIC_RELAXED);
+  auto *task = job->spawned_task;
+  auto *ctrl=job->ctrl;
+  auto rflags=SethLock(ctrl);
+  QueRem(*job);
+  SethUnlock(ctrl,rflags);
+  JobDelCpp(job);
+  return task;
+}
+
 extern "C" [[noreturn]] void CoreAPSethInitCpp()
 {
   MPAPICInit();
@@ -298,7 +376,7 @@ extern "C" void Core0StartMP()
   for (; ready < found; ++ready) {
     auto *cpu = CPUStructInitCpp(ready, &slots[ready], nullptr);
     auto *seth = SpawnCpp(reinterpret_cast<uintptr_t>(CoreAPSethInitHC),
-                           nullptr, "Seth Task CPU00", -1, adam_task, MEM_DFT_STK, 0);
+                           nullptr, "Seth Task CPU00", -1, adam_task, MEM_SETH_STK, 0);
     auto *idle = SpawnCpp(0, nullptr, "Idle Task", -1, adam_task, 0, 0);
     cpu->tss = seth && idle ? TSSNew(ready, gdtr) : nullptr;
     if (!cpu->tss) {
@@ -329,30 +407,4 @@ extern "C" void Core0StartMP()
   }
   __atomic_store_n(&mp_cnt, started, __ATOMIC_RELEASE);
   SetRFlags(rflags);
-}
-
-extern "C" CJob *JobQueCpp(uintptr_t addr, uint8_t *data, int64_t target_cpu,
-                           int64_t flags, int64_t job_code, const char *aux_str,
-                           int64_t aux1, int64_t aux2)
-{
-  if (target_cpu < 0 || target_cpu >= __atomic_load_n(&mp_cnt, __ATOMIC_ACQUIRE))
-    RaiseHolyC(0x65726F43746C754DULL); // MultCore
-  auto *hc = adam_task->data_heap;
-  auto *job = reinterpret_cast<CJob *>(CAlloc(sizeof(CJob), hc));
-  if (!job)
-    return nullptr;
-  if (aux_str)
-    job->aux_str = reinterpret_cast<uint8_t *>(StrNew(aux_str, hc));
-  job->job_code = job_code;
-  job->addr = reinterpret_cast<decltype(job->addr)>(addr);
-  job->fun_arg = data;
-  job->flags = flags;
-  job->aux1 = aux1;
-  job->aux2 = aux2;
-  if ((aux_str && !job->aux_str) ||
-      !JobPost(job, cpu_structs[target_cpu].seth_task)) {
-    JobDelCpp(job);
-    return nullptr;
-  }
-  return job;
 }

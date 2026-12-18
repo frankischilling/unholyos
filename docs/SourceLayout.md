@@ -1489,8 +1489,12 @@ unit so the scheduler saves a valid `RBP` when either wait yields.
 `TaskCaller` and `CallerRep` can use that frame to follow the call
 back to the waiting HolyC program.
 
-`JobQue` selects the target CPU's Seth queue. `JobRunOne` runs HolyC
-callbacks and completes them through the existing result queue.
+`Kernel/MultiProc.UCPP::JobQueCpp` follows `Kernel/MultiProc.HC::JobQue`.
+It wakes Seth only when the queue is empty and Seth is awaiting a message.
+Seth clears its own idle bit after yielding. Both `JobQue` and `SpawnQue`
+yield on a busy queue lock and restore the caller's interrupt state.
+`JobRunOne` runs HolyC callbacks and posts their results to the done queue.
+
 `JobPost` clears the receiving task's idle and awaiting-message flags
 with one atomic update while holding the queue lock. It uses the prior
 awaiting-message bit to decide whether to wake a remote CPU and still
@@ -1508,9 +1512,11 @@ A startup program executing on Adam can also create a local worker
 with an explicit selector before Adam starts serving the queue. The boot
 probes use this path when the original ODE source starts its workers.
 The HolyC `SpawnQue` entry follows `Kernel/MultiProc.HC::SpawnQue`.
-It posts a spawn request to the selected Seth task, waits for the result,
-and returns the new task. A queue request without a name gets `"Unnamed"`
-from `Kernel/Job.HC::JobRunOne`.
+It posts a request to Seth, waits for completion and unlinks that request
+directly from the done queue. The native adapter masks an explicit
+`JOBf_FREE_ON_COMPLETE` bit so Seth cannot free the request before
+`SpawnQue` reads the task pointer. A request without a name gets
+`"Unnamed"` from `Kernel/Job.HC::JobRunOne`.
 
 `lock` in `Compiler/PrsStmtNative.UCPP` scopes to the next statement or
 block, following `PrsStmt.HC` and `PrsLib.HC`. The backend puts LOCK on

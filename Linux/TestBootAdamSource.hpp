@@ -294,6 +294,7 @@ public:
               "ScrnCast","Beep","Mute","IsMute"} && capture_data,
           "Missing kernel speaker or capture bindings");
     Check(adam_runtime.contains("CInit"),"Missing compiler initialization header");
+    Check(block_defines.size()==11,"Missing block pool definition");
     Check(task_symbols.size()==std::size(task_bindings),
           "Missing task or loader declarations");
     Check(report_symbols.size()==std::size(reports),
@@ -457,6 +458,37 @@ private:
   std::set<std::string> sound_functions,sound_defines,shortcut_functions,screen_functions;
   std::set<std::string> recording_functions,speaker_functions;
   std::set<std::string> task_symbols;
+  void BlockPoolDefine(const std::string &name,const std::string &link,
+                       const std::array<uint64_t,11> &def)
+  {
+    static constexpr struct {
+      const char *name,*value;
+      unsigned line;
+    } entries[]{
+      {"MEM_PAG_BITS","9",2832},
+      {"MEM_PAG_SIZE","(1<<MEM_PAG_BITS)",2833},
+      {"MEM_HEAP_HASH_SIZE","1024",2834},
+      {"MEM_FREE_PAG_HASH_SIZE","0x100",2835},
+      {"MEM_EXTRA_HASH2_PAGS","2",2838},
+      {"MEM_ADAM_STK","(MEM_PAG_SIZE*512) ",2840},
+      {"MEM_SETH_STK","(MEM_PAG_SIZE*512)",2841},
+      {"MEM_INTERRUPT_STK","(MEM_PAG_SIZE*512)",2842},
+      {"MEM_DFT_STK","(MEM_PAG_SIZE*512)",2843},
+      {"TASK_HASH_TABLE_SIZE","(1<<10)",2845},
+      {"BPlf_LOCKED","0",2848},
+    };
+    for (const auto &entry:entries)
+      if (name==entry.name) {
+        Check(link=="FL:::/Kernel/KernelA.HH,"+std::to_string(entry.line) &&
+                  ReadGuestName(vm,def[4])=="Memory/BlkPool" &&
+                  ReadGuestName(vm,def[8])==entry.value && !def[9] && def[10]==UINT64_MAX &&
+                  uint32_t(def[2])==HTT_DEFINE_STR && block_defines.insert(name).second,
+              ("Invalid block pool definition "+name).c_str());
+        return;
+      }
+    Check(false,"Unknown block pool definition");
+  }
+  std::set<std::string> block_defines;
   struct CTaskBinding {
     const char *name,*symbol,*source;
     uint32_t type;
@@ -474,6 +506,20 @@ private:
     {"TaskEndNow","_TASK_END_NOW","Sched.HC.Z,150",HTT_FUN,FF__EXTERN},
     {"InputFilterTask","InputFilterTask","SerialDev/Message.HC.Z,1",HTT_FUN,0},
     {"SysSymImportsResolve","SysSymImportsResolve","KLoad.HC.Z,55",HTT_FUN,FF_RET1},
+    {"TSSBusy","TSSBusy","MultiProc.HC.Z,71",HTT_FUN,FF_RET1},
+    {"MPInt","MPInt","MultiProc.HC.Z,132",HTT_FUN,FF_RET1},
+    {"MPIntAll","MPIntAll","MultiProc.HC.Z,149",HTT_FUN,FF_RET1},
+    {"MPNMInt","MPNMInt","MultiProc.HC.Z,159",HTT_FUN,0},
+    {"MPHalt","MPHalt","MultiProc.HC.Z,164",HTT_FUN,0},
+    {"CoreAPSethTask","CoreAPSethTask","MultiProc.HC.Z,194",HTT_FUN,0},
+    {"JobQue","JobQue","MultiProc.HC.Z,213",HTT_FUN,FF_RET1},
+    {"SpawnQue","SpawnQue","MultiProc.HC.Z,247",HTT_FUN,FF_RET1},
+    {"Core0StartMP","Core0StartMP","MultiProc.HC.Z,283",HTT_FUN,0},
+    {"TaskKillDying","TaskKillDying","KTask.HC.Z,528",HTT_FUN,0},
+    {"JobDel","JobDel","Job.HC.Z,1",HTT_FUN,FF_RET1},
+    {"JobResScan","JobResScan","Job.HC.Z,164",HTT_FUN,FF_RET1},
+    {"JobResGet","JobResGet","Job.HC.Z,199",HTT_FUN,FF_RET1},
+    {"TaskWait","TaskWait","Job.HC.Z,221",HTT_FUN,FF_RET1},
   };
 
   bool TaskBinding(const std::string &name,uint32_t type,uint64_t source,
@@ -1802,7 +1848,11 @@ private:
                   "Unexpected Adam define relocation metadata");
             if (classes) {
               String(def[8]);
-              if (def[3] || def[4]) {
+              if (def[3] && ReadGuestName(vm,def[3]).starts_with("FL:::/Kernel/KernelA.HH,")) {
+                String(def[3]);
+                String(def[4]);
+                BlockPoolDefine(ReadGuestName(vm,def[1]),ReadGuestName(vm,def[3]),def);
+              } else if (def[3] || def[4]) {
                 const auto name=ReadGuestName(vm,def[1]);
                 String(def[3]);
                 String(def[4]);

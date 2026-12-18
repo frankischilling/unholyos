@@ -279,37 +279,34 @@ bool TaskJobIdle(CTask *task,bool input)
 int JobRunOne(uint64_t run_flags, CJobCtrl &ctrl)
 {
   CJob *job;
+  int64_t flags;
   {
     CMemLock lock(reinterpret_cast<uint64_t &>(ctrl.flags));
     if (!JobRunnable(ctrl))
       return JOB_DONE;
     job = ctrl.next_waiting;
     QueRem(*job);
-    job->flags |= JOBF_DISPATCHED;
+    flags=__atomic_fetch_or(&job->flags,JOBF_DISPATCHED,__ATOMIC_RELAXED);
   }
 
-  auto flags = job->flags;
-  auto old_flags = GetRFlags();
-  SetRFlags(run_flags);
-  __atomic_fetch_and(&CurrentTask()->task_flags, ~TASKF_IDLE, __ATOMIC_RELAXED);
-  switch (job->job_code) {
-  case JOBT_CALL: {
-    uint64_t result;
-    if (job->addr && CallHolyC1ResultChecked(reinterpret_cast<uintptr_t>(job->addr),
-            reinterpret_cast<uintptr_t>(job->fun_arg), &result))
-      job->res = result;
-    break;
-  }
-  case JOBT_SPAWN_TASK:
+  if (job->job_code==JOBT_SPAWN_TASK) {
     job->spawned_task = SpawnCpp(reinterpret_cast<uintptr_t>(job->addr),
         job->fun_arg, job->aux_str ?
             reinterpret_cast<const char *>(job->aux_str) : "Unnamed", -1,
         reinterpret_cast<CTask *>(job->aux1), job->aux2, flags);
-    break;
-  default:
-    job->res=ExePrintText(reinterpret_cast<const char *>(job->aux_str)).value;
+  } else {
+    auto old_flags = GetRFlags();
+    SetRFlags(run_flags);
+    __atomic_fetch_and(&CurrentTask()->task_flags, ~TASKF_IDLE, __ATOMIC_RELAXED);
+    if (job->job_code==JOBT_CALL) {
+      uint64_t result;
+      if (job->addr && CallHolyC1ResultChecked(reinterpret_cast<uintptr_t>(job->addr),
+              reinterpret_cast<uintptr_t>(job->fun_arg), &result))
+        job->res = result;
+    } else
+      job->res=ExePrintText(reinterpret_cast<const char *>(job->aux_str)).value;
+    SetRFlags(old_flags);
   }
-  SetRFlags(old_flags);
 
   auto *master = job->master_task;
   const auto result = flags & JOBF_EXIT_ON_COMPLETE ? JOB_EXIT : JOB_CONT;

@@ -249,6 +249,9 @@ extern "C" int64_t JobResGetCpp(CJob *rqst);
 extern "C" CJob *JobQueCpp(uintptr_t addr, uint8_t *data, int64_t target_cpu,
                            int64_t flags, int64_t job_code, const char *aux_str,
                            int64_t aux1, int64_t aux2);
+extern "C" CTask *SpawnQueCpp(uintptr_t fp_start_addr,uint8_t *data,
+                              const char *name,int64_t target_cpu,CTask *parent,
+                              int64_t stk_size,uint64_t flags);
 extern "C" void SYS_IDLE_PT();
 
 uint8_t *Caller(const uintptr_t *frame, int64_t depth, const CTask &task);

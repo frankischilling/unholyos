@@ -46,6 +46,10 @@ static void VerifyTaskCleanup(CCharacterGraphicsTest &test, unsigned cpus)
   for (size_t i = 0; i < binding_count; i++)
     Check(ReadLE(bindings, i * 8, 8) == 1,
           ("Task binding check " + std::to_string(i) + " failed").c_str());
+  test.upload(fs::absolute("Linux/Fixtures/SethQueueProbe.HC"), true, true, true);
+  test.cmd("    SethQueueRun;");
+  test.wait_text("Seth queue 3FF DONE");
+  std::cout << "Seth queue 3FF DONE\n";
   test.cmd("6*7;");
   test.wait_text("ans=0x0000002A=42");
   std::cout << "Task cleanup matched " << count << " checks and "
