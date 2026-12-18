@@ -138,8 +138,13 @@ bool MakeAdam()
   CExeCode *retained_code = nullptr;
   CAdamSourceBinding math[16], training[9], mem[7], tasks[2], ode[28];
   CGrStartup graphics;
+  auto *old_dir=task->cur_dir;
+  auto *old_dv=task->cur_dv;
 
   auto fail = [&](const char *file) {
+    Free(task->cur_dir);
+    task->cur_dir=old_dir;
+    task->cur_dv=old_dv;
     MakeGrAbort(graphics);
     AdamUnstageSources(ode);
     AdamUnstageSources(tasks);
@@ -169,7 +174,9 @@ bool MakeAdam()
 
   constexpr const char *exts_source = "/Adam/AExts.HC";
   constexpr const char *math_source = "/Adam/AMath.HC";
-  if (!AdamSourceLoad(exts_source, &retained_code))
+  // Keep the boot allocation intact until all of Adam's includes succeed.
+  task->cur_dir=StrNew("/Adam",data_heap);
+  if (!task->cur_dir || !AdamSourceLoad(exts_source, &retained_code))
     return fail(exts_source);
   if (!AdamSourceLoad(math_source, &retained_code) ||
       !AdamStageSources(table, math, adam_math_adapters))
@@ -221,6 +228,8 @@ bool MakeAdam()
     return fail("/Adam/ADefine.UCPP");
   if (const auto *file=MakeGrStart(table,graphics))
     return fail(file);
+  Free(old_dir);
+  CdCpp("..",false);
   // Publish the solver and the original HolyC budget together after startup.
   ode_update = reinterpret_cast<uintptr_t>(ODEsUpdateHC);
   ode_alloced_factor_ptr = reinterpret_cast<COdeF64 *>(factor->data_addr);

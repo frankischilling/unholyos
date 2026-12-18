@@ -11,7 +11,7 @@ static void VerifyWindowStartup(CCharacterGraphicsTest &test)
   test.upload(fs::absolute("Linux/Fixtures/WindowStartupProbe.HC"), true, true,
               true);
   test.cmd("    WindowStartupRun;");
-  constexpr size_t count = 24;
+  constexpr size_t count = 32;
   const auto [values, manager, updates] =
       test.addresses("WSRESULT ", {count * 8, 8, 8}, 800);
   const auto data = FileRead(
@@ -29,5 +29,5 @@ static void VerifyWindowStartup(CCharacterGraphicsTest &test)
   test.wait_text("ans=0x0000002A=42");
   Check(ReadPhysical<1>(vm, updates)[0] >= first + 3,
         "Window manager stopped after the startup checks");
-  std::cout << "Window startup matched 24 geometry and ownership checks\n";
+  std::cout << "Window startup matched " << count << " geometry and ownership checks\n";
 }

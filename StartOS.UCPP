@@ -111,7 +111,9 @@ bool StartOS()
 
   adam_task->win_inhibit=WIG_TASK_DFT-WIF_SELF_BORDER-WIF_SELF_GRAB_SCROLL-
       WIF_SELF_CTRLS;
-  adam_task->display_flags|=DISPLAYF_CHILDREN_NOT_ON_TOP|DISPLAYF_SHOW;
+  __atomic_fetch_or(&adam_task->display_flags,DISPLAYF_CHILDREN_NOT_ON_TOP,
+                    __ATOMIC_RELAXED);
+  __atomic_fetch_or(&adam_task->display_flags,DISPLAYF_SHOW,__ATOMIC_RELAXED);
   WinZBufUpdateCpp();
   if (RegInit()) {
     __atomic_fetch_or(&SYS_RUN_LEVEL,RLF_REGISTRY,__ATOMIC_RELEASE);

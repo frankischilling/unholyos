@@ -1,7 +1,7 @@
 U0 MakeHomeOverrideProbe(U8 *directory)
 {
   Bool was_raw=Raw(ON);
-  "\nMakeHome override %s %d\n",directory,
+  "\nMakeHome override %s %s %d\n",directory,Fs->cur_dir,
       HashFind("hs_boot_order",Fs->hash_table,HTT_GLBL_VAR)!=NULL;
   "Home native fallbacks %d %d\n",HashFind("F",Fs->hash_table,HTT_FUN)!=NULL,
       keydev.put_key_head.next->priority==0x20000000;
