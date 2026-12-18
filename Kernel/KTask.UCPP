@@ -186,17 +186,11 @@ extern "C" uint64_t ExeCmdLineCpp(CCmpCtrl *cc)
 CExeResult ExeCmdLineChecked(CCmpCtrl &cc)
 {
   auto &task=*CurrentTask();
-  // A HolyC throw skips the command loop's C++ title guard.
-  auto source=task.title_src;
-  uint8_t title[sizeof(task.task_title)];
-  MemCpy(title,task.task_title,sizeof(title));
   QueIns(cc,*task.last_cc);
   CExeResult result{};
   result.okay=ExeCmdLineRun(cc,result.value,&result.exception,true);
   result.parse_error=cc.error_cnt!=0;
   QueRem(cc);
-  if (!result.okay)
-    TaskTitleRestore(task,source,title);
   return result;
 }
 

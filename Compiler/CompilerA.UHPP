@@ -1274,6 +1274,9 @@ CExeResult ExeDoc(CDoc &doc, int64_t flags = 0);
 uint64_t DocResult(CExeResult result);
 CExeResult DocTreeExe(CDoc *doc, const char *path);
 extern "C" int64_t ExeFileCpp(const char *name, int64_t flags);
+extern "C" int64_t ExePutSCpp(const char *src,const char *filename,int64_t flags,
+                              const CLexHashTableContext *htc);
+CExeResult ExeFileLinked(const char *name,int64_t flags);
 
 bool CmpLoadDefines();
 extern "C" int64_t CInitStatus;

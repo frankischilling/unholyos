@@ -2358,8 +2358,26 @@ The terminal, DolDoc trees, Adam jobs, input filters, numeric prompts,
 registry defaults and address links use this loop through
 `Compiler/CMain.UCPP::ExeCmdLineRun`. With a token already available,
 the compiler calls the kernel's one-argument HolyC `ExeCmdLine` entry.
-Otherwise it calls `Lex` first. The private startup loader and project
-compiler still use the indexed parser.
+Otherwise it calls `Lex` first.
+
+`MakeHome.UCPP::HomeInclude` runs Home overrides and their root
+fallbacks through the linked parser. As in Terry A. Davis's
+`MakeHome.HC`, a file under Home takes precedence. The native startup
+path also uses the linked parser to load the boot defines and the
+declarations for Home wrappers, keyboard handlers and startup hooks.
+`Compiler/PrsStmt.HC::PrsGlblVarLst` sets `FF__EXTERN` for an explicit
+`_extern` declaration. Our plain `extern` declarations name native
+adapters. `HomeExports` verifies each entry address before marking the
+code as externally owned so Adam's cleanup leaves module code intact.
+
+The Include command in `Adam/DolDoc/DocTerm.HC::TermRightClickLink`
+passes `CCF_CMD_LINE` to `ExeFile`. The native adapter uses the linked
+parser for that call, catches Compiler and Break, and propagates other
+exceptions after freeing the link strings. The menu test reads the
+instruction queue during the include and calls the resulting function.
+Adam's retained source loader, the original startup profile with shared
+globals, the private noninteractive file probes and the project compiler
+still use the indexed parser.
 
 `Kernel/KTask.UCPP::UserTaskCont` checks `CCF_PMT` after each run and
 calls `PutExcept` after unlocking the output document on a throw.

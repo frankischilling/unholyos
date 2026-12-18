@@ -257,12 +257,13 @@ inline void CCharacterGraphicsTest::RunTerminalFileMenu()
   enter_setup(R"("MD %d\n",FileFind("B:/FILE2.TXT");)");
   wait_text("MD 0");
 
-  enter_setup(R"(U8 *mi="I64 MenuRun(){return 42;}";)");
+  enter_setup(R"(U8 *mi="I64 mj;mj=Fs->last_cc->coc.coc_head.next!=NULL;";)");
+  enter_setup(R"(mi=MStrPrint("%sI64 MenuRun(){return 42;}",mi);)");
   enter_setup(R"(FileWrite("B:/MenuRun.HC",mi,StrLen(mi));)");
   menu = file_link("B:/MenuRun.HC");
   click_cell(menu.find("Include           JIT"), mouse);
-  enter_setup(R"("ME %d\n",MenuRun;)");
-  wait_text("ME 42");
+  enter_setup(R"("ME %d %d\n",MenuRun,mj;Free(mi);)");
+  wait_text("ME 42 1");
 
   enter_setup(R"(mi="public I64 MenuAdam(){return 43;}";)");
   enter_setup(R"(FileWrite("B:/MenuAdam.HC",mi,StrLen(mi));)");

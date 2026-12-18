@@ -1066,9 +1066,9 @@ CExeResult ExePutS(const char *src, const char *filename, int64_t flags,
   return ExePutSRetained(src, filename, flags, htc, nullptr);
 }
 
-CExeResult ExePutSRetained(const char *src, const char *filename, int64_t flags,
-                           const CLexHashTableContext *htc, CExeCode **retained_code,
-                           const CExeGlblAlias *glbl_alias)
+static CExeResult ExeBuffer(const char *src,const char *filename,int64_t flags,
+                             const CLexHashTableContext *htc,CExeCode **retained_code,
+                             const CExeGlblAlias *glbl_alias,bool linked)
 {
   auto *task = CurrentTask();
   if (!CmpAsmHashLoad(task->hash_table))
@@ -1082,9 +1082,6 @@ CExeResult ExePutSRetained(const char *src, const char *filename, int64_t flags,
   if (!cc)
     return {};
   auto *head = reinterpret_cast<CCmpCtrl *>(&task->next_cc);
-  CCmpState state{*cc};
-  state.retained_code=retained_code;
-  state.glbl_alias=glbl_alias;
   if (task->last_cc != head) {
     cc->opts = task->last_cc->opts;
     if (htc) {
@@ -1093,13 +1090,23 @@ CExeResult ExePutSRetained(const char *src, const char *filename, int64_t flags,
       cc->htc = *htc;
     }
   }
-  QueIns(*cc, *task->last_cc);
-  Lex(state);
-  uint64_t value;
-  bool okay=ExeCmdLine(state,value);
+  QueIns(*cc,*task->last_cc);
+  CExeResult result{};
+  if (linked)
+    result.okay=ExeCmdLineRun(*cc,result.value,&result.exception,true);
+  else {
+    CCmpState state{*cc};
+    state.retained_code=retained_code;
+    state.glbl_alias=glbl_alias;
+    Lex(state);
+    uint64_t value;
+    result.okay=ExeCmdLine(state,value);
+    result.exception=state.jit_exception;
+    if (result.okay)
+      result.value=value;
+  }
   QueRem(*cc);
-  const CExeResult result{okay ? value : 0,state.jit_exception,okay,
-                          cc->error_cnt!=0};
+  result.parse_error=cc->error_cnt!=0;
   // A nested ExePutS borrows the enclosing #exe block's saved contexts.
   if (htc && cc->htc.next==htc->next)
     cc->htc.next=nullptr;
@@ -1107,7 +1114,15 @@ CExeResult ExePutSRetained(const char *src, const char *filename, int64_t flags,
   return result;
 }
 
-CExeResult ExeFile(const char *name, int64_t flags, const CExeGlblAlias *glbl_alias)
+CExeResult ExePutSRetained(const char *src,const char *filename,int64_t flags,
+                           const CLexHashTableContext *htc,CExeCode **retained_code,
+                           const CExeGlblAlias *glbl_alias)
+{
+  return ExeBuffer(src,filename,flags,htc,retained_code,glbl_alias,false);
+}
+
+static CExeResult ExeIncludeFile(const char *name,int64_t flags,
+                                 const CExeGlblAlias *glbl_alias,bool linked)
 {
   auto *path = ExtDftCpp(name, "HC.Z");
   if (!path)
@@ -1117,10 +1132,20 @@ CExeResult ExeFile(const char *name, int64_t flags, const CExeGlblAlias *glbl_al
   Free(path);
   if (!source)
     return {};
-  auto result=ExePutSRetained(source,name,flags|CCF_DONT_FREE_BUF,nullptr,
-                              nullptr,glbl_alias);
+  auto result=ExeBuffer(source,name,flags|CCF_DONT_FREE_BUF,nullptr,nullptr,
+                        glbl_alias,linked);
   Free(source);
   return result;
+}
+
+CExeResult ExeFile(const char *name,int64_t flags,const CExeGlblAlias *glbl_alias)
+{
+  return ExeIncludeFile(name,flags,glbl_alias,!glbl_alias && (flags&CCF_CMD_LINE));
+}
+
+CExeResult ExeFileLinked(const char *name,int64_t flags)
+{
+  return ExeIncludeFile(name,flags,nullptr,true);
 }
 
 extern "C" CCmpCtrl *CmpCtrlNewCpp(const char *buf,int64_t flags,const char *filename);
@@ -1136,6 +1161,11 @@ extern "C" uint64_t ExePutSBodyCpp(CCmpCtrl &cc)
 extern "C" bool ExeCmdLineRun(CCmpCtrl &cc,uint64_t &result,int64_t *exception,
                               bool lex_first)
 {
+  auto &task=*CurrentTask();
+  // A HolyC throw skips the command loop's C++ title guard.
+  auto source=task.title_src;
+  uint8_t title[sizeof(task.task_title)];
+  MemCpy(title,task.task_title,sizeof(title));
   auto *outer=cc.htc.next;
   auto *saved=cc.coc.coc_next;
   result=0;
@@ -1143,8 +1173,9 @@ extern "C" bool ExeCmdLineRun(CCmpCtrl &cc,uint64_t &result,int64_t *exception,
   bool okay=CallHolyC1ResultChecked(reinterpret_cast<uintptr_t>(body),
                                    reinterpret_cast<uintptr_t>(&cc),&result);
   if (exception)
-    *exception=okay?0:CurrentTask()->except_ch;
+    *exception=okay?0:task.except_ch;
   if (!okay) {
+    TaskTitleRestore(task,source,title);
     CmpStreamAbort(cc,outer);
     while (cc.coc.coc_next && cc.coc.coc_next!=saved)
       COCPopCpp(cc);
