@@ -99,6 +99,18 @@ bool KbdCmdRead(uint8_t &value, bool auxiliary)
   return false;
 }
 
+void KbdCmdFlush()
+{
+  if (auto freq = cnts.HPET_freq) {
+    const auto start = HPET();
+    const auto ticks = freq * 3 / 100;
+    while (HPET() - start < ticks)
+      InU8(KBD_PORT);
+  } else
+    for (unsigned i = 0; i < 30000; ++i)
+      InU8(KBD_PORT);
+}
+
 void KbdStageByte(uint8_t raw_byte)
 {
   auto now = GetTSC();
@@ -410,13 +422,15 @@ bool KbdMsConfigure(bool auxiliary)
          KbdCmdSend(KBD_CTRL,0x60) && KbdCmdSend(KBD_PORT,KbdMsConfig(config,auxiliary));
 }
 
-bool KbdInit()
+bool KbdInit(bool reset)
 {
-  if (ready || (sys_efi.dvd && USBKeyboard()))
+  if ((ready && !reset) || (sys_efi.dvd && USBKeyboard()))
     return true;
   auto flags = GetRFlags();
   asm volatile("cli" : : : "memory");
   uint8_t config;
+  if (!BootAHCI())
+    KbdCmdFlush();
   bool okay = KbdCmdSend(KBD_CTRL, 0xA7) && KbdCmdSend(KBD_CTRL, 0xAD);
   if (BootAHCI()) {
     // The firmware already uses translated set 2 for the boot menu.
@@ -436,14 +450,22 @@ bool KbdInit()
            KbdCmdSend(KBD_CTRL, 0xAE) && KbdKeyCmd(0xF0) &&
            KbdKeyCmd(0x02) && KbdKeyCmd(0xF4);
   }
-  if (okay) {
-    KbdLEDsSet(0, false);
+  if (okay)
+    KbdLEDsSet(kbd.scan_code, false);
+  else if (!BootAHCI())
+    KbdCmdFlush();
+  if (okay || !BootAHCI()) {
     IntEntrySet(I_KBD, IRQKbd);
     ready = true;
     OutU8(0x21, InU8(0x21) & ~2);
   }
   SetRFlags(flags);
   return okay;
+}
+
+extern "C" void KbdInitCpp()
+{
+  KbdInit(true);
 }
 
 static bool KbdHndlr(bool dispatch_callbacks)

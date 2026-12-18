@@ -245,6 +245,7 @@ GLOBAL PostMsgHC,PostMsgWaitHC,MsgHC,JobsHndlrHC
 GLOBAL SrvTaskContHC,ScanMsgHC,FlushMsgsHC,GetMsgHC
 GLOBAL InputFilterTaskHC
 GLOBAL Char2ScanCodeHC,ScanCode2CharHC,KbdTypeMaticHC,KbdMsEvtTimeHC
+GLOBAL KbdInitHC,KbdMsInitHC,MsHardDrvrInstallHC
 GLOBAL KbdMsHndlrHC,KbdMsgsQueHC
 GLOBAL KeyDescSetHC,KeyDevAddHC,KeyDevRemHC
 GLOBAL CtrlAltCBSetHC,CtrlAltCHC,CtrlAltDHC,CtrlAltFHC,CtrlAltMHC
@@ -318,6 +319,7 @@ EXTERN SrvTaskContCpp,ScanMsgCpp,FlushMsgsCpp,GetMsgCpp
 EXTERN PopUpCpp,PopUpPrintCpp,SrvCmdLineCpp,OneTimePopUpCpp,RegOneTimePopUpCpp
 EXTERN InputFilterTaskCpp
 EXTERN Char2ScanCodeCpp,ScanCode2CharCpp,KbdTypeMaticCpp,KbdMsEvtTimeCpp
+EXTERN KbdInitCpp,KbdMsInitCpp,MsHardDrvrInstall
 EXTERN KbdMsHndlr,KbdMsgsQue
 EXTERN KeyDescSetCpp,KeyDevAddCpp,KeyDevRemCpp
 EXTERN CtrlAltCBSetCpp,CtrlAltCCpp,CtrlAltDCpp,CtrlAltFCpp,CtrlAltMCpp
@@ -650,9 +652,13 @@ HOLYC_CPP InputFilterTaskHC,InputFilterTaskCpp,0
 HOLYC_CPP Char2ScanCodeHC,Char2ScanCodeCpp,2
 HOLYC_CPP ScanCode2CharHC,ScanCode2CharCpp,1,1
 HOLYC_CPP KbdTypeMaticHC,KbdTypeMaticCpp,1
+HOLYC_CPP KbdInitHC,KbdInitCpp,0
 HOLYC_CPP KbdMsEvtTimeHC,KbdMsEvtTimeCpp,0
 HOLYC_CPP KbdMsHndlrHC,KbdMsHndlr,2
+HOLYC_CPP KbdMsInitHC,KbdMsInitCpp,0
 HOLYC_CPP KbdMsgsQueHC,KbdMsgsQue,0
+; Mouse.HC accepts a dummy argument for Spawn in KMain.HC.
+HOLYC_CPP MsHardDrvrInstallHC,MsHardDrvrInstall,1,1
 HOLYC_CPP GrPaletteIndicesSetHC,GrPaletteIndicesSetCpp,0
 HOLYC_CPP GrPaletteColorSetHC,GrPaletteColorSetCpp,2
 HOLYC_CPP GrPaletteColorGetHC,GrPaletteColorGetCpp,1
