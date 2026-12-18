@@ -178,7 +178,6 @@ GLOBAL OnceExeTryHC,XTalkHC,UserHC
 GLOBAL XTalkWaitHC,InStrHC,InFileHC,InHC,XTalkStrHC,XTalkStrWaitHC
 GLOBAL InGetStrHC,InPrintHC,InGetKeyHC,InGetCharHC,InUntilKeyHC,InUntilCharHC,InViewHC
 GLOBAL InSetMsPlotHC,InSetMsHC
-GLOBAL DocCompileHC
 GLOBAL DocPrintHC,Doc2PlainTextHC,DocBinsValidateHC,DocPutKeyHC
 GLOBAL DocDisplayHC,DocBorderHC,DocRecalcHC
 GLOBAL CtrlFindUniqueHC
@@ -546,7 +545,6 @@ EXTERN OnceExeTryCpp,XTalkCpp,UserCpp
 EXTERN XTalkWaitCpp,InStrCpp,InFileCpp,InCpp,XTalkStrCpp,XTalkStrWaitCpp
 EXTERN InGetStrCpp,InPrintCpp,InGetKeyCpp,InGetCharCpp,InUntilKeyCpp,InUntilCharCpp,InViewCpp
 EXTERN InSetMsPlotCpp,InSetMsCpp
-EXTERN DocCompileCpp
 EXTERN DocPrintCpp,Doc2PlainTextCpp,DocBinsValidateCpp,DocPutKeyCpp
 EXTERN DocDisplayCpp,DocBorderCpp,DocRecalcCpp
 EXTERN CtrlFindUniqueCpp
@@ -1313,7 +1311,6 @@ HOLYC_CPP DocTreeMakeHC,DocTreeMakeCpp,2
 HOLYC_CPP DocTreeWriteJoinHC,DocTreeWriteCpp,6
 HOLYC_CPP DocTreeAppendJoinHC,DocTreeAppendCpp,6
 HOLYC_CPP ExeDocHC,ExeDocCpp,2
-HOLYC_CPP DocCompileHC,DocCompileCpp,1
 HOLYC_CPP DocTreeExeHC,DocTreeExeCpp,2
 HOLYC_CPP DocTreeFExeHC,DocTreeFExeCpp,2
 HOLYC_CPP RegCacheHC,RegCacheCpp,0

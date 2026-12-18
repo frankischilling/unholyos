@@ -433,15 +433,15 @@ The reference has calls in both directions across this module boundary.
 `HashDel` in `Kernel/KHashB.HC` explicitly imports
 `ClassMemberLstDel` from the compiler. Those responsibilities remain
 in their original subsystems. `Kernel/KExts.UHPP` declares the
-16-field native dispatch record using the actual function-pointer
-types and checks its 128-byte layout. `KExts.asm` uses only `R11` to
+34-field native dispatch record using the actual function-pointer
+types and checks its 272-byte layout. `KExts.asm` uses only `R11` to
 check the table and target before tail-jumping. An unbound call raises
 `UndefExt`; a bound call preserves arguments and the stack.
 
 `LoadCompilerImports` in `Kernel/KLoad.UCPP` accepts only unique,
 module-owned relative exports within the payload. It validates the
 full aligned status word and its initial zero value, along with all
-16 targets, before `KExts.UCPP` allocates the table in Adam's heap and
+33 functions and `cmp`, before `KExts.UCPP` allocates the table in Adam's heap and
 publishes it once under `CMemLock`. The table uses Adam's heap. An
 unresolved or already-started module is rejected.
 The private `ExePutS` and `ExeFile` exports use the actual native
@@ -2354,7 +2354,23 @@ links and options. The HolyC entry for `Kernel/KTask.HC::ExeCmdLine`
 looks up the loaded compiler's `LexStmt2Bin` in the task table.
 The linked lexer evaluates `#if` and `#assert` with `LexExpression`
 and uses this same command loop for `#exe` in `PrsStreamBlk`.
-The native terminal and `ExeCmdLineRun` still use the indexed loop.
+The terminal, DolDoc trees, Adam jobs, input filters, numeric prompts,
+registry defaults and address links use this loop through
+`Compiler/CMain.UCPP::ExeCmdLineRun`. With a token already available,
+the compiler calls the kernel's one-argument HolyC `ExeCmdLine` entry.
+Otherwise it calls `Lex` first. The private startup loader and project
+compiler still use the indexed parser.
+
+`Kernel/KTask.UCPP::UserTaskCont` checks `CCF_PMT` after each run and
+calls `PutExcept` after unlocking the output document on a throw.
+HolyC exceptions bypass C++ destructors. The native callers therefore
+restore an unlocked title, unwind nested streams and remove the compiler
+from the task queue before disposing of it. Terry A. Davis's
+`Adam/DolDoc/DocTree.HC::ExeDoc` skips disposal on Compiler and Break.
+`make test-user-terminal` checks the instruction queue in the prompt,
+a document and an Adam job. `make test-doc-tree` checks that a document
+can be locked again after Break and another document can run.
+
 `Compiler/AsmInit.UCPP` also exposes the run-level indices and masks from
 `Kernel/KernelA.HH` so the original `Adam/MakeAdam.HC` can set `RLf_DOC`.
 HolyC sees the original `RLF_FULL_HEAPS` value of `0x50`. The native

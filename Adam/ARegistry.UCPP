@@ -56,7 +56,7 @@ extern "C" uint64_t RegDftCpp(const char *path, const char *val,
   if (is_adam_entry) {
     if (CurrentTask() == adam_task) {
       constexpr int64_t brk = 0x6B61657242;
-      auto result = ExePutS(val, nullptr, 0);
+      auto result=ExePrintText(val);
       if (result.exception && result.exception != COMPILER_ERROR &&
           result.exception != brk)
         RethrowHolyC();

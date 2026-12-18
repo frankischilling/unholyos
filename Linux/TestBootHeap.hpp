@@ -1150,10 +1150,9 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
                              editor_menu_used + doc_hash_used +
                              god_fifo_used +
                              god_vocab_used + directory_data_used + tss_used;
-  // Default registration retains code and inline strings for StrCpy,
-  // two HashPublic calls, and Print. With no call padding, the four
-  // allocations including their headers occupy 264 bytes.
-  const uint64_t registry_code_used = desktop ? 264 : 0;
+  // Adam/InsReg retains the linked code and strings for StrCpy, the two
+  // HashPublic calls and Print. Each size includes its heap header.
+  const uint64_t registry_code_used = desktop ? 40 + 64 + 56 + 56 : 0;
   uint64_t code_used = 0x42840 + fault_used + cpu_used +
                        compiler.code_used + source_used[0] +
                        registry_code_used + (pool ? 0x5E8 : boot_used) -

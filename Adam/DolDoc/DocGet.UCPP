@@ -106,7 +106,7 @@ static CExeResult PromptExpression(const char *fmt, const char *st)
   auto *src=MStrPrintCpp(fmt,1,&arg);
   if (!src)
     return {};
-  auto res=ExePutS(src,nullptr,0);
+  auto res=ExePrintText(src);
   Free(src);
   return res;
 }

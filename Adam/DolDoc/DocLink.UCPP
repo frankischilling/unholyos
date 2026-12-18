@@ -201,7 +201,7 @@ extern "C" int64_t EdLinkCvtCpp(const char *link_st, char **_filename,
         filename2 = nullptr;
         if (!expr)
           break;
-        const auto result = ExePutS(expr, nullptr, 0);
+        const auto result=ExePrintText(expr);
         Free(expr);
         constexpr int64_t brk = 0x6B61657242; // Break
         if (result.exception && result.exception != COMPILER_ERROR &&

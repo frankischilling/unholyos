@@ -1060,18 +1060,6 @@ extern "C" int64_t CmpCpp(const char *filename, const char *map_name,
   return error;
 }
 
-extern "C" bool ExeCmdLineRun(CCmpCtrl &cc,uint64_t &result,int64_t *exception,
-                              bool lex_first)
-{
-  CCmpState state{cc};
-  if (lex_first)
-    Lex(state);
-  const bool okay=ExeCmdLine(state,result);
-  if (exception)
-    *exception=state.jit_exception;
-  return okay;
-}
-
 CExeResult ExePutS(const char *src, const char *filename, int64_t flags,
                    const CLexHashTableContext *htc)
 {
@@ -1137,11 +1125,31 @@ CExeResult ExeFile(const char *name, int64_t flags, const CExeGlblAlias *glbl_al
 
 extern "C" CCmpCtrl *CmpCtrlNewCpp(const char *buf,int64_t flags,const char *filename);
 extern "C" void ExePutSBodyHC();
+extern "C" void ExeCmdLineHC();
 
 extern "C" uint64_t ExePutSBodyCpp(CCmpCtrl &cc)
 {
   LexCpp(cc);
   return ExeCmdLineCpp(&cc);
+}
+
+extern "C" bool ExeCmdLineRun(CCmpCtrl &cc,uint64_t &result,int64_t *exception,
+                              bool lex_first)
+{
+  auto *outer=cc.htc.next;
+  auto *saved=cc.coc.coc_next;
+  result=0;
+  auto body=lex_first?ExePutSBodyHC:ExeCmdLineHC;
+  bool okay=CallHolyC1ResultChecked(reinterpret_cast<uintptr_t>(body),
+                                   reinterpret_cast<uintptr_t>(&cc),&result);
+  if (exception)
+    *exception=okay?0:CurrentTask()->except_ch;
+  if (!okay) {
+    CmpStreamAbort(cc,outer);
+    while (cc.coc.coc_next && cc.coc.coc_next!=saved)
+      COCPopCpp(cc);
+  }
+  return okay;
 }
 
 static int64_t ExeSource(const char *src,const char *filename,int64_t flags,

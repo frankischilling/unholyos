@@ -737,6 +737,7 @@ import native StrPrintJoin __unholyos_sysv.StrPrintJoin
 import native SysSymImportsResolveCpp __unholyos_sysv.SysSymImportsResolveCpp
 import native _Z10ExeCmdLineR9CCmpStateRm __unholyos_sysv.ExeCmdLine
 import native ExeCmdLineCpp __unholyos_sysv.ExeCmdLineCpp
+import holyc ExeCmdLineHC ExeCmdLine
 import native _Z10HashRemoveP5CHashP10CHashTable __unholyos_sysv.HashRemove
 import native _Z11FileNameAbsPKcRK5CTaskm __unholyos_sysv.FileNameAbs
 import native _Z12HashTableNewmP9CHeapCtrl __unholyos_sysv.HashTableNew

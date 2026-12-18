@@ -7,7 +7,8 @@ inline void CCharacterGraphicsTest::WaitDesktop(std::string_view initial_prompt,
 {
   vm.ResetDeadline(150s);
   const bool stock_terminal = reference && !reference_dictionary && initial_prompt == "T:/Home>" &&
-      (desktop == CDesktopTest::None || desktop == CDesktopTest::TopStatements ||
+      (desktop == CDesktopTest::None || desktop == CDesktopTest::UserTerminal ||
+       desktop == CDesktopTest::TopStatements ||
        desktop == CDesktopTest::MultiProc || desktop == CDesktopTest::DocUndo ||
        desktop == CDesktopTest::DocClipboard || desktop == CDesktopTest::RevFile ||
        desktop == CDesktopTest::CompilerParserWarning || desktop == CDesktopTest::ScreenCastVideo);
@@ -324,6 +325,14 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
     enter_setup(R"("WM deadline %d\n",winmgr.ideal_refresh_tS>w0&&w0>0;)");
     wait_text("WM deadline 1");
     std::cout<<"Window manager advanced its elapsed-time refresh deadline\n";
+
+    enter_setup("CDoc *utdoc=DocNew;");
+    enter_setup(R"(DocPrint(utdoc,"Fs->last_cc->coc.coc_head.next!=NULL;");)");
+    enter_setup("I64 utd=ExeDoc(utdoc);DocDel(utdoc);");
+    enter_setup(R"(I64 uta=Adam("Fs->last_cc->coc.coc_head.next!=NULL;");)");
+    enter_setup(R"("UTCOC %d %d %d\n",utd,uta,Fs->last_cc->coc.coc_head.next!=NULL;)");
+    wait_text("UTCOC 1 1 1");
+    std::cout<<"DolDoc, Adam and the prompt used the compiler's instruction queue\n";
 
     enter_setup("CTask *ut;");
     enter_setup(R"("UTADDR %X %X %X\n",&sys_focus_task,&ut,Fs;)");
