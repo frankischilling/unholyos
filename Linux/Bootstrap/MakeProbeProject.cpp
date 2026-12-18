@@ -16,12 +16,15 @@ int main(int argc,char **argv)
     return 1;
   std::string slots,decls;
   for (int i=3;i<argc;i++) {
-    const std::string name=argv[i],slot="ProbePtr_"+name;
+    const std::string binding=argv[i];
+    const auto split=binding.find('=');
+    const auto name=binding.substr(0,split),slot="ProbePtr_"+name;
+    const auto symbol=split==std::string::npos ? name : binding.substr(split+1);
     const auto token="&"+name;
     size_t pos=0,count=0;
     while ((pos=source.find(token,pos))!=std::string::npos) {
       const char after=source[pos+token.size()];
-      if (after==';' || after==',') {
+      if (after==';' || after==',' || after==')' || after==' ' || after=='=') {
         source.replace(pos,token.size(),slot);
         pos+=slot.size();
         count++;
@@ -32,7 +35,7 @@ int main(int argc,char **argv)
       std::cerr<<argv[1]<<" has no address use of "<<name<<'\n';
       return 1;
     }
-    slots+="  IMPORT "+name+";\n_"+slot+": DU64 "+name+";\n";
+    slots+="  IMPORT "+symbol+";\n_"+slot+": DU64 "+symbol+";\n";
     decls+="_extern _"+slot+" U64 "+slot+";\n";
   }
   std::ofstream project(argv[2],std::ios::binary);

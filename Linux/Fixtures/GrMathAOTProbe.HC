@@ -9,7 +9,7 @@ Bool GrMathAOTProbe()
     if (BlkDevAdd(bd,,FALSE,TRUE)!=1)
       return FALSE;
   }
-  if (Cmp("::/GrMathDefaultProbe.HC",,"B:/GrMathDefaultProbe.BIN.Z") ||
+  if (BootProbeProject("::/GrMathDefaultProbe.HC",,"B:/GrMathDefaultProbe.BIN.Z") ||
       !Load("B:/GrMathDefaultProbe.BIN.Z",LDF_SILENT))
     return FALSE;
   entry=HashFind("GrMathAOTOffset",Fs->hash_table,HTT_EXPORT_SYS_SYM);

@@ -431,9 +431,10 @@ Linux/make_tosz
 - `PrsStmt` and `LexStmt2Bin` parse complete functions and statements
   into linked records. The six [statement probes](SourceLayout.md#linked-statements-and-functions)
   exercise JIT functions, AOT storage, nested control flow, inline
-  assembly, stream blocks and errors. The prompt and both Adam startup
-  paths use the linked parser. The project compiler and private module
-  probes still use the [indexed parser](SourceLayout.md#linked-statements-and-functions).
+  assembly, stream blocks and errors. The prompt, both Adam startup
+  paths and project compilation use the linked parser. The private
+  module drivers still use [indexed expression records](SourceLayout.md#linked-statements-and-functions)
+  to run their setup code.
 - `Compiler/OptLib.UCPP` exports the linked optimizer routines from
   `Compiler/OptLib.HC`. `OptLibProbe.HC` and `OptBrProbe.HC` exercise
   the instruction queues, numeric conversions, comparison flags,
@@ -477,9 +478,10 @@ Linux/make_tosz
 - HolyC calls to `CmpJoin`, `CmpBuf` and `ExeCmdLine` use the linked
   parser. [CmpJoinProbe.HC](../Linux/Fixtures/CmpJoinProbe.HC) and the
   buffer probes cover nested assembly, forward calls, data heap records,
-  import widths, generated source and error recovery. The native file
-  compiler still builds indexed segments and preloads declarations.
-  Full project compilation through the linked parser remains unverified.
+  import widths, generated source and error recovery. The file compiler
+  feeds the project to `CmpBuf` and writes the linked queues to a TOSB
+  module. The export, grouped import and field probes produced identical
+  modules on both systems. This comparison covers three small projects.
 - The public execution routines in `Compiler/CMain.HC` now use the
   linked parser for text, formatted input, files and nested streams.
   `PrsExecProbe.HC` and `PrsEvalProbe.HC` exercise these calls from

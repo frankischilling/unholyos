@@ -154,8 +154,8 @@ MEM_REP_HC := Adam/Opt/Utils/MemRep.HC
 DISTRO_MEDIA += $(HEAP_LOG_HC) $(MEM_REP_HC) Doc/HeapDbg.DD
 DISTRO_ARGS += $(foreach source,$(HEAP_LOG_HC) $(MEM_REP_HC),--file-at $(source) "$(ADAM_STARTUP_ROOT)$(source)") \
 	--file-at Doc/HeapDbg.DD Doc/HeapDbg.DD
-$(FRAME_PTR_TEST_ISO): $(HEAP_LOG_HC) $(MEM_REP_HC)
-$(FRAME_PTR_TEST_ISO): private COMPILER_ISO_ARGS += $(foreach source,$(HEAP_LOG_HC) $(MEM_REP_HC),--file-at $(source) $(source))
+$(PROCESSOR_TEST_ISO): $(HEAP_LOG_HC) $(MEM_REP_HC)
+$(PROCESSOR_TEST_ISO): private COMPILER_ISO_ARGS += $(foreach source,$(HEAP_LOG_HC) $(MEM_REP_HC),--file-at $(source) $(source))
 RING3_DEMO := Demo/Lectures/Ring3.HC
 DISTRO_MEDIA += $(RING3_DEMO)
 DISTRO_ARGS += --file-at $(RING3_DEMO) $(RING3_DEMO)
@@ -213,8 +213,10 @@ test-supplemental-media: test-distro-probes
 
 DISTRO_DVDS := $(ISO) $(DISTRO_PROBE_ISO) $(HOME_DEFAULT_TOOLS_ISO) $(ACCOUNT_HOME_ISO) $(MP_RADIX_TEST_ISO)
 PROBE_HEADER_MEDIA := $(filter-out $(TEST_ISO) $(DISTRO_DVDS),$(BOOT_TEST_MEDIA)) $(BOOT_CFG_TEST_MEDIA)
-$(PROBE_HEADER_MEDIA): $(addprefix $(DOC_LINK_ROOT),$(HOLYC_HEADERS))
-$(PROBE_HEADER_MEDIA): private COMPILER_ISO_ARGS += $(DISTRO_HEADER_ARGS)
+$(PROBE_HEADER_MEDIA): $(addprefix $(DOC_LINK_ROOT),$(HOLYC_HEADERS)) Linux/Fixtures/ProbeProject.HC
+$(PROBE_HEADER_MEDIA): private COMPILER_ISO_ARGS += --file-at Linux/ProbeProject.HC Linux/Fixtures/ProbeProject.HC
+$(PROBE_HEADER_MEDIA): Linux/Fixtures/ProbeHeaders.HH
+$(PROBE_HEADER_MEDIA): private COMPILER_ISO_ARGS += --file-at Linux/ProbeHeaders.HH $(PROBE_HEADER) $(DISTRO_HEADER_ARGS)
 $(DISTRO_DVDS) $(HDD_IMAGE): $(AC_STANDBY)
 # TOSDistro copies these exact names into the debug Adam project.
 $(DISTRO_DVDS) $(HDD_IMAGE) $(ORIGINAL_IMAGES): private ADAM_COMPRESSED := \

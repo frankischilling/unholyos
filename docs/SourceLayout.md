@@ -2412,7 +2412,7 @@ standalone sources in a RAM disk project with `ProbeHeaders.HH` and calls
 the guest's `Cmp`. The test removes the macro before interactive input.
 
 `Compiler/PrsExp.HC::PrsUnaryTerm` rejects taking the address of an
-imported function in a compiled project. For the seven private probes
+imported function in a compiled project. For the private probes
 that pass these addresses to other functions, `MakeProbeProject.cpp`
 writes separate projects with `DU64` import slots. Each slot receives
 the function address from the loader. The source run still reads the

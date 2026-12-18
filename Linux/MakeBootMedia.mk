@@ -4,10 +4,14 @@ COMPILER_TERMINAL_EXTRA := $(addprefix Linux/Fixtures/,LexExpressionProbe.HC Fix
 	ZeroWidthDeclProbe.HC UnaryTypesProbe.HC ComputedScalarDerefProbe.HC)
 DSK_PRT_SOURCE_ISO := $(BUILD)/dsk-prt-source-test.iso
 DSK_CHK_SOURCE_ISO := $(BUILD)/disk-check-source-test.iso
+PROCESSOR_TEST_ISO := $(BUILD)/processor-services-test.iso
 BOOT_TEST_MEDIA := $(foreach target,$(filter %_ISO,$(.VARIABLES)),$($(target)))
 BOOT_PROBE_LISTS := $(addprefix Linux/Fixtures/,ProbeFiles.LST ProbeModules.LST ProbeRaster.LST ProbeClasses.LST ProbeAOT.LST ProbeStorage.LST ProbeRecords.LST ProbeFunctions.LST ProbeAsm.LST ProbeGroups.LST ProbeExports.LST)
 BOOT_PROBE_FILES := $(addprefix Linux/Fixtures/,StreamErrorSetup.HC AggregateFillProbe.HC)
-BOOT_PROBE_FILES += Linux/Fixtures/ProbeProject.HC Linux/Fixtures/ProbeHeaders.HH
+PROBE_HEADER = Linux/Fixtures/ProbeHeaders.HH
+$(PROCESSOR_TEST_ISO): private PROBE_HEADER = Linux/Fixtures/ProbeServices.HH
+$(PROCESSOR_TEST_ISO): Linux/Fixtures/ProbeServices.HH
+$(PROCESSOR_TEST_ISO): private COMPILER_ISO_ARGS += --file-at Linux/ProbeBase.HH Linux/Fixtures/ProbeHeaders.HH
 PROBE_PROJECT_TOOL := $(BUILD)/Linux/Bootstrap/MakeProbeProject
 $(PROBE_PROJECT_TOOL): Linux/Bootstrap/MakeProbeProject.cpp
 	mkdir -p $(@D)
@@ -20,6 +24,12 @@ $(3): $(BUILD)/Linux/$(1).HC.PRJ
 $(3): private COMPILER_ISO_ARGS += --file-at Linux/$(1).HC.PRJ $(BUILD)/Linux/$(1).HC.PRJ
 endef
 $(eval $(call probe_project,AsmCallProbe,HashGenericAdd FramePtrDel ClipLine,$(UASM_AOT_TEST_ISO)))
+$(eval $(call probe_project,AdamDCProbe,DCTransform,$(ADAM_STARTUP_TEST_ISO)))
+$(eval $(call probe_project,GrScreenAOTProbe,GrScaleZoom,$(ADAM_STARTUP_TEST_ISO)))
+$(eval $(call probe_project,WaveformProbe,Saw FullSaw Caw FullCaw Tri FullTri,$(WAVEFORM_TEST_ISO)))
+$(eval $(call probe_project,ProcessorServices,SysHlt=_SYS_HLT RepOutU8=_REP_OUT_U8,$(PROCESSOR_TEST_ISO)))
+$(eval $(call probe_project,PublicCallProbe,WinToTop WinFocus,$(PROCESSOR_TEST_ISO)))
+$(eval $(call probe_project,MemoryReportProbe,CmpCtrlSize,$(PROCESSOR_TEST_ISO)))
 $(eval $(call probe_project,MathHelpersProbe,Min CeilI64,$(MATH_TEST_ISO) $(STARTUP_TEST_ISO)))
 $(eval $(call probe_project,MusicPrecision,Play MusicSettingsRst Beat MusicSetNoteLen tM,$(MUSIC_PRECISION_ISO) $(STARTUP_TEST_ISO)))
 $(eval $(call probe_project,StrScanProbe,StrScan,$(STRINGS_TEST_ISO) $(STARTUP_TEST_ISO)))
@@ -31,6 +41,17 @@ BOOT_CFG_TEST_MEDIA := $(addprefix $(BUILD)/,kernel-cfg-test.iso kernel-cfg-ide-
 
 $(ISO) $(BOOT_TEST_MEDIA): $(ADAM_STARTUP_SOURCES) $(ADAM_STARTUP_DOCS) $(GOD_VOCAB) Adam/MakeAdam.mk
 $(BOOT_TEST_MEDIA): $(BOOT_PROBE_LISTS) $(BOOT_PROBE_FILES) Linux/MakeBootMedia.mk
+
+# Only the services run needs the memory reports and register layout probes.
+FRAME_PTR_FILES := $(HASH_LOOKUP_PROBE) $(FRAME_PTR_PROBE) $(PROCESSOR_INTRINSIC_PROBE) $(SCALAR_DEREF_PROBE) $(AGGREGATE_SCALAR_PROBE)
+PROCESSOR_FILES := $(PROCESSOR_SERVICES_PROBES) $(PUBLIC_CALL_PROBE)
+$(FRAME_PTR_TEST_ISO): $(FRAME_PTR_FILES)
+$(FRAME_PTR_TEST_ISO): private PROBE_INPUTS := $(FRAME_PTR_FILES)
+$(PROCESSOR_TEST_ISO): $(PROCESSOR_FILES)
+$(PROCESSOR_TEST_ISO): private PROBE_INPUTS := $(PROCESSOR_FILES)
+$(FRAME_PTR_TEST_ISO) $(PROCESSOR_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(FILE_WRITE_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home $(addprefix --file ,$(PROBE_INPUTS) $(FILE_WRITE_PROBE))
+
 $(BOOT_TEST_MEDIA) $(BOOT_CFG_TEST_MEDIA): private COMPILER_ISO_ARGS += $(foreach list,$(BOOT_PROBE_LISTS),--file-at Linux/$(notdir $(list)) $(list))
 $(BOOT_TEST_MEDIA) $(BOOT_CFG_TEST_MEDIA): private COMPILER_ISO_ARGS += $(foreach probe,$(BOOT_PROBE_FILES),--file-at Linux/$(notdir $(probe)) $(probe))
 

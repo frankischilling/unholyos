@@ -49,7 +49,7 @@ U0 SourceDirectiveProbe()
     "return !StrCmp(__FILE__,\"B:/SourceMeta/Module.HC\") && "
     "!StrCmp(__DIR__,\"B:/SourceMeta\") && __LINE__==2 && !__CMD_LINE__;\n"
     "}\n";
-  U8 *module_file="B:/SourceMeta/Module.HC",*project_file=module_file;
+  U8 *module_file="B:/SourceMeta/Module.HC",*project_file="B:/SourceMeta/Module.PRJ";
   U8 *project=
     "#include \"::/Kernel/KernelA.HH\"\n"
     "#include \"::/Compiler/CompilerA.HH\"\n"
@@ -101,11 +101,8 @@ U0 SourceDirectiveProbe()
   Free(date_after);
   Free(time_before);
   Free(time_after);
-  if (!FileFind("::/SourceDirectivesProbe.HC")) {
-    project_file="B:/SourceMeta/Module.PRJ";
-    if (!FileWrite(project_file,project,StrLen(project)))
-      return;
-  }
+  if (!FileWrite(project_file,project,StrLen(project)))
+    return;
   if (FileWrite(module_file,module,StrLen(module)) &&
       !Cmp(project_file,,"B:/SourceMeta/Module.BIN.Z") &&
       Load("B:/SourceMeta/Module.BIN.Z",LDF_SILENT) &&

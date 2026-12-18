@@ -6,7 +6,7 @@ U0 DocTreeAOTProbe()
     bd->max_blk=1023;
     if (BlkDevAdd(bd,,FALSE,TRUE)!=1) return;
   }
-  if (!Cmp("::/DocTreeProbe.HC",,"B:/DocTreeProbe.BIN.Z") &&
+  if (!BootProbeProject("::/DocTreeProbe.HC",,"B:/DocTreeProbe.BIN.Z") &&
       Load("B:/DocTreeProbe.BIN.Z",LDF_SILENT))
     "Tree AOT done\n";
 }
