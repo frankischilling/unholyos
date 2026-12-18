@@ -906,6 +906,32 @@ void AssemblyFrameProbe()
           OptAsmRegSafe(rotate,5,&p.fun)==fits(2),"ROR requires an entire count");
     uint8_t inc[]{0xFE,0x45,d};
     Check(OptAsmRegSafe(inc,3,&p.fun)==fits(1),"INC fits the final byte");
+    for (unsigned cond=0;cond<16;cond++) {
+      uint8_t set[]{0x0F,uint8_t(0x90+cond),0x45,d};
+      uint8_t move[]{0x48,0x0F,uint8_t(0x40+cond),0x55,d};
+      Check(OptAsmRegSafe(set,4,&p.fun)==fits(1) && !OptAsmRegSafe(set,3,&p.fun),
+            "SETcc writes one byte");
+      Check(OptAsmRegSafe(move,5,&p.fun)==fits(8),"CMOVcc checks its source");
+    }
+    for (unsigned reg=0;reg<8;reg++) {
+      const auto rm=uint8_t(0x45+(reg<<3));
+      uint8_t bit[]{0xF0,0x48,0x0F,0xBA,rm,d,0xFF};
+      Check(OptAsmRegSafe(bit,7,&p.fun)==(reg>=5 && fits(8)) &&
+                OptAsmRegSafe(bit+1,6,&p.fun)==(reg>=4 && fits(8)),
+            "only modifying bit operations can use LOCK");
+      for (size_t n=1;n<sizeof(bit);n++)
+        Check(!OptAsmRegSafe(bit,n,&p.fun),"incomplete locked bit index");
+      for (unsigned op:{0xA3,0xAB,0xB3,0xBB}) {
+        uint8_t indexed[]{0x0F,uint8_t(op),rm,d};
+        Check(!OptAsmRegSafe(indexed,4,&p.fun),"variable bit offset can escape the frame");
+      }
+      for (unsigned op:{0xB0,0xB1,0xC0,0xC1}) {
+        uint8_t exchange[]{0xF0,0x0F,uint8_t(op),rm,d};
+        const bool valid=(op&1)?reg<4 && fits(4):fits(1);
+        Check(OptAsmRegSafe(exchange,5,&p.fun)==valid &&
+                  OptAsmRegSafe(exchange+1,4,&p.fun)==valid,"exchange operand widths");
+      }
+    }
   }
 }
 
@@ -926,6 +952,12 @@ void AssemblyLocalsProbe()
     Check(!OptAsmRegSafe(imm,n),"reject incomplete MOV RBX immediates");
   constexpr uint8_t extended[]{0x49,0x89,0xC1};
   Check(!OptAsmRegSafe(extended,sizeof(extended)),"R9 is a live temporary");
+  constexpr uint8_t test[]{0xA8,1,0x66,0xA9,0x48,0x89,0xA9,0x49,0x89,0xC1,0xCC};
+  for (size_t n=1;n<=sizeof(test);n++)
+    Check(OptAsmRegSafe(test,n)==(n==2 || n==6 || n==11),
+          "accumulator TEST consumes the full immediate");
+  constexpr uint8_t high[]{0x48,0x0F,0xC0,0xE4};
+  Check(!OptAsmRegSafe(high,4) && OptAsmRegSafe(high+1,3),"XADD AH cannot use REX");
   constexpr uint8_t bad_tail[]{0x0F,0x31,0x48,0x8B,0x34,0x24};
   Check(!OptAsmRegSafe(bad_tail,sizeof(bad_tail)),"stack load after RDTSC");
   constexpr uint8_t carry[]{0xF9,0x0F,0x92,0xC4,0xF5,0xF8};
@@ -938,6 +970,11 @@ void AssemblyLocalsProbe()
             "SETcc only accepts byte registers without REX");
     }
     const bool direct=i>=0xC0 && (i&7)<4;
+    for (unsigned op:{0x40,0x4F,0xA3,0xAB,0xB3,0xBB,0xBC,0xBD,0xA5,0xAD,0xB1,0xC1}) {
+      uint8_t pair[]{0xF0,0x48,0x0F,uint8_t(op),uint8_t(i)};
+      Check(OptAsmRegSafe(pair+1,4)==(direct && !(i&0x20)) &&
+                !OptAsmRegSafe(pair,5),"scratch register pair without LOCK");
+    }
     uint8_t move[]{0x48,0x8B,uint8_t(i)};
     Check(OptAsmRegSafe(move,sizeof(move))==(direct && ((i>>3)&7)<4),
           "MOV requires two scratch registers");
@@ -949,7 +986,7 @@ void AssemblyLocalsProbe()
     uint8_t bytes[]{0x90,uint8_t(i),0x9D};
     Check(OptAsmRegSafe(bytes,sizeof(bytes))==
           ((i>=0x90 && i<=0x93) || i==0x98 || i==0x99 ||
-           i==0x9C || i==0x9D || i==0xF5 || (0xF8<=i && i<=0xFB) ||
+           (0x9C<=i && i<=0x9F) || i==0xA8 || i==0xF5 || (0xF8<=i && i<=0xFB) ||
            (i>=0xB0 && i<=0xB7) || (i<0x40 && (i&7)==4)),
           "unknown instructions keep the frame");
     bytes[0]=0xF3;

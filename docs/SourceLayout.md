@@ -6178,7 +6178,8 @@ and restore flags and use PAUSE in their wait loops. In the C++ compiler,
 `PrsAsmBlk` checks each block before passing it to the optimizer.
 `OptAsmRegSafe` recognizes NOP, PAUSE, PUSHFD, POPFD, CLI, STI, CLC,
 STC, CMC, RDTSC, CPUID and selected moves, shifts and arithmetic on
-scratch registers. It accepts SETcc on AL through BH without REX.
+scratch registers. It accepts SETcc on AL through BH without REX and
+on a byte in the current frame.
 For fixed RBP offsets the compiler checks the full operand against the
 local or argument area. MOVSX, MOVZX and MOVSXD use the source width.
 Integer arithmetic, immediate stores, shifts and unary updates can
@@ -6188,6 +6189,15 @@ products, division and exchanges. In `Compiler/OpCodes.DD` the single
 register form of BSWAP has `/R` and lacks `+R`. As in `Compiler/Asm.HC`,
 the encoder leaves the last opcode byte at `C8`. A 32-bit operand swaps
 EAX and a 64-bit operand swaps RAX, even when the source names ECX or R10.
+
+`AsmBitsProbe.HC` checks how the register copy and original argument
+slot interact with CMOVcc, SETcc, LAHF, SAHF, TEST, bit scans and the
+two-operand SHLD and SHRD forms that use CL. The immediate BT family
+can address a fixed slot, as in `Adam/Gr/GrAsm.HC`. A register bit index
+on memory can reach beyond that slot, so the compiler keeps the frame
+in that case. For LOCK it recognizes BTC, BTR and BTS with immediate
+indices and CMPXCHG and XADD on fixed memory operands.
+
 These blocks can keep automatic register locals, folded operands and
 the R9 temporary. A pending fixup or an unrecognized instruction
 disables those choices for the function.
