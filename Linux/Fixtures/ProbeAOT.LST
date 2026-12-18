@@ -57,6 +57,7 @@ DivFaultProbe
 AdamMathAOTProbe
 
 AdamMathProbe
+MathEntryProbe
 
 AdamMemAOTProbe
 

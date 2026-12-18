@@ -49,7 +49,7 @@ void FixSetCpp(const char *filename, int64_t line);
 char *ExtChgCpp(const char *name, const char *ext);
 uint64_t F64PowerBits(uint64_t base, uint64_t exponent);
 void SYS_POW();
-void _SIGN(),_ROUND(),_TRUNC(),_FLOOR(),_CEIL(),_POW(),_POW10(),_EXP();
+void _SQR(),_SIGN(),_ROUND(),_TRUNC(),_FLOOR(),_CEIL(),_POW(),_POW10(),_EXP();
 void _D3_NORM(),_D3_NORM_SQR(),_D3_DIST(),_D3_DIST_SQR(),_D3_CROSS(),_D3_DOT();
 void _D3_ADD(),_D3_SUB(),_D3_MUL(),_D3_DIV(),_D3_ZERO(),_D3_COPY(),_D3_EQU();
 void _D3_ADD_EQU(),_D3_SUB_EQU(),_D3_MUL_EQU(),_D3_DIV_EQU(),_D3_UNIT();

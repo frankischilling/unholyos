@@ -7706,10 +7706,22 @@ root before division and pass the extended quotient to `FPATAN`.
 `ASin(-1.0)` returns positive pi over two, `ACos(-1.0)` returns zero and
 the zero test in `ACos` distinguishes the sign bit.
 
-`Kernel/KMathA.asm` provides exponential and logarithmic operations and related
-rounding, sign, power and x87 control entries using the HolyC stack-call
-ABI. `Kernel/KLoad.UCPP` exports the assembly labels and public aliases.
-`Compiler/RuntimeHeaders.UCPP` registers their typed headers.
+Terry A. Davis's `Kernel/KMathA.HC` exports `_SQR` for callers using the
+HolyC stack. The ordinary `Sqr` intrinsic still uses `IC_SQR`. The power
+operator enters `SYS_POW` with the base in RDX and exponent in RAX. For
+nonzero inputs it leaves the exponent in RCX. The C++ entry
+`F64PowerBits` moves its two arguments into those registers and falls
+through to the same instructions. The sign, rounding, exponential,
+logarithmic and x87 control routines retain their reference frames.
+
+`Kernel/KLoadExports.inc` lists the guest entry points.
+`Compiler/RuntimeMath.inc` provides the 23 intrinsic, 36 assembly and
+nine ordinary function declarations. The boot check reads their flags,
+argument counts, visibility, help indexes, source lines and opcodes or
+addresses. `Linux/Fixtures/MathEntryProbe.HC` calls `_SQR` directly and
+through a pointer, checks stack balance over 1,024 calls and checks the
+registers after raising -2 to the third power. The pointer case uses the
+binary64 result observed for the HolyC decimal literal `0.25`.
 `Compiler/KernelRecords.UCPP` registers the two-member `Complex` class. The class occupies 16 bytes with binary64 members at
 offsets 0 and 8. The native compiler processes the original math file in
 the JIT and AOT test media, in the native Adam startup namespace, and
