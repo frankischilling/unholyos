@@ -20,7 +20,7 @@ extern "C" void InputFilterTaskCpp()
     if (!job)
       break;
     SetRFlags(old_flags);
-    ExePutS(reinterpret_cast<const char *>(job->aux_str), nullptr, 0);
+    ExePrintText(reinterpret_cast<const char *>(job->aux_str));
     JobDelCpp(job);
   }
   task->next_input_filter_task->last_input_filter_task = task->last_input_filter_task;

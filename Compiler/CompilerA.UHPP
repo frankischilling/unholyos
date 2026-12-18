@@ -1251,8 +1251,6 @@ bool LexStmt2Bin(CCmpState &state,uint8_t *&machine,CRawType &type);
 bool PrsStreamBlk(CCmpState &state);
 bool CmpCall(CCmpState &state, const uint8_t *machine, uint64_t &result);
 bool ExeCmdLine(CCmpState &state,uint64_t &result);
-extern "C" bool ExeCmdLineRun(CCmpCtrl &cc,uint64_t &result,int64_t *exception,
-                              bool lex_first);
 struct CExeResult
 {
   uint64_t value;
@@ -1260,6 +1258,10 @@ struct CExeResult
   bool okay, parse_error;
 };
 
+extern "C" bool ExeCmdLineRun(CCmpCtrl &cc,uint64_t &result,int64_t *exception,
+                              bool lex_first);
+CExeResult ExeCmdLineChecked(CCmpCtrl &cc);
+CExeResult ExePrintText(const char *src);
 CExeResult ExePutS(const char *src, const char *filename, int64_t flags,
                    const CLexHashTableContext *htc = nullptr);
 CExeResult ExePutSRetained(const char *src, const char *filename, int64_t flags,

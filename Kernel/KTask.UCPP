@@ -2,7 +2,6 @@
 #include "../Adam/Menu.UHPP"
 #include "KExts.UHPP"
 
-extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 extern "C" void UserCmdLineHC();
 
 extern "C" void AdamLogCpp(const char *fmt,int64_t argc,const uint64_t *argv);
@@ -184,13 +183,56 @@ extern "C" uint64_t ExeCmdLineCpp(CCmpCtrl *cc)
   return cc->flags & CCF_JUST_LOAD ? !cc->error_cnt : result;
 }
 
+CExeResult ExeCmdLineChecked(CCmpCtrl &cc)
+{
+  auto &task=*CurrentTask();
+  // A HolyC throw skips the command loop's C++ title guard.
+  auto source=task.title_src;
+  uint8_t title[sizeof(task.task_title)];
+  MemCpy(title,task.task_title,sizeof(title));
+  QueIns(cc,*task.last_cc);
+  CExeResult result{};
+  result.okay=ExeCmdLineRun(cc,result.value,&result.exception,true);
+  result.parse_error=cc.error_cnt!=0;
+  QueRem(cc);
+  if (!result.okay)
+    TaskTitleRestore(task,source,title);
+  return result;
+}
+
+// ExePrint("%s",src) with an already formatted buffer owned by the caller.
+CExeResult ExePrintText(const char *src)
+{
+  auto &task=*CurrentTask();
+  if (!CmpAsmHashLoad(task.hash_table))
+    return {};
+  auto *cc=CmpCtrlNew(src,CCF_DONT_FREE_BUF);
+  if (!cc)
+    return {};
+  if (task.last_cc!=reinterpret_cast<CCmpCtrl *>(&task.next_cc))
+    cc->opts=task.last_cc->opts;
+  auto result=ExeCmdLineChecked(*cc);
+  CmpCtrlDelCpp(cc);
+  return result;
+}
+
 void UserTaskCont()
 {
   auto *task = CurrentTask();
+  if (!CmpAsmHashLoad(task->hash_table))
+    return;
   for (;;) {
-    const auto result=ExePutS(nullptr,nullptr,CCF_CMD_LINE|CCF_PMT|CCF_QUESTION_HELP);
-    if (result.okay)
-      break;
+    auto *cc=CmpCtrlNew(nullptr,CCF_CMD_LINE|CCF_PMT|CCF_QUESTION_HELP,nullptr);
+    if (!cc)
+      return;
+    auto result=ExeCmdLineChecked(*cc);
+    bool cont=cc->flags&CCF_PMT;
+    CmpCtrlDelCpp(cc);
+    if (result.okay) {
+      if (!cont)
+        break;
+      continue;
+    }
     auto *doc = task->put_doc;
     if (!doc || doc->doc_signature != DOC_SIGNATURE_VAL)
       break;
@@ -198,12 +240,8 @@ void UserTaskCont()
       CallHolyC1(unlock, reinterpret_cast<uintptr_t>(doc));
     if (auto bottom = doc_imports.DocBottom)
       CallHolyC1(bottom, reinterpret_cast<uintptr_t>(doc));
-    if (result.exception || result.parse_error) {
-      uint64_t tag = result.exception ? result.exception : COMPILER_ERROR;
-      PrintCpp("Except:%c\n", 1, &tag);
-    } else
-      PutS("Syntax Error\n");
-    task->new_answer = false;
+    PutExceptCpp(true);
+    task->new_answer=false;
   }
 }
 

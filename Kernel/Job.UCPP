@@ -307,7 +307,7 @@ int JobRunOne(uint64_t run_flags, CJobCtrl &ctrl)
         reinterpret_cast<CTask *>(job->aux1), job->aux2, flags);
     break;
   default:
-    job->res = ExePutS(reinterpret_cast<const char *>(job->aux_str), nullptr, 0).value;
+    job->res=ExePrintText(reinterpret_cast<const char *>(job->aux_str)).value;
   }
   SetRFlags(old_flags);
 
@@ -510,7 +510,7 @@ bool InStrChecked(char *src)
   auto *task = CurrentTask();
   CExeResult result{};
   if (task->task_flags & TASKF_INPUT_FILTER_TASK)
-    result = ExePutS(src, nullptr, 0);
+    result=ExePrintText(src);
   else
     TaskTextCpp(task, nullptr, src, JOBF_HIGHEST_PRIORITY);
   Free(src);

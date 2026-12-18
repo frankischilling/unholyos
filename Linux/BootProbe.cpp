@@ -522,9 +522,12 @@ static void BootCompilerTableDel(CHashTable *table)
   HashTableDelCpp(table);
 }
 
+// Exercise declaration rollback in the indexed compiler used by startup.
 static bool BootExeCmdLine(CCmpCtrl &cc,uint64_t &result)
 {
-  return ExeCmdLineRun(cc,result,nullptr,true);
+  CCmpState state{cc};
+  Lex(state);
+  return ExeCmdLine(state,result);
 }
 
 static void BootFunctionReport(const CDrv &dv)
@@ -570,7 +573,8 @@ static void BootFunctionReport(const CDrv &dv)
                   "CallPack(2); if (CallSeries(3)==22) call_result=42; "
                   "call_result;",
                   0, nullptr, table);
-    command = BootExeCmdLine(cc,result) && result == 42 &&
+    Lex(state);
+    command = ExeCmdLineRun(cc,result,nullptr,false) && result == 42 &&
               adam_task->answer == 42 && adam_task->answer_type == RT_I64;
     LexSourceDel(cc);
     auto *target = reinterpret_cast<CHashFun *>(
