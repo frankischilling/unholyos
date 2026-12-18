@@ -6604,9 +6604,22 @@ memory operand used by the reference x87 conversion.
 ## Stack temporaries and branch layout
 
 `OptPass6.UCPP` implements the single R9 temporary from the reference
-`OptPass6Lag` for selected integer binary expressions. It checks the
-evaluated right subtree, including folded address operands. The emitter
-tracks whether R9 is live. Nested expressions use the stack while the
+`OptPass6Lag` for selected integer binary expressions. A call that
+produces a store address also holds that slot while the compiler
+evaluates an integer calculation on the right. For example, in
+`*GetPtr()+=Left()+Right()`, the destination can occupy R9 while
+the sum needs a separate stack slot. An indirect call saves the live
+pointer. A direct callee that writes R9 in inline assembly without
+declaring it in its clobber mask can change the destination, as in
+Terry A. Davis's compiler. When a local holds the pointer, the final
+update reads that local after computing the value. In
+`*p+=Redirect(&p,q)+1`, the update goes to `q` if `Redirect` sets
+`p` to `q`. With a frame local and `p[1]`, the earlier calculation of
+the element address keeps the original destination.
+
+The compiler checks the evaluated right subtree, including folded
+address operands. The emitter tracks whether R9 is live.
+Nested expressions use the stack while the
 slot is occupied. A direct HolyC call uses the callee's clobber mask.
 The compiler propagates that mask to the caller even when the caller
 has no temporary of its own. A call with an unknown target or a native

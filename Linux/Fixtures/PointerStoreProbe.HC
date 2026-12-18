@@ -189,6 +189,150 @@ U0 APTest()
 
 APTest;
 
+U0 APExpressions()
+{
+  I64 noreg x,y,r,n=0;
+  I64 noreg (*fn)(I64 a,I64 *b);
+  x=2;y=30;r=*APPtr(&x)+=APClobber(6,&y)+1;
+  if (x==2 && y==37 && r==y) n|=1;
+  x=2;y=30;r=*APPtr(&x)+=APClobber(6,&y)*3;
+  if (x==2 && y==48 && r==y) n|=2;
+  x=2;y=30;r=*APPtr(&x)+=APClobber(6,&y)/3;
+  if (x==2 && y==32 && r==y) n|=4;
+  x=2;y=30;r=*APPtr(&x)+=APClobber(6,&y)+APValue(2);
+  if (x==2 && y==38 && r==y) n|=8;
+  x=2;y=30;r=*APPtr(&x)+=APValue(2)+APClobber(6,&y);
+  if (x==2 && y==38 && r==y) n|=16;
+  x=2;y=30;r=*APPtr(&x)+=-APClobber(6,&y);
+  if (x==2 && y==24 && r==y) n|=32;
+  x=2;y=30;r=*APPtr(&x)+=MaxI64(APClobber(6,&y),3);
+  if (x==2 && y==36 && r==y) n|=64;
+  x=2;y=30;r=*APPtr(&x)+=APClobber(6,&y)<<2;
+  if (x==2 && y==54 && r==y) n|=128;
+  x=2;y=30;r=*APPtr(&x)+=APClobber(6,&y)==6;
+  if (x==2 && y==31 && r==y) n|=256;
+  x=2;y=30;r=*APPtr(&x)+=APClobber(6,&y)^0xFFFFFFFF00000000;
+  if (x==2 && y==-4294967260 && r==y) n|=512;
+  x=2;y=30;r=*APPtr(&x)+=APClobber(6,&y)%5;
+  if (x==2 && y==31 && r==y) n|=1024;
+  x=2;y=30;r=*APPtr(&x)=APClobber(6,&y)+1;
+  if (x==2 && y==7 && r==7) n|=2048;
+  x=2;y=30;*APPtr(&x)*=APClobber(6,&y)-1;
+  if (x==2 && y==150) n|=4096;
+  fn=&APClobber;
+  x=2;y=30;r=*APPtr(&x)+=(*fn)(6,&y)+APValue(2);
+  if (x==10 && y==30 && r==10) n|=8192;
+  x=2;y=30;r=*APBytePtr(&x)=APClobber(300,&y)+1;
+  if (x==2 && y==45 && r==301) n|=16384;
+  "Expression stores %X DONE\n",n;
+}
+
+APExpressions;
+
+I64 APRChange(I64 **dst,I64 *p)
+{
+  *dst=p;
+  return 3;
+}
+
+I64 APRedirectAdd(I64 noreg *p,I64 noreg *q)
+{
+  return *p+=APRChange(&p,q)+1;
+}
+
+I64 APRedirectSub(I64 noreg *p,I64 noreg *q)
+{
+  return *p-=APRChange(&p,q)*2;
+}
+
+I64 APRedirectSet(I64 noreg *p,I64 noreg *q)
+{
+  return *p=APRChange(&p,q)<<2;
+}
+
+I64 APRedirectMul(I64 noreg *p,I64 noreg *q)
+{
+  return *p*=APRChange(&p,q);
+}
+
+I64 APRedirectDiv(I64 noreg *p,I64 noreg *q)
+{
+  return *p/=APRChange(&p,q)+1;
+}
+
+I64 APRedirectShift(I64 noreg *p,I64 noreg *q)
+{
+  return *p<<=APRChange(&p,q)-1;
+}
+
+I64 APRedirectXor(I64 noreg *p,I64 noreg *q)
+{
+  return *p^=APRChange(&p,q)|4;
+}
+
+I64 APRedirectMod(I64 noreg *p,I64 noreg *q)
+{
+  return *p%=APRChange(&p,q)+2;
+}
+
+I64 APRedirectRight(I64 noreg *p,I64 noreg *q)
+{
+  return *p+=APValue(5)+APRChange(&p,q);
+}
+
+I64 APRedirectLeft(I64 noreg *p,I64 noreg *q)
+{
+  return *p+=APRChange(&p,q)+APValue(5);
+}
+
+I64 APIndexedUpdate(I64 noreg *p,I64 noreg *q)
+{
+  return p[1]+=APRChange(&p,q)+1;
+}
+
+I64 APIndexedStore(I64 noreg *p,I64 noreg *q)
+{
+  return p[1]=APRChange(&p,q)+1;
+}
+
+I64 APInlineChange(I64 noreg *p,I64 noreg *q)
+{
+  return *p+=((*(&p)=q)==q)+2;
+}
+
+U0 APRCases()
+{
+  I64 a,b,n=0,x[2],y[2];
+  a=7;b=32;
+  if (APRedirectAdd(&a,&b)==36 && a==7 && b==36) n|=1;
+  a=7;b=32;
+  if (APRedirectSub(&a,&b)==26 && a==7 && b==26) n|=2;
+  a=7;b=32;
+  if (APRedirectSet(&a,&b)==12 && a==7 && b==12) n|=4;
+  a=7;b=32;
+  if (APRedirectMul(&a,&b)==96 && a==7 && b==96) n|=8;
+  a=7;b=32;
+  if (APRedirectDiv(&a,&b)==8 && a==7 && b==8) n|=16;
+  a=7;b=32;
+  if (APRedirectShift(&a,&b)==128 && a==7 && b==128) n|=32;
+  a=7;b=32;
+  if (APRedirectXor(&a,&b)==39 && a==7 && b==39) n|=64;
+  a=7;b=32;
+  if (APRedirectMod(&a,&b)==2 && a==7 && b==2) n|=128;
+  a=7;b=32;
+  if (APRedirectRight(&a,&b)==40 && a==7 && b==40) n|=256;
+  a=7;b=32;
+  if (APRedirectLeft(&a,&b)==40 && a==7 && b==40) n|=512;
+  x[1]=7;y[1]=32;
+  if (APIndexedUpdate(x,y)==11 && x[1]==11 && y[1]==32) n|=1024;
+  if (APIndexedStore(x,y)==4 && x[1]==4 && y[1]==32) n|=2048;
+  a=7;b=32;
+  if (APInlineChange(&a,&b)==35 && a==7 && b==35) n|=4096;
+  "Redirect stores %X DONE\n",n;
+}
+
+APRCases;
+
 I64 APPost(U8 noreg *p)
 {
   return *p++=APValue(300);
