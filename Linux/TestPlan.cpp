@@ -25,6 +25,8 @@ static unsigned Weight(std::string_view target)
   // on their shards, so charge them for all four Make slots.
   // Dec 18 runs 50322940370 and 50322940458 supplied the new desktop,
   // multicore and tour estimates and refreshed the two exclusive tests.
+  // Runs 50341953706 and 50341953827 measured function records and
+  // processor services with a separate compiler project for each module.
   constexpr std::pair<std::string_view,unsigned> weights[]{
       {"test-account-home", 5},
       {"test-adam-help", 15},
@@ -170,7 +172,7 @@ static unsigned Weight(std::string_view target)
       {"test-format-missing-args", 5},
       {"test-frame-ptr", 10},
       {"test-function-records-layout", 5},
-      {"test-function-records-source", 5},
+      {"test-function-records-source", 25},
       {"test-game-collision", 15},
       {"test-global-initializers", 45},
       {"test-god-bible", 15},
@@ -264,7 +266,7 @@ static unsigned Weight(std::string_view target)
       {"test-predator-prey-4", 75},
       {"test-primes-1", 10},
       {"test-primes-4", 10},
-      {"test-processor-services", 10},
+      {"test-processor-services", 35},
       {"test-progress", 40},
       {"test-raindrops", 15},
       {"test-range-demos-1", 30},
