@@ -33,7 +33,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
   constexpr std::string_view nonpublic[]{"U16", "I16", "U32", "I32", "U64", "I64",
                                         "CAOTHeapGlblRef", "CAOTHeapGlbl", "CFind",
                                         "CAOTBinBlk", "CAsmNum", "CAsmArg", "CAsmUnresolvedRef",
-                                        "CAOTImportExport", "CAOTAbsAddr", "CAOT", "CAOTCtrl",
+                                        "CAOTImportExport", "CAOTAbsAddr", "CAOT", "CAOTCtrl", "CExternUsage",
                                         "CLexFile", "CLexHashTableContext", "CFPU",
                                         "CPrsStk", "CCodeMisc", "CAbsCntsI64",
                                         "CAsmUndefHash", "CStreamBlk", "CCodeCtrl",
@@ -202,7 +202,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CTask"};
   constexpr size_t class_count = std::size(compiler_internal_types) +
                                  std::size(nonpublic) + std::size(records);
-  static_assert(class_count == 235);
+  static_assert(class_count == 236);
   std::map<std::string, uint32_t> expected;
   for (const auto &type : compiler_internal_types)
     expected.emplace(type.name, 0x20);
@@ -311,7 +311,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
           if (name=="CAbsCntsI64" || name=="CAsmUndefHash" || name=="CStreamBlk")
             Check(block[8]==(name=="CAbsCntsI64"?8:name=="CAsmUndefHash"?16:24),
                   "Startup compiler context record has the wrong size");
-          if (name=="CIntermediateStruct" || name=="COptReg")
+          if (name=="CIntermediateStruct" || name=="COptReg" || name=="CExternUsage")
             Check(block[8]==16,"Startup compiler descriptor has the wrong size");
           if (name=="CUAsmGlbls" || name=="CInst" || name=="CHashReg" || name=="CHashOpcode")
             Check(block[8]==(name=="CUAsmGlbls"?56:name=="CInst"?16:name=="CHashReg"?26:48),

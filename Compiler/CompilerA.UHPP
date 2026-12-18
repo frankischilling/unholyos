@@ -938,7 +938,8 @@ struct CAOTSegment
   CAOTBinBlk *storage = nullptr;
 };
 
-struct CAOTImportExport;
+struct CAOTReloc;
+struct CAOTAsmImport;
 struct CAsmAOTRef;
 struct CAsmDeferredExpr;
 
@@ -950,7 +951,8 @@ struct CAOT
   size_t tail_index = 0;
   CHashTable *glbl_hash_table = nullptr;
   CAOTSegment *first = nullptr, *last = nullptr;
-  CAOTImportExport *first_ie = nullptr, *last_ie = nullptr;
+  CAOTReloc *first_rel = nullptr, *last_rel = nullptr;
+  CAOTAsmImport *asm_imports = nullptr;
   CAsmAOTRef *asm_unresolved = nullptr;
   const char *asm_last_label = nullptr;
   CAsmDeferredExpr *asm_expressions = nullptr;
@@ -1009,13 +1011,13 @@ struct CAsmLabelDistance
   CAsmLabelPart plus,minus;
 };
 
-struct CAsmUnresolvedRef
+struct CAsmFixup
 {
-  CAsmUnresolvedRef *next;
+  CAsmFixup *next;
   CAsmNum num;
   size_t offset, line_num;
   unsigned width;
-  bool relative, short_form;
+  bool relative, short_form, deferred;
   const char *scope_label;
 };
 
@@ -1029,17 +1031,17 @@ const CHashExport *AsmExternal(const CCmpCtrl &cc, const CAOT *aot,
                                const char *name);
 bool AsmGlobalAddress(const CHashGlblVar &var, const CAOT *aot, uint64_t &address);
 bool AsmResolve(CCmpState &state, CAOT *aot, CCodeCtrl *coc, size_t origin,
-                const CAsmUnresolvedRef &fix, uint8_t *dest, uintptr_t base);
+                const CAsmFixup &fix, uint8_t *dest, uintptr_t base);
 void AsmLabelDistancesDel(CAsmLabelDistance *distances);
 CAsmDeferredExpr *AsmDeferExpression(CAsmDeferredExpr *&expressions,uint8_t *machine,
                                       CAsmLabelDistance *&distances);
 void AsmDeferredExpressionsDel(CAsmDeferredExpr *expressions);
-bool AOTAsmImportAdd(CAsmSymbol &symbol, size_t rip, uint8_t type);
+bool AOTAsmImportAdd(CAOT &aot,CAsmSymbol &symbol,size_t rip,uint8_t type);
 bool AOTAsmImports(CAOT &aot, const CHashTable &table, CAsmSymbol *imports,
                    bool in_fun);
-bool AsmUnresolvedAdd(CCmpCtrl &cc, CHeapCtrl *hc, CAsmUnresolvedRef *&fixups,
+bool AsmUnresolvedAdd(CCmpCtrl &cc, CHeapCtrl *hc, CAsmFixup *&fixups,
                       const CAsmNum &n, size_t offset, unsigned width,
-                      bool relative, unsigned tail, bool short_form,
+                      bool relative, unsigned tail, bool short_form,bool deferred,
                       const char *scope_label);
 bool AOTAsmBind(CAOT &aot, CAOTSegment &block);
 bool AOTGlblsResolve(CCmpState &state, CAOT &aot);
@@ -1050,6 +1052,7 @@ void AsmListCode(CAsmListing &listing, uint64_t value, unsigned width);
 bool MapFileWrite(const CHashTable &table, const char *name, uint8_t drv_let);
 CAOTBinBlk *AOTBlock(CAOTCtrl &ctrl,size_t index,CAOT *owner=nullptr);
 void AOTCopy(CAOTBinBlk *block,size_t rip,const uint8_t *body,size_t size);
+void AOTPatch(CAOTCtrl &ctrl,size_t rip,uint64_t value,unsigned width);
 void AOTFill(CAOTSegment &block, const uint8_t *body);
 CAOTSegment *AOTStore(CAOT &aot, const void *symbol, const char *name,
                      const uint8_t *body, size_t size, bool main = false,
@@ -1058,8 +1061,11 @@ const CAOTSegment *AOTBinBlkFind(const CAOT &aot, const void *symbol);
 bool AOTLabel(CAOT &aot, const void *symbol, const char *name, size_t rip);
 bool AOTRelAdd(CAOT &aot, size_t rip, const void *symbol, const char *name,
                 uint8_t type = IET_IMM_I64, int32_t addend = 0);
-void AOTAsmAbsOrder(CAOT &aot,CAOTImportExport *previous);
+void AOTAsmAbsOrder(CAOT &aot,CAOTReloc *previous);
 bool AOTImportAdd(CAOT &aot, CHashSrcSym &sym, size_t rip, uint8_t type);
+CAOTImportExport *AOTSiteNew(CAOTABI *owner,size_t rip,uint8_t type);
+void AOTAppendSites(CAOTABI &aot,CAOTImportExport *first);
+bool AOTAppendImports(CAOTABI &aot,const char *name,CAOTImportExport *first);
 CHashExport *AOTSystemSymbol(CAOT &aot, const char *name);
 bool AOTHeapGlblRefAdd(CAOTHeapGlbl &glbl, int64_t rip);
 bool IsAsmStatement(const CCmpCtrl &cc);
@@ -1074,6 +1080,7 @@ bool AsmEmit(CAsm &as, uint8_t *buf, size_t offset);
 bool AsmPublish(CAsm &as, const uint8_t *buf);
 void AsmDel(CAsm *as);
 void AOTRelResolve(CAOT &aot, const void *before, const void *after);
+void AOTLinksDel(CAOT &aot);
 
 // The returned code belongs to the current task's executable heap.
 // Parsing starts at cc.token and leaves the first token after the expression.

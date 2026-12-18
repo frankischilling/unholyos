@@ -203,6 +203,7 @@ static bool IsLexQueryProbe(std::string_view mode)
   return mode == "--member-list-reference" || mode == "--lex-stream-reference" ||
          mode == "--prs-lib-reference" || mode == "--aot-blocks-reference" ||
          mode == "--aot-blocks-module-reference" ||
+         mode == "--asm-resolve-reference" || mode == "--asm-resolve-module-reference" ||
          mode == "--lex-save-points" || mode == "--lex-save-points-reference" ||
          mode == "--size-offset" || mode == "--size-offset-reference" ||
          mode == "--lex-literal" || mode == "--lex-literal-reference" ||
@@ -222,6 +223,17 @@ static int TestLexQueryProbe(int argc, char **argv, std::string_view mode)
     return TestTextProgram(argc,argv,true,prs_lib_probe);
   if (mode=="--aot-blocks-reference")
     return TestTextProgram(argc,argv,true,aot_blocks_probe);
+  if (mode=="--asm-resolve-reference")
+    return TestTextProgram(argc,argv,true,asm_resolve_probe);
+  if (mode=="--asm-resolve-module-reference") {
+    constexpr CTextProbe probe{"asm-resolve-module","/AsmResolveModuleProbe.HC","",
+        "Asm resolve ","Resolve AOT DONE",
+        "Asm resolve FFFFFFF DONE\nResolve compile 0\nResolve load 1\nResolve AOT DONE\n",
+        compiler_exception,true};
+    const CModuleFile source{fs::absolute("Linux/Fixtures/AsmResolveProbe.HC"),
+                             "AsmResolveProbe.HC","asm-resolve-source"};
+    return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
+  }
   if (mode=="--aot-blocks-module-reference") {
     constexpr CTextProbe probe{"aot-blocks-module","/AOTBlocksModuleProbe.HC","",
         "Assembler blocks ","Blocks AOT DONE",

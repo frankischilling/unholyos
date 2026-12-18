@@ -274,6 +274,10 @@ export AOTStoreCodeU32HC AOTStoreCodeU32
 export AOTStoreCodeU64HC AOTStoreCodeU64
 export AOTStoreCodeU8AtHC AOTStoreCodeU8At
 export AsmLineLstHC AsmLineLst
+export AsmResolveHC AsmResolve
+export AOTLocalsResolveHC AOTLocalsResolve
+export AOTGlblsResolveHC AOTGlblsResolve
+export AsmUnresolvedAddHC AsmUnresolvedAdd
 export LexPutLineHC LexPutLine
 export LexPutPosHC LexPutPos
 export LexPutTokenHC LexPutToken
@@ -529,6 +533,7 @@ import native MHeapCtrlCpp __unholyos_sysv.MHeapCtrlCpp
 import native TaskCallerCpp __unholyos_sysv.TaskCallerCpp
 import native _Z14QSortI64NativePllPFlllE __unholyos_sysv.QSortI64Native
 import native CallHolyC1Checked __unholyos_sysv.CallHolyC1Checked
+import native CallHolyC0 __unholyos_sysv.CallHolyC0
 import native GrInitStart __unholyos_sysv.GrInitStart
 import native GrInitPrepare __unholyos_sysv.GrInitPrepare
 import native GrInitAbort __unholyos_sysv.GrInitAbort

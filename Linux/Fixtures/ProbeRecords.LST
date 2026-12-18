@@ -9,3 +9,4 @@ MemberListProbe
 LexStreamProbe
 PrsLibProbe
 AOTBlocksProbe
+AsmResolveProbe

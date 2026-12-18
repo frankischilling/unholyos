@@ -10,17 +10,55 @@ extern "C" int64_t LastFunCpp(int64_t argc, const uint64_t *argv);
 extern "C" uint64_t FileWriteCpp(const char *name, const uint8_t *data,
                                  uint64_t size, uint64_t date, uint64_t attr);
 
-struct CAOTImportExport
+// Symbol references still need the native segment index until AOTBinMake.
+struct CAOTReloc
 {
-  CAOTImportExport *next;
-  const void *symbol;
-  char *name;
+  CAOTReloc *next;
   size_t rip;
+  const void *symbol;
+  CAOTImportExport *import;
   int32_t addend;
   uint8_t type;
-  bool imported;
-  bool asm_fixup = false;
 };
+
+struct CAOTAsmImport
+{
+  CAOTAsmImport *next;
+  CHashSrcSym *sym;
+  CAOTImportExport *sites;
+};
+
+// The sentinel occupies only the next_ie and last_ie fields in CAOT.
+// Access it through its owner so the compiler sees both links change.
+void AOTAppendSites(CAOTABI &aot,CAOTImportExport *first)
+{
+  auto *head=reinterpret_cast<CAOTImportExport *>(&aot.next_ie);
+  auto *last=aot.last_ie;
+  if (last==head)
+    aot.next_ie=first;
+  else
+    last->next=first;
+  do {
+    first->last=last;
+    last=first;
+    first=first->next;
+  } while (first);
+  last->next=head;
+  aot.last_ie=last;
+}
+
+static void AOTSiteRem(CAOTABI &aot,CAOTImportExport &ie)
+{
+  auto *head=reinterpret_cast<CAOTImportExport *>(&aot.next_ie);
+  if (ie.last==head)
+    aot.next_ie=ie.next;
+  else
+    ie.last->next=ie.next;
+  if (ie.next==head)
+    aot.last_ie=ie.last;
+  else
+    ie.next->last=ie.last;
+}
 
 void AOTFill(CAOTSegment &block, const uint8_t *body)
 {
@@ -56,6 +94,12 @@ CAOTSegment *AOTStore(CAOT &aot, const void *symbol, const char *name,
   ctrl.rip=end;
   if (ctrl.num_bin_U8s<end)
     ctrl.num_bin_U8s=end;
+  if (main) {
+    auto *ie=AOTSiteNew(nullptr,block->rip,IET_MAIN);
+    if (!ie)
+      return nullptr;
+    AOTAppendSites(aot.record,ie);
+  }
   return !aot.asm_unresolved || AOTAsmBind(aot, *block) ? block : nullptr;
 }
 
@@ -82,72 +126,89 @@ const CAOTSegment *AOTBinBlkFind(const CAOT &aot, const void *symbol)
   return block;
 }
 
-bool AOTRelAdd(CAOT &aot, size_t rip, const void *symbol, const char *name,
-                uint8_t type, int32_t addend)
+CAOTImportExport *AOTSiteNew(CAOTABI *owner,size_t rip,uint8_t type)
 {
-  auto *ie = reinterpret_cast<CAOTImportExport *>(
-      MAlloc(sizeof(CAOTImportExport), CurrentTask()->data_heap));
-  if (!ie)
-    return false;
-  auto *copy = name ? StrNew(name, CurrentTask()->data_heap) : nullptr;
-  if (name && !copy) {
-    Free(ie);
-    return false;
+  auto *ie=reinterpret_cast<CAOTImportExport *>(
+      CAlloc(sizeof(CAOTImportExport),CurrentTask()->data_heap));
+  if (ie) {
+    ie->rip=rip;
+    ie->aot=owner;
+    ie->type=type;
   }
-  *ie = {nullptr, symbol, copy, rip, addend, type, name != nullptr};
-  if (aot.last_ie)
-    aot.last_ie->next = ie;
+  return ie;
+}
+
+bool AOTRelAdd(CAOT &aot,size_t rip,const void *symbol,const char *name,
+               uint8_t type,int32_t addend)
+{
+  CAOTImportExport *ie=nullptr;
+  if (name) {
+    ie=AOTSiteNew(&aot.record,rip,type);
+    if (!ie)
+      return false;
+    if (!(ie->str=StrNew(name,CurrentTask()->data_heap))) {
+      Free(ie);
+      return false;
+    }
+    AOTAppendSites(aot.record,ie);
+    if (!symbol)
+      return true;
+  }
+  auto *rel=reinterpret_cast<CAOTReloc *>(
+      MAlloc(sizeof(CAOTReloc),CurrentTask()->data_heap));
+  if (!rel)
+    return false;
+  *rel={nullptr,rip,symbol,ie,addend,type};
+  if (aot.last_rel)
+    aot.last_rel->next=rel;
   else
-    aot.first_ie = ie;
-  aot.last_ie = ie;
+    aot.first_rel=rel;
+  aot.last_rel=rel;
   return true;
 }
 
-void AOTAsmAbsOrder(CAOT &aot,CAOTImportExport *previous)
+void AOTAsmAbsOrder(CAOT &aot,CAOTReloc *previous)
 {
-  auto **next=previous ? &previous->next : &aot.first_ie;
+  auto **next=previous ? &previous->next : &aot.first_rel;
   auto *tail=previous;
-  CAOTImportExport *first_abs=nullptr,*last_abs=nullptr;
+  CAOTReloc *first_abs=nullptr,*last_abs=nullptr;
   // AsmStoreNum pushes sites in source order. This assembler walks fixups
   // newest first, and Cmp reverses the absolute sites when it writes them.
-  while (auto *ie=*next) {
-    if (ie->type==IET_ABS_ADDR && !ie->symbol && !ie->imported) {
-      *next=ie->next;
-      ie->next=first_abs;
-      first_abs=ie;
+  while (auto *rel=*next) {
+    if (rel->type==IET_ABS_ADDR && !rel->symbol && !rel->import) {
+      *next=rel->next;
+      rel->next=first_abs;
+      first_abs=rel;
       if (!last_abs)
-        last_abs=ie;
+        last_abs=rel;
     } else {
-      tail=ie;
-      next=&ie->next;
+      tail=rel;
+      next=&rel->next;
     }
   }
   *next=first_abs;
-  aot.last_ie=last_abs ? last_abs : tail;
+  aot.last_rel=last_abs ? last_abs : tail;
 }
 
-bool AOTAsmImportAdd(CAsmSymbol &symbol, size_t rip, uint8_t type)
+bool AOTAsmImportAdd(CAOT &aot,CAsmSymbol &symbol,size_t rip,uint8_t type)
 {
-  auto *ie = reinterpret_cast<CAOTImportExport *>(
-      MAlloc(sizeof(CAOTImportExport), CurrentTask()->data_heap));
+  auto *ie=AOTSiteNew(&aot.record,rip,type);
   if (!ie)
     return false;
-  // The assembler resolves the newest fixups first.
-  *ie = {symbol.import_sites, nullptr, nullptr, rip, 0, type, true, true};
-  symbol.import_sites = ie;
+  ie->next=symbol.import_sites;
+  symbol.import_sites=ie;
   return true;
 }
 
-bool AOTImportAdd(CAOT &aot, CHashSrcSym &sym, size_t rip, uint8_t type)
+bool AOTImportAdd(CAOT &aot,CHashSrcSym &sym,size_t rip,uint8_t type)
 {
-  auto *ie = reinterpret_cast<CAOTImportExport *>(
-      MAlloc(sizeof(CAOTImportExport), CurrentTask()->data_heap));
+  auto *owner=aot.record.parent_aot ? aot.record.parent_aot : &aot.record;
+  auto *ie=AOTSiteNew(owner,rip,type);
   if (!ie)
     return false;
-  *ie = {static_cast<CAOTImportExport *>(sym.ie_lst), nullptr, nullptr,
-         rip, 0, type, true};
-  sym.ie_lst = ie;
-  aot.has_module_imports = true;
+  ie->next=sym.ie_lst;
+  sym.ie_lst=ie;
+  aot.has_module_imports=true;
   return true;
 }
 
@@ -171,19 +232,12 @@ CHashExport *AOTSystemSymbol(CAOT &aot, const char *name)
   return entry;
 }
 
-static bool AOTAppendImports(CAOT &aot, const char *name, CAOTImportExport *first)
+bool AOTAppendImports(CAOTABI &aot,const char *name,CAOTImportExport *first)
 {
-  first->name = StrNew(name, CurrentTask()->data_heap);
-  if (!first->name)
+  first->str=StrNew(name,CurrentTask()->data_heap);
+  if (!first->str)
     return false;
-  if (aot.last_ie)
-    aot.last_ie->next = first;
-  else
-    aot.first_ie = first;
-  do {
-    aot.last_ie = first;
-    first = first->next;
-  } while (first);
+  AOTAppendSites(aot,first);
   return true;
 }
 
@@ -195,13 +249,13 @@ bool AOTAsmImports(CAOT &aot, const CHashTable &table, CAsmSymbol *imports,
     for (auto *s = imports; s; s = s->import_next) {
       if (!s->import_sites)
         continue;
-      auto *head = static_cast<CAOTImportExport *>(s->import_decl->ie_lst);
-      while (auto *site = s->import_sites) {
-        s->import_sites = site->next;
-        site->next = head;
-        head = site;
-      }
-      s->import_decl->ie_lst = head;
+      auto *group=reinterpret_cast<CAOTAsmImport *>(
+          MAlloc(sizeof(CAOTAsmImport),CurrentTask()->data_heap));
+      if (!group)
+        return false;
+      *group={aot.asm_imports,s->import_decl,s->import_sites};
+      aot.asm_imports=group;
+      s->import_sites=nullptr;
       aot.has_module_imports = true;
     }
     return true;
@@ -237,7 +291,7 @@ bool AOTAsmImports(CAOT &aot, const CHashTable &table, CAsmSymbol *imports,
   bool okay = true;
   for (size_t i = 0; okay && i < count; ++i)
     for (auto *s = groups[i].first; s; s = s->import_bucket_next) {
-      if (!AOTAppendImports(aot, s->name, s->import_sites)) {
+      if (!AOTAppendImports(aot.record,s->name,s->import_sites)) {
         okay = false;
         break;
       }
@@ -251,38 +305,27 @@ static bool AOTModuleImports(CAOT &aot, const CHashTable &table)
 {
   if (!aot.has_module_imports)
     return true;
+  // AsmResolve.HC resolves the last assembly block first. Its references
+  // precede ordinary calls when they join the same symbol's list.
+  while (auto *group=aot.asm_imports) {
+    aot.asm_imports=group->next;
+    auto *last=group->sites;
+    while (last->next)
+      last=last->next;
+    last->next=group->sym->ie_lst;
+    group->sym->ie_lst=group->sites;
+    Free(group);
+  }
   for (int64_t i = 0; i <= table.mask; ++i)
     for (auto *entry = table.body[i]; entry; entry = entry->next) {
       if (!(entry->type & HTF_IMPORT) || !(entry->type & HTG_SRC_SYM))
         continue;
       auto &sym = *reinterpret_cast<CHashSrcSym *>(entry);
-      auto *first = static_cast<CAOTImportExport *>(sym.ie_lst);
+      auto *first=sym.ie_lst;
       if (!first)
         continue;
-      if (entry->type & HTT_EXPORT_SYS_SYM) {
-        // Deferred assembler fixups precede the code generator's sites.
-        auto *calls = first;
-        auto **site = &calls;
-        CAOTImportExport *fixups = nullptr, *last_fixup = nullptr;
-        while (*site) {
-          auto *current = *site;
-          if (!current->asm_fixup) {
-            site = &current->next;
-            continue;
-          }
-          *site = current->next;
-          current->next = fixups;
-          fixups = current;
-          if (!last_fixup)
-            last_fixup = current;
-        }
-        if (last_fixup)
-          last_fixup->next = calls;
-        first = fixups ? fixups : calls;
-        sym.ie_lst = first;
-      }
       const auto *name = sym.import_name ? sym.import_name : sym.hash.str;
-      if (!AOTAppendImports(aot, name, first))
+      if (!AOTAppendImports(aot.record,name,first))
         return false;
       sym.ie_lst = nullptr;
     }
@@ -302,17 +345,51 @@ bool AOTHeapGlblRefAdd(CAOTHeapGlbl &glbl, int64_t rip)
 
 void AOTRelResolve(CAOT &aot, const void *before, const void *after)
 {
-  for (auto *ie = aot.first_ie; ie; ie = ie->next)
-    if (ie->symbol == before) {
-      ie->symbol = after;
-      if (ie->name && ie->type == IET_IMM_I64) {
+  for (auto *rel=aot.first_rel;rel;rel=rel->next)
+    if (rel->symbol==before) {
+      rel->symbol=after;
+      if (rel->import && rel->type==IET_IMM_I64) {
         // Bind a reference through a runtime header to the local definition.
-        Free(ie->name);
-        ie->name = nullptr;
-        ie->type = IET_ABS_ADDR;
-        ie->imported = false;
+        AOTSiteRem(aot.record,*rel->import);
+        Free(rel->import->str);
+        Free(rel->import);
+        rel->import=nullptr;
+        rel->type=IET_ABS_ADDR;
       }
     }
+}
+
+static bool AOTModuleExports(CAOT &aot,CHashTable &table)
+{
+  // AsmResolve.HC walks buckets in order, with the newest name first.
+  CAOTSegment **exports=nullptr;
+  auto *heap=CurrentTask()->data_heap;
+  for (auto *b=aot.first;b;b=b->next) {
+    if (!b->name)
+      continue;
+    if (!exports) {
+      exports=reinterpret_cast<CAOTSegment **>(CAlloc((table.mask+1)*sizeof(*exports),heap));
+      if (!exports)
+        return false;
+    }
+    const auto bucket=HashBucketFindCpp(b->name,&table)-table.body;
+    b->export_next=exports[bucket];
+    exports[bucket]=b;
+  }
+  if (!exports)
+    return true;
+  for (int64_t i=0;i<=table.mask;++i)
+    for (auto *b=exports[i];b;b=b->export_next) {
+      auto *ie=AOTSiteNew(&aot.record,b->rip,IET_REL32_EXPORT);
+      if (!ie || !(ie->str=StrNew(b->name,heap))) {
+        Free(ie);
+        Free(exports);
+        return false;
+      }
+      AOTAppendSites(aot.record,ie);
+    }
+  Free(exports);
+  return true;
 }
 
 static bool CmpJoin(CCmpCtrl &cc, CAOT &aot)
@@ -341,6 +418,7 @@ static bool CmpJoin(CCmpCtrl &cc, CAOT &aot)
   }
   if (okay)
     okay = AOTGlblsResolve(state, aot) &&
+           AOTModuleExports(aot,*cc.htc.glbl_hash_table) &&
            AOTModuleImports(aot, *cc.htc.glbl_hash_table);
   else if (cc.error_cnt)
     LexPutPos(cc);
@@ -356,21 +434,32 @@ static bool CmpJoin(CCmpCtrl &cc, CAOT &aot)
   return okay;
 }
 
+void AOTLinksDel(CAOT &aot)
+{
+  LinkedLstDelCpp(aot.first_rel);
+  while (auto *group=aot.asm_imports) {
+    aot.asm_imports=group->next;
+    LinkedLstDelCpp(group->sites);
+    Free(group);
+  }
+  auto &res=aot.record;
+  auto *head=reinterpret_cast<CAOTImportExport *>(&res.next_ie);
+  for (auto *ie=res.next_ie;ie && ie!=head;) {
+    auto *next=ie->next;
+    Free(ie->str);
+    Free(ie->src_link);
+    Free(ie);
+    ie=next;
+  }
+  QueInit(res.next_ie,res.last_ie);
+}
+
 static void AOTDel(CAOT &aot, CHashTable *table)
 {
   AOTAsmRefsDel(aot);
   LinkedLstDelCpp(aot.ctrl.bin);
-  while (aot.first) {
-    auto *block = aot.first;
-    aot.first = block->next;
-    Free(block);
-  }
-  while (aot.first_ie) {
-    auto *ie = aot.first_ie;
-    aot.first_ie = ie->next;
-    Free(ie->name);
-    Free(ie);
-  }
+  LinkedLstDelCpp(aot.first);
+  AOTLinksDel(aot);
   while (aot.ctrl.heap_glbls) {
     auto *glbl = aot.ctrl.heap_glbls;
     aot.ctrl.heap_glbls = glbl->next;
@@ -412,25 +501,18 @@ static uint8_t *PatchRecord(uint8_t *p, uint8_t type, uint32_t rip,
   return p + len;
 }
 
-static CBinFile *AOTBinMake(CAOT &aot, CHashTable &table)
+static CBinFile *AOTBinMake(CAOT &aot)
 {
   if (aot.ctrl.num_bin_U8s>INT32_MAX)
     return nullptr;
   size_t patches = 1;
-  bool has_exports = false;
-  for (auto *b = aot.first; b; b = b->next) {
-    if (b->name) {
-      patches += 6 + StrLen(b->name);
-      has_exports = true;
-    }
-    if (b->main)
-      patches += 6;
-  }
   uint32_t abs_count = 0;
-  for (auto *ie = aot.first_ie; ie; ie = ie->next)
-    if (ie->imported)
-      patches += 6 + (ie->name ? StrLen(ie->name) : 0);
-    else if (ie->type == IET_ABS_ADDR)
+  auto &res=aot.record;
+  auto *head=reinterpret_cast<CAOTImportExport *>(&res.next_ie);
+  for (auto *ie=res.next_ie;ie!=head;ie=ie->next)
+    patches+=6+(ie->str ? StrLen(ie->str) : 0);
+  for (auto *rel=aot.first_rel;rel;rel=rel->next)
+    if (!rel->import && rel->type==IET_ABS_ADDR)
       abs_count++;
   if (abs_count)
     patches += 6 + sizeof(uint32_t) * size_t(abs_count);
@@ -448,13 +530,6 @@ static CBinFile *AOTBinMake(CAOT &aot, CHashTable &table)
       CAlloc(size, CurrentTask()->data_heap));
   if (!bfh)
     return nullptr;
-  const size_t buckets = table.mask + 1;
-  auto **exports = has_exports ? reinterpret_cast<CAOTSegment **>(
-      CAlloc(buckets * sizeof(CAOTSegment *), CurrentTask()->data_heap)) : nullptr;
-  if (has_exports && !exports) {
-    Free(bfh);
-    return nullptr;
-  }
   *bfh = {0x1EEB, uint8_t(aot.ctrl.max_align_bits), 0, BIN_SIGNATURE_VAL, aot.ctrl.org,
           patch_offset, size};
 
@@ -466,9 +541,9 @@ static CBinFile *AOTBinMake(CAOT &aot, CHashTable &table)
     patch += size_t(abs_count) * sizeof(uint32_t);
     auto *dst = patch;
     // CMain.HC writes the absolute sites from a list built newest first.
-    for (auto *ie = aot.first_ie; ie; ie = ie->next)
-      if (!ie->imported && ie->type == IET_ABS_ADDR) {
-        uint32_t offset = ie->rip;
+    for (auto *rel=aot.first_rel;rel;rel=rel->next)
+      if (!rel->import && rel->type==IET_ABS_ADDR) {
+        uint32_t offset=rel->rip;
         dst -= sizeof(offset);
         MemCpy(dst, &offset, sizeof(offset));
       }
@@ -497,48 +572,39 @@ static CBinFile *AOTBinMake(CAOT &aot, CHashTable &table)
     dst+=count;
     left-=count;
   }
-  for (auto *b = aot.first; b; b = b->next) {
-    if (b->name) {
-      const auto bucket = HashBucketFindCpp(b->name, &table) - table.body;
-      b->export_next = exports[bucket];
-      exports[bucket] = b;
+  // CMain.HC writes exports first, then the remaining entries in queue order.
+  for (auto *ie=res.next_ie;ie!=head;) {
+    auto *next=ie->next;
+    if (!ie->type || (IET_REL32_EXPORT<=ie->type && ie->type<=IET_IMM64_EXPORT)) {
+      AOTSiteRem(res,*ie);
+      patch=PatchRecord(patch,ie->type,ie->rip,ie->str);
+      Free(ie->str);
+      Free(ie->src_link);
+      Free(ie);
     }
+    ie=next;
   }
-  // AsmResolve.HC walks buckets in order, with the newest name first.
-  if (exports) {
-    for (size_t i = 0; i < buckets; ++i)
-      for (auto *b = exports[i]; b; b = b->export_next)
-        patch = PatchRecord(patch, IET_REL32_EXPORT, b->rip, b->name);
-    Free(exports);
-  }
-  for (auto *b = aot.first; b; b = b->next)
-    if (b->main)
-      patch = PatchRecord(patch, IET_MAIN, b->rip, nullptr);
-  for (auto *ie = aot.first_ie; ie; ie = ie->next) {
-    if (ie->imported) {
-      patch = PatchRecord(patch, ie->type, ie->rip, ie->name);
-    } else if (ie->type == IET_ABS_ADDR && !ie->symbol) {
+  for (auto *ie=res.next_ie;ie!=head;ie=ie->next)
+    patch=PatchRecord(patch,ie->type,ie->rip+(ie->aot ? ie->aot->rip2 : 0),ie->str);
+  for (auto *rel=aot.first_rel;rel;rel=rel->next) {
+    if (rel->import || (rel->type==IET_ABS_ADDR && !rel->symbol))
       continue;
+    auto *target=AOTBinBlkFind(aot,rel->symbol);
+    if (!target) {
+      Free(bfh);
+      return nullptr;
+    }
+    if (rel->type==IET_ABS_ADDR) {
+      uint64_t offset=target->rip;
+      MemCpy(base+rel->rip,&offset,sizeof(offset));
     } else {
-      auto *target = AOTBinBlkFind(aot, ie->symbol);
-      if (!target) {
+      const int64_t delta=int64_t(target->rip)-int64_t(rel->rip+4)+rel->addend;
+      if (delta<INT32_MIN || delta>INT32_MAX) {
         Free(bfh);
         return nullptr;
       }
-      if (ie->type == IET_ABS_ADDR) {
-        uint64_t offset = target->rip;
-        MemCpy(base + ie->rip, &offset, sizeof(offset));
-      } else {
-        // A RIP-relative displacement stays valid when Load moves the image.
-        const int64_t delta = int64_t(target->rip) -
-                              int64_t(ie->rip+sizeof(uint32_t)) + ie->addend;
-        if (delta<INT32_MIN || delta>INT32_MAX) {
-          Free(bfh);
-          return nullptr;
-        }
-        const int32_t disp = delta;
-        MemCpy(base + ie->rip, &disp, sizeof(disp));
-      }
+      const int32_t disp=delta;
+      MemCpy(base+rel->rip,&disp,sizeof(disp));
     }
   }
   *patch = IET_END;
@@ -566,7 +632,7 @@ extern "C" int64_t CmpCpp(const char *filename, const char *map_name,
   if (auto *cc=name ? CmpCtrlNew(source,CCF_AOT_COMPILE|CCF_DONT_FREE_BUF,name,table)
                     : nullptr) {
     if (CmpJoin(*cc, aot))
-      bfh = AOTBinMake(aot, *table);
+      bfh = AOTBinMake(aot);
     error = cc->error_cnt;
     CmpCtrlDelCpp(cc);
   }

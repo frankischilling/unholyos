@@ -627,7 +627,7 @@ static bool CmpFillHash(CHashTable *table)
       {"IET_REL_I16", "6"}, {"IET_IMM_U16", "7"},
       {"IET_REL_I32", "8"}, {"IET_IMM_U32", "9"},
       {"IET_REL_I64", "10"}, {"IET_IMM_I64", "11"},
-      {"IEF_IMM_NOT_REL", "1"},
+      {"IEF_IMM_NOT_REL", "1"}, {"IEF_GOTO_LABEL", "1"},
       {"IET_REL32_EXPORT", "16"}, {"IET_IMM32_EXPORT", "17"},
       {"IET_REL64_EXPORT", "18"}, {"IET_IMM64_EXPORT", "19"},
       {"IET_ABS_ADDR", "20"},

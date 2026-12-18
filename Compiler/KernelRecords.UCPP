@@ -191,6 +191,8 @@ static bool CmpMemberData(CHashTable *table)
   auto *fun = CmpKernelClass(table, "CHashFun", sizeof(CHashFun));
   auto *glbl=CmpKernelClass(table,"CHashGlblVar",sizeof(CHashGlblVar));
   auto *heap_ref=CmpKernelClass(table,"CAOTHeapGlblRef",sizeof(CAOTHeapGlblRef),false);
+  auto *ie=CmpKernelClass(table,"CAOTImportExport",sizeof(CAOTImportExport),false);
+  auto *usage=CmpKernelClass(table,"CExternUsage",sizeof(CExternUsage),false);
   auto *heap_glbl=CmpKernelClass(table,"CAOTHeapGlbl",sizeof(CAOTHeapGlbl),false);
   auto *e820 = CmpKernelClass(table, "CMemE820", sizeof(CMemE820));
   auto *pci = CmpKernelClass(table, "CPCIDev", sizeof(CPCIDev));
@@ -199,7 +201,7 @@ static bool CmpMemberData(CHashTable *table)
   if (!regs || !hash || !generic || !dbg_info || !sym || !export_sym ||
       !import_sym || !define || !ht || !dim ||
       !meta || !member || !cls || !fun || !glbl || !heap_ref || !heap_glbl ||
-      !e820 || !pci || !range || !dev)
+      !ie || !usage || !e820 || !pci || !range || !dev)
     return false;
   generic->base_class = hash;
   sym->base_class = hash;
@@ -266,7 +268,7 @@ static bool CmpMemberData(CHashTable *table)
       {"idx", sym, ptr, offsetof(CHashSrcSym, idx)},
       {"dbg_info", sym, dbg_info + 1, offsetof(CHashSrcSym, dbg_info)},
       {"import_name", sym, ptr, offsetof(CHashSrcSym, import_name)},
-      {"ie_lst", sym, ptr, offsetof(CHashSrcSym, ie_lst)},
+      {"ie_lst", sym, ie+1, offsetof(CHashSrcSym, ie_lst)},
       {"val", export_sym, i64, offsetof(CHashExport, val)},
       {"module_base", import_sym, ptr, offsetof(CHashImport, module_base)},
       {"module_header_entry", import_sym, ptr, offsetof(CHashImport, module_header_entry)},
@@ -324,7 +326,9 @@ static bool CmpMemberData(CHashTable *table)
       {"used_reg_mask", fun, u32, offsetof(CHashFun, used_reg_mask)},
       {"clobbered_reg_mask", fun, u32, offsetof(CHashFun, clobbered_reg_mask)},
       {"exe_addr", fun, ptr, offsetof(CHashFun, exe_addr)},
-      {"ext_lst", fun, ptr, offsetof(CHashFun, ext_lst)},
+      {"ext_lst", fun, usage+1, offsetof(CHashFun, ext_lst)},
+      {"next",usage,usage+1,offsetof(CExternUsage,next)},
+      {"rip",usage,i64,offsetof(CExternUsage,rip)},
       {"size",glbl,i64,offsetof(CHashGlblVar,size)},
       {"flags",glbl,i64,offsetof(CHashGlblVar,flags)},
       {"var_class",glbl,cls+1,offsetof(CHashGlblVar,var_class)},

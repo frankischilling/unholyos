@@ -205,6 +205,7 @@
       KERNEL_EXPORT("TaskCallerCpp", reinterpret_cast<uintptr_t>(TaskCallerCpp))
       KERNEL_EXPORT("QSortI64Native", reinterpret_cast<uintptr_t>(QSortI64Native))
       KERNEL_EXPORT("CallHolyC1Checked", reinterpret_cast<uintptr_t>(CallHolyC1Checked))
+      KERNEL_EXPORT("CallHolyC0", reinterpret_cast<uintptr_t>(CallHolyC0))
       KERNEL_EXPORT("GrInitStart", reinterpret_cast<uintptr_t>(GrInitStart))
       KERNEL_EXPORT("GrInitPrepare", reinterpret_cast<uintptr_t>(GrInitPrepare))
       KERNEL_EXPORT("GrInitAbort", reinterpret_cast<uintptr_t>(GrInitAbort))
