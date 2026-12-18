@@ -163,6 +163,130 @@ void UnusedExternWarning(CCmpCtrl &cc, const CHashClass &cls)
   cc.warning_cnt++;
 }
 
+extern "C" void UnusedExternWarningCpp(CCmpCtrl &cc,const CHashClass &cls)
+{
+  UnusedExternWarning(cc,cls);
+}
+
+extern "C" void ParenWarningCpp(CCmpCtrl &cc)
+{
+  ParenWarning(cc);
+}
+
+extern "C" void ICClassPutCpp(const CHashClass *c)
+{
+  if (!c)
+    return;
+  const uint64_t n=c->ptr_stars_cnt;
+  if (n>4) {
+    PrintErrCpp("put_class ptrcnt=%d\n",1,&n,nullptr);
+    for (;;)
+      _YIELD();
+  }
+  for (unsigned j=0;j<n;++j)
+    PutS("*");
+  c-=n;
+  if (!c->sym.hash.str) {
+    PrintErrCpp("put_class str=NULL\n",0,nullptr,nullptr);
+    for (;;)
+      _YIELD();
+  }
+  PutS(c->sym.hash.str);
+  PutS(" ");
+}
+
+extern "C" void ICArgPutCpp(const CICArg &a,uint64_t pointed)
+{
+  const auto raw=reinterpret_cast<uintptr_t>("ST_RAW_TYPES");
+  const auto types=reinterpret_cast<uintptr_t>("ST_TY_TYPES");
+  const auto regs=reinterpret_cast<uintptr_t>("ST_U64_REGS");
+  unsigned mode=a.type.mode ? 32-__builtin_clz(unsigned(a.type.mode)) : 0;
+  if (pointed) {
+    const uint64_t args[]{a.type.raw_type,raw,pointed,raw,mode,types};
+    PrintCpp("[%Z](%Z) %Z ",6,args);
+  } else {
+    const uint64_t args[]{a.type.raw_type,raw,mode,types};
+    PrintCpp("%Z %Z ",4,args);
+  }
+  const uint64_t arg[]{uint64_t(a.disp),a.reg,regs};
+  switch (mode ? 1U<<(mode+7) : 0) {
+  case MDF_STK: PutS("STK"); break;
+  case MDF_IMM: PrintCpp("#%X",1,arg); break;
+  case MDF_REG: PrintCpp("%Z",2,arg+1); break;
+  case MDF_DISP: PrintCpp("%X[%Z]",3,arg); break;
+  case MDF_RIP_DISP32: PrintCpp("[%X]",1,arg); break;
+  case MDF_SIB: {
+    if (a.disp)
+      PrintCpp("%X",1,arg);
+    const uint64_t fields[]{uint64_t(a.reg&15),regs,uint64_t((a.reg>>8)&15),regs};
+    if (a.reg==16)
+      PutS("[");
+    else
+      PrintCpp("[%Z+",2,fields);
+    PrintCpp("%Z",2,fields+2);
+    switch (a.reg>>14) {
+    case 0: PutS("]"); break;
+    case 1: PutS("*2]"); break;
+    case 2: PutS("*4]"); break;
+    case 3: PutS("*8]"); break;
+    }
+    break;
+  }
+  }
+  PutS(" ");
+}
+
+extern "C" void ICPutCpp(const CCmpCtrl &cc,const CIntermediateCodeABI &i)
+{
+  const auto code=i.base.ic_code;
+  if (code<IC_END_EXP || code==IC_NOP2 || code>=IC_ICS_NUM)
+    return;
+  const auto &info=intermediate_code_table[code];
+  const uint64_t args[]{reinterpret_cast<uintptr_t>(info.name),uint64_t(i.ic_data)};
+  PrintCpp("%15ts %016X ",2,args);
+  if (cc.pass) {
+    if (i.res.type.mode) {
+      PutS("$PURPLE$RES:$FG$");
+      ICArgPutCpp(i.res,0);
+    }
+    if (i.arg1.type.mode) {
+      PutS("$PURPLE$ARG1:$FG$");
+      ICArgPutCpp(i.arg1,info.type==IST_DEREF || info.type==IST_ASSIGN ? i.arg1_type_pointed_to : 0);
+    }
+    if (i.arg2.type.mode) {
+      PutS("$PURPLE$ARG2:$FG$");
+      ICArgPutCpp(i.arg2,0);
+    }
+    PutS("$PURPLE$:$FG$");
+  }
+  ICClassPutCpp(i.ic_class);
+  static constexpr struct {
+    int64_t mask;
+    const char *text;
+  } labels[]{
+    {ICF_LOCK,"$BROWN$lock$FG$ "},
+    {ICF_ARG2_TO_F64,"$LTBLUE$a2d$FG$ "},{ICF_ARG2_TO_INT,"$GREEN$a2i$FG$ "},
+    {ICF_ARG1_TO_F64,"$LTBLUE$a1d$FG$ "},{ICF_ARG1_TO_INT,"$GREEN$a1i$FG$ "},
+    {ICF_RES_TO_F64,"$LTBLUE$rd$FG$ "},{ICF_RES_TO_INT,"$GREEN$ri$FG$ "},
+    {ICF_USE_F64,"[F64] "},{ICF_USE_UNSIGNED,"[unsigned] "},{ICF_USE_INT,"[int] "},
+    {ICF_RES_NOT_USED,"NO_RES "},{ICF_BY_VAL,"BY_VAL "},{ICF_PUSH_RES,"PUSH "},
+    {ICF_PUSH_CMP,"PUSH_CMP "},{ICF_POP_CMP,"POP_CMP "},
+    {ICF_DEL_PREV_INS,"DEL_PREV "},{ICF_PREV_DELETED,"PREV_DEL "}
+  };
+  for (auto &label:labels)
+    if (i.ic_flags&label.mask)
+      PutS(label.text);
+  for (uint64_t n=0;n<3;++n) {
+    if (i.ic_flags&(1LL<<(ICf_DONT_PUSH_FLOAT0+n)))
+      PrintCpp("DONT_PUSH#%d ",1,&n);
+    if (i.ic_flags&(1LL<<(ICf_DONT_POP_FLOAT0+n)))
+      PrintCpp("DONT_POP#%d ",1,&n);
+  }
+  if (i.ic_flags&ICF_ALT_TEMPLATE)
+    PutS("ALT_TMP ");
+  PutS("\n");
+}
+
 void NarrowRegWarning(const CCmpCtrl &cc,const CMemberLst &member,const CHashFun &fun)
 {
   const auto *file=cc.lex_include_stk;
@@ -178,7 +302,7 @@ void NarrowRegWarning(const CCmpCtrl &cc,const CMemberLst &member,const CHashFun
   PrintWarnCpp("Using 64-bit reg var.\n $LK,\"FL:%s,%d\"$ '%s' in '%s'\n",4,args,nullptr);
 }
 
-static void COCTraceHeader(unsigned pass)
+void COCTraceHeader(uint64_t pass)
 {
   const uint64_t arg=pass;
   PrintCpp("$IV,1$Pass %d:$IV,0$\n",1,&arg);

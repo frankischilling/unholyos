@@ -86,6 +86,8 @@ static void PrintBootUsage(const char *program)
             << " --back-lib-module-reference qemu image.iso [capture-dir]\n"
             << " --back-mov-reference qemu image.iso [capture-dir]\n"
             << " --back-mov-module-reference qemu image.iso [capture-dir]\n"
+            << " --trace-records-reference qemu image.iso [capture-dir]\n"
+            << " --trace-records-module-reference qemu image.iso [capture-dir]\n"
             << " --asm-fix-reference qemu image.iso [capture-dir]\n"
             << " --asm-fix-module-reference qemu image.iso [capture-dir]\n"
             << " --list-utilities[-reference] qemu image.iso [capture-dir]\n"

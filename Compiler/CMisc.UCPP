@@ -81,7 +81,7 @@ extern "C" uint64_t EchoCpp(uint8_t val)
   return OptionCpp(OPTf_ECHO,val);
 }
 
-char *CmdLinePmt()
+extern "C" char *CmdLinePmt()
 {
   auto *task = CurrentTask();
   if (task->new_answer) {

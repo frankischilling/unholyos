@@ -64,11 +64,9 @@ extern "C" int64_t HashTableSize2Cpp(const CHashTable *table)
   return res+MSize2(table->body)+MSize2(table);
 }
 
-bool MapFileWrite(const CHashTable &table, const char *name, uint8_t drv_let)
+bool MapFileWrite(const CHashTable &table,const char *name,uint8_t drv_let)
 {
-  auto *path = ExtDftCpp(name, "MAP.Z");
-  auto *doc = path ? DocNewCpp(path, nullptr) : nullptr;
-  Free(path);
+  auto *doc=DocNewCpp(name,nullptr);
   if (!doc)
     return false;
   doc->flags |= DOCF_NO_CURSOR;
@@ -133,4 +131,9 @@ bool MapFileWrite(const CHashTable &table, const char *name, uint8_t drv_let)
   Free(data);
   DocDelCpp(doc);
   return okay;
+}
+
+extern "C" void MapFileWriteCpp(const CHashTable &table,const char *name,uint8_t drv_let)
+{
+  MapFileWrite(table,name,drv_let);
 }

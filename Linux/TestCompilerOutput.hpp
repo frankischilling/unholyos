@@ -221,6 +221,7 @@ constexpr std::string_view var_init_runtime_output =
 constexpr std::string_view function_ptr_cast_output =
     "Function pointer casts 7F DONE\n";
 constexpr std::string_view compiler_exception[]{"Compiler"};
+constexpr std::string_view undefined_extern_exception[]{"UndefExt"};
 constexpr CTextProbe direct_cast_reject_probe{
     "direct-cast-reject", "/FunctionPtrCastRejectProbe.HC", "", "Direct cast rejected ",
     "DONE", "Direct cast rejected 1 DONE\n", compiler_exception, true};
@@ -310,6 +311,10 @@ const CTextProbe function_records_probes[]{
      "Back mov FFFFFFFF 1E047B6935098B3D DONE\n", {}, true},
     {"back-mov-aot", "/BackMovProbe.BIN.Z", "", "Back mov ", "DONE",
      "Back mov FFFFFFFF 1E047B6935098B3D DONE\n", {}, true},
+    {"trace-records", "/TraceRecordsProbe.HC", "", "Trace records ", "DONE",
+     "Trace records FFFFFFFFF DONE\n", undefined_extern_exception, true},
+    {"trace-records-aot", "/TraceRecordsProbe.BIN.Z", "", "Trace records ", "DONE",
+     "Trace records FFFFFFFFF DONE\n", undefined_extern_exception, true},
     {"asm-fix", "/AsmFixProbe.HC", "", "Asm fix ", "DONE",
      "Asm fix FFFFFFFFFFF DONE\n", compiler_exception, true},
     {"asm-fix-aot", "/AsmFixProbe.BIN.Z", "", "Asm fix ", "DONE",
