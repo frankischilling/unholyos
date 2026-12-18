@@ -284,8 +284,10 @@ export PrsAsmArgHC PrsAsmArg
 export AsmMakeArgMaskHC AsmMakeArgMask
 export AsmStoreNumHC AsmStoreNum
 export asm_seg_prefixes asm_seg_prefixes
+export PrsAsmInstHC PrsAsmInst
 export PrsAsmDefineHC PrsAsmDefine
 export PrsBinFileHC PrsBinFile
+export PrsAsmBlkHC PrsAsmBlk
 export LexPutLineHC LexPutLine
 export LexPutPosHC LexPutPos
 export LexPutTokenHC LexPutToken

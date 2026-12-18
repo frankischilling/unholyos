@@ -182,7 +182,7 @@ constexpr std::string_view compiler_public_names[]{
     "AOTStoreCodeU8", "AOTStoreCodeU32", "AOTStoreCodeU64", "AOTStoreCodeU8At", "AsmLineLst",
     "AsmResolve", "AOTLocalsResolve", "AOTGlblsResolve", "AsmUnresolvedAdd",
     "AsmLexExpression", "PrsAsmImm", "PrsAsmArg", "AsmMakeArgMask", "AsmStoreNum",
-    "asm_seg_prefixes", "PrsAsmDefine", "PrsBinFile",
+    "asm_seg_prefixes", "PrsAsmInst", "PrsAsmDefine", "PrsBinFile", "PrsAsmBlk",
     "LexFilePush", "LexFilePop", "LexDollar", "LexIncludeStr", "LexDocRead", "LexInStr",
     "LexBackupLastChar", "LexPush", "LexPopRestore", "LexPopNoRestore",
     "LexPutLine", "LexPutPos", "LexPutToken", "LexSkipEol", "LexStmt2Bin", "LexWarn",

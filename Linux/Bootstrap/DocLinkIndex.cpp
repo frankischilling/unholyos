@@ -138,6 +138,43 @@ static void NativeRecords(const std::string &path,
   }
 }
 
+// A HolyC entry point may have an assembly adapter and a C++ body. Use the
+// body for MN links when its name and source path both match the original.
+static void NativeRoutines(const std::string &path,
+                           std::map<std::string,CSourceLink> &routines)
+{
+  std::ifstream in(path);
+  if (!in)
+    throw std::runtime_error("Could not open "+path);
+  static const std::regex signature(
+      R"(^extern\s+"C"\s+[^;{}(]*[ *&]([A-Za-z_]\w*)Cpp\s*\()");
+  bool block=false;
+  std::string row,name;
+  unsigned start=0;
+  for (unsigned line=1;std::getline(in,row);++line) {
+    StripComments(row,block);
+    if (row.starts_with("extern")) {
+      std::smatch match;
+      name.clear();
+      if (std::regex_search(row,match,signature)) {
+        name=match[1].str();
+        start=line;
+      }
+    }
+    if (name.empty())
+      continue;
+    const auto end=row.find_first_of(";{}");
+    if (end==row.npos)
+      continue;
+    if (row[end]=='{') {
+      auto [symbol,added]=routines.try_emplace(name,CSourceLink{path,start,0});
+      if (!added)
+        symbol->second.ambiguous=true;
+    }
+    name.clear();
+  }
+}
+
 int main(int argc,char **argv)
 try {
   if (argc<6)
@@ -155,12 +192,16 @@ try {
   const std::regex named(R"(^(?:#define|(?:public\s+)?(?:[IU]\d+i?\s+)?(?:class|union))\s+([A-Za-z_]\w*))");
   const std::regex routine(R"(^(?:public\s+)?(?:(extern|import|_(?:extern|intern)\s+\w+)\s+)?(?:(?:inline|interrupt)\s+)*[A-Za-z_]\w*[\t *]+([A-Za-z_]\w*)\s*\()");
   const std::regex label(R"(^([A-Za-z_]\w*)::)");
-  std::map<std::string,CSourceLink> symbols,native;
+  std::map<std::string,CSourceLink> symbols,native,routines;
   std::set<std::string> records;
   std::map<std::string,std::vector<CSourceLink>> topics;
   std::ifstream inputs(argv[5]);
   std::string path;
   while (std::getline(inputs,path)) {
+    if (path.ends_with(".UCPP")) {
+      NativeRoutines(path,routines);
+      continue;
+    }
     if (path.ends_with(".UHPP")) {
       NativeRecords(path,native);
       continue;
@@ -232,6 +273,15 @@ try {
       found=native.find(name);
     if (found!=native.end() && !found->second.ambiguous && !symbols.at(name).ambiguous)
       symbols.at(name)=found->second;
+  }
+  for (const auto &[name,body]:routines) {
+    auto found=symbols.find(name);
+    if (found==symbols.end() || found->second.ambiguous || body.ambiguous)
+      continue;
+    auto &link=found->second;
+    const auto original=body.file.substr(0,body.file.size()-5)+".HC";
+    if (link.file=="Doc/Source/"+original && !installed.contains(original))
+      link=body;
   }
   LoadAnchors(argv[2],root,symbols);
   std::ofstream sym_out(argv[3]),topic_out(argv[4]);

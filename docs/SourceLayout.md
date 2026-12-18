@@ -944,8 +944,24 @@ checks, and outstanding reference fixture are recorded in
 
 ## HolyC assembler
 
-`Compiler/Asm.UCPP` follows `PrsAsmBlk` and `PrsAsmInst` in
-`Compiler/Asm.HC`. `Compiler/AsmResolve.UCPP` holds `AsmResolve` and
+`Compiler/Asm.UCPP` implements the HolyC entry points from
+`Compiler/Asm.HC`. `Compiler/Asm.asm` adapts the guest stack to the C++
+calls. `PrsAsmBlk` leaves the closing brace for `PrsStmt`. With
+`CMPF_ONE_ASM_INS`, it consumes consecutive instructions and assembler
+keywords and leaves the next token for the caller. `PrsAsmInst` selects
+the first shortest matching form. It counts the opcode, REX, ModR/M,
+SIB, displacement and immediate bytes when comparing candidates.
+The emitter groups the bytes before the displacement into one write
+unless a listing needs each byte separately.
+
+`Compiler/AsmNative.UCPP` holds the compiler's own parser and layout
+state for JIT and AOT assembly. In 64-bit mode both paths encode a
+numeric address such as `[32]` relative to the end of the instruction.
+`make test-function-records-source` runs `AsmInstProbe.HC` directly
+and as a loaded module. The corresponding stock DVD runs use
+`TestBoot --asm-inst-reference` and `TestBoot --asm-inst-module-reference`.
+
+`Compiler/AsmResolve.UCPP` holds `AsmResolve` and
 `AsmUnresolvedAdd`, corresponding to the routines in
 `Compiler/AsmResolve.HC`. The compiler resolves known addresses as it
 emits each block. `AOTGlblsResolve` handles references to later blocks.
@@ -5957,7 +5973,7 @@ through the active compiler's option record. `Compiler/Lex.UCPP::LexGetChar`
 sends printable input to the key device as Terry A. Davis's `LexGetChar` does, including
 characters read from DolDoc source. `Trace` calls the instruction decoder on
 the emitted JIT and AOT bodies from `PrsLib.UCPP::COCCompile` and on resolved
-standalone JIT assembly from `Asm.UCPP`. The trace decoder stays within the
+standalone JIT assembly from `AsmNative.UCPP`. The trace decoder stays within the
 emitted allocation.
 [TempleOS Debugging Overview](https://tinkeros.github.io/WbTempleOS/Doc/DbgOverview.html)
 
@@ -6382,7 +6398,7 @@ assembly loops in the optimization lecture.
 
 Terry A. Davis's original `Demo/Lectures/FixedPointAdvanced.HC` also ships
 on the DVD (pinned blob `a4ef676cd78fb4f29bf608085559258290f265ae`).
-`Compiler/Asm.UCPP` evaluates parenthesized HolyC calls in immediate operands
+`Compiler/AsmNative.UCPP` evaluates parenthesized HolyC calls in immediate operands
 and data definitions through `Compiler/PrsExp.UCPP`, following
 `Compiler/Asm.HC::PrsAsmImm` and `PrsAsmDefine`. An expression outside the
 call can still carry a relocation. Calls that require unresolved addresses
@@ -6484,7 +6500,7 @@ Top-level JIT assembly publishes double-colon labels, following
 reuse a private label independently. AOT assembly can still resolve an
 unexported label from a later block in the same module.
 
-`Compiler/Asm.UCPP::PrsAsmAddress` follows `PrsAsmArg` and `PrsAsmImm` in
+`Compiler/AsmNative.UCPP::PrsAsmAddress` follows `PrsAsmArg` and `PrsAsmImm` in
 `Compiler/Asm.HC`. Register and displacement terms may be adjacent, and
 separate plus tokens are optional. One complete immediate expression is
 allowed per operand, including a displacement before the brackets.
@@ -8201,6 +8217,13 @@ files for RedSea and FAT32. The index prefers a function body over its
 prototype. Where two versions exist, it follows `Adam/MakeAdam.HC` for
 `ASnd.HC` and `Kernel/Kernel.PRJ` for `KMain.HC`. It omits ambiguous names
 of equal priority unless a documented anchor resolves them.
+
+When a routine exists only in the HolyC archive and has a unique
+`extern "C"` definition named `<routine>Cpp` at the corresponding
+`.UCPP` path, the symbol index points to that definition. For example,
+`PrsAsmBlk` points to `Compiler/Asm.UCPP`. File links to
+`Compiler/Asm.HC` still open the original. An installed HolyC file
+keeps its own symbols, and explicit anchors take priority.
 
 For a HolyC class or union with one matching native definition, the index
 points to its `.UHPP` record. Forward declarations do not count. The

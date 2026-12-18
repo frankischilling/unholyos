@@ -1061,6 +1061,7 @@ void AsmListCode(CAsmListing &listing, uint64_t value, unsigned width);
 bool MapFileWrite(const CHashTable &table, const char *name, uint8_t drv_let);
 CAOTBinBlk *AOTBlock(CAOTCtrl &ctrl,size_t index,CAOT *owner=nullptr);
 void AOTCopy(CAOTBinBlk *block,size_t rip,const uint8_t *body,size_t size);
+void AOTStoreBytes(CCmpCtrl &cc,const uint8_t *body,size_t size);
 uint64_t AsmPattern(uint64_t value,unsigned width);
 void AsmFill(uint8_t *dst,uint64_t pattern,size_t bytes);
 void AOTRepeat(CAOTCtrl &ctrl,uint64_t value,unsigned width,size_t count);
@@ -1081,6 +1082,9 @@ bool AOTAppendImports(CAOTABI &aot,const char *name,CAOTImportExport *first);
 CHashExport *AOTSystemSymbol(CAOT &aot, const char *name);
 bool AOTHeapGlblRefAdd(CAOTHeapGlbl &glbl, int64_t rip);
 bool IsAsmStatement(const CCmpCtrl &cc);
+unsigned AsmKeyword(const char *name);
+uint64_t AsmImmediateMask(int64_t value);
+extern "C" uint8_t asm_seg_prefixes[6];
 bool AsmExpressionBin(CCmpCtrl &cc,uint8_t *&code);
 extern "C" void AsmUnresolvedAddCpp(CCmpCtrl &cc,uint8_t *machine_code,int64_t type,
                                     int64_t rip,int64_t rel_rip,CAsmUndefHash *local,

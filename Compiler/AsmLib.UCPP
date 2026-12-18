@@ -137,6 +137,28 @@ extern "C" void AOTStoreCodeU8Cpp(CCmpCtrl &cc,uint8_t b)
     ctrl.num_bin_U8s=ctrl.rip;
 }
 
+void AOTStoreBytes(CCmpCtrl &cc,const uint8_t *body,size_t size)
+{
+  auto &ctrl=*cc.aotc;
+  if (!size)
+    return;
+  if (ctrl.lst) {
+    for (size_t i=0;i<size;++i)
+      AOTStoreCodeU8Cpp(cc,body[i]);
+    return;
+  }
+  if (size>SIZE_MAX-ctrl.rip)
+    RaiseHolyC(0x6D654D74754FULL);
+  const auto end=ctrl.rip+size;
+  auto *bin=AOTWriteBlock(ctrl,ctrl.rip);
+  if ((ctrl.rip>>AOT_BIN_BLK_BITS)!=((end-1)>>AOT_BIN_BLK_BITS))
+    AOTWriteBlock(ctrl,end-1);
+  AOTCopy(bin,ctrl.rip,body,size);
+  ctrl.rip=end;
+  if (ctrl.num_bin_U8s<end)
+    ctrl.num_bin_U8s=end;
+}
+
 template<class T> static void AOTStoreCode(CCmpCtrl &cc,T value)
 {
   auto &ctrl=*cc.aotc;
