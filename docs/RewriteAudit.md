@@ -439,6 +439,12 @@ Linux/make_tosz
   `BackLogicProbe.HC` and `BackJumpProbe.HC` compare instruction
   bytes and run generated functions. They construct their operands
   and labels directly.
+- `Compiler/BackC.UCPP` exports the sixteen linked emitters for
+  assignments, branches, queue changes, integer intrinsics, switches
+  and local initialization. `BackQueProbe.HC`, `BackMaskProbe.HC` and
+  `BackCaseProbe.HC` check encodings and selected runtime effects.
+  Switch tests inspect the emitted bytes and patch records before
+  the loader applies them.
 - The 11 `Compiler/BackA.HC` entries emit integer instructions for
   linked records. `BackMulProbe.HC` and `BackAddProbe.HC` compare
   instruction bytes and run sixteen emitted functions. They supply

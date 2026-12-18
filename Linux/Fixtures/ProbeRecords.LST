@@ -32,4 +32,7 @@ BackEquProbe
 BackBrProbe
 BackLogicProbe
 BackJumpProbe
+BackQueProbe
+BackMaskProbe
+BackCaseProbe
 AsmFixProbe
