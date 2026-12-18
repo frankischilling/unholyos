@@ -79,3 +79,4 @@ UAsmOrderProbe
 UAsmListingProbe
 UAsmOperandProbe
 FunRepProbe
+RegVarImgProbe

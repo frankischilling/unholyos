@@ -29,7 +29,7 @@ ASM_SRC := Kernel/KStart16.asm Kernel/KStart32.asm Kernel/KStart64.asm Kernel/KU
 	Kernel/KHashA.asm Kernel/KMathA.asm Kernel/KMathB.asm Kernel/StrA.asm Kernel/Compress.asm Kernel/KInts.asm Kernel/KMisc.asm Kernel/KDbg.asm Kernel/KExcept.asm Kernel/KLoad.asm Kernel/KExts.asm Kernel/Sched.asm Kernel/KTask.asm Kernel/MultiProc.asm Kernel/PCIBIOS.asm \
 	$(KERNEL_MEM_ASM) $(KERNEL_SERIAL_ASM) $(KERNEL_BOOT_ASM) $(ADAM_BLKDEV_ASM) Adam/Training.asm Adam/Win.asm \
 	Adam/ASnd.asm Adam/Snd/SndMath.asm Adam/Snd/SndMusic.asm Adam/Snd/SndEffects.asm Adam/Gr/GrAsm.asm Adam/Gr/GrDC.asm Adam/Gr/GrPrimatives.asm Adam/Gr/GrTextBase.asm Adam/Gr/GrScrn.asm Adam/Gr/ScrnCast.asm Adam/Gr/SpriteNew.asm Adam/Gr/GrSpritePlot.asm \
-	Adam/Gr/GrMath.asm Adam/Gr/GrBitMap.asm Adam/DolDoc/DocTerm.asm Adam/DolDoc/DocEd.asm Adam/DolDoc/DocRecalc.asm Adam/DolDoc/DocLink.asm Adam/DolDoc/DocPopUp.asm Adam/DolDoc/DocDblBuf.asm $(KERNEL_UTILS_ASM) Adam/Opt/Utils/FileBMP.asm
+	Adam/ADbg.asm Adam/Gr/GrMath.asm Adam/Gr/GrBitMap.asm Adam/DolDoc/DocTerm.asm Adam/DolDoc/DocEd.asm Adam/DolDoc/DocRecalc.asm Adam/DolDoc/DocLink.asm Adam/DolDoc/DocPopUp.asm Adam/DolDoc/DocDblBuf.asm $(KERNEL_UTILS_ASM) Adam/Opt/Utils/FileBMP.asm
 CXX_SRC := Kernel/KMain.UCPP Kernel/KGlbls.UCPP Kernel/KInts.UCPP Kernel/KMisc.UCPP Kernel/KDbg.UCPP Kernel/MultiProc.UCPP Kernel/Display.UCPP Kernel/FontStd.UCPP Kernel/FontCyrillic.UCPP Kernel/SerialDev/Serial.UCPP \
 	Kernel/KTask.UCPP Kernel/Sched.UCPP Kernel/KHashA.UCPP Kernel/KHashB.UCPP Kernel/KLoad.UCPP Kernel/KLoadExports.UCPP Kernel/KMathB.UCPP Kernel/StrA.UCPP \
 	Kernel/KDataTypes.UCPP Kernel/KDate.UCPP Kernel/KExcept.UCPP Kernel/KExts.UCPP Kernel/QSort.UCPP \
@@ -350,7 +350,7 @@ ASM_FORWARD_PROBE := Linux/Fixtures/AsmForwardProbe.HC
 ASM_FLOAT_PROBE := Linux/Fixtures/AsmFloatProbe.HC
 ASM_CALL_PROBE := Linux/Fixtures/AsmCallProbe.HC
 RIP_ADDRESS_PROBE := Linux/Fixtures/RipAddressProbe.HC
-UASM_PROBES := $(addprefix Linux/Fixtures/,UAsmProbe.HC UAsmNativeProbe.HC UAsmOrderProbe.HC UAsmListingProbe.HC UAsmOperandProbe.HC FunRepProbe.HC) $(ASM_DATA_LIST_PROBE) $(ASM_MEMBER_OFFSET_PROBE) $(ASM_DIRECTIVE_PROBE) $(ASM_FLOAT_PROBE) $(RIP_ADDRESS_PROBE)
+UASM_PROBES := $(addprefix Linux/Fixtures/,UAsmProbe.HC UAsmNativeProbe.HC UAsmOrderProbe.HC UAsmListingProbe.HC UAsmOperandProbe.HC FunRepProbe.HC RegVarImgProbe.HC) $(ASM_DATA_LIST_PROBE) $(ASM_MEMBER_OFFSET_PROBE) $(ASM_DIRECTIVE_PROBE) $(ASM_FLOAT_PROBE) $(RIP_ADDRESS_PROBE)
 UASM_PROBES += $(ASM_CALL_PROBE) Linux/Fixtures/AsmGrammarProbe.HC
 UASM_PROBES += Linux/Fixtures/CompilerTablesProbe.HC Linux/Fixtures/UAsmSearchProbe.HC
 UASM_TEST_ISO := $(BUILD)/uasm-test.iso

@@ -997,7 +997,7 @@ bool CmpAdamSourceLinks(CHashTable *table)
   enum {Screen,Shortcut,Movie,Audio,Sound,Wave,Music,Clock,
         CaptureData,Speaker,Capture,CaptureGlobal,Processor,Symbols,Depth,Help,Map,
         Registry,Once,Install,TaskGlobals,Cores,Scheduler,Messages,Loader,CompilerInit,
-        DocTask,DocTerm,DocLink,DocFind,FindForm};
+        DocTask,DocTerm,DocLink,DocFind,FindForm,DebugDump,DebugUnassemble};
   const struct {
     const char *file,*index;
   } sections[]{
@@ -1034,8 +1034,10 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"Doc/Source/Adam/DolDoc/DocLink.HC.Z","DolDoc/Link"},
     {"Doc/Source/Adam/DolDoc/DocFind.HC.Z","DolDoc/Editor"},
     {"Kernel/KernelA.HH","DolDoc"},
+    {"Doc/Source/Adam/ADbg.HC.Z","Debugging/Dump"},
+    {"Doc/Source/Adam/ADbg.HC.Z","Debugging/Unassemble"},
   };
-  static_assert(sizeof(sections)/sizeof(*sections)==FindForm+1);
+  static_assert(sizeof(sections)/sizeof(*sections)==DebugUnassemble+1);
   // These links open Terry A. Davis's original declarations and help comments.
   const struct {
     const char *name;
@@ -1080,6 +1082,9 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"PopUpReplaceSkipAllCancel",368,DocFind,false}, {"EdFindReplace",383,DocFind,false},
     {"EdReplace",543,DocFind,true}, {"CEdLineGoTo",573,DocFind,false,HTT_CLASS},
     {"EdGoToLine",578,DocFind,false}, {"CEdFindText",1234,FindForm,false,HTT_CLASS},
+    {"ClassRep2",2,DebugDump,false}, {"ClassRep",161,DebugDump,true},
+    {"ClassRepD",183,DebugDump,true}, {"UpdateRegVarImg",205,DebugDump,false},
+    {"FunRep",219,DebugDump,true}, {"Uf",254,DebugUnassemble,true},
     {"REGISTRY_FILENAME",2,Registry,false,HTT_DEFINE_STR},
     {"sys_registry_doc",3,Registry,false,HTT_GLBL_VAR},
     {"sys_msg_flags",4,Registry,false,HTT_GLBL_VAR},

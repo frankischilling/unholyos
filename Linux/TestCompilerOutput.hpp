@@ -1100,9 +1100,11 @@ constexpr CTextProbe uasm_operand_probe{
     "OPERAND 22 2 [INS|U8 AL,U16 DIDX]\n"
     "UAsm operands done\n", {}, true};
 
-constexpr CTextProbe uasm_funrep_probe{
-    "uasm-funrep", "/FunRepProbe.HC", "", "Function report ", "Function report ",
-    "Function report 3F\n", {}, true};
+constexpr CTextProbe uasm_funrep_probes[]{
+    {"uasm-funrep", "/FunRepProbe.HC", "", "Function report ", "Function report ",
+     "Function report 3F\n", {}, true},
+    {"register-image", "/RegVarImgProbe.HC", "", "Register image ", "DONE",
+     "Register image 3F DONE\n", {}, true}};
 
 constexpr CTextProbe asm_directive_probe{
     "asm-directives", "/AsmDirectiveProbe.HC", "", "Asm directives ", "DONE",
@@ -1136,7 +1138,8 @@ constexpr CTextProbe uasm_probes[]{
      "Asm data list 3F DONE\n",{},true},
     {"asm-member-offset","/AsmMemberOffsetProbe.HC","","Asm member offsets ","DONE",
      "Asm member offsets 7F DONE\n",{},true},
-    uasm_order_probe,uasm_listing_probe,uasm_operand_probe,uasm_funrep_probe};
+    uasm_order_probe,uasm_listing_probe,uasm_operand_probe,
+    uasm_funrep_probes[0],uasm_funrep_probes[1]};
 constexpr CTextProbe uasm_aot_probes[]{
     {"compiler-tables-aot","/CompilerTablesAOT.HC","","Tables compile ","Tables load ",
      "Tables compile 0\nCompiler tables FF DONE\nTables load 1\n",{},true},
