@@ -999,7 +999,8 @@ bool CmpAdamSourceLinks(CHashTable *table)
         Registry,Once,Install,TaskGlobals,Cores,Scheduler,Messages,Loader,CompilerInit,
         DocTask,DocTerm,DocLink,DocFind,FindForm,DebugDump,DebugUnassemble,
         DebugBase,KernelDump,RawOutput,Debugger,DebuggerEntry,DebugBits,RawBits,
-        ModeBits,RawDisplay};
+        ModeBits,RawDisplay,Proc,ProcBoot,ProcJob,TaskDeath,Jobs,JobResult,JobTask,
+        TaskMisc,BlkPool};
   const struct {
     const char *file,*index;
   } sections[]{
@@ -1047,8 +1048,17 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"Doc/Source/Kernel/KMisc.HC.Z","Debugging/Raw Output"},
     {"Doc/Source/Kernel/KMisc.HC.Z","Debugging/Debugger"},
     {"Doc/Source/Kernel/Display.HC.Z","Debugging/Raw Output"},
+    {"Doc/Source/Kernel/MultiProc.HC.Z","MultiCore"},
+    {"Doc/Source/Kernel/MultiProc.HC.Z","MultiCore;Boot"},
+    {"Doc/Source/Kernel/MultiProc.HC.Z","MultiCore;Job/Exe;Task/Job/Exe"},
+    {"Doc/Source/Kernel/KTask.HC.Z","Task"},
+    {"Doc/Source/Kernel/Job.HC.Z","Job/Exe;Task/Job/Exe"},
+    {"Doc/Source/Kernel/Job.HC.Z","Job/Exe;Task/Job/Exe;MultiCore"},
+    {"Doc/Source/Kernel/Job.HC.Z","Task"},
+    {"Doc/Source/Kernel/MultiProc.HC.Z","Task/Misc"},
+    {"Kernel/KernelA.HH","Memory/BlkPool"},
   };
-  static_assert(sizeof(sections)/sizeof(*sections)==RawDisplay+1);
+  static_assert(sizeof(sections)/sizeof(*sections)==BlkPool+1);
   // These links open Terry A. Davis's original declarations and help comments.
   const struct {
     const char *name;
@@ -1115,6 +1125,25 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"IsSingleUser",307,DebugBits,true}, {"DbgMode",312,ModeBits,true},
     {"IsDbgMode",317,ModeBits,true}, {"RawPutChar",1,RawDisplay,true},
     {"VGAFlush",88,RawDisplay,true},
+    {"MEM_PAG_BITS",2832,BlkPool,false,HTT_DEFINE_STR},
+    {"MEM_PAG_SIZE",2833,BlkPool,false,HTT_DEFINE_STR},
+    {"MEM_HEAP_HASH_SIZE",2834,BlkPool,false,HTT_DEFINE_STR},
+    {"MEM_FREE_PAG_HASH_SIZE",2835,BlkPool,false,HTT_DEFINE_STR},
+    {"MEM_EXTRA_HASH2_PAGS",2838,BlkPool,false,HTT_DEFINE_STR},
+    {"MEM_ADAM_STK",2840,BlkPool,false,HTT_DEFINE_STR},
+    {"MEM_SETH_STK",2841,BlkPool,false,HTT_DEFINE_STR},
+    {"MEM_INTERRUPT_STK",2842,BlkPool,false,HTT_DEFINE_STR},
+    {"MEM_DFT_STK",2843,BlkPool,false,HTT_DEFINE_STR},
+    {"TASK_HASH_TABLE_SIZE",2845,BlkPool,false,HTT_DEFINE_STR},
+    {"BPlf_LOCKED",2848,BlkPool,false,HTT_DEFINE_STR},
+    {"TSSBusy",71,TaskMisc,true},
+    {"MPInt",132,Proc,true}, {"MPIntAll",149,Proc,true},
+    {"MPNMInt",159,Proc,true}, {"MPHalt",164,ProcBoot,true},
+    {"CoreAPSethTask",194,Proc,false}, {"JobQue",213,ProcJob,true},
+    {"SpawnQue",247,Proc,false}, {"Core0StartMP",283,Proc,false},
+    {"TaskKillDying",528,TaskDeath,false}, {"JobDel",1,Jobs,true},
+    {"JobResScan",164,JobResult,true}, {"JobResGet",199,JobResult,true},
+    {"TaskWait",221,JobTask,true},
     {"REGISTRY_FILENAME",2,Registry,false,HTT_DEFINE_STR},
     {"sys_registry_doc",3,Registry,false,HTT_GLBL_VAR},
     {"sys_msg_flags",4,Registry,false,HTT_GLBL_VAR},

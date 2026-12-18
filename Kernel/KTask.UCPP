@@ -388,7 +388,7 @@ extern "C" CTask *TaskInitCpp(CTask *task, size_t stk_size)
   auto *data = task->data_heap;
   if (!(task->fpu_mmx = TaskFPUInit(data, &area->init_fpu_mmx)))
     return nullptr;
-  if (!(task->hash_table = HashTableNew(1024, data)))
+  if (!(task->hash_table = HashTableNew(TASK_HASH_TABLE_SIZE, data)))
     return nullptr;
   if (!(task->stk = TaskStkNew(stk_size ? stk_size : MEM_DFT_STK, task)))
     return nullptr;
@@ -545,26 +545,6 @@ void TaskDel(CTask *task)
   if (data != code)
     HeapCtrlDel(data);
   Free(task);
-}
-
-extern "C" CTask *SpawnQueCpp(uintptr_t fp_start_addr,uint8_t *data,
-                              const char *name,int64_t target_cpu,CTask *parent,
-                              int64_t stk_size,uint64_t flags)
-{
-  auto *job = JobQueCpp(fp_start_addr, data, target_cpu,
-                        flags & ~JOBF_FREE_ON_COMPLETE, JOBT_SPAWN_TASK, name,
-                        reinterpret_cast<intptr_t>(parent), stk_size);
-  if (!job)
-    return nullptr;
-  auto *caller = CurrentTask();
-  while (!(__atomic_load_n(&job->flags, __ATOMIC_ACQUIRE) & JOBF_DONE)) {
-    __atomic_fetch_or(&caller->task_flags, TASKF_IDLE, __ATOMIC_RELAXED);
-    _YIELD();
-  }
-  __atomic_fetch_and(&caller->task_flags, ~TASKF_IDLE, __ATOMIC_RELAXED);
-  auto *task = job->spawned_task;
-  JobResGetCpp(job);
-  return task;
 }
 
 extern "C" CTask *SpawnCpp(uintptr_t fp_start_addr, uint8_t *data,

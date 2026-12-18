@@ -72,10 +72,10 @@ constexpr uintptr_t SYS_16MEG_AREA_LIMIT = 0x1000000;
 constexpr size_t MEM_PAGE_SIZE = 0x200000;
 constexpr size_t MEM_PAG_BITS = 9;
 constexpr size_t MEM_PAG_SIZE = 1 << MEM_PAG_BITS;
-constexpr size_t MEM_DFT_STK = MEM_PAG_SIZE * 512;
-constexpr size_t MEM_HEAP_HASH_SIZE = 1024;
-constexpr size_t MEM_FREE_PAG_HASH_SIZE = 256;
-constexpr size_t MEM_EXTRA_HASH2_PAGS = 2;
+constexpr size_t MEM_HEAP_HASH_SIZE=1024,MEM_FREE_PAG_HASH_SIZE=0x100,MEM_EXTRA_HASH2_PAGS=2;
+constexpr size_t MEM_ADAM_STK=MEM_PAG_SIZE*512,MEM_SETH_STK=MEM_PAG_SIZE*512;
+constexpr size_t MEM_INTERRUPT_STK=MEM_PAG_SIZE*512,MEM_DFT_STK=MEM_PAG_SIZE*512;
+constexpr size_t TASK_HASH_TABLE_SIZE=1<<10;
 
 struct CHash;
 struct CDoc;

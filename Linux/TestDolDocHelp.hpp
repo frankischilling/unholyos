@@ -147,6 +147,18 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.enter_setup(R"(Ed("FF:::/Adam/DolDoc/DocLink.asm,EdLinkCvtHC:2");)");
   test.wait_text("EdLinkCvtHC:");
   test.key("shift-esc");
+  verify_source("MN:SpawnQue","Doc/Source/Kernel/MultiProc.HC.Z");
+  verify_source("MN:TaskKillDying","Doc/Source/Kernel/KTask.HC.Z");
+  verify_source("MN:JobResGet","Doc/Source/Kernel/Job.HC.Z");
+  test.enter_setup(R"(Ed("MN:JobQue");)");
+  test.wait_text("CJob *JobQue(");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("FF:::/Kernel/MultiProc.UCPP,SpawnQueCpp");)");
+  test.wait_text("CTask *SpawnQueCpp(");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("FF:::/Kernel/MultiProc.asm,JobQueHC:2");)");
+  test.wait_text("HOLYC_CPP JobQueHC,JobQueCpp,8");
+  test.key("shift-esc");
   verify_source("MN:CAlloc","Kernel/Mem/MAllocFree.asm");
   verify_source("MN:DocTreeWrite","Kernel/KUtils.asm");
   test.enter_setup(R"(Ed("MN:COptReg");)");
