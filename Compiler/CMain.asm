@@ -27,7 +27,7 @@ HOLYC_CPP CmpBufHC,CmpBufCpp,5
 HOLYC_CPP CmpJoinBodyHC,CmpJoinBodyCpp,2
 HOLYC_CPP CmpHC,CmpCpp,4
 HOLYC_CPP ExePutSHC,ExePutSCpp,4
-HOLYC_CPP ExePutSBodyHC,ExePutSBodyCpp,1
+HOLYC_CPP ExePutSBodyHC,ExePutSBodyCpp,2
 HOLYC_PRINT ExePrintHC,ExePrintCpp,1
 HOLYC_CPP ExeFileHC,ExeFileCpp,2
 HOLYC_PRINT RunFileHC,RunFileCpp,2

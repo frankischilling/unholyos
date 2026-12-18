@@ -184,6 +184,7 @@ Linux/Fixtures/HeapLogProbe.HC text eol=lf
 Adam/DevInfo.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Adam/TaskRep.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Linux/Fixtures/AdamTrainingProbe.HC text eol=lf
+Linux/Fixtures/AdamSourceRecords.HC text eol=lf
 Linux/Fixtures/GrScreenAOTProbe.HC text eol=lf
 Linux/Fixtures/StoreOrderProbe.HC text eol=lf
 Linux/Fixtures/AdamODEStartupProbe.HC text eol=lf

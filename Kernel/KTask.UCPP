@@ -144,6 +144,11 @@ static void ExeCmdLineTitle(CTask &task, const CLexFile *file)
 
 extern "C" uint64_t ExeCmdLineCpp(CCmpCtrl *cc)
 {
+  return ExeCmdLineRetainedCpp(cc,nullptr);
+}
+
+extern "C" uint64_t ExeCmdLineRetainedCpp(CCmpCtrl *cc,CExeCode **retained_code)
+{
   if (!cc)
     RaiseHolyC(COMPILER_ERROR);
   auto &task = *CurrentTask();
@@ -165,6 +170,11 @@ extern "C" uint64_t ExeCmdLineCpp(CCmpCtrl *cc)
     if (uint64_t(address) == INVALID_PTR)
       continue;
     auto *machine = reinterpret_cast<uint8_t *>(address);
+    if (retained_code && (cc->flags&CCF_HAS_MISC_DATA) &&
+        !ExeCodeRetain(retained_code,machine,task.data_heap)) {
+      Free(machine);
+      RaiseHolyC(0x6D654D74754FULL);
+    }
     if (!(cc->flags & CCF_JUST_LOAD)) {
       const auto start=tSCpp();
       // An exception in #exe jumps past the ordinary statement cleanup.

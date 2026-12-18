@@ -924,6 +924,8 @@ constexpr CTextProbe gr_text_composition_probes[]{
      "Gr text composition 1F DONE\nGr tile callbacks F DONE\n",{},true}};
 
 constexpr CTextProbe adam_startup_probes[]{
+    {"adam-source-records","/AdamSourceRecords.HC","","Adam records "," DONE",
+     "Adam records 1 344 11 1 DONE\n",{},true},
     {"adam-startup","/AdamStartupProbe.HC","","Adam startup ","Adam startup ",
      "Adam startup 3FF\n",{},true},
     {"adam-task-startup","/AdamTaskStartProbe.HC","","Adam task startup ",
