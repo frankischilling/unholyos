@@ -224,6 +224,8 @@ static bool IsLexQueryProbe(std::string_view mode)
          mode == "--back-fp-reference" || mode == "--back-fp-module-reference" ||
          mode == "--back-equ-reference" || mode == "--back-equ-module-reference" ||
          mode == "--back-br-reference" || mode == "--back-br-module-reference" ||
+         mode == "--back-logic-reference" || mode == "--back-logic-module-reference" ||
+         mode == "--back-jump-reference" || mode == "--back-jump-module-reference" ||
          mode == "--asm-fix-reference" || mode == "--asm-fix-module-reference" ||
          mode == "--lex-save-points" || mode == "--lex-save-points-reference" ||
          mode == "--size-offset" || mode == "--size-offset-reference" ||
@@ -484,6 +486,30 @@ static int TestLexQueryProbe(int argc, char **argv, std::string_view mode)
     const CModuleFile source{fs::absolute("Linux/Fixtures/BackBrProbe.HC"),
                              "BackBrProbe.HC","back-br-source"};
     const auto &probe=mode=="--back-br-reference" ? source_probe : module_probe;
+    return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
+  }
+  if (mode=="--back-logic-reference" || mode=="--back-logic-module-reference") {
+    constexpr CTextProbe source_probe{"back-logic","/BackLogicProbe.HC","","Back logic ",
+        "DONE","Back logic FFFF 8329FA8C8B76FD C201FC7B8A5DAD49 DONE\n",{},true,"B:/BackLogicProbe.HC"};
+    constexpr CTextProbe module_probe{"back-logic-module","/BackLogicModuleProbe.HC","",
+        "Back logic ","BackLogic AOT DONE",
+        "Back logic FFFF 8329FA8C8B76FD C201FC7B8A5DAD49 DONE\nBackLogic compile 0\nBackLogic load 1\nBackLogic AOT DONE\n",
+        {},true};
+    const CModuleFile source{fs::absolute("Linux/Fixtures/BackLogicProbe.HC"),
+                             "BackLogicProbe.HC","back-logic-source"};
+    const auto &probe=mode=="--back-logic-reference" ? source_probe : module_probe;
+    return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
+  }
+  if (mode=="--back-jump-reference" || mode=="--back-jump-module-reference") {
+    constexpr CTextProbe source_probe{"back-jump","/BackJumpProbe.HC","","Back jump ",
+        "DONE","Back jump FFFF C3CBE6BD84EBF6B7 9B803ED91EC55829 DONE\n",{},true,"B:/BackJumpProbe.HC"};
+    constexpr CTextProbe module_probe{"back-jump-module","/BackJumpModuleProbe.HC","",
+        "Back jump ","BackJump AOT DONE",
+        "Back jump FFFF C3CBE6BD84EBF6B7 9B803ED91EC55829 DONE\nBackJump compile 0\nBackJump load 1\nBackJump AOT DONE\n",
+        {},true};
+    const CModuleFile source{fs::absolute("Linux/Fixtures/BackJumpProbe.HC"),
+                             "BackJumpProbe.HC","back-jump-source"};
+    const auto &probe=mode=="--back-jump-reference" ? source_probe : module_probe;
     return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
   }
   if (mode=="--asm-fix-reference" || mode=="--asm-fix-module-reference") {

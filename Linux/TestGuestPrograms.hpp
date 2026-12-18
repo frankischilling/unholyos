@@ -1478,9 +1478,15 @@ inline void CCharacterGraphicsTest::RunPrograms()
           cmd("FileWrite(\"" + name + "\",cgprobe," +
               std::to_string(fs::file_size(source)) + ");");
         }
-        cmd("ExeFile2(\"" + name + "\");0;");
-        if (map_project)
-          cmd(fs::path(probe.source).stem().string()+(reference?"(TRUE);0;":";0;"));
+        const auto load="ExeFile2(\"" + name + "\");0;";
+        if (map_project && !reference)
+          map_command(load,true);
+        else
+          cmd(load);
+        if (map_project && !reference)
+          map_command(fs::path(probe.source).stem().string()+";0;");
+        else if (map_project)
+          cmd(fs::path(probe.source).stem().string()+"(TRUE);0;");
         else if (asm_map)
           cmd("AsmMapOrderProbe;0;");
         else if (funseg_cache)

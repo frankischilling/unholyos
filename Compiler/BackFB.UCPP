@@ -78,13 +78,13 @@ extern "C" void ICFOpEquCpp(CCmpCtrl &cc,CIntermediateCodeABI &i,uint64_t op,
   }
 }
 
-static void ICBranch(CIntermediateCodeABI &i,int64_t rip,uint32_t op,uintptr_t buf)
+void ICBranch(CIntermediateCodeABI &i,int64_t rip,uint32_t op,uintptr_t buf,bool compare)
 {
   auto *lb=OptLabelFwdCpp(reinterpret_cast<CCodeMisc *>(i.ic_data));
   const auto addr=reinterpret_cast<uintptr_t>(lb->addr);
   auto delta=addr-(uint64_t(rip)+i.base.ic_cnt+2);
   if (lb->flags&CMF_POP_CMP)
-    delta+=i.ic_flags&ICF_PUSH_CMP ? 4 : 8;
+    delta+=compare && (i.ic_flags&ICF_PUSH_CMP) ? 4 : 8;
   if ((i.ic_flags&ICF_SHORT_JMP) || (!buf && addr!=INVALID_PTR && delta+128<=255)) {
     i.ic_flags|=ICF_SHORT_JMP;
     ICU16Cpp(i,(delta<<8)|uint8_t(op>>16));
@@ -165,7 +165,7 @@ extern "C" uint64_t ICFCmpAndBranchCpp(CCmpCtrl &cc,CIntermediateCodeABI &i,int6
     ICU8Cpp(i,0x5B); // POP RBX preserves comparison flags
     size-=8;
   }
-  ICBranch(i,rip,alt ? us : not_us,buf);
+  ICBranch(i,rip,alt ? us : not_us,buf,true);
   if (push)
     return ICF_STACK;
   return y.builtin ? r2 : y.r;

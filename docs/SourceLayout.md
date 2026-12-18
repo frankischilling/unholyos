@@ -7329,6 +7329,25 @@ stack depth. The reference driver accepts `--back-equ-reference`,
 `--back-br-reference`, `--back-equ-module-reference` and
 `--back-br-module-reference`.
 
+The 18 HolyC entries in `Compiler/BackB.asm` pass linked instructions
+to `Compiler/BackB.UCPP`. `ICCmpAndBranch` can swap an immediate with
+the other operand, reverse the condition and retain the second value.
+`ICTestAndBranch` and `ICFlagBranch` share the jump sizing logic with
+the floating comparison. For byte operands in memory, `ICNot` and
+`ICTestAndBranch` pass the instruction address as the first argument
+to `ICModr1`, matching `BackB.HC`. Its low bits and the REX prefix
+affect the encoding.
+
+`ICPreIncDec` and `ICPostIncDec` scale a pointer step by the size of
+the pointed class. `ICDerefPostIncDec` reads through the old pointer.
+`ICAssignPostIncDec` stores through that pointer and returns the value
+it wrote. `BackJumpProbe.HC` checks these updates and conditional jumps
+in generated functions. It hashes 25,600 instruction sequences.
+`BackLogicProbe.HC` covers 12,800 more, including bit operations with
+immediate and register indices and the lock prefix. The reference driver
+accepts `--back-logic-reference`, `--back-jump-reference` and their
+`-module-reference` forms.
+
 `BackFA.UCPP::FltBinary` applies bitwise operations and shifts to binary64
 words, following `Compiler/OptPass789A.HC` and `BackA.HC::ICShift`. It
 converts a mixed integer operand using x87 and operates directly on the

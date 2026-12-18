@@ -119,6 +119,10 @@ constexpr uint64_t SLASH_OP_FADD=0xC1DE01DCDC00,SLASH_OP_FSUB=0xE9DE01DCDC04,
                    SLASH_OP_FSUBR=0xE1DE01DCDC05,SLASH_OP_FMUL=0xC9DE01DCDC01,
                    SLASH_OP_FDIV=0xF9DE01DCDC06,SLASH_OP_FDIVR=0xF1DE01DCDC07;
 enum : uint8_t { CN_A2,CN_A1,CN_INST,CN_RES };
+extern "C" void ICAddSubEctImmCpp(CIntermediateCodeABI &i,uint16_t t1,int64_t r1,int64_t d1,
+                                  uint16_t t2,int64_t r2,int64_t d2,int64_t d,
+                                  uint64_t op,int64_t rip);
+void ICBranch(CIntermediateCodeABI &i,int64_t rip,uint32_t op,uintptr_t buf,bool compare);
 constexpr int64_t ICF_SHORT_JMP=0x1000;
 constexpr uint16_t ICF_STACK=REG_RSP+(REG_RSP<<8);
 

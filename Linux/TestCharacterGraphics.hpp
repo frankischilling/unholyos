@@ -597,6 +597,48 @@ struct CCharacterGraphicsTest
     key("ret");
   }
 
+  void map_command(const std::string &line,bool wait_return=false)
+  {
+    // A busy VM can miss a key. Only correct an unsubmitted command.
+    auto input=[&](const Cells &cells) {
+      auto screen=visible(cells);
+      auto pos=screen.rfind(prompt);
+      if (pos==std::string::npos || pos%81!=1)
+        return std::string("\n");
+      pos+=prompt.size();
+      auto text=screen.substr(pos,screen.find('\n',pos)-pos);
+      text.resize(text.find_last_not_of(' ')+1);
+      return text;
+    };
+    wait([&](const Cells &cells) {return input(cells).empty();},
+         "Missing prompt before source map command");
+    type_command(line);
+    for (unsigned attempt=0;attempt<2;++attempt) {
+      std::string echo;
+      for (unsigned j=0;j<15;++j) {
+        echo=input(capture());
+        if (echo==line)
+          break;
+        std::this_thread::sleep_for(30ms);
+      }
+      if (echo==line) {
+        key("ret");
+        if (wait_return)
+          wait([&](const Cells &cells) {return input(cells).empty();},
+               "Source map project did not return to the prompt");
+        return;
+      }
+      if (attempt || echo=="\n" || echo.size()>line.size())
+        break;
+      for (size_t j=0;j<echo.size();++j)
+        key("backspace");
+      wait([&](const Cells &cells) {return input(cells).empty();},
+           "Could not erase incomplete source map command");
+      type(line);
+    }
+    throw std::runtime_error("Source map command echo differs from "+line+"\n"+visible(capture()));
+  }
+
   void setup_ram_disk(const std::string &name, char drive, unsigned max_blk,
                       const std::string &after = {}) {
     enter_setup("CBlkDev *" + name + "=BlkDevNextFreeSlot('" + drive + "',BDT_RAM);");
