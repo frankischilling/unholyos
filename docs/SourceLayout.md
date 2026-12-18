@@ -6321,6 +6321,26 @@ addresses need separate verification.
 
 ## Address and right-operand lowering
 
+`Compiler/BackLib.UCPP` and `BackLib.asm` export all 21 routines in
+Terry A. Davis's `Compiler/BackLib.HC`. HolyC passes each `CICType` in
+one stack slot. `ICModr1` returns the mode, REX, ModR/M and SIB bytes
+packed in the low 32 bits. `ICModr2` appends the addressing tail,
+accounting for the width of a following immediate on a RIP-relative
+store. `ICU24` writes four bytes and advances by three. The native
+writers reject a write outside the 131-byte `ic_body` before it can
+overwrite the next record. The original checks the count later in
+`OptPass789A.HC`.
+
+`BackLibProbe.HC` checks byte stores, stack updates, register masks
+and x87 constants. It hashes 53,248 addressing cases across integer
+widths, registers, scales and displacement boundaries. `BackMovProbe.HC`
+checks move folding, loads, stores and the absolute address added by
+`ICLea`. It hashes the lengths and bytes of 4,336 moves and calls an
+emitted function. Run both with `make test-function-records-source`.
+The DVD comparisons use `TestBoot --back-lib-reference` and
+`--back-mov-reference`, with `--back-lib-module-reference` and
+`--back-mov-module-reference` for compiled modules.
+
 `OptPass4.UCPP` annotates scalar dereferences with an x86-64 base, optional
 index, scale and signed displacement. It folds the indexed expression
 tree without removing or duplicating evaluation of its dynamic operands.

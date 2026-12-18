@@ -16,4 +16,6 @@ AsmInitProbe
 OptLibProbe
 OptBrProbe
 CmpJoinProbe
+BackLibProbe
+BackMovProbe
 AsmFixProbe
