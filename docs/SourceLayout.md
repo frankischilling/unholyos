@@ -6416,6 +6416,21 @@ The DVD comparisons use `TestBoot --back-lib-reference` and
 `--back-mov-reference`, with `--back-lib-module-reference` and
 `--back-mov-module-reference` for compiled modules.
 
+`Compiler/BackA.UCPP` exports the eleven integer emitters from Terry A.
+Davis's `Compiler/BackA.HC`. The NASM entries in `BackA.asm` accept the
+packed `CICType` and a separate register and displacement per operand.
+`ICAddSubEctImm` negates subtraction literals before testing the immediate
+width. The compound forms use `ICF_BY_VAL` to distinguish a destination
+operand from a pointer to one. Division holds an indirect destination in
+RBX while a shift holds it in RDX.
+
+`BackMulProbe.HC` hashes the instruction lengths and bytes for 12,288
+multiply, divide, remainder and shift cases. `BackAddProbe.HC` does the
+same for 15,360 arithmetic and bitwise cases. Each also executes eight
+generated functions. Run them with `make test-function-records-source`.
+The reference driver takes `--back-mul-reference`, `--back-add-reference`
+and the corresponding `-module-reference` options.
+
 `OptPass4.UCPP` annotates scalar dereferences with an x86-64 base, optional
 index, scale and signed displacement. It folds the indexed expression
 tree without removing or duplicating evaluation of its dynamic operands.

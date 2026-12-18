@@ -2,17 +2,6 @@
 
 // Linked intermediate instructions from Terry A. Davis's Compiler/BackLib.HC.
 // HolyC passes the two CICType bytes together in a single argument slot.
-constexpr int REG_RCX=1,REG_RBX=3;
-
-static unsigned ICMode(uint16_t t)
-{
-  return t<256 ? 0 : 1U<<(31-__builtin_clz(unsigned(t)));
-}
-
-static uint16_t ICTypeBits(CICType t)
-{
-  return t.raw_type|(t.mode<<8);
-}
 
 template<class T>
 static void ICEmit(CIntermediateCodeABI &i,T value,int n=sizeof(T))
@@ -112,9 +101,6 @@ extern "C" void ICAddRSPCpp(CIntermediateCodeABI &i,int64_t n,uint8_t optimize)
     b.ic_last_start=start;
 }
 
-extern "C" void ICMovCpp(CIntermediateCodeABI &i,uint16_t t1,int64_t r1,int64_t d1,
-                         uint16_t t2,int64_t r2,int64_t d2,int64_t rip);
-
 enum : uint8_t {
   MODR_REG,MODR_INDIRECT_REG,MODR_D8_INDIRECT_REG,MODR_D32_INDIRECT_REG,
   MODR_SIB_INDIRECT_REG,MODR_SIB_D8_INDIRECT_REG,MODR_SIB_D32_INDIRECT_REG,
@@ -206,7 +192,7 @@ extern "C" void ICModr2Cpp(CIntermediateCodeABI &i,uint64_t m,uint16_t t,uint64_
   }
 }
 
-constexpr uint64_t SLASH_OP_IMM_U32=0x818300,SLASH_OP_MOV=0x898800,
+constexpr uint64_t SLASH_OP_MOV=0x898800,
                    SLASH_OP_MOV_IMM=0xC7C600,SLASH_OP_PUSH=0xFFFF06,SLASH_OP_POP=0x8F8F00;
 
 extern "C" void ICSlashOpCpp(CIntermediateCodeABI &i,uint16_t t,int64_t r,int64_t d,

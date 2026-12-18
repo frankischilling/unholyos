@@ -424,6 +424,10 @@ Linux/make_tosz
   the instruction queues, numeric conversions, comparison flags,
   branch rewrites and bit-test calls. The native passes still use
   indexed nodes. These tests exercise individual optimizer calls.
+- The 11 `Compiler/BackA.HC` entries emit integer instructions for
+  linked records. `BackMulProbe.HC` and `BackAddProbe.HC` compare
+  instruction bytes and run sixteen emitted functions. They supply
+  the operand locations directly.
 - The 21 `Compiler/BackLib.HC` entries now accept the guest's linked
   instruction records. [BackLibProbe.HC](../Linux/Fixtures/BackLibProbe.HC)
   checks addressing and stack adjustments. [BackMovProbe.HC](../Linux/Fixtures/BackMovProbe.HC)

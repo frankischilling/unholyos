@@ -218,6 +218,8 @@ static bool IsLexQueryProbe(std::string_view mode)
          mode == "--opt-addr-reference" || mode == "--opt-addr-module-reference" ||
          mode == "--opt-tree-reference" || mode == "--opt-tree-module-reference" ||
          mode == "--opt-flow-reference" || mode == "--opt-flow-module-reference" ||
+         mode == "--back-mul-reference" || mode == "--back-mul-module-reference" ||
+         mode == "--back-add-reference" || mode == "--back-add-module-reference" ||
          mode == "--asm-fix-reference" || mode == "--asm-fix-module-reference" ||
          mode == "--lex-save-points" || mode == "--lex-save-points-reference" ||
          mode == "--size-offset" || mode == "--size-offset-reference" ||
@@ -406,6 +408,30 @@ static int TestLexQueryProbe(int argc, char **argv, std::string_view mode)
     const CModuleFile source{fs::absolute("Linux/Fixtures/OptFlowProbe.HC"),
                              "OptFlowProbe.HC","opt-flow-source"};
     const auto &probe=mode=="--opt-flow-reference" ? source_probe : module_probe;
+    return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
+  }
+  if (mode=="--back-mul-reference" || mode=="--back-mul-module-reference") {
+    constexpr CTextProbe source_probe{"back-mul","/BackMulProbe.HC","","Back mul ",
+        "DONE","Back mul FF 47553FB801E6523D 5A88B7ACE5C049C1 DONE\n",{},true,"B:/BackMulProbe.HC"};
+    constexpr CTextProbe module_probe{"back-mul-module","/BackMulModuleProbe.HC","",
+        "Back mul ","BackMul AOT DONE",
+        "Back mul FF 47553FB801E6523D 5A88B7ACE5C049C1 DONE\nBackMul compile 0\nBackMul load 1\nBackMul AOT DONE\n",
+        {},true};
+    const CModuleFile source{fs::absolute("Linux/Fixtures/BackMulProbe.HC"),
+                             "BackMulProbe.HC","back-mul-source"};
+    const auto &probe=mode=="--back-mul-reference" ? source_probe : module_probe;
+    return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
+  }
+  if (mode=="--back-add-reference" || mode=="--back-add-module-reference") {
+    constexpr CTextProbe source_probe{"back-add","/BackAddProbe.HC","","Back add ",
+        "DONE","Back add FF 431A0EB42F1CAFBC 9E07AC09BCA886A2 1B12A66B51D7385B DONE\n",{},true,"B:/BackAddProbe.HC"};
+    constexpr CTextProbe module_probe{"back-add-module","/BackAddModuleProbe.HC","",
+        "Back add ","BackAdd AOT DONE",
+        "Back add FF 431A0EB42F1CAFBC 9E07AC09BCA886A2 1B12A66B51D7385B DONE\nBackAdd compile 0\nBackAdd load 1\nBackAdd AOT DONE\n",
+        {},true};
+    const CModuleFile source{fs::absolute("Linux/Fixtures/BackAddProbe.HC"),
+                             "BackAddProbe.HC","back-add-source"};
+    const auto &probe=mode=="--back-add-reference" ? source_probe : module_probe;
     return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
   }
   if (mode=="--asm-fix-reference" || mode=="--asm-fix-module-reference") {
