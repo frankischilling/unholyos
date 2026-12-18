@@ -522,7 +522,18 @@ include Linux/MakeBootMedia.mk
 all: $(ISO)
 
 .PHONY: ci-prepare
+# Have the media ready before Make starts scheduling the longest guests.
+# Otherwise short tests can take all four slots while the images build.
 ci-prepare: $(BOOT_TEST) $(ISO) $(TEST_ISO) $(STARTUP_TEST_ISO) $(TEST_PLAN)
+ifneq ($(filter test-sprite-code test-sprite-drawing,$(CI_TESTS)),)
+ci-prepare: $(SPRITE_CODE_TEST_ISO)
+endif
+ifneq ($(filter test-distro-boot,$(CI_TESTS)),)
+ci-prepare: $(HDD_IMAGE)
+endif
+ifneq ($(filter test-boot-database-persistent test-dvd-supplementary,$(CI_TESTS)),)
+ci-prepare: $(FAT_WRITE_DISK)
+endif
 
 BOOT_CASES := $(addprefix test-boot-case-,512 3072 4608 no-hpet secondary-slave q35)
 STARTUP_BOOT_TESTS := test-boot-startup-512 test-boot-startup-3072 test-boot-startup-4608

@@ -120,8 +120,10 @@ controller, the kernel cannot mount the DVD. Select Clang with
 
 `make test` also builds `build/unholyos-startup-test.iso` with the original `StartOS.HC.Z`, compiler fixtures, and eleven TOSB module fixtures. The guest asks for `/StartOS.HC` through `FileRead` and reports the length and checksum of the expanded bytes. At 512 MiB, 3 GiB, and 4.5 GiB, the test scans the lexer fixtures, compiles and runs scalar HolyC expressions and functions, compiles and runs the original `Demo/Print.HC` from source, and runs the compiled modules from the RedSea DVD. `build/unholyos.iso` is the standard boot image.
 
-The GCC and Clang workflows each start ten shards in parallel. Each shard
-builds the tools and images its tests need. On a cache miss, APT downloads
+The GCC and Clang workflows each start 20 shards in parallel. Each shard
+runs `ci-prepare` before starting its tests. This gives the longest tests
+first use of the four Make slots even when their disk images take longer
+to build than the smaller fixtures. On a cache miss, APT downloads
 the packages missing from the runner image. Each job unpacks them under
 `$RUNNER_TEMP/qemu-tools`. The cache key includes the runner image version
 and a hash of the package inventory. Runners with the same image version
@@ -216,8 +218,9 @@ and CPURep timings. Bling and CPURep occupy their runner alone, so the
 planner counts four times their measured duration before rounding.
 The sprite and terminal file menu weights use local mouse test timings.
 The file menu took 57.28 seconds, down from 61.74 seconds.
-The FixedPoint weight comes from runs 49494377980, 49494377944,
-49496756551 and 49496756566 on December 15. Unmeasured targets
+Runs 50322940370 and 50322940458 on December 18 updated the estimates for
+FixedPoint, Bling, CPURep and several desktop, tour and multicore tests.
+Unmeasured targets
 default to 20 seconds. The serial 512 MiB startup and guest-built DVD
 checks start ahead of shorter cases. RAM boot, PoleZeros, function-record,
 assembler, and multicore checks can run in parallel. Compiler failure tests
