@@ -284,6 +284,15 @@ export ICFPowHC ICFPow
 export ICFOpHC ICFOp
 export ICFCmpHC ICFCmp
 export ICFModEquHC ICFModEqu
+export ICFOpEquHC ICFOpEqu
+export ICFCmpAndBranchHC ICFCmpAndBranch
+export ICFMulHC ICFMul
+export ICFDivHC ICFDiv
+export ICFAddHC ICFAdd
+export ICFSubHC ICFSub
+export ICFPreIncDecHC ICFPreIncDec
+export ICFPostIncDecHC ICFPostIncDec
+export ICFTemplateFunHC ICFTemplateFun
 export OptLabelFwdHC OptLabelFwd
 export OptClassFwdHC OptClassFwd
 export OptSetNOP1HC OptSetNOP1

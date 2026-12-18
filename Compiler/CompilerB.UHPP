@@ -119,6 +119,31 @@ constexpr uint64_t SLASH_OP_FADD=0xC1DE01DCDC00,SLASH_OP_FSUB=0xE9DE01DCDC04,
                    SLASH_OP_FSUBR=0xE1DE01DCDC05,SLASH_OP_FMUL=0xC9DE01DCDC01,
                    SLASH_OP_FDIV=0xF9DE01DCDC06,SLASH_OP_FDIVR=0xF1DE01DCDC07;
 enum : uint8_t { CN_A2,CN_A1,CN_INST,CN_RES };
+constexpr int64_t ICF_SHORT_JMP=0x1000;
+constexpr uint16_t ICF_STACK=REG_RSP+(REG_RSP<<8);
+
+struct CFloatArg
+{
+  uint16_t t,r;
+  int64_t d;
+  uint16_t builtin;
+};
+
+CFloatArg ICFOperand(CCmpCtrl &cc,CIntermediateCodeABI &i,const CICArg &a,
+                     uintptr_t buf,int64_t rip,int &size,bool save=false);
+void ICFLoad(CIntermediateCodeABI &i,const CFloatArg &a,int64_t rip);
+extern "C" void CmpNoteFloatOpCpp(CCmpCtrl &cc,CIntermediateCodeABI &i,
+                                  uint8_t dont_pushable,uint8_t dont_popable,int64_t pos);
+extern "C" void CmpSetFloatOpPushPopCpp(CCmpCtrl &cc,CIntermediateCodeABI &i,
+                                        uint8_t *dont_push,uint8_t *dont_pop);
+extern "C" void ICCopyTemplateCpp(CCmpCtrl &cc,CIntermediateCodeABI &i,int64_t op,
+                                 uint8_t off,uint8_t pushable,uint8_t popable,int64_t pos);
+extern "C" void ICFCvtCpp(CCmpCtrl &cc,CIntermediateCodeABI &i,int64_t r1,
+                          uint16_t t2,int64_t r2,int64_t d2,uint8_t to_int,int64_t pos,int64_t rip);
+extern "C" void ICFCvt2Cpp(CCmpCtrl &cc,CIntermediateCodeABI &i,int64_t r1,
+                           uint16_t t2,int64_t r2,int64_t d2,uint8_t to_int,int64_t rip);
+extern "C" void ICFOpCpp(CCmpCtrl &cc,CIntermediateCodeABI &i,uint64_t op,uintptr_t buf,
+                         int64_t rip);
 
 extern "C" void ICPushRegsCpp(CIntermediateCodeABI &i,uint64_t mask);
 extern "C" void ICZeroCpp(CIntermediateCodeABI &i,int64_t r);

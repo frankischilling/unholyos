@@ -158,31 +158,23 @@ extern "C" void ICFCvt2Cpp(CCmpCtrl &cc,CIntermediateCodeABI &i,int64_t r1,
 extern "C" int64_t ICBuiltInFloatConstCpp(uint64_t bits);
 extern "C" uintptr_t COCFloatConstFindCpp(CCmpCtrl &cc,uint64_t bits);
 
-constexpr uint16_t ICF_STACK=REG_RSP+(REG_RSP<<8);
-
-struct CFloatArg
-{
-  uint16_t t,r;
-  int64_t d;
-  uint16_t builtin;
-};
-
-static CFloatArg ICFOperand(CCmpCtrl &cc,CIntermediateCodeABI &i,const CICArg &a,
-                           uintptr_t buf,int64_t rip,int &size)
+CFloatArg ICFOperand(CCmpCtrl &cc,CIntermediateCodeABI &i,const CICArg &a,
+                     uintptr_t buf,int64_t rip,int &size,bool save)
 {
   if (a.type.raw_type>=RT_I64 && ICMode(a,MDG_DISP_SIB_RIP))
     return {ICTypeBits(a.type),a.reg,a.disp,0};
   if (ICMode(a,MDF_IMM)) {
-    if (auto op=ICBuiltInFloatConstCpp(a.disp))
-      return {0,0,0,uint16_t(op)};
-    return {MDF_RIP_DISP32+RT_I64,REG_RIP,int64_t(COCFloatConstFindCpp(cc,a.disp)+buf),0};
+    auto op=uint16_t(ICBuiltInFloatConstCpp(a.disp));
+    if (op && !save)
+      return {0,0,0,op};
+    return {MDF_RIP_DISP32+RT_I64,REG_RIP,int64_t(COCFloatConstFindCpp(cc,a.disp)+buf),op};
   }
   ICPushCpp(i,ICTypeBits(a.type),a.reg,a.disp,rip);
   size+=8;
   return {MDF_SIB+RT_I64,ICF_STACK,0,0};
 }
 
-static void ICFLoad(CIntermediateCodeABI &i,const CFloatArg &a,int64_t rip)
+void ICFLoad(CIntermediateCodeABI &i,const CFloatArg &a,int64_t rip)
 {
   if (a.builtin)
     ICU16Cpp(i,a.builtin);
