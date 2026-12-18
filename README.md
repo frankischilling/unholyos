@@ -16,7 +16,7 @@ UnholyOS, also called BlasphemyOS, is a freestanding C++20 and x86-64 assembly r
 - **Data discs.** Read supported Joliet discs and create ISO9660/Joliet images inside the guest, with optional El Torito boot data. The stock RedSea ISO workflow is still available. [ISO authoring](docs/ISO9660.md)
 - **Sound and camera.** On supported Intel HDA hardware, `Snd` and `Beep` can play through speakers, and `HDMicRead` captures audio into memory. The built-in iSight on the iMac8,1 has a resizable color preview, 320 × 240 frame access from HolyC, and BMP snapshots through Photo Booth. [Audio](Doc/MacAudio.DD) · [Camera](Doc/WebCam.DD)
 
-### Working in the guest
+### File Manager
 
 - **Paste from the host.** With the host helper connected, **Ctrl+Shift+V** pastes up to 1 MiB of supported text into the HolyC terminal or DolDoc editor. The guest uses a serial connection over a VMware named pipe or a QEMU loopback socket. [Host Paste setup](docs/HostPaste.md)
 - **Browse and edit source.** DolDoc highlights HolyC, C++, UnholyC++, and NASM. Its source links can open both the rewritten code and the bundled original HolyC. [DolDoc source navigation](UnholyOS-features.md#doldoc-editor-and-source-links)
