@@ -1,1318 +1,983 @@
-#include "../Kernel/KernelB.UHPP"
-#include "CompilerA.UHPP"
-#include "RuntimeHeaders.UHPP"
+#include "CompilerB.UHPP"
 
-static unsigned PrsBinaryPrec(CBinaryOp op)
-{
-  return op.precedence | op.assoc;
-}
-
-struct CPrsPrec
-{
-  // Right-hand parses at this level share the last lexed operator.
-  unsigned max = PREC_TERM, left = PREC_MAX;
-  uint32_t pop_first = NO_IC;
-  bool warn_after_op = false;
+// Linked expression parser from Terry A. Davis's Compiler/PrsExp.HC.
+enum : int64_t {
+  PE_UNARY_TERM1,PE_UNARY_TERM2,PE_MAYBE_MODIFIERS,PE_UNARY_MODIFIERS,
+  PE_DEREFERENCE,PE_CHECK_BINARY_OPS1,PE_CHECK_BINARY_OPS2,PE_DO_UNARY_OP,
+  PE_DO_BINARY_OP,PE_POP_HIGHER,PE_PUSH_LOWER,PE_POP_ALL1,PE_POP_ALL2
 };
 
-struct CPrsParen
-{
-  unsigned prec = 0;
-  bool prefix = false, postfix = false;
-};
+constexpr int64_t PREC_UNARY_POST=8,ECF_HAS_PUSH_CMP=1LL<<24;
+constexpr int64_t CCF_INC_DEC=CCF_PREINC|CCF_PREDEC|CCF_POSTINC|CCF_POSTDEC;
 
-constexpr int64_t CH_BACKTICK = 0x60;
-
-CBinaryOp PrsBinaryOp(int64_t token)
+static CIntermediateCodeABI *PrsInt(CCmpCtrl &cc,int64_t op,int64_t value=0,int64_t flags=0)
 {
-  if (uint64_t(token) < TK_TKS_NUM) {
-    const auto op = cmp.binary_ops[token];
-    if (op)
-      return {CICode(op & 0xFFFF), uint8_t((op >> 16) & ~ASSOC_MASK),
-              uint8_t((op >> 16) & ASSOC_MASK)};
-  }
-  return {IC_IMM_I64, 0, 0};
+  return ICAddCpp(cc,op,value,cmp.internal_types[RT_I64],flags);
 }
 
-constexpr unsigned PRS_STK_MAX = 127;
-
-bool PrsMemberPath(CCmpState &state, CHashClass *&cls, uint64_t &offset,
-                   uint64_t &count)
+static void PrsScale(CCmpCtrl &cc)
 {
-  auto &cc=state.cc;
-  while (cc.token == '.') {
-    if (Lex(state) != TK_IDENT) {
-      state.parse_error = "Invalid member at ";
-      return false;
-    }
-    auto *member = MemberFind(cc.cur_str, cls);
-    if (!member) {
-      state.parse_error = "Invalid member at ";
-      return false;
-    }
-    if (cc.local_var_entry)
-      --cc.local_var_entry->use_cnt;
-    cls = member->member_class;
-    count = member->dim.total_cnt;
-    offset += member->offset;
-    Lex(state);
-  }
-  return cc.token != TK_ERROR;
+  PrsInt(cc,IC_SIZEOF,1);
+  PrsInt(cc,IC_MUL);
 }
 
-static CHashClass *PrsQueryClass(const CCmpCtrl &cc, uint64_t &count)
+extern "C" CIntermediateCodeABI *PrsAddOpCpp(CCmpCtrl &cc,int64_t op,CHashClass *c)
 {
-  if (cc.token != TK_IDENT)
-    return nullptr;
-  if (cc.local_var_entry) {
-    count = cc.local_var_entry->dim.total_cnt;
-    return cc.local_var_entry->member_class;
-  }
-  if (cc.hash_entry && (cc.hash_entry->type & HTT_GLBL_VAR)) {
-    const auto *var = reinterpret_cast<const CHashGlblVar *>(cc.hash_entry);
-    count = var->dim.total_cnt;
-    return var->var_class;
-  }
-  return PrsClass(cc);
-}
-
-bool PrsSizeOf(CCmpState &state, bool offset, uint64_t &result)
-{
-  auto &cc=state.cc;
-  unsigned parens = 0;
-  while (Lex(state) == '(')
-    ++parens;
-  if (cc.token != TK_IDENT) {
-    state.parse_error = "Invalid class at ";
-    return false;
-  }
-  if (offset) {
-    if (!PrsOffsetOf(state, result))
-      return false;
-    while (parens--) {
-      if (cc.token != ')') {
-        state.parse_error = "Missing ')' at ";
-        return false;
+  auto *i=cc.coc.coc_head.last;
+  bool divide=false;
+  switch (uint16_t(op)) {
+    case IC_ADD:
+    case IC_SUB:
+      if (c->ptr_stars_cnt && i->ic_class->raw_type!=RT_F64) {
+        if (!i->ic_class->ptr_stars_cnt)
+          PrsScale(cc);
+        else if (uint16_t(op)==IC_SUB)
+          divide=true;
       }
-      Lex(state);
-    }
-    return cc.token != TK_ERROR;
+      break;
+    case IC_AND_AND:
+    case IC_OR_OR:
+      PrsInt(cc,IC_NOP1);
+      break;
+    case IC_ADD_EQU:
+    case IC_SUB_EQU:
+      if (c->ptr_stars_cnt)
+        PrsScale(cc);
+      break;
   }
-  // PrsSizeOf in PrsExp.HC also accepts functions and exported symbols.
-  // Their size is the complete span recorded by the source map.
-  if (!cc.local_var_entry && cc.hash_entry &&
-      (cc.hash_entry->type & (HTT_FUN | HTT_EXPORT_SYS_SYM))) {
-    const auto *sym = reinterpret_cast<const CHashSrcSym *>(cc.hash_entry);
-    const auto *info = static_cast<const CDbgInfo *>(sym->dbg_info);
-    if (!info || info->max_line < info->min_line) {
-      state.parse_error = "Size not defined at ";
-      return false;
-    }
-    const auto *lines = reinterpret_cast<const uint32_t *>(
-        reinterpret_cast<const uint8_t *>(info) + offsetof(CDbgInfo, body));
-    result = lines[size_t(info->max_line) - info->min_line + 1] - lines[0];
-    Lex(state);
-    if (cc.token == '*') {
-      do Lex(state); while (cc.token == '*');
-      result = sizeof(void *);
-    }
-    while (parens--) {
-      if (cc.token != ')') {
-        state.parse_error = "Missing ')' at ";
-        return false;
-      }
-      Lex(state);
-    }
-    return cc.token != TK_ERROR;
+  i=ICAddCpp(cc,op,0,c);
+  if (op&ECF_HAS_PUSH_CMP) {
+    i->ic_flags|=ICF_POP_CMP;
+    PrsInt(cc,IC_NOP1);
+    PrsInt(cc,IC_AND_AND,0,ICF_POP_CMP);
   }
-  uint64_t count = 1, member_offset = 0;
-  auto *cls = PrsQueryClass(cc, count);
-  if (!cls) {
-    state.parse_error = "Invalid class at ";
-    return false;
+  if (divide && c[-1].size!=1) {
+    PrsInt(cc,IC_IMM_I64,c[-1].size);
+    PrsInt(cc,IC_DIV);
   }
-  Lex(state);
-  if (!PrsMemberPath(state, cls, member_offset, count))
-    return false;
-  result = cls->size * count;
-  // sizeof is a size query, not a declarator. The reference consumes any
-  // number of stars and reports pointer width, even beyond PTR_STARS_NUM.
-  if (cc.token == '*') {
-    do Lex(state); while (cc.token == '*');
-    result = sizeof(void *);
-  }
-  while (parens--) {
-    if (cc.token != ')') {
-      state.parse_error = "Missing ')' at ";
-      return false;
-    }
-    Lex(state);
-  }
-  return cc.token != TK_ERROR;
+  return i;
 }
 
-bool PrsOffsetOf(CCmpState &state, uint64_t &result)
+static void PrsOperator(CPrsStkABI &ps,CHashClass *c,int64_t op)
 {
-  auto &cc=state.cc;
-  uint64_t count = 1;
-  auto *cls = PrsQueryClass(cc, count);
-  if (!cls || (!cc.local_var_entry && !(cc.hash_entry->type & (HTT_CLASS | HTT_GLBL_VAR)))) {
-    state.parse_error = "Invalid class at ";
-    return false;
-  }
-  if (Lex(state) != '.') {
-    state.parse_error = "Expecting '.' at ";
-    return false;
-  }
-  result = 0;
-  return PrsMemberPath(state, cls, result, count);
+  PrsPushCpp(ps,reinterpret_cast<int64_t>(c));
+  PrsPushCpp(ps,op);
 }
 
-uint32_t PrsBinaryValue(CCodeCtrl &coc, CHashTable *table, uint32_t left,
-                        uint32_t right, CICode op)
+static void PrsDeref(CCmpCtrl &cc)
 {
-  const auto Int = [&](uint64_t value) {
-    return coc.Add({value, NO_IC, NO_IC, IC_IMM_I64, RT_I64, false, false, false});
-  };
-  bool comparison = ICIsComparison(op);
-  bool chain = comparison && ICIsComparison(coc.code[left].code) &&
-               !coc.code[left].grouped;
-  auto type1 = coc.code[left].type, type2 = coc.code[right].type;
-  auto type = type1 > type2 ? type1 : type2;
-  auto *cls = coc.code[left].cls;
-  auto *right_cls = coc.code[right].cls;
-  const bool add_sub = op == IC_ADD || op == IC_SUB;
-  if (add_sub && cls && cls->ptr_stars_cnt && IsInt(type2)) {
-    // PrsExpression2 leaves a partially indexed array as an IC_ADD.
-    // A further subscript still has a stride, but OptFixSizeOf treats
-    // ordinary arithmetic on this intermediate address as byte offsets.
-    auto step = coc.code[left].subarray ? 1 : (cls - 1)->size;
-    if (right_cls && right_cls->ptr_stars_cnt) {
-      // PrsExp.HC divides by the left element size even for a U0 marker.
-      // Keep the division so IntDivZero reaches the enclosing HolyC catch.
-      if (op == IC_SUB && step != 1) {
-        auto bytes =
-            coc.Add({0, left, right, IC_SUB, RT_I64, false, false, true});
-        return coc.Add({0, bytes, Int(step), IC_DIV, RT_I64, false, false, true});
-      }
-      cls = nullptr;
-    } else if (step != 1) {
-      right = coc.Add({0, right, Int(step), IC_MUL, RT_I64, false, false, true});
-    }
-    return coc.Add(
-        {0, left, right, op, RT_I64, false, false, true, NO_IC, cls});
-  }
-  auto right_ptr = coc.code[right].ptr_from_right;
-  if (right_ptr == NO_IC && right_cls && right_cls->ptr_stars_cnt)
-    right_ptr = right;
-  if (add_sub && right_ptr != NO_IC && IsInt(type1)) {
-    const auto &pointer = coc.code[right_ptr];
-    auto step = pointer.subarray ? 1 : (pointer.cls - 1)->size;
-    if (step != 1) {
-      left = coc.Add({0, left, Int(step), IC_MUL, RT_I64, false, false, true});
-      if (left == NO_IC)
-        return NO_IC;
-    }
-    if (!cls)
-      cls = FindType(type1 == RT_U64 ? "U64" : "I64", table);
-    CIntermediateCode node{0, left, right, op, RT_I64, false, false,
-                           true, NO_IC, cls};
-    // OptFixSizeOf supplies the pointer class for later implicit scaling.
-    // The parser has already used the left class for dereference width.
-    node.ptr_from_right = right_ptr;
-    return coc.Add(node);
-  }
-  if (comparison || op == IC_AND_AND || op == IC_OR_OR ||
-      op == IC_XOR_XOR)
-    type = RT_I64;
-  else if (op == IC_POWER)
-    type = RT_F64;
-  return coc.Add({0, left, right, op, type, chain, false,
-                  coc.code[left].runtime || coc.code[right].runtime ||
-                      op == IC_POWER});
-}
-
-static uint32_t PrsTypeCast(CCodeCtrl &coc, uint32_t value, CHashClass &cls,
-                            const CHashFun *fun_ptr = nullptr)
-{
-  auto type = ClassRawType(cls);
-  if (value == NO_IC || (!TypeSize(type) && !IsVoid(type)) ||
-      (!TypeSize(coc.code[value].type) && !IsVoid(coc.code[value].type)))
-    return NO_IC;
-  return coc.Add({0, value, NO_IC, IC_HOLYC_TYPECAST, type, false, false,
-                  coc.code[value].runtime, NO_IC, &cls, nullptr, fun_ptr});
-}
-
-uint32_t PrsCastValue(CCmpState &state, CCodeCtrl &coc, uint32_t value,
-                      unsigned depth)
-{
-  Lex(state);
-  auto &cc = state.cc;
-  auto *cls = PrsClass(cc);
-  if (!cls)
-    return NO_IC;
-  Lex(state);
-  cls = PrsStars(cc, cls);
-  if (!cls)
-    return NO_IC;
-  const CHashFun *fun_ptr = nullptr;
-  if (cc.token == '(') {
-    CPrsDeclarator decl;
-    if (!PrsType(state, cls, decl, 0, CPrsDeclScope::Cast, depth))
-      return NO_IC;
-    cls = decl.cls;
-    fun_ptr = coc.TakeCastFun(decl);
-  }
-  if (!cls->size && !IsVoid(ClassRawType(*cls)))
-    return NO_IC;
-  CArrayDim *dim = nullptr;
-  if (cc.token == '[') {
-    dim = coc.ArrayDimNew();
-    if (!dim || !PrsArrayDims(state, *dim, cls->size))
-      return NO_IC;
-  }
-  if (cc.token != ')')
-    return NO_IC;
-  Lex(state);
-  const auto &node = coc.code[value];
-  const bool lvalue = node.code == IC_DEREF && !node.grouped;
-  if (dim)
-    return coc.LValue(lvalue ? node.left : value, *cls, dim->next, fun_ptr);
-  if (lvalue && !IsVoid(ClassRawType(*cls)))
-    return coc.LValue(node.left, *cls, nullptr, fun_ptr);
-  return PrsTypeCast(coc, value, *cls, fun_ptr);
-}
-
-class CPrsStk
-{
-public:
-  CPrsStk(CCmpState &state,CCodeCtrl &coc,const CHashFun *fun,bool strings)
-      : state(state),cc(state.cc),coc(coc),fun(fun),strings(strings)
-  {
-    coc.cmp=&cc;
-  }
-
-  uint32_t Parse()
-  {
-    auto root = Expression(PREC_ASSIGN + 1, 0);
-    return cc.token == TK_ERROR ? NO_IC : root;
-  }
-
-  uint32_t ParseAsmCall(const CHashFun &fun)
-  {
-    return PrsFunCall(fun, 0, CS_ASM);
-  }
-
-  uint32_t ParseLocalAssignment(const CMemberLst &member)
-  {
-    CPrsPrec expr;
-    const auto left=coc.LocalLValue(member);
-    if (left==NO_IC)
-      return NO_IC;
-    return Binary(left,PrsBinaryOp('='),0,expr);
-  }
-
-  uint32_t PrsPrint()
-  {
-    const bool print = cc.token == TK_STR;
-    auto *callee = reinterpret_cast<CHashFun *>(
-        HashFind(print ? "Print" : "PutChars", cc.htc.hash_table_lst, HTT_FUN));
-    if (!callee)
-      return NO_IC;
-    if (print ? !*cc.cur_str : !cc.cur_i64)
-      Lex(state);
-    return PrsFunCall(*callee, 0, print ? CS_PRINT : CS_PUT_CHARS);
-  }
-
-private:
-  enum CCallSyntax
-  {
-    CS_NORMAL,
-    CS_PRINT,
-    CS_PUT_CHARS,
-    CS_INDIRECT,
-    CS_ASM,
-  };
-
-  uint32_t Add(const CIntermediateCode &entry)
-  {
-    return coc.Add(entry);
-  }
-
-  uint32_t Error(const char *message)
-  {
-    state.parse_error = message;
-    state.expression_error = true;
-    return NO_IC;
-  }
-
-  uint32_t Defined()
-  {
-    unsigned parens = 0;
-    while (Lex(state) == '(')
-      ++parens;
-    if (cc.token <= TK_EOF)
-      return NO_IC;
-    bool defined =
-        cc.token == TK_IDENT && (cc.hash_entry || cc.local_var_entry);
-    Lex(state);
-    while (parens--) {
-      if (cc.token != ')')
-        return NO_IC;
-      Lex(state);
-    }
-    return Add(
-        {defined, NO_IC, NO_IC, IC_IMM_I64, RT_I64, false, false, false});
-  }
-
-  uint32_t PushArg(uint32_t arg, uint32_t args, CRawType type)
-  {
-    return Add({0, arg, args, IC_PUSH, type, false, false, false});
-  }
-
-  uint32_t PrsFunCall(const CHashFun &callee, unsigned depth,
-                      CCallSyntax syntax = CS_NORMAL, uint32_t target = NO_IC)
-  {
-    // PrsUnaryModifier passes a cast's pointer record to PrsFunCall.
-    // That record has no argument list. A declared pointer uses the base.
-    if (syntax == CS_INDIRECT && callee.cls.ptr_stars_cnt && Lex(state) != ')')
-      return Error("Missing ')' at ");
-    const bool internal=callee.cls.flags&FF_INTERNAL;
-    const bool variadic=callee.cls.flags&FF_DOT_DOT_DOT;
-    if (!callee.return_class || callee.arg_cnt>UINT16_MAX/8)
-      return NO_IC;
-    if (internal) {
-      if ((syntax!=CS_NORMAL && syntax!=CS_ASM) || callee.arg_cnt>2 || variadic)
-        return NO_IC;
-    } else if (target==NO_IC && !callee.exe_addr && &callee!=fun &&
-               !(cc.aot && (cc.flags&CCF_AOT_COMPILE) && (callee.cls.flags&CF_EXTERN)))
-      return NO_IC;
-    uint32_t operands[]{NO_IC,NO_IC};
-    const auto opcode=internal?static_cast<CICode>(
-        reinterpret_cast<uintptr_t>(callee.exe_addr)):IC_CALL;
-    if (syntax == CS_NORMAL)
-      Lex(state);
-    bool paren = cc.token == '(';
-    if (paren)
-      Lex(state);
-    uint32_t args = NO_IC;
-    auto *member = callee.cls.member_lst_and_root;
-    uint32_t last_arg = NO_IC;
-    for (uint32_t i = 0; i < callee.arg_cnt; ++i) {
-      if (!member || !member->member_class || member->dim.next ||
-          (member->flags & MLF_DOT_DOT_DOT))
-        return NO_IC;
-      auto *cls = member->member_class;
-      auto type = ClassRawType(*cls);
-      // A zero-size formal still consumes an integer argument slot.
-      if (!internal && IsVoid(type))
-        type = RT_I64;
-      else if (!TypeSize(type))
-        return NO_IC;
-      if (i && paren && cc.token != ')') {
-        if (cc.token != ',')
-          return NO_IC;
-        Lex(state);
-      }
-      uint32_t arg;
-      if ((member->flags & MLF_DFT_AVAILABLE) &&
-          (!paren || cc.token == ',' || cc.token == ')')) {
-        auto value = member->dft_val;
-        if ((member->flags & MLF_LASTCLASS) && last_arg != NO_IC)
-          if (auto *name = LastClass(coc.code[last_arg]))
-            value = reinterpret_cast<uintptr_t>(name);
-        if (value && (member->flags & (MLF_STR_DFT_AVAILABLE | MLF_LASTCLASS)) &&
-            (cc.flags & CCF_AOT_COMPILE)) {
-          auto *str = reinterpret_cast<const char *>(value);
-          arg = StringConst(StrNew(str, CurrentTask()->data_heap),
-                            StrLen(str) + 1, cls);
-        } else
-          arg = Add({value, NO_IC, NO_IC,
-                     type == RT_F64 ? IC_IMM_F64 : IC_IMM_I64, type, false,
-                     false, false});
-      } else {
-        arg = Expression(PREC_ASSIGN + 1, depth + 1);
-        last_arg = arg;
-      }
-      if (arg == NO_IC || !TypeSize(coc.code[arg].type))
-        return NO_IC;
-      if (internal) {
-        // Keep last_arg on the original expression for a following lastclass.
-        // The intrinsic consumes operands directly, without IC_PUSH slots.
-        auto from=coc.code[arg].type;
-        if (opcode!=IC_TO_I64 && opcode!=IC_TO_F64 && opcode!=IC_TO_BOOL &&
-            (from==RT_F64)!=(type==RT_F64)) {
-          arg=Add({0,arg,NO_IC,type==RT_F64?IC_TO_F64:IC_TO_I64,
-                   type==RT_F64?RT_F64:RT_I64,false,false,coc.code[arg].runtime});
-          if (arg==NO_IC)
-            return NO_IC;
-        }
-        operands[i]=arg;
-      } else {
-        args = PushArg(arg, args, type);
-        if (args == NO_IC)
-          return NO_IC;
-      }
-      member = member->next;
-    }
-    uint32_t slots = callee.arg_cnt;
-    if (variadic) {
-      uint32_t extra = 0;
-      // Arguments are pushed in reverse order, so argc follows the fixed
-      // slots in memory and precedes the inline argv.
-      auto count =
-          Add({0, NO_IC, NO_IC, IC_IMM_I64, RT_I64, false, false, false});
-      args = PushArg(count, args, RT_I64);
-      if (args == NO_IC)
-        return NO_IC;
-      auto end = paren ? ')' : ';';
-      if (paren || syntax == CS_PRINT) {
-        while (cc.token != end) {
-          if (slots || extra)
-            if (cc.token != ',' || Lex(state) == end)
-              return NO_IC;
-          auto arg = Expression(PREC_ASSIGN + 1, depth + 1);
-          if (arg == NO_IC || !TypeSize(coc.code[arg].type) ||
-              extra == UINT16_MAX / 8)
-            return NO_IC;
-          args = PushArg(arg, args, coc.code[arg].type);
-          if (args == NO_IC)
-            return NO_IC;
-          ++extra;
-        }
-      }
-      coc.code[count].data = extra;
-      slots += extra + 1;
-    }
-    if (paren) {
-      if (cc.token != ')')
-        return NO_IC;
-      Lex(state);
-    }
-    if (internal) {
-      auto call=Add({0,operands[0],operands[1],opcode,
-                     ClassValueType(*callee.return_class),false,false,true,
-                     NO_IC,callee.return_class});
-      if (call!=NO_IC && opcode==IC_TO_I64)
-        coc.code[call].to_i64_call=true;
-      return call;
-    }
-    auto op = target == NO_IC ? IC_CALL : IC_CALL_INDIRECT;
-    return Add({reinterpret_cast<uintptr_t>(&callee), args, slots, op,
-                ClassValueType(*callee.return_class), false, false, true, NO_IC,
-                callee.return_class, nullptr, nullptr, target});
-  }
-
-  bool IsLValue(uint32_t value) const
-  {
-    return value != NO_IC && coc.code[value].code == IC_DEREF;
-  }
-
-  bool AssignmentTarget(uint32_t value) const
-  {
-    if (!IsLValue(value))
-      return false;
-    auto *cls = coc.code[value].cls;
-    return !cls || ClassRawType(*cls) != RT_AGGREGATE;
-  }
-
-  const char *LastClass(const CIntermediateCode &node)
-  {
-    // PrsFunCall in PrsExp.HC reads the class after OptFixSizeOf.
-    // Keep the parser's left class for dereference width, but use the
-    // original right-side pointer class for lastclass inference.
-    auto *cls = node.cls;
-    if (node.ptr_from_right < coc.Count()) {
-      auto *right = coc.code[node.ptr_from_right].cls;
-      if (right && right->ptr_stars_cnt)
-        cls = right;
-    }
-    if (cls) {
-      while (cls->fwd_class)
-        cls = cls->fwd_class;
-      cls -= cls->ptr_stars_cnt;
-      while (cls->fwd_class)
-        cls = cls->fwd_class;
-      return cls->sym.hash.str;
-    }
-    // Arithmetic and literal nodes carry their raw result type.
-    const char *name;
-    switch (node.type) {
-    case RT_I8: name = "Bool"; break;
-    case RT_U8: name = "U8"; break;
-    case RT_I16: name = "I16i"; break;
-    case RT_U16: name = "U16i"; break;
-    case RT_I32: name = "I32i"; break;
-    case RT_U32: name = "U32i"; break;
-    case RT_I64: name = "I64i"; break;
-    case RT_U64: name = "U64i"; break;
-    case RT_F64: name = "F64"; break;
-    default: return nullptr;
-    }
-    auto *type = HashFind(name, cc.htc.hash_table_lst, HTT_INTERNAL_TYPE);
-    return type ? type->str : nullptr;
-  }
-
-  uint32_t Int(uint64_t bits)
-  {
-    return Add({bits, NO_IC, NO_IC, IC_IMM_I64, RT_I64, false, false, false});
-  }
-
-  uint32_t AsmSymbol()
-  {
-    auto *heap=CurrentTask()->data_heap;
-    auto *sym=reinterpret_cast<CHashExport *>(cc.hash_entry);
-    if (!sym) {
-      sym=reinterpret_cast<CHashExport *>(CAlloc(sizeof(CHashExport),CurrentTask()->code_heap));
-      if (!sym)
-        RaiseHolyC(0x6D654D74754FULL);
-      auto &entry=sym->sym.hash;
-      entry.str=cc.cur_str;
-      cc.cur_str=nullptr;
-      const bool local=!cc.htc.local_var_lst && entry.str[0]=='@' && entry.str[1]=='@';
-      entry.type=HTT_EXPORT_SYS_SYM|HTF_UNRESOLVED|(local ? HTF_LOCAL : 0);
-      HashAdd(&entry,local ? cc.htc.local_hash_table : cc.htc.glbl_hash_table);
-    }
-    auto type=sym->sym.hash.type;
-    if (!(type&(HTF_IMM|HTF_IMPORT)))
-      ++cc.abs_cnts.abs_addres;
-    Lex(state);
-    if (!(type&HTF_UNRESOLVED)) {
-      if (type&HTF_IMM)
-        ++cc.abs_cnts.c_addres;
-      return Int(sym->val);
-    }
-    auto *node=reinterpret_cast<CAsmUndefHash *>(MAlloc(sizeof(CAsmUndefHash),heap));
-    if (!node)
-      RaiseHolyC(0x6D654D74754FULL);
-    *node={cc.asm_undef_hash,sym};
-    cc.asm_undef_hash=node;
-    cc.flags|=CCF_UNRESOLVED;
-    if (type&HTF_LOCAL)
-      cc.flags|=CCF_LOCAL;
-    // The expression runs after the label has acquired its final value.
-    auto address=Int(reinterpret_cast<uintptr_t>(&sym->val));
-    return Add({0,address,NO_IC,IC_DEREF,RT_I64,false,false,true});
-  }
-
-  uint32_t StringConst(char *text, size_t size, CHashClass *cls)
-  {
-    if (!text)
-      return NO_IC;
-    auto index = size > UINT32_MAX
-                     ? NO_IC
-                     : Add({reinterpret_cast<uintptr_t>(text),
-                            static_cast<uint32_t>(size), 0, IC_STR_CONST,
-                            RT_I64, false, false, false, NO_IC, cls});
-    if (index == NO_IC)
-      Free(text);
+  int64_t op=IC_DEREF|(PREC_UNARY_PRE<<16);
+  if (cc.flags&CCF_INC_DEC) {
+    if (cc.flags&CCF_POSTINC)
+      op=IC__PP|(PREC_UNARY_POST<<16);
+    else if (cc.flags&CCF_POSTDEC)
+      op=IC__MM|(PREC_UNARY_POST<<16);
+    else if (cc.flags&CCF_PREDEC)
+      op=IC_MM_|(PREC_UNARY_PRE<<16);
     else
-      coc.has_misc_data = true;
-    return index;
+      op=IC_PP_|(PREC_UNARY_PRE<<16);
+    cc.flags&=~CCF_INC_DEC;
   }
+  auto *i=cc.coc.coc_head.last;
+  if (cc.flags&(CCF_RAX|CCF_ARRAY)) {
+    if (i->base.ic_code==IC_DEREF)
+      i->base.ic_code=op;
+  } else
+    ICAddCpp(cc,op,0,OptClassFwd(i->ic_class-1));
+}
 
-  const CHashFun *Callable(uint32_t value) const
-  {
-    const auto &node = coc.code[value];
-    return !node.dim && (!node.cls || node.cls->ptr_stars_cnt == 1)
-               ? node.fun_ptr
-               : nullptr;
-  }
-
-  CHashClass *ScalarDerefClass(CRawType raw)
-  {
-    // PrsExpression2 permits explicit dereference of a scalar class.
-    // Arithmetic nodes carry the result type selected by OptFixupBinaryOp1.
-    for (const auto &type : internal_types_table)
-      if (type.type == raw)
-        return FindType(reinterpret_cast<const char *>(type.name),
-                        cc.htc.hash_table_lst);
-    return nullptr;
-  }
-
-  uint32_t Deref(uint32_t value, bool unary = false)
-  {
-    if (value == NO_IC)
-      return NO_IC;
-    const auto &node = coc.code[value];
-    if (auto *signature = Callable(value))
-      return Add({0, value, NO_IC, IC_HOLYC_TYPECAST, RT_I64, false, false,
-                  true, NO_IC, node.cls, nullptr, signature});
-    auto *cls = node.cls;
-    if (unary && !cls && IsInt(node.type))
-      cls = ScalarDerefClass(node.type);
-    if (unary && cls && !cls->ptr_stars_cnt && IsInt(node.type))
-      return coc.LValue(value, *cls);
-    if (!cls || !cls->ptr_stars_cnt || !ClassComplete(*(cls - 1)))
-      return NO_IC;
-    return coc.LValue(value, *(cls - 1), node.dim ? node.dim->next : nullptr,
-                      node.fun_ptr);
-  }
-
-  uint32_t Index(uint32_t base, unsigned depth)
-  {
-    const auto node = coc.code[base];
-    auto *cls = node.cls;
-    if (!cls || !cls->ptr_stars_cnt || !ClassComplete(*(cls - 1)))
-      return NO_IC;
-    Lex(state);
-    auto index = Expression(PREC_ASSIGN + 1, depth + 1);
-    if (index == NO_IC || cc.token != ']' || !TypeSize(coc.code[index].type))
-      return NO_IC;
-    Lex(state);
-    if (coc.code[index].type == RT_F64)
-      index = Add({0, index, NO_IC, IC_TO_I64, RT_I64, false, false, true});
-    auto size = (cls - 1)->size * (node.dim ? node.dim->total_cnt : 1);
-    auto offset =
-        Add({0, index, Int(size), IC_MUL, RT_I64, false, false, true});
-    auto address = Add({0, base, offset, IC_ADD, RT_I64, false, false, true});
-    auto *remaining = node.dim ? node.dim->next : nullptr;
-    const auto value = coc.LValue(address, *(cls - 1), remaining, node.fun_ptr);
-    if (remaining && value != NO_IC)
-      coc.code[value].subarray = true;
-    return value;
-  }
-
-  uint32_t Member(uint32_t value)
-  {
-    if (cc.token == TK_DEREFERENCE) {
-      // PrsUnaryModifier in the reference changes the class on a
-      // pointer-update value before selecting the member. The reference
-      // increment/decrement emitter sees a non-pointer class and uses one byte.
-      auto &base=coc.code[value];
-      if ((base.code==IC__PP || base.code==IC__MM ||
-           base.code==IC_PP_ || base.code==IC_MM_) && base.cls &&
-          base.cls->ptr_stars_cnt==1)
-        base.data=1;
-      value = Deref(value);
-    }
-    if (!IsLValue(value))
-      return NO_IC;
-    if (Lex(state) != TK_IDENT)
-      return Error("Invalid member at ");
-    const auto node = coc.code[value];
-    auto *member = MemberFind(cc.cur_str, node.cls);
-    if (!member)
-      return Error("Invalid member at ");
-    Lex(state);
-    auto address = node.left;
-    if (member->offset)
-      address = Add({0, address, Int(member->offset), IC_ADD, RT_I64, false,
-                     false, true});
-    return coc.LValue(address, *member->member_class, member->dim.next,
-                      FunPtrBase(member->fun_ptr));
-  }
-
-  uint32_t IncDec(uint32_t value, bool inc, bool prefix)
-  {
-    if (!IsLValue(value))
-      return NO_IC;
-    const auto node = coc.code[value];
-    if (!TypeSize(node.type))
-      return NO_IC;
-    auto step = node.cls && node.cls->ptr_stars_cnt ? (node.cls - 1)->size : 1;
-    // BackB.HC::ICPreIncDec/ICPostIncDec use the pointee size, even zero.
-    auto op = prefix ? (inc ? IC__PP : IC__MM) : (inc ? IC_PP_ : IC_MM_);
-    return Add({static_cast<uint64_t>(step), value, NO_IC, op, node.type, false,
-                false, true, NO_IC, node.cls});
-  }
-
-  uint32_t Term(unsigned depth, CPrsPrec &expr, CPrsParen &paren)
-  {
-    auto value = UnaryTerm(depth, expr, paren);
-    while (value != NO_IC && (cc.token == '[' || cc.token == '(' ||
-                              cc.token == '.' || cc.token == TK_DEREFERENCE)) {
-      // In 12[RAX], the assembler consumes the address after the displacement.
-      if (cc.token=='[' && (cc.flags&CCF_ASM_EXPRESSIONS) && !coc.code[value].cls)
+extern "C" void PrsExpression2Cpp(CCmpCtrl &cc,int64_t *max_prec,CPrsStkABI &ps)
+{
+  int64_t max=0,pre=0,post=0,paren=0,left=PREC_MAX;
+  int64_t state=PE_UNARY_TERM1,op=0,top=0;
+  CHashClass *c=nullptr;
+  CMemberLst *local=nullptr;
+  CArrayDim *dim=nullptr;
+  for (;;) {
+    switch (state) {
+      case PE_UNARY_TERM1:
+        pre=post=0;
+        cc.flags&=~(CCF_PAREN|CCF_INC_DEC|CCF_FUN_EXP);
+        [[fallthrough]];
+      case PE_UNARY_TERM2:
+        state=PrsUnaryTermCpp(cc,ps,&local,&dim,&max,&pre,&paren);
         break;
-      paren.postfix = true;
-      if (cc.token == '[')
-        value = Index(value, depth);
-      else if (cc.token == '(') {
-        if (auto *signature = Callable(value))
-          value = PrsFunCall(*signature, depth, CS_INDIRECT, value);
-        else
-          value = PrsCastValue(state, coc, value, depth);
-      } else
-        value = Member(value);
-    }
-    if (value != NO_IC &&
-        (cc.token == TK_PLUS_PLUS || cc.token == TK_MINUS_MINUS)) {
-      paren.postfix = true;
-      auto token = cc.token;
-      Lex(state);
-      return IncDec(value, token == TK_PLUS_PLUS, false);
-    }
-    return value;
-  }
-
-  uint32_t UnaryTerm(unsigned depth, CPrsPrec &expr, CPrsParen &paren)
-  {
-    if (depth >= PRS_STK_MAX)
-      return NO_IC;
-    int64_t token = cc.token;
-    if (token == TK_PLUS_PLUS || token == TK_MINUS_MINUS) {
-      paren.prefix = true;
-      Lex(state);
-      // PrsExp.HC consumes PREINC/PREDEC in PE_DEREFERENCE before it
-      // applies pending explicit unary dereferences. A call result cannot
-      // consume the update, and a postfix update has already consumed it.
-      unsigned dereferences=0;
-      while (cc.token=='*') {
-        if (depth+1+dereferences>=PRS_STK_MAX)
-          return NO_IC;
-        ++dereferences;
-        Lex(state);
-      }
-      auto value=Term(depth+1+dereferences,expr,paren);
-      if (!dereferences || IsLValue(value))
-        value=IncDec(value,token==TK_PLUS_PLUS,true);
-      while (dereferences && value!=NO_IC) {
-        value=Deref(value,true);
-        --dereferences;
-      }
-      return value;
-    }
-    if (token == '&' || token == '*') {
-      paren.prefix = true;
-      Lex(state);
-      if (token == '&' && cc.token == TK_IDENT && !cc.local_var_entry &&
-          cc.hash_entry && (cc.hash_entry->type & HTT_FUN)) {
-        auto *callee = reinterpret_cast<const CHashFun *>(cc.hash_entry);
-        if (!(callee->cls.flags & FF_INTERNAL)) {
-          if (!callee->exe_addr && callee != fun &&
-              !(cc.flags & CCF_AOT_COMPILE))
-            return NO_IC;
-          Lex(state);
-          return Add({reinterpret_cast<uintptr_t>(callee), NO_IC, NO_IC,
-                      IC_ADDR, RT_I64, false, false, true, NO_IC, nullptr,
-                      nullptr, callee});
+      case PE_MAYBE_MODIFIERS:
+        if (cc.token!='(') {
+          state=PE_CHECK_BINARY_OPS1;
+          break;
         }
-      }
-      auto value = Term(depth + 1, expr, paren);
-      if (token == '*')
-        return Deref(value, true);
-      // Array expressions already carry the address of their first element.
-      if (value != NO_IC && coc.code[value].dim)
-        return value;
-      if (value == NO_IC)
-        return NO_IC;
-      const auto node = coc.code[value];
-      const bool lvalue=IsLValue(value);
-      auto *cls=node.cls;
-      if (!lvalue) {
-        if (node.code!=IC_IMM_I64)
-          return NO_IC;
-        // HolyC preserves an integer literal's bits when taking its address.
-        if (!cls)
-          cls=FindType(node.type==RT_U64 ? "U64" : "I64",cc.htc.hash_table_lst);
-      }
-      if (!cls || cls->ptr_stars_cnt == PTR_STARS_NUM)
-        return NO_IC;
-      auto address = PrsTypeCast(coc, lvalue ? node.left : value, *(cls + 1));
-      if (address != NO_IC)
-        coc.code[address].fun_ptr = node.fun_ptr;
-      return address;
-    }
-    if (token == '(') {
-      Lex(state);
-      bool macro = cc.lex_include_stk->flags & LFSF_DEFINE;
-      CPrsPrec inner;
-      uint32_t value = Expression(PREC_ASSIGN + 1, depth + 1, inner);
-      if (value == NO_IC)
-        return NO_IC;
-      if (cc.token != ')')
-        return Error("Missing ')' at ");
-      if (!macro)
-        paren.prec = inner.max;
-      coc.code[value].grouped = true;
-      Lex(state);
-      return value;
-    }
-    if (token == '+' || token == '-' || token == '!' || token == '~') {
-      paren.prefix = true;
-      Lex(state);
-      uint32_t value = Term(depth + 1, expr, paren);
-      if (value == NO_IC || token == '+')
-        return value;
-      // Unary minus binds after power and before shifts.
-      if (token == '-' && cc.token == CH_BACKTICK) {
-        auto op = PrsBinaryOp(CH_BACKTICK);
-        PrsParen(expr, paren, op);
-        paren.prec = 0;
-        value = Binary(value, op, depth + 1, expr);
-      }
-      if (value == NO_IC)
-        return NO_IC;
-      auto type = coc.code[value].type;
-      if (!TypeSize(type))
-        return NO_IC;
-      // OptPass012.HC uses the signed peer for runtime unsigned negation.
-      // Preserve the existing literal folding path until its cast semantics match.
-      if (token == '-' && IsUnsigned(type) &&
-          (type == RT_U64 || coc.code[value].runtime))
-        type = static_cast<CRawType>(type - 1);
-      auto op = token == '-' ? IC_UNARY_MINUS : token == '!' ? IC_NOT : IC_COM;
-      return Add(
-          {0, value, NO_IC, op, type, false, false, coc.code[value].runtime});
-    }
-    if ((token == '$' || token == TK_IDENT) &&
-        (cc.flags & CCF_ASM_EXPRESSIONS)) {
-      uint64_t value;
-      if (AsmExpressionValue(state, value)) {
-        Lex(state);
-        return Int(value);
-      }
-      if (!state.asm_blk && cc.aotc) {
-        if (token=='$') {
-          ++cc.abs_cnts.abs_addres;
-          Lex(state);
-          return Int(cc.aotc->rip);
-        }
-        if (!cc.local_var_entry && (!cc.hash_entry || (cc.hash_entry->type&HTT_EXPORT_SYS_SYM)))
-          return AsmSymbol();
-      }
-    }
-    if (token == '$' && (cc.flags & CCF_CLASS_DOL_OFFSET)) {
-      auto offset = cc.class_dol_offset;
-      Lex(state);
-      return Int(offset);
-    }
-    if (token == '$' && !(cc.flags & CCF_ASM_EXPRESSIONS)) {
-      auto *byte = FindType("U8", cc.htc.hash_table_lst);
-      Lex(state);
-      return byte ? Add({0, NO_IC, NO_IC, IC_RIP, RT_I64, false, false, true,
-                         NO_IC, byte + 1}) : NO_IC;
-    }
-    if (token == TK_I64 || token == TK_CHAR_CONST || token == TK_INS_BIN_SIZE) {
-      auto bits = static_cast<uint64_t>(cc.cur_i64);
-      auto type = cc.cur_i64 < 0 ? RT_U64 : RT_I64;
-      Lex(state);
-      return Add({bits, NO_IC, NO_IC, IC_IMM_I64, type, false, false, false});
-    }
-    if (token == TK_F64) {
-      auto bits = cc.cur_f64;
-      Lex(state);
-      return Add({bits, NO_IC, NO_IC, IC_IMM_F64, RT_F64, false, false, false});
-    }
-    if ((token == TK_STR || token == TK_INS_BIN) && strings) {
-      size_t size = 0;
-      auto *byte = reinterpret_cast<CHashClass *>(
-          HashFind("U8", cc.htc.hash_table_lst, HTT_INTERNAL_TYPE));
-      if (!byte)
-        return NO_IC;
-      const auto line=ICLine(&cc);
-      char *text;
-      if (token == TK_INS_BIN) {
-        text = const_cast<char *>(cc.cur_str);
-        size = cc.cur_str_len;
-        cc.cur_str = nullptr;
-        cc.cur_str_len = 0;
-        Lex(state);
-      } else
-        text=LexExtStr(cc,size);
-      auto value=StringConst(text,size,byte+1);
-      if (value!=NO_IC)
-        coc.code[value].line_num=line;
-      return value;
-    }
-    if (token == TK_IDENT && cc.local_var_entry) {
-      const auto *member = cc.local_var_entry;
-      if (!(member->flags & MLF_STATIC) && !fun)
-        return NO_IC;
-      Lex(state);
-      return coc.LocalLValue(*member);
-    }
-    if (token == TK_IDENT && !cc.hash_entry && !(cc.flags & CCF_ASM_EXPRESSIONS))
-      return Error("Invalid lval at ");
-    if (token == TK_IDENT && cc.hash_entry) {
-      auto *hash = cc.hash_entry;
-      if (hash->type & HTT_KEYWORD) {
-        auto keyword = reinterpret_cast<CHashGeneric *>(hash)->user_data0;
-        if (keyword == KW_DEFINED)
-          return Defined();
-        if (keyword == KW_SIZEOF || keyword == KW_OFFSET) {
-          uint64_t result;
-          return PrsSizeOf(state, keyword == KW_OFFSET, result) ? Int(result) : NO_IC;
-        }
-      }
-      if (hash->type & HTT_CLASS) {
-        uint64_t result;
-        if (PrsOffsetOf(state,result))
-          return Int(result);
-        state.expression_error=true;
-        return NO_IC;
-      }
-      if (hash->type & HTT_EXPORT_SYS_SYM) {
-        auto *sym = reinterpret_cast<const CHashExport *>(hash);
-        if (hash->type & (HTF_IMPORT | HTF_UNRESOLVED))
-          return NO_IC;
-        bool reloc = cc.aot && (cc.flags & CCF_AOT_COMPILE) &&
-                     !(hash->type & HTF_IMM);
-        Lex(state);
-        return Add({reloc ? reinterpret_cast<uintptr_t>(sym) : sym->val,
-                    NO_IC, NO_IC, reloc ? IC_ASM_ADDR : IC_IMM_I64,
-                    RT_I64, false, false, reloc});
-      }
-      if (hash->type & HTT_FUN)
-        return PrsFunCall(*reinterpret_cast<CHashFun *>(hash), depth);
-      if (hash->type & HTT_GLBL_VAR) {
-        auto *var = reinterpret_cast<CHashGlblVar *>(hash);
-        auto *cls = var->var_class;
-        bool aot = cc.aot && (cc.flags & CCF_AOT_COMPILE);
-        if (cls && (TypeSize(static_cast<CRawType>(cls->raw_type)) ||
-                    IsVoid(static_cast<CRawType>(cls->raw_type))) &&
-            (var->data_addr ||
-             (aot ? var->flags & (GVF_IMPORT | GVF_DATA_HEAP)
-                  : var->flags & GVF_EXTERN))) {
-          Lex(state);
-          auto address = Add({reinterpret_cast<uintptr_t>(var), NO_IC, NO_IC,
-                              IC_GLBL_ADDR, RT_I64, false, false, true});
-          return coc.LValue(address, *cls, var->dim.next,
-                            FunPtrBase(var->fun_ptr));
-        }
-      }
-    }
-    return Error("Missing expression at ");
-  }
-
-  void PrsParen(CPrsPrec &expr, const CPrsParen &paren, CBinaryOp right)
-  {
-    if (paren.prefix && expr.max < PREC_UNARY_PRE)
-      expr.max = PREC_UNARY_PRE;
-    if (!paren.prec || paren.postfix)
-      return;
-    if (paren.prefix) {
-      if (paren.prec <= PREC_UNARY_PRE)
-        ParenWarning(cc);
-      return;
-    }
-    if (paren.prec <= PREC_UNARY_PRE + ASSOC_MASK) {
-      ParenWarning(cc);
-      return;
-    }
-    const auto inner = paren.prec & ~ASSOC_MASK;
-    const auto left = expr.left & ~ASSOC_MASK;
-    const auto right_prec = PrsBinaryPrec(right) & ~ASSOC_MASK;
-    if (right.precedence)
-      expr.warn_after_op = inner < left + (paren.prec & ASSOCF_RIGHT) &&
-                           inner < right_prec + !(paren.prec & ASSOCF_RIGHT);
-    else if (inner <=
-             left - (paren.prec & ASSOCF_LEFT) - (expr.left & ASSOCF_LEFT))
-      ParenWarning(cc);
-  }
-
-  uint32_t Binary(uint32_t left, CBinaryOp op, unsigned depth, CPrsPrec &expr)
-  {
-    const bool logical=op.code==IC_AND_AND || op.code==IC_OR_OR;
-    auto logical_line=logical ? ICLine(&cc) : 0;
-    auto end=coc.Count();
-    Lex(state);
-    // PrsExpression2 lexes past the incoming operator before PE_POP_HIGHER.
-    // The recursive parser has already emitted that run of PrsAddOp nodes.
-    if (expr.pop_first!=NO_IC) {
-      auto line=ICLine(&cc);
-      // For a && b && c the first IC_NOP1 after b precedes Lex.
-      // OptBrZero uses that slot even though the value op comes later.
-      auto &first=coc.code[expr.pop_first];
-      if (logical && (first.code==IC_AND_AND || first.code==IC_OR_OR))
-        first.data|=uint64_t(logical_line)<<32;
-      for (auto i=expr.pop_first;i<end;i++)
-        coc.code[i].line_num=line;
-      expr.pop_first=NO_IC;
-      if (logical)
-        logical_line=line;
-    }
-    if (expr.warn_after_op) {
-      ParenWarning(cc);
-      expr.warn_after_op = false;
-    }
-    expr.left = PrsBinaryPrec(op);
-    if (expr.left > expr.max)
-      expr.max = expr.left;
-    const bool assignment = op.code == IC_ASSIGN || ICIsCompoundAssign(op.code);
-    auto *left_cls = coc.code[left].cls;
-    if (assignment && !AssignmentTarget(left))
-      return Error("Invalid lval at ");
-    uint32_t right = Expression(op.precedence, depth + 1, expr);
-    if (right == NO_IC)
-      return NO_IC;
-    if (!TypeSize(coc.code[left].type) || !TypeSize(coc.code[right].type))
-      return NO_IC;
-    if (expr.pop_first==NO_IC)
-      expr.pop_first=coc.Count();
-    if (assignment) {
-      auto *cls = coc.code[left].cls;
-      if ((op.code == IC_ADD_EQU || op.code == IC_SUB_EQU) && cls &&
-          cls->ptr_stars_cnt && (cls - 1)->size != 1) {
-        auto scale = Int((cls - 1)->size);
-        auto type = coc.code[right].type == RT_F64 ? RT_F64 : RT_I64;
-        right = Add({0, right, scale, IC_MUL, type, false, false, true});
-        if (right == NO_IC)
-          return NO_IC;
-      }
-      return Add({0, left, right, op.code, coc.code[left].type, false, false,
-                  true, NO_IC, cls});
-    }
-    // PrsExpression2 replaces the final dereference with IC_NOP1 before
-    // PE_POP_HIGHER reduces pending arithmetic. The resulting integer is
-    // the address of the assignment, with offsets measured in bytes.
-    if ((op.code == IC_SHL || op.code == IC_SHR ||
-         (IC_MUL <= op.code && op.code <= IC_SUB)) &&
-        AssignmentTarget(right) &&
-        PrsBinaryOp(cc.token).precedence == PREC_ASSIGN &&
-        IsInt(coc.code[left].type) && !(left_cls && left_cls->ptr_stars_cnt)) {
-      auto *cls = FindType("I64", cc.htc.hash_table_lst);
-      if (!cls)
-        return NO_IC;
-      auto addr = Add(
-          {0, left, coc.code[right].left, op.code, RT_I64, false, false, true});
-      return coc.LValue(addr, *cls);
-    }
-    auto value=PrsBinaryValue(coc, cc.htc.hash_table_lst, left, right, op.code);
-    if (value!=NO_IC && logical_line)
-      coc.code[value].data=logical_line;
-    return value;
-  }
-
-  uint32_t Expression(unsigned max_prec, unsigned depth)
-  {
-    CPrsPrec expr;
-    return Expression(max_prec, depth, expr);
-  }
-
-  uint32_t Expression(unsigned max_prec, unsigned depth, CPrsPrec &expr)
-  {
-    CPrsParen paren;
-    auto left = Term(depth, expr, paren);
-    if (left != NO_IC)
-      PrsParen(expr, paren, PrsBinaryOp(cc.token));
-    while (left != NO_IC) {
-      auto op = PrsBinaryOp(cc.token);
-      if (!op.precedence || op.precedence > max_prec ||
-          (op.precedence == max_prec && op.assoc!=ASSOCF_RIGHT))
+        cc.flags|=CCF_RAX;
+        [[fallthrough]];
+      case PE_UNARY_MODIFIERS:
+        state=PrsUnaryModifierCpp(cc,ps,&local,&dim,&post);
         break;
-      left = Binary(left, op, depth, expr);
+      case PE_DEREFERENCE:
+        PrsDeref(cc);
+        [[fallthrough]];
+      case PE_CHECK_BINARY_OPS1:
+        if (paren) {
+          if (pre || post) {
+            if (paren<=pre && !post)
+              ParenWarning(cc);
+            paren=0;
+          } else if (paren<=PREC_UNARY_PRE+ASSOC_MASK)
+            ParenWarning(cc);
+        }
+        op=uint64_t(cc.token)<TK_TKS_NUM?cmp.binary_ops[cc.token]:0;
+        [[fallthrough]];
+      case PE_CHECK_BINARY_OPS2:
+        top=PrsPopCpp(ps);
+        c=reinterpret_cast<CHashClass *>(PrsPopCpp(ps));
+        if (!uint8_t(top>>16) || uint8_t(top>>16)>PREC_UNARY_PRE+ASSOC_MASK) {
+          state=PE_DO_BINARY_OP;
+          break;
+        }
+        [[fallthrough]];
+      case PE_DO_UNARY_OP:
+        if (uint16_t(op)==IC_POWER && uint16_t(top)==IC_UNARY_MINUS) {
+          LexCpp(cc);
+          left=int8_t(op>>16);
+          PrsOperator(ps,c,top);
+          PrsOperator(ps,cc.coc.coc_head.last->ic_class,op);
+          state=PE_UNARY_TERM1;
+        } else {
+          auto *i=cc.coc.coc_head.last;
+          c=i->ic_class;
+          if (uint16_t(top)==IC_DEREF && c->ptr_stars_cnt)
+            --c;
+          else if (uint16_t(top)==IC_ADDR) {
+            ++cc.abs_cnts.c_addres;
+            if (intermediate_code_table[i->base.ic_code].type==IST_DEREF)
+              OptFreeCpp(i);
+            ++c;
+          }
+          if (top)
+            ICAddCpp(cc,top,0,OptClassFwd(c));
+          state=PE_CHECK_BINARY_OPS2;
+        }
+        break;
+      case PE_DO_BINARY_OP: {
+        PrsOperator(ps,c,top);
+        if (!op) {
+          state=PE_POP_ALL1;
+          break;
+        }
+        switch (uint16_t(op)) {
+          case IC_ADD:
+          case IC_SUB:
+            c=cc.coc.coc_head.last->ic_class;
+            if (!c->ptr_stars_cnt && c->raw_type!=RT_F64)
+              PrsScale(cc);
+            break;
+          case IC_AND_AND:
+          case IC_OR_OR:
+            PrsInt(cc,IC_NOP1);
+            break;
+        }
+        if (cc.flags&CCF_FUN_EXP) {
+          --ps.ptr2;
+          cc.flags&=~CCF_FUN_EXP;
+        }
+        LexCpp(cc);
+        int64_t right=uint8_t(op>>16);
+        if (paren>PREC_UNARY_PRE+ASSOC_MASK &&
+            (paren&~ASSOC_MASK)<(left&~ASSOC_MASK)+(paren&ASSOCF_RIGHT) &&
+            (paren&~ASSOC_MASK)<(right&~ASSOC_MASK)+!(paren&ASSOCF_RIGHT))
+          ParenWarning(cc);
+        if (right>max)
+          max=right;
+        left=right;
+        if (intermediate_code_table[uint16_t(op)].type==IST_ASSIGN) {
+          auto *i=cc.coc.coc_head.last;
+          c=OptClassFwd(i->ic_class);
+          if (intermediate_code_table[i->base.ic_code].type!=IST_DEREF ||
+              (!c->ptr_stars_cnt && !(c->flags&CF_INTERNAL_TYPE)))
+            LexExceptCpp(cc,"Invalid lval at ");
+          i->base.ic_code=IC_NOP1;
+          op=(op&~0xFF0000LL)|((PREC_ASSIGN|ASSOCF_RIGHT)<<16);
+        }
+        state=PE_POP_HIGHER;
+        break;
+      }
+      case PE_POP_HIGHER: {
+        top=PrsPopCpp(ps);
+        c=reinterpret_cast<CHashClass *>(PrsPopCpp(ps));
+        unsigned a=uint8_t(op>>16)&~ASSOC_MASK,b=uint8_t(top>>16)&~ASSOC_MASK;
+        if (!top || a<b || (a==b && ((op>>16)&ASSOCF_RIGHT))) {
+          state=PE_PUSH_LOWER;
+          break;
+        }
+        auto *i=PrsAddOpCpp(cc,top,c);
+        if (intermediate_code_table[uint16_t(op)].type==IST_CMP &&
+            intermediate_code_table[uint16_t(top)].type==IST_CMP) {
+          i->ic_flags|=ICF_PUSH_CMP;
+          PrsInt(cc,IC_NOP1);
+          ICAddCpp(cc,IC_PUSH_CMP,0,c);
+          op|=ECF_HAS_PUSH_CMP;
+        } else if (uint16_t(op)==IC_AND_AND || uint16_t(op)==IC_OR_OR)
+          PrsInt(cc,IC_NOP1);
+        break;
+      }
+      case PE_PUSH_LOWER:
+        PrsOperator(ps,c,top);
+        PrsOperator(ps,cc.coc.coc_head.last->ic_class,op);
+        state=PE_UNARY_TERM1;
+        break;
+      case PE_POP_ALL1:
+        if (paren>PREC_UNARY_PRE+ASSOC_MASK &&
+            (paren&~ASSOC_MASK)<=(left&~ASSOC_MASK)-(paren&ASSOCF_LEFT)-(left&ASSOCF_LEFT))
+          ParenWarning(cc);
+        state=PE_POP_ALL2;
+        [[fallthrough]];
+      case PE_POP_ALL2:
+        top=PrsPopCpp(ps);
+        c=reinterpret_cast<CHashClass *>(PrsPopCpp(ps));
+        if (!uint16_t(top)) {
+          if (max_prec)
+            *max_prec=max;
+          return;
+        }
+        PrsAddOpCpp(cc,top,c);
+        break;
     }
-    if (cc.token == '(' || (cc.token == '[' && !(cc.flags&CCF_ASM_EXPRESSIONS)) || cc.token == '.' ||
-        cc.token == TK_DEREFERENCE || cc.token == TK_PLUS_PLUS ||
-        cc.token == TK_MINUS_MINUS)
-      return NO_IC;
-    return left;
+  }
+}
+
+extern "C" void PrsExpression2HC();
+
+extern "C" uint8_t PrsExpressionCpp(CCmpCtrl &cc,int64_t *prec,uint8_t end,CPrsStkABI *stack)
+{
+  int64_t old=cc.flags;
+  auto *ps=stack;
+  if (!ps) {
+    ps=static_cast<CPrsStkABI *>(PrsMemory(MAlloc(sizeof(CPrsStkABI),CurrentTask()->data_heap)));
+    ps->ptr=ps->ptr2=0;
+  }
+  PrsOperator(*ps,nullptr,0);
+  uint64_t ignored;
+  bool ok=CallHolyC3Checked(reinterpret_cast<uintptr_t>(PrsExpression2HC),
+                           reinterpret_cast<uintptr_t>(&cc),reinterpret_cast<uintptr_t>(prec),
+                           reinterpret_cast<uintptr_t>(ps),&ignored);
+  if (!ok && CurrentTask()->except_ch!=COMPILER_ERROR)
+    RethrowHolyC();
+  if (!stack) {
+    if (ps->ptr)
+      LexExceptCpp(cc,"Compiler Parse Error at ");
+    Free(ps);
+  }
+  if (ok) {
+    if (end)
+      ICAddCpp(cc,IC_END_EXP,0,nullptr,ICF_RES_NOT_USED);
+    if (cc.coc.coc_head.last->ic_class==cmp.internal_types[RT_U0])
+      LexWarn(cc,"U0 Expression ");
+  }
+  cc.flags|=old&(CCF_PREINC|CCF_PREDEC);
+  return ok;
+}
+
+static CMemberLst *PrsField(CCmpCtrl &cc,CHashClass *c)
+{
+  if (LexCpp(cc)!=TK_IDENT)
+    LexExceptCpp(cc,"Invalid member at ");
+  auto *m=MemberFindCpp(cc.cur_str,c);
+  if (!m)
+    LexExceptCpp(cc,"Invalid member at ");
+  if (cc.local_var_entry)
+    --cc.local_var_entry->use_cnt;
+  return m;
+}
+
+extern "C" void PrsSizeOfCpp(CCmpCtrl &cc)
+{
+  if (cc.token!=TK_IDENT)
+    LexExceptCpp(cc,"Invalid class at ");
+  CHashClass *c=nullptr;
+  uint64_t size;
+  if (auto *m=cc.local_var_entry) {
+    c=m->member_class;
+    size=uint64_t(c->size)*m->dim.total_cnt;
+  } else {
+    auto *h=cc.hash_entry;
+    if (!h || !(h->type&(HTT_CLASS|HTT_INTERNAL_TYPE|HTT_GLBL_VAR|HTT_FUN|HTT_EXPORT_SYS_SYM)))
+      LexExceptCpp(cc,"Invalid class at ");
+    if (h->type&(HTT_FUN|HTT_EXPORT_SYS_SYM)) {
+      auto *dbg=static_cast<CDbgInfo *>(reinterpret_cast<CHashSrcSym *>(h)->dbg_info);
+      if (!dbg)
+        LexExceptCpp(cc,"Size not defined at ");
+      size=uint64_t(dbg->body[dbg->max_line+1-dbg->min_line])-dbg->body[0];
+    } else {
+      static_assert(offsetof(CHashClass,size)==offsetof(CHashGlblVar,size));
+      c=reinterpret_cast<CHashClass *>(h);
+      size=c->size;
+    }
+  }
+  LexCpp(cc);
+  while (c && cc.token=='.') {
+    if (!(c->sym.hash.type&(HTT_CLASS|HTT_GLBL_VAR)))
+      LexExceptCpp(cc,"Invalid class at ");
+    if (c->sym.hash.type&HTT_GLBL_VAR)
+      c=reinterpret_cast<CHashGlblVar *>(c)->var_class;
+    auto *m=PrsField(cc,c);
+    c=m->member_class;
+    size=uint64_t(c->size)*m->dim.total_cnt;
+    LexCpp(cc);
+  }
+  if (cc.token=='*') {
+    while (LexCpp(cc)=='*') {}
+    size=sizeof(uint8_t *);
+  }
+  PrsInt(cc,IC_IMM_I64,size);
+}
+
+extern "C" void PrsOffsetOfCpp(CCmpCtrl &cc)
+{
+  if (cc.token!=TK_IDENT)
+    LexExceptCpp(cc,"Invalid class at ");
+  CHashClass *c;
+  if (cc.local_var_entry)
+    c=cc.local_var_entry->member_class;
+  else {
+    auto *h=cc.hash_entry;
+    if (!h || !(h->type&(HTT_CLASS|HTT_GLBL_VAR)))
+      LexExceptCpp(cc,"Invalid class at ");
+    c=h->type&HTT_GLBL_VAR?reinterpret_cast<CHashGlblVar *>(h)->var_class:
+                            reinterpret_cast<CHashClass *>(h);
+  }
+  if (LexCpp(cc)!='.')
+    LexExceptCpp(cc,"Expecting '.' at ");
+  uint64_t offset=0;
+  do {
+    auto *m=PrsField(cc,c);
+    offset+=m->offset;
+    c=m->member_class;
+  } while (LexCpp(cc)=='.');
+  PrsInt(cc,IC_IMM_I64,offset);
+}
+
+static CCodeMisc *PrsString(CCmpCtrl &cc)
+{
+  auto *cm=COCMiscNewCpp(cc,CMT_STR_CONST);
+  ICAddCpp(cc,IC_STR_CONST,reinterpret_cast<int64_t>(cm),cmp.internal_types[RT_U8]+1);
+  return cm;
+}
+
+extern "C" int64_t PrsFunCallCpp(CCmpCtrl &cc,CPrsStkABI *ps,uint8_t indirect,CHashFun *f)
+{
+  bool chars=!f && cc.token==TK_CHAR_CONST;
+  bool print=!f && !chars;
+  if (!f) {
+    f=reinterpret_cast<CHashFun *>(HashFind(chars?"PutChars":"Print",cc.htc.hash_table_lst,HTT_FUN));
+    if (!f)
+      LexExceptCpp(cc,"Missing header for Print() and PutChars() at ");
+    if (chars?!cc.cur_i64:!*cc.cur_str)
+      LexCpp(cc);
+  }
+  bool internal=f->cls.flags&FF_INTERNAL;
+  auto addr=reinterpret_cast<uintptr_t>(f->exe_addr);
+  bool templ=internal && IC_SQR<=addr && addr<=IC_ATAN;
+  if (indirect) {
+    if (!(cc.flags&(CCF_RAX|CCF_ARRAY)))
+      PrsInt(cc,IC_DEREF);
+    cc.coc.coc_head.last->ic_class=cmp.internal_types[RT_PTR];
+    PrsInt(cc,IC_SET_RAX);
+    PrsInt(cc,IC_NOP2,1);
+  }
+  COCPushCpp(cc);
+  auto *outer=cc.coc.coc_next;
+  cc.coc.coc_next=nullptr;
+  auto *m=f->cls.member_lst_and_root;
+  int64_t argc=0;
+  CHashClass *last=nullptr;
+  bool first=true,paren=cc.token=='(';
+  if (paren)
+    LexCpp(cc);
+  for (uint32_t j=0;j<f->arg_cnt;j++,m=m->next) {
+    COCInitCpp(cc);
+    if (!first && (print || paren)) {
+      if (cc.token==',')
+        LexCpp(cc);
+      else if (cc.token!=(print?';':')'))
+        LexExceptCpp(cc,"Expecting ',' at ");
+    }
+    if ((m->flags&MLF_DFT_AVAILABLE) && (cc.token==')' || cc.token==',' || !paren)) {
+      auto value=m->dft_val;
+      if ((m->flags&MLF_LASTCLASS) && last)
+        value=reinterpret_cast<uintptr_t>(last[-last->ptr_stars_cnt].sym.hash.str);
+      if ((m->flags&(MLF_STR_DFT_AVAILABLE|MLF_LASTCLASS)) && (cc.flags&CCF_AOT_COMPILE)) {
+        auto *cm=PrsString(cc);
+        auto *text=reinterpret_cast<const char *>(value);
+        cm->st_len=StrLen(text)+1;
+        cm->str=StrNew(text,CurrentTask()->data_heap);
+        cc.flags|=CCF_HAS_MISC_DATA;
+      } else
+        ICAddCpp(cc,IC_IMM_I64,value,m->member_class);
+    } else {
+      if (!PrsExpressionCpp(cc,nullptr,false,ps))
+        RaiseHolyC(COMPILER_ERROR);
+      COCPushCpp(cc);
+      cc.pass=0;
+      OptPass012Cpp(cc);
+      cc.pass=1;
+      auto *i=OptPass012Cpp(cc);
+      COCPopCpp(cc);
+      last=OptClassFwd(i->ic_class);
+      auto *c=OptClassFwd(m->member_class);
+      if (c->raw_type==RT_F64 && !m->dim.next && last->raw_type!=RT_F64)
+        i->ic_flags|=ICF_RES_TO_F64;
+      else if (c->raw_type!=RT_F64 && last->raw_type==RT_F64)
+        i->ic_flags|=ICF_RES_TO_INT;
+    }
+    COCPushCpp(cc);
+    first=false;
+  }
+  if (m && (m->flags&MLF_DOT_DOT_DOT)) {
+    COCInitCpp(cc);
+    auto *count=ICAddCpp(cc,IC_IMM_I64,0,m->member_class);
+    COCPushCpp(cc);
+    if (print?cc.token!=';':paren && cc.token!=')') {
+      do {
+        if (!first) {
+          if (cc.token!=',')
+            LexExceptCpp(cc,"Expecting ',' at ");
+          LexCpp(cc);
+        }
+        COCInitCpp(cc);
+        if (!PrsExpressionCpp(cc,nullptr,false,ps))
+          RaiseHolyC(COMPILER_ERROR);
+        COCPushCpp(cc);
+        first=false;
+        ++argc;
+      } while (cc.token==',');
+    }
+    count->ic_data=argc++;
+  }
+  if (paren) {
+    if (cc.token!=')')
+      LexExceptCpp(cc,"Missing ')' at ");
+    LexCpp(cc);
   }
 
-  CCmpState &state;
-  CCmpCtrl &cc;
-  CCodeCtrl &coc;
-  const CHashFun *fun;
-  bool strings;
-};
-
-uint32_t PrsExpression(CCmpState &state, CCodeCtrl &coc)
-{
-  CPrsStk ps(state,coc,state.cc.htc.fun,true);
-  return ps.Parse();
+  // The argument queues share the active sentinels. Append in reverse order.
+  auto *saved=outer->coc_next;
+  outer->coc_next=cc.coc.coc_next;
+  cc.coc.coc_next=outer;
+  COCPopCpp(cc);
+  auto *args=cc.coc.coc_next;
+  cc.coc.coc_next=saved;
+  auto *result=f->return_class;
+  if (!templ)
+    ICAddCpp(cc,IC_CALL_START,reinterpret_cast<int64_t>(f),nullptr);
+  if (indirect)
+    ICAddCpp(cc,IC_PUSH_REGS,1<<REG_RAX,result);
+  while (args) {
+    auto *next=args->coc_next;
+    COCAppendCpp(cc,args);
+    if (!internal)
+      cc.coc.coc_head.last->ic_flags|=ICF_PUSH_RES;
+    args=next;
+  }
+  if (internal)
+    ICAddCpp(cc,addr,0,result);
+  else {
+    int64_t bytes=(argc+f->arg_cnt)*8;
+    if (indirect)
+      ICAddCpp(cc,IC_CALL_INDIRECT,bytes,result);
+    else if (f->cls.flags&CF_EXTERN) {
+      ++cc.abs_cnts.externs;
+      if (cc.flags&CCF_AOT_COMPILE)
+        ICAddCpp(cc,f->cls.sym.hash.type&HTF_IMPORT?IC_CALL_IMPORT:IC_CALL_EXTERN,
+                 reinterpret_cast<int64_t>(f),result);
+      else
+        ICAddCpp(cc,IC_CALL_INDIRECT2,reinterpret_cast<int64_t>(&f->exe_addr),result);
+    } else
+      ICAddCpp(cc,IC_CALL,addr,result);
+    if (FunPopsArgs(*f)) {
+      ICAddCpp(cc,IC_ADD_RSP1,bytes,result);
+      if (indirect)
+        ICAddCpp(cc,IC_ADD_RSP,8,result);
+    } else
+      ICAddCpp(cc,IC_ADD_RSP,bytes+(indirect?8:0),result);
+  }
+  if (!templ)
+    ICAddCpp(cc,IC_CALL_END,reinterpret_cast<int64_t>(f),result);
+  if (print || chars)
+    ICAddCpp(cc,IC_END_EXP,0,nullptr,ICF_RES_NOT_USED);
+  cc.flags=(cc.flags|CCF_RAX)&~(CCF_ARRAY|CCF_FUN_EXP);
+  return PE_UNARY_MODIFIERS;
 }
 
-uint32_t PrsLocalAssignment(CCmpState &state,CCodeCtrl &coc,const CMemberLst &member)
+static void PrsPrec(int64_t &prec,int64_t n)
 {
-  CPrsStk ps(state,coc,state.cc.htc.fun,true);
-  return ps.ParseLocalAssignment(member);
+  if (n>prec)
+    prec=n;
 }
 
-uint32_t PrsVarExpression(CCmpState &state, CCodeCtrl &coc)
+static void PrsFunPtr(CCmpCtrl &cc,CPrsStkABI &ps,CHashFun *f)
 {
-  CPrsStk ps(state, coc, nullptr, true);
-  return ps.Parse();
+  PrsPopDerefCpp(ps);
+  cc.flags|=CCF_FUN_EXP;
+  PrsPush2Cpp(ps,reinterpret_cast<int64_t>(f-f->cls.ptr_stars_cnt));
 }
 
-uint32_t PrsPrint(CCmpState &state, CCodeCtrl &coc)
+extern "C" void _HASH_ADD_AFTER();
+
+static CHashExport *PrsNewSym(CCmpCtrl &cc,CHash *after)
 {
-  CPrsStk ps(state,coc,state.cc.htc.fun,true);
-  return ps.PrsPrint();
+  auto *ex=static_cast<CHashExport *>(PrsMemory(CAlloc(sizeof(CHashExport),CurrentTask()->code_heap)));
+  auto &h=ex->sym.hash;
+  h.str=cc.cur_str;
+  cc.cur_str=nullptr;
+  h.type=HTT_EXPORT_SYS_SYM|HTF_UNRESOLVED;
+  if (!cc.htc.local_var_lst && h.str[0]=='@' && h.str[1]=='@') {
+    h.type|=HTF_LOCAL;
+    HashAdd(&h,cc.htc.local_hash_table);
+  } else if (after)
+    CallHolyC3(reinterpret_cast<uintptr_t>(_HASH_ADD_AFTER),reinterpret_cast<uintptr_t>(&h),
+               reinterpret_cast<uintptr_t>(after),reinterpret_cast<uintptr_t>(cc.htc.glbl_hash_table));
+  else
+    HashAdd(&h,cc.htc.glbl_hash_table);
+  return ex;
 }
 
-CRawType PrsStmtResultType(const CIntermediateCode &node)
+static int64_t PrsExport(CCmpCtrl &cc,CHashExport &ex,int64_t &prec)
 {
-  const auto type=node.type;
-  // LexStmt2Bin reports narrow values and standalone unsigned calls as I64.
-  if ((IsInt(type) && TypeSize(type)<8) || (node.code==IC_CALL && type==RT_U64))
-    return RT_I64;
-  return type;
+  PrsPrec(prec,PREC_TERM);
+  auto type=ex.sym.hash.type;
+  if (!(type&(HTF_IMM|HTF_IMPORT)))
+    ++cc.abs_cnts.abs_addres;
+  if (type&HTF_UNRESOLVED) {
+    if (!(cc.flags&CCF_ASM_EXPRESSIONS))
+      LexExceptCpp(cc,"Illegal fwd ref at ");
+    auto *u=static_cast<CAsmUndefHash *>(PrsMemory(MAlloc(sizeof(CAsmUndefHash),CurrentTask()->data_heap)));
+    u->hash=&ex;
+    u->next=cc.asm_undef_hash;
+    cc.asm_undef_hash=u;
+    cc.flags|=CCF_UNRESOLVED|((type&HTF_LOCAL)?CCF_LOCAL:0);
+    PrsInt(cc,IC_IMM_I64,reinterpret_cast<int64_t>(&ex.val),ICF_NO_RIP);
+    PrsInt(cc,IC_DEREF);
+  } else if ((cc.flags&CCF_AOT_COMPILE) && !(type&HTF_IMM))
+    PrsInt(cc,IC_ABS_ADDR,ex.val);
+  else {
+    if (type&HTF_IMM)
+      ++cc.abs_cnts.c_addres;
+    PrsInt(cc,IC_IMM_I64,ex.val);
+  }
+  LexCpp(cc);
+  return PE_MAYBE_MODIFIERS;
 }
 
-// AOT literal expressions can be evaluated in the compiling task without
-// resolving unfinished module symbols or accessing module storage.
-static bool AOTLiteralExpression(const CCodeCtrl &coc)
+static int64_t PrsLocal(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **local,CArrayDim **dim)
 {
-  if (!coc.has_misc_data)
-    return false;
-  for (uint32_t i=0;i<coc.Count();i++)
-    switch (coc.code[i].code) {
-    case IC_IMM_I64: case IC_IMM_F64: case IC_STR_CONST:
-    case IC_ADD: case IC_SUB: case IC_MUL: case IC_ADD_CONST: case IC_SUB_CONST:
-    case IC_HOLYC_TYPECAST: case IC_TO_I64: case IC_TO_F64:
+  auto *m=cc.local_var_entry;
+  cc.flags&=~(CCF_RAX|CCF_ARRAY|CCF_FUN_EXP);
+  auto *c=m->member_class+1;
+  if ((m->flags&MLF_FUN) && !(cc.flags&CCF_ASM_EXPRESSIONS))
+    PrsFunPtr(cc,ps,m->fun_ptr);
+  if (m->dim.next) {
+    *dim=m->dim.next;
+    cc.flags|=CCF_ARRAY;
+  }
+  if (m->flags&MLF_STATIC) {
+    if (cc.flags&CCF_AOT_COMPILE)
+      ICAddCpp(cc,IC_ABS_ADDR,m->static_data_rip,c);
+    else
+      ICAddCpp(cc,IC_IMM_I64,reinterpret_cast<int64_t>(m->static_data),c);
+  } else if (cc.flags&CCF_ASM_EXPRESSIONS) {
+    auto op=PrsPopCpp(ps);
+    --ps.ptr;
+    if (uint16_t(op)!=IC_ADDR)
+      LexExceptCpp(cc,"Expecting '&' at ");
+    PrsInt(cc,IC_IMM_I64,m->offset);
+    *local=m;
+    LexCpp(cc);
+    return PE_MAYBE_MODIFIERS;
+  } else {
+    if (m->dim.next && m->offset>0 &&
+        StrCmpCpp(reinterpret_cast<const uint8_t *>(m->str),reinterpret_cast<const uint8_t *>("argv"))) {
+      ++c;
+      cc.flags&=~CCF_ARRAY;
+    }
+    ICAddCpp(cc,IC_RBP,0,c);
+    ICAddCpp(cc,IC_IMM_I64,m->offset,c);
+    ICAddCpp(cc,IC_ADD,0,c);
+  }
+  LexCpp(cc);
+  *local=m;
+  return PE_UNARY_MODIFIERS;
+}
+
+static int64_t PrsGlobal(CCmpCtrl &cc,CPrsStkABI &ps,CHashGlblVar &g,CArrayDim **dim)
+{
+  auto *c=g.var_class+1;
+  cc.flags&=~(CCF_RAX|CCF_ARRAY|CCF_FUN_EXP);
+  if (g.flags&GVF_ARRAY) {
+    *dim=g.dim.next;
+    cc.flags|=CCF_ARRAY;
+  }
+  if (cc.flags&CCF_AOT_COMPILE) {
+    if (g.flags&GVF_EXTERN)
+      LexExceptCpp(cc,"Feature not implemented ");
+    if (g.flags&GVF_IMPORT)
+      ICAddCpp(cc,IC_ADDR_IMPORT,reinterpret_cast<int64_t>(&g),c);
+    else if (g.flags&GVF_DATA_HEAP)
+      ICAddCpp(cc,IC_HEAP_GLBL,reinterpret_cast<int64_t>(g.heap_glbl),c);
+    else
+      ICAddCpp(cc,IC_ABS_ADDR,g.data_addr_rip,c);
+  } else if (g.flags&GVF_EXTERN) {
+    ++cc.abs_cnts.externs;
+    ICAddCpp(cc,IC_IMM_I64,reinterpret_cast<int64_t>(&g.data_addr),c);
+    ICAddCpp(cc,IC_DEREF,0,c);
+  } else
+    ICAddCpp(cc,IC_IMM_I64,reinterpret_cast<int64_t>(g.data_addr),c);
+  LexCpp(cc);
+  if (g.flags&GVF_FUN)
+    PrsFunPtr(cc,ps,g.fun_ptr);
+  return PE_UNARY_MODIFIERS;
+}
+
+extern "C" int64_t PrsUnaryTermCpp(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **local,CArrayDim **dim,
+                                  int64_t *max_prec,int64_t *pre,int64_t *paren)
+{
+  *local=nullptr;
+  *paren=0;
+  switch (cc.token) {
+    case '~': case '!': case '-': case '*': case '&': {
+      PrsPrec(*max_prec,PREC_UNARY_PRE);
+      *pre=PREC_UNARY_PRE;
+      int64_t op=cc.token=='~'?IC_COM:cc.token=='!'?IC_NOT:cc.token=='-'?IC_UNARY_MINUS:
+                 cc.token=='*'?IC_DEREF:IC_ADDR;
+      auto next=LexCpp(cc);
+      auto *h=cc.hash_entry;
+      if (op==IC_ADDR && next==TK_IDENT) {
+        if (h && (h->type&HTT_FUN)) {
+          auto *f=reinterpret_cast<CHashFun *>(h);
+          if (!(f->cls.flags&FF_INTERNAL)) {
+            if (f->cls.flags&CF_EXTERN) {
+              if (cc.flags&CCF_AOT_COMPILE) {
+                if (!(cc.flags&CCF_ASM_EXPRESSIONS))
+                  LexExceptCpp(cc,"Can't take addr of extern fun");
+                auto *ex=reinterpret_cast<CHashExport *>(
+                    HashFind(h->str,cc.htc.hash_table_lst,HTT_EXPORT_SYS_SYM));
+                return PrsExport(cc,*(ex?ex:PrsNewSym(cc,h)),*max_prec);
+              }
+              ++cc.abs_cnts.externs;
+              PrsInt(cc,IC_IMM_I64,reinterpret_cast<int64_t>(&f->exe_addr));
+              PrsInt(cc,IC_DEREF);
+            } else {
+              bool aot=cc.flags&CCF_AOT_COMPILE;
+              PrsInt(cc,aot?IC_ABS_ADDR:IC_IMM_I64,reinterpret_cast<int64_t>(f->exe_addr));
+              if (aot && (cc.flags&CCF_ASM_EXPRESSIONS))
+                ++cc.abs_cnts.abs_addres;
+            }
+            ++cc.abs_cnts.c_addres;
+            LexCpp(cc);
+            return PE_MAYBE_MODIFIERS;
+          }
+        } else if (h && (h->type&HTT_EXPORT_SYS_SYM)) {
+          auto *ex=reinterpret_cast<CHashExport *>(h);
+          if ((cc.flags&CCF_ASM_EXPRESSIONS) && !(cc.flags&CCF_AOT_COMPILE) && (h->type&HTF_IMM)) {
+            ++cc.abs_cnts.c_addres;
+            PrsInt(cc,IC_IMM_I64,ex->val);
+            LexCpp(cc);
+            return PE_MAYBE_MODIFIERS;
+          }
+          return PrsExport(cc,*ex,*max_prec);
+        } else if (!h && (cc.flags&CCF_ASM_EXPRESSIONS) && !cc.local_var_entry)
+          return PrsExport(cc,*PrsNewSym(cc,nullptr),*max_prec);
+      }
+      PrsOperator(ps,op==IC_ADDR?reinterpret_cast<CHashClass *>(h):nullptr,(PREC_UNARY_PRE<<16)|op);
+      return PE_UNARY_TERM2;
+    }
+    case TK_I64: case TK_CHAR_CONST: case TK_INS_BIN_SIZE:
+      ICAddCpp(cc,IC_IMM_I64,cc.cur_i64,cmp.internal_types[cc.cur_i64<0?RT_U64:RT_I64]);
+      LexCpp(cc);
       break;
+    case TK_F64:
+      ICAddCpp(cc,IC_IMM_F64,cc.cur_f64,cmp.internal_types[RT_F64]);
+      LexCpp(cc);
+      break;
+    case TK_STR: {
+      auto *cm=PrsString(cc);
+      cm->str=LexExtStrCpp(cc,&cm->st_len);
+      cc.flags|=CCF_HAS_MISC_DATA;
+      break;
+    }
+    case TK_INS_BIN: {
+      auto *cm=PrsString(cc);
+      cm->str=const_cast<char *>(cc.cur_str);
+      cm->st_len=cc.cur_str_len;
+      cc.cur_str=nullptr;
+      cc.flags|=CCF_HAS_MISC_DATA;
+      LexCpp(cc);
+      break;
+    }
+    case '$':
+      if (cc.flags&CCF_ASM_EXPRESSIONS) {
+        ++cc.abs_cnts.abs_addres;
+        PrsInt(cc,cc.flags&CCF_AOT_COMPILE?IC_ABS_ADDR:IC_IMM_I64,cc.aotc->rip);
+      } else if (cc.flags&CCF_CLASS_DOL_OFFSET)
+        PrsInt(cc,IC_IMM_I64,cc.class_dol_offset);
+      else
+        PrsInt(cc,IC_RIP);
+      LexCpp(cc);
+      break;
+    case '(': {
+      if (LexCpp(cc)==TK_IDENT && cc.hash_entry && (cc.hash_entry->type&(HTT_CLASS|HTT_INTERNAL_TYPE)))
+        LexExceptCpp(cc,"Use TempleOS postfix typecasting at ");
+      PrsPrec(*max_prec,PREC_TERM);
+      bool define=cc.lex_include_stk->flags&LFSF_DEFINE;
+      if (!PrsExpressionCpp(cc,paren,false,&ps))
+        RaiseHolyC(COMPILER_ERROR);
+      if (define)
+        *paren=0;
+      if (cc.token!=')')
+        LexExceptCpp(cc,"Missing ')' at ");
+      LexCpp(cc);
+      cc.flags=(cc.flags&~CCF_ARRAY)|CCF_RAX|CCF_PAREN;
+      return PE_UNARY_MODIFIERS;
+    }
+    case '+': case TK_PLUS_PLUS: case TK_MINUS_MINUS:
+      if (cc.token!='+')
+        cc.flags|=cc.token==TK_PLUS_PLUS?CCF_PREINC:CCF_PREDEC;
+      PrsPrec(*max_prec,PREC_UNARY_PRE);
+      *pre=PREC_UNARY_PRE;
+      LexCpp(cc);
+      return PE_UNARY_TERM2;
+    case TK_IDENT: {
+      if (cc.local_var_entry) {
+        PrsPrec(*max_prec,PREC_TERM);
+        return PrsLocal(cc,ps,local,dim);
+      }
+      auto *h=cc.hash_entry;
+      if (!h) {
+        if (!(cc.flags&CCF_ASM_EXPRESSIONS))
+          LexExceptCpp(cc,"Invalid lval at ");
+        return PrsExport(cc,*PrsNewSym(cc,nullptr),*max_prec);
+      }
+      switch (h->type&-h->type) {
+        case HTT_EXPORT_SYS_SYM:
+          return PrsExport(cc,*reinterpret_cast<CHashExport *>(h),*max_prec);
+        case HTT_FUN:
+          PrsPrec(*max_prec,PREC_TERM);
+          LexCpp(cc);
+          return PrsFunCallCpp(cc,&ps,false,reinterpret_cast<CHashFun *>(h));
+        case HTT_GLBL_VAR:
+          PrsPrec(*max_prec,PREC_TERM);
+          return PrsGlobal(cc,ps,*reinterpret_cast<CHashGlblVar *>(h),dim);
+        case HTT_CLASS:
+          PrsOffsetOfCpp(cc);
+          return PE_MAYBE_MODIFIERS;
+        case HTT_KEYWORD: {
+          auto k=reinterpret_cast<CHashGeneric *>(h)->user_data0;
+          if (k!=KW_SIZEOF && k!=KW_OFFSET && k!=KW_DEFINED)
+            LexExceptCpp(cc,"Missing expression at ");
+          PrsPrec(*max_prec,PREC_TERM);
+          int n=0;
+          while (LexCpp(cc)=='(')
+            ++n;
+          if (k==KW_SIZEOF)
+            PrsSizeOfCpp(cc);
+          else if (k==KW_OFFSET)
+            PrsOffsetOfCpp(cc);
+          else {
+            PrsInt(cc,IC_IMM_I64,cc.token==TK_IDENT && (cc.hash_entry || cc.local_var_entry));
+            LexCpp(cc);
+          }
+          while (n--) {
+            if (cc.token!=')')
+              LexExceptCpp(cc,"Missing ')' at ");
+            LexCpp(cc);
+          }
+          return PE_MAYBE_MODIFIERS;
+        }
+        default:
+          LexExceptCpp(cc,"Missing expression at ");
+      }
+    }
     default:
-      return false;
-    }
-  return true;
-}
-
-static uint8_t *LexExpressionBin(CCmpState &state, CRawType &type, bool convert,
-                                 bool statement = false, bool strings = false,
-                                 CAOT *aot = nullptr, size_t *size = nullptr)
-{
-  auto &cc=state.cc;
-  CCodeCtrl coc;
-  CPrsStk ps(state, coc, nullptr, statement || strings);
-  auto root = ps.Parse();
-  while (true) {
-    if (root == NO_IC || coc.code[root].type == RT_AGGREGATE)
-      return nullptr;
-    if ((cc.flags & CCF_AOT_COMPILE) && !aot &&
-        (cc.flags&(CCF_ASM_EXPRESSIONS|CCF_UNRESOLVED))!=(CCF_ASM_EXPRESSIONS|CCF_UNRESOLVED) &&
-        (coc.code[root].runtime || coc.has_misc_data) &&
-        !AOTLiteralExpression(coc))
-      return nullptr;
-    if (!statement || cc.token!=',')
-      break;
-    do
-      Lex(state);
-    while (cc.token==',');
-    if (cc.token==';' || cc.token==TK_EOF)
-      break;
-    coc.Append(IC_END_EXP,root);
-    root=cc.token==TK_STR || cc.token==TK_CHAR_CONST ? ps.PrsPrint() : ps.Parse();
+      LexExceptCpp(cc,"Missing expression at ");
   }
-  if (!convert)
-    type=statement ? PrsStmtResultType(coc.code[root]) : coc.code[root].type;
-  auto *machine = COCCompile(coc, root, type, nullptr, aot, size);
-  if (machine && coc.has_misc_data)
-    cc.flags |= CCF_HAS_MISC_DATA;
-  return machine;
+  PrsPrec(*max_prec,PREC_TERM);
+  return PE_MAYBE_MODIFIERS;
 }
 
-static uint8_t *LexExpression2Bin(CCmpState &state,CRawType &type)
+extern "C" int64_t PrsUnaryModifierCpp(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **local,
+                                      CArrayDim **dim,int64_t *post)
 {
-  return LexExpressionBin(state,type,false,false,true);
-}
-
-uint8_t *LexExpression2Bin(CCmpCtrl &cc,CRawType &type)
-{
-  CCmpState state{cc};
-  return LexExpression2Bin(state,type);
-}
-
-extern "C" uint8_t *LexExpression2BinCpp(CCmpCtrl &cc,int64_t *_type)
-{
-  CRawType type;
-  auto *machine_code=LexExpression2Bin(cc,type);
-  if (machine_code && _type)
-    *_type=type;
-  return machine_code;
-}
-
-extern "C" uint64_t IsLexExpression2BinCpp(CCmpCtrl &cc,uint8_t **_machine_code)
-{
-  return (*_machine_code=LexExpression2BinCpp(cc,nullptr))!=nullptr;
-}
-
-uint8_t *LexStatementExpression2Bin(CCmpState &state, CRawType &type,
-                                    CAOT *aot, size_t *size)
-{
-  return LexExpressionBin(state, type, false, true, false, aot, size);
-}
-
-uint8_t *LexTypedExpression2Bin(CCmpState &state, CRawType type, bool strings)
-{
-  return LexExpressionBin(state, type, true, false, strings);
-}
-
-bool LexExpression(CCmpState &state, uint64_t &result)
-{
-  CRawType type;
-  auto *machine_code = LexExpression2Bin(state, type);
-  if (!machine_code)
-    return false;
-  auto okay = CmpCall(state, machine_code, result);
-  Free(machine_code);
-  return okay;
-}
-
-bool LexAsmCall(CCmpState &state, const CHashFun &fun, CRawType &type, uint64_t &result)
-{
-  auto &cc = state.cc;
-  auto *aot = cc.flags & CCF_AOT_COMPILE ? cc.aot : nullptr;
-  CCodeCtrl coc;
-  CPrsStk ps(state, coc, nullptr, true);
-  // The assembler owns relocations outside the call. Its arguments must
-  // already be meaningful in the task running the compiler.
-  const auto asm_flag = cc.flags & CCF_ASM_EXPRESSIONS;
-  cc.flags &= ~asm_flag;
-  auto root = ps.ParseAsmCall(fun);
-  cc.flags |= asm_flag;
-  if (root == NO_IC || cc.token == TK_ERROR || !TypeSize(coc.code[root].type))
-    return false;
-  for (uint32_t i = 0; i < coc.Count(); ++i) {
-    const auto &node = coc.code[i];
-    if (node.code == IC_CALL || node.code == IC_ADDR) {
-      auto *target = reinterpret_cast<const CHashFun *>(node.data);
-      if (!target->exe_addr || (target->cls.sym.hash.type & HTF_UNRESOLVED) ||
-          (aot && (AOTBinBlkFind(*aot, target) ||
-                      (target->cls.flags & FF__EXTERN && target->ext_lst))))
-        return false;
-    } else if (node.code == IC_GLBL_ADDR) {
-      auto *var = reinterpret_cast<const CHashGlblVar *>(node.data);
-      if (!var->data_addr || (var->sym.hash.type & HTF_UNRESOLVED) ||
-          (aot && (AOTBinBlkFind(*aot, var) ||
-                      ((var->flags & GVF_ALIAS) &&
-                       HashSingleTableFind(var->sym.hash.str, cc.htc.glbl_hash_table,
-                                           HTT_GLBL_VAR) == &var->sym.hash))))
-        return false;
+  auto *m=*local;
+  bool paren=cc.flags&CCF_PAREN;
+  cc.flags&=~CCF_PAREN;
+  *local=nullptr;
+  switch (cc.token) {
+    case '.': case TK_DEREFERENCE: {
+      if (cc.token=='.') {
+        if (m)
+          m->reg=REG_NONE;
+      } else {
+        auto *i=cc.coc.coc_head.last;
+        if (!(cc.flags&(CCF_RAX|CCF_ARRAY)))
+          ICAddCpp(cc,IC_DEREF|(PREC_UNARY_PRE<<16),0,i->ic_class-1);
+        else
+          --i->ic_class;
+      }
+      if (!*post)
+        *post=PREC_TERM;
+      auto *c=cc.coc.coc_head.last->ic_class;
+      if ((!c->ptr_stars_cnt || (cc.flags&CCF_ARRAY)) && cc.token=='.')
+        LexExceptCpp(cc,"Must be address, not value ");
+      if (!(cc.flags&CCF_RAX))
+        --c;
+      if (!(c->sym.hash.type&HTT_CLASS))
+        LexExceptCpp(cc,"Invalid class at ");
+      m=PrsField(cc,c);
+      LexCpp(cc);
+      c=m->member_class+1;
+      ICAddCpp(cc,IC_IMM_I64,m->offset,c);
+      cc.flags&=~(CCF_RAX|CCF_ARRAY|CCF_FUN_EXP);
+      if (m->dim.next) {
+        *dim=m->dim.next;
+        cc.flags|=CCF_ARRAY;
+      }
+      if (m->flags&MLF_FUN)
+        PrsFunPtr(cc,ps,m->fun_ptr);
+      ICAddCpp(cc,IC_ADD,0,c);
+      return PE_UNARY_MODIFIERS;
     }
+    case '(': {
+      if (!*post)
+        *post=PREC_TERM;
+      if (cc.flags&CCF_FUN_EXP)
+        return PrsFunCallCpp(cc,&ps,true,reinterpret_cast<CHashFun *>(PrsPop2Cpp(ps)));
+      if (LexCpp(cc)!=TK_IDENT)
+        LexExceptCpp(cc,"Invalid class at ");
+      if (cc.flags&CCF_FUN_EXP)
+        --ps.ptr2;
+      cc.flags&=~(CCF_FUN_EXP|CCF_ARRAY);
+      auto *c=reinterpret_cast<CHashClass *>(cc.hash_entry);
+      LexCpp(cc);
+      int64_t mode=PRS0_TYPECAST;
+      CHashFun *f;
+      CArrayDim d;
+      c=PrsTypeCpp(cc,&c,&mode,nullptr,nullptr,&f,nullptr,d,0);
+      if (f) {
+        PrsPopDerefCpp(ps);
+        cc.flags|=CCF_FUN_EXP;
+        PrsPush2Cpp(ps,reinterpret_cast<int64_t>(f));
+        COCMiscNewCpp(cc,CMT_HASH_ENTRY)->h=&f->cls.sym.hash;
+      }
+      *dim=d.next;
+      if (*dim) {
+        cc.flags|=CCF_ARRAY;
+        ++c;
+        COCMiscNewCpp(cc,CMT_ARRAY_DIM)->dim=*dim;
+      }
+      if (!(cc.flags&(CCF_RAX|CCF_ARRAY)))
+        ++c;
+      cc.coc.coc_head.last->ic_class=c;
+      ICAddCpp(cc,IC_HOLYC_TYPECAST,paren,c);
+      if (cc.token!=')')
+        LexExceptCpp(cc,"Missing ')' at ");
+      LexCpp(cc);
+      return PE_UNARY_MODIFIERS;
+    }
+    case '[': {
+      if (!*post)
+        *post=PREC_TERM;
+      LexCpp(cc);
+      auto *c=OptClassFwd(cc.coc.coc_head.last->ic_class);
+      if (!c->ptr_stars_cnt)
+        LexExceptCpp(cc,"Not array or ptr ");
+      if (!(cc.flags&(CCF_ARRAY|CCF_RAX))) {
+        c=OptClassFwd(c-1);
+        if (!c->ptr_stars_cnt)
+          LexExceptCpp(cc,"Not array or ptr ");
+        ICAddCpp(cc,IC_DEREF|(PREC_UNARY_PRE<<16),0,c);
+      }
+      int64_t stride=c[-1].size;
+      if (auto *d=*dim) {
+        stride*=uint64_t(d->total_cnt);
+        *dim=d->next;
+      }
+      ICAddCpp(cc,IC_IMM_I64,stride,c);
+      auto old=cc.flags;
+      if (!PrsExpressionCpp(cc,nullptr,false,&ps))
+        RaiseHolyC(COMPILER_ERROR);
+      cc.flags=(cc.flags&~CCF_FUN_EXP)|(old&CCF_FUN_EXP);
+      if (cc.token!=']')
+        LexExceptCpp(cc,"Missing ']' at ");
+      LexCpp(cc);
+      cc.coc.coc_head.last->ic_flags|=ICF_RES_TO_INT;
+      ICAddCpp(cc,IC_MUL,0,c);
+      ICAddCpp(cc,IC_ADD,0,c);
+      if (*dim)
+        cc.flags|=CCF_RAX;
+      else
+        cc.flags&=~(CCF_RAX|CCF_ARRAY);
+      return PE_UNARY_MODIFIERS;
+    }
+    case TK_PLUS_PLUS: case TK_MINUS_MINUS:
+      cc.flags|=cc.token==TK_PLUS_PLUS?CCF_POSTINC:CCF_POSTDEC;
+      if (!*post)
+        *post=PREC_UNARY_POST;
+      LexCpp(cc);
+      break;
   }
-  type = coc.code[root].type;
-  auto *machine = COCCompile(coc, root, type);
-  if (!machine)
-    return false;
-  bool okay = CmpCall(state, machine, result);
-  Free(machine);
-  return okay;
+  return PE_DEREFERENCE;
 }
 
-static uint64_t LexExpressionValue(CCmpState &state, CRawType &type)
+extern "C" uint8_t *LexExpression2BinCpp(CCmpCtrl &cc,int64_t *type)
 {
-  auto *code=LexExpression2Bin(state, type);
+  auto trace=cc.flags&CCF_PASS_TRACE_PRESENT;
+  cc.flags&=~CCF_PASS_TRACE_PRESENT;
+  COCPushCpp(cc);
+  COCInitCpp(cc);
+  uint8_t *res=nullptr;
+  if (PrsExpressionCpp(cc,nullptr,false)) {
+    ICAddCpp(cc,IC_RETURN_VAL,0,nullptr);
+    ICAddCpp(cc,IC_RET,0,nullptr);
+    int64_t size;
+    res=COCCompileCpp(cc,&size,nullptr,type);
+  }
+  COCPopCpp(cc);
+  cc.flags=(cc.flags&~CCF_PASS_TRACE_PRESENT)|trace;
+  return res;
+}
+
+extern "C" uint64_t IsLexExpression2BinCpp(CCmpCtrl &cc,uint8_t **code)
+{
+  return (*code=LexExpression2BinCpp(cc,nullptr))!=nullptr;
+}
+
+static uint64_t LexExpressionValue(CCmpCtrl &cc,int64_t *type)
+{
+  auto *code=LexExpression2BinCpp(cc,type);
   if (!code)
     return 0;
   uint64_t value;
-  bool okay=CmpCall(state, code, value);
+  CCmpState state{cc};
+  auto okay=CmpCall(state,code,value);
   Free(code);
   if (!okay)
     RaiseHolyC(state.jit_exception);
   return value;
 }
 
-extern "C" uint64_t LexExpressionCpp(CCmpCtrl &cc)
-{
-  CRawType type=RT_I64;
-  CCmpState state{cc};
-  return LexExpressionValue(state,type);
-}
-
 extern "C" int64_t LexExpressionI64Cpp(CCmpCtrl &cc)
 {
-  CRawType type=RT_I64;
-  CCmpState state{cc};
-  auto value=LexExpressionValue(state, type);
-  return type==RT_F64 ? F64ToI64(value, 0x0C00) : value;
+  int64_t type=RT_I64;
+  auto value=LexExpressionValue(cc,&type);
+  return type==RT_F64?F64ToI64(value,0x0C00):value;
 }
 
 extern "C" uint64_t LexExpressionF64Cpp(CCmpCtrl &cc)
 {
-  CRawType type=RT_I64;
-  CCmpState state{cc};
-  auto value=LexExpressionValue(state, type);
-  return type==RT_F64 ? value : F64FromI64(value);
+  int64_t type=RT_I64;
+  auto value=LexExpressionValue(cc,&type);
+  return type==RT_F64?value:F64FromI64(value);
+}
+
+extern "C" uint64_t LexExpressionCpp(CCmpCtrl &cc)
+{
+  return LexExpressionValue(cc,nullptr);
 }

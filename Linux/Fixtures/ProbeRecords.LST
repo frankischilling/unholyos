@@ -38,4 +38,8 @@ BackCaseProbe
 OptEmitProbe
 OptCodeProbe
 OptPatchProbe
+PrsExprProbe
+PrsDeclProbe
+PrsInitProbe
+PrsCallProbe
 AsmFixProbe

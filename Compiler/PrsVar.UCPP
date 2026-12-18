@@ -1,5 +1,619 @@
-#include "../Kernel/KernelB.UHPP"
-#include "CompilerA.UHPP"
+#include "CompilerB.UHPP"
+
+// Linked initializers and declarations from Terry A. Davis's Compiler/PrsVar.HC.
+extern "C" void AOTStoreCodeU8AtCpp(CCmpCtrl &cc,size_t rip,int64_t argc,const uint64_t *argv);
+
+static uint8_t *PrsBuffer(size_t size,bool data)
+{
+  auto *task=CurrentTask();
+  return static_cast<uint8_t *>(PrsMemory(MAlloc(size,data?task->data_heap:task->code_heap)));
+}
+
+static void PrsInitCode(CCmpCtrl &cc)
+{
+  ICAddCpp(cc,IC_RET,0,nullptr);
+  int64_t size;
+  if (auto *code=COCCompileCpp(cc,&size,nullptr,nullptr)) {
+    auto *site=AOTSiteNew(nullptr,cc.aotc->rip,IET_MAIN);
+    PrsMemory(site);
+    QueIns(*site,*cc.aot->record.last_ie);
+    AOTStoreBytes(cc,code,size);
+    Free(code);
+  }
+}
+
+static uint64_t PrsConvertValue(uint64_t value,int64_t type,const CHashClass &c)
+{
+  if (type==RT_F64 && c.raw_type!=RT_F64)
+    return F64ToI64(value,0x0C00);
+  if (type!=RT_F64 && c.raw_type==RT_F64)
+    return F64FromI64(value);
+  return value;
+}
+
+extern "C" void PrsVarInitCpp(CCmpCtrl &cc,uint8_t **out,CHashClass *c,CArrayDim *dim,
+                              int64_t rip,uint8_t **base,uint8_t data_heap,int64_t pass)
+{
+  auto *dst=*out;
+  c=OptClassFwd(c);
+  if (auto *m=c->member_lst_and_root) {
+    if (cc.token!='{')
+      LexExceptCpp(cc,"Expecting '{' at ");
+    LexPopNoRestoreCpp(cc);
+    LexPushCpp(cc);
+    LexCpp(cc);
+    for (;m;m=m->next) {
+      PrsVarInit2Cpp(cc,&dst,m->member_class,m->dim,rip,base,data_heap,pass);
+      if (cc.token==',')
+        LexCpp(cc);
+    }
+    LexPopNoRestoreCpp(cc);
+    if (cc.token!='}')
+      LexExceptCpp(cc,"Missing '}' at ");
+    LexCpp(cc);
+  } else {
+    int64_t old=cc.flags;
+    bool str=c->ptr_stars_cnt==1 && (c[-1].raw_type==RT_I8 || c[-1].raw_type==RT_U8) &&
+             !dim && cc.token==TK_STR;
+    if ((old&CCF_AOT_COMPILE) && str) {
+      LexPopNoRestoreCpp(cc);
+      int64_t len;
+      auto *text=LexExtStrCpp(cc,&len);
+      if (pass==2) {
+        auto &aot=*cc.aotc;
+        auto *addr=static_cast<CAOTAbsAddrABI *>(PrsMemory(
+            CAlloc(sizeof(CAOTAbsAddrABI),CurrentTask()->data_heap)));
+        addr->next=aot.abss;
+        addr->type=AAT_ADD_U64;
+        aot.abss=addr;
+        addr->rip=rip+(dst-*base);
+        MemCpy(dst,&aot.rip,8);
+        AOTStoreBytes(cc,reinterpret_cast<const uint8_t *>(text),len);
+      }
+      Free(text);
+    } else {
+      cc.flags=CCF_NO_ABSS|(cc.flags&~(CCF_AOT_COMPILE|CCF_HAS_MISC_DATA|CCF_NOT_CONST));
+      int64_t type=RT_I64;
+      auto *code=LexExpression2BinCpp(cc,&type);
+      if ((old&CCF_AOT_COMPILE) && (cc.flags&CCF_NOT_CONST) &&
+          !(cc.opts&(1LL<<OPTf_GLBLS_ON_DATA_HEAP))) {
+        cc.flags=(cc.flags&~CCF_NO_ABSS)|CCF_AOT_COMPILE;
+        Free(code);
+        if (pass==2) {
+          MemSet(dst,0,c->size);
+          LexPopRestoreCpp(cc);
+          LexCpp(cc);
+          COCPushCpp(cc);
+          COCInitCpp(cc);
+          ICAddCpp(cc,IC_ABS_ADDR,rip,c+1);
+          ICAddCpp(cc,IC_IMM_I64,dst-*base,c+1);
+          ICAddCpp(cc,IC_ADD,0,c+1);
+          if (!PrsExpressionCpp(cc,nullptr,true))
+            RaiseHolyC(COMPILER_ERROR);
+          auto *i=cc.coc.coc_head.last;
+          if (i->base.ic_code==IC_END_EXP) {
+            i->base.ic_code=IC_NOP1;
+            i->ic_flags=0;
+          }
+          ICAddCpp(cc,IC_ASSIGN,0,c);
+          ICAddCpp(cc,IC_END_EXP,0,c,ICF_RES_NOT_USED);
+          PrsInitCode(cc);
+          COCPopCpp(cc);
+        } else
+          LexPopNoRestoreCpp(cc);
+      } else {
+        LexPopNoRestoreCpp(cc);
+        if (!code)
+          RaiseHolyC(COMPILER_ERROR);
+        auto value=CallHolyC0(code);
+        if (!(cc.flags&CCF_HAS_MISC_DATA) || pass==1)
+          Free(code);
+        value=PrsConvertValue(value,type,*c);
+        MemCpy(dst,&value,c->size);
+      }
+    }
+    dst+=c->size;
+    cc.flags=(cc.flags&~CCF_NO_ABSS)|(old&(CCF_HAS_MISC_DATA|CCF_AOT_COMPILE));
+  }
+  *out=dst;
+}
+
+struct CVI2
+{
+  CVI2 *next,*last;
+};
+
+extern "C" void PrsVarInit2Cpp(CCmpCtrl &cc,uint8_t **out,CHashClass *c,CArrayDim &dim,
+                               int64_t rip,uint8_t **base,uint8_t data_heap,int64_t pass)
+{
+  c=OptClassFwd(c);
+  auto *d=dim.next;
+  if (!d) {
+    PrsVarInitCpp(cc,out,c,nullptr,rip,base,data_heap,pass);
+    LexPushCpp(cc);
+  } else if (!c->ptr_stars_cnt && (c->raw_type==RT_I8 || c->raw_type==RT_U8) &&
+             cc.token==TK_STR) {
+    LexPopNoRestoreCpp(cc);
+    int64_t n;
+    auto *text=LexExtStrCpp(cc,&n);
+    if (d->cnt<0) {
+      d->cnt=n;
+      dim.total_cnt=n*d->total_cnt;
+      Free(*base);
+      *out=*base=PrsBuffer(n,data_heap);
+    }
+    auto size=d->cnt<n?d->cnt:n;
+    MemCpy(*out,text,size);
+    if (d->cnt>size)
+      MemSet(*out+size,0,d->cnt-size);
+    *out+=d->cnt;
+    Free(text);
+    LexPushCpp(cc);
+  } else {
+    if (cc.token=='{') {
+      LexPopNoRestoreCpp(cc);
+      LexPushCpp(cc);
+      LexCpp(cc);
+    }
+    if (d->cnt<0) {
+      CVI2 head;
+      QueInit(head.next,head.last);
+      int64_t n=0;
+      size_t width=d->total_cnt*c->size;
+      while (cc.token!='}') {
+        auto *v=reinterpret_cast<CVI2 *>(PrsBuffer(sizeof(CVI2)+width,true));
+        auto *dst=reinterpret_cast<uint8_t *>(v+1);
+        PrsVarInit2Cpp(cc,&dst,c,*d,rip,base,data_heap,pass);
+        QueIns(*v,*head.last);
+        if (cc.token==',')
+          LexCpp(cc);
+        ++n;
+      }
+      LexCpp(cc);
+      d->cnt=n;
+      dim.total_cnt=n*d->total_cnt;
+      Free(*base);
+      auto *dst=*base=PrsBuffer(width*n,data_heap);
+      for (auto *v=head.next;v!=&head;) {
+        auto *next=v->next;
+        MemCpy(dst,v+1,width);
+        dst+=width;
+        Free(v);
+        v=next;
+      }
+      *out=dst;
+    } else {
+      for (int64_t j=0;j<d->cnt;j++) {
+        PrsVarInit2Cpp(cc,out,c,*d,rip,base,data_heap,pass);
+        if (d->cnt>1 && cc.token==',')
+          LexCpp(cc);
+      }
+      if (cc.token=='}')
+        LexCpp(cc);
+    }
+  }
+}
+
+extern "C" void PrsGlblInitCpp(CCmpCtrl &cc,CHashGlblVar &g,int64_t pass)
+{
+  auto *dst=g.data_addr;
+  PrsVarInit2Cpp(cc,&dst,g.var_class,g.dim,g.data_addr_rip,&g.data_addr,
+                 (cc.opts&(1LL<<OPTf_GLBLS_ON_DATA_HEAP)) || (cc.flags&CCF_AOT_COMPILE),pass);
+}
+
+extern "C" void PrsStaticInitCpp(CCmpCtrl &cc,CMemberLst &m,int64_t pass)
+{
+  auto *dst=m.static_data;
+  if ((cc.flags&CCF_AOT_COMPILE) && pass==2) {
+    COCPushCpp(cc);
+    COCInitCpp(cc);
+  }
+  PrsVarInit2Cpp(cc,&dst,m.member_class,m.dim,m.static_data_rip,&m.static_data,
+                 bool(cc.flags&CCF_AOT_COMPILE),pass);
+  if ((cc.flags&CCF_AOT_COMPILE) && pass==2) {
+    auto &head=cc.coc.coc_head;
+    if (head.next!=reinterpret_cast<CIntermediateCodeABI *>(&head))
+      PrsInitCode(cc);
+    COCPopCpp(cc);
+  }
+}
+
+extern "C" void PrsArrayDimsCpp(CCmpCtrl &cc,int64_t mode,CArrayDim &dim)
+{
+  dim={nullptr,0,1};
+  if (cc.token!='[')
+    return;
+  if (uint8_t(mode>>8)==PRS1B_FUN_ARG)
+    LexExceptCpp(cc,"No arrays in fun args at ");
+  do {
+    int64_t n=0;
+    if (LexCpp(cc)!=']' || dim.next) {
+      n=LexExpressionI64Cpp(cc);
+      if (n<0)
+        LexExceptCpp(cc,"Invalid array size at ");
+    }
+    auto *axis=static_cast<CArrayDim *>(PrsMemory(MAlloc(sizeof(CArrayDim),CurrentTask()->data_heap)));
+    *axis={nullptr,n,1};
+    auto *d=&dim;
+    for (;;) {
+      d->total_cnt*=uint64_t(n);
+      if (!d->next)
+        break;
+      d=d->next;
+    }
+    d->next=axis;
+    if (cc.token!=']')
+      LexExceptCpp(cc,"Missing ']' at ");
+  } while (LexCpp(cc)=='[');
+}
+
+static void PrsAdvance(CCmpCtrl &cc)
+{
+  LexPopNoRestoreCpp(cc);
+  LexPushCpp(cc);
+  LexCpp(cc);
+}
+
+extern "C" CHashClass *PrsTypeCpp(CCmpCtrl &cc,CHashClass **base,int64_t *mode,CMemberLst *m,
+                                 const char **ident,CHashFun **fun,CHashExport **ex,
+                                 CArrayDim &dim,int64_t flags)
+{
+  auto *c=*base;
+  int64_t how=*mode;
+  for (;;) {
+    if (!c || !(c->sym.hash.type&(HTT_CLASS|HTT_INTERNAL_TYPE)))
+      LexExceptCpp(cc,"Invalid class at ");
+    unsigned stars=0;
+    while (cc.token=='*') {
+      if (uint8_t(how>>8))
+        PrsAdvance(cc);
+      else
+        LexCpp(cc);
+      if (++stars>PTR_STARS_NUM)
+        LexExceptCpp(cc,"Too many *'s at ");
+      ++c;
+    }
+    auto k=PrsKeyWord(cc);
+    if (k!=KW_UNION && k!=KW_CLASS)
+      break;
+    LexCpp(cc);
+    auto *next=PrsClassCpp(cc,k,flags,uint8_t(how)==PRS0_EXTERN);
+    next->fwd_class=c;
+    *base=c=next;
+    how=0;
+  }
+
+  unsigned stars=0;
+  if (cc.token=='(') {
+    if (LexCpp(cc)!='*')
+      LexExceptCpp(cc,"Expecting '*' at ");
+    do {
+      ++stars;
+    } while (LexCpp(cc)=='*');
+    if (stars>PTR_STARS_NUM)
+      LexExceptCpp(cc,"Too many *'s at ");
+  }
+  CHashExport *symbol=nullptr;
+  if (ident) {
+    if (cc.token==TK_IDENT) {
+      symbol=reinterpret_cast<CHashExport *>(cc.hash_entry);
+      *ident=cc.cur_str;
+      cc.cur_str=nullptr;
+      LexCpp(cc);
+    } else if (!uint8_t(how>>8))
+      *ident=nullptr;
+    else if (cc.token==',' || cc.token==';' || cc.token==')') {
+      *ident=StrNew("_anon_",CurrentTask()->data_heap);
+      m->flags|=MLF_NO_UNUSED_WARN;
+    } else
+      LexExceptCpp(cc,"Expecting identifier at ");
+  }
+  CHashFun *ptr=nullptr;
+  if (stars) {
+    if (cc.token!=')')
+      LexExceptCpp(cc,"Missing ')' at ");
+    if (LexCpp(cc)!='(')
+      LexExceptCpp(cc,"Expecting '(' at ");
+    ptr=PrsFunJoinCpp(cc,c,nullptr,flags)+stars;
+    c=cmp.internal_types[RT_PTR]+stars;
+  }
+  PrsArrayDimsCpp(cc,how,dim);
+  auto *root=OptClassFwd(c);
+  if (root->ptr_stars_cnt) {
+    root-=root->ptr_stars_cnt;
+    if ((root->sym.hash.type&HTT_INTERNAL_TYPE) && !root->size)
+      LexWarn(cc,"use \"U8 *\" instead of \"U0 *\" at ");
+  }
+  *mode=how;
+  if (fun)
+    *fun=ptr;
+  if (ex)
+    *ex=symbol;
+  return c;
+}
+
+static CMemberLst *PrsMember(int64_t reg)
+{
+  return static_cast<CMemberLst *>(PrsMemory(MemberLstNewCpp(reg)));
+}
+
+extern "C" void PrsDotDotDotCpp(CCmpCtrl &cc,CHashFun &f,int64_t reg)
+{
+  f.cls.flags|=FF_DOT_DOT_DOT;
+  LexCpp(cc);
+  for (int j=0;j<2;j++) {
+    auto *m=PrsMember(reg);
+    m->flags=MLF_DOT_DOT_DOT;
+    m->member_class=cmp.internal_types[RT_I64];
+    m->str=StrNew(j?"argv":"argc",CurrentTask()->data_heap);
+    if (j) {
+      m->dim.total_cnt=127;
+      m->dim.next=static_cast<CArrayDim *>(PrsMemory(MAlloc(sizeof(CArrayDim),CurrentTask()->data_heap)));
+      *m->dim.next={nullptr,127,1};
+    }
+    m->offset=f.cls.size;
+    m->size=8;
+    f.cls.size+=8;
+    MemberAddCpp(&cc,m,&f.cls,PRS1B_FUN_ARG);
+  }
+  if (cc.token==')')
+    LexCpp(cc);
+}
+
+static int64_t PrsRegister(CCmpCtrl &cc,bool save)
+{
+  int64_t reg=REG_UNDEF;
+  for (;;) {
+    auto k=PrsKeyWord(cc);
+    if (k!=KW_REG && k!=KW_NOREG)
+      return reg;
+    if (save)
+      PrsAdvance(cc);
+    else
+      LexCpp(cc);
+    reg=k==KW_REG?REG_ALLOC:REG_NONE;
+    if (k==KW_REG && cc.token==TK_IDENT) {
+      auto *names=reinterpret_cast<CHashDefineStr *>(
+          HashFind("ST_U64_REGS",CurrentTask()->hash_table,HTT_DEFINE_STR));
+      auto n=names?LstMatchCpp(reinterpret_cast<const uint8_t *>(cc.cur_str),
+                              reinterpret_cast<const uint8_t *>(names->data),0):-1;
+      if (n>=0) {
+        reg=n;
+        if (save)
+          PrsAdvance(cc);
+        else
+          LexCpp(cc);
+      }
+    }
+  }
+}
+
+static void PrsStatic(CCmpCtrl &cc,CMemberLst &m,int64_t size,int64_t old)
+{
+  bool unknown=size<0;
+  if (unknown)
+    size=0;
+  auto bytes=(size+7)&~7LL;
+  bool aot=cc.flags&CCF_AOT_COMPILE;
+  m.static_data=PrsBuffer(bytes,aot);
+  if (aot) {
+    m.static_data_rip=cc.aotc->rip;
+    for (int64_t j=0;j<bytes;j+=8)
+      AOTStoreCodeU64Cpp(cc,0);
+  } else if (sys_var_init_flag)
+    MemSet(m.static_data,sys_var_init_val,bytes);
+  LexPopNoRestoreCpp(cc);
+  if (cc.token=='=') {
+    cc.flags=(cc.flags&~CCF_DONT_MAKE_RES)|(old&CCF_DONT_MAKE_RES);
+    if (unknown) {
+      LexPushCpp(cc);
+      LexPushCpp(cc);
+      LexCpp(cc);
+      PrsStaticInitCpp(cc,m,1);
+      LexPopNoRestoreCpp(cc);
+      size=m.member_class->size*m.dim.total_cnt;
+      bytes=(size+7)&~7LL;
+      if (aot) {
+        for (int64_t j=0;j<bytes;j+=8)
+          AOTStoreCodeU64Cpp(cc,0);
+      } else if (sys_var_init_flag)
+        MemSet(m.static_data,sys_var_init_val,bytes);
+      LexPopRestoreCpp(cc);
+    }
+    LexPushCpp(cc);
+    LexCpp(cc);
+    PrsStaticInitCpp(cc,m,2);
+    LexPopNoRestoreCpp(cc);
+    if (aot)
+      for (int64_t j=0;j<size;j++) {
+        uint64_t v=m.static_data[j];
+        AOTStoreCodeU8AtCpp(cc,m.static_data_rip+j,1,&v);
+      }
+    m.use_cnt=0;
+    cc.flags|=CCF_DONT_MAKE_RES;
+  }
+  if (aot)
+    Free(m.static_data);
+}
+
+static void PrsDefault(CCmpCtrl &cc,CMemberLst &m)
+{
+  LexCpp(cc);
+  if (PrsKeyWord(cc)==KW_LASTCLASS) {
+    m.flags|=MLF_LASTCLASS;
+    LexCpp(cc);
+  } else {
+    int64_t old=cc.flags,type;
+    cc.flags&=~CCF_HAS_MISC_DATA;
+    auto *code=LexExpression2BinCpp(cc,&type);
+    if (!code)
+      RaiseHolyC(COMPILER_ERROR);
+    m.dft_val=PrsConvertValue(CallHolyC0(code),type,*OptClassFwd(m.member_class));
+    if (cc.flags&CCF_HAS_MISC_DATA) {
+      auto *s=StrNew(reinterpret_cast<const char *>(m.dft_val),CurrentTask()->data_heap);
+      m.dft_val=reinterpret_cast<uintptr_t>(s);
+      m.flags|=MLF_STR_DFT_AVAILABLE;
+    }
+    Free(code);
+    cc.flags|=old&CCF_HAS_MISC_DATA;
+  }
+  m.flags|=MLF_DFT_AVAILABLE;
+}
+
+static void PrsClassMeta(CCmpCtrl &cc,CMemberLst &m)
+{
+  while (cc.token==TK_IDENT) {
+    auto *meta=static_cast<CMemberLstMeta *>(PrsMemory(
+        MAlloc(sizeof(CMemberLstMeta),CurrentTask()->data_heap)));
+    meta->next=m.meta;
+    m.meta=meta;
+    meta->str=cc.cur_str;
+    meta->flags=0;
+    cc.cur_str=nullptr;
+    if (LexCpp(cc)==TK_STR) {
+      meta->user_data=reinterpret_cast<uintptr_t>(LexExtStrCpp(cc));
+      meta->flags|=MLMF_IS_STR;
+    } else
+      meta->user_data=LexExpressionCpp(cc);
+  }
+}
+
+extern "C" void PrsVarLstCpp(CCmpCtrl &cc,CHashClass &c,int64_t mode,int64_t origin)
+{
+  int64_t old=cc.flags;
+  cc.flags|=CCF_DONT_MAKE_RES;
+  if (uint8_t(mode>>8)==PRS1B_CLASS)
+    cc.flags|=CCF_CLASS_DOL_OFFSET;
+  bool overlay=mode&PRSF_UNION;
+  bool local=uint8_t(mode>>8)==PRS1B_LOCAL_VAR || uint8_t(mode>>8)==PRS1B_STATIC_LOCAL_VAR;
+  if ((!local || overlay) && (cc.token=='(' || cc.token=='{'))
+    LexCpp(cc);
+  for (;;) {
+    cc.class_dol_offset=overlay?origin:c.size;
+    while (cc.token==';')
+      LexCpp(cc);
+    while (cc.token=='$') {
+      if (LexCpp(cc)!='=')
+        LexExceptCpp(cc,"Expecting '=' at ");
+      LexCpp(cc);
+      cc.class_dol_offset=LexExpressionCpp(cc);
+      if (-cc.class_dol_offset>c.neg_offset)
+        c.neg_offset=-cc.class_dol_offset;
+      if (overlay)
+        origin=cc.class_dol_offset;
+      else
+        c.size=cc.class_dol_offset;
+      if (cc.token!=';')
+        LexExceptCpp(cc,"Missing ';' at");
+      LexCpp(cc);
+    }
+    if (cc.token==')' || cc.token=='}') {
+      LexCpp(cc);
+      break;
+    }
+    auto reg=PrsRegister(cc,false);
+    if (cc.token==TK_ELLIPSIS && uint8_t(mode>>8)==PRS1B_FUN_ARG) {
+      PrsDotDotDotCpp(cc,reinterpret_cast<CHashFun &>(c),reg);
+      break;
+    }
+    auto *hash=cc.token==TK_IDENT?cc.hash_entry:nullptr;
+    if (!hash)
+      LexExceptCpp(cc,"Expecting type at ");
+    if (PrsKeyWord(cc)==KW_UNION) {
+      LexCpp(cc);
+      PrsVarLstCpp(cc,c,mode|PRSF_UNION,c.size);
+      continue;
+    }
+    if (!(hash->type&(HTT_CLASS|HTT_INTERNAL_TYPE)))
+      LexExceptCpp(cc,"Expecting type at ");
+    for (bool first=true;;first=false) {
+      auto *base=reinterpret_cast<CHashClass *>(hash);
+      LexPushCpp(cc);
+      LexCpp(cc);
+      auto *m=PrsMember(reg);
+      reg=REG_UNDEF;
+      auto kind=uint8_t(mode>>8);
+      if (kind==PRS1B_STATIC_LOCAL_VAR) {
+        m->flags|=MLF_STATIC;
+        m->reg=REG_NONE;
+      }
+      if (kind==PRS1B_FUN_ARG || kind==PRS1B_LOCAL_VAR) {
+        auto r=PrsRegister(cc,true);
+        if (r!=REG_UNDEF)
+          m->reg=r;
+      }
+      m->member_class=PrsTypeCpp(cc,&base,&mode,m,&m->str,&m->fun_ptr,nullptr,m->dim,0);
+      if (m->fun_ptr)
+        m->flags|=MLF_FUN;
+      kind=uint8_t(mode>>8);
+      MemberAddCpp(&cc,m,&c,first?kind:0);
+      ++c.member_cnt;
+      int64_t size=uint64_t(m->member_class->size)*m->dim.total_cnt;
+      switch (kind) {
+        case PRS1B_STATIC_LOCAL_VAR:
+          if (overlay)
+            LexExceptCpp(cc,"Static unions are not implemented ");
+          PrsStatic(cc,*m,size,old);
+          break;
+        case PRS1B_LOCAL_VAR: {
+          if (overlay)
+            size=origin-c.size<size?origin-size-c.size:0;
+          int64_t align=size>=8?8:size>=4?4:size>=2?2:1;
+          c.size=(c.size-size)&-align;
+          m->offset=c.size;
+          m->size=size;
+          if (cc.token=='=') {
+            cc.flags=(cc.flags&~CCF_DONT_MAKE_RES)|(old&CCF_DONT_MAKE_RES);
+            LexPopRestoreCpp(cc);
+            LexCpp(cc);
+            if (!PrsExpressionCpp(cc,nullptr,true))
+              RaiseHolyC(COMPILER_ERROR);
+            m->use_cnt=0;
+            cc.flags|=CCF_DONT_MAKE_RES;
+          } else
+            LexPopNoRestoreCpp(cc);
+          break;
+        }
+        case PRS1B_FUN_ARG:
+        case PRS1B_CLASS:
+          if (kind==PRS1B_FUN_ARG)
+            size=8;
+          m->offset=overlay?origin:c.size;
+          if (!overlay || c.size-origin<size)
+            c.size=m->offset+size;
+          m->size=size;
+          if (kind==PRS1B_FUN_ARG) {
+            if (cc.token=='=')
+              PrsDefault(cc,*m);
+          } else {
+            cc.class_dol_offset=overlay?origin:c.size;
+            PrsClassMeta(cc,*m);
+          }
+          LexPopNoRestoreCpp(cc);
+          break;
+      }
+      if (cc.token==',') {
+        if (kind!=PRS1B_FUN_ARG || overlay)
+          continue;
+        LexCpp(cc);
+      } else if (cc.token==')' || cc.token=='}') {
+        LexCpp(cc);
+        goto done;
+      } else if (cc.token==';') {
+        cc.flags=(cc.flags&~CCF_DONT_MAKE_RES)|(old&CCF_DONT_MAKE_RES);
+        LexCpp(cc);
+        cc.flags|=CCF_DONT_MAKE_RES;
+        if (local && !overlay)
+          goto done;
+      } else
+        LexExceptCpp(cc,"Missing ';' at");
+      break;
+    }
+  }
+done:
+  constexpr auto mask=CCF_CLASS_DOL_OFFSET|CCF_DONT_MAKE_RES;
+  cc.flags=(cc.flags&~mask)|(old&mask);
+}
 
 CPrsDeclarator::~CPrsDeclarator()
 {

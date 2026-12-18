@@ -3,7 +3,7 @@
 static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                    uint64_t code_heap, uint64_t data_heap,
                                    const CTestHeap &code, const CTestHeap &data,
-                                   uint64_t inherited_table)
+                                   uint64_t inherited_table, uint64_t cmp_address)
 {
   auto contains = [](const BlockRanges &ranges, uint64_t address,
                      uint64_t bytes) {
@@ -30,6 +30,11 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
   const auto classes = table_header(class_table);
   Check(classes[0] == inherited_table,
         "Startup class table inherited the wrong symbols");
+  const auto cmp = ReadPhysical<17>(vm, cmp_address);
+  Check(ReadPhysical<1>(vm, inherited_table)[0] == cmp[0],
+        "Adam cannot reach the compiler dictionary through the kernel table");
+  const auto dictionary = table_header(cmp[0]);
+  std::map<std::string, uint64_t> internal;
   constexpr std::string_view nonpublic[]{"U16", "I16", "U32", "I32", "U64", "I64",
                                         "CAOTHeapGlblRef", "CAOTHeapGlbl", "CFind",
                                         "CAOTBinBlk", "CAsmNum", "CAsmNum2", "CAsmIns",
@@ -214,8 +219,11 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
   std::set<uint64_t> seen;
   const auto entry_limit=(code.used+data.used)/CompilerAllocationSize(24);
   uint64_t used = 0;
-  for (uint64_t bucket = 0; bucket < 1024; bucket += 64) {
-    const auto entries = ReadPhysical<64>(vm, classes[3] + bucket * 8);
+  for (uint64_t offset = 0; offset < 2048; offset += 64) {
+    const bool shared = offset >= 1024;
+    const auto bucket = offset & 1023;
+    const auto &table = shared ? dictionary : classes;
+    const auto entries = ReadPhysical<64>(vm, table[3] + bucket * 8);
     for (size_t i = 0; i < entries.size(); ++i)
       for (auto address = entries[i]; address;) {
         Check(seen.size() < entry_limit && seen.insert(address).second &&
@@ -225,6 +233,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
         const auto entry = ReadPhysical<3>(vm, address);
         const auto type = uint32_t(entry[2]);
         if ((type & 0x1FFFF) == 0x10 || (type & 0x1FFFF) == 0x20) {
+          Check(shared == (type == 0x20), "Startup type in the wrong dictionary");
           allocation(address, 5 * 128, code_heap, code.ranges);
           Check(entry[1] >= 16 && contains(data.ranges, entry[1] - 16, 16),
                 "Startup class name is outside its data heap");
@@ -257,6 +266,13 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
           Check((hash & 1023) == bucket + i,
                 "Startup class is in the wrong hash bucket");
           const auto block = ReadPhysical<80>(vm, address);
+          if (shared) {
+            internal.emplace(name, address);
+            for (const auto &record : compiler_internal_types)
+              if (name == record.name)
+                Check(block[8] == record.size && uint8_t(block[10] >> 40) == record.type,
+                      "Wrong internal type size or raw type");
+          }
           if (name == "CWho" || name == "CCPURep")
             Check(block[8] == (name == "CWho" ? 16 : 26),
                   "Startup report record has the wrong size");
@@ -428,6 +444,11 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
         address = entry[0];
       }
   }
+  std::array<uint64_t, 16> indexed{};
+  for (const auto &record : compiler_internal_types)
+    indexed[record.type] = internal.at(record.name);
+  Check(std::equal(indexed.begin(), indexed.end(), cmp.begin() + 1),
+        "Compiler type pointers differ from the shared dictionary");
   Check(expected.empty() && used == class_count * 656,
         "Adam class usage differs from its owned class records");
   std::cout << "Verified Adam startup class records " << class_count

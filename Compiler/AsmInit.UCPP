@@ -251,9 +251,8 @@ static bool AsmInternalTypes(CHashTable *table, CHashClass **types)
     auto *entry = PrsClassNew();
     if (!entry)
       return false;
-    // AsmHashLoad uses AStrNew. Private compiler tables belong to their task.
     entry->sym.hash.str = StrNew(reinterpret_cast<const char *>(type.name),
-                                 (types ? adam_task : CurrentTask())->data_heap);
+                                 adam_task->data_heap);
     if (!entry->sym.hash.str) {
       Free(entry);
       return false;
@@ -263,8 +262,7 @@ static bool AsmInternalTypes(CHashTable *table, CHashClass **types)
     entry->flags |= CF_INTERNAL_TYPE;
     entry->size = type.size;
     HashAdd(&entry->sym.hash, table);
-    if (types)
-      types[type.type] = entry;
+    types[type.type] = entry;
   }
   return true;
 }
@@ -302,6 +300,8 @@ bool AsmHashLoad()
   if (okay) {
     MemCpy(cmp.internal_types, types, sizeof(types));
     cmp.asm_hash = table;
+    if (!adam_task->hash_table->next)
+      adam_task->hash_table->next=table;
   } else
     HashTableDelCpp(table);
   return okay;
@@ -445,33 +445,9 @@ static bool CmpFillHash(CHashTable *table)
   if (!AsmHashLoad())
     return false;
   auto *heap = CurrentTask()->data_heap;
-  bool seen[KW_NOARGPOP + 1]{};
-  auto *asm_hash=cmp.asm_hash;
-  for (int64_t bucket = 0; bucket <= asm_hash->mask; bucket++)
-    for (auto *hash = asm_hash->body[bucket]; hash; hash = hash->next) {
-      if (hash->type != HTT_KEYWORD)
-        continue;
-      auto value = reinterpret_cast<const CHashGeneric *>(hash)->user_data0;
-      if (value > KW_NOARGPOP || seen[value])
-        return false;
-      auto *entry =
-          reinterpret_cast<CHashGeneric *>(CAlloc(sizeof(CHashGeneric), heap));
-      auto *name = entry ? StrNew(hash->str, heap) : nullptr;
-      if (!name) {
-        Free(entry);
-        return false;
-      }
-      entry->hash.str = name;
-      entry->hash.type = HTT_KEYWORD;
-      entry->user_data0 = value;
-      HashAdd(&entry->hash, table);
-      seen[value] = true;
-    }
-  for (bool defined : seen)
-    if (!defined)
-      return false;
-  if (!AsmInternalTypes(table,nullptr))
-    return false;
+  // AsmInit.HC publishes one dictionary. The lexer and cmp.internal_types
+  // must return the same records, including for pointer arithmetic.
+  table->next=cmp.asm_hash;
   static constexpr struct
   {
     const char *name;
@@ -1291,7 +1267,7 @@ CHashTable *CmpAsmHashNew()
 
 bool CmpAsmHashLoad(CHashTable *table)
 {
-  if (FindType("I64i", table))
+  if (FindType("I64", table))
     return true;
   auto *asm_hash = CmpAsmHashNew();
   if (!asm_hash)
@@ -1312,7 +1288,8 @@ bool CmpAsmHashLoad(CHashTable *table)
         link = &entry->next;
     }
   }
-  asm_hash->next = table->next;
+  if (table->next)
+    asm_hash->next=table->next;
   table->next = asm_hash;
   return true;
 }

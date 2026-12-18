@@ -36,6 +36,58 @@ constexpr int64_t ICF_RES_WAS_STK=0x8000,ICF_ARG1_WAS_STK=0x10000,ICF_ARG2_WAS_S
                   ICG_NO_CVT_MASK=0x1FFFFFF00,CCF_NOT_CONST=0x20000,CCF_NO_REG_OPT=0x40000;
 constexpr uint16_t REG_RSP=4,REG_RBP=5,REG_RIP=16;
 
+constexpr int64_t CCF_FUN_EXP=0x4000000,CCF_POSTINC=0x8000000,CCF_POSTDEC=0x10000000,
+                  CCF_PREINC=0x20000000,CCF_PREDEC=0x40000000,CCF_ARRAY=0x80000000,
+                  CCF_RAX=0x100000000,CCF_PAREN=0x2000000000,CCF_DONT_MAKE_RES=0x8000000000;
+constexpr int PRS0_EXTERN=4,PRS0_TYPECAST=6,PRS1B_LOCAL_VAR=1,PRS1B_FUN_ARG=2,PRS1B_CLASS=3,
+              PRS1B_STATIC_LOCAL_VAR=4,PRSF_UNION=0x10000,FSF_PUBLIC=1;
+constexpr uint16_t FSG_FUN_FLAGS1=FF_INTERRUPT|FF_HASERRCODE|FF_ARGPOP|FF_NOARGPOP;
+
+extern "C" int64_t LexCpp(CCmpCtrl &cc);
+extern "C" void LexPushCpp(CCmpCtrl &cc);
+extern "C" void LexPopNoRestoreCpp(CCmpCtrl &cc);
+extern "C" void LexPopRestoreCpp(CCmpCtrl &cc);
+extern "C" char *LexExtStrCpp(CCmpCtrl &cc,int64_t *len=nullptr,uint8_t lex_next=true);
+extern "C" uint8_t *LexExpression2BinCpp(CCmpCtrl &cc,int64_t *type);
+extern "C" uint64_t LexExpressionCpp(CCmpCtrl &cc);
+extern "C" void MemberAddCpp(CCmpCtrl *cc,CMemberLst *member,CHashClass *owner,int64_t mode);
+extern "C" CMemberLst *MemberLstNewCpp(int64_t reg);
+extern "C" void MemberLstDelCpp(CMemberLst *member);
+extern "C" void UnusedExternWarningCpp(CCmpCtrl &cc,const CHashClass &cls);
+extern "C" void PrsPush2Cpp(CPrsStkABI &ps,int64_t val);
+extern "C" int64_t PrsPop2Cpp(CPrsStkABI &ps);
+extern "C" void PrsPopDerefCpp(CPrsStkABI &ps);
+extern "C" CHashClass *PrsClassNewCpp();
+extern "C" CHashFun *PrsFunNewCpp();
+extern "C" CIntermediateCodeABI *ICAddCpp(CCmpCtrl &cc,int64_t op,int64_t arg,
+                                          CHashClass *c,int64_t flags=0);
+extern "C" void COCInitCpp(CCmpCtrl &cc);
+extern "C" void COCPushCpp(CCmpCtrl &cc);
+extern "C" void COCPopCpp(CCmpCtrl &cc);
+extern "C" void COCAppendCpp(CCmpCtrl &cc,CCodeCtrlABI *saved);
+extern "C" CCodeMisc *COCMiscNewCpp(CCmpCtrl &cc,int64_t type);
+extern "C" uint8_t *COCCompileCpp(CCmpCtrl &cc,int64_t *size,CDbgInfo **dbg,int64_t *type);
+extern "C" uint8_t PrsExpressionCpp(CCmpCtrl &cc,int64_t *prec,uint8_t end,CPrsStkABI *ps=nullptr);
+extern "C" int64_t PrsUnaryTermCpp(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **local,CArrayDim **dim,
+                                  int64_t *max_prec,int64_t *pre,int64_t *paren);
+extern "C" int64_t PrsUnaryModifierCpp(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **local,
+                                      CArrayDim **dim,int64_t *post);
+extern "C" void PrsVarInit2Cpp(CCmpCtrl &cc,uint8_t **dst,CHashClass *cls,CArrayDim &dim,
+                               int64_t rip,uint8_t **base,uint8_t data_heap,int64_t pass);
+extern "C" CHashClass *PrsTypeCpp(CCmpCtrl &cc,CHashClass **base,int64_t *mode,CMemberLst *m,
+                                 const char **ident,CHashFun **fun,CHashExport **ex,
+                                 CArrayDim &dim,int64_t flags);
+extern "C" void PrsVarLstCpp(CCmpCtrl &cc,CHashClass &cls,int64_t mode,int64_t union_base=0);
+extern "C" CHashClass *PrsClassCpp(CCmpCtrl &cc,int64_t keyword,int64_t flags,uint8_t is_extern);
+extern "C" CHashFun *PrsFunJoinCpp(CCmpCtrl &cc,CHashClass *result,const char *name,int64_t flags);
+
+inline void *PrsMemory(void *p)
+{
+  if (!p)
+    RaiseHolyC(0x6D654D74754FULL);
+  return p;
+}
+
 extern "C" void PrsPushCpp(CPrsStkABI &ps,int64_t val);
 extern "C" int64_t PrsPopCpp(CPrsStkABI &ps);
 extern "C" void OptSetNOP1Cpp(CIntermediateCodeABI &i);
