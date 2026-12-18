@@ -292,8 +292,9 @@ static void ICBitOps(CCodeOut &out,CICode op,const CBranchMemory &mem,uint8_t in
       --ins.count;
     if (!out.RipInstruction(ins,mem.symbol,mem.address.disp,immediate))
       out.failed=true;
+    // TEST carries a mask. BT and its updates carry the bit number.
     if (immediate)
-      out.Bytes(bit);
+      out.Bytes(ins.bytes[ins.count]);
   } else
     out.Instruction(ins);
   if (used)

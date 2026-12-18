@@ -75,6 +75,17 @@ I64 MixNested()
   return MixSet(30,9)+MinI64(MixSet(5,8),mix_slot);
 }
 
+I64 MixBranch()
+{
+  I64 r=0;
+  if (Bt(&mix_slot,0)) r|=1;
+  if (!Bt(&mix_slot,1)) r|=2;
+  if (Bt(&mix_slot,7)) r|=4;
+  if (Bt(&mix_slot,8)) r|=8;
+  if (Bt(&mix_slot,63)) r|=16;
+  return r;
+}
+
 U0 MixTest()
 {
   I64 bits=0,a,b,c,r,saved;
@@ -117,6 +128,10 @@ U0 MixTest()
   a=23;
   r=MixDivSmall(&a,5);
   if (a==4 && r==3) bits|=16384;
+  mix_slot=0x8000000000000181;
+  r=MixBranch;
+  mix_slot=2;
+  if (r==31 && !MixBranch) bits|=32768;
   "Folded pairs %X DONE\n",bits;
 }
 MixTest;
