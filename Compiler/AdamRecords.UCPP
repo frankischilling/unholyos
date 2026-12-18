@@ -1001,7 +1001,7 @@ bool CmpAdamSourceLinks(CHashTable *table)
         DebugBase,KernelDump,RawOutput,Debugger,DebuggerEntry,DebugBits,RawBits,
         ModeBits,RawDisplay,Proc,ProcBoot,ProcJob,TaskDeath,Jobs,JobResult,JobTask,
         TaskMisc,BlkPool,JobText,JobMsg,JobCompile,JobFile,JobServer,TaskSpawn,
-        MsgInput,KeyPrompt};
+        MsgInput,KeyPrompt,TaskCall,TaskView,WinView,MathRand};
   const struct {
     const char *file,*index;
   } sections[]{
@@ -1066,8 +1066,12 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"Doc/Source/Kernel/KTask.HC.Z","Task;Job/Exe;Task/Job/Exe;MultiCore"},
     {"Doc/Source/Kernel/SerialDev/Message.HC.Z","Keyboard Devices;Char/Input;StdIn"},
     {"Doc/Source/Kernel/StrB.HC.Z","Keyboard Devices;Char/Input;StdIn"},
+    {"Doc/Source/Kernel/KTask.HC.Z","Call"},
+    {"Doc/Source/Kernel/KTask.HC.Z","Task/Misc"},
+    {"Doc/Source/Kernel/Display.HC.Z","Task/Misc"},
+    {"Doc/Source/Kernel/KMathB.HC.Z","Math"},
   };
-  static_assert(sizeof(sections)/sizeof(*sections)==KeyPrompt+1);
+  static_assert(sizeof(sections)/sizeof(*sections)==MathRand+1);
   // These links open Terry A. Davis's original declarations and help comments.
   const struct {
     const char *name;
@@ -1165,6 +1169,23 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"XTalkStr",489,JobFile,true}, {"XTalkStrWait",496,JobFile,true},
     {"SrvTaskCont",368,JobServer,true}, {"UserTaskCont",384,JobServer,true},
     {"SrvCmdLine",406,JobServer,false}, {"TaskValidate",22,TaskDeath,true},
+    {"Exit",1,TaskDeath,true},
+    {"BirthWait",31,TaskDeath,true},
+    {"DeathWait",38,TaskDeath,true},
+    {"CallStkGrow",110,TaskCall,true},
+    {"TaskDerivedValsUpdate",286,TaskView,true},
+    {"ExeCmdLine",302,JobServer,true},
+    {"TaskQueIns",287,Scheduler,true},
+    {"TaskQueRem",301,Scheduler,true},
+    {"WinDerivedValsUpdate",93,WinView,true},
+    {"RandI16",77,MathRand,true},
+    {"RandU16",87,MathRand,true},
+    {"RandI32",97,MathRand,true},
+    {"RandU32",107,MathRand,true},
+    {"RandI64",117,MathRand,true},
+    {"RandU64",127,MathRand,true},
+    {"Rand",137,MathRand,true},
+    {"Seed",147,MathRand,true},
     {"Kill",48,TaskDeath,true}, {"Suspend",77,TaskDeath,true},
     {"IsSuspended",91,TaskDeath,true}, {"UserCmdLine",414,TaskDeath,true},
     {"User",424,TaskDeath,true}, {"Spawn",242,TaskSpawn,true},

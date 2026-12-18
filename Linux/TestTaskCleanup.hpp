@@ -58,6 +58,10 @@ static void VerifyTaskCleanup(CCharacterGraphicsTest &test, unsigned cpus)
     test.wait_text("Job result F DONE");
     std::cout << "Job result F DONE\n";
   }
+  test.upload(fs::absolute("Linux/Fixtures/TaskStateProbe.HC"), true, true, true);
+  test.cmd("    TaskStateRun;");
+  test.wait_text("Task state 1FFF DONE");
+  std::cout << "Task state 1FFF DONE\n";
   test.cmd("6*7;");
   test.wait_text("ans=0x0000002A=42");
   std::cout << "Task cleanup matched " << count << " checks and "

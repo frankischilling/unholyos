@@ -21,6 +21,23 @@ constexpr char Messages[]="Messages";
 constexpr char MsgInput[]="Keyboard Devices;Char/Input;StdIn";
 
 constexpr CBinding bindings[]{
+    {"Exit","KTask.HC.Z,1",TaskDeath,0,0,true},
+    {"BirthWait","KTask.HC.Z,31",TaskDeath,FF_RET1,2,true},
+    {"DeathWait","KTask.HC.Z,38",TaskDeath,FF_RET1,2,true},
+    {"CallStkGrow","KTask.HC.Z,110","Call",FF_ARGPOP|FF_DOT_DOT_DOT,3,true},
+    {"TaskDerivedValsUpdate","KTask.HC.Z,286","Task/Misc",FF_RET1,2,true},
+    {"ExeCmdLine","KTask.HC.Z,302",Jobs,FF_RET1,1,true},
+    {"TaskQueIns","Sched.HC.Z,287",TaskDeath,FF_RET1,2,true},
+    {"TaskQueRem","Sched.HC.Z,301",TaskDeath,FF_RET1,1,true},
+    {"WinDerivedValsUpdate","Display.HC.Z,93","Task/Misc",FF_RET1,1,true},
+    {"RandI16","KMathB.HC.Z,77","Math",0,0,true},
+    {"RandU16","KMathB.HC.Z,87","Math",0,0,true},
+    {"RandI32","KMathB.HC.Z,97","Math",0,0,true},
+    {"RandU32","KMathB.HC.Z,107","Math",0,0,true},
+    {"RandI64","KMathB.HC.Z,117","Math",0,0,true},
+    {"RandU64","KMathB.HC.Z,127","Math",0,0,true},
+    {"Rand","KMathB.HC.Z,137","Math",0,0,true},
+    {"Seed","KMathB.HC.Z,147","Math",FF_RET1,2,true},
     {"TaskRstAwaitingMsg","Job.HC.Z,25",Jobs,FF_RET1,1,true},
     {"TaskExe","Job.HC.Z,39",Jobs,FF_RET1,4,true},
     {"JobsHndlr","Job.HC.Z,349",Jobs,FF_RET1,2,true},

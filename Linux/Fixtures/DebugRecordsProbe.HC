@@ -26,6 +26,9 @@ U0 DebugRecordsProbe()
     checks|=4;
   SysDbg(old);
   if (!Fs->bpt_lst) {
+    // The scheduler rearms listed breakpoints on return to this task.
+    PUSHFD
+    CLI
     MemSet(buf,0x41,3);
     if (!BptS(buf) && buf[0]==0xCC && BptS(buf) &&
         (a=BptFind(buf)) && a->addr==buf && a->val==0x41 && !a->next)
@@ -41,6 +44,7 @@ U0 DebugRecordsProbe()
     BptS(buf);
     if (B2==2 && !Fs->bpt_lst && buf[0]==0x41 && !B2)
       checks|=128;
+    POPFD
   }
   "Debug records %X DONE\n",checks;
 }

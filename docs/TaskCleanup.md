@@ -64,6 +64,13 @@ The two-CPU run also queues two jobs on CPU 1. The first yields beyond the
 delay and the second checks that Seth freed the child between jobs.
 Compare `checks.bin` for each CPU count.
 
+`Linux/Fixtures/TaskStateProbe.HC` uses a private task ring to check that
+insertion and removal leave the window update flag alone. It also checks
+both update modes on the running task, seeds a separate task, and compares
+all seven random results from seed 3, including the F64 bits. A final
+sleep lets the scheduler rearm a breakpoint on a local byte. Both systems
+print `Task state 1FFF DONE` when all 13 checks pass.
+
 `Linux/Fixtures/TaskBindingsProbe.HC` checks visibility, help indexes,
 function flags and storage aliases. It spawns a child that resolves two
 imports, drains an empty input queue, resumes at a saved instruction
