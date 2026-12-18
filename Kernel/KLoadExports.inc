@@ -728,6 +728,7 @@
       KERNEL_EXPORT("DrawGrabMs", reinterpret_cast<uintptr_t>(DrawGrabMsHC))
       KERNEL_EXPORT("PaletteSetStd", reinterpret_cast<uintptr_t>(PaletteSetStdHC))
       KERNEL_EXPORT("SYS_POW", reinterpret_cast<uintptr_t>(SYS_POW))
+      KERNEL_EXPORT("_SQR", reinterpret_cast<uintptr_t>(_SQR))
       KERNEL_EXPORT("_SIGN", reinterpret_cast<uintptr_t>(_SIGN))
       KERNEL_EXPORT("Sign", reinterpret_cast<uintptr_t>(_SIGN))
       KERNEL_EXPORT("_ROUND", reinterpret_cast<uintptr_t>(_ROUND))

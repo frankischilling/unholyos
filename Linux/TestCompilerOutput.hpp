@@ -890,7 +890,9 @@ constexpr CTextProbe backend_aot_probes[]{
 
 constexpr CTextProbe adam_math_probes[]{
     {"adam-math","/AdamMathProbe.HC","","Adam math ","Adam math ",
-     "Adam math 1FFF\n",{},true}};
+     "Adam math 1FFF\n",{},true},
+    {"math-entry","/MathEntryProbe.HC","","Math entries ","DONE",
+     "Math entries FF DONE\n",{},true}};
 constexpr CTextProbe adam_math_aot_probes[]{
     {"adam-math-aot","/AdamMathAOTProbe.HC","","Adam math AOT compile ","Adam math AOT load ",
      "Adam math AOT compile 0\nAdam math 1FFF\nAdam math AOT load 1\n",{},true}};

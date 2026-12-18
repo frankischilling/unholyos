@@ -6,6 +6,21 @@ GLOBAL SeedHC
 SECTION .text
 BITS 64
 
+GLOBAL ClampHC,MinHC,MaxHC,Pow10I64HC,FloorU64HC,CeilU64HC
+GLOBAL RoundI64HC,FloorI64HC,CeilI64HC
+EXTERN ClampCpp,MinCpp,MaxCpp,Pow10I64Cpp,FloorU64Cpp,CeilU64Cpp
+EXTERN RoundI64Cpp,FloorI64Cpp,CeilI64Cpp
+
+HOLYC_CPP ClampHC,ClampCpp,3
+HOLYC_CPP MinHC,MinCpp,2
+HOLYC_CPP MaxHC,MaxCpp,2
+HOLYC_CPP Pow10I64HC,Pow10I64Cpp,1
+HOLYC_CPP FloorU64HC,FloorU64Cpp,2
+HOLYC_CPP CeilU64HC,CeilU64Cpp,2
+HOLYC_CPP RoundI64HC,RoundI64Cpp,2
+HOLYC_CPP FloorI64HC,FloorI64Cpp,2
+HOLYC_CPP CeilI64HC,CeilI64Cpp,2
+
 ; Each zero-argument function in Terry A. Davis's Kernel/KMathB.HC has
 ; its own address. Both ABIs return the extended value or F64 bits in RAX.
 %macro RAND_ENTRY 1

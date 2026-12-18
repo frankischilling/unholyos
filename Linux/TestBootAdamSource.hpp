@@ -4,6 +4,7 @@
 #include "../Adam/Gr/SpriteMesh.UHPP"
 #include "../Kernel/NativeSourceMap.UHPP"
 #include "TestBootJobHeaders.hpp"
+#include "TestBootMathHeaders.hpp"
 
 constexpr std::string_view adam_doc_defines[]{
     "DD_TEMPLEOS_AGE", "DD_TEMPLEOS_LOC", "DD_KERNEL", "DD_KERNEL_END",
@@ -297,6 +298,7 @@ public:
     Check(adam_runtime.contains("CInit"),"Missing compiler initialization header");
     Check(block_defines.size()==11,"Missing block pool definition");
     Check(job_symbols.size()==std::size(JobHeaders::bindings),"Missing job or input binding");
+    Check(math_symbols.size()==std::size(MathHeaders::bindings),"Missing math binding");
     Check(task_symbols.size()==std::size(task_bindings),
           "Missing task or loader declarations");
     Check(report_symbols.size()==std::size(reports),
@@ -459,7 +461,7 @@ private:
   std::map<std::string,CDebugDeclaration> kernel_debug;
   std::set<std::string> sound_functions,sound_defines,shortcut_functions,screen_functions;
   std::set<std::string> recording_functions,speaker_functions;
-  std::set<std::string> job_symbols;
+  std::set<std::string> job_symbols,math_symbols;
   bool JobBinding(const std::string &name,const std::array<uint64_t,21> &fun)
   {
     for (const auto &entry:JobHeaders::bindings)
@@ -1624,7 +1626,8 @@ private:
                   }
             }
             Members(fun[11],0,handlers,fun[3]);
-            if (TaskBinding(name,type,fun[3],fun[19],fun[10]>>48,fun[6]) || JobBinding(name,fun))
+            if (TaskBinding(name,type,fun[3],fun[19],fun[10]>>48,fun[6]) ||
+                JobBinding(name,fun) || MathHeaders::Match(vm,*boot_symbols,name,fun,math_symbols))
               adam_runtime.insert(name);
             else if (name=="CInit") {
               Check(fun[3] && ReadGuestName(vm,fun[3])=="FL:::/Doc/Source/Compiler/CMain.HC.Z,691" &&
