@@ -31,41 +31,60 @@ void LexSourceInit(CCmpCtrl &cc, CLexFile &file, const char *src, int64_t flags,
   file.depth = -1;
 }
 
-static void LexFilePop(CCmpCtrl &cc)
+static CLexFile *LexFilePush(CCmpCtrl &cc,bool backup=false)
+{
+  auto *file=reinterpret_cast<CLexFile *>(
+      CAlloc(sizeof(CLexFile),CurrentTask()->data_heap));
+  if (!file)
+    return nullptr;
+  if (backup)
+    LexBackupLastChar(cc);
+  file->next=cc.lex_include_stk;
+  file->depth=file->next ? file->next->depth+1 : -1;
+  return cc.lex_include_stk=file;
+}
+
+extern "C" CLexFile *LexFilePushCpp(CCmpCtrl &cc)
+{
+  if (auto *file=LexFilePush(cc))
+    return file;
+  RaiseHolyC(OUT_MEM);
+}
+
+extern "C" CLexFile *LexFilePopCpp(CCmpCtrl &cc)
 {
   auto *file = cc.lex_include_stk;
+  if (!file)
+    return nullptr;
   cc.lex_include_stk = file->next;
   if (file->next || !(cc.flags & CCF_DONT_FREE_BUF)) {
-    if (file->doc)
-      DocDelCpp(file->doc);
-    else
+    // An empty native document has neither source entries nor a byte buffer.
+    if ((file->flags&LFSF_DOC) || (!file->buf && file->doc)) {
+      if (file->doc)
+        DocDelCpp(file->doc);
+    } else
       Free(const_cast<char *>(file->buf));
   }
   Free(const_cast<char *>(file->full_name));
   Free(file);
+  return cc.lex_include_stk;
 }
 
-static CLexFile *LexFilePush(CCmpCtrl &cc, char *name)
+static CLexFile *LexSourcePush(CCmpCtrl &cc,char *name)
 {
   if (!name)
     return nullptr;
-  auto *file = reinterpret_cast<CLexFile *>(
-      CAlloc(sizeof(CLexFile), CurrentTask()->data_heap));
+  auto *file=LexFilePush(cc,true);
   if (!file)
     return nullptr;
-  auto *parent = cc.lex_include_stk;
-  LexBackupLastChar(cc);
-  file->next = parent;
   file->full_name = name;
   file->line_num = 1;
-  file->depth = parent->depth + 1;
-  cc.lex_include_stk = file;
   return file;
 }
 
 bool LexIncludeStr(CCmpCtrl &cc, char *name, char *src, int64_t flags)
 {
-  auto *file = LexFilePush(cc, name);
+  auto *file = LexSourcePush(cc, name);
   if (!file) {
     Free(name);
     Free(src);
@@ -74,6 +93,14 @@ bool LexIncludeStr(CCmpCtrl &cc, char *name, char *src, int64_t flags)
   file->flags = flags;
   file->buf = file->buf_ptr = file->line_start = cc.cur_buf_ptr = src;
   return true;
+}
+
+extern "C" void LexIncludeStrCpp(CCmpCtrl &cc,const char *abs_filename,char *src,
+                                 uint8_t actual_file)
+{
+  auto *name=StrNew(actual_file?abs_filename:blkdev.tmp_filename,CurrentTask()->data_heap);
+  if (!LexIncludeStr(cc,name,src,0))
+    RaiseHolyC(OUT_MEM);
 }
 
 static void LexDocSource(CCmpCtrl &cc,CLexFile &file,CDoc &doc,
@@ -119,7 +146,7 @@ bool LexAttachDoc(CCmpCtrl &cc, CDoc &doc, CLexFile *root, CDocEntryBase *entry,
   auto *file=root;
   if (!file) {
     auto *name=StrNew(doc.filename.name,CurrentTask()->data_heap);
-    file=LexFilePush(cc,name);
+    file=LexSourcePush(cc,name);
     if (!file) {
       Free(name);
       return false;
@@ -138,7 +165,7 @@ bool LexAttachDoc(CCmpCtrl &cc, CDoc &doc, CLexFile *root, CDocEntryBase *entry,
 void LexSourceDel(CCmpCtrl &cc)
 {
   while (cc.lex_include_stk && cc.lex_include_stk->next)
-    LexFilePop(cc);
+    LexFilePopCpp(cc);
   LinkedLstDelCpp(cc.lex_prs_stk);
   cc.lex_prs_stk = nullptr;
   Free(const_cast<char *>(cc.cur_str));
@@ -193,7 +220,7 @@ extern "C" void CmpCtrlDelCpp(CCmpCtrl *cc)
   if (!cc)
     return;
   while (cc->lex_include_stk)
-    LexFilePop(*cc);
+    LexFilePopCpp(*cc);
   LexSourceDel(*cc);
   Free(cc);
 }
@@ -211,7 +238,7 @@ extern "C" int64_t CmpCtrlSizeCpp(const CCmpCtrl *cc)
   return size+MSize2(cc->cur_str)+MSize2(cc);
 }
 
-static CDoc *LexDocRead(const char *filename, uint64_t flags)
+extern "C" CDoc *LexDocReadCpp(const char *filename, uint64_t flags)
 {
   auto *doc=DocNewCpp(filename,nullptr);
   if (doc) {
@@ -230,7 +257,7 @@ extern "C" void LexAttachDocCpp(CCmpCtrl &cc, CLexFile *file, CDoc *doc,
 {
   bool owns_doc=!doc;
   if (!doc && filename)
-    doc=LexDocRead(filename,DOCF_DBL_DOLLARS);
+    doc=LexDocReadCpp(filename,DOCF_DBL_DOLLARS);
   if (!doc)
     LexExceptCpp(cc,"Cannot read source document at ");
   const auto offset=col<0 ? 0 : col>UINT32_MAX ? UINT32_MAX : uint32_t(col);
@@ -249,11 +276,11 @@ extern "C" void LexAttachDocCpp(CCmpCtrl &cc, CLexFile *file, CDoc *doc,
   RaiseHolyC(OUT_MEM);
 }
 
-static bool LexDollar(CCmpCtrl &cc, CLexFile &file, CDocEntryBase &entry)
+extern "C" int64_t LexDollarCpp(CCmpCtrl &cc,CDoc *doc,CDocEntryBase &entry)
 {
   if (!(cc.flags & CCF_IN_QUOTES))
     return false;
-  auto *plain = Doc2PlainTextCpp(file.doc, &entry);
+  auto *plain = Doc2PlainTextCpp(doc, &entry);
   if (!plain)
     RaiseHolyC(OUT_MEM);
   uint64_t arg = reinterpret_cast<uintptr_t>(plain);
@@ -264,6 +291,13 @@ static bool LexDollar(CCmpCtrl &cc, CLexFile &file, CDocEntryBase &entry)
   Free(const_cast<char *>(cc.dollar_buf));
   cc.dollar_buf = dollar;
   cc.dollar_cnt = 2;
+  return true;
+}
+
+static bool LexDollarSource(CCmpCtrl &cc,CLexFile &file,CDocEntryBase &entry)
+{
+  if (!LexDollarCpp(cc,file.doc,entry) || !*cc.dollar_buf)
+    return false;
   file.line_num = int64_t{entry.y} + 1;
   cc.cur_buf_ptr = file.buf_ptr = cc.dollar_buf;
   return true;
@@ -280,7 +314,7 @@ static int64_t LexDocChar(CCmpCtrl &cc, CLexFile &file)
     if (type == DOCT_MARKER || type == DOCT_CURSOR)
       continue;
     if (type == DOCT_TEXT) {
-      if ((base->de_flags & ~text_flags) && LexDollar(cc, file, *base))
+      if ((base->de_flags & ~text_flags) && LexDollarSource(cc, file, *base))
         return LEX_RESCAN;
       if (base->tag && *base->tag) {
         cc.cur_buf_ptr = file.buf_ptr = base->tag;
@@ -289,7 +323,7 @@ static int64_t LexDocChar(CCmpCtrl &cc, CLexFile &file)
       continue;
     }
     if (type != DOCT_NEW_LINE && type != DOCT_TAB && type != DOCT_INS_BIN &&
-        type != DOCT_INS_BIN_SIZE && LexDollar(cc, file, *base))
+        type != DOCT_INS_BIN_SIZE && LexDollarSource(cc, file, *base))
       return LEX_RESCAN;
 
     cc.cur_buf_ptr = file.buf_ptr = lex_zeros;
@@ -376,8 +410,7 @@ int64_t LexGetChar(CCmpCtrl &cc)
         cc.cur_buf_ptr=file->buf_ptr=file->buf=file->line_start=buf;
         continue;
       }
-      LexFilePop(cc);
-      file = cc.lex_include_stk;
+      file = LexFilePopCpp(cc);
       cc.cur_buf_ptr = file->buf_ptr;
       if (file->last_U16) {
         ch=file->last_U16;
@@ -561,28 +594,53 @@ static int64_t LexLimitError(CCmpCtrl &cc, bool raw, const char *message)
 static int64_t LexCharConst(CCmpCtrl &cc, bool raw)
 {
   uint64_t value = 0;
-  int64_t ch = LexGetChar(cc);
-  for (int i = 0; i < 8 && ch && ch != '\''; ++i) {
+  for (int i=0;i<8;++i) {
+    const auto ch=LexGetChar(cc);
+    if (!ch || ch=='\'')
+      break;
     uint8_t byte = ch;
     if (ch == '\\')
       byte = LexEscape(cc);
     else if (ch == '$' && LexGetChar(cc) != '$')
       cc.flags |= CCF_USE_LAST_U16;
     value |= uint64_t{byte} << (i * 8);
-    ch = LexGetChar(cc);
   }
-  if (ch && ch != '\'')
-    return LexLimitError(cc, raw, "Char const limited to 8 chars at ");
+  // Lex.HC tests the last character read, including an escaped eighth quote.
+  if (cc.last_U16!='\'') {
+    auto ch=LexGetChar(cc);
+    if (ch && ch!='\'')
+      return LexLimitError(cc,raw,"Char const limited to 8 chars at ");
+  }
   cc.cur_i64 = static_cast<int64_t>(value);
   return LexEnd(cc, TK_CHAR_CONST);
 }
 
-static int64_t LexString(CCmpCtrl &cc)
+extern "C" int64_t LexInStrCpp(CCmpCtrl &cc,char *buf,int64_t size,uint8_t *done)
 {
-  cc.flags |= CCF_IN_QUOTES;
-  CLexBuffer text;
-  int64_t ch;
-  while ((ch = LexGetChar(cc)) && ch != '"') {
+  int64_t i=0;
+  *done=true;
+  while (i+1<size) {
+    // Keep escapes, lookahead, echo and line changes in LexGetChar.
+    if (cc.cur_buf_ptr && !(cc.flags&CCF_USE_LAST_U16) && !(cc.opts&OPTF_ECHO)) {
+      const char *p=cc.cur_buf_ptr;
+      while (i+1<size) {
+        const auto byte=static_cast<uint8_t>(*p);
+        if (byte<' ' || byte=='"' || byte=='\\' || byte=='$')
+          break;
+        buf[i++]=*p++;
+      }
+      if (p!=cc.cur_buf_ptr) {
+        cc.cur_buf_ptr=p;
+        cc.last_U16=static_cast<uint8_t>(p[-1]);
+        if (i+1==size)
+          break;
+      }
+    }
+    auto ch=LexGetChar(cc);
+    if (!ch || ch=='"') {
+      buf[i++]=0;
+      return i;
+    }
     if (ch == '\\')
       ch = LexEscape(cc);
     else if (ch == '$') {
@@ -593,16 +651,38 @@ static int64_t LexString(CCmpCtrl &cc)
         cc.flags |= CCF_USE_LAST_U16;
       }
     }
-    if (!text.Put(static_cast<char>(ch))) {
-      cc.flags &= ~CCF_IN_QUOTES;
-      return cc.token = TK_ERROR;
+    buf[i++]=ch;
+  }
+  *done=false;
+  return i;
+}
+
+static int64_t LexString(CCmpCtrl &cc)
+{
+  cc.flags|=CCF_IN_QUOTES;
+  char buf[STR_LEN];
+  uint8_t done;
+  size_t size=LexInStrCpp(cc,buf,sizeof(buf),&done);
+  char *str;
+  if (done) {
+    str=reinterpret_cast<char *>(MAlloc(size,CurrentTask()->data_heap));
+    if (str)
+      MemCpy(str,buf,size);
+  } else {
+    CLexBuffer text;
+    for (;;) {
+      if (!text.Append(buf,size)) {
+        cc.flags&=~CCF_IN_QUOTES;
+        return cc.token=TK_ERROR;
+      }
+      if (done)
+        break;
+      size=LexInStrCpp(cc,buf,sizeof(buf),&done);
     }
+    size=text.Size();
+    str=text.TakeString();
   }
   cc.flags &= ~CCF_IN_QUOTES;
-  if (!text.Put(0))
-    return cc.token = TK_ERROR;
-  auto size = text.Size();
-  auto *str = text.TakeString();
   if (!str)
     return cc.token = TK_ERROR;
   Free(const_cast<char *>(cc.cur_str));
@@ -1005,7 +1085,7 @@ static bool LexIncludeFile(CCmpCtrl &cc, char *name)
     auto *src = name ? FileReadCpp(name, nullptr, nullptr) : nullptr;
     return LexIncludeStr(cc, name, reinterpret_cast<char *>(src), 0);
   }
-  auto *doc = name ? LexDocRead(name,DOCF_DBL_DOLLARS) : nullptr;
+  auto *doc = name ? LexDocReadCpp(name,DOCF_DBL_DOLLARS) : nullptr;
   Free(name);
   if (!doc)
     return false;

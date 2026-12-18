@@ -8497,6 +8497,23 @@ control bytes, lookahead, echo and transitions between input buffers.
 `Lex`. The DVD includes Terry A. Davis's original
 `Demo/Templates/Lex1.HC` and `Demo/Templates/Registry1.HC`.
 
+`Compiler/Lex.UCPP` follows `Compiler/Lex.HC` for the include stack and
+quoted strings. `LexFilePush` links an empty record. `LexIncludeStr`
+saves the parent's lookahead with `LexBackupLastChar` before pushing
+the source. `LexFilePop` returns the parent, and `LexGetChar` restores
+the position and pending character when it reaches the end of an include.
+`LexDocRead` reads a source document. Inside quotes, `LexDollar` builds
+the escaped text and the document reader sets the source position.
+
+`LexInStr` reserves the last byte of each buffer and counts the terminator
+only in the final chunk. Ordinary bytes go straight into the buffer.
+The lexer allocates a short string once and grows a temporary buffer for
+strings that span chunks. A character constant ending with an escaped
+eighth quote leaves the following quote in the stream, as in `Lex.HC`.
+`Linux/Fixtures/LexStreamProbe.HC` checks these cases and the include
+stack in `make test-function-records-source`. The stock DVD test uses
+`TestBoot --lex-stream-reference`.
+
 `Adam/MakeAdam.UCPP` imports `TaskMemAlloced` and `TaskMemUsed` from
 `Adam/AMem.HC` along with `LowPass1` and the 27 solver routines
 from `Adam/AMathODE.HC`.

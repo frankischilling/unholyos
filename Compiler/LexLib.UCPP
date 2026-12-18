@@ -2,7 +2,7 @@
 #include "CompilerA.UHPP"
 #include "Lex.UHPP"
 
-void LexBackupLastChar(CCmpCtrl &cc)
+extern "C" void LexBackupLastChar(CCmpCtrl &cc)
 {
   auto *tmpf=cc.lex_include_stk;
   tmpf->buf_ptr=cc.cur_buf_ptr;

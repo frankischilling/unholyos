@@ -6,3 +6,4 @@ ParameterSeparatorProbe
 VarInitStringProbe
 VarInitRuntimeProbe
 MemberListProbe
+LexStreamProbe
