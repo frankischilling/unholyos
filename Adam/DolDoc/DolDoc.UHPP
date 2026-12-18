@@ -197,8 +197,8 @@ extern "C" void EdCodeToolsCpp(CDoc *doc);
 extern "C" void EdInsWidgetWizCpp(CDoc *doc);
 extern "C" void TemplateCtrlSliderCpp(CDoc *doc);
 extern "C" int64_t PopUpReplaceSkipAllCancelCpp(const char *header,const char *footer);
-int64_t EdFindReplace(CDoc &doc);
-void EdGoToLine(CDoc &doc);
+extern "C" int64_t EdFindReplace(CDoc &doc);
+extern "C" void EdGoToLine(CDoc &doc);
 extern "C" bool DocFindCpp(CDoc *doc, int64_t start_line_num, const char *needle,
                            int64_t match);
 extern "C" bool DocAnchorFindCpp(CDoc *doc, const char *needle);

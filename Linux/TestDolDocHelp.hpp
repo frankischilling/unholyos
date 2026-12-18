@@ -33,6 +33,10 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.key("shift-esc");
   test.wait_text("/Home>");
   test.enter_setup(R"(Ed("MN:DocGoToLine");)");
+  test.wait_text("public Bool DocGoToLine(CDoc *doc");
+  test.snapshot("doldoc-find-link");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("FF:::/Kernel/KUtils.asm,DocGoToLineHC:2");)");
   test.wait_text("HOLYC_CPP DocGoToLineHC,DocGoToLineCpp");
   test.snapshot("doldoc-wrapper-link");
   test.key("shift-esc");
@@ -113,6 +117,9 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:EdMoreCB","Adam/DolDoc/DocEd.asm");
   verify_source("MN:DocCaptureUndo","Adam/DolDoc/DocFile.asm");
   verify_source("MN:EdLinkCvt","Doc/Source/Adam/DolDoc/DocLink.HC.Z");
+  verify_source("MN:CEdFindText","Kernel/KernelA.HH.Z");
+  verify_source("MN:CEdLineGoTo","Doc/Source/Adam/DolDoc/DocFind.HC.Z");
+  verify_source("MN:RIGHT_ED","Doc/Source/Adam/DolDoc/DocTerm.HC.Z");
   test.enter_setup(R"(Ed("MN:EdLinkCvt");)");
   test.wait_text("public I64 EdLinkCvt(");
   test.key("shift-esc");

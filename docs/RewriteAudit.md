@@ -71,6 +71,13 @@ visibility, and compares the click handlers installed by `DocNew` and
 `DocTermNew` with their HolyC addresses. The original files live under
 `::/Doc/Source/Adam/DolDoc` on the UnholyOS DVD.
 
+The boot test checks another 12 functions from `DocFind.HC`, the two
+editor form classes, the ten terminal menu choices and the three replace
+dialog choices. `EdGoToLine` uses the same form as Ctrl+G. The compiler
+module exports the HolyC entry and imports the C++ function from the kernel.
+`make test-doc-find` opens the form both ways, checks the cursor and exercises
+search, selection, replacement and filtering.
+
 ### Documents and menus
 
 All 113 reference `.DD` files have the original tracked path.

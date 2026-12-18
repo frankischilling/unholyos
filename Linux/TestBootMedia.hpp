@@ -244,7 +244,7 @@ constexpr std::string_view compiler_public_names[]{
     "SpriteSideBarTask", "SpriteTransform", "PopUpGetStr2", "PopUpGetStr",
     "DocEntryDel", "DocEntryCopy", "DocInsEntry", "DocUpdateTaskDocs",
     "DocUndoDel", "DocUndoCntSet", "DocCaptureUndo", "DocUndoRestore",
-    "PopUpReplaceSkipAllCancel", "EdFindReplace", "EdUndoFilter",
+    "PopUpReplaceSkipAllCancel", "EdFindReplace", "EdGoToLine", "EdUndoFilter",
     "DrawCtrls", "WinCursorPosSet", "ACDFillin", "ACDDef", "ACFillIn", "ACMan",
     "ACHashAdd", "ACSingleFileAdd", "ACMainFileLstTraverse", "ACDDictWordsAdd",
     "ACDocRst", "ACSkipCrap", "ACPriorWordInStr", "ACFillInAdd", "ACPutChoices",
@@ -608,7 +608,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "D3MulEquCpp", "D3NormBits", "D3NormSqrBits", "D3SubCpp",
       "D3SubEquCpp", "KillCpp", "MPInt", "SuspendCpp"};
   constexpr std::string_view doc_output_imports[]{
-      "DocUndoRestore", "DocUndoDel", "EdFindReplace", "EdUndoFilter",
+      "DocUndoRestore", "DocUndoDel", "EdFindReplace", "EdGoToLine", "EdUndoFilter",
       "PopUpReplaceSkipAllCancelCpp",
       "DocEntryNewTag", "DocRemSoftNewLines", "DocPutKeyCpp", "CallHolyC3", "Yield"};
   constexpr std::string_view iso_writer_imports[]{

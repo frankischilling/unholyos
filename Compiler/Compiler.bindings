@@ -581,6 +581,7 @@ export PopUpRangeF64ExpHC PopUpRangeF64Exp
 export PopUpRangeF64LogHC PopUpRangeF64Log
 export PopUpReplaceSkipAllCancelHC PopUpReplaceSkipAllCancel
 export EdFindReplaceHC EdFindReplace
+export EdGoToLineHC EdGoToLine
 export EdUndoFilterHC EdUndoFilter
 export DocGetStr2HC DocGetStr2
 
@@ -762,7 +763,8 @@ import native DocWriteCpp __unholyos_sysv.DocWriteCpp
 import native EdCurU8Cpp __unholyos_sysv.EdCurU8Cpp
 import native EdGoToFunCpp __unholyos_sysv.EdGoToFunCpp
 import native PopUpReplaceSkipAllCancelCpp __unholyos_sysv.PopUpReplaceSkipAllCancelCpp
-import native _Z13EdFindReplaceR4CDoc __unholyos_sysv.EdFindReplace
+import native EdFindReplace __unholyos_sysv.EdFindReplace
+import native EdGoToLine __unholyos_sysv.EdGoToLine
 import native _Z12EdUndoFilterR4CDoc __unholyos_sysv.EdUndoFilter
 import native EdReplaceCpp __unholyos_sysv.EdReplaceCpp
 import native EdSelAllCpp __unholyos_sysv.EdSelAllCpp

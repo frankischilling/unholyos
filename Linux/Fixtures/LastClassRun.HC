@@ -19,6 +19,9 @@ U0 LastClassRun()
   if (data)
     res|=4;
   DocMax(old_max);
+  // ClassRep can print a CH_CURSOR byte from a saved caller's machine code.
+  // Keep this test result below both reports.
+  DocBottom(doc);
   "LastClass reports %X\n",res;
 }
 
