@@ -982,6 +982,24 @@ and as a loaded module. The corresponding stock DVD runs use
 emits each block. `AOTGlblsResolve` handles references to later blocks.
 JIT assembly publishes its labels after resolving the block.
 
+`Compiler/CMain.UCPP` implements the two assembly fixup calls from
+`Compiler/CMain.HC`. `CmpFixUpJITAsm` applies the address of the block,
+publishes exports in the task hash table and resolves each group of
+imports by its first name. It consumes the block descriptor. The caller
+retains the code buffer. `CmpFixUpAOTAsm` uses the enclosing module's
+offset instead. It moves absolute sites onto the controller's list and
+appends remaining imports and exports to the parent queue in order.
+Both functions count a goto use on the original label before following
+`CCodeMisc.fwd` through `Compiler/OptLib.UCPP::OptLabelFwd`.
+
+The guest calls use the packed `CAOT` records from `Kernel/KernelA.HH`.
+The native parser still builds its own segment and expression records.
+Both paths share signed range checks and unaligned operand stores.
+Deferred 32-bit displacements in `AsmResolve` retain the reference's
+truncation rule. `AsmFixProbe.HC` exercises both calls from source and
+loaded code. The DVD comparisons use `TestBoot --asm-fix-reference`
+and `TestBoot --asm-fix-module-reference`.
+
 In top-level AOT assembly, `CAsm::SymbolRef` and `GlobalLabel` follow
 `Compiler/PrsExp.HC` at `pu_new_sys_sym` and `Compiler/Asm.HC::PrsAsmBlk`.
 The first reference or definition puts the label in the project hash

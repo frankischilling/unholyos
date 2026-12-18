@@ -228,6 +228,7 @@ export MemberLstCmpHC MemberLstCmp
 export MemberLstDelHC MemberLstDel
 export ClassMemberLstDelHC ClassMemberLstDel
 export MemberLstSizeHC MemberLstSize
+export OptLabelFwdHC OptLabelFwd
 export OptClassFwdHC OptClassFwd
 export InstEntriesCompareHC InstEntriesCompare
 export InstEntryFindHC InstEntryFind
@@ -282,6 +283,8 @@ export AsmLineLstHC AsmLineLst
 export AsmResolveHC AsmResolve
 export AOTLocalsResolveHC AOTLocalsResolve
 export AOTGlblsResolveHC AOTGlblsResolve
+export CmpFixUpJITAsmHC CmpFixUpJITAsm
+export CmpFixUpAOTAsmHC CmpFixUpAOTAsm
 export AsmUnresolvedAddHC AsmUnresolvedAdd
 export PrsAsmImmHC PrsAsmImm
 export PrsAsmArgHC PrsAsmArg

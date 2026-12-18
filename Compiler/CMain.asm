@@ -6,6 +6,8 @@ GLOBAL CmpHC,ExePutSHC,ExeFileHC,StreamExePrintHC
 EXTERN CmpCpp,ExePutSCpp,ExeFileCpp,StreamExePrintCpp
 GLOBAL LexStmt2BinHC
 EXTERN LexStmt2BinCpp
+GLOBAL CmpFixUpJITAsmHC,CmpFixUpAOTAsmHC
+EXTERN CmpFixUpJITAsmCpp,CmpFixUpAOTAsmCpp
 GLOBAL ExePrintHC,RunFileHC,ExePutS2HC,ExePrint2HC,ExeFile2HC,RunFile2HC
 EXTERN ExePrintCpp,RunFileCpp,ExePutS2Cpp,ExePrint2Cpp,ExeFile2Cpp,RunFile2Cpp
 GLOBAL CInitHC
@@ -26,6 +28,8 @@ HOLYC_PRINT ExePrint2HC,ExePrint2Cpp,1
 HOLYC_CPP ExeFile2HC,ExeFile2Cpp,2
 HOLYC_PRINT RunFile2HC,RunFile2Cpp,2
 HOLYC_PRINT StreamExePrintHC,StreamExePrintCpp,1,1
+HOLYC_CPP CmpFixUpJITAsmHC,CmpFixUpJITAsmCpp,2
+HOLYC_CPP CmpFixUpAOTAsmHC,CmpFixUpAOTAsmCpp,2
 HOLYC_CPP CInitHC,CInitCpp,0
 HOLYC_CPP InstEntriesCompareHC,InstEntriesCompareCpp,2
 HOLYC_CPP InstEntryFindHC,InstEntryFindCpp,3

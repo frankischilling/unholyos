@@ -173,6 +173,7 @@ constexpr std::string_view compiler_public_names[]{
     "StreamPrint", "StreamDoc", "StreamDir", "MemberMetaData", "MemberMetaFind",
     "MemberFind", "MemberClassBaseFind", "MemberAdd", "MemberLstNew", "MemberLstCmp",
     "MemberLstDel", "ClassMemberLstDel", "MemberLstSize",
+    "OptLabelFwd", "CmpFixUpJITAsm", "CmpFixUpAOTAsm",
     "OptClassFwd", "InstEntriesCompare", "InstEntryFind", "UAsmHashLoad",
     "AsmPrsInsFlags", "AsmHashLoad", "CmpLoadDefines", "CmpFillTables",
     "U", "Ui", "Un", "Option", "GetOption", "PassTrace", "Trace", "Echo", "EdRenumAsm",

@@ -1,4 +1,5 @@
 #include "../Kernel/KernelB.UHPP"
+#include "../Kernel/KLoadRecords.UHPP"
 #include "CompilerA.UHPP"
 
 extern "C" void PrintErrCpp(const char *fmt, int64_t argc, const uint64_t *argv,
@@ -609,6 +610,176 @@ static CBinFile *AOTBinMake(CAOT &aot)
   }
   *patch = IET_END;
   return bfh;
+}
+
+extern "C" CCodeMisc *COCGoToLabelFindCpp(CCmpCtrl &cc,const char *name);
+extern "C" void SysSymImportsResolveCpp(const char *name,int64_t flags);
+extern "C" int64_t UnCpp(const uint8_t *rip,int64_t cnt,int64_t seg_size);
+
+// Compiler/CMain.HC, Terry A. Davis. The low bit of an AAT record
+// selects subtraction. The other bits give log2 of the field width.
+template<typename T>
+static void CmpAdjustField(uint8_t *ptr,uint64_t delta)
+{
+  T value;
+  __builtin_memcpy(&value,ptr,sizeof(value));
+  value+=delta;
+  __builtin_memcpy(ptr,&value,sizeof(value));
+}
+
+static void CmpAdjust(uint8_t *ptr,unsigned width,uint64_t delta)
+{
+  switch (width) {
+  case 1: *ptr+=delta; break;
+  case 2: CmpAdjustField<uint16_t>(ptr,delta); break;
+  case 4: CmpAdjustField<uint32_t>(ptr,delta); break;
+  case 8: CmpAdjustField<uint64_t>(ptr,delta); break;
+  }
+}
+
+static void CmpFixAbs(uint8_t *buf,CAOTAbsAddrABI &a,uint64_t base)
+{
+  if (a.type<8)
+    CmpAdjust(buf+a.rip,1U<<(a.type>>1),a.type&1 ? -base : base);
+}
+
+static void CmpFixSite(CCmpCtrl &cc,uint8_t *ptr,uint8_t type,uint64_t value)
+{
+  auto width=ImportWidth(type);
+  if (!width)
+    return;
+  if (!(type&1)) {
+    value-=reinterpret_cast<uintptr_t>(ptr)+width;
+    if (!AsmBranchFits(value,width))
+      LexExceptCpp(cc,"Branch out of range at ");
+  }
+  AsmWriteField(ptr,value,width);
+}
+
+static void CmpUnresolved(const char *name)
+{
+  auto arg=reinterpret_cast<uintptr_t>(name);
+  PrintCpp("Unresolved Reference:%s\n",1,&arg);
+}
+
+static CCodeMisc *CmpGoToLabel(CCmpCtrl &cc,const char *name)
+{
+  auto *lb=COCGoToLabelFindCpp(cc,name);
+  if (!lb) {
+    CmpUnresolved(name);
+    return nullptr;
+  }
+  ++lb->use_cnt;
+  return OptLabelFwdCpp(lb);
+}
+
+extern "C" void CmpFixUpJITAsmCpp(CCmpCtrl &cc,CAOTABI &aot)
+{
+  auto *buf=aot.buf+aot.rip;
+  auto rip2=reinterpret_cast<uintptr_t>(buf);
+  for (auto *a=aot.abss;a;) {
+    auto *next=a->next;
+    CmpFixAbs(buf,*a,rip2);
+    Free(a);
+    a=next;
+  }
+  auto *head=reinterpret_cast<CAOTImportExport *>(&aot.next_ie);
+  auto *table=CurrentTask()->hash_table;
+  char *str=nullptr;
+  uint64_t value=0;
+  bool resolved=false;
+  for (auto *ie=aot.next_ie;ie!=head;) {
+    auto *next=ie->next;
+    if (ie->str) {
+      Free(str);
+      str=ie->str;
+    }
+    if (IsExport(ie->type)) {
+      auto *sym=reinterpret_cast<CHashExport *>(
+          CAlloc(sizeof(CHashExport),CurrentTask()->data_heap));
+      if (!sym)
+        RaiseHolyC(0x6D654D74754FULL);
+      sym->sym.hash.str=str;
+      str=nullptr;
+      sym->sym.hash.type=HTT_EXPORT_SYS_SYM|HTF_IMM;
+      sym->val=ie->rip+(ie->type&1 ? 0 : rip2);
+      sym->sym.src_link=ie->src_link;
+      ie->src_link=nullptr;
+      HashAdd(&sym->sym.hash,table);
+      SysSymImportsResolveCpp(sym->sym.hash.str,0);
+    } else if (IsImport(ie->type)) {
+      // Only the first record of a group carries a name.
+      if (ie->str) {
+        if (ie->flags&IEF_GOTO_LABEL) {
+          auto *lb=CmpGoToLabel(cc,str);
+          resolved=lb!=nullptr;
+          if (lb)
+            value=reinterpret_cast<uintptr_t>(aot.buf)+reinterpret_cast<uintptr_t>(lb->addr);
+        } else {
+          auto *h=HashFind(str,table,~HTT_IMPORT_SYS_SYM);
+          resolved=h!=nullptr;
+          if (!h)
+            CmpUnresolved(str);
+          else if (h->type&HTT_FUN)
+            value=reinterpret_cast<uintptr_t>(reinterpret_cast<CHashFun *>(h)->exe_addr);
+          else if (h->type&HTT_GLBL_VAR)
+            value=reinterpret_cast<uintptr_t>(reinterpret_cast<CHashGlblVar *>(h)->data_addr);
+          else
+            value=reinterpret_cast<CHashExport *>(h)->val;
+        }
+      }
+      if (resolved)
+        CmpFixSite(cc,buf+ie->rip,ie->type,value);
+    }
+    Free(ie->src_link);
+    Free(ie);
+    ie=next;
+  }
+  Free(str);
+  if (!cc.aot_depth && (cc.opts&OPTF_TRACE))
+    UnCpp(buf,aot.aot_U8s,64);
+  QueRem(aot);
+  Free(&aot);
+}
+
+extern "C" void CmpFixUpAOTAsmCpp(CCmpCtrl &cc,CAOTABI &aot)
+{
+  auto &ctrl=*cc.aotc;
+  auto rip2=aot.rip+ctrl.rip;
+  auto *buf=aot.buf+aot.rip;
+  for (auto *a=aot.abss;a;) {
+    auto *next=a->next;
+    a->next=ctrl.abss;
+    CmpFixAbs(buf,*a,rip2);
+    ctrl.abss=a;
+    a->rip+=rip2;
+    a=next;
+  }
+  auto *head=reinterpret_cast<CAOTImportExport *>(&aot.next_ie);
+  CCodeMisc *lb=nullptr;
+  while (aot.next_ie!=head) {
+    auto *ie=aot.next_ie;
+    AOTSiteRem(aot,*ie);
+    if (!IsImport(ie->type))
+      lb=nullptr;
+    else if (ie->str)
+      lb=ie->flags&IEF_GOTO_LABEL ? CmpGoToLabel(cc,ie->str) : nullptr;
+    if (lb) {
+      auto value=reinterpret_cast<uintptr_t>(aot.buf)+reinterpret_cast<uintptr_t>(lb->addr);
+      CmpFixSite(cc,buf+ie->rip,ie->type,value);
+      Free(ie->src_link);
+      Free(ie);
+    } else {
+      if (IsImport(ie->type) || IsExport(ie->type)) {
+        if (IsImport(ie->type) && !(ie->type&1) && ie->type!=IET_REL_I0)
+          CmpAdjust(buf+ie->rip,ImportWidth(ie->type),-rip2);
+        ie->rip+=rip2;
+      }
+      ie->aot=nullptr;
+      ie->next=nullptr;
+      AOTAppendSites(*aot.parent_aot,ie);
+    }
+  }
 }
 
 extern "C" int64_t CmpCpp(const char *filename, const char *map_name,

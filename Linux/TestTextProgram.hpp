@@ -207,6 +207,7 @@ static bool IsLexQueryProbe(std::string_view mode)
          mode == "--asm-operand-reference" || mode == "--asm-operand-module-reference" ||
          mode == "--asm-inst-reference" || mode == "--asm-inst-module-reference" ||
          mode == "--asm-init-reference" || mode == "--asm-init-module-reference" ||
+         mode == "--asm-fix-reference" || mode == "--asm-fix-module-reference" ||
          mode == "--lex-save-points" || mode == "--lex-save-points-reference" ||
          mode == "--size-offset" || mode == "--size-offset-reference" ||
          mode == "--lex-literal" || mode == "--lex-literal-reference" ||
@@ -262,6 +263,18 @@ static int TestLexQueryProbe(int argc, char **argv, std::string_view mode)
     const CModuleFile source{fs::absolute("Linux/Fixtures/AsmInitProbe.HC"),
                              "AsmInitProbe.HC","asm-init-source"};
     const auto &probe=mode=="--asm-init-reference" ? source_probe : module_probe;
+    return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
+  }
+  if (mode=="--asm-fix-reference" || mode=="--asm-fix-module-reference") {
+    constexpr CTextProbe source_probe{"asm-fix","/AsmFixProbe.HC","","Asm fix ",
+        "DONE","Asm fix FFFFFFFFFFF DONE\n",compiler_exception,true,"B:/AsmFixProbe.HC"};
+    constexpr CTextProbe module_probe{"asm-fix-module","/AsmFixModuleProbe.HC","",
+        "Asm fix ","Fix AOT DONE",
+        "Asm fix FFFFFFFFFFF DONE\nFix compile 0\nFix load 1\nFix AOT DONE\n",
+        compiler_exception,true};
+    const CModuleFile source{fs::absolute("Linux/Fixtures/AsmFixProbe.HC"),
+                             "AsmFixProbe.HC","asm-fix-source"};
+    const auto &probe=mode=="--asm-fix-reference" ? source_probe : module_probe;
     return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
   }
   if (mode=="--asm-resolve-module-reference") {
