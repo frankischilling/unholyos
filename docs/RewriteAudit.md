@@ -402,6 +402,12 @@ Linux/make_tosz
   the instruction queues, numeric conversions, comparison flags,
   branch rewrites and bit-test calls. The native passes still use
   indexed nodes. These tests exercise individual optimizer calls.
+- The 21 `Compiler/BackLib.HC` entries now accept the guest's linked
+  instruction records. [BackLibProbe.HC](../Linux/Fixtures/BackLibProbe.HC)
+  checks addressing and stack adjustments. [BackMovProbe.HC](../Linux/Fixtures/BackMovProbe.HC)
+  checks instruction bytes and executes a generated function. The native
+  emitter still uses indexed nodes. Its register choices and layout
+  need separate comparison.
 - `CmpFixUpJITAsm`, `CmpFixUpAOTAsm` and `OptLabelFwd` operate on the
   guest's assembly blocks, labels and import queues.
   [AsmFixProbe.HC](../Linux/Fixtures/AsmFixProbe.HC) checks address

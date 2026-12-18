@@ -210,6 +210,8 @@ static bool IsLexQueryProbe(std::string_view mode)
          mode == "--opt-lib-reference" || mode == "--opt-lib-module-reference" ||
          mode == "--opt-br-reference" || mode == "--opt-br-module-reference" ||
          mode == "--cmp-join-reference" || mode == "--cmp-join-module-reference" ||
+         mode == "--back-lib-reference" || mode == "--back-lib-module-reference" ||
+         mode == "--back-mov-reference" || mode == "--back-mov-module-reference" ||
          mode == "--asm-fix-reference" || mode == "--asm-fix-module-reference" ||
          mode == "--lex-save-points" || mode == "--lex-save-points-reference" ||
          mode == "--size-offset" || mode == "--size-offset-reference" ||
@@ -302,6 +304,30 @@ static int TestLexQueryProbe(int argc, char **argv, std::string_view mode)
     const CModuleFile source{fs::absolute("Linux/Fixtures/CmpJoinProbe.HC"),
                              "CmpJoinProbe.HC","cmp-join-source"};
     const auto &probe=mode=="--cmp-join-reference" ? source_probe : module_probe;
+    return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
+  }
+  if (mode=="--back-lib-reference" || mode=="--back-lib-module-reference") {
+    constexpr CTextProbe source_probe{"back-lib","/BackLibProbe.HC","","Back lib ",
+        "DONE","Back lib FFFFFFFFF 32D85C43C6A40725 DONE\n",compiler_exception,true,"B:/BackLibProbe.HC"};
+    constexpr CTextProbe module_probe{"back-lib-module","/BackLibModuleProbe.HC","",
+        "Back lib ","BackLib AOT DONE",
+        "Back lib FFFFFFFFF 32D85C43C6A40725 DONE\nBackLib compile 0\nBackLib load 1\nBackLib AOT DONE\n",
+        compiler_exception,true};
+    const CModuleFile source{fs::absolute("Linux/Fixtures/BackLibProbe.HC"),
+                             "BackLibProbe.HC","back-lib-source"};
+    const auto &probe=mode=="--back-lib-reference" ? source_probe : module_probe;
+    return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
+  }
+  if (mode=="--back-mov-reference" || mode=="--back-mov-module-reference") {
+    constexpr CTextProbe source_probe{"back-mov","/BackMovProbe.HC","","Back mov ",
+        "DONE","Back mov FFFFFFFF 1E047B6935098B3D DONE\n",{},true,"B:/BackMovProbe.HC"};
+    constexpr CTextProbe module_probe{"back-mov-module","/BackMovModuleProbe.HC","",
+        "Back mov ","BackMov AOT DONE",
+        "Back mov FFFFFFFF 1E047B6935098B3D DONE\nBackMov compile 0\nBackMov load 1\nBackMov AOT DONE\n",
+        {},true};
+    const CModuleFile source{fs::absolute("Linux/Fixtures/BackMovProbe.HC"),
+                             "BackMovProbe.HC","back-mov-source"};
+    const auto &probe=mode=="--back-mov-reference" ? source_probe : module_probe;
     return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
   }
   if (mode=="--asm-fix-reference" || mode=="--asm-fix-module-reference") {
