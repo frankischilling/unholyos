@@ -7,3 +7,4 @@ VarInitStringProbe
 VarInitRuntimeProbe
 MemberListProbe
 LexStreamProbe
+PrsLibProbe

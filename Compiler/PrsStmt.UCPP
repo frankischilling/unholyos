@@ -1385,7 +1385,14 @@ bool PrsStreamBlk(CCmpState &state)
   auto old_flags = saved.old_flags;
   saved.old_flags = cc.flags;
   CStreamBlk stream{};
+  stream.body=StrNew("",task->data_heap);
+  if (!stream.body)
+    return false;
+  const auto errors=cc.error_cnt;
   QueIns(stream, *cc.last_stream_blk);
+  auto saved_coc=cc.coc;
+  cc.coc.coc_next=&saved_coc;
+  QueInit(cc.coc.coc_next_misc,cc.coc.coc_last_misc);
   cc.htc.next = &saved;
   cc.htc.local_var_lst = cc.htc.fun = nullptr;
   cc.htc.hash_table_lst = cc.htc.define_hash_table = cc.htc.local_hash_table =
@@ -1395,10 +1402,11 @@ bool PrsStreamBlk(CCmpState &state)
   cc.flags = (cc.flags & ~mode) | CCF_EXE_BLK;
   Lex(state); // Skip '{'.
   uint64_t ignored;
-  bool okay = ExeCmdLine(state, ignored) && cc.token == '}' && !stream.error;
+  bool okay = ExeCmdLine(state, ignored) && cc.token == '}' && cc.error_cnt==errors;
   cc.flags = (cc.flags & ~mode) | (saved.old_flags & mode);
   cc.htc = saved;
   cc.htc.old_flags = old_flags;
+  cc.coc=saved_coc;
   QueRem(stream);
   if (okay && stream.body && *stream.body)
     return LexIncludeStr(cc, StrNew(blkdev.tmp_filename, task->data_heap), stream.body,

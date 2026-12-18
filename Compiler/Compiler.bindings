@@ -252,6 +252,23 @@ export LexPopRestoreHC LexPopRestore
 export LexPopNoRestoreHC LexPopNoRestore
 export LexHC Lex
 export PrsKeyWordHC PrsKeyWord
+export PrsPushHC PrsPush
+export PrsPopHC PrsPop
+export PrsPush2HC PrsPush2
+export PrsPop2HC PrsPop2
+export PrsPopDerefHC PrsPopDeref
+export PrsClassNewHC PrsClassNew
+export PrsFunNewHC PrsFunNew
+export ICAddHC ICAdd
+export COCInitHC COCInit
+export COCPushHC COCPush
+export COCPopNoFreeHC COCPopNoFree
+export COCPopHC COCPop
+export COCAppendHC COCAppend
+export COCMiscNewHC COCMiscNew
+export COCGoToLabelFindHC COCGoToLabelFind
+export COCFloatConstFindHC COCFloatConstFind
+export COCDelHC COCDel
 export LexPutLineHC LexPutLine
 export LexPutPosHC LexPutPos
 export LexPutTokenHC LexPutToken
@@ -486,6 +503,7 @@ import native IsDbgModeCpp __unholyos_sysv.IsDbgModeCpp
 import native DefineSubCpp __unholyos_sysv.DefineSubCpp
 import native SrcEdLink __unholyos_sysv.SrcEdLink
 import native LinkedLstDelCpp __unholyos_sysv.LinkedLstDelCpp
+import native QueDelCpp __unholyos_sysv.QueDelCpp
 import native LinkedLstSizeCpp __unholyos_sysv.LinkedLstSizeCpp
 import native LstMatchCpp __unholyos_sysv.LstMatchCpp
 import native MStrPrintCpp __unholyos_sysv.MStrPrintCpp

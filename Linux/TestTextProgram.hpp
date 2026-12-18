@@ -201,6 +201,7 @@ static int TestAsmGrammar(int argc,char **argv,bool reference)
 static bool IsLexQueryProbe(std::string_view mode)
 {
   return mode == "--member-list-reference" || mode == "--lex-stream-reference" ||
+         mode == "--prs-lib-reference" ||
          mode == "--lex-save-points" || mode == "--lex-save-points-reference" ||
          mode == "--size-offset" || mode == "--size-offset-reference" ||
          mode == "--lex-literal" || mode == "--lex-literal-reference" ||
@@ -216,6 +217,8 @@ static int TestLexQueryProbe(int argc, char **argv, std::string_view mode)
     return TestTextProgram(argc,argv,true,member_list_probe);
   if (mode=="--lex-stream-reference")
     return TestTextProgram(argc,argv,true,lex_stream_probe);
+  if (mode=="--prs-lib-reference")
+    return TestTextProgram(argc,argv,true,prs_lib_probe);
   if (mode.starts_with("--computed-scalar-deref")) {
     constexpr CTextProbe probe{"computed-scalar-deref","/ComputedScalarDerefProbe.HC","",
         "Scalar deref ","DONE","Scalar deref 3F DONE\n",{},true,"B:/ComputedScalarDerefProbe.HC"};

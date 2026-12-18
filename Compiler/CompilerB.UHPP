@@ -15,6 +15,12 @@ enum CmpTemplate : uint8_t
 };
 
 constexpr size_t CM_CONSTS_NUM=16;
+enum : uint32_t {
+  CMT_LABEL,CMT_ASM_LABEL,CMT_GOTO_LABEL,CMT_STR_CONST,CMT_JMP_TABLE,
+  CMT_FLOAT_CONSTS,CMT_ARRAY_DIM,CMT_HASH_ENTRY
+};
+constexpr uint32_t CMF_POP_CMP=1,CMF_DEFINED=2;
+constexpr int64_t ICF_PASS_TRACE=0x4000,ICF_LOCK=0x10000000;
 
 struct CFloatConsts
 {
