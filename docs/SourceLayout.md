@@ -7300,6 +7300,35 @@ The reference driver accepts `--back-tpl-reference` and
 `--back-fp-reference`, plus `--back-tpl-module-reference` and
 `--back-fp-module-reference` for the AOT forms.
 
+The nine HolyC entries in `Compiler/BackFB.asm` pass linked records to
+`Compiler/BackFB.UCPP`. For a compound assignment, `ICFOpEqu` converts
+integer destinations before the operation and converts the result back
+after rounding to binary64. `ICFPreIncDec` returns the updated bits in
+RAX. `ICFPostIncDec` saves the old bits in RDX when the expression needs
+a result.
+
+`ICFCmpAndBranch` reverses the condition for the normal operand order.
+It pops temporary slots into RBX to preserve the flags from FCOMI or
+FCOMIP. Forwarded targets that discard a saved comparison operand add
+four bytes to the destination when the instruction saves another operand,
+or eight otherwise. The sizing pass records short jumps after this
+adjustment.
+
+With `ICF_POP_CMP` and a built-in constant, the normal comparison can
+read `r2` before assigning it. In the reference compiler the comparison
+at offset 0x461 in `ICFCmpAndBranch` checks the previous value at
+`[RBP-0x60]` against 0x404. That selects either [RSP] or [RSP+8] for
+the earlier operand. The HolyC entry preserves this slot and passes
+its value to C++ as an extra argument. The caller still passes seven
+arguments and the callee removes 56 bytes.
+
+`BackEquProbe.HC` hashes 6,272 instruction sequences. `BackBrProbe.HC`
+hashes 12,544 sequences, including comparisons after both stack and
+frame operands. Both probes run generated functions and check x87
+stack depth. The reference driver accepts `--back-equ-reference`,
+`--back-br-reference`, `--back-equ-module-reference` and
+`--back-br-module-reference`.
+
 `BackFA.UCPP::FltBinary` applies bitwise operations and shifts to binary64
 words, following `Compiler/OptPass789A.HC` and `BackA.HC::ICShift`. It
 converts a mixed integer operand using x87 and operates directly on the

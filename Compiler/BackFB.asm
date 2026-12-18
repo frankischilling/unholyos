@@ -1,0 +1,50 @@
+BITS 64
+%include "Kernel/KernelA.inc"
+SECTION .text
+
+GLOBAL ICFOpEquHC
+EXTERN ICFOpEquCpp
+HOLYC_CPP ICFOpEquHC,ICFOpEquCpp,5
+
+GLOBAL ICFCmpAndBranchHC
+EXTERN ICFCmpAndBranchCpp
+; BackFB.HC tests the previous r2 at [RBP-60h] for some built-in
+; constants. Keep its frame slot in the HolyC entry across calls.
+ICFCmpAndBranchHC:
+	HC_FRAME_ARGS 6
+	SUB	RSP,64
+	PUSH	QWORD [RBP-60h]
+	PUSH	QWORD [RBP+64]
+	CALL	ICFCmpAndBranchCpp
+	MOV	[RBP-60h],RAX
+	XOR	EAX,EAX
+	HC_FRAME_LEAVE
+	RET	56
+
+GLOBAL ICFMulHC
+EXTERN ICFMulCpp
+HOLYC_CPP ICFMulHC,ICFMulCpp,4
+
+GLOBAL ICFDivHC
+EXTERN ICFDivCpp
+HOLYC_CPP ICFDivHC,ICFDivCpp,4
+
+GLOBAL ICFAddHC
+EXTERN ICFAddCpp
+HOLYC_CPP ICFAddHC,ICFAddCpp,4
+
+GLOBAL ICFSubHC
+EXTERN ICFSubCpp
+HOLYC_CPP ICFSubHC,ICFSubCpp,4
+
+GLOBAL ICFPreIncDecHC
+EXTERN ICFPreIncDecCpp
+HOLYC_CPP ICFPreIncDecHC,ICFPreIncDecCpp,4
+
+GLOBAL ICFPostIncDecHC
+EXTERN ICFPostIncDecCpp
+HOLYC_CPP ICFPostIncDecHC,ICFPostIncDecCpp,4
+
+GLOBAL ICFTemplateFunHC
+EXTERN ICFTemplateFunCpp
+HOLYC_CPP ICFTemplateFunHC,ICFTemplateFunCpp,4

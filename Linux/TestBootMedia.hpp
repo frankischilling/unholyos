@@ -192,6 +192,8 @@ constexpr std::string_view compiler_public_names[]{
     "CmpNoteFloatOp", "CmpSetFloatOpPushPop", "ICCopyTemplate", "ICFCvt", "ICFCvt2",
     "ICFUnaryMinus", "ICFMod", "ICFPow", "ICFOp", "ICFCmp",
     "ICFModEqu",
+    "ICFOpEqu", "ICFCmpAndBranch", "ICFMul", "ICFDiv", "ICFAdd",
+    "ICFSub", "ICFPreIncDec", "ICFPostIncDec", "ICFTemplateFun",
     "OptLabelFwd", "CmpFixUpJITAsm", "CmpFixUpAOTAsm",
     "OptSetNOP1", "OptSetNOP2", "OptFree", "OptLag",
     "OptLag1", "OptLag2", "OptLead1", "CmpOffset2Reg",

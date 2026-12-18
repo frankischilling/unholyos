@@ -429,6 +429,11 @@ Linux/make_tosz
   five tables from `Compiler/Templates.HC` are available to HolyC.
   `BackTplProbe.HC` and `BackFpProbe.HC` check emitted bytes, stack
   links and selected results. These tests supply operand locations.
+- The nine `Compiler/BackFB.HC` entries handle linked assignments,
+  increments, arithmetic, template calls and relational branches.
+  `BackEquProbe.HC` and `BackBrProbe.HC` check generated instructions
+  and execute selected updates and jumps. They supply labels and
+  operands directly. Passes 7 through 10 still need integration.
 - The 11 `Compiler/BackA.HC` entries emit integer instructions for
   linked records. `BackMulProbe.HC` and `BackAddProbe.HC` compare
   instruction bytes and run sixteen emitted functions. They supply
