@@ -52,6 +52,6 @@ HOLYC_CPP PrsTryBlkHC,PrsTryBlkCpp,2
 
 GLOBAL PrsStmtHC
 EXTERN PrsStmtCpp
-HOLYC_CPP PrsStmtHC,PrsStmtCpp,4
+HOLYC_CPP PrsStmtHC,PrsStmtCpp,4,1
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

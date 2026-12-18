@@ -2375,9 +2375,10 @@ passes `CCF_CMD_LINE` to `ExeFile`. The native adapter uses the linked
 parser for that call, catches Compiler and Break, and propagates other
 exceptions after freeing the link strings. The menu test reads the
 instruction queue during the include and calls the resulting function.
-Adam uses both parsers during startup. The original startup profile with
-shared globals, the private noninteractive file probes and the project
-compiler still use the indexed parser.
+The standard Adam startup uses the linked parser for every source
+include. The original startup profile with shared globals, the private
+noninteractive file probes and the project compiler still use the
+indexed parser.
 
 `Kernel/KTask.UCPP::UserTaskCont` checks `CCF_PMT` after each run and
 calls `PutExcept` after unlocking the output document on a throw.
