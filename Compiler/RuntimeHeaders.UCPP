@@ -220,12 +220,13 @@ bool CmpRuntimeHeaders(CHashTable *table)
   enum : uint8_t {
     NO_HELP_INDEX, TOS_HELP_INDEX, WINDOWS_HELP_INDEX, MOUSE_HELP_INDEX,
     MOUSE_PTR_HELP_INDEX, MULTICORE_HELP_INDEX, MP_BOOT_HELP_INDEX,
-    MP_JOB_HELP_INDEX, TASK_HELP_INDEX, HASH_SYSTEM_HELP_INDEX, MESSAGES_HELP_INDEX
+    MP_JOB_HELP_INDEX, TASK_HELP_INDEX, HASH_SYSTEM_HELP_INDEX, MESSAGES_HELP_INDEX,
+    COMPILER_HELP_INDEX
   };
   constexpr const char *help_indexes[]{nullptr, "Misc/TOS", "Windows", "Mouse",
                                        "Mouse/Ptr", "MultiCore", "MultiCore;Boot",
                                        "MultiCore;Job/Exe;Task/Job/Exe", "Task",
-                                       "Hash/System", "Messages"};
+                                       "Hash/System", "Messages", "Compiler"};
   static constexpr struct
   {
     const char *name;
@@ -1829,6 +1830,8 @@ bool CmpRuntimeHeaders(CHashTable *table)
        {{"iso_filename", U8Ptr, true},
         {"src_dir", U8Ptr},
         {"stage2_filename", U8Ptr, true}}},
+      {.name="CInit", .result=U0, .flags=FF_RET1, .args={{"first", Bool}},
+       .help_index=COMPILER_HELP_INDEX, .published=false, .resolved_extern=true},
       {"Cmp",
        I64,
        FF_RET1,

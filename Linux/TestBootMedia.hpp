@@ -219,7 +219,7 @@ constexpr std::string_view compiler_public_names[]{
     "CmpRawType", "CmpRawTypePointed", "CmpMinTypePointed",
     "CmpF1PushPop", "CmpF2PushPop", "OptMVCompare",
     "OptClassFwd", "InstEntriesCompare", "InstEntryFind", "UAsmHashLoad",
-    "AsmPrsInsFlags", "AsmHashLoad", "CmpLoadDefines", "CmpFillTables",
+    "AsmPrsInsFlags", "AsmHashLoad", "CInit", "CmpLoadDefines", "CmpFillTables",
     "U", "Ui", "Un", "Option", "GetOption", "PassTrace", "Trace", "Echo", "EdRenumAsm",
     "CmpCtrlNew", "CmpCtrlDel", "CmpCtrlSize", "Lex", "PrsKeyWord", "LexGetChar", "LexFirstRem", "LexAttachDoc",
     "PrsPush", "PrsPop", "PrsPush2", "PrsPop2", "PrsPopDeref", "PrsClassNew", "PrsFunNew",

@@ -206,6 +206,7 @@ static bool IsLexQueryProbe(std::string_view mode)
          mode == "--asm-resolve-reference" || mode == "--asm-resolve-module-reference" ||
          mode == "--asm-operand-reference" || mode == "--asm-operand-module-reference" ||
          mode == "--asm-inst-reference" || mode == "--asm-inst-module-reference" ||
+         mode == "--compiler-init-reference" || mode == "--compiler-init" ||
          mode == "--asm-init-reference" || mode == "--asm-init-module-reference" ||
          mode == "--opt-lib-reference" || mode == "--opt-lib-module-reference" ||
          mode == "--opt-br-reference" || mode == "--opt-br-module-reference" ||
@@ -293,6 +294,19 @@ static int TestLexQueryProbe(int argc, char **argv, std::string_view mode)
                              "AsmInstProbe.HC","asm-inst-source"};
     const auto &probe=mode=="--asm-inst-reference" ? source_probe : module_probe;
     return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
+  }
+  if (mode=="--compiler-init-reference" || mode=="--compiler-init") {
+    constexpr CTextProbe probes[]{
+      {"compiler-init","/CompilerInitProbe.HC","","Compiler init ","DONE",
+       "Compiler init 7F 8 DONE\n",{},true,"B:/CompilerInitProbe.HC"},
+      {"compiler-init-module","/CompilerInitModuleProbe.HC","","Compiler init ","Reload AOT DONE",
+       "Compiler init 7F 8 DONE\nReload compile 0\nReload load 1\nReload AOT DONE\n",{},true}
+    };
+    const CModuleFile source{fs::absolute("Linux/Fixtures/CompilerInitProbe.HC"),
+                             "CompilerInitProbe.HC","compiler-init-source"};
+    return TestTextProgram(argc,argv,reference,probes,
+                           reference ? std::span<const CModuleFile>{&source,1} :
+                                       std::span<const CModuleFile>{});
   }
   if (mode=="--asm-init-reference" || mode=="--asm-init-module-reference") {
     constexpr CTextProbe source_probe{"asm-init","/AsmInitProbe.HC","","Asm init ",

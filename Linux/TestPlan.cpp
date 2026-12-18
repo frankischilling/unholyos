@@ -95,6 +95,7 @@ static unsigned Weight(std::string_view target)
       {"test-compiler-failures-module", 5},
       {"test-compiler-failures-opcodes", 5},
       {"test-compiler-headers", 20},
+      {"test-compiler-init", 5},
       {"test-compiler-lectures", 30},
       {"test-compiler-parser-warning", 10},
       {"test-compiler-pass-trace", 5},

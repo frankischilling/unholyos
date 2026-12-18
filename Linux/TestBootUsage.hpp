@@ -74,6 +74,7 @@ static void PrintBootUsage(const char *program)
             << " --asm-operand-module-reference qemu image.iso [capture-dir]\n"
             << " --asm-inst-reference qemu image.iso [capture-dir]\n"
             << " --asm-inst-module-reference qemu image.iso [capture-dir]\n"
+            << " --compiler-init[-reference] qemu image.iso [capture-dir]\n"
             << " --asm-init-reference qemu image.iso [capture-dir]\n"
             << " --asm-init-module-reference qemu image.iso [capture-dir]\n"
             << " --opt-lib-reference qemu image.iso [capture-dir]\n"

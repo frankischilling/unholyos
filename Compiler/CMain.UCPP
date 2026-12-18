@@ -1160,6 +1160,14 @@ extern "C" int64_t StreamExePrintCpp(const char *fmt, int64_t argc,
 
 int64_t CInitStatus = 0;
 
+static void CmpInitNop()
+{
+  auto &nop = cmp.ic_nop;
+  nop.base.next = nop.base.last = &nop;
+  nop.ic_class = cmp.internal_types[RT_I64];
+  nop.base.ic_code = IC_NOP1;
+}
+
 bool CmpInitTables()
 {
   if (cmp.binary_ops)
@@ -1167,17 +1175,24 @@ bool CmpInitTables()
   if (!CmpFillTables(adam_task->data_heap))
     return false;
   CmpInitTemplates();
-  // CMain.HC sets ic_class before AsmHashLoad fills internal_types.
-  auto &nop = cmp.ic_nop;
-  nop.base.next = nop.base.last = &nop;
-  nop.ic_class = cmp.internal_types[RT_I64];
-  nop.base.ic_code = IC_NOP1;
+  CmpInitNop();
   return true;
 }
 
-extern "C" void CInitCpp()
+// The boot loader checks status before publishing the compiler to Adam.
+extern "C" void CInitBootCpp()
 {
   CInitStatus = -1;
   if (CmpLoadDefines() && CmpInitTables() && AsmHashLoad())
     CInitStatus = 1;
+}
+
+// Compiler/CMain.HC sets ic_class before AsmHashLoad replaces internal_types.
+extern "C" void CInitCpp()
+{
+  CmpLoadDefinesCpp();
+  CmpFillTablesCpp();
+  CmpInitNop();
+  AsmHashLoadCpp();
+  UAsmHashLoadCpp();
 }
