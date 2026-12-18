@@ -82,6 +82,13 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:Bsf","Kernel/KernelB.HH.Z");
   verify_source("MN:progress4_max","Kernel/KernelB.HH.Z");
   verify_source("MN:IC_ADD","Compiler/CompilerA.HH.Z");
+  verify_source("MN:ChkDskConfirm","Adam/ABlkDev/DskChk.HC");
+  verify_source("MN:ROUND_DRV_TO","Adam/ABlkDev/DskPrt.HC");
+  verify_source("MN:ChkDsk","Doc/Source/Adam/ABlkDev/ChkDsk.HC.Z");
+  verify_source("FI:::/Doc/Source/Adam/Gr/GrMV.HC","Doc/Source/Adam/Gr/GrMV.HC.Z");
+  test.enter_setup(R"(Ed("MN:RedSeaUnusedDrvSpace");)");
+  test.wait_text("I64 RedSeaUnusedDrvSpace(U8 drv_let=0)");
+  test.key("shift-esc");
   verify_source("MN:COptReg","Compiler/CompilerA.UHPP");
   verify_source("MN:CIntermediateCode","Kernel/KernelACompiler.UHPP");
   verify_source("MN:intermediate_code_table","Compiler/CInit.UCPP");

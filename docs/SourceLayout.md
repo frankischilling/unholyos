@@ -8759,8 +8759,12 @@ uses the Adam files already on the DVD and keeps the remaining originals
 under `/Doc/Source`. The image builders read the same list of compressed
 files for RedSea and FAT32. The index prefers a function body over its
 prototype. Where two versions exist, it follows `Adam/MakeAdam.HC` for
-`ASnd.HC` and `Kernel/Kernel.PRJ` for `KMain.HC`. It omits ambiguous names
-of equal priority unless a documented anchor resolves them.
+`ASnd.HC` and `Kernel/Kernel.PRJ` for `KMain.HC`. The disk helpers and
+partition constants follow `MakeABlkDev.HC` to `DskChk.HC` and `DskPrt.HC`.
+`GR2MV` and `MV_FILE_MAX` follow `MakeGr.HC` to `ScrnCast.HC`. Names unique
+to the older files, such as `ChkDsk` and `PrtDsk`, still open the archived
+sources. The index omits ambiguous names of equal priority unless a
+documented anchor resolves them.
 
 When a routine exists only in the HolyC archive and has a unique
 `extern "C"` definition at the corresponding `.UCPP` path, the symbol
