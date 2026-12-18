@@ -1,6 +1,6 @@
 #pragma once
 
-inline void CCharacterGraphicsTest::RunDebuggerSession(bool demo)
+inline void CCharacterGraphicsTest::RunDebuggerSession(bool demo, unsigned crash_cpus)
 {
   const bool unhandled = desktop == CDesktopTest::UnhandledException;
   const bool keyboard_shortcuts = desktop == CDesktopTest::KeyboardShortcuts;
@@ -50,6 +50,44 @@ inline void CCharacterGraphicsTest::RunDebuggerSession(bool demo)
           return true;
     return false;
   };
+  if (crash_cpus) {
+    // Finish the run here. The failing Seth task halts its processor.
+    vm.ResetDeadline(120s);
+    const bool divide=crash_cpus==2;
+    cmd(R"("MPC %X %X %X\n",dbg.mp_crash,cpu_structs[1].seth_task,&mp_cnt;)");
+    const auto [record,seth,count]=addresses("MPC ",{sizeof(CMPCrash),8,8});
+    cmd(divide ? "I64 CrashJob(I64 n){return 12345/n;}" :
+                 R"(I64 CrashJob(I64 n){Panic("AP probe",n);return 0;})");
+    cmd(divide ? "JobQue(&CrashJob,0,1,0);0;" : "JobQue(&CrashJob,42,1,0);0;");
+    const auto message=divide ? "!!! Div Zero !!!" : "!!! AP probe000000000000002A !!!";
+    for (unsigned i=0;i<300;i++) {
+      if (ReadPhysical<1>(vm,count)[0]==1) {
+        const auto crash=ReadPhysical<5>(vm,record);
+        const auto raw=save_memory(state[0],raw_size,"mp-crash-raw.bin");
+        if (has_text(raw,"MP Crash CPU01 Task:") && has_text(raw,"TempleOS Debugger") &&
+            has_text(raw,message)) {
+          Check(crash[0]==1 && crash[1]==seth && in_memory(crash[2],1) &&
+                    crash[3] && crash[4]==(divide ? 0U : 42U),
+                "Wrong CPU, task, instruction pointer or message in CMPCrash");
+          if (divide) {
+            const auto opcode=ReadPhysical<1>(vm,crash[2])[0];
+            // Skip the REX prefix on a 64-bit DIV or IDIV.
+            const auto op=(opcode&0xF0)==0x40 ? opcode>>8 : opcode;
+            Check((op&0x30FF)==0x30F7,"CMPCrash RIP does not point to DIV or IDIV");
+          } else {
+            Check(crash[2]>=2 && (ReadPhysical<1>(vm,crash[2]-2)[0]&0xFFFF)==0x32CD,
+                  "CMPCrash RIP does not follow INT I_DBG");
+          }
+          snapshot("mp-crash");
+          std::cout<<"CPU 0 reported CPU 1's "<<(divide ? "divide error" : "panic")<<'\n';
+          return;
+        }
+      }
+      std::this_thread::sleep_for(40ms);
+    }
+    snapshot("mp-crash-timeout");
+    throw std::runtime_error("Missing secondary processor fault in CPU 0 debugger");
+  }
   auto wait_raw = [&](std::string_view text, int64_t fault, bool wallpaper = false) {
     for (unsigned attempt = 0; attempt < 260; ++attempt) {
       if (ReadPhysical<1>(vm, fault_address)[0] == uint64_t(fault)) {

@@ -1001,6 +1001,8 @@ inline void CCharacterGraphicsTest::RunPrograms()
     std::cout<<restarted<<'\n';
     std::cout << "Verified Seth tasks, job results and timers with "
               << count << " configured CPUs\n";
+    if (count>1)
+      RunDebuggerSession(false,count);
     return;
   }
   if (desktop == CDesktopTest::ScreenCastVideo) {

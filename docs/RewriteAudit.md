@@ -603,8 +603,19 @@ Linux/make_tosz
   service jobs. Application processors start their own Seth tasks and
   service explicitly assigned jobs. The kernel broadcasts interrupts and
   halts other cores before reboot. `Core0StartMP` can restart secondary
-  CPUs after a halt or with jobs still queued. Routing cross-core faults
-  into the debugger remains open.
+  CPUs after a halt or with jobs still queued.
+- As in Terry A. Davis's `Kernel/MultiProc.HC`, `Core0Init` allocates
+  `dbg.mp_crash` on Adam's data heap. On a secondary processor,
+  `Kernel/KInts.asm` takes the divide error address from the interrupt
+  frame. Other debugger entries reach `Fault3` in `Kernel/KDbg.UCPP`.
+  Both paths save the CPU, task, instruction pointer and message, send
+  `I_MP_CRASH` to CPU 0 and halt the faulting processor. CPU 0 acknowledges
+  the local APIC, prints the crash record and calls `Panic`.
+  After the restart checks, `test-multiproc-2` divides by zero on CPU 1
+  and `test-multiproc-4` calls `Panic("AP probe",42)` there. Both guests
+  reported the failing Seth task and the message in CPU 0's debugger.
+  These tests end at debugger entry. They do not cover concurrent faults
+  or recovery after a processor halts.
 - `Adam/MakeAdam.UCPP` compiles the unchanged `Adam/AExts.HC` declarations
   before the math, training, memory, task-report and ODE sources during ordinary boot.
   The boot probe verifies all 88 declarations resolve to callable entries.

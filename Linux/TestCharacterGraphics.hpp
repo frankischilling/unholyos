@@ -1022,7 +1022,7 @@ struct CCharacterGraphicsTest
   void WaitDesktop(std::string_view initial_prompt,bool ram_boot=false,
                    bool optional_tour=false);
   void RunDesktop(std::string_view initial_prompt="T:/Home>");
-  void RunDebuggerSession(bool demo=false);
+  void RunDebuggerSession(bool demo=false, unsigned crash_cpus=0);
   void RunTourHelp();
   void RunTourBasics();
   void RunTourPrograms();

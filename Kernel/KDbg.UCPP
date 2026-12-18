@@ -709,6 +709,8 @@ static void Dbg2(CTask *task)
 
 static void Fault3(CTask *task)
 {
+  if (CurrentCPU()->num && dbg.mp_crash)
+    MPCrash(task, task->rip, dbg.msg, dbg.msg_num);
   PutS("\n\tTempleOS Debugger\n\n>Help;\t//For help.\n\n");
   BeepCpp(62, true);
   if (task->fault_num == I_DBG && dbg.msg) {
@@ -727,7 +729,7 @@ static void Fault3(CTask *task)
 
 extern "C" void Fault2(CTask *task)
 {
-  if (!(SYS_RUN_LEVEL & RLF_COMPILER) || CurrentCPU()->num)
+  if (!(SYS_RUN_LEVEL & RLF_COMPILER) || (CurrentCPU()->num && !dbg.mp_crash))
     BootFault(task);
   const auto old_flags = text.raw_flags;
   const bool old_single = SingleUserCpp(true);

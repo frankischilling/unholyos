@@ -359,6 +359,11 @@ static uint64_t VerifyKernelSymbols(CMonitor &vm, uint64_t table_body,
         hash_src |= !module && str == "HashSrcFileSet";
         put_str |= !module && str == "PUT_STR";
         if (type == 0x08000001 && str == "dbg") {
+          const auto crash = ReadPhysical<1>(
+              vm, entry[10] + offsetof(CDbgGlbls, mp_crash))[0];
+          used += VerifyCompilerAllocation(vm, crash, owner, sizeof(CMPCrash));
+          Check(ReadPhysical<5>(vm, crash) == std::array<uint64_t, 5>{},
+                "Secondary processor crash record was not clear at startup");
           const auto cache = ReadPhysical<1>(
               vm, entry[10] + offsetof(CDbgGlbls, fun_seg_cache))[0];
           used += VerifyCompilerAllocation(

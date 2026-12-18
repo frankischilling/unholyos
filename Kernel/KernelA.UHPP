@@ -645,7 +645,9 @@ struct CMPCrash
   const char *msg;
   int64_t msg_num;
 };
-static_assert(sizeof(CMPCrash)==40 && offsetof(CMPCrash,msg_num)==32);
+static_assert(sizeof(CMPCrash)==40 && offsetof(CMPCrash,cpu_num)==0 &&
+              offsetof(CMPCrash,task)==8 && offsetof(CMPCrash,rip)==16 &&
+              offsetof(CMPCrash,msg)==24 && offsetof(CMPCrash,msg_num)==32);
 
 #pragma pack(push, 1)
 struct CDbgGlbls
@@ -663,6 +665,7 @@ struct CDbgGlbls
 #pragma pack(pop)
 
 static_assert(sizeof(CSema) == 128 && sizeof(CDbgGlbls) == 65 &&
+              offsetof(CDbgGlbls, mp_crash) == 24 &&
               offsetof(CDbgGlbls, fix_file_line) == 40 &&
               offsetof(CDbgGlbls, fun_seg_cache) == 48 &&
               offsetof(CDbgGlbls, fun_seg_cache_index) == 56 &&

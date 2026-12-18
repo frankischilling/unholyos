@@ -1,7 +1,8 @@
 #include "KernelB.UHPP"
 #include "BootEFI.UHPP"
 
-constexpr uint32_t LAPIC_APIC_ID = 0xFEE00020, LAPIC_LDR = 0xFEE000D0,
+constexpr uint32_t LAPIC_APIC_ID = 0xFEE00020, LAPIC_EOI = 0xFEE000B0,
+                   LAPIC_LDR = 0xFEE000D0,
                    LAPIC_DFR = 0xFEE000E0, LAPIC_SVR = 0xFEE000F0,
                    LAPIC_ICR_LOW = 0xFEE00300, LAPIC_ICR_HIGH = 0xFEE00310,
                    LAPIC_LVT_ERR = 0xFEE00370;
@@ -13,6 +14,8 @@ extern uint8_t COREAP_16BIT_INIT[], AP_GDT_PTR[], COREAP_16BIT_INIT_END[];
 uint64_t mp_cnt_initial = 1, mp_cnt_lock = 1;
 uint32_t mp_admission_closed, mp_start_ready;
 void CoreAPSethInitHC(), CoreAPSethTaskHC();
+void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
+[[noreturn]] void SysHlt();
 [[noreturn]] void _TASK_CONTEXT_RESTORE();
 }
 
@@ -191,6 +194,9 @@ bool Core0Init()
 {
   mp_cnt_initial = 1;
   mp_cnt_lock = 0;
+  dbg.mp_crash = reinterpret_cast<CMPCrash *>(ACAllocCpp(sizeof(CMPCrash)));
+  if (!dbg.mp_crash)
+    return false;
   // The 32-bit AP entry addresses this table before enabling long mode.
   auto *slots = reinterpret_cast<CCPU *>(
       CAlloc(sizeof(CCPU) * MP_PROCESSORS_NUM, adam_task->code_heap));
@@ -216,6 +222,27 @@ bool Core0Init()
     return false;
   MPAPICInit();
   return true;
+}
+
+[[noreturn]] void MPCrash(CTask *task, int64_t rip, const char *msg, int64_t msg_num)
+{
+  __atomic_store_n(&mp_cnt, 1, __ATOMIC_RELEASE);
+  *dbg.mp_crash = {CurrentCPU()->num, task, rip, msg, msg_num};
+  MPInt(I_MP_CRASH, 0);
+  SysHlt();
+}
+
+extern "C" void IntMPCrashCpp()
+{
+  LAPIC(LAPIC_EOI) = 0;
+  __atomic_store_n(&mp_cnt, 1, __ATOMIC_RELEASE);
+  RawCpp(true);
+  text.raw_flags |= RWF_SHOW_DOLLAR;
+  const auto &crash = *dbg.mp_crash;
+  const uint64_t args[]{uint64_t(crash.cpu_num),
+                        reinterpret_cast<uintptr_t>(crash.task), uint64_t(crash.rip)};
+  PrintCpp("MP Crash CPU%02X Task:%08X\nRIP:%P\n", 3, args);
+  PanicCpp(crash.msg, crash.msg_num, true);
 }
 
 extern "C" void Core0StartMP()
