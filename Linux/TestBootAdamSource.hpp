@@ -320,7 +320,7 @@ public:
       retained = code[0];
       ++retained_statements;
     }
-    Check(retained_statements == 9 && text_help && rainbow_init &&
+    Check(retained_statements == 11 && text_help && rainbow_init &&
               std::all_of(std::begin(asm_sources), std::end(asm_sources),
                           [](const auto &image) { return image.retained; }),
           "Missing retained Adam assembler blocks or text help registration");
@@ -734,7 +734,7 @@ private:
     }
   }
 
-  void Members(uint64_t address, unsigned depth)
+  void Members(uint64_t address,unsigned depth,uint64_t handler_link=0)
   {
     Check(depth < 16, "Recursive Adam callback metadata");
     while (address) {
@@ -745,8 +745,10 @@ private:
       const auto flags = uint16_t(member[9] >> 32);
       if (flags & 4)
         String(member[16]);
-      if (flags & 8)
-        Callback(member[17], depth + 1);
+      if (flags & 8) {
+        Callback(member[17],depth+1,handler_link);
+        handler_link=0;
+      }
       if (flags & MLF_STATIC)
         Allocation(member[15], 0, member[11]);
       for (auto meta = member[8]; meta;) {
@@ -759,9 +761,10 @@ private:
       }
       address = member[0];
     }
+    Check(!handler_link,"Missing KeyMap handler");
   }
 
-  void Callback(uint64_t pointer, unsigned depth)
+  void Callback(uint64_t pointer,unsigned depth,uint64_t handler_link=0)
   {
     Check(pointer >= 168, "Missing Adam callback metadata");
     const auto stars = uint8_t(Read<1>(pointer + 80)[0] >> 32);
@@ -770,8 +773,17 @@ private:
     const auto base = pointer - stars * 168;
     FunctionRecord(base);
     const auto fun = Read<21>(base);
-    Check((fun[2] & 0x1FFFF) == 0x40 && !fun[19],
-          "Invalid Adam callback signature");
+    Check((fun[2]&0x1FFFF)==0x40,"Invalid Adam callback signature");
+    if (handler_link) {
+      String(fun[3]);
+      String(fun[4]);
+      Check(fun[19]==boot_symbols->exports.at("UndefinedExtern") &&
+                (uint16_t(fun[10]>>48)&CF_EXTERN) && uint32_t(fun[17])==1 &&
+                fun[3] && ReadGuestName(vm,fun[3])==ReadGuestName(vm,handler_link) &&
+                fun[4] && ReadGuestName(vm,fun[4])=="Help System",
+            "Invalid KeyMap handler declaration");
+    } else
+      Check(!fun[19],"Unexpected Adam callback entry");
     Members(fun[11], depth);
   }
 
@@ -1047,8 +1059,13 @@ private:
       draw_std_ms = entry;
     for (uint64_t i = 0; i < lines; i++) {
       const auto addr = address(i);
-      Check(!addr || (addr >= first && addr < end),
-            "Adam source line points outside its function");
+      // The infinite loop in ODEMPTask has no epilogue. OptPass789A
+      // records the final line at the first byte past the last jump.
+      if (name=="ODEMPTask" && i+1==lines)
+        Check(addr==end,"ODEMPTask closing line lost its end address");
+      else
+        Check(!addr || (addr>=first && addr<end),
+              (name+" source line points outside its function").c_str());
     }
   }
 
@@ -1377,8 +1394,9 @@ private:
             String(fun[6]);
             Check(!fun[7] && !fun[20],
                   "Unexpected Adam function relocation metadata");
-            Members(fun[11], 0);
             const auto name = ReadGuestName(vm, fun[1]);
+            bool key_handler=name=="KeyMapKeyMStrPrint" || name=="KeyMapKeyPrint";
+            Members(fun[11],0,key_handler ? fun[3] : 0);
             if (const auto *home=HomeSignature(name)) {
               Check((uint16_t(fun[10] >> 48) & FF__EXTERN) &&
                         !fun[5] && bool(fun[11])==bool(home->argc) &&

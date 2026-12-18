@@ -95,7 +95,8 @@ bool AdamAOTHeaders(CHashTable *table)
   return true;
 }
 
-bool AdamSourceLoad(const char *file,CExeCode **retained_code,int64_t flags)
+bool AdamSourceLoad(const char *file,CExeCode **retained_code,CAdamParser parser,
+                    int64_t flags)
 {
   SerialPutS("UnholyOS: loading Adam source ");
   SerialPutS(file);
@@ -116,7 +117,9 @@ bool AdamSourceLoad(const char *file,CExeCode **retained_code,int64_t flags)
       "#include \"%s%s\";",2,name);
   if (!program)
     return false;
-  const auto result=ExePutSRetained(program,file,flags,nullptr,retained_code);
+  auto result=parser==CAdamParser::Linked ?
+      ExePutSLinked(program,file,flags,retained_code) :
+      ExePutSRetained(program,file,flags,nullptr,retained_code);
   Free(program);
   return result.okay && !result.exception;
 }
@@ -178,7 +181,7 @@ bool MakeAdam()
   task->cur_dir=StrNew("/Adam",data_heap);
   if (!task->cur_dir || !AdamSourceLoad(exts_source, &retained_code))
     return fail(exts_source);
-  if (!AdamSourceLoad(math_source, &retained_code) ||
+  if (!AdamSourceLoad(math_source,&retained_code,CAdamParser::Linked) ||
       !AdamStageSources(table, math, adam_math_adapters))
     return fail(math_source);
   constexpr const char *training_source = "/Adam/Training.HC";
@@ -192,19 +195,19 @@ bool MakeAdam()
       {"KeyMapFamily", 4},
       {"KeyMap", 1},
       {"TipOfDay", 1}};
-  if (!AdamSourceLoad(training_source, &retained_code) ||
+  if (!AdamSourceLoad(training_source,&retained_code,CAdamParser::Linked) ||
       !AdamStageKernelSources(table, training, training_functions))
     return fail(training_source);
   constexpr const char *mem_source = "/Adam/AMem.HC";
-  if (!AdamSourceLoad(mem_source, &retained_code) ||
+  if (!AdamSourceLoad(mem_source,&retained_code,CAdamParser::Linked) ||
       !AdamStageSources(table, mem, adam_mem_adapters))
     return fail(mem_source);
   constexpr const char *task_source = "/Adam/TaskRep.HC";
-  if (!AdamSourceLoad(task_source, &retained_code) ||
+  if (!AdamSourceLoad(task_source,&retained_code,CAdamParser::Linked) ||
       !AdamStageSources(table, tasks, adam_task_adapters))
     return fail(task_source);
   constexpr const char *ode_source = "/Adam/AMathODE.HC";
-  if (!AdamSourceLoad(ode_source, &retained_code) ||
+  if (!AdamSourceLoad(ode_source,&retained_code,CAdamParser::Linked) ||
       !AdamStageSources(table, ode, adam_ode_adapters))
     return fail(ode_source);
 

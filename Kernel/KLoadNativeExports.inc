@@ -56,6 +56,7 @@
       KERNEL_EXPORT("UnusedStkCpp", reinterpret_cast<uintptr_t>(UnusedStkCpp))
       KERNEL_EXPORT("ExeCmdLine", reinterpret_cast<uintptr_t>(ExeCmdLine))
       KERNEL_EXPORT("ExeCmdLineCpp", reinterpret_cast<uintptr_t>(ExeCmdLineCpp))
+      KERNEL_EXPORT("ExeCmdLineRetainedCpp", reinterpret_cast<uintptr_t>(ExeCmdLineRetainedCpp))
       KERNEL_EXPORT("ExtChgCpp", reinterpret_cast<uintptr_t>(ExtChgCpp))
       KERNEL_EXPORT("ExtDftCpp", reinterpret_cast<uintptr_t>(ExtDftCpp))
       KERNEL_EXPORT("F64PowerBits",

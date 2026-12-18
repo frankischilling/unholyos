@@ -2375,9 +2375,9 @@ passes `CCF_CMD_LINE` to `ExeFile`. The native adapter uses the linked
 parser for that call, catches Compiler and Break, and propagates other
 exceptions after freeing the link strings. The menu test reads the
 instruction queue during the include and calls the resulting function.
-Adam's retained source loader, the original startup profile with shared
-globals, the private noninteractive file probes and the project compiler
-still use the indexed parser.
+Adam uses both parsers during startup. The original startup profile with
+shared globals, the private noninteractive file probes and the project
+compiler still use the indexed parser.
 
 `Kernel/KTask.UCPP::UserTaskCont` checks `CCF_PMT` after each run and
 calls `PutExcept` after unlocking the output document on a throw.
@@ -7863,6 +7863,31 @@ fails, the private tables and generated code are released and the
 startup gate prevents publication of the desktop. The graphics rollback
 restores the palette and releases the contexts before Adam frees their
 source tables.
+
+The linked parser handles `AMath.HC`, `Training.HC`, `AMem.HC`,
+`TaskRep.HC`, `AMathODE.HC`, `Gr/GrPalette.HC`, `Gr/GrDC.HC`,
+`Gr/GrInitB.HC` and `Gr/GrComposites.HC`. The other includes still use
+the indexed parser. In particular, the kernel already publishes
+`_TEXT_CHAR` when Adam loads `Gr/GrTextBase.HC`. The linked assembler
+rejects a second definition at another address.
+
+`Kernel/KTask.HC::ExeCmdLine` keeps a statement's machine code when
+`CCF_HAS_MISC_DATA` is set, even with `CCF_JUST_LOAD`. A single parse
+can read function bodies containing strings before reaching the next
+statement. This leaves the flag set for `GrInit2;` and the assignment
+to `gr.fp_draw_ms`. Adam tracks the allocations before the statement
+runs so it can release them if startup fails. The private compiler
+trampoline takes a second stack argument for this list. The public
+`ExeCmdLine` still takes one argument and `CCmpCtrl` keeps its layout.
+
+[`AdamSourceRecords.HC`](../Linux/Fixtures/AdamSourceRecords.HC)
+checks the two `fp_hndlr` declarations in `Training.HC` and the last
+source line of `ODEMPTask`. As in `Compiler/PrsStmt.HC::PrsFunJoin`,
+the callback signatures carry the enclosing declaration's source
+link and help index, with `UndefinedExtern` as their entry point.
+The loop in `ODEMPTask` runs forever. `Compiler/OptPass789A.HC`
+records its closing line at the end of the code. Both the stock DVD
+and the rewrite printed `Adam records 1 344 11 1 DONE` under QEMU.
 
 The original `Gr/GrInitA.HC::GrInit1` registers both sprite lists.
 `Gr/Gr.HH` supplies the packed classes, constants and help indexes in the
