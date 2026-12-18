@@ -594,13 +594,27 @@ patches it. `OPTf_USE_IMM64` emits an immediate address and calls through RBX.
 task's dictionary for a HolyC function or a system export. The numbered
 call reads the table that `Kernel/KMain.UCPP` allocates and publishes as
 `SYS_EXTERN_TABLE`. The assembly copies the arguments into the callee's
-stack frame. The callee removes the copy and the original caller removes
-the variadic frame.
+stack frame before testing the target. The callee removes the copy on a
+successful call. Each entry discards the copy itself on a miss. The original
+caller removes the variadic frame in both cases. `_CALL_IND` calls through
+RDX and preserves the incoming RAX until the call. `_CALLEXTNUM` calls
+through RAX with the table index in RDX. `_CALLEXTSTR` calls through RAX
+with the name in RSI.
 
-`Compiler/RuntimeHeaders.UCPP` installs the public `Call`, `CallExtStr`,
-`CallInd`, and `CallExtNum` declarations from `Kernel/KernelB.HH`. A
-compiled module imports their assembly names. The `ext` global has type
-`I64 (**)(...)` and imports `SYS_EXTERN_TABLE`. The compiler uses the
+`Compiler/AsmNative.UCPP` follows `Compiler/PrsExp.HC` for the address of a
+resolved HolyC function in a JIT assembly expression. In the original
+compiler, `CALL &CallInd` works in JIT code. A module built with the
+standard headers reports an undefined symbol for that expression.
+`Linux/Fixtures/CallRegisterProbe.HC` uses `IMPORT _CALL_IND` in its
+module and calls the exported label. `test-processor-services` exercises
+both paths. The `--call-registers-reference` mode of `Linux/TestBoot`
+compiles and loads the same test on the original DVD using the RAM drive.
+
+`Compiler/RuntimeUtils.inc` installs the public `Call`, `CallExtStr`,
+`CallInd`, and `CallExtNum` declarations from `Kernel/KernelB.HH` alongside
+the bit, character, queue and port operations. A compiled module imports
+the assembly names. The live `ext` global has type `I64 (**)(...)` and
+aliases `SYS_EXTERN_TABLE`. The compiler uses the
 same `PrsDotDotDot` member builder for these signatures, the other native
 variadic declarations, and declarations parsed from HolyC source. It
 places `argc` after the fixed arguments and `argv` in the next stack slot.

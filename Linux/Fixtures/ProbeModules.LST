@@ -15,6 +15,7 @@ ConfigGlobalsProbe
 BootGlobalsProbe
 RepOutByte
 PublicCallProbe
+CallRegisterProbe
 DebugExtensionProbe
 TimerProfilerProbe
 KernelMiscProbe

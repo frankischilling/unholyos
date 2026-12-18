@@ -132,23 +132,29 @@ static bool CmpRuntimeData(CHashTable *table)
       {"c32_eax","C32_EAX"}, {"c32_ebx","C32_EBX"}, {"c32_ecx","C32_ECX"},
       {"c32_edi","C32_EDI"}, {"c32_edx","C32_EDX"}, {"c32_eflags","C32_EFLAGS"},
       {"c32_esi","C32_ESI"}, {"sys_PCIBIOS_service_dir","SYS_PCIBIOS_SERVICE_DIR"},
-      {"sys_pci_services","SYS_PCI_SERVICES"},
+      {"sys_pci_services","SYS_PCI_SERVICES"}};
+  for (const auto &entry:u32_globals) {
+    auto *addr=reinterpret_cast<void *>(CmpSysExport(entry.symbol));
+    if (!addr || !CmpKernelGlobal(table,entry.name,u32,addr,0,nullptr,entry.symbol))
+      return false;
+  }
+  static constexpr struct { const char *name,*symbol; } boot[]{
       {"mem_boot_base","MEM_BOOT_BASE"},
       {"sys_boot_blk","SYS_BOOT_BLK"},
       {"sys_boot_patch_table_base","SYS_BOOT_PATCH_TABLE_BASE"},
       {"sys_boot_src","SYS_BOOT_SRC"},
       {"sys_run_level","SYS_RUN_LEVEL"}};
-  for (const auto &entry:u32_globals) {
+  for (const auto &entry:boot) {
     auto *addr=reinterpret_cast<void *>(CmpSysExport(entry.symbol));
-    if (!addr || !CmpKernelGlobal(table,entry.name,u32,addr,0,nullptr,entry.symbol))
+    if (!addr || !CmpKernelAlias(table,entry.name,u32,addr,nullptr,false))
       return false;
   }
   CPrsDeclarator decl;
   decl.fun_ptr=PrsFunPtrNew(*i64,2,0);
   auto *ext_addr=reinterpret_cast<void *>(CmpSysExport("SYS_EXTERN_TABLE"));
   if (!ext_addr || !decl.fun_ptr || !PrsDotDotDot(table,*FunPtrBase(decl.fun_ptr)) ||
-      !CmpKernelGlobal(table,"ext",FindType("U0",table)+2,ext_addr,0,
-                       decl.fun_ptr,"SYS_EXTERN_TABLE"))
+      !CmpGlobal(table,"ext",FindType("U0",table)+2,ext_addr,0,
+                 decl.fun_ptr,nullptr,true,nullptr))
     return false;
   decl.TakeFun();
   auto *ctrl_alt=reinterpret_cast<void *>(CmpSysExport("SYS_CTRL_ALT_FLAGS"));

@@ -209,6 +209,7 @@ static bool IsLexQueryProbe(std::string_view mode)
   return mode == "--member-list-reference" || mode == "--lex-stream-reference" ||
          mode == "--prs-lib-reference" || mode == "--aot-blocks-reference" ||
          mode == "--aot-blocks-module-reference" ||
+         mode == "--call-registers-reference" ||
          mode == "--asm-resolve-reference" || mode == "--asm-resolve-module-reference" ||
          mode == "--asm-operand-reference" || mode == "--asm-operand-module-reference" ||
          mode == "--asm-inst-reference" || mode == "--asm-inst-module-reference" ||
@@ -828,6 +829,15 @@ static int TestLexQueryProbe(int argc, char **argv, std::string_view mode)
     const CModuleFile source{fs::absolute("Linux/Fixtures/AsmFixProbe.HC"),
                              "AsmFixProbe.HC","asm-fix-source"};
     const auto &probe=mode=="--asm-fix-reference" ? source_probe : module_probe;
+    return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
+  }
+  if (mode=="--call-registers-reference") {
+    constexpr CTextProbe probe{"call-registers","/CallRegisterModule.HC","",
+        "Call compile ","Call module 1 DONE",
+        "Call compile 0\nCall registers 7F DONE\nCall registers 7F DONE\nCall module 1 DONE\n",
+        {},true};
+    const CModuleFile source{fs::absolute("Linux/Fixtures/CallRegisterProbe.HC"),
+                             "CallRegisterProbe.HC","call-register-source"};
     return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
   }
   if (mode=="--asm-resolve-module-reference") {

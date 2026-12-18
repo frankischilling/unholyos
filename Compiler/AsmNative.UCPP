@@ -695,7 +695,13 @@ private:
         auto *var = cc.hash_entry && (cc.hash_entry->type & HTT_GLBL_VAR)
                         ? reinterpret_cast<CHashGlblVar *>(cc.hash_entry)
                         : nullptr;
-        if (aot && var && (var->sym.hash.type & HTF_IMPORT))
+        auto *fun=cc.hash_entry && (cc.hash_entry->type&HTT_FUN)
+                      ? reinterpret_cast<CHashFun *>(cc.hash_entry) : nullptr;
+        if (fun && !aot && !(fun->cls.flags&(FF_INTERNAL|CF_EXTERN))) {
+          // PrsExp.HC uses the HolyC address even when the assembly label differs.
+          n.addend=reinterpret_cast<uintptr_t>(fun->exe_addr);
+          n.c_address=true;
+        } else if (aot && var && (var->sym.hash.type & HTF_IMPORT))
           imported = var;
         else if (!(n.plus = SymbolRef(var)))
           return false;
