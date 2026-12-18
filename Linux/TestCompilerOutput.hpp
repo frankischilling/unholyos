@@ -741,6 +741,8 @@ constexpr CTextProbe frame_ptr_probes[]{
      "Frame pointers ", "Frame pointers 3FF", "Frame pointers 3FF\n"},
     {"processor-intrinsics", "/ProcessorIntrinsicProbe.HC", "/ProcessorIntrinsicProbe.BIN.Z",
      "Processor intrinsics ", "DONE", "Processor intrinsics 7FF DONE\n"},
+    {"restore-regs", "/RestoreRegsProbe.HC", "/RestoreRegsProbe.BIN.Z",
+     "RF frame ", "DONE", "RF frame 101\nRF stack 102\nRF frame reg 103\nRF stack reg 104 DONE\n"},
     {"scalar-deref", "/ScalarDerefProbe.HC", "/ScalarDerefProbe.BIN.Z",
      "Scalar dereference ", "DONE", "Scalar dereference 3F DONE\n"},
     {"aggregate-scalar", "/AggregateScalarProbe.HC", "/AggregateScalarProbe.BIN.Z",

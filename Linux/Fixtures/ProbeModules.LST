@@ -9,6 +9,7 @@ SoundEffectsProbe
 HashLookupProbe
 FramePtrProbe
 ProcessorIntrinsicProbe
+RestoreRegsProbe
 ProcessorServices
 ConfigGlobalsProbe
 BootGlobalsProbe

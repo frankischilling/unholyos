@@ -925,6 +925,16 @@ bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
       out.Bytes(0x9D); // POPFQ
     return !out.failed;
   }
+  if (op==IC_SET_RBP || op==IC_SET_RSP) {
+    // OptPass789A.HC moves a ready operand straight into the destination.
+    // A following GetRAX must still see the caller's accumulator.
+    const CIntOperand src(out,code,node.left);
+    if (src.ready && IsInt(src.node.type)) {
+      CCodeOut::CSourceLine line(out,src.node.line_num);
+      src.Load(out,op==IC_SET_RBP ? REG_RBP : REG_RSP);
+      return !out.failed;
+    }
+  }
   if (op==IC_SET_RAX || op==IC_SET_RBP || op==IC_SET_RSP ||
       op==IC_CLFLUSH || op==IC_INVLPG) {
     if (!Emit(out,code,node.left,depth+1,stack_slots)) return false;

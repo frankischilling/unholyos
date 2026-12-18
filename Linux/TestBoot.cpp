@@ -1744,16 +1744,10 @@ int main(int argc, char **argv)
       if (doc_song && !reference)
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DocSongProbe.HC",
                               "DocSongProbe.HC");
-      if (frame_ptr && !reference) {
-        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/FramePtrProbe.HC",
-                              "FramePtrProbe.HC");
-        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/ProcessorIntrinsicProbe.HC",
-                              "ProcessorIntrinsicProbe.HC");
-        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/ScalarDerefProbe.HC",
-                              "ScalarDerefProbe.HC");
-        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/AggregateScalarProbe.HC",
-                              "AggregateScalarProbe.HC");
-      }
+      if (frame_ptr && !reference)
+        for (const auto &probe:frame_ptr_probes)
+          VerifyHostModuleMedia(argv[3],std::string("Linux/Fixtures")+probe.source,
+                                probe.source+1);
       if (function_records_probe && !reference) {
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/FunctionPtrCastRejectProbe.HC",
                               "FunctionPtrCastRejectProbe.HC");

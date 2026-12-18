@@ -152,15 +152,12 @@ static bool CmpRuntimeData(CHashTable *table)
     return false;
   decl.TakeFun();
   auto *ctrl_alt=reinterpret_cast<void *>(CmpSysExport("SYS_CTRL_ALT_FLAGS"));
-  return CmpKernelGlobal(table,"sys_pci_busses",FindType("U16",table),
-                         reinterpret_cast<void *>(CmpSysExport("SYS_PCI_BUSES")),
-                         0,nullptr,"SYS_PCI_BUSES") &&
-         CmpKernelGlobal(table,"sys_cache_line_width",i64,
-                         reinterpret_cast<void *>(CmpSysExport("SYS_CACHE_LINE_WIDTH")),
-                         0,nullptr,"SYS_CACHE_LINE_WIDTH") &&
+  return CmpKernelAlias(table,"sys_pci_busses",FindType("U16",table),
+                        reinterpret_cast<void *>(CmpSysExport("SYS_PCI_BUSES")),nullptr,true) &&
+         CmpKernelAlias(table,"sys_cache_line_width",i64,
+                        reinterpret_cast<void *>(CmpSysExport("SYS_CACHE_LINE_WIDTH")),nullptr,true) &&
          CmpKernelGlobal(table, "cnts", cls, &cnts) &&
-         ctrl_alt && CmpKernelGlobal(table,"sys_ctrl_alt_flags",i64,ctrl_alt,1,
-                                     nullptr,"SYS_CTRL_ALT_FLAGS") &&
+         ctrl_alt && CmpKernelAlias(table,"sys_ctrl_alt_flags",i64,ctrl_alt,nullptr,false,1) &&
          CmpKernelGlobal(table, "rev_bits_table", u8_ptr,
                          reinterpret_cast<void *>(CmpSysExport("rev_bits_table"))) &&
          CmpKernelGlobal(table, "set_bits_table", u8_ptr,
@@ -399,8 +396,7 @@ static bool CmpMemberData(CHashTable *table)
   auto *page_size=reinterpret_cast<void *>(CmpSysExport("MEM_PAGE_SIZE"));
   auto *devices=reinterpret_cast<void *>(CmpSysExport("dev"));
   return page_size && devices &&
-         CmpKernelGlobal(table,"mem_page_size",FindType("U64",table),page_size,
-                         0,nullptr,"MEM_PAGE_SIZE") &&
+         CmpKernelAlias(table,"mem_page_size",FindType("U64",table),page_size,nullptr,true) &&
          CmpKernelGlobal(table,"dev",dev,devices);
 }
 
@@ -1184,8 +1180,7 @@ static bool CmpDateData(CHashTable *table)
   auto *u16 = FindType("U16", table);
   auto *compile_time=reinterpret_cast<void *>(CmpSysExport("SYS_COMPILE_TIME"));
   return compile_time &&
-         CmpKernelGlobal(table,"sys_compile_time",date,compile_time,0,nullptr,
-                         "SYS_COMPILE_TIME") &&
+         CmpKernelAlias(table,"sys_compile_time",date,compile_time,nullptr,true) &&
          CmpKernelGlobal(table, "local_time_offset", date, &local_time_offset) &&
          CmpKernelGlobal(table, "mon_start_days1", u16, mon_start_days1, 12) &&
          CmpKernelGlobal(table, "mon_start_days2", u16, mon_start_days2, 12);
@@ -1770,7 +1765,7 @@ static bool CmpTaskData(CHashTable *table, CHashClass *cls)
          CmpKernelAlias(table, "sys_num_spawned_tasks", i64, &sys_num_spawned_tasks,
                         "Task", true) &&
          CmpKernelGlobal(table, "sys_winmgr_task", cls + 1, &sys_winmgr_task) &&
-         CmpKernelGlobal(table, "sys_focus_task", cls + 1, &sys_focus_task) &&
+         CmpKernelAlias(table,"sys_focus_task",cls+1,&sys_focus_task,nullptr,true) &&
          CmpKernelGlobal(table, "sys_task_being_scrn_updated", cls + 1,
                          &sys_task_being_scrn_updated) &&
          CmpKernelFunctionPointer(table,"fp_update_ctrls",*FindType("U0",table),
