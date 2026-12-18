@@ -30,8 +30,10 @@ static void VerifyTransformDemo(CCharacterGraphicsTest &test)
   Check(test.in_memory(control,sizeof(CCtrl)),"Invalid Transform slider");
   const auto state = ReadPhysical<1>(vm,control+offsetof(CCtrl,state))[0];
   Check(test.in_memory(state,48),"Invalid Transform slider state");
-  Check(ReadPhysical<3>(vm,state)==std::array<uint64_t,3>{0,15,15},
-        "Unexpected Transform slider defaults");
+  // SliderNew links the control before TransformDemo sets s2 and s3.
+  test.wait([&](const auto &) {
+    return ReadPhysical<3>(vm,state)==std::array<uint64_t,3>{0,15,15};
+  },"Unexpected Transform slider defaults");
 
   auto wait_frames = [&] {
     const auto first = ReadPhysical<1>(vm,updates)[0];
