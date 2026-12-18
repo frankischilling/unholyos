@@ -327,6 +327,7 @@ export ICOrEquHC ICOrEqu
 export ICXorEquHC ICXorEqu
 export ICSwitchHC ICSwitch
 export ICLocalVarInitHC ICLocalVarInit
+export OptPass789AHC OptPass789A
 export OptLabelFwdHC OptLabelFwd
 export OptClassFwdHC OptClassFwd
 export OptSetNOP1HC OptSetNOP1
@@ -426,6 +427,7 @@ export ICClassPutHC ICClassPut
 export ICArgPutHC ICArgPut
 export ICPutHC ICPut
 export COCHeaderPutHC COCHeaderPut
+export COCCompileHC COCCompile
 export MapFileWriteHC MapFileWrite
 export LexStmt2BinHC LexStmt2Bin
 export CmpJoinHC CmpJoin

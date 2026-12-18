@@ -229,6 +229,9 @@ static bool IsLexQueryProbe(std::string_view mode)
          mode == "--back-que-reference" || mode == "--back-que-module-reference" ||
          mode == "--back-mask-reference" || mode == "--back-mask-module-reference" ||
          mode == "--back-case-reference" || mode == "--back-case-module-reference" ||
+         mode == "--opt-emit-reference" || mode == "--opt-emit-module-reference" ||
+         mode == "--opt-code-reference" || mode == "--opt-code-module-reference" ||
+         mode == "--opt-patch-reference" || mode == "--opt-patch-module-reference" ||
          mode == "--asm-fix-reference" || mode == "--asm-fix-module-reference" ||
          mode == "--lex-save-points" || mode == "--lex-save-points-reference" ||
          mode == "--size-offset" || mode == "--size-offset-reference" ||
@@ -549,6 +552,42 @@ static int TestLexQueryProbe(int argc, char **argv, std::string_view mode)
     const CModuleFile source{fs::absolute("Linux/Fixtures/BackCaseProbe.HC"),
                              "BackCaseProbe.HC","back-case-source"};
     const auto &probe=mode=="--back-case-reference" ? source_probe : module_probe;
+    return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
+  }
+  if (mode=="--opt-emit-reference" || mode=="--opt-emit-module-reference") {
+    constexpr CTextProbe source_probe{"opt-emit","/OptEmitProbe.HC","","Opt emit ",
+        "DONE","Opt emit FFFFFFFF DONE\n",{},true,"B:/OptEmitProbe.HC"};
+    constexpr CTextProbe module_probe{"opt-emit-module","/OptEmitModuleProbe.HC","",
+        "Opt emit ","OptEmit AOT DONE",
+        "Opt emit FFFFFFFF DONE\nOptEmit compile 0\nOptEmit load 1\nOptEmit AOT DONE\n",
+        {},true};
+    const CModuleFile source{fs::absolute("Linux/Fixtures/OptEmitProbe.HC"),
+                             "OptEmitProbe.HC","opt-emit-source"};
+    const auto &probe=mode=="--opt-emit-reference" ? source_probe : module_probe;
+    return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
+  }
+  if (mode=="--opt-code-reference" || mode=="--opt-code-module-reference") {
+    constexpr CTextProbe source_probe{"opt-code","/OptCodeProbe.HC","","Opt code ",
+        "DONE","Opt code FFFF 9890C66E147E423D DONE\n",{},true,"B:/OptCodeProbe.HC"};
+    constexpr CTextProbe module_probe{"opt-code-module","/OptCodeModuleProbe.HC","",
+        "Opt code ","OptCode AOT DONE",
+        "Opt code FFFF 9890C66E147E423D DONE\nOptCode compile 0\nOptCode load 1\nOptCode AOT DONE\n",
+        {},true};
+    const CModuleFile source{fs::absolute("Linux/Fixtures/OptCodeProbe.HC"),
+                             "OptCodeProbe.HC","opt-code-source"};
+    const auto &probe=mode=="--opt-code-reference" ? source_probe : module_probe;
+    return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
+  }
+  if (mode=="--opt-patch-reference" || mode=="--opt-patch-module-reference") {
+    constexpr CTextProbe source_probe{"opt-patch","/OptPatchProbe.HC","","Opt patch ",
+        "DONE","Opt patch FFFF E6A9A7C2D9F28D53 DONE\n",{},true,"B:/OptPatchProbe.HC"};
+    constexpr CTextProbe module_probe{"opt-patch-module","/OptPatchModuleProbe.HC","",
+        "Opt patch ","OptPatch AOT DONE",
+        "Opt patch FFFF E6A9A7C2D9F28D53 DONE\nOptPatch compile 0\nOptPatch load 1\nOptPatch AOT DONE\n",
+        {},true};
+    const CModuleFile source{fs::absolute("Linux/Fixtures/OptPatchProbe.HC"),
+                             "OptPatchProbe.HC","opt-patch-source"};
+    const auto &probe=mode=="--opt-patch-reference" ? source_probe : module_probe;
     return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
   }
   if (mode=="--asm-fix-reference" || mode=="--asm-fix-module-reference") {

@@ -35,4 +35,7 @@ BackJumpProbe
 BackQueProbe
 BackMaskProbe
 BackCaseProbe
+OptEmitProbe
+OptCodeProbe
+OptPatchProbe
 AsmFixProbe

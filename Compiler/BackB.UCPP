@@ -159,7 +159,12 @@ extern "C" void ICCmpCpp(CIntermediateCodeABI &i,uint16_t us,uint16_t is,int64_t
 extern "C" void ICBitOpsCpp(CIntermediateCodeABI &i,const CICArg &a,const CICArg &b,
                             const CIntermediateCodeABI &next,uint32_t op,uint32_t op_imm,int64_t rip)
 {
-  const bool unused=next.ic_flags&ICF_RES_NOT_USED;
+  ICBitOps(i,a,b,next.ic_flags&ICF_RES_NOT_USED,op,op_imm,rip);
+}
+
+void ICBitOps(CIntermediateCodeABI &i,const CICArg &a,const CICArg &b,bool unused,
+              uint32_t op,uint32_t op_imm,int64_t rip)
+{
   const bool imm=ICMode(a,MDF_IMM) && a.disp<64;
   CICArg dst=b;
   dst.type.raw_type=RT_I64;

@@ -290,6 +290,69 @@ extern "C" void COCHeaderPutCpp(CCmpCtrl &cc,int64_t pass,uint8_t put)
   cc.pass=pass;
 }
 
+// Compile a linked HolyC code queue as in Terry A. Davis's Compiler/PrsLib.HC.
+extern "C" uint8_t *COCCompileCpp(CCmpCtrl &cc,int64_t *size,CDbgInfo **dbg,int64_t *type)
+{
+  COptReg regs[REG_REGS_NUM];
+  if (dbg)
+    *dbg=nullptr;
+  cc.pass=0;
+  COCHeaderPutCpp(cc,1,true);
+  OptPass012Cpp(cc);
+  COCHeaderPutCpp(cc,2,true);
+  OptPass012Cpp(cc);
+  COCHeaderPutCpp(cc,3,true);
+  OptPass3Cpp(cc,regs);
+  COCHeaderPutCpp(cc,4,true);
+  OptPass4Cpp(cc,regs,type);
+  COCHeaderPutCpp(cc,5,true);
+  OptPass5Cpp(cc);
+  COCHeaderPutCpp(cc,6,true);
+  OptPass6Cpp(cc);
+  COCHeaderPutCpp(cc,7,true);
+
+  auto *end=reinterpret_cast<CCodeMisc *>(&cc.coc.coc_next_misc);
+  for (auto *lb=cc.coc.coc_next_misc;lb!=end;lb=lb->next)
+    if (lb->type==CMT_JMP_TABLE) {
+      for (int64_t i=0;i<lb->range;i++)
+        lb->jmp_table[i]=OptLabelFwdCpp(lb->jmp_table[i]);
+      lb->dft=OptLabelFwdCpp(lb->dft);
+    }
+
+  COCHeaderPutCpp(cc,7,false);
+  OptPass789ACpp(cc,regs,nullptr,nullptr);
+  COCHeaderPutCpp(cc,8,false);
+  OptPass789ACpp(cc,regs,nullptr,nullptr);
+  COCHeaderPutCpp(cc,9,false);
+  int64_t last,code_size=OptPass789ACpp(cc,regs,nullptr,nullptr);
+  do {
+    last=code_size;
+    COCHeaderPutCpp(cc,9,false);
+    code_size=OptPass789ACpp(cc,regs,nullptr,nullptr);
+    if (code_size>last) {
+      PrintCpp("Pass:9 Code Size\n",0,nullptr);
+      LexExceptCpp(cc,"Compiler Optimization Error at ");
+    }
+  } while (code_size<last);
+
+  auto *task=CurrentTask();
+  bool aot=cc.flags&CCF_AOT_COMPILE;
+  auto *res=static_cast<uint8_t *>(PrsAlloc(MAlloc(code_size,aot?task->data_heap:task->code_heap)));
+  if (!aot && cc.htc.fun)
+    task->last_fun=cc.htc.fun;
+  COCHeaderPutCpp(cc,10,false);
+  code_size=OptPass789ACpp(cc,regs,res,dbg);
+  COCDelCpp(cc,cc.coc);
+  if (cc.opts&OPTF_TRACE) {
+    int64_t seg=aot?cc.aotc->seg_size:64;
+    UnCpp(res,code_size,seg==16 || seg==64?seg:32);
+  }
+  if (size)
+    *size=code_size;
+  cc.saved_pass_trace=cc.pass_trace;
+  return res;
+}
+
 CFloatConsts::~CFloatConsts()
 {
   for (auto *block=first.next;block;) {
