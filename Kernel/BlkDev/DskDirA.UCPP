@@ -231,7 +231,10 @@ extern "C" void PutFileLinkCpp(const char *filename, const char *full_name,
     filename += 3;
     full_name = filename;
   } else if (!full_name) {
-    abs = FileNameAbs(filename, *CurrentTask());
+    uint64_t error;
+    abs=FileNameAbsChecked(filename,*CurrentTask(),0,error);
+    if (error)
+      RaiseHolyC(error);
     full_name = abs;
   }
   const char *kind = address      ? (line ? "AL" : "AI")
@@ -258,7 +261,10 @@ extern "C" void PutDirLinkCpp(const char *name, const char *full_name)
     PutS(name);
     return;
   }
-  char *abs = full_name ? nullptr : DirNameAbs(name, *CurrentTask());
+  uint64_t error=0;
+  char *abs=full_name ? nullptr : DirNameAbsChecked(name,*CurrentTask(),error);
+  if (error)
+    RaiseHolyC(error);
   const uint64_t args[]{
       reinterpret_cast<uintptr_t>(name),
       reinterpret_cast<uintptr_t>(full_name ? full_name : abs)};

@@ -186,7 +186,9 @@ declarations in `Kernel/KernelC.HH`. Eleven other symbols, including
 `BlkDevInit` and `RedSeaFmt`, have exported addresses without function
 records. `make test-doldoc-help` follows the function links to the original
 HolyC files. `make test-supplemental-media` checks those locations and
-the corresponding native source paths on the DVD.
+the corresponding native source paths on the DVD. See
+[Percent signs in HolyC paths](DrivePaths.md) for the order of drive
+validation, directory lookup and filename formatting.
 
 ## Drive and controller ownership
 

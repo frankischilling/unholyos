@@ -133,7 +133,7 @@ static int64_t PrintNumber(const char *&fmt)
   return n;
 }
 
-static int64_t PrintWidth(const char *&fmt, CPrintArgs &args)
+static int64_t PrintWidth(const char *&fmt, auto &args)
 {
   int64_t n = PrintNumber(fmt);
   if (*fmt == '*') {
@@ -143,7 +143,7 @@ static int64_t PrintWidth(const char *&fmt, CPrintArgs &args)
   return n;
 }
 
-static CPrintFmt PrintFlags(const char *&fmt, CPrintArgs &args)
+static CPrintFmt PrintFlags(const char *&fmt, auto &args)
 {
   CPrintFmt spec{};
   if (*fmt == '-') {
@@ -755,6 +755,44 @@ extern "C" char *StrPrintJoin(char *dst, const char *fmt, int64_t argc,
                               const uint64_t *argv)
 {
   return StrPrintBuf(dst, SIZE_MAX, fmt, argc, argv);
+}
+
+// DskStrA.HC and DskDirB.HC pass path components to CatPrint without
+// arguments. The output can only shrink. Report missing arguments to the
+// caller so it can release the path buffers before raising StrPrint.
+bool StrPrintNoArgs(char *text)
+{
+  struct {
+    bool missing=false;
+    int64_t Take() { missing=true; return 0; }
+  } args;
+  while (*text && *text!='%')
+    text++;
+  const char *fmt=text;
+  while (*fmt) {
+    if (*fmt!='%') {
+      *text++=*fmt++;
+      continue;
+    }
+    fmt++;
+    PrintFlags(fmt,args);
+    if (args.missing)
+      return false;
+    if (!*fmt)
+      break;
+    switch (*fmt++) {
+      case '%':
+        *text++='%';
+        break;
+      case 'F': case 'Q': case 'q': case 'D': case 'T':
+      case 's': case 'S': case 'z': case 'Z': case 'c': case 'C':
+      case 'p': case 'P': case 'd': case 'u': case 'f': case 'e':
+      case 'g': case 'n': case 'X': case 'x': case 'b': case 'B':
+        return false;
+    }
+  }
+  *text=0;
+  return true;
 }
 
 extern "C" char *CatPrintCpp(char *dst, const char *fmt, int64_t argc,

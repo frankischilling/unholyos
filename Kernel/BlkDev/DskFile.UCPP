@@ -400,11 +400,16 @@ void ResidentDriveClear(char letter)
 }
 
 static uint8_t *FileRead2(const char *filename,size_t *out_size,
-                          uint64_t *out_attr,bool *bad_archive,bool *bad_drive)
+                          uint64_t *out_attr,bool *bad_archive,uint64_t *error)
 {
   auto &task = *CurrentTask();
   auto *hc = task.data_heap;
-  auto *path = FileNameAbs(filename, task);
+  uint64_t path_error;
+  auto *path=FileNameAbsChecked(filename,task,0,path_error);
+  if (path_error && error) {
+    *error=path_error;
+    return nullptr;
+  }
   auto *alt = path ? ToggleZorNotZ(path, hc) : nullptr;
   uint8_t *data = nullptr;
   size_t size = 0;
@@ -412,8 +417,8 @@ static uint8_t *FileRead2(const char *filename,size_t *out_size,
   if (path && !ReadResidentFile(path,alt,hc,data,size,attr) &&
       *path && path[1]==':') {
     auto *dv=DrvChkCpp(PathDrive(task,path[0]),false);
-    if (!dv && bad_drive)
-      *bad_drive=true;
+    if (!dv && error)
+      *error=0x767244; // Drv
     CRedSeaDirEntry entry;
     bool found=false;
     const auto offset=PathFileOffset(path);
@@ -448,7 +453,7 @@ static uint8_t *FileRead2(const char *filename,size_t *out_size,
     data = FileExpand(data, size, attr, hc,bad_archive);
   Free(alt);
   Free(path);
-  if ((bad_archive && *bad_archive) || (bad_drive && *bad_drive))
+  if ((bad_archive && *bad_archive) || (error && *error))
     return data;
   if (out_size)
     *out_size = size;
@@ -466,10 +471,11 @@ extern "C" uint8_t *FileReadCpp(const char *filename,size_t *out_size,
 extern "C" uint8_t *FileReadGuestCpp(const char *filename,size_t *out_size,
                                      uint64_t *out_attr)
 {
-  bool bad_archive=false,bad_drive=false;
-  auto *data=FileRead2(filename,out_size,out_attr,&bad_archive,&bad_drive);
-  if (bad_drive)
-    RaiseHolyC(0x767244); // Drv
+  bool bad_archive=false;
+  uint64_t error=0;
+  auto *data=FileRead2(filename,out_size,out_attr,&bad_archive,&error);
+  if (error)
+    RaiseHolyC(error);
   if (bad_archive)
     RaiseHolyC(0x73736572706D6F43); // Compress
   return data;
@@ -481,7 +487,7 @@ uint64_t FileWriteChecked(const char *filename,const uint8_t *data,
 {
   error=0;
   auto &task = *CurrentTask();
-  auto *absname = FileNameAbs(filename, task);
+  auto *absname=FileNameAbsChecked(filename,task,0,error);
   if (!absname)
     return 0;
   bool bad_drive=false;

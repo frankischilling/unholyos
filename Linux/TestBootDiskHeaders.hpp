@@ -62,4 +62,36 @@ constexpr JobHeaders::CBinding bindings[]{
     {"RedSeaFreeClus","FileSysRedSea.HC.Z,248","File/Low Level",FF_RET1,3,false},
     {"DrvEnable","DskAddDev.HC.Z,170","Install",FF_RET1,2,true},
     {"BlkDevAdd","DskAddDev.HC.Z,27","File/System",FF_RET1,4,false}};
+
+constexpr JobHeaders::CBinding paths[]{
+    {"Cd2DirEntry","BlkDev/DskStrA.HC.Z,221","File/FileNames",FF_RET1,2,false},
+    {"DirCur","BlkDev/DskStrA.HC.Z,281","File/FileNames",FF_RET1,2,true},
+    {"DirFile","BlkDev/DskStrA.HC.Z,294","File/FileNames",FF_RET1,3,true},
+    {"DirNameAbs","BlkDev/DskStrA.HC.Z,108","File/FileNames",FF_RET1,1,true},
+    {"DrvIsWritable","BlkDev/DskDrv.HC.Z,206","File/FileNames",FF_RET1,2,true},
+    {"ExtChg","BlkDev/DskStrA.HC.Z,203","File/FileNames",FF_RET1,2,true},
+    {"ExtDft","BlkDev/DskStrA.HC.Z,212","File/FileNames",FF_RET1,2,true},
+    {"FileExtDot","BlkDev/DskStrA.HC.Z,1","File/FileNames",FF_RET1,1,true},
+    {"FileExtRem","BlkDev/DskStrA.HC.Z,10","File/FileNames",FF_RET1,2,true},
+    {"FileNameAbs","BlkDev/DskStrA.HC.Z,171","File/FileNames",FF_RET1,2,true},
+    {"FileNameChk","BlkDev/DskStrA.HC.Z,249","File/FileNames",FF_RET1,1,true},
+    {"FilesFindMatch","BlkDev/DskStrA.HC.Z,40","File/FileNames",FF_RET1,3,true},
+    {"IsDir","BlkDev/DskDirB.HC.Z,87","File/FileNames",FF_RET1,1,true},
+    {"IsDotC","BlkDev/DskStrA.HC.Z,31","File/FileNames",FF_RET1,1,true},
+    {"IsDotZ","BlkDev/DskStrA.HC.Z,22","File/FileNames",FF_RET1,1,true},
+    {"PutDirLink","BlkDev/DskDirA.HC.Z,197","File/FileNames",FF_RET1,2,true},
+    {"PutFileLink","BlkDev/DskDirA.HC.Z,160","File/FileNames",FF_RET1,4,true},
+    {"ToFileLine","EdLite.HC.Z,303","File/FileNames",FF_RET1,3,true},
+    {"ToggleZorNotZ","BlkDev/DskStrA.HC.Z,265","File/FileNames",FF_RET1,1,true},
+    {"FileNameTmpTxt","BlkDev/DskStrA.HC.Z,276","File/FileNames;Misc",0,0,true},
+    {"Cd","BlkDev/DskDirB.HC.Z,9","File/Cmd Line (Typically);Cmd Line (Typically)",FF_RET1,2,true},
+    {"Del","BlkDev/DskCopy.HC.Z,82","File/Cmd Line (Typically);Cmd Line (Typically)",FF_RET1,4,true},
+    {"Dir","BlkDev/DskDirB.HC.Z,102","File/Cmd Line (Typically);Cmd Line (Typically)",FF_RET1,2,true},
+    {"DirMk","BlkDev/DskDirB.HC.Z,162","File/Cmd Line (Typically);Cmd Line (Typically)",FF_RET1,2,true},
+    {"Drv","BlkDev/DskDrv.HC.Z,263","File/Cmd Line (Typically);Cmd Line (Typically)",FF_RET1,1,true},
+    {"DskChg","BlkDev/DskDrv.HC.Z,237","File/Cmd Line (Typically);Cmd Line (Typically)",FF_RET1,1,true},
+    {"HomeSet","BlkDev/DskDirB.HC.Z,1","File/Cmd Line (Typically);Cmd Line (Typically)",FF_RET1,1,true},
+    {"DrvMap","BlkDev/DskDrv.HC.Z,252","File/Cmd Line (Typically);Cmd Line (Typically);Install",FF_RET1,2,true},
+    {"DrvRep","BlkDev/DskDrv.HC.Z,331","Info;File/Cmd Line (Typically);Cmd Line (Typically);Install",0,0,true}};
+constexpr auto count=std::size(bindings)+std::size(paths);
 }

@@ -130,6 +130,35 @@ static void VerifyDocLinks(const CFiles &dvd)
   check("Doc/Source/Kernel/BlkDev/FileSysRedSea.HC,248","RedSeaFreeClus");
   check("Doc/Source/Kernel/BlkDev/DskAddDev.HC,170","DrvEnable");
   check("Doc/Source/Kernel/BlkDev/DskAddDev.HC,27","BlkDevAdd");
+  check("Doc/Source/Kernel/BlkDev/DskStrA.HC,221","Cd2DirEntry");
+  check("Doc/Source/Kernel/BlkDev/DskStrA.HC,281","DirCur");
+  check("Doc/Source/Kernel/BlkDev/DskStrA.HC,294","DirFile");
+  check("Doc/Source/Kernel/BlkDev/DskStrA.HC,108","DirNameAbs");
+  check("Doc/Source/Kernel/BlkDev/DskDrv.HC,206","DrvIsWritable");
+  check("Doc/Source/Kernel/BlkDev/DskStrA.HC,203","ExtChg");
+  check("Doc/Source/Kernel/BlkDev/DskStrA.HC,212","ExtDft");
+  check("Doc/Source/Kernel/BlkDev/DskStrA.HC,1","FileExtDot");
+  check("Doc/Source/Kernel/BlkDev/DskStrA.HC,10","FileExtRem");
+  check("Doc/Source/Kernel/BlkDev/DskStrA.HC,171","FileNameAbs");
+  check("Doc/Source/Kernel/BlkDev/DskStrA.HC,249","FileNameChk");
+  check("Doc/Source/Kernel/BlkDev/DskStrA.HC,40","FilesFindMatch");
+  check("Doc/Source/Kernel/BlkDev/DskDirB.HC,87","IsDir");
+  check("Doc/Source/Kernel/BlkDev/DskStrA.HC,31","IsDotC");
+  check("Doc/Source/Kernel/BlkDev/DskStrA.HC,22","IsDotZ");
+  check("Doc/Source/Kernel/BlkDev/DskDirA.HC,197","PutDirLink");
+  check("Doc/Source/Kernel/BlkDev/DskDirA.HC,160","PutFileLink");
+  check("Doc/Source/Kernel/EdLite.HC,303","ToFileLine");
+  check("Doc/Source/Kernel/BlkDev/DskStrA.HC,265","ToggleZorNotZ");
+  check("Doc/Source/Kernel/BlkDev/DskStrA.HC,276","FileNameTmpTxt");
+  check("Doc/Source/Kernel/BlkDev/DskDirB.HC,9","Cd");
+  check("Doc/Source/Kernel/BlkDev/DskCopy.HC,82","Del");
+  check("Doc/Source/Kernel/BlkDev/DskDirB.HC,102","Dir");
+  check("Doc/Source/Kernel/BlkDev/DskDirB.HC,162","DirMk");
+  check("Doc/Source/Kernel/BlkDev/DskDrv.HC,263","Drv");
+  check("Doc/Source/Kernel/BlkDev/DskDrv.HC,237","DskChg");
+  check("Doc/Source/Kernel/BlkDev/DskDirB.HC,1","HomeSet");
+  check("Doc/Source/Kernel/BlkDev/DskDrv.HC,252","DrvMap");
+  check("Doc/Source/Kernel/BlkDev/DskDrv.HC,331","DrvRep");
   check("Doc/Source/Compiler/Asm.HC,395","PrsAsmInst");
   check("Doc/Source/Compiler/Asm.HC,904","PrsAsmBlk");
   for (const char *target:{"GrBlot\tAdam/Gr/GrBitMap.HC,71",
@@ -345,6 +374,35 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "RedSeaFreeClus\tKernel/BlkDev/FileSysRedSea.UCPP",
                            "DrvEnable\tKernel/BlkDev/DskAddDev.UCPP",
                            "BlkDevAdd\tKernel/BlkDev/DskAddDev.UCPP",
+                           "Cd2DirEntry\tKernel/BlkDev/DskStrA.UCPP",
+                           "DirCur\tKernel/BlkDev/DskStrA.UCPP",
+                           "DirFile\tKernel/BlkDev/DskStrA.UCPP",
+                           "DirNameAbs\tKernel/BlkDev/DskStrA.UCPP",
+                           "DrvIsWritable\tKernel/BlkDev/DskDrv.UCPP",
+                           "ExtChg\tKernel/BlkDev/DskStrA.UCPP",
+                           "ExtDft\tKernel/BlkDev/DskStrA.UCPP",
+                           "FileExtDot\tKernel/BlkDev/DskStrA.UCPP",
+                           "FileExtRem\tKernel/BlkDev/DskStrA.UCPP",
+                           "FileNameAbs\tKernel/BlkDev/DskStrA.UCPP",
+                           "FileNameChk\tKernel/BlkDev/DskStrA.UCPP",
+                           "FilesFindMatch\tKernel/BlkDev/DskStrA.UCPP",
+                           "IsDir\tKernel/BlkDev/DskDirB.UCPP",
+                           "IsDotC\tKernel/BlkDev/DskStrA.UCPP",
+                           "IsDotZ\tKernel/BlkDev/DskStrA.UCPP",
+                           "PutDirLink\tKernel/BlkDev/DskDirA.UCPP",
+                           "PutFileLink\tKernel/BlkDev/DskDirA.UCPP",
+                           "ToFileLine\tKernel/EdLite.UCPP",
+                           "ToggleZorNotZ\tKernel/BlkDev/DskStrA.UCPP",
+                           "FileNameTmpTxt\tKernel/BlkDev/DskStrA.UCPP",
+                           "Cd\tKernel/BlkDev/DskDirB.UCPP",
+                           "Del\tKernel/BlkDev/DskCopy.UCPP",
+                           "Dir\tKernel/BlkDev/DskDirB.UCPP",
+                           "DirMk\tKernel/BlkDev/DskDirB.UCPP",
+                           "Drv\tKernel/BlkDev/DskDrv.UCPP",
+                           "DskChg\tKernel/BlkDev/DskDrv.UCPP",
+                           "HomeSet\tKernel/BlkDev/DskDirB.UCPP",
+                           "DrvMap\tKernel/BlkDev/DskDrv.UCPP",
+                           "DrvRep\tKernel/BlkDev/DskDrv.UCPP",
                            "FAT32DirNew\tKernel/BlkDev/FileSysFAT.UCPP",
                            "RedSeaDirNew\tKernel/BlkDev/FileSysRedSea.UCPP",
                            "RedSeaAllocClus\tKernel/BlkDev/FileSysRedSea.UCPP",

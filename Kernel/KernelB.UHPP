@@ -330,6 +330,7 @@ extern "C" char *CatPrintCpp(char *dst, const char *fmt, int64_t argc,
 extern "C" void PrintWarnCpp(const char *fmt, int64_t argc,
                              const uint64_t *argv, const uintptr_t *frame);
 const CHash *FunSegFind(uintptr_t addr, uint64_t &offset);
+bool StrPrintNoArgs(char *text);
 char *StrPrintFunSeg(uintptr_t addr,int64_t field_len,unsigned flags);
 const CHashSrcSym *HashSourceSymbol(const CHash *entry);
 extern "C" int64_t SrcLineNumCpp(uintptr_t addr, int64_t count);
@@ -1042,6 +1043,8 @@ extern "C" uint64_t RedSeaDirNewCpp(CDrv *dv,const char *cur_dir,CDirEntry *entr
 uint64_t DirNewChecked(CDrv *dv,const char *cur_dir,CDirEntry *entry,bool free_old_chain);
 extern "C" uint64_t DirNewCpp(CDrv *dv,const char *cur_dir,CDirEntry *entry,
                               uint8_t free_old_chain);
+char *FileNameAbsChecked(const char *name,const CTask &task,uint64_t flags,uint64_t &error);
+char *DirNameAbsChecked(const char *name,const CTask &task,uint64_t &error);
 char *FileNameAbs(const char *name, const CTask &task, uint64_t flags = 0);
 char *DirNameAbs(const char *name, const CTask &task);
 char *PathTrim(const char *name, CHeapCtrl *hc);

@@ -306,7 +306,7 @@ public:
     Check(block_defines.size()==std::size(KernelDefines::block_pool),"Missing block pool definition");
     Check(char_defines.size()==101,"Missing character or keyboard definition");
     Check(job_symbols.size()==std::size(JobHeaders::bindings),"Missing job or input binding");
-    Check(disk_symbols.size()==std::size(DiskHeaders::bindings),"Missing disk function binding");
+    Check(disk_symbols.size()==DiskHeaders::count,"Missing disk function binding");
     Check(input_symbols.size()==std::size(InputHeaders::functions)+
                                 std::size(InputHeaders::aliases)+std::size(InputHeaders::records),
           "Missing input binding");
@@ -1639,6 +1639,8 @@ private:
                 FunctionBinding(name,fun,JobHeaders::bindings,"FL:::/Doc/Source/Kernel/",job_symbols) ||
                 FunctionBinding(name,fun,DiskHeaders::bindings,
                                 "FL:::/Doc/Source/Kernel/BlkDev/",disk_symbols) ||
+                FunctionBinding(name,fun,DiskHeaders::paths,"FL:::/Doc/Source/Kernel/",
+                                disk_symbols) ||
                 FunctionBinding(name,fun,InputHeaders::functions,"FL:::/Doc/Source/Kernel/",
                                 input_symbols) ||
                 FunctionBinding(name,fun,PopUpHeaders::bindings,"FL:::/Doc/Source/Adam/DolDoc/",
