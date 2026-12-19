@@ -58,6 +58,19 @@ replies at the controller. With IRQ1 enabled, the two LED acknowledgements
 appear as key releases in `Demo/MsgLoop.HC`. With delivery disabled,
 QEMU 8.2.2 left one `0xFA` byte at the port for each command pair.
 
+## Finding the input code in DolDoc
+
+At the prompt, `Ed("MN:Char2ScanCode");` follows the live HolyC link
+to Terry A. Davis’s original routine. Use `Ed("MN:Char2ScanCodeCpp");`
+for the C++ body or `Ed("MN:Char2ScanCodeHC");` for the assembly adapter.
+The latter opens the macro call that emits the entry point.
+
+The source index also covers the queue helpers `KbdStageByte` and
+`MsHardStageByte`. The retry and reset helpers `KbdMsRetry` and
+`MsHardResetWait` open in their respective headers. The original
+`KbdPktRead` and `MsHardPktRead` names still lead to the HolyC routines
+that read the controller directly.
+
 ## Guest checks
 
 `make test-boot-case-512` checks the installer's entry point, parent,
