@@ -8718,7 +8718,10 @@ an extended key and the separate merged and raw Shift bits.
 `make test-processor-services` runs these keyboard and callback probes
 as source and compiled modules. `make test-mouse-state` also exercises
 `KbdCmdFlush` and `KbdPktRead` with the emulated controller's output
-buffer in `KeyboardPortProbe.HC`.
+buffer in `KeyboardPortProbe.HC`. The [PS/2 checks](PS2.md) cover
+the command, packet and reset entries from `Keyboard.HC` and `Mouse.HC`.
+The assembly adapters use fixed stack cleanup except for
+`KbdMsCmdAck(...)`, which takes its arguments from the caller's frame.
 
 Unshifted callbacks follow the registered interrupt flag. The reference's
 shifted descriptor test

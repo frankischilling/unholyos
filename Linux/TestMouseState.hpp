@@ -71,9 +71,25 @@ static void VerifyMouseState(CCharacterGraphicsTest &test)
   Check(packets.find("LED replies FA 1 DONE")!=packets.npos,
         ("Unexpected LED reply or scan count\n"+packets).c_str());
   std::cout << "Input packets 3FF DONE, repeat rate and Caps Lock replies matched\n";
-  test.upload(fs::absolute("Linux/Fixtures/KeyboardPortProbe.HC"),true,true,true);
+  // Run the controller commands together, before the next terminal keystroke.
+  const auto ports=test.dir/"ControllerPorts.HC";
+  {
+    std::ofstream file(ports,std::ios::binary);
+    for (auto name:{"KeyboardPortProbe.HC","MousePortProbe.HC","KeyboardCommandProbe.HC"}) {
+      const auto source=FileRead(fs::path("Linux/Fixtures")/name);
+      file.write(reinterpret_cast<const char *>(source.data()),source.size());
+      file.put('\n');
+    }
+    file.close();
+    Check(bool(file),"Cannot write controller test program");
+  }
+  test.upload(ports,true,true,true);
   test.wait_text("Keyboard ports F DONE");
   std::cout<<"Keyboard ports F DONE, flush and extended packet staging matched\n";
+  test.wait_text("Mouse ports 7F DONE");
+  std::cout<<"Mouse ports 7F DONE, packet queues, reset and wheel detection matched\n";
+  test.wait_text("Port commands 7F DONE");
+  std::cout<<"Port commands 7F DONE, replies, acknowledgements and timeout matched\n";
   test.upload(fs::absolute("Linux/Fixtures/InputPollProbe.HC"), true, true, true);
   test.wait_text("Input polling FF DONE");
   std::cout << "Input polling FF DONE, IRQ and polling paths matched\n";

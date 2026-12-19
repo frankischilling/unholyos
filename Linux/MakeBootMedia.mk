@@ -57,6 +57,8 @@ $(eval $(call probe_project,TaskLinkProbe,TaskQueInsChild TaskFocusNext,$(PROCES
 $(eval $(call probe_project,KeyDevInitProbe,KeyDevInit KDRawPutKey KDRawPutS KDInputFilterPutKey KDInputFilterPutS,$(PROCESSOR_TEST_ISO)))
 $(eval $(call probe_project,CtrlAltProbe,CtrlAltDel CtrlAltC CtrlAltD CtrlAltF CtrlAltM CtrlAltN CtrlAltT CtrlAltV CtrlAltX,$(PROCESSOR_TEST_ISO)))
 $(eval $(call probe_project,ScanBuildProbe,KbdBuildSC KbdHndlr,$(PROCESSOR_TEST_ISO)))
+$(eval $(call probe_project,MousePortProbe,MsHardPktRead MsHardGetType MsHardRst KbdMsRst,$(PROCESSOR_TEST_ISO)))
+$(eval $(call probe_project,KeyboardCommandProbe,KbdCmdSend KbdCmdRead KbdLEDsSet KbdMsCmdAck KbdCmdFlush,$(PROCESSOR_TEST_ISO)))
 $(eval $(call probe_project,MathHelpersProbe,Min CeilI64,$(MATH_TEST_ISO) $(STARTUP_TEST_ISO)))
 $(eval $(call probe_project,MusicPrecision,Play MusicSettingsRst Beat MusicSetNoteLen tM,$(MUSIC_PRECISION_ISO) $(STARTUP_TEST_ISO)))
 $(eval $(call probe_project,StrScanProbe,StrScan,$(STRINGS_TEST_ISO) $(STARTUP_TEST_ISO)))
@@ -79,6 +81,7 @@ PROCESSOR_FILES := $(PROCESSOR_SERVICES_PROBES) $(PUBLIC_CALL_PROBE) Linux/Fixtu
                    Linux/Fixtures/TaskPageProbe.HC Linux/Fixtures/TaskLinkProbe.HC \
                    Linux/Fixtures/KeyDevInitProbe.HC Linux/Fixtures/CtrlAltProbe.HC \
                    Linux/Fixtures/IndexedCallbackProbe.HC Linux/Fixtures/ScanBuildProbe.HC
+PROCESSOR_FILES += Linux/Fixtures/MousePortProbe.HC Linux/Fixtures/KeyboardCommandProbe.HC
 $(FRAME_PTR_TEST_ISO): $(FRAME_PTR_FILES)
 $(FRAME_PTR_TEST_ISO): private PROBE_INPUTS := $(FRAME_PTR_FILES)
 $(PROCESSOR_TEST_ISO): $(PROCESSOR_FILES)

@@ -18,7 +18,9 @@ bool KbdMsRetry(Command command,Flush flush)
   return false;
 }
 
-bool KbdMsCmdAck(uint8_t value);
+enum class CKbdReply {Any,Keyboard,Mouse};
+bool KbdCmdRead(uint8_t &value,CKbdReply source=CKbdReply::Any);
+bool KbdMsCmdAck(uint8_t value,CKbdReply source=CKbdReply::Any);
 bool KbdMsByteReady();
 extern "C" void KbdPktRead();
 

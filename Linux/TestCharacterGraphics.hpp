@@ -485,7 +485,7 @@ struct CCharacterGraphicsTest
   CDesktopTest desktop;
   uint64_t base = 0;
   const fs::path path = dir / "character-text.bin";
-  bool probe_declared = false;
+  unsigned probe_number = 0;
   using Cells = std::array<uint32_t, 80 * 60>;
   const bool reference_dictionary = reference && !text_probes.empty() &&
       std::string_view(text_probes.front().name) == "dictionary";
@@ -980,11 +980,13 @@ struct CCharacterGraphicsTest
       else
         cmd(line);
     };
-    send(std::string(probe_declared ? "cgprobe" : "U8 *cgprobe") + "=CAlloc(" +
-        std::to_string(allocation) + ");");
-    probe_declared = true;
-    send(R"("CGPROBE:%X:END\n",cgprobe;)");
-    const std::regex pattern("CGPROBE:([0-9A-Fa-f]+):END");
+    // Print the address in the allocation command. A syntax error must
+    // never leave a second command printing the previous freed pointer.
+    const std::string variable=probe_number ? "cgprobe" : "U8 *cgprobe";
+    const auto marker="CGPROBE:"+std::to_string(++probe_number)+":";
+    send(variable+"=CAlloc("+std::to_string(allocation)+");\""+marker+
+         R"(%X:END\n",cgprobe;)");
+    const std::regex pattern(marker+"([0-9A-Fa-f]+):END");
     std::smatch match;
     std::string screen;
     wait([&](const Cells &cells) {

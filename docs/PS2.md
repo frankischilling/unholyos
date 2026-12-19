@@ -18,9 +18,15 @@ to pending work and handles delayed cleanup itself.
   initial state to `ms_hard_last`. A second call allocates fresh queues
   and leaves the old allocations alone. The native DVD port prompt and
   kernel startup can share an earlier initialization.
-- `Kernel/SerialDev/Keyboard.HC::KbdInit` sets the keyboard LEDs from
+- On the legacy BIOS path, `Kernel/SerialDev/Keyboard.HC::KbdInit`
+  flushes the controller, disables the mouse and enables the keyboard.
+  It sends `0xF0` and `0x02` to select scan set 2, sets the LEDs from
   the scan code and unmasks IRQ1. An explicit HolyC call repeats setup
   even if the boot code has already initialized the keyboard.
+  During native boot the fallback console polls before the mouse task
+  clears the queues. It would interpret a pending `0xFA` as a key
+  release, so startup consumes those acknowledgements and stages any
+  other input. An explicit HolyC call leaves the replies at the port.
 - `Kernel/SerialDev/Mouse.HC::MsHardDrvrInstall` takes a dummy `I64`
   argument with a default of zero. The declaration in `Kernel/KernelC.HH`
   omits it. The desktop uses the implementation signature so the caller
@@ -34,6 +40,21 @@ driver from enabling IRQ12. `KbdMsRst` drains the controller and clears
 the two decoded byte queues, the scan code queue and the keyboard reset
 flag. The [ThinkPad](ThinkPad.md) and EFI USB paths retain their device
 setup rules.
+
+HolyC can call the private controller routines by address. In
+`Keyboard.HC`, `KbdCmdSend` and `KbdCmdRead` throw with tag zero on
+timeout. A direct read returns the next data byte, including a byte from
+the mouse. Firmware setup can still request a specific device and queue
+other input. `KbdLEDsSet` leaves the replies for the legacy keyboard
+interrupt. The caller of `KbdMsCmdAck(...)` removes the count and all
+arguments. Each command gets up to five attempts, including when the
+preceding command needed retries.
+
+`Mouse.HC::MsHardPktRead` stages bytes even if the driver has yet to
+install. The IRQ handler checks installation before calling it.
+`MsHardGetType` sets the wheel flag for ID 3 and the extra button flag
+for ID 4. On a legacy BIOS with the extended BIOS data area at segment
+`0x9FC0`, `MsHardRst` writes 1 to `0x9FC30`, as in the original.
 
 ## Controller replies and packet queues
 
@@ -88,7 +109,9 @@ The latter opens the macro call that emits the entry point.
 The source index also covers the queue helpers `KbdStageByte` and
 `MsHardStageByte`. The retry and reset helpers `KbdMsRetry` and
 `MsHardResetWait` open in their respective headers. `MN:KbdPktRead`
-and `MN:MsHardPktRead` open the native readers. For the original bodies,
+and `MN:MsHardPktRead` open the assembly entries. To see the C++ reader,
+use `Ed("FF:::/Kernel/SerialDev/Mouse.UCPP,MsHardPktRead");`.
+For the original bodies,
 open `Keyboard.HC` and `Mouse.HC` under `::/Doc/Source/Kernel/SerialDev`.
 
 ## Guest checks
@@ -119,6 +142,15 @@ with the opposite device tag before invoking each interrupt gate.
 It also checks the poll order, the handoff to IRQ12 and the saved
 return address. The original DVD and UnholyOS both printed
 `Input polling FF DONE`.
+
+`make test-processor-services` runs [MousePortProbe.HC](../Linux/Fixtures/MousePortProbe.HC)
+and [KeyboardCommandProbe.HC](../Linux/Fixtures/KeyboardCommandProbe.HC)
+as source and compiled modules. The first checks partial packets,
+queue reset, wheel detection and the controller configuration byte.
+The second reads a mouse byte, checks the LED reply, sends empty and
+multi-command lists and catches a read timeout. Both check stack cleanup
+and the interrupt flag. The expected lines are `Mouse ports 7F DONE`
+and `Port commands 7F DONE`.
 
 This exercises emulated PS/2 devices. It does not cover physical
 keyboards, missing devices or concurrent resets.

@@ -574,6 +574,8 @@ constexpr char register_immediate_output[]=
     "IR small 83007\nIR zero 83000\nIR neg 82872\nIR narrow 8365538\n"
     "IR wide 81985529216486895\nIR u32 360777252863\n"
     "IR neg32 354334801920\nIR flags 107 DONE\n";
+// Keyboard.HC uses a bare throw when the controller times out.
+constexpr std::string_view keyboard_command_exceptions[]{""};
 constexpr CTextProbe processor_services_probes[]{
     {"config-globals", "/ConfigGlobalsProbe.HC", "/ConfigGlobalsProbe.BIN.Z",
      "Config globals ", "DONE", "Config globals 7F DONE\n"},
@@ -601,6 +603,10 @@ constexpr CTextProbe processor_services_probes[]{
      "Indexed calls ", "DONE", "Indexed calls 3F DONE\n"},
     {"scan-build", "/ScanBuildProbe.HC", "/ScanBuildProbe.BIN.Z",
      "Scan build ", "DONE", "Scan build FF DONE\n"},
+    {"mouse-ports", "/MousePortProbe.HC", "/MousePortProbe.BIN.Z",
+     "Mouse ports ", "DONE", "Mouse ports 7F DONE\n"},
+    {"keyboard-commands", "/KeyboardCommandProbe.HC", "/KeyboardCommandProbe.BIN.Z",
+     "Port commands ", "DONE", "Port commands 7F DONE\n", keyboard_command_exceptions},
     {"default-heap-pool", "/DefaultHeapPoolProbe.HC", "/DefaultHeapPoolProbe.BIN.Z",
      "Default heap pool ", "DONE", "Default heap pool 7 DONE\n"},
     {"heap-log", "/HeapLogProbe.HC", "/HeapLogProbe.BIN.Z",
@@ -706,6 +712,10 @@ constexpr CTextProbe processor_services_reference_probes[]{
      "Indexed calls ", "DONE", "Indexed calls 3F DONE\n"},
     {"scan-build", "/ScanBuildProbe.HC", "",
      "Scan build ", "DONE", "Scan build FF DONE\n"},
+    {"mouse-ports", "/MousePortProbe.HC", "",
+     "Mouse ports ", "DONE", "Mouse ports 7F DONE\n"},
+    {"keyboard-commands", "/KeyboardCommandProbe.HC", "",
+     "Port commands ", "DONE", "Port commands 7F DONE\n"},
     {"default-heap-pool", "/DefaultHeapPoolProbe.HC", "",
      "Default heap pool ", "DONE", "Default heap pool 7 DONE\n"},
     {"heap-log", "/HeapLogProbe.HC", "", "Heap log ", "DONE", "Heap log 7F DONE\n"},

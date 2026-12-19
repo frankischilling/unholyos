@@ -1052,7 +1052,10 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
         mouse=true;
       } else {
         Check(allow_enter_release && initial[5]==MSG_KEY_UP && initial[9]=='\n' &&
-                  (initial[10]&SCF_KEY_UP),"Unexpected initial key message");
+                  (initial[10]&SCF_KEY_UP),
+              ("Unexpected initial key message "+std::to_string(initial[5])+
+               ", character "+std::to_string(initial[9])+
+               ", scan code "+std::to_string(initial[10])).c_str());
         allow_enter_release=false;
       }
       auto allocation=ReadPhysical<2>(vm,job-16);
