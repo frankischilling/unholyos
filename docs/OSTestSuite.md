@@ -86,6 +86,12 @@ copies its declarations and the original statements from
 counter at 13. This isolates the five applications from the earlier
 Titanium drawing failure.
 
+The driver reads `ts_i` on both sides of the callback check. The suite
+increments it before each call. `Apps/ToTheFront/TTFDraw.HC` resets the
+progress bars while drawing, so the label can disappear between frames.
+When the label is empty, the driver requires both the drawing and task
+exit callbacks that `ToTheFront` installs before entering its game loop.
+
 ToTheFront, Psalmody, Span and Strut must each install a drawing
 callback on a new task under Adam. JukeBox opens a song chooser. The
 test checks for the chooser and a separate child with the locked title

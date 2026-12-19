@@ -136,9 +136,7 @@ GLOBAL BreakHC,BreakLockHC,BreakUnlockHC
 EXTERN BreakCpp,BreakLockCpp,BreakUnlockCpp
 GLOBAL StrPrintJoinHC,StrPrintHC,CatPrintHC,MStrPrintHC,PrintHC,PrintErrHC,PrintWarnHC
 GLOBAL PutHexHC,StrPrintHexHC,MPrintDateHC,MPrintTimeHC
-GLOBAL IsRawHC,DefineLstLoadHC,DefineSubHC,DefineMatchHC
-GLOBAL DefineHC,DefineLoadHC,DefineCntHC,DefinePrintHC
-GLOBAL Color2StrHC,Str2ColorU16HC,Str2ColorU32HC
+GLOBAL IsRawHC
 GLOBAL DocCutHC,DocCopyHC,DocTreeFindHC,DocTreeFFindHC,DocTreeMakeHC
 GLOBAL ClipDelHC,ClipCopyHC,ClipCutHC,ClipPasteHC,EdLineUpHC,EdLineDownHC
 GLOBAL SysMacroStripKeyHC,SysMacro2StrHC,PlaySysMacroHC,EdInsCapturedMacroHC
@@ -155,7 +153,7 @@ GLOBAL HashEntriesCompareHC,HashEntriesCompare2HC,HashEntriesCompare3HC
 GLOBAL HelpIndexCntHC,HelpIndexStrHC
 GLOBAL WhoHC,HashDepthRepHC,DocHelpIdxHC,PopUpHelpIndexHC,MapFileLoadHC
 GLOBAL FunSegFindHC,SrcLineNumHC,SrcFileNameHC,SrcEdLinkHC
-GLOBAL EHC,ManHC,EdLiteHC,EdLiteFileLineHC,ToFileLineHC,FixHC
+GLOBAL EHC,ManHC
 GLOBAL RegCacheHC,RegInitHC
 GLOBAL RegDftHC,RegExeHC,RegWriteHC,RegCntHC,RegAppendHC
 GLOBAL OneTimePopUpHC,RegOneTimePopUpHC
@@ -199,7 +197,7 @@ GLOBAL FirstDayOfMonHC,LastDayOfMonHC,FirstDayOfYearHC,LastDayOfYearHC
 GLOBAL DocTermNewHC,DocGetKeyHC,DocScanLineHC
 GLOBAL TextCharHC,TextLenStrHC,TextLenAttrStrHC,TextLenAttrHC,TextPrintHC
 GLOBAL TextRectHC,TextBorderHC,WinZBufUpdateHC
-GLOBAL RawHC,RawPutCharHC,VGAFlushHC,DbgModeHC,IsDbgModeHC,PutFileLinkHC,PutSrcLinkHC,FixSetHC
+GLOBAL RawHC,RawPutCharHC,VGAFlushHC,DbgModeHC,IsDbgModeHC,PutFileLinkHC,PutSrcLinkHC
 GLOBAL CPURepHC,MPCPURepEntry,PCIRepHC,MemBIOSRepHC,MemPageRepHC
 EXTERN CPURep,MPCPURep,PCIRep,MemBIOSRep,MemPageRep
 GLOBAL SysTimerReadHC,tSHC,TimeCalHC,BusyHC,SleepHC,Ona2FreqHC,Freq2OnaHC,SndHC
@@ -453,9 +451,7 @@ EXTERN RedSeaISOCpp,RedSeaISO9660Cpp
 EXTERN SysUntryCpp,PutExceptCpp,YorNCpp,StrPrintFlagsCpp,GetOutOfDollarCpp,AreYouSureCpp
 EXTERN StrPrintJoin,CatPrintCpp,MStrPrintCpp,PrintCpp,PrintErrCpp,PrintWarnCpp
 EXTERN StrPrintHexCpp,MPrintDateCpp,MPrintTimeCpp
-EXTERN PutHexCpp,IsRawCpp,DefineLstLoadCpp,DefineSubCpp,DefineMatchCpp
-EXTERN DefineCpp,DefineLoadCpp,DefineCntCpp,DefinePrintCpp
-EXTERN Color2StrCpp,Str2ColorU16Cpp,Str2ColorU32Cpp
+EXTERN PutHexCpp,IsRawCpp
 EXTERN DocCutCpp,DocCopyCpp,DocTreeFindCpp,DocTreeFFindCpp,DocTreeMakeCpp
 EXTERN ClipDelCpp,ClipCopyCpp,ClipCutCpp,ClipPasteCpp,EdLineUpCpp,EdLineDownCpp
 EXTERN SysMacroStripKeyCpp,SysMacro2StrCpp,PlaySysMacroCpp,EdInsCapturedMacroCpp
@@ -515,8 +511,8 @@ EXTERN FirstDayOfMonCpp,LastDayOfMonCpp,FirstDayOfYearCpp,LastDayOfYearCpp
 EXTERN DocTermNewCpp,DocGetKeyCpp,DocScanLineCpp
 EXTERN TextCharCpp,TextLenStrCpp,TextLenAttrStrCpp,TextLenAttrCpp,TextPrintCpp
 EXTERN TextRectCpp,TextBorderCpp,WinZBufUpdateCpp
-EXTERN RawCpp,RawPutChar,VGAFlush,DbgModeCpp,IsDbgModeCpp,PutFileLinkCpp,PutSrcLinkCpp,FixSetCpp
-EXTERN ECpp,ManCpp,EdLiteCpp,EdLiteFileLine,ToFileLineCpp,FixCpp
+EXTERN RawCpp,RawPutChar,VGAFlush,DbgModeCpp,IsDbgModeCpp,PutFileLinkCpp,PutSrcLinkCpp
+EXTERN ECpp,ManCpp
 EXTERN SysTimerRead,tSCpp,TimeCal,BusyCpp,SleepCpp,Ona2FreqCpp,Freq2OnaCpp,SndCpp
 EXTERN EndianU16Cpp,EndianU32Cpp,EndianI64Cpp
 EXTERN PortNopCpp,BCntCpp,HPET,SysDbgCpp,IsSysDbgCpp
@@ -959,14 +955,6 @@ HOLYC_CPP StrPrintHexHC,StrPrintHexCpp,3
 HOLYC_CPP MPrintDateHC,MPrintDateCpp,1
 HOLYC_CPP MPrintTimeHC,MPrintTimeCpp,1
 HOLYC_CPP IsRawHC,IsRawCpp,0
-HOLYC_CPP DefineHC,DefineCpp,1
-HOLYC_CPP DefineSubHC,DefineSubCpp,2
-HOLYC_CPP DefineCntHC,DefineCntCpp,1
-HOLYC_CPP DefineMatchHC,DefineMatchCpp,3
-HOLYC_PRINT DefinePrintHC,DefinePrintCpp,2
-HOLYC_CPP Color2StrHC,Color2StrCpp,2
-HOLYC_CPP Str2ColorU16HC,Str2ColorU16Cpp,1
-HOLYC_CPP Str2ColorU32HC,Str2ColorU32Cpp,1
 HOLYC_CPP CtrlFindUniqueHC,CtrlFindUniqueCpp,2
 HOLYC_CPP CtrlsUpdateHC,CtrlsUpdate,1
 HOLYC_CPP CtrlInsideHC,CtrlInsideCpp,3
@@ -1224,11 +1212,6 @@ HOLYC_CPP SrcEdLinkHC,SrcEdLink,3
 HOLYC_CPP PutSrcLinkHC,PutSrcLinkCpp,3
 HOLYC_CPP EHC,ECpp,3,1
 HOLYC_CPP ManHC,ManCpp,2,1
-HOLYC_CPP EdLiteHC,EdLiteCpp,3,1
-HOLYC_CPP EdLiteFileLineHC,EdLiteFileLine,2,1
-HOLYC_CPP ToFileLineHC,ToFileLineCpp,3
-HOLYC_CPP FixSetHC,FixSetCpp,2
-HOLYC_CPP FixHC,FixCpp,1,1
 HOLYC_CPP OneTimePopUpHC,OneTimePopUpCpp,3
 HOLYC_CPP RegOneTimePopUpHC,RegOneTimePopUpCpp,2
 HOLYC_CPP InsRegHC,InsRegCpp,2
@@ -1244,22 +1227,6 @@ HOLYC_CPP InViewHC,InViewCpp,0,1
 HOLYC_CPP InSetMsPlotHC,InSetMsPlotCpp,4,1
 HOLYC_CPP InSetMsHC,InSetMsCpp,6
 %undef HC_SHARED_RETURNS
-
-DefineLoadHC:
-	HC_FRAME_ENTER
-	MOV	RDI,[RBP+16]
-	MOV	RSI,[RBP+24]
-	MOV	RDX,RBP
-	HC_FRAME_INVOKE DefineLoadCpp
-	JMP	HC_RETURN_2
-
-DefineLstLoadHC:
-	HC_FRAME_ENTER
-	MOV	RDI,[RBP+16]
-	MOV	RSI,[RBP+24]
-	MOV	RDX,RBP
-	HC_FRAME_INVOKE DefineLstLoadCpp
-	JMP	HC_RETURN_2
 
 CALL_HOLYC_CALLBACK CallHolyC1,1
 CALL_HOLYC_CALLBACK CallHolyC2,2

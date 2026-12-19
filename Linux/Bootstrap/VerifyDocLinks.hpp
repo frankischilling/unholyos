@@ -141,6 +141,11 @@ static void VerifyDocLinks(const CFiles &dvd)
   check("Doc/Source/Kernel/Job.HC,7","JobQueDel");
   check("Doc/Source/Kernel/Job.HC,18","JobCtrlInit");
   check("Doc/Source/Kernel/Job.HC,269","JobRunOne");
+  check("Doc/Source/Kernel/KDefine.HC,43","UndefinedDefine");
+  check("Doc/Source/Kernel/KDefine.HC,97","SysDefinesLoad");
+  check("Doc/Source/Kernel/KDbg.HC,337","SysGetStr2");
+  check("Doc/Source/Kernel/KDbg.HC,498","DbgHelp");
+  check("Doc/Source/Kernel/EdLite.HC,7","EdLiteUpdate");
   check("Doc/Source/Kernel/KeyDev.HC,88","KDRawPutKey");
   check("Doc/Source/Kernel/KeyDev.HC,97","KDRawPutS");
   check("Doc/Source/Kernel/KeyDev.HC,108","KDInputFilterPutKey");
@@ -799,6 +804,11 @@ static void VerifyDocLinks(const CFiles &dvd)
     adapter_source(name,"Kernel/Sched");
   for (const char *name:{"JobQueDel","JobCtrlInit","JobRunOne"})
     adapter_source(name,"Kernel/Job",true);
+  for (const char *name:{"UndefinedDefine","SysDefinesLoad"})
+    adapter_source(name,"Kernel/KDefine",true);
+  adapter_source("SysGetStr2","Kernel/KDbg");
+  adapter_source("DbgHelp","Kernel/KDbg",true);
+  adapter_source("EdLiteUpdate","Kernel/EdLite",true);
   for (const char *name:{"KDRawPutKey","KDRawPutS","KDInputFilterPutKey","KDInputFilterPutS",
                          "CtrlAltDel","CtrlAltC","CtrlAltD","CtrlAltF","CtrlAltM","CtrlAltN",
                          "CtrlAltT","CtrlAltV","CtrlAltX","CtrlAltCBSet","KeyDevAdd","KeyDevRem"})

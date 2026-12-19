@@ -471,10 +471,9 @@ function's typed declaration from `Kernel/KernelC.HH`, including its
 default flags value of zero. Ordinary HolyC calls use the existing
 three-argument stack adapter.
 
-The native call supplies a null frame, as the other native boot
-definitions do, and records `AD:0x0`. This preserves the established
-native source-link convention; it does not reproduce the reference
-caller's address. The C++ function returns false on the first failed
+For each list, `DefineLstLoadCpp` records the native return address in
+`CmpLoadDefines`. The HolyC entry passes its caller's frame instead.
+The C++ function returns false on the first failed
 registration and leaves earlier entries in place. `CInitBootCpp` then
 retains status `-1` and skips opcode loading. When all lists register
 but opcode loading fails, all 14 lists remain registered with that
@@ -485,8 +484,8 @@ and Clang builds that was compared with the pinned guest. Its matching
 109-byte trace covers all 207 entries and 946 copied bytes, indexed
 pointer stability after another compilation, `DefineMatch`, and `%Z`.
 Separate native failure checks verify the lists' initialization phase
-and their 70 allocations totaling 5,360 bytes. [Boot.md](Boot.md#compiler-definition-lists)
-records the inputs, commands, observed results, and source-link difference.
+and their 70 allocations totaling 5,472 bytes. [Boot.md](Boot.md#compiler-definition-lists)
+records the inputs, commands, observed results, and source-link checks.
 
 Adam's later globals and compiler metadata still need
 their own registration work before Adam can be separated.

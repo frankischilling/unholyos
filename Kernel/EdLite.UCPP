@@ -9,14 +9,14 @@ struct CLine
 
 static_assert(sizeof(CLine) == 24 && offsetof(CLine, line) == 16);
 
-static void EdLiteUpdate(CLine &head, CLine *cur_line, int64_t cur_col,
-                         int64_t line_start_col)
+extern "C" void EdLiteUpdate(CLine *head,CLine *cur_line,int64_t cur_col,
+                             int64_t line_start_col)
 {
   auto *tmpl = cur_line;
   int64_t cursor_col = 0, cursor_row = -1;
   bool done_eof = false;
   text.raw_col = 0;
-  for (int64_t i = 0; i < text.rows / 2 && tmpl->last != &head; i++)
+  for (int64_t i = 0; i < text.rows / 2 && tmpl->last != head; i++)
     tmpl = tmpl->last;
   for (int64_t i = 0; i < text.rows; i++) {
     if (cursor_row < 0 && tmpl == cur_line) {
@@ -24,7 +24,7 @@ static void EdLiteUpdate(CLine &head, CLine *cur_line, int64_t cur_col,
         cursor_col = tmpl->line[j] == '\t' ? (cursor_col + 8) & ~7 : cursor_col + 1;
       cursor_row = i;
     }
-    if (tmpl != &head) {
+    if (tmpl != head) {
       int64_t k = 0, j = 0;
       for (auto *st = reinterpret_cast<const uint8_t *>(tmpl->line); *st; st++) {
         const auto k2 = *st == '\t' ? (k + 8) & ~7 : k + 1;
@@ -160,7 +160,7 @@ extern "C" bool EdLiteCpp(const char *filename, int64_t num, int64_t edf_dof_fla
       line_start_col -= 8;
     while (cur_col - line_start_col >= text.cols)
       line_start_col += 8;
-    EdLiteUpdate(head, cur_line, cur_col, line_start_col);
+    EdLiteUpdate(&head,cur_line,cur_col,line_start_col);
     int64_t sc;
     switch (ch = GetKeyCpp(&sc, false, true)) {
     case 0:

@@ -912,7 +912,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                     mode=="--bmp-codecs" ||
                     mode=="--assignment-address" ||
                     mode=="--register-arithmetic" ||
-                    mode=="--help-symbols" ||
+                    mode=="--help-symbols" || mode=="--debugger-demos" ||
                     mode=="--compiler-headers" || mode=="--life-aot" ||
                     mode=="--sprite-outline" || mode=="--void-args" ||
                     mode=="--word-defaults" || mode.starts_with("--ostest-") ||
@@ -1207,6 +1207,9 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--debugger-demos")) {
       VerifySpyDemo(test);
+      test.upload(fs::absolute("Linux/Fixtures/DebugInputProbe.HC"),true,true,true);
+      test.wait_text("Debug input 3F DONE");
+      std::cout<<"Debug input 3F DONE\n";
       test.RunDebuggerSession(true);
       vm.Quit();
       return 0;

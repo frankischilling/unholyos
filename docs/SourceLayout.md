@@ -829,10 +829,10 @@ return is a native adaptation for the existing initialization status.
 An explicit private native binding calls the three-argument
 `Kernel/KDefine.UCPP::DefineLstLoadCpp`. Its records, names, copied data,
 indices, and source links belong to Adam's data heap, while the indexed
-strings remain in the resident compiler module. A null caller frame
-records `AD:0x0`, consistent with other native boot definitions and
-different from the reference's caller-address metadata. Registration
-failure leaves completed lists in place; a later opcode failure retains
+strings remain in the resident compiler module. Each list records its
+own return address in `CmpLoadDefines`, including when HolyC invokes the
+initializer. Registration failure leaves completed lists in place.
+A later opcode failure retains
 all 14. [Host modules](HostModules.md#compiler-definition-lists) records
 the list counts, ownership, initialization order, and remaining steps.
 `Compiler/RuntimeHeaders.UCPP` supplies the missing typed `DefineMatch`
@@ -1199,7 +1199,8 @@ the destination pointer.
 `MPrintDate` and `MPrintTime` in `Kernel/StrPrint.UCPP` use the same
 local-time conversion as `%D` and `%T`. The `KernelC.HH` signatures for
 those helpers and `EdLiteFileLine` are registered by
-`Compiler/RuntimeHeaders.UCPP` and bound through `Kernel/KUtils.asm`.
+`Compiler/RuntimeHeaders.UCPP`. The date and time adapters live in
+`Kernel/KUtils.asm` and the editor adapter in `Kernel/EdLite.asm`.
 `Compiler/AsmInit.UCPP` installs the register save and restore macros
 from `Kernel/KernelA.HH`. The lexer expands `PUSH_REGS`, `POP_REGS`,
 `PUSH_C_REGS` and `POP_C_REGS` through the same path as `#define`.
@@ -5567,6 +5568,14 @@ first NUL. Escape saves and Shift-Escape discards edits. The editor
 restores the entry task's raw, debugger, single-user and interrupt state.
 It changes line allocation to return safely if memory runs out.
 
+`Kernel/EdLite.asm` passes the list head, current line, character index
+and left column to `EdLiteUpdate`. The cursor stays at the computed
+column because `char_bmp_displayable` excludes the final byte `0x7F`.
+`Kernel/KDbg.asm` exposes `SysGetStr2` and `DbgHelp` with one and zero
+stack arguments respectively. `DebugInputProbe.HC` calls all three
+entries and checks tab expansion, horizontal scrolling, backspace,
+an empty input line, the height of the help text and stack cleanup.
+
 Raw `Ed` calls use `EdLite`. `Fix` opens the saved file-and-line string.
 `FixSet`, `Fix` and the Compile Check action in `Adam/DolDoc/DocCodeTools.HC`
 yield while waiting for `SEMA_FIX`. They release the semaphore before
@@ -5754,9 +5763,9 @@ helpers for undefined definitions so it can release temporary output.
 `DefinePrint` formats first, calls `DefineLoad`, then frees the temporary
 string. A formatting exception therefore occurs before publication.
 
-The public adapters remain in `Kernel/KUtils.asm`, with exports in
-`Kernel/KLoad.UCPP` and declarations from `Kernel/KernelC.HH` registered
-by `Compiler/RuntimeHeaders.UCPP`. `Define` and `DefineCnt` pop one stack argument;
+The adapters in `Kernel/KDefine.asm` have exports in `Kernel/KLoadExports.inc`.
+`Compiler/RuntimeHeaders.UCPP` registers the public declarations from
+`Kernel/KernelC.HH`. `Define` and `DefineCnt` pop one stack argument.
 `DefineLoad` pops two and passes its real HolyC frame. `DefinePrint` has
 two fixed arguments followed by `argc` and inline `argv`, with caller
 cleanup. Its return type is `U0`.
@@ -5764,9 +5773,9 @@ cleanup. Its return type is `U0`.
 Direct `DefineLoad` calls record their HolyC caller's address.
 `DefinePrint` records its internal call site, as the reference does.
 The C++ implementation keeps `DefineLoadCpp` out of line and uses the
-actual native return address for that internal call; ordinary HolyC
-calls use the supplied frame. Existing native `DefineLstLoad` boot calls
-retain their separate null-frame `AD:0x0` convention.
+actual native return address for that internal call. `DefineLstLoadCpp`
+follows the same rule for native boot lists. Both loaders read the
+supplied frame when called from HolyC.
 
 Native allocation failure frees unpublished string-definition storage
 and returns null. The reference does not check those allocations, so
@@ -5795,6 +5804,13 @@ This replaces the separate native color and file-flag initialization
 helpers. The record, name, copied data, index, and source link for each
 list belong to Adam's data heap; the index pointers retain the original
 strings in the kernel image.
+
+`Kernel/KDefine.asm` exposes `SysDefinesLoad` as a zero-argument HolyC
+procedure. Native startup checks its Boolean result for allocation
+failure. `UndefinedDefine` takes one name, prints the diagnostic and
+throws `UndefDef`. `DefineEntryProbe.HC` loads two sets of lists into
+a temporary task hash table, checks lookup order and source addresses,
+then restores the original table before exercising the exception.
 
 | List | Entries |
 | --- | ---: |
@@ -5830,9 +5846,9 @@ module entry starts. Adam registers `DD_OS_NAME_VERSION` in the native
 document setup and runs the original `ST_RAINBOW_10` definition with the
 palette source.
 
-The ten system lists use 50 native allocations totaling 4,296 bytes with
-the existing null-frame `AD:0x0` source links. That convention differs
-from the reference's internal HolyC caller addresses. Compiler failure
+The ten system lists use 50 native allocations totaling 4,376 bytes.
+Each source link occupies a 32-byte heap block and names the return
+address of a separate call in `SysDefinesLoad`. Compiler failure
 checks distinguish these kernel-owned literals from the compiler's
 literals and Adam's later definitions. The common fixture, phase checks,
 and remaining evidence limits are recorded in

@@ -124,6 +124,11 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:progress4_max","Kernel/KernelB.HH.Z");
   verify_source("MN:IC_ADD","Compiler/CompilerA.HH.Z");
   verify_source("MN:KeyDevInit","Kernel/KeyDev.asm");
+  verify_source("MN:UndefinedDefine","Kernel/KDefine.asm");
+  verify_source("MN:SysDefinesLoad","Kernel/KDefine.asm");
+  verify_source("MN:SysGetStr2","Kernel/KDbg.asm");
+  verify_source("MN:DbgHelp","Kernel/KDbg.asm");
+  verify_source("MN:EdLiteUpdate","Kernel/EdLite.asm");
   for (const char *name:{"JobQueDel","JobCtrlInit","JobRunOne"})
     verify_source(std::string("MN:")+name,"Kernel/Job.asm");
   for (const char *name:{"KbdCmdSend","KbdCmdRead","KbdCmdFlush","KbdLEDsSet","KbdMsCmdAck",

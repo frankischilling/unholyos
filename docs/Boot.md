@@ -1597,7 +1597,7 @@ build/gcc/Linux/TestBoot --frame-ptr-reference qemu-system-x86_64 \
 
 ## Processor services
 
-`make test-processor-services` boots `frame-ptr-test.iso`, executes
+`make test-processor-services` boots `processor-services-test.iso`, executes
 `ProcessorServices.HC`, compiles it in the guest, and loads the compiled
 module. The probe reads CPUID leaves 0 and 1 on QEMU's `qemu64` CPU and
 compares the cache line width with the value recorded during kernel startup.
@@ -1605,6 +1605,12 @@ It checks exchange return values and the surrounding bytes at all four
 operand widths. It also changes and restores IA32_SYSENTER_CS, exercises
 unsigned clamping, and uses repeated port I/O on the PC's serial scratch
 register, VGA extension index, and PCI configuration address.
+
+The same DVD runs `DefineEntryProbe.HC` from source and as a compiled
+module. Both calls to `SysDefinesLoad` populate a private table. The probe
+checks the first and last lists, distinct caller links, duplicate lookup
+order, the diagnostic and exception from `UndefinedDefine`, and stack
+cleanup. A successful run prints `Define entries 1F DONE`.
 
 The TempleOS 5.03 DVD has one exception. In its `_REP_OUT_U8` routine,
 the byte after the count load is `00`, followed by the register pops and
@@ -3608,6 +3614,9 @@ Both guests use QEMU 8.2.2 with `pc`, `qemu64`, one vCPU, and 512 MiB.
 `test-debugger-demos` runs Terry A. Davis's unmodified `Spy.HC` and
 `DbgDemo.HC`. It selects a sleeping HolyC task in Spy, checks the
 32-word stack window and the caller report, then exits to the prompt.
+The driver transfers `DebugInputProbe.HC` over the VM's GDB socket and
+checks the bytes before execution. `Debug input 3F DONE` covers raw line
+input, editor cursor positions, help output height and stack cleanup.
 In DbgDemo it uses Ctrl+Alt+C to break out of the loop and Ctrl+Alt+D
 to stop inside it. It runs `Dr` and `Uf` in the debugger and uses
 `G2` to resume. The Ctrl+Alt+D probe calls the original IRQ handler
@@ -5098,13 +5107,11 @@ ownership, and every index's bounded location in the compiler payload.
 They require all 14 lists in the successful and opcode-failure phases.
 The missing and malformed opcode cases stop before Adam initialization;
 loading and binding failures stop before entry and retain no lists.
-The native initializer's null caller frame produces the checked `AD:0x0`
-source links; the reference records its `Caller`-derived source location.
-Both compiler builds passed all seven refreshed failure cases. The two
-opcode failures retain 14 definitions in 70 allocations using 5,360 heap
-bytes; the five earlier failures retain none. Their logs are
-`build/compiler-defines-failures-gcc-final.log` and
-`build/compiler-defines-failures-clang-final.log`.
+Each `AD:0x` link identifies a distinct return address in the compiler
+module. The host decodes the call immediately before that address and
+checks its target against the loaded `DefineLstLoadCpp` export.
+In both GCC and Clang boots the two opcode failures retain 14 definitions
+in 70 allocations using 5,472 heap bytes. The five earlier failures retain none.
 These comparisons do not inject allocation failures.
 
 `make test` includes this fixture in the complete regression gate. The
@@ -5274,15 +5281,16 @@ before `IntInit1` and compiler loading, matching the relevant ordering
 in pinned `Kernel/KMain.HC`. Separate GCC and Clang runs of all seven
 compiler-failure cases verify that the ten lists already exist before
 Adam initialization. The host inspects all five allocations per list,
-totaling 50 allocations and 4,296 heap bytes, their owning heap, exact
+totaling 50 allocations and 4,376 heap bytes, their owning heap, exact
 contents, and index pointers into the kernel image. Compiler lists
 appear only after compiler entry has started; Adam definitions remain
 absent in these failure captures. These observations establish early
 availability, while the exact placement before interrupts is source
 evidence. The common HolyC fixture runs later, after Adam's initializers
-but before `RLF_DOC` and user startup tasks. Native initialization passes
-a null frame and records `AD:0x0`; the reference retains its HolyC caller
-address. Allocation failures are not injected.
+but before `RLF_DOC` and user startup tasks. Each native source link
+points just past the corresponding call in the loaded kernel. The HolyC
+implementation gets its return address from `Caller`. Allocation failures
+are not injected.
 
 | Artifact | Bytes | SHA-256 |
 | --- | ---: | --- |

@@ -638,7 +638,7 @@ extern "C" void SCpp(uintptr_t ip, CTask *task)
     task->last_cc->flags &= ~CCF_PMT;
 }
 
-void DbgHelp()
+extern "C" void DbgHelp()
 {
   PutS("\nThe cmd line is basically the same as normal.\tHere are some common\n"
        "debugging commands.\n\n"

@@ -24,6 +24,7 @@ PagePoolProbe
 TaskPageProbe
 TaskLinkProbe
 JobDispatchProbe
+DefineEntryProbe
 KeyDevInitProbe
 CtrlAltProbe
 IndexedCallbackProbe

@@ -55,6 +55,7 @@ $(eval $(call probe_project,MemoryReportProbe,CmpCtrlSize,$(PROCESSOR_TEST_ISO))
 $(eval $(call probe_project,TaskPageProbe,MemPagTaskAlloc MemPagTaskFree,$(PROCESSOR_TEST_ISO)))
 $(eval $(call probe_project,TaskLinkProbe,TaskQueInsChild TaskFocusNext,$(PROCESSOR_TEST_ISO)))
 $(eval $(call probe_project,JobDispatchProbe,JobQueDel JobCtrlInit JobRunOne,$(PROCESSOR_TEST_ISO)))
+$(eval $(call probe_project,DefineEntryProbe,SysDefinesLoad UndefinedDefine,$(PROCESSOR_TEST_ISO)))
 $(eval $(call probe_project,KeyDevInitProbe,KeyDevInit KDRawPutKey KDRawPutS KDInputFilterPutKey KDInputFilterPutS,$(PROCESSOR_TEST_ISO)))
 $(eval $(call probe_project,CtrlAltProbe,CtrlAltDel CtrlAltC CtrlAltD CtrlAltF CtrlAltM CtrlAltN CtrlAltT CtrlAltV CtrlAltX,$(PROCESSOR_TEST_ISO)))
 $(eval $(call probe_project,ScanBuildProbe,KbdBuildSC KbdHndlr,$(PROCESSOR_TEST_ISO)))
@@ -84,6 +85,7 @@ PROCESSOR_FILES := $(PROCESSOR_SERVICES_PROBES) $(PUBLIC_CALL_PROBE) Linux/Fixtu
                    Linux/Fixtures/IndexedCallbackProbe.HC Linux/Fixtures/ScanBuildProbe.HC
 PROCESSOR_FILES += Linux/Fixtures/MousePortProbe.HC Linux/Fixtures/KeyboardCommandProbe.HC
 PROCESSOR_FILES += Linux/Fixtures/JobDispatchProbe.HC
+PROCESSOR_FILES += Linux/Fixtures/DefineEntryProbe.HC
 $(FRAME_PTR_TEST_ISO): $(FRAME_PTR_FILES)
 $(FRAME_PTR_TEST_ISO): private PROBE_INPUTS := $(FRAME_PTR_FILES)
 $(PROCESSOR_TEST_ISO): $(PROCESSOR_FILES)

@@ -270,6 +270,7 @@ void StkRepHC(), CallerRepHC();
 void RawPrintHC(), RawDHC(), RawDmHC(), TaskRegAddrHC(), RawDrHC(), DrHC();
 void BptFindHC(), BptSHC(), BptRHC(), BHC(), B2HC(), GHC(), G2HC(), SHC(),
     PanicHC(), DbgHC(), ExitHC(), HelpHC(), DocTopHC();
+void DbgHelpHC(),EdLiteUpdateHC(),UndefinedDefineHC(),SysDefinesLoadHC();
 void BreakHC(), BreakLockHC(), BreakUnlockHC();
 void StrPrintJoinHC(), StrPrintHC(), CatPrintHC(), MStrPrintHC(), PrintHC();
 void PrintErrHC(), PrintWarnHC(), PutCharsHC(), IsRawHC(), DefineLstLoadHC();
