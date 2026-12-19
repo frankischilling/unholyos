@@ -17,7 +17,7 @@ bool CmpAdamSourceLinks(CHashTable *table)
         DocFields,FormInput,DocPlain,DocHash,DocEntries,
         DocFiles,DocInsert,DocStream,DocOutput,DocCmdLine,Characters,
         Keyboard,KeyConversion,Mouse,MousePtr,MouseInput,MouseData,KeyboardData,
-        KeySystem};
+        KeySystem,KeyOutput,KeyDevices,KeyboardHeader,MouseHeader,HookHeader};
   const struct {
     const char *file,*index;
   } sections[]{
@@ -143,8 +143,13 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"Doc/Source/Kernel/KGlbls.HC.Z","Mouse"},
     {"Doc/Source/Kernel/KGlbls.HC.Z","Keyboard Devices;Char/Input;StdIn"},
     {"Doc/Source/Kernel/KGlbls.HC.Z","Keyboard Devices/System;Char/System"},
+    {"Doc/Source/Kernel/KeyDev.HC.Z","Char/Output;StdOut"},
+    {"Doc/Source/Kernel/KeyDev.HC.Z","Keyboard Devices/System;Char/System"},
+    {"Kernel/KernelA.HH","Keyboard Devices;Char/Input;StdIn"},
+    {"Kernel/KernelA.HH","Mouse"},
+    {"Kernel/KernelA.HH","Keyboard Devices/System"},
   };
-  static_assert(sizeof(sections)/sizeof(*sections)==KeySystem+1);
+  static_assert(sizeof(sections)/sizeof(*sections)==HookHeader+1);
   // These links open Terry A. Davis's original declarations and help comments.
   const struct {
     const char *name;
@@ -420,6 +425,22 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"IsSingleUser",307,DebugBits,true}, {"DbgMode",312,ModeBits,true},
     {"IsDbgMode",317,ModeBits,true}, {"RawPutChar",1,RawDisplay,true},
     {"VGAFlush",88,RawDisplay,true},
+    {"PutKey",1,KeyOutput,true},
+    {"PutChars",20,KeyOutput,true},
+    {"PutS",29,KeyOutput,false},
+    {"KeyDescSet",56,KeyDevices,true},
+    {"KeyDevRem",64,KeyDevices,true},
+    {"KeyDevAdd",70,KeyDevices,true},
+    {"CtrlAltCBSet",178,KeyDevices,true},
+    {"KBD_PORT",2956,KeyboardHeader,false,HTT_DEFINE_STR},
+    {"KBD_CTRL",2957,KeyboardHeader,false,HTT_DEFINE_STR},
+    {"CKbdStateGlbls",2958,KeyboardHeader,true,HTT_CLASS},
+    {"CMsHardStateGlbls",2979,MouseHeader,true,HTT_CLASS},
+    {"CMsStateGlbls",2998,MouseHeader,true,HTT_CLASS},
+    {"CGridGlbls",3020,MouseHeader,true,HTT_CLASS},
+    {"KDF_HAS_DESCS",3753,HookHeader,false,HTT_DEFINE_STR},
+    {"CKeyDevEntry",3754,HookHeader,false,HTT_CLASS},
+    {"CKeyDevGlbls",3762,HookHeader,false,HTT_CLASS},
     {"KbdTypeMatic",86,Keyboard,true},
     {"Char2ScanCode",100,KeyConversion,true},
     {"ScanCode2Char",136,KeyConversion,true},

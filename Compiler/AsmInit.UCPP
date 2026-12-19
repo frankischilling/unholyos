@@ -1181,6 +1181,8 @@ static bool CmpFillHash(CHashTable *table)
       {"WIf_FOCUS_TASK_BORDER", "24"},
       {"WIf_FOCUS_TASK_GRAB_SCROLL", "25"},
       {"FM_NORMAL", "0"}, {"FM_PICK_FILE", "1"}, {"FM_PICK_DIR", "2"},
+      {"KBD_PORT", "0x60"},
+      {"KBD_CTRL", "0x64"},
       {"KDF_HAS_DESCS", "1"},
       {"MSG_NULL", "0"},
       {"MSG_CMD", "1"},

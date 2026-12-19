@@ -33,15 +33,13 @@ extern "C" void CtrlAltCHC(), CtrlAltDHC(), CtrlAltFHC(), CtrlAltMHC(),
                 CtrlAltNHC(), CtrlAltTHC(), CtrlAltVHC(), CtrlAltXHC();
 extern "C" uint64_t BptSCpp(uint8_t *addr, CTask *task, uint8_t live);
 
+static uint64_t keydev_changes;
+
 extern "C" void KeyDevRemCpp(CKeyDevEntry *entry)
 {
-  auto &head = keydev.put_key_head;
-  for (auto *next = head.next; next && next != &head; next = next->next)
-    if (next == entry) {
-      QueRem(*entry);
-      Free(entry);
-      break;
-    }
+  QueRem(*entry);
+  __atomic_add_fetch(&keydev_changes,1,__ATOMIC_RELEASE);
+  Free(entry);
 }
 
 extern "C" CKeyDevEntry *KeyDevAddCpp(uintptr_t put_key, uintptr_t put_s,
@@ -60,10 +58,10 @@ extern "C" CKeyDevEntry *KeyDevAddCpp(uintptr_t put_key, uintptr_t put_s,
   while (previous != &head && previous->priority > priority)
     previous = previous->last;
   QueIns(*entry, *previous);
-  if (previous != &head && previous->priority == priority) {
-    QueRem(*previous);
-    Free(previous);
-  }
+  if (previous != &head && previous->priority == priority)
+    KeyDevRemCpp(previous);
+  else
+    __atomic_add_fetch(&keydev_changes,1,__ATOMIC_RELEASE);
   return entry;
 }
 
@@ -80,11 +78,12 @@ void SetKeyDescription(const char *desc, uintptr_t hndlr)
 extern "C" void KeyDescSetCpp(const char *fmt, int64_t argc,
                               const uint64_t *argv, const uintptr_t *frame)
 {
-  auto *desc = StrPrintJoin(nullptr, fmt, argc, argv);
-  if (desc) {
-    SetKeyDescription(desc, reinterpret_cast<uintptr_t>(Caller(frame, 0, *CurrentTask())));
+  char buf[sizeof(keydev.desc)];
+  // In raw mode a %P field in a heap string omits the editor link.
+  auto *desc=StrPrintBuf(IsRawCpp() ? nullptr : buf,sizeof(buf),fmt,argc,argv);
+  SetKeyDescription(desc,reinterpret_cast<uintptr_t>(Caller(frame,0,*CurrentTask())));
+  if (desc!=buf)
     Free(desc);
-  }
 }
 
 extern "C" void CtrlAltCBSetCpp(uint8_t ch, uintptr_t hndlr, const char *no_shift,
@@ -156,14 +155,16 @@ bool KeyDevInit()
                      reinterpret_cast<uintptr_t>(KDRawPutSHC), 0x60000000, false);
 }
 
-// A callback can yield or replace an entry at its own priority.
-static const CKeyDevEntry *KeyDevNext(bool first, int64_t priority)
+// A callback can yield, remove itself or replace the next hook.
+static CKeyDevEntry *KeyDevNext(CKeyDevEntry *next,int64_t priority,uint64_t changes)
 {
-  auto &head = keydev.put_key_head;
-  for (auto *entry = head.next; entry && entry != &head; entry = entry->next)
-    if (first || entry->priority > priority)
-      return entry;
-  return nullptr;
+  if (changes!=__atomic_load_n(&keydev_changes,__ATOMIC_ACQUIRE)) {
+    auto &head=keydev.put_key_head;
+    next=head.next;
+    while (next!=&head && next->priority<=priority)
+      next=next->next;
+  }
+  return next;
 }
 
 extern "C" void PutS(const char *text)
@@ -175,21 +176,25 @@ extern "C" void PutS(const char *text)
     SerialPutS(text);
     return;
   }
-  while ((kbd.scan_code & SCF_SCROLL) && sys_focus_task == &task)
-    _YIELD();
-  for (auto *entry = KeyDevNext(true, 0); entry;) {
-    auto priority = entry->priority;
+  if ((kbd.scan_code & SCF_SCROLL) && sys_focus_task == &task)
+    while (kbd.scan_code & SCF_SCROLL)
+      _YIELD();
+  auto &head=keydev.put_key_head;
+  for (auto *entry=head.next;entry && entry!=&head;) {
+    auto changes=__atomic_load_n(&keydev_changes,__ATOMIC_ACQUIRE);
+    auto *next=entry->next;
+    auto priority=entry->priority;
     if (auto put_s = entry->put_s) {
-      if (uint8_t(CallHolyC1(put_s, reinterpret_cast<uintptr_t>(text))))
+      if (CallHolyC1(put_s,reinterpret_cast<uintptr_t>(text)))
         break;
     } else if (auto put_key = entry->put_key) {
       bool handled = false;
       for (const auto *p = reinterpret_cast<const uint8_t *>(text); *p; p++)
-        handled |= uint8_t(CallHolyC2(put_key, *p, 0)) != 0;
+        handled |= CallHolyC2(put_key,*p,0)!=0;
       if (handled)
         break;
     }
-    entry = KeyDevNext(false, priority);
+    entry=KeyDevNext(next,priority,changes);
   }
 }
 
@@ -205,15 +210,18 @@ extern "C" uint64_t PutKeyCpp(int64_t ch, int64_t sc)
   if ((kbd.scan_code & SCF_SCROLL) && sys_focus_task == &task)
     while (kbd.scan_code & SCF_SCROLL)
       _YIELD();
-  for (auto *entry = KeyDevNext(true, 0); entry;) {
-    auto priority = entry->priority;
+  auto &head=keydev.put_key_head;
+  for (auto *entry=head.next;entry && entry!=&head;) {
+    auto changes=__atomic_load_n(&keydev_changes,__ATOMIC_ACQUIRE);
+    auto *next=entry->next;
+    auto priority=entry->priority;
     if (entry->put_key &&
         (!(sc & SCF_KEY_DESC) || (entry->flags & KDF_HAS_DESCS))) {
       const auto result = CallHolyC2(entry->put_key, ch, sc);
       if (result)
         return result;
     }
-    entry = KeyDevNext(false, priority);
+    entry=KeyDevNext(next,priority,changes);
   }
   return reinterpret_cast<uintptr_t>(&keydev.put_key_head);
 }

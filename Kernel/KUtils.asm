@@ -140,7 +140,7 @@ GLOBAL SysUntryHC,PutExceptHC,YorNHC,StrPrintFlagsHC,GetOutOfDollarHC,AreYouSure
 GLOBAL BreakHC,BreakLockHC,BreakUnlockHC
 EXTERN BreakCpp,BreakLockCpp,BreakUnlockCpp
 GLOBAL StrPrintJoinHC,StrPrintHC,CatPrintHC,MStrPrintHC,PrintHC,PrintErrHC,PrintWarnHC
-GLOBAL PutSHC,PutHexHC,StrPrintHexHC,MPrintDateHC,MPrintTimeHC
+GLOBAL PutHexHC,StrPrintHexHC,MPrintDateHC,MPrintTimeHC
 GLOBAL IsRawHC,DefineLstLoadHC,DefineSubHC,DefineMatchHC
 GLOBAL DefineHC,DefineLoadHC,DefineCntHC,DefinePrintHC
 GLOBAL Color2StrHC,Str2ColorU16HC,Str2ColorU32HC
@@ -223,11 +223,8 @@ GLOBAL SndFileCreateHC
 GLOBAL CurSongTaskHC
 GLOBAL SoundEffectEndTaskCBHC,SoundEffectTaskHC,NoiseHC,SweepHC
 GLOBAL SingleUserHC,IsSingleUserHC,RebootHC
-GLOBAL KeyDescSetHC,KeyDevAddHC,KeyDevRemHC
-GLOBAL CtrlAltCBSetHC,CtrlAltCHC,CtrlAltDHC,CtrlAltFHC,CtrlAltMHC
-GLOBAL CtrlAltNHC,CtrlAltTHC,CtrlAltVHC,CtrlAltWHC,CtrlAltXHC,CtrlAltZHC
+GLOBAL CtrlAltWHC,CtrlAltZHC
 GLOBAL Scrn2ClipHC,CtrlAltSHC
-GLOBAL KDInputFilterPutKeyHC,KDInputFilterPutSHC,KDRawPutKeyHC,KDRawPutSHC
 GLOBAL KDDocPutKeyHC,KDDocPutSHC
 GLOBAL GrPaletteIndicesSetHC,GrPaletteColorSetHC,GrPaletteColorGetHC
 GLOBAL GrPaletteGetHC,GrPaletteSetHC,PaletteSetStdHC
@@ -281,11 +278,8 @@ GLOBAL Mat4x4RotZHC,Mat4x4ScaleHC,Mat4x4TranslationEquHC,Mat4x4TranslationAddHC
 GLOBAL DCSymmetrySetHC
 EXTERN SingleUserCpp,IsSingleUserCpp,RebootCpp
 EXTERN OneTimePopUpCpp,RegOneTimePopUpCpp
-EXTERN KeyDescSetCpp,KeyDevAddCpp,KeyDevRemCpp
-EXTERN CtrlAltCBSetCpp,CtrlAltCCpp,CtrlAltDCpp,CtrlAltFCpp,CtrlAltMCpp
-EXTERN CtrlAltNCpp,CtrlAltTCpp,CtrlAltVCpp,CtrlAltWCpp,CtrlAltXCpp,CtrlAltZCpp
+EXTERN CtrlAltWCpp,CtrlAltZCpp
 EXTERN Scrn2ClipCpp,CtrlAltSCpp
-EXTERN KDInputFilterPutKeyCpp,KDInputFilterPutSCpp,KDRawPutKeyCpp,KDRawPutSCpp
 EXTERN KDDocPutKeyCpp,KDDocPutSCpp
 EXTERN GrPaletteIndicesSetCpp,GrPaletteColorSetCpp,GrPaletteColorGetCpp
 EXTERN GrPaletteGetCpp,GrPaletteSetCpp,PaletteSetStdCpp
@@ -468,7 +462,7 @@ EXTERN RedSeaISOCpp,RedSeaISO9660Cpp
 EXTERN SysUntryCpp,PutExceptCpp,YorNCpp,StrPrintFlagsCpp,GetOutOfDollarCpp,AreYouSureCpp
 EXTERN StrPrintJoin,CatPrintCpp,MStrPrintCpp,PrintCpp,PrintErrCpp,PrintWarnCpp
 EXTERN StrPrintHexCpp,MPrintDateCpp,MPrintTimeCpp
-EXTERN PutS,PutHexCpp,IsRawCpp,DefineLstLoadCpp,DefineSubCpp,DefineMatchCpp
+EXTERN PutHexCpp,IsRawCpp,DefineLstLoadCpp,DefineSubCpp,DefineMatchCpp
 EXTERN DefineCpp,DefineLoadCpp,DefineCntCpp,DefinePrintCpp
 EXTERN Color2StrCpp,Str2ColorU16Cpp,Str2ColorU32Cpp
 EXTERN DocCutCpp,DocCopyCpp,DocTreeFindCpp,DocTreeFFindCpp,DocTreeMakeCpp
@@ -693,17 +687,6 @@ HOLYC_CPP Mat4x4TranslationAddHC,Mat4x4TranslationAddCpp,4
 HOLYC_CPP DCSymmetrySetHC,DCSymmetrySetCpp,5
 HOLYC_CPP Mat4x4EquHC,Mat4x4EquCpp,2
 HOLYC_CPP Mat4x4NewHC,Mat4x4NewCpp,2
-HOLYC_PRINT KeyDescSetHC,KeyDescSetCpp,1,1
-HOLYC_CPP KeyDevAddHC,KeyDevAddCpp,4
-HOLYC_CPP KeyDevRemHC,KeyDevRemCpp,1
-HOLYC_CPP CtrlAltCBSetHC,CtrlAltCBSetCpp,5
-HOLYC_CPP CtrlAltCHC,CtrlAltCCpp,1
-HOLYC_CPP CtrlAltDHC,CtrlAltDCpp,1
-HOLYC_CPP CtrlAltFHC,CtrlAltFCpp,1
-HOLYC_CPP CtrlAltMHC,CtrlAltMCpp,1
-HOLYC_CPP CtrlAltNHC,CtrlAltNCpp,1
-HOLYC_CPP CtrlAltTHC,CtrlAltTCpp,1
-HOLYC_CPP CtrlAltVHC,CtrlAltVCpp,1
 ; BIOS-only probe kernels have no EFI callback to register.
 SECTION .text.CtrlAltWHC progbits alloc exec nowrite align=1
 HOLYC_CPP CtrlAltWHC,CtrlAltWCpp,1
@@ -712,14 +695,9 @@ EXTERN CtrlAltYCpp
 SECTION .text.CtrlAltYHC progbits alloc exec nowrite align=1
 HOLYC_CPP CtrlAltYHC,CtrlAltYCpp,1
 SECTION .text
-HOLYC_CPP CtrlAltXHC,CtrlAltXCpp,1
 HOLYC_CPP CtrlAltZHC,CtrlAltZCpp,1
 HOLYC_CPP Scrn2ClipHC,Scrn2ClipCpp,1
 HOLYC_CPP CtrlAltSHC,CtrlAltSCpp,1
-HOLYC_CPP KDInputFilterPutKeyHC,KDInputFilterPutKeyCpp,2,1
-HOLYC_CPP KDInputFilterPutSHC,KDInputFilterPutSCpp,1,1
-HOLYC_CPP KDRawPutKeyHC,KDRawPutKeyCpp,2,1
-HOLYC_CPP KDRawPutSHC,KDRawPutSCpp,1,1
 HOLYC_CPP KDDocPutKeyHC,KDDocPutKeyCpp,2,1
 HOLYC_CPP KDDocPutSHC,KDDocPutSCpp,1,1
 HOLYC_CPP PressAKeyHC,PressAKeyCpp,0
@@ -1012,7 +990,6 @@ HOLYC_CPP PutHexHC,PutHexCpp,2
 HOLYC_CPP StrPrintHexHC,StrPrintHexCpp,3
 HOLYC_CPP MPrintDateHC,MPrintDateCpp,1
 HOLYC_CPP MPrintTimeHC,MPrintTimeCpp,1
-HOLYC_CPP PutSHC,PutS,1
 HOLYC_CPP IsRawHC,IsRawCpp,0
 HOLYC_CPP DefineHC,DefineCpp,1
 HOLYC_CPP DefineSubHC,DefineSubCpp,2
