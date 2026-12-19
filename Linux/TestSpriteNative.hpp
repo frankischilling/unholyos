@@ -46,7 +46,8 @@ static void VerifySpriteNative(CCharacterGraphicsTest &test)
   test.cmd("WinMax;AutoComplete(0);");
   test.upload(fs::absolute("Linux/Fixtures/SpriteNativeProbe.HC"), true, true,
               true);
-  test.cmd("    DrawRun;");
+  // DrawCase folds depth values into a[1] and only writes a[13] for matrices.
+  test.cmd("    MemSet(draw_data,0,sizeof(draw_data));DrawRun;");
   constexpr size_t group = 16 * 14 * sizeof(uint64_t), bytes = 48 * group;
   const auto [values, times, entry] =
       test.addresses("DRAWDATA ", {bytes, 72, 1}, 2400);
