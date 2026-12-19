@@ -668,11 +668,12 @@ extern uint32_t char_bmp_alpha[16], char_bmp_alpha_numeric[16],
 
 extern "C" uint64_t Pow10Bits(int64_t exponent);
 
-bool IntInit1();
+extern "C" uint8_t *IntFaultHndlrsNew();
+extern "C" bool IntInit1();
 
 extern CCntsGlbls cnts;
-bool IntInit2();
-void IntsInit();
+extern "C" void IntInit2();
+extern "C" void IntsInit();
 inline void PortNop()
 {
   InU8(0x21);

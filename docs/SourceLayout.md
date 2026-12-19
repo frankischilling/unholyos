@@ -5591,11 +5591,30 @@ one `qemu64` CPU and 512 MiB of RAM. The checks cover line joining,
 cancel and save, the compressed document's binary tail, `Ed`, `Fix`,
 `Man`, `E`, and restoration of the editor's mode and interrupt state.
 
+`Kernel/KMain.UCPP::SysGlblsInit` calls `IntFaultHndlrsNew` after
+allocating the function segment cache, following Terry A. Davis's
+`Kernel/KMain.HC`. The 256 seven-byte handlers belong to the calling
+task's code heap. `IntInit1` allocates the IDT on the boot processor.
+`IntInit2` masks interrupts while installing gates from the existing
+handler table, then restores the incoming flags. Native startup installs
+its extra APIC spurious vector at 255 separately so a later `IntInit2`
+preserves that gate. `IntsInit` programs the two interrupt controllers.
+
+`Kernel/KMisc.asm` adapts the one task argument of `IntCore0TimerHndlr`.
+`IRQ_TIMER` passes the interrupted task in RDI on its direct C++ call.
+The handler ignores the argument as it does in `Kernel/KMisc.HC`.
+
 `INT_FAULT` in `Kernel/KInts.asm` records the interrupt number, error
 code, and CPU state in `CTask` as in `Kernel/KInts.HC`. `Fault2` and
-`Fault3` in `Kernel/KDbg.UCPP` run the terminal on the faulting task.
-They use the raw `SysGetStr2` reader until that terminal exits, restore
-the previous console state, and return through `TASK_CONTEXT_RESTORE`.
+`Fault3` in `Kernel/KDbg.UCPP` take the vector and error code as two
+arguments. The interrupt entry passes them in RDI and RSI. The HolyC
+adapters in `Kernel/KDbg.asm` read the same values from the stack.
+`Fault2` prints the numeric instruction pointer before resolving its
+symbol. `Fault3` saves the flags and disables interrupts before `Dbg2`
+starts the terminal on the faulting task.
+`Dbg2` installs the raw `SysGetStr2` reader until that terminal exits.
+The debugger restores the console state before returning through
+`TASK_CONTEXT_RESTORE`.
 The NASM entry leaves the hardware frame beneath the interrupted stack
 pointer for the C++ call and restores the saved pointer with `IRETQ`.
 The native path polls the keyboard and enters the debugger terminal

@@ -2,7 +2,9 @@ GLOBAL IntNop,IntWake,IntSpurious,IRQ_TIMER,INT_FAULT,IntDivZero,IntMPCrash
 EXTERN dev,IntCore0TimerHndlr,Fault2,TASK_CONTEXT_SAVE,TASK_CONTEXT_RESTORE
 EXTERN SYS_IDLE_PT,RESTORE_SETH_TASK_IF_READY,IRQKbdCpp,IRQMsHardCpp,ThrowHC
 GLOBAL IRQKbd,IRQMsHard,IntEntryGetHC,IntEntrySetHC
+GLOBAL IntsInitHC,IntFaultHndlrsNewHC,IntInit1HC,IntInit2HC
 EXTERN IntEntryGet,IntEntrySet,IntDivZeroAP,IntMPCrashCpp
+EXTERN IntsInit,IntFaultHndlrsNew,IntInit1,IntInit2
 
 %include "Kernel/KernelA.inc"
 HC_KERNEL_FRAMES EXTERN
@@ -15,6 +17,10 @@ BITS 64
 
 HOLYC_CPP IntEntryGetHC,IntEntryGet,1
 HOLYC_CPP IntEntrySetHC,IntEntrySet,4
+HOLYC_CPP IntsInitHC,IntsInit,0
+HOLYC_CPP IntFaultHndlrsNewHC,IntFaultHndlrsNew,0
+HOLYC_CPP IntInit1HC,IntInit1,0
+HOLYC_CPP IntInit2HC,IntInit2,0
 
 IntNop:
 	PUSH	RAX
@@ -61,6 +67,7 @@ IRQ_TIMER:
 	JNE	.lapic_eoi
 	MOV	RBX,RSP
 	MOV	RBP,RSI
+	MOV	RDI,RSI
 	AND	RSP,-16
 	CALL	IntCore0TimerHndlr
 	MOV	RSP,RBX
@@ -178,7 +185,8 @@ INT_FAULT:
 	MOV	RAX,[RSP+24]
 	MOV	[RSI+CTask_RSP],RAX
 
-	MOV	RDI,RSI
+	; RDI still holds the vector. Pass the saved error code as SysV argument two.
+	MOV	RSI,RDX
 	AND	RSP,-16
 	CALL	Fault2
 	MOV	RSI,[FS:0]

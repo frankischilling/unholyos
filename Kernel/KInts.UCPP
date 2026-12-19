@@ -30,14 +30,14 @@ extern "C" uint8_t *IntEntrySet(int64_t irq, void (*handler)(), int64_t type,
   return res;
 }
 
-bool IntInit1()
+extern "C" bool IntInit1()
 {
   uint64_t cpu;
   asm volatile("movq %%gs:8,%0" : "=r"(cpu));
   constexpr uint16_t bytes = IDT_ENTRIES * sizeof(CIdtEntry);
   if (!cpu) {
     dev.idt =
-        reinterpret_cast<CIdtEntry *>(CAlloc(bytes, adam_task->data_heap));
+        reinterpret_cast<CIdtEntry *>(CAlloc(bytes, CurrentTask()->data_heap));
     if (!dev.idt)
       return false;
     for (unsigned i = 0; i < IDT_ENTRIES; i++)
@@ -53,7 +53,6 @@ extern "C" {
 void IntDivZero();
 void IntMPCrash();
 void IntWake();
-void IntSpurious();
 void IRQ_TIMER();
 void INT_FAULT();
 [[noreturn]] void SysHlt();
@@ -64,7 +63,7 @@ extern "C" [[noreturn]] void IntDivZeroAP(int64_t rip)
   MPCrash(CurrentTask(), rip, "Div Zero", 0);
 }
 
-void IntsInit()
+extern "C" void IntsInit()
 {
   OutU8(0x20, 0x11);
   OutU8(0xA0, 0x11);
@@ -78,9 +77,9 @@ void IntsInit()
   OutU8(0xA1, 0xFF);
 }
 
-static uint8_t *IntFaultHndlrsNew()
+extern "C" uint8_t *IntFaultHndlrsNew()
 {
-  auto *base = MAlloc(IDT_ENTRIES * 7, adam_task->code_heap);
+  auto *base = MAlloc(IDT_ENTRIES * 7, CurrentTask()->code_heap);
   if (!base)
     return nullptr;
   for (unsigned i = 0; i < IDT_ENTRIES; i++) {
@@ -95,12 +94,11 @@ static uint8_t *IntFaultHndlrsNew()
   return base;
 }
 
-bool IntInit2()
+extern "C" void IntInit2()
 {
-  auto *faults = IntFaultHndlrsNew();
-  if (!faults)
-    return false;
-  dbg.int_fault_code = faults;
+  auto flags=GetRFlags();
+  asm volatile("cli" : : : "memory");
+  auto *faults=dbg.int_fault_code;
   IntEntrySet(I_DIV_ZERO, IntDivZero, IDTET_IRQ, 0);
   for (unsigned i = 1; i < 0x20; i++)
     IntEntrySet(i, reinterpret_cast<void (*)()>(faults + 7 * i), IDTET_IRQ, 0);
@@ -110,6 +108,5 @@ bool IntInit2()
   IntEntrySet(I_WAKE, IntWake, IDTET_IRQ, 0);
   IntEntrySet(I_DBG, reinterpret_cast<void (*)()>(faults + 7 * I_DBG),
               IDTET_IRQ, 0);
-  IntEntrySet(0xFF, IntSpurious, IDTET_IRQ, 0);
-  return true;
+  SetRFlags(flags);
 }

@@ -613,6 +613,8 @@ constexpr CTextProbe processor_services_probes[]{
     {"define-entries", "/DefineEntryProbe.HC", "/DefineEntryProbe.BIN.Z",
      "Define entries ", "DONE", "ERROR: Undefined Define: 'ProbeMissing'.\n"
      "Define entries 1F DONE\n", define_entry_exceptions},
+    {"interrupt-entries", "/InterruptEntryProbe.HC", "/InterruptEntryProbe.BIN.Z",
+     "Interrupt entries ", "DONE", "Interrupt entries 7F DONE\n"},
     {"default-heap-pool", "/DefaultHeapPoolProbe.HC", "/DefaultHeapPoolProbe.BIN.Z",
      "Default heap pool ", "DONE", "Default heap pool 7 DONE\n"},
     {"heap-log", "/HeapLogProbe.HC", "/HeapLogProbe.BIN.Z",
@@ -726,6 +728,8 @@ constexpr CTextProbe processor_services_reference_probes[]{
      "Job dispatch ", "DONE", "Job dispatch 1FF DONE\n"},
     {"define-entries", "/DefineEntryProbe.HC", "",
      "Define entries ", "DONE", "Define entries 1F DONE\n"},
+    {"interrupt-entries", "/InterruptEntryProbe.HC", "",
+     "Interrupt entries ", "DONE", "Interrupt entries 7F DONE\n"},
     {"default-heap-pool", "/DefaultHeapPoolProbe.HC", "",
      "Default heap pool ", "DONE", "Default heap pool 7 DONE\n"},
     {"heap-log", "/HeapLogProbe.HC", "", "Heap log ", "DONE", "Heap log 7F DONE\n"},

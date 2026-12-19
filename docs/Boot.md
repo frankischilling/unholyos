@@ -954,7 +954,7 @@ The source reference is [TempleOS at c26482bb6ad3f80106d28504ec5db3c6a360732c](h
 - `TimersInit` in `Kernel/KMain.HC` programs PIT channel 0 with mode byte `0x34` and divisor 1192. It enables HPET through the Intel LPC bridge when present, then checks the timer period and enables the main counter through the uncached alias. In both guests, QEMU's PC and Q35 machines reported a 100 MHz HPET. With `-machine pc,hpet=off`, both used the PIT for the initial `TimeCal` sample. A second call from GDB verified that UnholyOS updates the TSC frequency and kHz values on either clock source. The normal second call belongs to the compiler-loading stage.
 - `IntsInit` and `IntInit2` in `Kernel/KInts.HC` program the PIC and install dedicated gates. Both guests have PIC offsets `0x20` and `0x28`, masks `0xFA` and `0xFF`, and the same gate roles after `IntInit2`. UnholyOS enables maskable interrupts after installing those gates. TempleOS enables them before that step.
 - `IRQ_TIMER` and the context save and restore in `Kernel/Sched.HC` record Adam's interrupted state. `IntCore0TimerHndlr` in `Kernel/KMisc.HC` increments jiffies, adds 1193 to the timer count, and acknowledges IRQ0. UnholyOS resumes Adam after each tick. The boot test checks the timer and context-restore counters while the guest is halted between interrupts.
-- `IntFaultHndlrsNew` in `Kernel/KInts.HC` builds seven-byte exception stubs. In UnholyOS, `INT_FAULT` saves the vector, error code, and interrupted state, prints a serial diagnostic, and halts. In QEMU, GDB triggered an invalid opcode and a general-protection fault. Both diagnostics matched the expected instruction address and error code. TempleOS's debugger and exception recovery still need implementation.
+- `IntFaultHndlrsNew` in `Kernel/KInts.HC` builds seven-byte exception stubs. `INT_FAULT` saves the vector, error code, and interrupted state. Early boot faults print a serial diagnostic and halt. Once the compiler is available, `Fault2` dispatches to an attached debugger or enters the raw debugger. The earlier GDB checks triggered an invalid opcode and a general-protection fault. Both diagnostics matched the expected instruction address and error code.
 - `BootDVDProbeAll` and `BootDVDProbe` in `Kernel/BlkDev/DskATAId.HC` try PCI IDE ports and the legacy channels. The probe rereads the BIOS-supplied DVD block and compares the kernel compile timestamp at the supplied shift. QEMU traces for both guests show `START STOP UNIT` and `READ(12)` on the secondary IDE device. `ATAPIReadBlks2` in `Kernel/BlkDev/DskATA.HC` supplies the native 2,048-byte sectors for the 512-byte RedSea view.
 - `ISOInit` in `Kernel/BlkDev/DskCDDVD.HC` looks for the RedSea publisher in the supplementary descriptor and advances the volume offset for a bootable disc. `RedSeaInit` and `RedSeaFileFind` in `Kernel/BlkDev/FileSysRedSea.HC` read the boot record and the 64-byte directory records. UnholyOS attaches the read-only boot volume to Adam after mounting it. Its file reader can read a byte range from a contiguous file. In a separate test, GDB set the DVD handoff to the pinned TempleOS disc on the second IDE unit, and the guest checksum matched the full 189,760-byte kernel file on that disc. Disk caching remains pending; the read-only ATA/FAT32 path is described above.
 - `FileRead` in `Kernel/BlkDev/DskFile.HC` checks Adam's resident file table, tries the requested and alternate names in the target directory, then searches its parents. The native RedSea entry point follows that order and returns the file size and attributes with a zero-terminated buffer. `ArcExpandBuf`, `ArcCompressBuf`, and `ArcEntryGet` in `Kernel/Compress.HC` define the stored, 7-bit, and 8-bit streams, width changes, and dictionary reuse at 12 bits. The host test reproduces both pinned compressed archive streams byte for byte.
@@ -1611,6 +1611,14 @@ module. Both calls to `SysDefinesLoad` populate a private table. The probe
 checks the first and last lists, distinct caller links, duplicate lookup
 order, the diagnostic and exception from `UndefinedDefine`, and stack
 cleanup. A successful run prints `Define entries 1F DONE`.
+
+`InterruptEntryProbe.HC` checks all 256 vector stubs in a new allocation.
+It decodes each jump relative to the end of the instruction and compares
+the target with the boot table's first handler. It then reinstalls the
+gates, checks a timer tick, and calls `Fault2` with a 64-bit error code
+while a temporary debugger is attached. The result is
+`Interrupt entries 7F DONE`. The separate `DebugExtensionProbe.HC` takes
+a real breakpoint through the interrupt entry.
 
 The TempleOS 5.03 DVD has one exception. In its `_REP_OUT_U8` routine,
 the byte after the count load is `00`, followed by the register pops and

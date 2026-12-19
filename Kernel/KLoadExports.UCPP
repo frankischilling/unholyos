@@ -78,6 +78,7 @@ void PrintErrCpp(const char *fmt, int64_t argc, const uint64_t *argv,
                  const uintptr_t *frame);
 void _BEQU(), _LBEQU(), _CALL(), _CLAMP_I64();
 void IntEntryGetHC(), IntEntrySetHC(), MPIntHC(), MPIntAllHC(), MPNMIntHC(), MPHaltHC();
+void IntsInitHC(),IntFaultHndlrsNewHC(),IntInit1HC(),IntInit2HC(),IntCore0TimerHndlrHC();
 void TSSBusyHC();
 void _CALL_IND(), _CALLEXTNUM(), _CALLEXTSTR(), _FAR_CALL32();
 void PCIReadU8HC(),PCIReadU16HC(),PCIReadU32HC();
@@ -271,6 +272,7 @@ void RawPrintHC(), RawDHC(), RawDmHC(), TaskRegAddrHC(), RawDrHC(), DrHC();
 void BptFindHC(), BptSHC(), BptRHC(), BHC(), B2HC(), GHC(), G2HC(), SHC(),
     PanicHC(), DbgHC(), ExitHC(), HelpHC(), DocTopHC();
 void DbgHelpHC(),EdLiteUpdateHC(),UndefinedDefineHC(),SysDefinesLoadHC();
+void Dbg2HC(),Fault3HC(),Fault2HC();
 void BreakHC(), BreakLockHC(), BreakUnlockHC();
 void StrPrintJoinHC(), StrPrintHC(), CatPrintHC(), MStrPrintHC(), PrintHC();
 void PrintErrHC(), PrintWarnHC(), PutCharsHC(), IsRawHC(), DefineLstLoadHC();
