@@ -43,6 +43,30 @@ U0 PrintBufProbe()
   (*put)(&dst,0,&buf);
   if (dst==buf+6 && !StrCmp(buf,"ab   ") && GetRSP==stk) bits|=32;
   Free(buf);
+  buf=MAlloc(32);
+  n=MSize(buf);
+  dst=buf+n-13;
+  MemSet(buf,0x55,n);
+  a=buf;
+  (*out)("abcdef",&buf,&dst,13,0);
+  if (a==buf && dst==buf+n && dst[-14]==0x55 &&
+      !MemCmp(dst-13,"       abcdef",13)) bits|=64;
+  dst-=2;
+  (*out)("abc",&buf,&dst,9,PRTF_LEFT_JUSTIFY);
+  if (dst==buf+n+7 && MSize(buf)>n && !MemCmp(dst-9,"abc      ",9) &&
+      dst[-10]=='d') bits|=128;
+  Free(buf);
+  StrCpy(mem,"abcdef");
+  dst=mem+1;
+  (*out)(mem,NULL,&dst,6,0);
+  (*put)(&dst,0,NULL);
+  if (dst==mem+8 && !StrCmp(mem,"aaaaaaa")) bits|=256;
+  dst=buf=MAllocAligned(32,64,,3);
+  (*out)(NULL,&buf,&dst,9,0);
+  (*out)("abc",&buf,&dst,15,PRTF_LEFT_JUSTIFY);
+  if (dst==buf+24 && !MemCmp(buf,"         abc            ",24) &&
+      GetRSP==stk) bits|=512;
+  Free(buf);
   "Print buffers %X DONE\n",bits;
 }
 

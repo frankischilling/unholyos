@@ -7520,6 +7520,13 @@ null buffer lets the first write allocate it. The native formatter keeps
 its buffered output path and shares `MPrintQ` and `MPrintq` with HolyC.
 `PRTF_NEG_AUX_FMT_NUM` uses bit 11 from `Kernel/KernelA.HH`.
 
+For a direct `OutStr` call, a field that fits in both the destination
+and a `STR_LEN` stack buffer can be written in eight-byte chunks with
+a byte tail. This reduces writes to small heap buffers that can share
+a page with generated code. Overlapping strings keep the forward byte
+order of `Kernel/StrPrint.HC`. Growing fields still call `SPutChar` at
+each byte so the allocation changes at the same cursor offsets.
+
 `make test-strings` runs `PrintBufProbe.HC`, `SortEntryProbe.HC` and
 `SegEntryProbe.HC` from source and as compiled modules. The source
 looks up private kernel symbols by address. For the modules,
@@ -9433,6 +9440,8 @@ payload.
 in `Kernel/Mem/MAllocFree.HC`. Each entry follows a negative displacement
 back to the allocation and leaves that base in RBX. A null argument clears
 both RAX and RBX. The C++ callers use the same non-debug header layout.
+The C++ allocator reads and writes the displacement with fixed-size
+copies so the compiler can use a single unaligned eight-byte access.
 
 `Compiler/RuntimeMemory.inc` supplies the memory signatures from
 `Kernel/KernelB.HH` and `Kernel/KernelC.HH`. Adam links the byte and word
