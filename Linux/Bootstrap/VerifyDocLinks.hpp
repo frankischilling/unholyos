@@ -129,6 +129,10 @@ static void VerifyDocLinks(const CFiles &dvd)
   check("Doc/Source/Kernel/BlkDev/FileSysFAT.HC,187","DirLongNameFill");
   check("Doc/Source/Kernel/BlkDev/FileSysFAT.HC,214","FAT32CDirFill");
   check("Doc/Source/Kernel/BlkDev/FileSysFAT.HC,229","FAT32DirFill");
+  check("Doc/Source/Kernel/BlkDev/DskCDDVD.HC,1","ISOInit");
+  check("Doc/Source/Kernel/BlkDev/FileSysRedSea.HC,58","RedSeaInit");
+  check("Doc/Source/Kernel/BlkDev/FileSysFAT.HC,22","FAT32Init");
+  check("Doc/Source/Kernel/BlkDev/FileSysFAT.HC,48","FAT32Fmt");
   check("Doc/Source/Kernel/BlkDev/FileSysFAT.HC,387","FAT32Cd");
   check("Doc/Source/Kernel/BlkDev/FileSysRedSea.HC,236","RedSeaCd");
   check("Doc/Source/Kernel/BlkDev/FileSysRedSea.HC,456","RedSeaFilesDel");
@@ -729,9 +733,10 @@ static void VerifyDocLinks(const CFiles &dvd)
   for (const char *name:{"CDate2Dos","Dos2CDate","FATNameTo","FATNameXSum",
                          "FATFromName","DirLongNameFill","FAT32CDirFill","FAT32DirFill","FAT32Cd"})
     disk_source(name,"Kernel/BlkDev/FileSysFAT");
-  for (const char *name:{"RedSeaFilesDel","RedSeaFilesFind","RedSeaMkDir"})
+  disk_source("ISOInit","Kernel/BlkDev/DskCDDVD");
+  for (const char *name:{"RedSeaInit","RedSeaFilesDel","RedSeaFilesFind","RedSeaMkDir"})
     disk_source(name,"Kernel/BlkDev/FileSysRedSea");
-  for (const char *name:{"FAT32FilesDel","FAT32FilesFind","FAT32MkDir"})
+  for (const char *name:{"FAT32Init","FAT32Fmt","FAT32FilesDel","FAT32FilesFind","FAT32MkDir"})
     disk_source(name,"Kernel/BlkDev/FileSysFAT");
   disk_source("CopySingleZ","Kernel/BlkDev/DskCopy");
   disk_source("DrvTypeSet","Kernel/BlkDev/DskFmt");

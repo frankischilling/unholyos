@@ -45,6 +45,14 @@ bool RedSeaInit(CDrv &dv)
   return true;
 }
 
+extern "C" void RedSeaInitCpp(CDrv *dv)
+{
+  const bool unlock=DrvLockCpp(dv);
+  const bool okay=RedSeaInit(*dv) && DrvFATCacheInit(*dv);
+  if (unlock) DrvUnlockCpp(dv,false);
+  if (!okay) RaiseHolyC(0x767244); // Drv
+}
+
 extern "C" uint64_t RedSeaValidateCpp(uint8_t drv_let)
 {
   auto *dv=Let2DrvCpp(drv_let,false);

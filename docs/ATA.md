@@ -79,6 +79,21 @@ in the same QEMU configuration. The large-disk result covers UnholyOS
 in the two VMs. Physical IDE hardware and stock TempleOS on the large
 image remain unverified.
 
+## Calling the filesystem initializers from HolyC
+
+`make test-cluster-entry` boots `drive-init-test.iso` with a fresh snapshot
+of the writable FAT32 fixture. `DriveInitProbe.HC` clears the in-memory
+geometry and calls Terry A. Davis's `RedSeaInit` and `FAT32Init` through
+function pointers. It checks the first allocation sector, FAT32 FSInfo,
+stack cleanup and ownership with and without a caller-held lock.
+
+`ISOInitProbe.HC` gives a copy of the RAM device its own buffer. It starts
+at block 29, partway through DVD sector 7. It checks a supplementary
+descriptor, a terminator and a RedSea wrapper with an invalid boot sector.
+`FormatEntryProbe.HC` runs last. It calls `FAT32Fmt` directly and checks
+both FAT copies, the root cluster and the allocation hint. Run this test
+only with a disposable copy of the generated disk.
+
 ## Changing an optical disc
 
 `Kernel/BlkDev/DskDrv.HC` locks the drive and invalidates its cache

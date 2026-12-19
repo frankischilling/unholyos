@@ -1285,9 +1285,10 @@ test-task-wait: $(DOC_CALLBACKS_TEST_ISO) $(BOOT_TEST)
 test: test-task-output test-task-wait
 
 .PHONY: test-cluster-entry
-test-cluster-entry: $(CLUSTER_ENTRY_TEST_ISO) $(FAT_CLUSTER_TEST_ISO) $(FAT_WRITE_DISK) $(BOOT_TEST)
+test-cluster-entry: $(CLUSTER_ENTRY_TEST_ISO) $(FAT_CLUSTER_TEST_ISO) $(DRIVE_INIT_ISO) $(FAT_WRITE_DISK) $(BOOT_TEST)
 	$(BOOT_TEST) --cluster-entry "$(QEMU)" $(CLUSTER_ENTRY_TEST_ISO)
 	$(BOOT_TEST) --fat32-cluster "$(QEMU)" $(FAT_CLUSTER_TEST_ISO) $(FAT_WRITE_DISK)
+	$(BOOT_TEST) --drive-init "$(QEMU)" $(DRIVE_INIT_ISO) $(FAT_WRITE_DISK)
 
 test: test-cluster-entry
 

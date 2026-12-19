@@ -4329,6 +4329,15 @@ allocate the returned string in the caller's heap when run as a popup.
 
 ## FAT32 reads and writes
 
+The HolyC adapters in `FileSysFAT.asm` and `FileSysRedSea.asm` pass a
+`CDrv *` to `FAT32Init` and `RedSeaInit`. Both retain a lock the caller
+already owns. The native mount checks also apply to these calls, so
+malformed boot records can fail earlier than in Terry A. Davis's
+`FileSysFAT.HC` and `FileSysRedSea.HC`. The two-argument `FAT32Fmt`
+entry takes a drive letter and a quick-format flag. It skips the prompt
+and directory change in `Fmt` and retains the native safeguards for
+read-only media and partitions backing mounted images.
+
 `Kernel/BlkDev/FileSysFAT.UCPP` follows `FileSysFAT.HC` for `FAT32Init`,
 `FATFromName`, `FATNameXSum`, `DirLongNameFill`, `FAT32CDirFill`,
 `FAT32FileFind`, `FAT32FileRead`, and `FAT32FilesFind`. The disk structures
@@ -4619,6 +4628,14 @@ ATAPI registration starts with the reference `FSt_ISO9660` marker and
 zero size. Reading a supported RedSea disc initializes the drive.
 `DskATA.UCPP::ATARBlks` and `ATAPIReadBlks` implement the reference's
 [DVD read-ahead and cache order](ATA.md#changing-an-optical-disc).
+`DskCDDVD.asm` passes the HolyC drive and starting block to
+`DskCDDVD.UCPP::ISOInitCpp`. Like `DskCDDVD.HC::ISOInit`, it starts at
+the containing device sector and reads through `BlkRead`. A terminator
+leaves the end of the attempted read in `size`. On failure the caller
+sees `Drv` after the offsets and root are cleared. Native code accepts
+512-byte and 2,048-byte sectors and rejects RedSea wrappers that would
+extend the block device or leave no space for the volume.
+
 Boot probing and volume descriptor reads use `ATAPIReadBlks2` directly.
 `DskCDDVD.UCPP::ISOInit` uses the packed `CISOPriDesc` fields. The reference
 `DskCDDVD.HC::ISOInit` enters its descriptor switch only for `CD001`.
@@ -4633,7 +4650,8 @@ The [ISO directory checks](ISO9660.md#directory-dates-and-filenames)
 cover the shared date record and filename conversion.
 UnholyOS reports the same diagnostic for other identifiers, clears drive
 geometry before probing, and restores the physical capacity if the RedSea
-header fails validation. A rejected descriptor leaves the drive size at zero.
+header fails validation. On this media-change path a rejected descriptor
+leaves the drive size at zero.
 The supplementary volume extent must fit the physical media, and its
 root must lie inside the declared volume.
 READ CAPACITY handles the removal and medium-change sense responses that
