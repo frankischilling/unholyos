@@ -178,6 +178,11 @@ void MsHardStageByte(uint8_t raw_byte)
   }
 }
 
+static void MsHardPktRead()
+{
+  MsHardStageByte(InU8(KBD_PORT));
+}
+
 extern "C" void IRQMsHard();
 extern "C" void IRQMsHardCpp(uintptr_t **ret_addr)
 {
@@ -188,7 +193,10 @@ extern "C" void IRQMsHardCpp(uintptr_t **ret_addr)
     kbd.rst = true;
     return;
   }
-  Ps2PktRead(ret_addr);
+  if (BootAHCI() || sys_efi.dvd)
+    Ps2PktRead(ret_addr);
+  else
+    MsHardPktRead();
 }
 
 static bool MsHardGetType()
@@ -389,6 +397,12 @@ void MsHardService()
   }
 }
 
+static bool KbdMsByteReady()
+{
+  const auto status=InU8(KBD_CTRL);
+  return status!=0xFF && (status&1);
+}
+
 extern "C" void KbdMsHndlr(bool poll_kbd, bool poll_ms)
 {
   if (ms_hard.install_in_progress) {
@@ -399,7 +413,18 @@ extern "C" void KbdMsHndlr(bool poll_kbd, bool poll_ms)
     return;
   if (sys_efi.dvd)
     USBPoll();
-  if (!kbd.rst && ((BootAHCI() && poll_ms) ||
+  if (!kbd.rst && !BootAHCI() && !sys_efi.dvd) {
+    if (poll_ms && ms_hard.installed && !ms_hard.irqs_working) {
+      auto flags=GetRFlags();
+      asm volatile("cli" ::: "memory");
+      while (KbdMsByteReady())
+        MsHardPktRead();
+      SetRFlags(flags);
+    }
+    if (poll_kbd)
+      while (KbdMsByteReady())
+        KbdPktRead();
+  } else if (!kbd.rst && ((BootAHCI() && poll_ms) ||
       (poll_kbd && !(sys_efi.dvd && USBKeyboard())) ||
       (poll_ms && ms_hard.installed && !(sys_efi.dvd && USBMouse()) && !ms_hard.irqs_working))) {
     auto flags = GetRFlags();

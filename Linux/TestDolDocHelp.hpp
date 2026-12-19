@@ -187,6 +187,8 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.key("shift-esc");
   verify_source("MN:Char2ScanCodeCpp","Kernel/SerialDev/Keyboard.UCPP");
   verify_source("MN:Char2ScanCodeHC","Kernel/SerialDev/Keyboard.asm");
+  verify_source("MN:KbdPktRead","Kernel/SerialDev/Keyboard.UCPP");
+  verify_source("MN:MsHardPktRead","Kernel/SerialDev/Mouse.UCPP");
   verify_source("MN:KbdStageByte","Kernel/SerialDev/Keyboard.UCPP");
   verify_source("MN:KbdMsRetry","Kernel/SerialDev/Keyboard.UHPP");
   verify_source("MN:MsHardResetWait","Kernel/SerialDev/Mouse.UHPP");

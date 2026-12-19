@@ -53,6 +53,16 @@ packet. As in `KbdPktRead` and `MsHardPktRead`, a completed packet moves
 to the second queue one byte at a time. If the queue fills up, the bytes
 that fit stay there.
 
+On a BIOS boot with the legacy controller, IRQ1 calls `KbdPktRead`
+and IRQ12 calls `MsHardPktRead`. IRQ1 records the address of the saved
+instruction pointer in `keydev.ctrl_alt_ret_addr`. The interrupt frame
+is live only during the handler. `Mouse.HC::KbdMsHndlr` polls the mouse
+first when requested, provided it is installed and IRQ12 has yet to
+fire. A keyboard poll reads any bytes left at the port. A status of
+`0xFF` stops polling so a missing controller cannot trap the task in
+the loop. The AHCI and EFI paths keep using the auxiliary status bit
+to distinguish devices when they share a polling loop.
+
 On the legacy PS/2 path, `KbdTypeMatic` and lock key changes leave
 replies at the controller. With IRQ1 enabled, the two LED acknowledgements
 appear as key releases in `Demo/MsgLoop.HC`. With delivery disabled,
@@ -67,9 +77,9 @@ The latter opens the macro call that emits the entry point.
 
 The source index also covers the queue helpers `KbdStageByte` and
 `MsHardStageByte`. The retry and reset helpers `KbdMsRetry` and
-`MsHardResetWait` open in their respective headers. The original
-`KbdPktRead` and `MsHardPktRead` names still lead to the HolyC routines
-that read the controller directly.
+`MsHardResetWait` open in their respective headers. `MN:KbdPktRead`
+and `MN:MsHardPktRead` open the native readers. For the original bodies,
+open `Keyboard.HC` and `Mouse.HC` under `::/Doc/Source/Kernel/SerialDev`.
 
 ## Guest checks
 
@@ -93,6 +103,12 @@ and IRQ12 gates with software interrupts. Both guests reported
 `LED replies FA 1 DONE`. The startup tests check delivery with interrupts
 enabled. The host test `make test-usb-hid` also exercises retry exhaustion,
 late replies, a missing reply and a wrapping timer.
+
+[InputPollProbe.HC](../Linux/Fixtures/InputPollProbe.HC) writes bytes
+with the opposite device tag before invoking each interrupt gate.
+It also checks the poll order, the handoff to IRQ12 and the saved
+return address. The original DVD and UnholyOS both printed
+`Input polling FF DONE`.
 
 This exercises emulated PS/2 devices. It does not cover physical
 keyboards, missing devices or concurrent resets.
