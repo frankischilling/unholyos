@@ -6,7 +6,9 @@ constexpr CTextProbe ata_report_probes[]{
     {"ata-identify", "/ATAIdentifyProbe.HC", "", "ATA identify ",
      "DONE", "ATA identify 1FF 1F 1F F DONE\n", {}, true},
     {"ata-capacity", "/ATACapacityProbe.HC", "", "ATA capacity ",
-     "DONE", "ATA capacity 7F FF F DONE\n", {}, true}};
+     "DONE", "ATA capacity 7F FF F DONE\n", {}, true},
+    {"ata-command", "/ATACommandProbe.HC", "", "ATA command ",
+     "DONE", "ATA command FFF FF FF 7F DONE\n", {}, true}};
 
 static int TestATAReport(int argc, char **argv, bool reference)
 {

@@ -13,6 +13,7 @@ DskPrtProbe
 ATAReportProbe
 ATAIdentifyProbe
 ATACapacityProbe
+ATACommandProbe
 
 Fat32RejectProbe
 ArcProbe

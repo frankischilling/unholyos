@@ -5,11 +5,15 @@ In TempleOS, `Kernel/BlkDev/DskATA.HC` checks IDENTIFY word 86 in
 first when `BDF_EXT_SIZE` is set. `ATAReadBlks` and `ATAWriteBlks` then
 use the extended multiple-sector commands.
 
-UnholyOS uses the accessible sector count from IDENTIFY words 100 through
+Automatic mounting uses the accessible sector count from IDENTIFY words 100 through
 103 when words 83 and 86 report 48-bit addressing. The 28-bit path uses
-words 60 and 61. The driver leaves the device's address limit alone.
-Unlike `ATAInit` in the reference, it never issues SET MAX to expose
-sectors hidden by the drive. Both paths require 512-byte logical sectors.
+words 60 and 61. Both paths require 512-byte logical sectors.
+
+Calling `ATAInit` through its HolyC address runs the sequence in
+Terry A. Davis's `Kernel/BlkDev/DskATA.HC`. It reads the native maximum
+and issues SET MAX or SET MAX EXT when the result is nonzero. This can
+change the drive's accessible range. Automatic mounting leaves the
+drive limit alone. The command probe uses a private 4 MiB IDE image.
 
 `BlkDevAdd` uses the same IDENTIFY response for capacity and the model
 and serial number. It keeps the whole drive size in 64 bits, including
@@ -36,6 +40,12 @@ them by interface, bus, device and function. Larger lists fall back to
 individual class lookups so the report includes every controller.
 `make test-ata-report` checks both hint lists and the priorities that
 `ATAIDDrvs` gives the boot DVD, unit number and hint number.
+`ATACommandProbe.HC` checks the raw device calls through typed HolyC
+function pointers. It reads IDENTIFY data, drains an oversized response,
+checks the DVD volume descriptor and compares individual and batched
+reads. The virtual DVD is read-only. A completed sync or close command
+checks the busy flag and stack cleanup. Recording a disc requires
+separate testing with writable media.
 
 ## Reproduce the checks
 
