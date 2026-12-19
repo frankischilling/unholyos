@@ -896,6 +896,33 @@ extern "C" int64_t ATAPIReadCapacityCpp(CBlkDev &bd,int64_t *_blk_size)
   return __builtin_bswap32(buf[0]);
 }
 
+extern "C" CATAPITrack *ATAPIReadTrackInfoCpp(CBlkDev &bd,uint64_t blk)
+{
+  auto *res=reinterpret_cast<CATAPITrack *>(CAlloc(sizeof(CATAPITrack),CurrentTask()->data_heap));
+  if (!res)
+    return nullptr;
+  bool unlock=BlkDevLockCpp(&bd),okay=false;
+  if (BootAHCI() && AHCIDVDMatches(bd)) {
+    const uint16_t pkt[6]{0x5200,uint16_t(blk>>16),uint16_t(blk),0,sizeof(*res)<<8,0};
+    okay=!ATAPIDiscPacketCpp(bd,pkt,res,-int64_t(sizeof(*res)),7000);
+  } else if (!EFIDvd(bd) && ATAWaitNotBUSYCpp(bd,0)) {
+    const uint64_t words[6]{0x5200,uint16_t(blk>>16),uint16_t(blk),0,sizeof(*res)<<8,0};
+    ATASel(bd);
+    OutU8(bd.base0+ATAR0_LCYL,sizeof(*res)&0xFF);
+    OutU8(bd.base0+ATAR0_HCYL,sizeof(*res)>>8);
+    ATACmdCpp(bd,ATA_PACKET);
+    ATAPIWritePktWordCpp(bd,0,6,words);
+    okay=ATAGetResCpp(bd,0,reinterpret_cast<uint8_t *>(res),sizeof(*res),0,true);
+  }
+  if (!okay) {
+    Free(res);
+    res=nullptr;
+  }
+  if (unlock)
+    BlkDevUnlockCpp(&bd,false);
+  return res;
+}
+
 bool ATAPIReadCapacity(CBlkDev &bd)
 {
   if (EFIDvd(bd)) {

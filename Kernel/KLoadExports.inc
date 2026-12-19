@@ -573,6 +573,7 @@
       KERNEL_EXPORT("ATAGetDevId", reinterpret_cast<uintptr_t>(ATAGetDevIdHC))
       KERNEL_EXPORT("ATAReadNativeMax", reinterpret_cast<uintptr_t>(ATAReadNativeMaxHC))
       KERNEL_EXPORT("ATAPIReadCapacity", reinterpret_cast<uintptr_t>(ATAPIReadCapacityHC))
+      KERNEL_EXPORT("ATAPIReadTrackInfo", reinterpret_cast<uintptr_t>(ATAPIReadTrackInfoHC))
       KERNEL_EXPORT("ATAInit", reinterpret_cast<uintptr_t>(ATAInitHC))
       KERNEL_EXPORT("ATAPIWaitReady", reinterpret_cast<uintptr_t>(ATAPIWaitReadyHC))
       KERNEL_EXPORT("ATAProbe", reinterpret_cast<uintptr_t>(ATAProbeHC))

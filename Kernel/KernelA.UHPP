@@ -758,6 +758,30 @@ static_assert(sizeof(CFAT32DirEntryLong)==32 &&
               offsetof(CFAT32DirEntryLong,zero)==26 &&
               offsetof(CFAT32DirEntryLong,name3)==28);
 
+struct [[gnu::packed]] CATAPITrack
+{
+  uint16_t track_info_len;
+  uint8_t track_lo,session_lo,reserved;
+  uint16_t misc1;
+  uint8_t misc2;
+  uint32_t track_start,next_writable,free_blks;
+  union {
+    uint32_t fixed_packet_size,blocking_factor;
+  };
+  union {
+    uint32_t track_size,rzone_end;
+  };
+  uint32_t last_recorded;
+  uint8_t track_hi,session_hi;
+  uint16_t reserved2; // KernelA.HH calls both fields reserved.
+  uint32_t read_compatibility,next_layer_jmp,last_layer_jmp;
+};
+
+static_assert(sizeof(CATAPITrack)==48 && offsetof(CATAPITrack,reserved)==4 &&
+              offsetof(CATAPITrack,misc1)==5 && offsetof(CATAPITrack,track_start)==8 &&
+              offsetof(CATAPITrack,blocking_factor)==20 && offsetof(CATAPITrack,rzone_end)==24 &&
+              offsetof(CATAPITrack,reserved2)==34 && offsetof(CATAPITrack,last_layer_jmp)==44);
+
 struct CRedSeaDirEntry
 {
   uint16_t attr;
@@ -823,39 +847,6 @@ static_assert(sizeof(CRedSeaBoot) == BLK_SIZE &&
               offsetof(CRedSeaBoot, signature2) == 510);
 static_assert(sizeof(CRedSeaDirEntry) == 64 &&
               offsetof(CRedSeaDirEntry, clus) == 40);
-
-struct CGDTEntry
-{
-  uint64_t lo,hi;
-};
-
-struct CGDT
-{
-  CGDTEntry null,boot_ds,boot_cs,cs32,cs64,cs64_ring3,ds,ds_ring3;
-  CGDTEntry tr[MP_PROCESSORS_NUM],tr_ring3[MP_PROCESSORS_NUM];
-};
-
-static_assert(sizeof(CGDTEntry)==16 && offsetof(CGDTEntry,hi)==8);
-static_assert(offsetof(CGDT,cs64)==0x40 && offsetof(CGDT,cs64_ring3)==0x50 &&
-              offsetof(CGDT,ds)==0x60 && offsetof(CGDT,ds_ring3)==0x70 &&
-              offsetof(CGDT,tr)==0x80 && offsetof(CGDT,tr_ring3)==0x880 &&
-              sizeof(CGDT)==0x1080);
-
-struct CIdtEntry
-{
-  uint16_t offset_lo, selector, attributes, offset_mid;
-  uint32_t offset_hi, reserved;
-};
-
-struct [[gnu::packed]] CSysLimitBase
-{
-  uint16_t limit;
-  uintptr_t base;
-};
-
-static_assert(sizeof(CIdtEntry) == 16 && offsetof(CIdtEntry, offset_hi) == 8);
-static_assert(sizeof(CSysLimitBase) == 10 &&
-              offsetof(CSysLimitBase, base) == 2);
 
 struct CDevGlbls
 {

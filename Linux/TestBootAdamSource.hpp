@@ -1519,11 +1519,11 @@ private:
             String(cls[6]);
             Check(!cls[5] && !cls[7], "Unexpected Adam class relocation metadata");
             const auto name=!classes || cls[3] ? ReadGuestName(vm,cls[1]) : std::string{};
-            if (classes && cls[3])
+            if (classes && cls[3]) {
               InputHeaders::Record(vm,name,cls,input_symbols);
-            if (name=="CFAT32DirEntry" || name=="CFAT32DirEntryLong")
               kernel_header.Record(vm,name,cls);
-            else if (name=="CPlannedDrv") {
+            }
+            if (name=="CPlannedDrv") {
               Check(classes && uint32_t(cls[2])==HTT_CLASS && cls[8]==25 &&
                         ReadGuestName(vm,cls[3])=="FL:::/Adam/ABlkDev/DskPrt.HC,6" &&
                         ReadGuestName(vm,cls[4])==DiskHeaders::partition_index &&
