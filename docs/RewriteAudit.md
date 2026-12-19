@@ -322,6 +322,15 @@ Linux/make_tosz
   These checks cover translation and the guest interface. They leave
   controller timing and hardware recovery open.
 
+- In Terry A. Davis's `Kernel/SerialDev/Mouse.HC`, `MsUpdate` stores the
+  low byte of each button argument. `LBEqu` then sets or clears one bit of
+  `kbd.scan_code` for each button. Passing 2 and 255 through C++ `bool`
+  previously changed unrelated scan flags. [Mouse.UCPP](../Kernel/SerialDev/Mouse.UCPP)
+  now stores both bytes and uses the locked bit operations from
+  `Kernel/KUtils.HC::_LBEQU`. [MouseButtonsProbe.HC](../Linux/Fixtures/MouseButtonsProbe.HC)
+  checks those bytes, the scan flags, `MsSet` defaults and fractional grid
+  coordinates with `test-mouse-state` and `--mouse-state-reference`.
+
 - The 37 debugger functions in [RuntimeDebugger.inc](../Compiler/RuntimeDebugger.inc)
   use the visibility and help categories from Terry A. Davis's `Kernel/KernelC.HH`.
   Their source links open the implementations in `KDbg.HC`, `KMisc.HC` and

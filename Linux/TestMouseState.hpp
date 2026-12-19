@@ -59,6 +59,11 @@ static void VerifyMouseState(CCharacterGraphicsTest &test)
   static_assert(std::size(expected) == 40 && std::size(events) == 16);
   verify(data, expected, "Mouse state check");
   verify(messages, events, "Mouse message");
+  test.upload(fs::absolute("Linux/Fixtures/MouseButtonsProbe.HC"), true, true, true);
+  test.wait_text("Mouse bytes FF02 30000 FF00 20000");
+  test.wait_text("Mouse set FF00 FFFFFFFFFFFFFF00 10000");
+  test.wait_text("Mouse grid 21 8 -6 21 8 -5 DONE");
+  std::cout << "MsUpdate preserved the button bytes and changed only the mouse flags\n";
   test.upload(fs::absolute("Linux/Fixtures/InputInitProbe.HC"), true, true, true);
   test.wait_text("Input install 1F");
   test.cmd("6*7;");
