@@ -21,6 +21,8 @@ TimerProfilerProbe
 KernelMiscProbe
 MemPhysicalProbe
 PagePoolProbe
+TaskPageProbe
+TaskLinkProbe
 DefaultHeapPoolProbe
 HeapLogProbe
 MemoryReportProbe

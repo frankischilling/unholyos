@@ -1,5 +1,15 @@
 #include "../KernelB.UHPP"
 
+extern "C" void SysBadFreeCpp(const void *ptr)
+{
+  PanicCpp("Bad Free:",reinterpret_cast<int64_t>(ptr),true);
+}
+
+extern "C" void SysBadMAllocCpp(const void *ptr)
+{
+  PanicCpp("Bad MAlloc:",reinterpret_cast<int64_t>(ptr),true);
+}
+
 constexpr uintptr_t PAGE_4K_MASK=MEM_PAG_4K_SIZE-1;
 static_assert((PAGE_4K_MASK >> MEM_PAG_BITS) < MEM_FREE_PAG_HASH_SIZE);
 
@@ -147,6 +157,11 @@ CMemBlk *MemPagTaskAlloc(size_t pags,CHeapCtrl *hc,CMemPagAlign align)
   return blk;
 }
 
+extern "C" CMemBlk *MemPagTaskAllocCpp(int64_t pags,CHeapCtrl *hc)
+{
+  return MemPagTaskAlloc(pags,hc);
+}
+
 void MemPagTaskUnlink(CMemBlk *blk, CHeapCtrl *hc)
 {
   auto *head = reinterpret_cast<CMemBlk *>(&hc->next_mem_blk);
@@ -162,19 +177,20 @@ void MemPagTaskUnlink(CMemBlk *blk, CHeapCtrl *hc)
 
 void MemPagTaskFree(CMemBlk *blk, CHeapCtrl *hc)
 {
-  if (blk->mb_signature != MBS_USED_SIGNATURE_VAL)
-    SysBadFree(blk);
+  if (blk->mb_signature!=MBS_USED_SIGNATURE_VAL)
+    return SysBadFreeCpp(blk);
 
   MemPagTaskUnlink(blk, hc);
   hc->alloced_u8s-=uint64_t{blk->pags}<<MEM_PAG_BITS;
   MemPagFree(blk,hc->bp);
 }
 
-[[noreturn]] void SysBadFree(const void *ptr)
+extern "C" void MemPagTaskFreeCpp(CMemBlk *blk,CHeapCtrl *hc)
 {
-  SerialPutS("Bad Free: ");
-  SerialPutHex(reinterpret_cast<uintptr_t>(ptr));
-  SerialPutS("\r\n");
-  for (;;)
-    asm volatile("cli; hlt");
+  if (!blk) return;
+  // The native callers already mask interrupts while holding the heap lock.
+  const auto flags=GetRFlags();
+  asm volatile("cli" : : : "memory");
+  MemPagTaskFree(blk,hc);
+  SetRFlags(flags);
 }

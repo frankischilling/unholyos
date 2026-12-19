@@ -1,4 +1,5 @@
 %include "Kernel/KernelA.inc"
+HC_KERNEL_FRAMES EXTERN
 
 GLOBAL DocFileEdHC,EdLinkCvtHC,DocLinkChkTypeHC,DocLinkChkHC,DocLinkFileHC
 EXTERN DocFileEdCpp,EdLinkCvtCpp,DocLinkChkTypeCpp,DocLinkChkCpp,DocLinkFileCpp

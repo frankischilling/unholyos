@@ -13,7 +13,7 @@ GLOBAL _BIT_FIELD_OR_U32,_BIT_FIELD_EXT_U32
 GLOBAL memcpy,memset
 GLOBAL Mem32DevAllocHC,Mem32DevFreeHC,Mem64DevAllocHC,Mem64DevFreeHC
 GLOBAL MemPageTableHC,Scale2MemHC
-GLOBAL BlkPoolAddHC,BlkPoolInitHC,MemPagAllocHC,MemPagFreeHC
+GLOBAL BlkPoolAddHC,BlkPoolInitHC
 GLOBAL HeapCtrlInitHC,HeapCtrlDelHC
 GLOBAL StrOccHC,LstSubHC
 GLOBAL Spaces2TabsHC,StrUtilHC,StrFirstOccHC,StrFirstRemHC,StrLastOccHC,StrLastRemHC
@@ -325,7 +325,7 @@ EXTERN Mat4x4MulMat4x4EquCpp,Mat4x4MulMat4x4NewCpp,Mat4x4RotXCpp,Mat4x4RotYCpp
 EXTERN Mat4x4RotZCpp,Mat4x4ScaleCpp,Mat4x4TranslationEquCpp,Mat4x4TranslationAddCpp
 EXTERN DCSymmetrySetCpp
 EXTERN Mem32DevAlloc,Mem32DevFree,Mem64DevAlloc,Mem64DevFree,MemPageTable,Scale2Mem
-EXTERN BlkPoolAddCpp,BlkPoolInitCpp,MemPagAllocCpp,MemPagFree,HeapCtrlInitCpp,HeapCtrlDel
+EXTERN BlkPoolAddCpp,BlkPoolInitCpp,HeapCtrlInitCpp,HeapCtrlDel
 EXTERN StrOccCpp,LstSub
 EXTERN Spaces2TabsCpp,StrUtilCpp,StrFirstOccCpp,StrFirstRemCpp,StrLastOccCpp,StrLastRemCpp
 EXTERN StrFindCpp,WildMatchCpp,Tabs2SpacesCpp,ScaleIndentCpp,MStrUtilCpp
@@ -701,8 +701,6 @@ HOLYC_CPP MemPageTableHC,MemPageTable,1
 HOLYC_CPP Scale2MemHC,Scale2Mem,3
 HOLYC_CPP BlkPoolAddHC,BlkPoolAddCpp,3
 HOLYC_CPP BlkPoolInitHC,BlkPoolInitCpp,2
-HOLYC_CPP MemPagAllocHC,MemPagAllocCpp,2
-HOLYC_CPP MemPagFreeHC,MemPagFree,2
 HOLYC_CPP HeapCtrlInitHC,HeapCtrlInitCpp,3
 HOLYC_CPP HeapCtrlDelHC,HeapCtrlDel,1
 ; Keep the short string scans inline.

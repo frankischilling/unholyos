@@ -4,6 +4,7 @@ static_assert(offsetof(CMemUsed,hc)==0 && offsetof(CMemUsed,size)==8 &&
               sizeof(CMemUsed)==16);
 
 extern "C" void HeapLogCall(uintptr_t entry,uintptr_t addr,const uintptr_t *frame);
+extern "C" [[noreturn]] void SysHlt();
 
 [[gnu::always_inline]] static inline bool HeapLogActive()
 {
@@ -96,8 +97,13 @@ static CMemUsed *MAllocSmall(size_t size, CHeapCtrl *hc)
 static uint8_t *MAllocSize(size_t size,CHeapCtrl *hc,bool align_end,
                            const uintptr_t *frame=nullptr,bool dedicated_page=false)
 {
-  if (!hc || hc->hc_signature != HEAP_CTRL_SIGNATURE_VAL ||
-      size > SIZE_MAX - sizeof(CMemUsed) - sizeof(CMemBlk) - MEM_PAG_SIZE - 7)
+  if (!hc)
+    return nullptr;
+  if (hc->hc_signature!=HEAP_CTRL_SIGNATURE_VAL) {
+    SysBadMAllocCpp(hc);
+    SysHlt();
+  }
+  if (size > SIZE_MAX - sizeof(CMemUsed) - sizeof(CMemBlk) - MEM_PAG_SIZE - 7)
     return nullptr;
   size = (size + sizeof(CMemUsed) + 7) & ~size_t{7};
 
@@ -227,8 +233,10 @@ static void FreeWithFrame(void *ptr,const uintptr_t *frame,bool dedicated_page=f
   if (!used)
     return;
   auto *hc = used->hc;
-  if (!hc || hc->hc_signature != HEAP_CTRL_SIGNATURE_VAL)
-    SysBadFree(ptr);
+  if (!hc || hc->hc_signature!=HEAP_CTRL_SIGNATURE_VAL) {
+    SysBadFreeCpp(used+1);
+    SysHlt();
+  }
 
   CMemLock lock(hc->locked_flags);
   size_t size = used->size;

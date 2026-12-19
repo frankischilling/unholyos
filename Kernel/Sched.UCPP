@@ -1,10 +1,9 @@
 #include "KernelB.UHPP"
 
-static void TaskFocusNext()
+static void TaskFocusNext(CTask *start)
 {
-  auto *start = sys_focus_task;
   sys_focus_task = nullptr;
-  if (!TaskValidateCpp(start))
+  if (!start)
     start = adam_task;
   auto *task = start->next_task;
   do {
@@ -16,6 +15,17 @@ static void TaskFocusNext()
     }
     task = task->next_task;
   } while (task != start);
+}
+
+extern "C" void TaskFocusNextCpp()
+{
+  TaskFocusNext(sys_focus_task);
+}
+
+static void TaskFocusNext()
+{
+  auto *start=sys_focus_task;
+  TaskFocusNext(TaskValidateCpp(start)?start:nullptr);
 }
 
 static CTask *EndFocusUser(CTask *next)
@@ -65,18 +75,14 @@ extern "C" void TaskQueRemCpp(CTask *task)
   asm volatile("pushq %0; popfq" : : "r"(rflags) : "cc", "memory");
 }
 
-bool TaskQueInsChild(CTask *task)
+extern "C" void TaskQueInsChildCpp(CTask *task)
 {
-  CMemLock lock(task_tree_flags);
-  auto *parent = task->parent_task;
-  if (!TaskCanParent(parent))
-    return false;
-  task->gs = parent->gs;
-  task->hash_table->next = parent->hash_table;
-  auto *pred = parent->last_child_task;
-  auto *last = pred->last_sibling_task;
-  last->next_sibling_task = pred->last_sibling_task = task;
-  task->last_sibling_task = last;
-  task->next_sibling_task = pred;
-  return true;
+  const auto flags=GetRFlags();
+  asm volatile("cli" : : : "memory");
+  auto *pred=task->parent_task->last_child_task;
+  auto *last=pred->last_sibling_task;
+  last->next_sibling_task=pred->last_sibling_task=task;
+  task->last_sibling_task=last;
+  task->next_sibling_task=pred;
+  SetRFlags(flags);
 }

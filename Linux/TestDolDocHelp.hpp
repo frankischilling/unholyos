@@ -466,6 +466,10 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.wait_text("HOLYC_CPP JobQueHC,JobQueCpp,8");
   test.key("shift-esc");
   verify_source("MN:CAlloc","Doc/Source/Kernel/Mem/MAllocFree.HC.Z");
+  for (const char *name:{"SysBadFree","SysBadMAlloc","MemPagTaskAlloc","MemPagTaskFree"})
+    verify_source(std::string("MN:")+name,"Kernel/Mem/MemPag.asm");
+  for (const char *name:{"TaskFocusNext","TaskQueInsChild"})
+    verify_source(std::string("MN:")+name,"Kernel/Sched.asm");
   verify_source("MN:MSize2","Doc/Source/Kernel/Mem/MAllocFree.HC.Z");
   test.enter_setup(R"(Ed("MN:CAlloc");)");
   test.wait_text("U8 *CAlloc(I64 size,CTask *mem_task=NULL)");
