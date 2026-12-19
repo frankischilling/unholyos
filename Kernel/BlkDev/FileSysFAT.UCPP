@@ -191,6 +191,14 @@ bool FAT32Init(CDrv &dv)
   return true;
 }
 
+extern "C" void FAT32InitCpp(CDrv *dv)
+{
+  const bool unlock=DrvLockCpp(dv);
+  const bool okay=FAT32Init(*dv);
+  if (unlock) DrvUnlockCpp(dv,false);
+  if (!okay) RaiseHolyC(0x767244); // Drv
+}
+
 bool FAT32Fmt(CDrv &dv, bool quick)
 {
   if (!dv.bd || dv.bd->type!=BDT_ATA || (dv.bd->flags&BDF_READ_ONLY) ||
@@ -256,6 +264,16 @@ bool FAT32Fmt(CDrv &dv, bool quick)
       !DrvTypeSet(dv,MBR_PT_FAT32a,true))
     return false;
   return FAT32Init(dv);
+}
+
+extern "C" void FAT32FmtCpp(uint8_t drv_let,uint8_t quick)
+{
+  auto *dv=Let2DrvCpp(drv_let,false);
+  if (!dv || !dv->bd || DrvHasImageDependents(*dv)) RaiseHolyC(0x767244); // Drv
+  DrvLockCpp(dv);
+  const bool okay=FAT32Fmt(*dv,quick);
+  DrvUnlockCpp(dv,false);
+  if (!okay) RaiseHolyC(0x767244); // Drv
 }
 
 // When the caller owns the drive, a sector is stable for this chain walk.

@@ -24,6 +24,9 @@ Fat32InfoProbe
 Fat32FlushProbe
 DirRawProbe
 DirCopyProbe
+DriveInitProbe
+ISOInitProbe
+FormatEntryProbe
 DskChkProbe
 DskChkListProbe
 DskChkCycleProbe

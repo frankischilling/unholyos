@@ -129,6 +129,7 @@ void FifoI64PeekHC(), FifoI64FlushHC(), FifoI64CntHC();
 void QSortHC(), QSortI64HC(), LstMatchHC();
 void FileReadHC(), FileNameAbsHC(), DirNameAbsHC(), DirCurHC(), DirFileHC();
 void RedSeaFileFindHC(), FAT32FileFindHC();
+void FAT32InitHC(), FAT32FmtHC(), RedSeaInitHC(), ISOInitHC();
 void RedSeaCdHC(), FAT32CdHC();
 void RedSeaFilesDelHC(),RedSeaFilesFindHC(),RedSeaMkDirHC();
 void FAT32FilesDelHC(),FAT32FilesFindHC(),FAT32MkDirHC();

@@ -1405,6 +1405,12 @@ constexpr CTextProbe fat_cluster_protect_probes[]{
      "DONE", "FAT32 cluster protection FFFFF DONE\n", fat_cluster_protect_exceptions, true},
     {"fat32-dir-write", "/Fat32DirWriteProbe.HC", "", "FAT32 directory write ",
      "DONE", "FAT32 directory write 7 DONE\n", fat_dir_write_exceptions, true}};
+constexpr std::string_view iso_init_exceptions[]{"Drv","Drv"};
+constexpr CTextProbe drive_init_probes[]{
+    {"drive-init", "/DriveInitProbe.HC", "", "Drive init ", "DONE", "Drive init F F DONE\n", {}, true},
+    {"iso-init", "/ISOInitProbe.HC", "", "ISO init ", "DONE", "ISO init 3F DONE\n", iso_init_exceptions, true},
+    {"format-entry", "/FormatEntryProbe.HC", "", "Format entry ", "DONE", "Format entry F DONE\n", {}, true}};
+
 constexpr CTextProbe fat_cluster_probes[]{
     {"fat-entries", "/FATEntryProbe.HC", "", "FAT entries ",
      "DONE", "FAT entries 3FF DONE\n", {}, true},

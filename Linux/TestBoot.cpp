@@ -1163,6 +1163,7 @@ int main(int argc, char **argv)
   }
   if ((argc==5 || argc==6) &&
       (mode=="--fat32-cluster" || mode=="--fat32-cluster-reference" ||
+       mode=="--drive-init" || mode=="--drive-init-reference" ||
        mode=="--fat32-cluster-protect" || mode=="--fat32-cluster-protect-reference" ||
        mode=="--fat-sector-cache" || mode=="--fat-sector-cache-reference" ||
        mode=="--disk-check" || mode=="--disk-check-reference" ||
@@ -1175,6 +1176,7 @@ int main(int argc, char **argv)
         ? std::span<const CTextProbe>(fat_sector_cache_probes)
         : disk_check_source ? std::span(disk_check_probes).first(1)
         : disk_check ? std::span<const CTextProbe>(disk_check_probes)
+        : mode.starts_with("--drive-init") ? std::span<const CTextProbe>(drive_init_probes)
                      : mode.starts_with("--fat32-cluster-protect") ? std::span<const CTextProbe>(fat_cluster_protect_probes)
                      : std::span<const CTextProbe>(fat_cluster_probes);
     char path[]="/tmp/unholyos-fat32-cluster-XXXXXX";
