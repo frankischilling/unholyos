@@ -1217,7 +1217,10 @@ constexpr std::string_view cluster_lock_exceptions[]{"Drv","Drv","Drv"};
 constexpr std::string_view cluster_protect_exceptions[]{"BlkDev","BlkDev","BlkDev","Drv"};
 constexpr std::string_view stream_protect_exceptions[]{"BlkDev","BlkDev"};
 constexpr std::string_view stream_cluster_exceptions[]{"BlkDev"};
+constexpr std::string_view file_close_exceptions[]{"Drv","File","BlkDev"};
 constexpr CTextProbe cluster_entry_probes[]{
+    {"file-close", "/FileCloseProbe.HC", "", "File close ",
+     "DONE", "File close FFFF DONE\n", file_close_exceptions, true},
     {"cluster-entry", "/ClusterEntryProbe.HC", "", "Cluster entry ",
      "Cluster entry ", "Cluster entry FFF\n", {}, true},
     {"cluster-protect", "/ClusterProtectProbe.HC", "", "Cluster protection ",

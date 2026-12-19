@@ -18,7 +18,7 @@ bool CmpAdamSourceLinks(CHashTable *table)
         DocFiles,DocInsert,DocStream,DocOutput,DocCmdLine,Characters,
         Keyboard,KeyConversion,Mouse,MousePtr,MouseInput,MouseData,KeyboardData,
         KeySystem,KeyOutput,KeyDevices,KeyboardHeader,MouseHeader,HookHeader,
-        DiskCache,DiskDriver};
+        DiskCache,DiskDriver,FileStream};
   const struct {
     const char *file,*index;
   } sections[]{
@@ -151,8 +151,9 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"Kernel/KernelA.HH","Keyboard Devices/System"},
     {"Doc/Source/Kernel/BlkDev/DskCache.HC.Z","File/System"},
     {"Doc/Source/Kernel/BlkDev/DskDrv.HC.Z","File/System"},
+    {"Doc/Source/Kernel/BlkDev/DskCFile.HC.Z","File/CFile"},
   };
-  static_assert(sizeof(sections)/sizeof(*sections)==DiskDriver+1);
+  static_assert(sizeof(sections)/sizeof(*sections)==FileStream+1);
   // These links open Terry A. Davis's original declarations and help comments.
   const struct {
     const char *name;
@@ -162,6 +163,9 @@ bool CmpAdamSourceLinks(CHashTable *table)
     uint32_t type=HTT_FUN;
   } symbols[]{
     {"DskCacheInit",1,DiskCache,false}, {"DskCacheInvalidate",218,DiskDriver,true},
+    {"FSize",1,FileStream,true}, {"FOpen",9,FileStream,true},
+    {"FClose",73,FileStream,true}, {"FBlkRead",129,FileStream,true},
+    {"FBlkWrite",181,FileStream,true},
     {"adam_task",8,TaskGlobals,true,HTT_GLBL_VAR},
     {"sys_num_spawned_tasks",9,TaskGlobals,true,HTT_GLBL_VAR},
     {"Bsf",10,Bits,true},

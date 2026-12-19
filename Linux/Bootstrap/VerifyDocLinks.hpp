@@ -75,6 +75,11 @@ static void VerifyDocLinks(const CFiles &dvd)
   check("Doc/Source/Kernel/KMain.HC,135","KMain");
   check("Doc/Source/Kernel/BlkDev/DskCache.HC,1","DskCacheInit");
   check("Doc/Source/Kernel/BlkDev/DskDrv.HC,218","DskCacheInvalidate");
+  check("Doc/Source/Kernel/BlkDev/DskCFile.HC,1","FSize");
+  check("Doc/Source/Kernel/BlkDev/DskCFile.HC,9","FOpen");
+  check("Doc/Source/Kernel/BlkDev/DskCFile.HC,73","FClose");
+  check("Doc/Source/Kernel/BlkDev/DskCFile.HC,129","FBlkRead");
+  check("Doc/Source/Kernel/BlkDev/DskCFile.HC,181","FBlkWrite");
   check("Doc/Source/Compiler/Asm.HC,395","PrsAsmInst");
   check("Doc/Source/Compiler/Asm.HC,904","PrsAsmBlk");
   for (const char *target:{"GrBlot\tAdam/Gr/GrBitMap.HC,71",
@@ -235,6 +240,11 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "DskCacheInvalidate\tKernel/BlkDev/DskDrv.UCPP",
                            "RedSeaFreeFreeLst\tKernel/BlkDev/FileSysRedSea.UCPP",
                            "RedSeaFreeLstBuild\tKernel/BlkDev/FileSysRedSea.UCPP",
+                           "FSize\tKernel/BlkDev/DskCFile.UCPP",
+                           "FOpen\tKernel/BlkDev/DskCFile.UCPP",
+                           "FClose\tKernel/BlkDev/DskCFile.UCPP",
+                           "FBlkRead\tKernel/BlkDev/DskCFile.UCPP",
+                           "FBlkWrite\tKernel/BlkDev/DskCFile.UCPP",
                            "FSetClus\tKernel/BlkDev/DskCFile.UCPP",
                            "CmdLinePmt\tCompiler/CMisc.UCPP",
                            "UndefinedExtern\tCompiler/CExcept.UCPP",

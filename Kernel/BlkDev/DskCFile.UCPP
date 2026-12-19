@@ -590,13 +590,32 @@ static void FClose2(CFile *f,bool guest)
     RaiseHolyC(0x656C6946); // File: preserve the handle until unmount.
   bool okay=FFlush(f,true,guest);
   if (okay && (f->flags & FF_NEEDS_WRITE)) {
+    CDirContext *dirc=nullptr;
+    if (guest) {
+      dirc=DirContextNewGuestCpp(f->de.full_name,false,false,false);
+      if (!dirc)
+        RaiseHolyC(0x656C6946); // File. The caller can fix the path and retry.
+    }
     if (!(f->flags & FF_USE_OLD_DATETIME)) {
       auto date = Now();
       MemCpy(&f->de.datetime, &date, sizeof(date));
     }
-    okay = f->dv->fs_type==FSt_FAT32?
-        FAT32StreamCommit(*f,f->de.full_name+2):
-        RedSeaStreamCommit(*f->dv,f->de.full_name+2,f->de,f->flags&FF_NEW_FILE);
+    if (dirc) {
+      if (FileWriteProtected(*dirc->dv)) {
+        // RedSeaDirNew sets this before the first protected BlkWrite.
+        if (dirc->dv->fs_type==FSt_REDSEA)
+          f->de.attr|=RS_ATTR_CONTIGUOUS;
+        // The exception skips the restore in FClose. Keep the selected directory.
+        DirContextDelCpp(dirc,false);
+        RaiseHolyC(0x7665446B6C42); // BlkDev
+      }
+      // Both filesystems can return FALSE after publishing the entry.
+      DirNewCpp(dirc->dv,CurrentTask()->cur_dir,&f->de,(f->flags&FF_NEW_FILE)!=0);
+      DirContextDelCpp(dirc,true);
+    } else
+      okay=f->dv->fs_type==FSt_FAT32?
+          FAT32StreamCommit(*f,f->de.full_name+2):
+          RedSeaStreamCommit(*f->dv,f->de.full_name+2,f->de,f->flags&FF_NEW_FILE);
   }
   FDel(f);
   if (!okay)

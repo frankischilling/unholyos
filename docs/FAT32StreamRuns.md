@@ -32,6 +32,25 @@ from block 1 over block 3. Seeking back to block 0 before closing flushes
 only block 2 and preserves block 3. Both guests reproduce this behavior
 on the scratch disk.
 
+## Retrying FClose
+
+In Terry A. Davis's `Kernel/BlkDev/DskCFile.HC`, `FClose` flushes dirty
+data before resolving the parent directory in `de.full_name`. An invalid
+drive raises `Drv`. A missing parent raises `File`. Either error leaves
+the handle open with its timestamp intact. The caller can correct the
+path and retry without writing the cluster twice.
+
+Once the parent is open, `FClose` updates the timestamp unless
+`FF_USE_OLD_DATETIME` is set. It passes `de.name` to `DirNew` even when
+the last component of the path differs. A protected RedSea directory
+write raises `BlkDev` at this point. The task stays in the selected
+directory and the handle remains open. A successful close restores the
+directory current at the start of that attempt.
+
+`FileCloseProbe.HC` exercises these cases on a RAM drive and checks the
+five public functions under `File/CFile`. Native image management keeps
+its separate commit checks for mounted backing files.
+
 ## Calling FSetClus from HolyC
 
 `Kernel/KernelC.HH` leaves `FSetClus` undeclared. Its address comes from

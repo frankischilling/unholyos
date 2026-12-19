@@ -909,6 +909,7 @@ uint64_t FsRawFileFind(CDrv *dv, int64_t dir, const char *name, CDirEntry *res,
                        uint64_t flags, int64_t fs_type);
 uint8_t *FsRawFileRead(CDrv *dv,const char *cur_dir,const char *name,
                        size_t *size,uint64_t *attr,int64_t fs_type);
+bool FileWriteProtected(const CDrv &dv);
 uint64_t FsRawFileWrite(CDrv *dv,const char *cur_dir,const char *name,
                         const uint8_t *buf,int64_t size,uint64_t date,
                         uint64_t attr,int64_t fs_type);
@@ -1048,6 +1049,8 @@ void FileNameError(const char *name);
 void FileNotFoundError(const char *name);
 extern "C" CDirContext *DirContextNewCpp(const char *mask, uint8_t make_mask,
                                          uint8_t make_dirs, uint8_t no_mask);
+extern "C" CDirContext *DirContextNewGuestCpp(const char *name,uint8_t make_mask,
+                                              uint8_t make_dirs,uint8_t no_mask);
 extern "C" void DirContextDelCpp(CDirContext *dirc, uint8_t restore);
 CDirContext *DirContextNewChecked(const char *name, uint8_t make_mask,
                                   uint8_t make_dirs, uint8_t no_mask,
