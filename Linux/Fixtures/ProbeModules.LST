@@ -30,6 +30,7 @@ InterruptEntryProbe
 CPUInitProbe
 MainInitProbe
 LoadEntryProbe
+KernelLabelProbe
 KeyDevInitProbe
 CtrlAltProbe
 IndexedCallbackProbe

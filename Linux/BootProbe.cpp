@@ -31,11 +31,42 @@ void BootHexLast(const char *label,uint64_t value)
   BootHexLast(label,value);
 }
 
-static uint64_t BootFileHash(uint64_t hash, const uint8_t *buf, size_t bytes)
+static constexpr uint64_t BootFileHash(uint64_t hash, const uint8_t *buf, size_t bytes)
 {
   for (size_t i = 0; i < bytes; i++)
     hash = (hash ^ buf[i]) * 1099511628211ULL;
   return hash;
+}
+
+// Keep the compiler test inputs on the test DVD. The kernel and the
+// packer use the same field order and include each terminating zero.
+static struct CProbeSources {
+#define PROBE_SOURCE(name,text) char name[sizeof(text)];
+#include "Fixtures/ProbeSources.inc"
+#undef PROBE_SOURCE
+} inputs;
+
+static consteval uint64_t BootSourcesHash()
+{
+  constexpr uint8_t text[]=
+#define PROBE_SOURCE(name,text) text "\0"
+#include "Fixtures/ProbeSources.inc"
+#undef PROBE_SOURCE
+  ;
+  static_assert(sizeof(text)==sizeof(inputs)+1);
+  return BootFileHash(14695981039346656037ULL,text,sizeof(inputs));
+}
+
+static void BootSourcesRead(const CDrv &dv)
+{
+  size_t size;
+  auto *src=FileRead(dv,"/Linux/ProbeSources.BIN",size,adam_task->data_heap);
+  if (src && size==sizeof(inputs) &&
+      BootFileHash(14695981039346656037ULL,src,size)==BootSourcesHash())
+    MemCpy(&inputs,src,size);
+  else
+    BootSerialReport("Missing or invalid compiler probe inputs\r\n");
+  Free(src);
 }
 
 [[gnu::noinline]] static size_t BootHolyCPath(char *path,const char *stem)
@@ -379,7 +410,7 @@ static void BootDirectiveReport(const CDrv &dv)
                   (help->hash.type & HTF_PUBLIC) && eq(help->idx, "Lexer/Probe");
         CCmpCtrl cc;
         CLexFile file;
-        LexSourceInit(cc, file, "BEFORE LEX_BASE", flags, name, table);
+        LexSourceInit(cc, file, inputs.directive, flags, name, table);
         symbols = symbols && Lex(cc) == TK_IDENT;
         const char *text = cc.cur_str;
         symbols = symbols && Lex(cc) == TK_I64 && cc.cur_i64 == 21 &&
@@ -424,9 +455,8 @@ static void BootDocLexReport(const CDrv &dv)
   if (auto *table = CmpAsmHashNew()) {
     auto run_level = SYS_RUN_LEVEL;
     SYS_RUN_LEVEL |= RLF_DOC;
-    text_hash = BootLexHash("#include \"/TextDemo.HC\"\n", 0, table);
-    sprite_hash = BootLexHash("#define GR_WIDTH 640\n#define GR_HEIGHT 480\n"
-                              "#include \"/SpritePlot.HC\"\n",
+    text_hash = BootLexHash(inputs.text_demo, 0, table);
+    sprite_hash = BootLexHash(inputs.sprite_plot,
                               0, table);
     SYS_RUN_LEVEL = run_level;
     HashTableDelCpp(table);
@@ -489,7 +519,7 @@ static void BootExpressionReport(const CDrv &dv)
       ++count;
     }
     LexSourceDel(cc);
-    LexSourceInit(cc, file, "1 + ;", 0, "/ExpressionProbe.HC", table);
+    LexSourceInit(cc, file, inputs.bad_expression, 0, "/ExpressionProbe.HC", table);
     Lex(cc);
     CRawType type;
     auto *invalid = LexExpression2Bin(cc, type);
@@ -576,8 +606,7 @@ static void BootFunctionReport(const CDrv &dv)
     LexSourceDel(cc);
     uint64_t result;
     LexSourceInit(cc, file,
-                  "CallPack(2); if (CallSeries(3)==22) call_result=42; "
-                  "call_result;",
+                  inputs.series,
                   0, nullptr, table);
     Lex(state);
     command = ExeCmdLineRun(cc,result,nullptr,false) && result == 42 &&
@@ -595,18 +624,18 @@ static void BootFunctionReport(const CDrv &dv)
           diff && !FunPopsArgs(*diff) && sum && FunPopsArgs(*sum) &&
           CallHolyC2(reinterpret_cast<uintptr_t>(sum->exe_addr), 19, 23) == 42;
 
-    LexSourceInit(cc, file, "I64 Invalid(I64 x) { return x + ; }",
+    LexSourceInit(cc, file, inputs.bad_return,
                   0, nullptr, table);
     rejected = !BootExeCmdLine(cc,result) &&
                !HashFind("Invalid", table, HTT_FUN);
     LexSourceDel(cc);
-    LexSourceInit(cc, file, "I64 Invalid(I64 x, y) { return x; }",
+    LexSourceInit(cc, file, inputs.bad_parameters,
                   0, nullptr, table);
     rejected = rejected && !BootExeCmdLine(cc,result) &&
                !HashFind("Invalid", table, HTT_FUN);
     LexSourceDel(cc);
     LexSourceInit(cc, file,
-                  "I64 Invalid(I64 x) { I64 a=0; if (x) { break; } return a; }",
+                  inputs.bad_break,
                   0, nullptr, table);
     rejected = rejected && !BootExeCmdLine(cc,result) &&
                !HashFind("Invalid", table, HTT_FUN);
@@ -742,7 +771,7 @@ static void BootTryReport(const CDrv &dvd, CTask &task)
 {
   if (!BootFileProgramReport(dvd, "/TryProbe.HC").okay)
     return;
-  auto invalid = ExePutS("try { 1; }", nullptr, 0);
+  auto invalid = ExePutS(inputs.bad_try, nullptr, 0);
   if (!invalid.okay && !invalid.exception)
     BootSerialReport("try rejected missing catch\r\n");
   auto *ram = MountedDrive('B');
@@ -835,10 +864,10 @@ static void BootStreamReport(const CDrv &dv)
   auto *except_head = reinterpret_cast<CExcept *>(&adam_task->next_except);
   auto data_used = adam_task->data_heap->used_u8s;
   auto code_used = adam_task->code_heap->used_u8s;
-  auto invalid = ExePutS("#exe { 1 + ; };", nullptr, 0);
-  auto thrown = ExePutS("#exe { StreamPrint(stream_bad_fmt); };", nullptr, 0);
-  auto nested = ExePutS("ExePutS(stream_bad_source);", nullptr, 0);
-  auto recovery = ExePutS("StreamOuter(3)+stream_result;", nullptr, 0);
+  auto invalid = ExePutS(inputs.stream_invalid, nullptr, 0);
+  auto thrown = ExePutS(inputs.stream_throw, nullptr, 0);
+  auto nested = ExePutS(inputs.stream_nested, nullptr, 0);
+  auto recovery = ExePutS(inputs.stream_recovery, nullptr, 0);
   bool clean = adam_task->last_cc == cc_head &&
                adam_task->next_cc == cc_head &&
                adam_task->last_except == except_head &&
@@ -881,20 +910,20 @@ static void BootMemoryReport(const CDrv &dv)
   auto flag = sys_var_init_flag, value = sys_var_init_val;
   sys_var_init_flag = 1;
   sys_var_init_val = 0xA5;
-  auto fill = ExePutS("U16 probe_filled[2]; probe_filled[0]+probe_filled[1];",
+  auto fill = ExePutS(inputs.fill,
                       nullptr, 0);
   sys_var_init_flag = flag;
   sys_var_init_val = value;
-  auto call = ExePutS("PtrNarrow(255);", nullptr, 0);
+  auto call = ExePutS(inputs.pointer_narrow, nullptr, 0);
   bool call_type = call.okay && call.value == 255 &&
                    adam_task->answer_type == RT_I64;
-  auto byte = ExePutS("probe_byte;", nullptr, 0);
+  auto byte = ExePutS(inputs.read_byte, nullptr, 0);
   bool byte_type = byte.okay && byte.value == UINT64_MAX &&
                    adam_task->answer_type == RT_I64;
   auto data_used = adam_task->data_heap->used_u8s;
   auto code_used = adam_task->code_heap->used_u8s;
-  auto global = ExePutS("I32 probe_bad[2][-1];", nullptr, 0);
-  auto local = ExePutS("I64 ProbeBad() { U16 buffer[3][-1]; return 0; }",
+  auto global = ExePutS(inputs.bad_global, nullptr, 0);
+  auto local = ExePutS(inputs.bad_local,
                        nullptr, 0);
   auto *table = adam_task->hash_table;
   bool rejected = !global.okay && !local.okay &&
@@ -916,14 +945,14 @@ static void BootAggregateReport(const CDrv &dv)
   auto init = BootFileProgramReport(dv,"/Linux/AggregateFillProbe.HC");
   sys_var_init_flag = flag;
   sys_var_init_val = value;
-  auto fwd = ExePutS("extern class AggPartial;", nullptr, 0);
+  auto fwd = ExePutS(inputs.forward_partial, nullptr, 0);
   auto *table = adam_task->hash_table;
   auto *pending = HashFind("AggPartial", table, HTT_CLASS);
   auto data_used = adam_task->data_heap->used_u8s;
   auto code_used = adam_task->code_heap->used_u8s;
-  auto malformed = ExePutS("class AggPartial {U8 first; I16 bad[-1];};",
+  auto malformed = ExePutS(inputs.bad_partial,
                            nullptr, 0);
-  auto omitted = ExePutS("U16 agg_bad_array[]={1};", nullptr, 0);
+  auto omitted = ExePutS(inputs.bad_array, nullptr, 0);
   auto *array = reinterpret_cast<CHashGlblVar *>(
       HashFind("agg_bad_array", table, HTT_GLBL_VAR));
   bool retained = !omitted.okay && array && array->data_addr &&
@@ -932,7 +961,7 @@ static void BootAggregateReport(const CDrv &dv)
     HashRemove(&array->sym.hash, table);
     HashDel(&array->sym.hash);
   }
-  auto stat = ExePutS("I64 AggBadStatic() { static I16 a[2]={1}; return 0; }",
+  auto stat = ExePutS(inputs.bad_static,
                        nullptr, 0);
   auto *still_pending = reinterpret_cast<CHashClass *>(
       HashFind("AggPartial", table, HTT_CLASS));
@@ -943,7 +972,7 @@ static void BootAggregateReport(const CDrv &dv)
   bool pending_ok = fwd.okay && !malformed.okay && still_pending &&
                     &still_pending->sym.hash == pending &&
                     (still_pending->flags & CF_EXTERN) && !still_pending->size;
-  auto retry = ExePutS("class AggPartial {U16 ready;}; sizeof(AggPartial);",
+  auto retry = ExePutS(inputs.complete_partial,
                         nullptr, 0);
   bool reused = HashFind("AggPartial", table, HTT_CLASS) == pending;
   BootHexLine("aggregate checks ",(init.okay && init.value == 0xA507A5) | (pending_ok << 1) |
@@ -963,7 +992,7 @@ static void BootClassRecordsReport(const CDrv &dv)
     auto data_before = adam_task->data_heap->used_u8s;
     auto code_before = adam_task->code_heap->used_u8s;
     auto forward =
-        ExePutS("extern class CClassRecordsNativeRetry;", nullptr, 0);
+        ExePutS(inputs.forward_retry, nullptr, 0);
     auto *cls =
         reinterpret_cast<CHashClass *>(HashFind(name, table, HTT_CLASS));
     if (cls) {
@@ -976,8 +1005,7 @@ static void BootClassRecordsReport(const CDrv &dv)
         checks |= 1;
       auto data_forward = adam_task->data_heap->used_u8s;
       auto code_forward = adam_task->code_heap->used_u8s;
-      auto invalid = ExePutS("class CClassRecordsNativeRetry {"
-                             "$$=-16; U8 first; I16 first;};",
+      auto invalid = ExePutS(inputs.bad_retry,
                              nullptr, 0);
       if (!invalid.okay)
         checks |= 2;
@@ -992,9 +1020,7 @@ static void BootClassRecordsReport(const CDrv &dv)
           adam_task->code_heap->used_u8s == code_forward)
         checks |= 8;
       if (!invalid.okay && reset) {
-        auto retry = ExePutS("class CClassRecordsNativeRetry {"
-                             "U8 left; I64 right;};"
-                             "sizeof(CClassRecordsNativeRetry);",
+        auto retry = ExePutS(inputs.complete_retry,
                              nullptr, 0);
         auto *left = cls->member_lst_and_root;
         auto *right = left ? left->next : nullptr;
@@ -1031,7 +1057,7 @@ static void BootCompoundReport(const CDrv &dv)
     return;
   auto data_used = adam_task->data_heap->used_u8s;
   auto code_used = adam_task->code_heap->used_u8s;
-  auto invalid = ExePutS("I64 CompoundBad() { 2+=3; return 0; }", nullptr, 0);
+  auto invalid = ExePutS(inputs.bad_compound, nullptr, 0);
   auto clean = adam_task->data_heap->used_u8s == data_used &&
                adam_task->code_heap->used_u8s == code_used;
   auto *symbol = HashFind("CompoundBad", adam_task->hash_table, HTT_FUN);
@@ -1133,9 +1159,8 @@ static void BootImportReport(const CDrv &dvd, CTask &task)
                           HTT_IMPORT_SYS_SYM) ||
       !LoadPass2(*late))
     return;
-  auto missing = ExePutS("extern I64 MissingNativeExtern(I64 n);"
-                         "MissingNativeExtern(1);", nullptr, 0);
-  auto illegal = ExePutS("import I64 BadNativeImport;", nullptr, 0);
+  auto missing = ExePutS(inputs.missing_extern, nullptr, 0);
+  auto illegal = ExePutS(inputs.illegal_import, nullptr, 0);
   if (!missing.okay && missing.exception == 0x7478456665646E55 &&
       !illegal.okay && !HashFind("BadNativeImport", task.hash_table, HTG_TYPE_MASK))
     BootSerialReport("extern and import rejection matched\r\n");
@@ -1149,16 +1174,16 @@ static void BootAsmReport(const CDrv &dvd, CTask &task)
   if (!ram || !BootFileProgramReport(dvd, "/AsmBuild.HC").okay)
     return;
   BootProbeList(dvd,"/Linux/ProbeAsm.LST",false);
-  auto goto_missing = ExePutS("U0 GotoMissing() { goto missing; }", nullptr, 0);
+  auto goto_missing = ExePutS(inputs.missing_label, nullptr, 0);
   auto goto_duplicate = ExePutS(
-      "U0 GotoDuplicate() { duplicate: asm { duplicate: NOP } }", nullptr, 0);
+      inputs.duplicate_label, nullptr, 0);
   if (!goto_missing.okay && !goto_duplicate.okay &&
       !HashFind("GotoMissing", task.hash_table, HTT_FUN) &&
       !HashFind("GotoDuplicate", task.hash_table, HTT_FUN))
     BootSerialReport("goto rejected missing and duplicate labels\r\n");
-  auto rejected = ExePutS("asm { _ASM_REJECTED:: LOOP @@0 }", nullptr, 0);
+  auto rejected = ExePutS(inputs.bad_asm, nullptr, 0);
   auto inline_rejected = ExePutS(
-      "U0 InlineAsmRejected() { asm { _INLINE_ASM_REJECTED:: LOOP @@0 } }",
+      inputs.bad_inline,
       nullptr, 0);
   if (!rejected.okay && !inline_rejected.okay &&
       !HashFind("_ASM_REJECTED", task.hash_table, HTT_EXPORT_SYS_SYM) &&
@@ -1277,8 +1302,7 @@ static void BootAsmBranchReport(const CDrv &dvd, CTask &task)
       HashFind("_BRANCH_IMPORT", task.hash_table, HTT_EXPORT_SYS_SYM));
   if (!entry)
     return;
-  auto target = ExePutS("asm { ORG _BRANCH_IMPORT_BODY _BR_PATCH:: "
-                        "MOV RAX,46 RET }",
+  auto target = ExePutS(inputs.branch_import,
                         nullptr, 0);
   constexpr uint8_t bytes[]{0xEB, 8, 0xE9, 5, 0, 0xE9, 0, 0, 0, 0};
   auto *code = reinterpret_cast<const uint8_t *>(entry->val);
@@ -1357,7 +1381,7 @@ static void BootAsmListingReport(const CDrv &dvd, CTask &task)
   if (!raw.okay)
     return;
   BootProgramFinish(path,1);
-  auto called = ExePutS("Call(_ASM_LIST_VALUES);", nullptr, 0);
+  auto called = ExePutS(inputs.asm_values, nullptr, 0);
   if (!called.okay || called.value != 42)
     return;
 
@@ -1372,7 +1396,7 @@ static void BootAsmListingReport(const CDrv &dvd, CTask &task)
   auto *module = Load(*ram, "/AsmListingProbe.BIN.Z", task, LDF_JUST_LOAD);
   if (!module || !LoadPass2(*module))
     return;
-  called = ExePutS("Call(_ASM_LIST_VALUES);", nullptr, 0);
+  called = ExePutS(inputs.asm_values, nullptr, 0);
   if (called.okay && called.value == 42) {
     BootSerialReport("listed module returned 42\r\n");
     BootGuestFileReport(*ram, "/AsmListingProbe.BIN.Z");
@@ -1406,14 +1430,13 @@ static void BootFixedAsmReport(const CDrv &dvd, CTask &task)
   auto *jit = symbol("_FIXED_ASM_BYTES");
   if (!jit)
     return;
-  auto rejected = ExePutS("asm { ORG fixed_asm_bytes _FIXED_ASM_REJECTED::"
-                          " DU8 1; JMP @@missing }",
+  auto rejected = ExePutS(inputs.bad_origin,
                           nullptr, 0);
-  auto misplaced = ExePutS("asm { NOP ORG fixed_asm_bytes }", nullptr, 0);
+  auto misplaced = ExePutS(inputs.misplaced_origin, nullptr, 0);
   auto duplicate =
-      ExePutS("asm { ORG fixed_asm_bytes ORG fixed_asm_bytes }", nullptr, 0);
+      ExePutS(inputs.duplicate_origin, nullptr, 0);
   auto in_fun =
-      ExePutS("U0 FixedAsmInFun() { asm { ORG fixed_asm_bytes } }", nullptr, 0);
+      ExePutS(inputs.function_origin, nullptr, 0);
   if (!rejected.okay && !misplaced.okay && !duplicate.okay && !in_fun.okay &&
       !symbol("_FIXED_ASM_REJECTED") &&
       *reinterpret_cast<const uint8_t *>(jit->val) == payload[0])
@@ -1432,7 +1455,7 @@ static void BootFixedAsmReport(const CDrv &dvd, CTask &task)
   Free(src);
   if (!wrote)
     return;
-  auto built = ExePutS("Cmp(\"B:/FixedImageBuild.HC\",,\"B:/FixedImage.BIN\");",
+  auto built = ExePutS(inputs.build_fixed,
                        nullptr, 0);
   if (!built.okay || built.value)
     return;
@@ -1478,7 +1501,7 @@ static void BootSwitchReport(const CDrv &dvd, CTask &task)
     return;
   BootFileProgramsReport(dvd,"NullCase\0SubSwitch\0SwitchProbe\0");
   auto dup = ExePutS(
-      "U0 DuplicateCase() { switch(2) { case 1...3: break; case 2: break; } }",
+      inputs.duplicate_case,
       nullptr, 0);
   if (!dup.okay && !HashFind("DuplicateCase", task.hash_table, HTT_FUN))
     BootSerialReport("switch rejected duplicate case\r\n");
@@ -1618,6 +1641,7 @@ void BootProbe()
   auto &task=*adam_task;
   if (task.cur_dv) {
     const auto &dvd=*task.cur_dv;
+    BootSourcesRead(dvd);
     // Keep raw fixture traces out of Adam's terminal.
     const auto was_raw=RawCpp(true);
     const auto doc_level=SYS_RUN_LEVEL&RLF_DOC;
@@ -1746,8 +1770,8 @@ void BootProbe()
       SYS_RUN_LEVEL = run_level;
     }
     if (BootFileProgramReport(dvd, "/DocCallback.HC").okay) {
-      auto thrown = ExePutS("DocCBThrowTest;", nullptr, 0);
-      auto cleanup = ExePutS("DocCBThrowCheck;", nullptr, 0);
+      auto thrown = ExePutS(inputs.callback_throw, nullptr, 0);
+      auto cleanup = ExePutS(inputs.callback_check, nullptr, 0);
       BootHexLine("document callback propagation ",
                   !thrown.okay && thrown.exception==0x4243636F44 &&
                   cleanup.okay && cleanup.value==1);

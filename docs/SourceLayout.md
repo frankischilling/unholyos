@@ -360,6 +360,19 @@ in the caller's table and runs the first pass with `LDF_NO_ABSS` and
 `LDF_SILENT`. Early boot retains the image checks and prepares all
 exports before publishing any of them.
 
+`Kernel/KLoadExports.inc` records both spellings of the data exported by
+`_extern` declarations in the kernel. For example, `c32_eax` and
+`C32_EAX` share the register slot in `Kernel/PCIBIOS.asm`. The font
+labels refer to arrays. The powers of ten and the four SI labels in
+`Kernel/StrPrint.HC` refer to pointer slots.
+
+`Kernel/KInts.asm` stores the low 32 bits of `IntMPCrash` at
+`INT_MP_CRASH_ADDR` for `IntInit2`. In `Kernel/KExcept.asm`, HolyC
+calls `_TEST_EXCEPT` and `_TAKE_EXCEPT` with the current task's
+exception record in `Fs->last_except`. The C++ exception path supplies
+the record explicitly and shares the register restore sequence.
+`SysTryHC` calls `_SAVE_EXCEPT_REGS` with the record on the stack.
+
 `Kernel/KLoad.UCPP::LoadPass2Cpp` scans the serialized patch table in the
 order of `Kernel/KLoad.HC::LoadPass2`. Its raw HolyC export uses a
 three-argument adapter in `Kernel/KLoad.asm`, with no additional built-in

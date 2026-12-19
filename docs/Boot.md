@@ -1650,6 +1650,18 @@ relocations, suppression of absolute patches and the kernel module
 address. It restores the original table and checks the stack pointer
 before printing `Load entries FF DONE`.
 
+`KernelLabelProbe.HC` loads the kernel exports into a private table.
+It compares 33 data aliases with their assembly labels and checks the
+interrupt gates, fault bitmap, fonts, powers of ten and SI prefixes.
+It calls the three assembly routines in `Kernel/KExcept.HC` and checks
+the saved registers, catch and cleanup paths, stack pointer and task's
+exception chain. A passing run prints `Kernel labels FF DONE`.
+
+The test DVDs carry the short HolyC inputs from `ProbeSources.inc` in
+`/Linux/ProbeSources.BIN`. The test kernel checks their size and hash
+before using them. Keeping those strings on the DVD leaves room for the
+kernel exports below the boot loader.
+
 The TempleOS 5.03 DVD has one exception. In its `_REP_OUT_U8` routine,
 the byte after the count load is `00`, followed by the register pops and
 return. Calling `RepOutU8` with a two-byte buffer raised a general
