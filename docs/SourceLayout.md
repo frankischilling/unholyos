@@ -4658,6 +4658,16 @@ READ CAPACITY handles the removal and medium-change sense responses that
 QEMU can return in sequence after a swap. It reads the sense data with the
 controller held and retries each response once. `DskDrv.HC::DskChg` calls
 `ATAInit` before rereading the descriptor.
+`Kernel/BlkDev/DskAddDev.UCPP::BlkDevsInitAll` allocates the device
+and drive tables and sets up the 26 letter mappings. As in Terry A.
+Davis's `DskAddDev.HC`, calling it again leaves the previous tables
+allocated. A task can still hold a pointer to an old drive. Native RAM
+ownership and FAT cache records follow each pair of tables without
+changing the guest record sizes. The native boot path uses compiled
+mount settings in place of the reference's generated `kernel_cfg->add_dev`
+statements. Running arbitrary configuration code still needs the
+original build workflow.
+
 `DskAddDev.HC::BlkDevLockFwdingSet` groups ATA and ATAPI devices by
 command port. An ATAPI alias registered with control port zero shares the
 same controller lock as a device registered with an explicit control port.
@@ -6496,6 +6506,14 @@ rounded copy fits in the physical disc. `DVDImageWrite` uses two buffers and a
 producer task. It checks the source controller, writes from LBA 0, and
 closes the tracks and disc with the reference's CD and DVD packet sequences.
 `Adam/ABlkDev/FileMgr.UCPP::FMBurnISO` calls this writer.
+
+The HolyC entry for `DskCDDVD.HC::DVDImageWriteTask` lives in
+`Kernel/BlkDev/DskCDDVDImage.asm`. It accepts the original 56-byte
+`CDualBuf` layout, opens the named file and yields while both buffers
+are full. It leaves bytes past the last requested block untouched.
+A missing file or a zero write limit stops the reader. The native
+packet writer keeps its own file handle, cancellation flags and sector
+padding in `CDiscPackets`.
 
 The image writer uses bounded PIO waits and reports failed write or close
 commands. The raw IDE entry `ATAPIWriteBlks` waits indefinitely and

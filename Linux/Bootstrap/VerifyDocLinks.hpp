@@ -154,6 +154,8 @@ static void VerifyDocLinks(const CFiles &dvd)
   check("Doc/Source/Kernel/BlkDev/DskAddDev.HC,1","BlkDevLockFwdingSet");
   check("Doc/Source/Kernel/BlkDev/DskAddDev.HC,179","SysGetI64");
   check("Doc/Source/Kernel/BlkDev/DskAddDev.HC,186","GetBaseUnit");
+  check("Doc/Source/Kernel/BlkDev/DskAddDev.HC,225","BlkDevsInitAll");
+  check("Doc/Source/Kernel/BlkDev/DskCDDVD.HC,113","DVDImageWriteTask");
   check("Doc/Source/Kernel/BlkDev/DskFmt.HC,1","DrvTypeSet");
   check("Doc/Source/Kernel/BlkDev/DskATA.HC,1","ATABlkSel");
   check("Doc/Source/Kernel/BlkDev/DskATA.HC,24","ATAWaitNotBUSY");
@@ -728,7 +730,8 @@ static void VerifyDocLinks(const CFiles &dvd)
     disk_source(name,"Kernel/BlkDev/DskATAId");
   for (const char *name:{"BootDVDProbe","BootDVDProbeAll","ATARepEntry","ATARepExitAllApplications"})
     disk_source(name,"Kernel/BlkDev/DskATAId",true);
-  for (const char *name:{"BlkDevLockFwdingSet","SysGetI64","GetBaseUnit"})
+  disk_source("DVDImageWriteTask","Kernel/BlkDev/DskCDDVDImage");
+  for (const char *name:{"BlkDevLockFwdingSet","SysGetI64","GetBaseUnit","BlkDevsInitAll"})
     disk_source(name,"Kernel/BlkDev/DskAddDev");
   for (const char *name:{"CDate2Dos","Dos2CDate","FATNameTo","FATNameXSum",
                          "FATFromName","DirLongNameFill","FAT32CDirFill","FAT32DirFill","FAT32Cd"})

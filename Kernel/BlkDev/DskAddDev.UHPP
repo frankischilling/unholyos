@@ -2,6 +2,33 @@
 
 #include "../KernelA.UHPP"
 
+struct CFATCacheState
+{
+  uint8_t copy;
+  bool fis_stale;
+};
+
+// A HolyC caller can save and restore blkdev. Keep the native ownership
+// and cache data with the tables they describe, outside the guest records.
+struct CBlkDevTableState
+{
+  CBlkDevTableState *next;
+  CBlkDev *devices;
+  CDrv *drives;
+  uint8_t *ram_owned[BLKDEVS_NUM];
+  CFATCacheState fat_cache[DRVS_NUM];
+};
+
+extern CBlkDevTableState *blkdev_tables;
+
+inline CBlkDevTableState *BlkDevTableState(const CBlkDevGlbls &globals)
+{
+  auto *p=blkdev_tables;
+  while (p && (p->devices!=globals.blkdevs || p->drives!=globals.drvs))
+    p=p->next;
+  return p;
+}
+
 struct CMBRPrt
 {
   uint8_t active, start_head;

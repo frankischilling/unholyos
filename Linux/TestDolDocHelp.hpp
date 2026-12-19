@@ -367,6 +367,8 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:BlkDevLockFwdingSet","Kernel/BlkDev/DskAddDev.asm");
   verify_source("MN:SysGetI64","Kernel/BlkDev/DskAddDev.asm");
   verify_source("MN:GetBaseUnit","Kernel/BlkDev/DskAddDev.asm");
+  verify_source("MN:BlkDevsInitAll","Kernel/BlkDev/DskAddDev.asm");
+  verify_source("MN:DVDImageWriteTask","Kernel/BlkDev/DskCDDVDImage.asm");
   for (const char *name:{"CDate2Dos","Dos2CDate","FATNameTo","FATNameXSum",
                          "FATFromName","DirLongNameFill","FAT32CDirFill","FAT32DirFill","FAT32Cd",
                          "FAT32Init","FAT32Fmt","FAT32FilesDel","FAT32FilesFind","FAT32MkDir"})

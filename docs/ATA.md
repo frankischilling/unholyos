@@ -90,9 +90,20 @@ stack cleanup and ownership with and without a caller-held lock.
 `ISOInitProbe.HC` gives a copy of the RAM device its own buffer. It starts
 at block 29, partway through DVD sector 7. It checks a supplementary
 descriptor, a terminator and a RedSea wrapper with an invalid boot sector.
-`FormatEntryProbe.HC` runs last. It calls `FAT32Fmt` directly and checks
+`FormatEntryProbe.HC` calls `FAT32Fmt` directly and checks
 both FAT copies, the root cluster and the allocation hint. Run this test
 only with a disposable copy of the generated disk.
+
+`DVDReaderProbe.HC` uses a private RAM file. It checks both starting
+buffers, the device's three-block limit and the 128-block copy limit.
+It also starts the reader as a task, waits for both buffers to fill and
+checks that the reader reuses only the buffer the consumer released.
+This tests the file reader without sending commands to an optical drive.
+
+`DriveTableProbe.HC` runs last because `BlkDevsInitAll` replaces the
+device and drive tables. It checks all 26 letter mappings, the new RAM
+drive and DVD, the old task drive and the shared cache. It restores
+the saved block-device globals before returning.
 
 ## Changing an optical disc
 

@@ -1409,7 +1409,9 @@ constexpr std::string_view iso_init_exceptions[]{"Drv","Drv"};
 constexpr CTextProbe drive_init_probes[]{
     {"drive-init", "/DriveInitProbe.HC", "", "Drive init ", "DONE", "Drive init F F DONE\n", {}, true},
     {"iso-init", "/ISOInitProbe.HC", "", "ISO init ", "DONE", "ISO init 3F DONE\n", iso_init_exceptions, true},
-    {"format-entry", "/FormatEntryProbe.HC", "", "Format entry ", "DONE", "Format entry F DONE\n", {}, true}};
+    {"format-entry", "/FormatEntryProbe.HC", "", "Format entry ", "DONE", "Format entry F DONE\n", {}, true},
+    {"dvd-reader", "/DVDReaderProbe.HC", "", "DVD reader ", "DONE", "DVD reader F F 3 DONE\n", {}, true},
+    {"drive-table", "/DriveTableProbe.HC", "", "Drive table ", "DONE", "Drive table 1F DONE\n", {}, true}};
 
 constexpr CTextProbe fat_cluster_probes[]{
     {"fat-entries", "/FATEntryProbe.HC", "", "FAT entries ",

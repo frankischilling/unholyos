@@ -27,6 +27,8 @@ DirCopyProbe
 DriveInitProbe
 ISOInitProbe
 FormatEntryProbe
+DVDReaderProbe
+DriveTableProbe
 DskChkProbe
 DskChkListProbe
 DskChkCycleProbe

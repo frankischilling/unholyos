@@ -1,5 +1,6 @@
 #include "../KernelB.UHPP"
 #include "DskAHCI.UHPP"
+#include "DskAddDev.UHPP"
 
 extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);
 extern "C" void PrintErrCpp(const char *fmt,int64_t argc,const uint64_t *argv,
@@ -8,13 +9,6 @@ extern "C" void PrintErrCpp(const char *fmt,int64_t argc,const uint64_t *argv,
 // Copy 0 is the primary and 1 is the mirror. After an I/O error the guest
 // keeps its sector number, but native readers must reload the primary.
 constexpr uint8_t FAT_COPY_STALE=2;
-struct CFATCacheState
-{
-  uint8_t copy;
-  bool fis_stale;
-};
-
-static CFATCacheState fat_cache[DRVS_NUM];
 
 static bool DrvSlot(const CDrv *dv)
 {
@@ -25,7 +19,8 @@ static bool DrvSlot(const CDrv *dv)
 static CFATCacheState *DrvFATState(const CDrv &dv)
 {
   if (!DrvSlot(&dv)) return nullptr;
-  return &fat_cache[(uintptr_t(&dv)-uintptr_t(blkdev.drvs))/sizeof(CDrv)];
+  auto *table=BlkDevTableState(blkdev);
+  return table?&table->fat_cache[(uintptr_t(&dv)-uintptr_t(blkdev.drvs))/sizeof(CDrv)]:nullptr;
 }
 
 static uint8_t *DrvFATCopy(const CDrv &dv)
@@ -136,7 +131,7 @@ void DrvFATCacheResetDevice(CBlkDev *bd,bool controller)
         (dv.bd==bd || (controller && BlkDevLockTarget(dv.bd)==bd))) {
       DrvFATCacheReset(dv);
       if (dv.fis)
-        fat_cache[i].fis_stale=true;
+        if (auto *state=DrvFATState(dv)) state->fis_stale=true;
     }
   }
 }
@@ -215,6 +210,7 @@ void DrvFATWriteThrough(CBlkDev *bd,const uint8_t *buf,uint64_t pos,
                         size_t bytes,bool okay,const CDrv *origin)
 {
   if (!bd || !bytes || !blkdev.drvs) return;
+  auto *table=BlkDevTableState(blkdev);
   for (size_t i=0;i<DRVS_NUM;i++) {
     auto &dv=blkdev.drvs[i];
     if (dv.dv_signature!=DRV_SIGNATURE_VAL || !dv.bd ||
@@ -226,7 +222,9 @@ void DrvFATWriteThrough(CBlkDev *bd,const uint8_t *buf,uint64_t pos,
     if (own && okay && dv.fs_type==FSt_REDSEA && (dv.bd->flags&BDF_READ_CACHE) &&
         bytes==BLK_SIZE && !(pos%BLK_SIZE))
       DskCacheAddCpp(&dv,buf,pos/BLK_SIZE,1);
-    auto &state=fat_cache[i];
+    // A caller-supplied table still needs bitmap and sector updates.
+    CFATCacheState local{};
+    auto &state=table?table->fat_cache[i]:local;
     if (dv.fis && (dv.fs_type&FSG_TYPE_MASK)==FSt_FAT32 &&
         dv.file_system_info_sect>dv.drv_offset && dv.file_system_info_sect<dv.fat1 &&
         DrvFATOverlap(dv.file_system_info_sect,pos,bytes)) {
