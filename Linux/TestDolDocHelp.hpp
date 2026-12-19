@@ -132,6 +132,8 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   for (const char *name:{"IntsInit","IntFaultHndlrsNew","IntInit1","IntInit2"})
     verify_source(std::string("MN:")+name,"Kernel/KInts.asm");
   verify_source("MN:IntCore0TimerHndlr","Kernel/KMisc.asm");
+  for (const char *name:{"TSSNew","CPUStructInit","MPAPICInit","CoreAPSethInit","Core0Init"})
+    verify_source(std::string("MN:")+name,"Kernel/MultiProc.asm");
   verify_source("MN:EdLiteUpdate","Kernel/EdLite.asm");
   for (const char *name:{"JobQueDel","JobCtrlInit","JobRunOne"})
     verify_source(std::string("MN:")+name,"Kernel/Job.asm");

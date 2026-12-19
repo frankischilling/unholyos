@@ -45,7 +45,8 @@ void BootKernelCfgReport()
             blkdev.ins_base1==dvd->bd->base1 && blkdev.ins_unit==dvd->bd->unit;
   auto *home=DirNameAbs("~",*adam_task);
   auto *idle=CurrentCPU()->idle_task;
-  bool home_ok=home && idle && blkdev.home_dir &&
+  auto *child=SpawnCpp(0,nullptr,"Home Probe",-1,adam_task,0,0);
+  bool home_ok=home && idle && child && blkdev.home_dir &&
       home[0]==KCfgHomeDrive(kcfg_home_dir,kcfg_boot_drv_let) &&
       !StrCmpCpp(reinterpret_cast<uint8_t *>(home+1),
                  reinterpret_cast<const uint8_t *>(kcfg_home_dir+1)) &&
@@ -53,7 +54,12 @@ void BootKernelCfgReport()
                  reinterpret_cast<uint8_t *>(blkdev.home_dir)) &&
       idle->cur_dv==MountedDrive(home[0]) &&
       !StrCmpCpp(reinterpret_cast<uint8_t *>(idle->cur_dir),
+                 reinterpret_cast<const uint8_t *>(HOME_DIR)) &&
+      child->cur_dv==idle->cur_dv &&
+      !StrCmpCpp(reinterpret_cast<uint8_t *>(child->cur_dir),
                  reinterpret_cast<uint8_t *>(home+2));
+  if (child)
+    TaskDel(child);
   Free(home);
   auto *bp=SYS_DATA_BP?SYS_DATA_BP:SYS_CODE_BP;
   auto cache_request=KCfgScale2Mem(bp->alloced_u8s,kcfg_cache_min,kcfg_cache_max,

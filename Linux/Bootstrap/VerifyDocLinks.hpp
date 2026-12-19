@@ -153,6 +153,11 @@ static void VerifyDocLinks(const CFiles &dvd)
   check("Doc/Source/Kernel/KInts.HC,180","IntInit1");
   check("Doc/Source/Kernel/KInts.HC,195","IntInit2");
   check("Doc/Source/Kernel/KMisc.HC,47","IntCore0TimerHndlr");
+  check("Doc/Source/Kernel/MultiProc.HC,76","TSSNew");
+  check("Doc/Source/Kernel/MultiProc.HC,116","CPUStructInit");
+  check("Doc/Source/Kernel/MultiProc.HC,171","MPAPICInit");
+  check("Doc/Source/Kernel/MultiProc.HC,275","CoreAPSethInit");
+  check("Doc/Source/Kernel/MultiProc.HC,354","Core0Init");
   check("Doc/Source/Kernel/EdLite.HC,7","EdLiteUpdate");
   check("Doc/Source/Kernel/KeyDev.HC,88","KDRawPutKey");
   check("Doc/Source/Kernel/KeyDev.HC,97","KDRawPutS");
@@ -410,6 +415,7 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "SysGlblsInit\tKernel/KMain.UCPP",
                            "SysGrInit\tKernel/KMain.UCPP",
                            "TimersInit\tKernel/KMain.UCPP",
+                           "CPUStructInitCpp\tKernel/MultiProc.UCPP",
                            "KeyDevInit\tKernel/KeyDev.UCPP",
                            "JobRunOne\tKernel/Job.UCPP",
                            "ATAPIReadBlks\tKernel/BlkDev/DskATA.UCPP",
@@ -820,6 +826,9 @@ static void VerifyDocLinks(const CFiles &dvd)
   for (const char *name:{"IntsInit","IntFaultHndlrsNew","IntInit1","IntInit2"})
     adapter_source(name,"Kernel/KInts",true);
   adapter_source("IntCore0TimerHndlr","Kernel/KMisc",true);
+  for (const char *name:{"TSSNew","MPAPICInit","Core0Init"})
+    adapter_source(name,"Kernel/MultiProc",true);
+  adapter_source("CoreAPSethInit","Kernel/MultiProc");
   adapter_source("EdLiteUpdate","Kernel/EdLite",true);
   for (const char *name:{"KDRawPutKey","KDRawPutS","KDInputFilterPutKey","KDInputFilterPutS",
                          "CtrlAltDel","CtrlAltC","CtrlAltD","CtrlAltF","CtrlAltM","CtrlAltN",

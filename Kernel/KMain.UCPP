@@ -256,16 +256,13 @@ extern "C" void KMainCpp()
   blkdev.ins_base0=kcfg_boot_dvd_base0;
   blkdev.ins_base1=kcfg_boot_dvd_base1;
   blkdev.ins_unit=kcfg_boot_dvd_unit;
+  CurrentCPU()->idle_task->cur_dv=blkdev.let_to_drv[*blkdev.home_dir-'A'];
   if (blkdev.dvd_boot_is_good && adam_task->cur_dv &&
       adam_task->cur_dv->bd->type==BDT_ATAPI) {
     const auto *bd=adam_task->cur_dv->bd;
     blkdev.ins_base0=bd->base0;
     blkdev.ins_base1=bd->base1;
     blkdev.ins_unit=bd->unit;
-  }
-  if (!Core0TaskInit()) {
-    BootInitError("the idle task\r\n");
-    return;
   }
   SYS_RUN_LEVEL |= RLF_BLKDEV;
   if ((!sys_efi.dvd || sys_efi.mp_page) && !kcfg_no_mp) {

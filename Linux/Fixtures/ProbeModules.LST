@@ -26,6 +26,7 @@ TaskLinkProbe
 JobDispatchProbe
 DefineEntryProbe
 InterruptEntryProbe
+CPUInitProbe
 KeyDevInitProbe
 CtrlAltProbe
 IndexedCallbackProbe
