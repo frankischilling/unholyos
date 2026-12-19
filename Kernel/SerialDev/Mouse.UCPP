@@ -411,8 +411,15 @@ extern "C" void KbdMsHndlr(bool poll_kbd, bool poll_ms)
     if (poll_ms && ms_hard.installed && !ms_hard.irqs_working) {
       auto flags=GetRFlags();
       asm volatile("cli" ::: "memory");
-      while (KbdMsByteReady())
+      // When the caller relies on IRQ1, a key can arrive between CLI
+      // and the status read. Leave it for the pending keyboard interrupt.
+      const bool irq_kbd=!poll_kbd && (flags&0x200);
+      for (;;) {
+        auto status=InU8(KBD_CTRL);
+        if (status==0xFF || !(status&1) || (irq_kbd && !(status&0x20)))
+          break;
         MsHardPktRead();
+      }
       SetRFlags(flags);
     }
     if (poll_kbd)
