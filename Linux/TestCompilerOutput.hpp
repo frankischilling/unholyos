@@ -1384,6 +1384,8 @@ constexpr CTextProbe disk_check_probe{
 constexpr std::string_view disk_cache_exceptions[]{"BlkDev", "BlkDev"};
 constexpr std::string_view disk_unlock_exceptions[]{"Drv"};
 constexpr CTextProbe disk_cache_probes[]{
+    {"disk-symbols", "/DiskSymbolsProbe.HC", "", "Disk symbols ", "DONE",
+     "Disk symbols FFF DONE\n", {}, true},
     {"disk-cache", "/DiskCacheProbe.HC", "", "Disk cache ",
      "Disk cache ", "Disk cache FFFFF\n", disk_cache_exceptions, true},
     {"disk-cache-wrap", "/DiskCacheWrap.HC", "", "Cache wrap ",
@@ -1400,7 +1402,7 @@ constexpr CTextProbe disk_cache_probes[]{
      "Disk unlock 3F 0/1 blocks FFF mirror 1F reset 7 DONE\n",disk_unlock_exceptions,true}};
 constexpr CTextProbe disk_cache_smp_probes[]{
     disk_cache_probes[0],disk_cache_probes[1],disk_cache_probes[2],disk_cache_probes[3],
-    disk_cache_probes[4],disk_cache_probes[5],
+    disk_cache_probes[4],disk_cache_probes[5],disk_cache_probes[6],
     {"disk-unlock", "/DiskUnlockProbe.HC", "", "Disk unlock ", "DONE",
      "Disk unlock 3F 1/4 blocks FFF mirror 1F reset 7 DONE\n",disk_unlock_exceptions,true}};
 constexpr std::string_view storage_lifecycle_exceptions[]{"BlkDev", "Drv", "Drv"};

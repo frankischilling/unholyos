@@ -73,6 +73,8 @@ static void VerifyDocLinks(const CFiles &dvd)
   check("Doc/Source/Adam/TaskSettings.HC,3","SettingsPush");
   check("Doc/Source/Adam/DolDoc/DocForm.HC,209","DocForm");
   check("Doc/Source/Kernel/KMain.HC,135","KMain");
+  check("Doc/Source/Kernel/BlkDev/DskCache.HC,1","DskCacheInit");
+  check("Doc/Source/Kernel/BlkDev/DskDrv.HC,218","DskCacheInvalidate");
   check("Doc/Source/Compiler/Asm.HC,395","PrsAsmInst");
   check("Doc/Source/Compiler/Asm.HC,904","PrsAsmBlk");
   for (const char *target:{"GrBlot\tAdam/Gr/GrBitMap.HC,71",
@@ -222,7 +224,17 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "ICLea\tCompiler/BackLib.UCPP",
                            "ICDeref\tCompiler/BackLib.UCPP",
                            "CPURep\tAdam/CPURep.UCPP",
+                           "DskCacheInit\tKernel/BlkDev/DskCache.UCPP",
+                           "DskCacheHash\tKernel/BlkDev/DskCache.UCPP",
+                           "DskCacheQueRem\tKernel/BlkDev/DskCache.UCPP",
+                           "DskCacheQueIns\tKernel/BlkDev/DskCache.UCPP",
                            "DskCacheFind\tKernel/BlkDev/DskCache.UCPP",
+                           "DskCacheAdd\tKernel/BlkDev/DskCache.UCPP",
+                           "DskCacheInvalidate2\tKernel/BlkDev/DskCache.UCPP",
+                           "RCache\tKernel/BlkDev/DskCache.UCPP",
+                           "DskCacheInvalidate\tKernel/BlkDev/DskDrv.UCPP",
+                           "RedSeaFreeFreeLst\tKernel/BlkDev/FileSysRedSea.UCPP",
+                           "RedSeaFreeLstBuild\tKernel/BlkDev/FileSysRedSea.UCPP",
                            "FSetClus\tKernel/BlkDev/DskCFile.UCPP",
                            "CmdLinePmt\tCompiler/CMisc.UCPP",
                            "UndefinedExtern\tCompiler/CExcept.UCPP",

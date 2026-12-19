@@ -34,6 +34,11 @@ on the scratch disk.
 
 ## Calling FSetClus from HolyC
 
+`Kernel/KernelC.HH` leaves `FSetClus` undeclared. Its address comes from
+the kernel export table. Declaring it as a public function in the
+compiler would change what `HashFind` returns and how HolyC parses a
+bare function name.
+
 The four arguments are the file pointer, physical cluster, logical block
 and read flag. On a hit, `FSetClus` returns the current cluster without
 changing the buffer or its recorded position. A miss first flushes dirty

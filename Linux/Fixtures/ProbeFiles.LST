@@ -23,6 +23,7 @@ ClusterProtectProbe
 StreamProtectProbe
 StreamClusterProbe
 ClusterLockProbe
+DiskSymbolsProbe
 DiskCacheProbe
 DiskCacheWrap
 DiskCacheWait
