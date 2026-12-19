@@ -3,7 +3,7 @@
 
 extern "C" void PrintErrCpp(const char *fmt,int64_t argc,const uint64_t *argv,
                             const uintptr_t *frame);
-extern "C" void DVDImageWriteTaskHC();
+extern "C" void DVDImagePacketTaskHC();
 extern "C" void DVDImageYield();
 
 namespace {
@@ -15,11 +15,25 @@ constexpr uint64_t BLK_DEV_EXCEPTION=0x7665446B6C42, DRV_EXCEPTION=0x767244,
 // Port of Kernel/BlkDev/DskCDDVD.HC by Terry A. Davis.
 struct CDualBuf
 {
+  uint8_t *buf0,*buf1;
+  int64_t in_buf,out_buf,cnt;
+  const char *filename;
+  CBlkDev *dvd_bd;
+};
+
+static_assert(sizeof(CDualBuf)==56 && offsetof(CDualBuf,buf0)==0 &&
+              offsetof(CDualBuf,buf1)==8 && offsetof(CDualBuf,in_buf)==16 &&
+              offsetof(CDualBuf,out_buf)==24 && offsetof(CDualBuf,cnt)==32 &&
+              offsetof(CDualBuf,filename)==40 && offsetof(CDualBuf,dvd_bd)==48);
+
+// The packet writer owns its file and pads the last optical sector.
+struct CDiscPackets
+{
   uint8_t *buf[2]{};
   int64_t in_buf=0,out_buf=0,cnt=0,max_blks=0;
   CFile *file=nullptr;
   bool stop=false,done=false,okay=true;
-  ~CDualBuf()
+  ~CDiscPackets()
   {
     if (file)
       FCloseCpp(file);
@@ -138,6 +152,26 @@ extern "C" void DVDImageReadCpp(uint8_t dvd_drv_let,const char *out_name)
 
 extern "C" void DVDImageWriteTaskCpp(CDualBuf *d)
 {
+  int64_t blk=0,cnt=d->cnt;
+  auto *f=FOpenCpp(d->filename,FileAttrCpp(d->filename,0)&RS_ATTR_CONTIGUOUS?"rc":"r",0);
+  if (!f) return;
+  while (cnt>0) {
+    int64_t n=cnt>COPY_BUF_BLKS?COPY_BUF_BLKS:cnt;
+    if (n>d->dvd_bd->max_writes) n=d->dvd_bd->max_writes;
+    if (!n) break;
+    auto *buf=d->in_buf&1?d->buf1:d->buf0;
+    while (d->in_buf>d->out_buf+1)
+      DVDImageYield();
+    FBlkReadCpp(f,buf,blk,n);
+    d->in_buf++;
+    cnt-=n;
+    blk+=n;
+  }
+  FCloseCpp(f);
+}
+
+extern "C" void DVDImagePacketTaskCpp(CDiscPackets *d)
+{
   for (int64_t blk=0;blk<d->cnt;) {
     while (d->in_buf>d->out_buf+1 && !d->stop)
       DVDImageYield();
@@ -167,7 +201,7 @@ uint64_t DVDImageWrite(uint8_t dvd_drv_let,const char *in_name,int64_t media_typ
   if (!dv)
     return DRV_EXCEPTION;
   auto *name=ExtDftCpp(in_name?in_name:blkdev.dft_iso_filename,"ISO");
-  CDualBuf d;
+  CDiscPackets d;
   d.file=FOpenCpp(name,"r",0);
   if (d.file && (FileAttrCpp(name,0)&RS_ATTR_CONTIGUOUS) &&
       !(d.file->flags&FF_CONTIGUOUS)) {
@@ -210,7 +244,7 @@ uint64_t DVDImageWrite(uint8_t dvd_drv_let,const char *in_name,int64_t media_typ
   d.buf[0]=MAlloc(d.max_blks*BLK_SIZE,CurrentTask()->data_heap);
   d.buf[1]=MAlloc(d.max_blks*BLK_SIZE,CurrentTask()->data_heap);
   if (!d.buf[0] || !d.buf[1] ||
-      !SpawnCpp(reinterpret_cast<uintptr_t>(DVDImageWriteTaskHC),
+      !SpawnCpp(reinterpret_cast<uintptr_t>(DVDImagePacketTaskHC),
                 reinterpret_cast<uint8_t *>(&d),"Write CD/DVD",-1,
                 CurrentTask(),0,JOBF_ADD_TO_QUE))
     return FILE_EXCEPTION;

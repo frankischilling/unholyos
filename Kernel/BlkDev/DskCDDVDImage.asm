@@ -3,10 +3,13 @@ BITS 64
 SECTION .text
 
 GLOBAL DVDImageReadHC,DVDImageWriteHC,DVDImageWriteTaskHC
+GLOBAL DVDImagePacketTaskHC
+EXTERN DVDImagePacketTaskCpp
 EXTERN DVDImageReadCpp,DVDImageWriteCpp,DVDImageWriteTaskCpp
 HOLYC_CPP DVDImageReadHC,DVDImageReadCpp,2
 HOLYC_CPP DVDImageWriteHC,DVDImageWriteCpp,3
 HOLYC_CPP DVDImageWriteTaskHC,DVDImageWriteTaskCpp,1
+HOLYC_CPP DVDImagePacketTaskHC,DVDImagePacketTaskCpp,1
 SPRITE_DRAW_IMPORT DVDImageYield,YieldHC,0
 SPRITE_DRAW_IMPORT Let2DrvCpp,Let2DrvHC,2
 SPRITE_DRAW_IMPORT FCloseCpp,FCloseHC,1

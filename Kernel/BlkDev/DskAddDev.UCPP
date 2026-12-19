@@ -6,24 +6,26 @@
 #include "../SerialDev/KUSBStorage.UHPP"
 #include "../../Adam/Opt/Boot/DskISORedSea.UHPP"
 
-static uint8_t *ram_owned[BLKDEVS_NUM];
+CBlkDevTableState *blkdev_tables;
 uint64_t mount_flags;
 
 uint8_t *BlkDevOwnedRAM(const CBlkDev *bd)
 {
-  if (!blkdev.blkdevs) return nullptr;
+  auto *table=BlkDevTableState(blkdev);
+  if (!table) return nullptr;
   for (size_t i=0;i<BLKDEVS_NUM;i++)
-    if (bd==&blkdev.blkdevs[i]) return ram_owned[i];
+    if (bd==&blkdev.blkdevs[i]) return table->ram_owned[i];
   return nullptr;
 }
 
 void BlkDevReleaseRAM(CBlkDev &bd,uint8_t *keep_ram)
 {
-  if (!blkdev.blkdevs) return;
+  auto *table=BlkDevTableState(blkdev);
+  if (!table) return;
   for (size_t i=0;i<BLKDEVS_NUM;i++)
     if (&bd==&blkdev.blkdevs[i]) {
-      if (ram_owned[i]!=keep_ram) Free(ram_owned[i]);
-      ram_owned[i]=nullptr;
+      if (table->ram_owned[i]!=keep_ram) Free(table->ram_owned[i]);
+      table->ram_owned[i]=nullptr;
       return;
     }
 }
@@ -52,24 +54,17 @@ bool BlkDevGlblsInit()
   if (!home_let)
     return false;
   auto *hc = adam_task->data_heap;
-  auto *devices =
-      reinterpret_cast<CBlkDev *>(CAlloc(sizeof(CBlkDev) * BLKDEVS_NUM, hc));
-  auto *drives = reinterpret_cast<CDrv *>(CAlloc(sizeof(CDrv) * DRVS_NUM, hc));
   auto *iso = StrNew(DFT_ISO_FILENAME, hc);
   auto *iso_c = StrNew(DFT_ISO_C_FILENAME, hc);
   auto *tmp = StrNew(DFT_TMP_FILENAME, hc);
   auto *home_dir = StrNew(kcfg_home_dir, hc);
-  if (!devices || !drives || !iso || !iso_c || !tmp || !home_dir) {
-    Free(devices);
-    Free(drives);
+  if (!iso || !iso_c || !tmp || !home_dir) {
     Free(iso);
     Free(iso_c);
     Free(tmp);
     Free(home_dir);
     return false;
   }
-  blkdev.blkdevs = devices;
-  blkdev.drvs = drives;
   blkdev.dft_iso_filename = iso;
   blkdev.dft_iso_c_filename = iso_c;
   blkdev.tmp_filename = tmp;
@@ -78,8 +73,6 @@ bool BlkDevGlblsInit()
   blkdev.boot_drv_let = kcfg_boot_drv_let;
   blkdev.first_hd_drv_let = kcfg_first_hd_drv_let;
   blkdev.first_dvd_drv_let = kcfg_first_dvd_drv_let;
-  for (size_t i = 0; i < DRVS_NUM; i++)
-    blkdev.let_to_drv[i] = drives + i;
   DskCacheInitCpp(Scale2Mem(kcfg_cache_min,kcfg_cache_max,kcfg_cache_limit));
   return true;
 }
@@ -738,7 +731,8 @@ extern "C" int64_t BlkDevAddCpp(CBlkDev *bd, int64_t prt_num, uint8_t whole_drv,
     MemCpy(bd, &device, sizeof(device));
     drive.bd = bd;
     MemCpy(&target, &drive, sizeof(target));
-    ram_owned[slot] = owned?device.RAM_dsk:nullptr;
+    if (auto *table=BlkDevTableState(blkdev))
+      table->ram_owned[slot]=owned?device.RAM_dsk:nullptr;
   }
   return 1;
 }
@@ -860,9 +854,30 @@ static CDrv *BootHDMount()
 
 CDrv *BlkDevsInitAll()
 {
+  static CBlkDevTableState boot_table;
   auto source=SYS_BOOT_SRC&0xFFFF;
   if (source<BOOT_SRC_RAM || source>BOOT_SRC_DVD)
     return nullptr;
+  auto *hc=adam_task->data_heap;
+  auto *devices=reinterpret_cast<CBlkDev *>(CAlloc(sizeof(CBlkDev)*BLKDEVS_NUM,hc));
+  auto *drives=reinterpret_cast<CDrv *>(CAlloc(sizeof(CDrv)*DRVS_NUM,hc));
+  auto *table=&boot_table;
+  if (devices && drives && blkdev_tables)
+    table=reinterpret_cast<CBlkDevTableState *>(CAlloc(sizeof(CBlkDevTableState),hc));
+  if (!devices || !drives || !table) {
+    Free(devices);
+    Free(drives);
+    return nullptr;
+  }
+  {
+    CMemLock lock(disk_lock_flags);
+    table->next=blkdev_tables;
+    table->devices=blkdev.blkdevs=devices;
+    table->drives=blkdev.drvs=drives;
+    blkdev_tables=table;
+    for (size_t i=0;i<DRVS_NUM;i++)
+      blkdev.let_to_drv[i]=&drives[i];
+  }
   if (!sys_efi.dvd && kcfg_mount_ide_auto)
     MountIDEAutoCpp();
   // The B prompt in Misc/DoDistro.HC takes blocks. Misc/OSInstall.HC
@@ -910,4 +925,9 @@ CDrv *BlkDevsInitAll()
     }
   }
   return drive;
+}
+
+extern "C" void BlkDevsInitAllCpp()
+{
+  if (!BlkDevsInitAll()) RaiseHolyC(0x767244); // Drv
 }

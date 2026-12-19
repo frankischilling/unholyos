@@ -432,6 +432,7 @@
       KERNEL_EXPORT("BlkDevLockFwdingSet", reinterpret_cast<uintptr_t>(BlkDevLockFwdingSetHC))
       KERNEL_EXPORT("SysGetI64", reinterpret_cast<uintptr_t>(SysGetI64HC))
       KERNEL_EXPORT("GetBaseUnit", reinterpret_cast<uintptr_t>(GetBaseUnitHC))
+      KERNEL_EXPORT("BlkDevsInitAll", reinterpret_cast<uintptr_t>(BlkDevsInitAllHC))
       KERNEL_EXPORT("Unmount", reinterpret_cast<uintptr_t>(UnmountHC))
       KERNEL_EXPORT("MountFile", reinterpret_cast<uintptr_t>(MountFileHC))
       KERNEL_EXPORT("Cd", reinterpret_cast<uintptr_t>(CdHC))

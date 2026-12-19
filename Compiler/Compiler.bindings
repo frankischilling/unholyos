@@ -564,6 +564,7 @@ export EdSpriteHC EdSprite
 export FindWizHC FindWiz
 export FileMgrHC FileMgr
 export DVDImageReadHC DVDImageRead
+export DVDImageWriteTaskHC DVDImageWriteTask
 export DVDImageWriteHC DVDImageWrite
 export PopUpViewDocHC PopUpViewDoc
 export PopUpViewPrintHC PopUpViewPrint
