@@ -94,10 +94,8 @@ void KbdStageByte(uint8_t raw_byte)
   if (first && raw_byte == 0xE0)
     return;
   auto &raw = *kbd.fifo2;
-  bool space = raw.mask - FifoCnt(raw) >= FifoCnt(packet);
   while (FifoRem(packet, raw_byte))
-    if (space)
-      FifoIns(raw, raw_byte);
+    FifoIns(raw, raw_byte);
 }
 
 static bool KbdKeyCmd(uint8_t value, bool report_ack = false)
@@ -129,19 +127,36 @@ static void KbdLEDsSet(uint32_t sc, bool report_ack)
   uint8_t state = (sc >> 14) & 1;
   state |= (sc >> 12) & 2;
   state |= (sc >> 10) & 4;
-  if (KbdKeyCmd(0xED, report_ack))
-    KbdKeyCmd(state, report_ack);
+  // A running PS/2 keyboard delivers both replies through IRQ1.
+  if (report_ack && !BootAHCI() && !sys_efi.dvd) {
+    if (KbdCmdSend(KBD_PORT,0xED))
+      KbdCmdSend(KBD_PORT,state);
+  } else if (KbdKeyCmd(0xED,report_ack))
+    KbdKeyCmd(state,report_ack);
+}
+
+bool KbdMsCmdAck(uint8_t value)
+{
+  return KbdMsRetry([value](uint8_t &ack) {
+    return KbdCmdSend(KBD_CTRL,0xD4) && KbdCmdSend(KBD_PORT,value) &&
+           KbdCmdRead(ack,true);
+  },KbdCmdFlush);
 }
 
 extern "C" void KbdTypeMaticCpp(uint8_t delay)
 {
   if (!ready)
     return;
-  auto flags = GetRFlags();
-  asm volatile("cli" : : : "memory");
-  if (KbdKeyCmd(0xF3, true))
-    KbdKeyCmd(delay, true);
-  SetRFlags(flags);
+  if (BootAHCI() || sys_efi.dvd) {
+    auto flags=GetRFlags();
+    asm volatile("cli" : : : "memory");
+    if (KbdKeyCmd(0xF3,true))
+      KbdKeyCmd(delay,true);
+    SetRFlags(flags);
+  } else if (!KbdCmdSend(KBD_CTRL,0xA7) || !KbdCmdSend(KBD_CTRL,0xAE) ||
+             !KbdCmdSend(KBD_PORT,0xF3) || !KbdCmdSend(KBD_PORT,delay) ||
+             !KbdCmdSend(KBD_CTRL,0xA8))
+    KbdCmdFlush();
 }
 
 static int64_t KbdFirstMatch(const uint8_t *table,uint64_t pattern)
@@ -427,6 +442,10 @@ extern "C" void IRQKbdCpp(uintptr_t **ret_addr)
 {
   OutU8(0x20, 0x20);
   kbd.irqs_working = true;
+  if (ms_hard.install_in_progress) {
+    kbd.rst = true;
+    return;
+  }
   Ps2PktRead(ret_addr);
 }
 
@@ -486,13 +505,13 @@ extern "C" void KbdInitCpp()
 static bool KbdHndlr(bool dispatch_callbacks)
 {
   static uint8_t last_raw_byte;
-  auto flags = GetRFlags();
-  asm volatile("cli" : : : "memory");
   uint8_t raw_byte;
-  if (!FifoRem(*kbd.fifo2, raw_byte)) {
-    SetRFlags(flags);
+  if (!FifoRem(*kbd.fifo2, raw_byte))
     return false;
-  }
+  // FifoRem restores the caller's flags. IRQ1 can deliver each LED reply.
+  auto flags = GetRFlags();
+  if (BootAHCI() || sys_efi.dvd)
+    asm volatile("cli" : : : "memory");
   auto sc = KbdBuildSC(raw_byte, last_raw_byte, kbd.scan_code, false);
   if (raw_byte == 0xE0 && FifoRem(*kbd.fifo2, raw_byte))
     sc = KbdBuildSC(raw_byte, last_raw_byte, sc, false);
@@ -500,8 +519,8 @@ static bool KbdHndlr(bool dispatch_callbacks)
     // Task callbacks can sleep or yield.
     SetRFlags(flags);
     KbdCtrlAltKey(sc, false);
-    asm volatile("cli" : : : "memory");
   }
+  asm volatile("cli" : : : "memory");
   if (sc & SCF_NEW_KEY) {
     kbd.new_key_timestamp = kbd.timestamp;
     sc &= ~(uint64_t{SCF_NEW_KEY} | (uint64_t{SCF_NEW_KEY} << 32));
@@ -554,10 +573,13 @@ extern "C" void KbdMsService()
   if (!kbd.fifo2)
     return;
   auto flags = GetRFlags();
-  asm volatile("cli" : : : "memory");
-  if (sys_efi.dvd)
+  if (sys_efi.dvd) {
+    asm volatile("cli" : : : "memory");
     USBPoll();
+    SetRFlags(flags);
+  }
   KbdInputService(false);
+  asm volatile("cli" : : : "memory");
   MsHardService();
   WinMsInput();
   KbdMsgsQue();

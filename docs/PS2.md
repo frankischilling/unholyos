@@ -35,6 +35,29 @@ the two decoded byte queues, the scan code queue and the keyboard reset
 flag. The [ThinkPad](ThinkPad.md) and EFI USB paths retain their device
 setup rules.
 
+## Controller replies and packet queues
+
+Terry A. Davis's `Kernel/SerialDev/Keyboard.HC::KbdMsCmdAck` gives each
+mouse command five attempts. A timeout drains the controller before the
+next attempt. A reply other than `0xFA` triggers a retry without a drain.
+After the reset command, `Mouse.HC::MsHardRst` waits up to ten seconds
+for the first reply and tries one more read for the device ID. The
+legacy driver uses HPET or the timestamp counter because the PIT cannot
+track multiple periods with interrupts masked during installation.
+
+During mouse installation, both interrupt handlers acknowledge the
+interrupt and set `kbd.rst` without reading the data port. IRQ12 does
+the same if the mouse is absent. When the next byte arrives after a
+gap longer than an eighth of a second, the driver drops the incomplete
+packet. As in `KbdPktRead` and `MsHardPktRead`, a completed packet moves
+to the second queue one byte at a time. If the queue fills up, the bytes
+that fit stay there.
+
+On the legacy PS/2 path, `KbdTypeMatic` and lock key changes leave
+replies at the controller. With IRQ1 enabled, the two LED acknowledgements
+appear as key releases in `Demo/MsgLoop.HC`. With delivery disabled,
+QEMU 8.2.2 left one `0xFA` byte at the port for each command pair.
+
 ## Guest checks
 
 `make test-boot-case-512` checks the installer's entry point, parent,
@@ -49,5 +72,14 @@ IRQ1, runs keyboard setup, seeds pending input and calls the installer
 through a function pointer. The same source runs on the original DVD
 with `TestBoot --mouse-state-reference`. The five checks produce
 `Input install 1F`. The harness then types `6*7;` and checks for 42.
+
+[InputPacketProbe.HC](../Linux/Fixtures/InputPacketProbe.HC) uses private
+queues and the controller's output buffers. It invokes the installed IRQ1
+and IRQ12 gates with software interrupts. Both guests reported
+`Input packets 3FF DONE`, `Repeat rate FA 0 0 DONE` and
+`LED replies FA 1 DONE`. The startup tests check delivery with interrupts
+enabled. The host test `make test-usb-hid` also exercises retry exhaustion,
+late replies, a missing reply and a wrapping timer.
+
 This exercises emulated PS/2 devices. It does not cover physical
 keyboards, missing devices or concurrent resets.

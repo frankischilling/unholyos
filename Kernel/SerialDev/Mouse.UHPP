@@ -9,6 +9,20 @@ constexpr uint8_t KbdMsConfig(uint8_t config,bool auxiliary)
   return (config&~0x33)|0x41|(auxiliary?2:0x20);
 }
 
+// Mouse.HC::MsHardRst accepts the first reply, then tries once for the ID.
+// Each read has its own 125 ms deadline.
+template<class Read,class Clock>
+void MsHardResetWait(Read read,Clock now,uint64_t freq)
+{
+  uint8_t reply;
+  auto start=now();
+  do {
+    if (read(reply))
+      break;
+  } while (now()-start<10*freq);
+  read(reply);
+}
+
 // Each read has the ordinary 125 ms command deadline. A pointing device
 // can take substantially longer to finish its power-on self-test.
 template<class Command,class Read>
