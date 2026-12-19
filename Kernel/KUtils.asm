@@ -104,7 +104,6 @@ GLOBAL DrvTextAttrGetHC
 GLOBAL DrvRepHC
 GLOBAL BlkDevChkHC
 GLOBAL Let2BlkDevHC
-GLOBAL GetBaseUnitHC
 GLOBAL CdHC,IsDirHC,DirHC,PutDirLinkHC,FilesFindHC,FileFindHC,FilesFindMatchHC
 GLOBAL DirEntryDelHC,DirEntryDel2HC,DirTreeDelHC,DirTreeDel2HC
 GLOBAL ClusNumNextHC
@@ -125,13 +124,10 @@ GLOBAL RedSeaDirNewHC
 GLOBAL DirNewHC
 GLOBAL DirContextNewHC,DirContextDelHC
 GLOBAL FileWriteHC,BlkDevNextFreeSlotHC,BlkDevAddHC,Let2DrvHC,BlkReadHC,BlkWriteHC,BlkWriteZeroHC
-GLOBAL ATAReadBlksHC,ATAWriteBlksHC
 GLOBAL FSizeHC,FOpenHC,FCloseHC,FSetClusHC,FBlkReadHC,FBlkWriteHC
 GLOBAL FmtHC
 GLOBAL FileAttrHC,CopySingleHC
 GLOBAL DelHC,DirMkHC,ScanFlagsHC
-GLOBAL ATARepHC,ATARepFindHC,ATAIDDrvsHC,ATAMountHC,MountIDEAutoHC
-GLOBAL ATAPIStartStopHC,ATAProbeHC
 GLOBAL CompressBufHC,ExpandBufHC
 GLOBAL ArcCompressBufHC,ArcFinishCompressionHC,ArcExpandBufHC,ArcCtrlNewHC,ArcCtrlDelHC
 GLOBAL RedSeaISOHC,RedSeaISO9660HC
@@ -409,7 +405,6 @@ EXTERN DrvTextAttrGetCpp
 EXTERN DrvRepCpp
 EXTERN BlkDevChkCpp
 EXTERN Let2BlkDevCpp
-EXTERN GetBaseUnitCpp
 EXTERN CdGuestCpp,IsDirGuestCpp,DirGuestCpp,PutDirLinkCpp,FilesFindGuestCpp,FileFindCpp,FilesFindMatchCpp
 EXTERN DirEntryDelCpp,DirEntryDel2Cpp,DirTreeDelCpp,DirTreeDel2Cpp
 EXTERN ClusNumNextCpp
@@ -440,7 +435,6 @@ EXTERN EdCurU8Cpp,EdCursorLeftCpp,EdCursorRightCpp,EdFindNextCpp,EdSelAllCpp
 EXTERN EdFindPairedCpp,EdGoToFunCpp,EdSelFunCpp,EdReplaceCpp
 EXTERN GetI64Cpp,GetF64Cpp,GetDateCpp
 EXTERN FileWriteGuestCpp,BlkDevNextFreeSlotCpp,BlkDevAddCpp,Let2DrvCpp,BlkReadGuestCpp,BlkWriteGuestCpp,BlkWriteZeroCpp
-EXTERN ATAReadBlksCpp,ATAWriteBlksCpp
 EXTERN FmtCpp
 EXTERN FSizeCpp,FOpenGuestCpp,FCloseGuestCpp,FSetClusCpp,FBlkReadGuestCpp,FBlkWriteGuestCpp
 EXTERN FileAttrCpp,CopySingleCpp
@@ -453,8 +447,6 @@ EXTERN WebCamStartCpp,WebCamReadCpp,WebCamStopCpp
 GLOBAL WebCamStartHC,WebCamReadHC,WebCamStopHC
 EXTERN ISightPreviewCpp
 GLOBAL ISightPreviewHC
-EXTERN ATARepCpp,ATARepFindCpp,ATAIDDrvsCpp,ATAMountCpp,MountIDEAutoCpp
-EXTERN ATAPIStartStopCpp,ATAProbeCpp
 EXTERN CompressBufCpp,ExpandBufCpp
 EXTERN ArcCompressBufCpp,ArcFinishCompressionCpp,ArcExpandBufCpp,ArcCtrlNewCpp,ArcCtrlDelCpp
 EXTERN RedSeaISOCpp,RedSeaISO9660Cpp
@@ -845,7 +837,6 @@ HOLYC_CPP DrvTextAttrGetHC,DrvTextAttrGetCpp,1
 HOLYC_CPP DrvRepHC,DrvRepCpp,0
 HOLYC_CPP BlkDevChkHC,BlkDevChkCpp,2
 HOLYC_CPP Let2BlkDevHC,Let2BlkDevCpp,2
-HOLYC_CPP GetBaseUnitHC,GetBaseUnitCpp,1
 HOLYC_CPP CdHC,CdGuestCpp,2
 HOLYC_CPP IsDirHC,IsDirGuestCpp,1
 HOLYC_CPP DirHC,DirGuestCpp,2
@@ -929,13 +920,6 @@ HOLYC_CPP ArcExpandBufHC,ArcExpandBufCpp,1
 HOLYC_CPP ArcCtrlNewHC,ArcCtrlNewCpp,2
 HOLYC_CPP ArcCtrlDelHC,ArcCtrlDelCpp,1
 HOLYC_CPP DirMkHC,DirMkGuestCpp,2
-HOLYC_CPP ATARepHC,ATARepCpp,3
-HOLYC_CPP ATARepFindHC,ATARepFindCpp,2
-HOLYC_CPP ATAIDDrvsHC,ATAIDDrvsCpp,3
-HOLYC_CPP ATAMountHC,ATAMountCpp,5
-HOLYC_CPP ATAPIStartStopHC,ATAPIStartStopCpp,3
-HOLYC_CPP ATAProbeHC,ATAProbeCpp,3
-HOLYC_CPP MountIDEAutoHC,MountIDEAutoCpp,0
 HOLYC_CPP ISightPreviewHC,ISightPreviewCpp,0
 HOLYC_CPP MacInfoHC,MacInfoCpp,2
 HOLYC_CPP WebCamPreviewHC,WebCamPreviewCpp,1
@@ -953,8 +937,6 @@ HOLYC_CPP Let2DrvHC,Let2DrvCpp,2
 HOLYC_CPP BlkReadHC,BlkReadGuestCpp,4
 HOLYC_CPP BlkWriteHC,BlkWriteGuestCpp,4
 HOLYC_CPP BlkWriteZeroHC,BlkWriteZeroCpp,3
-HOLYC_CPP ATAReadBlksHC,ATAReadBlksCpp,4
-HOLYC_CPP ATAWriteBlksHC,ATAWriteBlksCpp,4
 HOLYC_CPP FmtHC,FmtCpp,4
 HOLYC_CPP SysUntryHC,SysUntryCpp,0
 HOLYC_CPP YorNHC,YorNCpp,0

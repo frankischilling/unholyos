@@ -713,6 +713,7 @@ extern "C" void PCIWriteU16(int64_t bus,int64_t dev,int64_t fun,int64_t rg,int64
 extern "C" void PCIWriteU32(int64_t bus,int64_t dev,int64_t fun,int64_t rg,int64_t val);
 extern "C" int64_t PCIClassFind(int64_t class_code,int64_t n);
 
+extern "C" int64_t ATAProbeCpp(int64_t base0,int64_t base1,int64_t unit);
 uint32_t ATAProbe(const CBlkDev &bd);
 bool ATAReadCapacity(CBlkDev &bd);
 bool ATAReadCapacity(CBlkDev &bd,uint16_t (&id)[256]);
@@ -726,9 +727,9 @@ bool ATAPIReadCapacity(CBlkDev &bd);
 bool ATAPIReadBlks2(CBlkDev &bd, uint8_t *buf, uint32_t lba,
                     uint32_t count);
 bool ATARBlks(CDrv &dv,uint8_t *buf,uint64_t blk,uint64_t cnt);
-bool BootDVDProbeAll(CBlkDev &bd);
+extern "C" bool BootDVDProbe(CBlkDev &bd);
+extern "C" bool BootDVDProbeAll(CBlkDev &bd);
 extern "C" int64_t MountIDEAutoCpp();
-bool BootDVDProbe(CBlkDev &bd);
 bool ATAPIReadBytes(CBlkDev &bd, uint8_t *buf, uint64_t pos,
                     size_t bytes);
 extern "C" int ATAPIDiscPacketCpp(CBlkDev &bd,

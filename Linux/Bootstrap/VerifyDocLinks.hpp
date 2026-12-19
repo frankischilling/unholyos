@@ -130,6 +130,20 @@ static void VerifyDocLinks(const CFiles &dvd)
   check("Doc/Source/Kernel/BlkDev/FileSysRedSea.HC,248","RedSeaFreeClus");
   check("Doc/Source/Kernel/BlkDev/DskAddDev.HC,170","DrvEnable");
   check("Doc/Source/Kernel/BlkDev/DskAddDev.HC,27","BlkDevAdd");
+  check("Doc/Source/Kernel/BlkDev/DskAddDev.HC,186","GetBaseUnit");
+  check("Doc/Source/Kernel/BlkDev/DskATA.HC,144","ATAPIStartStop");
+  check("Doc/Source/Kernel/BlkDev/DskATA.HC,353","ATAReadBlks");
+  check("Doc/Source/Kernel/BlkDev/DskATA.HC,376","ATAProbe");
+  check("Doc/Source/Kernel/BlkDev/DskATA.HC,464","ATAWriteBlks");
+  check("Doc/Source/Kernel/BlkDev/DskATAId.HC,1","BootDVDProbe");
+  check("Doc/Source/Kernel/BlkDev/DskATAId.HC,29","BootDVDProbeAll");
+  check("Doc/Source/Kernel/BlkDev/DskATAId.HC,91","ATARepEntry");
+  check("Doc/Source/Kernel/BlkDev/DskATAId.HC,123","ATARepExitAllApplications");
+  check("Doc/Source/Kernel/BlkDev/DskATAId.HC,134","ATARep");
+  check("Doc/Source/Kernel/BlkDev/DskATAId.HC,197","ATARepFind");
+  check("Doc/Source/Kernel/BlkDev/DskATAId.HC,207","ATAIDDrvs");
+  check("Doc/Source/Kernel/BlkDev/DskATAId.HC,248","ATAMount");
+  check("Doc/Source/Kernel/BlkDev/DskATAId.HC,263","MountIDEAuto");
   check("Doc/Source/Kernel/BlkDev/DskStrA.HC,221","Cd2DirEntry");
   check("Doc/Source/Kernel/BlkDev/DskStrA.HC,281","DirCur");
   check("Doc/Source/Kernel/BlkDev/DskStrA.HC,294","DirFile");
@@ -637,10 +651,9 @@ static void VerifyDocLinks(const CFiles &dvd)
     Require(path && std::string_view(path).starts_with(row.substr(tab+1)+","),
             "Wrong native source for "+row);
   }
-  auto disk_source=[&](const std::string &name,const std::string &file) {
-    auto *cpp=lookup(name+"Cpp");
+  auto disk_source=[&](const std::string &name,const std::string &base,bool direct=false) {
+    auto *cpp=lookup(direct?name:name+"Cpp");
     auto *adapter=lookup(name+"HC");
-    const std::string base="Adam/ABlkDev/"+file;
     Require(cpp && std::string_view(cpp).starts_with(base+".UCPP,") &&
             adapter && std::string_view(adapter).starts_with(base+".asm,"),
             "Wrong disk implementation for "+name);
@@ -649,10 +662,17 @@ static void VerifyDocLinks(const CFiles &dvd)
                          "FAT32ChkDskLst","FAT32ChkDsk","DskChk","RedSeaDrvView",
                          "FAT32DrvView","DrvView","DskView","RedSeaUnusedDrvSpace",
                          "FAT32UnusedDrvSpace","DrvUnused"})
-    disk_source(name,"DskChk");
-  disk_source("DskPrt","DskPrt");
+    disk_source(name,"Adam/ABlkDev/DskChk");
+  disk_source("DskPrt","Adam/ABlkDev/DskPrt");
   for (const char *name:{"Mount2","Mount","Unmount","MountFile"})
-    disk_source(name,"Mount");
+    disk_source(name,"Adam/ABlkDev/Mount");
+  for (const char *name:{"ATAPIStartStop","ATAReadBlks","ATAProbe","ATAWriteBlks"})
+    disk_source(name,"Kernel/BlkDev/DskATA");
+  for (const char *name:{"ATARep","ATARepFind","ATAIDDrvs","ATAMount","MountIDEAuto"})
+    disk_source(name,"Kernel/BlkDev/DskATAId");
+  for (const char *name:{"BootDVDProbe","BootDVDProbeAll","ATARepEntry","ATARepExitAllApplications"})
+    disk_source(name,"Kernel/BlkDev/DskATAId",true);
+  disk_source("GetBaseUnit","Kernel/BlkDev/DskAddDev");
   std::istringstream help(text("Doc/Source/Topics.DD"));
   std::string row;
   while (std::getline(help,row)) {

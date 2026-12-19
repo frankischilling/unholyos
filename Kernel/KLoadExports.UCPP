@@ -209,6 +209,7 @@ void RedSeaUnusedDrvSpaceHC(),FAT32UnusedDrvSpaceHC(),DrvUnusedHC();
 void DskPrtHC();
 void EFIStretchHC(),EFIDimHC(),MacInfoHC(),WebCamPreviewHC();
 void ISightPreviewHC(),WebCamStartHC(),WebCamReadHC(),WebCamStopHC();
+void BootDVDProbeHC(),BootDVDProbeAllHC(),ATARepEntryHC(),ATARepExitAllApplicationsHC();
 void ATARepHC(),ATARepFindHC(),ATAIDDrvsHC(),ATAMountHC(),MountIDEAutoHC();
 void ATAPIStartStopHC(),ATAProbeHC();
 void DirTreeSerializeSizeHC(), DirTreeSerializeFillHC(), DirTreeSerializeHC(),

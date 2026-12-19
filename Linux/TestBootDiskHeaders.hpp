@@ -5,6 +5,15 @@
 // Declarations from Terry A. Davis's Kernel/BlkDev and Adam/ABlkDev.
 namespace DiskHeaders {
 constexpr JobHeaders::CBinding bindings[]{
+    {"ATAPIStartStop","DskATA.HC.Z,144","File/System",FF_RET1,3,false},
+    {"ATAReadBlks","DskATA.HC.Z,353","File/System",FF_RET1,4,false},
+    {"ATAProbe","DskATA.HC.Z,376","File/System",FF_RET1,3,false},
+    {"ATAWriteBlks","DskATA.HC.Z,464","File/System",FF_RET1,4,false},
+    {"ATARep","DskATAId.HC.Z,134","PCI;Info;File/System;Devices",FF_RET1,3,true},
+    {"ATARepFind","DskATAId.HC.Z,197","Install",FF_RET1,2,false},
+    {"ATAIDDrvs","DskATAId.HC.Z,207","File/System",FF_RET1,3,true},
+    {"ATAMount","DskATAId.HC.Z,248","File/System",FF_RET1,5,false},
+    {"MountIDEAuto","DskATAId.HC.Z,263","File/System",0,0,true},
     {"DskCacheInit","DskCache.HC.Z,1","File/System",FF_RET1,1,false},
     {"DskCacheInvalidate","DskDrv.HC.Z,218","File/System",FF_RET1,1,true},
     {"FSize","DskCFile.HC.Z,1","File/CFile",FF_RET1,1,true},

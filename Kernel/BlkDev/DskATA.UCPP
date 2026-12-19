@@ -44,7 +44,7 @@ class CATAChannelLock
 {
 public:
   explicit CATAChannelLock(const CBlkDev &bd)
-      : flags(ata_channel_flags[BootAHCI() && AHCIDVDMatches(bd)?2:bd.base0==0x170])
+      : flags(ata_channel_flags[BootAHCI() && AHCIDVDMatches(bd)?2:uint16_t(bd.base0)==0x170])
   {
     while (__atomic_exchange_n(&flags,1,__ATOMIC_ACQUIRE))
       do {
