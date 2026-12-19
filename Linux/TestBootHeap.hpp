@@ -164,7 +164,7 @@ DefineListTotals(const CDefineList (&lists)[Count])
   for (const auto &list : lists) {
     totals[0] += list.count;
     totals[1] += list.data.size();
-    totals[2] += 104 + ((list.name.size() + 24) & ~size_t{7}) + 24 +
+    totals[2] += 104 + ((list.name.size() + 24) & ~size_t{7}) + 32 +
                  ((list.data.size() + 23) & ~size_t{7}) + 16 + list.count * 8;
   }
   return totals;
@@ -172,12 +172,12 @@ DefineListTotals(const CDefineList (&lists)[Count])
 
 static_assert(std::size(system_defines) == 10 &&
               DefineListTotals(system_defines) ==
-                  std::array<uint64_t, 3>{170, 980, 4296});
+                  std::array<uint64_t, 3>{170, 980, 4376});
 static_assert(DefineListTotals(compiler_defines) ==
-              std::array<uint64_t, 3>{207, 946, 5360});
+              std::array<uint64_t, 3>{207, 946, 5472});
 static_assert(std::size(adam_defines) == 4 &&
               DefineListTotals(adam_defines) ==
-                  std::array<uint64_t, 3>{122, 375, 2152});
+                  std::array<uint64_t, 3>{122, 375, 2184});
 
 static bool GuestBytesEqual(CMonitor &vm, uint64_t address,
                             std::string_view expected)
@@ -196,11 +196,35 @@ struct CNativeSourceMap
   uint64_t link, lines, start, limit;
 };
 
+static std::pair<uint64_t,uint64_t> KernelPayloadBounds(CMonitor &vm)
+{
+  constexpr uint64_t image=0x7C00;
+  const auto header=ReadPhysical<4>(vm,image);
+  Check(header[2]>=32 && header[2]<=header[3] && header[3]<=0x96600-image,
+        "Invalid kernel payload bounds for definition literals");
+  return {image+32,image+header[2]};
+}
+
+static uint64_t DefineListCaller(CMonitor &vm,const std::string &link,
+                                 uint64_t begin,uint64_t end,uint64_t loader)
+{
+  Check(link.starts_with("AD:0x"),"Missing definition source address");
+  uint64_t pc=0;
+  const auto *last=link.data()+link.size();
+  auto parsed=std::from_chars(link.data()+5,last,pc,16);
+  Check(parsed.ec==std::errc{} && parsed.ptr==last && pc>=begin+5 && pc<end,
+        ("Definition source outside its module "+link).c_str());
+  const auto call=ReadPhysical<1>(vm,pc-5)[0];
+  Check(uint8_t(call)==0xE8 && pc+int32_t(call>>8)==loader,
+        ("Definition source does not follow a call to DefineLstLoadCpp "+link).c_str());
+  return pc;
+}
+
 static uint64_t VerifyKernelSymbols(CMonitor &vm, uint64_t table_body,
                                     uint64_t owner, uint64_t &graphics, uint64_t &music,
                                     uint64_t &winmgr_slot, uint64_t &disk,
                                     uint64_t &key_device, uint64_t &god,
-                                    const CCompilerState &compiler, bool desktop,
+                                    const CCompilerState &compiler, bool desktop,uint64_t loader,
                                     const std::array<bool, 2> &native_maps,
                                     std::vector<CNativeSourceMap> &maps)
 {
@@ -213,17 +237,12 @@ static uint64_t VerifyKernelSymbols(CMonitor &vm, uint64_t table_body,
   std::set<std::string> keyboard_links;
   bool kernel = false, hash_del = false, hash_src = false, put_str = false;
   std::array<bool, std::size(system_defines)> system_seen{};
+  std::set<uint64_t> define_callers;
   std::array<bool, std::size(compiler_defines)> compiler_seen{};
   std::array<bool, std::size(adam_defines)> adam_seen{};
   uint64_t system_define_used = 0, compiler_define_used = 0,
            adam_define_used = 0;
-  constexpr uint64_t kernel_image = 0x7C00,
-                     kernel_payload_begin = kernel_image + 32;
-  const auto kernel_header = ReadPhysical<4>(vm, kernel_image);
-  Check(kernel_header[2] >= 32 && kernel_header[2] <= kernel_header[3] &&
-            kernel_header[3] <= 0x96600 - kernel_image,
-        "Invalid kernel payload bounds for definition literals");
-  const auto kernel_payload_end = kernel_image + kernel_header[2];
+  const auto [kernel_payload_begin,kernel_payload_end]=KernelPayloadBounds(vm);
   for (uint64_t i = 0; i < 1024; i += 64) {
     auto buckets = ReadPhysical<64>(vm, table_body + i * 8);
     for (size_t j = 0; j < buckets.size(); j++) {
@@ -309,22 +328,21 @@ static uint64_t VerifyKernelSymbols(CMonitor &vm, uint64_t table_body,
           const auto link = ReadPhysical<2>(vm, def[3] - 16);
           const auto data = ReadPhysical<2>(vm, def[8] - 16);
           const auto index = ReadPhysical<2>(vm, def[9] - 16);
-          Check(link == std::array<uint64_t, 2>{owner, 24} &&
+          Check(link == std::array<uint64_t, 2>{owner, 32} &&
                     data == std::array<uint64_t, 2>{owner,
                                                     (data_size + 23) & ~7ULL} &&
                     index == std::array<uint64_t, 2>{owner, 16 + entries * 8},
                 "Invalid boot definition allocation");
-          constexpr char source_link[] = "AD:0x0";
           Check(!def[4] && !def[5] && !def[6] && !def[7] &&
-                    GuestBytesEqual(vm, def[3],
-                                    {source_link, sizeof(source_link)}) &&
                     GuestBytesEqual(vm, def[8], expected.data),
-                "Boot definition data or source link differs");
+                "Boot definition data differs");
           const auto source = ReadPhysical<1>(vm, def[9])[0];
           const auto literal_begin =
               compiler_list ? compiler.payload_begin : kernel_payload_begin;
           const auto literal_end =
               compiler_list ? compiler.payload_end : kernel_payload_end;
+          auto pc=DefineListCaller(vm,ReadGuestName(vm,def[3]),literal_begin,literal_end,loader);
+          Check(define_callers.insert(pc).second,"Boot lists share a source address");
           Check(source >= literal_begin && source <= literal_end &&
                     data_size <= literal_end - source &&
                     GuestBytesEqual(vm, source, expected.data),
@@ -413,7 +431,7 @@ static uint64_t VerifyKernelSymbols(CMonitor &vm, uint64_t table_body,
         "Missing keyboard table links");
   Check(std::all_of(system_seen.begin(), system_seen.end(),
                     [](bool seen) { return seen; }) &&
-            system_define_used == 4296,
+            system_define_used == DefineListTotals(system_defines)[2],
         "System definitions or their allocation total differ");
   Check(
       std::all_of(compiler_seen.begin(), compiler_seen.end(),
@@ -1301,6 +1319,7 @@ static void VerifyFixedArea(CMonitor &vm, const CBootMedia &media,
   uint64_t symbol_used =
       VerifyKernelSymbols(vm, top + 0x28, owner, graphics, music, winmgr_slot,
                           disk, key_device, god, compiler, desktop,
+                          symbols.exports.at("__unholyos_sysv.DefineLstLoadCpp"),
                           desktop ? media.native_maps : std::array<bool, 2>{},
                           maps);
   const uint64_t key_device_used =

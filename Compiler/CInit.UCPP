@@ -747,8 +747,9 @@ CInternalType internal_types_table[INTERNAL_TYPES_NUM] = {
 };
 
 // TempleOS Compiler/CInit.HC, CmpLoadDefines (Terry A. Davis).
-static bool CmpLoadLists(const uintptr_t *frame)
+bool CmpLoadDefines()
 {
+  constexpr const uintptr_t *frame=nullptr;
   if (!DefineLstLoadCpp("ST_RAW_TYPES",
                         " \0 \0I0\0U0\0I8\0U8\0I16\0U16\0I32\0U32\0I64\0U64\0"
                         "F32\0UF32\0F64\0UF64\0",
@@ -818,14 +819,8 @@ static bool CmpLoadLists(const uintptr_t *frame)
                           "ST0\0ST1\0ST2\0ST3\0ST4\0ST5\0ST6\0ST7\0", frame);
 }
 
-bool CmpLoadDefines()
-{
-  // The initial boot lists have no guest caller frame.
-  return CmpLoadLists(nullptr);
-}
-
 extern "C" void CmpLoadDefinesCpp()
 {
-  if (!CmpLoadLists(static_cast<const uintptr_t *>(__builtin_frame_address(0))))
+  if (!CmpLoadDefines())
     RaiseHolyC(0x6D654D74754FULL);
 }

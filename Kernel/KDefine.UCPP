@@ -32,8 +32,8 @@ DefineLoadCpp(const char *name, const char *text, const uintptr_t *frame)
   return entry;
 }
 
-extern "C" CHashDefineStr *DefineLstLoadCpp(const char *name, const char *list,
-                                            const uintptr_t *frame)
+extern "C" [[gnu::noinline]] CHashDefineStr *
+DefineLstLoadCpp(const char *name, const char *list, const uintptr_t *frame)
 {
   auto &task = *CurrentTask();
   auto *hc = task.data_heap;
@@ -51,7 +51,8 @@ extern "C" CHashDefineStr *DefineLstLoadCpp(const char *name, const char *list,
   entry->data = reinterpret_cast<char *>(MAlloc(end - list + 1, hc));
   entry->sub_idx =
       reinterpret_cast<const char **>(MAlloc(count * sizeof(char *), hc));
-  uint64_t pc = reinterpret_cast<uintptr_t>(Caller(frame, 0, task));
+  uint64_t pc = reinterpret_cast<uintptr_t>(
+      frame ? Caller(frame, 0, task) : __builtin_return_address(0));
   char link[5 + 16 + 1];
   entry->sym.src_link = StrNew(StrPrintJoin(link, "AD:0x%X", 1, &pc), hc);
   if (!entry->sym.hash.str || !entry->data || !entry->sub_idx ||
@@ -95,7 +96,7 @@ const char *DefineSub(int64_t index, const char *name, bool &defined)
                                                    : nullptr;
 }
 
-[[noreturn]] void UndefinedDefine(const char *name)
+extern "C" [[noreturn]] void UndefinedDefine(const char *name)
 {
   PutS("ERROR: Undefined Define: '");
   PutS(name);
@@ -146,9 +147,8 @@ extern "C" void DefinePrintCpp(const char *name, const char *src, int64_t argc,
 }
 
 // TempleOS Kernel/KDefine.HC::SysDefinesLoad, Terry A. Davis.
-bool SysDefinesLoad()
+extern "C" bool SysDefinesLoad()
 {
-  // Native boot definitions use a null caller frame, recording AD:0x0.
   if (!DefineLstLoadCpp("ST_OFF_ON", "Off\0On\0", nullptr))
     return false;
   if (!DefineLstLoadCpp(

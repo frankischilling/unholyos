@@ -576,6 +576,7 @@ constexpr char register_immediate_output[]=
     "IR neg32 354334801920\nIR flags 107 DONE\n";
 // Keyboard.HC uses a bare throw when the controller times out.
 constexpr std::string_view keyboard_command_exceptions[]{""};
+constexpr std::string_view define_entry_exceptions[]{"UndefDef"};
 constexpr CTextProbe processor_services_probes[]{
     {"config-globals", "/ConfigGlobalsProbe.HC", "/ConfigGlobalsProbe.BIN.Z",
      "Config globals ", "DONE", "Config globals 7F DONE\n"},
@@ -609,6 +610,9 @@ constexpr CTextProbe processor_services_probes[]{
      "Port commands ", "DONE", "Port commands 7F DONE\n", keyboard_command_exceptions},
     {"job-dispatch", "/JobDispatchProbe.HC", "/JobDispatchProbe.BIN.Z",
      "Job dispatch ", "DONE", "Job dispatch 1FF DONE\n"},
+    {"define-entries", "/DefineEntryProbe.HC", "/DefineEntryProbe.BIN.Z",
+     "Define entries ", "DONE", "ERROR: Undefined Define: 'ProbeMissing'.\n"
+     "Define entries 1F DONE\n", define_entry_exceptions},
     {"default-heap-pool", "/DefaultHeapPoolProbe.HC", "/DefaultHeapPoolProbe.BIN.Z",
      "Default heap pool ", "DONE", "Default heap pool 7 DONE\n"},
     {"heap-log", "/HeapLogProbe.HC", "/HeapLogProbe.BIN.Z",
@@ -720,6 +724,8 @@ constexpr CTextProbe processor_services_reference_probes[]{
      "Port commands ", "DONE", "Port commands 7F DONE\n"},
     {"job-dispatch", "/JobDispatchProbe.HC", "",
      "Job dispatch ", "DONE", "Job dispatch 1FF DONE\n"},
+    {"define-entries", "/DefineEntryProbe.HC", "",
+     "Define entries ", "DONE", "Define entries 1F DONE\n"},
     {"default-heap-pool", "/DefaultHeapPoolProbe.HC", "",
      "Default heap pool ", "DONE", "Default heap pool 7 DONE\n"},
     {"heap-log", "/HeapLogProbe.HC", "", "Heap log ", "DONE", "Heap log 7F DONE\n"},

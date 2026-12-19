@@ -33,6 +33,8 @@ public:
                                  bool heap_log,bool mem_rep)
   {
     compiler_payload={compiler.payload_begin,compiler.payload_end};
+    kernel_payload=KernelPayloadBounds(vm);
+    define_loader=symbols.exports.at("__unholyos_sysv.DefineLstLoadCpp");
     native_entries={{"GrBlot",compiler.gr_blot_export},{"DCDiff",compiler.dc_diff_export},
                     {"GrFloodFill",symbols.exports.at("GrFloodFill")},
                     {"GrLine",symbols.exports.at("__unholyos_holyc.GrLineGuest")},
@@ -610,6 +612,9 @@ private:
   const std::set<std::string> graphics_declarations{
       "GrBitMap4ToBitMap8", "GrBlot3", "Mat4x4New", "SpriteQue2Sprite", "SpriteSetSettings"};
   std::set<uint64_t> sprite_list_callers;
+  uint64_t define_loader=0;
+  std::pair<uint64_t,uint64_t> kernel_payload{};
+  std::set<uint64_t> native_list_callers;
   std::pair<uint64_t, uint64_t> sprite_init{};
   std::pair<uint64_t, uint64_t> bitmap_init{};
   std::pair<uint64_t, uint64_t> edit_init{};
@@ -1275,8 +1280,12 @@ private:
       const bool bitmap = name == "ST_SPRITE_BITMAP_MENU";
       const bool editor = name == "ST_SPRITE_ED_MENU";
       Check(uint32_t(def[2]) == 4 && def[10] == list->count && !def[4] &&
-                (sprite || rainbow || bitmap || editor ? link.starts_with("AD:0x") : link == "AD:0x0"),
+                link.starts_with("AD:0x"),
             ("Invalid Adam startup list " + name).c_str());
+      if (!sprite && !rainbow && !bitmap && !editor) {
+        auto pc=DefineListCaller(vm,link,kernel_payload.first,kernel_payload.second,define_loader);
+        Check(native_list_callers.insert(pc).second,"Adam lists share a source address");
+      }
       if (sprite)
         sprite_list_callers.insert(std::stoull(link.substr(5), nullptr, 16));
       if (rainbow)
