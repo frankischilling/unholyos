@@ -46,7 +46,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                         "CTaskDying", "CFAT32FileInfoSect", "CSndData", "CSoundEffectFrame",
                                         "CInst","CUAsmGlbls","CICType","CICArg","CICTreeLinks",
                                         "CIntermediateCodeBase","CIntermediateCode",
-                                        "CIntermediateStruct","COptReg","CWho","CCPURep",
+                                        "CIntermediateStruct","COptReg","CWho","CCPURep","CPlannedDrv",
                                         "CEdFindText","CEdLineGoTo","CKeyDevEntry","CKeyDevGlbls"};
   constexpr std::string_view records[]{"Complex",
                                        "COrder2D3",
@@ -205,7 +205,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CTask"};
   constexpr size_t class_count = std::size(compiler_internal_types) +
                                  std::size(nonpublic) + std::size(records);
-  static_assert(class_count == 238);
+  static_assert(class_count == 239);
   std::map<std::string, uint32_t> expected;
   for (const auto &type : compiler_internal_types)
     expected.emplace(type.name, 0x20);
@@ -270,6 +270,8 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                 Check(block[8] == record.size && uint8_t(block[10] >> 40) == record.type,
                       "Wrong internal type size or raw type");
           }
+          if (name == "CPlannedDrv")
+            Check(block[8] == 25, "Wrong partition plan size");
           if (name == "CWho" || name == "CCPURep")
             Check(block[8] == (name == "CWho" ? 16 : 26),
                   "Startup report record has the wrong size");

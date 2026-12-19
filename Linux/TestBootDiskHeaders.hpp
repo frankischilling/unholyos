@@ -133,9 +133,10 @@ constexpr JobHeaders::CBinding reports[]{
     {"SizeRep2","LineRep.HC,75","Cmd Line (Typically)",FF_RET1,2,false},
     {"SizeRep","LineRep.HC,91","Cmd Line (Typically)",FF_RET1,2,true}};
 
+constexpr char partition_index[]="Install;File/Cmd Line (Typically);Cmd Line (Typically)";
 constexpr char check_index[]="Info;File/Cmd Line (Typically);Cmd Line (Typically)";
 constexpr JobHeaders::CBinding checks[]{
-    {"DskPrt","DskPrt.HC,13","Install;File/Cmd Line (Typically);Cmd Line (Typically)",FF_DOT_DOT_DOT,1,true},
+    {"DskPrt","DskPrt.HC,13",partition_index,FF_DOT_DOT_DOT,1,true},
     {"ChkDskConfirm","DskChk.HC,2",check_index,FF_RET1,2,false},
     {"RedSeaChkDskLst","DskChk.HC,13",check_index,FF_RET1,6,false},
     {"RedSeaChkDsk","DskChk.HC,47",check_index,FF_RET1,3,false},
@@ -150,5 +151,19 @@ constexpr JobHeaders::CBinding checks[]{
     {"FAT32UnusedDrvSpace","DskChk.HC,406",check_index,FF_RET1,1,false},
     {"DrvUnused","DskChk.HC,424",check_index,FF_RET1,1,true}};
 constexpr auto count=std::size(bindings)+std::size(paths)+std::size(commands)+
-                     std::size(reports)+std::size(checks);
+                     std::size(reports)+std::size(checks)+3; // CPlannedDrv and two defines
+
+inline void PartitionDefine(CMonitor &vm,const std::array<uint64_t,11> &def,
+                            std::set<std::string> &symbols)
+{
+  const auto name=ReadGuestName(vm,def[1]);
+  const bool round=name=="ROUND_DRV_TO";
+  Check((round || name=="DRV_HEADER") && uint32_t(def[2])==HTT_DEFINE_STR &&
+            ReadGuestName(vm,def[3])==(round ? "FL:::/Adam/ABlkDev/DskPrt.HC,3" :
+                                               "FL:::/Adam/ABlkDev/DskPrt.HC,4") &&
+            ReadGuestName(vm,def[4])==partition_index &&
+            ReadGuestName(vm,def[8])==(round ? "(63*255)" : "63") &&
+            !def[9] && def[10]==UINT64_MAX && symbols.insert(name).second,
+        "Invalid partition definition");
+}
 }
