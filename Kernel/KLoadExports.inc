@@ -493,6 +493,7 @@
       KERNEL_EXPORT("FSize", reinterpret_cast<uintptr_t>(FSizeHC))
       KERNEL_EXPORT("FOpen", reinterpret_cast<uintptr_t>(FOpenHC))
       KERNEL_EXPORT("FClose", reinterpret_cast<uintptr_t>(FCloseHC))
+      KERNEL_EXPORT("FSetClus", reinterpret_cast<uintptr_t>(FSetClusHC))
       KERNEL_EXPORT("FBlkRead", reinterpret_cast<uintptr_t>(FBlkReadHC))
       KERNEL_EXPORT("FBlkWrite", reinterpret_cast<uintptr_t>(FBlkWriteHC))
       KERNEL_EXPORT("FileAttr", reinterpret_cast<uintptr_t>(FileAttrHC))

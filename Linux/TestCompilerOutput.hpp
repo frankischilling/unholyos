@@ -1216,6 +1216,7 @@ constexpr CTextProbe storage_services_probes[]{
 constexpr std::string_view cluster_lock_exceptions[]{"Drv","Drv","Drv"};
 constexpr std::string_view cluster_protect_exceptions[]{"BlkDev","BlkDev","BlkDev","Drv"};
 constexpr std::string_view stream_protect_exceptions[]{"BlkDev","BlkDev"};
+constexpr std::string_view stream_cluster_exceptions[]{"BlkDev"};
 constexpr CTextProbe cluster_entry_probes[]{
     {"cluster-entry", "/ClusterEntryProbe.HC", "", "Cluster entry ",
      "Cluster entry ", "Cluster entry FFF\n", {}, true},
@@ -1223,6 +1224,8 @@ constexpr CTextProbe cluster_entry_probes[]{
      "DONE", "Cluster protection 3F DONE\n", cluster_protect_exceptions, true},
     {"stream-protect", "/StreamProtectProbe.HC", "", "Stream protection ",
      "DONE", "Stream protection 3F DONE\n", stream_protect_exceptions, true},
+    {"stream-cluster", "/StreamClusterProbe.HC", "", "Stream cluster ",
+     "DONE", "Stream cluster FF DONE\n", stream_cluster_exceptions, true},
     {"cluster-lock", "/ClusterLockProbe.HC", "", "Cluster lock ",
      "Cluster lock ", "Cluster lock 7\n", cluster_lock_exceptions, true}};
 
@@ -1370,7 +1373,9 @@ constexpr CTextProbe fat_cluster_probes[]{
     {"fat32-touch", "/Fat32TouchProbe.HC", "", "C:/SUB/Touch Mixed Name.TXT", "DONE",
      "C:/SUB/Touch Mixed Name.TXT                      +R+H\nFAT32 Touch checks F DONE\n", {}, true},
     {"fat32-info", "/Fat32InfoProbe.HC", "", "FAT32 FSInfo ", "DONE",
-     "FAT32 FSInfo 7 DONE\n"}};
+     "FAT32 FSInfo 7 DONE\n"},
+    {"fat32-flush", "/Fat32FlushProbe.HC", "", "FAT32 flush ", "DONE",
+     "FAT32 flush 7F DONE\n", stream_cluster_exceptions, true}};
 
 constexpr CTextProbe disk_check_probe{
     "disk-check", "/DskChkProbe.HC", "", "Disk checks ", "Disk checks ",

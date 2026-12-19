@@ -1675,7 +1675,8 @@ int64_t FAT32StreamWriteRun(CDrv &dv,uint32_t first,const uint8_t *buf,int64_t b
   if (!FAT32Writable(dv)) return -1;
   const auto written = FAT32StreamRun<false>(dv, first, blocks);
   if (written<0) return -1;
-  if (written && !BlkDevWriteBytes(*dv.bd,buf,FAT32ClusPos(dv,first),written*BLK_SIZE))
+  // Each displaced cluster would pass through ClusBlkWrite and enter the cache.
+  if (written && !BlkWriteCpp(&dv,buf,FAT32ClusPos(dv,first)/BLK_SIZE,written))
     return -1;
   return written;
 }

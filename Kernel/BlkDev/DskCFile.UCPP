@@ -520,28 +520,35 @@ static int64_t FClusBlocks(const CFile *f, int64_t index)
   const auto spc = f->dv->spc;
   if (f->max_blk == INT64_MAX)
     return spc;
-  const auto remaining = f->max_blk + 1 - index * spc;
+  const auto remaining=int64_t(uint64_t(f->max_blk)+1-uint64_t(index)*spc);
   return remaining < spc ? remaining : spc;
 }
 
-static bool FFlush(CFile *f, bool closing)
+static bool FFlush(CFile *f,bool closing,bool guest)
 {
   if (!(f->flags & FF_BUF_DIRTY))
     return true;
   // FClose writes the entire cluster. FSetClus limits a change of clusters.
   const auto blocks = closing ? f->dv->spc : FClusBlocks(f, f->file_clus_num);
-  if (blocks <= 0 || f->clus < 0 ||
-      !FAT32ClusWrite(*f->dv, f->clus, f->clus_buf, blocks))
+  if (guest) {
+    if (DrvHasImageDependents(*f->dv))
+      RaiseHolyC(0x656C6946); // File
+    if (closing)
+      ClusWriteCpp(f->dv,f->clus_buf,f->clus,1);
+    else
+      ClusBlkWriteCpp(f->dv,f->clus_buf,f->clus,blocks);
+  } else if (blocks<=0 || f->clus<0 ||
+             !FAT32ClusWrite(*f->dv,f->clus,f->clus_buf,blocks))
     return false;
   f->flags &= ~FF_BUF_DIRTY;
   return true;
 }
 
-static uint64_t FSetClus(CFile *f, int64_t &c, int64_t blk, bool read)
+static uint64_t FSetClus(CFile *f,int64_t &c,int64_t blk,bool read,bool guest)
 {
   if (f->clus == c)
     return 0;
-  if (!FFlush(f, false))
+  if (!FFlush(f,false,guest))
     return 0x656C6946; // File
   f->clus = c;
   f->file_clus_num = blk / f->dv->spc;
@@ -549,12 +556,26 @@ static uint64_t FSetClus(CFile *f, int64_t &c, int64_t blk, bool read)
     return 0;
   // FSetClus leaves the previous buffer bytes past the finite block limit.
   const auto blocks = FClusBlocks(f, f->file_clus_num);
+  if (guest) {
+    c=ClusBlkReadCpp(f->dv,f->clus_buf,c,blocks);
+    return 0;
+  }
   if (blocks <= 0)
     return 0x767244; // Drv
   return FAT32ClusRead(*f->dv, c, f->clus_buf, blocks);
 }
 
-extern "C" void FCloseCpp(CFile *f)
+extern "C" int64_t FSetClusCpp(CFile *f,int64_t c,int64_t blk,uint8_t read)
+{
+  if (!f || !f->dv || !f->clus_buf || f->dv->spc<=0 ||
+      (f->flags&FF_IMAGE_PREFIX) || FImageMounted(f))
+    RaiseHolyC(0x656C6946); // File
+  if (auto error=FSetClus(f,c,blk,read,true))
+    RaiseHolyC(error);
+  return c;
+}
+
+static void FClose2(CFile *f,bool guest)
 {
   if (!f)
     return;
@@ -567,7 +588,7 @@ extern "C" void FCloseCpp(CFile *f)
   if (f->dv && (f->flags&(FF_WRITE|FF_BUF_DIRTY|FF_NEEDS_WRITE)) &&
       DrvHasImageDependents(*f->dv))
     RaiseHolyC(0x656C6946); // File: preserve the handle until unmount.
-  bool okay = FFlush(f,true);
+  bool okay=FFlush(f,true,guest);
   if (okay && (f->flags & FF_NEEDS_WRITE)) {
     if (!(f->flags & FF_USE_OLD_DATETIME)) {
       auto date = Now();
@@ -580,6 +601,16 @@ extern "C" void FCloseCpp(CFile *f)
   FDel(f);
   if (!okay)
     RaiseHolyC(0x656C6946); //File
+}
+
+extern "C" void FCloseCpp(CFile *f)
+{
+  FClose2(f,false);
+}
+
+extern "C" void FCloseGuestCpp(CFile *f)
+{
+  FClose2(f,true);
 }
 
 static bool FBlkRange(CFile *f, int64_t &blk, int64_t cnt)
@@ -636,7 +667,7 @@ static uint64_t FReadBuffered(CFile *f, uint8_t *buf, int64_t blk, int64_t cnt,
         f->clus = f->file_clus_num = INVALID_CLUS;
       }
     }
-    if (auto error = FSetClus(f, c, blk, true))
+    if (auto error=FSetClus(f,c,blk,true,guest))
       return error;
     const auto n = cnt < spc - offset ? cnt : spc - offset;
     MemCpy(buf, f->clus_buf + offset * BLK_SIZE, n * BLK_SIZE);
@@ -729,13 +760,13 @@ static uint64_t FBlkWrite2(CFile *f,const uint8_t *buf,int64_t blk,int64_t cnt,
       if (FAT32StreamCluster(*f, pos / spc, c, false))
         return false;
       if (!offset && left>=2*spc && f->clus!=c) {
-        if (!FFlush(f,false)) return false;
+        if (!FFlush(f,false,guest)) return false;
         const auto written=FAT32StreamWriteRun(*f->dv,c,buf,left);
         if (written<0) return false;
         buf+=written*BLK_SIZE;pos+=written;left-=written;
         c+=written/spc;
       }
-      if (FSetClus(f, c, pos, n != spc))
+      if (FSetClus(f,c,pos,n!=spc,guest))
         return false;
       MemCpy(f->clus_buf+offset*BLK_SIZE,buf,n*BLK_SIZE);
       f->flags|=FF_BUF_DIRTY;

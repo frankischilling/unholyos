@@ -21,6 +21,7 @@ TreeErrorProbe
 ClusterEntryProbe
 ClusterProtectProbe
 StreamProtectProbe
+StreamClusterProbe
 ClusterLockProbe
 DiskCacheProbe
 DiskCacheWrap
