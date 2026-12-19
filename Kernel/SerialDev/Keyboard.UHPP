@@ -19,6 +19,7 @@ bool KbdMsRetry(Command command,Flush flush)
 }
 
 bool KbdMsCmdAck(uint8_t value);
+bool KbdMsByteReady();
 void KbdPktRead();
 
 extern "C" {

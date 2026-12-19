@@ -58,7 +58,10 @@ and IRQ12 calls `MsHardPktRead`. IRQ1 records the address of the saved
 instruction pointer in `keydev.ctrl_alt_ret_addr`. The interrupt frame
 is live only during the handler. `Mouse.HC::KbdMsHndlr` polls the mouse
 first when requested, provided it is installed and IRQ12 has yet to
-fire. A keyboard poll reads any bytes left at the port. A status of
+fire. A keyboard poll reads any bytes left at the port. A pending
+interrupt can arrive after startup has drained the controller. The
+native handlers skip an empty data port to avoid queuing a stale
+key on the fallback console. A status of
 `0xFF` stops polling so a missing controller cannot trap the task in
 the loop. The AHCI and EFI paths keep using the auxiliary status bit
 to distinguish devices when they share a polling loop.

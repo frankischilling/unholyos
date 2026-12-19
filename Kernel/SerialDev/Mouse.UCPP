@@ -195,7 +195,7 @@ extern "C" void IRQMsHardCpp(uintptr_t **ret_addr)
   }
   if (BootAHCI() || sys_efi.dvd)
     Ps2PktRead(ret_addr);
-  else
+  else if (KbdMsByteReady())
     MsHardPktRead();
 }
 
@@ -395,12 +395,6 @@ void MsHardService()
     }
     MsHardHndlr();
   }
-}
-
-static bool KbdMsByteReady()
-{
-  const auto status=InU8(KBD_CTRL);
-  return status!=0xFF && (status&1);
 }
 
 extern "C" void KbdMsHndlr(bool poll_kbd, bool poll_ms)
