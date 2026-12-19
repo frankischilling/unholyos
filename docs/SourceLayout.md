@@ -1500,7 +1500,11 @@ the dying queue and sets the initial idle factor. The call from
 `Kernel/KStart64.asm` runs before Adam has a heap. Once
 `RLF_16MEG_ADAM_HEAP_CTRL` is set, the same entry spawns the idle task
 and calls `TSSNew` before assigning the Seth pointer. This puts Core 0's
-idle task in place before timer and drive setup.
+idle task in place before timer and drive setup. It starts with
+`/Home` from `Kernel/KTask.HC::TaskInit`. After the drives mount,
+`Kernel/KMain.HC::KMain` assigns the configured home drive and leaves
+the idle directory alone. Tasks created after the mount get both the
+configured drive and directory.
 
 `TSSNew` allocates the task state segment and all three interrupt stacks
 from the calling task's data heap. It fills the I/O bitmap with ones
