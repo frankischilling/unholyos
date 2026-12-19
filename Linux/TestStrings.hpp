@@ -143,7 +143,7 @@ constexpr CTextProbe string_probes[]{
     {"string-compare", "/StringCompareProbe.HC", "/StringCompareProbe.BIN.Z",
      "SC empty ", "SC DONE", string_compare_output},
     {"print-buffers", "/PrintBufProbe.HC", "/PrintBufProbe.BIN.Z",
-     "Print buffers ", "DONE", "Print buffers 3F DONE\n", {}, true},
+     "Print buffers ", "DONE", "Print buffers 3FF DONE\n", {}, true},
     {"sort-entries", "/SortEntryProbe.HC", "/SortEntryProbe.BIN.Z",
      "Sort entries ", "DONE", "Sort entries F DONE\n", {}, true},
     {"segment-calls", "/SegEntryProbe.HC", "/SegEntryProbe.BIN.Z",

@@ -142,6 +142,28 @@ extern "C" void OutStrCpp(const char *ptr,char **_buf,char **_dst,int64_t len,in
 {
   int64_t i=ptr?StrLen(ptr):0;
   if ((flags&PRTF_TRUNCATE) && i>len) i=len;
+  if (i<=0 && len<=0) return;
+  auto *dst=*_dst;
+  const size_t count=i>len?i:len;
+  const size_t pos=_buf?uintptr_t(dst)-uintptr_t(*_buf):0;
+  const size_t size=_buf?MSize(*_buf):SIZE_MAX;
+  const bool overlap=uintptr_t(dst)-uintptr_t(ptr)<size_t(i) ||
+                     uintptr_t(ptr)-uintptr_t(dst)<count;
+  if (!overlap && count<=STR_LEN && pos<=size && count<=size-pos) {
+    // The destination may share a page with generated code. Commit whole words.
+    char field[STR_LEN];
+    const size_t pad=count-i;
+    const bool left=flags&PRTF_LEFT_JUSTIFY;
+    if (pad) MemSet(field+(left?i:0),' ',pad);
+    if (i) MemCpy(field+(left?0:pad),ptr,i);
+    size_t j=0;
+    for (;j+8<=count;j+=8)
+      __builtin_memcpy(dst+j,field+j,8);
+    MemCpy(dst+j,field+j,count-j);
+    *_dst=dst+count;
+    return;
+  }
+  // Preserve forward reads on overlap and growth at each allocation boundary.
   if (!(flags&PRTF_LEFT_JUSTIFY))
     for (int64_t j=i;j<len;j++) SPutCharCpp(_dst,' ',_buf);
   for (int64_t j=0;j<i;j++) SPutCharCpp(_dst,*ptr++,_buf);
