@@ -132,7 +132,7 @@ void EdCursorRight(CDoc &doc,int64_t sc)
         return;
       }
       suffix->type=old_type;
-      suffix->de_flags|=DOCEF_TAG;
+      suffix->de_flags|=DocEntryFlags(DOCT_TEXT);
       entry=suffix;
       col=entry->min_col;
     } else if (col>=entry->max_col) {
@@ -332,7 +332,7 @@ void EdLineDown(CDoc &doc, int64_t sc)
       col + 1 < int64_t(entry->max_col)) {
     if (auto *suffix = EdSplitTag(doc, *entry, col)) {
       suffix->type = DOCT_TEXT | (old_type & 0xFFFFFF00);
-      suffix->de_flags = old_flags | DOCEF_TAG;
+      suffix->de_flags=old_flags|DocEntryFlags(DOCT_TEXT);
       suffix->x += col;
       entry = suffix;
       col = entry->min_col;
@@ -483,7 +483,7 @@ static void EdTextIns(CDoc &doc,char ch)
     EdDataIns(doc,*reinterpret_cast<CDocEntry *>(entry),ch);
     return;
   }
-  if (IsEditableText(*entry)) {
+  if (entry->tag && IsEditableText(*entry)) {
     const auto col=doc.cur_col;
     if (col<0)
       return;
@@ -514,7 +514,7 @@ static void EdTextIns(CDoc &doc,char ch)
   const char tag[]{ch,0};
   if (auto *inserted=DocEntryNewTag(doc,*entry,tag)) {
     inserted->type=DOCT_TEXT | doc.settings_head.dft_text_attr<<8;
-    inserted->de_flags=DOCEF_TAG;
+    inserted->de_flags=DocEntryFlags(DOCT_TEXT);
     if (!overstrike)
       inserted->x=int32_t(uint32_t(entry->x)+1);
     DocEntryInsert(*inserted,*entry);

@@ -832,7 +832,7 @@ import native CallHolyC3 __unholyos_sysv.CallHolyC3
 import native _YIELD __unholyos_sysv.Yield
 import native _Z13DocUndoCntSetR4CDoc __unholyos_sysv.DocUndoCntSet
 import native _Z6DocRstR4CDocb __unholyos_sysv.DocRst
-import native _Z15DocEntryNewBaseR4CDocjm __unholyos_sysv.DocEntryNewBase
+import native _Z15DocEntryNewBaseR4CDocjmiii __unholyos_sysv.DocEntryNewBase
 import native _Z6DocPutv __unholyos_sysv.DocPut
 import native _Z7DocLockR4CDoc __unholyos_sysv.DocLock
 import native _Z8KillTaskP5CTaskb __unholyos_sysv.KillTask

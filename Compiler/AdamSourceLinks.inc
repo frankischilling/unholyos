@@ -14,7 +14,8 @@ bool CmpAdamSourceLinks(CHashTable *table)
         FocusData,MiscData,ProgressData,
         Bits,BootData,Calls,ExtTable,Conversion,Length,Circular,PortIO,
         ViewOutput,FileInput,DocMisc,ListInput,DefineInput,DocInput,DocJob,
-        DocFields,FormInput,DocPlain,DocHash};
+        DocFields,FormInput,DocPlain,DocHash,DocEntries,
+        DocFiles,DocInsert,DocStream,DocOutput,DocCmdLine,Characters};
   const struct {
     const char *file,*index;
   } sections[]{
@@ -125,8 +126,15 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"Doc/Source/Adam/DolDoc/DocForm.HC.Z","DolDoc/Input;StdIn/DolDoc"},
     {"Doc/Source/Adam/DolDoc/DocPlain.HC.Z","DolDoc"},
     {"Doc/Source/Adam/DolDoc/MakeDoc.HC.Z","DolDoc"},
+    {"Doc/Source/Adam/DolDoc/DocNew.HC.Z","DolDoc"},
+    {"Doc/Source/Adam/DolDoc/DocFile.HC.Z","DolDoc/File"},
+    {"Doc/Source/Adam/DolDoc/DocFile.HC.Z","DolDoc"},
+    {"Doc/Source/Adam/DolDoc/DocFile.HC.Z","DolDoc/Compiler;Compiler/Directive"},
+    {"Doc/Source/Adam/DolDoc/DocFile.HC.Z","Graphics/GR Files;DolDoc/Output;StdOut/DolDoc"},
+    {"Doc/Source/Adam/DolDoc/DocFile.HC.Z","Graphics/GR Files;File/Cmd Line (Typically);DolDoc/Cmd Line (Typically);StdOut;Cmd Line (Typically)"},
+    {"Kernel/KernelA.HH","Char"},
   };
-  static_assert(sizeof(sections)/sizeof(*sections)==DocHash+1);
+  static_assert(sizeof(sections)/sizeof(*sections)==Characters+1);
   // These links open Terry A. Davis's original declarations and help comments.
   const struct {
     const char *name;
@@ -334,6 +342,34 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"AdamFile",263,DocJob,true},
     {"PopUpFile",280,DocJob,true},
     {"PopUpRunFile",304,DocJob,true},
+    {"DocLock",3,DocEntries,true},
+    {"DocUnlock",16,DocEntries,true},
+    {"IsEditableText",30,DocEntries,false},
+    {"DocEntryNewBase",38,DocEntries,false},
+    {"DocEntryNewTag",50,DocEntries,false},
+    {"DocEntryDel",63,DocEntries,true},
+    {"DocEntrySize",93,DocEntries,true},
+    {"DocUndoDel",117,DocEntries,false},
+    {"DocUndoCntSet",123,DocEntries,false},
+    {"DocEntryCopy",136,DocEntries,true},
+    {"DocRemSoftNewLines",175,DocEntries,false},
+    {"DocInsEntry",199,DocEntries,true},
+    {"DocRst",236,DocEntries,true},
+    {"DocDel",311,DocEntries,true},
+    {"DocSize",323,DocEntries,true},
+    {"DocNew",363,DocEntries,true},
+    {"DocLoad",3,DocFiles,true},
+    {"DocRead",35,DocFiles,true},
+    {"DocSave",56,DocFiles,true},
+    {"DocWrite",173,DocFiles,true},
+    {"DocInsDoc",187,DocInsert,true},
+    {"StreamDoc",226,DocStream,true},
+    {"DocCaptureUndo",245,DocInsert,false},
+    {"DocUndoRestore",276,DocInsert,false},
+    {"DocType",300,DocOutput,true},
+    {"Type",325,DocCmdLine,true},
+    {"DocLineRead",332,DocFiles,true},
+    {"DocLineWrite",342,DocFiles,true},
     {"DocFormFwd",3,DocFields,false},
     {"DocFormBwd",32,DocFields,false},
     {"DocDataFmt",59,DocFields,false},
@@ -374,6 +410,9 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"IsSingleUser",307,DebugBits,true}, {"DbgMode",312,ModeBits,true},
     {"IsDbgMode",317,ModeBits,true}, {"RawPutChar",1,RawDisplay,true},
     {"VGAFlush",88,RawDisplay,true},
+#define KERNEL_CHAR(type,name,value,line) {#name,line,Characters,false,HTT_DEFINE_STR},
+#include "../Kernel/KernelChar.inc"
+#undef KERNEL_CHAR
     {"MEM_PAG_BITS",2832,BlkPool,false,HTT_DEFINE_STR},
     {"MEM_PAG_SIZE",2833,BlkPool,false,HTT_DEFINE_STR},
     {"MEM_HEAP_HASH_SIZE",2834,BlkPool,false,HTT_DEFINE_STR},

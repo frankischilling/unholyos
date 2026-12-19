@@ -7,7 +7,7 @@ HOSTCXX := g++
 QEMU := qemu-system-x86_64
 QEMU_AUDIODEV ?= sdl,id=spk
 HOSTCXXFLAGS := -std=c++20 -O2 -Wall -Wextra -Werror
-KERNEL_A_HEADERS := Kernel/KernelA.UHPP Kernel/KernelAMultiProc.UHPP Kernel/KernelAGraphics.UHPP Kernel/KernelAPoints.UHPP
+KERNEL_A_HEADERS := Kernel/KernelA.UHPP Kernel/KernelChar.inc Kernel/KernelAMultiProc.UHPP Kernel/KernelAGraphics.UHPP Kernel/KernelAPoints.UHPP
 KERNEL_SOURCE_LISTS := Kernel/BlkDev/MakeBlkDev.mk Kernel/Mem/MakeMem.mk Kernel/SerialDev/MakeSerialDev.mk Adam/Opt/Boot/MakeBoot.mk
 ADAM_SOURCE_LISTS := Adam/AutoComplete/MakeAC.mk Adam/ABlkDev/MakeABlkDev.mk Adam/Opt/Utils/MakeUtils.mk
 include $(KERNEL_SOURCE_LISTS) $(ADAM_SOURCE_LISTS)
@@ -66,9 +66,8 @@ COMPILER_CXX_SRC += HomeWrappers.UCPP HomeKeyPlugIns.UCPP $(COMPILER_BOOT_SRC)
 COMPILER_CXX_SRC += $(COMPILER_UTILS_SRC)
 COMPILER_CXX_SRC += Adam/Gr/GrBitMapDepth.UCPP Adam/WinRegistry.UCPP
 COMPILER_CXX_SRC += Adam/ABlkDev/ADskADump.UCPP Adam/AMath.UCPP Adam/AMem.UCPP Adam/TaskRep.UCPP Adam/AMathODE.UCPP
-WINMGR_KERNEL_OBJ := $(BUILD)/Adam/WinMgrKernel.asm.o
-ODE_KERNEL_OBJ := $(BUILD)/Adam/AMathODEKernel.asm.o
-ASM_OBJ := $(ASM_SRC:%.asm=$(BUILD)/%.asm.o) $(WINMGR_KERNEL_OBJ) $(ODE_KERNEL_OBJ)
+ADAM_KERNEL_ASM := $(addprefix $(BUILD)/Adam/,WinMgrKernel.asm.o AMathODEKernel.asm.o DolDoc/DocNewKernel.asm.o DolDoc/DocFileKernel.asm.o)
+ASM_OBJ := $(ASM_SRC:%.asm=$(BUILD)/%.asm.o) $(ADAM_KERNEL_ASM)
 CXX_OBJ := $(CXX_SRC:%.UCPP=$(BUILD)/%.o)
 # The instrumented BIOS kernel shares low memory with its relocated loader.
 # Keep the EFI drivers in the distribution image, which boots through both paths.
@@ -95,7 +94,8 @@ TEST_KERNEL_MAP := $(BUILD)/Linux/KernelTest.MAP
 COMPILER_MAP := $(BUILD)/Compiler/Compiler.MAP
 NATIVE_CODE := $(ASM_SRC) $(CXX_SRC) $(COMPILER_ASM_SRC) $(COMPILER_CXX_SRC) $(HDD_BOOT_SOURCES)
 NATIVE_MAP_SOURCES := $(sort $(NATIVE_CODE) Kernel/KernelA.inc \
-	Kernel/KLoadExports.inc Kernel/KLoadNativeExports.inc Adam/DolDoc/DocExports.inc Compiler/RuntimeDebugger.inc Compiler/RuntimeDisk.inc Compiler/RuntimeDocFind.inc \
+	Kernel/KernelChar.inc Kernel/KLoadExports.inc Kernel/KLoadNativeExports.inc Adam/DolDoc/DocExports.inc Compiler/AdamSourceLinks.inc \
+	Compiler/RuntimeDebugger.inc Compiler/RuntimeDisk.inc Compiler/RuntimeDocFile.inc Compiler/RuntimeDocFind.inc Compiler/RuntimeDocNew.inc Compiler/RuntimeForms.inc Compiler/RuntimePopUp.inc \
 	$(patsubst ./%,%,$(wildcard $(addsuffix *.UHPP,$(sort $(dir $(NATIVE_CODE)))))))
 NATIVE_MAP_FILES := $(KERNEL_MAP) $(COMPILER_MAP) $(NATIVE_MAP_SOURCES)
 NATIVE_MAP_ARGS := --compress-at Kernel/Kernel.MAP.Z $(KERNEL_MAP) \
@@ -191,7 +191,7 @@ FILE_BMP_PROBE := Linux/Fixtures/FileBMPProbe.HC
 FILE_BMP_TEST_ISO := $(BUILD)/file-bmp-test.iso
 FILE_DIFF_PROBE := Linux/Fixtures/FileDiffProbe.HC Linux/Fixtures/UnholyCPPSource.HC
 FILE_DIFF_TEST_ISO := $(BUILD)/file-diff-test.iso
-DOC_CALLBACKS_PROBE := $(addprefix Linux/Fixtures/,DocCallbacksProbe.HC DocCallbacksBuild.HC DocDblBufProbe.HC DocFormCursorProbe.HC DocFormTagProbe.HC DocPlainCallProbe.HC DocLayoutProbe.HC DocFileLinesProbe.HC DocCodeLexProbe.HC DocTagLengthProbe.HC DocPruneProbe.HC DocWrapRunsProbe.HC DocColumnRefreshProbe.HC)
+DOC_CALLBACKS_PROBE := $(addprefix Linux/Fixtures/,DocCallbacksProbe.HC DocCallbacksBuild.HC DocDblBufProbe.HC DocFormCursorProbe.HC DocFormTagProbe.HC DocPlainCallProbe.HC DocNewEntryProbe.HC DocInsertProbe.HC DocScanCodeProbe.HC DocLayoutProbe.HC DocFileLinesProbe.HC DocCodeLexProbe.HC DocTagLengthProbe.HC DocPruneProbe.HC DocWrapRunsProbe.HC DocColumnRefreshProbe.HC)
 DOC_CALLBACKS_PROBE += Linux/Fixtures/DocCompilerQueueProbe.HC Linux/Fixtures/DocDefinesProbe.HC Linux/Fixtures/DocTagSettingsProbe.HC Linux/Fixtures/DocRefreshWaitProbe.HC Linux/Fixtures/DocOrdinaryLayoutProbe.HC
 DOC_CALLBACKS_PROBE += Linux/Fixtures/DocPageRolloverProbe.HC Linux/Fixtures/DocOffscreenRefreshProbe.HC Linux/Fixtures/DocFullScreenRefreshProbe.HC Linux/Fixtures/DocStyleFlagsProbe.HC Linux/Fixtures/DocPageRelativeProbe.HC Linux/Fixtures/DocLinkCallProbe.HC Linux/Fixtures/DocPrintProbe.HC
 DOC_CALLBACKS_PROBE += Linux/Fixtures/CompilerTraceProbe.HC Linux/Fixtures/DocTermLinksProbe.HC
@@ -616,7 +616,7 @@ test: test-kernel-cfg-ide test-kernel-cfg-explicit-ide
 
 include Adam/MakeAdamAsm.mk
 
-$(filter-out $(WINMGR_KERNEL_OBJ) $(ODE_KERNEL_OBJ),$(TEST_ASM_OBJ)) $(COMPILER_ASM_OBJ): $(BUILD)/%.asm.o: %.asm Kernel/KernelA.inc Makefile
+$(filter-out $(ADAM_KERNEL_ASM),$(TEST_ASM_OBJ)) $(COMPILER_ASM_OBJ): $(BUILD)/%.asm.o: %.asm Kernel/KernelA.inc Makefile
 	mkdir -p $(@D)
 	$(NASM) $(NASMFLAGS) -g -F dwarf -f elf64 -o $@ $<
 

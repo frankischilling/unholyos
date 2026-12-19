@@ -4,6 +4,7 @@
 #include "../Adam/Gr/SpriteMesh.UHPP"
 #include "../Kernel/NativeSourceMap.UHPP"
 #include "TestBootJobHeaders.hpp"
+#include "TestBootKernelDefines.hpp"
 #include "TestBootPopUpHeaders.hpp"
 #include "TestBootMathHeaders.hpp"
 #include "TestBootMemoryHeaders.hpp"
@@ -300,7 +301,8 @@ public:
               "ScrnCast","Beep","Mute","IsMute"} && capture_data,
           "Missing kernel speaker or capture bindings");
     Check(adam_runtime.contains("CInit"),"Missing compiler initialization header");
-    Check(block_defines.size()==11,"Missing block pool definition");
+    Check(block_defines.size()==std::size(KernelDefines::block_pool),"Missing block pool definition");
+    Check(char_defines.size()==98,"Missing character or keyboard definition");
     Check(job_symbols.size()==std::size(JobHeaders::bindings),"Missing job or input binding");
     Check(popup_symbols.size()==std::size(PopUpHeaders::bindings),"Missing popup binding");
     Check(math_symbols.size()==std::size(MathHeaders::bindings),"Missing math binding");
@@ -379,8 +381,7 @@ public:
         error << " mismatched winmgr alias";
       throw std::runtime_error(error.str());
     }
-    for (const auto *name : {"DocEntryDel", "DocEntryCopy", "DocInsEntry",
-                             "DocUpdateTaskDocs", "DrawCtrls", "WinCursorPosSet",
+    for (const auto *name : {"DocUpdateTaskDocs", "DrawCtrls", "WinCursorPosSet",
                              "ACDFillin", "ACDDef", "ACFillIn", "ACMan",
                              "DocBinDel", "DocDump", "DocD", "EdSprite", "FindWiz"})
       Check(adam_bound.contains(name), "An Adam native declaration is unbound");
@@ -488,26 +489,20 @@ private:
   }
 
   std::set<std::string> task_symbols;
-  void BlockPoolDefine(const std::string &name,const std::string &link,
-                       const std::array<uint64_t,11> &def)
+  std::set<std::string> char_defines;
+  void KernelDefine(const std::string &name,const std::string &link,
+                    const std::array<uint64_t,11> &def)
   {
-    static constexpr struct {
-      const char *name,*value;
-      unsigned line;
-    } entries[]{
-      {"MEM_PAG_BITS","9",2832},
-      {"MEM_PAG_SIZE","(1<<MEM_PAG_BITS)",2833},
-      {"MEM_HEAP_HASH_SIZE","1024",2834},
-      {"MEM_FREE_PAG_HASH_SIZE","0x100",2835},
-      {"MEM_EXTRA_HASH2_PAGS","2",2838},
-      {"MEM_ADAM_STK","(MEM_PAG_SIZE*512) ",2840},
-      {"MEM_SETH_STK","(MEM_PAG_SIZE*512)",2841},
-      {"MEM_INTERRUPT_STK","(MEM_PAG_SIZE*512)",2842},
-      {"MEM_DFT_STK","(MEM_PAG_SIZE*512)",2843},
-      {"TASK_HASH_TABLE_SIZE","(1<<10)",2845},
-      {"BPlf_LOCKED","0",2848},
-    };
-    for (const auto &entry:entries)
+    if (name.starts_with("CH_") || name.starts_with("SC_") ||
+        name.starts_with("SCf_") || name.starts_with("SCF_")) {
+      static const auto lines=ReadSource("Linux/Fixtures/DocLinkSources/Kernel/KernelA.HH");
+      KernelDefines::CheckCharacter(lines,link,name,ReadGuestName(vm,def[4]),ReadGuestName(vm,def[8]));
+      Check(uint32_t(def[2])==HTT_DEFINE_STR && !def[9] && def[10]==UINT64_MAX &&
+                char_defines.insert(name).second,
+            ("Invalid character or keyboard definition "+name).c_str());
+      return;
+    }
+    for (const auto &entry:KernelDefines::block_pool)
       if (name==entry.name) {
         Check(link=="FL:::/Kernel/KernelA.HH,"+std::to_string(entry.line) &&
                   ReadGuestName(vm,def[4])=="Memory/BlkPool" &&
@@ -1893,7 +1888,7 @@ private:
               if (def[3] && ReadGuestName(vm,def[3]).starts_with("FL:::/Kernel/KernelA.HH,")) {
                 String(def[3]);
                 String(def[4]);
-                BlockPoolDefine(ReadGuestName(vm,def[1]),ReadGuestName(vm,def[3]),def);
+                KernelDefine(ReadGuestName(vm,def[1]),ReadGuestName(vm,def[3]),def);
               } else if (def[3] || def[4]) {
                 const auto name=ReadGuestName(vm,def[1]);
                 String(def[3]);

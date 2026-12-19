@@ -31,9 +31,23 @@ The loaded compiler module exports the adapters and calls the native
 DolDoc routines. `DocNew.UCPP::DocInsEntry` holds the document lock,
 removes soft line breaks up to the next hard break, and advances the
 cursor when its soft break is removed. Inserting before the document
-sentinel skips the empty scan. The compiler reads the signatures
-from the unchanged declaration file. Every function declaration in `Adam/AExts.HC`
-now resolves in the guest startup table.
+sentinel skips the empty scan. The compiler reuses the typed functions
+when it reads the unchanged forward declarations in `Adam/AExts.HC`.
+
+The kernel and compiler module each assemble their part of `DocNew.asm`
+and `DocFile.asm`. The compiler registers the 28 HolyC signatures in
+`RuntimeDocNew.inc` and `RuntimeDocFile.inc`. Their source links point to
+the declarations in Terry A. Davis's original files. `DocEntryNewBase`
+takes all six arguments and combines the caller's flags with the defaults
+for the low byte of the entry type. Before DolDoc starts, the early text
+writer supplies `DOCEF_TAG`. The editor uses the live defaults for new
+text and for the suffix after a selection.
+
+`Kernel/KernelChar.inc` lists the character codes, scan codes and bit
+positions from `Kernel/KernelA.HH`. The C++ header uses the values directly.
+The compiler keeps the original expression text for `Define` and links
+each name to the corresponding line under the Char help heading.
+
 The `winmgr` declaration uses the existing native record, and the DolDoc
 declarations use `RECALCt_NORMAL` from `Kernel/KernelA.HH`.
 
@@ -3736,7 +3750,13 @@ after showing each terminal.
 `Adam/DolDoc/DocFile.UCPP` follows `DocRead`, `DocInsDoc`, `DocType`
 and `Type`. It reads through the task's file path and inserts copies
 of the parsed entries at the cursor. `DocNew.UCPP` duplicates the
-entry-owned strings and attachments. In raw mode `DocPutS.UCPP` scans
+entry-owned strings and attachments, including each attachment's use
+count. The native implementation stages the copies so it can release
+them if allocation fails. It then splices the list into the destination
+before the cursor. At the minimum column the text stays intact. A split
+within the text moves the cursor to the suffix. At the end of the text
+the cursor advances to the next entry and keeps its column.
+In raw mode `DocPutS.UCPP` scans
 the source document into lines for output. `DocRead` enters the
 document's directory while it parses the file and restores the caller's
 directory afterward. `DocPlain.UCPP` and `DocBin.UCPP` resolve

@@ -1,14 +1,36 @@
 %include "Kernel/KernelA.inc"
 
+SECTION .text
+BITS 64
+
+%ifdef DOCNEW_KERNEL
+GLOBAL DocLockHC,DocUnlockHC,IsEditableTextHC,DocEntryNewBaseHC,DocEntryNewTagHC
+GLOBAL DocEntrySizeHC,DocRemSoftNewLinesHC,DocRstHC,DocDelHC,DocSizeHC,DocNewHC
+EXTERN DocLockCpp,DocUnlockCpp,IsEditableTextCpp
+EXTERN _Z15DocEntryNewBaseR4CDocjmiii,_Z14DocEntryNewTagR4CDocRK13CDocEntryBasePKc
+EXTERN DocEntrySizeCpp,DocRemSoftNewLinesCpp,DocRstCpp,DocDelCpp,DocSizeCpp,DocNewCpp
+
+HC_RETURN_TABLE 1
+%define HC_SHARED_RETURNS
+HOLYC_CPP DocLockHC,DocLockCpp,1
+HOLYC_CPP DocUnlockHC,DocUnlockCpp,1
+HOLYC_CPP IsEditableTextHC,IsEditableTextCpp,1,1
+HOLYC_CPP DocEntryNewBaseHC,_Z15DocEntryNewBaseR4CDocjmiii,6
+HOLYC_CPP DocEntryNewTagHC,_Z14DocEntryNewTagR4CDocRK13CDocEntryBasePKc,3
+HOLYC_CPP DocEntrySizeHC,DocEntrySizeCpp,2
+HOLYC_CPP DocRemSoftNewLinesHC,DocRemSoftNewLinesCpp,2
+HOLYC_CPP DocRstHC,DocRstCpp,2
+HOLYC_CPP DocDelHC,DocDelCpp,1
+HOLYC_CPP DocSizeHC,DocSizeCpp,1
+HOLYC_CPP DocNewHC,DocNewCpp,2
+%undef HC_SHARED_RETURNS
+%else
 GLOBAL DocEntryDelHC,DocEntryCopyHC,DocInsEntryHC
 GLOBAL DocUndoDelHC,DocUndoCntSetHC
 EXTERN _Z10DocUndoDelP8CDocUndo,_Z13DocUndoCntSetR4CDoc
 EXTERN _Z11DocEntryDelR4CDocR13CDocEntryBase
 EXTERN _Z12DocEntryCopyR4CDocRK13CDocEntryBase
 EXTERN _Z11DocInsEntryR4CDocR13CDocEntryBase
-
-SECTION .text
-BITS 64
 
 HOLYC_CPP DocEntryDelHC,_Z11DocEntryDelR4CDocR13CDocEntryBase,2
 DocUndoDelHC:
@@ -19,5 +41,6 @@ DocUndoDelHC:
 HOLYC_CPP DocUndoCntSetHC,_Z13DocUndoCntSetR4CDoc,1
 HOLYC_CPP DocEntryCopyHC,_Z12DocEntryCopyR4CDocRK13CDocEntryBase,2
 HOLYC_CPP DocInsEntryHC,_Z11DocInsEntryR4CDocR13CDocEntryBase,2
+%endif
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

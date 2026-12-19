@@ -13,7 +13,8 @@ bool DocCanLock(const CDoc &doc)
 static bool DocLock(CDoc &doc,bool wait)
 {
   auto *task = CurrentTask();
-  if (__atomic_load_n(&doc.owning_task, __ATOMIC_ACQUIRE) == task)
+  if ((__atomic_load_n(&doc.locked_flags,__ATOMIC_ACQUIRE)&1) &&
+      __atomic_load_n(&doc.owning_task,__ATOMIC_ACQUIRE)==task)
     return false;
   while (__atomic_fetch_or(&doc.locked_flags, 1, __ATOMIC_ACQUIRE) & 1) {
     if (!wait)
@@ -41,7 +42,8 @@ bool DocTryLock(CDoc &doc)
 bool DocUnlock(CDoc &doc)
 {
   auto *task = CurrentTask();
-  if (__atomic_load_n(&doc.owning_task, __ATOMIC_ACQUIRE) != task)
+  if (!(__atomic_load_n(&doc.locked_flags,__ATOMIC_ACQUIRE)&1) ||
+      __atomic_load_n(&doc.owning_task,__ATOMIC_ACQUIRE)!=task)
     return false;
   bool unlock_break = doc.flags & DOCF_BREAK_UNLOCKED;
   __atomic_store_n(&doc.owning_task, nullptr, __ATOMIC_RELAXED);
@@ -98,13 +100,22 @@ CDocLock::~CDocLock()
     DocUnlock(*locked);
 }
 
-CDocEntryBase *DocEntryNewBase(CDoc &doc, uint32_t type, uint64_t flags)
+extern "C" bool IsEditableTextCpp(const CDocEntryBase *entry)
+{
+  return IsEditableText(*entry);
+}
+
+CDocEntryBase *DocEntryNewBase(CDoc &doc,uint32_t type,uint64_t flags,
+                               int32_t x,int32_t y,int32_t page_line_num)
 {
   auto *entry = reinterpret_cast<CDocEntryBase *>(
       CAlloc(sizeof(CDocEntryBase), MemTaskHeap(doc.mem_task)));
   if (entry) {
     entry->type = type;
-    entry->de_flags = flags | (entry->Type() == DOCT_TEXT ? DOCEF_TAG : 0);
+    entry->de_flags=flags|DocEntryFlags(entry->Type());
+    entry->x=x;
+    entry->y=y;
+    entry->page_line_num=page_line_num;
   }
   return entry;
 }
@@ -224,7 +235,6 @@ CDocEntryBase *DocEntryCopy(CDoc &doc, const CDocEntryBase &entry)
       okay = bin != nullptr;
       if (bin) {
         bin->num = doc.cur_bin_num++;
-        bin->use_cnt = 1;
         QueIns(*bin, *doc.bin_head.last);
         copy->bin_data = bin;
         copy->bin_num = bin->num;
@@ -286,6 +296,14 @@ void DocRemSoftNewLines(CDoc &doc, CDocEntryBase *start)
     }
     entry = next;
   }
+}
+
+extern "C" void DocRemSoftNewLinesCpp(CDoc *doc,CDocEntryBase *entry)
+{
+  if (!doc)
+    doc=DocPut();
+  if (doc)
+    DocRemSoftNewLines(*doc,entry);
 }
 
 bool DocInsEntry(CDoc &doc, CDocEntryBase &entry)
