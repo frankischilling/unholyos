@@ -854,17 +854,19 @@ static CDrv *BootHDMount()
 
 CDrv *BlkDevsInitAll()
 {
+  static CBlkDevTableState boot_table;
   auto source=SYS_BOOT_SRC&0xFFFF;
   if (source<BOOT_SRC_RAM || source>BOOT_SRC_DVD)
     return nullptr;
   auto *hc=adam_task->data_heap;
   auto *devices=reinterpret_cast<CBlkDev *>(CAlloc(sizeof(CBlkDev)*BLKDEVS_NUM,hc));
   auto *drives=reinterpret_cast<CDrv *>(CAlloc(sizeof(CDrv)*DRVS_NUM,hc));
-  auto *table=reinterpret_cast<CBlkDevTableState *>(CAlloc(sizeof(CBlkDevTableState),hc));
+  auto *table=&boot_table;
+  if (devices && drives && blkdev_tables)
+    table=reinterpret_cast<CBlkDevTableState *>(CAlloc(sizeof(CBlkDevTableState),hc));
   if (!devices || !drives || !table) {
     Free(devices);
     Free(drives);
-    Free(table);
     return nullptr;
   }
   {
