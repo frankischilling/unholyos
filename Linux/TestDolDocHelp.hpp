@@ -123,7 +123,13 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:Bsf","Kernel/KernelB.HH.Z");
   verify_source("MN:progress4_max","Kernel/KernelB.HH.Z");
   verify_source("MN:IC_ADD","Compiler/CompilerA.HH.Z");
-  verify_source("MN:KeyDevInit","Kernel/KeyDev.UCPP");
+  verify_source("MN:KeyDevInit","Kernel/KeyDev.asm");
+  for (const char *name:{"KbdCmdFlush","KbdBuildSC","KbdPktRead","KbdHndlr"})
+    verify_source(std::string("MN:")+name,"Kernel/SerialDev/Keyboard.asm");
+  for (const char *name:{"KDRawPutKey","KDRawPutS","KDInputFilterPutKey","KDInputFilterPutS",
+                         "CtrlAltDel","CtrlAltC","CtrlAltD","CtrlAltF","CtrlAltM","CtrlAltN",
+                         "CtrlAltT","CtrlAltV","CtrlAltX"})
+    verify_source(std::string("MN:")+name,"Kernel/KeyDev.asm");
   verify_source("MN:EdInsLink","Adam/DolDoc/DocWidgetWiz.UCPP");
   verify_source("MN:LexGetChar","Compiler/Lex.asm");
   verify_source("FI:::/Kernel/KMain.HC","Doc/Source/Kernel/KMain.HC.Z");
@@ -209,7 +215,9 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.key("shift-esc");
   verify_source("MN:Char2ScanCodeCpp","Kernel/SerialDev/Keyboard.UCPP");
   verify_source("MN:Char2ScanCodeHC","Kernel/SerialDev/Keyboard.asm");
-  verify_source("MN:KbdPktRead","Kernel/SerialDev/Keyboard.UCPP");
+  test.enter_setup(R"(Ed("FF:::/Kernel/SerialDev/Keyboard.UCPP,KbdPktRead");)");
+  test.wait_text("void KbdPktRead()");
+  test.key("shift-esc");
   verify_source("MN:MsHardPktRead","Kernel/SerialDev/Mouse.UCPP");
   verify_source("MN:KbdStageByte","Kernel/SerialDev/Keyboard.UCPP");
   verify_source("MN:KbdMsRetry","Kernel/SerialDev/Keyboard.UHPP");

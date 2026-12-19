@@ -296,8 +296,12 @@ void SrvTaskContHC(),ScanMsgHC(),FlushMsgsHC(),GetMsgHC();
 void InputFilterTaskHC();
 void Char2ScanCodeHC(),ScanCode2CharHC(),KbdTypeMaticHC(),PutKeyHC();
 void KbdInitHC(),KbdMsEvtTimeHC(),KbdMsHndlrHC(),KbdMsInitHC();
+void KbdCmdFlushHC(),KbdBuildSCHC(),KbdPktReadHC(),KbdHndlrHC();
 void KbdMsgsQueHC(),MsHardDrvrInstallHC();
 void KeyDescSetHC(),KeyDevAddHC(),KeyDevRemHC(),CtrlAltCBSetHC();
+void KDRawPutKeyHC(),KDRawPutSHC(),KDInputFilterPutKeyHC(),KDInputFilterPutSHC();
+void CtrlAltDelHC(),CtrlAltCHC(),CtrlAltDHC(),CtrlAltFHC(),CtrlAltMHC();
+void CtrlAltNHC(),CtrlAltTHC(),CtrlAltVHC(),CtrlAltXHC(),KeyDevInitHC();
 void CtrlAltZHC(),Scrn2ClipHC(),CtrlAltSHC();
 void GridInitHC(), MsUpdateHC(), MsSetHC(), MsInitHC();
 void MsHardSpeedSetHC(), MsHardSetPreHC(), MsHardSetPostHC(), MsHardHndlrHC(),

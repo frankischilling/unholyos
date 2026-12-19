@@ -9,6 +9,8 @@ GLOBAL KDInputFilterPutKeyHC,KDInputFilterPutSHC,KDRawPutKeyHC,KDRawPutSHC
 EXTERN KDInputFilterPutKeyCpp,KDInputFilterPutSCpp,KDRawPutKeyCpp,KDRawPutSCpp
 GLOBAL CtrlAltCBSetHC,CtrlAltCHC,CtrlAltDHC,CtrlAltFHC,CtrlAltMHC
 GLOBAL CtrlAltNHC,CtrlAltTHC,CtrlAltVHC,CtrlAltXHC
+GLOBAL CtrlAltDelHC,KeyDevInitHC
+EXTERN CtrlAltDelCpp,KeyDevInit
 EXTERN CtrlAltCBSetCpp,CtrlAltCCpp,CtrlAltDCpp,CtrlAltFCpp,CtrlAltMCpp
 EXTERN CtrlAltNCpp,CtrlAltTCpp,CtrlAltVCpp,CtrlAltXCpp
 
@@ -37,6 +39,7 @@ HOLYC_CPP KDRawPutKeyHC,KDRawPutKeyCpp,2,1
 HOLYC_CPP KDRawPutSHC,KDRawPutSCpp,1,1
 HOLYC_CPP KDInputFilterPutKeyHC,KDInputFilterPutKeyCpp,2,1
 HOLYC_CPP KDInputFilterPutSHC,KDInputFilterPutSCpp,1,1
+HOLYC_CPP CtrlAltDelHC,CtrlAltDelCpp,1
 HOLYC_CPP CtrlAltCHC,CtrlAltCCpp,1
 HOLYC_CPP CtrlAltDHC,CtrlAltDCpp,1
 HOLYC_CPP CtrlAltFHC,CtrlAltFCpp,1
@@ -46,5 +49,6 @@ HOLYC_CPP CtrlAltTHC,CtrlAltTCpp,1
 HOLYC_CPP CtrlAltVHC,CtrlAltVCpp,1
 HOLYC_CPP CtrlAltXHC,CtrlAltXCpp,1
 HOLYC_CPP CtrlAltCBSetHC,CtrlAltCBSetCpp,5
+HOLYC_CPP KeyDevInitHC,KeyDevInit,0,1
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

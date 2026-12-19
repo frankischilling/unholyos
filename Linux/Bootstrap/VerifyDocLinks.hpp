@@ -138,6 +138,24 @@ static void VerifyDocLinks(const CFiles &dvd)
   check("Doc/Source/Kernel/Mem/MemPag.HC,153","MemPagTaskFree");
   check("Doc/Source/Kernel/Sched.HC,38","TaskFocusNext");
   check("Doc/Source/Kernel/Sched.HC,314","TaskQueInsChild");
+  check("Doc/Source/Kernel/KeyDev.HC,88","KDRawPutKey");
+  check("Doc/Source/Kernel/KeyDev.HC,97","KDRawPutS");
+  check("Doc/Source/Kernel/KeyDev.HC,108","KDInputFilterPutKey");
+  check("Doc/Source/Kernel/KeyDev.HC,117","KDInputFilterPutS");
+  check("Doc/Source/Kernel/KeyDev.HC,128","CtrlAltDel");
+  check("Doc/Source/Kernel/KeyDev.HC,133","CtrlAltC");
+  check("Doc/Source/Kernel/KeyDev.HC,138","CtrlAltD");
+  check("Doc/Source/Kernel/KeyDev.HC,148","CtrlAltF");
+  check("Doc/Source/Kernel/KeyDev.HC,153","CtrlAltM");
+  check("Doc/Source/Kernel/KeyDev.HC,158","CtrlAltN");
+  check("Doc/Source/Kernel/KeyDev.HC,163","CtrlAltT");
+  check("Doc/Source/Kernel/KeyDev.HC,168","CtrlAltV");
+  check("Doc/Source/Kernel/KeyDev.HC,173","CtrlAltX");
+  check("Doc/Source/Kernel/KeyDev.HC,201","KeyDevInit");
+  check("Doc/Source/Kernel/SerialDev/Keyboard.HC,45","KbdCmdFlush");
+  check("Doc/Source/Kernel/SerialDev/Keyboard.HC,301","KbdBuildSC");
+  check("Doc/Source/Kernel/SerialDev/Keyboard.HC,388","KbdPktRead");
+  check("Doc/Source/Kernel/SerialDev/Keyboard.HC,441","KbdHndlr");
   check("Doc/Source/Kernel/StrPrint.HC,20","OutStr");
   check("Doc/Source/Kernel/StrPrint.HC,56","MPrintQ");
   check("Doc/Source/Kernel/StrPrint.HC,113","MPrintq");
@@ -768,6 +786,15 @@ static void VerifyDocLinks(const CFiles &dvd)
   adapter_source("MemPagFree","Kernel/Mem/MemPag",true);
   for (const char *name:{"TaskFocusNext","TaskQueIns","TaskQueRem","TaskQueInsChild"})
     adapter_source(name,"Kernel/Sched");
+  for (const char *name:{"KDRawPutKey","KDRawPutS","KDInputFilterPutKey","KDInputFilterPutS",
+                         "CtrlAltDel","CtrlAltC","CtrlAltD","CtrlAltF","CtrlAltM","CtrlAltN",
+                         "CtrlAltT","CtrlAltV","CtrlAltX","CtrlAltCBSet","KeyDevAdd","KeyDevRem"})
+    adapter_source(name,"Kernel/KeyDev");
+  adapter_source("KeyDevInit","Kernel/KeyDev",true);
+  for (const char *name:{"KbdCmdFlush","KbdPktRead"})
+    adapter_source(name,"Kernel/SerialDev/Keyboard",true);
+  for (const char *name:{"KbdBuildSC","KbdHndlr"})
+    adapter_source(name,"Kernel/SerialDev/Keyboard");
   for (const char *name:{"SPutChar","OutStr","MPrintQ","MPrintq"})
     adapter_source(name,"Kernel/StrPrint");
   adapter_source("ArcDetermineCompressionType","Kernel/Compress");

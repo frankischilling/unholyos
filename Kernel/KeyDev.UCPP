@@ -116,16 +116,23 @@ extern "C" void CtrlAltCBSetCpp(uint8_t ch, uintptr_t hndlr, const char *no_shif
   Free(old_shift);
 }
 
-bool KeyDevInit()
+extern "C" bool KeyDevInit()
 {
-  auto *heap = adam_task->data_heap;
+  auto *heap=CurrentTask()->data_heap;
   keydev.fp_ctrl_alt_cbs = reinterpret_cast<uintptr_t *>(CAlloc(26 * sizeof(uintptr_t), heap));
   keydev.ctrl_alt_no_shift_descs = reinterpret_cast<char **>(CAlloc(26 * sizeof(char *), heap));
   keydev.ctrl_alt_shift_descs = reinterpret_cast<char **>(CAlloc(26 * sizeof(char *), heap));
-  auto &head = keydev.put_key_head;
-  QueInit(head.next, head.last);
+  keydev.ctrl_alt_in_irq_flags=0;
+  auto &head=keydev.put_key_head;
+  head={};
+  QueInit(head.next,head.last);
   if (!keydev.fp_ctrl_alt_cbs || !keydev.ctrl_alt_no_shift_descs ||
       !keydev.ctrl_alt_shift_descs)
+    return false;
+  if (!KeyDevAddCpp(reinterpret_cast<uintptr_t>(KDInputFilterPutKeyHC),
+                    reinterpret_cast<uintptr_t>(KDInputFilterPutSHC),0x40000000,false) ||
+      !KeyDevAddCpp(reinterpret_cast<uintptr_t>(KDRawPutKeyHC),
+                    reinterpret_cast<uintptr_t>(KDRawPutSHC),0x60000000,false))
     return false;
   CtrlAltCBSetCpp('C', reinterpret_cast<uintptr_t>(CtrlAltCHC),
                   "Cmd /Break Execution", nullptr, true);
@@ -149,10 +156,7 @@ bool KeyDevInit()
   if (sys_efi.frame)
     CtrlAltCBSetCpp('Y',reinterpret_cast<uintptr_t>(CtrlAltYHC),
                     "Cmd /Cycle EFI brightness",nullptr,false);
-  return KeyDevAddCpp(reinterpret_cast<uintptr_t>(KDInputFilterPutKeyHC),
-                     reinterpret_cast<uintptr_t>(KDInputFilterPutSHC), 0x40000000, false) &&
-         KeyDevAddCpp(reinterpret_cast<uintptr_t>(KDRawPutKeyHC),
-                     reinterpret_cast<uintptr_t>(KDRawPutSHC), 0x60000000, false);
+  return true;
 }
 
 // A callback can yield, remove itself or replace the next hook.
@@ -165,6 +169,15 @@ static CKeyDevEntry *KeyDevNext(CKeyDevEntry *next,int64_t priority,uint64_t cha
       next=next->next;
   }
   return next;
+}
+
+// Before a document is open, mirror unhandled output on the boot console.
+static bool KeyDevSerial()
+{
+  auto *task=CurrentTask();
+  if (task->task_flags&TASKF_INPUT_FILTER_TASK)
+    task=task->parent_task;
+  return !task || !task->put_doc || task->put_doc->doc_signature!=DOC_SIGNATURE_VAL;
 }
 
 extern "C" void PutS(const char *text)
@@ -186,16 +199,18 @@ extern "C" void PutS(const char *text)
     auto priority=entry->priority;
     if (auto put_s = entry->put_s) {
       if (CallHolyC1(put_s,reinterpret_cast<uintptr_t>(text)))
-        break;
+        return;
     } else if (auto put_key = entry->put_key) {
       bool handled = false;
       for (const auto *p = reinterpret_cast<const uint8_t *>(text); *p; p++)
         handled |= CallHolyC2(put_key,*p,0)!=0;
       if (handled)
-        break;
+        return;
     }
     entry=KeyDevNext(next,priority,changes);
   }
+  if (KeyDevSerial())
+    SerialPutS(text);
 }
 
 // Although PutKey is U0, HeapRep falls through after PutChars and exposes
@@ -223,6 +238,10 @@ extern "C" uint64_t PutKeyCpp(int64_t ch, int64_t sc)
     }
     entry=KeyDevNext(next,priority,changes);
   }
+  if (!(sc&SCF_KEY_DESC) && KeyDevSerial()) {
+    const char text[]{static_cast<char>(ch),0};
+    SerialPutS(text);
+  }
   return reinterpret_cast<uintptr_t>(&keydev.put_key_head);
 }
 
@@ -243,28 +262,22 @@ extern "C" bool KDInputFilterPutSCpp(const uint8_t *text)
   return true;
 }
 
-extern "C" bool KDRawPutSCpp(const char *text)
+extern "C" bool KDRawPutKeyCpp(int64_t ch,int64_t)
 {
-  if (IsRawCpp()) {
-    for (auto *p = reinterpret_cast<const uint8_t *>(text); *p; ++p)
-      RawPutChar(*p);
-  } else {
-    auto *task = CurrentTask();
-    if (task->task_flags & TASKF_INPUT_FILTER_TASK)
-      task = task->parent_task;
-    if (task && task->put_doc && task->put_doc->doc_signature == DOC_SIGNATURE_VAL)
-      return false;
-  }
+  if (!IsRawCpp())
+    return false;
+  RawPutChar(ch);
+  const char text[]{static_cast<char>(ch),0};
   SerialPutS(text);
   return true;
 }
 
-extern "C" bool KDRawPutKeyCpp(int64_t ch, int64_t)
+extern "C" bool KDRawPutSCpp(const char *text)
 {
-  const char text[]{static_cast<char>(ch), 0};
   if (!IsRawCpp())
-    return KDRawPutSCpp(text);
-  RawPutChar(ch);
+    return false;
+  for (auto *p=reinterpret_cast<const uint8_t *>(text); *p; ++p)
+    RawPutChar(*p);
   SerialPutS(text);
   return true;
 }
@@ -279,30 +292,18 @@ extern "C" uint64_t PutCharsCpp(uint64_t chars)
   return result;
 }
 
-void CtrlAltF(int64_t)
-{
-  auto *font=text.font;
-  text.font=text.aux_font;
-  text.aux_font=font;
-}
-
 extern "C" {
 uint64_t sys_ctrl_alt_flags;
 }
 
-static void CtrlAltDel(int64_t)
+extern "C" void CtrlAltDelCpp(int64_t)
 {
   __atomic_fetch_or(&sys_ctrl_alt_flags, 1U << CTRL_ALT_DEL, __ATOMIC_RELAXED);
 }
 
-void CtrlAltC(int64_t)
+extern "C" void CtrlAltCCpp(int64_t)
 {
   __atomic_fetch_or(&sys_ctrl_alt_flags, 1U << CTRL_ALT_C, __ATOMIC_RELAXED);
-}
-
-extern "C" void CtrlAltCCpp(int64_t sc)
-{
-  CtrlAltC(sc);
 }
 
 extern "C" void CtrlAltDCpp(int64_t)
@@ -317,9 +318,11 @@ extern "C" void CtrlAltDCpp(int64_t)
     BptSCpp(reinterpret_cast<uint8_t *>(*keydev.ctrl_alt_ret_addr), nullptr, true);
 }
 
-extern "C" void CtrlAltFCpp(int64_t sc)
+extern "C" void CtrlAltFCpp(int64_t)
 {
-  CtrlAltF(sc);
+  auto *font=text.font;
+  text.font=text.aux_font;
+  text.aux_font=font;
 }
 
 extern "C" void CtrlAltMCpp(int64_t)
@@ -370,8 +373,7 @@ void KbdCtrlAltKey(int64_t sc, bool in_irq)
 {
   const auto code = uint8_t(sc);
   if (code == SC_DELETE && !(sc & SCF_SHIFT)) {
-    if (in_irq)
-      CtrlAltDel(sc);
+    CtrlAltDelCpp(sc);
     return;
   }
   auto ch = code == SC_ESC ? 't' : code == SC_TAB ? 'n' : ScanCode2CharCpp(code);

@@ -405,6 +405,9 @@ bits of the C++ Boolean result before returning to HolyC.
 `Kernel/Mem/MemPag.asm`, `Kernel/Sched.asm`, `Adam/DolDoc/DocLink.asm`
 and `Adam/DolDoc/DocTerm.asm` use them for fixed-argument `HOLYC_CPP`
 entries. Each C++ call stays inside its named HolyC adapter.
+`Kernel/KInts.asm`, `Kernel/KLoad.asm` and `Adam/Gr/GrPrimatives.asm`
+share those frames for fixed calls with up to eight arguments. The
+interrupt handlers and the nine-argument `GrLineFat3` keep their own frames.
 `TaskValidate` and the common print calls from `StrPrint` through
 `PrintWarn` keep inline frames.
 The entry helper removes its own return address
@@ -536,6 +539,13 @@ lower levels to the original records. The public limit remains four.
 For a callback with multiple stars, `PrsFunPtr` keeps explicit loads
 of the intervening pointer cells. Unconditionally popping a dereference
 as in the original sent the indirect call to a stack address here.
+When an index reaches the final function pointer, `PrsUnaryModifier`
+consumes the pending star in `(*table[i])(arg)`. A second load there
+would treat the callback's first instructions as an address.
+`IndexedCallbackProbe.HC` exercises local and global tables, member access,
+two indices, default arguments and a nested call. `CtrlAltProbe.HC` calls
+the installed handlers through `keydev.fp_ctrl_alt_cbs` as in
+`Kernel/SerialDev/Keyboard.HC::KbdBuildSC`.
 `FunctionRecordsProbe.HC` checks the four signatures, results, stack
 and heap cleanup. The multi-level callback case still lacks a successful
 reference run.
@@ -8647,6 +8657,17 @@ priority above the one just visited. The input-filter and raw hooks
 register at kernel startup. DolDoc joins the chain from
 `Adam/DolDoc/MakeDoc.UCPP`.
 
+`KeyDevInit` clears the list head and interrupt mask before registering
+the input filter at priority 0x40000000 and raw output at 0x60000000.
+The Ctrl-Alt table stores the same HolyC addresses that the kernel exports.
+`KDRawPutKey` and `KDRawPutS` decline non-raw output even when the task
+has no document. After all hooks decline, `PutKey` and `PutS` can still
+send boot output to the serial console. This preserves the serial log
+while allowing hooks after raw output to accept keys and strings.
+`KeyDevInitProbe.HC` saves and restores the live device state. It checks
+the initial priorities, descriptors, raw-mode gate, late hooks and the
+messages from `KDInputFilterPutKey` and `KDInputFilterPutS`.
+
 [KeyDevListProbe.HC](../Linux/Fixtures/KeyDevListProbe.HC) checks list
 ownership, equal-priority replacement, per-character fallback, description
 filtering and insertion during both kinds of callback. On the original DVD,
@@ -8689,6 +8710,16 @@ state restored so HolyC code can sleep or yield. Debugger polling still
 drains the keyboard in the polling task, as in `GetKey` in
 `Kernel/SerialDev/Message.HC`. The scheduler handles native message
 routing and consumes staged input while the window manager is absent.
+The decoder clears `SCF_NEW_KEY` in both halves of a consumed chord,
+including a flag carried from the preceding interrupt. Ctrl-Alt-Delete
+sets the scheduler request in either pass. `ScanBuildProbe.HC` checks
+the direct `KbdBuildSC` and `KbdHndlr` calls with private queues, including
+an extended key and the separate merged and raw Shift bits.
+`make test-processor-services` runs these keyboard and callback probes
+as source and compiled modules. `make test-mouse-state` also exercises
+`KbdCmdFlush` and `KbdPktRead` with the emulated controller's output
+buffer in `KeyboardPortProbe.HC`.
+
 Unshifted callbacks follow the registered interrupt flag. The reference's
 shifted descriptor test
 runs in both passes, so a shifted chord can invoke the callback twice.
