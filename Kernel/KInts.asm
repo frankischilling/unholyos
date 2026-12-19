@@ -5,6 +5,7 @@ GLOBAL IRQKbd,IRQMsHard,IntEntryGetHC,IntEntrySetHC
 EXTERN IntEntryGet,IntEntrySet,IntDivZeroAP,IntMPCrashCpp
 
 %include "Kernel/KernelA.inc"
+HC_KERNEL_FRAMES EXTERN
 
 %define DEV_UNCACHED_ALIAS 0x10
 %define LAPIC_EOI 0xFEE000B0

@@ -54,6 +54,9 @@ $(eval $(call probe_project,PublicCallProbe,WinToTop WinFocus,$(PROCESSOR_TEST_I
 $(eval $(call probe_project,MemoryReportProbe,CmpCtrlSize,$(PROCESSOR_TEST_ISO)))
 $(eval $(call probe_project,TaskPageProbe,MemPagTaskAlloc MemPagTaskFree,$(PROCESSOR_TEST_ISO)))
 $(eval $(call probe_project,TaskLinkProbe,TaskQueInsChild TaskFocusNext,$(PROCESSOR_TEST_ISO)))
+$(eval $(call probe_project,KeyDevInitProbe,KeyDevInit KDRawPutKey KDRawPutS KDInputFilterPutKey KDInputFilterPutS,$(PROCESSOR_TEST_ISO)))
+$(eval $(call probe_project,CtrlAltProbe,CtrlAltDel CtrlAltC CtrlAltD CtrlAltF CtrlAltM CtrlAltN CtrlAltT CtrlAltV CtrlAltX,$(PROCESSOR_TEST_ISO)))
+$(eval $(call probe_project,ScanBuildProbe,KbdBuildSC KbdHndlr,$(PROCESSOR_TEST_ISO)))
 $(eval $(call probe_project,MathHelpersProbe,Min CeilI64,$(MATH_TEST_ISO) $(STARTUP_TEST_ISO)))
 $(eval $(call probe_project,MusicPrecision,Play MusicSettingsRst Beat MusicSetNoteLen tM,$(MUSIC_PRECISION_ISO) $(STARTUP_TEST_ISO)))
 $(eval $(call probe_project,StrScanProbe,StrScan,$(STRINGS_TEST_ISO) $(STARTUP_TEST_ISO)))
@@ -73,7 +76,9 @@ $(BOOT_TEST_MEDIA): $(BOOT_PROBE_LISTS) $(BOOT_PROBE_FILES) Linux/MakeBootMedia.
 FRAME_PTR_FILES := $(HASH_LOOKUP_PROBE) $(FRAME_PTR_PROBE) $(PROCESSOR_INTRINSIC_PROBE) \
                    Linux/Fixtures/RestoreRegsProbe.HC $(SCALAR_DEREF_PROBE) $(AGGREGATE_SCALAR_PROBE)
 PROCESSOR_FILES := $(PROCESSOR_SERVICES_PROBES) $(PUBLIC_CALL_PROBE) Linux/Fixtures/CallRegisterProbe.HC \
-                   Linux/Fixtures/TaskPageProbe.HC Linux/Fixtures/TaskLinkProbe.HC
+                   Linux/Fixtures/TaskPageProbe.HC Linux/Fixtures/TaskLinkProbe.HC \
+                   Linux/Fixtures/KeyDevInitProbe.HC Linux/Fixtures/CtrlAltProbe.HC \
+                   Linux/Fixtures/IndexedCallbackProbe.HC Linux/Fixtures/ScanBuildProbe.HC
 $(FRAME_PTR_TEST_ISO): $(FRAME_PTR_FILES)
 $(FRAME_PTR_TEST_ISO): private PROBE_INPUTS := $(FRAME_PTR_FILES)
 $(PROCESSOR_TEST_ISO): $(PROCESSOR_FILES)

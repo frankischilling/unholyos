@@ -1,4 +1,5 @@
 %include "Kernel/KernelA.inc"
+HC_KERNEL_FRAMES EXTERN
 
 GLOBAL GrPeekHC,GrLineGuestHC,GrBlot3GuestHC
 GLOBAL DCClipLineHC,GrPlot1HC,GrFloodFillRayHC,GrFillSemiCircleHC

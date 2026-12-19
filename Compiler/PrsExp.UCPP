@@ -936,6 +936,10 @@ extern "C" int64_t PrsUnaryModifierCpp(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **
       cc.coc.coc_head.last->ic_flags|=ICF_RES_TO_INT;
       ICAddCpp(cc,IC_MUL,0,c);
       ICAddCpp(cc,IC_ADD,0,c);
+      // Indexing a pointer table can reach the final function pointer.
+      // In (*table[i])(arg) the star calls it, without loading its code.
+      if ((old&CCF_FUN_EXP) && !(old&(CCF_ARRAY|CCF_RAX)) && c->ptr_stars_cnt==2)
+        PrsPopDerefCpp(ps);
       if (*dim)
         cc.flags|=CCF_RAX;
       else

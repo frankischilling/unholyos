@@ -32,7 +32,7 @@ bool KbdTableLinks(CTask &task)
 static bool ready;
 
 static uint64_t KbdBuildSC(uint8_t raw_byte, uint8_t &last_raw_byte,
-                           uint64_t last_sc, bool in_irq);
+                           uint64_t last_sc,bool in_irq,bool dispatch);
 
 bool KbdCmdSend(uint16_t port, uint8_t value)
 {
@@ -67,7 +67,7 @@ bool KbdCmdRead(uint8_t &value, bool auxiliary)
   return false;
 }
 
-void KbdCmdFlush()
+extern "C" void KbdCmdFlush()
 {
   if (auto freq = cnts.HPET_freq) {
     const auto start = HPET();
@@ -88,7 +88,7 @@ void KbdStageByte(uint8_t raw_byte)
   kbd.timestamp = now;
   static uint8_t last_raw_byte;
   static uint64_t last_sc;
-  last_sc = KbdBuildSC(raw_byte, last_raw_byte, last_sc, true);
+  last_sc=KbdBuildSC(raw_byte,last_raw_byte,last_sc,true,true);
   bool first = !FifoCnt(packet);
   FifoIns(packet, raw_byte);
   if (first && raw_byte == 0xE0)
@@ -355,7 +355,7 @@ static bool KbdCtrlAltDown(uint64_t sc)
 }
 
 static uint64_t KbdBuildSC(uint8_t raw_byte, uint8_t &last_raw_byte,
-                           uint64_t last_sc, bool in_irq)
+                           uint64_t last_sc,bool in_irq,bool dispatch)
 {
   if (raw_byte == 0xE0) {
     last_raw_byte = raw_byte;
@@ -408,17 +408,25 @@ static uint64_t KbdBuildSC(uint8_t raw_byte, uint8_t &last_raw_byte,
     }
     if ((flags & (SCF_CTRL | SCF_ALT)) == (SCF_CTRL | SCF_ALT)) {
       auto ch = ScanCode2CharCpp(code);
-      if (code == SC_ESC || code == SC_TAB || ('a' <= ch && ch <= 'z'))
+      if (code == SC_ESC || code == SC_TAB || ('a' <= ch && ch <= 'z')) {
+        flags&=~SCF_NEW_KEY;
         new_key = 0;
+      }
     }
   }
   flags |= new_key;
   const auto result = uint64_t(flags | sc) | (uint64_t(flags | sc_raw) << 32);
-  if (in_irq && KbdCtrlAltDown(result))
-    KbdCtrlAltKey(result, true);
+  if (dispatch && KbdCtrlAltDown(result))
+    KbdCtrlAltKey(result,in_irq);
   if (set_leds && !in_irq)
     KbdLEDsSet(flags, true);
   return result;
+}
+
+extern "C" void KbdBuildSCCpp(uint8_t raw_byte,uint8_t in_irq,uint8_t *last_raw_byte,
+                              uint64_t *last_sc)
+{
+  *last_sc=KbdBuildSC(raw_byte,*last_raw_byte,*last_sc,in_irq,true);
 }
 
 // A pending IRQ can outlive the byte consumed during controller setup.
@@ -428,7 +436,7 @@ bool KbdMsByteReady()
   return status!=0xFF && (status&1);
 }
 
-void KbdPktRead()
+extern "C" void KbdPktRead()
 {
   KbdStageByte(InU8(KBD_PORT));
 }
@@ -531,9 +539,9 @@ static bool KbdHndlr(bool dispatch_callbacks)
   auto flags = GetRFlags();
   if (BootAHCI() || sys_efi.dvd)
     asm volatile("cli" : : : "memory");
-  auto sc = KbdBuildSC(raw_byte, last_raw_byte, kbd.scan_code, false);
+  auto sc=KbdBuildSC(raw_byte,last_raw_byte,kbd.scan_code,false,false);
   if (raw_byte == 0xE0 && FifoRem(*kbd.fifo2, raw_byte))
-    sc = KbdBuildSC(raw_byte, last_raw_byte, sc, false);
+    sc=KbdBuildSC(raw_byte,last_raw_byte,sc,false,false);
   if (dispatch_callbacks && KbdCtrlAltDown(sc)) {
     // Task callbacks can sleep or yield.
     SetRFlags(flags);
@@ -558,6 +566,11 @@ static bool KbdHndlr(bool dispatch_callbacks)
   kbd.scan_code = sc;
   SetRFlags(flags);
   return true;
+}
+
+extern "C" void KbdHndlrCpp()
+{
+  KbdHndlr(true);
 }
 
 void KbdInputService(bool dispatch_callbacks)

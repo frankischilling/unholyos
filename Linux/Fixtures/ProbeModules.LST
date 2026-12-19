@@ -23,6 +23,10 @@ MemPhysicalProbe
 PagePoolProbe
 TaskPageProbe
 TaskLinkProbe
+KeyDevInitProbe
+CtrlAltProbe
+IndexedCallbackProbe
+ScanBuildProbe
 DefaultHeapPoolProbe
 HeapLogProbe
 MemoryReportProbe

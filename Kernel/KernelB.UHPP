@@ -127,7 +127,7 @@ bool KbdMsConfigure(bool auxiliary);
 extern "C" void KbdTypeMaticCpp(uint8_t delay);
 bool KbdCmdSend(uint16_t port, uint8_t value);
 bool KbdCmdRead(uint8_t &value, bool auxiliary = false);
-void KbdCmdFlush();
+extern "C" void KbdCmdFlush();
 void Ps2PktRead(uintptr_t **ret_addr = nullptr);
 void MsHardStageByte(uint8_t raw_byte);
 extern "C" bool MsHardDrvrInstall(int64_t dummy=0);
@@ -172,7 +172,7 @@ extern CGridGlbls ms_grid;
 extern "C" uint64_t PutKeyCpp(int64_t ch, int64_t sc);
 extern "C" uint64_t PutCharsCpp(uint64_t chars);
 extern "C" CKeyDevGlbls keydev;
-bool KeyDevInit();
+extern "C" bool KeyDevInit();
 extern "C" CKeyDevEntry *KeyDevAddCpp(uintptr_t put_key, uintptr_t put_s,
                                      int64_t priority, uint8_t key_descs);
 extern "C" void CtrlAltCBSetCpp(uint8_t ch, uintptr_t hndlr, const char *no_shift,
@@ -380,8 +380,6 @@ extern "C" void WinScrollNullCpp(CTask *task, CD3I64 *s);
 extern "C" void WinScrollRestoreCpp(CTask *task, CD3I64 *s);
 extern "C" void RefreshCpp(int64_t cnt, uint8_t force);
 extern "C" void GrScaleZoomCpp(uint64_t scale);
-void CtrlAltF(int64_t sc);
-void CtrlAltC(int64_t sc);
 extern "C" uint64_t sys_ctrl_alt_flags;
 extern "C" void BreakCpp();
 CTask *BreakFocusUser(CTask *next);

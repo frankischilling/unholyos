@@ -71,6 +71,9 @@ static void VerifyMouseState(CCharacterGraphicsTest &test)
   Check(packets.find("LED replies FA 1 DONE")!=packets.npos,
         ("Unexpected LED reply or scan count\n"+packets).c_str());
   std::cout << "Input packets 3FF DONE, repeat rate and Caps Lock replies matched\n";
+  test.upload(fs::absolute("Linux/Fixtures/KeyboardPortProbe.HC"),true,true,true);
+  test.wait_text("Keyboard ports F DONE");
+  std::cout<<"Keyboard ports F DONE, flush and extended packet staging matched\n";
   test.upload(fs::absolute("Linux/Fixtures/InputPollProbe.HC"), true, true, true);
   test.wait_text("Input polling FF DONE");
   std::cout << "Input polling FF DONE, IRQ and polling paths matched\n";
