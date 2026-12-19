@@ -74,20 +74,20 @@ bool W541Route(bool xhci,Read read,Write write)
 enum class CW541Connect { Attached, Empty, RoutingFailed };
 
 // Wait for 100 ms of continuous connection before resetting the port.
-// An empty RxDetect port may need another handoff on controllers whose
-// ports cannot be powered down individually.
+// PP controls logical attachment detection even when VBUS is hard-wired.
+// Confirm the port entered the off state before enabling it again.
 template<class Read,class Write,class Delay,class Reroute>
-CW541Connect W541Connect(uint32_t caps,bool switchable,Read read,Write write,
-                         Delay delay,Reroute reroute)
+CW541Connect W541Connect(bool switchable,Read read,Write write,Delay delay,Reroute reroute)
 {
   constexpr unsigned power=1<<9,connected=1,enabled=2,overcurrent=1<<3,reset=1<<4;
-  constexpr unsigned link=15<<5,detect=5<<5,per_port_power=1<<3;
+  constexpr unsigned link=15<<5,detect=5<<5;
   constexpr unsigned sample_ms=25,window=2000/sample_ms;
+  const unsigned limit=(switchable?3:2)*window;
   if (read()&overcurrent)
     return CW541Connect::Empty;
   write(power);
   unsigned stable=0;
-  for (unsigned i=0;i<=2*window;i++) {
+  for (unsigned i=0;i<=limit;i++) {
     uint32_t status=read();
     if (status&overcurrent)
       return CW541Connect::Empty;
@@ -97,21 +97,32 @@ CW541Connect W541Connect(uint32_t caps,bool switchable,Read read,Write write,
     } else {
       stable=0;
       // Never cycle an attached device or a port being reset.
-      if (i==window && ((caps&per_port_power) || switchable) &&
-          (status&(power|link|reset|enabled|connected))==(power|detect)) {
-        if (caps&per_port_power) {
+      if ((status&(power|link|reset|enabled|connected))==(power|detect)) {
+        if (i==window) {
           write(0);
-          read(); // Flush the posted power write before timing the off interval.
-          delay(200);
-        } else if (!reroute()) {
-          return CW541Connect::RoutingFailed;
+          status=read();
+          for (unsigned j=0;j<10 && (status&power) && !(status&overcurrent);j++) {
+            delay(5);
+            status=read();
+          }
+          if (status&overcurrent)
+            return CW541Connect::Empty;
+          if (!(status&power)) {
+            delay(200);
+            if (read()&overcurrent)
+              return CW541Connect::Empty;
+            write(power);
+          }
+        } else if (i==2*window && switchable) {
+          if (!reroute())
+            return CW541Connect::RoutingFailed;
+          if (read()&overcurrent)
+            return CW541Connect::Empty;
+          write(power);
         }
-        if (read()&overcurrent)
-          return CW541Connect::Empty;
-        write(power);
       }
     }
-    if (i<2*window)
+    if (i<limit)
       delay(sample_ms);
   }
   return CW541Connect::Empty;

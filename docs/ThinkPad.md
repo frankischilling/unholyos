@@ -195,15 +195,17 @@ the video format and configure the stream.
 At step 41, status `000002A0` means that USB 2 port 12 has power and
 is waiting for a device. The controller has yet to detect a connection.
 The driver samples the port every 25 ms and requires 100 ms of stable
-connection before reset. It waits up to four seconds. If the port is
-still empty in RxDetect halfway through, the driver makes one reconnect
-attempt. Controllers with independent power switching cycle that port for
-200 ms. The ThinkPad's Intel controller reports HCCPARAMS1 `0x200077C1`,
-with independent power switching disabled. There the driver releases the
-camera port to its companion controller for 200 ms and then routes it back
-to xHCI. It checks both transitions and preserves the other USB routing
-bits. Step 45 reports a routing transition that did not take effect. Its
-status is the Intel USB 2 routing register value.
+connection before resetting the port. It routes the camera to xHCI before
+the host controller reset. If the port stays empty in RxDetect, the driver
+tries a logical port power cycle. The ThinkPad's Intel controller reports
+HCCPARAMS1 `0x200077C1`, so this cycle cannot switch off VBUS independently.
+The driver confirms the logical off state before re-enabling detection.
+For a port that can switch controllers, a second retry hands it to the
+companion controller for 200 ms and then back to xHCI. It checks both
+transitions and preserves the other routing bits. The full wait is about
+six seconds. Step 41 reports the port state before controller reset, after
+startup and when the logical power-off was requested. Step 45 reports a
+routing transition that did not take effect.
 
 To check startup, run `ISightPreview;` in the terminal, confirm that
 the picture moves, press a key to stop and run it again. If either

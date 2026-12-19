@@ -3,7 +3,7 @@ $WW,1$$FG,5$$TX+CX,"ThinkPad W541"$$FG$
 The BIOS AHCI build starts at C:/Home on the SATA SSD. Open this guide with $FG,2$Ed("::/Doc/ThinkPad.DD");$FG$
 
 $FG,5$Camera$FG$
-Opening the camera resets the Intel xHCI controller. Other USB devices on that controller can disconnect. Finish any transfers first. If the camera port stays empty, the driver tries its USB 2 route again before giving up.
+Opening the camera resets the Intel xHCI controller. Other USB devices on that controller can disconnect. Finish any transfers first. If the camera port stays empty, the driver retries detection and prints the port state if the retries fail.
 
 From Home, type $FG,2$#include "WebCam.HC"$FG$ for a separate window. The $LK,"launcher",A="FI:::/Home/WebCam.HC"$ calls it iSight. Use normal zoom. Drag the title bar to move it or the lower right corner to resize it. Click in the window and press a key to stop.
 

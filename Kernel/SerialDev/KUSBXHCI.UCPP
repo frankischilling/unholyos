@@ -1,6 +1,8 @@
 #include "../KernelB.UHPP"
 #include "KUSBVideo.UHPP"
 
+extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);
+
 // W541 integrated high-speed UVC camera. One slot, control endpoint and
 // isochronous IN endpoint. xHCI sections 4.3, 4.8, 6.2 and 6.4.
 namespace {
@@ -205,6 +207,14 @@ unsigned Controller()
   regs[0]=0;
   if (!Wait(regs[1],1,1,100))
     return Failure(38,regs[1]);
+  auto *camera_port=regs+0x100+4*(root-1);
+  uint32_t before_reset=*camera_port;
+  auto read_route=[] {return PCIReadU32(0,20,0,0xD0);};
+  auto write_route=[](uint32_t route) {PCIWriteU32(0,20,0,0xD0,route);};
+  bool switchable=PCIReadU32(0,20,0,0xD4)&W541_CAMERA_ROUTE;
+  // Route the PHY before HCRST so the USB 2 port starts in xHCI's domain.
+  if (switchable && !W541Route(true,read_route,write_route))
+    return Failure(45,read_route());
   regs[0]=2;
   BusyCpp(1000); // Intel requires a quiet interval after HCRST.
   if (!Wait(regs[0],2,0,1000) || !Wait(regs[1],1<<11,0,1000))
@@ -212,7 +222,7 @@ unsigned Controller()
   op=regs;
   door=cap+db/4;
   intr=cap+rt/4+8;
-  port=op+0x100+4*(root-1);
+  port=camera_port;
   command_pos=control_pos=event_pos=0;
   event_cycle=command_cycle=1;
   dma->dcbaa[1]=Addr(dma->output);
@@ -227,9 +237,6 @@ unsigned Controller()
   op[0]=1;
   if (!Wait(op[1],1,0,100))
     return Failure(40,op[1]);
-  auto read_route=[] {return PCIReadU32(0,20,0,0xD0);};
-  auto write_route=[](uint32_t route) {PCIWriteU32(0,20,0,0xD0,route);};
-  bool switchable=PCIReadU32(0,20,0,0xD4)&W541_CAMERA_ROUTE;
   if (switchable && !W541Route(true,read_route,write_route))
     return Failure(45,read_route());
   auto reconnect=[&] {
@@ -240,12 +247,21 @@ unsigned Controller()
     bool restored=W541Route(true,read_route,write_route);
     return released && restored;
   };
-  auto connection=W541Connect(cap[4],switchable,[] {return *port;},[](uint32_t v) {*port=v;},
+  uint32_t after_start=*port;
+  uint32_t power_off=UINT32_MAX;
+  auto connection=W541Connect(switchable,[] {return *port;},[&](uint32_t value) {
+                                *port=value;
+                                if (!value)
+                                  power_off=*port;
+                              },
                               [](unsigned ms) {BusyCpp(ms*1000);},reconnect);
   if (connection==CW541Connect::RoutingFailed)
     return Failure(45,read_route());
-  if (connection!=CW541Connect::Attached)
+  if (connection!=CW541Connect::Attached) {
+    const uint64_t args[]{root,before_reset,after_start,power_off,read_route()};
+    PrintCpp("xHCI port %d before/started/off %08X %08X %08X route %08X\n",5,args);
     return Failure(41,*port);
+  }
   *port=(1<<9)|(1<<4);
   if (!Wait(*port,0x13,3,500) || ((*port>>10)&15)!=3)
     return Failure(42,*port);
