@@ -418,7 +418,7 @@ static CFile *FOpen2(const char *filename,const char *flags,int64_t cnt,
     return nullptr;
   f->clus = f->file_clus_num = INVALID_CLUS;
   f->max_blk = cnt > 0 ? cnt - 1 : INT64_MAX;
-  auto *full_name = FileNameAbs(filename, task);
+  auto *full_name=FileNameAbsChecked(filename,task,0,error);
   if (full_name && *full_name && full_name[1] == ':')
     f->dv = PathDrive(task, *full_name);
   f->dv=DrvChkCpp(f->dv,false);

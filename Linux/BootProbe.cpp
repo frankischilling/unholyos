@@ -212,6 +212,10 @@ void BootOpcodeResourceReport(const CDrv &dvd)
     return;
   }
 
+  // Drv2Let checks the current drive even for ::/Compiler/OpCodes.DD.
+  bd.bd_signature=BD_SIGNATURE_VAL;
+  bd.flags|=BDF_INITIALIZED;
+  ram.dv_signature=DRV_SIGNATURE_VAL;
   auto *drive = task.cur_dv;
   auto *dir = task.cur_dir;
   const auto boot = blkdev.boot_drv_let;

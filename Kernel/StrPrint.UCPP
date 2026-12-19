@@ -29,6 +29,15 @@ struct CPrintArgs
     count--;
     return *argv++;
   }
+
+  uint64_t TakeFlag()
+  {
+    if (!argv || count<=0) {
+      error=STR_PRINT_ERROR;
+      return 0;
+    }
+    return Take();
+  }
 };
 
 class CPrintOut
@@ -138,7 +147,7 @@ static int64_t PrintWidth(const char *&fmt, CPrintArgs &args)
   int64_t n = PrintNumber(fmt);
   if (*fmt == '*') {
     fmt++;
-    return static_cast<int64_t>(args.Take());
+    return static_cast<int64_t>(args.TakeFlag());
   }
   return n;
 }
@@ -184,7 +193,7 @@ static CPrintFmt PrintFlags(const char *&fmt, CPrintArgs &args)
         spec.flags |= PRTF_QUESTION;
       } else if (*fmt == '*') {
         fmt++;
-        spec.aux = args.Take();
+        spec.aux = args.TakeFlag();
       } else {
         if (*fmt == '-') {
           fmt++;
@@ -735,10 +744,12 @@ extern "C" char *StrPrintBuf(char *dst, size_t size, const char *fmt, int64_t ar
       continue;
     }
     auto spec = PrintFlags(fmt, args);
+    // A missing width or precision leaves the supplied buffer unterminated.
+    if (args.error)
+      RaiseHolyC(args.error);
     if (!*fmt)
       break;
-    if (!args.error)
-      OutFormatted(out, *fmt++, spec, args, dst != nullptr);
+    OutFormatted(out, *fmt++, spec, args, dst != nullptr);
   }
   auto *result = out.Finish();
   if (args.error || !result) {
@@ -755,6 +766,41 @@ extern "C" char *StrPrintJoin(char *dst, const char *fmt, int64_t argc,
                               const uint64_t *argv)
 {
   return StrPrintBuf(dst, SIZE_MAX, fmt, argc, argv);
+}
+
+// DskStrA.HC and DskDirB.HC pass path components to CatPrint without
+// arguments. The output can only shrink. Report missing arguments to the
+// caller so it can release the path buffers before raising StrPrint.
+bool StrPrintNoArgs(char *text)
+{
+  CPrintArgs args{nullptr,0,0};
+  while (*text && *text!='%')
+    text++;
+  const char *fmt=text;
+  while (*fmt) {
+    if (*fmt!='%') {
+      *text++=*fmt++;
+      continue;
+    }
+    fmt++;
+    PrintFlags(fmt,args);
+    if (args.error)
+      return false;
+    if (!*fmt)
+      break;
+    switch (*fmt++) {
+      case '%':
+        *text++='%';
+        break;
+      case 'F': case 'Q': case 'q': case 'D': case 'T':
+      case 's': case 'S': case 'z': case 'Z': case 'c': case 'C':
+      case 'p': case 'P': case 'd': case 'u': case 'f': case 'e':
+      case 'g': case 'n': case 'X': case 'x': case 'b': case 'B':
+        return false;
+    }
+  }
+  *text=0;
+  return true;
 }
 
 extern "C" char *CatPrintCpp(char *dst, const char *fmt, int64_t argc,

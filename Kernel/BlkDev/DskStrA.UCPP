@@ -163,11 +163,17 @@ static char *LastSlash(char *path)
   return slash;
 }
 
-char *DirNameAbs(const char *name, const CTask &task)
+char *DirNameAbsChecked(const char *name,const CTask &task,uint64_t &error)
 {
-  auto *hc = task.data_heap;
+  error=0;
+  auto *hc=task.data_heap;
   if (!task.cur_dir || !*task.cur_dir)
-    return StrNew(name, hc);
+    return StrNew(name,hc);
+  // Drv2Let runs before even an explicit drive prefix in DskStrA.HC.
+  if (!DrvChkCpp(task.cur_dv,false)) {
+    error=0x767244; // Drv
+    return nullptr;
+  }
   auto *input = PathTrim(name, hc);
   if (!input)
     return nullptr;
@@ -182,7 +188,7 @@ char *DirNameAbs(const char *name, const CTask &task)
     return nullptr;
   }
 
-  char drive = task.cur_dv ? task.cur_dv->drv_let : BootLetter();
+  char drive=task.cur_dv->drv_let;
   auto *p = input;
   const char *cwd = task.cur_dir;
   if (*p && p[1] == ':') {
@@ -199,11 +205,12 @@ char *DirNameAbs(const char *name, const CTask &task)
   size_t len = StrLen(path);
   while (*p) {
     auto *part = p;
-    while (*p && *p != '/')
-      p++;
-    size_t size = p - part;
+    bool format=false;
+    while (*p && *p!='/')
+      format|=*p++=='%';
+    size_t size=p-part;
     if (*p)
-      p++;
+      *p++=0;
     if (!size) {
       len = 1;
       path[0] = '/';
@@ -217,9 +224,18 @@ char *DirNameAbs(const char *name, const CTask &task)
       MemCpy(path, home + 2, home_len);
       len = home_len;
     } else if (size != 1 || *part != '.') {
-      if (len > 1)
-        path[len++] = '/';
-      MemCpy(path + len, part, size);
+      if (format) {
+        if (!StrPrintNoArgs(part)) {
+          Free(input);
+          Free(res);
+          error=STR_PRINT_ERROR;
+          return nullptr;
+        }
+        size=StrLen(part);
+      }
+      if (len>1)
+        path[len++]='/';
+      MemCpy(path+len,part,size);
       len += size;
     }
   }
@@ -230,15 +246,22 @@ char *DirNameAbs(const char *name, const CTask &task)
   return res;
 }
 
-char *FileNameAbs(const char *name, const CTask &task, uint64_t flags)
+char *DirNameAbs(const char *name,const CTask &task)
 {
-  auto *hc = task.data_heap;
+  uint64_t error;
+  return DirNameAbsChecked(name,task,error);
+}
+
+char *FileNameAbsChecked(const char *name,const CTask &task,uint64_t flags,uint64_t &error)
+{
+  error=0;
+  auto *hc=task.data_heap;
   auto *input = PathTrim(name, hc);
   if (!input)
     return nullptr;
   auto *body = *input && input[1] == ':' ? input + 2 : input;
   auto *slash = LastSlash(body);
-  const char *file = slash ? slash + 1 : body;
+  char *file=slash ? slash+1 : body;
   char root[4]{};
   if (body != input) {
     root[0] = input[0];
@@ -248,9 +271,13 @@ char *FileNameAbs(const char *name, const CTask &task, uint64_t flags)
     root[body - input] = '/';
   if (slash)
     *slash = 0;
-  auto *dir = DirNameAbs(slash && slash != body ? input : root, task);
-  char *res = nullptr;
-  if (dir) {
+  auto *dir=DirNameAbsChecked(slash && slash!=body ? input : root,task,error);
+  char *res=nullptr;
+  if (dir && !StrPrintNoArgs(file))
+    error=STR_PRINT_ERROR;
+  else if (dir && (flags&~FUG_FILE_FIND))
+    error=0x465546; // FUF
+  else if (dir) {
     size_t len = StrLen(dir);
     res = Join(dir, len && dir[len - 1] == '/' ? "" : "/", file, "", hc);
   }
@@ -277,6 +304,12 @@ char *FileNameAbs(const char *name, const CTask &task, uint64_t flags)
     }
   }
   return res;
+}
+
+char *FileNameAbs(const char *name,const CTask &task,uint64_t flags)
+{
+  uint64_t error;
+  return FileNameAbsChecked(name,task,flags,error);
 }
 
 extern "C" CDirEntry *Cd2DirEntryCpp(CDirEntry *tmpde, const char *abs_name)
@@ -384,6 +417,24 @@ extern "C" char *FileNameAbsCpp(const char *name, uint64_t flags)
   return FileNameAbs(name, *CurrentTask(), flags);
 }
 
+extern "C" char *DirNameAbsGuestCpp(const char *name)
+{
+  uint64_t error;
+  auto *res=DirNameAbsChecked(name,*CurrentTask(),error);
+  if (error)
+    RaiseHolyC(error);
+  return res;
+}
+
+extern "C" char *FileNameAbsGuestCpp(const char *name,uint64_t flags)
+{
+  uint64_t error;
+  auto *res=FileNameAbsChecked(name,*CurrentTask(),flags,error);
+  if (error)
+    RaiseHolyC(error);
+  return res;
+}
+
 static char *DirCurChecked(const CTask *task,void *mem_task,bool *bad_drive)
 {
   if (!task)
@@ -415,11 +466,11 @@ extern "C" char *DirCurGuestCpp(const CTask *task,void *mem_task)
 }
 
 static char *DirFileChecked(const char *dirname,const char *name,
-                            const char *extension,bool *bad_drive)
+                            const char *extension,uint64_t &error)
 {
   const auto &task = *CurrentTask();
   auto *hc = task.data_heap;
-  auto *dir = DirNameAbs(dirname, task);
+  auto *dir=DirNameAbsChecked(dirname,task,error);
   if (!dir)
     return nullptr;
   const char *ext = extension ? extension : "";
@@ -427,8 +478,10 @@ static char *DirFileChecked(const char *dirname,const char *name,
   char *fallback = nullptr;
   if (suffix) {
     auto *slash = LastSlash(dir);
-    while (slash && !IsDirChecked(dir,bad_drive)) {
-      if (bad_drive && *bad_drive) {
+    bool bad_drive=false;
+    while (slash && !IsDirChecked(dir,&bad_drive)) {
+      if (bad_drive) {
+        error=0x767244; // Drv
         slash=nullptr;
         break;
       }
@@ -463,15 +516,16 @@ static char *DirFileChecked(const char *dirname,const char *name,
 extern "C" char *DirFileCpp(const char *dirname,const char *name,
                             const char *extension)
 {
-  return DirFileChecked(dirname,name,extension,nullptr);
+  uint64_t error;
+  return DirFileChecked(dirname,name,extension,error);
 }
 
 extern "C" char *DirFileGuestCpp(const char *dirname,const char *name,
                                  const char *extension)
 {
-  bool bad_drive=false;
-  auto *res=DirFileChecked(dirname,name,extension,&bad_drive);
-  if (bad_drive)
-    RaiseHolyC(0x767244); // Drv
+  uint64_t error;
+  auto *res=DirFileChecked(dirname,name,extension,error);
+  if (error)
+    RaiseHolyC(error);
   return res;
 }

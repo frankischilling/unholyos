@@ -21,7 +21,9 @@ bool CmpAdamSourceLinks(CHashTable *table)
         DiskCache,DiskDriver,FileStream,DiskDirContext,DiskDirNew,DiskFileAttributes,
         DiskDirEntries,DiskFileLookup,DiskWholeFile,DiskTreeLookup,
         LowDskBlkDev,LowDskBlk,LowDskClus,LowDskCopy,LowDskDrv,
-        LowFileSysFAT,LowDskStrB,LowFileSysRedSea,DiskInstall,DiskAdd};
+        LowFileSysFAT,LowDskStrB,LowFileSysRedSea,DiskInstall,DiskAdd,
+        PathStrings,PathDrive,PathDir,PathLinks,PathLine,PathTemp,
+        CmdDirectory,CmdCopy,CmdDrive,CmdMap,CmdReport};
   const struct {
     const char *file,*index;
   } sections[]{
@@ -172,8 +174,19 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"Doc/Source/Kernel/BlkDev/FileSysRedSea.HC.Z","File/Low Level"},
     {"Doc/Source/Kernel/BlkDev/DskAddDev.HC.Z","Install"},
     {"Doc/Source/Kernel/BlkDev/DskAddDev.HC.Z","File/System"},
+    {"Doc/Source/Kernel/BlkDev/DskStrA.HC.Z","File/FileNames"},
+    {"Doc/Source/Kernel/BlkDev/DskDrv.HC.Z","File/FileNames"},
+    {"Doc/Source/Kernel/BlkDev/DskDirB.HC.Z","File/FileNames"},
+    {"Doc/Source/Kernel/BlkDev/DskDirA.HC.Z","File/FileNames"},
+    {"Doc/Source/Kernel/EdLite.HC.Z","File/FileNames"},
+    {"Doc/Source/Kernel/BlkDev/DskStrA.HC.Z","File/FileNames;Misc"},
+    {"Doc/Source/Kernel/BlkDev/DskDirB.HC.Z","File/Cmd Line (Typically);Cmd Line (Typically)"},
+    {"Doc/Source/Kernel/BlkDev/DskCopy.HC.Z","File/Cmd Line (Typically);Cmd Line (Typically)"},
+    {"Doc/Source/Kernel/BlkDev/DskDrv.HC.Z","File/Cmd Line (Typically);Cmd Line (Typically)"},
+    {"Doc/Source/Kernel/BlkDev/DskDrv.HC.Z","File/Cmd Line (Typically);Cmd Line (Typically);Install"},
+    {"Doc/Source/Kernel/BlkDev/DskDrv.HC.Z","Info;File/Cmd Line (Typically);Cmd Line (Typically);Install"},
   };
-  static_assert(sizeof(sections)/sizeof(*sections)==DiskAdd+1);
+  static_assert(sizeof(sections)/sizeof(*sections)==CmdReport+1);
   // These links open Terry A. Davis's original declarations and help comments.
   const struct {
     const char *name;
@@ -236,6 +249,35 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"RedSeaFreeClus",248,LowFileSysRedSea,false},
     {"DrvEnable",170,DiskInstall,true},
     {"BlkDevAdd",27,DiskAdd,false},
+    {"Cd2DirEntry",221,PathStrings,false},
+    {"DirCur",281,PathStrings,true},
+    {"DirFile",294,PathStrings,true},
+    {"DirNameAbs",108,PathStrings,true},
+    {"DrvIsWritable",206,PathDrive,true},
+    {"ExtChg",203,PathStrings,true},
+    {"ExtDft",212,PathStrings,true},
+    {"FileExtDot",1,PathStrings,true},
+    {"FileExtRem",10,PathStrings,true},
+    {"FileNameAbs",171,PathStrings,true},
+    {"FileNameChk",249,PathStrings,true},
+    {"FilesFindMatch",40,PathStrings,true},
+    {"IsDir",87,PathDir,true},
+    {"IsDotC",31,PathStrings,true},
+    {"IsDotZ",22,PathStrings,true},
+    {"PutDirLink",197,PathLinks,true},
+    {"PutFileLink",160,PathLinks,true},
+    {"ToFileLine",303,PathLine,true},
+    {"ToggleZorNotZ",265,PathStrings,true},
+    {"FileNameTmpTxt",276,PathTemp,true},
+    {"Cd",9,CmdDirectory,true},
+    {"Del",82,CmdCopy,true},
+    {"Dir",102,CmdDirectory,true},
+    {"DirMk",162,CmdDirectory,true},
+    {"Drv",263,CmdDrive,true},
+    {"DskChg",237,CmdDrive,true},
+    {"HomeSet",1,CmdDirectory,true},
+    {"DrvMap",252,CmdMap,true},
+    {"DrvRep",331,CmdReport,true},
     {"adam_task",8,TaskGlobals,true,HTT_GLBL_VAR},
     {"sys_num_spawned_tasks",9,TaskGlobals,true,HTT_GLBL_VAR},
     {"Bsf",10,Bits,true},

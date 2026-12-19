@@ -31,13 +31,14 @@ static bool CopySingleZ(const char *f1,const char *f2)
 
 constexpr int64_t COPY_BUF_BLKS=0x80;
 
-bool CopySingle(const char *f1,const char *f2,bool dvd_align)
+static bool CopySingleChecked(const char *f1,const char *f2,bool dvd_align,uint64_t &error)
 {
   if (!f1 || !f2)
     return false;
   auto &task=*CurrentTask();
-  auto *absf1=FileNameAbs(f1,task),*absf2=FileNameAbs(f2,task);
-  bool valid=absf1 && absf2 &&
+  auto *absf1=FileNameAbsChecked(f1,task,0,error);
+  auto *absf2=absf1 ? FileNameAbsChecked(f2,task,0,error) : nullptr;
+  bool valid=absf2 &&
       StrCmpCpp(reinterpret_cast<uint8_t *>(absf1),
                 reinterpret_cast<uint8_t *>(absf2));
   Free(absf1);
@@ -82,9 +83,19 @@ bool CopySingle(const char *f1,const char *f2,bool dvd_align)
   return res;
 }
 
+bool CopySingle(const char *f1,const char *f2,bool dvd_align)
+{
+  uint64_t error=0;
+  return CopySingleChecked(f1,f2,dvd_align,error);
+}
+
 extern "C" uint64_t CopySingleCpp(const char *f1,const char *f2)
 {
-  return CopySingle(f1,f2,false);
+  uint64_t error=0;
+  auto res=CopySingleChecked(f1,f2,false,error);
+  if (error)
+    RaiseHolyC(error);
+  return res;
 }
 
 static int64_t DelChecked(const char *mask,uint8_t make_mask,

@@ -4,7 +4,10 @@ extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 
 extern "C" void HomeSetCpp(const char *dirname)
 {
-  auto *abs = DirNameAbs(dirname, *CurrentTask());
+  uint64_t error;
+  auto *abs=DirNameAbsChecked(dirname,*CurrentTask(),error);
+  if (error)
+    RaiseHolyC(error);
   if (!abs)
     return;
   auto *home = StrNew(abs, adam_task->data_heap);
@@ -15,7 +18,7 @@ extern "C" void HomeSetCpp(const char *dirname)
   }
 }
 
-uint64_t CdChecked(const char *name,uint8_t make_dirs,bool *bad_drive)
+static uint64_t Cd2(const char *name,uint8_t make_dirs,bool *bad_drive,uint64_t *error)
 {
   if (!name)
     name = "~";
@@ -65,8 +68,9 @@ uint64_t CdChecked(const char *name,uint8_t make_dirs,bool *bad_drive)
   bool res = true;
   for (char *part = input; *part && res;) {
     char *end = part;
-    while (*end && *end != '/')
-      end++;
+    bool format=false;
+    while (*end && *end!='/')
+      format|=*end++=='%';
     size_t size = end - part;
     if (*end)
       *end++ = 0;
@@ -126,7 +130,16 @@ uint64_t CdChecked(const char *name,uint8_t make_dirs,bool *bad_drive)
         }
       }
       if (exists) {
-        len = pos + size;
+        // RedSeaCd and FAT32Cd look up the original name. Only the
+        // successful CatPrint into the new current directory formats it.
+        if (format && !StrPrintNoArgs(dir+pos)) {
+          Free(dir);
+          Free(input);
+          if (error)
+            *error=STR_PRINT_ERROR;
+          return false;
+        }
+        len=pos+(format ? StrLen(dir+pos) : size);
       } else {
         dir[len] = 0;
         res = false;
@@ -145,6 +158,11 @@ uint64_t CdChecked(const char *name,uint8_t make_dirs,bool *bad_drive)
   return res;
 }
 
+uint64_t CdChecked(const char *name,uint8_t make_dirs,bool *bad_drive)
+{
+  return Cd2(name,make_dirs,bad_drive,nullptr);
+}
+
 extern "C" uint64_t CdCpp(const char *name,uint8_t make_dirs)
 {
   return CdChecked(name,make_dirs,nullptr);
@@ -153,7 +171,10 @@ extern "C" uint64_t CdCpp(const char *name,uint8_t make_dirs)
 extern "C" uint64_t CdGuestCpp(const char *name,uint8_t make_dirs)
 {
   bool bad_drive=false;
-  auto res=CdChecked(name,make_dirs,&bad_drive);
+  uint64_t error=0;
+  auto res=Cd2(name,make_dirs,&bad_drive,&error);
+  if (error)
+    RaiseHolyC(error);
   if (bad_drive)
     RaiseHolyC(0x767244); // Drv
   return res;
