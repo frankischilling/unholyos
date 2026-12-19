@@ -20,6 +20,7 @@ DebugExtensionProbe
 TimerProfilerProbe
 KernelMiscProbe
 MemPhysicalProbe
+MemInitProbe
 PagePoolProbe
 TaskPageProbe
 TaskLinkProbe

@@ -6453,6 +6453,16 @@ buckets for small writes and leaves the LRU order intact. It walks the
 queue backwards for large transfers, input that overlaps cached records
 and failed writes. A failed write invalidates the affected entries.
 
+`Kernel/Mem/BlkPool.asm` and `Kernel/Mem/MemPhysical.asm` adapt HolyC
+calls to the corresponding C++ files. `BlkPoolsInit` takes the task
+from FS when it attaches the first data pool. `Mem32DevInit` and
+`Mem32DevIns` allocate range records from Adam's data heap. The
+insertion test compares the two end addresses as in Terry A. Davis's
+`Kernel/Mem/MemPhysical.HC`. The native boot path also distinguishes a
+rejected firmware range from an allocation failure so it can stop on
+the latter. The HolyC entry returns a Bool for insertion. The other
+boot entries are `UncachedAliasAlloc` and `BIOSTotalMem`.
+
 `Kernel/Mem/MemPhysical.UCPP` exposes Terry A. Davis's `Scale2Mem`
 to HolyC and uses it during disk-cache initialization. It takes the
 allocated size from the data pool or falls back to the code pool.
