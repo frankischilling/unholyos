@@ -1637,8 +1637,8 @@ private:
             Members(fun[11],0,handlers,fun[3]);
             if (TaskBinding(name,type,fun[3],fun[19],fun[10]>>48,fun[6]) ||
                 FunctionBinding(name,fun,JobHeaders::bindings,"FL:::/Doc/Source/Kernel/",job_symbols) ||
-                FunctionBinding(name,fun,DiskHeaders::bindings,
-                                "FL:::/Doc/Source/Kernel/BlkDev/",disk_symbols) ||
+                FunctionBinding(name,fun,DiskHeaders::bindings,"FL:::/Doc/Source/Kernel/BlkDev/",disk_symbols) ||
+                FunctionBinding(name,fun,DiskHeaders::checks,"FL:::/Adam/ABlkDev/",disk_symbols) ||
                 FunctionBinding(name,fun,DiskHeaders::paths,"FL:::/Doc/Source/Kernel/",disk_symbols) ||
                 FunctionBinding(name,fun,DiskHeaders::commands,"FL:::/Doc/Source/Adam/ABlkDev/",disk_symbols) ||
                 FunctionBinding(name,fun,DiskHeaders::reports,"FL:::/Adam/Opt/Utils/",disk_symbols) ||

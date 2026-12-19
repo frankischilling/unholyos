@@ -1171,7 +1171,8 @@ int main(int argc, char **argv)
     bool disk_check_source=mode=="--disk-check-source";
     std::span<const CTextProbe> probes=sector_cache
         ? std::span<const CTextProbe>(fat_sector_cache_probes)
-        : disk_check ? std::span(&disk_check_probe,1)
+        : disk_check_source ? std::span(disk_check_probes).first(1)
+        : disk_check ? std::span<const CTextProbe>(disk_check_probes)
                      : mode.starts_with("--fat32-cluster-protect") ? std::span<const CTextProbe>(fat_cluster_protect_probes)
                      : std::span<const CTextProbe>(fat_cluster_probes);
     char path[]="/tmp/unholyos-fat32-cluster-XXXXXX";

@@ -201,11 +201,11 @@ DOC_CALLBACKS_PROBE += Linux/Fixtures/DocKeySwapProbe.HC Linux/Fixtures/DocLinkT
 DOC_CALLBACKS_TEST_ISO := $(BUILD)/doc-callbacks-test.iso
 TASK_PROBES := $(addprefix Linux/Fixtures/,TaskOutputProbe.HC CharEchoProbe.HC TaskWaitProbe.HC \
                TaskKeyQueueProbe.HC KeyDevListProbe.HC TaskFrameProbe.HC)
-CLUSTER_ENTRY_PROBES := $(addprefix Linux/Fixtures/,ADskDeclProbe.HC ADskTreeProbe.HC PathFormatProbe.HC PathDeclProbe.HC DriveSlotProbe.HC LowLevelProbe.HC DirWriteProbe.HC FileCloseProbe.HC ClusterEntryProbe.HC ClusterProtectProbe.HC StreamProtectProbe.HC StreamClusterProbe.HC ClusterLockProbe.HC)
+CLUSTER_ENTRY_PROBES := $(addprefix Linux/Fixtures/,DskChkDeclProbe.HC ADskDeclProbe.HC ADskTreeProbe.HC PathFormatProbe.HC PathDeclProbe.HC DriveSlotProbe.HC LowLevelProbe.HC DirWriteProbe.HC FileCloseProbe.HC ClusterEntryProbe.HC ClusterProtectProbe.HC StreamProtectProbe.HC StreamClusterProbe.HC ClusterLockProbe.HC)
 CLUSTER_ENTRY_TEST_ISO := $(BUILD)/cluster-entry-test.iso
 FAT_CLUSTER_PROBES := $(addprefix Linux/Fixtures/,Fat32WholeProbe.HC Fat32NamesProbe.HC Fat32WalkProbe.HC Fat32BufferProbe.HC Fat32ChainCacheProbe.HC Fat32ClusterProbe.HC Fat32ClusterProtectProbe.HC Fat32DirWriteProbe.HC Fat32TouchProbe.HC Fat32InfoProbe.HC Fat32FlushProbe.HC)
 FAT_CLUSTER_TEST_ISO := $(BUILD)/fat32-cluster-test.iso
-DISK_CHECK_PROBE := Linux/Fixtures/DskChkProbe.HC
+DISK_CHECK_PROBES := $(addprefix Linux/Fixtures/,DskChkProbe.HC DskChkListProbe.HC DskChkCycleProbe.HC)
 DISK_CHECK_TEST_ISO := $(BUILD)/disk-check-test.iso
 DISK_CACHE_PROBES := $(addprefix Linux/Fixtures/,DiskSymbolsProbe.HC DiskCacheProbe.HC DiskCacheWrap.HC DiskCacheWait.HC CacheChangeProbe.HC DVDReadAheadProbe.HC RedSeaCacheProbe.HC DiskUnlockProbe.HC)
 DISK_CACHE_TEST_ISO := $(BUILD)/disk-cache-test.iso
@@ -861,8 +861,8 @@ $(CLUSTER_ENTRY_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $
 $(FAT_CLUSTER_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(FAT_CLUSTER_PROBES) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(FAT_CLUSTER_PROBES))
 
-$(DISK_CHECK_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(DISK_CHECK_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
-	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(DISK_CHECK_PROBE)
+$(DISK_CHECK_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(DISK_CHECK_PROBES) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(DISK_CHECK_PROBES))
 
 $(DISK_CACHE_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(DISK_CACHE_PROBES) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(DISK_CACHE_PROBES))

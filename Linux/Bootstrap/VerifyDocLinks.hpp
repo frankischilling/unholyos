@@ -211,12 +211,14 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "RedSeaChkDsk\tAdam/ABlkDev/DskChk.HC,47",
                            "FAT32ChkDskLst\tAdam/ABlkDev/DskChk.HC,106",
                            "FAT32ChkDsk\tAdam/ABlkDev/DskChk.HC,152",
+                           "DskChk\tAdam/ABlkDev/DskChk.HC,207",
                            "RedSeaDrvView\tAdam/ABlkDev/DskChk.HC,232",
                            "FAT32DrvView\tAdam/ABlkDev/DskChk.HC,274",
                            "DrvView\tAdam/ABlkDev/DskChk.HC,316",
                            "DskView\tAdam/ABlkDev/DskChk.HC,333",
                            "RedSeaUnusedDrvSpace\tAdam/ABlkDev/DskChk.HC,388",
                            "FAT32UnusedDrvSpace\tAdam/ABlkDev/DskChk.HC,406",
+                           "DrvUnused\tAdam/ABlkDev/DskChk.HC,424",
                            "ChkDsk\tDoc/Source/Adam/ABlkDev/ChkDsk.HC,207",
                            "PrtDsk\tDoc/Source/Adam/ABlkDev/PrtDsk.HC,13",
                            "UnusedDrvSpace\tDoc/Source/Adam/ABlkDev/ChkDsk.HC,424",
@@ -629,6 +631,16 @@ static void VerifyDocLinks(const CFiles &dvd)
     auto *path=lookup(row.substr(0,tab));
     Require(path && std::string_view(path).starts_with(row.substr(tab+1)+","),
             "Wrong native source for "+row);
+  }
+  for (const char *name:{"ChkDskConfirm","RedSeaChkDskLst","RedSeaChkDsk",
+                         "FAT32ChkDskLst","FAT32ChkDsk","DskChk","RedSeaDrvView",
+                         "FAT32DrvView","DrvView","DskView","RedSeaUnusedDrvSpace",
+                         "FAT32UnusedDrvSpace","DrvUnused"}) {
+    auto *cpp=lookup(std::string(name)+"Cpp");
+    auto *adapter=lookup(std::string(name)+"HC");
+    Require(cpp && std::string_view(cpp).starts_with("Adam/ABlkDev/DskChk.UCPP,") &&
+            adapter && std::string_view(adapter).starts_with("Adam/ABlkDev/DskChk.asm,"),
+            std::string("Wrong disk check implementation for ")+name);
   }
   std::istringstream help(text("Doc/Source/Topics.DD"));
   std::string row;

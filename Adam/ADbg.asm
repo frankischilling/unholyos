@@ -1,4 +1,5 @@
 %include "Kernel/KernelA.inc"
+HC_KERNEL_FRAMES EXTERN
 
 GLOBAL ClassRep2HC,ClassRepHC,ClassRepDHC,UpdateRegVarImgHC,FunRepHC,UfHC
 EXTERN ClassRep2Cpp,ClassRepCpp,ClassRepDCpp,UpdateRegVarImgCpp,FunRepCpp,UfCpp

@@ -1,4 +1,5 @@
 %include "Kernel/KernelA.inc"
+HC_KERNEL_FRAMES EXTERN
 
 GLOBAL KeyMapKeyMStrPrintHC,KeyMapKeyPrintHC,KeyMapCtrlAltFamilyHC
 GLOBAL KMComparePrepareHC,KMCompareHC,KeyMapFamily2HC,KeyMapFamilyHC

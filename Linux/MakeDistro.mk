@@ -363,6 +363,7 @@ test-dsk-prt-source: $(BOOT_TEST) $(DSK_PRT_SOURCE_ISO)
 	$(BOOT_TEST) --dsk-prt-source "$(QEMU)" $(DSK_PRT_SOURCE_ISO)
 test: test-dsk-prt-source
 
+DISK_CHECK_PROBE := $(firstword $(DISK_CHECK_PROBES))
 DSK_CHK_SOURCE_PROBE := Linux/Fixtures/DskChkSourceProbe.HC
 $(DSK_CHK_SOURCE_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(DSK_CHK_HC) $(DISK_CHECK_PROBE) $(DSK_CHK_SOURCE_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home \

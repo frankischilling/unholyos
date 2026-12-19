@@ -130,7 +130,7 @@ GLOBAL FSizeHC,FOpenHC,FCloseHC,FSetClusHC,FBlkReadHC,FBlkWriteHC
 GLOBAL FmtHC
 GLOBAL FileAttrHC,CopySingleHC
 GLOBAL DelHC,DirMkHC,ScanFlagsHC
-GLOBAL DskChkHC,DskPrtHC,DrvViewHC,DskViewHC,DrvUnusedHC
+GLOBAL DskPrtHC
 GLOBAL ATARepHC,ATARepFindHC,ATAIDDrvsHC,ATAMountHC,MountIDEAutoHC
 GLOBAL ATAPIStartStopHC,ATAProbeHC
 GLOBAL CompressBufHC,ExpandBufHC
@@ -446,7 +446,7 @@ EXTERN FmtCpp
 EXTERN FSizeCpp,FOpenGuestCpp,FCloseGuestCpp,FSetClusCpp,FBlkReadGuestCpp,FBlkWriteGuestCpp
 EXTERN FileAttrCpp,CopySingleCpp
 EXTERN DelGuestCpp,DirMkGuestCpp,ScanFlagsCpp
-EXTERN DskChkCpp,DskPrtCpp,DrvViewCpp,DskViewCpp,DrvUnusedCpp
+EXTERN DskPrtCpp
 EXTERN MacInfoCpp,WebCamPreviewCpp
 GLOBAL MacInfoHC,WebCamPreviewHC
 EXTERN EFIStretchCpp,EFIDimCpp
@@ -935,7 +935,6 @@ HOLYC_CPP ArcExpandBufHC,ArcExpandBufCpp,1
 HOLYC_CPP ArcCtrlNewHC,ArcCtrlNewCpp,2
 HOLYC_CPP ArcCtrlDelHC,ArcCtrlDelCpp,1
 HOLYC_CPP DirMkHC,DirMkGuestCpp,2
-HOLYC_CPP DskChkHC,DskChkCpp,3
 HOLYC_PRINT DskPrtHC,DskPrtCpp,1
 HOLYC_CPP ATARepHC,ATARepCpp,3
 HOLYC_CPP ATARepFindHC,ATARepFindCpp,2
@@ -952,9 +951,6 @@ HOLYC_CPP WebCamReadHC,WebCamReadCpp,3
 HOLYC_CPP WebCamStopHC,WebCamStopCpp,0
 HOLYC_CPP EFIStretchHC,EFIStretchCpp,1
 HOLYC_CPP EFIDimHC,EFIDimCpp,1
-HOLYC_CPP DrvViewHC,DrvViewCpp,1
-HOLYC_CPP DskViewHC,DskViewCpp,1
-HOLYC_CPP DrvUnusedHC,DrvUnusedCpp,1
 HOLYC_CPP ScanFlagsHC,ScanFlagsCpp,3
 HOLYC_CPP RedSeaISOHC,RedSeaISOCpp,3
 HOLYC_CPP RedSeaISO9660HC,RedSeaISO9660Cpp,2

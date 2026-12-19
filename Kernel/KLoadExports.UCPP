@@ -202,7 +202,11 @@ void FSizeHC(), FOpenHC(), FCloseHC(), FSetClusHC(), FBlkReadHC(), FBlkWriteHC()
 void FileAttrHC(), CopySingleHC();
 void DelHC(),CopyHC(),MoveHC(),CopyTree2HC(),CopyTreeHC(),DelTreeDirsHC(),DelTreeFilesHC();
 void DelTreeHC(),TouchFileHC(),TouchHC(),DirMkHC(),ScanFlagsHC();
-void DskChkHC(),DskPrtHC(),DrvViewHC(),DskViewHC(),DrvUnusedHC();
+void ChkDskConfirmHC(),RedSeaChkDskLstHC(),RedSeaChkDskHC();
+void FAT32ChkDskLstHC(),FAT32ChkDskHC(),DskChkHC();
+void RedSeaDrvViewHC(),FAT32DrvViewHC(),DrvViewHC(),DskViewHC();
+void RedSeaUnusedDrvSpaceHC(),FAT32UnusedDrvSpaceHC(),DrvUnusedHC();
+void DskPrtHC();
 void EFIStretchHC(),EFIDimHC(),MacInfoHC(),WebCamPreviewHC();
 void ISightPreviewHC(),WebCamStartHC(),WebCamReadHC(),WebCamStopHC();
 void ATARepHC(),ATARepFindHC(),ATAIDDrvsHC(),ATAMountHC(),MountIDEAutoHC();

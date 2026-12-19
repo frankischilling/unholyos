@@ -20,6 +20,8 @@ Fat32TouchProbe
 Fat32InfoProbe
 Fat32FlushProbe
 DskChkProbe
+DskChkListProbe
+DskChkCycleProbe
 FatSectorCacheProbe
 FatSectorCacheNativeProbe
 Fat32WholeExtentProbe
