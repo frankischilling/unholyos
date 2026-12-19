@@ -113,11 +113,19 @@ static uint64_t Cd2(const char *name,uint8_t make_dirs,bool *bad_drive,uint64_t 
       if (pos > 1)
         dir[pos++] = '/';
       MemCpy(dir + pos, part, size + 1);
-      bool exists = dv && FsIsDir(*dv, dir);
-      if (!exists) {
-        if (dv && dv->fs_type!=FSt_ISO9660 && !FileNameChk(part))
-          FileNameError(part);
-        FileNotFoundError(part);
+      bool exists;
+      if (dv && (dv->fs_type==FSt_REDSEA || dv->fs_type==FSt_FAT32)) {
+        uint64_t cur_dir_clus;
+        if (!Name2DirClus(*dv,dir,len,cur_dir_clus)) {
+          FileNotFoundError(part);
+          exists=false;
+        } else if (dv->fs_type==FSt_REDSEA)
+          exists=RedSeaCdCpp(part,cur_dir_clus);
+        else
+          exists=FAT32CdCpp(part,cur_dir_clus);
+      } else {
+        exists=dv && FsIsDir(*dv,dir);
+        if (!exists) FileNotFoundError(part);
       }
       if (!exists && dv && make_dirs) {
         uint64_t arg = reinterpret_cast<uintptr_t>(part);

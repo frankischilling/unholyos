@@ -983,6 +983,8 @@ bool Name2ParentDirClus(const CDrv &dv, const char *path, size_t count,
                         uint64_t &parent);
 extern "C" uint64_t Name2DirClusCpp(CDrv *dv,const char *dirname);
 extern "C" uint64_t Name2ParentDirClusCpp(CDrv *dv,const char *dirname);
+extern "C" bool FAT32CdCpp(const char *name,int64_t cur_dir_clus);
+extern "C" bool RedSeaCdCpp(const char *name,int64_t cur_dir_clus);
 bool FsIsDir(const CDrv &dv, const char *path);
 inline bool FileFindAttr(uint16_t attr,uint64_t flags)
 {

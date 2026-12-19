@@ -19,6 +19,8 @@ ATACapacityProbe
 ATACommandProbe
 ATAPITrackProbe
 
+FATEntryProbe
+FATRecordProbe
 Fat32RejectProbe
 ArcProbe
 SplineProbe

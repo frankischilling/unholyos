@@ -10,6 +10,7 @@ Fat32StreamProbe
 Fat32LongStreamProbe
 Fat32TreeProbe
 Fat32WholeProbe
+DirLookupProbe
 Fat32NamesProbe
 Fat32WalkProbe
 Fat32BufferProbe

@@ -4451,6 +4451,27 @@ The generic path and lookup helpers in `DskFile.UCPP` dispatch to either
 filesystem; directory contexts, `Cd`, masks, recursive listings, whole-file
 reads, and parent search use the same native `CDirEntry` ABI. Names follow
 the reference's case-sensitive lookup and limited long-name support:
+The HolyC entry points in `Kernel/BlkDev/FileSysFAT.asm` pass raw
+records to `FileSysFAT.UCPP`. As in Terry A. Davis's `FileSysFAT.HC`,
+`CDate2Dos` wraps the seven year bits and drops odd seconds.
+`Dos2CDate` decodes the two words. `FAT32DirFill` adds the caller's
+offset and fills a missing timestamp in the caller's record.
+`FAT32CDirFill` subtracts the offset and keeps all 32 cluster bits.
+The mounted writer still clamps the year to 1980 through 2107.
+
+`FATNameTo` pads 11 bytes but keeps writing non-dot characters past
+the third extension byte. A direct caller needs space for the whole
+result. `FATNameXSum` and `FATFromName` read only the short alias.
+The raw `FAT32DirFill` confines that alias to its 32-byte record and
+uses at most two 13-character slots. The original loop can index past
+`fat_long_name_map` for longer input. The mounted writer limits the
+alias to 11 bytes and checks for collisions.
+
+`DskDirB.UCPP` resolves the parent before calling `RedSeaCd` or
+`FAT32Cd`. As in `FileSysRedSea.HC` and `FileSysFAT.HC`, these calls
+look up one directory in the current drive. Only the caller changes
+the path. The native ISO9660 path still uses `FsIsDir`.
+
 Terry A. Davis's `Kernel/BlkDev/FileSysFAT.HC::DirLongNameFill` takes
 the low byte of 13 code units from slot one and 12 from slot two. A zero
 low byte ends that part of the name. The reader keeps this 25-byte prefix

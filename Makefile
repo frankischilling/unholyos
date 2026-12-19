@@ -194,6 +194,7 @@ TASK_PROBES := $(addprefix Linux/Fixtures/,TaskOutputProbe.HC CharEchoProbe.HC T
 CLUSTER_ENTRY_PROBES := $(addprefix Linux/Fixtures/,PartitionDeclProbe.HC DskChkDeclProbe.HC ADskDeclProbe.HC ADskTreeProbe.HC PathFormatProbe.HC PathDeclProbe.HC DriveSlotProbe.HC LowLevelProbe.HC DirWriteProbe.HC FileCloseProbe.HC ClusterEntryProbe.HC ClusterProtectProbe.HC StreamProtectProbe.HC StreamClusterProbe.HC ClusterLockProbe.HC)
 CLUSTER_ENTRY_TEST_ISO := $(BUILD)/cluster-entry-test.iso
 FAT_CLUSTER_PROBES := $(addprefix Linux/Fixtures/,Fat32WholeProbe.HC Fat32NamesProbe.HC Fat32WalkProbe.HC Fat32BufferProbe.HC Fat32ChainCacheProbe.HC Fat32ClusterProbe.HC Fat32ClusterProtectProbe.HC Fat32DirWriteProbe.HC Fat32TouchProbe.HC Fat32InfoProbe.HC Fat32FlushProbe.HC)
+FAT_CLUSTER_PROBES += Linux/Fixtures/FATEntryProbe.HC Linux/Fixtures/FATRecordProbe.HC Linux/Fixtures/DirLookupProbe.HC
 FAT_CLUSTER_TEST_ISO := $(BUILD)/fat32-cluster-test.iso
 DISK_CHECK_PROBES := $(addprefix Linux/Fixtures/,DskChkProbe.HC DskChkListProbe.HC DskChkCycleProbe.HC)
 DISK_CHECK_TEST_ISO := $(BUILD)/disk-check-test.iso

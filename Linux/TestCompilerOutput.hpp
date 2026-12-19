@@ -1406,8 +1406,14 @@ constexpr CTextProbe fat_cluster_protect_probes[]{
     {"fat32-dir-write", "/Fat32DirWriteProbe.HC", "", "FAT32 directory write ",
      "DONE", "FAT32 directory write 7 DONE\n", fat_dir_write_exceptions, true}};
 constexpr CTextProbe fat_cluster_probes[]{
+    {"fat-entries", "/FATEntryProbe.HC", "", "FAT entries ",
+     "DONE", "FAT entries 3FF DONE\n", {}, true},
+    {"fat-records", "/FATRecordProbe.HC", "", "FAT records ",
+     "DONE", "FAT records 3FF DONE\n", {}, true},
     {"fat32-whole", "/Fat32WholeProbe.HC", "", "FAT32 whole reads ",
      "DONE", "FAT32 whole reads FFFFF DONE\n", fat_whole_exceptions},
+    {"dir-lookup", "/DirLookupProbe.HC", "", "Directory lookups ",
+     "DONE", "Directory lookups FF DONE\n", {}, true},
     {"fat32-names", "/Fat32NamesProbe.HC", "", "FAT32 names ",
      "DONE", "FAT32 names 3FF DONE\n", {}, true},
     {"fat32-walk", "/Fat32WalkProbe.HC", "", "FAT32 stream walk ",

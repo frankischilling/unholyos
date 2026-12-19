@@ -236,6 +236,19 @@ extern "C" uint64_t RedSeaFileFindCpp(CDrv *dv, int64_t dir, const char *name,
   return FsRawFileFind(dv, dir, name, res, flags, FSt_REDSEA);
 }
 
+extern "C" bool RedSeaCdCpp(const char *name,int64_t cur_dir_clus)
+{
+  CDirEntry de;
+  auto *dv=CurrentTask()->cur_dv;
+  if (!dv || dv->fs_type!=FSt_REDSEA)
+    PrintErrCpp("Not RedSea Drv\n",0,nullptr,nullptr);
+  else if (RedSeaFileFindCpp(dv,cur_dir_clus,name,&de,FUF_JUST_DIRS))
+    return true;
+  else
+    FileNotFoundError(name);
+  return false;
+}
+
 extern "C" uint8_t *RedSeaFileReadCpp(CDrv *dv,const char *cur_dir,const char *name,
                                      size_t *size,uint64_t *attr)
 {

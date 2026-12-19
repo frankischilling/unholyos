@@ -28,6 +28,8 @@ static_assert(sizeof(CD3) == 24 && offsetof(CD3, x) == 0 &&
 
 extern CTask *ext_ASCII_task;
 
+extern uint8_t fat_long_name_map[13];
+
 extern "C" {
 extern uint8_t SYS_STAFF_MODE_FLAG, SYS_HEAP_DBG_FLAG;
 extern const uint8_t SYS_KERNEL_END[];
@@ -127,6 +129,7 @@ void FifoI64PeekHC(), FifoI64FlushHC(), FifoI64CntHC();
 void QSortHC(), QSortI64HC(), LstMatchHC();
 void FileReadHC(), FileNameAbsHC(), DirNameAbsHC(), DirCurHC(), DirFileHC();
 void RedSeaFileFindHC(), FAT32FileFindHC();
+void RedSeaCdHC(), FAT32CdHC();
 void RedSeaFileReadHC(), FAT32FileReadHC(), ISO1FileReadHC(), RedSeaFileWriteHC(), FAT32FileWriteHC();
 void CdHC(), IsDirHC(), DirHC(), PutDirLinkHC(), FilesFindHC(), FileFindHC(),
     FilesFindMatchHC(), DirEntryDelHC(), DirEntryDel2HC(), DirTreeDelHC(), DirTreeDel2HC();
@@ -243,6 +246,8 @@ void FAT32FreeClusHC();
 void RedSeaAllocClusHC();
 void RedSeaFreeClusHC();
 void RedSeaFreeFreeLstHC(),RedSeaFreeLstBuildHC(),RedSeaValidateHC(),RedSeaFmtHC();
+void CDate2DosHC(),Dos2CDateHC(),FATNameToHC(),FATNameXSumHC(),FATFromNameHC();
+void DirLongNameFillHC(),FAT32CDirFillHC(),FAT32DirFillHC();
 void FAT32DirNewHC();
 void RedSeaDirNewHC();
 void DirNewHC();
