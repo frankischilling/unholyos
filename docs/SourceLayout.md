@@ -387,6 +387,13 @@ curve and device context wrappers from `Bezier2` through `GRScrnCaptureWrite`
 use these returns. Pixel and line drawing keep their inline returns.
 Variadic wrappers still leave argument cleanup to the caller.
 
+`HC_KERNEL_FRAMES` makes the same entry and return sequences available
+to `Kernel/KDbg.asm` and the keyboard, mouse and message adapters in
+`Kernel/SerialDev/`. The entry helper removes its own return address
+before saving RBP. The C++ call stays in the named adapter so that
+`Caller` and the native source map still see the call site. The helpers
+are internal linker symbols. The guest sees the original HolyC names.
+
 `Kernel/KLoad.UCPP` publishes native function addresses
 under `__unholyos_sysv.`. Their suffixes follow the source entry
 names, such as `HashFind` and `StrCmpCpp`; a binding manifest still
@@ -8291,10 +8298,23 @@ error entries and preserves the remaining DolDoc entries and links.
 
 ## Keyboard output hooks and key maps
 
-`Kernel/SerialDev/Keyboard.UCPP::Char2ScanCodeCpp` builds reverse lookup
-tables from the original decode tables at compile time. It retains the
-normal, Shift, and Ctrl search order, the first index for duplicate
-entries, and the caller's flags when the character cannot be mapped.
+Terry A. Davis's `Kernel/SerialDev/Keyboard.HC` places three writable
+80-byte decode tables next to each other. `Keyboard.asm` exports the same
+labels in that order. Both conversion functions in `Keyboard.UCPP` read
+the live bytes. `Char2ScanCodeCpp` checks eight bytes at a time, taking
+the first match in normal, Shift, then Ctrl order when flags are absent.
+With flags it searches the selected table and returns the flags on a miss.
+The two writable 256-byte maps both remap index `0xDC` to `SC_GUI` and
+leave `0xDB` zero so the raw scan code survives.
+
+`Kernel/KernelC.HH` declares `MsHardDrvrInstall()` without arguments.
+The original `Kernel/SerialDev/Mouse.HC` implementation accepts a dummy
+argument for `Spawn` in `KMain.HC`. The compiler keeps the zero-argument
+declaration. The entry in `Mouse.asm` pops eight bytes as the original
+DVD does.
+
+[KeyTablesProbe.HC](../Linux/Fixtures/KeyTablesProbe.HC) checks all 752
+table bytes and changes individual entries before restoring them.
 `make test-keyboard-lookup` compares all byte values and the adjacent
 out-of-range inputs under all 16 combinations of Shift, Ctrl, Alt, and
 Caps Lock. It also runs Terry A. Davis's original `Demo/KeyBitMap.HC`

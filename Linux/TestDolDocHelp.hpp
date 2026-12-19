@@ -105,15 +105,17 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.cmd(R"(EdLinkCvt("MN:StrLen",,,&len_line);)");
   test.cmd(R"("Source rows %d %d %d\n",bsf_line,bt_line,len_line;)");
   test.wait_text("Source rows 10 14 61");
-  test.enter_setup("U8 *source_path;");
+  test.cmd(R"(U0 ShowSourcePath(I64 n,U8 *link){U8 *p=DocLinkFile(link);DocClear(,1);)"
+           R"(if(p) "Source %d %d %s\n",n,*p==blkdev.boot_drv_let,p+1;)"
+           R"(else "Source %d missing\n",n;Free(p);})");
+  unsigned source_id=0;
   auto verify_source=[&](const std::string &link,const std::string &path) {
-    test.cmd("DocClear(,1);");
-    test.enter_setup("source_path=DocLinkFile(\""+link+"\");");
-    test.cmd(R"("Source path %d %s\n",*source_path==blkdev.boot_drv_let,source_path+1;)");
-    auto output=test.visible(test.wait_text("Source path 1 :/"));
-    if (output.find("Source path 1 :/"+path)==std::string::npos)
+    const auto id=std::to_string(++source_id);
+    test.enter_setup("ShowSourcePath("+id+",\""+link+"\");");
+    const auto marker="Source "+id+" ";
+    auto output=test.visible(test.wait_text(marker));
+    if (output.find(marker+"1 :/"+path)==std::string::npos)
       throw std::runtime_error("Wrong destination for "+link+"\n"+output);
-    test.cmd("Free(source_path);");
   };
   verify_source("MN:Bsf","Kernel/KernelB.HH.Z");
   verify_source("MN:progress4_max","Kernel/KernelB.HH.Z");
@@ -159,6 +161,19 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:CEdFindText","Kernel/KernelA.HH.Z");
   verify_source("MN:CEdLineGoTo","Doc/Source/Adam/DolDoc/DocFind.HC.Z");
   verify_source("MN:RIGHT_ED","Doc/Source/Adam/DolDoc/DocTerm.HC.Z");
+  verify_source("MN:Char2ScanCode","Doc/Source/Kernel/SerialDev/Keyboard.HC.Z");
+  verify_source("MN:MsSet","Doc/Source/Kernel/SerialDev/Mouse.HC.Z");
+  verify_source("MN:kbd","Doc/Source/Kernel/KGlbls.HC.Z");
+  verify_source("MN:NORMAL_KEY_SCAN_DECODE_TABLE","Doc/Source/Kernel/SerialDev/Keyboard.HC.Z");
+  test.enter_setup(R"(Ed("MN:Char2ScanCode");)");
+  test.wait_text("I64 Char2ScanCode(I64 ch,I64 sc_flags=0)");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("FF:::/Kernel/SerialDev/Keyboard.UCPP,Char2ScanCodeCpp");)");
+  test.wait_text("int64_t Char2ScanCodeCpp(int64_t ch");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("FF:::/Kernel/SerialDev/Keyboard.asm,Char2ScanCodeHC:2");)");
+  test.wait_text("HOLYC_CPP Char2ScanCodeHC,Char2ScanCodeCpp,2");
+  test.key("shift-esc");
   verify_source("MN:SC_ENTER","Kernel/KernelA.HH.Z");
   test.enter_setup(R"(Ed("MN:SC_ENTER");)");
   test.wait_text("#define SC_ENTER");

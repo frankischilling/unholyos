@@ -380,15 +380,12 @@ static bool CmpMouseData(CHashTable *table)
     if (member.format && !CmpMemberFormat(*entry, member.format, heap))
       return false;
   }
-  return CmpKernelGlobal(table, "ms", state, &ms) &&
-         CmpKernelGlobal(table, "ms_last", state, last, 0, nullptr, nullptr,
-                         false) &&
-         CmpKernelGlobal(table, "old_ms", state, old, 0, nullptr, nullptr,
-                         false) &&
-         CmpKernelGlobal(table, "ms_hard", hard, &ms_hard) &&
-         CmpKernelGlobal(table, "ms_hard_last", hard, hard_last, 0, nullptr,
-                         nullptr, false) &&
-         CmpKernelGlobal(table, "ms_grid", grid, &ms_grid);
+  return CmpKernelAlias(table,"ms",state,&ms,nullptr,true) &&
+         CmpKernelAlias(table,"ms_last",state,last,nullptr,false) &&
+         CmpKernelGlobal(table,"old_ms",state,old,0,nullptr,nullptr,false) &&
+         CmpKernelAlias(table,"ms_hard",hard,&ms_hard,nullptr,true) &&
+         CmpKernelAlias(table,"ms_hard_last",hard,hard_last,nullptr,false) &&
+         CmpKernelAlias(table,"ms_grid",grid,&ms_grid,nullptr,true);
 }
 
 static bool CmpPaletteClass(CHashTable *table)

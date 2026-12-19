@@ -2,6 +2,7 @@
 
 #include "../Adam/Gr/GrGlbls.UHPP"
 #include <bit>
+#include <map>
 
 constexpr uint64_t late_used = 0x2828, fault_used = 0x7E8;
 constexpr uint64_t drive_pages = 7 + 9, drive_alloced = drive_pages * 512;
@@ -206,6 +207,10 @@ static uint64_t VerifyKernelSymbols(CMonitor &vm, uint64_t table_body,
   uint64_t used = 0;
   std::set<uint64_t> seen_entries;
   std::array<uint64_t, 2> map_count{};
+  const std::map<std::string,unsigned> key_tables{
+      {"NORMAL_KEY_SCAN_DECODE_TABLE",3},{"SHIFT_KEY_SCAN_DECODE_TABLE",9},
+      {"CTRL_KEY_SCAN_DECODE_TABLE",15},{"scan_code_map",157},{"num_lock_map",179}};
+  std::set<std::string> keyboard_links;
   bool kernel = false, hash_del = false, hash_src = false, put_str = false;
   std::array<bool, std::size(system_defines)> system_seen{};
   std::array<bool, std::size(compiler_defines)> compiler_seen{};
@@ -342,7 +347,13 @@ static uint64_t VerifyKernelSymbols(CMonitor &vm, uint64_t table_body,
           definition_used += entry[1] + name[1] + link[1] + data[1] + index[1];
           used += link[1] + data[1] + index[1];
         }
-        if (type == 0x08000001 && (entry[5] || entry[7])) {
+        if (type==0x08000001 && key_tables.contains(str) && entry[5]) {
+          auto link="FL:::/Doc/Source/Kernel/SerialDev/Keyboard.HC.Z,"+
+                    std::to_string(key_tables.at(str));
+          Check(!entry[6] && !entry[7] && ReadGuestName(vm,entry[5])==link &&
+                    keyboard_links.insert(str).second,"Invalid keyboard table link");
+          used+=VerifyCompilerAllocation(vm,entry[5],owner,link.size()+1);
+        } else if (type == 0x08000001 && (entry[5] || entry[7])) {
           const auto source = entry[5], map = entry[7], value = entry[10];
           const bool in_kernel =
               kernel_payload_begin <= value && value < kernel_payload_end;
@@ -398,6 +409,8 @@ static uint64_t VerifyKernelSymbols(CMonitor &vm, uint64_t table_body,
   Check(kernel && hash_del && hash_src && put_str && graphics && winmgr_slot &&
             disk && key_device && god && music,
         "Missing boot symbols");
+  Check(keyboard_links.size()==key_tables.size(),
+        "Missing keyboard table links");
   Check(std::all_of(system_seen.begin(), system_seen.end(),
                     [](bool seen) { return seen; }) &&
             system_define_used == 4296,

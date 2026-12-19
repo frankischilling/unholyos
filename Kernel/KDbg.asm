@@ -14,6 +14,7 @@ EXTERN BptFindCpp,BptSCpp,BptRCpp,BCpp,B2Cpp,GCpp,G2Cpp,SCpp,PanicCpp,DbgCpp
 
 SECTION .text
 BITS 64
+HC_KERNEL_FRAMES EXTERN
 
 HOLYC_CPP ChkPtrHC,ChkPtrCpp,1
 HOLYC_CPP ChkCodePtrHC,ChkCodePtrCpp,1

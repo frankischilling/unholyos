@@ -311,6 +311,17 @@ Linux/make_tosz
 
 ## Remaining kernel work
 
+- [Keyboard.UCPP](../Kernel/SerialDev/Keyboard.UCPP) and
+  [Keyboard.asm](../Kernel/SerialDev/Keyboard.asm) share the five writable
+  tables from Terry A. Davis's `Kernel/SerialDev/Keyboard.HC` with HolyC.
+  [KeyTablesProbe.HC](../Linux/Fixtures/KeyTablesProbe.HC) printed
+  `Key tables 7F A6D815D7FA8A2544 DONE` on the original DVD and UnholyOS.
+  It checks the initial bytes, the first match after an edit, and the
+  Shift and Ctrl table boundaries. The boot test checks the source links
+  for 15 keyboard and mouse routines, seven globals and the five tables.
+  These checks cover translation and the guest interface. They leave
+  controller timing and hardware recovery open.
+
 - The 37 debugger functions in [RuntimeDebugger.inc](../Compiler/RuntimeDebugger.inc)
   use the visibility and help categories from Terry A. Davis's `Kernel/KernelC.HH`.
   Their source links open the implementations in `KDbg.HC`, `KMisc.HC` and

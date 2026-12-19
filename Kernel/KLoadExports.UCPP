@@ -16,6 +16,7 @@
 #include "../Adam/Opt/Utils/FileBMP.UHPP"
 #include "../Compiler/CompilerA.UHPP"
 #include "KExts.UHPP"
+#include "SerialDev/Keyboard.UHPP"
 #include "KernelB.UHPP"
 #include "../Adam/AMathODE.UHPP"
 

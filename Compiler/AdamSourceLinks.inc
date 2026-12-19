@@ -15,7 +15,9 @@ bool CmpAdamSourceLinks(CHashTable *table)
         Bits,BootData,Calls,ExtTable,Conversion,Length,Circular,PortIO,
         ViewOutput,FileInput,DocMisc,ListInput,DefineInput,DocInput,DocJob,
         DocFields,FormInput,DocPlain,DocHash,DocEntries,
-        DocFiles,DocInsert,DocStream,DocOutput,DocCmdLine,Characters};
+        DocFiles,DocInsert,DocStream,DocOutput,DocCmdLine,Characters,
+        Keyboard,KeyConversion,Mouse,MousePtr,MouseInput,MouseData,KeyboardData,
+        KeySystem};
   const struct {
     const char *file,*index;
   } sections[]{
@@ -133,8 +135,16 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"Doc/Source/Adam/DolDoc/DocFile.HC.Z","Graphics/GR Files;DolDoc/Output;StdOut/DolDoc"},
     {"Doc/Source/Adam/DolDoc/DocFile.HC.Z","Graphics/GR Files;File/Cmd Line (Typically);DolDoc/Cmd Line (Typically);StdOut;Cmd Line (Typically)"},
     {"Kernel/KernelA.HH","Char"},
+    {"Doc/Source/Kernel/SerialDev/Keyboard.HC.Z","Keyboard Devices;Char/Input;StdIn"},
+    {"Doc/Source/Kernel/SerialDev/Keyboard.HC.Z","Char/Conversion"},
+    {"Doc/Source/Kernel/SerialDev/Mouse.HC.Z","Mouse"},
+    {"Doc/Source/Kernel/SerialDev/Mouse.HC.Z","Mouse/Ptr"},
+    {"Doc/Source/Kernel/SerialDev/Mouse.HC.Z","Keyboard Devices;Char/Input;StdIn"},
+    {"Doc/Source/Kernel/KGlbls.HC.Z","Mouse"},
+    {"Doc/Source/Kernel/KGlbls.HC.Z","Keyboard Devices;Char/Input;StdIn"},
+    {"Doc/Source/Kernel/KGlbls.HC.Z","Keyboard Devices/System;Char/System"},
   };
-  static_assert(sizeof(sections)/sizeof(*sections)==Characters+1);
+  static_assert(sizeof(sections)/sizeof(*sections)==KeySystem+1);
   // These links open Terry A. Davis's original declarations and help comments.
   const struct {
     const char *name;
@@ -410,6 +420,28 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"IsSingleUser",307,DebugBits,true}, {"DbgMode",312,ModeBits,true},
     {"IsDbgMode",317,ModeBits,true}, {"RawPutChar",1,RawDisplay,true},
     {"VGAFlush",88,RawDisplay,true},
+    {"KbdTypeMatic",86,Keyboard,true},
+    {"Char2ScanCode",100,KeyConversion,true},
+    {"ScanCode2Char",136,KeyConversion,true},
+    {"Char2KeyName",201,KeyConversion,true},
+    {"ScanCode2KeyName",248,KeyConversion,true},
+    {"KbdInit",424,Keyboard,false},
+    {"KbdMsgsQue",467,Keyboard,false},
+    {"KbdMsEvtTime",486,Keyboard,true},
+    {"GridInit",1,Mouse,true},
+    {"MsUpdate",9,MousePtr,false},
+    {"MsSet",42,Mouse,true},
+    {"MsInit",63,MousePtr,false},
+    {"MsHardDrvrInstall",294,MouseInput,false},
+    {"KbdMsHndlr",313,MouseInput,false},
+    {"KbdMsInit",348,MouseInput,false},
+    {"ms_grid",24,MouseData,true,HTT_GLBL_VAR},
+    {"ms",25,MouseData,true,HTT_GLBL_VAR},
+    {"ms_last",25,MouseData,false,HTT_GLBL_VAR},
+    {"kbd",26,KeyboardData,true,HTT_GLBL_VAR},
+    {"keydev",27,KeySystem,false,HTT_GLBL_VAR},
+    {"ms_hard",28,MouseData,true,HTT_GLBL_VAR},
+    {"ms_hard_last",28,MouseData,false,HTT_GLBL_VAR},
 #define KERNEL_CHAR(type,name,value,line) {#name,line,Characters,false,HTT_DEFINE_STR},
 #include "../Kernel/KernelChar.inc"
 #undef KERNEL_CHAR
