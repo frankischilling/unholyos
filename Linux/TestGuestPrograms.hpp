@@ -1482,11 +1482,11 @@ inline void CCharacterGraphicsTest::RunPrograms()
         }
         const auto load="ExeFile2(\"" + name + "\");0;";
         if (map_project && !reference)
-          map_command(load,true);
+          prompt_command(load,true);
         else
           cmd(load);
         if (map_project && !reference)
-          map_command(fs::path(probe.source).stem().string()+"(TRUE);0;");
+          prompt_command(fs::path(probe.source).stem().string()+"(TRUE);0;");
         else if (map_project)
           cmd(fs::path(probe.source).stem().string()+"(TRUE);0;");
         else if (asm_map)

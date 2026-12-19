@@ -599,7 +599,7 @@ struct CCharacterGraphicsTest
     key("ret");
   }
 
-  void map_command(const std::string &line,bool wait_return=false)
+  void prompt_command(const std::string &line,bool wait_return=false)
   {
     // A busy VM can miss a key. Only correct an unsubmitted command.
     auto input=[&](const Cells &cells) {
@@ -613,7 +613,7 @@ struct CCharacterGraphicsTest
       return text;
     };
     wait([&](const Cells &cells) {return input(cells).empty();},
-         "Missing prompt before source map command");
+         "Missing prompt before terminal command");
     type_command(line);
     for (unsigned attempt=0;attempt<2;++attempt) {
       std::string echo;
@@ -627,7 +627,7 @@ struct CCharacterGraphicsTest
         key("ret");
         if (wait_return)
           wait([&](const Cells &cells) {return input(cells).empty();},
-               "Source map project did not return to the prompt");
+               "Command did not return to the terminal prompt");
         return;
       }
       if (attempt || echo=="\n" || echo.size()>line.size())
@@ -635,10 +635,10 @@ struct CCharacterGraphicsTest
       for (size_t j=0;j<echo.size();++j)
         key("backspace");
       wait([&](const Cells &cells) {return input(cells).empty();},
-           "Could not erase incomplete source map command");
+           "Could not erase incomplete terminal command");
       type(line);
     }
-    throw std::runtime_error("Source map command echo differs from "+line+"\n"+visible(capture()));
+    throw std::runtime_error("Terminal command echo differs from "+line+"\n"+visible(capture()));
   }
 
   void setup_ram_disk(const std::string &name, char drive, unsigned max_blk,
