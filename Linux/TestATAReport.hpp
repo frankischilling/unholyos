@@ -1,8 +1,10 @@
 #pragma once
 
-constexpr CTextProbe ata_report_probe{
-    "ata-report",  "/ATAReportProbe.HC",         "", "ATA report ",
-    "ATA report ", "ATA report FF FF 03 0F DONE\n", {}, true};
+constexpr CTextProbe ata_report_probes[]{
+    {"ata-report", "/ATAReportProbe.HC", "", "ATA report ",
+     "ATA report ", "ATA report FF FF 03 0F DONE\n", {}, true},
+    {"ata-identify", "/ATAIdentifyProbe.HC", "", "ATA identify ",
+     "DONE", "ATA identify 1FF 1F 1F F DONE\n", {}, true}};
 
 static int TestATAReport(int argc, char **argv, bool reference)
 {
@@ -20,8 +22,10 @@ static int TestATAReport(int argc, char **argv, bool reference)
     blank.close();
     Check(bool(blank), "Could not create the blank ATA image");
     if (!reference)
-      VerifyHostModuleMedia(argv[3], "Linux/Fixtures/ATAReportProbe.HC",
-                            "ATAReportProbe.HC");
+      for (const auto &probe:ata_report_probes) {
+        const char *name=probe.source+1;
+        VerifyHostModuleMedia(argv[3],fs::path("Linux/Fixtures")/name,name);
+      }
     const auto expected = FileRead(disk);
     CMonitor vm(argv[2], argv[3], dir, "pc", "512", false, disk, true,
                 reference);
@@ -29,9 +33,12 @@ static int TestATAReport(int argc, char **argv, bool reference)
     if (reference)
       DriveCharacterGraphics(vm, dir, "", true, false, false, false, false,
                              false, false, false, false,
-                             std::span(&ata_report_probe, 1));
-    else
-      CheckBootSourceProbe(vm.Boot(dir / "serial.log"), ata_report_probe, dir);
+                             ata_report_probes);
+    else {
+      const auto output=vm.Boot(dir/"serial.log");
+      for (const auto &probe:ata_report_probes)
+        CheckBootSourceProbe(output,probe,dir);
+    }
     vm.Quit();
     Check(FileRead(disk) == expected, "ATA probe changed the disk");
     if (argc == 4)

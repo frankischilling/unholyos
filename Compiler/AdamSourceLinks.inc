@@ -25,7 +25,7 @@ bool CmpAdamSourceLinks(CHashTable *table)
         PathStrings,PathDrive,PathDir,PathLinks,PathLine,PathTemp,
         CmdDirectory,CmdCopy,CmdDrive,CmdMap,CmdReport,
         FileCommands,TreeData,FileReports,FileLists,LineReports,DiskChecks,
-        Partitions,Mounts};
+        Partitions,Mounts,ATACommands,ATAReport,ATAInstall,ATAIdentify};
   const struct {
     const char *file,*index;
   } sections[]{
@@ -195,8 +195,12 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"Adam/ABlkDev/DskChk.HC","Info;File/Cmd Line (Typically);Cmd Line (Typically)"},
     {"Adam/ABlkDev/DskPrt.HC","Install;File/Cmd Line (Typically);Cmd Line (Typically)"},
     {"Doc/Source/Adam/ABlkDev/Mount.HC.Z","Install;File/Cmd Line (Typically);Cmd Line (Typically);"},
+    {"Doc/Source/Kernel/BlkDev/DskATA.HC.Z","File/System"},
+    {"Doc/Source/Kernel/BlkDev/DskATAId.HC.Z","PCI;Info;File/System;Devices"},
+    {"Doc/Source/Kernel/BlkDev/DskATAId.HC.Z","Install"},
+    {"Doc/Source/Kernel/BlkDev/DskATAId.HC.Z","File/System"},
   };
-  static_assert(sizeof(sections)/sizeof(*sections)==Mounts+1);
+  static_assert(sizeof(sections)/sizeof(*sections)==ATAIdentify+1);
   // These links open Terry A. Davis's original declarations and help comments.
   const struct {
     const char *name;
@@ -259,6 +263,15 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"RedSeaFreeClus",248,LowFileSysRedSea,false},
     {"DrvEnable",170,DiskInstall,true},
     {"BlkDevAdd",27,DiskAdd,false},
+    {"ATAPIStartStop",144,ATACommands,false},
+    {"ATAReadBlks",353,ATACommands,false},
+    {"ATAProbe",376,ATACommands,false},
+    {"ATAWriteBlks",464,ATACommands,false},
+    {"ATARep",134,ATAReport,true},
+    {"ATARepFind",197,ATAInstall,false},
+    {"ATAIDDrvs",207,ATAIdentify,true},
+    {"ATAMount",248,ATAIdentify,false},
+    {"MountIDEAuto",263,ATAIdentify,true},
     {"Cd2DirEntry",221,PathStrings,false},
     {"DirCur",281,PathStrings,true},
     {"DirFile",294,PathStrings,true},

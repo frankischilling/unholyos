@@ -27,7 +27,7 @@ endif
 
 ASM_SRC := Kernel/KStart16.asm Kernel/KStart32.asm Kernel/KStart64.asm Kernel/KUtils.asm Kernel/KeyDev.asm \
 	Kernel/KHashA.asm Kernel/KMathA.asm Kernel/KMathB.asm Kernel/StrA.asm Kernel/Compress.asm Kernel/KInts.asm Kernel/KMisc.asm Kernel/KDbg.asm Kernel/KExcept.asm Kernel/KLoad.asm Kernel/KExts.asm Kernel/Sched.asm Kernel/KTask.asm Kernel/MultiProc.asm Kernel/Job.asm Kernel/PCIBIOS.asm \
-	$(KERNEL_MEM_ASM) $(KERNEL_SERIAL_ASM) $(KERNEL_BOOT_ASM) $(ADAM_BLKDEV_ASM) Adam/Training.asm Adam/Win.asm \
+	$(KERNEL_MEM_ASM) $(KERNEL_BLKDEV_ASM) $(KERNEL_SERIAL_ASM) $(KERNEL_BOOT_ASM) $(ADAM_BLKDEV_ASM) Adam/Training.asm Adam/Win.asm \
 	Adam/ASnd.asm Adam/Snd/SndMath.asm Adam/Snd/SndMusic.asm Adam/Snd/SndEffects.asm Adam/Gr/GrAsm.asm Adam/Gr/GrDC.asm Adam/Gr/GrPrimatives.asm Adam/Gr/GrTextBase.asm Adam/Gr/GrScrn.asm Adam/Gr/ScrnCast.asm Adam/Gr/SpriteNew.asm Adam/Gr/GrSpritePlot.asm \
 	Adam/ADbg.asm Adam/Gr/GrMath.asm Adam/Gr/GrBitMap.asm Adam/DolDoc/DocTerm.asm Adam/DolDoc/DocEd.asm Adam/DolDoc/DocRecalc.asm Adam/DolDoc/DocLink.asm Adam/DolDoc/DocForm.asm Adam/DolDoc/DocPlain.asm Adam/DolDoc/DocPopUp.asm Adam/DolDoc/DocDblBuf.asm $(KERNEL_UTILS_ASM) Adam/Opt/Utils/FileBMP.asm
 CXX_SRC := Kernel/KMain.UCPP Kernel/KGlbls.UCPP Kernel/KInts.UCPP Kernel/KMisc.UCPP Kernel/KDbg.UCPP Kernel/MultiProc.UCPP Kernel/Display.UCPP Kernel/FontStd.UCPP Kernel/FontCyrillic.UCPP Kernel/SerialDev/Serial.UCPP \
@@ -386,7 +386,7 @@ ATA_WHOLE_PROBE := Linux/Fixtures/AtaWholeProbe.HC Linux/Fixtures/AtaFaultProbe.
 ATA_EXT_ISO := $(BUILD)/ata-lba48-test.iso
 ATA_EXT_PROBE := Linux/Fixtures/AtaLBA48Probe.HC
 ATA_REPORT_ISO := $(BUILD)/ata-report-test.iso
-ATA_REPORT_PROBE := Linux/Fixtures/ATAReportProbe.HC
+ATA_REPORT_PROBE := Linux/Fixtures/ATAReportProbe.HC Linux/Fixtures/ATAIdentifyProbe.HC
 DSK_PRT_ISO := $(BUILD)/dsk-prt-test.iso
 DSK_PRT_PROBE := Linux/Fixtures/DskPrtProbe.HC
 FAT_STREAM_ISO := $(BUILD)/fat32-stream-test.iso
@@ -1058,7 +1058,7 @@ test-dsk-prt: $(BOOT_TEST) $(DSK_PRT_ISO)
 test: test-dsk-prt
 
 $(ATA_REPORT_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(ATA_REPORT_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
-	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(ATA_REPORT_PROBE)
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(ATA_REPORT_PROBE))
 
 .PHONY: test-ata-report
 test-ata-report: $(BOOT_TEST) $(ATA_REPORT_ISO)

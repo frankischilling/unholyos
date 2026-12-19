@@ -207,6 +207,13 @@ static int TestMount(int argc, char **argv, std::string_view mode)
         test.cmd("Free(partial);DocDel(badcfg);");
       } else {
         const auto before_auto = FileRead(disk);
+        test.cmd("Bool (*skip_probe)()=&ATARepExitAllApplications;");
+        for (const char *key:{"s","p"}) {
+          test.cmd(R"(DocClear(,1);"Probe skip %d DONE\n",(*skip_probe)();)");
+          test.wait_text("to skip.");
+          test.key(key);
+          test.wait_text(*key=='s'?"skip 1 DONE":"skip 0 DONE");
+        }
         test.cmd(
             R"(DocClear(,1);I64 m1=MountIDEAuto,m2=MountIDEAuto;"IDE mounts %d %d %d DONE\n",m1,m2,blkdev.mount_ide_auto_cnt;)");
         test.wait_text("mounts 2 2 2 DONE");

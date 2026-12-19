@@ -325,6 +325,19 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:RedSeaFreeClus","Doc/Source/Kernel/BlkDev/FileSysRedSea.HC.Z");
   verify_source("MN:DrvEnable","Doc/Source/Kernel/BlkDev/DskAddDev.HC.Z");
   verify_source("MN:BlkDevAdd","Doc/Source/Kernel/BlkDev/DskAddDev.HC.Z");
+  for (const char *name:{"ATAPIStartStop","ATAReadBlks","ATAProbe","ATAWriteBlks"})
+    verify_source(std::string("MN:")+name,"Doc/Source/Kernel/BlkDev/DskATA.HC.Z");
+  for (const char *name:{"ATARep","ATARepFind","ATAIDDrvs","ATAMount","MountIDEAuto"})
+    verify_source(std::string("MN:")+name,"Doc/Source/Kernel/BlkDev/DskATAId.HC.Z");
+  for (const char *name:{"BootDVDProbe","BootDVDProbeAll","ATARepEntry","ATARepExitAllApplications"})
+    verify_source(std::string("MN:")+name,"Kernel/BlkDev/DskATAId.asm");
+  verify_source("MN:GetBaseUnit","Kernel/BlkDev/DskAddDev.asm");
+  test.enter_setup(R"(Ed("FF:::/Kernel/BlkDev/DskATAId.UCPP,ATARepEntry");)");
+  test.wait_text("void ATARepEntry(int64_t base0");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("MN:ATARepEntryHC");)");
+  test.wait_text("HOLYC_CPP ATARepEntryHC,ATARepEntry,6");
+  test.key("shift-esc");
   verify_source("MN:Cd2DirEntry","Doc/Source/Kernel/BlkDev/DskStrA.HC.Z");
   verify_source("MN:DirCur","Doc/Source/Kernel/BlkDev/DskStrA.HC.Z");
   verify_source("MN:DirFile","Doc/Source/Kernel/BlkDev/DskStrA.HC.Z");

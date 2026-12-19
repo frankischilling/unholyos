@@ -5979,6 +5979,23 @@ saves the boot DVD's port and unit to the installer fields for `ATAIDDrvs`.
 For a supplied DVD port, startup uses `Mount.HC::Mount2`'s allocation rule
 and opens the configured boot letter after both mount steps.
 
+`Kernel/KernelC.HH` declares nine ATA command, report and mount functions.
+`Compiler/RuntimeDisk.inc` preserves their visibility and argument defaults.
+Their DolDoc links open the corresponding lines in Terry A. Davis's
+`DskATA.HC` and `DskATAId.HC`. The kernel also exports `BootDVDProbe`,
+`BootDVDProbeAll`, `ATARepEntry`, `ATARepExitAllApplications` and
+`DskAddDev.HC::GetBaseUnit` by address. HolyC can call them through typed
+function pointers. A name link such as `MN:BootDVDProbe` follows the
+exported address to its assembly adapter. A file search such as
+`FF:::/Kernel/BlkDev/DskATAId.UCPP,BootDVDProbe` opens the C++ definition.
+
+`ATARepEntry` clears the low three bits of the command port and the low
+two bits of the control port. The report and its linked list keep the
+remaining bits of both 64-bit arguments. The x86 I/O instructions and
+the IDE channel lock use the low 16 bits. `Linux/Fixtures/ATAIdentifyProbe.HC`
+checks the distinction with command port `0x101F7`, which selects the
+primary channel and appears as `0x101F0` in the list.
+
 `Kernel/BlkDev/DskStrA.UCPP` supplies extension handling, filename checks,
 temporary names and the directory-entry lookup. `DskStrB.UCPP` translates
 `CFileNameTo`, `Name2DirClus` and `Name2ParentDirClus`; the filesystem's
