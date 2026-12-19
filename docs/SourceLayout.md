@@ -1628,8 +1628,9 @@ the five input FIFOs from the task heap. See [PS/2 initialization](PS2.md)
 for repeated HolyC calls and the mouse installer’s calling convention.
 
 The `KbdMsHndlr` entry in `Kernel/SerialDev/Mouse.UCPP` processes buffered
-keyboard and mouse data before the original window manager sleeps. Both
-polling paths use the controller's auxiliary status bit to route each byte.
+keyboard and mouse data before the original window manager sleeps. Legacy
+polling gives the mouse first access until IRQ12 works, then polls the
+keyboard if requested. AHCI and EFI use the controller's auxiliary bit.
 On systems without HPET, the reset drain uses a bounded count of port reads.
 
 `Kernel/Display.UCPP` exposes the rectangle update and inclusive pixel
@@ -1665,9 +1666,9 @@ and the system hotkey callbacks remain pending.
 
 `Kernel/SerialDev/Mouse.UCPP` follows `Kernel/SerialDev/Mouse.HC` for
 auxiliary port commands, packet assembly, wheel negotiation, position
-scaling, and grid snapping. The shared controller read path routes each
-byte using the auxiliary bit. `IRQMsHard` acknowledges the cascaded PIC
-interrupt and buffers bytes. A failed reset leaves IRQ12 masked.
+scaling, and grid snapping. `IRQMsHard` acknowledges the cascaded PIC
+interrupt and calls `MsHardPktRead` on the legacy path. A failed reset
+leaves IRQ12 masked.
 The HolyC `MsUpdate` entry clamps the scaled pointer against both the pixel
 and text extents. `CMsHardStateGlbls.bttns` exposes the original five
 button slots to HolyC callers, and `ms_last` exposes the previous mouse

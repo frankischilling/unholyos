@@ -421,6 +421,19 @@ static uint64_t KbdBuildSC(uint8_t raw_byte, uint8_t &last_raw_byte,
   return result;
 }
 
+// A pending IRQ can outlive the byte consumed during controller setup.
+bool KbdMsByteReady()
+{
+  const auto status=InU8(KBD_CTRL);
+  return status!=0xFF && (status&1);
+}
+
+void KbdPktRead()
+{
+  KbdStageByte(InU8(KBD_PORT));
+}
+
+// The firmware paths can share one interrupt or poll for both devices.
 void Ps2PktRead(uintptr_t **ret_addr)
 {
   auto status = InU8(KBD_CTRL);
@@ -446,7 +459,13 @@ extern "C" void IRQKbdCpp(uintptr_t **ret_addr)
     kbd.rst = true;
     return;
   }
-  Ps2PktRead(ret_addr);
+  if (BootAHCI() || sys_efi.dvd)
+    Ps2PktRead(ret_addr);
+  else {
+    keydev.ctrl_alt_ret_addr=ret_addr;
+    if (KbdMsByteReady())
+      KbdPktRead();
+  }
 }
 
 bool KbdMsConfigure(bool auxiliary)
