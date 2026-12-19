@@ -2,7 +2,7 @@
 
 GLOBAL SYS_ENTER_LONG_MODE,CORE0_64BIT_INIT,KMain
 GLOBAL SYS_RAM_REBOOT,SYS_RAM_REBOOT_END
-EXTERN TaskInitFailed,KbdMsService,_YIELD,sys_winmgr_task
+EXTERN TaskInitFailed,KbdMsService,_YIELD,sys_winmgr_task,TaskKillDying
 EXTERN SYS_RUN_LEVEL,MEM_PML4,KMainCpp,CPUStructInit,SET_GS_BASE,TaskInit,SET_FS_BASE
 
 SECTION .boot64 progbits alloc exec nowrite align=16
@@ -107,12 +107,20 @@ KMain:
 	CALL	KMainCpp
 .halt:
 	HLT
+	; A compiler load failure can leave the mouse installer on Adam's queue.
+	CMP	QWORD [GS:CCPU_IDLE_TASK],0
+	JE	.poll
 	CMP	QWORD [REL sys_winmgr_task],0
 	JNE	.yield
-	CALL	KbdMsService
-	JMP	.halt
+	CALL	TaskKillDying
+	MOV	RAX,[FS:0]
+	CMP	[RAX+CTask_NEXT_TASK],RAX
+	JE	.poll
 .yield:
 	CALL	_YIELD
+	JMP	.halt
+.poll:
+	CALL	KbdMsService
 	JMP	.halt
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

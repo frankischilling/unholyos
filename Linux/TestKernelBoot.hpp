@@ -57,6 +57,9 @@ static uint64_t VerifyHandoff(CMonitor &vm, const std::string &output,
   Check(output.find("UnholyOS: PS/2 heap FIFOs 0x0000000000000001\r\n") !=
             std::string::npos,
         "PS/2 FIFO buffers are not allocated in the task heap");
+  Check(output.find("UnholyOS: PS/2 installer queued 0x0000000000000001\r\n") !=
+            std::string::npos,
+        "The mouse installer did not start as Adam's child with a null argument");
   std::array<uint64_t, 9> fields;
   for (size_t i = 0; i < fields.size(); i++)
     fields[i] = std::stoull(match[i + 1].str(), nullptr, 16);
@@ -718,17 +721,28 @@ static void WaitForOnceStartup(CMonitor &vm)
   throw std::runtime_error("First terminal did not finish Once startup");
 }
 
-static std::string StopAtIdle(CMonitor &vm)
+static std::string StopAtIdle(CMonitor &vm,bool check_mouse=false)
 {
-  for (unsigned attempt = 0; attempt < 30; attempt++) {
-    std::this_thread::sleep_for(5ms);
+  const auto attempts=check_mouse ? ReadBootExport(vm,"ms_hard")+
+      offsetof(CMsHardStateGlbls,install_attempts) : 0;
+  const auto head=check_mouse ? BootCPU(vm)+offsetof(CCPU,next_dying) : 0;
+  auto delay=5ms;
+  for (unsigned attempt=0;attempt<(check_mouse ? 150u : 30u);attempt++) {
+    std::this_thread::sleep_for(delay);
     vm.Command(R"({"execute":"stop"})");
-    auto registers = vm.Hmp("info registers");
-    if (registers.find("HLT=1") != std::string::npos)
-      return registers;
+    auto registers=vm.Hmp("info registers");
+    if (registers.find("HLT=1")!=std::string::npos) {
+      // The installer increments its counter before Exit queues the dying task.
+      // Read both while the guest is halted so the heap snapshot is consistent.
+      if (!check_mouse || (ReadPhysical<1>(vm,attempts)[0] &&
+                           ReadPhysical<1>(vm,head)[0]==head))
+        return registers;
+      delay=20ms;
+    }
     vm.Command(R"({"execute":"cont"})");
   }
-  throw std::runtime_error("Kernel did not halt between timer interrupts");
+  throw std::runtime_error(check_mouse ? "Kernel did not idle after mouse task cleanup" :
+                           "Kernel did not halt between timer interrupts");
 }
 
 static void VerifyInterrupts(CMonitor &vm, const std::string &output,
@@ -821,9 +835,9 @@ static void VerifyInterrupts(CMonitor &vm, const std::string &output,
     Check(adam_swaps>=3 && swaps>adam_swaps,
           "PIT did not restore Adam and the window manager");
   else
-    Check(adam_swaps>=3 && swaps==adam_swaps &&
+    Check(adam_swaps>=3 && swaps>adam_swaps &&
               (!idle_ticks || output.find(DVD_PORT_PROMPT)!=std::string::npos),
-          "PIT did not restore the sole runnable Adam task");
+          "PIT did not restore Adam and the mouse installer");
 }
 
 static void VerifyClock(CMonitor &vm, const std::string &output,
