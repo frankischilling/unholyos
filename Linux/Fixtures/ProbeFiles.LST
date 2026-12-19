@@ -18,6 +18,7 @@ TouchProbe
 FileBMPProbe
 ScaleIndentAllocationProbe
 TreeErrorProbe
+FileCloseProbe
 ClusterEntryProbe
 ClusterProtectProbe
 StreamProtectProbe

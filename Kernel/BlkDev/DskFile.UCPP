@@ -216,7 +216,7 @@ uint8_t *FsRawFileRead(CDrv *dv,const char *cur_dir,const char *name,
   return buf;
 }
 
-static bool FileWriteProtected(const CDrv &dv)
+bool FileWriteProtected(const CDrv &dv)
 {
   return dv.bd && (dv.fs_type==FSt_REDSEA || dv.fs_type==FSt_FAT32) &&
       (dv.bd->flags&(BDF_READ_ONLY|BDF_READ_ONLY_OVERRIDE))==BDF_READ_ONLY;

@@ -201,7 +201,7 @@ DOC_CALLBACKS_PROBE += Linux/Fixtures/DocKeySwapProbe.HC Linux/Fixtures/DocLinkT
 DOC_CALLBACKS_TEST_ISO := $(BUILD)/doc-callbacks-test.iso
 TASK_PROBES := $(addprefix Linux/Fixtures/,TaskOutputProbe.HC CharEchoProbe.HC TaskWaitProbe.HC \
                TaskKeyQueueProbe.HC KeyDevListProbe.HC TaskFrameProbe.HC)
-CLUSTER_ENTRY_PROBES := $(addprefix Linux/Fixtures/,ClusterEntryProbe.HC ClusterProtectProbe.HC StreamProtectProbe.HC StreamClusterProbe.HC ClusterLockProbe.HC)
+CLUSTER_ENTRY_PROBES := $(addprefix Linux/Fixtures/,FileCloseProbe.HC ClusterEntryProbe.HC ClusterProtectProbe.HC StreamProtectProbe.HC StreamClusterProbe.HC ClusterLockProbe.HC)
 CLUSTER_ENTRY_TEST_ISO := $(BUILD)/cluster-entry-test.iso
 FAT_CLUSTER_PROBES := $(addprefix Linux/Fixtures/,Fat32WholeProbe.HC Fat32NamesProbe.HC Fat32WalkProbe.HC Fat32BufferProbe.HC Fat32ChainCacheProbe.HC Fat32ClusterProbe.HC Fat32ClusterProtectProbe.HC Fat32TouchProbe.HC Fat32InfoProbe.HC Fat32FlushProbe.HC)
 FAT_CLUSTER_TEST_ISO := $(BUILD)/fat32-cluster-test.iso

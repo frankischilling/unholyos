@@ -246,6 +246,11 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:JobResGet","Doc/Source/Kernel/Job.HC.Z");
   verify_source("MN:DskCacheInit","Doc/Source/Kernel/BlkDev/DskCache.HC.Z");
   verify_source("MN:DskCacheInvalidate","Doc/Source/Kernel/BlkDev/DskDrv.HC.Z");
+  verify_source("MN:FSize","Doc/Source/Kernel/BlkDev/DskCFile.HC.Z");
+  verify_source("MN:FOpen","Doc/Source/Kernel/BlkDev/DskCFile.HC.Z");
+  verify_source("MN:FClose","Doc/Source/Kernel/BlkDev/DskCFile.HC.Z");
+  verify_source("MN:FBlkRead","Doc/Source/Kernel/BlkDev/DskCFile.HC.Z");
+  verify_source("MN:FBlkWrite","Doc/Source/Kernel/BlkDev/DskCFile.HC.Z");
   test.enter_setup(R"(Ed("MN:JobQue");)");
   test.wait_text("CJob *JobQue(");
   test.key("shift-esc");
