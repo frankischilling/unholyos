@@ -33,28 +33,63 @@ static void TestCameraConnect()
 {
   constexpr unsigned power=0x200,empty=0x2A0,attached=0x201;
   unsigned ms=0;
+  unsigned handoffs=0;
   std::vector<unsigned> writes;
-  auto check=[&](unsigned caps,auto status) {
+  auto check=[&](auto status,bool switchable=false,bool route_ok=true,bool power_ok=true) {
     ms=0;
+    handoffs=0;
     writes.clear();
-    return W541Connect(caps,[&] {return status(ms);},
+    return W541Connect(switchable,[&] {
+                         return power_ok && !writes.empty() && !writes.back()
+                             ?status(ms)&~power:status(ms);
+                       },
                        [&](unsigned value) {writes.push_back(value);},
-                       [&](unsigned delay) {ms+=delay;});
+                       [&](unsigned delay) {ms+=delay;},
+                       [&] {++handoffs;ms+=200;return route_ok;});
   };
-  assert(check(8,[&](unsigned) {return attached;}));
+  using C=CW541Connect;
+  assert(check([&](unsigned) {return attached;})==C::Attached);
   assert(ms==100 && writes==std::vector<unsigned>{power});
-  assert(check(8,[&](unsigned t) {return t<50 || t>=150?attached:empty;}));
+  assert(check([&](unsigned t) {return t<50 || t>=150?attached:empty;})==C::Attached);
   assert(ms==250 && writes.size()==1);
-  assert(check(0,[&](unsigned t) {return t>=2500?attached:empty;}));
-  assert(ms==2600 && writes.size()==1);
-  assert(check(8,[&](unsigned) {return writes.size()==3?attached:empty;}));
+  assert(check([&](unsigned t) {return t>=2500?attached:empty;})==C::Attached);
+  assert(ms==2600 && writes.size()==3);
+  assert(check([&](unsigned) {return writes.size()==3?attached:empty;},true)==C::Attached);
   assert(ms==2325 && (writes==std::vector<unsigned>{power,0,power}));
-  assert(!check(8,[&](unsigned) {return empty;}));
+  assert(handoffs==0);
+  assert(check([&](unsigned) {return empty;})==C::Empty);
   assert(ms==4200 && (writes==std::vector<unsigned>{power,0,power}));
-  assert(!check(8,[&](unsigned) {return empty|16;}));
-  assert(ms==4000 && writes.size()==1);
-  assert(!check(8,[&](unsigned) {return empty|8;}));
+  assert(check([&](unsigned) {return empty|16;},true)==C::Empty);
+  assert(ms==6000 && writes.size()==1);
+  assert(handoffs==0);
+  assert(check([&](unsigned) {return empty|8;})==C::Empty);
   assert(ms==0 && writes.empty());
+
+  assert(check([&](unsigned) {return handoffs?attached:empty;},true)==C::Attached);
+  assert(ms==4525 && handoffs==1 && (writes==std::vector<unsigned>{power,0,power,power}));
+  assert(check([&](unsigned) {return empty;},true)==C::Empty);
+  assert(ms==6400 && handoffs==1);
+  assert(check([&](unsigned) {return empty;},true,false)==C::RoutingFailed);
+  assert(ms==4400 && handoffs==1 && writes.size()==3);
+  assert(check([&](unsigned t) {return t<2000?empty:attached;},true)==C::Attached);
+  assert(ms==2100 && handoffs==0);
+  assert(check([&](unsigned) {return empty;},false,true,false)==C::Empty);
+  assert(ms==4050 && (writes==std::vector<unsigned>{power,0}));
+  assert(check([&](unsigned) {return handoffs?attached:empty;},true,true,false)==C::Attached);
+  assert(ms==4375 && handoffs==1 && (writes==std::vector<unsigned>{power,0,power}));
+}
+
+static void TestCameraRoute()
+{
+  constexpr uint32_t other=0x5A55U&~W541_CAMERA_ROUTE;
+  uint32_t route=other|W541_CAMERA_ROUTE;
+  unsigned writes=0;
+  auto read=[&] {return route;};
+  auto write=[&](uint32_t v) {++writes;route=v;};
+  assert(W541Route(true,read,write) && !writes);
+  assert(W541Route(false,read,write) && route==other && writes==1);
+  assert(W541Route(true,read,write) && route==(other|W541_CAMERA_ROUTE) && writes==2);
+  assert(!W541Route(false,read,[](uint32_t) {}));
 }
 
 static void TestCameraWrap()
@@ -217,6 +252,7 @@ int main()
   TestPS2();
   TestScratch();
   TestCameraConnect();
+  TestCameraRoute();
   TestCameraWrap();
   TestCameraPause();
   TestISight();
