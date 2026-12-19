@@ -32,6 +32,27 @@ from block 1 over block 3. Seeking back to block 0 before closing flushes
 only block 2 and preserves block 3. Both guests reproduce this behavior
 on the scratch disk.
 
+## Calling FSetClus from HolyC
+
+The four arguments are the file pointer, physical cluster, logical block
+and read flag. On a hit, `FSetClus` returns the current cluster without
+changing the buffer or its recorded position. A miss first flushes dirty
+data. It then records the requested cluster and logical position. With
+the read flag set, it returns the result of `ClusBlkRead`. Without a
+read, it leaves the buffer bytes alone and returns the requested cluster.
+
+`make test-cluster-entry` runs `StreamClusterProbe.HC` on a RAM drive.
+The probe takes the address of `FSetClus` and calls it through a HolyC
+function pointer. It checks zero remaining blocks, a failed flush and a
+retry. A write-protected drive raises `BlkDev` before the dirty bit or
+the old position changes.
+
+`Fat32FlushProbe.HC` writes three consecutive clusters on a scratch
+FAT32 volume. The first two reach the block cache while the last stays
+in the file buffer. A write-protected close raises `BlkDev` and leaves
+the handle open. The probe restores write access, closes the same handle
+and reads all six sectors back after invalidating the cache.
+
 ## Contiguous files
 
 For a file opened with `c`, `Kernel/BlkDev/DskCFile.HC` passes

@@ -126,7 +126,7 @@ GLOBAL DirNewHC
 GLOBAL DirContextNewHC,DirContextDelHC
 GLOBAL FileWriteHC,BlkDevNextFreeSlotHC,BlkDevAddHC,Let2DrvHC,BlkReadHC,BlkWriteHC,BlkWriteZeroHC
 GLOBAL ATAReadBlksHC,ATAWriteBlksHC
-GLOBAL FSizeHC,FOpenHC,FCloseHC,FBlkReadHC,FBlkWriteHC
+GLOBAL FSizeHC,FOpenHC,FCloseHC,FSetClusHC,FBlkReadHC,FBlkWriteHC
 GLOBAL FmtHC
 GLOBAL FileAttrHC,CopySingleHC
 GLOBAL DelHC,CopyHC,MoveHC,CopyTreeHC,DelTreeHC,TouchHC,DirMkHC,ScanFlagsHC
@@ -442,7 +442,7 @@ EXTERN GetI64Cpp,GetF64Cpp,GetDateCpp
 EXTERN FileWriteGuestCpp,BlkDevNextFreeSlotCpp,BlkDevAddCpp,Let2DrvCpp,BlkReadGuestCpp,BlkWriteGuestCpp,BlkWriteZeroCpp
 EXTERN ATAReadBlksCpp,ATAWriteBlksCpp
 EXTERN FmtCpp
-EXTERN FSizeCpp,FOpenGuestCpp,FCloseCpp,FBlkReadGuestCpp,FBlkWriteGuestCpp
+EXTERN FSizeCpp,FOpenGuestCpp,FCloseGuestCpp,FSetClusCpp,FBlkReadGuestCpp,FBlkWriteGuestCpp
 EXTERN FileAttrCpp,CopySingleCpp
 EXTERN DelGuestCpp,CopyCpp,MoveCpp,CopyTreeCpp,DelTreeCpp,TouchCpp,DirMkGuestCpp,ScanFlagsCpp
 EXTERN DskChkCpp,DskPrtCpp,DrvViewCpp,DskViewCpp,DrvUnusedCpp
@@ -919,7 +919,8 @@ HOLYC_CPP ToUpperHC,ToUpperCpp,1
 HOLYC_CPP FileWriteHC,FileWriteGuestCpp,5
 HOLYC_CPP FSizeHC,FSizeCpp,1
 HOLYC_CPP FOpenHC,FOpenGuestCpp,3
-HOLYC_CPP FCloseHC,FCloseCpp,1
+HOLYC_CPP FCloseHC,FCloseGuestCpp,1
+HOLYC_CPP FSetClusHC,FSetClusCpp,4
 HOLYC_CPP FBlkReadHC,FBlkReadGuestCpp,4
 HOLYC_CPP FBlkWriteHC,FBlkWriteGuestCpp,4
 HOLYC_CPP FileAttrHC,FileAttrCpp,2

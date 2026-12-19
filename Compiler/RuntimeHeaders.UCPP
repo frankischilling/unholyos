@@ -330,6 +330,8 @@ bool CmpRuntimeHeaders(CHashTable *table)
                                     {"whole_drv", Bool}, {"make_free", Bool}}},
       {"FOpen", FilePtr, FF_RET1, {{"filename", U8Ptr}, {"flags", U8Ptr}, {"cnt", I64, true}}},
       {"FClose", U0, FF_RET1, {{"f", FilePtr}}},
+      {"FSetClus", I64, FF_RET1,
+       {{"f", FilePtr}, {"c", I64}, {"blk", I64}, {"read", Bool}}},
       {"FBlkRead", Bool, FF_RET1,
        {{"f", FilePtr}, {"buf", U8Ptr}, {"blk", I64, true, FFB_NEXT_BLK}, {"cnt", I64, true, 1}}},
       {"FBlkWrite", Bool, FF_RET1,

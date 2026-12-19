@@ -1709,7 +1709,7 @@ int main(int argc, char **argv)
       text_probes = optical_image_probes;
     bool reference = std::string_view(argv[1]).ends_with("-reference");
     if (cluster_entry_probe && reference)
-      text_probes=text_probes.first(3);
+      text_probes=text_probes.first(4);
     if (storage_lifecycle_probe && reference && mode.starts_with("--storage-lifecycle"))
       text_probes=text_probes.first(10);
     if (file_backed_redsea_probe && reference)

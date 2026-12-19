@@ -218,6 +218,7 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "ICDeref\tCompiler/BackLib.UCPP",
                            "CPURep\tAdam/CPURep.UCPP",
                            "DskCacheFind\tKernel/BlkDev/DskCache.UCPP",
+                           "FSetClus\tKernel/BlkDev/DskCFile.UCPP",
                            "CmdLinePmt\tCompiler/CMisc.UCPP",
                            "UndefinedExtern\tCompiler/CExcept.UCPP",
                            "UnusedExternWarning\tCompiler/CExcept.UCPP",
