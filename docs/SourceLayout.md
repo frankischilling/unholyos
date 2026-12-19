@@ -401,8 +401,10 @@ four local return tables. `DrawMs`, `WinFinalUpdate` and `WinMsUpdate`
 keep their inline frames. `WinHorz` and `WinVert` now clear the high
 bits of the C++ Boolean result before returning to HolyC.
 `KMathB.asm`, `DocEd.asm`, `GrBitMap.asm`, `GrScrn.asm`, `GrSpritePlot.asm`,
-`ScrnCast.asm` and `SpriteNew.asm` also share the kernel frames. The
-call to each C++ routine stays inside its named HolyC adapter.
+`ScrnCast.asm` and `SpriteNew.asm` also share the kernel frames.
+`Kernel/Mem/MemPag.asm`, `Kernel/Sched.asm`, `Adam/DolDoc/DocLink.asm`
+and `Adam/DolDoc/DocTerm.asm` use them for fixed-argument `HOLYC_CPP`
+entries. Each C++ call stays inside its named HolyC adapter.
 `TaskValidate` and the common print calls from `StrPrint` through
 `PrintWarn` keep inline frames.
 The entry helper removes its own return address
@@ -5443,9 +5445,10 @@ do not yield while held. Full drive-lock release is still pending.
 
 `Kernel/Sched.UCPP` follows `TaskFocusNext` and `END_FOCUS_USER` in
 `Kernel/Sched.HC`. The core 0 scheduler handles focus, kill, and break in
-that order. Ctrl-Alt-N and Ctrl-Alt-Tab follow the task queue, skip tasks
-marked for self-focus, and call the native `WinToTopCpp` directly.
-The reference calls it through `EXT_WIN_TO_TOP`. Ctrl-Alt-X selects the
+that order. Ctrl-Alt-N and Ctrl-Alt-Tab validate the starting task before
+walking the queue. A direct HolyC call to `TaskFocusNext` starts at
+`sys_focus_task` or Adam if focus is clear. Both paths skip tasks marked
+for self-focus and call `EXT_WIN_TO_TOP` when installed. Ctrl-Alt-X selects the
 next task and passes the former focus task through the regular task-end
 path. The native kill helper guards the window manager and Seth task.
 
@@ -5496,8 +5499,10 @@ the timestamp, as it does in `Kernel/KTask.HC`.
 
 `Kernel/Sched.HC` leaves window updates to callers of `TaskQueIns` and
 `TaskQueRem`. The translations in `Kernel/Sched.UCPP` only relink the
-queue. `TaskDerivedValsUpdate` requests a new Z buffer when the caller
-asks for it and the window is visible.
+queue. `TaskQueInsChild` inserts a child before the parent's last child
+with interrupts masked. As in `Kernel/KTask.HC`, `Spawn` sets the CPU and
+parent hash table before linking the task. `TaskDerivedValsUpdate` requests
+a new Z buffer when the caller asks for it and the window is visible.
 
 The floating-point C++ entry points pass binary64 bits through integer
 registers. `F64CompareBits` in `Kernel/KMathA.asm` uses `FCOMIP`, as emitted
@@ -9479,7 +9484,21 @@ leave no usable block or exceed the 32-bit block field.
 `Kernel/Mem/MemPag.UCPP` exposes `MemPagAlloc` and `MemPagFree` from
 `Kernel/Mem/MemPag.HC`. Both default to `sys_code_bp` and use the
 pool's locked free lists. Direct page allocations charge the pool.
-Task-owned blocks also link into the owning heap and update its counters.
+`MemPagTaskAlloc` and `MemPagTaskFree` expect the caller to lock the heap.
+They link and unlink blocks and update the heap's allocated byte count.
+Allocation moves small free entries into the heap hash in successive
+passes while more than eight entries remain and the threshold fits.
+On a bad block signature, `MemPagTaskFree` calls `SysBadFree` and leaves
+the block linked if the debugger resumes. As in Terry A. Davis's
+`Kernel/Mem/HeapCtrl.HC`, `HeapCtrlDel` saves the next block before each
+free. The bad heap paths in `Kernel/Mem/MAllocFree.HC` call `SysBadMAlloc`
+or `SysBadFree` and then halt. Both diagnostics pass the address to `Panic`.
+
+`make test-processor-services` runs `TaskPageProbe.HC` and `TaskLinkProbe.HC`
+as source and compiled modules. They check heap and pool accounting,
+hash thresholds, sibling order, focus callbacks and interrupt state.
+`make test-debugger` checks each diagnostic's address and resumes with G.
+
 The shared native allocator rejects nonpositive requests.
 `CMemLock` in `Kernel/KernelB.UHPP` uses the carry flag from the locked
 bit test to retry, pausing only on contention. It saves and restores

@@ -255,8 +255,7 @@ void DbgHelp();
 extern "C" void TaskQueInsCpp(CTask *task, CTask *pred);
 extern "C" void TaskQueRemCpp(CTask *task);
 extern uint64_t task_tree_flags;
-bool TaskCanParent(CTask *task);
-bool TaskQueInsChild(CTask *task);
+extern "C" void TaskQueInsChildCpp(CTask *task);
 extern "C" void TaskDel(CTask *task);
 extern "C" void TaskKillDying();
 extern "C" CTask *SpawnCpp(uintptr_t fp_start_addr, uint8_t *data,
@@ -602,7 +601,8 @@ void UncachedAliasAlloc();
 void Free(void *ptr);
 void MemPagTaskFree(CMemBlk *blk, CHeapCtrl *hc);
 void MemPagTaskUnlink(CMemBlk *blk, CHeapCtrl *hc);
-[[noreturn]] void SysBadFree(const void *ptr);
+extern "C" void SysBadFreeCpp(const void *ptr);
+extern "C" void SysBadMAllocCpp(const void *ptr);
 bool Mem32DevInit(CHeapCtrl *hc);
 
 using CExt = int64_t (*)(...);

@@ -37,8 +37,11 @@ extern "C" void HeapCtrlDel(CHeapCtrl *hc)
   {
     CMemLock lock(hc->locked_flags);
     auto *head = reinterpret_cast<CMemBlk *>(&hc->next_mem_blk);
-    while (hc->next_mem_blk != head)
-      MemPagTaskFree(hc->next_mem_blk, hc);
+    for (auto *m=hc->next_mem_blk; m!=head;) {
+      auto *next=m->next;
+      MemPagTaskFree(m,hc);
+      m=next;
+    }
   }
   Free(hc);
 }

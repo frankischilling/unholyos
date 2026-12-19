@@ -1,4 +1,5 @@
 %include "Kernel/KernelA.inc"
+HC_KERNEL_FRAMES EXTERN
 
 GLOBAL TASK_CONTEXT_SAVE,TASK_CONTEXT_RESTORE,RESTORE_SETH_TASK_IF_READY
 GLOBAL _TASK_CONTEXT_RESTORE
@@ -8,6 +9,10 @@ EXTERN sys_ctrl_alt_flags,HandleSysFKeyEvent,RebootCpp,sys_winmgr_task,Exit
 
 SECTION .text
 BITS 64
+
+GLOBAL TaskFocusNextHC
+EXTERN TaskFocusNextCpp
+HOLYC_CPP TaskFocusNextHC,TaskFocusNextCpp,0
 
 TASK_CONTEXT_SAVE:
 	PUSH	RSI
@@ -229,5 +234,8 @@ HOLYC_CPP TaskQueInsHC,TaskQueInsCpp,2
 GLOBAL TaskQueRemHC
 EXTERN TaskQueRemCpp
 HOLYC_CPP TaskQueRemHC,TaskQueRemCpp,1
+GLOBAL TaskQueInsChildHC
+EXTERN TaskQueInsChildCpp
+HOLYC_CPP TaskQueInsChildHC,TaskQueInsChildCpp,1
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

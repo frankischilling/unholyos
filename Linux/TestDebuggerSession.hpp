@@ -369,6 +369,20 @@ inline void CCharacterGraphicsTest::RunDebuggerSession(bool demo, unsigned crash
   snapshot("debugger-resumed");
   std::cout << "Debugger entry, breakpoint, single-step and resume passed\n";
   vm.ResetDeadline(120s);
+  cmd("U0 (*bad_alloc)(I64 *)=&SysBadMAlloc;");
+  cmd("(*bad_alloc)(0x1234);dr=8;");
+  wait_raw("!!! Bad MAlloc:0000000000001234 !!!",0x32);
+  snapshot("debugger-bad-alloc");
+  cmd("G;");
+  wait_state(8,"SysBadMAlloc did not return from Panic");
+  cmd("U0 (*bad_free)(I64 *)=&SysBadFree;");
+  cmd("(*bad_free)(0x5678);dr=9;");
+  wait_raw("!!! Bad Free:0000000000005678 !!!",0x32);
+  snapshot("debugger-bad-free");
+  cmd("G;");
+  wait_state(9,"SysBadFree did not return from Panic");
+  std::cout<<"Heap diagnostics passed their addresses to Panic and resumed\n";
+  vm.ResetDeadline(120s);
   cmd("U0 (*wp_old)(CTask *t)=gr.fp_wall_paper;");
   cmd("U0 GoodPaper(CTask *t){wp_delta=winmgr.updates-wp_start;"
       "gr.fp_wall_paper=wp_old;if(wp_old)(*wp_old)(t);}");

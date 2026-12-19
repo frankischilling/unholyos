@@ -311,7 +311,7 @@ struct CTaskEnding
 static CTaskEnding task_ending{&task_ending, &task_ending, nullptr};
 
 // Called with task_tree_flags locked.
-bool TaskCanParent(CTask *task)
+static bool TaskCanParent(CTask *task)
 {
   if (!TaskValidateCpp(task))
     return false;
@@ -593,19 +593,16 @@ extern "C" CTask *SpawnCpp(uintptr_t fp_start_addr, uint8_t *data,
   task->title_src = TTS_TASK_NAME;
 
   bool attached;
-  if (flags & JOBF_ADD_TO_QUE) {
-    uint64_t rflags;
-    asm volatile("pushfq; popq %0; cli" : "=r"(rflags) : : "memory");
-    attached = TaskQueInsChild(task);
-    if (attached)
-      TaskQueInsCpp(task, nullptr);
-    asm volatile("pushq %0; popfq" : : "r"(rflags) : "cc", "memory");
-  } else {
+  {
     CMemLock lock(task_tree_flags);
     attached = TaskCanParent(parent);
     if (attached) {
       task->gs = parent->gs;
       task->hash_table->next = parent->hash_table;
+      if (flags&JOBF_ADD_TO_QUE) {
+        TaskQueInsChildCpp(task);
+        TaskQueInsCpp(task,nullptr);
+      }
     }
   }
   if (!attached) {

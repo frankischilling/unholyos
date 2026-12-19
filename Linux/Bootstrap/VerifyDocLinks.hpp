@@ -130,6 +130,14 @@ static void VerifyDocLinks(const CFiles &dvd)
   check("Doc/Source/Kernel/BlkDev/FileSysFAT.HC,214","FAT32CDirFill");
   check("Doc/Source/Kernel/BlkDev/FileSysFAT.HC,229","FAT32DirFill");
   check("Doc/Source/Kernel/StrPrint.HC,1","SPutChar");
+  check("Doc/Source/Kernel/Mem/MemPag.HC,1","SysBadFree");
+  check("Doc/Source/Kernel/Mem/MemPag.HC,6","SysBadMAlloc");
+  check("Doc/Source/Kernel/Mem/MemPag.HC,11","MemPagAlloc");
+  check("Doc/Source/Kernel/Mem/MemPag.HC,83","MemPagFree");
+  check("Doc/Source/Kernel/Mem/MemPag.HC,114","MemPagTaskAlloc");
+  check("Doc/Source/Kernel/Mem/MemPag.HC,153","MemPagTaskFree");
+  check("Doc/Source/Kernel/Sched.HC,38","TaskFocusNext");
+  check("Doc/Source/Kernel/Sched.HC,314","TaskQueInsChild");
   check("Doc/Source/Kernel/StrPrint.HC,20","OutStr");
   check("Doc/Source/Kernel/StrPrint.HC,56","MPrintQ");
   check("Doc/Source/Kernel/StrPrint.HC,113","MPrintq");
@@ -755,6 +763,11 @@ static void VerifyDocLinks(const CFiles &dvd)
     adapter_source(name,"Kernel/BlkDev/FileSysFAT");
   adapter_source("CopySingleZ","Kernel/BlkDev/DskCopy");
   adapter_source("DrvTypeSet","Kernel/BlkDev/DskFmt");
+  for (const char *name:{"SysBadFree","SysBadMAlloc","MemPagAlloc","MemPagTaskAlloc","MemPagTaskFree"})
+    adapter_source(name,"Kernel/Mem/MemPag");
+  adapter_source("MemPagFree","Kernel/Mem/MemPag",true);
+  for (const char *name:{"TaskFocusNext","TaskQueIns","TaskQueRem","TaskQueInsChild"})
+    adapter_source(name,"Kernel/Sched");
   for (const char *name:{"SPutChar","OutStr","MPrintQ","MPrintq"})
     adapter_source(name,"Kernel/StrPrint");
   adapter_source("ArcDetermineCompressionType","Kernel/Compress");
