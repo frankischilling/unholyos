@@ -227,18 +227,24 @@ unsigned Controller()
   op[0]=1;
   if (!Wait(op[1],1,0,100))
     return Failure(40,op[1]);
-  // Preserve the other USB2 routes and verify the handoff before power-up.
-  constexpr unsigned camera=1<<11;
-  if (PCIReadU32(0,20,0,0xD4)&camera) {
-    auto route=PCIReadU32(0,20,0,0xD0);
-    if (!(route&camera))
-      PCIWriteU32(0,20,0,0xD0,route|camera);
-    route=PCIReadU32(0,20,0,0xD0);
-    if (!(route&camera))
-      return Failure(45,route);
-  }
-  if (!W541Connect(cap[4],[] {return *port;},[](uint32_t v) {*port=v;},
-                   [](unsigned ms) {BusyCpp(ms*1000);}))
+  auto read_route=[] {return PCIReadU32(0,20,0,0xD0);};
+  auto write_route=[](uint32_t route) {PCIWriteU32(0,20,0,0xD0,route);};
+  bool switchable=PCIReadU32(0,20,0,0xD4)&W541_CAMERA_ROUTE;
+  if (switchable && !W541Route(true,read_route,write_route))
+    return Failure(45,read_route());
+  auto reconnect=[&] {
+    bool released=W541Route(false,read_route,write_route);
+    if (released)
+      BusyCpp(200000);
+    // Attempt the handoff back even if the first transition failed.
+    bool restored=W541Route(true,read_route,write_route);
+    return released && restored;
+  };
+  auto connection=W541Connect(cap[4],switchable,[] {return *port;},[](uint32_t v) {*port=v;},
+                              [](unsigned ms) {BusyCpp(ms*1000);},reconnect);
+  if (connection==CW541Connect::RoutingFailed)
+    return Failure(45,read_route());
+  if (connection!=CW541Connect::Attached)
     return Failure(41,*port);
   *port=(1<<9)|(1<<4);
   if (!Wait(*port,0x13,3,500) || ((*port>>10)&15)!=3)

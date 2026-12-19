@@ -57,43 +57,64 @@ inline CUSBVideoMode W541Mode(const uint8_t *data,unsigned len,unsigned payload)
   return USBVideoMode(data,len,payload,1,0x81);
 }
 
-// USB 2 port 12 on the W541. Wait for 100 ms of continuous connection
-// before reset. A powered port in RxDetect can still have no device.
-template<class Read,class Write,class Delay>
-bool W541Connect(uint32_t caps,Read read,Write write,Delay delay)
+constexpr uint32_t W541_CAMERA_ROUTE=1U<<11;
+
+// Switch only the camera's USB 2 port. Read back each change to flush
+// the PCI write and detect routing rejected by the firmware.
+template<class Read,class Write>
+bool W541Route(bool xhci,Read read,Write write)
+{
+  auto route=read();
+  auto next=xhci?route|W541_CAMERA_ROUTE:route&~W541_CAMERA_ROUTE;
+  if (route!=next)
+    write(next);
+  return bool(read()&W541_CAMERA_ROUTE)==xhci;
+}
+
+enum class CW541Connect { Attached, Empty, RoutingFailed };
+
+// Wait for 100 ms of continuous connection before resetting the port.
+// An empty RxDetect port may need another handoff on controllers whose
+// ports cannot be powered down individually.
+template<class Read,class Write,class Delay,class Reroute>
+CW541Connect W541Connect(uint32_t caps,bool switchable,Read read,Write write,
+                         Delay delay,Reroute reroute)
 {
   constexpr unsigned power=1<<9,connected=1,enabled=2,overcurrent=1<<3,reset=1<<4;
   constexpr unsigned link=15<<5,detect=5<<5,per_port_power=1<<3;
   constexpr unsigned sample_ms=25,window=2000/sample_ms;
   if (read()&overcurrent)
-    return false;
+    return CW541Connect::Empty;
   write(power);
   unsigned stable=0;
   for (unsigned i=0;i<=2*window;i++) {
     uint32_t status=read();
     if (status&overcurrent)
-      return false;
+      return CW541Connect::Empty;
     if ((status&(power|connected|reset))==(power|connected)) {
       if (++stable==1+100/sample_ms)
-        return true;
+        return CW541Connect::Attached;
     } else {
       stable=0;
-      // HCCPARAMS1.PPC permits switching this port independently.
       // Never cycle an attached device or a port being reset.
-      if (i==window && (caps&per_port_power) &&
+      if (i==window && ((caps&per_port_power) || switchable) &&
           (status&(power|link|reset|enabled|connected))==(power|detect)) {
-        write(0);
-        read(); // Flush the posted power write before timing the off interval.
-        delay(200);
+        if (caps&per_port_power) {
+          write(0);
+          read(); // Flush the posted power write before timing the off interval.
+          delay(200);
+        } else if (!reroute()) {
+          return CW541Connect::RoutingFailed;
+        }
         if (read()&overcurrent)
-          return false;
+          return CW541Connect::Empty;
         write(power);
       }
     }
     if (i<2*window)
       delay(sample_ms);
   }
-  return false;
+  return CW541Connect::Empty;
 }
 
 // HCSPARAMS2 splits Max Scratchpad Buffers around the restore flag.

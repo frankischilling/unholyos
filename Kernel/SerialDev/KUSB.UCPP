@@ -1097,7 +1097,7 @@ extern "C" int64_t WebCamStartCpp(uint8_t preview)
     if (BootAHCI() && step==41)
       PutS("No stable camera connection on USB port 12.\n");
     if (BootAHCI() && step==45)
-      PutS("USB port 12 did not switch to xHCI.\n");
+      PutS("USB port 12 routing did not switch as requested.\n");
     return 0;
   }
   __atomic_store_n(&cam_lease,GetTSC()+Ticks(2000),__ATOMIC_RELEASE);

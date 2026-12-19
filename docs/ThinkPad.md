@@ -196,10 +196,14 @@ At step 41, status `000002A0` means that USB 2 port 12 has power and
 is waiting for a device. The controller has yet to detect a connection.
 The driver samples the port every 25 ms and requires 100 ms of stable
 connection before reset. It waits up to four seconds. If the port is
-still empty in RxDetect halfway through and supports independent power
-switching, the driver cycles just that port for an additional 200 ms.
-Step 45 means the Intel USB 2 routing register did not accept the
-handoff to xHCI. Its status is the routing register value.
+still empty in RxDetect halfway through, the driver makes one reconnect
+attempt. Controllers with independent power switching cycle that port for
+200 ms. The ThinkPad's Intel controller reports HCCPARAMS1 `0x200077C1`,
+with independent power switching disabled. There the driver releases the
+camera port to its companion controller for 200 ms and then routes it back
+to xHCI. It checks both transitions and preserves the other USB routing
+bits. Step 45 reports a routing transition that did not take effect. Its
+status is the Intel USB 2 routing register value.
 
 To check startup, run `ISightPreview;` in the terminal, confirm that
 the picture moves, press a key to stop and run it again. If either
@@ -229,7 +233,8 @@ Run `make test-ahci test-hda test-usb-hid test-kernel-cfg test-efi-screen`
 for the host checks. These include partition bounds, PS/2 setup, video
 transfer ring wraparound, incomplete frames and the VGA preview palette.
 The USB tests also simulate a late or intermittent connection, a port
-that stays empty, a successful power cycle, reset and overcurrent.
+that stays empty, power and routing retries, a rejected routing change,
+reset and overcurrent.
 
 VMware Workstation 17.6.4 booted the GRUB chainloader with legacy BIOS,
 SATA, eight virtual CPUs and 16 GiB. USB and sound were disabled in that
