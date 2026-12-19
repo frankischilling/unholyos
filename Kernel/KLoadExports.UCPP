@@ -211,6 +211,9 @@ void EFIStretchHC(),EFIDimHC(),MacInfoHC(),WebCamPreviewHC();
 void ISightPreviewHC(),WebCamStartHC(),WebCamReadHC(),WebCamStopHC();
 void BootDVDProbeHC(),BootDVDProbeAllHC(),ATARepEntryHC(),ATARepExitAllApplicationsHC();
 void ATARepHC(),ATARepFindHC(),ATAIDDrvsHC(),ATAMountHC(),MountIDEAutoHC();
+void ATABlkSelHC(),ATACmdHC(),ATAGetResHC(),ATAPIWritePktWordHC();
+void ATAPISetMaxSpeedHC(),ATAPISeekHC(),ATAInitHC(),ATAPISyncHC(),ATAPICloseHC();
+void ATAPIReadBlks2HC(),ATAPIReadBlksHC(),ATARBlksHC();
 void ATAWaitNotBUSYHC(),ATAWaitDRQHC(),ATANopHC(),ATAPIStartStopHC();
 void ATAGetDevIdHC(),ATAReadNativeMaxHC(),ATAPIReadCapacityHC(),ATAPIWaitReadyHC(),ATAProbeHC();
 void DirTreeSerializeSizeHC(), DirTreeSerializeFillHC(), DirTreeSerializeHC(),

@@ -24,6 +24,7 @@ static bool EFIDvd(const CBlkDev &bd)
 
 constexpr uint8_t ATA_NOP = 0, ATA_DEV_RST = 0x08, ATA_READ = 0x20, ATA_WRITE = 0x30,
                   ATA_READ_NATIVE_MAX = 0xF8, ATA_READ_NATIVE_MAX_EXT = 0x27,
+                  ATA_SET_MAX = 0xF9, ATA_SET_MAX_EXT = 0x37,
                   ATA_READ_EXT = 0x24, ATA_WRITE_EXT = 0x34,
                   ATA_READ_MULTI = 0xC4, ATA_WRITE_MULTI = 0xC5,
                   ATA_READ_MULTI_EXT = 0x29, ATA_WRITE_MULTI_EXT = 0x39,
@@ -33,7 +34,7 @@ constexpr uint8_t ATAS_ERR = 1, ATAS_DRQ = 8, ATAS_DF = 0x20,
                   ATAS_DRDY = 0x40, ATAS_BSY = 0x80;
 constexpr uint16_t ATAR0_DATA = 0, ATAR0_FEAT = 1, ATAR0_SECT = 3, ATAR0_LCYL = 4,
                    ATAR0_HCYL = 5, ATAR0_SEL = 6, ATAR0_STAT = 7, ATAR0_CMD = 7,
-                   ATAR0_REASON = 2, ATAR1_CTRL = 2;
+                   ATAR0_NSECT = 2, ATAR0_REASON = 2, ATAR1_CTRL = 2;
 constexpr uint8_t ATA_CTRL = 0x08, ATA_SRST = 0x04;
 constexpr unsigned ATA_PIO_RETRIES = 3;
 
@@ -87,12 +88,30 @@ static void ATACommandTime(CBlkDev &bd)
   __builtin_memcpy(&bd.last_time,&now,sizeof(now));
 }
 
-static void ATACmd(CBlkDev &bd, uint8_t cmd)
+extern "C" void ATABlkSelCpp(const CBlkDev &bd,uint64_t blk,uint16_t cnt)
+{
+  if (bd.type!=BDT_ATAPI && bd.base1)
+    OutU8(bd.base1+ATAR1_CTRL,ATA_CTRL);
+  uint8_t head=blk>>24;
+  if (bd.flags&BDF_EXT_SIZE) {
+    OutU8(bd.base0+ATAR0_NSECT,cnt>>8);
+    OutU8(bd.base0+ATAR0_SECT,blk>>24);
+    OutU8(bd.base0+ATAR0_LCYL,blk>>32);
+    OutU8(bd.base0+ATAR0_HCYL,blk>>40);
+    head=0x0F;
+  }
+  OutU8(bd.base0+ATAR0_NSECT,cnt);
+  OutU8(bd.base0+ATAR0_SECT,blk);
+  OutU8(bd.base0+ATAR0_LCYL,blk>>8);
+  OutU8(bd.base0+ATAR0_HCYL,blk>>16);
+  OutU8(bd.base0+ATAR0_SEL,0xE0|bd.unit<<4|head);
+}
+
+extern "C" void ATACmdCpp(CBlkDev &bd,uint8_t cmd)
 {
   OutU8(bd.base0 + ATAR0_FEAT, 0);
   OutU8(bd.base0 + ATAR0_CMD, cmd);
-  if (cmd!=ATA_NOP)
-    ATACommandTime(bd);
+  ATACommandTime(bd);
   PortNop();
 }
 
@@ -126,9 +145,8 @@ static uint64_t ATATimeout(uint64_t timeout)
   return UINT64_MAX;
 }
 
-static bool ATAWaitFlag(const CBlkDev &bd,uint64_t timeout,uint8_t mask,uint8_t expected)
+static bool ATAWaitFlag(const CBlkDev &bd,uint64_t deadline,uint8_t mask,uint8_t expected)
 {
-  const auto deadline=ATATimeout(timeout);
   do {
     for (unsigned i=0;i<3;i++)
       if ((InU8(bd.base0+ATAR0_STAT)&mask)==expected)
@@ -140,18 +158,19 @@ static bool ATAWaitFlag(const CBlkDev &bd,uint64_t timeout,uint8_t mask,uint8_t 
 
 extern "C" bool ATAWaitNotBUSYCpp(const CBlkDev &bd,uint64_t timeout)
 {
-  return ATAWaitFlag(bd,timeout,ATAS_BSY,0);
+  return ATAWaitFlag(bd,ATATimeout(timeout),ATAS_BSY,0);
 }
 
 extern "C" bool ATAWaitDRQCpp(const CBlkDev &bd,uint64_t timeout)
 {
-  return ATAWaitFlag(bd,timeout,ATAS_DRQ,ATAS_DRQ);
+  return ATAWaitFlag(bd,ATATimeout(timeout),ATAS_DRQ,ATAS_DRQ);
 }
 
 static bool ATANop(CBlkDev &bd,uint64_t deadline)
 {
   ATASel(bd);
-  ATACmd(bd,ATA_NOP);
+  OutU8(bd.base0+ATAR0_FEAT,0);
+  OutU8(bd.base0+ATAR0_CMD,ATA_NOP);
   return ATAWait(bd,deadline,0)>=0;
 }
 
@@ -167,6 +186,70 @@ static bool ATAWaitDRQ(const CBlkDev &bd, uint64_t deadline)
   return status >= 0 && (status & (ATAS_DRQ | ATAS_ERR | ATAS_DF)) == ATAS_DRQ;
 }
 
+static void ATAReadPort(uint16_t port,uint8_t *dest,size_t bytes)
+{
+  if (bytes&2) {
+    size_t count=bytes/2;
+    asm volatile("rep insw" : "+D"(dest), "+c"(count) : "d"(port) : "memory");
+  } else {
+    size_t count=bytes/4;
+    asm volatile("rep insl" : "+D"(dest), "+c"(count) : "d"(port) : "memory");
+  }
+}
+
+static uint16_t ATAAvailable(const CBlkDev &bd)
+{
+  uint16_t hi=InU8(bd.base0+ATAR0_HCYL);
+  return (hi<<8)|InU8(bd.base0+ATAR0_LCYL);
+}
+
+// The raw HolyC entry yields between polls. The internal PIO path below
+// holds the channel across the transfer and must also work before scheduling.
+extern "C" bool ATAGetResCpp(CBlkDev &bd,uint64_t timeout,uint8_t *buf,
+                             int64_t cnt,int64_t fixed_avail,uint8_t one_read)
+{
+  const auto deadline=ATATimeout(timeout);
+  bd.flags&=~BDF_LAST_WAS_WRITE;
+  if (cnt>0)
+    MemSet(buf,0,cnt);
+  while (cnt>0) {
+    if (!ATAWaitFlag(bd,deadline,ATAS_DRQ,ATAS_DRQ))
+      return false;
+    int64_t avail=fixed_avail?fixed_avail:ATAAvailable(bd);
+    if (avail<0)
+      return false;
+    if (!avail) {
+      _YIELD();
+      continue;
+    }
+    auto take=avail<cnt?avail:cnt;
+    ATAReadPort(bd.base0+ATAR0_DATA,buf,take);
+    cnt-=take;
+    buf+=take;
+    for (auto overflow=avail-take;overflow>0;overflow-=2) {
+      InU16(bd.base0+ATAR0_DATA);
+      if (ATANow()>deadline)
+        return false;
+    }
+    if (one_read)
+      break;
+  }
+  return ATAWaitFlag(bd,deadline,ATAS_BSY,0);
+}
+
+extern "C" bool ATAPIWritePktWordCpp(CBlkDev &bd,uint64_t timeout,
+                                     int64_t argc,const uint64_t *argv)
+{
+  const auto deadline=ATATimeout(timeout);
+  for (int64_t i=0;i<argc;i++) {
+    if (!ATAWaitFlag(bd,deadline,ATAS_DRQ,ATAS_DRQ))
+      return false;
+    OutU16(bd.base0+ATAR0_DATA,__builtin_bswap16(argv[i]));
+    ATACommandTime(bd);
+  }
+  return true;
+}
+
 static bool ATAGetRes(CBlkDev &bd, uint64_t deadline, uint8_t *buf,
                       size_t bytes, uint16_t fixed_avail = 0)
 {
@@ -178,22 +261,14 @@ static bool ATAGetRes(CBlkDev &bd, uint64_t deadline, uint8_t *buf,
       return false;
     size_t avail = fixed_avail;
     if (!avail) {
-      uint16_t hi = InU8(bd.base0 + ATAR0_HCYL);
-      avail = (hi << 8) | InU8(bd.base0 + ATAR0_LCYL);
+      avail=ATAAvailable(bd);
       if (!avail)
         return false;
     }
     size_t take = avail < bytes ? avail : bytes;
-    auto *dest = buf;
-    if (!(take & 3)) {
-      size_t count = take / 4;
-      asm volatile("rep insl" : "+D"(dest), "+c"(count) : "d"(port) : "memory");
-    } else {
-      size_t count = take / 2;
-      asm volatile("rep insw" : "+D"(dest), "+c"(count) : "d"(port) : "memory");
-      if (take & 1)
-        *dest = InU16(port);
-    }
+    ATAReadPort(port,buf,take);
+    if (take&1)
+      buf[take-1]=InU16(port);
     for (size_t i = (take + 1) / 2; i < (avail + 1) / 2; i++)
       InU16(port);
     buf += take;
@@ -210,7 +285,7 @@ static uint32_t ATAGetDevId(CBlkDev &bd,uint64_t deadline,uint16_t (&id)[256])
   ATASel(bd);
   if (ATAWait(bd,deadline,0)<0)
     return BDT_NULL;
-  ATACmd(bd,ATA_ID_DEV);
+  ATACmdCpp(bd,ATA_ID_DEV);
   int status=ATAWait(bd,deadline,0);
   if (status<0)
     return BDT_NULL;
@@ -288,7 +363,7 @@ extern "C" int64_t ATAReadNativeMaxCpp(CBlkDev &bd,uint64_t timeout)
   CATAChannelLock lock(bd);
   if (bd.type==BDT_ATAPI) {
     ATASel(bd);
-    ATACmd(bd,ATA_DEV_RST);
+    ATACmdCpp(bd,ATA_DEV_RST);
     if (ATAWait(bd,UINT64_MAX,0)<0)
       return bd.max_blk=0;
   }
@@ -296,7 +371,7 @@ extern "C" int64_t ATAReadNativeMaxCpp(CBlkDev &bd,uint64_t timeout)
   if ((ext || bd.type!=BDT_ATAPI) && bd.base1)
     OutU8(bd.base1+ATAR1_CTRL,ATA_CTRL);
   OutU8(bd.base0+ATAR0_SEL,(ext?0xEF:0xE0)|bd.unit<<4);
-  ATACmd(bd,ext?ATA_READ_NATIVE_MAX_EXT:ATA_READ_NATIVE_MAX);
+  ATACmdCpp(bd,ext?ATA_READ_NATIVE_MAX_EXT:ATA_READ_NATIVE_MAX);
   if (ATAWait(bd,deadline,0)<0)
     return bd.max_blk=0;
   uint64_t res=ATALBA24(bd);
@@ -423,21 +498,7 @@ static bool ATABlkSel(const CBlkDev &bd,uint64_t lba,uint8_t cnt,uint64_t deadli
   ATASel(bd);
   if (!ATAPIOReady(bd,deadline))
     return false;
-  uint8_t head=lba>>24;
-  if (bd.flags&BDF_EXT_SIZE) {
-    // ATABlkSel writes the high register bank first. A batch has at most
-    // 128 sectors, so the high count byte is always zero.
-    OutU8(bd.base0+2,0);
-    OutU8(bd.base0+3,lba>>24);
-    OutU8(bd.base0+4,lba>>32);
-    OutU8(bd.base0+5,lba>>40);
-    head=0x0F;
-  }
-  OutU8(bd.base0+2,cnt);
-  OutU8(bd.base0+3,lba);
-  OutU8(bd.base0+4,lba>>8);
-  OutU8(bd.base0+5,lba>>16);
-  OutU8(bd.base0+ATAR0_SEL,0xE0 | bd.unit<<4 | head);
+  ATABlkSelCpp(bd,lba,cnt);
   return true;
 }
 
@@ -487,7 +548,7 @@ static bool ATAReadBlks(CBlkDev &bd,uint8_t *buf,uint64_t lba,uint8_t cnt)
   for (unsigned retry = 0; retry <= ATA_PIO_RETRIES; ++retry) {
     const auto deadline = ATADeadline(1000 + uint64_t(cnt) * 10);
     if (ATABlkSel(bd, lba, cnt, deadline)) {
-      ATACmd(bd,ATADataCmd(bd,false,retry));
+      ATACmdCpp(bd,ATADataCmd(bd,false,retry));
       if (ATAGetRes(bd, deadline, buf, size_t(cnt) * BLK_SIZE, BLK_SIZE)) {
         __atomic_add_fetch(&blkdev.read_cnt, cnt, __ATOMIC_RELAXED);
         return true;
@@ -535,7 +596,7 @@ static CBlkResult ATAWriteBlksOnce(CBlkDev &bd,const uint8_t *buf,uint64_t lba,u
 {
   if (!ATABlkSel(bd,lba,cnt,ATADeadline(1000)))
     return CBlkResult::ATAError;
-  ATACmd(bd,ATADataCmd(bd,true,retry));
+  ATACmdCpp(bd,ATADataCmd(bd,true,retry));
   bd.flags|=BDF_LAST_WAS_WRITE;
   uint16_t port=bd.base0+ATAR0_DATA;
   for (unsigned i=0;i<cnt;i++) {
@@ -635,7 +696,7 @@ CBlkResult ATAWriteBytes(CBlkDev &bd,const uint8_t *buf,uint64_t pos,size_t byte
     return USBFlush(bd)?CBlkResult::Done:CBlkResult::Rejected;
   if (IsAHCI(bd))
     return AHCIFlush()?CBlkResult::Done:CBlkResult::Rejected;
-  ATACmd(bd,ATA_FLUSH);
+  ATACmdCpp(bd,ATA_FLUSH);
   int status=ATAWait(bd,ATADeadline(5000),0);
   if (status>0 && !(status&(ATAS_DRQ|ATAS_ERR|ATAS_DF)))
     return CBlkResult::Done;
@@ -674,7 +735,7 @@ static int ATAPIDiscPacket(CBlkDev &bd,const uint16_t (&packet)[6],
   uint16_t limit=bytes>0 || packet[0]==0x0400 ? DVD_BLK_SIZE : -bytes;
   OutU8(bd.base0+ATAR0_LCYL,limit);
   OutU8(bd.base0+ATAR0_HCYL,limit>>8);
-  ATACmd(bd,ATA_PACKET);
+  ATACmdCpp(bd,ATA_PACKET);
   if (!ATAWaitDRQ(bd,deadline) || (InU8(bd.base0+ATAR0_REASON)&3)!=1 ||
       !ATAPIWritePktWord(bd,deadline,packet))
     return recover();
@@ -715,6 +776,27 @@ extern "C" int ATAPIDiscPacketCpp(CBlkDev &bd,const uint16_t (&packet)[6],
   return ATAPIDiscPacket(bd,packet,buf,bytes,milliseconds);
 }
 
+static bool ATAPINoData(CBlkDev &bd,uint16_t cmd,uint16_t arg1,uint16_t arg2)
+{
+  const uint64_t words[6]{cmd,arg1,arg2,0,0,0};
+  ATASel(bd);
+  OutU8(bd.base0+ATAR0_LCYL,0);
+  OutU8(bd.base0+ATAR0_HCYL,0);
+  ATACmdCpp(bd,ATA_PACKET);
+  ATAPIWritePktWordCpp(bd,0,6,words);
+  return ATAWaitNotBUSYCpp(bd,0);
+}
+
+extern "C" bool ATAPISetMaxSpeedCpp(CBlkDev &bd)
+{
+  return ATAPINoData(bd,0xBB00,0xFFFF,0xFFFF);
+}
+
+extern "C" bool ATAPISeekCpp(CBlkDev &bd,uint64_t native_blk)
+{
+  return ATAPINoData(bd,0x2B00,native_blk>>16,native_blk);
+}
+
 static bool ATAPIStartStop(CBlkDev &bd,uint64_t deadline,bool start)
 {
   if (EFIDvd(bd))
@@ -723,7 +805,7 @@ static bool ATAPIStartStop(CBlkDev &bd,uint64_t deadline,bool start)
   if (BootAHCI() && AHCIDVDMatches(bd))
     return !AHCIDVDPacket(pkt,nullptr,0,7000);
   ATASel(bd);
-  ATACmd(bd, ATA_PACKET);
+  ATACmdCpp(bd, ATA_PACKET);
   return ATAPIWritePktWord(bd, deadline, pkt) && ATAWait(bd, deadline, 0) >= 0;
 }
 
@@ -761,11 +843,30 @@ bool ATAPIPreventRemoval(CBlkDev &bd, bool prevent)
   ATASel(bd);
   if (ATAWait(bd,deadline,0)<0)
     return false;
-  ATACmd(bd,ATA_PACKET);
+  ATACmdCpp(bd,ATA_PACKET);
   if (!ATAPIWritePktWord(bd,deadline,pkt))
     return false;
   int status=ATAWait(bd,deadline,0);
   return status>=0 && !(status&(ATAS_DRQ|ATAS_ERR|ATAS_DF));
+}
+
+extern "C" bool ATAInitCpp(CBlkDev &bd)
+{
+  bool unlock=BlkDevLockCpp(&bd),okay=false;
+  if (bd.type==BDT_ATAPI)
+    bd.flags&=~BDF_EXT_SIZE;
+  else
+    bd.flags|=BDF_EXT_SIZE;
+  if (ATAReadNativeMaxCpp(bd,F64AddBits(tSCpp(),__builtin_bit_cast(uint64_t,0.1)))) {
+    ATABlkSelCpp(bd,bd.max_blk,0);
+    ATACmdCpp(bd,(bd.flags&BDF_EXT_SIZE)?ATA_SET_MAX_EXT:ATA_SET_MAX);
+    okay=ATAWaitNotBUSYCpp(bd,0);
+    if (okay && bd.type==BDT_ATAPI)
+      okay=ATAPIStartStopCpp(&bd,0,true) && ATAPISetMaxSpeedCpp(bd);
+  }
+  if (unlock)
+    BlkDevUnlockCpp(&bd,false);
+  return okay;
 }
 
 static bool ATAPIWaitReady(CBlkDev &bd, uint64_t deadline)
@@ -861,20 +962,39 @@ bool ATAPIReadCapacity(CBlkDev &bd)
 }
 
 static bool ATAPIReadBlksOnce(CBlkDev &bd, uint8_t *buf, uint32_t lba,
-                              uint32_t count)
+                              uint32_t count,uint64_t deadline)
 {
-  uint64_t deadline = ATADeadline(7000 + uint64_t{count} * 4);
   if (!ATAPIWaitReady(bd, deadline))
     return false;
   ATASel(bd);
   OutU8(bd.base0 + ATAR0_LCYL, bd.blk_size & 255);
   OutU8(bd.base0 + ATAR0_HCYL, bd.blk_size >> 8);
-  ATACmd(bd, ATA_PACKET);
+  ATACmdCpp(bd, ATA_PACKET);
   const uint16_t pkt[6]{0xA800,          uint16_t(lba >> 16),
                         uint16_t(lba),   uint16_t(count >> 16),
                         uint16_t(count), 0};
   return ATAPIWritePktWord(bd, deadline, pkt) &&
          ATAGetRes(bd, deadline, buf, size_t{count} * bd.blk_size);
+}
+
+extern "C" bool ATAPIReadBlks2Cpp(CBlkDev &bd,uint64_t timeout,uint8_t *buf,
+                                  uint64_t native_blk,int64_t cnt,uint8_t lock)
+{
+  if (cnt<=0 || cnt>UINT32_MAX || native_blk>UINT32_MAX-uint64_t(cnt-1) || !buf)
+    return false;
+  bool unlock=lock && BlkDevLockCpp(&bd);
+  bool res;
+  if (EFIDvd(bd) || (BootAHCI() && AHCIDVDMatches(bd)))
+    res=ATAPIReadBlks2(bd,buf,native_blk,cnt);
+  else {
+    CATAChannelLock channel(bd);
+    res=ATAPIReadBlksOnce(bd,buf,native_blk,cnt,ATATimeout(timeout));
+    if (res)
+      __atomic_add_fetch(&blkdev.read_cnt,uint64_t(cnt)*bd.blk_size/BLK_SIZE,__ATOMIC_RELAXED);
+  }
+  if (unlock)
+    BlkDevUnlockCpp(&bd,false);
+  return res;
 }
 
 bool ATAPIReadBlks2(CBlkDev &bd, uint8_t *buf, uint32_t lba,
@@ -909,7 +1029,7 @@ bool ATAPIReadBlks2(CBlkDev &bd, uint8_t *buf, uint32_t lba,
     return true;
   }
   for (unsigned retry = 0; retry <= ATA_PIO_RETRIES; ++retry) {
-    if (ATAPIReadBlksOnce(bd, buf, lba, count)) {
+    if (ATAPIReadBlksOnce(bd,buf,lba,count,ATADeadline(7000+uint64_t(count)*4))) {
       __atomic_add_fetch(&blkdev.read_cnt, uint64_t{count} * bd.blk_size / BLK_SIZE,
                          __ATOMIC_RELAXED);
       return true;
@@ -983,6 +1103,47 @@ bool ATARBlks(CDrv &dv,uint8_t *buf,uint64_t blk,uint64_t cnt)
   }
   Free(dvd_buf);
   return !cnt;
+}
+
+extern "C" void ATAPIReadBlksCpp(CBlkDev &bd,uint8_t *buf,int64_t blk,int64_t cnt)
+{
+  auto *dv=Let2DrvCpp(bd.first_drv_let,true);
+  if (cnt<=0)
+    return;
+  bool unlock=BlkDevLockCpp(&bd);
+  bool okay=dv->bd==&bd && bd.type==BDT_ATAPI && ATARBlks(*dv,buf,blk,cnt);
+  if (unlock)
+    BlkDevUnlockCpp(&bd,false);
+  if (!okay)
+    RaiseHolyC(0x7665446B6C42); // BlkDev
+}
+
+extern "C" bool ATARBlksCpp(CDrv &dv,uint8_t *buf,int64_t blk,int64_t cnt)
+{
+  auto &bd=*dv.bd;
+  while (cnt>0) {
+    int64_t n=cnt<bd.max_reads?cnt:bd.max_reads;
+    if (n<=0)
+      return false;
+    if (bd.type==BDT_ATAPI)
+      ATAPIReadBlksCpp(bd,buf,blk,n);
+    else
+      ATAReadBlksCpp(&bd,buf,blk,n);
+    buf+=n*BLK_SIZE;
+    blk+=n;
+    cnt-=n;
+  }
+  return true;
+}
+
+extern "C" bool ATAPISyncCpp(CBlkDev &bd)
+{
+  return ATAWaitNotBUSYCpp(bd,0) && ATAPINoData(bd,0x3500,0,0);
+}
+
+extern "C" void ATAPICloseCpp(CBlkDev &bd,uint16_t close_field,uint16_t track)
+{
+  ATAPINoData(bd,0x5B00,close_field,track);
 }
 
 bool ATAPIReadBytes(CBlkDev &bd, uint8_t *buf, uint64_t pos, size_t bytes)

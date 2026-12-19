@@ -1,4 +1,5 @@
 %include "Kernel/KernelA.inc"
+HC_KERNEL_FRAMES EXTERN
 
 EXTERN SeedCpp
 GLOBAL SeedHC

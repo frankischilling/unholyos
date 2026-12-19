@@ -1,4 +1,5 @@
 %include "Kernel/KernelA.inc"
+HC_KERNEL_FRAMES EXTERN
 
 GLOBAL EdOverStrikeCBHC,EdAutoSaveCBHC,EdFilterCBHC
 GLOBAL EdDollarCBHC,EdMoreCBHC,EdDollarTypeCBHC

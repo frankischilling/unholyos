@@ -131,17 +131,29 @@ static void VerifyDocLinks(const CFiles &dvd)
   check("Doc/Source/Kernel/BlkDev/DskAddDev.HC,170","DrvEnable");
   check("Doc/Source/Kernel/BlkDev/DskAddDev.HC,27","BlkDevAdd");
   check("Doc/Source/Kernel/BlkDev/DskAddDev.HC,186","GetBaseUnit");
+  check("Doc/Source/Kernel/BlkDev/DskATA.HC,1","ATABlkSel");
   check("Doc/Source/Kernel/BlkDev/DskATA.HC,24","ATAWaitNotBUSY");
   check("Doc/Source/Kernel/BlkDev/DskATA.HC,36","ATAWaitDRQ");
   check("Doc/Source/Kernel/BlkDev/DskATA.HC,48","ATANop");
+  check("Doc/Source/Kernel/BlkDev/DskATA.HC,59","ATACmd");
+  check("Doc/Source/Kernel/BlkDev/DskATA.HC,67","ATAGetRes");
+  check("Doc/Source/Kernel/BlkDev/DskATA.HC,106","ATAPIWritePktWord");
+  check("Doc/Source/Kernel/BlkDev/DskATA.HC,118","ATAPISetMaxSpeed");
+  check("Doc/Source/Kernel/BlkDev/DskATA.HC,131","ATAPISeek");
   check("Doc/Source/Kernel/BlkDev/DskATA.HC,144","ATAPIStartStop");
   check("Doc/Source/Kernel/BlkDev/DskATA.HC,163","ATAGetDevId");
   check("Doc/Source/Kernel/BlkDev/DskATA.HC,194","ATAReadNativeMax");
   check("Doc/Source/Kernel/BlkDev/DskATA.HC,257","ATAPIReadCapacity");
+  check("Doc/Source/Kernel/BlkDev/DskATA.HC,307","ATAInit");
   check("Doc/Source/Kernel/BlkDev/DskATA.HC,337","ATAPIWaitReady");
   check("Doc/Source/Kernel/BlkDev/DskATA.HC,353","ATAReadBlks");
   check("Doc/Source/Kernel/BlkDev/DskATA.HC,376","ATAProbe");
+  check("Doc/Source/Kernel/BlkDev/DskATA.HC,388","ATAPIReadBlks2");
+  check("Doc/Source/Kernel/BlkDev/DskATA.HC,416","ATAPIReadBlks");
+  check("Doc/Source/Kernel/BlkDev/DskATA.HC,445","ATARBlks");
   check("Doc/Source/Kernel/BlkDev/DskATA.HC,464","ATAWriteBlks");
+  check("Doc/Source/Kernel/BlkDev/DskATA.HC,504","ATAPISync");
+  check("Doc/Source/Kernel/BlkDev/DskATA.HC,524","ATAPIClose");
   check("Doc/Source/Kernel/BlkDev/DskATAId.HC,1","BootDVDProbe");
   check("Doc/Source/Kernel/BlkDev/DskATAId.HC,29","BootDVDProbeAll");
   check("Doc/Source/Kernel/BlkDev/DskATAId.HC,91","ATARepEntry");
@@ -673,9 +685,11 @@ static void VerifyDocLinks(const CFiles &dvd)
   disk_source("DskPrt","Adam/ABlkDev/DskPrt");
   for (const char *name:{"Mount2","Mount","Unmount","MountFile"})
     disk_source(name,"Adam/ABlkDev/Mount");
-  for (const char *name:{"ATAWaitNotBUSY","ATAWaitDRQ","ATANop","ATAPIStartStop",
-                         "ATAGetDevId","ATAReadNativeMax","ATAPIReadCapacity","ATAPIWaitReady",
-                         "ATAReadBlks","ATAProbe","ATAWriteBlks"})
+  for (const char *name:{"ATABlkSel","ATAWaitNotBUSY","ATAWaitDRQ","ATANop","ATACmd",
+                         "ATAGetRes","ATAPIWritePktWord","ATAPISetMaxSpeed","ATAPISeek",
+                         "ATAPIStartStop","ATAGetDevId","ATAReadNativeMax","ATAPIReadCapacity",
+                         "ATAInit","ATAPIWaitReady","ATAReadBlks","ATAProbe","ATAPIReadBlks2",
+                         "ATAPIReadBlks","ATARBlks","ATAWriteBlks","ATAPISync","ATAPIClose"})
     disk_source(name,"Kernel/BlkDev/DskATA");
   for (const char *name:{"ATARep","ATARepFind","ATAIDDrvs","ATAMount","MountIDEAuto"})
     disk_source(name,"Kernel/BlkDev/DskATAId");
