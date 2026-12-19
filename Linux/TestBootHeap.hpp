@@ -6,7 +6,7 @@
 
 constexpr uint64_t late_used = 0x2828, fault_used = 0x7E8;
 constexpr uint64_t drive_pages = 7 + 9, drive_alloced = drive_pages * 512;
-constexpr uint64_t drive_used = drive_alloced - 2 * 24 + 40 + 40 + 32 + 24;
+constexpr uint64_t drive_used = drive_alloced - 2 * 24 + 40 + 40 + 32;
 
 struct CDefineList
 {
@@ -1171,19 +1171,19 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
   const uint64_t god_fifo_used = desktop ? 2 * (32 + 16 + 33 * page - 24) : 0;
   const uint64_t god_vocab_used =
       VerifyGodVocabulary(vm, god, expected_data_hc, desktop);
-  // DskChg frees the original 24-byte /Home allocation on the code heap.
-  // Charge the live directory to Adam's data heap, which may share the pool.
+  // DskChg replaces the initial /Home only after a successful mount.
+  const auto home=ReadPhysical<1>(vm,disk+offsetof(CBlkDevGlbls,home_dir))[0];
+  const auto home_used=home ? VerifyCompilerAllocation(vm,home,expected_data_hc,8) : 0;
   const auto directory = ReadPhysical<1>(vm, adam + 0x70)[0];
   const auto directory_header = ReadPhysical<2>(vm, directory - 16);
-  Check(directory_header[0]==expected_data_hc,"Wrong owner for Adam's directory");
-  const uint64_t directory_data_used=directory_header[1];
+  const uint64_t directory_data_used=home ? directory_header[1] : 0;
   const auto cpu_used = VerifyCompilerAllocation(vm, BootCPU(vm), adam_hc,
                                                   MP_PROCESSORS_NUM * sizeof(CCPU));
   const uint64_t tss_used = VerifyBootstrapTSS(vm, expected_data_hc);
   const uint64_t doc_hash_used=VerifyDolDocHash(vm,symbols.exports.at("doldoc"),
                                                 expected_data_hc,compiler.initialized);
   const uint64_t boot_used = range_bytes + late_used + symbol_used +
-                             drive_used + initial_message_used + graphics_used +
+                             drive_used + home_used + initial_message_used + graphics_used +
                              asm_hash_used + raw_used + fifo_used + key_device_used +
                              compiler.data_used + cache_used + sector_cache_used +
                              source_used[1] + registry_used + clipboard_used + terminal_used +
@@ -1193,7 +1193,7 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
   // Adam/InsReg retains the linked code and strings for StrCpy, the two
   // HashPublic calls and Print. Each size includes its heap header.
   const uint64_t registry_code_used = desktop ? 40 + 64 + 56 + 56 : 0;
-  uint64_t code_used = 0x42828 + fault_used + cpu_used +
+  uint64_t code_used = 0x42828 + (home ? 0 : 24) + fault_used + cpu_used +
                        compiler.code_used + source_used[0] +
                        registry_code_used + (pool ? 0x5E8 : boot_used);
   uint64_t data_used = boot_used, data_alloced = 0;
@@ -1301,7 +1301,7 @@ static void VerifyFixedArea(CMonitor &vm, const CBootMedia &media,
                             const fs::path &dir, uint64_t heap,
                             const std::string &registers,
                             const std::string &output, CBootPhase phase,
-                            const CCompilerState &compiler,const CBootSymbols &symbols)
+                            bool mounted,const CCompilerState &compiler,const CBootSymbols &symbols)
 {
   const bool desktop=phase==CBootPhase::Desktop;
   constexpr uint64_t fixed = 0x100000, adam = fixed + 0x300;
@@ -1428,11 +1428,14 @@ static void VerifyFixedArea(CMonitor &vm, const CBootMedia &media,
 
   const auto cur_dir = ReadPhysical<1>(vm, adam + 0x70)[0];
   uint64_t fpu = ram_end - 0x210, hash = ram_end - 0x248;
-  const std::string_view dir_name=desktop ? "/Adam" :
+  Check(bool(ReadPhysical<1>(vm,adam+offsetof(CTask,cur_dv))[0])==mounted &&
+        bool(ReadPhysical<1>(vm,disk+offsetof(CBlkDevGlbls,home_dir))[0])==mounted,
+        "Adam's drive or home directory disagrees with the boot mount");
+  const std::string_view dir_name=!mounted ? "/Home" : desktop ? "/Adam" :
       phase==CBootPhase::AdamSourceFailed ? "/" : "/Compiler";
-  Check(cur_dir && ReadGuestName(vm,cur_dir)==dir_name,
+  Check(cur_dir && (mounted || cur_dir==ram_end-0x260) && ReadGuestName(vm,cur_dir)==dir_name,
         "Invalid Adam working directory");
-  VerifyCompilerAllocation(vm,cur_dir,owner,dir_name.size()+1);
+  VerifyCompilerAllocation(vm,cur_dir,mounted ? owner : fixed+0x1188,dir_name.size()+1);
   Check(ReadPhysical<1>(vm, adam + 0x1B0)[0] == fpu &&
             ReadPhysical<1>(vm, fpu, 'h')[0] == 0x37F,
         "Invalid Adam FPU image");
