@@ -10,6 +10,10 @@ inline void CCharacterGraphicsTest::WaitDesktop(std::string_view initial_prompt,
       (desktop == CDesktopTest::None || desktop == CDesktopTest::UserTerminal ||
        desktop == CDesktopTest::RebootPrompt || desktop == CDesktopTest::TopStatements ||
        desktop == CDesktopTest::TerminalFileMenu ||
+       desktop == CDesktopTest::SpriteGeometry || desktop == CDesktopTest::SpriteInterpolation ||
+       desktop == CDesktopTest::SpriteText || desktop == CDesktopTest::SpriteCurves ||
+       desktop == CDesktopTest::SpriteMesh || desktop == CDesktopTest::DocSpriteMesh ||
+       desktop == CDesktopTest::DocSpriteHit ||
        desktop == CDesktopTest::MultiProc || desktop == CDesktopTest::DocUndo ||
        desktop == CDesktopTest::DocClipboard || desktop == CDesktopTest::RevFile ||
        desktop == CDesktopTest::CompilerParserWarning || desktop == CDesktopTest::ScreenCastVideo);
