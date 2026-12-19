@@ -1203,6 +1203,15 @@ both 32-byte FAT32 directory layouts. The long name occupies three separate
 arrays of five, six and two UTF-16 code units. The original
 `FAT32_ENTRIES_PER_BLK` and `FAT32_ENTRIES_BITS` expressions use
 `sizeof(CFAT32DirEntry)` and `Bsf` to compute 16 and 4.
+
+The same table describes the ten-byte `CPatchTableAbsAddr` and the
+14-byte `CAP16BitInit` in Terry A. Davis's `Kernel/KernelA.HH`. The patch
+record keeps the original spelling `abs_addres` and the one-element array
+at byte 6. The AP startup record places the GDT limit at byte 4 and the
+base address at byte 6. The boot test checks that the class dictionary
+contains all 164 distinct class and union names defined in that header.
+It checks selected layouts separately.
+
 The DVD and disk images include the compiler declaration tables listed in
 `Linux/MakeBootMedia.mk`. In the editor, `MN:TK_SHR` opens the definition
 in `Kernel/KernelA.HH`. The search `FF:::/Compiler/KernelDefines.inc,TK_SHR`
@@ -4382,6 +4391,15 @@ provides the command, status and register constants from `KernelA.HH`.
   limit and any existing caller lock intact. The internal mount helper
   converts the packet response to 512-byte blocks and retries a media
   change.
+* `ATAPIReadTrackInfo` sends READ TRACK INFORMATION for the low 32
+  bits of the requested block. The caller owns the 48-byte `CATAPITrack`
+  response. HolyC keeps both members named `reserved` at offsets 4 and 34.
+  Lookup finds the first. C++ calls the second one `reserved2`.
+  The IDE entry uses the original single read and waits without a
+  deadline for DRQ. On drives that reject the command, that wait may
+  never finish. The test issues a timed request before calling the entry.
+  AHCI uses the existing packet transport with a seven-second timeout.
+  Firmware-only DVD access has no packet interface and returns null.
 * `ATAPIReadBlks2` takes a native sector number, count, absolute
   deadline and optional device lock. The IDE entry makes one read
   attempt. `ATAPIReadBlks` reads a window around a 512-byte block

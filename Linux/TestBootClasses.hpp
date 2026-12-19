@@ -45,6 +45,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                         "CAsmUndefHash", "CStreamBlk", "CCodeCtrl",
                                         "CTaskDying", "CFAT32FileInfoSect", "CFAT32DirEntry",
                                         "CFAT32DirEntryLong", "CSndData", "CSoundEffectFrame",
+                                        "CPatchTableAbsAddr", "CAP16BitInit", "CATAPITrack",
                                         "CInst","CUAsmGlbls","CICType","CICArg","CICTreeLinks",
                                         "CIntermediateCodeBase","CIntermediateCode",
                                         "CIntermediateStruct","COptReg","CWho","CCPURep","CPlannedDrv",
@@ -206,7 +207,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CTask"};
   constexpr size_t class_count = std::size(compiler_internal_types) +
                                  std::size(nonpublic) + std::size(records);
-  static_assert(class_count == 241);
+  static_assert(class_count == 244);
   std::map<std::string, uint32_t> expected;
   for (const auto &type : compiler_internal_types)
     expected.emplace(type.name, 0x20);
@@ -214,6 +215,18 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
     expected.emplace(name, 0x10);
   for (auto name : records)
     expected.emplace(name, 0x01000010);
+  const std::regex declaration(R"(^(?:public\s+)?(?:[IU]\d+i?\s+)?(?:class|union)\s+(\w+))");
+  std::ifstream header("Linux/Fixtures/DocLinkSources/Kernel/KernelA.HH");
+  std::set<std::string> declared;
+  std::smatch match;
+  for (std::string line;std::getline(header,line);)
+    if (std::regex_search(line,match,declaration)) {
+      auto name=match[1].str();
+      Check(expected.contains(name),("Missing KernelA.HH type "+name).c_str());
+      declared.insert(name);
+    }
+  // Both branches of the heap debug switch declare CMemUsed and CMemUnused.
+  Check(header.eof() && declared.size()==164,"Incomplete KernelA.HH class and union inventory");
   std::set<uint64_t> seen;
   const auto entry_limit=(code.used+data.used)/CompilerAllocationSize(24);
   uint64_t used = 0;
@@ -452,5 +465,5 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
   Check(expected.empty() && used == class_count * 656,
         "Adam class usage differs from its owned class records");
   std::cout << "Verified Adam startup class records " << class_count
-            << ", code heap bytes " << used << '\n';
+            << ", code heap bytes " << used << ", KernelA.HH names " << declared.size() << '\n';
 }

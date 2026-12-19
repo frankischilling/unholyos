@@ -1,19 +1,32 @@
 static bool CmpKernelBootData(CHashTable *table)
 {
+  auto *patch=CmpKernelClass(table,"CPatchTableAbsAddr",sizeof(CPatchTableAbsAddr),false);
   auto *gdt_entry=CmpKernelClass(table,"CGDTEntry",sizeof(CGDTEntry));
   auto *gdt=CmpKernelClass(table,"CGDT",sizeof(CGDT));
   auto *limit_base=CmpKernelClass(table,"CSysLimitBase",sizeof(CSysLimitBase));
+  auto *ap=CmpKernelClass(table,"CAP16BitInit",sizeof(CAP16BitInit),false);
   auto *kernel=CmpKernelClass(table,"CKernel",sizeof(CKernel));
   auto *red_boot=CmpKernelClass(table,"CRedSeaBoot",sizeof(CRedSeaBoot));
   auto *fat_boot=CmpKernelClass(table,"CFAT32Boot",sizeof(CFAT32Boot));
   auto *dir=CmpKernelClass(table,"CFAT32DirEntry",sizeof(CFAT32DirEntry),false);
   auto *long_dir=CmpKernelClass(table,"CFAT32DirEntryLong",sizeof(CFAT32DirEntryLong),false);
-  if (!gdt_entry || !gdt || !limit_base || !kernel || !red_boot || !fat_boot ||
-      !dir || !long_dir)
+  auto *track=CmpKernelClass(table,"CATAPITrack",sizeof(CATAPITrack),false);
+  if (!patch || !gdt_entry || !gdt || !limit_base || !ap || !kernel ||
+      !red_boot || !fat_boot || !dir || !long_dir || !track)
     return false;
   auto *u0=FindType("U0",table),*u8=FindType("U8",table);
   auto *u16=FindType("U16",table),*u32=FindType("U32",table);
   auto *u64=FindType("U64",table),*i64=FindType("I64",table);
+  const CKernelMember patch_fields[]{
+    {"eit_abs_addr",u8,offsetof(CPatchTableAbsAddr,eit_abs_addr)},
+    {"abs_addres_cnt",u32,offsetof(CPatchTableAbsAddr,abs_addres_cnt)},
+    {"zero",u8,offsetof(CPatchTableAbsAddr,zero)},
+    {"abs_addres",u32,offsetof(CPatchTableAbsAddr,abs_addres),1},
+  };
+  const CKernelMember ap_fields[]{
+    {"jmp",u32,offsetof(CAP16BitInit,jmp)},
+    {"ap_gdt_ptr",limit_base,offsetof(CAP16BitInit,ap_gdt_ptr)},
+  };
   const CKernelMember gdt_entry_fields[]{
     {"lo", u64, offsetof(CGDTEntry, lo)},
     {"hi", u64, offsetof(CGDTEntry, hi)},
@@ -118,12 +131,37 @@ static bool CmpKernelBootData(CHashTable *table)
     {"zero",u16,offsetof(CFAT32DirEntryLong,zero)},
     {"name3",u16,offsetof(CFAT32DirEntryLong,name3),2},
   };
-  return CmpKernelMembers(*gdt_entry,gdt_entry_fields) &&
+  const CKernelMember track_fields[]{
+    {"track_info_len",u16,offsetof(CATAPITrack,track_info_len)},
+    {"track_lo",u8,offsetof(CATAPITrack,track_lo)},
+    {"session_lo",u8,offsetof(CATAPITrack,session_lo)},
+    {"reserved",u8,offsetof(CATAPITrack,reserved)},
+    {"misc1",u16,offsetof(CATAPITrack,misc1)},
+    {"misc2",u8,offsetof(CATAPITrack,misc2)},
+    {"track_start",u32,offsetof(CATAPITrack,track_start)},
+    {"next_writable",u32,offsetof(CATAPITrack,next_writable)},
+    {"free_blks",u32,offsetof(CATAPITrack,free_blks)},
+    {"fixed_packet_size",u32,offsetof(CATAPITrack,fixed_packet_size)},
+    {"blocking_factor",u32,offsetof(CATAPITrack,blocking_factor)},
+    {"track_size",u32,offsetof(CATAPITrack,track_size)},
+    {"rzone_end",u32,offsetof(CATAPITrack,rzone_end)},
+    {"last_recorded",u32,offsetof(CATAPITrack,last_recorded)},
+    {"track_hi",u8,offsetof(CATAPITrack,track_hi)},
+    {"session_hi",u8,offsetof(CATAPITrack,session_hi)},
+    {"reserved",u16,offsetof(CATAPITrack,reserved2)},
+    {"read_compatibility",u32,offsetof(CATAPITrack,read_compatibility)},
+    {"next_layer_jmp",u32,offsetof(CATAPITrack,next_layer_jmp)},
+    {"last_layer_jmp",u32,offsetof(CATAPITrack,last_layer_jmp)},
+  };
+  return CmpKernelMembers(*patch,patch_fields) &&
+         CmpKernelMembers(*gdt_entry,gdt_entry_fields) &&
          CmpKernelMembers(*gdt,gdt_fields) &&
          CmpKernelMembers(*limit_base,limit_fields) &&
+         CmpKernelMembers(*ap,ap_fields) &&
          CmpKernelMembers(*kernel,kernel_fields) &&
          CmpKernelMembers(*red_boot,red_boot_fields) &&
          CmpKernelMembers(*fat_boot,fat_boot_fields) &&
          CmpKernelMembers(*dir,dir_fields) &&
-         CmpKernelMembers(*long_dir,long_fields);
+         CmpKernelMembers(*long_dir,long_fields) &&
+         CmpKernelMembers(*track,track_fields);
 }

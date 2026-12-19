@@ -1,5 +1,46 @@
 #pragma once
 
+struct CGDTEntry
+{
+  uint64_t lo,hi;
+};
+
+struct CGDT
+{
+  CGDTEntry null,boot_ds,boot_cs,cs32,cs64,cs64_ring3,ds,ds_ring3;
+  CGDTEntry tr[MP_PROCESSORS_NUM],tr_ring3[MP_PROCESSORS_NUM];
+};
+
+static_assert(sizeof(CGDTEntry)==16 && offsetof(CGDTEntry,hi)==8);
+static_assert(offsetof(CGDT,cs64)==0x40 && offsetof(CGDT,cs64_ring3)==0x50 &&
+              offsetof(CGDT,ds)==0x60 && offsetof(CGDT,ds_ring3)==0x70 &&
+              offsetof(CGDT,tr)==0x80 && offsetof(CGDT,tr_ring3)==0x880 &&
+              sizeof(CGDT)==0x1080);
+
+struct CIdtEntry
+{
+  uint16_t offset_lo, selector, attributes, offset_mid;
+  uint32_t offset_hi, reserved;
+};
+
+struct [[gnu::packed]] CSysLimitBase
+{
+  uint16_t limit;
+  uintptr_t base;
+};
+
+static_assert(sizeof(CIdtEntry) == 16 && offsetof(CIdtEntry, offset_hi) == 8);
+static_assert(sizeof(CSysLimitBase) == 10 &&
+              offsetof(CSysLimitBase, base) == 2);
+
+struct [[gnu::packed]] CAP16BitInit
+{
+  uint32_t jmp;
+  CSysLimitBase ap_gdt_ptr;
+};
+
+static_assert(sizeof(CAP16BitInit)==14 && offsetof(CAP16BitInit,ap_gdt_ptr)==4);
+
 struct [[gnu::packed]] CTSS
 {
   uint32_t res1;

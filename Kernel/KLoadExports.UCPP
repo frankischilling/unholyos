@@ -216,6 +216,7 @@ void ATAPISetMaxSpeedHC(),ATAPISeekHC(),ATAInitHC(),ATAPISyncHC(),ATAPICloseHC()
 void ATAPIReadBlks2HC(),ATAPIReadBlksHC(),ATARBlksHC();
 void ATAWaitNotBUSYHC(),ATAWaitDRQHC(),ATANopHC(),ATAPIStartStopHC();
 void ATAGetDevIdHC(),ATAReadNativeMaxHC(),ATAPIReadCapacityHC(),ATAPIWaitReadyHC(),ATAProbeHC();
+void ATAPIReadTrackInfoHC();
 void DirTreeSerializeSizeHC(), DirTreeSerializeFillHC(), DirTreeSerializeHC(),
     DirTreeUnserialize2HC(), DirTreeUnserializeHC(), FOFlattenHC(), Size1HC(),
     SizeHC(), FileCntHC(), FFHC(), ZipHC(), UnzipHC();

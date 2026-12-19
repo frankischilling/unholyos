@@ -25,7 +25,8 @@ bool CmpAdamSourceLinks(CHashTable *table)
         PathStrings,PathDrive,PathDir,PathLinks,PathLine,PathTemp,
         CmdDirectory,CmdCopy,CmdDrive,CmdMap,CmdReport,
         FileCommands,TreeData,FileReports,FileLists,LineReports,DiskChecks,
-        Partitions,Mounts,ATACommands,ATAReport,ATAInstall,ATAIdentify};
+        Partitions,Mounts,ATACommands,ATAReport,ATAInstall,ATAIdentify,
+        CompilerHeader,ProcessorHeader};
   const struct {
     const char *file,*index;
   } sections[]{
@@ -200,8 +201,10 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"Doc/Source/Kernel/BlkDev/DskATAId.HC.Z","PCI;Info;File/System;Devices"},
     {"Doc/Source/Kernel/BlkDev/DskATAId.HC.Z","Install"},
     {"Doc/Source/Kernel/BlkDev/DskATAId.HC.Z","File/System"},
+    {"Kernel/KernelA.HH","Compiler/Internal"},
+    {"Kernel/KernelA.HH","Processor"},
   };
-  static_assert(sizeof(sections)/sizeof(*sections)==ATAIdentify+1);
+  static_assert(sizeof(sections)/sizeof(*sections)==ProcessorHeader+1);
   // These links open Terry A. Davis's original declarations and help comments.
   const struct {
     const char *name;
@@ -210,8 +213,11 @@ bool CmpAdamSourceLinks(CHashTable *table)
     bool is_public;
     uint32_t type=HTT_FUN;
   } symbols[]{
+    {"CPatchTableAbsAddr",395,CompilerHeader,false,HTT_CLASS},
+    {"CAP16BitInit",545,ProcessorHeader,false,HTT_CLASS},
     {"CFAT32DirEntry",2392,DiskHeader,false,HTT_CLASS},
     {"CFAT32DirEntryLong",2408,DiskHeader,false,HTT_CLASS},
+    {"CATAPITrack",2433,DiskHeader,false,HTT_CLASS},
     {"DskCacheInit",1,DiskCache,false}, {"DskCacheInvalidate",218,DiskDriver,true},
     {"FSize",1,FileStream,true}, {"FOpen",9,FileStream,true},
     {"FClose",73,FileStream,true}, {"FBlkRead",129,FileStream,true},

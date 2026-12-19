@@ -3,6 +3,17 @@
 #include <stddef.h>
 #include <stdint.h>
 
+struct [[gnu::packed]] CPatchTableAbsAddr
+{
+  uint8_t eit_abs_addr;
+  uint32_t abs_addres_cnt;
+  uint8_t zero;
+  uint32_t abs_addres[1];
+};
+
+static_assert(sizeof(CPatchTableAbsAddr)==10 && offsetof(CPatchTableAbsAddr,abs_addres_cnt)==1 &&
+              offsetof(CPatchTableAbsAddr,zero)==5 && offsetof(CPatchTableAbsAddr,abs_addres)==6);
+
 struct CAOT;
 class CAsm;
 struct CDoc;

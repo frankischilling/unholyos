@@ -144,6 +144,7 @@ static void VerifyDocLinks(const CFiles &dvd)
   check("Doc/Source/Kernel/BlkDev/DskATA.HC,163","ATAGetDevId");
   check("Doc/Source/Kernel/BlkDev/DskATA.HC,194","ATAReadNativeMax");
   check("Doc/Source/Kernel/BlkDev/DskATA.HC,257","ATAPIReadCapacity");
+  check("Doc/Source/Kernel/BlkDev/DskATA.HC,281","ATAPIReadTrackInfo");
   check("Doc/Source/Kernel/BlkDev/DskATA.HC,307","ATAInit");
   check("Doc/Source/Kernel/BlkDev/DskATA.HC,337","ATAPIWaitReady");
   check("Doc/Source/Kernel/BlkDev/DskATA.HC,353","ATAReadBlks");
@@ -344,6 +345,9 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "CAsmUndefHash\tKernel/KernelACompiler.UHPP",
                            "CExternUsage\tKernel/KernelACompiler.UHPP",
                            "CBlkDev\tKernel/KernelA.UHPP",
+                           "CATAPITrack\tKernel/KernelA.UHPP",
+                           "CAP16BitInit\tKernel/KernelAMultiProc.UHPP",
+                           "CPatchTableAbsAddr\tKernel/KernelACompiler.UHPP",
                            "CDate\tKernel/KernelA.UHPP",
                            "CColorROPU32\tKernel/KernelA.UHPP",
                            "CMusicGlbls\tAdam/ASnd.UHPP",
@@ -688,6 +692,7 @@ static void VerifyDocLinks(const CFiles &dvd)
   for (const char *name:{"ATABlkSel","ATAWaitNotBUSY","ATAWaitDRQ","ATANop","ATACmd",
                          "ATAGetRes","ATAPIWritePktWord","ATAPISetMaxSpeed","ATAPISeek",
                          "ATAPIStartStop","ATAGetDevId","ATAReadNativeMax","ATAPIReadCapacity",
+                         "ATAPIReadTrackInfo",
                          "ATAInit","ATAPIWaitReady","ATAReadBlks","ATAProbe","ATAPIReadBlks2",
                          "ATAPIReadBlks","ATARBlks","ATAWriteBlks","ATAPISync","ATAPIClose"})
     disk_source(name,"Kernel/BlkDev/DskATA");

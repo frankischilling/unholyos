@@ -228,6 +228,9 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:TK_SHR","Kernel/KernelA.HH.Z");
   verify_source("MN:DOCEf_LINK","Kernel/KernelA.HH.Z");
   verify_source("MN:CFAT32DirEntryLong","Kernel/KernelA.HH.Z");
+  verify_source("MN:CPatchTableAbsAddr","Kernel/KernelA.HH.Z");
+  verify_source("MN:CAP16BitInit","Kernel/KernelA.HH.Z");
+  verify_source("MN:CATAPITrack","Kernel/KernelA.HH.Z");
   verify_source("MN:FAT32_ENTRIES_BITS","Kernel/KernelA.HH.Z");
   verify_source("MN:KBD_PORT","Kernel/KernelA.HH.Z");
   verify_source("MN:CKeyDevEntry","Kernel/KernelA.HH.Z");
@@ -341,6 +344,7 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   for (const char *name:{"ATABlkSel","ATAWaitNotBUSY","ATAWaitDRQ","ATANop","ATACmd",
                          "ATAGetRes","ATAPIWritePktWord","ATAPISetMaxSpeed","ATAPISeek",
                          "ATAGetDevId","ATAReadNativeMax","ATAPIReadCapacity","ATAInit",
+                         "ATAPIReadTrackInfo",
                          "ATAPIWaitReady","ATAPIReadBlks2","ATAPIReadBlks","ATARBlks",
                          "ATAPISync","ATAPIClose"})
     verify_source(std::string("MN:")+name,"Kernel/BlkDev/DskATA.asm");

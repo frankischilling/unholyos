@@ -15,6 +15,7 @@ ATAReportProbe
 ATAIdentifyProbe
 ATACapacityProbe
 ATACommandProbe
+ATAPITrackProbe
 
 Fat32RejectProbe
 ArcProbe

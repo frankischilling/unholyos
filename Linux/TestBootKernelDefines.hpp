@@ -41,11 +41,22 @@ struct CHeader {
 
   void Record(CMonitor &vm,const std::string &name,const auto &cls)
   {
-    const auto line=name=="CFAT32DirEntry" ? "2392" : "2408";
-    Check(uint32_t(cls[2])==HTT_CLASS && cls[8]==32 &&
-              ReadGuestName(vm,cls[3])==std::string("FL:::/Kernel/KernelA.HH,")+line &&
-              ReadGuestName(vm,cls[4])=="File/Low Level" && records.insert(name).second,
-          ("Invalid FAT directory record "+name).c_str());
+    constexpr struct {
+      const char *name,*index;
+      unsigned line,size;
+    } types[]{
+      {"CPatchTableAbsAddr","Compiler/Internal",395,10},
+      {"CAP16BitInit","Processor",545,14},
+      {"CFAT32DirEntry","File/Low Level",2392,32},
+      {"CFAT32DirEntryLong","File/Low Level",2408,32},
+      {"CATAPITrack","File/Low Level",2433,48},
+    };
+    for (const auto &type:types)
+      if (name==type.name)
+        Check(uint32_t(cls[2])==HTT_CLASS && cls[8]==type.size &&
+                  ReadGuestName(vm,cls[3])=="FL:::/Kernel/KernelA.HH,"+std::to_string(type.line) &&
+                  ReadGuestName(vm,cls[4])==type.index && records.insert(name).second,
+              ("Invalid kernel record "+name).c_str());
   }
 
   void Verify(const auto &lines) const
@@ -63,8 +74,8 @@ struct CHeader {
       Check(names.contains(name),("Missing kernel definition "+name).c_str());
       count++;
     }
-    Check(count==1566 && linked.size()==222 && records.size()==2,
-          "Incomplete kernel header or FAT record coverage");
+    Check(count==1566 && linked.size()==222 && records.size()==5,
+          "Incomplete kernel header or record coverage");
     std::cout<<"Verified "<<count<<" KernelA.HH definition names and "
              <<linked.size()<<" additional source links\n";
   }
