@@ -4519,6 +4519,19 @@ first cluster and length. The release path checks the chain for cycles
 and overlap with the root directory, keeping one sector at a time under
 the drive lock. Only a fragmented chain needs a second walk to save the
 cluster numbers for rollback.
+
+Terry A. Davis's `FileSysFAT.HC::FAT32MkDir` estimates directory space
+by shifting the requested count plus two by `FAT32_ENTRIES_BITS`.
+That shift multiplies by 16 even though an entry takes 32 bytes.
+On the test volume, 40 requested entries reserve one 1,024-byte
+cluster. `FileSysRedSea.HC::RedSeaMkDir` rounds 43 records of 64 bytes
+up to six blocks for the same request. Both direct calls create the
+child in the task's current directory. The separate path argument sets
+the cluster in the child's `..` record. The native calls require a
+writable current drive of the specified type and return failure when
+allocation fails. The original routines return true after their catch
+blocks.
+
 Noncontiguous allocation starts after the resident FSInfo
 recent-allocation hint. It records the last allocated cluster and
 sets the free count to unknown. Contiguous allocation and freeing leave
@@ -4745,7 +4758,10 @@ with a 128-block buffer. Attribute changes select `FileRead` and `FileWrite`
 to expand or encode data. Both paths preserve the source timestamp; the
 stream path also preserves the logical file size and attributes. `FileAttr`
 is in `DskStrA.UCPP`, and native HolyC receives the typed `FileRead`,
-`FileWrite`, `FileAttr`, and `CopySingle` signatures.
+`FileWrite`, `FileAttr`, and `CopySingle` signatures. The address-only
+`CopySingleZ` export in `DskCopy.asm` enters the whole-file path directly.
+It reads the source before opening the destination, including when both
+names refer to the same file. `CopySingle` rejects that case first.
 
 The current copy path checks block I/O return values that the reference
 ignores. It can leave a partially written destination on failure and does
@@ -4821,8 +4837,10 @@ The scratch FAT32 probe checks the attribute, data and return values for
 whole-file replacement, `Touch`, in-place stream updates, preallocated
 stream replacement and explicit deletion. The host checks that the file
 operations reclaim their allocation chains and leave the original image
-unchanged. The FAT32 nonempty-directory deletion guard remains a separate
-compatibility difference.
+unchanged. With `del_dir` set, both `FAT32FilesDel` and `RedSeaFilesDel`
+remove a matching directory even if it has children. They free the
+directory's own storage and count only files. Use `DelTree` to reclaim
+the children as well.
 
 `Adam/ABlkDev/ADskB.UCPP` follows `ADskB.HC` for the public directory
 tree and file utility operations. Serialization writes a marker and
@@ -6205,6 +6223,15 @@ the current directory listing. As in `RedSeaFilesFind` and
 `FAT32FilesFind` in TempleOS, it releases the scan's ownership before
 descending and resolves the child path again. The caller can retain drive
 ownership across the operation.
+
+The HolyC exports `RedSeaFilesFind` and `FAT32FilesFind` return the
+unsorted list in reverse disk order. They attach the caller's parent
+to the top level and preserve the tree even with `FUF_JUST_FILES`.
+`FilesFind2` handles sorting and flattening. `FAT32FilesFind` also
+returns the bytes scanned through its optional fourth argument. It
+follows the selected FAT sector as each cluster is read. An early end
+there hides a name that continues in the next cluster and shortens
+the reported size.
 
 ## Cluster and directory-entry services
 

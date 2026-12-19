@@ -768,7 +768,7 @@ static bool RedSeaWriteData(CDrv &dv, uint64_t cluster, const uint8_t *data,
 
 static uint64_t RedSeaDirNew(CDrv &dv, CRedSeaDir &dir, CRedSeaDirEntry &entry,
                              const uint8_t *data, bool directory,
-                             bool reserve = false,bool dvd_align=false)
+                             bool reserve = false,bool dvd_align=false,uint64_t parent=INVALID_CLUS)
 {
   CRedSeaDirBuf buf(dv, dir);
   auto *head = buf.head;
@@ -833,7 +833,7 @@ static uint64_t RedSeaDirNew(CDrv &dv, CRedSeaDir &dir, CRedSeaDirEntry &entry,
   if (directory) {
     CRedSeaDirEntry child[BLK_SIZE / sizeof(CRedSeaDirEntry)]{};
     child[0] = entry;
-    child[1] = {entry.attr, "..", dir.cluster, 0, entry.datetime};
+    child[1] = {entry.attr, "..", parent==INVALID_CLUS?dir.cluster:parent, 0, entry.datetime};
     okay = BlkWriteZero(dv,cluster+1,blocks-1,true) &&
            RedSeaBlkWrite(dv,child,cluster);
   } else if (blocks && !reserve)
@@ -1112,7 +1112,7 @@ bool RedSeaStreamCommit(CDrv &dv, const char *path, CDirEntry &de, bool new_file
 
 static uint64_t RedSeaWrite(CDrv &dv, const char *path, const uint8_t *data,
                             size_t size, uint64_t date, uint16_t attr,
-                            bool directory, int64_t entry_cnt = 0)
+                            bool directory, int64_t entry_cnt = 0,uint64_t parent=INVALID_CLUS)
 {
   if (!path || *path++ != '/' || (attr & RS_ATTR_DIR))
     return 0;
@@ -1154,7 +1154,7 @@ static uint64_t RedSeaWrite(CDrv &dv, const char *path, const uint8_t *data,
         entry.size = RedSeaBlocks((uint64_t(entry_cnt) + 3) * sizeof(entry)) *
                      BLK_SIZE;
       }
-      if (!RedSeaDirNew(dv, dir, entry, nullptr, true) ||
+      if (!RedSeaDirNew(dv,dir,entry,nullptr,true,false,false,*path?INVALID_CLUS:parent) ||
           !RedSeaChild(dv, dir, entry.name, child, pos))
         return 0;
     }
@@ -1321,7 +1321,26 @@ bool RedSeaFilesFind(CDrv &dv, CDiskLock &lock, uint64_t clus, uint64_t parent_c
   return valid;
 }
 
-bool RedSeaMkDir(CDrv &dv, const char *path, int64_t entry_cnt)
+extern "C" int64_t RedSeaFilesDelCpp(CDrv *dv,const char *cur_dir,const char *mask,
+                                    uint64_t flags,uint8_t del_dir,uint8_t print_msg)
 {
-  return RedSeaWrite(dv, path, nullptr, 0, Now(), 0, true, entry_cnt);
+  if (!dv || dv->fs_type!=FSt_REDSEA || !cur_dir || !mask)
+    return 0;
+  return RedSeaFilesDel(*dv,cur_dir,mask,flags,del_dir,print_msg);
+}
+
+extern "C" CDirEntry *RedSeaFilesFindCpp(const char *mask,uint64_t flags,
+                                       CDirEntry *parent)
+{
+  return FsRawFilesFind(mask,flags,parent,nullptr,FSt_REDSEA);
+}
+
+extern "C" bool RedSeaMkDirCpp(CDrv *dv,const char *cur_dir,const char *name,int64_t entry_cnt)
+{
+  return FsRawMkDir(dv,cur_dir,name,entry_cnt,FSt_REDSEA);
+}
+
+bool RedSeaMkDir(CDrv &dv,const char *path,int64_t entry_cnt,uint64_t parent)
+{
+  return RedSeaWrite(dv,path,nullptr,0,Now(),0,true,entry_cnt,parent);
 }

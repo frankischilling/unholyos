@@ -1414,6 +1414,8 @@ constexpr CTextProbe fat_cluster_probes[]{
      "DONE", "FAT32 whole reads FFFFF DONE\n", fat_whole_exceptions},
     {"dir-lookup", "/DirLookupProbe.HC", "", "Directory lookups ",
      "DONE", "Directory lookups FF DONE\n", {}, true},
+    {"directory-chain", "/DirChainProbe.HC", "", "Directory chain ",
+     "DONE", "Directory chain F DONE\n", {}, true},
     {"fat32-names", "/Fat32NamesProbe.HC", "", "FAT32 names ",
      "DONE", "FAT32 names 3FF DONE\n", {}, true},
     {"fat32-walk", "/Fat32WalkProbe.HC", "", "FAT32 stream walk ",
@@ -1430,7 +1432,11 @@ constexpr CTextProbe fat_cluster_probes[]{
     {"fat32-info", "/Fat32InfoProbe.HC", "", "FAT32 FSInfo ", "DONE",
      "FAT32 FSInfo 7 DONE\n"},
     {"fat32-flush", "/Fat32FlushProbe.HC", "", "FAT32 flush ", "DONE",
-     "FAT32 flush 7F DONE\n", stream_cluster_exceptions, true}};
+     "FAT32 flush 7F DONE\n", stream_cluster_exceptions, true},
+    {"raw-directories", "/DirRawProbe.HC", "", "Raw directories ",
+     "DONE", "Raw directories 1FF 1FF DONE\n", fat_whole_exceptions, true},
+    {"directory-copies", "/DirCopyProbe.HC", "", "Directory copies ",
+     "DONE", "Directory copies FF FF DONE\n", {}, true}};
 
 constexpr std::string_view disk_list_exceptions[]{"Drv"};
 constexpr CTextProbe disk_check_probes[]{

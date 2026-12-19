@@ -8,7 +8,7 @@ static void CopyPrint(const char *f1,const char *f2)
   PrintCpp("Copying %s to %s\n",2,args);
 }
 
-static bool CopySingleZ(const char *f1,const char *f2)
+extern "C" bool CopySingleZCpp(const char *f1,const char *f2)
 {
   size_t size;
   uint64_t attr=0,date;
@@ -47,7 +47,7 @@ bool CopySingleChecked(const char *f1,const char *f2,bool dvd_align,uint64_t &er
     return false;
   auto attr1=FileAttrCpp(f1,0),attr2=FileAttrCpp(f2,0);
   if (attr1!=attr2)
-    return CopySingleZ(f1,f2);
+    return CopySingleZCpp(f1,f2);
   auto *buf=MAlloc(COPY_BUF_BLKS*BLK_SIZE,task.data_heap);
   if (!buf)
     return false;

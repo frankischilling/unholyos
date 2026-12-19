@@ -1488,12 +1488,16 @@ static bool FAT32RemoveEntry(CDrv &dv,const CFATDirPos &pos)
   return true;
 }
 
-static uint32_t FAT32MkDirAt(CDrv &dv,uint32_t dir,const char *name,int64_t entry_cnt)
+static uint32_t FAT32MkDirAt(CDrv &dv,uint32_t dir,const char *name,int64_t entry_cnt,
+                             uint64_t parent_clus)
 {
   if (entry_cnt<0) entry_cnt=0;
   uint64_t clus_size=dv.spc*BLK_SIZE;
-  if (uint64_t(entry_cnt)>uint64_t(dv.size)*BLK_SIZE/32-2) return 0;
-  uint64_t count=((uint64_t(entry_cnt)+2)*32+clus_size-1)/clus_size;
+  // FileSysFAT.HC shifts by FAT32_ENTRIES_BITS, the log of entries per block.
+  constexpr uint64_t estimate=BLK_SIZE/sizeof(CFAT32DirEntry);
+  static_assert(estimate==16);
+  if (uint64_t(entry_cnt)>uint64_t(dv.size)*BLK_SIZE/estimate-2) return 0;
+  uint64_t count=((uint64_t(entry_cnt)+2)*estimate+clus_size-1)/clus_size;
   auto c=FAT32AllocClus(dv,0,count,false);
   if (!c) return 0;
   CRedSeaDirEntry de{};
@@ -1504,7 +1508,7 @@ static uint32_t FAT32MkDirAt(CDrv &dv,uint32_t dir,const char *name,int64_t entr
   de.name[0]='.';
   FAT32DirFill(dots,de,dv,c,false);
   de.name[1]='.';
-  de.clus=dir;
+  de.clus=parent_clus==INVALID_CLUS?dir:parent_clus;
   FAT32DirFill(parent,de,dv,c,false);
   dots[1]=parent[0];
   de.clus=c;
@@ -1519,7 +1523,7 @@ static uint32_t FAT32MkDirAt(CDrv &dv,uint32_t dir,const char *name,int64_t entr
 
 static uint64_t FAT32Write(CDrv &dv,const char *path,const uint8_t *data,
                            size_t size,uint64_t date,uint16_t attr,bool directory,
-                           int64_t entry_cnt=0)
+                           int64_t entry_cnt=0,uint64_t parent=INVALID_CLUS)
 {
   if (!FAT32Writable(dv) || !path || *path++!='/' || size>UINT32_MAX ||
       (size && !data) || (attr&RS_ATTR_DIR)) return 0;
@@ -1541,7 +1545,7 @@ static uint64_t FAT32Write(CDrv &dv,const char *path,const uint8_t *data,
         if (!(old.attr&RS_ATTR_DIR)) return 0;
         dir=old.clus;
       } else {
-        dir=FAT32MkDirAt(dv,dir,entry.name,*path?0:entry_cnt);
+        dir=FAT32MkDirAt(dv,dir,entry.name,*path?0:entry_cnt,*path?INVALID_CLUS:parent);
         if (!dir) return 0;
       }
       if (!*path) return dir;
@@ -1591,9 +1595,28 @@ extern "C" uint64_t FAT32FileWriteCpp(CDrv *dv,const char *cur_dir,const char *n
   return FsRawFileWrite(dv,cur_dir,name,buf,size,date,attr,FSt_FAT32);
 }
 
-bool FAT32MkDir(CDrv &dv,const char *path,int64_t entry_cnt)
+extern "C" int64_t FAT32FilesDelCpp(CDrv *dv,const char *cur_dir,const char *mask,
+                                    uint64_t flags,uint8_t del_dir,uint8_t print_msg)
 {
-  return FAT32Write(dv,path,nullptr,0,Now(),0,true,entry_cnt);
+  if (!dv || dv->fs_type!=FSt_FAT32 || !cur_dir || !mask)
+    return 0;
+  return FAT32FilesDel(*dv,cur_dir,mask,flags,del_dir,print_msg);
+}
+
+extern "C" CDirEntry *FAT32FilesFindCpp(const char *mask,uint64_t flags,
+                                       CDirEntry *parent,uint64_t *dir_size)
+{
+  return FsRawFilesFind(mask,flags,parent,dir_size,FSt_FAT32);
+}
+
+extern "C" bool FAT32MkDirCpp(CDrv *dv,const char *cur_dir,const char *name,int64_t entry_cnt)
+{
+  return FsRawMkDir(dv,cur_dir,name,entry_cnt,FSt_FAT32);
+}
+
+bool FAT32MkDir(CDrv &dv,const char *path,int64_t entry_cnt,uint64_t parent)
+{
+  return FAT32Write(dv,path,nullptr,0,Now(),0,true,entry_cnt,parent);
 }
 
 static bool FAT32StreamDir(CDrv &dv,const char *path,uint64_t &dir,const char *&name)
@@ -1835,14 +1858,7 @@ int64_t FAT32FilesDel(CDrv &dv,const char *cur_dir,const char *mask,uint64_t fla
     bool is_dir=de.attr&RS_ATTR_DIR;
     if (de.name[0]=='.' || (!del_dir && is_dir) ||
         !FilesFindMatch(de.name,mask,flags) || !FAT32ChainSafe(dv,de.clus,dir)) return 0;
-    if (is_dir) {
-      // Refuse nonempty directories; recursive deletion visits children first.
-      uint64_t child_size;
-      if (!FAT32Walk(dv,de.clus,[&](const CRedSeaDirEntry &child,const CFATDirPos &) {
-        return child.name[0]=='.' && (!child.name[1] ||
-          (child.name[1]=='.' && !child.name[2]))?0:-1;
-      },child_size)) return 0;
-    }
+    // Like RedSeaFilesDel, release just this chain. DelTree visits children first.
     if (!FAT32RemoveEntry(dv,pos) || !FAT32FreeClus(dv,de.clus)) return -1;
     if (!is_dir) res++;
     if (print_msg) {
@@ -1893,5 +1909,5 @@ bool FAT32FilesFind(CDrv &dv,CDiskLock &lock,uint64_t clus,const char *directory
       entry->size=size;
     }
     return 0;
-  },dir_size);
+  },dir_size,nullptr,0,dv.cur_fat_blk!=nullptr);
 }

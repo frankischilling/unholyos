@@ -950,7 +950,7 @@ uint64_t FAT32ClusRead(CDrv &dv, int64_t &clus, uint8_t *buf, uint64_t blocks);
 bool FAT32ClusWrite(CDrv &dv, uint32_t clus, const uint8_t *buf, uint64_t blocks);
 uint64_t FAT32FileWrite(CDrv &dv,const char *path,const uint8_t *data,
                          size_t size,uint64_t date,uint16_t attr);
-bool FAT32MkDir(CDrv &dv,const char *path,int64_t entry_cnt=0);
+bool FAT32MkDir(CDrv &dv,const char *path,int64_t entry_cnt=0,uint64_t parent=INVALID_CLUS);
 int64_t FAT32FilesDel(CDrv &dv,const char *cur_dir,const char *mask,
                       uint64_t flags,bool del_dir,bool print_msg);
 inline bool ReadableFS(const CDrv &dv)
@@ -1131,12 +1131,15 @@ extern "C" void PutDirLinkCpp(const char *name, const char *full_name);
 extern "C" void PutFileLinkCpp(const char *filename, const char *full_name,
                                int64_t line, uint8_t plain_text);
 extern "C" char *DirCurCpp(const CTask *task, void *mem_task);
+CDirEntry *FsRawFilesFind(const char *mask,uint64_t flags,CDirEntry *parent,
+                          uint64_t *dir_size,int64_t fs_type);
+bool FsRawMkDir(CDrv *dv,const char *dir,const char *name,int64_t entry_cnt,int64_t fs_type);
 bool FilesFindReadDir(CDrv &dv,const char *dir,const char *mask,uint64_t flags,
                        CDirEntry *parent,CDirEntry *&res,uint64_t &dir_size);
 bool RedSeaFilesFind(CDrv &dv, CDiskLock &lock, uint64_t clus, uint64_t parent_clus,
                      const char *directory, const char *mask, uint64_t flags,
                      CDirEntry *parent, CDirEntry *&res);
-bool RedSeaMkDir(CDrv &dv, const char *path, int64_t entry_cnt = 0);
+bool RedSeaMkDir(CDrv &dv,const char *path,int64_t entry_cnt=0,uint64_t parent=INVALID_CLUS);
 inline bool FsMkDir(CDrv &dv,const char *path,int64_t entry_cnt)
 {
   return dv.fs_type==FSt_FAT32?FAT32MkDir(dv,path,entry_cnt):RedSeaMkDir(dv,path,entry_cnt);
