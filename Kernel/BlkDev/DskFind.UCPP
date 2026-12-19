@@ -23,17 +23,40 @@ bool FilesFindReadDir(CDrv &dv,const char *dir,const char *mask,uint64_t flags,
   return RedSeaFilesFind(dv,lock,clus,parent_clus,dir,mask,flags,parent,res);
 }
 
-static CDirEntry *FilesFindInDir(CDrv &dv, const char *dir, const char *mask,
-                                uint64_t flags)
+CDirEntry *FsRawFilesFind(const char *mask,uint64_t flags,CDirEntry *parent,
+                          uint64_t *dir_size,int64_t fs_type)
 {
-  if (!ReadableFS(dv)) {
+  if (flags&~FUG_FILES_FIND)
+    RaiseHolyC(0x465546); // FUF
+  auto *dv=CurrentTask()->cur_dv;
+  if (dir_size) *dir_size=0;
+  if (!dv || dv->fs_type!=fs_type || !ReadableFS(*dv)) {
     PrintErrCpp("File System Not Supported\n", 0, nullptr, nullptr);
     return nullptr;
   }
-  CDirEntry *res = nullptr;
-  uint64_t dir_size;
-  if (!FilesFindReadDir(dv,dir,mask,flags,nullptr,res,dir_size) ||
-      !DirFilesSort(res, false)) {
+  auto *dir=DirCurCpp(nullptr,nullptr);
+  if (!dir) return nullptr;
+  CDirEntry *res=nullptr;
+  uint64_t size=0;
+  bool okay=FilesFindReadDir(*dv,dir,mask,flags,nullptr,res,size);
+  Free(dir);
+  if (dir_size) *dir_size=size;
+  if (!okay) {
+    DirTreeDelCpp(res);
+    return nullptr;
+  }
+  // The caller's parent is opaque. Only walk ancestors allocated by this scan.
+  if (parent)
+    for (auto *p=res;p;p=p->next) p->parent=parent;
+  return res;
+}
+
+extern "C" CDirEntry *FilesFind2Cpp(const char *mask,uint64_t flags)
+{
+  auto *dv=CurrentTask()->cur_dv;
+  auto *res=FsRawFilesFind(mask,flags,nullptr,nullptr,dv?dv->fs_type:0);
+  if (!res) return nullptr;
+  if (!DirFilesSort(res,false)) {
     DirTreeDelCpp(res);
     return nullptr;
   }
@@ -43,19 +66,6 @@ static CDirEntry *FilesFindInDir(CDrv &dv, const char *dir, const char *mask,
     DirTreeDelCpp(res);
     return nullptr;
   }
-  return res;
-}
-
-extern "C" CDirEntry *FilesFind2Cpp(const char *mask, uint64_t flags)
-{
-  constexpr uint64_t fuf_error = 'F' | uint64_t('U') << 8 | uint64_t('F') << 16;
-  if (flags & ~FUG_FILES_FIND)
-    RaiseHolyC(fuf_error);
-  auto &task = *CurrentTask();
-  auto *directory = DirCurCpp(nullptr, nullptr);
-  auto *res = directory ? FilesFindInDir(*task.cur_dv, directory, mask, flags)
-                        : nullptr;
-  Free(directory);
   return res;
 }
 

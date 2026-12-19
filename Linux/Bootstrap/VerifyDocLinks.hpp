@@ -108,6 +108,7 @@ static void VerifyDocLinks(const CFiles &dvd)
   check("Doc/Source/Kernel/BlkDev/DskClus.HC,1","ClusNumNext");
   check("Doc/Source/Kernel/BlkDev/DskClus.HC,81","ClusRead");
   check("Doc/Source/Kernel/BlkDev/DskClus.HC,123","ClusWrite");
+  check("Doc/Source/Kernel/BlkDev/DskCopy.HC,1","CopySingleZ");
   check("Doc/Source/Kernel/BlkDev/DskCopy.HC,23","CopySingle");
   check("Doc/Source/Kernel/BlkDev/DskDrv.HC,153","Drv2Let");
   check("Doc/Source/Kernel/BlkDev/DskDrv.HC,142","DrvChk");
@@ -130,6 +131,12 @@ static void VerifyDocLinks(const CFiles &dvd)
   check("Doc/Source/Kernel/BlkDev/FileSysFAT.HC,229","FAT32DirFill");
   check("Doc/Source/Kernel/BlkDev/FileSysFAT.HC,387","FAT32Cd");
   check("Doc/Source/Kernel/BlkDev/FileSysRedSea.HC,236","RedSeaCd");
+  check("Doc/Source/Kernel/BlkDev/FileSysRedSea.HC,456","RedSeaFilesDel");
+  check("Doc/Source/Kernel/BlkDev/FileSysRedSea.HC,537","RedSeaFilesFind");
+  check("Doc/Source/Kernel/BlkDev/FileSysRedSea.HC,602","RedSeaMkDir");
+  check("Doc/Source/Kernel/BlkDev/FileSysFAT.HC,712","FAT32FilesDel");
+  check("Doc/Source/Kernel/BlkDev/FileSysFAT.HC,832","FAT32FilesFind");
+  check("Doc/Source/Kernel/BlkDev/FileSysFAT.HC,919","FAT32MkDir");
   check("Doc/Source/Kernel/BlkDev/FileSysFAT.HC,399","FAT32FreeClus");
   check("Doc/Source/Kernel/BlkDev/DskBlkDev.HC,180","Let2BlkDev");
   check("Doc/Source/Kernel/BlkDev/DskDrv.HC,172","Let2BlkDevType");
@@ -722,6 +729,11 @@ static void VerifyDocLinks(const CFiles &dvd)
   for (const char *name:{"CDate2Dos","Dos2CDate","FATNameTo","FATNameXSum",
                          "FATFromName","DirLongNameFill","FAT32CDirFill","FAT32DirFill","FAT32Cd"})
     disk_source(name,"Kernel/BlkDev/FileSysFAT");
+  for (const char *name:{"RedSeaFilesDel","RedSeaFilesFind","RedSeaMkDir"})
+    disk_source(name,"Kernel/BlkDev/FileSysRedSea");
+  for (const char *name:{"FAT32FilesDel","FAT32FilesFind","FAT32MkDir"})
+    disk_source(name,"Kernel/BlkDev/FileSysFAT");
+  disk_source("CopySingleZ","Kernel/BlkDev/DskCopy");
   disk_source("DrvTypeSet","Kernel/BlkDev/DskFmt");
   std::istringstream help(text("Doc/Source/Topics.DD"));
   std::string row;

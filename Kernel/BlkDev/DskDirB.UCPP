@@ -302,6 +302,23 @@ extern "C" int64_t DirGuestCpp(const char *mask,uint8_t full)
   return res;
 }
 
+bool FsRawMkDir(CDrv *dv,const char *dir,const char *name,int64_t entry_cnt,int64_t fs_type)
+{
+  auto *task=CurrentTask();
+  if (!dv || dv!=task->cur_dv || dv->fs_type!=fs_type || !WritableFS(*dv) ||
+      !dir || !task->cur_dir || !FileNameChk(name))
+    return false;
+  // Both MkDir routines call FileWrite in the current directory. The path
+  // passed separately supplies the parent cluster stored in the child.
+  auto parent=dir==task->cur_dir?INVALID_CLUS:Name2DirClusCpp(dv,dir);
+  auto *path=DirEntryFullName(task->cur_dir,name);
+  if (!path) return false;
+  bool res=fs_type==FSt_FAT32?FAT32MkDir(*dv,path,entry_cnt,parent):
+                              RedSeaMkDir(*dv,path,entry_cnt,parent);
+  Free(path);
+  return res;
+}
+
 uint64_t DirMkChecked(const char *filename,int64_t entry_cnt,bool *bad_drive)
 {
   if (!filename || FileFindCpp(filename, nullptr, FUF_JUST_DIRS))
@@ -315,11 +332,7 @@ uint64_t DirMkChecked(const char *filename,int64_t entry_cnt,bool *bad_drive)
         uint64_t arg = reinterpret_cast<uintptr_t>(filename);
         PrintCpp("Make Directory:%s\n", 1, &arg);
         auto *name = PathTrim(dirc->mask, CurrentTask()->data_heap);
-        auto *path = name ? DirEntryFullName(CurrentTask()->cur_dir, name)
-                          : nullptr;
-        if (path && WritableFS(*dirc->dv))
-          res = FsMkDir(*dirc->dv, path, entry_cnt);
-        Free(path);
+        res=FsRawMkDir(dirc->dv,CurrentTask()->cur_dir,name,entry_cnt,dirc->dv->fs_type);
         Free(name);
       }
     }

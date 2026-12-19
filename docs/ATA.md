@@ -219,6 +219,15 @@ after ten checks pass. `DirLookupProbe.HC` needs the mounted test disk.
 It checks that the two lookup calls reject files and wrong drive types
 and leave the caller's current directory alone.
 
+`DirChainProbe.HC` temporarily changes the selected FAT sector in memory.
+It checks that a split name disappears from both directory searches
+until the link is restored. `DirRawProbe.HC` and `DirCopyProbe.HC`
+use the private FAT32 image and a RedSea RAM disk. They check directory
+allocation, the on-disk parent, list order, recursive searches,
+invalid flags, deletion counts, compression and timestamps. The
+nonrecursive deletion test uses a child with a zero-length file so
+it leaves no file data allocated.
+
 ## Device setup from HolyC
 
 The DVD port prompt calls `SysGetI64` to read a hexadecimal number.

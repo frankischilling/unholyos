@@ -130,6 +130,8 @@ void QSortHC(), QSortI64HC(), LstMatchHC();
 void FileReadHC(), FileNameAbsHC(), DirNameAbsHC(), DirCurHC(), DirFileHC();
 void RedSeaFileFindHC(), FAT32FileFindHC();
 void RedSeaCdHC(), FAT32CdHC();
+void RedSeaFilesDelHC(),RedSeaFilesFindHC(),RedSeaMkDirHC();
+void FAT32FilesDelHC(),FAT32FilesFindHC(),FAT32MkDirHC();
 void RedSeaFileReadHC(), FAT32FileReadHC(), ISO1FileReadHC(), RedSeaFileWriteHC(), FAT32FileWriteHC();
 void CdHC(), IsDirHC(), DirHC(), PutDirLinkHC(), FilesFindHC(), FileFindHC(),
     FilesFindMatchHC(), DirEntryDelHC(), DirEntryDel2HC(), DirTreeDelHC(), DirTreeDel2HC();
@@ -203,7 +205,7 @@ void BlkDevLockFwdingSetHC(),SysGetI64HC();
 void RedSeaISOHC(),RedSeaISO9660HC();
 void FileWriteHC(), BlkDevNextFreeSlotHC(), BlkDevAddHC(), Let2DrvHC();
 void FSizeHC(), FOpenHC(), FCloseHC(), FSetClusHC(), FBlkReadHC(), FBlkWriteHC();
-void FileAttrHC(), CopySingleHC();
+void FileAttrHC(), CopySingleZHC(), CopySingleHC();
 void DelHC(),CopyHC(),MoveHC(),CopyTree2HC(),CopyTreeHC(),DelTreeDirsHC(),DelTreeFilesHC();
 void DelTreeHC(),TouchFileHC(),TouchHC(),DirMkHC(),ScanFlagsHC();
 void ChkDskConfirmHC(),RedSeaChkDskLstHC(),RedSeaChkDskHC();
