@@ -7,16 +7,34 @@ extern "C" void PrintErrCpp(const char *fmt,int64_t argc,const uint64_t *argv,
 extern "C" uint64_t DirNewCpp(CDrv *dv,const char *cur_dir,CDirEntry *entry,
                                uint8_t free_old_chain)
 {
-  DrvChkCpp(dv,true);
+  if (auto error=DirNewChecked(dv,cur_dir,entry,free_old_chain))
+    RaiseHolyC(error);
+  // Both reference directory writers return FALSE after publishing the entry.
+  return false;
+}
+
+// Native callers release their locks and directory contexts before throwing.
+uint64_t DirNewChecked(CDrv *dv,const char *cur_dir,CDirEntry *entry,bool free_old_chain)
+{
+  if (!DrvChkCpp(dv,false))
+    return 0x767244; // Drv
+  if (entry && FileWriteProtected(*dv)) {
+    // RedSeaDirNew changes attr before the first protected BlkWrite.
+    if (dv->fs_type==FSt_REDSEA)
+      entry->attr|=RS_ATTR_CONTIGUOUS;
+    return 0x7665446B6C42; // BlkDev
+  }
   switch (dv->fs_type) {
     case FSt_REDSEA:
-      return RedSeaDirNewCpp(dv,cur_dir,entry,free_old_chain);
+      RedSeaDirNewCpp(dv,cur_dir,entry,free_old_chain);
+      break;
     case FSt_FAT32:
-      return FAT32DirNewCpp(dv,cur_dir,entry,free_old_chain);
+      FAT32DirNewCpp(dv,cur_dir,entry,free_old_chain);
+      break;
     default:
       PrintErrCpp("File System Not Supported\n",0,nullptr,nullptr);
-      return false;
   }
+  return 0;
 }
 
 extern "C" void DirEntryDelCpp(CDirEntry *entry)

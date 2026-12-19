@@ -601,17 +601,12 @@ static void FClose2(CFile *f,bool guest)
       MemCpy(&f->de.datetime, &date, sizeof(date));
     }
     if (dirc) {
-      if (FileWriteProtected(*dirc->dv)) {
-        // RedSeaDirNew sets this before the first protected BlkWrite.
-        if (dirc->dv->fs_type==FSt_REDSEA)
-          f->de.attr|=RS_ATTR_CONTIGUOUS;
-        // The exception skips the restore in FClose. Keep the selected directory.
-        DirContextDelCpp(dirc,false);
-        RaiseHolyC(0x7665446B6C42); // BlkDev
-      }
-      // Both filesystems can return FALSE after publishing the entry.
-      DirNewCpp(dirc->dv,CurrentTask()->cur_dir,&f->de,(f->flags&FF_NEW_FILE)!=0);
-      DirContextDelCpp(dirc,true);
+      auto error=DirNewChecked(dirc->dv,CurrentTask()->cur_dir,&f->de,
+                               (f->flags&FF_NEW_FILE)!=0);
+      // The exception skips the restore in FClose. Keep the selected directory.
+      DirContextDelCpp(dirc,!error);
+      if (error)
+        RaiseHolyC(error);
     } else
       okay=f->dv->fs_type==FSt_FAT32?
           FAT32StreamCommit(*f,f->de.full_name+2):

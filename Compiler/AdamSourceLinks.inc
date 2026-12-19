@@ -18,7 +18,8 @@ bool CmpAdamSourceLinks(CHashTable *table)
         DocFiles,DocInsert,DocStream,DocOutput,DocCmdLine,Characters,
         Keyboard,KeyConversion,Mouse,MousePtr,MouseInput,MouseData,KeyboardData,
         KeySystem,KeyOutput,KeyDevices,KeyboardHeader,MouseHeader,HookHeader,
-        DiskCache,DiskDriver,FileStream};
+        DiskCache,DiskDriver,FileStream,DiskDirContext,DiskDirNew,DiskFileAttributes,
+        DiskDirEntries,DiskFileLookup,DiskWholeFile,DiskTreeLookup};
   const struct {
     const char *file,*index;
   } sections[]{
@@ -152,8 +153,15 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"Doc/Source/Kernel/BlkDev/DskCache.HC.Z","File/System"},
     {"Doc/Source/Kernel/BlkDev/DskDrv.HC.Z","File/System"},
     {"Doc/Source/Kernel/BlkDev/DskCFile.HC.Z","File/CFile"},
+    {"Doc/Source/Kernel/BlkDev/DskDirContext.HC.Z","File/Internal"},
+    {"Doc/Source/Kernel/BlkDev/DskDirA.HC.Z","File/Internal"},
+    {"Doc/Source/Kernel/BlkDev/DskStrA.HC.Z","File/Internal"},
+    {"Doc/Source/Kernel/BlkDev/DskDirA.HC.Z","File/Program Routines"},
+    {"Doc/Source/Kernel/BlkDev/DskFind.HC.Z","File/Program Routines"},
+    {"Doc/Source/Kernel/BlkDev/DskFile.HC.Z","File/Program Routines"},
+    {"Doc/Source/Kernel/BlkDev/DskFind.HC.Z","File/Program Routines;File/FileNames"},
   };
-  static_assert(sizeof(sections)/sizeof(*sections)==FileStream+1);
+  static_assert(sizeof(sections)/sizeof(*sections)==DiskTreeLookup+1);
   // These links open Terry A. Davis's original declarations and help comments.
   const struct {
     const char *name;
@@ -166,6 +174,18 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"FSize",1,FileStream,true}, {"FOpen",9,FileStream,true},
     {"FClose",73,FileStream,true}, {"FBlkRead",129,FileStream,true},
     {"FBlkWrite",181,FileStream,true},
+    {"DirContextDel",1,DiskDirContext,true},
+    {"DirContextNew",23,DiskDirContext,true},
+    {"DirNew",1,DiskDirNew,true},
+    {"FileAttr",238,DiskFileAttributes,false},
+    {"DirEntryDel",14,DiskDirEntries,true},
+    {"DirEntryDel2",23,DiskDirEntries,true},
+    {"DirTreeDel",33,DiskDirEntries,true},
+    {"DirTreeDel2",46,DiskDirEntries,true},
+    {"FileFind",54,DiskFileLookup,true},
+    {"FileRead",1,DiskWholeFile,true},
+    {"FileWrite",79,DiskWholeFile,true},
+    {"FilesFind",27,DiskTreeLookup,true},
     {"adam_task",8,TaskGlobals,true,HTT_GLBL_VAR},
     {"sys_num_spawned_tasks",9,TaskGlobals,true,HTT_GLBL_VAR},
     {"Bsf",10,Bits,true},

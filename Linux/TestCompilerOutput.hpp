@@ -1218,7 +1218,10 @@ constexpr std::string_view cluster_protect_exceptions[]{"BlkDev","BlkDev","BlkDe
 constexpr std::string_view stream_protect_exceptions[]{"BlkDev","BlkDev"};
 constexpr std::string_view stream_cluster_exceptions[]{"BlkDev"};
 constexpr std::string_view file_close_exceptions[]{"Drv","File","BlkDev"};
+constexpr std::string_view dir_write_exceptions[]{"BlkDev","BlkDev","BlkDev"};
 constexpr CTextProbe cluster_entry_probes[]{
+    {"dir-write", "/DirWriteProbe.HC", "", "Directory write ",
+     "DONE", "Directory write 1FFFF DONE\n", dir_write_exceptions, true},
     {"file-close", "/FileCloseProbe.HC", "", "File close ",
      "DONE", "File close FFFF DONE\n", file_close_exceptions, true},
     {"cluster-entry", "/ClusterEntryProbe.HC", "", "Cluster entry ",
@@ -1356,9 +1359,12 @@ constexpr std::string_view fat_chain_exceptions[]{"BlkDev","BlkDev","BlkDev"};
 constexpr std::string_view fat_open_exceptions[]{"File","File","Drv","Drv"};
 constexpr std::string_view fat_cluster_protect_exceptions[]{
     "BlkDev","BlkDev","BlkDev","Drv","BlkDev","BlkDev","BlkDev","BlkDev"};
-constexpr CTextProbe fat_cluster_protect_probe{
-    "fat32-cluster-protect", "/Fat32ClusterProtectProbe.HC", "", "FAT32 cluster protection ",
-    "DONE", "FAT32 cluster protection FFFFF DONE\n", fat_cluster_protect_exceptions, true};
+constexpr std::string_view fat_dir_write_exceptions[]{"BlkDev"};
+constexpr CTextProbe fat_cluster_protect_probes[]{
+    {"fat32-cluster-protect", "/Fat32ClusterProtectProbe.HC", "", "FAT32 cluster protection ",
+     "DONE", "FAT32 cluster protection FFFFF DONE\n", fat_cluster_protect_exceptions, true},
+    {"fat32-dir-write", "/Fat32DirWriteProbe.HC", "", "FAT32 directory write ",
+     "DONE", "FAT32 directory write 7 DONE\n", fat_dir_write_exceptions, true}};
 constexpr CTextProbe fat_cluster_probes[]{
     {"fat32-whole", "/Fat32WholeProbe.HC", "", "FAT32 whole reads ",
      "DONE", "FAT32 whole reads FFFFF DONE\n", fat_whole_exceptions},
@@ -1372,7 +1378,7 @@ constexpr CTextProbe fat_cluster_probes[]{
      "DONE", "FAT32 chain cache 7FF DONE\n", fat_chain_exceptions, true},
     {"fat32-cluster", "/Fat32ClusterProbe.HC", "", "FAT32 cluster entry ",
      "FAT32 cluster entry ", "FAT32 cluster entry FFFFF\n", fat_open_exceptions, true},
-    fat_cluster_protect_probe,
+    fat_cluster_protect_probes[0], fat_cluster_protect_probes[1],
     {"fat32-touch", "/Fat32TouchProbe.HC", "", "C:/SUB/Touch Mixed Name.TXT", "DONE",
      "C:/SUB/Touch Mixed Name.TXT                      +R+H\nFAT32 Touch checks F DONE\n", {}, true},
     {"fat32-info", "/Fat32InfoProbe.HC", "", "FAT32 FSInfo ", "DONE",

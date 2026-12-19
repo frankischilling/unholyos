@@ -80,6 +80,18 @@ static void VerifyDocLinks(const CFiles &dvd)
   check("Doc/Source/Kernel/BlkDev/DskCFile.HC,73","FClose");
   check("Doc/Source/Kernel/BlkDev/DskCFile.HC,129","FBlkRead");
   check("Doc/Source/Kernel/BlkDev/DskCFile.HC,181","FBlkWrite");
+  check("Doc/Source/Kernel/BlkDev/DskDirContext.HC,1","DirContextDel");
+  check("Doc/Source/Kernel/BlkDev/DskDirContext.HC,23","DirContextNew");
+  check("Doc/Source/Kernel/BlkDev/DskDirA.HC,1","DirNew");
+  check("Doc/Source/Kernel/BlkDev/DskStrA.HC,238","FileAttr");
+  check("Doc/Source/Kernel/BlkDev/DskDirA.HC,14","DirEntryDel");
+  check("Doc/Source/Kernel/BlkDev/DskDirA.HC,23","DirEntryDel2");
+  check("Doc/Source/Kernel/BlkDev/DskDirA.HC,33","DirTreeDel");
+  check("Doc/Source/Kernel/BlkDev/DskDirA.HC,46","DirTreeDel2");
+  check("Doc/Source/Kernel/BlkDev/DskFind.HC,54","FileFind");
+  check("Doc/Source/Kernel/BlkDev/DskFile.HC,1","FileRead");
+  check("Doc/Source/Kernel/BlkDev/DskFile.HC,79","FileWrite");
+  check("Doc/Source/Kernel/BlkDev/DskFind.HC,27","FilesFind");
   check("Doc/Source/Compiler/Asm.HC,395","PrsAsmInst");
   check("Doc/Source/Compiler/Asm.HC,904","PrsAsmBlk");
   for (const char *target:{"GrBlot\tAdam/Gr/GrBitMap.HC,71",
@@ -245,6 +257,18 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "FClose\tKernel/BlkDev/DskCFile.UCPP",
                            "FBlkRead\tKernel/BlkDev/DskCFile.UCPP",
                            "FBlkWrite\tKernel/BlkDev/DskCFile.UCPP",
+                           "DirContextDel\tKernel/BlkDev/DskDirContext.UCPP",
+                           "DirContextNew\tKernel/BlkDev/DskDirContext.UCPP",
+                           "DirNew\tKernel/BlkDev/DskDirA.UCPP",
+                           "FileAttr\tKernel/BlkDev/DskStrA.UCPP",
+                           "DirEntryDel\tKernel/BlkDev/DskDirA.UCPP",
+                           "DirEntryDel2\tKernel/BlkDev/DskDirA.UCPP",
+                           "DirTreeDel\tKernel/BlkDev/DskDirA.UCPP",
+                           "DirTreeDel2\tKernel/BlkDev/DskDirA.UCPP",
+                           "FileFind\tKernel/BlkDev/DskFind.UCPP",
+                           "FileRead\tKernel/BlkDev/DskFile.UCPP",
+                           "FileWrite\tKernel/BlkDev/DskFile.UCPP",
+                           "FilesFind\tKernel/BlkDev/DskFind.UCPP",
                            "FSetClus\tKernel/BlkDev/DskCFile.UCPP",
                            "CmdLinePmt\tCompiler/CMisc.UCPP",
                            "UndefinedExtern\tCompiler/CExcept.UCPP",

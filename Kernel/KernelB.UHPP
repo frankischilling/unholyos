@@ -1039,6 +1039,7 @@ extern "C" uint64_t FAT32DirNewCpp(CDrv *dv,const char *cur_dir,CDirEntry *entry
                                    uint8_t free_old_chain);
 extern "C" uint64_t RedSeaDirNewCpp(CDrv *dv,const char *cur_dir,CDirEntry *entry,
                                     uint8_t free_old_chain);
+uint64_t DirNewChecked(CDrv *dv,const char *cur_dir,CDirEntry *entry,bool free_old_chain);
 extern "C" uint64_t DirNewCpp(CDrv *dv,const char *cur_dir,CDirEntry *entry,
                               uint8_t free_old_chain);
 char *FileNameAbs(const char *name, const CTask &task, uint64_t flags = 0);
