@@ -150,17 +150,66 @@ static void NativeRecords(const std::string &path,
 }
 
 using CRoutines=std::map<std::pair<std::string,std::string>,CSourceLink>;
+using CNames=std::map<std::string,CSourceLink>;
+
+// GLOBAL only declares the name. Send the editor to the label or to the
+// macro call that emits it, even when GLOBAL follows the definition.
+static void NativeAssembly(const std::string &path,CNames &names)
+{
+  std::ifstream in(path);
+  if (!in)
+    throw std::runtime_error("Could not open "+path);
+  static const std::regex global(R"(^\s*GLOBAL\s+(.+))");
+  static const std::regex identifier(R"((?:^|,)\s*([A-Za-z_]\w*)\s*(?=[:,]|$))");
+  static const std::regex label(R"(^\s*([A-Za-z_]\w*)\s*:)");
+  static const std::regex entry(
+      R"(^\s*(HOLYC_CPP|HOLYC_PRINT|IRQ_FRAME|GR_PRINT|DOC_TREE_PRINT|GR_POINT|)"
+      R"(GR_DEPTH_GUEST|AMATH_INVERSE|HYPERBOLIC|HEAP_ALLOC_HOLYC|MESH_ENTRY|)"
+      R"(CALL_HOLYC_CALLBACK|CALL_HOLYC_CHECKED|F64_BINOP|F64_UNOP|)"
+      R"(ODE_SCALE|ODE_KARP)\s+([A-Za-z_]\w*)\s*,)");
+  static const std::regex init(
+      R"(^\s*KCFG_INIT_BYTE\s+([A-Za-z_]\w*)\s*,\s*([A-Za-z_]\w*)\s*,)");
+  std::set<std::string> exports;
+  std::vector<std::pair<std::string,unsigned>> definitions;
+  std::string row;
+  for (unsigned line=1;std::getline(in,row);line++) {
+    if (const auto comment=row.find(';');comment!=row.npos)
+      row.resize(comment);
+    std::smatch match;
+    if (std::regex_search(row,match,global)) {
+      const auto list=match[1].str();
+      for (std::sregex_iterator i(list.begin(),list.end(),identifier),end;i!=end;++i)
+        exports.insert(i->str(1));
+    } else if (std::regex_search(row,match,label))
+      definitions.emplace_back(match[1].str(),line);
+    else if (std::regex_search(row,match,init)) {
+      // KCFG_INIT_BYTE defines a flag and its corresponding value.
+      definitions.emplace_back(match[1].str(),line);
+      definitions.emplace_back(match[2].str(),line);
+    } else if (std::regex_search(row,match,entry)) {
+      // These two macros also emit GLOBAL %1.
+      if (match[1]=="HEAP_ALLOC_HOLYC" || match[1]=="MESH_ENTRY")
+        exports.insert(match[2].str());
+      definitions.emplace_back(match[2].str(),line);
+    }
+  }
+  for (const auto &[name,line]:definitions)
+    if (exports.contains(name))
+      AddSymbol(names,name,path,line,0);
+}
 
 // Link to the body even when the routine is private to this translation
 // unit. The same name in a different file belongs to a different link.
-static void NativeRoutines(const std::string &path,CRoutines &routines)
+static void NativeRoutines(const std::string &path,CRoutines &routines,CNames &names)
 {
   std::ifstream in(path);
   if (!in)
     throw std::runtime_error("Could not open "+path);
   static const std::regex signature(
-      R"(^(?:extern\s+"C"\s+[^;{}(]*|(?:static\s+)?(?:inline\s+)?(?:const\s+)?[A-Za-z_]\w*))"
+      R"(^(?!struct\b|union\b|class\b)(?:extern\s+"C"\s+[^;{}(]*|)"
+      R"((?:static\s+)?(?:inline\s+)?(?:constexpr\s+)?(?:const\s+)?[A-Za-z_]\w*))"
       R"([\t *&]+([A-Za-z_]\w*)\s*\()");
+  const bool implementation=path.ends_with(".UCPP");
   const auto original="Doc/Source/"+path.substr(0,path.size()-5)+".HC";
   bool block=false;
   std::string row,name;
@@ -173,8 +222,6 @@ static void NativeRoutines(const std::string &path,CRoutines &routines)
         name=match[1].str();
         // Prefer the guest entry point over a private helper such as ICU8.
         rank=row.starts_with("extern");
-        if (rank && name.ends_with("Cpp"))
-          name.resize(name.size()-3);
         start=line;
       }
     }
@@ -183,8 +230,13 @@ static void NativeRoutines(const std::string &path,CRoutines &routines)
     const auto end=row.find_first_of(";{}");
     if (end==row.npos)
       continue;
-    if (row[end]=='{')
-      AddSymbol(routines,std::pair{original,name},path,start,rank);
+    if (row[end]=='{') {
+      AddSymbol(names,name,path,start,0);
+      if (rank && name.ends_with("Cpp"))
+        name.resize(name.size()-3);
+      if (implementation)
+        AddSymbol(routines,std::pair{original,name},path,start,rank);
+    }
     name.clear();
   }
 }
@@ -206,19 +258,21 @@ try {
   const std::regex named(R"(^(?:#define|(?:public\s+)?(?:[IU]\d+i?\s+)?(?:class|union))\s+([A-Za-z_]\w*))");
   const std::regex routine(R"(^(?:public\s+)?(?:(?:argpop|noargpop)\s+)?(?:(extern|import|_(?:extern|intern)\s+\w+)\s+)?(?:(?:inline|interrupt)\s+)*[A-Za-z_]\w*[\t *]+([A-Za-z_]\w*)\s*\()");
   const std::regex label(R"(^([A-Za-z_]\w*)::)");
-  std::map<std::string,CSourceLink> symbols,native;
+  CNames symbols,native,names;
   CRoutines routines;
   std::set<std::string> records;
   std::map<std::string,std::vector<CSourceLink>> topics;
   std::ifstream inputs(argv[5]);
   std::string path;
   while (std::getline(inputs,path)) {
-    if (path.ends_with(".UCPP")) {
-      NativeRoutines(path,routines);
+    if (path.ends_with(".UCPP") || path.ends_with(".UHPP")) {
+      if (path.ends_with(".UHPP"))
+        NativeRecords(path,native);
+      NativeRoutines(path,routines,names);
       continue;
     }
-    if (path.ends_with(".UHPP")) {
-      NativeRecords(path,native);
+    if (path.ends_with(".asm")) {
+      NativeAssembly(path,names);
       continue;
     }
     if (!path.ends_with(".HC") && !path.ends_with(".HH"))
@@ -296,6 +350,12 @@ try {
     if (found!=routines.end() && !found->second.ambiguous)
       link=found->second;
   }
+  // Exact native spellings supplement the HolyC namespace. Even an
+  // ambiguous HolyC name must not silently select an unrelated helper.
+  for (const auto &[name,record]:native)
+    if (!record.ambiguous)
+      AddSymbol(names,name,record.file,record.line,0);
+  symbols.merge(names);
   LoadAnchors(argv[2],root,symbols);
   std::ofstream sym_out(argv[3]),topic_out(argv[4]);
   for (const auto &[name,link]:symbols)

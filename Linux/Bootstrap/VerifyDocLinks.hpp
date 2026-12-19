@@ -57,11 +57,18 @@ static void VerifyDocLinks(const CFiles &dvd)
     check(index.substr(tab+1,nl-tab-1),key=="Yield" ? "_YIELD:" : key);
     if (key=="ICU8" || key=="AsmHashLoad")
       check(index.substr(tab+1,nl-tab-1),key+"Cpp(");
+    if (key=="Char2ScanCodeCpp" || key=="MsSetCpp" || key=="KbdStageByte")
+      check(index.substr(tab+1,nl-tab-1),key+"(");
+    if (key=="Char2ScanCodeHC" || key=="MsSetHC" || key=="KeyDevRemHC")
+      check(index.substr(tab+1,nl-tab-1),"HOLYC_CPP "+key+",");
+    if (key=="PutKeyHC")
+      check(index.substr(tab+1,nl-tab-1),"PutKeyHC:");
     previous=key;
     pos=nl+1;
     symbols++;
   }
-  for (const char *miss:{"","DocPrin","DocPrint_","SettingsPUSH","regs","~"})
+  for (const char *miss:{"","DocPrin","DocPrint_","SettingsPUSH","regs","~",
+                         "alignas","HOLYC_CPP","Char2ScanCodeH","MsSetCPp",".resume"})
     Require(!lookup(miss),std::string("Spurious DolDoc match for ")+miss);
   check("Doc/Source/Adam/TaskSettings.HC,3","SettingsPush");
   check("Doc/Source/Adam/DolDoc/DocForm.HC,209","DocForm");
@@ -121,7 +128,27 @@ static void VerifyDocLinks(const CFiles &dvd)
     Require(path && std::string_view(path).starts_with(row.substr(tab+1)+"\n"),
             "Wrong symbol destination for "+row);
   }
-  for (const char *target:{"SettingsPush\tAdam/TaskSettings.UCPP",
+  for (const char *target:{"Char2ScanCodeCpp\tKernel/SerialDev/Keyboard.UCPP",
+                           "Char2ScanCodeHC\tKernel/SerialDev/Keyboard.asm",
+                           "KbdStageByte\tKernel/SerialDev/Keyboard.UCPP",
+                           "MsHardStageByte\tKernel/SerialDev/Mouse.UCPP",
+                           "KbdMsRetry\tKernel/SerialDev/Keyboard.UHPP",
+                           "KbdMsConfig\tKernel/SerialDev/Mouse.UHPP",
+                           "MsHardResetWait\tKernel/SerialDev/Mouse.UHPP",
+                           "MsSetCpp\tKernel/SerialDev/Mouse.UCPP",
+                           "MsSetHC\tKernel/SerialDev/Mouse.asm",
+                           "KeyDevRemHC\tKernel/KeyDev.asm",
+                           "PutKeyHC\tKernel/KeyDev.asm",
+                           "CallHolyC1ResultChecked\tKernel/KExcept.asm",
+                           "MeshCallHolyC4\tAdam/Gr/SpriteMesh.asm",
+                           "F64AbsBits\tKernel/KMathA.asm",
+                           "ODEKarpErr\tAdam/AMathODE.asm",
+                           "sys_mem_init_flag\tKernel/KStart32.asm",
+                           "sys_mem_init_val\tKernel/KStart32.asm",
+                           "AMAllocHC\tKernel/Mem/MAllocFree.asm",
+                           "MeshVertexNewGuestHC\tAdam/Gr/SpriteMesh.asm",
+                           "CIntermediateCodeABI\tKernel/KernelACompiler.UHPP",
+                           "SettingsPush\tAdam/TaskSettings.UCPP",
                            "DocForm\tAdam/DolDoc/DocForm.UCPP",
                            "KMain\tKernel/KMain.UCPP",
                            "TaskQueIns\tKernel/Sched.UCPP",
