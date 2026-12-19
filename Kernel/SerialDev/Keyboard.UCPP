@@ -541,8 +541,17 @@ bool KbdInit(bool reset)
   } else {
     okay=KbdCmdSend(KBD_CTRL,0xA7) && KbdCmdSend(KBD_CTRL,0xAE) &&
          KbdCmdSend(KBD_PORT,0xF0) && KbdCmdSend(KBD_PORT,0x02);
-    if (okay)
+    if (okay) {
       KbdLEDsSet(kbd.scan_code,true);
+      // The native console polls before the mouse installer clears the
+      // queues. Keep setup replies out of that first batch of key events.
+      if (!reset)
+        for (unsigned i=0;i<32 && KbdMsByteReady();i++) {
+          auto b=InU8(KBD_PORT);
+          if (b!=0xFA)
+            KbdStageByte(b);
+        }
+    }
   }
   if (!okay && !BootAHCI())
     KbdCmdFlush();

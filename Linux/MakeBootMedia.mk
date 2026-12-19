@@ -58,7 +58,7 @@ $(eval $(call probe_project,KeyDevInitProbe,KeyDevInit KDRawPutKey KDRawPutS KDI
 $(eval $(call probe_project,CtrlAltProbe,CtrlAltDel CtrlAltC CtrlAltD CtrlAltF CtrlAltM CtrlAltN CtrlAltT CtrlAltV CtrlAltX,$(PROCESSOR_TEST_ISO)))
 $(eval $(call probe_project,ScanBuildProbe,KbdBuildSC KbdHndlr,$(PROCESSOR_TEST_ISO)))
 $(eval $(call probe_project,MousePortProbe,MsHardPktRead MsHardGetType MsHardRst KbdMsRst,$(PROCESSOR_TEST_ISO)))
-$(eval $(call probe_project,KeyboardCommandProbe,KbdCmdSend KbdCmdRead KbdLEDsSet KbdMsCmdAck,$(PROCESSOR_TEST_ISO)))
+$(eval $(call probe_project,KeyboardCommandProbe,KbdCmdSend KbdCmdRead KbdLEDsSet KbdMsCmdAck KbdCmdFlush,$(PROCESSOR_TEST_ISO)))
 $(eval $(call probe_project,MathHelpersProbe,Min CeilI64,$(MATH_TEST_ISO) $(STARTUP_TEST_ISO)))
 $(eval $(call probe_project,MusicPrecision,Play MusicSettingsRst Beat MusicSetNoteLen tM,$(MUSIC_PRECISION_ISO) $(STARTUP_TEST_ISO)))
 $(eval $(call probe_project,StrScanProbe,StrScan,$(STRINGS_TEST_ISO) $(STARTUP_TEST_ISO)))

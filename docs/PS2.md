@@ -23,6 +23,10 @@ to pending work and handles delayed cleanup itself.
   It sends `0xF0` and `0x02` to select scan set 2, sets the LEDs from
   the scan code and unmasks IRQ1. An explicit HolyC call repeats setup
   even if the boot code has already initialized the keyboard.
+  During native boot the fallback console polls before the mouse task
+  clears the queues. It would interpret a pending `0xFA` as a key
+  release, so startup consumes those acknowledgements and stages any
+  other input. An explicit HolyC call leaves the replies at the port.
 - `Kernel/SerialDev/Mouse.HC::MsHardDrvrInstall` takes a dummy `I64`
   argument with a default of zero. The declaration in `Kernel/KernelC.HH`
   omits it. The desktop uses the implementation signature so the caller

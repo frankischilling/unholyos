@@ -1,13 +1,14 @@
 // Direct calls to Terry A. Davis's Kernel/SerialDev/Keyboard.HC.
 U0 KeyboardCommandProbe()
 {
-  U0 (*send)(I64,U8),(*led)(I64),(*ack)(...);
+  U0 (*send)(I64,U8),(*led)(I64),(*ack)(...),(*flush)();
   I64 (*read)(),bits=0,flags=GetRFlags,i;
   U8 cfg,*stk=GetRSP;
   send=&KbdCmdSend;
   read=&KbdCmdRead;
   led=&KbdLEDsSet;
   ack=&KbdMsCmdAck;
+  flush=&KbdCmdFlush;
   CLI
   for (i=0;i<64 && InU8(0x64)&1;i++)
     InU8(0x60);
@@ -22,8 +23,8 @@ U0 KeyboardCommandProbe()
   if (InU8(0x64)&0x20 && (*read)()==0xEC) bits|=2;
   (*led)(kbd.scan_code);
   if (InU8(0x64)&1 && (*read)()==0xFA) bits|=4;
-  for (i=0;i<8 && InU8(0x64)&1;i++)
-    InU8(0x60);
+  // The second LED acknowledgement can arrive after the first port read.
+  (*flush)();
   (*ack)();
   if (!(InU8(0x64)&1) && GetRSP==stk) bits|=8;
   (*ack)(0xE6,0xF3,100,0xF2);
@@ -31,7 +32,7 @@ U0 KeyboardCommandProbe()
   // A pending IRQ1 can read the last mouse ID as scan code 3 during throw.
   OutU8(0x64,0xD2);
   OutU8(0x60,0x9E);
-  InU8(0x60);
+  (*read)();
   try {
     (*read)();
   } catch {
