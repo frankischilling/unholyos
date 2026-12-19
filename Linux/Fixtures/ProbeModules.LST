@@ -23,6 +23,7 @@ MemPhysicalProbe
 PagePoolProbe
 TaskPageProbe
 TaskLinkProbe
+JobDispatchProbe
 KeyDevInitProbe
 CtrlAltProbe
 IndexedCallbackProbe

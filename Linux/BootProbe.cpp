@@ -748,17 +748,14 @@ static void BootTryReport(const CDrv &dvd, CTask &task)
   auto *ram = MountedDrive('B');
   if (!ram)
     return;
-  auto compiled =
-      ExePutS("Cmp(\"::/TryProbe.HC\",,\"B:/TryProbe.BIN.Z\");", nullptr, 0);
-  if (!compiled.okay || compiled.value)
-    return;
   constexpr const char *path = "/TryProbe.BIN.Z";
-  BootSerialReport("executing /TryProbe.BIN.Z\r\n");
+  if (!BootCompileModule("/TryProbe.HC",path))
+    return;
+  BootProgramStart(path);
   auto *mod = Load(*ram, path, task, LDF_JUST_LOAD);
   if (!mod || !LoadPass2(*mod))
     return;
-  BootSerialReport("finished /TryProbe.BIN.Z, checks "
-             "0x0000000000000001\r\n");
+  BootProgramFinish(path,1);
   BootGuestFileReport(*ram, path);
 }
 
@@ -1093,10 +1090,10 @@ static void BootCmpReport(const CDrv &dvd, CTask &task)
   }
   BootProbeReport(*ram, task, "/CmpOutput.BIN.Z", "CmpProbeResult",
                   "AOT result");
-  BootSerialReport("executing /CmpPrint.BIN.Z\r\n");
+  BootProgramStart("/CmpPrint.BIN.Z");
   auto *print = Load(*ram, "/CmpPrint.BIN.Z", task, LDF_JUST_LOAD);
   if (print && LoadPass2(*print))
-    BootSerialReport("finished /CmpPrint.BIN.Z, checks 0x0000000000000001\r\n");
+    BootProgramFinish("/CmpPrint.BIN.Z",1);
   BootGuestFileReport(*ram, "/CmpOutput.BIN.Z");
 }
 
@@ -1296,13 +1293,12 @@ static void BootAsmBranchReport(const CDrv &dvd, CTask &task)
   }
 }
 
-static CDrv *BootCompileRunReport(const CDrv &dvd,const char *source,
-                                 const char *path,const char *command)
+static CDrv *BootCompileRunReport(const CDrv &dvd,const char *source,const char *path)
 {
   if (!BootFileProgramReport(dvd, source).okay)
     return nullptr;
   auto *ram = MountedDrive('B');
-  if (!ram || !ExePutS(command,nullptr,0).okay)
+  if (!ram || !BootCompileModule(source,path))
     return nullptr;
   BootProgramStart(path);
   bool okay = Load(*ram, path, *adam_task) != nullptr;
@@ -1312,9 +1308,8 @@ static CDrv *BootCompileRunReport(const CDrv &dvd,const char *source,
 
 static void BootSchedulerReport(const CDrv &dvd)
 {
-  constexpr char path[] = "/SchedulerProbe.BIN.Z";
-  auto *ram=BootCompileRunReport(dvd,"/SchedulerProbe.HC",path,
-      "Cmp(\"::/SchedulerProbe.HC\",,\"B:/SchedulerProbe.BIN.Z\");");
+  constexpr const char *path="/SchedulerProbe.BIN.Z";
+  auto *ram=BootCompileRunReport(dvd,"/SchedulerProbe.HC",path);
   if (!ram)
     return;
   SleepCpp(2 * DYING_JIFFIES + 10);
@@ -1332,9 +1327,8 @@ static void BootSchedulerReport(const CDrv &dvd)
 
 static void BootJobReport(const CDrv &dvd)
 {
-  constexpr char path[] = "/JobProbe.BIN.Z";
-  if (auto *ram=BootCompileRunReport(dvd,"/JobProbe.HC",path,
-      "Cmp(\"::/JobProbe.HC\",,\"B:/JobProbe.BIN.Z\");"))
+  constexpr const char *path="/JobProbe.BIN.Z";
+  if (auto *ram=BootCompileRunReport(dvd,"/JobProbe.HC",path))
     BootGuestFileReport(*ram, path);
 }
 
@@ -1357,13 +1351,12 @@ static void BootAsmListingReport(const CDrv &dvd, CTask &task)
   auto *src = FileRead(dvd, path, size, task.data_heap);
   if (!src)
     return;
-  BootSerialReport("executing /AsmListingProbe.HC\r\n");
+  BootProgramStart(path);
   auto raw = ExePutS(reinterpret_cast<const char *>(src), path, 0);
   Free(src);
   if (!raw.okay)
     return;
-  SerialPutS(
-      "UnholyOS: finished /AsmListingProbe.HC, checks 0x0000000000000001\r\n");
+  BootProgramFinish(path,1);
   auto called = ExePutS("Call(_ASM_LIST_VALUES);", nullptr, 0);
   if (!called.okay || called.value != 42)
     return;
@@ -1371,11 +1364,9 @@ static void BootAsmListingReport(const CDrv &dvd, CTask &task)
   BootSerialReport("executing listing Cmp\r\n");
   auto run_level = SYS_RUN_LEVEL;
   SYS_RUN_LEVEL |= RLF_DOC;
-  auto built =
-      ExePutS("Cmp(\"::/AsmListingProbe.HC\",,\"B:/AsmListingProbe.BIN.Z\");",
-              nullptr, 0);
+  bool built=BootCompileModule(path,"/AsmListingProbe.BIN.Z");
   SYS_RUN_LEVEL = run_level;
-  if (!built.okay || built.value)
+  if (!built)
     return;
   BootSerialReport("finished listing Cmp\r\n");
   auto *module = Load(*ram, "/AsmListingProbe.BIN.Z", task, LDF_JUST_LOAD);
@@ -1456,7 +1447,7 @@ static void BootFixedAsmReport(const CDrv &dvd, CTask &task)
       BootSerialReport("rejected malformed fixed image before copying\r\n");
   }
   Free(file);
-  BootSerialReport("executing /FixedImage.BIN\r\n");
+  BootProgramStart("/FixedImage.BIN");
   auto *mod = Load(*ram, "/FixedImage.BIN", task, LDF_JUST_LOAD);
   auto *entry = symbol("_FIXED_IMAGE");
   auto *ptr = symbol("_FIXED_PTR");
@@ -1475,8 +1466,7 @@ static void BootFixedAsmReport(const CDrv &dvd, CTask &task)
                         &result) &&
       result == 42) {
     SerialPutS("fixed load 42\n");
-    SerialPutS(
-        "UnholyOS: finished /FixedImage.BIN, checks 0x0000000000000001\r\n");
+    BootProgramFinish("/FixedImage.BIN",1);
     BootGuestFileReport(*ram, "/FixedImage.BIN");
   }
 }
@@ -1494,12 +1484,11 @@ static void BootSwitchReport(const CDrv &dvd, CTask &task)
     BootSerialReport("switch rejected duplicate case\r\n");
 
   constexpr const char *path = "/SwitchProbe.BIN.Z";
-  BootSerialReport("executing /SwitchProbe.BIN.Z\r\n");
+  BootProgramStart(path);
   auto *module = Load(*ram, path, task, LDF_JUST_LOAD);
   if (!module || !LoadPass2(*module))
     return;
-  SerialPutS(
-      "UnholyOS: finished /SwitchProbe.BIN.Z, checks 0x0000000000000001\r\n");
+  BootProgramFinish(path,1);
   BootGuestFileReport(*ram, path);
 }
 

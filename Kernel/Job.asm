@@ -8,6 +8,12 @@ HC_KERNEL_FRAMES EXTERN
 GLOBAL JobDelHC
 EXTERN JobDelCpp
 HOLYC_CPP JobDelHC,JobDelCpp,1
+GLOBAL JobQueDelHC
+EXTERN JobQueDel
+HOLYC_CPP JobQueDelHC,JobQueDel,1
+GLOBAL JobCtrlInitHC
+EXTERN JobCtrlInit
+HOLYC_CPP JobCtrlInitHC,JobCtrlInit,1
 GLOBAL TaskRstAwaitingMsgHC
 EXTERN TaskRstAwaitingMsgCpp
 HOLYC_CPP TaskRstAwaitingMsgHC,TaskRstAwaitingMsgCpp,1
@@ -38,6 +44,9 @@ HOLYC_CPP PostMsgWaitHC,PostMsgWaitCpp,5
 GLOBAL MsgHC
 EXTERN MsgCpp
 HOLYC_CPP MsgHC,MsgCpp,4
+GLOBAL JobRunOneHC
+EXTERN JobRunOne
+HOLYC_CPP JobRunOneHC,JobRunOne,2
 GLOBAL JobsHndlrHC
 EXTERN JobsHndlrCpp
 HOLYC_CPP JobsHndlrHC,JobsHndlrCpp,2

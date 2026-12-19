@@ -179,10 +179,11 @@ extern "C" [[noreturn]] void CoreAPSethTaskCpp()
     auto &ctrl=task->srv_ctrl;
     for (;;) {
       TaskKillDying();
-      auto rflags=JobCtrlLock(ctrl,false);
-      if (!JobRunOne(rflags,ctrl,rflags))
+      JobCtrlAcquire(ctrl,false);
+      if (!JobRunOne(GetRFlags(),&ctrl))
         break;
     }
+    asm volatile("cli" : : : "memory");
     __atomic_fetch_or(&task->task_flags,TASKF_AWAITING_MSG,__ATOMIC_RELAXED);
     JobCtrlUnlock(ctrl);
     __atomic_fetch_or(&task->task_flags,TASKF_IDLE,__ATOMIC_RELAXED);

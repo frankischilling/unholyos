@@ -9,7 +9,7 @@ extern "C" void JobDelCpp(CJob *job)
   }
 }
 
-void JobQueDel(CJob *head)
+extern "C" void JobQueDel(CJob *head)
 {
   while (head->next != head) {
     auto *job = head->next;
@@ -18,7 +18,7 @@ void JobQueDel(CJob *head)
   }
 }
 
-void JobCtrlInit(CJobCtrl *ctrl)
+extern "C" void JobCtrlInit(CJobCtrl *ctrl)
 {
   QueInit(ctrl->next_waiting, ctrl->last_waiting);
   QueInit(ctrl->next_done, ctrl->last_done);
@@ -282,21 +282,24 @@ static void JobComplete(CJob *job,CJobCtrl &ctrl)
   __atomic_fetch_or(&job->flags,JOBF_DONE,__ATOMIC_RELEASE);
 }
 
-int JobRunOne(uint64_t run_flags,CJobCtrl &ctrl,uint64_t old_flags)
+extern "C" int64_t JobRunOne(uint64_t run_flags,CJobCtrl *queue)
 {
+  auto &ctrl=*queue;
   if (!JobRunnable(ctrl))
     return JOB_DONE;
   auto *job=ctrl.next_waiting;
+  auto flags=__atomic_load_n(&job->flags,__ATOMIC_RELAXED);
+  auto old_flags=GetRFlags();
   QueRem(*job);
-  auto flags=__atomic_fetch_or(&job->flags,JOBF_DISPATCHED,__ATOMIC_RELAXED);
+  __atomic_fetch_or(&job->flags,JOBF_DISPATCHED,__ATOMIC_RELAXED);
   JobCtrlUnlock(ctrl);
 
   if (job->job_code==JOBT_SPAWN_TASK) {
-    SetRFlags(old_flags);
     job->spawned_task = SpawnCpp(reinterpret_cast<uintptr_t>(job->addr),
         job->fun_arg, job->aux_str ?
             reinterpret_cast<const char *>(job->aux_str) : "Unnamed", -1,
-        reinterpret_cast<CTask *>(job->aux1), job->aux2, flags);
+        reinterpret_cast<CTask *>(job->aux1), job->aux2,
+        __atomic_load_n(&job->flags,__ATOMIC_RELAXED));
   } else {
     SetRFlags(run_flags);
     __atomic_fetch_and(&CurrentTask()->task_flags, ~TASKF_IDLE, __ATOMIC_RELAXED);
@@ -350,10 +353,9 @@ extern "C" int64_t JobsHndlrCpp(uint64_t run_flags, CTask *task)
   auto old_flags = GetRFlags();
   auto &ctrl=task->srv_ctrl;
   asm volatile("cli" : : : "memory");
-  auto flags=GetRFlags();
   for (;;) {
     JobCtrlAcquire(ctrl,false);
-    auto action=JobRunOne(run_flags,ctrl,flags);
+    auto action=JobRunOne(run_flags,&ctrl);
     if (action==JOB_DONE) {
       JobCtrlUnlock(ctrl);
       break;

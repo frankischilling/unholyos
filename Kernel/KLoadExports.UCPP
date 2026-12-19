@@ -290,6 +290,7 @@ void TaskStkNewHC(), TaskInit(), TaskDelHC(), TaskEndHC(), TaskKillDyingHC();
 void Core0StartMPHC(), CoreAPSethTaskHC();
 void _TASK_CONTEXT_RESTORE(), _TASK_END_NOW();
 void JobDelHC(),TaskRstAwaitingMsgHC(),TaskExeHC(),TaskTextHC();
+void JobQueDelHC(),JobCtrlInitHC(),JobRunOneHC();
 void TaskMsgHC(),JobResScanHC(),JobResGetHC(),TaskWaitHC(),JobQueHC();
 void PostMsgHC(),PostMsgWaitHC(),MsgHC(),JobsHndlrHC();
 void SrvTaskContHC(),ScanMsgHC(),FlushMsgsHC(),GetMsgHC();

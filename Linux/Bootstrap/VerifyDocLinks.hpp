@@ -138,6 +138,9 @@ static void VerifyDocLinks(const CFiles &dvd)
   check("Doc/Source/Kernel/Mem/MemPag.HC,153","MemPagTaskFree");
   check("Doc/Source/Kernel/Sched.HC,38","TaskFocusNext");
   check("Doc/Source/Kernel/Sched.HC,314","TaskQueInsChild");
+  check("Doc/Source/Kernel/Job.HC,7","JobQueDel");
+  check("Doc/Source/Kernel/Job.HC,18","JobCtrlInit");
+  check("Doc/Source/Kernel/Job.HC,269","JobRunOne");
   check("Doc/Source/Kernel/KeyDev.HC,88","KDRawPutKey");
   check("Doc/Source/Kernel/KeyDev.HC,97","KDRawPutS");
   check("Doc/Source/Kernel/KeyDev.HC,108","KDInputFilterPutKey");
@@ -794,6 +797,8 @@ static void VerifyDocLinks(const CFiles &dvd)
   adapter_source("MemPagFree","Kernel/Mem/MemPag",true);
   for (const char *name:{"TaskFocusNext","TaskQueIns","TaskQueRem","TaskQueInsChild"})
     adapter_source(name,"Kernel/Sched");
+  for (const char *name:{"JobQueDel","JobCtrlInit","JobRunOne"})
+    adapter_source(name,"Kernel/Job",true);
   for (const char *name:{"KDRawPutKey","KDRawPutS","KDInputFilterPutKey","KDInputFilterPutS",
                          "CtrlAltDel","CtrlAltC","CtrlAltD","CtrlAltF","CtrlAltM","CtrlAltN",
                          "CtrlAltT","CtrlAltV","CtrlAltX","CtrlAltCBSet","KeyDevAdd","KeyDevRem"})

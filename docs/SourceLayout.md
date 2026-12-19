@@ -1602,6 +1602,19 @@ For a job without a master, Seth yields while waiting for its own queue lock.
 `Linux/Fixtures/JobResultProbe.HC` holds that lock on CPU 0 and checks that
 another task on CPU 1 can see the return value before Seth marks the job done.
 
+HolyC can take the addresses of `JobQueDel`, `JobCtrlInit` and `JobRunOne`
+from the kernel export table. The entries in `Kernel/Job.asm` remove one,
+one and two stack arguments respectively. As in Terry A. Davis's
+`Kernel/Job.HC`, `JobRunOne` saves the incoming flags itself. It releases
+the queue lock before a callback and runs the callback with the flags
+supplied by the caller. A message at the head stays queued and leaves the
+lock with the caller. Seth disables interrupts before marking itself as
+waiting in `Kernel/MultiProc.UCPP`.
+
+`Compiler/KernelRecords.UCPP::CmpJobData` follows `Kernel/KernelA.HH` when
+it registers `CJob.addr` between `msg_code` and `fun_arg`. The member at
+offset `0x30` takes one `U8 *` argument and returns an `I64`.
+
 `Compiler/RuntimeJobs.inc` uses the declarations in `Kernel/KernelC.HH`.
 Both `SrvCmdLine` and `UserCmdLine` have zero arguments in the guest hash
 table. The entry points in `Kernel/KTask.asm` still accept the dummy task
@@ -9883,11 +9896,10 @@ The reference initializes the compiler with late DolDoc imports from
 `Compiler/CExts.HC` unresolved. Generic native `LoadPass2` now runs entries
 with pending imports and on repeated calls; the compiler-specific binder
 still requires all its imports before publishing dispatch targets.
-Shared source/module probe execution
-in `Linux/BootProbe.cpp` avoids duplicating the same compile-and-load
-code within this limited boot image.
-The boot test builds each HolyC `Cmp` command from its input and output
-paths. The test kernel stores the format once for all source/module pairs.
+`Linux/BootModuleProbe.cpp::BootCompileModule` builds the HolyC `Cmp`
+command from the source and output paths. The scheduler and job probes
+check the returned error count before loading the module. They share
+the command format with the other DVD probes to save boot image space.
 
 Separating Adam also requires changing the compiler's eager typed
 metadata registration. Seven current data imports belong to Adam in
