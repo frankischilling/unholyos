@@ -37,8 +37,11 @@ static_assert([] {
   return !ATASectors(id,ext) && !ext;
 }());
 
-static int TestATALBA48(int argc,char **argv)
+static int TestATALBA48(int argc,char **argv,bool reference)
 {
+  constexpr CTextProbe native[]{
+      {"ata-native-max","/ATANativeMaxProbe.HC","","ATA native ","DONE",
+       "ATA native 1000000FF 100 100000100 DONE\n",{},true}};
   static constexpr std::string_view exceptions[]{"BlkDev"};
   constexpr CTextProbe probe{
       "ata-lba48", "/AtaLBA48Probe.HC", "", "ATA LBA48 ",
@@ -50,7 +53,10 @@ static int TestATALBA48(int argc,char **argv)
   try {
     if (argc==5)
       Check(fs::create_directory(dir),"ATA capture directory already exists");
-    VerifyHostModuleMedia(argv[3],"Linux/Fixtures/AtaLBA48Probe.HC","AtaLBA48Probe.HC");
+    if (!reference) {
+      VerifyHostModuleMedia(argv[3],"Linux/Fixtures/ATANativeMaxProbe.HC","ATANativeMaxProbe.HC");
+      VerifyHostModuleMedia(argv[3],"Linux/Fixtures/AtaLBA48Probe.HC","AtaLBA48Probe.HC");
+    }
     constexpr uint64_t last=0x1000000FF,first=0xFFFFFFF,blk=512;
     const auto disk=dir/"owned.img";
     std::ofstream out(disk,std::ios::binary);
@@ -60,9 +66,16 @@ static int TestATALBA48(int argc,char **argv)
     out.put(char(0x96));
     out.close();
     Check(bool(out),"Could not create sparse ATA image");
-    CMonitor vm(argv[2],argv[3],dir,"pc","512",false,disk,true);
+    CMonitor vm(argv[2],argv[3],dir,"pc","512",false,disk,true,reference);
     vm.Connect();
-    CheckBootSourceProbe(vm.Boot(dir/"serial.log"),probe,dir);
+    if (reference)
+      DriveCharacterGraphics(vm,dir,"",true,false,false,false,false,
+                             false,false,false,false,native);
+    else {
+      const auto output=vm.Boot(dir/"serial.log");
+      CheckBootSourceProbe(output,native[0],dir);
+      CheckBootSourceProbe(output,probe,dir);
+    }
     vm.Quit();
 
     Check(fs::file_size(disk)==(last+1)*blk,"ATA disk size changed");
@@ -76,10 +89,15 @@ static int TestATALBA48(int argc,char **argv)
     };
     sector(first-1,0);
     for (unsigned i=0;i<130;i++)
-      sector(first+i,i+1);
+      sector(first+i,reference?0:i+1);
     sector(first+130,0);
     sector(last-1,0);
-    sector(last,0xA5);
+    if (reference) {
+      in.seekg(last*blk);
+      Check(in.get()==0x69 && in.seekg((last+1)*blk-1).get()==0x96,
+            "Native maximum probe changed the last sector");
+    } else
+      sector(last,0xA5);
     // A truncated address would alias the start of the disk.
     for (unsigned i=0;i<129;i++)
       sector(i,0);

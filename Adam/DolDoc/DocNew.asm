@@ -10,8 +10,7 @@ EXTERN DocLockCpp,DocUnlockCpp,IsEditableTextCpp
 EXTERN _Z15DocEntryNewBaseR4CDocjmiii,_Z14DocEntryNewTagR4CDocRK13CDocEntryBasePKc
 EXTERN DocEntrySizeCpp,DocRemSoftNewLinesCpp,DocRstCpp,DocDelCpp,DocSizeCpp,DocNewCpp
 
-HC_RETURN_TABLE 1
-%define HC_SHARED_RETURNS
+HC_KERNEL_FRAMES EXTERN
 HOLYC_CPP DocLockHC,DocLockCpp,1
 HOLYC_CPP DocUnlockHC,DocUnlockCpp,1
 HOLYC_CPP IsEditableTextHC,IsEditableTextCpp,1,1

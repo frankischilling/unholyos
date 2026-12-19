@@ -8,8 +8,7 @@ GLOBAL RefreshHC,WinQueIPMsgsHC,WinCalcIdlesHC
 GLOBAL WinMgrSleepHC,WinKeyNavMenuHC
 EXTERN RefreshCpp,WinQueIPMsgsCpp,WinCalcIdles
 EXTERN WinMgrSleepCpp,WinKeyNavMenu
-HC_RETURN_TABLE 1
-%define HC_SHARED_RETURNS
+HC_KERNEL_FRAMES EXTERN
 HOLYC_CPP RefreshHC,RefreshCpp,2
 HOLYC_CPP WinQueIPMsgsHC,WinQueIPMsgsCpp,1
 HOLYC_CPP WinCalcIdlesHC,WinCalcIdles,0
