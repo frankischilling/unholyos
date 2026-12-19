@@ -126,7 +126,6 @@ bool KbdInit(bool reset=false);
 bool KbdMsConfigure(bool auxiliary);
 extern "C" void KbdTypeMaticCpp(uint8_t delay);
 bool KbdCmdSend(uint16_t port, uint8_t value);
-bool KbdCmdRead(uint8_t &value, bool auxiliary = false);
 extern "C" void KbdCmdFlush();
 void Ps2PktRead(uintptr_t **ret_addr = nullptr);
 void MsHardStageByte(uint8_t raw_byte);

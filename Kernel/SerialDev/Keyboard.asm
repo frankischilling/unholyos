@@ -4,6 +4,8 @@ GLOBAL NORMAL_KEY_SCAN_DECODE_TABLE,SHIFT_KEY_SCAN_DECODE_TABLE,CTRL_KEY_SCAN_DE
 GLOBAL KbdTypeMaticHC,Char2ScanCodeHC,ScanCode2CharHC,Char2KeyNameHC,ScanCode2KeyNameHC
 GLOBAL KbdInitHC,KbdMsgsQueHC,KbdMsEvtTimeHC
 GLOBAL KbdCmdFlushHC,KbdBuildSCHC,KbdPktReadHC,KbdHndlrHC
+GLOBAL KbdCmdSendHC,KbdCmdReadHC,KbdLEDsSetHC,KbdMsCmdAckHC
+EXTERN KbdCmdSendCpp,KbdCmdReadCpp,KbdLEDsSetCpp,KbdMsCmdAckCpp
 EXTERN KbdCmdFlush,KbdBuildSCCpp,KbdPktRead,KbdHndlrCpp
 EXTERN KbdTypeMaticCpp,Char2ScanCodeCpp,ScanCode2CharCpp,Char2KeyNameCpp,ScanCode2KeyNameCpp
 EXTERN KbdInitCpp,KbdMsgsQue,KbdMsEvtTimeCpp
@@ -32,7 +34,11 @@ CTRL_KEY_SCAN_DECODE_TABLE:
 SECTION .text
 BITS 64
 HC_KERNEL_FRAMES EXTERN
+HOLYC_CPP KbdCmdSendHC,KbdCmdSendCpp,2
+HOLYC_CPP KbdCmdReadHC,KbdCmdReadCpp,0
 HOLYC_CPP KbdCmdFlushHC,KbdCmdFlush,0
+HOLYC_CPP KbdLEDsSetHC,KbdLEDsSetCpp,1
+HOLYC_PRINT KbdMsCmdAckHC,KbdMsCmdAckCpp,0
 HOLYC_CPP KbdTypeMaticHC,KbdTypeMaticCpp,1
 HOLYC_CPP Char2ScanCodeHC,Char2ScanCodeCpp,2
 HOLYC_CPP ScanCode2CharHC,ScanCode2CharCpp,1,1

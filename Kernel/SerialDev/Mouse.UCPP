@@ -159,15 +159,13 @@ extern "C" void KbdMsInitCpp()
     RaiseHolyC(0x6D654D74754FULL);
 }
 
-void MsHardStageByte(uint8_t raw_byte)
+static void MsHardPacketByte(uint8_t raw_byte,bool check_start)
 {
-  if (!ms_hard.installed)
-    return;
   auto now = GetTSC();
   auto &packet = *ms_hard.fifo;
   if (now - uint64_t(ms_hard.timestamp) > uint64_t(cnts.time_stamp_freq) / 8)
     packet.out_ptr = packet.in_ptr;
-  if (BootAHCI() && !FifoCnt(packet) && !(raw_byte&8))
+  if (check_start && !FifoCnt(packet) && !(raw_byte&8))
     return;
   ms_hard.timestamp = now;
   FifoIns(packet, raw_byte);
@@ -178,9 +176,15 @@ void MsHardStageByte(uint8_t raw_byte)
   }
 }
 
-static void MsHardPktRead()
+void MsHardStageByte(uint8_t raw_byte)
 {
-  MsHardStageByte(InU8(KBD_PORT));
+  if (ms_hard.installed)
+    MsHardPacketByte(raw_byte,BootAHCI());
+}
+
+extern "C" void MsHardPktRead()
+{
+  MsHardPacketByte(InU8(KBD_PORT),false);
 }
 
 extern "C" void IRQMsHard();
@@ -202,7 +206,7 @@ extern "C" void IRQMsHardCpp(uintptr_t **ret_addr)
 static bool MsHardGetType()
 {
   uint8_t type;
-  if (!KbdMsCmdAck(0xF2) || !KbdCmdRead(type, true))
+  if (!KbdMsCmdAck(0xF2) || !KbdCmdRead(type))
     return false;
   if (type == 3)
     ms_hard.has_wheel = true;
@@ -211,7 +215,21 @@ static bool MsHardGetType()
   return true;
 }
 
-static bool MsHardRst()
+extern "C" void MsHardGetTypeCpp()
+{
+  if (!MsHardGetType())
+    RaiseHolyC(0);
+}
+
+static bool MsHardCommands(const uint8_t *cmds,unsigned count)
+{
+  for (unsigned i=0;i<count;i++)
+    if (!KbdMsCmdAck(cmds[i]))
+      return false;
+  return true;
+}
+
+extern "C" bool MsHardRst()
 {
   ms_hard.has_ext_bttns=ms_hard.has_wheel=false;
   if (BootAHCI()) {
@@ -219,7 +237,8 @@ static bool MsHardRst()
     KbdCmdSend(KBD_CTRL,0xAD);
     bool enabled=KbdCmdSend(KBD_CTRL,0xA8);
     if (enabled)
-      enabled=MsHardRelative(KbdMsCmdAck,[](uint8_t &b) {return KbdCmdRead(b,true);});
+      enabled=MsHardRelative([](uint8_t cmd) {return KbdMsCmdAck(cmd,CKbdReply::Mouse);},
+                             [](uint8_t &b) {return KbdCmdRead(b,CKbdReply::Mouse);});
     // Read the controller byte with both ports quiet. Always restore the
     // keyboard, including when a touchpad did not acknowledge streaming.
     KbdCmdSend(KBD_CTRL,0xA7);
@@ -229,23 +248,30 @@ static bool MsHardRst()
     BootSerialReport(enabled?"PS/2 relative pointer ready\r\n":"PS/2 pointer polling\r\n");
     return aux;
   }
+  // Mouse.HC enables legacy mouse emulation on this BIOS data area layout.
+  if (!sys_efi.dvd) {
+    uint16_t ebda;
+    asm volatile("movw 0x40E,%0" : "=r"(ebda) : : "memory");
+    if (ebda==0x9FC0)
+      *reinterpret_cast<volatile uint8_t *>(0x9FC30)=1;
+  }
   uint8_t reply;
   KbdCmdFlush();
   bool okay = KbdCmdSend(KBD_CTRL, 0xAD) && KbdCmdSend(KBD_CTRL, 0xA8) &&
               KbdMsCmdAck(0xFF);
   if (okay) {
     // With interrupts masked, the PIT cannot count full periods.
-    auto read=[](uint8_t &b) {return KbdCmdRead(b,true);};
+    auto read=[](uint8_t &b) {return KbdCmdRead(b);};
     if (cnts.HPET_freq)
       MsHardResetWait(read,HPET,cnts.HPET_freq);
     else
       MsHardResetWait(read,GetTSC,cnts.time_stamp_freq);
-    okay = KbdMsCmdAck(0xF3) && KbdMsCmdAck(200) &&
-           KbdMsCmdAck(0xF3) && KbdMsCmdAck(100) &&
-           KbdMsCmdAck(0xF3) && KbdMsCmdAck(80) && MsHardGetType() &&
-           KbdMsCmdAck(0xF3) && KbdMsCmdAck(10) && MsHardGetType() &&
-           KbdMsCmdAck(0xE8) && KbdMsCmdAck(3) && KbdMsCmdAck(0xE6) &&
-           KbdMsCmdAck(0xF3) && KbdMsCmdAck(100) && KbdMsCmdAck(0xF4) &&
+    static constexpr uint8_t wheel[]{0xF3,200,0xF3,100,0xF3,80};
+    static constexpr uint8_t rate[]{0xF3,10};
+    static constexpr uint8_t stream[]{0xE8,3,0xE6,0xF3,100,0xF4};
+    okay = MsHardCommands(wheel,sizeof(wheel)) && MsHardGetType() &&
+           MsHardCommands(rate,sizeof(rate)) && MsHardGetType() &&
+           MsHardCommands(stream,sizeof(stream)) &&
            KbdCmdSend(KBD_CTRL, 0x20) && KbdCmdRead(reply) &&
            KbdCmdSend(KBD_CTRL, 0x60) &&
            KbdCmdSend(KBD_PORT, (reply | 2) & ~0x20);
@@ -351,7 +377,7 @@ extern "C" void MsHardSet(int64_t x, int64_t y, int64_t z, int64_t l, int64_t r)
   MsHardSetPost();
 }
 
-static void KbdMsRst()
+extern "C" void KbdMsRst()
 {
   auto flags = GetRFlags();
   asm volatile("cli" ::: "memory");

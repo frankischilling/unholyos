@@ -124,8 +124,11 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:progress4_max","Kernel/KernelB.HH.Z");
   verify_source("MN:IC_ADD","Compiler/CompilerA.HH.Z");
   verify_source("MN:KeyDevInit","Kernel/KeyDev.asm");
-  for (const char *name:{"KbdCmdFlush","KbdBuildSC","KbdPktRead","KbdHndlr"})
+  for (const char *name:{"KbdCmdSend","KbdCmdRead","KbdCmdFlush","KbdLEDsSet","KbdMsCmdAck",
+                         "KbdBuildSC","KbdPktRead","KbdHndlr"})
     verify_source(std::string("MN:")+name,"Kernel/SerialDev/Keyboard.asm");
+  for (const char *name:{"MsHardPktRead","MsHardGetType","MsHardRst","KbdMsRst"})
+    verify_source(std::string("MN:")+name,"Kernel/SerialDev/Mouse.asm");
   for (const char *name:{"KDRawPutKey","KDRawPutS","KDInputFilterPutKey","KDInputFilterPutS",
                          "CtrlAltDel","CtrlAltC","CtrlAltD","CtrlAltF","CtrlAltM","CtrlAltN",
                          "CtrlAltT","CtrlAltV","CtrlAltX"})
@@ -218,7 +221,9 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.enter_setup(R"(Ed("FF:::/Kernel/SerialDev/Keyboard.UCPP,KbdPktRead");)");
   test.wait_text("void KbdPktRead()");
   test.key("shift-esc");
-  verify_source("MN:MsHardPktRead","Kernel/SerialDev/Mouse.UCPP");
+  test.enter_setup(R"(Ed("FF:::/Kernel/SerialDev/Mouse.UCPP,MsHardPktRead");)");
+  test.wait_text("void MsHardPktRead()");
+  test.key("shift-esc");
   verify_source("MN:KbdStageByte","Kernel/SerialDev/Keyboard.UCPP");
   verify_source("MN:KbdMsRetry","Kernel/SerialDev/Keyboard.UHPP");
   verify_source("MN:MsHardResetWait","Kernel/SerialDev/Mouse.UHPP");

@@ -27,6 +27,8 @@ KeyDevInitProbe
 CtrlAltProbe
 IndexedCallbackProbe
 ScanBuildProbe
+MousePortProbe
+KeyboardCommandProbe
 DefaultHeapPoolProbe
 HeapLogProbe
 MemoryReportProbe

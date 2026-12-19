@@ -155,7 +155,7 @@ static std::string TextProbeOutput(std::string_view serial,
   auto output=ProgramTextOutput(serial, path, '1');
   size_t count = 0, pos = 0;
   const std::regex diagnostic(
-      R"(Except:([^:\r\n]+):(0x[0-9A-Fa-f]{16}:){8}\r\n)");
+      R"(Except:([^:\r\n]*):(0x[0-9A-Fa-f]{16}:){8}\r\n)");
   while ((pos = output.find("Except:", pos)) != std::string::npos) {
     auto end = output.find("\r\n", pos);
     Check((!pos || output[pos - 1] == '\n') && end != std::string::npos,

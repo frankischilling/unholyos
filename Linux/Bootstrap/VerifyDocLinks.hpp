@@ -152,10 +152,18 @@ static void VerifyDocLinks(const CFiles &dvd)
   check("Doc/Source/Kernel/KeyDev.HC,168","CtrlAltV");
   check("Doc/Source/Kernel/KeyDev.HC,173","CtrlAltX");
   check("Doc/Source/Kernel/KeyDev.HC,201","KeyDevInit");
+  check("Doc/Source/Kernel/SerialDev/Keyboard.HC,24","KbdCmdSend");
+  check("Doc/Source/Kernel/SerialDev/Keyboard.HC,36","KbdCmdRead");
   check("Doc/Source/Kernel/SerialDev/Keyboard.HC,45","KbdCmdFlush");
+  check("Doc/Source/Kernel/SerialDev/Keyboard.HC,52","KbdLEDsSet");
+  check("Doc/Source/Kernel/SerialDev/Keyboard.HC,65","KbdMsCmdAck");
   check("Doc/Source/Kernel/SerialDev/Keyboard.HC,301","KbdBuildSC");
   check("Doc/Source/Kernel/SerialDev/Keyboard.HC,388","KbdPktRead");
   check("Doc/Source/Kernel/SerialDev/Keyboard.HC,441","KbdHndlr");
+  check("Doc/Source/Kernel/SerialDev/Mouse.HC,78","MsHardPktRead");
+  check("Doc/Source/Kernel/SerialDev/Mouse.HC,103","MsHardGetType");
+  check("Doc/Source/Kernel/SerialDev/Mouse.HC,114","MsHardRst");
+  check("Doc/Source/Kernel/SerialDev/Mouse.HC,284","KbdMsRst");
   check("Doc/Source/Kernel/StrPrint.HC,20","OutStr");
   check("Doc/Source/Kernel/StrPrint.HC,56","MPrintQ");
   check("Doc/Source/Kernel/StrPrint.HC,113","MPrintq");
@@ -793,8 +801,12 @@ static void VerifyDocLinks(const CFiles &dvd)
   adapter_source("KeyDevInit","Kernel/KeyDev",true);
   for (const char *name:{"KbdCmdFlush","KbdPktRead"})
     adapter_source(name,"Kernel/SerialDev/Keyboard",true);
-  for (const char *name:{"KbdBuildSC","KbdHndlr"})
+  for (const char *name:{"KbdCmdSend","KbdCmdRead","KbdLEDsSet","KbdMsCmdAck",
+                         "KbdBuildSC","KbdHndlr"})
     adapter_source(name,"Kernel/SerialDev/Keyboard");
+  for (const char *name:{"MsHardPktRead","MsHardRst","KbdMsRst"})
+    adapter_source(name,"Kernel/SerialDev/Mouse",true);
+  adapter_source("MsHardGetType","Kernel/SerialDev/Mouse");
   for (const char *name:{"SPutChar","OutStr","MPrintQ","MPrintq"})
     adapter_source(name,"Kernel/StrPrint");
   adapter_source("ArcDetermineCompressionType","Kernel/Compress");

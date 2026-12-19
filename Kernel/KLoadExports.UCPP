@@ -297,6 +297,8 @@ void InputFilterTaskHC();
 void Char2ScanCodeHC(),ScanCode2CharHC(),KbdTypeMaticHC(),PutKeyHC();
 void KbdInitHC(),KbdMsEvtTimeHC(),KbdMsHndlrHC(),KbdMsInitHC();
 void KbdCmdFlushHC(),KbdBuildSCHC(),KbdPktReadHC(),KbdHndlrHC();
+void KbdCmdSendHC(),KbdCmdReadHC(),KbdLEDsSetHC(),KbdMsCmdAckHC();
+void MsHardPktReadHC(),MsHardGetTypeHC(),MsHardRstHC(),KbdMsRstHC();
 void KbdMsgsQueHC(),MsHardDrvrInstallHC();
 void KeyDescSetHC(),KeyDevAddHC(),KeyDevRemHC(),CtrlAltCBSetHC();
 void KDRawPutKeyHC(),KDRawPutSHC(),KDInputFilterPutKeyHC(),KDInputFilterPutSHC();
