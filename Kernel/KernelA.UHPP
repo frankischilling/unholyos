@@ -1879,6 +1879,8 @@ static_assert(offsetof(CTask, code_heap) == 0x20 &&
               offsetof(CTask, rsp) == 0x128);
 static_assert(offsetof(CTask, task_flags) == 0x18 &&
               offsetof(CTask, next_task) == 0x80);
+static_assert(offsetof(CTask,task_signature)==offsetof(CTaskDying,last) &&
+              offsetof(CTask,win_inhibit)==offsetof(CTaskDying,last)+sizeof(uint32_t));
 static_assert(offsetof(CTask, wake_jiffy) == 0x10 &&
               offsetof(CTaskDying, wake_jiffy) == offsetof(CTask, wake_jiffy));
 static_assert(sizeof(CTaskStk) == 24 && offsetof(CTaskStk, stk_size) == 8);

@@ -163,6 +163,9 @@ HOLYC_CPP SuspendHC,SuspendCpp,2
 GLOBAL IsSuspendedHC
 EXTERN IsSuspendedCpp
 HOLYC_CPP IsSuspendedHC,IsSuspendedCpp,1
+GLOBAL TaskStkNewHC
+EXTERN TaskStkNew
+HOLYC_CPP TaskStkNewHC,TaskStkNew,2
 GLOBAL TaskInit
 EXTERN TaskInitCpp
 HOLYC_CPP TaskInit,TaskInitCpp,2
@@ -193,6 +196,12 @@ GLOBAL UserHC
 EXTERN UserCpp
 HOLYC_PRINT UserHC,UserCpp,1
 
+GLOBAL TaskDelHC
+EXTERN TaskDel
+HOLYC_CPP TaskDelHC,TaskDel,1
+GLOBAL TaskEndHC
+EXTERN TaskEnd
+HOLYC_CPP TaskEndHC,TaskEnd,0
 GLOBAL TaskKillDyingHC
 EXTERN TaskKillDying
 HOLYC_CPP TaskKillDyingHC,TaskKillDying,0
