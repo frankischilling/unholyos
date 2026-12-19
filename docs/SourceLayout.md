@@ -390,7 +390,11 @@ Variadic wrappers still leave argument cleanup to the caller.
 `HC_KERNEL_FRAMES` makes the same entry and return sequences available
 to `Kernel/KDbg.asm`, `Kernel/KeyDev.asm`, `Kernel/KTask.asm`,
 `Kernel/Job.asm`, `Kernel/MultiProc.asm` and the keyboard, mouse and
-message adapters in `Kernel/SerialDev/`. `TaskValidate` and the common
+message adapters in `Kernel/SerialDev/`. The kernel also shares these
+frames across `Adam/ABlkDev/ADskB.asm`, the disk installers in
+`Adam/Opt/Boot/BootHDIns.asm` and `BootMHDIns.asm`, and the file tools
+in `Adam/Opt/Utils/{Diff,Find,Merge,FileBMP}.asm`.
+`TaskValidate` and the common
 print calls from `StrPrint` through `PrintWarn` keep inline frames.
 The entry helper removes its own return address
 before saving RBP. The C++ call stays in the named adapter so that

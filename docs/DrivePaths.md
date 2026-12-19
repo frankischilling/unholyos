@@ -33,7 +33,9 @@ file opens as `Pct%%%%.TXT`.
 `StrPrintNoArgs` in `Kernel/StrPrint.UCPP` uses the same flag parser as
 `StrPrintJoin`. It compacts a temporary string in place. A conversion
 that needs an argument returns an error so callers can free their
-buffers before raising the HolyC exception. The NASM entry points in
+buffers before raising the HolyC exception. For an ordinary `StrPrint`
+call, a missing width or precision argument raises the exception before
+the formatter writes the final zero byte. The NASM entry points in
 `Kernel/KUtils.asm` keep the original argument counts.
 
 Run `make test-cluster-entry` for [the path checks](../Linux/Fixtures/PathFormatProbe.HC)

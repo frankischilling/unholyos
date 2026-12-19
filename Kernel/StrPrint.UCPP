@@ -29,6 +29,15 @@ struct CPrintArgs
     count--;
     return *argv++;
   }
+
+  uint64_t TakeFlag()
+  {
+    if (!argv || count<=0) {
+      error=STR_PRINT_ERROR;
+      return 0;
+    }
+    return Take();
+  }
 };
 
 class CPrintOut
@@ -133,17 +142,17 @@ static int64_t PrintNumber(const char *&fmt)
   return n;
 }
 
-static int64_t PrintWidth(const char *&fmt, auto &args)
+static int64_t PrintWidth(const char *&fmt, CPrintArgs &args)
 {
   int64_t n = PrintNumber(fmt);
   if (*fmt == '*') {
     fmt++;
-    return static_cast<int64_t>(args.Take());
+    return static_cast<int64_t>(args.TakeFlag());
   }
   return n;
 }
 
-static CPrintFmt PrintFlags(const char *&fmt, auto &args)
+static CPrintFmt PrintFlags(const char *&fmt, CPrintArgs &args)
 {
   CPrintFmt spec{};
   if (*fmt == '-') {
@@ -184,7 +193,7 @@ static CPrintFmt PrintFlags(const char *&fmt, auto &args)
         spec.flags |= PRTF_QUESTION;
       } else if (*fmt == '*') {
         fmt++;
-        spec.aux = args.Take();
+        spec.aux = args.TakeFlag();
       } else {
         if (*fmt == '-') {
           fmt++;
@@ -735,10 +744,12 @@ extern "C" char *StrPrintBuf(char *dst, size_t size, const char *fmt, int64_t ar
       continue;
     }
     auto spec = PrintFlags(fmt, args);
+    // A missing width or precision leaves the supplied buffer unterminated.
+    if (args.error)
+      RaiseHolyC(args.error);
     if (!*fmt)
       break;
-    if (!args.error)
-      OutFormatted(out, *fmt++, spec, args, dst != nullptr);
+    OutFormatted(out, *fmt++, spec, args, dst != nullptr);
   }
   auto *result = out.Finish();
   if (args.error || !result) {
@@ -762,10 +773,7 @@ extern "C" char *StrPrintJoin(char *dst, const char *fmt, int64_t argc,
 // caller so it can release the path buffers before raising StrPrint.
 bool StrPrintNoArgs(char *text)
 {
-  struct {
-    bool missing=false;
-    int64_t Take() { missing=true; return 0; }
-  } args;
+  CPrintArgs args{nullptr,0,0};
   while (*text && *text!='%')
     text++;
   const char *fmt=text;
@@ -776,7 +784,7 @@ bool StrPrintNoArgs(char *text)
     }
     fmt++;
     PrintFlags(fmt,args);
-    if (args.missing)
+    if (args.error)
       return false;
     if (!*fmt)
       break;
