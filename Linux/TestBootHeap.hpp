@@ -193,7 +193,7 @@ static bool GuestBytesEqual(CMonitor &vm, uint64_t address,
 
 struct CNativeSourceMap
 {
-  uint64_t link, lines, start, limit;
+  uint64_t link, lines, start, base, limit;
 };
 
 static std::pair<uint64_t,uint64_t> KernelPayloadBounds(CMonitor &vm)
@@ -380,6 +380,7 @@ static uint64_t VerifyKernelSymbols(CMonitor &vm, uint64_t table_body,
                                    value < compiler.payload_end)),
                 "Unexpected native source map");
           maps.push_back({source, map, value,
+                          in_kernel ? kernel_payload_begin : compiler.payload_begin,
                           in_kernel ? kernel_payload_end : compiler.payload_end});
           ++map_count[!in_kernel];
         }
@@ -1170,12 +1171,12 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
   const uint64_t god_fifo_used = desktop ? 2 * (32 + 16 + 33 * page - 24) : 0;
   const uint64_t god_vocab_used =
       VerifyGodVocabulary(vm, god, expected_data_hc, desktop);
-  // Changing directories during vocabulary loading can move the boot
-  // directory string from Adam's code heap to its separate data heap.
+  // DskChg frees the original 24-byte /Home allocation on the code heap.
+  // Charge the live directory to Adam's data heap, which may share the pool.
   const auto directory = ReadPhysical<1>(vm, adam + 0x70)[0];
   const auto directory_header = ReadPhysical<2>(vm, directory - 16);
-  const uint64_t directory_data_used =
-      pool && directory_header[0] == expected_data_hc ? directory_header[1] : 0;
+  Check(directory_header[0]==expected_data_hc,"Wrong owner for Adam's directory");
+  const uint64_t directory_data_used=directory_header[1];
   const auto cpu_used = VerifyCompilerAllocation(vm, BootCPU(vm), adam_hc,
                                                   MP_PROCESSORS_NUM * sizeof(CCPU));
   const uint64_t tss_used = VerifyBootstrapTSS(vm, expected_data_hc);
@@ -1192,10 +1193,9 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
   // Adam/InsReg retains the linked code and strings for StrCpy, the two
   // HashPublic calls and Print. Each size includes its heap header.
   const uint64_t registry_code_used = desktop ? 40 + 64 + 56 + 56 : 0;
-  uint64_t code_used = 0x42840 + fault_used + cpu_used +
+  uint64_t code_used = 0x42828 + fault_used + cpu_used +
                        compiler.code_used + source_used[0] +
-                       registry_code_used + (pool ? 0x5E8 : boot_used) -
-                       directory_data_used;
+                       registry_code_used + (pool ? 0x5E8 : boot_used);
   uint64_t data_used = boot_used, data_alloced = 0;
   BlockRanges data_used_ranges;
   for (auto task : {idle, winmgr, left, right}) {
@@ -1300,9 +1300,10 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
 static void VerifyFixedArea(CMonitor &vm, const CBootMedia &media,
                             const fs::path &dir, uint64_t heap,
                             const std::string &registers,
-                            const std::string &output, bool desktop,
+                            const std::string &output, CBootPhase phase,
                             const CCompilerState &compiler,const CBootSymbols &symbols)
 {
+  const bool desktop=phase==CBootPhase::Desktop;
   constexpr uint64_t fixed = 0x100000, adam = fixed + 0x300;
   const auto boot_cpu = BootCPU(vm);
   Check(ReadPhysical<1>(vm, symbols.exports.at("SYS_CPU_STRUCTS"))[0] == boot_cpu,
@@ -1427,12 +1428,11 @@ static void VerifyFixedArea(CMonitor &vm, const CBootMedia &media,
 
   const auto cur_dir = ReadPhysical<1>(vm, adam + 0x70)[0];
   uint64_t fpu = ram_end - 0x210, hash = ram_end - 0x248;
-  const auto dir_name=desktop ? 0x6D6164412Full : 0x656D6F482Full;
-  Check(cur_dir && (desktop || cur_dir == ram_end - 0x260) &&
-            (ReadPhysical<1>(vm, cur_dir)[0] & 0xFFFFFFFFFFFFull) == dir_name,
+  const std::string_view dir_name=desktop ? "/Adam" :
+      phase==CBootPhase::AdamSourceFailed ? "/" : "/Compiler";
+  Check(cur_dir && ReadGuestName(vm,cur_dir)==dir_name,
         "Invalid Adam working directory");
-  const auto dir_owner = cur_dir == ram_end - 0x260 ? fixed + 0x1188 : owner;
-  VerifyCompilerAllocation(vm, cur_dir, dir_owner, sizeof("/Home"));
+  VerifyCompilerAllocation(vm,cur_dir,owner,dir_name.size()+1);
   Check(ReadPhysical<1>(vm, adam + 0x1B0)[0] == fpu &&
             ReadPhysical<1>(vm, fpu, 'h')[0] == 0x37F,
         "Invalid Adam FPU image");

@@ -275,14 +275,17 @@ static const CNativeSourceRows *ExportSourceRows(const CHashSrcSym &sym,
 }
 
 static const CNativeSourceRow *ExportSourceRow(const CNativeSourceRows &map,
-                                              const CDbgInfo &info,
+                                              const CHashSrcSym &sym,
                                               uintptr_t addr,int64_t count)
 {
+  const auto &info=*static_cast<const CDbgInfo *>(sym.dbg_info);
   const auto *body=reinterpret_cast<const uint32_t *>(&info)+2;
-  if (count<=0 || addr<body[0] ||
+  // MapFileLoad leaves the first offset at zero for a module's entry point.
+  const auto start=reinterpret_cast<const CHashExport &>(sym).val;
+  if (count<=0 || addr<start ||
       addr>=body[uint64_t(info.max_line)-info.min_line+1])
     return nullptr;
-  const auto offset=addr-body[0];
+  const auto offset=addr-start;
   const auto *rows=reinterpret_cast<const CNativeSourceRow *>(&map+1);
   uint32_t lo=0,hi=map.count;
   while (lo<hi) {
@@ -357,7 +360,7 @@ extern "C" int64_t SrcLineNumCpp(uintptr_t addr, int64_t count)
     return -1;
   if (auto *map = static_cast<const CDbgInfo *>(sym->dbg_info)) {
     if (auto *rows=ExportSourceRows(*sym,*map)) {
-      const auto *row=ExportSourceRow(*rows,*map,addr,count);
+      const auto *row=ExportSourceRow(*rows,*sym,addr,count);
       return row ? int64_t(row->line) : -1;
     }
     return LineFromMap(*map, SourceMapAddress(*sym, addr), count);
@@ -379,7 +382,7 @@ extern "C" char *SrcFileNameCpp(uintptr_t addr, int64_t count, CTask *mem_task)
     return nullptr;
   if (auto *map = static_cast<const CDbgInfo *>(sym->dbg_info)) {
     if (auto *rows=ExportSourceRows(*sym,*map)) {
-      const auto *row=ExportSourceRow(*rows,*map,addr,count);
+      const auto *row=ExportSourceRow(*rows,*sym,addr,count);
       return row ? ExportSourceFile(*rows,*row,mem_task) : nullptr;
     }
     if (!HasMappedSource(*map, SourceMapAddress(*sym, addr), count))

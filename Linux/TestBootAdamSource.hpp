@@ -849,7 +849,8 @@ private:
 
   void NativeMap(const CNativeSourceMap &map)
   {
-    String(map.link);
+    std::string link;
+    String(map.link,&link);
     constexpr uint64_t fl = uint64_t('F') | (uint64_t('L') << 8) |
                             (uint64_t(':') << 16);
     Check((Read<1>(map.link)[0] & 0xFFFFFF) == fl,
@@ -858,8 +859,10 @@ private:
     const CDbgInfo info{uint32_t(bounds[0]), uint32_t(bounds[0] >> 32),
                         {uint32_t(bounds[1])}};
     const auto size = info.Size();
-    Check(info.min_line && size && info.body[0] == map.start,
-          "Native source map does not start at the exported address");
+    const auto first_address=map.start==map.base ? 0 : map.start;
+    if (!info.min_line || !size || info.body[0]!=first_address)
+      throw std::runtime_error("Native source map "+link+" starts at "+
+          std::to_string(info.body[0])+" instead of "+std::to_string(first_address));
     const auto data=Read<2>(map.lines+size);
     const CNativeSourceRows rows{uint32_t(data[0]),uint32_t(data[0]>>32),uint32_t(data[1])};
     Check(rows.signature==NATIVE_SOURCE_ROWS && rows.size>=sizeof(rows) &&

@@ -321,6 +321,8 @@ extern "C" void KMainCpp()
   BootPreCompilerProbe();
 #endif
   BootPutS("Loading Compiler");
+  if (adam_task->cur_dv)
+    CdCpp("/Compiler",false);
   auto *compiler = adam_task->cur_dv
                        ? Load(*adam_task->cur_dv, "/Compiler/Compiler.BIN",
                               *adam_task, LDF_JUST_LOAD | LDF_SILENT)
@@ -347,6 +349,7 @@ extern "C" void KMainCpp()
   __atomic_fetch_or(&SYS_RUN_LEVEL,RLF_COMPILER,__ATOMIC_RELEASE);
   DbgModeCpp(false);
   cnts.time_stamp_freq_initial = TimeCal();
+  CdCpp("/",false);
   if (!StartOS())
     return;
   __atomic_fetch_or(&SYS_RUN_LEVEL,RLF_ADAM_SERVER,__ATOMIC_RELEASE);

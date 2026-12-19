@@ -1247,11 +1247,12 @@ pending. [Pinned opcode dictionary](https://github.com/cia-foundation/TempleOS/b
 
 The reference's `Kernel/KMain.HC` changes to `/Compiler` before loading
 the compiler. `CInit`, called by `Compiler/CMain.HC`, then invokes
-`AsmHashLoad`, whose filename is relative to that directory. The native
-module load uses `/Compiler/Compiler.BIN` on the selected boot drive,
-and the dictionary read uses `::/Compiler/OpCodes.DD`; both preserve
-the caller's directory. These absolute paths are explicit C++
-adaptations. A failed dictionary read returns `false` without
+`AsmHashLoad`, whose filename is relative to that directory.
+`Kernel/KMain.UCPP` also enters `/Compiler` and returns to `/` before
+`StartOS`. The native module loader still takes the absolute path
+`/Compiler/Compiler.BIN` on the selected boot drive. The dictionary
+read uses `::/Compiler/OpCodes.DD`. A failed dictionary read returns
+`false` without
 publishing the shared table, permitting a later retry. Non-null input
 retains the existing parser behavior.
 
@@ -9428,7 +9429,11 @@ range would extend beyond the allocated data. `Kernel/FunSeg.UCPP`
 exports `SrcLineNum`, `SrcFileName`, and `SrcEdLink`. Native maps add an
 address-ordered table after the compatible `CDbgInfo` record so repeated
 and reordered source lines resolve at the instruction address. A NASM
-wrapper resolves to its macro call in the assembly file.
+wrapper resolves to its macro call in the assembly file. For NASM paths
+that repeat the source directory, the map builder resolves the path
+against the project root. Native rows use the export address as their
+origin because `MapFileLoad` leaves the zero offset at `SYS_KERNEL`
+unchanged.
 `FunSegFind`
 searches the current task's symbol tables in normal mode. In debugger
 mode it searches each active CPU's task list, as in `Kernel/FunSeg.HC`.

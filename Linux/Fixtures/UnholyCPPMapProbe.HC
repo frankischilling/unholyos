@@ -34,6 +34,7 @@ Bool NativeMapInterior(CHashExport *sym)
 U0 NativeMapProbe()
 {
   CHashTable *table=Fs->hash_table;
+  U8 *start=HashVal(HashFind("SYS_KERNEL",table,HTT_EXPORT_SYS_SYM));
   U8 *kpc=HashVal(HashFind("__unholyos_sysv.MSize",table,HTT_EXPORT_SYS_SYM));
   CHashExport *compiler=HashFind("__unholyos_sysv.ExePutS",table,HTT_EXPORT_SYS_SYM);
   I64 checks=0;
@@ -46,7 +47,9 @@ U0 NativeMapProbe()
   if (NativeMapFile(native_map_cpc,"/Compiler/CMain.UCPP") &&
       SrcLineNum(native_map_cpc,64)>0 && NativeMapInterior(compiler))
     checks|=4;
-  if (NativeMapFile(&Cmp,"/Compiler/CMain.asm"))
+  if (NativeMapFile(&Cmp,"/Compiler/CMain.asm") &&
+      NativeMapFile(start,"/Kernel/KStart16.asm") && SrcLineNum(start)>0 &&
+      NativeMapFile(&BIOSTotalMem,"/Kernel/Mem/MemPhysical.asm"))
     checks|=8;
   "Native boot maps %X\n",checks;
 }
