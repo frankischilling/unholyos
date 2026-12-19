@@ -1,5 +1,17 @@
 #pragma once
 
+constexpr std::string_view adam_doc_defines[]{
+    "DD_TEMPLEOS_AGE", "DD_TEMPLEOS_LOC", "DD_KERNEL", "DD_KERNEL_END",
+    "DD_MP_VECT", "DD_MP_VECT_END", "DD_SYS_FIXED_AREA_BASE", "DD_SYS_FIXED_AREA_END",
+    "DD_MEM_HEAP_BASE", "DD_MEM_HEAP_LIMIT", "DD_MEM_MIN_MEG", "DD_UNCACHED_ALIAS",
+    "DD_PHYSICAL_SPACE_END", "DD_MAPPED_SPACE_END", "DD_JIFFY_HZ"};
+constexpr std::pair<std::string_view,std::string_view> boot_path_defines[]{
+    {"KERNEL_BIN_C", R"("Kernel.BIN.C")"},
+    {"BOOT_DIR", R"("/0000Boot")"},
+    {"BOOT_DIR_KERNEL_BIN_C", R"(BOOT_DIR "/0000" KERNEL_BIN_C)"},
+    {"BOOT_DIR_BOOTMHD2_BIN_C", R"(BOOT_DIR "/BootMHD2.BIN.C")"},
+    {"BOOT_DIR_OLDMBR_BIN_C", R"(BOOT_DIR "/OldMBR.BIN.C")"}};
+
 namespace KernelDefines {
 inline constexpr struct {
   const char *name,*value;

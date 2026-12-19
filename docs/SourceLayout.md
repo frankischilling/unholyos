@@ -4438,6 +4438,12 @@ device's existing write policy. It rejects a plan with no primary slot,
 which would place the reference's first EBR over the MBR at sector zero.
 When the requested drive is absent, `DskPrt` calls `Mount(TRUE)`.
 
+`DskPrt.UHPP` shares the 25-byte `CPlannedDrv` layout with the compiler.
+HolyC exposes both links, the block count and the primary flag, along with
+the private definitions of `ROUND_DRV_TO` and `DRV_HEADER`. The entry point
+in `DskPrt.asm` passes the argument count and a pointer to the fractions
+on the caller's stack. The caller removes the arguments.
+
 The DVD also carries Terry A. Davis's original `Adam/ABlkDev/DskPrt.HC`.
 `make test-dsk-prt-source` compiles it in the guest and checks the primary
 and extended partition records, FAT32 boot records, and a cold remount
@@ -4455,7 +4461,16 @@ allocation state consistent. The adapters raise
 `'BlkDev'` on rejected transfers and preserve the native write policy.
 
 `Adam/ABlkDev/Mount.UCPP` follows `Mount.HC::Mount2` and `Mount`.
-It collects the selected drive settings and writes the HolyC calls
+The four entry points in `Mount.asm` use the shared kernel frames.
+HolyC source links open the archived `Mount.HC.Z` under `Doc/Source`.
+`Mount2` is private. Its help index retains the trailing semicolon.
+
+`Mount2` writes the device slot to the configuration before resolving
+an ISO filename. A path exception leaves that line in a caller's document.
+The interactive command frees its own temporary document on failure.
+Both paths propagate the [filename errors](DrivePaths.md) to HolyC.
+
+`Mount2` collects the selected drive settings and writes the HolyC calls
 to the supplied configuration document or executes a temporary
 document. A confirmed whole-device mount enables writes for that
 ATA device so the initial format and the calling `DskPrt` can finish.

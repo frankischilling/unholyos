@@ -12,18 +12,6 @@
 #include "TestBootMemoryHeaders.hpp"
 #include "TestBootProcessorHeaders.hpp"
 
-constexpr std::string_view adam_doc_defines[]{
-    "DD_TEMPLEOS_AGE", "DD_TEMPLEOS_LOC", "DD_KERNEL", "DD_KERNEL_END",
-    "DD_MP_VECT", "DD_MP_VECT_END", "DD_SYS_FIXED_AREA_BASE", "DD_SYS_FIXED_AREA_END",
-    "DD_MEM_HEAP_BASE", "DD_MEM_HEAP_LIMIT", "DD_MEM_MIN_MEG", "DD_UNCACHED_ALIAS",
-    "DD_PHYSICAL_SPACE_END", "DD_MAPPED_SPACE_END", "DD_JIFFY_HZ"};
-constexpr std::pair<std::string_view,std::string_view> boot_path_defines[]{
-    {"KERNEL_BIN_C", R"("Kernel.BIN.C")"},
-    {"BOOT_DIR", R"("/0000Boot")"},
-    {"BOOT_DIR_KERNEL_BIN_C", R"(BOOT_DIR "/0000" KERNEL_BIN_C)"},
-    {"BOOT_DIR_BOOTMHD2_BIN_C", R"(BOOT_DIR "/BootMHD2.BIN.C")"},
-    {"BOOT_DIR_OLDMBR_BIN_C", R"(BOOT_DIR "/OldMBR.BIN.C")"}};
-
 // Count the persistent compiler graph from actual allocation headers rather
 // than using the guest's reported startup delta as the expected total.
 class CAdamSourceAllocations
@@ -306,7 +294,7 @@ public:
     Check(block_defines.size()==std::size(KernelDefines::block_pool),"Missing block pool definition");
     Check(char_defines.size()==101,"Missing character or keyboard definition");
     Check(job_symbols.size()==std::size(JobHeaders::bindings),"Missing job or input binding");
-    Check(disk_symbols.size()==DiskHeaders::count,"Missing disk function binding");
+    Check(disk_symbols.size()==DiskHeaders::count,"Missing disk declaration");
     Check(input_symbols.size()==std::size(InputHeaders::functions)+
                                 std::size(InputHeaders::aliases)+std::size(InputHeaders::records),
           "Missing input binding");
@@ -1545,7 +1533,12 @@ private:
             const auto name=!classes || cls[3] ? ReadGuestName(vm,cls[1]) : std::string{};
             if (classes && cls[3])
               InputHeaders::Record(vm,name,cls,input_symbols);
-            if (name=="CWho" || name=="CCPURep") {
+            if (name=="CPlannedDrv") {
+              Check(classes && uint32_t(cls[2])==HTT_CLASS && cls[8]==25 &&
+                        ReadGuestName(vm,cls[3])=="FL:::/Adam/ABlkDev/DskPrt.HC,6" &&
+                        ReadGuestName(vm,cls[4])==DiskHeaders::partition_index &&
+                        disk_symbols.insert(name).second,"Invalid partition plan declaration");
+            } else if (name=="CWho" || name=="CCPURep") {
               Check(classes,"Report class in the wrong Adam table");
               ReportDeclaration(name,ReadGuestName(vm,cls[3]),cls[4],cls[2],0);
             } else if (name=="CEdLineGoTo" || name=="CEdFindText") {
@@ -1897,6 +1890,10 @@ private:
                 String(def[3]);
                 String(def[4]);
                 KernelDefine(ReadGuestName(vm,def[1]),ReadGuestName(vm,def[3]),def);
+              } else if (def[3] && ReadGuestName(vm,def[3]).starts_with("FL:::/Adam/ABlkDev/DskPrt.HC,")) {
+                String(def[3]);
+                String(def[4]);
+                DiskHeaders::PartitionDefine(vm,def,disk_symbols);
               } else if (def[3] || def[4]) {
                 const auto name=ReadGuestName(vm,def[1]);
                 String(def[3]);

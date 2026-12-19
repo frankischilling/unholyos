@@ -9,11 +9,18 @@ This matters even when the path names a drive that does not exist.
 | `DirNameAbs("X:/One%%two/%%/a%Yb")` | `X:/One%two/%/ab` |
 | `FileNameAbs("x:/A%%B/name%%.HC")` | `x:/A%B/name%.HC` |
 | `FileNameAbs("X:/Leaf%s.HC")` | Throws `StrPrint` |
+| `MountFile("X:/Folder%d/Image")` | Throws `StrPrint` before choosing a drive |
+| `MountFile("X:/Image%s.ISO.C")` | Throws `StrPrint` in the final component |
 | `DirNameAbs("X:/Folder")` with a current directory and no current drive | Throws `Drv` |
 
 `DirNameAbs` checks the current drive with `Drv2Let` before it reads
 the drive prefix. When the task has no current directory, it returns
 a copy of the input before trimming or formatting it.
+
+`MountFile` applies the default `.ISO.C` extension and expands the path
+before looking for an unused letter from M through P. The
+[partition and mount probe](../Linux/Fixtures/PartitionDeclProbe.HC)
+checks these exceptions and the HolyC declarations for both commands.
 
 ## Names on disk
 

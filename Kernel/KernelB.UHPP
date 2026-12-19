@@ -864,6 +864,7 @@ bool DrvFATWriteAllowed(CBlkDev *bd,uint64_t pos,size_t bytes,const CDrv *origin
 bool DrvFATWriteAllowedImage(CBlkDev *bd,uint64_t pos,size_t bytes,const CDrv *origin);
 void DrvFATWriteThrough(CBlkDev *bd,const uint8_t *buf,uint64_t pos,size_t bytes,
                         bool okay,const CDrv *origin=nullptr);
+uint8_t DrvNextFreeLet(uint8_t first_drv_let);
 extern "C" uint64_t DrvNextFreeLetCpp(uint8_t first_drv_let);
 extern "C" CDrv *DrvChkCpp(CDrv *dv,uint8_t except);
 extern "C" uint64_t Drv2LetCpp(CDrv *dv);

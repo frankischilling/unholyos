@@ -1,4 +1,5 @@
 #include "../Kernel/KernelB.UHPP"
+#include "../Adam/ABlkDev/DskPrt.UHPP"
 #include "../Adam/AHash.UHPP"
 #include "../Adam/CPURep.UHPP"
 #include "../Adam/DolDoc/DocGr.UHPP"
@@ -955,13 +956,14 @@ static bool CmpSoundEffectFrameData(CHashTable *table)
   return true;
 }
 
-static bool CmpReportData(CHashTable *table)
+static bool CmpReportAndDriveData(CHashTable *table)
 {
   auto *who=CmpKernelClass(table,"CWho",sizeof(CWho),false);
   auto *cpu=CmpKernelClass(table,"CCPURep",sizeof(CCPURep),false);
+  auto *plan=CmpKernelClass(table,"CPlannedDrv",sizeof(CPlannedDrv),false);
   auto *hash=FindType("CHashGeneric",table),*u8=FindType("U8",table);
   auto *flag=FindType("Bool",table),*i64=FindType("I64",table);
-  if (!who || !cpu || !hash || !u8 || !flag || !i64)
+  if (!who || !cpu || !plan || !hash || !u8 || !flag || !i64)
     return false;
   const struct {
     CHashClass *cls;
@@ -976,6 +978,10 @@ static bool CmpReportData(CHashTable *table)
     {cpu,"mp_not_done_flags",i64,offsetof(CCPURep,mp_not_done_flags)},
     {cpu,"swaps",i64+2,offsetof(CCPURep,swaps)},
     {cpu,"cycles",i64+2,offsetof(CCPURep,cycles)},
+    {plan,"next",plan+1,offsetof(CPlannedDrv,next)},
+    {plan,"last",plan+1,offsetof(CPlannedDrv,last)},
+    {plan,"size",i64,offsetof(CPlannedDrv,size)},
+    {plan,"pri",flag,offsetof(CPlannedDrv,pri)},
   };
   auto *heap=CurrentTask()->data_heap;
   for (const auto &field:fields) {
@@ -1532,5 +1538,5 @@ bool CmpAdamRecords(CHashTable *table, CHashClass *task)
          CmpCtrlData(table, task) && CmpTransformFormData(table) &&
          CmpInsRegData(table) &&
          CmpProgressData(table) && CmpODERecords(table,task) && CmpProfilerData(table) &&
-         CmpReportData(table) && CmpClassReportData(table, *task);
+         CmpReportAndDriveData(table) && CmpClassReportData(table, *task);
 }
