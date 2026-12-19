@@ -409,7 +409,7 @@ static uint64_t VerifyKernelSymbols(CMonitor &vm, uint64_t table_body,
   Check(kernel && hash_del && hash_src && put_str && graphics && winmgr_slot &&
             disk && key_device && god && music,
         "Missing boot symbols");
-  Check(!compiler.initialized || keyboard_links.size()==key_tables.size(),
+  Check(keyboard_links.size()==key_tables.size(),
         "Missing keyboard table links");
   Check(std::all_of(system_seen.begin(), system_seen.end(),
                     [](bool seen) { return seen; }) &&

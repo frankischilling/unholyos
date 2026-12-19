@@ -1,6 +1,7 @@
 #include "KernelB.UHPP"
 #include "BootEFI.UHPP"
 #include "SerialDev/KUSB.UHPP"
+#include "SerialDev/Keyboard.UHPP"
 #include "SerialDev/HDA.UHPP"
 #ifdef UNHOLYOS_BOOT_TESTS
 #include "../Linux/BootProbe.hpp"
@@ -181,7 +182,7 @@ extern "C" void KMainCpp()
     return;
   }
   UncachedAliasAlloc();
-  if (!LoadKernel(*adam_task)) {
+  if (!LoadKernel(*adam_task) || !KbdTableLinks(*adam_task)) {
     BootSerialReport("Could not register kernel symbols\r\n");
     return;
   }
