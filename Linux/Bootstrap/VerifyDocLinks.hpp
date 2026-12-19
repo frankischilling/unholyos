@@ -145,6 +145,14 @@ static void VerifyDocLinks(const CFiles &dvd)
   check("Doc/Source/Kernel/KDefine.HC,97","SysDefinesLoad");
   check("Doc/Source/Kernel/KDbg.HC,337","SysGetStr2");
   check("Doc/Source/Kernel/KDbg.HC,498","DbgHelp");
+  check("Doc/Source/Kernel/KDbg.HC,533","Dbg2");
+  check("Doc/Source/Kernel/KDbg.HC,564","Fault3");
+  check("Doc/Source/Kernel/KDbg.HC,596","Fault2");
+  check("Doc/Source/Kernel/KInts.HC,129","IntsInit");
+  check("Doc/Source/Kernel/KInts.HC,166","IntFaultHndlrsNew");
+  check("Doc/Source/Kernel/KInts.HC,180","IntInit1");
+  check("Doc/Source/Kernel/KInts.HC,195","IntInit2");
+  check("Doc/Source/Kernel/KMisc.HC,47","IntCore0TimerHndlr");
   check("Doc/Source/Kernel/EdLite.HC,7","EdLiteUpdate");
   check("Doc/Source/Kernel/KeyDev.HC,88","KDRawPutKey");
   check("Doc/Source/Kernel/KeyDev.HC,97","KDRawPutS");
@@ -807,7 +815,11 @@ static void VerifyDocLinks(const CFiles &dvd)
   for (const char *name:{"UndefinedDefine","SysDefinesLoad"})
     adapter_source(name,"Kernel/KDefine",true);
   adapter_source("SysGetStr2","Kernel/KDbg");
-  adapter_source("DbgHelp","Kernel/KDbg",true);
+  for (const char *name:{"DbgHelp","Dbg2","Fault3","Fault2"})
+    adapter_source(name,"Kernel/KDbg",true);
+  for (const char *name:{"IntsInit","IntFaultHndlrsNew","IntInit1","IntInit2"})
+    adapter_source(name,"Kernel/KInts",true);
+  adapter_source("IntCore0TimerHndlr","Kernel/KMisc",true);
   adapter_source("EdLiteUpdate","Kernel/EdLite",true);
   for (const char *name:{"KDRawPutKey","KDRawPutS","KDInputFilterPutKey","KDInputFilterPutS",
                          "CtrlAltDel","CtrlAltC","CtrlAltD","CtrlAltF","CtrlAltM","CtrlAltN",

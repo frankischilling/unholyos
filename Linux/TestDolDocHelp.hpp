@@ -127,7 +127,11 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:UndefinedDefine","Kernel/KDefine.asm");
   verify_source("MN:SysDefinesLoad","Kernel/KDefine.asm");
   verify_source("MN:SysGetStr2","Kernel/KDbg.asm");
-  verify_source("MN:DbgHelp","Kernel/KDbg.asm");
+  for (const char *name:{"DbgHelp","Dbg2","Fault3","Fault2"})
+    verify_source(std::string("MN:")+name,"Kernel/KDbg.asm");
+  for (const char *name:{"IntsInit","IntFaultHndlrsNew","IntInit1","IntInit2"})
+    verify_source(std::string("MN:")+name,"Kernel/KInts.asm");
+  verify_source("MN:IntCore0TimerHndlr","Kernel/KMisc.asm");
   verify_source("MN:EdLiteUpdate","Kernel/EdLite.asm");
   for (const char *name:{"JobQueDel","JobCtrlInit","JobRunOne"})
     verify_source(std::string("MN:")+name,"Kernel/Job.asm");

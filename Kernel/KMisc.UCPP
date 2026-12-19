@@ -102,7 +102,7 @@ static uint64_t &SysTimerLock()
   return flags;
 }
 
-extern "C" void IntCore0TimerHndlr()
+extern "C" void IntCore0TimerHndlr(CTask *)
 {
   auto &sema=SysTimerLock();
   __atomic_add_fetch(&cnts.jiffies, uint64_t{1}, __ATOMIC_RELAXED);

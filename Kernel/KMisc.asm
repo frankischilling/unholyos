@@ -1,12 +1,17 @@
 %include "Kernel/KernelA.inc"
 
 GLOBAL SleepUntilHC,SleepUntilCpp
+GLOBAL IntCore0TimerHndlrHC
+EXTERN IntCore0TimerHndlr
 GLOBAL ProgressBarsRstHC
 GLOBAL Freq2OnaTrunc
 EXTERN _YIELD,_CALLEXTSTR,_MEMSET_I64,SYS_PROGRESSES
 
 SECTION .text
 BITS 64
+HC_KERNEL_FRAMES EXTERN
+
+HOLYC_CPP IntCore0TimerHndlrHC,IntCore0TimerHndlr,1
 
 ; Keep the product in x87 precision until the integer argument to ClampI64.
 Freq2OnaTrunc:

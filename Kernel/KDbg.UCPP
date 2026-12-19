@@ -672,8 +672,9 @@ extern "C" void DbgHelp()
        "After resuming, <CTRL-ALT-v> flushes scrn VGA cache.\n\n");
 }
 
-static void Dbg2(CTask *task)
+extern "C" void Dbg2()
 {
+  auto *task=CurrentTask();
   if (dbg.panic) {
     const auto *ui = reinterpret_cast<const CHashExport *>(
         HashFind("Ui", adam_task->hash_table, HTT_EXPORT_SYS_SYM));
@@ -707,13 +708,15 @@ static void Dbg2(CTask *task)
     __atomic_fetch_and(&task->task_flags, ~TASKF_AWAITING_MSG, __ATOMIC_RELAXED);
 }
 
-static void Fault3(CTask *task)
+extern "C" void Fault3(int64_t fault_num,int64_t)
 {
+  CDbgLock lock;
+  auto *task=CurrentTask();
   if (CurrentCPU()->num && dbg.mp_crash)
     MPCrash(task, task->rip, dbg.msg, dbg.msg_num);
   PutS("\n\tTempleOS Debugger\n\n>Help;\t//For help.\n\n");
   BeepCpp(62, true);
-  if (task->fault_num == I_DBG && dbg.msg) {
+  if (fault_num == I_DBG && dbg.msg) {
     const uint64_t msg = reinterpret_cast<uintptr_t>(dbg.msg);
     PrintCpp("\n!!! %s", 1, &msg);
     if (dbg.msg_num) {
@@ -724,11 +727,12 @@ static void Fault3(CTask *task)
   }
   if (dbg.panic)
     CallerRepCpp(task->rbp, task, nullptr);
-  Dbg2(task);
+  Dbg2();
 }
 
-extern "C" void Fault2(CTask *task)
+extern "C" void Fault2(int64_t fault_num,int64_t fault_err_code)
 {
+  auto *task=CurrentTask();
   if (!(SYS_RUN_LEVEL & RLF_COMPILER) || (CurrentCPU()->num && !dbg.mp_crash))
     BootFault(task);
   const auto old_flags = text.raw_flags;
@@ -736,12 +740,11 @@ extern "C" void Fault2(CTask *task)
   if (!IsDbgModeCpp())
     dbg.focus_task = sys_focus_task;
   sys_focus_task = nullptr;
-  if (task->fault_num == I_BPT)
+  if (fault_num == I_BPT)
     --task->rip;
   if (task->dbg_task) {
     if (auto target=ext[EXT_DBG_RESUME])
-      CallHolyC2(reinterpret_cast<uintptr_t>(target),task->fault_num,
-                 task->fault_err_code);
+      CallHolyC2(reinterpret_cast<uintptr_t>(target),fault_num,fault_err_code);
   } else {
     const bool old_raw = RawCpp(true);
     const bool old_silent = SilentCpp(false);
@@ -749,20 +752,22 @@ extern "C" void Fault2(CTask *task)
 
     const uint64_t title = reinterpret_cast<uintptr_t>(task->task_title);
     PrintCpp("Task \"%s\"\n", 1, &title);
-    const uint64_t fault = task->fault_num;
+    const uint64_t fault = fault_num;
     const uint64_t args[]{fault, fault,
-        reinterpret_cast<uintptr_t>("ST_INT_NAMES"), uint64_t(task->fault_err_code)};
+        reinterpret_cast<uintptr_t>("ST_INT_NAMES"), uint64_t(fault_err_code)};
     PrintCpp("Fault:0x%02X %Z\t\tErr Code:%08X\n", 4, args);
     const bool old_dbg = DbgModeCpp(true);
     const uint64_t context[]{uint64_t(task->rip), uint64_t(task->rip), uint64_t(task->rsp)};
-    PrintCpp("RIP:%08X:%p  RSP:%08X\n", 3, context);
-    if (task->fault_num == I_PAGE_FAULT) {
+    // Print the numeric RIP before attempting symbol lookup, as in KDbg.HC.
+    PrintCpp("RIP:%08X",1,context);
+    PrintCpp(":%p  RSP:%08X\n",2,context+1);
+    if (fault_num == I_PAGE_FAULT) {
       uintptr_t addr;
       asm volatile("movq %%cr2,%0" : "=r"(addr));
       const uint64_t fault_addr[]{addr, addr};
       PrintCpp("Fault Addr:%08X:%p\n", 2, fault_addr);
     }
-    Fault3(task);
+    Fault3(fault_num,fault_err_code);
     DbgModeCpp(old_dbg);
     SilentCpp(old_silent);
     RawCpp(old_raw);

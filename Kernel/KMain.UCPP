@@ -60,7 +60,10 @@ static bool SysGlblsInit()
   dev.mem64_ptr = MEM_MAPPED_SPACE;
   dbg.fun_seg_cache=reinterpret_cast<CFunSegCache *>(
       CAlloc(FUN_SEG_CACHE_SIZE*sizeof(CFunSegCache),hc));
-  return dbg.fun_seg_cache;
+  if (!dbg.fun_seg_cache)
+    return false;
+  dbg.int_fault_code=IntFaultHndlrsNew();
+  return dbg.int_fault_code;
 }
 
 static bool SysGrInit()
@@ -164,6 +167,8 @@ extern "C" [[noreturn]] void RebootCpp()
   SerialPutS("\r\n");
 }
 
+extern "C" void IntSpurious();
+
 extern "C" void KMainCpp()
 {
   OutU8(0x61, InU8(0x61) & ~3);
@@ -229,10 +234,9 @@ extern "C" void KMainCpp()
     BootPutS("Starting timers");
   TimersInit();
   IntsInit();
-  if (!IntInit2()) {
-    BootInitError("fault handlers\r\n");
-    return;
-  }
+  IntInit2();
+  // The native APIC uses vector 255. A later HolyC IntInit2 preserves it.
+  IntEntrySet(0xFF,IntSpurious);
   SYS_RUN_LEVEL |= RLF_INTERRUPTS;
   asm volatile("sti" : : : "memory");
   TimeCal();
