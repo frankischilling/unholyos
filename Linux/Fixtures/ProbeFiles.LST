@@ -27,6 +27,7 @@ DiskCacheWrap
 DiskCacheWait
 CacheChangeProbe
 DVDReadAheadProbe
+RedSeaCacheProbe
 DiskUnlockProbe
 StorageLifecycleProbe
 DirectoryLockProbe

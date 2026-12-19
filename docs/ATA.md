@@ -192,3 +192,25 @@ unlock the caller's drive, waits for ownership and releases both locks.
 On four CPUs the waiter runs on CPU 1. Use `TestBoot --disk-cache-reference`
 or `TestBoot --disk-cache-smp-reference` with the original DVD to run
 the same fixtures under TempleOS.
+
+## RedSea file writes
+
+In Terry A. Davis's `Kernel/BlkDev/FileSysRedSea.HC`, `RedSeaFileWrite`
+writes the file data with `BlkWrite`. `RedSeaDirNew` and `RedSeaFilesDel`
+write the directory sectors they change. With `BDF_READ_CACHE` set,
+`Kernel/BlkDev/DskBlk.HC::BlkWrite` adds those sectors to the cache and
+moves them to the newest end of the LRU list. An unrelated block stays
+in the cache unless a new block needs its slot.
+
+The C++ paths hold the drive and controller while changing a file.
+Individual block transfers still mask interrupts. Formatting discards
+the old device cache. Drives under construction use byte writes until
+they have a permanent drive record. For a short final sector, the C++
+writer pads with zeros so it never reads past the caller's buffer.
+
+`Linux/Fixtures/RedSeaCacheProbe.HC` uses a temporary RAM drive. It
+checks the data and directory sectors after a write, overwrite, delete
+and stream close. It also checks the second sector of a preallocated
+directory and a directory that grows during a write. Both CPU settings
+expect `RedSea cache FFF DONE`. The time for 16 uncached writes appears
+separately and has no pass threshold.
