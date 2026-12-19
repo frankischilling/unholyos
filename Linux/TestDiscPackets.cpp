@@ -1,4 +1,5 @@
 #include "../Kernel/BlkDev/DskCDDVDImage.UHPP"
+#include "../Kernel/BlkDev/DskATA.UHPP"
 #include <array>
 #include <cassert>
 #include <cstddef>
@@ -35,8 +36,29 @@ struct CTestPackets
   }
 };
 
+static void TestWriteData()
+{
+  uint8_t buf[2048];
+  // Ignore a zero-length phase, discard low count bits, and clamp the last phase.
+  constexpr uint16_t avail[]{0,3,770,256,4096};
+  constexpr int64_t words[]{192,64,256},blocks[]{1,0,2};
+  unsigned phase=0,transfer=0;
+  int64_t offset=0;
+  ATAPIWriteData(buf,sizeof(buf),[&] {
+    assert(phase<std::size(avail));
+    return avail[phase++];
+  },[&](const uint8_t *src,int64_t n,int64_t cnt) {
+    assert(transfer<std::size(words) && src==buf+offset);
+    assert(n==words[transfer] && cnt==blocks[transfer]);
+    offset+=n*4;
+    transfer++;
+  });
+  assert(phase==std::size(avail) && transfer==std::size(words) && offset==sizeof(buf));
+}
+
 int main()
 {
+  TestWriteData();
   CTestPackets test;
   auto send=[&](const uint16_t (&cmd)[6],void *buf,int64_t bytes,uint64_t time) {
     return test.Send(cmd,buf,bytes,time);

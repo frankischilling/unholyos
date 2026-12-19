@@ -77,6 +77,7 @@ inline bool DocDataEntry(const CDocEntryBase &entry)
   const auto type=entry.Type();
   return type<DOCT_TYPES_NUM && ((doldoc.type_flags_data[0]>>type)&1);
 }
+extern const char doc_commands[],doc_flags[];
 bool DocInit();
 void DocInitDefaults();
 bool DolDocHelpInit();

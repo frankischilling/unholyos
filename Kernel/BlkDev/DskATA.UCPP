@@ -2,6 +2,7 @@
 #include "../BootEFI.UHPP"
 #include "DskAHCI.UHPP"
 #include "DskATA.UHPP"
+#include "DskCDDVDImage.UHPP"
 #include "../SerialDev/KUSBStorage.UHPP"
 
 static bool IsUSB(const CBlkDev &bd)
@@ -878,6 +879,8 @@ static bool ATAPIWaitReady(CBlkDev &bd, uint64_t deadline)
 extern "C" bool ATAPIWaitReadyCpp(CBlkDev &bd,uint64_t timeout)
 {
   CATAChannelLock lock(bd);
+  if (EFIDvd(bd) || (BootAHCI() && AHCIDVDMatches(bd)))
+    return ATAPIStartStop(bd,ATATimeout(timeout),true);
   return ATAPIWaitReady(bd,ATATimeout(timeout));
 }
 
@@ -1165,12 +1168,109 @@ extern "C" bool ATARBlksCpp(CDrv &dv,uint8_t *buf,int64_t blk,int64_t cnt)
 
 extern "C" bool ATAPISyncCpp(CBlkDev &bd)
 {
+  if (EFIDvd(bd))
+    return false;
+  if (BootAHCI() && AHCIDVDMatches(bd))
+    return !ATAPIDiscPacketCpp(bd,{0x3500,0,0,0,0,0},nullptr,0,120000);
   return ATAWaitNotBUSYCpp(bd,0) && ATAPINoData(bd,0x3500,0,0);
 }
 
 extern "C" void ATAPICloseCpp(CBlkDev &bd,uint16_t close_field,uint16_t track)
 {
   ATAPINoData(bd,0x5B00,close_field,track);
+}
+
+static bool ATAPIWriteBlks(CBlkDev &bd,uint8_t *buf,uint64_t native_blk,int64_t cnt)
+{
+  if (bd.type!=BDT_ATAPI || EFIDvd(bd) || !buf || cnt<=0 ||
+      bd.blk_size<=0 || (bd.blk_size&3) || cnt>INT64_MAX/bd.blk_size)
+    return false;
+  int64_t bytes=bd.blk_size*cnt;
+  if (BootAHCI() && AHCIDVDMatches(bd)) {
+    auto send=[&](const uint16_t (&pkt)[6],void *data,int64_t len,uint64_t ms) {
+      auto status=ATAPIDiscPacketCpp(bd,pkt,data,len,ms);
+      if (pkt[0]==0x0400)
+        bd.flags|=BDF_LAST_WAS_WRITE;
+      return status;
+    };
+    return ATAPIWriteBlks(send,buf,native_blk,cnt,bytes);
+  }
+  ATAWaitNotBUSYCpp(bd,0);
+  ATAPISeekCpp(bd,native_blk);
+  OutU8(bd.base0+ATAR0_FEAT,0);
+  OutU8(bd.base0+ATAR0_LCYL,bd.blk_size);
+  OutU8(bd.base0+ATAR0_HCYL,bd.blk_size>>8);
+  ATASel(bd);
+  OutU8(bd.base0+ATAR0_CMD,ATA_PACKET);
+  uint64_t words[6]{0x0400,native_blk>>16,native_blk,uint64_t(cnt)>>16,uint64_t(cnt),0};
+  ATAPIWritePktWordCpp(bd,0,6,words);
+  bd.flags|=BDF_LAST_WAS_WRITE;
+  ATAWaitNotBUSYCpp(bd,0);
+  ATAPISeekCpp(bd,native_blk);
+  ATASel(bd);
+  OutU8(bd.base0+ATAR0_LCYL,bd.blk_size);
+  OutU8(bd.base0+ATAR0_HCYL,bd.blk_size>>8);
+  ATACmdCpp(bd,ATA_PACKET);
+  words[0]=0xAA00;
+  ATAPIWritePktWordCpp(bd,0,6,words);
+  ATAPIWriteData(buf,bytes,[&] {
+    ATAWaitDRQCpp(bd,0);
+    return ATAAvailable(bd);
+  },[&](const uint8_t *src,int64_t n,int64_t blocks) {
+    asm volatile("cld; rep outsl" : "+S"(src),"+c"(n)
+                 : "d"(uint16_t(bd.base0+ATAR0_DATA)) : "memory");
+    __atomic_add_fetch(&blkdev.write_cnt,blocks,__ATOMIC_RELAXED);
+  });
+  return ATAWaitNotBUSYCpp(bd,0);
+}
+
+extern "C" void ATAPIWriteBlksCpp(CBlkDev &bd,uint8_t *buf,uint64_t native_blk,int64_t cnt)
+{
+  if (!ATAPIWriteBlks(bd,buf,native_blk,cnt))
+    RaiseHolyC(0x7665446B6C42); // BlkDev
+}
+
+bool ATAWBlks(CDrv &dv,uint8_t *buf,int64_t blk,int64_t cnt)
+{
+  auto &bd=*dv.bd;
+  int64_t spc=bd.blk_size/int64_t(BLK_SIZE);
+  bool optical=bd.type==BDT_ATAPI,unlock=false,okay=true;
+  if (cnt>0 && (!buf || bd.max_writes<=0 || (optical && spc<=0)))
+    return false;
+  if (optical) {
+    if (EFIDvd(bd) || (cnt>0 && BlkDevMediaPinned(bd)))
+      return false;
+    unlock=BlkDevLockCpp(&bd);
+    ATAPIWaitReadyCpp(bd,0);
+  }
+  while (cnt>0) {
+    int64_t n=cnt<bd.max_writes?cnt:bd.max_writes;
+    if (optical) {
+      if (!ATAPIWriteBlks(bd,buf,blk/spc,(n+spc-1)/spc)) {
+        okay=false;
+        break;
+      }
+    } else
+      ATAWriteBlksCpp(&bd,buf,blk,n);
+    buf+=n*BLK_SIZE;
+    blk+=n;
+    cnt-=n;
+    // DskATA.HC counts the requested blocks as well as the optical data phases.
+    __atomic_add_fetch(&blkdev.write_cnt,n,__ATOMIC_RELAXED);
+  }
+  if (optical) {
+    ATAPISyncCpp(bd);
+    if (unlock)
+      BlkDevUnlockCpp(&bd,false);
+  }
+  return okay;
+}
+
+extern "C" bool ATAWBlksCpp(CDrv &dv,uint8_t *buf,int64_t blk,int64_t cnt)
+{
+  if (!ATAWBlks(dv,buf,blk,cnt))
+    RaiseHolyC(0x7665446B6C42); // BlkDev
+  return true;
 }
 
 bool ATAPIReadBytes(CBlkDev &bd, uint8_t *buf, uint64_t pos, size_t bytes)

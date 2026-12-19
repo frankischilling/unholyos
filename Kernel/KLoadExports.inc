@@ -582,6 +582,8 @@
       KERNEL_EXPORT("ATARBlks", reinterpret_cast<uintptr_t>(ATARBlksHC))
       KERNEL_EXPORT("ATAPISync", reinterpret_cast<uintptr_t>(ATAPISyncHC))
       KERNEL_EXPORT("ATAPIClose", reinterpret_cast<uintptr_t>(ATAPICloseHC))
+      KERNEL_EXPORT("ATAPIWriteBlks", reinterpret_cast<uintptr_t>(ATAPIWriteBlksHC))
+      KERNEL_EXPORT("ATAWBlks", reinterpret_cast<uintptr_t>(ATAWBlksHC))
       KERNEL_EXPORT("EFIStretch", reinterpret_cast<uintptr_t>(EFIStretchHC))
       KERNEL_EXPORT("EFIDim", reinterpret_cast<uintptr_t>(EFIDimHC))
       KERNEL_EXPORT("MacInfo", reinterpret_cast<uintptr_t>(MacInfoHC))

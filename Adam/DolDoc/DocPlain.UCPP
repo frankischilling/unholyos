@@ -1,28 +1,6 @@
 #include "DolDoc.UHPP"
 #include "../../Compiler/CompilerA.UHPP"
 
-static constexpr const char *commands[] = {
-    "TX", "CR", "SR", "TB", "PB", "CU", "MK", "PT", "CL", "PL", "LM",
-    "RM", "HD", "FO", "ID", "FG", "BG", "FD", "BD", "WW", "HL", "BK",
-    "IV", "UL", "SX", "SY", "CM", "AN", "LK", "BT", "DA", "CB", "LS",
-    "MA", "MU", "HX", "TR", "SP", "IB", "IS", "SO", "HC", "ER"};
-static constexpr const char *flag_names[] = {
-    "T",   "LEN", "A",  "D",   "HTML", "LE",  "LM",  "RE", "RM",  "BI", "BP",
-    "RT",  "SX",  "SY", "SCX", "U",    "LC",  "LIS", "RC", "RIS", "LX", "CX",
-    "RX",  "TY",  "CY", "BY",  "HL",   "WW",  "BK",  "IV", "SEL", "UL", "TC",
-    "PRY", "MRX", "WR", "L",   "X",    "Q",   "FST", "B",  "S",   "BD", "C",
-    "CA",  "RD",  "UD", "P",   "M",    "TRM", "Z",   "H",  "TR",  "LS", "SK",
-    "PU",  "SIF", "FS", "NC",  "DD",   "DL",  "DRT"};
-static constexpr const char *colors[] = {
-    "BLACK", "BLUE",     "GREEN",  "CYAN",   "RED",     "PURPLE",
-    "BROWN", "LTGRAY",   "DKGRAY", "LTBLUE", "LTGREEN", "LTCYAN",
-    "LTRED", "LTPURPLE", "YELLOW", "WHITE"};
-static constexpr const char *raw_types[] = {
-    "",    "",    "I0",  "U0",  "I8",  "U8",   "I16", "U16",
-    "I32", "U32", "I64", "U64", "F32", "UF32", "F64", "UF64"};
-static_assert(sizeof(commands) / sizeof(*commands) == DOCT_TYPES_NUM);
-static_assert(sizeof(flag_names) / sizeof(*flag_names) == 62);
-
 constexpr uint64_t DOCG_ARGS = 0xFFFF;
 constexpr uint64_t DOCG_TRANSIENT = DOCG_BL_IV_UL | (1ull << 30) |
                                     (1ull << 26) | (1ull << 27) | DOCEF_SKIP |
@@ -134,46 +112,50 @@ public:
       ;
   }
 
-  template <size_t N> int Match(const char *const (&table)[N])
+  char *Identifier(char (&buf)[STR_LEN],const char *&tail)
   {
     Peek();
-    const char *start = ptr, *tail = ptr;
-    while (tail < end && Ident(*tail))
-      tail++;
-    if (tail == start)
-      return -1;
-    size_t len = tail - start;
-    for (size_t i = 0; i < N; i++) {
-      const char *key = table[i];
-      if (StrLen(key) != len)
-        continue;
-      size_t j = 0;
-      while (j < len && key[j] == start[j])
-        j++;
-      if (j == len) {
-        ptr = tail;
-        return i;
-      }
-    }
-    return -1;
-  }
-
-  CHashGeneric *Find(uint32_t mask)
-  {
-    Peek();
-    const char *tail=ptr;
+    tail=ptr;
     while (tail<end && Ident(*tail))
       tail++;
     if (tail==ptr)
       return nullptr;
-    char buf[STR_LEN];
-    const auto len=size_t(tail-ptr);
+    auto len=size_t(tail-ptr);
     auto *name=len<sizeof(buf) ? buf :
         reinterpret_cast<char *>(MAlloc(len+1,CurrentTask()->data_heap));
+    if (name) {
+      MemCpy(name,ptr,len);
+      name[len]=0;
+    }
+    return name;
+  }
+
+  int Match(const char *list)
+  {
+    constexpr uint64_t LMF_EXACT=2;
+    char buf[STR_LEN];
+    const char *tail;
+    auto *name=Identifier(buf,tail);
+    if (!name)
+      return -1;
+    auto *key=reinterpret_cast<const uint8_t *>(name);
+    // PrsDollarCmd accepts unique prefixes for RT through DefineMatch.
+    auto index=list ? LstMatchCpp(key,reinterpret_cast<const uint8_t *>(list),LMF_EXACT) :
+                      DefineMatchCpp(key,"ST_RAW_TYPES",0);
+    if (name!=buf)
+      Free(name);
+    if (index>=0)
+      ptr=tail;
+    return index;
+  }
+
+  CHashGeneric *Find(uint32_t mask)
+  {
+    char buf[STR_LEN];
+    const char *tail;
+    auto *name=Identifier(buf,tail);
     if (!name)
       return nullptr;
-    MemCpy(name,ptr,len);
-    name[len]=0;
     auto *entry=reinterpret_cast<CHashGeneric *>(HashFind(name,doldoc.hash,mask));
     if (name!=buf)
       Free(name);
@@ -185,7 +167,7 @@ public:
   int Flag()
   {
     if (!doldoc.hash)
-      return Match(flag_names);
+      return Match(doc_flags);
     const auto *entry=Find(DHT_DOC_FLAG);
     return entry && entry->user_data0<64 ? int(entry->user_data0) : -1;
   }
@@ -250,11 +232,11 @@ public:
         result = static_cast<int64_t>(0 - uint64_t(result));
       return true;
     }
-    constexpr const char *boolean[] = {"OFF", "ON", "FALSE", "TRUE"};
-    int symbol = Match(boolean);
+    bool number=ptr<end && *ptr>='0' && *ptr<='9';
+    int symbol=number ? -1 : Match("OFF\0ON\0FALSE\0TRUE\0");
     if (symbol >= 0) {
       result = symbol & 1;
-    } else if ((symbol = Match(colors)) >= 0) {
+    } else if (!number && (symbol=Match(DefineCpp("ST_COLORS")))>=0) {
       result = symbol;
     } else {
       unsigned base = 10;
@@ -437,7 +419,7 @@ static bool ParseArg(CDollarCmd &cmd, CDocEntry &entry, unsigned index,
     return true;
   }
   if (index == 11) {
-    int type = cmd.Match(raw_types);
+    int type=cmd.Match(nullptr);
     if (type < 0)
       return false;
     entry.raw_type = type;
@@ -495,9 +477,9 @@ static bool ParseCommand(CDollarCmd &cmd, CDocEntry &entry, CHeapCtrl *heap)
       color=symbol->user_data0;
     }
   } else {
-    type=cmd.Match(commands);
+    type=cmd.Match(doc_commands);
     if (type<0) {
-      color=cmd.Match(colors);
+      color=cmd.Match(DefineCpp("ST_COLORS"));
       if (color<0)
         return false;
       type=DOCT_FOREGROUND;
@@ -700,33 +682,33 @@ void Doc2PlainText(CDocOut &out, const CDoc &doc, const CDocEntryBase &base)
 {
   auto type = base.Type();
   if (type >= DOCT_ERROR) {
-    out.Put(commands[DOCT_ERROR]);
+    out.Put(DefineSubCpp(DOCT_ERROR,"ST_DOC_CMDS"));
     return;
   }
   bool named = doc.flags & DOCF_COLOR_NAMES;
   const auto &entry = reinterpret_cast<const CDocEntry &>(base);
   int64_t attr = HasAttribute(type) ? entry.attr : DOC_DFT;
   if (type == DOCT_FOREGROUND && named && 0 <= attr && attr < 16) {
-    out.Put(colors[attr]);
+    out.Put(DefineSubCpp(attr,"ST_COLORS"));
     attr = DOC_DFT;
   } else {
-    out.Put(commands[type]);
+    out.Put(DefineSubCpp(type,"ST_DOC_CMDS"));
   }
   uint64_t flags = base.de_flags & ~DOCG_TRANSIENT;
   uint64_t defaults = doldoc.dft_de_flags[type];
   uint64_t changed = flags ^ defaults;
-  for (unsigned i = 0; i < sizeof(flag_names) / sizeof(*flag_names); i++) {
+  for (unsigned i = 0; i < 62; i++) {
     uint64_t bit = 1ull << i;
     if ((changed & bit) && (!(flags & bit) || !(DOCG_ARGS & bit))) {
       out.Put(flags & bit ? '+' : '-');
-      out.Put(flag_names[i]);
+      out.Put(DefineSubCpp(i,"ST_DOC_FLAGS"));
     }
   }
   uint32_t shifted = (base.type ^ doldoc.dft_type_flags[type]) & DOCG_BL_IV_UL;
   for (unsigned i = 28; i < 32; i++) {
     if (shifted & (1u << i)) {
       out.Put(base.type & (1u << i) ? '+' : '-');
-      out.Put(flag_names[i]);
+      out.Put(DefineSubCpp(i,"ST_DOC_FLAGS"));
     }
   }
   if (type == DOCT_HEX_ED) {
@@ -738,7 +720,7 @@ void Doc2PlainText(CDocOut &out, const CDoc &doc, const CDocEntryBase &base)
     out.Put(',');
     if (named && type >= DOCT_FOREGROUND && type <= DOCT_DFT_BACKGROUND &&
         0 <= attr && attr < 16)
-      out.Put(colors[attr]);
+      out.Put(DefineSubCpp(attr,"ST_COLORS"));
     else
       out.Number(attr);
   }
@@ -759,17 +741,17 @@ void Doc2PlainText(CDocOut &out, const CDoc &doc, const CDocEntryBase &base)
         continue;
     }
     if (i == 11 && (entry.raw_type == (type == DOCT_CHECK_BOX ? 4 : 10) ||
-                    entry.raw_type >= sizeof(raw_types) / sizeof(*raw_types)))
+                    entry.raw_type >= 16))
       continue;
     out.Put(',');
     if (i || !(defaults & DOCEF_TAG)) {
-      out.Put(flag_names[i]);
+      out.Put(DefineSubCpp(i,"ST_DOC_FLAGS"));
       out.Put('=');
     }
     if (i == 0 || i == 2 || i == 3 || i == 4 || i == 6 || i == 8 || i == 10)
       out.Quote(str);
     else if (i == 11)
-      out.Put(raw_types[entry.raw_type]);
+      out.Put(DefineSubCpp(entry.raw_type,"ST_RAW_TYPES"));
     else
       out.Number(EntryNumber(base, i), i == 15);
   }

@@ -2,10 +2,12 @@ ColorConversionsProbe
 FormatMissingArgsProbe
 SystemDefinesProbe
 KernelHeaderProbe
+DocPlainNamesProbe
 CompilerDefinesProbe
 StringDefinesProbe
 
 AtaWholeProbe
+AtaWriteEntryProbe
 AtaFaultProbe
 AtaClusterProbe
 ATANativeMaxProbe

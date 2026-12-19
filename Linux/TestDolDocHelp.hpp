@@ -346,7 +346,7 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
                          "ATAGetDevId","ATAReadNativeMax","ATAPIReadCapacity","ATAInit",
                          "ATAPIReadTrackInfo",
                          "ATAPIWaitReady","ATAPIReadBlks2","ATAPIReadBlks","ATARBlks",
-                         "ATAPISync","ATAPIClose"})
+                         "ATAPISync","ATAPIClose","ATAPIWriteBlks","ATAWBlks"})
     verify_source(std::string("MN:")+name,"Kernel/BlkDev/DskATA.asm");
   test.enter_setup(R"(Ed("MN:ATAReadNativeMaxCpp");)");
   test.wait_text("int64_t ATAReadNativeMaxCpp");

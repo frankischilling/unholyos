@@ -166,7 +166,18 @@ static CBlkResult BlkTransferHeld(CDrv *dv,uint8_t *dst,const uint8_t *src,
   if (!count) return CBlkResult::Done;
   const auto pos=uint64_t(blk)*BLK_SIZE,bytes=size_t(count)*BLK_SIZE;
   CBlkResult result=CBlkResult::Done;
-  if (src)
+  if (src && bd->type==BDT_ATAPI) {
+    // BlkWrite has only count*512 source bytes. A raw optical caller supplies
+    // a full native sector even for the last, partially filled packet.
+    constexpr int64_t spc=DVD_BLK_SIZE/BLK_SIZE;
+    if ((bd->flags&BDF_READ_ONLY && !(bd->flags&BDF_READ_ONLY_OVERRIDE)) ||
+        bd->blk_size!=DVD_BLK_SIZE || blk%spc || count%spc ||
+        (count>bd->max_writes && bd->max_writes%spc) ||
+        !ImageBackingWriteAllowed(*bd,nullptr))
+      return CBlkResult::Rejected;
+    if (!ATAWBlks(*dv,const_cast<uint8_t *>(src),blk,count))
+      return CBlkResult::ATAError;
+  } else if (src)
     result=BlkDevWriteBytesInternal(*bd,src,pos,bytes,fat_origin,nullptr,false);
   else if (bd->type==BDT_ATA || bd->type==BDT_ATAPI) {
     if (!ATARBlks(*dv,dst,blk,count))

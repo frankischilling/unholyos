@@ -343,7 +343,7 @@ test-dvd-installer-source: $(TEST_ISO) $(BOOT_TEST)
 test: test-dvd-installer-source
 
 DISC_PACKET_TEST := $(BUILD)/Linux/TestDiscPackets
-$(DISC_PACKET_TEST): Linux/TestDiscPackets.cpp Kernel/BlkDev/DskCDDVDImage.UHPP
+$(DISC_PACKET_TEST): Linux/TestDiscPackets.cpp Kernel/BlkDev/DskCDDVDImage.UHPP Kernel/BlkDev/DskATA.UHPP
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
 

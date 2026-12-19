@@ -213,6 +213,7 @@ void BootDVDProbeHC(),BootDVDProbeAllHC(),ATARepEntryHC(),ATARepExitAllApplicati
 void ATARepHC(),ATARepFindHC(),ATAIDDrvsHC(),ATAMountHC(),MountIDEAutoHC();
 void ATABlkSelHC(),ATACmdHC(),ATAGetResHC(),ATAPIWritePktWordHC();
 void ATAPISetMaxSpeedHC(),ATAPISeekHC(),ATAInitHC(),ATAPISyncHC(),ATAPICloseHC();
+void ATAPIWriteBlksHC(),ATAWBlksHC();
 void ATAPIReadBlks2HC(),ATAPIReadBlksHC(),ATARBlksHC();
 void ATAWaitNotBUSYHC(),ATAWaitDRQHC(),ATANopHC(),ATAPIStartStopHC();
 void ATAGetDevIdHC(),ATAReadNativeMaxHC(),ATAPIReadCapacityHC(),ATAPIWaitReadyHC(),ATAProbeHC();

@@ -155,6 +155,8 @@ static void VerifyDocLinks(const CFiles &dvd)
   check("Doc/Source/Kernel/BlkDev/DskATA.HC,464","ATAWriteBlks");
   check("Doc/Source/Kernel/BlkDev/DskATA.HC,504","ATAPISync");
   check("Doc/Source/Kernel/BlkDev/DskATA.HC,524","ATAPIClose");
+  check("Doc/Source/Kernel/BlkDev/DskATA.HC,538","ATAPIWriteBlks");
+  check("Doc/Source/Kernel/BlkDev/DskATA.HC,582","ATAWBlks");
   check("Doc/Source/Kernel/BlkDev/DskATAId.HC,1","BootDVDProbe");
   check("Doc/Source/Kernel/BlkDev/DskATAId.HC,29","BootDVDProbeAll");
   check("Doc/Source/Kernel/BlkDev/DskATAId.HC,91","ATARepEntry");
@@ -694,7 +696,8 @@ static void VerifyDocLinks(const CFiles &dvd)
                          "ATAPIStartStop","ATAGetDevId","ATAReadNativeMax","ATAPIReadCapacity",
                          "ATAPIReadTrackInfo",
                          "ATAInit","ATAPIWaitReady","ATAReadBlks","ATAProbe","ATAPIReadBlks2",
-                         "ATAPIReadBlks","ATARBlks","ATAWriteBlks","ATAPISync","ATAPIClose"})
+                         "ATAPIReadBlks","ATARBlks","ATAWriteBlks","ATAPISync","ATAPIClose",
+                         "ATAPIWriteBlks","ATAWBlks"})
     disk_source(name,"Kernel/BlkDev/DskATA");
   for (const char *name:{"ATARep","ATARepFind","ATAIDDrvs","ATAMount","MountIDEAuto"})
     disk_source(name,"Kernel/BlkDev/DskATAId");

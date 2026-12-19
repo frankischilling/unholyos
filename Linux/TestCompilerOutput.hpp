@@ -108,7 +108,9 @@ constexpr CTextProbe system_defines_probes[]{
     {"system-defines", "/SystemDefinesProbe.HC", "", "SY lists ", "SY DONE",
      system_defines_output, system_defines_exceptions},
     {"kernel-header", "/KernelHeaderProbe.HC", "", "KH frame ", "KH DONE",
-     kernel_header_output}};
+     kernel_header_output},
+    {"doc-plain-names", "/DocPlainNamesProbe.HC", "", "Plain names ", "DONE",
+     "Plain names 3F DONE\n"}};
 
 constexpr std::string_view color_conversions_exceptions[]{"StrPrint"};
 constexpr std::string_view color_conversions_output = "CC abi 3F\n"
