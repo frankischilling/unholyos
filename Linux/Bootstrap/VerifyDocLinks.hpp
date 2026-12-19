@@ -92,6 +92,44 @@ static void VerifyDocLinks(const CFiles &dvd)
   check("Doc/Source/Kernel/BlkDev/DskFile.HC,1","FileRead");
   check("Doc/Source/Kernel/BlkDev/DskFile.HC,79","FileWrite");
   check("Doc/Source/Kernel/BlkDev/DskFind.HC,27","FilesFind");
+  check("Doc/Source/Kernel/BlkDev/DskBlkDev.HC,168","BlkDevChk");
+  check("Doc/Source/Kernel/BlkDev/DskBlkDev.HC,159","BlkDevDel");
+  check("Doc/Source/Kernel/BlkDev/DskBlkDev.HC,1","BlkDevLock");
+  check("Doc/Source/Kernel/BlkDev/DskBlkDev.HC,125","BlkDevNextFreeSlot");
+  check("Doc/Source/Kernel/BlkDev/DskBlkDev.HC,15","BlkDevUnlock");
+  check("Doc/Source/Kernel/BlkDev/DskBlkDev.HC,114","BlkDevsRelease");
+  check("Doc/Source/Kernel/BlkDev/DskBlk.HC,31","BlkRead");
+  check("Doc/Source/Kernel/BlkDev/DskBlk.HC,71","BlkWrite");
+  check("Doc/Source/Kernel/BlkDev/DskBlk.HC,2","BlkWriteZero");
+  check("Doc/Source/Kernel/BlkDev/DskClus.HC,31","Clus2Blk");
+  check("Doc/Source/Kernel/BlkDev/DskClus.HC,128","ClusAlloc");
+  check("Doc/Source/Kernel/BlkDev/DskClus.HC,44","ClusBlkRead");
+  check("Doc/Source/Kernel/BlkDev/DskClus.HC,86","ClusBlkWrite");
+  check("Doc/Source/Kernel/BlkDev/DskClus.HC,1","ClusNumNext");
+  check("Doc/Source/Kernel/BlkDev/DskClus.HC,81","ClusRead");
+  check("Doc/Source/Kernel/BlkDev/DskClus.HC,123","ClusWrite");
+  check("Doc/Source/Kernel/BlkDev/DskCopy.HC,23","CopySingle");
+  check("Doc/Source/Kernel/BlkDev/DskDrv.HC,153","Drv2Let");
+  check("Doc/Source/Kernel/BlkDev/DskDrv.HC,142","DrvChk");
+  check("Doc/Source/Kernel/BlkDev/DskDrv.HC,69","DrvDel");
+  check("Doc/Source/Kernel/BlkDev/DskDrv.HC,1","DrvLock");
+  check("Doc/Source/Kernel/BlkDev/DskDrv.HC,38","DrvMakeFreeSlot");
+  check("Doc/Source/Kernel/BlkDev/DskDrv.HC,303","DrvModelNum");
+  check("Doc/Source/Kernel/BlkDev/DskDrv.HC,51","DrvNextFreeLet");
+  check("Doc/Source/Kernel/BlkDev/DskDrv.HC,288","DrvSerialNum");
+  check("Doc/Source/Kernel/BlkDev/DskDrv.HC,321","DrvTextAttrGet");
+  check("Doc/Source/Kernel/BlkDev/DskDrv.HC,14","DrvUnlock");
+  check("Doc/Source/Kernel/BlkDev/DskDrv.HC,27","DrvsRelease");
+  check("Doc/Source/Kernel/BlkDev/FileSysFAT.HC,399","FAT32FreeClus");
+  check("Doc/Source/Kernel/BlkDev/DskBlkDev.HC,180","Let2BlkDev");
+  check("Doc/Source/Kernel/BlkDev/DskDrv.HC,172","Let2BlkDevType");
+  check("Doc/Source/Kernel/BlkDev/DskDrv.HC,188","Let2Drv");
+  check("Doc/Source/Kernel/BlkDev/DskDrv.HC,161","Let2Let");
+  check("Doc/Source/Kernel/BlkDev/DskStrB.HC,10","Name2DirClus");
+  check("Doc/Source/Kernel/BlkDev/DskStrB.HC,50","Name2ParentDirClus");
+  check("Doc/Source/Kernel/BlkDev/FileSysRedSea.HC,248","RedSeaFreeClus");
+  check("Doc/Source/Kernel/BlkDev/DskAddDev.HC,170","DrvEnable");
+  check("Doc/Source/Kernel/BlkDev/DskAddDev.HC,27","BlkDevAdd");
   check("Doc/Source/Compiler/Asm.HC,395","PrsAsmInst");
   check("Doc/Source/Compiler/Asm.HC,904","PrsAsmBlk");
   for (const char *target:{"GrBlot\tAdam/Gr/GrBitMap.HC,71",
@@ -269,6 +307,55 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "FileRead\tKernel/BlkDev/DskFile.UCPP",
                            "FileWrite\tKernel/BlkDev/DskFile.UCPP",
                            "FilesFind\tKernel/BlkDev/DskFind.UCPP",
+                           "BlkDevChk\tKernel/BlkDev/DskBlkDev.UCPP",
+                           "BlkDevDel\tKernel/BlkDev/DskBlkDev.UCPP",
+                           "BlkDevLock\tKernel/BlkDev/DskBlkDev.UCPP",
+                           "BlkDevNextFreeSlot\tKernel/BlkDev/DskBlkDev.UCPP",
+                           "BlkDevUnlock\tKernel/BlkDev/DskBlkDev.UCPP",
+                           "BlkDevsRelease\tKernel/BlkDev/DskBlkDev.UCPP",
+                           "BlkRead\tKernel/BlkDev/DskBlk.UCPP",
+                           "BlkWrite\tKernel/BlkDev/DskBlk.UCPP",
+                           "BlkWriteZero\tKernel/BlkDev/DskBlk.UCPP",
+                           "Clus2Blk\tKernel/BlkDev/DskClus.UCPP",
+                           "ClusAlloc\tKernel/BlkDev/DskClus.UCPP",
+                           "ClusBlkRead\tKernel/BlkDev/DskClus.UCPP",
+                           "ClusBlkWrite\tKernel/BlkDev/DskClus.UCPP",
+                           "ClusNumNext\tKernel/BlkDev/DskClus.UCPP",
+                           "ClusRead\tKernel/BlkDev/DskClus.UCPP",
+                           "ClusWrite\tKernel/BlkDev/DskClus.UCPP",
+                           "CopySingle\tKernel/BlkDev/DskCopy.UCPP",
+                           "Drv2Let\tKernel/BlkDev/DskDrv.UCPP",
+                           "DrvChk\tKernel/BlkDev/DskDrv.UCPP",
+                           "DrvDel\tKernel/BlkDev/DskDrv.UCPP",
+                           "DrvLock\tKernel/BlkDev/DskDrv.UCPP",
+                           "DrvMakeFreeSlot\tKernel/BlkDev/DskDrv.UCPP",
+                           "DrvModelNum\tKernel/BlkDev/DskDrv.UCPP",
+                           "DrvNextFreeLet\tKernel/BlkDev/DskDrv.UCPP",
+                           "DrvSerialNum\tKernel/BlkDev/DskDrv.UCPP",
+                           "DrvTextAttrGet\tKernel/BlkDev/DskDrv.UCPP",
+                           "DrvUnlock\tKernel/BlkDev/DskDrv.UCPP",
+                           "DrvsRelease\tKernel/BlkDev/DskDrv.UCPP",
+                           "FAT32FreeClus\tKernel/BlkDev/FileSysFAT.UCPP",
+                           "Let2BlkDev\tKernel/BlkDev/DskBlkDev.UCPP",
+                           "Let2BlkDevType\tKernel/BlkDev/DskDrv.UCPP",
+                           "Let2Drv\tKernel/BlkDev/DskDrv.UCPP",
+                           "Let2Let\tKernel/BlkDev/DskDrv.UCPP",
+                           "Name2DirClus\tKernel/BlkDev/DskStrB.UCPP",
+                           "Name2ParentDirClus\tKernel/BlkDev/DskStrB.UCPP",
+                           "RedSeaFreeClus\tKernel/BlkDev/FileSysRedSea.UCPP",
+                           "DrvEnable\tKernel/BlkDev/DskAddDev.UCPP",
+                           "BlkDevAdd\tKernel/BlkDev/DskAddDev.UCPP",
+                           "FAT32DirNew\tKernel/BlkDev/FileSysFAT.UCPP",
+                           "RedSeaDirNew\tKernel/BlkDev/FileSysRedSea.UCPP",
+                           "RedSeaAllocClus\tKernel/BlkDev/FileSysRedSea.UCPP",
+                           "FAT32AllocClus\tKernel/BlkDev/FileSysFAT.UCPP",
+                           "FAT32AllocContiguousClus\tKernel/BlkDev/FileSysFAT.UCPP",
+                           "DrvFATBlkAlloc\tKernel/BlkDev/DskDrv.UCPP",
+                           "DrvFATBlkSet\tKernel/BlkDev/DskDrv.UCPP",
+                           "DrvFATBlkClean\tKernel/BlkDev/DskDrv.UCPP",
+                           "DrvBlkDevDel\tKernel/BlkDev/DskDrv.UCPP",
+                           "BlkDevInit\tKernel/BlkDev/DskBlkDev.UCPP",
+                           "RedSeaFmt\tKernel/BlkDev/FileSysRedSea.UCPP",
                            "FSetClus\tKernel/BlkDev/DskCFile.UCPP",
                            "CmdLinePmt\tCompiler/CMisc.UCPP",
                            "UndefinedExtern\tCompiler/CExcept.UCPP",

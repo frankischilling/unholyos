@@ -105,13 +105,16 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.cmd(R"(EdLinkCvt("MN:StrLen",,,&len_line);)");
   test.cmd(R"("Source rows %d %d %d\n",bsf_line,bt_line,len_line;)");
   test.wait_text("Source rows 10 14 61");
-  test.cmd(R"(U0 ShowSourcePath(I64 n,U8 *link){U8 *p=DocLinkFile(link);DocClear(,1);)"
+  // Both DVD and hard-drive boots reach this phase after the editor checks.
+  // Keep the repeated command short. Each character is a timed key event.
+  test.vm.ResetDeadline(90s);
+  test.cmd(R"(U0 DLS(I64 n,U8 *link){U8 *p=DocLinkFile(link);DocClear(,1);)"
            R"(if(p) "Source %d %d %s\n",n,*p==blkdev.boot_drv_let,p+1;)"
            R"(else "Source %d missing\n",n;Free(p);})");
   unsigned source_id=0;
   auto verify_source=[&](const std::string &link,const std::string &path) {
     const auto id=std::to_string(++source_id);
-    test.enter_setup("ShowSourcePath("+id+",\""+link+"\");");
+    test.enter_setup("DLS("+id+",\""+link+"\");");
     const auto marker="Source "+id+" ";
     auto output=test.visible(test.wait_text(marker));
     if (output.find(marker+"1 :/"+path)==std::string::npos)
@@ -263,6 +266,44 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:FileRead","Doc/Source/Kernel/BlkDev/DskFile.HC.Z");
   verify_source("MN:FileWrite","Doc/Source/Kernel/BlkDev/DskFile.HC.Z");
   verify_source("MN:FilesFind","Doc/Source/Kernel/BlkDev/DskFind.HC.Z");
+  verify_source("MN:BlkDevChk","Doc/Source/Kernel/BlkDev/DskBlkDev.HC.Z");
+  verify_source("MN:BlkDevDel","Doc/Source/Kernel/BlkDev/DskBlkDev.HC.Z");
+  verify_source("MN:BlkDevLock","Doc/Source/Kernel/BlkDev/DskBlkDev.HC.Z");
+  verify_source("MN:BlkDevNextFreeSlot","Doc/Source/Kernel/BlkDev/DskBlkDev.HC.Z");
+  verify_source("MN:BlkDevUnlock","Doc/Source/Kernel/BlkDev/DskBlkDev.HC.Z");
+  verify_source("MN:BlkDevsRelease","Doc/Source/Kernel/BlkDev/DskBlkDev.HC.Z");
+  verify_source("MN:BlkRead","Doc/Source/Kernel/BlkDev/DskBlk.HC.Z");
+  verify_source("MN:BlkWrite","Doc/Source/Kernel/BlkDev/DskBlk.HC.Z");
+  verify_source("MN:BlkWriteZero","Doc/Source/Kernel/BlkDev/DskBlk.HC.Z");
+  verify_source("MN:Clus2Blk","Doc/Source/Kernel/BlkDev/DskClus.HC.Z");
+  verify_source("MN:ClusAlloc","Doc/Source/Kernel/BlkDev/DskClus.HC.Z");
+  verify_source("MN:ClusBlkRead","Doc/Source/Kernel/BlkDev/DskClus.HC.Z");
+  verify_source("MN:ClusBlkWrite","Doc/Source/Kernel/BlkDev/DskClus.HC.Z");
+  verify_source("MN:ClusNumNext","Doc/Source/Kernel/BlkDev/DskClus.HC.Z");
+  verify_source("MN:ClusRead","Doc/Source/Kernel/BlkDev/DskClus.HC.Z");
+  verify_source("MN:ClusWrite","Doc/Source/Kernel/BlkDev/DskClus.HC.Z");
+  verify_source("MN:CopySingle","Doc/Source/Kernel/BlkDev/DskCopy.HC.Z");
+  verify_source("MN:Drv2Let","Doc/Source/Kernel/BlkDev/DskDrv.HC.Z");
+  verify_source("MN:DrvChk","Doc/Source/Kernel/BlkDev/DskDrv.HC.Z");
+  verify_source("MN:DrvDel","Doc/Source/Kernel/BlkDev/DskDrv.HC.Z");
+  verify_source("MN:DrvLock","Doc/Source/Kernel/BlkDev/DskDrv.HC.Z");
+  verify_source("MN:DrvMakeFreeSlot","Doc/Source/Kernel/BlkDev/DskDrv.HC.Z");
+  verify_source("MN:DrvModelNum","Doc/Source/Kernel/BlkDev/DskDrv.HC.Z");
+  verify_source("MN:DrvNextFreeLet","Doc/Source/Kernel/BlkDev/DskDrv.HC.Z");
+  verify_source("MN:DrvSerialNum","Doc/Source/Kernel/BlkDev/DskDrv.HC.Z");
+  verify_source("MN:DrvTextAttrGet","Doc/Source/Kernel/BlkDev/DskDrv.HC.Z");
+  verify_source("MN:DrvUnlock","Doc/Source/Kernel/BlkDev/DskDrv.HC.Z");
+  verify_source("MN:DrvsRelease","Doc/Source/Kernel/BlkDev/DskDrv.HC.Z");
+  verify_source("MN:FAT32FreeClus","Doc/Source/Kernel/BlkDev/FileSysFAT.HC.Z");
+  verify_source("MN:Let2BlkDev","Doc/Source/Kernel/BlkDev/DskBlkDev.HC.Z");
+  verify_source("MN:Let2BlkDevType","Doc/Source/Kernel/BlkDev/DskDrv.HC.Z");
+  verify_source("MN:Let2Drv","Doc/Source/Kernel/BlkDev/DskDrv.HC.Z");
+  verify_source("MN:Let2Let","Doc/Source/Kernel/BlkDev/DskDrv.HC.Z");
+  verify_source("MN:Name2DirClus","Doc/Source/Kernel/BlkDev/DskStrB.HC.Z");
+  verify_source("MN:Name2ParentDirClus","Doc/Source/Kernel/BlkDev/DskStrB.HC.Z");
+  verify_source("MN:RedSeaFreeClus","Doc/Source/Kernel/BlkDev/FileSysRedSea.HC.Z");
+  verify_source("MN:DrvEnable","Doc/Source/Kernel/BlkDev/DskAddDev.HC.Z");
+  verify_source("MN:BlkDevAdd","Doc/Source/Kernel/BlkDev/DskAddDev.HC.Z");
   test.enter_setup(R"(Ed("MN:JobQue");)");
   test.wait_text("CJob *JobQue(");
   test.key("shift-esc");
