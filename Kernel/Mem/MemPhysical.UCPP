@@ -196,27 +196,4 @@ extern "C" void UncachedAliasAlloc()
   }
 }
 
-extern "C" uint64_t BIOSTotalMem()
-{
-  uint64_t e801 =
-      0x100000 + (uint64_t{MEM_E801[0]} << 10) + (uint64_t{MEM_E801[1]} << 16);
-  uint64_t e820 = 0;
-  for (const auto &range : MEM_E820) {
-    if (!range.type)
-      break;
-    if (range.type == 1)
-      e820 += range.len;
-  }
-  return e801 > e820 ? e801 : e820;
-}
-
-extern "C" int64_t Scale2Mem(int64_t min,int64_t max,int64_t limit)
-{
-  const auto *bp=SYS_DATA_BP?SYS_DATA_BP:SYS_CODE_BP;
-  auto i=bp->alloced_u8s;
-  if (i>=limit)
-    return max;
-  // HolyC wraps the subtraction and multiplication before signed division.
-  auto product=int64_t((uint64_t(max)-uint64_t(min))*uint64_t(i));
-  return int64_t(uint64_t(min)+uint64_t(product/limit));
-}
+// BIOSTotalMem and Scale2Mem share their HolyC and C++ paths in MemPhysical.asm.

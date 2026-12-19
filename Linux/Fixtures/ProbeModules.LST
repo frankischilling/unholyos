@@ -28,6 +28,7 @@ JobDispatchProbe
 DefineEntryProbe
 InterruptEntryProbe
 CPUInitProbe
+MainInitProbe
 KeyDevInitProbe
 CtrlAltProbe
 IndexedCallbackProbe

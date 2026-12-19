@@ -48,35 +48,6 @@ extern "C" void BlkDevLockFwdingSetCpp(CBlkDev *bd)
   }
 }
 
-bool BlkDevGlblsInit()
-{
-  char home_let=KCfgHomeDrive(kcfg_home_dir,kcfg_boot_drv_let);
-  if (!home_let)
-    return false;
-  auto *hc = adam_task->data_heap;
-  auto *iso = StrNew(DFT_ISO_FILENAME, hc);
-  auto *iso_c = StrNew(DFT_ISO_C_FILENAME, hc);
-  auto *tmp = StrNew(DFT_TMP_FILENAME, hc);
-  auto *home_dir = StrNew(kcfg_home_dir, hc);
-  if (!iso || !iso_c || !tmp || !home_dir) {
-    Free(iso);
-    Free(iso_c);
-    Free(tmp);
-    Free(home_dir);
-    return false;
-  }
-  blkdev.dft_iso_filename = iso;
-  blkdev.dft_iso_c_filename = iso_c;
-  blkdev.tmp_filename = tmp;
-  home_dir[0]=home_let;
-  blkdev.home_dir = home_dir;
-  blkdev.boot_drv_let = kcfg_boot_drv_let;
-  blkdev.first_hd_drv_let = kcfg_first_hd_drv_let;
-  blkdev.first_dvd_drv_let = kcfg_first_dvd_drv_let;
-  DskCacheInitCpp(Scale2Mem(kcfg_cache_min,kcfg_cache_max,kcfg_cache_limit));
-  return true;
-}
-
 bool MBRFAT32Type(uint8_t type)
 {
   switch (type) {

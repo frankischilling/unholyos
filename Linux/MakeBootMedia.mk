@@ -59,6 +59,7 @@ $(eval $(call probe_project,DefineEntryProbe,SysDefinesLoad UndefinedDefine,$(PR
 $(eval $(call probe_project,InterruptEntryProbe,IntFaultHndlrsNew IntCore0TimerHndlr Fault2 IntInit2,$(PROCESSOR_TEST_ISO)))
 $(eval $(call probe_project,MemInitProbe,Mem32DevInit Mem32DevIns BIOSTotalMem,$(PROCESSOR_TEST_ISO)))
 $(eval $(call probe_project,CPUInitProbe,CPUStructInit TaskDel,$(PROCESSOR_TEST_ISO)))
+$(eval $(call probe_project,MainInitProbe,SysGlblsInit SysGrInit TimersInit KMain,$(PROCESSOR_TEST_ISO)))
 $(eval $(call probe_project,KeyDevInitProbe,KeyDevInit KDRawPutKey KDRawPutS KDInputFilterPutKey KDInputFilterPutS,$(PROCESSOR_TEST_ISO)))
 $(eval $(call probe_project,CtrlAltProbe,CtrlAltDel CtrlAltC CtrlAltD CtrlAltF CtrlAltM CtrlAltN CtrlAltT CtrlAltV CtrlAltX,$(PROCESSOR_TEST_ISO)))
 $(eval $(call probe_project,ScanBuildProbe,KbdBuildSC KbdHndlr,$(PROCESSOR_TEST_ISO)))
@@ -92,6 +93,7 @@ PROCESSOR_FILES += Linux/Fixtures/DefineEntryProbe.HC
 PROCESSOR_FILES += Linux/Fixtures/InterruptEntryProbe.HC
 PROCESSOR_FILES += Linux/Fixtures/MemInitProbe.HC
 PROCESSOR_FILES += Linux/Fixtures/CPUInitProbe.HC
+PROCESSOR_FILES += Linux/Fixtures/MainInitProbe.HC
 $(FRAME_PTR_TEST_ISO): $(FRAME_PTR_FILES)
 $(FRAME_PTR_TEST_ISO): private PROBE_INPUTS := $(FRAME_PTR_FILES)
 $(PROCESSOR_TEST_ISO): $(PROCESSOR_FILES)

@@ -737,7 +737,7 @@ extern "C" int ATAPIDiscPacketCpp(CBlkDev &bd,
                                   int64_t bytes,uint64_t milliseconds);
 
 CDrv *BlkDevsInitAll();
-bool BlkDevGlblsInit();
+extern "C" void HomeSetCpp(const char *dirname);
 CDrv *MountedDrive(char letter);
 extern uint64_t disk_lock_flags;
 extern uint64_t mount_flags;

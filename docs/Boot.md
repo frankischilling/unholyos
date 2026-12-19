@@ -942,7 +942,7 @@ The source reference is [TempleOS at c26482bb6ad3f80106d28504ec5db3c6a360732c](h
 - `Kernel/KStart16.HC`, `Kernel/KStart32.HC`, and `Kernel/KStart64.HC` describe the real-mode firmware calls, the change to flat 32-bit segments, and the change to 64-bit mode.
 - `SYS_FIND_PCIBIOS_SERVICE_DIR` and `SYS_FIND_PCI_SERVICES` in `Kernel/PCIBIOS.HC` validate the BIOS32 directory checksum and resolve the PCI service before paging. Both guests found the same SeaBIOS entries. `FarCall32` switches to protected mode for a PCI read and restores long mode, Adam's stack, FS, and GS before returning.
 - `Kernel/Mem/PageTables.HC` sets up 2 MiB identity mappings in ascending PML2, PML3, and PML4 order and reserves another 4 GiB of address space for device aliases.
-- `SysGlblsInit` in `Kernel/KMain.HC` reads the cache-line width, sets Adam as the focus task, initializes the macro and PCI queues, and allocates the bit tables, extension slots, and decimal powers. The x87 sequence in `Kernel/KMathA.HC` produces the same 618 binary64 slots in QEMU, including the unused zero slot. Disk cache, screen capture, and debugger state still need their boot initialization.
+- `SysGlblsInit` in `Kernel/KMain.HC` reads the cache-line width, sets the focus task, initializes the macro and PCI queues, and allocates the bit tables, extension slots, and decimal powers. The x87 sequence in `Kernel/KMathA.HC` produces the same 618 binary64 slots in QEMU, including the unused zero slot. The native routine sets up keyboard devices and disk cache before the decimal table. It then initializes screen capture, resets the progress bars and allocates the debugger cache and fault stubs.
 - `Mem32DevInit` in `Kernel/Mem/MemPhysical.HC` starts with the device window at 0xE0000000 and inserts firmware ranges contained in a free span. It returns rejected descriptors and empty tails through `Free`. The boot allocator uses the reference's debug-off heap headers and separate caches for small allocations and page blocks.
 - `UncachedAliasAlloc` in `Kernel/Mem/MemPhysical.HC` remaps the reserved top 4 GiB onto the lowest 4 GiB of physical memory with the same uncached page flags. The boot display uses the alias for VGA memory, following `SysGrInit` in `Kernel/KMain.HC`.
 - `SYS_INIT_16MEG_SYS_CODE_BP` in `Kernel/Mem/PageTables.HC` records the E801 RAM above the page tables as the first free code block. The block pool uses 512-byte allocation units.
@@ -1635,6 +1635,13 @@ the window. It then uses a private range to check splitting, overlap
 rejection and exact removal of a free tail. It restores the original
 list and flags before printing `Memory init 7F DONE`. Pool setup and
 the uncached alias run during boot, before this probe.
+
+`MainInitProbe.HC` takes the addresses of `SysGlblsInit`, `SysGrInit`,
+`TimersInit` and `KMain`. It inspects the default filenames, idle
+drive, directory, fonts, VGA aliases, border characters and timer
+state after the normal boot sequence. It prints `Main init 7F DONE`
+when all seven checks pass. It does not call the startup routines a
+second time on a running desktop.
 
 The TempleOS 5.03 DVD has one exception. In its `_REP_OUT_U8` routine,
 the byte after the count load is `00`, followed by the register pops and

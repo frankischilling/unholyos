@@ -72,6 +72,9 @@ static void VerifyDocLinks(const CFiles &dvd)
     Require(!lookup(miss),std::string("Spurious DolDoc match for ")+miss);
   check("Doc/Source/Adam/TaskSettings.HC,3","SettingsPush");
   check("Doc/Source/Adam/DolDoc/DocForm.HC,209","DocForm");
+  check("Doc/Source/Kernel/KMain.HC,1","SysGlblsInit");
+  check("Doc/Source/Kernel/KMain.HC,65","SysGrInit");
+  check("Doc/Source/Kernel/KMain.HC,89","TimersInit");
   check("Doc/Source/Kernel/KMain.HC,135","KMain");
   check("Doc/Source/Kernel/BlkDev/DskCache.HC,1","DskCacheInit");
   check("Doc/Source/Kernel/BlkDev/DskDrv.HC,218","DskCacheInvalidate");
@@ -835,12 +838,19 @@ static void VerifyDocLinks(const CFiles &dvd)
     adapter_source(name,"Kernel/MultiProc",true);
   adapter_source("CoreAPSethInit","Kernel/MultiProc");
   for (const char *name:{"Mem32DevIns","Mem32DevInit","Mem32DevAlloc","Mem32DevFree",
-                         "Mem64DevAlloc","Mem64DevFree","UncachedAliasAlloc",
-                         "BIOSTotalMem","Scale2Mem"})
+                         "Mem64DevAlloc","Mem64DevFree","UncachedAliasAlloc"})
     adapter_source(name,"Kernel/Mem/MemPhysical",true);
+  for (const char *name:{"BIOSTotalMem","BIOSTotalMemHC","Scale2Mem","Scale2MemHC"}) {
+    auto *source=lookup(name);
+    Require(source && std::string_view(source).starts_with("Kernel/Mem/MemPhysical.asm,"),
+            std::string("Wrong memory entry for ")+name);
+  }
   for (const char *name:{"BlkPoolAdd","BlkPoolInit"})
     adapter_source(name,"Kernel/Mem/BlkPool");
   adapter_source("BlkPoolsInit","Kernel/Mem/BlkPool",true);
+  for (const char *name:{"SysGlblsInit","SysGrInit","TimersInit"})
+    adapter_source(name,"Kernel/KMain",true);
+  adapter_source("KMain","Kernel/KMain");
   adapter_source("EdLiteUpdate","Kernel/EdLite",true);
   for (const char *name:{"KDRawPutKey","KDRawPutS","KDInputFilterPutKey","KDInputFilterPutS",
                          "CtrlAltDel","CtrlAltC","CtrlAltD","CtrlAltF","CtrlAltM","CtrlAltN",

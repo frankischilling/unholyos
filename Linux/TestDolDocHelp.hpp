@@ -152,8 +152,13 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:EdInsLink","Adam/DolDoc/DocWidgetWiz.UCPP");
   verify_source("MN:LexGetChar","Compiler/Lex.asm");
   verify_source("FI:::/Kernel/KMain.HC","Doc/Source/Kernel/KMain.HC.Z");
+  for (const char *name:{"SysGlblsInit","SysGrInit","TimersInit","KMain"})
+    verify_source(std::string("MN:")+name,"Kernel/KMain.asm");
   test.enter_setup(R"(Ed("MN:SysGrInit");)");
-  test.wait_text("static bool SysGrInit()");
+  test.wait_text("HOLYC_CPP SysGrInitHC,SysGrInit,0");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("FF:::/Kernel/KMain.UCPP,SysGrInit");)");
+  test.wait_text("bool SysGrInit()");
   test.key("shift-esc");
   test.enter_setup(R"(Ed("MN:ICU8");)");
   test.wait_text("HOLYC_CPP ICU8HC,ICU8Cpp,2");
