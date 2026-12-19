@@ -1,5 +1,9 @@
 BITS 64
 %include "Kernel/KernelA.inc"
+HC_KERNEL_FRAMES EXTERN
+
+GLOBAL ArcDetermineCompressionTypeHC
+EXTERN ArcDetermineCompressionTypeCpp
 
 GLOBAL _ARC_ENTRY_GET,ArcEntryGetCpp
 
@@ -18,6 +22,8 @@ GLOBAL _ARC_ENTRY_GET,ArcEntryGetCpp
 %define CArcCtrl_HASH 65688
 
 SECTION .text
+
+HOLYC_CPP ArcDetermineCompressionTypeHC,ArcDetermineCompressionTypeCpp,2
 HOLYC_CPP _ARC_ENTRY_GET,ArcEntryGetCpp,1
 
 ; Kernel/Compress.HC supplies the dictionary allocation and leaf removal.

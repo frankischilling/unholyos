@@ -119,6 +119,36 @@ private:
   bool ok = true;
 };
 
+extern "C" void SPutCharCpp(char **_dst,char ch,char **_buf)
+{
+  auto *dst=*_dst;
+  if (_buf) {
+    auto *buf=*_buf;
+    const size_t i=uintptr_t(dst)-uintptr_t(buf);
+    if (i>=MSize(buf)) {
+      auto *next=reinterpret_cast<char *>(MAlloc(2*i+1,CurrentTask()->data_heap));
+      if (!next) RaiseHolyC(0x6D654D74754F); // OutMem
+      if (i) MemCpy(next,buf,i);
+      Free(buf);
+      dst=next+i;
+      *_buf=next;
+    }
+  }
+  *dst++=ch;
+  *_dst=dst;
+}
+
+extern "C" void OutStrCpp(const char *ptr,char **_buf,char **_dst,int64_t len,int64_t flags)
+{
+  int64_t i=ptr?StrLen(ptr):0;
+  if ((flags&PRTF_TRUNCATE) && i>len) i=len;
+  if (!(flags&PRTF_LEFT_JUSTIFY))
+    for (int64_t j=i;j<len;j++) SPutCharCpp(_dst,' ',_buf);
+  for (int64_t j=0;j<i;j++) SPutCharCpp(_dst,*ptr++,_buf);
+  if (flags&PRTF_LEFT_JUSTIFY)
+    for (int64_t j=i;j<len;j++) SPutCharCpp(_dst,' ',_buf);
+}
+
 static void OutStr(CPrintOut &out, const char *text, CPrintFmt fmt)
 {
   size_t len = text ? StrLen(text) : 0, width = fmt.width > 0 ? fmt.width : 0;
@@ -391,6 +421,20 @@ static void OutUnquote(CPrintOut &out, const char *text, unsigned flags)
     }
     out.Put(ch);
   }
+}
+
+extern "C" char *MPrintQCpp(const char *ptr,int64_t flags)
+{
+  CPrintOut out(nullptr);
+  OutQuote(out,ptr,flags);
+  return out.Finish();
+}
+
+extern "C" char *MPrintqCpp(const char *ptr,int64_t flags)
+{
+  CPrintOut out(nullptr);
+  OutUnquote(out,ptr,flags);
+  return out.Finish();
 }
 
 static void OutDateTime(CPrintOut &out, uint64_t value, bool date)
@@ -673,12 +717,7 @@ static void OutFormatted(CPrintOut &out, char kind, CPrintFmt fmt,
   case 'q':
   case 'Q': {
     auto *src = reinterpret_cast<const char *>(args.Take());
-    CPrintOut quoted(nullptr);
-    if (kind == 'Q')
-      OutQuote(quoted, src, fmt.flags);
-    else
-      OutUnquote(quoted, src, fmt.flags);
-    allocated = quoted.Finish();
+    allocated=kind=='Q'?MPrintQCpp(src,fmt.flags):MPrintqCpp(src,fmt.flags);
     text = allocated;
     break;
   }

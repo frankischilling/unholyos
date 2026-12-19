@@ -26,6 +26,7 @@ KERNEL_CXXFLAGS += -mllvm -enable-machine-outliner=always
 endif
 
 ASM_SRC := Kernel/KStart16.asm Kernel/KStart32.asm Kernel/KStart64.asm Kernel/KUtils.asm Kernel/KeyDev.asm \
+	Kernel/FunSeg.asm Kernel/QSort.asm Kernel/StrPrint.asm \
 	Kernel/KHashA.asm Kernel/KMathA.asm Kernel/KMathB.asm Kernel/StrA.asm Kernel/Compress.asm Kernel/KInts.asm Kernel/KMisc.asm Kernel/KDbg.asm Kernel/KExcept.asm Kernel/KLoad.asm Kernel/KExts.asm Kernel/Sched.asm Kernel/KTask.asm Kernel/MultiProc.asm Kernel/Job.asm Kernel/PCIBIOS.asm \
 	$(KERNEL_MEM_ASM) $(KERNEL_BLKDEV_ASM) $(KERNEL_SERIAL_ASM) $(KERNEL_BOOT_ASM) $(ADAM_BLKDEV_ASM) Adam/Training.asm Adam/Win.asm \
 	Adam/ASnd.asm Adam/Snd/SndMath.asm Adam/Snd/SndMusic.asm Adam/Snd/SndEffects.asm Adam/Gr/GrAsm.asm Adam/Gr/GrDC.asm Adam/Gr/GrPrimatives.asm Adam/Gr/GrTextBase.asm Adam/Gr/GrScrn.asm Adam/Gr/ScrnCast.asm Adam/Gr/SpriteNew.asm Adam/Gr/GrSpritePlot.asm \
@@ -456,6 +457,7 @@ FRAME_PTR_TEST_ISO := $(BUILD)/frame-ptr-test.iso
 STRINGS_TEST_ISO := $(BUILD)/strings-test.iso
 STRINGS_PROBES := Linux/Fixtures/StrScanProbe.HC Linux/Fixtures/DocScanProbe.HC Linux/Fixtures/StringUtilitiesProbe.HC Linux/Fixtures/StrPrintFlagsProbe.HC \
 	Linux/Fixtures/FloatScanProbe.HC Linux/Fixtures/DateScanProbe.HC Linux/Fixtures/StringCompareProbe.HC Linux/Fixtures/WildMatchProbe.HC
+STRINGS_PROBES += $(addprefix Linux/Fixtures/,PrintBufProbe.HC SortEntryProbe.HC SegEntryProbe.HC)
 STARTUP_FIXTURE := Linux/Fixtures/StartOS.HC.Z
 STARTUP_DOC := Doc/Start.DD
 PCI_DEV_FILE := Misc/PCIDevices.DD

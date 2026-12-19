@@ -99,6 +99,11 @@ static void QSort2a(uint8_t *base,int64_t num,const CSortCompare &compare)
     QSort2a(base+left*width,i,compare);
 }
 
+extern "C" void QSort2aCpp(uint8_t *base,int64_t num,uintptr_t fp_compare)
+{
+  if (num>0) QSort2a(base,num,{nullptr,fp_compare});
+}
+
 template <size_t FixedWidth = 0>
 static void QSort2b(uint8_t *base,int64_t num,size_t record_width,
                     const CSortCompare &compare,uint8_t *tmp)
@@ -135,6 +140,13 @@ static void QSort2b(uint8_t *base,int64_t num,size_t record_width,
   i=num-left/step;
   if (1<i && i<num)
     QSort2b<FixedWidth>(base+left,i,width,compare,tmp);
+}
+
+extern "C" void QSort2bCpp(uint8_t *base,int64_t num,int64_t width,
+                          uintptr_t fp_compare,uint8_t *tmp)
+{
+  if (num>0 && width>0)
+    QSort2b(base,num,width,{nullptr,fp_compare},tmp);
 }
 
 static void QSort(uint8_t *base,int64_t num,size_t width,

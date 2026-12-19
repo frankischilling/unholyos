@@ -141,7 +141,13 @@ constexpr CTextProbe string_probes[]{
     {"date-scan", "/DateScanProbe.HC", "/DateScanProbe.BIN.Z", "DS boundary ",
      "Date scan ", date_scan_output},
     {"string-compare", "/StringCompareProbe.HC", "/StringCompareProbe.BIN.Z",
-     "SC empty ", "SC DONE", string_compare_output}};
+     "SC empty ", "SC DONE", string_compare_output},
+    {"print-buffers", "/PrintBufProbe.HC", "/PrintBufProbe.BIN.Z",
+     "Print buffers ", "DONE", "Print buffers 3F DONE\n", {}, true},
+    {"sort-entries", "/SortEntryProbe.HC", "/SortEntryProbe.BIN.Z",
+     "Sort entries ", "DONE", "Sort entries F DONE\n", {}, true},
+    {"segment-calls", "/SegEntryProbe.HC", "/SegEntryProbe.BIN.Z",
+     "Segment calls ", "DONE", "Segment calls FF DONE\n", {}, true}};
 
 static std::string TextProbeOutput(std::string_view serial,
                                    const CTextProbe &probe, const char *path)

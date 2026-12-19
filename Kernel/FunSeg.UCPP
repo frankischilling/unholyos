@@ -2,7 +2,7 @@
 #include "NativeSourceMap.UHPP"
 #include "../Adam/DolDoc/DolDoc.UHPP"
 
-static bool HasLower(const char *name)
+extern "C" int64_t HasLowerCpp(const char *name)
 {
   for (; *name; name++)
     if (*name >= 'a' && *name <= 'z')
@@ -10,7 +10,8 @@ static bool HasLower(const char *name)
   return false;
 }
 
-static bool FunSourceRange(const CHashFun &fun,uintptr_t &first,uintptr_t &end)
+static bool FunSourceRange(const CHashFun &fun,uintptr_t &first,uintptr_t &end,
+                           bool native=true)
 {
   const auto *info=static_cast<const CDbgInfo *>(fun.cls.sym.dbg_info);
   if (!info || info->max_line<info->min_line)
@@ -18,11 +19,11 @@ static bool FunSourceRange(const CHashFun &fun,uintptr_t &first,uintptr_t &end)
   const auto *body=reinterpret_cast<const uint32_t *>(info)+2;
   first=body[0];
   end=body[uint64_t(info->max_line)-info->min_line+1];
-  return first && first<end;
+  return !native || (first && first<end);
 }
 
-static void HashFunSegFind(const CHashTable &table, uintptr_t addr,
-                           uint64_t &offset, const CHash *&symbol)
+static void HashFunSegFind(const CHashTable &table,uintptr_t addr,uint8_t &has_lower,
+                           uint64_t &offset,const CHash *&symbol,bool native)
 {
   for (int64_t i = 0; i <= table.mask; i++)
     for (auto *entry = table.body[i]; entry; entry = entry->next) {
@@ -35,7 +36,7 @@ static void HashFunSegFind(const CHashTable &table, uintptr_t addr,
         addr0 = reinterpret_cast<uintptr_t>(fun->exe_addr);
         uintptr_t first,end;
         // A native entry may dispatch to a separately compiled HolyC body.
-        if (FunSourceRange(*fun,first,end) && first<=addr && addr<end)
+        if (native && FunSourceRange(*fun,first,end) && first<=addr && addr<end)
           addr0=first;
       } else if (entry->type & HTT_EXPORT_SYS_SYM)
         addr0 = reinterpret_cast<const CHashExport *>(entry)->val;
@@ -46,12 +47,18 @@ static void HashFunSegFind(const CHashTable &table, uintptr_t addr,
       auto delta = addr - addr0;
       if (delta < offset ||
           (delta == offset &&
-           (!symbol || !HasLower(symbol->str) ||
-            (is_fun && (symbol->type & HTT_EXPORT_SYS_SYM))))) {
+           (!has_lower || (is_fun && symbol && (symbol->type & HTT_EXPORT_SYS_SYM))))) {
+        has_lower=HasLowerCpp(entry->str);
         symbol = entry;
         offset = delta;
       }
     }
+}
+
+extern "C" void HashFunSegFindCpp(const CHashTable *h,uintptr_t addr,uint8_t *has_lower,
+                                 uint64_t *best,const CHash **res)
+{
+  HashFunSegFind(*h,addr,*has_lower,*best,*res,false);
 }
 
 const CHash *FunSegFind(uintptr_t addr, uint64_t &offset)
@@ -61,9 +68,10 @@ const CHash *FunSegFind(uintptr_t addr, uint64_t &offset)
     return nullptr;
 
   const CHash *symbol = nullptr;
+  uint8_t has_lower=0;
   auto find_in_task = [&](const CTask &task) {
     for (auto *table = task.hash_table; table; table = table->next)
-      HashFunSegFind(*table, addr, offset, symbol);
+      HashFunSegFind(*table,addr,has_lower,offset,symbol,true);
   };
   if (IsDbgModeCpp()) {
     if (cpu_structs)
@@ -88,15 +96,15 @@ extern "C" const CHash *FunSegFindCpp(uintptr_t addr, uint64_t *offset)
   return FunSegFind(addr, offset ? *offset : unused);
 }
 
-static void FunSegCacheAdd(const CHash *sym,uintptr_t addr)
+static void FunSegCacheAdd(const CHash *sym,uintptr_t addr,bool native)
 {
   if (!dbg.fun_seg_cache || !sym || !(sym->type&HTT_FUN))
     return;
   const auto &fun=*reinterpret_cast<const CHashFun *>(sym);
   uintptr_t first,end;
-  if (!FunSourceRange(fun,first,end))
+  if (!FunSourceRange(fun,first,end,native))
     return;
-  if (first!=reinterpret_cast<uintptr_t>(fun.exe_addr) &&
+  if (native && first!=reinterpret_cast<uintptr_t>(fun.exe_addr) &&
       (addr<first || addr>=end))
     return;
 
@@ -112,6 +120,11 @@ static void FunSegCacheAdd(const CHash *sym,uintptr_t addr)
   MemCpy(entry.str,sym->str,len);
   entry.str[len]=0;
   entry.time_stamp=tSCpp();
+}
+
+extern "C" void FunSegCacheAddCpp(const CHash *sym,uintptr_t addr)
+{
+  FunSegCacheAdd(sym,addr,false);
 }
 
 static const char *FunSegCacheFind(uintptr_t addr,uint64_t &offset)
@@ -135,6 +148,11 @@ static const char *FunSegCacheFind(uintptr_t addr,uint64_t &offset)
   return nullptr;
 }
 
+extern "C" const char *FunSegCacheFindCpp(uintptr_t addr,uint64_t *offset)
+{
+  return FunSegCacheFind(addr,*offset);
+}
+
 char *StrPrintFunSeg(uintptr_t addr,int64_t field_len,unsigned flags)
 {
   if (!(flags&PRTF_TRUNCATE))
@@ -148,7 +166,7 @@ char *StrPrintFunSeg(uintptr_t addr,int64_t field_len,unsigned flags)
     if (str)
       is_fun=addr!=reinterpret_cast<uintptr_t>(SYS_IDLE_PT);
     else if (const auto *sym=FunSegFind(addr,offset)) {
-      FunSegCacheAdd(sym,addr);
+      FunSegCacheAdd(sym,addr,true);
       str=sym->str;
       is_fun=sym->type&HTT_FUN;
     }
@@ -182,6 +200,14 @@ char *StrPrintFunSeg(uintptr_t addr,int64_t field_len,unsigned flags)
                             args+!field_len);
   Free(fun_name);
   return result;
+}
+
+extern "C" void StrPrintFunSegCpp(char *buf,uintptr_t addr,int64_t field_len,int64_t flags)
+{
+  if (auto *str=StrPrintFunSeg(addr,field_len,flags)) {
+    StrCpyCpp(buf,str);
+    Free(str);
+  }
 }
 
 static int64_t LineFromMap(const CDbgInfo &dbg_info, uintptr_t addr,

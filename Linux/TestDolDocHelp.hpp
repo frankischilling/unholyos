@@ -439,6 +439,14 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:SizeRep1","Adam/Opt/Utils/LineRep.HC");
   verify_source("MN:SizeRep2","Adam/Opt/Utils/LineRep.HC");
   verify_source("MN:SizeRep","Adam/Opt/Utils/LineRep.HC");
+  test.vm.ResetDeadline(90s);
+  for (const char *name:{"SPutChar","OutStr","MPrintQ","MPrintq"})
+    verify_source(std::string("MN:")+name,"Kernel/StrPrint.asm");
+  verify_source("MN:ArcDetermineCompressionType","Kernel/Compress.asm");
+  for (const char *name:{"QSort2a","QSort2b"})
+    verify_source(std::string("MN:")+name,"Kernel/QSort.asm");
+  for (const char *name:{"HasLower","HashFunSegFind","FunSegCacheAdd","FunSegCacheFind","StrPrintFunSeg"})
+    verify_source(std::string("MN:")+name,"Kernel/FunSeg.asm");
   test.enter_setup(R"(Ed("MN:CopyTree2");)");
   test.wait_text("I64 CopyTree2(CDirEntry *tmpde");
   test.key("shift-esc");

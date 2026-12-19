@@ -58,6 +58,9 @@ $(eval $(call probe_project,StrScanProbe,StrScan,$(STRINGS_TEST_ISO) $(STARTUP_T
 $(eval $(call probe_project,StringUtilitiesProbe,StrFind MStrUtil,$(STRINGS_TEST_ISO) $(STARTUP_TEST_ISO)))
 $(eval $(call probe_project,WildMatchProbe,WildMatch,$(STRINGS_TEST_ISO) $(STARTUP_TEST_ISO)))
 $(eval $(call probe_project,StringCompareProbe,StrICmp StrNCmp StrNICmp,$(STRINGS_TEST_ISO) $(STARTUP_TEST_ISO)))
+$(eval $(call probe_project,PrintBufProbe,SPutChar OutStr MPrintQ MPrintq ArcDetermineCompressionType,$(STRINGS_TEST_ISO) $(STARTUP_TEST_ISO)))
+$(eval $(call probe_project,SortEntryProbe,QSort2a QSort2b,$(STRINGS_TEST_ISO) $(STARTUP_TEST_ISO)))
+$(eval $(call probe_project,SegEntryProbe,HasLower HashFunSegFind FunSegCacheAdd FunSegCacheFind StrPrintFunSeg,$(STRINGS_TEST_ISO) $(STARTUP_TEST_ISO)))
 BOOT_PROBE_FILES += $(addprefix Linux/Fixtures/,LateImportDecls.HC ShortJumpForward.HC ShortJumpBackward.HC BinFileMissing.HC BinFileMalformed.HC)
 BOOT_CFG_TEST_MEDIA := $(addprefix $(BUILD)/,kernel-cfg-test.iso kernel-cfg-ide-test.iso kernel-cfg-explicit-ide-test.iso)
 
