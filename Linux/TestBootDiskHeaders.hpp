@@ -94,7 +94,12 @@ constexpr JobHeaders::CBinding paths[]{
     {"DrvMap","BlkDev/DskDrv.HC.Z,252","File/Cmd Line (Typically);Cmd Line (Typically);Install",FF_RET1,2,true},
     {"DrvRep","BlkDev/DskDrv.HC.Z,331","Info;File/Cmd Line (Typically);Cmd Line (Typically);Install",0,0,true}};
 
+constexpr char mount_index[]="Install;File/Cmd Line (Typically);Cmd Line (Typically);";
 constexpr JobHeaders::CBinding commands[]{
+    {"Mount2","Mount.HC.Z,2",mount_index,FF_RET1,3,false},
+    {"Mount","Mount.HC.Z,138",mount_index,FF_RET1,1,true},
+    {"Unmount","Mount.HC.Z,143",mount_index,FF_RET1,1,true},
+    {"MountFile","Mount.HC.Z,148",mount_index,FF_RET1,1,true},
     {"DBlk","ADskA.HC.Z,2","File/Cmd Line (Typically);Cmd Line (Typically)",FF_RET1,2,true},
     {"DClus","ADskA.HC.Z,21","File/Cmd Line (Typically);Cmd Line (Typically)",FF_RET1,3,true},
     {"Dump","ADskA.HC.Z,42","File/Cmd Line (Typically);Cmd Line (Typically)",FF_RET1,2,true},
@@ -130,6 +135,7 @@ constexpr JobHeaders::CBinding reports[]{
 
 constexpr char check_index[]="Info;File/Cmd Line (Typically);Cmd Line (Typically)";
 constexpr JobHeaders::CBinding checks[]{
+    {"DskPrt","DskPrt.HC,13","Install;File/Cmd Line (Typically);Cmd Line (Typically)",FF_DOT_DOT_DOT,1,true},
     {"ChkDskConfirm","DskChk.HC,2",check_index,FF_RET1,2,false},
     {"RedSeaChkDskLst","DskChk.HC,13",check_index,FF_RET1,6,false},
     {"RedSeaChkDsk","DskChk.HC,47",check_index,FF_RET1,3,false},

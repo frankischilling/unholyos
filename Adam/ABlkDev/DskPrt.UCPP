@@ -1,4 +1,4 @@
-#include "../../Kernel/KernelB.UHPP"
+#include "DskPrt.UHPP"
 #include "../../Kernel/BlkDev/DskAddDev.UHPP"
 
 extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);
@@ -8,16 +8,6 @@ extern "C" void FmtCpp(uint8_t drv_let,uint8_t quick,uint8_t confirm,int64_t typ
 extern "C" uint64_t MountCpp(uint8_t caller_is_prtdsk);
 
 namespace {
-
-constexpr int64_t ROUND_DRV_TO=63*255;
-constexpr int64_t DRV_HEADER=63;
-
-struct CPlannedDrv
-{
-  CPlannedDrv *next,*last;
-  int64_t size;
-  bool pri;
-};
 
 int64_t FloorDrv(int64_t size)
 {
@@ -49,7 +39,7 @@ extern "C" int64_t DskPrtCpp(uint8_t drv_let,int64_t argc,const uint64_t *argv)
        "If you use this, it may, in fact,\n"
        "make your hard drive impossible\n"
        "to repartition with other operating\n"
-       "systems until you set block zero to zero\n"
+       "until you set block zero to zero\n"
        "with $LK,\"BootMHDZero\",\"MN:BootMHDZero\"$()\n\n\n"
        "Continue");
   if (!argc && !YorNCpp())

@@ -45,8 +45,14 @@ static int TestDskPrt(int argc,char **argv,std::string_view mode)
         DriveCharacterGraphics(vm, run, "", true, false, false, false, false,
                                false, false, false, false,
                                std::span(&probe, 1));
-      else
-        CheckBootSourceProbe(vm.Boot(run / "serial.log"), probe, run);
+      else {
+        auto output=vm.Boot(run / "serial.log");
+        CheckBootSourceProbe(output, probe, run);
+        if (std::string_view(phase)!="reboot")
+          Check(output.find("to repartition with other operating\n"
+                            "until you set block zero to zero\n")!=output.npos,
+                "Partition warning differs from DskPrt.HC");
+      }
       vm.Quit();
     };
     if (!reference && !source) {

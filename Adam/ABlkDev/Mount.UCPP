@@ -98,24 +98,15 @@ extern "C" uint64_t Mount2Cpp(uint8_t boot_drv_let,CDoc *_doc,uint8_t caller_is_
         PutS("Blks of 512 bytes:");
         GetSCpp(blks_buf,STR_LEN,true);
         break;
-      case BDT_ISO_FILE_READ: {
-        auto *entered=GetStrCpp("File Name:",nullptr,0);
-        if (entered && *entered)
-          filename=FileNameAbs(entered,*CurrentTask());
-        Free(entered);
+      case BDT_ISO_FILE_READ:
+        filename=GetStrCpp("File Name:",nullptr,0);
         break;
-      }
       case BDT_ATA:
         prt_num=GetI64Cpp("Partition Num (Default=All):",prt_num,INT64_MIN,INT64_MAX);
         [[fallthrough]];
       case BDT_ATAPI:
         MountPorts(type,boot_drv_let,base0_buf,base1_buf,unit);
         break;
-    }
-    if (type==BDT_ISO_FILE_READ && !filename) {
-      if (!_doc)
-        DocDelCpp(doc);
-      return res;
     }
     const uint64_t slot[]={drv_let,uint64_t(type),uint64_t(unit)};
     DocPrintCpp(doc,"bd=BlkDevNextFreeSlot('%C',%d);bd->unit=%d;\n",3,slot);
@@ -132,10 +123,20 @@ extern "C" uint64_t Mount2Cpp(uint8_t boot_drv_let,CDoc *_doc,uint8_t caller_is_
         break;
       }
       case BDT_ISO_FILE_READ: {
-        const uint64_t file[]={reinterpret_cast<uintptr_t>(filename)};
+        uint64_t error=0;
+        auto *filename2=filename?FileNameAbsChecked(filename,*CurrentTask(),0,error):nullptr;
+        Free(filename);
+        if (!filename2) {
+          if (!_doc)
+            DocDelCpp(doc);
+          if (error)
+            RaiseHolyC(error);
+          return res;
+        }
+        const uint64_t file[]={reinterpret_cast<uintptr_t>(filename2)};
         DocPrintCpp(doc,"bd->file_dsk_name=AStrNew(\"%s\");\n",1,file);
         DocPrintCpp(doc,"bd->drv_offset=19<<2+(DVD_BLK_SIZE*2+DVD_BOOT_LOADER_SIZE)/BLK_SIZE;\n",0,nullptr);
-        Free(filename);
+        Free(filename2);
         break;
       }
       case BDT_ATA:
@@ -198,11 +199,20 @@ extern "C" uint64_t MountFileCpp(const char *filename)
 {
   if (!filename || !adam_task)
     return 0;
-  uint8_t letter=DrvNextFreeLetCpp('M');
+  uint64_t error=0;
   auto *with_ext=ExtDftCpp(filename,"ISO.C");
-  auto *absolute=with_ext?FileNameAbs(with_ext,*CurrentTask()):nullptr;
+  auto *absolute=with_ext?FileNameAbsChecked(with_ext,*CurrentTask(),0,error):nullptr;
   Free(with_ext);
-  auto *name=absolute?StrNew(absolute,adam_task->data_heap):nullptr;
+  if (error)
+    RaiseHolyC(error);
+  if (!absolute)
+    return 0;
+  uint8_t letter=DrvNextFreeLet('M');
+  if (!letter) {
+    Free(absolute);
+    RaiseHolyC(0x767244); // Drv
+  }
+  auto *name=StrNew(absolute,adam_task->data_heap);
   Free(absolute);
   if (!name)
     return 0;

@@ -187,6 +187,22 @@ static int TestMount(int argc, char **argv, std::string_view mode)
         const auto config =
             test.visible(test.wait_text("config output 1 DONE"));
         std::ofstream(run / "config.txt") << config;
+
+        test.cmd("DocClear(,1);CDoc *badcfg=DocNew;I64 mount_err=0;");
+        test.cmd("U0 BadMount(){try {Mount2('T',badcfg,FALSE);} catch {"
+                 "mount_err=Fs->except_ch;Fs->catch_except=TRUE;}}");
+        test.cmd("BadMount;");
+        test.wait_text("to exit):");
+        test.key("n");
+        test.wait_text("File Name:");
+        test.type("C:/Bad%s.ISO.C");
+        test.key("ret");
+        test.cmd(R"("Mount error %d DONE\n",mount_err=='StrPrint';)");
+        test.wait_text("error 1 DONE");
+        test.cmd(R"(U8 *partial=DocSave(badcfg);"Mount partial %d DONE\n",)"
+                 R"(StrMatch("BlkDevNextFreeSlot",partial)>0&&!StrMatch("file_dsk_name",partial);)"
+                 "Free(partial);DocDel(badcfg);");
+        std::ofstream(run / "partial.txt") << test.visible(test.wait_text("partial 1 DONE"));
       } else {
         const auto before_auto = FileRead(disk);
         test.cmd(

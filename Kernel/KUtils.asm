@@ -104,7 +104,7 @@ GLOBAL DrvTextAttrGetHC
 GLOBAL DrvRepHC
 GLOBAL BlkDevChkHC
 GLOBAL Let2BlkDevHC
-GLOBAL Mount2HC,MountHC,UnmountHC,MountFileHC,GetBaseUnitHC
+GLOBAL GetBaseUnitHC
 GLOBAL CdHC,IsDirHC,DirHC,PutDirLinkHC,FilesFindHC,FileFindHC,FilesFindMatchHC
 GLOBAL DirEntryDelHC,DirEntryDel2HC,DirTreeDelHC,DirTreeDel2HC
 GLOBAL ClusNumNextHC
@@ -130,7 +130,6 @@ GLOBAL FSizeHC,FOpenHC,FCloseHC,FSetClusHC,FBlkReadHC,FBlkWriteHC
 GLOBAL FmtHC
 GLOBAL FileAttrHC,CopySingleHC
 GLOBAL DelHC,DirMkHC,ScanFlagsHC
-GLOBAL DskPrtHC
 GLOBAL ATARepHC,ATARepFindHC,ATAIDDrvsHC,ATAMountHC,MountIDEAutoHC
 GLOBAL ATAPIStartStopHC,ATAProbeHC
 GLOBAL CompressBufHC,ExpandBufHC
@@ -410,7 +409,7 @@ EXTERN DrvTextAttrGetCpp
 EXTERN DrvRepCpp
 EXTERN BlkDevChkCpp
 EXTERN Let2BlkDevCpp
-EXTERN Mount2Cpp,MountCpp,UnmountCpp,MountFileCpp,GetBaseUnitCpp
+EXTERN GetBaseUnitCpp
 EXTERN CdGuestCpp,IsDirGuestCpp,DirGuestCpp,PutDirLinkCpp,FilesFindGuestCpp,FileFindCpp,FilesFindMatchCpp
 EXTERN DirEntryDelCpp,DirEntryDel2Cpp,DirTreeDelCpp,DirTreeDel2Cpp
 EXTERN ClusNumNextCpp
@@ -446,7 +445,6 @@ EXTERN FmtCpp
 EXTERN FSizeCpp,FOpenGuestCpp,FCloseGuestCpp,FSetClusCpp,FBlkReadGuestCpp,FBlkWriteGuestCpp
 EXTERN FileAttrCpp,CopySingleCpp
 EXTERN DelGuestCpp,DirMkGuestCpp,ScanFlagsCpp
-EXTERN DskPrtCpp
 EXTERN MacInfoCpp,WebCamPreviewCpp
 GLOBAL MacInfoHC,WebCamPreviewHC
 EXTERN EFIStretchCpp,EFIDimCpp
@@ -847,11 +845,7 @@ HOLYC_CPP DrvTextAttrGetHC,DrvTextAttrGetCpp,1
 HOLYC_CPP DrvRepHC,DrvRepCpp,0
 HOLYC_CPP BlkDevChkHC,BlkDevChkCpp,2
 HOLYC_CPP Let2BlkDevHC,Let2BlkDevCpp,2
-HOLYC_CPP Mount2HC,Mount2Cpp,3
-HOLYC_CPP MountHC,MountCpp,1
 HOLYC_CPP GetBaseUnitHC,GetBaseUnitCpp,1
-HOLYC_CPP UnmountHC,UnmountCpp,1
-HOLYC_CPP MountFileHC,MountFileCpp,1
 HOLYC_CPP CdHC,CdGuestCpp,2
 HOLYC_CPP IsDirHC,IsDirGuestCpp,1
 HOLYC_CPP DirHC,DirGuestCpp,2
@@ -935,7 +929,6 @@ HOLYC_CPP ArcExpandBufHC,ArcExpandBufCpp,1
 HOLYC_CPP ArcCtrlNewHC,ArcCtrlNewCpp,2
 HOLYC_CPP ArcCtrlDelHC,ArcCtrlDelCpp,1
 HOLYC_CPP DirMkHC,DirMkGuestCpp,2
-HOLYC_PRINT DskPrtHC,DskPrtCpp,1
 HOLYC_CPP ATARepHC,ATARepCpp,3
 HOLYC_CPP ATARepFindHC,ATARepFindCpp,2
 HOLYC_CPP ATAIDDrvsHC,ATAIDDrvsCpp,3

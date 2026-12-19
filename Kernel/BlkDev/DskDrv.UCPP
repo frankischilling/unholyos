@@ -580,7 +580,7 @@ extern "C" CDrv *DrvMakeFreeSlotCpp(uint8_t drv_let)
   return res;
 }
 
-extern "C" uint64_t DrvNextFreeLetCpp(uint8_t first_drv_let)
+uint8_t DrvNextFreeLet(uint8_t first_drv_let)
 {
   int64_t i=Let2LetCpp(first_drv_let)-'A',
           type=Let2BlkDevTypeCpp(first_drv_let);
@@ -592,6 +592,13 @@ extern "C" uint64_t DrvNextFreeLetCpp(uint8_t first_drv_let)
         return i+'A';
       }
     } while (++i<static_cast<int64_t>(DRVS_NUM));
+  return 0;
+}
+
+extern "C" uint64_t DrvNextFreeLetCpp(uint8_t first_drv_let)
+{
+  if (auto letter=DrvNextFreeLet(first_drv_let))
+    return letter;
   RaiseHolyC(0x767244); // Drv
 }
 

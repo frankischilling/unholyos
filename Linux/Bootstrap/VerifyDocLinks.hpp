@@ -183,6 +183,10 @@ static void VerifyDocLinks(const CFiles &dvd)
   check("Doc/Source/Adam/ABlkDev/ADskB.HC,133","FF");
   check("Doc/Source/Adam/ABlkDev/ADskB.HC,150","Zip");
   check("Doc/Source/Adam/ABlkDev/ADskB.HC,170","Unzip");
+  check("Doc/Source/Adam/ABlkDev/Mount.HC,2","Mount2");
+  check("Doc/Source/Adam/ABlkDev/Mount.HC,138","Mount");
+  check("Doc/Source/Adam/ABlkDev/Mount.HC,143","Unmount");
+  check("Doc/Source/Adam/ABlkDev/Mount.HC,148","MountFile");
   check("Adam/Opt/Utils/LineRep.HC,3","LineRep1");
   check("Adam/Opt/Utils/LineRep.HC,23","LineRep2");
   check("Adam/Opt/Utils/LineRep.HC,36","LineRep");
@@ -206,6 +210,7 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "CPlannedDrv\tAdam/ABlkDev/DskPrt.HC,6",
                            "ROUND_DRV_TO\tAdam/ABlkDev/DskPrt.HC,3",
                            "DRV_HEADER\tAdam/ABlkDev/DskPrt.HC,4",
+                           "DskPrt\tAdam/ABlkDev/DskPrt.HC,13",
                            "ChkDskConfirm\tAdam/ABlkDev/DskChk.HC,2",
                            "RedSeaChkDskLst\tAdam/ABlkDev/DskChk.HC,13",
                            "RedSeaChkDsk\tAdam/ABlkDev/DskChk.HC,47",
@@ -632,16 +637,22 @@ static void VerifyDocLinks(const CFiles &dvd)
     Require(path && std::string_view(path).starts_with(row.substr(tab+1)+","),
             "Wrong native source for "+row);
   }
+  auto disk_source=[&](const std::string &name,const std::string &file) {
+    auto *cpp=lookup(name+"Cpp");
+    auto *adapter=lookup(name+"HC");
+    const std::string base="Adam/ABlkDev/"+file;
+    Require(cpp && std::string_view(cpp).starts_with(base+".UCPP,") &&
+            adapter && std::string_view(adapter).starts_with(base+".asm,"),
+            "Wrong disk implementation for "+name);
+  };
   for (const char *name:{"ChkDskConfirm","RedSeaChkDskLst","RedSeaChkDsk",
                          "FAT32ChkDskLst","FAT32ChkDsk","DskChk","RedSeaDrvView",
                          "FAT32DrvView","DrvView","DskView","RedSeaUnusedDrvSpace",
-                         "FAT32UnusedDrvSpace","DrvUnused"}) {
-    auto *cpp=lookup(std::string(name)+"Cpp");
-    auto *adapter=lookup(std::string(name)+"HC");
-    Require(cpp && std::string_view(cpp).starts_with("Adam/ABlkDev/DskChk.UCPP,") &&
-            adapter && std::string_view(adapter).starts_with("Adam/ABlkDev/DskChk.asm,"),
-            std::string("Wrong disk check implementation for ")+name);
-  }
+                         "FAT32UnusedDrvSpace","DrvUnused"})
+    disk_source(name,"DskChk");
+  disk_source("DskPrt","DskPrt");
+  for (const char *name:{"Mount2","Mount","Unmount","MountFile"})
+    disk_source(name,"Mount");
   std::istringstream help(text("Doc/Source/Topics.DD"));
   std::string row;
   while (std::getline(help,row)) {

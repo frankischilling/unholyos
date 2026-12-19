@@ -144,7 +144,16 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.enter_setup(R"(Ed("MN:FAT32ChkDskLstHC");)");
   test.wait_text("HOLYC_CPP FAT32ChkDskLstHC,FAT32ChkDskLstCpp,6");
   test.key("shift-esc");
-  verify_source("MN:ROUND_DRV_TO","Adam/ABlkDev/DskPrt.HC");
+  for (const char *name:{"ROUND_DRV_TO","DRV_HEADER","CPlannedDrv","DskPrt"})
+    verify_source(std::string("MN:")+name,"Adam/ABlkDev/DskPrt.HC");
+  for (const char *name:{"Mount2","Mount","Unmount","MountFile"})
+    verify_source(std::string("MN:")+name,"Doc/Source/Adam/ABlkDev/Mount.HC.Z");
+  test.enter_setup(R"(Ed("MN:DskPrtHC");)");
+  test.wait_text("HOLYC_PRINT DskPrtHC,DskPrtCpp,1");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("MN:MountFileHC");)");
+  test.wait_text("HOLYC_CPP MountFileHC,MountFileCpp,1,1");
+  test.key("shift-esc");
   verify_source("MN:ChkDsk","Doc/Source/Adam/ABlkDev/ChkDsk.HC.Z");
   verify_source("FI:::/Doc/Source/Adam/Gr/GrMV.HC","Doc/Source/Adam/Gr/GrMV.HC.Z");
   test.enter_setup(R"(Ed("MN:RedSeaUnusedDrvSpace");)");

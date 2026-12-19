@@ -1,0 +1,18 @@
+#pragma once
+
+#include "../../Kernel/KernelB.UHPP"
+
+// Terry A. Davis, Adam/ABlkDev/DskPrt.HC
+constexpr int64_t ROUND_DRV_TO=63*255;
+constexpr int64_t DRV_HEADER=63;
+
+struct __attribute__((packed)) CPlannedDrv
+{
+  CPlannedDrv *next,*last;
+  int64_t size;
+  bool pri;
+};
+
+static_assert(sizeof(CPlannedDrv)==25 && offsetof(CPlannedDrv,next)==0 &&
+              offsetof(CPlannedDrv,last)==8 && offsetof(CPlannedDrv,size)==16 &&
+              offsetof(CPlannedDrv,pri)==24);

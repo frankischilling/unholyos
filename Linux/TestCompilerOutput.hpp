@@ -1228,7 +1228,10 @@ constexpr std::string_view adsk_tree_exceptions[]{
     "Drv","Drv","Drv","Drv","Drv","Drv","Drv","Drv","Drv","Drv","Drv"};
 constexpr std::string_view check_drive_exceptions[]{
     "Drv","Drv","Drv","Drv","Drv","Drv","Drv","Drv","Drv","Drv"};
+constexpr std::string_view partition_exceptions[]{"Drv","Drv","StrPrint","StrPrint"};
 constexpr CTextProbe cluster_entry_probes[]{
+    {"partition-decl", "/PartitionDeclProbe.HC", "", "Partition declarations ",
+     "DONE", "Partition declarations 1FFF DONE\n", partition_exceptions, true},
     {"disk-decl", "/DskChkDeclProbe.HC", "", "Disk declarations ",
      "DONE", "Disk declarations 7FFF 3FF DONE\n", check_drive_exceptions, true},
     {"adsk-decl", "/ADskDeclProbe.HC", "", "Adam declarations ",
