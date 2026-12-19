@@ -1,5 +1,9 @@
 // Raw IDE calls in Terry A. Davis's Kernel/BlkDev/DskATA.HC.
 // The primary master is the test runner's private 4 MiB disk.
+#assert SYS_TIMER_FREQ==1201471 && SYS_TIMER0_PERIOD==1192
+#assert HPET_GCAP_ID==0xFED00000 && HPET_GEN_CONF==0xFED00010
+#assert HPET_MAIN_CNT==0xFED000F0
+
 Bool ATACmdSymbol(U8 *name,I64 addr)
 {
   CHashExport *e=HashFind(name,Fs->hash_table,HTT_EXPORT_SYS_SYM);

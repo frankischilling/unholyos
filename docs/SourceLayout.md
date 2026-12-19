@@ -1508,6 +1508,11 @@ tick. The HolyC `SysTimerRead` entry restores the caller's interrupt
 flag. `PITTimerProbe.HC` checks the flag and holds the semaphore
 from another CPU to exercise both paths.
 
+HolyC timing expressions use the definitions of `SYS_TIMER_FREQ`,
+`SYS_TIMER0_PERIOD`, `HPET_GCAP_ID`, `HPET_GEN_CONF` and `HPET_MAIN_CNT`
+from `Kernel/KernelA.HH`. `ATACommandProbe.HC` checks the period,
+frequency and register addresses before testing command deadlines.
+
 `Kernel/KMisc.UCPP` exposes `PortNop`, `BCnt`, `HPET`, `SysDbg`, and
 `IsSysDbg` from Terry A. Davis's `Kernel/KMisc.HC`. The ATA command
 delay and the busy-wait fallback share the PIC mask read used by
