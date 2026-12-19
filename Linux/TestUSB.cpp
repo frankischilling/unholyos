@@ -1,6 +1,7 @@
 #include "../Kernel/SerialDev/KUSB.UHPP"
 #include "../Kernel/SerialDev/KUSBStorage.UHPP"
 #include "../Kernel/SerialDev/KUSBVideo.UHPP"
+#include "../Kernel/SerialDev/KUSBW541.UHPP"
 #include "../Kernel/SerialDev/Mouse.UHPP"
 #include <cassert>
 #include <cstdio>
@@ -90,6 +91,49 @@ static void TestCameraRoute()
   assert(W541Route(false,read,write) && route==other && writes==1);
   assert(W541Route(true,read,write) && route==(other|W541_CAMERA_ROUTE) && writes==2);
   assert(!W541Route(false,read,[](uint32_t) {}));
+}
+
+static void TestW541Hub()
+{
+  constexpr uint8_t ecdt[W541_ECDT_SIZE]{
+    0x45,0x43,0x44,0x54,0x52,0,0,0,1,0xEC,0x4C,0x45,0x4E,0x4F,0x56,0x4F,
+    0x54,0x50,0x2D,0x47,0x4E,0x20,0x20,0x20,0x80,0x22,0,0,0x50,0x54,0x45,0x43,
+    2,0,0,0,1,8,0,0,0x66,0,0,0,0,0,0,0,1,8,0,0,0x62,0,0,0,0,0,0,0,0,0,0,0,
+    0x11,0x5C,0x5F,0x53,0x42,0x2E,0x50,0x43,0x49,0x30,0x2E,0x4C,0x50,0x43,0x2E,0x45,0x43,0
+  };
+  assert(W541ECDT(ecdt));
+  std::vector<uint8_t> wrong(ecdt,ecdt+sizeof(ecdt));
+  wrong[16]++; wrong[9]--;
+  assert(!W541ECDT(wrong.data()));
+  wrong.assign(ecdt,ecdt+sizeof(ecdt));
+  wrong[52]++; wrong[9]--;
+  assert(!W541ECDT(wrong.data()));
+  wrong.assign(ecdt,ecdt+sizeof(ecdt));
+  wrong[24]++;
+  assert(!W541ECDT(wrong.data()));
+
+  std::vector<unsigned> ops;
+  unsigned waits=0,reads=0;
+  auto on=[&](uint8_t before,unsigned fail_at=0) {
+    ops.clear();
+    waits=reads=0;
+    return W541PowerHub([&](uint8_t mask,uint8_t expected) {
+      assert(mask==3 && expected<=1);
+      return ++waits!=fail_at;
+    },[&](uint8_t v) {ops.push_back(0x100|v);},
+      [&](uint8_t v) {ops.push_back(v);},
+      [&] {return reads++?uint8_t(before|0x10):before;});
+  };
+  auto p=on(0xA8);
+  assert(p.before==0xA8 && p.after==0xB8);
+  assert((ops==std::vector<unsigned>{0x180,0x3B,0x181,0x3B,0xB8,0x180,0x3B}));
+  p=on(0x18);
+  assert(p.before==0x18 && p.after==0x18 && (ops==std::vector<unsigned>{0x180,0x3B}));
+  p=on(0x08,1);
+  assert(p.after<0 && ops.empty());
+  p=on(0x08,6);
+  assert(p.before==0x08 && p.after<0 &&
+         (ops==std::vector<unsigned>{0x180,0x3B,0x181,0x3B}));
 }
 
 static void TestCameraWrap()
@@ -253,6 +297,7 @@ int main()
   TestScratch();
   TestCameraConnect();
   TestCameraRoute();
+  TestW541Hub();
   TestCameraWrap();
   TestCameraPause();
   TestISight();

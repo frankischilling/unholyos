@@ -1,5 +1,6 @@
 #include "../KernelB.UHPP"
 #include "KUSBVideo.UHPP"
+#include "KUSBW541.UHPP"
 
 extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);
 
@@ -163,6 +164,45 @@ unsigned Failure(unsigned step,uint32_t status)
   return step;
 }
 
+bool W541HubFirmware()
+{
+  if (PCIReadU32(0,31,0,0)!=0x8C4F8086)
+    return false;
+  // The W541's ECDT is in the low ACPI reclaimable range, aligned to
+  // 16 bytes. Don't probe addresses outside the firmware's memory map.
+  for (const auto &range:MEM_E820) {
+    if (range.type!=3 || range.base<0x100000 || range.base>=0x100000000ULL ||
+        range.len>0x100000 || range.len>0x100000000ULL-range.base)
+      continue;
+    const auto end=range.base+range.len;
+    for (auto addr=(range.base+15)&~15ULL;addr+W541_ECDT_SIZE<=end;addr+=16) {
+      const auto *table=reinterpret_cast<const uint8_t *>(addr);
+      if (W541ECDT(table))
+        return true;
+    }
+  }
+  return false;
+}
+
+CW541HubPower W541USBHubOn()
+{
+  auto wait=[](uint8_t mask,uint8_t expected) {
+    auto start=GetTSC(),limit=uint64_t(cnts.time_stamp_freq)/20;
+    do {
+      const auto status=InU8(W541_EC_STATUS);
+      if (status==0xFF)
+        return false;
+      if ((status&mask)==expected)
+        return true;
+      asm volatile("pause");
+    } while (GetTSC()-start<limit);
+    return false;
+  };
+  return W541PowerHub(wait,[](uint8_t v) {OutU8(W541_EC_STATUS,v);},
+                     [](uint8_t v) {OutU8(W541_EC_DATA,v);},
+                     [] {return InU8(W541_EC_DATA);});
+}
+
 unsigned Controller()
 {
   auto id=PCIReadU32(0,20,0,0);
@@ -209,6 +249,20 @@ unsigned Controller()
     return Failure(38,regs[1]);
   auto *camera_port=regs+0x100+4*(root-1);
   uint32_t before_reset=*camera_port;
+  CW541HubPower hub{-1,-1};
+  // On the identified Lenovo firmware, PUBS supplies the internal USB
+  // hub. Logical xHCI port power cannot turn that supply on.
+  if (!(before_reset&1) && W541HubFirmware()) {
+    hub=W541USBHubOn();
+    // Match the one LPC bit that firmware's SXHC sets before routing.
+    if (hub.after>=0 && (hub.after&0x10)) {
+      auto lpc=PCIReadU8(0,31,0,0xAE);
+      if (!(lpc&1))
+        PCIWriteU8(0,31,0,0xAE,lpc|1);
+      if (hub.before!=hub.after)
+        BusyCpp(200000);
+    }
+  }
   auto read_route=[] {return PCIReadU32(0,20,0,0xD0);};
   auto write_route=[](uint32_t route) {PCIWriteU32(0,20,0,0xD0,route);};
   bool switchable=PCIReadU32(0,20,0,0xD4)&W541_CAMERA_ROUTE;
@@ -260,6 +314,8 @@ unsigned Controller()
   if (connection!=CW541Connect::Attached) {
     const uint64_t args[]{root,before_reset,after_start,power_off,read_route()};
     PrintCpp("xHCI port %d before/started/off %08X %08X %08X route %08X\n",5,args);
+    const uint64_t hub_args[]{uint64_t(hub.before),uint64_t(hub.after)};
+    PrintCpp("W541 hub power before/after %d %d\n",2,hub_args);
     return Failure(41,*port);
   }
   *port=(1<<9)|(1<<4);

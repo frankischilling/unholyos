@@ -1,0 +1,73 @@
+#pragma once
+#include <stdint.h>
+
+constexpr unsigned W541_ECDT_SIZE=82;
+constexpr uint16_t W541_EC_DATA=0x62,W541_EC_STATUS=0x66;
+
+// Match the audited Lenovo TP-GN ECDT, including its EC name and port
+// descriptors, before using the model-specific USB hub power bit.
+inline bool W541ECDT(const uint8_t *table)
+{
+  constexpr char signature[]="ECDT";
+  constexpr char platform[]="LENOVOTP-GN   ";
+  constexpr char ec[]="\\_SB.PCI0.LPC.EC";
+  constexpr uint8_t ports[]{1,8,0,0,0x66,0,0,0,0,0,0,0,
+                            1,8,0,0,0x62,0,0,0,0,0,0,0};
+  static_assert(65+sizeof(ec)==W541_ECDT_SIZE);
+  for (unsigned i=0;i<4;i++)
+    if (table[i]!=signature[i])
+      return false;
+  if (table[4]!=W541_ECDT_SIZE || table[5] || table[6] || table[7] || table[8]!=1)
+    return false;
+  for (unsigned i=0;i<sizeof(platform)-1;i++)
+    if (table[10+i]!=platform[i])
+      return false;
+  for (unsigned i=0;i<sizeof(ports);i++)
+    if (table[36+i]!=ports[i])
+      return false;
+  for (unsigned i=0;i<sizeof(ec);i++)
+    if (table[65+i]!=ec[i])
+      return false;
+  uint8_t sum=0;
+  for (unsigned i=0;i<W541_ECDT_SIZE;i++)
+    sum+=table[i];
+  return !sum;
+}
+
+// PUBS._ON sets HUBS (EC 0x3B bit 4). Leave the other EC bits intact.
+// Negative values mark an unavailable response. Never consume an
+// unsolicited output byte or continue a transaction after a timeout.
+struct CW541HubPower
+{
+  int before,after;
+};
+
+template<class Wait,class Command,class DataOut,class DataIn>
+CW541HubPower W541PowerHub(Wait wait,Command command,DataOut out,DataIn in)
+{
+  constexpr uint8_t ec_read=0x80,ec_write=0x81,hubs=0x3B,power=0x10;
+  auto read=[&]()->int {
+    if (!wait(3,0))
+      return -1;
+    command(ec_read);
+    if (!wait(3,0))
+      return -1;
+    out(hubs);
+    if (!wait(3,1))
+      return -1;
+    return in();
+  };
+  int before=read();
+  if (before<0 || before&power)
+    return {before,before};
+  if (!wait(3,0))
+    return {before,-1};
+  command(ec_write);
+  if (!wait(3,0))
+    return {before,-1};
+  out(hubs);
+  if (!wait(3,0))
+    return {before,-1};
+  out(before|power);
+  return {before,read()};
+}
