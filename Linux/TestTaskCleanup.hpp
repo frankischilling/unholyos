@@ -7,6 +7,17 @@ static void VerifyTaskCleanup(CCharacterGraphicsTest &test, unsigned cpus)
   test.cmd("WinMax;AutoComplete(0);");
   test.upload(fs::absolute("Linux/Fixtures/TaskCleanupProbe.HC"), true, true,
               true);
+  test.upload(fs::absolute("Linux/Fixtures/TaskLifetimeProbe.HC"), true, true, true);
+  test.cmd("    TaskLifetimeRun;");
+  test.wait_text("Task lifetime FFF DONE");
+  if (!test.reference) {
+    const auto code=ReadPhysical<4>(vm,test.addresses("TLADDR ",{32,8,8})[0]);
+    constexpr const char *names[]{"TaskInit","TaskDel","TaskStkNew","TaskEnd"};
+    for (size_t i=0;i<std::size(names);i++)
+      Check(code[i]==ReadBootExport(vm,names[i]),
+            (std::string("Unexpected task entry for ")+names[i]).c_str());
+  }
+  std::cout << "Task lifetime FFF DONE\n";
   test.cmd("    TaskCleanupRun;");
   const size_t count = cpus > 1 ? 32 : 24;
   const auto [values, entries, cores] =
@@ -62,6 +73,12 @@ static void VerifyTaskCleanup(CCharacterGraphicsTest &test, unsigned cpus)
   test.cmd("    TaskStateRun;");
   test.wait_text("Task state 1FFF DONE");
   std::cout << "Task state 1FFF DONE\n";
+  if (cpus>1) {
+    test.upload(fs::absolute("Linux/Fixtures/TaskDyingProbe.HC"), true, true, true);
+    test.cmd("    TaskDyingRun;");
+    test.wait_text("Dying clock 1F DONE");
+    std::cout << "Dying clock 1F DONE\n";
+  }
   test.cmd("6*7;");
   test.wait_text("ans=0x0000002A=42");
   std::cout << "Task cleanup matched " << count << " checks and "

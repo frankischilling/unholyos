@@ -331,7 +331,7 @@ static CFPU *TaskFPUInit(CHeapCtrl *hc, const CFPU *initial)
   return fpu;
 }
 
-static CTaskStk *TaskStkNew(size_t size, CTask *task)
+extern "C" CTaskStk *TaskStkNew(size_t size,CTask *task)
 {
   if (size > SIZE_MAX - sizeof(CTaskStk))
     return nullptr;
@@ -477,9 +477,12 @@ extern "C" void TaskDerivedValsUpdateCpp(CTask *task, uint8_t update_z_buf)
 
 bool KillTask(CTask *task, bool wait)
 {
-  if (!TaskValidateCpp(task) || task == sys_winmgr_task ||
-      task == task->gs->seth_task)
+  if (!TaskValidateCpp(task) || task==sys_winmgr_task)
     return false;
+  const auto count=__atomic_load_n(&mp_cnt,__ATOMIC_ACQUIRE);
+  for (int64_t i=0;i<count;i++)
+    if (task==cpu_structs[i].seth_task)
+      return false;
   __atomic_fetch_or(&task->task_flags, TASKF_KILL_TASK, __ATOMIC_RELAXED);
   if (wait) {
     do {
@@ -531,7 +534,7 @@ extern "C" uint64_t IsSuspendedCpp(CTask *task)
          (__atomic_load_n(&task->task_flags, __ATOMIC_RELAXED) & TASKF_SUSPENDED);
 }
 
-void TaskDel(CTask *task)
+extern "C" void TaskDel(CTask *task)
 {
   if (!task)
     return;
@@ -676,6 +679,7 @@ extern "C" CTask *TaskEnd()
     __atomic_fetch_or(&sys_semas[SEMA_UPDATE_WIN_Z_BUF].flags, 1,
                       __ATOMIC_RELAXED);
 
+  auto *dying=reinterpret_cast<CTaskDying *>(task);
   CTask *next;
   TaskLock(task);
   {
@@ -698,7 +702,8 @@ extern "C" CTask *TaskEnd()
 
     {
       CMemLock lock(task_tree_flags);
-      __atomic_store_n(&task->task_signature, 0, __ATOMIC_RELEASE);
+      // KTask.HC clears task_signature(I64), including win_inhibit.
+      __atomic_store_n(&dying->last,nullptr,__ATOMIC_RELEASE);
       task->last_input_filter_task->next_input_filter_task =
           task->next_input_filter_task;
       task->next_input_filter_task->last_input_filter_task =
@@ -715,7 +720,7 @@ extern "C" CTask *TaskEnd()
   task->wake_jiffy = __atomic_load_n(&cnts.jiffies, __ATOMIC_RELAXED) + DYING_JIFFIES;
   auto *cpu = CurrentCPU();
   TaskDyingLock(cpu);
-  QueIns(*reinterpret_cast<CTaskDying *>(task), *cpu->last_dying);
+  QueIns(*dying,*cpu->last_dying);
   TaskDyingUnlock(cpu);
   return next;
 }
@@ -723,20 +728,20 @@ extern "C" CTask *TaskEnd()
 extern "C" void TaskKillDying()
 {
   auto *cpu = CurrentCPU();
-  auto now = int64_t(__atomic_load_n(&cnts.jiffies, __ATOMIC_RELAXED));
-  if (cpu->kill_jiffy >= now)
+  auto now=[] { return int64_t(__atomic_load_n(&cnts.jiffies,__ATOMIC_RELAXED)); };
+  if (cpu->kill_jiffy>=now())
     return;
   const auto flags = GetRFlags();
   asm volatile("cli" ::: "memory");
   TaskDyingLock(cpu);
   auto *head = reinterpret_cast<CTaskDying *>(&cpu->next_dying);
-  while (cpu->next_dying != head && cpu->next_dying->wake_jiffy < now) {
+  while (cpu->next_dying!=head && cpu->next_dying->wake_jiffy<now()) {
     auto *task = cpu->next_dying;
     QueRem(*task);
     TaskDel(reinterpret_cast<CTask *>(task));
   }
   TaskDyingUnlock(cpu);
-  cpu->kill_jiffy = now + DYING_JIFFIES;
+  cpu->kill_jiffy=now()+DYING_JIFFIES;
   SetRFlags(flags);
 }
 

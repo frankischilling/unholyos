@@ -7,6 +7,13 @@ current CPU's dying queue. Its memory remains allocated for at least
 the queue lock. Both the CPU deadline and a task's wake time must be
 strictly earlier than the current tick for that task to be freed.
 
+The eight-byte store to `task_signature(I64)` also clears `win_inhibit`.
+Once the task enters the dying queue, the same eight bytes hold its
+previous link. `TaskKillDying` reads the clock again for each wake time
+and after unlocking the queue to schedule the next check. Unlike
+`Kernel/KTask.HC`, the C++ routine masks local interrupts around the
+locked section to prevent reentry on the same CPU.
+
 ## Call sites
 
 On CPU 0, `Adam/WinMgr.HC` calls `TaskKillDying` at the top of the
@@ -28,6 +35,13 @@ from `Kernel/KernelA.HH`. `Compiler/RuntimeMultiProc.inc` supplies the
 HolyC declarations from `Kernel/KernelC.HH`.
 
 ## HolyC bindings
+
+`TaskStkNew`, `TaskInit`, `TaskDel` and `TaskEnd` are kernel exports.
+`Kernel/KernelC.HH` leaves them undeclared. HolyC can take their
+addresses and call them through typed pointers. `Kernel/KTask.asm`
+adapts the HolyC stack arguments to the C++ entry points.
+`Kill` protects the Seth task of every active CPU by looking it up in
+`cpu_structs`. A detached task's own `gs` can point elsewhere.
 
 `TaskInit` in `Kernel/KTask.UCPP` takes the next task number from
 `sys_num_spawned_tasks`. HolyC reads the same counter through the public
@@ -63,6 +77,17 @@ at both deadlines, then resumes the manager to observe automatic disposal.
 The two-CPU run also queues two jobs on CPU 1. The first yields beyond the
 delay and the second checks that Seth freed the child between jobs.
 Compare `checks.bin` for each CPU count.
+
+`TaskLifetimeProbe.HC` checks the four export records and calls each
+entry. It initializes a detached task, allocates a second stack and
+checks which registers and flags change when an exit callback is set.
+It also checks `Kill` on a detached task with a private CPU record.
+
+On two CPUs, `TaskDyingProbe.HC` holds CPU 1's queue lock from CPU 0.
+This lets it inspect the cleared fields before insertion. It then holds
+the lock for at least 25 ticks while a job on CPU 1 calls
+`TaskKillDying`. The next deadline must be at least `DYING_JIFFIES`
+ticks after the lock was released.
 
 `Linux/Fixtures/TaskStateProbe.HC` uses a private task ring to check that
 insertion and removal leave the window update flag alone. It also checks
