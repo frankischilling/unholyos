@@ -18,6 +18,8 @@ TouchProbe
 FileBMPProbe
 ScaleIndentAllocationProbe
 TreeErrorProbe
+ADskDeclProbe
+ADskTreeProbe
 PathFormatProbe
 PathDeclProbe
 DriveSlotProbe

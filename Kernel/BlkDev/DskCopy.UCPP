@@ -31,7 +31,7 @@ static bool CopySingleZ(const char *f1,const char *f2)
 
 constexpr int64_t COPY_BUF_BLKS=0x80;
 
-static bool CopySingleChecked(const char *f1,const char *f2,bool dvd_align,uint64_t &error)
+bool CopySingleChecked(const char *f1,const char *f2,bool dvd_align,uint64_t &error)
 {
   if (!f1 || !f2)
     return false;
@@ -81,12 +81,6 @@ static bool CopySingleChecked(const char *f1,const char *f2,bool dvd_align,uint6
     FileNotFoundError(f1);
   Free(buf);
   return res;
-}
-
-bool CopySingle(const char *f1,const char *f2,bool dvd_align)
-{
-  uint64_t error=0;
-  return CopySingleChecked(f1,f2,dvd_align,error);
 }
 
 extern "C" uint64_t CopySingleCpp(const char *f1,const char *f2)

@@ -129,7 +129,7 @@ GLOBAL ATAReadBlksHC,ATAWriteBlksHC
 GLOBAL FSizeHC,FOpenHC,FCloseHC,FSetClusHC,FBlkReadHC,FBlkWriteHC
 GLOBAL FmtHC
 GLOBAL FileAttrHC,CopySingleHC
-GLOBAL DelHC,CopyHC,MoveHC,CopyTreeHC,DelTreeHC,TouchHC,DirMkHC,ScanFlagsHC
+GLOBAL DelHC,DirMkHC,ScanFlagsHC
 GLOBAL DskChkHC,DskPrtHC,DrvViewHC,DskViewHC,DrvUnusedHC
 GLOBAL ATARepHC,ATARepFindHC,ATAIDDrvsHC,ATAMountHC,MountIDEAutoHC
 GLOBAL ATAPIStartStopHC,ATAProbeHC
@@ -445,7 +445,7 @@ EXTERN ATAReadBlksCpp,ATAWriteBlksCpp
 EXTERN FmtCpp
 EXTERN FSizeCpp,FOpenGuestCpp,FCloseGuestCpp,FSetClusCpp,FBlkReadGuestCpp,FBlkWriteGuestCpp
 EXTERN FileAttrCpp,CopySingleCpp
-EXTERN DelGuestCpp,CopyCpp,MoveCpp,CopyTreeCpp,DelTreeCpp,TouchCpp,DirMkGuestCpp,ScanFlagsCpp
+EXTERN DelGuestCpp,DirMkGuestCpp,ScanFlagsCpp
 EXTERN DskChkCpp,DskPrtCpp,DrvViewCpp,DskViewCpp,DrvUnusedCpp
 EXTERN MacInfoCpp,WebCamPreviewCpp
 GLOBAL MacInfoHC,WebCamPreviewHC
@@ -927,8 +927,6 @@ HOLYC_CPP FBlkWriteHC,FBlkWriteGuestCpp,4
 HOLYC_CPP FileAttrHC,FileAttrCpp,2
 HOLYC_CPP CopySingleHC,CopySingleCpp,2
 HOLYC_CPP DelHC,DelGuestCpp,4
-HOLYC_CPP CopyHC,CopyCpp,2
-HOLYC_CPP MoveHC,MoveCpp,2
 HOLYC_CPP CompressBufHC,CompressBufCpp,3
 HOLYC_CPP ExpandBufHC,ExpandBufCpp,2
 HOLYC_CPP ArcCompressBufHC,ArcCompressBufCpp,1
@@ -936,9 +934,6 @@ HOLYC_CPP ArcFinishCompressionHC,ArcFinishCompressionCpp,1,1
 HOLYC_CPP ArcExpandBufHC,ArcExpandBufCpp,1
 HOLYC_CPP ArcCtrlNewHC,ArcCtrlNewCpp,2
 HOLYC_CPP ArcCtrlDelHC,ArcCtrlDelCpp,1
-HOLYC_CPP CopyTreeHC,CopyTreeCpp,3
-HOLYC_CPP DelTreeHC,DelTreeCpp,2
-HOLYC_CPP TouchHC,TouchCpp,4
 HOLYC_CPP DirMkHC,DirMkGuestCpp,2
 HOLYC_CPP DskChkHC,DskChkCpp,3
 HOLYC_PRINT DskPrtHC,DskPrtCpp,1

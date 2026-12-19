@@ -44,3 +44,27 @@ The latter checks 29 declarations from `Kernel/KernelC.HH`, including
 the private `Cd2DirEntry` and the zero-argument `FileNameTmpTxt` and
 `DrvRep`. Run `make test-doldoc-help test-supplemental-media` to check
 the HolyC links and the native source index on the DVD.
+
+## Adam file commands
+
+The original `Adam/ABlkDev/ADskA.HC` counts one for each invocation of
+`CopyTree2`, even for an empty list. Copying one file inside a subdirectory
+returns three. The destination root and the subdirectory both count.
+
+`DelTreeFiles` removes files and leaves directories in place.
+`DelTreeDirs` calls `Del` with `make_mask` set. That enters each child
+directory and deletes its contents. An empty child stays in place and
+contributes zero. The public `DelTree` makes two further calls to `Del`.
+
+`Size1` in `ADskB.HC` looks up the drive of a compressed file when the
+caller requests expansion. Passing a rounding unit still performs this
+lookup, even though rounding ultimately uses the stored size. An invalid
+drive raises `Drv` in either case. `SizeRep1` in `Adam/Opt/Utils/LineRep.HC`
+uses the same lookup.
+
+Run `make test-cluster-entry` to exercise the
+[tree calls](../Linux/Fixtures/ADskTreeProbe.HC) on a temporary RAM drive
+and check [30 function records](../Linux/Fixtures/ADskDeclProbe.HC).
+The records link to the archived `ADskA.HC` and `ADskB.HC` and the installed
+`LineRep.HC`. The native index also locates the three dump routines in
+`ADskADump.UCPP`, which the compiler module builds alongside `DocD`.

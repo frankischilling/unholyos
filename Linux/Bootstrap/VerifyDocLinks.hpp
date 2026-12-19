@@ -159,6 +159,36 @@ static void VerifyDocLinks(const CFiles &dvd)
   check("Doc/Source/Kernel/BlkDev/DskDirB.HC,1","HomeSet");
   check("Doc/Source/Kernel/BlkDev/DskDrv.HC,252","DrvMap");
   check("Doc/Source/Kernel/BlkDev/DskDrv.HC,331","DrvRep");
+  check("Doc/Source/Adam/ABlkDev/ADskA.HC,2","DBlk");
+  check("Doc/Source/Adam/ABlkDev/ADskA.HC,21","DClus");
+  check("Doc/Source/Adam/ABlkDev/ADskA.HC,42","Dump");
+  check("Doc/Source/Adam/ABlkDev/ADskA.HC,61","Copy");
+  check("Doc/Source/Adam/ABlkDev/ADskA.HC,94","Move");
+  check("Doc/Source/Adam/ABlkDev/ADskA.HC,103","CopyTree2");
+  check("Doc/Source/Adam/ABlkDev/ADskA.HC,122","CopyTree");
+  check("Doc/Source/Adam/ABlkDev/ADskA.HC,161","DelTreeDirs");
+  check("Doc/Source/Adam/ABlkDev/ADskA.HC,177","DelTreeFiles");
+  check("Doc/Source/Adam/ABlkDev/ADskA.HC,193","DelTree");
+  check("Doc/Source/Adam/ABlkDev/ADskA.HC,207","TouchFile");
+  check("Doc/Source/Adam/ABlkDev/ADskA.HC,232","Touch");
+  check("Doc/Source/Adam/ABlkDev/ADskB.HC,2","DirTreeSerializeSize");
+  check("Doc/Source/Adam/ABlkDev/ADskB.HC,13","DirTreeSerializeFill");
+  check("Doc/Source/Adam/ABlkDev/ADskB.HC,32","DirTreeSerialize");
+  check("Doc/Source/Adam/ABlkDev/ADskB.HC,41","DirTreeUnserialize2");
+  check("Doc/Source/Adam/ABlkDev/ADskB.HC,56","DirTreeUnserialize");
+  check("Doc/Source/Adam/ABlkDev/ADskB.HC,64","FOFlatten");
+  check("Doc/Source/Adam/ABlkDev/ADskB.HC,80","Size1");
+  check("Doc/Source/Adam/ABlkDev/ADskB.HC,103","Size");
+  check("Doc/Source/Adam/ABlkDev/ADskB.HC,119","FileCnt");
+  check("Doc/Source/Adam/ABlkDev/ADskB.HC,133","FF");
+  check("Doc/Source/Adam/ABlkDev/ADskB.HC,150","Zip");
+  check("Doc/Source/Adam/ABlkDev/ADskB.HC,170","Unzip");
+  check("Adam/Opt/Utils/LineRep.HC,3","LineRep1");
+  check("Adam/Opt/Utils/LineRep.HC,23","LineRep2");
+  check("Adam/Opt/Utils/LineRep.HC,36","LineRep");
+  check("Adam/Opt/Utils/LineRep.HC,55","SizeRep1");
+  check("Adam/Opt/Utils/LineRep.HC,75","SizeRep2");
+  check("Adam/Opt/Utils/LineRep.HC,91","SizeRep");
   check("Doc/Source/Compiler/Asm.HC,395","PrsAsmInst");
   check("Doc/Source/Compiler/Asm.HC,904","PrsAsmBlk");
   for (const char *target:{"GrBlot\tAdam/Gr/GrBitMap.HC,71",
@@ -403,6 +433,36 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "HomeSet\tKernel/BlkDev/DskDirB.UCPP",
                            "DrvMap\tKernel/BlkDev/DskDrv.UCPP",
                            "DrvRep\tKernel/BlkDev/DskDrv.UCPP",
+                           "DBlk\tAdam/ABlkDev/ADskADump.UCPP",
+                           "DClus\tAdam/ABlkDev/ADskADump.UCPP",
+                           "Dump\tAdam/ABlkDev/ADskADump.UCPP",
+                           "Copy\tAdam/ABlkDev/ADskA.UCPP",
+                           "Move\tAdam/ABlkDev/ADskA.UCPP",
+                           "CopyTree2\tAdam/ABlkDev/ADskA.UCPP",
+                           "CopyTree\tAdam/ABlkDev/ADskA.UCPP",
+                           "DelTreeDirs\tAdam/ABlkDev/ADskA.UCPP",
+                           "DelTreeFiles\tAdam/ABlkDev/ADskA.UCPP",
+                           "DelTree\tAdam/ABlkDev/ADskA.UCPP",
+                           "TouchFile\tAdam/ABlkDev/ADskA.UCPP",
+                           "Touch\tAdam/ABlkDev/ADskA.UCPP",
+                           "DirTreeSerializeSize\tAdam/ABlkDev/ADskB.UCPP",
+                           "DirTreeSerializeFill\tAdam/ABlkDev/ADskB.UCPP",
+                           "DirTreeSerialize\tAdam/ABlkDev/ADskB.UCPP",
+                           "DirTreeUnserialize2\tAdam/ABlkDev/ADskB.UCPP",
+                           "DirTreeUnserialize\tAdam/ABlkDev/ADskB.UCPP",
+                           "FOFlatten\tAdam/ABlkDev/ADskB.UCPP",
+                           "Size1\tAdam/ABlkDev/ADskB.UCPP",
+                           "Size\tAdam/ABlkDev/ADskB.UCPP",
+                           "FileCnt\tAdam/ABlkDev/ADskB.UCPP",
+                           "FF\tAdam/ABlkDev/ADskB.UCPP",
+                           "Zip\tAdam/ABlkDev/ADskB.UCPP",
+                           "Unzip\tAdam/ABlkDev/ADskB.UCPP",
+                           "LineRep1Cpp\tAdam/Opt/Utils/LineRep.UCPP",
+                           "LineRep2Cpp\tAdam/Opt/Utils/LineRep.UCPP",
+                           "LineRepCpp\tAdam/Opt/Utils/LineRep.UCPP",
+                           "SizeRep1Cpp\tAdam/Opt/Utils/LineRep.UCPP",
+                           "SizeRep2Cpp\tAdam/Opt/Utils/LineRep.UCPP",
+                           "SizeRepCpp\tAdam/Opt/Utils/LineRep.UCPP",
                            "FAT32DirNew\tKernel/BlkDev/FileSysFAT.UCPP",
                            "RedSeaDirNew\tKernel/BlkDev/FileSysRedSea.UCPP",
                            "RedSeaAllocClus\tKernel/BlkDev/FileSysRedSea.UCPP",

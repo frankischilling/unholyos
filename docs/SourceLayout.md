@@ -391,11 +391,12 @@ Variadic wrappers still leave argument cleanup to the caller.
 to `Kernel/KDbg.asm`, `Kernel/KeyDev.asm`, `Kernel/KTask.asm`,
 `Kernel/Job.asm`, `Kernel/MultiProc.asm` and the keyboard, mouse and
 message adapters in `Kernel/SerialDev/`. The kernel also shares these
-frames across `Adam/ABlkDev/ADskB.asm`, the disk installers in
-`Adam/Opt/Boot/BootHDIns.asm` and `BootMHDIns.asm`, and the file tools
-in `Adam/Opt/Utils/{Diff,Find,Merge,FileBMP}.asm`.
-`TaskValidate` and the common
-print calls from `StrPrint` through `PrintWarn` keep inline frames.
+frames across `Adam/ABlkDev/ADskA.asm` and `ADskB.asm`, the disk installers
+in `Adam/Opt/Boot/BootHDIns.asm` and `BootMHDIns.asm`, and the file tools
+in `Adam/Opt/Utils/`. These include `Diff`, `Find`, `LineRep`, `LinkChk`,
+`Merge`, `StrUtils`, `DocUtils` and `FileBMP`.
+`TaskValidate` and the common print calls from `StrPrint` through
+`PrintWarn` keep inline frames.
 The entry helper removes its own return address
 before saving RBP. The C++ call stays in the named adapter so that
 `Caller` and the native source map still see the call site. The helpers
@@ -4697,6 +4698,14 @@ header with `+x` and rounds the stored size when a nonzero rounding
 unit is supplied. It uses the stored size if the header block cannot
 be read. `FF`, `Zip`, and `Unzip` use the
 reference's file utility flags, including recursive descent by default.
+
+`Adam/ABlkDev/ADskA.asm` supplies the HolyC stack entries for `Copy`
+through `Touch`. The four private routines `CopyTree2`, `DelTreeDirs`,
+`DelTreeFiles` and `TouchFile` are callable by name. The DVD builder passes
+a separate alignment argument to the native copy routine. The HolyC
+`CopyTree2` still takes four arguments and removes 32 bytes on return.
+[File command checks](DrivePaths.md#adam-file-commands) cover these calls,
+the directory reports and their source links.
 
 `Adam/ABlkDev/DskChk.UCPP` follows `DskChk.HC` for disk allocation checks,
 free-space queries, the drive allocation map, and the partition chart.

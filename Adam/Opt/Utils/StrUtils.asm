@@ -1,4 +1,5 @@
 %include "Kernel/KernelA.inc"
+HC_KERNEL_FRAMES EXTERN
 
 GLOBAL SortHC, WordsHC, LongLinesHC, SUHC, S2THC
 EXTERN SortCpp, WordsCpp, LongLinesCpp, SUCpp, S2TCpp

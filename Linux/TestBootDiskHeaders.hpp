@@ -2,7 +2,7 @@
 
 #include "TestBootJobHeaders.hpp"
 
-// Public declarations and internal bindings from Terry A. Davis's Kernel/BlkDev.
+// Declarations from Terry A. Davis's Kernel/BlkDev and Adam/ABlkDev.
 namespace DiskHeaders {
 constexpr JobHeaders::CBinding bindings[]{
     {"DskCacheInit","DskCache.HC.Z,1","File/System",FF_RET1,1,false},
@@ -93,5 +93,39 @@ constexpr JobHeaders::CBinding paths[]{
     {"HomeSet","BlkDev/DskDirB.HC.Z,1","File/Cmd Line (Typically);Cmd Line (Typically)",FF_RET1,1,true},
     {"DrvMap","BlkDev/DskDrv.HC.Z,252","File/Cmd Line (Typically);Cmd Line (Typically);Install",FF_RET1,2,true},
     {"DrvRep","BlkDev/DskDrv.HC.Z,331","Info;File/Cmd Line (Typically);Cmd Line (Typically);Install",0,0,true}};
-constexpr auto count=std::size(bindings)+std::size(paths);
+
+constexpr JobHeaders::CBinding commands[]{
+    {"DBlk","ADskA.HC.Z,2","File/Cmd Line (Typically);Cmd Line (Typically)",FF_RET1,2,true},
+    {"DClus","ADskA.HC.Z,21","File/Cmd Line (Typically);Cmd Line (Typically)",FF_RET1,3,true},
+    {"Dump","ADskA.HC.Z,42","File/Cmd Line (Typically);Cmd Line (Typically)",FF_RET1,2,true},
+    {"Copy","ADskA.HC.Z,61","File/Cmd Line (Typically);Cmd Line (Typically)",FF_RET1,2,true},
+    {"Move","ADskA.HC.Z,94","File/Cmd Line (Typically);Cmd Line (Typically)",FF_RET1,2,true},
+    {"CopyTree2","ADskA.HC.Z,103","File/Cmd Line (Typically);Cmd Line (Typically)",FF_RET1,4,false},
+    {"CopyTree","ADskA.HC.Z,122","File/Cmd Line (Typically);Cmd Line (Typically)",FF_RET1,3,true},
+    {"DelTreeDirs","ADskA.HC.Z,161","File/Cmd Line (Typically);Cmd Line (Typically)",FF_RET1,1,false},
+    {"DelTreeFiles","ADskA.HC.Z,177","File/Cmd Line (Typically);Cmd Line (Typically)",FF_RET1,1,false},
+    {"DelTree","ADskA.HC.Z,193","File/Cmd Line (Typically);Cmd Line (Typically)",FF_RET1,2,true},
+    {"TouchFile","ADskA.HC.Z,207","File/Cmd Line (Typically);Cmd Line (Typically)",FF_RET1,3,false},
+    {"Touch","ADskA.HC.Z,232","File/Cmd Line (Typically);Cmd Line (Typically)",FF_RET1,4,true},
+    {"DirTreeSerializeSize","ADskB.HC.Z,2","File/Internal",FF_RET1,1,false},
+    {"DirTreeSerializeFill","ADskB.HC.Z,13","File/Internal",FF_RET1,2,false},
+    {"DirTreeSerialize","ADskB.HC.Z,32","File/Internal",FF_RET1,2,true},
+    {"DirTreeUnserialize2","ADskB.HC.Z,41","File/Internal",FF_RET1,2,false},
+    {"DirTreeUnserialize","ADskB.HC.Z,56","File/Internal",FF_RET1,1,true},
+    {"FOFlatten","ADskB.HC.Z,64","File/Program Routines",FF_RET1,3,false},
+    {"Size1","ADskB.HC.Z,80","File/Program Routines",FF_RET1,3,false},
+    {"Size","ADskB.HC.Z,103","File/Program Routines",FF_RET1,3,true},
+    {"FileCnt","ADskB.HC.Z,119","File/Program Routines",FF_RET1,1,true},
+    {"FF","ADskB.HC.Z,133","File/Cmd Line (Typically);Cmd Line (Typically)",FF_RET1,2,true},
+    {"Zip","ADskB.HC.Z,150","File/Cmd Line (Typically);Cmd Line (Typically)",FF_RET1,2,true},
+    {"Unzip","ADskB.HC.Z,170","File/Cmd Line (Typically);Cmd Line (Typically)",FF_RET1,2,true}};
+
+constexpr JobHeaders::CBinding reports[]{
+    {"LineRep1","LineRep.HC,3","Cmd Line (Typically)",FF_RET1,1,false},
+    {"LineRep2","LineRep.HC,23","Cmd Line (Typically)",FF_RET1,2,false},
+    {"LineRep","LineRep.HC,36","Cmd Line (Typically)",FF_RET1,2,true},
+    {"SizeRep1","LineRep.HC,55","Cmd Line (Typically)",FF_RET1,2,false},
+    {"SizeRep2","LineRep.HC,75","Cmd Line (Typically)",FF_RET1,2,false},
+    {"SizeRep","LineRep.HC,91","Cmd Line (Typically)",FF_RET1,2,true}};
+constexpr auto count=std::size(bindings)+std::size(paths)+std::size(commands)+std::size(reports);
 }
