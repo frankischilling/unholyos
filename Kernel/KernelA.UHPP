@@ -682,7 +682,9 @@ enum : unsigned
   PRTF_QUESTION = 1 << 6,
   PRTF_AUX_FMT_NUM = 1 << 7,
   PRTF_DECIMAL = 1 << 8,
-  PRTF_NEG_AUX_FMT_NUM = 1 << 9,
+  PRTF_NEG = 1 << 9,
+  PRTF_NEG_E = 1 << 10,
+  PRTF_NEG_AUX_FMT_NUM = 1 << 11,
 };
 
 struct CRedSeaBoot

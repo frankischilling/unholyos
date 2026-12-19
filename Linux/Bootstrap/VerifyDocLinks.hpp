@@ -129,6 +129,18 @@ static void VerifyDocLinks(const CFiles &dvd)
   check("Doc/Source/Kernel/BlkDev/FileSysFAT.HC,187","DirLongNameFill");
   check("Doc/Source/Kernel/BlkDev/FileSysFAT.HC,214","FAT32CDirFill");
   check("Doc/Source/Kernel/BlkDev/FileSysFAT.HC,229","FAT32DirFill");
+  check("Doc/Source/Kernel/StrPrint.HC,1","SPutChar");
+  check("Doc/Source/Kernel/StrPrint.HC,20","OutStr");
+  check("Doc/Source/Kernel/StrPrint.HC,56","MPrintQ");
+  check("Doc/Source/Kernel/StrPrint.HC,113","MPrintq");
+  check("Doc/Source/Kernel/Compress.HC,102","ArcDetermineCompressionType");
+  check("Doc/Source/Kernel/QSort.HC,32","QSort2a");
+  check("Doc/Source/Kernel/QSort.HC,55","QSort2b");
+  check("Doc/Source/Kernel/FunSeg.HC,1","HasLower");
+  check("Doc/Source/Kernel/FunSeg.HC,10","HashFunSegFind");
+  check("Doc/Source/Kernel/FunSeg.HC,92","FunSegCacheAdd");
+  check("Doc/Source/Kernel/FunSeg.HC,114","FunSegCacheFind");
+  check("Doc/Source/Kernel/FunSeg.HC,134","StrPrintFunSeg");
   check("Doc/Source/Kernel/BlkDev/DskCDDVD.HC,1","ISOInit");
   check("Doc/Source/Kernel/BlkDev/FileSysRedSea.HC,58","RedSeaInit");
   check("Doc/Source/Kernel/BlkDev/FileSysFAT.HC,22","FAT32Init");
@@ -703,21 +715,21 @@ static void VerifyDocLinks(const CFiles &dvd)
     Require(path && std::string_view(path).starts_with(row.substr(tab+1)+","),
             "Wrong native source for "+row);
   }
-  auto disk_source=[&](const std::string &name,const std::string &base,bool direct=false) {
+  auto adapter_source=[&](const std::string &name,const std::string &base,bool direct=false) {
     auto *cpp=lookup(direct?name:name+"Cpp");
     auto *adapter=lookup(name+"HC");
     Require(cpp && std::string_view(cpp).starts_with(base+".UCPP,") &&
             adapter && std::string_view(adapter).starts_with(base+".asm,"),
-            "Wrong disk implementation for "+name);
+            "Wrong native implementation for "+name);
   };
   for (const char *name:{"ChkDskConfirm","RedSeaChkDskLst","RedSeaChkDsk",
                          "FAT32ChkDskLst","FAT32ChkDsk","DskChk","RedSeaDrvView",
                          "FAT32DrvView","DrvView","DskView","RedSeaUnusedDrvSpace",
                          "FAT32UnusedDrvSpace","DrvUnused"})
-    disk_source(name,"Adam/ABlkDev/DskChk");
-  disk_source("DskPrt","Adam/ABlkDev/DskPrt");
+    adapter_source(name,"Adam/ABlkDev/DskChk");
+  adapter_source("DskPrt","Adam/ABlkDev/DskPrt");
   for (const char *name:{"Mount2","Mount","Unmount","MountFile"})
-    disk_source(name,"Adam/ABlkDev/Mount");
+    adapter_source(name,"Adam/ABlkDev/Mount");
   for (const char *name:{"ATABlkSel","ATAWaitNotBUSY","ATAWaitDRQ","ATANop","ATACmd",
                          "ATAGetRes","ATAPIWritePktWord","ATAPISetMaxSpeed","ATAPISeek",
                          "ATAPIStartStop","ATAGetDevId","ATAReadNativeMax","ATAPIReadCapacity",
@@ -725,24 +737,31 @@ static void VerifyDocLinks(const CFiles &dvd)
                          "ATAInit","ATAPIWaitReady","ATAReadBlks","ATAProbe","ATAPIReadBlks2",
                          "ATAPIReadBlks","ATARBlks","ATAWriteBlks","ATAPISync","ATAPIClose",
                          "ATAPIWriteBlks","ATAWBlks"})
-    disk_source(name,"Kernel/BlkDev/DskATA");
+    adapter_source(name,"Kernel/BlkDev/DskATA");
   for (const char *name:{"ATARep","ATARepFind","ATAIDDrvs","ATAMount","MountIDEAuto"})
-    disk_source(name,"Kernel/BlkDev/DskATAId");
+    adapter_source(name,"Kernel/BlkDev/DskATAId");
   for (const char *name:{"BootDVDProbe","BootDVDProbeAll","ATARepEntry","ATARepExitAllApplications"})
-    disk_source(name,"Kernel/BlkDev/DskATAId",true);
-  disk_source("DVDImageWriteTask","Kernel/BlkDev/DskCDDVDImage");
+    adapter_source(name,"Kernel/BlkDev/DskATAId",true);
+  adapter_source("DVDImageWriteTask","Kernel/BlkDev/DskCDDVDImage");
   for (const char *name:{"BlkDevLockFwdingSet","SysGetI64","GetBaseUnit","BlkDevsInitAll"})
-    disk_source(name,"Kernel/BlkDev/DskAddDev");
+    adapter_source(name,"Kernel/BlkDev/DskAddDev");
   for (const char *name:{"CDate2Dos","Dos2CDate","FATNameTo","FATNameXSum",
                          "FATFromName","DirLongNameFill","FAT32CDirFill","FAT32DirFill","FAT32Cd"})
-    disk_source(name,"Kernel/BlkDev/FileSysFAT");
-  disk_source("ISOInit","Kernel/BlkDev/DskCDDVD");
+    adapter_source(name,"Kernel/BlkDev/FileSysFAT");
+  adapter_source("ISOInit","Kernel/BlkDev/DskCDDVD");
   for (const char *name:{"RedSeaInit","RedSeaFilesDel","RedSeaFilesFind","RedSeaMkDir"})
-    disk_source(name,"Kernel/BlkDev/FileSysRedSea");
+    adapter_source(name,"Kernel/BlkDev/FileSysRedSea");
   for (const char *name:{"FAT32Init","FAT32Fmt","FAT32FilesDel","FAT32FilesFind","FAT32MkDir"})
-    disk_source(name,"Kernel/BlkDev/FileSysFAT");
-  disk_source("CopySingleZ","Kernel/BlkDev/DskCopy");
-  disk_source("DrvTypeSet","Kernel/BlkDev/DskFmt");
+    adapter_source(name,"Kernel/BlkDev/FileSysFAT");
+  adapter_source("CopySingleZ","Kernel/BlkDev/DskCopy");
+  adapter_source("DrvTypeSet","Kernel/BlkDev/DskFmt");
+  for (const char *name:{"SPutChar","OutStr","MPrintQ","MPrintq"})
+    adapter_source(name,"Kernel/StrPrint");
+  adapter_source("ArcDetermineCompressionType","Kernel/Compress");
+  for (const char *name:{"QSort2a","QSort2b"})
+    adapter_source(name,"Kernel/QSort");
+  for (const char *name:{"HasLower","HashFunSegFind","FunSegCacheAdd","FunSegCacheFind","StrPrintFunSeg"})
+    adapter_source(name,"Kernel/FunSeg");
   std::istringstream help(text("Doc/Source/Topics.DD"));
   std::string row;
   while (std::getline(help,row)) {

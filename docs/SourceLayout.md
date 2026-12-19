@@ -2567,6 +2567,11 @@ that the record's line table fits its allocation.
 `Kernel/QSort.UCPP` follows `Kernel/QSort.HC::QSort2a` and `QSort2b`.
 For eight-byte records, each recursive call passes its own stack pivot
 to the comparator. Other widths share one heap pivot and swap buffer.
+HolyC can also call both partition routines through `Kernel/QSort.asm`.
+For a direct `QSort2b` call the caller supplies two records of scratch
+space. The comparator receives the address of the second record as its
+pivot. A one-element `QSort2a` call still invokes the comparator twice.
+The adapters skip nonpositive counts and nonpositive record widths.
 For four-byte records, the compiler emits fixed-size copies in `QSort2b`.
 The radix demo test checks the comparator call sequence, the shared pivot
 address, and the bytes around an unaligned four-byte record array.
@@ -4993,6 +4998,10 @@ state restoration after a HolyC exception.
 zero-width `body` marks the first payload byte. Both APIs allocate
 their result on the requested task heap, and expansion appends a
 zero byte. The existing bounded decoder rejects invalid streams.
+`ArcDetermineCompressionType` in `Kernel/Compress.HC` selects eight bits
+as soon as it sees a byte with the high bit set. The HolyC entry and
+`ArcCompressBuf` share that scan, including the seven-bit result for
+empty input.
 
 The piece-by-piece API uses the 98,456-byte `CArcCtrl` record and
 16-byte `CArcEntry` from `Kernel/KernelA.HH`. HolyC looks up the
@@ -7502,6 +7511,20 @@ at the width used by `Compiler/BackC.HC::ICSwap`.
 `Linux/Fixtures/QueueFrameProbe.HC` checks the register assignments, queue
 order, field writes and all four swap widths.
 
+`Kernel/StrPrint.UCPP` implements the double-pointer interface of
+`SPutChar` and `OutStr` in Terry A. Davis's `Kernel/StrPrint.HC`. When the
+cursor reaches the end of an allocation, `SPutChar` requests twice the
+cursor offset plus one byte and updates both caller pointers. Passing
+a null buffer pointer selects fixed storage. Passing the address of a
+null buffer lets the first write allocate it. The native formatter keeps
+its buffered output path and shares `MPrintQ` and `MPrintq` with HolyC.
+`PRTF_NEG_AUX_FMT_NUM` uses bit 11 from `Kernel/KernelA.HH`.
+
+`make test-strings` runs `PrintBufProbe.HC`, `SortEntryProbe.HC` and
+`SegEntryProbe.HC` from source and as compiled modules. The source
+looks up private kernel symbols by address. For the modules,
+`MakeProbeProject` generates import slots for those names.
+
 `Kernel/StrPrint.HC::StrPrintJoin` assigns `&buf` and `&dst` to pointers.
 These assignments keep the addressed members in memory. The allocator
 also keeps the string base used by `StrLen` and the eight-byte quotient
@@ -9291,6 +9314,12 @@ used by `%p` and `%P`, including the special name for `SYS_IDLE_PT`.
 `SysGlblsInit` in `Kernel/KMain.UCPP` allocates the 256-entry function
 segment cache. Like `FunSegCacheFind` in `Kernel/FunSeg.HC`, a cache
 entry qualifies only if its timestamp is greater than `tS+8.0`.
+The direct `HashFunSegFind` entry uses the caller's best offset, symbol
+and lowercase flag to resolve ties. It compares function entry addresses.
+Native lookup also recognizes a HolyC body behind a dispatch stub.
+The direct `FunSegCacheAdd` entry extends the debug range to include
+the supplied address. Native lookup keeps a separate dispatch stub
+outside that range. A cache miss leaves the caller's offset untouched.
 `Compiler/KernelRecords.UCPP` exposes the packed `CDbgGlbls`, `CMPCrash`,
 and `CFunSegCache` records through the typed `dbg` global. The HolyC
 cache record declares a one-character name and reserves the remaining

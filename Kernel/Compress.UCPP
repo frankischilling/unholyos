@@ -146,19 +146,21 @@ static size_t ArcEncode(const uint8_t *src, size_t size, uint8_t *dst,
   return (pos + state.next_bits_in_use + 7) / 8;
 }
 
+extern "C" int64_t ArcDetermineCompressionTypeCpp(const uint8_t *src,int64_t size)
+{
+  for (int64_t i=0;i<size;i++)
+    if (src[i]&0x80)
+      return CT_8_BIT;
+  return CT_7_BIT;
+}
+
 size_t ArcCompressBuf(const uint8_t *src, size_t size, uint8_t *dst,
                       size_t dst_size, CArcEncodeCtrl &ctrl)
 {
   if (size > SIZE_MAX / 8 - ARC_WRITE_OVERHEAD ||
       dst_size < size + ARC_WRITE_OVERHEAD)
     return 0;
-  uint8_t type = CT_7_BIT;
-  for (size_t i = 0; i < size; i++) {
-    if (src[i] & 0x80) {
-      type = CT_8_BIT;
-      break;
-    }
-  }
+  uint8_t type=ArcDetermineCompressionTypeCpp(src,size);
   MemSet(dst, 0, size + ARC_WRITE_OVERHEAD);
   size_t encoded = ArcEncode(src, size, dst, type == CT_7_BIT ? 7 : 8, ctrl);
   if (!encoded) {
