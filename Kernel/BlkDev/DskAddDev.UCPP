@@ -28,13 +28,19 @@ void BlkDevReleaseRAM(CBlkDev &bd,uint8_t *keep_ram)
     }
 }
 
-static void BlkDevShareController(CBlkDev &bd)
+extern "C" void BlkDevLockFwdingSetCpp(CBlkDev *bd)
 {
+  if (bd->type==BDT_ISO_FILE_READ || bd->type==BDT_ISO_FILE_WRITE) {
+    bd->lock_fwding=Let2BlkDevCpp(*bd->file_dsk_name,true);
+    return;
+  }
+  if (bd->type!=BDT_ATA && bd->type!=BDT_ATAPI)
+    return;
   for (size_t i=0;i<BLKDEVS_NUM;i++) {
     auto *other=&blkdev.blkdevs[i];
-    if (other!=&bd && other->bd_signature==BD_SIGNATURE_VAL &&
-        BlkDevSameController(bd,*other)) {
-      bd.lock_fwding=BlkDevLockTarget(other);
+    if (other!=bd && other->bd_signature==BD_SIGNATURE_VAL &&
+        BlkDevSameController(*bd,*other)) {
+      bd->lock_fwding=other;
       break;
     }
   }
@@ -437,7 +443,7 @@ static int64_t BlkDevAddATA(CBlkDev *bd,int64_t prt_num,bool whole_drv,bool make
   }
   if (res) {
     device.flags|=BDF_INITIALIZED;
-    BlkDevShareController(device);
+    BlkDevLockFwdingSetCpp(&device);
     MemCpy(bd,&device,sizeof(device));
     if (bd->base0!=USB_DISK_PORT)
       ATAKeepDevId(*bd,id);
@@ -480,7 +486,7 @@ static int64_t BlkDevAddATAPI(CBlkDev *bd,bool make_free)
   bd->flags=(bd->flags&~BDF_INITIALIZED)|BDF_READ_ONLY|BDF_REMOVABLE;
   bd->max_reads=128;
   bd->max_writes=0xFFFF*4;
-  BlkDevShareController(*bd);
+  BlkDevLockFwdingSetCpp(bd);
   ATADrivePublish(target,drive,*bd);
   return 1;
 }
@@ -584,7 +590,7 @@ static int64_t BlkDevAddImage(CBlkDev *bd,bool make_free)
           device.max_blk=f->max_blk;
           device.file_dsk=f;
           device.file_dsk_name=reinterpret_cast<uint8_t *>(name);
-          device.lock_fwding=backing->bd;
+          BlkDevLockFwdingSetCpp(&device);
           CDrv drive{};
           drive.bd=&device;
           drive.drv_offset=device.drv_offset;
@@ -768,6 +774,13 @@ extern "C" uint64_t DrvEnableCpp(uint8_t drv_let,uint8_t val)
 
 extern "C" int64_t GetCharCpp(int64_t *scan_code,uint8_t echo,uint8_t raw_cursor);
 
+extern "C" int64_t SysGetI64Cpp()
+{
+  char st[STR_LEN];
+  GetSCpp(st,STR_LEN,false);
+  return Str2I64Cpp(st,16,nullptr);
+}
+
 static bool GetBaseUnitPrompt(CBlkDev &bd)
 {
   // The boot prompt can open before the usual PS/2 setup.
@@ -782,9 +795,7 @@ static bool GetBaseUnitPrompt(CBlkDev &bd)
        "In Linux, use 'lspci -v' for ports.\n"
        "\n\nEnter 4-digit hex I/O Port number.\n"
        "CD/DVD I/O Port Base0: 0x");
-  char st[STR_LEN];
-  GetSCpp(st,STR_LEN,false);
-  bd.base0=Str2I64Cpp(st,16,nullptr);
+  bd.base0=SysGetI64Cpp();
   bd.base1=0;
   bd.unit=0;
   if (!bd.base0) {

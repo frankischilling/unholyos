@@ -371,6 +371,7 @@ REDSEA_FORMAT_PROBE := Linux/Fixtures/RedSeaFormatProbe.HC
 FAT_FORMAT_PROBE := Linux/Fixtures/Fat32FormatProbe.HC
 ATA_PARTITIONS_ISO := $(BUILD)/ata-partitions-test.iso
 ATA_PARTITIONS_PROBE := Linux/Fixtures/AtaPartitionsProbe.HC
+ATA_PARTITIONS_PROBE += Linux/Fixtures/DeviceSetupProbe.HC
 ATA_WHOLE_ISO := $(BUILD)/ata-whole-test.iso
 ATA_WHOLE_PROBE := Linux/Fixtures/AtaWholeProbe.HC Linux/Fixtures/AtaFaultProbe.HC Linux/Fixtures/AtaClusterProbe.HC
 ATA_WHOLE_PROBE += Linux/Fixtures/AtaWriteEntryProbe.HC
@@ -1021,7 +1022,7 @@ test-redsea-format: $(BOOT_TEST) $(REDSEA_FORMAT_ISO) $(FAT_WRITE_DISK)
 test: test-redsea-format
 
 $(ATA_PARTITIONS_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(ATA_PARTITIONS_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
-	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(ATA_PARTITIONS_PROBE)
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(ATA_PARTITIONS_PROBE))
 
 .PHONY: test-ata-partitions
 test-ata-partitions: $(BOOT_TEST) $(ATA_PARTITIONS_ISO) $(FAT_WRITE_DISK)

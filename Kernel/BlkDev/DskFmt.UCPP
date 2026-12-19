@@ -1,6 +1,50 @@
 #include "../KernelB.UHPP"
 #include "DskAddDev.UHPP"
 
+extern "C" void ATAReadBlksCpp(CBlkDev *bd,uint8_t *buf,int64_t blk,int64_t cnt);
+extern "C" void ATAWriteBlksCpp(CBlkDev *bd,uint8_t *buf,int64_t blk,int64_t cnt);
+
+// DskFmt.HC counts drives from first_drv_let. Unlike prt_num, this
+// count skips the links between extended partition tables.
+extern "C" bool DrvTypeSetCpp(uint8_t drv_let,int64_t type)
+{
+  drv_let=Let2LetCpp(drv_let);
+  auto *bd=Let2BlkDevCpp(drv_let,true);
+  if (bd->type!=BDT_ATA) return false;
+  int64_t drv_num=bd->first_drv_let,offset=0,ext_base=0;
+  int64_t visited[DRVS_NUM];
+  CMasterBoot mbr;
+  auto *buf=reinterpret_cast<uint8_t *>(&mbr);
+  for (size_t n=0;n<DRVS_NUM;n++) {
+    for (size_t j=0;j<n;j++)
+      if (visited[j]==offset) return false;
+    visited[n]=offset;
+    ATAReadBlksCpp(bd,buf,offset,1);
+    uint32_t link=0;
+    for (int i=0;i<4;i++) {
+      auto cur_type=mbr.p[i].type;
+      if (!cur_type) continue;
+      if (cur_type==5 || cur_type==15)
+        link=mbr.p[i].offset;
+      else if (drv_num++==drv_let) {
+        if (type==FSt_REDSEA)
+          mbr.p[i].type=MBR_PT_REDSEA;
+        else if (type==FSt_FAT32)
+          mbr.p[i].type=MBR_PT_FAT32a;
+        else
+          RaiseHolyC(0x767244); // Drv
+        mbr.p[i].active=0x80;
+        ATAWriteBlksCpp(bd,buf,offset,1);
+        return true;
+      }
+    }
+    if (!link) break;
+    offset=ext_base+link;
+    if (!ext_base) ext_base=offset;
+  }
+  return false;
+}
+
 // Resolve the exact MBR or EBR slot and retain its other bytes.
 bool DrvTypeSet(CDrv &dv,uint8_t type,bool write,uint64_t *partition_size)
 {

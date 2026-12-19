@@ -4624,12 +4624,18 @@ region for a quick format or the entire partition for a full format.
 The ATA FAT32 formatter accepts mounted FAT32 and RedSea volumes and the
 type `01` entries that `DskPrt.HC` prepares for formatting. Volumes below 65,525 clusters
 use the boot record and sector layout written by the pinned formatter.
-`DrvTypeSet` checks the full
-partition chain and updates the active and type bytes in the volume's
+The native formatters use the `CDrv` overload of `DrvTypeSet`. It checks
+the full partition chain and updates the active and type bytes in the volume's
 own MBR or EBR record. It rejects writes when the chain loops, overlaps,
 or extends beyond the device. The mount path retains validated partition
 entries when traversal encounters a bad link. `Fmt` honors confirmation
 and checks the device's write protection.
+
+The HolyC entry in `DskFmt.asm` takes a drive letter and a 64-bit file
+system type. `DskFmt.UCPP::DrvTypeSetCpp` follows `DskFmt.HC::DrvTypeSet`
+and counts only data partitions from `first_drv_let`. It uses raw ATA
+reads and writes. A repeated table or a chain longer than `DRVS_NUM`
+ends the search so a cyclic image cannot hang the guest.
 
 The HolyC `BlkWriteZero` entry follows `Kernel/BlkDev/DskBlk.HC`. It
 uses a 2,048-block zero buffer, writes through `BlkWrite`, and yields
@@ -6094,9 +6100,10 @@ and opens the configured boot letter after both mount steps.
 `Kernel/KernelC.HH` declares nine ATA command, report and mount functions.
 `Compiler/RuntimeDisk.inc` preserves their visibility and argument defaults.
 Their DolDoc links open the corresponding lines in Terry A. Davis's
-`DskATA.HC` and `DskATAId.HC`. The kernel also exports `BootDVDProbe`,
-`BootDVDProbeAll`, `ATARepEntry`, `ATARepExitAllApplications` and
-`DskAddDev.HC::GetBaseUnit` by address. HolyC can call them through typed
+`DskATA.HC` and `DskATAId.HC`. The kernel exports `BootDVDProbe`,
+`BootDVDProbeAll`, `ATARepEntry` and `ATARepExitAllApplications` by
+address. It does the same for `BlkDevLockFwdingSet`, `SysGetI64` and
+`GetBaseUnit` from `DskAddDev.HC`. HolyC can call them through typed
 function pointers. A name link such as `MN:BootDVDProbe` follows the
 exported address to its assembly adapter. A file search such as
 `FF:::/Kernel/BlkDev/DskATAId.UCPP,BootDVDProbe` opens the C++ definition.

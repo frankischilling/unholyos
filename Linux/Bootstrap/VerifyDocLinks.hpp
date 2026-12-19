@@ -130,7 +130,10 @@ static void VerifyDocLinks(const CFiles &dvd)
   check("Doc/Source/Kernel/BlkDev/FileSysRedSea.HC,248","RedSeaFreeClus");
   check("Doc/Source/Kernel/BlkDev/DskAddDev.HC,170","DrvEnable");
   check("Doc/Source/Kernel/BlkDev/DskAddDev.HC,27","BlkDevAdd");
+  check("Doc/Source/Kernel/BlkDev/DskAddDev.HC,1","BlkDevLockFwdingSet");
+  check("Doc/Source/Kernel/BlkDev/DskAddDev.HC,179","SysGetI64");
   check("Doc/Source/Kernel/BlkDev/DskAddDev.HC,186","GetBaseUnit");
+  check("Doc/Source/Kernel/BlkDev/DskFmt.HC,1","DrvTypeSet");
   check("Doc/Source/Kernel/BlkDev/DskATA.HC,1","ATABlkSel");
   check("Doc/Source/Kernel/BlkDev/DskATA.HC,24","ATAWaitNotBUSY");
   check("Doc/Source/Kernel/BlkDev/DskATA.HC,36","ATAWaitDRQ");
@@ -703,7 +706,9 @@ static void VerifyDocLinks(const CFiles &dvd)
     disk_source(name,"Kernel/BlkDev/DskATAId");
   for (const char *name:{"BootDVDProbe","BootDVDProbeAll","ATARepEntry","ATARepExitAllApplications"})
     disk_source(name,"Kernel/BlkDev/DskATAId",true);
-  disk_source("GetBaseUnit","Kernel/BlkDev/DskAddDev");
+  for (const char *name:{"BlkDevLockFwdingSet","SysGetI64","GetBaseUnit"})
+    disk_source(name,"Kernel/BlkDev/DskAddDev");
+  disk_source("DrvTypeSet","Kernel/BlkDev/DskFmt");
   std::istringstream help(text("Doc/Source/Topics.DD"));
   std::string row;
   while (std::getline(help,row)) {

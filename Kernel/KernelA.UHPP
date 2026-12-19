@@ -834,10 +834,13 @@ static_assert(sizeof(CDirEntry) == 112 && offsetof(CDirEntry, attr) == 48 &&
               offsetof(CDirEntry, clus) == 88 &&
               offsetof(CDirEntry, datetime) == 104);
 
-static_assert(sizeof(CBlkDev) == 124 && offsetof(CBlkDev, base0) == 32 &&
+static_assert(sizeof(CBlkDev) == 124 && offsetof(CBlkDev, lock_fwding) == 0 &&
+              offsetof(CBlkDev, first_drv_let) == 28 &&
+              offsetof(CBlkDev, base0) == 32 &&
               offsetof(CBlkDev, drv_offset) == 44 &&
               offsetof(CBlkDev, max_blk) == 60 &&
-              offsetof(CBlkDev, RAM_dsk) == 76);
+              offsetof(CBlkDev, RAM_dsk) == 76 &&
+              offsetof(CBlkDev, file_dsk_name) == 84);
 static_assert(sizeof(CDrv) == 160 && offsetof(CDrv, root_clus) == 64 &&
               offsetof(CDrv, bd) == 104 && offsetof(CDrv, fis) == 112);
 static_assert(sizeof(CFreeLst) == 32 && offsetof(CFreeLst, start) == 16 &&
