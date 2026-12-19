@@ -64,6 +64,13 @@ static void VerifyMouseState(CCharacterGraphicsTest &test)
   test.wait_text("Mouse set FF00 FFFFFFFFFFFFFF00 10000");
   test.wait_text("Mouse grid 21 8 -6 21 8 -5 DONE");
   std::cout << "MsUpdate preserved the button bytes and changed only the mouse flags\n";
+  test.upload(fs::absolute("Linux/Fixtures/InputPacketProbe.HC"), true, true, true);
+  const auto packets=test.visible(test.wait_text("Input packets 3FF DONE"));
+  Check(packets.find("Repeat rate FA 0 0 DONE")!=packets.npos,
+        ("Unexpected typematic reply or disabled port\n"+packets).c_str());
+  Check(packets.find("LED replies FA 1 DONE")!=packets.npos,
+        ("Unexpected LED reply or scan count\n"+packets).c_str());
+  std::cout << "Input packets 3FF DONE, repeat rate and Caps Lock replies matched\n";
   test.upload(fs::absolute("Linux/Fixtures/InputInitProbe.HC"), true, true, true);
   test.wait_text("Input install 1F");
   test.cmd("6*7;");

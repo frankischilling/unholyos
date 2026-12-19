@@ -4,6 +4,22 @@
 struct CTask;
 bool KbdTableLinks(CTask &task);
 
+// Keyboard.HC::KbdMsCmdAck flushes only when a send or read times out.
+template<class Command,class Flush>
+bool KbdMsRetry(Command command,Flush flush)
+{
+  for (unsigned i=0;i<5;i++) {
+    uint8_t ack;
+    if (!command(ack))
+      flush();
+    else if (ack==0xFA)
+      return true;
+  }
+  return false;
+}
+
+bool KbdMsCmdAck(uint8_t value);
+
 extern "C" {
 extern uint8_t NORMAL_KEY_SCAN_DECODE_TABLE[0x50];
 extern uint8_t SHIFT_KEY_SCAN_DECODE_TABLE[0x50];
