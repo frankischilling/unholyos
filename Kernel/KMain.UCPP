@@ -8,6 +8,7 @@
 #endif
 
 extern "C" [[noreturn]] void SysHlt();
+extern "C" void MsHardDrvrInstallHC();
 bool StartOS();
 
 static bool SysGlblsInit()
@@ -279,10 +280,13 @@ extern "C" void KMainCpp()
     BootPutS("Starting keyboard and mouse");
   if (!KbdInit())
     BootInitError("the PS/2 keyboard\r\n");
-  if ((sys_efi.dvd && USBMouse()) || MsHardDrvrInstall())
+  if (sys_efi.dvd && USBMouse())
     KbdMsService();
-  else
-    BootInitError("the PS/2 mouse\r\n");
+  else if (!SpawnCpp(reinterpret_cast<uintptr_t>(MsHardDrvrInstallHC),nullptr,nullptr,
+                     -1,nullptr,0,JOBF_ADD_TO_QUE)) {
+    BootInitError("the PS/2 mouse task\r\n");
+    return;
+  }
 #ifdef UNHOLYOS_BOOT_TESTS
   BootPreCompilerProbe();
 #endif

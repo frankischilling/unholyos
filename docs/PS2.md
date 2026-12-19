@@ -1,9 +1,17 @@
 # PS/2 initialization from HolyC
 
 Terry A. Davis’s `Kernel/KMain.HC` initializes the input queues and
-keyboard, then passes `&MsHardDrvrInstall` to `Spawn`. The UnholyOS
-kernel calls the installer during boot. HolyC can also call the three
-entries through the kernel exports.
+keyboard, then passes `&MsHardDrvrInstall` to `Spawn`. In
+`Kernel/KMain.UCPP`, Adam queues the same installer before loading the
+compiler. The task starts on the current CPU with a zero argument and
+returns through `Exit`. An EFI boot with an active USB mouse keeps its
+USB driver.
+
+The window manager waits for an installation attempt before polling
+the mouse. Once Adam starts serving jobs, the window manager calls
+`TaskKillDying` to reclaim exited tasks. If startup stops before the
+window manager runs, the idle loop in `Kernel/KStart64.asm` yields
+to pending work and handles delayed cleanup itself.
 
 - `Kernel/SerialDev/Mouse.HC::KbdMsInit` replaces five queues, clears
   the keyboard and mouse records, centers the pointer and copies the
@@ -27,7 +35,13 @@ the two decoded byte queues, the scan code queue and the keyboard reset
 flag. The [ThinkPad](ThinkPad.md) and EFI USB paths retain their device
 setup rules.
 
-## Guest check
+## Guest checks
+
+`make test-boot-case-512` checks the installer's entry point, parent,
+return address and argument before the compiler loads. The failure
+tests also check that an installation attempt completed and that the
+task left both the run queue and the delayed cleanup queue before the
+heap inspection.
 
 `make test-mouse-state` runs `Linux/Fixtures/InputInitProbe.HC` after
 the mouse motion and click tests. The probe replaces the queues, masks

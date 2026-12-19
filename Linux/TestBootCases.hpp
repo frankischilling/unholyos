@@ -202,7 +202,7 @@ static void TestBoot(const char *qemu, const fs::path &iso,
                              : vm.WaitSerial(serial, CompilerFailureMarker(phase));
     if (desktop)
       WaitForOnceStartup(vm);
-    std::string registers = StopAtIdle(vm);
+    std::string registers = StopAtIdle(vm,true);
     vm.ResetDeadline(60s);
     if (!desktop) {
       output = ReadText(serial);
