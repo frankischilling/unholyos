@@ -152,6 +152,7 @@ static void VerifyDocLinks(const CFiles &dvd)
   check("Doc/Source/Kernel/KDbg.HC,564","Fault3");
   check("Doc/Source/Kernel/KDbg.HC,596","Fault2");
   check("Doc/Source/Kernel/KInts.HC,129","IntsInit");
+  check("Doc/Source/Kernel/KInts.HC,150","IntDivZero");
   check("Doc/Source/Kernel/KInts.HC,166","IntFaultHndlrsNew");
   check("Doc/Source/Kernel/KInts.HC,180","IntInit1");
   check("Doc/Source/Kernel/KInts.HC,195","IntInit2");
@@ -333,7 +334,10 @@ static void VerifyDocLinks(const CFiles &dvd)
   check("Doc/Source/Compiler/Asm.HC,395","PrsAsmInst");
   check("Doc/Source/Compiler/Asm.HC,904","PrsAsmBlk");
   for (const char *target:{"GrBlot\tAdam/Gr/GrBitMap.HC,71",
-                           "IntDivZero\tDoc/Source/Kernel/KInts.HC,150",
+                           "IntDivZero\tKernel/KInts.asm,124",
+                           "SYS_KERNEL\tKernel/KStart16.asm,26",
+                           "_MEMCPY\tKernel/KUtils.asm,1269",
+                           "CMP_TEMPLATES\tCompiler/Templates.asm,6",
                            "CallStkGrow\tDoc/Source/Kernel/KTask.HC,110",
                            "RandI16\tDoc/Source/Kernel/KMathB.HC,77",
                            "RandU16\tDoc/Source/Kernel/KMathB.HC,87",

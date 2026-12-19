@@ -9384,7 +9384,10 @@ entry point with the original name or a `Cpp` suffix. For example,
 private `ICU8` helper. Without an entry point, a unique C++ definition
 such as `SysGrInit` in `Kernel/KMain.UCPP` supplies the target. The index
 ignores forward declarations and keeps the original source when two
-definitions have equal priority.
+definitions have equal priority. When the corresponding C++ file has no
+definition, a unique exported label in the matching `.asm` file supplies
+the target. This covers assembly routines such as `BIOSTotalMem` and
+data such as `CMP_TEMPLATES`.
 
 The editor follows a live symbol's valid source link first. For example,
 `MN:LexGetChar` opens the adapter in `Compiler/Lex.asm` while the index
