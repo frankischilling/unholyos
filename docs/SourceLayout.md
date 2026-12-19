@@ -4709,9 +4709,30 @@ the directory reports and their source links.
 
 `Adam/ABlkDev/DskChk.UCPP` follows `DskChk.HC` for disk allocation checks,
 free-space queries, the drive allocation map, and the partition chart.
+`DskChk.asm` supplies the HolyC stack frames for all 13 functions.
+The nine private names remain visible to the current task. The compiler
+records point to the installed `Adam/ABlkDev/DskChk.HC`. The native index
+uses the `Cpp` and `HC` suffixes for the C++ functions and assembly adapters.
+
+`RedSeaChkDskLst` and `FAT32ChkDskLst` visit children first, update the
+caller's maps and free each directory entry. A FAT list caller may supply
+an allocation table containing flags. The walker clears each visited
+entry before asking `ClusNumNext` for the drive's link. A full drive scan
+already holds the FAT in memory. It reads links from that copy and uses
+the visited bits to track which entries it has consumed. Both paths
+compare the full 32-bit link against the end marker.
+
+The original `FAT32ChkDskLst` has no cycle check. UnholyOS saves one
+cluster number at successively doubled intervals and stops when the
+chain returns to that cluster. This removes a second bitmap and the
+return walk that cleared it after every file.
+
+Run `make test-disk-check test-cluster-entry` for the allocation maps,
+drive errors and declaration records. Only UnholyOS runs the cycle test.
+It restores the cached FAT link before returning.
+
 `RedSeaChkDsk` and `FAT32ChkDsk` use the recursive directory readers
-directly so a failed enumeration cannot lead to orphan repair. The
-FAT32 walker stops after reporting a repeated link in a cyclic chain.
+directly so a failed enumeration cannot lead to orphan repair.
 Orphan repair clears each unreferenced FAT entry in both copies and
 keeps reserved and bad-cluster entries. This prevents an orphan link
 into a live file from freeing that file's chain, which can happen when

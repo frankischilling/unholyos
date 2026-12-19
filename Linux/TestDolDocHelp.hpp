@@ -133,7 +133,17 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.enter_setup(R"(Ed("MN:ICU8");)");
   test.wait_text("HOLYC_CPP ICU8HC,ICU8Cpp,2");
   test.key("shift-esc");
-  verify_source("MN:ChkDskConfirm","Adam/ABlkDev/DskChk.HC");
+  for (const char *name:{"ChkDskConfirm","RedSeaChkDskLst","RedSeaChkDsk",
+                         "FAT32ChkDskLst","FAT32ChkDsk","DskChk","RedSeaDrvView",
+                         "FAT32DrvView","DrvView","DskView","RedSeaUnusedDrvSpace",
+                         "FAT32UnusedDrvSpace","DrvUnused"})
+    verify_source(std::string("MN:")+name,"Adam/ABlkDev/DskChk.HC");
+  test.enter_setup(R"(Ed("MN:FAT32ChkDskLstCpp");)");
+  test.wait_text("int64_t FAT32ChkDskLstCpp(");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("MN:FAT32ChkDskLstHC");)");
+  test.wait_text("HOLYC_CPP FAT32ChkDskLstHC,FAT32ChkDskLstCpp,6");
+  test.key("shift-esc");
   verify_source("MN:ROUND_DRV_TO","Adam/ABlkDev/DskPrt.HC");
   verify_source("MN:ChkDsk","Doc/Source/Adam/ABlkDev/ChkDsk.HC.Z");
   verify_source("FI:::/Doc/Source/Adam/Gr/GrMV.HC","Doc/Source/Adam/Gr/GrMV.HC.Z");

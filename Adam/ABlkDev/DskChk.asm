@@ -1,0 +1,29 @@
+%include "Kernel/KernelA.inc"
+HC_KERNEL_FRAMES EXTERN
+
+GLOBAL ChkDskConfirmHC,RedSeaChkDskLstHC,RedSeaChkDskHC
+GLOBAL FAT32ChkDskLstHC,FAT32ChkDskHC,DskChkHC
+GLOBAL RedSeaDrvViewHC,FAT32DrvViewHC,DrvViewHC,DskViewHC
+GLOBAL RedSeaUnusedDrvSpaceHC,FAT32UnusedDrvSpaceHC,DrvUnusedHC
+EXTERN ChkDskConfirmCpp,RedSeaChkDskLstCpp,RedSeaChkDskCpp
+EXTERN FAT32ChkDskLstCpp,FAT32ChkDskCpp,DskChkCpp
+EXTERN RedSeaDrvViewCpp,FAT32DrvViewCpp,DrvViewCpp,DskViewCpp
+EXTERN RedSeaUnusedDrvSpaceCpp,FAT32UnusedDrvSpaceCpp,DrvUnusedCpp
+
+SECTION .text
+BITS 64
+HOLYC_CPP ChkDskConfirmHC,ChkDskConfirmCpp,2,1
+HOLYC_CPP RedSeaChkDskLstHC,RedSeaChkDskLstCpp,6
+HOLYC_CPP RedSeaChkDskHC,RedSeaChkDskCpp,3
+HOLYC_CPP FAT32ChkDskLstHC,FAT32ChkDskLstCpp,6
+HOLYC_CPP FAT32ChkDskHC,FAT32ChkDskCpp,3
+HOLYC_CPP DskChkHC,DskChkCpp,3
+HOLYC_CPP RedSeaDrvViewHC,RedSeaDrvViewCpp,1
+HOLYC_CPP FAT32DrvViewHC,FAT32DrvViewCpp,1
+HOLYC_CPP DrvViewHC,DrvViewCpp,1
+HOLYC_CPP DskViewHC,DskViewCpp,1
+HOLYC_CPP RedSeaUnusedDrvSpaceHC,RedSeaUnusedDrvSpaceCpp,1
+HOLYC_CPP FAT32UnusedDrvSpaceHC,FAT32UnusedDrvSpaceCpp,1
+HOLYC_CPP DrvUnusedHC,DrvUnusedCpp,1
+
+SECTION .note.GNU-stack noalloc noexec nowrite progbits

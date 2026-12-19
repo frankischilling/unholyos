@@ -1226,7 +1226,11 @@ constexpr std::string_view path_format_exceptions[]{
 constexpr std::string_view adsk_tree_exceptions[]{
     "Drv","Drv","Drv","StrPrint","StrPrint","Drv","Drv","Drv","Drv",
     "Drv","Drv","Drv","Drv","Drv","Drv","Drv","Drv","Drv","Drv","Drv"};
+constexpr std::string_view check_drive_exceptions[]{
+    "Drv","Drv","Drv","Drv","Drv","Drv","Drv","Drv","Drv","Drv"};
 constexpr CTextProbe cluster_entry_probes[]{
+    {"disk-decl", "/DskChkDeclProbe.HC", "", "Disk declarations ",
+     "DONE", "Disk declarations 7FFF 3FF DONE\n", check_drive_exceptions, true},
     {"adsk-decl", "/ADskDeclProbe.HC", "", "Adam declarations ",
      "DONE", "Adam declarations 3FFFFFFF DONE\n", {}, true},
     {"adsk-tree", "/ADskTreeProbe.HC", "", "Adam tree ",
@@ -1405,9 +1409,14 @@ constexpr CTextProbe fat_cluster_probes[]{
     {"fat32-flush", "/Fat32FlushProbe.HC", "", "FAT32 flush ", "DONE",
      "FAT32 flush 7F DONE\n", stream_cluster_exceptions, true}};
 
-constexpr CTextProbe disk_check_probe{
-    "disk-check", "/DskChkProbe.HC", "", "Disk checks ", "Disk checks ",
-    "Disk checks 1F 1F maps 3\n", {}, true};
+constexpr std::string_view disk_list_exceptions[]{"Drv"};
+constexpr CTextProbe disk_check_probes[]{
+    {"disk-check", "/DskChkProbe.HC", "", "Disk checks ", "Disk checks ",
+     "Disk checks 1F 1F maps 3\n", {}, true},
+    {"disk-lists", "/DskChkListProbe.HC", "", "Disk lists ", "DONE",
+     "Disk lists 7 FF 1F DONE\n", disk_list_exceptions, true},
+    {"disk-cycle", "/DskChkCycleProbe.HC", "", "Disk cycle ", "DONE",
+     "Disk cycle 3 DONE\n", {}, true, nullptr, true}};
 
 constexpr std::string_view disk_cache_exceptions[]{"BlkDev", "BlkDev"};
 constexpr std::string_view disk_unlock_exceptions[]{"Drv"};

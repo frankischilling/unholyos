@@ -24,7 +24,7 @@ bool CmpAdamSourceLinks(CHashTable *table)
         LowFileSysFAT,LowDskStrB,LowFileSysRedSea,DiskInstall,DiskAdd,
         PathStrings,PathDrive,PathDir,PathLinks,PathLine,PathTemp,
         CmdDirectory,CmdCopy,CmdDrive,CmdMap,CmdReport,
-        FileCommands,TreeData,FileReports,FileLists,LineReports};
+        FileCommands,TreeData,FileReports,FileLists,LineReports,DiskChecks};
   const struct {
     const char *file,*index;
   } sections[]{
@@ -191,8 +191,9 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"Doc/Source/Adam/ABlkDev/ADskB.HC.Z","File/Program Routines"},
     {"Doc/Source/Adam/ABlkDev/ADskB.HC.Z","File/Cmd Line (Typically);Cmd Line (Typically)"},
     {"Adam/Opt/Utils/LineRep.HC","Cmd Line (Typically)"},
+    {"Adam/ABlkDev/DskChk.HC","Info;File/Cmd Line (Typically);Cmd Line (Typically)"},
   };
-  static_assert(sizeof(sections)/sizeof(*sections)==LineReports+1);
+  static_assert(sizeof(sections)/sizeof(*sections)==DiskChecks+1);
   // These links open Terry A. Davis's original declarations and help comments.
   const struct {
     const char *name;
@@ -314,6 +315,19 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"SizeRep1",55,LineReports,false},
     {"SizeRep2",75,LineReports,false},
     {"SizeRep",91,LineReports,true},
+    {"ChkDskConfirm",2,DiskChecks,false},
+    {"RedSeaChkDskLst",13,DiskChecks,false},
+    {"RedSeaChkDsk",47,DiskChecks,false},
+    {"FAT32ChkDskLst",106,DiskChecks,false},
+    {"FAT32ChkDsk",152,DiskChecks,false},
+    {"DskChk",207,DiskChecks,true},
+    {"RedSeaDrvView",232,DiskChecks,false},
+    {"FAT32DrvView",274,DiskChecks,false},
+    {"DrvView",316,DiskChecks,true},
+    {"DskView",333,DiskChecks,true},
+    {"RedSeaUnusedDrvSpace",388,DiskChecks,false},
+    {"FAT32UnusedDrvSpace",406,DiskChecks,false},
+    {"DrvUnused",424,DiskChecks,true},
     {"adam_task",8,TaskGlobals,true,HTT_GLBL_VAR},
     {"sys_num_spawned_tasks",9,TaskGlobals,true,HTT_GLBL_VAR},
     {"Bsf",10,Bits,true},

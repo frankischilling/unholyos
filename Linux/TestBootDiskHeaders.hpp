@@ -127,5 +127,22 @@ constexpr JobHeaders::CBinding reports[]{
     {"SizeRep1","LineRep.HC,55","Cmd Line (Typically)",FF_RET1,2,false},
     {"SizeRep2","LineRep.HC,75","Cmd Line (Typically)",FF_RET1,2,false},
     {"SizeRep","LineRep.HC,91","Cmd Line (Typically)",FF_RET1,2,true}};
-constexpr auto count=std::size(bindings)+std::size(paths)+std::size(commands)+std::size(reports);
+
+constexpr char check_index[]="Info;File/Cmd Line (Typically);Cmd Line (Typically)";
+constexpr JobHeaders::CBinding checks[]{
+    {"ChkDskConfirm","DskChk.HC,2",check_index,FF_RET1,2,false},
+    {"RedSeaChkDskLst","DskChk.HC,13",check_index,FF_RET1,6,false},
+    {"RedSeaChkDsk","DskChk.HC,47",check_index,FF_RET1,3,false},
+    {"FAT32ChkDskLst","DskChk.HC,106",check_index,FF_RET1,6,false},
+    {"FAT32ChkDsk","DskChk.HC,152",check_index,FF_RET1,3,false},
+    {"DskChk","DskChk.HC,207",check_index,FF_RET1,3,true},
+    {"RedSeaDrvView","DskChk.HC,232",check_index,FF_RET1,1,false},
+    {"FAT32DrvView","DskChk.HC,274",check_index,FF_RET1,1,false},
+    {"DrvView","DskChk.HC,316",check_index,FF_RET1,1,true},
+    {"DskView","DskChk.HC,333",check_index,FF_RET1,1,true},
+    {"RedSeaUnusedDrvSpace","DskChk.HC,388",check_index,FF_RET1,1,false},
+    {"FAT32UnusedDrvSpace","DskChk.HC,406",check_index,FF_RET1,1,false},
+    {"DrvUnused","DskChk.HC,424",check_index,FF_RET1,1,true}};
+constexpr auto count=std::size(bindings)+std::size(paths)+std::size(commands)+
+                     std::size(reports)+std::size(checks);
 }
