@@ -387,6 +387,13 @@ curve and device context wrappers from `Bezier2` through `GRScrnCaptureWrite`
 use these returns. Pixel and line drawing keep their inline returns.
 Variadic wrappers still leave argument cleanup to the caller.
 
+`HC_KERNEL_FRAMES` makes the same entry and return sequences available
+to `Kernel/KDbg.asm` and the keyboard, mouse and message adapters in
+`Kernel/SerialDev/`. The entry helper removes its own return address
+before saving RBP. The C++ call stays in the named adapter so that
+`Caller` and the native source map still see the call site. The helpers
+are internal linker symbols. The guest sees the original HolyC names.
+
 `Kernel/KLoad.UCPP` publishes native function addresses
 under `__unholyos_sysv.`. Their suffixes follow the source entry
 names, such as `HashFind` and `StrCmpCpp`; a binding manifest still

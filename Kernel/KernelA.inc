@@ -283,6 +283,24 @@ HC_ENTRY_%+%%argc:
 %define HC_MAX_ENTRY_ARGS %1
 %endmacro
 
+; Kernel adapters in separate objects use the same frame code as KUtils.asm.
+; Keep the C++ call inside each named adapter for Caller and the source map.
+%macro HC_KERNEL_FRAMES 1
+%assign %%argc 0
+%rep 9
+	%1 HC_ENTRY_%+%%argc,HC_RETURN_%+%%argc,HC_RETURN_U8_%+%%argc
+%assign %%argc %%argc+1
+%endrep
+%ifidni %1,GLOBAL
+	HC_ENTRY_TABLE 8
+	HC_RETURN_TABLE 8
+%else
+%define HC_MAX_ENTRY_ARGS 8
+%define HC_MAX_RETURN_ARGS 8
+%endif
+%define HC_SHARED_RETURNS
+%endmacro
+
 %macro HC_FRAME_SETUP 1
 %ifdef HC_MAX_ENTRY_ARGS
 %ifdef HC_SHARED_RETURNS

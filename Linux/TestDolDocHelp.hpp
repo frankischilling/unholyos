@@ -105,15 +105,17 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.cmd(R"(EdLinkCvt("MN:StrLen",,,&len_line);)");
   test.cmd(R"("Source rows %d %d %d\n",bsf_line,bt_line,len_line;)");
   test.wait_text("Source rows 10 14 61");
-  test.enter_setup("U8 *source_path;");
+  test.cmd(R"(U0 ShowSourcePath(I64 n,U8 *link){U8 *p=DocLinkFile(link);DocClear(,1);)"
+           R"(if(p) "Source %d %d %s\n",n,*p==blkdev.boot_drv_let,p+1;)"
+           R"(else "Source %d missing\n",n;Free(p);})");
+  unsigned source_id=0;
   auto verify_source=[&](const std::string &link,const std::string &path) {
-    test.cmd("DocClear(,1);");
-    test.enter_setup("source_path=DocLinkFile(\""+link+"\");");
-    test.cmd(R"("Source path %d %s\n",*source_path==blkdev.boot_drv_let,source_path+1;)");
-    auto output=test.visible(test.wait_text("Source path 1 :/"));
-    if (output.find("Source path 1 :/"+path)==std::string::npos)
+    const auto id=std::to_string(++source_id);
+    test.enter_setup("ShowSourcePath("+id+",\""+link+"\");");
+    const auto marker="Source "+id+" ";
+    auto output=test.visible(test.wait_text(marker));
+    if (output.find(marker+"1 :/"+path)==std::string::npos)
       throw std::runtime_error("Wrong destination for "+link+"\n"+output);
-    test.cmd("Free(source_path);");
   };
   verify_source("MN:Bsf","Kernel/KernelB.HH.Z");
   verify_source("MN:progress4_max","Kernel/KernelB.HH.Z");

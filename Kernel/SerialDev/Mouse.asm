@@ -9,6 +9,7 @@ EXTERN MsHardDrvrInstall,KbdMsHndlr,KbdMsInitCpp
 
 SECTION .text
 BITS 64
+HC_KERNEL_FRAMES EXTERN
 HOLYC_CPP GridInitHC,GridInitCpp,0
 HOLYC_CPP MsUpdateHC,MsUpdate,5
 HOLYC_CPP MsSetHC,MsSetCpp,5

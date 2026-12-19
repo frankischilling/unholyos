@@ -3,6 +3,7 @@
 ; HolyC entry points for Terry A. Davis's Kernel/SerialDev/Message.HC.
 SECTION .text
 BITS 64
+HC_KERNEL_FRAMES EXTERN
 
 GLOBAL InputFilterTaskHC
 EXTERN InputFilterTaskCpp
