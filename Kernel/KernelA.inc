@@ -417,27 +417,25 @@ EXTERN %2
 ; The caller pops fixed arguments, argc, and the inline argv for variadics.
 %macro HOLYC_PRINT 3-4 0
 %1:
-	HC_FRAME_ENTER
-	MOV	RDI,[RBP+16]
+; The count follows the fixed arguments. Pass a pointer to the remaining
+; words in the original HolyC frame and leave them for the caller to pop.
+%assign %%argc %3+1
+	HC_FRAME_SETUP %%argc
 %if %3=0
 	LEA	RSI,[RBP+24]
-%else
-	MOV	RSI,[RBP+24]
-%if %3=2
-	MOV	RDX,[RBP+32]
-	LEA	RCX,[RBP+40]
-%else
+%elif %3=1
 	LEA	RDX,[RBP+32]
 %if %4
 	MOV	RCX,RBP
 %endif
+%else
+	LEA	RCX,[RBP+40]
 %endif
-%endif
+	CALL	%2
 %ifdef HC_SHARED_RETURNS
-	HC_FRAME_INVOKE %2
 	JMP	HC_RETURN_0
 %else
-	HC_FRAME_CALL %2
+	HC_FRAME_LEAVE
 	RET
 %endif
 %endmacro

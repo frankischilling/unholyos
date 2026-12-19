@@ -892,7 +892,19 @@ struct CCharacterGraphicsTest
     cmd(R"("ACM %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
     const auto mouse = addresses("ACM ", {16, 1, 1});
     auto click = [&](std::string_view label) {
-      click_cell(visible(wait_text(label)).find(label), mouse);
+      // HelpIndex can move while its popup opens. Check the link again
+      // after moving the pointer, before sending either button event.
+      for (unsigned i=0;i<5;i++) {
+        const auto index=visible(wait_text(label)).find(label);
+        const auto center=index+label.size()/2;
+        move_pointer((center%81)*8+4,(center/81)*8+4,mouse);
+        if (visible(capture()).compare(index,label.size(),label)==0) {
+          pointer_button(true,mouse);
+          pointer_button(false,mouse);
+          return;
+        }
+      }
+      throw std::runtime_error("Moving HelpIndex link "+std::string(label));
     };
     wait_text("AutoComplete is in StandBy");
     click("System Keys Quick Guide");

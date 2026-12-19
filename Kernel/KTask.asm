@@ -144,6 +144,7 @@ CallStkGrowHC:
 	MOV	RSP,RDX
 	JMP	RBX
 
+HC_KERNEL_FRAMES EXTERN
 GLOBAL TaskValidateHC
 EXTERN TaskValidateCpp
 HOLYC_CPP TaskValidateHC,TaskValidateCpp,1
