@@ -6,7 +6,10 @@ static bool CmpKernelBootData(CHashTable *table)
   auto *kernel=CmpKernelClass(table,"CKernel",sizeof(CKernel));
   auto *red_boot=CmpKernelClass(table,"CRedSeaBoot",sizeof(CRedSeaBoot));
   auto *fat_boot=CmpKernelClass(table,"CFAT32Boot",sizeof(CFAT32Boot));
-  if (!gdt_entry || !gdt || !limit_base || !kernel || !red_boot || !fat_boot)
+  auto *dir=CmpKernelClass(table,"CFAT32DirEntry",sizeof(CFAT32DirEntry),false);
+  auto *long_dir=CmpKernelClass(table,"CFAT32DirEntryLong",sizeof(CFAT32DirEntryLong),false);
+  if (!gdt_entry || !gdt || !limit_base || !kernel || !red_boot || !fat_boot ||
+      !dir || !long_dir)
     return false;
   auto *u0=FindType("U0",table),*u8=FindType("U8",table);
   auto *u16=FindType("U16",table),*u32=FindType("U32",table);
@@ -91,10 +94,36 @@ static bool CmpKernelBootData(CHashTable *table)
     {"code", u8, offsetof(CFAT32Boot, code), sizeof(CFAT32Boot::code)},
     {"signature", u16, offsetof(CFAT32Boot, signature)},
   };
+  const CKernelMember dir_fields[]{
+    {"name",u8,offsetof(CFAT32DirEntry,name),sizeof(CFAT32DirEntry::name)},
+    {"attr",u8,offsetof(CFAT32DirEntry,attr)},
+    {"NTres",u8,offsetof(CFAT32DirEntry,NTres)},
+    {"CrtTimeTenth",u8,offsetof(CFAT32DirEntry,CrtTimeTenth)},
+    {"CrtTime",u16,offsetof(CFAT32DirEntry,CrtTime)},
+    {"CrtDate",u16,offsetof(CFAT32DirEntry,CrtDate)},
+    {"LstAccDate",u16,offsetof(CFAT32DirEntry,LstAccDate)},
+    {"clus_hi",u16,offsetof(CFAT32DirEntry,clus_hi)},
+    {"WrtTime",u16,offsetof(CFAT32DirEntry,WrtTime)},
+    {"WrtDate",u16,offsetof(CFAT32DirEntry,WrtDate)},
+    {"clus_lo",u16,offsetof(CFAT32DirEntry,clus_lo)},
+    {"size",u32,offsetof(CFAT32DirEntry,size)},
+  };
+  const CKernelMember long_fields[]{
+    {"ord",u8,offsetof(CFAT32DirEntryLong,ord)},
+    {"name1",u16,offsetof(CFAT32DirEntryLong,name1),5},
+    {"attr",u8,offsetof(CFAT32DirEntryLong,attr)},
+    {"type",u8,offsetof(CFAT32DirEntryLong,type)},
+    {"xsum",u8,offsetof(CFAT32DirEntryLong,xsum)},
+    {"name2",u16,offsetof(CFAT32DirEntryLong,name2),6},
+    {"zero",u16,offsetof(CFAT32DirEntryLong,zero)},
+    {"name3",u16,offsetof(CFAT32DirEntryLong,name3),2},
+  };
   return CmpKernelMembers(*gdt_entry,gdt_entry_fields) &&
          CmpKernelMembers(*gdt,gdt_fields) &&
          CmpKernelMembers(*limit_base,limit_fields) &&
          CmpKernelMembers(*kernel,kernel_fields) &&
          CmpKernelMembers(*red_boot,red_boot_fields) &&
-         CmpKernelMembers(*fat_boot,fat_boot_fields);
+         CmpKernelMembers(*fat_boot,fat_boot_fields) &&
+         CmpKernelMembers(*dir,dir_fields) &&
+         CmpKernelMembers(*long_dir,long_fields);
 }

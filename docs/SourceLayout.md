@@ -1188,9 +1188,26 @@ the destination pointer.
 local-time conversion as `%D` and `%T`. The `KernelC.HH` signatures for
 those helpers and `EdLiteFileLine` are registered by
 `Compiler/RuntimeHeaders.UCPP` and bound through `Kernel/KUtils.asm`.
-`Compiler/AsmInit.UCPP` installs the `PUSH_C_REGS` and `POP_C_REGS`
-definitions from `Kernel/KernelA.HH` in the compiler's bootstrap hash.
-The source lexer expands them through the same path as `#define`.
+`Compiler/AsmInit.UCPP` installs the register save and restore macros
+from `Kernel/KernelA.HH`. The lexer expands `PUSH_REGS`, `POP_REGS`,
+`PUSH_C_REGS` and `POP_C_REGS` through the same path as `#define`.
+`SF_RBP`, `SF_RIP` and `SF_ARG1` through `SF_ARG8` are definitions too.
+HolyC can read their original hexadecimal text with `Define`.
+
+[`Compiler/KernelDefines.inc`](../Compiler/KernelDefines.inc) keeps replacement
+text, source lines and help topics together for 222 definitions. These
+include the lexer tokens, DolDoc flag positions, disk attributes, processor
+registers and the `ans` and `ansf` views of the current task's answer.
+[`Compiler/KernelBootRecords.inc`](../Compiler/KernelBootRecords.inc) supplies
+both 32-byte FAT32 directory layouts. The long name occupies three separate
+arrays of five, six and two UTF-16 code units. The original
+`FAT32_ENTRIES_PER_BLK` and `FAT32_ENTRIES_BITS` expressions use
+`sizeof(CFAT32DirEntry)` and `Bsf` to compute 16 and 4.
+The DVD and disk images include the compiler declaration tables listed in
+`Linux/MakeBootMedia.mk`. In the editor, `MN:TK_SHR` opens the definition
+in `Kernel/KernelA.HH`. The search `FF:::/Compiler/KernelDefines.inc,TK_SHR`
+opens the corresponding native table entry.
+
 `AsmHashLoad`, `AsmPrsInsFlags`, and `AsmPrsArgType` in the same
 file read Terry A. Davis's unchanged `Compiler/OpCodes.DD` from the
 pinned tree. `AsmPrsArgType` uses the operand list from

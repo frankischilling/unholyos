@@ -18,7 +18,7 @@ bool CmpAdamSourceLinks(CHashTable *table)
         DocFiles,DocInsert,DocStream,DocOutput,DocCmdLine,Characters,
         Keyboard,KeyConversion,Mouse,MousePtr,MouseInput,MouseData,KeyboardData,
         KeySystem,KeyOutput,KeyDevices,KeyboardHeader,MouseHeader,HookHeader,
-        DiskCache,DiskDriver,FileStream,DiskDirContext,DiskDirNew,DiskFileAttributes,
+        DiskHeader,DiskCache,DiskDriver,FileStream,DiskDirContext,DiskDirNew,DiskFileAttributes,
         DiskDirEntries,DiskFileLookup,DiskWholeFile,DiskTreeLookup,
         LowDskBlkDev,LowDskBlk,LowDskClus,LowDskCopy,LowDskDrv,
         LowFileSysFAT,LowDskStrB,LowFileSysRedSea,DiskInstall,DiskAdd,
@@ -156,6 +156,7 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"Kernel/KernelA.HH","Keyboard Devices;Char/Input;StdIn"},
     {"Kernel/KernelA.HH","Mouse"},
     {"Kernel/KernelA.HH","Keyboard Devices/System"},
+    {"Kernel/KernelA.HH","File/Low Level"},
     {"Doc/Source/Kernel/BlkDev/DskCache.HC.Z","File/System"},
     {"Doc/Source/Kernel/BlkDev/DskDrv.HC.Z","File/System"},
     {"Doc/Source/Kernel/BlkDev/DskCFile.HC.Z","File/CFile"},
@@ -209,6 +210,8 @@ bool CmpAdamSourceLinks(CHashTable *table)
     bool is_public;
     uint32_t type=HTT_FUN;
   } symbols[]{
+    {"CFAT32DirEntry",2392,DiskHeader,false,HTT_CLASS},
+    {"CFAT32DirEntryLong",2408,DiskHeader,false,HTT_CLASS},
     {"DskCacheInit",1,DiskCache,false}, {"DskCacheInvalidate",218,DiskDriver,true},
     {"FSize",1,FileStream,true}, {"FOpen",9,FileStream,true},
     {"FClose",73,FileStream,true}, {"FBlkRead",129,FileStream,true},

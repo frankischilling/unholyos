@@ -385,7 +385,8 @@ static bool CmpIntMembers(CHashTable *table, CHashClass &cls)
   return true;
 }
 
-bool CmpDefine(CHashTable *table, const char *name, const char *value)
+bool CmpDefine(CHashTable *table,const char *name,const char *value,
+               uint64_t line,const char *index)
 {
   auto *heap = CurrentTask()->data_heap;
   auto *entry = reinterpret_cast<CHashDefineStr *>(
@@ -396,7 +397,14 @@ bool CmpDefine(CHashTable *table, const char *name, const char *value)
   entry->sym.hash.type = HTT_DEFINE_STR;
   entry->data = StrNew(value, heap);
   entry->cnt = -1;
-  if (!entry->sym.hash.str || !entry->data) {
+  if (line) {
+    char link[48];
+    StrPrintJoin(link,"FL:::/Kernel/KernelA.HH,%d",1,&line);
+    entry->sym.src_link=StrNew(link,heap);
+    entry->sym.idx=StrNew(index,heap);
+  }
+  if (!entry->sym.hash.str || !entry->data ||
+      (line && (!entry->sym.src_link || !entry->sym.idx))) {
     HashDel(&entry->sym.hash);
     return false;
   }
@@ -475,24 +483,6 @@ static bool CmpFillHash(CHashTable *table)
     cls->fwd_class = FindType(name, table);
     if (!CmpIntMembers(table, *cls))
       return false;
-  }
-  constexpr struct {
-    const char *name;
-    uint64_t value;
-  } constants[]{{"SF_RBP",0},{"SF_RIP",8},{"SF_ARG1",16},{"SF_ARG2",24},
-                {"SF_ARG3",32},{"SF_ARG4",40},{"SF_ARG5",48},{"SF_ARG6",56},
-                {"SF_ARG7",64},{"SF_ARG8",72}};
-  for (const auto &v : constants) {
-    auto *entry = reinterpret_cast<CHashExport *>(CAlloc(sizeof(CHashExport), heap));
-    auto *name = entry ? StrNew(v.name, heap) : nullptr;
-    if (!name) {
-      Free(entry);
-      return false;
-    }
-    entry->sym.hash.str = name;
-    entry->sym.hash.type = HTT_EXPORT_SYS_SYM | HTF_IMM;
-    entry->val = v.value;
-    HashAdd(&entry->sym.hash, table);
   }
   static constexpr struct {
     const char *name, *data;
@@ -1237,6 +1227,16 @@ static bool CmpFillHash(CHashTable *table)
   };
   for (const auto &v : defines)
     if (!CmpDefine(table, v.name, v.data))
+      return false;
+  static constexpr struct {
+    const char *name,*data;
+    uint64_t line;
+    const char *index;
+  } kernel_defines[]{
+#include "KernelDefines.inc"
+  };
+  for (const auto &v:kernel_defines)
+    if (!CmpDefine(table,v.name,v.data,v.line,v.index))
       return false;
   if (!CmpICDefines(table))
     return false;

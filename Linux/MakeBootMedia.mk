@@ -1,3 +1,19 @@
+NATIVE_CODE := $(ASM_SRC) $(CXX_SRC) $(COMPILER_ASM_SRC) $(COMPILER_CXX_SRC) $(HDD_BOOT_SOURCES)
+COMPILER_HEADERS := $(addprefix Compiler/,AdamSourceLinks.inc KernelBootRecords.inc KernelDefines.inc \
+	RuntimeBMP.inc RuntimeDebugger.inc RuntimeDisk.inc RuntimeDocFile.inc RuntimeDocFind.inc \
+	RuntimeDocNew.inc RuntimeForms.inc RuntimeJobs.inc RuntimeKeyboard.inc RuntimeMath.inc \
+	RuntimeMemory.inc RuntimeMouse.inc RuntimeMultiProc.inc RuntimePopUp.inc RuntimeProcessor.inc \
+	RuntimeScreen.inc RuntimeUtils.inc RuntimeWindow.inc)
+NATIVE_MAP_SOURCES := $(sort $(NATIVE_CODE) $(COMPILER_HEADERS) Kernel/KernelA.inc \
+	Kernel/KernelChar.inc Kernel/KLoadExports.inc Kernel/KLoadNativeExports.inc Adam/DolDoc/DocExports.inc \
+	$(patsubst ./%,%,$(wildcard $(addsuffix *.UHPP,$(sort $(dir $(NATIVE_CODE)))))))
+NATIVE_MAP_FILES := $(KERNEL_MAP) $(COMPILER_MAP) $(NATIVE_MAP_SOURCES)
+NATIVE_MAP_ARGS := --compress-at Kernel/Kernel.MAP.Z $(KERNEL_MAP) \
+	--compress-at Compiler/Compiler.MAP.Z $(COMPILER_MAP) \
+	$(foreach src,$(NATIVE_MAP_SOURCES),--file-at $(src) $(src))
+TEST_NATIVE_MAP_FILES := $(subst $(KERNEL_MAP),$(TEST_KERNEL_MAP),$(NATIVE_MAP_FILES))
+TEST_NATIVE_MAP_ARGS := $(subst $(KERNEL_MAP),$(TEST_KERNEL_MAP),$(NATIVE_MAP_ARGS))
+
 COMPILER_TERMINAL_ISO := $(BUILD)/compiler-terminal-test.iso
 COMPILER_TERMINAL_EXTRA := $(addprefix Linux/Fixtures/,LexExpressionProbe.HC FixedArrayInitProbe.HC \
 	SourceDirectivesProbe.HC LexSavePointProbe.HC SizeOffsetProbe.HC LexLiteralProbe.HC \

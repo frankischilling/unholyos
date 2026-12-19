@@ -13,6 +13,63 @@ constexpr std::pair<std::string_view,std::string_view> boot_path_defines[]{
     {"BOOT_DIR_OLDMBR_BIN_C", R"(BOOT_DIR "/OldMBR.BIN.C")"}};
 
 namespace KernelDefines {
+struct CHeader {
+  std::set<std::string> names,linked,records,characters,blocks;
+
+  void CheckSource(const auto &lines,const std::string &name,const std::string &link,
+                   const std::string &help,const std::string &value,
+                   const std::array<uint64_t,11> &def);
+
+  void Definition(const auto &lines,const std::string &name,const std::string &link,
+                  const std::string &help,const std::string &value)
+  {
+    const auto number=std::stoul(link.substr(link.rfind(',')+1));
+    const auto &[line,index]=lines.at(number-1);
+    const auto key=line.find_first_not_of(" \t",7);
+    const auto end=line.find_first_of(" \t",key);
+    auto data=line.substr(line.find_first_not_of(" \t",end));
+    for (size_t i=number;data.ends_with('\\');i++) {
+      data.pop_back();
+      data+=lines.at(i).first;
+    }
+    if (auto comment=data.find("//");comment!=std::string::npos)
+      data.resize(comment);
+    Check(line.starts_with("#define") && line.substr(key,end-key)==name &&
+              help==index && value==data && linked.insert(name).second,
+          ("Invalid kernel definition "+name+" at "+link).c_str());
+  }
+
+  void Record(CMonitor &vm,const std::string &name,const auto &cls)
+  {
+    const auto line=name=="CFAT32DirEntry" ? "2392" : "2408";
+    Check(uint32_t(cls[2])==HTT_CLASS && cls[8]==32 &&
+              ReadGuestName(vm,cls[3])==std::string("FL:::/Kernel/KernelA.HH,")+line &&
+              ReadGuestName(vm,cls[4])=="File/Low Level" && records.insert(name).second,
+          ("Invalid FAT directory record "+name).c_str());
+  }
+
+  void Verify(const auto &lines) const
+  {
+    size_t count=0;
+    for (const auto &[line,index]:lines) {
+      if (!line.starts_with("#define"))
+        continue;
+      std::istringstream in(line);
+      std::string directive,name;
+      in>>directive>>name;
+      // Two quoted headings in KernelA.HH follow #define without an identifier.
+      if (name.starts_with('"'))
+        continue;
+      Check(names.contains(name),("Missing kernel definition "+name).c_str());
+      count++;
+    }
+    Check(count==1566 && linked.size()==222 && records.size()==2,
+          "Incomplete kernel header or FAT record coverage");
+    std::cout<<"Verified "<<count<<" KernelA.HH definition names and "
+             <<linked.size()<<" additional source links\n";
+  }
+};
+
 inline constexpr struct {
   const char *name,*value;
   unsigned line;
@@ -30,15 +87,13 @@ inline constexpr struct {
   {"BPlf_LOCKED","0",2848},
 };
 
-inline void CheckBlock(CMonitor &vm,const std::string &name,const std::string &link,
-                       const std::array<uint64_t,11> &def,std::set<std::string> &block_defines)
+inline void CheckBlock(const std::string &name,const std::string &link,
+                       const std::string &value,std::set<std::string> &block_defines)
 {
   for (const auto &entry:block_pool)
     if (name==entry.name) {
       Check(link=="FL:::/Kernel/KernelA.HH,"+std::to_string(entry.line) &&
-                ReadGuestName(vm,def[4])=="Memory/BlkPool" &&
-                ReadGuestName(vm,def[8])==entry.value && !def[9] && def[10]==UINT64_MAX &&
-                uint32_t(def[2])==HTT_DEFINE_STR && block_defines.insert(name).second,
+                value==entry.value && block_defines.insert(name).second,
             ("Invalid block pool definition "+name).c_str());
       return;
     }
@@ -58,5 +113,23 @@ inline void CheckCharacter(const auto &lines,const std::string &link,
                       name=="KDF_HAS_DESCS" ? "Keyboard Devices/System" : "Char";
   Check(directive=="#define" && key==name && value==data && index==expected && index==help,
         ("Invalid character or keyboard definition "+name).c_str());
+}
+
+inline void CHeader::CheckSource(const auto &lines,const std::string &name,
+                                 const std::string &link,const std::string &help,
+                                 const std::string &value,const std::array<uint64_t,11> &def)
+{
+  Check(uint32_t(def[2])==HTT_DEFINE_STR && !def[9] && def[10]==UINT64_MAX,
+        ("Invalid kernel definition record "+name).c_str());
+  if (name.starts_with("CH_") || name.starts_with("SC_") ||
+      name.starts_with("SCf_") || name.starts_with("SCF_") ||
+      name=="KBD_PORT" || name=="KBD_CTRL" || name=="KDF_HAS_DESCS") {
+    CheckCharacter(lines,link,name,help,value);
+    Check(characters.insert(name).second,
+          ("Invalid character or keyboard definition "+name).c_str());
+  } else if (help=="Memory/BlkPool")
+    CheckBlock(name,link,value,blocks);
+  else
+    Definition(lines,name,link,help,value);
 }
 }

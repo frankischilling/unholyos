@@ -291,8 +291,9 @@ public:
               "ScrnCast","Beep","Mute","IsMute"} && capture_data,
           "Missing kernel speaker or capture bindings");
     Check(adam_runtime.contains("CInit"),"Missing compiler initialization header");
-    Check(block_defines.size()==std::size(KernelDefines::block_pool),"Missing block pool definition");
-    Check(char_defines.size()==101,"Missing character or keyboard definition");
+    Check(kernel_header.blocks.size()==std::size(KernelDefines::block_pool),"Missing block pool definition");
+    Check(kernel_header.characters.size()==101,"Missing character or keyboard definition");
+    kernel_header.Verify(kernel_lines);
     Check(job_symbols.size()==std::size(JobHeaders::bindings),"Missing job or input binding");
     Check(disk_symbols.size()==DiskHeaders::count,"Missing disk declaration");
     Check(input_symbols.size()==std::size(InputHeaders::functions)+
@@ -484,23 +485,8 @@ private:
   }
 
   std::set<std::string> task_symbols;
-  std::set<std::string> char_defines;
-  void KernelDefine(const std::string &name,const std::string &link,
-                    const std::array<uint64_t,11> &def)
-  {
-    if (name.starts_with("CH_") || name.starts_with("SC_") ||
-        name.starts_with("SCf_") || name.starts_with("SCF_") ||
-        name=="KBD_PORT" || name=="KBD_CTRL" || name=="KDF_HAS_DESCS") {
-      static const auto lines=ReadSource("Linux/Fixtures/DocLinkSources/Kernel/KernelA.HH");
-      KernelDefines::CheckCharacter(lines,link,name,ReadGuestName(vm,def[4]),ReadGuestName(vm,def[8]));
-      Check(uint32_t(def[2])==HTT_DEFINE_STR && !def[9] && def[10]==UINT64_MAX &&
-                char_defines.insert(name).second,
-            ("Invalid character or keyboard definition "+name).c_str());
-      return;
-    }
-    KernelDefines::CheckBlock(vm,name,link,def,block_defines);
-  }
-  std::set<std::string> block_defines;
+  KernelDefines::CHeader kernel_header;
+  const CSourceLines kernel_lines=ReadSource("Linux/Fixtures/DocLinkSources/Kernel/KernelA.HH");
   struct CTaskBinding {
     const char *name,*symbol,*source;
     uint32_t type;
@@ -837,7 +823,7 @@ private:
     return size - 16;
   }
 
-  void String(uint64_t address)
+  void String(uint64_t address,std::string *text=nullptr)
   {
     if (!address)
       return;
@@ -845,11 +831,13 @@ private:
     bool ended = false;
     for (uint64_t i = 0; i < size && !ended; i += 8) {
       auto word = Read<1>(address + i)[0];
-      for (unsigned b = 0; b < 8; ++b, word >>= 8)
+      for (unsigned b = 0; b < 8; ++b, word >>= 8) {
         if (!(word & 255)) {
           ended = true;
           break;
         }
+        if (text) text->push_back(char(word));
+      }
     }
     Check(ended, "Unterminated Adam startup string");
   }
@@ -1533,7 +1521,9 @@ private:
             const auto name=!classes || cls[3] ? ReadGuestName(vm,cls[1]) : std::string{};
             if (classes && cls[3])
               InputHeaders::Record(vm,name,cls,input_symbols);
-            if (name=="CPlannedDrv") {
+            if (name=="CFAT32DirEntry" || name=="CFAT32DirEntryLong")
+              kernel_header.Record(vm,name,cls);
+            else if (name=="CPlannedDrv") {
               Check(classes && uint32_t(cls[2])==HTT_CLASS && cls[8]==25 &&
                         ReadGuestName(vm,cls[3])=="FL:::/Adam/ABlkDev/DskPrt.HC,6" &&
                         ReadGuestName(vm,cls[4])==DiskHeaders::partition_index &&
@@ -1881,28 +1871,24 @@ private:
           } else if (type == 4) {
             Allocation(address, 1, 88);
             const auto def = Read<11>(address);
-            String(def[1]);
+            std::string name;
+            String(def[1],classes ? &name : nullptr);
             Check(!def[5] && !def[6] && !def[7],
                   "Unexpected Adam define relocation metadata");
             if (classes) {
-              String(def[8]);
-              if (def[3] && ReadGuestName(vm,def[3]).starts_with("FL:::/Kernel/KernelA.HH,")) {
-                String(def[3]);
-                String(def[4]);
-                KernelDefine(ReadGuestName(vm,def[1]),ReadGuestName(vm,def[3]),def);
-              } else if (def[3] && ReadGuestName(vm,def[3]).starts_with("FL:::/Adam/ABlkDev/DskPrt.HC,")) {
-                String(def[3]);
-                String(def[4]);
+              kernel_header.names.insert(name);
+              std::string link,help,value;
+              String(def[3],&link);
+              String(def[4],&help);
+              String(def[8],def[3] ? &value : nullptr);
+              if (link.starts_with("FL:::/Kernel/KernelA.HH,")) {
+                kernel_header.CheckSource(kernel_lines,name,link,help,value,def);
+              } else if (link.starts_with("FL:::/Adam/ABlkDev/DskPrt.HC,")) {
                 DiskHeaders::PartitionDefine(vm,def,disk_symbols);
               } else if (def[3] || def[4]) {
-                const auto name=ReadGuestName(vm,def[1]);
-                String(def[3]);
-                String(def[4]);
-                const auto link=ReadGuestName(vm,def[3]);
                 const auto line=NativeDeclaration(name,link,def[4]);
                 Check(line.starts_with("#define ") && uint32_t(def[2])==HTT_DEFINE_STR &&
                           def[10]==UINT64_MAX && !def[9],"Invalid native Adam define");
-                const auto value=ReadGuestName(vm,def[8]);
                 if (link.starts_with(registry_link) || link.starts_with(install_link)) {
                   Check(line.starts_with("#define "+name+"\t") ||
                             line.starts_with("#define "+name+" "),
