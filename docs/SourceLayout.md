@@ -362,9 +362,16 @@ exports before publishing any of them.
 
 `Kernel/KLoadExports.inc` records both spellings of the data exported by
 `_extern` declarations in the kernel. For example, `c32_eax` and
-`C32_EAX` share the register slot in `Kernel/PCIBIOS.asm`. The font
-labels refer to arrays. The powers of ten and the four SI labels in
-`Kernel/StrPrint.HC` refer to pointer slots.
+`C32_EAX` share the register slot in `Kernel/PCIBIOS.asm`. The powers
+of ten in `Kernel/KGlbls.HC` and the four SI labels in `Kernel/StrPrint.HC`
+refer to pointer slots.
+
+`Kernel/FontCyrillic.HC::sys_font_cyrillic` and `sys_font_std` have the
+same first 160 glyphs. To fit the kernel below the DVD loader, the boot
+image stores that prefix once. On entry to `KMainCpp`, `FontCyrillicInit`
+copies it and the remaining 96 glyphs into a separate writable array
+before `LoadKernel` publishes either address. `SysGrInit` still sets the
+two font pointers without changing any glyphs.
 
 `Kernel/KInts.asm` stores the low 32 bits of `IntMPCrash` at
 `INT_MP_CRASH_ADDR` for `IntInit2`. In `Kernel/KExcept.asm`, HolyC

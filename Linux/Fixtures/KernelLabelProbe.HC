@@ -12,6 +12,14 @@ Bool KernelLabelPair(U8 *name,U8 *label)
   return val && val==KernelLabelVal(label);
 }
 
+U64 KernelFontHash(U64 *font)
+{
+  U64 hash=1;
+  I64 i;
+  for (i=0;i<256;i++) hash=hash*131+font[i];
+  return hash;
+}
+
 Bool KernelLabelExcept()
 {
   U0 (*test)(),(*take)();
@@ -101,8 +109,9 @@ U0 KernelLabelProbe()
       KernelLabelVal("IntDivZero") && KernelLabelVal("IntNop")) bits|=4;
   font=KernelLabelVal("sys_font_std");
   cyr=KernelLabelVal("sys_font_cyrillic");
-  if (font && cyr && font!=cyr && font[2]==0xFF00000000 &&
-      cyr[4]==0x1818181818181818) bits|=8;
+  if (font && cyr && font!=cyr &&
+      KernelFontHash(font)==0x246954DCCB6F167D &&
+      KernelFontHash(cyr)==0x3ADFC608C9140D68) bits|=8;
   pows=KernelLabelVal("pow10_I64");
   if (pows && *pows && (*pows)[309]==1.0 &&
       (*pows)[311](U64)==0x4058FFFFFFFFFFFE) bits|=16;
