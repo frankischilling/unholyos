@@ -348,8 +348,8 @@ extern "C" void BlkDevDelCpp(CBlkDev *bd)
 
 extern "C" CBlkDev *BlkDevNextFreeSlotCpp(uint8_t first_drv_let,int64_t type)
 {
-  if (type!=BDT_NULL && Let2BlkDevTypeCpp(first_drv_let)==type)
-    if (auto *res=BlkDevNextFreeSlot(Let2LetCpp(first_drv_let),type))
+  if (Let2BlkDevTypeCpp(first_drv_let)==type)
+    if (auto *res=BlkDevNextFreeSlot(first_drv_let,type))
       return res;
   RaiseHolyC(0x7665446B6C42); // BlkDev
 }

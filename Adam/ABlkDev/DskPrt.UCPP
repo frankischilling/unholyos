@@ -68,9 +68,12 @@ extern "C" int64_t DskPrtCpp(uint8_t drv_let,int64_t argc,const uint64_t *argv)
     return 0;
   }
 
+  auto first=Let2LetCpp(bd->first_drv_let);
+  if (first<'C' || first>'L')
+    return 0;
   CPlannedDrv head{&head,&head,0,false},plan['L'-'C'+1]{};
   bool pri=true;
-  int64_t pri_cnt=0,cur_arg=0,drv_let2=bd->first_drv_let;
+  int64_t pri_cnt=0,cur_arg=0,drv_let2=first;
   int64_t total=bd->max_blk+1,remaining=FloorDrv(total);
   size_t count=0;
   while (remaining>=ROUND_DRV_TO) {
@@ -110,7 +113,7 @@ extern "C" int64_t DskPrtCpp(uint8_t drv_let,int64_t argc,const uint64_t *argv)
 
   PutS("\n\n!!! Repartition Drive !!!\n\n");
   auto *tmppp=head.next;
-  drv_let2=bd->first_drv_let;
+  drv_let2=first;
   while (tmppp!=&head) {
     const uint64_t args[]={uint64_t(drv_let2),uint64_t(tmppp->size)};
     PrintCpp("Drive %C:%08X ",2,args);
@@ -154,7 +157,7 @@ extern "C" int64_t DskPrtCpp(uint8_t drv_let,int64_t argc,const uint64_t *argv)
 
   if (!ATARepartition(*bd,tables,table_count,count))
     return 0;
-  for (int64_t i=bd->first_drv_let;i<drv_let2;i++)
+  for (int64_t i=first;i<drv_let2;i++)
     FmtCpp(i,true,false,FSt_FAT32);
   return total;
 }

@@ -160,6 +160,32 @@ the disk. UnholyOS tracks a stale sector outside `CDrv` after a failed
 read or an idle write error. A native lookup reloads the primary copy
 before using a clean buffer marked stale.
 
+## Drive letters and device slots
+
+In Terry A. Davis's `Kernel/BlkDev/DskBlkDev.HC`, `BlkDevNextFreeSlot`
+checks the device type and saves the caller's byte in `first_drv_let`.
+For example, a RAM disk requested as `'b'` keeps that value after mounting.
+The drive record holds `'B'`. A type mismatch raises `BlkDev`. A byte
+outside the drive ranges passes the check if its type is `BDT_NULL`.
+The slot still has no valid device signature at that point.
+
+`BlkDevAdd` resolves the letter when it chooses a drive. `MountFile` in
+`Adam/ABlkDev/Mount.HC` first asks for a free letter starting at `M`.
+Mounting an image twice on an empty set of image drives therefore gives
+`M:` and `N:`, with a separate device record for each mount.
+
+One difference concerns partitioning. `DskPrt` in
+`Adam/ABlkDev/DskPrt.HC` starts counting from the saved byte. The C++
+port resolves that byte and checks the range `C` through `L` before
+indexing its fixed partition array. It uses the same letters for the
+partition list and the format calls.
+
+Run `make test-cluster-entry` to exercise slot selection and both image
+mounts. The same test checks 38 HolyC function records against the
+declarations in `Kernel/KernelC.HH`. Eleven other symbols, including
+`BlkDevInit` and `RedSeaFmt`, have exported addresses without function
+records. `make test-doldoc-help` checks the native source destinations.
+
 ## Drive and controller ownership
 
 `Kernel/BlkDev/DskDrv.HC::DrvUnlock` releases the block device first.

@@ -1219,7 +1219,12 @@ constexpr std::string_view stream_protect_exceptions[]{"BlkDev","BlkDev"};
 constexpr std::string_view stream_cluster_exceptions[]{"BlkDev"};
 constexpr std::string_view file_close_exceptions[]{"Drv","File","BlkDev"};
 constexpr std::string_view dir_write_exceptions[]{"BlkDev","BlkDev","BlkDev"};
+constexpr std::string_view drive_slot_exceptions[]{"BlkDev"};
 constexpr CTextProbe cluster_entry_probes[]{
+    {"drive-slot", "/DriveSlotProbe.HC", "", "Drive slot ",
+     "DONE", "Drive slot FFF DONE\n", drive_slot_exceptions, true},
+    {"low-level", "/LowLevelProbe.HC", "", "Low level ",
+     "DONE", "Low level 3FFFFFFFFF 7FF DONE\n", {}, true},
     {"dir-write", "/DirWriteProbe.HC", "", "Directory write ",
      "DONE", "Directory write 1FFFF DONE\n", dir_write_exceptions, true},
     {"file-close", "/FileCloseProbe.HC", "", "File close ",
