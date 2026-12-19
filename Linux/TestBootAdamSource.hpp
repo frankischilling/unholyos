@@ -305,6 +305,7 @@ public:
     Check(block_defines.size()==std::size(KernelDefines::block_pool),"Missing block pool definition");
     Check(char_defines.size()==101,"Missing character or keyboard definition");
     Check(job_symbols.size()==std::size(JobHeaders::bindings),"Missing job or input binding");
+    Check(disk_symbols.size()==std::size(disk_bindings),"Missing disk cache binding");
     Check(input_symbols.size()==std::size(InputHeaders::functions)+
                                 std::size(InputHeaders::aliases)+std::size(InputHeaders::records),
           "Missing input binding");
@@ -475,7 +476,10 @@ private:
   std::map<std::string,CDebugDeclaration> kernel_debug;
   std::set<std::string> sound_functions,sound_defines,shortcut_functions,screen_functions;
   std::set<std::string> recording_functions,speaker_functions;
-  std::set<std::string> input_symbols;
+  static constexpr JobHeaders::CBinding disk_bindings[]{
+      {"DskCacheInit","DskCache.HC.Z,1","File/System",FF_RET1,1,false},
+      {"DskCacheInvalidate","DskDrv.HC.Z,218","File/System",FF_RET1,1,true}};
+  std::set<std::string> input_symbols,disk_symbols;
   std::set<std::string> job_symbols,popup_symbols,math_symbols,memory_symbols,processor_symbols;
   bool FunctionBinding(const std::string &name,const std::array<uint64_t,21> &fun,
                        const auto &bindings,const char *root,std::set<std::string> &found)
@@ -1635,6 +1639,7 @@ private:
             Members(fun[11],0,handlers,fun[3]);
             if (TaskBinding(name,type,fun[3],fun[19],fun[10]>>48,fun[6]) ||
                 FunctionBinding(name,fun,JobHeaders::bindings,"FL:::/Doc/Source/Kernel/",job_symbols) ||
+                FunctionBinding(name,fun,disk_bindings,"FL:::/Doc/Source/Kernel/BlkDev/",disk_symbols) ||
                 FunctionBinding(name,fun,InputHeaders::functions,"FL:::/Doc/Source/Kernel/",
                                 input_symbols) ||
                 FunctionBinding(name,fun,PopUpHeaders::bindings,"FL:::/Doc/Source/Adam/DolDoc/",

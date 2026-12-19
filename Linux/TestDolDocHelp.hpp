@@ -244,6 +244,8 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:SpawnQue","Doc/Source/Kernel/MultiProc.HC.Z");
   verify_source("MN:TaskKillDying","Doc/Source/Kernel/KTask.HC.Z");
   verify_source("MN:JobResGet","Doc/Source/Kernel/Job.HC.Z");
+  verify_source("MN:DskCacheInit","Doc/Source/Kernel/BlkDev/DskCache.HC.Z");
+  verify_source("MN:DskCacheInvalidate","Doc/Source/Kernel/BlkDev/DskDrv.HC.Z");
   test.enter_setup(R"(Ed("MN:JobQue");)");
   test.wait_text("CJob *JobQue(");
   test.key("shift-esc");
