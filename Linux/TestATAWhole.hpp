@@ -136,6 +136,8 @@ static int TestATAWhole(int argc, char **argv, bool reference)
     if (!reference) {
       VerifyHostModuleMedia(argv[3], "Linux/Fixtures/AtaWholeProbe.HC",
                             "AtaWholeProbe.HC");
+      VerifyHostModuleMedia(argv[3], "Linux/Fixtures/AtaWriteEntryProbe.HC",
+                            "AtaWriteEntryProbe.HC");
       VerifyHostModuleMedia(argv[3], "Linux/Fixtures/AtaFaultProbe.HC",
                             "AtaFaultProbe.HC");
       VerifyHostModuleMedia(argv[3], "Linux/Fixtures/AtaClusterProbe.HC",
@@ -153,6 +155,8 @@ static int TestATAWhole(int argc, char **argv, bool reference)
       // ATAWriteBlks checks BSY after the last sector. An idle ERR can
       // return success to HolyC even though the disk kept the old bytes.
       const CTextProbe probes[]{ata_whole_probe,
+          {"ata-write-entry","/AtaWriteEntryProbe.HC","","ATA write entry ","DONE",
+           "ATA write entry FF DONE\n",{},true},
           {"ata-fault","/AtaFaultProbe.HC","","ATA faults ","DONE",
            read?"ATA faults 6EE state 1F DONE\n":"ATA faults 56D state 1F DONE\n",
            std::span(errors).first(read?2:0),true},

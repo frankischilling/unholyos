@@ -4,6 +4,22 @@
 
 constexpr uint64_t ATA_LBA28_SECTORS=1ULL<<28,ATA_LBA48_SECTORS=1ULL<<48;
 
+// Kernel/BlkDev/DskATA.HC counts complete 512-byte blocks in each data phase.
+template <class Available,class Output>
+void ATAPIWriteData(uint8_t *buf,int64_t bytes,Available available,Output output)
+{
+  while (bytes>=4) {
+    int64_t U32s_avail=available()>>2;
+    if (U32s_avail>bytes>>2)
+      U32s_avail=bytes>>2;
+    if (U32s_avail) {
+      output(buf,U32s_avail,U32s_avail>>7);
+      buf+=U32s_avail<<2;
+      bytes-=U32s_avail<<2;
+    }
+  }
+}
+
 // IDENTIFY reports the number of user-addressable sectors. CBlkDev stores
 // the last sector instead. Keep the two units separate until mount.
 constexpr uint64_t ATASectors(const uint16_t (&id)[256],bool &extended)

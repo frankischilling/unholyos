@@ -4400,6 +4400,19 @@ provides the command, status and register constants from `KernelA.HH`.
   never finish. The test issues a timed request before calling the entry.
   AHCI uses the existing packet transport with a seven-second timeout.
   Firmware-only DVD access has no packet interface and returns null.
+* `ATAWBlks` splits a request at `CBlkDev.max_writes` and adds each
+  completed batch to `blkdev.write_cnt`. A call to `ATAWriteBlks` alone
+  leaves that counter unchanged. On optical media `ATAWBlks` converts
+  512-byte blocks to native sectors, keeps a caller's device lock and
+  synchronizes the drive even for an empty request.
+* `ATAPIWriteBlks` takes a native sector number and count. The raw IDE
+  path follows the two seeks and the 0x04 and 0xAA packets in Terry A.
+  Davis's `Kernel/BlkDev/DskATA.HC`. It transfers 32-bit words and counts
+  the complete 512-byte blocks in each data phase. The outer `ATAWBlks`
+  count is additional. The raw caller supplies complete native sectors.
+  The higher-level `BlkWrite` rejects partial optical sectors because its
+  source buffer can end at the last requested byte. It also rejects
+  writes to a disc that backs another mounted image.
 * `ATAPIReadBlks2` takes a native sector number, count, absolute
   deadline and optional device lock. The IDE entry makes one read
   attempt. `ATAPIReadBlks` reads a window around a 512-byte block
@@ -5106,6 +5119,13 @@ Both paths use the flags in `doldoc.hash` and copy blink, invert, selection
 and underline bits into the entry type. Before `DocInit` installs the hash
 table, the reader uses the built-in names. `DocPlainCallProbe.HC` checks
 token consumption, lookup counts and direct calls to both editor commands.
+
+`Doc2PlainText` reads the current task's `ST_DOC_CMDS`, `ST_DOC_FLAGS`,
+`ST_COLORS` and `ST_RAW_TYPES` definitions when it writes an entry.
+`PrsDollarCmd` uses `DefineMatch` for the raw type, so an alias or an
+unambiguous prefix can select the type. The saved entry uses its canonical
+name. `DocPlainNamesProbe.HC` temporarily loads replacement lists and
+checks the text before and after it removes the replacements.
 
 `PrsDollarCmd` encloses list labels in brackets. For inline data it scans
 the label and formats the resulting index, so an alias displays its
@@ -6404,11 +6424,11 @@ producer task. It checks the source controller, writes from LBA 0, and
 closes the tracks and disc with the reference's CD and DVD packet sequences.
 `Adam/ABlkDev/FileMgr.UCPP::FMBurnISO` calls this writer.
 
-`DskATA.UCPP` uses bounded PIO waits and reports failed write or close
-commands. The reference's `ATAPIWriteBlks` waits indefinitely and
-`ATAPIClose` only waits for the busy bit to clear. The port checks GET
-CONFIGURATION before writing when the drive supports it and rejects media
-used by a mounted image. It uses 16-bit PIO words for the data phase.
+The image writer uses bounded PIO waits and reports failed write or close
+commands. The raw IDE entry `ATAPIWriteBlks` waits indefinitely and
+`ATAPIClose` only waits for the busy bit to clear. The image writer checks
+GET CONFIGURATION before writing when the drive supports it and rejects
+media used by a mounted image. It uses 16-bit PIO words for the data phase.
 The QEMU CD-ROM tests cover reading and read-only rejection. The host tests
 check packet words, order, and early termination after an error. A
 physical burn and read-back remain unverified.
