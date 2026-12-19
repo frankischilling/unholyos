@@ -129,6 +129,9 @@ static void TimersInit()
 
 extern "C" [[noreturn]] void RebootCpp()
 {
+  // The W541's FADT names CF9 with reset value 06. Read the chipset ID
+  // before halting CPUs that might hold the PCI configuration lock.
+  const bool chipset_reset=BootAHCI() && PCIReadU32(0,31,0,0)==0x8C4F8086;
   asm volatile("cli" : : : "memory");
   if (__atomic_load_n(&mp_cnt, __ATOMIC_ACQUIRE)>1)
     MPHalt();
@@ -136,6 +139,14 @@ extern "C" [[noreturn]] void RebootCpp()
   OutU8(0x70, 0x8F);
   OutU8(0x71, 0);
   OutU8(0x70, 0);
+  if (chipset_reset) {
+    constexpr uint16_t reset_port=0xCF9;
+    const uint8_t reset=InU8(reset_port)&~6U;
+    OutU8(reset_port,reset|2);
+    BusyCpp(50);
+    OutU8(reset_port,reset|6);
+    BusyCpp(50);
+  }
   OutU8(0x92, InU8(0x92) | 1);
   SysHlt();
 }

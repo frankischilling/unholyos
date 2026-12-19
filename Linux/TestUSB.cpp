@@ -163,6 +163,32 @@ static void TestW541Hub()
          (ops==std::vector<unsigned>{0x180,0x3B,0x181,0x3B}));
 }
 
+static void TestW541HostRouting()
+{
+  uint32_t usb2=0x10000800,usb3=0x20000000;
+  std::vector<unsigned> writes;
+  auto read=[&](uint8_t reg)->uint32_t {
+    switch (reg) {
+      case 0xD0: return usb2;
+      case 0xD4: return 0x7FFF;
+      case 0xD8: return usb3;
+      case 0xDC: return 0x3F;
+      default: return UINT32_MAX;
+    }
+  };
+  auto write=[&](uint8_t reg,uint32_t value) {
+    writes.push_back(reg);
+    (reg==0xD0?usb2:usb3)=value;
+  };
+  assert(W541HostRouting(read,write));
+  assert((writes==std::vector<unsigned>{0xD8,0xD0}));
+  assert(usb2==0x10007FFF && usb3==0x2000003F);
+  writes.clear();
+  assert(W541HostRouting(read,write) && writes.empty());
+  usb3=0;
+  assert(!W541HostRouting(read,[](uint8_t,uint32_t) {}));
+}
+
 static void TestCameraWrap()
 {
   constexpr unsigned slots=1024;
@@ -325,6 +351,7 @@ int main()
   TestCameraConnect();
   TestCameraRoute();
   TestW541Hub();
+  TestW541HostRouting();
   TestCameraWrap();
   TestCameraPause();
   TestISight();

@@ -4,6 +4,28 @@
 constexpr unsigned W541_ECDT_SIZE=82;
 constexpr uint16_t W541_EC_DATA=0x62,W541_EC_STATUS=0x66;
 
+// Follow the firmware's cold-start handoff order. Select the shared
+// SuperSpeed ports before the shared USB 2 ports.
+template<class Read,class Write>
+bool W541HostRouting(Read read,Write write)
+{
+  constexpr uint8_t selects[]{0xD8,0xD0};
+  constexpr uint32_t supported[]{0x003F,0x7FFF};
+  for (unsigned i=0;i<2;i++) {
+    const auto reg=selects[i];
+    const auto routing=read(reg),mask=read(reg+4);
+    if (routing==UINT32_MAX || mask==UINT32_MAX)
+      return false;
+    const auto wanted=mask&supported[i];
+    if ((routing&wanted)!=wanted)
+      write(reg,routing|wanted);
+    const auto actual=read(reg);
+    if (actual==UINT32_MAX || (actual&wanted)!=wanted)
+      return false;
+  }
+  return true;
+}
+
 // Match the audited Lenovo TP-GN ECDT, including its EC name and port
 // descriptors, before using the model-specific USB hub power bit.
 inline bool W541ECDT(const uint8_t *table)
