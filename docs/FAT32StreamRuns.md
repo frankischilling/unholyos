@@ -51,6 +51,26 @@ directory current at the start of that attempt.
 five public functions under `File/CFile`. Native image management keeps
 its separate commit checks for mounted backing files.
 
+## Directory write protection
+
+`Kernel/BlkDev/DskDirA.HC` dispatches `DirNew` to the RedSea or FAT32
+writer. Both return `FALSE` after a successful update. A write to a
+protected directory raises `BlkDev`. The native `DirNewChecked` helper
+returns the exception code separately so `Touch` can release its lock
+and free the directory tree before raising the exception.
+
+`DirWriteProbe.HC` calls `DirNew` on a protected RedSea RAM drive with
+and without a lock held by the caller. The caller keeps its lock.
+RedSea sets `RS_ATTR_CONTIGUOUS` before the failed write. Setting
+`BDF_READ_ONLY_OVERRIDE` lets the same entry reach the RAM drive.
+After clearing the override, a failed `Touch` leaves the saved timestamp
+and attributes intact. The override change is limited to RAM drives.
+
+`Fat32DirWriteProbe.HC` checks that a protected FAT32 directory write
+leaves no entry, releases the drive and block device locks, and leaves
+the contiguous flag clear. The test compares the original disk image
+byte for byte after the VM exits.
+
 ## Calling FSetClus from HolyC
 
 `Kernel/KernelC.HH` leaves `FSetClus` undeclared. Its address comes from

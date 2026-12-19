@@ -15,6 +15,7 @@ Fat32BufferProbe
 Fat32ChainCacheProbe
 Fat32ClusterProbe
 Fat32ClusterProtectProbe
+Fat32DirWriteProbe
 Fat32TouchProbe
 Fat32InfoProbe
 Fat32FlushProbe

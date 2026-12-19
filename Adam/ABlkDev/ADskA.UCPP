@@ -190,7 +190,7 @@ static uint64_t TouchFile(const char *filename,const char *attr,const char *attr
         StrLastRemCpp(dir,slash,nullptr);
         de.attr=uint16_t(flags);
         de.datetime=DateFromBits(cdt==uint64_t(INT64_MIN) ? Now() : cdt);
-        DirNewCpp(dv,*dir ? dir : "/",&de,false);
+        error=DirNewChecked(dv,*dir ? dir : "/",&de,false);
       }
     }
   }

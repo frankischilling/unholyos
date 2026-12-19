@@ -251,6 +251,18 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:FClose","Doc/Source/Kernel/BlkDev/DskCFile.HC.Z");
   verify_source("MN:FBlkRead","Doc/Source/Kernel/BlkDev/DskCFile.HC.Z");
   verify_source("MN:FBlkWrite","Doc/Source/Kernel/BlkDev/DskCFile.HC.Z");
+  verify_source("MN:DirContextDel","Doc/Source/Kernel/BlkDev/DskDirContext.HC.Z");
+  verify_source("MN:DirContextNew","Doc/Source/Kernel/BlkDev/DskDirContext.HC.Z");
+  verify_source("MN:DirNew","Doc/Source/Kernel/BlkDev/DskDirA.HC.Z");
+  verify_source("MN:FileAttr","Doc/Source/Kernel/BlkDev/DskStrA.HC.Z");
+  verify_source("MN:DirEntryDel","Doc/Source/Kernel/BlkDev/DskDirA.HC.Z");
+  verify_source("MN:DirEntryDel2","Doc/Source/Kernel/BlkDev/DskDirA.HC.Z");
+  verify_source("MN:DirTreeDel","Doc/Source/Kernel/BlkDev/DskDirA.HC.Z");
+  verify_source("MN:DirTreeDel2","Doc/Source/Kernel/BlkDev/DskDirA.HC.Z");
+  verify_source("MN:FileFind","Doc/Source/Kernel/BlkDev/DskFind.HC.Z");
+  verify_source("MN:FileRead","Doc/Source/Kernel/BlkDev/DskFile.HC.Z");
+  verify_source("MN:FileWrite","Doc/Source/Kernel/BlkDev/DskFile.HC.Z");
+  verify_source("MN:FilesFind","Doc/Source/Kernel/BlkDev/DskFind.HC.Z");
   test.enter_setup(R"(Ed("MN:JobQue");)");
   test.wait_text("CJob *JobQue(");
   test.key("shift-esc");

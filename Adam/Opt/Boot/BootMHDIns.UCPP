@@ -136,7 +136,8 @@ bool BootMHDResize(CDrv &dv,const CRedSeaDirEntry &prior,size_t size)
   CDirEntry de{};
   MemCpy(&de.attr,&prior,sizeof(prior));
   de.size=size;
-  DirNewCpp(&dv,BOOT_DIR,&de,false);
+  if (DirNewChecked(&dv,BOOT_DIR,&de,false))
+    return false;
   // Both reference directory writers return FALSE after publishing an entry.
   CRedSeaDirEntry current;
   return BootMHDFileFind(dv,BOOT_DIR_BOOTMHD2_BIN_C,current) &&
