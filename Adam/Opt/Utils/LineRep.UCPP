@@ -39,7 +39,7 @@ extern "C" uint64_t LineRepCpp(const char *files_find_mask,
                                const char *fu_flags)
 {
   uint64_t flags = FileUtilityFlags("+r+S", fu_flags);
-  auto *tmpde1 = FilesFindCpp(files_find_mask, flags);
+  auto *tmpde1=FilesFindGuestCpp(files_find_mask,flags);
   auto *doc = DocNewCpp(nullptr, nullptr);
   uint64_t res = 0;
   if (doc && tmpde1) {
@@ -89,7 +89,7 @@ extern "C" uint64_t SizeRepCpp(const char *files_find_mask,
                                const char *fu_flags)
 {
   uint64_t flags = FileUtilityFlags("+r", fu_flags);
-  auto *tmpde1 = FilesFindCpp(files_find_mask, flags & FUG_FILES_FIND);
+  auto *tmpde1=FilesFindGuestCpp(files_find_mask,flags&FUG_FILES_FIND);
   auto *doc = DocNewCpp(nullptr, nullptr);
   uint64_t res = 0;
   if (doc && tmpde1) {

@@ -23,7 +23,8 @@ bool CmpAdamSourceLinks(CHashTable *table)
         LowDskBlkDev,LowDskBlk,LowDskClus,LowDskCopy,LowDskDrv,
         LowFileSysFAT,LowDskStrB,LowFileSysRedSea,DiskInstall,DiskAdd,
         PathStrings,PathDrive,PathDir,PathLinks,PathLine,PathTemp,
-        CmdDirectory,CmdCopy,CmdDrive,CmdMap,CmdReport};
+        CmdDirectory,CmdCopy,CmdDrive,CmdMap,CmdReport,
+        FileCommands,TreeData,FileReports,FileLists,LineReports};
   const struct {
     const char *file,*index;
   } sections[]{
@@ -185,8 +186,13 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"Doc/Source/Kernel/BlkDev/DskDrv.HC.Z","File/Cmd Line (Typically);Cmd Line (Typically)"},
     {"Doc/Source/Kernel/BlkDev/DskDrv.HC.Z","File/Cmd Line (Typically);Cmd Line (Typically);Install"},
     {"Doc/Source/Kernel/BlkDev/DskDrv.HC.Z","Info;File/Cmd Line (Typically);Cmd Line (Typically);Install"},
+    {"Doc/Source/Adam/ABlkDev/ADskA.HC.Z","File/Cmd Line (Typically);Cmd Line (Typically)"},
+    {"Doc/Source/Adam/ABlkDev/ADskB.HC.Z","File/Internal"},
+    {"Doc/Source/Adam/ABlkDev/ADskB.HC.Z","File/Program Routines"},
+    {"Doc/Source/Adam/ABlkDev/ADskB.HC.Z","File/Cmd Line (Typically);Cmd Line (Typically)"},
+    {"Adam/Opt/Utils/LineRep.HC","Cmd Line (Typically)"},
   };
-  static_assert(sizeof(sections)/sizeof(*sections)==CmdReport+1);
+  static_assert(sizeof(sections)/sizeof(*sections)==LineReports+1);
   // These links open Terry A. Davis's original declarations and help comments.
   const struct {
     const char *name;
@@ -278,6 +284,36 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"HomeSet",1,CmdDirectory,true},
     {"DrvMap",252,CmdMap,true},
     {"DrvRep",331,CmdReport,true},
+    {"DBlk",2,FileCommands,true},
+    {"DClus",21,FileCommands,true},
+    {"Dump",42,FileCommands,true},
+    {"Copy",61,FileCommands,true},
+    {"Move",94,FileCommands,true},
+    {"CopyTree2",103,FileCommands,false},
+    {"CopyTree",122,FileCommands,true},
+    {"DelTreeDirs",161,FileCommands,false},
+    {"DelTreeFiles",177,FileCommands,false},
+    {"DelTree",193,FileCommands,true},
+    {"TouchFile",207,FileCommands,false},
+    {"Touch",232,FileCommands,true},
+    {"DirTreeSerializeSize",2,TreeData,false},
+    {"DirTreeSerializeFill",13,TreeData,false},
+    {"DirTreeSerialize",32,TreeData,true},
+    {"DirTreeUnserialize2",41,TreeData,false},
+    {"DirTreeUnserialize",56,TreeData,true},
+    {"FOFlatten",64,FileReports,false},
+    {"Size1",80,FileReports,false},
+    {"Size",103,FileReports,true},
+    {"FileCnt",119,FileReports,true},
+    {"FF",133,FileLists,true},
+    {"Zip",150,FileLists,true},
+    {"Unzip",170,FileLists,true},
+    {"LineRep1",3,LineReports,false},
+    {"LineRep2",23,LineReports,false},
+    {"LineRep",36,LineReports,true},
+    {"SizeRep1",55,LineReports,false},
+    {"SizeRep2",75,LineReports,false},
+    {"SizeRep",91,LineReports,true},
     {"adam_task",8,TaskGlobals,true,HTT_GLBL_VAR},
     {"sys_num_spawned_tasks",9,TaskGlobals,true,HTT_GLBL_VAR},
     {"Bsf",10,Bits,true},

@@ -53,3 +53,6 @@ CMemUsed	Kernel/KernelA.UHPP	struct CMemUsed
 GetTSC	Doc/Source/Kernel/KernelB.HH	IC_RDTSC I64 GetTSC(
 local_time_offset	Kernel/KGlbls.UCPP	CDate local_time_offset;
 ToUpper	Doc/Source/Kernel/KernelB.HH	IC_TOUPPER I64 ToUpper(
+DBlk	Adam/ABlkDev/ADskADump.UCPP	uint8_t *DBlkCpp(
+DClus	Adam/ABlkDev/ADskADump.UCPP	uint8_t *DClusCpp(
+Dump	Adam/ABlkDev/ADskADump.UCPP	uint8_t *DumpCpp(

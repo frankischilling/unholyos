@@ -7,26 +7,31 @@ extern "C" char *StrPrintFlagsCpp(char *dst,const char *list,uint64_t flags);
 
 extern "C" uint64_t CopyCpp(const char *src,const char *dst)
 {
-  auto *first=FilesFindCpp(src,FUF_CLUS_ORDER);
+  auto *first=FilesFindGuestCpp(src,FUF_CLUS_ORDER);
   if (!first)
     return false;
-  if (!IsDirCpp(dst)) {
+  bool bad_drive=false;
+  if (!IsDirChecked(dst,&bad_drive)) {
     DirTreeDelCpp(first);
+    if (bad_drive)
+      RaiseHolyC(0x767244); // Drv
     return CopySingleCpp(src,dst);
   }
   bool res=true;
+  uint64_t error=0;
   if (auto *dirc=DirContextNewCpp(dst,true,false,false)) {
-    for (auto *de=first;de;de=de->next)
+    for (auto *de=first;de && !error;de=de->next)
       if (!(de->attr & RS_ATTR_DIR)) {
-        auto *st=FileNameAbs(de->name,*CurrentTask());
-        if (!st || !CopySingleCpp(de->full_name,st))
+        auto *st=FileNameAbsChecked(de->name,*CurrentTask(),0,error);
+        if (!st || !CopySingleChecked(de->full_name,st,false,error))
           res=false;
         Free(st);
       }
     DirContextDelCpp(dirc,true);
-  } else
-    res=false;
+  }
   DirTreeDelCpp(first);
+  if (error)
+    RaiseHolyC(error);
   return res;
 }
 
@@ -34,20 +39,20 @@ extern "C" uint64_t MoveCpp(const char *f1,const char *f2)
 {
   if (!CopyCpp(f1,f2))
     return false;
-  DelCpp(f1,false,false,true);
+  DelGuestCpp(f1,false,false,true);
   return true;
 }
 
 static int64_t CopyTree2(CDirEntry *de,size_t src_dir_len,size_t dst_dir_len,
-                          const char *dst_dir,const char *dvd_aligned)
+                          const char *dst_dir,const char *dvd_aligned,uint64_t &error)
 {
   int64_t res=1;
   auto *heap=CurrentTask()->data_heap;
-  for (;de;de=de->next) {
+  for (;de && !error;de=de->next) {
     size_t len=StrLen(de->full_name);
     if (len<src_dir_len)
       continue;
-    auto *st=reinterpret_cast<char *>(MAlloc(len+dst_dir_len+1,heap));
+    auto *st=reinterpret_cast<char *>(MAlloc(len+dst_dir_len+2,heap));
     if (!st)
       continue;
     MemCpy(st,dst_dir,dst_dir_len);
@@ -56,14 +61,30 @@ static int64_t CopyTree2(CDirEntry *de,size_t src_dir_len,size_t dst_dir_len,
       int64_t cnt=0;
       for (auto *child=de->sub;child;child=child->next)
         cnt++;
-      if (DirMkCpp(st,cnt) || IsDirCpp(st))
-        res+=CopyTree2(de->sub,src_dir_len,dst_dir_len,dst_dir,dvd_aligned);
-    } else if (CopySingle(de->full_name,st,dvd_aligned &&
-                          !StrCmpCpp(reinterpret_cast<const uint8_t *>(st),
-                                     reinterpret_cast<const uint8_t *>(dvd_aligned))))
-      res++;
+      bool bad_drive=false;
+      DirMkChecked(st,cnt,&bad_drive);
+      if (bad_drive)
+        error=0x767244; // Drv
+      else
+        res+=CopyTree2(de->sub,src_dir_len,dst_dir_len,dst_dir,dvd_aligned,error);
+    } else {
+      bool align=dvd_aligned && !StrCmpCpp(reinterpret_cast<const uint8_t *>(st),
+                                           reinterpret_cast<const uint8_t *>(dvd_aligned));
+      if (CopySingleChecked(de->full_name,st,align,error))
+        res++;
+    }
     Free(st);
   }
+  return res;
+}
+
+extern "C" int64_t CopyTree2Cpp(CDirEntry *tmpde,int64_t src_dir_len,
+                                 int64_t dst_dir_len,const char *dst_dir)
+{
+  uint64_t error=0;
+  auto res=CopyTree2(tmpde,src_dir_len,dst_dir_len,dst_dir,nullptr,error);
+  if (error)
+    RaiseHolyC(error);
   return res;
 }
 
@@ -83,54 +104,74 @@ static bool CopyTreeContains(const char *src,const char *dst)
   return !*src && (!*dst || *dst=='/' || dst[-1]=='/');
 }
 
-int64_t CopyTree(const char *src,const char *dst,uint8_t no_mask,
-                 const char *dvd_aligned)
+static int64_t CopyTreeChecked(const char *src,const char *dst,uint8_t no_mask,
+                               const char *dvd_aligned,uint64_t &error)
 {
   auto &task=*CurrentTask();
-  auto *st1=DirNameAbs(src,task),*st2=DirNameAbs(dst,task);
+  auto *st1=DirNameAbsChecked(src,task,error);
+  auto *st2=st1 ? DirNameAbsChecked(dst,task,error) : nullptr;
   bool valid=st1 && st2 && !CopyTreeContains(st1,st2);
   Free(st1);
-  Free(st2);
-  if (!valid)
+  if (!valid) {
+    Free(st2);
     return 0;
-  auto *dirc=DirContextNewCpp(src,true,false,no_mask);
-  if (!dirc)
+  }
+  bool bad_drive=false;
+  auto *dirc=DirContextNewChecked(src,true,false,no_mask,&bad_drive);
+  if (!dirc) {
+    Free(st2);
+    if (bad_drive)
+      error=0x767244; // Drv
     return 0;
+  }
   auto *de=FilesFindCpp(dirc->mask,FUF_RECURSE);
   st1=DirCurCpp(nullptr,nullptr);
   DirContextDelCpp(dirc,true);
-  st2=DirNameAbs(dst,task);
-  valid=st1 && st2 && !CopyTreeContains(st1,st2);
+  valid=st1 && !CopyTreeContains(st1,st2);
   Free(st2);
   int64_t res=0;
-  if (valid && (dirc=DirContextNewCpp(dst,true,true,false))) {
+  if (valid && (dirc=DirContextNewChecked(dst,true,true,false,&bad_drive))) {
     st2=DirCurCpp(nullptr,nullptr);
     // CopyTree2 uses the resolved directory, even if a destination mask remains.
     if (st2 && WritableFS(*dirc->dv) && !CopyTreeContains(st1,st2)) {
       size_t i1=StrLen(st1),i2=StrLen(st2);
-      res=CopyTree2(de,i1==3?2:i1,i2==3?2:i2,st2,dvd_aligned);
+      res=CopyTree2(de,i1==3?2:i1,i2==3?2:i2,st2,dvd_aligned,error);
     }
     DirContextDelCpp(dirc,true);
     Free(st2);
   }
   DirTreeDelCpp(de);
   Free(st1);
+  if (bad_drive)
+    error=0x767244; // Drv
   return res;
+}
+
+int64_t CopyTree(const char *src,const char *dst,uint8_t no_mask,
+                 const char *dvd_aligned)
+{
+  uint64_t error=0;
+  auto res=CopyTreeChecked(src,dst,no_mask,dvd_aligned,error);
+  return error ? 0 : res;
 }
 
 extern "C" int64_t CopyTreeCpp(const char *src,const char *dst,uint8_t no_mask)
 {
-  return CopyTree(src,dst,no_mask,nullptr);
+  uint64_t error=0;
+  auto res=CopyTreeChecked(src,dst,no_mask,nullptr,error);
+  if (error)
+    RaiseHolyC(error);
+  return res;
 }
 
-static int64_t DelTreeDirs(CDirEntry *de)
+extern "C" int64_t DelTreeDirsCpp(CDirEntry *de)
 {
   int64_t res=0;
   while (de) {
     auto *next=de->next;
     if (de->attr & RS_ATTR_DIR) {
-      res+=DelTreeDirs(de->sub);
-      res+=DelCpp(de->full_name,true,true,true);
+      res+=DelTreeDirsCpp(de->sub);
+      res+=DelGuestCpp(de->full_name,true,true,true);
     }
     DirEntryDelCpp(de);
     de=next;
@@ -138,15 +179,15 @@ static int64_t DelTreeDirs(CDirEntry *de)
   return res;
 }
 
-static int64_t DelTreeFiles(CDirEntry *de)
+extern "C" int64_t DelTreeFilesCpp(CDirEntry *de)
 {
   int64_t res=0;
   while (de) {
     auto *next=de->next;
     if (de->attr & RS_ATTR_DIR)
-      res+=DelTreeFiles(de->sub);
+      res+=DelTreeFilesCpp(de->sub);
     else
-      res+=DelCpp(de->full_name,false,true,true);
+      res+=DelGuestCpp(de->full_name,false,true,true);
     DirEntryDelCpp(de);
     de=next;
   }
@@ -155,18 +196,12 @@ static int64_t DelTreeFiles(CDirEntry *de)
 
 extern "C" int64_t DelTreeCpp(const char *mask,const char *fu_flags)
 {
-  uint64_t fuf_flags=0;
-  bool defined;
-  auto *list=reinterpret_cast<const uint8_t *>(DefineText("ST_FILE_UTIL_FLAGS",defined));
-  if (!defined)
-    UndefinedDefine("ST_FILE_UTIL_FLAGS");
-  ScanFlagsCpp(reinterpret_cast<uint8_t *>(&fuf_flags),list,"+r");
-  ScanFlagsCpp(reinterpret_cast<uint8_t *>(&fuf_flags),list,fu_flags);
-  if (!IsDirCpp(mask))
-    return DelTreeFiles(FilesFindCpp(mask,fuf_flags));
-  int64_t res=DelTreeDirs(FilesFindCpp(mask,fuf_flags));
-  res+=DelCpp(mask,true,true,true);
-  res+=DelCpp(mask,false,true,true);
+  auto fuf_flags=FileUtilityFlags("+r",fu_flags);
+  if (!IsDirGuestCpp(mask))
+    return DelTreeFilesCpp(FilesFindGuestCpp(mask,fuf_flags));
+  int64_t res=DelTreeDirsCpp(FilesFindGuestCpp(mask,fuf_flags));
+  res+=DelGuestCpp(mask,true,true,true);
+  res+=DelGuestCpp(mask,false,true,true);
   return res;
 }
 
@@ -176,7 +211,10 @@ static uint64_t TouchFile(const char *filename,const char *attr,const char *attr
   CDirEntry de;
   bool found=false;
   uint64_t error=0;
-  if (auto *dv=Let2DrvCpp(*filename,false)) {
+  auto *dv=Let2DrvCpp(*filename,false);
+  if (!dv)
+    return 0x767244; // Drv
+  {
     // Hold the drive through lookup and write to preserve the current extent.
     CDiskLock lock(*dv);
     found=FileFindCpp(filename,&de,FUF_JUST_FILES);
@@ -209,14 +247,25 @@ static uint64_t TouchFile(const char *filename,const char *attr,const char *attr
   return error;
 }
 
+static bool TouchQuery(const char *attr)
+{
+  return attr && !StrCmpCpp(reinterpret_cast<const uint8_t *>(attr),
+                            reinterpret_cast<const uint8_t *>("+?"));
+}
+
+extern "C" void TouchFileCpp(const char *filename,const char *attr,uint64_t cdt)
+{
+  if (auto error=TouchFile(filename,attr,DefineCpp("ST_FILE_ATTRS"),cdt,TouchQuery(attr)))
+    RaiseHolyC(error);
+}
+
 extern "C" void TouchCpp(const char *files_find_mask,const char *attr,
                           const char *fu_flags,uint64_t cdt)
 {
   const auto fuf_flags=FileUtilityFlags("+f+F",fu_flags);
   const auto *attr_list=DefineCpp("ST_FILE_ATTRS");
-  const bool query=attr && !StrCmpCpp(reinterpret_cast<const uint8_t *>(attr),
-                                     reinterpret_cast<const uint8_t *>("+?"));
-  auto *tmpde1=FilesFindCpp(files_find_mask,fuf_flags);
+  const bool query=TouchQuery(attr);
+  auto *tmpde1=FilesFindGuestCpp(files_find_mask,fuf_flags);
   uint64_t error=0;
   for (auto *tmpde=tmpde1;tmpde && !error;tmpde=tmpde->next)
     error=TouchFile(tmpde->full_name,attr,attr_list,cdt,query);

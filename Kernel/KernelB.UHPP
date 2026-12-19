@@ -1075,10 +1075,12 @@ extern "C" char *FileNameTmpTxtCpp();
 extern "C" CDirEntry *Cd2DirEntryCpp(CDirEntry *tmpde,const char *abs_name);
 bool IsDotExt(const char *name, char ext);
 extern "C" uint64_t FileAttrCpp(const char *name,uint64_t attr);
-bool CopySingle(const char *f1,const char *f2,bool dvd_align);
+bool CopySingleChecked(const char *f1,const char *f2,bool dvd_align,uint64_t &error);
 extern "C" uint64_t CopySingleCpp(const char *f1,const char *f2);
 extern "C" int64_t DelCpp(const char *mask, uint8_t make_mask,
                            uint8_t del_dir, uint8_t print_msg);
+extern "C" int64_t DelGuestCpp(const char *mask,uint8_t make_mask,
+                                uint8_t del_dir,uint8_t print_msg);
 extern "C" uint64_t CopyCpp(const char *src, const char *dst);
 extern "C" uint64_t MoveCpp(const char *f1, const char *f2);
 int64_t CopyTree(const char *src,const char *dst,uint8_t no_mask,
@@ -1107,6 +1109,7 @@ extern "C" void DirEntryDel2Cpp(CDirEntry *entry);
 extern "C" void DirTreeDelCpp(CDirEntry *entry);
 extern "C" void DirTreeDel2Cpp(CDirEntry *entry);
 extern "C" CDirEntry *FilesFindCpp(const char *mask, uint64_t flags);
+extern "C" CDirEntry *FilesFindGuestCpp(const char *mask,uint64_t flags);
 CDirEntry *FilesFindChecked(const char *mask,uint64_t flags,bool *bad_drive);
 extern "C" uint64_t FileFindCpp(const char *name, CDirEntry *entry,
                                 uint64_t flags);
@@ -1114,7 +1117,9 @@ extern "C" int64_t DirCpp(const char *mask, uint8_t full);
 extern "C" uint64_t CdCpp(const char *name, uint8_t make_dirs);
 uint64_t CdChecked(const char *name,uint8_t make_dirs,bool *bad_drive);
 extern "C" uint64_t IsDirCpp(const char *name);
+extern "C" uint64_t IsDirGuestCpp(const char *name);
 uint64_t IsDirChecked(const char *name,bool *bad_drive);
+uint64_t DirMkChecked(const char *filename,int64_t entry_cnt,bool *bad_drive);
 extern "C" uint64_t DirMkCpp(const char *filename, int64_t entry_cnt);
 extern "C" void PutDirLinkCpp(const char *name, const char *full_name);
 extern "C" void PutFileLinkCpp(const char *filename, const char *full_name,

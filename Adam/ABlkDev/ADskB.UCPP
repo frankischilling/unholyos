@@ -106,8 +106,8 @@ uint64_t FileEntrySize(const CDirEntry &de, const uint64_t *flags)
   if (de.size && (*flags & FUF_EXPAND) && !(de.attr & RS_ATTR_DIR) &&
       (FileAttrCpp(de.name, 0) & RS_ATTR_COMPRESSED)) {
     uint8_t buf[BLK_SIZE];
-    auto *dv = Let2DrvCpp(*de.full_name, false);
-    if (dv && BlkReadCpp(dv, buf, Clus2BlkCpp(dv, de.clus), 1)) {
+    auto *dv=Let2DrvCpp(*de.full_name,true);
+    if (BlkReadCpp(dv, buf, Clus2BlkCpp(dv, de.clus), 1)) {
       CArcCompress arc;
       MemCpy(&arc, buf, sizeof(arc));
       return arc.expanded_size;
@@ -136,7 +136,7 @@ extern "C" uint64_t SizeCpp(const char *files_find_mask, const char *fu_flags,
                             uint64_t round_to)
 {
   auto flags = FileUtilityFlags("+r", fu_flags);
-  auto *tmpde = FilesFindCpp(files_find_mask, flags & FUG_FILES_FIND);
+  auto *tmpde = FilesFindGuestCpp(files_find_mask, flags & FUG_FILES_FIND);
   flags &= FUF_EXPAND;
   auto res = Size1Cpp(tmpde, &flags, round_to);
   DirTreeDelCpp(tmpde);
@@ -154,7 +154,7 @@ extern "C" uint64_t FileCntCpp(const CDirEntry *tmpde)
 extern "C" uint64_t FFCpp(const char *files_find_mask, const char *fu_flags)
 {
   auto *tmpde1 =
-      FilesFindCpp(files_find_mask, FileUtilityFlags("+r+f+F", fu_flags));
+      FilesFindGuestCpp(files_find_mask, FileUtilityFlags("+r+f+F", fu_flags));
   uint64_t cnt = 0;
   for (auto *tmpde = tmpde1; tmpde; tmpde = tmpde->next) {
     PutFileLinkCpp(tmpde->full_name, nullptr, 0, false);
@@ -168,7 +168,7 @@ extern "C" uint64_t FFCpp(const char *files_find_mask, const char *fu_flags)
 extern "C" uint64_t ZipCpp(const char *files_find_mask, const char *fu_flags)
 {
   auto *tmpde1 =
-      FilesFindCpp(files_find_mask, FileUtilityFlags("+r+f+F+O", fu_flags));
+      FilesFindGuestCpp(files_find_mask, FileUtilityFlags("+r+f+F+O", fu_flags));
   uint64_t res = 0;
   for (auto *tmpde = tmpde1; tmpde; tmpde = tmpde->next)
     if (!IsDotZCpp(tmpde->full_name)) {
@@ -185,7 +185,7 @@ extern "C" uint64_t ZipCpp(const char *files_find_mask, const char *fu_flags)
 extern "C" uint64_t UnzipCpp(const char *files_find_mask, const char *fu_flags)
 {
   auto *tmpde1 =
-      FilesFindCpp(files_find_mask, FileUtilityFlags("+r+f+F+O", fu_flags));
+      FilesFindGuestCpp(files_find_mask, FileUtilityFlags("+r+f+F+O", fu_flags));
   uint64_t res = 0;
   for (auto *tmpde = tmpde1; tmpde; tmpde = tmpde->next)
     if (IsDotZCpp(tmpde->full_name)) {

@@ -1639,10 +1639,10 @@ private:
                 FunctionBinding(name,fun,JobHeaders::bindings,"FL:::/Doc/Source/Kernel/",job_symbols) ||
                 FunctionBinding(name,fun,DiskHeaders::bindings,
                                 "FL:::/Doc/Source/Kernel/BlkDev/",disk_symbols) ||
-                FunctionBinding(name,fun,DiskHeaders::paths,"FL:::/Doc/Source/Kernel/",
-                                disk_symbols) ||
-                FunctionBinding(name,fun,InputHeaders::functions,"FL:::/Doc/Source/Kernel/",
-                                input_symbols) ||
+                FunctionBinding(name,fun,DiskHeaders::paths,"FL:::/Doc/Source/Kernel/",disk_symbols) ||
+                FunctionBinding(name,fun,DiskHeaders::commands,"FL:::/Doc/Source/Adam/ABlkDev/",disk_symbols) ||
+                FunctionBinding(name,fun,DiskHeaders::reports,"FL:::/Adam/Opt/Utils/",disk_symbols) ||
+                FunctionBinding(name,fun,InputHeaders::functions,"FL:::/Doc/Source/Kernel/",input_symbols) ||
                 FunctionBinding(name,fun,PopUpHeaders::bindings,"FL:::/Doc/Source/Adam/DolDoc/",
                                 popup_symbols) ||
                 MathHeaders::Match(vm,*boot_symbols,name,fun,math_symbols) ||

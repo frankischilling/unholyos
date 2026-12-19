@@ -1223,7 +1223,14 @@ constexpr std::string_view drive_slot_exceptions[]{"BlkDev"};
 constexpr std::string_view path_format_exceptions[]{
     "Drv","Drv","Drv","StrPrint","StrPrint","StrPrint","FUF",
     "StrPrint","StrPrint","StrPrint","StrPrint","StrPrint","StrPrint","StrPrint","StrPrint"};
+constexpr std::string_view adsk_tree_exceptions[]{
+    "Drv","Drv","Drv","StrPrint","StrPrint","Drv","Drv","Drv","Drv",
+    "Drv","Drv","Drv","Drv","Drv","Drv","Drv","Drv","Drv","Drv","Drv"};
 constexpr CTextProbe cluster_entry_probes[]{
+    {"adsk-decl", "/ADskDeclProbe.HC", "", "Adam declarations ",
+     "DONE", "Adam declarations 3FFFFFFF DONE\n", {}, true},
+    {"adsk-tree", "/ADskTreeProbe.HC", "", "Adam tree ",
+     "DONE", "Adam tree 3FFFFF 7FF DONE\n", adsk_tree_exceptions, true},
     {"path-format", "/PathFormatProbe.HC", "", "Path format ",
      "DONE", "Path format 3FFFFFF DONE\n", path_format_exceptions, true},
     {"path-decl", "/PathDeclProbe.HC", "", "Path declarations ",

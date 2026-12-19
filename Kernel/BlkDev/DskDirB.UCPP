@@ -294,7 +294,7 @@ extern "C" int64_t DirGuestCpp(const char *mask,uint8_t full)
   return res;
 }
 
-static uint64_t DirMkChecked(const char *filename,int64_t entry_cnt,bool *bad_drive)
+uint64_t DirMkChecked(const char *filename,int64_t entry_cnt,bool *bad_drive)
 {
   if (!filename || FileFindCpp(filename, nullptr, FUF_JUST_DIRS))
     return false;
