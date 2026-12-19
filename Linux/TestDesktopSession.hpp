@@ -8,7 +8,8 @@ inline void CCharacterGraphicsTest::WaitDesktop(std::string_view initial_prompt,
   vm.ResetDeadline(150s);
   const bool stock_terminal = reference && !reference_dictionary && initial_prompt == "T:/Home>" &&
       (desktop == CDesktopTest::None || desktop == CDesktopTest::UserTerminal ||
-       desktop == CDesktopTest::TopStatements || desktop == CDesktopTest::TerminalFileMenu ||
+       desktop == CDesktopTest::RebootPrompt || desktop == CDesktopTest::TopStatements ||
+       desktop == CDesktopTest::TerminalFileMenu ||
        desktop == CDesktopTest::MultiProc || desktop == CDesktopTest::DocUndo ||
        desktop == CDesktopTest::DocClipboard || desktop == CDesktopTest::RevFile ||
        desktop == CDesktopTest::CompilerParserWarning || desktop == CDesktopTest::ScreenCastVideo);
