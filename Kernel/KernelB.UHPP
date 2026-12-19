@@ -584,22 +584,23 @@ char *StrNew(const char *src, CHeapCtrl *hc);
 uint8_t *MAllocAligned(size_t size, size_t alignment, CHeapCtrl *hc,
                        int64_t misalignment = 0);
 
-uint64_t BIOSTotalMem();
-bool BlkPoolsInit(CTask *task);
+extern "C" uint64_t BIOSTotalMem();
+extern "C" bool BlkPoolsInit();
 CHeapCtrl *HeapCtrlInit(CTask *task, CBlkPool *bp);
 extern "C" void HeapCtrlDel(CHeapCtrl *hc);
 
 extern "C" uint64_t mem_page_size asm("MEM_PAGE_SIZE");
 extern "C" uint64_t *MemPageTable(uintptr_t addr);
 extern "C" int64_t Scale2Mem(int64_t min,int64_t max,int64_t limit);
-void UncachedAliasAlloc();
+extern "C" void UncachedAliasAlloc();
 
 void Free(void *ptr);
 void MemPagTaskFree(CMemBlk *blk, CHeapCtrl *hc);
 void MemPagTaskUnlink(CMemBlk *blk, CHeapCtrl *hc);
 extern "C" void SysBadFreeCpp(const void *ptr);
 extern "C" void SysBadMAllocCpp(const void *ptr);
-bool Mem32DevInit(CHeapCtrl *hc);
+extern "C" bool Mem32DevIns(CMemRange *range);
+extern "C" bool Mem32DevInit();
 
 using CExt = int64_t (*)(...);
 

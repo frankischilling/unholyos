@@ -588,6 +588,8 @@ constexpr CTextProbe processor_services_probes[]{
      "Kernel misc ", "DONE", ". . . . WARNING: Using 64-bit reg var.\n"
      " $LK,\"FL:T:/KernelMiscProbe.HC,52\"$ 'count' in 'KernelMiscProbe'\n"
      "Kernel misc 1FF DONE\n",{},false,nullptr,false,"Kernel misc 1FF DONE\n"},
+    {"memory-init", "/MemInitProbe.HC", "/MemInitProbe.BIN.Z",
+     "Memory init ", "DONE", "Memory init 7F DONE\n"},
     {"physical-memory", "/MemPhysicalProbe.HC", "/MemPhysicalProbe.BIN.Z",
      "Physical memory ", "DONE", "Physical memory FF 3F 3F DONE\n"},
     {"page-pool", "/PagePoolProbe.HC", "/PagePoolProbe.BIN.Z",
@@ -706,6 +708,8 @@ constexpr CTextProbe processor_services_reference_probes[]{
      "Timer profiler ", "DONE", "Timer profiler FF DONE\n"},
     {"kernel-misc", "/KernelMiscProbe.HC", "",
      "Kernel misc ", "DONE", "Kernel misc 1FF DONE\n"},
+    {"memory-init", "/MemInitProbe.HC", "",
+     "Memory init ", "DONE", "Memory init 7F DONE\n"},
     {"physical-memory", "/MemPhysicalProbe.HC", "",
      "Physical memory ", "DONE", "Physical memory FF 3F 3F DONE\n"},
     {"page-pool", "/PagePoolProbe.HC", "",

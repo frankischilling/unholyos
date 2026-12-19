@@ -158,6 +158,11 @@ static void VerifyDocLinks(const CFiles &dvd)
   check("Doc/Source/Kernel/MultiProc.HC,171","MPAPICInit");
   check("Doc/Source/Kernel/MultiProc.HC,275","CoreAPSethInit");
   check("Doc/Source/Kernel/MultiProc.HC,354","Core0Init");
+  check("Doc/Source/Kernel/Mem/MemPhysical.HC,1","Mem32DevIns");
+  check("Doc/Source/Kernel/Mem/MemPhysical.HC,30","Mem32DevInit");
+  check("Doc/Source/Kernel/Mem/MemPhysical.HC,138","UncachedAliasAlloc");
+  check("Doc/Source/Kernel/Mem/MemPhysical.HC,151","BIOSTotalMem");
+  check("Doc/Source/Kernel/Mem/BlkPool.HC,29","BlkPoolsInit");
   check("Doc/Source/Kernel/EdLite.HC,7","EdLiteUpdate");
   check("Doc/Source/Kernel/KeyDev.HC,88","KDRawPutKey");
   check("Doc/Source/Kernel/KeyDev.HC,97","KDRawPutS");
@@ -829,6 +834,13 @@ static void VerifyDocLinks(const CFiles &dvd)
   for (const char *name:{"TSSNew","MPAPICInit","Core0Init"})
     adapter_source(name,"Kernel/MultiProc",true);
   adapter_source("CoreAPSethInit","Kernel/MultiProc");
+  for (const char *name:{"Mem32DevIns","Mem32DevInit","Mem32DevAlloc","Mem32DevFree",
+                         "Mem64DevAlloc","Mem64DevFree","UncachedAliasAlloc",
+                         "BIOSTotalMem","Scale2Mem"})
+    adapter_source(name,"Kernel/Mem/MemPhysical",true);
+  for (const char *name:{"BlkPoolAdd","BlkPoolInit"})
+    adapter_source(name,"Kernel/Mem/BlkPool");
+  adapter_source("BlkPoolsInit","Kernel/Mem/BlkPool",true);
   adapter_source("EdLiteUpdate","Kernel/EdLite",true);
   for (const char *name:{"KDRawPutKey","KDRawPutS","KDInputFilterPutKey","KDInputFilterPutS",
                          "CtrlAltDel","CtrlAltC","CtrlAltD","CtrlAltF","CtrlAltM","CtrlAltN",

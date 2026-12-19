@@ -175,7 +175,7 @@ extern "C" void KMainCpp()
   asm volatile("movq %%fs:0,%0" : "=r"(adam_task));
   if (sys_efi.dvd)
     BootSerialReport(sys_efi.bytes?"EFI live DVD\r\n":"EFI hard drive\r\n");
-  if (!BlkPoolsInit(adam_task)) {
+  if (!BlkPoolsInit()) {
     BootInitError("memory pools\r\n");
     return;
   }
@@ -194,7 +194,7 @@ extern "C" void KMainCpp()
     BootInitError("keyboard output devices\r\n");
     return;
   }
-  if (!Mem32DevInit(adam_task->data_heap)) {
+  if (!Mem32DevInit()) {
     BootInitError("device memory ranges\r\n");
     return;
   }

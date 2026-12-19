@@ -71,7 +71,7 @@ extern "C" void BlkPoolInitCpp(CBlkPool *bp,int64_t pags)
   BlkPoolInit(bp,pags,false);
 }
 
-bool BlkPoolsInit(CTask *task)
+extern "C" bool BlkPoolsInit()
 {
   uint64_t total = BIOSTotalMem();
   uint64_t code_limit = total;
@@ -105,6 +105,7 @@ bool BlkPoolsInit(CTask *task)
   MEM_HEAP_LIMIT = code_limit - 1;
 
   if (code_limit < total || (sys_efi.dvd && MEM_E820[2].type)) {
+    bool first=true;
     for (const auto &range : MEM_E820) {
       if (!range.type)
         break;
@@ -117,20 +118,22 @@ bool BlkPoolsInit(CTask *task)
         continue;
 
       uint64_t pags = (hi - lo) >> MEM_PAG_BITS;
-      if (!SYS_DATA_BP) {
+      if (first) {
         auto *pool = reinterpret_cast<CBlkPool *>(lo);
         if (!BlkPoolInit(pool,pags,true))
           return false;
+        auto *task=CurrentTask();
         auto *hc = HeapCtrlInit(task, pool);
         if (!hc)
           return false;
         SYS_DATA_BP = pool;
         task->data_heap = hc;
+        first=false;
       } else if (!BlkPoolAdd(SYS_DATA_BP,lo,pags,true)) {
         return false;
       }
     }
   }
-  SYS_RUN_LEVEL |= RLF_FULL_HEAPS;
+  __atomic_fetch_or(&SYS_RUN_LEVEL,RLF_FULL_HEAPS,__ATOMIC_SEQ_CST);
   return true;
 }

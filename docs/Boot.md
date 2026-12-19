@@ -1628,6 +1628,14 @@ tops and both TSS selectors. It saves the last unused descriptor pair
 before the call and restores it before freeing the test allocations.
 A successful run prints `CPU init 7F DONE`.
 
+`MemInitProbe.HC` compares `BIOSTotalMem` with the larger of the E801
+estimate and the sum of usable E820 ranges. With interrupts disabled
+it saves the device list, runs `Mem32DevInit` and checks both ends of
+the window. It then uses a private range to check splitting, overlap
+rejection and exact removal of a free tail. It restores the original
+list and flags before printing `Memory init 7F DONE`. Pool setup and
+the uncached alias run during boot, before this probe.
+
 The TempleOS 5.03 DVD has one exception. In its `_REP_OUT_U8` routine,
 the byte after the count load is `00`, followed by the register pops and
 return. Calling `RepOutU8` with a two-byte buffer raised a general

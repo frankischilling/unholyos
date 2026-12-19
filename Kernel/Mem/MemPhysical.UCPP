@@ -36,31 +36,34 @@ enum class CMem32Insert
   OutOfMemory
 };
 
-static CMem32Insert Mem32DevIns(CMemRange *range, CHeapCtrl *hc)
+static CMemRange *Mem32RangeNew()
+{
+  return reinterpret_cast<CMemRange *>(MAlloc(sizeof(CMemRange),adam_task->data_heap));
+}
+
+static CMem32Insert Mem32Insert(CMemRange *range)
 {
   auto *head = &dev.mem32_head;
+  auto end=range->base+range->size;
   for (auto *free = head->next; free != head; free = free->next) {
-    if (free->type != MRT_UNUSED || range->base < free->base)
-      continue;
-    uintptr_t offset = range->base - free->base;
-    if (offset > free->size || range->size > free->size - offset)
+    if (free->type!=MRT_UNUSED || range->base<free->base ||
+        end>free->base+free->size)
       continue;
 
-    if (offset) {
-      auto *prefix =
-          reinterpret_cast<CMemRange *>(MAlloc(sizeof(CMemRange), hc));
+    if (range->base>free->base) {
+      auto *prefix=Mem32RangeNew();
       if (!prefix)
         return CMem32Insert::OutOfMemory;
       prefix->type = MRT_UNUSED;
       prefix->flags = 0;
       prefix->base = free->base;
-      prefix->size = offset;
+      prefix->size=range->base-free->base;
       Mem32LinkBefore(prefix, free);
     }
 
     Mem32LinkBefore(range, free);
-    free->base = range->base + range->size;
-    free->size -= offset + range->size;
+    free->size=free->base+free->size-end;
+    free->base=end;
     if (!free->size) {
       free->last->next = free->next;
       free->next->last = free->last;
@@ -71,11 +74,16 @@ static CMem32Insert Mem32DevIns(CMemRange *range, CHeapCtrl *hc)
   return CMem32Insert::Rejected;
 }
 
-bool Mem32DevInit(CHeapCtrl *hc)
+extern "C" bool Mem32DevIns(CMemRange *range)
+{
+  return Mem32Insert(range)==CMem32Insert::Inserted;
+}
+
+extern "C" bool Mem32DevInit()
 {
   auto *head = &dev.mem32_head;
   QueInit(head->next, head->last);
-  auto *range = reinterpret_cast<CMemRange *>(MAlloc(sizeof(CMemRange), hc));
+  auto *range=Mem32RangeNew();
   if (!range)
     return false;
   range->type = MRT_UNUSED;
@@ -87,14 +95,14 @@ bool Mem32DevInit(CHeapCtrl *hc)
   for (const auto &entry : MEM_E820) {
     if (!entry.type)
       break;
-    range = reinterpret_cast<CMemRange *>(MAlloc(sizeof(CMemRange), hc));
+    range=Mem32RangeNew();
     if (!range)
       return false;
     range->type = entry.type;
     range->flags = 0;
     range->base = entry.base;
     range->size = entry.len;
-    auto result = Mem32DevIns(range, hc);
+    auto result=Mem32Insert(range);
     if (result != CMem32Insert::Inserted)
       Free(range);
     if (result == CMem32Insert::OutOfMemory)
@@ -107,20 +115,19 @@ extern "C" uintptr_t Mem32DevAlloc(int64_t size,int64_t alignment)
 {
   MemDevLock();
   auto *head=&dev.mem32_head;
-  auto *hc=adam_task->data_heap;
   const auto align_mask=uint64_t(alignment)-1;
   uintptr_t result=0;
   for (auto *free=head->next;free!=head;free=free->next) {
     auto base=(free->base+align_mask)&~align_mask;
     if (free->type!=MRT_UNUSED || base+uint64_t(size)-1>=free->base+free->size)
       continue;
-    auto *range=reinterpret_cast<CMemRange *>(MAlloc(sizeof(CMemRange),hc));
+    auto *range=Mem32RangeNew();
     if (range) {
       range->type=MRT_DEV;
       range->flags=0;
       range->base=base;
       range->size=uint64_t(size);
-      if (Mem32DevIns(range,hc)==CMem32Insert::Inserted)
+      if (Mem32DevIns(range))
         result=range->base;
       else
         Free(range);
@@ -177,7 +184,7 @@ extern "C" void Mem64DevFree(uintptr_t base,int64_t pages1Gig)
   MemDevUnlock();
 }
 
-void UncachedAliasAlloc()
+extern "C" void UncachedAliasAlloc()
 {
   constexpr uintptr_t bytes = uintptr_t{1} << 32;
   const int64_t pages1Gig=4;
@@ -189,7 +196,7 @@ void UncachedAliasAlloc()
   }
 }
 
-uint64_t BIOSTotalMem()
+extern "C" uint64_t BIOSTotalMem()
 {
   uint64_t e801 =
       0x100000 + (uint64_t{MEM_E801[0]} << 10) + (uint64_t{MEM_E801[1]} << 16);
