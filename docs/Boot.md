@@ -2955,6 +2955,12 @@ done
 
 ## Mesh sprites
 
+The stock DVD tests for sprite meshes, curves, text, geometry, interpolation,
+DolDoc meshes and sprite hits wait for the installation and tour questions
+in the first terminal. They answer no to both and wait for AutoComplete
+to finish before sending the HolyC fixture. This keeps the commands in
+the terminal that ran `Once.HC`, even when the DVD boots slowly.
+
 `make -j4 test-sprite-mesh` boots the mesh test ISO and runs
 `Linux/Fixtures/SpriteMeshProbe.HC` through the guest compiler. The
 probe checks the packed record layout, the pixel count from `Gr3Mesh`,
