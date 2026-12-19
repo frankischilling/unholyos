@@ -69,7 +69,7 @@ $FG,2$#include "WebCamSnap.HC"$FG$ takes a $LK,"single picture",A="FI:::/Home/We
 $FG,5$If setup fails$FG$
 On the W541, record the setup step and status. Steps 1-2 concern buffers, 30-36 identify the controller and port, 37-40 start the controller, 41-44 reset and address the camera, and 4-9 select the video mode and stream.
 
-Step 41 with status 000002A0 means USB port 12 has power but detects no camera. The driver waits for a stable connection before reset. Step 45 means port 12 did not switch to xHCI. If either persists, check whether the integrated camera appears in another operating system.
+Step 41 with status 000002A0 means USB port 12 has power but detects no camera. The driver retries detection by cycling the logical port state, then switching its USB 2 route away from xHCI and back. Step 41 includes the port states before reset, after startup and during the retry. Step 45 means a routing change failed. If either error persists, check whether the integrated camera appears in another operating system.
 
 On the iMac, the driver expects Apple 05AC:8502 at 1D.7 port 4. Move a USB disk to the other controller before opening the camera if the controller is busy. Steps 1-3 check the port and identity, 4-5 read configuration, 6-8 select the format and endpoint, and 9 starts periodic transfers. Frames with USB errors are discarded.
 
