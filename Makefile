@@ -92,17 +92,6 @@ HDD_TEST_KERNEL := $(BUILD)/Linux/KernelHDTest.BIN.C
 KERNEL_MAP := $(BUILD)/Kernel/Kernel.MAP
 TEST_KERNEL_MAP := $(BUILD)/Linux/KernelTest.MAP
 COMPILER_MAP := $(BUILD)/Compiler/Compiler.MAP
-NATIVE_CODE := $(ASM_SRC) $(CXX_SRC) $(COMPILER_ASM_SRC) $(COMPILER_CXX_SRC) $(HDD_BOOT_SOURCES)
-NATIVE_MAP_SOURCES := $(sort $(NATIVE_CODE) Kernel/KernelA.inc \
-	Kernel/KernelChar.inc Kernel/KLoadExports.inc Kernel/KLoadNativeExports.inc Adam/DolDoc/DocExports.inc Compiler/AdamSourceLinks.inc \
-	Compiler/RuntimeDebugger.inc Compiler/RuntimeDisk.inc Compiler/RuntimeDocFile.inc Compiler/RuntimeDocFind.inc Compiler/RuntimeDocNew.inc Compiler/RuntimeForms.inc Compiler/RuntimeKeyboard.inc Compiler/RuntimeMouse.inc Compiler/RuntimePopUp.inc \
-	$(patsubst ./%,%,$(wildcard $(addsuffix *.UHPP,$(sort $(dir $(NATIVE_CODE)))))))
-NATIVE_MAP_FILES := $(KERNEL_MAP) $(COMPILER_MAP) $(NATIVE_MAP_SOURCES)
-NATIVE_MAP_ARGS := --compress-at Kernel/Kernel.MAP.Z $(KERNEL_MAP) \
-	--compress-at Compiler/Compiler.MAP.Z $(COMPILER_MAP) \
-	$(foreach src,$(NATIVE_MAP_SOURCES),--file-at $(src) $(src))
-TEST_NATIVE_MAP_FILES := $(subst $(KERNEL_MAP),$(TEST_KERNEL_MAP),$(NATIVE_MAP_FILES))
-TEST_NATIVE_MAP_ARGS := $(subst $(KERNEL_MAP),$(TEST_KERNEL_MAP),$(NATIVE_MAP_ARGS))
 LOADER := $(BUILD)/Adam/Opt/Boot/BootDVD.BIN
 ISO := $(BUILD)/unholyos.iso
 TEST_ISO := $(BUILD)/unholyos-test.iso
@@ -162,7 +151,7 @@ COMPILER_DEFINES_PROBE := Linux/Fixtures/CompilerDefinesProbe.HC
 COMPILER_DEFINES_TEST_ISO := $(BUILD)/compiler-defines-test.iso
 STRING_DEFINES_PROBE := Linux/Fixtures/StringDefinesProbe.HC
 STRING_DEFINES_TEST_ISO := $(BUILD)/string-defines-test.iso
-SYSTEM_DEFINES_PROBE := Linux/Fixtures/SystemDefinesProbe.HC
+SYSTEM_DEFINES_PROBE := Linux/Fixtures/SystemDefinesProbe.HC Linux/Fixtures/KernelHeaderProbe.HC
 SYSTEM_DEFINES_TEST_ISO := $(BUILD)/system-defines-test.iso
 COLOR_CONVERSIONS_PROBE := Linux/Fixtures/ColorConversionsProbe.HC
 COLOR_CONVERSIONS_TEST_ISO := $(BUILD)/color-conversions-test.iso
@@ -810,7 +799,7 @@ $(STRING_DEFINES_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) 
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(STRING_DEFINES_PROBE)
 
 $(SYSTEM_DEFINES_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(SYSTEM_DEFINES_PROBE)
-	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(SYSTEM_DEFINES_PROBE)
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(SYSTEM_DEFINES_PROBE))
 
 $(COLOR_CONVERSIONS_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(COLOR_CONVERSIONS_PROBE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(COLOR_CONVERSIONS_PROBE)

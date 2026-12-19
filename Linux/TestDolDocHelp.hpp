@@ -225,6 +225,10 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.wait_text("HOLYC_CPP Char2ScanCodeHC,Char2ScanCodeCpp,2");
   test.key("shift-esc");
   verify_source("MN:SC_ENTER","Kernel/KernelA.HH.Z");
+  verify_source("MN:TK_SHR","Kernel/KernelA.HH.Z");
+  verify_source("MN:DOCEf_LINK","Kernel/KernelA.HH.Z");
+  verify_source("MN:CFAT32DirEntryLong","Kernel/KernelA.HH.Z");
+  verify_source("MN:FAT32_ENTRIES_BITS","Kernel/KernelA.HH.Z");
   verify_source("MN:KBD_PORT","Kernel/KernelA.HH.Z");
   verify_source("MN:CKeyDevEntry","Kernel/KernelA.HH.Z");
   test.enter_setup(R"(Ed("MN:SC_ENTER");)");
@@ -232,6 +236,15 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.key("shift-esc");
   test.enter_setup(R"(Ed("FF:::/Kernel/KernelChar.inc,SC_ENTER");)");
   test.wait_text("SC_ENTER,0x1C,3500");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("FF:::/Compiler/KernelDefines.inc,TK_SHR");)");
+  test.wait_text(R"("TK_SHR","0x10A",2093)");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("FF:::/Compiler/KernelBootRecords.inc,CFAT32DirEntryLong");)");
+  test.wait_text("auto *long_dir=CmpKernelClass");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("FF:::/Compiler/RuntimeMemory.inc,MemCmp");)");
+  test.wait_text(R"(.name="MemCmp", .result=I64)");
   test.key("shift-esc");
   verify_source("MN:DocDataFmt","Doc/Source/Adam/DolDoc/DocForm.HC.Z");
   verify_source("MN:PrsDocFlags","Doc/Source/Adam/DolDoc/DocPlain.HC.Z");

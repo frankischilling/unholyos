@@ -745,8 +745,18 @@ static_assert(sizeof(CFAT32FileInfoSect)==512 &&
               offsetof(CFAT32FileInfoSect,most_recently_alloced)==492 &&
               offsetof(CFAT32FileInfoSect,signature3)==508);
 static_assert(sizeof(CFAT32DirEntry)==32 &&
+              offsetof(CFAT32DirEntry,attr)==11 &&
+              offsetof(CFAT32DirEntry,clus_hi)==20 &&
               offsetof(CFAT32DirEntry,WrtTime)==22 &&
-              sizeof(CFAT32DirEntryLong)==32);
+              offsetof(CFAT32DirEntry,clus_lo)==26 &&
+              offsetof(CFAT32DirEntry,size)==28);
+static_assert(sizeof(CFAT32DirEntryLong)==32 &&
+              offsetof(CFAT32DirEntryLong,name1)==1 &&
+              offsetof(CFAT32DirEntryLong,attr)==11 &&
+              offsetof(CFAT32DirEntryLong,xsum)==13 &&
+              offsetof(CFAT32DirEntryLong,name2)==14 &&
+              offsetof(CFAT32DirEntryLong,zero)==26 &&
+              offsetof(CFAT32DirEntryLong,name3)==28);
 
 struct CRedSeaDirEntry
 {

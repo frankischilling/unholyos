@@ -1,6 +1,7 @@
 ColorConversionsProbe
 FormatMissingArgsProbe
 SystemDefinesProbe
+KernelHeaderProbe
 CompilerDefinesProbe
 StringDefinesProbe
 

@@ -94,9 +94,21 @@ constexpr std::string_view system_defines_output =
     "SY wide 8000000000000001 21 4000000000000001 3 A5A5A5A5A5A5A5A5 1\n"
     "SY DONE\n";
 constexpr std::string_view system_defines_exceptions[]{"ScanFlag"};
+constexpr std::string_view kernel_header_output =
+    "KH frame 42 0x00 0x48\n"
+    "KH tokens 10A 122 126 9066\n"
+    "KH masks FEE00370 C0000101 800 1\n"
+    "KH file 140C00 3F 16 4\n"
+    "KH record 32 20 28 32 14 28\n"
+    "KH bytes 58 ABCD 1234 5678 9ABC\n"
+    "KH flags 10001040000000 80000 40\n"
+    "KH answer 42 1\n"
+    "KH DONE\n";
 constexpr CTextProbe system_defines_probes[]{
     {"system-defines", "/SystemDefinesProbe.HC", "", "SY lists ", "SY DONE",
-     system_defines_output, system_defines_exceptions}};
+     system_defines_output, system_defines_exceptions},
+    {"kernel-header", "/KernelHeaderProbe.HC", "", "KH frame ", "KH DONE",
+     kernel_header_output}};
 
 constexpr std::string_view color_conversions_exceptions[]{"StrPrint"};
 constexpr std::string_view color_conversions_output = "CC abi 3F\n"

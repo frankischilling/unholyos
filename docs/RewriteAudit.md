@@ -72,7 +72,14 @@ visibility, and compares the click handlers installed by `DocNew` and
 `::/Doc/Source/Adam/DolDoc` on the UnholyOS DVD.
 
 The boot test checks the 28 functions in `DocNew.HC` and `DocFile.HC`
-and follows 98 character and keyboard definitions into `KernelA.HH`.
+and checks that all 1,566 named definitions in `KernelA.HH` appear in
+the startup dictionary. It checks the replacement text, source line and
+help topic for 222 of those definitions in addition to the existing
+keyboard and block pool checks. The name check alone says nothing about
+how the remaining definitions expand. [KernelHeaderProbe.HC](../Linux/Fixtures/KernelHeaderProbe.HC)
+uses the stack offsets and register macros in assembly, reads both FAT32
+directory layouts as bytes and writes the integer and floating-point
+views of the task answer.
 The [entry test](../Linux/Fixtures/DocNewEntryProbe.HC) changes the
 defaults for new entries, copies a sprite attachment and removes soft
 line breaks. The [insertion test](../Linux/Fixtures/DocInsertProbe.HC)
