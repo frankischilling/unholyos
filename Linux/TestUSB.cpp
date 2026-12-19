@@ -2,12 +2,39 @@
 #include "../Kernel/SerialDev/KUSBStorage.UHPP"
 #include "../Kernel/SerialDev/KUSBVideo.UHPP"
 #include "../Kernel/SerialDev/Mouse.UHPP"
+#include "../Kernel/SerialDev/Keyboard.UHPP"
 #include <cassert>
 #include <cstdio>
 #include <vector>
 
 static void TestPS2()
 {
+  unsigned attempts=0,flushes=0;
+  assert(KbdMsRetry([&](uint8_t &ack) {
+    ++attempts;
+    if (attempts==2)
+      return false;
+    ack=attempts==5?0xFA:0xFE;
+    return true;
+  },[&] {++flushes;}));
+  assert(attempts==5 && flushes==1);
+  attempts=flushes=0;
+  assert(!KbdMsRetry([&](uint8_t &) {++attempts;return false;},
+                     [&] {++flushes;}));
+  assert(attempts==5 && flushes==5);
+
+  // Try an immediate reply, a late reply and a missing reply across wrap.
+  for (unsigned ready:{1u,79u,0u}) {
+    uint64_t ticks=UINT64_MAX-7;
+    unsigned reads=0;
+    MsHardResetWait([&](uint8_t &v) {
+      ++ticks;
+      v=0xFC;
+      return ++reads==ready;
+    },[&] {return ticks;},8);
+    assert(reads==(ready?ready+1:81));
+  }
+
   for (unsigned c=0;c<256;c++) {
     assert((KbdMsConfig(c,false)&0x73)==0x61);
     assert((KbdMsConfig(c,true)&0x73)==0x43);
