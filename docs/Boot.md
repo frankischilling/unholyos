@@ -1643,6 +1643,13 @@ state after the normal boot sequence. It prints `Main init 7F DONE`
 when all seven checks pass. It does not call the startup routines a
 second time on a running desktop.
 
+`LoadEntryProbe.HC` installs a temporary hash table and calls
+`LoadOneImport`, `LoadPass1` and `LoadKernel`. It checks the caller's
+cursor, late binding, relative and immediate patch widths, heap
+relocations, suppression of absolute patches and the kernel module
+address. It restores the original table and checks the stack pointer
+before printing `Load entries FF DONE`.
+
 The TempleOS 5.03 DVD has one exception. In its `_REP_OUT_U8` routine,
 the byte after the count load is `00`, followed by the register pops and
 return. Calling `RepOutU8` with a two-byte buffer raised a general

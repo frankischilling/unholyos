@@ -321,10 +321,13 @@
       KERNEL_EXPORT("FramePtrDel", reinterpret_cast<uintptr_t>(FramePtrDelHC))
       KERNEL_EXPORT("_HASH_REM_DEL", reinterpret_cast<uintptr_t>(_HASH_REM_DEL))
       KERNEL_EXPORT("HashRemDel", reinterpret_cast<uintptr_t>(_HASH_REM_DEL))
+      KERNEL_EXPORT("LoadOneImport",reinterpret_cast<uintptr_t>(LoadOneImportHC))
       KERNEL_EXPORT("SysSymImportsResolve",
        reinterpret_cast<uintptr_t>(SysSymImportsResolveHC))
+      KERNEL_EXPORT("LoadPass1",reinterpret_cast<uintptr_t>(LoadPass1HC))
       KERNEL_EXPORT("LoadPass2", reinterpret_cast<uintptr_t>(LoadPass2HC))
       KERNEL_EXPORT("Load", reinterpret_cast<uintptr_t>(LoadHC))
+      KERNEL_EXPORT("LoadKernel",reinterpret_cast<uintptr_t>(LoadKernelHC))
       KERNEL_EXPORT("Clamp", reinterpret_cast<uintptr_t>(ClampHC))
       KERNEL_EXPORT("Min", reinterpret_cast<uintptr_t>(MinHC))
       KERNEL_EXPORT("Max", reinterpret_cast<uintptr_t>(MaxHC))
