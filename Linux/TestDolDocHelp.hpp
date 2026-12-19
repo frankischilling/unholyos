@@ -105,13 +105,16 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.cmd(R"(EdLinkCvt("MN:StrLen",,,&len_line);)");
   test.cmd(R"("Source rows %d %d %d\n",bsf_line,bt_line,len_line;)");
   test.wait_text("Source rows 10 14 61");
-  test.cmd(R"(U0 ShowSourcePath(I64 n,U8 *link){U8 *p=DocLinkFile(link);DocClear(,1);)"
+  // Both DVD and hard-drive boots reach this phase after the editor checks.
+  // Keep the repeated command short. Each character is a timed key event.
+  test.vm.ResetDeadline(90s);
+  test.cmd(R"(U0 DLS(I64 n,U8 *link){U8 *p=DocLinkFile(link);DocClear(,1);)"
            R"(if(p) "Source %d %d %s\n",n,*p==blkdev.boot_drv_let,p+1;)"
            R"(else "Source %d missing\n",n;Free(p);})");
   unsigned source_id=0;
   auto verify_source=[&](const std::string &link,const std::string &path) {
     const auto id=std::to_string(++source_id);
-    test.enter_setup("ShowSourcePath("+id+",\""+link+"\");");
+    test.enter_setup("DLS("+id+",\""+link+"\");");
     const auto marker="Source "+id+" ";
     auto output=test.visible(test.wait_text(marker));
     if (output.find(marker+"1 :/"+path)==std::string::npos)

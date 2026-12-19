@@ -184,7 +184,9 @@ Run `make test-cluster-entry` to exercise slot selection and both image
 mounts. The same test checks 38 HolyC function records against the
 declarations in `Kernel/KernelC.HH`. Eleven other symbols, including
 `BlkDevInit` and `RedSeaFmt`, have exported addresses without function
-records. `make test-doldoc-help` checks the native source destinations.
+records. `make test-doldoc-help` follows the function links to the original
+HolyC files. `make test-supplemental-media` checks those locations and
+the corresponding native source paths on the DVD.
 
 ## Drive and controller ownership
 
