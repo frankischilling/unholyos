@@ -5,6 +5,35 @@ extern "C" uint64_t RandU32Cpp();
 extern "C" void PrintErrCpp(const char *fmt,int64_t argc,const uint64_t *argv,
                             const uintptr_t *frame);
 
+static void CDate2Dos(uint16_t *t,uint16_t *d,uint64_t cdt,bool clamp)
+{
+  CDateStruct ds;
+  Date2Struct(ds,DateFromBits(cdt));
+  uint32_t year=uint32_t(ds.year)-1980;
+  if (clamp && year>127) year=ds.year<1980?0:127;
+  const uint16_t date=(year<<9)|(ds.mon<<5)|ds.day_of_mon;
+  const uint16_t time=(ds.hour<<11)|(ds.min<<5)|(ds.sec>>1);
+  __builtin_memcpy(d,&date,sizeof(date));
+  __builtin_memcpy(t,&time,sizeof(time));
+}
+
+extern "C" void CDate2DosCpp(uint16_t *t,uint16_t *d,uint64_t cdt)
+{
+  CDate2Dos(t,d,cdt,false);
+}
+
+extern "C" uint64_t Dos2CDateCpp(uint16_t t,uint16_t d)
+{
+  CDateStruct ds{};
+  ds.day_of_mon=d&31;
+  ds.mon=(d>>5)&15;
+  ds.year=(d>>9)+1980;
+  ds.sec=(t&31)*2;
+  ds.min=(t>>5)&63;
+  ds.hour=t>>11;
+  return DateBits(Struct2Date(ds));
+}
+
 static uint64_t FAT32ClusLimit(const CDrv &dv)
 {
   if (!dv.bd || dv.bd->max_blk<0 || dv.drv_offset<0 || dv.size<=0 ||
@@ -766,21 +795,46 @@ static bool FAT32ReadChain(const CDrv &dv,uint32_t c,uint64_t pos,
   return true;
 }
 
-static CDate Dos2CDate(uint16_t t,uint16_t d)
+static uint8_t FATUpper(uint8_t c)
 {
-  CDateStruct ds{};
-  ds.day_of_mon=d&31;
-  ds.mon=(d>>5)&15;
-  ds.year=(d>>9)+1980;
-  ds.sec=(t&31)*2;
-  ds.min=(t>>5)&63;
-  ds.hour=t>>11;
-  if (!ds.day_of_mon || !ds.mon || ds.mon>12 || ds.sec>59 || ds.min>59 || ds.hour>23)
-    return {};
-  return Struct2Date(ds);
+  return c>='a' && c<='z'?c-'a'+'A':c;
 }
 
-static bool FATFromName(char *dst,const uint8_t *src)
+static bool FATNameTo(uint8_t *dst,const char *src,unsigned limit)
+{
+  MemSet(dst,' ',11);
+  if (!FileNameChk(src)) return false;
+  if (src[0]=='.' && (!src[1] || (src[1]=='.' && !src[2]))) {
+    dst[0]='.';
+    if (src[1]) dst[1]='.';
+    return true;
+  }
+  unsigned i=0;
+  while (i<8 && *src && *src!='.')
+    dst[i++]=FATUpper(*src++);
+  i=8;
+  while (*src && i<limit) {
+    if (*src!='.') dst[i++]=FATUpper(*src);
+    src++;
+  }
+  return true;
+}
+
+extern "C" bool FATNameToCpp(uint8_t *dst,const char *src)
+{
+  // FileSysFAT.HC keeps copying past byte 10 in the caller's buffer.
+  return FATNameTo(dst,src,8+CDIR_FILENAME_LEN);
+}
+
+extern "C" int64_t FATNameXSumCpp(const uint8_t *src)
+{
+  uint8_t res=0;
+  for (int i=0;i<11;i++)
+    res=(res>>1)+(res&1?0x80:0)+src[i];
+  return res;
+}
+
+extern "C" bool FATFromNameCpp(char *dst,const uint8_t *src)
 {
   int i=0,j=7,k=0;
   while (j>=0 && src[j]==' ')
@@ -798,12 +852,33 @@ static bool FATFromName(char *dst,const uint8_t *src)
   return FileNameChk(dst);
 }
 
-static uint8_t FATNameXSum(const uint8_t *src)
+uint8_t fat_long_name_map[13]{1,3,5,7,9,14,16,18,20,22,24,28,30};
+
+static void FATLongChars(char *name,const CFAT32DirEntryLong &de)
 {
-  uint8_t res=0;
-  for (int i=0;i<11;i++)
-    res=(res>>1)+(res&1?0x80:0)+src[i];
-  return res;
+  unsigned ord=de.ord&0x3F;
+  const unsigned count=ord==1?13:ord==2?12:0;
+  auto *p=reinterpret_cast<const uint8_t *>(&de);
+  for (unsigned i=0;i<count;i++) {
+    auto off=fat_long_name_map[i];
+    if (off>=sizeof(de) || !(name[(ord-1)*13+i]=p[off]))
+      break;
+  }
+}
+
+extern "C" bool DirLongNameFillCpp(CDirEntry *tmpde,const CFAT32DirEntryLong *de,
+                                    int64_t *xsum)
+{
+  if (de->ord&0x40) {
+    *tmpde={};
+    *xsum=de->xsum;
+  } else if (de->type || de->zero || de->xsum!=*xsum) {
+    *tmpde={};
+    *xsum=0;
+    return false;
+  }
+  FATLongChars(tmpde->name,*de);
+  return true;
 }
 
 // Up to 255 UTF-16 code units occupy 20 VFAT slots. DirLongNameFill
@@ -831,13 +906,19 @@ static void DirLongNameFill(CFATLongName &long_name,const CFAT32DirEntryLong &de
     long_name={};
     return;
   }
-  constexpr uint8_t offsets[]{1,3,5,7,9,14,16,18,20,22,24,28,30};
-  auto *p=reinterpret_cast<const uint8_t *>(&de);
-  const unsigned count=ord==1?13:ord==2?12:0;
-  for (unsigned i=0;i<count;i++)
-    if (!(long_name.name[(ord-1)*13+i]=p[offsets[i]]))
-      break;
+  FATLongChars(long_name.name,de);
   long_name.next--;
+}
+
+extern "C" bool FAT32CDirFillCpp(CDirEntry *tmpde,const CFAT32DirEntry *de,
+                                  uint64_t local_time_offset)
+{
+  bool res=*tmpde->name || FATFromNameCpp(tmpde->name,de->name);
+  tmpde->clus=(uint32_t(de->clus_hi)<<16)|de->clus_lo;
+  tmpde->size=de->size;
+  tmpde->attr=de->attr;
+  tmpde->datetime=DateFromBits(Dos2CDateCpp(de->WrtTime,de->WrtDate)-local_time_offset);
+  return res;
 }
 
 static bool FAT32CDirFill(CRedSeaDirEntry &entry, const CFAT32DirEntry &de,
@@ -847,7 +928,7 @@ static bool FAT32CDirFill(CRedSeaDirEntry &entry, const CFAT32DirEntry &de,
   entry = {};
   const bool use_long = long_name.valid && !long_name.next &&
                         long_name.name[0] && FileNameChk(long_name.name);
-  if (!use_long && !FATFromName(entry.name, de.name))
+  if (!use_long && !FATFromNameCpp(entry.name, de.name))
     return false;
   // A lookup only needs the timestamp and cluster of the matching entry.
   if (name && StrCmpCpp(reinterpret_cast<const uint8_t *>(name),
@@ -859,7 +940,10 @@ static bool FAT32CDirFill(CRedSeaDirEntry &entry, const CFAT32DirEntry &de,
   entry.clus=(uint32_t(de.clus_hi)<<16 | de.clus_lo)&0x0FFFFFFF;
   entry.size=de.size;
   entry.attr=de.attr;
-  entry.datetime=DateBits(Dos2CDate(de.WrtTime,de.WrtDate))-uint64_t(dv.fat32_local_time_offset);
+  uint16_t t=de.WrtTime,d=de.WrtDate;
+  bool valid=(d&31) && ((d>>5)&15) && ((d>>5)&15)<=12 &&
+             (t&31)<30 && ((t>>5)&63)<60 && (t>>11)<24;
+  entry.datetime=(valid?Dos2CDateCpp(t,d):0)-uint64_t(dv.fat32_local_time_offset);
   return true;
 }
 
@@ -899,9 +983,22 @@ struct CFAT32ReadLinks
   }
 };
 
+// Keep one sector walker for all directory operations. The caller owns
+// the callback and its captures until the walk returns.
+struct CFATDirVisit
+{
+  const void *context;
+  int (*call)(const void *,const CRedSeaDirEntry &,const CFATDirPos &);
+
+  template<class Visit>
+  CFATDirVisit(const Visit &visit) : context(&visit),
+      call([](const void *p,const CRedSeaDirEntry &de,const CFATDirPos &pos) {
+        return (*static_cast<const Visit *>(p))(de,pos);
+      }) {}
+};
+
 // Directory records may cross a sector or cluster boundary in a long name.
-template <class Visit>
-static bool FAT32Walk(const CDrv &dv, uint32_t clus, Visit visit,
+static bool FAT32Walk(const CDrv &dv, uint32_t clus, CFATDirVisit visit,
                       uint64_t &dir_size, const char *name = nullptr,
                       uint64_t flags = 0, bool selected = false)
 {
@@ -948,7 +1045,7 @@ static bool FAT32Walk(const CDrv &dv, uint32_t clus, Visit visit,
           continue;
         }
         if (!long_name.valid || long_name.next ||
-            long_name.xsum != FATNameXSum(de.name)) {
+            long_name.xsum != FATNameXSumCpp(de.name)) {
           pos.long_count = 0;
           long_name.valid = false;
         }
@@ -960,7 +1057,7 @@ static bool FAT32Walk(const CDrv &dv, uint32_t clus, Visit visit,
         if (valid) {
           pos.short_pos=offset;
           pos.raw=de;
-          int res=visit(entry,pos);
+          int res=visit.call(visit.context,entry,pos);
           if (res)
             return res>0;
         }
@@ -1054,6 +1151,19 @@ extern "C" uint64_t FAT32FileFindCpp(CDrv *dv, int64_t dir, const char *name,
   return FsRawFileFind(dv, dir, name, res, flags, FSt_FAT32);
 }
 
+extern "C" bool FAT32CdCpp(const char *name,int64_t cur_dir_clus)
+{
+  CDirEntry de;
+  auto *dv=CurrentTask()->cur_dv;
+  if (!dv || dv->fs_type!=FSt_FAT32)
+    PrintErrCpp("Not FAT32 Drv\n",0,nullptr,nullptr);
+  else if (FAT32FileFindCpp(dv,cur_dir_clus,name,&de,FUF_JUST_DIRS))
+    return true;
+  else
+    FileNotFoundError(name);
+  return false;
+}
+
 extern "C" uint8_t *FAT32FileReadCpp(CDrv *dv,const char *cur_dir,const char *name,
                                     size_t *size,uint64_t *attr)
 {
@@ -1072,29 +1182,6 @@ static bool FAT32NameValid(const char *name)
   return true;
 }
 
-static uint8_t FATUpper(uint8_t c)
-{
-  return c>='a' && c<='z'?c-'a'+'A':c;
-}
-
-static void FATNameTo(uint8_t *dst,const char *src)
-{
-  for (unsigned i=0;i<11;i++) dst[i]=' ';
-  if (src[0]=='.' && (!src[1] || (src[1]=='.' && !src[2]))) {
-    dst[0]='.';
-    if (src[1]) dst[1]='.';
-    return;
-  }
-  unsigned i=0;
-  while (i<8 && *src && *src!='.')
-    dst[i++]=FATUpper(*src++);
-  i=8;
-  while (*src && i<11) {
-    if (*src!='.') dst[i++]=FATUpper(*src);
-    src++;
-  }
-}
-
 static bool FATAliasFree(const CDrv &dv,uint32_t dir,const uint8_t *alias)
 {
   uint64_t size;
@@ -1105,29 +1192,79 @@ static bool FATAliasFree(const CDrv &dv,uint32_t dir,const uint8_t *alias)
   },size);
 }
 
-static void CDate2Dos(CFAT32DirEntry &de,uint64_t date,const CDrv &dv)
-{
-  CDateStruct ds{};
-  Date2Struct(ds,DateFromBits(date+uint64_t(dv.fat32_local_time_offset)));
-  uint16_t year=ds.year<1980?0:ds.year>2107?127:ds.year-1980;
-  de.WrtDate=(year<<9)|(ds.mon<<5)|ds.day_of_mon;
-  de.WrtTime=(ds.hour<<11)|(ds.min<<5)|(ds.sec>>1);
-}
-
 static void FAT32DirFields(CFAT32DirEntry &de,const CRedSeaDirEntry &entry,const CDrv &dv)
 {
   de.attr=entry.attr;
   de.clus_lo=entry.clus;
   de.clus_hi=entry.clus>>16;
   de.size=entry.attr&RS_ATTR_DIR?0:entry.size;
-  CDate2Dos(de,entry.datetime?entry.datetime:Now(),dv);
+  uint16_t t,d;
+  uint64_t date=entry.datetime?entry.datetime:Now();
+  CDate2Dos(&t,&d,date+uint64_t(dv.fat32_local_time_offset),true);
+  de.WrtTime=t;
+  de.WrtDate=d;
+}
+
+static unsigned FATLongEntries(CFAT32DirEntry *entries,const char *name,
+                               const uint8_t *alias)
+{
+  char short_name[CDIR_FILENAME_LEN];
+  FATFromNameCpp(short_name,alias);
+  if (!StrCmpCpp(reinterpret_cast<const uint8_t *>(short_name),
+                 reinterpret_cast<const uint8_t *>(name)))
+    return 0;
+  size_t len=0;
+  while (len<26 && name[len]) len++;
+  unsigned names=len>13?2:1;
+  uint8_t xsum=FATNameXSumCpp(alias);
+  for (unsigned ord=names;ord;ord--) {
+    CFAT32DirEntryLong ld{};
+    ld.ord=ord|(ord==names?0x40:0);
+    ld.attr=0x0F;
+    ld.xsum=xsum;
+    auto *p=reinterpret_cast<uint8_t *>(&ld);
+    for (unsigned i=0;i<13;i++) {
+      size_t j=(ord-1)*13+i;
+      uint16_t ch=j<len?uint8_t(name[j]):j==len?0:0xFFFF;
+      auto off=fat_long_name_map[i];
+      if (off>=sizeof(ld)-1) continue;
+      p[off]=ch;
+      p[off+1]=ch>>8;
+    }
+    MemCpy(&entries[names-ord],&ld,sizeof(ld));
+  }
+  return names;
+}
+
+extern "C" bool FAT32DirFillCpp(CFAT32DirEntry *de,CDirEntry *tmpde,
+                                 int64_t *de_cnt,uint64_t local_time_offset)
+{
+  *de={};
+  bool res=FATNameTo(reinterpret_cast<uint8_t *>(de),tmpde->name,sizeof(*de));
+  unsigned count=FATLongEntries(de,tmpde->name,de->name);
+  if (count) {
+    de+=count;
+    *de={};
+    res=FATNameTo(reinterpret_cast<uint8_t *>(de),tmpde->name,sizeof(*de));
+  }
+  de->clus_lo=tmpde->clus;
+  de->clus_hi=uint64_t(tmpde->clus)>>16;
+  if (!(tmpde->attr&RS_ATTR_DIR)) de->size=tmpde->size;
+  de->attr=tmpde->attr;
+  if (!DateBits(tmpde->datetime)) tmpde->datetime=DateFromBits(Now());
+  uint16_t t,d;
+  CDate2DosCpp(&t,&d,DateBits(tmpde->datetime)+local_time_offset);
+  de->WrtTime=t;
+  de->WrtDate=d;
+  if (de_cnt) *de_cnt=count+1;
+  return res;
 }
 
 static unsigned FAT32DirFill(CFAT32DirEntry (&entries)[3],const CRedSeaDirEntry &entry,
                              const CDrv &dv,uint32_t dir,bool check_alias=true)
 {
   CFAT32DirEntry de{};
-  FATNameTo(de.name,entry.name);
+  FATNameTo(de.name,entry.name,sizeof(de.name));
   if (check_alias && !FATAliasFree(dv,dir,de.name)) {
     // The pinned writer can truncate different names to the same short alias.
     // Keep its first choice, but use a numbered alias rather than duplicate it.
@@ -1143,29 +1280,7 @@ static unsigned FAT32DirFill(CFAT32DirEntry (&entries)[3],const CRedSeaDirEntry 
     }
     if (!found) return 0;
   }
-  char short_name[CDIR_FILENAME_LEN];
-  unsigned count=0;
-  FATFromName(short_name,de.name);
-  if (StrCmpCpp(reinterpret_cast<const uint8_t *>(short_name),
-                reinterpret_cast<const uint8_t *>(entry.name))) {
-    size_t len=StrLen(entry.name);
-    unsigned names=(len+12)/13;
-    constexpr uint8_t offsets[]{1,3,5,7,9,14,16,18,20,22,24,28,30};
-    for (unsigned ord=names;ord;ord--) {
-      CFAT32DirEntryLong ld{};
-      ld.ord=ord|(ord==names?0x40:0);
-      ld.attr=0x0F;
-      ld.xsum=FATNameXSum(de.name);
-      auto *p=reinterpret_cast<uint8_t *>(&ld);
-      for (unsigned i=0;i<13;i++) {
-        size_t j=(ord-1)*13+i;
-        uint16_t ch=j<len?uint8_t(entry.name[j]):j==len?0:0xFFFF;
-        p[offsets[i]]=ch;
-        p[offsets[i]+1]=ch>>8;
-      }
-      MemCpy(&entries[count++],&ld,sizeof(ld));
-    }
-  }
+  unsigned count=FATLongEntries(entries,entry.name,de.name);
   FAT32DirFields(de,entry,dv);
   entries[count++]=de;
   return count;

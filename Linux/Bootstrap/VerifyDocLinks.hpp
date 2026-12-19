@@ -120,6 +120,16 @@ static void VerifyDocLinks(const CFiles &dvd)
   check("Doc/Source/Kernel/BlkDev/DskDrv.HC,321","DrvTextAttrGet");
   check("Doc/Source/Kernel/BlkDev/DskDrv.HC,14","DrvUnlock");
   check("Doc/Source/Kernel/BlkDev/DskDrv.HC,27","DrvsRelease");
+  check("Doc/Source/Kernel/BlkDev/FileSysFAT.HC,1","CDate2Dos");
+  check("Doc/Source/Kernel/BlkDev/FileSysFAT.HC,9","Dos2CDate");
+  check("Doc/Source/Kernel/BlkDev/FileSysFAT.HC,118","FATNameTo");
+  check("Doc/Source/Kernel/BlkDev/FileSysFAT.HC,145","FATNameXSum");
+  check("Doc/Source/Kernel/BlkDev/FileSysFAT.HC,156","FATFromName");
+  check("Doc/Source/Kernel/BlkDev/FileSysFAT.HC,187","DirLongNameFill");
+  check("Doc/Source/Kernel/BlkDev/FileSysFAT.HC,214","FAT32CDirFill");
+  check("Doc/Source/Kernel/BlkDev/FileSysFAT.HC,229","FAT32DirFill");
+  check("Doc/Source/Kernel/BlkDev/FileSysFAT.HC,387","FAT32Cd");
+  check("Doc/Source/Kernel/BlkDev/FileSysRedSea.HC,236","RedSeaCd");
   check("Doc/Source/Kernel/BlkDev/FileSysFAT.HC,399","FAT32FreeClus");
   check("Doc/Source/Kernel/BlkDev/DskBlkDev.HC,180","Let2BlkDev");
   check("Doc/Source/Kernel/BlkDev/DskDrv.HC,172","Let2BlkDevType");
@@ -450,6 +460,7 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "Let2Let\tKernel/BlkDev/DskDrv.UCPP",
                            "Name2DirClus\tKernel/BlkDev/DskStrB.UCPP",
                            "Name2ParentDirClus\tKernel/BlkDev/DskStrB.UCPP",
+                           "RedSeaCd\tKernel/BlkDev/FileSysRedSea.UCPP",
                            "RedSeaFreeClus\tKernel/BlkDev/FileSysRedSea.UCPP",
                            "DrvEnable\tKernel/BlkDev/DskAddDev.UCPP",
                            "BlkDevAdd\tKernel/BlkDev/DskAddDev.UCPP",
@@ -708,6 +719,9 @@ static void VerifyDocLinks(const CFiles &dvd)
     disk_source(name,"Kernel/BlkDev/DskATAId",true);
   for (const char *name:{"BlkDevLockFwdingSet","SysGetI64","GetBaseUnit"})
     disk_source(name,"Kernel/BlkDev/DskAddDev");
+  for (const char *name:{"CDate2Dos","Dos2CDate","FATNameTo","FATNameXSum",
+                         "FATFromName","DirLongNameFill","FAT32CDirFill","FAT32DirFill","FAT32Cd"})
+    disk_source(name,"Kernel/BlkDev/FileSysFAT");
   disk_source("DrvTypeSet","Kernel/BlkDev/DskFmt");
   std::istringstream help(text("Doc/Source/Topics.DD"));
   std::string row;

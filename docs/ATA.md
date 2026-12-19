@@ -200,6 +200,25 @@ the corresponding native source paths on the DVD. See
 [Percent signs in HolyC paths](DrivePaths.md) for the order of drive
 validation, directory lookup and filename formatting.
 
+## FAT directory records
+
+`make test-cluster-entry` runs two record tests before it looks up
+directories on the private FAT32 disk and the RedSea DVD. The record
+tests also run without a disk. Use the same two HolyC files for both
+DVDs from the repository root.
+
+```sh
+build/Linux/TestBoot --fat32-entries qemu-system-x86_64 build/fat32-cluster-test.iso
+build/Linux/TestBoot --fat32-entries-reference qemu-system-x86_64 "$TEMPLEOS_REFERENCE_ISO"
+```
+
+`FATEntryProbe.HC` checks the bytes written by the name, date and
+directory routines. `FATRecordProbe.HC` checks the export records, year
+rollover, time offset and long-name boundaries. Each prints `3FF DONE`
+after ten checks pass. `DirLookupProbe.HC` needs the mounted test disk.
+It checks that the two lookup calls reject files and wrong drive types
+and leave the caller's current directory alone.
+
 ## Device setup from HolyC
 
 The DVD port prompt calls `SysGetI64` to read a hexadecimal number.

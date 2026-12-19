@@ -338,6 +338,7 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:Let2Let","Doc/Source/Kernel/BlkDev/DskDrv.HC.Z");
   verify_source("MN:Name2DirClus","Doc/Source/Kernel/BlkDev/DskStrB.HC.Z");
   verify_source("MN:Name2ParentDirClus","Doc/Source/Kernel/BlkDev/DskStrB.HC.Z");
+  verify_source("MN:RedSeaCd","Doc/Source/Kernel/BlkDev/FileSysRedSea.HC.Z");
   verify_source("MN:RedSeaFreeClus","Doc/Source/Kernel/BlkDev/FileSysRedSea.HC.Z");
   verify_source("MN:DrvEnable","Doc/Source/Kernel/BlkDev/DskAddDev.HC.Z");
   verify_source("MN:BlkDevAdd","Doc/Source/Kernel/BlkDev/DskAddDev.HC.Z");
@@ -363,6 +364,9 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:BlkDevLockFwdingSet","Kernel/BlkDev/DskAddDev.asm");
   verify_source("MN:SysGetI64","Kernel/BlkDev/DskAddDev.asm");
   verify_source("MN:GetBaseUnit","Kernel/BlkDev/DskAddDev.asm");
+  for (const char *name:{"CDate2Dos","Dos2CDate","FATNameTo","FATNameXSum",
+                         "FATFromName","DirLongNameFill","FAT32CDirFill","FAT32DirFill","FAT32Cd"})
+    verify_source(std::string("MN:")+name,"Kernel/BlkDev/FileSysFAT.asm");
   verify_source("MN:DrvTypeSet","Kernel/BlkDev/DskFmt.asm");
   test.enter_setup(R"(Ed("FF:::/Kernel/BlkDev/DskATAId.UCPP,ATARepEntry");)");
   test.wait_text("void ATARepEntry(int64_t base0");
