@@ -15,7 +15,8 @@ static void VerifyOSTestSuiteBuild(CCharacterGraphicsTest &test,std::string_view
         "Original OSTestSuite bytes differ from the pinned DVD");
   const bool games=mode.starts_with("--ostest-games");
   const bool apps=mode.starts_with("--ostest-apps");
-  if (apps || games) {
+  const bool split=apps || games;
+  if (split) {
     // Use the DVD's exact declarations and calls in two separate RAM files.
     // The normal run below still starts at BlackDiamond on the original DVD.
     const std::string_view text(reinterpret_cast<const char *>(source.data()),size);
@@ -56,7 +57,11 @@ static void VerifyOSTestSuiteBuild(CCharacterGraphicsTest &test,std::string_view
   test.cmd(R"("TS registry %d DONE\n",FileWrite("B:/Registry.HC.Z",tsreg,tsregsz)>0;)");
   test.wait_text("TS registry 1 DONE");
   test.cmd(R"(Free(tsreg);sys_registry_doc=DocRead("B:/Registry.HC.Z");)");
-  test.cmd(R"("TSPROG %X %X %X\n",&progress4,progress3_desc,adam_task;)");
+  if (split) {
+    test.cmd(R"(ExeFile("B:/Defs.HC");)");
+    test.cmd(R"("TSPROG %X %X %X\n",&ts_i,progress3_desc,adam_task;)");
+  } else
+    test.cmd(R"("TSPROG %X %X %X\n",&progress4,progress3_desc,adam_task;)");
   const auto progress=test.addresses("TSPROG ",{8,48,1});
   const auto tasks=[&] {
     std::vector<uint64_t> result;
@@ -71,11 +76,10 @@ static void VerifyOSTestSuiteBuild(CCharacterGraphicsTest &test,std::string_view
   const auto initial_tasks=tasks();
   Check(initial_tasks.size()>1,"Missing OSTestSuite scheduler task chain");
   test.vm.ResetDeadline(600s);
-  if (apps || games) {
+  if (split) {
     if (games && !mode.starts_with("--ostest-games-fresh")) {
       test.cmd(R"(RegWrite("TempleOS/XCaliber","I64 best_score=0;\nI64 msg_flags=3;\n");)");
     }
-    test.cmd(R"(ExeFile("B:/Defs.HC");)");
     test.cmd(apps?R"(ts_t0=tS;ts_i=13;"TS ready %d\n",ts_i;)":
                   R"(ts_t0=tS;ts_i=18;"TS ready %d\n",ts_i;)");
     test.wait_text(apps?"TS ready 13":"TS ready 18");
@@ -100,7 +104,10 @@ static void VerifyOSTestSuiteBuild(CCharacterGraphicsTest &test,std::string_view
   std::string last_desc;
   auto changed=Clock::now();
   while (Clock::now()-changed<120s) {
-    const auto stage=ReadPhysical<1>(test.vm,progress[0])[0];
+    // TS increments ts_i before calling each app. DrawIt in TTFDraw.HC
+    // resets the progress bars every frame, including the suite's label.
+    const auto counter=ReadPhysical<1>(test.vm,progress[0])[0];
+    const auto stage=split?counter-1:counter;
     const auto words=ReadPhysical<6>(test.vm,progress[1]);
     const auto bytes=std::bit_cast<std::array<char,48>>(words);
     const std::string desc(bytes.begin(),std::find(bytes.begin(),bytes.end(),0));
@@ -114,8 +121,9 @@ static void VerifyOSTestSuiteBuild(CCharacterGraphicsTest &test,std::string_view
     // An incremented progress counter alone is not evidence that a game ran.
     // User() starts a child of Adam. Exclude popup and input filter tasks.
     const auto index=apps?stage-13:games?stage-18:stage;
-    if (index<names.size() && desc.find(names[index])!=std::string::npos &&
-        !started[index]) {
+    const bool reset_label=apps && stage==13 && desc.empty();
+    if (index<names.size() && !started[index] &&
+        (reset_label || desc.find(names[index])!=std::string::npos)) {
       const auto live=tasks();
       for (const auto task:live) {
         if (std::find(initial_tasks.begin(),initial_tasks.end(),task)!=initial_tasks.end() ||
@@ -146,12 +154,16 @@ static void VerifyOSTestSuiteBuild(CCharacterGraphicsTest &test,std::string_view
           if (!song) continue;
         } else if (!ReadPhysical<1>(test.vm,task+offsetof(CTask,draw_it))[0])
           continue;
+        if (reset_label && !ReadPhysical<1>(test.vm,task+offsetof(CTask,task_end_cb))[0])
+          continue;
+        if (split && ReadPhysical<1>(test.vm,progress[0])[0]!=counter)
+          break;
         started[index]=true;
         std::cout<<"OSTestSuite entered "<<names[index]<<std::endl;
         break;
       }
     }
-    if ((apps || games) &&
+    if (split &&
         test.visible(cells).find(apps?"TS calls 18 DONE":"TS calls 25 DONE")!=std::string::npos) {
       Check(std::all_of(started.begin(),started.end(),[](bool value){return value;}),
             "An application returned without its drawing callback or JukeBox song task");

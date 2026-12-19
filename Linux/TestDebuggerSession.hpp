@@ -135,12 +135,7 @@ inline void CCharacterGraphicsTest::RunDebuggerSession(bool demo, unsigned crash
     cmd(R"("Dbg break %d\n",6*7;)");
     wait_text("Dbg break 42");
 
-    cmd("U8 *dbg_entry=&DbgDemo;CTask *dbg_owner=Fs;I64 dbg_hit=0;");
-    cmd("U0 (*dbg_key)(I64)=keydev.fp_ctrl_alt_cbs[3];");
-    cmd("U0 DbgDemoKey(I64 sc){U8 *ip=*keydev.ctrl_alt_ret_addr;"
-        "if(Fs==dbg_owner&&dbg_entry<=ip&&ip<dbg_entry+256){dbg_key(sc);dbg_hit=*ip==0xCC;}}");
-    cmd("keydev.fp_ctrl_alt_cbs[3]=&DbgDemoKey;");
-    cmd(R"(DocClear(,1);"DBGDMCODE %X %X %X\n",dbg_entry,&text.raw_flags,&dbg_hit;)");
+    cmd("DocClear(,1);DbgDemoArm(&DbgDemo);");
     const auto code=addresses("DBGDMCODE ");
     const auto raw_flags=ReadPhysical<1>(vm,code[1])[0];
     start_loop("Dbg interrupt run","DbgDemo;");
@@ -168,11 +163,7 @@ inline void CCharacterGraphicsTest::RunDebuggerSession(bool demo, unsigned crash
     std::cout<<"DbgDemo handled Ctrl-Alt-C, registers, disassembly and resume\n";
 
     vm.ResetDeadline(75s);
-    cmd("I64 dbg_install_attempts=ms_hard.install_attempts,dbg_mouse_ready=0;");
-    cmd("U0 DbgMouseReady(I64){while(!IsDbgMode||IsSingleUser)Yield;"
-        "dbg_mouse_ready=1;ms_hard.install_attempts=dbg_install_attempts;}");
-    cmd(R"(DocClear(,1);"DBGENTRY %X %X %X\n",)"
-        "&dbg_mouse_ready,&ms_hard.install_attempts,sys_semas;");
+    cmd("DocClear(,1);DbgMouseArm;");
     const auto entry=addresses("DBGENTRY ",{8,8,1});
     const auto install_attempts=ReadPhysical<1>(vm,entry[1])[0];
     Check(install_attempts,"The VM did not finish its initial mouse setup");

@@ -46,3 +46,41 @@ U0 DebugInputProbe()
 }
 
 DebugInputProbe;
+
+// Forward Ctrl-Alt-D only when the IRQ interrupted the DbgDemo loop.
+U8 *dbg_entry;
+CTask *dbg_owner=Fs;
+I64 dbg_hit=0;
+U0 (*dbg_key)(I64)=keydev.fp_ctrl_alt_cbs[3];
+
+U0 DbgDemoKey(I64 sc)
+{
+  U8 *ip=*keydev.ctrl_alt_ret_addr;
+  if (Fs==dbg_owner && dbg_entry<=ip && ip<dbg_entry+256) {
+    dbg_key(sc);
+    dbg_hit=*ip==0xCC;
+  }
+}
+
+U0 DbgDemoArm(U8 *entry)
+{
+  dbg_entry=entry;
+  keydev.fp_ctrl_alt_cbs[3]=&DbgDemoKey;
+  "DBGDMCODE %X %X %X\n",dbg_entry,&text.raw_flags,&dbg_hit;
+}
+
+I64 dbg_install_attempts,dbg_mouse_ready;
+
+U0 DbgMouseReady(I64)
+{
+  while (!IsDbgMode || IsSingleUser) Yield;
+  dbg_mouse_ready=1;
+  ms_hard.install_attempts=dbg_install_attempts;
+}
+
+U0 DbgMouseArm()
+{
+  dbg_install_attempts=ms_hard.install_attempts;
+  dbg_mouse_ready=0;
+  "DBGENTRY %X %X %X\n",&dbg_mouse_ready,&ms_hard.install_attempts,sys_semas;
+}
