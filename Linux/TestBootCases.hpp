@@ -246,7 +246,8 @@ static void TestBoot(const char *qemu, const fs::path &iso,
                   .c_str());
     const auto compiler = VerifyCompiler(vm, dir, output, media, phase, symbols,pml2);
     if (!startup)
-      VerifyFixedArea(vm, media, dir, heap, registers, output, desktop, compiler,symbols);
+      VerifyFixedArea(vm,media,dir,heap,registers,output,phase,
+                      std::string_view(machine)!="q35",compiler,symbols);
     VerifyUncachedAlias(vm, output, pml2);
     VerifyKernelGlobals(vm, output);
     VerifyInterrupts(vm, output, registers, startup, desktop);

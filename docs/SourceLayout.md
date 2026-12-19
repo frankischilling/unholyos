@@ -1247,11 +1247,12 @@ pending. [Pinned opcode dictionary](https://github.com/cia-foundation/TempleOS/b
 
 The reference's `Kernel/KMain.HC` changes to `/Compiler` before loading
 the compiler. `CInit`, called by `Compiler/CMain.HC`, then invokes
-`AsmHashLoad`, whose filename is relative to that directory. The native
-module load uses `/Compiler/Compiler.BIN` on the selected boot drive,
-and the dictionary read uses `::/Compiler/OpCodes.DD`; both preserve
-the caller's directory. These absolute paths are explicit C++
-adaptations. A failed dictionary read returns `false` without
+`AsmHashLoad`, whose filename is relative to that directory.
+`Kernel/KMain.UCPP` also enters `/Compiler` and returns to `/` before
+`StartOS`. The native module loader still takes the absolute path
+`/Compiler/Compiler.BIN` on the selected boot drive. The dictionary
+read uses `::/Compiler/OpCodes.DD`. A failed dictionary read returns
+`false` without
 publishing the shared table, permitting a later retry. Non-null input
 retains the existing parser behavior.
 
@@ -6420,8 +6421,8 @@ invalidation, and `RCache`. The cache key is the drive pointer and
 absolute 512-byte block number. Cache hits do not promote entries;
 `RCache` consumes cached prefixes and suffixes. The blank cache answer
 in `Misc/DoDistro.HC` selects `Scale2Mem(0x80000,0x8000000)` bytes in
-`Kernel/KCfg.HC::KCfgNew`. The native cache setup in `DskAddDev.UCPP`
-uses that request for the call emitted by `Kernel/KMain.HC::SysGlblsInit`.
+`Kernel/KCfg.HC::KCfgNew`. The native `SysGlblsInit` uses that request
+for the call emitted by `Kernel/KMain.HC::SysGlblsInit`.
 
 As in `Kernel/BlkDev/DskCache.HC`, a disabled cache bypasses
 `SEMA_DSK_CACHE`. A busy cache makes the caller yield. The caller
@@ -6453,20 +6454,25 @@ buckets for small writes and leaves the LRU order intact. It walks the
 queue backwards for large transfers, input that overlaps cached records
 and failed writes. A failed write invalidates the affected entries.
 
-`Kernel/Mem/BlkPool.asm` and `Kernel/Mem/MemPhysical.asm` adapt HolyC
-calls to the corresponding C++ files. `BlkPoolsInit` takes the task
+`Kernel/Mem/BlkPool.asm` and `Kernel/Mem/MemPhysical.asm` adapt the
+pool and device calls to C++. `BlkPoolsInit` takes the task
 from FS when it attaches the first data pool. `Mem32DevInit` and
 `Mem32DevIns` allocate range records from Adam's data heap. The
 insertion test compares the two end addresses as in Terry A. Davis's
 `Kernel/Mem/MemPhysical.HC`. The native boot path also distinguishes a
 rejected firmware range from an allocation failure so it can stop on
-the latter. The HolyC entry returns a Bool for insertion. The other
-boot entries are `UncachedAliasAlloc` and `BIOSTotalMem`.
+the latter. The HolyC entry returns a Bool for insertion.
 
-`Kernel/Mem/MemPhysical.UCPP` exposes Terry A. Davis's `Scale2Mem`
-to HolyC and uses it during disk-cache initialization. It takes the
-allocated size from the data pool or falls back to the code pool.
-The interpolation uses signed division after the 64-bit product wraps.
+`Kernel/Mem/MemPhysical.asm` implements `BIOSTotalMem` and `Scale2Mem`
+from `Kernel/Mem/MemPhysical.HC` directly. Both calling conventions use
+the same zero-argument BIOS routine. It reads at most 48 E820 records
+and takes the signed maximum of the two estimates. The System V entry
+for `Scale2Mem` pushes its three arguments for the HolyC entry to pop.
+This keeps the normal HolyC frame and skips the general C++ adapter.
+Disk-cache and RAM-drive sizing use the allocated size of the data pool
+or fall back to the code pool. The interpolation uses signed division
+after the 64-bit product wraps.
+
 The `Mem32DevAlloc` and `Mem32DevFree` entries share the boot device
 range list. Free marks the range unused without coalescing it. If a
 native metadata allocation fails, the allocator releases the device
@@ -9378,7 +9384,10 @@ entry point with the original name or a `Cpp` suffix. For example,
 private `ICU8` helper. Without an entry point, a unique C++ definition
 such as `SysGrInit` in `Kernel/KMain.UCPP` supplies the target. The index
 ignores forward declarations and keeps the original source when two
-definitions have equal priority.
+definitions have equal priority. When the corresponding C++ file has no
+definition, a unique exported label in the matching `.asm` file supplies
+the target. This covers assembly routines such as `BIOSTotalMem` and
+data such as `CMP_TEMPLATES`.
 
 The editor follows a live symbol's valid source link first. For example,
 `MN:LexGetChar` opens the adapter in `Compiler/Lex.asm` while the index
@@ -9423,7 +9432,11 @@ range would extend beyond the allocated data. `Kernel/FunSeg.UCPP`
 exports `SrcLineNum`, `SrcFileName`, and `SrcEdLink`. Native maps add an
 address-ordered table after the compatible `CDbgInfo` record so repeated
 and reordered source lines resolve at the instruction address. A NASM
-wrapper resolves to its macro call in the assembly file.
+wrapper resolves to its macro call in the assembly file. For NASM paths
+that repeat the source directory, the map builder resolves the path
+against the project root. Native rows use the export address as their
+origin because `MapFileLoad` leaves the zero offset at `SYS_KERNEL`
+unchanged.
 `FunSegFind`
 searches the current task's symbol tables in normal mode. In debugger
 mode it searches each active CPU's task list, as in `Kernel/FunSeg.HC`.
@@ -9877,9 +9890,20 @@ frame timestamps and applies the optional deletion flag to source frames.
 
 ## Remaining structural work
 
-`Kernel/KMain.UCPP` contains `SysGlblsInit`, `TimersInit`, and `KMainCpp`
-in the relative definition order of their reference counterparts. The
-distribution DVD and hard-drive kernels build `KMain.UCPP` and
+`Kernel/KMain.UCPP` contains `SysGlblsInit`, `SysGrInit`, `TimersInit`
+and `KMainCpp`. `Kernel/KMain.asm` supplies the HolyC call frames. The
+boot jump still goes through `Kernel/KStart64.asm::KMain`, which sets
+up Adam's stack and handles a return from the C++ entry.
+
+Following Terry A. Davis's `Kernel/KMain.HC`, `SysGlblsInit` sets the
+default filenames and drive letters, calls `KeyDevInit` and initializes
+the disk cache before allocating the decimal table. It calls
+`ProgressBarsRst` after setting up screen capture. Once the boot
+drive mounts, `KMainCpp` calls `DskChg` and `HomeSet` before assigning
+the idle task's drive. The native code skips these calls when mounting
+fails so it can report the failure through the boot console.
+
+The distribution DVD and hard-drive kernels build `KMain.UCPP` and
 `StartOS.UCPP` without guest fixture hooks, following the startup paths in
 `Kernel/KMain.HC` and `StartOS.HC`. The test kernels enable those hooks and
 link `Linux/BootProbe.cpp` and its companion files. The reports cover

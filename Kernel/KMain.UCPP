@@ -1,4 +1,5 @@
 #include "KernelB.UHPP"
+#include "KernelC.UHPP"
 #include "BootEFI.UHPP"
 #include "SerialDev/KUSB.UHPP"
 #include "SerialDev/Keyboard.UHPP"
@@ -11,18 +12,28 @@ extern "C" [[noreturn]] void SysHlt();
 extern "C" void MsHardDrvrInstallHC();
 bool StartOS();
 
-static bool SysGlblsInit()
+extern "C" bool SysGlblsInit()
 {
   sys_semas=SYS_SEMAS;
 
   CRAXRBCRCXRDX ee;
   CPUId(1,&ee);
   sys_cache_line_width=((ee.rbx>>8)&255)*8;
-  sys_focus_task = adam_task;
-  DbgModeCpp(true);
+  sys_focus_task=CurrentTask();
   QueInit(sys_macro_head.next, sys_macro_head.last);
 
-  auto *hc = adam_task->data_heap;
+  auto *adam_heap=adam_task->data_heap;
+  blkdev.dft_iso_filename=StrNew(DFT_ISO_FILENAME,adam_heap);
+  blkdev.dft_iso_c_filename=StrNew(DFT_ISO_C_FILENAME,adam_heap);
+  blkdev.tmp_filename=StrNew(DFT_TMP_FILENAME,adam_heap);
+  if (!blkdev.dft_iso_filename || !blkdev.dft_iso_c_filename || !blkdev.tmp_filename)
+    return false;
+  blkdev.dvd_boot_is_good=true;
+  blkdev.first_hd_drv_let=kcfg_first_hd_drv_let;
+  blkdev.first_dvd_drv_let=kcfg_first_dvd_drv_let;
+
+  DbgModeCpp(true);
+  auto *hc=CurrentTask()->data_heap;
   rev_bits_table = MAlloc(256, hc);
   set_bits_table = MAlloc(256, hc);
   if (!rev_bits_table || !set_bits_table)
@@ -41,6 +52,11 @@ static bool SysGlblsInit()
   if (!ext)
     return false;
   fp_getstr2 = reinterpret_cast<uintptr_t>(SysGetStr2HC);
+  if (!KeyDevInit())
+    return false;
+
+  blkdev.boot_drv_let=kcfg_boot_drv_let;
+  DskCacheInitCpp(Scale2Mem(kcfg_cache_min,kcfg_cache_max,kcfg_cache_limit));
 
   constexpr int limit = 308, bias = limit + 1;
   pow10_I64 = reinterpret_cast<uint64_t *>(
@@ -56,6 +72,7 @@ static bool SysGlblsInit()
   scrncast.t0_tS=tSCpp();
   scrncast.ona=scrncast.snd_head.ona=0;
 
+  CallHolyC1(reinterpret_cast<uintptr_t>(ProgressBarsRstHC),0);
   QueInit(dev.pci_head.next, dev.pci_head.last);
   dev.mem64_ptr = MEM_MAPPED_SPACE;
   dbg.fun_seg_cache=reinterpret_cast<CFunSegCache *>(
@@ -66,7 +83,7 @@ static bool SysGlblsInit()
   return dbg.int_fault_code;
 }
 
-static bool SysGrInit()
+extern "C" bool SysGrInit()
 {
   text.font=sys_font_std;
   text.aux_font=sys_font_cyrillic;
@@ -89,7 +106,7 @@ static bool SysGrInit()
       OutU8(0x3C5,0x0F);
       MemSet(text.vga_alias,0,GR_WIDTH*GR_HEIGHT/8);
     }
-    text.raw_scrn_image=CAlloc(GR_WIDTH*GR_HEIGHT/8,adam_task->data_heap);
+    text.raw_scrn_image=CAlloc(GR_WIDTH*GR_HEIGHT/8,CurrentTask()->data_heap);
     if (!text.raw_scrn_image)
       return false;
     for (unsigned i=2;i<14;i++)
@@ -98,7 +115,7 @@ static bool SysGrInit()
   return true;
 }
 
-static void TimersInit()
+extern "C" void TimersInit()
 {
   OutU8(0x43, 0x34);
   OutU8(0x40, SYS_TIMER0_PERIOD & 255);
@@ -190,10 +207,6 @@ extern "C" void KMainCpp()
     BootInitError("kernel globals\r\n");
     return;
   }
-  if (!KeyDevInit()) {
-    BootInitError("keyboard output devices\r\n");
-    return;
-  }
   if (!Mem32DevInit()) {
     BootInitError("device memory ranges\r\n");
     return;
@@ -240,10 +253,6 @@ extern "C" void KMainCpp()
   SYS_RUN_LEVEL |= RLF_INTERRUPTS;
   asm volatile("sti" : : : "memory");
   TimeCal();
-  if (!BlkDevGlblsInit()) {
-    BootSerialReport("Could not allocate drive tables\r\n");
-    return;
-  }
   if (sys_efi.dvd)
     BootPutS(sys_efi.bytes?"Mounting the live DVD":"Mounting UNHOLYOS.IMG");
   if (BootAHCI())
@@ -253,10 +262,19 @@ extern "C" void KMainCpp()
     BootCompilerError("Could not mount the SATA boot partition");
     return;
   }
+  if (adam_task->cur_dv) {
+    DskChgCpp(':');
+    HomeSetCpp(kcfg_home_dir);
+    if (!blkdev.home_dir) {
+      BootInitError("home directory\r\n");
+      return;
+    }
+  }
   blkdev.ins_base0=kcfg_boot_dvd_base0;
   blkdev.ins_base1=kcfg_boot_dvd_base1;
   blkdev.ins_unit=kcfg_boot_dvd_unit;
-  CurrentCPU()->idle_task->cur_dv=blkdev.let_to_drv[*blkdev.home_dir-'A'];
+  if (blkdev.home_dir)
+    CurrentCPU()->idle_task->cur_dv=blkdev.let_to_drv[*blkdev.home_dir-'A'];
   if (blkdev.dvd_boot_is_good && adam_task->cur_dv &&
       adam_task->cur_dv->bd->type==BDT_ATAPI) {
     const auto *bd=adam_task->cur_dv->bd;
@@ -303,6 +321,8 @@ extern "C" void KMainCpp()
   BootPreCompilerProbe();
 #endif
   BootPutS("Loading Compiler");
+  if (adam_task->cur_dv)
+    CdCpp("/Compiler",false);
   auto *compiler = adam_task->cur_dv
                        ? Load(*adam_task->cur_dv, "/Compiler/Compiler.BIN",
                               *adam_task, LDF_JUST_LOAD | LDF_SILENT)
@@ -329,6 +349,7 @@ extern "C" void KMainCpp()
   __atomic_fetch_or(&SYS_RUN_LEVEL,RLF_COMPILER,__ATOMIC_RELEASE);
   DbgModeCpp(false);
   cnts.time_stamp_freq_initial = TimeCal();
+  CdCpp("/",false);
   if (!StartOS())
     return;
   __atomic_fetch_or(&SYS_RUN_LEVEL,RLF_ADAM_SERVER,__ATOMIC_RELEASE);

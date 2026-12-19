@@ -103,9 +103,9 @@ static std::string SourceMapPath(std::string_view path)
     return {};
   if (std::filesystem::is_regular_file(root / name))
     return name.generic_string();
-  if (ext == ".inc") {
-    // NASM prefixes project-relative includes with the assembly file's
-    // directory.
+  if (ext == ".asm" || ext == ".inc") {
+    // NASM can prefix the project-relative source or include name
+    // with the directory containing the assembly file.
     for (auto first = std::next(name.begin()); first != name.end(); ++first) {
       std::filesystem::path suffix;
       for (auto part = first; part != name.end(); ++part)

@@ -139,6 +139,7 @@ struct CBlkPool
   CMemBlk *free_pag_hash[MEM_FREE_PAG_HASH_SIZE];
   CMemBlk *free_pag_hash2[64 - MEM_PAG_BITS];
 };
+static_assert(offsetof(CBlkPool,alloced_u8s)==8);
 
 struct CHeapCtrl
 {

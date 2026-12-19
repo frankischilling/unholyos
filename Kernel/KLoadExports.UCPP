@@ -289,6 +289,7 @@ void HashTablePurgeHC(), KillHC();
 void SpawnHC(), SpawnQueHC(), TaskValidateHC(), SuspendHC(), IsSuspendedHC();
 void BirthWaitHC(), DeathWaitHC();
 void TaskFocusNextHC(), TaskQueInsHC(), TaskQueRemHC(), TaskQueInsChildHC();
+void SysGlblsInitHC(), SysGrInitHC(), TimersInitHC(), KMainHC();
 void SingleUserHC(), IsSingleUserHC(), RebootHC();
 void TaskStkNewHC(), TaskInit(), TaskDelHC(), TaskEndHC(), TaskKillDyingHC();
 void Core0StartMPHC(), CoreAPSethTaskHC();

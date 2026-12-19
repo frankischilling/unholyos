@@ -349,6 +349,14 @@ try {
     auto found=routines.find({link.file,name});
     if (found!=routines.end() && !found->second.ambiguous)
       link=found->second;
+    else if (found==routines.end() && link.file.ends_with(".HC")) {
+      // Match an exported label only in the corresponding assembly source.
+      const auto entry=names.find(name);
+      auto file=fs::path(link.file.substr(prefix.size()));
+      if (entry!=names.end() && !entry->second.ambiguous &&
+          entry->second.file==file.replace_extension(".asm").generic_string())
+        link=entry->second;
+    }
   }
   // Exact native spellings supplement the HolyC namespace. Even an
   // ambiguous HolyC name must not silently select an unrelated helper.
