@@ -4,6 +4,7 @@
 #include "../Adam/Gr/SpriteMesh.UHPP"
 #include "../Kernel/NativeSourceMap.UHPP"
 #include "TestBootJobHeaders.hpp"
+#include "TestBootInputHeaders.hpp"
 #include "TestBootKernelDefines.hpp"
 #include "TestBootPopUpHeaders.hpp"
 #include "TestBootMathHeaders.hpp"
@@ -304,6 +305,8 @@ public:
     Check(block_defines.size()==std::size(KernelDefines::block_pool),"Missing block pool definition");
     Check(char_defines.size()==98,"Missing character or keyboard definition");
     Check(job_symbols.size()==std::size(JobHeaders::bindings),"Missing job or input binding");
+    Check(input_symbols.size()==std::size(InputHeaders::functions)+
+                                std::size(InputHeaders::aliases),"Missing input binding");
     Check(popup_symbols.size()==std::size(PopUpHeaders::bindings),"Missing popup binding");
     Check(math_symbols.size()==std::size(MathHeaders::bindings),"Missing math binding");
     Check(memory_symbols.size()==std::size(MemoryHeaders::functions)+
@@ -471,6 +474,7 @@ private:
   std::map<std::string,CDebugDeclaration> kernel_debug;
   std::set<std::string> sound_functions,sound_defines,shortcut_functions,screen_functions;
   std::set<std::string> recording_functions,speaker_functions;
+  std::set<std::string> input_symbols;
   std::set<std::string> job_symbols,popup_symbols,math_symbols,memory_symbols,processor_symbols;
   bool FunctionBinding(const std::string &name,const std::array<uint64_t,21> &fun,
                        const auto &bindings,const char *root,std::set<std::string> &found)
@@ -1636,6 +1640,8 @@ private:
             Members(fun[11],0,handlers,fun[3]);
             if (TaskBinding(name,type,fun[3],fun[19],fun[10]>>48,fun[6]) ||
                 FunctionBinding(name,fun,JobHeaders::bindings,"FL:::/Doc/Source/Kernel/",job_symbols) ||
+                FunctionBinding(name,fun,InputHeaders::functions,"FL:::/Doc/Source/Kernel/SerialDev/",
+                                input_symbols) ||
                 FunctionBinding(name,fun,PopUpHeaders::bindings,"FL:::/Doc/Source/Adam/DolDoc/",
                                 popup_symbols) ||
                 MathHeaders::Match(vm,*boot_symbols,name,fun,math_symbols) ||
@@ -1766,6 +1772,7 @@ private:
                                 name=="registry_version" || name=="ins_reg";
             const bool bound=TaskBinding(name,type,var[3],var[15],var[9],var[6]) ||
                              MemoryHeaders::Alias(vm,*boot_symbols,name,var,memory_symbols) ||
+                             InputHeaders::Alias(vm,*boot_symbols,name,var,input_symbols) ||
                              ProcessorHeaders::Alias(vm,*boot_symbols,name,var,processor_symbols);
             const bool from_source = var[3] && !registry && !bound &&
                                      name!="music" && name!="scrncast";

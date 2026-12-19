@@ -95,7 +95,7 @@ COMPILER_MAP := $(BUILD)/Compiler/Compiler.MAP
 NATIVE_CODE := $(ASM_SRC) $(CXX_SRC) $(COMPILER_ASM_SRC) $(COMPILER_CXX_SRC) $(HDD_BOOT_SOURCES)
 NATIVE_MAP_SOURCES := $(sort $(NATIVE_CODE) Kernel/KernelA.inc \
 	Kernel/KernelChar.inc Kernel/KLoadExports.inc Kernel/KLoadNativeExports.inc Adam/DolDoc/DocExports.inc Compiler/AdamSourceLinks.inc \
-	Compiler/RuntimeDebugger.inc Compiler/RuntimeDisk.inc Compiler/RuntimeDocFile.inc Compiler/RuntimeDocFind.inc Compiler/RuntimeDocNew.inc Compiler/RuntimeForms.inc Compiler/RuntimePopUp.inc \
+	Compiler/RuntimeDebugger.inc Compiler/RuntimeDisk.inc Compiler/RuntimeDocFile.inc Compiler/RuntimeDocFind.inc Compiler/RuntimeDocNew.inc Compiler/RuntimeForms.inc Compiler/RuntimeKeyboard.inc Compiler/RuntimeMouse.inc Compiler/RuntimePopUp.inc \
 	$(patsubst ./%,%,$(wildcard $(addsuffix *.UHPP,$(sort $(dir $(NATIVE_CODE)))))))
 NATIVE_MAP_FILES := $(KERNEL_MAP) $(COMPILER_MAP) $(NATIVE_MAP_SOURCES)
 NATIVE_MAP_ARGS := --compress-at Kernel/Kernel.MAP.Z $(KERNEL_MAP) \

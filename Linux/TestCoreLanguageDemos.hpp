@@ -11,6 +11,9 @@ static void VerifyKeyboardLookup(CCharacterGraphicsTest &test)
            "(kh^Char2ScanCode(kc,kf<<9))*1099511628211;");
   test.cmd(R"("KMAP %016X\n",kh;)");
   test.wait_text_at_column("KMAP 68BEFF70893F586B",1);
+  test.upload("Linux/Fixtures/KeyTablesProbe.HC",true,true,true);
+  test.wait_text_at_column("Key tables 7F A6D815D7FA8A2544 DONE",1);
+  std::cout<<"Key tables 7F A6D815D7FA8A2544 DONE\n";
 
   test.cmd("F64 kt;I64 ksum=0;");
   test.cmd(R"(kt=tS;for(kc=0;kc<400000;kc++)ksum+=Char2ScanCode(kc&255,(kc&15)<<9);kt=tS-kt;)");

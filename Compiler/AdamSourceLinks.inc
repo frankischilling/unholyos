@@ -15,7 +15,9 @@ bool CmpAdamSourceLinks(CHashTable *table)
         Bits,BootData,Calls,ExtTable,Conversion,Length,Circular,PortIO,
         ViewOutput,FileInput,DocMisc,ListInput,DefineInput,DocInput,DocJob,
         DocFields,FormInput,DocPlain,DocHash,DocEntries,
-        DocFiles,DocInsert,DocStream,DocOutput,DocCmdLine,Characters};
+        DocFiles,DocInsert,DocStream,DocOutput,DocCmdLine,Characters,
+        Keyboard,KeyConversion,Mouse,MousePtr,MouseInput,MouseData,KeyboardData,
+        KeySystem,KeyTables};
   const struct {
     const char *file,*index;
   } sections[]{
@@ -133,8 +135,17 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"Doc/Source/Adam/DolDoc/DocFile.HC.Z","Graphics/GR Files;DolDoc/Output;StdOut/DolDoc"},
     {"Doc/Source/Adam/DolDoc/DocFile.HC.Z","Graphics/GR Files;File/Cmd Line (Typically);DolDoc/Cmd Line (Typically);StdOut;Cmd Line (Typically)"},
     {"Kernel/KernelA.HH","Char"},
+    {"Doc/Source/Kernel/SerialDev/Keyboard.HC.Z","Keyboard Devices;Char/Input;StdIn"},
+    {"Doc/Source/Kernel/SerialDev/Keyboard.HC.Z","Char/Conversion"},
+    {"Doc/Source/Kernel/SerialDev/Mouse.HC.Z","Mouse"},
+    {"Doc/Source/Kernel/SerialDev/Mouse.HC.Z","Mouse/Ptr"},
+    {"Doc/Source/Kernel/SerialDev/Mouse.HC.Z","Keyboard Devices;Char/Input;StdIn"},
+    {"Doc/Source/Kernel/KGlbls.HC.Z","Mouse"},
+    {"Doc/Source/Kernel/KGlbls.HC.Z","Keyboard Devices;Char/Input;StdIn"},
+    {"Doc/Source/Kernel/KGlbls.HC.Z","Keyboard Devices/System;Char/System"},
+    {"Doc/Source/Kernel/SerialDev/Keyboard.HC.Z",nullptr},
   };
-  static_assert(sizeof(sections)/sizeof(*sections)==Characters+1);
+  static_assert(sizeof(sections)/sizeof(*sections)==KeyTables+1);
   // These links open Terry A. Davis's original declarations and help comments.
   const struct {
     const char *name;
@@ -410,6 +421,33 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"IsSingleUser",307,DebugBits,true}, {"DbgMode",312,ModeBits,true},
     {"IsDbgMode",317,ModeBits,true}, {"RawPutChar",1,RawDisplay,true},
     {"VGAFlush",88,RawDisplay,true},
+    {"KbdTypeMatic",86,Keyboard,true},
+    {"Char2ScanCode",100,KeyConversion,true},
+    {"ScanCode2Char",136,KeyConversion,true},
+    {"Char2KeyName",201,KeyConversion,true},
+    {"ScanCode2KeyName",248,KeyConversion,true},
+    {"KbdInit",424,Keyboard,false},
+    {"KbdMsgsQue",467,Keyboard,false},
+    {"KbdMsEvtTime",486,Keyboard,true},
+    {"GridInit",1,Mouse,true},
+    {"MsUpdate",9,MousePtr,false},
+    {"MsSet",42,Mouse,true},
+    {"MsInit",63,MousePtr,false},
+    {"MsHardDrvrInstall",294,MouseInput,false},
+    {"KbdMsHndlr",313,MouseInput,false},
+    {"KbdMsInit",348,MouseInput,false},
+    {"ms_grid",24,MouseData,true,HTT_GLBL_VAR},
+    {"ms",25,MouseData,true,HTT_GLBL_VAR},
+    {"ms_last",25,MouseData,false,HTT_GLBL_VAR},
+    {"kbd",26,KeyboardData,true,HTT_GLBL_VAR},
+    {"keydev",27,KeySystem,false,HTT_GLBL_VAR},
+    {"ms_hard",28,MouseData,true,HTT_GLBL_VAR},
+    {"ms_hard_last",28,MouseData,false,HTT_GLBL_VAR},
+    {"NORMAL_KEY_SCAN_DECODE_TABLE",3,KeyTables,false,HTT_EXPORT_SYS_SYM},
+    {"SHIFT_KEY_SCAN_DECODE_TABLE",9,KeyTables,false,HTT_EXPORT_SYS_SYM},
+    {"CTRL_KEY_SCAN_DECODE_TABLE",15,KeyTables,false,HTT_EXPORT_SYS_SYM},
+    {"scan_code_map",157,KeyTables,false,HTT_EXPORT_SYS_SYM},
+    {"num_lock_map",179,KeyTables,false,HTT_EXPORT_SYS_SYM},
 #define KERNEL_CHAR(type,name,value,line) {#name,line,Characters,false,HTT_DEFINE_STR},
 #include "../Kernel/KernelChar.inc"
 #undef KERNEL_CHAR
@@ -602,7 +640,9 @@ bool CmpAdamSourceLinks(CHashTable *table)
   };
   auto *heap=CurrentTask()->data_heap;
   for (const auto &entry:symbols) {
-    auto *sym=reinterpret_cast<CHashSrcSym *>(
+    // Assembly data labels live in the kernel's export table.
+    auto *sym=reinterpret_cast<CHashSrcSym *>(entry.type==HTT_EXPORT_SYS_SYM ?
+        HashFind(entry.name,CurrentTask()->hash_table,entry.type) :
         HashSingleTableFind(entry.name,table,entry.type));
     if (!sym)
       return false;
@@ -611,9 +651,9 @@ bool CmpAdamSourceLinks(CHashTable *table)
     const uint64_t args[]{reinterpret_cast<uintptr_t>(file),entry.line};
     StrPrintJoin(link,"FL:::/%s,%d",2,args);
     sym->src_link=StrNew(link,heap);
-    if (!sym->idx)
+    if (index && !sym->idx)
       sym->idx=StrNew(index,heap);
-    if (!sym->src_link || !sym->idx)
+    if (!sym->src_link || (index && !sym->idx))
       return false;
     if (!entry.is_public)
       sym->hash.type&=~HTF_PUBLIC;

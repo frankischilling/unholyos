@@ -1869,7 +1869,7 @@ static bool CmpKbdData(CHashTable *table)
       {"irqs_working", boolean, offsetof(CKbdStateGlbls, irqs_working)},
   };
   return CmpKernelMembers(*cls, members) &&
-         CmpKernelGlobal(table, "kbd", cls, &kbd);
+         CmpKernelAlias(table,"kbd",cls,&kbd,nullptr,true);
 }
 
 static bool CmpSemaData(CHashTable *table)
@@ -1938,8 +1938,8 @@ static bool CmpKeyDevData(CHashTable *table)
                            offsetof(CKeyDevGlbls, fp_ctrl_alt_cbs),
                            *FindType("U0", table), 1, cn, ct, false, 2) &&
          CmpKernelMembers(*glbls,state_fields) &&
-         CmpKernelGlobal(table, "keydev", glbls,
-                         reinterpret_cast<void *>(CmpSysExport("keydev")));
+         CmpKernelAlias(table,"keydev",glbls,
+                        reinterpret_cast<void *>(CmpSysExport("keydev")),nullptr,false);
 }
 
 bool CmpKernelRecords(CHashTable *table, CHashClass *task)

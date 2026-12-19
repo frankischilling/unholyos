@@ -195,7 +195,6 @@ GLOBAL MenuDelHC
 GLOBAL MenuPushHC
 GLOBAL MenuFilePushHC
 GLOBAL MenuPopHC
-GLOBAL Char2KeyNameHC,ScanCode2KeyNameHC
 GLOBAL SettingsPushHC,SettingsPopHC
 GLOBAL HostChgDskHC,HostChgDskBodyHC
 GLOBAL DocEntryRunHC,DocBottomHC,DocClearHC,NowHC
@@ -224,9 +223,6 @@ GLOBAL SndFileCreateHC
 GLOBAL CurSongTaskHC
 GLOBAL SoundEffectEndTaskCBHC,SoundEffectTaskHC,NoiseHC,SweepHC
 GLOBAL SingleUserHC,IsSingleUserHC,RebootHC
-GLOBAL Char2ScanCodeHC,ScanCode2CharHC,KbdTypeMaticHC,KbdMsEvtTimeHC
-GLOBAL KbdInitHC,KbdMsInitHC,MsHardDrvrInstallHC
-GLOBAL KbdMsHndlrHC,KbdMsgsQueHC
 GLOBAL KeyDescSetHC,KeyDevAddHC,KeyDevRemHC
 GLOBAL CtrlAltCBSetHC,CtrlAltCHC,CtrlAltDHC,CtrlAltFHC,CtrlAltMHC
 GLOBAL CtrlAltNHC,CtrlAltTHC,CtrlAltVHC,CtrlAltWHC,CtrlAltXHC,CtrlAltZHC
@@ -285,9 +281,6 @@ GLOBAL Mat4x4RotZHC,Mat4x4ScaleHC,Mat4x4TranslationEquHC,Mat4x4TranslationAddHC
 GLOBAL DCSymmetrySetHC
 EXTERN SingleUserCpp,IsSingleUserCpp,RebootCpp
 EXTERN OneTimePopUpCpp,RegOneTimePopUpCpp
-EXTERN Char2ScanCodeCpp,ScanCode2CharCpp,KbdTypeMaticCpp,KbdMsEvtTimeCpp
-EXTERN KbdInitCpp,KbdMsInitCpp,MsHardDrvrInstall
-EXTERN KbdMsHndlr,KbdMsgsQue
 EXTERN KeyDescSetCpp,KeyDevAddCpp,KeyDevRemCpp
 EXTERN CtrlAltCBSetCpp,CtrlAltCCpp,CtrlAltDCpp,CtrlAltFCpp,CtrlAltMCpp
 EXTERN CtrlAltNCpp,CtrlAltTCpp,CtrlAltVCpp,CtrlAltWCpp,CtrlAltXCpp,CtrlAltZCpp
@@ -527,7 +520,6 @@ EXTERN MenuDelCpp
 EXTERN MenuPushCpp
 EXTERN MenuFilePushCpp
 EXTERN MenuPopCpp
-EXTERN Char2KeyNameCpp,ScanCode2KeyNameCpp
 EXTERN SettingsPushCpp,SettingsPopCpp
 EXTERN HostChgDskCpp,HostChgDskBodyCpp
 EXTERN DocEntryRunCpp,DocBottomCpp,DocClearCpp,NowCpp
@@ -565,16 +557,6 @@ HC_RETURN_TABLE 8
 HOLYC_CPP SingleUserHC,SingleUserCpp,1
 HOLYC_CPP IsSingleUserHC,IsSingleUserCpp,0
 HOLYC_CPP RebootHC,RebootCpp,0
-HOLYC_CPP Char2ScanCodeHC,Char2ScanCodeCpp,2
-HOLYC_CPP ScanCode2CharHC,ScanCode2CharCpp,1,1
-HOLYC_CPP KbdTypeMaticHC,KbdTypeMaticCpp,1
-HOLYC_CPP KbdInitHC,KbdInitCpp,0
-HOLYC_CPP KbdMsEvtTimeHC,KbdMsEvtTimeCpp,0
-HOLYC_CPP KbdMsHndlrHC,KbdMsHndlr,2
-HOLYC_CPP KbdMsInitHC,KbdMsInitCpp,0
-HOLYC_CPP KbdMsgsQueHC,KbdMsgsQue,0
-; Mouse.HC accepts a dummy argument for Spawn in KMain.HC.
-HOLYC_CPP MsHardDrvrInstallHC,MsHardDrvrInstall,1,1
 HOLYC_CPP GrPaletteIndicesSetHC,GrPaletteIndicesSetCpp,0
 HOLYC_CPP GrPaletteColorSetHC,GrPaletteColorSetCpp,2
 HOLYC_CPP GrPaletteColorGetHC,GrPaletteColorGetCpp,1
@@ -1081,8 +1063,6 @@ HOLYC_CPP MenuDelHC,MenuDelCpp,1
 HOLYC_CPP MenuPushHC,MenuPushCpp,1
 HOLYC_CPP MenuFilePushHC,MenuFilePushCpp,1
 HOLYC_CPP MenuPopHC,MenuPopCpp,0
-HOLYC_CPP Char2KeyNameHC,Char2KeyNameCpp,2
-HOLYC_CPP ScanCode2KeyNameHC,ScanCode2KeyNameCpp,1
 HOLYC_CPP SettingsPushHC,SettingsPushCpp,2
 HOLYC_CPP SettingsPopHC,SettingsPopCpp,2
 HOLYC_CPP HostChgDskHC,HostChgDskCpp,1,1
