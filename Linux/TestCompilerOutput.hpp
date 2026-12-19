@@ -1327,7 +1327,9 @@ constexpr CTextProbe task_output_probes[]{
     {"char-echo", "/CharEchoProbe.HC", "", "Character echo ", "DONE",
      "Character echo 3F 2 2 DONE\n", {}, true},
     {"keydev-list", "/KeyDevListProbe.HC", "", "Hook list ", "DONE",
-     "Hook list 7FF DONE\n", {}, true}};
+     "Hook list 7FF DONE\n", {}, true},
+    {"task-frames", "/TaskFrameProbe.HC", "", "Task frames ", "DONE",
+     "Task frames 7F DONE\n", {}, true}};
 
 constexpr CTextProbe task_wait_probes[]{
     {"task-wait", "/TaskWaitProbe.HC", "", "Task waits ", "DONE",

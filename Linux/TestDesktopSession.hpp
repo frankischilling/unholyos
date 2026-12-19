@@ -296,6 +296,15 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
     return;
   }
   if (desktop == CDesktopTest::UserTerminal) {
+    enter_setup("CTask *ut;");
+    enter_setup(R"("UTADDR %X %X %X\n",&sys_focus_task,&ut,Fs;)");
+    const auto addr = addresses("UTADDR ");
+    auto focus = [&] { return ReadPhysical<1>(vm, addr[0])[0]; };
+    auto at_prompt = [&](uint64_t task) {
+      constexpr uint32_t ready = TASKF_IDLE | TASKF_CMD_LINE_PMT;
+      return in_memory(task, sizeof(CTask)) &&
+          (ReadPhysical<1>(vm, task + offsetof(CTask, task_flags), 'w')[0] & ready) == ready;
+    };
     key("ret");
     key("shift-slash");
     key("ret");
@@ -303,8 +312,9 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
     snapshot("question-help");
     key("esc");
     wait([&](const Cells &cells) {
-      return visible(cells).find("Keyboard Ctrls") == std::string::npos;
-    }, "Question help did not close");
+      return visible(cells).find("Keyboard Ctrls") == std::string::npos &&
+             focus() == addr[2] && at_prompt(addr[2]);
+    }, "The terminal did not regain focus at the prompt after closing Help");
     std::cout << "A bare question mark opened Help after an empty command line\n";
 
     cmd(R"(Free(GetStr("First cursor line\nSecond cursor line\n"));)");
@@ -334,18 +344,11 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
     wait_text("UTCOC 1 1 1");
     std::cout<<"DolDoc, Adam and the prompt used the compiler's instruction queue\n";
 
-    enter_setup("CTask *ut;");
-    enter_setup(R"("UTADDR %X %X %X\n",&sys_focus_task,&ut,Fs;)");
-    const auto addr = addresses("UTADDR ");
-    auto focus = [&] { return ReadPhysical<1>(vm, addr[0])[0]; };
     auto new_terminal = [&](uint64_t old) {
       uint64_t task = 0;
-      constexpr uint32_t ready = TASKF_IDLE | TASKF_CMD_LINE_PMT;
       wait([&](const Cells &) {
         task = focus();
-        return task != old && in_memory(task, sizeof(CTask)) &&
-            (ReadPhysical<1>(vm, task + offsetof(CTask, task_flags), 'w')[0] &
-             ready) == ready;
+        return task != old && at_prompt(task);
       }, "The new user task did not reach its command prompt");
       return task;
     };

@@ -980,12 +980,14 @@ HOLYC_CPP BreakHC,BreakCpp,0
 HOLYC_CPP BreakLockHC,BreakLockCpp,1,1
 HOLYC_CPP BreakUnlockHC,BreakUnlockCpp,1,1
 HOLYC_CPP StrPrintJoinHC,StrPrintJoin,4
+%undef HC_SHARED_RETURNS
 HOLYC_PRINT StrPrintHC,StrPrintJoin,2
 HOLYC_PRINT CatPrintHC,CatPrintCpp,2
 HOLYC_PRINT MStrPrintHC,MStrPrintCpp,1
 HOLYC_PRINT PrintHC,PrintCpp,1
 HOLYC_PRINT PrintErrHC,PrintErrCpp,1,1
 HOLYC_PRINT PrintWarnHC,PrintWarnCpp,1,1
+%define HC_SHARED_RETURNS
 HOLYC_CPP PutHexHC,PutHexCpp,2
 HOLYC_CPP StrPrintHexHC,StrPrintHexCpp,3
 HOLYC_CPP MPrintDateHC,MPrintDateCpp,1

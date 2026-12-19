@@ -147,6 +147,7 @@ CallStkGrowHC:
 GLOBAL TaskValidateHC
 EXTERN TaskValidateCpp
 HOLYC_CPP TaskValidateHC,TaskValidateCpp,1
+HC_KERNEL_FRAMES EXTERN
 GLOBAL BirthWaitHC
 EXTERN BirthWaitCpp
 HOLYC_CPP BirthWaitHC,BirthWaitCpp,2
