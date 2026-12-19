@@ -263,10 +263,6 @@ extern "C" void KMainCpp()
     blkdev.ins_base1=bd->base1;
     blkdev.ins_unit=bd->unit;
   }
-  if (!Core0TaskInit()) {
-    BootInitError("the idle task\r\n");
-    return;
-  }
   SYS_RUN_LEVEL |= RLF_BLKDEV;
   if ((!sys_efi.dvd || sys_efi.mp_page) && !kcfg_no_mp) {
     BootPutS("MultiCore Start");

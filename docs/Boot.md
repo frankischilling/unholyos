@@ -1620,6 +1620,14 @@ while a temporary debugger is attached. The result is
 `Interrupt entries 7F DONE`. The separate `DebugExtensionProbe.HC` takes
 a real breakpoint through the interrupt entry.
 
+`CPUInitProbe.HC` calls `CPUStructInit` on a record filled with `0xA5`.
+It checks that the initializer returns the same record, clears the old
+fields, links the dying queue and creates an idle task owned by the
+caller. The test inspects all 8,192 I/O bitmap bytes, the three stack
+tops and both TSS selectors. It saves the last unused descriptor pair
+before the call and restores it before freeing the test allocations.
+A successful run prints `CPU init 7F DONE`.
+
 The TempleOS 5.03 DVD has one exception. In its `_REP_OUT_U8` routine,
 the byte after the count load is `00`, followed by the register pops and
 return. Calling `RepOutU8` with a two-byte buffer raised a general

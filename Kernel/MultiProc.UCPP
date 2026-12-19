@@ -94,9 +94,9 @@ static void TSSDel(CTSS *tss)
   Free(tss);
 }
 
-static CTSS *TSSNew(unsigned cpu_num, const CSysLimitBase &gdtr)
+extern "C" CTSS *TSSNew(int64_t cpu_num)
 {
-  auto *hc = adam_task->data_heap;
+  auto *hc = CurrentTask()->data_heap;
   auto *tss = reinterpret_cast<CTSS *>(CAlloc(sizeof(CTSS), hc));
   if (!tss)
     return nullptr;
@@ -115,18 +115,17 @@ static CTSS *TSSNew(unsigned cpu_num, const CSysLimitBase &gdtr)
   tss->tr = offsetof(CGDT,tr) + cpu_num * sizeof(CGDTEntry);
   tss->tr_ring3 = offsetof(CGDT,tr_ring3) + cpu_num * sizeof(CGDTEntry);
   auto address = reinterpret_cast<uintptr_t>(tss);
-  auto write_descriptor = [&](uint16_t tr, uint64_t mask) {
-    auto *entry = reinterpret_cast<uint64_t *>(gdtr.base + tr);
-    entry[0] = mask | ((address & 0x00FFFFFF) << 16) |
+  auto write_descriptor = [&](CGDTEntry &entry, uint64_t mask) {
+    entry.lo = mask | ((address & 0x00FFFFFF) << 16) |
                ((address & 0xFF000000) << 32);
-    entry[1] = address >> 32;
+    entry.hi = address >> 32;
   };
-  write_descriptor(tss->tr, 0x008F89000000FFFF);
-  write_descriptor(tss->tr_ring3, 0x008FE9000000FFFF);
+  write_descriptor(SYS_GDT.tr[cpu_num], 0x008F89000000FFFF);
+  write_descriptor(SYS_GDT.tr_ring3[cpu_num], 0x008FE9000000FFFF);
   return tss;
 }
 
-static void MPAPICInit()
+extern "C" void MPAPICInit()
 {
   auto *cpu = CurrentCPU();
   LAPIC(LAPIC_SVR) = LAPIC(LAPIC_SVR) | LAPICF_APIC_ENABLED;
@@ -138,37 +137,40 @@ static void MPAPICInit()
     auto tr = cpu->tss->tr;
     asm volatile("ltr %0" : : "r"(tr) : "memory");
   }
-  if (cpu->num)
+  if (cpu->num) {
     IntInit1();
+    SetRFlags(1<<9);
+  }
 }
 
-extern "C" CCPU *CPUStructInitCpp(int64_t num, CCPU *cpu, CTask *seth_task)
+static CCPU *CPUStructFill(int64_t num,CCPU *cpu,CTask *seth_task)
 {
-  // Each AP can already be using start_stk here. Core0StartMP clears
-  // the entire slot before sending the startup interrupts.
   cpu->addr = cpu;
   cpu->num = num;
   // The pinned HolyC build rounded 0.01 to these bits.
   cpu->idle_factor = 0x1.47AE147AE147Cp-7;
   cpu->next_dying = cpu->last_dying =
       reinterpret_cast<CTaskDying *>(&cpu->next_dying);
-  cpu->seth_task = seth_task;
-  if (!num) {
-    cpu_structs = cpu;
-    mp_cnt = 1;
+  if (SYS_RUN_LEVEL&RLF_16MEG_ADAM_HEAP_CTRL) {
+    cpu->idle_task=SpawnCpp(0,nullptr,"Idle Task",-1,CurrentTask(),0,0);
+    if (!cpu->idle_task)
+      return nullptr;
+    cpu->idle_task->task_flags|=TASKF_IDLE;
+    cpu->tss=TSSNew(num);
+    if (!cpu->tss) {
+      TaskDel(cpu->idle_task);
+      cpu->idle_task=nullptr;
+      return nullptr;
+    }
   }
+  cpu->seth_task = seth_task;
   return cpu;
 }
 
-bool Core0TaskInit()
+extern "C" CCPU *CPUStructInitCpp(int64_t num,CCPU *cpu,CTask *seth_task)
 {
-  auto *cpu = CurrentCPU();
-  adam_task->gs = cpu;
-  cpu->idle_task = SpawnCpp(0, nullptr, "Idle Task", -1, adam_task, 0, 0);
-  if (!cpu->idle_task)
-    return false;
-  cpu->idle_task->task_flags |= TASKF_IDLE;
-  return true;
+  MemSet(cpu,0,sizeof(CCPU));
+  return CPUStructFill(num,cpu,seth_task);
 }
 
 extern "C" [[noreturn]] void CoreAPSethTaskCpp()
@@ -259,19 +261,21 @@ extern "C" [[noreturn]] void CoreAPSethInitCpp()
   _TASK_CONTEXT_RESTORE();
 }
 
-bool Core0Init()
+extern "C" bool Core0Init()
 {
-  mp_cnt_initial = 1;
+  mp_cnt_initial=mp_cnt=1;
   mp_cnt_lock = 0;
   dbg.mp_crash = reinterpret_cast<CMPCrash *>(ACAllocCpp(sizeof(CMPCrash)));
   if (!dbg.mp_crash)
     return false;
   // The 32-bit AP entry addresses this table before enabling long mode.
   auto *slots = reinterpret_cast<CCPU *>(
-      CAlloc(sizeof(CCPU) * MP_PROCESSORS_NUM, adam_task->code_heap));
+      CAlloc(sizeof(CCPU) * MP_PROCESSORS_NUM, CurrentTask()->code_heap));
   if (!slots)
     return false;
-  adam_task->gs = CPUStructInitCpp(0, slots, adam_task);
+  adam_task->gs=cpu_structs=slots;
+  if (!CPUStructInitCpp(0,slots,adam_task))
+    return false;
   auto address = reinterpret_cast<uintptr_t>(slots);
   asm volatile("wrmsr" : : "c"(0xC0000101), "a"(uint32_t(address)),
                "d"(uint32_t(address >> 32)) : "memory");
@@ -284,11 +288,6 @@ bool Core0Init()
   if (edx || (eax & ~0x100U) != 0xFEE00800)
     return true;
 
-  CSysLimitBase gdtr;
-  asm volatile("sgdt %0" : "=m"(gdtr));
-  slots->tss = TSSNew(0, gdtr);
-  if (!slots->tss)
-    return false;
   MPAPICInit();
   return true;
 }
@@ -335,6 +334,7 @@ extern "C" void Core0StartMP()
   }
   // Re-arm the barrier before any AP can consume a previous boot's count.
   __atomic_store_n(&mp_start_ready, 0, __ATOMIC_RELEASE);
+  // Clear each slot before the AP starts using its embedded start_stk.
   MemSet(slots + 1, 0, sizeof(CCPU) * (MP_PROCESSORS_NUM - 1));
   CSysLimitBase gdtr;
   asm volatile("sgdt %0" : "=m"(gdtr));
@@ -365,24 +365,19 @@ extern "C" void Core0StartMP()
 
   unsigned ready = 1;
   for (; ready < found; ++ready) {
-    auto *cpu = CPUStructInitCpp(ready, &slots[ready], nullptr);
     auto *seth = SpawnCpp(reinterpret_cast<uintptr_t>(CoreAPSethInitHC),
                            nullptr, "Seth Task CPU00", -1, adam_task, MEM_SETH_STK, 0);
-    auto *idle = SpawnCpp(0, nullptr, "Idle Task", -1, adam_task, 0, 0);
-    cpu->tss = seth && idle ? TSSNew(ready, gdtr) : nullptr;
-    if (!cpu->tss) {
-      TaskDel(idle);
-      TaskDel(seth);
+    if (!seth)
       break;
-    }
     constexpr char hex[] = "0123456789ABCDEF";
     seth->task_name[13] = seth->task_title[13] = hex[ready >> 4];
     seth->task_name[14] = seth->task_title[14] = hex[ready & 15];
     seth->rflags = 0;
-    seth->gs = cpu;
-    idle->task_flags |= TASKF_IDLE;
-    cpu->idle_task = idle;
-    cpu->seth_task = seth;
+    seth->gs=&slots[ready];
+    if (!CPUStructFill(ready,&slots[ready],seth)) {
+      TaskDel(seth);
+      break;
+    }
   }
   __atomic_store_n(&mp_start_ready, ready, __ATOMIC_RELEASE);
   unsigned started = 1;

@@ -1495,14 +1495,25 @@ resamples before each refresh using the PIT or HPET calibration in
 table from Adam's code heap, following `Kernel/MultiProc.HC`. The
 32-bit startup code needs the table below 4 GiB. Adam and GS switch
 from the temporary boot record to slot zero before interrupt setup,
-even on a single CPU. `Core0TaskInit` creates the idle task once the
-boot drive is ready.
+even on a single CPU. `CPUStructInit` clears its record, initializes
+the dying queue and sets the initial idle factor. The call from
+`Kernel/KStart64.asm` runs before Adam has a heap. Once
+`RLF_16MEG_ADAM_HEAP_CTRL` is set, the same entry spawns the idle task
+and calls `TSSNew` before assigning the Seth pointer. This puts Core 0's
+idle task in place before timer and drive setup.
+
+`TSSNew` allocates the task state segment and all three interrupt stacks
+from the calling task's data heap. It fills the I/O bitmap with ones
+and writes the two descriptors to `SYS_GDT`. The native allocation
+checks free partial stacks and the idle task on failure.
 
 `Kernel/MultiProc.asm` follows `COREAP_16BIT_INIT` and `AP_32BIT_INIT`
 in `Kernel/MultiProc.HC`. Core 0 copies the real-mode entry to
 `0x97000`, supplies the live GDT pointer, and sends INIT and two SIPIs.
 Secondary CPUs reserve a slot in the startup count before moving to
-their own `CCPU.start_stk` and entering long mode. The native count has
+their own `CCPU.start_stk` and entering long mode. Core 0 clears these
+slots before the startup interrupts. `CPUStructFill` then initializes
+the records without clearing a stack already in use. The native count has
 a closed bit so late APs can stop before touching an unassigned slot.
 `MultiProc.UCPP` creates each secondary CPU's Seth and idle task, loads
 the shared IDT and the per-CPU TSS, and publishes CPUs after Seth is
@@ -5855,9 +5866,8 @@ in C++.
 the kernel symbols and definitions are registered. The new boolean
 initialization gate returns before interrupt setup on failure and leaves
 earlier successful registrations in place. Pinned HolyC does not perform
-those allocation checks. Other boot responsibilities still differ;
-native `Core0TaskInit` creates the idle task and does not replace the
-reference's APIC and CPU-array initialization in `Core0Init`.
+those allocation checks. `Core0Init` sets up the CPU array, idle task
+and bootstrap processor's APIC between `SysDefinesLoad` and `IntInit1`.
 
 The system lists therefore precede compiler loading, while
 `Compiler/CInit.UCPP::CmpLoadDefines` supplies its fourteen lists when the
