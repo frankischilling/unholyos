@@ -50,6 +50,17 @@ void BootGuestFileReport(const CDrv &ram, const char *path)
   SerialPutS("\r\n");
 }
 
+bool BootCompileModule(const char *source,const char *path)
+{
+  const uint64_t paths[]{reinterpret_cast<uintptr_t>(source),reinterpret_cast<uintptr_t>(path)};
+  auto *compile=StrPrintJoin(nullptr,"Cmp(\"::%s\",,\"B:%s\");",2,paths);
+  if (!compile)
+    return false;
+  auto compiled=ExePutS(compile,nullptr,0);
+  Free(compile);
+  return compiled.okay && !compiled.value;
+}
+
 void BootSourceModuleReport(const CDrv &dvd, CTask &task, const char *source)
 {
   if (!BootFileProgramReport(dvd, source).okay)
@@ -68,13 +79,7 @@ void BootSourceModuleReport(const CDrv &dvd, CTask &task, const char *source)
     return;
   MemCpy(path,file,dot-file);
   MemCpy(path+(dot-file),suffix,sizeof(suffix));
-  const uint64_t paths[]{reinterpret_cast<uintptr_t>(source), reinterpret_cast<uintptr_t>(path)};
-  auto *compile = StrPrintJoin(nullptr, "Cmp(\"::%s\",,\"B:%s\");", 2, paths);
-  if (!compile)
-    return;
-  auto compiled = ExePutS(compile, nullptr, 0);
-  Free(compile);
-  if (!compiled.okay || compiled.value)
+  if (!BootCompileModule(source,path))
     return;
   BootProgramStart(path);
   auto *mod = Load(*ram, path, task, LDF_JUST_LOAD);

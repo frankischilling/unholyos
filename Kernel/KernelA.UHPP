@@ -1719,7 +1719,8 @@ constexpr uint32_t WIG_NO_FOCUS_TASK_DFT = WIG_TASK_DFT - WIF_SELF_BORDER -
                                            WIG_DBL_CLICK;
 constexpr uint32_t WIG_USER_TASK_DFT = WIF_SELF_KEY_DESC;
 
-static_assert(sizeof(CJob) == 0x70 && offsetof(CJob, aux1) == 0x48 &&
+static_assert(sizeof(CJob) == 0x70 && offsetof(CJob, addr) == 0x30 &&
+              offsetof(CJob, fun_arg) == 0x38 && offsetof(CJob, aux1) == 0x48 &&
               offsetof(CJob, master_task) == 0x68);
 static_assert(sizeof(CJobCtrl) == 0x28 && offsetof(CJobCtrl, next_done) == 0x10 &&
               offsetof(CJobCtrl, flags) == 0x20);

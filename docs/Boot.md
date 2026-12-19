@@ -1649,6 +1649,19 @@ and `CAOTHeapGlblRef`, in that order.
 
 ## Task jobs and messages
 
+`make test-task-cleanup-1 test-task-cleanup-2` runs
+[`JobDispatchProbe.HC`](../Linux/Fixtures/JobDispatchProbe.HC) on one and
+two CPUs. The probe sets up a private queue and checks that a message
+blocks dispatch. It calls through `CJob.addr`, checks both interrupt
+states and reads completed jobs out of order. It also sends a result
+to the master, requests automatic cleanup and frees a queue of waiting jobs.
+The expected line is `Job dispatch 1FF DONE`.
+
+Use `TestBoot --task-cleanup-reference qemu-system-x86_64 TempleOS.ISO capture 2`
+to run the same checks on the original DVD with two CPUs.
+`make test-processor-services` checks the source and the compiled module.
+The module imports the three private queue routines by address.
+
 `make -j4 test BUILD=build/jobs` runs `JobProbe.HC` from
 `build/jobs/unholyos-startup-test.iso` and builds and runs
 `JobProbe.BIN.Z` in the guest. The probe checks message masks, paired

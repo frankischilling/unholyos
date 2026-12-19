@@ -427,6 +427,7 @@ static bool CmpJobData(CHashTable *table, CHashClass *task)
       {"job_code", job, i64, offsetof(CJob, job_code)},
       {"flags", job, i64, offsetof(CJob, flags)},
       {"msg_code", job, i64, offsetof(CJob, msg_code)},
+      {"addr", job, nullptr, offsetof(CJob, addr)},
       {"fun_arg", job, u8 + 1, offsetof(CJob, fun_arg)},
       {"aux_str", job, u8 + 1, offsetof(CJob, aux_str)},
       {"aux1", job, i64, offsetof(CJob, aux1)},
@@ -442,6 +443,14 @@ static bool CmpJobData(CHashTable *table, CHashClass *task)
       {"srv_ctrl", task, ctrl, offsetof(CTask, srv_ctrl)},
   };
   for (const auto &member : members) {
+    if (!member.type) {
+      const char *arg="fun_arg";
+      auto *type=u8+1;
+      if (!CmpKernelCallback(table,*member.record,member.name,member.offset,
+                             *i64,1,&arg,&type))
+        return false;
+      continue;
+    }
     auto *name = StrNew(member.name, heap);
     if (!name || !MemberAdd(*member.record, name, *member.type, member.offset)) {
       Free(name);
