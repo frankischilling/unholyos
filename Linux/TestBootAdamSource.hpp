@@ -303,10 +303,11 @@ public:
           "Missing kernel speaker or capture bindings");
     Check(adam_runtime.contains("CInit"),"Missing compiler initialization header");
     Check(block_defines.size()==std::size(KernelDefines::block_pool),"Missing block pool definition");
-    Check(char_defines.size()==98,"Missing character or keyboard definition");
+    Check(char_defines.size()==101,"Missing character or keyboard definition");
     Check(job_symbols.size()==std::size(JobHeaders::bindings),"Missing job or input binding");
     Check(input_symbols.size()==std::size(InputHeaders::functions)+
-                                std::size(InputHeaders::aliases),"Missing input binding");
+                                std::size(InputHeaders::aliases)+std::size(InputHeaders::records),
+          "Missing input binding");
     Check(popup_symbols.size()==std::size(PopUpHeaders::bindings),"Missing popup binding");
     Check(math_symbols.size()==std::size(MathHeaders::bindings),"Missing math binding");
     Check(memory_symbols.size()==std::size(MemoryHeaders::functions)+
@@ -498,7 +499,8 @@ private:
                     const std::array<uint64_t,11> &def)
   {
     if (name.starts_with("CH_") || name.starts_with("SC_") ||
-        name.starts_with("SCf_") || name.starts_with("SCF_")) {
+        name.starts_with("SCf_") || name.starts_with("SCF_") ||
+        name=="KBD_PORT" || name=="KBD_CTRL" || name=="KDF_HAS_DESCS") {
       static const auto lines=ReadSource("Linux/Fixtures/DocLinkSources/Kernel/KernelA.HH");
       KernelDefines::CheckCharacter(lines,link,name,ReadGuestName(vm,def[4]),ReadGuestName(vm,def[8]));
       Check(uint32_t(def[2])==HTT_DEFINE_STR && !def[9] && def[10]==UINT64_MAX &&
@@ -506,16 +508,7 @@ private:
             ("Invalid character or keyboard definition "+name).c_str());
       return;
     }
-    for (const auto &entry:KernelDefines::block_pool)
-      if (name==entry.name) {
-        Check(link=="FL:::/Kernel/KernelA.HH,"+std::to_string(entry.line) &&
-                  ReadGuestName(vm,def[4])=="Memory/BlkPool" &&
-                  ReadGuestName(vm,def[8])==entry.value && !def[9] && def[10]==UINT64_MAX &&
-                  uint32_t(def[2])==HTT_DEFINE_STR && block_defines.insert(name).second,
-              ("Invalid block pool definition "+name).c_str());
-        return;
-      }
-    Check(false,"Unknown block pool definition");
+    KernelDefines::CheckBlock(vm,name,link,def,block_defines);
   }
   std::set<std::string> block_defines;
   struct CTaskBinding {
@@ -1548,6 +1541,8 @@ private:
             String(cls[6]);
             Check(!cls[5] && !cls[7], "Unexpected Adam class relocation metadata");
             const auto name=!classes || cls[3] ? ReadGuestName(vm,cls[1]) : std::string{};
+            if (classes && cls[3])
+              InputHeaders::Record(vm,name,cls,input_symbols);
             if (name=="CWho" || name=="CCPURep") {
               Check(classes,"Report class in the wrong Adam table");
               ReportDeclaration(name,ReadGuestName(vm,cls[3]),cls[4],cls[2],0);
@@ -1640,7 +1635,7 @@ private:
             Members(fun[11],0,handlers,fun[3]);
             if (TaskBinding(name,type,fun[3],fun[19],fun[10]>>48,fun[6]) ||
                 FunctionBinding(name,fun,JobHeaders::bindings,"FL:::/Doc/Source/Kernel/",job_symbols) ||
-                FunctionBinding(name,fun,InputHeaders::functions,"FL:::/Doc/Source/Kernel/SerialDev/",
+                FunctionBinding(name,fun,InputHeaders::functions,"FL:::/Doc/Source/Kernel/",
                                 input_symbols) ||
                 FunctionBinding(name,fun,PopUpHeaders::bindings,"FL:::/Doc/Source/Adam/DolDoc/",
                                 popup_symbols) ||

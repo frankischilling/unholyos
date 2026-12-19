@@ -161,6 +161,17 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:CEdFindText","Kernel/KernelA.HH.Z");
   verify_source("MN:CEdLineGoTo","Doc/Source/Adam/DolDoc/DocFind.HC.Z");
   verify_source("MN:RIGHT_ED","Doc/Source/Adam/DolDoc/DocTerm.HC.Z");
+  verify_source("MN:KeyDescSet","Doc/Source/Kernel/KeyDev.HC.Z");
+  verify_source("MN:PutS","Doc/Source/Kernel/KeyDev.HC.Z");
+  test.enter_setup(R"(Ed("MN:KeyDevRem");)");
+  test.wait_text("U0 KeyDevRem(CKeyDevEntry *tmpk)");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("FF:::/Kernel/KeyDev.UCPP,KeyDevRemCpp");)");
+  test.wait_text("void KeyDevRemCpp(CKeyDevEntry *entry)");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("FF:::/Kernel/KeyDev.asm,KeyDevRemHC:2");)");
+  test.wait_text("HOLYC_CPP KeyDevRemHC,KeyDevRemCpp,1");
+  test.key("shift-esc");
   verify_source("MN:Char2ScanCode","Doc/Source/Kernel/SerialDev/Keyboard.HC.Z");
   verify_source("MN:MsSet","Doc/Source/Kernel/SerialDev/Mouse.HC.Z");
   verify_source("MN:kbd","Doc/Source/Kernel/KGlbls.HC.Z");
@@ -175,6 +186,8 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.wait_text("HOLYC_CPP Char2ScanCodeHC,Char2ScanCodeCpp,2");
   test.key("shift-esc");
   verify_source("MN:SC_ENTER","Kernel/KernelA.HH.Z");
+  verify_source("MN:KBD_PORT","Kernel/KernelA.HH.Z");
+  verify_source("MN:CKeyDevEntry","Kernel/KernelA.HH.Z");
   test.enter_setup(R"(Ed("MN:SC_ENTER");)");
   test.wait_text("#define SC_ENTER");
   test.key("shift-esc");

@@ -8323,10 +8323,25 @@ bitmaps on press and release.
 
 `Kernel/KeyDev.UCPP` follows `Kernel/KeyDev.HC` for the priority-ordered
 output chain and the `KeyDescSet` and `CtrlAltCBSet` tables. A hook can
-replace itself at the same priority. The output path looks up the next
-priority again after a callback so a removed entry is never used after
-the callback returns. The input-filter and raw hooks are registered at
-kernel startup. DolDoc joins the chain from `Adam/DolDoc/MakeDoc.UCPP`.
+replace itself at the same priority. `KeyDevRem` unlinks the supplied
+entry through its neighbors, including entries in a private queue.
+`PutKey` and `PutS` save the next pointer before calling a hook. If
+`KeyDevAdd` or `KeyDevRem` changes the chain, they resume at the first
+priority above the one just visited. The input-filter and raw hooks
+register at kernel startup. DolDoc joins the chain from
+`Adam/DolDoc/MakeDoc.UCPP`.
+
+[KeyDevListProbe.HC](../Linux/Fixtures/KeyDevListProbe.HC) checks list
+ownership, equal-priority replacement, per-character fallback, description
+filtering and insertion during both kinds of callback. On the original DVD,
+a hook that returns 256 stops dispatch even though its low byte is zero.
+The probe checks that result with both callback signatures. `make test-task-output`
+runs it alongside the task output and character echo checks. The compiler
+links the seven functions from `Kernel/KernelC.HH` to `Kernel/KeyDev.HC`.
+`PutS` stays private. The guest can also follow the native adapters in
+`Kernel/KeyDev.asm`. The keyboard ports, `KDF_HAS_DESCS` and the six
+keyboard, mouse and hook records link to `Kernel/KernelA.HH`. Of those
+records, only `CKeyDevEntry` and `CKeyDevGlbls` are private.
 
 `PutKey` and `PutChars` are declared `U0`. Their final RAX is visible
 through `GetRAX` and through `Adam/AMem.HC::HeapRep`. The assembly
