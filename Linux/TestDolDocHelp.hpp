@@ -338,7 +338,7 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:Let2Let","Doc/Source/Kernel/BlkDev/DskDrv.HC.Z");
   verify_source("MN:Name2DirClus","Doc/Source/Kernel/BlkDev/DskStrB.HC.Z");
   verify_source("MN:Name2ParentDirClus","Doc/Source/Kernel/BlkDev/DskStrB.HC.Z");
-  verify_source("MN:RedSeaCd","Doc/Source/Kernel/BlkDev/FileSysRedSea.HC.Z");
+  verify_source("MN:RedSeaCd","Kernel/BlkDev/FileSysRedSea.asm");
   verify_source("MN:RedSeaFreeClus","Doc/Source/Kernel/BlkDev/FileSysRedSea.HC.Z");
   verify_source("MN:DrvEnable","Doc/Source/Kernel/BlkDev/DskAddDev.HC.Z");
   verify_source("MN:BlkDevAdd","Doc/Source/Kernel/BlkDev/DskAddDev.HC.Z");
