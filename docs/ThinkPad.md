@@ -139,6 +139,13 @@ the auxiliary self-test and asks for three-byte relative packets.
 after an interrupt has arrived. This path does not use SMBus or expose
 multi-finger gestures.
 
+## Restart
+
+Save your work, then enter `Reboot;`. The ThinkPad's ACPI FADT describes
+the Intel reset register at I/O port `0xCF9` with reset value `0x06`.
+On the W541 BIOS AHCI build, the driver uses that register after halting
+the other CPUs. The reset should return to firmware and then GRUB.
+
 ## Camera
 
 Opening the camera resets the xHCI controller and may disconnect other
@@ -195,8 +202,14 @@ the video format and configure the stream.
 At step 41, status `000002A0` means that USB 2 port 12 has power and
 is waiting for a device. The controller has yet to detect a connection.
 The driver samples the port every 25 ms and requires 100 ms of stable
-connection before resetting the port. It routes the camera to xHCI before
-the host controller reset. If the port stays empty in RxDetect, the driver
+connection before resetting the port. If the camera is missing at startup,
+the driver checks for the Lenovo TP-GN firmware's embedded-controller table.
+On matching hardware it enables the internal USB hub power bit used by
+the firmware's `PUBS` power resource, leaving the rest of the register
+intact. It also follows the firmware's `SXHC` handoff on an empty camera
+port. It enables the LPC setting and routes the supported shared USB 3
+ports before the USB 2 ports. The handoff can disconnect devices on the
+companion USB controllers. If the port stays empty in RxDetect, the driver
 tries a logical port power cycle. The ThinkPad's Intel controller reports
 HCCPARAMS1 `0x200077C1`, so this cycle cannot switch off VBUS independently.
 The driver confirms the logical off state before re-enabling detection.
@@ -204,8 +217,11 @@ For a port that can switch controllers, a second retry hands it to the
 companion controller for 200 ms and then back to xHCI. It checks both
 transitions and preserves the other routing bits. The full wait is about
 six seconds. Step 41 reports the port state before controller reset, after
-startup and when the logical power-off was requested. Step 45 reports a
-routing transition that did not take effect.
+startup and when the logical power-off was requested. The hub power line
+shows the embedded-controller byte before and after the request. A value
+of -1 means the driver could not read that state. Step 45 reports a camera
+port routing transition that did not take effect. Step 46 reports a failed
+shared-port handoff.
 
 To check startup, run `ISightPreview;` in the terminal, confirm that
 the picture moves, press a key to stop and run it again. If either
