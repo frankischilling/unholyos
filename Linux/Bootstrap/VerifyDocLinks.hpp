@@ -76,6 +76,9 @@ static void VerifyDocLinks(const CFiles &dvd)
   check("Doc/Source/Kernel/KMain.HC,65","SysGrInit");
   check("Doc/Source/Kernel/KMain.HC,89","TimersInit");
   check("Doc/Source/Kernel/KMain.HC,135","KMain");
+  check("Doc/Source/Kernel/KLoad.HC,1","LoadOneImport");
+  check("Doc/Source/Kernel/KLoad.HC,67","LoadPass1");
+  check("Doc/Source/Kernel/KLoad.HC,240","LoadKernel");
   check("Doc/Source/Kernel/BlkDev/DskCache.HC,1","DskCacheInit");
   check("Doc/Source/Kernel/BlkDev/DskDrv.HC,218","DskCacheInvalidate");
   check("Doc/Source/Kernel/BlkDev/DskCFile.HC,1","FSize");
@@ -855,6 +858,8 @@ static void VerifyDocLinks(const CFiles &dvd)
   for (const char *name:{"SysGlblsInit","SysGrInit","TimersInit"})
     adapter_source(name,"Kernel/KMain",true);
   adapter_source("KMain","Kernel/KMain");
+  for (const char *name:{"LoadOneImport","LoadPass1","LoadPass2","Load","LoadKernel"})
+    adapter_source(name,"Kernel/KLoad");
   adapter_source("EdLiteUpdate","Kernel/EdLite",true);
   for (const char *name:{"KDRawPutKey","KDRawPutS","KDInputFilterPutKey","KDInputFilterPutS",
                          "CtrlAltDel","CtrlAltC","CtrlAltD","CtrlAltF","CtrlAltM","CtrlAltN",

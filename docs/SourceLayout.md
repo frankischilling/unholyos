@@ -346,6 +346,20 @@ describes the contract and [Boot.md](Boot.md#public-holyc-load) records the
 matching GCC, Clang, and pinned-guest results. Invalid destination handling
 and allocation-failure parity remain unverified.
 
+`Kernel/KLoad.HC::LoadOneImport` takes a pointer to the caller's patch
+cursor. `LoadOneImportCpp` leaves it on the next named record or the
+terminator. An unnamed `IET_MAIN` between two patch sites consumes a
+record without ending the group. The direct HolyC calls trust the
+supplied table, as in the original. The disk loader checks the file
+extent and each target before applying its decoded records.
+
+`LoadPass1Cpp` registers relative and immediate exports, resolves
+pending imports and applies absolute and heap relocations. It uses
+the current task's heaps. `LoadKernelCpp` registers the kernel module
+in the caller's table and runs the first pass with `LDF_NO_ABSS` and
+`LDF_SILENT`. Early boot retains the image checks and prepares all
+exports before publishing any of them.
+
 `Kernel/KLoad.UCPP::LoadPass2Cpp` scans the serialized patch table in the
 order of `Kernel/KLoad.HC::LoadPass2`. Its raw HolyC export uses a
 three-argument adapter in `Kernel/KLoad.asm`, with no additional built-in
@@ -489,8 +503,10 @@ types and checks its 272-byte layout. `KExts.asm` uses only `R11` to
 check the table and target before tail-jumping. An unbound call raises
 `UndefExt`; a bound call preserves arguments and the stack.
 
-`LoadCompilerImports` in `Kernel/KLoad.UCPP` accepts only unique,
-module-owned relative exports within the payload. It validates the
+`LoadCompilerImports` in `Kernel/KLoad.UCPP` matches the 33 functions
+in one pass over the export records. It uses the field offsets checked
+in `KExts.UHPP` and accepts only unique, module-owned relative exports
+within the payload. It validates the
 full aligned status word and its initial zero value, along with all
 33 functions and `cmp`, before `KExts.UCPP` allocates the table in Adam's heap and
 publishes it once under `CMemLock`. The table uses Adam's heap. An

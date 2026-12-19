@@ -137,6 +137,8 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   for (const char *name:{"Mem32DevIns","Mem32DevInit","UncachedAliasAlloc","BIOSTotalMem"})
     verify_source(std::string("MN:")+name,"Kernel/Mem/MemPhysical.asm");
   verify_source("MN:BlkPoolsInit","Kernel/Mem/BlkPool.asm");
+  for (const char *name:{"LoadOneImport","LoadPass1","LoadPass2","LoadKernel"})
+    verify_source(std::string("MN:")+name,"Kernel/KLoad.asm");
   verify_source("MN:EdLiteUpdate","Kernel/EdLite.asm");
   for (const char *name:{"JobQueDel","JobCtrlInit","JobRunOne"})
     verify_source(std::string("MN:")+name,"Kernel/Job.asm");

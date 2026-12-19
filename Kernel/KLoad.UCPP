@@ -48,6 +48,8 @@ static_assert(offsetof(CLoadedModule, image) == 0 &&
               offsetof(CLoadedModule, started) == 33);
 
 extern "C" void CallModuleMain(const uint8_t *entry);
+extern "C" CHashGeneric *HashGenericAddCpp(const char *,int64_t,int64_t,int64_t,int64_t,CTask *);
+extern "C" void PrintCpp(const char *,int64_t,const uint64_t *);
 
 static bool LoadRecords(const uint8_t *image, const CBinFile &header,
                         CLoadRecord *records, size_t &count, bool allow_tail_abs)
@@ -97,40 +99,54 @@ static CHashExport *LoadExport(const char *name,uintptr_t value,CTask &task)
   return entry;
 }
 
+static CHashImport *LoadImport(const char *name,uint8_t *base,CTask &task)
+{
+  auto *entry=reinterpret_cast<CHashImport *>(CAlloc(sizeof(CHashImport),task.data_heap));
+  if (!entry)
+    return nullptr;
+  entry->sym.hash.str=StrNew(name,task.data_heap);
+  if (!entry->sym.hash.str) {
+    Free(entry);
+    return nullptr;
+  }
+  entry->sym.hash.type=HTT_IMPORT_SYS_SYM;
+  entry->module_base=base;
+  return entry;
+}
+
+static bool LoadPrepareRecord(CLoadRecord &rec,uint8_t *base,CTask &task)
+{
+  if (IsHeap(rec.type)) {
+    auto *hc = rec.type < IET_DATA_HEAP ? task.code_heap : task.data_heap;
+    rec.storage = MAlloc(rec.bytes, hc);
+    if (!rec.storage)
+      return false;
+    if (rec.type == IET_ZEROED_CODE_HEAP || rec.type == IET_ZEROED_DATA_HEAP)
+      MemSet(rec.storage, 0, rec.bytes);
+  }
+  if ((IsExport(rec.type) || IsHeap(rec.type)) && *rec.name) {
+    const auto value=
+        IsHeap(rec.type) ? reinterpret_cast<uintptr_t>(rec.storage)
+        : (rec.type & 1)
+            ? rec.value
+            : reinterpret_cast<uintptr_t>(base + rec.value);
+    rec.exported=LoadExport(rec.name,value,task);
+    if (!rec.exported)
+      return false;
+  }
+  if (IsImport(rec.type) && *rec.name) {
+    rec.imported=LoadImport(rec.name,base,task);
+    if (!rec.imported)
+      return false;
+  }
+  return true;
+}
+
 static bool LoadPrepare(CLoadedModule &module, CTask &task)
 {
-  for (size_t i = 0; i < module.count; i++) {
-    auto &rec = module.records[i];
-    if (IsHeap(rec.type)) {
-      auto *hc = rec.type < IET_DATA_HEAP ? task.code_heap : task.data_heap;
-      rec.storage = MAlloc(rec.bytes, hc);
-      if (!rec.storage)
-        return false;
-      if (rec.type == IET_ZEROED_CODE_HEAP || rec.type == IET_ZEROED_DATA_HEAP)
-        MemSet(rec.storage, 0, rec.bytes);
-    }
-    if ((IsExport(rec.type) || IsHeap(rec.type)) && *rec.name) {
-      const auto value=
-          IsHeap(rec.type) ? reinterpret_cast<uintptr_t>(rec.storage)
-          : (rec.type & 1)
-              ? rec.value
-              : reinterpret_cast<uintptr_t>(ModuleBase(module) + rec.value);
-      rec.exported=LoadExport(rec.name,value,task);
-      if (!rec.exported)
-        return false;
-    }
-    if (IsImport(rec.type) && *rec.name) {
-      rec.imported = reinterpret_cast<CHashImport *>(
-          CAlloc(sizeof(CHashImport), task.data_heap));
-      if (!rec.imported)
-        return false;
-      rec.imported->sym.hash.str = StrNew(rec.name, task.data_heap);
-      if (!rec.imported->sym.hash.str)
-        return false;
-      rec.imported->sym.hash.type = HTT_IMPORT_SYS_SYM;
-      rec.imported->module_base = ModuleBase(module);
-    }
-  }
+  for (size_t i=0;i<module.count;i++)
+    if (!LoadPrepareRecord(module.records[i],ModuleBase(module),task))
+      return false;
   return true;
 }
 
@@ -144,22 +160,6 @@ static void LoadImportField(uint8_t *base, uint8_t type, uint32_t offset,
   if (!(type & 1))
     address -= reinterpret_cast<uintptr_t>(target) + width;
   MemCpy(target, &address, width);
-}
-
-// Kernel/KLoad.HC::LoadOneImport. A HolyC caller can create a CHashImport
-// directly. Only the first patch in the group carries the symbol name.
-static void LoadOneImport(const CHashImport &entry, uint64_t address)
-{
-  auto *src = entry.module_header_entry;
-  if (!src || !IsImport(*src))
-    return;
-  const auto *name = reinterpret_cast<const char *>(src + 5);
-  auto *next = src + 6 + StrLen(name);
-  LoadImportField(entry.module_base, *src, ReadWidth(src + 1, 4), address);
-  while (IsImport(*next) && !next[5]) {
-    LoadImportField(entry.module_base, *next, ReadWidth(next + 1, 4), address);
-    next += 6;
-  }
 }
 
 static CHash *FindLinkSymbol(const char *name, CHashTable *table)
@@ -183,13 +183,53 @@ static uint64_t LinkAddress(const CHash &symbol)
   return reinterpret_cast<const CHashExport *>(&symbol)->val;
 }
 
-static void SysSymImportsResolve(const char *name, CHashTable *table)
+// Unnamed continuations share the first record's symbol. Leave the cursor
+// on the next named record or the terminator for the caller.
+static const uint8_t *LoadOneImport(const uint8_t *src,uint8_t *base,const CHash *symbol,
+                                    bool raw=false)
+{
+  const auto address=symbol ? LinkAddress(*symbol) : 0;
+  do {
+    if (symbol && IsImport(*src))
+      LoadImportField(base,*src,ReadWidth(src+1,4),address);
+    src+=6+StrLen(reinterpret_cast<const char *>(src+5));
+  } while (*src && (raw || IsImport(*src)) && !src[5]);
+  return src;
+}
+
+extern "C" void LoadOneImportCpp(const uint8_t **_src,uint8_t *base,int64_t flags)
+{
+  auto *src=*_src;
+  while (*src && !src[5])
+    src+=6;
+  if (*src) {
+    auto *task=CurrentTask();
+    auto *name=reinterpret_cast<const char *>(src+5);
+    auto *symbol=HashFind(name,task->hash_table,~HTT_IMPORT_SYS_SYM);
+    if (!symbol) {
+      if (!(flags&LDF_SILENT)) {
+        uint64_t arg=reinterpret_cast<uintptr_t>(name);
+        PrintCpp("Unresolved Reference:%s\n",1,&arg);
+      }
+      if (auto *entry=LoadImport(name,base,*task)) {
+        entry->module_header_entry=src;
+        HashAdd(&entry->sym.hash,task->hash_table);
+      }
+    }
+    src=LoadOneImport(src,base,symbol,true);
+  }
+  *_src=src;
+}
+
+static void SysSymImportsResolve(const char *name,CHashTable *table,bool raw=false)
 {
   while (auto *entry = HashSingleTableFind(name, table, HTT_IMPORT_SYS_SYM)) {
     auto *symbol = FindLinkSymbol(name, table);
     if (!symbol)
       return;
-    LoadOneImport(*reinterpret_cast<CHashImport *>(entry), LinkAddress(*symbol));
+    auto *pending=reinterpret_cast<CHashImport *>(entry);
+    if (pending->module_header_entry && IsImport(*pending->module_header_entry))
+      LoadOneImport(pending->module_header_entry,pending->module_base,symbol,raw);
     entry->type = HTT_INVALID;
   }
 }
@@ -197,7 +237,7 @@ static void SysSymImportsResolve(const char *name, CHashTable *table)
 extern "C" void SysSymImportsResolveCpp(const char *name, int64_t)
 {
   if (name)
-    SysSymImportsResolve(name, CurrentTask()->hash_table);
+    SysSymImportsResolve(name,CurrentTask()->hash_table,true);
 }
 
 extern "C" const uint8_t __kernel_image_limit[];
@@ -265,26 +305,74 @@ bool LoadKernel(CTask &task)
   return ok;
 }
 
+static void LoadApply(CLoadRecord &rec,uint8_t *base,CHashTable *table,unsigned flags,bool raw)
+{
+  if (rec.exported) {
+    HashAdd(&rec.exported->sym.hash, table);
+    rec.exported = nullptr;
+    if (IsExport(rec.type))
+      SysSymImportsResolve(rec.name,table,raw);
+  }
+  if (rec.offsets && (rec.type != IET_ABS_ADDR || !(flags & LDF_NO_ABSS))) {
+    size_t width = rec.type >= IET_DATA_HEAP ? 8 : 4;
+    uint64_t addend = reinterpret_cast<uintptr_t>(
+        rec.type == IET_ABS_ADDR ? base : rec.storage);
+    for (uint32_t j = 0; j < rec.value; j++) {
+      auto *dest = base + ReadWidth(rec.offsets + size_t{j} * 4, 4);
+      uint64_t value = ReadWidth(dest, width) + addend;
+      MemCpy(dest, &value, width);
+    }
+  }
+}
+
+// HolyC supplies a patch cursor directly. File loads validate the complete
+// table and prepare all its allocations before applying the same records.
+extern "C" void LoadPass1Cpp(const uint8_t *src,uint8_t *base,int64_t flags)
+{
+  auto *task=CurrentTask();
+  while (*src) {
+    if (IsImport(*src)) {
+      LoadOneImportCpp(&src,base,flags);
+      continue;
+    }
+    CLoadRecord rec{};
+    rec.type=*src++;
+    rec.value=ReadWidth(src,4);
+    rec.name=reinterpret_cast<const char *>(src+4);
+    src+=5+StrLen(rec.name);
+    if (IsHeap(rec.type)) {
+      const auto width=rec.type>=IET_DATA_HEAP ? 8 : 4;
+      rec.bytes=ReadWidth(src,width);
+      src+=width;
+    }
+    if (IsHeap(rec.type) || rec.type==IET_ABS_ADDR) {
+      rec.offsets=src;
+      src+=size_t{rec.value}*4;
+    }
+    if (!LoadPrepareRecord(rec,base,*task)) {
+      Free(rec.storage);
+      return;
+    }
+    LoadApply(rec,base,task->hash_table,flags,true);
+  }
+}
+
 static void LoadPass1(CLoadedModule &module, CHashTable *table, unsigned flags)
 {
   auto *base = ModuleBase(module);
   for (size_t i = 0; i < module.count; i++) {
     auto &rec = module.records[i];
-    if (rec.exported) {
-      HashAdd(&rec.exported->sym.hash, table);
-      rec.exported = nullptr;
-      if (IsExport(rec.type))
-        SysSymImportsResolve(rec.name, table);
-    }
+    if (rec.exported || rec.offsets)
+      LoadApply(rec,base,table,flags,false);
     if (rec.imported) {
       if (auto *entry = FindLinkSymbol(rec.name, table)) {
-        auto address = LinkAddress(*entry);
-        LoadImportField(base, rec.type, rec.value, address);
-        while (i + 1 < module.count) {
-          const auto &site = module.records[i + 1];
+        const auto address=LinkAddress(*entry);
+        LoadImportField(base,rec.type,rec.value,address);
+        while (i+1<module.count) {
+          const auto &site=module.records[i+1];
           if (!IsImport(site.type) || *site.name)
             break;
-          LoadImportField(base, site.type, site.value, address);
+          LoadImportField(base,site.type,site.value,address);
           ++i;
         }
         HashDel(&rec.imported->sym.hash);
@@ -297,16 +385,6 @@ static void LoadPass1(CLoadedModule &module, CHashTable *table, unsigned flags)
           SerialPutS(rec.name);
           SerialPutS("\r\n");
         }
-      }
-    }
-    if (rec.offsets && (rec.type != IET_ABS_ADDR || !(flags & LDF_NO_ABSS))) {
-      size_t width = rec.type >= IET_DATA_HEAP ? 8 : 4;
-      uint64_t addend = reinterpret_cast<uintptr_t>(
-          rec.type == IET_ABS_ADDR ? base : rec.storage);
-      for (uint32_t j = 0; j < rec.value; j++) {
-        auto *dest = base + ReadWidth(rec.offsets + size_t{j} * 4, 4);
-        uint64_t value = ReadWidth(dest, width) + addend;
-        MemCpy(dest, &value, width);
       }
     }
   }
@@ -391,48 +469,77 @@ bool LoadCompilerImports(CLoadedModule &module, const int64_t *&status)
   if (payload > UINTPTR_MAX - reinterpret_cast<uintptr_t>(ModuleBase(module)))
     return false;
 
-  CCompilerImports imports{};
-#define COMPILER_BIND(name)                                                    \
-  do {                                                                         \
-    imports.name = reinterpret_cast<decltype(imports.name)>(                   \
-        CompilerExport(module, "__unholyos_sysv." #name, 1, payload));         \
-    if (!imports.name)                                                         \
-      return false;                                                            \
-  } while (false)
-  COMPILER_BIND(AsmHashLoad);
-  COMPILER_BIND(LexStmt2Bin);
-  COMPILER_BIND(ExePutS);
-  COMPILER_BIND(ClassMemberLstDel);
-  COMPILER_BIND(CmpAsmHashLoad);
-  COMPILER_BIND(LexSourceInit);
-  COMPILER_BIND(LexSourceDel);
-  COMPILER_BIND(Lex);
-  COMPILER_BIND(LexTypedExpression2Bin);
-  COMPILER_BIND(MemberMetaDataCpp);
-  COMPILER_BIND(AsmHashFind);
-  COMPILER_BIND(CmpAsmHashNew);
-  COMPILER_BIND(LexAttachDoc);
-  COMPILER_BIND(LexRaw);
-  COMPILER_BIND(LexExpression2Bin);
-  COMPILER_BIND(ExeFile);
-  COMPILER_BIND(LexExceptReport);
-  COMPILER_BIND(EdCodeToolsCpp);
-  COMPILER_BIND(DocSpriteResourceCpp);
-  COMPILER_BIND(DocKeyCommandCpp);
-  COMPILER_BIND(DocPlainToggleCpp);
-  COMPILER_BIND(DocPickNameCpp);
-  COMPILER_BIND(EdInsWidgetWizCpp);
-  COMPILER_BIND(MakeAdam);
-  COMPILER_BIND(DocRecalcHexCpp);
-  COMPILER_BIND(DocHexXYCpp);
-  COMPILER_BIND(EdHexInsCpp);
-  COMPILER_BIND(DocDump);
-  COMPILER_BIND(MakeHome);
-  COMPILER_BIND(CmpCtrlNew);
-  COMPILER_BIND(CmpCtrlDelCpp);
-  COMPILER_BIND(ExeCmdLineRun);
-  COMPILER_BIND(MenuParseCpp);
+  // The C++ imports share a prefix. Scan the patch records once for the
+  // functions, keeping their offsets tied to the checked ABI in KExts.UHPP.
+  static constexpr char prefix[]="__unholyos_sysv.";
+  static constexpr struct __attribute__((packed)) {
+    const char *name;
+    uint16_t offset;
+  } bindings[]{
+#define COMPILER_BIND(name) {#name,offsetof(CCompilerImports,name)}
+    COMPILER_BIND(AsmHashLoad),
+    COMPILER_BIND(LexStmt2Bin),
+    COMPILER_BIND(ExePutS),
+    COMPILER_BIND(ClassMemberLstDel),
+    COMPILER_BIND(CmpAsmHashLoad),
+    COMPILER_BIND(LexSourceInit),
+    COMPILER_BIND(LexSourceDel),
+    COMPILER_BIND(Lex),
+    COMPILER_BIND(LexTypedExpression2Bin),
+    COMPILER_BIND(MemberMetaDataCpp),
+    COMPILER_BIND(AsmHashFind),
+    COMPILER_BIND(CmpAsmHashNew),
+    COMPILER_BIND(LexAttachDoc),
+    COMPILER_BIND(LexRaw),
+    COMPILER_BIND(LexExpression2Bin),
+    COMPILER_BIND(ExeFile),
+    COMPILER_BIND(LexExceptReport),
+    COMPILER_BIND(EdCodeToolsCpp),
+    COMPILER_BIND(DocSpriteResourceCpp),
+    COMPILER_BIND(DocKeyCommandCpp),
+    COMPILER_BIND(DocPlainToggleCpp),
+    COMPILER_BIND(DocPickNameCpp),
+    COMPILER_BIND(EdInsWidgetWizCpp),
+    COMPILER_BIND(MakeAdam),
+    COMPILER_BIND(DocRecalcHexCpp),
+    COMPILER_BIND(DocHexXYCpp),
+    COMPILER_BIND(EdHexInsCpp),
+    COMPILER_BIND(DocDump),
+    COMPILER_BIND(MakeHome),
+    COMPILER_BIND(CmpCtrlNew),
+    COMPILER_BIND(CmpCtrlDelCpp),
+    COMPILER_BIND(ExeCmdLineRun),
+    COMPILER_BIND(MenuParseCpp),
 #undef COMPILER_BIND
+  };
+  constexpr size_t count=sizeof(bindings)/sizeof(*bindings);
+  static_assert(count<64 && (count+1)*sizeof(uintptr_t)==sizeof(CCompilerImports));
+  CCompilerImports imports{};
+  uint64_t found=0;
+  for (size_t i=0;i<module.count;i++) {
+    const auto &rec=module.records[i];
+    if ((!IsExport(rec.type) && !IsHeap(rec.type)) ||
+        StrNCmpCpp(rec.name,prefix,sizeof(prefix)-1))
+      continue;
+    auto *name=rec.name+sizeof(prefix)-1;
+    for (size_t j=0;j<count;j++) {
+      if (*name!=*bindings[j].name ||
+          StrCmpCpp(reinterpret_cast<const uint8_t *>(name),
+                    reinterpret_cast<const uint8_t *>(bindings[j].name)))
+        continue;
+      auto bit=uint64_t{1}<<j;
+      if ((found&bit) || (rec.type!=IET_REL32_EXPORT && rec.type!=IET_REL64_EXPORT) ||
+          rec.value>=payload)
+        return false;
+      auto address=ModuleBase(module)+rec.value;
+      __builtin_memcpy(reinterpret_cast<uint8_t *>(&imports)+bindings[j].offset,
+                       &address,sizeof(address));
+      found|=bit;
+      break;
+    }
+  }
+  if (found!=(uint64_t{1}<<count)-1)
+    return false;
 
   auto cmp_addr = CompilerExport(module, "cmp", sizeof(CCmpGlbls), payload);
   if (cmp_addr % alignof(CCmpGlbls))
@@ -639,4 +746,12 @@ extern "C" CBinFile *LoadCpp(const char *filename, int64_t ld_flags,
   if (error == LOAD_BAD_IMAGE)
     RaiseHolyC(0x6C75646F4D6E6942ULL); // BinModul
   return module ? reinterpret_cast<CBinFile *>(module->image) : nullptr;
+}
+
+extern "C" void LoadKernelCpp()
+{
+  HashGenericAddCpp("/Kernel/Kernel",HTT_MODULE|HTF_PUBLIC,
+                    MEM_BOOT_BASE-BIN_HEADER_SIZE,0,0,CurrentTask());
+  LoadPass1Cpp(reinterpret_cast<const uint8_t *>(SYS_BOOT_PATCH_TABLE_BASE),
+               reinterpret_cast<uint8_t *>(MEM_BOOT_BASE),LDF_NO_ABSS|LDF_SILENT);
 }
