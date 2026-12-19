@@ -601,13 +601,29 @@ struct CRedSeaDirBuf
   CRedSeaDirBuf &operator=(const CRedSeaDirBuf &) = delete;
 };
 
-static bool RedSeaEntryWrite(const CDrv &dv, uint64_t pos,
-                              const CRedSeaDirEntry &entry)
+static bool RedSeaBlkWrite(CDrv &dv,const void *buf,uint64_t blk,uint64_t cnt=1)
 {
-  return !(pos % sizeof(entry)) &&
-         RedSeaExtent(dv, pos / BLK_SIZE, BLK_SIZE) &&
-         BlkDevWriteBytes(*dv.bd, reinterpret_cast<const uint8_t *>(&entry),
-                          pos, sizeof(entry));
+  auto *data=static_cast<const uint8_t *>(buf);
+  // A staged RAM or image drive has no persistent cache key yet.
+  if (dv.dv_signature!=DRV_SIGNATURE_VAL)
+    return BlkDevWriteBytes(*dv.bd,data,blk*BLK_SIZE,cnt*BLK_SIZE);
+  return BlkWriteCpp(&dv,data,blk,cnt);
+}
+
+static bool RedSeaEntryWrite(CDrv &dv,uint64_t pos,const CRedSeaDirEntry &entry)
+{
+  uint64_t blk=pos/BLK_SIZE;
+  if (pos%sizeof(entry) || !RedSeaExtent(dv,blk,BLK_SIZE))
+    return false;
+  if (dv.dv_signature!=DRV_SIGNATURE_VAL || !(dv.bd->flags&BDF_READ_CACHE) ||
+      !DskCacheEnabled())
+    return BlkDevWriteBytes(*dv.bd,reinterpret_cast<const uint8_t *>(&entry),
+                            pos,sizeof(entry));
+  uint8_t sector[BLK_SIZE];
+  if (!BlkReadCpp(&dv,sector,blk,1))
+    return false;
+  MemCpy(sector+pos%BLK_SIZE,&entry,sizeof(entry));
+  return BlkWriteCpp(&dv,sector,blk,1);
 }
 
 static uint64_t RedSeaEntryPos(CRedSeaDir dir, uint64_t index)
@@ -684,9 +700,8 @@ static bool RedSeaDirGrow(CDrv &dv, CRedSeaDir &dir, CRedSeaDirEntry *head)
   }
   head->size = bytes + BLK_SIZE;
   head->clus = cluster;
-  bool okay = BlkDevWriteBytes(*dv.bd, reinterpret_cast<const uint8_t *>(head),
-                               cluster * BLK_SIZE, bytes) &&
-              BlkWriteZero(dv, cluster + blocks, 1);
+  bool okay=RedSeaBlkWrite(dv,head,cluster,blocks) &&
+            BlkWriteZero(dv,cluster+blocks,1,true);
   if (okay) {
     if (dir.parent_pos) {
       parent.clus = cluster;
@@ -699,21 +714,18 @@ static bool RedSeaDirGrow(CDrv &dv, CRedSeaDir &dir, CRedSeaDirEntry *head)
       }
     } else {
       boot.root_clus = cluster;
-      okay = BlkDevWriteBytes(*dv.bd, reinterpret_cast<const uint8_t *>(&boot),
-                               uint64_t(dv.drv_offset) * BLK_SIZE, sizeof(boot));
+      okay=RedSeaBlkWrite(dv,&boot,dv.drv_offset);
       if (okay)
         dv.root_clus = cluster;
       else {
         boot.root_clus = dir.cluster;
-        BlkDevWriteBytes(*dv.bd, reinterpret_cast<const uint8_t *>(&boot),
-                         uint64_t(dv.drv_offset) * BLK_SIZE, sizeof(boot));
+        RedSeaBlkWrite(dv,&boot,dv.drv_offset);
       }
     }
   }
   if (!okay) {
     head[0] = old_head;
-    BlkDevWriteBytes(*dv.bd, reinterpret_cast<const uint8_t *>(head),
-                     dir.cluster * BLK_SIZE, bytes);
+    RedSeaBlkWrite(dv,head,dir.cluster,blocks);
     RedSeaMark(dv, cluster, blocks + 1, false);
     RedSeaMark(dv, dir.cluster, blocks, true);
     return false;
@@ -730,13 +742,12 @@ static bool RedSeaWriteData(CDrv &dv, uint64_t cluster, const uint8_t *data,
   if (!data || !RedSeaExtent(dv, cluster, size))
     return false;
   uint64_t bytes = size / BLK_SIZE * BLK_SIZE;
-  if (bytes && !BlkDevWriteBytes(*dv.bd, data, cluster * BLK_SIZE, bytes))
+  if (bytes && !RedSeaBlkWrite(dv,data,cluster,bytes/BLK_SIZE))
     return false;
   if (bytes != size) {
     uint8_t sector[BLK_SIZE]{};
     MemCpy(sector, data + bytes, size - bytes);
-    return BlkDevWriteBytes(*dv.bd, sector, cluster * BLK_SIZE + bytes,
-                            sizeof(sector));
+    return RedSeaBlkWrite(dv,sector,cluster+bytes/BLK_SIZE);
   }
   return true;
 }
@@ -809,9 +820,8 @@ static uint64_t RedSeaDirNew(CDrv &dv, CRedSeaDir &dir, CRedSeaDirEntry &entry,
     CRedSeaDirEntry child[BLK_SIZE / sizeof(CRedSeaDirEntry)]{};
     child[0] = entry;
     child[1] = {entry.attr, "..", dir.cluster, 0, entry.datetime};
-    okay = BlkWriteZero(dv, cluster + 1, blocks - 1) &&
-           BlkDevWriteBytes(*dv.bd, reinterpret_cast<const uint8_t *>(child),
-                            cluster * BLK_SIZE, sizeof(child));
+    okay = BlkWriteZero(dv,cluster+1,blocks-1,true) &&
+           RedSeaBlkWrite(dv,child,cluster);
   } else if (blocks && !reserve)
     okay = RedSeaWriteData(dv, cluster, data, entry.size);
   if (!okay) {
@@ -984,8 +994,7 @@ extern "C" uint64_t RedSeaDirNewCpp(CDrv *dv, const char *cur_dir,
   if (!dirs)
     return false;
   {
-    CDiskLock lock(*dv);
-    DskCacheInvalidateDevice(dv->bd);
+    CDiskLock lock(*dv,CDiskLock::Mode::Ownership);
     size_t depth;
     if (RedSeaNativeWriteReady(*dv) &&
         RedSeaDirPath(*dv, cur_dir, dirs, depth))
@@ -1030,8 +1039,7 @@ static bool RedSeaStreamDir(CDrv &dv, const char *path, CRedSeaDir &dir,
 bool RedSeaStreamPrepare(CDrv &dv, const char *path, CDirEntry &de, int64_t cnt,
                          bool dvd_align)
 {
-  CDiskLock lock(dv);
-  DskCacheInvalidateDevice(dv.bd);
+  CDiskLock lock(dv,CDiskLock::Mode::Ownership);
   if (!RedSeaNativeWriteReady(dv))
     return false;
   CRedSeaDir dir;
@@ -1065,8 +1073,7 @@ bool RedSeaStreamPrepare(CDrv &dv, const char *path, CDirEntry &de, int64_t cnt,
 
 bool RedSeaStreamCommit(CDrv &dv, const char *path, CDirEntry &de, bool new_file)
 {
-  CDiskLock lock(dv);
-  DskCacheInvalidateDevice(dv.bd);
+  CDiskLock lock(dv,CDiskLock::Mode::Ownership);
   if (!RedSeaNativeWriteReady(dv))
     return false;
   CRedSeaDir dir;
@@ -1095,8 +1102,7 @@ static uint64_t RedSeaWrite(CDrv &dv, const char *path, const uint8_t *data,
 {
   if (!path || *path++ != '/' || (attr & RS_ATTR_DIR))
     return 0;
-  CDiskLock lock(dv);
-  DskCacheInvalidateDevice(dv.bd);
+  CDiskLock lock(dv,CDiskLock::Mode::Ownership);
   if (!RedSeaNativeWriteReady(dv) || size > uint64_t(dv.size) * BLK_SIZE)
     return 0;
   CRedSeaDir dir{uint64_t(dv.root_clus), 0};
@@ -1151,8 +1157,7 @@ static uint64_t RedSeaWrite(CDrv &dv, const char *path, const uint8_t *data,
 int64_t RedSeaFilesDel(CDrv &dv, const char *cur_dir, const char *mask,
                       uint64_t flags, bool del_dir, bool print_msg)
 {
-  CDiskLock lock(dv);
-  DskCacheInvalidateDevice(dv.bd);
+  CDiskLock lock(dv,CDiskLock::Mode::Ownership);
   if (!RedSeaNativeWriteReady(dv))
     return 0;
   uint64_t cluster;

@@ -2,7 +2,7 @@
 
 constexpr int64_t ZERO_BUF_SIZE=2048;
 
-bool BlkWriteZero(CDrv &dv, uint64_t blk, uint64_t cnt)
+bool BlkWriteZero(CDrv &dv,uint64_t blk,uint64_t cnt,bool cache)
 {
   if (!dv.bd || dv.drv_offset < 0 || dv.size <= 0 ||
       blk < uint64_t(dv.drv_offset) || cnt > uint64_t(dv.size) ||
@@ -17,10 +17,12 @@ bool BlkWriteZero(CDrv &dv, uint64_t blk, uint64_t cnt)
   bool res = true;
   while (cnt) {
     uint64_t n = cnt < ZERO_BUF_SIZE ? cnt : ZERO_BUF_SIZE;
-    if (!BlkDevWriteBytes(*dv.bd, z, blk * BLK_SIZE, n * BLK_SIZE)) {
-      res = false;
+    if (cache && dv.dv_signature==DRV_SIGNATURE_VAL)
+      res=BlkWriteCpp(&dv,z,blk,n);
+    else
+      res=BlkDevWriteBytes(*dv.bd,z,blk*BLK_SIZE,n*BLK_SIZE);
+    if (!res)
       break;
-    }
     blk += n;
     cnt -= n;
   }
