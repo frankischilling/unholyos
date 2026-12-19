@@ -1595,7 +1595,8 @@ struct CMsStateGlbls
   uint64_t speed;
   int64_t timestamp;
   uint64_t dbl_time, left_dbl_time, right_dbl_time;
-  bool lb, rb, show, has_wheel, left_dbl, left_down_sent, right_dbl,
+  uint8_t lb, rb;
+  bool show, has_wheel, left_dbl, left_down_sent, right_dbl,
        right_down_sent;
 };
 
@@ -1679,6 +1680,7 @@ static_assert(sizeof(CMsHardStateGlbls) == 131 &&
 static_assert(sizeof(CMsStateGlbls) == 168 &&
               offsetof(CMsStateGlbls, scale) == 96 &&
               offsetof(CMsStateGlbls, lb) == 160 &&
+              offsetof(CMsStateGlbls, rb) == 161 &&
               offsetof(CMsStateGlbls, left_dbl) == 164 &&
               offsetof(CMsStateGlbls, left_down_sent) == 165 &&
               offsetof(CMsStateGlbls, right_dbl) == 166 &&

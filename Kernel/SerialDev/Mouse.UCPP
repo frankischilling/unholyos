@@ -36,7 +36,17 @@ extern "C" void GridInitCpp()
   ms_grid.show = ms_grid.snap = ms_grid.coord = false;
 }
 
-extern "C" void MsUpdate(int64_t x, int64_t y, int64_t z, bool l, bool r)
+// Kernel/KUtils.HC::_LBEQU tests the whole value and updates one bit atomically.
+template<unsigned bit>
+static void MsButtonBit(uint8_t down)
+{
+  if (down)
+    asm volatile("lock btsq %1,%0" : "+m"(kbd.scan_code) : "i"(bit) : "cc","memory");
+  else
+    asm volatile("lock btrq %1,%0" : "+m"(kbd.scan_code) : "i"(bit) : "cc","memory");
+}
+
+extern "C" void MsUpdate(int64_t x, int64_t y, int64_t z, uint8_t l, uint8_t r)
 {
   ms.presnap.x = ScalePos(x, ms.scale.x) + ms.offset.x;
   ms.presnap.y = ScalePos(y, ms.scale.y) + ms.offset.y;
@@ -68,8 +78,8 @@ extern "C" void MsUpdate(int64_t x, int64_t y, int64_t z, bool l, bool r)
   }
   ms.lb = l;
   ms.rb = r;
-  kbd.scan_code = (kbd.scan_code & ~int64_t(SCF_MS_L_DOWN | SCF_MS_R_DOWN)) |
-                  (l ? SCF_MS_L_DOWN : 0) | (r ? SCF_MS_R_DOWN : 0);
+  MsButtonBit<SCf_MS_L_DOWN>(ms.lb);
+  MsButtonBit<SCf_MS_R_DOWN>(ms.rb);
 }
 
 extern "C" void MsHardSet(int64_t x, int64_t y, int64_t z, int64_t l, int64_t r);
