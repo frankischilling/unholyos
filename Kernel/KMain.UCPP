@@ -190,6 +190,7 @@ extern "C" void KMainCpp()
 {
   OutU8(0x61, InU8(0x61) & ~3);
   asm volatile("movq %%fs:0,%0" : "=r"(adam_task));
+  FontCyrillicInit();
   if (sys_efi.dvd)
     BootSerialReport(sys_efi.bytes?"EFI live DVD\r\n":"EFI hard drive\r\n");
   if (!BlkPoolsInit()) {

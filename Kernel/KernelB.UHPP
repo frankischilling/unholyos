@@ -310,6 +310,8 @@ extern "C" int64_t CallHolyC4(uintptr_t function, uint64_t arg1, uint64_t arg2,
 extern "C" int64_t CallHolyC5(uintptr_t function, uint64_t arg1, uint64_t arg2,
                               uint64_t arg3, uint64_t arg4, uint64_t arg5);
 
+extern const char *sys_pos_pows_lets,*sys_neg_pows_lets;
+extern const char *sys_pos_pows_lst,*sys_neg_pows_lst;
 constexpr uint64_t STR_PRINT_ERROR = 0x746E697250727453;    // StrPrint
 constexpr uint64_t UNDEF_DEFINE_ERROR = 0x6665446665646E55; // UndefDef
 
@@ -387,6 +389,7 @@ bool WallPaperInit();
 extern "C" void TaskDerivedValsUpdateCpp(CTask *task, uint8_t update_z_buf);
 bool WinInit();
 extern uint64_t sys_font_std[256],sys_font_cyrillic[256];
+void FontCyrillicInit();
 extern "C" void WinDerivedValsUpdate(CTask *task);
 extern "C" bool WinInside(int64_t x,int64_t y,CTask *task,int64_t border);
 void TaskLock(CTask *task);
