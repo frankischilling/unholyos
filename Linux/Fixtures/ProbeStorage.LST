@@ -1,3 +1,4 @@
+DeviceSetupProbe
 AtaWriteRejectProbe
 AtaRecoveryProbe
 AtaRawBlocksProbe

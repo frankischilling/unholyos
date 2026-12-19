@@ -200,6 +200,28 @@ the corresponding native source paths on the DVD. See
 [Percent signs in HolyC paths](DrivePaths.md) for the order of drive
 validation, directory lookup and filename formatting.
 
+## Device setup from HolyC
+
+The DVD port prompt calls `SysGetI64` to read a hexadecimal number.
+`BlkDevLockFwdingSet` saves the first other ATA or ATAPI device on
+the same command port. For a file image it saves the block device
+named by the first byte of the absolute path. The lock code follows
+these pointers when it acquires the controller.
+
+The raw `DrvTypeSet` entry changes the active byte and the partition
+type in a single table sector. It starts at `first_drv_let` and skips
+extended links when counting drive letters. In the test image the
+three partitions have `prt_num` values 0, 2 and 4 but map to consecutive
+letters C, D and E. RedSea selects type `0x88`, FAT32 selects `0x0B`
+and an invalid file system type raises `Drv` at the selected entry.
+
+`make test-ata-partitions` runs `DeviceSetupProbe.HC` before and after
+a cold boot. The probe calls the three exports through typed pointers,
+edits a hexadecimal port number with Backspace and compares each
+512-byte table with the expected bytes after each change. It restores
+the original sectors on the test disk. The host then compares the
+entire disk with the saved image from the first boot.
+
 ## Drive and controller ownership
 
 `Kernel/BlkDev/DskDrv.HC::DrvUnlock` releases the block device first.

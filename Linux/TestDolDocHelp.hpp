@@ -360,7 +360,10 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
     verify_source(std::string("MN:")+name,"Doc/Source/Kernel/BlkDev/DskATAId.HC.Z");
   for (const char *name:{"BootDVDProbe","BootDVDProbeAll","ATARepEntry","ATARepExitAllApplications"})
     verify_source(std::string("MN:")+name,"Kernel/BlkDev/DskATAId.asm");
+  verify_source("MN:BlkDevLockFwdingSet","Kernel/BlkDev/DskAddDev.asm");
+  verify_source("MN:SysGetI64","Kernel/BlkDev/DskAddDev.asm");
   verify_source("MN:GetBaseUnit","Kernel/BlkDev/DskAddDev.asm");
+  verify_source("MN:DrvTypeSet","Kernel/BlkDev/DskFmt.asm");
   test.enter_setup(R"(Ed("FF:::/Kernel/BlkDev/DskATAId.UCPP,ATARepEntry");)");
   test.wait_text("void ATARepEntry(int64_t base0");
   test.key("shift-esc");
