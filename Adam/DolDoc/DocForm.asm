@@ -7,6 +7,7 @@ GLOBAL DocMenuEndTaskCBHC,DocMenuTryHC,DocMenuHC,PopUpMenuHC,PopUpFormHC
 EXTERN DocFormFwdCpp,DocFormBwdCpp,DocDataFmtCpp,DocDataScanCpp,DocFormCpp
 EXTERN DocMenuEndTaskCBCpp,DocMenuTryCpp,DocMenuCpp,PopUpMenuCpp,PopUpFormCpp
 
+HC_KERNEL_FRAMES EXTERN
 HOLYC_CPP DocFormFwdHC,DocFormFwdCpp,2
 HOLYC_CPP DocFormBwdHC,DocFormBwdCpp,2
 HOLYC_CPP DocDataFmtHC,DocDataFmtCpp,3

@@ -18,8 +18,7 @@ EXTERN WinTileVertCpp,WinMaxCpp,WinBorderCpp
 
 SECTION .text
 BITS 64
-HC_RETURN_TABLE 3
-%define HC_SHARED_RETURNS
+HC_KERNEL_FRAMES EXTERN
 HOLYC_CPP DrawProgressBarsHC,DrawProgressBars,1
 HOLYC_CPP DrawWinGridHC,DrawWinGrid,1
 HOLYC_CPP WinGridHC,WinGridCpp,1
@@ -37,8 +36,8 @@ HOLYC_CPP WinRefocusHC,WinRefocusCpp,1
 HOLYC_CPP WinOnTopWindowsHC,WinOnTopWindows,0
 HOLYC_CPP WinToTopHC,WinToTopCpp,2
 HOLYC_CPP WinFocusHC,WinFocusCpp,1
-HOLYC_CPP WinHorzHC,WinHorzCpp,3
-HOLYC_CPP WinVertHC,WinVertCpp,3
+HOLYC_CPP WinHorzHC,WinHorzCpp,3,1
+HOLYC_CPP WinVertHC,WinVertCpp,3,1
 HOLYC_CPP WinTileHorzHC,WinTileHorzCpp,0
 HOLYC_CPP WinTileVertHC,WinTileVertCpp,0
 HOLYC_CPP WinMaxHC,WinMaxCpp,1

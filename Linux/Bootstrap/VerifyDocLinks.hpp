@@ -131,7 +131,14 @@ static void VerifyDocLinks(const CFiles &dvd)
   check("Doc/Source/Kernel/BlkDev/DskAddDev.HC,170","DrvEnable");
   check("Doc/Source/Kernel/BlkDev/DskAddDev.HC,27","BlkDevAdd");
   check("Doc/Source/Kernel/BlkDev/DskAddDev.HC,186","GetBaseUnit");
+  check("Doc/Source/Kernel/BlkDev/DskATA.HC,24","ATAWaitNotBUSY");
+  check("Doc/Source/Kernel/BlkDev/DskATA.HC,36","ATAWaitDRQ");
+  check("Doc/Source/Kernel/BlkDev/DskATA.HC,48","ATANop");
   check("Doc/Source/Kernel/BlkDev/DskATA.HC,144","ATAPIStartStop");
+  check("Doc/Source/Kernel/BlkDev/DskATA.HC,163","ATAGetDevId");
+  check("Doc/Source/Kernel/BlkDev/DskATA.HC,194","ATAReadNativeMax");
+  check("Doc/Source/Kernel/BlkDev/DskATA.HC,257","ATAPIReadCapacity");
+  check("Doc/Source/Kernel/BlkDev/DskATA.HC,337","ATAPIWaitReady");
   check("Doc/Source/Kernel/BlkDev/DskATA.HC,353","ATAReadBlks");
   check("Doc/Source/Kernel/BlkDev/DskATA.HC,376","ATAProbe");
   check("Doc/Source/Kernel/BlkDev/DskATA.HC,464","ATAWriteBlks");
@@ -666,7 +673,9 @@ static void VerifyDocLinks(const CFiles &dvd)
   disk_source("DskPrt","Adam/ABlkDev/DskPrt");
   for (const char *name:{"Mount2","Mount","Unmount","MountFile"})
     disk_source(name,"Adam/ABlkDev/Mount");
-  for (const char *name:{"ATAPIStartStop","ATAReadBlks","ATAProbe","ATAWriteBlks"})
+  for (const char *name:{"ATAWaitNotBUSY","ATAWaitDRQ","ATANop","ATAPIStartStop",
+                         "ATAGetDevId","ATAReadNativeMax","ATAPIReadCapacity","ATAPIWaitReady",
+                         "ATAReadBlks","ATAProbe","ATAWriteBlks"})
     disk_source(name,"Kernel/BlkDev/DskATA");
   for (const char *name:{"ATARep","ATARepFind","ATAIDDrvs","ATAMount","MountIDEAuto"})
     disk_source(name,"Kernel/BlkDev/DskATAId");

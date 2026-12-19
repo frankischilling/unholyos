@@ -394,7 +394,12 @@ message adapters in `Kernel/SerialDev/`. The kernel also shares these
 frames across `Adam/ABlkDev/ADskA.asm` and `ADskB.asm`, the disk installers
 in `Adam/Opt/Boot/BootHDIns.asm` and `BootMHDIns.asm`, and the file tools
 in `Adam/Opt/Utils/`. These include `Diff`, `Find`, `LineRep`, `LinkChk`,
-`Merge`, `StrUtils`, `DocUtils` and `FileBMP`.
+`Merge`, `StrUtils`, `DocUtils` and `FileBMP`. The kernel entries in
+`PCIBIOS.asm`, `Win.asm`, `WinMgr.asm`, `DocNew.asm`, `DocFile.asm`,
+`DocForm.asm` and `DocPopUp.asm` use the same frame helpers. This removes
+four local return tables. `DrawMs`, `WinFinalUpdate` and `WinMsUpdate`
+keep their inline frames. `WinHorz` and `WinVert` now clear the high
+bits of the C++ Boolean result before returning to HolyC.
 `TaskValidate` and the common print calls from `StrPrint` through
 `PrintWarn` keep inline frames.
 The entry helper removes its own return address
@@ -4314,6 +4319,33 @@ records the time it issued the packet command in `CBlkDev.last_time`.
 With a nonpositive timeout it uses the driver's finite polling bound.
 The ATA report probe checks the two devices, the empty IDE units,
 the stop and start commands, and the optical sector read after starting.
+
+`Kernel/BlkDev/DskATA.HC` also defines seven routines that HolyC can
+call by address. Their stack adapters are in `DskATA.asm`. The compiler
+provides the command, status and register constants from `KernelA.HH`.
+
+* `ATAWaitNotBUSY` and `ATAWaitDRQ` sample the requested status bit
+  three times before yielding. They accept an absolute deadline in
+  seconds. A nonpositive value disables the deadline. `ATANop` and
+  `ATAPIWaitReady` use the driver's bounded waits while holding the
+  channel lock.
+* `ATAGetDevId` returns the device type. When asked to keep the record,
+  it replaces the old pointer with a 512-byte IDENTIFY record on Adam's
+  heap for an ATA disk and clears the pointer for an optical or missing
+  device. A probe that discards the record uses stack space and leaves
+  the caller's pointer alone.
+* `ATAReadNativeMax` returns the last LBA and stores it in `max_blk`.
+  It checks word 86 of the IDENTIFY record and uses the extended command
+  when the control port is present. If both register banks return the
+  same three bytes, it clears `BDF_EXT_SIZE` and keeps the low 24 bits,
+  following the QEMU workaround in the original. Mounting still uses
+  the user-addressable sector count from IDENTIFY. It does not issue
+  the SET MAX command from `DskATA.HC::ATAInit`.
+* `ATAPIReadCapacity` returns the last optical LBA and optionally stores
+  the native sector size. It leaves the mounted device's 512-byte block
+  limit and any existing caller lock intact. The internal mount helper
+  converts the packet response to 512-byte blocks and retries a media
+  change.
 
 `DskATA.UCPP` reads ATA IDENTIFY capacity and LBA28 sectors using PIO.
 `DskAddDev.UCPP` reads the primary MBR and follows extended links from

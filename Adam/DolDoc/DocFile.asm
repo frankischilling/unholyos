@@ -10,8 +10,7 @@ EXTERN DocLoadCpp,DocSaveCpp,DocWriteGuestCpp
 EXTERN DocReadCpp,DocTypeCpp,TypeCpp
 EXTERN DocInsDocCpp
 
-HC_RETURN_TABLE 1
-%define HC_SHARED_RETURNS
+HC_KERNEL_FRAMES EXTERN
 HOLYC_CPP DocLoadHC,DocLoadCpp,3
 HOLYC_CPP DocSaveHC,DocSaveCpp,2
 HOLYC_CPP DocWriteHC,DocWriteGuestCpp,2

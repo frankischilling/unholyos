@@ -439,14 +439,8 @@ static int64_t BlkDevAddATA(CBlkDev *bd,int64_t prt_num,bool whole_drv,bool make
     device.flags|=BDF_INITIALIZED;
     BlkDevShareController(device);
     MemCpy(bd,&device,sizeof(device));
-    if (bd->base0!=USB_DISK_PORT) {
-      auto *record=reinterpret_cast<uint16_t *>(MAlloc(sizeof(id),adam_task->data_heap));
-      if (record) {
-        MemCpy(record,id,sizeof(id));
-        Free(bd->dev_id_record);
-        bd->dev_id_record=record;
-      }
-    }
+    if (bd->base0!=USB_DISK_PORT)
+      ATAKeepDevId(*bd,id);
   }
   return res;
 }

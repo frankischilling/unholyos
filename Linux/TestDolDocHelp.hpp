@@ -325,6 +325,12 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:RedSeaFreeClus","Doc/Source/Kernel/BlkDev/FileSysRedSea.HC.Z");
   verify_source("MN:DrvEnable","Doc/Source/Kernel/BlkDev/DskAddDev.HC.Z");
   verify_source("MN:BlkDevAdd","Doc/Source/Kernel/BlkDev/DskAddDev.HC.Z");
+  for (const char *name:{"ATAWaitNotBUSY","ATAWaitDRQ","ATANop","ATAGetDevId",
+                         "ATAReadNativeMax","ATAPIReadCapacity","ATAPIWaitReady"})
+    verify_source(std::string("MN:")+name,"Kernel/BlkDev/DskATA.asm");
+  test.enter_setup(R"(Ed("MN:ATAReadNativeMaxCpp");)");
+  test.wait_text("int64_t ATAReadNativeMaxCpp");
+  test.key("shift-esc");
   for (const char *name:{"ATAPIStartStop","ATAReadBlks","ATAProbe","ATAWriteBlks"})
     verify_source(std::string("MN:")+name,"Doc/Source/Kernel/BlkDev/DskATA.HC.Z");
   for (const char *name:{"ATARep","ATARepFind","ATAIDDrvs","ATAMount","MountIDEAuto"})

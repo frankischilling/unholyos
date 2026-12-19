@@ -715,6 +715,7 @@ extern "C" int64_t PCIClassFind(int64_t class_code,int64_t n);
 
 extern "C" int64_t ATAProbeCpp(int64_t base0,int64_t base1,int64_t unit);
 uint32_t ATAProbe(const CBlkDev &bd);
+bool ATAKeepDevId(CBlkDev &bd,const uint16_t *id);
 bool ATAReadCapacity(CBlkDev &bd);
 bool ATAReadCapacity(CBlkDev &bd,uint16_t (&id)[256]);
 bool ATAReadBytes(CBlkDev &bd, uint8_t *buf, uint64_t pos, size_t bytes);

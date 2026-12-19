@@ -7,10 +7,12 @@ StringDefinesProbe
 AtaWholeProbe
 AtaFaultProbe
 AtaClusterProbe
+ATANativeMaxProbe
 AtaLBA48Probe
 DskPrtProbe
 ATAReportProbe
 ATAIdentifyProbe
+ATACapacityProbe
 
 Fat32RejectProbe
 ArcProbe
