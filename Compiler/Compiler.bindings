@@ -698,6 +698,9 @@ import native HashTableDelCpp __unholyos_sysv.HashTableDelCpp
 import native HashBucketFindCpp __unholyos_sysv.HashBucketFindCpp
 import native I64MulF64Bits __unholyos_sysv.I64MulF64Bits
 import native IsRawCpp __unholyos_sysv.IsRawCpp
+import native RawCpp __unholyos_sysv.RawCpp
+import native PutCharsCpp __unholyos_sysv.PutCharsCpp
+import native FlushMsgsCpp __unholyos_sysv.FlushMsgsCpp
 import native RawDrCpp __unholyos_sysv.RawDrCpp
 import native IsDbgModeCpp __unholyos_sysv.IsDbgModeCpp
 import native DefineSubCpp __unholyos_sysv.DefineSubCpp

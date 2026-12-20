@@ -98,9 +98,11 @@ const char *DefineSub(int64_t index, const char *name, bool &defined)
 
 extern "C" [[noreturn]] void UndefinedDefine(const char *name)
 {
-  PutS("ERROR: Undefined Define: '");
-  PutS(name);
-  PutS("'.\n");
+  const uint64_t args[]{reinterpret_cast<uintptr_t>(ST_ERR_ST),
+                        reinterpret_cast<uintptr_t>(name)};
+  auto *msg=StrPrintJoin(nullptr,"%sUndefined Define: '%s'.\n",2,args);
+  PutS(msg);
+  Free(msg);
   RaiseHolyC(UNDEF_DEFINE_ERROR);
 }
 

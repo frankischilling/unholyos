@@ -2714,8 +2714,11 @@ The compiler module exposes the diagnostic calls from
 `Compiler/CExcept.HC` and the line skip from `Compiler/Lex.HC`.
 `CompilerB.HH` declares `LexPutLine` as `U0`. The adapter still returns
 the next source position in RAX, as the implementation does when called
-from the original assembler. `LexWarn` applies the caller's format string
-and increments the active compiler's warning count. `HashEntrySize2`
+from the original assembler. `LexPutToken` sends the opening quote and
+displayable character tokens through `PutChars`. `LexPutLine` sends each
+byte and the final newline through the same handler for a string source.
+Document sources use `DocPutLine`. `LexWarn` applies the caller's format
+string and increments the active compiler's warning count. `HashEntrySize2`
 exposes the same per-entry accounting used by `HashTableSize2`.
 
 `LexStmt2Bin` follows the public declaration in `CompilerB.HH` and
@@ -3309,7 +3312,7 @@ The kernel owns the menu records. `CMenu` and
 points to the top of the menu stack. Menu parse failures throw the
 `Compiler` exception. `LexExceptReport` follows the source-position report
 in `Compiler/CExcept.HC`. It prints the token, file link and source line,
-and passes the location to `FixSet` after Adam starts. `MenuNew` reports before
+and passes the location to `FixSet` even during boot. `MenuNew` reports before
 freeing the lexer context and raises the exception after cleanup.
 
 `PrsStmtNative.UCPP` and `PrsExpNative.UCPP` pass parser errors through the same source
@@ -10262,6 +10265,15 @@ when the caller requests confirmation. `PrintErr` and `PrintWarn` call
 `GetOutOfDollar` before printing the caller addresses. Raw output checks
 `text.raw_flags`. DolDoc output uses the current task's output document
 through `DocPut`, the C++ entry for the reference's `fp_doc_put` call.
+
+Each diagnostic reaches a keyboard device in one string, including
+the caller names, the blinking red label and the formatted message.
+`UndefinedDefine` uses the same error label without a caller list.
+The serial log retains the DolDoc commands. The text comparisons read
+the visible labels, and [DiagOutputProbe.HC](../Linux/Fixtures/DiagOutputProbe.HC)
+checks the commands and callback counts directly. It also checks the
+callers of `LexWarn` and `LexExcept`, literal percent signs, exception
+tags and the pending key that `LexExcept` discards before throwing.
 
 The HolyC adapters for `PrintErr` and `PrintWarn` pass their own frames
 to the formatter. Depths 0 through 3 there correspond to `Caller(1)`

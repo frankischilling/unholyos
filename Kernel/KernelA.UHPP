@@ -1558,6 +1558,8 @@ static_assert(sizeof(CKbdStateGlbls) == 130 &&
 
 constexpr uint64_t RWF_IN_DOLLAR = 1, RWF_LAST_DOLLAR = 2,
                    RWF_SHOW_DOLLAR = 4, RWF_SCROLL = 8;
+constexpr char ST_ERR_ST[]="$LTRED$$BK,1$ERROR:$FG$$BK,0$ ";
+constexpr char ST_WARN_ST[]="$RED$$BK,1$WARNING:$FG$$BK,0$ ";
 
 struct [[gnu::packed]] CTextGlbls
 {

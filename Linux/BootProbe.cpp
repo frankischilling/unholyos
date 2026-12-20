@@ -467,6 +467,20 @@ static void BootDocLexReport(const CDrv &dv)
   BootHexLast(", heap ", used == adam_task->data_heap->used_u8s);
 }
 
+static uint64_t BootCompilerHeapUsed(const CHeapCtrl *heap)
+{
+  // Fix owns one live link. Small guests share the code and data heap.
+  return heap->used_u8s-(heap==adam_task->data_heap ? MSize2(dbg.fix_file_line) : 0);
+}
+
+static void BootFixReport()
+{
+  BootSerialReport("Fix ");
+  if (dbg.fix_file_line)
+    SerialPutS(dbg.fix_file_line);
+  SerialPutS("\r\n");
+}
+
 static void BootExpressionReport(const CDrv &dv)
 {
   auto *heap = adam_task->data_heap;
@@ -474,8 +488,8 @@ static void BootExpressionReport(const CDrv &dv)
   auto *src = FileRead(dv, "/ExpressionProbe.HC", size, heap);
   if (!src)
     return;
-  const auto data_used = heap->used_u8s;
-  const auto code_used = adam_task->code_heap->used_u8s;
+  const auto data_used=BootCompilerHeapUsed(heap);
+  const auto code_used=BootCompilerHeapUsed(adam_task->code_heap);
   uint64_t hash = 0;
   uint64_t count = 0;
   bool rejected = false;
@@ -533,9 +547,10 @@ static void BootExpressionReport(const CDrv &dv)
   BootHexReport("native expressions ",count);
   BootHexField(", hash ", hash);
   SerialPutS(", heap ");
-  SerialPutHex(heap->used_u8s == data_used &&
-               adam_task->code_heap->used_u8s == code_used);
+  SerialPutHex(BootCompilerHeapUsed(heap)==data_used &&
+               BootCompilerHeapUsed(adam_task->code_heap)==code_used);
   BootHexLast(", rejected ", rejected);
+  BootFixReport();
   Free(src);
 }
 
@@ -573,8 +588,8 @@ static void BootFunctionReport(const CDrv &dv)
   auto *src = FileRead(dv, "/FunctionProbe.HC", size, heap);
   if (!src)
     return;
-  const auto data_used = heap->used_u8s;
-  const auto code_used = adam_task->code_heap->used_u8s;
+  const auto data_used=BootCompilerHeapUsed(heap);
+  const auto code_used=BootCompilerHeapUsed(adam_task->code_heap);
   uint64_t hash = 0, count = 0;
   bool command = false, abi = false, rejected = false;
   if (auto *table = CmpAsmHashNew()) {
@@ -650,9 +665,10 @@ static void BootFunctionReport(const CDrv &dv)
   BootHexField(", hash ", hash);
   SerialPutS(", checks ");
   SerialPutHex(command | (abi << 1) | (rejected << 2) |
-               ((heap->used_u8s == data_used &&
-                 adam_task->code_heap->used_u8s == code_used) << 3));
+               ((BootCompilerHeapUsed(heap)==data_used &&
+                 BootCompilerHeapUsed(adam_task->code_heap)==code_used) << 3));
   SerialPutS("\r\n");
+  BootFixReport();
   Free(src);
 }
 
