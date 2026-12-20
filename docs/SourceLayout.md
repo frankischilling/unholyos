@@ -6599,14 +6599,16 @@ dirty bit set, selector 1 writes the second and clears it, and
 selector 3 writes both. Single-copy flushes clear the dirty bit.
 
 A failed read can leave the sector number set in `DskDrv.HC::DrvFATBlkSet`.
-UnholyOS keeps that number visible but excludes the failed read from cache
-hits. A retry then reads the requested copy instead of using bytes from
-the previous sector. If a primary-only flush has left a mirror write
+For a mounted drive, UnholyOS keeps that number visible but excludes the
+failed read from cache hits. A retry reads the requested copy from the drive.
+If a primary-only flush has left a mirror write
 pending, a failed read preserves that sector and its dirty bit.
 [FatReadRecoveryProbe.HC](../Linux/Fixtures/FatReadRecoveryProbe.HC)
 removes and restores the backing of a scratch RAM disk to verify direct
-selection and cluster-walk retries. Cluster walks check the resident
+selection, cluster-walk retries and a pending mirror write. Cluster walks check the resident
 sector once and follow all consecutive links in it under the drive lock.
+Caller-supplied drive records have no private cache state and keep the
+original failed-read behavior.
 
 Native allocation and free operations retain immediate persistence,
 independent FAT mirror updates and best-effort rollback. Normal FAT

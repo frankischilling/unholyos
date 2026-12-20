@@ -618,7 +618,7 @@ static uint64_t DrvFATGuestRead(CDrv &dv,int64_t index,uint8_t copy,uint64_t blk
   const auto previous_copy=sel?*sel:0;
   // A primary-only flush can leave a pending mirror write. Read into
   // scratch space while that buffer still belongs to the previous sector.
-  const bool dirty=dv.fat_blk_dirty&1;
+  const bool dirty=sel && (dv.fat_blk_dirty&1);
   uint32_t sector[BLK_SIZE/4];
   if (sel)
     *sel=FAT_COPY_READ_FAILED;
@@ -632,8 +632,7 @@ static uint64_t DrvFATGuestRead(CDrv &dv,int64_t index,uint8_t copy,uint64_t blk
   } else if (dirty) {
     dv.cur_fat_blk_num=previous;
     if (sel) *sel=previous_copy;
-  } else if (!sel)
-    dv.cur_fat_blk_num=-1;
+  }
   return okay?0:error?error:0x767244;
 }
 

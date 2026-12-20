@@ -26,6 +26,54 @@ I64 FatReadWalk(CDrv *dv,I64 *result)
   return error;
 }
 
+I64 FAT_DROP_MARK=0x13579;
+I64 fat_drop_ready,fat_drop_armed;
+U32 *fat_drop_primary;
+
+U0 FatDropAfterWrite(CBlkDev *bd)
+{
+  fat_drop_ready=1;
+  while (!fat_drop_armed || *fat_drop_primary!=FAT_DROP_MARK) Yield;
+  bd->RAM_dsk=NULL;
+}
+
+I64 FatMirrorRetry(CDrv *dv,U8 *backing)
+{
+  CBlkDev *bd=dv->bd;
+  U32 *fat=backing(U32 *);
+  U0 (*clean)(CDrv *drive,I64 selector);
+  CTask *watcher;
+  I64 bits=0,waits=0;
+  clean=&DrvFATBlkClean;
+  if (FatReadSelect(dv,2,0)) return 0;
+  fat_drop_primary=fat+8*128+2;
+  fat[12*128+2]=124;
+  fat_drop_ready=fat_drop_armed=0;
+  watcher=Spawn(&FatDropAfterWrite,bd,"Drop backing",0,Fs);
+  if (!watcher) return 0;
+  while (!fat_drop_ready && waits++<10000) Yield;
+  if (fat_drop_ready) {
+    dv->cur_fat_blk[2]=FAT_DROP_MARK;
+    dv->fat_blk_dirty=1;
+    fat_drop_armed=1;
+    if (FatReadSelect(dv,130,0)=='Drv' && !bd->RAM_dsk &&
+        *fat_drop_primary==FAT_DROP_MARK && fat[12*128+2]==124)
+      bits|=1;
+    if (!dv->cur_fat_blk_num && dv->fat_blk_dirty==1 &&
+        dv->cur_fat_blk[2]==FAT_DROP_MARK && !dv->owning_task && !bd->owning_task)
+      bits|=2;
+  }
+  if (TaskValidate(watcher)) Kill(watcher);
+  bd->RAM_dsk=backing;
+  if (bits==3) {
+    (*clean)(dv,1);
+    if (fat[12*128+2]==FAT_DROP_MARK && !dv->fat_blk_dirty &&
+        !FatReadSelect(dv,130,0) && dv->cur_fat_blk[2]==132)
+      bits|=4;
+  }
+  return bits;
+}
+
 U0 FatReadRecoveryProbe()
 {
   CBlkDev *bd;
@@ -76,6 +124,7 @@ U0 FatReadRecoveryProbe()
   if (!FatReadWalk(dv,&c) && c==-1 && dv->cur_fat_blk[2]==132)
     bits|=64;
   if (!dv->owning_task && !bd->owning_task) bits|=128;
+  bits|=FatMirrorRetry(dv,backing)<<9;
   Free(dv->cur_fat_blk);
   MemCpy(dv,&saved,sizeof(CDrv));
 release:
