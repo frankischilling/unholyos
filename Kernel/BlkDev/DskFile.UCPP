@@ -400,7 +400,8 @@ void ResidentDriveClear(char letter)
 }
 
 static uint8_t *FileRead2(const char *filename,size_t *out_size,
-                          uint64_t *out_attr,bool *bad_archive,uint64_t *error)
+                          uint64_t *out_attr,bool *bad_archive,uint64_t *error,
+                          const uintptr_t *frame)
 {
   auto &task = *CurrentTask();
   auto *hc = task.data_heap;
@@ -447,7 +448,7 @@ static uint8_t *FileRead2(const char *filename,size_t *out_size,
       }
     }
     if (dv) FileReadNameErrors(path+2,leaf,errors);
-    if (dv && !found) FileNotFoundError(filename);
+    if (dv && !found) FileNotFoundError(filename,frame);
   }
   if (data)
     data = FileExpand(data, size, attr, hc,bad_archive);
@@ -465,7 +466,7 @@ static uint8_t *FileRead2(const char *filename,size_t *out_size,
 extern "C" uint8_t *FileReadCpp(const char *filename,size_t *out_size,
                                 uint64_t *out_attr)
 {
-  return FileRead2(filename,out_size,out_attr,nullptr,nullptr);
+  return FileRead2(filename,out_size,out_attr,nullptr,nullptr,nullptr);
 }
 
 extern "C" uint8_t *FileReadGuestCpp(const char *filename,size_t *out_size,
@@ -473,7 +474,9 @@ extern "C" uint8_t *FileReadGuestCpp(const char *filename,size_t *out_size,
 {
   bool bad_archive=false;
   uint64_t error=0;
-  auto *data=FileRead2(filename,out_size,out_attr,&bad_archive,&error);
+  // The return PC here is inside FileReadHC. Its parent is the HolyC caller.
+  auto *frame=static_cast<const uintptr_t *>(__builtin_frame_address(0));
+  auto *data=FileRead2(filename,out_size,out_attr,&bad_archive,&error,frame);
   if (error)
     RaiseHolyC(error);
   if (bad_archive)

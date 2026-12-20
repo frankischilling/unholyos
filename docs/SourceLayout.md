@@ -10143,6 +10143,14 @@ when the caller requests confirmation. `PrintErr` and `PrintWarn` call
 `text.raw_flags`. DolDoc output uses the current task's output document
 through `DocPut`, the C++ entry for the reference's `fp_doc_put` call.
 
+The HolyC adapters for `PrintErr` and `PrintWarn` pass their own frames
+to the formatter. Depths 0 through 3 there correspond to `Caller(1)`
+through `Caller(4)` in Terry A. Davis's `Kernel/StrPrint.HC`. When
+`LexAttachDoc` opens a file, the adapters in `Compiler/Lex.asm` keep
+`LexDocRead` and `FileRead` on the stack. A missing file then identifies
+all three functions and the caller of `LexAttachDoc`. Internal C++ file
+reads without a HolyC frame still print dots for unknown callers.
+
 The string probe checks an empty mask, the destination return pointer,
 and bits 0, 7 and 63. The guest compiled and ran the probe from source
 and from its compiled module. The source probe also ran on TempleOS V5.03.

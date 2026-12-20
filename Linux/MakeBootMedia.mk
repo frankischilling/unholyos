@@ -106,6 +106,7 @@ PROCESSOR_FILES += Linux/Fixtures/LoadEntryProbe.HC
 PROCESSOR_FILES += Linux/Fixtures/KernelLabelProbe.HC
 PROCESSOR_FILES += Linux/Fixtures/CompilerDataProbe.HC
 PROCESSOR_FILES += Linux/Fixtures/LexDocumentProbe.HC
+PROCESSOR_FILES += Linux/Fixtures/PrintCallerProbe.HC
 $(FRAME_PTR_TEST_ISO): $(FRAME_PTR_FILES)
 $(FRAME_PTR_TEST_ISO): private PROBE_INPUTS := $(FRAME_PTR_FILES)
 $(PROCESSOR_TEST_ISO): $(PROCESSOR_FILES)

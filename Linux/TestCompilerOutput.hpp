@@ -628,8 +628,15 @@ constexpr CTextProbe processor_services_probes[]{
     {"compiler-data", "/CompilerDataProbe.HC", "/CompilerDataProbe.BIN.Z",
      "Compiler data ", "DONE", "Compiler data FF DONE\n"},
     {"lex-document", "/LexDocumentProbe.HC", "/LexDocumentProbe.BIN.Z",
-     "Lex document ", "DONE", ". . . . ERROR: File not found: \"B:/MissingLexDocument.HC\".\n"
-     "Lex document 7F DONE\n"},
+     "Lex document ", "DONE", "&FileRead LexDocRead &LexAttachDoc &LexDocumentProbe "
+     "ERROR: File not found: \"B:/MissingLexDocument.HC\".\nLex document 7F DONE\n",
+     {},false,nullptr,false,"&FileRead LexDocRead &LexAttachDoc LexDocumentProbe "
+     "ERROR: File not found: \"B:/MissingLexDocument.HC\".\nLex document 7F DONE\n"},
+    {"print-callers", "/PrintCallerProbe.HC", "/PrintCallerProbe.BIN.Z",
+     "Print callers", "DONE", "Print callers\n&PCD &PCC &PCB &PCA ERROR: Err 2A\n"
+     "&PCD &PCC &PCB &PCA WARNING: Warn ok\nPrint callers DONE\n",
+     {},false,nullptr,false,"Print callers\nPCD PCC PCB PCA ERROR: Err 2A\n"
+     "PCD PCC PCB PCA WARNING: Warn ok\nPrint callers DONE\n"},
     {"default-heap-pool", "/DefaultHeapPoolProbe.HC", "/DefaultHeapPoolProbe.BIN.Z",
      "Default heap pool ", "DONE", "Default heap pool 7 DONE\n"},
     {"heap-log", "/HeapLogProbe.HC", "/HeapLogProbe.BIN.Z",
@@ -711,6 +718,9 @@ constexpr CTextProbe processor_services_probes[]{
      "Debug extension ", "DONE", "Debug extension 1F DONE\n"}};
 
 constexpr CTextProbe processor_services_reference_probes[]{
+    {"print-callers", "/PrintCallerProbe.HC", "",
+     "Print callers", "DONE", "Print callers\n&PCD &PCC &PCB &PCA ERROR: Err 2A\n"
+     "&PCD &PCC &PCB &PCA WARNING: Warn ok\nPrint callers DONE\n"},
     {"config-globals", "/ConfigGlobalsProbe.HC", "",
      "Config globals ", "DONE", "Config globals 7F DONE\n"},
     {"boot-globals", "/BootGlobalsProbe.HC", "",

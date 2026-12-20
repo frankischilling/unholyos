@@ -257,27 +257,37 @@ extern "C" int64_t CmpCtrlSizeCpp(const CCmpCtrl *cc)
   return size+MSize2(cc->cur_str)+MSize2(cc);
 }
 
-extern "C" CDoc *LexDocReadCpp(const char *filename, uint64_t flags)
+extern "C" CDoc *LexDocNewCpp(const char *filename,uint64_t flags)
 {
   auto *doc=DocNewCpp(filename,nullptr);
-  if (doc) {
-    size_t size=0;
-    auto *src=FileReadCpp(filename,&size,nullptr);
+  if (doc)
     doc->flags|=flags;
-    const uint8_t empty=0;
-    DocLoadCpp(doc,src && size ? src : &empty,src ? size : 0);
-    Free(src);
-  }
   return doc;
 }
 
+extern "C" CDoc *LexDocLoadCpp(CDoc *doc,uint8_t *src,size_t size)
+{
+  const uint8_t empty=0;
+  DocLoadCpp(doc,src && size ? src : &empty,src ? size : 0);
+  Free(src);
+  return doc;
+}
+
+static CDoc *LexDocReadCpp(const char *filename,uint64_t flags)
+{
+  auto *doc=LexDocNewCpp(filename,flags);
+  if (!doc)
+    return nullptr;
+  size_t size=0;
+  auto *src=FileReadCpp(filename,&size,nullptr);
+  return LexDocLoadCpp(doc,src,size);
+}
+
+static_assert(DOCF_DBL_DOLLARS==32);
 extern "C" void LexAttachDocCpp(CCmpCtrl &cc, CLexFile *file, CDoc *doc,
-                                  const char *filename, CDocEntryBase *entry,
+                                  uint64_t owns_doc, CDocEntryBase *entry,
                                   int64_t col)
 {
-  bool owns_doc=!doc;
-  if (!doc && filename)
-    doc=LexDocReadCpp(filename,DOCF_DBL_DOLLARS);
   if (!doc)
     LexExceptCpp(cc,"Cannot read source document at ");
   const auto offset=col<0 ? 0 : col>UINT32_MAX ? UINT32_MAX : uint32_t(col);

@@ -1058,6 +1058,7 @@ char *PathTrim(const char *name, CHeapCtrl *hc);
 bool FileNameChk(const char *name);
 void FileNameError(const char *name);
 void FileNotFoundError(const char *name);
+void FileNotFoundError(const char *name,const uintptr_t *frame);
 extern "C" CDirContext *DirContextNewCpp(const char *mask, uint8_t make_mask,
                                          uint8_t make_dirs, uint8_t no_mask);
 extern "C" CDirContext *DirContextNewGuestCpp(const char *name,uint8_t make_mask,
