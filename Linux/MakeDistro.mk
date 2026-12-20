@@ -38,8 +38,9 @@ DISTRO_ARGS = $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC)
 DISTRO_MEDIA += $(DOC_BIN_DEMOS)
 DISTRO_ARGS += $(foreach demo,$(DOC_BIN_DEMOS),--compress-at $(demo).Z $(demo))
 include Linux/MakeDocLinks.mk
-DISTRO_MEDIA += $(DOC_LINK_FILES)
-DISTRO_ARGS += $(DOC_LINK_ARGS)
+DISTRO_PROJECT_ARGS := --compress-list $(HOLYC_PROJECT_LIST)
+DISTRO_MEDIA += $(DOC_LINK_FILES) $(HOLYC_PROJECT_LIST)
+DISTRO_ARGS += $(DOC_LINK_ARGS) $(DISTRO_PROJECT_ARGS)
 # StartOS.HC includes five headers. SortHeaders.HC also opens KExts and
 # CExts. Keep the editable copies separate from the DolDoc source archive.
 DISTRO_HEADER_ARGS := $(foreach file,$(HOLYC_HEADERS),--compress-at $(file).Z $(DOC_LINK_ROOT)$(file))

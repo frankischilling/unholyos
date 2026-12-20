@@ -9554,14 +9554,25 @@ The changelog link to `Profanity` opens the original
 The pinned release had removed that function. The historical file is
 packaged for this link and stays out of the live symbol and topic indexes.
 
-The source archive is under `/Doc/Source`. The distribution also installs
-`Kernel/KernelA.HH`, `Compiler/CompilerA.HH`, `Kernel/KernelB.HH`,
-`Kernel/KernelC.HH` and `Compiler/CompilerB.HH` at the paths used by
-`StartOS.HC`. All five have a `.Z` suffix on disk. The same applies to
-`Kernel/KExts.HC`, `Compiler/CExts.HC` and `Adam/AExts.HC`, which
-`Sup1Utils/SortHeaders.HC` opens by their exact compressed names.
-An explicit link to the archive still opens its copy. When both paths
-exist, the generated symbol and help links use the installed file.
+The distribution installs all 111 HolyC sources, headers and project files
+from Terry A. Davis's `Kernel` and `Compiler` trees at their original paths
+with a `.Z` suffix. This includes the five headers used by `StartOS.HC`
+and the two projects that include them. `Sup1Utils/SortHeaders.HC` opens
+`Kernel/KExts.HC.Z`, `Compiler/CExts.HC.Z` and `Adam/AExts.HC.Z` by name.
+`make test-supplemental-media` compares the expanded project files and
+their copies under `/Doc/Source` with the pinned inputs, then compares
+the RedSea and FAT32 files. It also checks the target files, search
+occurrences and line numbers of literal `FI`, `FF` and `FL` links into
+these two trees. This checks source text on disk. The editor tests open
+selected links on both media.
+
+An explicit archive link still opens its copy. The index resolves native
+definitions before sending remaining HolyC links to the installed files.
+For example, the link in `Kernel/KStart16.HC` opens the `KStart16` include
+in `Kernel/Kernel.PRJ`. The original `Kernel/KLoad.HC` names drive D in
+its link to `CPatchTableAbsAddr`. When reading the installed project on
+another boot drive, DolDoc tries that project's `Kernel/KStart32.HC` if
+the file on D is missing.
 
 `make test-compiler-headers` writes a project and its source to a RedSea
 RAM drive. It includes the five headers in startup order with the import
@@ -9586,7 +9597,7 @@ to the older files, such as `ChkDsk` and `PrtDsk`, still open the archived
 sources. The index omits ambiguous names of equal priority unless a
 documented anchor resolves them.
 
-For a routine found only in the HolyC archive, the index looks for its
+For a routine in a translated HolyC implementation, the index looks for its
 definition in the corresponding `.UCPP` file. It prefers an `extern "C"`
 entry point with the original name or a `Cpp` suffix. For example,
 `ICU8` points to `ICU8Cpp` in `Compiler/BackLib.UCPP`, which also has a
