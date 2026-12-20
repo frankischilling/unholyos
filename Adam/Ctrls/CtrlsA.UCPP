@@ -42,7 +42,7 @@ void CtrlsInit()
   fp_update_ctrls=reinterpret_cast<uintptr_t>(CtrlsUpdateHC);
 }
 
-static bool CtrlInsideRect(const CCtrl *c, int64_t x, int64_t y)
+extern "C" bool CtrlInsideRectCpp(const CCtrl *c,int64_t x,int64_t y)
 {
   return c->scrn_left <= x && x <= c->scrn_right && c->scrn_top <= y &&
          y <= c->scrn_bottom;
@@ -53,7 +53,7 @@ extern "C" uint64_t CtrlInsideCpp(CCtrl *c, int64_t x, int64_t y)
   if (!(c->flags & CTRLF_SHOW))
     return false;
   if (!c->inside_ctrl)
-    return CtrlInsideRect(c, x, y);
+    return CtrlInsideRectCpp(c,x,y);
   return uint8_t(CallHolyC3(c->inside_ctrl, reinterpret_cast<uintptr_t>(c),
                             x, y));
 }
@@ -167,8 +167,8 @@ extern "C" void WinDerivedScrollValsUpdateCpp(CCtrl *c)
 static void LeftClickWinScroll(CCtrl *c, int64_t pos, int64_t range, bool down)
 {
   auto *s = static_cast<CWinScroll *>(c->state);
-  s->flags |= WSSF_SET_TO_POS;
-  if (range > 0)
+  __atomic_fetch_or(&s->flags,WSSF_SET_TO_POS,__ATOMIC_SEQ_CST);
+  if (range)
     s->pos = uint64_t(int64_t((uint64_t(pos) -
                                (FONT_WIDTH - WIN_SCROLL_BORDER_BONUS)) *
                                   (uint64_t(s->max) - s->min + 1) +
@@ -199,7 +199,7 @@ extern "C" void LeftClickVWinScrollCpp(CCtrl *c, int64_t, int64_t y, bool down)
 extern "C" void WheelChangeWinScrollCpp(CCtrl *c, int64_t delta)
 {
   auto *s = static_cast<CWinScroll *>(c->state);
-  s->flags |= WSSF_SET_TO_POS;
+  __atomic_fetch_or(&s->flags,WSSF_SET_TO_POS,__ATOMIC_SEQ_CST);
   s->pos = uint64_t(s->pos) + delta;
   if (c->update_derived_vals)
     CallHolyC1(c->update_derived_vals, reinterpret_cast<uintptr_t>(c));
@@ -211,7 +211,7 @@ extern "C" void WinScrollsInitCpp(CTask *task)
   for (auto type : types) {
     if (CtrlFindUniqueCpp(task, type))
       continue;
-    auto *c = reinterpret_cast<CCtrl *>(CAlloc(sizeof(CCtrl), task->data_heap));
+    auto *c=reinterpret_cast<CCtrl *>(CAlloc(sizeof(CCtrl),CurrentTask()->data_heap));
     if (!c)
       break;
     bool vert = type == CTRLT_WIN_VSCROLL;
@@ -266,8 +266,7 @@ extern "C" void DrawViewAnglesCtrlCpp(CDC *dc, CCtrl *c)
   for (int64_t axis = 0; axis < 3; ++axis) {
     int64_t x = c->left + VIEWANGLES_SPACING + axis * (VIEWANGLES_SPACING + 1);
     dc->color = colors[axis];
-    GrPrintCpp(dc, x - FONT_WIDTH / 2, axis_top - (1 + FONT_HEIGHT),
-               labels[axis], 0, nullptr);
+    GrPutS(dc,x-FONT_WIDTH/2,axis_top-(1+FONT_HEIGHT),labels[axis]);
     int64_t pos = positions[axis];
     uint64_t degrees = pos * 360 / VIEWANGLES_RANGE;
     GrPrintCpp(dc, x - 3 * FONT_WIDTH / 2, axis_bottom + 4, "%3d", 1, &degrees);

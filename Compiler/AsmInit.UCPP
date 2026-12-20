@@ -1131,6 +1131,7 @@ static bool CmpFillHash(CHashTable *table)
       {"CTRLT_WIN_HSCROLL", "1"},
       {"CTRLT_WIN_VSCROLL", "2"},
       {"CTRLT_VIEWING_ANGLES", "3"},
+      {"WIN_SCROLL_SIZE", "8"}, {"WIN_SCROLL_BORDER_BONUS", "4"},
       {"VIEWANGLES_SPACING", "22"}, {"VIEWANGLES_RANGE", "48"},
       {"VIEWANGLES_BORDER", "2"}, {"VIEWANGLES_SNAP", "2"},
       {"BTTN_BORDER", "2"}, {"BTF_DONT_FREE", "1"},

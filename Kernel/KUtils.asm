@@ -162,7 +162,7 @@ GLOBAL DocPrintHC,DocBinsValidateHC,DocPutKeyHC
 GLOBAL DocDisplayHC,DocBorderHC,DocRecalcHC
 GLOBAL CtrlFindUniqueHC
 GLOBAL CtrlsUpdateHC
-GLOBAL CtrlInsideHC
+GLOBAL CtrlInsideRectHC,CtrlInsideHC
 GLOBAL WinScrollsInitHC,ViewAnglesNewHC,ViewAnglesDelHC
 GLOBAL DrawViewAnglesCtrlHC,UpdateDerivedViewAnglesCtrlHC,LeftClickViewAnglesHC
 GLOBAL DrawCtrlBttnHC,LeftClickCtrlBttnHC,CtrlBttnNewHC,CtrlBttnDelHC
@@ -474,7 +474,7 @@ EXTERN DocPrintCpp,DocBinsValidateCpp,DocPutKeyCpp
 EXTERN DocDisplayCpp,DocBorderCpp,DocRecalcCpp
 EXTERN CtrlFindUniqueCpp
 EXTERN CtrlsUpdate
-EXTERN CtrlInsideCpp
+EXTERN CtrlInsideRectCpp,CtrlInsideCpp
 EXTERN WinScrollsInitCpp,ViewAnglesNewCpp,ViewAnglesDelCpp
 EXTERN DrawViewAnglesCtrlCpp,UpdateDerivedViewAnglesCtrlCpp,LeftClickViewAnglesCpp
 EXTERN DrawCtrlBttnCpp,LeftClickCtrlBttnCpp,CtrlBttnNewCpp,CtrlBttnDelCpp
@@ -940,6 +940,7 @@ HOLYC_CPP MPrintTimeHC,MPrintTimeCpp,1
 HOLYC_CPP IsRawHC,IsRawCpp,0
 HOLYC_CPP CtrlFindUniqueHC,CtrlFindUniqueCpp,2
 HOLYC_CPP CtrlsUpdateHC,CtrlsUpdate,1
+HOLYC_CPP CtrlInsideRectHC,CtrlInsideRectCpp,3,1
 HOLYC_CPP CtrlInsideHC,CtrlInsideCpp,3
 HOLYC_CPP WinScrollsInitHC,WinScrollsInitCpp,1
 HOLYC_CPP WinDerivedScrollValsUpdateHC,WinDerivedScrollValsUpdateCpp,1
