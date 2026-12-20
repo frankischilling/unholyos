@@ -9482,6 +9482,15 @@ in the same source group as the HolyC declaration. Explicit anchors
 select the overload of `FMRebuildDoc` that updates the caller's document
 and the six-argument adapters for `DocTreeWriteJoin` and `DocTreeAppendJoin`.
 
+For numeric `#define` lines in archived implementations, the index checks
+the matching native file and header. It follows a unique integer constant
+or anonymous enum member only when the name and value agree. An expression
+such as a bit shift keeps the original link. The shared declarations in
+`Compiler/CompilerB.UHPP` include the 23 `SLASH_OP_` encodings in the
+order used by `Compiler/BackLib.HC`. The nine `MODR_` values stay next
+to `ICModr1` in `Compiler/BackLib.UCPP`. Explicit file links still open
+the original HolyC definitions.
+
 The editor follows a live symbol's valid source link first. For example,
 `MN:LexGetChar` opens the adapter in `Compiler/Lex.asm` while the index
 records the body in `Compiler/Lex.UCPP`. File links to `Kernel/KMain.HC`

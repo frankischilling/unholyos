@@ -192,9 +192,6 @@ extern "C" void ICModr2Cpp(CIntermediateCodeABI &i,uint64_t m,uint16_t t,uint64_
   }
 }
 
-constexpr uint64_t SLASH_OP_MOV=0x898800,
-                   SLASH_OP_MOV_IMM=0xC7C600,SLASH_OP_PUSH=0xFFFF06,SLASH_OP_POP=0x8F8F00;
-
 extern "C" void ICSlashOpCpp(CIntermediateCodeABI &i,uint16_t t,int64_t r,int64_t d,
                              uint64_t op,int64_t rip)
 {

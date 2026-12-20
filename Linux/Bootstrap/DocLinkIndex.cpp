@@ -1,3 +1,4 @@
+#include "DocLinkConstants.hpp"
 #include "RandomEntry.hpp"
 #include <filesystem>
 #include <fstream>
@@ -117,7 +118,7 @@ static void StripComments(std::string &row,bool &block)
 
 // A forward declaration is common in these headers. Keep the line with the
 // name only when we also see the opening brace of the definition.
-static void NativeRecords(const std::string &path,
+static void NativeRecords(const std::string &path,CDocConstants &constants,
                           std::map<std::string,CSourceLink> &records)
 {
   std::ifstream in(path);
@@ -129,8 +130,10 @@ static void NativeRecords(const std::string &path,
   bool block=false;
   std::string row,name;
   unsigned start=0;
+  CDocConstants::CScan scan;
   for (unsigned line=1;std::getline(in,row);line++) {
     StripComments(row,block);
+    scan.Read(constants,path,line,row);
     const auto pos=row.find_first_not_of(" \t\r");
     if (pos==row.npos)
       continue;
@@ -290,6 +293,7 @@ try {
   const std::regex routine(R"(^(?:public\s+)?(?:(?:argpop|noargpop)\s+)?(?:(extern|import|_(?:extern|intern)\s+\w+)\s+)?(?:(?:inline|interrupt)\s+)*[A-Za-z_]\w*[\t *]+([A-Za-z_]\w*)\s*\()");
   const std::regex label(R"(^([A-Za-z_]\w*)::)");
   CNames symbols,native,names;
+  CDocConstants constants;
   CRoutines routines,private_records;
   std::set<std::string> records;
   std::map<std::string,std::vector<CSourceLink>> topics;
@@ -298,10 +302,10 @@ try {
   while (std::getline(inputs,path)) {
     if (path.ends_with(".UCPP") || path.ends_with(".UHPP")) {
       if (path.ends_with(".UHPP"))
-        NativeRecords(path,native);
+        NativeRecords(path,constants,native);
       else {
         CNames local;
-        NativeRecords(path,local);
+        NativeRecords(path,constants,local);
         const auto original=OriginalSource(path);
         for (const auto &[name,record]:local)
           if (!record.ambiguous)
@@ -348,6 +352,8 @@ try {
       const bool declaration=!function && std::regex_search(row,match,named);
       if (declaration && !row.starts_with("#define"))
         records.insert(match[1].str());
+      else if (declaration && file.ends_with(".HC"))
+        constants.Define(file,line,std::string_view(row).substr(match.length()));
       if (function || declaration || std::regex_search(row,match,label)) {
         // Follow Kernel.PRJ, MakeAdam.HC, MakeABlkDev.HC and MakeGr.HC.
         // Keep names unique to an older file accessible through the archive.
@@ -395,6 +401,8 @@ try {
         link=record->second;
       continue;
     }
+    if (link.file.ends_with(".HC") && constants.Resolve(name,link.file,link.line))
+      continue;
     auto found=routines.find({link.file,name});
     if (found!=routines.end() && !found->second.ambiguous)
       link=found->second;
