@@ -888,12 +888,18 @@ static int TestLexQueryProbe(int argc, char **argv, std::string_view mode)
                                        std::span<const CModuleFile>{});
   }
   if (mode.starts_with("--lex-literal")) {
-    constexpr CTextProbe probe{"lex-literal","/LexLiteralProbe.HC","","Lex literal ",
-        "DONE","Lex literal 3FFF DONE\n",{},true,"B:/LexLiteralProbe.HC"};
-    const CModuleFile source{fs::absolute("Linux/Fixtures/LexLiteralProbe.HC"),
-                             "LexLiteralProbe.HC","lex-literal-source"};
-    return TestTextProgram(argc,argv,reference,{&probe,1},
-                           reference ? std::span<const CModuleFile>{&source,1} :
+    constexpr CTextProbe probes[]{
+        {"lex-literal","/LexLiteralProbe.HC","","Lex literal ",
+         "DONE","Lex literal 3FFF DONE\n",{},true,"B:/LexLiteralProbe.HC"},
+        {"lex-document","/LexDocumentProbe.HC","","Lex document ",
+         "DONE","Lex document 7F DONE\n",{},true,"B:/LexDocumentProbe.HC"}};
+    const CModuleFile sources[]{
+        {fs::absolute("Linux/Fixtures/LexLiteralProbe.HC"),
+         "LexLiteralProbe.HC","lex-literal-source"},
+        {fs::absolute("Linux/Fixtures/LexDocumentProbe.HC"),
+         "LexDocumentProbe.HC","lex-document-source"}};
+    return TestTextProgram(argc,argv,reference,probes,
+                           reference ? std::span<const CModuleFile>{sources} :
                                        std::span<const CModuleFile>{});
   }
   return mode.starts_with("--size-offset") ? TestSizeOffset(argc, argv, reference)

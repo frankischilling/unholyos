@@ -264,6 +264,8 @@ CExeResult ExeDoc(CDoc &doc, int64_t flags)
     CmpCtrlDelCpp(cc);
     return {};
   }
+  if (cc->lex_include_stk->buf)
+    cc->flags&=~CCF_DONT_FREE_BUF;
   auto result=ExeCmdLineChecked(*cc);
   CmpCtrlDelCpp(cc);
   return result;
