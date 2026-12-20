@@ -3,7 +3,9 @@ $WW,1$$FG,5$$TX+CX,"ThinkPad and iSight video"$$FG$
 The $LK,"ThinkPad W541",A="FI:::/Doc/ThinkPad.DD"$ BIOS AHCI build uses the integrated 04F2:B39A camera on Intel xHCI port 12. Opening it resets the controller and may disconnect other USB devices. Finish any transfers first. The iMac8,1 EFI build uses Apple's built-in iSight on EHCI.
 
 At the Home prompt, type $FG,2$#include "WebCam.HC"$FG$
-The $LK,"preview launcher",A="FI:::/Home/WebCam.HC"$ opens a separate terminal. Click its title bar and press a key to stop the camera. The original terminal remains available. Drag a corner to change both the width and height. The picture grows or shrinks to fit the window and stays centered at 4:3. WebCamRead always returns 320x240 pixels. Use normal screen zoom for the preview.
+The $LK,"preview launcher",A="FI:::/Home/WebCam.HC"$ opens a bordered iSight window. Keep typing or play music in your terminal while the camera runs. Drag its title bar to move it or a corner to resize it. Click the X on the title bar to close the window and stop the camera. The picture stays centered at 4:3. Use normal screen zoom for the preview.
+
+$FG,2$CTask *camera=WebCamWindow(OFF);$FG$ opens the same preview without a border. $FG,2$WinBorder(ON,camera);$FG$ restores the border and its close button. The argument defaults to ON.
 
 $FG,5$Read a frame$FG$
 $FG,2$Bool WebCamStart(Bool preview=FALSE);$FG$
@@ -22,12 +24,12 @@ On EFI, $FG,2$MacInfo('Camera');$FG$ gives 0 when idle, 1 during setup and 2 dur
 $FG,2$I64 WebCamStop();$FG$
 Stops the caller's session and returns the frame count, or -1 if inactive. Call from the same task. While streaming, call WebCamRead or WebCamPreview at least once a second. The session expires after two seconds without renewal.
 
-$FG,2$ISightPreview;$FG$ manages its own session until a key is pressed or the stream ends. It returns the frame count or zero on startup failure. Run it directly in the terminal to keep the closing messages visible.
+$FG,2$ISightPreview;$FG$ also opens the bordered window. It returns 1 if the window task started and 0 if it could not start. Camera setup errors appear in the window.
 
 $FG,5$If video stops$FG$
 The W541 preview mixes the 16 VGA colors. WebCamRead still returns full BGR pixels. The driver discards incomplete frames and keeps polling while windows move. It allows four seconds for the first frame. After a one-second gap during streaming, or a missing first frame, it restarts the video endpoint once. A complete frame allows another recovery later.
 
-On exit, check the frame and USB error counts. A restart count appears if the driver restarted the stream. "frame timeout" means no complete frame arrived in the four seconds after restart. "owner timeout" means the task stopped renewing its session. For a USB or restart failure, record the message and status code.
+If the stream stops, the window shows the frame and USB error counts. A restart count appears if the driver restarted the stream. "frame timeout" means no complete frame arrived in the four seconds after restart. "owner timeout" means the task stopped renewing its session. For a USB or restart failure, record the message and status code.
 
 The iMac allows four seconds for the first frame and three seconds between frames.
 

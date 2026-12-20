@@ -360,6 +360,7 @@ static unsigned Weight(std::string_view target)
       {"test-waveform", 5},
       {"test-web-log-demos", 25},
       {"test-whap", 15},
+      {"test-webcam-window", 15},
       {"test-window-border-unwind", 10},
       {"test-window-doc-release-unwind", 15},
       {"test-window-grab", 35},

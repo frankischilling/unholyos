@@ -3,13 +3,13 @@
 #include "HDA.UHPP"
 #include "KUSBStorage.UHPP"
 #include "KUSBVideo.UHPP"
-
-extern "C" uint64_t ScanKeyCpp(int64_t *,int64_t *,uint8_t);
 #include "../BlkDev/DskAddDev.UHPP"
 #include "../BlkDev/DskAHCI.UHPP"
 #include "../BootEFI.UHPP"
+#include "../../Adam/DolDoc/DolDoc.UHPP"
 
 extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);
+extern "C" void WebCamWindowTaskHC(),WebCamWindowEndHC();
 
 // Extend Terry A. Davis's Sup1CodeScraps/KUSB.HC for boot HID devices
 // directly attached to Intel UHCI root ports. The kernel maps DMA memory
@@ -727,6 +727,7 @@ unsigned camera_state;
 // The iMac's built-in camera is on 00:1d.7 port four. Keep DMA in
 // low memory and use a separate periodic list from the disk's async queue.
 constexpr unsigned cam_slots=64,cam_port=3;
+constexpr uint64_t cam_window_lease=UINT64_MAX;
 struct alignas(4096) CCameraBuffers
 {
   uint32_t list[1024];
@@ -1015,7 +1016,7 @@ void ISightService()
   const char *reason=nullptr;
   if (!(SYS_RUN_LEVEL&RLF_VGA))
     reason="display off";
-  else if (lease && GetTSC()>=lease)
+  else if (lease && lease!=cam_window_lease && GetTSC()>=lease)
     reason="owner timeout";
   else if (lease) {
     if (!(BootAHCI()?XCameraReady():HighReady(&high_bus[1],cam_port)))
@@ -1058,7 +1059,7 @@ const uint8_t *ISightDisplay(const CTask *task)
          cam_frames?cam->bgr:nullptr;
 }
 
-extern "C" int64_t WebCamStartCpp(uint8_t preview)
+static bool CameraStartOwned(bool preview,bool window)
 {
   if ((!BootAHCI() && (!sys_efi.frame || !sys_efi.dvd || high_bus[1].ports<=cam_port)) ||
       !(SYS_RUN_LEVEL&RLF_VGA) || !sys_winmgr_task || high_fault) {
@@ -1102,11 +1103,17 @@ extern "C" int64_t WebCamStartCpp(uint8_t preview)
       PutS("The Intel shared USB ports did not switch to xHCI.\n");
     return 0;
   }
-  __atomic_store_n(&cam_lease,GetTSC()+Ticks(2000),__ATOMIC_RELEASE);
+  __atomic_store_n(&cam_lease,window?cam_window_lease:GetTSC()+Ticks(2000),
+                   __ATOMIC_RELEASE);
   __atomic_store_n(&cam_preview,preview,__ATOMIC_RELAXED);
   __atomic_store_n(&cam_owner,CurrentTask(),__ATOMIC_RELEASE);
   __atomic_store_n(&camera_state,2,__ATOMIC_RELEASE);
   return 1;
+}
+
+extern "C" int64_t WebCamStartCpp(uint8_t preview)
+{
+  return CameraStartOwned(preview,false);
 }
 
 static bool CameraOwned()
@@ -1156,17 +1163,20 @@ extern "C" int64_t WebCamStopCpp()
   return cam_frames;
 }
 
-extern "C" int64_t ISightPreviewCpp()
+bool IsWebCamWindow(const CTask *task)
 {
-  if (!WebCamStartCpp(true))
-    return 0;
-  bool closing=false;
-  while (CameraOwned()) {
-    if (!closing)
-      closing=ScanKeyCpp(nullptr,nullptr,false);
-    __atomic_store_n(&cam_lease,closing?0:GetTSC()+Ticks(2000),__ATOMIC_RELEASE);
-    SleepCpp(10);
-  }
+  return task->task_end_cb==WebCamWindowEndHC;
+}
+
+extern "C" [[noreturn]] void WebCamWindowEndCpp()
+{
+  if (CameraOwned())
+    WebCamStopCpp();
+  Exit();
+}
+
+static void CameraReport()
+{
   if (BootAHCI() && cam_restarts) {
     uint64_t count[]{cam_restarts};
     PrintCpp("Webcam stream restarts: %d.\n",1,count);
@@ -1178,7 +1188,47 @@ extern "C" int64_t ISightPreviewCpp()
   uint64_t args[]{cam_frames,cam_errors};
   PrintCpp(BootAHCI()?"Webcam closed. %d frames, %d USB errors.\n":
            "iSight closed. %d frames, %d USB errors.\n",2,args);
-  return cam_frames;
+}
+
+extern "C" void WebCamWindowTaskCpp(uint8_t border)
+{
+  auto *task=CurrentTask();
+  task->win_inhibit=WIG_USER_TASK_DFT | WIF_SELF_FOCUS;
+  WinBorderCpp(border,task);
+  WinHorzCpp(38,77,task);
+  WinVertCpp(9,38,task);
+  DocTermNewCpp();
+  const bool started=CameraStartOwned(true,true);
+  task->task_end_cb=WebCamWindowEndHC;
+  __atomic_fetch_or(&task->display_flags,DISPLAYF_SHOW,__ATOMIC_RELAXED);
+  WinToTopCpp(task,true);
+
+  if (started) {
+    while (CameraOwned()) {
+      FlushMsgsCpp(task);
+      SleepCpp(20);
+    }
+    CameraReport();
+  }
+  // Leave diagnostics visible after a hardware error until the window closes.
+  for (;;) {
+    FlushMsgsCpp(task);
+    SleepCpp(100);
+  }
+}
+
+extern "C" CTask *WebCamWindowCpp(uint8_t border)
+{
+  if (!sys_winmgr_task)
+    return nullptr;
+  return SpawnCpp(reinterpret_cast<uintptr_t>(WebCamWindowTaskHC),
+                  reinterpret_cast<uint8_t *>(uintptr_t(border)), "iSight",
+                  0,adam_task,0,JOBF_ADD_TO_QUE);
+}
+
+extern "C" int64_t ISightPreviewCpp()
+{
+  return WebCamWindowCpp(true)!=nullptr;
 }
 
 void USBInitAll()

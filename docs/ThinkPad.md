@@ -153,8 +153,11 @@ USB devices. Finish any transfers first. At `C:/Home>`, choose one command.
 
 | Command | Result |
 | --- | --- |
-| `#include "WebCam.HC"` | Opens a separate window titled **iSight**. Click inside it and press a key to close it. |
-| `ISightPreview;` | Runs in the current terminal. Press a key to stop and read the counters. |
+| `#include "WebCam.HC"` | Opens the bordered **iSight** window. Use the X to close it while your terminal stays available. |
+| `ISightPreview;` | Opens the same window. If the stream stops, the window shows the counters. |
+
+Use `CTask *camera=WebCamWindow(OFF);` to open without a border. Run
+`WinBorder(ON,camera);` to bring back the close button.
 
 Use normal screen zoom. To check stability, leave the picture idle for
 several minutes, then drag and resize the window. If it stops, record
@@ -223,7 +226,7 @@ of -1 means the driver could not read that state. Step 45 reports a camera
 port routing transition that did not take effect. Step 46 reports a failed
 shared-port handoff.
 
-To check startup, run `ISightPreview;` in the terminal, confirm that
+To check startup, open `ISightPreview;`, confirm that
 the picture moves, press a key to stop and run it again. If either
 attempt fails, record the step, status and whether the machine started
 from power off or restarted from another OS. In Linux,

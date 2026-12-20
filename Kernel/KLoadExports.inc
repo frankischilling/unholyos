@@ -696,6 +696,7 @@
       KERNEL_EXPORT("WebCamRead", reinterpret_cast<uintptr_t>(WebCamReadHC))
       KERNEL_EXPORT("WebCamStop", reinterpret_cast<uintptr_t>(WebCamStopHC))
       KERNEL_EXPORT("ISightPreview", reinterpret_cast<uintptr_t>(ISightPreviewHC))
+      KERNEL_EXPORT("WebCamWindow", reinterpret_cast<uintptr_t>(WebCamWindowHC))
       KERNEL_EXPORT("MountIDEAuto", reinterpret_cast<uintptr_t>(MountIDEAutoHC))
       KERNEL_EXPORT("ScanFlags", reinterpret_cast<uintptr_t>(ScanFlagsHC))
       KERNEL_EXPORT("RedSeaISO", reinterpret_cast<uintptr_t>(RedSeaISOHC))

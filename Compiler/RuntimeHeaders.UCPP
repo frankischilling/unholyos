@@ -476,6 +476,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
        {{"dst", U8Ptr}, {"capacity", I64}, {"after", I64, true}}},
       {"WebCamStop", I64, FF_RET1, {}},
       {"ISightPreview", I64, FF_RET1, {}},
+      {"WebCamWindow", TaskPtr, FF_RET1, {{"border", Bool, true, 1}}},
       {.name="DirTreeSerializeSize", .result=I64, .flags=FF_RET1,
        .args={{"tmpde", DirEntryPtr}}, .published=false, .resolved_extern=true},
       {.name="DirTreeSerializeFill", .result=I64, .flags=FF_RET1,

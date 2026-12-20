@@ -8,9 +8,9 @@ Save your work before running $FG,2$Reboot;$FG$. On the ThinkPad BIOS AHCI build
 $FG,5$Camera$FG$
 Opening the camera resets the Intel xHCI controller. If a matching W541 starts with an empty camera port, the driver checks hub power and routes the shared USB ports to xHCI. This can disconnect other USB devices. Finish any transfers first. Failed retries report the port state and hub power.
 
-From Home, type $FG,2$#include "WebCam.HC"$FG$ for a separate window. The $LK,"launcher",A="FI:::/Home/WebCam.HC"$ calls it iSight. Use normal zoom. Drag the title bar to move it or the lower right corner to resize it. Click in the window and press a key to stop.
+From Home, type $FG,2$#include "WebCam.HC"$FG$ for a separate window. The $LK,"launcher",A="FI:::/Home/WebCam.HC"$ calls it iSight. Use normal zoom. Drag the title bar to move it or the lower right corner to resize it. Click the X to stop and close the camera. You can type or play a song in your terminal while the preview runs.
 
-For diagnostics, run $FG,2$ISightPreview;$FG$ in the terminal. On exit, check the frame count, USB errors and any stream restarts. If it closes by itself, record the reason and status above the count. See $LK,"Webcam help",A="FI:::/Doc/WebCam.DD"$ for recovery and frame data.
+If the video stops, look in the iSight window for the reason, status, frame count and USB errors. See $LK,"Webcam help",A="FI:::/Doc/WebCam.DD"$ for recovery and frame data.
 
 $FG,5$Keyboard, pointing and sound$FG$
 The built-in keyboard, touchpad and TrackPoint use i8042. The pointers send relative PS/2 movement. Multi-finger gestures are unavailable.

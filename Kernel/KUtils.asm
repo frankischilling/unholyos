@@ -440,6 +440,8 @@ EXTERN WebCamStartCpp,WebCamReadCpp,WebCamStopCpp
 GLOBAL WebCamStartHC,WebCamReadHC,WebCamStopHC
 EXTERN ISightPreviewCpp
 GLOBAL ISightPreviewHC
+EXTERN WebCamWindowCpp,WebCamWindowTaskCpp,WebCamWindowEndCpp
+GLOBAL WebCamWindowHC,WebCamWindowTaskHC,WebCamWindowEndHC
 EXTERN CompressBufCpp,ExpandBufCpp
 EXTERN ArcCompressBufCpp,ArcFinishCompressionCpp,ArcExpandBufCpp,ArcCtrlNewCpp,ArcCtrlDelCpp
 EXTERN RedSeaISOCpp,RedSeaISO9660Cpp
@@ -903,6 +905,9 @@ HOLYC_CPP ArcCtrlNewHC,ArcCtrlNewCpp,2
 HOLYC_CPP ArcCtrlDelHC,ArcCtrlDelCpp,1
 HOLYC_CPP DirMkHC,DirMkGuestCpp,2
 HOLYC_CPP ISightPreviewHC,ISightPreviewCpp,0
+HOLYC_CPP WebCamWindowHC,WebCamWindowCpp,1
+HOLYC_CPP WebCamWindowTaskHC,WebCamWindowTaskCpp,1
+HOLYC_CPP WebCamWindowEndHC,WebCamWindowEndCpp,0
 HOLYC_CPP MacInfoHC,MacInfoCpp,2
 HOLYC_CPP WebCamPreviewHC,WebCamPreviewCpp,1
 HOLYC_CPP WebCamStartHC,WebCamStartCpp,1

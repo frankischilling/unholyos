@@ -219,6 +219,12 @@ test-comm: $(COMM_TEST_ISO) $(BOOT_TEST)
 
 test: test-comm
 
+.PHONY: test-webcam-window
+test-webcam-window: $(TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --webcam-window "$(QEMU)" $(TEST_ISO) $(BUILD)/webcam-window
+
+test: test-webcam-window
+
 .PHONY: test-window-border-unwind
 test-window-border-unwind: $(TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --window-border-unwind "$(QEMU)" $(TEST_ISO) $(BUILD)/window-border-unwind

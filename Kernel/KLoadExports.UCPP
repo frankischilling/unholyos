@@ -233,6 +233,7 @@ void RedSeaUnusedDrvSpaceHC(),FAT32UnusedDrvSpaceHC(),DrvUnusedHC();
 void DskPrtHC();
 void EFIStretchHC(),EFIDimHC(),MacInfoHC(),WebCamPreviewHC();
 void ISightPreviewHC(),WebCamStartHC(),WebCamReadHC(),WebCamStopHC();
+void WebCamWindowHC();
 void BootDVDProbeHC(),BootDVDProbeAllHC(),ATARepEntryHC(),ATARepExitAllApplicationsHC();
 void ATARepHC(),ATARepFindHC(),ATAIDDrvsHC(),ATAMountHC(),MountIDEAutoHC();
 void ATABlkSelHC(),ATACmdHC(),ATAGetResHC(),ATAPIWritePktWordHC();
