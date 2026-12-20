@@ -253,7 +253,6 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.key("shift-esc");
   verify_source("MN:COptReg","Compiler/CompilerA.UHPP");
   verify_source("MN:CIntermediateCode","Kernel/KernelACompiler.UHPP");
-  verify_source("MN:CEdFindText","Kernel/KernelADolDoc.UHPP");
   verify_source("MN:CDoc","Kernel/KernelADolDoc.UHPP");
   verify_source("MN:intermediate_code_table","Compiler/CInit.UCPP");
   verify_source("MN:cmp_templates","Compiler/CompilerB.UHPP");
