@@ -97,8 +97,8 @@ bool MakeAdam()
   auto *kernel = task->hash_table;
   auto *code_heap = task->code_heap;
   auto *data_heap = task->data_heap;
-  const auto code_used = code_heap->used_u8s;
-  const auto data_used = data_heap->used_u8s;
+  const auto code_used=AdamSourceHeapUsed(code_heap);
+  const auto data_used=AdamSourceHeapUsed(data_heap);
   auto *table = HashTableNew(1024, data_heap);
   if (!table)
     return false;
@@ -133,10 +133,11 @@ bool MakeAdam()
     SerialPutS("UnholyOS: Adam source failed ");
     SerialPutS(file);
     SerialPutS("\r\n");
+    AdamFixReport();
     SerialPutS("UnholyOS: Adam source rollback, code bytes ");
-    SerialPutHex(code_heap->used_u8s - code_used);
+    SerialPutHex(AdamSourceHeapUsed(code_heap)-code_used);
     SerialPutS(", data bytes ");
-    SerialPutHex(data_heap == code_heap ? 0 : data_heap->used_u8s - data_used);
+    SerialPutHex(data_heap==code_heap ? 0 : AdamSourceHeapUsed(data_heap)-data_used);
     SerialPutS("\r\n");
     return false;
   };
@@ -209,9 +210,9 @@ bool MakeAdam()
   SerialPutS("UnholyOS: Adam source ready, table ");
   SerialPutHex(reinterpret_cast<uintptr_t>(table));
   SerialPutS(", code bytes ");
-  SerialPutHex(code_heap->used_u8s - code_used);
+  SerialPutHex(AdamSourceHeapUsed(code_heap)-code_used);
   SerialPutS(", data bytes ");
-  SerialPutHex(data_heap == code_heap ? 0 : data_heap->used_u8s - data_used);
+  SerialPutHex(data_heap==code_heap ? 0 : AdamSourceHeapUsed(data_heap)-data_used);
   SerialPutS(", retained code ");
   SerialPutHex(reinterpret_cast<uintptr_t>(adam_source_code));
   SerialPutS("\r\n");

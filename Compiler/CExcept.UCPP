@@ -11,7 +11,7 @@ extern "C" void FixSetCpp(const char *filename, int64_t line);
 
 extern "C" void LexPutTokenCpp(const CCmpCtrl &cc)
 {
-  PutS("\"");
+  PutCharsCpp('"');
   const auto token = cc.token;
   const uint64_t str = reinterpret_cast<uintptr_t>(cc.cur_str);
   const uint64_t integer = cc.cur_i64;
@@ -35,8 +35,7 @@ extern "C" void LexPutTokenCpp(const CCmpCtrl &cc)
   default:
     if (uint64_t(token) < 512 &&
         (char_bmp_displayable[token / 32] >> (token & 31) & 1)) {
-      const char text[]{char(token), 0};
-      PutS(text);
+      PutCharsCpp(token);
     } else {
       const uint64_t value = token;
       PrintCpp("T:%X", 1, &value);
@@ -56,16 +55,15 @@ const char *LexPutLine(const CLexFile &file, const char *start)
   }
 
   auto *p = start;
-  while (*p && *p != '\r' && *p != '\n') {
-    char text[]{*p++, 0};
-    PutS(text);
-  }
+  // Each source byte takes exactly one iteration of PutChars.
+  while (*p && *p!='\r' && *p!='\n')
+    PutKeyCpp(uint8_t(*p++),0);
   if (char eol = *p) {
     ++p;
     if ((*p == '\r' || *p == '\n') && *p != eol)
       ++p;
   }
-  PutS("\n");
+  PutCharsCpp('\n');
   return p;
 }
 
@@ -80,14 +78,13 @@ void LexPutPos(const CCmpCtrl &cc)
   if (const auto *file = cc.lex_include_stk) {
     const uint64_t args[]{reinterpret_cast<uintptr_t>(file->full_name),
                           uint64_t(file->line_num)};
-    if (SYS_RUN_LEVEL & RLF_ADAM_SERVER)
-      FixSetCpp(file->full_name, file->line_num);
+    FixSetCpp(file->full_name,file->line_num);
     if (IsRawCpp())
       PrintCpp("%s,%d ", 2, args);
     else {
       PutFileLinkCpp(file->full_name, nullptr, file->line_num, false);
       AdamErrCpp("%s,%d\n", 2, args);
-      PutS(" ");
+      PutCharsCpp(' ');
     }
     LexPutLine(*file, file->line_start);
   }
@@ -98,11 +95,11 @@ extern "C" void LexPutPosCpp(const CCmpCtrl &cc)
   LexPutPos(cc);
 }
 
-void LexWarn(CCmpCtrl &cc, const char *message)
+void LexWarn(CCmpCtrl &cc,const char *message)
 {
   if (message)
-    PrintWarnCpp(message, 0, nullptr, nullptr);
-  if (const auto *fun = cc.htc.fun; fun && fun->cls.sym.src_link) {
+    PrintWarnCpp(message,0,nullptr,nullptr);
+  if (const auto *fun=cc.htc.fun) {
     const auto &symbol = fun->cls.sym;
     const uint64_t name = reinterpret_cast<uintptr_t>(symbol.hash.str);
     const uint64_t link = reinterpret_cast<uintptr_t>(symbol.src_link);
@@ -118,9 +115,12 @@ void LexWarn(CCmpCtrl &cc, const char *message)
   cc.warning_cnt++;
 }
 
-extern "C" void LexWarnCpp(CCmpCtrl &cc, const char *message)
+extern "C" void LexWarnCpp(CCmpCtrl &cc,const char *message)
 {
-  LexWarn(cc, message);
+  // Keep this frame live until PrintWarn has walked back through LexWarnHC.
+  if (message)
+    PrintWarnCpp(message,0,nullptr,static_cast<const uintptr_t *>(__builtin_frame_address(0)));
+  LexWarn(cc,nullptr);
 }
 
 void ParenWarning(CCmpCtrl &cc)
@@ -130,24 +130,47 @@ void ParenWarning(CCmpCtrl &cc)
     LexWarn(cc, "Unnecessary parenthesis ");
 }
 
-void LexExceptReport(const CCmpCtrl &cc, const char *message)
+static void LexExceptAt(const CCmpCtrl &cc,const char *message,const uintptr_t *frame)
 {
-  if (!(SYS_RUN_LEVEL & RLF_ADAM_SERVER))
+  if (!(SYS_RUN_LEVEL & RLF_ADAM_SERVER)) {
+    RawCpp(true);
     PutS("Note: Still in boot phase.\n");
+  }
   const uint64_t args[]{reinterpret_cast<uintptr_t>(CurrentTask()),
                         reinterpret_cast<uintptr_t>(message)};
-  if (message)
-    PrintErrCpp("%s", 1, args + 1, nullptr);
+  if (message) {
+    if (frame)
+      PrintErrCpp(message,0,nullptr,frame);
+    else
+      PrintErrCpp("%s",1,args+1,nullptr);
+  }
   if (!IsRawCpp())
     AdamErrCpp("Task:%08X %s\n", 2, args);
   LexPutPos(cc);
 }
 
-extern "C" [[noreturn]] void LexExceptCpp(CCmpCtrl &cc, const char *message)
+void LexExceptReport(const CCmpCtrl &cc,const char *message)
 {
-  LexExceptReport(cc, message);
+  LexExceptAt(cc,message,nullptr);
+}
+
+[[noreturn]] static void LexExceptThrow(CCmpCtrl &cc,const char *message,
+                                       const uintptr_t *frame)
+{
+  LexExceptAt(cc,message,frame);
   cc.error_cnt++;
+  FlushMsgsCpp(CurrentTask());
   RaiseHolyC(COMPILER_ERROR);
+}
+
+extern "C" [[noreturn]] void LexExceptCpp(CCmpCtrl &cc,const char *message)
+{
+  LexExceptThrow(cc,message,nullptr);
+}
+
+extern "C" [[noreturn]] void LexExceptEntryCpp(CCmpCtrl &cc,const char *message)
+{
+  LexExceptThrow(cc,message,static_cast<const uintptr_t *>(__builtin_frame_address(0)));
 }
 
 extern "C" [[noreturn]] void UndefinedExternCpp(uint64_t caller)
@@ -184,7 +207,7 @@ extern "C" void ICClassPutCpp(const CHashClass *c)
       _YIELD();
   }
   for (unsigned j=0;j<n;++j)
-    PutS("*");
+    PutCharsCpp('*');
   c-=n;
   if (!c->sym.hash.str) {
     PrintErrCpp("put_class str=NULL\n",0,nullptr,nullptr);
@@ -192,7 +215,7 @@ extern "C" void ICClassPutCpp(const CHashClass *c)
       _YIELD();
   }
   PutS(c->sym.hash.str);
-  PutS(" ");
+  PutCharsCpp(' ');
 }
 
 extern "C" void ICArgPutCpp(const CICArg &a,uint64_t pointed)
@@ -220,7 +243,7 @@ extern "C" void ICArgPutCpp(const CICArg &a,uint64_t pointed)
       PrintCpp("%X",1,arg);
     const uint64_t fields[]{uint64_t(a.reg&15),regs,uint64_t((a.reg>>8)&15),regs};
     if (a.reg==16)
-      PutS("[");
+      PutCharsCpp('[');
     else
       PrintCpp("[%Z+",2,fields);
     PrintCpp("%Z",2,fields+2);
@@ -233,7 +256,7 @@ extern "C" void ICArgPutCpp(const CICArg &a,uint64_t pointed)
     break;
   }
   }
-  PutS(" ");
+  PutCharsCpp(' ');
 }
 
 extern "C" void ICPutCpp(const CCmpCtrl &cc,const CIntermediateCodeABI &i)
@@ -284,7 +307,7 @@ extern "C" void ICPutCpp(const CCmpCtrl &cc,const CIntermediateCodeABI &i)
   }
   if (i.ic_flags&ICF_ALT_TEMPLATE)
     PutS("ALT_TMP ");
-  PutS("\n");
+  PutCharsCpp('\n');
 }
 
 void NarrowRegWarning(const CCmpCtrl &cc,const CMemberLst &member,const CHashFun &fun)

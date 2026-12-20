@@ -903,14 +903,12 @@ static void PrintDiagnostic(const char *label, const uintptr_t *frame,
   const auto &task = *CurrentTask();
   if (!(task.display_flags & DISPLAYF_SILENT)) {
     // Caller(1) in StrPrint.HC starts at the adapter's return address.
-    uint64_t addrs[4];
+    uint64_t args[6];
     for (int i=0;i<4;i++)
-      addrs[i]=reinterpret_cast<uintptr_t>(Caller(frame,i,task));
-    auto *prefix = StrPrintJoin(nullptr, "%,p %,p %,p %,p ", 4, addrs);
-    PutS(prefix);
-    PutS(label);
-    PutS(buf);
-    Free(prefix);
+      args[i]=reinterpret_cast<uintptr_t>(Caller(frame,i,task));
+    args[4]=reinterpret_cast<uintptr_t>(label);
+    args[5]=reinterpret_cast<uintptr_t>(buf);
+    PrintCpp("%,p %,p %,p %,p %s%s",6,args);
   }
   Free(buf);
 }
@@ -918,11 +916,11 @@ static void PrintDiagnostic(const char *label, const uintptr_t *frame,
 extern "C" void PrintErrCpp(const char *fmt, int64_t argc, const uint64_t *argv,
                             const uintptr_t *frame)
 {
-  PrintDiagnostic("ERROR: ", frame, fmt, argc, argv);
+  PrintDiagnostic(ST_ERR_ST,frame,fmt,argc,argv);
 }
 
 extern "C" void PrintWarnCpp(const char *fmt, int64_t argc,
                              const uint64_t *argv, const uintptr_t *frame)
 {
-  PrintDiagnostic("WARNING: ", frame, fmt, argc, argv);
+  PrintDiagnostic(ST_WARN_ST,frame,fmt,argc,argv);
 }

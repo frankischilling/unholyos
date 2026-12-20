@@ -170,6 +170,9 @@
       KERNEL_EXPORT("I64MulF64Bits",
        reinterpret_cast<uintptr_t>(I64MulF64Bits))
       KERNEL_EXPORT("IsRawCpp", reinterpret_cast<uintptr_t>(IsRawCpp))
+      KERNEL_EXPORT("RawCpp", reinterpret_cast<uintptr_t>(RawCpp))
+      KERNEL_EXPORT("PutCharsCpp", reinterpret_cast<uintptr_t>(PutCharsCpp))
+      KERNEL_EXPORT("FlushMsgsCpp", reinterpret_cast<uintptr_t>(FlushMsgsCpp))
       KERNEL_EXPORT("RawDrCpp", reinterpret_cast<uintptr_t>(RawDrCpp))
       KERNEL_EXPORT("IsDbgModeCpp", reinterpret_cast<uintptr_t>(IsDbgModeCpp))
       KERNEL_EXPORT("DefineSubCpp", reinterpret_cast<uintptr_t>(DefineSubCpp))

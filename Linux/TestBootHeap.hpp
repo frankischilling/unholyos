@@ -221,6 +221,7 @@ static uint64_t DefineListCaller(CMonitor &vm,const std::string &link,
 }
 
 static uint64_t VerifyKernelSymbols(CMonitor &vm, uint64_t table_body,
+                                    std::string_view output,
                                     uint64_t owner, uint64_t &graphics, uint64_t &music,
                                     uint64_t &winmgr_slot, uint64_t &disk,
                                     uint64_t &key_device, uint64_t &god,
@@ -389,6 +390,14 @@ static uint64_t VerifyKernelSymbols(CMonitor &vm, uint64_t table_body,
         hash_src |= !module && str == "HashSrcFileSet";
         put_str |= !module && str == "PUT_STR";
         if (type == 0x08000001 && str == "dbg") {
+          const auto fix=ReadPhysical<1>(vm,entry[10]+offsetof(CDbgGlbls,fix_file_line))[0];
+          if (fix) {
+            const auto link=ReadGuestName(vm,fix);
+            Check(link.starts_with("FL:") &&
+                      output.find("UnholyOS: Fix "+link+"\r\n")!=output.npos,
+                  "The debugger's Fix link differs from the failed source report");
+            used+=VerifyCompilerAllocation(vm,fix,owner,link.size()+1);
+          }
           const auto crash = ReadPhysical<1>(
               vm, entry[10] + offsetof(CDbgGlbls, mp_crash))[0];
           used += VerifyCompilerAllocation(vm, crash, owner, sizeof(CMPCrash));
@@ -1318,7 +1327,7 @@ static void VerifyFixedArea(CMonitor &vm, const CBootMedia &media,
   uint64_t graphics = 0, music = 0, winmgr_slot = 0, disk = 0, key_device = 0, god = 0;
   std::vector<CNativeSourceMap> maps;
   uint64_t symbol_used =
-      VerifyKernelSymbols(vm, top + 0x28, owner, graphics, music, winmgr_slot,
+      VerifyKernelSymbols(vm, top + 0x28, output, owner, graphics, music, winmgr_slot,
                           disk, key_device, god, compiler, desktop,
                           symbols.exports.at("__unholyos_sysv.DefineLstLoadCpp"),
                           desktop ? media.native_maps : std::array<bool, 2>{},

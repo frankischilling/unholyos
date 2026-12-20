@@ -1469,11 +1469,14 @@ constexpr CTextProbe compiler_pass_trace_probe{
     "Compiler pass trace 7F 7F 1 3 DONE\n", {}, true};
 
 constexpr std::string_view task_output_exceptions[]{"LogTag","Hidden"};
+constexpr std::string_view diag_output_exceptions[]{"UndefDef","Compiler"};
 constexpr CTextProbe task_output_probes[]{
     {"task-output", "/TaskOutputProbe.HC", "", "Task output ", "DONE",
      "Task output 6CF DONE\n",task_output_exceptions,true},
     {"char-echo", "/CharEchoProbe.HC", "", "Character echo ", "DONE",
      "Character echo 3F 2 2 DONE\n", {}, true},
+    {"diag-output", "/DiagOutputProbe.HC", "", "Diagnostic output ", "DONE",
+     "Diagnostic output FFF DONE\n",diag_output_exceptions,true},
     {"keydev-list", "/KeyDevListProbe.HC", "", "Hook list ", "DONE",
      "Hook list 7FF DONE\n", {}, true},
     {"task-frames", "/TaskFrameProbe.HC", "", "Task frames ", "DONE",
@@ -1720,7 +1723,7 @@ static void CheckAssertWarning(std::string_view serial)
   const auto end = serial.find(module_start, begin);
   Check(end != std::string_view::npos,
         "Missing assert warning module execution");
-  const auto compiled = serial.substr(begin, end - begin);
+  const auto compiled=DiagnosticText(serial.substr(begin,end-begin));
   const std::regex expected(
       R"(\. \. \. \. WARNING: Assert Failed "I64" T:/AssertWarningProbe\.HC,4 )"
       R"(I64 AssertWarningValue\(I64 value\)\nErrs:0 Warns:1 Code:[0-9A-F]+ Size:[0-9A-F]+\n)");

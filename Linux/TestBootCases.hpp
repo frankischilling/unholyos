@@ -179,7 +179,8 @@ static void TestBoot(const char *qemu, const fs::path &iso,
                      bool startup = false,
                      CBootPhase phase = CBootPhase::Desktop,
                      const Bytes *modified_media = nullptr,
-                     std::string_view failed_adam_source = {})
+                     std::string_view failed_adam_source = {},
+                     std::string_view expected_fix = {})
 {
   const bool desktop = phase == CBootPhase::Desktop;
   auto media = VerifyMedia(iso, kernel,
@@ -224,6 +225,9 @@ static void TestBoot(const char *qemu, const fs::path &iso,
                             std::string(failed_adam_source) + "\r\n") != std::string::npos &&
                 output.find("UnholyOS: Adam source rollback, code bytes 0x0000000000000000, data bytes 0x0000000000000000\r\n") != std::string::npos,
             "Failed Adam startup did not discard its private source namespace");
+    if (!expected_fix.empty())
+      Check(output.find("UnholyOS: Fix "+std::string(expected_fix)+"\r\n")!=output.npos,
+            "Adam rollback lost the compiler's Fix location");
     if (failed_adam_source == "Gr/GrBitMap.HC")
       Check(output.find("ERROR:") == std::string::npos,
             "The fixed-argument GrVPrint must compile before binding fails");
@@ -436,13 +440,15 @@ static void TestBoot(const char *qemu, const fs::path &iso,
             "The DolDoc source probe did not match TempleOS");
       Check(output.find("native expressions 0x000000000000002a, "
                         "hash 0x452a7a6d75541fd2, heap 0x0000000000000001, "
-                        "rejected 0x0000000000000001") != std::string::npos &&
-                output.find(R"(WARNING: Assert Failed "INT:1" )"
+                        "rejected 0x0000000000000001\r\n"
+                        "UnholyOS: Fix FL:/ExpressionProbe.HC,21\r\n") != std::string::npos &&
+                output.find(R"($RED$$BK,1$WARNING:$FG$$BK,0$ Assert Failed "INT:1" )"
                             "/ExpressionProbe.HC,21 1 + 2 * 3;") != std::string::npos,
             "The native expression probe did not match TempleOS");
       Check(output.find("native functions 0x000000000000001b, hash "
                         "0x6ebe7d79f6232350, checks "
-                        "0x000000000000000f") != std::string::npos,
+                        "0x000000000000000f\r\n"
+                        "UnholyOS: Fix FL:~/Tmp.DD.Z,1\r\n") != std::string::npos,
             "The native HolyC function results or stack ABI differed");
       constexpr std::string_view print_output =
           "123.45679M\n12.345000K\n123456.79K\n12.345000K\n\n"
@@ -518,10 +524,10 @@ static void TestBoot(const char *qemu, const fs::path &iso,
       Check(
           output.find("format probe 0x00000000000001ff") != std::string::npos &&
               output.find("FORMAT-PRINT abc:29\nTAB\n") != std::string::npos &&
-              output.find("ERROR: FORMAT-ERR 7E\n") != std::string::npos &&
-              output.find("WARNING: FORMAT-WARN xy\n") != std::string::npos &&
+              output.find("$LTRED$$BK,1$ERROR:$FG$$BK,0$ FORMAT-ERR 7E\n") != std::string::npos &&
+              output.find("$RED$$BK,1$WARNING:$FG$$BK,0$ FORMAT-WARN xy\n") != std::string::npos &&
               output.find(
-                  "ERROR: Undefined Define: 'ST_FORMAT_PROBE_MISSING'.\n") !=
+                  "$LTRED$$BK,1$ERROR:$FG$$BK,0$ Undefined Define: 'ST_FORMAT_PROBE_MISSING'.\n") !=
                   std::string::npos &&
               output.find("FORMAT-SILENT") == std::string::npos &&
               output.find("SILENT!") == std::string::npos,
@@ -1097,7 +1103,9 @@ static void TestCompilerFailures(const char *qemu, const fs::path &iso,
       const auto &variant = dvd.Write(image);
       std::cout << "Compiler failure case: " << test.name << '\n';
       TestBoot(qemu, variant, kernel, "pc", "512", 0x12378086, true, false,
-                false, test.phase, &image, test.adam_source);
+                false, test.phase, &image, test.adam_source,
+                std::string_view(test.name)=="malformed-adam-source" ?
+                  "FL:T:/Adam/TaskRep.HC,2" : "");
     }
     dvd.Report();
   } catch (...) {

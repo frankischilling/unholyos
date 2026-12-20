@@ -5,6 +5,7 @@
 #include "../Adam/Gr/GrGlbls.UHPP"
 #include "../Adam/Gr/GrExt.UHPP"
 #include "../Adam/DolDoc/DolDoc.UHPP"
+#include "../Adam/MakeAdam.UHPP"
 #include "../Compiler/CompilerA.UHPP"
 
 [[gnu::noinline]] void BootHexField(const char *label, uint64_t value)
@@ -467,6 +468,13 @@ static void BootDocLexReport(const CDrv &dv)
   BootHexLast(", heap ", used == adam_task->data_heap->used_u8s);
 }
 
+struct CBootCompilerHeaps
+{
+  uint64_t data=AdamSourceHeapUsed(adam_task->data_heap);
+  uint64_t code=AdamSourceHeapUsed(adam_task->code_heap);
+  bool operator==(const CBootCompilerHeaps &) const=default;
+};
+
 static void BootExpressionReport(const CDrv &dv)
 {
   auto *heap = adam_task->data_heap;
@@ -474,8 +482,7 @@ static void BootExpressionReport(const CDrv &dv)
   auto *src = FileRead(dv, "/ExpressionProbe.HC", size, heap);
   if (!src)
     return;
-  const auto data_used = heap->used_u8s;
-  const auto code_used = adam_task->code_heap->used_u8s;
+  const CBootCompilerHeaps before;
   uint64_t hash = 0;
   uint64_t count = 0;
   bool rejected = false;
@@ -533,9 +540,9 @@ static void BootExpressionReport(const CDrv &dv)
   BootHexReport("native expressions ",count);
   BootHexField(", hash ", hash);
   SerialPutS(", heap ");
-  SerialPutHex(heap->used_u8s == data_used &&
-               adam_task->code_heap->used_u8s == code_used);
+  SerialPutHex(CBootCompilerHeaps{}==before);
   BootHexLast(", rejected ", rejected);
+  AdamFixReport();
   Free(src);
 }
 
@@ -573,8 +580,7 @@ static void BootFunctionReport(const CDrv &dv)
   auto *src = FileRead(dv, "/FunctionProbe.HC", size, heap);
   if (!src)
     return;
-  const auto data_used = heap->used_u8s;
-  const auto code_used = adam_task->code_heap->used_u8s;
+  const CBootCompilerHeaps before;
   uint64_t hash = 0, count = 0;
   bool command = false, abi = false, rejected = false;
   if (auto *table = CmpAsmHashNew()) {
@@ -650,9 +656,9 @@ static void BootFunctionReport(const CDrv &dv)
   BootHexField(", hash ", hash);
   SerialPutS(", checks ");
   SerialPutHex(command | (abi << 1) | (rejected << 2) |
-               ((heap->used_u8s == data_used &&
-                 adam_task->code_heap->used_u8s == code_used) << 3));
+               ((CBootCompilerHeaps{}==before)<<3));
   SerialPutS("\r\n");
+  AdamFixReport();
   Free(src);
 }
 
@@ -862,8 +868,7 @@ static void BootStreamReport(const CDrv &dv)
   auto format = BootFileProgramReport(dv,"/Linux/StreamErrorSetup.HC");
   auto *cc_head = reinterpret_cast<CCmpCtrl *>(&adam_task->next_cc);
   auto *except_head = reinterpret_cast<CExcept *>(&adam_task->next_except);
-  auto data_used = adam_task->data_heap->used_u8s;
-  auto code_used = adam_task->code_heap->used_u8s;
+  const CBootCompilerHeaps before;
   auto invalid = ExePutS(inputs.stream_invalid, nullptr, 0);
   auto thrown = ExePutS(inputs.stream_throw, nullptr, 0);
   auto nested = ExePutS(inputs.stream_nested, nullptr, 0);
@@ -872,8 +877,7 @@ static void BootStreamReport(const CDrv &dv)
                adam_task->next_cc == cc_head &&
                adam_task->last_except == except_head &&
                adam_task->next_except == except_head &&
-               adam_task->data_heap->used_u8s == data_used &&
-               adam_task->code_heap->used_u8s == code_used;
+               CBootCompilerHeaps{}==before;
   BootHexLine("stream checks ",(run.okay && format.okay && run.value == 164) |
                ((!invalid.okay && !invalid.exception) << 1) |
                ((!thrown.okay && thrown.exception == STR_PRINT_ERROR &&
@@ -900,7 +904,7 @@ static void BootStreamReport(const CDrv &dv)
       Free(row);
     bit<<=1;
   }
-  BootHexLine("range label checks ",checks | ((adam_task->data_heap->used_u8s==data_used)<<4));
+  BootHexLine("range label checks ",checks | ((CBootCompilerHeaps{}.data==before.data)<<4));
 }
 
 static void BootMemoryReport(const CDrv &dv)
@@ -920,8 +924,7 @@ static void BootMemoryReport(const CDrv &dv)
   auto byte = ExePutS(inputs.read_byte, nullptr, 0);
   bool byte_type = byte.okay && byte.value == UINT64_MAX &&
                    adam_task->answer_type == RT_I64;
-  auto data_used = adam_task->data_heap->used_u8s;
-  auto code_used = adam_task->code_heap->used_u8s;
+  const CBootCompilerHeaps before;
   auto global = ExePutS(inputs.bad_global, nullptr, 0);
   auto local = ExePutS(inputs.bad_local,
                        nullptr, 0);
@@ -929,8 +932,7 @@ static void BootMemoryReport(const CDrv &dv)
   bool rejected = !global.okay && !local.okay &&
                   !HashFind("probe_bad", table, HTT_GLBL_VAR) &&
                   !HashFind("ProbeBad", table, HTT_FUN);
-  bool clean = adam_task->data_heap->used_u8s == data_used &&
-               adam_task->code_heap->used_u8s == code_used;
+  bool clean=CBootCompilerHeaps{}==before;
   BootHexLine("memory type checks ",(fill.okay && fill.value == 2 * 0xA5A5) |
                ((call_type && byte_type) << 1) | (rejected << 2) | (clean << 3));
 }
@@ -948,8 +950,7 @@ static void BootAggregateReport(const CDrv &dv)
   auto fwd = ExePutS(inputs.forward_partial, nullptr, 0);
   auto *table = adam_task->hash_table;
   auto *pending = HashFind("AggPartial", table, HTT_CLASS);
-  auto data_used = adam_task->data_heap->used_u8s;
-  auto code_used = adam_task->code_heap->used_u8s;
+  const CBootCompilerHeaps before;
   auto malformed = ExePutS(inputs.bad_partial,
                            nullptr, 0);
   auto omitted = ExePutS(inputs.bad_array, nullptr, 0);
@@ -965,8 +966,7 @@ static void BootAggregateReport(const CDrv &dv)
                        nullptr, 0);
   auto *still_pending = reinterpret_cast<CHashClass *>(
       HashFind("AggPartial", table, HTT_CLASS));
-  bool clean = adam_task->data_heap->used_u8s == data_used &&
-               adam_task->code_heap->used_u8s == code_used &&
+  bool clean = CBootCompilerHeaps{}==before &&
                !HashFind("agg_bad_array", table, HTT_GLBL_VAR) &&
                !HashFind("AggBadStatic", table, HTT_FUN);
   bool pending_ok = fwd.okay && !malformed.okay && still_pending &&
@@ -989,8 +989,7 @@ static void BootClassRecordsReport(const CDrv &dv)
   auto *table = adam_task->hash_table;
   uint64_t checks = 0;
   if (!HashFind(name, table, HTT_CLASS)) {
-    auto data_before = adam_task->data_heap->used_u8s;
-    auto code_before = adam_task->code_heap->used_u8s;
+    const CBootCompilerHeaps before;
     auto forward =
         ExePutS(inputs.forward_retry, nullptr, 0);
     auto *cls =
@@ -1003,8 +1002,7 @@ static void BootClassRecordsReport(const CDrv &dv)
           (cls->flags & CF_EXTERN) && !cls->size && !cls->member_cnt &&
           !cls->member_lst_and_root && cls->last_in_member_lst == sentinel)
         checks |= 1;
-      auto data_forward = adam_task->data_heap->used_u8s;
-      auto code_forward = adam_task->code_heap->used_u8s;
+      const CBootCompilerHeaps declared;
       auto invalid = ExePutS(inputs.bad_retry,
                              nullptr, 0);
       if (!invalid.okay)
@@ -1016,8 +1014,7 @@ static void BootClassRecordsReport(const CDrv &dv)
                    cls->last_in_member_lst == sentinel;
       if (reset)
         checks |= 4;
-      if (adam_task->data_heap->used_u8s == data_forward &&
-          adam_task->code_heap->used_u8s == code_forward)
+      if (CBootCompilerHeaps{}==declared)
         checks |= 8;
       if (!invalid.okay && reset) {
         auto retry = ExePutS(inputs.complete_retry,
@@ -1043,9 +1040,10 @@ static void BootClassRecordsReport(const CDrv &dv)
           checks |= 32;
       }
     }
-    if (adam_task->data_heap->used_u8s == data_before)
+    const CBootCompilerHeaps after;
+    if (after.data==before.data)
       checks |= 64;
-    if (adam_task->code_heap->used_u8s == code_before)
+    if (after.code==before.code)
       checks |= 128;
   }
   BootHexLine("class record recovery checks ",checks);
@@ -1055,11 +1053,9 @@ static void BootCompoundReport(const CDrv &dv)
 {
   if (!BootFileProgramReport(dv, "/CompoundProbe.HC").okay)
     return;
-  auto data_used = adam_task->data_heap->used_u8s;
-  auto code_used = adam_task->code_heap->used_u8s;
+  const CBootCompilerHeaps before;
   auto invalid = ExePutS(inputs.bad_compound, nullptr, 0);
-  auto clean = adam_task->data_heap->used_u8s == data_used &&
-               adam_task->code_heap->used_u8s == code_used;
+  auto clean=CBootCompilerHeaps{}==before;
   auto *symbol = HashFind("CompoundBad", adam_task->hash_table, HTT_FUN);
   BootHexLine("compound checks ",!invalid.okay && !symbol && clean);
 }

@@ -116,6 +116,23 @@ static std::string_view ProgramOutput(std::string_view serial, const char *path,
   return serial.substr(begin, end - begin);
 }
 
+// The serial port carries the DolDoc colors that the screen consumes.
+// DiagOutputProbe checks both labels byte for byte at the output hook.
+static std::string DiagnosticText(std::string_view serial)
+{
+  std::string text(serial);
+  auto label=[&](std::string_view marked,std::string_view visible) {
+    size_t pos=0;
+    while ((pos=text.find(marked,pos))!=text.npos) {
+      text.replace(pos,marked.size(),visible);
+      pos+=visible.size();
+    }
+  };
+  label(ST_ERR_ST,"ERROR: ");
+  label(ST_WARN_ST,"WARNING: ");
+  return text;
+}
+
 static std::string ProgramTextOutput(std::string_view serial, const char *path,
                                      char checks)
 {
@@ -123,7 +140,7 @@ static std::string ProgramTextOutput(std::string_view serial, const char *path,
       R"warn(^\. \. \. \. WARNING: (Unused var|Unneeded no_warn)\r?\n)warn"
       R"warn( \$LK,"FL:[^"\r\n]+,[0-9]+"\$ '[^'\r\n]+' in '[^'\r\n]+'\r?\n)warn",
       std::regex::ECMAScript | std::regex::multiline);
-  return std::regex_replace(std::string(ProgramOutput(serial, path, checks)),
+  return std::regex_replace(DiagnosticText(ProgramOutput(serial,path,checks)),
                             local_warning, "");
 }
 
@@ -650,6 +667,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "D3MulEquCpp", "D3NormBits", "D3NormSqrBits", "D3SubCpp",
       "D3SubEquCpp", "KillCpp", "MPInt", "SuspendCpp"};
   constexpr std::string_view doc_output_imports[]{
+      "RawCpp", "PutCharsCpp", "FlushMsgsCpp",
       "DocUndoRestore", "DocUndoDel", "EdFindReplace", "EdGoToLine", "EdUndoFilter",
       "PopUpReplaceSkipAllCancelCpp", "StrPrintBuf",
       "DocEntryNewTag", "DocRemSoftNewLines", "DocPutKeyCpp", "CallHolyC3", "Yield"};
