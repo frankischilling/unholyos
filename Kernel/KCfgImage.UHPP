@@ -1,0 +1,177 @@
+#pragma once
+
+#include "KCfgBoot.UHPP"
+#include "KCfg.UHPP"
+#include "KernelA.UHPP"
+
+enum {
+  CFG_MEM_INIT,CFG_HEAP_INIT,CFG_VAR_INIT,CFG_STAFF_MODE,CFG_HOME_DIR,
+  CFG_NO_MP,CFG_TEXT_MODE,CFG_DONT_PROBE,CFG_MOUNT_IDE_AUTO,CFG_DBG_DISTRO,
+  CFG_OPTIONS_NUM
+};
+
+// Kernel/KCfg.HC owns the document and all strings until KCfgDel.
+struct CKCfg
+{
+  const char *dsk_cache_size_exp;
+  CDoc *add_dev;
+  const char *dbg_distro_file,*dbg_distro_start;
+  const char *home_dir;
+  uint8_t opts[CFG_OPTIONS_NUM];
+  uint8_t mem_init_val,heap_init_val,var_init_val,
+          boot_drv_let,mount_ide_auto_hd_let,mount_ide_auto_cd_let;
+};
+
+static_assert(sizeof(CKCfg)==56 && offsetof(CKCfg,add_dev)==8 &&
+              offsetof(CKCfg,home_dir)==32 && offsetof(CKCfg,opts)==40 &&
+              offsetof(CKCfg,mem_init_val)==50 && offsetof(CKCfg,boot_drv_let)==53);
+
+// Mount2 emits HolyC for StreamDoc. Translate its device statements into
+// boot records so KMain can use them before the compiler has loaded.
+struct CKCfgInput
+{
+  const char *p;
+
+  void Space()
+  {
+    while (*p==' ' || *p=='\t' || *p=='\n' || *p=='\r' || *p==CH_CURSOR) p++;
+  }
+
+  bool Take(const char *text)
+  {
+    Space();
+    const char *s=p;
+    while (*text)
+      if (*s++!=*text++) return false;
+    p=s;
+    return true;
+  }
+
+  bool Number(uint64_t &value,uint64_t limit)
+  {
+    const unsigned base=Take("0x") || Take("0X")?16:10;
+    const char *start=p;
+    value=0;
+    for (;;) {
+      unsigned digit;
+      if (*p>='0' && *p<='9') digit=*p-'0';
+      else if (*p>='a' && *p<='f') digit=*p-'a'+10;
+      else if (*p>='A' && *p<='F') digit=*p-'A'+10;
+      else break;
+      if (digit>=base || digit>limit || value>(limit-digit)/base) return false;
+      value=value*base+digit;
+      p++;
+    }
+    return p!=start;
+  }
+
+  bool Scale(CKCfgScale &s)
+  {
+    uint64_t min,max,limit=0x80000000;
+    if (Take("Scale2Mem(")) {
+      if (!Number(min,INT32_MAX) || !Take(",") || !Number(max,INT32_MAX) ||
+          (Take(",") && !Number(limit,UINT32_MAX)) || !Take(")") ||
+          !limit || max<min)
+        return false;
+    } else {
+      if (!Number(min,INT32_MAX)) return false;
+      max=min;
+    }
+    s={uint32_t(min),uint32_t(max),uint32_t(limit)};
+    return true;
+  }
+
+  bool Device(CKCfgDev &dev,uint8_t boot)
+  {
+    uint64_t type,unit,base0,base1,part,release;
+    if (!Take("bd=BlkDevNextFreeSlot('") || !*p) return false;
+    const char let=*p++;
+    if (!Take("',") || !Number(type,BDT_ATAPI) || !Take(");bd->unit=") ||
+        !Number(unit,1) || !Take(";")) return false;
+    dev.let=let;
+    dev.type=type;
+    dev.unit=unit;
+    bool probe=false;
+    switch (type) {
+      case BDT_RAM:
+        if (let<'A' || let>'B' || !Take("bd->RAM_dsk=") ||
+            !Number(base0,0) || !Take(";")) return false;
+        [[fallthrough]];
+      case BDT_ISO_FILE_WRITE: {
+        CKCfgScale blocks;
+        if ((type==BDT_ISO_FILE_WRITE && (let<'Q' || let>'S')) ||
+            unit || !Take("bd->max_blk=(") || !Scale(blocks) || !blocks.min ||
+            !Take(")-1;") ||
+            !Take("bd->drv_offset=19<<2+(DVD_BLK_SIZE*2+DVD_BOOT_LOADER_SIZE)/BLK_SIZE;"))
+          return false;
+        dev.blocks=blocks;
+        break;
+      }
+      case BDT_ATA:
+      case BDT_ATAPI:
+        if (type==BDT_ATA ? let<'C' || let>'L' : let<'T' || let>'Z') return false;
+        probe=type==BDT_ATAPI && Take("GetBaseUnit(bd);");
+        if (probe) {
+          if (unit) return false;
+          base0=base1=0;
+        } else if (!Take("bd->base0=") || !Number(base0,0xFFF8) || !base0 ||
+                   !Take(";bd->base1=") || !Number(base1,0xFFFF) || !Take(";") ||
+                   (type==BDT_ATA && (!base1 || base1>0xFFFD)))
+          return false;
+        dev.ports={uint16_t(base0),uint16_t(base1)};
+        break;
+      default:
+        return false;
+    }
+    if (!Take("BlkDevAdd(bd,")) return false;
+    const bool negative=Take("-");
+    if (!Number(part,uint64_t(INT64_MAX)+negative) || !Take(",0,") ||
+        !Number(release,1) || !Take(");") || release!=(probe && let==boot)) return false;
+    dev.prt_num=int64_t(negative?0-part:part);
+    dev.make_free=release;
+    return type==BDT_ATA || dev.prt_num==INT64_MIN;
+  }
+};
+
+inline bool KCfgImage(const CKCfg &c,const char *mount,CKCfgBoot &b)
+{
+  for (auto opt:c.opts)
+    if (opt>1) return false;
+  if (!mount || !c.home_dir || !c.dsk_cache_size_exp || c.opts[CFG_DBG_DISTRO] ||
+      b.ahci_boot_lba) return false;
+  CKCfgInput cache{c.dsk_cache_size_exp};
+  if (!cache.Scale(b.cache)) return false;
+  cache.Space();
+  if (*cache.p) return false;
+  b.boot_drv_let=c.boot_drv_let;
+  b.first_hd_drv_let=c.mount_ide_auto_hd_let?c.mount_ide_auto_hd_let:'C';
+  b.first_dvd_drv_let=c.mount_ide_auto_cd_let?c.mount_ide_auto_cd_let:'T';
+  if (b.first_hd_drv_let<'C' || b.first_hd_drv_let>'L' ||
+      b.first_dvd_drv_let<'T' || b.first_dvd_drv_let>'Z') return false;
+  b.mount_ide_auto=c.opts[CFG_MOUNT_IDE_AUTO];
+  b.mount_primary_hd=0;
+  b.no_mp=c.opts[CFG_NO_MP];
+  b.dont_probe=c.opts[CFG_DONT_PROBE];
+  size_t i=0;
+  while (i<sizeof(b.home_dir) && c.home_dir[i]) {
+    b.home_dir[i]=c.home_dir[i];
+    i++;
+  }
+  if (i==sizeof(b.home_dir) || i<3 || !KCfgHomeDrive(b.home_dir,c.boot_drv_let))
+    return false;
+  while (i<sizeof(b.home_dir)) b.home_dir[i++]=0;
+  CKCfgInput in{mount};
+  bool have_boot=false;
+  in.Space();
+  for (auto &dev:b.devices) dev={};
+  for (auto &dev:b.devices) {
+    if (!*in.p) break;
+    if (!in.Device(dev,c.boot_drv_let)) return false;
+    if (dev.let==c.boot_drv_let) {
+      if (dev.type!=BDT_ATA && dev.type!=BDT_ATAPI) return false;
+      have_boot=true;
+    }
+    in.Space();
+  }
+  return have_boot && !*in.p;
+}

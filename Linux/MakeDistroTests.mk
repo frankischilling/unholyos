@@ -408,7 +408,12 @@ test: test-iso9660-writer
 RAM_BOOT_TEST_ISO := $(BUILD)/ram-boot-test.iso
 RAM_BOOT_TEST_KERNEL := $(BUILD)/Linux/KernelRAMTest.BIN.C
 
-$(BUILD)/Linux/KernelRAMTest.elf: $(subst $(BUILD)/Kernel/KStart16.asm.o,$(BUILD)/Kernel/KStart16Text.asm.o,$(TEST_ASM_OBJ)) \
+$(BUILD)/Linux/BootRAMEntry.asm.o: Linux/BootRAMEntry.asm
+	mkdir -p $(@D)
+	$(NASM) $(NASMFLAGS) -f elf64 -o $@ $<
+
+$(BUILD)/Linux/KernelRAMTest.elf: $(BUILD)/Linux/BootRAMEntry.asm.o \
+		$(subst $(BUILD)/Kernel/KStart16.asm.o,$(BUILD)/Kernel/KStart16Text.asm.o,$(TEST_ASM_OBJ)) \
 		$(TEST_CXX_OBJ) Kernel/Kernel.ld $(KERNEL_SOURCE_LISTS) $(BIN_TOOL) Linux/MakeDistroTests.mk
 	$(LINK_KERNEL)
 

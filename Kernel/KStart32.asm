@@ -10,7 +10,7 @@ GLOBAL kcfg_first_dvd_drv_let,kcfg_mount_ide_auto,kcfg_no_mp,kcfg_dont_probe
 GLOBAL kcfg_boot_dvd_base0,kcfg_boot_dvd_base1,kcfg_boot_dvd_unit
 GLOBAL kcfg_boot_hd_base0,kcfg_boot_hd_base1,kcfg_boot_hd_unit,kcfg_boot_hd_prt_num
 GLOBAL kcfg_cache_min,kcfg_cache_max,kcfg_cache_limit
-GLOBAL kcfg_ahci_boot_lba
+GLOBAL kcfg_ahci_boot_lba,kcfg_devices
 EXTERN SYS_RUN_LEVEL,__sys_run_level_offset,sys_efi
 EXTERN SYS_INIT_PAGE_TABLES,SYS_INIT_16MEG_SYS_CODE_BP,SYS_ENTER_LONG_MODE
 EXTERN SYS_SERIAL_INIT,SYS_NO_BOOT_MEMORY,MEM_E801,__bss_start,__bss_end
@@ -73,6 +73,7 @@ SYS_STAFF_MODE_FLAG:	DB KCFG_STAFF_MODE
 SYS_HEAP_DBG_FLAG:	DB 0
 
 SECTION .rodata
+ALIGN 8
 kcfg_boot_drv_let:	DB KCFG_BOOT_DRV_LET
 kcfg_first_hd_drv_let:	DB KCFG_FIRST_HD_DRV_LET
 kcfg_first_dvd_drv_let:	DB KCFG_FIRST_DVD_DRV_LET
@@ -81,6 +82,7 @@ kcfg_mount_primary_hd:	DB KCFG_MOUNT_PRIMARY_HD
 kcfg_boot_dvd_unit:	DB KCFG_BOOT_DVD_UNIT
 kcfg_boot_hd_unit:	DB KCFG_BOOT_HD_UNIT
 kcfg_home_dir:		DB KCFG_HOME_DIR,0
+	TIMES 144-($-kcfg_home_dir) DB 0
 ALIGN 4
 kcfg_boot_dvd_base0:	DW KCFG_BOOT_DVD_BASE0
 kcfg_boot_dvd_base1:	DW KCFG_BOOT_DVD_BASE1
@@ -94,6 +96,12 @@ kcfg_dont_probe:		DB KCFG_DONT_PROBE
 ALIGN 8
 kcfg_boot_hd_prt_num:	DQ KCFG_BOOT_HD_PRT_NUM
 kcfg_ahci_boot_lba:	DD KCFG_AHCI_BOOT_LBA
+ALIGN 8
+; CKCfgBoot ends with the device list emitted by Mount2.
+kcfg_devices:		TIMES 8*24 DB 0
+%if $-kcfg_boot_drv_let != 384
+	%error CKCfgBoot layout mismatch
+%endif
 
 SECTION .bss
 ALIGNB 8

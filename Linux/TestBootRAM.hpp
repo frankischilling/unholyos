@@ -96,7 +96,11 @@ static int TestBootRAM(char **argv,std::string_view mode)
         boot=vm.Boot(serial,second_offset);
         VerifyNativeBootStorage(boot);
         test.WaitDesktop(prompt);
-        Check(old_entry!=ReadRAMBootEntry(vm,run),"Replacement kernel did not change the entry address");
+        Check(old_entry+16==ReadRAMBootEntry(vm,run),
+              "Replacement kernel did not skip the old entry address");
+        const auto traps=ReadPhysical<2>(vm,old_entry);
+        Check(traps[0]==0xCCCCCCCCCCCCCCCC && traps[1]==traps[0],
+              "Replacement kernel did not trap the old entry address");
         test.cmd(R"("RAM again %d %d\n",sys_boot_src.u16[0],Bt(&sys_run_level,RLf_VGA);)");
         test.wait_text("RAM again 2 1");
       }

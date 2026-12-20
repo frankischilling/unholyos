@@ -1,4 +1,5 @@
 #include "../KernelB.UHPP"
+#include "../KCfgBoot.UHPP"
 #include "../BootEFI.UHPP"
 #include "DskAddDev.UHPP"
 #include "DskAHCI.UHPP"
@@ -851,6 +852,30 @@ CDrv *BlkDevsInitAll()
   }
   if (!sys_efi.dvd && kcfg_mount_ide_auto)
     MountIDEAutoCpp();
+  if (kcfg_devices[0].let && !sys_efi.dvd && !BootAHCI()) {
+    for (const auto &dev:kcfg_devices) {
+      if (!dev.let) break;
+      auto *bd=BlkDevNextFreeSlot(dev.let,dev.type);
+      if (!bd) return nullptr;
+      bd->unit=dev.unit;
+      if (dev.type==BDT_RAM || dev.type==BDT_ISO_FILE_WRITE) {
+        bd->max_blk=Scale2Mem(dev.blocks.min,dev.blocks.max,dev.blocks.limit)-1;
+        bd->drv_offset=ISO_DRV_OFFSET;
+      } else if (dev.type==BDT_ATAPI && !dev.ports.base0) {
+        if ((kcfg_dont_probe || !BootDVDProbeAll(*bd)) &&
+            (!GetBaseUnitPrompt(*bd) || !blkdev.dvd_boot_is_good))
+          return nullptr;
+      } else {
+        bd->base0=dev.ports.base0;
+        bd->base1=dev.ports.base1;
+      }
+      BlkDevAddCpp(bd,dev.prt_num,false,dev.make_free);
+    }
+    auto *drive=MountedDrive(blkdev.boot_drv_let);
+    if (!drive || !BlkDevInitCpp(drive->bd)) return nullptr;
+    if (drive->bd->type==BDT_ATA) drive->bd->flags&=~BDF_READ_ONLY;
+    return drive;
+  }
   // The B prompt in Misc/DoDistro.HC takes blocks. Misc/OSInstall.HC
   // supplies a fixed block count for a hard-drive installation.
   auto *ram = BlkDevNextFreeSlot('B', BDT_RAM);

@@ -9144,10 +9144,11 @@ null-terminated array of character and attribute words used by the
 original `ToHtml.HC` demos.
 
 The C++ and NASM editor modes extend `Adam/DolDoc/DocHighlight.HC` for
-the rewrite's own source files. Each slot in their compile-time index
-stores five color bits and an 11-bit offset into a pool of counted words.
-The lookup compares the full spelling on collisions. This leaves more
-room for boot probes below the relocated DVD loader.
+the rewrite's own source files. The compiler checks every spelling and
+color. `DocInit` builds both indexes in zero-filled memory once, keeping
+the hash slots out of the DVD image. Each slot stores five color bits and
+an 11-bit offset into a pool of counted words. The lookup compares the
+full spelling on collisions.
 
 `Adam/DolDoc/DocMacro.UCPP` follows Terry A. Davis's macro recorder and
 editor menu. `Kernel/Job.UCPP` records key-down messages while recording is

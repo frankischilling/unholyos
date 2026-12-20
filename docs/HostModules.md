@@ -767,6 +767,19 @@ uses the same error codes as NativeLink. Invalid headers, section and
 symbol tables, kernel layout and export records are rejected before
 writing the destination.
 
+[`NativeKernelConfigFile`](KernelConfiguration.md) accepts a linked ELF
+or an installed native kernel. It reads the 56-byte `CKCfg` from
+`Kernel/KCfg.HC` and saves its `Mount2` document with `DocSave`.
+`Kernel/KCfgImage.UHPP` translates the statements that
+`Kernel/BlkDev/DskAddDev.HC::BlkDevsInitAll` normally compiles through
+`StreamDoc`. `Kernel/KStart16.asm` puts a 16-byte `CFG1` record just
+before the real-mode jump target, outside `CKernel` and the RAM and EFI
+handoff data. It holds the addresses of the boot settings and the seven
+initialization bytes from `KStart32.HC`, the settings size, a reserved
+byte and the text switch. Both ranges must precede the export table.
+The text switch skips the BIOS graphics call. `Kernel/KCfgBoot.UHPP`
+describes the settings and device records used before Adam starts.
+
 `make test-native-kernel-image` compares the production kernel image
 with the host producer and rejects ten malformed ELF variants in the
 host harness. Inside the guest it runs both native linker probes and
@@ -784,8 +797,11 @@ the DVD and compares the compiler and kernel with the seed media. A
 second VM boots the production kernel, repeats both linker probes and
 kernel packing, checks the rebuilt linker and packer against their
 installed images, and runs the installed and newly linked packers. It
-then executes `6*7` at the HolyC prompt. The test uses QEMU's PC machine
-with 512 MiB of RAM.
+then executes `6*7` at the HolyC prompt. The second guest runs the original
+`KCfgNew` prompts, compares the configured ELF and installed kernel outputs
+byte for byte and creates `Configured.ISO.C`. A third boot checks the new
+account directory, initialization bytes, RAM drive, IDE port and cache.
+The test uses QEMU's PC machine with 512 MiB of RAM.
 
 The generated `0000Kernel.BIN.C`, `Compiler.BIN`, `NativeLink.BIN`,
 `NativeKernelImage.BIN` and `KernelBuild.ISO.C` are retained under

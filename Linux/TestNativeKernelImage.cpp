@@ -1,5 +1,7 @@
 #include "../Compiler/Native/NativeKernelImage.UHPP"
 #include "../Kernel/KernelA.UHPP"
+#include "../Kernel/KCfgImage.UHPP"
+#include "../Kernel/KStart16.UHPP"
 #include "BootMedia.hpp"
 
 #include <algorithm>
@@ -59,6 +61,91 @@ static void Verify(const Bytes &elf,const Bytes *expected,int64_t error)
   Check(okay,"Native kernel image result differs: status "+std::to_string(actual));
 }
 
+static void VerifyConfig(const Bytes &image)
+{
+  constexpr const char *dvd=
+      "bd=BlkDevNextFreeSlot('T',5);bd->unit=0;\nGetBaseUnit(bd);\n"
+      "BlkDevAdd(bd,-9223372036854775808,0,1);\n";
+  constexpr const char *ram=
+      "bd=BlkDevNextFreeSlot('B',1);bd->unit=0;\nbd->RAM_dsk=0;\n"
+      "bd->max_blk=(Scale2Mem(2048,0x40000))-1;\n"
+      "bd->drv_offset=19<<2+(DVD_BLK_SIZE*2+DVD_BOOT_LOADER_SIZE)/BLK_SIZE;\n"
+      "BlkDevAdd(bd,-9223372036854775808,0,0);\n";
+  constexpr const char *hd=
+      "bd=BlkDevNextFreeSlot('D',2);bd->unit=1;\n"
+      "bd->base0=0x1F0;bd->base1=0x3F4;\nBlkDevAdd(bd,3,0,0);\n";
+  const auto cfg=BIN_HEADER_SIZE+3+ReadLE(image,BIN_HEADER_SIZE+1,2)-16;
+  const auto boot=ReadLE(image,cfg+4,4)-BOOT_RAM_BASE;
+  const auto init=ReadLE(image,cfg+8,4)-BOOT_RAM_BASE;
+  auto configured=image;
+  CKCfg c{};
+  c.boot_drv_let='T';
+  c.home_dir="::/Home";
+  c.dsk_cache_size_exp="Scale2Mem(0x80000,0x8000000)";
+  const auto standard=std::string(ram)+dvd+CH_CURSOR;
+  Check(NativeKernelConfigure(configured.data(),configured.size(),c,standard.c_str()),
+        "Could not configure DVD");
+  auto b=Record<CKCfgBoot>(configured,boot);
+  Check(b.cache.min==0x80000 && b.cache.max==0x8000000 && b.cache.limit==0x80000000 &&
+        b.first_hd_drv_let=='C' && b.first_dvd_drv_let=='T' && !b.mount_primary_hd &&
+        b.devices[0].type==BDT_RAM && b.devices[0].let=='B' &&
+        b.devices[0].blocks.min==2048 && b.devices[0].blocks.max==0x40000 &&
+        b.devices[1].type==BDT_ATAPI && b.devices[1].let=='T' &&
+        b.devices[1].make_free && !b.devices[1].ports.base0 &&
+        b.devices[1].prt_num==INT64_MIN && !b.devices[2].let,"DVD config differs");
+  c.boot_drv_let='D';
+  c.home_dir="D:/Account";
+  c.dsk_cache_size_exp="Scale2Mem(1, 128, 0x10000000)";
+  c.mem_init_val=0;
+  c.heap_init_val=255;
+  c.var_init_val=0x55;
+  c.mount_ide_auto_hd_let='E';
+  c.mount_ide_auto_cd_let='V';
+  for (auto &flag:c.opts) flag=1;
+  c.opts[CFG_DBG_DISTRO]=0;
+  Check(NativeKernelConfigure(configured.data(),configured.size(),c,hd),
+        "Could not reconfigure disk");
+  b=Record<CKCfgBoot>(configured,boot);
+  Check(b.cache.min==1 && b.cache.max==128 && b.cache.limit==0x10000000 &&
+        b.first_hd_drv_let=='E' && b.first_dvd_drv_let=='V' && b.mount_ide_auto &&
+        !std::strcmp(b.home_dir,c.home_dir) && b.no_mp && b.dont_probe &&
+        b.devices[0].ports.base0==0x1F0 && b.devices[0].ports.base1==0x3F4 &&
+        b.devices[0].unit==1 && b.devices[0].prt_num==3 && !b.devices[1].let &&
+        configured.at(cfg+15)==1 && ReadLE(configured,init,7)==0x015501FF010001,
+        "Disk configuration differs");
+  const auto patch=ReadLE(image,offsetof(CBinFile,patch_table_offset),8);
+  Check(std::equal(image.begin()+patch,image.end(),configured.begin()+patch),
+        "Configuration changed kernel exports");
+  auto reject=[&](Bytes input,const std::string &mount) {
+    const auto before=input;
+    Check(!NativeKernelConfigure(input.data(),input.size(),c,mount.c_str()) &&
+          input==before,"Invalid configuration modified the image");
+  };
+  reject(image,dvd);
+  reject(image,std::string(hd)+"Extra();");
+  reject(image,"bd=BlkDevNextFreeSlot('D',2);bd->unit=0;bd->base0=0x10000;");
+  std::string many;
+  for (unsigned i=0;i<=KCFG_DEVICE_SLOTS;i++) many+=hd;
+  reject(image,many);
+  auto corrupt=image;
+  Store<uint32_t>(corrupt,cfg+4,BOOT_RAM_BASE+patch);
+  reject(corrupt,hd);
+  corrupt=image;
+  Store<uint32_t>(corrupt,cfg+8,BOOT_RAM_BASE+boot);
+  reject(corrupt,hd);
+  corrupt=image;
+  corrupt[cfg]^=1;
+  reject(corrupt,hd);
+  for (const char *expr:{"","4294967296","-1","Scale2Mem(2,1)","Scale2Mem(1,2,0)","1+1"}) {
+    c.dsk_cache_size_exp=expr;
+    reject(image,hd);
+  }
+  c.dsk_cache_size_exp="0";
+  c.opts[CFG_DBG_DISTRO]=1;
+  reject(image,hd);
+  std::cout<<"Verified DVD and ATA configuration, reconfiguration and rejected inputs\n";
+}
+
 int main(int argc,char **argv)
 {
   if (argc!=3) {
@@ -68,6 +155,7 @@ int main(int argc,char **argv)
   try {
     const auto elf=FileRead(argv[1]),expected=FileRead(argv[2]);
     Verify(elf,&expected,NL_OK);
+    VerifyConfig(expected);
     const auto h=Record<Elf64_Ehdr>(elf,0);
     const auto names=Record<Elf64_Shdr>(elf,SectionOffset(h,h.e_shstrndx));
     unsigned sym_index=0,export_index=0,boot_index=0;

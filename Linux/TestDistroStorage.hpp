@@ -1,5 +1,26 @@
 #pragma once
 
+static void VerifyInstalledConfig(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(90s);
+  test.cmd(R"(ExeFile2("::/Kernel/KCfg.HC.Z");)");
+  test.cmd(R"("Packer loaded %d DONE\n",!!Load("::/Compiler/Native/NativeKernelImage.BIN");)");
+  test.wait_text("Packer loaded 1 DONE");
+  test.cmd("extern I64 NativeKernelConfigFile(U8 *src,U8 *dst,CKCfg *c,CHeapCtrl *heap);");
+  test.cmd(R"("Packer entry %d DONE\n",!!&NativeKernelConfigFile;)");
+  test.wait_text("Packer entry 1 DONE");
+  test.cmd("CKCfg *dvd_cfg;");
+  test.cmd("U0 DvdAnswers(){U8 *p=STD_DISTRO_DVD_CFG;"
+           "while (*p) TaskMsg(Fs,NULL,MSG_KEY_DOWN,*p++,0,0);dvd_cfg=KCfgNew;}");
+  test.cmd(R"(DvdAnswers;"DVD prompts %d DONE\n",dvd_cfg->boot_drv_let=='T';)");
+  test.wait_text("DVD prompts 1 DONE",400);
+  test.cmd(R"("DVD config %d DONE\n",NativeKernelConfigFile("::/0000Boot/0000Kernel.BIN.C","B:/Configured.BIN.C",dvd_cfg,Fs->data_heap);)");
+  test.wait_text("DVD config 0 DONE");
+  test.cmd(R"(KCfgDel(dvd_cfg);"DVD file %d DONE\n",!!FileFind("B:/Configured.BIN.C");)");
+  test.wait_text("DVD file 1 DONE");
+  std::cout<<"Installed KCfg.HC and packer applied STD_DISTRO_DVD_CFG to the DVD kernel\n";
+}
+
 static void VerifyNativeBuildTools(CCharacterGraphicsTest &test,
                                    const fs::path &media)
 {

@@ -24,5 +24,6 @@ inline DocSource DocSourceMode(const char *name)
   return DocSource::Default;
 }
 
+void DocSourceInit();
 uint32_t *DocSourceHighlight(DocSource mode,CDocSettings &s,const char *src,
                              size_t len,uint32_t attr);

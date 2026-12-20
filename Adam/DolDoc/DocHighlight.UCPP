@@ -185,14 +185,14 @@ constexpr bool Digit(char c) { return c>='0' && c<='9'; }
 constexpr char Lower(char c) { return c>='A' && c<='Z' ? c+32 : c; }
 constexpr bool Alpha(char c) { return Lower(c)>='a' && Lower(c)<='z'; }
 
-// Build the index at compile time. Compare the spelling on hash collisions.
+// Keep the indexes in zero-filled memory. Check every spelling at compile time.
 template<unsigned capacity,unsigned slots> struct SourceWords {
   // One word holds a five-bit color and an offset to a counted spelling.
   static constexpr unsigned shift=11,mask=(1U<<shift)-1;
   static_assert(capacity<=mask+1);
   char text[capacity]{};
   uint16_t words[slots]{};
-  unsigned used=1,count=0;
+  unsigned used=0,count=0;
 
   static constexpr unsigned Hash(const char *p,size_t n,bool fold)
   {
@@ -204,12 +204,14 @@ template<unsigned capacity,unsigned slots> struct SourceWords {
 
   constexpr void Add(uint8_t color,const char *p)
   {
+    if (!used) used=1;
     while (*p) {
       const auto *start=p;
       while (*p && *p!=' ')
         p++;
       const auto n=size_t(p-start);
-      if (n>255 || color>=32 || ++count==slots)
+      if (__builtin_is_constant_evaluated() &&
+          (n>255 || color>=32 || ++count==slots || used+n>=capacity))
         __builtin_unreachable();
       auto h=Hash(start,n,false);
       while (words[h])
@@ -218,7 +220,7 @@ template<unsigned capacity,unsigned slots> struct SourceWords {
       text[used++]=n;
       for (size_t i=0;i<n;i++)
         text[used++]=start[i];
-      if (Find(start,n,false)!=color)
+      if (__builtin_is_constant_evaluated() && Find(start,n,false)!=color)
         __builtin_unreachable();
       if (*p)
         p++;
@@ -243,8 +245,13 @@ template<unsigned capacity,unsigned slots> struct SourceWords {
 
 constexpr int unholy_type=16;
 
-constexpr auto cpp_words=[] {
-  SourceWords<768,256> table;
+using CppWords=SourceWords<768,256>;
+using NasmWords=SourceWords<1696,512>;
+CppWords cpp_words;
+NasmWords nasm_words;
+
+constexpr void AddCppWords(CppWords &table)
+{
   table.Add(BLUE,
     "alignas alignof and and_eq asm auto bitand bitor bool break case catch char "
     "char8_t char16_t char32_t class compl concept const consteval constexpr constinit "
@@ -256,11 +263,10 @@ constexpr auto cpp_words=[] {
     "typedef typeid typename union unsigned using virtual void volatile wchar_t while "
     "xor xor_eq final override import module");
   table.Add(unholy_type,"U0 U8 I8 U16 I16 U32 I32 U64 I64 F64 Bool TRUE FALSE NULL");
-  return table;
-}();
+}
 
-constexpr auto nasm_words=[] {
-  SourceWords<1696,512> table;
+constexpr void AddNasmWords(NasmWords &table)
+{
   table.Add(CYAN,
     "bits use16 use32 use64 default rel abs section segment global extern common absolute "
     "org cpu align alignb struc endstruc istruc at iend incbin times equ db dw dd dq dt "
@@ -286,8 +292,21 @@ constexpr auto nasm_words=[] {
     "wait wrmsr xadd xchg xor fadd faddp fsub fsubp fmul fmulp fdiv fdivp fld fld1 fldz "
     "fldpi fst fstp fild fistp finit fninit fwait fsin fcos fsqrt fabs fchs fxch "
     "fnstsw fldcw fnstcw fucomip fxsave fxrstor movaps movups movd movq pxor");
-  return table;
-}();
+}
+
+static_assert([] {
+  CppWords cpp;
+  NasmWords nasm;
+  AddCppWords(cpp);
+  AddNasmWords(nasm);
+  return cpp.count && nasm.count;
+}());
+}
+
+void DocSourceInit()
+{
+  if (!cpp_words.used) AddCppWords(cpp_words);
+  if (!nasm_words.used) AddNasmWords(nasm_words);
 }
 
 uint32_t *DocSourceHighlight(DocSource mode,CDocSettings &s,const char *src,
