@@ -191,14 +191,18 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("FF:::/Adam/DolDoc/DolDoc.UHPP,struct CMacroTmp","Adam/DolDoc/DolDoc.UHPP");
   verify_source("FF:::/Adam/DolDoc/DocWidgetWiz.UCPP,EdInsLink","Adam/DolDoc/DocWidgetWiz.UCPP");
   test.vm.ResetDeadline(90s);
-  auto control_source=[&](const char *name) {
-    verify_source(std::string("MN:")+name,"Doc/Source/Adam/Ctrls/CtrlsA.HC.Z");
-  };
   for (const auto &entry:ControlHeaders::functions)
-    control_source(entry.name);
-  for (const auto &entry:ControlHeaders::constants)
-    control_source(entry.name);
+    verify_source(std::string("MN:")+entry.name,"Doc/Source/Adam/Ctrls/CtrlsA.HC.Z");
+  for (const auto &entry:ControlHeaders::constants) {
+    const std::string path=entry.path;
+    verify_source(std::string("MN:")+entry.name,path.substr(6,path.size()-7));
+  }
   verify_source("FF:::/Adam/Ctrls/CtrlsA.UCPP,CtrlInsideRectCpp","Adam/Ctrls/CtrlsA.UCPP");
+  test.vm.ResetDeadline(90s);
+  for (const auto &entry:ControlHeaders::adam) {
+    const std::string path=entry.source;
+    verify_source(std::string("MN:")+entry.name,"Doc/Source/Adam/"+path.substr(0,path.find(',')));
+  }
   test.vm.ResetDeadline(90s);
   auto widget_source=[&](const char *name) {
     verify_source(std::string("MN:")+name,"Doc/Source/Adam/DolDoc/DocWidgetWiz.HC.Z");

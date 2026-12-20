@@ -209,19 +209,22 @@ extern "C" void ACMainFileLstTraverseCpp(const char *mask)
   Free(cache);
 }
 
-// ACInit serializes the worker handshake.
+static int64_t ACDDefBlocks();
+
+// Only ACInit's own worker observes cancellation after Move.
 static bool ac_progress_started, ac_progress_stop;
 
-extern "C" void ACProgressTaskCpp(int64_t blocks)
+extern "C" void ACProgressTaskCpp(bool *_start_flag)
 {
+  const bool managed = _start_flag == &ac_progress_started;
   auto &progress = sys_progresses[0];
   progress.val = 0;
-  progress.max = blocks;
+  progress.max = ACDDefBlocks();
   StrCpyCpp(progress.desc, "Uncompressing Dictionary");
   auto start = __atomic_load_n(&blkdev.write_cnt, __ATOMIC_RELAXED);
-  __atomic_store_n(&ac_progress_started, true, __ATOMIC_RELEASE);
+  __atomic_store_n(_start_flag, true, __ATOMIC_RELEASE);
   while (progress.val < progress.max &&
-         !__atomic_load_n(&ac_progress_stop, __ATOMIC_ACQUIRE)) {
+         (!managed || !__atomic_load_n(&ac_progress_stop, __ATOMIC_ACQUIRE))) {
     progress.val = __atomic_load_n(&blkdev.write_cnt, __ATOMIC_RELAXED) - start;
     SleepCpp(10);
   }
@@ -255,19 +258,16 @@ extern "C" void ACInitCpp(const char *mask)
     CTask *task = nullptr;
     int64_t task_num = 0;
     if (bd->type != BDT_RAM) {
-      auto blocks = ACDDefBlocks();
-      if (blocks) {
-        __atomic_store_n(&ac_progress_started, false, __ATOMIC_RELAXED);
-        __atomic_store_n(&ac_progress_stop, false, __ATOMIC_RELAXED);
-        task = SpawnCpp(reinterpret_cast<uintptr_t>(ACProgressTaskHC),
-                        reinterpret_cast<uint8_t *>(blocks), nullptr, -1,
-                        nullptr, 0, JOBF_ADD_TO_QUE);
-        if (task) {
-          task_num = task->task_num;
-          while (!__atomic_load_n(&ac_progress_started, __ATOMIC_ACQUIRE) &&
-                 TaskValidateCpp(task) && task->task_num == task_num)
-            _YIELD();
-        }
+      __atomic_store_n(&ac_progress_started, false, __ATOMIC_RELAXED);
+      __atomic_store_n(&ac_progress_stop, false, __ATOMIC_RELAXED);
+      task = SpawnCpp(reinterpret_cast<uintptr_t>(ACProgressTaskHC),
+                      reinterpret_cast<uint8_t *>(&ac_progress_started), nullptr,
+                      -1, nullptr, 0, JOBF_ADD_TO_QUE);
+      if (task) {
+        task_num = task->task_num;
+        while (!__atomic_load_n(&ac_progress_started, __ATOMIC_ACQUIRE) &&
+               TaskValidateCpp(task) && task->task_num == task_num)
+          _YIELD();
       }
     }
     uint64_t moved;

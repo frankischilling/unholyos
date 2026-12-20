@@ -151,8 +151,8 @@ extern "C" void ACPutChoicesCpp(CDoc &focus_doc,CDocEntryBase *entry,
     ACDDictWordsAddCpp(word);
 }
 
-static void ACTaskNormal(int64_t sc, int64_t last_sc, CTask *focus_task,
-                         CTask *original_focus_task)
+extern "C" void ACTaskNormalCpp(int64_t sc, int64_t last_sc, CTask *focus_task,
+                                CTask *original_focus_task)
 {
   auto *doc = DocPutCpp(focus_task);
   if (doc && focus_task != CurrentTask() &&
@@ -175,8 +175,8 @@ static void ACTaskNormal(int64_t sc, int64_t last_sc, CTask *focus_task,
   ACDocShow();
 }
 
-static void ACTaskCtrl(int64_t sc, int64_t last_sc, CTask *focus_task,
-                      CTask *original_focus_task)
+extern "C" void ACTaskCtrlCpp(int64_t sc, int64_t last_sc, CTask *focus_task,
+                              CTask *original_focus_task)
 {
   if (TaskValidateCpp(focus_task) && (focus_task->scroll_x || focus_task->scroll_y)) {
     auto *task = CurrentTask();
@@ -202,7 +202,8 @@ static void ACTaskCtrl(int64_t sc, int64_t last_sc, CTask *focus_task,
   ACDocShow();
 }
 
-static void ACTaskAlt(int64_t sc, int64_t last_sc, CTask *original_focus_task)
+extern "C" void ACTaskAltCpp(int64_t sc, int64_t last_sc, CTask *,
+                             CTask *original_focus_task)
 {
   if (sc != last_sc && TaskValidateCpp(original_focus_task) &&
       !(original_focus_task->win_inhibit & WIF_SELF_KEY_DESC)) {
@@ -219,7 +220,7 @@ extern "C" [[noreturn]] void ACTaskEndCBCpp()
   Exit();
 }
 
-extern "C" void ACTaskCpp()
+extern "C" void ACTaskCpp(int64_t)
 {
   auto *task = CurrentTask();
   task->task_end_cb = ACTaskEndCBHC;
@@ -246,12 +247,12 @@ extern "C" void ACTaskCpp()
     while (TaskValidateCpp(focus_task) && (focus_task->task_flags & TASKF_INPUT_FILTER_TASK))
       focus_task = focus_task->parent_task;
     if (scan_code & SCF_CTRL)
-      ACTaskCtrl(scan_code, last_scan_code, focus_task, original_focus_task);
+      ACTaskCtrlCpp(scan_code, last_scan_code, focus_task, original_focus_task);
     else if (TaskValidateCpp(focus_task)) {
       if (scan_code & SCF_ALT)
-        ACTaskAlt(scan_code, last_scan_code, original_focus_task);
+        ACTaskAltCpp(scan_code, last_scan_code, focus_task, original_focus_task);
       else
-        ACTaskNormal(scan_code, last_scan_code, focus_task, original_focus_task);
+        ACTaskNormalCpp(scan_code, last_scan_code, focus_task, original_focus_task);
     }
     SleepCpp(333);
     int64_t ch;

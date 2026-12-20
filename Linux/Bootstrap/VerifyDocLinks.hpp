@@ -165,6 +165,7 @@ static void VerifyDocLinks(const CFiles &dvd)
     }
     Require(found==count,"Wrong constant count in "+source+" for "+std::string(prefix));
   };
+  constants("Adam/Win","PROGRESS_BAR_","Adam/Win.UCPP",2);
   constants("Compiler/BackLib","MODR_","Compiler/BackLib.UCPP",9);
   constants("Compiler/BackLib","SLASH_OP_","Compiler/CompilerB.UHPP",23);
   constants("Compiler/BackFA","CN_","Compiler/CompilerB.UHPP",4);
@@ -1035,6 +1036,13 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "AsmStoreNum\tCompiler/Asm.UCPP",
                            "AsmLexExpression\tCompiler/AsmLib.UCPP",
                            "AOTLocalsResolve\tCompiler/AsmResolve.UCPP",
+                           "DrawProgressBars\tAdam/Win.UCPP",
+                           "ACProgressTaskCpp\tAdam/AutoComplete/ACInit.UCPP",
+                           "AutoCompleteSizeCpp\tAdam/AutoComplete/ACInit.UCPP",
+                           "ACTaskCpp\tAdam/AutoComplete/ACTask.UCPP",
+                           "ACTaskEndCBCpp\tAdam/AutoComplete/ACTask.UCPP",
+                           "DrawCtrlBttnCpp\tAdam/Ctrls/CtrlsBttn.UCPP",
+                           "LeftClickCtrlBttnCpp\tAdam/Ctrls/CtrlsBttn.UCPP",
                            "AsmUnresolvedAdd\tCompiler/AsmResolve.UCPP"}) {
     const std::string row=target;
     const auto tab=row.find('\t');
@@ -1049,6 +1057,13 @@ static void VerifyDocLinks(const CFiles &dvd)
             adapter && std::string_view(adapter).starts_with(base+".asm,"),
             "Wrong native implementation for "+name);
   };
+  for (const char *name:{"ACHashAdd","ACSingleFileAdd","ACMainFileLstTraverse"})
+    adapter_source(name,"Adam/AutoComplete/ACInit");
+  for (const char *name:{"ACDDictWordsAdd","ACDocRst","ACSkipCrap","ACPriorWordInStr",
+                         "ACFillInAdd","ACPutChoices"})
+    adapter_source(name,"Adam/AutoComplete/ACTask");
+  for (const char *name:{"ACTaskNormal","ACTaskCtrl","ACTaskAlt"})
+    adapter_source(name,"Adam/AutoComplete/ACTask");
   for (const char *name:{"PopUpDiffMenu","DiffEntriesCompare","DiffSel","DiffSub","DiffBins","ZRepCompare",
                          "Diff","ZipRep"})
     adapter_source(name,"Adam/Opt/Utils/Diff");

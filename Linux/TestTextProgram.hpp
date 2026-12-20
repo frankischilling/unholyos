@@ -950,6 +950,8 @@ static int TestLexQueryProbe(int argc, char **argv, std::string_view mode)
 static const CTextProbe *SingleFileProbe(std::string_view mode)
 {
   static constexpr CTextProbe probes[]{
+      {"ac-callbacks","/ACCallbacks.HC","","AC callbacks ","DONE",
+       "AC callbacks 1FFF DONE\n",{},true,"B:/ACCallbacks.HC"},
       {"utility-commands","/UtilityCommands.HC","","Utility commands ","DONE",
        "Utility commands 3FFFF DONE\n",{},true,"B:/UtilityCommands.HC"},
       {"doc-bin-commands","/DocBinCommands.HC","","Doc bin commands ","DONE",

@@ -240,6 +240,7 @@ WIN_MOUSE_PROBES := $(addprefix Linux/Fixtures/,DocMouseReleaseProbe.HC \
 	DocPendingReleaseProbe.HC ControlCaptureOriginProbe.HC MenuFocusProbe.HC DocTermProbe.HC \
 	WindowPixelBoundsProbe.HC WindowBorderUnwindProbe.HC DocReleaseUnwindProbe.HC \
 	WindowGrabUnwindProbe.HC WindowPointerProbe.HC)
+$(TEST_ISO): Linux/Fixtures/ACCallbacks.HC
 $(TEST_ISO): Linux/Fixtures/UtilityCommands.HC
 $(TEST_ISO): Linux/Fixtures/DocBinCommands.HC
 $(TEST_ISO): Linux/Fixtures/FileMgrTreeProbe.HC Linux/Fixtures/MenuCommands.HC
@@ -249,6 +250,7 @@ $(TEST_ISO): private BOOT_MAP_ARGS := $(TEST_NATIVE_MAP_ARGS)
 $(TEST_ISO): private BOOT_FIXTURE_ARGS := --file-at Linux/Fixtures/ScreenProbe.HC Linux/Fixtures/ScreenProbe.HC \
 	--file-at Linux/Fixtures/FileMgrTreeProbe.HC Linux/Fixtures/FileMgrTreeProbe.HC \
 	--file-at Linux/Fixtures/FileMgrProbe.HC Linux/Fixtures/FileMgrProbe.HC --file Linux/Fixtures/DVDInstallerProbe.HC \
+	--file Linux/Fixtures/ACCallbacks.HC \
 	--file Linux/Fixtures/UtilityCommands.HC \
 	--file Linux/Fixtures/DocBinCommands.HC \
 	--file Linux/Fixtures/MenuCommands.HC $(addprefix --file ,$(WIN_MOUSE_PROBES))

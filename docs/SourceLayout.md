@@ -9180,8 +9180,20 @@ definition number. Writable-media preparation moves to the uncompressed
 name as in TempleOS. `ACProgressTask` shows `Uncompressing Dictionary`
 on writable drives other than RAM. It measures the change in
 `blkdev.write_cnt` against the archive's expanded block count.
-`ACInit` reads the header on the caller's drive before starting the task
-and joins the task after `Move` so the bar clears if the write ends early.
+As in `Adam/AutoComplete/ACInit.HC`, the worker reads the archive header
+on its own drive and sets the caller's Boolean flag after it initializes
+the bar. A spawned task starts on the home drive. UnholyOS joins its own
+worker after `Move` so the bar also clears if the write ends early.
+Direct HolyC callers use their own flag and the block count alone.
+
+`ACTaskNormal`, `ACTaskCtrl` and `ACTaskAlt` take both focus arguments
+from `Adam/AutoComplete/ACTask.HC`. The Alt handler ignores the third
+argument and uses the original focus task in the fourth. The button
+callbacks in `Adam/Ctrls/CtrlsBttn.HC` use the same addresses for direct
+calls and for the two function pointers in `CCtrl`. The
+`test-ac-callbacks` fixture checks those pointers, button pixels and
+state changes, window visibility and dictionary progress. It advances
+`blkdev.write_cnt` explicitly because RAM writes bypass `ATAWBlks`.
 
 `ACDictGen.UCPP` follows the standalone `Adam/AutoComplete/ACDictGen.HC`
 program. The HolyC command `ACDictGen` runs in the current directory so it

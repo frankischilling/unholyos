@@ -542,6 +542,9 @@ export ACSkipCrapHC ACSkipCrap
 export ACPriorWordInStrHC ACPriorWordInStr
 export ACFillInAddHC ACFillInAdd
 export ACPutChoicesHC ACPutChoices
+export ACTaskNormalHC ACTaskNormal
+export ACTaskCtrlHC ACTaskCtrl
+export ACTaskAltHC ACTaskAlt
 export ACDFillinHC ACDFillin
 export ACDDefHC ACDDef
 export ACFillInHC ACFillIn
@@ -937,6 +940,9 @@ import native ACSkipCrapCpp __unholyos_sysv.ACSkipCrapCpp
 import native ACPriorWordInStrCpp __unholyos_sysv.ACPriorWordInStrCpp
 import native ACFillInAddCpp __unholyos_sysv.ACFillInAddCpp
 import native ACPutChoicesCpp __unholyos_sysv.ACPutChoicesCpp
+import native ACTaskNormalCpp __unholyos_sysv.ACTaskNormalCpp
+import native ACTaskCtrlCpp __unholyos_sysv.ACTaskCtrlCpp
+import native ACTaskAltCpp __unholyos_sysv.ACTaskAltCpp
 import native ACDFillin __unholyos_sysv.ACDFillin
 import native ACDDef __unholyos_sysv.ACDDef
 import native ACFillIn __unholyos_sysv.ACFillIn

@@ -255,6 +255,12 @@ test-doc-print: $(DOC_CALLBACKS_TEST_ISO) $(BOOT_TEST)
 
 test: test-doc-print
 
+.PHONY: test-ac-callbacks
+test-ac-callbacks: $(TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --ac-callbacks "$(QEMU)" $(TEST_ISO) $(BUILD)/ac-callbacks
+
+test: test-ac-callbacks
+
 .PHONY: test-utility-commands
 test-utility-commands: $(TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --utility-commands "$(QEMU)" $(TEST_ISO) $(BUILD)/utility-commands

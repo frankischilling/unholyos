@@ -7,16 +7,16 @@
 #include <string_view>
 #include <utility>
 
-// Resolve only literal HolyC defines. Expressions and ambiguous declarations
-// keep their original source link.
+// Compare integer literals by value and scaled dimensions by their tokens.
+// Ambiguous declarations keep their original source link.
 struct CDocConstants
 {
   struct CValue {
-    uint64_t number;
+    std::string value;
     unsigned line;
   };
   std::map<std::pair<std::string,std::string>,CValue> native;
-  std::map<std::pair<std::string,unsigned>,uint64_t> defines;
+  std::map<std::pair<std::string,unsigned>,std::string> defines;
 
   static std::string_view Trim(std::string_view s)
   {
@@ -41,11 +41,32 @@ struct CDocConstants
     return result.ec==std::errc{} && result.ptr==end;
   }
 
+  // Both languages group factor * dimension / divisor from the left.
+  // Keep the operands in order and never evaluate an unknown identifier.
+  static std::string Scale(std::string_view text)
+  {
+    text=Trim(text);
+    if (text.starts_with('(') && text.ends_with(')'))
+      text=text.substr(1,text.size()-2);
+    const auto mul=text.find('*'),div=text.find('/');
+    if (mul==text.npos || div==text.npos || mul>=div)
+      return {};
+    const auto name=Trim(text.substr(mul+1,div-mul-1));
+    uint64_t factor,divisor;
+    if (name.empty() || (name.front()>='0' && name.front()<='9') ||
+        name.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZ_0123456789")!=name.npos ||
+        !Literal(text.substr(0,mul),factor) || !Literal(text.substr(div+1),divisor) || !divisor)
+      return {};
+    return std::to_string(factor)+"*"+std::string(name)+"/"+std::to_string(divisor);
+  }
+
   void Define(const std::string &file,unsigned line,std::string_view text)
   {
     uint64_t value;
     if (Literal(text,value))
-      defines.emplace(std::pair{file,line},value);
+      defines.emplace(std::pair{file,line},std::to_string(value));
+    else if (auto scale=Scale(text);!scale.empty())
+      defines.emplace(std::pair{file,line},std::move(scale));
   }
 
   // Called on comment-stripped lines at the same time as the record scan.
@@ -83,13 +104,19 @@ struct CDocConstants
         auto name=Trim(item.substr(0,equal));
         if (name.empty() || name.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZ_0123456789")!=name.npos)
           return;
+        std::string value;
         if (equal!=item.npos) {
-          if (!Literal(item.substr(equal+1),ordinal))
-            return;
+          const auto rhs=item.substr(equal+1);
+          if (!Literal(rhs,ordinal)) {
+            if (enumeration || (value=Scale(rhs)).empty())
+              return;
+          }
         } else if (!enumeration)
           return;
+        if (value.empty())
+          value=std::to_string(ordinal);
         auto [it,added]=index.native.try_emplace(std::pair{path,std::string(name)},
-                                                 CValue{ordinal,line});
+                                                 CValue{std::move(value),line});
         if (!added)
           it->second.line=0;
         ++ordinal;
@@ -125,7 +152,7 @@ struct CDocConstants
     if (impl!=native.end() && decl!=native.end())
       return false;
     const auto entry=impl!=native.end() ? impl : decl;
-    if (entry==native.end() || !entry->second.line || entry->second.number!=original->second)
+    if (entry==native.end() || !entry->second.line || entry->second.value!=original->second)
       return false;
     file=entry->first.first;
     line=entry->second.line;

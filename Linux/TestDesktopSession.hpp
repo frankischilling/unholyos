@@ -902,8 +902,8 @@ inline void CCharacterGraphicsTest::RunDesktop(std::string_view initial_prompt)
     cmd("Let2Drv('C',0)->bd->flags&=~BDF_READ_ONLY;");
     cmd(R"(Cd("C:/");)");
     wait_text("C:/>");
-    if (reference)
-      cmd(R"(blkdev.home_dir=AStrNew("C:/");)");
+    // Spawn starts the dictionary worker on the home drive in both guests.
+    cmd(R"(blkdev.home_dir=AStrNew("C:/");)");
     cmd(R"(U8 *dcz="/Adam/AutoComplete/ACDefs.DATA.Z";)");
     cmd(R"hc(if(FileFind(dcz))"DIC staged %X\n",1;)hc");
     wait_text("DIC staged 1");

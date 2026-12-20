@@ -12,8 +12,8 @@ alignas(8) CWinMgrGlbls winmgr{0, 0, 0, std::bit_cast<uint64_t>(WINMGR_FPS),
 
 extern "C" void WinToTopHC(),WinFocusHC();
 
-constexpr int64_t PROGRESS_BAR_HEIGHT = 20,
-                  PROGRESS_BAR_WIDTH = 3 * GR_WIDTH / 4;
+constexpr int64_t PROGRESS_BAR_HEIGHT = 20;
+constexpr int64_t PROGRESS_BAR_WIDTH = 3 * GR_WIDTH / 4;
 
 extern "C" void DrawProgressBars(CDC *dc)
 {
