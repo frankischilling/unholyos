@@ -4,9 +4,11 @@
 #include "../Adam/Gr/SpriteMesh.UHPP"
 #include "../Kernel/NativeSourceMap.UHPP"
 #include "TestBootJobHeaders.hpp"
+#include "TestBootTaskHeaders.hpp"
 #include "TestBootReportHeaders.hpp"
 #include "TestBootDiskHeaders.hpp"
 #include "TestBootFileManager.hpp"
+#include "TestBootWidgetHeaders.hpp"
 #include "TestBootInputHeaders.hpp"
 #include "TestBootGlobalHeaders.hpp"
 #include "TestBootKernelDefines.hpp"
@@ -302,6 +304,7 @@ public:
     Check(job_symbols.size()==std::size(JobHeaders::bindings),"Missing job or input binding");
     Check(disk_symbols.size()==DiskHeaders::count,"Missing disk declaration");
     Check(fm_symbols.size()==FileManagerHeaders::count,"Missing file manager declaration");
+    Check(widget_symbols.size()==WidgetHeaders::count,"Missing widget wizard declaration");
     Check(global_symbols.size()==std::size(GlobalHeaders::imports)+std::size(GlobalHeaders::bitmaps),
           "Missing kernel global");
     Check(input_symbols.size()==std::size(InputHeaders::functions)+
@@ -313,7 +316,7 @@ public:
                                  std::size(MemoryHeaders::aliases),"Missing memory binding");
     Check(processor_symbols.size()==std::size(ProcessorHeaders::functions)+
                                     std::size(ProcessorHeaders::aliases),"Missing processor binding");
-    Check(task_symbols.size()==std::size(task_bindings),
+    Check(task_symbols.size()==std::size(TaskHeaders::task_bindings),
           "Missing task or loader declarations");
     Check(report_symbols.size()==std::size(ReportHeaders::reports)+
                                  std::size(ReportHeaders::globals)+1,
@@ -387,8 +390,10 @@ public:
     }
     for (const auto *name : {"DocUpdateTaskDocs", "DrawCtrls", "WinCursorPosSet",
                              "ACDFillin", "ACDDef", "ACFillIn", "ACMan",
-                             "DocBinDel", "EdSprite"})
+                             "DocBinDel"})
       Check(adam_bound.contains(name), "An Adam native declaration is unbound");
+    Check(widget_symbols.contains("EdSprite") && !adam_declarations.contains("EdSprite"),
+          "AExts masked the EdSprite definition");
     for (const auto *name:{"DocDump","DocD"})
       Check(popup_symbols.contains(name) && !adam_declarations.contains(name),
             "AExts masked a DocPutS definition");
@@ -479,6 +484,7 @@ private:
   std::set<std::string> sound_functions,sound_defines,shortcut_functions,screen_functions;
   std::set<std::string> recording_functions,speaker_functions;
   std::set<std::string> input_symbols,disk_symbols,global_symbols,fm_symbols;
+  std::set<std::string> widget_symbols;
   std::set<std::string> job_symbols,popup_symbols,math_symbols,memory_symbols,processor_symbols;
   bool FunctionBinding(const std::string &name,const std::array<uint64_t,21> &fun,
                        const auto &bindings,const char *root,std::set<std::string> &found)
@@ -499,43 +505,11 @@ private:
   std::set<std::string> task_symbols;
   KernelDefines::CHeader kernel_header;
   const CSourceLines kernel_lines=ReadSource("Linux/Fixtures/DocLinkSources/Kernel/KernelA.HH");
-  struct CTaskBinding {
-    const char *name,*symbol,*source;
-    uint32_t type;
-    uint16_t flags;
-  };
-  static constexpr CTaskBinding task_bindings[]{
-    {"adam_task","adam_task","KGlbls.HC.Z,8",HTT_GLBL_VAR,GVF_ALIAS},
-    {"sys_num_spawned_tasks","sys_num_spawned_tasks","KGlbls.HC.Z,9",HTT_GLBL_VAR,GVF_ALIAS},
-    {"cpu_structs","SYS_CPU_STRUCTS","KernelB.HH,238",HTT_GLBL_VAR,GVF_ALIAS},
-    {"mp_cnt","SYS_MP_CNT","KernelB.HH,239",HTT_GLBL_VAR,GVF_ALIAS},
-    {"mp_cnt_initial","SYS_MP_CNT_INITIAL","KernelB.HH,240",HTT_GLBL_VAR,GVF_ALIAS},
-    {"mp_cnt_lock","SYS_MP_CNT_LOCK","KernelB.HH,241",HTT_GLBL_VAR,GVF_ALIAS},
-    {"sys_semas","SYS_SEMAS","KernelB.HH,242",HTT_GLBL_VAR,GVF_ALIAS|GVF_ARRAY},
-    {"TaskContextRestore","_TASK_CONTEXT_RESTORE","Sched.HC.Z,99",HTT_FUN,FF__EXTERN},
-    {"TaskEndNow","_TASK_END_NOW","Sched.HC.Z,150",HTT_FUN,FF__EXTERN},
-    {"InputFilterTask","InputFilterTask","SerialDev/Message.HC.Z,1",HTT_FUN,0},
-    {"SysSymImportsResolve","SysSymImportsResolve","KLoad.HC.Z,55",HTT_FUN,FF_RET1},
-    {"TSSBusy","TSSBusy","MultiProc.HC.Z,71",HTT_FUN,FF_RET1},
-    {"MPInt","MPInt","MultiProc.HC.Z,132",HTT_FUN,FF_RET1},
-    {"MPIntAll","MPIntAll","MultiProc.HC.Z,149",HTT_FUN,FF_RET1},
-    {"MPNMInt","MPNMInt","MultiProc.HC.Z,159",HTT_FUN,0},
-    {"MPHalt","MPHalt","MultiProc.HC.Z,164",HTT_FUN,0},
-    {"CoreAPSethTask","CoreAPSethTask","MultiProc.HC.Z,194",HTT_FUN,0},
-    {"JobQue","JobQue","MultiProc.HC.Z,213",HTT_FUN,FF_RET1},
-    {"SpawnQue","SpawnQue","MultiProc.HC.Z,247",HTT_FUN,FF_RET1},
-    {"Core0StartMP","Core0StartMP","MultiProc.HC.Z,283",HTT_FUN,0},
-    {"TaskKillDying","TaskKillDying","KTask.HC.Z,528",HTT_FUN,0},
-    {"JobDel","JobDel","Job.HC.Z,1",HTT_FUN,FF_RET1},
-    {"JobResScan","JobResScan","Job.HC.Z,164",HTT_FUN,FF_RET1},
-    {"JobResGet","JobResGet","Job.HC.Z,199",HTT_FUN,FF_RET1},
-    {"TaskWait","TaskWait","Job.HC.Z,221",HTT_FUN,FF_RET1},
-  };
 
   bool TaskBinding(const std::string &name,uint32_t type,uint64_t source,
                    uint64_t address,uint64_t flags,uint64_t import_name)
   {
-    for (const auto &binding:task_bindings)
+    for (const auto &binding:TaskHeaders::task_bindings)
       if (name==binding.name && type==binding.type) {
         const std::string root=std::string_view(binding.source).starts_with("KernelB.")
                                    ? "FL:::/Kernel/" : "FL:::/Doc/Source/Kernel/";
@@ -1615,6 +1589,8 @@ private:
                 FunctionBinding(name,fun,DiskHeaders::checks,"FL:::/Adam/ABlkDev/",disk_symbols) ||
                 FunctionBinding(name,fun,DiskHeaders::paths,"FL:::/Doc/Source/Kernel/",disk_symbols) ||
                 FunctionBinding(name,fun,DiskHeaders::commands,"FL:::/Doc/Source/Adam/ABlkDev/",disk_symbols) ||
+                FunctionBinding(name,fun,WidgetHeaders::functions,
+                                "FL:::/Doc/Source/Adam/DolDoc/",widget_symbols) ||
                 FunctionBinding(name,fun,FileManagerHeaders::functions,
                                 "FL:::/Doc/Source/Adam/ABlkDev/",fm_symbols) ||
                 FunctionBinding(name,fun,DiskHeaders::reports,"FL:::/Adam/Opt/Utils/",disk_symbols) ||
@@ -1751,6 +1727,7 @@ private:
             const bool bound=colors || TaskBinding(name,type,var[3],var[15],var[9],var[6]) ||
                              MemoryHeaders::Alias(vm,*boot_symbols,name,var,memory_symbols) ||
                              InputHeaders::Alias(vm,*boot_symbols,name,var,input_symbols) ||
+                             WidgetHeaders::Footer(vm,*boot_symbols,name,var,widget_symbols) ||
                              FileManagerHeaders::Alias(vm,*boot_symbols,name,var,fm_symbols) ||
                              ReportHeaders::ProfileAlias(vm,*boot_symbols,name,var,report_symbols) ||
                              GlobalHeaders::Alias(vm,*boot_symbols,name,var,global_symbols) ||
@@ -1890,6 +1867,10 @@ private:
                 kernel_header.CheckSource(kernel_lines,name,link,help,value,def);
               } else if (link.starts_with("FL:::/Adam/ABlkDev/DskPrt.HC,")) {
                 DiskHeaders::PartitionDefine(vm,def,disk_symbols);
+              } else if (link.starts_with(WidgetHeaders::source)) {
+                Check(uint32_t(def[2])==HTT_DEFINE_STR && !def[9] && def[10]==UINT64_MAX,
+                      "Invalid widget define");
+                WidgetHeaders::Define(name,link,help,value,widget_symbols);
               } else if (link.starts_with(FileManagerHeaders::source)) {
                 Check(uint32_t(def[2])==HTT_DEFINE_STR && !def[9] && def[10]==UINT64_MAX,"Invalid file manager define");
                 FileManagerHeaders::Define(name,link,help,value,fm_symbols);

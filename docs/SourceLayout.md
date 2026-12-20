@@ -9427,8 +9427,20 @@ reports a complete copy of its listed contents.
 The distribution includes Terry A. Davis's original `Doc/FileMgr.DD`
 and `Doc/FileMgrPullDown.DD`. The Burn ISO action calls `DVDImageWrite`.
 
-`Ctrl+L` opens `DocWidgetWiz.UCPP::PopUpWidgetType`. The link choice
+`Ctrl+L` opens `DocWidgetWiz.UCPP::PopUpWidgetTypeCpp`. The link choice
 uses `PopUpLinkType`, `GetLink`, and `EdInsLink` from `DocWidgetWiz.HC`.
+Direct HolyC insertion commands use the caller's `DocPut`. The keyboard
+handler passes the open document to the same routines. The compiler
+keeps the private definition of `EdSprite` at line 1107 when it reads
+the forward declaration in `AExts.HC`. The menu entries keep their
+symbolic expressions, including `WIZ_HIGHLIGHT_ON` and `EST_SPRITE_LINK`.
+
+`ctrl_L_footer` is a writable pointer. The compiler adds import and alias
+flags for the C++ storage. The menus pass its contents through `%s`, so
+percent signs in a custom footer print literally. `GetLink` leaves the
+tag and target untouched on cancel but returns the form's HTML link,
+popup and quote values. An unknown type clears those three outputs.
+
 The link forms share a byte layout and keep separate HolyC class names
 and field metadata. The 27 private classes from `DocWidgetWiz.HC` carry
 the `DolDoc/Misc` help index and the line of each original declaration.

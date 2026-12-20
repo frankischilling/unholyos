@@ -1506,6 +1506,44 @@ inline void CCharacterGraphicsTest::CompleteDocWidget(const char *name, std::str
 inline void CCharacterGraphicsTest::RunDocWidgetContent()
 {
   StartDocWidgetTest();
+  enter_setup("U8 *wf=ctrl_L_footer,*wt=wf,*wl=wf,*wh=wf;");
+  enter_setup("Bool wp=TRUE,wq=TRUE,wok=GetLink(-1,&wt,&wl,&wp,&wq,&wh);");
+  enter_setup(R"("Wiz reset %d\n",!wok&&wt==wf&&wl==wf&&!wp&&!wq&&!wh;)");
+  wait_text("Wiz reset 1");
+  enter_setup(R"(ctrl_L_footer="\nWizard %d literal\n";)");
+  enter_setup("DocClear(,1);");
+  enter_setup(R"(I64 wtype=PopUpLinkType(TRUE);"Wiz type %d\n",wtype==LK_FILE;)");
+  wait_text("Link Type Menu");
+  wait_text("Place Anchor");
+  wait_text("Wizard %d literal");
+  key("spc");
+  wait_text("Wiz type 1");
+  enter_setup("ctrl_L_footer=wf;");
+  enter_setup("wp=wq=TRUE;wh=wf;wok=GetLink(LK_FILE,&wt,&wl,&wp,&wq,&wh);");
+  wait_text("Tag Text      :");
+  key("shift-esc");
+  wait([](const Cells &cells) {
+    return visible(cells).find("Tag Text      :")==std::string::npos;
+  },"The link form did not cancel");
+  enter_setup(R"("Wiz cancel %d\n",!wok&&wt==wf&&wl==wf&&!wp&&!wq&&!wh;)");
+  wait_text("Wiz cancel 1");
+  enter_setup(R"(wok=GetLink(LK_FILE,&wt,&wl,&wp,&wq,&wh);"Link ok %d\n",wok;)");
+  wait_text("Tag Text      :");
+  key("down");
+  type("Pick.HC");
+  key("esc");
+  wait_text("Link ok 1");
+  enter_setup(R"("Wiz link %d %s %s\n",wok,wt,wl;)");
+  wait_text("Wiz link 1 Pick.HC FI:Pick.HC");
+  enter_setup("Free(wt);Free(wl);Free(wh);");
+  enter_setup(R"(wtype=PopUpWidgetType;"Wiz on %d\n",wtype==WIZ_HIGHLIGHT_ON;)");
+  wait_text("Text Widgets Menu");
+  for (unsigned i=0;i<13;i++)
+    key("down");
+  key("spc");
+  wait_text("Wiz on 1");
+  std::cout << "Verified widget footer, canceled links, filename tags and highlight choice\n";
+  vm.ResetDeadline(180s);
   constexpr std::string_view tag = "Tag Text      :";
   enter_setup(R"("WMS %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
   const auto mouse = addresses("WMS ", {16, 1, 1});

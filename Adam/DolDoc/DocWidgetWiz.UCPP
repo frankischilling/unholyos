@@ -7,11 +7,21 @@ extern "C" uint64_t WizDocForm(uint8_t *data, const char *name, int64_t flags,
 extern "C" int64_t WizPopUpColor(const char *header,uint8_t allow_transparent,uint8_t allow_dft);
 extern "C" uint64_t WizPopUpOk(const char *header,const char *footer);
 
-static constexpr char ctrl_L_footer[]=
+static char default_footer[]=
     "\n$MU-X+Q,\"Abort\",LE=DOCM_CANCEL$\n"
     "\n\n$LK+PU,\"Click for Help\",A=\"FI:::/Doc/Widget.DD\"$\n";
 
-static int64_t PopUpLinkType(bool include_anchor)
+extern "C" {
+char *ctrl_L_footer=default_footer;
+}
+
+static void WidgetFooter(CDoc *doc)
+{
+  const uint64_t text=reinterpret_cast<uintptr_t>(ctrl_L_footer);
+  DocPrintCpp(doc,"%s",1,&text);
+}
+
+extern "C" int64_t PopUpLinkTypeCpp(bool include_anchor)
 {
   auto *doc=DocNewCpp(nullptr,nullptr);
   if (!doc)
@@ -31,14 +41,14 @@ static int64_t PopUpLinkType(bool include_anchor)
       "$MU,\"To Addr\",LE=LK_ADDR$\n",0,nullptr);
   if (include_anchor)
     DocPrintCpp(doc,"$MU,\"Place Anchor\",LE=LK_PLACE_ANCHOR$\n",0,nullptr);
-  DocPrintCpp(doc,ctrl_L_footer,0,nullptr);
+  WidgetFooter(doc);
   const auto res=PopUpMenuCpp(doc,0);
   DocDelCpp(doc);
   return res;
 }
 
-static bool GetLink(int64_t type,char **tag,char **link,bool *pop_up,
-                    bool *quote,char **html_link)
+extern "C" bool GetLinkCpp(int64_t type,char **tag,char **link,bool *pop_up,
+                           bool *quote,char **html_link)
 {
   constexpr const char *forms[]{
     "CEdFileLink", "CEdFileAnchorLink", "CEdFileFindLink", "CEdFileLineLink",
@@ -50,8 +60,12 @@ static bool GetLink(int64_t type,char **tag,char **link,bool *pop_up,
     form="CEdPlaceAnchor";
   else if (type>=LK_FILE && type<=LK_ADDR)
     form=forms[type];
-  else
+  else {
+    *html_link=nullptr;
+    *pop_up=false;
+    *quote=false;
     return false;
+  }
 
   auto *heap=CurrentTask()->data_heap;
   auto *e=reinterpret_cast<CEdFileLink *>(CAlloc(sizeof(CEdFileLink),heap));
@@ -65,6 +79,7 @@ static bool GetLink(int64_t type,char **tag,char **link,bool *pop_up,
   const bool accepted=WizDocForm(reinterpret_cast<uint8_t *>(e),form,0,nullptr,
                                  ctrl_L_footer);
   if (accepted) {
+    char *label=nullptr;
     const uint64_t file=reinterpret_cast<uintptr_t>(e->file);
     const uint64_t aux=reinterpret_cast<uintptr_t>(e->aux);
     const uint64_t file_aux_num[]{file,aux,uint64_t(e->num)};
@@ -105,7 +120,7 @@ static bool GetLink(int64_t type,char **tag,char **link,bool *pop_up,
         const uint64_t args[]{uint64_t(e->book),
           reinterpret_cast<uintptr_t>("ST_BIBLE_BOOKS"),aux};
         if (!*e->tag)
-          *tag=MStrPrintCpp("%Z,%s",3,args);
+          label=MStrPrintCpp("%Z,%s",3,args);
         *link=MStrPrintCpp("BF:%Z,%s",3,args);
         break;
       }
@@ -121,28 +136,26 @@ static bool GetLink(int64_t type,char **tag,char **link,bool *pop_up,
           *link=MStrPrintCpp("AD:%s",1,&aux);
         else {
           if (!*e->tag)
-            *tag=MStrPrintCpp("%s,%d",2,aux_num);
+            label=MStrPrintCpp("%s,%d",2,aux_num);
           *link=MStrPrintCpp("AD:%s,%d",2,aux_num);
         }
         break;
     }
-    if (!*tag)
-      *tag=StrNew(*e->tag?e->tag:dft_tag,heap);
-    if (*e->html_link)
-      *html_link=StrNew(e->html_link,heap);
-    *pop_up=e->pop_up;
-    *quote=e->quote;
+    *tag=label?label:StrNew(*e->tag?e->tag:dft_tag,heap);
   }
+  *html_link=*e->html_link?StrNew(e->html_link,heap):nullptr;
+  *pop_up=e->pop_up;
+  *quote=e->quote;
   Free(e);
-  return accepted && *tag && *link;
+  return accepted;
 }
 
 static void EdInsLink(CDoc *doc)
 {
   char *tag=nullptr,*link=nullptr,*html_link=nullptr,*st=nullptr;
   bool pop_up=false,quote=false;
-  const auto type=PopUpLinkType(true);
-  if (type>=0 && GetLink(type,&tag,&link,&pop_up,&quote,&html_link)) {
+  const auto type=PopUpLinkTypeCpp(true);
+  if (type>=0 && GetLinkCpp(type,&tag,&link,&pop_up,&quote,&html_link)) {
     const uint64_t args[]{reinterpret_cast<uintptr_t>(pop_up?"+PU":""),
       reinterpret_cast<uintptr_t>(tag),reinterpret_cast<uintptr_t>(link),
       reinterpret_cast<uintptr_t>(html_link)};
@@ -163,47 +176,42 @@ static void EdInsLink(CDoc *doc)
   Free(st);
 }
 
-struct CWidgetChoice { const char *name; int64_t type; };
-
-template <size_t N>
-static int64_t PopUpWidgetMenu(const char *title,const CWidgetChoice (&widgets)[N])
+static int64_t PopUpWidgetMenu(const char *fmt)
 {
   auto *doc=DocNewCpp(nullptr,nullptr);
   if (!doc)
     return DOCM_CANCEL;
-  const uint64_t heading=reinterpret_cast<uintptr_t>(title);
-  DocPrintCpp(doc,"$PURPLE$$TX+CX,\"%s\"$\n\n$LTBLUE$",1,&heading);
-  for (const auto &widget : widgets) {
-    const uint64_t args[]{reinterpret_cast<uintptr_t>(widget.name),uint64_t(widget.type)};
-    DocPrintCpp(doc,"$MU,\"%s\",LE=%d$\n",2,args);
-  }
-  DocPrintCpp(doc,ctrl_L_footer,0,nullptr);
+  const uint64_t footer=reinterpret_cast<uintptr_t>(ctrl_L_footer);
+  DocPrintCpp(doc,fmt,1,&footer);
   const auto res=PopUpMenuCpp(doc,0);
   DocDelCpp(doc);
   return res;
 }
 
-static int64_t PopUpColorType()
+extern "C" int64_t PopUpColorTypeCpp()
 {
-  constexpr CWidgetChoice types[]{
-    {"Foreground",DOCT_FOREGROUND}, {"Background",DOCT_BACKGROUND},
-    {"Default Foreground",DOCT_DFT_FOREGROUND}, {"Default Background",DOCT_DFT_BACKGROUND},
-  };
-  return PopUpWidgetMenu("Color Type Menu",types);
+  return PopUpWidgetMenu("$PURPLE$$TX+CX,\"Color Type Menu\"$\n\n$LTBLUE$"
+      "$MU,\"Foreground\",LE=DOCT_FOREGROUND$\n"
+      "$MU,\"Background\",LE=DOCT_BACKGROUND$\n"
+      "$MU,\"Default Foreground\",LE=DOCT_DFT_FOREGROUND$\n"
+      "$MU,\"Default Background\",LE=DOCT_DFT_BACKGROUND$\n"
+      "%s");
 }
 
-static int64_t PopUpPageSettingType()
+extern "C" int64_t PopUpPageSettingTypeCpp()
 {
-  constexpr CWidgetChoice types[]{
-    {"Page Length",DOCT_PAGE_LEN}, {"Page Header",DOCT_HEADER}, {"Page Footer",DOCT_FOOTER},
-    {"Left Margin",DOCT_LEFT_MARGIN}, {"Right Margin",DOCT_RIGHT_MARGIN},
-  };
-  return PopUpWidgetMenu("Page Setting Menu",types);
+  return PopUpWidgetMenu("$PURPLE$$TX+CX,\"Page Setting Menu\"$\n\n$LTBLUE$"
+      "$MU,\"Page Length\",LE=DOCT_PAGE_LEN$\n"
+      "$MU,\"Page Header\",LE=DOCT_HEADER$\n"
+      "$MU,\"Page Footer\",LE=DOCT_FOOTER$\n"
+      "$MU,\"Left Margin\",LE=DOCT_LEFT_MARGIN$\n"
+      "$MU,\"Right Margin\",LE=DOCT_RIGHT_MARGIN$\n"
+      "%s");
 }
 
 static void EdInsColor(CDoc *doc)
 {
-  const auto type=PopUpColorType();
+  const auto type=PopUpColorTypeCpp();
   if (type<0)
     return;
   const auto col=WizPopUpColor(nullptr,false,true);
@@ -216,7 +224,7 @@ static void EdInsColor(CDoc *doc)
 
 static void EdInsPageSetting(CDoc *doc)
 {
-  const auto type=PopUpPageSettingType();
+  const auto type=PopUpPageSettingTypeCpp();
   if (type<0)
     return;
   auto *e=reinterpret_cast<CEdPageSetting1 *>(CAlloc(sizeof(CEdPageSetting1),CurrentTask()->data_heap));
@@ -239,18 +247,27 @@ static void EdInsPageSetting(CDoc *doc)
 
 constexpr int64_t WIZ_HIGHLIGHT_ON=DOCT_ERROR+1,WIZ_HIGHLIGHT_OFF=DOCT_ERROR+2;
 
-static int64_t PopUpWidgetType()
+extern "C" int64_t PopUpWidgetTypeCpp()
 {
-  constexpr CWidgetChoice widgets[]{
-    {"Link",DOCT_LINK}, {"Text",DOCT_TEXT}, {"Tree Branch",DOCT_TREE},
-    {"Color",DOCT_FOREGROUND}, {"Page Settings",DOCT_PAGE_LEN},
-    {"Cursor Movement",DOCT_CURSOR_MOVEMENT}, {"Macro",DOCT_MACRO},
-    {"Bttn",DOCT_BTTN}, {"Check Box",DOCT_CHECK_BOX}, {"List",DOCT_LST},
-    {"Menu Val",DOCT_MENU_VAL}, {"Data",DOCT_DATA}, {"Hex Edit",DOCT_HEX_ED},
-    {"Syntax Highlight ON",WIZ_HIGHLIGHT_ON}, {"Syntax Highlight OFF",WIZ_HIGHLIGHT_OFF},
-    {"HTML",DOCT_HTML_CODE}, {"Song",DOCT_SONG},
-  };
-  return PopUpWidgetMenu("Text Widgets Menu",widgets);
+  return PopUpWidgetMenu("$PURPLE$$TX+CX,\"Text Widgets Menu\"$\n\n$LTBLUE$"
+      "$MU,\"Link\",LE=DOCT_LINK$\n"
+      "$MU,\"Text\",LE=DOCT_TEXT$\n"
+      "$MU,\"Tree Branch\",LE=DOCT_TREE$\n"
+      "$MU,\"Color\",LE=DOCT_FOREGROUND$\n"
+      "$MU,\"Page Settings\",LE=DOCT_PAGE_LEN$\n"
+      "$MU,\"Cursor Movement\",LE=DOCT_CURSOR_MOVEMENT$\n"
+      "$MU,\"Macro\",LE=DOCT_MACRO$\n"
+      "$MU,\"Bttn\",LE=DOCT_BTTN$\n"
+      "$MU,\"Check Box\",LE=DOCT_CHECK_BOX$\n"
+      "$MU,\"List\",LE=DOCT_LST$\n"
+      "$MU,\"Menu Val\",LE=DOCT_MENU_VAL$\n"
+      "$MU,\"Data\",LE=DOCT_DATA$\n"
+      "$MU,\"Hex Edit\",LE=DOCT_HEX_ED$\n"
+      "$MU,\"Syntax Highlight ON\",LE=WIZ_HIGHLIGHT_ON$\n"
+      "$MU,\"Syntax Highlight OFF\",LE=WIZ_HIGHLIGHT_OFF$\n"
+      "$MU,\"HTML\",LE=DOCT_HTML_CODE$\n"
+      "$MU,\"Song\",LE=DOCT_SONG$\n"
+      "%s");
 }
 
 struct CWidgetOption { uint8_t enabled; const char *text; };
@@ -625,7 +642,7 @@ static void EdInsTree(CDoc *doc)
 
 extern "C" void EdInsWidgetWizCpp(CDoc *doc)
 {
-  switch (PopUpWidgetType()) {
+  switch (PopUpWidgetTypeCpp()) {
     case DOCT_FOREGROUND:
       EdInsColor(doc);
       break;
@@ -680,32 +697,33 @@ extern "C" void EdInsWidgetWizCpp(CDoc *doc)
   }
 }
 
-static int64_t PopUpSpriteType()
+extern "C" int64_t PopUpSpriteTypeCpp()
 {
   auto *doc = DocNewCpp(nullptr, nullptr);
   if (!doc)
     return DOCM_CANCEL;
   DocPrintCpp(doc, "$PURPLE$$TX+CX,\"Graphic Sprite Resource Menu\"$\n"
                    "$LK+PU+CX,\"Click for Help\",A=\"FI:::/Doc/Resource.DD.Z\"$\n\n"
-                   "$LTBLUE$$MU,\"Make Sprite\",LE=0$$FG$\t Start by making a sprite.\n"
-                   "$LTBLUE$$MU,\"Ptr to Sprite\",LE=1$$FG$\t Insert pointer into src code.\n"
-                   "$LTBLUE$$MU,\"Duplicate Sprite\",LE=2$$FG$ Make dup image for in a doc.\n"
-                   "$LTBLUE$$MU,\"Sprite Size\",LE=3$$FG$\t Insert size of a sprite into src code.\n"
-                   "$LTBLUE$$MU,\"Sprite Macro\",LE=4$$FG$\t Create icon with auto-text payload.\n"
-                   "$LTBLUE$$MU,\"Sprite Menu Item\",LE=5$$FG$ Create icon with numeric payload.\n"
-                   "$LTBLUE$$MU,\"Sprite Link\",LE=6$$FG$\t Create icon with link payload.\n\n"
+                   "$LTBLUE$$MU,\"Make Sprite\",LE=EST_SPRITE$$FG$\t Start by making a sprite.\n"
+                   "$LTBLUE$$MU,\"Ptr to Sprite\",LE=EST_SPRITE_PTR$$FG$\t Insert pointer into src code.\n"
+                   "$LTBLUE$$MU,\"Duplicate Sprite\",LE=EST_DUP_SPRITE$$FG$ Make dup image for in a doc.\n"
+                   "$LTBLUE$$MU,\"Sprite Size\",LE=EST_SPRITE_SIZE$$FG$\t Insert size of a sprite into src code.\n"
+                   "$LTBLUE$$MU,\"Sprite Macro\",LE=EST_SPRITE_MACRO$$FG$\t Create icon with auto-text payload.\n"
+                   "$LTBLUE$$MU,\"Sprite Menu Item\",LE=EST_SPRITE_MENU$$FG$ Create icon with numeric payload.\n"
+                   "$LTBLUE$$MU,\"Sprite Link\",LE=EST_SPRITE_LINK$$FG$\t Create icon with link payload.\n\n"
                    "$LTBLUE$$MU,\"Abort\",LE=DOCM_CANCEL$\n\n", 0, nullptr);
   const auto res = PopUpMenuCpp(doc, 0);
   DocDelCpp(doc);
   return res;
 }
 
-static char *EdSpriteLink(bool *pop_up,char **html_link)
+extern "C" char *EdSpriteLinkCpp(bool *pop_up,char **html_link)
 {
   char *tag=nullptr,*link=nullptr,*res=nullptr;
   bool quote=false;
-  const auto type=PopUpLinkType(false);
-  if (type>=0 && GetLink(type,&tag,&link,pop_up,&quote,html_link)) {
+  const auto type=PopUpLinkTypeCpp(false);
+  *html_link=nullptr;
+  if (type>=0 && GetLinkCpp(type,&tag,&link,pop_up,&quote,html_link)) {
     const uint64_t args[]{reinterpret_cast<uintptr_t>(tag),reinterpret_cast<uintptr_t>(link)};
     res=MStrPrintCpp("\"%$Q\",A=\"%$Q\"",2,args);
   }
@@ -752,7 +770,7 @@ static char *EdSprite(int64_t bin_num,bool defer_num)
 {
   enum { EST_SPRITE,EST_SPRITE_PTR,EST_DUP_SPRITE,EST_SPRITE_SIZE,
          EST_SPRITE_MACRO,EST_SPRITE_MENU,EST_SPRITE_LINK };
-  const auto type=PopUpSpriteType();
+  const auto type=PopUpSpriteTypeCpp();
   if (type==EST_SPRITE) {
     const uint64_t args[]{uint64_t(bin_num),uint64_t(bin_num)};
     return defer_num?MStrPrintCpp("$SP,\"<%d>\",BI=%%d$",1,args):
@@ -767,7 +785,7 @@ static char *EdSprite(int64_t bin_num,bool defer_num)
   char flags[24],*tag=nullptr,*html_link=nullptr;
   if (type==EST_SPRITE_LINK) {
     bool pop_up=false;
-    tag=EdSpriteLink(&pop_up,&html_link);
+    tag=EdSpriteLinkCpp(&pop_up,&html_link);
     const CWidgetOption options[]{{true,"+L"},{pop_up,"+PU"}};
     WidgetOptions(flags,options);
   } else if (type==EST_SPRITE_MACRO || type==EST_SPRITE_MENU) {
@@ -808,4 +826,86 @@ extern "C" char *EdSpriteCpp(int64_t bin_num)
 extern "C" char *EdSpriteFixedCpp(int64_t bin_num)
 {
   return EdSprite(bin_num,false);
+}
+
+// HolyC insert commands write to the calling task's output document.
+// Ctrl+L already has the editor's document and passes it directly.
+extern "C" void EdInsLinkCmd()
+{
+  EdInsLink(DocPut());
+}
+
+extern "C" void EdInsColorCmd()
+{
+  EdInsColor(DocPut());
+}
+
+extern "C" void EdInsPageSettingCmd()
+{
+  EdInsPageSetting(DocPut());
+}
+
+extern "C" void EdInsTextCmd()
+{
+  EdInsText(DocPut());
+}
+
+extern "C" void EdInsSongCmd()
+{
+  EdInsSong(DocPut());
+}
+
+extern "C" void EdInsHtmlCmd()
+{
+  EdInsHtml(DocPut());
+}
+
+extern "C" void EdInsMacroMenuCmd(bool is_macro)
+{
+  EdInsMacroMenu(DocPut(),is_macro);
+}
+
+extern "C" void EdInsBttnCmd()
+{
+  EdInsBttn(DocPut());
+}
+
+extern "C" void EdInsCursorMovementCmd()
+{
+  EdInsCursorMovement(DocPut());
+}
+
+extern "C" void EdInsDataCmd()
+{
+  EdInsData(DocPut());
+}
+
+extern "C" void EdInsCheckBoxCmd()
+{
+  EdInsCheckBox(DocPut());
+}
+
+extern "C" void EdInsLstCmd()
+{
+  EdInsLst(DocPut());
+}
+
+extern "C" void EdInsHexEdCmd()
+{
+  EdInsHexEd(DocPut());
+}
+
+extern "C" void EdInsBinCmd(int64_t bin_num,int64_t type)
+{
+  EdInsBin(DocPut(),bin_num,type);
+}
+
+extern "C" void EdInsTreeCmd()
+{
+  EdInsTree(DocPut());
+}
+
+extern "C" void EdInsWidgetWizCmd()
+{
+  EdInsWidgetWizCpp(DocPut());
 }
