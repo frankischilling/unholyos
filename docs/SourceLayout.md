@@ -1286,10 +1286,23 @@ from `Kernel/KernelA.HH`. The lexer expands `PUSH_REGS`, `POP_REGS`,
 `SF_RBP`, `SF_RIP` and `SF_ARG1` through `SF_ARG8` are definitions too.
 HolyC can read their original hexadecimal text with `Define`.
 
-[`Compiler/KernelDefines.inc`](../Compiler/KernelDefines.inc) keeps replacement
-text, source lines and help topics together for 222 definitions. These
-include the lexer tokens, DolDoc flag positions, disk attributes, processor
-registers and the `ans` and `ansf` views of the current task's answer.
+[`Compiler/KernelDefines.inc`](../Compiler/KernelDefines.inc) lists the
+1,566 named definitions in Terry A. Davis's `Kernel/KernelA.HH`.
+[`Compiler/CompilerDefines.inc`](../Compiler/CompilerDefines.inc) lists the
+341 in `Compiler/CompilerA.HH`. Both follow declaration order. The boot test
+reads the two original headers and checks each name, replacement string,
+source line, help topic and visibility in the guest. The replacement text
+includes spaces before line comments because HolyC can read them with
+`Define`. The one extended pattern, `FILEMASK_SRC`, also matches UnholyC++
+sources and their compressed forms. Two quoted headings in `KernelA.HH`
+have no identifier.
+
+`MN:cmp` and `MN:uasm` open `Compiler/Compiler.PRJ`. The two
+`mon_start_days` arrays point to `Kernel/KDate.HC`, and `old_ms` and
+`ext_ASCII_task` point to `Adam/Win.HC`. Their native bindings use
+imported addresses so HolyC and C++ share the same storage. The source
+index also records the six C++ declarations for file searches.
+
 [`Compiler/KernelBootRecords.inc`](../Compiler/KernelBootRecords.inc) supplies
 both 32-byte FAT32 directory layouts. The long name occupies three separate
 arrays of five, six and two UTF-16 code units. The original
@@ -1300,9 +1313,13 @@ The same table describes the ten-byte `CPatchTableAbsAddr` and the
 14-byte `CAP16BitInit` in Terry A. Davis's `Kernel/KernelA.HH`. The patch
 record keeps the original spelling `abs_addres` and the one-element array
 at byte 6. The AP startup record places the GDT limit at byte 4 and the
-base address at byte 6. The boot test checks that the class dictionary
-contains all 164 distinct class and union names defined in that header.
-It checks selected layouts separately.
+base address at byte 6. The boot test checks the source line, help topic
+and visibility of all 164 classes and unions in `KernelA.HH` and both
+classes in `CompilerA.HH`. The normal heap configuration selects the
+declarations of `CMemUnused` and `CMemUsed` after `#else`. The test
+checks selected layouts separately. In DolDoc, `MN:COptReg` opens
+`Compiler/CompilerA.HH` and `FF:::/Compiler/CompilerA.UHPP,struct COptReg`
+opens its native counterpart.
 
 The DVD and disk images include the compiler declaration tables listed in
 `Linux/MakeBootMedia.mk`. In the editor, `MN:TK_SHR` opens the definition
@@ -5199,7 +5216,7 @@ after the default `+r+S`. This lets `-r` clear recursion while keeping
 `FUF_JUST_SRC`. As in `Kernel/BlkDev/DskStrA.HC::FilesFindMatch`, the
 caller's wildcard and exclusion masks apply before the source filter.
 UnholyOS extends `Kernel/KernelA.HH::FILEMASK_SRC` with the four UnholyC++
-forms. The kernel and `Compiler/AsmInit.UCPP` share the same pattern.
+forms. The kernel and `Compiler/KernelDefines.inc` share the same pattern.
 `DocRead` uses `Kernel/BlkDev/DskFile.UCPP::FileRead2` to expand compressed
 files before layout. `make test-file-diff` checks each file and both totals
 on a temporary RAM drive. See [File Utils](../Doc/FileUtils.DD) for examples.
@@ -8786,8 +8803,11 @@ implementations. `Gr/GrBitMap.asm` adapts the four arguments to
 `GrBitMap4ToBitMap8`, and `Gr/SpriteEd.asm` adapts the nine arguments to
 `SpriteSetSettings`, including the `_thick` output. `Gr/GrGlbls.HC`
 declares `CGrGlbls` and publishes the graphics and text dimensions.
-The bootstrap supplies the kernel's `GR_WIDTH` and `GR_HEIGHT` before
-the source runs. The original file derives `TEXT_ROWS` and `TEXT_COLS`
+The two `HashPublic` calls publish the existing `GR_WIDTH` and `GR_HEIGHT`
+definitions. TempleOS restores their `KernelA.HH` links when it reads
+`Kernel.MAP`. The native map covers code, so `AdamGrGlobals` saves the
+declaration links across the include and restores them on return.
+The original file derives `TEXT_ROWS` and `TEXT_COLS`
 from the live text state. Adam binds the source declaration of `gr` to
 `Gr/GrGlbls.UCPP::gr` before later includes can use it. This preserves
 direct native loads and the VGA assembly offsets. The AOT compiler builds

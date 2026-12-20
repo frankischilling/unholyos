@@ -302,15 +302,14 @@ public:
     Check(adam_runtime.contains("CInit"),"Missing compiler initialization header");
     Check(kernel_header.blocks.size()==std::size(KernelDefines::block_pool),"Missing block pool definition");
     Check(kernel_header.characters.size()==101,"Missing character or keyboard definition");
-    kernel_header.Verify(kernel_lines);
+    kernel_header.Verify(kernel_lines,compiler_lines);
     Check(job_symbols.size()==std::size(JobHeaders::bindings),"Missing job or input binding");
     Check(disk_symbols.size()==DiskHeaders::count,"Missing disk declaration");
     Check(fm_symbols.size()==FileManagerHeaders::count,"Missing file manager declaration");
     Check(widget_symbols.size()==WidgetHeaders::count,"Missing widget wizard declaration");
     Check(macro_symbols.size()==MacroHeaders::count,"Missing macro declaration");
     Check(control_symbols.size()==ControlHeaders::count,"Missing control declaration");
-    Check(global_symbols.size()==std::size(GlobalHeaders::imports)+std::size(GlobalHeaders::bitmaps),
-          "Missing kernel global");
+    Check(global_symbols.size()==GlobalHeaders::count,"Missing global");
     Check(input_symbols.size()==std::size(InputHeaders::functions)+
                                 std::size(InputHeaders::aliases)+std::size(InputHeaders::records),
           "Missing input binding");
@@ -431,7 +430,7 @@ public:
               edit_class && edit_defines.size() == 18 &&
               edit_menu_caller && Contains(edit_init, edit_menu_caller, 1) &&
               main_defines.size() == 5 &&
-              startup_defines.size() == 32 + std::size(adam_doc_defines) +
+              startup_defines.size() == 30 + std::size(adam_doc_defines) +
                                         std::size(boot_path_defines) + (heap_log ? 2 : 0) +
                                         ode_defines.size() + sprite_defines.size() +
                                         mesh_defines.size() + bitmap_defines.size() +
@@ -511,7 +510,7 @@ private:
   std::set<std::string> task_symbols;
   KernelDefines::CHeader kernel_header;
   const CSourceLines kernel_lines=ReadSource("Linux/Fixtures/DocLinkSources/Kernel/KernelA.HH");
-
+  const CSourceLines compiler_lines=ReadSource("Linux/Fixtures/DocLinkSources/Compiler/CompilerA.HH");
   bool TaskBinding(const std::string &name,uint32_t type,uint64_t source,
                    uint64_t address,uint64_t flags,uint64_t import_name)
   {
@@ -1303,7 +1302,6 @@ private:
       return;
     }
     static const std::map<std::string, std::string> dimensions{
-        {"GR_WIDTH", std::to_string(GR_WIDTH)}, {"GR_HEIGHT", std::to_string(GR_HEIGHT)},
         {"TEXT_ROWS", std::to_string(TEXT_ROWS)}, {"TEXT_COLS", std::to_string(TEXT_COLS)}};
     static const std::map<std::string, std::string_view> gr_defines{
         {"SPHT_ELEM_CODE", "1"}, {"GR_PEN_BRUSHES_NUM", "64"}, {"GR_SCRN_ZOOM_MAX", "8"}};
@@ -1337,7 +1335,7 @@ private:
       Check(uint32_t(def[2]) == (HTT_DEFINE_STR | HTF_PUBLIC) && value == it->second &&
                 def[10] == UINT64_MAX && !def[9] &&
                 link.find("/Adam/Gr/GrGlbls.HC,") != std::string::npos &&
-                idx == (name.starts_with("TEXT_") ? "Char;TextBase Layer/Char" : "Graphics"),
+                idx == "Char;TextBase Layer/Char",
             ("Invalid published graphics dimension " + name).c_str());
       return;
     }
@@ -1872,13 +1870,14 @@ private:
             Check(!def[5] && !def[6] && !def[7],
                   "Unexpected Adam define relocation metadata");
             if (classes) {
-              kernel_header.names.insert(name);
               std::string link,help,value;
               String(def[3],&link);
               String(def[4],&help);
               String(def[8],def[3] ? &value : nullptr);
               if (link.starts_with("FL:::/Kernel/KernelA.HH,")) {
                 kernel_header.CheckSource(kernel_lines,name,link,help,value,def);
+              } else if (link.starts_with("FL:::/Compiler/CompilerA.HH,")) {
+                kernel_header.CheckSource(compiler_lines,name,link,help,value,def);
               } else if (link.starts_with("FL:::/Adam/ABlkDev/DskPrt.HC,") ||
                          link.starts_with("FL:::/Adam/Opt/Utils/Diff.HC,") || link.starts_with("FL:::/Adam/Opt/Utils/Find.HC,")) {
                 DiskHeaders::DiskDefine(vm,def,disk_symbols);

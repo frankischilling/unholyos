@@ -1,3 +1,9 @@
+cmp	Compiler/CInit.UCPP	CCmpGlbls cmp;
+uasm	Compiler/UAsm.UCPP	CUAsmGlbls uasm;
+mon_start_days1	Kernel/KDate.UCPP	uint16_t mon_start_days1[12]
+mon_start_days2	Kernel/KDate.UCPP	uint16_t mon_start_days2[12]
+old_ms	Adam/Win.UCPP	CMsStateGlbls old_ms;
+ext_ASCII_task	Adam/Win.UCPP	CTask *ext_ASCII_task;
 sprite_elem_base_sizes	Adam/Gr/SpriteNew.UCPP	int64_t sprite_elem_base_sizes[
 MakeAll	Doc/Source/Adam/Opt/Boot/BootHDIns.HC	U0 MakeAll()
 Sqrt	Doc/Source/Kernel/KernelB.HH	IC_SQRT F64 Sqrt(

@@ -35,198 +35,65 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
         "Adam cannot reach the compiler dictionary through the kernel table");
   const auto dictionary = table_header(cmp[0]);
   std::map<std::string, uint64_t> internal;
-  constexpr std::string_view nonpublic[]{"U16", "I16", "U32", "I32", "U64", "I64",
-                                        "CAOTHeapGlblRef", "CAOTHeapGlbl", "CFind",
-                                        "CAOTBinBlk", "CAsmNum", "CAsmNum2", "CAsmIns",
-                                        "CAsmArg", "CAsmUnresolvedRef",
-                                        "CAOTImportExport", "CAOTAbsAddr", "CAOT", "CAOTCtrl", "CExternUsage",
-                                        "CLexFile", "CLexHashTableContext", "CFPU",
-                                        "CPrsStk", "CCodeMisc", "CAbsCntsI64",
-                                        "CAsmUndefHash", "CStreamBlk", "CCodeCtrl",
-                                        "CTaskDying", "CFAT32FileInfoSect", "CFAT32DirEntry",
-                                        "CFAT32DirEntryLong", "CSndData", "CSoundEffectFrame",
-                                        "CPatchTableAbsAddr", "CAP16BitInit", "CATAPITrack",
-                                        "CInst","CUAsmGlbls","CICType","CICArg","CICTreeLinks",
-                                        "CIntermediateCodeBase","CIntermediateCode",
-                                        "CIntermediateStruct","COptReg","CWho","CCPURep","CPlannedDrv",
-                                        "CFMUncollapsedLst","CMacroTmp","CElTorito",
-                                        "CEdFindText","CEdLineGoTo","CKeyDevEntry","CKeyDevGlbls",
-                                        "CEdFileLink","CEdFileAnchorLink","CEdFileFindLink",
-                                        "CEdFileLineLink","CEdManPageLink","CEdAddrLink",
-                                        "CEdPlaceAnchor","CEdBibleLink","CEdDefLink","CEdProject",
-                                        "CEdPageSetting1","CEdPageSetting2","CEdText","CEdSong",
-                                        "CEdHtmlCode","CEdMacroMenu","CEdBttn","CEdCursorMovement",
-                                        "CEdDataNum","CEdDataStr","CEdCheckBox","CEdLst","CEdHexEd",
-                                        "CEdBin","CEdTree","CEdMacroSprite","CEdMenuSprite"};
-  constexpr std::string_view records[]{"Complex",
-                                       "COrder2D3",
-                                       "CMass",
-                                       "CSpring",
-                                       "CMathODE",
-                                       "CCntsGlbls",
-                                       "CRAXRBCRCXRDX",
-                                       "CHash",
-                                       "CHashGeneric",
-                                       "CHashOpcode",
-                                       "CHashReg",
-                                       "CDbgInfo",
-                                       "CHashSrcSym",
-                                       "CHashExport",
-                                       "CHashImport",
-                                       "CHashDefineStr",
-                                       "CHashTable",
-                                       "CArrayDim",
-                                       "CMemberLstMeta",
-                                       "CMemberLst",
-                                       "CHashClass",
-                                       "CHashFun",
-                                       "CHashGlblVar",
-                                       "CMemE820",
-                                       "CPCIDev",
-                                       "CMemRange",
-                                       "CDevGlbls",
-                                       "CJob",
-                                       "CJobCtrl",
-                                       "CDoc",
-                                       "CDolDocGlbls",
-                                       "CDocSettings",
-                                       "CDocEntryBase",
-                                       "CDocEntry",
-                                       "CDocBin",
-                                       "CDocUndo",
-                                       "CEdFileName",
-                                       "CInsReg",
-                                       "CProgress",
-                                       "CQue",
-                                       "CFifoU8",
-                                       "CFifoI64",
-                                       "CDate",
-                                       "CDateStruct",
-                                       "CBinFile",
-                                       "CKernel",
-                                       "CDirEntry",
-                                       "CDirContext",
-                                       "CDrv",
-                                       "CFreeLst",
-                                       "CBlkDev",
-                                       "CFile",
-                                       "CBlkDevGlbls",
-                                       "CCacheBlk",
-                                       "CMBRPrt",
-                                       "CMasterBoot",
-                                       "CRedSeaBoot",
-                                       "CFAT32Boot",
-                                       "CATARep",
-                                       "CPalindromeU16",
-                                       "CPalindromeU32",
-                                       "CISODirEntry",
-                                       "CISOPriDesc",
-                                       "CExcept",
-                                       "CMemUnused",
-                                       "CMemUsed",
-                                       "CMemBlk",
-                                       "CBlkPool",
-                                       "CHeapCtrl",
-                                       "CSysFixedArea",
-                                       "CTaskStk",
-                                       "CFunSegCache",
-                                       "CMPCrash",
-                                       "CDbgGlbls",
-                                       "CBpt",
-                                       "CSema",
-                                       "CKbdStateGlbls",
-                                       "CHashAC",
-                                       "CAutoCompleteGlbls",
-                                       "CAutoCompleteDictGlbls",
-                                       "CTextGlbls",
-                                       "CD2I64",
-                                       "CD3I64",
-                                       "CD2",
-                                       "CD3",
-                                       "CMsStateGlbls",
-                                       "CMsHardStateGlbls",
-                                       "CGridGlbls",
-                                       "CBGR24",
-                                       "CBGR48",
-                                       "CFileBMP",
-                                       "CColorROPU16",
-                                       "CColorROPU32",
-                                       "CD3I32",
-                                       "CD2I32",
-                                       "CQueD3I32",
-                                       "CQueVectU8",
-                                       "CGrSym",
-                                       "CDC",
-                                       "CWinMgrTimingGlbls",
-                                       "CWinMgrGlbls",
-                                       "CMeshTri",
-                                       "CSpriteBase",
-                                       "CSpriteColor",
-                                       "CSpriteDitherColor",
-                                       "CSpriteT",
-                                       "CSpritePt",
-                                       "CSpritePtRad",
-                                       "CSpritePtPt",
-                                       "CSpritePtPtAng",
-                                       "CSpritePtWH",
-                                       "CSpritePtWHU8s",
-                                       "CSpritePtWHAng",
-                                       "CSpritePtWHAngSides",
-                                       "CSpriteNumU8s",
-                                       "CSpriteNumPtU8s",
-                                       "CSpritePtStr",
-                                       "CSpriteMeshU8s",
-                                       "CSpritePtMeshU8s",
-                                       "CSprite",
-                                       "CAUData",
-                                       "CScrnCastGlbls",
-                                       "CMusicGlbls",
-                                       "CSndWaveCtrl",
-                                       "CGodGlbls",
-                                       "CMakeSongSettings",
-                                       "CTaskSettings",
-                                       "CMenuEntry",
-                                       "CMenu",
-                                       "CCtrl",
-                                       "CWinScroll",
-                                       "CViewAngles",
-                                       "CTransformForm",
-                                       "CCtrlBttnState",
-                                       "CTemplateCSSlider",
-                                       "CTemplateCS",
-                                       "CArcCompress",
-                                       "CArcEntry",
-                                       "CArcCtrl",
-                                       "CCPU",
-                                       "CTSS",
-                                       "CGDTEntry",
-                                       "CGDT",
-                                       "CSysLimitBase",
-                                       "CCmpGlbls",
-                                       "CCmpCtrl",
-                                       "CTask"};
-  constexpr size_t class_count = std::size(compiler_internal_types) +
-                                 std::size(nonpublic) + std::size(records);
-  static_assert(class_count == 248);
-  std::map<std::string, uint32_t> expected;
-  for (const auto &type : compiler_internal_types)
-    expected.emplace(type.name, 0x20);
-  for (auto name : nonpublic)
-    expected.emplace(name, 0x10);
-  for (auto name : records)
-    expected.emplace(name, 0x01000010);
-  const std::regex declaration(R"(^(?:public\s+)?(?:[IU]\d+i?\s+)?(?:class|union)\s+(\w+))");
-  std::ifstream header("Linux/Fixtures/DocLinkSources/Kernel/KernelA.HH");
-  std::set<std::string> declared;
-  std::smatch match;
-  for (std::string line;std::getline(header,line);)
-    if (std::regex_search(line,match,declaration)) {
-      auto name=match[1].str();
-      Check(expected.contains(name),("Missing KernelA.HH type "+name).c_str());
-      declared.insert(name);
+  constexpr std::string_view nonpublic[]{
+      "CFind","CSoundEffectFrame","CWho","CCPURep","CPlannedDrv",
+      "CFMUncollapsedLst","CMacroTmp","CElTorito","CEdLineGoTo","CEdFileLink",
+      "CEdFileAnchorLink","CEdFileFindLink","CEdFileLineLink","CEdManPageLink","CEdAddrLink",
+      "CEdPlaceAnchor","CEdBibleLink","CEdDefLink","CEdProject","CEdPageSetting1",
+      "CEdPageSetting2","CEdText","CEdSong","CEdHtmlCode","CEdMacroMenu",
+      "CEdBttn","CEdCursorMovement","CEdDataNum","CEdDataStr","CEdCheckBox",
+      "CEdLst","CEdHexEd","CEdBin","CEdTree","CEdMacroSprite",
+      "CEdMenuSprite",
+  };
+  constexpr std::string_view records[]{
+      "CDolDocGlbls","CFileBMP","CMeshTri","CSpriteBase","CSpriteColor",
+      "CSpriteDitherColor","CSpriteT","CSpritePt","CSpritePtRad","CSpritePtPt",
+      "CSpritePtPtAng","CSpritePtWH","CSpritePtWHU8s","CSpritePtWHAng","CSpritePtWHAngSides",
+      "CSpriteNumU8s","CSpriteNumPtU8s","CSpritePtStr","CSpriteMeshU8s","CSpritePtMeshU8s",
+      "CSprite","CMusicGlbls","CSndWaveCtrl","CGodGlbls","CMakeSongSettings",
+      "CTransformForm","CCtrlBttnState","CTemplateCSSlider","CTemplateCS",
+  };
+  constexpr size_t class_count=std::size(compiler_internal_types)+
+                               std::size(nonpublic)+std::size(records)+164+2;
+  static_assert(class_count==248);
+  std::map<std::string,uint32_t> expected;
+  for (const auto &type:compiler_internal_types)
+    expected.emplace(type.name,0x20);
+  for (auto name:nonpublic)
+    expected.emplace(name,HTT_CLASS);
+  for (auto name:records)
+    expected.emplace(name,HTT_CLASS|HTF_PUBLIC);
+
+  const std::regex declaration(R"(^(public\s+)?(?:[IU]\d+i?\s+)?(?:class|union)\s+(\w+))");
+  std::map<std::string,std::pair<std::string,std::string>> declared;
+  auto read_header=[&](const std::string &path,size_t count) {
+    const auto before=declared.size();
+    std::ifstream header("Linux/Fixtures/DocLinkSources/"+path);
+    std::smatch match;
+    std::string index;
+    unsigned number=0;
+    bool debug_heap=false;
+    for (std::string line;std::getline(header,line);) {
+      ++number;
+      if (line=="#if _CFG_HEAP_DBG")
+        debug_heap=true;
+      else if (line=="#else")
+        debug_heap=false;
+      if (debug_heap)
+        continue;
+      if (line.starts_with("#help_index \""))
+        index=line.substr(13,line.rfind('"')-13);
+      if (std::regex_search(line,match,declaration)) {
+        const auto name=match[2].str();
+        const auto type=HTT_CLASS|(match[1].matched ? HTF_PUBLIC : 0);
+        Check(expected.emplace(name,type).second,("Duplicate header class "+name).c_str());
+        declared[name]={"FL:::/"+path+","+std::to_string(number),index};
+      }
     }
-  // Both branches of the heap debug switch declare CMemUsed and CMemUnused.
-  Check(header.eof() && declared.size()==164,"Incomplete KernelA.HH class and union inventory");
+    Check(header.eof() && declared.size()==before+count,("Incomplete class inventory in "+path).c_str());
+  };
+  read_header("Kernel/KernelA.HH",164);
+  read_header("Compiler/CompilerA.HH",2);
   std::set<uint64_t> seen;
   const auto entry_limit=(code.used+data.used)/CompilerAllocationSize(24);
   uint64_t used = 0;
@@ -277,6 +144,12 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
           Check((hash & 1023) == bucket + i,
                 "Startup class is in the wrong hash bucket");
           const auto block = ReadPhysical<80>(vm, address);
+          if (auto it=declared.find(name);it!=declared.end()) {
+            const auto &[link,index]=it->second;
+            Check(block[3] && ReadGuestName(vm,block[3])==link &&
+                      block[4] && ReadGuestName(vm,block[4])==index,
+                  ("Invalid header class link or help index for "+name).c_str());
+          }
           if (shared) {
             internal.emplace(name, address);
             for (const auto &record : compiler_internal_types)
@@ -479,5 +352,5 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
   Check(expected.empty() && used == class_count * 656,
         "Adam class usage differs from its owned class records");
   std::cout << "Verified Adam startup class records " << class_count
-            << ", code heap bytes " << used << ", KernelA.HH names " << declared.size() << '\n';
+            << ", code heap bytes " << used << ", header declarations " << declared.size() << '\n';
 }
