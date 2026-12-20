@@ -9537,6 +9537,16 @@ that repeat the source directory, the map builder resolves the path
 against the project root. Native rows use the export address as their
 origin because `MapFileLoad` leaves the zero offset at `SYS_KERNEL`
 unchanged.
+
+`SrcEdLink` resolves the filename and line with one `FunSegFind` search.
+The two queries have different bounds in Terry A. Davis's `Kernel/FunSeg.HC`.
+`SrcFileName` needs a mapped address at or below the requested byte within
+the given count. `SrcLineNum` advances through gaps to the next mapped
+line and then tests the count against that address. A zero count can
+therefore yield a line number and no filename. `SourceRangeProbe.HC`
+checks these bounds, duplicate addresses, a filename with a comma and
+the fallback to a source link when a function has no line table.
+
 `FunSegFind`
 searches the current task's symbol tables in normal mode. In debugger
 mode it searches each active CPU's task list, as in `Kernel/FunSeg.HC`.

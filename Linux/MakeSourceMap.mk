@@ -1,5 +1,5 @@
 # MakeBootMedia.mk collects the ISO names before this file is included.
-SOURCE_MAP_PROBES := $(addprefix Linux/Fixtures/,SourceMapProbe.HC \
+SOURCE_MAP_PROBES := $(addprefix Linux/Fixtures/,SourceMapProbe.HC SourceRangeProbe.HC \
 	ExternMapProbe.HC AsmMapOrderProbe.HC FrameLineProbe.HC BranchLineProbe.HC \
 	LabelLineProbe.HC StoreLineProbe.HC SwitchMapProbe.HC FoldLineProbe.HC \
 	FloatLineProbe.HC DecBranchProbe.HC EmptyUpdateProbe.HC \
