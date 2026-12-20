@@ -1249,6 +1249,8 @@ constexpr CTextProbe uasm_probes[]{
      "Search narrow C7071B713B75114E 21F4391C6D0AC5F9\n"
      "Search wide 5ECF8C2A69EE7591 D8ED4AF1C0CF3760\n"
      "Search reload 7F DONE\n",{},true},
+    {"uasm-masks","/UAsmMaskProbe.HC","","UAsm masks ","DONE",
+     "UAsm masks 3F DONE\n",{},true},
     {"uasm-native","/UAsmNativeProbe.HC","","UAsm native ","UAsm native ",
      "UAsm native 3F\n",{},true},
     {"asm-data-list","/AsmDataListProbe.HC","","Asm data list ","DONE",

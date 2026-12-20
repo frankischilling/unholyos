@@ -284,7 +284,7 @@ static CUiPrefix UiPrefixes(CUiReader &r, unsigned size)
       break;
     }
     if (segment && segment_len < sizeof(p.segment) - 1) {
-      MemCpy(p.segment + segment_len, segment, 3);
+      __builtin_memcpy(p.segment+segment_len,segment,3);
       segment_len += 3;
     }
     r.Read();
@@ -441,11 +441,11 @@ static void UiRegName(CUiOut &out, unsigned reg, unsigned size, bool rex)
     out.Text(name);
 }
 
-static void UiSize(CUiOut &out, unsigned size, bool sign)
+static void UiSize(CUiOut &out,unsigned size,unsigned arg)
 {
   if (!size)
     return;
-  out.Ch(sign ? 'I' : 'U');
+  out.Ch((uint64_t(uasm.signed_arg_mask)>>arg)&1 ? 'I' : 'U');
   out.Text(size==8?"8 ":size==16?"16 ":size==32?"32 ":"64 ");
 }
 
@@ -514,7 +514,7 @@ static void UiMemory(CUiOut &out, CUiReader &r, const CUiPrefix &p,
 static size_t UiDecode(char *buf, size_t cap, const uint8_t *rip,
                        size_t available, unsigned seg_size, int64_t &jump)
 {
-  CUiReader r{rip, available < 15 ? available : 15};
+  CUiReader r{rip,available};
   CUiOut out{buf, cap};
   jump = -1;
   auto p = UiPrefixes(r, seg_size);
@@ -545,7 +545,7 @@ static size_t UiDecode(char *buf, size_t cap, const uint8_t *rip,
     int mem_arg = UiMem(args[1]) ? 1 : UiMem(args[0]) ? 0 : -1;
     if (mem_arg >= 0) {
       CUiOut a{operands[mem_arg], sizeof(operands[mem_arg])};
-      UiSize(a, sizes[mem_arg], false);
+      UiSize(a,sizes[mem_arg],args[mem_arg]);
       UiMemory(a, r, p, mod, rm, sizes[mem_arg], tail);
       a.Finish();
     }
@@ -554,7 +554,7 @@ static size_t UiDecode(char *buf, size_t cap, const uint8_t *rip,
       if (!arg || int(i) == mem_arg)
         continue;
       CUiOut a{operands[i], sizeof(operands[i])};
-      UiSize(a, size, (uasm.signed_arg_mask >> arg) & 1);
+      UiSize(a,size,arg);
       if (auto n = UiImmSize(arg)) {
         auto bits = r.Read(n);
         if (arg >= ARGT_REL8 && arg <= ARGT_REL32) {
@@ -628,39 +628,37 @@ static size_t UiDecode(char *buf, size_t cap, const uint8_t *rip,
     out.Finish();
     return 0;
   }
+  const auto byte=*rip;
   out.Text("DU8\t");
-  out.Hex(*rip, 2);
+  out.Hex(byte,2);
   out.Ch('\n');
   out.Finish();
   return 1;
 }
 
-static size_t Ui(char *buf, const uint8_t *rip, size_t available,
-                 unsigned seg_size, int64_t &jump, bool just_ins)
+static size_t UiListing(char *buf,const uint8_t *rip,size_t available,
+                        unsigned seg_size,int64_t &jump)
 {
   char instruction[1024];
   auto n = UiDecode(instruction, sizeof(instruction), rip, available, seg_size,
                     jump);
   CUiOut out{buf, 1024};
-  if (!just_ins && n && !IsRawCpp() &&
+  if (n && !IsRawCpp() &&
       UiPutSrcLink(out, reinterpret_cast<uintptr_t>(rip), 1))
     out.Ch('\n');
-  if (just_ins)
-    out.Text(instruction);
-  else
-    for (size_t i = 0; i < n && i < 12; i += 6) {
-      UiAddress(out, reinterpret_cast<uintptr_t>(rip + i), "%24tp ");
-      for (unsigned j = 0; j < 6; ++j)
-        if (i + j < n)
-          out.Hex(rip[i + j], 2);
-        else
-          out.Text("  ");
-      if (!i) {
-        out.Ch(' ');
-        out.Text(instruction);
-      } else
-        out.Ch('\n');
-    }
+  for (size_t i=0;i<n && i<12;i+=6) {
+    UiAddress(out,reinterpret_cast<uintptr_t>(rip+i),"%24tp ");
+    for (unsigned j=0;j<6;++j)
+      if (i+j<n)
+        out.Hex(rip[i+j],2);
+      else
+        out.Text("  ");
+    if (!i) {
+      out.Ch(' ');
+      out.Text(instruction);
+    } else
+      out.Ch('\n');
+  }
   out.Finish();
   return n;
 }
@@ -671,7 +669,9 @@ extern "C" void UiCpp(char *buf,const uint8_t **rip,int64_t seg_size,
   if (!buf || !rip || !*rip) return;
   int64_t jump=-1;
   if (seg_size!=16 && seg_size!=32 && seg_size!=64) seg_size=64;
-  auto n=Ui(buf,*rip,15,seg_size,jump,just_ins);
+  // Ui consumes the entire prefix run even when the listing shows only 12 bytes.
+  auto n=just_ins ? UiDecode(buf,1024,*rip,SIZE_MAX,seg_size,jump)
+                  : UiListing(buf,*rip,SIZE_MAX,seg_size,jump);
   *rip+=n;
   if (jump_dst) *jump_dst=jump;
 }
@@ -704,7 +704,7 @@ static int64_t Un(const uint8_t *rip,int64_t cnt,int64_t seg_size,bool bounded)
   PutS("$HL,1$");
   for (; cnt > 0; ++i) {
     int64_t jump=-1;
-    auto size=Ui(buf,rip,bounded && cnt<15 ? cnt : 15,seg_size,jump,false);
+    auto size=UiListing(buf,rip,bounded ? size_t(cnt) : SIZE_MAX,seg_size,jump);
     PutS(buf);
     rip+=size;
     cnt-=size;

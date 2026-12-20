@@ -991,6 +991,13 @@ same checks through source execution and a loaded module.
 
 `Ui` uses the register and interrupt definition lists, preserves repeated
 segment overrides, and formats x87, absolute memory and branch operands.
+Both operands use `uasm.signed_arg_mask`, including the ModR/M operand
+in either position. Like `Compiler/UAsm.HC`, the public disassembler
+consumes the whole prefix sequence even when it exceeds the processor's
+15-byte instruction limit. It displays up to eight segment overrides and
+twelve hex bytes. The internal compiler trace still stops at its supplied
+buffer boundary. `UAsmMaskProbe.HC` checks the mask, repeated operand
+size changes and a 20-byte input in both listing modes.
 For `INS`, it prints the ModR/M register before the fixed `DX` operand
 name, as in `Compiler/UAsm.HC::Ui`.
 Branch operands use the debugger's symbol format in debug mode and
