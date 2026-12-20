@@ -55,8 +55,9 @@ const char *LexPutLine(const CLexFile &file, const char *start)
   }
 
   auto *p = start;
+  // Each source byte takes exactly one iteration of PutChars.
   while (*p && *p!='\r' && *p!='\n')
-    PutCharsCpp(uint8_t(*p++));
+    PutKeyCpp(uint8_t(*p++),0);
   if (char eol = *p) {
     ++p;
     if ((*p == '\r' || *p == '\n') && *p != eol)

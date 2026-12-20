@@ -2715,8 +2715,9 @@ The compiler module exposes the diagnostic calls from
 `CompilerB.HH` declares `LexPutLine` as `U0`. The adapter still returns
 the next source position in RAX, as the implementation does when called
 from the original assembler. `LexPutToken` sends the opening quote and
-displayable character tokens through `PutChars`. `LexPutLine` sends each
-byte and the final newline through the same handler for a string source.
+displayable character tokens through `PutChars`. For a string source,
+`LexPutLine` calls `PutKey` directly for each nonzero byte, as the
+single iteration of `PutChars` does. The final newline uses `PutChars`.
 Document sources use `DocPutLine`. `LexWarn` applies the caller's format
 string and increments the active compiler's warning count. `HashEntrySize2`
 exposes the same per-entry accounting used by `HashTableSize2`.
@@ -3314,6 +3315,10 @@ points to the top of the menu stack. Menu parse failures throw the
 in `Compiler/CExcept.HC`. It prints the token, file link and source line,
 and passes the location to `FixSet` even during boot. `MenuNew` reports before
 freeing the lexer context and raises the exception after cleanup.
+If loading Adam fails, the debugger keeps this one link. The rollback
+report excludes its allocation from the private source table totals.
+The malformed `TaskRep.HC` test checks the retained filename and line as
+well as zero remaining code and data bytes from the failed load.
 
 `PrsStmtNative.UCPP` and `PrsExpNative.UCPP` pass parser errors through the same source
 report in `LexStmt2Bin`. The expression error report follows the token

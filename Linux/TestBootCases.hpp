@@ -179,7 +179,8 @@ static void TestBoot(const char *qemu, const fs::path &iso,
                      bool startup = false,
                      CBootPhase phase = CBootPhase::Desktop,
                      const Bytes *modified_media = nullptr,
-                     std::string_view failed_adam_source = {})
+                     std::string_view failed_adam_source = {},
+                     std::string_view expected_fix = {})
 {
   const bool desktop = phase == CBootPhase::Desktop;
   auto media = VerifyMedia(iso, kernel,
@@ -224,6 +225,9 @@ static void TestBoot(const char *qemu, const fs::path &iso,
                             std::string(failed_adam_source) + "\r\n") != std::string::npos &&
                 output.find("UnholyOS: Adam source rollback, code bytes 0x0000000000000000, data bytes 0x0000000000000000\r\n") != std::string::npos,
             "Failed Adam startup did not discard its private source namespace");
+    if (!expected_fix.empty())
+      Check(output.find("UnholyOS: Fix "+std::string(expected_fix)+"\r\n")!=output.npos,
+            "Adam rollback lost the compiler's Fix location");
     if (failed_adam_source == "Gr/GrBitMap.HC")
       Check(output.find("ERROR:") == std::string::npos,
             "The fixed-argument GrVPrint must compile before binding fails");
@@ -1099,7 +1103,9 @@ static void TestCompilerFailures(const char *qemu, const fs::path &iso,
       const auto &variant = dvd.Write(image);
       std::cout << "Compiler failure case: " << test.name << '\n';
       TestBoot(qemu, variant, kernel, "pc", "512", 0x12378086, true, false,
-                false, test.phase, &image, test.adam_source);
+                false, test.phase, &image, test.adam_source,
+                std::string_view(test.name)=="malformed-adam-source" ?
+                  "FL:T:/Adam/TaskRep.HC,2" : "");
     }
     dvd.Report();
   } catch (...) {

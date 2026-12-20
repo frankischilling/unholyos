@@ -5,6 +5,22 @@
 struct CExeCode;
 struct CHashTable;
 
+inline uint64_t AdamSourceHeapUsed(const CHeapCtrl *heap)
+{
+  // The debugger owns the live Fix link even if this source fails to load.
+  // On small machines Adam uses the same heap for code and data.
+  return heap->used_u8s-(heap==adam_task->data_heap ? MSize2(dbg.fix_file_line) : 0);
+}
+
+inline void AdamFixReport()
+{
+  if (dbg.fix_file_line) {
+    SerialPutS("UnholyOS: Fix ");
+    SerialPutS(dbg.fix_file_line);
+    SerialPutS("\r\n");
+  }
+}
+
 struct CAdamSourceBinding
 {
   CHashFun *fun = nullptr;
