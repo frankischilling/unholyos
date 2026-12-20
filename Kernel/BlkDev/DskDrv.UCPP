@@ -9,6 +9,7 @@ extern "C" void PrintErrCpp(const char *fmt,int64_t argc,const uint64_t *argv,
 // Copy 0 is the primary and 1 is the mirror. After an I/O error the guest
 // keeps its sector number, but native readers must reload the primary.
 constexpr uint8_t FAT_COPY_STALE=2;
+constexpr uint8_t FAT_COPY_READ_FAILED=3;
 
 static bool DrvSlot(const CDrv *dv)
 {
@@ -27,6 +28,14 @@ static uint8_t *DrvFATCopy(const CDrv &dv)
 {
   auto *state=DrvFATState(dv);
   return state?&state->copy:nullptr;
+}
+
+bool DrvFATBlkCached(const CDrv &dv,int64_t index)
+{
+  if (!dv.cur_fat_blk || dv.cur_fat_blk_num!=index)
+    return false;
+  auto *copy=DrvFATCopy(dv);
+  return !copy || *copy!=FAT_COPY_READ_FAILED;
 }
 
 static bool DrvFATSector(const CDrv &dv,int64_t index,uint8_t copy,uint64_t &blk)
@@ -251,7 +260,8 @@ void DrvFATWriteThrough(CBlkDev *bd,const uint8_t *buf,uint64_t pos,
           DrvFreeListInvalidate(dv);
       }
     }
-    if (!dv.cur_fat_blk || dv.cur_fat_blk_num<0 || dirty)
+    if (!dv.cur_fat_blk || dv.cur_fat_blk_num<0 || dirty ||
+        state.copy==FAT_COPY_READ_FAILED)
       continue;
     uint64_t blk;
     if (!DrvFATSector(dv,dv.cur_fat_blk_num,state.copy,blk)) {
@@ -603,10 +613,26 @@ extern "C" uint64_t DrvNextFreeLetCpp(uint8_t first_drv_let)
 static uint64_t DrvFATGuestRead(CDrv &dv,int64_t index,uint8_t copy,uint64_t blk)
 {
   uint64_t error;
+  auto *sel=DrvFATCopy(dv);
+  const auto previous=dv.cur_fat_blk_num;
+  const auto previous_copy=sel?*sel:0;
+  // A primary-only flush can leave a pending mirror write. Read into
+  // scratch space while that buffer still belongs to the previous sector.
+  const bool dirty=sel && (dv.fat_blk_dirty&1);
+  uint32_t sector[BLK_SIZE/4];
+  if (sel)
+    *sel=FAT_COPY_READ_FAILED;
   dv.cur_fat_blk_num=index;
-  bool okay=BlkGuestTransfer(&dv,reinterpret_cast<uint8_t *>(dv.cur_fat_blk),
+  auto *dst=dirty?sector:dv.cur_fat_blk;
+  bool okay=BlkGuestTransfer(&dv,reinterpret_cast<uint8_t *>(dst),
                              nullptr,blk,1,error);
-  if (auto *sel=DrvFATCopy(dv)) *sel=okay?copy:FAT_COPY_STALE;
+  if (okay) {
+    if (dirty) MemCpy(dv.cur_fat_blk,sector,BLK_SIZE);
+    if (sel) *sel=copy;
+  } else if (dirty) {
+    dv.cur_fat_blk_num=previous;
+    if (sel) *sel=previous_copy;
+  }
   return okay?0:error?error:0x767244;
 }
 
@@ -658,7 +684,7 @@ static uint64_t DrvFATSelectHeld(CDrv &dv,int64_t c,int64_t fat_sel,bool unlock_
       (!dv.cur_fat_blk && !DrvFATCacheInit(dv)))
     return drv;
   // DrvFATBlkSet keeps the selected copy until the sector changes.
-  if (dv.cur_fat_blk_num == index)
+  if (DrvFATBlkCached(dv,index))
     return 0;
   if (DrvFATPending(dv,fat_sel)) {
     if (auto error=DrvFATFlush(dv,fat_sel,true,unlock_between))
@@ -670,7 +696,7 @@ static uint64_t DrvFATSelectHeld(CDrv &dv,int64_t c,int64_t fat_sel,bool unlock_
       DrvLockCpp(&dv);
       if (dv.bd!=bd || !dv.cur_fat_blk || DrvFATIndex(dv,c)!=index ||
           !DrvFATSector(dv,index,copy,blk)) return drv;
-      if (dv.cur_fat_blk_num==index) return 0;
+      if (DrvFATBlkCached(dv,index)) return 0;
       // A primary-only flush deliberately leaves the dirty bit set.
       // Keep a new writer's pending sector intact if it changed hands.
       if ((dv.fat_blk_dirty&1) && (fat_sel!=0 || dv.fat1==dv.fat2 ||
@@ -696,7 +722,7 @@ extern "C" void DrvFATBlkSetCpp(CDrv *dv, int64_t c, int64_t fat_sel)
   uint64_t blk;
   if (!DrvFATSector(*dv,index,fat_sel!=0 && fat_sel!=3,blk))
     RaiseHolyC(0x767244); // Drv
-  if (dv->cur_fat_blk && dv->cur_fat_blk_num==index) return;
+  if (DrvFATBlkCached(*dv,index)) return;
   const bool unlock=DrvLockCpp(dv);
   auto error=DrvFATSelectHeld(*dv,c,fat_sel,unlock);
   if (unlock) DrvUnlockCpp(dv,false);
