@@ -1,4 +1,5 @@
 #include "DocSource.UHPP"
+#include "DocRecalcLib.UHPP"
 #include "../ASnd.UHPP"
 #include "../Gr/Gr.UHPP"
 #include "../Gr/GrExt.UHPP"
@@ -440,17 +441,6 @@ static uint32_t DocMaxCol(const CDocEntryBase &entry, uint8_t type,
   }
 }
 
-static uint64_t DocCharDist(const CDoc &doc,int64_t x,int64_t y)
-{
-  const int64_t dx = doc.x - x, dy = doc.y - y;
-  constexpr uint64_t limit = INT32_MAX;
-  // Distances beyond best_d's initial value cannot win the search.
-  if (uint64_t(dx) + limit > 2 * limit || uint64_t(dy) + limit > 2 * limit)
-    return UINT64_MAX;
-  const auto cells = dx * dx + dy * dy;
-  return cells <= INT64_MAX / 64 ? uint64_t(cells) * 64 : UINT64_MAX;
-}
-
 [[gnu::noinline]] static CDocEntryBase *DocAddCursor(CDoc &doc,CDocEntryBase &entry,
     int64_t &len,int32_t x,int32_t y,int32_t page_line)
 {
@@ -643,7 +633,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
   CDocEntryBase *clear_entry = nullptr;
   CDocEntryBase *added_cursor = nullptr;
   int64_t best_col = 0;
-  uint64_t best_d = INT64_MAX;
+  int64_t best_d = INT64_MAX;
   CDocSettings settings;
   MemCpy(&settings, &doc.settings_head, sizeof(settings));
   uint8_t cur_u8_attr = settings.cur_text_attr;
@@ -834,7 +824,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
       settings.paren_depth = entry->settings.paren_depth;
       settings.brace_depth = entry->settings.brace_depth;
     }
-    uint64_t sprite_dist = INT64_MAX;
+    int64_t sprite_dist = INT64_MAX;
     if (sprite && full->bin_data && task && gr.dc2 &&
         (draw_entry || find_entry) && (SYS_RUN_LEVEL & RLF_VGA)) {
       if (!sprite_dc) {

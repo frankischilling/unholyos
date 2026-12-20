@@ -4029,6 +4029,21 @@ attribute. `make test-doc-recalc-entries` checks these fields and the
 wrap helpers through the HolyC calling convention. Complex tag editing
 and the full range of wrapping and highlighting still need comparisons.
 
+The kernel layout loop and the compiler module's hex editor both use
+`DocCharDist` from `Adam/DolDoc/DocRecalcLib.UHPP`. The products wrap at
+64 bits and the cursor search compares the result as a signed integer,
+as in Terry A. Davis's `DocRecalcLib.HC`. The two modules can inline
+the calculation. HolyC calls it through `DocCharDistHC` in `DocRecalc.asm`.
+
+`DocDelToNum` counts every entry it visits, including held and filtered
+entries. Its native return value tells the layout loop whether it deleted
+anything. HolyC sees the original `U0` signature. `DocDelToEntry` stops
+after the named entry even when that entry survives. The
+[library probe](../Linux/Fixtures/DocRecalcLibrary.HC) checks both
+stopping rules and the column the cursor takes from the next entry.
+The boot test checks the 14 source links and help topics, including
+the window manager's private `DocUpdateTaskDocs` definition.
+
 `Compiler/PrsExpNative.UCPP` handles `TK_INS_BIN` as in `PrsExp.HC`. It retains
 the attachment's exact byte length in the generated image and gives
 HolyC a `U8 *` to the bytes. `Adam/Gr/Gr.UHPP` maps the packed element

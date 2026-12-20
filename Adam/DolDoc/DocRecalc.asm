@@ -2,6 +2,8 @@
 HC_KERNEL_FRAMES EXTERN
 
 GLOBAL DocTagLen
+GLOBAL DocCharDistHC,DocDelToNumHC,DocDelToEntryHC,DocBorderLstDrawHC
+EXTERN DocCharDistCpp,DocDelToNum,DocDelToEntry,DocBorderLstDraw
 GLOBAL DocWordWrapDelHC,DocRecalcXYHC,DocSplitTagHC,DocWordWrapAddHC,DocTmpAttrHC
 EXTERN DocWordWrapDelCpp,DocRecalcXYCpp,DocSplitTagCpp,DocWordWrapAddCpp,DocTmpAttrCpp
 
@@ -13,6 +15,10 @@ HOLYC_CPP DocRecalcXYHC,DocRecalcXYCpp,12
 HOLYC_CPP DocSplitTagHC,DocSplitTagCpp,6
 HOLYC_CPP DocWordWrapAddHC,DocWordWrapAddCpp,7
 HOLYC_CPP DocTmpAttrHC,DocTmpAttrCpp,3
+HOLYC_CPP DocCharDistHC,DocCharDistCpp,3
+HOLYC_CPP DocDelToNumHC,DocDelToNum,2
+HOLYC_CPP DocDelToEntryHC,DocDelToEntry,3
+HOLYC_CPP DocBorderLstDrawHC,DocBorderLstDraw,1
 
 ; RDI points to a NUL-terminated DolDoc tag in RAM.
 DocTagLen:
