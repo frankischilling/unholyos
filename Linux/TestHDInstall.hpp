@@ -82,10 +82,31 @@ static int TestHDInstall(const char *qemu,const fs::path &iso,
         } else
           step("hdram;","PBR RAM 1 DONE");
         const auto before=HDDiskSector(disk,hd_first);
-        const auto aborted=step("hdbuildfail;","PBR BUILD ABORT DONE");
-        Check(aborted.find("Cannot read installer project: /Compiler/Compiler.PRJ.Z")!=
-                  std::string::npos && HDDiskSector(disk,hd_first)==before,
-              "The missing project did not abort partition installation");
+        auto missing_project=[&](const std::string &path) {
+          const auto aborted=step("DocClear(,1);hdbuildfail;","PBR BUILD ABORT DONE");
+          Check(aborted.find("Cannot read installer project: "+path)!=std::string::npos &&
+                    HDDiskSector(disk,hd_first)==before,
+                "The missing project did not abort partition installation");
+        };
+        if (redsea) {
+          // The small installer DVD only supplies the boot files.
+          missing_project("/Compiler/Compiler.PRJ.Z");
+        } else {
+          // The private FAT32 copy contains both complete projects.
+          for (const std::string name:{"Compiler","Kernel"}) {
+            const auto path="/"+name+"/"+name+".PRJ.Z";
+            const std::string saved="/Saved.PRJ.Z";
+            auto move=[&](const std::string &from,const std::string &to) {
+              test.cmd("DocClear(,1);");
+              const auto cmd="\"PBR MOVE %d DONE\\n\",Move(\"D:"+from+
+                             "\",\"D:"+to+"\");";
+              step(cmd.c_str(),"PBR MOVE 1 DONE");
+            };
+            move(path,saved);
+            missing_project(path);
+            move(saved,path);
+          }
+        }
         step("hdins;","PBR INSTALL 1 DONE");
         const auto after=HDDiskSector(disk,hd_first);
         Check(ReadLE(after,0,3)==0x9058EB &&
