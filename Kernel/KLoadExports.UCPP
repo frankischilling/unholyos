@@ -498,7 +498,7 @@ void SndFileCreateHC();
 void LowPass1HC();
 void BMP4ToHC(),BMPRLE4ToHC(),BMP24ToHC(),BMPWriteHC(),BMPReadHC();
 void BMPPaletteNewHC(),BMP24ColorHC();
-void DocBMPHC(),BMPScrnCaptureHC(),GR2BMPLstHC();
+void DocBMPHC(),BMPScrnCaptureHC(),GR2BMPLstHC(),DocPhotoHC();
 void NoiseHC(), SweepHC();
 void PlayHC(), MusicSettingsRstHC();
 }

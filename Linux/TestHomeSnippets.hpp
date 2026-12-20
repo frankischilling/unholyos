@@ -55,6 +55,8 @@ static void VerifyHomeSnippets(CCharacterGraphicsTest &test)
   test.setup_ram_disk("sdisk", 'B', 8191);
   test.enter_setup("frame=CAlloc(MAC_FRAME_BYTES);");
   test.enter_setup("frame[2]=255;frame[MAC_FRAME_BYTES-960]=255;");
+  test.enter_setup("I64 px,py;");
+  test.enter_setup("for(py=0;py<4;py++)MemSet(frame+960*py+24,135,12);");
   test.cmd(R"("Saved %d\n",WebCamSave("B:/Test.BMP",frame,MAC_FRAME_BYTES);)");
   test.wait_text_at_column("Saved 1",1);
   test.cmd(R"("Existing %d\n",WebCamSave("B:/Test.BMP",frame,MAC_FRAME_BYTES);)");
@@ -72,6 +74,18 @@ static void VerifyHomeSnippets(CCharacterGraphicsTest &test)
   test.cmd(R"("BMP match %d\n",!MemCmp(new_photo->body,old_photo->body,MAC_FRAME_WIDTH*MAC_FRAME_HEIGHT);)");
   test.wait_text_at_column("BMP match 1",1);
   test.enter_setup("DCDel(new_photo);DCDel(old_photo);Free(frame);");
+  test.enter_setup("CDoc *photo_doc=DocNew;");
+  test.enter_setup(R"(DocPhoto(photo_doc,"B:/Old.BMP");)");
+  test.cmd(R"("Photo sprite %d\n",photo_doc->bin_head.next!=&photo_doc->bin_head;)");
+  test.wait_text_at_column("Photo sprite 1",1);
+  test.enter_setup("CDocBin *photo_bin=photo_doc->bin_head.next;");
+  test.enter_setup("U8 *v=photo_bin->data+sizeof(CSpritePtWH);");
+  test.enter_setup("I64 dark=0,light=0;");
+  test.enter_setup("for(py=0;py<4;py++)for(px=8;px<12;px++)dark+=v[320*py+px]==8;");
+  test.enter_setup("for(py=0;py<4;py++)for(px=8;px<12;px++)light+=v[320*py+px]==7;");
+  test.cmd(R"("Photo gray %d %d\n",dark,light;)");
+  test.wait_text_at_column("Photo gray 7 9",1);
+  test.enter_setup("DocDel(photo_doc);");
   test.enter_setup(R"(FileWrite("B:/Scratch.TXT","Alias editor probe",18);)");
   test.cmd(R"("Scratch exists %d\n",!!FileFind("B:/Scratch.TXT");)");
   test.wait_text_at_column("Scratch exists 1",1);

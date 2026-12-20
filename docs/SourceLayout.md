@@ -10387,7 +10387,10 @@ DC starts with an empty bitmap and the EQU raster operation, so the
 reader can fill rows directly. It clips RLE runs at the right edge
 and preserves the last drawing color even when that pixel fell outside
 the row. The palette and dither helpers share the implementation used
-by `BMPRead`. `RuntimeBMP.inc` describes their HolyC argument and return
+by `BMPRead`. `DocPhoto` adds the ordered VGA color blending from
+`Adam/Gr/GrScrnEFI.UHPP::CGrVideoVGA` for still images. The color mapping
+in Terry A. Davis's `Adam/Opt/Utils/FileBMP.HC::DocBMP` stays available
+through `DocBMP`. `RuntimeBMP.inc` describes their HolyC argument and return
 types. The mutable `ms_paint_palette` array has 16 byte entries.
 
 The stock DVD needs the optional utility loaded before these symbols

@@ -1,4 +1,5 @@
 #include "FileBMP.UHPP"
+#include "../../Gr/GrScrnEFI.UHPP"
 #include "../../ABlkDev/ADskB.UHPP"
 #include "../../Gr/Gr.UHPP"
 #include "../../Gr/GrExt.UHPP"
@@ -238,8 +239,8 @@ static bool BMPRLE4Read(CDC *dc, const uint8_t *ptr, const uint8_t *end,
   return true;
 }
 
-extern "C" CDC *BMPReadCpp(const char *filename, uint8_t dither_probability,
-                           uint8_t use_ms_paint_palette)
+static CDC *BMPRead(const char *filename, bool dither_probability,
+                    bool use_ms_paint_palette, const CGrVideoVGA *photo_palette)
 {
   size_t size;
   auto *buf = FileReadCpp(filename, &size, nullptr);
@@ -298,8 +299,13 @@ extern "C" CDC *BMPReadCpp(const char *filename, uint8_t dither_probability,
     for (size_t row = 0; row < h; row++, ptr += stride) {
       const auto y = top_down ? row : h - 1 - row;
       auto *dst = res->body + y * res->width_internal;
-      for (size_t j = 0; j < w; j++)
-        dst[j] = BMP24Color(ptr + j * step, dither_probability);
+      if (photo_palette) {
+        for (size_t j = 0; j < w; j++)
+          dst[j] = photo_palette->Pixel(ptr + j * step, j, y);
+      } else {
+        for (size_t j = 0; j < w; j++)
+          dst[j] = BMP24Color(ptr + j * step, dither_probability);
+      }
     }
     const auto last_row = top_down ? h - 1 : 0;
     res->color.c0.color = res->body[last_row * res->width_internal + w - 1];
@@ -310,11 +316,14 @@ extern "C" CDC *BMPReadCpp(const char *filename, uint8_t dither_probability,
   return res;
 }
 
-extern "C" void DocBMPCpp(CDoc *doc, const char *filename,
-                          uint8_t dither_probability,
-                          uint8_t use_ms_paint_palette)
+extern "C" CDC *BMPReadCpp(const char *filename, uint8_t dither_probability,
+                           uint8_t use_ms_paint_palette)
 {
-  auto *dc = BMPReadCpp(filename, dither_probability, use_ms_paint_palette);
+  return BMPRead(filename, dither_probability, use_ms_paint_palette, nullptr);
+}
+
+static void DocBMPDisplay(CDoc *doc, CDC *dc)
+{
   if (!dc)
     return;
   auto *elems = DC2SpriteCpp(dc);
@@ -322,6 +331,26 @@ extern "C" void DocBMPCpp(CDoc *doc, const char *filename,
     DocSpriteCpp(doc, elems, nullptr);
   Free(elems);
   DCDelCpp(dc);
+}
+
+extern "C" void DocBMPCpp(CDoc *doc, const char *filename,
+                          uint8_t dither_probability,
+                          uint8_t use_ms_paint_palette)
+{
+  DocBMPDisplay(doc, BMPReadCpp(filename, dither_probability, use_ms_paint_palette));
+}
+
+extern "C" void DocPhotoCpp(CDoc *doc, const char *filename)
+{
+  auto *palette = reinterpret_cast<CGrVideoVGA *>(CAllocCpp(sizeof(CGrVideoVGA), nullptr));
+  if (!palette) {
+    PutS("No memory to display the photo.\n");
+    return;
+  }
+  palette->Init();
+  auto *dc = BMPRead(filename, false, false, palette);
+  Free(palette);
+  DocBMPDisplay(doc, dc);
 }
 
 extern "C" int64_t BMPScrnCaptureCpp(const char *filename, int64_t bits,

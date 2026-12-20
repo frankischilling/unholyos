@@ -14,6 +14,8 @@
       {"DocBMP", U0, FF_RET1,
        {{"doc", DocPtr, true}, {"filename", U8Ptr}, {"dither_probability", Bool, true},
         {"use_ms_paint_palette", Bool, true}}},
+      {"DocPhoto", U0, FF_RET1,
+       {{"doc", DocPtr, true}, {"filename", U8Ptr, true, 0, "~/Booth.BMP"}}},
       {"BMPScrnCapture", I64, FF_RET1,
        {{"filename", U8Ptr}, {"bits", I64, true, 4}, {"include_zoom", Bool, true, 1}}},
       {"GR2BMPLst", I64, FF_RET1,

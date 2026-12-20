@@ -21,7 +21,7 @@ U0 PhotoBooth()
     if (save) {
       if (WebCamSave(path,buf,MAC_FRAME_BYTES)) {
         "Saved %s\n",path;
-        DocBMP(,path);
+        DocPhoto(,path);
       } else
         "Save failed. Check for an existing Booth.BMP.\n";
     } else
