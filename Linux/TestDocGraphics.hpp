@@ -354,8 +354,13 @@ inline void CCharacterGraphicsTest::RunDocHighlight()
   cmd(R"(U32 *ha=DocHighlight(he,"U0",2,0x5F000);0;)");
   enter_setup(R"("HLC %X %X %X\n",ha[0],ha[1],ha[2];0;)");
   wait_text("HLC 5F155 5F130 0");
+  cmd("Free(ha);U32 *hc=&highlight_hash_type_colors[HTt_KEYWORD];0;");
+  cmd("I64 hsz=sizeof(highlight_hash_type_colors),old_hc=*hc;0;");
+  cmd(R"(*hc=LTRED;ha=DocHighlight(he,"if",2,0x5F000);*hc=old_hc;0;)");
+  enter_setup(R"("HCT %d %X %X %X %X\n",hsz,ha[0],ha[1],ha[2],*hc;0;)");
+  wait_text("HCT 68 5FC69 5FC66 0 1");
   cmd("Free(ha);Free(he);0;");
-  std::cout << "HolyC keyword, comment and quote colors, highlight toggles and API matched\n";
+  std::cout << "HolyC colors, writable keyword palette, highlight toggles and API matched\n";
   if (reference)
     return;
 
@@ -366,6 +371,7 @@ inline void CCharacterGraphicsTest::RunDocHighlight()
     const auto lines=visible(cells);
     return lines.find("#include <bit>")!=std::string::npos &&
            lines.find("still */ return")!=std::string::npos &&
+           lines.find("second\"; int")!=std::string::npos &&
            lines.find("\\nconstexpr")==std::string::npos;
   },"C++ source did not draw");
   text=visible(screen);
@@ -399,6 +405,7 @@ inline void CCharacterGraphicsTest::RunDocHighlight()
     const auto lines=visible(cells);
     return lines.find("%macro demo")!=std::string::npos &&
            lines.find(".loop: MOV rax")!=std::string::npos &&
+           lines.find("db 'a;b'")!=std::string::npos &&
            lines.find("\\n.loop")==std::string::npos;
   },"NASM source did not draw");
   text=visible(screen);

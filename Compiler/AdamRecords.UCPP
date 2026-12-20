@@ -796,7 +796,10 @@ static bool CmpDCData(CHashTable *table)
     }
   }
   auto *ascii_task = reinterpret_cast<CTask **>(CmpSysExport("ext_ASCII_task"));
-  return CmpKernelGlobal(table, "winmgr", wm, &winmgr) && ascii_task &&
+  auto *colors=reinterpret_cast<void *>(CmpSysExport("highlight_hash_type_colors"));
+  return colors && CmpKernelGlobal(table,"highlight_hash_type_colors",color32,colors,
+                                   17,nullptr,nullptr,false) &&
+         CmpKernelGlobal(table, "winmgr", wm, &winmgr) && ascii_task &&
          CmpKernelGlobal(table, "ext_ASCII_task", task, ascii_task, 0, nullptr,
                          nullptr, false);
 }

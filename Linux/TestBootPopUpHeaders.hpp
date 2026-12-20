@@ -2,8 +2,7 @@
 
 #include "TestBootJobHeaders.hpp"
 
-// The original DVD records each function at its declaration in
-// Terry A. Davis's DocPopUp.HC, DocForm.HC, DocPlain.HC, DocNew.HC and DocFile.HC.
+// Declaration lines in Terry A. Davis's Adam/DolDoc sources.
 namespace PopUpHeaders {
 constexpr char ViewOutput[]="DolDoc/Output;StdOut/DolDoc";
 constexpr char FileInput[]="DolDoc/Input;File/FileNames;StdIn/DolDoc";
@@ -14,6 +13,10 @@ constexpr char DocInput[]="DolDoc/Input;StdIn/DolDoc";
 constexpr char DocJob[]="Job/Exe;Task/Job/Exe;Compiler";
 
 constexpr JobHeaders::CBinding bindings[]{
+    {"DocHighlight","DocHighlight.HC.Z,8","DolDoc/Misc",FF_RET1,4,false},
+    {"DocCursor","DocRecalcLib.HC.Z,136",DocMisc,FF_RET1,2,true},
+    {"DocHighlightCursor","DocRecalcLib.HC.Z,143",DocMisc,FF_RET1,2,true},
+    {"DocScroll","DocRecalcLib.HC.Z,150",DocMisc,FF_RET1,2,true},
     {"DocLoad","DocFile.HC.Z,3","DolDoc/File",FF_RET1,3,true},
     {"DocRead","DocFile.HC.Z,35","DolDoc/File",FF_RET1,2,true},
     {"DocSave","DocFile.HC.Z,56","DolDoc/File",FF_RET1,2,true},

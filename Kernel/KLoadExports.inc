@@ -1333,6 +1333,7 @@
       KERNEL_EXPORT("DocCollapse", reinterpret_cast<uintptr_t>(DocCollapseHC))
       KERNEL_EXPORT("DocClear", reinterpret_cast<uintptr_t>(DocClearHC))
       KERNEL_EXPORT("DocCursor", reinterpret_cast<uintptr_t>(DocCursorHC))
+      KERNEL_EXPORT("highlight_hash_type_colors", reinterpret_cast<uintptr_t>(highlight_hash_type_colors))
       KERNEL_EXPORT("DocHighlight", reinterpret_cast<uintptr_t>(DocHighlightHC))
       KERNEL_EXPORT("DocHighlightCursor", reinterpret_cast<uintptr_t>(DocHighlightCursorHC))
       KERNEL_EXPORT("DocScroll", reinterpret_cast<uintptr_t>(DocScrollHC))

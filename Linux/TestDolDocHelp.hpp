@@ -298,6 +298,10 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.wait_text("HOLYC_CPP DocInsDocHC,DocInsDocCpp,2");
   test.key("shift-esc");
   verify_source("MN:EdLinkCvt","Doc/Source/Adam/DolDoc/DocLink.HC.Z");
+  verify_source("MN:DocHighlight","Doc/Source/Adam/DolDoc/DocHighlight.HC.Z");
+  verify_source("MN:highlight_hash_type_colors","Doc/Source/Adam/DolDoc/DocHighlight.HC.Z");
+  for (const char *name:{"DocCursor","DocHighlightCursor","DocScroll"})
+    verify_source(std::string("MN:")+name,"Doc/Source/Adam/DolDoc/DocRecalcLib.HC.Z");
   verify_source("MN:CEdFindText","Kernel/KernelA.HH.Z");
   verify_source("MN:CEdLineGoTo","Doc/Source/Adam/DolDoc/DocFind.HC.Z");
   for (const char *name:{"CEdFileFindLink","CEdProject","CEdPageSetting2",

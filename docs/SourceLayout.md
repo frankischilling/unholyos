@@ -9158,7 +9158,17 @@ line comment. `make test-doc-highlight` checks the colors in the guest's
 character layer, including nested comments, multiline quotes, and both
 values of `HL`. The HolyC `DocHighlight` entry point also returns the
 null-terminated array of character and attribute words used by the
-original `ToHtml.HC` demos.
+original `ToHtml.HC` demos. Its 17 writable `CColorROPU32` entries in
+`highlight_hash_type_colors` use the hash type number as the index.
+While finding the end of an identifier, `DocHighlight` computes the
+same rotate, add and final carry as `Kernel/KHashA.HC::SYS_HASH_STR`.
+The SysV adapter `HashFindPrehashedCpp` saves the table pointer and
+enters `SYS_HASH_FIND` after its call to `SYS_HASH_STR`. The original
+loop compares full names, follows parent tables and increments
+`use_cnt` on a match.
+
+The test changes the keyword entry, checks the result of highlighting
+`if`, and restores the original color.
 
 The C++ and NASM editor modes extend `Adam/DolDoc/DocHighlight.HC` for
 the rewrite's own source files. The compiler checks every spelling and
