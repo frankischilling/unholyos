@@ -569,7 +569,28 @@ export DocFlagsToggleHC DocFlagsToggle
 export DocPickNameCpp __unholyos_sysv.DocPickNameCpp
 export EdInsWidgetWizCpp __unholyos_sysv.EdInsWidgetWizCpp
 export EdSpriteHC EdSprite
+export DiffHC Diff
+export ZipRepHC ZipRep
+export FindHC Find
+export FileOccHC FileOcc
 export FindWizHC FindWiz
+export LineRep1HC LineRep1
+export LineRep2HC LineRep2
+export LineRepHC LineRep
+export SizeRep1HC SizeRep1
+export SizeRep2HC SizeRep2
+export SizeRepHC SizeRep
+export LinkChkHC LinkChk
+export MergeHC Merge
+export NewFilesHC NewFiles
+export SortHC Sort
+export WordsHC Words
+export LongLinesHC LongLines
+export SUHC SU
+export S2THC S2T
+export CursorRemHC CursorRem
+export CollapseHC Collapse
+export DocOptHC DocOpt
 export FileMgrHC FileMgr
 export DVDImageReadHC DVDImageRead
 export DVDImageWriteTaskHC DVDImageWriteTask
@@ -616,7 +637,25 @@ import native _Z16FileUtilityFlagsPKcS0_ __unholyos_sysv.FileUtilityFlags
 import native ScanFlagsCpp __unholyos_sysv.ScanFlagsCpp
 import native StrICmpCpp __unholyos_sysv.StrICmpCpp
 import native DocTermNewCpp __unholyos_sysv.DocTermNewCpp
-import native FindCpp __unholyos_sysv.FindCpp
+import native CallHolyC4Checked __unholyos_sysv.CallHolyC4Checked
+import native CompressBufCpp __unholyos_sysv.CompressBufCpp
+import native DirEntryDelCpp __unholyos_sysv.DirEntryDelCpp
+import native DocCollapseCpp __unholyos_sysv.DocCollapseCpp
+import native DocEntryLinkCpp __unholyos_sysv.DocEntryLinkCpp
+import native DocInsDocCpp __unholyos_sysv.DocInsDocCpp
+import native DocLinkFileCpp __unholyos_sysv.DocLinkFileCpp
+import native EdCpp __unholyos_sysv.EdCpp
+import native FilesFindGuestCpp __unholyos_sysv.FilesFindGuestCpp
+import native IsDotZCpp __unholyos_sysv.IsDotZCpp
+import native IsSilentCpp __unholyos_sysv.IsSilentCpp
+import native LinkedLstCntCpp __unholyos_sysv.LinkedLstCntCpp
+import native MStrUtilCpp __unholyos_sysv.MStrUtilCpp
+import native ScanKeyCpp __unholyos_sysv.ScanKeyCpp
+import native StrFindCpp __unholyos_sysv.StrFindCpp
+import native StrMatchCpp __unholyos_sysv.StrMatchCpp
+import native _Z13FileEntrySizeRK9CDirEntryPKm __unholyos_sysv.FileEntrySize
+import native _Z14FilesFindMatchPKcS0_m __unholyos_sysv.FilesFindMatch
+import native _Z9DocInsDocR4CDocS0_ __unholyos_sysv.DocInsDoc
 import native _Z12FsFileLookupRK4CDrvPKcbbR15CRedSeaDirEntryRm __unholyos_sysv.FsFileLookup
 import native _Z7FsIsDirRK4CDrvPKc __unholyos_sysv.FsIsDir
 import native KbdTypeMaticCpp __unholyos_sysv.KbdTypeMaticCpp
@@ -937,6 +976,8 @@ import holyc DocGetKeyHC DocGetKey
 import holyc DocScanLineHC DocScanLine
 import holyc BusyHC Busy
 import holyc DocBottomHC DocBottom
+import holyc DocLinkChkHC DocLinkChk
+import holyc _MEMCMP _MEMCMP
 import holyc DocLockHC DocLock
 import holyc DocUnlockHC DocUnlock
 import holyc DocEntryRunHC DocEntryRun
@@ -1001,6 +1042,7 @@ import data adam_task adam_task
 import data blkdev blkdev
 import data SYS_PROGRESSES sys_progresses
 import data blkdev_text_attr blkdev_text_attr
+import data char_bmp_alpha char_bmp_alpha
 import data char_bmp_alpha_numeric char_bmp_alpha_numeric
 import data char_bmp_alpha_numeric_no_at char_bmp_alpha_numeric_no_at
 import data char_bmp_dec_numeric char_bmp_dec_numeric

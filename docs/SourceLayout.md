@@ -426,9 +426,8 @@ to `Kernel/KDbg.asm`, `Kernel/KeyDev.asm`, `Kernel/KTask.asm`,
 `Kernel/Job.asm`, `Kernel/MultiProc.asm` and the keyboard, mouse and
 message adapters in `Kernel/SerialDev/`. The kernel also shares these
 frames across `Adam/ABlkDev/ADskA.asm` and `ADskB.asm`, the disk installers
-in `Adam/Opt/Boot/BootHDIns.asm` and `BootMHDIns.asm`, and the file tools
-in `Adam/Opt/Utils/`. These include `Diff`, `Find`, `LineRep`, `LinkChk`,
-`Merge`, `StrUtils`, `DocUtils` and `FileBMP`. The kernel entries in
+in `Adam/Opt/Boot/BootHDIns.asm` and `BootMHDIns.asm`, and the bitmap tools
+in `Adam/Opt/Utils/FileBMP.asm`. The kernel entries in
 `PCIBIOS.asm`, `Win.asm`, `WinMgr.asm`, `DocNew.asm`, `DocFile.asm`,
 `DocForm.asm` and `DocPopUp.asm` use the same frame helpers. This removes
 four local return tables. `DrawMs`, `WinFinalUpdate` and `WinMsUpdate`
@@ -5100,6 +5099,22 @@ The DVD includes Terry A. Davis's `Demo/Dsk/BlkDevRep.HC` and
 from `Drv`, as in `DskChk.HC::DrvUnused`. The drive report test checks
 the block device fields, free-space display, both diagnostics, and
 the restored current directory.
+
+Terry A. Davis's `Adam/Opt/Utils/MakeUtils.HC` loads the file utilities
+after the kernel starts. The native build links `Diff`, `Find`, `LineRep`,
+`LinkChk`, `Merge`, `StrUtils` and `DocUtils` into `Compiler.BIN` alongside
+`FindWiz`. Their HolyC adapters use inline frames. This leaves room for
+the DVD loader at `0x96600`. Install the kernel and compiler together.
+The module imports the kernel's file and document operations through
+`Compiler/Compiler.bindings`.
+
+`Compiler/AdamSourceLinks.inc` records the implementation lines and help
+categories. For example, `MN:FindWiz` opens `Adam/Opt/Utils/Find.HC` at
+line 211. The declaration at line 48 of `Adam/AExts.HC` reuses that
+definition. The native source index records `FindWizCpp` in
+`FindWiz.UCPP` and `FindWizHC` in `FindWiz.asm`. The DVD carries plain
+`.HC` files in this directory, so the links use the boot drive alias
+and omit the original DVD's `.Z` suffix.
 
 `Adam/Opt/Utils/LineRep.UCPP` follows `LineRep1`, `LineRep2`,
 `LineRep`, `SizeRep1`, `SizeRep2` and `SizeRep` in Terry A. Davis's

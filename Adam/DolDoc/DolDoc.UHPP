@@ -88,6 +88,17 @@ bool DocCanLock(const CDoc &doc);
 bool DocLock(CDoc &doc);
 bool DocTryLock(CDoc &doc);
 bool DocUnlock(CDoc &doc);
+
+inline CDocLock::CDocLock(CDoc &doc) : locked(DocLock(doc) ? &doc : nullptr)
+{
+}
+
+inline CDocLock::~CDocLock()
+{
+  if (locked)
+    DocUnlock(*locked);
+}
+
 CDoc *DocPut();
 extern "C" CDoc *DocPutCpp(CTask *task);
 extern "C" CDoc *DocDisplayCpp(CTask *task);

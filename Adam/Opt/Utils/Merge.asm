@@ -1,5 +1,4 @@
 %include "Kernel/KernelA.inc"
-HC_KERNEL_FRAMES EXTERN
 
 GLOBAL MergeHC,NewFilesHC
 EXTERN MergeCpp,NewFilesCpp

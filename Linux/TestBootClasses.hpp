@@ -387,7 +387,10 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
           if (name == "CEdFindText")
             Check(block[8] == 304, "Startup find form has the wrong size");
           if (name == "CFind")
-            Check(block[8] == 436, "Startup file search form has the wrong size");
+            Check(block[8]==436 && uint32_t(block[2])==HTT_CLASS &&
+                      block[3] && ReadGuestName(vm,block[3])=="FL:::/Adam/Opt/Utils/Find.HC,198" &&
+                      block[4] && ReadGuestName(vm,block[4])=="Cmd Line (Typically)",
+                  "Invalid file search form declaration");
           if (name == "CEdLineGoTo")
             Check(block[8] == 8, "Startup line form has the wrong size");
           if (name == "CDocUndo")
