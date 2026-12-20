@@ -103,6 +103,15 @@ CORE0_EFI_INIT:
 
 BITS 16
 
+; Locate configuration in both a linked ELF and the installed TOSB.
+; Keep this 16-byte record immediately before the near jump target.
+EXTERN kcfg_boot_drv_let,sys_mem_init_flag
+	DB	'CFG1'
+	DD	kcfg_boot_drv_let,sys_mem_init_flag
+	DW	384
+	DB	0
+kcfg_text_mode:	DB KCFG_TEXT_MODE
+
 CORE0_16BIT_INIT:
 	CLI
 %ifdef UNHOLYOS_BIOS_AHCI
@@ -127,7 +136,8 @@ CORE0_16BIT_INIT:
 	MOV	DWORD [SYS_RUN_LEVEL-SYS_KERNEL],1<<RLf_16BIT
 	STI
 
-%if !KCFG_TEXT_MODE
+	CMP	BYTE [kcfg_text_mode-SYS_KERNEL],0
+	JNE	.memory
 	MOV	AX,0x4F02
 	MOV	BX,0x12
 	INT	0x10
@@ -165,7 +175,6 @@ CORE0_16BIT_INIT:
 	MOV	[SYS_FONT_ADDRESS-SYS_KERNEL],EAX
 	POP	BP
 	POP	ES
-%endif
 
 .memory:
 %ifdef UNHOLYOS_BIOS_AHCI

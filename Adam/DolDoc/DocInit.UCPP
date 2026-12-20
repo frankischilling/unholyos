@@ -1,4 +1,4 @@
-#include "DolDoc.UHPP"
+#include "DocSource.UHPP"
 
 extern "C" int64_t HashDefineLstAddCpp(const char *dname,int64_t type,
                                        CHashTable *table);
@@ -23,6 +23,7 @@ bool DocInit()
       !DefineLstLoadCpp("ST_LINK_TYPES", links, nullptr) ||
       !DefineLstLoadCpp("DD_OS_NAME_VERSION", "UnholyOS\0", nullptr))
     return false;
+  DocSourceInit();
   auto *hash=HashTableNew(512,CurrentTask()->data_heap);
   if (!hash)
     return false;

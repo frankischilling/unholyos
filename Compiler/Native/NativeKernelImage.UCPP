@@ -1,5 +1,6 @@
 #include "NativeKernelImage.UHPP"
-#include "../../Kernel/KernelA.UHPP"
+#include "../../Kernel/KCfgImage.UHPP"
+#include "../../Kernel/KStart16.UHPP"
 
 extern "C" uint8_t *KernelImageAlloc(size_t size,void *heap);
 extern "C" void KernelImageFree(void *ptr);
@@ -320,4 +321,33 @@ extern "C" uint8_t *NativeKernelImageCpp(const uint8_t *elf,size_t elf_size,
   }
   if (error) *error=status;
   return image;
+}
+
+bool NativeKernelConfigure(uint8_t *image,size_t size,const CKCfg &c,const char *mount)
+{
+  if (!image || size<sizeof(CKernel) || size>BOOT_RAM_FILE_LIMIT-BOOT_RAM_BASE)
+    return false;
+  const auto h=Record<CBinFile>(image);
+  if (h.bin_signature!=BIN_SIGNATURE_VAL || h.org!=BOOT_RAM_BASE+BIN_HEADER_SIZE ||
+      h.file_size!=size || h.patch_table_offset>=size || image[BIN_HEADER_SIZE]!=0xE9)
+    return false;
+  const auto entry=BIN_HEADER_SIZE+3+Read(image+BIN_HEADER_SIZE+1,2);
+  if (entry<sizeof(CKernel)+sizeof(CRAMBoot)+16 || entry>=h.patch_table_offset)
+    return false;
+  auto *cfg=image+entry-16;
+  if (Read(cfg,4)!=0x31474643 || Read(cfg+12,2)!=sizeof(CKCfgBoot) || cfg[14])
+    return false;
+  const auto boot=Read(cfg+4,4)-BOOT_RAM_BASE,init=Read(cfg+8,4)-BOOT_RAM_BASE;
+  if (boot<entry || !Range(boot,sizeof(CKCfgBoot),h.patch_table_offset) ||
+      init<boot+sizeof(CKCfgBoot) || !Range(init,7,h.patch_table_offset))
+    return false;
+  auto b=Record<CKCfgBoot>(image+boot);
+  if (!KCfgImage(c,mount,b)) return false;
+  Copy(image+boot,&b,sizeof(b));
+  image[init]=c.opts[CFG_MEM_INIT];    image[init+1]=c.mem_init_val;
+  image[init+2]=c.opts[CFG_HEAP_INIT]; image[init+3]=c.heap_init_val;
+  image[init+4]=c.opts[CFG_VAR_INIT];  image[init+5]=c.var_init_val;
+  image[init+6]=c.opts[CFG_STAFF_MODE];
+  cfg[15]=c.opts[CFG_TEXT_MODE];
+  return true;
 }

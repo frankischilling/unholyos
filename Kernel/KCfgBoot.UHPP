@@ -1,0 +1,43 @@
+#pragma once
+
+#include <stddef.h>
+#include <stdint.h>
+
+struct CKCfgScale
+{
+  uint32_t min,max,limit;
+};
+
+struct CKCfgDev
+{
+  int64_t prt_num;
+  union {
+    CKCfgScale blocks;
+    struct { uint16_t base0,base1; } ports;
+  };
+  uint8_t let,type,unit,make_free;
+};
+
+constexpr unsigned KCFG_DEVICE_SLOTS=8;
+extern const CKCfgDev kcfg_devices[KCFG_DEVICE_SLOTS];
+
+// KStart32.asm also gives the individual fields their own symbols.
+struct CKCfgBoot
+{
+  uint8_t boot_drv_let,first_hd_drv_let,first_dvd_drv_let;
+  uint8_t mount_ide_auto,mount_primary_hd,boot_dvd_unit,boot_hd_unit;
+  char home_dir[144];
+  uint8_t pad;
+  uint16_t boot_dvd_base0,boot_dvd_base1,boot_hd_base0,boot_hd_base1;
+  CKCfgScale cache;
+  uint8_t no_mp,dont_probe;
+  int64_t boot_hd_prt_num;
+  uint32_t ahci_boot_lba;
+  CKCfgDev devices[KCFG_DEVICE_SLOTS];
+};
+
+static_assert(sizeof(CKCfgDev)==24 && offsetof(CKCfgDev,let)==20);
+static_assert(sizeof(CKCfgBoot)==384 && offsetof(CKCfgBoot,home_dir)==7 &&
+              offsetof(CKCfgBoot,boot_dvd_base0)==152 && offsetof(CKCfgBoot,cache)==160 &&
+              offsetof(CKCfgBoot,no_mp)==172 && offsetof(CKCfgBoot,boot_hd_prt_num)==176 &&
+              offsetof(CKCfgBoot,devices)==192);

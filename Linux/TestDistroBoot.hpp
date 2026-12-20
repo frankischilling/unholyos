@@ -1928,6 +1928,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (!reference && (mode=="--distro-boot" || mode=="--distro-hd-boot")) {
       VerifySupplementalGuest(test);
       VerifyNativeBuildTools(test,media);
+      if (mode=="--distro-boot")
+        VerifyInstalledConfig(test);
     }
     if (mode=="--distro-hd-boot")
       VerifyDolDocHelp(test);

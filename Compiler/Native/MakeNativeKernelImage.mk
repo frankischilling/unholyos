@@ -10,6 +10,10 @@ RAW_KERNEL_OBJECTS := $(ASM_OBJ) $(CXX_OBJ)
 RAW_KERNEL_ELF := $(BUILD)/RawKernelExpected.elf
 RAW_KERNEL_IMAGE := $(BUILD)/RawKernelExpected.BIN.C
 RAW_KERNEL_PATHS := $(BUILD)/RawKernelPaths.HC
+NATIVE_KCFG := Linux/Fixtures/DocLinkSources/Kernel/KCfg.HC
+NATIVE_KCFG_HEADERS := Kernel/KCfgImage.UHPP Kernel/KCfgBoot.UHPP Kernel/KCfg.UHPP Kernel/KStart16.UHPP
+$(NATIVE_KERNEL_IMAGE_TEST) $(RAW_KERNEL_TEST): $(NATIVE_KCFG_HEADERS)
+$(NATIVE_KERNEL_IMAGE_ISO): $(NATIVE_KCFG) Linux/Fixtures/NativeKernelConfigProbe.HC
 
 $(NATIVE_KERNEL_IMAGE_CPP): $(BUILD)/Compiler/Native/%.UCPP.o: Compiler/Native/%.UCPP Compiler/Native/NativeKernelImage.UHPP Compiler/Native/NativeLink.UHPP $(KERNEL_A_HEADERS)
 	mkdir -p $(@D)
@@ -28,6 +32,7 @@ $(NATIVE_KERNEL_IMAGE_MODULE): $(NATIVE_KERNEL_IMAGE_OBJECT) Compiler/Native/Nat
 $(NATIVE_KERNEL_IMAGE_ISO): $(LOADER) $(TEST_KERNEL) $(KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(NATIVE_KERNEL_IMAGE_MODULE) $(NATIVE_KERNEL_ELF) $(NATIVE_KERNEL_IMAGE_CPP) $(NATIVE_KERNEL_IMAGE_ASM) $(NATIVE_LINK_TEST_INPUTS) Linux/Fixtures/NativeKernelImageProbe.HC Compiler/Native/MakeNativeKernelImage.mk
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home \
 		--file Linux/Fixtures/NativeKernelImageProbe.HC --file $(NATIVE_KERNEL_IMAGE_MODULE) \
+		--dir Account --file $(NATIVE_KCFG) --file Linux/Fixtures/NativeKernelConfigProbe.HC \
 		--file $(NATIVE_KERNEL_IMAGE_OBJECT) --file Compiler/Native/NativeKernelImage.bindings \
 		--file-at KernelImageCpp.o $(word 1,$(NATIVE_KERNEL_IMAGE_CPP)) \
 		--file-at KernelImageFile.o $(word 2,$(NATIVE_KERNEL_IMAGE_CPP)) \

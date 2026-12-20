@@ -8,6 +8,8 @@ static int TestNativeKernelImage(char **argv)
   try {
     fs::create_directories(first);
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/NativeKernelImageProbe.HC","NativeKernelImageProbe.HC");
+    VerifyHostModuleMedia(argv[3],"Linux/Fixtures/DocLinkSources/Kernel/KCfg.HC","KCfg.HC");
+    VerifyHostModuleMedia(argv[3],"Linux/Fixtures/NativeKernelConfigProbe.HC","NativeKernelConfigProbe.HC");
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/NativeLinkProbe.HC","NativeLinkProbe.HC");
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/NativeLinkMultiProbe.HC","NativeLinkMultiProbe.HC");
     {
@@ -105,7 +107,35 @@ static int TestNativeKernelImage(char **argv)
     test.cmd(R"("Guest-packed kernel %d DONE\n",6*7;)");
     test.wait_text("Guest-packed kernel 42 DONE");
     test.snapshot("native-kernel-image");
+    vm.ResetDeadline(120s);
+    test.cmd(R"(ExeFile2("::/NativeKernelConfigProbe.HC");)");
+    test.wait_text("Configured DVD 1 DONE",1000);
+    test.cmd(R"("KCFGISO %X %X %X\n",kernel_dvd,&kernel_dvd_size,kernel_image;)");
+    const auto cfg=test.addresses("KCFGISO ",{1,8,1});
+    const auto count=ReadPhysical<1>(vm,cfg[1])[0];
+    Check(test.in_memory(cfg[0],count),"Invalid configured DVD extent");
+    const auto configured=dir/"Configured.ISO.C",third=dir/"configured";
+    vm.Command(R"({"execute":"stop"})");
+    CaptureGuestFile(vm,configured,cfg[0],count);
     vm.Quit();
+    fs::create_directories(third);
+    CMonitor next(argv[2],configured,third,"pc","512",false,{},false,true);
+    next.Connect();
+    const auto log=next.Boot(third/"serial.log");
+    auto live=OriginalKernelTerminal(next,third,log,false);
+    live.base=ReadPhysical<1>(next,ReadBootExport(next,"gr")+offsetof(CGrGlbls,text_base))[0];
+    Check(live.in_memory(live.base,sizeof(CCharacterGraphicsTest::Cells)),
+          "Invalid configured text buffer");
+    live.wait_text("T:/Account>");
+    live.cmd("WinMax;AutoComplete(0);DocClear(,1);");
+    live.cmd(R"("Config fills %d %d %d DONE\n",sys_mem_init_flag && !sys_mem_init_val,sys_heap_init_flag && sys_heap_init_val==165,sys_var_init_flag && sys_var_init_val==90;)");
+    live.wait_text("Config fills 1 1 1 DONE");
+    // BlkDevInit uses the usable allocation size after rounding the 0x10000-block request.
+    live.cmd(R"("Config devices %X %X %X DONE\n",Let2BlkDev('B')->max_blk,Let2BlkDev('T')->base0,blkdev.cache_size;)");
+    live.wait_text("Config devices 10000 170 0 DONE");
+    live.snapshot("configured-kernel");
+    next.Quit();
+    std::cout<<"KCfgNew selected T:/Account, RAM drive B, secondary IDE, zero cache and three initialization bytes\n";
     std::cout<<"Guest-packed native kernel and compiler match host images; "
                 "separately linked linker and packer installed on DVD, cold boot and "
                 "second-generation kernel packing and module linking passed\n";

@@ -367,8 +367,8 @@ Linux/make_tosz
   extended partition chains. [IDE addressing](ATA.md) covers 28-bit and
   48-bit PIO and the whole-drive tests. `Fmt` can initialize mounted logical volumes.
   `DskPrt` can partition a writable ATA device and can obtain a device
-  through interactive `Mount(TRUE)`. Guest build configuration and
-  general ISO9660 filesystem support remain open.
+  through interactive `Mount(TRUE)`. General ISO9660 filesystem support
+  remains open.
   `DskCluster.HC` is present in the reference tree but not included by
   its `MakeBlkDev.HC`; the active cluster implementation is `DskClus.HC`.
   The older `ChkDsk.HC` and `PrtDsk.HC` are also outside the active
@@ -383,8 +383,11 @@ Linux/make_tosz
   default and alternate values, separate data heaps, and text-mode startup.
   The original `KCfg.HC` runs during the
   [guest build of the HolyC kernel](Boot.md#rebuilding-the-original-holyc-kernel-and-compiler)
-  and configures a bootable ATAPI DVD. An equivalent interactive build
-  configuration for the C++20 kernel and complete drive discovery remain
+  and configures a bootable ATAPI DVD. The native packer accepts the
+  same `KCfgNew` record and the device document produced by `Mount2`.
+  The [guest configuration instructions](KernelConfiguration.md) cover
+  the supported expressions and device types. Arbitrary HolyC expressions,
+  embedded debug distributions and complete drive discovery remain
   outstanding. The host build mirrors the three kernel
   source groups in `Kernel/BlkDev/MakeBlkDev.mk`,
   `Kernel/Mem/MakeMem.mk` and `Kernel/SerialDev/MakeSerialDev.mk`.
