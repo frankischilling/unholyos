@@ -152,8 +152,9 @@ int main(int argc, char **argv)
   if ((argc == 4 || argc == 5) &&
       (mode == "--doc-print" || mode == "--doc-print-reference"))
     return TestTextProgram(argc, argv, mode.ends_with("-reference"), doc_print_probe);
-  if ((argc == 4 || argc == 5) &&
-      (mode == "--doc-recalc-entries" || mode == "--doc-recalc-entries-reference"))
+  if ((argc==4 || argc==5) && (mode=="--doc-bin-commands" || mode=="--doc-bin-commands-reference"))
+    return TestDocBinCommands(argc,argv,mode.ends_with("-reference"));
+  if ((argc==4 || argc==5) && (mode=="--doc-recalc-entries" || mode=="--doc-recalc-entries-reference"))
     return TestDocRecalcEntries(argc, argv, mode.ends_with("-reference"));
   if ((argc==4 || argc==5) && (mode=="--menu-commands" || mode=="--menu-commands-reference"))
     return TestMenuCommands(argc,argv,mode.ends_with("-reference"));

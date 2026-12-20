@@ -600,8 +600,7 @@ static void EdInsBin(CDoc *doc,int64_t bin_num,int64_t type)
       DocPrintCpp(doc,fmt,6,args);
     } else {
       const bool unlock=DocLock(*doc);
-      const bool exists=e->bin_num>=0 && uint64_t(e->bin_num)<=UINT32_MAX &&
-                        DocBinFindNum(*doc,uint32_t(e->bin_num));
+      const bool exists=DocBinFindNum(*doc,e->bin_num);
       if (exists)
         DocPrintCpp(doc,"$%Z,\"%$Q\",BI=%d$",4,args);
       if (unlock)

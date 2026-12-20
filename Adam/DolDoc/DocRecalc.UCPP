@@ -799,6 +799,9 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
         find_cursor && !(entry->de_flags & DOCEF_NO_CLICK_ON) &&
         (!(doc.flags & DOCF_FORM) || DocFormEntry(*entry));
     const bool sprite = type == DOCT_SPRITE;
+    // DocRecalc.HC tests the document flags here. The bit also means DOCF_FORM.
+    if (sprite && !full->bin_data && (doc.flags&DOCEF_HAS_BIN))
+      full->bin_data=DocBinFindNum(doc,full->bin_num);
     const bool border = task && (entry->de_flags & DOCEF_BORDER_PLOT) &&
                         !(task->display_flags & DISPLAYF_NO_BORDER);
     const bool at_cursor = doc.cur_entry == entry;

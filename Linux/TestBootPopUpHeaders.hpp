@@ -15,6 +15,11 @@ constexpr char DocInput[]="DolDoc/Input;StdIn/DolDoc";
 constexpr char DocJob[]="Job/Exe;Task/Job/Exe;Compiler";
 
 constexpr JobHeaders::CBinding bindings[]{
+    {"DocBinFindNum","DocBin.HC.Z,3","DolDoc/Bin",FF_RET1,2,false},
+    {"DocBinFindTag","DocBin.HC.Z,14","DolDoc/Bin",FF_RET1,2,false},
+    {"DocBinsValidate","DocBin.HC.Z,28","DolDoc/Bin",FF_RET1,1,false},
+    {"DocBinDel","DocBin.HC.Z,83","DolDoc/Bin",FF_RET1,2,false},
+    {"DocBinPtrRst","DocBin.HC.Z,97","DolDoc/Bin",FF_RET1,2,false},
     {"DocPrint","DocPutS.HC.Z,148",ViewOutput,FF_DOT_DOT_DOT,2,true},
     {"DocPrintPartial","DocPutS.HC.Z,157",ViewOutput,FF_DOT_DOT_DOT,2,true},
     {"DocPrintAtomic","DocPutS.HC.Z,232",ViewOutput,FF_DOT_DOT_DOT,2,true},
