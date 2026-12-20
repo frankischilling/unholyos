@@ -332,7 +332,8 @@ static int64_t EdFindReplaceTags(CDoc &doc, int64_t cmd, int64_t sf_flags)
   const auto plen = StrLen(find.find_text), rlen = StrLen(find.replace_text);
   if (!plen || doc.head.next == &doc.head)
     return 0;
-  auto *doc_marker = DocSplitTag(doc, *doc.cur_entry, doc.cur_col, DOCT_MARKER);
+  auto *doc_marker=DocSplitTagCpp(doc,*doc.cur_entry,doc.cur_col,
+                                  doc.cur_entry->x+doc.cur_col,doc.cur_entry->y,DOCT_MARKER);
   if (!doc_marker)
     return 0;
   int64_t res = 0;

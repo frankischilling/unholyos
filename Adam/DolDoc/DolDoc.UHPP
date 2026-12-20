@@ -157,8 +157,8 @@ extern "C" void EdHexInsCpp(CDoc *doc, uint8_t ch);
 bool DocInsEntry(CDoc &doc, CDocEntryBase &entry);
 void DocEntryInsert(CDocEntryBase &entry, CDocEntryBase &before);
 void DocRemSoftNewLines(CDoc &doc, CDocEntryBase *start = nullptr);
-CDocEntryBase *DocSplitTag(CDoc &doc, CDocEntryBase &entry, int64_t col,
-                           uint32_t type);
+extern "C" CDocEntryBase *DocSplitTagCpp(CDoc &doc,CDocEntryBase &entry,int64_t col,
+                                         int64_t x,int64_t y,int64_t type);
 bool ClipBoardInit();
 extern "C" void ClipDelCpp();
 extern "C" void ClipCopyCpp(CDoc *doc);
