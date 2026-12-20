@@ -3302,10 +3302,23 @@ three native function declarations and links their help to the original
 forward byte by byte when writes can feed back into the source.
 `GrZoomInScrn` follows the plane layout and padding in
 `Adam/Gr/GrScrn.HC`. The assembly loop writes pairs of adjacent slices
-from the selected zoom table, then duplicates the scanline. The HolyC
+from the selected zoom table, then duplicates the scanline when the source,
+table and destination allow it. If the output can change the source or
+table, the routine reads each row again and writes one slice at a time.
+This preserves the read order in Terry A. Davis's `GrZoomInScrn`. The HolyC
 compiler exposes `GR_SCRN_ZOOM_MAX` and `gr.scrn_zoom_tables` with the
 stock array dimension and 256-byte slice layout. `make test-zoom-planes`
 checks the tables and every VGA pixel at 2× through 8×.
+
+In `GrUpdateTextBG` and `GrUpdateTextFG`, the next text row starts
+seven scanline strides plus 640 bytes after the previous one. With a
+wider device context, that differs from eight full strides. A negative
+vertical pan skips one stride of input cells before the normal 80-cell
+walk. The bottom clear ends at the nominal text grid boundary.
+[GrLayoutProbe.HC](../Linux/Fixtures/GrLayoutProbe.HC) compares a
+648-pixel context, negative panning, hidden edges and overlapping zoom
+buffers with the original DVD. Run `test-adam-startup` or use
+`--gr-text-composition-reference` with the stock DVD.
 
 `CtrlAltS` spawns the native `Scrn2Clip` task, which captures the zoomed
 screen and replaces the DolDoc clipboard with one bitmap sprite.
