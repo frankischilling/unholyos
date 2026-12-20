@@ -7,7 +7,8 @@ HOSTCXX := g++
 QEMU := qemu-system-x86_64
 QEMU_AUDIODEV ?= sdl,id=spk
 HOSTCXXFLAGS := -std=c++20 -O2 -Wall -Wextra -Werror
-KERNEL_A_HEADERS := Kernel/KernelA.UHPP Kernel/KernelChar.inc Kernel/KernelAMultiProc.UHPP Kernel/KernelAGraphics.UHPP Kernel/KernelAPoints.UHPP
+KERNEL_A_HEADERS := Kernel/KernelA.UHPP Kernel/KernelChar.inc Kernel/KernelAMultiProc.UHPP Kernel/KernelAGraphics.UHPP Kernel/KernelAPoints.UHPP \
+	Kernel/KernelADolDoc.UHPP Kernel/KernelACompiler.UHPP
 KERNEL_SOURCE_LISTS := Kernel/BlkDev/MakeBlkDev.mk Kernel/Mem/MakeMem.mk Kernel/SerialDev/MakeSerialDev.mk Adam/Opt/Boot/MakeBoot.mk
 ADAM_SOURCE_LISTS := Adam/AutoComplete/MakeAC.mk Adam/ABlkDev/MakeABlkDev.mk Adam/Opt/Utils/MakeUtils.mk
 include $(KERNEL_SOURCE_LISTS) $(ADAM_SOURCE_LISTS)
@@ -187,7 +188,7 @@ DOC_CALLBACKS_PROBE := $(addprefix Linux/Fixtures/,DocCallbacksProbe.HC DocCallb
 DOC_CALLBACKS_PROBE += Linux/Fixtures/DocCompilerQueueProbe.HC Linux/Fixtures/DocDefinesProbe.HC Linux/Fixtures/DocTagSettingsProbe.HC Linux/Fixtures/DocRefreshWaitProbe.HC Linux/Fixtures/DocOrdinaryLayoutProbe.HC
 DOC_CALLBACKS_PROBE += Linux/Fixtures/DocPageRolloverProbe.HC Linux/Fixtures/DocOffscreenRefreshProbe.HC Linux/Fixtures/DocFullScreenRefreshProbe.HC Linux/Fixtures/DocStyleFlagsProbe.HC Linux/Fixtures/DocPageRelativeProbe.HC Linux/Fixtures/DocLinkCallProbe.HC Linux/Fixtures/DocPrintProbe.HC
 DOC_CALLBACKS_PROBE += Linux/Fixtures/CompilerTraceProbe.HC Linux/Fixtures/DocTermLinksProbe.HC
-DOC_CALLBACKS_PROBE += Linux/Fixtures/DocGlobalLinksProbe.HC
+DOC_CALLBACKS_PROBE += Linux/Fixtures/DocGlobalLinksProbe.HC Linux/Fixtures/DocShowFlagsProbe.HC
 DOC_CALLBACKS_PROBE += Linux/Fixtures/WidgetRecords.HC
 DOC_TERM_SOURCES := $(addprefix Adam/DolDoc/,DocLink.HC DocTerm.HC DocFind.HC DocWidgetWiz.HC)
 DOC_TERM_SOURCES += Kernel/KGlbls.HC
@@ -486,7 +487,7 @@ HASH_PROBE := Linux/Fixtures/HashProbe.BIN
 DOC_PROBE := Linux/Fixtures/DocProbe.BIN
 COMPILER_RUNTIME_PROBE := Linux/Fixtures/CompilerRuntimeProbe.BIN
 LEX_PROBES := $(addprefix Linux/Fixtures/,LexProbe.HC LexDirectives.HC LexInput.HC LexNested.HH ExpressionProbe.HC FunctionProbe.HC)
-DOC_SOURCE_PROBES := $(addprefix Linux/Fixtures/,TextDemo.HC SpritePlot.HC MemSetProbe.HC)
+DOC_SOURCE_PROBES := $(addprefix Linux/Fixtures/,TextDemo.HC SpritePlot.HC MemSetProbe.HC DocShowFlagsProbe.HC)
 PRINT_SOURCE_PROBES := $(addprefix Linux/Fixtures/,Print.HC PrintSourceProbe.HC)
 STREAM_PROBES := $(addprefix Linux/Fixtures/,StreamProbe.HC StreamNested.HC)
 MEMORY_PROBES := $(addprefix Linux/Fixtures/,MemoryProbe.HC SubIntAccess.HC AggregateProbe.HC CompoundProbe.HC)
@@ -1280,6 +1281,7 @@ test-doc-callbacks: $(DOC_CALLBACKS_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --doc-key-swap "$(QEMU)" $(DOC_CALLBACKS_TEST_ISO)
 	$(BOOT_TEST) --doc-term-links "$(QEMU)" $(DOC_CALLBACKS_TEST_ISO)
 	$(BOOT_TEST) --doc-global-links "$(QEMU)" $(DOC_CALLBACKS_TEST_ISO)
+	$(BOOT_TEST) --doc-show-flags "$(QEMU)" $(DOC_CALLBACKS_TEST_ISO)
 
 test: test-doc-callbacks
 

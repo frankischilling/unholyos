@@ -118,6 +118,7 @@ static void VerifyGuestISO(const char *qemu, CMonitor &vm,
     CheckProgramOutput(boot, "/MemberMetaProbe.HC", "Member metadata 7F\n", '1');
     CheckProgramOutput(boot, "/ClassMeta.HC", class_meta_output, '1');
     CheckProgramOutput(boot, "/MemSetProbe.HC", "Memory set probe 3FF\n", '1');
+    CheckProgramOutput(boot,"/DocShowFlagsProbe.HC","Doc flags 1BE 1BE 1BE 3FF 3 1BE F 1 -128 DONE\n",'1');
     CheckProgramOutput(boot, "/ClassReportProbe.HC", class_report_output, '1');
     CheckProgramOutput(boot, "/LastClassProbe.HC", last_class_output, '1');
     CheckProgramOutput(boot, "/LastClassProbe.BIN.Z", last_class_output, '1');
@@ -342,6 +343,7 @@ static void TestBoot(const char *qemu, const fs::path &iso,
       CheckProgramOutput(output, "/MemberMetaProbe.HC", "Member metadata 7F\n", '1');
       CheckProgramOutput(output, "/ClassMeta.HC", class_meta_output, '1');
       CheckProgramOutput(output, "/MemSetProbe.HC", "Memory set probe 3FF\n", '1');
+      CheckProgramOutput(output,"/DocShowFlagsProbe.HC","Doc flags 1BE 1BE 1BE 3FF 3 1BE F 1 -128 DONE\n",'1');
       CheckProgramOutput(output, "/ClassReportProbe.HC", class_report_output, '1');
       CheckProgramOutput(output, "/LastClassProbe.HC", last_class_output, '1');
       CheckProgramOutput(output, "/LastClassProbe.BIN.Z", last_class_output, '1');

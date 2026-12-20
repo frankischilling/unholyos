@@ -9130,6 +9130,20 @@ editor and HolyC checks in a 512 MiB PC VM with one `qemu64` CPU. Run
 to drive the same checks on TempleOS. `DocExports.inc` supplies the
 editor entries in `Kernel/KLoad.UCPP` in their existing order.
 
+`Kernel/KernelADolDoc.UHPP` holds the document and editor records from
+`Kernel/KernelA.HH`. `Kernel/KernelA.UHPP` includes them in their
+original order, before the compiler records.
+
+HolyC passes the low byte of each Boolean argument to the editor.
+In `Adam/DolDoc/DocFind.HC`, `EdSelAll` uses `BEqu` to set only
+`DOCET_SEL`. Passing 2 selects the entry and leaves the neighboring
+attribute unchanged. `CEdFindText` also retains the original flag
+bytes across `EdReplace`. The three visibility calls in
+`DocRecalcLib.UCPP` use the locked bit operations from
+`Kernel/KUtils.HC::_LBEQU` and return the previous visibility.
+`DocShowFlagsProbe.HC` checks explicit and default documents, selection,
+paired delimiters and replacement with nonzero flag bytes.
+
 Ctrl+M in `DocPutKey.UCPP` reads `~/PersonalMenu.DD.Z` and opens it through
 `DocMenu` in the current task. `WinMgr.UCPP` sends the same key message
 when the title-bar MENU action is clicked. Ctrl+Shift+M opens

@@ -192,14 +192,17 @@ extern "C" void DocTopCpp(CDoc *doc);
 extern "C" void DocBottomCpp(CDoc *doc);
 extern "C" void DocCenterCpp(CDoc *doc, int64_t recalc_flags);
 extern "C" void DocCollapseCpp(uint8_t collapse, CDoc *doc);
+extern "C" bool DocCursorCpp(uint8_t show, CDoc *doc);
+extern "C" bool DocHighlightCursorCpp(uint8_t show, CDoc *doc);
+extern "C" bool DocScrollCpp(uint8_t val, CDoc *doc);
 extern "C" void EdFindNextCpp(CDoc *doc);
 extern "C" bool EdFindPairedCpp(CDoc *doc, uint8_t plus, uint8_t minus,
-                               bool fwd, bool abort_on_dbl_colon);
-extern "C" bool EdGoToFunCpp(CDoc *doc, bool fwd, bool abort_on_dbl_colon);
-extern "C" void EdSelAllCpp(CDoc *doc, bool sel);
-extern "C" void EdSelFunCpp(CDoc *doc, bool abort_on_dbl_colon);
+                               uint8_t fwd, uint8_t abort_on_dbl_colon);
+extern "C" bool EdGoToFunCpp(CDoc *doc, uint8_t fwd, uint8_t abort_on_dbl_colon);
+extern "C" void EdSelAllCpp(CDoc *doc, uint8_t sel);
+extern "C" void EdSelFunCpp(CDoc *doc, uint8_t abort_on_dbl_colon);
 extern "C" int64_t EdReplaceCpp(CDoc *doc, const char *find, const char *replace,
-                                bool sel, bool match_case, bool whole_labels);
+                                uint8_t sel, uint8_t match_case, uint8_t whole_labels);
 extern "C" void EdRenumAsmCpp(CDoc *doc);
 extern "C" void DocSpriteResourceCpp(CDoc *doc);
 extern "C" void EdCodeTools2Cpp(CDoc *doc, int64_t tool_action, bool beep);
