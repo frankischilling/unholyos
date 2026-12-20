@@ -531,6 +531,19 @@ static void VerifyDocLinks(const CFiles &dvd)
     Require(path && std::string_view(path).starts_with(row.substr(tab+1)+"\n"),
             "Wrong symbol destination for "+row);
   }
+  // The live HolyC symbols point to KGlbls.HC. The DVD index also
+  // needs a native destination when those symbols are out of scope.
+  for (const char *name:{"sys_macro_head","sys_macro_task","sys_clip_doc","adam_task",
+                         "sys_num_spawned_tasks","sys_winmgr_task","sys_task_being_scrn_updated",
+                         "rev_bits_table","set_bits_table","local_time_offset","pow10_I64",
+                         "sys_os_version","acd","ac","blkdev","cnts","dbg","dev","ms_grid",
+                         "ms","ms_last","kbd","keydev","ms_hard","ms_hard_last","scrncast",
+                         "text","fp_getstr2","fp_update_ctrls","fp_doc_put","fp_set_std_palette"}) {
+    const auto *path=lookup(name);
+    const auto *file=std::string_view(name)=="keydev" ? "Kernel/KeyDev.UCPP," : "Kernel/KGlbls.UCPP,";
+    Require(path && std::string_view(path).starts_with(file),
+            std::string("Wrong native global destination for ")+name);
+  }
   for (const char *target:{"Char2ScanCodeCpp\tKernel/SerialDev/Keyboard.UCPP",
                            "Char2ScanCodeHC\tKernel/SerialDev/Keyboard.asm",
                            "KbdStageByte\tKernel/SerialDev/Keyboard.UCPP",

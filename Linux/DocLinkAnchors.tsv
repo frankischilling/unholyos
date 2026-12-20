@@ -9,6 +9,31 @@ char_bmp_alpha_numeric	Doc/Source/Kernel/KernelC.HH	public extern U32 char_bmp_a
 gr_x_offsets2	Doc/Source/Adam/Gr/GrMath.HC	gr_x_offsets2[4]={
 gr_y_offsets2	Doc/Source/Adam/Gr/GrMath.HC	gr_y_offsets2[4]={
 ms	Kernel/KGlbls.UCPP	CMsStateGlbls ms, ms_last;
+sys_macro_head	Kernel/KGlbls.UCPP	CJob sys_macro_head;
+sys_macro_task	Kernel/KGlbls.UCPP	CTask *sys_macro_task;
+sys_clip_doc	Kernel/KGlbls.UCPP	CDoc *sys_clip_doc;
+sys_winmgr_task	Kernel/KGlbls.UCPP	*sys_winmgr_task,
+sys_task_being_scrn_updated	Kernel/KGlbls.UCPP	*sys_task_being_scrn_updated;
+rev_bits_table	Kernel/KGlbls.UCPP	uint8_t *rev_bits_table,
+set_bits_table	Kernel/KGlbls.UCPP	*set_bits_table;
+sys_os_version	Kernel/KGlbls.UCPP	uint64_t sys_os_version =
+acd	Kernel/KGlbls.UCPP	CAutoCompleteDictGlbls acd;
+ac	Kernel/KGlbls.UCPP	CAutoCompleteGlbls ac;
+blkdev	Kernel/KGlbls.UCPP	CBlkDevGlbls blkdev;
+cnts	Kernel/KGlbls.UCPP	CCntsGlbls cnts{
+dbg	Kernel/KGlbls.UCPP	CDbgGlbls dbg;
+dev	Kernel/KGlbls.UCPP	CDevGlbls dev;
+fp_getstr2	Kernel/KGlbls.UCPP	uintptr_t fp_getstr2,
+fp_update_ctrls	Kernel/KGlbls.UCPP	fp_update_ctrls,
+fp_doc_put	Kernel/KGlbls.UCPP	fp_doc_put,
+fp_set_std_palette	Kernel/KGlbls.UCPP	fp_set_std_palette;
+ms_last	Kernel/KGlbls.UCPP	CMsStateGlbls ms, ms_last;
+ms_hard	Kernel/KGlbls.UCPP	CMsHardStateGlbls ms_hard, ms_hard_last;
+ms_hard_last	Kernel/KGlbls.UCPP	CMsHardStateGlbls ms_hard, ms_hard_last;
+ms_grid	Kernel/KGlbls.UCPP	CGridGlbls ms_grid;
+kbd	Kernel/KGlbls.UCPP	CKbdStateGlbls kbd;
+keydev	Kernel/KeyDev.UCPP	CKeyDevGlbls keydev;
+scrncast	Kernel/KGlbls.UCPP	CScrnCastGlbls scrncast;
 adam_task	Kernel/KGlbls.UCPP	CTask *adam_task,
 sys_num_spawned_tasks	Kernel/KGlbls.UCPP	int64_t sys_num_spawned_tasks;
 cpu_structs	Kernel/KGlbls.UCPP	CCPU *cpu_structs;

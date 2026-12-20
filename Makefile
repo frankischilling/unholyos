@@ -187,8 +187,10 @@ DOC_CALLBACKS_PROBE := $(addprefix Linux/Fixtures/,DocCallbacksProbe.HC DocCallb
 DOC_CALLBACKS_PROBE += Linux/Fixtures/DocCompilerQueueProbe.HC Linux/Fixtures/DocDefinesProbe.HC Linux/Fixtures/DocTagSettingsProbe.HC Linux/Fixtures/DocRefreshWaitProbe.HC Linux/Fixtures/DocOrdinaryLayoutProbe.HC
 DOC_CALLBACKS_PROBE += Linux/Fixtures/DocPageRolloverProbe.HC Linux/Fixtures/DocOffscreenRefreshProbe.HC Linux/Fixtures/DocFullScreenRefreshProbe.HC Linux/Fixtures/DocStyleFlagsProbe.HC Linux/Fixtures/DocPageRelativeProbe.HC Linux/Fixtures/DocLinkCallProbe.HC Linux/Fixtures/DocPrintProbe.HC
 DOC_CALLBACKS_PROBE += Linux/Fixtures/CompilerTraceProbe.HC Linux/Fixtures/DocTermLinksProbe.HC
+DOC_CALLBACKS_PROBE += Linux/Fixtures/DocGlobalLinksProbe.HC
 DOC_CALLBACKS_PROBE += Linux/Fixtures/WidgetRecords.HC
 DOC_TERM_SOURCES := $(addprefix Adam/DolDoc/,DocLink.HC DocTerm.HC DocFind.HC DocWidgetWiz.HC)
+DOC_TERM_SOURCES += Kernel/KGlbls.HC
 DOC_CALLBACKS_PROBE += Linux/Fixtures/CompilerPassTraceProbe.HC Linux/Fixtures/DocRecalcEntriesProbe.HC Linux/Fixtures/DocBinTagProbe.HC Linux/Fixtures/KernelCProbe.HC Linux/Fixtures/ProgressResetProbe.HC
 DOC_CALLBACKS_PROBE += Linux/Fixtures/DocKeySwapProbe.HC Linux/Fixtures/DocLinkTypesProbe.HC Linux/Fixtures/DocAnswerProbe.HC
 DOC_CALLBACKS_TEST_ISO := $(BUILD)/doc-callbacks-test.iso
@@ -1277,6 +1279,7 @@ test-doc-callbacks: $(DOC_CALLBACKS_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --doc-dbl-buf "$(QEMU)" $(DOC_CALLBACKS_TEST_ISO)
 	$(BOOT_TEST) --doc-key-swap "$(QEMU)" $(DOC_CALLBACKS_TEST_ISO)
 	$(BOOT_TEST) --doc-term-links "$(QEMU)" $(DOC_CALLBACKS_TEST_ISO)
+	$(BOOT_TEST) --doc-global-links "$(QEMU)" $(DOC_CALLBACKS_TEST_ISO)
 
 test: test-doc-callbacks
 

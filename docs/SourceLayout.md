@@ -9592,6 +9592,23 @@ destinations against their source lines and looks up literal `A="MN:…"`
 identifiers in the text sections of HolyC and DolDoc files. This scan
 does not evaluate generated links or run the editor.
 
+For globals declared in Terry A. Davis's `Kernel/KernelC.HH`, the live
+symbol carries the header's help category and visibility. Its source
+link opens the definition in `Kernel/KGlbls.HC`. For example,
+`MN:rev_bits_table` opens line 12 and `MN:set_bits_table` opens line 13
+of the same declaration. The DVD index covers all 31 names in that
+file, including the internal `pow10_I64` table. It points to
+`Kernel/KGlbls.UCPP` except for `keydev`, which lives in `Kernel/KeyDev.UCPP`.
+
+[DocGlobalLinksProbe.HC](../Linux/Fixtures/DocGlobalLinksProbe.HC)
+opens 20 of these links with `EdLinkCvt` and reads each definition with
+`DocLineRead`. The original DVD and both native builds printed
+`Global links FFFFF DONE` under QEMU. Both native builds also printed
+that result on VMware Workstation with one CPU and 1 GiB of RAM.
+Run `make test-doc-callbacks` for the guest checks and
+`build/Linux/TestBoot --doc-global-links-reference qemu-system-x86_64 TOS_Distro.ISO`
+for the original DVD.
+
 `Compiler/PrsStmt.HC` calls `HashSrcFileSet` in `PrsFunJoin` while
 the current token is `(`. If the next character is a newline,
 `Compiler/Lex.HC` has already counted it. For example, `MN:Bsf`

@@ -293,6 +293,11 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:Char2ScanCode","Doc/Source/Kernel/SerialDev/Keyboard.HC.Z");
   verify_source("MN:MsSet","Doc/Source/Kernel/SerialDev/Mouse.HC.Z");
   verify_source("MN:kbd","Doc/Source/Kernel/KGlbls.HC.Z");
+  verify_source("MN:sys_clip_doc","Doc/Source/Kernel/KGlbls.HC.Z");
+  verify_source("MN:fp_doc_put","Doc/Source/Kernel/KGlbls.HC.Z");
+  test.enter_setup(R"(Ed("MN:sys_macro_head");)");
+  test.wait_text("CJob sys_macro_head;");
+  test.key("shift-esc");
   verify_source("MN:NORMAL_KEY_SCAN_DECODE_TABLE","Doc/Source/Kernel/SerialDev/Keyboard.HC.Z");
   test.enter_setup(R"(Ed("MN:Char2ScanCode");)");
   test.wait_text("I64 Char2ScanCode(I64 ch,I64 sc_flags=0)");
