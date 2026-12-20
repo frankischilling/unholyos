@@ -630,22 +630,16 @@ static void BootFunctionReport(const CDrv &dv)
           diff && !FunPopsArgs(*diff) && sum && FunPopsArgs(*sum) &&
           CallHolyC2(reinterpret_cast<uintptr_t>(sum->exe_addr), 19, 23) == 42;
 
-    LexSourceInit(cc, file, inputs.bad_return,
-                  0, nullptr, table);
-    rejected = !BootExeCmdLine(cc,result) &&
-               !HashFind("Invalid", table, HTT_FUN);
-    LexSourceDel(cc);
-    LexSourceInit(cc, file, inputs.bad_parameters,
-                  0, nullptr, table);
-    rejected = rejected && !BootExeCmdLine(cc,result) &&
-               !HashFind("Invalid", table, HTT_FUN);
-    LexSourceDel(cc);
-    LexSourceInit(cc, file,
-                  inputs.bad_break,
-                  0, nullptr, table);
-    rejected = rejected && !BootExeCmdLine(cc,result) &&
-               !HashFind("Invalid", table, HTT_FUN);
-    LexSourceDel(cc);
+    auto reject=[&](const char *source) {
+      LexSourceInit(cc,file,source,0,nullptr,table);
+      bool failed=!BootExeCmdLine(cc,result) && !HashFind("Invalid",table,HTT_FUN);
+      LexSourceDel(cc);
+      return failed;
+    };
+    rejected=reject(inputs.bad_return) && reject(inputs.bad_parameters);
+    for (auto *p=inputs.bad_calls;p<inputs.bad_calls+sizeof(inputs.bad_calls);p+=StrLen(p)+1)
+      rejected&=reject(p);
+    rejected&=reject(inputs.bad_break);
     adam_task->last_fun = last_fun;
     adam_task->answer = answer;
     adam_task->answer_type = answer_type;

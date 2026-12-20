@@ -6,6 +6,12 @@ PROBE_SOURCE(bad_expression,"1 + ;")
 PROBE_SOURCE(series,"CallPack(2); if (CallSeries(3)==22) call_result=42; " "call_result;")
 PROBE_SOURCE(bad_return,"I64 Invalid(I64 x) { return x + ; }")
 PROBE_SOURCE(bad_parameters,"I64 Invalid(I64 x, y) { return x; }")
+PROBE_SOURCE(bad_calls,"Min(1 2);\0Max(1,2,3);\0Print(0 3);\0Print(0,1 4);\0"
+             "U0 Invalid(I64 a[2]){}\0U0 Invalid(I64 (*f)(U8 a[3])){}\0"
+             "U0 Invalid(){I64 (*f)(I64,I64);f(1 5);}\0"
+             "U0 Invalid(I64 7){}\0U0 Invalid(I64 x y){}\0"
+             "U0 Invalid(I64 (f)){}\0U0 Invalid(I64 (*f()){}\0"
+             "U0 Invalid(I64 (*f)){}")
 PROBE_SOURCE(bad_break,"I64 Invalid(I64 x) { I64 a=0; if (x) { break; } return a; }")
 PROBE_SOURCE(bad_try,"try { 1; }")
 PROBE_SOURCE(stream_invalid,"#exe { 1 + ; };")
