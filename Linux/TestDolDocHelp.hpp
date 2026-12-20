@@ -187,6 +187,8 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
                          "CtrlAltDel","CtrlAltC","CtrlAltD","CtrlAltF","CtrlAltM","CtrlAltN",
                          "CtrlAltT","CtrlAltV","CtrlAltX"})
     verify_source(std::string("MN:")+name,"Kernel/KeyDev.asm");
+  verify_source("FF:::/Adam/DolDoc/DocMacro.UCPP,Cmd2MT","Adam/DolDoc/DocMacro.UCPP");
+  verify_source("FF:::/Adam/DolDoc/DolDoc.UHPP,struct CMacroTmp","Adam/DolDoc/DolDoc.UHPP");
   verify_source("FF:::/Adam/DolDoc/DocWidgetWiz.UCPP,EdInsLink","Adam/DolDoc/DocWidgetWiz.UCPP");
   test.vm.ResetDeadline(90s);
   auto control_source=[&](const char *name) {

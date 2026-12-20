@@ -37,15 +37,6 @@ enum : int64_t
   MT_CHAR
 };
 
-struct CMacroTmp
-{
-  CMacroTmp *next, *last;
-  int64_t type;
-  char buf[STR_LEN];
-};
-
-static_assert(sizeof(CMacroTmp) == 168 && offsetof(CMacroTmp, buf) == 24);
-
 static CMacroTmp *Cmd2MT(const CJob &job, CHeapCtrl *heap)
 {
   auto *tmp = reinterpret_cast<CMacroTmp *>(CAlloc(sizeof(CMacroTmp), heap));
@@ -65,6 +56,11 @@ static CMacroTmp *Cmd2MT(const CJob &job, CHeapCtrl *heap)
     StrPrintJoin(tmp->buf, "Msg(0x%X,0x%X,0x%X);", 3, args);
   }
   return tmp;
+}
+
+extern "C" CMacroTmp *Cmd2MTCpp(const CJob *tmpc)
+{
+  return Cmd2MT(*tmpc,CurrentTask()->data_heap);
 }
 
 extern "C" char *SysMacro2StrCpp(CJob *macro_head)
@@ -91,8 +87,8 @@ extern "C" char *SysMacro2StrCpp(CJob *macro_head)
       if (tmp->type == MT_CHAR) {
         if (tmp->last->type != MT_CHAR)
           len++;
-        if (tmp->next->type != MT_CHAR)
-          len += 2;
+        // At insertion time the next node is always the sentinel.
+        len += 2;
       }
       if (len > SIZE_MAX - count) {
         okay = false;
@@ -103,25 +99,25 @@ extern "C" char *SysMacro2StrCpp(CJob *macro_head)
   }
   auto *macro = okay ? reinterpret_cast<char *>(MAlloc(count, heap)) : nullptr;
   auto *ptr = macro;
-  if (ptr) {
-    for (auto *tmp = head.next; tmp != &head; tmp = tmp->next) {
-      if (tmp->type == MT_CHAR && tmp->last->type != MT_CHAR)
+  bool in_string=false;
+  for (auto *tmp=head.next;tmp!=&head;) {
+    auto *next=tmp->next;
+    if (ptr) {
+      if (tmp->type==MT_CHAR && !in_string)
         *ptr++ = '"';
-      const auto len = StrLen(tmp->buf);
-      MemCpy(ptr, tmp->buf, len);
-      ptr += len;
-      if (tmp->type == MT_CHAR && tmp->next->type != MT_CHAR) {
+      for (auto *src=tmp->buf;*src;)
+        *ptr++=*src++;
+      in_string=tmp->type==MT_CHAR && next->type==MT_CHAR;
+      if (tmp->type==MT_CHAR && !in_string) {
         *ptr++ = '"';
         *ptr++ = ';';
       }
     }
-    *ptr = 0;
+    Free(tmp);
+    tmp=next;
   }
-  while (head.next != &head) {
-    auto &tmp = *head.next;
-    QueRem(tmp);
-    Free(&tmp);
-  }
+  if (ptr)
+    *ptr=0;
   return macro;
 }
 
@@ -170,8 +166,7 @@ extern "C" int64_t PopUpMacroMenuCpp()
   if (!doc)
     return DOCM_CANCEL;
 
-  const uint64_t name_len = STR_LEN - 1;
-  auto *name = DocPrintCpp(doc, "$DA-P,LEN=%d,A=\"Name:%%s\"$", 1, &name_len);
+  auto *name = DocPrintCpp(doc, "$DA-P,LEN=STR_LEN-1,A=\"Name:%%s\"$", 0, nullptr);
   if (!name || name->Type() != DOCT_DATA) {
     DocDelCpp(doc);
     return DOCM_CANCEL;
@@ -189,11 +184,11 @@ extern "C" int64_t PopUpMacroMenuCpp()
   repeat_entry.data = reinterpret_cast<uint8_t *>(&sys_macro_repeat_n);
   DocDataFmt(*doc, repeat_entry);
 
-  constexpr char buttons[] = "\n$CM+LX,1,3$$BT,\"RECORD\",LE=0$"
-                             "$CM+LX,17,0$$BT,\"INSERT\",LE=1$"
-                             "$CM+LX,1,3$$BT,\"PLAY\",LE=2$"
-                             "$CM+LX,17,0$$BT,\"REPEAT N\",LE=3$"
-                             "$CM+LX,1,3$$BT,\"STOP\",LE=4$"
+  constexpr char buttons[] = "\n$CM+LX,1,3$$BT,\"RECORD\",LE=SM_RECORD$"
+                             "$CM+LX,17,0$$BT,\"INSERT\",LE=SM_INS$"
+                             "$CM+LX,1,3$$BT,\"PLAY\",LE=SM_PLAY$"
+                             "$CM+LX,17,0$$BT,\"REPEAT N\",LE=SM_REPEAT_N$"
+                             "$CM+LX,1,3$$BT,\"STOP\",LE=SM_STOP$"
                              "$CM+LX,17,0$$BT,\"CANCEL\",LE=DOCM_CANCEL$"
                              "\n\n\n$GREEN$SHIFT-F2$FG$ will play macro.\n";
   DocPutS(*doc, buttons, sizeof(buttons) - 1);

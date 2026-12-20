@@ -950,11 +950,15 @@ static int TestLexQueryProbe(int argc, char **argv, std::string_view mode)
 static int TestDocRecalcEntries(int argc,char **argv,bool reference)
 {
   constexpr CTextProbe probes[]{
+      {"doc-macro-commands","/DocMacroCommands.HC","","Macro commands ","DONE",
+       "Macro commands FF 19 DONE\n",{},true,"B:/DocMacroCommands.HC"},
       {"doc-recalc-entries","/DocRecalcEntriesProbe.HC","","Doc recalc entries ","DONE",
        "Doc recalc entries 3F DONE\n",{},true,"B:/DocRecalcEntriesProbe.HC"},
       {"doc-bin-tag","/DocBinTagProbe.HC","","Doc bin tag ","DONE",
        "Doc bin tag 1F DONE\n",{},true,"B:/DocBinTagProbe.HC"}};
   const CModuleFile sources[]{
+      {fs::absolute("Linux/Fixtures/DocMacroCommands.HC"),
+       "DocMacroCommands.HC","doc-macro-source"},
       {fs::absolute("Linux/Fixtures/DocRecalcEntriesProbe.HC"),
        "DocRecalcEntriesProbe.HC","doc-recalc-source"},
       {fs::absolute("Linux/Fixtures/DocBinTagProbe.HC"),

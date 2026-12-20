@@ -172,6 +172,7 @@ static void VerifyDocLinks(const CFiles &dvd)
   constants("Compiler/PrsExp","PE_","Compiler/PrsExp.UCPP",13);
   constants("Adam/DolDoc/DocLink","LK_","Adam/DolDoc/DolDoc.UHPP",17);
   constants("Adam/DolDoc/DocTerm","RIGHT_","Adam/DolDoc/DocTerm.UCPP",10);
+  constants("Adam/DolDoc/DocMacro","MT_","Adam/DolDoc/DocMacro.UCPP",3);
   constants("Adam/DolDoc/DocMacro","SM_","Adam/DolDoc/DocMacro.UCPP",5);
   constants("Adam/God/GodSong","DUR_","Adam/God/GodSong.UCPP",7);
   constants("Adam/Ctrls/CtrlsA","VIEWANGLES_","Adam/Ctrls/CtrlsA.UCPP",4);
@@ -459,7 +460,7 @@ static void VerifyDocLinks(const CFiles &dvd)
   for (const char *target:{"GrBlot\tAdam/Gr/GrBitMap.HC,71",
                            "IntDivZero\tKernel/KInts.asm,124",
                            "SYS_KERNEL\tKernel/KStart16.asm,26",
-                           "_MEMCPY\tKernel/KUtils.asm,1263",
+                           "_MEMCPY\tKernel/KUtils.asm,1264",
                            "CTryStk\tKernel/KExcept.asm,43",
                            "TestExcept\tKernel/KExcept.asm,15",
                            "TakeExcept\tKernel/KExcept.asm,20",
