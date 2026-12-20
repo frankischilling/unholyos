@@ -157,7 +157,8 @@ extern "C" void ProfRepCpp(int64_t filter_cnt,uint8_t leave_it)
     hits=1;
     while (i+hits<count && uint64_t(samples[i+hits])==rip)
       ++hits;
-    auto *name=StrPrintJoin(nullptr,"%p",1,&rip);
+    // Use the buffer produced by %p directly. Only the routine name is needed.
+    auto *name=StrPrintFunSeg(rip,0,0);
     if (name) {
       for (char *p=name;*p;p++)
         if (*p=='+') {

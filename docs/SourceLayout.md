@@ -10118,8 +10118,16 @@ sorts the samples by address, applies the hit filter, and prints the
 individual and per-routine counts. The HolyC stack adapters are in
 `Profiler.asm`. The C++ report takes a snapshot so a task can start a
 new run while an output callback yields. Only the current report can
-reenable its timer hook after printing. `Doc/Profiler.DD` comes from
-the pinned source unchanged.
+reenable its timer hook after printing. For each distinct address,
+`ProfRep` takes ownership of the string from the kernel's `%p` formatter
+and removes the offset in place. The `%P` links still use the full address.
+
+Only `Prof` and `ProfRep` are public. The two helpers, seven globals and
+`PF_ARRAY_CNT` share their source file and help index. `MakeUtils`
+registers the original `Doc/Profiler.DD` when the profiler source is
+present. `Linux/Fixtures/ProfilerReportProbe.HC` supplies fixed addresses
+and tick counts to check routine totals, hit filters, links and the
+one-tick minimum for samples taken in the same tick.
 
 `Adam/CPURep.UCPP` follows `CCPURep`, `MPCPURep` and `CPURep` in
 Terry A. Davis's `Adam/CPURep.HC`. The short report reads the calibrated

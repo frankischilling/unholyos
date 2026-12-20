@@ -1,4 +1,5 @@
 #include "../../../HomeSys.UHPP"
+#include "../../DolDoc/DolDoc.UHPP"
 #include "../../MakeAdam.UHPP"
 
 // Adam/Opt/Utils/MakeUtils.HC by Terry A. Davis.
@@ -18,6 +19,9 @@ bool MakeUtils()
   const bool loaded = HomeInclude("::/Adam/Opt/Utils/HeapLog.HC", &found) &&
                       (!found || HeapLogBind(table)) &&
                       HomeInclude("::/Adam/Opt/Utils/MemRep.HC", &found) &&
-                      (!found || MemRepBind(table));
+                      (!found || MemRepBind(table)) &&
+                      (!FileFindCpp("::/Adam/Opt/Utils/Profiler.HC",nullptr,FUF_JUST_FILES) ||
+                       DocHelpRegister("Debugging/Profiler;Profiler;Cmd Line (Typically)/Profiler",
+                                       "::/Doc/Profiler.DD.Z","/Adam/Opt/Utils/Profiler.HC",2));
   return CdCpp("..", false) && loaded;
 }

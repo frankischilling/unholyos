@@ -747,10 +747,14 @@ bool CmpRuntimeHeaders(CHashTable *table)
 #include "RuntimeMouse.inc"
       {"MPCPURep", U0, FF_RET1, {{"cr", CPURepPtr}}, nullptr, 0, NO_HELP_INDEX, false},
       {"CPURep", U0, FF_RET1, {{"full", Bool, true}}},
-      {"ProfTimerInt", U0, FF_RET1, {{"task", TaskPtr}}},
-      {"Prof", U0, FF_RET1, {{"depth", I64, true}, {"cpu_num", I64, true}}},
-      {"ProfCompare", I64, FF_RET1, {{"i1", U8Ptr}, {"i2", U8Ptr}}},
-      {"ProfRep", U0, FF_RET1, {{"filter_cnt", I64, true, 1}, {"leave_it", Bool, true}}},
+      {.name="ProfTimerInt", .result=U0, .flags=FF_RET1, .args={{"task", TaskPtr}},
+       .published=false, .resolved_extern=true},
+      {.name="Prof", .result=U0, .flags=FF_RET1,
+       .args={{"depth", I64, true}, {"cpu_num", I64, true}}, .resolved_extern=true},
+      {.name="ProfCompare", .result=I64, .flags=FF_RET1,
+       .args={{"i1", U8Ptr}, {"i2", U8Ptr}}, .published=false, .resolved_extern=true},
+      {.name="ProfRep", .result=U0, .flags=FF_RET1,
+       .args={{"filter_cnt", I64, true, 1}, {"leave_it", Bool, true}}, .resolved_extern=true},
       {"PCIRep", U0, FF_RET1, {}},
 #include "RuntimeMultiProc.inc"
       {.name="TSSBusy", .result=U0, .flags=FF_RET1,

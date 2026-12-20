@@ -1058,6 +1058,8 @@ static void VerifyDocLinks(const CFiles &dvd)
     adapter_source(name,"Adam/Opt/Utils/StrUtils");
   for (const char *name:{"CursorRem","Collapse","DocOpt"})
     adapter_source(name,"Adam/Opt/Utils/DocUtils");
+  for (const char *name:{"ProfTimerInt","Prof","ProfCompare","ProfRep"})
+    adapter_source(name,"Adam/Opt/Utils/Profiler");
   adapter_source("FindWiz","Adam/Opt/Utils/FindWiz");
   for (const char *name:{"TOSStaffIns","TOSStdIns"})
     adapter_source(name,"Adam/Opt/Utils/TOS");

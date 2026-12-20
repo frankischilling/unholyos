@@ -4,6 +4,7 @@
 #include "../Adam/Gr/SpriteMesh.UHPP"
 #include "../Kernel/NativeSourceMap.UHPP"
 #include "TestBootJobHeaders.hpp"
+#include "TestBootReportHeaders.hpp"
 #include "TestBootDiskHeaders.hpp"
 #include "TestBootInputHeaders.hpp"
 #include "TestBootGlobalHeaders.hpp"
@@ -311,7 +312,8 @@ public:
                                     std::size(ProcessorHeaders::aliases),"Missing processor binding");
     Check(task_symbols.size()==std::size(task_bindings),
           "Missing task or loader declarations");
-    Check(report_symbols.size()==std::size(reports),
+    Check(report_symbols.size()==std::size(ReportHeaders::reports)+
+                                 std::size(ReportHeaders::globals)+1,
           "Missing CPU report or help index declarations");
     Check(registry_symbols.size()==27,"Missing registry or install declarations");
     Check(doc_symbols.size()==40,"Missing terminal, link or editor definitions");
@@ -541,40 +543,7 @@ private:
   }
 
   std::set<std::string> report_symbols;
-  struct CReportSymbol {
-    const char *name;
-    unsigned line,argc;
-    bool is_public;
-    const char *help;
-  };
-  static constexpr const char *processor="Info;Time/CPU Cycles;Processor",
-                              *symbols="Info;Hash/System;Cmd Line (Typically)";
-  static constexpr CReportSymbol reports[]{
-      {"CCPURep",2,0,false,processor}, {"MPCPURep",10,1,false,processor},
-      {"CPURep",26,1,true,processor}, {"CWho",2,0,false,symbols},
-      {"HashEntriesCompare",8,2,false,symbols}, {"HashEntriesCompare2",18,2,false,symbols},
-      {"HelpIndexCnt",31,2,false,symbols}, {"HelpIndexStr",46,2,false,symbols},
-      {"HashEntriesCompare3",130,2,false,symbols}, {"Who",149,4,true,symbols},
-      {"HashDepthRep",328,1,true,"Info;Hash;Cmd Line (Typically)"},
-      {"DocHelpIdx",358,2,true,"Help System"}, {"PopUpHelpIndex",363,2,true,"Help System"},
-      {"MapFileLoad",372,1,true,"Hash/System"}};
-
-  void ReportDeclaration(const std::string &name,const std::string &link,
-                         uint64_t index,uint32_t type,uint32_t argc)
-  {
-    for (const auto &entry:reports)
-      if (name==entry.name) {
-        const auto path=name.ends_with("CPURep") ? "CPURep" : "AHash";
-        Check(link==std::string("FL:::/Doc/Source/Adam/")+path+".HC.Z,"+
-                        std::to_string(entry.line) &&
-                  index && ReadGuestName(vm,index)==entry.help &&
-                  type==((entry.argc ? HTT_FUN : HTT_CLASS)|(entry.is_public ? HTF_PUBLIC : 0)) &&
-                  argc==entry.argc && report_symbols.insert(name).second,
-              ("Invalid report declaration "+name).c_str());
-        return;
-      }
-    Check(false,("Unexpected report declaration "+name).c_str());
-  }
+  bool profiler_help=false;
   bool capture_data=false;
   bool movie_limit=false;
   static constexpr std::string_view registry_link="FL:::/Doc/Source/Adam/ARegistry.HC.Z,",
@@ -1544,7 +1513,7 @@ private:
                         disk_symbols.insert(name).second,"Invalid partition plan declaration");
             } else if (name=="CWho" || name=="CCPURep") {
               Check(classes,"Report class in the wrong Adam table");
-              ReportDeclaration(name,ReadGuestName(vm,cls[3]),cls[4],cls[2],0);
+              ReportHeaders::Declaration(vm,report_symbols,name,ReadGuestName(vm,cls[3]),cls[4],cls[2],0);
             } else if (name=="CEdLineGoTo" || name=="CEdFindText") {
               const auto link=ReadGuestName(vm,cls[3]);
               const bool line=name=="CEdLineGoTo";
@@ -1688,7 +1657,7 @@ private:
                 adam_runtime.insert(name);
               } else if (link.starts_with("FL:::/Doc/Source/Adam/AHash.HC.Z,") ||
                   link.starts_with("FL:::/Doc/Source/Adam/CPURep.HC.Z,")) {
-                ReportDeclaration(name,link,fun[4],fun[2],fun[17]);
+                ReportHeaders::Declaration(vm,report_symbols,name,link,fun[4],fun[2],fun[17]);
                 Check((uint16_t(fun[10]>>48)&(FF__EXTERN|FF_RET1))==(FF__EXTERN|FF_RET1) &&
                           !fun[5] && fun[19]==boot_symbols->exports.at(name),
                       ("Invalid report binding "+name).c_str());
@@ -1771,6 +1740,7 @@ private:
             const bool bound=TaskBinding(name,type,var[3],var[15],var[9],var[6]) ||
                              MemoryHeaders::Alias(vm,*boot_symbols,name,var,memory_symbols) ||
                              InputHeaders::Alias(vm,*boot_symbols,name,var,input_symbols) ||
+                             ReportHeaders::ProfileAlias(vm,*boot_symbols,name,var,report_symbols) ||
                              GlobalHeaders::Alias(vm,*boot_symbols,name,var,global_symbols) ||
                              ProcessorHeaders::Alias(vm,*boot_symbols,name,var,processor_symbols);
             const bool from_source = var[3] && !registry && !bound &&
@@ -1900,6 +1870,11 @@ private:
                 kernel_header.CheckSource(kernel_lines,name,link,help,value,def);
               } else if (link.starts_with("FL:::/Adam/ABlkDev/DskPrt.HC,")) {
                 DiskHeaders::PartitionDefine(vm,def,disk_symbols);
+              } else if (name=="PF_ARRAY_CNT") {
+                Check(link==std::string(ReportHeaders::profile_source)+"4" &&
+                          help==ReportHeaders::profiler && value=="0x100000" &&
+                          uint32_t(def[2])==HTT_DEFINE_STR && !def[9] && def[10]==UINT64_MAX &&
+                          report_symbols.insert(name).second,"Invalid profiler array bound");
               } else if (def[3] || def[4]) {
                 const auto line=NativeDeclaration(name,link,def[4]);
                 Check(line.starts_with("#define ") && uint32_t(def[2])==HTT_DEFINE_STR &&
@@ -1948,6 +1923,8 @@ private:
                 {"/Doc/Sprite.DD.Z", "/Adam/Gr/SpriteNew.HC,", "Graphics/Sprite;Sprites", &sprite_help},
                 {"/Doc/HeapDbg.DD.Z", "/Adam/Opt/Utils/HeapLog.HC,",
                  "Debugging/Heap;Memory/Debugging", &heap_log_help},
+                {"/Doc/Profiler.DD.Z", "/Adam/Opt/Utils/Profiler.HC,2",
+                 ReportHeaders::profiler, &profiler_help},
                 {"/Doc/DolDoc.DD.Z", "/Adam/DolDoc/MakeDocHelp.UCPP,", "DolDoc", &doldoc_help},
                 {"/Doc/Ctrls.DD.Z", "/Adam/Ctrls/MakeCtrls.UCPP,", "Ctrls", &ctrls_help},
                 {"/Doc/God.DD.Z", "/Adam/God/MakeGod.UCPP,", "God", &god_help},
