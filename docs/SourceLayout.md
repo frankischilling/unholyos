@@ -956,9 +956,9 @@ from plain source and DolDoc entries before returning the character.
 
 `Compiler/UAsm.UCPP` follows `Compiler/UAsm.HC` to build separate
 16/32-bit and 64-bit views of the opcode dictionary, sort them, and
-choose an entry with a binary search. Each table records the search
-interval reached using the first opcode byte alone. At decode time,
-the search resumes from that interval with the full operand checks.
+choose an entry with a binary search. The search reads the live
+table on each call. The two operand sizes checked by `Ui` share
+the search up to the first matching opcode byte.
 The leading comma in
 `OPCODE REP_OUTSB` contributes an empty entry to the sort. The
 HolyC assembler selects that zero-length form and emits the zero count
@@ -972,8 +972,15 @@ two instruction pointers. The native sort adapter dereferences the two
 array slots before comparing them. `InstEntryFind` returns the selected
 record before `Ui` checks the wide form of a 32-bit operation.
 Calling `UAsmHashLoad` builds fresh tables on the calling task's heap.
-Only the startup tables use the cached intervals. A replacement table
-or a changed count starts the search over the full current range.
+`UAsmModesProbe.HC` replaces the midpoint of each startup table for one
+lookup to check that in-place changes take effect immediately.
+
+`Ui` keeps the full 64-bit mode arguments. A segment size other than
+16 or 32 starts with 32-bit operands and 64-bit addresses. Only 64
+selects the wide table and treats bytes 40–4F as REX prefixes. The
+`U` and `Un` adapters in `Compiler/UAsm.asm` call `PrintWarn` from
+their HolyC frames so the 16-bit warning identifies its callers.
+The source tour follows `U` to this adapter.
 
 `Linux/Fixtures/UAsmSearchProbe.HC` compares adjacent entries in both
 directions and hashes the records selected for all 65,536 initial byte

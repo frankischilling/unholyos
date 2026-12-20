@@ -16,10 +16,6 @@ GLOBAL ExePrintHC,RunFileHC,ExePutS2HC,ExePrint2HC,ExeFile2HC,RunFile2HC
 EXTERN ExePrintCpp,RunFileCpp,ExePutS2Cpp,ExePrint2Cpp,ExeFile2Cpp,RunFile2Cpp
 GLOBAL CInitBootHC,CInitHC
 EXTERN CInitBootCpp,CInitCpp
-GLOBAL UHC,UiHC,UnHC
-EXTERN UCpp,UiCpp,UnCpp
-GLOBAL InstEntriesCompareHC,InstEntryFindHC,UAsmHashLoadHC
-EXTERN InstEntriesCompareCpp,InstEntryFindCpp,UAsmHashLoadCpp
 
 HOLYC_CPP LexStmt2BinHC,LexStmt2BinCpp,3
 HOLYC_CPP CmpJoinHC,CmpJoinCpp,4
@@ -41,11 +37,5 @@ HOLYC_CPP CmpFixUpAOTAsmHC,CmpFixUpAOTAsmCpp,2
 HOLYC_CPP CInitBootHC,CInitBootCpp,0
 ; CompilerB.HH passes Bool first. CMain.HC leaves that word on the stack.
 HOLYC_CPP CInitHC,CInitCpp,0
-HOLYC_CPP InstEntriesCompareHC,InstEntriesCompareCpp,2
-HOLYC_CPP InstEntryFindHC,InstEntryFindCpp,3
-HOLYC_CPP UAsmHashLoadHC,UAsmHashLoadCpp,0
-HOLYC_CPP UHC,UCpp,3
-HOLYC_CPP UiHC,UiCpp,5
-HOLYC_CPP UnHC,UnCpp,3
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

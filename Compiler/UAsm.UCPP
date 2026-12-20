@@ -2,14 +2,7 @@
 #include "CompilerA.UHPP"
 
 // Based on Terry A. Davis's public-domain Compiler/UAsm.HC.
-struct CInstSearchRange
-{
-  size_t first,last;
-};
-
 CUAsmGlbls uasm;
-static CUAsmGlbls startup;
-static CInstSearchRange ranges_16_32[256],ranges_64[256];
 constexpr uint64_t INS64_ARG_MASK =
     0x0880888880ULL | (1ULL << ARGT_ST0) | (1ULL << ARGT_STI);
 
@@ -77,36 +70,6 @@ static int64_t InstPtrCompare(const void *a,const void *b)
                             **static_cast<const CInst *const *>(b),INS64_ARG_MASK);
 }
 
-static void InstSearchRanges(CInstSearchRange *ranges,
-                             const CInst *const *table,size_t count)
-{
-  for (unsigned op=0;op<256;op++) {
-    size_t first=0,last=count-1;
-    while (first<last) {
-      const size_t mid=(first+last)>>1;
-      const auto &ins=*table[mid];
-      if (!InstOpcodeCount(ins))
-        break;
-      // Follow the original search until it needs more than the first byte.
-      const int order=InstOpcodeCompare(ins,0,op);
-      if (!order)
-        break;
-      if (order>0) {
-        if (mid==first)
-          first=last;
-        else
-          first=mid;
-      } else {
-        if (mid-first<=1)
-          last=first;
-        else
-          last=mid;
-      }
-    }
-    ranges[op]={first,last};
-  }
-}
-
 bool UAsmHashLoad(const CHashTable &hash,CHeapCtrl *heap)
 {
   CUAsmGlbls next;
@@ -152,11 +115,6 @@ bool UAsmHashLoad(const CHashTable &hash,CHeapCtrl *heap)
       }
   QSortNative(next.table_16_32,a,sizeof(CInst *),InstPtrCompare);
   QSortNative(next.table_64,b,sizeof(CInst *),InstPtrCompare);
-  if (!startup.table_64) {
-    InstSearchRanges(ranges_16_32,next.table_16_32,a);
-    InstSearchRanges(ranges_64,next.table_64,b);
-    startup=next;
-  }
   uasm=next;
   return true;
 }
@@ -238,14 +196,15 @@ struct CUiReader
 
 struct CUiPrefix
 {
-  unsigned seg_size, op_size, addr_size;
+  int64_t seg_size;
+  unsigned op_size,addr_size;
   uint8_t rex = 0;
   char segment[25]{};
 };
 
-static CUiPrefix UiPrefixes(CUiReader &r, unsigned size)
+static CUiPrefix UiPrefixes(CUiReader &r,int64_t size)
 {
-  CUiPrefix p{size, size == 16 ? 16u : 32u, size};
+  CUiPrefix p{size,size==16?16u:32u,size==16?16u:size==32?32u:64u};
   unsigned segment_len = 0;
   while (r.okay && r.pos < r.cap) {
     auto byte = r.Peek();
@@ -311,8 +270,7 @@ static unsigned UiImmSize(unsigned a)
 }
 
 
-static int InstSearchCompare(const CInst &ins, const CUiReader &r,
-                             unsigned opsize)
+static int InstSearchCompare(const CInst &ins,const CUiReader &r,int64_t opsize)
 {
   const unsigned count = InstOpcodeCount(ins);
   const uint8_t *code = r.start + r.pos;
@@ -326,9 +284,6 @@ static int InstSearchCompare(const CInst &ins, const CUiReader &r,
 
   const unsigned arg1 = ins.arg1, arg2 = ins.arg2;
   const auto slash = ins.uasm_slash_val;
-  const bool wide =
-      InstHasArg(ins, uasm.ins64_arg_mask) || (ins.flags & IEF_48_REX);
-  const bool want_wide = opsize == 64 || arg1 == ARGT_M64 || arg2 == ARGT_M64;
   if (slash <= 7 || slash == SV_I_REG || slash == SV_STI_LIKE) {
     if (count >= available)
       return -1;
@@ -347,7 +302,8 @@ static int InstSearchCompare(const CInst &ins, const CUiReader &r,
     return -1;
   if (opsize != 16 && (ins.flags & IEF_OP_SIZE16))
     return 1;
-  if (!want_wide)
+  const bool wide=InstHasArg(ins,uasm.ins64_arg_mask) || (ins.flags&IEF_48_REX);
+  if (opsize!=64 && arg1!=ARGT_M64 && arg2!=ARGT_M64)
     return wide ? -1 : 0;
   if (wide)
     return 0;
@@ -357,10 +313,9 @@ static int InstSearchCompare(const CInst &ins, const CUiReader &r,
   return 1;
 }
 
-static const CInst *InstTableFind(const CInst *const *table,CInstSearchRange range,
-                                  const CUiReader &r, unsigned opsize)
+static const CInst *InstTableFind(const CInst *const *table,size_t i,size_t j,
+                                  const CUiReader &r,int64_t opsize)
 {
-  size_t i=range.first,j=range.last;
   if (i==j)
     return table[i];
   for (;;) {
@@ -380,8 +335,8 @@ static const CInst *InstTableFind(const CInst *const *table,CInstSearchRange ran
   }
 }
 
-static const CInst *InstEntryFind(const CUiReader &r,unsigned opsize,
-                                  unsigned seg_size,bool ui)
+static const CInst *InstEntryFind(const CUiReader &r,int64_t opsize,
+                                  int64_t seg_size,bool ui)
 {
   if (!r.okay || r.pos >= r.cap)
     return nullptr;
@@ -390,17 +345,28 @@ static const CInst *InstEntryFind(const CUiReader &r,unsigned opsize,
   const auto count=mode64?uasm.table_64_entries:uasm.table_16_32_entries;
   if (!table || count<=0)
     return nullptr;
-  // HolyC can replace either table. Only the startup arrays have cached ranges.
-  CInstSearchRange range{0,size_t(count-1)};
-  if (mode64 && table==startup.table_64 && count==startup.table_64_entries)
-    range=ranges_64[r.start[r.pos]];
-  if (!mode64 && table==startup.table_16_32 && count==startup.table_16_32_entries)
-    range=ranges_16_32[r.start[r.pos]];
-  auto *entry=InstTableFind(table,range,r,opsize);
+  // Both operand sizes follow the same path until the first opcode match.
+  // Read each midpoint here since HolyC may edit the live table in place.
+  const unsigned op=r.start[r.pos];
+  size_t i=0,j=count-1;
+  while (i<j) {
+    const auto k=(i+j)>>1;
+    const auto &ins=*table[k];
+    if (!InstOpcodeCount(ins))
+      break;
+    const int order=InstOpcodeCompare(ins,0,op);
+    if (!order)
+      break;
+    if (order>0)
+      i=k==i?j:k;
+    else
+      j=k-i<=1?i:k;
+  }
+  auto *entry=InstTableFind(table,i,j,r,opsize);
   if (!ui)
     return entry;
   if (opsize==32 && mode64) {
-    const auto *wide=InstTableFind(table,range,r,64);
+    const auto *wide=InstTableFind(table,i,j,r,64);
     const bool xor_like =
         (wide->flags & IEF_REX_XOR_LIKE) && r.pos + 1 < r.cap &&
         ((r.start[r.pos + 1] >> 3) & 7) == (r.start[r.pos + 1] & 7);
@@ -512,7 +478,7 @@ static void UiMemory(CUiOut &out, CUiReader &r, const CUiPrefix &p,
 }
 
 static size_t UiDecode(char *buf, size_t cap, const uint8_t *rip,
-                       size_t available, unsigned seg_size, int64_t &jump)
+                       size_t available,int64_t seg_size,int64_t &jump)
 {
   CUiReader r{rip,available};
   CUiOut out{buf, cap};
@@ -637,7 +603,7 @@ static size_t UiDecode(char *buf, size_t cap, const uint8_t *rip,
 }
 
 static size_t UiListing(char *buf,const uint8_t *rip,size_t available,
-                        unsigned seg_size,int64_t &jump)
+                        int64_t seg_size,int64_t &jump)
 {
   char instruction[1024];
   auto n = UiDecode(instruction, sizeof(instruction), rip, available, seg_size,
@@ -668,7 +634,6 @@ extern "C" void UiCpp(char *buf,const uint8_t **rip,int64_t seg_size,
 {
   if (!buf || !rip || !*rip) return;
   int64_t jump=-1;
-  if (seg_size!=16 && seg_size!=32 && seg_size!=64) seg_size=64;
   // Ui consumes the entire prefix run even when the listing shows only 12 bytes.
   auto n=just_ins ? UiDecode(buf,1024,*rip,SIZE_MAX,seg_size,jump)
                   : UiListing(buf,*rip,SIZE_MAX,seg_size,jump);
@@ -680,8 +645,6 @@ extern "C" const uint8_t *UCpp(const uint8_t *rip,int64_t cnt,int64_t seg_size)
 {
   char buf[1024];
   if (!rip) return rip;
-  if (seg_size==16)
-    PrintWarnCpp("16-bit unassembly is not well supported.\n",0,nullptr,nullptr);
   PutS("$HL,1$");
   while (cnt>0) {
     --cnt;
@@ -695,10 +658,6 @@ extern "C" const uint8_t *UCpp(const uint8_t *rip,int64_t cnt,int64_t seg_size)
 static int64_t Un(const uint8_t *rip,int64_t cnt,int64_t seg_size,bool bounded)
 {
   if (!rip) return 0;
-  if (seg_size==16)
-    PrintWarnCpp("16-bit unassembly is not well supported.\n",0,nullptr,nullptr);
-  if (seg_size!=16 && seg_size!=32 && seg_size!=64)
-    seg_size=64;
   int64_t i = 0;
   char buf[1024];
   PutS("$HL,1$");
@@ -713,9 +672,16 @@ static int64_t Un(const uint8_t *rip,int64_t cnt,int64_t seg_size,bool bounded)
   return i;
 }
 
-extern "C" int64_t UnCpp(const uint8_t *rip,int64_t cnt,int64_t seg_size)
+extern "C" int64_t UnBodyCpp(const uint8_t *rip,int64_t cnt,int64_t seg_size)
 {
   return Un(rip,cnt,seg_size,false);
+}
+
+extern "C" int64_t UnCpp(const uint8_t *rip,int64_t cnt,int64_t seg_size)
+{
+  if (rip && seg_size==16)
+    PrintWarnCpp("16-bit unassembly is not well supported.\n",0,nullptr,nullptr);
+  return UnBodyCpp(rip,cnt,seg_size);
 }
 
 void TraceCode(const uint8_t *code,size_t bytes)

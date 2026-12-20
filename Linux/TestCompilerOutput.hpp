@@ -1251,6 +1251,8 @@ constexpr CTextProbe uasm_probes[]{
      "Search reload 7F DONE\n",{},true},
     {"uasm-masks","/UAsmMaskProbe.HC","","UAsm masks ","DONE",
      "UAsm masks 3F DONE\n",{},true},
+    {"uasm-modes","/UAsmModesProbe.HC","","UAsm modes ","DONE",
+     "UAsm modes FF DONE\n",{},true},
     {"uasm-native","/UAsmNativeProbe.HC","","UAsm native ","UAsm native ",
      "UAsm native 3F\n",{},true},
     {"asm-data-list","/AsmDataListProbe.HC","","Asm data list ","DONE",
