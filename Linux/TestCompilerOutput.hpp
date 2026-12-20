@@ -1379,6 +1379,8 @@ constexpr CTextProbe file_bmp_probe{
     bmp_write_exceptions,true};
 
 constexpr CTextProbe doc_callbacks_probes[]{
+    {"widget-records", "/WidgetRecords.HC", "", "Widget records ", "DONE",
+     "Widget records 28 DONE\n", {}, true},
     {"doc-answer", "/DocAnswerProbe.HC", "", "Doc answer ", "DONE",
      "Doc answer 1F titles 3F editor 7 DONE\n", {}, true},
     {"doc-link-types", "/DocLinkTypesProbe.HC", "", "Doc link types ", "DONE",

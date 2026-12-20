@@ -49,7 +49,14 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                         "CInst","CUAsmGlbls","CICType","CICArg","CICTreeLinks",
                                         "CIntermediateCodeBase","CIntermediateCode",
                                         "CIntermediateStruct","COptReg","CWho","CCPURep","CPlannedDrv",
-                                        "CEdFindText","CEdLineGoTo","CKeyDevEntry","CKeyDevGlbls"};
+                                        "CEdFindText","CEdLineGoTo","CKeyDevEntry","CKeyDevGlbls",
+                                        "CEdFileLink","CEdFileAnchorLink","CEdFileFindLink",
+                                        "CEdFileLineLink","CEdManPageLink","CEdAddrLink",
+                                        "CEdPlaceAnchor","CEdBibleLink","CEdDefLink","CEdProject",
+                                        "CEdPageSetting1","CEdPageSetting2","CEdText","CEdSong",
+                                        "CEdHtmlCode","CEdMacroMenu","CEdBttn","CEdCursorMovement",
+                                        "CEdDataNum","CEdDataStr","CEdCheckBox","CEdLst","CEdHexEd",
+                                        "CEdBin","CEdTree","CEdMacroSprite","CEdMenuSprite"};
   constexpr std::string_view records[]{"Complex",
                                        "COrder2D3",
                                        "CMass",
@@ -87,14 +94,6 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CDocBin",
                                        "CDocUndo",
                                        "CEdFileName",
-                                       "CEdFileLink", "CEdFileAnchorLink", "CEdFileFindLink",
-                                       "CEdFileLineLink", "CEdManPageLink", "CEdAddrLink",
-                                       "CEdPlaceAnchor", "CEdBibleLink", "CEdDefLink",
-                                       "CEdText", "CEdTree", "CEdSong", "CEdHtmlCode",
-                                       "CEdPageSetting1", "CEdPageSetting2", "CEdCursorMovement",
-                                       "CEdMacroMenu", "CEdBttn", "CEdCheckBox", "CEdLst", "CEdHexEd",
-                                       "CEdDataNum", "CEdDataStr",
-                                       "CEdBin", "CEdMacroSprite", "CEdMenuSprite",
                                        "CInsReg",
                                        "CProgress",
                                        "CQue",
@@ -207,7 +206,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CTask"};
   constexpr size_t class_count = std::size(compiler_internal_types) +
                                  std::size(nonpublic) + std::size(records);
-  static_assert(class_count == 244);
+  static_assert(class_count == 245);
   std::map<std::string, uint32_t> expected;
   for (const auto &type : compiler_internal_types)
     expected.emplace(type.name, 0x20);
