@@ -1340,6 +1340,7 @@ constexpr std::string_view adsk_tree_exceptions[]{
 constexpr std::string_view check_drive_exceptions[]{
     "Drv","Drv","Drv","Drv","Drv","Drv","Drv","Drv","Drv","Drv"};
 constexpr std::string_view partition_exceptions[]{"Drv","Drv","StrPrint","StrPrint"};
+constexpr std::string_view copy_failure_exceptions[]{"File","BlkDev"};
 constexpr CTextProbe cluster_entry_probes[]{
     {"partition-decl", "/PartitionDeclProbe.HC", "", "Partition declarations ",
      "DONE", "Partition declarations 1FFF DONE\n", partition_exceptions, true},
@@ -1361,6 +1362,8 @@ constexpr CTextProbe cluster_entry_probes[]{
      "DONE", "Directory write 1FFFF DONE\n", dir_write_exceptions, true},
     {"file-close", "/FileCloseProbe.HC", "", "File close ",
      "DONE", "File close FFFF DONE\n", file_close_exceptions, true},
+    {"copy-failure", "/CopyFailureProbe.HC", "", "Copy failure ",
+     "DONE", "Copy failure 1FF DONE\n", copy_failure_exceptions, true, nullptr, true},
     {"cluster-entry", "/ClusterEntryProbe.HC", "", "Cluster entry ",
      "Cluster entry ", "Cluster entry FFF\n", {}, true},
     {"cluster-protect", "/ClusterProtectProbe.HC", "", "Cluster protection ",

@@ -407,9 +407,10 @@ static CBlkDev *FImagePrefixDevice(const CFile &f)
   return nullptr;
 }
 
-static CFile *FOpen2(const char *filename,const char *flags,int64_t cnt,
+CFile *FOpenChecked(const char *filename,const char *flags,int64_t cnt,
                     bool dvd_align,uint64_t &error)
 {
+  error=0;
   if (!filename || !flags)
     return nullptr;
   auto &task = *CurrentTask();
@@ -496,7 +497,7 @@ static CFile *FOpen2(const char *filename,const char *flags,int64_t cnt,
 CFile *FOpen(const char *filename,const char *flags,int64_t cnt,bool dvd_align)
 {
   uint64_t error=0;
-  return FOpen2(filename,flags,cnt,dvd_align,error);
+  return FOpenChecked(filename,flags,cnt,dvd_align,error);
 }
 
 extern "C" CFile *FOpenCpp(const char *filename,const char *flags,int64_t cnt)
@@ -509,7 +510,7 @@ extern "C" CFile *FOpenGuestCpp(const char *filename,const char *flags,int64_t c
   // DskCFile.HC raises after selecting the drive or checking contiguity.
   // Native callers need a failure result so they can release their resources.
   uint64_t error=0;
-  auto *f=FOpen2(filename,flags,cnt,false,error);
+  auto *f=FOpenChecked(filename,flags,cnt,false,error);
   if (error)
     RaiseHolyC(error);
   return f;
@@ -575,26 +576,29 @@ extern "C" int64_t FSetClusCpp(CFile *f,int64_t c,int64_t blk,uint8_t read)
   return c;
 }
 
-static void FClose2(CFile *f,bool guest)
+static uint64_t FClose2(CFile *f,bool guest,bool owned=false)
 {
   if (!f)
-    return;
+    return 0;
   if (FImageMounted(f))
-    RaiseHolyC(0x656C6946); // File: the block device owns this handle.
+    return 0x656C6946; // File: the block device owns this handle.
   if (f->flags&FF_IMAGE_PREFIX) {
     FDel(f);
-    return;
+    return 0;
   }
   if (f->dv && (f->flags&(FF_WRITE|FF_BUF_DIRTY|FF_NEEDS_WRITE)) &&
-      DrvHasImageDependents(*f->dv))
-    RaiseHolyC(0x656C6946); // File: preserve the handle until unmount.
+      DrvHasImageDependents(*f->dv)) {
+    if (owned)
+      FDel(f);
+    return 0x656C6946; // File
+  }
   bool okay=FFlush(f,true,guest);
   if (okay && (f->flags & FF_NEEDS_WRITE)) {
     CDirContext *dirc=nullptr;
     if (guest) {
       dirc=DirContextNewGuestCpp(f->de.full_name,false,false,false);
       if (!dirc)
-        RaiseHolyC(0x656C6946); // File. The caller can fix the path and retry.
+        return 0x656C6946; // File. The caller can fix the path and retry.
     }
     if (!(f->flags & FF_USE_OLD_DATETIME)) {
       auto date = Now();
@@ -606,25 +610,31 @@ static void FClose2(CFile *f,bool guest)
       // The exception skips the restore in FClose. Keep the selected directory.
       DirContextDelCpp(dirc,!error);
       if (error)
-        RaiseHolyC(error);
+        return error;
     } else
       okay=f->dv->fs_type==FSt_FAT32?
           FAT32StreamCommit(*f,f->de.full_name+2):
           RedSeaStreamCommit(*f->dv,f->de.full_name+2,f->de,f->flags&FF_NEW_FILE);
   }
   FDel(f);
-  if (!okay)
-    RaiseHolyC(0x656C6946); //File
+  return okay?0:0x656C6946; // File
+}
+
+uint64_t FCloseOwned(CFile *f)
+{
+  return FClose2(f,false,true);
 }
 
 extern "C" void FCloseCpp(CFile *f)
 {
-  FClose2(f,false);
+  if (auto error=FClose2(f,false))
+    RaiseHolyC(error);
 }
 
 extern "C" void FCloseGuestCpp(CFile *f)
 {
-  FClose2(f,true);
+  if (auto error=FClose2(f,true))
+    RaiseHolyC(error);
 }
 
 static bool FBlkRange(CFile *f, int64_t &blk, int64_t cnt)

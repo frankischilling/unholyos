@@ -8,7 +8,7 @@ static void CopyPrint(const char *f1,const char *f2)
   PrintCpp("Copying %s to %s\n",2,args);
 }
 
-extern "C" bool CopySingleZCpp(const char *f1,const char *f2)
+static bool CopySingleZ(const char *f1,const char *f2,uint64_t &error)
 {
   size_t size;
   uint64_t attr=0,date;
@@ -20,7 +20,7 @@ extern "C" bool CopySingleZCpp(const char *f1,const char *f2)
     if (file_buf) {
       CopyPrint(f1,f2);
       MemCpy(&date,&de.datetime,sizeof(date));
-      auto c=FileWriteCpp(f2,file_buf,size,date,attr);
+      auto c=FileWriteChecked(f2,file_buf,size,date,attr,error);
       Free(file_buf);
       return c!=0;
     }
@@ -29,10 +29,20 @@ extern "C" bool CopySingleZCpp(const char *f1,const char *f2)
   return false;
 }
 
+extern "C" bool CopySingleZCpp(const char *f1,const char *f2)
+{
+  uint64_t error=0;
+  const bool res=CopySingleZ(f1,f2,error);
+  if (error)
+    RaiseHolyC(error);
+  return res;
+}
+
 constexpr int64_t COPY_BUF_BLKS=0x80;
 
 bool CopySingleChecked(const char *f1,const char *f2,bool dvd_align,uint64_t &error)
 {
+  error=0;
   if (!f1 || !f2)
     return false;
   auto &task=*CurrentTask();
@@ -47,16 +57,16 @@ bool CopySingleChecked(const char *f1,const char *f2,bool dvd_align,uint64_t &er
     return false;
   auto attr1=FileAttrCpp(f1,0),attr2=FileAttrCpp(f2,0);
   if (attr1!=attr2)
-    return CopySingleZCpp(f1,f2);
+    return CopySingleZ(f1,f2,error);
   auto *buf=MAlloc(COPY_BUF_BLKS*BLK_SIZE,task.data_heap);
   if (!buf)
     return false;
-  auto *in_file=FOpenCpp(f1,attr1 & RS_ATTR_CONTIGUOUS ? "rc" : "r",0);
+  auto *in_file=FOpenChecked(f1,attr1 & RS_ATTR_CONTIGUOUS ? "rc" : "r",0,false,error);
   bool res=false;
   if (in_file) {
     auto size=FSizeCpp(in_file);
     int64_t cnt=size/BLK_SIZE+(size%BLK_SIZE!=0);
-    auto *out_file=FOpen(f2,attr2 & RS_ATTR_CONTIGUOUS ? "wc" : "w",cnt,dvd_align);
+    auto *out_file=FOpenChecked(f2,attr2 & RS_ATTR_CONTIGUOUS ? "wc" : "w",cnt,dvd_align,error);
     if (out_file) {
       CopyPrint(f1,f2);
       while (cnt>0) {
@@ -73,14 +83,16 @@ bool CopySingleChecked(const char *f1,const char *f2,bool dvd_align,uint64_t &er
         out_file->de.size=size;
         out_file->de.attr=FileAttrCpp(f2,in_file->de.attr);
       }
-      FCloseCpp(out_file);
-    } else
+      error=FCloseOwned(out_file);
+    } else if (!error)
       FileNotFoundError(f2);
-    FCloseCpp(in_file);
-  } else
+    const auto close_error=FCloseOwned(in_file);
+    if (!error)
+      error=close_error;
+  } else if (!error)
     FileNotFoundError(f1);
   Free(buf);
-  return res;
+  return res && !error;
 }
 
 extern "C" uint64_t CopySingleCpp(const char *f1,const char *f2)
