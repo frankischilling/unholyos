@@ -59,6 +59,12 @@ to `KCfgNew` and boots the resulting DVDs. On the test PC, the same
 These values include the allocator's rounding. The test uses T as the
 current drive and leaves the hard disk installation scripts alone.
 
+In VMware, attach the account DVD to [primary master](VMware.md#choose-the-ide-port).
+The guest keeps the IDE order from `Kernel/BlkDev/DskATAId.HC`. If the
+configured boot drive fails to mount, `KMain` stops before setting
+`RLF_BLKDEV` or starting the other processors. The native serial console
+prints `Could not mount the configured boot drive`.
+
 ## Host build options
 
 | Setting | DVD default | Consumer |

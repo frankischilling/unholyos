@@ -2,6 +2,7 @@
 VMWARE_DIR ?= VMs
 VMWARE_UI ?= gui
 VMWARE_PASTE_PIPE ?=
+VMWARE_DVD_IDE ?= 1:0
 ifdef WSL_INTEROP
 VMRUN ?= /mnt/c/Program Files (x86)/VMware/VMware Workstation/vmrun.exe
 vmx_path = $(shell wslpath -a -w "$(VMWARE_DIR)/$(1)/Boot.vmx")
@@ -24,10 +25,10 @@ $(VMWARE_TOOL): Linux/VMware.cpp
 
 RUN_ISO ?= $(ISO)
 vmware: $(VMWARE_TOOL) $(RUN_ISO)
-	$(VMWARE_TOOL) dvd "$(RUN_ISO)" "$(VMWARE_DIR)/UnholyOS-DVD" "$(VMWARE_PASTE_PIPE)"
+	$(VMWARE_TOOL) dvd "$(RUN_ISO)" "$(VMWARE_DIR)/UnholyOS-DVD" "$(VMWARE_PASTE_PIPE)" "$(VMWARE_DVD_IDE)"
 
 vmware-reference: $(VMWARE_TOOL)
-	$(VMWARE_TOOL) stock "$(TEMPLEOS_REFERENCE_ISO)" "$(VMWARE_DIR)/TempleOS-DVD"
+	$(VMWARE_TOOL) stock "$(TEMPLEOS_REFERENCE_ISO)" "$(VMWARE_DIR)/TempleOS-DVD" "" "$(VMWARE_DVD_IDE)"
 
 # Keep the C: kernel out of the normal D: hard-drive build.
 vmware-hd: $(VMWARE_TOOL)

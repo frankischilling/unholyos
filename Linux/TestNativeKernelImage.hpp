@@ -1,5 +1,27 @@
 #pragma once
 
+static void TestAccountDriveOrder(const char *qemu,const fs::path &dir)
+{
+  const auto run=dir/"empty-primary";
+  fs::create_directories(run);
+  auto vm=CMonitor::EmptyPrimaryDVD(qemu,dir/"Account.ISO.C",run);
+  vm.Connect();
+  const auto log=vm.WaitSerial(run/"serial.log","Could not mount the configured boot drive");
+  Check(log.find("Could not load compiler")==log.npos && log.find(BOOT_MARKER)==log.npos,
+        "Startup continued after a failed account drive mount");
+  const auto level=ReadBootExport(vm,"SYS_RUN_LEVEL");
+  Check(ReadPhysical<1>(vm,level,'w')[0]==0x3FF,"Failed mount claimed a later run level");
+  const auto slots=ReadBootExport(vm,"blkdev")+offsetof(CBlkDevGlbls,let_to_drv);
+  auto port=[&](char letter) {
+    const auto dv=ReadPhysical<1>(vm,slots+8*(letter-'A'))[0];
+    const auto bd=ReadPhysical<1>(vm,dv+offsetof(CDrv,bd))[0];
+    Check(dv && bd,"Automatic IDE drive missing");
+    return ReadPhysical<1>(vm,bd+offsetof(CBlkDev,base0),'w')[0];
+  };
+  Check(port('T')==0x1F0 && port('U')==0x170,"Automatic IDE drive order differs");
+  vm.Quit();
+}
+
 static void TestAccountDVD(const char *qemu,const fs::path &dir,const std::string &name,
                            unsigned mib,const char *ram)
 {
@@ -186,6 +208,7 @@ static int TestNativeKernelImage(char **argv)
     TestAccountDVD(argv[2],dir,"Account",512,"40000");
     TestAccountDVD(argv[2],dir,"Account",1024,"80000");
     TestAccountDVD(argv[2],dir,"Staff",512,"20000");
+    TestAccountDriveOrder(argv[2],dir);
     std::cout<<"TOS_CFG scaled drive B at 512 and 1024 MiB and TOS_DVD_CFG used fixed blocks\n";
     std::cout<<"KCfgNew selected T:/Account, RAM drive B, secondary IDE, zero cache and three initialization bytes\n";
     std::cout<<"Guest-packed native kernel and compiler match host images; "

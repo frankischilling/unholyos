@@ -17,6 +17,31 @@ it in Workstation. Use `make vmware` to create just the files. You can
 also open the VMX file from Workstation. The live VM has no writable
 hard disk. Power it off before rebuilding its ISO.
 
+### Choose the IDE port
+
+The DVD defaults to secondary master (`1:0`). Set `VMWARE_DVD_IDE` to
+`0:0` for primary master, `0:1` for primary slave or `1:1` for secondary
+slave. The setting applies to both DVD targets. Choose a fresh
+`VMWARE_DIR` when changing slots. Make checks the existing VM's DVD
+path and slot before reusing it.
+
+For the [account profile](KernelConfiguration.md#account-and-staff-dvd-settings)
+from `Demo/AcctExample/TOS/TOSCfg.HC`, use primary master.
+
+```sh
+make test-native-kernel-image
+make run-vmware RUN_ISO=build/native-kernel-image/Account.ISO.C VMWARE_DIR=VMs/account VMWARE_DVD_IDE=0:0
+```
+
+With one DVD and no hard disk in Workstation 17.6.4, the IDE report
+included ATAPI candidates on the empty channel. Both the original and
+native kernels assigned T to primary master. With the DVD on secondary
+master, it became U. The account profile tried to boot from T and
+stopped before loading the compiler. The staff DVD uses an explicit
+DVD probe and can boot on secondary master.
+
+## Compare with TempleOS
+
 To check the same program on the stock DVD, use a separate VM.
 
 ```sh
@@ -52,7 +77,7 @@ Keep persistent VMs outside the disposable build directory.
 
 The three configurations use BIOS, one 64-bit CPU, 1 GiB of memory,
 VGA graphics, and a serial log in the VM directory. The boot disk is
-the primary IDE master. A DVD uses the secondary IDE master. These are
+the primary IDE master. A DVD defaults to secondary master. These are
 the channels probed in Terry A. Davis's `Kernel/BlkDev/DskATAId.HC`.
 The guest writes planar VGA, so these machines leave 3D acceleration
 off. Network adapters, USB, floppy and sound cards are disabled.
