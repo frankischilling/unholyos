@@ -1,7 +1,18 @@
+%include "Kernel/KernelA.inc"
+HC_KERNEL_FRAMES EXTERN
+
 GLOBAL DocTagLen
+GLOBAL DocWordWrapDelHC,DocRecalcXYHC,DocSplitTagHC,DocWordWrapAddHC,DocTmpAttrHC
+EXTERN DocWordWrapDelCpp,DocRecalcXYCpp,DocSplitTagCpp,DocWordWrapAddCpp,DocTmpAttrCpp
 
 SECTION .text
 BITS 64
+
+HOLYC_CPP DocWordWrapDelHC,DocWordWrapDelCpp,8
+HOLYC_CPP DocRecalcXYHC,DocRecalcXYCpp,12
+HOLYC_CPP DocSplitTagHC,DocSplitTagCpp,6
+HOLYC_CPP DocWordWrapAddHC,DocWordWrapAddCpp,7
+HOLYC_CPP DocTmpAttrHC,DocTmpAttrCpp,3
 
 ; RDI points to a NUL-terminated DolDoc tag in RAM.
 DocTagLen:

@@ -400,9 +400,9 @@ public:
           "AExts masked the DrawCtrls definition");
     Check(widget_symbols.contains("EdSprite") && !adam_declarations.contains("EdSprite"),
           "AExts masked the EdSprite definition");
-    for (const auto *name:{"DocDump","DocD"})
+    for (const auto *name:{"DocDump","DocD","DocRecalc"})
       Check(popup_symbols.contains(name) && !adam_declarations.contains(name),
-            "AExts masked a DocPutS definition");
+            ("AExts masked the "+std::string(name)+" definition").c_str());
     std::cout << "Verified Adam forward declarations " << declared.size()
               << ", native definitions reused " << available.size() - adam_declarations.size()
               << ", new bindings " << adam_bound.size() << '\n';

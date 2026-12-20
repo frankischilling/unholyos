@@ -10,6 +10,10 @@ extern "C" void DCRstCpp(CDC *dc);
 
 static constexpr uint64_t DOCF_WORD_WRAP = DOCEF_WORD_WRAP;
 static constexpr uint64_t DOCF_HIGHLIGHT = DOCEF_HIGHLIGHT;
+static constexpr uint64_t DOCEG_HAS_ALLOC=DOCEF_TAG|DOCEF_AUX_STR|DOCEF_DEFINE|
+    DOCEF_HTML_LINK|DOCEF_LEFT_MACRO|DOCEF_RIGHT_MACRO|DOCEF_BIN_PTR_LINK|
+    DOCEF_REMALLOC_DATA;
+static constexpr uint64_t DOCEG_HAS_ARG=0xFFFF;
 
 static size_t DocReadTagLen(const char *tag)
 {
@@ -28,7 +32,7 @@ static int64_t DocTagLength(const CDocEntryBase &entry)
 [[gnu::noinline]]
 static int64_t DocWordWrapDel(CDoc &doc, CDocEntryBase &entry, int64_t len,
                               int64_t limit, bool same_win,
-                              CDocEntryBase *&best_entry, uint32_t &best_col)
+                              CDocEntryBase *&best_entry, int64_t &best_col)
 {
   while (entry.next != &doc.head) {
     auto *next = entry.next;
@@ -71,54 +75,67 @@ static int64_t DocWordWrapDel(CDoc &doc, CDocEntryBase &entry, int64_t len,
   return len;
 }
 
-CDocEntryBase *DocSplitTag(CDoc &doc, CDocEntryBase &entry, int64_t col,
-                           uint32_t type)
+extern "C" int64_t DocWordWrapDelCpp(CDoc &doc,CDocEntryBase &entry,
+                                    uint8_t full_refresh,uint8_t same_win,
+                                    int64_t left_margin,int64_t right_margin,
+                                    CDocEntryBase **best_entry,int64_t *best_col)
+{
+  auto len=DocTagLength(entry);
+  if (full_refresh)
+    len=DocWordWrapDel(doc,entry,len,int64_t(2*(uint64_t(right_margin)-left_margin+1)),
+                       same_win,*best_entry,*best_col);
+  if (entry.de_flags&DOCEF_SCROLLING_X)
+    return reinterpret_cast<CDocEntry &>(entry).scroll_len;
+  return len;
+}
+
+extern "C" CDocEntryBase *DocSplitTagCpp(CDoc &doc,CDocEntryBase &entry,int64_t col,
+                                         int64_t x,int64_t y,int64_t type)
 {
   const bool text = entry.Type() == DOCT_TEXT && entry.tag && col > 0;
   auto &prev = text ? entry : *entry.last;
-  // A wrap carries the text's layout flags in a base entry with no payload.
-  constexpr auto payload_flags = DOCEF_TAG | DOCEF_LEN | DOCEF_AUX_STR |
-      DOCEF_DEFINE | DOCEF_HTML_LINK | DOCEF_LEFT_EXP | DOCEF_LEFT_MACRO |
-      DOCEF_RIGHT_EXP | DOCEF_RIGHT_MACRO | DOCEF_HAS_BIN | DOCEF_BIN_PTR_LINK |
-      DOCEF_RAW_TYPE | DOCEF_SCROLLING_X | DOCEF_LEFT_CB | DOCEF_RIGHT_CB |
-      DOCEF_TAG_CB | DOCEF_REMALLOC_DATA;
-  const auto flags = type == DOCT_SOFT_NEW_LINE
-      ? prev.de_flags & ~payload_flags
-      : prev.de_flags & (DOCG_PLAIN_ENTRY & ~DOCEF_TAG);
-  auto *split = DocEntryNewBase(doc, type | (prev.type & 0xFFFFFF00), flags);
+  // Base entries have no data pointer for DocEntryDel to free.
+  const auto flags=prev.de_flags&~(DOCEG_HAS_ARG|DOCEF_REMALLOC_DATA);
+  auto *split=DocEntryNewBase(doc,type|(prev.type&0xFFFFFF00),flags,x,y,prev.page_line_num);
   if (!split)
     return nullptr;
-  if (text && uint64_t(col) < StrLen(entry.tag)) {
-    auto *suffix = DocEntryCopy(doc, entry);
-    if (!suffix) {
+  const auto len=text ? DocReadTagLen(entry.tag) : 0;
+  if (text && uint64_t(col)<len) {
+    auto *heap=MemTaskHeap(doc.mem_task);
+    auto *suffix=reinterpret_cast<CDocEntryBase *>(MAllocIdentCpp(&entry,doc.mem_task));
+    auto *tail=reinterpret_cast<char *>(MAlloc(len-col+1,heap));
+    auto *prefix=reinterpret_cast<char *>(MAlloc(col+1,heap));
+    if (!suffix || !tail || !prefix) {
+      Free(prefix);
+      Free(tail);
+      Free(suffix);
       Free(split);
       return nullptr;
     }
-    for (size_t i = 0; (suffix->tag[i] = suffix->tag[i + col]); i++) {
-    }
-    suffix->min_col = 0;
-    suffix->max_col = StrLen(suffix->tag);
-    entry.tag[col] = 0;
-    entry.max_col = col;
+    MemCpy(tail,entry.tag+col,len-col+1);
+    suffix->tag=tail;
+    suffix->de_flags=(entry.de_flags&~DOCEG_HAS_ALLOC)|DOCEF_TAG;
+    MemCpy(prefix,entry.tag,col);
+    prefix[col]=0;
+    Free(entry.tag);
+    entry.tag=prefix;
     DocEntryInsert(*suffix, *entry.next);
     if (doc.cur_entry == &entry && doc.cur_col >= col) {
       doc.cur_entry = suffix;
       doc.cur_col -= col;
     }
   }
-  split->x = entry.x + col;
-  split->y = entry.y;
-  split->page_line_num = prev.page_line_num;
   split->settings = prev.settings;
   DocEntryInsert(*split, *prev.next);
   return split;
 }
 
-static CDocEntryBase *DocWordWrapAdd(CDoc &doc, CDocEntryBase &entry,
-                                    int64_t &len, int64_t right_margin,
-                                    int64_t x, int64_t left_margin)
+extern "C" CDocEntryBase *DocWordWrapAddCpp(CDoc &doc,CDocEntryBase &entry,
+                                            int64_t &len,int64_t left,
+                                            int64_t right_margin,int64_t x,int64_t y)
 {
-  int64_t i = right_margin + 1 - x;
+  int64_t i=int64_t(uint64_t(right_margin)+1-x-left);
+  const auto left_margin=entry.settings.left_margin;
   // Keep the last column free for the cursor at the end of editable text.
   if (IsEditableText(entry) && (entry.de_flags & DOCEF_TAG)) {
     if ((doc.cur_entry == entry.next &&
@@ -131,7 +148,7 @@ static CDocEntryBase *DocWordWrapAdd(CDoc &doc, CDocEntryBase &entry,
           i = j + 1;
           break;
         }
-      if (i > 0 && i < len && DocSplitTag(doc, entry, i, DOCT_SOFT_NEW_LINE)) {
+      if (i>0 && i<len && DocSplitTagCpp(doc,entry,i,x,y,DOCT_SOFT_NEW_LINE)) {
         len = i;
         return nullptr;
       }
@@ -139,16 +156,19 @@ static CDocEntryBase *DocWordWrapAdd(CDoc &doc, CDocEntryBase &entry,
     if (len == i)
       return nullptr;
   }
-  if (len >= i && entry.last != &doc.head &&
+  if (len >= i &&
       entry.last->Type() != DOCT_SOFT_NEW_LINE &&
       entry.last->Type() != DOCT_NEW_LINE &&
       entry.last->Type() != DOCT_CURSOR_MOVEMENT) {
     const auto flags = entry.de_flags & (DOCEF_HIGHLIGHT | DOCG_BL_IV_UL |
                                          DOCEF_SKIP | DOCEF_FILTER_SKIP);
     auto *newline = DocEntryNewBase(
-        doc, DOCT_SOFT_NEW_LINE | (entry.type & 0xFFFFFF00), DOCEF_WORD_WRAP | flags);
-    if (newline)
+        doc, DOCT_SOFT_NEW_LINE | (entry.type & 0xFFFFFF00), DOCEF_WORD_WRAP | flags,
+        x,y,entry.last->page_line_num);
+    if (newline) {
+      newline->settings=entry.settings;
       DocEntryInsert(*newline, entry);
+    }
     return newline;
   }
   return nullptr;
@@ -168,8 +188,10 @@ static uint8_t DocSetColor(CDocSettings &settings, uint8_t cur_u8_attr,
   return settings.cur_text_attr;
 }
 
-[[gnu::noinline]] static uint8_t DocColor(const CDocEntryBase &entry, uint8_t text)
+extern "C" uint64_t DocTmpAttrCpp(CDoc &doc,CDocEntryBase &entry,int64_t text)
 {
+  constexpr auto layout=DOCG_BL_IV_UL|DOCEF_WORD_WRAP|DOCEF_HIGHLIGHT;
+  entry.de_flags=(entry.de_flags&~layout)|(doc.flags&layout);
   uint8_t ink = text & 15;
   if ((entry.de_flags & DOCEF_HAS_BIN) && entry.tag && *entry.tag == '<')
     ink = 10;
@@ -207,7 +229,16 @@ static uint8_t DocSetColor(CDocSettings &settings, uint8_t cur_u8_attr,
       break;
     }
   }
-  return (text & 0xF0) | ink;
+  const uint32_t color=uint32_t((text&0xF0)|ink)<<8;
+  entry.type=(entry.type&~0xFF00u)|color;
+  auto attr=(entry.type&0xFFFFFF00u)|(uint32_t(doc.flags)&DOCG_BL_IV_UL)|
+            ((uint32_t(entry.settings.shifted_x)&31)<<16)|
+            ((uint32_t(entry.settings.shifted_y)&31)<<21);
+  if (doc.cur_entry==&entry && !(doc.flags&DOCF_DONT_HIGHLIGHT_CURSOR) &&
+      entry.Type()!=DOCT_TEXT)
+    attr^=0xFF00;
+  entry.settings.final_u32_attr=attr;
+  return attr;
 }
 
 [[gnu::noinline]] static int64_t DocCursorOrigin(int64_t origin, int64_t cursor,
@@ -251,8 +282,9 @@ static void DocScreenCursor(const CDoc &doc, const CTask &task)
   }
 }
 
-static bool DocAdjustPage(const CDocSettings &settings,int32_t &y,
-                          int32_t &page_line)
+template<class Coord>
+static bool DocAdjustPage(const CDocSettings &settings,Coord &y,
+                          int32_t &page_line,bool position=false)
 {
   const int32_t len=settings.page_len;
   if (!len) {
@@ -266,61 +298,70 @@ static bool DocAdjustPage(const CDocSettings &settings,int32_t &y,
     if (page_line>=len)
       page_line%=len;
   }
-  if (settings.header+settings.footer>=len)
-    return false;
-  if (page_line<settings.header) {
-    y+=settings.header-page_line;
+  const bool in_header=page_line<settings.header;
+  if (in_header) {
+    y=Coord(uint64_t(y)+settings.header-page_line);
     page_line=settings.header;
-    return true;
+    // DocRecalc jumps to the next line here. DocRecalcXY also checks the footer.
+    if (!position)
+      return true;
   }
   if (page_line>=len-settings.footer) {
-    y+=settings.footer+settings.header;
+    y=Coord(uint64_t(y)+settings.footer+settings.header);
     page_line=settings.header;
     return true;
   }
-  return false;
+  return in_header;
 }
 
-static void DocRecalcXY(CDoc &doc, const CTask &task, const CDocEntryBase &entry,
-                        int64_t len, int64_t margin_right,
-                        const CDocSettings &settings, int32_t &x, int32_t &y,
-                        int32_t &page_line)
+extern "C" void DocRecalcXYCpp(CDoc &doc,const CDocEntryBase &entry,int64_t len,
+                                int64_t left,int64_t width,int64_t height,
+                                int64_t left_margin,int64_t right_margin,
+                                int64_t x0,int64_t y0,int64_t *out_x,int64_t *out_y)
 {
-  const auto flags = entry.de_flags;
-  const int64_t x0 = doc.line_start_col, y0 = doc.top_line_num;
-  const auto width = task.win_width, height = task.win_height;
-  const auto margin_left = settings.left_margin;
-  if (flags & DOCEF_LEFT_X)
-    x = flags & DOCEF_MARGIN_REL_X ? margin_left : x0;
-  else if (flags & DOCEF_RIGHT_X)
-    x = flags & DOCEF_MARGIN_REL_X ? margin_right - (len - 1)
-                                   : width + x0 - len;
-  else if (flags & DOCEF_CENTER_X)
-    x = flags & DOCEF_MARGIN_REL_X
-            ? ((margin_left + margin_right) >> 1) - (len >> 1)
-            : (width + x0 - len) >> 1;
-
-  auto old_y = y;
-  doc.flags |= DOCF_BWD_MOVEMENT;
-  if (flags & DOCEF_PAGE_REL_Y) {
-    const auto line = uint32_t(entry.page_line_num);
-    if (flags & DOCEF_TOP_Y)
-      y = int32_t(uint32_t(y) - line);
-    else if (flags & DOCEF_BOTTOM_Y)
-      y = int32_t(uint32_t(y) + settings.page_len - line);
-    else if (flags & DOCEF_CENTER_Y)
-      y = int32_t(uint32_t(y) + (settings.page_len >> 1) - line);
-  } else if (flags & DOCEF_TOP_Y)
-    y = y0;
-  else if (flags & DOCEF_BOTTOM_Y)
-    y = height - 1 + y0;
-  else if (flags & DOCEF_CENTER_Y)
-    y = (height >> 1) + y0;
-
-  if (y!=old_y) {
-    page_line=int32_t(uint32_t(page_line)+uint32_t(y)-uint32_t(old_y));
-    DocAdjustPage(settings,y,page_line);
+  const auto flags=entry.de_flags;
+  const auto &settings=entry.settings;
+  int64_t x=*out_x,y=*out_y;
+  if (flags&DOCEF_MARGIN_REL_X) {
+    if (flags&DOCEF_LEFT_X)
+      x=int64_t(uint64_t(left_margin)-left);
+    else if (flags&DOCEF_RIGHT_X)
+      x=int64_t(uint64_t(right_margin)-len+1-left);
+    else if (flags&DOCEF_CENTER_X) {
+      const auto mid=int64_t(uint64_t(right_margin)+left_margin)>>1;
+      x=int64_t(uint64_t(mid)-(len>>1)-left);
+    }
+  } else {
+    if (flags&DOCEF_LEFT_X)
+      x=x0;
+    else if (flags&DOCEF_RIGHT_X)
+      x=int64_t(uint64_t(width)+x0-len);
+    else if (flags&DOCEF_CENTER_X)
+      x=int64_t(uint64_t(width)+x0-len)>>1;
   }
+
+  doc.flags|=DOCF_BWD_MOVEMENT;
+  if (flags&DOCEF_PAGE_REL_Y) {
+    const auto top=uint64_t(y)-entry.page_line_num;
+    if (flags&DOCEF_TOP_Y)
+      y=int64_t(top);
+    else if (flags&DOCEF_BOTTOM_Y)
+      y=int64_t(top+settings.page_len);
+    else if (flags&DOCEF_CENTER_Y)
+      y=int64_t(top+(settings.page_len>>1));
+  } else if (flags&DOCEF_TOP_Y)
+    y=y0;
+  else if (flags&DOCEF_BOTTOM_Y)
+    y=int64_t(uint64_t(height)-1+y0);
+  else if (flags&DOCEF_CENTER_Y)
+    y=int64_t(uint64_t(height>>1)+y0);
+
+  if (y!=*out_y) {
+    doc.page_line_num=int32_t(uint32_t(doc.page_line_num)+uint32_t(y)-uint32_t(*out_y));
+    DocAdjustPage(settings,y,doc.page_line_num,true);
+  }
+  *out_x=x;
+  *out_y=y;
 }
 
 [[gnu::noinline]] static void DocRefreshTag(CDoc &doc, CDocEntryBase &entry)
@@ -410,22 +451,21 @@ static uint64_t DocCharDist(const CDoc &doc,int64_t x,int64_t y)
   return cells <= INT64_MAX / 64 ? uint64_t(cells) * 64 : UINT64_MAX;
 }
 
-[[gnu::noinline]] static CDocEntryBase *DocAddCursor(CDoc &doc, CDocEntryBase &entry,
-                                                   int64_t &len)
+[[gnu::noinline]] static CDocEntryBase *DocAddCursor(CDoc &doc,CDocEntryBase &entry,
+    int64_t &len,int32_t x,int32_t y,int32_t page_line)
 {
   const bool after = entry.Type() == DOCT_TEXT && doc.cur_col >= len;
   if (entry.Type() == DOCT_TEXT && 0 < doc.cur_col && doc.cur_col < len &&
       !(entry.de_flags & ~DOCG_PLAIN_ENTRY) && !(entry.type & DOCG_BL_IV_UL)) {
-    auto *cursor = DocSplitTag(doc, entry, doc.cur_col, DOCT_CURSOR);
+    const auto col=doc.cur_col;
+    auto *cursor=DocSplitTagCpp(doc,entry,col,x,y,DOCT_CURSOR);
     if (cursor)
-      len = StrLen(entry.tag);
+      len=col;
     return cursor;
   }
-  auto *cursor = DocEntryNewBase(doc, DOCT_CURSOR | (entry.type & 0xFFFFFF00));
+  auto *cursor=DocEntryNewBase(doc,DOCT_CURSOR|(entry.type&0xFFFFFF00),
+      entry.de_flags&~(DOCEG_HAS_ARG|DOCEF_REMALLOC_DATA),x,y,page_line);
   if (cursor) {
-    cursor->x = entry.x;
-    cursor->y = entry.y;
-    cursor->page_line_num = entry.page_line_num;
     cursor->settings = entry.settings;
     DocEntryInsert(*cursor, *(after ? entry.next : &entry));
   }
@@ -434,7 +474,7 @@ static uint64_t DocCharDist(const CDoc &doc,int64_t x,int64_t y)
 
 [[gnu::cold, gnu::noinline]]
 static void DocPruneEmptyText(CDoc &doc, CDocEntryBase &entry,
-                              CDocEntryBase *&best_entry, uint32_t &best_col)
+                              CDocEntryBase *&best_entry, int64_t &best_col)
 {
   constexpr auto keep_empty = DOCEF_HOLD | DOCEF_TREE | DOCEF_LST |
                               DOCEF_TAG_CB | DOCEF_DEFINE | DOCEF_AUX_STR |
@@ -602,7 +642,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
   auto *best_entry = &head;
   CDocEntryBase *clear_entry = nullptr;
   CDocEntryBase *added_cursor = nullptr;
-  uint32_t best_col = 0;
+  int64_t best_col = 0;
   uint64_t best_d = INT64_MAX;
   CDocSettings settings;
   MemCpy(&settings, &doc.settings_head, sizeof(settings));
@@ -727,20 +767,24 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
       DocDataFmt(doc, *reinterpret_cast<CDocEntry *>(entry));
       tag_len = DocTagLength(*entry);
     }
-    const bool scrolling_x =
-        (entry->de_flags & (DOCEF_SCROLLING_X | DOCEF_TAG)) ==
-        (DOCEF_SCROLLING_X | DOCEF_TAG);
+    const bool scrolling_x=entry->de_flags&DOCEF_SCROLLING_X;
     int64_t len = scrolling_x
                       ? reinterpret_cast<const CDocEntry *>(entry)->scroll_len
                       : tag_len;
     constexpr auto position = DOCEF_LEFT_X | DOCEF_CENTER_X | DOCEF_RIGHT_X |
                               DOCEF_TOP_Y | DOCEF_CENTER_Y | DOCEF_BOTTOM_Y;
-    if (task && (entry->de_flags & position))
-      DocRecalcXY(doc, *task, *entry, len, right_margin, settings, x,
-                  y, page_line);
+    if (task && (entry->de_flags & position)) {
+      int64_t xx=x,yy=y;
+      doc.page_line_num=page_line;
+      DocRecalcXYCpp(doc,*entry,len,win_left,task->win_width,task->win_height,
+                     win_left+left_margin,win_left+right_margin,x0,y0,&xx,&yy);
+      x=xx;
+      y=yy;
+      page_line=doc.page_line_num;
+    }
     if (full_refresh && task && len > 0 && (doc.flags & DOCF_WORD_WRAP)) {
-      if (auto *newline = DocWordWrapAdd(doc, *entry, len, right_margin, x,
-                                         settings.left_margin)) {
+      if (auto *newline=DocWordWrapAddCpp(doc,*entry,len,win_left,
+                                          right_margin+win_left,x,y)) {
         entry = newline;
         entry->settings = settings;
         type = DOCT_SOFT_NEW_LINE;
@@ -749,7 +793,6 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
     }
     auto *full = reinterpret_cast<CDocEntry *>(entry);
     ++num_entries;
-    entry->de_flags = (entry->de_flags & ~layout_flags) | (doc.flags & layout_flags);
     if (full_refresh) {
       entry->x = x;
       entry->y = y;
@@ -759,12 +802,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
       if (y < doc.min_y)
         doc.min_y = y;
     }
-    uint32_t color = uint32_t(DocColor(*entry, cur_u8_attr)) << 8;
-    entry->type = (entry->type & ~0xFF00u) | color;
-    auto attr =
-        (entry->type & 0xFFFFFF00u) | (uint32_t(doc.flags) & DOCG_BL_IV_UL) |
-        ((uint32_t(settings.shifted_x) & 31) << 16) |
-        ((uint32_t(settings.shifted_y) & 31) << 21);
+    const uint32_t attr=DocTmpAttrCpp(doc,*entry,cur_u8_attr);
     const bool newline = type == DOCT_NEW_LINE || type == DOCT_SOFT_NEW_LINE;
     const bool draw_entry = screen && !(entry->de_flags & DOCEF_DONT_DRAW);
     const bool find_entry =
@@ -774,13 +812,11 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
     const bool border = task && (entry->de_flags & DOCEF_BORDER_PLOT) &&
                         !(task->display_flags & DISPLAYF_NO_BORDER);
     const bool at_cursor = doc.cur_entry == entry;
-    if (at_cursor && type != DOCT_TEXT && !(doc.flags & DOCF_DONT_HIGHLIGHT_CURSOR))
-      attr ^= 0xFF00;
-    entry->settings.final_u32_attr = settings.final_u32_attr = attr;
+    settings.final_u32_attr=attr;
     if (at_cursor) {
       cursor_y=entry->y;
       if ((recalc_flags & RECALCF_ADD_CURSOR) && !added_cursor)
-        added_cursor = DocAddCursor(doc, *entry, len);
+        added_cursor=DocAddCursor(doc,*entry,len,x,y,page_line);
     }
     if (tag_len && (entry->de_flags & (DOCEF_TREE | DOCEF_HAS_BIN) ||
                     type == DOCT_CHECK_BOX || sprite)) {
@@ -1131,7 +1167,7 @@ bool DocRecalc(CDoc &doc, uint64_t recalc_flags)
     if (doc.cur_entry == &head && (recalc_flags & RECALCF_ADD_CURSOR)) {
       // Visiting a cursor inserted after the final tag moves the caret to the head.
       int64_t len = 0;
-      DocAddCursor(doc, head, len);
+      DocAddCursor(doc,head,len,x,y,page_line);
     }
     if (task && (doc.flags & DOCF_SIZE_MIN)) {
       const int64_t border = !(task->display_flags & DISPLAYF_NO_BORDER);

@@ -215,6 +215,11 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:CRILex","Adam/DolDoc/DocCodeToolsLex.UCPP");
   verify_source("MN:EdRIExp","Adam/DolDoc/DocCodeToolsLex.UCPP");
   verify_source("MN:MenuNewSub","Adam/MenuParse.UCPP");
+  for (const char *name:{"DocWordWrapDel","DocRecalcXY","DocSplitTag",
+                         "DocWordWrapAdd","DocTmpAttr","DocRecalc"})
+    verify_source(std::string("MN:")+name,"Doc/Source/Adam/DolDoc/DocRecalc.HC.Z");
+  verify_source("FF:::/Adam/DolDoc/DocRecalc.UCPP,DocTmpAttrCpp","Adam/DolDoc/DocRecalc.UCPP");
+  verify_source("FF:::/Adam/DolDoc/DocRecalc.asm,DocRecalcXYHC","Adam/DolDoc/DocRecalc.asm");
   verify_source("MN:DocCharDist","Adam/DolDoc/DocRecalc.UCPP");
   test.vm.ResetDeadline(90s);
   auto manager_source=[&](const char *name) {

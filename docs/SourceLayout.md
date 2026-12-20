@@ -4013,9 +4013,21 @@ entry, then save the document and return `NULL`.
 enables word wrapping. Text splits at the preceding space when one is
 available within the reference's search range, and the inserted soft
 newline is omitted from serialization. A change in window bounds or
-cursor position permits rejoining the fragments before reflow. Complex
-tag editing and the complete DolDoc wrapping and highlighting rules
-remain pending.
+cursor position permits rejoining the fragments before reflow.
+
+HolyC can call all five helpers from Terry A. Davis's `DocRecalc.HC`.
+`DocSplitTag` uses the caller's coordinates for a cursor, search marker
+or soft break. It copies the settings and page number from the entry
+before the break. The two text fragments own separate tags. The native
+base entry also clears `DOCEF_REMALLOC_DATA` because the short record
+has no data pointer for `DocEntryDel` to free.
+
+`DocRecalcXY` takes the window origin and both absolute margins. Its
+last two arguments point to 64-bit coordinates. `DocTmpAttr` writes the
+color into the entry before applying cursor inversion to the display
+attribute. `make test-doc-recalc-entries` checks these fields and the
+wrap helpers through the HolyC calling convention. Complex tag editing
+and the full range of wrapping and highlighting still need comparisons.
 
 `Compiler/PrsExpNative.UCPP` handles `TK_INS_BIN` as in `PrsExp.HC`. It retains
 the attachment's exact byte length in the generated image and gives
