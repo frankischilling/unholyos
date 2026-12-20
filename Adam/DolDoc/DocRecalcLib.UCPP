@@ -1,22 +1,16 @@
-#include "DolDoc.UHPP"
+#include "DocRecalcLib.UHPP"
 #include "../Gr/GrExt.UHPP"
 #include <bit>
 
-extern "C" int64_t DocMaxCpp(int64_t entries)
+extern "C" int64_t DocCharDistCpp(const CDoc &doc,int64_t x,int64_t y)
 {
-  if (auto *doc = DocPut()) {
-    CDocLock lock(*doc);
-    auto old = doc->max_entries;
-    doc->max_entries = entries;
-    return old;
-  }
-  return 0;
+  return DocCharDist(doc,x,y);
 }
 
-bool DocDelToNum(CDoc &doc, int64_t count)
+extern "C" bool DocDelToNum(CDoc &doc, int64_t count)
 {
   bool removed = false;
-  for (auto *entry = doc.head.next; entry != &doc.head && count-- > 0;) {
+  for (auto *entry = doc.head.next; entry != &doc.head && count > 0; --count) {
     auto *next = entry->next;
     if (!(entry->de_flags & (DOCEF_HOLD | DOCEF_FILTER_SKIP))) {
       if (entry == doc.cur_entry) {
@@ -31,7 +25,7 @@ bool DocDelToNum(CDoc &doc, int64_t count)
   return removed;
 }
 
-void DocDelToEntry(CDoc &doc, CDocEntryBase *clear_entry, bool clear_holds)
+extern "C" void DocDelToEntry(CDoc &doc, CDocEntryBase *clear_entry, uint8_t clear_holds)
 {
   for (auto *entry = doc.head.next; entry != &doc.head;) {
     auto *next = entry->next;
@@ -55,7 +49,7 @@ static int64_t DocDescLen(uint64_t desc)
   return (high_bit + 7) >> 3;
 }
 
-void DocBorderLstDraw(const CDoc &doc)
+extern "C" void DocBorderLstDraw(const CDoc &doc)
 {
   auto *task = doc.win_task;
   int64_t y = -1;
@@ -67,11 +61,11 @@ void DocBorderLstDraw(const CDoc &doc)
 
   CD3I64 saved_scroll;
   WinScrollNullCpp(task, &saved_scroll);
-  const auto attr = uint32_t(task->border_attr) << 8;
   for (auto *tmpl = &doc; tmpl && tmpl->doc_signature == DOC_SIGNATURE_VAL;
        tmpl = tmpl->parent_doc) {
     auto i = DocDescLen(tmpl->desc);
     auto ch = uint64_t(EndianI64Cpp(tmpl->desc << (((8 - i) * 8) & 63)));
+    const auto attr = uint32_t(task->border_attr) << 8;
     while (i-- && y > 0) {
       TextCharCpp(task, true, -1, --y, attr | (ch & 0xFF));
       ch >>= 8;
@@ -119,20 +113,16 @@ extern "C" void DocBottomCpp(CDoc *doc)
   DocRecalc(*doc);
 }
 
-extern "C" void DocCollapseCpp(uint8_t collapse, CDoc *doc)
+extern "C" void DocClearCpp(CDoc *doc, uint8_t clear_holds)
 {
   if (!doc)
     doc = DocPut();
   if (!doc || doc->doc_signature != DOC_SIGNATURE_VAL)
     return;
   CDocLock lock(*doc);
-  for (auto *entry = doc->head.next; entry != &doc->head; entry = entry->next)
-    if (entry->de_flags & DOCEF_TREE) {
-      if (collapse)
-        entry->de_flags |= DOCEF_CHECKED_COLLAPSED;
-      else
-        entry->de_flags &= ~DOCEF_CHECKED_COLLAPSED;
-    }
+  DocBottomCpp(doc);
+  const char *clear = clear_holds ? "$CL+H$" : "$CL$";
+  DocPutS(*doc, clear, clear_holds ? 6 : 4);
   DocRecalc(*doc);
 }
 
@@ -169,17 +159,31 @@ extern "C" bool DocScrollCpp(uint8_t val, CDoc *doc)
   return DocShowFlag<DOCF_NO_SCROLL_BARS>(val,doc);
 }
 
-extern "C" void DocClearCpp(CDoc *doc, uint8_t clear_holds)
+extern "C" void DocCollapseCpp(uint8_t collapse, CDoc *doc)
 {
   if (!doc)
     doc = DocPut();
   if (!doc || doc->doc_signature != DOC_SIGNATURE_VAL)
     return;
   CDocLock lock(*doc);
-  DocBottomCpp(doc);
-  const char *clear = clear_holds ? "$CL+H$" : "$CL$";
-  DocPutS(*doc, clear, StrLen(clear));
+  for (auto *entry = doc->head.next; entry != &doc->head; entry = entry->next)
+    if (entry->de_flags & DOCEF_TREE) {
+      if (collapse)
+        entry->de_flags |= DOCEF_CHECKED_COLLAPSED;
+      else
+        entry->de_flags &= ~DOCEF_CHECKED_COLLAPSED;
+    }
   DocRecalc(*doc);
+}
+
+extern "C" int64_t DocMaxCpp(int64_t entries)
+{
+  if (auto *doc = DocPut()) {
+    auto old = doc->max_entries;
+    doc->max_entries = entries;
+    return old;
+  }
+  return 0;
 }
 
 extern "C" void DocUpdateTaskDocs(CTask *task)

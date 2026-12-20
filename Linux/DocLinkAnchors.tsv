@@ -137,7 +137,7 @@ Dump	Adam/ABlkDev/ADskADump.UCPP	uint8_t *DumpCpp(
 Cmd2MT	Adam/DolDoc/DocMacro.UCPP	static CMacroTmp *Cmd2MT(
 DocWordWrapDel	Adam/DolDoc/DocRecalc.UCPP	static int64_t DocWordWrapDel(
 DocRecalc	Adam/DolDoc/DocRecalc.UCPP	bool DocRecalc(CDoc &doc,
-DocCharDist	Adam/DolDoc/DocRecalc.UCPP	static uint64_t DocCharDist(
+DocCharDist	Adam/DolDoc/DocRecalcLib.UHPP	inline int64_t DocCharDist(
 DocTreeWriteJoin	Kernel/KUtils.asm	HOLYC_CPP DocTreeWriteJoinHC,DocTreeWriteCpp,6
 DocTreeAppendJoin	Kernel/KUtils.asm	HOLYC_CPP DocTreeAppendJoinHC,DocTreeAppendCpp,6
 StrPrint	Kernel/KUtils.asm	HOLYC_PRINT StrPrintHC,StrPrintJoin,2

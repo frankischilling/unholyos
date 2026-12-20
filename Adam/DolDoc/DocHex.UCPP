@@ -1,4 +1,4 @@
-#include "DolDoc.UHPP"
+#include "DocRecalcLib.UHPP"
 #include "../Gr/GrGlbls.UHPP"
 
 constexpr int HEX_ADDRESS_COLS=9;
@@ -31,10 +31,8 @@ static void DocHexFindRow(const CDoc &doc,CDocHexResult &res,int64_t x,
                           int64_t y,int64_t start,int64_t width,int64_t count)
 {
   const auto pos=int64_t(doc.x)-x;
-  const __int128 dy=int64_t(doc.y)-y;
   auto cell=[&](int64_t at,int64_t col) {
-    const __int128 dx=pos-at;
-    const unsigned __int128 distance=(dx*dx+dy*dy)*64;
+    const auto distance=DocCharDist(doc,x+at,y);
     if (distance<res.distance) {
       res.distance=distance;
       res.col=start*3+col;

@@ -630,7 +630,7 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "Cmd2MT\tAdam/DolDoc/DocMacro.UCPP",
                            "DocWordWrapDel\tAdam/DolDoc/DocRecalc.UCPP",
                            "DocRecalc\tAdam/DolDoc/DocRecalc.UCPP",
-                           "DocCharDist\tAdam/DolDoc/DocRecalc.UCPP",
+                           "DocCharDist\tAdam/DolDoc/DocRecalcLib.UHPP",
                            "DocTreeWriteJoin\tKernel/KUtils.asm",
                            "DocTreeAppendJoin\tKernel/KUtils.asm",
                            "StrPrint\tKernel/KUtils.asm",

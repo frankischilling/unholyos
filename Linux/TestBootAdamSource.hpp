@@ -392,7 +392,7 @@ public:
         error << " mismatched winmgr alias";
       throw std::runtime_error(error.str());
     }
-    for (const auto *name : {"DocUpdateTaskDocs", "WinCursorPosSet",
+    for (const auto *name : {"WinCursorPosSet",
                              "ACDFillin", "ACDDef", "ACFillIn", "ACMan",
                              "DocBinDel"})
       Check(adam_bound.contains(name), "An Adam native declaration is unbound");
@@ -400,7 +400,7 @@ public:
           "AExts masked the DrawCtrls definition");
     Check(widget_symbols.contains("EdSprite") && !adam_declarations.contains("EdSprite"),
           "AExts masked the EdSprite definition");
-    for (const auto *name:{"DocDump","DocD","DocRecalc"})
+    for (const auto *name:{"DocDump","DocD","DocRecalc","DocUpdateTaskDocs"})
       Check(popup_symbols.contains(name) && !adam_declarations.contains(name),
             ("AExts masked the "+std::string(name)+" definition").c_str());
     std::cout << "Verified Adam forward declarations " << declared.size()
