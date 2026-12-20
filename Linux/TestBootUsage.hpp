@@ -436,6 +436,7 @@ static void PrintBootUsage(const char *program)
             << " --training-native[-reference] qemu image.iso capture-dir\n"
             << " --ode-steps[-reference] qemu image.iso capture-dir\n"
             << " --matrix-native[-reference] qemu image.iso capture-dir\n"
+            << " --curve-flags[-reference] qemu image.iso [capture-dir]\n"
             << " --curve-native[-reference] qemu image.iso capture-dir\n"
             << " --dc-native[-reference] qemu image.iso capture-dir\n"
             << " --face-native[-reference] qemu image.iso capture-dir\n"

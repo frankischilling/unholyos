@@ -774,6 +774,8 @@ constexpr std::string_view arrow_output =
     "arrow glyphs 89E961B07EC7F577 0F40B14DF3F0EAC5\n"
     "arrow glyphrop 1 1 1 6 9B053996C61C5E16\n";
 
+constexpr std::string_view curve_flags_output =
+    "Curve flags 1BE 1BE 1BE 1BE 1BE 1BE 1BE 1BE 0 FF DONE\n";
 constexpr std::string_view spline_output =
     "spline distance 1445 404301AF155173F2 74\n"
     "spline line 1 8 9122E7FDCDF6497D\n"

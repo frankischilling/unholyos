@@ -38,13 +38,11 @@ static bool LineWalk(int64_t x1, int64_t y1, int64_t z1, int64_t x2, int64_t y2,
   int64_t dx = static_cast<uint64_t>(x2) - x1,
           dy = static_cast<uint64_t>(y2) - y1;
   int64_t dz = static_cast<uint64_t>(z2) - z1;
-  auto adx = AbsI64(dx), ady = AbsI64(dy), adz = AbsI64(dz);
+  // HolyC compares signed magnitudes. NEG leaves INT64_MIN negative.
+  const int64_t adx = AbsI64(dx), ady = AbsI64(dy), adz = AbsI64(dz);
   const bool x_axis = adx >= ady && adx >= adz;
   const bool y_axis = ady > adx && ady >= adz;
-  auto distance = x_axis ? adx : y_axis ? ady : adz;
-  if (distance > INT64_MAX)
-    return false;
-  auto d = static_cast<int64_t>(distance);
+  int64_t d = x_axis ? adx : y_axis ? ady : adz;
   if (d) {
     dx = x_axis ? (dx < 0 ? -GR_SCALE : GR_SCALE) : GrFixed32(dx) / d;
     dy = y_axis ? (dy < 0 ? -GR_SCALE : GR_SCALE) : GrFixed32(dy) / d;
@@ -63,14 +61,15 @@ static bool LineWalk(int64_t x1, int64_t y1, int64_t z1, int64_t x2, int64_t y2,
     dz *= static_cast<uint64_t>(step);
     d /= step;
   }
-  // A unit step always changes the high word on the dominant axis.
-  // The final fractional point can still fall short on a different axis.
-  if (plot.holyc && step == 1 && start >= 0 && start < d) {
+  // The major coordinate advances by step modulo 2^32. Zero keeps
+  // the original increments, but only step 1 plots an extra endpoint.
+  if (plot.holyc && start >= 0 && start < d && (!step || uint32_t(step))) {
     CGrLineRun run{fx,       fy,     fz, dx, dy, dz, uint64_t(d - start) + 1,
                    plot.aux, plot.fp};
     if (!GrLinePoints(&run))
       return false;
-    return (int32_t(run.x >> 32) == x2 && int32_t(run.y >> 32) == y2 &&
+    return step != 1 ||
+           (int32_t(run.x >> 32) == x2 && int32_t(run.y >> 32) == y2 &&
             int32_t(run.z >> 32) == z2) ||
            plot(x2, y2, z2);
   }
@@ -450,26 +449,26 @@ bool BSpline3(CDC *dc, const CD3I32 *ctrl, int64_t cnt, GrLinePlotFn fp_plot, bo
       reinterpret_cast<uintptr_t>(fp_plot),false},closed);
 }
 
-extern "C" bool Bezier2Cpp(uintptr_t aux, const CD3I32 *ctrl, uintptr_t fp_plot, bool first)
+extern "C" bool Bezier2Cpp(uintptr_t aux, const CD3I32 *ctrl, uintptr_t fp_plot, uint64_t first)
 {
-  return BezierWalk<2>(ctrl,{aux,fp_plot,true},first);
+  return BezierWalk<2>(ctrl,{aux,fp_plot,true},uint8_t(first) != 0);
 }
 
-extern "C" bool Bezier3Cpp(uintptr_t aux, const CD3I32 *ctrl, uintptr_t fp_plot, bool first)
+extern "C" bool Bezier3Cpp(uintptr_t aux, const CD3I32 *ctrl, uintptr_t fp_plot, uint64_t first)
 {
-  return BezierWalk<3>(ctrl,{aux,fp_plot,true},first);
+  return BezierWalk<3>(ctrl,{aux,fp_plot,true},uint8_t(first) != 0);
 }
 
 extern "C" bool BSpline2Cpp(uintptr_t aux, const CD3I32 *ctrl, int64_t cnt,
-                            uintptr_t fp_plot, bool closed)
+                            uintptr_t fp_plot, uint64_t closed)
 {
-  return BSplineWalk<2>(ctrl,cnt,{aux,fp_plot,true},closed);
+  return BSplineWalk<2>(ctrl,cnt,{aux,fp_plot,true},uint8_t(closed) != 0);
 }
 
 extern "C" bool BSpline3Cpp(uintptr_t aux, const CD3I32 *ctrl, int64_t cnt,
-                            uintptr_t fp_plot, bool closed)
+                            uintptr_t fp_plot, uint64_t closed)
 {
-  return BSplineWalk<3>(ctrl,cnt,{aux,fp_plot,true},closed);
+  return BSplineWalk<3>(ctrl,cnt,{aux,fp_plot,true},uint8_t(closed) != 0);
 }
 
 extern "C" int64_t Mat4x4Dot(const int64_t *row, const int64_t *col);
