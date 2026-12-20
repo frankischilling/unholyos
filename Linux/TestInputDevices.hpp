@@ -736,7 +736,7 @@ constexpr std::string_view time_clock_output =
     "Make Directory:~/TimeClock\n"
     "After Loading, type $GREEN$PunchIn;$FG$, $GREEN$PunchOut;$FG$ or $GREEN$TimeRep;$FG$\n"
     "You might want to make PLUGINS for hot keys.\n\n\n"
-    ". . . . ERROR: File not found: \"~/TimeClock/TimeFile.DATA.Z\".\n"
+    "&FileRead &TimeFileRead &TimeClockProbe <top-level> ERROR: File not found: \"~/TimeClock/TimeFile.DATA.Z\".\n"
     "$RED$IN  02/26/24 06:00:00:$FG$\nbegin\nwork\n"
     "$RED$OUT 02/26/24 07:30:00:$FG$\nend\n"
     "$RED$Week Total:01:30:00$FG$\n"
@@ -745,6 +745,17 @@ constexpr std::string_view time_clock_output =
     "$RED$Week Total:01:30:00$FG$\n"
     "$BK,1$Already Punched-Out$BK,0$\n"
     "TimeClock probe 1F\n";
+
+static void CheckTimeClockOutput(std::string_view serial)
+{
+  // The top-level call has no name. FunSegFind selects the nearest symbol
+  // below its address, which varies with memory layout.
+  static const std::regex caller(
+      R"((&FileRead &TimeFileRead &TimeClockProbe )(&?[A-Za-z_][A-Za-z_0-9]*|\.|0x[0-9A-F]+) ERROR:)");
+  const auto actual=ProgramTextOutput(serial,"/TimeClockProbe.HC",'1');
+  if (std::regex_replace(actual,caller,"$1<top-level> ERROR:")!=time_clock_output)
+    throw std::runtime_error("TimeClock probe output differed\n"+actual);
+}
 
 constexpr std::string_view matrix_output =
     "matrix pi 400921FB54442D18\n"
