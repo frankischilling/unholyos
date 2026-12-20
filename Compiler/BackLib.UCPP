@@ -516,6 +516,29 @@ const void *RipSymbol(const CIntermediateCode *code,uint32_t index,bool aot)
   return var->flags&GVF_ALIAS?static_cast<const void *>(var->data_addr):var;
 }
 
+// OptPass4.HC folds fixed destinations into ICF_BY_VAL. RIP is relative
+// to the end of the instruction, including any trailing immediate.
+bool FixedDestination(CCodeOut &out,const CIntermediateCode *code,
+                      const CIntermediateCode &target,CBranchMemory &mem,unsigned suffix)
+{
+  if (target.code!=IC_DEREF || target.local_reg)
+    return false;
+  COptAddress address=target.address;
+  if (!address.valid)
+    OptAddress(code,target.left,address);
+  if (address.index!=NO_IC)
+    return false;
+  if (FrameAddress(address)) {
+    mem={{5,16,0,address.disp},nullptr};
+    return true;
+  }
+  const auto *symbol=RipSymbol(code,address.valid?address.base:target.left,out.AOT());
+  if (!symbol || !out.RipAddressable(symbol,address.disp,suffix))
+    return false;
+  mem={{CMEM_RIP,16,0,address.disp},symbol};
+  return true;
+}
+
 bool DirectAddress(const CIntermediateCode *code,const CIntermediateCode &node,
                     CDirectAddress &direct)
 {

@@ -540,6 +540,10 @@ constexpr char frame_layout_output[]=
 constexpr char frame_layout_module_output[]=
     "Frame layout 8 120 128 32776\nFrame flags 0 13\n"
     "Frame code EC8B4855 C35D 80EC8148\nFrame DONE\n";
+constexpr char rax_pointer_output[]=
+    "RP store FF\nRP update 3FF\nRP math FF\nRP indirect 3FFF DONE\n";
+constexpr CTextProbe rax_pointer_probe{
+    "rax-pointer","/RaxPointerProbe.HC","","RP store ","DONE",rax_pointer_output,{},true};
 constexpr char rax_store_output[]=
     "RW global 1 1\nRW static 1 0\nRW frame 1 0\nRW pointer 0 0\n"
     "RW array 1 0\nRW narrow 1 1\nRW used 1 1\nRW float 1 1 DONE\n";
@@ -705,6 +709,8 @@ constexpr CTextProbe processor_services_probes[]{
      "RR self ", "DONE", recursive_call_output, {}, true},
     {"register-immediate", "/RegisterImmediateProbe.HC", "/RegisterImmediateProbe.BIN.Z",
      "IR small ", "DONE", register_immediate_output, {}, true},
+    {"rax-pointer", "/RaxPointerProbe.HC", "/RaxPointerProbe.BIN.Z",
+     "RP store ", "DONE", rax_pointer_output, {}, true},
     {"rax-store", "/RaxStoreProbe.HC", "/RaxStoreProbe.BIN.Z",
      "RW global ", "DONE", rax_store_output, {}, true},
     {"frame-rax-store", "/FrameRaxStoreProbe.HC", "/FrameRaxStoreProbe.BIN.Z",
@@ -830,6 +836,7 @@ constexpr CTextProbe processor_services_reference_probes[]{
      "RR self ", "DONE", recursive_call_output, {}, true},
     {"register-immediate", "/RegisterImmediateProbe.HC", "",
      "IR small ", "DONE", register_immediate_output, {}, true},
+    rax_pointer_probe,
     {"rax-store", "/RaxStoreProbe.HC", "",
      "RW global ", "DONE", rax_store_output, {}, true},
     {"frame-rax-store", "/FrameRaxStoreProbe.HC", "",

@@ -8145,6 +8145,16 @@ narrow assignment leaves the full RAX value intact. A consumed
 assignment loads the stored value at its declared width. Assigning
 to F64 converts the incoming integer before the store.
 
+For `GetRAX` through a pointer, `BackCNative.UCPP` keeps a register
+base, scaled index and displacement in the memory operand. It can also
+load a pointer from a fixed stack slot or global field without changing
+RAX. This covers the store through `dbg.mp_crash` in Terry A. Davis's
+`Kernel/KInts.HC::IntDivZero`. `BackA.UCPP` uses the same address for the
+read and write of a compound assignment. `RaxPointerProbe.HC` checks the
+stored bytes and the value left in RAX separately. An index read from
+a second stack slot still follows the computed-address path, as in
+`RaxStoreProbe.HC::RaxStorePointer`.
+
 `BackLib.HC::ICMov` also stores integer literals directly in fixed
 destinations. The RIP displacement accounts for the one, two or four
 immediate bytes that follow it. An eight-byte value outside the signed

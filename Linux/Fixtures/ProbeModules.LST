@@ -62,6 +62,7 @@ ArgumentLiteralProbe
 GlobalOperandProbe
 StackOperandProbe
 FrameLayoutProbe
+RaxPointerProbe
 RaxStoreProbe
 FrameRaxStoreProbe
 FrameImmediateProbe

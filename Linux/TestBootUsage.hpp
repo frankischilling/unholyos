@@ -273,6 +273,7 @@ static void PrintBootUsage(const char *program)
             << " --doc-widget-controls[-reference] qemu image.iso [capture-dir]\n"
             << " --sprite-resource-actions[-reference] qemu image.iso [capture-dir]\n"
             << " --uasm[-reference] qemu image.iso [capture-dir]\n"
+            << " --rax-pointer-reference qemu image.iso [capture-dir]\n"
             << " --uasm-rows[-reference] qemu image.iso [capture-dir]\n"
             << " --uasm-order[-reference] qemu image.iso [capture-dir]\n"
             << " --uasm-listing[-reference] qemu image.iso [capture-dir]\n"
