@@ -488,26 +488,31 @@ extern "C" char *LexFirstRemCpp(CCmpCtrl &cc, const uint8_t *marker, int64_t *le
 
 static int64_t LexEnd(CCmpCtrl &cc, int64_t token)
 {
-  // The lexer exposes the next character and its line before returning.
-  LexGetChar(cc);
-  cc.flags |= CCF_USE_LAST_U16;
+  // Reading a saved character would only clear the flag we set here.
+  if (!(cc.flags&CCF_USE_LAST_U16)) {
+    LexGetChar(cc);
+    cc.flags|=CCF_USE_LAST_U16;
+  }
   return cc.token = token;
 }
 
-static bool DecDigit(int64_t ch)
+[[gnu::always_inline]] static inline bool LexBit(const uint32_t *map,int64_t ch)
 {
-  return '0' <= ch && ch <= '9';
+  return map[ch>>5]&(uint32_t{1}<<(ch&31));
 }
 
-static int64_t HexDigit(int64_t ch)
+static int64_t LexUpper(int64_t ch)
 {
-  if (DecDigit(ch))
-    return ch - '0';
-  if ('A' <= ch && ch <= 'F')
-    return ch - 'A' + 10;
-  if ('a' <= ch && ch <= 'f')
-    return ch - 'a' + 10;
-  return -1;
+  return ch>='a' && ch<='z' ? ch-'a'+'A' : ch;
+}
+
+static bool LexHexDigit(CCmpCtrl &cc,uint64_t &value)
+{
+  const auto ch=LexUpper(LexGetChar(cc));
+  if (!LexBit(char_bmp_hex_numeric,ch))
+    return false;
+  value=(value<<4)+(ch<='9'?ch-'0':ch-'A'+10);
+  return true;
 }
 
 static int64_t LexInteger(CCmpCtrl &cc, uint64_t value)
@@ -520,7 +525,7 @@ static int64_t LexInteger(CCmpCtrl &cc, uint64_t value)
 static int64_t LexFloat(CCmpCtrl &cc, uint64_t value, int64_t ch)
 {
   uint64_t places = 0, exponent = 0;
-  for (; DecDigit(ch); ch = LexGetChar(cc)) {
+  for (;LexBit(char_bmp_dec_numeric,ch);ch=LexGetChar(cc)) {
     value = value * 10 + (ch - '0');
     ++places;
   }
@@ -529,7 +534,7 @@ static int64_t LexFloat(CCmpCtrl &cc, uint64_t value, int64_t ch)
     bool negative = ch == '-';
     if (negative)
       ch = LexGetChar(cc);
-    for (; DecDigit(ch); ch = LexGetChar(cc))
+    for (;LexBit(char_bmp_dec_numeric,ch);ch=LexGetChar(cc))
       exponent = exponent * 10 + (ch - '0');
     if (negative)
       exponent = 0 - exponent;
@@ -544,18 +549,17 @@ static int64_t LexFloat(CCmpCtrl &cc, uint64_t value, int64_t ch)
 static int64_t LexNumber(CCmpCtrl &cc, int64_t ch)
 {
   uint64_t value = ch - '0';
-  ch = LexGetChar(cc);
-  if (ch == 'X' || ch == 'x') {
-    for (int64_t digit; (digit = HexDigit(LexGetChar(cc))) >= 0;)
-      value = (value << 4) + digit;
+  ch=LexUpper(LexGetChar(cc));
+  if (ch=='X') {
+    while (LexHexDigit(cc,value)) {}
     return LexInteger(cc, value);
   }
-  if (ch == 'B' || ch == 'b') {
+  if (ch=='B') {
     while ((ch = LexGetChar(cc)) == '0' || ch == '1')
       value = (value << 1) + (ch - '0');
     return LexInteger(cc, value);
   }
-  while (DecDigit(ch)) {
+  while (LexBit(char_bmp_dec_numeric,ch)) {
     value = value * 10 + (ch - '0');
     ch = LexGetChar(cc);
   }
@@ -593,15 +597,9 @@ static uint8_t LexEscape(CCmpCtrl &cc)
     return '\t';
   case 'x':
   case 'X': {
-    uint8_t value = 0;
-    for (int i = 0; i < 2; ++i) {
-      int64_t digit = HexDigit(LexGetChar(cc));
-      if (digit < 0) {
-        cc.flags |= CCF_USE_LAST_U16;
-        break;
-      }
-      value = (value << 4) + digit;
-    }
+    uint64_t value=0;
+    if (!LexHexDigit(cc,value) || !LexHexDigit(cc,value))
+      cc.flags|=CCF_USE_LAST_U16;
     return value;
   }
   default:
@@ -685,46 +683,52 @@ extern "C" int64_t LexInStrCpp(CCmpCtrl &cc,char *buf,int64_t size,uint8_t *done
   return i;
 }
 
+static bool LexSetString(CCmpCtrl &cc,const char *src,size_t size)
+{
+  // The previous token's block is available to this allocation.
+  Free(const_cast<char *>(cc.cur_str));
+  auto *str=MAlloc(size,CurrentTask()->data_heap);
+  cc.cur_str=reinterpret_cast<char *>(str);
+  if (!str) {
+    cc.cur_str_len=0;
+    return false;
+  }
+  MemCpy(str,src,size);
+  cc.cur_str_len=size;
+  return true;
+}
+
 static int64_t LexString(CCmpCtrl &cc)
 {
   cc.flags|=CCF_IN_QUOTES;
   char buf[STR_LEN];
   uint8_t done;
-  size_t size=LexInStrCpp(cc,buf,sizeof(buf),&done);
-  char *str;
-  if (done) {
-    str=reinterpret_cast<char *>(MAlloc(size,CurrentTask()->data_heap));
-    if (str)
-      MemCpy(str,buf,size);
-  } else {
-    CLexBuffer text;
-    for (;;) {
-      if (!text.Append(buf,size)) {
-        cc.flags&=~CCF_IN_QUOTES;
-        return cc.token=TK_ERROR;
-      }
-      if (done)
-        break;
-      size=LexInStrCpp(cc,buf,sizeof(buf),&done);
+  size_t size=0;
+  char *text=nullptr;
+  do {
+    const size_t count=LexInStrCpp(cc,buf,sizeof(buf),&done);
+    auto *next=reinterpret_cast<char *>(MAlloc(size+count,CurrentTask()->data_heap));
+    if (!next) {
+      Free(text);
+      cc.flags&=~CCF_IN_QUOTES;
+      return cc.token=TK_ERROR;
     }
-    size=text.Size();
-    str=text.TakeString();
-  }
-  cc.flags &= ~CCF_IN_QUOTES;
-  if (!str)
-    return cc.token = TK_ERROR;
-  Free(const_cast<char *>(cc.cur_str));
-  cc.cur_str_len = size;
-  cc.cur_str = str;
-  return LexEnd(cc, TK_STR);
+    if (text) {
+      MemCpy(next,text,size);
+      Free(text);
+    }
+    MemCpy(next+size,buf,count);
+    size+=count;
+    text=next;
+  } while (!done);
+  const bool okay=LexSetString(cc,text,size);
+  Free(text);
+  cc.flags&=~CCF_IN_QUOTES;
+  return okay ? LexEnd(cc,TK_STR) : (cc.token=TK_ERROR);
 }
 
-static bool LexBit(const uint32_t *map, int64_t ch)
-{
-  return map[ch >> 5] & (uint32_t{1} << (ch & 31));
-}
-
-static size_t LexSkipBuffered(CCmpCtrl &cc,const uint32_t *map,size_t limit)
+[[gnu::always_inline]] static inline size_t LexSkipBuffered(
+    CCmpCtrl &cc,const uint32_t *map,size_t limit,char *dst=nullptr)
 {
   const auto *start=cc.cur_buf_ptr;
   if (!start || (cc.flags&CCF_USE_LAST_U16) || (cc.opts&OPTF_ECHO))
@@ -735,6 +739,8 @@ static size_t LexSkipBuffered(CCmpCtrl &cc,const uint32_t *map,size_t limit)
     // LexGetChar handles controls, the end of a buffer and echoed text.
     if (ch<' ' || !LexBit(map,ch))
       break;
+    if (dst)
+      *dst++=*p;
   }
   if (p!=start) {
     cc.cur_buf_ptr=p;
@@ -766,24 +772,24 @@ static int64_t LexScriptChar(int64_t ch)
 static int64_t LexIdent(CCmpCtrl &cc, int64_t ch, bool raw)
 {
   char buf[STR_LEN];
-  size_t size = 0;
-  do {
-    if (size == sizeof(buf) - 1)
-      return LexLimitError(cc, raw, "Ident limited to STR_LEN chars at ");
-    int64_t script = LexScriptChar(ch);
-    buf[size++] = static_cast<char>(script ? script : ch);
-    const auto *rest=cc.cur_buf_ptr;
-    const auto count=LexSkipBuffered(cc,cc.char_bmp_alpha_numeric,sizeof(buf)-1-size);
-    if (count) {
-      MemCpy(buf+size,rest,count);
-      size+=count;
-    }
-    ch = LexGetChar(cc);
-  } while (LexBit(cc.char_bmp_alpha_numeric, ch) || LexScriptChar(ch));
-  if (ch)
+  size_t size=0;
+  if (auto script=LexScriptChar(ch))
+    ch=script;
+  for (;;) {
+    buf[size++]=static_cast<char>(ch);
+    size+=LexSkipBuffered(cc,cc.char_bmp_alpha_numeric,sizeof(buf)-size,buf+size);
+    if (size==sizeof(buf))
+      return LexLimitError(cc,raw,"Ident limited to STR_LEN chars at ");
+    if (!(ch=LexGetChar(cc)))
+      break;
+    if (LexBit(cc.char_bmp_alpha_numeric,ch))
+      continue;
+    if ((ch=LexScriptChar(ch)))
+      continue;
     cc.flags |= CCF_USE_LAST_U16;
+    break;
+  }
   buf[size++] = 0;
-  auto *heap = CurrentTask()->data_heap;
   if (!raw) {
     auto *locals = cc.htc.local_var_lst;
     cc.local_var_entry = locals ? MemberFind(buf, &locals->cls) : nullptr;
@@ -797,6 +803,7 @@ static int64_t LexIdent(CCmpCtrl &cc, int64_t ch, bool raw)
     if (entry && (entry->type & HTT_DEFINE_STR) &&
         !(cc.flags & CCF_NO_DEFINES)) {
       auto *define = reinterpret_cast<const CHashDefineStr *>(entry);
+      auto *heap=CurrentTask()->data_heap;
       auto *src = StrNew(define->data, heap);
       if (!src || !LexIncludeStr(cc, StrNew(blkdev.tmp_filename, heap), src,
                                  LFSF_DEFINE))
@@ -805,12 +812,8 @@ static int64_t LexIdent(CCmpCtrl &cc, int64_t ch, bool raw)
     }
     cc.hash_entry = entry;
   }
-  auto *name = StrNew(buf, heap);
-  if (!name)
+  if (!LexSetString(cc,buf,size))
     return cc.token = TK_ERROR;
-  Free(const_cast<char *>(cc.cur_str));
-  cc.cur_str = name;
-  cc.cur_str_len = size;
   return LexEnd(cc, TK_IDENT);
 }
 
@@ -822,7 +825,7 @@ static int64_t LexDot(CCmpCtrl &cc)
     cc.flags &= ~CCF_LAST_WAS_DOT;
   } else {
     int64_t ch = LexGetChar(cc);
-    if (DecDigit(ch))
+    if ('0'<=ch && ch<='9')
       return LexFloat(cc, 0, ch);
     if (ch != '.') {
       cc.flags |= CCF_USE_LAST_U16;
@@ -860,14 +863,15 @@ static bool LexBlockComment(CCmpCtrl &cc)
 static int64_t LexToken(CCmpCtrl &cc, bool raw)
 {
   while (int64_t ch = LexGetChar(cc)) {
-    if (LexScriptChar(ch) || (LexBit(char_bmp_alpha, ch) &&
-                              (ch != '@' || !(cc.flags & CCF_KEEP_AT_SIGN)))) {
+    if (LexScriptChar(ch) || ('A'<=ch && ch<='Z') || ('a'<=ch && ch<='z') ||
+        ch=='_' || (ch>=128 && ch<=255) ||
+        (ch=='@' && !(cc.flags&CCF_KEEP_AT_SIGN))) {
       int64_t token = LexIdent(cc, ch, raw);
       if (token != LEX_RESCAN)
         return token;
       continue;
     }
-    if (DecDigit(ch))
+    if ('0'<=ch && ch<='9')
       return LexNumber(cc, ch);
     switch (ch) {
     case '\n':

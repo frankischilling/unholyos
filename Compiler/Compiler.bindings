@@ -998,9 +998,10 @@ import data adam_task adam_task
 import data blkdev blkdev
 import data SYS_PROGRESSES sys_progresses
 import data blkdev_text_attr blkdev_text_attr
-import data char_bmp_alpha char_bmp_alpha
 import data char_bmp_alpha_numeric char_bmp_alpha_numeric
 import data char_bmp_alpha_numeric_no_at char_bmp_alpha_numeric_no_at
+import data char_bmp_dec_numeric char_bmp_dec_numeric
+import data char_bmp_hex_numeric char_bmp_hex_numeric
 import data char_bmp_displayable char_bmp_displayable
 import data char_bmp_printable char_bmp_printable
 import data char_bmp_safe_dollar char_bmp_safe_dollar

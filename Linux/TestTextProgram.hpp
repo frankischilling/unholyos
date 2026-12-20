@@ -896,7 +896,9 @@ static int TestLexQueryProbe(int argc, char **argv, std::string_view mode)
         {"lex-tail","/LexTailProbe.HC","","Lex tail ",
          "DONE","Lex tail 7F DONE\n",{},true,"B:/LexTailProbe.HC"},
         {"lex-index","/LexIndexProbe.HC","","Lex index ",
-         "DONE","Lex index 3F DONE\n",{},true,"B:/LexIndexProbe.HC"}};
+         "DONE","Lex index 3F DONE\n",{},true,"B:/LexIndexProbe.HC"},
+        {"lex-tokens","/LexTokenProbe.HC","","Lex tokens ",
+         "DONE","Lex tokens 1F FF 7 DONE\n",{},true,"B:/LexTokenProbe.HC"}};
     const CModuleFile sources[]{
         {fs::absolute("Linux/Fixtures/LexLiteralProbe.HC"),
          "LexLiteralProbe.HC","lex-literal-source"},
@@ -905,7 +907,9 @@ static int TestLexQueryProbe(int argc, char **argv, std::string_view mode)
         {fs::absolute("Linux/Fixtures/LexTailProbe.HC"),
          "LexTailProbe.HC","lex-tail-source"},
         {fs::absolute("Linux/Fixtures/LexIndexProbe.HC"),
-         "LexIndexProbe.HC","lex-index-source"}};
+         "LexIndexProbe.HC","lex-index-source"},
+        {fs::absolute("Linux/Fixtures/LexTokenProbe.HC"),
+         "LexTokenProbe.HC","lex-tokens-source"}};
     return TestTextProgram(argc,argv,reference,probes,
                            reference ? std::span<const CModuleFile>{sources} :
                                        std::span<const CModuleFile>{});
