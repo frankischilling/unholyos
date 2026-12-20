@@ -142,6 +142,29 @@ constexpr JobHeaders::CBinding reports[]{
     {"SizeRep1","LineRep.HC,55","Cmd Line (Typically)",FF_RET1,2,false},
     {"SizeRep2","LineRep.HC,75","Cmd Line (Typically)",FF_RET1,2,false},
     {"SizeRep","LineRep.HC,91","Cmd Line (Typically)",FF_RET1,2,true},
+    {"PopUpDiffMenu","Diff.HC,9","Cmd Line (Typically)",0,0,false},
+    {"DiffEntriesCompare","Diff.HC,24","Cmd Line (Typically)",FF_RET1,2,false},
+    {"DiffSel","Diff.HC,37","Cmd Line (Typically)",FF_RET1,10,false},
+    {"DiffSub","Diff.HC,143","Cmd Line (Typically)",FF_RET1,12,false},
+    {"DiffBins","Diff.HC,220","Cmd Line (Typically)",FF_RET1,2,false},
+    {"ZRepCompare","Diff.HC,316","Cmd Line (Typically);Info",FF_RET1,2,false},
+    {"PopUpFindMenu","Find.HC,10","Cmd Line (Typically)",0,0,false},
+    {"FindFile","Find.HC,26","Cmd Line (Typically)",FF_RET1,4,false},
+    {"MGFind","Merge.HC,3","Cmd Line (Typically)",FF_RET1,2,false},
+    {"Merge2","Merge.HC,13","Cmd Line (Typically)",FF_RET1,4,false},
+    {"LinkChkDoc","LinkChk.HC,3","Debugging;Cmd Line (Typically)",FF_RET1,2,false},
+    {"LinkChkFile","LinkChk.HC,39","Debugging;Cmd Line (Typically)",FF_RET1,2,false},
+    {"DEPtrCompare","StrUtils.HC,3","Cmd Line (Typically)",FF_RET1,2,false},
+    {"DocWordsFile","StrUtils.HC,72","Cmd Line (Typically)",FF_RET1,3,false},
+    {"LongLinesFile","StrUtils.HC,122","Cmd Line (Typically)",FF_RET1,2,false},
+    {"SUFile","StrUtils.HC,156","Cmd Line (Typically)",FF_RET1,3,false},
+    {"CursorRemFile","DocUtils.HC,3","DolDoc/Cmd Line (Typically)",FF_RET1,1,false},
+    {"CollapseFile","DocUtils.HC,22","DolDoc/Cmd Line (Typically)",FF_RET1,2,false},
+    {"DocOptEntry","DocUtils.HC,44","DolDoc/Cmd Line (Typically)",FF_RET1,3,false},
+    {"DocOptDoc","DocUtils.HC,92","DolDoc/Cmd Line (Typically)",FF_RET1,2,false},
+    {"DocOptFile","DocUtils.HC,119","DolDoc/Cmd Line (Typically)",FF_RET1,2,false},
+    {"DocOptLst","DocUtils.HC,130","DolDoc/Cmd Line (Typically)",FF_RET1,2,false},
+    {"TXTPutS","ToTXT.HC,3","DolDoc/Conversion",FF_RET1,3,false},
     {"Diff","Diff.HC,237","Cmd Line (Typically)",FF_RET1,3,true},
     {"ZipRep","Diff.HC,320","Cmd Line (Typically);Info",FF_RET1,3,true},
     {"Find","Find.HC,145","Cmd Line (Typically)",FF_RET1,4,true},
@@ -192,13 +215,45 @@ constexpr JobHeaders::CBinding images[]{
     {"RedSeaISO9660","DskISORedSea.HC,48","File/CD DVD",FF_RET1,2,false},
     {"RedSeaISOPass1","DskISORedSea.HC,119","File/CD DVD",FF_RET1,1,false},
     {"RedSeaISO","DskISORedSea.HC,136","File/CD DVD",FF_RET1,3,true}};
+struct CUtilityDefine {const char *name,*source,*value;};
+constexpr CUtilityDefine utility_defines[]{
+    {"DS_USE_FILE1","Diff.HC,3","0"},
+    {"DS_USE_FILE2","Diff.HC,4","1"},
+    {"DS_REMAINDER_1","Diff.HC,5","2"},
+    {"DS_REMAINDER_2","Diff.HC,6","3"},
+    {"DS_ABORT_FILE","Diff.HC,7","4"},
+    {"DF_MODIFIED","Diff.HC,29","0x01"},
+    {"DF_DONT_MODIFIED","Diff.HC,30","0x02"},
+    {"DF_REMAINDER_ALL_FILE1","Diff.HC,31","0x04"},
+    {"DF_REMAINDER_ALL_FILE2","Diff.HC,32","0x08"},
+    {"DF_ABORT_FILE","Diff.HC,33","0x10"},
+    {"DF_ABORT_ALL_FILES","Diff.HC,34","0x20"},
+    {"DF_NO_MORE_PMTS_THIS_FILE","Diff.HC,35","0x40"},
+    {"FND_REPLACE","Find.HC,3","0"},
+    {"FND_SKIP","Find.HC,4","1"},
+    {"FND_ALL","Find.HC,5","2"},
+    {"FND_ED","Find.HC,6","3"},
+    {"FND_ABORT_FILE","Find.HC,7","4"},
+    {"FND_SKIP_FILE","Find.HC,8","5"},
+};
+
 constexpr auto count=std::size(bindings)+std::size(paths)+std::size(commands)+
+                     std::size(utility_defines)+
                      std::size(reports)+std::size(checks)+std::size(images)+3; // CPlannedDrv and two defines
 
-inline void PartitionDefine(CMonitor &vm,const std::array<uint64_t,11> &def,
-                            std::set<std::string> &symbols)
+inline void DiskDefine(CMonitor &vm,const std::array<uint64_t,11> &def,
+                       std::set<std::string> &symbols)
 {
   const auto name=ReadGuestName(vm,def[1]);
+  for (const auto &item:utility_defines)
+    if (item.name==name) {
+      Check(uint32_t(def[2])==HTT_DEFINE_STR && !def[9] && def[10]==UINT64_MAX &&
+            ReadGuestName(vm,def[3])==std::string("FL:::/Adam/Opt/Utils/")+item.source &&
+            ReadGuestName(vm,def[4])=="Cmd Line (Typically)" &&
+            ReadGuestName(vm,def[8])==item.value && symbols.insert(name).second,
+            ("Invalid utility definition "+name).c_str());
+      return;
+    }
   const bool round=name=="ROUND_DRV_TO";
   Check((round || name=="DRV_HEADER") && uint32_t(def[2])==HTT_DEFINE_STR &&
             ReadGuestName(vm,def[3])==(round ? "FL:::/Adam/ABlkDev/DskPrt.HC,3" :

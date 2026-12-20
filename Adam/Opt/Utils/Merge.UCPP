@@ -6,7 +6,7 @@ extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 constexpr uint64_t FUF_DIFF = 2;
 constexpr int64_t CDATE_FREQ = 49710;
 
-static CDirEntry *MGFind(const CDirEntry &needle_entry, CDirEntry *haystack_lst)
+extern "C" CDirEntry *MGFindCpp(const CDirEntry &needle_entry, CDirEntry *haystack_lst)
 {
   for (; haystack_lst; haystack_lst = haystack_lst->next)
     if (!StrCmpCpp(reinterpret_cast<const uint8_t *>(needle_entry.name),
@@ -15,16 +15,16 @@ static CDirEntry *MGFind(const CDirEntry &needle_entry, CDirEntry *haystack_lst)
   return nullptr;
 }
 
-static void Merge2(CDirEntry *tmpde1, CDirEntry *tmpde2, uint64_t fuf_flags,
-                   int64_t &df_flags)
+extern "C" void Merge2Cpp(CDirEntry *tmpde1,CDirEntry *tmpde2,
+                          const uint64_t &fuf_flags,int64_t &df_flags)
 {
   for (; tmpde1 && !(df_flags & DF_ABORT_ALL_FILES); tmpde1 = tmpde1->next) {
-    auto *tmpde = MGFind(*tmpde1, tmpde2);
+    auto *tmpde = MGFindCpp(*tmpde1, tmpde2);
     const uint64_t name = reinterpret_cast<uintptr_t>(tmpde1->full_name);
     if (!tmpde)
       PrintCpp("$BROWN$Does Not Exist:%s$FG$\n", 1, &name);
     else if (tmpde1->attr & RS_ATTR_DIR)
-      Merge2(tmpde1->sub, tmpde->sub, fuf_flags, df_flags);
+      Merge2Cpp(tmpde1->sub, tmpde->sub, fuf_flags, df_flags);
     else {
       const auto dt1 = int64_t(DateBits(tmpde1->datetime));
       const auto dt2 = int64_t(DateBits(tmpde->datetime));
@@ -50,7 +50,7 @@ extern "C" void MergeCpp(const char *dst_files_find_mask,
   auto *tmpde1 = FilesFindCpp(src_files_find_mask, flags & FUG_FILES_FIND);
   auto *tmpde2 = FilesFindCpp(dst_files_find_mask, flags & FUG_FILES_FIND);
   int64_t df_flags = 0;
-  Merge2(tmpde1, tmpde2, flags & FUF_DIFF, df_flags);
+  Merge2Cpp(tmpde1, tmpde2, flags & FUF_DIFF, df_flags);
   DirTreeDelCpp(tmpde1);
   DirTreeDelCpp(tmpde2);
 }

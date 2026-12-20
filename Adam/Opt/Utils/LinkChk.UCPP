@@ -55,6 +55,24 @@ static int64_t LinkChkFile(const char *filename, uint64_t &fuf_flags, bool &okay
   return res;
 }
 
+extern "C" int64_t LinkChkDocCpp(CDoc &doc,uint64_t &flags)
+{
+  bool okay=true;
+  const auto res=LinkChkDoc(doc,flags,okay);
+  if (!okay)
+    RethrowHolyC();
+  return res;
+}
+
+extern "C" int64_t LinkChkFileCpp(const char *filename,uint64_t &flags)
+{
+  bool okay=true;
+  const auto res=LinkChkFile(filename,flags,okay);
+  if (!okay)
+    RethrowHolyC();
+  return res;
+}
+
 static void LinkChkProgress(const char *fmt, const char *filename, int64_t res)
 {
   const uint64_t args[]{reinterpret_cast<uintptr_t>(filename), uint64_t(res)};

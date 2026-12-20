@@ -947,36 +947,35 @@ static int TestLexQueryProbe(int argc, char **argv, std::string_view mode)
                                            : TestLexSavePoints(argc, argv, reference);
 }
 
-static int TestDocBinCommands(int argc,char **argv,bool reference)
+static const CTextProbe *SingleFileProbe(std::string_view mode)
 {
-  constexpr CTextProbe probe{"doc-bin-commands","/DocBinCommands.HC","","Doc bin commands ","DONE",
-                            "Doc bin commands 3FF DONE\n",{},true,"B:/DocBinCommands.HC"};
-  if (!reference)
-    return TestTextProgram(argc,argv,false,probe);
-  const CModuleFile source{fs::absolute("Linux/Fixtures/DocBinCommands.HC"),
-                           "DocBinCommands.HC","doc-bin-commands-source"};
-  return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
+  static constexpr CTextProbe probes[]{
+      {"utility-commands","/UtilityCommands.HC","","Utility commands ","DONE",
+       "Utility commands 3FFFF DONE\n",{},true,"B:/UtilityCommands.HC"},
+      {"doc-bin-commands","/DocBinCommands.HC","","Doc bin commands ","DONE",
+       "Doc bin commands 3FF DONE\n",{},true,"B:/DocBinCommands.HC"},
+      {"menu-commands","/MenuCommands.HC","","Menu commands ","DONE",
+       "Menu commands 1FF DONE\n",{},true,"B:/MenuCommands.HC"},
+      {"redsea-boot","/RedSeaBootProbe.HC","","RedSea boot ","DONE",
+       "RedSea boot 3F DONE\n",{},true,"B:/RedSeaBootProbe.HC"}};
+  if (!mode.starts_with("--"))
+    return nullptr;
+  mode.remove_prefix(2);
+  if (mode.ends_with("-reference"))
+    mode.remove_suffix(std::string_view("-reference").size());
+  for (const auto &probe:probes)
+    if (mode==probe.name)
+      return &probe;
+  return nullptr;
 }
 
-static int TestMenuCommands(int argc,char **argv,bool reference)
+static int TestSingleFile(int argc,char **argv,bool reference,const CTextProbe &probe)
 {
-  constexpr CTextProbe probe{"menu-commands","/MenuCommands.HC","","Menu commands ","DONE",
-                            "Menu commands 1FF DONE\n",{},true,"B:/MenuCommands.HC"};
   if (!reference)
     return TestTextProgram(argc,argv,false,probe);
-  const CModuleFile source{fs::absolute("Linux/Fixtures/MenuCommands.HC"),
-                           "MenuCommands.HC","menu-commands-source"};
-  return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
-}
-
-static int TestRedSeaBoot(int argc,char **argv,bool reference)
-{
-  constexpr CTextProbe probe{"redsea-boot","/RedSeaBootProbe.HC","","RedSea boot ","DONE",
-                            "RedSea boot 3F DONE\n",{},true,"B:/RedSeaBootProbe.HC"};
-  if (!reference)
-    return TestTextProgram(argc,argv,false,probe);
-  const CModuleFile source{fs::absolute("Linux/Fixtures/RedSeaBootProbe.HC"),
-                           "RedSeaBootProbe.HC","redsea-boot-source"};
+  const auto evidence=std::string(probe.name)+"-source";
+  const CModuleFile source{fs::absolute(std::string("Linux/Fixtures")+probe.source),
+                           probe.source+1,evidence.c_str()};
   return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
 }
 

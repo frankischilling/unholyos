@@ -6,24 +6,33 @@ extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 constexpr uint64_t FUF_CANCEL = 1 << 4, FUF_RISKY = 1 << 5;
 
 // CursorRem and Collapse keep the directory entry's original timestamp.
-static void DocWriteDate(CDoc *doc, CDate datetime)
+static void DocWriteDate(CDoc *doc,const CDate *datetime)
 {
+  if (!datetime) {
+    DocWriteCpp(doc,false);
+    return;
+  }
   const auto *name = doc->filename.name;
   if (name[0] == 'A' && name[2] == ':')
     return;
   size_t size;
   if (auto *data = DocSaveCpp(doc, &size)) {
-    FileWriteCpp(name, data, size, DateBits(datetime), doc->file_attr);
+    FileWriteCpp(name, data, size, DateBits(*datetime), doc->file_attr);
     Free(data);
   }
 }
 
-static void CursorRemFile(const CDirEntry &de)
+static void CursorRemFile(const char *filename,const CDate *datetime)
 {
-  if (auto *doc = DocReadCpp(de.full_name, DOCF_PLAIN_TEXT | DOCF_NO_CURSOR)) {
-    DocWriteDate(doc, de.datetime);
+  if (auto *doc = DocReadCpp(filename, DOCF_PLAIN_TEXT | DOCF_NO_CURSOR)) {
+    DocWriteDate(doc,datetime);
     DocDelCpp(doc);
   }
+}
+
+extern "C" void CursorRemFileCpp(const char *filename)
+{
+  CursorRemFile(filename,nullptr);
 }
 
 extern "C" void CursorRemCpp(const char *files_find_mask)
@@ -31,17 +40,22 @@ extern "C" void CursorRemCpp(const char *files_find_mask)
   const auto fuf_flags = FileUtilityFlags("+r+T+f+F+O", nullptr);
   auto *tmpde1 = FilesFindCpp(files_find_mask, fuf_flags);
   for (auto *tmpde = tmpde1; tmpde; tmpde = tmpde->next)
-    CursorRemFile(*tmpde);
+    CursorRemFile(tmpde->full_name,&tmpde->datetime);
   DirTreeDelCpp(tmpde1);
 }
 
-static void CollapseFile(const CDirEntry &de, bool collapse)
+static void CollapseFile(const char *filename,bool collapse,const CDate *datetime)
 {
-  if (auto *doc = DocReadCpp(de.full_name, DOCF_NO_CURSOR)) {
+  if (auto *doc = DocReadCpp(filename, DOCF_NO_CURSOR)) {
     DocCollapseCpp(collapse, doc);
-    DocWriteDate(doc, de.datetime);
+    DocWriteDate(doc,datetime);
     DocDelCpp(doc);
   }
+}
+
+extern "C" void CollapseFileCpp(const char *filename,uint8_t collapse)
+{
+  CollapseFile(filename,collapse,nullptr);
 }
 
 extern "C" void CollapseCpp(const char *files_find_mask, uint8_t collapse,
@@ -51,11 +65,11 @@ extern "C" void CollapseCpp(const char *files_find_mask, uint8_t collapse,
   auto *tmpde1 = FilesFindCpp(files_find_mask, fuf_flags);
   for (auto *tmpde = tmpde1; tmpde && !(fuf_flags & FUF_CANCEL);
        tmpde = tmpde->next)
-    CollapseFile(*tmpde, collapse);
+    CollapseFile(tmpde->full_name,collapse,&tmpde->datetime);
   DirTreeDelCpp(tmpde1);
 }
 
-static int64_t DocOptEntry(CDocEntryBase &base, uint64_t fuf_flags)
+extern "C" int64_t DocOptEntryCpp(CDoc *,CDocEntryBase &base,uint64_t fuf_flags)
 {
   auto &flags = base.de_flags;
   if (!(flags & DOCEF_LINK) || !(flags & (DOCEF_AUX_STR | DOCEF_TAG)))
@@ -103,7 +117,7 @@ static int64_t DocOptEntry(CDocEntryBase &base, uint64_t fuf_flags)
   return res;
 }
 
-static int64_t DocOptDoc(CDoc &doc, uint64_t fuf_flags)
+extern "C" int64_t DocOptDocCpp(CDoc &doc, uint64_t fuf_flags)
 {
   CDocLock lock(doc);
   DocRecalc(doc);
@@ -111,8 +125,8 @@ static int64_t DocOptDoc(CDoc &doc, uint64_t fuf_flags)
   int64_t res = 0;
   for (auto *doc_e = doc.head.next; doc_e != &doc.head;) {
     auto *doc_e1 = doc_e->next;
-    if ((res += DocOptEntry(*doc_e, fuf_flags)))
-      res += DocOptEntry(*doc_e, fuf_flags);
+    if ((res += DocOptEntryCpp(&doc,*doc_e,fuf_flags)))
+      res += DocOptEntryCpp(&doc,*doc_e,fuf_flags);
     const auto type = doc_e->Type();
     if (doc_e_last && (doc_e_last->type & ~0xFF00) == (doc_e->type & ~0xFF00) &&
         doc_e_last->de_flags == doc_e->de_flags && type < 64 &&
@@ -129,12 +143,12 @@ static int64_t DocOptDoc(CDoc &doc, uint64_t fuf_flags)
   return res;
 }
 
-static int64_t DocOptFile(const char *filename, uint64_t fuf_flags)
+extern "C" int64_t DocOptFileCpp(const char *filename, uint64_t fuf_flags)
 {
   auto *doc = DocReadCpp(filename, 0);
   if (!doc)
     return 0;
-  const auto res = DocOptDoc(*doc, fuf_flags);
+  const auto res = DocOptDocCpp(*doc, fuf_flags);
   if (res) {
     const uint64_t args[]{uint64_t(res),
                           reinterpret_cast<uintptr_t>(doc->filename.name)};
@@ -145,7 +159,7 @@ static int64_t DocOptFile(const char *filename, uint64_t fuf_flags)
   return res;
 }
 
-static int64_t DocOptLst(CDirEntry *tmpde, uint64_t fuf_flags)
+extern "C" int64_t DocOptLstCpp(CDirEntry *tmpde, uint64_t fuf_flags)
 {
   int64_t res = 0;
   while (tmpde) {
@@ -154,10 +168,10 @@ static int64_t DocOptLst(CDirEntry *tmpde, uint64_t fuf_flags)
       if (tmpde->sub) {
         const uint64_t args[]{reinterpret_cast<uintptr_t>(tmpde->full_name)};
         PrintCpp("Scanning Directory: %s\n", 1, args);
-        res += DocOptLst(tmpde->sub, fuf_flags);
+        res += DocOptLstCpp(tmpde->sub, fuf_flags);
       }
     } else
-      res += DocOptFile(tmpde->full_name, fuf_flags);
+      res += DocOptFileCpp(tmpde->full_name, fuf_flags);
     DirEntryDelCpp(tmpde);
     tmpde = tmpde1;
   }
@@ -167,6 +181,6 @@ static int64_t DocOptLst(CDirEntry *tmpde, uint64_t fuf_flags)
 extern "C" int64_t DocOptCpp(const char *files_find_mask, const char *fu_flags)
 {
   const auto fuf_flags = FileUtilityFlags("+r+$", fu_flags);
-  return DocOptLst(FilesFindCpp(files_find_mask, fuf_flags & FUG_FILES_FIND),
+  return DocOptLstCpp(FilesFindCpp(files_find_mask, fuf_flags & FUG_FILES_FIND),
                    fuf_flags & ~FUG_FILES_FIND);
 }

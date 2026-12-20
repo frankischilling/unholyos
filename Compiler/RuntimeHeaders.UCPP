@@ -42,6 +42,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
     DocBinPtr,
     DocUndoPtr,
     Date,
+    DirEntryValue,
     DirEntryPtr,
     DirContextPtr,
     U8PtrPtr,
@@ -137,6 +138,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
       FindType("CDocBin",table)+1,
       FindType("CDocUndo", table) + 1,
       FindType("CDate", table),
+      FindType("CDirEntry",table),
       FindType("CDirEntry", table) + 1,
       FindType("CDirContext", table) + 1,
       FindType("U8", table) + 2,
@@ -512,6 +514,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
        .args={{"doc", DocPtr}, {"tmpde", DirEntryPtr}}, .published=false, .resolved_extern=true},
       {.name="SizeRep", .result=I64, .flags=FF_RET1,
        .args={{"files_find_mask", U8Ptr, true, 0, "/*"}, {"fu_flags", U8Ptr, true}}, .resolved_extern=true},
+#include "RuntimeFileUtils.inc"
       {.name="LinkChk", .result=I64, .flags=FF_RET1,
        .args={{"files_find_mask", U8Ptr, true, 0, "/*"}, {"fu_flags", U8Ptr, true}}, .resolved_extern=true},
       {.name="Find", .result=I64, .flags=FF_RET1,

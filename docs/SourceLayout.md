@@ -10336,6 +10336,22 @@ longest contiguous run within each interval. The port keeps removed
 entries alive until the comparison finishes because later intervals
 still traverse the original sorted index.
 
+`DiffSub` accepts the caller's four line arrays and both interval bounds.
+It keeps the first match on ties, skips candidates too short to improve
+the score and stops when the match spans the shorter interval. `DiffSel`
+also accepts the original ten arguments when called directly. `DiffBins`
+checks the last attachment numbers, then stops at the end of the first
+document. Matching last numbers can hide extra copies in the second
+document when two attachments share a number.
+
+`Compiler/RuntimeFileUtils.inc` declares the private file helpers for
+HolyC. The two popup menus read the original `DS_*` and `FND_*` constants.
+`FindFile` checks the caller's cancel bit before searching the first line.
+`CursorRemFile` and `CollapseFile` take a filename and write normally.
+Their batch callers preserve the directory timestamp. The
+`test-utility-commands` probe exercises the direct calls on RAM files
+and checks the changed text, flags and attachment comparisons.
+
 `Merge` matches names within the two directory trees and reports
 missing files and timestamps more than two seconds apart. With `+d`
 it offers Diff for matching text files. The compiler exposes the

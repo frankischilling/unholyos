@@ -17,17 +17,17 @@ enum
   DS_ABORT_FILE
 };
 
-static int64_t PopUpDiffMenu()
+extern "C" int64_t PopUpDiffMenuCpp()
 {
   auto *doc = DocNewCpp(nullptr, nullptr);
   if (!doc)
     return DOCM_CANCEL;
   static constexpr char buttons[] =
-      "$CM+LX,2,4$$FG$$BT,\"USE FILE1\",LE=0$"
-      "$CM+LX,24,0$$CYAN$$BT,\"USE FILE2\",LE=1$"
-      "$CM+LX,2,4$$FG$$BT,\"REMAINDER ALL FILE1\",LE=2$"
-      "$CM+LX,24,0$$CYAN$$BT,\"REMAINDER ALL FILE2\",LE=3$"
-      "$CM+LX,2,4$$FG$$BT,\"ABORT FILE\",LE=4$"
+      "$CM+LX,2,4$$FG$$BT,\"USE FILE1\",LE=DS_USE_FILE1$"
+      "$CM+LX,24,0$$CYAN$$BT,\"USE FILE2\",LE=DS_USE_FILE2$"
+      "$CM+LX,2,4$$FG$$BT,\"REMAINDER ALL FILE1\",LE=DS_REMAINDER_1$"
+      "$CM+LX,24,0$$CYAN$$BT,\"REMAINDER ALL FILE2\",LE=DS_REMAINDER_2$"
+      "$CM+LX,2,4$$FG$$BT,\"ABORT FILE\",LE=DS_ABORT_FILE$"
       "$CM+LX,24,0$$FG$$BT,\"ABORT ALL FILES\",LE=DOCM_CANCEL$\n";
   DocPutS(*doc, buttons, sizeof(buttons) - 1);
   auto res = PopUpMenuCpp(doc, 0);
@@ -35,7 +35,7 @@ static int64_t PopUpDiffMenu()
   return res;
 }
 
-static int64_t DiffEntriesCompare(const CDocEntryBase *e1,
+extern "C" int64_t DiffEntriesCompareCpp(const CDocEntryBase *e1,
                                   const CDocEntryBase *e2)
 {
   return StrCmpCpp(reinterpret_cast<const uint8_t *>(e1->tag),
@@ -51,7 +51,7 @@ struct CDiffLines
 static void DiffLineNum(const CDiffLines &lines, int64_t lo, int64_t hi,
                         const char *fmt, const char *unknown)
 {
-  auto i = lo < lines.cnt ? lo : hi - 1;
+  auto i = lo>=0 && lo<lines.cnt ? lo : hi-1;
   if (i >= 0 && i < lines.cnt) {
     const uint64_t line = uint64_t(lines.unsorted[i]->y) + 1;
     PrintCpp(fmt, 1, &line);
@@ -91,7 +91,7 @@ static void DiffSel(CDoc &doc, CDocEntryBase &discarded, int64_t &df_flags,
 
   bool use_file1 = true;
   if (!(df_flags & DF_NO_MORE_PMTS_THIS_FILE))
-    switch (PopUpDiffMenu()) {
+    switch (PopUpDiffMenuCpp()) {
     case DS_USE_FILE1:
       break;
     case DS_USE_FILE2:
@@ -122,7 +122,8 @@ static void DiffSel(CDoc &doc, CDocEntryBase &discarded, int64_t &df_flags,
   CDocEntryBase staged{};
   staged.next = staged.last = &staged;
   const auto bin_num = doc.cur_bin_num;
-  for (auto *e = b.unsorted[j2_lo]; e != b.unsorted[j2_hi]; e = e->next) {
+  for (auto *e=j2_lo<j2_hi ? b.unsorted[j2_lo] : nullptr;
+       e && e!=b.unsorted[j2_hi];e=e->next) {
     auto *copy = DocEntryCopy(doc, *e);
     if (!copy) {
       while (staged.next != &staged)
@@ -165,36 +166,40 @@ static bool DiffSub(CDoc &doc, CDocEntryBase &discarded, int64_t &df_flags,
   }
 
   int64_t best_j1 = 0, best_j2 = 0, best_score = 0;
+  const auto limit=j1_hi-j1_lo<j2_hi-j2_lo ? j1_hi-j1_lo : j2_hi-j2_lo;
   // Match the longest contiguous run among equal tags in the two intervals.
-  for (int64_t i1 = 0, i2 = 0; i1 < a.cnt && i2 < b.cnt;) {
+  for (int64_t i1=0,i2=0;i1<a.cnt && i2<b.cnt && best_score<limit;) {
     auto j1 = a.sorted[i1]->user_data;
     auto j2 = b.sorted[i2]->user_data;
-    if (j1 < j1_lo || j1 >= j1_hi)
+    // A tie keeps the first match in sorted order.
+    if (j1<j1_lo || j1>=j1_hi-best_score)
       i1++;
-    else if (j2 < j2_lo || j2 >= j2_hi)
+    else if (j2<j2_lo || j2>=j2_hi-best_score)
       i2++;
     else {
-      auto i = DiffEntriesCompare(a.sorted[i1], b.sorted[i2]);
+      auto i = DiffEntriesCompareCpp(a.sorted[i1], b.sorted[i2]);
       if (i > 0)
         i2++;
       else if (i < 0)
         i1++;
       else {
         for (auto i2b = i2;
-             i2b < b.cnt && !DiffEntriesCompare(a.sorted[i1], b.sorted[i2b]);
+             i2b < b.cnt && !DiffEntriesCompareCpp(a.sorted[i1], b.sorted[i2b]);
              i2b++) {
           j2 = b.sorted[i2b]->user_data;
-          if (j2 < j2_lo || j2 >= j2_hi)
+          if (j2<j2_lo || j2>=j2_hi-best_score)
             continue;
           const auto n = j1_hi - j1 < j2_hi - j2 ? j1_hi - j1 : j2_hi - j2;
-          int64_t score = 0;
-          while (score < n && !DiffEntriesCompare(a.unsorted[j1 + score],
-                                                  b.unsorted[j2 + score]))
+          int64_t score=0;
+          while (score<n && !DiffEntriesCompareCpp(a.unsorted[j1+score],
+                                                   b.unsorted[j2+score]))
             score++;
           if (score > best_score) {
             best_score = score;
             best_j1 = j1;
             best_j2 = j2;
+            if (best_score==limit)
+              break;
           }
         }
         i1++;
@@ -212,14 +217,48 @@ static bool DiffSub(CDoc &doc, CDocEntryBase &discarded, int64_t &df_flags,
   return left || right;
 }
 
-static bool DiffBins(const CDoc &doc1, const CDoc &doc2)
+// Keep removed entries alive until both halves finish reading the sorted arrays.
+static bool DiffRange(CDoc &doc,int64_t &flags,int64_t lo1,int64_t hi1,
+                      int64_t lo2,int64_t hi2,const CDiffLines &a,const CDiffLines &b)
+{
+  CDocEntryBase discarded{};
+  discarded.next=discarded.last=&discarded;
+  const bool result=DiffSub(doc,discarded,flags,lo1,hi1,lo2,hi2,a,b);
+  while (discarded.next!=&discarded)
+    DocEntryDel(doc,*discarded.next);
+  return result;
+}
+
+extern "C" void DiffSelCpp(CDoc &doc,int64_t &flags,int64_t lo1,int64_t hi1,
+                           int64_t lo2,int64_t hi2,int64_t cnt1,int64_t cnt2,
+                           CDocEntryBase **unsorted1,CDocEntryBase **unsorted2)
+{
+  CDocEntryBase discarded{};
+  discarded.next=discarded.last=&discarded;
+  DiffSel(doc,discarded,flags,lo1,hi1,lo2,hi2,
+          {cnt1,nullptr,unsorted1},{cnt2,nullptr,unsorted2});
+  while (discarded.next!=&discarded)
+    DocEntryDel(doc,*discarded.next);
+}
+
+extern "C" bool DiffSubCpp(CDoc &doc,int64_t &flags,int64_t lo1,int64_t hi1,
+                           int64_t lo2,int64_t hi2,int64_t cnt1,int64_t cnt2,
+                           CDocEntryBase **sorted1,CDocEntryBase **sorted2,
+                           CDocEntryBase **unsorted1,CDocEntryBase **unsorted2)
+{
+  return DiffRange(doc,flags,lo1,hi1,lo2,hi2,
+                   {cnt1,sorted1,unsorted1},{cnt2,sorted2,unsorted2});
+}
+
+extern "C" bool DiffBinsCpp(const CDoc &doc1, const CDoc &doc2)
 {
   const auto &a = doc1.bin_head;
   const auto &b = doc2.bin_head;
   if (a.last->num != b.last->num)
     return true;
   auto *tmpb1 = a.next, *tmpb2 = b.next;
-  while (tmpb1 != &a && tmpb2 != &b) {
+  // Diff.HC stops at the first document's sentinel after checking the last numbers.
+  while (tmpb1!=&a) {
     if (tmpb1->size != tmpb2->size ||
         CallHolyC3(reinterpret_cast<uintptr_t>(_MEMCMP),
                    reinterpret_cast<uintptr_t>(tmpb1->data),
@@ -228,7 +267,7 @@ static bool DiffBins(const CDoc &doc1, const CDoc &doc2)
     tmpb1 = tmpb1->next;
     tmpb2 = tmpb2->next;
   }
-  return tmpb1 != &a || tmpb2 != &b;
+  return false;
 }
 
 static bool DiffLines(CDoc &doc, CDiffLines &lines)
@@ -247,7 +286,7 @@ static bool DiffLines(CDoc &doc, CDiffLines &lines)
   lines.unsorted[lines.cnt] = &doc.head;
   QSortNative(lines.sorted, lines.cnt, sizeof(*lines.sorted),
               [](const void *e1, const void *e2) {
-                return DiffEntriesCompare(
+                return DiffEntriesCompareCpp(
                     *static_cast<CDocEntryBase *const *>(e1),
                     *static_cast<CDocEntryBase *const *>(e2));
               });
@@ -263,14 +302,10 @@ extern "C" uint64_t DiffCpp(const char *dst_file, const char *src_file,
   CDiffLines a{}, b{};
   bool res = false;
   if (doc1 && doc2 && DiffLines(*doc1, a) && DiffLines(*doc2, b)) {
-    CDocEntryBase discarded{};
-    discarded.next = discarded.last = &discarded;
-    res = DiffSub(*doc1, discarded, df_flags, 0, a.cnt, 0, b.cnt, a, b);
-    while (discarded.next != &discarded)
-      DocEntryDel(*doc1, *discarded.next);
+    res=DiffRange(*doc1,df_flags,0,a.cnt,0,b.cnt,a,b);
     if ((df_flags & DF_MODIFIED) && !(df_flags & DF_DONT_MODIFIED))
       DocWriteCpp(doc1, false);
-    if (DiffBins(*doc1, *doc2)) {
+    if (DiffBinsCpp(*doc1, *doc2)) {
       PrintCpp("$RED$Bin Data is Different$FG$\n", 0, nullptr);
       res = true;
     }
@@ -284,10 +319,8 @@ extern "C" uint64_t DiffCpp(const char *dst_file, const char *src_file,
   return res;
 }
 
-static int64_t ZRepCompare(const void *a, const void *b)
+extern "C" int64_t ZRepCompareCpp(const CDirEntry *e1,const CDirEntry *e2)
 {
-  const auto *e1 = *static_cast<CDirEntry *const *>(a);
-  const auto *e2 = *static_cast<CDirEntry *const *>(b);
   const uint64_t v1 = e1->user_data, v2 = e2->user_data;
   if (v1 == v2)
     return 0;
@@ -326,7 +359,10 @@ extern "C" void ZipRepCpp(const char *files_find_mask, const char *fu_flags,
         Free(arc);
       }
     }
-    QSortNative(sort_buf, cnt, sizeof(*sort_buf), &ZRepCompare);
+    QSortNative(sort_buf,cnt,sizeof(*sort_buf),[](const void *a,const void *b) {
+      return ZRepCompareCpp(*static_cast<CDirEntry *const *>(a),
+                            *static_cast<CDirEntry *const *>(b));
+    });
     for (int64_t i = 0; i < cnt; i++) {
       const uint64_t args[]{uint64_t(sort_buf[i]->user_data),
                             uint64_t(sort_buf[i]->size)};
