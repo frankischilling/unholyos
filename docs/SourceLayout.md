@@ -9803,9 +9803,16 @@ allocates from the original input length, trims bytes selected in
 `char_bmp_white_space`, then duplicates a trailing semicolon and
 appends the newline used by the lexer.
 
-`Compiler/Lex.UCPP` scans buffered identifier and line comment bytes
-in runs using the active character bitmaps. `LexGetChar` still handles
-control bytes, lookahead, echo and transitions between input buffers.
+`Compiler/Lex.UCPP` starts an identifier from the character ranges in
+Terry A. Davis's `Compiler/Lex.HC`. Subsequent bytes use the compiler
+control's bitmap. The lexer copies buffered identifier bytes as it
+scans them and uses the line comment bitmap to skip buffered comments.
+`LexGetChar` handles control bytes, echo and transitions between buffers.
+If the lexer has already read the next character, `LexEnd` leaves it
+pending. Decimal tails, fractions and exponents use `char_bmp_dec_numeric`.
+Hex numbers and both kinds of quoted escapes use `char_bmp_hex_numeric`
+after converting letters to uppercase.
+
 `Compiler/AsmInit.UCPP` exports `TK_CHAR_CONST` with the value from
 `Kernel/KernelA.HH` so HolyC programs can name the token returned by
 `Lex`. The DVD includes Terry A. Davis's original
@@ -9830,8 +9837,11 @@ zero bytes, and the error after two joined strings.
 
 `LexInStr` reserves the last byte of each buffer and counts the terminator
 only in the final chunk. Ordinary bytes go straight into the buffer.
-The lexer allocates a short string once and grows a temporary buffer for
-strings that span chunks. A character constant ending with an escaped
+As in `Lex.HC`, each chunk grows the temporary string by the number of
+bytes returned. The lexer frees the previous token before allocating the
+final string or identifier. `LexTokenProbe.HC` checks pointer reuse,
+embedded zeros, character table edits, and the cursor on either side of
+the 143-byte identifier limit. A character constant ending with an escaped
 eighth quote leaves the following quote in the stream, as in `Lex.HC`.
 `Linux/Fixtures/LexStreamProbe.HC` checks these cases and the include
 stack in `make test-function-records-source`. The stock DVD test uses

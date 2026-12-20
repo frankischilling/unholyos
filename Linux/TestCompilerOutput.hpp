@@ -577,7 +577,7 @@ constexpr char register_immediate_output[]=
 // Keyboard.HC uses a bare throw when the controller times out.
 constexpr std::string_view keyboard_command_exceptions[]{""};
 constexpr std::string_view define_entry_exceptions[]{"UndefDef"};
-constexpr std::string_view lex_index_exceptions[]{"Compiler"};
+constexpr std::string_view lex_compiler_exception[]{"Compiler"};
 constexpr CTextProbe processor_services_probes[]{
     {"config-globals", "/ConfigGlobalsProbe.HC", "/ConfigGlobalsProbe.BIN.Z",
      "Config globals ", "DONE", "Config globals 7F DONE\n"},
@@ -636,7 +636,9 @@ constexpr CTextProbe processor_services_probes[]{
     {"lex-tail", "/LexTailProbe.HC", "/LexTailProbe.BIN.Z",
      "Lex tail ", "DONE", "Lex tail 7F DONE\n"},
     {"lex-index", "/LexIndexProbe.HC", "/LexIndexProbe.BIN.Z",
-     "Lex index ", "DONE", "Lex index 3F DONE\n",lex_index_exceptions},
+     "Lex index ", "DONE", "Lex index 3F DONE\n",lex_compiler_exception},
+    {"lex-tokens", "/LexTokenProbe.HC", "/LexTokenProbe.BIN.Z",
+     "Lex tokens ", "DONE", "Lex tokens 1F FF 7 DONE\n",lex_compiler_exception},
     {"print-callers", "/PrintCallerProbe.HC", "/PrintCallerProbe.BIN.Z",
      "Print callers", "DONE", "Print callers\n&PCD &PCC &PCB &PCA ERROR: Err 2A\n"
      "&PCD &PCC &PCB &PCA WARNING: Warn ok\nPrint callers DONE\n",
