@@ -5,6 +5,26 @@
 #include "KCfg.UHPP"
 #include "../Adam/ASnd.UHPP"
 
+inline bool LBtr(void *bit_field,int64_t bit)
+{
+  bool old;
+  if (__builtin_constant_p(bit) && uint64_t(bit)<32)
+    asm volatile("lock btrl %2,(%1)" : "=@ccc"(old) : "r"(bit_field),"Ir"(uint32_t(bit)) : "memory");
+  else
+    asm volatile("lock btrq %2,(%1)" : "=@ccc"(old) : "r"(bit_field),"Jr"(bit) : "memory");
+  return old;
+}
+
+inline bool LBts(void *bit_field,int64_t bit)
+{
+  bool old;
+  if (__builtin_constant_p(bit) && uint64_t(bit)<32)
+    asm volatile("lock btsl %2,(%1)" : "=@ccc"(old) : "r"(bit_field),"Ir"(uint32_t(bit)) : "memory");
+  else
+    asm volatile("lock btsq %2,(%1)" : "=@ccc"(old) : "r"(bit_field),"Jr"(bit) : "memory");
+  return old;
+}
+
 inline void MemSet(void *dst, uint8_t value, size_t count)
 {
   asm volatile("rep stosb" : "+D"(dst), "+c"(count) : "a"(value) : "memory");
@@ -382,7 +402,7 @@ extern "C" void RefreshCpp(int64_t cnt, uint8_t force);
 extern "C" void GrScaleZoomCpp(uint64_t scale);
 extern "C" uint64_t sys_ctrl_alt_flags;
 extern "C" void BreakCpp();
-CTask *BreakFocusUser(CTask *next);
+extern "C" void BreakHC();
 bool WinMgrInit();
 void WinDocReleaseForget(CDoc *doc,CTask *mem_task);
 bool WallPaperInit();

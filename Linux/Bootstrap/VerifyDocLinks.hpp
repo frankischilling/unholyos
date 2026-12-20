@@ -79,6 +79,10 @@ static void VerifyDocLinks(const CFiles &dvd)
   auto lookup=[&](const std::string &key) {
     return DocSymbolFind(index.data(),index.size(),key.c_str());
   };
+  const std::map<std::string,std::string> entries{
+      {"Yield","_YIELD:"},{"TestExcept","_TEST_EXCEPT:"},
+      {"TakeExcept","_TAKE_EXCEPT:"},{"SaveExceptRegs","_SAVE_EXCEPT_REGS:"},
+      {"throw","extern \"C\" void ThrowCpp("}};
   std::string previous;
   size_t symbols=0,topics=0;
   for (size_t pos=0;pos<index.size();) {
@@ -86,7 +90,8 @@ static void VerifyDocLinks(const CFiles &dvd)
     Require(tab<nl && nl!=index.npos,"Malformed DolDoc symbol index");
     const auto key=index.substr(pos,tab-pos);
     Require(previous<key && lookup(key)==index.data()+tab+1,"Wrong DolDoc lookup for "+key);
-    check(index.substr(tab+1,nl-tab-1),key=="Yield" ? "_YIELD:" : key);
+    const auto entry=entries.find(key);
+    check(index.substr(tab+1,nl-tab-1),entry==entries.end() ? key : entry->second);
     if (key=="ICU8" || key=="AsmHashLoad")
       check(index.substr(tab+1,nl-tab-1),key+"Cpp(");
     if (key=="Char2ScanCodeCpp" || key=="MsSetCpp" || key=="KbdStageByte")
@@ -454,7 +459,12 @@ static void VerifyDocLinks(const CFiles &dvd)
   for (const char *target:{"GrBlot\tAdam/Gr/GrBitMap.HC,71",
                            "IntDivZero\tKernel/KInts.asm,124",
                            "SYS_KERNEL\tKernel/KStart16.asm,26",
-                           "_MEMCPY\tKernel/KUtils.asm,1269",
+                           "_MEMCPY\tKernel/KUtils.asm,1262",
+                           "CTryStk\tKernel/KExcept.asm,43",
+                           "TestExcept\tKernel/KExcept.asm,15",
+                           "TakeExcept\tKernel/KExcept.asm,20",
+                           "SaveExceptRegs\tKernel/KExcept.asm,26",
+                           "throw\tKernel/KExcept.UCPP,127",
                            "CMP_TEMPLATES\tCompiler/Templates.asm,6",
                            "CallStkGrow\tKernel/KTask.asm,55",
                            "RandI16\tKernel/KMathB.asm,35",
@@ -533,6 +543,13 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "KeyDevRemHC\tKernel/KeyDev.asm",
                            "PutKeyHC\tKernel/KeyDev.asm",
                            "CallHolyC1ResultChecked\tKernel/KExcept.asm",
+                           "BREAK_FOCUS_USER\tKernel/Sched.asm",
+                           "HANDLE_SYSF_KEY_EVENT\tKernel/Sched.asm",
+                           "BreakHC\tKernel/KExcept.asm",
+                           "BreakLockHC\tKernel/KExcept.asm",
+                           "BreakUnlockHC\tKernel/KExcept.asm",
+                           "SysUntryHC\tKernel/KExcept.asm",
+                           "PutExceptHC\tKernel/KExcept.asm",
                            "MeshCallHolyC4\tAdam/Gr/SpriteMesh.asm",
                            "F64AbsBits\tKernel/KMathA.asm",
                            "ODEKarpErr\tAdam/AMathODE.asm",

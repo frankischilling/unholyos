@@ -61,6 +61,7 @@
 %define CTask_DATA_HEAP		0x28
 %define CTask_RSP		0x128
 
+%define CTask_WIN_INHIBIT	0x0C
 %define CTask_WAKE_JIFFY		0x10
 %define CTask_FLAGS		0x18
 %define CTask_NEXT_TASK		0x80
@@ -77,6 +78,10 @@
 %define TASKf_SUSPENDED		2
 %define TASKf_IDLE		3
 %define TASKf_AWAITING_MSG	9
+%define TASKf_BREAK_LOCKED	10
+%define TASKf_PENDING_BREAK	11
+%define TASKf_BREAK_TO_SHIFT_ESC	12
+%define WIf_SELF_FOCUS		0
 %define TASKf_NONTIMER_RAND	14
 %define SEMA_DBG_MODE		4
 %define SEMA_SINGLE_USER	10

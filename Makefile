@@ -396,7 +396,7 @@ ATA_TEST_ISO := $(BUILD)/ata-test.iso
 ATA_PROBES := Linux/Fixtures/AtaWriteProbe.HC Linux/Fixtures/AtaWriteRejectProbe.HC \
 	Linux/Fixtures/AtaRecoveryProbe.HC Linux/Fixtures/AtaRawBlocksProbe.HC
 BREAK_TEST_ISO := $(BUILD)/break-test.iso
-BREAK_PROBE := Linux/Fixtures/BreakProbe.HC Linux/Fixtures/DocBreakProbe.HC
+BREAK_PROBE := $(addprefix Linux/Fixtures/,BreakProbe.HC DocBreakProbe.HC RemoteBreakProbe.HC)
 MATH_TEST_ISO := $(BUILD)/math-test.iso
 MATH_PROBE := Linux/Fixtures/MathHelpersProbe.HC
 MUSIC_PRECISION_ISO := $(BUILD)/music-precision-test.iso
@@ -1278,15 +1278,7 @@ test-doc-callbacks: $(DOC_CALLBACKS_TEST_ISO) $(BOOT_TEST)
 
 test: test-doc-callbacks
 
-.PHONY: test-task-output
-test-task-output: $(DOC_CALLBACKS_TEST_ISO) $(BOOT_TEST)
-	$(BOOT_TEST) --task-output "$(QEMU)" $(DOC_CALLBACKS_TEST_ISO)
-
-.PHONY: test-task-wait
-test-task-wait: $(DOC_CALLBACKS_TEST_ISO) $(BOOT_TEST)
-	$(BOOT_TEST) --task-wait "$(QEMU)" $(DOC_CALLBACKS_TEST_ISO)
-	$(BOOT_TEST) --task-wait-smp "$(QEMU)" $(DOC_CALLBACKS_TEST_ISO)
-test: test-task-output test-task-wait
+include Linux/MakeTaskTests.mk
 
 .PHONY: test-cluster-entry
 test-cluster-entry: $(CLUSTER_ENTRY_TEST_ISO) $(FAT_CLUSTER_TEST_ISO) $(DRIVE_INIT_ISO) $(FAT_WRITE_DISK) $(BOOT_TEST)
@@ -1462,12 +1454,6 @@ test-debugger: $(TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --unhandled-exception "$(QEMU)" $(TEST_ISO)
 
 test: test-debugger
-
-.PHONY: test-task-shortcuts
-test-task-shortcuts: $(TEST_ISO) $(BOOT_TEST)
-	$(BOOT_TEST) --task-shortcuts "$(QEMU)" $(TEST_ISO)
-
-test: test-task-shortcuts
 
 .PHONY: test-keyboard-shortcuts
 test-keyboard-shortcuts: $(TEST_ISO) $(BOOT_TEST)
@@ -1982,9 +1968,6 @@ test-boot-demos: $(DEMO_BOOT_TESTS)
 
 $(DEMO_BOOT_TESTS): test-demo-%: $(TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --$* "$(QEMU)" $<
-
-test-break: $(BREAK_TEST_ISO) $(BOOT_TEST)
-	$(BOOT_TEST) --break "$(QEMU)" $<
 
 test-boot-database: $(TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --database "$(QEMU)" $<

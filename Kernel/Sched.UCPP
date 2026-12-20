@@ -22,32 +22,19 @@ extern "C" void TaskFocusNextCpp()
   TaskFocusNext(sys_focus_task);
 }
 
-static void TaskFocusNext()
+extern "C" void TaskFocusNextChecked()
 {
   auto *start=sys_focus_task;
   TaskFocusNext(TaskValidateCpp(start)?start:nullptr);
 }
 
-static CTask *EndFocusUser(CTask *next)
+extern "C" CTask *EndFocusUser(CTask *next)
 {
   auto *task = sys_focus_task;
-  TaskFocusNext();
+  TaskFocusNextChecked();
   if (TaskValidateCpp(task) && !(task->win_inhibit & WIF_SELF_FOCUS) &&
       KillTask(task, false))
     return task;
-  return next;
-}
-
-extern "C" CTask *HandleSysFKeyEvent(CTask *next)
-{
-  constexpr uint64_t tab = 1ULL << CTRL_ALT_TAB, kill = 1ULL << CTRL_ALT_X,
-                     stop = 1ULL << CTRL_ALT_C;
-  while (__atomic_fetch_and(&sys_ctrl_alt_flags, ~tab, __ATOMIC_RELAXED) & tab)
-    TaskFocusNext();
-  if (__atomic_fetch_and(&sys_ctrl_alt_flags, ~kill, __ATOMIC_RELAXED) & kill)
-    return EndFocusUser(next);
-  if (__atomic_fetch_and(&sys_ctrl_alt_flags, ~stop, __ATOMIC_RELAXED) & stop)
-    return BreakFocusUser(next);
   return next;
 }
 
