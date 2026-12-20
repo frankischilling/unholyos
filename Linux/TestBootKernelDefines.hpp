@@ -45,6 +45,10 @@ struct CHeader {
     }
     if (auto comment=data.find("//");comment!=std::string::npos)
       data.resize(comment);
+    if (name=="FILEMASK_SRC") {
+      Check(data==R"("*.HC*;*.HH*;*.IN*;*.PRJ*")","Unexpected reference source mask");
+      data.insert(data.size()-1,";*.UCPP;*.UHPP;*.UCPP.Z;*.UHPP.Z");
+    }
     Check(line.starts_with("#define") && line.substr(key,end-key)==name &&
               help==index && value==data && linked.insert(name).second,
           ("Invalid definition "+name+" at "+link).c_str());

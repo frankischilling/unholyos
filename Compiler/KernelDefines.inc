@@ -1051,7 +1051,8 @@
     {"ATAR1_CTRL","2",2297,"Devices;File/System;PCI"},
     {"FILEMASK_JIT","\"*.HC*;*.HH*\"",2300,"File/FileNames"},
     {"FILEMASK_AOT","\"*.HC*;*.HH*;*.PRJ*\"",2301,"File/FileNames"},
-    {"FILEMASK_SRC","\"*.HC*;*.HH*;*.IN*;*.PRJ*\"",2302,"File/FileNames"},
+    // Include native sources in LineRep and the editor's source searches.
+    {"FILEMASK_SRC","\"" SOURCE_MASK "\"",2302,"File/FileNames"},
     {"FILEMASK_DD","FILEMASK_SRC \";*.DD*\"",2303,"File/FileNames"},
     {"FILEMASK_TXT","FILEMASK_DD \";*.TXT*\"",2304,"File/FileNames"},
     {"FILEMASK_GR","\"*.GR*\"",2305,"File/FileNames"},
