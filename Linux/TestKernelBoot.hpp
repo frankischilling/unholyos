@@ -134,8 +134,9 @@ static CBootSymbols ReadBootSymbols(CMonitor &vm)
       const auto buckets = ReadPhysical<64>(vm, header[3] + i * 8);
       for (auto address : buckets)
         while (address) {
-          Check(address >= 16 && seen.size() < 8192 && seen.insert(address).second,
-                "Invalid compiler symbol chain");
+          Check(seen.size() < 16384, "Boot symbol tables exceed 16384 entries");
+          Check(address >= 16 && seen.insert(address).second,
+                "Invalid or repeated compiler symbol address");
           const auto entry = ReadPhysical<3>(vm, address);
           const auto type = uint32_t(entry[2]) & 0x1FFFF;
           if (type == 1 || type == 2 || type == 0x4000) {
@@ -154,6 +155,8 @@ static CBootSymbols ReadBootSymbols(CMonitor &vm)
     }
     table = header[0];
   }
+  std::cout << "Checked " << seen.size() << " boot symbols across "
+            << tables.size() << " hash tables\n";
   return symbols;
 }
 
