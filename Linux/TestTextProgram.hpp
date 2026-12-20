@@ -29,6 +29,8 @@ static const CTextProbe *TextProgramProbe(std::string_view mode)
   constexpr std::string_view suffix = "-reference";
   if (mode.ends_with(suffix))
     mode.remove_suffix(suffix.size());
+  if (mode == "--uasm-rows")
+    return &uasm_rows_probe;
   if (mode == "--rect")
     return &rect_probe;
   if (mode == "--curve-flags")
