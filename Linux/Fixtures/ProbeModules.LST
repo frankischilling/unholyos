@@ -33,6 +33,8 @@ LoadEntryProbe
 KernelLabelProbe
 CompilerDataProbe
 LexDocumentProbe
+LexTailProbe
+PrintCallerProbe
 KeyDevInitProbe
 CtrlAltProbe
 IndexedCallbackProbe

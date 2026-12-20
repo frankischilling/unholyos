@@ -17,7 +17,7 @@ TEST_NATIVE_MAP_ARGS := $(subst $(KERNEL_MAP),$(TEST_KERNEL_MAP),$(NATIVE_MAP_AR
 COMPILER_TERMINAL_ISO := $(BUILD)/compiler-terminal-test.iso
 COMPILER_TERMINAL_EXTRA := $(addprefix Linux/Fixtures/,LexExpressionProbe.HC FixedArrayInitProbe.HC \
 	SourceDirectivesProbe.HC LexSavePointProbe.HC SizeOffsetProbe.HC LexLiteralProbe.HC \
-	LexDocumentProbe.HC ZeroWidthDeclProbe.HC UnaryTypesProbe.HC ComputedScalarDerefProbe.HC)
+	LexDocumentProbe.HC LexTailProbe.HC ZeroWidthDeclProbe.HC UnaryTypesProbe.HC ComputedScalarDerefProbe.HC)
 DSK_PRT_SOURCE_ISO := $(BUILD)/dsk-prt-source-test.iso
 DSK_CHK_SOURCE_ISO := $(BUILD)/disk-check-source-test.iso
 PROCESSOR_TEST_ISO := $(BUILD)/processor-services-test.iso
@@ -106,6 +106,8 @@ PROCESSOR_FILES += Linux/Fixtures/LoadEntryProbe.HC
 PROCESSOR_FILES += Linux/Fixtures/KernelLabelProbe.HC
 PROCESSOR_FILES += Linux/Fixtures/CompilerDataProbe.HC
 PROCESSOR_FILES += Linux/Fixtures/LexDocumentProbe.HC
+PROCESSOR_FILES += Linux/Fixtures/LexTailProbe.HC
+PROCESSOR_FILES += Linux/Fixtures/PrintCallerProbe.HC
 $(FRAME_PTR_TEST_ISO): $(FRAME_PTR_FILES)
 $(FRAME_PTR_TEST_ISO): private PROBE_INPUTS := $(FRAME_PTR_FILES)
 $(PROCESSOR_TEST_ISO): $(PROCESSOR_FILES)

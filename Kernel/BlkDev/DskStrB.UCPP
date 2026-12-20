@@ -9,10 +9,15 @@ void FileNameError(const char *name)
   PrintErrCpp("Invalid FileName: \"%s\".\n",1,&arg,nullptr);
 }
 
-void FileNotFoundError(const char *name)
+void FileNotFoundError(const char *name,const uintptr_t *frame)
 {
   const uint64_t arg=reinterpret_cast<uintptr_t>(name);
-  PrintErrCpp("File not found: \"%s\".\n",1,&arg,nullptr);
+  PrintErrCpp("File not found: \"%s\".\n",1,&arg,frame);
+}
+
+void FileNotFoundError(const char *name)
+{
+  FileNotFoundError(name,nullptr);
 }
 
 extern "C" uint64_t CFileNameToCpp(char *dst, const char *src)

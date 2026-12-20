@@ -902,10 +902,10 @@ static void PrintDiagnostic(const char *label, const uintptr_t *frame,
   GetOutOfDollarCpp();
   const auto &task = *CurrentTask();
   if (!(task.display_flags & DISPLAYF_SILENT)) {
-    uint64_t addrs[]{reinterpret_cast<uintptr_t>(Caller(frame, 0, task)),
-                     reinterpret_cast<uintptr_t>(Caller(frame, 2, task)),
-                     reinterpret_cast<uintptr_t>(Caller(frame, 3, task)),
-                     reinterpret_cast<uintptr_t>(Caller(frame, 4, task))};
+    // Caller(1) in StrPrint.HC starts at the adapter's return address.
+    uint64_t addrs[4];
+    for (int i=0;i<4;i++)
+      addrs[i]=reinterpret_cast<uintptr_t>(Caller(frame,i,task));
     auto *prefix = StrPrintJoin(nullptr, "%,p %,p %,p %,p ", 4, addrs);
     PutS(prefix);
     PutS(label);
