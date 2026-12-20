@@ -228,7 +228,17 @@ boot constants, and ISO record layout exposed to HolyC. The installer
 writes a RedSea image, and the test checks its loader and the patched
 sector address of the stage-two file.
 The test boots `build/unholyos-test.iso` with QEMU using `-machine pc
--cpu qemu64 -smp 1 -m 512 -boot d` and expects `DVD installer 1F DONE`.
+-cpu qemu64 -smp 1 -m 512 -boot d` and expects `DVD installer 7F DONE`.
+
+The startup dictionary also exposes the six functions and the 64-byte
+`CElTorito` class from `DskISORedSea.HC`. Only `RedSeaISO` is public.
+The [RAM disk probe](../Linux/Fixtures/RedSeaBootProbe.HC) checks the
+catalog fields, both byte orders of each palindrome and the loader
+patch for a file on the RAM disk. `RedSeaISOPass1` returns a byte count
+to HolyC. The image builder uses the same directory walk and keeps its
+block count, root allocation and entry count for the copy. The native
+walk rejects negative sizes, block counts above 32 bits and a directory
+at depth 64. Terry A. Davis's recursive walk has no such guards.
 
 `Kernel/BlkDev/DskCFile.UCPP` allows `FOpen("wc+")` on the backing file
 of a writable mounted image. `RedSeaISO9660Stage1` uses that handle to

@@ -220,6 +220,7 @@ void BlkDevChkHC();
 void Let2BlkDevHC();
 void Mount2HC(),MountHC(),UnmountHC(),MountFileHC(),GetBaseUnitHC();
 void BlkDevLockFwdingSetHC(),SysGetI64HC(),BlkDevsInitAllHC();
+void FillU16PalindromeHC(),FillU32PalindromeHC(),RedSeaISO9660Stage1HC(),RedSeaISOPass1HC();
 void RedSeaISOHC(),RedSeaISO9660HC();
 void FileWriteHC(), BlkDevNextFreeSlotHC(), BlkDevAddHC(), Let2DrvHC();
 void FSizeHC(), FOpenHC(), FCloseHC(), FSetClusHC(), FBlkReadHC(), FBlkWriteHC();

@@ -311,6 +311,7 @@ static void PrintBootUsage(const char *program)
             << " --file-write-path[-reference] qemu image.iso [capture-dir]\n"
             << " --whole-file-read[-reference] qemu image.iso [capture-dir]\n"
             << " --file-backed-redsea[-reference] qemu image.iso [capture-dir]\n"
+            << " --redsea-boot[-reference] qemu image.iso [capture-dir]\n"
             << " --nested-redsea[-reference] qemu image.iso [capture-dir]\n"
             << " --optical-image qemu image.iso [capture-dir]\n"
             << " --fat32-image[-reference] qemu image.iso disk.img [capture-dir]\n"

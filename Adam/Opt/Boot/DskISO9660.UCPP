@@ -369,8 +369,8 @@ static uint32_t DVDWriteISO(CDirEntry &root,const CISO1Layout &layout)
   uint8_t loader[DVD_BLK_SIZE];
   if (layout.stage2) {
     auto &de=*layout.stage2;
-    if (DvdPrepareStage1(loader,{DVDUserData(de).loc,DVDBlks(de.size),0})!=
-        DVD_EXTENT_OK)
+    if (uint64_t(de.size)>BOOT_RAM_FILE_LIMIT-BOOT_RAM_BASE ||
+        DvdPrepareStage1(loader,{DVDUserData(de).loc,DVDBlks(de.size),0})!=DVD_EXTENT_OK)
       return 0;
   }
   auto *heap=CurrentTask()->data_heap;

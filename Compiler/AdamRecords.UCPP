@@ -11,12 +11,14 @@
 #include "../Adam/Gr/Gr.UHPP"
 #include "../Adam/Gr/GrExt.UHPP"
 #include "../Adam/Menu.UHPP"
+#include "../Adam/Opt/Boot/DskISORedSea.UHPP"
 #include "../Adam/Opt/Utils/FileBMP.UHPP"
 #include "../Adam/Opt/Utils/Profiler.UHPP"
 #include "../Adam/Snd/MakeSnd.UHPP"
 #include "CompilerA.UHPP"
 #include "CompilerB.UHPP"
 #include "RuntimeHeaders.UHPP"
+#include "KernelMembers.UHPP"
 
 static bool CmpProgressData(CHashTable *table)
 {
@@ -1537,6 +1539,26 @@ static bool CmpProfilerData(CHashTable *table)
          CmpKernelGlobal(table,"pf_prof_active",i64,&pf_prof_active);
 }
 
+static bool CmpElTorito(CHashTable *table)
+{
+  auto *cls=CmpKernelClass(table,"CElTorito",sizeof(CElTorito),false);
+  auto *u8=FindType("U8",table),*u16=FindType("U16",table),*u32=FindType("U32",table);
+  if (!cls || !u8 || !u16 || !u32)
+    return false;
+  const CKernelMember fields[]{
+    {"w",u16,offsetof(CElTorito,w),16},
+    {"bootable",u8,offsetof(CElTorito,bootable)},
+    {"media_type",u8,offsetof(CElTorito,media_type)},
+    {"load_seg",u16,offsetof(CElTorito,load_seg)},
+    {"sys_type",u8,offsetof(CElTorito,sys_type)},
+    {"zero",u8,offsetof(CElTorito,zero)},
+    {"sect_cnt",u16,offsetof(CElTorito,sect_cnt)},
+    {"load_rba",u32,offsetof(CElTorito,load_rba)},
+    {"zero2",u8,offsetof(CElTorito,zero2),20},
+  };
+  return CmpKernelMembers(*cls,fields);
+}
+
 bool CmpAdamRecords(CHashTable *table, CHashClass *task)
 {
   return CmpACData(table, task) &&
@@ -1548,7 +1570,7 @@ bool CmpAdamRecords(CHashTable *table, CHashClass *task)
          CmpMakeSongSettings(table) &&
          CmpTaskSettingsData(table) && CmpMenuData(table, task) &&
          CmpCtrlData(table, task) && CmpTransformFormData(table) &&
-         CmpInsRegData(table) &&
+         CmpInsRegData(table) && CmpElTorito(table) &&
          CmpProgressData(table) && CmpODERecords(table,task) && CmpProfilerData(table) &&
          CmpReportAndDriveData(table) && CmpClassReportData(table, *task);
 }

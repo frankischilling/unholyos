@@ -185,8 +185,15 @@ constexpr JobHeaders::CBinding checks[]{
     {"RedSeaUnusedDrvSpace","DskChk.HC,388",check_index,FF_RET1,1,false},
     {"FAT32UnusedDrvSpace","DskChk.HC,406",check_index,FF_RET1,1,false},
     {"DrvUnused","DskChk.HC,424",check_index,FF_RET1,1,true}};
+constexpr JobHeaders::CBinding images[]{
+    {"FillU16Palindrome","DskISORedSea.HC,3","File/CD DVD",FF_RET1,2,false},
+    {"FillU32Palindrome","DskISORedSea.HC,9","File/CD DVD",FF_RET1,2,false},
+    {"RedSeaISO9660Stage1","DskISORedSea.HC,28","File/CD DVD",FF_RET1,2,false},
+    {"RedSeaISO9660","DskISORedSea.HC,48","File/CD DVD",FF_RET1,2,false},
+    {"RedSeaISOPass1","DskISORedSea.HC,119","File/CD DVD",FF_RET1,1,false},
+    {"RedSeaISO","DskISORedSea.HC,136","File/CD DVD",FF_RET1,3,true}};
 constexpr auto count=std::size(bindings)+std::size(paths)+std::size(commands)+
-                     std::size(reports)+std::size(checks)+3; // CPlannedDrv and two defines
+                     std::size(reports)+std::size(checks)+std::size(images)+3; // CPlannedDrv and two defines
 
 inline void PartitionDefine(CMonitor &vm,const std::array<uint64_t,11> &def,
                             std::set<std::string> &symbols)

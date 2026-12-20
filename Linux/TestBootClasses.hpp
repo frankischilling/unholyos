@@ -49,7 +49,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                         "CInst","CUAsmGlbls","CICType","CICArg","CICTreeLinks",
                                         "CIntermediateCodeBase","CIntermediateCode",
                                         "CIntermediateStruct","COptReg","CWho","CCPURep","CPlannedDrv",
-                                        "CFMUncollapsedLst","CMacroTmp",
+                                        "CFMUncollapsedLst","CMacroTmp","CElTorito",
                                         "CEdFindText","CEdLineGoTo","CKeyDevEntry","CKeyDevGlbls",
                                         "CEdFileLink","CEdFileAnchorLink","CEdFileFindLink",
                                         "CEdFileLineLink","CEdManPageLink","CEdAddrLink",
@@ -207,7 +207,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CTask"};
   constexpr size_t class_count = std::size(compiler_internal_types) +
                                  std::size(nonpublic) + std::size(records);
-  static_assert(class_count == 247);
+  static_assert(class_count == 248);
   std::map<std::string, uint32_t> expected;
   for (const auto &type : compiler_internal_types)
     expected.emplace(type.name, 0x20);
@@ -387,6 +387,11 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
             Check(block[8] == 24, "Startup CDocSettings record has the wrong size");
           if (name == "CEdFindText")
             Check(block[8] == 304, "Startup find form has the wrong size");
+          if (name == "CElTorito")
+            Check(block[8]==64 && uint32_t(block[2])==HTT_CLASS &&
+                      block[3] && ReadGuestName(vm,block[3])=="FL:::/Adam/Opt/Boot/DskISORedSea.HC,15" &&
+                      block[4] && ReadGuestName(vm,block[4])=="File/CD DVD",
+                  "Invalid El Torito catalog declaration");
           if (name == "CMacroTmp")
             Check(block[8]==168 && uint32_t(block[2])==HTT_CLASS &&
                       block[3] && ReadGuestName(vm,block[3])==

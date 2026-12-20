@@ -361,6 +361,7 @@ UASM_TEST_ISO := $(BUILD)/uasm-test.iso
 UASM_AOT_PROBE := Linux/Fixtures/UAsmAOTProbe.HC Linux/Fixtures/CompilerTablesAOT.HC
 UASM_AOT_TEST_ISO := $(BUILD)/uasm-aot-test.iso
 NESTED_REDSEA_PROBES := $(addprefix Linux/Fixtures/,NestedRedSeaProbe.HC RedSeaFreeListProbe.HC RedSeaBitmapProbe.HC RedSeaISOImageProbe.HC NestedRedSeaSetup.HC NestedRedSeaNativeProbe.HC)
+NESTED_REDSEA_PROBES += Linux/Fixtures/RedSeaBootProbe.HC
 NESTED_REDSEA_TEST_ISO := $(BUILD)/nested-redsea-test.iso
 FAT32_IMAGE_PROBE := Linux/Fixtures/Fat32ImageProbe.HC
 FAT32_IMAGE_TEST_ISO := $(BUILD)/fat32-image-test.iso
@@ -1706,6 +1707,7 @@ test: test-uasm-jit test-uasm-aot $(UASM_TESTS)
 .PHONY: test-nested-redsea test-fat32-image test-optical-image
 test-nested-redsea: $(NESTED_REDSEA_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --nested-redsea "$(QEMU)" $(NESTED_REDSEA_TEST_ISO)
+	$(BOOT_TEST) --redsea-boot "$(QEMU)" $(NESTED_REDSEA_TEST_ISO) $(BUILD)/redsea-boot
 
 test-fat32-image: $(FAT32_IMAGE_TEST_ISO) $(FAT_WRITE_DISK) $(BOOT_TEST)
 	$(BOOT_TEST) --fat32-image "$(QEMU)" $(FAT32_IMAGE_TEST_ISO) $(FAT_WRITE_DISK)
