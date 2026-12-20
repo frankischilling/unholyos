@@ -268,6 +268,7 @@ constexpr std::string_view compiler_public_names[]{
     "DrawCtrls", "WinCursorPosSet", "ACDFillin", "ACDDef", "ACFillIn", "ACMan",
     "ACHashAdd", "ACSingleFileAdd", "ACMainFileLstTraverse", "ACDDictWordsAdd",
     "ACDocRst", "ACSkipCrap", "ACPriorWordInStr", "ACFillInAdd", "ACPutChoices",
+    "ACTaskNormal", "ACTaskCtrl", "ACTaskAlt",
     "DocBinFindNum", "DocBinFindTag", "DocBinPtrRst",
     "DocBinDel", "DocDump", "DocPutLine", "DocD", "DocDm", "DBlk", "DClus", "Dump",
     "PopUpDiffMenu", "DiffEntriesCompare", "DiffSel", "DiffSub", "DiffBins", "ZRepCompare",
@@ -699,7 +700,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
   constexpr std::string_view ac_imports[]{
       "ACHashAddCpp", "ACSingleFileAddCpp", "ACMainFileLstTraverseCpp",
       "ACDDictWordsAddCpp", "ACDocRstCpp", "ACSkipCrapCpp", "ACPriorWordInStrCpp",
-      "ACFillInAddCpp", "ACPutChoicesCpp"};
+      "ACFillInAddCpp", "ACPutChoicesCpp", "ACTaskNormalCpp", "ACTaskCtrlCpp", "ACTaskAltCpp"};
   Check(native_imports == 157 + std::size(home_imports) + std::size(doc_output_imports) +
             std::size(iso_writer_imports) + std::size(doc_conversion_imports) +
             std::size(win_registry_imports) + std::size(ode_imports) + std::size(ac_imports) +

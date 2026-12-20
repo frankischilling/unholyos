@@ -1595,7 +1595,7 @@ private:
                 FunctionBinding(name,fun,DiskHeaders::checks,"FL:::/Adam/ABlkDev/",disk_symbols) ||
                 FunctionBinding(name,fun,DiskHeaders::paths,"FL:::/Doc/Source/Kernel/",disk_symbols) ||
                 FunctionBinding(name,fun,DiskHeaders::commands,"FL:::/Doc/Source/Adam/ABlkDev/",disk_symbols) ||
-                FunctionBinding(name,fun,ControlHeaders::menus,"FL:::/Doc/Source/Adam/",control_symbols) ||
+                FunctionBinding(name,fun,ControlHeaders::adam,"FL:::/Doc/Source/Adam/",control_symbols) ||
                 FunctionBinding(name,fun,ControlHeaders::functions,
                                 "FL:::/Doc/Source/Adam/Ctrls/",control_symbols) ||
                 FunctionBinding(name,fun,MacroHeaders::functions,
@@ -1882,7 +1882,7 @@ private:
               } else if (link.starts_with("FL:::/Adam/ABlkDev/DskPrt.HC,") ||
                          link.starts_with("FL:::/Adam/Opt/Utils/Diff.HC,") || link.starts_with("FL:::/Adam/Opt/Utils/Find.HC,")) {
                 DiskHeaders::DiskDefine(vm,def,disk_symbols);
-              } else if (link.starts_with(ControlHeaders::source)) {
+              } else if (ControlHeaders::IsControlDefine(link)) {
                 Check(uint32_t(def[2])==HTT_DEFINE_STR && !def[9] && def[10]==UINT64_MAX,
                       "Invalid control define");
                 ControlHeaders::Define(name,link,help,value,control_symbols);
