@@ -18,6 +18,9 @@ bool CmpKernelCallback(CHashTable *table, CHashClass &record,
                        const char *const *names,
                        CHashClass *const *types,bool variadic=false,unsigned stars=1);
 bool CmpMemberFormat(CMemberLst &member, const char *format, CHeapCtrl *heap);
+bool CmpKernelFunctionPointer(CHashTable *table,const char *name,
+                              CHashClass &result,const char *arg=nullptr,
+                              CHashClass *type=nullptr);
 bool CmpKernelRecords(CHashTable *table, CHashClass *task);
 bool CmpAdamRecords(CHashTable *table, CHashClass *task);
 bool CmpAdamSourceLinks(CHashTable *table);

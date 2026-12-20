@@ -591,6 +591,27 @@ export S2THC S2T
 export CursorRemHC CursorRem
 export CollapseHC Collapse
 export DocOptHC DocOpt
+export DirFileDocHC DirFileDoc
+export FMCollectUncollapsedLstHC FMCollectUncollapsedLst
+export FMMarkUncollapsedHC FMMarkUncollapsed
+export FMDelUncollapsedLstHC FMDelUncollapsedLst
+export FMRebuildDocDrvHC FMRebuildDocDrv
+export FMRebuildDocHC FMRebuildDoc
+export FMRenameHC FMRename
+export FMMkDirHC FMMkDir
+export FMDeleteHC FMDelete
+export FMChgDskHC FMChgDsk
+export FMMountISOHC FMMountISO
+export FMUnmountHC FMUnmount
+export FMFmtDrvHC FMFmtDrv
+export FMMakeISOHC FMMakeISO
+export FMBurnISOHC FMBurnISO
+export FMCopyHC FMCopy
+export PopUpFMRightHC PopUpFMRight
+export FMRightClickHC FMRightClick
+export FMFinalScrnUpdateHC FMFinalScrnUpdate
+export fm_ms_str fm_ms_str
+export fp_old_final_scrn_update fp_old_final_scrn_update
 export FileMgrHC FileMgr
 export DVDImageReadHC DVDImageRead
 export DVDImageWriteTaskHC DVDImageWriteTask
@@ -1017,7 +1038,6 @@ import holyc BootHDInsRecordHC BootHDInsRecord
 import holyc Let2BlkDevTypeHC Let2BlkDevType
 import holyc DrvHC Drv
 import holyc PutExceptHC PutExcept
-import holyc GrPutCharHC GrPutChar
 import holyc FlushMsgsHC FlushMsgs
 import holyc DelTreeHC DelTree
 import holyc DelHC Del

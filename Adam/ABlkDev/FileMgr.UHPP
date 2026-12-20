@@ -4,4 +4,12 @@
 
 constexpr int64_t FM_NORMAL = 0, FM_PICK_FILE = 1, FM_PICK_DIR = 2;
 
+struct CFMUncollapsedLst
+{
+  CFMUncollapsedLst *next;
+  char *name;
+};
+static_assert(sizeof(CFMUncollapsedLst)==16 && offsetof(CFMUncollapsedLst,next)==0 &&
+              offsetof(CFMUncollapsedLst,name)==8);
+
 extern "C" char *FileMgrCpp(int64_t mode, CTask *mem_task);

@@ -2,6 +2,13 @@
 
 inline void CCharacterGraphicsTest::RunFileManager()
 {
+  vm.ResetDeadline(60s);
+  if (reference)
+    upload(fs::absolute("Linux/Fixtures/FileMgrTreeProbe.HC"), true);
+  else
+    enter_setup(R"(ExeFile2("::/Linux/Fixtures/FileMgrTreeProbe.HC");0;)");
+  wait_text("File tree 1FF DONE");
+  std::cout << "Verified File tree 1FF DONE, including the drag label callback\n";
   vm.ResetDeadline(210s);
   if (reference)
     upload(fs::absolute("Linux/Fixtures/FileMgrProbe.HC"), true);
@@ -287,6 +294,7 @@ inline void CCharacterGraphicsTest::RunFileManager()
   enter_setup(R"("FM original tree %d\n",IsDir("B:/Pick/Pack");)");
   wait_text("FM original tree 0");
 
+  vm.ResetDeadline(90s);
   enter_setup("U8 *fm_old_iso=blkdev.dft_iso_c_filename;");
   enter_setup(R"(blkdev.dft_iso_c_filename=StrNew("B:/Pick/Media.ISO.C");)");
   open_manager();

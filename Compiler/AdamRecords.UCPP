@@ -1,5 +1,6 @@
 #include "../Kernel/KernelB.UHPP"
 #include "../Adam/ABlkDev/DskPrt.UHPP"
+#include "../Adam/ABlkDev/FileMgr.UHPP"
 #include "../Adam/AHash.UHPP"
 #include "../Adam/CPURep.UHPP"
 #include "../Adam/DolDoc/DocGr.UHPP"
@@ -964,9 +965,15 @@ static bool CmpReportAndDriveData(CHashTable *table)
   auto *who=CmpKernelClass(table,"CWho",sizeof(CWho),false);
   auto *cpu=CmpKernelClass(table,"CCPURep",sizeof(CCPURep),false);
   auto *plan=CmpKernelClass(table,"CPlannedDrv",sizeof(CPlannedDrv),false);
+  auto *list=CmpKernelClass(table,"CFMUncollapsedLst",sizeof(CFMUncollapsedLst),false);
   auto *hash=FindType("CHashGeneric",table),*u8=FindType("U8",table);
   auto *flag=FindType("Bool",table),*i64=FindType("I64",table);
-  if (!who || !cpu || !plan || !hash || !u8 || !flag || !i64)
+  if (!who || !cpu || !plan || !list || !hash || !u8 || !flag || !i64)
+    return false;
+  auto *drag=reinterpret_cast<void *>(CmpSysExport("fm_ms_str"));
+  if (!drag || !CmpKernelGlobal(table,"fm_ms_str",u8+1,drag) ||
+      !CmpKernelFunctionPointer(table,"fp_old_final_scrn_update",*FindType("U0",table),
+                                "dc",FindType("CDC",table)+1))
     return false;
   const struct {
     CHashClass *cls;
@@ -985,6 +992,8 @@ static bool CmpReportAndDriveData(CHashTable *table)
     {plan,"last",plan+1,offsetof(CPlannedDrv,last)},
     {plan,"size",i64,offsetof(CPlannedDrv,size)},
     {plan,"pri",flag,offsetof(CPlannedDrv,pri)},
+    {list,"next",list+1,offsetof(CFMUncollapsedLst,next)},
+    {list,"name",u8+1,offsetof(CFMUncollapsedLst,name)},
   };
   auto *heap=CurrentTask()->data_heap;
   for (const auto &field:fields) {
