@@ -972,10 +972,13 @@ two instruction pointers. The native sort adapter dereferences the two
 array slots before comparing them. `InstEntryFind` returns the selected
 record before `Ui` checks the wide form of a 32-bit operation.
 Calling `UAsmHashLoad` builds fresh tables on the calling task's heap.
+An empty dictionary replaces both tables. Legacy-only instructions
+populate the 16/32-bit table and leave the 64-bit count at zero.
 `UAsmModesProbe.HC` replaces the midpoint of each startup table for one
 lookup to check that in-place changes take effect immediately.
 
-`Ui` keeps the full 64-bit mode arguments. A segment size other than
+`Ui` tests the low byte of `just_ins` and keeps the full 64-bit mode
+arguments. A segment size other than
 16 or 32 starts with 32-bit operands and 64-bit addresses. Only 64
 selects the wide table and treats bytes 40–4F as REX prefixes. The
 `U` and `Un` adapters in `Compiler/UAsm.asm` call `PrintWarn` from
@@ -1013,8 +1016,18 @@ prefer a source link in normal mode. `U` walks an instruction count.
 finishes the instruction even when it crosses the end. Full listings
 prepend a DolDoc source link for mapped addresses in normal output and
 show up to two groups of six bytes. `U` and `Un` emit the reference
-highlight commands around the listing. Remaining operand families
-need coverage.
+highlight commands around the listing. For an empty opcode record,
+`Compiler/UAsm.HC::Ui` prints the mnemonic and leaves RIP unchanged.
+The C++ byte-count loop in `Un` stops after printing such a record
+to avoid repeating the same address forever.
+
+`UAsmRowsProbe.HC` selects each nonempty dictionary record in isolation.
+It checks the instruction text and length in 16-, 32- and 64-bit modes.
+For branch operands it checks the displacement in place of the printed
+address. The probe also supplies custom operand widths and checks that a
+trailing zero advances RIP without changing the displayed memory address.
+These checks cover the selected encodings. The full combination of
+prefixes, operands and debugger contexts still needs comparison.
 
 The primitive probe checks selected record fields and pointer
 companions. Its original comparison at `24030d55` preceded the class

@@ -89,8 +89,8 @@ bool UAsmHashLoad(const CHashTable &hash,CHeapCtrl *heap)
             ++next.table_64_entries;
         }
       }
-  if (!next.table_16_32_entries || !next.table_64_entries)
-    return false;
+  // A dictionary can contain only legacy instructions. UAsmHashLoad
+  // still allocates both tables and publishes the zero count.
   next.table_16_32=reinterpret_cast<const CInst **>(
       MAlloc(next.table_16_32_entries*sizeof(CInst *),heap));
   next.table_64=reinterpret_cast<const CInst **>(
@@ -137,6 +137,19 @@ struct CUiOut
   {
     while (*s) Ch(*s++);
   }
+  void Format(const char *fmt,int64_t argc,const uint64_t *args)
+  {
+    if (len>=cap)
+      return;
+    char *dst=buf+len;
+    auto *text=StrPrintBuf(dst,cap-len,fmt,argc,args);
+    if (text==dst)
+      len+=StrLen(dst);
+    else {
+      Text(text);
+      Free(text);
+    }
+  }
   void Hex(uint64_t n,unsigned digits=0)
   {
     if (!digits) {
@@ -148,26 +161,14 @@ struct CUiOut
   void Finish() { if (cap) buf[len]=0; }
 };
 
-static void UiAddress(CUiOut &out, uint64_t addr, const char *fmt)
-{
-  if (auto *text = StrPrintJoin(nullptr, fmt, 1, &addr)) {
-    out.Text(text);
-    Free(text);
-  }
-}
-
 static bool UiPutSrcLink(CUiOut &out, uint64_t addr, int64_t count)
 {
   auto *src = SrcEdLink(addr, count);
   if (!src)
     return false;
   const uint64_t args[]{addr, reinterpret_cast<uintptr_t>(src)};
-  auto *link = StrPrintJoin(nullptr, "$LK,\"%p\",A=\"%s\"$", 2, args);
+  out.Format("$LK,\"%p\",A=\"%s\"$",2,args);
   Free(src);
-  if (!link)
-    return false;
-  out.Text(link);
-  Free(link);
   return true;
 }
 
@@ -263,7 +264,6 @@ static bool UiReg(unsigned a)
 
 static unsigned UiImmSize(unsigned a)
 {
-  if (a>=ARGT_REL8 && a<=ARGT_REL32) return 1u<<(a-ARGT_REL8);
   if (a>=ARGT_IMM8 && a<=ARGT_IMM64) return 1u<<(a-ARGT_IMM8);
   if (a>=ARGT_UIMM8 && a<=ARGT_UIMM64) return 1u<<(a-ARGT_UIMM8);
   return 0;
@@ -373,7 +373,7 @@ static const CInst *InstEntryFind(const CUiReader &r,int64_t opsize,
     if ((wide != entry && (wide->flags & IEF_REX_ONLY_R8_R15)) || xor_like)
       entry = wide;
   }
-  if (!entry->opcode_cnt || entry->opcode_cnt > r.cap - r.pos)
+  if (entry->opcode_cnt > r.cap - r.pos)
     return nullptr;
   return entry;
 }
@@ -412,7 +412,12 @@ static void UiSize(CUiOut &out,unsigned size,unsigned arg)
   if (!size)
     return;
   out.Ch((uint64_t(uasm.signed_arg_mask)>>arg)&1 ? 'I' : 'U');
-  out.Text(size==8?"8 ":size==16?"16 ":size==32?"32 ":"64 ");
+  if (size>=100)
+    out.Ch('0'+size/100);
+  if (size>=10)
+    out.Ch('0'+size/10%10);
+  out.Ch('0'+size%10);
+  out.Ch(' ');
 }
 
 static int64_t UiSigned(uint64_t value,unsigned bytes)
@@ -485,12 +490,12 @@ static size_t UiDecode(char *buf, size_t cap, const uint8_t *rip,
   jump = -1;
   auto p = UiPrefixes(r, seg_size);
   const auto *ins=InstEntryFind(r,p.op_size,p.seg_size,true);
-  if (ins) {
+  if (ins && (ins->opcode_cnt || available==SIZE_MAX)) {
     const auto &op = InstOwner(*ins);
     r.pos += ins->opcode_cnt;
     const auto opcode_end = r.pos;
     unsigned plus = REG_NONE, reg = REG_NONE, rm = 0, mod = 0;
-    if (ins->flags & IEF_PLUS_OPCODE)
+    if (ins->opcode_cnt && (ins->flags & IEF_PLUS_OPCODE))
       plus = rip[r.pos - 1] - ins->opcode[ins->opcode_cnt - 1] +
              ((p.rex & 1) ? 8 : 0);
     bool mem = UiMem(ins->arg1) || UiMem(ins->arg2);
@@ -504,33 +509,34 @@ static size_t UiDecode(char *buf, size_t cap, const uint8_t *rip,
     unsigned args[]{ins->arg1, ins->arg2}, sizes[]{ins->size1, ins->size2};
     char operands[2][512];
     operands[0][0] = operands[1][0] = 0;
-    unsigned tail = UiImmSize(args[0]) + UiImmSize(args[1]) +
-                    bool(ins->flags & IEF_ENDING_ZERO);
     // Decode the encoded memory operand before any immediate, irrespective
     // of which display operand owns the ModR/M r/m field.
     int mem_arg = UiMem(args[1]) ? 1 : UiMem(args[0]) ? 0 : -1;
     if (mem_arg >= 0) {
       CUiOut a{operands[mem_arg], sizeof(operands[mem_arg])};
       UiSize(a,sizes[mem_arg],args[mem_arg]);
-      UiMemory(a, r, p, mod, rm, sizes[mem_arg], tail);
+      // Ui adds only the opposite immediate to a RIP-relative address.
+      UiMemory(a,r,p,mod,rm,sizes[mem_arg],UiImmSize(args[1-mem_arg]));
       a.Finish();
     }
     for (unsigned i = 0; i < 2 && r.okay; ++i) {
       unsigned arg = args[i], size = sizes[i];
-      if (!arg || int(i) == mem_arg)
+      if ((!arg && !size) || int(i) == mem_arg)
         continue;
       CUiOut a{operands[i], sizeof(operands[i])};
       UiSize(a,size,arg);
-      if (auto n = UiImmSize(arg)) {
+      const bool relative=!i && arg>=ARGT_REL8 && arg<=ARGT_REL32;
+      if (auto n=relative ? 1u<<(arg-ARGT_REL8) : UiImmSize(arg)) {
         auto bits = r.Read(n);
-        if (arg >= ARGT_REL8 && arg <= ARGT_REL32) {
+        if (relative) {
           if (reg != REG_NONE)
             UiRegName(a, reg, size, p.rex != 0);
           jump = uint64_t(reinterpret_cast<uintptr_t>(rip)) + r.pos +
                  UiSigned(bits, n);
           const bool debug = IsDbgModeCpp();
-          if (debug || !UiPutSrcLink(a, jump, 512))
-            UiAddress(a, jump, debug ? "%p" : "%P");
+          const uint64_t addr=jump;
+          if (debug || !UiPutSrcLink(a,addr,512))
+            a.Format(debug ? "%p" : "%P",1,&addr);
           a.Ch(' ');
         } else {
           a.Hex(bits, n * 2);
@@ -558,7 +564,7 @@ static size_t UiDecode(char *buf, size_t cap, const uint8_t *rip,
           static constexpr const char *fixed[]{"SS", "DS", "ES", "FS",
                                                "GS", "CS", "ST0"};
           a.Text(fixed[arg - ARGT_SS]);
-        } else if (arg == ARGT_STI) {
+        } else if (arg == ARGT_STI && ins->opcode_cnt) {
           const int st = rip[opcode_end - 1] - ins->opcode[ins->opcode_cnt - 1];
           if (const auto *name = DefineSubCpp(st, "ST_FSTK_REGS"))
             a.Text(name);
@@ -609,11 +615,13 @@ static size_t UiListing(char *buf,const uint8_t *rip,size_t available,
   auto n = UiDecode(instruction, sizeof(instruction), rip, available, seg_size,
                     jump);
   CUiOut out{buf, 1024};
-  if (n && !IsRawCpp() &&
+  if (available && !IsRawCpp() &&
       UiPutSrcLink(out, reinterpret_cast<uintptr_t>(rip), 1))
     out.Ch('\n');
-  for (size_t i=0;i<n && i<12;i+=6) {
-    UiAddress(out,reinterpret_cast<uintptr_t>(rip+i),"%24tp ");
+  const size_t shown=n>6 ? 12 : 6;
+  for (size_t i=0;available && i<shown;i+=6) {
+    const uint64_t addr=reinterpret_cast<uintptr_t>(rip+i);
+    out.Format("%24tp ",1,&addr);
     for (unsigned j=0;j<6;++j)
       if (i+j<n)
         out.Hex(rip[i+j],2);
@@ -635,8 +643,8 @@ extern "C" void UiCpp(char *buf,const uint8_t **rip,int64_t seg_size,
   if (!buf || !rip || !*rip) return;
   int64_t jump=-1;
   // Ui consumes the entire prefix run even when the listing shows only 12 bytes.
-  auto n=just_ins ? UiDecode(buf,1024,*rip,SIZE_MAX,seg_size,jump)
-                  : UiListing(buf,*rip,SIZE_MAX,seg_size,jump);
+  auto n=uint8_t(just_ins) ? UiDecode(buf,1024,*rip,SIZE_MAX,seg_size,jump)
+                           : UiListing(buf,*rip,SIZE_MAX,seg_size,jump);
   *rip+=n;
   if (jump_dst) *jump_dst=jump;
 }
@@ -661,10 +669,15 @@ static int64_t Un(const uint8_t *rip,int64_t cnt,int64_t seg_size,bool bounded)
   int64_t i = 0;
   char buf[1024];
   PutS("$HL,1$");
-  for (; cnt > 0; ++i) {
+  while (cnt > 0) {
     int64_t jump=-1;
     auto size=UiListing(buf,rip,bounded ? size_t(cnt) : SIZE_MAX,seg_size,jump);
     PutS(buf);
+    ++i;
+    // A live table may select the empty REP_OUTSB record. Ui leaves
+    // RIP unchanged, so a byte-count listing cannot advance past it.
+    if (!size)
+      break;
     rip+=size;
     cnt-=size;
   }
