@@ -63,7 +63,7 @@ Writes one complete BGR frame as a 230454-byte bottom-up BMP. TRUE means FileWri
 $FG,5$Programs to try from Home$FG$
 $FG,2$#include "~/Snippets/PhotoBooth.HC"$FG$ opens a live preview in the current terminal. Wait for a picture. Space saves the latest frame to ~/Booth.BMP, stops the camera and shows the saved photo in the terminal. Any other key cancels. Rename Booth.BMP before the next shot.
 
-To view a saved photo again, type $FG,2$DocBMP(,"~/Booth.BMP");$FG$ at the Home prompt. This also opens photos saved by earlier UnholyOS builds. For a separate capture window use
+To view Booth.BMP again, type $FG,2$DocPhoto;$FG$ at the Home prompt. Use $FG,2$DocPhoto(,"~/Sight.BMP");$FG$ for a different file. The viewer uses the same VGA color blending as the ThinkPad preview and opens earlier PhotoBooth captures. For a separate capture window use
 $FG,2$User("ExeFile(\"~/Snippets/PhotoBooth.HC\");\n");$FG$
 
 $FG,2$#include "WebCamMeter.HC"$FG$ runs a $LK,"brightness meter",A="FI:::/Home/WebCamMeter.HC"$ on a 20 by 15 grid across the picture and a 16 by 16 square at the center. Cover the lens to compare both readings. The meter measures the scene and does not change display brightness. Press any key to stop. It saves nothing.

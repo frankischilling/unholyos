@@ -21,4 +21,8 @@ HOLYC_CPP DocBMPHC,DocBMPCpp,4
 HOLYC_CPP BMPScrnCaptureHC,BMPScrnCaptureCpp,3
 HOLYC_CPP GR2BMPLstHC,GR2BMPLstCpp,4
 
+EXTERN DocPhotoCpp
+GLOBAL DocPhotoHC
+HOLYC_CPP DocPhotoHC,DocPhotoCpp,2
+
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

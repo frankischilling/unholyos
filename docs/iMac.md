@@ -37,7 +37,7 @@ RGB and luma sampling and BMP output. `WebCamPreview` lets a program
 show or hide live video while it owns a stream. Call `WebCamStop` to
 release it. `~/Snippets/PhotoBooth.HC` reads frames in a yielding loop,
 then closes the camera before saving and displaying a shot requested with Space.
-Other keys cancel. Reopen a saved shot with `DocBMP(,"~/Booth.BMP");`. These additions extend the supplemental
+Other keys cancel. Reopen a saved shot with `DocPhoto;`. These additions extend the supplemental
 `Sup1CodeScraps/KUSB.HC` example and the window update in
 `Adam/Gr/GrScrn.HC` without changing the reference task or drive records.
 

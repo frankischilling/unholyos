@@ -1401,6 +1401,7 @@
       KERNEL_EXPORT("BMP24Color", reinterpret_cast<uintptr_t>(BMP24ColorHC))
       KERNEL_EXPORT("BMPRead", reinterpret_cast<uintptr_t>(BMPReadHC))
       KERNEL_EXPORT("DocBMP", reinterpret_cast<uintptr_t>(DocBMPHC))
+      KERNEL_EXPORT("DocPhoto", reinterpret_cast<uintptr_t>(DocPhotoHC))
       KERNEL_EXPORT("BMPScrnCapture", reinterpret_cast<uintptr_t>(BMPScrnCaptureHC))
       KERNEL_EXPORT("GR2BMPLst", reinterpret_cast<uintptr_t>(GR2BMPLstHC))
       KERNEL_EXPORT("DocCut", reinterpret_cast<uintptr_t>(DocCutHC))
