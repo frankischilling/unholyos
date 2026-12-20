@@ -9,6 +9,7 @@
 #include "TestBootDiskHeaders.hpp"
 #include "TestBootFileManager.hpp"
 #include "TestBootWidgetHeaders.hpp"
+#include "TestBootControlHeaders.hpp"
 #include "TestBootInputHeaders.hpp"
 #include "TestBootGlobalHeaders.hpp"
 #include "TestBootKernelDefines.hpp"
@@ -305,6 +306,7 @@ public:
     Check(disk_symbols.size()==DiskHeaders::count,"Missing disk declaration");
     Check(fm_symbols.size()==FileManagerHeaders::count,"Missing file manager declaration");
     Check(widget_symbols.size()==WidgetHeaders::count,"Missing widget wizard declaration");
+    Check(control_symbols.size()==ControlHeaders::count,"Missing control declaration");
     Check(global_symbols.size()==std::size(GlobalHeaders::imports)+std::size(GlobalHeaders::bitmaps),
           "Missing kernel global");
     Check(input_symbols.size()==std::size(InputHeaders::functions)+
@@ -388,10 +390,12 @@ public:
         error << " mismatched winmgr alias";
       throw std::runtime_error(error.str());
     }
-    for (const auto *name : {"DocUpdateTaskDocs", "DrawCtrls", "WinCursorPosSet",
+    for (const auto *name : {"DocUpdateTaskDocs", "WinCursorPosSet",
                              "ACDFillin", "ACDDef", "ACFillIn", "ACMan",
                              "DocBinDel"})
       Check(adam_bound.contains(name), "An Adam native declaration is unbound");
+    Check(control_symbols.contains("DrawCtrls") && !adam_declarations.contains("DrawCtrls"),
+          "AExts masked the DrawCtrls definition");
     Check(widget_symbols.contains("EdSprite") && !adam_declarations.contains("EdSprite"),
           "AExts masked the EdSprite definition");
     for (const auto *name:{"DocDump","DocD"})
@@ -484,7 +488,7 @@ private:
   std::set<std::string> sound_functions,sound_defines,shortcut_functions,screen_functions;
   std::set<std::string> recording_functions,speaker_functions;
   std::set<std::string> input_symbols,disk_symbols,global_symbols,fm_symbols;
-  std::set<std::string> widget_symbols;
+  std::set<std::string> widget_symbols,control_symbols;
   std::set<std::string> job_symbols,popup_symbols,math_symbols,memory_symbols,processor_symbols;
   bool FunctionBinding(const std::string &name,const std::array<uint64_t,21> &fun,
                        const auto &bindings,const char *root,std::set<std::string> &found)
@@ -1589,6 +1593,8 @@ private:
                 FunctionBinding(name,fun,DiskHeaders::checks,"FL:::/Adam/ABlkDev/",disk_symbols) ||
                 FunctionBinding(name,fun,DiskHeaders::paths,"FL:::/Doc/Source/Kernel/",disk_symbols) ||
                 FunctionBinding(name,fun,DiskHeaders::commands,"FL:::/Doc/Source/Adam/ABlkDev/",disk_symbols) ||
+                FunctionBinding(name,fun,ControlHeaders::functions,
+                                "FL:::/Doc/Source/Adam/Ctrls/",control_symbols) ||
                 FunctionBinding(name,fun,WidgetHeaders::functions,
                                 "FL:::/Doc/Source/Adam/DolDoc/",widget_symbols) ||
                 FunctionBinding(name,fun,FileManagerHeaders::functions,
@@ -1867,6 +1873,10 @@ private:
                 kernel_header.CheckSource(kernel_lines,name,link,help,value,def);
               } else if (link.starts_with("FL:::/Adam/ABlkDev/DskPrt.HC,")) {
                 DiskHeaders::PartitionDefine(vm,def,disk_symbols);
+              } else if (link.starts_with(ControlHeaders::source)) {
+                Check(uint32_t(def[2])==HTT_DEFINE_STR && !def[9] && def[10]==UINT64_MAX,
+                      "Invalid control define");
+                ControlHeaders::Define(name,link,help,value,control_symbols);
               } else if (link.starts_with(WidgetHeaders::source)) {
                 Check(uint32_t(def[2])==HTT_DEFINE_STR && !def[9] && def[10]==UINT64_MAX,
                       "Invalid widget define");

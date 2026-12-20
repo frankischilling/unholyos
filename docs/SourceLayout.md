@@ -2904,11 +2904,26 @@ reads pending positions and publishes the document range in its
 full screen recalc pass. The scrollbar cursor search follows the
 visible entry start, as in `Adam/DolDoc/DocRecalc.HC`.
 
+HolyC callers can use the private callbacks in `Adam/Ctrls/CtrlsA.HC`
+directly. `CtrlInsideRect` includes all four edges even when the control
+is hidden. `CtrlInside` checks visibility before calling a custom hit
+test or the rectangle test. The click and wheel handlers set
+`WSSf_SET_TO_POS` atomically, as in the original `LBts`. A click on a
+zero-width or zero-height track keeps the position instead of dividing
+by zero. `WinScrollsInit` allocates both controls from the calling task.
+
 The same control queue hosts the X, Y, and Z sliders from `CtrlsA.HC`.
 `ViewAnglesNew` creates one per task and `ViewAnglesDel` unlinks it.
 `CViewAngles` follows the 72-byte record in `Kernel/KernelA.HH`. The
 slider rounds to a multiple of two before clamping, and its drawing
 preserves HolyC's precedence in the scale tick expression.
+The three fixed axis labels go straight to `GrPutS`, the drawing routine
+used by `GrPrint`, without allocating formatted copies.
+[ControlHandlersProbe.HC](../Linux/Fixtures/ControlHandlersProbe.HC)
+checks the screen bounds, scroll flags, both button colors and a
+128 by 128 rendering of the sliders. The first update clamps 50 to
+47. Clicking a different axis runs the update again and rounds 47
+down to 46.
 
 `Adam/Ctrls/CtrlsBttn.UCPP` follows Terry A. Davis's `CtrlsBttn.HC`.
 `CtrlBttnNew` adds a button to the current task's control queue. It

@@ -189,6 +189,15 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
     verify_source(std::string("MN:")+name,"Kernel/KeyDev.asm");
   verify_source("FF:::/Adam/DolDoc/DocWidgetWiz.UCPP,EdInsLink","Adam/DolDoc/DocWidgetWiz.UCPP");
   test.vm.ResetDeadline(90s);
+  auto control_source=[&](const char *name) {
+    verify_source(std::string("MN:")+name,"Doc/Source/Adam/Ctrls/CtrlsA.HC.Z");
+  };
+  for (const auto &entry:ControlHeaders::functions)
+    control_source(entry.name);
+  for (const auto &entry:ControlHeaders::constants)
+    control_source(entry.name);
+  verify_source("FF:::/Adam/Ctrls/CtrlsA.UCPP,CtrlInsideRectCpp","Adam/Ctrls/CtrlsA.UCPP");
+  test.vm.ResetDeadline(90s);
   auto widget_source=[&](const char *name) {
     verify_source(std::string("MN:")+name,"Doc/Source/Adam/DolDoc/DocWidgetWiz.HC.Z");
   };
