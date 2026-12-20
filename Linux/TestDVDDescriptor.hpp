@@ -86,8 +86,8 @@ static int TestDVDLoaderBoundary(char **argv)
   const auto tool=fs::absolute(argv[3]),loader=fs::absolute(argv[4]),
              source=fs::absolute(argv[5]),dir=fs::absolute(argv[6]);
   constexpr auto capacity=BOOT_RAM_FILE_LIMIT-BOOT_RAM_BASE;
-  constexpr auto sectors=(BOOT_DVD_RELOC_BASE-BOOT_RAM_BASE)/DVD_BLK_SIZE;
-  static_assert(sectors==286 && BOOT_DVD_RELOC_BASE==0x96C00 &&
+  constexpr auto sectors=(capacity+DVD_BLK_SIZE-1)/DVD_BLK_SIZE;
+  static_assert(sectors==286 && BOOT_DVD_RELOC_BASE==0x96600 &&
                 BOOT_RAM_LIMIT-BOOT_STK_SIZE==0x96E00);
   static_assert(DvdExtentFits({1,sectors,0}) && DvdExtentFits({1,sectors,1}) &&
                 DvdExtentFits({1,sectors,2}) && DvdExtentFits({1,sectors,3}) &&
@@ -122,10 +122,8 @@ static int TestDVDLoaderBoundary(char **argv)
     const auto original_size=kernel.size();
     kernel.resize(capacity,0);
     WriteLE(kernel,offsetof(CBinFile,file_size),kernel.size(),8);
-    if (original_size<=capacity-16) {
-      WriteLE(kernel,capacity-16,0x0123456789ABCDEFULL,8);
-      WriteLE(kernel,capacity-8,0xFEDCBA9876543210ULL,8);
-    }
+    for (size_t i=original_size;i<capacity;i++)
+      kernel[i]=uint8_t(i^(i>>8));
     const auto padded=dir/"padded.BIN.C";
     WriteDVDImage(padded,kernel);
     constexpr std::string_view marker="UNHOLYOS-CD-LBA!";
@@ -155,28 +153,37 @@ static int TestDVDLoaderBoundary(char **argv)
       vm.ResetDeadline(90s);
       vm.WaitSerial(capture/"serial.log",COMPILER_FAILURE_MARKER);
       Check(ReadPhysical<1>(vm,BOOT_RAM_BASE+offsetof(CKernel,boot_src),'w')[0]==(4|(shift<<16)) &&
-            ReadPhysical<1>(vm,BOOT_RAM_BASE+offsetof(CKernel,boot_blk),'w')[0]==lba &&
-            ReadPhysical<2>(vm,BOOT_RAM_FILE_LIMIT-16)==
-              std::array<uint64_t,2>{ReadLE(kernel,capacity-16,8),ReadLE(kernel,capacity-8,8)},
-            "DVD loader altered the handoff or the final kernel bytes");
+            ReadPhysical<1>(vm,BOOT_RAM_BASE+offsetof(CKernel,boot_blk),'w')[0]==lba,
+            "DVD loader altered the handoff");
+      const auto tail=capture/"kernel-tail.bin";
+      vm.Command(R"({"execute":"pmemsave","arguments":{"val":)"+
+                 std::to_string(BOOT_RAM_FILE_LIMIT-DVD_BLK_SIZE)+R"(,"size":2048,"filename":")"+
+                 tail.string()+R"("}})");
+      const auto bytes=FileRead(tail);
+      Check(std::equal(bytes.begin(),bytes.end(),kernel.end()-DVD_BLK_SIZE,kernel.end()),
+            "DVD loader altered the last 2048 kernel bytes");
       vm.Quit();
       std::cout<<"DVD boundary: "<<kernel.size()<<" bytes, "<<sectors
                <<" sectors, shift "<<shift<<" booted\n";
     }
 
     // The host writer must reject a read extending into the live loader.
-    kernel.resize(sectors*DVD_BLK_SIZE+16,0);
-    WriteLE(kernel,offsetof(CBinFile,file_size),kernel.size(),8);
     const auto oversized=dir/"oversized.BIN.C",rejected=dir/"rejected.iso";
-    WriteDVDImage(oversized,kernel);
-    fs::remove(rejected);
-    Check(build(oversized,rejected,29)==1 && !fs::exists(rejected),
-          "MakeISO accepted an overlapping DVD extent");
+    for (size_t size:{capacity+16,sectors*DVD_BLK_SIZE+16}) {
+      kernel.resize(size,0);
+      WriteLE(kernel,offsetof(CBinFile,file_size),kernel.size(),8);
+      WriteDVDImage(oversized,kernel);
+      fs::remove(rejected);
+      Check(build(oversized,rejected,29)==1 && !fs::exists(rejected),
+            "MakeISO accepted an overlapping DVD extent");
+    }
 
     auto valid=FileRead(dir/"shift-0"/"boundary.iso");
     const auto patch=patch_offset(valid);
     for (unsigned invalid=0;invalid<2;invalid++) {
       auto disc=valid;
+      constexpr uint64_t sentinel=0x123456789ABCDEF0ULL;
+      WriteLE(disc,(ISO_LOADER_LBA+1)*DVD_BLK_SIZE-8,sentinel,8);
       if (!invalid) WriteLE(disc,patch+4,sectors+1,2);
       else WriteLE(disc,patch+6,4,2);
       const auto capture=dir/(invalid?"bad-shift":"bad-count");
@@ -190,12 +197,14 @@ static int TestDVDLoaderBoundary(char **argv)
       bool halted=false;
       do {
         const auto registers=vm.Hmp("info registers");
-        halted=registers.find("CS =96c0")!=registers.npos &&
+        halted=registers.find("CS =9660")!=registers.npos &&
                registers.find("HLT=1")!=registers.npos;
         if (!halted) std::this_thread::sleep_for(50ms);
       } while (!halted && Clock::now()<end);
       Check(halted && ReadText(capture/"serial.log").empty(),
             "Malformed DVD extent did not halt in the relocated loader");
+      Check(ReadPhysical<1>(vm,BOOT_DVD_RELOC_BASE+DVD_BLK_SIZE-8)[0]==sentinel,
+            "DVD loader did not relocate the full boot sector");
       vm.Quit();
     }
     std::cout<<"DVD boundary: oversized reads and invalid shifts rejected\n";

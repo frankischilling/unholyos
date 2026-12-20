@@ -12,9 +12,9 @@ struct CDvdExtent
 
 constexpr bool DvdExtentFits(const CDvdExtent &extent)
 {
-  constexpr size_t limit=BOOT_DVD_RELOC_BASE-BOOT_RAM_BASE;
+  constexpr size_t limit=BOOT_RAM_FILE_LIMIT-BOOT_RAM_BASE;
   return extent.lba<=UINT32_MAX && extent.sectors && extent.shift<=3 &&
-         extent.sectors<=limit/DVD_BLK_SIZE &&
+         extent.sectors<=(limit+DVD_BLK_SIZE-1)/DVD_BLK_SIZE &&
          extent.sectors-1<=UINT32_MAX-extent.lba;
 }
 

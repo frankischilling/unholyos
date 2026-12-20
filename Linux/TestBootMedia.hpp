@@ -1095,12 +1095,12 @@ static CBootMedia VerifyMedia(const fs::path &iso, const fs::path &kernel_path,
   uint64_t lba = ReadLE(disc, off, 4), sectors = ReadLE(disc, off + 4, 2),
            shift = ReadLE(disc, off + 6, 2);
   const auto prefix=(start%4)*blk;
-  const auto limit=(BOOT_DVD_RELOC_BASE-BOOT_RAM_BASE)/dvd;
+  const auto limit=CeilDiv(BOOT_RAM_FILE_LIMIT-BOOT_RAM_BASE,dvd);
   auto expected=CeilDiv(size,dvd)+(prefix!=0);
   const auto exact=CeilDiv(prefix+size,dvd);
   if (expected>limit && exact<=limit) expected=exact;
   Check(lba == start / 4 && shift == start % 4 &&
-            sectors == expected && sectors <= limit &&
+            size<=BOOT_RAM_FILE_LIMIT-BOOT_RAM_BASE && sectors == expected && sectors <= limit &&
             lba + sectors <= disc.size() / dvd,
         "Invalid DVD extent");
   uint64_t hash = 14695981039346656037ULL;
