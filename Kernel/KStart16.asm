@@ -106,7 +106,7 @@ BITS 16
 ; Locate configuration in both a linked ELF and the installed TOSB.
 ; Keep this 16-byte record immediately before the near jump target.
 EXTERN kcfg_boot_drv_let,sys_mem_init_flag
-	DB	'CFG2'
+	DB	'CFG3'
 	DD	kcfg_boot_drv_let,sys_mem_init_flag
 	DW	744
 	DB	0

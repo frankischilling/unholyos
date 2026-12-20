@@ -333,7 +333,7 @@ static bool ConfigureBoot(uint8_t *image,const CKCfg &c,const char *mount,
       init<boot+sizeof(Boot) || !Range(init,7,patch))
     return false;
   auto b=Record<Boot>(image+boot);
-  if (!KCfgImage(c,mount,b)) return false;
+  if (!KCfgImage(c,mount,b,Read(cfg,4)==0x33474643)) return false;
   Copy(image+boot,&b,sizeof(b));
   image[init]=c.opts[CFG_MEM_INIT];    image[init+1]=c.mem_init_val;
   image[init+2]=c.opts[CFG_HEAP_INIT]; image[init+3]=c.heap_init_val;
@@ -358,7 +358,8 @@ bool NativeKernelConfigure(uint8_t *image,size_t size,const CKCfg &c,const char 
   if (cfg[14]) return false;
   switch (Read(cfg,4)) {
     case 0x31474643: return ConfigureBoot<CKCfgBoot1>(image,c,mount,entry,h.patch_table_offset);
-    case 0x32474643: return ConfigureBoot<CKCfgBoot>(image,c,mount,entry,h.patch_table_offset);
+    case 0x32474643:
+    case 0x33474643: return ConfigureBoot<CKCfgBoot>(image,c,mount,entry,h.patch_table_offset);
     default: return false;
   }
 }

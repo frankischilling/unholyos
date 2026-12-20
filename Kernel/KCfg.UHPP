@@ -48,6 +48,16 @@ constexpr uint64_t KCfgCodeLimit(const Map &map,uint64_t base,uint64_t limit)
   return limit<=base || end<=base?0:(end<limit?end:limit);
 }
 
+template<class Map>
+constexpr bool KCfgRAMRange(const Map &map,uint64_t base,uint64_t bytes,
+                            uint64_t heap_base,uint64_t bios_total)
+{
+  if (base<heap_base || !bytes || bytes>UINT64_MAX-base)
+    return false;
+  const auto end=base+bytes;
+  return map[0].type ? KCfgCodeLimit(map,base,end)==end : end<=bios_total;
+}
+
 constexpr uint64_t KCfgPoolBoundary(uint64_t limit,uint64_t total,uint64_t page_size)
 {
   if (limit==total)

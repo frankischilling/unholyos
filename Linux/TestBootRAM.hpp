@@ -29,7 +29,8 @@ static int TestBootRAM(char **argv,std::string_view mode)
 {
   const fs::path dir=fs::absolute(argv[4]);
   const bool hd=mode=="--boot-ram-hd";
-  const bool reference=mode=="--boot-ram-reference";
+  const bool reference=mode.ends_with("-reference");
+  const bool drives=mode=="--boot-ram-drives" || mode=="--boot-ram-drives-reference";
   const std::string_view prompt=hd?"D:/Home>":"T:/Home>";
   try {
     for (const char *cpus : {"1","4"}) {
@@ -42,13 +43,22 @@ static int TestBootRAM(char **argv,std::string_view mode)
       if (hd)
         ChooseHDBoot(vm,run);
       std::string boot=reference?"":vm.Boot(serial);
-      if (!reference)
+      if (!reference && !drives)
         VerifyNativeBootStorage(boot);
       CCharacterGraphicsTest test{vm,run,boot,reference,false,false,false,
                                   false,false,false,false,false,{}, {},
                                   0x20000000,{},CStockStartup::None,
                                   CDesktopTest::None};
-      test.WaitDesktop(prompt);
+      auto wait_desktop=[&] {
+        if (!drives || reference)
+          return test.WaitDesktop(prompt);
+        // The guest packs a distribution kernel without Linux/BootProbe.cpp.
+        test.base=ReadPhysical<1>(vm,ReadBootExport(vm,"gr")+offsetof(CGrGlbls,text_base))[0];
+        Check(test.in_memory(test.base,sizeof(CCharacterGraphicsTest::Cells)),
+              "Missing configured kernel text buffer");
+        test.wait_text(prompt);
+      };
+      wait_desktop();
       test.cmd("WinMax;DocClear(,1);");
       test.cmd(R"(BootRAM("::/MissingKernel.BIN.C");)");
       if (!reference) {
@@ -58,6 +68,52 @@ static int TestBootRAM(char **argv,std::string_view mode)
       }
       test.enter_setup(R"("Kernel source %d\n",sys_boot_src.u16[0];)");
       test.wait_text(hd?"source 3":"source 4");
+      auto ram_disk=[&] {
+        if (reference) {
+          test.cmd("CBlkDev *warm_bd=Let2BlkDev('B');");
+          test.cmd(R"("RAMBASE %X %X %X\n",warm_bd->RAM_dsk,warm_bd,&blkdev;)");
+          return test.addresses("RAMBASE ")[0];
+        }
+        const auto slot=ReadBootExport(vm,"blkdev")+offsetof(CBlkDevGlbls,let_to_drv)+8;
+        const auto drive=ReadPhysical<1>(vm,slot)[0];
+        const auto device=ReadPhysical<1>(vm,drive+offsetof(CDrv,bd))[0];
+        const auto ram=ReadPhysical<1>(vm,device+offsetof(CBlkDev,RAM_dsk))[0];
+        Check(drive && device && ram && test.in_memory(ram,512),"Missing B drive backing memory");
+        return ram;
+      };
+      const auto backing=!reference || drives?ram_disk():0;
+      auto fixed_disk=[&] {
+        test.cmd("CBlkDev *fixed_bd=Let2BlkDev('A');");
+        test.cmd(R"("Fixed %X %X DONE\n",fixed_bd->RAM_dsk,fixed_bd->max_blk;)");
+        test.wait_text("Fixed 4000000 7FF DONE");
+      };
+      if (backing) {
+        test.cmd(R"("RAM saved %d DONE\n",FileWrite("B:/Warm.TXT","WarmData",8)>0;)");
+        test.wait_text("RAM saved 1 DONE");
+      }
+      if (drives) {
+        fixed_disk();
+        test.cmd(R"("A saved %d DONE\n",FileWrite("A:/Fixed.TXT","FixedRAM",8)>0;)");
+        test.wait_text("A saved 1 DONE");
+      }
+      auto verify_ram=[&] {
+        const auto current=ram_disk();
+        std::cout<<"Drive B at "<<std::hex<<backing<<" before and "<<current
+                 <<" after BootRAM\n"<<std::dec;
+        Check(current==backing,"RAM drive moved on warm boot");
+        test.cmd(R"(I64 wlen;U8 *wbuf=FileRead("B:/Warm.TXT",&wlen);)");
+        test.cmd(R"(Bool intact=wbuf && wlen==8 && !MemCmp(wbuf,"WarmData",8);)");
+        test.cmd(R"("RAM retained %d DONE\n",intact;Free(wbuf);)");
+        test.wait_text("RAM retained 1 DONE");
+        if (drives) {
+          fixed_disk();
+          test.cmd(R"(wbuf=FileRead("A:/Fixed.TXT",&wlen);)");
+          test.cmd(R"(intact=wbuf && wlen==8 && !MemCmp(wbuf,"FixedRAM",8);)");
+          test.cmd(R"("A retained %d DONE\n",intact;Free(wbuf);)");
+          test.wait_text("A retained 1 DONE");
+          std::cout<<"Read both RAM files after BootRAM\n";
+        }
+      };
       test.snapshot("before");
       if (hd) {
         test.cmd(R"(Once("Print(\"RAM Once passed\\n\");");)");
@@ -71,6 +127,11 @@ static int TestBootRAM(char **argv,std::string_view mode)
         test.cmd(R"(BootRAM("::/0000Boot/0000Kernel.BIN.C");)");
       if (reference) {
         WaitRAMBootHandoff(vm,run/"boot-source.bin");
+        if (drives) {
+          test.WaitDesktop(prompt,true);
+          test.cmd("WinMax;DocClear(,1);");
+          verify_ram();
+        }
         vm.Command(R"({"execute":"screendump","arguments":{"filename":")"+
                    (run/"after.ppm").string()+R"("}})");
         std::cout<<"TempleOS entered RAM boot with "<<cpus<<" vCPU(s)\n";
@@ -79,16 +140,21 @@ static int TestBootRAM(char **argv,std::string_view mode)
       }
       vm.ResetDeadline(80s);
       boot=vm.Boot(serial,offset);
-      VerifyNativeBootStorage(boot);
-      Check(boot.find("source 0x0000000000000002, shift 0x0000000000000000")!=
-            std::string::npos,"Incorrect RAM boot handoff");
-      test.WaitDesktop(prompt);
+      if (drives)
+        WaitRAMBootHandoff(vm,run/"boot-source.bin");
+      else {
+        VerifyNativeBootStorage(boot);
+        Check(boot.find("source 0x0000000000000002, shift 0x0000000000000000")!=
+              std::string::npos,"Incorrect RAM boot handoff");
+      }
+      wait_desktop();
       if (hd)
         test.wait_text("RAM Once passed");
       test.cmd(R"("RAM complete %d %d %d\n",sys_boot_src.u16[0],mp_cnt,6*7;)");
       test.wait_text(std::string("RAM complete 2 ")+cpus+" 42");
+      verify_ram();
       test.snapshot("after");
-      if (!hd) {
+      if (!hd && !drives) {
         const auto old_entry=ReadRAMBootEntry(vm,run);
         const auto second_offset=fs::file_size(serial);
         test.cmd(R"(BootRAM("::/WarmKernel.BIN.C");)");
@@ -103,6 +169,7 @@ static int TestBootRAM(char **argv,std::string_view mode)
               "Replacement kernel did not trap the old entry address");
         test.cmd(R"("RAM again %d %d\n",sys_boot_src.u16[0],Bt(&sys_run_level,RLf_VGA);)");
         test.wait_text("RAM again 2 1");
+        verify_ram();
       }
       vm.Quit();
       std::cout<<"BootRAM regained "<<prompt<<" with "<<cpus<<" vCPU(s)\n";

@@ -1,9 +1,9 @@
 .PHONY: original-startup-iso original-startup-hd test-original-startup test-original-kernel-project
 .PHONY: original-install-iso test-original-install-wizard test-account-deferred-install
-.PHONY: test-original-distro
+.PHONY: test-original-distro test-original-ram-drives
 
 ifeq ($(strip $(TEMPLEOS_STARTUP_ROOT)),)
-original-startup-iso original-startup-hd test-original-startup test-original-kernel-project original-install-iso test-original-install-wizard test-account-deferred-install:
+original-startup-iso original-startup-hd test-original-startup test-original-kernel-project test-original-ram-drives original-install-iso test-original-install-wizard test-account-deferred-install:
 	$(error Set TEMPLEOS_STARTUP_ROOT to the pinned TempleOS source directory)
 else
 ORIGINAL_STARTUP_ISO := $(BUILD)/unholyos-original-startup.iso
@@ -151,23 +151,33 @@ test-original-startup: $(ORIGINAL_STARTUP_ISO) $(ORIGINAL_STARTUP_HDD) $(INVALID
 	$(BOOT_TEST) --original-startup-hd "$(QEMU)" $(ORIGINAL_STARTUP_HDD) $(BUILD)/original-startup-hd
 
 ifeq ($(strip $(TEMPLEOS_REFERENCE_ISO)),)
-test-original-kernel-project:
+test-original-kernel-project test-original-ram-drives:
 	$(error Set TEMPLEOS_REFERENCE_ISO to the stock TempleOS TOS_Distro.ISO)
 else
 ORIGINAL_PROJECT_ISO := $(BUILD)/original-kernel-project.iso
-$(ORIGINAL_PROJECT_ISO): $(TEST_KERNEL) $(LOADER) $(ISO_TOOL) $(TEMPLEOS_REFERENCE_ISO) \
+ORIGINAL_DRIVES_ISO := $(BUILD)/original-ram-drives.iso
+$(ORIGINAL_PROJECT_ISO): PROJECT_CFG := Linux/Fixtures/KernelProjectCfg.HC
+$(ORIGINAL_DRIVES_ISO): PROJECT_CFG := Linux/Fixtures/KernelProjectRAMCfg.HC
+$(ORIGINAL_PROJECT_ISO) $(ORIGINAL_DRIVES_ISO): $(TEST_KERNEL) $(LOADER) $(ISO_TOOL) $(TEMPLEOS_REFERENCE_ISO) \
 		$(STARTUP_DOC) $(COMPILER_MODULE) $(COMPILER_RESOURCE) $(ADAM_STARTUP_SOURCES) \
 		$(ADAM_STARTUP_DOCS) $(GOD_VOCAB) Adam/MakeAdam.mk Linux/MakeBootMedia.mk \
-		Linux/Fixtures/KernelProjectProbe.HC Linux/Fixtures/KernelProjectCfg.HC Linux/Fixtures/ProbeKernelProject.LST \
+		Linux/Fixtures/KernelProjectProbe.HC Linux/Fixtures/ProbeKernelProject.LST \
 		$(addprefix $(TEMPLEOS_STARTUP_ROOT)/,$(ORIGINAL_PROJECT_FILES)) Linux/MakeOriginalStartup.mk
 	$(ISO_TOOL) $(LOADER) $< $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) \
 		--dir Home --file-at Stock.ISO.C "$(TEMPLEOS_REFERENCE_ISO)" \
-		--file Linux/Fixtures/KernelProjectProbe.HC --file Linux/Fixtures/KernelProjectCfg.HC \
+		--file Linux/Fixtures/KernelProjectProbe.HC --file-at KernelProjectCfg.HC $(PROJECT_CFG) \
 		--file-at Linux/ProbeFiles.LST Linux/Fixtures/ProbeKernelProject.LST \
 		$(foreach path,$(ORIGINAL_PROJECT_FILES),--file-at Reference/$(path) "$(TEMPLEOS_STARTUP_ROOT)/$(path)")
 
+$(ORIGINAL_PROJECT_ISO): Linux/Fixtures/KernelProjectCfg.HC
+$(ORIGINAL_DRIVES_ISO): Linux/Fixtures/KernelProjectRAMCfg.HC
+
 test-original-kernel-project: $(ORIGINAL_PROJECT_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --original-kernel-project "$(QEMU)" $< "$(TEMPLEOS_REFERENCE_ISO)" $(BUILD)/original-kernel-project
+
+test-original-ram-drives: $(ORIGINAL_DRIVES_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --original-kernel-project "$(QEMU)" $< "$(TEMPLEOS_REFERENCE_ISO)" $(BUILD)/original-ram-drives
+	$(BOOT_TEST) --boot-ram-drives-reference "$(QEMU)" $(BUILD)/original-ram-drives/guest-build/Rebuilt.ISO.C $(BUILD)/original-ram-drives/reboot
 endif
 endif
 

@@ -15,6 +15,14 @@ int main()
   static_assert(!KCfgCodeLimit(w541,0x70000000,0x80000000));
   constexpr Range hole[]{{0x100000,0x90000000,1},{0x50000000,0x20000,2},{}};
   static_assert(KCfgCodeLimit(hole,0x1000000,0x80000000)==0x50000000);
+  static_assert(KCfgRAMRange(w541,0x104000000,0x100000,0x400000,0));
+  static_assert(KCfgRAMRange(hole,0x4FF00000,0x100000,0x400000,0));
+  static_assert(!KCfgRAMRange(hole,0x4FF00000,0x100200,0x400000,0));
+  static_assert(!KCfgRAMRange(hole,0x200000,512,0x400000,0));
+  static_assert(!KCfgRAMRange(hole,UINT64_MAX-511,512,0x400000,0));
+  constexpr Range legacy[]{{}};
+  static_assert(KCfgRAMRange(legacy,0x400000,512,0x400000,0x400200));
+  static_assert(!KCfgRAMRange(legacy,0x400000,1024,0x400000,0x400200));
   constexpr Range invalid[]{{0x100000,UINT64_MAX,1},{}};
   static_assert(!KCfgCodeLimit(invalid,0x1000000,0x80000000));
   constexpr Range vm[]{{0,0x9F400,1},{0x100000,0x3FDE0000,1},

@@ -240,6 +240,27 @@ a different 32-bit entry address. The ATA run starts unmodified
 prompt, and runs the queued commands in the first terminal at `D:/Home>`.
 Both guests report RAM boot source 2, block 0, and the expected CPU count.
 
+Each run also writes eight bytes to `B:/Warm.TXT` before rebooting. The
+test checks the backing address and reads the file after each reboot.
+`Kernel/BlkDev/DskAddDev.UCPP` tries to mount an intact RedSea volume
+before formatting a newly allocated RAM drive. This follows
+`Kernel/BlkDev/DskBlkDev.HC::BlkDevInit` and the RAM disk tip in
+`Doc/Tips.DD`. The native mount checks the volume geometry as well as
+the signatures. The file can disappear if the allocation moves or if
+memory initialization overwrites it.
+
+`make test-native-kernel-image` packs a DVD with the answers in
+`Linux/Fixtures/KernelProjectRAMCfg.HC`. Drive B uses Adam's heap and
+drive A uses 2,048 blocks at 64 MiB in a disposable 512 MiB VM.
+The test writes different files to A and B and reads both after
+`BootRAM`. To build the original kernel with the same answers and
+run this comparison, use the pinned source directory and DVD.
+
+```sh
+make test-original-ram-drives TEMPLEOS_STARTUP_ROOT=/path/to/TempleOS \
+  TEMPLEOS_REFERENCE_ISO=/path/to/TOS_Distro.ISO
+```
+
 Run the stock DVD comparison with
 `build/Linux/TestBoot --boot-ram-reference qemu-system-x86_64 TOS_Distro.ISO build/boot-ram-reference`.
 The stock guest reports the same boot source and block with one and

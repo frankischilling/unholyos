@@ -83,6 +83,12 @@ static void BootSourcesRead(const CDrv &dv)
   return len+1;
 }
 
+// Keep one CExeResult on the stack for probes that only check success.
+[[gnu::noinline]] static bool BootFileOkay(const CDrv &dv,const char *path)
+{
+  return BootFileProgramReport(dv,path).okay;
+}
+
 static const char *BootFileProgramsReport(const CDrv &dv,const char *stems)
 {
   char source[STR_LEN];
@@ -757,7 +763,7 @@ static void BootGridReport(const CDrv &dv)
 {
   auto draw = gr.fp_draw_ms;
   auto grid = ms_grid;
-  if (!BootFileProgramReport(dv, "/Grid.HC").okay || gr.fp_draw_ms != draw)
+  if (!BootFileOkay(dv, "/Grid.HC") || gr.fp_draw_ms != draw)
     return;
   auto *before = reinterpret_cast<const uint8_t *>(&grid);
   auto *after = reinterpret_cast<const uint8_t *>(&ms_grid);
@@ -769,7 +775,7 @@ static void BootGridReport(const CDrv &dv)
 
 static void BootTryReport(const CDrv &dvd, CTask &task)
 {
-  if (!BootFileProgramReport(dvd, "/TryProbe.HC").okay)
+  if (!BootFileOkay(dvd, "/TryProbe.HC"))
     return;
   auto invalid = ExePutS(inputs.bad_try, nullptr, 0);
   if (!invalid.okay && !invalid.exception)
@@ -903,7 +909,7 @@ static void BootStreamReport(const CDrv &dv)
 
 static void BootMemoryReport(const CDrv &dv)
 {
-  if (!BootFileProgramReport(dv, "/MemoryProbe.HC").okay)
+  if (!BootFileOkay(dv, "/MemoryProbe.HC"))
     return;
   auto flag = sys_var_init_flag, value = sys_var_init_val;
   sys_var_init_flag = 1;
@@ -933,7 +939,7 @@ static void BootMemoryReport(const CDrv &dv)
 
 static void BootAggregateReport(const CDrv &dv)
 {
-  if (!BootFileProgramReport(dv, "/AggregateProbe.HC").okay)
+  if (!BootFileOkay(dv, "/AggregateProbe.HC"))
     return;
   auto flag = sys_var_init_flag, value = sys_var_init_val;
   sys_var_init_flag = 1;
@@ -976,7 +982,7 @@ static void BootAggregateReport(const CDrv &dv)
 
 static void BootClassRecordsReport(const CDrv &dv)
 {
-  if (!BootFileProgramReport(dv, "/ClassRecordsProbe.HC").okay)
+  if (!BootFileOkay(dv, "/ClassRecordsProbe.HC"))
     return;
   BootProbeList(dv,"/Linux/ProbeClasses.LST",false);
   constexpr auto *name = "CClassRecordsNativeRetry";
@@ -1045,7 +1051,7 @@ static void BootClassRecordsReport(const CDrv &dv)
 
 static void BootCompoundReport(const CDrv &dv)
 {
-  if (!BootFileProgramReport(dv, "/CompoundProbe.HC").okay)
+  if (!BootFileOkay(dv, "/CompoundProbe.HC"))
     return;
   const CBootCompilerHeaps before;
   auto invalid = ExePutS(inputs.bad_compound, nullptr, 0);
@@ -1091,7 +1097,7 @@ static void BootExportGroup(const char *&p,const char *end)
 static void BootCmpReport(const CDrv &dvd, CTask &task)
 {
   auto *ram = MountedDrive('B');
-  if (!ram || !BootFileProgramReport(dvd, "/CmpProbeRunner.HC").okay)
+  if (!ram || !BootFileOkay(dvd, "/CmpProbeRunner.HC"))
     return;
   auto *file = HashFind("CmpProbeResult", task.hash_table, HTG_TYPE_MASK);
   auto *rejected = HashFind("CmpStaleExport", task.hash_table, HTG_TYPE_MASK);
@@ -1116,7 +1122,7 @@ static void BootCmpReport(const CDrv &dvd, CTask &task)
 static void BootImportReport(const CDrv &dvd, CTask &task)
 {
   auto *ram = MountedDrive('B');
-  if (!ram || !BootFileProgramReport(dvd, "/ImportBuild.HC").okay)
+  if (!ram || !BootFileOkay(dvd, "/ImportBuild.HC"))
     return;
   auto *caller = Load(*ram, "/ImportCaller.BIN.Z", task, LDF_JUST_LOAD);
   if (!caller || !BootPendingImport(task, "/ImportCaller", "NativeLinkAdd") ||
@@ -1142,7 +1148,7 @@ static void BootImportReport(const CDrv &dvd, CTask &task)
   auto *late = Load(*ram, "/ImportLate.BIN.Z", task, LDF_JUST_LOAD);
   if (!late || !BootPendingImport(task, "/ImportLate", "NativeLateFn") ||
       !BootPendingImport(task, "/ImportLate", "NativeLateData") ||
-      !BootFileProgramReport(dvd, "/ImportExtern.HC").okay ||
+      !BootFileOkay(dvd, "/ImportExtern.HC") ||
       HashSingleTableFind("NativeLateFn", task.hash_table,
                           HTT_IMPORT_SYS_SYM) ||
       HashSingleTableFind("NativeLateData", task.hash_table,
@@ -1161,7 +1167,7 @@ static void BootImportReport(const CDrv &dvd, CTask &task)
 static void BootAsmReport(const CDrv &dvd, CTask &task)
 {
   auto *ram = MountedDrive('B');
-  if (!ram || !BootFileProgramReport(dvd, "/AsmBuild.HC").okay)
+  if (!ram || !BootFileOkay(dvd, "/AsmBuild.HC"))
     return;
   BootProbeList(dvd,"/Linux/ProbeAsm.LST",false);
   auto goto_missing = ExePutS(inputs.missing_label, nullptr, 0);
@@ -1265,7 +1271,7 @@ static bool BootAsmBranchCheck(const CTask &task)
 static void BootAsmBranchReport(const CDrv &dvd, CTask &task)
 {
   auto *ram = MountedDrive('B');
-  if (!ram || !BootFileProgramReport(dvd, "/AsmBranchProbe.HC").okay ||
+  if (!ram || !BootFileOkay(dvd, "/AsmBranchProbe.HC") ||
       !BootAsmBranchCheck(task))
     return;
   BootSerialReport("JIT branch values and bytes matched\r\n");
@@ -1309,7 +1315,7 @@ static void BootAsmBranchReport(const CDrv &dvd, CTask &task)
 
 static CDrv *BootCompileRunReport(const CDrv &dvd,const char *source,const char *path)
 {
-  if (!BootFileProgramReport(dvd, source).okay)
+  if (!BootFileOkay(dvd, source))
     return nullptr;
   auto *ram = MountedDrive('B');
   if (!ram || !BootCompileModule(source,path))
@@ -1403,7 +1409,7 @@ static void BootFixedAsmReport(const CDrv &dvd, CTask &task)
       !RedSeaFileLookup(dvd, "/FixedAsm.HC", false, false, fixture, prefix) ||
       !RedSeaFileWrite(*ram, "/FixedPayload.BIN", payload, sizeof(payload), 0,
                        0) ||
-      !BootFileProgramReport(dvd, "/FixedAsm.HC").okay)
+      !BootFileOkay(dvd, "/FixedAsm.HC"))
     return;
 
   auto symbol = [&](const char *name) {
@@ -1487,7 +1493,7 @@ static void BootFixedAsmReport(const CDrv &dvd, CTask &task)
 static void BootSwitchReport(const CDrv &dvd, CTask &task)
 {
   auto *ram = MountedDrive('B');
-  if (!ram || !BootFileProgramReport(dvd, "/SwitchBuild.HC").okay)
+  if (!ram || !BootFileOkay(dvd, "/SwitchBuild.HC"))
     return;
   BootFileProgramsReport(dvd,"NullCase\0SubSwitch\0SwitchProbe\0");
   auto dup = ExePutS(
@@ -1666,7 +1672,7 @@ void BootProbe()
     if (MountedDrive('C')) {
       BootFileProgramReport(dvd,"/AtaPartitionsProbe.HC");
       BootFileProgramReport(dvd,"/Fat32ReadProbe.HC");
-      if (BootFileProgramReport(dvd,"/AtaWriteProbe.HC").okay)
+      if (BootFileOkay(dvd,"/AtaWriteProbe.HC"))
         BootATAByteReport(*MountedDrive('C'));
       BootProbeList(dvd,"/Linux/ProbeStorage.LST",false);
     }
@@ -1728,7 +1734,7 @@ void BootProbe()
     BootJobReport(dvd);
     BootKeyboardReport(dvd);
     BootProbeGroup(dvd,group,groups_end);
-    if (BootFileProgramReport(dvd, "/DCProbe.HC").okay)
+    if (BootFileOkay(dvd, "/DCProbe.HC"))
       if (auto *ram = MountedDrive('B'))
         BootGuestFileReport(*ram, "/DCProbe.GR.Z");
     BootProbeGroup(dvd,group,groups_end);
@@ -1740,7 +1746,7 @@ void BootProbe()
     BootGridReport(dvd);
     BootProbeGroup(dvd,group,groups_end);
     BootProbeList(dvd,"/Linux/ProbeModules.LST",true);
-    if (BootFileProgramReport(dvd, "/FifoProbe.HC").okay) {
+    if (BootFileOkay(dvd, "/FifoProbe.HC")) {
       auto *fun = reinterpret_cast<CHashFun *>(
           HashFind("FifoProbe", task.hash_table, HTT_FUN));
       auto *heap = task.data_heap;
@@ -1759,7 +1765,7 @@ void BootProbe()
       BootProbeGroup(dvd,group,groups_end);
       SYS_RUN_LEVEL = run_level;
     }
-    if (BootFileProgramReport(dvd, "/DocCallback.HC").okay) {
+    if (BootFileOkay(dvd, "/DocCallback.HC")) {
       auto thrown = ExePutS(inputs.callback_throw, nullptr, 0);
       auto cleanup = ExePutS(inputs.callback_check, nullptr, 0);
       BootHexLine("document callback propagation ",
@@ -1769,7 +1775,7 @@ void BootProbe()
     BootTryReport(dvd, task);
     BootProbeGroup(dvd,group,groups_end);
     Free(groups);
-    if (BootFileProgramReport(dvd,"/FontTextProbe.HC").okay) {
+    if (BootFileOkay(dvd,"/FontTextProbe.HC")) {
       auto glyph=text.font[255];
       BootFileProgramReport(dvd,"/Demo/ExtChars.HC");
       BootHexLine("extended character glyph ",text.font[255]);
@@ -1777,7 +1783,7 @@ void BootProbe()
     }
     BootSoundReport(dvd, task);
     BootFileProgramReport(dvd, "/DateOffsetProbe.HC");
-    if (BootFileProgramReport(dvd,"/PromptProbe.HC").okay)
+    if (BootFileOkay(dvd,"/PromptProbe.HC"))
       BootFileProgramReport(dvd,"/Demo/Prompt.HC");
     BootFileProgramReport(dvd, "/AsmListingScope.HC");
     BootFixedAsmReport(dvd, task);

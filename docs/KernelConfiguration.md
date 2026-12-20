@@ -289,7 +289,7 @@ rejected the older master and mounted the slave.
 ## Compatibility limits
 
 The native BIOS path reads up to eight `Mount2` entries in order after
-optional IDE auto-mount. It accepts allocated RAM drives, ATA partitions,
+optional IDE auto-mount. It accepts RAM drives, ATA partitions,
 ATAPI drives and ISO read and write requests. Add at least one drive. Select the
 boot drive explicitly or let `MountIDEAuto` assign it within the configured
 IDE letter ranges. Boot still requires a mounted drive at that letter.
@@ -299,15 +299,32 @@ parentheses, arithmetic, shifts, bitwise operations and
 `Scale2Mem(min,max[,limit])`. As in `Compiler/CInit.HC`, shifts bind more
 tightly than multiplication and bitwise operators bind more tightly than
 addition. Sizes must fit a nonnegative signed 32-bit value. The native
-`CFG2` record holds positive signed 64-bit pool limits. The packer can
+`CFG2` and `CFG3` records hold positive signed 64-bit pool limits. The packer can
 also update `CFG1` kernels when each limit fits 32 bits. The boot path
 evaluates the scale against the target machine's memory pool. Home paths
 must fit in 144 bytes including the terminator.
 
+At the RAM disk address prompt, press Enter to let Adam allocate the
+drive. A `CFG3` kernel also accepts a fixed byte address. The next prompt
+still takes a count of 512-byte blocks. `Adam/ABlkDev/Mount.HC::Mount2`
+writes these values to `RAM_dsk` and `max_blk`. A fixed drive keeps the
+requested block count. A drive allocated by Adam uses the usable size of
+the allocation, including any extra blocks from page rounding.
+
+Choose a fixed address only if you know the region is free. As in
+`Kernel/BlkDev/DskBlkDev.HC::BlkDevInit`, a fixed drive borrows memory
+without reserving it in the allocator. Formatting it can overwrite other
+data, and later allocations can overwrite the drive. The native BIOS path
+rejects addresses below the initial heap and requires the whole extent
+to fit in usable BIOS memory. When E820 is unavailable it uses the
+contiguous memory size. The fixed address occupies the partition field
+of a RAM device in `CFG3`. The packer rejects nonzero addresses for
+`CFG1` and `CFG2`, whose kernels ignore that field on RAM drives.
+
 To mount a RedSea image at boot, add its backing drive first, then
 choose M through P and enter the image filename. For example, add T
 before mounting `T:/Probe.ISO.C` on M. `Mount2` resolves the path on the
-configuration machine. The native `CFG2` record holds 288 bytes of paths,
+configuration machine. Both `CFG2` and `CFG3` hold 288 bytes of paths,
 with a maximum of 144 bytes per name including its terminator. Use plain
 absolute paths without embedded quotes or escapes.
 
@@ -317,7 +334,7 @@ mounted. In that case it selects the already initialized drive with
 `Drv(':')` so a second probe cannot invalidate the mounted image.
 
 The reference compiles the whole document as HolyC. The native packer
-rejects arbitrary expressions, fixed RAM addresses,
+rejects arbitrary expressions,
 `DbgDistro` embedding and AHCI images. EFI retains its own drive setup.
 Only kernels with the native configuration record can be repacked.
 

@@ -136,9 +136,10 @@ struct CKCfgInput
   }
 
   template<class Limit>
-  bool Device(CKCfgDevT<Limit> &dev,uint8_t boot,CKCfgNames<Limit> &names,size_t &used)
+  bool Device(CKCfgDevT<Limit> &dev,uint8_t boot,CKCfgNames<Limit> &names,size_t &used,
+              bool ram_address)
   {
-    uint64_t type,unit,base0,base1,part,release;
+    uint64_t type,unit,base0,base1,part,release,addr=0;
     if (!Take("bd=BlkDevNextFreeSlot('") || !*p) return false;
     const char let=*p++;
     if (!Take("',") || !Number(type,BDT_ATAPI) || !Take(");bd->unit=") ||
@@ -150,7 +151,8 @@ struct CKCfgInput
     switch (type) {
       case BDT_RAM:
         if (let<'A' || let>'B' || !Take("bd->RAM_dsk=") ||
-            !Number(base0,0) || !Take(";")) return false;
+            !Integer(addr) || (addr && (!ram_address || addr>INT64_MAX)) ||
+            !Take(";")) return false;
         [[fallthrough]];
       case BDT_ISO_FILE_WRITE: {
         CKCfgScaleT<Limit> blocks;
@@ -202,14 +204,19 @@ struct CKCfgInput
     const bool negative=Take("-");
     if (!Number(part,uint64_t(INT64_MAX)+negative) || !Take(",0,") ||
         !Number(release,1) || !Take(");") || release!=(probe && let==boot)) return false;
-    dev.prt_num=int64_t(negative?0-part:part);
+    const auto partition=int64_t(negative?0-part:part);
+    if (type!=BDT_ATA && partition!=INT64_MIN) return false;
+    if (type==BDT_RAM && ram_address)
+      dev.ram_addr=addr;
+    else
+      dev.prt_num=partition;
     dev.make_free=release;
-    return type==BDT_ATA || dev.prt_num==INT64_MIN;
+    return true;
   }
 };
 
 template<class Limit>
-bool KCfgImage(const CKCfg &c,const char *mount,CKCfgBootT<Limit> &b)
+bool KCfgImage(const CKCfg &c,const char *mount,CKCfgBootT<Limit> &b,bool ram_address)
 {
   for (auto opt:c.opts)
     if (opt>1) return false;
@@ -245,7 +252,7 @@ bool KCfgImage(const CKCfg &c,const char *mount,CKCfgBootT<Limit> &b)
   for (auto &dev:b.devices) dev={};
   for (auto &dev:b.devices) {
     if (!*in.p) break;
-    if (!in.Device(dev,c.boot_drv_let,b.names,used)) return false;
+    if (!in.Device(dev,c.boot_drv_let,b.names,used,ram_address)) return false;
     if (dev.let==c.boot_drv_let) {
       if (dev.type!=BDT_ATA && dev.type!=BDT_ATAPI && dev.type!=BDT_ISO_FILE_READ)
         return false;

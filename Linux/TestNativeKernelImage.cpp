@@ -88,7 +88,7 @@ static void VerifyConfig(const Bytes &image)
   auto b=Record<CKCfgBoot>(configured,boot);
   Check(b.cache.min==0x80000 && b.cache.max==0x8000000 && b.cache.limit==0x80000000 &&
         b.first_hd_drv_let=='C' && b.first_dvd_drv_let=='T' && !b.mount_primary_hd &&
-        b.devices[0].type==BDT_RAM && b.devices[0].let=='B' &&
+        b.devices[0].type==BDT_RAM && b.devices[0].let=='B' && !b.devices[0].ram_addr &&
         b.devices[0].blocks.min==2048 && b.devices[0].blocks.max==0x40000 &&
         b.devices[1].type==BDT_ATAPI && b.devices[1].let=='T' &&
         b.devices[1].make_free && !b.devices[1].ports.base0 &&
@@ -134,7 +134,7 @@ static void VerifyConfig(const Bytes &image)
   Store<uint32_t>(corrupt,cfg+8,BOOT_RAM_BASE+boot);
   reject(corrupt,hd);
   corrupt=image;
-  corrupt[cfg]^=1;
+  corrupt[cfg]^=8;
   reject(corrupt,hd);
   for (const char *expr:{"","4294967296","-1","Scale2Mem(2,1)","Scale2Mem(1,2,0)",
                          "1/0","1%(2-2)","(1<<63)/-1","1+","2--1","1<2","(3","0x",
@@ -163,6 +163,26 @@ static void VerifyConfig(const Bytes &image)
   Store(legacy,boot,CKCfgBoot1{});
   reject(legacy,ram);
   c.dsk_cache_size_exp="2+3 | 4*3>>1";
+  auto addressed=[&](const char *expr) {
+    auto mount=standard;
+    return mount.replace(mount.find("RAM_dsk=0")+8,1,expr);
+  };
+  const auto fixed=addressed("0x100000000+64*1024*1024");
+  Check(NativeKernelConfigure(configured.data(),configured.size(),c,fixed.c_str()),
+        "Could not configure a fixed RAM drive");
+  b=Record<CKCfgBoot>(configured,boot);
+  Check(b.devices[0].ram_addr==0x104000000 && b.devices[0].blocks.max==0x40000 &&
+        b.devices[1].prt_num==INT64_MIN,"Fixed RAM drive lost its address or size");
+  reject(image,addressed("-1"));
+  reject(image,addressed("1<<63"));
+  reject(image,addressed("0;Foo()"));
+  reject(legacy,fixed);
+  auto cfg2=image;
+  Store<uint32_t>(cfg2,cfg,0x32474643);
+  reject(cfg2,fixed);
+  Check(NativeKernelConfigure(cfg2.data(),cfg2.size(),c,standard.c_str()) &&
+        Record<CKCfgBoot>(cfg2,boot).devices[0].prt_num==INT64_MIN,
+        "CFG2 lost its RAM partition sentinel");
   auto mount_image=[](const std::string &name) {
     return "bd=BlkDevNextFreeSlot('M',3);bd->unit=0;\nbd->file_dsk_name=AStrNew(\""+name+
            "\");\nbd->drv_offset=19<<2+(DVD_BLK_SIZE*2+DVD_BOOT_LOADER_SIZE)/BLK_SIZE;\n"
@@ -188,7 +208,7 @@ static void VerifyConfig(const Bytes &image)
   const auto deep=std::string(64,'(')+"1"+std::string(64,')');
   c.dsk_cache_size_exp=deep.c_str();
   reject(image,ram);
-  std::cout<<"Verified DVD, ATA, automatic IDE, CFG1, arithmetic and rejected inputs\n";
+  std::cout<<"Verified DVD, ATA, automatic IDE, CFG1 through CFG3, RAM addresses and arithmetic\n";
 }
 
 int main(int argc,char **argv)
