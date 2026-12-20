@@ -280,6 +280,105 @@ static void VerifyFixedLayout(const std::vector<CNativeLinkObject> &objects,
     throw std::runtime_error("Fixed kernel layout validation failed");
 }
 
+// Append a read-only test object. Its address slots live at the end of
+// the discarded export metadata, so the kernel entry code stays intact.
+struct CTestStrings
+{
+  Elf64_Ehdr header{};
+  Elf64_Shdr sections[6]{};
+  Elf64_Sym symbols[2]{};
+  Elf64_Rela rels[4]{};
+  char names[96]="\0.strtab\0.symtab\0.rodata.str1.1\0.kernel_export_names\0.rela.kernel_export_names";
+  char literals[24]="abc\0repeat-me\0repeat-me";
+  uint8_t slots[20]{};
+
+  CTestStrings()
+  {
+    std::memcpy(header.e_ident,ELFMAG,SELFMAG);
+    header.e_ident[EI_CLASS]=ELFCLASS64;
+    header.e_ident[EI_DATA]=ELFDATA2LSB;
+    header.e_ident[EI_VERSION]=header.e_version=EV_CURRENT;
+    header.e_type=ET_REL;
+    header.e_machine=EM_X86_64;
+    header.e_ehsize=sizeof(header);
+    header.e_shoff=offsetof(CTestStrings,sections);
+    header.e_shentsize=sizeof(Elf64_Shdr);
+    header.e_shnum=std::size(sections);
+    header.e_shstrndx=1;
+    unsigned name=1;
+    for (unsigned i=1;i<header.e_shnum;i++) {
+      sections[i].sh_name=name;
+      name+=std::strlen(names+name)+1;
+    }
+    auto section=[&](unsigned i,unsigned type,size_t offset,size_t size,unsigned align) {
+      auto &s=sections[i];
+      s.sh_type=type;
+      s.sh_offset=offset;
+      s.sh_size=size;
+      s.sh_addralign=align;
+    };
+    section(1,SHT_STRTAB,offsetof(CTestStrings,names),sizeof(names),1);
+    section(2,SHT_SYMTAB,offsetof(CTestStrings,symbols),sizeof(symbols),8);
+    sections[2].sh_link=1;
+    sections[2].sh_info=2;
+    sections[2].sh_entsize=sizeof(Elf64_Sym);
+    symbols[1].st_shndx=3;
+    symbols[1].st_info=ELF64_ST_INFO(STB_LOCAL,STT_SECTION);
+    section(3,SHT_PROGBITS,offsetof(CTestStrings,literals),sizeof(literals),1);
+    sections[3].sh_flags=SHF_ALLOC|SHF_MERGE|SHF_STRINGS;
+    sections[3].sh_entsize=1;
+    section(4,SHT_PROGBITS,offsetof(CTestStrings,slots),sizeof(slots),1);
+    sections[4].sh_flags=SHF_ALLOC;
+    section(5,SHT_RELA,offsetof(CTestStrings,rels),sizeof(rels),8);
+    sections[5].sh_link=2;
+    sections[5].sh_info=4;
+    sections[5].sh_entsize=sizeof(Elf64_Rela);
+    rels[0]={0,ELF64_R_INFO(1,R_X86_64_64),4};
+    rels[1]={8,ELF64_R_INFO(1,R_X86_64_32),14};
+    rels[2]={12,ELF64_R_INFO(1,R_X86_64_32S),17};
+    rels[3]={16,ELF64_R_INFO(1,R_X86_64_32),23};
+  }
+};
+
+static void VerifyStrings(std::vector<CNativeLinkObject> objects,uint64_t stamp)
+{
+  CTestStrings literals;
+  objects.push_back({reinterpret_cast<const uint8_t *>(&literals),sizeof(literals)});
+  auto verify=[&](bool merge) {
+    size_t size=0;
+    int64_t error=-1;
+    std::unique_ptr<uint8_t,decltype(&NativeLinkFree)> image(
+        NativeKernelLinkCpp(objects.data(),objects.size(),stamp,&size,&error,nullptr),
+        NativeLinkFree);
+    if (!image || error!=NL_OK)
+      throw std::runtime_error("Cannot link string test object: "+std::to_string(error));
+    const Bytes elf(image.get(),image.get()+size);
+    const auto meta=FindSection(elf,".kernel_exports"),ro=FindSection(elf,".rodata");
+    const auto at=meta.sh_offset+meta.sh_size-sizeof(literals.slots);
+    const auto first=Record<uint64_t>(elf,at);
+    const auto second=Record<uint32_t>(elf,at+8);
+    if (first<ro.sh_addr || first>ro.sh_addr+ro.sh_size-10 ||
+        uint64_t(second)+10>ro.sh_addr+ro.sh_size ||
+        second!=first+(merge?0:10) || Record<uint32_t>(elf,at+12)!=second+3 ||
+        Record<uint32_t>(elf,at+16)!=second+9 ||
+        std::memcmp(elf.data()+ro.sh_offset+(first-ro.sh_addr),"repeat-me",10))
+      throw std::runtime_error("Kernel string relocation mismatch");
+  };
+  verify(true);
+  literals.sections[3].sh_flags=SHF_ALLOC;
+  verify(false);
+  literals.sections[3].sh_flags=SHF_ALLOC|SHF_MERGE|SHF_STRINGS;
+  literals.sections[3].sh_addralign=8;
+  verify(false);
+  literals.sections[3].sh_addralign=1;
+  literals.symbols[1].st_info=ELF64_ST_INFO(STB_LOCAL,STT_OBJECT);
+  verify(false);
+  literals.symbols[1].st_info=ELF64_ST_INFO(STB_LOCAL,STT_SECTION);
+  literals.literals[23]='!';
+  verify(false);
+  std::cout<<"Verified kernel string sharing, interior offsets and unmerged sections\n";
+}
+
 struct CTestExport
 {
   std::string name;
@@ -373,6 +472,7 @@ int main(int argc,char **argv)
                   Bytes(image.get(),image.get()+image_size));
     VerifyMalformed(objects,inputs.front(),stamp);
     VerifyFixedLayout(objects,inputs,paths,linked,stamp);
+    VerifyStrings(objects,stamp);
     std::ofstream output(argv[3],std::ios::binary);
     output.write(reinterpret_cast<const char *>(elf.get()),size);
     std::ofstream packed(argv[4],std::ios::binary);
