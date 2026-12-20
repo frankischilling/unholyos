@@ -26,7 +26,9 @@ bool CmpAdamSourceLinks(CHashTable *table)
         CmdDirectory,CmdCopy,CmdDrive,CmdMap,CmdReport,
         FileCommands,TreeData,FileReports,FileLists,LineReports,DiskChecks,
         Partitions,Mounts,ATACommands,ATAReport,ATAInstall,ATAIdentify,
-        CompilerHeader,ProcessorHeader};
+        CompilerHeader,ProcessorHeader,
+        ClipData,BitData,DateData,VersionData,DictData,AutoData,DriveData,
+        CountData,DebugData,DeviceData,TextData,ControlData,DocData,PaletteData};
   const struct {
     const char *file,*index;
   } sections[]{
@@ -204,8 +206,22 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"Doc/Source/Kernel/BlkDev/DskATAId.HC.Z","File/System"},
     {"Kernel/KernelA.HH","Compiler/Internal"},
     {"Kernel/KernelA.HH","Processor"},
+    {"Doc/Source/Kernel/KGlbls.HC.Z","DolDoc/Clip"},
+    {"Doc/Source/Kernel/KGlbls.HC.Z","Bit"},
+    {"Doc/Source/Kernel/KGlbls.HC.Z","Time/Date/CDate;Date/CDate"},
+    {"Doc/Source/Kernel/KGlbls.HC.Z","Misc"},
+    {"Doc/Source/Kernel/KGlbls.HC.Z","AutoComplete/Dictionary"},
+    {"Doc/Source/Kernel/KGlbls.HC.Z","AutoComplete"},
+    {"Doc/Source/Kernel/KGlbls.HC.Z","File/System"},
+    {"Doc/Source/Kernel/KGlbls.HC.Z","Time/CPU Cycles;Time/HPET;Time/Jiffies"},
+    {"Doc/Source/Kernel/KGlbls.HC.Z","Debugging"},
+    {"Doc/Source/Kernel/KGlbls.HC.Z","Devices;Memory/Page Tables"},
+    {"Doc/Source/Kernel/KGlbls.HC.Z","Char;Debugging/Raw Output;TextBase Layer/Char"},
+    {"Doc/Source/Kernel/KGlbls.HC.Z","Task/Misc"},
+    {"Doc/Source/Kernel/KGlbls.HC.Z","DolDoc/Task;StdOut/Task"},
+    {"Doc/Source/Kernel/KGlbls.HC.Z","Graphics/Color"},
   };
-  static_assert(sizeof(sections)/sizeof(*sections)==ProcessorHeader+1);
+  static_assert(sizeof(sections)/sizeof(*sections)==PaletteData+1);
   // These links open Terry A. Davis's original declarations and help comments.
   const struct {
     const char *name;
@@ -362,8 +378,28 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"Mount",138,Mounts,true},
     {"Unmount",143,Mounts,true},
     {"MountFile",148,Mounts,true},
+    {"sys_macro_head",4,KeySystem,false,HTT_GLBL_VAR},
+    {"sys_macro_task",5,KeySystem,false,HTT_GLBL_VAR},
+    {"sys_clip_doc",6,ClipData,true,HTT_GLBL_VAR},
     {"adam_task",8,TaskGlobals,true,HTT_GLBL_VAR},
     {"sys_num_spawned_tasks",9,TaskGlobals,true,HTT_GLBL_VAR},
+    {"sys_winmgr_task",11,TaskGlobals,false,HTT_GLBL_VAR},
+    {"sys_task_being_scrn_updated",11,TaskGlobals,false,HTT_GLBL_VAR},
+    {"rev_bits_table",12,BitData,true,HTT_GLBL_VAR},
+    {"set_bits_table",13,BitData,true,HTT_GLBL_VAR},
+    {"local_time_offset",14,DateData,true,HTT_GLBL_VAR},
+    {"sys_os_version",16,VersionData,true,HTT_GLBL_VAR},
+    {"acd",18,DictData,true,HTT_GLBL_VAR},
+    {"ac",19,AutoData,true,HTT_GLBL_VAR},
+    {"blkdev",20,DriveData,true,HTT_GLBL_VAR},
+    {"cnts",21,CountData,true,HTT_GLBL_VAR},
+    {"dbg",22,DebugData,true,HTT_GLBL_VAR},
+    {"dev",23,DeviceData,true,HTT_GLBL_VAR},
+    {"text",30,TextData,true,HTT_GLBL_VAR},
+    {"fp_getstr2",32,KeyboardData,false,HTT_GLBL_VAR},
+    {"fp_update_ctrls",33,ControlData,false,HTT_GLBL_VAR},
+    {"fp_doc_put",34,DocData,false,HTT_GLBL_VAR},
+    {"fp_set_std_palette",35,PaletteData,false,HTT_GLBL_VAR},
     {"Bsf",10,Bits,true},
     {"Bsr",12,Bits,true},
     {"Bt",14,Bits,true},

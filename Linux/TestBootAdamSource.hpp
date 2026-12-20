@@ -6,6 +6,7 @@
 #include "TestBootJobHeaders.hpp"
 #include "TestBootDiskHeaders.hpp"
 #include "TestBootInputHeaders.hpp"
+#include "TestBootGlobalHeaders.hpp"
 #include "TestBootKernelDefines.hpp"
 #include "TestBootPopUpHeaders.hpp"
 #include "TestBootMathHeaders.hpp"
@@ -298,6 +299,7 @@ public:
     kernel_header.Verify(kernel_lines);
     Check(job_symbols.size()==std::size(JobHeaders::bindings),"Missing job or input binding");
     Check(disk_symbols.size()==DiskHeaders::count,"Missing disk declaration");
+    Check(global_symbols.size()==std::size(GlobalHeaders::imports),"Missing kernel global");
     Check(input_symbols.size()==std::size(InputHeaders::functions)+
                                 std::size(InputHeaders::aliases)+std::size(InputHeaders::records),
           "Missing input binding");
@@ -468,7 +470,7 @@ private:
   std::map<std::string,CDebugDeclaration> kernel_debug;
   std::set<std::string> sound_functions,sound_defines,shortcut_functions,screen_functions;
   std::set<std::string> recording_functions,speaker_functions;
-  std::set<std::string> input_symbols,disk_symbols;
+  std::set<std::string> input_symbols,disk_symbols,global_symbols;
   std::set<std::string> job_symbols,popup_symbols,math_symbols,memory_symbols,processor_symbols;
   bool FunctionBinding(const std::string &name,const std::array<uint64_t,21> &fun,
                        const auto &bindings,const char *root,std::set<std::string> &found)
@@ -1769,6 +1771,7 @@ private:
             const bool bound=TaskBinding(name,type,var[3],var[15],var[9],var[6]) ||
                              MemoryHeaders::Alias(vm,*boot_symbols,name,var,memory_symbols) ||
                              InputHeaders::Alias(vm,*boot_symbols,name,var,input_symbols) ||
+                             GlobalHeaders::Alias(vm,*boot_symbols,name,var,global_symbols) ||
                              ProcessorHeaders::Alias(vm,*boot_symbols,name,var,processor_symbols);
             const bool from_source = var[3] && !registry && !bound &&
                                      name!="music" && name!="scrncast";
