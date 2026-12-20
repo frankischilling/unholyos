@@ -24,21 +24,6 @@ static void FillU32Palindrome(CPalindromeU32 *dst,int64_t d)
   dst->little=static_cast<uint32_t>(d);
 }
 
-struct CElTorito
-{
-  uint16_t w[16];
-  uint8_t bootable,media_type;
-  uint16_t load_seg;
-  uint8_t sys_type,zero;
-  uint16_t sect_cnt;
-  uint32_t load_rba;
-  uint8_t zero2[20];
-};
-
-static_assert(sizeof(CElTorito)==64 && offsetof(CElTorito,bootable)==32 &&
-              offsetof(CElTorito,sect_cnt)==38 &&
-              offsetof(CElTorito,load_rba)==40);
-
 CDvdExtent DvdExtent(size_t clus,size_t size)
 {
   const size_t shift=clus%4,tail=size%DVD_BLK_SIZE;
@@ -133,6 +118,16 @@ void RedSeaISO9660(uint8_t *disc,uint32_t iso_size,uint32_t root_clus)
 
 #if !__STDC_HOSTED__
 
+extern "C" void FillU16PalindromeCpp(CPalindromeU16 *dst,uint16_t w)
+{
+  FillU16Palindrome(dst,w);
+}
+
+extern "C" void FillU32PalindromeCpp(CPalindromeU32 *dst,int64_t d)
+{
+  FillU32Palindrome(dst,d);
+}
+
 extern "C" const uint8_t BDVD_START[];
 extern "C" char *DirNameAbsCpp(const char *name);
 extern "C" char *ExtChgCpp(const char *name,const char *ext);
@@ -223,21 +218,36 @@ extern "C" void RedSeaISO9660Cpp(const char *iso_filename,uint8_t drv_let)
   Free(name);
 }
 
-static bool RedSeaISO9660Stage1(CDrv &dv,const char *stage2_filename)
+static bool RedSeaISOLoader(uint8_t *loader,const char *stage2_filename,
+                            uint64_t sectors=UINT64_MAX)
 {
-  if (!stage2_filename)
-    return true;
   CDirEntry de;
-  if (!FileFindCpp(stage2_filename,&de,FUF_JUST_FILES))
+  if (!stage2_filename || !FileFindCpp(stage2_filename,&de,FUF_JUST_FILES))
     return false;
   Free(de.full_name);
   if (de.clus<0 || de.size<=0)
     return false;
-  auto extent=DvdExtent(de.clus,de.size);
-  if (extent.lba+extent.sectors>(uint64_t(dv.bd->max_blk)+1)/4)
-    return false;
+  const auto extent=DvdExtent(de.clus,de.size);
+  return extent.lba+extent.sectors<=sectors && DvdPrepareStage1(loader,extent)==DVD_EXTENT_OK;
+}
+
+extern "C" void RedSeaISO9660Stage1Cpp(const char *iso_filename,const char *stage2_filename)
+{
   uint8_t loader[DVD_BLK_SIZE];
-  return DvdPrepareStage1(loader,extent)==DVD_EXTENT_OK &&
+  if (!iso_filename || !RedSeaISOLoader(loader,stage2_filename))
+    return;
+  if (auto *f=FOpenCpp(iso_filename,"wc+",0)) {
+    FBlkWriteCpp(f,loader,ISO_LOADER_LBA*DVD_BLK_SIZE/BLK_SIZE,DVD_BLK_SIZE/BLK_SIZE);
+    FCloseCpp(f);
+  }
+}
+
+static bool RedSeaISO9660Stage1(CDrv &dv,const char *stage2_filename)
+{
+  if (!stage2_filename)
+    return true;
+  uint8_t loader[DVD_BLK_SIZE];
+  return RedSeaISOLoader(loader,stage2_filename,(uint64_t(dv.bd->max_blk)+1)/4) &&
          BlkDevWriteBytes(*dv.bd,loader,ISO_LOADER_LBA*DVD_BLK_SIZE,
                           sizeof(loader));
 }
@@ -267,6 +277,12 @@ static bool RedSeaISOPass1(const CDirEntry *de,size_t &blocks,size_t &dir_blocks
     return false;
   blocks+=dir_blocks;
   return true;
+}
+
+extern "C" int64_t RedSeaISOPass1Cpp(const CDirEntry *tmpde)
+{
+  size_t blocks=0,dir_blocks,entries=0;
+  return RedSeaISOPass1(tmpde,blocks,dir_blocks,entries)?int64_t(blocks*BLK_SIZE):0;
 }
 
 static const CDirEntry *RedSeaISOStage2(const CDirEntry *de,const char *name,

@@ -5,6 +5,21 @@
 constexpr size_t ISO_CATALOG_LBA=20, ISO_LOADER_LBA=21;
 constexpr size_t ISO_DRV_OFFSET=(ISO_LOADER_LBA+1)*DVD_BLK_SIZE/BLK_SIZE;
 
+struct CElTorito
+{
+  uint16_t w[16];
+  uint8_t bootable,media_type;
+  uint16_t load_seg;
+  uint8_t sys_type,zero;
+  uint16_t sect_cnt;
+  uint32_t load_rba;
+  uint8_t zero2[20];
+};
+
+static_assert(sizeof(CElTorito)==64 && offsetof(CElTorito,bootable)==32 &&
+              offsetof(CElTorito,sect_cnt)==38 &&
+              offsetof(CElTorito,load_rba)==40);
+
 struct CDvdExtent
 {
   size_t lba,sectors,shift;

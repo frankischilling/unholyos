@@ -8,6 +8,7 @@
 #include "CompilerA.UHPP"
 #include "CompilerB.UHPP"
 #include "RuntimeHeaders.UHPP"
+#include "KernelMembers.UHPP"
 
 static constexpr auto type_mask = HTT_INTERNAL_TYPE | HTT_CLASS;
 
@@ -525,41 +526,6 @@ bool CmpKernelFunctionPointer(CHashTable *table,const char *name,
                        decl.fun_ptr))
     return false;
   decl.TakeFun();
-  return true;
-}
-
-struct CKernelMember
-{
-  const char *name;
-  CHashClass *type;
-  size_t offset,count=0;
-  const char *format=nullptr;
-};
-
-template <size_t N>
-static bool CmpKernelMembers(CHashClass &cls,const CKernelMember (&fields)[N])
-{
-  auto *heap=CurrentTask()->data_heap;
-  for (const auto &field : fields) {
-    auto *name=StrNew(field.name,heap);
-    auto *m=name?MemberAdd(cls,name,*field.type,field.offset):nullptr;
-    if (!m) {
-      Free(name);
-      return false;
-    }
-    if (field.count) {
-      auto *axis=reinterpret_cast<CArrayDim *>(CAlloc(sizeof(CArrayDim),heap));
-      if (!axis)
-        return false;
-      axis->cnt=field.count;
-      axis->total_cnt=1;
-      m->dim.next=axis;
-      m->dim.total_cnt=field.count;
-      m->size=field.count*field.type->size;
-    }
-    if (field.format && !CmpMemberFormat(*m,field.format,heap))
-      return false;
-  }
   return true;
 }
 

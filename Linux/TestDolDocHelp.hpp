@@ -617,6 +617,10 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:Zip","Doc/Source/Adam/ABlkDev/ADskB.HC.Z");
   verify_source("MN:Unzip","Doc/Source/Adam/ABlkDev/ADskB.HC.Z");
   test.vm.ResetDeadline(90s);
+  test.vm.ResetDeadline(90s);
+  for (const char *name:{"FillU16Palindrome","FillU32Palindrome","CElTorito",
+                         "RedSeaISO9660Stage1","RedSeaISO9660","RedSeaISOPass1","RedSeaISO"})
+    verify_source(std::string("MN:")+name,"Adam/Opt/Boot/DskISORedSea.HC");
   verify_source("MN:CFind","Adam/Opt/Utils/Find.HC");
   verify_source("MN:PF_ARRAY_CNT","Adam/Opt/Utils/Profiler.HC");
   for (const auto &entry:ReportHeaders::globals)

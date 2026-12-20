@@ -155,6 +155,8 @@ int main(int argc, char **argv)
   if ((argc == 4 || argc == 5) &&
       (mode == "--doc-recalc-entries" || mode == "--doc-recalc-entries-reference"))
     return TestDocRecalcEntries(argc, argv, mode.ends_with("-reference"));
+  if ((argc==4 || argc==5) && (mode=="--redsea-boot" || mode=="--redsea-boot-reference"))
+    return TestRedSeaBoot(argc,argv,mode.ends_with("-reference"));
   if (mode == "--kernel-c" || mode == "--kernel-c-reference")
     return TestKernelC(argc, argv, mode.ends_with("-reference"));
   if ((argc == 4 || argc == 5) &&

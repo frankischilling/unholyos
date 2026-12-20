@@ -947,6 +947,17 @@ static int TestLexQueryProbe(int argc, char **argv, std::string_view mode)
                                            : TestLexSavePoints(argc, argv, reference);
 }
 
+static int TestRedSeaBoot(int argc,char **argv,bool reference)
+{
+  constexpr CTextProbe probe{"redsea-boot","/RedSeaBootProbe.HC","","RedSea boot ","DONE",
+                            "RedSea boot 3F DONE\n",{},true,"B:/RedSeaBootProbe.HC"};
+  if (!reference)
+    return TestTextProgram(argc,argv,false,probe);
+  const CModuleFile source{fs::absolute("Linux/Fixtures/RedSeaBootProbe.HC"),
+                           "RedSeaBootProbe.HC","redsea-boot-source"};
+  return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
+}
+
 static int TestDocRecalcEntries(int argc,char **argv,bool reference)
 {
   constexpr CTextProbe probes[]{
