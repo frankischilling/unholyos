@@ -760,7 +760,13 @@ int main(int argc, char **argv)
       const CModuleFile report_files[]{
           {"Adam/DevInfo.HC", "Adam/DevInfo.HC", "dev-info-source"},
           {"Linux/Fixtures/DevInfoProbe.HC", "DevInfoProbe.HC", "dev-info-probe"}};
-      DriveCharacterGraphics(vm, dir, reference ? "" : vm.Boot(dir / "serial.log"),
+      const auto boot=reference ? "" : vm.Boot(dir / "serial.log");
+      if (mode=="--adam-startup") {
+        const auto &layout=gr_text_composition_probes[1];
+        CheckProgramOutput(boot,layout.source,layout.expected,'1');
+        CheckProgramOutput(boot,"/GrLayoutProbe.BIN.Z",layout.expected,'1');
+      }
+      DriveCharacterGraphics(vm,dir,boot,
                              reference, false, false, false, false, false,
                              false, false, false, probes,
                              reference && source_report ? std::span(report_files) :

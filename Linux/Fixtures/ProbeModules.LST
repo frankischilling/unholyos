@@ -5,6 +5,7 @@ WaveformProbe
 SndWaveProbe
 SndFileProbe
 ScrnCastProbe
+GrLayoutProbe
 SoundEffectsProbe
 HashLookupProbe
 FramePtrProbe

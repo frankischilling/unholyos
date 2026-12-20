@@ -55,6 +55,31 @@ extern "C" void GrScaleZoomCpp(uint64_t scale)
   GrFixZoomScaleCpp();
 }
 
+// GrScrn.HC reads the source again for every output row. A write can
+// also change a later 256-byte slice of the selected zoom table.
+static void GrZoomInPlace(uint8_t *dst,const uint8_t *src,const uint8_t *table,
+                          int64_t stride,int64_t cols,int64_t rows,int64_t zoom,
+                          int64_t tail,int64_t plane_bytes)
+{
+  for (int plane=0;plane<4;plane++) {
+    auto *base=src+plane*plane_bytes;
+    for (int64_t row=0;row<rows;row++) {
+      auto *line=base+row*stride;
+      for (int64_t k=0;k<zoom;k++) {
+        for (int64_t col=0;col<cols;col++) {
+          const auto *slice=table+line[col];
+          for (int64_t l=0;l<zoom;l++)
+            *dst++=slice[l*256];
+        }
+        for (int64_t i=cols*zoom;i<stride;i++)
+          *dst++=0;
+      }
+    }
+    for (int64_t i=0;i<tail;i++)
+      *dst++=0;
+  }
+}
+
 extern "C" void GrZoomInScrnCpp()
 {
   GrFixZoomScaleCpp();
@@ -69,6 +94,18 @@ extern "C" void GrZoomInScrnCpp()
   auto *src = gr.dc1->body + (gr.sx >> 3) + gr.sy * src_stride;
   auto *dst = gr.zoomed_dc->body;
   const auto *table = gr.scrn_zoom_tables[zoom];
+  const auto first=uintptr_t(dst),size=uint64_t(4*height*stride);
+  const auto separate=[first,size](const uint8_t *p,uint64_t bytes) {
+    const auto addr=uintptr_t(p);
+    return addr>=0xC0000 && addr<dev.uncached_alias &&
+           bytes<=dev.uncached_alias-addr &&
+           (addr>=first ? addr-first>=size : first-addr>=bytes);
+  };
+  if (first<0xC0000 || first>=dev.uncached_alias || size>dev.uncached_alias-first ||
+      !separate(src,3*src_plane_bytes+rows*stride) || !separate(table,zoom*256)) {
+    GrZoomInPlace(dst,src,table,stride,cols,rows,zoom,tail,src_plane_bytes);
+    return;
+  }
   for (unsigned plane = 0; plane < 4; plane++)
     dst = GrZoomPlane(dst, src + plane * src_plane_bytes,
                       table, stride, cols, rows, zoom, tail);
@@ -81,7 +118,7 @@ static bool GrTextBlink()
 
 struct CTextView
 {
-  int64_t cols, rows, src_x, src_y, dst_x, dst_y;
+  int64_t cols,rows,src_offset,dst_offset,row_step;
 };
 
 static CTextView GrTextView()
@@ -94,36 +131,39 @@ static CTextView GrTextView()
     gr.pan_text_y = -7;
   if (gr.pan_text_y > 7)
     gr.pan_text_y = 7;
-  return {TEXT_COLS - (gr.pan_text_x || gr.hide_col),
-          GrTextRows() - (gr.pan_text_y || gr.hide_row),
-          gr.pan_text_x < 0,
-          gr.pan_text_y < 0,
-          gr.pan_text_x < 0 ? FONT_WIDTH : 0,
-          gr.pan_text_y < 0 ? FONT_HEIGHT : 0};
+  const auto stride=gr.dc2->width_internal;
+  // Each cell advances eight bytes. At the end of a text row GrScrn.HC
+  // skips seven scanlines and the hidden column, even on a wider DC.
+  return {TEXT_COLS-(gr.pan_text_x || gr.hide_col),
+          GrTextRows()-(gr.pan_text_y || gr.hide_row),
+          (gr.pan_text_x<0)+(gr.pan_text_y<0 ? stride/FONT_WIDTH : 0),
+          (gr.pan_text_x<0 ? FONT_WIDTH : 0)+(gr.pan_text_y<0 ? FONT_HEIGHT*stride : 0),
+          TEXT_COLS*FONT_WIDTH+(FONT_HEIGHT-1)*stride};
 }
 
 static void GrUpdateTextBG(const CTextView &view, bool blink)
 {
   auto stride = gr.dc2->width_internal;
   auto *body = gr.dc2->body;
-  const auto left = view.dst_x + gr.pan_text_x;
-  const auto top = view.dst_y + gr.pan_text_y;
-  if (view.cols != TEXT_COLS || view.rows != TEXT_ROWS) {
-    const auto right = left + view.cols * FONT_WIDTH;
-    const auto bottom = top + view.rows * FONT_HEIGHT;
-    MemSet(body,0,top*stride);
-    if (left || right<stride) {
-      auto *line=body+top*stride;
-      for (auto y=top;y<bottom;y++,line+=stride) {
+  const auto left=gr.pan_text_x+(gr.pan_text_x<0 ? FONT_WIDTH : 0);
+  const auto top=gr.pan_text_y+(gr.pan_text_y<0 ? FONT_HEIGHT : 0);
+  const auto lines=GrTextRows()*FONT_HEIGHT;
+  if (view.cols!=TEXT_COLS) {
+    auto *line=body;
+    for (int64_t y=0;y<lines;y++,line+=stride) {
+      if (left)
         MemSet(line,0,left);
-        MemSet(line+right,0,stride-right);
-      }
+      __builtin_memset(line+stride-FONT_WIDTH,0,FONT_WIDTH);
     }
-    MemSet(body+bottom*stride,0,(gr.dc2->height-bottom)*stride);
+  }
+  if (gr.pan_text_y || gr.hide_row) {
+    const auto bottom=FONT_HEIGHT*stride;
+    MemSet(body,0,top*stride);
+    MemSet(body+lines*TEXT_COLS*FONT_WIDTH-bottom,0,bottom);
   }
   for (int64_t row = 0; row < view.rows; row++) {
-    auto *src = gr.text_base + (view.src_y + row) * TEXT_COLS + view.src_x;
-    auto *dst = body + (row*FONT_HEIGHT+top)*stride + left;
+    auto *src=gr.text_base+view.src_offset+row*TEXT_COLS;
+    auto *dst=body+top*stride+left+row*view.row_step;
     static_assert(FONT_WIDTH==8 && FONT_HEIGHT==8);
     static_assert(ATTRF_SEL==(1U<<30) && ATTRF_INVERT==(1U<<29) &&
                   ATTRF_BLINK==(1U<<28));
@@ -139,9 +179,8 @@ static void GrUpdateTextFG(const CTextView &view, bool blink)
   auto *end = body + stride * gr.dc2->height - 7 * stride - 8;
   auto pan = (gr.pan_text_x + 32 * gr.pan_text_y) * 0x10000;
   for (int64_t row = 0; row < view.rows; row++) {
-    const auto *src =
-        gr.text_base + (view.src_y + row) * TEXT_COLS + view.src_x;
-    auto *dst = body + (row * FONT_HEIGHT + view.dst_y) * stride + view.dst_x;
+    const auto *src=gr.text_base+view.src_offset+row*TEXT_COLS;
+    auto *dst=body+view.dst_offset+row*view.row_step;
     GrUpdateTextFGRow(dst, src, view.cols, stride, pan, blink, body, end);
   }
 }
