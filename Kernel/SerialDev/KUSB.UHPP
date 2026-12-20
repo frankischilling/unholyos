@@ -4,6 +4,7 @@
 
 struct CTask;
 const uint8_t *ISightDisplay(const CTask *task);
+bool IsWebCamWindow(const CTask *task);
 void USBInitAll();
 void USBPoll();
 void USBService();

@@ -5,8 +5,8 @@
 From `D:/Home`, enter `#include "WebCam.HC"` to start a local color
 preview in a separate terminal. Drag a corner to resize it. The picture
 scales to fit the window at 4:3, up to the 640 by 480 desktop. Resizing
-leaves the capture resolution unchanged. Click inside it and press any key to
-close the stream. For the HolyC API and examples, open `Doc/iMac.DD`
+leaves the capture resolution unchanged. Click the X on the title bar
+to close the stream. For the HolyC API and examples, open `Doc/iMac.DD`
 and `Doc/WebCam.DD`. The preview does not record video or audio. Keep the EFI loader and `Compiler/Compiler.BIN` from the same
 build so the HolyC declaration and kernel entry point agree.
 

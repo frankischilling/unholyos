@@ -1719,4 +1719,11 @@ _SYS_HLT:
 	HLT
 	JMP	.halt
 
+; Keep the camera window adapters after the existing source links.
+EXTERN WebCamWindowCpp,WebCamWindowTaskCpp,WebCamWindowEndCpp
+GLOBAL WebCamWindowHC,WebCamWindowTaskHC,WebCamWindowEndHC
+HOLYC_CPP WebCamWindowHC,WebCamWindowCpp,1
+HOLYC_CPP WebCamWindowTaskHC,WebCamWindowTaskCpp,1
+HOLYC_CPP WebCamWindowEndHC,WebCamWindowEndCpp,0
+
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

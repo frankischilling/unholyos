@@ -17,7 +17,7 @@ static bool IsWindowDragMode(std::string_view mode)
          mode=="--window-zbuf" || mode=="--window-pixel-bounds" ||
          mode=="--window-border-unwind" || mode=="--window-doc-release-unwind" ||
          mode=="--window-grab-unwind" || mode=="--window-pointer" ||
-         mode=="--window-hex";
+         mode=="--window-hex" || mode=="--webcam-window";
 }
 
 static void VerifyWindowPixelBounds(CCharacterGraphicsTest &t,
@@ -57,6 +57,58 @@ static void VerifyWindowPixelBounds(CCharacterGraphicsTest &t,
   t.wait([&](const auto &) {return focus()==tasks[1];},
          "A document click inside the live pixel bounds did not focus the upper window");
   std::cout << "Control and document clicks reached the window with the extended pixel bounds\n";
+}
+
+static void VerifyWebCamWindow(CCharacterGraphicsTest &t,
+                               const std::array<uint64_t,3> &mouse)
+{
+  auto &vm=t.vm;
+  t.cmd(R"(CTask *cam=WebCamWindow; "WCAM %X %X %X\n",&cam,&sys_focus_task,Fs;0;)");
+  const auto [task_ptr,focus_ptr,terminal]=t.addresses("WCAM ",{8,8,sizeof(CTask)});
+  constexpr auto display_flags=offsetof(CTask,display_flags);
+  constexpr auto task_signature=offsetof(CTask,task_signature);
+  const auto field=[&](uint64_t task,size_t offset,char width='g') {
+    return ReadPhysical<1>(vm,task+offset,width)[0];
+  };
+
+  uint64_t camera=0;
+  const auto opened=[&](bool border) {
+    t.wait([&](const auto &) {
+      camera=ReadPhysical<1>(vm,task_ptr)[0];
+      if (!camera || field(camera,task_signature,'w')!=TASK_SIGNATURE_VAL)
+        return false;
+      const auto flags=field(camera,display_flags);
+      return (flags&DISPLAYF_SHOW) && bool(!(flags&DISPLAYF_NO_BORDER))==border;
+    },"The webcam window did not open with the requested border");
+    Check(ReadPhysical<1>(vm,focus_ptr)[0]==terminal,
+          "The webcam window took keyboard focus from the terminal");
+  };
+  const auto close=[&] {
+    const auto x=8*field(camera,offsetof(CTask,win_right))+4;
+    const auto y=8*(field(camera,offsetof(CTask,win_top))-1)+4;
+    t.click_pixel(x,y,mouse);
+    t.wait([&](const auto &) {
+      return field(camera,task_signature,'w')!=TASK_SIGNATURE_VAL;
+    },"Clicking the webcam border X did not close the task");
+    Check(ReadPhysical<1>(vm,focus_ptr)[0]==terminal,
+          "Closing the webcam window moved keyboard focus");
+  };
+
+  opened(true);
+  t.cmd(R"(PostMsg(cam,MSG_KEY_DOWN,'q',0);PostMsg(cam,MSG_KEY_DOWN,CH_SHIFT_ESC,0);"KEYS %d\n",2;0;)");
+  t.wait_text("KEYS 2");
+  t.cmd(R"(Play("4stG");"WORK %d\n",6*7;0;)");
+  t.wait_text("WORK 42");
+  Check(field(camera,task_signature,'w')==TASK_SIGNATURE_VAL,
+        "The webcam window closed during typing or music");
+  close();
+
+  t.cmd("cam=WebCamWindow(OFF);0;");
+  opened(false);
+  t.cmd("WinBorder(ON,cam);0;");
+  opened(true);
+  close();
+  std::cout << "The webcam window left keyboard focus in the terminal and closed from its border\n";
 }
 
 static int TestWindowDrag(const char *qemu, const fs::path &iso,
@@ -123,6 +175,11 @@ static int TestWindowDrag(const char *qemu, const fs::path &iso,
     const auto mouse = t.addresses("MOUSE ", {16, 1, 1});
     if (grab_scroll) {
       VerifyWindowGrab(t, mouse);
+      vm.Quit();
+      return 0;
+    }
+    if (mode=="--webcam-window") {
+      VerifyWebCamWindow(t,mouse);
       vm.Quit();
       return 0;
     }
