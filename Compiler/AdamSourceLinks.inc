@@ -4,6 +4,7 @@ bool CmpAdamSourceLinks(CHashTable *table)
         CaptureData,Speaker,Capture,CaptureGlobal,Processor,Symbols,Depth,Help,Map,
         Registry,Once,Install,TaskGlobals,Cores,Scheduler,Messages,Loader,CompilerInit,
         DocTask,DocTerm,DocLink,DocFind,FindForm,WidgetForm,Highlight,RecalcLib,
+        DocPutOutput,DocHex,
         DebugDump,DebugUnassemble,
         DebugBase,KernelDump,RawOutput,Debugger,DebuggerEntry,DebugBits,RawBits,
         ModeBits,RawDisplay,Proc,ProcBoot,ProcJob,TaskDeath,Jobs,JobResult,JobTask,
@@ -30,7 +31,7 @@ bool CmpAdamSourceLinks(CHashTable *table)
         StringUtils,DocumentUtils,ConvertDolDoc,DocumentText,ConvertText,TOSInstall,Profiler,
         Partitions,Mounts,ATACommands,ATAReport,ATAInstall,ATAIdentify,
         CompilerHeader,ProcessorHeader,
-        ClipData,BitData,DateData,VersionData,DictData,AutoData,DriveData,
+        CharMaps,ClipData,BitData,DateData,VersionData,DictData,AutoData,DriveData,
         CountData,DebugData,DeviceData,TextData,ControlData,DocData,PaletteData};
   const struct {
     const char *file,*index;
@@ -71,6 +72,9 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"Doc/Source/Adam/DolDoc/DocWidgetWiz.HC.Z","DolDoc/Misc"},
     {"Doc/Source/Adam/DolDoc/DocHighlight.HC.Z","DolDoc/Misc"},
     {"Doc/Source/Adam/DolDoc/DocRecalcLib.HC.Z","DolDoc"},
+    {"Doc/Source/Adam/DolDoc/DocPutS.HC.Z","DolDoc/Output;StdOut/DolDoc"},
+    {"Doc/Source/Adam/DolDoc/DocPutS.HC.Z","Debugging/Dump;DolDoc/Cmd Line (Typically);"
+                                         "Cmd Line (Typically);DolDoc/Output;StdOut/DolDoc"},
     {"Doc/Source/Adam/ADbg.HC.Z","Debugging/Dump"},
     {"Doc/Source/Adam/ADbg.HC.Z","Debugging/Unassemble"},
     {"Doc/Source/Kernel/KDbg.HC.Z","Debugging"},
@@ -224,6 +228,7 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"Doc/Source/Kernel/BlkDev/DskATAId.HC.Z","File/System"},
     {"Kernel/KernelA.HH","Compiler/Internal"},
     {"Kernel/KernelA.HH","Processor"},
+    {"Doc/Source/Kernel/StrA.HC.Z","Char/BitMaps"},
     {"Doc/Source/Kernel/KGlbls.HC.Z","DolDoc/Clip"},
     {"Doc/Source/Kernel/KGlbls.HC.Z","Bit"},
     {"Doc/Source/Kernel/KGlbls.HC.Z","Time/Date/CDate;Date/CDate"},
@@ -419,6 +424,23 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"Mount",138,Mounts,true},
     {"Unmount",143,Mounts,true},
     {"MountFile",148,Mounts,true},
+    {"char_bmp_alpha",325,CharMaps,true,HTT_GLBL_VAR},
+    {"char_bmp_alpha_numeric",330,CharMaps,true,HTT_GLBL_VAR},
+    {"char_bmp_alpha_numeric_no_at",335,CharMaps,true,HTT_GLBL_VAR},
+    {"char_bmp_word",340,CharMaps,true,HTT_GLBL_VAR},
+    {"char_bmp_filename",345,CharMaps,true,HTT_GLBL_VAR},
+    {"char_bmp_dec_numeric",350,CharMaps,true,HTT_GLBL_VAR},
+    {"char_bmp_hex_numeric",353,CharMaps,true,HTT_GLBL_VAR},
+    {"char_bmp_white_space",356,CharMaps,true,HTT_GLBL_VAR},
+    {"char_bmp_non_eol_white_space",359,CharMaps,true,HTT_GLBL_VAR},
+    {"char_bmp_zero_cr_nl_cursor",362,CharMaps,true,HTT_GLBL_VAR},
+    {"char_bmp_zero_tab_cr_nl_cursor",365,CharMaps,true,HTT_GLBL_VAR},
+    {"char_bmp_zero_tab_cr_nl_cursor_dollar",368,CharMaps,true,HTT_GLBL_VAR},
+    {"char_bmp_macro",371,CharMaps,true,HTT_GLBL_VAR},
+    {"char_bmp_printable",376,CharMaps,true,HTT_GLBL_VAR},
+    {"char_bmp_displayable",381,CharMaps,true,HTT_GLBL_VAR},
+    {"char_bmp_safe_dollar",386,CharMaps,true,HTT_GLBL_VAR},
+    {"char_bmp_non_eol",391,CharMaps,true,HTT_GLBL_VAR},
     {"sys_macro_head",4,KeySystem,false,HTT_GLBL_VAR},
     {"sys_macro_task",5,KeySystem,false,HTT_GLBL_VAR},
     {"sys_clip_doc",6,ClipData,true,HTT_GLBL_VAR},
@@ -617,6 +639,9 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"DocHighlight",8,Highlight,false},
     {"DocCursor",136,RecalcLib,true}, {"DocHighlightCursor",143,RecalcLib,true},
     {"DocScroll",150,RecalcLib,true},
+    {"DocPrint",148,DocPutOutput,true}, {"DocPrintPartial",157,DocPutOutput,true},
+    {"DocPrintAtomic",232,DocPutOutput,true}, {"DocDump",251,DocPutOutput,false},
+    {"DocPutLine",272,DocPutOutput,true}, {"DocDm",312,DocHex,true}, {"DocD",325,DocHex,true},
     {"CEdFileLink",32,WidgetForm,false,HTT_CLASS},
     {"CEdFileAnchorLink",45,WidgetForm,false,HTT_CLASS},
     {"CEdFileFindLink",58,WidgetForm,false,HTT_CLASS},
@@ -966,7 +991,14 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"Noise",381,Sound,true}, {"Sweep",396,Sound,true},
   };
   auto *heap=CurrentTask()->data_heap;
+  auto *u32=FindType("U32",table);
   for (const auto &entry:symbols) {
+    // KernelC.HH declares the StrA.HC tables as public extern U32[16].
+    if (entry.section==CharMaps) {
+      auto *data=reinterpret_cast<void *>(CmpSysExport(entry.name));
+      if (!data || !u32 || !CmpKernelAlias(table,entry.name,u32,data,nullptr,true,16))
+        return false;
+    }
     auto *sym=reinterpret_cast<CHashSrcSym *>(
         HashSingleTableFind(entry.name,table,entry.type));
     if (!sym)

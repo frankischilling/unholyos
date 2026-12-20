@@ -3,6 +3,30 @@
 // Definition lines come from Terry A. Davis's Kernel/KGlbls.HC.
 // Kernel/KernelC.HH sets the help index and visibility for each name.
 namespace GlobalHeaders {
+// Kernel/StrA.HC defines a 512-bit table for each character class.
+constexpr struct {
+  const char *name;
+  unsigned line;
+} bitmaps[]{
+    {"char_bmp_alpha",325},
+    {"char_bmp_alpha_numeric",330},
+    {"char_bmp_alpha_numeric_no_at",335},
+    {"char_bmp_word",340},
+    {"char_bmp_filename",345},
+    {"char_bmp_dec_numeric",350},
+    {"char_bmp_hex_numeric",353},
+    {"char_bmp_white_space",356},
+    {"char_bmp_non_eol_white_space",359},
+    {"char_bmp_zero_cr_nl_cursor",362},
+    {"char_bmp_zero_tab_cr_nl_cursor",365},
+    {"char_bmp_zero_tab_cr_nl_cursor_dollar",368},
+    {"char_bmp_macro",371},
+    {"char_bmp_printable",376},
+    {"char_bmp_displayable",381},
+    {"char_bmp_safe_dollar",386},
+    {"char_bmp_non_eol",391},
+};
+
 constexpr struct {
   const char *name;
   unsigned line;
@@ -34,6 +58,18 @@ constexpr struct {
 static bool Alias(CMonitor &vm,const CBootSymbols &symbols,const std::string &name,
                   const std::array<uint64_t,17> &var,std::set<std::string> &seen)
 {
+  if (name.starts_with("char_bmp_"))
+    for (const auto &entry:bitmaps)
+      if (name==entry.name) {
+        Check(uint32_t(var[2])==(HTT_GLBL_VAR|HTF_PUBLIC) && var[3] &&
+                  ReadGuestName(vm,var[3])=="FL:::/Doc/Source/Kernel/StrA.HC.Z,"+
+                                             std::to_string(entry.line) &&
+                  var[4] && ReadGuestName(vm,var[4])=="Char/BitMaps" && !var[5] && !var[6] &&
+                  var[8]==64 && var[9]==(GVF_ARRAY|GVF_ALIAS) && var[10] && !var[11] &&
+                  var[12] && var[14]==16 && var[15]==symbols.exports.at(name) &&
+                  seen.insert(name).second,("Invalid character table "+name).c_str());
+        return true;
+      }
   for (const auto &entry:imports)
     if (name==entry.name) {
       const bool callback=name.starts_with("fp_");

@@ -298,6 +298,9 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.wait_text("HOLYC_CPP DocInsDocHC,DocInsDocCpp,2");
   test.key("shift-esc");
   verify_source("MN:EdLinkCvt","Doc/Source/Adam/DolDoc/DocLink.HC.Z");
+  for (const char *name:{"DocPrint","DocPrintPartial","DocPrintAtomic","DocDump",
+                         "DocPutLine","DocDm","DocD"})
+    verify_source(std::string("MN:")+name,"Doc/Source/Adam/DolDoc/DocPutS.HC.Z");
   verify_source("MN:DocHighlight","Doc/Source/Adam/DolDoc/DocHighlight.HC.Z");
   verify_source("MN:highlight_hash_type_colors","Doc/Source/Adam/DolDoc/DocHighlight.HC.Z");
   for (const char *name:{"DocCursor","DocHighlightCursor","DocScroll"})
@@ -324,6 +327,9 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.key("shift-esc");
   verify_source("MN:Char2ScanCode","Doc/Source/Kernel/SerialDev/Keyboard.HC.Z");
   verify_source("MN:MsSet","Doc/Source/Kernel/SerialDev/Mouse.HC.Z");
+  test.vm.ResetDeadline(90s);
+  for (const auto &entry:GlobalHeaders::bitmaps)
+    verify_source(std::string("MN:")+entry.name,"Doc/Source/Kernel/StrA.HC.Z");
   verify_source("MN:kbd","Doc/Source/Kernel/KGlbls.HC.Z");
   verify_source("MN:sys_clip_doc","Doc/Source/Kernel/KGlbls.HC.Z");
   verify_source("MN:fp_doc_put","Doc/Source/Kernel/KGlbls.HC.Z");

@@ -300,7 +300,8 @@ public:
     kernel_header.Verify(kernel_lines);
     Check(job_symbols.size()==std::size(JobHeaders::bindings),"Missing job or input binding");
     Check(disk_symbols.size()==DiskHeaders::count,"Missing disk declaration");
-    Check(global_symbols.size()==std::size(GlobalHeaders::imports),"Missing kernel global");
+    Check(global_symbols.size()==std::size(GlobalHeaders::imports)+std::size(GlobalHeaders::bitmaps),
+          "Missing kernel global");
     Check(input_symbols.size()==std::size(InputHeaders::functions)+
                                 std::size(InputHeaders::aliases)+std::size(InputHeaders::records),
           "Missing input binding");
@@ -384,8 +385,11 @@ public:
     }
     for (const auto *name : {"DocUpdateTaskDocs", "DrawCtrls", "WinCursorPosSet",
                              "ACDFillin", "ACDDef", "ACFillIn", "ACMan",
-                             "DocBinDel", "DocDump", "DocD", "EdSprite"})
+                             "DocBinDel", "EdSprite"})
       Check(adam_bound.contains(name), "An Adam native declaration is unbound");
+    for (const auto *name:{"DocDump","DocD"})
+      Check(popup_symbols.contains(name) && !adam_declarations.contains(name),
+            "AExts masked a DocPutS definition");
     std::cout << "Verified Adam forward declarations " << declared.size()
               << ", native definitions reused " << available.size() - adam_declarations.size()
               << ", new bindings " << adam_bound.size() << '\n';
