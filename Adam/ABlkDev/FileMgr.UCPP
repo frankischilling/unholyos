@@ -38,7 +38,8 @@ extern "C" CBlkDev *FMLet2BlkDev(uint8_t drv_let, uint8_t except);
 extern "C" void FMUnmountDrive(uint8_t drv_let);
 extern "C" void FMFmt(uint8_t drv_let, uint8_t quick, uint8_t confirm, int64_t type);
 extern "C" int64_t FMRedSeaISO(const char *name, const char *dir, const char *stage2);
-extern "C" int64_t FMGrPutChar(CDC *dc, int64_t x, int64_t y, int64_t ch);
+extern "C" int64_t SpriteGrPrint(CDC *dc,int64_t x,int64_t y,const char *fmt,
+                                 const char *text);
 extern "C" CDoc *WinCursorPosSetCpp(CTask *task, int64_t msx, int64_t msy,
                                    bool set_cursor);
 extern "C" int64_t FMFlushMsgs(CTask *task);
@@ -46,7 +47,7 @@ extern "C" void FMFinalScrnUpdateHC();
 extern "C" int64_t GetMsgCpp(int64_t *arg1, int64_t *arg2, uint64_t mask,
                               CTask *task);
 
-static void DirFileDoc(CDoc &doc, CDirEntry *entry)
+extern "C" void DirFileDocCpp(CDoc &doc, CDirEntry *entry)
 {
   for (; entry; entry = entry->next) {
     const uint64_t args[]{reinterpret_cast<uintptr_t>(entry->name),
@@ -57,19 +58,14 @@ static void DirFileDoc(CDoc &doc, CDirEntry *entry)
                     2, args));
     if (dir) {
       DocPrintCpp(&doc, "\n$ID,+2$", 0, nullptr);
-      DirFileDoc(doc, entry->sub);
+      if (entry->sub)
+        DirFileDocCpp(doc,entry->sub);
       DocPrintCpp(&doc, "$ID,-2$", 0, nullptr);
     } else {
       DocPrintCpp(&doc, "\n", 0, nullptr);
     }
   }
 }
-
-struct CFMUncollapsedLst
-{
-  CFMUncollapsedLst *next;
-  const char *name;
-};
 
 static CDirEntry *FMEntry(CDocEntryBase &entry)
 {
@@ -78,7 +74,7 @@ static CDirEntry *FMEntry(CDocEntryBase &entry)
   return nullptr;
 }
 
-static CFMUncollapsedLst *FMCollectUncollapsedLst(CDoc &doc)
+extern "C" CFMUncollapsedLst *FMCollectUncollapsedLstCpp(CDoc &doc)
 {
   CFMUncollapsedLst *res = nullptr;
   for (auto *entry = doc.head.next; entry != &doc.head; entry = entry->next) {
@@ -89,7 +85,11 @@ static CFMUncollapsedLst *FMCollectUncollapsedLst(CDoc &doc)
           MAlloc(sizeof(CFMUncollapsedLst), CurrentTask()->data_heap));
       if (!node)
         break;
-      node->name = dir->full_name;
+      node->name=StrNew(dir->full_name,CurrentTask()->data_heap);
+      if (!node->name) {
+        Free(node);
+        break;
+      }
       node->next = res;
       res = node;
     }
@@ -97,45 +97,46 @@ static CFMUncollapsedLst *FMCollectUncollapsedLst(CDoc &doc)
   return res;
 }
 
-static void FMMarkUncollapsed(CDoc &doc, CFMUncollapsedLst *list,
-                               const char *cur_entry, const char *next_entry)
+extern "C" void FMMarkUncollapsedCpp(CDoc &doc,CFMUncollapsedLst *list,
+                                     const char *cur_entry,const char *next_entry)
 {
   for (auto *entry = doc.head.next; entry != &doc.head; entry = entry->next) {
     auto *dir = FMEntry(*entry);
     if (!dir)
       continue;
-    const auto length = StrLen(dir->full_name);
     if (entry->Type() == DOCT_TREE)
       for (auto *node = list; node; node = node->next)
-        if (StrLen(node->name) == length &&
-            !StrNCmpCpp(node->name, dir->full_name, length)) {
+        if (!StrCmpCpp(reinterpret_cast<uint8_t *>(node->name),
+                       reinterpret_cast<uint8_t *>(dir->full_name))) {
           entry->de_flags &= ~DOCEF_CHECKED_COLLAPSED;
           break;
         }
     if (cur_entry) {
-      const char *match = cur_entry;
-      if (StrNCmpCpp(cur_entry, dir->full_name, length))
-        match = next_entry;
-      if (match && !StrNCmpCpp(match, dir->full_name, length)) {
-        doc.cur_entry = entry;
-        doc.cur_col = entry->min_col;
-        if (StrLen(match) == length)
-          cur_entry = nullptr;
+      const auto length=StrLen(dir->full_name);
+      const auto *match=cur_entry;
+      if (StrNCmpCpp(match,dir->full_name,length)) {
+        if (!next_entry || StrNCmpCpp(next_entry,dir->full_name,length))
+          continue;
+        match=next_entry;
       }
+      doc.cur_entry=entry;
+      if (!match[length])
+        cur_entry=nullptr;
     }
   }
 }
 
-static void FMDelUncollapsedLst(CFMUncollapsedLst *list)
+extern "C" void FMDelUncollapsedLstCpp(CFMUncollapsedLst *list)
 {
   while (list) {
     auto *next = list->next;
+    Free(list->name);
     Free(list);
     list = next;
   }
 }
 
-static CDirEntry *FMRebuildDocDrv(uint8_t drv_let, CDoc &doc, CDirEntry *&head, bool init)
+extern "C" CDirEntry *FMRebuildDocDrvCpp(uint8_t drv_let,CDoc &doc,CDirEntry *&head,uint8_t init)
 {
   auto *heap = CurrentTask()->data_heap;
   auto *entry = reinterpret_cast<CDirEntry *>(CAlloc(sizeof(CDirEntry), heap));
@@ -148,6 +149,10 @@ static CDirEntry *FMRebuildDocDrv(uint8_t drv_let, CDoc &doc, CDirEntry *&head, 
     return nullptr;
   }
   entry->attr = RS_ATTR_DIR;
+  if (init) {
+    const char mask[]{char(drv_let), ':', '/', '*', 0};
+    entry->sub=FMFilesFind(mask,FUF_RECURSE);
+  }
   entry->next = head;
   head = entry;
   const uint64_t args[]{reinterpret_cast<uintptr_t>(entry->full_name),
@@ -157,9 +162,7 @@ static CDirEntry *FMRebuildDocDrv(uint8_t drv_let, CDoc &doc, CDirEntry *&head, 
   DocPrintCpp(&doc, "\n$ID,+2$", 0, nullptr);
   DocBottomCpp(&doc);
   if (init) {
-    const char mask[]{char(drv_let), ':', '/', '*', 0};
-    entry->sub = FMFilesFind(mask, FUF_RECURSE);
-    DirFileDoc(doc, entry->sub);
+    DirFileDocCpp(doc,entry->sub);
     for (auto *child = entry->sub; child; child = child->next)
       child->parent = entry;
   }
@@ -181,7 +184,7 @@ static CDoc *FMRebuildDoc(CDirEntry *&head, int64_t mode, CDoc *parent_doc)
     DocPrintCpp(doc, "$PURPLE$File Manager\n\n"
                      "$LK,\"Click for Help\",A=\"FI:::/Doc/FileMgr.DD\"$\n\n",
                 0, nullptr);
-  else {
+  else if (mode==FM_PICK_FILE || mode==FM_PICK_DIR) {
     DocPrintCpp(doc, mode == FM_PICK_FILE
                          ? "$PURPLE$Pick file and press <ESC>\n\n"
                          : "$PURPLE$Pick directory and press <ESC>\n\n",
@@ -195,11 +198,11 @@ static CDoc *FMRebuildDoc(CDirEntry *&head, int64_t mode, CDoc *parent_doc)
       continue;
     if (dv.bd->type == BDT_ATAPI) {
       const bool init = dv.bd->flags & BDF_INITIALIZED;
-      auto *root = FMRebuildDocDrv(dv.drv_let, *doc, head, init);
+      auto *root = FMRebuildDocDrvCpp(dv.drv_let, *doc, head, init);
       if (root && !init)
         root->user_data2 |= DEF2_NOT_INITIALIZED;
     } else if (dv.fs_type == FSt_REDSEA || dv.fs_type == FSt_FAT32)
-      FMRebuildDocDrv(dv.drv_let, *doc, head, true);
+      FMRebuildDocDrvCpp(dv.drv_let, *doc, head, true);
   }
   FMDocTop(doc);
   if (sys_clip_doc)
@@ -226,12 +229,12 @@ static void FMRebuildDoc(CDoc *&doc, CDirEntry *&head, int64_t mode)
         break;
       }
     }
-  auto *list = FMCollectUncollapsedLst(*doc);
+  auto *list = FMCollectUncollapsedLstCpp(*doc);
   CDirEntry *new_head = nullptr;
   auto *next_doc = FMRebuildDoc(new_head, mode, doc->parent_doc);
   if (next_doc)
-    FMMarkUncollapsed(*next_doc, list, entry ? entry->full_name : nullptr, next_name);
-  FMDelUncollapsedLst(list);
+    FMMarkUncollapsedCpp(*next_doc, list, entry ? entry->full_name : nullptr, next_name);
+  FMDelUncollapsedLstCpp(list);
   if (unlock)
     DocUnlock(*doc);
   if (!next_doc)
@@ -247,6 +250,24 @@ static void FMRebuildDoc(CDoc *&doc, CDirEntry *&head, int64_t mode)
   head = new_head;
   task->put_doc = task->display_doc = doc;
   FMWinZBufUpdate();
+}
+
+extern "C" void FMRebuildDocCpp(CDoc *&doc,CDirEntry *&head,int64_t mode)
+{
+  if (doc) {
+    DocUnlock(*doc);
+    FMRebuildDoc(doc,head,mode);
+  } else {
+    if (head)
+      FMDirTreeDel(head);
+    head=nullptr;
+    doc=FMRebuildDoc(head,mode,DocPut());
+    if (!doc)
+      return;
+    DocCenterCpp(doc,RECALCt_NORMAL);
+  }
+  DocLock(*doc);
+  CurrentTask()->put_doc=CurrentTask()->display_doc=doc;
 }
 
 static void FMRename(CDirEntry &entry, uint8_t type)
@@ -395,7 +416,7 @@ static void FMCopy(CDirEntry &entry, uint8_t type)
     DocUnlock(*clip);
 }
 
-static int64_t PopUpFMRight(const char *header = nullptr, const char *footer = nullptr)
+extern "C" int64_t PopUpFMRightCpp(const char *header=nullptr,const char *footer=nullptr)
 {
   auto *doc = DocNewCpp(nullptr, nullptr);
   if (!doc)
@@ -429,17 +450,35 @@ static int64_t PopUpFMRight(const char *header = nullptr, const char *footer = n
   return res;
 }
 
-static void FMRightClick()
+extern "C" void FMRightClickCpp()
 {
   constexpr struct { int64_t ch, sc; } keys[]{
       {0, 0x3F0000003F}, {0, 0x23F0000023F}, {CH_CTRLY, 0}, {'r', 0},
       {'d', 0}, {CH_SHIFT_SPACE, 0}, {0, SC_INS | SCF_SHIFT}, {'c', 0},
       {'f', 0}, {'i', 0}, {'u', 0}, {'m', 0}, {'B', 0}, {CH_CTRLM, 0x43200000432},
   };
-  const auto index = PopUpFMRight();
+  const auto index = PopUpFMRightCpp();
   if (index >= 0 && uint64_t(index) < sizeof(keys) / sizeof(*keys))
     FMMsg(MSG_KEY_DOWN, keys[index].ch, keys[index].sc, 0);
 }
+
+// HolyC passes the document. The keyboard path already has its selected entry.
+static void FMAction(CDoc &doc,void (*fn)(CDirEntry &,uint8_t))
+{
+  if (auto *entry=FMEntry(*doc.cur_entry))
+    fn(*entry,doc.cur_entry->Type());
+}
+
+extern "C" void FMRenameCpp(CDoc &doc) { FMAction(doc,FMRename); }
+extern "C" void FMMkDirCpp(CDoc &doc) { FMAction(doc,FMMkDir); }
+extern "C" void FMDeleteCpp(CDoc &doc) { FMAction(doc,FMDelete); }
+extern "C" void FMChgDskCpp(CDoc &doc) { FMAction(doc,FMChgDsk); }
+extern "C" void FMMountISOCpp(CDoc &doc) { FMAction(doc,FMMountISO); }
+extern "C" void FMUnmountCpp(CDoc &doc) { FMAction(doc,FMUnmount); }
+extern "C" void FMFmtDrvCpp(CDoc &doc) { FMAction(doc,FMFmtDrv); }
+extern "C" void FMMakeISOCpp(CDoc &doc) { FMAction(doc,FMMakeISO); }
+extern "C" void FMBurnISOCpp(CDoc &doc) { FMAction(doc,FMBurnISO); }
+extern "C" void FMCopyCpp(CDoc &doc) { FMAction(doc,FMCopy); }
 
 static bool FMFileAction(CDirEntry *entry, uint8_t type, int64_t ch)
 {
@@ -459,16 +498,16 @@ static bool FMFileAction(CDirEntry *entry, uint8_t type, int64_t ch)
 }
 
 static CTask *fm_ms_task;
-static char fm_ms_str[128];
-static uintptr_t fp_old_final_scrn_update;
+extern "C" {
+char *fm_ms_str;
+uintptr_t fp_old_final_scrn_update;
+}
 
 extern "C" void FMFinalScrnUpdateCpp(CDC *dc)
 {
-  if (fm_ms_task && sys_focus_task == fm_ms_task) {
+  if (auto *text=fm_ms_str) {
     dc->color = {{LTRED, 0}, {}};
-    const auto x = ms.pos.x, y = ms.pos.y;
-    for (size_t i = 0; fm_ms_str[i]; i++)
-      FMGrPutChar(dc, x + i * FONT_WIDTH, y, uint8_t(fm_ms_str[i]));
+    SpriteGrPrint(dc,ms.pos.x,ms.pos.y,"%s",text);
   }
   if (auto old = fp_old_final_scrn_update)
     CallHolyC1Checked(old, reinterpret_cast<uintptr_t>(dc));
@@ -478,12 +517,7 @@ static void FMDragStart(CTask *task, const CDocEntryBase &entry)
 {
   if (fm_ms_task || !entry.tag)
     return;
-  auto count = StrLen(entry.tag);
-  if (count >= sizeof(fm_ms_str))
-    count = sizeof(fm_ms_str) - 1;
-  MemCpy(fm_ms_str, entry.tag, count);
-  fm_ms_str[count] = 0;
-  fp_old_final_scrn_update = gr.fp_final_scrn_update;
+  fm_ms_str=entry.tag;
   fm_ms_task = task;
   gr.fp_final_scrn_update = reinterpret_cast<uintptr_t>(FMFinalScrnUpdateHC);
 }
@@ -493,6 +527,7 @@ static void FMDragStop(CTask *task)
   if (fm_ms_task == task) {
     if (gr.fp_final_scrn_update == reinterpret_cast<uintptr_t>(FMFinalScrnUpdateHC))
       gr.fp_final_scrn_update = fp_old_final_scrn_update;
+    fm_ms_str=nullptr;
     fm_ms_task = nullptr;
   }
 }
@@ -549,6 +584,8 @@ extern "C" char *FileMgrCpp(int64_t mode, CTask *mem_task)
   auto *old_cur_dir = DirCurCpp(nullptr, nullptr);
   auto *heap = MemTaskHeap(mem_task);
   auto *settings = FMSettingsPush(nullptr, 0);
+  if (!fm_ms_task)
+    fp_old_final_scrn_update=gr.fp_final_scrn_update;
   auto *menu = FMMenuFilePush("::/Doc/FileMgrPullDown.DD");
   CDirEntry *head = nullptr;
   auto *doc = FMRebuildDoc(head, mode, DocPut());
@@ -628,7 +665,7 @@ extern "C" char *FileMgrCpp(int64_t mode, CTask *mem_task)
         continue;
       }
       if (msg == MSG_MS_R_UP) {
-        FMRightClick();
+        FMRightClickCpp();
         continue;
       }
       if (uint8_t(arg2) == SC_DELETE && !(arg2 & (SCF_SHIFT | SCF_CTRL)))
@@ -636,7 +673,7 @@ extern "C" char *FileMgrCpp(int64_t mode, CTask *mem_task)
       if (arg1 && (arg2 & SCF_ALT)) {
         PutKeyCpp(arg1, arg2);
       } else if (arg1 == '\n') {
-        FMRightClick();
+        FMRightClickCpp();
       } else if (FMFileAction(entry, type, arg1)) {
         FMRebuildDoc(doc, head, mode);
       } else if (entry && type == DOCT_MENU_VAL && arg1 == ' ') {

@@ -6,6 +6,7 @@
 #include "TestBootJobHeaders.hpp"
 #include "TestBootReportHeaders.hpp"
 #include "TestBootDiskHeaders.hpp"
+#include "TestBootFileManager.hpp"
 #include "TestBootInputHeaders.hpp"
 #include "TestBootGlobalHeaders.hpp"
 #include "TestBootKernelDefines.hpp"
@@ -300,6 +301,7 @@ public:
     kernel_header.Verify(kernel_lines);
     Check(job_symbols.size()==std::size(JobHeaders::bindings),"Missing job or input binding");
     Check(disk_symbols.size()==DiskHeaders::count,"Missing disk declaration");
+    Check(fm_symbols.size()==FileManagerHeaders::count,"Missing file manager declaration");
     Check(global_symbols.size()==std::size(GlobalHeaders::imports)+std::size(GlobalHeaders::bitmaps),
           "Missing kernel global");
     Check(input_symbols.size()==std::size(InputHeaders::functions)+
@@ -476,7 +478,7 @@ private:
   std::map<std::string,CDebugDeclaration> kernel_debug;
   std::set<std::string> sound_functions,sound_defines,shortcut_functions,screen_functions;
   std::set<std::string> recording_functions,speaker_functions;
-  std::set<std::string> input_symbols,disk_symbols,global_symbols;
+  std::set<std::string> input_symbols,disk_symbols,global_symbols,fm_symbols;
   std::set<std::string> job_symbols,popup_symbols,math_symbols,memory_symbols,processor_symbols;
   bool FunctionBinding(const std::string &name,const std::array<uint64_t,21> &fun,
                        const auto &bindings,const char *root,std::set<std::string> &found)
@@ -1515,6 +1517,8 @@ private:
                         ReadGuestName(vm,cls[3])=="FL:::/Adam/ABlkDev/DskPrt.HC,6" &&
                         ReadGuestName(vm,cls[4])==DiskHeaders::partition_index &&
                         disk_symbols.insert(name).second,"Invalid partition plan declaration");
+            } else if (name=="CFMUncollapsedLst") {
+              FileManagerHeaders::List(vm,classes,cls,fm_symbols);
             } else if (name=="CWho" || name=="CCPURep") {
               Check(classes,"Report class in the wrong Adam table");
               ReportHeaders::Declaration(vm,report_symbols,name,ReadGuestName(vm,cls[3]),cls[4],cls[2],0);
@@ -1611,6 +1615,8 @@ private:
                 FunctionBinding(name,fun,DiskHeaders::checks,"FL:::/Adam/ABlkDev/",disk_symbols) ||
                 FunctionBinding(name,fun,DiskHeaders::paths,"FL:::/Doc/Source/Kernel/",disk_symbols) ||
                 FunctionBinding(name,fun,DiskHeaders::commands,"FL:::/Doc/Source/Adam/ABlkDev/",disk_symbols) ||
+                FunctionBinding(name,fun,FileManagerHeaders::functions,
+                                "FL:::/Doc/Source/Adam/ABlkDev/",fm_symbols) ||
                 FunctionBinding(name,fun,DiskHeaders::reports,"FL:::/Adam/Opt/Utils/",disk_symbols) ||
                 FunctionBinding(name,fun,InputHeaders::functions,"FL:::/Doc/Source/Kernel/",input_symbols) ||
                 FunctionBinding(name,fun,PopUpHeaders::bindings,"FL:::/Doc/Source/Adam/DolDoc/",
@@ -1745,6 +1751,7 @@ private:
             const bool bound=colors || TaskBinding(name,type,var[3],var[15],var[9],var[6]) ||
                              MemoryHeaders::Alias(vm,*boot_symbols,name,var,memory_symbols) ||
                              InputHeaders::Alias(vm,*boot_symbols,name,var,input_symbols) ||
+                             FileManagerHeaders::Alias(vm,*boot_symbols,name,var,fm_symbols) ||
                              ReportHeaders::ProfileAlias(vm,*boot_symbols,name,var,report_symbols) ||
                              GlobalHeaders::Alias(vm,*boot_symbols,name,var,global_symbols) ||
                              ProcessorHeaders::Alias(vm,*boot_symbols,name,var,processor_symbols);
@@ -1883,6 +1890,9 @@ private:
                 kernel_header.CheckSource(kernel_lines,name,link,help,value,def);
               } else if (link.starts_with("FL:::/Adam/ABlkDev/DskPrt.HC,")) {
                 DiskHeaders::PartitionDefine(vm,def,disk_symbols);
+              } else if (link.starts_with(FileManagerHeaders::source)) {
+                Check(uint32_t(def[2])==HTT_DEFINE_STR && !def[9] && def[10]==UINT64_MAX,"Invalid file manager define");
+                FileManagerHeaders::Define(name,link,help,value,fm_symbols);
               } else if (name=="PF_ARRAY_CNT") {
                 Check(link==std::string(ReportHeaders::profile_source)+"4" &&
                           help==ReportHeaders::profiler && value=="0x100000" &&

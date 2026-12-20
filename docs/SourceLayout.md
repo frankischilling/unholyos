@@ -9386,6 +9386,24 @@ Escape accepts the selection and Shift+Escape cancels.
 `FMRename`, `FMMkDir`, and `FMDelete`
 reuse the filename and confirmation forms. `FMRebuildDoc` keeps the
 open branches and restores the selection when its path still exists.
+`Adam/ABlkDev/FileMgr.HC::FMCollectUncollapsedLst` copies each open
+directory's full path. HolyC callers can free the old tree before
+`FMMarkUncollapsed` restores the selection. `FMDelUncollapsedLst` frees
+both the copies and the nodes. The native `FMRebuildDoc` keeps the old
+tree until the replacement document exists, so a failed `DocNew` leaves
+the original view intact. The HolyC entry point returns with the
+document locked and installed as both task documents.
+
+The compiler gives the file manager helpers, constants, list class and
+drag variables their original help topics and definition lines. The two
+variables have import and alias flags because C++ owns their storage.
+`FMFinalScrnUpdate` uses the one-argument `GrPrint` adapter and chains
+to `fp_old_final_scrn_update`. The native drag handler clears
+`fm_ms_str` on release so it cannot point into a discarded document.
+The original leaves the last tag in that variable.
+[FileMgrTreeProbe.HC](../Linux/Fixtures/FileMgrTreeProbe.HC) checks the
+list, selection fallback, cursor column, callback and rendered pixels.
+
 `FileMgr.HC::FMCopy` pastes the selected files and directory trees at the
 current directory or beside the current file. It skips an entry when its
 parent tree is already included. File Manager handles its own shortcuts

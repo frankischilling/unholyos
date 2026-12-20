@@ -512,9 +512,8 @@ bool CmpKernelCallback(CHashTable *table, CHashClass &record,
   return true;
 }
 
-static bool CmpKernelFunctionPointer(CHashTable *table,const char *name,
-                                     CHashClass &result,const char *arg=nullptr,
-                                     CHashClass *type=nullptr)
+bool CmpKernelFunctionPointer(CHashTable *table,const char *name,
+                              CHashClass &result,const char *arg,CHashClass *type)
 {
   auto *addr = reinterpret_cast<void *>(CmpSysExport(name));
   CPrsDeclarator decl;

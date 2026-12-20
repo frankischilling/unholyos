@@ -195,7 +195,18 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:EdRIExp","Adam/DolDoc/DocCodeToolsLex.UCPP");
   verify_source("MN:MenuNewSub","Adam/MenuParse.UCPP");
   verify_source("MN:DocCharDist","Adam/DolDoc/DocRecalc.UCPP");
-  verify_source("MN:FMRebuildDoc","Adam/ABlkDev/FileMgr.UCPP");
+  test.vm.ResetDeadline(90s);
+  auto manager_source=[&](const char *name) {
+    verify_source(std::string("MN:")+name,"Doc/Source/Adam/ABlkDev/FileMgr.HC.Z");
+  };
+  for (const auto &entry:FileManagerHeaders::functions)
+    manager_source(entry.name);
+  for (const auto &entry:FileManagerHeaders::definitions)
+    manager_source(entry.name);
+  for (const char *name:{"CFMUncollapsedLst","fm_ms_str","fp_old_final_scrn_update"})
+    manager_source(name);
+  test.vm.ResetDeadline(90s);
+  verify_source("FF:::/Adam/ABlkDev/FileMgr.UCPP,FMRebuildDocCpp","Adam/ABlkDev/FileMgr.UCPP");
   verify_source("MN:RandI16","Doc/Source/Kernel/KMathB.HC.Z");
   verify_source("MN:RandI16HC","Kernel/KMathB.asm");
   verify_source("MN:RandU64Cpp","Kernel/KMathB.asm");
