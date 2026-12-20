@@ -5627,13 +5627,27 @@ with interrupts masked. As in `Kernel/KTask.HC`, `Spawn` sets the CPU and
 parent hash table before linking the task. `TaskDerivedValsUpdate` requests
 a new Z buffer when the caller asks for it and the window is visible.
 
-The floating-point C++ entry points pass binary64 bits through integer
-registers. `F64CompareBits` in `Kernel/KMathA.asm` uses `FCOMIP`, as emitted
-by `Compiler/BackFB.HC`, and restores the x87 stack depth. The wrappers
-preserve the pinned runtime's unordered comparisons: `Min` selects the
-second operand, `Max` selects the first, and `Clamp` selects its upper
-bound when the upper comparison is unordered. These choices also retain
-the selected operand's signed-zero and NaN payload bits.
+The HolyC entries for the first nine functions in Terry A. Davis's
+`Kernel/KMathB.HC` read the argument slots directly in `Kernel/KMathB.asm`.
+The native sound, ODE, formatting and directory routines still call
+`ClampCpp`, `Pow10I64Cpp` and `CeilU64Cpp` with register arguments.
+The x87 comparisons use `FCOMIP` as in `Compiler/BackFB.HC`. For unordered
+inputs, `Min` selects the second operand and `Max` selects the first.
+`Clamp` selects the upper bound when the upper comparison is unordered.
+Each function returns the original slot bits, including signed zero and
+NaN payloads. `FloorI64` and `CeilI64` use the sign before adjustment to
+decide whether to subtract the step after removing the remainder.
+
+To measure those nine calls, run
+`make -j4 run RUN_ISO=build/math-time.iso VMWARE_DIR=VMs/math-time`.
+[MathLeafTime.HC](../Linux/Fixtures/MathLeafTime.HC) prints seven TSC
+deltas to the VM's serial log, each for 200,000 iterations. Compare the
+three result fields before comparing times. On VMware Workstation with
+one CPU and 1 GiB, two GCC boots of `9ea6c254` gave medians of 27,289,454
+and 25,343,653 ticks. Two alternating boots with direct entries gave
+13,379,770 and 12,293,514 ticks. All runs returned
+`7393FFFFFFF3CAF8 C000000000000000 3FF0000000000000`. The timings
+cover this loop on UnholyOS only.
 
 `Compiler/RuntimeHeaders.UCPP` supplies the signatures from `Kernel/KernelC.HH`.
 `Kernel/KLoad.UCPP` and the explicit `KUtils.asm` adapters expose the same
