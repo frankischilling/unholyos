@@ -9130,6 +9130,10 @@ editor and HolyC checks in a 512 MiB PC VM with one `qemu64` CPU. Run
 to drive the same checks on TempleOS. `DocExports.inc` supplies the
 editor entries in `Kernel/KLoad.UCPP` in their existing order.
 
+`Kernel/KernelADolDoc.UHPP` holds the document and editor records from
+`Kernel/KernelA.HH`. `Kernel/KernelA.UHPP` includes them in their
+original order, before the compiler records.
+
 HolyC passes the low byte of each Boolean argument to the editor.
 In `Adam/DolDoc/DocFind.HC`, `EdSelAll` uses `BEqu` to set only
 `DOCET_SEL`. Passing 2 selects the entry and leaves the neighboring
