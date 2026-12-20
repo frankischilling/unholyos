@@ -450,6 +450,21 @@ static void TestBoot(const char *qemu, const fs::path &iso,
                         "0x000000000000000f\r\n"
                         "UnholyOS: Fix FL:~/Tmp.DD.Z,1\r\n") != std::string::npos,
             "The native HolyC function results or stack ABI differed");
+      for (const char *message:{
+          R"(Expecting type at "y" ~/Tmp.DD.Z,1 I64 Invalid(I64 x, y))",
+          R"(Expecting ',' at "INT:2" ~/Tmp.DD.Z,1 Min(1 2);)",
+          R"(Missing ')' at "," ~/Tmp.DD.Z,1 Max(1,2,3);)",
+          R"(Expecting ',' at "INT:3" ~/Tmp.DD.Z,1 Print(0 3);)",
+          R"(Missing ')' at "INT:4" ~/Tmp.DD.Z,1 Print(0,1 4);)",
+          R"(No arrays in fun args at "[" ~/Tmp.DD.Z,1 U0 Invalid(I64 a[2]){})",
+          R"(No arrays in fun args at "[" ~/Tmp.DD.Z,1 U0 Invalid(I64 (*f)(U8 a[3])){})",
+          R"(Expecting ',' at "INT:5" ~/Tmp.DD.Z,1 U0 Invalid(){I64 (*f)(I64,I64);f(1 5);})",
+          R"(Expecting identifier at "INT:7" ~/Tmp.DD.Z,1 U0 Invalid(I64 7){})",
+          R"(Missing ';' at"y" ~/Tmp.DD.Z,1 U0 Invalid(I64 x y){})",
+          R"(Expecting '*' at "f" ~/Tmp.DD.Z,1 U0 Invalid(I64 (f)){})",
+          R"(Missing ')' at "(" ~/Tmp.DD.Z,1 U0 Invalid(I64 (*f()){})",
+          "Expecting '(' at \")\" ~/Tmp.DD.Z,1 U0 Invalid(I64 (*f)){}"})
+        Check(output.find(message)!=std::string::npos,message);
       constexpr std::string_view print_output =
           "123.45679M\n12.345000K\n123456.79K\n12.345000K\n\n"
           "With the ',' flag:\n123,456.8K\n 12.345,0K\n\n"

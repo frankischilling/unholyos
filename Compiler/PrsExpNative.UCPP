@@ -318,7 +318,7 @@ public:
     auto *callee = reinterpret_cast<CHashFun *>(
         HashFind(print ? "Print" : "PutChars", cc.htc.hash_table_lst, HTT_FUN));
     if (!callee)
-      return NO_IC;
+      return Error("Missing header for Print() and PutChars() at ");
     if (print ? !*cc.cur_str : !cc.cur_i64)
       Lex(state);
     return PrsFunCall(*callee, 0, print ? CS_PRINT : CS_PUT_CHARS);
@@ -409,10 +409,11 @@ private:
         type = RT_I64;
       else if (!TypeSize(type))
         return NO_IC;
-      if (i && paren && cc.token != ')') {
-        if (cc.token != ',')
-          return NO_IC;
-        Lex(state);
+      if (i && (paren || syntax==CS_PRINT)) {
+        if (cc.token==',')
+          Lex(state);
+        else if (cc.token!=(syntax==CS_PRINT ? ';' : ')'))
+          return Error("Expecting ',' at ");
       }
       uint32_t arg;
       if ((member->flags & MLF_DFT_AVAILABLE) &&
@@ -465,12 +466,15 @@ private:
       args = PushArg(count, args, RT_I64);
       if (args == NO_IC)
         return NO_IC;
-      auto end = paren ? ')' : ';';
-      if (paren || syntax == CS_PRINT) {
-        while (cc.token != end) {
-          if (slots || extra)
-            if (cc.token != ',' || Lex(state) == end)
-              return NO_IC;
+      // PrsFunCall starts the list at the first extra argument. Once a
+      // value has parsed, only another comma continues that list.
+      if (syntax==CS_PRINT ? cc.token!=';' : paren && cc.token!=')') {
+        do {
+          if (slots || extra) {
+            if (cc.token!=',')
+              return Error("Expecting ',' at ");
+            Lex(state);
+          }
           auto arg = Expression(PREC_ASSIGN + 1, depth + 1);
           if (arg == NO_IC || !TypeSize(coc.code[arg].type) ||
               extra == UINT16_MAX / 8)
@@ -479,14 +483,14 @@ private:
           if (args == NO_IC)
             return NO_IC;
           ++extra;
-        }
+        } while (cc.token==',');
       }
       coc.code[count].data = extra;
       slots += extra + 1;
     }
     if (paren) {
       if (cc.token != ')')
-        return NO_IC;
+        return Error("Missing ')' at ");
       Lex(state);
     }
     if (internal) {

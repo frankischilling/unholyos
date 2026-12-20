@@ -712,11 +712,17 @@ bool PrsType(CCmpState &state, CHashClass *&base, CPrsDeclarator &decl,
     LexSavePosition(cc,*decl.local_start);
   unsigned stars = 0;
   if (cc.token == '(') {
-    while (Lex(state) == '*')
-      if (++stars > PTR_STARS_NUM)
-        return false;
-    if (!stars)
+    if (Lex(state)!='*') {
+      state.parse_error="Expecting '*' at ";
       return false;
+    }
+    do {
+      ++stars;
+    } while (Lex(state)=='*');
+    if (stars>PTR_STARS_NUM) {
+      state.parse_error="Too many *'s at ";
+      return false;
+    }
   }
   if (scope != CPrsDeclScope::Cast && cc.token == TK_IDENT) {
     decl.named_export =
@@ -728,8 +734,14 @@ bool PrsType(CCmpState &state, CHashClass *&base, CPrsDeclarator &decl,
   decl.cls = cls;
   if (!stars)
     return true;
-  if (cc.token != ')' || Lex(state) != '(')
+  if (cc.token!=')') {
+    state.parse_error="Missing ')' at ";
     return false;
+  }
+  if (Lex(state)!='(') {
+    state.parse_error="Expecting '(' at ";
+    return false;
+  }
 
   decl.fun_ptr = PrsFunPtrNew(*cls, stars, flags);
   auto *raw = reinterpret_cast<CHashClass *>(
@@ -806,8 +818,10 @@ bool PrsFunArgs(CCmpState &state, CHashFun &fun, unsigned depth)
     if (cc.token == TK_ELLIPSIS)
       return Lex(state)==')' && PrsDotDotDot(cc.htc.hash_table_lst,fun,decl.reg,&state);
     auto *base = PrsClass(cc);
-    if (!base)
+    if (!base) {
+      state.parse_error="Expecting type at ";
       return false;
+    }
     Lex(state);
     if (!PrsType(state, base, decl, 0, CPrsDeclScope::Local, depth) ||
         fun.arg_cnt >= UINT16_MAX / 8)
@@ -819,8 +833,14 @@ bool PrsFunArgs(CCmpState &state, CHashFun &fun, unsigned depth)
     bool anonymous = !decl.name;
     if (anonymous && PrsArgEnd(cc.token))
       decl.name = StrNew("_anon_", CurrentTask()->data_heap);
-    if (!decl.name)
+    if (!decl.name) {
+      state.parse_error="Expecting identifier at ";
       return false;
+    }
+    if (cc.token=='[') {
+      state.parse_error="No arrays in fun args at ";
+      return false;
+    }
     auto *member =
         MemberAdd(fun.cls, decl.name, *decl.cls, 16 + 8 * fun.arg_cnt, &state);
     if (!member)
@@ -879,8 +899,10 @@ bool PrsFunArgs(CCmpState &state, CHashFun &fun, unsigned depth)
       }
       member->flags |= MLF_DFT_AVAILABLE;
     }
-    if (!PrsArgEnd(cc.token))
+    if (!PrsArgEnd(cc.token)) {
+      state.parse_error="Missing ';' at";
       return false;
+    }
     if (cc.token == ')')
       return true;
     Lex(state);

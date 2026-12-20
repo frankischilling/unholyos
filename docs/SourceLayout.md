@@ -3344,6 +3344,15 @@ token, source link, and line for malformed declarations and statements.
 For a duplicate label the diagnostic points to the repeated name. For a
 missing colon it points to the token after the name.
 
+`Compiler/PrsExpNative.UCPP` follows `PrsExp.HC::PrsFunCall` for missing
+argument separators. After the first variadic value, a comma starts
+another argument. Any other token ends the list, so `Print(0,1 4);`
+reports a missing closing parenthesis at `INT:4`. The desktop test
+checks the follow-up parse error on calls as well. The startup probe
+checks the first diagnostic and symbol rollback for malformed calls,
+function pointer declarations and array parameters. The declaration
+messages come from `PrsVar.HC::PrsType`, `PrsArrayDims` and `PrsVarLst`.
+
 `Adam/WinMgr.UCPP` follows `WinKeyNavMenu` and the mouse menu loop in
 `Adam/WinMgr.HC`. Mouse selection starts at the screen's top edge.
 The GUI key opens keyboard selection, the arrow keys position the
