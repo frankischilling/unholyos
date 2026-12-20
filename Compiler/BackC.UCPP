@@ -237,7 +237,7 @@ extern "C" void ICModU64Cpp(CIntermediateCodeABI &i,int64_t rip)
   auto dst=ICDerefArg(RT_I64,REG_RCX);
   ICLoadReg(i,REG_RAX,dst,rip);
   ICZeroCpp(i,REG_RDX);
-  ICSlashOpCpp(i,ICTypeBits(a.type),a.reg,a.disp,0xF7F606,rip);
+  ICSlashOpCpp(i,ICTypeBits(a.type),a.reg,a.disp,SLASH_OP_DIV,rip);
   ICStoreReg(i,dst,REG_RAX,rip);
   ICMovCpp(i,MDF_REG+RT_I64,REG_RAX,0,MDF_REG+RT_I64,REG_RDX,0,rip);
 }

@@ -1,0 +1,134 @@
+#pragma once
+
+#include <charconv>
+#include <cstdint>
+#include <map>
+#include <string>
+#include <string_view>
+#include <utility>
+
+// Resolve only literal HolyC defines. Expressions and ambiguous declarations
+// keep their original source link.
+struct CDocConstants
+{
+  struct CValue {
+    uint64_t number;
+    unsigned line;
+  };
+  std::map<std::pair<std::string,std::string>,CValue> native;
+  std::map<std::pair<std::string,unsigned>,uint64_t> defines;
+
+  static std::string_view Trim(std::string_view s)
+  {
+    constexpr auto space=" \t\r";
+    const auto start=s.find_first_not_of(space);
+    return start==s.npos ? std::string_view{} :
+           s.substr(start,s.find_last_not_of(space)-start+1);
+  }
+
+  static bool Literal(std::string_view s,uint64_t &number)
+  {
+    s=Trim(s);
+    const bool hex=s.starts_with("0x") || s.starts_with("0X");
+    if (hex)
+      s.remove_prefix(2);
+    else if (s.size()>1 && s.front()=='0')
+      return false;
+    if (s.empty())
+      return false;
+    const auto end=s.data()+s.size();
+    const auto result=std::from_chars(s.data(),end,number,hex ? 16 : 10);
+    return result.ec==std::errc{} && result.ptr==end;
+  }
+
+  void Define(const std::string &file,unsigned line,std::string_view text)
+  {
+    uint64_t value;
+    if (Literal(text,value))
+      defines.emplace(std::pair{file,line},value);
+  }
+
+  // Called on comment-stripped lines at the same time as the record scan.
+  // Accept simple anonymous enums and lists of integer constexpr declarations.
+  struct CScan {
+    bool enumeration=false,more=false;
+    uint64_t ordinal=0;
+    void Read(CDocConstants &index,const std::string &path,unsigned line,std::string_view row)
+    {
+      if (!more) {
+        if (row.starts_with("static "))
+          row.remove_prefix(7);
+        enumeration=row.starts_with("enum : ");
+        if (!enumeration && !row.starts_with("constexpr "))
+          return;
+        row.remove_prefix(enumeration ? 7 : 10);
+        const auto end=row.find_first_of(" \t\r{");
+        const auto type=row.substr(0,end);
+        if (type!="int64_t" && type!="uint64_t" && type!="uint8_t" &&
+            type!="unsigned" && type!="int")
+          return;
+        row=end==row.npos ? std::string_view{} : Trim(row.substr(end));
+        ordinal=0;
+      }
+      more=false;
+      row=Trim(row);
+      if (enumeration && row.starts_with('{'))
+        row=Trim(row.substr(1));
+      while (!row.empty()) {
+        const auto end=row.find_first_of(",;}");
+        auto item=Trim(row.substr(0,end));
+        if (item.empty())
+          return;
+        const auto equal=item.find('=');
+        auto name=Trim(item.substr(0,equal));
+        if (name.empty() || name.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZ_0123456789")!=name.npos)
+          return;
+        if (equal!=item.npos) {
+          if (!Literal(item.substr(equal+1),ordinal))
+            return;
+        } else if (!enumeration)
+          return;
+        auto [it,added]=index.native.try_emplace(std::pair{path,std::string(name)},
+                                                 CValue{ordinal,line});
+        if (!added)
+          it->second.line=0;
+        ++ordinal;
+        if (end==row.npos) {
+          more=enumeration;
+          return;
+        }
+        if (row[end]!=',')
+          return;
+        row=Trim(row.substr(end+1));
+      }
+      more=true;
+    }
+  };
+
+  bool Resolve(const std::string &name,std::string &file,unsigned &line) const
+  {
+    auto original=defines.find({file,line});
+    if (original==defines.end())
+      return false;
+    constexpr std::string_view prefix="Doc/Source/";
+    const auto base=file.substr(prefix.size(),file.size()-prefix.size()-3);
+    // Shared declarations for these implementations live in subsystem headers.
+    static const std::map<std::string,std::string> headers{
+        {"Compiler/BackFA","Compiler/CompilerB"},
+        {"Compiler/BackLib","Compiler/CompilerB"},
+        {"Compiler/CInit","Compiler/CompilerA"},
+        {"Compiler/OptLib","Compiler/CompilerB"},
+        {"Adam/DolDoc/DocLink","Adam/DolDoc/DolDoc"}};
+    const auto header=headers.find(base);
+    const auto impl=native.find({base+".UCPP",name});
+    const auto decl=native.find({(header==headers.end()?base:header->second)+".UHPP",name});
+    if (impl!=native.end() && decl!=native.end())
+      return false;
+    const auto entry=impl!=native.end() ? impl : decl;
+    if (entry==native.end() || !entry->second.line || entry->second.number!=original->second)
+      return false;
+    file=entry->first.first;
+    line=entry->second.line;
+    return true;
+  }
+};

@@ -1,10 +1,6 @@
 #include "CompilerB.UHPP"
 
 // Late passes over Terry A. Davis's linked Compiler/OptPass789A.HC records.
-constexpr uint64_t SLASH_OP_INC=0x0003000000FFFE00,SLASH_OP_DEC=0x052B000000FFFE01,
-                   SLASH_OP_NOT=0xF7F602,SLASH_OP_NEG=0xF7F603,
-                   SLASH_OP_MUL=0xF7F604,SLASH_OP_IMUL=0xF7F605;
-
 static void *OptAlloc(size_t size)
 {
   void *p=CAlloc(size,CurrentTask()->data_heap);

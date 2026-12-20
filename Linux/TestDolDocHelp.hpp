@@ -123,6 +123,14 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:Bsf","Kernel/KernelB.HH.Z");
   verify_source("MN:progress4_max","Kernel/KernelB.HH.Z");
   verify_source("MN:IC_ADD","Compiler/CompilerA.HH.Z");
+  verify_source("MN:MODR_RIP_REL","Compiler/BackLib.UCPP");
+  verify_source("MN:SLASH_OP_DIV","Compiler/CompilerB.UHPP");
+  verify_source("MN:PE_DO_BINARY_OP","Compiler/PrsExp.UCPP");
+  verify_source("MN:LK_MAN_PAGE","Adam/DolDoc/DolDoc.UHPP");
+  verify_source("FI:::/Compiler/BackLib.HC","Doc/Source/Compiler/BackLib.HC.Z");
+  test.enter_setup(R"(Ed("MN:SLASH_OP_DIV");)");
+  test.wait_text("0x0000000000F7F606");
+  test.key("shift-esc");
   verify_source("MN:KeyDevInit","Kernel/KeyDev.asm");
   verify_source("MN:UndefinedDefine","Kernel/KDefine.asm");
   verify_source("MN:SysDefinesLoad","Kernel/KDefine.asm");

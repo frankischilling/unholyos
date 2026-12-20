@@ -154,7 +154,31 @@ inline bool ICMode(const CICArg &a,unsigned mask)
 constexpr int REG_RAX=0,REG_RCX=1,REG_RDX=2,REG_RBX=3;
 constexpr unsigned MDG_REG_DISP_SIB=MDF_REG|MDF_DISP|MDF_SIB,
                    MDG_REG_DISP_SIB_RIP=MDG_REG_DISP_SIB|MDF_RIP_DISP32;
-constexpr uint64_t SLASH_OP_IMM_U8=0x838000,SLASH_OP_IMM_U32=0x818300;
+
+// Compiler/BackLib.HC shares these encodings with the integer and x87 passes.
+constexpr uint64_t SLASH_OP_INC     =0x0003000000FFFE00;
+constexpr uint64_t SLASH_OP_DEC     =0x052B000000FFFE01;
+constexpr uint64_t SLASH_OP_NOT     =0x0000000000F7F602;
+constexpr uint64_t SLASH_OP_NEG     =0x0000000000F7F603;
+constexpr uint64_t SLASH_OP_IMM_U8  =0x0000000000838000;
+constexpr uint64_t SLASH_OP_IMM_U32 =0x0000000000818300;
+constexpr uint64_t SLASH_OP_MUL     =0x0000000000F7F604;
+constexpr uint64_t SLASH_OP_IMUL    =0x0000000000F7F605;
+constexpr uint64_t SLASH_OP_DIV     =0x0000000000F7F606;
+constexpr uint64_t SLASH_OP_MOV     =0x0000000000898800;
+constexpr uint64_t SLASH_OP_MOV_IMM =0x0000000000C7C600;
+constexpr uint64_t SLASH_OP_PUSH    =0x0000000000FFFF06;
+constexpr uint64_t SLASH_OP_POP     =0x00000000008F8F00;
+constexpr uint64_t SLASH_OP_FADD    =0x0000C1DE01DCDC00;
+constexpr uint64_t SLASH_OP_FSUB    =0x0000E9DE01DCDC04;
+constexpr uint64_t SLASH_OP_FSUBR   =0x0000E1DE01DCDC05;
+constexpr uint64_t SLASH_OP_FMUL    =0x0000C9DE01DCDC01;
+constexpr uint64_t SLASH_OP_FDIV    =0x0000F9DE01DCDC06;
+constexpr uint64_t SLASH_OP_FDIVR   =0x0000F1DE01DCDC07;
+constexpr uint64_t SLASH_OP_FLD     =0x0000000001DDDD00;
+constexpr uint64_t SLASH_OP_FSTP    =0x0000000001DDDD03;
+constexpr uint64_t SLASH_OP_FISTTP  =0x0000000001DDDD01;
+constexpr uint64_t SLASH_OP_FILD    =0x0000000001DFDF05;
 
 inline unsigned ICMode(uint16_t t)
 {
@@ -189,13 +213,8 @@ extern "C" void ICAddRSPCpp(CIntermediateCodeABI &i,int64_t n,uint8_t optimize=t
 extern "C" void ICPushCpp(CIntermediateCodeABI &i,uint16_t t,int64_t r,int64_t d,int64_t rip);
 extern "C" void ICPopCpp(CIntermediateCodeABI &i,uint16_t t,int64_t r,int64_t d,int64_t rip);
 extern "C" void ICPopRegsCpp(CIntermediateCodeABI &i,uint64_t mask);
-constexpr uint64_t SLASH_OP_FLD=0x01DDDD00,SLASH_OP_FSTP=0x01DDDD03,
-                   SLASH_OP_FISTTP=0x01DDDD01,SLASH_OP_FILD=0x01DFDF05;
 constexpr uint16_t MDG_DISP_SIB_RIP=MDF_DISP|MDF_SIB|MDF_RIP_DISP32;
 CICArg ICEquArg(CIntermediateCodeABI &i,int64_t ptr,int64_t rip);
-constexpr uint64_t SLASH_OP_FADD=0xC1DE01DCDC00,SLASH_OP_FSUB=0xE9DE01DCDC04,
-                   SLASH_OP_FSUBR=0xE1DE01DCDC05,SLASH_OP_FMUL=0xC9DE01DCDC01,
-                   SLASH_OP_FDIV=0xF9DE01DCDC06,SLASH_OP_FDIVR=0xF1DE01DCDC07;
 enum : uint8_t { CN_A2,CN_A1,CN_INST,CN_RES };
 extern "C" void ICAddSubEctImmCpp(CIntermediateCodeABI &i,uint16_t t1,int64_t r1,int64_t d1,
                                   uint16_t t2,int64_t r2,int64_t d2,int64_t d,

@@ -99,6 +99,36 @@ static void VerifyDocLinks(const CFiles &dvd)
     pos=nl+1;
     symbols++;
   }
+  auto constants=[&](const std::string &source,std::string_view prefix,
+                     const std::string &target,unsigned count) {
+    std::istringstream input(text("Doc/Source/"+source+".HC"));
+    std::string row;
+    unsigned found=0;
+    while (std::getline(input,row)) {
+      if (!row.starts_with("#define "))
+        continue;
+      std::istringstream fields(row);
+      std::string directive,name;
+      fields>>directive>>name;
+      if (!name.starts_with(prefix))
+        continue;
+      auto *file=lookup(name);
+      Require(file && std::string_view(file).starts_with(target+","),
+              "Wrong constant destination for "+name+" from "+source);
+      found++;
+    }
+    Require(found==count,"Wrong constant count in "+source+" for "+std::string(prefix));
+  };
+  constants("Compiler/BackLib","MODR_","Compiler/BackLib.UCPP",9);
+  constants("Compiler/BackLib","SLASH_OP_","Compiler/CompilerB.UHPP",23);
+  constants("Compiler/BackFA","CN_","Compiler/CompilerB.UHPP",4);
+  constants("Compiler/OptLib","FBO1_","Compiler/CompilerB.UHPP",3);
+  constants("Compiler/PrsExp","PE_","Compiler/PrsExp.UCPP",13);
+  constants("Adam/DolDoc/DocLink","LK_","Adam/DolDoc/DolDoc.UHPP",17);
+  constants("Adam/DolDoc/DocTerm","RIGHT_","Adam/DolDoc/DocTerm.UCPP",10);
+  constants("Adam/DolDoc/DocMacro","SM_","Adam/DolDoc/DocMacro.UCPP",5);
+  constants("Adam/God/GodSong","DUR_","Adam/God/GodSong.UCPP",7);
+  constants("Adam/Ctrls/CtrlsA","VIEWANGLES_","Adam/Ctrls/CtrlsA.UCPP",4);
   for (const char *miss:{"","DocPrin","DocPrint_","SettingsPUSH","regs","~",
                          "alignas","HOLYC_CPP","Char2ScanCodeH","MsSetCPp",".resume",
                          "RAND_ENTRY","RandI16H","HeapLogActive","DocLinkBaseName"})
@@ -568,6 +598,12 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "AsmPrsInsFlags\tCompiler/AsmInit.UCPP",
                            "CmpLoadDefines\tCompiler/CInit.UCPP",
                            "CmpFillTables\tCompiler/CInit.UCPP",
+                           "INTERNAL_TYPES_NUM\tCompiler/CompilerA.UHPP",
+                           "FM_PICK_DIR\tAdam/ABlkDev/FileMgr.UHPP",
+                           "DEF2_PROCESSED\tAdam/ABlkDev/FileMgr.UCPP",
+                           "DFT_ADDR_LINK_BIN_SIZE\tAdam/DolDoc/DolDoc.UHPP",
+                           "BTF_DONT_FREE\tAdam/Ctrls/CtrlsBttn.UHPP",
+                           "COPY_BUF_BLKS\tKernel/BlkDev/DskCopy.UCPP",
                            "ICU8\tCompiler/BackLib.UCPP",
                            "ICRex\tCompiler/BackLib.UCPP",
                            "ICOpSizeRex\tCompiler/BackLib.UCPP",
