@@ -316,9 +316,7 @@ static void DriveDigits(CMonitor &vm, const fs::path &dir,
     }
   };
   wait("T:/Home>");
-  constexpr uint64_t adam = 0x100300, last_task = 0x88;
-  const auto winmgr = ReadPhysical<1>(vm, adam + last_task)[0];
-  const auto task = ReadPhysical<1>(vm, winmgr + last_task)[0];
+  const auto task = ReadPhysical<1>(vm,ReadBootExport(vm,"sys_focus_task"))[0];
   const auto doc = ReadPhysical<1>(vm, task + 0x30)[0];
   auto wait_prompt = [&] {
     for (unsigned i = 0; i < 160; ++i) {

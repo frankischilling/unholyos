@@ -436,7 +436,11 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
 
   constexpr uint64_t adam = 0x100300, win_left = 0x48, last_task = 0x88;
   auto winmgr = ReadPhysical<1>(vm, adam + last_task)[0];
-  auto left = ReadPhysical<1>(vm, winmgr + last_task)[0];
+  auto pane = ReadPhysical<1>(vm, winmgr + last_task)[0];
+  Check(pane == ReadPhysical<1>(vm, ReadBootExport(vm,"ac") +
+                                   offsetof(CAutoCompleteGlbls,task))[0],
+        "AutoComplete did not stay above the terminals");
+  auto left = ReadPhysical<1>(vm, pane + last_task)[0];
   auto right = ReadPhysical<1>(vm, left + last_task)[0];
   auto wait_windows = [&](const std::array<uint64_t, 4> &left_geometry,
                           const std::array<uint64_t, 4> &right_geometry) {
@@ -503,10 +507,10 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
   };
   set_pointer(163, 35);
   type_cmd("WinFocus(Fs->last_task);");
-  wait_mem(winmgr + last_task, right,
+  wait_mem(pane + last_task, right,
            "WinFocus did not raise the right terminal");
   drag(48, 32, {7, 35, 7, 34});
-  wait_mem(winmgr + last_task, left,
+  wait_mem(pane + last_task, left,
            "Title drag did not raise the left terminal");
   MouseMove(vm, 16, 16);
   std::this_thread::sleep_for(125ms);
@@ -525,6 +529,9 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
   wait_windows({1, 39, 2, 58}, right_pane_geometry);
 
   vm.ResetDeadline(15s);
+  // The idle pane at (51,13) covers the right terminal's next answer.
+  type_cmd("AutoComplete(0);");
+  wait_mem(winmgr + last_task, left, "AutoComplete did not release the top window");
   type_cmd("WinFocus(Fs->last_task);");
   wait_mem(winmgr + last_task, right,
            "WinFocus did not raise the right terminal");

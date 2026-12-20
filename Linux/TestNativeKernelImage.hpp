@@ -37,6 +37,8 @@ static void TestAccountDVD(const char *qemu,const fs::path &dir,const std::strin
   Check(test.in_memory(test.base,sizeof(CCharacterGraphicsTest::Cells)),
         "Invalid account text buffer");
   test.wait_text("T:/Home>");
+  test.cmd(R"("Account index %d %d DONE\n",TaskValidate(ac.task)!=NULL,ac.num_words>0;)");
+  test.wait_text("Account index 1 1 DONE");
   test.cmd("WinMax;AutoComplete(0);DocClear(,1);");
   test.cmd(R"("Account options %d %d %X %d DONE\n",sys_staff_mode_flag,blkdev.mount_ide_auto_cnt,Let2BlkDev('T')->base0,blkdev.cache_size>0;)");
   test.wait_text("Account options 1 1 170 1 DONE");

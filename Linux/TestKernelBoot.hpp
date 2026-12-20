@@ -102,11 +102,11 @@ struct CBootSymbols
   std::map<std::string, std::vector<uint64_t>> imports;
 };
 
-static std::string ReadGuestName(CMonitor &vm, uint64_t address)
+static std::string ReadGuestName(CMonitor &vm, uint64_t address, size_t limit = 256)
 {
   Check(address >= 16, "Missing boot symbol name");
   std::string name;
-  for (size_t offset = 0; offset < 256; offset += 64) {
+  for (size_t offset = 0; offset < limit; offset += 64) {
     const auto words = ReadPhysical<8>(vm, address + offset);
     for (auto word : words)
       for (unsigned i = 0; i < 8; ++i, word >>= 8) {
@@ -348,7 +348,7 @@ static CCompilerState VerifyCompiler(CMonitor &vm, const fs::path &dir,
   if (phase == CBootPhase::Desktop)
     run_level &= ~(RLF_ONCE_ADAM | RLF_ONCE_USER); // The first terminal runs Once asynchronously.
   Check(run_level ==
-            (phase == CBootPhase::Desktop ? 0x5FFFFu
+            (phase == CBootPhase::Desktop ? 0x7FFFFu
              : CompilerInitialized(phase) ? 0x1FFFu : 0xFFFu),
         "Unexpected run level for the boot phase");
   const auto debug=ReadPhysical<1>(vm,semas+SEMA_DBG_MODE*sizeof(CSema))[0]&1;
@@ -709,9 +709,8 @@ static void WaitForOnceStartup(CMonitor &vm)
   constexpr auto idle = TASKF_IDLE | TASKF_AWAITING_MSG;
   vm.ResetDeadline(15s);
   const auto level = ReadBootExport(vm,"SYS_RUN_LEVEL");
-  const auto winmgr = ReadPhysical<1>(vm,ReadBootExport(vm,"sys_winmgr_task"))[0];
-  const auto user = ReadPhysical<1>(vm, winmgr + offsetof(CTask, last_task))[0];
-  Check(user && user != winmgr, "Missing first terminal for Once startup");
+  const auto user = ReadPhysical<1>(vm,ReadBootExport(vm,"sys_focus_task"))[0];
+  Check(user, "Missing focused terminal for Once startup");
   for (unsigned attempt = 0; attempt < 150; attempt++) {
     if ((ReadPhysical<1>(vm, level, 'w')[0] & once) == once &&
         (ReadPhysical<1>(vm, user + offsetof(CTask, task_flags), 'w')[0] & idle) == idle)
