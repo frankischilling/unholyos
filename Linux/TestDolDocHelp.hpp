@@ -220,7 +220,7 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
     verify_source(std::string("MN:")+name,"Doc/Source/Adam/DolDoc/DocRecalc.HC.Z");
   verify_source("FF:::/Adam/DolDoc/DocRecalc.UCPP,DocTmpAttrCpp","Adam/DolDoc/DocRecalc.UCPP");
   verify_source("FF:::/Adam/DolDoc/DocRecalc.asm,DocRecalcXYHC","Adam/DolDoc/DocRecalc.asm");
-  verify_source("MN:DocCharDist","Adam/DolDoc/DocRecalc.UCPP");
+  verify_source("FF:::/Adam/DolDoc/DocRecalcLib.UHPP,DocCharDist","Adam/DolDoc/DocRecalcLib.UHPP");
   test.vm.ResetDeadline(90s);
   auto manager_source=[&](const char *name) {
     verify_source(std::string("MN:")+name,"Doc/Source/Adam/ABlkDev/FileMgr.HC.Z");
@@ -340,7 +340,10 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
     verify_source(std::string("MN:")+name,"Doc/Source/Adam/DolDoc/DocPutS.HC.Z");
   verify_source("MN:DocHighlight","Doc/Source/Adam/DolDoc/DocHighlight.HC.Z");
   verify_source("MN:highlight_hash_type_colors","Doc/Source/Adam/DolDoc/DocHighlight.HC.Z");
-  for (const char *name:{"DocCursor","DocHighlightCursor","DocScroll"})
+  test.vm.ResetDeadline(90s);
+  for (const char *name:{"DocCharDist","DocDelToNum","DocDelToEntry","DocBorderLstDraw",
+                         "DocTop","DocCenter","DocBottom","DocClear","DocCursor",
+                         "DocHighlightCursor","DocScroll","DocCollapse","DocMax","DocUpdateTaskDocs"})
     verify_source(std::string("MN:")+name,"Doc/Source/Adam/DolDoc/DocRecalcLib.HC.Z");
   verify_source("MN:CEdFindText","Kernel/KernelA.HH.Z");
   verify_source("MN:CEdLineGoTo","Doc/Source/Adam/DolDoc/DocFind.HC.Z");

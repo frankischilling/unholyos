@@ -144,7 +144,7 @@ void DocEntryError(CDocEntry &entry);
 
 struct CDocHexResult
 {
-  uint64_t distance;
+  int64_t distance;
   uint32_t col, rows;
 };
 static_assert(sizeof(CDocHexResult)==16 && offsetof(CDocHexResult,col)==8);
@@ -238,9 +238,9 @@ extern "C" void EdGoToLine(CDoc &doc);
 extern "C" bool DocFindCpp(CDoc *doc, int64_t start_line_num, const char *needle,
                            int64_t match);
 extern "C" bool DocAnchorFindCpp(CDoc *doc, const char *needle);
-void DocDelToEntry(CDoc &doc, CDocEntryBase *clear_entry, bool clear_holds);
-bool DocDelToNum(CDoc &doc, int64_t count);
-void DocBorderLstDraw(const CDoc &doc);
+extern "C" bool DocDelToNum(CDoc &doc, int64_t count);
+extern "C" void DocDelToEntry(CDoc &doc, CDocEntryBase *clear_entry, uint8_t clear_holds);
+extern "C" void DocBorderLstDraw(const CDoc &doc);
 extern "C" void DocDump(CDoc *doc, int64_t us_delay);
 extern "C" CDocEntryBase *DocPrintCpp(CDoc *doc, const char *fmt, int64_t argc,
                                       const uint64_t *argv);

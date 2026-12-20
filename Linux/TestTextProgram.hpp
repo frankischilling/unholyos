@@ -950,6 +950,8 @@ static int TestLexQueryProbe(int argc, char **argv, std::string_view mode)
 static int TestDocRecalcEntries(int argc,char **argv,bool reference)
 {
   constexpr CTextProbe probes[]{
+      {"doc-recalc-library","/DocRecalcLibrary.HC","","Recalc library ","DONE",
+       "Recalc library 7FF DONE\n",{},true,"B:/DocRecalcLibrary.HC"},
       {"doc-recalc-commands","/DocRecalcCommands.HC","","Recalc commands ","DONE",
        "Recalc commands 3FF 905F3B00 905FC400 DONE\n",{},true,"B:/DocRecalcCommands.HC"},
       {"doc-macro-commands","/DocMacroCommands.HC","","Macro commands ","DONE",
@@ -959,6 +961,8 @@ static int TestDocRecalcEntries(int argc,char **argv,bool reference)
       {"doc-bin-tag","/DocBinTagProbe.HC","","Doc bin tag ","DONE",
        "Doc bin tag 1F DONE\n",{},true,"B:/DocBinTagProbe.HC"}};
   const CModuleFile sources[]{
+      {fs::absolute("Linux/Fixtures/DocRecalcLibrary.HC"),
+       "DocRecalcLibrary.HC","doc-library-source"},
       {fs::absolute("Linux/Fixtures/DocRecalcCommands.HC"),
        "DocRecalcCommands.HC","doc-layout-source"},
       {fs::absolute("Linux/Fixtures/DocMacroCommands.HC"),

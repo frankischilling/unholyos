@@ -1,0 +1,13 @@
+#pragma once
+
+#include "DolDoc.UHPP"
+#include "../Menu.UHPP"
+
+inline int64_t DocCharDist(const CDoc &doc,int64_t x,int64_t y)
+{
+  static_assert(FONT_WIDTH==FONT_HEIGHT);
+  // SqrI64 and the final scale keep the low 64 bits.
+  const uint64_t dx=uint64_t(doc.x)-uint64_t(x);
+  const uint64_t dy=uint64_t(doc.y)-uint64_t(y);
+  return int64_t((dx*dx+dy*dy)*FONT_WIDTH*FONT_WIDTH);
+}

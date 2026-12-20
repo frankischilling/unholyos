@@ -190,6 +190,7 @@ DOC_CALLBACKS_PROBE += Linux/Fixtures/DocPageRolloverProbe.HC Linux/Fixtures/Doc
 DOC_CALLBACKS_PROBE += Linux/Fixtures/CompilerTraceProbe.HC Linux/Fixtures/DocTermLinksProbe.HC
 DOC_CALLBACKS_PROBE += Linux/Fixtures/DocGlobalLinksProbe.HC Linux/Fixtures/DocShowFlagsProbe.HC
 DOC_CALLBACKS_PROBE += Linux/Fixtures/WidgetRecords.HC Linux/Fixtures/DocMacroCommands.HC Linux/Fixtures/DocRecalcCommands.HC
+DOC_CALLBACKS_PROBE += Linux/Fixtures/DocRecalcLibrary.HC
 DOC_TERM_SOURCES := $(addprefix Adam/DolDoc/,DocLink.HC DocTerm.HC DocFind.HC DocWidgetWiz.HC)
 DOC_TERM_SOURCES += Kernel/KGlbls.HC
 DOC_CALLBACKS_PROBE += Linux/Fixtures/CompilerPassTraceProbe.HC Linux/Fixtures/DocRecalcEntriesProbe.HC Linux/Fixtures/DocBinTagProbe.HC Linux/Fixtures/KernelCProbe.HC Linux/Fixtures/ProgressResetProbe.HC
