@@ -13,6 +13,9 @@ constexpr CTextProbe doc_term_links_probe{
 constexpr CTextProbe doc_global_links_probe{
     "doc-global-links", "/DocGlobalLinksProbe.HC", "", "Global links ",
     "DONE", "Global links FFFFF DONE\n", {}, true};
+constexpr CTextProbe doc_show_flags_probe{
+    "doc-show-flags", "/DocShowFlagsProbe.HC", "", "Doc flags ",
+    "DONE", "Doc flags 1BE 1BE 1BE 3FF 3 1BE F 1 -128 DONE\n", {}, true};
 
 static const CTextProbe *DocCallbackProbe(std::string_view mode)
 {
@@ -25,6 +28,8 @@ static const CTextProbe *DocCallbackProbe(std::string_view mode)
     return &doc_term_links_probe;
   if (mode == "--doc-global-links")
     return &doc_global_links_probe;
+  if (mode == "--doc-show-flags")
+    return &doc_show_flags_probe;
   if (mode == "--doc-key-swap")
     return &doc_key_swap_probe;
   return nullptr;

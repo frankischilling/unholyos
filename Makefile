@@ -187,7 +187,7 @@ DOC_CALLBACKS_PROBE := $(addprefix Linux/Fixtures/,DocCallbacksProbe.HC DocCallb
 DOC_CALLBACKS_PROBE += Linux/Fixtures/DocCompilerQueueProbe.HC Linux/Fixtures/DocDefinesProbe.HC Linux/Fixtures/DocTagSettingsProbe.HC Linux/Fixtures/DocRefreshWaitProbe.HC Linux/Fixtures/DocOrdinaryLayoutProbe.HC
 DOC_CALLBACKS_PROBE += Linux/Fixtures/DocPageRolloverProbe.HC Linux/Fixtures/DocOffscreenRefreshProbe.HC Linux/Fixtures/DocFullScreenRefreshProbe.HC Linux/Fixtures/DocStyleFlagsProbe.HC Linux/Fixtures/DocPageRelativeProbe.HC Linux/Fixtures/DocLinkCallProbe.HC Linux/Fixtures/DocPrintProbe.HC
 DOC_CALLBACKS_PROBE += Linux/Fixtures/CompilerTraceProbe.HC Linux/Fixtures/DocTermLinksProbe.HC
-DOC_CALLBACKS_PROBE += Linux/Fixtures/DocGlobalLinksProbe.HC
+DOC_CALLBACKS_PROBE += Linux/Fixtures/DocGlobalLinksProbe.HC Linux/Fixtures/DocShowFlagsProbe.HC
 DOC_CALLBACKS_PROBE += Linux/Fixtures/WidgetRecords.HC
 DOC_TERM_SOURCES := $(addprefix Adam/DolDoc/,DocLink.HC DocTerm.HC DocFind.HC DocWidgetWiz.HC)
 DOC_TERM_SOURCES += Kernel/KGlbls.HC
@@ -486,7 +486,7 @@ HASH_PROBE := Linux/Fixtures/HashProbe.BIN
 DOC_PROBE := Linux/Fixtures/DocProbe.BIN
 COMPILER_RUNTIME_PROBE := Linux/Fixtures/CompilerRuntimeProbe.BIN
 LEX_PROBES := $(addprefix Linux/Fixtures/,LexProbe.HC LexDirectives.HC LexInput.HC LexNested.HH ExpressionProbe.HC FunctionProbe.HC)
-DOC_SOURCE_PROBES := $(addprefix Linux/Fixtures/,TextDemo.HC SpritePlot.HC MemSetProbe.HC)
+DOC_SOURCE_PROBES := $(addprefix Linux/Fixtures/,TextDemo.HC SpritePlot.HC MemSetProbe.HC DocShowFlagsProbe.HC)
 PRINT_SOURCE_PROBES := $(addprefix Linux/Fixtures/,Print.HC PrintSourceProbe.HC)
 STREAM_PROBES := $(addprefix Linux/Fixtures/,StreamProbe.HC StreamNested.HC)
 MEMORY_PROBES := $(addprefix Linux/Fixtures/,MemoryProbe.HC SubIntAccess.HC AggregateProbe.HC CompoundProbe.HC)
@@ -1280,6 +1280,7 @@ test-doc-callbacks: $(DOC_CALLBACKS_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --doc-key-swap "$(QEMU)" $(DOC_CALLBACKS_TEST_ISO)
 	$(BOOT_TEST) --doc-term-links "$(QEMU)" $(DOC_CALLBACKS_TEST_ISO)
 	$(BOOT_TEST) --doc-global-links "$(QEMU)" $(DOC_CALLBACKS_TEST_ISO)
+	$(BOOT_TEST) --doc-show-flags "$(QEMU)" $(DOC_CALLBACKS_TEST_ISO)
 
 test: test-doc-callbacks
 

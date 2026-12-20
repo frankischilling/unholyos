@@ -6,7 +6,6 @@
 extern "C" void ACTaskHC(), ACTaskEndCBHC();
 extern "C" int64_t ScanMsgCpp(int64_t *arg1, int64_t *arg2, uint64_t mask,
                                CTask *task);
-extern "C" bool DocCursorCpp(bool show, CDoc *doc);
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 
 extern "C" void ACDDictWordsAddCpp(const char *word)

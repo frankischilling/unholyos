@@ -1318,8 +1318,8 @@ struct CDocEntry
 struct CEdFindText
 {
   char find_text[144], replace_text[144];
-  bool replace, scan_fwd, scan_sel_text, match_case, whole_labels, local_var,
-      pmt, pad;
+  uint8_t replace, scan_fwd, scan_sel_text, match_case, whole_labels, local_var,
+          pmt, pad;
   int64_t filter_lines;
 };
 
@@ -1371,7 +1371,13 @@ static_assert(sizeof(CDocSettings) == 24 && sizeof(CEdFindText) == 304);
 static_assert(offsetof(CDocSettings, page_len) == 10 &&
               offsetof(CDocSettings, header) == 12 &&
               offsetof(CDocSettings, footer) == 14);
-static_assert(offsetof(CEdFindText, pmt) == 294 &&
+static_assert(offsetof(CEdFindText, replace)==288 &&
+              offsetof(CEdFindText, scan_fwd)==289 &&
+              offsetof(CEdFindText, scan_sel_text)==290 &&
+              offsetof(CEdFindText, match_case)==291 &&
+              offsetof(CEdFindText, whole_labels)==292 &&
+              offsetof(CEdFindText, local_var)==293 &&
+              offsetof(CEdFindText, pmt) == 294 &&
               offsetof(CEdFindText, filter_lines) == 296);
 static_assert(sizeof(CEdFileName) == 264 && offsetof(CEdFileName, name) == 8);
 static_assert(sizeof(CDocBin) == 56 && offsetof(CDocBin, num) == 32 &&

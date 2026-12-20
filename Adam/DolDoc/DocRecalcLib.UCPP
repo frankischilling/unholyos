@@ -136,30 +136,37 @@ extern "C" void DocCollapseCpp(uint8_t collapse, CDoc *doc)
   DocRecalc(*doc);
 }
 
-static bool DocShowFlag(bool show, CDoc *doc, uint64_t mask)
+template<uint64_t mask>
+static bool DocShowFlag(uint8_t show, CDoc *doc)
 {
   if (!doc)
     doc = DocPut();
   if (!doc)
     return false;
-  uint64_t old = show ? __atomic_fetch_and(&doc->flags, ~mask, __ATOMIC_RELAXED)
-                      : __atomic_fetch_or(&doc->flags, mask, __ATOMIC_RELAXED);
-  return !(old & mask);
+  // DocRecalcLib.HC returns !LBEqu(&doc->flags,bit,!show).
+  static_assert(std::has_single_bit(mask));
+  constexpr int bit=std::countr_zero(mask);
+  bool visible;
+  if (show)
+    asm volatile("lock btrq %2,%1" : "=@ccnc"(visible),"+m"(doc->flags) : "i"(bit) : "memory");
+  else
+    asm volatile("lock btsq %2,%1" : "=@ccnc"(visible),"+m"(doc->flags) : "i"(bit) : "memory");
+  return visible;
 }
 
-extern "C" bool DocCursorCpp(bool show, CDoc *doc)
+extern "C" bool DocCursorCpp(uint8_t show, CDoc *doc)
 {
-  return DocShowFlag(show, doc, DOCF_HIDE_CURSOR);
+  return DocShowFlag<DOCF_HIDE_CURSOR>(show,doc);
 }
 
-extern "C" bool DocHighlightCursorCpp(bool show, CDoc *doc)
+extern "C" bool DocHighlightCursorCpp(uint8_t show, CDoc *doc)
 {
-  return DocShowFlag(show, doc, DOCF_DONT_HIGHLIGHT_CURSOR);
+  return DocShowFlag<DOCF_DONT_HIGHLIGHT_CURSOR>(show,doc);
 }
 
-extern "C" bool DocScrollCpp(bool val, CDoc *doc)
+extern "C" bool DocScrollCpp(uint8_t val, CDoc *doc)
 {
-  return DocShowFlag(val, doc, DOCF_NO_SCROLL_BARS);
+  return DocShowFlag<DOCF_NO_SCROLL_BARS>(val,doc);
 }
 
 extern "C" void DocClearCpp(CDoc *doc, uint8_t clear_holds)

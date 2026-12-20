@@ -29,6 +29,7 @@ SpriteFloodProbe
 
 MemberMetaProbe
 MemSetProbe
+DocShowFlagsProbe
 ClassMeta
 ClassReportProbe
 
