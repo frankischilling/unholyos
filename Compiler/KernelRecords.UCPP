@@ -463,9 +463,10 @@ static bool CmpJobData(CHashTable *table, CHashClass *task)
                          reinterpret_cast<void *>(CmpSysExport("sys_macro_task"))) &&
          CmpKernelGlobal(table, "captured_macro_name", u8,
                          reinterpret_cast<void *>(CmpSysExport("captured_macro_name")),
-                         STR_LEN) &&
+                         STR_LEN,nullptr,nullptr,false) &&
          CmpKernelGlobal(table, "sys_macro_repeat_n", i64,
-                         reinterpret_cast<void *>(CmpSysExport("sys_macro_repeat_n")));
+                         reinterpret_cast<void *>(CmpSysExport("sys_macro_repeat_n")),
+                         0,nullptr,nullptr,false);
 }
 
 static bool CmpCallbackArgs(CHashFun &signature, unsigned argc,
@@ -560,6 +561,20 @@ static bool CmpKernelMembers(CHashClass &cls,const CKernelMember (&fields)[N])
       return false;
   }
   return true;
+}
+
+static bool CmpMacroTmp(CHashTable *table)
+{
+  auto *cls=CmpKernelClass(table,"CMacroTmp",sizeof(CMacroTmp),false);
+  if (!cls)
+    return false;
+  const CKernelMember fields[]{
+    {"next",cls+1,offsetof(CMacroTmp,next)},
+    {"last",cls+1,offsetof(CMacroTmp,last)},
+    {"type",FindType("I64",table),offsetof(CMacroTmp,type)},
+    {"buf",FindType("U8",table),offsetof(CMacroTmp,buf),STR_LEN},
+  };
+  return CmpKernelMembers(*cls,fields);
 }
 
 static bool CmpDocWidgetWizData(CHashTable *table)
@@ -1040,7 +1055,7 @@ static bool CmpDocData(CHashTable *table, CHashClass &task)
   const char *str_args[]{"doc", "data", "st"};
   CHashClass *str_types[]{doc + 1, u8ptr, u8ptr};
   auto *f64 = FindType("F64", table);
-  return CmpDocWidgetWizData(table) && CmpFindWizData(table) &&
+  return CmpMacroTmp(table) && CmpDocWidgetWizData(table) && CmpFindWizData(table) &&
          CmpKernelCallback(table, *entry, "left_cb",
                            offsetof(CDocEntry, left_cb), *i64, 2, args,
                            types) &&

@@ -135,7 +135,7 @@ GLOBAL PutHexHC,StrPrintHexHC,MPrintDateHC,MPrintTimeHC
 GLOBAL IsRawHC
 GLOBAL DocCutHC,DocCopyHC,DocTreeFindHC,DocTreeFFindHC,DocTreeMakeHC
 GLOBAL ClipDelHC,ClipCopyHC,ClipCutHC,ClipPasteHC,EdLineUpHC,EdLineDownHC
-GLOBAL SysMacroStripKeyHC,SysMacro2StrHC,PlaySysMacroHC,EdInsCapturedMacroHC
+GLOBAL SysMacroStripKeyHC,Cmd2MTHC,SysMacro2StrHC,PlaySysMacroHC,EdInsCapturedMacroHC
 GLOBAL PopUpMacroMenuHC,MacroTaskHC,EdMacroUtilHC
 GLOBAL DocTreeWriteHC,DocTreeAppendHC,DocTreeFWriteHC,DocTreeFAppendHC
 GLOBAL DocTreeWriteJoinHC,DocTreeAppendJoinHC,ExeDocHC,DocTreeExeHC,DocTreeFExeHC
@@ -449,7 +449,7 @@ EXTERN StrPrintHexCpp,MPrintDateCpp,MPrintTimeCpp
 EXTERN PutHexCpp,IsRawCpp
 EXTERN DocCutCpp,DocCopyCpp,DocTreeFindCpp,DocTreeFFindCpp,DocTreeMakeCpp
 EXTERN ClipDelCpp,ClipCopyCpp,ClipCutCpp,ClipPasteCpp,EdLineUpCpp,EdLineDownCpp
-EXTERN SysMacroStripKeyCpp,SysMacro2StrCpp,PlaySysMacroCpp,EdInsCapturedMacroCpp
+EXTERN SysMacroStripKeyCpp,Cmd2MTCpp,SysMacro2StrCpp,PlaySysMacroCpp,EdInsCapturedMacroCpp
 EXTERN PopUpMacroMenuCpp,MacroTaskCpp,EdMacroUtilCpp
 EXTERN DocTreeWriteCpp,DocTreeAppendCpp,DocTreeFWriteCpp,DocTreeFAppendCpp
 EXTERN ExeDocCpp,DocTreeExeCpp,DocTreeFExeCpp
@@ -1038,6 +1038,7 @@ HOLYC_CPP ClipPasteHC,ClipPasteCpp,1
 HOLYC_CPP EdLineUpHC,EdLineUpCpp,2
 HOLYC_CPP EdLineDownHC,EdLineDownCpp,2
 HOLYC_CPP SysMacroStripKeyHC,SysMacroStripKeyCpp,3
+HOLYC_CPP Cmd2MTHC,Cmd2MTCpp,1
 HOLYC_CPP SysMacro2StrHC,SysMacro2StrCpp,1
 HOLYC_CPP PlaySysMacroHC,PlaySysMacroCpp,1
 HOLYC_CPP EdInsCapturedMacroHC,EdInsCapturedMacroCpp,0

@@ -9212,8 +9212,18 @@ enabled and excludes the macro popup task. The recorder groups printable
 keystrokes into HolyC strings and emits `Msg` calls for other keys. F2 opens
 the original menu and Shift-F2 removes its own scan code before playback.
 The Shift press remains in the recording, as it does in TempleOS.
-`make test-doc-macro` checks the recorded source and its effect in the
-editor.
+The macro menu uses the original `SM_` choices and the expression
+`STR_LEN-1` for the name field. HolyC can call `Cmd2MT` on a single job.
+The caller owns the resulting 168-byte `CMacroTmp`. Its buffer starts at
+byte 24. `SysMacro2Str` frees each temporary after copying it, keeping
+the previous character state locally so it never reads a freed node.
+
+The 19 declarations point to the original lines of `DocMacro.HC` under
+`::/Doc/Source/Adam/DolDoc`. The native globals `captured_macro_name` and
+`sys_macro_repeat_n` have the extra `GVF_ALIAS` and `GVF_IMPORT` flags
+because they share storage with the kernel. `make test-doc-recalc-entries`
+checks the declarations, command text, key removal and quoting.
+`make test-doc-macro` records, plays, repeats and inserts a macro in the editor.
 
 `Adam/DolDoc/DocPutKey.UCPP` dispatches F1 and Shift-F1 to `Ed` using
 the same Help Index and About TempleOS paths as `DocPutKey.HC`.

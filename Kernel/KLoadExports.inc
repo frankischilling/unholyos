@@ -1394,6 +1394,7 @@
       KERNEL_EXPORT("EdLineUp", reinterpret_cast<uintptr_t>(EdLineUpHC))
       KERNEL_EXPORT("EdLineDown", reinterpret_cast<uintptr_t>(EdLineDownHC))
       KERNEL_EXPORT("SysMacroStripKey", reinterpret_cast<uintptr_t>(SysMacroStripKeyHC))
+      KERNEL_EXPORT("Cmd2MT", reinterpret_cast<uintptr_t>(Cmd2MTHC))
       KERNEL_EXPORT("SysMacro2Str", reinterpret_cast<uintptr_t>(SysMacro2StrHC))
       KERNEL_EXPORT("PlaySysMacro", reinterpret_cast<uintptr_t>(PlaySysMacroHC))
       KERNEL_EXPORT("EdInsCapturedMacro", reinterpret_cast<uintptr_t>(EdInsCapturedMacroHC))

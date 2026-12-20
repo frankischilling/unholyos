@@ -9,6 +9,7 @@
 #include "TestBootDiskHeaders.hpp"
 #include "TestBootFileManager.hpp"
 #include "TestBootWidgetHeaders.hpp"
+#include "TestBootMacroHeaders.hpp"
 #include "TestBootControlHeaders.hpp"
 #include "TestBootInputHeaders.hpp"
 #include "TestBootGlobalHeaders.hpp"
@@ -306,6 +307,7 @@ public:
     Check(disk_symbols.size()==DiskHeaders::count,"Missing disk declaration");
     Check(fm_symbols.size()==FileManagerHeaders::count,"Missing file manager declaration");
     Check(widget_symbols.size()==WidgetHeaders::count,"Missing widget wizard declaration");
+    Check(macro_symbols.size()==MacroHeaders::count,"Missing macro declaration");
     Check(control_symbols.size()==ControlHeaders::count,"Missing control declaration");
     Check(global_symbols.size()==std::size(GlobalHeaders::imports)+std::size(GlobalHeaders::bitmaps),
           "Missing kernel global");
@@ -488,7 +490,7 @@ private:
   std::set<std::string> sound_functions,sound_defines,shortcut_functions,screen_functions;
   std::set<std::string> recording_functions,speaker_functions;
   std::set<std::string> input_symbols,disk_symbols,global_symbols,fm_symbols;
-  std::set<std::string> widget_symbols,control_symbols;
+  std::set<std::string> widget_symbols,macro_symbols,control_symbols;
   std::set<std::string> job_symbols,popup_symbols,math_symbols,memory_symbols,processor_symbols;
   bool FunctionBinding(const std::string &name,const std::array<uint64_t,21> &fun,
                        const auto &bindings,const char *root,std::set<std::string> &found)
@@ -1595,6 +1597,8 @@ private:
                 FunctionBinding(name,fun,DiskHeaders::commands,"FL:::/Doc/Source/Adam/ABlkDev/",disk_symbols) ||
                 FunctionBinding(name,fun,ControlHeaders::functions,
                                 "FL:::/Doc/Source/Adam/Ctrls/",control_symbols) ||
+                FunctionBinding(name,fun,MacroHeaders::functions,
+                                "FL:::/Doc/Source/Adam/DolDoc/",macro_symbols) ||
                 FunctionBinding(name,fun,WidgetHeaders::functions,
                                 "FL:::/Doc/Source/Adam/DolDoc/",widget_symbols) ||
                 FunctionBinding(name,fun,FileManagerHeaders::functions,
@@ -1733,6 +1737,7 @@ private:
             const bool bound=colors || TaskBinding(name,type,var[3],var[15],var[9],var[6]) ||
                              MemoryHeaders::Alias(vm,*boot_symbols,name,var,memory_symbols) ||
                              InputHeaders::Alias(vm,*boot_symbols,name,var,input_symbols) ||
+                             MacroHeaders::Alias(vm,*boot_symbols,name,var,macro_symbols) ||
                              WidgetHeaders::Footer(vm,*boot_symbols,name,var,widget_symbols) ||
                              FileManagerHeaders::Alias(vm,*boot_symbols,name,var,fm_symbols) ||
                              ReportHeaders::ProfileAlias(vm,*boot_symbols,name,var,report_symbols) ||
@@ -1877,6 +1882,8 @@ private:
                 Check(uint32_t(def[2])==HTT_DEFINE_STR && !def[9] && def[10]==UINT64_MAX,
                       "Invalid control define");
                 ControlHeaders::Define(name,link,help,value,control_symbols);
+              } else if (link.starts_with(MacroHeaders::source)) {
+                MacroHeaders::Define(def,name,link,help,value,macro_symbols);
               } else if (link.starts_with(WidgetHeaders::source)) {
                 Check(uint32_t(def[2])==HTT_DEFINE_STR && !def[9] && def[10]==UINT64_MAX,
                       "Invalid widget define");

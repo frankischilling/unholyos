@@ -49,7 +49,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                         "CInst","CUAsmGlbls","CICType","CICArg","CICTreeLinks",
                                         "CIntermediateCodeBase","CIntermediateCode",
                                         "CIntermediateStruct","COptReg","CWho","CCPURep","CPlannedDrv",
-                                        "CFMUncollapsedLst",
+                                        "CFMUncollapsedLst","CMacroTmp",
                                         "CEdFindText","CEdLineGoTo","CKeyDevEntry","CKeyDevGlbls",
                                         "CEdFileLink","CEdFileAnchorLink","CEdFileFindLink",
                                         "CEdFileLineLink","CEdManPageLink","CEdAddrLink",
@@ -207,7 +207,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
                                        "CTask"};
   constexpr size_t class_count = std::size(compiler_internal_types) +
                                  std::size(nonpublic) + std::size(records);
-  static_assert(class_count == 246);
+  static_assert(class_count == 247);
   std::map<std::string, uint32_t> expected;
   for (const auto &type : compiler_internal_types)
     expected.emplace(type.name, 0x20);
@@ -387,6 +387,12 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
             Check(block[8] == 24, "Startup CDocSettings record has the wrong size");
           if (name == "CEdFindText")
             Check(block[8] == 304, "Startup find form has the wrong size");
+          if (name == "CMacroTmp")
+            Check(block[8]==168 && uint32_t(block[2])==HTT_CLASS &&
+                      block[3] && ReadGuestName(vm,block[3])==
+                        "FL:::/Doc/Source/Adam/DolDoc/DocMacro.HC.Z,29" &&
+                      block[4] && ReadGuestName(vm,block[4])=="DolDoc/Misc",
+                  "Invalid macro record declaration");
           if (name == "CFind")
             Check(block[8]==436 && uint32_t(block[2])==HTT_CLASS &&
                       block[3] && ReadGuestName(vm,block[3])=="FL:::/Adam/Opt/Utils/Find.HC,198" &&
