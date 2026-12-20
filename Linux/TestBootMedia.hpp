@@ -668,7 +668,8 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "CallHolyC4Checked", "CompressBufCpp", "DirEntryDelCpp", "DocCollapseCpp",
       "DocEntryLinkCpp", "DocInsDocCpp", "DocLinkFileCpp", "EdCpp", "FilesFindGuestCpp",
       "IsDotZCpp", "IsSilentCpp", "LinkedLstCntCpp", "MStrUtilCpp", "ScanKeyCpp",
-      "StrFindCpp", "StrMatchCpp", "FileEntrySize", "FilesFindMatch", "DocInsDoc"};
+      "StrFindCpp", "StrMatchCpp", "FileEntrySize", "FilesFindMatch", "DocInsDoc",
+      "StrPrintFunSeg"};
   constexpr std::string_view ode_imports[]{
       "CallHolyC2Checked", "CallHolyC3Checked", "CallHolyC4", "CallHolyC5",
       "ClampCpp", "D3AddEquCpp", "D3DivEquCpp", "D3MulCpp",

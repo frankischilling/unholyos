@@ -9,10 +9,14 @@ static void VerifyAdamHelp(CCharacterGraphicsTest &test)
   test.wait_text("To create a TempleOS graphic ctrl");
   test.snapshot("ctrls-help");
   test.key("esc");
+  test.enter_setup(R"(Ed("HI:Profiler");)");
+  test.wait_text("The profiler records where the CPU");
+  test.snapshot("profiler-help");
+  test.key("esc");
   test.enter_setup(R"(Ed("HI:God");)");
   test.wait_text("can puppet you.");
   test.snapshot("god-help");
-  std::cout<<"Ctrls and God help opened the original documents\n";
+  std::cout<<"Ctrls, Profiler and God help opened the original documents\n";
 }
 
 static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
@@ -564,6 +568,9 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:Unzip","Doc/Source/Adam/ABlkDev/ADskB.HC.Z");
   test.vm.ResetDeadline(90s);
   verify_source("MN:CFind","Adam/Opt/Utils/Find.HC");
+  verify_source("MN:PF_ARRAY_CNT","Adam/Opt/Utils/Profiler.HC");
+  for (const auto &entry:ReportHeaders::globals)
+    verify_source(std::string("MN:")+entry.name,"Adam/Opt/Utils/Profiler.HC");
   for (const auto &entry:DiskHeaders::reports) {
     const std::string path=entry.source;
     verify_source(std::string("MN:")+entry.name,"Adam/Opt/Utils/"+path.substr(0,path.find(',')));

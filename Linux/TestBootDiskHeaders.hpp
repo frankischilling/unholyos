@@ -1,6 +1,7 @@
 #pragma once
 
 #include "TestBootJobHeaders.hpp"
+#include "TestBootReportHeaders.hpp"
 
 // Declarations from Terry A. Davis's Kernel/BlkDev and Adam/ABlkDev.
 namespace DiskHeaders {
@@ -160,6 +161,10 @@ constexpr JobHeaders::CBinding reports[]{
     {"ToDolDoc","ToDolDoc.HC,3","Cmd Line (Typically);DolDoc/Conversion;DolDoc/Cmd Line (Typically)",FF_RET1,2,true},
     {"Doc2TXT","ToTXT.HC,38","DolDoc/Conversion",FF_RET1,1,true},
     {"ToTXT","ToTXT.HC,107","Cmd Line (Typically);DolDoc/Conversion;DolDoc/Cmd Line (Typically)",FF_RET1,3,true},
+    {"ProfTimerInt","Profiler.HC,11",ReportHeaders::profiler,FF_RET1,1,false},
+    {"Prof","Profiler.HC,27",ReportHeaders::profiler,FF_RET1,2,true},
+    {"ProfCompare","Profiler.HC,52",ReportHeaders::profiler,FF_RET1,2,false},
+    {"ProfRep","Profiler.HC,57",ReportHeaders::profiler,FF_RET1,2,true},
     {"TOSStaffIns","TOS.HC,3","Misc/TOS",0,0,false},
     {"TOSStdIns","TOS.HC,40","Misc/TOS",0,0,true}};
 

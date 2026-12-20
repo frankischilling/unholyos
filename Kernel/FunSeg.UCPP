@@ -179,6 +179,11 @@ char *StrPrintFunSeg(uintptr_t addr,int64_t field_len,unsigned flags)
                     :MStrPrintCpp("%X",1,args+1);
   }
 
+  // The full name and offset fit one format when there is no width to clip.
+  if (is_fun && !field_len) {
+    const uint64_t args[]{reinterpret_cast<uintptr_t>(str),offset>0xFFFF?0xFFFF:offset};
+    return MStrPrintCpp(short_name?"&%s":"&%s+0x%04X",short_name?1:2,args);
+  }
   char *fun_name=nullptr;
   if (is_fun) {
     const uint64_t arg=reinterpret_cast<uintptr_t>(str);

@@ -235,6 +235,7 @@
       KERNEL_EXPORT("StrNew", reinterpret_cast<uintptr_t>(StrNew))
       KERNEL_EXPORT("StrOccCpp", reinterpret_cast<uintptr_t>(StrOccCpp))
       KERNEL_EXPORT("StrPrintBuf", reinterpret_cast<uintptr_t>(StrPrintBuf))
+      KERNEL_EXPORT("StrPrintFunSeg", reinterpret_cast<uintptr_t>(StrPrintFunSeg))
       KERNEL_EXPORT("StrPrintJoin",
        reinterpret_cast<uintptr_t>(StrPrintJoin))
       KERNEL_EXPORT("SysSymImportsResolveCpp",
