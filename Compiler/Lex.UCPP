@@ -1136,27 +1136,11 @@ static bool LexIncludeFile(CCmpCtrl &cc, char *name)
 static bool LexHelpIndex(CCmpState &state)
 {
   auto &cc=state.cc;
-  CLexBuffer text;
-  while (cc.token == TK_STR) {
-    if (!text.Append(cc.cur_str, cc.cur_str_len - 1))
-      return false;
-    Free(const_cast<char *>(cc.cur_str));
-    cc.cur_str = nullptr;
-    if (LexGetChar(cc) != '\\') {
-      cc.flags |= CCF_USE_LAST_U16;
-      break;
-    }
-    if (Lex(state) == TK_ERROR)
-      return false;
-  }
-  if (!text.Put(0))
-    return false;
-  auto *index = text.TakeString();
-  if (!index)
-    return false;
+  size_t size;
   Free(const_cast<char *>(cc.cur_help_idx));
-  cc.cur_help_idx = index;
-  return true;
+  cc.cur_help_idx=nullptr;
+  cc.cur_help_idx=LexExtStr(state,size,false);
+  return cc.cur_help_idx!=nullptr;
 }
 
 static bool LexHelpFile(CCmpCtrl &cc)

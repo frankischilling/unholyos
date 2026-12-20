@@ -165,6 +165,7 @@ int64_t Lex(CCmpState &state);
   return Lex(state);
 }
 int64_t PrsKeyWord(const CCmpCtrl &cc);
+char *LexExtStr(CCmpState &state,size_t &size,bool lex_next);
 char *LexExtStr(CCmpCtrl &cc, size_t &size, bool lex_next = true);
 extern "C" [[noreturn]] void LexExceptCpp(CCmpCtrl &cc, const char *message);
 extern "C" int64_t LexExpressionI64Cpp(CCmpCtrl &cc);
