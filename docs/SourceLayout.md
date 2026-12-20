@@ -9260,7 +9260,16 @@ and `Doc/FileMgrPullDown.DD`. The Burn ISO action calls `DVDImageWrite`.
 `Ctrl+L` opens `DocWidgetWiz.UCPP::PopUpWidgetType`. The link choice
 uses `PopUpLinkType`, `GetLink`, and `EdInsLink` from `DocWidgetWiz.HC`.
 The link forms share a byte layout and keep separate HolyC class names
-and field metadata. The wizard also inserts syntax highlighting markers.
+and field metadata. The 27 private classes from `DocWidgetWiz.HC` carry
+the `DolDoc/Misc` help index and the line of each original declaration.
+`CEdProject` has the same nine members as `CEdFileLink`. It has a separate
+class record even though the link menu does not use it.
+[WidgetRecords.HC](../Linux/Fixtures/WidgetRecords.HC) follows those 27
+links and `CEdLineGoTo` from `DocFind.HC`. It checks their sizes and visibility
+and compares a checksum of the member names, offsets, sizes and form
+formats in declaration order with the original DVD.
+
+The wizard also inserts syntax highlighting markers.
 `EdInsText`, `EdInsTree`, `EdInsHtml`, and `EdInsSong` use the reference
 form fields to write their DolDoc commands. `EdInsTree` inserts the
 branch, indentation, and placeholder together before recalculating.

@@ -272,6 +272,12 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:EdLinkCvt","Doc/Source/Adam/DolDoc/DocLink.HC.Z");
   verify_source("MN:CEdFindText","Kernel/KernelA.HH.Z");
   verify_source("MN:CEdLineGoTo","Doc/Source/Adam/DolDoc/DocFind.HC.Z");
+  for (const char *name:{"CEdFileFindLink","CEdProject","CEdPageSetting2",
+                         "CEdDataStr","CEdMenuSprite"})
+    verify_source(std::string("MN:")+name,"Doc/Source/Adam/DolDoc/DocWidgetWiz.HC.Z");
+  test.enter_setup(R"(Ed("MN:CEdProject");)");
+  test.wait_text("class CEdProject");
+  test.key("shift-esc");
   verify_source("MN:RIGHT_ED","Doc/Source/Adam/DolDoc/DocTerm.HC.Z");
   verify_source("MN:KeyDescSet","Doc/Source/Kernel/KeyDev.HC.Z");
   verify_source("MN:PutS","Doc/Source/Kernel/KeyDev.HC.Z");

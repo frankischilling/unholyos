@@ -589,6 +589,7 @@ static bool CmpDocWidgetWizData(CHashTable *table)
      "$DA-P,A=\"Chapter Verse :%s\"$\n",nullptr,popup,nullptr},
     {"CEdDefLink",nullptr,nullptr,"$DA-P,A=\"Word          :%s\"$\n",
      "$DA-TRM,A=\"Def Num       :%4d\"$\n",popup,nullptr},
+    {"CEdProject",file,nullptr,nullptr,nullptr,popup,nullptr},
   };
   auto *u8=FindType("U8",table),*i64=FindType("I64",table),*boolean=FindType("Bool",table);
   for (const auto &form : forms) {
