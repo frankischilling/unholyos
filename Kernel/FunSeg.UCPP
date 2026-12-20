@@ -213,7 +213,7 @@ extern "C" void StrPrintFunSegCpp(char *buf,uintptr_t addr,int64_t field_len,int
 static int64_t LineFromMap(const CDbgInfo &dbg_info, uintptr_t addr,
                            int64_t count)
 {
-  if (dbg_info.max_line < dbg_info.min_line || count <= 0)
+  if (dbg_info.max_line < dbg_info.min_line)
     return -1;
   uint64_t entries = uint64_t(dbg_info.max_line) - dbg_info.min_line + 1;
   const auto *body = reinterpret_cast<const uint32_t *>(&dbg_info) + 2;
@@ -239,6 +239,7 @@ static int64_t LineFromMap(const CDbgInfo &dbg_info, uintptr_t addr,
     line--;
   while (line < last && (!body[line] || body[line] < addr))
     line++;
+  // FunSeg.HC applies cnt to the selected line, which can be ahead of addr.
   return addr < uint64_t(body[line]) + uint64_t(count)
              ? dbg_info.min_line + line
              : -1;
@@ -352,56 +353,64 @@ static uintptr_t SourceMapAddress(const CHashSrcSym &sym, uintptr_t addr)
   return addr;
 }
 
-extern "C" int64_t SrcLineNumCpp(uintptr_t addr, int64_t count)
+// Resolve both halves of an editor link during one walk of the task tables.
+// A line query can succeed beyond the byte range accepted for a filename.
+static void SrcLocation(uintptr_t addr,int64_t count,int64_t *line,
+                        char **file,CTask *mem_task)
 {
   uint64_t offset;
-  auto *sym = HashSourceSymbol(FunSegFind(addr, offset));
-  if (!sym)
-    return -1;
-  if (auto *map = static_cast<const CDbgInfo *>(sym->dbg_info)) {
+  const auto *sym=HashSourceSymbol(FunSegFind(addr,offset));
+  if (!sym || (file && !sym->src_link))
+    return;
+  if (auto *map=static_cast<const CDbgInfo *>(sym->dbg_info)) {
     if (auto *rows=ExportSourceRows(*sym,*map)) {
-      const auto *row=ExportSourceRow(*rows,*sym,addr,count);
-      return row ? int64_t(row->line) : -1;
+      if (const auto *row=ExportSourceRow(*rows,*sym,addr,count)) {
+        if (line)
+          *line=row->line;
+        if (file)
+          *file=ExportSourceFile(*rows,*row,mem_task);
+      }
+      return;
     }
-    return LineFromMap(*map, SourceMapAddress(*sym, addr), count);
+    addr=SourceMapAddress(*sym,addr);
+    if (file && !HasMappedSource(*map,addr,count))
+      return;
+    if (line)
+      *line=LineFromMap(*map,addr,count);
+  } else if (line && sym->src_link) {
+    const char *number=sym->src_link;
+    for (const char *ptr=number;*ptr;ptr++)
+      if (*ptr==',')
+        number=ptr+1;
+    *line=Str2I64Cpp(number,10,nullptr);
   }
-  if (!sym->src_link)
-    return -1;
-  const char *line = sym->src_link;
-  for (const char *ptr = line; *ptr; ptr++)
-    if (*ptr == ',')
-      line = ptr + 1;
-  return Str2I64Cpp(line, 10, nullptr);
+  if (file && (*file=StrNew(sym->src_link,MemTaskHeap(mem_task)))) {
+    StrFirstRemCpp(*file,reinterpret_cast<const uint8_t *>(":"),nullptr);
+    StrLastRemCpp(*file,reinterpret_cast<const uint8_t *>(","),nullptr);
+  }
 }
 
-extern "C" char *SrcFileNameCpp(uintptr_t addr, int64_t count, CTask *mem_task)
+extern "C" int64_t SrcLineNumCpp(uintptr_t addr,int64_t count)
 {
-  uint64_t offset;
-  auto *sym = HashSourceSymbol(FunSegFind(addr, offset));
-  if (!sym || !sym->src_link)
-    return nullptr;
-  if (auto *map = static_cast<const CDbgInfo *>(sym->dbg_info)) {
-    if (auto *rows=ExportSourceRows(*sym,*map)) {
-      const auto *row=ExportSourceRow(*rows,*sym,addr,count);
-      return row ? ExportSourceFile(*rows,*row,mem_task) : nullptr;
-    }
-    if (!HasMappedSource(*map, SourceMapAddress(*sym, addr), count))
-      return nullptr;
-  }
-  auto *file = StrNew(sym->src_link, MemTaskHeap(mem_task));
-  if (file) {
-    StrFirstRemCpp(file, reinterpret_cast<const uint8_t *>(":"), nullptr);
-    StrLastRemCpp(file, reinterpret_cast<const uint8_t *>(","), nullptr);
-  }
+  int64_t line=-1;
+  SrcLocation(addr,count,&line,nullptr,nullptr);
+  return line;
+}
+
+extern "C" char *SrcFileNameCpp(uintptr_t addr,int64_t count,CTask *mem_task)
+{
+  char *file=nullptr;
+  SrcLocation(addr,count,nullptr,&file,mem_task);
   return file;
 }
 
 extern "C" char *SrcEdLink(uintptr_t addr, int64_t count, CTask *mem_task)
 {
-  auto *file = SrcFileNameCpp(addr, count, nullptr);
+  char *file=nullptr;
+  int64_t line=-1;
+  SrcLocation(addr,count,&line,&file,nullptr);
   if (!file)
     return nullptr;
-  auto line = SrcLineNumCpp(addr, count);
   const uint64_t args[]{reinterpret_cast<uintptr_t>(file),
                         line > 0 ? uint64_t(line) : 1};
   auto *link = MStrPrintCpp("FL:%s,%d", 2, args);

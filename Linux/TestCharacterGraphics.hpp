@@ -290,6 +290,8 @@ constexpr CTextProbe source_map_probes[]{
      "DONE", "Assembly map 3F DONE\n", {}, true},
     {"extern-map", "/ExternMapProbe.HC", "", "Joined functions ",
      "DONE", "Joined functions 3F 3F F DONE\n", {}, true},
+    {"source-range", "/SourceRangeProbe.HC", "", "Source ranges ",
+     "DONE", "Source ranges FF DONE\n", {}, true},
     {"source-map", "/SourceMapProbe.HC", "", "Source map checks ",
      "Address map editor ", "Source map checks 7FF\nAddress map editor 1\n", {}, true},
     {"expression-map", "/ExprMapProbe.HC", "", "Expression JIT ",
