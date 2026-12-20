@@ -58,15 +58,17 @@ I64 WebCamLuma(U8 *buf,I64 x,I64 y);$FG$
 Pass a complete MAC_FRAME_BYTES buffer. The top left pixel is (0,0). MAC_FRAME_WIDTH is 320 and MAC_FRAME_HEIGHT is 240. The results are packed 0xRRGGBB and brightness from 0 to 255. Both return -1 for NULL or bad coordinates. Neither checks the length of the allocation.
 
 $FG,2$Bool WebCamSave(U8 *path,U8 *buf,I64 capacity);$FG$
-Writes one complete BGR frame as a 230454 byte BMP. TRUE means FileWrite succeeded. FALSE means invalid input, an existing file, allocation failure or write failure. The buffer stays yours. Stop capture before slow disk operations. Choose a new filename for each photo.
+Writes one complete BGR frame as a 230454-byte bottom-up BMP. TRUE means FileWrite succeeded. FALSE means invalid input, an existing file, allocation failure or write failure. The buffer stays yours. Stop capture before slow disk operations. Choose a new filename for each photo.
 
 $FG,5$Programs to try from Home$FG$
-$FG,2$#include "~/Snippets/PhotoBooth.HC"$FG$ opens a live preview in the current terminal. Wait for a picture. Space saves the latest frame to ~/Booth.BMP and closes the camera. Any other key cancels. Rename Booth.BMP before the next shot. For a separate window use
+$FG,2$#include "~/Snippets/PhotoBooth.HC"$FG$ opens a live preview in the current terminal. Wait for a picture. Space saves the latest frame to ~/Booth.BMP, stops the camera and shows the saved photo in the terminal. Any other key cancels. Rename Booth.BMP before the next shot.
+
+To view a saved photo again, type $FG,2$DocBMP(,"~/Booth.BMP");$FG$ at the Home prompt. This also opens photos saved by earlier UnholyOS builds. For a separate capture window use
 $FG,2$User("ExeFile(\"~/Snippets/PhotoBooth.HC\");\n");$FG$
 
 $FG,2$#include "WebCamMeter.HC"$FG$ runs a $LK,"brightness meter",A="FI:::/Home/WebCamMeter.HC"$ on a 20 by 15 grid across the picture and a 16 by 16 square at the center. Cover the lens to compare both readings. The meter measures the scene and does not change display brightness. Press any key to stop. It saves nothing.
 
-$FG,2$#include "WebCamSnap.HC"$FG$ takes a $LK,"single picture",A="FI:::/Home/WebCamSnap.HC"$ and saves ~/Sight.BMP. Rename the previous file first. The 54-byte BMP header specifies a negative height for top-down rows. No sound is recorded.
+$FG,2$#include "WebCamSnap.HC"$FG$ takes a $LK,"single picture",A="FI:::/Home/WebCamSnap.HC"$ and saves ~/Sight.BMP. Rename the previous file first. It saves a single 24-bit BMP.
 
 $FG,5$If setup fails$FG$
 On the W541, record the setup step and status. Steps 1-2 concern buffers, 30-36 identify the controller and port, 37-40 start the controller, 41-44 reset and address the camera, and 4-9 select the video mode and stream.

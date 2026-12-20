@@ -10363,8 +10363,10 @@ come from the next row in memory. At the end of the allocation the
 rewrite uses zero to avoid reading outside the bitmap.
 
 `BMPRead` uses the data offset and bit depth without requiring the
-two-byte signature. It checks that the header, requested palette and
-pixel data fit in the file. This rejects short unpadded rows. A new
+two-byte signature. Terry A. Davis's `Adam/Opt/Utils/FileBMP.HC::BMPRead`
+accepts positive heights. The rewrite also reads uncompressed top-down
+BMPs with negative heights so earlier PhotoBooth captures open directly.
+It checks that the header, requested palette and pixel data fit in the file. This rejects short unpadded rows. A new
 DC starts with an empty bitmap and the EQU raster operation, so the
 reader can fill rows directly. It clips RLE runs at the right edge
 and preserves the last drawing color even when that pixel fell outside

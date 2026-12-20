@@ -246,8 +246,11 @@ extern "C" CDC *BMPReadCpp(const char *filename, uint8_t dither_probability,
   if (!buf)
     return nullptr;
   const auto *bmp = reinterpret_cast<const CFileBMP *>(buf);
-  if (size < BMP_HEADER_SIZE || !bmp->width || bmp->width >= INT32_MAX ||
-      !bmp->height || bmp->height >= INT32_MAX || bmp->data_offset > size) {
+  const int64_t height = size >= BMP_HEADER_SIZE ? int32_t(bmp->height) : 0;
+  const bool top_down = height < 0;
+  const auto rows = top_down ? -height : height;
+  if (!rows || rows >= INT32_MAX || !bmp->width || bmp->width >= INT32_MAX ||
+      bmp->data_offset > size || (top_down && bmp->compression != 0)) {
     PutS("Invalid BMP File\n");
     Free(buf);
     return nullptr;
@@ -259,7 +262,7 @@ extern "C" CDC *BMPReadCpp(const char *filename, uint8_t dither_probability,
     return nullptr;
   }
   const bool rle = indexed && bmp->compression == 2;
-  const size_t w = bmp->width, h = bmp->height;
+  const size_t w = bmp->width, h = rows;
   const size_t step = bmp->bit_cnt == 24 ? 3 : 4;
   const size_t stride =
       indexed ? ((w + 7) & ~size_t(7)) / 2 : ((w * step + 3) & ~size_t(3));
@@ -277,8 +280,9 @@ extern "C" CDC *BMPReadCpp(const char *filename, uint8_t dither_probability,
     } else if (!rle) {
       // A new DC has an unclipped EQU bitmap. GrPlot leaves padding clear
       // but the high nibble of the final pair still sets res->color.
-      for (int64_t i = h - 1; i >= 0; i--, ptr += stride) {
-        auto *dst = res->body + i * res->width_internal;
+      for (size_t row = 0; row < h; row++, ptr += stride) {
+        const auto y = top_down ? row : h - 1 - row;
+        auto *dst = res->body + y * res->width_internal;
         for (size_t j = 0; j < w / 2; j++) {
           dst[2 * j] = map[ptr[j] >> 4];
           dst[2 * j + 1] = map[ptr[j] & 15];
@@ -291,12 +295,14 @@ extern "C" CDC *BMPReadCpp(const char *filename, uint8_t dither_probability,
     if (!use_ms_paint_palette)
       Free(map);
   } else if (res) {
-    for (int64_t i = h - 1; i >= 0; i--, ptr += stride) {
-      auto *dst = res->body + i * res->width_internal;
+    for (size_t row = 0; row < h; row++, ptr += stride) {
+      const auto y = top_down ? row : h - 1 - row;
+      auto *dst = res->body + y * res->width_internal;
       for (size_t j = 0; j < w; j++)
         dst[j] = BMP24Color(ptr + j * step, dither_probability);
     }
-    res->color.c0.color = res->body[w - 1];
+    const auto last_row = top_down ? h - 1 : 0;
+    res->color.c0.color = res->body[last_row * res->width_internal + w - 1];
   }
   if (!res)
     PutS("Invalid BMP File\n");

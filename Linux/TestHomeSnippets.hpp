@@ -54,11 +54,24 @@ static void VerifyHomeSnippets(CCharacterGraphicsTest &test)
 
   test.setup_ram_disk("sdisk", 'B', 8191);
   test.enter_setup("frame=CAlloc(MAC_FRAME_BYTES);");
+  test.enter_setup("frame[2]=255;frame[MAC_FRAME_BYTES-960]=255;");
   test.cmd(R"("Saved %d\n",WebCamSave("B:/Test.BMP",frame,MAC_FRAME_BYTES);)");
   test.wait_text_at_column("Saved 1",1);
   test.cmd(R"("Existing %d\n",WebCamSave("B:/Test.BMP",frame,MAC_FRAME_BYTES);)");
   test.wait_text_at_column("Existing 0",1);
-  test.enter_setup("Free(frame);");
+  test.enter_setup(R"(CFileBMP *photo=FileRead("B:/Test.BMP");)");
+  test.enter_setup("U8 *pixels=photo(U8 *)+photo->data_offset;");
+  test.cmd(R"("Camera BMP %d %d %d %d\n",photo->height,photo->bit_cnt,pixels[0],pixels[229442];)");
+  test.wait_text_at_column("Camera BMP 240 24 255 255",1);
+  // Recreate the top-down layout from older PhotoBooth builds.
+  test.enter_setup("photo->height=-MAC_FRAME_HEIGHT;MemCpy(pixels,frame,MAC_FRAME_BYTES);");
+  test.enter_setup(R"(FileWrite("B:/Old.BMP",photo,photo->file_size);Free(photo);)");
+  test.enter_setup(R"(CDC *new_photo=BMPRead("B:/Test.BMP"),*old_photo=BMPRead("B:/Old.BMP");)");
+  test.cmd(R"("BMP rows %d\n",new_photo && old_photo && new_photo->body[0]==LTRED && old_photo->body[239*old_photo->width_internal]==LTBLUE;)");
+  test.wait_text_at_column("BMP rows 1",1);
+  test.cmd(R"("BMP match %d\n",!MemCmp(new_photo->body,old_photo->body,MAC_FRAME_WIDTH*MAC_FRAME_HEIGHT);)");
+  test.wait_text_at_column("BMP match 1",1);
+  test.enter_setup("DCDel(new_photo);DCDel(old_photo);Free(frame);");
   test.enter_setup(R"(FileWrite("B:/Scratch.TXT","Alias editor probe",18);)");
   test.cmd(R"("Scratch exists %d\n",!!FileFind("B:/Scratch.TXT");)");
   test.wait_text_at_column("Scratch exists 1",1);

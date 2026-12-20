@@ -49,11 +49,11 @@ I64 WebCamLuma(U8 *buf,I64 x,I64 y)
   return (29*(c&255)+150*((c>>8)&255)+77*(c>>16))/256;
 }
 
-// Copy a completed frame into a top-down 24-bit BMP.
+// Store camera rows bottom-up for BMP viewers.
 Bool WebCamSave(U8 *path,U8 *buf,I64 capacity)
 {
   U8 *b;
-  I64 cluster;
+  I64 cluster,y,row_bytes=3*MAC_FRAME_WIDTH;
   if (!path || !buf || capacity<MAC_FRAME_BYTES || FileFind(path))
     return FALSE;
   b=CAlloc(54+MAC_FRAME_BYTES);
@@ -62,10 +62,11 @@ Bool WebCamSave(U8 *path,U8 *buf,I64 capacity)
   b[2]=0x36; b[3]=0x84; b[4]=3;
   b[10]=54; b[14]=40;
   b[18]=64; b[19]=1;
-  b[22]=16; b[23]=255; b[24]=255; b[25]=255;
+  b[22]=MAC_FRAME_HEIGHT;
   b[26]=1; b[28]=24;
   b[35]=0x84; b[36]=3;
-  MemCpy(b+54,buf,MAC_FRAME_BYTES);
+  for (y=0;y<MAC_FRAME_HEIGHT;y++)
+    MemCpy(b+54+y*row_bytes,buf+(MAC_FRAME_HEIGHT-1-y)*row_bytes,row_bytes);
   cluster=FileWrite(path,b,54+MAC_FRAME_BYTES);
   Free(b);
   return cluster!=0;
