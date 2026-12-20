@@ -111,7 +111,6 @@ lex_zeros	Compiler/Lex.UCPP	uint32_t lex_zeros=
 cmp_type_flags_src_code	Compiler/Lex.UCPP	uint64_t cmp_type_flags_src_code[
 sys_staff_mode_flag	Doc/Source/Kernel/KernelB.HH	U8 sys_staff_mode_flag;
 sys_heap_init_flag	Doc/Source/Kernel/KernelB.HH	U8 sys_heap_init_flag;
-ST_COLORS	Kernel/KDefine.UCPP	DefineLstLoadCpp("ST_COLORS",
 Fs	Doc/Source/Kernel/KernelB.HH	IC_FS CTask *Fs(
 Yield	Kernel/Sched.asm	_YIELD:
 TestExcept	Kernel/KExcept.asm	_TEST_EXCEPT:
@@ -119,7 +118,6 @@ TakeExcept	Kernel/KExcept.asm	_TAKE_EXCEPT:
 SaveExceptRegs	Kernel/KExcept.asm	_SAVE_EXCEPT_REGS:
 CTryStk	Kernel/KExcept.asm	STRUC CTryStk
 throw	Kernel/KExcept.UCPP	extern "C" void ThrowCpp(
-ST_FILE_UTIL_FLAGS	Kernel/KDefine.UCPP	DefineLstLoadCpp("ST_FILE_UTIL_FLAGS",
 ToBool	Doc/Source/Kernel/KernelB.HH	IC_TO_BOOL Bool ToBool(
 HashStr	Doc/Source/Kernel/KernelC.HH	I64 HashStr(U8 *st);
 ToI64	Doc/Source/Kernel/KernelB.HH	IC_TO_I64 I64 ToI64(
@@ -127,13 +125,7 @@ ToF64	Doc/Source/Kernel/KernelB.HH	IC_TO_F64 F64 ToF64(
 U16	Doc/Source/Kernel/KernelA.HH	U16i union U16
 text	Kernel/KGlbls.UCPP	CTextGlbls text;
 char_bmp_filename	Doc/Source/Kernel/KernelC.HH	char_bmp_filename[16],
-ST_LINK_TYPES	Adam/DolDoc/DocInit.UCPP	DefineLstLoadCpp("ST_LINK_TYPES",
-ST_INT_NAMES	Kernel/KDefine.UCPP	"ST_INT_NAMES",
 CallExtNum	Doc/Source/Kernel/KernelB.HH	I64 CallExtNum(
-ST_RAW_TYPES	Compiler/CInit.UCPP	DefineLstLoadCpp("ST_RAW_TYPES",
-ST_FILE_ATTRS	Kernel/KDefine.UCPP	DefineLstLoadCpp("ST_FILE_ATTRS",
-ST_BLKDEV_TYPES	Kernel/KDefine.UCPP	DefineLstLoadCpp("ST_BLKDEV_TYPES",
-ST_DRV_TYPES	Kernel/KDefine.UCPP	DefineLstLoadCpp("ST_DRV_TYPES",
 Gs	Doc/Source/Kernel/KernelB.HH	IC_GS CCPU *Gs(
 CMemUsed	Kernel/KernelA.UHPP	struct CMemUsed
 GetTSC	Doc/Source/Kernel/KernelB.HH	IC_RDTSC I64 GetTSC(
