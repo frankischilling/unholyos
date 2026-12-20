@@ -101,12 +101,22 @@ static_assert(ROPB_EQU == 0 && ROPB_XOR == 1 && ROPB_COLLISION == 2 &&
               ROPB_MONO == 3 && ROPF_DITHER == 0x40000000 &&
               ROPF_PROBABILITY_DITHER == 0x80000000 && TRANSPARENT == 0xFF);
 
-static bool AdamGrDimensions(CHashTable *table)
+static bool AdamGrGlobals(CHashTable *table,const char *file,CExeCode **retained_code)
 {
-  char text[16];
-  const uint64_t width = GR_WIDTH, height = GR_HEIGHT;
-  return CmpDefine(table, "GR_WIDTH", StrPrintJoin(text, "%d", 1, &width)) &&
-         CmpDefine(table, "GR_HEIGHT", StrPrintJoin(text, "%d", 1, &height));
+  // GrGlbls.HC publishes the kernel definitions. TempleOS later restores
+  // their declaration links from Kernel.MAP, which our native map omits.
+  auto *width=reinterpret_cast<CHashSrcSym *>(HashFind("GR_WIDTH",table,HTT_DEFINE_STR));
+  auto *height=reinterpret_cast<CHashSrcSym *>(HashFind("GR_HEIGHT",table,HTT_DEFINE_STR));
+  if (!width || !height || !width->src_link || !height->src_link)
+    return false;
+  const char *w=width->src_link,*h=height->src_link;
+  width->src_link=height->src_link=nullptr;
+  const bool loaded=AdamSourceLoad(file,retained_code);
+  Free(const_cast<char *>(width->src_link));
+  Free(const_cast<char *>(height->src_link));
+  width->src_link=w;
+  height->src_link=h;
+  return loaded && (width->hash.type&HTF_PUBLIC) && (height->hash.type&HTF_PUBLIC);
 }
 
 // Give the original HolyC declaration the same address as the VGA renderer.
@@ -200,15 +210,14 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
       {"GrPaletteIndicesSet", 0}, {"GrPaletteColorSet", 2},
       {"GrPaletteColorGet", 1},   {"GrPaletteGet", 1},
       {"GrPaletteSet", 1},        {"PaletteSetStd", 0}};
-  if (!AdamGrDimensions(table))
-    return graphics_globals;
   for (const char *file : files) {
     if (file==exts_source) {
       if (!AdamExterns(table,file,retained_code))
         return file;
+    } else if (file==graphics_globals) {
+      if (!AdamGrGlobals(table,file,retained_code) || !AdamGrBind(table,CurrentTask()->data_heap))
+        return file;
     } else if (!AdamSourceLoad(file,retained_code))
-      return file;
-    if (file==graphics_globals && !AdamGrBind(table,CurrentTask()->data_heap))
       return file;
     if (file == text_base_source &&
         !AdamStageKernelSources(table, startup.text_base, text_base))

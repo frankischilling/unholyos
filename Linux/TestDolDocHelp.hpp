@@ -139,6 +139,11 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:Bsf","Kernel/KernelB.HH.Z");
   verify_source("MN:progress4_max","Kernel/KernelB.HH.Z");
   verify_source("MN:IC_ADD","Compiler/CompilerA.HH.Z");
+  verify_source("MN:TRUE","Kernel/KernelA.HH.Z");
+  verify_source("MN:MRT_RAM","Kernel/KernelA.HH.Z");
+  verify_source("MN:GR_WIDTH","Kernel/KernelA.HH.Z");
+  verify_source("MN:GR_HEIGHT","Kernel/KernelA.HH.Z");
+  verify_source("FF:::/Compiler/CompilerDefines.inc,IC_ADD","Compiler/CompilerDefines.inc");
   for (auto *name:{"SPHT_ELEM_CODE","GR_PEN_BRUSHES_NUM","GR_SCRN_ZOOM_MAX",
                    "gr","TEXT_ROWS","TEXT_COLS"})
     verify_source(std::string("MN:")+name,"Adam/Gr/GrGlbls.HC");
@@ -382,6 +387,16 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.vm.ResetDeadline(90s);
   for (const auto &entry:GlobalHeaders::bitmaps)
     verify_source(std::string("MN:")+entry.name,"Doc/Source/Kernel/StrA.HC.Z");
+  for (const auto &entry:GlobalHeaders::globals) {
+    const std::string source=entry.source;
+    verify_source(std::string("MN:")+entry.name,source.substr(0,source.find(',')));
+  }
+  verify_source("FF:::/Compiler/CInit.UCPP,cmp","Compiler/CInit.UCPP");
+  verify_source("FF:::/Compiler/UAsm.UCPP,uasm","Compiler/UAsm.UCPP");
+  verify_source("FF:::/Kernel/KDate.UCPP,mon_start_days1","Kernel/KDate.UCPP");
+  verify_source("FF:::/Kernel/KDate.UCPP,mon_start_days2","Kernel/KDate.UCPP");
+  verify_source("FF:::/Adam/Win.UCPP,old_ms","Adam/Win.UCPP");
+  verify_source("FF:::/Adam/Win.UCPP,ext_ASCII_task","Adam/Win.UCPP");
   verify_source("MN:kbd","Doc/Source/Kernel/KGlbls.HC.Z");
   verify_source("MN:sys_clip_doc","Doc/Source/Kernel/KGlbls.HC.Z");
   verify_source("MN:fp_doc_put","Doc/Source/Kernel/KGlbls.HC.Z");

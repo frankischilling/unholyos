@@ -25,7 +25,7 @@ constexpr std::pair<std::string_view,std::string_view> boot_path_defines[]{
 
 namespace KernelDefines {
 struct CHeader {
-  std::set<std::string> names,linked,records,characters,blocks;
+  std::set<std::string> linked,records,characters,blocks;
 
   void CheckSource(const auto &lines,const std::string &name,const std::string &link,
                    const std::string &help,const std::string &value,
@@ -47,7 +47,7 @@ struct CHeader {
       data.resize(comment);
     Check(line.starts_with("#define") && line.substr(key,end-key)==name &&
               help==index && value==data && linked.insert(name).second,
-          ("Invalid kernel definition "+name+" at "+link).c_str());
+          ("Invalid definition "+name+" at "+link).c_str());
   }
 
   void Record(CMonitor &vm,const std::string &name,const auto &cls)
@@ -70,7 +70,7 @@ struct CHeader {
               ("Invalid kernel record "+name).c_str());
   }
 
-  void Verify(const auto &lines) const
+  size_t VerifyNames(const auto &lines) const
   {
     size_t count=0;
     for (const auto &[line,index]:lines) {
@@ -82,13 +82,18 @@ struct CHeader {
       // Two quoted headings in KernelA.HH follow #define without an identifier.
       if (name.starts_with('"'))
         continue;
-      Check(names.contains(name),("Missing kernel definition "+name).c_str());
+      Check(linked.contains(name),("Missing header definition "+name).c_str());
       count++;
     }
-    Check(count==1566 && linked.size()==222 && records.size()==5,
-          "Incomplete kernel header or record coverage");
-    std::cout<<"Verified "<<count<<" KernelA.HH definition names and "
-             <<linked.size()<<" additional source links\n";
+    return count;
+  }
+
+  void Verify(const auto &kernel,const auto &compiler) const
+  {
+    Check(VerifyNames(kernel)==1566 && VerifyNames(compiler)==341 &&
+              linked.size()==1907 && records.size()==5,
+          "Incomplete kernel or compiler header coverage");
+    std::cout<<"Verified "<<linked.size()<<" KernelA.HH and CompilerA.HH definitions and source links\n";
   }
 };
 
@@ -96,6 +101,11 @@ inline constexpr struct {
   const char *name,*value;
   unsigned line;
 } block_pool[]{
+  {"MBS_USED_SIGNATURE_VAL","'MBUs'",2812},
+  {"MBS_UNUSED_SIGNATURE_VAL","'MBUn'",2813},
+  {"MRT_UNUSED","0",2820},
+  {"MRT_RAM","1",2821},
+  {"MRT_DEV","2",2822},
   {"MEM_PAG_BITS","9",2832},
   {"MEM_PAG_SIZE","(1<<MEM_PAG_BITS)",2833},
   {"MEM_HEAP_HASH_SIZE","1024",2834},
@@ -141,8 +151,9 @@ inline void CHeader::CheckSource(const auto &lines,const std::string &name,
                                  const std::string &link,const std::string &help,
                                  const std::string &value,const std::array<uint64_t,11> &def)
 {
-  Check(uint32_t(def[2])==HTT_DEFINE_STR && !def[9] && def[10]==UINT64_MAX,
-        ("Invalid kernel definition record "+name).c_str());
+  const bool published=name=="GR_WIDTH" || name=="GR_HEIGHT";
+  Check(uint32_t(def[2])==(HTT_DEFINE_STR|(published ? HTF_PUBLIC : 0)) &&
+            !def[9] && def[10]==UINT64_MAX,("Invalid header definition record "+name).c_str());
   if (name.starts_with("CH_") || name.starts_with("SC_") ||
       name.starts_with("SCf_") || name.starts_with("SCF_") ||
       name=="KBD_PORT" || name=="KBD_CTRL" || name=="KDF_HAS_DESCS") {
@@ -151,7 +162,6 @@ inline void CHeader::CheckSource(const auto &lines,const std::string &name,
           ("Invalid character or keyboard definition "+name).c_str());
   } else if (help=="Memory/BlkPool")
     CheckBlock(name,link,value,blocks);
-  else
-    Definition(lines,name,link,help,value);
+  Definition(lines,name,link,help,value);
 }
 }

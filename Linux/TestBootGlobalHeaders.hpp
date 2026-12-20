@@ -55,9 +55,34 @@ constexpr struct {
     {"fp_set_std_palette",35,"Graphics/Color",false},
 };
 
+constexpr struct {
+  const char *name,*source,*index;
+  bool published,array;
+} globals[]{
+    {"cmp","Compiler/Compiler.PRJ.Z,16","Compiler",true,false},
+    {"uasm","Compiler/Compiler.PRJ.Z,21","Debugging/Unassemble",false,false},
+    {"mon_start_days1","Doc/Source/Kernel/KDate.HC.Z,3","Time/Date;Date",true,true},
+    {"mon_start_days2","Doc/Source/Kernel/KDate.HC.Z,5","Time/Date;Date",true,true},
+    {"old_ms","Doc/Source/Adam/Win.HC.Z,4","Windows",false,false},
+    {"ext_ASCII_task","Doc/Source/Adam/Win.HC.Z,123","Windows",false,false},
+};
+constexpr size_t count=std::size(imports)+std::size(bitmaps)+std::size(globals);
+
 static bool Alias(CMonitor &vm,const CBootSymbols &symbols,const std::string &name,
                   const std::array<uint64_t,17> &var,std::set<std::string> &seen)
 {
+  for (const auto &entry:globals)
+    if (name==entry.name) {
+      Check(uint32_t(var[2])==(HTT_GLBL_VAR|(entry.published ? HTF_PUBLIC : 0)) &&
+                var[3] && ReadGuestName(vm,var[3])=="FL:::/"+std::string(entry.source) &&
+                var[4] && ReadGuestName(vm,var[4])==entry.index && !var[5] &&
+                var[6] && ReadGuestName(vm,var[6])==name &&
+                var[9]==(GVF_ALIAS|GVF_IMPORT|(entry.array ? GVF_ARRAY : 0)) &&
+                (!entry.array || (var[8]==24 && var[14]==12)) &&
+                var[15]==symbols.exports.at(name) && seen.insert(name).second,
+            ("Invalid global "+name).c_str());
+      return true;
+    }
   if (name.starts_with("char_bmp_"))
     for (const auto &entry:bitmaps)
       if (name==entry.name) {
