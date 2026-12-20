@@ -396,8 +396,9 @@ public:
                              "ACDFillin", "ACDDef", "ACFillIn", "ACMan",
                              "DocBinDel"})
       Check(adam_bound.contains(name), "An Adam native declaration is unbound");
-    Check(control_symbols.contains("DrawCtrls") && !adam_declarations.contains("DrawCtrls"),
-          "AExts masked the DrawCtrls definition");
+    for (const auto *name:{"DrawCtrls","MenuFilePush","MenuPop"})
+      Check(control_symbols.contains(name) && !adam_declarations.contains(name),
+            ("AExts masked the "+std::string(name)+" definition").c_str());
     Check(widget_symbols.contains("EdSprite") && !adam_declarations.contains("EdSprite"),
           "AExts masked the EdSprite definition");
     for (const auto *name:{"DocDump","DocD","DocRecalc","DocUpdateTaskDocs"})
@@ -1595,6 +1596,7 @@ private:
                 FunctionBinding(name,fun,DiskHeaders::checks,"FL:::/Adam/ABlkDev/",disk_symbols) ||
                 FunctionBinding(name,fun,DiskHeaders::paths,"FL:::/Doc/Source/Kernel/",disk_symbols) ||
                 FunctionBinding(name,fun,DiskHeaders::commands,"FL:::/Doc/Source/Adam/ABlkDev/",disk_symbols) ||
+                FunctionBinding(name,fun,ControlHeaders::menus,"FL:::/Doc/Source/Adam/",control_symbols) ||
                 FunctionBinding(name,fun,ControlHeaders::functions,
                                 "FL:::/Doc/Source/Adam/Ctrls/",control_symbols) ||
                 FunctionBinding(name,fun,MacroHeaders::functions,
@@ -1738,6 +1740,7 @@ private:
             const bool bound=colors || TaskBinding(name,type,var[3],var[15],var[9],var[6]) ||
                              MemoryHeaders::Alias(vm,*boot_symbols,name,var,memory_symbols) ||
                              InputHeaders::Alias(vm,*boot_symbols,name,var,input_symbols) ||
+                             ControlHeaders::MenuAlias(vm,*boot_symbols,name,var,control_symbols) ||
                              MacroHeaders::Alias(vm,*boot_symbols,name,var,macro_symbols) ||
                              WidgetHeaders::Footer(vm,*boot_symbols,name,var,widget_symbols) ||
                              FileManagerHeaders::Alias(vm,*boot_symbols,name,var,fm_symbols) ||

@@ -947,6 +947,17 @@ static int TestLexQueryProbe(int argc, char **argv, std::string_view mode)
                                            : TestLexSavePoints(argc, argv, reference);
 }
 
+static int TestMenuCommands(int argc,char **argv,bool reference)
+{
+  constexpr CTextProbe probe{"menu-commands","/MenuCommands.HC","","Menu commands ","DONE",
+                            "Menu commands 1FF DONE\n",{},true,"B:/MenuCommands.HC"};
+  if (!reference)
+    return TestTextProgram(argc,argv,false,probe);
+  const CModuleFile source{fs::absolute("Linux/Fixtures/MenuCommands.HC"),
+                           "MenuCommands.HC","menu-commands-source"};
+  return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
+}
+
 static int TestRedSeaBoot(int argc,char **argv,bool reference)
 {
   constexpr CTextProbe probe{"redsea-boot","/RedSeaBootProbe.HC","","RedSea boot ","DONE",

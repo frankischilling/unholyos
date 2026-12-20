@@ -2,7 +2,7 @@
 #include "Menu.UHPP"
 
 static bool MenuNewSub(CCmpState &state, CTask *task, CMenuEntry **link,
-                       const char *&error)
+                       const char *&error, bool single)
 {
   auto &cc=state.cc;
   while (cc.token == TK_IDENT) {
@@ -14,10 +14,8 @@ static bool MenuNewSub(CCmpState &state, CTask *task, CMenuEntry **link,
     }
     *link = entry;
     link = &entry->next;
-    auto length = StrLen(cc.cur_str);
-    if (length >= sizeof(entry->name))
-      length = sizeof(entry->name) - 1;
-    MemCpy(entry->name, cc.cur_str, length);
+    for (size_t i=0;i<sizeof(entry->name)-1 && cc.cur_str[i];i++)
+      entry->name[i]=cc.cur_str[i];
 
     if (Lex(state) == '(') {
       entry->msg_code = -MSG_KEY_DOWN;
@@ -51,7 +49,7 @@ static bool MenuNewSub(CCmpState &state, CTask *task, CMenuEntry **link,
     } else if (cc.token == '{') {
       entry->dir = true;
       Lex(state);
-      if (!MenuNewSub(state, task, &entry->sub, error))
+      if (!MenuNewSub(state, task, &entry->sub, error, false))
         return false;
       if (cc.token != '}') {
         error = "Missing '}' at ";
@@ -62,17 +60,20 @@ static bool MenuNewSub(CCmpState &state, CTask *task, CMenuEntry **link,
       error = "Expecting '{' at ";
       return false;
     }
+    if (single)
+      break;
   }
   return true;
 }
 
 extern "C" bool MenuParseCpp(CCmpCtrl &cc,CTask *task,CMenuEntry **link,
-                             const char *&error,uint64_t &exception)
+                             const char *&error,uint64_t &exception,bool single)
 {
   CCmpState state{cc};
-  Lex(state);
-  bool okay=MenuNewSub(state,task,link,error);
-  if (okay && cc.token==TK_ERROR) {
+  if (!single)
+    Lex(state);
+  bool okay=MenuNewSub(state,task,link,error,single);
+  if (!single && okay && cc.token==TK_ERROR) {
     error="Invalid menu source";
     okay=false;
   }

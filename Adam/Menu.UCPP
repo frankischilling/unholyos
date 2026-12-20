@@ -6,12 +6,12 @@ extern "C" int64_t Char2ScanCodeCpp(int64_t ch, int64_t sc_flags);
 extern "C" int64_t GrPrintCpp(CDC *dc, int64_t x, int64_t y, const char *fmt,
                               int64_t argc, const uint64_t *argv);
 
-CTask *MenuTask()
+extern "C" CTask *MenuTask()
 {
-  auto *task = sys_focus_task;
-  while (TaskValidateCpp(task) && !task->cur_menu)
-    task = task->parent_task;
-  return TaskValidateCpp(task) ? task : nullptr;
+  for (auto *task=sys_focus_task;TaskValidateCpp(task);task=task->parent_task)
+    if (task->cur_menu)
+      return task;
+  return nullptr;
 }
 
 CMenuEntry *sys_cur_submenu_entry;
@@ -92,7 +92,7 @@ static CMenu *MenuNew(const char *st, int64_t flags, CTask *task,
     return nullptr;
   }
   QueIns(*cc, *fs->last_cc);
-  bool okay=MenuParseCpp(*cc,task,&m->sub,error,exception);
+  bool okay=MenuParseCpp(*cc,task,&m->sub,error,exception,false);
   if (!okay && !exception)
     LexExceptReport(*cc, error);
   QueRem(*cc);
@@ -110,6 +110,22 @@ static void MenuExcept(const char *error, uint64_t exception)
     RethrowHolyC();
   if (error)
     ThrowNativeCpp(COMPILER_ERROR, true, nullptr);
+}
+
+extern "C" void MenuDelSub(CMenuEntry *entry);
+
+extern "C" CMenuEntry *MenuNewSubCpp(CCmpCtrl *cc,CTask *task)
+{
+  CMenuEntry *entry=nullptr;
+  const char *error=nullptr;
+  uint64_t exception=0;
+  if (MenuParseCpp(*cc,task?task:CurrentTask(),&entry,error,exception,true))
+    return entry;
+  if (!exception)
+    LexExceptReport(*cc,error);
+  MenuDelSub(entry);
+  MenuExcept(error,exception);
+  return nullptr;
 }
 
 extern "C" CMenu *MenuNewCpp(const char *st, int64_t flags, CTask *task)
@@ -135,8 +151,10 @@ extern "C" CMenu *MenuFileCpp(const char *filename, int64_t flags, CTask *task)
   return m;
 }
 
-static void MenuDelSub(CMenuEntry *entry)
+extern "C" void MenuDelSub(CMenuEntry *entry)
 {
+  if (!entry)
+    return;
   for (auto *sub = entry->sub; sub;) {
     auto *next = sub->next;
     MenuDelSub(sub);
@@ -166,7 +184,7 @@ extern "C" void MenuDelCpp(CMenu *m)
   Free(m);
 }
 
-static int64_t MenuEntryWidth(const CMenuEntry *entry)
+extern "C" int64_t MenuEntryWidth(const CMenuEntry *entry)
 {
   auto width = StrLen(entry->name);
   for (auto *sub = entry->sub; sub; sub = sub->next) {
@@ -240,7 +258,7 @@ static void MenuPrint(CDC *dc, int64_t x, int64_t y, const char *s)
   GrPrintCpp(dc, x, y, "%s", 1, &arg);
 }
 
-void DrawMenu(CDC *dc)
+extern "C" void DrawMenu(CDC *dc)
 {
   CMemLock lock(menu_flags);
   auto *task = MenuTask();
@@ -261,7 +279,6 @@ void DrawMenu(CDC *dc)
     if (x0 <= x1 && x1 < x0 + w) {
       if (0 <= y1 && y1 < FONT_HEIGHT) {
         GrRectCpp(dc, x0, 0, w, FONT_HEIGHT);
-        auto color = [dc](uint8_t index) { dc->color = {{index, 0}, {0, 0}}; };
         color(m->attr >> 4);
       }
       MenuPrint(dc, x0, 0, entry->name);

@@ -3374,7 +3374,12 @@ with the stock TempleOS DVD.
 
 `Adam/Menu.UCPP` follows the allocation and drawing code in `Adam/Menu.HC`.
 `Adam/MenuParse.UCPP` keeps `MenuNewSub` in the compiler module with the
-HolyC lexer and expression evaluator. Menu files still use lexical includes.
+HolyC lexer and expression evaluator. A direct call starts at the current
+token, reads one entry with its children and leaves the next token for the
+caller. `MenuNew` reads the whole list. `MenuDelSub` frees the selected
+entry and its children, leaving its siblings intact. The adapters in
+`Adam/Menu.asm` also expose `MenuTask`, `MenuEntryWidth` and `DrawMenu`
+to HolyC. Menu files still use lexical includes.
 The kernel owns the menu records. `CMenu` and
 `CMenuEntry` keep the reference record layouts and `CTask.cur_menu`
 points to the top of the menu stack. Menu parse failures throw the

@@ -461,6 +461,7 @@ void ViewAnglesNewHC(), ViewAnglesDelHC(), D3I32NormHC(), AutoCompleteHC(),
      ACInitHC(), AutoCompleteSizeHC();
 void ACDWordsLoadHC(), ACDWordPtAtHC(), ACDDefGetHC(), ACDDefsGetHC(),
      ACDDefsPutHC(), ACDPopUpDefHC();
+void MenuTaskHC(),MenuNewSubHC(),MenuDelSubHC(),MenuEntryWidthHC(),DrawMenuHC();
 void MenuSubEntryFindHC();
 void MenuEntryFindHC();
 void MenuNewHC();
