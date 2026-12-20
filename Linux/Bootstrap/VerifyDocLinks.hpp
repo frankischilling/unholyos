@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../../Adam/DolDoc/DocLinkIndex.UHPP"
+#include "RandomEntry.hpp"
 #include <charconv>
 #include <sstream>
 
@@ -63,6 +64,12 @@ static void VerifyDocLinks(const CFiles &dvd)
     Require(number.ec==std::errc{} && number.ptr==end && line && line<=lines.size(),
             "Invalid source position "+target);
     const bool continued=line>1 && lines[line-2].ends_with(needle+"(");
+    if (file=="Kernel/KMathB.asm")
+      if (const auto random=RandomEntry(lines[line-1]);!random.empty()) {
+        Require(needle==random || needle==std::string(random)+"HC" ||
+                needle==std::string(random)+"Cpp","Wrong random entry for "+needle);
+        return;
+      }
     Require(continued || lines[line-1].find(needle)!=std::string::npos ||
             (file.starts_with("Kernel/") && KernelAliasLine(needle,lines[line-1])),
             "Missing "+needle+" at "+target);
@@ -93,7 +100,8 @@ static void VerifyDocLinks(const CFiles &dvd)
     symbols++;
   }
   for (const char *miss:{"","DocPrin","DocPrint_","SettingsPUSH","regs","~",
-                         "alignas","HOLYC_CPP","Char2ScanCodeH","MsSetCPp",".resume"})
+                         "alignas","HOLYC_CPP","Char2ScanCodeH","MsSetCPp",".resume",
+                         "RAND_ENTRY","RandI16H","HeapLogActive","DocLinkBaseName"})
     Require(!lookup(miss),std::string("Spurious DolDoc match for ")+miss);
   check("Doc/Source/Adam/TaskSettings.HC,3","SettingsPush");
   check("Doc/Source/Adam/DolDoc/DocForm.HC,209","DocForm");
@@ -101,6 +109,17 @@ static void VerifyDocLinks(const CFiles &dvd)
   check("Doc/Source/Kernel/KMain.HC,65","SysGrInit");
   check("Doc/Source/Kernel/KMain.HC,89","TimersInit");
   check("Doc/Source/Kernel/KMain.HC,135","KMain");
+  check("Adam/ASnd.UHPP,5","CMusicGlbls");
+  check("Adam/ASnd.UHPP,43","CSoundEffectFrame");
+  check("Adam/Opt/Utils/Find.UHPP,5","CFind");
+  check("Doc/Source/Kernel/KTask.HC,110","CallStkGrow");
+  check("Doc/Source/Kernel/KMathB.HC,77","RandI16");
+  check("Doc/Source/Kernel/KMathB.HC,87","RandU16");
+  check("Doc/Source/Kernel/KMathB.HC,97","RandI32");
+  check("Doc/Source/Kernel/KMathB.HC,107","RandU32");
+  check("Doc/Source/Kernel/KMathB.HC,117","RandI64");
+  check("Doc/Source/Kernel/KMathB.HC,127","RandU64");
+  check("Doc/Source/Kernel/KMathB.HC,137","Rand");
   check("Doc/Source/Kernel/KLoad.HC,1","LoadOneImport");
   check("Doc/Source/Kernel/KLoad.HC,67","LoadPass1");
   check("Doc/Source/Kernel/KLoad.HC,240","LoadKernel");
@@ -366,17 +385,24 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "SYS_KERNEL\tKernel/KStart16.asm,26",
                            "_MEMCPY\tKernel/KUtils.asm,1269",
                            "CMP_TEMPLATES\tCompiler/Templates.asm,6",
-                           "CallStkGrow\tDoc/Source/Kernel/KTask.HC,110",
-                           "RandI16\tDoc/Source/Kernel/KMathB.HC,77",
-                           "RandU16\tDoc/Source/Kernel/KMathB.HC,87",
-                           "RandI32\tDoc/Source/Kernel/KMathB.HC,97",
-                           "RandU32\tDoc/Source/Kernel/KMathB.HC,107",
-                           "RandI64\tDoc/Source/Kernel/KMathB.HC,117",
-                           "RandU64\tDoc/Source/Kernel/KMathB.HC,127",
-                           "Rand\tDoc/Source/Kernel/KMathB.HC,137",
+                           "CallStkGrow\tKernel/KTask.asm,55",
+                           "RandI16\tKernel/KMathB.asm,35",
+                           "RandU16\tKernel/KMathB.asm,39",
+                           "RandI32\tKernel/KMathB.asm,43",
+                           "RandU32\tKernel/KMathB.asm,47",
+                           "RandI64\tKernel/KMathB.asm,51",
+                           "RandU64\tKernel/KMathB.asm,54",
+                           "Rand\tKernel/KMathB.asm,57",
                            "GR2MV\tAdam/Gr/ScrnCast.HC,5",
                            "MV_FILE_MAX\tAdam/Gr/ScrnCast.HC,3",
                            "CPlannedDrv\tAdam/ABlkDev/DskPrt.HC,6",
+                           "CFind\tAdam/Opt/Utils/Find.HC,198",
+                           "CMusicGlbls\tAdam/ASnd.HC,88",
+                           "CSoundEffectFrame\tAdam/ASnd.HC,335",
+                           "CGrGlbls\tAdam/Gr/GrGlbls.HC,3",
+                           "CMeshEdTri\tAdam/Gr/SpriteMesh.HC,23",
+                           "CMeshEdVertex\tAdam/Gr/SpriteMesh.HC,8",
+                           "CMeshFrame\tAdam/Gr/SpriteMesh.HC,35",
                            "ROUND_DRV_TO\tAdam/ABlkDev/DskPrt.HC,3",
                            "DRV_HEADER\tAdam/ABlkDev/DskPrt.HC,4",
                            "DskPrt\tAdam/ABlkDev/DskPrt.HC,13",
@@ -438,6 +464,40 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "sys_mem_init_flag\tKernel/KStart32.asm",
                            "sys_mem_init_val\tKernel/KStart32.asm",
                            "AMAllocHC\tKernel/Mem/MAllocFree.asm",
+                           "AMAlloc\tKernel/Mem/MAllocFree.asm",
+                           "RandHC\tKernel/KMathB.asm",
+                           "RandI16Cpp\tKernel/KMathB.asm",
+                           "DefineLoad\tKernel/KDefine.asm",
+                           "SleepUntil\tKernel/KMisc.asm",
+                           "CLine\tKernel/EdLite.UCPP",
+                           "CCPURep\tAdam/CPURep.UHPP",
+                           "CDualBuf\tKernel/BlkDev/DskCDDVDImage.UCPP",
+                           "CRILex\tAdam/DolDoc/DocCodeToolsLex.UCPP",
+                           "CSubSwitch\tCompiler/PrsStmt.UCPP",
+                           "CSwitchCase\tCompiler/PrsStmt.UCPP",
+                           "DVDImageWriteTask\tKernel/BlkDev/DskCDDVDImage.UCPP",
+                           "TaskWait\tKernel/JobWait.UCPP",
+                           "HashEntrySize\tCompiler/CHashSize.UCPP",
+                           "LexDocRead\tCompiler/Lex.asm",
+                           "LexSkipBuffered\tCompiler/Lex.UCPP",
+                           "MenuNewSub\tAdam/MenuParse.UCPP",
+                           "DocCharDist\tAdam/DolDoc/DocRecalc.UCPP",
+                           "DocTreeWriteJoin\tKernel/KUtils.asm",
+                           "DocTreeAppendJoin\tKernel/KUtils.asm",
+                           "StrPrint\tKernel/KUtils.asm",
+                           "Date2ISO1\tKernel/BlkDev/FileSysISO.UHPP",
+                           "FMRebuildDoc\tAdam/ABlkDev/FileMgr.UCPP",
+                           "WinMgrTask\tAdam/WinMgr.asm",
+                           "EdRIExp\tAdam/DolDoc/DocCodeToolsLex.UCPP",
+                           "DocD\tAdam/DolDoc/DocHex.UCPP",
+                           "DocDblBufSwap\tAdam/DolDoc/DocDblBufOps.UCPP",
+                           "DocLineRead\tAdam/DolDoc/DocFileLines.UCPP",
+                           "StreamDoc\tAdam/DolDoc/DocFileStream.UCPP",
+                           "DocGetStr2\tAdam/DolDoc/DocGetStr.UCPP",
+                           "DocEntryToggle\tAdam/DolDoc/DocPlainFlags.UCPP",
+                           "PopUpRangeI64\tAdam/DolDoc/DocPopUpGet.UCPP",
+                           "DocPrintPartial\tAdam/DolDoc/DocPutSExtras.UCPP",
+                           "ProgressBarsRegTf\tAdam/WinRegistry.UCPP",
                            "MeshVertexNewGuestHC\tAdam/Gr/SpriteMesh.asm",
                            "CIntermediateCodeABI\tKernel/KernelACompiler.UHPP",
                            "SettingsPush\tAdam/TaskSettings.UCPP",
@@ -486,7 +546,6 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "CPatchTableAbsAddr\tKernel/KernelACompiler.UHPP",
                            "CDate\tKernel/KernelA.UHPP",
                            "CColorROPU32\tKernel/KernelA.UHPP",
-                           "CMusicGlbls\tAdam/ASnd.UHPP",
                            "CCPU\tKernel/KernelAMultiProc.UHPP",
                            "CTask\tKernel/KernelA.UHPP",
                            "intermediate_code_table\tCompiler/CInit.UCPP",

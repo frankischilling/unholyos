@@ -1,3 +1,4 @@
+#include "RandomEntry.hpp"
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -123,7 +124,8 @@ static void NativeRecords(const std::string &path,
   if (!in)
     throw std::runtime_error("Could not open "+path);
   static const std::regex record(
-      R"(^(?:struct|union)\s+(?:(?:\[\[.*?\]\]|alignas\([^)]+\))\s+)*(C\w+)\s*(\{.*)?$)");
+      R"(^(?:struct|union)\s+(?:(?:\[\[.*?\]\]|alignas\([^)]+\)|)"
+      R"(__attribute__\(\(packed\)\))\s+)*(C\w+)\s*(\{.*)?$)");
   bool block=false;
   std::string row,name;
   unsigned start=0;
@@ -151,6 +153,31 @@ static void NativeRecords(const std::string &path,
 
 using CRoutines=std::map<std::pair<std::string,std::string>,CSourceLink>;
 using CNames=std::map<std::string,CSourceLink>;
+
+// Several translations split one HolyC file across multiple native files.
+// Keep these matches local to the original file, including private helpers.
+static std::string OriginalSource(const std::string &path)
+{
+  static const std::map<std::string_view,std::string_view> parts{
+      {"Adam/DolDoc/DocCodeToolsLex","Adam/DolDoc/DocCodeTools"},
+      {"Adam/DolDoc/DocDblBufOps","Adam/DolDoc/DocDblBuf"},
+      {"Adam/DolDoc/DocFileLines","Adam/DolDoc/DocFile"},
+      {"Adam/DolDoc/DocFileStream","Adam/DolDoc/DocFile"},
+      {"Adam/DolDoc/DocGetStr","Adam/DolDoc/DocGet"},
+      {"Adam/DolDoc/DocHex","Adam/DolDoc/DocPutS"},
+      {"Adam/DolDoc/DocPlainFlags","Adam/DolDoc/DocPlain"},
+      {"Adam/DolDoc/DocPopUpGet","Adam/DolDoc/DocPopUp"},
+      {"Adam/DolDoc/DocPutSExtras","Adam/DolDoc/DocPutS"},
+      {"Adam/MenuParse","Adam/Menu"},
+      {"Adam/WinRegistry","Adam/Win"},
+      {"Compiler/CHashSize","Compiler/CHash"},
+      {"Kernel/BlkDev/DskCDDVDImage","Kernel/BlkDev/DskCDDVD"},
+      {"Kernel/JobWait","Kernel/Job"}};
+  auto base=path.substr(0,path.rfind('.'));
+  if (auto part=parts.find(base);part!=parts.end())
+    base=part->second;
+  return "Doc/Source/"+base+".HC";
+}
 
 // GLOBAL only declares the name. Send the editor to the label or to the
 // macro call that emits it, even when GLOBAL follows the definition.
@@ -182,7 +209,11 @@ static void NativeAssembly(const std::string &path,CNames &names)
         exports.insert(i->str(1));
     } else if (std::regex_search(row,match,label))
       definitions.emplace_back(match[1].str(),line);
-    else if (std::regex_search(row,match,init)) {
+    else if (const auto random=RandomEntry(row);!random.empty()) {
+      // RAND_ENTRY emits two global labels at the same instruction.
+      for (const char *suffix:{"HC","Cpp"})
+        AddSymbol(names,std::string(random)+suffix,path,line,0);
+    } else if (std::regex_search(row,match,init)) {
       // KCFG_INIT_BYTE defines a flag and its corresponding value.
       definitions.emplace_back(match[1].str(),line);
       definitions.emplace_back(match[2].str(),line);
@@ -206,11 +237,11 @@ static void NativeRoutines(const std::string &path,CRoutines &routines,CNames &n
   if (!in)
     throw std::runtime_error("Could not open "+path);
   static const std::regex signature(
-      R"(^(?!struct\b|union\b|class\b)(?:extern\s+"C"\s+[^;{}(]*|)"
+      R"(^(?:\[\[.*?\]\]\s+)*(?!struct\b|union\b|class\b)(?:extern\s+"C"\s+[^;{}(]*|)"
       R"((?:static\s+)?(?:inline\s+)?(?:constexpr\s+)?(?:const\s+)?[A-Za-z_]\w*))"
       R"([\t *&]+([A-Za-z_]\w*)\s*\()");
   const bool implementation=path.ends_with(".UCPP");
-  const auto original="Doc/Source/"+path.substr(0,path.size()-5)+".HC";
+  const auto original=OriginalSource(path);
   bool block=false;
   std::string row,name;
   unsigned start=0,rank=0;
@@ -221,7 +252,7 @@ static void NativeRoutines(const std::string &path,CRoutines &routines,CNames &n
       if (std::regex_search(row,match,signature)) {
         name=match[1].str();
         // Prefer the guest entry point over a private helper such as ICU8.
-        rank=row.starts_with("extern");
+        rank=row.find("extern \"C\"")!=row.npos;
         start=line;
       }
     }
@@ -259,7 +290,7 @@ try {
   const std::regex routine(R"(^(?:public\s+)?(?:(?:argpop|noargpop)\s+)?(?:(extern|import|_(?:extern|intern)\s+\w+)\s+)?(?:(?:inline|interrupt)\s+)*[A-Za-z_]\w*[\t *]+([A-Za-z_]\w*)\s*\()");
   const std::regex label(R"(^([A-Za-z_]\w*)::)");
   CNames symbols,native,names;
-  CRoutines routines;
+  CRoutines routines,private_records;
   std::set<std::string> records;
   std::map<std::string,std::vector<CSourceLink>> topics;
   std::ifstream inputs(argv[5]);
@@ -268,6 +299,14 @@ try {
     if (path.ends_with(".UCPP") || path.ends_with(".UHPP")) {
       if (path.ends_with(".UHPP"))
         NativeRecords(path,native);
+      else {
+        CNames local;
+        NativeRecords(path,local);
+        const auto original=OriginalSource(path);
+        for (const auto &[name,record]:local)
+          if (!record.ambiguous)
+            AddSymbol(private_records,std::pair{original,name},path,record.line,0);
+      }
       NativeRoutines(path,routines,names);
       continue;
     }
@@ -333,6 +372,10 @@ try {
   if (!inputs.eof())
     throw std::runtime_error("Could not read the source list");
   for (const auto &name:records) {
+    const auto &file=symbols.at(name).file;
+    if (file.ends_with(".HC") &&
+        (!file.starts_with("Doc/Source/") || destination(file)!=file))
+      continue;
     // The assembler and optimizer keep private state under some of the
     // same names. HolyC member offsets refer to the KernelA.HH layout.
     auto found=native.find(name+"ABI");
@@ -346,16 +389,26 @@ try {
     if (link.ambiguous || !link.file.starts_with(prefix) ||
         installed.contains(std::string_view(link.file).substr(prefix.size())))
       continue;
+    if (records.contains(name)) {
+      auto record=private_records.find({link.file,name});
+      if (record!=private_records.end() && !record->second.ambiguous)
+        link=record->second;
+      continue;
+    }
     auto found=routines.find({link.file,name});
     if (found!=routines.end() && !found->second.ambiguous)
       link=found->second;
     else if (found==routines.end() && link.file.ends_with(".HC")) {
       // Match an exported label only in the corresponding assembly source.
-      const auto entry=names.find(name);
-      auto file=fs::path(link.file.substr(prefix.size()));
-      if (entry!=names.end() && !entry->second.ambiguous &&
-          entry->second.file==file.replace_extension(".asm").generic_string())
-        link=entry->second;
+      for (const auto &key:{name,name+"HC"}) {
+        const auto entry=names.find(key);
+        if (entry!=names.end() && !entry->second.ambiguous &&
+            entry->second.file.ends_with(".asm") &&
+            OriginalSource(entry->second.file)==link.file) {
+          link=entry->second;
+          break;
+        }
+      }
     }
   }
   // Exact native spellings supplement the HolyC namespace. Even an

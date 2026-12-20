@@ -9471,13 +9471,29 @@ ignores forward declarations and keeps the original source when two
 definitions have equal priority. When the corresponding C++ file has no
 definition, a unique exported label in the matching `.asm` file supplies
 the target. This covers assembly routines such as `BIOSTotalMem` and
-data such as `CMP_TEMPLATES`.
+data such as `CMP_TEMPLATES`. The index also checks the `HC` suffix on
+exported labels. For example, `LexDocRead` opens `LexDocReadHC` in
+`Compiler/Lex.asm`.
+
+`OriginalSource` groups split implementations by the file they translate.
+For example, `MenuNewSub` belongs to `Adam/Menu.HC` and now opens
+`Adam/MenuParse.UCPP`. This also keeps private records such as `CRILex`
+in the same source group as the HolyC declaration. Explicit anchors
+select the overload of `FMRebuildDoc` that updates the caller's document
+and the six-argument adapters for `DocTreeWriteJoin` and `DocTreeAppendJoin`.
 
 The editor follows a live symbol's valid source link first. For example,
 `MN:LexGetChar` opens the adapter in `Compiler/Lex.asm` while the index
 records the body in `Compiler/Lex.UCPP`. File links to `Kernel/KMain.HC`
 still open the original. An installed HolyC file keeps its own symbols,
-and explicit anchors take priority in the index.
+including classes such as `CMusicGlbls` in `Adam/ASnd.HC`. Explicit
+anchors take priority in the index.
+
+In `Kernel/KMathB.asm`, each `RAND_ENTRY` emits two labels at one
+address. The symbol index and address map both point to the macro call.
+`MN:RandI16HC` and `MN:RandI16Cpp` open that line. The live `MN:RandI16`
+link and the explicit file link `FI:::/Kernel/KMathB.HC` still open the
+archived HolyC source.
 
 For a HolyC class or union with one matching native definition, the index
 points to its `.UHPP` record. Forward declarations do not count. The

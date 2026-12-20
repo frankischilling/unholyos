@@ -108,3 +108,10 @@ ToUpper	Doc/Source/Kernel/KernelB.HH	IC_TOUPPER I64 ToUpper(
 DBlk	Adam/ABlkDev/ADskADump.UCPP	uint8_t *DBlkCpp(
 DClus	Adam/ABlkDev/ADskADump.UCPP	uint8_t *DClusCpp(
 Dump	Adam/ABlkDev/ADskADump.UCPP	uint8_t *DumpCpp(
+DocCharDist	Adam/DolDoc/DocRecalc.UCPP	static uint64_t DocCharDist(
+DocTreeWriteJoin	Kernel/KUtils.asm	HOLYC_CPP DocTreeWriteJoinHC,DocTreeWriteCpp,6
+DocTreeAppendJoin	Kernel/KUtils.asm	HOLYC_CPP DocTreeAppendJoinHC,DocTreeAppendCpp,6
+StrPrint	Kernel/KUtils.asm	HOLYC_PRINT StrPrintHC,StrPrintJoin,2
+Date2ISO1	Kernel/BlkDev/FileSysISO.UHPP	inline void Date2ISO1(
+FMRebuildDoc	Adam/ABlkDev/FileMgr.UCPP	static void FMRebuildDoc(CDoc *&doc,
+WinMgrTask	Adam/WinMgr.asm	WinMgrTaskEntry:
