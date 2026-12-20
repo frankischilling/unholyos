@@ -564,6 +564,9 @@ static bool CmpKernelMembers(CHashClass &cls,const CKernelMember (&fields)[N])
 
 static bool CmpDocWidgetWizData(CHashTable *table)
 {
+  auto *footer=reinterpret_cast<void *>(CmpSysExport("ctrl_L_footer"));
+  if (!footer || !CmpKernelGlobal(table,"ctrl_L_footer",FindType("U8",table)+1,footer))
+    return false;
   constexpr char tag[]="$DA-P,A=\"Tag Text      :%s\"$\n";
   constexpr char file[]="$DA-P,A=\"File          :%s\"$\n";
   constexpr char html[]="$DA-P,A=\"Html Link     :%s\"$\n";

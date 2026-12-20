@@ -187,7 +187,17 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
                          "CtrlAltDel","CtrlAltC","CtrlAltD","CtrlAltF","CtrlAltM","CtrlAltN",
                          "CtrlAltT","CtrlAltV","CtrlAltX"})
     verify_source(std::string("MN:")+name,"Kernel/KeyDev.asm");
-  verify_source("MN:EdInsLink","Adam/DolDoc/DocWidgetWiz.UCPP");
+  verify_source("FF:::/Adam/DolDoc/DocWidgetWiz.UCPP,EdInsLink","Adam/DolDoc/DocWidgetWiz.UCPP");
+  test.vm.ResetDeadline(90s);
+  auto widget_source=[&](const char *name) {
+    verify_source(std::string("MN:")+name,"Doc/Source/Adam/DolDoc/DocWidgetWiz.HC.Z");
+  };
+  widget_source("ctrl_L_footer");
+  for (const auto &entry:WidgetHeaders::functions)
+    widget_source(entry.name);
+  for (const auto &entry:WidgetHeaders::constants)
+    widget_source(entry.name);
+  test.vm.ResetDeadline(90s);
   verify_source("MN:LexGetChar","Compiler/Lex.asm");
   verify_source("MN:LexDocRead","Compiler/Lex.asm");
   verify_source("MN:LexSkipBuffered","Compiler/Lex.UCPP");
