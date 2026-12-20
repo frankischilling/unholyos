@@ -9,18 +9,105 @@ BITS 64
 
 GLOBAL ClampHC,MinHC,MaxHC,Pow10I64HC,FloorU64HC,CeilU64HC
 GLOBAL RoundI64HC,FloorI64HC,CeilI64HC
-EXTERN ClampCpp,MinCpp,MaxCpp,Pow10I64Cpp,FloorU64Cpp,CeilU64Cpp
-EXTERN RoundI64Cpp,FloorI64Cpp,CeilI64Cpp
+EXTERN pow10_I64
 
-HOLYC_CPP ClampHC,ClampCpp,3
-HOLYC_CPP MinHC,MinCpp,2
-HOLYC_CPP MaxHC,MaxCpp,2
-HOLYC_CPP Pow10I64HC,Pow10I64Cpp,1
-HOLYC_CPP FloorU64HC,FloorU64Cpp,2
-HOLYC_CPP CeilU64HC,CeilU64Cpp,2
-HOLYC_CPP RoundI64HC,RoundI64Cpp,2
-HOLYC_CPP FloorI64HC,FloorI64Cpp,2
-HOLYC_CPP CeilI64HC,CeilI64Cpp,2
+; Compare the bound against d. Return the original slot so a selected
+; NaN keeps its payload and equal zeros keep the first operand's sign.
+ClampHC:
+	FLD	QWORD [RSP+8]
+	FLD	QWORD [RSP+16]
+	FCOMIP	ST0,ST1
+	JA	.low
+	FLD	QWORD [RSP+24]
+	FCOMIP	ST0,ST1
+	FSTP	ST0
+	MOV	RAX,[RSP+8]
+	CMOVB	RAX,[RSP+24]
+	RET	24
+.low:
+	FSTP	ST0
+	MOV	RAX,[RSP+16]
+	RET	24
+
+; FCOMIP sets CF and ZF on unordered inputs. Min takes the second
+; operand in that case and Max keeps the first.
+MinHC:
+	FLD	QWORD [RSP+8]
+	FLD	QWORD [RSP+16]
+	FCOMIP	ST0,ST1
+	FSTP	ST0
+	MOV	RAX,[RSP+8]
+	CMOVB	RAX,[RSP+16]
+	RET	16
+
+MaxHC:
+	FLD	QWORD [RSP+8]
+	FLD	QWORD [RSP+16]
+	FCOMIP	ST0,ST1
+	FSTP	ST0
+	MOV	RAX,[RSP+8]
+	CMOVA	RAX,[RSP+16]
+	RET	16
+
+Pow10I64HC:
+	MOV	RCX,[RSP+8]
+	XOR	EAX,EAX
+	CMP	RCX,-308
+	JL	.done
+	MOV	RAX,0x7FF0000000000000
+	CMP	RCX,308
+	JG	.done
+	MOV	RAX,[REL pow10_I64]
+	MOV	RAX,[RAX+RCX*8+309*8]
+.done:
+	RET	8
+
+FloorU64HC:
+	MOV	RCX,[RSP+8]
+	JMP	SHORT CeilU64HC.divide
+
+CeilU64HC:
+	MOV	RCX,[RSP+8]
+	ADD	RCX,[RSP+16]
+	DEC	RCX
+.divide:
+	MOV	RAX,RCX
+	XOR	EDX,EDX
+	DIV	QWORD [RSP+16]
+	SUB	RCX,RDX
+	MOV	RAX,RCX
+	RET	16
+
+RoundI64HC:
+	MOV	RAX,[RSP+8]
+	XOR	ECX,ECX
+	JMP	SHORT CeilI64HC.divide
+
+; The final subtraction depends on the sign of the original number,
+; even when adding to-1 wraps or crosses zero.
+FloorI64HC:
+	MOV	RAX,[RSP+8]
+	CQO
+	MOV	RCX,RDX
+	AND	RCX,[RSP+16]
+	SUB	RAX,RDX
+	JMP	SHORT CeilI64HC.divide
+
+CeilI64HC:
+	MOV	RAX,[RSP+8]
+	CQO
+	MOV	RCX,RDX
+	AND	RCX,[RSP+16]
+	ADD	RAX,[RSP+16]
+	DEC	RAX
+.divide:
+	MOV	R8,RAX
+	CQO
+	IDIV	QWORD [RSP+16]
+	SUB	R8,RDX
+	MOV	RAX,R8
+	SUB	RAX,RCX
+	RET	16
 
 ; Each zero-argument function in Terry A. Davis's Kernel/KMathB.HC has
 ; its own address. Both ABIs return the extended value or F64 bits in RAX.
