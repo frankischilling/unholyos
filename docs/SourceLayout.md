@@ -8114,6 +8114,12 @@ the caller. A nested include has no outside owner, so `LexIncludeFile`
 releases the empty document after attaching its buffer. The editor and
 indentation code also release their private empty buffers.
 
+`LexGetChar` skips unquoted anchors without moving the text cursor to
+`lex_zeros`. At the end of the document, `cur_entry` identifies the last
+entry while `cur_buf_ptr` still points to the terminator of the last text.
+`LexTailProbe.HC` checks nested saves at that boundary and restores the
+earlier position to read the same anchor as quoted text.
+
 For nontext entries the native lexer accepts offsets within the four
 bytes of `lex_zeros`. It returns to byte zero if the column would address
 unrelated storage. For text it bounds the starting column by the tag's

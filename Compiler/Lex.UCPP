@@ -345,9 +345,14 @@ static int64_t LexDocChar(CCmpCtrl &cc, CLexFile &file)
       }
       continue;
     }
-    if (type != DOCT_NEW_LINE && type != DOCT_TAB && type != DOCT_INS_BIN &&
-        type != DOCT_INS_BIN_SIZE && LexDollarSource(cc, file, *base))
-      return LEX_RESCAN;
+    if (type!=DOCT_NEW_LINE && type!=DOCT_TAB && type!=DOCT_INS_BIN &&
+        type!=DOCT_INS_BIN_SIZE) {
+      if (LexDollarSource(cc,file,*base))
+        return LEX_RESCAN;
+      // Skipped markup leaves the last text position intact at EOF.
+      if (type!=DOCT_SHIFTED_Y)
+        continue;
+    }
 
     cc.cur_buf_ptr=file.buf_ptr=reinterpret_cast<const char *>(&lex_zeros);
     auto *entry = reinterpret_cast<CDocEntry *>(base);

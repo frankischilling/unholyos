@@ -632,6 +632,8 @@ constexpr CTextProbe processor_services_probes[]{
      "ERROR: File not found: \"B:/MissingLexDocument.HC\".\nLex document 7F DONE\n",
      {},false,nullptr,false,"&FileRead LexDocRead &LexAttachDoc LexDocumentProbe "
      "ERROR: File not found: \"B:/MissingLexDocument.HC\".\nLex document 7F DONE\n"},
+    {"lex-tail", "/LexTailProbe.HC", "/LexTailProbe.BIN.Z",
+     "Lex tail ", "DONE", "Lex tail 7F DONE\n"},
     {"print-callers", "/PrintCallerProbe.HC", "/PrintCallerProbe.BIN.Z",
      "Print callers", "DONE", "Print callers\n&PCD &PCC &PCB &PCA ERROR: Err 2A\n"
      "&PCD &PCC &PCB &PCA WARNING: Warn ok\nPrint callers DONE\n",

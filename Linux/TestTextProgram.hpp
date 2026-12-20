@@ -892,12 +892,16 @@ static int TestLexQueryProbe(int argc, char **argv, std::string_view mode)
         {"lex-literal","/LexLiteralProbe.HC","","Lex literal ",
          "DONE","Lex literal 3FFF DONE\n",{},true,"B:/LexLiteralProbe.HC"},
         {"lex-document","/LexDocumentProbe.HC","","Lex document ",
-         "DONE","Lex document 7F DONE\n",{},true,"B:/LexDocumentProbe.HC"}};
+         "DONE","Lex document 7F DONE\n",{},true,"B:/LexDocumentProbe.HC"},
+        {"lex-tail","/LexTailProbe.HC","","Lex tail ",
+         "DONE","Lex tail 7F DONE\n",{},true,"B:/LexTailProbe.HC"}};
     const CModuleFile sources[]{
         {fs::absolute("Linux/Fixtures/LexLiteralProbe.HC"),
          "LexLiteralProbe.HC","lex-literal-source"},
         {fs::absolute("Linux/Fixtures/LexDocumentProbe.HC"),
-         "LexDocumentProbe.HC","lex-document-source"}};
+         "LexDocumentProbe.HC","lex-document-source"},
+        {fs::absolute("Linux/Fixtures/LexTailProbe.HC"),
+         "LexTailProbe.HC","lex-tail-source"}};
     return TestTextProgram(argc,argv,reference,probes,
                            reference ? std::span<const CModuleFile>{sources} :
                                        std::span<const CModuleFile>{});
