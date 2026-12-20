@@ -129,9 +129,7 @@ GLOBAL DelHC,DirMkHC,ScanFlagsHC
 GLOBAL CompressBufHC,ExpandBufHC
 GLOBAL ArcCompressBufHC,ArcFinishCompressionHC,ArcExpandBufHC,ArcCtrlNewHC,ArcCtrlDelHC
 GLOBAL RedSeaISOHC,RedSeaISO9660HC
-GLOBAL SysUntryHC,PutExceptHC,YorNHC,StrPrintFlagsHC,GetOutOfDollarHC,AreYouSureHC
-GLOBAL BreakHC,BreakLockHC,BreakUnlockHC
-EXTERN BreakCpp,BreakLockCpp,BreakUnlockCpp
+GLOBAL YorNHC,StrPrintFlagsHC,GetOutOfDollarHC,AreYouSureHC
 GLOBAL StrPrintJoinHC,StrPrintHC,CatPrintHC,MStrPrintHC,PrintHC,PrintErrHC,PrintWarnHC
 GLOBAL PutHexHC,StrPrintHexHC,MPrintDateHC,MPrintTimeHC
 GLOBAL IsRawHC
@@ -445,7 +443,7 @@ GLOBAL ISightPreviewHC
 EXTERN CompressBufCpp,ExpandBufCpp
 EXTERN ArcCompressBufCpp,ArcFinishCompressionCpp,ArcExpandBufCpp,ArcCtrlNewCpp,ArcCtrlDelCpp
 EXTERN RedSeaISOCpp,RedSeaISO9660Cpp
-EXTERN SysUntryCpp,PutExceptCpp,YorNCpp,StrPrintFlagsCpp,GetOutOfDollarCpp,AreYouSureCpp
+EXTERN YorNCpp,StrPrintFlagsCpp,GetOutOfDollarCpp,AreYouSureCpp
 EXTERN StrPrintJoin,CatPrintCpp,MStrPrintCpp,PrintCpp,PrintErrCpp,PrintWarnCpp
 EXTERN StrPrintHexCpp,MPrintDateCpp,MPrintTimeCpp
 EXTERN PutHexCpp,IsRawCpp
@@ -922,15 +920,10 @@ HOLYC_CPP BlkReadHC,BlkReadGuestCpp,4
 HOLYC_CPP BlkWriteHC,BlkWriteGuestCpp,4
 HOLYC_CPP BlkWriteZeroHC,BlkWriteZeroCpp,3
 HOLYC_CPP FmtHC,FmtCpp,4
-HOLYC_CPP SysUntryHC,SysUntryCpp,0
 HOLYC_CPP YorNHC,YorNCpp,0
 HOLYC_CPP StrPrintFlagsHC,StrPrintFlagsCpp,3
 HOLYC_CPP GetOutOfDollarHC,GetOutOfDollarCpp,0
 HOLYC_CPP AreYouSureHC,AreYouSureCpp,0
-HOLYC_CPP PutExceptHC,PutExceptCpp,1
-HOLYC_CPP BreakHC,BreakCpp,0
-HOLYC_CPP BreakLockHC,BreakLockCpp,1,1
-HOLYC_CPP BreakUnlockHC,BreakUnlockCpp,1,1
 HOLYC_CPP StrPrintJoinHC,StrPrintJoin,4
 %undef HC_SHARED_RETURNS
 HOLYC_PRINT StrPrintHC,StrPrintJoin,2

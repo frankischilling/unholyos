@@ -2,8 +2,6 @@
 
 extern "C" void TestExcept(const CExcept *entry);
 extern "C" [[noreturn]] void SysHlt();
-extern "C" void BreakHC();
-extern "C" void PostMsgCpp(CTask *, int64_t, int64_t, int64_t, int64_t);
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 extern "C" void AdamLogCpp(const char *fmt,int64_t argc,const uint64_t *argv);
 
@@ -154,57 +152,23 @@ extern "C" void BreakCpp()
   RaiseHolyC(0x6B61657242); // 'Break'
 }
 
-static void BreakTask(CTask *task)
-{
-  if (task == CurrentTask()) {
-    BreakCpp();
-    return;
-  }
-  if (task->task_flags & TASKF_BREAK_TO_SHIFT_ESC) {
-    PostMsgCpp(task, MSG_KEY_DOWN, CH_SHIFT_ESC, 0x20100000201, 0);
-    return;
-  }
-  task->rip = reinterpret_cast<uintptr_t>(BreakHC);
-  task->wake_jiffy = 0;
-  TaskRstAwaitingMsgCpp(task);
-}
-
-CTask *BreakFocusUser(CTask *next)
-{
-  auto *task = sys_focus_task;
-  if (!TaskValidateCpp(task) || (task->win_inhibit & WIF_SELF_FOCUS))
-    return next;
-  if (__atomic_fetch_and(&task->task_flags, ~TASKF_BREAK_LOCKED, __ATOMIC_RELAXED) &
-      TASKF_BREAK_LOCKED) {
-    __atomic_fetch_or(&task->task_flags, TASKF_PENDING_BREAK, __ATOMIC_RELAXED);
-    return next;
-  }
-  // The scheduler has already saved the running task, even if it is focused.
-  if (task->task_flags & TASKF_BREAK_TO_SHIFT_ESC) {
-    PostMsgCpp(task, MSG_KEY_DOWN, CH_SHIFT_ESC, 0x20100000201, 0);
-    return next;
-  }
-  task->rip = reinterpret_cast<uintptr_t>(BreakHC);
-  task->wake_jiffy = 0;
-  TaskRstAwaitingMsgCpp(task);
-  return task;
-}
-
 extern "C" bool BreakLockCpp(CTask *task)
 {
   if (!task)
-    task = CurrentTask();
-  return !(__atomic_fetch_or(&task->task_flags, TASKF_BREAK_LOCKED, __ATOMIC_RELAXED) &
-           TASKF_BREAK_LOCKED);
+    task=CurrentTask();
+  return !LBts(&task->task_flags,TASKf_BREAK_LOCKED);
 }
 
 extern "C" bool BreakUnlockCpp(CTask *task)
 {
   if (!task)
-    task = CurrentTask();
-  auto old = __atomic_fetch_and(&task->task_flags,
-      ~(TASKF_BREAK_LOCKED | TASKF_PENDING_BREAK), __ATOMIC_RELAXED);
-  if (old & TASKF_PENDING_BREAK)
-    BreakTask(task);
-  return (old & TASKF_BREAK_LOCKED) != 0;
+    task=CurrentTask();
+  const bool res=LBtr(&task->task_flags,TASKf_BREAK_LOCKED);
+  if (LBtr(&task->task_flags,TASKf_PENDING_BREAK)) {
+    if (task==CurrentTask())
+      BreakCpp();
+    else
+      task->rip=reinterpret_cast<uintptr_t>(BreakHC);
+  }
+  return res;
 }

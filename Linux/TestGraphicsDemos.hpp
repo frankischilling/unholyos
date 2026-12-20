@@ -148,6 +148,13 @@ inline void CCharacterGraphicsTest::RunGames()
     return;
   }
   if (breaks) {
+    if (reference)
+      upload(fs::absolute("Linux/Fixtures/RemoteBreakProbe.HC"));
+    else
+      cmd(R"(ExeFile("::/RemoteBreakProbe.HC");)");
+    wait_text("Remote break FFFF DONE");
+    snapshot("remote-break");
+    std::cout << "Remote break FFFF DONE\n";
     cmd(R"("BR %X %X %X\n",&Fs->task_flags,&Fs->except_ch,&Fs->last_except;)");
     auto [flags, exception, last] = addresses("BR ");
     auto old_last = ReadPhysical<1>(vm, last)[0];

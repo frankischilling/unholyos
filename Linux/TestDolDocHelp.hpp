@@ -109,15 +109,16 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   // Keep the repeated command short. Each character is a timed key event.
   test.vm.ResetDeadline(90s);
   test.cmd(R"(U0 DLS(I64 n,U8 *link){U8 *p=DocLinkFile(link);DocClear(,1);)"
-           R"(if(p) "Source %d %d %s\n",n,*p==blkdev.boot_drv_let,p+1;)"
-           R"(else "Source %d missing\n",n;Free(p);})");
+           R"(if(p) "Source %d %s #%d!\n",*p==blkdev.boot_drv_let,p+1,n;)"
+           R"(else "Missing #%d!\n",n;Free(p);})");
   unsigned source_id=0;
   auto verify_source=[&](const std::string &link,const std::string &path) {
     const auto id=std::to_string(++source_id);
     test.enter_setup("DLS("+id+",\""+link+"\");");
-    const auto marker="Source "+id+" ";
+    // A screen capture can catch Print halfway through the path.
+    const auto marker="#"+id+"!";
     auto output=test.visible(test.wait_text(marker));
-    if (output.find(marker+"1 :/"+path)==std::string::npos)
+    if (output.find("Source 1 :/"+path+" "+marker)==std::string::npos)
       throw std::runtime_error("Wrong destination for "+link+"\n"+output);
   };
   verify_source("MN:Bsf","Kernel/KernelB.HH.Z");
@@ -171,6 +172,14 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:RandI16","Doc/Source/Kernel/KMathB.HC.Z");
   verify_source("MN:RandI16HC","Kernel/KMathB.asm");
   verify_source("MN:RandU64Cpp","Kernel/KMathB.asm");
+  test.vm.ResetDeadline(90s);
+  for (const char *name:{"CTryStk","SaveExceptRegs","TestExcept","TakeExcept",
+                         "BreakHC","BreakLockHC","BreakUnlockHC"})
+    verify_source(std::string("MN:")+name,"Kernel/KExcept.asm");
+  verify_source("MN:BREAK_FOCUS_USER","Kernel/Sched.asm");
+  test.enter_setup(R"(Ed("MN:CTryStk");)");
+  test.wait_text("STRUC CTryStk");
+  test.key("shift-esc");
   verify_source("MN:_FLOOR","Kernel/KMathA.asm");
   verify_source("MN:_LOG2","Kernel/KMathA.asm");
   verify_source("MN:_LXCHG_U8","Kernel/KUtils.asm");

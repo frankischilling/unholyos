@@ -1,7 +1,10 @@
 %include "Kernel/KernelA.inc"
+HC_KERNEL_FRAMES EXTERN
 
 GLOBAL SysTryHC,ThrowHC,TestExcept,RaiseHolyC
 GLOBAL _TEST_EXCEPT,_TAKE_EXCEPT,_SAVE_EXCEPT_REGS
+GLOBAL PutExceptHC,SysUntryHC,BreakHC,BreakLockHC,BreakUnlockHC
+EXTERN PutExceptCpp,BreakCpp,BreakLockCpp,BreakUnlockCpp
 GLOBAL CallHolyC0Checked,CallHolyC1Checked,CallHolyC2Checked,CallHolyC3Checked,CallHolyC4Checked
 GLOBAL CallHolyC1ResultChecked
 EXTERN SysTryCpp,SysUntryCpp,ThrowCpp,ThrowNativeCpp,CallHolyC0,CallHolyC1,CallHolyC2,CallHolyC3,CallHolyC4
@@ -35,19 +38,31 @@ _SAVE_EXCEPT_REGS:
 	POP	RBP
 	RET	8
 
+HOLYC_CPP PutExceptHC,PutExceptCpp,1
+
+STRUC CTryStk
+.rbp:		RESQ	1
+.ret_rip:	RESQ	1
+.arg1:		RESQ	1
+.arg2:		RESQ	1
+ENDSTRUC
+%if CTryStk_size!=32 || CTryStk.arg1!=16 || CTryStk.arg2!=24
+%error Invalid SysTry stack frame
+%endif
+
 SysTryHC:
 	PUSH	RBP
 	MOV	RBP,RSP
 	PUSHFQ
 	SUB	RSP,CExcept_SIZE
 	AND	RSP,-16
-	MOV	RAX,[RBP+16]
+	MOV	RAX,[RBP+CTryStk.arg1]
 	MOV	[RSP+CExcept_HNDLR_CATCH],RAX
-	MOV	RAX,[RBP+24]
+	MOV	RAX,[RBP+CTryStk.arg2]
 	MOV	[RSP+CExcept_HNDLR_UNTRY],RAX
-	LEA	RAX,[RBP+32]
+	LEA	RAX,[RBP+CTryStk_size]
 	MOV	[RSP+CExcept_RSP],RAX
-	MOV	RAX,[RBP]
+	MOV	RAX,[RBP+CTryStk.rbp]
 	MOV	[RSP+CExcept_RBP],RAX
 	MOV	RAX,[RBP-8]
 	MOV	[RSP+CExcept_RFLAGS],RAX
@@ -67,6 +82,8 @@ SysTryHC:
 .oom:
 	MOV	RDI,'OutMem'
 	CALL	RaiseHolyC
+
+HOLYC_CPP SysUntryHC,SysUntryCpp,0
 
 ThrowHC:
 	PUSH	RBP
@@ -137,6 +154,10 @@ TakeExcept:
 	MOV	RAX,[RAX+CTask_LAST_EXCEPT]
 	MOV	RSP,[RAX+CExcept_RSP]
 	JMP	QWORD [RAX+CExcept_HNDLR_UNTRY]
+
+HOLYC_CPP BreakHC,BreakCpp,0
+HOLYC_CPP BreakLockHC,BreakLockCpp,1,1
+HOLYC_CPP BreakUnlockHC,BreakUnlockCpp,1,1
 
 %macro CALL_HOLYC_CHECKED 3-4 0
 %1:

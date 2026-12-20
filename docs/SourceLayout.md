@@ -5528,12 +5528,31 @@ the native serial log.
 `BreakUnlock` in `KExcept.HC`. `KeyDev.UCPP` records the
 Ctrl-Alt-C request and `Sched.asm` handles it after saving the
 task context, following `BREAK_FOCUS_USER` in `Sched.HC`.
-Locked tasks receive a pending flag; unlocking delivers the
-exception. The Shift-Esc path posts a keyboard message without
-replacing the saved return address. Native drive and block locks
-do not yield while held. Full drive-lock release is still pending.
+The scheduler clears the break lock and sets the pending bit if the
+task held the lock. `BreakUnlock` tests and clears each bit separately.
+It calls `Break` for the current task. For another task it changes only
+the saved instruction pointer, leaving the wake time and message wait
+intact. An unlocked Ctrl-Alt-C also redirects the saved instruction
+pointer, but clears both waits unless the task requested Shift-Esc.
+In that case `Break` sends the key in the target task and returns to
+the caller of `Yield`. [RemoteBreakProbe.HC](../Linux/Fixtures/RemoteBreakProbe.HC)
+parks a child task and checks both the scheduler and `BreakUnlock`
+with Shift-Esc enabled and disabled.
+The ordinary break path calls `DrvsRelease` and `BlkDevsRelease`.
+The child test does not cover storage recovery.
 
-`Kernel/Sched.UCPP` follows `TaskFocusNext` and `END_FOCUS_USER` in
+`Kernel/Sched.asm` tests the 32-bit shortcut flags in the order used by
+`HANDLE_SYSF_KEY_EVENT` and uses 64-bit bit operations in `BREAK_FOCUS_USER`.
+It retains a call to `TaskValidateCpp` before accessing the focus task.
+The `LBtr` and `LBts` calls in `KExcept.UCPP` use the 32-bit form for low
+constant bit numbers, following `Compiler/BackB.HC::ICBitOps`.
+
+`Kernel/KExcept.asm` holds the HolyC entries for these calls and the
+four slots of `CTryStk` from `Kernel/KExcept.HC`. NASM checks the argument
+offsets and frame size used to save the stack pointer for `SysTry`.
+The HolyC name `throw` opens `ThrowCpp` because C++ reserves that name.
+
+`Kernel/Sched.UCPP` and `Kernel/Sched.asm` follow `TaskFocusNext` and `END_FOCUS_USER` in
 `Kernel/Sched.HC`. The core 0 scheduler handles focus, kill, and break in
 that order. Ctrl-Alt-N and Ctrl-Alt-Tab validate the starting task before
 walking the queue. A direct HolyC call to `TaskFocusNext` starts at
