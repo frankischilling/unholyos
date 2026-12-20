@@ -75,6 +75,7 @@ UAsmProbe
 CompilerTablesProbe
 UAsmSearchProbe
 UAsmMaskProbe
+UAsmModesProbe
 AsmDataListProbe
 AsmMemberOffsetProbe
 UAsmNativeProbe

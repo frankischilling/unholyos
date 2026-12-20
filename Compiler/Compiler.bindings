@@ -713,6 +713,7 @@ import native Pow10I64Cpp __unholyos_sysv.Pow10I64Cpp
 import native PrintCpp __unholyos_sysv.PrintCpp
 import native PrintErrCpp __unholyos_sysv.PrintErrCpp
 import native PrintWarnCpp __unholyos_sysv.PrintWarnCpp
+import holyc PrintWarnHC PrintWarn
 import native PutFileLinkCpp __unholyos_sysv.PutFileLinkCpp
 import native PutS __unholyos_sysv.PutS
 import native RaiseHolyC __unholyos_sysv.RaiseHolyC
