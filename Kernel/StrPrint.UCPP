@@ -194,6 +194,11 @@ static int64_t PrintNumber(const char *&fmt)
   return n;
 }
 
+const char *sys_pos_pows_lets=" KMGTPEZY",
+           *sys_neg_pows_lets=" m\xE6npfazy",
+           *sys_pos_pows_lst="kilo\0mega\0giga\0tera\0peta\0exa\0zetta\0yotta\0",
+           *sys_neg_pows_lst="milli\0micro\0nano\0pico\0femto\0atto\0zepto\0yocto\0";
+
 static int64_t PrintWidth(const char *&fmt, CPrintArgs &args)
 {
   int64_t n = PrintNumber(fmt);
@@ -635,15 +640,18 @@ static void OutFloat(CPrintOut &out, uint64_t bits, CPrintFmt fmt, char mode,
         ((fmt.flags & PRTF_QUESTION) || (fmt.aux >= -26 && fmt.aux <= 26));
     int64_t shift = 0;
     if (si) {
-      constexpr char positive[] = " KMGTPEZY", negative_si[] = " m\xE6npfazy";
       int64_t index = exponent / 3;
       if (!(fmt.flags & PRTF_QUESTION)) {
         shift = exponent - fmt.aux;
         index = fmt.aux / 3;
         bits = F64MulBits(bits, Pow10I64Cpp(shift));
       }
-      if (index || fmt.width)
-        n.Put(index < 0 ? negative_si[-index] : positive[index]);
+      if (index<0)
+        n.Put(sys_neg_pows_lets[-index]);
+      else if (index>0)
+        n.Put(sys_pos_pows_lets[index]);
+      else if (fmt.width)
+        n.Put(' ');
     } else {
       ReverseExponent(n, exponent);
     }

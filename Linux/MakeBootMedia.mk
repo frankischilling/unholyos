@@ -35,7 +35,7 @@ $(PROCESSOR_TEST_ISO): private PROBE_HEADER = Linux/Fixtures/ProbeServices.HH
 $(PROCESSOR_TEST_ISO): Linux/Fixtures/ProbeServices.HH
 $(PROCESSOR_TEST_ISO): private COMPILER_ISO_ARGS += --file-at Linux/ProbeBase.HH Linux/Fixtures/ProbeHeaders.HH
 PROBE_PROJECT_TOOL := $(BUILD)/Linux/Bootstrap/MakeProbeProject
-$(PROBE_PROJECT_TOOL): Linux/Bootstrap/MakeProbeProject.cpp
+$(PROBE_PROJECT_TOOL): Linux/Bootstrap/MakeProbeProject.cpp Linux/Fixtures/ProbeSources.inc
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
 
@@ -61,6 +61,7 @@ $(eval $(call probe_project,MemInitProbe,Mem32DevInit Mem32DevIns BIOSTotalMem,$
 $(eval $(call probe_project,CPUInitProbe,CPUStructInit TaskDel,$(PROCESSOR_TEST_ISO)))
 $(eval $(call probe_project,MainInitProbe,SysGlblsInit SysGrInit TimersInit KMain,$(PROCESSOR_TEST_ISO)))
 $(eval $(call probe_project,LoadEntryProbe,LoadOneImport LoadPass1 LoadKernel,$(PROCESSOR_TEST_ISO)))
+$(eval $(call probe_project,KernelLabelProbe,LoadKernel,$(PROCESSOR_TEST_ISO)))
 $(eval $(call probe_project,KeyDevInitProbe,KeyDevInit KDRawPutKey KDRawPutS KDInputFilterPutKey KDInputFilterPutS,$(PROCESSOR_TEST_ISO)))
 $(eval $(call probe_project,CtrlAltProbe,CtrlAltDel CtrlAltC CtrlAltD CtrlAltF CtrlAltM CtrlAltN CtrlAltT CtrlAltV CtrlAltX,$(PROCESSOR_TEST_ISO)))
 $(eval $(call probe_project,ScanBuildProbe,KbdBuildSC KbdHndlr,$(PROCESSOR_TEST_ISO)))
@@ -77,6 +78,12 @@ $(eval $(call probe_project,SortEntryProbe,QSort2a QSort2b,$(STRINGS_TEST_ISO) $
 $(eval $(call probe_project,SegEntryProbe,HasLower HashFunSegFind FunSegCacheAdd FunSegCacheFind StrPrintFunSeg,$(STRINGS_TEST_ISO) $(STARTUP_TEST_ISO)))
 BOOT_PROBE_FILES += $(addprefix Linux/Fixtures/,LateImportDecls.HC ShortJumpForward.HC ShortJumpBackward.HC BinFileMissing.HC BinFileMalformed.HC)
 BOOT_CFG_TEST_MEDIA := $(addprefix $(BUILD)/,kernel-cfg-test.iso kernel-cfg-ide-test.iso kernel-cfg-explicit-ide-test.iso)
+
+PROBE_SOURCES := $(BUILD)/Linux/ProbeSources.BIN
+$(PROBE_SOURCES): $(PROBE_PROJECT_TOOL)
+	$< --sources $@
+
+BOOT_PROBE_FILES += $(PROBE_SOURCES)
 
 $(ISO) $(BOOT_TEST_MEDIA): $(ADAM_STARTUP_SOURCES) $(ADAM_STARTUP_DOCS) $(GOD_VOCAB) Adam/MakeAdam.mk
 $(BOOT_TEST_MEDIA): $(BOOT_PROBE_LISTS) $(BOOT_PROBE_FILES) Linux/MakeBootMedia.mk
@@ -96,6 +103,7 @@ PROCESSOR_FILES += Linux/Fixtures/MemInitProbe.HC
 PROCESSOR_FILES += Linux/Fixtures/CPUInitProbe.HC
 PROCESSOR_FILES += Linux/Fixtures/MainInitProbe.HC
 PROCESSOR_FILES += Linux/Fixtures/LoadEntryProbe.HC
+PROCESSOR_FILES += Linux/Fixtures/KernelLabelProbe.HC
 $(FRAME_PTR_TEST_ISO): $(FRAME_PTR_FILES)
 $(FRAME_PTR_TEST_ISO): private PROBE_INPUTS := $(FRAME_PTR_FILES)
 $(PROCESSOR_TEST_ISO): $(PROCESSOR_FILES)

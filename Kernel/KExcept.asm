@@ -1,12 +1,39 @@
 %include "Kernel/KernelA.inc"
 
 GLOBAL SysTryHC,ThrowHC,TestExcept,RaiseHolyC
+GLOBAL _TEST_EXCEPT,_TAKE_EXCEPT,_SAVE_EXCEPT_REGS
 GLOBAL CallHolyC0Checked,CallHolyC1Checked,CallHolyC2Checked,CallHolyC3Checked,CallHolyC4Checked
 GLOBAL CallHolyC1ResultChecked
 EXTERN SysTryCpp,SysUntryCpp,ThrowCpp,ThrowNativeCpp,CallHolyC0,CallHolyC1,CallHolyC2,CallHolyC3,CallHolyC4
 
 SECTION .text
 BITS 64
+
+_TEST_EXCEPT:
+	XOR	RAX,RAX
+	MOV	RAX,[FS:RAX+CTask_LAST_EXCEPT]
+	JMP	TestExcept.restore
+
+_TAKE_EXCEPT:
+	XOR	RAX,RAX
+	MOV	RAX,[FS:RAX+CTask_LAST_EXCEPT]
+	MOV	RSP,[RAX+CExcept_RSP]
+	JMP	QWORD [RAX+CExcept_HNDLR_UNTRY]
+
+_SAVE_EXCEPT_REGS:
+	PUSH	RBP
+	MOV	RBP,RSP
+	MOV	RAX,[RBP+16]
+	MOV	[RAX+CExcept_RSI],RSI
+	MOV	[RAX+CExcept_RDI],RDI
+	MOV	[RAX+CExcept_R10],R10
+	MOV	[RAX+CExcept_R11],R11
+	MOV	[RAX+CExcept_R12],R12
+	MOV	[RAX+CExcept_R13],R13
+	MOV	[RAX+CExcept_R14],R14
+	MOV	[RAX+CExcept_R15],R15
+	POP	RBP
+	RET	8
 
 SysTryHC:
 	PUSH	RBP
@@ -24,14 +51,8 @@ SysTryHC:
 	MOV	[RSP+CExcept_RBP],RAX
 	MOV	RAX,[RBP-8]
 	MOV	[RSP+CExcept_RFLAGS],RAX
-	MOV	[RSP+CExcept_RSI],RSI
-	MOV	[RSP+CExcept_RDI],RDI
-	MOV	[RSP+CExcept_R10],R10
-	MOV	[RSP+CExcept_R11],R11
-	MOV	[RSP+CExcept_R12],R12
-	MOV	[RSP+CExcept_R13],R13
-	MOV	[RSP+CExcept_R14],R14
-	MOV	[RSP+CExcept_R15],R15
+	PUSH	RSP
+	CALL	_SAVE_EXCEPT_REGS
 	MOV	RDI,RSP
 	CALL	SysTryCpp
 	TEST	AL,AL
@@ -85,6 +106,7 @@ TestExcept:
 	MOV	RAX,RDI
 	LEA	RDX,[REL .returned]
 	PUSH	RDX
+.restore:
 	MOV	RBP,[RAX+CExcept_RBP]
 	MOV	RSI,[RAX+CExcept_RSI]
 	MOV	RDI,[RAX+CExcept_RDI]

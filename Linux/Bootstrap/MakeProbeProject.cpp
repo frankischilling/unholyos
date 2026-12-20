@@ -8,6 +8,17 @@
 // source, and both paths call the same entry points.
 int main(int argc,char **argv)
 {
+  if (argc==3 && std::string(argv[1])=="--sources") {
+    constexpr char inputs[]=
+#define PROBE_SOURCE(name,text) text "\0"
+#include "../Fixtures/ProbeSources.inc"
+#undef PROBE_SOURCE
+    ;
+    std::ofstream output(argv[2],std::ios::binary);
+    output.write(inputs,sizeof(inputs)-1);
+    output.close();
+    return output ? 0 : 1;
+  }
   if (argc<4)
     return 1;
   std::ifstream input(argv[1],std::ios::binary);

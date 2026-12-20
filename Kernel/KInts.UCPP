@@ -51,8 +51,8 @@ extern "C" bool IntInit1()
 
 extern "C" {
 void IntDivZero();
-void IntMPCrash();
-void IntWake();
+extern uint32_t INT_MP_CRASH_ADDR;
+void INT_WAKE();
 void IRQ_TIMER();
 void INT_FAULT();
 [[noreturn]] void SysHlt();
@@ -104,8 +104,8 @@ extern "C" void IntInit2()
     IntEntrySet(i, reinterpret_cast<void (*)()>(faults + 7 * i), IDTET_IRQ, 0);
   IntEntrySet(I_NMI, SysHlt, IDTET_IRQ, 0);
   IntEntrySet(I_TIMER, IRQ_TIMER, IDTET_IRQ, 0);
-  IntEntrySet(I_MP_CRASH, IntMPCrash, IDTET_IRQ, 0);
-  IntEntrySet(I_WAKE, IntWake, IDTET_IRQ, 0);
+  IntEntrySet(I_MP_CRASH,reinterpret_cast<void (*)()>(INT_MP_CRASH_ADDR),IDTET_IRQ,0);
+  IntEntrySet(I_WAKE,INT_WAKE,IDTET_IRQ,0);
   IntEntrySet(I_DBG, reinterpret_cast<void (*)()>(faults + 7 * I_DBG),
               IDTET_IRQ, 0);
   SetRFlags(flags);
