@@ -1879,8 +1879,9 @@ private:
               String(def[8],def[3] ? &value : nullptr);
               if (link.starts_with("FL:::/Kernel/KernelA.HH,")) {
                 kernel_header.CheckSource(kernel_lines,name,link,help,value,def);
-              } else if (link.starts_with("FL:::/Adam/ABlkDev/DskPrt.HC,")) {
-                DiskHeaders::PartitionDefine(vm,def,disk_symbols);
+              } else if (link.starts_with("FL:::/Adam/ABlkDev/DskPrt.HC,") ||
+                         link.starts_with("FL:::/Adam/Opt/Utils/Diff.HC,") || link.starts_with("FL:::/Adam/Opt/Utils/Find.HC,")) {
+                DiskHeaders::DiskDefine(vm,def,disk_symbols);
               } else if (link.starts_with(ControlHeaders::source)) {
                 Check(uint32_t(def[2])==HTT_DEFINE_STR && !def[9] && def[10]==UINT64_MAX,
                       "Invalid control define");

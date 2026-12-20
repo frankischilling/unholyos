@@ -1049,18 +1049,24 @@ static void VerifyDocLinks(const CFiles &dvd)
             adapter && std::string_view(adapter).starts_with(base+".asm,"),
             "Wrong native implementation for "+name);
   };
-  for (const char *name:{"Diff","ZipRep"})
+  for (const char *name:{"PopUpDiffMenu","DiffEntriesCompare","DiffSel","DiffSub","DiffBins","ZRepCompare",
+                         "Diff","ZipRep"})
     adapter_source(name,"Adam/Opt/Utils/Diff");
-  for (const char *name:{"Find","FileOcc"})
+  for (const char *name:{"PopUpFindMenu","FindFile",
+                         "Find","FileOcc"})
     adapter_source(name,"Adam/Opt/Utils/Find");
   for (const char *name:{"LineRep1","LineRep2","LineRep","SizeRep1","SizeRep2","SizeRep"})
     adapter_source(name,"Adam/Opt/Utils/LineRep");
-  adapter_source("LinkChk","Adam/Opt/Utils/LinkChk");
-  for (const char *name:{"Merge","NewFiles"})
+  for (const char *name:{"LinkChkDoc","LinkChkFile","LinkChk"})
+    adapter_source(name,"Adam/Opt/Utils/LinkChk");
+  for (const char *name:{"MGFind","Merge2",
+                         "Merge","NewFiles"})
     adapter_source(name,"Adam/Opt/Utils/Merge");
-  for (const char *name:{"Sort","Words","LongLines","SU","S2T"})
+  for (const char *name:{"DEPtrCompare","DocWordsFile","LongLinesFile","SUFile",
+                         "Sort","Words","LongLines","SU","S2T"})
     adapter_source(name,"Adam/Opt/Utils/StrUtils");
-  for (const char *name:{"CursorRem","Collapse","DocOpt"})
+  for (const char *name:{"CursorRemFile","CollapseFile","DocOptEntry","DocOptDoc","DocOptFile","DocOptLst",
+                         "CursorRem","Collapse","DocOpt"})
     adapter_source(name,"Adam/Opt/Utils/DocUtils");
   for (const char *name:{"ProfTimerInt","Prof","ProfCompare","ProfRep"})
     adapter_source(name,"Adam/Opt/Utils/Profiler");
@@ -1068,7 +1074,7 @@ static void VerifyDocLinks(const CFiles &dvd)
   for (const char *name:{"TOSStaffIns","TOSStdIns"})
     adapter_source(name,"Adam/Opt/Utils/TOS");
   adapter_source("ToDolDoc","Adam/Opt/Utils/ToDolDoc");
-  for (const char *name:{"Doc2TXT","ToTXT"})
+  for (const char *name:{"TXTPutS","Doc2TXT","ToTXT"})
     adapter_source(name,"Adam/Opt/Utils/ToTXT");
   for (const char *name:{"ChkDskConfirm","RedSeaChkDskLst","RedSeaChkDsk",
                          "FAT32ChkDskLst","FAT32ChkDsk","DskChk","RedSeaDrvView",

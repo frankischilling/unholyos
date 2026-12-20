@@ -13,22 +13,24 @@ constexpr uint64_t FIND_FLAGS = FUF_IGNORE | FUF_ALL | FUF_WHOLE_LABELS |
                                 FUF_WHOLE_LABELS_BEFORE |
                                 FUF_WHOLE_LABELS_AFTER;
 
-constexpr int64_t FND_REPLACE = 0, FND_ALL = 2, FND_ED = 3, FND_ABORT_FILE = 4,
-                  FND_SKIP_FILE = 5;
+enum : int64_t
+{
+  FND_REPLACE,FND_SKIP,FND_ALL,FND_ED,FND_ABORT_FILE,FND_SKIP_FILE
+};
 
-static int64_t PopUpFindMenu()
+extern "C" int64_t PopUpFindMenuCpp()
 {
   auto *doc = DocNewCpp(nullptr, nullptr);
   if (!doc)
     return DOCM_CANCEL;
   static constexpr char buttons[] =
-      "$CM+LX,2,4$$BT,\"REPLACE\",LE=0$"
-      "$CM+LX,22,0$$BT,\"SKIP\",LE=1$"
-      "$CM+LX,2,4$$BT,\"ALL\",LE=2$"
+      "$CM+LX,2,4$$BT,\"REPLACE\",LE=FND_REPLACE$"
+      "$CM+LX,22,0$$BT,\"SKIP\",LE=FND_SKIP$"
+      "$CM+LX,2,4$$BT,\"ALL\",LE=FND_ALL$"
       "$CM+LX,22,0$$BT,\"ABORT ALL\",LE=DOCM_CANCEL$"
-      "$CM+LX,2,4$$BT,\"EDIT\",LE=3$"
-      "$CM+LX,22,0$$BT,\"ABORT FILE\",LE=4$"
-      "$CM+LX,2,4$$BT,\"SKIP FILE\",LE=5$\n";
+      "$CM+LX,2,4$$BT,\"EDIT\",LE=FND_ED$"
+      "$CM+LX,22,0$$BT,\"ABORT FILE\",LE=FND_ABORT_FILE$"
+      "$CM+LX,2,4$$BT,\"SKIP FILE\",LE=FND_SKIP_FILE$\n";
   DocPutS(*doc, buttons, sizeof(buttons) - 1);
   const auto i = PopUpMenuCpp(doc, 0);
   DocDelCpp(doc);
@@ -53,8 +55,8 @@ static void FindWrite(CDoc *doc)
   PrintCpp("Wrote:%s\n", 1, args);
 }
 
-static int64_t FindFile(const char *needle_str, const char *haystack_filename,
-                        uint64_t &fuf_flags, const char *replace_text)
+extern "C" int64_t FindFileCpp(const char *needle_str,const char *haystack_filename,
+                               uint64_t &fuf_flags,const char *replace_text)
 {
   auto *doc =
       DocReadCpp(haystack_filename, DOCF_PLAIN_TEXT_TABS | DOCF_NO_CURSOR);
@@ -71,7 +73,7 @@ static int64_t FindFile(const char *needle_str, const char *haystack_filename,
   const auto plen = StrLen(needle_str),
              rlen = replace_text ? StrLen(replace_text) : 0;
   int64_t cnt = 0;
-  bool write_this_file = false, cont = true;
+  bool write_this_file=false,cont=!(fuf_flags&FUF_CANCEL);
   auto *doc_e = doc->head.next;
   while (doc_e != &doc->head && cont) {
     if (doc_e->Type() == DOCT_TEXT) {
@@ -92,7 +94,7 @@ static int64_t FindFile(const char *needle_str, const char *haystack_filename,
           continue;
         }
 
-        const auto i = fuf_flags & FUF_ALL ? FND_ALL : PopUpFindMenu();
+        const auto i = fuf_flags & FUF_ALL ? FND_ALL : PopUpFindMenuCpp();
         if (i == FND_ALL)
           fuf_flags |= FUF_ALL;
         else if (i < 0 || i == FND_ABORT_FILE) {
@@ -173,7 +175,7 @@ extern "C" int64_t FindCpp(const char *needle_str, const char *files_find_mask,
   int64_t cnt = 0;
   for (auto *tmpde = tmpde1; tmpde && !(fuf_flags & FUF_CANCEL);
        tmpde = tmpde->next)
-    cnt += FindFile(needle_str, tmpde->full_name, fuf_flags, replace_text);
+    cnt += FindFileCpp(needle_str, tmpde->full_name, fuf_flags, replace_text);
   DirTreeDelCpp(tmpde1);
   return cnt;
 }

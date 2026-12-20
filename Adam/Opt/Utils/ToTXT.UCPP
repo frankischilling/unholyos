@@ -5,7 +5,7 @@ extern "C" CTaskSettings *SettingsPushCpp(CTask *task, int64_t flags);
 extern "C" void SettingsPopCpp(CTask *task, int64_t flags);
 
 // Based on Terry A. Davis's Adam/Opt/Utils/ToTXT.HC.
-static void TXTPutS(CDoc *doc, const char *st, int64_t &col)
+extern "C" void TXTPutSCpp(CDoc *doc, const char *st, int64_t &col)
 {
   if (!st)
     return;
@@ -67,7 +67,7 @@ extern "C" CDoc *Doc2TXTCpp(CDoc *doc_in)
     if (doc_e->de_flags & DOCEF_SKIP)
       continue;
     while (y < doc_e->y) {
-      TXTPutS(doc_out, "\n", col);
+      TXTPutSCpp(doc_out, "\n", col);
       y++;
       col = 0;
       line_has_html_code = false;
@@ -87,25 +87,25 @@ extern "C" CDoc *Doc2TXTCpp(CDoc *doc_in)
     }
     if (no_bwd && !(type == DOCT_NEW_LINE && line_has_html_code))
       while (col < doc_e->x)
-        TXTPutS(doc_out, " ", col);
+        TXTPutSCpp(doc_out, " ", col);
 
     switch (type) {
     case DOCT_TEXT:
-      TXTPutS(doc_out, doc_e->tag, col);
+      TXTPutSCpp(doc_out, doc_e->tag, col);
       break;
     case DOCT_TAB:
-      TXTPutS(doc_out, "\t", col);
+      TXTPutSCpp(doc_out, "\t", col);
       break;
     case DOCT_HTML_CODE:
     case DOCT_SPRITE:
       break;
     default:
       if (doc_e->de_flags & DOCEF_TAG)
-        TXTPutS(doc_out, doc_e->tag, col);
+        TXTPutSCpp(doc_out, doc_e->tag, col);
     }
   }
   while (y < doc_e->y) {
-    TXTPutS(doc_out, "\n", col);
+    TXTPutSCpp(doc_out, "\n", col);
     y++;
     col = 0;
   }

@@ -633,6 +633,12 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:PF_ARRAY_CNT","Adam/Opt/Utils/Profiler.HC");
   for (const auto &entry:ReportHeaders::globals)
     verify_source(std::string("MN:")+entry.name,"Adam/Opt/Utils/Profiler.HC");
+  test.vm.ResetDeadline(90s);
+  for (const auto &entry:DiskHeaders::utility_defines) {
+    const std::string path=entry.source;
+    verify_source(std::string("MN:")+entry.name,"Adam/Opt/Utils/"+path.substr(0,path.find(',')));
+  }
+  test.vm.ResetDeadline(90s);
   for (const auto &entry:DiskHeaders::reports) {
     const std::string path=entry.source;
     verify_source(std::string("MN:")+entry.name,"Adam/Opt/Utils/"+path.substr(0,path.find(',')));
