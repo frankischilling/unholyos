@@ -222,6 +222,7 @@ static void PrintBootUsage(const char *program)
             << " --ata-write|--ata-retry-read|--ata-retry-write qemu image.iso disk.img\n"
             << " --atapi-retry-read[-reference] qemu image.iso capture-dir\n"
             << " --dictionary-generator[-reference|-holyc][-check] qemu image.iso disk.img [capture-dir]\n"
+            << " --menu-commands[-reference] qemu image.iso [capture-dir]\n"
             << " --menu-diagnostic[-reference] qemu image.iso [capture-dir]\n"
             << " --compiler-diagnostic[-reference] qemu image.iso [capture-dir]\n"
             << " --extern-import-option[-reference] qemu image.iso [capture-dir]\n"

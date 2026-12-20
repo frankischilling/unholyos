@@ -214,7 +214,12 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:LexSkipBuffered","Compiler/Lex.UCPP");
   verify_source("MN:CRILex","Adam/DolDoc/DocCodeToolsLex.UCPP");
   verify_source("MN:EdRIExp","Adam/DolDoc/DocCodeToolsLex.UCPP");
-  verify_source("MN:MenuNewSub","Adam/MenuParse.UCPP");
+  test.vm.ResetDeadline(90s);
+  for (const char *name:{"MenuTask","sys_cur_submenu_entry","MenuSubEntryFind","MenuEntryFind",
+                         "MenuNewSub","MenuNew","MenuFile","MenuDelSub","MenuDel","MenuEntryWidth",
+                         "MenuPush","MenuFilePush","MenuPop","DrawMenu"})
+    verify_source(std::string("MN:")+name,"Doc/Source/Adam/Menu.HC.Z");
+  verify_source("FF:::/Adam/MenuParse.UCPP,MenuNewSub","Adam/MenuParse.UCPP");
   for (const char *name:{"DocWordWrapDel","DocRecalcXY","DocSplitTag",
                          "DocWordWrapAdd","DocTmpAttr","DocRecalc"})
     verify_source(std::string("MN:")+name,"Doc/Source/Adam/DolDoc/DocRecalc.HC.Z");
