@@ -4,7 +4,7 @@ U0 PhotoBooth()
 {
   I64 ch,n,last=0;
   Bool save=FALSE;
-  U8 *buf=MAlloc(MAC_FRAME_BYTES);
+  U8 *path="~/Booth.BMP",*buf=MAlloc(MAC_FRAME_BYTES);
   if (!buf) return;
   if (WebCamStart(TRUE)) {
     while (TRUE) {
@@ -19,9 +19,10 @@ U0 PhotoBooth()
     }
     WebCamStop;
     if (save) {
-      if (WebCamSave("~/Booth.BMP",buf,MAC_FRAME_BYTES))
-        "Saved ~/Booth.BMP\n";
-      else
+      if (WebCamSave(path,buf,MAC_FRAME_BYTES)) {
+        "Saved %s\n",path;
+        DocBMP(,path);
+      } else
         "Save failed. Check for an existing Booth.BMP.\n";
     } else
       "No picture saved.\n";
