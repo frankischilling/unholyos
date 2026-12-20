@@ -9805,6 +9805,15 @@ the position and pending character when it reaches the end of an include.
 `LexDocRead` reads a source document. Inside quotes, `LexDollar` builds
 the escaped text and the document reader sets the source position.
 
+As in Terry A. Davis's `Compiler/Lex.HC`, `#help_index` uses
+`LexExtStr` with `lex_next` clear. A single title takes ownership of
+the token buffer. A backslash joins another literal while a space leaves
+the next string for the parser. The HolyC entry in `Compiler/LexLib.UCPP`
+propagates a compiler error while reading the next token before writing
+the caller's length. `LexIndexProbe.HC` checks the continued index from
+`Adam/DolDoc/DocFile.HC`, a supplemental sound title, empty and embedded
+zero bytes, and the error after two joined strings.
+
 `LexInStr` reserves the last byte of each buffer and counts the terminator
 only in the final chunk. Ordinary bytes go straight into the buffer.
 The lexer allocates a short string once and grows a temporary buffer for

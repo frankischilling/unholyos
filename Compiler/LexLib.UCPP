@@ -65,22 +65,24 @@ extern "C" void LexPopNoRestoreCpp(CCmpCtrl &cc)
   Free(tmpf);
 }
 
-static int64_t LexExtStrNext(CCmpCtrl &cc, bool lex_next)
+static int64_t LexExtStrNext(CCmpState &state,bool lex_next)
 {
+  auto &cc=state.cc;
   if (lex_next || LexGetChar(cc)=='\\')
-    return Lex(cc);
+    return Lex(state);
   cc.flags|=CCF_USE_LAST_U16;
   return TK_EOF;
 }
 
-char *LexExtStr(CCmpCtrl &cc, size_t &size, bool lex_next)
+char *LexExtStr(CCmpState &state,size_t &size,bool lex_next)
 {
+  auto &cc=state.cc;
   auto *first = const_cast<char *>(cc.cur_str);
   size = cc.cur_str_len;
   cc.cur_str = nullptr;
   if (cc.token != TK_STR)
     return first;
-  auto token=LexExtStrNext(cc,lex_next);
+  auto token=LexExtStrNext(state,lex_next);
   if (token == TK_ERROR) {
     Free(first);
     return nullptr;
@@ -98,7 +100,7 @@ char *LexExtStr(CCmpCtrl &cc, size_t &size, bool lex_next)
       return nullptr;
     Free(const_cast<char *>(cc.cur_str));
     cc.cur_str = nullptr;
-    if ((token=LexExtStrNext(cc,lex_next)) == TK_ERROR)
+    if ((token=LexExtStrNext(state,lex_next)) == TK_ERROR)
       return nullptr;
   }
   if (!text.Put(0))
@@ -107,10 +109,26 @@ char *LexExtStr(CCmpCtrl &cc, size_t &size, bool lex_next)
   return text.TakeString();
 }
 
+char *LexExtStr(CCmpCtrl &cc,size_t &size,bool lex_next)
+{
+  CCmpState state{cc};
+  return LexExtStr(state,size,lex_next);
+}
+
 extern "C" char *LexExtStrCpp(CCmpCtrl &cc, int64_t *len, uint8_t lex_next)
 {
+  CCmpState state{cc};
+  state.linked_parser=true;
+  const auto errors=cc.error_cnt;
   size_t size;
-  auto *text=LexExtStr(cc,size,lex_next);
+  auto *text=LexExtStr(state,size,lex_next);
+  // Lex can fail while fetching the token after the last string.
+  if (state.jit_exception || cc.error_cnt!=errors) {
+    Free(text);
+    if (state.jit_exception)
+      RethrowHolyC();
+    RaiseHolyC(COMPILER_ERROR);
+  }
   if (len)
     *len=size;
   return text;
