@@ -1,5 +1,6 @@
 #include "KernelB.UHPP"
 #include "KernelC.UHPP"
+#include "KCfgBoot.UHPP"
 #include "BootEFI.UHPP"
 #include "SerialDev/KUSB.UHPP"
 #include "SerialDev/Keyboard.UHPP"
@@ -259,8 +260,10 @@ extern "C" void KMainCpp()
   if (BootAHCI())
     BootPutS("Mounting SATA boot partition");
   adam_task->cur_dv = BlkDevsInitAll();
-  if (BootAHCI() && !adam_task->cur_dv) {
-    BootCompilerError("Could not mount the SATA boot partition");
+  // KMain.HC reaches RLF_BLKDEV only after DskChg(':') succeeds.
+  if (!adam_task->cur_dv && (BootAHCI() || kcfg_devices[0].let)) {
+    BootCompilerError(BootAHCI()?"Could not mount the SATA boot partition":
+                                 "Could not mount the configured boot drive");
     return;
   }
   if (adam_task->cur_dv) {

@@ -36,13 +36,18 @@ static void Disk(const fs::path &dir,const fs::path &image)
 
 int main(int argc,char **argv)
 try {
-  if (argc<4 || argc>5)
-    throw std::runtime_error("Usage: VMware dvd|stock|disk image vm-directory [paste-pipe-name]");
+  if (argc<4 || argc>6)
+    throw std::runtime_error("Usage: VMware dvd|stock|disk image vm-directory [paste-pipe-name [dvd-ide-slot]]");
   const std::string mode=argv[1];
   const bool disk=mode=="disk";
   if (!disk && mode!="dvd" && mode!="stock")
     throw std::runtime_error("Unknown VMware boot medium");
-  const std::string pipe=argc==5 ? argv[4] : "";
+  const std::string slot=argc==6 ? argv[5] : "1:0";
+  if ((disk && argc==6) ||
+      (slot!="0:0" && slot!="0:1" && slot!="1:0" && slot!="1:1"))
+    throw std::runtime_error("DVD IDE slot must be 0:0, 0:1, 1:0 or 1:1 in dvd or stock mode");
+  const auto dvd="ide"+slot+".";
+  const std::string pipe=argc>=5 ? argv[4] : "";
   if (!pipe.empty() && (mode=="stock" ||
       pipe.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_")!=pipe.npos))
     throw std::runtime_error("Supply a local pipe name for an UnholyOS VM");
@@ -58,7 +63,7 @@ try {
       throw std::runtime_error("Incomplete VM directory. Choose a fresh VMWARE_DIR");
     if (!disk) {
       std::ifstream in(config);
-      const std::string key="ide1:0.fileName = \"";
+      const auto key=dvd+"fileName = \"";
       std::string line,medium;
       while (std::getline(in,line))
         if (line.starts_with(key) && line.rfind('"')>key.size())
@@ -66,7 +71,7 @@ try {
       std::replace(medium.begin(),medium.end(),'\\','/');
       std::error_code ec;
       if (medium.empty() || !fs::equivalent(dir/medium,image,ec))
-        throw std::runtime_error("Existing VM uses a different DVD. Choose a fresh VMWARE_DIR");
+        throw std::runtime_error("Existing VM uses a different DVD or IDE slot. Choose a fresh VMWARE_DIR");
     }
     if (!pipe.empty()) {
       std::ifstream in(config);
@@ -119,10 +124,10 @@ try {
          "ide0:0.deviceType = \"disk\"\n"
          "bios.bootOrder = \"hdd\"\n";
   else
-    vmx+="ide1:0.present = \"TRUE\"\n"
-         "ide1:0.fileName = \""+iso+"\"\n"
-         "ide1:0.deviceType = \"cdrom-image\"\n"
-         "ide1:0.startConnected = \"TRUE\"\n"
+    vmx+=dvd+"present = \"TRUE\"\n"+
+         dvd+"fileName = \""+iso+"\"\n"+
+         dvd+"deviceType = \"cdrom-image\"\n"+
+         dvd+"startConnected = \"TRUE\"\n"
          "bios.bootOrder = \"cdrom\"\n";
   Write(config,vmx);
   std::cout<<"Created "<<config<<'\n';

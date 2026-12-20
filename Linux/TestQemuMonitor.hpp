@@ -54,12 +54,18 @@ class CMonitor
   };
 
 public:
+  static CMonitor EmptyPrimaryDVD(const char *qemu,const fs::path &iso,const fs::path &dir)
+  {
+    return CMonitor(qemu,iso,dir,"pc","512",false,{},false,true,false,{},"1",{},
+                    false,false,true);
+  }
+
   CMonitor(const char *qemu, const fs::path &iso, const fs::path &dir,
            const char *machine, const char *memory, bool secondary_slave,
            const fs::path &disk={}, bool persistent_disk=false, bool debugcon=false,
            bool allow_reboot=false, const fs::path &disk_fault={},
            const char *cpus="1", const fs::path &optical_fault={},
-           bool serial_socket=false, bool paste_socket=false)
+           bool serial_socket=false, bool paste_socket=false,bool empty_primary=false)
       : sockets(debugcon || serial_socket || paste_socket),deadline(Clock::now() + 30s)
   {
     std::string image = iso.empty() ? std::string{} : fs::absolute(iso).string();
@@ -79,7 +85,10 @@ public:
     const auto *optical_option = optical_fault.empty() ? "-cdrom" : "-drive";
     const auto *optical_value = optical_fault.empty() ? image.c_str() : drive.c_str();
     std::string ata="file=";
-    if (!disk.empty()) {
+    if (empty_primary) {
+      Check(disk.empty() && !iso.empty() && debugcon,"Conflicting primary IDE test media");
+      ata="if=ide,index=0,media=cdrom";
+    } else if (!disk.empty()) {
       auto image_path = fs::absolute(disk).string();
       if (!disk_fault.empty())
         image_path = "blkdebug:" + fs::absolute(disk_fault).string() + ':' + image_path;
@@ -138,7 +147,7 @@ public:
                static_cast<char *>(nullptr));
         _exit(127);
       }
-      if (debugcon && !disk.empty()) {
+      if (debugcon && (!disk.empty() || empty_primary)) {
         execlp(qemu, qemu, "-machine", machine, "-cpu", "qemu64", "-smp", cpus, "-m", memory,
                "-rtc", rtc, "-boot", "d", optical_option, optical_value, "-drive", ata.c_str(),
                "-display", "none", "-monitor", "none", "-serial", serial.c_str(),
