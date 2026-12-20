@@ -97,6 +97,12 @@ cursor. Edits outside the backing range are ignored. `DocHex.UCPP` and
 `DocPutSExtras.UCPP` run in the loaded compiler module to keep the kernel below
 the relocated DVD loader.
 
+The seven output and dump functions from `Adam/DolDoc/DocPutS.HC`
+carry their definition lines and help indexes. `DocD` is public and
+`DocDump` stays local to Adam. Their earlier declarations in `AExts.HC`
+leave the definitions visible. The three variadic print functions keep
+the two named arguments before the HolyC argument count and values.
+
 The distribution includes Terry A. Davis's original `Demo/Graphics/SpriteRaw.HC`
 from the pinned source. It matches the stock DVD's 808-byte uncompressed file.
 `make test-sprite-raw` runs it from the ISO and checks the raster produced by
@@ -5881,6 +5887,14 @@ locking, accounting, and owner fields of `CHeapCtrl`. These declarations
 use the original HolyC types and the existing `_MSIZE` and `_MSIZE2`
 adapters. Assertions pin the shared record size and offsets; the rest
 of the heap-control record's metadata remains incomplete.
+
+`Kernel/KernelC.HH` declares the 17 character bitmaps in Terry A. Davis's
+`Kernel/StrA.HC` as public arrays of 16 unsigned 32-bit words. Each
+`char_bmp_*` name points to the same 64 bytes that the kernel and lexer
+use. The compiler records the array dimension and the `Char/BitMaps`
+help index. The source links open the corresponding definitions in
+`StrA.HC`. `Linux/Fixtures/CharMapProbe.HC` checks the declarations,
+word indexing, array sizes and the two lexer choices for `@`.
 
 `Kernel/StrA.UCPP` implements `Spaces2Tabs`, `StrUtil`, the first and last
 marker operations, and `StrFind` in reference order. `Kernel/StrA.asm`

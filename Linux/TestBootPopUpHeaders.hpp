@@ -5,6 +5,8 @@
 // Declaration lines in Terry A. Davis's Adam/DolDoc sources.
 namespace PopUpHeaders {
 constexpr char ViewOutput[]="DolDoc/Output;StdOut/DolDoc";
+constexpr char HexOutput[]="Debugging/Dump;DolDoc/Cmd Line (Typically);"
+                           "Cmd Line (Typically);DolDoc/Output;StdOut/DolDoc";
 constexpr char FileInput[]="DolDoc/Input;File/FileNames;StdIn/DolDoc";
 constexpr char DocMisc[]="DolDoc";
 constexpr char ListInput[]="DolDoc/Input;Char/Lists;StdIn/DolDoc";
@@ -13,6 +15,13 @@ constexpr char DocInput[]="DolDoc/Input;StdIn/DolDoc";
 constexpr char DocJob[]="Job/Exe;Task/Job/Exe;Compiler";
 
 constexpr JobHeaders::CBinding bindings[]{
+    {"DocPrint","DocPutS.HC.Z,148",ViewOutput,FF_DOT_DOT_DOT,2,true},
+    {"DocPrintPartial","DocPutS.HC.Z,157",ViewOutput,FF_DOT_DOT_DOT,2,true},
+    {"DocPrintAtomic","DocPutS.HC.Z,232",ViewOutput,FF_DOT_DOT_DOT,2,true},
+    {"DocDump","DocPutS.HC.Z,251",ViewOutput,FF_RET1,2,false},
+    {"DocPutLine","DocPutS.HC.Z,272",ViewOutput,FF_RET1,2,true},
+    {"DocDm","DocPutS.HC.Z,312",HexOutput,FF_RET1,2,true},
+    {"DocD","DocPutS.HC.Z,325",HexOutput,FF_RET1,2,true},
     {"DocHighlight","DocHighlight.HC.Z,8","DolDoc/Misc",FF_RET1,4,false},
     {"DocCursor","DocRecalcLib.HC.Z,136",DocMisc,FF_RET1,2,true},
     {"DocHighlightCursor","DocRecalcLib.HC.Z,143",DocMisc,FF_RET1,2,true},

@@ -643,6 +643,8 @@ constexpr CTextProbe processor_services_probes[]{
      "Lex index ", "DONE", "Lex index 3F DONE\n",lex_compiler_exception},
     {"lex-tokens", "/LexTokenProbe.HC", "/LexTokenProbe.BIN.Z",
      "Lex tokens ", "DONE", "Lex tokens 1F FF 7 DONE\n",lex_compiler_exception},
+    {"char-maps", "/CharMapProbe.HC", "/CharMapProbe.BIN.Z",
+     "Character bitmaps ", "DONE", "Character bitmaps 17 F DONE\n"},
     {"print-callers", "/PrintCallerProbe.HC", "/PrintCallerProbe.BIN.Z",
      "Print callers", "DONE", "Print callers\n&PCD &PCC &PCB &PCA ERROR: Err 2A\n"
      "&PCD &PCC &PCB &PCA WARNING: Warn ok\nPrint callers DONE\n",
