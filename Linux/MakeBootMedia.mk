@@ -88,16 +88,20 @@ BOOT_PROBE_FILES += $(PROBE_SOURCES)
 
 # Time the HolyC calls in isolation. Only the test kernel writes the
 # results to the VM's serial port.
-$(BUILD)/MathLeafTime.LST: Linux/MakeBootMedia.mk
+$(BUILD)/MathLeafTime.LST $(BUILD)/LineTime.LST: Linux/MakeBootMedia.mk
 	mkdir -p $(@D)
-	printf '%s\n' MathLeafTime > $@
+	printf '%s\n' $(basename $(@F)) > $@
 
-$(BUILD)/math-time.iso: $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(PROBE_SOURCES) \
+$(BUILD)/math-time.iso: private TIME_PROBE := MathLeafTime
+$(BUILD)/math-time.iso: $(BUILD)/MathLeafTime.LST Linux/Fixtures/MathLeafTime.HC
+$(BUILD)/line-time.iso: private TIME_PROBE := LineTime
+$(BUILD)/line-time.iso: $(BUILD)/LineTime.LST Linux/Fixtures/LineTime.HC
+$(BUILD)/math-time.iso $(BUILD)/line-time.iso: $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(PROBE_SOURCES) \
 		$(COMPILER_RESOURCE) $(COMPILER_MODULE) $(ADAM_STARTUP_SOURCES) $(ADAM_STARTUP_DOCS) \
-		$(GOD_VOCAB) $(STARTUP_DOC) $(BUILD)/MathLeafTime.LST Linux/Fixtures/MathLeafTime.HC
+		$(GOD_VOCAB) $(STARTUP_DOC)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home \
-		--compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --file Linux/Fixtures/MathLeafTime.HC \
-		--file-at Linux/ProbeSources.BIN $(PROBE_SOURCES) --file-at Linux/ProbeFiles.LST $(BUILD)/MathLeafTime.LST
+		--compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --file Linux/Fixtures/$(TIME_PROBE).HC \
+		--file-at Linux/ProbeSources.BIN $(PROBE_SOURCES) --file-at Linux/ProbeFiles.LST $(BUILD)/$(TIME_PROBE).LST
 
 $(ISO) $(BOOT_TEST_MEDIA): $(ADAM_STARTUP_SOURCES) $(ADAM_STARTUP_DOCS) $(GOD_VOCAB) Adam/MakeAdam.mk
 $(BOOT_TEST_MEDIA): $(BOOT_PROBE_LISTS) $(BOOT_PROBE_FILES) Linux/MakeBootMedia.mk

@@ -17,11 +17,22 @@ constexpr CTextProbe doc_show_flags_probe{
     "doc-show-flags", "/DocShowFlagsProbe.HC", "", "Doc flags ",
     "DONE", "Doc flags 1BE 1BE 1BE 3FF 3 1BE F 1 -128 DONE\n", {}, true};
 
-static const CTextProbe *DocCallbackProbe(std::string_view mode)
+constexpr CTextProbe rect_probe{
+    "rect", "/RectProbe.HC", "", "Rectangle errors",
+    "Rectangle errors", "Rectangle errors 0\n", {}, true};
+constexpr CTextProbe curve_flags_probe{
+    "curve-flags", "/CurveFlagsProbe.HC", "", "Curve flags ",
+    "DONE", curve_flags_output, {}, true};
+
+static const CTextProbe *TextProgramProbe(std::string_view mode)
 {
   constexpr std::string_view suffix = "-reference";
   if (mode.ends_with(suffix))
     mode.remove_suffix(suffix.size());
+  if (mode == "--rect")
+    return &rect_probe;
+  if (mode == "--curve-flags")
+    return &curve_flags_probe;
   if (mode == "--doc-dbl-buf")
     return &doc_dbl_buf_probe;
   if (mode == "--doc-term-links")

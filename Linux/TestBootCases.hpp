@@ -65,6 +65,7 @@ static void VerifyGuestISO(const char *qemu, CMonitor &vm,
     CheckProgramOutput(boot, "/ArrowProbe.HC", arrow_output, '1');
     CheckProgramOutput(boot, "/ArcProbe.HC", arc_output, '1');
     CheckProgramOutput(boot, "/SplineProbe.HC", spline_output, '1');
+    CheckProgramOutput(boot, "/CurveFlagsProbe.HC", curve_flags_output, '1');
     CheckProgramOutput(boot, "/FloodFillProbe.HC", flood_fill_output, '1');
     CheckProgramOutput(boot, "/SpriteFloodProbe.HC", sprite_flood_output, '1');
     CheckProgramOutput(boot, "/TaskSettingsProbe.HC", task_settings_output,
@@ -282,6 +283,7 @@ static void TestBoot(const char *qemu, const fs::path &iso,
       CheckProgramOutput(output, "/ArrowProbe.HC", arrow_output, '1');
       CheckProgramOutput(output, "/ArcProbe.HC", arc_output, '1');
       CheckProgramOutput(output, "/SplineProbe.HC", spline_output, '1');
+      CheckProgramOutput(output, "/CurveFlagsProbe.HC", curve_flags_output, '1');
       CheckProgramOutput(output, "/FloodFillProbe.HC", flood_fill_output, '1');
       CheckProgramOutput(output, "/SpriteFloodProbe.HC", sprite_flood_output, '1');
       CheckProgramOutput(output, "/TaskSettingsProbe.HC", task_settings_output,

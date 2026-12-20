@@ -671,14 +671,14 @@ extern "C" bool Gr3BezierCpp(CDC *dc, const CD3I32 *ctrl)
   return Bezier3(dc ? dc : gr.dc, ctrl, GrLinePlot);
 }
 
-extern "C" bool Gr2BSplineCpp(CDC *dc, const CD3I32 *ctrl, int64_t cnt, bool closed)
+extern "C" bool Gr2BSplineCpp(CDC *dc, const CD3I32 *ctrl, int64_t cnt, uint64_t closed)
 {
-  return BSpline2(dc ? dc : gr.dc, ctrl, cnt, GrLinePlot, closed);
+  return BSpline2(dc ? dc : gr.dc, ctrl, cnt, GrLinePlot, uint8_t(closed) != 0);
 }
 
-extern "C" bool Gr3BSplineCpp(CDC *dc, const CD3I32 *ctrl, int64_t cnt, bool closed)
+extern "C" bool Gr3BSplineCpp(CDC *dc, const CD3I32 *ctrl, int64_t cnt, uint64_t closed)
 {
-  return BSpline3(dc ? dc : gr.dc, ctrl, cnt, GrLinePlot, closed);
+  return BSpline3(dc ? dc : gr.dc, ctrl, cnt, GrLinePlot, uint8_t(closed) != 0);
 }
 
 static bool GrFatLineRectRange(const CDC &dc,int64_t first,int64_t last,
@@ -702,14 +702,11 @@ static int64_t GrLineFat3(CDC *dc, const CD3I64 &p1, const CD3I64 &p2,
     return 0;
   int64_t dx = uint64_t(p2.x) - p1.x, dy = uint64_t(p2.y) - p1.y,
           dz = uint64_t(p2.z) - p1.z;
-  const auto adx = AbsI64(dx), ady = AbsI64(dy), adz = AbsI64(dz);
+  const int64_t adx = AbsI64(dx), ady = AbsI64(dy), adz = AbsI64(dz);
   const bool vertical = adx >= ady;
   const auto planar = vertical ? adx : ady;
   const bool z_axis = adz > planar;
-  const auto distance = z_axis ? adz : planar;
-  if (distance > INT64_MAX)
-    return 0;
-  const auto d = int64_t(distance);
+  const int64_t d = z_axis ? adz : planar;
   if (d) {
     dx = !z_axis && vertical ? (dx < 0 ? -GR_SCALE : GR_SCALE)
                              : GrFixed32(dx) / d;
@@ -741,7 +738,7 @@ static int64_t GrLineFat3(CDC *dc, const CD3I64 &p1, const CD3I64 &p2,
     return res;
   }
 
-  auto length = F64SqrtBits(F64FromI64(adx * adx + ady * ady));
+  auto length = F64SqrtBits(F64FromI64(uint64_t(adx) * adx + uint64_t(ady) * ady));
   auto span = F64ToI64(
       F64DivBits(F64MulBits(F64FromI64(width), length), F64FromI64(planar)),
       0x0C00);
@@ -1017,18 +1014,18 @@ extern "C" bool Gr3Bezier3Cpp(CDC *dc, const CD3I32 *ctrl)
 }
 
 extern "C" int64_t Gr2BSpline3Cpp(CDC *dc, const CD3I32 *ctrl, int64_t cnt,
-                                  bool closed)
+                                  uint64_t closed)
 {
-  return GrCurve3(dc, ctrl, cnt, closed,
+  return GrCurve3(dc, ctrl, cnt, uint8_t(closed) != 0,
                   [](CDC *d, const CD3I32 *p, int64_t count, bool loop) {
     return BSpline2(d, p, count, GrPlot3Cpp, loop);
   });
 }
 
 extern "C" bool Gr3BSpline3Cpp(CDC *dc, const CD3I32 *ctrl, int64_t cnt,
-                               bool closed)
+                               uint64_t closed)
 {
-  return GrCurve3(dc, ctrl, cnt, closed,
+  return GrCurve3(dc, ctrl, cnt, uint8_t(closed) != 0,
                   [](CDC *d, const CD3I32 *p, int64_t count, bool loop) {
     return BSpline3(d, p, count, GrPlot3Cpp, loop);
   });

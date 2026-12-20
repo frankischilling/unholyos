@@ -24,6 +24,7 @@ FATRecordProbe
 Fat32RejectProbe
 ArcProbe
 SplineProbe
+CurveFlagsProbe
 FloodFillProbe
 SpriteFloodProbe
 

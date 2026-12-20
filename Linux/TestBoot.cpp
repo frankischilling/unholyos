@@ -195,21 +195,10 @@ int main(int argc, char **argv)
                             "Window coverage errors", "Window coverage errors",
                             "Window coverage errors 0\n", {}, true});
   if ((argc == 4 || argc == 5) &&
-      (mode == "--rect" || mode == "--rect-reference"))
-    return TestTextProgram(argc, argv, mode.ends_with("-reference"),
-                           {"rect",
-                            "/RectProbe.HC",
-                            "",
-                            "Rectangle errors",
-                            "Rectangle errors",
-                            "Rectangle errors 0\n",
-                            {},
-                            true});
-  if ((argc == 4 || argc == 5) &&
       (mode == "--doc-plain-toggle" || mode == "--doc-plain-toggle-reference"))
     return TestDocPlainToggle(argc, argv, mode.ends_with("-reference"));
   if (argc == 4 || argc == 5) {
-    if (const auto *probe = DocCallbackProbe(mode))
+    if (const auto *probe = TextProgramProbe(mode))
       return TestTextProgram(argc, argv, mode.ends_with("-reference"), *probe);
   }
   if ((argc == 4 || argc == 5) &&

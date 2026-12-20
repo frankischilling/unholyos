@@ -2461,12 +2461,19 @@ the reference `_ARG` x87 instruction sequence.
 `GrLineCpp` follows `GrPrimatives.HC::GrLine` and clips an unbrushed,
 unit-step line before drawing. Solid lines use the 32.32 walk from
 `GrMath.HC::Line`, including its extra exact endpoint after truncation.
-For a unit step the dominant coordinate changes on every iteration.
+Both `Line` and `GrLineFat3` compare signed magnitudes. Negating
+the most negative I64 leaves its sign bit set, so the other axes
+still determine the distance.
 `GrLinePoints` in `GrMath.asm` keeps one stack frame for the walk and
 passes four arguments to the HolyC plotter for each point. It tests AL
 after each call. The cursor belongs to the current invocation, so the
-callback can start another line. C++ checks the last point against the
-exact endpoint and handles the other step sizes.
+callback can start another line. A zero step retains the original
+increments. A positive step with any of its low 32 bits set moves
+the dominant coordinate on every iteration. Other strides that can
+repeat points keep the C++ duplicate check. Only step 1 adds an exact
+endpoint when the last sample falls short.
+`make build/line-time.iso` times steps 0, 2 and 3 in the guest. The
+serial output includes the point count and sum of the coordinates.
 Offscreen axis lines retain their span fast paths. Window lines test
 coverage at each point as in `GrPrimatives.HC::GrLinePlot0`, setting
 `db_z` to zero only when a point is visible.
@@ -2479,7 +2486,11 @@ sprite mesh editor still enter through `GrLineHC` in `KUtils.asm`.
 ## Regular polygons and splines
 
 `Adam/Gr/GrMath.UCPP` follows `RegPoly`, `Bezier2`, `Bezier3`, `BSpline2`
-and `BSpline3` in `GrMath.HC`. The polygon walks each edge with `Line`.
+and `BSpline3` in `GrMath.HC`. The HolyC adapters read the low byte
+of the full argument slot for `first` and `closed`. For example, 2
+closes a spline and 256 leaves it open. `CurveFlagsProbe.HC` checks
+both the callback sequence and pixels from the drawing wrappers.
+The polygon walks each edge with `Line`.
 The side count stays in extended precision through multiplication
 and division. Rounding the intermediate product to binary64 lost the
 last edge of full polygons with 11, 15, 22 and 30 sides in the probe.
