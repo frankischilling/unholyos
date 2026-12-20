@@ -680,8 +680,8 @@ extern "C" int64_t BlkDevAddCpp(CBlkDev *bd, int64_t prt_num, uint8_t whole_drv,
   drive.size = device.max_blk + 1 - device.drv_offset;
   size_t root_blocks =
       device.init_root_dir_blks > 0 ? size_t(device.init_root_dir_blks) : 1;
-  if (!(owned ? RedSeaFormatRAM(drive, root_blocks)
-              : RedSeaInit(drive) || RedSeaFormatRAM(drive, root_blocks)) ||
+  // BootRAM can return the same allocation with its RedSea volume intact.
+  if (!(RedSeaInit(drive) || RedSeaFormatRAM(drive, root_blocks)) ||
       !DrvFATCacheInit(drive)) {
     DrvFATCacheDrop(drive);
     if (owned)
@@ -865,6 +865,12 @@ CDrv *BlkDevsInitAll()
       if (dev.type==BDT_RAM || dev.type==BDT_ISO_FILE_WRITE) {
         bd->max_blk=Scale2Mem(dev.blocks.min,dev.blocks.max,dev.blocks.limit)-1;
         bd->drv_offset=ISO_DRV_OFFSET;
+        if (dev.type==BDT_RAM && dev.ram_addr) {
+          const auto bytes=(uint64_t(bd->max_blk)+1)*BLK_SIZE;
+          if (!KCfgRAMRange(MEM_E820,dev.ram_addr,bytes,MEM_HEAP_BASE,
+                            MEM_E820[0].type?0:BIOSTotalMem())) return nullptr;
+          bd->RAM_dsk=reinterpret_cast<uint8_t *>(dev.ram_addr);
+        }
       } else if (dev.type==BDT_ISO_FILE_READ) {
         if (dev.name_offset>=sizeof(kcfg_names.paths) ||
             kcfg_names.paths[sizeof(kcfg_names.paths)-1]) return nullptr;
@@ -879,7 +885,7 @@ CDrv *BlkDevsInitAll()
         bd->base0=dev.ports.base0;
         bd->base1=dev.ports.base1;
       }
-      BlkDevAddCpp(bd,dev.prt_num,false,dev.make_free);
+      BlkDevAddCpp(bd,dev.type==BDT_RAM?INT64_MIN:dev.prt_num,false,dev.make_free);
     }
     auto *drive=MountedDrive(blkdev.boot_drv_let);
     if (!drive || !BlkDevInitCpp(drive->bd)) return nullptr;

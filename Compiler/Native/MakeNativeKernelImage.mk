@@ -14,6 +14,7 @@ NATIVE_KCFG := Linux/Fixtures/DocLinkSources/Kernel/KCfg.HC
 NATIVE_KCFG_HEADERS := Kernel/KCfgImage.UHPP Kernel/KCfgBoot.UHPP Kernel/KCfg.UHPP Kernel/KStart16.UHPP
 $(NATIVE_KERNEL_IMAGE_CPP) $(NATIVE_KERNEL_IMAGE_TEST) $(RAW_KERNEL_TEST): $(NATIVE_KCFG_HEADERS)
 $(NATIVE_KERNEL_IMAGE_ISO): $(NATIVE_KCFG) Linux/Fixtures/NativeKernelConfigProbe.HC Demo/AcctExample/TOS/TOSCfg.HC
+$(NATIVE_KERNEL_IMAGE_ISO): Linux/Fixtures/KernelProjectRAMCfg.HC
 
 $(NATIVE_KERNEL_IMAGE_CPP): $(BUILD)/Compiler/Native/%.UCPP.o: Compiler/Native/%.UCPP Compiler/Native/NativeKernelImage.UHPP Compiler/Native/NativeLink.UHPP $(KERNEL_A_HEADERS)
 	mkdir -p $(@D)
@@ -33,6 +34,7 @@ $(NATIVE_KERNEL_IMAGE_ISO): $(LOADER) $(TEST_KERNEL) $(KERNEL) $(ISO_TOOL) $(STA
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home \
 		--file Linux/Fixtures/NativeKernelImageProbe.HC --file $(NATIVE_KERNEL_IMAGE_MODULE) \
 		--dir Account --file $(NATIVE_KCFG) --file Linux/Fixtures/NativeKernelConfigProbe.HC \
+		--file Linux/Fixtures/KernelProjectRAMCfg.HC \
 		--file Demo/AcctExample/TOS/TOSCfg.HC \
 		--file $(NATIVE_KERNEL_IMAGE_OBJECT) --file Compiler/Native/NativeKernelImage.bindings \
 		--file-at KernelImageCpp.o $(word 1,$(NATIVE_KERNEL_IMAGE_CPP)) \
@@ -49,6 +51,7 @@ $(NATIVE_KERNEL_IMAGE_TEST): Linux/TestNativeKernelImage.cpp Compiler/Native/Nat
 test-native-kernel-image: $(NATIVE_KERNEL_IMAGE_ISO) $(BOOT_TEST) $(NATIVE_KERNEL_IMAGE_TEST)
 	$(NATIVE_KERNEL_IMAGE_TEST) $(NATIVE_KERNEL_ELF) $(KERNEL)
 	$(BOOT_TEST) --native-kernel-image "$(QEMU)" $< $(BUILD)/native-kernel-image
+	$(BOOT_TEST) --boot-ram-drives "$(QEMU)" $(BUILD)/native-kernel-image/Drives.ISO.C $(BUILD)/native-kernel-image/drives
 
 test: test-native-kernel-image
 

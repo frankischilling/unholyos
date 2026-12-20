@@ -14,7 +14,11 @@ struct CKCfgScaleT
 template<class Limit>
 struct CKCfgDevT
 {
-  int64_t prt_num;
+  // CFG3 uses the partition slot for RAM_dsk on an unpartitioned RAM drive.
+  union {
+    int64_t prt_num;
+    uint64_t ram_addr;
+  };
   union {
     CKCfgScaleT<Limit> blocks;
     struct { uint16_t base0,base1; } ports;

@@ -58,6 +58,7 @@ static int TestNativeKernelImage(char **argv)
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/NativeKernelImageProbe.HC","NativeKernelImageProbe.HC");
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/DocLinkSources/Kernel/KCfg.HC","KCfg.HC");
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/NativeKernelConfigProbe.HC","NativeKernelConfigProbe.HC");
+    VerifyHostModuleMedia(argv[3],"Linux/Fixtures/KernelProjectRAMCfg.HC","KernelProjectRAMCfg.HC");
     VerifyHostModuleMedia(argv[3],"Demo/AcctExample/TOS/TOSCfg.HC","TOSCfg.HC");
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/NativeLinkProbe.HC","NativeLinkProbe.HC");
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/NativeLinkMultiProbe.HC","NativeLinkMultiProbe.HC");
@@ -179,6 +180,12 @@ static int TestNativeKernelImage(char **argv)
     test.cmd(R"("Staff DVD %d DONE\n",NativeAccountDVD(TOS_DVD_CFG);)");
     test.wait_text("Staff DVD 1 DONE",1000);
     capture(dir/"Staff.ISO.C");
+    vm.Command(R"({"execute":"cont"})");
+    test.cmd("DocClear(,1);");
+    test.cmd(R"(#include "::/KernelProjectRAMCfg.HC")");
+    test.cmd(R"("Drives DVD %d DONE\n",NativeAccountDVD(KERNEL_PROJECT_INPUT);)");
+    test.wait_text("Drives DVD 1 DONE",1000);
+    capture(dir/"Drives.ISO.C");
     vm.Quit();
     fs::create_directories(third);
     CMonitor next(argv[2],configured,third,"pc","512",false,{},false,true);
