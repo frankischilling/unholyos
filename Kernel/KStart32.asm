@@ -10,7 +10,7 @@ GLOBAL kcfg_first_dvd_drv_let,kcfg_mount_ide_auto,kcfg_no_mp,kcfg_dont_probe
 GLOBAL kcfg_boot_dvd_base0,kcfg_boot_dvd_base1,kcfg_boot_dvd_unit
 GLOBAL kcfg_boot_hd_base0,kcfg_boot_hd_base1,kcfg_boot_hd_unit,kcfg_boot_hd_prt_num
 GLOBAL kcfg_cache_min,kcfg_cache_max,kcfg_cache_limit
-GLOBAL kcfg_ahci_boot_lba,kcfg_devices
+GLOBAL kcfg_ahci_boot_lba,kcfg_devices,kcfg_names
 EXTERN SYS_RUN_LEVEL,__sys_run_level_offset,sys_efi
 EXTERN SYS_INIT_PAGE_TABLES,SYS_INIT_16MEG_SYS_CODE_BP,SYS_ENTER_LONG_MODE
 EXTERN SYS_SERIAL_INIT,SYS_NO_BOOT_MEMORY,MEM_E801,__bss_start,__bss_end
@@ -90,16 +90,17 @@ kcfg_boot_hd_base0:	DW KCFG_BOOT_HD_BASE0
 kcfg_boot_hd_base1:	DW KCFG_BOOT_HD_BASE1
 kcfg_cache_min:		DD KCFG_CACHE_MIN
 kcfg_cache_max:		DD KCFG_CACHE_MAX
-kcfg_cache_limit:	DD KCFG_CACHE_LIMIT
+kcfg_cache_limit:	DQ KCFG_CACHE_LIMIT
 kcfg_no_mp:		DB KCFG_NO_MP
 kcfg_dont_probe:		DB KCFG_DONT_PROBE
 ALIGN 8
 kcfg_boot_hd_prt_num:	DQ KCFG_BOOT_HD_PRT_NUM
 kcfg_ahci_boot_lba:	DD KCFG_AHCI_BOOT_LBA
 ALIGN 8
-; CKCfgBoot ends with the device list emitted by Mount2.
-kcfg_devices:		TIMES 8*24 DB 0
-%if $-kcfg_boot_drv_let != 384
+; Mount2 devices and their NUL-terminated image names.
+kcfg_devices:		TIMES 8*32 DB 0
+kcfg_names:		TIMES 288 DB 0
+%if $-kcfg_boot_drv_let != 744
 	%error CKCfgBoot layout mismatch
 %endif
 

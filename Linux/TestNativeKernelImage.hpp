@@ -1,5 +1,29 @@
 #pragma once
 
+static void TestAccountDVD(const char *qemu,const fs::path &dir,const std::string &name,
+                           unsigned mib,const char *ram)
+{
+  const auto memory=std::to_string(mib);
+  const auto run=dir/(name+"-"+memory);
+  fs::create_directories(run);
+  CMonitor vm(qemu,dir/(name+".ISO.C"),run,"pc",memory.c_str(),false,{},false,true);
+  vm.Connect();
+  const auto boot=vm.Boot(run/"serial.log");
+  auto test=OriginalKernelTerminal(vm,run,boot,false);
+  test.memory_limit=uint64_t(mib)<<20;
+  test.base=ReadPhysical<1>(vm,ReadBootExport(vm,"gr")+offsetof(CGrGlbls,text_base))[0];
+  Check(test.in_memory(test.base,sizeof(CCharacterGraphicsTest::Cells)),
+        "Invalid account text buffer");
+  test.wait_text("T:/Home>");
+  test.cmd("WinMax;AutoComplete(0);DocClear(,1);");
+  test.cmd(R"("Account options %d %d %X %d DONE\n",sys_staff_mode_flag,blkdev.mount_ide_auto_cnt,Let2BlkDev('T')->base0,blkdev.cache_size>0;)");
+  test.wait_text("Account options 1 1 170 1 DONE");
+  test.cmd(R"("Account RAM %X DONE\n",Let2BlkDev('B')->max_blk;)");
+  test.wait_text(std::string("Account RAM ")+ram+" DONE");
+  test.snapshot("account-kernel");
+  vm.Quit();
+}
+
 static int TestNativeKernelImage(char **argv)
 {
   const fs::path dir=fs::absolute(argv[4]);
@@ -10,6 +34,7 @@ static int TestNativeKernelImage(char **argv)
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/NativeKernelImageProbe.HC","NativeKernelImageProbe.HC");
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/DocLinkSources/Kernel/KCfg.HC","KCfg.HC");
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/NativeKernelConfigProbe.HC","NativeKernelConfigProbe.HC");
+    VerifyHostModuleMedia(argv[3],"Demo/AcctExample/TOS/TOSCfg.HC","TOSCfg.HC");
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/NativeLinkProbe.HC","NativeLinkProbe.HC");
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/NativeLinkMultiProbe.HC","NativeLinkMultiProbe.HC");
     {
@@ -110,13 +135,26 @@ static int TestNativeKernelImage(char **argv)
     vm.ResetDeadline(120s);
     test.cmd(R"(ExeFile2("::/NativeKernelConfigProbe.HC");)");
     test.wait_text("Configured DVD 1 DONE",1000);
-    test.cmd(R"("KCFGISO %X %X %X\n",kernel_dvd,&kernel_dvd_size,kernel_image;)");
-    const auto cfg=test.addresses("KCFGISO ",{1,8,1});
-    const auto count=ReadPhysical<1>(vm,cfg[1])[0];
-    Check(test.in_memory(cfg[0],count),"Invalid configured DVD extent");
     const auto configured=dir/"Configured.ISO.C",third=dir/"configured";
-    vm.Command(R"({"execute":"stop"})");
-    CaptureGuestFile(vm,configured,cfg[0],count);
+    auto capture=[&](const fs::path &file) {
+      test.cmd(R"("KCFGISO %X %X %X\n",kernel_dvd,&kernel_dvd_size,kernel_image;)");
+      const auto cfg=test.addresses("KCFGISO ",{1,8,1});
+      const auto count=ReadPhysical<1>(vm,cfg[1])[0];
+      Check(test.in_memory(cfg[0],count),"Invalid configured DVD extent");
+      vm.Command(R"({"execute":"stop"})");
+      CaptureGuestFile(vm,file,cfg[0],count);
+    };
+    capture(configured);
+    vm.Command(R"({"execute":"cont"})");
+    test.cmd("DocClear(,1);");
+    test.cmd(R"("Account DVD %d DONE\n",NativeAccountDVD(TOS_CFG);)");
+    test.wait_text("Account DVD 1 DONE",1000);
+    capture(dir/"Account.ISO.C");
+    vm.Command(R"({"execute":"cont"})");
+    test.cmd("DocClear(,1);");
+    test.cmd(R"("Staff DVD %d DONE\n",NativeAccountDVD(TOS_DVD_CFG);)");
+    test.wait_text("Staff DVD 1 DONE",1000);
+    capture(dir/"Staff.ISO.C");
     vm.Quit();
     fs::create_directories(third);
     CMonitor next(argv[2],configured,third,"pc","512",false,{},false,true);
@@ -133,8 +171,22 @@ static int TestNativeKernelImage(char **argv)
     // BlkDevInit uses the usable allocation size after rounding the 0x10000-block request.
     live.cmd(R"("Config devices %X %X %X DONE\n",Let2BlkDev('B')->max_blk,Let2BlkDev('T')->base0,blkdev.cache_size;)");
     live.wait_text("Config devices 10000 170 0 DONE");
+    live.cmd(R"("Config image %d %d DONE\n",Let2BlkDev('M')->type,DrvIsWritable('M',FALSE);)");
+    live.wait_text("Config image 3 0 DONE");
+    live.cmd(R"(I64 cfg_len;U8 *cfg_bytes=FileRead("M:/TOSCfg.HC",&cfg_len);)");
+    live.cmd(R"("KCFGFILE %X %X %X\n",cfg_bytes,&cfg_len,&cfg_bytes;)");
+    const auto file=live.addresses("KCFGFILE ",{1,8,8});
+    const auto size=ReadPhysical<1>(next,file[1])[0];
+    const auto original=FileRead("Demo/AcctExample/TOS/TOSCfg.HC");
+    Check(size==original.size() && live.in_memory(file[0],size) &&
+          FileRead(CaptureGuestFile(next,third/"TOSCfg.HC",file[0],size))==original,
+          "Configured ISO file differs from TOSCfg.HC");
     live.snapshot("configured-kernel");
     next.Quit();
+    TestAccountDVD(argv[2],dir,"Account",512,"40000");
+    TestAccountDVD(argv[2],dir,"Account",1024,"80000");
+    TestAccountDVD(argv[2],dir,"Staff",512,"20000");
+    std::cout<<"TOS_CFG scaled drive B at 512 and 1024 MiB and TOS_DVD_CFG used fixed blocks\n";
     std::cout<<"KCfgNew selected T:/Account, RAM drive B, secondary IDE, zero cache and three initialization bytes\n";
     std::cout<<"Guest-packed native kernel and compiler match host images; "
                 "separately linked linker and packer installed on DVD, cold boot and "

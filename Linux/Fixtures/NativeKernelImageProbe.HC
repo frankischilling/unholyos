@@ -83,7 +83,7 @@ Bool NativeKernelRebuildPacker()
   return !link_files(paths,3,"T:/NativeKernelImage.bindings","B:/RebuiltPacker.BIN",Fs->data_heap);
 }
 
-Bool NativeKernelBuildDVD()
+Bool NativeKernelBuildDVD(Bool nested=FALSE)
 {
   if (!CopyTree("T:/","B:/KernelTree") ||
       !Copy("B:/Compiler.BIN","B:/KernelTree/Compiler/Compiler.BIN") ||
@@ -91,6 +91,10 @@ Bool NativeKernelBuildDVD()
       !Copy("B:/MultiLink.BIN","B:/KernelTree/Compiler/Native/NativeLink.BIN") ||
       !Copy("B:/RebuiltPacker.BIN","B:/KernelTree/Compiler/Native/NativeKernelImage.BIN") ||
       !Copy("B:/PackedKernel.BIN.C","B:/KernelTree/0000Boot/0000Kernel.BIN.C"))
+    return FALSE;
+  if (nested && (!DirMk("B:/Nested") ||
+      !Copy("T:/TOSCfg.HC","B:/Nested/TOSCfg.HC") ||
+      RedSeaISO("B:/KernelTree/Probe.ISO.C","B:/Nested")<=0))
     return FALSE;
   if (RedSeaISO("B:/KernelBuild.ISO.C","B:/KernelTree",
                  "B:/KernelTree/0000Boot/0000Kernel.BIN.C")<=0)

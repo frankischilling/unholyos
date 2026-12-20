@@ -466,13 +466,13 @@ static bool BlkDevImageSlot(const CBlkDev *bd)
   return false;
 }
 
-static int64_t BlkDevAddImage(CBlkDev *bd,bool make_free)
+static int64_t BlkDevAddImage(CBlkDev *bd,bool make_free,const char *boot_path=nullptr)
 {
   if (!BlkDevImageSlot(bd)) return 0;
   bool write=bd->type==BDT_ISO_FILE_WRITE;
   char first=write?'Q':'M',last=write?'S':'P';
   auto start=BlkDevFirstLet(*bd);
-  if ((!write && !bd->file_dsk_name) || start<first ||
+  if ((!write && !bd->file_dsk_name && !boot_path) || start<first ||
       start>last || bd->drv_offset<0 ||
       (write && (bd->drv_offset!=ISO_DRV_OFFSET ||
                  bd->max_blk<bd->drv_offset+2 || bd->max_blk>=int64_t(INT64_MAX/BLK_SIZE))))
@@ -494,14 +494,17 @@ static int64_t BlkDevAddImage(CBlkDev *bd,bool make_free)
   char default_name[]="T:/DrvQ.ISO.C";
   default_name[0]=blkdev.boot_drv_let;
   default_name[6]=requested_letter;
-  auto *absolute=FileNameAbs(requested_name?reinterpret_cast<const char *>(requested_name):default_name,
-                             *CurrentTask());
+  // Mount2 already called FileNameAbs. Adam has no current drive yet.
+  auto *resolved=boot_path?nullptr:
+      FileNameAbs(requested_name?reinterpret_cast<const char *>(requested_name):default_name,
+                  *CurrentTask());
+  const char *absolute=boot_path?boot_path:resolved;
   if (!absolute) return 0;
   auto *backing=absolute[0] && absolute[1]==':' && absolute[2]=='/'
                 ? MountedDrive(absolute[0]) : nullptr;
   int64_t res=0;
   bool rollback_failed=false;
-  if (backing && ReadableFS(*backing) && BlkDevLockTarget(backing->bd) &&
+  if (backing && BlkDevLockTarget(backing->bd) &&
       BlkDevImageChain(*backing->bd,write)) {
     auto *source_bd=backing->bd;
     auto *source_lock=BlkDevLockTarget(source_bd);
@@ -514,10 +517,11 @@ static int64_t BlkDevAddImage(CBlkDev *bd,bool make_free)
         bd->max_blk==requested_max && bd->init_root_dir_blks==requested_root &&
         bd->type==requested_type &&
         MountedDrive(absolute[0])==backing && backing->bd==source_bd &&
-        BlkDevLockTarget(source_bd)==source_lock && ReadableFS(*backing) &&
+        BlkDevLockTarget(source_bd)==source_lock &&
         BlkDevImageChain(*source_bd,write) &&
         (!(source_bd->flags&BDF_REMOVABLE) || source_bd->type==BDT_ATAPI) &&
-        BlkDevEnsureInitialized(*source_bd)) {
+        // A DVD added by Mount2 may still need its volume descriptor read.
+        BlkDevEnsureInitialized(*source_bd) && ReadableFS(*backing)) {
       bool clean=!write || WritableFS(*backing);
       for (size_t i=0;i<DRVS_NUM;i++)
         if (blkdev.drvs[i].bd &&
@@ -596,7 +600,7 @@ static int64_t BlkDevAddImage(CBlkDev *bd,bool make_free)
       }
     }
   }
-  Free(absolute);
+  Free(resolved);
   if (rollback_failed)
     PutS("Image mount rollback failed\n");
   return res;
@@ -861,6 +865,12 @@ CDrv *BlkDevsInitAll()
       if (dev.type==BDT_RAM || dev.type==BDT_ISO_FILE_WRITE) {
         bd->max_blk=Scale2Mem(dev.blocks.min,dev.blocks.max,dev.blocks.limit)-1;
         bd->drv_offset=ISO_DRV_OFFSET;
+      } else if (dev.type==BDT_ISO_FILE_READ) {
+        if (dev.name_offset>=sizeof(kcfg_names.paths) ||
+            kcfg_names.paths[sizeof(kcfg_names.paths)-1]) return nullptr;
+        bd->drv_offset=ISO_DRV_OFFSET;
+        BlkDevAddImage(bd,dev.make_free,kcfg_names.paths+dev.name_offset);
+        continue;
       } else if (dev.type==BDT_ATAPI && !dev.ports.base0) {
         if ((kcfg_dont_probe || !BootDVDProbeAll(*bd)) &&
             (!GetBaseUnitPrompt(*bd) || !blkdev.dvd_boot_is_good))

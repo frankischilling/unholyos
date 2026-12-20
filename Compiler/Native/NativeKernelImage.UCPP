@@ -323,6 +323,26 @@ extern "C" uint8_t *NativeKernelImageCpp(const uint8_t *elf,size_t elf_size,
   return image;
 }
 
+template<class Boot>
+static bool ConfigureBoot(uint8_t *image,const CKCfg &c,const char *mount,
+                          uint64_t entry,uint64_t patch)
+{
+  auto *cfg=image+entry-16;
+  const auto boot=Read(cfg+4,4)-BOOT_RAM_BASE,init=Read(cfg+8,4)-BOOT_RAM_BASE;
+  if (Read(cfg+12,2)!=sizeof(Boot) || boot<entry || !Range(boot,sizeof(Boot),patch) ||
+      init<boot+sizeof(Boot) || !Range(init,7,patch))
+    return false;
+  auto b=Record<Boot>(image+boot);
+  if (!KCfgImage(c,mount,b)) return false;
+  Copy(image+boot,&b,sizeof(b));
+  image[init]=c.opts[CFG_MEM_INIT];    image[init+1]=c.mem_init_val;
+  image[init+2]=c.opts[CFG_HEAP_INIT]; image[init+3]=c.heap_init_val;
+  image[init+4]=c.opts[CFG_VAR_INIT];  image[init+5]=c.var_init_val;
+  image[init+6]=c.opts[CFG_STAFF_MODE];
+  cfg[15]=c.opts[CFG_TEXT_MODE];
+  return true;
+}
+
 bool NativeKernelConfigure(uint8_t *image,size_t size,const CKCfg &c,const char *mount)
 {
   if (!image || size<sizeof(CKernel) || size>BOOT_RAM_FILE_LIMIT-BOOT_RAM_BASE)
@@ -335,19 +355,10 @@ bool NativeKernelConfigure(uint8_t *image,size_t size,const CKCfg &c,const char 
   if (entry<sizeof(CKernel)+sizeof(CRAMBoot)+16 || entry>=h.patch_table_offset)
     return false;
   auto *cfg=image+entry-16;
-  if (Read(cfg,4)!=0x31474643 || Read(cfg+12,2)!=sizeof(CKCfgBoot) || cfg[14])
-    return false;
-  const auto boot=Read(cfg+4,4)-BOOT_RAM_BASE,init=Read(cfg+8,4)-BOOT_RAM_BASE;
-  if (boot<entry || !Range(boot,sizeof(CKCfgBoot),h.patch_table_offset) ||
-      init<boot+sizeof(CKCfgBoot) || !Range(init,7,h.patch_table_offset))
-    return false;
-  auto b=Record<CKCfgBoot>(image+boot);
-  if (!KCfgImage(c,mount,b)) return false;
-  Copy(image+boot,&b,sizeof(b));
-  image[init]=c.opts[CFG_MEM_INIT];    image[init+1]=c.mem_init_val;
-  image[init+2]=c.opts[CFG_HEAP_INIT]; image[init+3]=c.heap_init_val;
-  image[init+4]=c.opts[CFG_VAR_INIT];  image[init+5]=c.var_init_val;
-  image[init+6]=c.opts[CFG_STAFF_MODE];
-  cfg[15]=c.opts[CFG_TEXT_MODE];
-  return true;
+  if (cfg[14]) return false;
+  switch (Read(cfg,4)) {
+    case 0x31474643: return ConfigureBoot<CKCfgBoot1>(image,c,mount,entry,h.patch_table_offset);
+    case 0x32474643: return ConfigureBoot<CKCfgBoot>(image,c,mount,entry,h.patch_table_offset);
+    default: return false;
+  }
 }

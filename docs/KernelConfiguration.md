@@ -42,6 +42,23 @@ after converting the ELF to a boot image. Status 10 means the image or
 configuration cannot be used. An unsupported configuration leaves the
 destination untouched.
 
+### Account and staff DVD settings
+
+Terry A. Davis's `Demo/AcctExample/TOS/TOSCfg.HC` defines two useful
+examples. With the default machine number, `TOS_CFG` accepts the current
+drive, adds B and lets `MountIDEAuto` find the boot drive. Enter
+`Scale2Mem(2048,0x100000,4*1024*1024*1024)` for B's block count.
+`TOS_DVD_CFG` requests a fixed `0x20000` blocks and adds T with automatic
+port detection. Both profiles enable StaffMode, start IDE drive lettering
+at C and T, and use the default cache settings.
+
+`make test-native-kernel-image` feeds both strings from the original file
+to `KCfgNew` and boots the resulting DVDs. On the test PC, the same
+`Account.ISO.C` reports B's last block as `0x40000` at 512 MiB and
+`0x80000` at 1024 MiB. `Staff.ISO.C` reports `0x20000` at 512 MiB.
+These values include the allocator's rounding. The test uses T as the
+current drive and leaves the hard disk installation scripts alone.
+
 ## Host build options
 
 | Setting | DVD default | Consumer |
@@ -267,14 +284,34 @@ rejected the older master and mounted the slave.
 
 The native BIOS path reads up to eight `Mount2` entries in order after
 optional IDE auto-mount. It accepts allocated RAM drives, ATA partitions,
-ATAPI drives and ISO write requests. Specify the boot drive explicitly
-as ATA or ATAPI. Block counts and cache sizes accept decimal and hex
-integers and `Scale2Mem(min,max[,limit])`. The boot path evaluates the
-scale against the target machine's RAM. Home paths must fit in 144 bytes
-including the terminator.
+ATAPI drives and ISO read and write requests. Add at least one drive. Select the
+boot drive explicitly or let `MountIDEAuto` assign it within the configured
+IDE letter ranges. Boot still requires a mounted drive at that letter.
+
+Block counts and cache sizes accept decimal and hexadecimal integers,
+parentheses, arithmetic, shifts, bitwise operations and
+`Scale2Mem(min,max[,limit])`. As in `Compiler/CInit.HC`, shifts bind more
+tightly than multiplication and bitwise operators bind more tightly than
+addition. Sizes must fit a nonnegative signed 32-bit value. The native
+`CFG2` record holds positive signed 64-bit pool limits. The packer can
+also update `CFG1` kernels when each limit fits 32 bits. The boot path
+evaluates the scale against the target machine's memory pool. Home paths
+must fit in 144 bytes including the terminator.
+
+To mount a RedSea image at boot, add its backing drive first, then
+choose M through P and enter the image filename. For example, add T
+before mounting `T:/Probe.ISO.C` on M. `Mount2` resolves the path on the
+configuration machine. The native `CFG2` record holds 288 bytes of paths,
+with a maximum of 144 bytes per name including its terminator. Use plain
+absolute paths without embedded quotes or escapes.
+
+In `Kernel/KMain.HC`, `DskChg(':')` refreshes the boot drive after
+`BlkDevsInitAll`. The native kernel pins a DVD while an image on it is
+mounted. In that case it selects the already initialized drive with
+`Drv(':')` so a second probe cannot invalidate the mounted image.
 
 The reference compiles the whole document as HolyC. The native packer
-rejects arbitrary expressions, fixed RAM addresses, ISO read mounts,
+rejects arbitrary expressions, fixed RAM addresses,
 `DbgDistro` embedding and AHCI images. EFI retains its own drive setup.
 Only kernels with the native configuration record can be repacked.
 
