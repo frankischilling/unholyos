@@ -304,7 +304,7 @@ public:
     Check(input_symbols.size()==std::size(InputHeaders::functions)+
                                 std::size(InputHeaders::aliases)+std::size(InputHeaders::records),
           "Missing input binding");
-    Check(popup_symbols.size()==std::size(PopUpHeaders::bindings),"Missing popup binding");
+    Check(popup_symbols.size()==std::size(PopUpHeaders::bindings)+1,"Missing DolDoc binding");
     Check(math_symbols.size()==std::size(MathHeaders::bindings),"Missing math binding");
     Check(memory_symbols.size()==std::size(MemoryHeaders::functions)+
                                  std::size(MemoryHeaders::aliases),"Missing memory binding");
@@ -1737,7 +1737,8 @@ private:
             const auto name = ReadGuestName(vm, var[1]);
             const bool registry=name=="sys_registry_doc" || name=="sys_msg_flags" ||
                                 name=="registry_version" || name=="ins_reg";
-            const bool bound=TaskBinding(name,type,var[3],var[15],var[9],var[6]) ||
+            const bool colors=name=="highlight_hash_type_colors";
+            const bool bound=colors || TaskBinding(name,type,var[3],var[15],var[9],var[6]) ||
                              MemoryHeaders::Alias(vm,*boot_symbols,name,var,memory_symbols) ||
                              InputHeaders::Alias(vm,*boot_symbols,name,var,input_symbols) ||
                              ReportHeaders::ProfileAlias(vm,*boot_symbols,name,var,report_symbols) ||
@@ -1760,6 +1761,14 @@ private:
               Check(data==boot_symbols->exports.at(name) && (var[9]&GVF_ALIAS) &&
                         bool(var[2]&HTF_PUBLIC)==line.starts_with("public "),
                     ("Invalid registry storage alias "+name).c_str());
+            } else if (colors) {
+              Check(uint32_t(var[2])==HTT_GLBL_VAR && var[3] && ReadGuestName(vm,var[3])==
+                        "FL:::/Doc/Source/Adam/DolDoc/DocHighlight.HC.Z,3" &&
+                        var[4] && ReadGuestName(vm,var[4])=="DolDoc/Misc" &&
+                        var[6] && ReadGuestName(vm,var[6])==name &&
+                        var[8]==68 && var[9]==(GVF_ARRAY|GVF_ALIAS|GVF_IMPORT) &&
+                        var[12] && Read<3>(var[12])[1]==17 && data==boot_symbols->exports.at(name) &&
+                        popup_symbols.insert(name).second,"Invalid DocHighlight color table");
             } else if (name == "gr") {
               Check(!gr_data && var[8] == sizeof(CGrGlbls) &&
                         var[9] == (GVF_ALIAS | GVF_IMPORT) &&

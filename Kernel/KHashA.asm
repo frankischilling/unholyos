@@ -266,6 +266,20 @@ HashFindCpp:
 	POP	RBX
 	RET
 
+; DocHighlight already scanned the identifier. Enter the original lookup
+; with its hash and saved table, preserving collision checks and use_cnt.
+GLOBAL HashFindPrehashedCpp
+HashFindPrehashedCpp:
+	PUSH	RBX
+	MOV	EBX,EDX
+	MOV	RAX,RCX
+	MOV	ECX,1
+	CALL	.find
+	POP	RBX
+	RET
+.find:	PUSH	RDI
+	JMP	SYS_HASH_FIND.L05
+
 HashSingleTableFindCpp:
 	PUSH	RBX
 	XCHG	RSI,RDI
