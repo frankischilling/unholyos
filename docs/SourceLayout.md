@@ -85,7 +85,8 @@ cursor markers and chooses LF or CRLF from the first newline. Saving a file
 with mixed line endings normalizes them to that choice.
 
 `Adam/DolDoc/DocBin.asm` and `Adam/DolDoc/DocPutS.asm` supply the stack adapters
-for `DocBinDel`, `DocDump`, `DocD`, `DocDm` and `DocPutLine`. The binary delete
+for `DocBinFindNum`, `DocBinFindTag`, `DocBinDel`, `DocBinPtrRst`, `DocDump`,
+`DocD`, `DocDm` and `DocPutLine`. The binary delete
 operation releases the resource when the last user drops it. `DocHex.UCPP`
 implements the hex paths from `DocRecalc.HC` and `DocChar.HC`. It clips each
 row once using the window and screen bounds from
@@ -4009,7 +4010,16 @@ In raw mode `DocPutS.UCPP` scans
 the source document into lines for output. `DocRead` enters the
 document's directory while it parses the file and restores the caller's
 directory afterward. `DocPlain.UCPP` and `DocBin.UCPP` resolve
-`DOCEF_BIN_PTR_LINK` by attachment number or tag. A cyclic link produces
+`DOCEF_BIN_PTR_LINK` by attachment number or tag. `DocBinFindNum` compares
+the full signed 64-bit argument with the unsigned 32-bit attachment number.
+`DocBinPtrRst` returns the destination number. Only a request without a
+positive number advances `cur_bin_num`. When an attachment has several
+users, replacement drops one reference to the old data and appends the
+copy with the original use count. A missing target clears the entry's
+number. An empty link leaves it alone. In `DocRecalc.HC`, the sprite
+fallback tests `DOCEF_HAS_BIN` on the document itself. This is the
+`DOCF_FORM` bit, so a form can recover a missing pointer by number.
+A cyclic link produces
 an error entry. Saving preserves the `BP` reference and omits the
 external binary from the appended data. `DocType` dispatches graphics
 files through `DocGR` and appends the requested trailing newlines.

@@ -268,6 +268,7 @@ constexpr std::string_view compiler_public_names[]{
     "DrawCtrls", "WinCursorPosSet", "ACDFillin", "ACDDef", "ACFillIn", "ACMan",
     "ACHashAdd", "ACSingleFileAdd", "ACMainFileLstTraverse", "ACDDictWordsAdd",
     "ACDocRst", "ACSkipCrap", "ACPriorWordInStr", "ACFillInAdd", "ACPutChoices",
+    "DocBinFindNum", "DocBinFindTag", "DocBinPtrRst",
     "DocBinDel", "DocDump", "DocPutLine", "DocD", "DocDm", "DBlk", "DClus", "Dump",
     "EdSprite", "Diff", "ZipRep", "Find", "FileOcc", "FindWiz",
     "LineRep1", "LineRep2", "LineRep", "SizeRep1", "SizeRep2", "SizeRep",
@@ -684,6 +685,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "Date2Struct", "DvdPrepareStage1", "DefineCpp", "DirTreeDel2Cpp", "FOpenCpp", "FSizeCpp",
       "FilesFindCpp", "ScanFlagsCpp", "StrICmpCpp"};
   constexpr std::string_view doc_conversion_imports[]{
+      "DocBinFindTag", "DocBinPtrRstCpp",
       "DirTreeDelCpp", "FileUtilityFlags", "DocReadCpp",
       "SettingsPushCpp", "SettingsPopCpp", "StrCpyCpp"};
   constexpr std::string_view win_registry_imports[]{"F64SubBits", "tSCpp", "RegWriteCpp"};

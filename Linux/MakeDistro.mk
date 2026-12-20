@@ -240,6 +240,7 @@ WIN_MOUSE_PROBES := $(addprefix Linux/Fixtures/,DocMouseReleaseProbe.HC \
 	DocPendingReleaseProbe.HC ControlCaptureOriginProbe.HC MenuFocusProbe.HC DocTermProbe.HC \
 	WindowPixelBoundsProbe.HC WindowBorderUnwindProbe.HC DocReleaseUnwindProbe.HC \
 	WindowGrabUnwindProbe.HC WindowPointerProbe.HC)
+$(TEST_ISO): Linux/Fixtures/DocBinCommands.HC
 $(TEST_ISO): Linux/Fixtures/FileMgrTreeProbe.HC Linux/Fixtures/MenuCommands.HC
 $(TEST_ISO): $(TEST_KERNEL) $(TEST_NATIVE_MAP_FILES) Linux/Fixtures/ScreenProbe.HC Linux/Fixtures/FileMgrProbe.HC Linux/Fixtures/DVDInstallerProbe.HC $(WIN_MOUSE_PROBES)
 $(TEST_ISO): private BOOT_KERNEL := $(TEST_KERNEL)
@@ -247,6 +248,7 @@ $(TEST_ISO): private BOOT_MAP_ARGS := $(TEST_NATIVE_MAP_ARGS)
 $(TEST_ISO): private BOOT_FIXTURE_ARGS := --file-at Linux/Fixtures/ScreenProbe.HC Linux/Fixtures/ScreenProbe.HC \
 	--file-at Linux/Fixtures/FileMgrTreeProbe.HC Linux/Fixtures/FileMgrTreeProbe.HC \
 	--file-at Linux/Fixtures/FileMgrProbe.HC Linux/Fixtures/FileMgrProbe.HC --file Linux/Fixtures/DVDInstallerProbe.HC \
+	--file Linux/Fixtures/DocBinCommands.HC \
 	--file Linux/Fixtures/MenuCommands.HC $(addprefix --file ,$(WIN_MOUSE_PROBES))
 $(DISTRO_DVDS) $(TEST_ISO): $(LOADER) $(ISO_TOOL) $(DISTRO_MEDIA) Linux/MakeDistro.mk
 	$(ISO_TOOL) $(LOADER) $(BOOT_KERNEL) $@ $(DISTRO_ARGS) $(BOOT_MAP_ARGS) $(BOOT_FIXTURE_ARGS) --dir Tmp/ScrnShots

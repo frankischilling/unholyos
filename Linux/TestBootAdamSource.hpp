@@ -393,15 +393,14 @@ public:
       throw std::runtime_error(error.str());
     }
     for (const auto *name : {"WinCursorPosSet",
-                             "ACDFillin", "ACDDef", "ACFillIn", "ACMan",
-                             "DocBinDel"})
+                             "ACDFillin", "ACDDef", "ACFillIn", "ACMan"})
       Check(adam_bound.contains(name), "An Adam native declaration is unbound");
     for (const auto *name:{"DrawCtrls","MenuFilePush","MenuPop"})
       Check(control_symbols.contains(name) && !adam_declarations.contains(name),
             ("AExts masked the "+std::string(name)+" definition").c_str());
     Check(widget_symbols.contains("EdSprite") && !adam_declarations.contains("EdSprite"),
           "AExts masked the EdSprite definition");
-    for (const auto *name:{"DocDump","DocD","DocRecalc","DocUpdateTaskDocs"})
+    for (const auto *name:{"DocDump","DocD","DocRecalc","DocUpdateTaskDocs","DocBinDel","DocBinsValidate"})
       Check(popup_symbols.contains(name) && !adam_declarations.contains(name),
             ("AExts masked the "+std::string(name)+" definition").c_str());
     std::cout << "Verified Adam forward declarations " << declared.size()

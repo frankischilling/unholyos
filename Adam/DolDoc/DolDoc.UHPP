@@ -310,11 +310,13 @@ inline void DocApplyFlag(uint64_t &flags, uint32_t &type, unsigned index, bool t
 CDocEntry *PrsDollarCmd(CDoc &doc, const char *text, const char *end,
                         const CDocReadContext *context);
 CDocBin *DocBinCopy(CDoc &doc, const CDocBin &source, const char *tag);
-bool DocBinPtrRst(CDoc &doc, CDocEntry &entry, const CDocReadContext *context);
+int64_t DocBinPtrRst(CDoc &doc,CDocEntry &entry,const CDocReadContext *context);
+extern "C" int64_t DocBinPtrRstCpp(CDoc *doc,CDocEntry *doc_e);
 void DocBinsValidate(CDoc &doc);
 extern "C" void DocBinDel(CDoc *doc, CDocBin *bin);
 void DocBinFree(CDocBin &bin);
-CDocBin *DocBinFindNum(CDoc &doc, uint32_t num);
+extern "C" CDocBin *DocBinFindNum(CDoc &doc,int64_t num);
+extern "C" CDocBin *DocBinFindTag(CDoc &doc,const char *tag);
 
 class CDocOut
 {

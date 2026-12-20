@@ -220,6 +220,9 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
                          "MenuPush","MenuFilePush","MenuPop","DrawMenu"})
     verify_source(std::string("MN:")+name,"Doc/Source/Adam/Menu.HC.Z");
   verify_source("FF:::/Adam/MenuParse.UCPP,MenuNewSub","Adam/MenuParse.UCPP");
+  for (const char *name:{"DocBinFindNum","DocBinFindTag","DocBinsValidate","DocBinDel","DocBinPtrRst"})
+    verify_source(std::string("MN:")+name,"Doc/Source/Adam/DolDoc/DocBin.HC.Z");
+  verify_source("FF:::/Adam/DolDoc/DocBin.UCPP,DocBinPtrRst","Adam/DolDoc/DocBin.UCPP");
   for (const char *name:{"DocWordWrapDel","DocRecalcXY","DocSplitTag",
                          "DocWordWrapAdd","DocTmpAttr","DocRecalc"})
     verify_source(std::string("MN:")+name,"Doc/Source/Adam/DolDoc/DocRecalc.HC.Z");

@@ -947,6 +947,17 @@ static int TestLexQueryProbe(int argc, char **argv, std::string_view mode)
                                            : TestLexSavePoints(argc, argv, reference);
 }
 
+static int TestDocBinCommands(int argc,char **argv,bool reference)
+{
+  constexpr CTextProbe probe{"doc-bin-commands","/DocBinCommands.HC","","Doc bin commands ","DONE",
+                            "Doc bin commands 3FF DONE\n",{},true,"B:/DocBinCommands.HC"};
+  if (!reference)
+    return TestTextProgram(argc,argv,false,probe);
+  const CModuleFile source{fs::absolute("Linux/Fixtures/DocBinCommands.HC"),
+                           "DocBinCommands.HC","doc-bin-commands-source"};
+  return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
+}
+
 static int TestMenuCommands(int argc,char **argv,bool reference)
 {
   constexpr CTextProbe probe{"menu-commands","/MenuCommands.HC","","Menu commands ","DONE",

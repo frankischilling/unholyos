@@ -255,6 +255,12 @@ test-doc-print: $(DOC_CALLBACKS_TEST_ISO) $(BOOT_TEST)
 
 test: test-doc-print
 
+.PHONY: test-doc-bin-commands
+test-doc-bin-commands: $(TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --doc-bin-commands "$(QEMU)" $(TEST_ISO) $(BUILD)/doc-bin-commands
+
+test: test-doc-bin-commands
+
 .PHONY: test-doc-recalc-entries
 test-doc-recalc-entries: $(DOC_CALLBACKS_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --doc-recalc-entries "$(QEMU)" $(DOC_CALLBACKS_TEST_ISO) $(BUILD)/doc-recalc-entries

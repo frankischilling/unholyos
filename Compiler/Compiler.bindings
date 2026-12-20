@@ -506,7 +506,10 @@ export EdCodeToolsHC EdCodeTools
 export DocEntryDelHC DocEntryDel
 export DocEntryCopyHC DocEntryCopy
 export DocInsEntryHC DocInsEntry
+export DocBinFindNumHC DocBinFindNum
+export DocBinFindTagHC DocBinFindTag
 export DocBinDelHC DocBinDel
+export DocBinPtrRstHC DocBinPtrRst
 export DocDumpHC DocDump
 export DocDump __unholyos_sysv.DocDump
 export DocPutLineHC DocPutLine
@@ -738,7 +741,6 @@ import native DirCurCpp __unholyos_sysv.DirCurCpp
 import native DirFileCpp __unholyos_sysv.DirFileCpp
 import native Doc2PlainTextCpp __unholyos_sysv.Doc2PlainTextCpp
 import native DocDelCpp __unholyos_sysv.DocDelCpp
-import native _Z13DocBinFindNumR4CDocj __unholyos_sysv.DocBinFindNum
 import native DocLoadCpp __unholyos_sysv.DocLoadCpp
 import native DocNewCpp __unholyos_sysv.DocNewCpp
 import native DocPrintCpp __unholyos_sysv.DocPrintCpp
@@ -896,7 +898,10 @@ import native _Z10ToFileLinePKcRl __unholyos_sysv.ToFileLine
 import native _Z11DocEntryDelR4CDocR13CDocEntryBase __unholyos_sysv.DocEntryDel
 import native _Z12DocEntryCopyR4CDocRK13CDocEntryBase __unholyos_sysv.DocEntryCopy
 import native _Z11DocInsEntryR4CDocR13CDocEntryBase __unholyos_sysv.DocInsEntry
+import native DocBinFindNum __unholyos_sysv.DocBinFindNum
+import native DocBinFindTag __unholyos_sysv.DocBinFindTag
 import native DocBinDel __unholyos_sysv.DocBinDel
+import native DocBinPtrRstCpp __unholyos_sysv.DocBinPtrRstCpp
 import native DocUpdateTaskDocs __unholyos_sysv.DocUpdateTaskDocs
 import native DrawCtrlsCpp __unholyos_sysv.DrawCtrlsCpp
 import native WinCursorPosSetCpp __unholyos_sysv.WinCursorPosSetCpp
