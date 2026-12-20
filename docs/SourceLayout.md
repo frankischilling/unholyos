@@ -8106,6 +8106,19 @@ it looks for the first text, tab or binary entry, as `LexAttachDoc` does
 in the original. `Compiler/CInit.UCPP` exports the 185 records of
 `intermediate_code_table` used by the parser and optimizer.
 
+When `Compiler/Lex.HC::LexAttachDoc` finds no source entry, the frame
+uses a one-byte allocation. Its buffer, line start and read cursor point
+to the same zero byte. `LexFilePop` frees that buffer unless the caller
+retains the root input with `CCF_DONT_FREE_BUF`. The document stays with
+the caller. A nested include has no outside owner, so `LexIncludeFile`
+releases the empty document after attaching its buffer. The editor and
+indentation code also release their private empty buffers.
+
+For nontext entries the native lexer accepts offsets within the four
+bytes of `lex_zeros`. It returns to byte zero if the column would address
+unrelated storage. For text it bounds the starting column by the tag's
+length and skips the length scan at column zero.
+
 HolyC can call the eleven routines in `Compiler/BackFA.UCPP`. During
 pass seven, `CmpNoteFloatOp` records links between x87 operations.
 `CCmpCtrl.last_float_op_pos` occupies one byte like the HolyC Bool in

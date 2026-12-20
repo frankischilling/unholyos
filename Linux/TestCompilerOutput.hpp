@@ -627,6 +627,9 @@ constexpr CTextProbe processor_services_probes[]{
      "Kernel labels ", "DONE", "Kernel labels FF DONE\n"},
     {"compiler-data", "/CompilerDataProbe.HC", "/CompilerDataProbe.BIN.Z",
      "Compiler data ", "DONE", "Compiler data FF DONE\n"},
+    {"lex-document", "/LexDocumentProbe.HC", "/LexDocumentProbe.BIN.Z",
+     "Lex document ", "DONE", ". . . . ERROR: File not found: \"B:/MissingLexDocument.HC\".\n"
+     "Lex document 7F DONE\n"},
     {"default-heap-pool", "/DefaultHeapPoolProbe.HC", "/DefaultHeapPoolProbe.BIN.Z",
      "Default heap pool ", "DONE", "Default heap pool 7 DONE\n"},
     {"heap-log", "/HeapLogProbe.HC", "/HeapLogProbe.BIN.Z",

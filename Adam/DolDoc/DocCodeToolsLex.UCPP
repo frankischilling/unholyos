@@ -199,5 +199,9 @@ extern "C" CQueVectU8 *EdRICodeCpp(CDoc *target)
   }
   LexSourceDel(cc1);
   LexSourceDel(cc2);
+  if (file1.buf)
+    Free(const_cast<char *>(file1.buf));
+  if (file2.buf)
+    Free(const_cast<char *>(file2.buf));
   return indent;
 }

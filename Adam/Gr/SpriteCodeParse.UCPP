@@ -458,8 +458,6 @@ uint8_t *Code2Sprite(CDoc *&doc, int64_t *size)
     // LexFilePop owns a nonempty document above the initial source frame.
     // An empty attachment is a character buffer in Compiler/Lex.HC.
     const bool attached = cc.lex_include_stk->flags & LFSF_DOC;
-    if (!attached)
-      cc.lex_include_stk->doc = nullptr;
     okay = SpriteParse(source);
     if (attached) {
       auto *input = cc.lex_include_stk;
