@@ -99,6 +99,47 @@ static void VerifyDocLinks(const CFiles &dvd)
     pos=nl+1;
     symbols++;
   }
+  // These exports share instructions in a NASM macro. Check the actual
+  // macro invocation and the matching entry in the installed address map.
+  const auto kernel_map=text("Kernel/Kernel.MAP");
+  auto assembly=[&](const std::string &file,const std::string &macro,
+                    std::initializer_list<const char *> names) {
+    for (const char *name:names) {
+      const auto *path=lookup(name);
+      Require(path && std::string_view(path).starts_with("Kernel/"+file+".asm,"),
+              std::string("Wrong assembly destination for ")+name);
+      const std::string dest(path,std::string_view(path).find('\n'));
+      check(dest,macro+" "+name+",");
+      Require(kernel_map.find(std::string("$LK,\"")+name+"\",A=\"FL:::/"+dest+"\",BI=")!=kernel_map.npos,
+              std::string("Wrong assembly address map for ")+name);
+    }
+  };
+  assembly("KMathA","F64_ROUND",{"_ROUND","_TRUNC","_FLOOR","_CEIL"});
+  assembly("KMathA","F64_EXP",{"_POW10","_EXP"});
+  assembly("KMathA","F64_LOG",{"_LOG10","_LOG2","_LN"});
+  assembly("KUtils","MEMSET",{"_MEMSET_U16","_MEMSET_I64"});
+  assembly("KUtils","REP_IO",{"_REP_IN_U32","_REP_IN_U16","_REP_IN_U8",
+                              "_REP_OUT_U32","_REP_OUT_U16","_REP_OUT_U8"});
+  assembly("KUtils","XCHG_HC",{"_XCHG_I64","_XCHG_U32","_XCHG_U16","_XCHG_U8",
+                               "_LXCHG_I64","_LXCHG_U32","_LXCHG_U16","_LXCHG_U8"});
+  assembly("StrA","PUT_HEX",{"PUT_HEX_U64","PUT_HEX_U32","PUT_HEX_U16","PUT_HEX_U8"});
+  for (int i=1;i<=4;i++) {
+    unsigned line=209+6*(i-1);
+    for (const auto &[suffix,field]:std::initializer_list<std::pair<const char *,const char *>>{
+             {"",""},{"_DESC","_desc"},{"_MAX","_max"},{"_T0","_t0"},{"_TF","_tf"}}) {
+      const auto name="SYS_PROGRESS"+std::to_string(i)+suffix;
+      const auto *path=lookup(name);
+      Require(path && std::string_view(path).starts_with("Kernel/KStart32.asm,"),
+              "Wrong progress record for "+name);
+      check(std::string(path,std::string_view(path).find('\n')),name+":");
+      const auto alias="progress"+std::to_string(i)+field;
+      if (std::string_view(field)=="_desc")
+        line++;
+      const auto *decl=lookup(alias);
+      Require(decl && std::string_view(decl).starts_with("Kernel/KernelB.HH,"+std::to_string(line++)+"\n"),
+              "Wrong progress declaration for "+alias);
+    }
+  }
   auto constants=[&](const std::string &source,std::string_view prefix,
                      const std::string &target,unsigned count) {
     std::istringstream input(text("Doc/Source/"+source+".HC"));
@@ -460,6 +501,10 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "mp_cnt_initial\tKernel/MultiProc.UCPP,14",
                            "mp_cnt_lock\tKernel/MultiProc.UCPP,14",
                            "TaskContextRestore\tKernel/KernelC.HH,695",
+                           "sys_progresses\tKernel/KernelB.HH,234",
+                           "sys_code_bp\tKernel/KernelB.HH,190",
+                           "sys_data_bp\tKernel/KernelB.HH,191",
+                           "sys_focus_task\tKernel/KernelB.HH,200",
                            "TaskEndNow\tKernel/KernelC.HH,696",
                            "InputFilterTask\tKernel/SerialDev/Message.UCPP,6",
                            "Bsf\tKernel/KernelB.HH,10",
@@ -492,6 +537,18 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "F64AbsBits\tKernel/KMathA.asm",
                            "ODEKarpErr\tAdam/AMathODE.asm",
                            "sys_mem_init_flag\tKernel/KStart32.asm",
+                           "SYS_FOCUS_TASK\tKernel/KGlbls.UCPP",
+                           "SYS_CPU_STRUCTS\tKernel/KGlbls.UCPP",
+                           "SYS_MP_CNT\tKernel/KGlbls.UCPP",
+                           "SYS_SEMAS\tKernel/KGlbls.UCPP",
+                           "SYS_CODE_BP\tKernel/Mem/PageTables.asm",
+                           "SYS_DATA_BP\tKernel/Mem/PageTables.asm",
+                           "MEM_2MEG_NUM\tKernel/Mem/PageTables.asm",
+                           "MEM_1GIG_NUM\tKernel/Mem/PageTables.asm",
+                           "MEM_512GIG_NUM\tKernel/Mem/PageTables.asm",
+                           "MEM_PML2\tKernel/Mem/PageTables.asm",
+                           "MEM_PML3\tKernel/Mem/PageTables.asm",
+                           "MEM_PML4\tKernel/Mem/PageTables.asm",
                            "sys_mem_init_val\tKernel/KStart32.asm",
                            "AMAllocHC\tKernel/Mem/MAllocFree.asm",
                            "AMAlloc\tKernel/Mem/MAllocFree.asm",

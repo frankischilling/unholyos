@@ -1,3 +1,4 @@
+#include "AssemblyEntry.hpp"
 #include "DocLinkConstants.hpp"
 #include "RandomEntry.hpp"
 #include <filesystem>
@@ -192,11 +193,6 @@ static void NativeAssembly(const std::string &path,CNames &names)
   static const std::regex global(R"(^\s*GLOBAL\s+(.+))");
   static const std::regex identifier(R"((?:^|,)\s*([A-Za-z_]\w*)\s*(?=[:,]|$))");
   static const std::regex label(R"(^\s*([A-Za-z_]\w*)\s*:)");
-  static const std::regex entry(
-      R"(^\s*(HOLYC_CPP|HOLYC_PRINT|IRQ_FRAME|GR_PRINT|DOC_TREE_PRINT|GR_POINT|)"
-      R"(GR_DEPTH_GUEST|AMATH_INVERSE|HYPERBOLIC|HEAP_ALLOC_HOLYC|MESH_ENTRY|)"
-      R"(CALL_HOLYC_CALLBACK|CALL_HOLYC_CHECKED|F64_BINOP|F64_UNOP|)"
-      R"(ODE_SCALE|ODE_KARP)\s+([A-Za-z_]\w*)\s*,)");
   static const std::regex init(
       R"(^\s*KCFG_INIT_BYTE\s+([A-Za-z_]\w*)\s*,\s*([A-Za-z_]\w*)\s*,)");
   std::set<std::string> exports;
@@ -220,11 +216,10 @@ static void NativeAssembly(const std::string &path,CNames &names)
       // KCFG_INIT_BYTE defines a flag and its corresponding value.
       definitions.emplace_back(match[1].str(),line);
       definitions.emplace_back(match[2].str(),line);
-    } else if (std::regex_search(row,match,entry)) {
-      // These two macros also emit GLOBAL %1.
-      if (match[1]=="HEAP_ALLOC_HOLYC" || match[1]=="MESH_ENTRY")
-        exports.insert(match[2].str());
-      definitions.emplace_back(match[2].str(),line);
+    } else if (const auto entry=AssemblyEntry(row);!entry.name.empty()) {
+      if (entry.global)
+        exports.emplace(entry.name);
+      definitions.emplace_back(entry.name,line);
     }
   }
   for (const auto &[name,line]:definitions)
@@ -292,7 +287,10 @@ try {
   const std::regex named(R"(^(?:#define|(?:public\s+)?(?:[IU]\d+i?\s+)?(?:class|union))\s+([A-Za-z_]\w*))");
   const std::regex routine(R"(^(?:public\s+)?(?:(?:argpop|noargpop)\s+)?(?:(extern|import|_(?:extern|intern)\s+\w+)\s+)?(?:(?:inline|interrupt)\s+)*[A-Za-z_]\w*[\t *]+([A-Za-z_]\w*)\s*\()");
   const std::regex label(R"(^([A-Za-z_]\w*)::)");
-  CNames symbols,native,names;
+  const std::regex external(R"(^(?:public\s+)?_extern\s+\w+\s*$)");
+  const std::regex variable(
+      R"(^(?:public\s+)?_extern\s+\w+\s+[A-Za-z_]\w*[\t *]+([A-Za-z_]\w*)\s*(?:\[[^\]]*\]\s*)*;)");
+  CNames symbols,native,names,variables;
   CDocConstants constants;
   CRoutines routines,private_records;
   std::set<std::string> records;
@@ -324,8 +322,9 @@ try {
     std::ifstream in(path,std::ios::binary);
     if (!in)
       throw std::runtime_error("Could not open "+path);
-    std::string row;
+    std::string row,pending;
     bool block=false;
+    const bool header=path.ends_with(".HH");
     for (unsigned line=1;std::getline(in,row);line++) {
       const auto nul=row.find('\0');
       if (nul!=row.npos)
@@ -348,6 +347,16 @@ try {
         }
       }
       std::smatch match;
+      // Some KernelB.HH array declarations start on the next line after
+      // _extern. Link the HolyC name to the line with the declarator.
+      if (header && (!pending.empty() || row.find("_extern")!=row.npos)) {
+        auto text=pending.empty() ? row : pending+" "+row;
+        pending.clear();
+        if (std::regex_search(text,match,variable))
+          AddSymbol(variables,match[1].str(),file,line,0);
+        else if (std::regex_match(text,external))
+          pending=std::move(text);
+      }
       const bool function=std::regex_search(row,match,routine);
       const bool declaration=!function && std::regex_search(row,match,named);
       if (declaration && !row.starts_with("#define"))
@@ -425,6 +434,8 @@ try {
     if (!record.ambiguous)
       AddSymbol(names,name,record.file,record.line,0);
   symbols.merge(names);
+  // A header alias is useful only when there is no definition to open.
+  symbols.merge(variables);
   LoadAnchors(argv[2],root,symbols);
   std::ofstream sym_out(argv[3]),topic_out(argv[4]);
   for (const auto &[name,link]:symbols)
