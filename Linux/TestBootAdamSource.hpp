@@ -1289,9 +1289,9 @@ private:
     }
     if (std::ranges::find(adam_doc_defines, name) != std::end(adam_doc_defines)) {
       Check(uint32_t(def[2])==HTT_DEFINE_STR && def[10]==UINT64_MAX && !def[9] &&
-                idx.empty() && !value.empty() && link.starts_with("AD:0x") &&
+                idx.empty() && DocDefineValue(name,value) && link.starts_with("AD:0x") &&
                 Contains(compiler_payload, std::stoull(link.substr(5), nullptr, 16), 1),
-            "Invalid native DolDoc definition");
+            ("Invalid native DolDoc definition "+name+" = "+value).c_str());
       return;
     }
     static const std::map<std::string, std::string_view> editor_results{

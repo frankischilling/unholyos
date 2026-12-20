@@ -1,10 +1,21 @@
 #pragma once
 
 constexpr std::string_view adam_doc_defines[]{
+    "DD_BOOT_HIGH_LOC_DVD", "DD_BOOT_HIGH_LOC_DVD_END", "DD_BOOT_HIGH_LOC_HD",
+    "DD_BOOT_HIGH_LOC_MHD", "DD_BOOT_HIGH_LOC_MHD2",
     "DD_TEMPLEOS_AGE", "DD_TEMPLEOS_LOC", "DD_KERNEL", "DD_KERNEL_END",
     "DD_MP_VECT", "DD_MP_VECT_END", "DD_SYS_FIXED_AREA_BASE", "DD_SYS_FIXED_AREA_END",
     "DD_MEM_HEAP_BASE", "DD_MEM_HEAP_LIMIT", "DD_MEM_MIN_MEG", "DD_UNCACHED_ALIAS",
     "DD_PHYSICAL_SPACE_END", "DD_MAPPED_SPACE_END", "DD_JIFFY_HZ"};
+constexpr bool DocDefineValue(std::string_view name,std::string_view value)
+{
+  if (name=="DD_BOOT_HIGH_LOC_DVD") return value=="00096600";
+  if (name=="DD_BOOT_HIGH_LOC_DVD_END") return value=="00096FFF";
+  if (name=="DD_BOOT_HIGH_LOC_HD" || name=="DD_BOOT_HIGH_LOC_MHD")
+    return value=="00096C00";
+  if (name=="DD_BOOT_HIGH_LOC_MHD2") return value=="00096A00";
+  return !value.empty();
+}
 constexpr std::pair<std::string_view,std::string_view> boot_path_defines[]{
     {"KERNEL_BIN_C", R"("Kernel.BIN.C")"},
     {"BOOT_DIR", R"("/0000Boot")"},

@@ -101,6 +101,8 @@ static Bytes RedSeaISO(const Bytes &kernel, std::vector<CImageEntry> &files,
       kernel_clus += 4 - extent.shift;
       extent = DvdExtent(kernel_clus, kernel.size());
     }
+    if (!DvdExtentFits(extent))
+      throw std::runtime_error("Kernel would overwrite the relocated DVD loader");
     used_end = 4 * (extent.lba + extent.sectors);
     AssignExtents(files, used_end);
     total_blocks = 4 * CeilDiv(used_end, 4);

@@ -1,9 +1,9 @@
 %include "Kernel/KernelA.inc"
 
-; Only the live loader needs relocation. The on-disc image remains one DVD
-; sector and the reference stack remains at BOOT_RAM_LIMIT-BOOT_STK_SIZE.
 %define BOOT_HIGH_LOC_DVD (BOOT_DVD_RELOC_BASE>>4)
-%define BDVD_MAX_SECTORS ((BOOT_DVD_RELOC_BASE-BOOT_RAM_BASE)/DVD_BLK_SIZE)
+%define BDVD_DIRECT ((BOOT_DVD_RELOC_BASE-BOOT_RAM_BASE)/DVD_BLK_SIZE)
+%define BDVD_LAST (BOOT_RAM_BASE+BDVD_DIRECT*DVD_BLK_SIZE)
+%define BDVD_TAIL (BOOT_RAM_BASE-DVD_BLK_SIZE)
 
 BITS 16
 ORG 0
@@ -14,20 +14,20 @@ BDVD_START:
 	MOV	ES,AX
 	CLI
 	MOV	SS,AX
-	MOV	SP,BOOT_STK_SIZE+BOOT_DVD_RELOC_SIZE
+	MOV	SP,BOOT_STK_SIZE+DVD_BOOT_LOADER_SIZE
 	STI
 
-	CALL	.get_rip
-.get_rip:
+	CALL	BDVD_GET_RIP
+BDVD_GET_RIP:
 	POP	BX
-	SUB	BX,.get_rip-BDVD_START
+	SUB	BX,BDVD_GET_RIP-BDVD_START
 	SHR	BX,4
 	MOV	AX,CS
 	ADD	AX,BX
 	MOV	DS,AX
+	MOV	CX,DVD_BOOT_LOADER_SIZE
 	XOR	SI,SI
 	XOR	DI,DI
-	MOV	CX,BDVD_END-BDVD_START
 	REP MOVSB
 	MOV	AX,BOOT_HIGH_LOC_DVD
 	MOV	DS,AX
@@ -91,7 +91,7 @@ BDVD_MAIN:
 	MOVZX	ECX,WORD [BDVD_BLK_CNT]
 	TEST	CX,CX
 	JZ	.read_failed
-	CMP	CX,BDVD_MAX_SECTORS
+	CMP	CX,BDVD_DIRECT+1
 	JA	.read_failed
 	CMP	WORD [BDVD_SHIFT_BLKS],DVD_BLK_SIZE/BLK_SIZE-1
 	JA	.read_failed
@@ -105,6 +105,11 @@ BDVD_MAIN:
 
 .read_blk:
 	PUSH	CX
+	; Only 512 bytes remain below the loader for sector 286.
+	CMP	WORD [BDVD_DAP_BUF_SEG],BDVD_LAST>>4
+	JNE	.read
+	MOV	WORD [BDVD_DAP_BUF_SEG],BDVD_TAIL>>4
+.read:
 	MOV	WORD [BDVD_DAP_COUNT],1
 	MOV	SI,BDVD_DAP
 	MOV	AH,0x42
@@ -132,7 +137,7 @@ BDVD_MAIN:
 	; RedSea clusters are 512 bytes. Move the kernel down to BOOT_RAM_BASE.
 	MOV	BX,[BDVD_SHIFT_BLKS]
 	TEST	BX,BX
-	JZ	.handoff
+	JZ	.check_tail
 	MOV	AX,BOOT_RAM_BASE>>4
 	MOV	ES,AX
 	SHL	BX,5
@@ -140,6 +145,9 @@ BDVD_MAIN:
 	PUSH	DS
 	MOV	DS,AX
 	MOV	CX,[CS:BDVD_BLK_CNT]
+	CMP	CX,BDVD_DIRECT+1
+	JNE	.shift
+	DEC	CX
 .shift:
 	PUSH	CX
 	XOR	SI,SI
@@ -161,6 +169,27 @@ BDVD_MAIN:
 	MOV	ES,AX
 	POP	CX
 	LOOP	.shift
+	POP	DS
+
+.check_tail:
+	CMP	WORD [BDVD_BLK_CNT],BDVD_DIRECT+1
+	JNE	.handoff
+	; Append the staged sector after removing the RedSea prefix. Stop
+	; exactly where the relocated BDVD_START begins, even for shift 0.
+	MOV	BX,[BDVD_SHIFT_BLKS]
+	IMUL	BX,BX,BLK_SIZE>>4
+	MOV	AX,BDVD_LAST>>4
+	SUB	AX,BX
+	MOV	ES,AX
+	MOV	CX,(BOOT_DVD_RELOC_BASE-BDVD_LAST)>>4
+	ADD	CX,BX
+	SHL	CX,2
+	PUSH	DS
+	MOV	AX,BDVD_TAIL>>4
+	MOV	DS,AX
+	XOR	SI,SI
+	XOR	DI,DI
+	REP MOVSD
 	POP	DS
 
 .handoff:
