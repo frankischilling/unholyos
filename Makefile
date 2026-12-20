@@ -579,7 +579,7 @@ $(BUILD)/Linux/KernelCfgTest.asm.o $(BUILD)/Linux/KernelCfgExplicitTest.asm.o: K
 		-DKCFG_BOOT_DRV_LET=85 -DKCFG_FIRST_HD_DRV_LET=68 -DKCFG_MOUNT_PRIMARY_HD=0 \
 		-DKCFG_FIRST_DVD_DRV_LET=85 -DKCFG_MOUNT_IDE_AUTO=1 $(KCFG_TEST_DVD) \
 		-D'KCFG_HOME_DIR="::/Account"' -DKCFG_CACHE_MIN=32768 -DKCFG_CACHE_MAX=32768 \
-		-DKCFG_CACHE_LIMIT=0x80000000 -f elf64 -o $@ $<
+		-DKCFG_CACHE_LIMIT=0x100000000 -f elf64 -o $@ $<
 
 $(BUILD)/Linux/TestKernelCfg: Linux/TestKernelCfg.cpp Kernel/KCfg.UHPP $(BUILD)/Linux/KernelCfgTest.asm.o
 	$(HOSTCXX) $(HOSTCXXFLAGS) -no-pie -Wl,--gc-sections -o $@ $< $(BUILD)/Linux/KernelCfgTest.asm.o

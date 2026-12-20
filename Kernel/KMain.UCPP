@@ -264,7 +264,11 @@ extern "C" void KMainCpp()
     return;
   }
   if (adam_task->cur_dv) {
-    DskChgCpp(':');
+    // An ISO mounted from this DVD already pinned and initialized the media.
+    if (BlkDevMediaPinned(*adam_task->cur_dv->bd))
+      DrvCpp(':');
+    else
+      DskChgCpp(':');
     HomeSetCpp(kcfg_home_dir);
     if (!blkdev.home_dir) {
       BootInitError("home directory\r\n");

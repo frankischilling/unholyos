@@ -136,14 +136,59 @@ static void VerifyConfig(const Bytes &image)
   corrupt=image;
   corrupt[cfg]^=1;
   reject(corrupt,hd);
-  for (const char *expr:{"","4294967296","-1","Scale2Mem(2,1)","Scale2Mem(1,2,0)","1+1"}) {
+  for (const char *expr:{"","4294967296","-1","Scale2Mem(2,1)","Scale2Mem(1,2,0)",
+                         "1/0","1%(2-2)","(1<<63)/-1","1+","2--1","1<2","(3","0x",
+                         "1;Foo()","Scale2Mem(1,2,1<<63)","Scale2Mem(1,-1,3)"}) {
     c.dsk_cache_size_exp=expr;
     reject(image,hd);
   }
   c.dsk_cache_size_exp="0";
   c.opts[CFG_DBG_DISTRO]=1;
   reject(image,hd);
-  std::cout<<"Verified DVD and ATA configuration, reconfiguration and rejected inputs\n";
+  c={};
+  c.boot_drv_let='T';
+  c.home_dir="::/Home";
+  c.dsk_cache_size_exp="Scale2Mem(1+2, (0x10+1)*1024, 4*1024*1024*1024)";
+  reject(image,ram);
+  c.opts[CFG_MOUNT_IDE_AUTO]=1;
+  Check(NativeKernelConfigure(configured.data(),configured.size(),c,ram),
+        "Automatic DVD lookup failed");
+  b=Record<CKCfgBoot>(configured,boot);
+  Check(b.cache.min==3 && b.cache.max==17408 &&
+        b.cache.limit==0x100000000 && !b.devices[1].let,"Wide cache limit differs");
+  reject(image,"");
+  auto legacy=image;
+  Store<uint32_t>(legacy,cfg,0x31474643);
+  Store<uint16_t>(legacy,cfg+12,sizeof(CKCfgBoot1));
+  Store(legacy,boot,CKCfgBoot1{});
+  reject(legacy,ram);
+  c.dsk_cache_size_exp="2+3 | 4*3>>1";
+  auto mount_image=[](const std::string &name) {
+    return "bd=BlkDevNextFreeSlot('M',3);bd->unit=0;\nbd->file_dsk_name=AStrNew(\""+name+
+           "\");\nbd->drv_offset=19<<2+(DVD_BLK_SIZE*2+DVD_BOOT_LOADER_SIZE)/BLK_SIZE;\n"
+           "BlkDevAdd(bd,-9223372036854775808,0,0);\n";
+  };
+  const auto iso=mount_image("T:/Probe.ISO.C");
+  reject(legacy,iso);
+  for (const char *name:{"","T:/","relative","T:/bad\npath","T:/a\"b","T:/a\\b"})
+    reject(image,mount_image(name));
+  const auto longest=mount_image("T:/"+std::string(STR_LEN-4,'x'));
+  reject(image,longest+longest+iso);
+  reject(image,mount_image("T:/"+std::string(STR_LEN-3,'x')));
+  Check(NativeKernelConfigure(configured.data(),configured.size(),c,(longest+iso).c_str()),
+        "Could not configure ISO reads");
+  b=Record<CKCfgBoot>(configured,boot);
+  Check(b.devices[0].name_offset==0 && b.devices[1].name_offset==STR_LEN &&
+        !std::strcmp(b.names.paths+STR_LEN,"T:/Probe.ISO.C"),"ISO names differ");
+  Check(NativeKernelConfigure(legacy.data(),legacy.size(),c,standard.c_str()),
+        "Could not repack CFG1");
+  auto old=Record<CKCfgBoot1>(legacy,boot);
+  Check(old.cache.min==9 && old.cache.max==9 && old.devices[1].let=='T' &&
+        old.devices[0].blocks.limit==0x80000000,"CFG1 settings differ");
+  const auto deep=std::string(64,'(')+"1"+std::string(64,')');
+  c.dsk_cache_size_exp=deep.c_str();
+  reject(image,ram);
+  std::cout<<"Verified DVD, ATA, automatic IDE, CFG1, arithmetic and rejected inputs\n";
 }
 
 int main(int argc,char **argv)
