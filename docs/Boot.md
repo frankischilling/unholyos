@@ -1657,6 +1657,13 @@ It calls the three assembly routines in `Kernel/KExcept.HC` and checks
 the saved registers, catch and cleanup paths, stack pointer and task's
 exception chain. A passing run prints `Kernel labels FF DONE`.
 
+`CompilerDataProbe.HC` checks that each pair of template names points
+to the same address table and that the first instruction immediately
+follows its 20 U32 entries. It hashes the metadata and name of each
+of the 185 intermediate instructions. It also checks the source entry
+mask and attaches a document starting with a tab to the lexer. The
+original DVD prints `Compiler data FF DONE`.
+
 The test DVDs carry the short HolyC inputs from `ProbeSources.inc` in
 `/Linux/ProbeSources.BIN`. The test kernel checks their size and hash
 before using them. Keeping those strings on the DVD leaves room for the

@@ -18,7 +18,60 @@ mp_cnt_lock	Kernel/MultiProc.UCPP	, mp_cnt_lock = 1;
 sys_semas	Kernel/KGlbls.UCPP	CSema *sys_semas;
 SysSymImportsResolve	Kernel/KLoad.UCPP	static void SysSymImportsResolve(
 I64	Doc/Source/Kernel/KernelA.HH	I64i union I64
-intermediate_code_table	Compiler/CInit.UCPP	const CIntermediateStruct intermediate_code_table[]{
+intermediate_code_table	Compiler/CInit.UCPP	CIntermediateStruct intermediate_code_table[]{
+c32_eax	Kernel/PCIBIOS.asm	C32_EAX:
+c32_ebx	Kernel/PCIBIOS.asm	C32_EBX:
+c32_ecx	Kernel/PCIBIOS.asm	C32_ECX:
+c32_edi	Kernel/PCIBIOS.asm	C32_EDI:
+c32_edx	Kernel/PCIBIOS.asm	C32_EDX:
+c32_eflags	Kernel/PCIBIOS.asm	C32_EFLAGS:
+c32_esi	Kernel/PCIBIOS.asm	C32_ESI:
+ext	Kernel/KGlbls.UCPP	CExt *ext;
+SYS_EXTERN_TABLE	Kernel/KGlbls.UCPP	CExt *ext;
+mem_boot_base	Kernel/KStart16.asm	MEM_BOOT_BASE:
+mem_heap_base	Kernel/Mem/PageTables.asm	MEM_HEAP_BASE:
+MEM_HEAP_BASE	Kernel/Mem/PageTables.asm	MEM_HEAP_BASE:
+mem_heap_limit	Kernel/KGlbls.UCPP	uint64_t MEM_HEAP_LIMIT;
+MEM_HEAP_LIMIT	Kernel/KGlbls.UCPP	uint64_t MEM_HEAP_LIMIT;
+mem_mapped_space	Kernel/Mem/PageTables.asm	MEM_MAPPED_SPACE:
+MEM_MAPPED_SPACE	Kernel/Mem/PageTables.asm	MEM_MAPPED_SPACE:
+mem_page_size	Kernel/Mem/PageTables.asm	MEM_PAGE_SIZE:
+MEM_PAGE_SIZE	Kernel/Mem/PageTables.asm	MEM_PAGE_SIZE:
+mem_physical_space	Kernel/KStart16.asm	MEM_PHYSICAL_SPACE:
+SYS_MP_CNT_INITIAL	Kernel/MultiProc.UCPP	uint64_t mp_cnt_initial = 1,
+SYS_MP_CNT_LOCK	Kernel/MultiProc.UCPP	, mp_cnt_lock = 1;
+sys_boot_blk	Kernel/KStart16.asm	SYS_BOOT_BLK:
+sys_boot_patch_table_base	Kernel/KStart16.asm	SYS_BOOT_PATCH_TABLE_BASE:
+sys_boot_src	Kernel/KStart16.asm	SYS_BOOT_SRC:
+sys_cache_line_width	Kernel/KGlbls.UCPP	uint64_t sys_cache_line_width;
+SYS_CACHE_LINE_WIDTH	Kernel/KGlbls.UCPP	uint64_t sys_cache_line_width;
+sys_compile_time	Kernel/KStart16.asm	SYS_COMPILE_TIME:
+sys_ctrl_alt_flags	Kernel/KeyDev.UCPP	uint64_t sys_ctrl_alt_flags;
+SYS_CTRL_ALT_FLAGS	Kernel/KeyDev.UCPP	uint64_t sys_ctrl_alt_flags;
+sys_gdt	Kernel/KStart16.asm	SYS_GDT:
+sys_heap_dbg	Kernel/KStart32.asm	SYS_HEAP_DBG_FLAG:
+SYS_HEAP_INIT_FLAG	Kernel/KStart32.asm	KCFG_INIT_BYTE sys_heap_init_flag,
+SYS_HEAP_INIT_VAL	Kernel/KStart32.asm	KCFG_INIT_BYTE sys_heap_init_flag,
+SYS_MEM_INIT_FLAG	Kernel/KStart32.asm	KCFG_INIT_BYTE sys_mem_init_flag,
+SYS_MEM_INIT_VAL	Kernel/KStart32.asm	KCFG_INIT_BYTE sys_mem_init_flag,
+sys_pci_busses	Kernel/KStart16.asm	SYS_PCI_BUSES:
+sys_pci_services	Kernel/PCIBIOS.asm	SYS_PCI_SERVICES:
+SYS_VAR_INIT_FLAG	Kernel/KStart32.asm	KCFG_INIT_BYTE sys_var_init_flag,
+SYS_VAR_INIT_VAL	Kernel/KStart32.asm	KCFG_INIT_BYTE sys_var_init_flag,
+sys_pos_pows_lets	Kernel/StrPrint.UCPP	*sys_pos_pows_lets=
+sys_neg_pows_lets	Kernel/StrPrint.UCPP	*sys_neg_pows_lets=
+sys_pos_pows_lst	Kernel/StrPrint.UCPP	*sys_pos_pows_lst=
+sys_neg_pows_lst	Kernel/StrPrint.UCPP	*sys_neg_pows_lst=
+sys_font_std	Kernel/FontStd.UCPP	uint64_t sys_font_std[256]
+sys_font_cyrillic	Kernel/FontCyrillic.UCPP	uint64_t sys_font_cyrillic[256]
+pow10_I64	Kernel/KGlbls.UCPP	uint64_t *pow10_I64;
+cmp_templates	Compiler/CompilerB.UHPP	cmp_templates[CMP_TEMPLATE_COUNT+1]
+cmp_templates_dont_pop	Compiler/CompilerB.UHPP	cmp_templates_dont_pop[CMP_TEMPLATE_COUNT+1]
+cmp_templates_dont_push	Compiler/CompilerB.UHPP	cmp_templates_dont_push[CMP_TEMPLATE_COUNT+1]
+cmp_templates_dont_push_pop	Compiler/CompilerB.UHPP	cmp_templates_dont_push_pop[CMP_TEMPLATE_COUNT+1]
+cmp_templates_dont_push2	Compiler/CompilerB.UHPP	cmp_templates_dont_push2[CMP_TEMPLATE_COUNT+1]
+lex_zeros	Compiler/Lex.UCPP	uint32_t lex_zeros=
+cmp_type_flags_src_code	Compiler/Lex.UCPP	uint64_t cmp_type_flags_src_code[
 progress1	Doc/Source/Kernel/KernelB.HH	I64 progress1;
 progress4	Doc/Source/Kernel/KernelB.HH	I64 progress4;
 progress1_max	Doc/Source/Kernel/KernelB.HH	I64 progress1_max;
@@ -40,7 +93,6 @@ ToF64	Doc/Source/Kernel/KernelB.HH	IC_TO_F64 F64 ToF64(
 U16	Doc/Source/Kernel/KernelA.HH	U16i union U16
 text	Kernel/KGlbls.UCPP	CTextGlbls text;
 char_bmp_filename	Doc/Source/Kernel/KernelC.HH	char_bmp_filename[16],
-cmp_type_flags_src_code	Doc/Source/Compiler/Lex.HC	I64 cmp_type_flags_src_code[
 ST_LINK_TYPES	Adam/DolDoc/DocInit.UCPP	DefineLstLoadCpp("ST_LINK_TYPES",
 ST_INT_NAMES	Kernel/KDefine.UCPP	"ST_INT_NAMES",
 CallExtNum	Doc/Source/Kernel/KernelB.HH	I64 CallExtNum(

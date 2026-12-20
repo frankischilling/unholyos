@@ -6,7 +6,7 @@ extern "C" uint64_t I64MulF64Bits(int64_t value, uint64_t scale);
 
 constexpr int64_t LEX_RESCAN = -2;
 constexpr uint64_t OUT_MEM = 0x6D654D74754FULL; // OutMem
-static const char lex_zeros[] = "";
+uint32_t lex_zeros=0;
 
 void LexSourceInit(CCmpCtrl &cc, CLexFile &file, const char *src, int64_t flags,
                    const char *filename, CHashTable *table)
@@ -103,6 +103,9 @@ extern "C" void LexIncludeStrCpp(CCmpCtrl &cc,const char *abs_filename,char *src
     RaiseHolyC(OUT_MEM);
 }
 
+uint64_t cmp_type_flags_src_code[(DOCT_TYPES_NUM+63)/64]={
+  1ULL<<DOCT_TEXT | 1ULL<<DOCT_TAB | 1ULL<<DOCT_INS_BIN | 1ULL<<DOCT_INS_BIN_SIZE};
+
 static void LexDocSource(CCmpCtrl &cc,CLexFile &file,CDoc &doc,
                          CDocEntryBase *entry,uint32_t col)
 {
@@ -110,14 +113,15 @@ static void LexDocSource(CCmpCtrl &cc,CLexFile &file,CDoc &doc,
   file.buf = nullptr;
   file.last_U16 = 0;
   file.flags = 0;
-  file.buf_ptr = file.line_start = lex_zeros;
+  file.buf_ptr=file.line_start=reinterpret_cast<const char *>(&lex_zeros);
   file.line_num = 1;
   size_t offset=0;
   if (!entry)
     entry = doc.head.next;
-  while (entry != &doc.head && entry->Type() != DOCT_TEXT &&
-         entry->Type() != DOCT_TAB && entry->Type() != DOCT_INS_BIN &&
-         entry->Type() != DOCT_INS_BIN_SIZE) {
+  while (entry!=&doc.head) {
+    const auto type=entry->Type();
+    if (type<DOCT_TYPES_NUM && (cmp_type_flags_src_code[type>>6]>>(type&63)&1))
+      break;
     entry = entry->next;
     col = entry->min_col;
   }
@@ -330,7 +334,7 @@ static int64_t LexDocChar(CCmpCtrl &cc, CLexFile &file)
         type != DOCT_INS_BIN_SIZE && LexDollarSource(cc, file, *base))
       return LEX_RESCAN;
 
-    cc.cur_buf_ptr = file.buf_ptr = lex_zeros;
+    cc.cur_buf_ptr=file.buf_ptr=reinterpret_cast<const char *>(&lex_zeros);
     auto *entry = reinterpret_cast<CDocEntry *>(base);
     switch (type) {
     case DOCT_NEW_LINE:

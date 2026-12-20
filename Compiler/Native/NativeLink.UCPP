@@ -647,8 +647,7 @@ static bool LinkBind(CNativeLink &link,char **words,size_t count)
       return false;
     if (guest && prior.guest_name && LinkEqual(guest,prior.guest_name))
       return false;
-    if (LinkEqual(symbol,prior.symbol_name) &&
-        (imported || prior.kind>=LB_NATIVE || kind==prior.kind))
+    if ((imported || prior.kind>=LB_NATIVE) && LinkEqual(symbol,prior.symbol_name))
       return false;
   }
   const auto index=LinkFindSymbol(link,symbol);
@@ -799,7 +798,7 @@ static CNativeLinkError LinkReadRelocations(CNativeLink &link)
       if (!(target.sh.flags&LF_ALLOC) || !type)
         continue;
       const uint8_t width=type==LR_64?8:4;
-      if (!local || (type!=LR_64 && type!=LR_PC32 && type!=LR_PLT32 &&
+      if (!local || (type!=LR_64 && type!=LR_32 && type!=LR_PC32 && type!=LR_PLT32 &&
                       !LinkIsGot(type)) ||
           !LinkRange(rela.offset,width,target.sh.size))
         return NL_RELOCATION;
@@ -822,7 +821,7 @@ static CNativeLinkError LinkReadRelocations(CNativeLink &link)
         if (type!=LR_64 && !LinkIsGot(type))
           return NL_RELOCATION;
       } else if (!s.sym.section) {
-        if (s.import==LINK_NONE ||
+        if (s.import==LINK_NONE || type==LR_32 ||
             (type==LR_64 && rela.addend!=0) ||
             ((type==LR_PC32 || type==LR_PLT32) && rela.addend!=-4) ||
             (type==LR_PLT32 && link.bindings[s.import].kind==LB_DATA))
@@ -881,7 +880,7 @@ static CNativeLinkError LinkLayout(CNativeLink &link)
       continue;
     } else if (!LinkSymbolOffset(link,r.symbol,target))
       return NL_RELOCATION;
-    if (r.type==LR_64) {
+    if (r.type==LR_64 || r.type==LR_32) {
       if (r.addend<-int64_t(target) || r.addend>=int64_t(link.payload)-int64_t(target))
         return NL_OVERFLOW;
       r.value=target+uint64_t(r.addend);

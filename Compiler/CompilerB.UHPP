@@ -177,8 +177,14 @@ extern "C" uint64_t ICModr1Cpp(int64_t r,uint16_t t,int64_t r2,int64_t d);
 extern "C" void ICModr2Cpp(CIntermediateCodeABI &i,uint64_t m,uint16_t t,uint64_t d,int64_t rip);
 extern "C" void ICSlashOpCpp(CIntermediateCodeABI &i,uint16_t t,int64_t r,int64_t d,
                              uint64_t op,int64_t rip);
-extern "C" const uint32_t CMP_TEMPLATES[],CMP_TEMPLATES_DONT_POP[],CMP_TEMPLATES_DONT_PUSH[],
-                          CMP_TEMPLATES_DONT_PUSH_POP[],CMP_TEMPLATES_DONT_PUSH2[];
+// Compiler/CExts.HC names the unaligned U32 tables in Templates.HC.
+typedef uint32_t CTemplateAddr __attribute__((aligned(1)));
+static_assert(sizeof(CTemplateAddr)==4 && alignof(CTemplateAddr)==1);
+extern "C" CTemplateAddr cmp_templates[CMP_TEMPLATE_COUNT+1] asm("CMP_TEMPLATES");
+extern "C" CTemplateAddr cmp_templates_dont_pop[CMP_TEMPLATE_COUNT+1] asm("CMP_TEMPLATES_DONT_POP");
+extern "C" CTemplateAddr cmp_templates_dont_push[CMP_TEMPLATE_COUNT+1] asm("CMP_TEMPLATES_DONT_PUSH");
+extern "C" CTemplateAddr cmp_templates_dont_push_pop[CMP_TEMPLATE_COUNT+1] asm("CMP_TEMPLATES_DONT_PUSH_POP");
+extern "C" CTemplateAddr cmp_templates_dont_push2[CMP_TEMPLATE_COUNT+1] asm("CMP_TEMPLATES_DONT_PUSH2");
 extern "C" void ICAddRSPCpp(CIntermediateCodeABI &i,int64_t n,uint8_t optimize=true);
 extern "C" void ICPushCpp(CIntermediateCodeABI &i,uint16_t t,int64_t r,int64_t d,int64_t rip);
 extern "C" void ICPopCpp(CIntermediateCodeABI &i,uint16_t t,int64_t r,int64_t d,int64_t rip);
