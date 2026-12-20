@@ -12,8 +12,8 @@
 #include "../Adam/Opt/Boot/BootHDIns.UHPP"
 #include "../Adam/Opt/Boot/BootMHDIns.UHPP"
 #include "../Adam/Opt/Boot/DskISORedSea.UHPP"
-#include "../Adam/Opt/Utils/Find.UHPP"
 #include "../Adam/Opt/Utils/FileBMP.UHPP"
+#include "Compress.UHPP"
 #include "../Compiler/CompilerA.UHPP"
 #include "KExts.UHPP"
 #include "SerialDev/Keyboard.UHPP"
@@ -31,6 +31,8 @@ extern CTask *ext_ASCII_task;
 extern uint8_t fat_long_name_map[13];
 
 extern "C" {
+CArcCompress *CompressBufCpp(const uint8_t *src,int64_t size,void *mem_task);
+uint64_t ScanKeyCpp(int64_t *ch,int64_t *scan_code,uint8_t echo);
 extern uint8_t SYS_STAFF_MODE_FLAG, SYS_HEAP_DBG_FLAG;
 extern const uint8_t SYS_KERNEL_END[];
 extern uint64_t mp_cnt_initial, mp_cnt_lock;
@@ -243,9 +245,6 @@ void ATAPIReadTrackInfoHC();
 void DirTreeSerializeSizeHC(), DirTreeSerializeFillHC(), DirTreeSerializeHC(),
     DirTreeUnserialize2HC(), DirTreeUnserializeHC(), FOFlattenHC(), Size1HC(),
     SizeHC(), FileCntHC(), FFHC(), ZipHC(), UnzipHC();
-void LineRep1HC(), LineRep2HC(), LineRepHC(), SizeRep1HC(), SizeRep2HC(),
-    SizeRepHC();
-void LinkChkHC();
 void CompressBufHC(), ExpandBufHC();
 void _ARC_ENTRY_GET(), ArcCompressBufHC(), ArcFinishCompressionHC(),
     ArcExpandBufHC(), ArcCtrlNewHC(), ArcCtrlDelHC();
@@ -489,10 +488,6 @@ void MusicSetNoteLenHC(), Note2OnaHC(), Ona2NoteHC(), Ona2OctaveHC();
 void SndWaveCtrlNewHC(), SndWaveCtrlDelHC(), SndWaveAddBufHC();
 void SndFileCreateHC();
 void LowPass1HC();
-void FindHC(),FileOccHC();
-void CursorRemHC(),CollapseHC(),DocOptHC();
-void SortHC(),WordsHC(),LongLinesHC(),SUHC(),S2THC();
-void DiffHC(),ZipRepHC(),MergeHC(),NewFilesHC();
 void BMP4ToHC(),BMPRLE4ToHC(),BMP24ToHC(),BMPWriteHC(),BMPReadHC();
 void BMPPaletteNewHC(),BMP24ColorHC();
 void DocBMPHC(),BMPScrnCaptureHC(),GR2BMPLstHC();

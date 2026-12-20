@@ -22,7 +22,7 @@ static int64_t PopUpDiffMenu()
   auto *doc = DocNewCpp(nullptr, nullptr);
   if (!doc)
     return DOCM_CANCEL;
-  constexpr char buttons[] =
+  static constexpr char buttons[] =
       "$CM+LX,2,4$$FG$$BT,\"USE FILE1\",LE=0$"
       "$CM+LX,24,0$$CYAN$$BT,\"USE FILE2\",LE=1$"
       "$CM+LX,2,4$$FG$$BT,\"REMAINDER ALL FILE1\",LE=2$"

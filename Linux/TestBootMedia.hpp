@@ -269,7 +269,10 @@ constexpr std::string_view compiler_public_names[]{
     "ACHashAdd", "ACSingleFileAdd", "ACMainFileLstTraverse", "ACDDictWordsAdd",
     "ACDocRst", "ACSkipCrap", "ACPriorWordInStr", "ACFillInAdd", "ACPutChoices",
     "DocBinDel", "DocDump", "DocPutLine", "DocD", "DocDm", "DBlk", "DClus", "Dump",
-    "EdSprite", "FindWiz",
+    "EdSprite", "Diff", "ZipRep", "Find", "FileOcc", "FindWiz",
+    "LineRep1", "LineRep2", "LineRep", "SizeRep1", "SizeRep2", "SizeRep",
+    "LinkChk", "Merge", "NewFiles", "Sort", "Words", "LongLines", "SU", "S2T",
+    "CursorRem", "Collapse", "DocOpt",
     "DocDblBufStart", "DocDblBufEnd", "DocDblBufSwap", "DocLineRead", "DocLineWrite",
     "ProfTimerInt", "Prof", "ProfCompare", "ProfRep"};
 constexpr std::string_view compiler_code_tools_name = "__unholyos_sysv.EdCodeToolsCpp";
@@ -636,7 +639,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "GrPutChar", "FlushMsgs", "DocGetKey", "DocScanLine",
       "Busy", "DocBottom", "DocLock", "DocUnlock", "DocEntryRun", "Exit", "Ln", "Exp", "LowPass1", "SYS_POW",
       "MPHalt", "OnceExe", "DocClear", "InsRereg", "PressAKey",
-      "HostChgDsk", "Once", "YorN", "Reboot", "PrintWarn"};
+      "HostChgDsk", "Once", "YorN", "Reboot", "PrintWarn", "DocLinkChk", "_MEMCMP"};
   size_t native_imports = 0, data_imports = 0, holyc_imports = 0;
   for (const auto &record : records)
     if ((record.type == 8 || record.type == 11) && !record.name.empty()) {
@@ -655,12 +658,17 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
     }
   constexpr std::string_view home_imports[]{
       "ACInitCpp", "AutoCompleteCpp", "BibleLine2VerseCpp", "CdCpp", "ClipDelCpp",
-      "DirCpp", "DocTermNewCpp", "FindCpp", "FsFileLookup", "FsIsDir", "KbdTypeMaticCpp",
+      "DirCpp", "DocTermNewCpp", "FsFileLookup", "FsIsDir", "KbdTypeMaticCpp",
       "KeyDevAddCpp", "MapFileLoad", "PathDrive", "PutKeyCpp", "RandU32Cpp", "SilentCpp",
       "TaskValidateCpp", "TaskWaitCpp", "TypeCpp", "UserCpp", "WinBorderCpp", "WinMaxCpp",
       "WinTileHorzCpp", "WinTileVertCpp", "WinToTopCpp", "WinZBufUpdateCpp", "XTalk",
       "JobPost", "CallExtStr0", "DCSizeCpp", "DocBorderCpp", "DrvUnusedCpp",
       "UnusedStkCpp"};
+  constexpr std::string_view utility_imports[]{
+      "CallHolyC4Checked", "CompressBufCpp", "DirEntryDelCpp", "DocCollapseCpp",
+      "DocEntryLinkCpp", "DocInsDocCpp", "DocLinkFileCpp", "EdCpp", "FilesFindGuestCpp",
+      "IsDotZCpp", "IsSilentCpp", "LinkedLstCntCpp", "MStrUtilCpp", "ScanKeyCpp",
+      "StrFindCpp", "StrMatchCpp", "FileEntrySize", "FilesFindMatch", "DocInsDoc"};
   constexpr std::string_view ode_imports[]{
       "CallHolyC2Checked", "CallHolyC3Checked", "CallHolyC4", "CallHolyC5",
       "ClampCpp", "D3AddEquCpp", "D3DivEquCpp", "D3MulCpp",
@@ -684,12 +692,18 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "ACFillInAddCpp", "ACPutChoicesCpp"};
   Check(native_imports == 157 + std::size(home_imports) + std::size(doc_output_imports) +
             std::size(iso_writer_imports) + std::size(doc_conversion_imports) +
-            std::size(win_registry_imports) + std::size(ode_imports) + std::size(ac_imports) &&
+            std::size(win_registry_imports) + std::size(ode_imports) + std::size(ac_imports) +
+            std::size(utility_imports) &&
+            std::ranges::all_of(utility_imports, [&](auto name) {
+              return import_names.contains("__unholyos_sysv." + std::string(name));
+            }) &&
+            import_names.contains("DocLinkChk") && import_names.contains("_MEMCMP") &&
+            !import_names.contains("__unholyos_sysv.FindCpp") &&
             std::ranges::all_of(ac_imports, [&](auto name) {
               return import_names.contains("__unholyos_sysv." + std::string(name));
             }) &&
-            data_imports == 62 && import_names.contains("doldoc") &&
-            !import_names.contains("char_bmp_alpha") &&
+            data_imports == 63 && import_names.contains("doldoc") &&
+            import_names.contains("char_bmp_alpha") &&
             import_names.contains("char_bmp_dec_numeric") &&
             import_names.contains("char_bmp_hex_numeric") &&
             import_names.contains("sys_num_spawned_tasks") &&

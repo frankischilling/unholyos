@@ -140,7 +140,28 @@ constexpr JobHeaders::CBinding reports[]{
     {"LineRep","LineRep.HC,36","Cmd Line (Typically)",FF_RET1,2,true},
     {"SizeRep1","LineRep.HC,55","Cmd Line (Typically)",FF_RET1,2,false},
     {"SizeRep2","LineRep.HC,75","Cmd Line (Typically)",FF_RET1,2,false},
-    {"SizeRep","LineRep.HC,91","Cmd Line (Typically)",FF_RET1,2,true}};
+    {"SizeRep","LineRep.HC,91","Cmd Line (Typically)",FF_RET1,2,true},
+    {"Diff","Diff.HC,237","Cmd Line (Typically)",FF_RET1,3,true},
+    {"ZipRep","Diff.HC,320","Cmd Line (Typically);Info",FF_RET1,3,true},
+    {"Find","Find.HC,145","Cmd Line (Typically)",FF_RET1,4,true},
+    {"FileOcc","Find.HC,182","Cmd Line (Typically)",FF_RET1,3,true},
+    {"FindWiz","Find.HC,211","Cmd Line (Typically)",0,0,false},
+    {"LinkChk","LinkChk.HC,47","Debugging;Cmd Line (Typically)",FF_RET1,2,true},
+    {"Merge","Merge.HC,37","Cmd Line (Typically)",FF_RET1,3,true},
+    {"NewFiles","Merge.HC,63","Utils;Cmd Line (Typically)",FF_RET1,3,true},
+    {"Sort","StrUtils.HC,8","Cmd Line (Typically)",FF_RET1,4,true},
+    {"Words","StrUtils.HC,103","Cmd Line (Typically)",FF_RET1,3,true},
+    {"LongLines","StrUtils.HC,140","Cmd Line (Typically)",FF_RET1,3,true},
+    {"SU","StrUtils.HC,183","Cmd Line (Typically)",FF_RET1,4,true},
+    {"S2T","StrUtils.HC,201","Cmd Line (Typically)",FF_RET1,2,true},
+    {"CursorRem","DocUtils.HC,9","DolDoc/Cmd Line (Typically)",FF_RET1,1,true},
+    {"Collapse","DocUtils.HC,29","DolDoc/Cmd Line (Typically)",FF_RET1,3,true},
+    {"DocOpt","DocUtils.HC,148","DolDoc/Cmd Line (Typically)",FF_RET1,2,true},
+    {"ToDolDoc","ToDolDoc.HC,3","Cmd Line (Typically);DolDoc/Conversion;DolDoc/Cmd Line (Typically)",FF_RET1,2,true},
+    {"Doc2TXT","ToTXT.HC,38","DolDoc/Conversion",FF_RET1,1,true},
+    {"ToTXT","ToTXT.HC,107","Cmd Line (Typically);DolDoc/Conversion;DolDoc/Cmd Line (Typically)",FF_RET1,3,true},
+    {"TOSStaffIns","TOS.HC,3","Misc/TOS",0,0,false},
+    {"TOSStdIns","TOS.HC,40","Misc/TOS",0,0,true}};
 
 constexpr char partition_index[]="Install;File/Cmd Line (Typically);Cmd Line (Typically)";
 constexpr char check_index[]="Info;File/Cmd Line (Typically);Cmd Line (Typically)";

@@ -63,10 +63,6 @@ extern "C" uint64_t DocUnlockCpp(CDoc *doc)
   return doc && DocUnlock(*doc);
 }
 
-CDocLock::CDocLock(CDoc &doc) : locked(DocLock(doc) ? &doc : nullptr)
-{
-}
-
 static bool DocLockForRefresh(CDoc &doc, bool &ready)
 {
   if (DocTryLock(doc))
@@ -92,12 +88,6 @@ CDocLock::CDocLock(CDoc &doc, bool screen, bool &ready) : locked(nullptr)
   ready = true;
   if (screen ? DocLockForRefresh(doc,ready) : DocLock(doc))
     locked = &doc;
-}
-
-CDocLock::~CDocLock()
-{
-  if (locked)
-    DocUnlock(*locked);
 }
 
 extern "C" bool IsEditableTextCpp(const CDocEntryBase *entry)

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "TestBootDiskHeaders.hpp"
+
 static void VerifyAdamHelp(CCharacterGraphicsTest &test)
 {
   test.cmd("WinMax;AutoComplete(0);");
@@ -560,12 +562,12 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:FF","Doc/Source/Adam/ABlkDev/ADskB.HC.Z");
   verify_source("MN:Zip","Doc/Source/Adam/ABlkDev/ADskB.HC.Z");
   verify_source("MN:Unzip","Doc/Source/Adam/ABlkDev/ADskB.HC.Z");
-  verify_source("MN:LineRep1","Adam/Opt/Utils/LineRep.HC");
-  verify_source("MN:LineRep2","Adam/Opt/Utils/LineRep.HC");
-  verify_source("MN:LineRep","Adam/Opt/Utils/LineRep.HC");
-  verify_source("MN:SizeRep1","Adam/Opt/Utils/LineRep.HC");
-  verify_source("MN:SizeRep2","Adam/Opt/Utils/LineRep.HC");
-  verify_source("MN:SizeRep","Adam/Opt/Utils/LineRep.HC");
+  test.vm.ResetDeadline(90s);
+  verify_source("MN:CFind","Adam/Opt/Utils/Find.HC");
+  for (const auto &entry:DiskHeaders::reports) {
+    const std::string path=entry.source;
+    verify_source(std::string("MN:")+entry.name,"Adam/Opt/Utils/"+path.substr(0,path.find(',')));
+  }
   test.vm.ResetDeadline(90s);
   for (const char *name:{"SPutChar","OutStr","MPrintQ","MPrintq"})
     verify_source(std::string("MN:")+name,"Kernel/StrPrint.asm");
