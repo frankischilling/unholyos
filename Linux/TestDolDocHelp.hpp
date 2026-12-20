@@ -153,6 +153,20 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
     verify_source(std::string("MN:")+name,"Kernel/KeyDev.asm");
   verify_source("MN:EdInsLink","Adam/DolDoc/DocWidgetWiz.UCPP");
   verify_source("MN:LexGetChar","Compiler/Lex.asm");
+  verify_source("MN:LexDocRead","Compiler/Lex.asm");
+  verify_source("MN:LexSkipBuffered","Compiler/Lex.UCPP");
+  verify_source("MN:CRILex","Adam/DolDoc/DocCodeToolsLex.UCPP");
+  verify_source("MN:EdRIExp","Adam/DolDoc/DocCodeToolsLex.UCPP");
+  verify_source("MN:MenuNewSub","Adam/MenuParse.UCPP");
+  verify_source("MN:DocCharDist","Adam/DolDoc/DocRecalc.UCPP");
+  verify_source("MN:FMRebuildDoc","Adam/ABlkDev/FileMgr.UCPP");
+  verify_source("MN:RandI16","Doc/Source/Kernel/KMathB.HC.Z");
+  verify_source("MN:RandI16HC","Kernel/KMathB.asm");
+  verify_source("MN:RandU64Cpp","Kernel/KMathB.asm");
+  verify_source("FI:::/Kernel/KMathB.HC","Doc/Source/Kernel/KMathB.HC.Z");
+  test.enter_setup(R"(Ed("MN:RandU64Cpp");)");
+  test.wait_text("RAND_ENTRY RandU64");
+  test.key("shift-esc");
   verify_source("FI:::/Kernel/KMain.HC","Doc/Source/Kernel/KMain.HC.Z");
   for (const char *name:{"SysGlblsInit","SysGrInit","TimersInit","KMain"})
     verify_source(std::string("MN:")+name,"Kernel/KMain.asm");

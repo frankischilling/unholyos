@@ -3,6 +3,7 @@
 #include "../../Kernel/KernelA.UHPP"
 #include "../../Kernel/NativeSourceMap.UHPP"
 #include "../BootMedia.hpp"
+#include "RandomEntry.hpp"
 
 #include <algorithm>
 #include <array>
@@ -48,6 +49,17 @@ static std::map<std::string,CAssemblySite,std::less<>> SourceMapWrappers()
     std::ifstream in(path);
     std::string row;
     for (uint32_t line=1;std::getline(in,row);line++) {
+      auto add=[&](std::string name,bool label) {
+        auto [entry,inserted]=wrappers.try_emplace(std::move(name),
+                              CAssemblySite{{path.generic_string(),line},label});
+        if (!inserted)
+          entry->second={};
+      };
+      if (const auto random=RandomEntry(row);!random.empty()) {
+        add(std::string(random)+"HC",false);
+        add(std::string(random)+"Cpp",false);
+        continue;
+      }
       const auto start=row.find_first_not_of(" \t");
       if (start==row.npos)
         continue;
@@ -73,10 +85,7 @@ static std::map<std::string,CAssemblySite,std::less<>> SourceMapWrappers()
           continue;
         name=text.substr(arg,end-arg);
       }
-      auto [entry,inserted]=wrappers.try_emplace(std::string(name),
-                            CAssemblySite{{path.generic_string(),line},label});
-      if (!inserted)
-        entry->second={};
+      add(std::string(name),label);
     }
   };
   for (const auto *dir:{"Kernel","Adam","Compiler"})
