@@ -155,8 +155,35 @@ static void NativeRecords(const std::string &path,CDocConstants &constants,
   }
 }
 
-using CRoutines=std::map<std::pair<std::string,std::string>,CSourceLink>;
+using CDefinitions=std::map<std::pair<std::string,std::string>,CSourceLink>;
 using CNames=std::map<std::string,CSourceLink>;
+
+// DefineLstLoad and DefinePrint store their caller's address. Link to
+// the literal name when that address has no source map.
+static void DefineCall(CNames &names,const std::string &path,unsigned line,
+                       const std::string &row,bool &continued,bool native)
+{
+  if (!continued && row.find("Define")==row.npos)
+    return;
+  static const std::regex cpp(R"(^\s*(?:if \(!|return |!)?Define(?:LstLoad|Print)Cpp\(\s*)");
+  static const std::regex hc(R"(^\s*Define(?:LstLoad|Print)\(\s*)");
+  static const std::regex literal(R"def(^\s*"([A-Za-z_]\w*)"\s*,)def");
+  std::smatch match;
+  auto first=row.begin();
+  if (!continued) {
+    if (!std::regex_search(row,match,native ? cpp : hc))
+      return;
+    first=match[0].second;
+    if (first==row.end()) {
+      continued=true;
+      return;
+    }
+  } else if (row.find_first_not_of(" \t\r")==row.npos)
+    return;
+  continued=false;
+  if (std::regex_search(first,row.end(),match,literal))
+    AddSymbol(names,match[1].str(),path,line,0);
+}
 
 // Several translations split one HolyC file across multiple native files.
 // Keep these matches local to the original file, including private helpers.
@@ -227,9 +254,9 @@ static void NativeAssembly(const std::string &path,CNames &names)
       AddSymbol(names,name,path,line,0);
 }
 
-// Link to the body even when the routine is private to this translation
-// unit. The same name in a different file belongs to a different link.
-static void NativeRoutines(const std::string &path,CRoutines &routines,CNames &names)
+// Match routines and record instances within the original source file.
+// A private definition in another translation unit is a different link.
+static void NativeDefinitions(const std::string &path,CDefinitions &definitions,CNames &names)
 {
   std::ifstream in(path);
   if (!in)
@@ -238,16 +265,21 @@ static void NativeRoutines(const std::string &path,CRoutines &routines,CNames &n
       R"(^(?:\[\[.*?\]\]\s+)*(?!struct\b|union\b|class\b)(?:extern\s+"C"\s+[^;{}(]*|)"
       R"((?:static\s+)?(?:inline\s+)?(?:constexpr\s+)?(?:const\s+)?[A-Za-z_]\w*))"
       R"([\t *&]+([A-Za-z_]\w*)\s*\()");
+  static const std::regex instance(R"(^C\w+\s+([A-Za-z_]\w*)\s*;\s*$)");
   const bool implementation=path.ends_with(".UCPP");
   const auto original=OriginalSource(path);
-  bool block=false;
+  bool block=false,continued=false;
   std::string row,name;
   unsigned start=0,rank=0;
   for (unsigned line=1;std::getline(in,row);++line) {
     StripComments(row,block);
+    if (implementation)
+      DefineCall(names,path,line,row,continued,true);
     if (!row.empty() && row.find_first_not_of(" \t\r")==0) {
       std::smatch match;
-      if (std::regex_search(row,match,signature)) {
+      if (implementation && row.front()=='C' && std::regex_match(row,match,instance))
+        AddSymbol(definitions,std::pair{original,match[1].str()},path,line,0);
+      else if (std::regex_search(row,match,signature)) {
         name=match[1].str();
         // Prefer the guest entry point over a private helper such as ICU8.
         rank=row.find("extern \"C\"")!=row.npos;
@@ -264,7 +296,7 @@ static void NativeRoutines(const std::string &path,CRoutines &routines,CNames &n
       if (rank && name.ends_with("Cpp"))
         name.resize(name.size()-3);
       if (implementation)
-        AddSymbol(routines,std::pair{original,name},path,start,rank);
+        AddSymbol(definitions,std::pair{original,name},path,start,rank);
     }
     name.clear();
   }
@@ -284,7 +316,8 @@ try {
       file.remove_prefix(prefix.size());
     return file;
   };
-  const std::regex named(R"(^(?:#define|(?:public\s+)?(?:[IU]\d+i?\s+)?(?:class|union))\s+([A-Za-z_]\w*))");
+  const std::regex named(R"(^(?:[ \t]*#define|(?:public\s+)?(?:[IU]\d+i?\s+)?(?:class|union))\s+([A-Za-z_]\w*))");
+  const std::regex instance(R"(^\}\s*([A-Za-z_]\w*)\s*;)");
   const std::regex routine(R"(^(?:public\s+)?(?:(?:argpop|noargpop)\s+)?(?:(extern|import|_(?:extern|intern)\s+\w+)\s+)?(?:(?:inline|interrupt)\s+)*[A-Za-z_]\w*[\t *]+([A-Za-z_]\w*)\s*\()");
   const std::regex label(R"(^([A-Za-z_]\w*)::)");
   const std::regex external(R"(^(?:public\s+)?_extern\s+\w+\s*$)");
@@ -292,7 +325,7 @@ try {
       R"(^(?:public\s+)?_extern\s+\w+\s+[A-Za-z_]\w*[\t *]+([A-Za-z_]\w*)\s*(?:\[[^\]]*\]\s*)*;)");
   CNames symbols,native,names,variables;
   CDocConstants constants;
-  CRoutines routines,private_records;
+  CDefinitions definitions,private_records;
   std::set<std::string> records;
   std::map<std::string,std::vector<CSourceLink>> topics;
   std::ifstream inputs(argv[5]);
@@ -309,7 +342,7 @@ try {
           if (!record.ambiguous)
             AddSymbol(private_records,std::pair{original,name},path,record.line,0);
       }
-      NativeRoutines(path,routines,names);
+      NativeDefinitions(path,definitions,names);
       continue;
     }
     if (path.ends_with(".asm")) {
@@ -323,14 +356,17 @@ try {
     if (!in)
       throw std::runtime_error("Could not open "+path);
     std::string row,pending;
-    bool block=false;
+    bool block=false,continued=false,record=false;
     const bool header=path.ends_with(".HH");
+    const bool installed_hc=!header && !destination(file).starts_with("Doc/Source/");
     for (unsigned line=1;std::getline(in,row);line++) {
       const auto nul=row.find('\0');
       if (nul!=row.npos)
         row.resize(nul);
       const bool newline=row.ends_with('(') && nul==row.npos && !in.eof();
       StripComments(row,block);
+      if (installed_hc)
+        DefineCall(variables,file,line,row,continued,false);
       constexpr std::string_view directive="#help_index \"";
       if (row.starts_with(directive)) {
         const auto end=row.find('"',directive.size());
@@ -359,11 +395,18 @@ try {
       }
       const bool function=std::regex_search(row,match,routine);
       const bool declaration=!function && std::regex_search(row,match,named);
-      if (declaration && !row.starts_with("#define"))
+      // "} gr;" declares an instance. "} GodInit;" calls the function
+      // that just ended and must not hide its definition.
+      const bool closing=record && row.starts_with('}');
+      if (closing || function)
+        record=false;
+      if (declaration && row.find("#define")==row.npos) {
+        record=row.find_first_of(";}")==row.npos;
         records.insert(match[1].str());
-      else if (declaration && file.ends_with(".HC"))
+      } else if (declaration && file.ends_with(".HC"))
         constants.Define(file,line,std::string_view(row).substr(match.length()));
-      if (function || declaration || std::regex_search(row,match,label)) {
+      if (function || declaration || std::regex_search(row,match,label) ||
+          (closing && std::regex_search(row,match,instance))) {
         // Follow Kernel.PRJ, MakeAdam.HC, MakeABlkDev.HC and MakeGr.HC.
         // Keep names unique to an older file accessible through the archive.
         const bool prototype=function && match[1].matched;
@@ -412,10 +455,10 @@ try {
     }
     if (link.file.ends_with(".HC") && constants.Resolve(name,link.file,link.line))
       continue;
-    auto found=routines.find({link.file,name});
-    if (found!=routines.end() && !found->second.ambiguous)
+    auto found=definitions.find({link.file,name});
+    if (found!=definitions.end() && !found->second.ambiguous)
       link=found->second;
-    else if (found==routines.end() && link.file.ends_with(".HC")) {
+    else if (found==definitions.end() && link.file.ends_with(".HC")) {
       // Match an exported label only in the corresponding assembly source.
       for (const auto &key:{name,name+"HC"}) {
         const auto entry=names.find(key);

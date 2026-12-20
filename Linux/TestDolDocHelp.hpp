@@ -124,6 +124,14 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:Bsf","Kernel/KernelB.HH.Z");
   verify_source("MN:progress4_max","Kernel/KernelB.HH.Z");
   verify_source("MN:IC_ADD","Compiler/CompilerA.HH.Z");
+  for (auto *name:{"SPHT_ELEM_CODE","GR_PEN_BRUSHES_NUM","GR_SCRN_ZOOM_MAX",
+                   "gr","TEXT_ROWS","TEXT_COLS"})
+    verify_source(std::string("MN:")+name,"Adam/Gr/GrGlbls.HC");
+  verify_source("MN:ST_RAINBOW_10","Adam/Gr/GrPalette.HC");
+  verify_source("MN:ST_SPRITE_ELEM_CODES","Adam/Gr/GrInitA.HC");
+  verify_source("MN:ST_DAYS_OF_WEEK","Kernel/KDefine.UCPP");
+  verify_source("MN:ST_ARG_TYPES","Compiler/CInit.UCPP");
+  verify_source("MN:ST_DOC_FLAGS","Adam/DolDoc/DocInit.UCPP");
   verify_source("MN:MODR_RIP_REL","Compiler/BackLib.UCPP");
   verify_source("MN:SLASH_OP_DIV","Compiler/CompilerB.UHPP");
   verify_source("MN:PE_DO_BINARY_OP","Compiler/PrsExp.UCPP");

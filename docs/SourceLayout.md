@@ -9615,6 +9615,15 @@ destinations against their source lines and looks up literal `A="MN:…"`
 identifiers in the text sections of HolyC and DolDoc files. This scan
 does not evaluate generated links or run the editor.
 
+The DVD index follows indented defines and the instance at the end of
+a class declaration. In `Adam/Gr/GrGlbls.HC`, `MN:GR_SCRN_ZOOM_MAX`
+opens line 36 and `MN:gr` opens line 43. The native definitions of
+`god` and `doldoc` live in `Adam/God/GodExt.UCPP` and
+`Adam/DolDoc/MakeDoc.UCPP`. For `DefineLstLoad` and `DefinePrint`,
+the index uses the line containing the literal first argument, even
+when the name starts on the next line. A generated name still needs
+the caller address recorded by `Kernel/KDefine.HC`.
+
 For globals declared in Terry A. Davis's `Kernel/KernelC.HH`, the live
 symbol carries the header's help category and visibility. Its source
 link opens the definition in `Kernel/KGlbls.HC`. For example,
