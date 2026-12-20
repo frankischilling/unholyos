@@ -3,6 +3,7 @@
 #include "../../Kernel/KernelA.UHPP"
 #include "../../Kernel/NativeSourceMap.UHPP"
 #include "../BootMedia.hpp"
+#include "AssemblyEntry.hpp"
 #include "RandomEntry.hpp"
 
 #include <algorithm>
@@ -73,17 +74,9 @@ static std::map<std::string,CAssemblySite,std::less<>> SourceMapWrappers()
           continue;
         name=token.substr(0,token.size()-1);
       } else {
-        // These macros define the entry point named by their first argument.
-        if (space==text.npos || (token!="HOLYC_CPP" && token!="HOLYC_PRINT" &&
-            token!="MESH_ENTRY" && token!="GR_DEPTH_GUEST" && token!="GR_PRINT" &&
-            token!="DOC_TREE_PRINT" && token!="HEAP_ALLOC_HOLYC" &&
-            token!="CALL_HOLYC_CALLBACK"))
+        name=AssemblyEntry(text).name;
+        if (name.empty())
           continue;
-        const auto arg=text.find_first_not_of(" \t",space);
-        const auto end=text.find_first_of(", \t",arg);
-        if (arg==text.npos || end==text.npos)
-          continue;
-        name=text.substr(arg,end-arg);
       }
       add(std::string(name),label);
     }

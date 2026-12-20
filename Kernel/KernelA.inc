@@ -82,6 +82,7 @@
 %define SEMA_SINGLE_USER	10
 %define DFT_CACHE_LINE_WIDTH	128
 %define PROGRESS_BARS_NUM	4
+%define PROGRESS_DESC_LEN	(64-8-8)
 %define CProgress_SIZE		80
 %define CTask_RIP		0x118
 %define CTask_RFLAGS		0x120

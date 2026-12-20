@@ -9504,6 +9504,24 @@ address. The symbol index and address map both point to the macro call.
 link and the explicit file link `FI:::/Kernel/KMathB.HC` still open the
 archived HolyC source.
 
+`Linux/Bootstrap/AssemblyEntry.hpp` identifies NASM macros whose first
+argument names the entry point. The symbol index and the native address
+map use the same list. For example, `_FLOOR` opens the `F64_ROUND` call
+with the floor rounding mode. The other three rounding modes each open
+their own call. The media test compares all 29 such targets for rounding,
+exponentials, logarithms, memory fills, port transfers, exchanges and
+hexadecimal output with the kernel map on the DVD.
+
+The four progress records in `Kernel/KStart32.asm` have separate labels
+for all 20 fields, as in `Kernel/KStart32.HC`. Their offsets and total
+size stay the same. `SYS_PROGRESS3_DESC` opens the third description
+buffer, while `progress3_desc` retains its HolyC declaration. The index
+reads `_extern` data declarations in headers, including array names on
+the line after the exported label in `Kernel/KernelB.HH`. The page
+table and block pool labels from the same original file open their
+storage in `Kernel/Mem/PageTables.asm`. The task, CPU and semaphore
+aliases open `Kernel/KGlbls.UCPP`.
+
 For a HolyC class or union with one matching native definition, the index
 points to its `.UHPP` record. Forward declarations do not count. The
 `CCodeCtrl` and `CIntermediateCode` links open the ABI records in

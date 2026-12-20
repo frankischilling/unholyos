@@ -37,6 +37,18 @@ mem_mapped_space	Kernel/Mem/PageTables.asm	MEM_MAPPED_SPACE:
 MEM_MAPPED_SPACE	Kernel/Mem/PageTables.asm	MEM_MAPPED_SPACE:
 mem_page_size	Kernel/Mem/PageTables.asm	MEM_PAGE_SIZE:
 MEM_PAGE_SIZE	Kernel/Mem/PageTables.asm	MEM_PAGE_SIZE:
+MEM_2MEG_NUM	Kernel/Mem/PageTables.asm	MEM_2MEG_NUM:
+MEM_1GIG_NUM	Kernel/Mem/PageTables.asm	MEM_1GIG_NUM:
+MEM_512GIG_NUM	Kernel/Mem/PageTables.asm	MEM_512GIG_NUM:
+MEM_PML2	Kernel/Mem/PageTables.asm	MEM_PML2:
+MEM_PML3	Kernel/Mem/PageTables.asm	MEM_PML3:
+MEM_PML4	Kernel/Mem/PageTables.asm	MEM_PML4:
+SYS_CODE_BP	Kernel/Mem/PageTables.asm	SYS_CODE_BP:		RESQ 1
+SYS_DATA_BP	Kernel/Mem/PageTables.asm	SYS_DATA_BP:
+SYS_FOCUS_TASK	Kernel/KGlbls.UCPP	CTask *adam_task, *sys_focus_task,
+SYS_CPU_STRUCTS	Kernel/KGlbls.UCPP	CCPU *cpu_structs;
+SYS_MP_CNT	Kernel/KGlbls.UCPP	int64_t mp_cnt;
+SYS_SEMAS	Kernel/KGlbls.UCPP	CSema SYS_SEMAS[SEMA_SEMAS_NUM];
 mem_physical_space	Kernel/KStart16.asm	MEM_PHYSICAL_SPACE:
 SYS_MP_CNT_INITIAL	Kernel/MultiProc.UCPP	uint64_t mp_cnt_initial = 1,
 SYS_MP_CNT_LOCK	Kernel/MultiProc.UCPP	, mp_cnt_lock = 1;
@@ -72,14 +84,6 @@ cmp_templates_dont_push_pop	Compiler/CompilerB.UHPP	cmp_templates_dont_push_pop[
 cmp_templates_dont_push2	Compiler/CompilerB.UHPP	cmp_templates_dont_push2[CMP_TEMPLATE_COUNT+1]
 lex_zeros	Compiler/Lex.UCPP	uint32_t lex_zeros=
 cmp_type_flags_src_code	Compiler/Lex.UCPP	uint64_t cmp_type_flags_src_code[
-progress1	Doc/Source/Kernel/KernelB.HH	I64 progress1;
-progress4	Doc/Source/Kernel/KernelB.HH	I64 progress4;
-progress1_max	Doc/Source/Kernel/KernelB.HH	I64 progress1_max;
-progress4_max	Doc/Source/Kernel/KernelB.HH	I64 progress4_max;
-progress1_t0	Doc/Source/Kernel/KernelB.HH	F64 progress1_t0;
-progress4_t0	Doc/Source/Kernel/KernelB.HH	F64 progress4_t0;
-progress1_tf	Doc/Source/Kernel/KernelB.HH	F64 progress1_tf;
-progress4_tf	Doc/Source/Kernel/KernelB.HH	F64 progress4_tf;
 sys_staff_mode_flag	Doc/Source/Kernel/KernelB.HH	U8 sys_staff_mode_flag;
 sys_heap_init_flag	Doc/Source/Kernel/KernelB.HH	U8 sys_heap_init_flag;
 ST_COLORS	Kernel/KDefine.UCPP	DefineLstLoadCpp("ST_COLORS",
