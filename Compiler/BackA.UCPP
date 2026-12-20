@@ -1166,7 +1166,7 @@ bool ICAddSubEctEqu(CCodeOut &out, const CIntermediateCode *code,
 }
 
 bool ICRaxCompound(CCodeOut &out,CICode code,CRawType type,
-                    const void *rip_symbol,int32_t disp,bool used,uint8_t local_reg)
+                    const CBranchMemory &mem,bool used,uint8_t local_reg)
 {
   const auto memory=[&](CMemOp mode,uint8_t group=0) {
     if (local_reg) {
@@ -1174,10 +1174,8 @@ bool ICRaxCompound(CCodeOut &out,CICode code,CRawType type,
         out.LocalMove(group,local_reg);
       else
         out.LocalMove(local_reg,group);
-    } else if (rip_symbol)
-      return out.RipMemory(mode,type,rip_symbol,disp,group);
-    else
-      out.Memory(mode,type,5,16,0,disp,group);
+    } else
+      ICBranchMemOp(out,mode,type,mem,group);
     return !out.failed;
   };
   const auto op=ICCompoundOp(code);

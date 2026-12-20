@@ -509,30 +509,6 @@ static bool EmitDirectMemAssign(CCodeOut &out, const CIntermediateCode *code,
   return true;
 }
 
-// OptPass4.HC folds fixed destinations into ICF_BY_VAL. RIP is relative
-// to the end of the instruction, including any trailing immediate.
-static bool FixedDestination(CCodeOut &out,const CIntermediateCode *code,
-                             const CIntermediateCode &target,CBranchMemory &mem,
-                             unsigned suffix=0)
-{
-  if (target.code!=IC_DEREF || target.local_reg)
-    return false;
-  COptAddress address=target.address;
-  if (!address.valid)
-    OptAddress(code,target.left,address);
-  if (address.index!=NO_IC)
-    return false;
-  if (FrameAddress(address)) {
-    mem={{5,16,0,address.disp},nullptr};
-    return true;
-  }
-  const auto *symbol=RipSymbol(code,address.valid?address.base:target.left,out.AOT());
-  if (!symbol || !out.RipAddressable(symbol,address.disp,suffix))
-    return false;
-  mem={{CMEM_RIP,16,0,address.disp},symbol};
-  return true;
-}
-
 static bool EmitMemImmediateAssign(CCodeOut &out,const CIntermediateCode *code,
                                    const CIntermediateCode &node,bool used)
 {
@@ -584,29 +560,44 @@ static bool EmitRaxAssign(CCodeOut &out,const CIntermediateCode *code,
       (!plain && !IsInt(target.type)))
     return false;
 
-  CBranchMemory mem;
-  if (!target.local_reg && !FixedDestination(out,code,target,mem))
-    return false;
+  // Keep a register base and scaled index in the memory operand. Computing
+  // the effective address in RAX would replace the incoming value.
+  CBranchMemory mem{};
+  if (!target.local_reg && !DirectAddress(code,target,mem.address) &&
+      !FixedDestination(out,code,target,mem)) {
+    if (target.code!=IC_DEREF || rhs!=IC_GET_RAX)
+      return false;
+    auto addr=target.address;
+    if (!addr.valid)
+      OptAddress(code,target.left,addr);
+    const auto base=addr.valid?addr.base:target.left;
+    if (base>=node.left || addr.index!=NO_IC)
+      return false;
+    const auto &ptr=code[base];
+    if (TypeSize(ptr.type)!=8 || !IsInt(ptr.type) ||
+        !FixedDestination(out,code,ptr,mem))
+      return false;
+    // BackA.HC uses RCX for the divisor or count and RDX for the remainder.
+    const auto op=plain?IC_ASSIGN:ICCompoundOp(node.code);
+    const uint8_t reg=plain || op==IC_MUL ? 1 : op==IC_SHL || op==IC_SHR ? 2 : 3;
+    CCodeOut::CSourceLine line(out,ptr.line_num);
+    ICBranchMemOp(out,CMemOp::Load,RT_I64,mem,reg);
+    mem={{reg,16,0,addr.disp},nullptr};
+  }
   // Carry and GetRFlags produce RAX without evaluating an address first.
   if (rhs!=IC_GET_RAX && !Emit(out,code,node.right,1,0))
     return false;
-  if (target.local_reg) {
-    CCodeOut::CSourceLine line(out,node.line_num);
-    if (plain) {
-      out.Convert(RT_I64,target.type);
-      out.LocalStore(target.local_reg);
-    } else if (!ICRaxCompound(out,node.code,target.type,nullptr,0,used,target.local_reg))
-      out.failed=true;
-    return true;
-  }
-
   CCodeOut::CSourceLine line(out,node.line_num);
   if (plain) {
     out.Convert(RT_I64,target.type);
-    ICBranchMemOp(out,CMemOp::Store,target.type,mem);
-    if (used)
-      ICBranchMemOp(out,CMemOp::Load,target.type,mem);
-  } else if (!ICRaxCompound(out,node.code,target.type,mem.symbol,mem.address.disp,used))
+    if (target.local_reg)
+      out.LocalStore(target.local_reg);
+    else {
+      ICBranchMemOp(out,CMemOp::Store,target.type,mem);
+      if (used)
+        ICBranchMemOp(out,CMemOp::Load,target.type,mem);
+    }
+  } else if (!ICRaxCompound(out,node.code,target.type,mem,used,target.local_reg))
     out.failed=true;
   return true;
 }

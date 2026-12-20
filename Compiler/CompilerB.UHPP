@@ -1120,6 +1120,8 @@ struct CFloatOperand
   bool imm=false;
 };
 
+bool FixedDestination(CCodeOut &out,const CIntermediateCode *code,
+                      const CIntermediateCode &target,CBranchMemory &mem,unsigned suffix=0);
 bool ICBranchMemory(CCodeOut &out,const CIntermediateCode *code,
                     const CIntermediateCode &node,CBranchMemory &mem,unsigned suffix=0);
 void ICBranchMemOp(CCodeOut &out,CMemOp op,CRawType type,const CBranchMemory &mem,
@@ -1273,7 +1275,7 @@ bool ICFOp(CCodeOut &out,const CIntermediateCode *code,
 bool ICFIncDec(CCodeOut &out,const CIntermediateCode *code,
                const CIntermediateCode &node,CFloatResult result,unsigned depth,unsigned slots);
 bool ICRaxCompound(CCodeOut &out,CICode code,CRawType type,
-                    const void *rip_symbol,int32_t disp,bool used,uint8_t local_reg=0);
+                    const CBranchMemory &mem,bool used,uint8_t local_reg=0);
 void ICCompoundAssign(CCodeOut &out,CIntermediateCode node,
                       const CIntermediateCode &rhs,CRawType left,CRawType right,
                       bool by_val,

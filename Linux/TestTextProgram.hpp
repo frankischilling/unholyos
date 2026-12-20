@@ -27,6 +27,8 @@ constexpr CTextProbe curve_flags_probe{
 static const CTextProbe *TextProgramProbe(std::string_view mode)
 {
   constexpr std::string_view suffix = "-reference";
+  if (mode == "--rax-pointer-reference")
+    return &rax_pointer_probe;
   if (mode.ends_with(suffix))
     mode.remove_suffix(suffix.size());
   if (mode == "--uasm-rows")
