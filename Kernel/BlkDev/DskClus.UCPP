@@ -9,14 +9,17 @@ constexpr int64_t FAT32_EOC = 0x0FFFFFF8;
 uint64_t FAT32ClusNumNext(CDrv &dv, int64_t &c, int64_t cnt)
 {
   constexpr int64_t links = BLK_SIZE / sizeof(*dv.cur_fat_blk);
-  while (cnt-- > 0 && 0 < c && c < FAT32_EOC) {
+  while (cnt>0 && 0<c && c<FAT32_EOC) {
+    const auto index=c/links;
     // DrvLock holds the sector stable while following links in this block.
-    if (!dv.cur_fat_blk || dv.cur_fat_blk_num != c / links) {
+    if (!DrvFATBlkCached(dv,index)) {
       if (auto error = DrvFATBlkSelect(dv, c, 3))
         return error;
     }
-    // ClusNumNext compares the entire U32 with the end marker.
-    c = dv.cur_fat_blk[c & (links - 1)];
+    do {
+      // ClusNumNext compares the entire U32 with the end marker.
+      c=dv.cur_fat_blk[c&(links-1)];
+    } while (--cnt>0 && 0<c && c<FAT32_EOC && c/links==index);
   }
   if (!(0 < c && c < FAT32_EOC))
     c = INVALID_CLUS;

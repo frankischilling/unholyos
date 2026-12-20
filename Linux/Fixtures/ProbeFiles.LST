@@ -29,6 +29,7 @@ LowLevelProbe
 DirWriteProbe
 FileCloseProbe
 CopyFailureProbe
+FatReadRecoveryProbe
 ClusterEntryProbe
 ClusterProtectProbe
 StreamProtectProbe
