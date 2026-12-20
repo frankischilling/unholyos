@@ -4896,6 +4896,12 @@ is in `DskStrA.UCPP`, and native HolyC receives the typed `FileRead`,
 It reads the source before opening the destination, including when both
 names refer to the same file. `CopySingle` rejects that case first.
 
+The raw stream copy closes both of its private handles before reporting a
+destination close failure. The whole-file copy passes the write exception
+back to `CopySingle` after freeing the decoded source. `Copy` and
+`CopyTree` can then release their directory records before throwing.
+`FClose` still allows the HolyC caller to retry with its own handle.
+
 The current copy path checks block I/O return values that the reference
 ignores. It can leave a partially written destination on failure and does
 not guarantee transactional replacement. General error diagnostics and

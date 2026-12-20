@@ -28,6 +28,7 @@ DriveSlotProbe
 LowLevelProbe
 DirWriteProbe
 FileCloseProbe
+CopyFailureProbe
 ClusterEntryProbe
 ClusterProtectProbe
 StreamProtectProbe

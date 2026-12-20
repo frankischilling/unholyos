@@ -1026,6 +1026,8 @@ bool RedSeaStreamPrepare(CDrv &dv, const char *path, CDirEntry &de, int64_t cnt,
 bool RedSeaStreamCommit(CDrv &dv, const char *path, CDirEntry &de, bool new_file);
 extern "C" int64_t FSizeCpp(CFile *f);
 CFile *FOpen(const char *filename,const char *flags,int64_t cnt,bool dvd_align);
+CFile *FOpenChecked(const char *filename,const char *flags,int64_t cnt,
+                    bool dvd_align,uint64_t &error);
 extern "C" CFile *FOpenCpp(const char *filename, const char *flags, int64_t cnt);
 CFile *FOpenImageRead(const char *absolute,CDrv *backing);
 struct CImageMountUndo
@@ -1042,6 +1044,7 @@ bool FImageByteRange(const CFile &f,uint64_t pos,size_t bytes,uint64_t &physical
 bool FImageReadBytes(CFile *f,uint8_t *buf,uint64_t pos,size_t bytes);
 bool FImageWriteBytes(CFile *f,const uint8_t *buf,uint64_t pos,size_t bytes);
 extern "C" void FCloseCpp(CFile *f);
+uint64_t FCloseOwned(CFile *f);
 extern "C" uint64_t FBlkReadCpp(CFile *f, uint8_t *buf, int64_t blk, int64_t cnt);
 extern "C" uint64_t FBlkWriteCpp(CFile *f, const uint8_t *buf, int64_t blk, int64_t cnt);
 extern "C" uint64_t BlkReadCpp(CDrv *dv, uint8_t *buf, int64_t blk, int64_t count);
