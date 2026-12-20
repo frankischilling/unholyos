@@ -1,28 +1,5 @@
 #include "CompilerB.UHPP"
 
-// Terry A. Davis's Compiler/CExts.HC exposes absolute U32 addresses.
-// Templates.asm stores offsets until the compiler module has loaded.
-extern "C" {
-uint32_t cmp_templates[CMP_TEMPLATE_COUNT+1],cmp_templates_dont_pop[CMP_TEMPLATE_COUNT+1],
-         cmp_templates_dont_push[CMP_TEMPLATE_COUNT+1],cmp_templates_dont_push_pop[CMP_TEMPLATE_COUNT+1],
-         cmp_templates_dont_push2[CMP_TEMPLATE_COUNT+1];
-}
-
-static void CmpTemplateTable(uint32_t *dst,const uint32_t *src)
-{
-  for (unsigned j=0;j<=CMP_TEMPLATE_COUNT;++j)
-    dst[j]=reinterpret_cast<uintptr_t>(src)+src[j];
-}
-
-void CmpInitTemplates()
-{
-  CmpTemplateTable(cmp_templates,CMP_TEMPLATES);
-  CmpTemplateTable(cmp_templates_dont_pop,CMP_TEMPLATES_DONT_POP);
-  CmpTemplateTable(cmp_templates_dont_push,CMP_TEMPLATES_DONT_PUSH);
-  CmpTemplateTable(cmp_templates_dont_push_pop,CMP_TEMPLATES_DONT_PUSH_POP);
-  CmpTemplateTable(cmp_templates_dont_push2,CMP_TEMPLATES_DONT_PUSH2);
-}
-
 static uint64_t CmpFloatBit(unsigned bit,int64_t pos)
 {
   return 1ULL<<((bit+uint64_t(pos))&63);

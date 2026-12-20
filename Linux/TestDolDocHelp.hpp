@@ -194,6 +194,12 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:COptReg","Compiler/CompilerA.UHPP");
   verify_source("MN:CIntermediateCode","Kernel/KernelACompiler.UHPP");
   verify_source("MN:intermediate_code_table","Compiler/CInit.UCPP");
+  verify_source("MN:cmp_templates","Compiler/CompilerB.UHPP");
+  verify_source("MN:CMP_TEMPLATES","Compiler/Templates.asm");
+  verify_source("MN:lex_zeros","Compiler/Lex.UCPP");
+  verify_source("MN:cmp_type_flags_src_code","Compiler/Lex.UCPP");
+  verify_source("MN:sys_font_cyrillic","Kernel/FontCyrillic.UCPP");
+  verify_source("MN:c32_eax","Kernel/PCIBIOS.asm");
   test.enter_setup(R"(Ed("FF:::/Compiler/Asm.UCPP,PrsAsmInstCpp");)");
   test.wait_text("bool PrsAsmInstCpp(");
   test.key("shift-esc");

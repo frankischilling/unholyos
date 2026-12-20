@@ -114,7 +114,7 @@ static int Run(const std::filesystem::path &tool,
   return WEXITSTATUS(status);
 }
 
-static void CheckModule(const Bytes &bytes)
+static void CheckModule(const Bytes &bytes,bool alias=false)
 {
   const auto header = ReadRecord<CBinFile>(bytes, 0);
   Check(header.jmp == 0x1EEB && header.reserved == 0 &&
@@ -163,7 +163,8 @@ static void CheckModule(const Bytes &bytes)
     }
     current_import.clear();
     if (type == IET_REL32_EXPORT) {
-      Check((name == "HostModuleResult" || name == "HostModuleAnchor") &&
+      Check((name == "HostModuleResult" || name == "HostModuleAnchor" ||
+             (alias && name=="host_module_result")) &&
                 value < payload && exports.emplace(name, value).second,
             "Unexpected or duplicate module export");
     } else if (type == IET_MAIN) {
@@ -187,10 +188,13 @@ static void CheckModule(const Bytes &bytes)
             std::all_of(
                 bytes.begin() + at, bytes.end(),
                 [](uint8_t value) { return value == 0; }) &&
-            mains == 1 && exports.size() == 2 && imports.size() == 2 &&
+            mains == 1 && exports.size() == (alias?3U:2U) && imports.size() == 2 &&
             absolute >= 2 && direct_imports && function_pointers &&
             data_pointers >= 2,
         "Module omitted a required entry, export, import, or relocation");
+  if (alias)
+    Check(exports.at("HostModuleResult")==exports.at("host_module_result"),
+          "The data alias has a different address");
   for (auto [name, width] : {std::pair{"HostModuleResult", size_t{8}},
                              std::pair{"HostModuleAnchor", size_t{40}}}) {
     size_t offset = exports.at(name);
@@ -481,6 +485,15 @@ int main(int argc, char **argv)
       CheckNativeMulti(FileRead(argv[5]),FileRead(argv[6]),object,binding_bytes,module);
     std::string bindings(binding_bytes.begin(), binding_bytes.end());
     std::erase(bindings, '\r');
+    const auto aliases=bindings+"\nexport HostModuleResult host_module_result\n";
+    const Bytes alias_bytes(aliases.begin(),aliases.end());
+    auto alias_path=directory/"aliases.bindings",alias_output=directory/"aliases.BIN";
+    FileWrite(alias_path,alias_bytes);
+    Check(Run(tool,{input.string(),alias_path.string(),alias_output.string()},
+              directory/"aliases.log")==0,"Module data alias was rejected");
+    auto alias_module=FileRead(alias_output);
+    CheckModule(alias_module,true);
+    CheckNativeLink(object,alias_bytes,&alias_module,"module data alias");
     const Bytes retained{'E', 'x', 'i', 's', 't', 'i', 'n', 'g', 0, 0xFF, 0xA5};
     auto rejected_output = directory / "preserved.BIN";
     size_t rejected = 0;
@@ -570,6 +583,9 @@ int main(int argc, char **argv)
                      [](auto &r) { r.r_addend = 8; });
     RejectRelocation("external-relative-addend", relative,
                      [](auto &r) { r.r_addend = -3; });
+    RejectRelocation("external-absolute32", absolute, [](auto &r) {
+      r.r_info = ELF64_R_INFO(ELF64_R_SYM(r.r_info), R_X86_64_32);
+    });
     RejectRelocation("unsupported-relocation", absolute, [](auto &r) {
       r.r_info = ELF64_R_INFO(ELF64_R_SYM(r.r_info), R_X86_64_COPY);
     });
@@ -601,6 +617,10 @@ int main(int argc, char **argv)
     RejectBindings("unknown-export", bindings + "export Missing Missing\n");
     RejectBindings("duplicate-export",
                    bindings + "export HostModuleResult HostModuleResult\n");
+    RejectBindings("duplicate-guest-name",
+                   bindings+"export HostModuleAnchor HostModuleResult\n");
+    RejectBindings("imported-export",
+                   bindings+"export char_bmp_alpha bitmap\n");
     RejectBindings("unknown-directive", bindings + "unrecognized value\n");
     auto missing_bindings = directory / "missing.bindings";
     Check(!std::filesystem::exists(missing_bindings),

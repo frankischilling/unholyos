@@ -8081,15 +8081,30 @@ unary instructions and min/max selection; `BackFA.UCPP` and `BackFB.UCPP`
 implement floating binary operations and template selection. `BackCNative.UCPP`
 coordinates expression and statement emission. The module copies bounded,
 position-independent instruction sequences from `Templates.asm`, derived
-from Terry A. Davis's public-domain `Compiler/Templates.HC`. At startup,
-`CmpInitTemplates` converts offsets in all five tables into arrays of
-absolute U32 addresses for the exports in `Compiler/CExts.HC`. The number
-of bytes in a template is the difference between consecutive addresses.
+from Terry A. Davis's public-domain `Compiler/Templates.HC`. Each table
+holds 20 absolute U32 addresses immediately before its instructions.
+Both linkers translate internal `R_X86_64_32` entries to `IET_ABS_ADDR`.
+`Kernel/KLoad.UCPP` adds the module base to each four-byte slot.
+The two emitters read the same unaligned tables. A template's length
+is the difference between consecutive addresses.
 An empty alternate entry falls back to the ordinary no-push template.
 The linked remainder template uses RBX as in `Templates.HC::@@15`.
 The indexed emitter uses `CMP_NATIVE_MOD` to preserve RBX across its
 expressions. NASM `FNSTSW AX` produces the two bytes DF E0 that the
 reference assembler emits for `FSTSW`.
+
+Each of the five tables has two guest names. For example, `cmp_templates`
+and `CMP_TEMPLATES` point to the same array. The host and guest linkers
+accept multiple export names for one symbol and reject repeated guest
+names or an import of that same symbol. The lower-case source link opens
+the declaration in `Compiler/CompilerB.UHPP`. The upper-case link opens
+the instructions in `Compiler/Templates.asm`.
+
+`Compiler/Lex.HC::lex_zeros` is a writable four-byte zero used between
+document entries. `LexDocSource` reads `cmp_type_flags_src_code` when
+it looks for the first text, tab or binary entry, as `LexAttachDoc` does
+in the original. `Compiler/CInit.UCPP` exports the 185 records of
+`intermediate_code_table` used by the parser and optimizer.
 
 HolyC can call the eleven routines in `Compiler/BackFA.UCPP`. During
 pass seven, `CmpNoteFloatOp` records links between x87 operations.

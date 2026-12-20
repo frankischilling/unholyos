@@ -363,8 +363,10 @@ static CBindings ReadBindings(const fs::path &path)
     } else if (words[0] == "export") {
       if (words.size() != 3)
         Fail(where + ": expected export <ELF symbol> <guest name>");
-      if (!exports.insert(words[1]).second || !guests.insert(words[2]).second)
+      // An _extern declaration and its assembly label can share an address.
+      if (!guests.insert(words[2]).second)
         Fail(where + ": duplicate or conflicting export binding");
+      exports.insert(words[1]);
       bindings.exports.push_back({words[1], words[2], line_num});
     } else if (words[0] == "import") {
       if (words.size() != 4)
@@ -484,6 +486,8 @@ static bool IsUnboundWeak(const CElfFile &elf,const CBindings &bindings,size_t i
 static std::string RelocationName(uint32_t type)
 {
   switch (type) {
+  case R_X86_64_32:
+    return "R_X86_64_32";
   case R_X86_64_64:
     return "R_X86_64_64";
   case R_X86_64_PC32:
@@ -543,7 +547,8 @@ static std::vector<CRelocation> ReadRelocations(const CElfFile &elf,
                          rel.r_addend,
                          type == R_X86_64_64 ? 8U : 4U};
       const auto location = RelocationWhere(elf, record);
-      if (type != R_X86_64_64 && type != R_X86_64_PC32 &&
+      if (type != R_X86_64_64 && type != R_X86_64_32 &&
+          type != R_X86_64_PC32 &&
           type != R_X86_64_PLT32 && !IsGot(type))
         Fail(location + ": unsupported relocation");
       CheckRange(rel.r_offset, record.width, target.header.sh_size, location);
@@ -559,6 +564,8 @@ static std::vector<CRelocation> ReadRelocations(const CElfFile &elf,
           Fail(location + ": missing explicit import binding");
         auto &binding = bindings.imports[found->second];
         binding.used = true;
+        if (type == R_X86_64_32)
+          Fail(location + ": absolute U32 entries require an internal symbol");
         if (type == R_X86_64_64 && rel.r_addend != 0)
           Fail(location +
                ": unsupported external absolute addend (expected zero)");
@@ -655,7 +662,7 @@ static CBinImage MakeLayout(CElfFile &elf, CBindings &bindings)
           .push_back({rel.offset, type});
     } else {
       const auto target = SymbolOffset(elf, rel.symbol, where);
-      if (rel.type == R_X86_64_64) {
+      if (rel.type == R_X86_64_64 || rel.type == R_X86_64_32) {
         value = AbsoluteValue(target, rel.addend, image.payload_size, where);
         image.absolute.push_back(rel.offset);
       } else

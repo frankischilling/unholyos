@@ -463,7 +463,7 @@ static_assert(sizeof(CIntermediateStruct)==16 &&
               __builtin_offsetof(CIntermediateStruct,not_const)==4 &&
               __builtin_offsetof(CIntermediateStruct,name)==8);
 
-extern const CIntermediateStruct intermediate_code_table[];
+extern CIntermediateStruct intermediate_code_table[];
 
 enum CICode : uint8_t
 {
@@ -748,7 +748,6 @@ constexpr uint8_t CMEM_RIP=16;
 extern "C" CCmpGlbls cmp;
 extern "C" CUAsmGlbls uasm;
 bool CmpFillTables(CHeapCtrl *heap);
-void CmpInitTemplates();
 bool CmpInitTables();
 bool CmpGlblsInit(CHashTable *table);
 int64_t HashEntrySize2(const CHash &entry);

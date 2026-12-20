@@ -1,17 +1,17 @@
-; Position-independent instruction templates, following Terry A. Davis's
-; public-domain Compiler/Templates.HC. Offsets are relative to the table.
+; Terry A. Davis's public-domain Compiler/Templates.HC places each U32
+; address table immediately before its instructions. KLoad adds the module base.
 BITS 64
 SECTION .text
-GLOBAL CMP_TEMPLATES
+GLOBAL CMP_TEMPLATES:data
 CMP_TEMPLATES:
-  DD .inc-CMP_TEMPLATES,.dec-CMP_TEMPLATES,.mod-CMP_TEMPLATES
-  DD .less-CMP_TEMPLATES,.greater-CMP_TEMPLATES
-  DD .less_equ-CMP_TEMPLATES,.greater_equ-CMP_TEMPLATES
-  DD .strlen-CMP_TEMPLATES,.rdtsc-CMP_TEMPLATES,.sign-CMP_TEMPLATES
-  DD .fstp-CMP_TEMPLATES,.fld-CMP_TEMPLATES,.sqr-CMP_TEMPLATES
-  DD .abs-CMP_TEMPLATES,.sqrt-CMP_TEMPLATES,.sin-CMP_TEMPLATES
-  DD .cos-CMP_TEMPLATES,.tan-CMP_TEMPLATES,.atan-CMP_TEMPLATES
-  DD .end-CMP_TEMPLATES
+  DD .inc,.dec,.mod
+  DD .less,.greater
+  DD .less_equ,.greater_equ
+  DD .strlen,.rdtsc,.sign
+  DD .fstp,.fld,.sqr
+  DD .abs,.sqrt,.sin
+  DD .cos,.tan,.atan
+  DD .end
 .inc:
   PUSH RAX
   FLD1
@@ -171,18 +171,18 @@ CMP_TEMPLATES:
 %macro TPL_LINK 0
 %endmacro
 
-%macro TPL_UNARY_OFFSETS 1
-  DD .sqr-%1,.abs-%1,.sqrt-%1,.sin-%1
-  DD .cos-%1,.tan-%1,.atan-%1,.end-%1
+%macro TPL_UNARY_ADDRS 0
+  DD .sqr,.abs,.sqrt,.sin
+  DD .cos,.tan,.atan,.end
 %endmacro
 
   TPL_UNARY TPL_LOAD,TPL_RESULT
 
-GLOBAL CMP_TEMPLATES_DONT_POP
+GLOBAL CMP_TEMPLATES_DONT_POP:data
 CMP_TEMPLATES_DONT_POP:
-  DD .inc-CMP_TEMPLATES_DONT_POP,.dec-CMP_TEMPLATES_DONT_POP
-  TIMES 10 DD .fld-CMP_TEMPLATES_DONT_POP
-  TPL_UNARY_OFFSETS CMP_TEMPLATES_DONT_POP
+  DD .inc,.dec
+  TIMES 10 DD .fld
+  TPL_UNARY_ADDRS
 .inc:
   PUSH RAX
   FLD1
@@ -219,15 +219,15 @@ CMP_TEMPLATES_DONT_POP:
   TPL_DROP
 %endmacro
 
-GLOBAL CMP_TEMPLATES_DONT_PUSH
+GLOBAL CMP_TEMPLATES_DONT_PUSH:data
 CMP_TEMPLATES_DONT_PUSH:
-  DD .inc-CMP_TEMPLATES_DONT_PUSH,.dec-CMP_TEMPLATES_DONT_PUSH
-  TIMES 2 DD .less-CMP_TEMPLATES_DONT_PUSH
-  DD .greater-CMP_TEMPLATES_DONT_PUSH,.less_equ-CMP_TEMPLATES_DONT_PUSH
-  DD .greater_equ-CMP_TEMPLATES_DONT_PUSH
-  TIMES 4 DD .fstp-CMP_TEMPLATES_DONT_PUSH
-  DD .sqr-CMP_TEMPLATES_DONT_PUSH
-  TPL_UNARY_OFFSETS CMP_TEMPLATES_DONT_PUSH
+  DD .inc,.dec
+  TIMES 2 DD .less
+  DD .greater,.less_equ
+  DD .greater_equ
+  TIMES 4 DD .fstp
+  DD .sqr
+  TPL_UNARY_ADDRS
 .inc:
   SUB RSP,8
   FLD1
@@ -251,11 +251,11 @@ CMP_TEMPLATES_DONT_PUSH:
   TPL_RESULT
   TPL_UNARY TPL_RESERVE,TPL_RESULT
 
-GLOBAL CMP_TEMPLATES_DONT_PUSH_POP
+GLOBAL CMP_TEMPLATES_DONT_PUSH_POP:data
 CMP_TEMPLATES_DONT_PUSH_POP:
-  DD .inc-CMP_TEMPLATES_DONT_PUSH_POP,.dec-CMP_TEMPLATES_DONT_PUSH_POP
-  TIMES 10 DD .sqr-CMP_TEMPLATES_DONT_PUSH_POP
-  TPL_UNARY_OFFSETS CMP_TEMPLATES_DONT_PUSH_POP
+  DD .inc,.dec
+  TIMES 10 DD .sqr
+  TPL_UNARY_ADDRS
 .inc:
   SUB RSP,8
   FLD1
@@ -270,12 +270,12 @@ CMP_TEMPLATES_DONT_PUSH_POP:
   POP RAX
   TPL_UNARY TPL_LINK,TPL_LINK
 
-GLOBAL CMP_TEMPLATES_DONT_PUSH2
+GLOBAL CMP_TEMPLATES_DONT_PUSH2:data
 CMP_TEMPLATES_DONT_PUSH2:
-  TIMES 4 DD .less-CMP_TEMPLATES_DONT_PUSH2
-  DD .greater-CMP_TEMPLATES_DONT_PUSH2,.less_equ-CMP_TEMPLATES_DONT_PUSH2
-  DD .greater_equ-CMP_TEMPLATES_DONT_PUSH2
-  TIMES 13 DD .end-CMP_TEMPLATES_DONT_PUSH2
+  TIMES 4 DD .less
+  DD .greater,.less_equ
+  DD .greater_equ
+  TIMES 13 DD .end
 .less:
   TPL_COMPARE 0,0
 .greater:

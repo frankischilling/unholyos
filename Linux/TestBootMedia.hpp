@@ -189,6 +189,9 @@ constexpr std::string_view compiler_public_names[]{
     "ICShiftEqu",
     "CMP_TEMPLATES", "CMP_TEMPLATES_DONT_POP", "CMP_TEMPLATES_DONT_PUSH",
     "CMP_TEMPLATES_DONT_PUSH_POP", "CMP_TEMPLATES_DONT_PUSH2",
+    "cmp_templates", "cmp_templates_dont_pop", "cmp_templates_dont_push",
+    "cmp_templates_dont_push_pop", "cmp_templates_dont_push2",
+    "intermediate_code_table", "lex_zeros", "cmp_type_flags_src_code",
     "CmpNoteFloatOp", "CmpSetFloatOpPushPop", "ICCopyTemplate", "ICFCvt", "ICFCvt2",
     "ICFUnaryMinus", "ICFMod", "ICFPow", "ICFOp", "ICFCmp",
     "ICFModEqu",
@@ -395,6 +398,44 @@ static std::vector<CCompilerRecord> CompilerRecords(const Bytes &image)
   return records;
 }
 
+static void CheckCompilerTemplates(const Bytes &image,
+                                   const std::vector<CCompilerRecord> &records)
+{
+  std::set<uint32_t> patches;
+  for (const auto &r:records)
+    if (r.type==20)
+      patches.insert(r.offsets.begin(),r.offsets.end());
+  auto address=[&](std::string_view name) {
+    for (const auto &r:records)
+      if (r.type==16 && r.name==name)
+        return r.value;
+    throw std::runtime_error("Missing template export "+std::string(name));
+  };
+  const auto payload=ReadLE(image,16,8)-32;
+  uint64_t previous_end=0;
+  for (const std::string name:{"cmp_templates","cmp_templates_dont_pop",
+                               "cmp_templates_dont_push","cmp_templates_dont_push_pop",
+                               "cmp_templates_dont_push2"}) {
+    auto label=name;
+    for (auto &ch:label)
+      if (ch>='a' && ch<='z')
+        ch-='a'-'A';
+    const auto table=address(name);
+    Check(table==address(label) && table+80ULL<=payload &&
+              (!previous_end || previous_end==table),
+          "Unexpected compiler template table address");
+    previous_end=table+80;
+    for (unsigned i=0;i<20;i++) {
+      const auto slot=table+4*i;
+      const auto target=ReadLE(image,32+slot,4);
+      Check(patches.contains(slot) && target>=previous_end && target<payload &&
+                (i || target==previous_end),
+            "Invalid absolute compiler template entry");
+      previous_end=target;
+    }
+  }
+}
+
 static size_t
 CompilerInternalTypesOffset(const Bytes &image,
                             const std::vector<CCompilerRecord> &records)
@@ -551,6 +592,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
   auto expected = FileRead(kernel_path.parent_path().parent_path() /
                            "Compiler/Compiler.BIN");
   const auto records = CompilerRecords(expected);
+  CheckCompilerTemplates(expected,records);
   std::set<std::string> import_names, export_names;
   constexpr std::string_view holyc_import_names[]{
       "Arg", "PutChars", "HashAddAfter", "ExeCmdLine",

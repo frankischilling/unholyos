@@ -175,6 +175,7 @@ export GrPeekGuestHC __unholyos_holyc.GrPeekGuest
 export GrPlot3BGuestHC __unholyos_holyc.GrPlot3BGuest
 export GrPlot3GuestHC __unholyos_holyc.GrPlot3Guest
 export internal_types_table internal_types_table
+export intermediate_code_table intermediate_code_table
 export cmp cmp
 export uasm uasm
 export ProfTimerIntHC ProfTimerInt
@@ -267,11 +268,16 @@ export ICModHC ICMod
 export ICAddSubEctEquHC ICAddSubEctEqu
 export ICShiftHC ICShift
 export ICShiftEquHC ICShiftEqu
-export cmp_templates CMP_TEMPLATES
-export cmp_templates_dont_pop CMP_TEMPLATES_DONT_POP
-export cmp_templates_dont_push CMP_TEMPLATES_DONT_PUSH
-export cmp_templates_dont_push_pop CMP_TEMPLATES_DONT_PUSH_POP
-export cmp_templates_dont_push2 CMP_TEMPLATES_DONT_PUSH2
+export CMP_TEMPLATES CMP_TEMPLATES
+export CMP_TEMPLATES_DONT_POP CMP_TEMPLATES_DONT_POP
+export CMP_TEMPLATES_DONT_PUSH CMP_TEMPLATES_DONT_PUSH
+export CMP_TEMPLATES_DONT_PUSH_POP CMP_TEMPLATES_DONT_PUSH_POP
+export CMP_TEMPLATES_DONT_PUSH2 CMP_TEMPLATES_DONT_PUSH2
+export CMP_TEMPLATES cmp_templates
+export CMP_TEMPLATES_DONT_POP cmp_templates_dont_pop
+export CMP_TEMPLATES_DONT_PUSH cmp_templates_dont_push
+export CMP_TEMPLATES_DONT_PUSH_POP cmp_templates_dont_push_pop
+export CMP_TEMPLATES_DONT_PUSH2 cmp_templates_dont_push2
 export CmpNoteFloatOpHC CmpNoteFloatOp
 export CmpSetFloatOpPushPopHC CmpSetFloatOpPushPop
 export ICCopyTemplateHC ICCopyTemplate
@@ -363,6 +369,7 @@ export CmpCtrlSizeHC CmpCtrlSize
 export LexBackupLastCharHC LexBackupLastChar
 export LexFilePushHC LexFilePush
 export LexFilePopHC LexFilePop
+export lex_zeros lex_zeros
 export LexDollarHC LexDollar
 export LexGetCharHC LexGetChar
 export LexIncludeStrHC LexIncludeStr
@@ -370,6 +377,7 @@ export LexDocReadHC LexDocRead
 export LexInStrHC LexInStr
 export LexSkipEolHC LexSkipEol
 export LexFirstRemHC LexFirstRem
+export cmp_type_flags_src_code cmp_type_flags_src_code
 export LexAttachDocHC LexAttachDoc
 export LexPushHC LexPush
 export LexPopRestoreHC LexPopRestore

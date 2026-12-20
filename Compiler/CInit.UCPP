@@ -109,7 +109,7 @@ extern "C" void CmpFillTablesCpp()
 }
 
 // Compiler/CInit.HC, Terry A. Davis. The indices follow CompilerA.HH.
-const CIntermediateStruct intermediate_code_table[]{
+CIntermediateStruct intermediate_code_table[]{
   {IS_0_ARG,0,IST_NULL,false,false,{},"END"},
   {IS_0_ARG,0,IST_NULL,false,false,{},"NOP1"},
   {IS_1_ARG,0,IST_NULL,false,false,{},"END_EXP"},

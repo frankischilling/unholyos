@@ -1174,7 +1174,6 @@ bool CmpInitTables()
     return true;
   if (!CmpFillTables(adam_task->data_heap))
     return false;
-  CmpInitTemplates();
   CmpInitNop();
   return true;
 }
