@@ -324,9 +324,15 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.enter_setup(R"(Ed("MN:RedSeaUnusedDrvSpace");)");
   test.wait_text("I64 RedSeaUnusedDrvSpace(U8 drv_let=0)");
   test.key("shift-esc");
-  verify_source("MN:COptReg","Compiler/CompilerA.UHPP");
-  verify_source("MN:CIntermediateCode","Kernel/KernelACompiler.UHPP");
-  verify_source("MN:CDoc","Kernel/KernelADolDoc.UHPP");
+  verify_source("MN:COptReg","Compiler/CompilerA.HH.Z");
+  verify_source("MN:CIntermediateStruct","Compiler/CompilerA.HH.Z");
+  verify_source("FF:::/Compiler/CompilerA.UHPP,struct COptReg","Compiler/CompilerA.UHPP");
+  verify_source("MN:CIntermediateCode","Kernel/KernelA.HH.Z");
+  verify_source("FF:::/Kernel/KernelACompiler.UHPP,CIntermediateCode","Kernel/KernelACompiler.UHPP");
+  verify_source("MN:CDoc","Kernel/KernelA.HH.Z");
+  verify_source("FF:::/Kernel/KernelADolDoc.UHPP,CDoc","Kernel/KernelADolDoc.UHPP");
+  verify_source("MN:CMemUsed","Kernel/KernelA.HH.Z");
+  verify_source("MN:CJob","Kernel/KernelA.HH.Z");
   verify_source("MN:intermediate_code_table","Compiler/CInit.UCPP");
   verify_source("MN:cmp_templates","Compiler/CompilerB.UHPP");
   verify_source("MN:CMP_TEMPLATES","Compiler/Templates.asm");
@@ -705,6 +711,9 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.key("shift-esc");
   verify_source("MN:DocTreeWrite","Kernel/KUtils.asm");
   test.enter_setup(R"(Ed("MN:COptReg");)");
+  test.wait_text("class COptReg");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("FF:::/Compiler/CompilerA.UHPP,struct COptReg");)");
   test.wait_text("struct COptReg");
   test.key("shift-esc");
   verify_source("FI:::/Doc/Source/Kernel/KernelB.HH","Doc/Source/Kernel/KernelB.HH.Z");

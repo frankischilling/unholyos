@@ -1,9 +1,9 @@
 bool CmpAdamSourceLinks(CHashTable *table)
 {
   enum {Screen,Shortcut,Movie,Audio,Sound,Wave,Music,Clock,
-        CaptureData,Speaker,Capture,CaptureGlobal,Processor,Symbols,Depth,Help,Map,
+        Speaker,Capture,CaptureGlobal,Processor,Symbols,Depth,Help,Map,
         Registry,Once,Install,TaskGlobals,Cores,Scheduler,Messages,Loader,CompilerInit,
-        DocTask,DocTerm,DocLink,DocFind,FindForm,WidgetForm,Highlight,Recalc,DocBin,RecalcLib,
+        DocTask,DocTerm,DocLink,DocFind,WidgetForm,Highlight,Recalc,DocBin,RecalcLib,
         RecalcCmd,RecalcTask,DocPutOutput,DocHex,Macro,Menus,Controls,
         Buttons,ACStartup,ACStartupDict,ACWindow,ACWindowDict,ProgressBars,
         DebugDump,DebugUnassemble,
@@ -20,8 +20,8 @@ bool CmpAdamSourceLinks(CHashTable *table)
         DocFields,FormInput,DocPlain,DocHash,DocEntries,
         DocFiles,DocInsert,DocStream,DocOutput,DocCmdLine,
         Keyboard,KeyConversion,Mouse,MousePtr,MouseInput,MouseData,KeyboardData,
-        KeySystem,KeyOutput,KeyDevices,KeyboardHeader,MouseHeader,HookHeader,
-        DiskHeader,DiskCache,DiskDriver,FileStream,DiskDirContext,DiskDirNew,DiskFileAttributes,
+        KeySystem,KeyOutput,KeyDevices,
+        DiskCache,DiskDriver,FileStream,DiskDirContext,DiskDirNew,DiskFileAttributes,
         DiskDirEntries,DiskFileLookup,DiskWholeFile,DiskTreeLookup,
         LowDskBlkDev,LowDskBlk,LowDskClus,LowDskCopy,LowDskDrv,
         LowFileSysFAT,LowDskStrB,LowFileSysRedSea,DiskInstall,DiskAdd,
@@ -31,7 +31,7 @@ bool CmpAdamSourceLinks(CHashTable *table)
         FileDiff,ZipReport,FileSearch,LinkCheck,FileMerge,RecentFiles,
         StringUtils,DocumentUtils,ConvertDolDoc,DocumentText,ConvertText,TOSInstall,Profiler,
         FileTree,FileManager,Partitions,Mounts,ATACommands,ATAReport,ATAInstall,ATAIdentify,
-        CompilerHeader,ProcessorHeader,CompilerState,DisassemblerState,Calendar,
+        CompilerState,DisassemblerState,Calendar,
         CharMaps,ClipData,BitData,DateData,VersionData,DictData,AutoData,DriveData,
         CountData,DebugData,DeviceData,TextData,ControlData,DocData,PaletteData};
   const struct {
@@ -45,7 +45,6 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"Adam/ASnd.HC","Snd/Math;Math"},
     {"Adam/ASnd.HC","Snd/Music"},
     {"Adam/ASnd.HC","Snd/Music;Time/Seconds"},
-    {"Kernel/KernelA.HH","ScrnCast;Snd/AU Files"},
     // KernelC.HH supplies the index. Use the archived implementation until
     // MapFileLoad installs the running kernel's source locations.
     {"Doc/Source/Kernel/KMisc.HC.Z","Snd"},
@@ -69,7 +68,6 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"Doc/Source/Adam/DolDoc/DocTerm.HC.Z","DolDoc"},
     {"Doc/Source/Adam/DolDoc/DocLink.HC.Z","DolDoc/Link"},
     {"Doc/Source/Adam/DolDoc/DocFind.HC.Z","DolDoc/Editor"},
-    {"Kernel/KernelA.HH","DolDoc"},
     {"Doc/Source/Adam/DolDoc/DocWidgetWiz.HC.Z","DolDoc/Misc"},
     {"Doc/Source/Adam/DolDoc/DocHighlight.HC.Z","DolDoc/Misc"},
     {"Doc/Source/Adam/DolDoc/DocRecalc.HC.Z","DolDoc"},
@@ -178,10 +176,6 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"Doc/Source/Kernel/KGlbls.HC.Z","Keyboard Devices/System;Char/System"},
     {"Doc/Source/Kernel/KeyDev.HC.Z","Char/Output;StdOut"},
     {"Doc/Source/Kernel/KeyDev.HC.Z","Keyboard Devices/System;Char/System"},
-    {"Kernel/KernelA.HH","Keyboard Devices;Char/Input;StdIn"},
-    {"Kernel/KernelA.HH","Mouse"},
-    {"Kernel/KernelA.HH","Keyboard Devices/System"},
-    {"Kernel/KernelA.HH","File/Low Level"},
     {"Doc/Source/Kernel/BlkDev/DskCache.HC.Z","File/System"},
     {"Doc/Source/Kernel/BlkDev/DskDrv.HC.Z","File/System"},
     {"Doc/Source/Kernel/BlkDev/DskCFile.HC.Z","File/CFile"},
@@ -241,8 +235,6 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"Doc/Source/Kernel/BlkDev/DskATAId.HC.Z","PCI;Info;File/System;Devices"},
     {"Doc/Source/Kernel/BlkDev/DskATAId.HC.Z","Install"},
     {"Doc/Source/Kernel/BlkDev/DskATAId.HC.Z","File/System"},
-    {"Kernel/KernelA.HH","Compiler/Internal"},
-    {"Kernel/KernelA.HH","Processor"},
     {"Compiler/Compiler.PRJ.Z","Compiler"},
     {"Compiler/Compiler.PRJ.Z","Debugging/Unassemble"},
     {"Doc/Source/Kernel/KDate.HC.Z","Time/Date;Date"},
@@ -275,11 +267,6 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"uasm",21,DisassemblerState,false,HTT_GLBL_VAR},
     {"mon_start_days1",3,Calendar,true,HTT_GLBL_VAR},
     {"mon_start_days2",5,Calendar,true,HTT_GLBL_VAR},
-    {"CPatchTableAbsAddr",395,CompilerHeader,false,HTT_CLASS},
-    {"CAP16BitInit",545,ProcessorHeader,false,HTT_CLASS},
-    {"CFAT32DirEntry",2392,DiskHeader,false,HTT_CLASS},
-    {"CFAT32DirEntryLong",2408,DiskHeader,false,HTT_CLASS},
-    {"CATAPITrack",2433,DiskHeader,false,HTT_CLASS},
     {"DskCacheInit",1,DiskCache,false}, {"DskCacheInvalidate",218,DiskDriver,true},
     {"FSize",1,FileStream,true}, {"FOpen",9,FileStream,true},
     {"FClose",73,FileStream,true}, {"FBlkRead",129,FileStream,true},
@@ -743,7 +730,7 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"RSAC_ALL",366,DocFind,false,HTT_DEFINE_STR},
     {"PopUpReplaceSkipAllCancel",368,DocFind,false}, {"EdFindReplace",383,DocFind,false},
     {"EdReplace",543,DocFind,true}, {"CEdLineGoTo",573,DocFind,false,HTT_CLASS},
-    {"EdGoToLine",578,DocFind,false}, {"CEdFindText",1234,FindForm,false,HTT_CLASS},
+    {"EdGoToLine",578,DocFind,false},
     {"highlight_hash_type_colors",3,Highlight,false,HTT_GLBL_VAR},
     {"DocHighlight",8,Highlight,false},
     {"DocBinFindNum",3,DocBin,false},
@@ -1020,12 +1007,6 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"KeyDevRem",64,KeyDevices,true},
     {"KeyDevAdd",70,KeyDevices,true},
     {"CtrlAltCBSet",178,KeyDevices,true},
-    {"CKbdStateGlbls",2958,KeyboardHeader,true,HTT_CLASS},
-    {"CMsHardStateGlbls",2979,MouseHeader,true,HTT_CLASS},
-    {"CMsStateGlbls",2998,MouseHeader,true,HTT_CLASS},
-    {"CGridGlbls",3020,MouseHeader,true,HTT_CLASS},
-    {"CKeyDevEntry",3754,HookHeader,false,HTT_CLASS},
-    {"CKeyDevGlbls",3762,HookHeader,false,HTT_CLASS},
     {"KbdTypeMatic",86,Keyboard,true},
     {"Char2ScanCode",100,KeyConversion,true},
     {"ScanCode2Char",136,KeyConversion,true},
@@ -1188,9 +1169,6 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"PopUpHelpIndex",363,Help,true}, {"MapFileLoad",372,Map,true},
     {"CCPURep",2,Processor,false,HTT_CLASS},
     {"MPCPURep",10,Processor,false}, {"CPURep",26,Processor,true},
-    {"CAUData",3775,CaptureData,true,HTT_CLASS},
-    {"CSndData",3781,CaptureData,false,HTT_CLASS},
-    {"CScrnCastGlbls",3788,CaptureData,true,HTT_CLASS},
     {"scrncast",29,CaptureGlobal,true,HTT_GLBL_VAR},
     {"Ona2Freq",163,Speaker,true}, {"Freq2Ona",171,Speaker,true},
     {"Snd",179,Speaker,true}, {"ScrnCast",206,Capture,true},
@@ -1224,7 +1202,207 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"SoundEffectEndTaskCB",342,Sound,false}, {"SoundEffectTask",349,Sound,false},
     {"Noise",381,Sound,true}, {"Sweep",396,Sound,true},
   };
+  // Named classes and unions in Terry A. Davis's header order.
+  struct CHeaderClass {
+    const char *name;
+    uint16_t line;
+    const char *index;
+    bool is_public;
+  };
+  static constexpr CHeaderClass kernel_classes[]{
+    {"U16",67,"Data Types/Simple",false},
+    {"I16",73,"Data Types/Simple",false},
+    {"U32",79,"Data Types/Simple",false},
+    {"I32",87,"Data Types/Simple",false},
+    {"U64",95,"Data Types/Simple",false},
+    {"I64",105,"Data Types/Simple",false},
+    {"Complex",116,"Math/Complex;Data Types/Complex",true},
+    {"CQue",122,"Data Types/Circular Queue",true},
+    {"CD3I32",128,"Graphics/Data Types/D3I32;Math/Data Types/D3I32;Data Types/D3I32",true},
+    {"CQueD3I32",132,"Graphics/Data Types/D3I32;Math/Data Types/D3I32;Data Types/D3I32",true},
+    {"CD2I32",138,"Math/Data Types;Data Types",true},
+    {"CD2I64",142,"Math/Data Types;Data Types",true},
+    {"CD3I64",146,"Math/Data Types;Data Types",true},
+    {"CD2",150,"Math/Data Types;Data Types",true},
+    {"CD3",156,"Math/CD3;Data Types/CD3",true},
+    {"CQueVectU8",163,"Data Types/Queue Vector",true},
+    {"CFifoU8",171,"Data Types/Fifo",true},
+    {"CFifoI64",176,"Data Types/Fifo",true},
+    {"CDate",186,"Date/CDate",true},
+    {"CDateStruct",193,"Date;Date/CDate",true},
+    {"COrder2D3",201,"Math/ODE",true},
+    {"CMass",209,"Math/ODE",true},
+    {"CSpring",227,"Math/ODE",true},
+    {"CMathODE",251,"Math/ODE",true},
+    {"CGDTEntry",343,"Processor",false},
+    {"CGDT",348,"Processor",false},
+    {"CSysLimitBase",362,"Processor",false},
+    {"CMemE820",370,"Memory/Info",false},
+    {"CBinFile",384,"Compiler/Internal",false},
+    {"CPatchTableAbsAddr",395,"Compiler/Internal",false},
+    {"CKernel",430,"Boot",false},
+    {"CAP16BitInit",545,"Processor",false},
+    {"CCntsGlbls",557,"Time/CPU Cycles;Time/HPET;Time/Jiffies",true},
+    {"CRAXRBCRCXRDX",588,"Call",false},
+    {"CSema",606,"Processor",false},
+    {"CHash",639,"Hash",true},
+    {"CHashTable",647,"Hash",true},
+    {"CDbgInfo",722,"Hash/System",false},
+    {"CHashSrcSym",728,"Hash/System",true},
+    {"CHashGeneric",737,"Hash/System",true},
+    {"CHashReg",752,"Hash/System",true},
+    {"CHashAC",757,"Hash/System",true},
+    {"CHashExport",763,"Hash/System",true},
+    {"CHashImport",768,"Hash/System",true},
+    {"CArrayDim",786,"Compiler/Internal",true},
+    {"CMemberLstMeta",793,"Compiler/Internal",true},
+    {"CMemberLst",801,"Compiler/Internal",true},
+    {"CExternUsage",821,"Compiler/Internal",false},
+    {"CHashDefineStr",828,"Hash/System;Compiler/Internal",true},
+    {"CHashClass",837,"Hash/System;Compiler/Internal",true},
+    {"CHashFun",860,"Hash/System;Compiler/Internal",true},
+    {"CHashGlblVar",877,"Hash/System;Compiler/Internal",true},
+    {"CDocBin",1118,"DolDoc",true},
+    {"CDocSettings",1157,"DolDoc",true},
+    {"CDocEntryBase",1169,"DolDoc",true},
+    {"CDocEntry",1191,"DolDoc",true},
+    {"CEdFindText",1234,"DolDoc",false},
+    {"CEdFileName",1250,"DolDoc",false},
+    {"CDocUndo",1346,"DolDoc",false},
+    {"CDoc",1367,"DolDoc",true},
+    {"CWinMgrTimingGlbls",1469,"Windows",false},
+    {"CWinMgrGlbls",1481,"Windows",true},
+    {"CAutoCompleteGlbls",1496,"AutoComplete",true},
+    {"CAutoCompleteDictGlbls",1533,"AutoComplete/Dictionary",true},
+    {"CICType",1638,"Compiler/Intermediate Code",false},
+    {"CICArg",1643,"Compiler/Intermediate Code",false},
+    {"CICTreeLinks",1650,"Compiler/Intermediate Code",false},
+    {"CIntermediateCodeBase",1657,"Compiler/Intermediate Code",false},
+    {"CIntermediateCode",1666,"Compiler/Intermediate Code",false},
+    {"CPrsStk",1689,"Compiler/Intermediate Code",false},
+    {"CCodeMisc",1715,"Compiler/Intermediate Code",false},
+    {"CInst",1754,"Compiler/Assembler",false},
+    {"CAOTBinBlk",1810,"Compiler/Assembler",false},
+    {"CAbsCntsI64",1816,"Compiler/Assembler",false},
+    {"CAsmUndefHash",1823,"Compiler/Assembler",false},
+    {"CAsmNum",1829,"Compiler/Assembler",false},
+    {"CAsmNum2",1837,"Compiler/Assembler",false},
+    {"CAsmIns",1844,"Compiler/Assembler",false},
+    {"CAsmArg",1856,"Compiler/Assembler",false},
+    {"CAsmUnresolvedRef",1866,"Compiler/Assembler",false},
+    {"CHashOpcode",1960,"Compiler/Internal;Hash/System",true},
+    {"CAOTImportExport",1969,"Compiler/Intermediate Code",false},
+    {"CAOTAbsAddr",1987,"Compiler/Intermediate Code",false},
+    {"CAOTHeapGlblRef",1994,"Compiler/Intermediate Code",false},
+    {"CAOTHeapGlbl",2000,"Compiler/Intermediate Code",false},
+    {"CAOT",2008,"Compiler/Intermediate Code",false},
+    {"CStreamBlk",2021,"Compiler/Intermediate Code",false},
+    {"CCodeCtrl",2027,"Compiler/Intermediate Code",false},
+    {"CLexFile",2047,"Compiler/Lex",false},
+    {"CAOTCtrl",2061,"Compiler/Lex",false},
+    {"CLexHashTableContext",2124,"Compiler/Lex",false},
+    {"CCmpCtrl",2179,"Compiler/Lex",true},
+    {"CCmpGlbls",2226,"Compiler",true},
+    {"CUAsmGlbls",2241,"Debugging/Unassemble",false},
+    {"CPCIDev",2252,"Devices;PCI",false},
+    {"CATARep",2262,"Devices;File/System;PCI",true},
+    {"CMBRPrt",2314,"File/Low Level",false},
+    {"CMasterBoot",2326,"File/Low Level",false},
+    {"CRedSeaBoot",2335,"File/Low Level",false},
+    {"CFAT32Boot",2348,"File/Low Level",false},
+    {"CFAT32FileInfoSect",2381,"File/Low Level",false},
+    {"CFAT32DirEntry",2392,"File/Low Level",false},
+    {"CFAT32DirEntryLong",2408,"File/Low Level",false},
+    {"CPalindromeU16",2423,"File/Low Level",false},
+    {"CPalindromeU32",2428,"File/Low Level",false},
+    {"CATAPITrack",2433,"File/Low Level",false},
+    {"CISODirEntry",2468,"File/Low Level",false},
+    {"CISOPriDesc",2475,"File/Low Level",false},
+    {"CDirEntry",2520,"File/Low Level;File/Program Routines",true},
+    {"CBlkDev",2634,"File/Low Level",true},
+    {"CFreeLst",2679,"File/Low Level",false},
+    {"CDrv",2688,"File/Low Level",true},
+    {"CCacheBlk",2717,"File/Low Level",false},
+    {"CBlkDevGlbls",2730,"File/System",true},
+    {"CDirContext",2747,"File/Internal",true},
+    {"CFile",2763,"File/CFile",true},
+    {"CMemUnused",2792,"Memory/Heap",false},
+    {"CMemUsed",2799,"Memory/Heap",false},
+    {"CMemBlk",2814,"Memory/BlkPool",false},
+    {"CMemRange",2824,"Memory/BlkPool",false},
+    {"CBlkPool",2849,"Memory/BlkPool",true},
+    {"CHeapCtrl",2863,"Memory/HeapCtrl",true},
+    {"CDevGlbls",2877,"Devices;Memory/Page Tables",true},
+    {"CColorROPU16",2935,"Graphics/Color",true},
+    {"CColorROPU32",2939,"Graphics/Color",true},
+    {"CBGR24",2946,"Graphics/Color",true},
+    {"CBGR48",2950,"Graphics/Color",true},
+    {"CKbdStateGlbls",2958,"Keyboard Devices;Char/Input;StdIn",true},
+    {"CMsHardStateGlbls",2979,"Mouse",true},
+    {"CMsStateGlbls",2998,"Mouse",true},
+    {"CGridGlbls",3020,"Mouse",true},
+    {"CWinScroll",3051,"Ctrls",true},
+    {"CViewAngles",3058,"Ctrls",true},
+    {"CCtrl",3065,"Ctrls",true},
+    {"CMenuEntry",3090,"Menus",true},
+    {"CMenu",3099,"Menus",true},
+    {"CBpt",3109,"Task",false},
+    {"CExcept",3116,"Task",false},
+    {"CFPU",3123,"Task",false},
+    {"CJob",3147,"Job/Exe;Task/Job/Exe",false},
+    {"CJobCtrl",3165,"Job/Exe;Task/Job/Exe",false},
+    {"CTaskSettings",3197,"Task/Settings",true},
+    {"CTaskStk",3257,"Task",false},
+    {"CTaskDying",3265,"Task",false},
+    {"CTask",3271,"Task",true},
+    {"CTSS",3355,"Task",false},
+    {"CCPU",3391,"MultiCore",true},
+    {"CSysFixedArea",3415,"Memory/Page Tables",true},
+    {"CTextGlbls",3541,"Char;Debugging/Raw Output;TextBase Layer/Char",true},
+    {"CGrSym",3592,"Graphics/Device Contexts",false},
+    {"CDC",3599,"Graphics/Device Contexts",true},
+    {"CArcEntry",3690,"Compression/Piece by Piece",false},
+    {"CArcCtrl",3698,"Compression/Piece by Piece",true},
+    {"CArcCompress",3716,"Compression",true},
+    {"CKeyDevEntry",3754,"Keyboard Devices/System",false},
+    {"CKeyDevGlbls",3762,"Keyboard Devices/System",false},
+    {"CAUData",3775,"ScrnCast;Snd/AU Files",true},
+    {"CSndData",3781,"ScrnCast;Snd/AU Files",false},
+    {"CScrnCastGlbls",3788,"ScrnCast;Snd/AU Files",true},
+    {"CFunSegCache",3801,"Debugging/FunSeg",false},
+    {"CMPCrash",3811,"Debugging",false},
+    {"CDbgGlbls",3820,"Debugging",true},
+    {"CProgress",3861,"Misc/Progress Bars",false},
+    {"CInsReg",3896,"Registry/Install Registration",true},
+  };
+  static constexpr CHeaderClass compiler_classes[]{
+    {"CIntermediateStruct",13,"Compiler/Internal",false},
+    {"COptReg",395,"Compiler/Internal",false},
+  };
   auto *heap=CurrentTask()->data_heap;
+  auto set_link=[&](const char *name,uint32_t type,const char *file,uint16_t line,
+                    const char *index,bool is_public) {
+    auto *sym=reinterpret_cast<CHashSrcSym *>(HashSingleTableFind(name,table,type));
+    if (!sym)
+      return false;
+    char link[64];
+    const uint64_t args[]{reinterpret_cast<uintptr_t>(file),line};
+    StrPrintJoin(link,"FL:::/%s,%d",2,args);
+    sym->src_link=StrNew(link,heap);
+    if (!sym->idx)
+      sym->idx=StrNew(index,heap);
+    if (!sym->src_link || !sym->idx)
+      return false;
+    if (!is_public)
+      sym->hash.type&=~HTF_PUBLIC;
+    return true;
+  };
+  for (const auto &c:kernel_classes)
+    if (!set_link(c.name,HTT_CLASS,"Kernel/KernelA.HH",c.line,c.index,c.is_public))
+      return false;
+  for (const auto &c:compiler_classes)
+    if (!set_link(c.name,HTT_CLASS,"Compiler/CompilerA.HH",c.line,c.index,c.is_public))
+      return false;
   auto *u32=FindType("U32",table);
   for (const auto &entry:symbols) {
     // KernelC.HH declares the StrA.HC tables as public extern U32[16].
@@ -1233,21 +1411,9 @@ bool CmpAdamSourceLinks(CHashTable *table)
       if (!data || !u32 || !CmpKernelAlias(table,entry.name,u32,data,nullptr,true,16))
         return false;
     }
-    auto *sym=reinterpret_cast<CHashSrcSym *>(
-        HashSingleTableFind(entry.name,table,entry.type));
-    if (!sym)
-      return false;
-    char link[64];
     const auto &[file,index]=sections[entry.section];
-    const uint64_t args[]{reinterpret_cast<uintptr_t>(file),entry.line};
-    StrPrintJoin(link,"FL:::/%s,%d",2,args);
-    sym->src_link=StrNew(link,heap);
-    if (!sym->idx)
-      sym->idx=StrNew(index,heap);
-    if (!sym->src_link || !sym->idx)
+    if (!set_link(entry.name,entry.type,file,entry.line,index,entry.is_public))
       return false;
-    if (!entry.is_public)
-      sym->hash.type&=~HTF_PUBLIC;
   }
   return true;
 }
