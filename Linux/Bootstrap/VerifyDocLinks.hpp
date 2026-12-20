@@ -40,12 +40,12 @@ static void VerifyDocLinks(const CFiles &dvd)
     return std::string(data.begin(),std::find(data.begin(),data.end(),0));
   };
   std::map<std::string,std::vector<std::string>> sources;
-  auto check=[&](const std::string &target,const std::string &needle) {
+  auto check=[&](const std::string &target,const std::string &needle,bool indexed=false) {
     const auto comma=target.rfind(',');
     Require(comma!=target.npos,"Missing line number in "+target);
     const auto file=target.substr(0,comma);
     constexpr std::string_view prefix="Doc/Source/";
-    if (file.starts_with(prefix)) {
+    if (indexed && file.starts_with(prefix)) {
       const auto installed=file.substr(prefix.size());
       Require(!dvd.contains(installed) && !dvd.contains(installed+".Z"),
               "DolDoc bypasses the installed source for "+target);
@@ -91,7 +91,7 @@ static void VerifyDocLinks(const CFiles &dvd)
     const auto key=index.substr(pos,tab-pos);
     Require(previous<key && lookup(key)==index.data()+tab+1,"Wrong DolDoc lookup for "+key);
     const auto entry=entries.find(key);
-    check(index.substr(tab+1,nl-tab-1),entry==entries.end() ? key : entry->second);
+    check(index.substr(tab+1,nl-tab-1),entry==entries.end() ? key : entry->second,true);
     if (key=="ICU8" || key=="AsmHashLoad")
       check(index.substr(tab+1,nl-tab-1),key+"Cpp(");
     if (key=="Char2ScanCodeCpp" || key=="MsSetCpp" || key=="KbdStageByte")
@@ -1141,18 +1141,73 @@ static void VerifyDocLinks(const CFiles &dvd)
     Require(row.starts_with(prefix) && at!=row.npos && row.ends_with("\"$"),
             "Invalid help topic link "+row);
     const auto start=at+separator.size();
-    check(row.substr(start,row.size()-start-2),row.substr(prefix.size(),at-prefix.size()));
+    check(row.substr(start,row.size()-start-2),row.substr(prefix.size(),at-prefix.size()),true);
     topics++;
   }
   Require(topics>0,"Empty DolDoc topic index");
+  // EdLinkCvt splits a file link at its last comma. Check the project
+  // copy directly so the archive fallback cannot hide missing media.
+  std::set<std::string> project_links;
+  auto project_link=[&](const std::string &link) {
+    if (!project_links.insert(link).second)
+      return;
+    const auto comma=link.rfind(',');
+    const auto file=link.substr(6,comma==link.npos?link.npos:comma-6);
+    const auto data=text(file);
+    Require(!data.empty(),"Empty project link target: "+link);
+    if (link.starts_with("FI:"))
+      return;
+    Require(comma!=link.npos,"Missing file link argument: "+link);
+    auto number=[&](const char *first) {
+      size_t value=0;
+      const auto *end=link.data()+link.size();
+      const auto parsed=std::from_chars(first,end,value);
+      Require(parsed.ec==std::errc{} && parsed.ptr==end && value,"Bad link number: "+link);
+      return value;
+    };
+    if (link.starts_with("FL:")) {
+      const size_t lines=std::count(data.begin(),data.end(),'\n')+(data.back()!='\n');
+      Require(number(link.data()+comma+1)<=lines,"Missing project line: "+link);
+      return;
+    }
+    const auto colon=link.rfind(':');
+    const auto count=colon>comma?number(link.data()+colon+1):1;
+    const auto needle=link.substr(comma+1,colon>comma?colon-comma-1:link.npos);
+    Require(!needle.empty(),"Missing search string: "+link);
+    auto pos=data.begin();
+    for (size_t i=0;i<count;i++) {
+      pos=std::search(pos,data.end(),needle.begin(),needle.end(),[](char a,char b) {
+        auto lower=[](char ch) { return ch>='A' && ch<='Z'?ch+32:ch; };
+        return lower(a)==lower(b);
+      });
+      Require(pos!=data.end(),"Missing project text: "+link);
+      pos+=needle.size();
+    }
+  };
   size_t links=0;
   std::set<std::string> names;
   constexpr std::string_view marker="A=\"MN:";
   for (const auto &[path,packed]:dvd) {
     const auto file=SourceName(path);
-    if (!file.ends_with(".DD") && !file.ends_with(".HC") && !file.ends_with(".HH"))
+    if (!file.ends_with(".DD") && !file.ends_with(".HC") && !file.ends_with(".HH") &&
+        !file.ends_with(".PRJ"))
       continue;
     const auto source=text(path);
+    for (size_t pos=0;(pos=source.find("A=\"F",pos))!=source.npos;) {
+      pos+=3;
+      const auto target=std::string_view(source).substr(pos);
+      if (!(target.starts_with("FI:::/") || target.starts_with("FF:::/") ||
+            target.starts_with("FL:::/")) ||
+          !(target.substr(6).starts_with("Kernel/") || target.substr(6).starts_with("Compiler/")))
+        continue;
+      std::string link;
+      for (;pos<source.size() && source[pos]!='"';pos++) {
+        if (source[pos]=='\\' && pos+1<source.size() && source[pos+1]=='"')
+          pos++;
+        link+=source[pos];
+      }
+      project_link(link);
+    }
     for (size_t pos=0;(pos=source.find(marker,pos))!=source.npos;) {
       pos+=marker.size();
       const auto end=source.find('"',pos);
@@ -1171,4 +1226,8 @@ static void VerifyDocLinks(const CFiles &dvd)
   std::cout<<"Verified "<<symbols<<" DolDoc symbols and "<<topics<<" topic links in "
            <<sources.size()<<" source files\n";
   std::cout<<"Resolved "<<links<<" literal MN links to "<<names.size()<<" distinct names\n";
+  Require(project_links.contains("FF:::/Kernel/Kernel.PRJ,KStart16:1") &&
+          project_links.contains("FF:::/Compiler/CMain.HC,16 ALIGN"),
+          "Missing KStart16 project links");
+  std::cout<<"Verified "<<project_links.size()<<" distinct kernel and compiler file links\n";
 }

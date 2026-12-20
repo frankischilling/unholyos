@@ -1,6 +1,7 @@
 #include "AssemblyEntry.hpp"
 #include "DocLinkConstants.hpp"
 #include "RandomEntry.hpp"
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -305,11 +306,12 @@ static void NativeDefinitions(const std::string &path,CDefinitions &definitions,
 int main(int argc,char **argv)
 try {
   if (argc<6)
-    throw std::runtime_error("Usage: DocLinkIndex source-directory anchors symbol-index topic-index inputs [installed-files...]");
+    throw std::runtime_error("Usage: DocLinkIndex source-directory anchors symbol-index topic-index inputs [installed-files...] [--projects files...]");
   const std::string root=argv[1];
   // Resolve both parsed and explicit anchors to the file that the compiler
   // opens. An explicit FI link to the source archive still opens its own copy.
-  const std::set<std::string_view> installed(argv+6,argv+argc);
+  const auto projects=std::find(argv+6,argv+argc,std::string_view("--projects"));
+  std::set<std::string_view> installed(argv+6,projects);
   const auto destination=[&](std::string_view file) {
     constexpr std::string_view prefix="Doc/Source/";
     if (file.starts_with(prefix) && installed.contains(file.substr(prefix.size())))
@@ -480,6 +482,10 @@ try {
   // A header alias is useful only when there is no definition to open.
   symbols.merge(variables);
   LoadAnchors(argv[2],root,symbols);
+  // Resolve native definitions first. A HolyC project copy only changes
+  // where the editor opens a link that still points to the original source.
+  if (projects!=argv+argc)
+    installed.insert(projects+1,argv+argc);
   std::ofstream sym_out(argv[3]),topic_out(argv[4]);
   for (const auto &[name,link]:symbols)
     if (!link.ambiguous)

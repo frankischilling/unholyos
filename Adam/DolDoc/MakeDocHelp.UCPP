@@ -37,6 +37,12 @@ static bool DocPathPrefix(const char *path,const char *prefix)
   return !*prefix;
 }
 
+static bool DocProjectPath(const char *path)
+{
+  return (DocPathPrefix(path,"/Kernel") && (!path[7] || path[7]=='/')) ||
+         (DocPathPrefix(path,"/Compiler") && (!path[9] || path[9]=='/'));
+}
+
 static const char *DocLinkBaseName(const char *path)
 {
   const auto *name=path;
@@ -89,11 +95,22 @@ extern "C" char *DocLinkPathModule(const char *name)
 
   constexpr char root[]="/Doc/Source/";
   if (path[0]!=blkdev.boot_drv_let) {
-    // Original source sometimes names the drive it was written on.
+    // Kernel/KLoad.HC links to D:/Kernel/KStart32.HC. Prefer a real
+    // file on that drive, then try the project the reader has open.
     auto *cwd=DirCurCpp(nullptr,nullptr);
-    const bool reading_source=cwd && cwd[0]==blkdev.boot_drv_let &&
-        cwd[1]==':' && DocPathPrefix(cwd+2,root);
+    const bool boot=cwd && cwd[0]==blkdev.boot_drv_let && cwd[1]==':';
+    const bool reading_source=boot && DocPathPrefix(cwd+2,root);
+    const bool project=boot && DocProjectPath(cwd+2) && DocProjectPath(path+2);
     Free(cwd);
+    if (project) {
+      const auto drive=path[0];
+      path[0]=blkdev.boot_drv_let;
+      if (FileFindCpp(path,&entry,flags)) {
+        Free(path);
+        return entry.full_name;
+      }
+      path[0]=drive;
+    }
     if (!reading_source)
       return path;
   }

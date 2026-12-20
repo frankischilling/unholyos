@@ -67,6 +67,8 @@ ORIGINAL_IMAGES := $(ORIGINAL_STARTUP_ISO) $(ORIGINAL_STARTUP_HDD) $(ORIGINAL_IN
 $(ORIGINAL_IMAGES): Linux/MakeDistro.mk
 # These profiles take their headers from TEMPLEOS_STARTUP_ROOT.
 $(ORIGINAL_IMAGES): private DISTRO_HEADER_ARGS :=
+# The installer and deferred account already supply the complete source tree.
+$(ORIGINAL_INSTALL_ISO) $(ACCOUNT_DEFERRED_HDD): private DISTRO_PROJECT_ARGS :=
 $(ORIGINAL_IMAGES): private export ORIGINAL_SUPPLEMENTAL := $(SUPPLEMENTAL_ARGS)
 $(ORIGINAL_IMAGES): private SUPPLEMENTAL_ARGS := $$ORIGINAL_SUPPLEMENTAL
 

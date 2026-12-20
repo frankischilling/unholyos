@@ -339,16 +339,24 @@ static void VerifyBootDisk(const CFiles &dvd,const CFiles &disk,
                            const fs::path &kernel,const fs::path &map)
 {
   VerifyDistribution(dvd);
-  for (const char *path:{"Kernel/KernelA.HH","Compiler/CompilerA.HH","Kernel/KernelB.HH",
-                         "Kernel/KernelC.HH","Compiler/CompilerB.HH","Kernel/KExts.HC",
-                         "Compiler/CExts.HC"}) {
-    const auto name=std::string(path)+".Z";
-    const auto original=FileRead(fs::path("Linux/Fixtures/DocLinkSources")/path);
-    Require(Expand(name,FindFile(dvd,name))==original,"Wrong HolyC header: "+name);
-    Require(Expand(name,FindFile(dvd,"Doc/Source/"+name))==original,
-            "Wrong DolDoc source: "+name);
-    Require(!dvd.contains(path),"Duplicate uncompressed header: "+name);
-  }
+  const fs::path root="Linux/Fixtures/DocLinkSources";
+  size_t sources=0;
+  for (const auto *dir:{"Kernel","Compiler"})
+    for (const auto &entry:fs::recursive_directory_iterator(root/dir)) {
+      const auto ext=entry.path().extension();
+      if (!entry.is_regular_file() || (ext!=".HC" && ext!=".HH" && ext!=".PRJ"))
+        continue;
+      const auto path=entry.path().lexically_relative(root).generic_string();
+      const auto name=path+".Z";
+      const auto original=FileRead(entry.path());
+      Require(Expand(name,FindFile(dvd,name))==original,"Wrong project source: "+name);
+      Require(Expand(name,FindFile(dvd,"Doc/Source/"+name))==original,
+              "Wrong DolDoc source: "+name);
+      Require(!dvd.contains(path),"Duplicate uncompressed project source: "+path);
+      sources++;
+    }
+  Require(sources==111,"Incomplete kernel or compiler project");
+  std::cout<<"Verified "<<sources<<" HolyC project files and their DolDoc copies\n";
   for (const std::string file:{"Adam/AExts.HC","Adam/AMath.HC","Adam/Training.HC",
                               "Adam/AMem.HC","Adam/TaskRep.HC"})
     Require(!dvd.contains(file) && Expand(file+".Z",FindFile(dvd,file+".Z"))==FileRead(file),

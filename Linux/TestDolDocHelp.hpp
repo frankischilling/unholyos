@@ -83,7 +83,16 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.cmd(R"(CDoc *link_doc=DocRead("::/Doc/Source/Kernel/KLoad.HC.Z");)");
   test.cmd(R"("Archived drive link %d\n",DocLinkChk(link_doc,"FF:D:/Kernel/KStart32.HC,CPatchTableAbsAddr");)");
   test.wait_text("Archived drive link 1");
+  test.cmd(R"(DocDel(link_doc);link_doc=DocRead("::/Kernel/KLoad.HC.Z");)");
+  test.cmd(R"("Project drive link %d\n",DocLinkChk(link_doc,"FF:D:/Kernel/KStart32.HC,CPatchTableAbsAddr");)");
+  test.wait_text("Project drive link 1");
   test.cmd("DocDel(link_doc);");
+  test.enter_setup(R"(Ed("FF:::/Kernel/Kernel.PRJ,KStart16:1");)");
+  test.wait_text("#include \"KStart16\"");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("FF:::/Compiler/CMain.HC,16 ALIGN");)");
+  test.wait_text("Needs 16 ALIGN");
+  test.key("shift-esc");
   test.enter_setup(R"(Ed("HI:Circular Queue");)");
   test.wait_text("Data Types/Circular Queue");
   test.snapshot("doldoc-source-topic");
@@ -136,7 +145,11 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:SLASH_OP_DIV","Compiler/CompilerB.UHPP");
   verify_source("MN:PE_DO_BINARY_OP","Compiler/PrsExp.UCPP");
   verify_source("MN:LK_MAN_PAGE","Adam/DolDoc/DolDoc.UHPP");
-  verify_source("FI:::/Compiler/BackLib.HC","Doc/Source/Compiler/BackLib.HC.Z");
+  verify_source("FI:::/Compiler/BackLib.HC","Compiler/BackLib.HC.Z");
+  verify_source("FI:::/Doc/Source/Compiler/BackLib.HC","Doc/Source/Compiler/BackLib.HC.Z");
+  verify_source("FF:::/Kernel/Kernel.PRJ,KStart16:1","Kernel/Kernel.PRJ.Z");
+  verify_source("FF:::/Compiler/CMain.HC,16 ALIGN","Compiler/CMain.HC.Z");
+  verify_source("FI:::/Compiler/Compiler.PRJ","Compiler/Compiler.PRJ.Z");
   test.enter_setup(R"(Ed("MN:SLASH_OP_DIV");)");
   test.wait_text("0x0000000000F7F606");
   test.key("shift-esc");
@@ -209,11 +222,11 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:progress3_desc","Kernel/KernelB.HH.Z");
   verify_source("MN:MEM_PML3","Kernel/Mem/PageTables.asm");
   verify_source("MN:SYS_CPU_STRUCTS","Kernel/KGlbls.UCPP");
-  verify_source("FI:::/Kernel/KMathB.HC","Doc/Source/Kernel/KMathB.HC.Z");
+  verify_source("FI:::/Kernel/KMathB.HC","Kernel/KMathB.HC.Z");
   test.enter_setup(R"(Ed("MN:RandU64Cpp");)");
   test.wait_text("RAND_ENTRY RandU64");
   test.key("shift-esc");
-  verify_source("FI:::/Kernel/KMain.HC","Doc/Source/Kernel/KMain.HC.Z");
+  verify_source("FI:::/Kernel/KMain.HC","Kernel/KMain.HC.Z");
   for (const char *name:{"SysGlblsInit","SysGrInit","TimersInit","KMain"})
     verify_source(std::string("MN:")+name,"Kernel/KMain.asm");
   test.enter_setup(R"(Ed("MN:SysGrInit");)");

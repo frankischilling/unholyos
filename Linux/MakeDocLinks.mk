@@ -6,6 +6,8 @@ DOC_LINK_ORIGINALS := $(sort $(call DocLinkOriginals,$(DOC_LINK_ROOT)))
 HOLYC_HEADERS := Kernel/KernelA.HH Compiler/CompilerA.HH Kernel/KernelB.HH \
                  Kernel/KernelC.HH Compiler/CompilerB.HH Kernel/KExts.HC Compiler/CExts.HC
 DOC_LINK_ARCHIVED := $(patsubst $(DOC_LINK_ROOT)%,%,$(DOC_LINK_ORIGINALS))
+HOLYC_PROJECTS := $(filter-out $(HOLYC_HEADERS),$(filter Kernel/% Compiler/%,$(DOC_LINK_ARCHIVED)))
+HOLYC_PROJECT_LIST := $(BUILD)/Doc/Source/projects.list
 DOC_LINK_ADAM_SOURCES := $(filter %.HC %.HH,$(call DocLinkOriginals,Adam/))
 DOC_LINK_ADAM := $(filter-out $(DOC_LINK_ARCHIVED),$(DOC_LINK_ADAM_SOURCES))
 DOC_LINK_INSTALLED := $(HOLYC_HEADERS) $(filter $(DOC_LINK_ARCHIVED),$(DOC_LINK_ADAM_SOURCES))
@@ -16,6 +18,10 @@ DOC_LINK_INDEXES := $(addprefix $(BUILD)/Doc/Source/,Symbols.TXT Topics.DD)
 DOC_LINK_LIST := $(BUILD)/Doc/Source/compress.list
 DOC_LINK_FILES := $(DOC_LINK_ORIGINALS) $(DOC_LINK_TOS_502) $(DOC_LINK_INDEXES) $(DOC_LINK_LIST) Linux/MakeDocLinks.mk
 DOC_LINK_ARGS := --compress-list $(DOC_LINK_LIST)
+
+# Keep explicit archive links intact. Project includes use the original tree.
+$(HOLYC_PROJECT_LIST): $(DOC_LINK_INPUTS) Linux/MakeDocLinks.mk
+	@printf '%s\t%s\n' $(foreach file,$(HOLYC_PROJECTS),$(file).Z $(DOC_LINK_ROOT)$(file)) > $@
 
 # Keep the full distribution command below Linux's per-argument limit.
 $(DOC_LINK_LIST): $(DOC_LINK_INPUTS) Linux/MakeDocLinks.mk
@@ -31,4 +37,4 @@ $(DOC_LINK_INPUTS): doc-link-inputs
 
 $(DOC_LINK_INDEXES) &: $(DOC_LINK_TOOL) $(DOC_LINK_INPUTS) $(DOC_LINK_ORIGINALS) $(DOC_LINK_ADAM_SOURCES) $(DOC_LINK_ANCHORS) $(NATIVE_MAP_SOURCES) Linux/MakeDocLinks.mk
 	mkdir -p $(@D)
-	$(DOC_LINK_TOOL) $(DOC_LINK_ROOT) $(DOC_LINK_ANCHORS) $(DOC_LINK_INDEXES) $(DOC_LINK_INPUTS) $(DOC_LINK_INSTALLED)
+	$(DOC_LINK_TOOL) $(DOC_LINK_ROOT) $(DOC_LINK_ANCHORS) $(DOC_LINK_INDEXES) $(DOC_LINK_INPUTS) $(DOC_LINK_INSTALLED) --projects $(HOLYC_PROJECTS)
