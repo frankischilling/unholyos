@@ -9029,9 +9029,11 @@ Both the bootstrap compiler and the original `ACInit.HC` use that shared
 state, including its hash table and the two 11-element fill-in lists.
 The bootstrap namespace also supplies the `KernelA.HH` control character
 definitions when an inherited task compiles `Doc/EdPullDown.DD`.
-`HomeSys.UCPP` runs the reference startup mask after queuing `Once` on
-media that include `Doc/StandBy.DD.Z`. The regular boot image lets the
-user start the pane and choose a file mask with `ACInit(mask)`.
+`HomeSys.UCPP` queues `Once` and calls `ACInit("/*;!*/Bible.TXT*")` even
+on small boot images without `Doc/StandBy.DD.Z`. Only the idle pane
+needs that page. The scanner skips embedded cursor markers and computes
+the cache slot as it copies each word. It compares the complete spelling
+on a cache hit and uses `HashFind` on a miss.
 
 `ACPutChoices` scans the active DolDoc line, finds the prefix before
 the cursor, and ranks up to ten matching words by hit count.

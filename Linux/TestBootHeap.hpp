@@ -577,12 +577,12 @@ static uint64_t VerifyGraphicsContexts(CMonitor &vm, uint64_t graphics,
       ReadPhysical<1>(vm, z_buf + (2 * 80 + 1) * 2, 'h')[0],
       ReadPhysical<1>(vm, z_buf + (2 * 80 + 41) * 2, 'h')[0],
       ReadPhysical<1>(vm, z_buf + 9592)[0]};
-  // The tiled terminals cover Adam at depth 2 after desktop startup.
+  // The tiled terminals cover Adam. AutoComplete sits above them at depth 5.
   constexpr std::array<uint64_t, 4> expected_depth{
       0x0001000100010001, 4, 3, 0x0003000300030003};
   auto coverage = ReadPhysical<1>(vm, bitmap)[0];
   auto highest = ReadPhysical<1>(vm, graphics + 96)[0];
-  if (depth != expected_depth || coverage != 0x1A || highest != 4) {
+  if (depth != expected_depth || coverage != 0x3A || highest != 5) {
     std::ostringstream message;
     message << "Invalid startup window depth or coverage (desktop, depth"
             << std::hex << std::uppercase;
@@ -1006,13 +1006,52 @@ static uint64_t VerifyEditorMenu(CMonitor &vm,uint64_t menu,uint64_t heap,
   return used;
 }
 
+static uint64_t VerifyAutoCompleteIndex(CMonitor &vm,const CBootSymbols &symbols,uint64_t owner)
+{
+  const auto ac=ReadPhysical<5>(vm,symbols.exports.at("ac"));
+  const auto dict=ReadPhysical<3>(vm,symbols.exports.at("acd"));
+  Check(ac[0] && ac[1] && !(ac[3]&ACF_INIT_IN_PROGRESS) && ac[4],
+        "AutoComplete did not finish startup");
+  const auto head=ReadPhysical<4>(vm,ac[1]);
+  Check(!head[0] && head[1]==2047 && !head[2] && head[3],
+        "AutoComplete did not build the startup index");
+  auto used=VerifyCompilerAllocation(vm,ac[1],owner,sizeof(CHashTable))+
+            VerifyCompilerAllocation(vm,head[3],owner,2048*sizeof(uint64_t));
+  if (ac[2])
+    used+=VerifyCompilerAllocation(vm,ac[2],owner,ReadGuestName(vm,ac[2]).size()+1);
+  if (dict[0])
+    used+=VerifyCompilerAllocation(vm,dict[0],owner,dict[1]);
+  uint64_t words=0,definitions=0;
+  for (auto bucket:ReadPhysical<2048>(vm,head[3]))
+    for (auto entry=bucket;entry;) {
+      const auto item=ReadPhysical<4>(vm,entry);
+      const auto type=uint32_t(item[2])&HTG_TYPE_MASK;
+      if (type==HTT_WORD) {
+        Check(++words<=ac[0] && (item[3]>>32),"Invalid AutoComplete source word");
+        used+=VerifyCompilerAllocation(vm,entry,owner,sizeof(CHashAC));
+        // Compressed source files can contain words longer than a symbol name.
+        const auto word=ReadGuestName(vm,item[1],16*1024*1024);
+        Check(!word.empty(),"Empty AutoComplete word");
+        used+=VerifyCompilerAllocation(vm,item[1],owner,word.size()+1);
+      } else {
+        Check(type==HTT_DICT_WORD && ++definitions<=dict[2] &&
+              item[1]==entry+sizeof(CHashGeneric),"Invalid dictionary entry");
+        used+=VerifyCompilerAllocation(vm,entry,owner,sizeof(CHashGeneric)+
+                                       ReadGuestName(vm,item[1]).size()+1);
+      }
+      entry=item[0];
+    }
+  Check(words==ac[0] && definitions==dict[2],"AutoComplete word counts differ");
+  return used;
+}
+
 static void VerifyPools(CMonitor &vm, const fs::path &dir,
                         uint64_t heap, uint64_t ram_end,
                         const std::string &output, uint64_t range_bytes,
                         uint64_t symbol_used, uint64_t key_device_used,
                         const std::vector<CTestE820> &e820, uint64_t idle,
                         uint64_t graphics, uint64_t music, uint64_t disk, uint64_t winmgr, uint64_t left,
-                        uint64_t right, uint64_t god, bool desktop,
+                        uint64_t right, uint64_t pane, uint64_t god, bool desktop,
                         const CCompilerState &compiler,const CBootSymbols &symbols,
                         std::span<const CNativeSourceMap> maps,bool heap_log,bool mem_rep)
 {
@@ -1197,6 +1236,7 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
                              compiler.data_used + cache_used + sector_cache_used +
                              source_used[1] + registry_used + clipboard_used + terminal_used +
                              editor_menu_used + doc_hash_used +
+                             (desktop?VerifyAutoCompleteIndex(vm,symbols,expected_data_hc):0) +
                              god_fifo_used +
                              god_vocab_used + directory_data_used + tss_used;
   // Adam/InsReg retains the linked code and strings for StrCpy, the two
@@ -1207,7 +1247,7 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
                        registry_code_used + (pool ? 0x5E8 : boot_used);
   uint64_t data_used = boot_used, data_alloced = 0;
   BlockRanges data_used_ranges;
-  for (auto task : {idle, winmgr, left, right}) {
+  for (auto task : {idle, winmgr, pane, left, right}) {
     if (!task)
       continue;
     auto heaps = ReadPhysical<2>(vm, task + 0x20);
@@ -1224,7 +1264,7 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
     VerifyCompilerAllocation(vm, task_header[3], heaps[1], 1024 * 8);
     Check(task_header[0] == adam_table && task_header[1] == 1023 &&
               !task_header[2], "Startup task did not inherit Adam's namespace");
-    const bool terminal_menu=adam_menu && (task==left || task==right);
+    const bool terminal_menu=adam_menu && (task==left || task==right || task==pane);
     if (terminal_menu) {
       const auto menu=ReadPhysical<1>(vm,task+offsetof(CTask,cur_menu))[0];
       Check(menu && menu!=adam_menu,
@@ -1335,7 +1375,7 @@ static void VerifyFixedArea(CMonitor &vm, const CBootMedia &media,
   const uint64_t key_device_used =
       VerifyKeyDevHeap(vm, key_device, owner, compiler.initialized, desktop,symbols);
   uint64_t winmgr = ReadPhysical<1>(vm, winmgr_slot)[0];
-  uint64_t left = 0, right = 0;
+  uint64_t left = 0, right = 0, pane = 0;
   if (desktop) {
     Check(winmgr && winmgr != adam, "Missing window manager task");
     const auto winmgr_stk =
@@ -1350,17 +1390,21 @@ static void VerifyFixedArea(CMonitor &vm, const CBootMedia &media,
               ReadPhysical<1>(vm, winmgr_stk - sizeof(uint64_t))[0] ==
                   size + sizeof(CTaskStk) + sizeof(CMemUsed),
           "Window manager stack size or page placement is invalid");
-    left = ReadPhysical<1>(vm, winmgr + 0x88)[0];
+    pane=ReadPhysical<1>(vm,symbols.exports.at("ac")+offsetof(CAutoCompleteGlbls,task))[0];
+    Check(pane && ReadPhysical<1>(vm,pane)[0]==pane,"Missing AutoComplete task");
+    left = ReadPhysical<1>(vm, pane + 0x88)[0];
     right = ReadPhysical<1>(vm, adam + 0x80)[0];
     Check(ReadPhysical<1>(vm, winmgr)[0] == winmgr &&
               ReadPhysical<3>(vm, winmgr + 0x78) ==
-                  std::array<uint64_t, 3>{adam, adam, left} &&
+                  std::array<uint64_t, 3>{adam, adam, pane} &&
+              ReadPhysical<3>(vm,pane+0x78)==std::array<uint64_t,3>{adam,winmgr,left} &&
               ReadPhysical<1>(vm, adam + 0x88)[0] == winmgr &&
               ReadPhysical<1>(vm, winmgr + 0x1B8)[0] > 0,
           "Broken window manager task queue");
     Check(left && right && left != right &&
+              ReadPhysical<1>(vm,symbols.exports.at("sys_focus_task"))[0]==left &&
               ReadPhysical<3>(vm, left + 0x78) ==
-                  std::array<uint64_t, 3>{adam, winmgr, right} &&
+                  std::array<uint64_t, 3>{adam, pane, right} &&
               ReadPhysical<3>(vm, right + 0x78) ==
                   std::array<uint64_t, 3>{adam, left, adam},
           "Invalid startup terminal task queue");
@@ -1398,7 +1442,7 @@ static void VerifyFixedArea(CMonitor &vm, const CBootMedia &media,
         "Invalid idle task record");
   VerifyPools(vm, dir, heap, ram_end, output, range_bytes, symbol_used,
               key_device_used, e820, idle, graphics, music, disk, winmgr, left, right,
-              god, desktop, compiler, symbols, maps, media.heap_log, media.mem_rep);
+              pane, god, desktop, compiler, symbols, maps, media.heap_log, media.mem_rep);
 
   constexpr uint64_t task_alloced = 0x44800;
   uint64_t used_block = ram_end - task_alloced;

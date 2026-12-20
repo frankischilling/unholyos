@@ -79,11 +79,9 @@ extern "C" bool StartUpTasks()
   Free(path);
   const bool started = found ? XTalk(user1, "Cd;#include \"Once\";\n", 0, nullptr)
       : HomeOnceJob(user1);
-  if (FileFindCpp(AC_STANDBY, nullptr, FUF_JUST_FILES)) {
-    const auto was_silent = SilentCpp(true);
-    ACInitCpp("/*;!*/Bible.TXT*");
-    SilentCpp(was_silent);
-  }
+  SilentCpp(true);
+  ACInitCpp("/*;!*/Bible.TXT*");
+  SilentCpp(false);
   return started;
 }
 
