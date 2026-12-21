@@ -16,7 +16,6 @@
       KERNEL_EXPORT("FOpenCpp", reinterpret_cast<uintptr_t>(FOpenCpp))
       KERNEL_EXPORT("FSizeCpp", reinterpret_cast<uintptr_t>(FSizeCpp))
       KERNEL_EXPORT("FilesFindCpp", reinterpret_cast<uintptr_t>(FilesFindCpp))
-      KERNEL_EXPORT("ScanFlagsCpp", reinterpret_cast<uintptr_t>(ScanFlagsCpp))
       KERNEL_EXPORT("StrICmpCpp", reinterpret_cast<uintptr_t>(StrICmpCpp))
       KERNEL_EXPORT("DefineLstLoadCpp",
        reinterpret_cast<uintptr_t>(DefineLstLoadCpp))

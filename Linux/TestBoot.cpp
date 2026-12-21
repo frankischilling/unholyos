@@ -1329,7 +1329,7 @@ int main(int argc, char **argv)
       vm.Connect();
       DriveCharacterGraphics(vm,dir,"",true,false,false,false,false,
                              false,false,false,false,
-                             std::span(&file_bmp_probe,1),source);
+                             file_bmp_probes,source);
       vm.Quit();
       return 0;
     } catch (const std::exception &error) {
@@ -1686,7 +1686,7 @@ int main(int argc, char **argv)
       text_probes = mode.starts_with("--tree-errors") ?
           std::span(&tree_error_probe,1) : std::span<const CTextProbe>(storage_services_probes);
     else if (mode == "--file-bmp")
-      text_probes = std::span<const CTextProbe>(&file_bmp_probe,1);
+      text_probes = file_bmp_probes;
     else if (doc_callbacks)
       text_probes = mode.ends_with("-aot") ? std::span<const CTextProbe>(&doc_callbacks_aot_probe,1)
                                          : std::span<const CTextProbe>(doc_callbacks_probes);

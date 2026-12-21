@@ -439,6 +439,12 @@ Both guests report `BMP checks 3FFFF DONE` and the encoder hashes
 `6CB671F2`, `BA18A194`, and `B90246C7` for raw 4-bit, RLE4, and
 32-bit output, respectively.
 
+`MediaDefaults.HC` installs temporary flag lists in the caller's symbol
+table. It checks the exceptions from `GR2MV` and `Who`, restores the
+original list and asks `BMPRead` to open a negative-height image.
+`PhotoDefaults.HC` checks the native ISO writer's default flag and
+opens the same image as a DolDoc sprite through `DocPhoto`.
+
 ```sh
 build/Linux/TestBoot --file-bmp-reference qemu-system-x86_64 \
   /path/to/TOS_Distro.ISO /path/to/TempleOS/Adam/Opt/Utils/FileBMP.HC \

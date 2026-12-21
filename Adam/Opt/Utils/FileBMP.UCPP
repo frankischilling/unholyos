@@ -248,9 +248,10 @@ static CDC *BMPRead(const char *filename, bool dither_probability,
     return nullptr;
   const auto *bmp = reinterpret_cast<const CFileBMP *>(buf);
   const int64_t height = size >= BMP_HEADER_SIZE ? int32_t(bmp->height) : 0;
-  const bool top_down = height < 0;
+  // Only DocPhoto reads top-down captures from the older photo booth.
+  const bool top_down = photo_palette && height < 0;
   const auto rows = top_down ? -height : height;
-  if (!rows || rows >= INT32_MAX || !bmp->width || bmp->width >= INT32_MAX ||
+  if (rows <= 0 || rows >= INT32_MAX || !bmp->width || bmp->width >= INT32_MAX ||
       bmp->data_offset > size || (top_down && bmp->compression != 0)) {
     PutS("Invalid BMP File\n");
     Free(buf);

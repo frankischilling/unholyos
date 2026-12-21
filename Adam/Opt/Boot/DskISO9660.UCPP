@@ -1,4 +1,5 @@
 #include "DskISORedSea.UHPP"
+#include "../../ABlkDev/ADskB.UHPP"
 #include "../../../Kernel/BlkDev/FileSysISO.UHPP"
 
 extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);
@@ -418,11 +419,7 @@ extern "C" int64_t ISO9660ISOCpp(const char *filename,const char *src_files_find
 {
   if (!src_files_find_mask)
     return 0;
-  uint64_t flags=FUF_RECURSE;
-  if (fu_flags)
-    ScanFlagsCpp(reinterpret_cast<uint8_t *>(&flags),
-                 reinterpret_cast<const uint8_t *>(DefineCpp("ST_FILE_UTIL_FLAGS")),
-                 fu_flags);
+  const auto flags=FileUtilityFlags("+r",fu_flags);
 
   auto &task=*CurrentTask();
   auto *name=ExtDftCpp(filename?filename:blkdev.dft_iso_filename,"ISO");
