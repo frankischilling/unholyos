@@ -24,19 +24,20 @@ extern "C" void ProgressBarsRegTfCpp(const char *path)
 
 bool WinRegistryInit(CHashTable *table)
 {
-  // Win.HC defines winmgr publicly after the private extern in AExts.HC.
-  auto *wm = reinterpret_cast<CHashGlblVar *>(
-      HashSingleTableFind("winmgr", table, HTT_GLBL_VAR));
-  if (!wm || wm->size!=sizeof(CWinMgrGlbls))
+  // AExts.HC was loaded after the native headers. Put the public Win.HC
+  // definition ahead of its private extern, as in the original include order.
+  auto *decl=reinterpret_cast<CHashGlblVar *>(HashSingleTableFind("winmgr",table,HTT_GLBL_VAR));
+  auto *def=reinterpret_cast<CHashGlblVar *>(HashSingleTableFind("winmgr",table,HTT_GLBL_VAR,2));
+  if (!decl || !def || decl->size!=sizeof(CWinMgrGlbls) || def->size!=decl->size ||
+      def->data_addr!=reinterpret_cast<uint8_t *>(&winmgr))
     return false;
-  if ((wm->flags&GVF_EXTERN) && (wm->sym.hash.type&HTF_UNRESOLVED)) {
-    wm->data_addr=reinterpret_cast<uint8_t *>(&winmgr);
-    wm->flags=(wm->flags&~GVF_EXTERN)|GVF_ALIAS;
-    wm->sym.hash.type&=~HTF_UNRESOLVED;
-  }
-  if (wm->data_addr!=reinterpret_cast<uint8_t *>(&winmgr))
+  if (!decl->sym.idx && !(decl->sym.idx=StrNew("Hash/System",CurrentTask()->data_heap)))
     return false;
-  wm->sym.hash.type |= HTF_PUBLIC;
+  decl->data_addr=def->data_addr;
+  decl->flags=GVF_ALIAS|GVF_EXTERN;
+  decl->sym.hash.type=HTT_GLBL_VAR|HTF_UNRESOLVED;
+  HashRemove(&def->sym.hash,table);
+  HashAdd(&def->sym.hash,table);
 
   auto *result=FindType("U0",table),*byte=FindType("U8",table);
   auto *fun=result && byte ? PrsFunNew() : nullptr;
@@ -45,7 +46,9 @@ bool WinRegistryInit(CHashTable *table)
   auto &hash=fun->cls.sym.hash;
   auto *heap=CurrentTask()->data_heap;
   hash.str=StrNew("ProgressBarsRegTf",heap);
-  auto *name=hash.str ? StrNew("path",heap) : nullptr;
+  fun->cls.sym.src_link=StrNew("FL:::/Doc/Source/Adam/Win.HC.Z,13",heap);
+  fun->cls.sym.idx=StrNew("Windows",heap);
+  auto *name=hash.str && fun->cls.sym.src_link && fun->cls.sym.idx ? StrNew("path",heap) : nullptr;
   auto *arg=name ? MemberAdd(fun->cls,name,byte[1],16) : nullptr;
   if (!arg) {
     Free(name);
@@ -54,7 +57,7 @@ bool WinRegistryInit(CHashTable *table)
   }
   arg->flags|=MLF_DFT_AVAILABLE;
   fun->arg_cnt=1;
-  fun->cls.flags=FF__EXTERN|FF_RET1;
+  fun->cls.flags=FF_RET1;
   fun->return_class=result;
   fun->exe_addr=reinterpret_cast<uint8_t *>(ProgressBarsRegTfHC);
   HashAdd(&hash,table);

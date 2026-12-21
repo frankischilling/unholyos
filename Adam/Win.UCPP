@@ -276,10 +276,8 @@ extern "C" CTask *WinFocusCpp(CTask *task)
   asm volatile("cli" : : : "memory");
   if (!TaskValidateCpp(task) || (task->win_inhibit & WIF_SELF_FOCUS))
     task = WinRefocusCpp(sys_focus_task);
-  if (task) {
-    sys_focus_task = task;
-    WinToTopCpp(task, true);
-  }
+  sys_focus_task = task;
+  WinToTopCpp(task, true);
   SetRFlags(flags);
   return sys_focus_task;
 }

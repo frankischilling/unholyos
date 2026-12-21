@@ -8870,9 +8870,20 @@ before `Adam/AExts.HC` and `Adam/Gr/GrExt.HC` run. `AdamExterns` removes
 forward declarations that would hide those definitions. A plain
 `extern` can also bind directly to a kernel export without setting
 `FF__EXTERN`. Rollback uses the compiled function's line table to
-distinguish its code from a borrowed address. `Adam/WinRegistry.UCPP`
-binds the forward declaration of `winmgr` to the native storage that
-corresponds to the definition in `Adam/Win.HC`.
+distinguish its code from a borrowed address.
+
+`Adam/WinRegistry.UCPP` places the public definition of `winmgr` from
+`Adam/Win.HC` ahead of the private extern in `Adam/AExts.HC`. Both point
+to the same storage. The native definition keeps `GVF_ALIAS` because the
+kernel owns the storage and `HashDel` must leave it allocated. The private
+record keeps `GVF_EXTERN` and `HTF_UNRESOLVED`. The `MN:` links for the
+window routines open the corresponding definitions in `Win.HC`,
+`WinMgr.HC` and `AMouse.HC` under `Doc/Source/Adam`.
+
+When no window accepts focus, `WinFocus` still calls `WinToTop` with a
+null task. That call updates the current window's derived geometry. The
+focus test in `Linux/Fixtures/WinFocusProbe.HC` checks that path, restores
+the focus permissions and verifies the return values of both focus calls.
 
 `Kernel/KTask.HC::ExeCmdLine` keeps a statement's machine code when
 `CCF_HAS_MISC_DATA` is set, even with `CCF_JUST_LOAD`. A single parse
