@@ -1,4 +1,5 @@
 #include "../Kernel/KExts.UHPP"
+#include "WallPaper.UHPP"
 #include "Ctrls/CtrlsA.UHPP"
 #include "Gr/Gr.UHPP"
 #include "Gr/GrExt.UHPP"
@@ -14,26 +15,7 @@ extern "C" void SpriteExtentsCpp(const uint8_t *elems, int64_t *min_x,
                                   int64_t *max_x, int64_t *min_y, int64_t *max_y);
 extern "C" void WallPaperHC(), DrawTermBttnHC(), LeftClickTermBttnHC();
 
-struct CWallPaperGlbls
-{
-  int64_t last_calc_idle_cnt, last_swap_cnter[MP_PROCESSORS_NUM];
-  uint64_t last_calc_idle_delta_time;
-  char top_line[sizeof(CTask::wallpaper_data)];
-};
-
-struct CTaskWallPaperData
-{
-  int64_t alloced_u8s, used_u8s;
-  char caller_stk[sizeof(CTask::wallpaper_data) - 2 * sizeof(int64_t)];
-};
-
-static_assert(sizeof(CWallPaperGlbls) == 1184 &&
-              offsetof(CWallPaperGlbls, last_calc_idle_delta_time) == 1032 &&
-              offsetof(CWallPaperGlbls, top_line) == 1040);
-static_assert(sizeof(CTaskWallPaperData) == sizeof(CTask::wallpaper_data) &&
-              offsetof(CTaskWallPaperData, caller_stk) == 16);
-
-static CWallPaperGlbls *wall;
+CWallPaperGlbls *wall;
 static constexpr unsigned white = BLUE << 4 | WHITE;
 static constexpr unsigned yellow = BLUE << 4 | YELLOW;
 static constexpr unsigned brown = BLUE << 4 | BROWN;
@@ -100,8 +82,7 @@ extern "C" void WallPaper(CTask *_task)
     do {
       if (!ChkPtrRange(task, sizeof(*task)) || !TaskValidateCpp(task))
         break;
-      CTaskWallPaperData wpd;
-      MemCpy(&wpd, task->wallpaper_data, sizeof(wpd));
+      auto &wpd=*reinterpret_cast<CTaskWallPaperData *>(task->wallpaper_data);
       if (update) {
         fs->hash_table = c == CurrentCPU() ? task->hash_table : old_hash;
         uint64_t callers[4];
@@ -120,7 +101,6 @@ extern "C" void WallPaper(CTask *_task)
           wpd.alloced_u8s += task->data_heap->alloced_u8s;
           wpd.used_u8s += task->data_heap->used_u8s;
         }
-        MemCpy(task->wallpaper_data, &wpd, sizeof(wpd));
       }
       TextPrint(fs, 0, l--, brown, "  %-18ts #%08X %010X %010X/%010X %04X:%02tX:%08X",
                 task->task_title, task, j, wpd.used_u8s, wpd.alloced_u8s,
@@ -183,7 +163,7 @@ extern "C" void LeftClickTermBttn(CCtrl *, int64_t, int64_t, uint8_t down)
     UserCpp(nullptr, 0, nullptr);
 }
 
-static CCtrl *TermBttnNew()
+extern "C" CCtrl *TermBttnNew()
 {
   int64_t min_x, max_x, min_y, max_y;
   SpriteExtentsCpp(term_bttn, &min_x, &max_x, &min_y, &max_y);
@@ -210,20 +190,27 @@ static CCtrl *TermBttnNew()
   return c;
 }
 
+extern "C" bool WallPaperInitCpp()
+{
+  if (!TermBttnNew())
+    return false;
+  gr.fp_wall_paper=reinterpret_cast<uintptr_t>(WallPaperHC);
+  return true;
+}
+
 bool WallPaperInit()
 {
   if (!compiler_imports->cmp)
     return false;
-  wall = reinterpret_cast<CWallPaperGlbls *>(ACAllocCpp(sizeof(CWallPaperGlbls)));
+  wall=reinterpret_cast<CWallPaperGlbls *>(ACAllocCpp(sizeof(CWallPaperGlbls)));
   if (!wall)
     return false;
-  if (!TermBttnNew()) {
+  wall->last_calc_idle_delta_time=std::bit_cast<uint64_t>(1.0);
+  if (!WallPaperInitCpp()) {
     Free(wall);
-    wall = nullptr;
+    wall=nullptr;
     return false;
   }
-  wall->last_calc_idle_delta_time = std::bit_cast<uint64_t>(1.0);
-  sys_winmgr_task->text_attr = white;
-  gr.fp_wall_paper = reinterpret_cast<uintptr_t>(WallPaperHC);
+  sys_winmgr_task->text_attr=white;
   return true;
 }

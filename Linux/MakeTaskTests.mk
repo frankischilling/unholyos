@@ -3,6 +3,7 @@ test: test-task-output test-task-wait test-task-shortcuts
 
 test-task-output: $(DOC_CALLBACKS_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --task-output "$(QEMU)" $<
+	$(BOOT_TEST) --desktop-hooks "$(QEMU)" $<
 
 test-task-wait: $(DOC_CALLBACKS_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --task-wait "$(QEMU)" $<

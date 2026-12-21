@@ -43,6 +43,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
       "CEdPageSetting2","CEdText","CEdSong","CEdHtmlCode","CEdMacroMenu",
       "CEdBttn","CEdCursorMovement","CEdDataNum","CEdDataStr","CEdCheckBox",
       "CEdLst","CEdHexEd","CEdBin","CEdTree","CEdMacroSprite",
+      "CWallPaperGlbls","CTaskWallPaperData",
       "CEdMenuSprite","CRILex","CRenum","CTransformForm",
   };
   constexpr std::string_view records[]{
@@ -55,7 +56,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
   };
   constexpr size_t class_count=std::size(compiler_internal_types)+
                                std::size(nonpublic)+std::size(records)+164+2;
-  static_assert(class_count==250);
+  static_assert(class_count==252);
   std::map<std::string,uint32_t> expected;
   for (const auto &type:compiler_internal_types)
     expected.emplace(type.name,0x20);
@@ -94,6 +95,8 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
   };
   read_header("Kernel/KernelA.HH",164);
   read_header("Compiler/CompilerA.HH",2);
+  declared["CWallPaperGlbls"]={"FL:::/Doc/Source/Adam/WallPaper.HC.Z,3","Windows"};
+  declared["CTaskWallPaperData"]={"FL:::/Doc/Source/Adam/WallPaper.HC.Z,11","Windows"};
   declared["CRILex"]={"FL:::/Doc/Source/Adam/DolDoc/DocCodeTools.HC.Z,57","DolDoc/Misc"};
   declared["CRenum"]={"FL:::/Doc/Source/Adam/DolDoc/DocCodeTools.HC.Z,329","DolDoc/Misc"};
   declared["CTransformForm"]={"FL:::/Doc/Source/Adam/DolDoc/DocGr.HC.Z,54","Graphics/Input"};
@@ -230,6 +233,8 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
           if (name == "CTemplateCSSlider" || name == "CTemplateCS")
             Check(block[8] == (name == "CTemplateCSSlider" ? 32 : 56),
                   "Startup slider template record has the wrong size");
+          if (name=="CWallPaperGlbls" || name=="CTaskWallPaperData")
+            Check(block[8]==(name=="CWallPaperGlbls" ? 1184 : 144),"Wrong wallpaper record size");
           if (name=="CRILex" || name=="CRenum")
             Check(block[8]==(name=="CRILex" ? 50 : 160),"Wrong Code Tools record size");
           if (name == "CTransformForm")

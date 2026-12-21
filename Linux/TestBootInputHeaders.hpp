@@ -2,6 +2,27 @@
 
 // Signatures from Terry A. Davis's Kernel/KernelC.HH and the original DVD.
 namespace InputHeaders {
+constexpr char adam_root[]="FL:::/Doc/Source/Adam/";
+constexpr JobHeaders::CBinding desktop[]{
+    {"InGetStr","InFile.HC.Z,4","InFile;Help System/Training",FF_RET1,1,true},
+    {"InPrint","InFile.HC.Z,26","InFile;Help System/Training",FF_DOT_DOT_DOT,2,true},
+    {"InGetKey","InFile.HC.Z,37","InFile;Help System/Training",FF_RET1,2,true},
+    {"InGetChar","InFile.HC.Z,58","InFile;Help System/Training",FF_DOT_DOT_DOT,0,true},
+    {"InUntilKey","InFile.HC.Z,87","InFile;Help System/Training",FF_RET1,2,true},
+    {"InUntilChar","InFile.HC.Z,96","InFile;Help System/Training",FF_DOT_DOT_DOT,0,true},
+    {"InView","InFile.HC.Z,108","InFile;Help System/Training",0,0,true},
+    {"InSetMsPlot","InFile.HC.Z,118","InFile;Help System/Training;Mouse",FF_RET1,4,false},
+    {"InSetMs","InFile.HC.Z,125","InFile;Help System/Training;Mouse",FF_RET1,6,true},
+    {"SettingsPush","TaskSettings.HC.Z,3","Task/Settings",FF_RET1,2,true},
+    {"SettingsPop2","TaskSettings.HC.Z,62","Task/Settings",FF_RET1,2,false},
+    {"SettingsPop","TaskSettings.HC.Z,89","Task/Settings",FF_RET1,2,true},
+    {"WallPaper","WallPaper.HC.Z,17","Windows",FF_RET1,1,false},
+    {"DrawTermBttn","WallPaper.HC.Z,125","Windows",FF_RET1,2,false},
+    {"LeftClickTermBttn","WallPaper.HC.Z,131","Windows",FF_RET1,4,false},
+    {"TermBttnNew","WallPaper.HC.Z,137","Windows",0,0,false},
+    {"WallPaperInit","WallPaper.HC.Z,161","Windows",0,0,false},
+};
+
 constexpr JobHeaders::CBinding functions[]{
     {"PutKey","KeyDev.HC.Z,1","Char/Output;StdOut",FF_RET1,2,true},
     {"PutChars","KeyDev.HC.Z,20","Char/Output;StdOut",FF_RET1,1,true},
@@ -56,6 +77,9 @@ constexpr struct {
     {"CKeyDevGlbls",3762,240,"Keyboard Devices/System",false},
 };
 
+constexpr size_t binding_count=std::size(functions)+std::size(desktop)+
+                               std::size(records)+std::size(aliases)+3;
+
 static void Record(CMonitor &vm,const std::string &name,const std::array<uint64_t,16> &cls,
                    std::set<std::string> &seen)
 {
@@ -73,6 +97,16 @@ static void Record(CMonitor &vm,const std::string &name,const std::array<uint64_
 static bool Alias(CMonitor &vm,const CBootSymbols &symbols,const std::string &name,
                   const std::array<uint64_t,17> &var,std::set<std::string> &seen)
 {
+  if (name=="in_plot_l" || name=="in_plot_r" || name=="wall") {
+    const auto link=name=="wall" ? "WallPaper.HC.Z,8" : "InFile.HC.Z,116";
+    const auto index=name=="wall" ? "Windows" : "InFile;Help System/Training;Mouse";
+    Check(uint32_t(var[2])==HTT_GLBL_VAR && var[3] && var[4] &&
+              ReadGuestName(vm,var[3])==adam_root+std::string(link) &&
+              ReadGuestName(vm,var[4])==index && !var[5] && !var[6] && var[8]==8 &&
+              var[9]==GVF_ALIAS && var[15]==symbols.exports.at(name) && seen.insert(name).second,
+          ("Invalid desktop storage alias "+name).c_str());
+    return true;
+  }
   for (const auto &entry:aliases)
     if (name==entry.name) {
       Check(uint32_t(var[2])==(HTT_GLBL_VAR|(entry.published ? HTF_PUBLIC : 0)) &&
