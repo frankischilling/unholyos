@@ -1204,6 +1204,23 @@ address. `PrsFunPtrNew` returns the selected companion, while existing
 allocation once. The member-list sentinel uses the same insertion and
 cleanup paths as class records.
 
+For a function pointer, `Compiler/PrsVar.HC::PrsType` calls
+`Compiler/PrsStmt.HC::PrsFunJoin` with a null name. The startup parser
+now keeps `Cf_EXTERN` on that anonymous record, sets the JIT address
+to `UndefinedExtern` and records the current output position when
+compiling with an AOT control record. It copies public visibility and
+calls `HashSrcFileSet` at the opening parenthesis of the argument list.
+That gives the signature its own source link and help index, even inside
+a class. The runtime declarations in `KernelRecords.UCPP` follow the
+same argument cleanup rule. The zero-argument callbacks
+`CTask.task_end_cb` and `fp_set_std_palette` have no `Ff_RET1` bit.
+
+[PointerSig.HC](../Linux/Fixtures/PointerSig.HC) checks those two
+callbacks, a public caller-cleanup pointer, a double pointer and a
+variadic member. The JIT checks read the records and call through
+the global pointer. The compiled module checks the indirect call
+alone. Neither check reads the anonymous record during AOT compilation.
+
 `Compiler/PrsVar.HC::PrsType` saves the symbol visible at a declaration's
 identifier. `Compiler/PrsStmt.HC::PrsGlblVarLst` uses it to decide whether
 a plain JIT `extern` already names a system export. The C++ declarator

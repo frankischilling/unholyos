@@ -2,3 +2,4 @@ FunctionPtrProbe
 VariadicProbe
 VariadicPtrProbe
 BootForwardArgs
+BootPointerSig

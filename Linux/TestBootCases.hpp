@@ -8,12 +8,14 @@ constexpr std::string_view capture_probe_output =
     ". . . . ERROR: File not found: \"B:/CaptureProbeMissing.GR.Z\".\n"
     "capture probe 7F\n";
 
-static void VerifyForwardArgs(std::string_view output)
+static void VerifyFunctionDeclarations(std::string_view output)
 {
   CheckProgramOutput(output,"/BootForwardArgs.HC",
       "UnusedExternWarning PrsFunJoin PrsFun PrsGlblVarLst WARNING: Unused extern 'FaCaller'\n"
       "Forward arguments 7 3 1042\n",'1');
   CheckProgramOutput(output,"/BootForwardArgs.BIN.Z","Forward arguments 7 3 1042\n",'1');
+  CheckProgramOutput(output,"/BootPointerSig.HC","Pointer signatures FF\n",'1');
+  CheckProgramOutput(output,"/BootPointerSig.BIN.Z","Pointer signatures 1\n",'1');
 }
 
 static void CacheBootRAM(CMonitor &vm,const fs::path &dir)
@@ -93,7 +95,7 @@ static void VerifyGuestISO(const char *qemu, CMonitor &vm,
     CheckProgramOutput(boot, "/VariadicProbe.BIN.Z", variadic_output, '1');
     CheckProgramOutput(boot, "/VariadicPtrProbe.HC", variadic_ptr_output, '1');
     CheckProgramOutput(boot, "/VariadicPtrProbe.BIN.Z", variadic_ptr_output, '1');
-    VerifyForwardArgs(boot);
+    VerifyFunctionDeclarations(boot);
     CheckProgramOutput(boot, "/DocFrame.HC", doc_frame_output, '1');
     CheckProgramOutput(boot, "/DocButton.HC", doc_button_output, '1');
     CheckProgramOutput(boot, "/DirectoryProbe.HC",
@@ -315,7 +317,7 @@ static void TestBoot(const char *qemu, const fs::path &iso,
       CheckProgramOutput(output, "/VariadicPtrProbe.HC", variadic_ptr_output, '1');
       CheckProgramOutput(output, "/VariadicPtrProbe.BIN.Z", variadic_ptr_output,
                          '1');
-      VerifyForwardArgs(output);
+      VerifyFunctionDeclarations(output);
       CheckProgramOutput(output, "/DocFrame.HC", doc_frame_output, '1');
       CheckProgramOutput(output, "/DocButton.HC", doc_button_output, '1');
       CheckProgramOutput(output, "/DirectoryProbe.HC",

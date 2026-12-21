@@ -728,12 +728,17 @@ bool PrsReg(CCmpState &state, int8_t &reg)
   return cc.token != TK_ERROR;
 }
 
+extern "C" void UndefinedExternHC();
+
 CHashFun *PrsFunPtrNew(CHashClass &result, unsigned stars, uint16_t flags)
 {
   auto *fun = PrsFunNew();
   if (!fun)
     return nullptr;
-  fun->cls.flags = flags;
+  // PrsFunJoin creates an anonymous extern for a pointer. Only a named
+  // function body replaces the entry point and clears Cf_EXTERN.
+  fun->exe_addr=reinterpret_cast<uint8_t *>(UndefinedExternHC);
+  fun->cls.flags=CF_EXTERN|flags;
   fun->return_class = &result;
   return fun + stars;
 }
@@ -808,6 +813,10 @@ bool PrsType(CCmpState &state, CHashClass *&base, CPrsDeclarator &decl,
     return false;
   decl.cls = raw + stars;
   auto &fun = *FunPtrBase(decl.fun_ptr);
+  if ((cc.flags&CCF_AOT_COMPILE) && cc.aotc)
+    fun.exe_addr=reinterpret_cast<uint8_t *>(cc.aotc->rip);
+  fun.cls.sym.hash.type|=visibility&HTF_PUBLIC;
+  HashSrcFileSetCpp(&cc,&fun.cls.sym,0);
   if (!PrsFunArgs(state, fun, depth + 1))
     return false;
   if (fun.arg_cnt && 8 * fun.arg_cnt <= INT16_MAX &&

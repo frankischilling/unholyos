@@ -499,7 +499,7 @@ bool CmpKernelCallback(CHashTable *table, CHashClass &record,
   auto *heap = CurrentTask()->data_heap;
   CPrsDeclarator decl;
   decl.name = StrNew(member, heap);
-  decl.fun_ptr = PrsFunPtrNew(result, stars, variadic ? 0 : FF_RET1);
+  decl.fun_ptr=PrsFunPtrNew(result,stars,argc && argc<=INT16_MAX/8 && !variadic ? FF_RET1 : 0);
   if (!decl.name || !decl.fun_ptr)
     return false;
   auto &signature=*FunPtrBase(decl.fun_ptr);
@@ -521,7 +521,7 @@ bool CmpKernelFunctionPointer(CHashTable *table,const char *name,
 {
   auto *addr = reinterpret_cast<void *>(CmpSysExport(name));
   CPrsDeclarator decl;
-  decl.fun_ptr = PrsFunPtrNew(result, 1, FF_RET1);
+  decl.fun_ptr=PrsFunPtrNew(result,1,arg ? FF_RET1 : 0);
   if (!addr || !decl.fun_ptr ||
       (arg && !CmpCallbackArgs(*FunPtrBase(decl.fun_ptr),1,&arg,&type,true)) ||
       !CmpKernelGlobal(table, name, FindType("U0", table) + 1, addr, 0,

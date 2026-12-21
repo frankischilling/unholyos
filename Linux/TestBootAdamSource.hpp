@@ -883,9 +883,14 @@ private:
     FunctionRecord(base);
     const auto fun = Read<21>(base);
     Check((fun[2]&0x1FFFF)==0x40,"Invalid Adam callback signature");
+    const auto flags=uint16_t(fun[10]>>48);
+    const auto argc=uint32_t(fun[17]);
+    const bool ret1=argc && argc<=INT16_MAX/8 && !(flags&FF_DOT_DOT_DOT);
+    Check(fun[19]==boot_symbols->exports.at("UndefinedExtern") && (flags&CF_EXTERN) &&
+              bool(flags&FF_RET1)==ret1,"Invalid Adam callback entry or cleanup flags");
+    String(fun[3]);
+    String(fun[4]);
     if (handler) {
-      String(fun[3]);
-      String(fun[4]);
       Check(source && fun[3] && fun[4],"Missing Adam callback source or help index");
       auto link=ReadGuestName(vm,source);
       if (handler->line) {
@@ -894,12 +899,10 @@ private:
         link.resize(comma+1);
         link+=std::to_string(handler->line);
       }
-      Check(stars==1 && fun[19]==boot_symbols->exports.at("UndefinedExtern") &&
-                (uint16_t(fun[10]>>48)&CF_EXTERN) && uint32_t(fun[17])==handler->argc &&
+      Check(stars==1 && argc==handler->argc &&
                 ReadGuestName(vm,fun[3])==link && ReadGuestName(vm,fun[4])==handler->help,
             ("Invalid Adam callback declaration at "+link).c_str());
-    } else
-      Check(!fun[19],"Unexpected Adam callback entry");
+    }
     Members(fun[11], depth);
   }
 
