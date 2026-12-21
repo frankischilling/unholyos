@@ -1,5 +1,6 @@
 #include "GodExt.UHPP"
 #include "GodBible.UHPP"
+#include "../ABlkDev/ADskB.UHPP"
 #include "../DolDoc/DolDoc.UHPP"
 
 extern "C" void TimeStampCBHC(), KbdMsTimeCBHC();
@@ -126,12 +127,7 @@ static int64_t GodVocabularyRead(CDirEntry *entry, uint8_t **words,
 
 extern "C" int64_t GodInitCpp(const char *files_find_mask, const char *fu_flags)
 {
-  uint64_t fuf_flags = 0;
-  auto *flag_names =
-      reinterpret_cast<const uint8_t *>(DefineCpp("ST_FILE_UTIL_FLAGS"));
-  ScanFlagsCpp(reinterpret_cast<uint8_t *>(&fuf_flags), flag_names,
-               "+r+f+F+T+O");
-  ScanFlagsCpp(reinterpret_cast<uint8_t *>(&fuf_flags), flag_names, fu_flags);
+  const auto fuf_flags=FileUtilityFlags("+r+f+F+T+O",fu_flags);
   if (fuf_flags & ~FUG_FILES_FIND)
     RaiseHolyC('F' | uint64_t('U') << 8 | uint64_t('F') << 16);
 

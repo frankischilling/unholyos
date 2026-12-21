@@ -80,6 +80,9 @@ static void VerifyDocLinks(const CFiles &dvd)
     return DocSymbolFind(index.data(),index.size(),key.c_str());
   };
   const std::map<std::string,std::string> entries{
+      {"GodInit","int64_t GodInitCpp("},{"Who","void WhoCpp("},
+      {"GR2MVCpp","int64_t GR2MVCpp("},{"ISO9660ISO","int64_t ISO9660ISOCpp("},
+      {"BMPRead","CDC *BMPReadCpp("},{"DocPhoto","void DocPhotoCpp("},
       {"Yield","_YIELD:"},{"TestExcept","_TEST_EXCEPT:"},
       {"TaskContextRestore","_TASK_CONTEXT_RESTORE:"},
       {"TaskEndNow","_TASK_END_NOW:"},{"Exit","ExitHC:"},
@@ -549,7 +552,6 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "ST_ARG_TYPES\tCompiler/CInit.UCPP,839",
                            "ST_DOC_FLAGS\tAdam/DolDoc/DocInit.UCPP,22",
                            "BibleInit\tAdam/God/GodBible.UCPP,8",
-                           "GodInit\tAdam/God/HolySpirit.UCPP,127",
                            "CMeshEdTri\tAdam/Gr/SpriteMesh.HC,23",
                            "CMeshEdVertex\tAdam/Gr/SpriteMesh.HC,8",
                            "CMeshFrame\tAdam/Gr/SpriteMesh.HC,35",
@@ -717,6 +719,12 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "DocPrintPartial\tAdam/DolDoc/DocPutSExtras.UCPP",
                            "ProgressBarsRegTf\tAdam/WinRegistry.UCPP",
                            "HelpComment\tAdam/AHash.UCPP",
+                           "Who\tAdam/AHash.UCPP",
+                           "GodInit\tAdam/God/HolySpirit.UCPP",
+                           "GR2MVCpp\tAdam/Gr/ScrnCast.UCPP",
+                           "ISO9660ISO\tAdam/Opt/Boot/DskISO9660.UCPP",
+                           "BMPRead\tAdam/Opt/Utils/FileBMP.UCPP",
+                           "DocPhoto\tAdam/Opt/Utils/FileBMP.UCPP",
                            "LoadDocDefines\tAdam/ADefine.UCPP",
                            "MeshVertexNewGuestHC\tAdam/Gr/SpriteMesh.asm",
                            "CIntermediateCodeABI\tKernel/KernelACompiler.UHPP",

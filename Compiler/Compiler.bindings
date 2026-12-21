@@ -720,7 +720,6 @@ import native FSizeCpp __unholyos_sysv.FSizeCpp
 import native FilesFindCpp __unholyos_sysv.FilesFindCpp
 import native DirTreeDelCpp __unholyos_sysv.DirTreeDelCpp
 import native _Z16FileUtilityFlagsPKcS0_ __unholyos_sysv.FileUtilityFlags
-import native ScanFlagsCpp __unholyos_sysv.ScanFlagsCpp
 import native StrICmpCpp __unholyos_sysv.StrICmpCpp
 import native DocTermNewCpp __unholyos_sysv.DocTermNewCpp
 import native CallHolyC4Checked __unholyos_sysv.CallHolyC4Checked

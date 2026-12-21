@@ -2098,6 +2098,13 @@ result matches the AU bytes written by stock TempleOS at tick
 boundaries. `make test-screencast-video` checks the timestamp bytes,
 negative zero, and a NaN in the sound queue.
 
+`GR2MV` scans `+f+F` in the calling task's `ST_FILE_UTIL_FLAGS` list.
+`Adam/AHash.HC::Who` and `Adam/Opt/Boot/DskISO9660.HC::ISO9660ISO`
+start with `+r`. Each scans the supplied flags afterwards, so the caller
+can clear a default. An unknown default raises `ScanFlag` even if the
+caller passed no flags. `Who` checks the resulting mask and raises
+`FUF` for bits outside its three options.
+
 `GR2MV` reuses one compressor and writes each frame directly into the
 movie buffer. The packed header and palette share the `DCSave` code in
 `Adam/Gr/GrDC.UCPP`. A canvas larger than the remaining buffer gets
@@ -2125,9 +2132,7 @@ definition. It links their help to Terry A. Davis's original
 `GrComposites.HC` as directed by `Adam/Gr/MakeGr.HC`. Movie files contain consecutive
 compressed GR records. The split threshold reserves the reference's
 `GR_FILE_MAX`, including its original compression control record size,
-and the first record in a new file is a full composite. With `+d`,
-UnholyOS deletes a batch of input frames after its movie file is written
-successfully. The reference deletes the inputs while building the batch.
+and the first record in a new file is a full composite.
 
 ## VGA palette
 
@@ -11062,9 +11067,11 @@ rewrite uses zero to avoid reading outside the bitmap.
 
 `BMPRead` uses the data offset and bit depth without requiring the
 two-byte signature. Terry A. Davis's `Adam/Opt/Utils/FileBMP.HC::BMPRead`
-accepts positive heights. The rewrite also reads uncompressed top-down
-BMPs with negative heights so earlier PhotoBooth captures open directly.
-It checks that the header, requested palette and pixel data fit in the file. This rejects short unpadded rows. A new
+accepts heights from 1 through `I32_MAX-1`. Both `BMPRead` and `DocBMP`
+report `Invalid BMP File` for a negative height. Only `DocPhoto` also
+reads uncompressed top-down BMPs from earlier PhotoBooth captures.
+The reader checks that the header, requested palette and pixel data fit
+in the file. This rejects short unpadded rows. A new
 DC starts with an empty bitmap and the EQU raster operation, so the
 reader can fill rows directly. It clips RLE runs at the right edge
 and preserves the last drawing color even when that pixel fell outside

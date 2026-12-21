@@ -1456,10 +1456,16 @@ constexpr CTextProbe cluster_entry_probes[]{
      "Cluster lock ", "Cluster lock 7\n", cluster_lock_exceptions, true}};
 
 constexpr std::string_view bmp_write_exceptions[]{"BlkDev","BlkDev","BlkDev"};
-constexpr CTextProbe file_bmp_probe{
-    "bmp", "/FileBMPProbe.HC", "", "BMP bytes ", "DONE",
-    "BMP bytes 6CB671F2 BA18A194 B90246C7\nBMP checks 3FFFF DONE\n",
-    bmp_write_exceptions,true};
+constexpr std::string_view media_exceptions[]{"ScanFlag","ScanFlag","FUF"};
+constexpr std::string_view photo_exceptions[]{"ScanFlag"};
+constexpr CTextProbe file_bmp_probes[]{
+    {"bmp", "/FileBMPProbe.HC", "", "BMP bytes ", "DONE",
+     "BMP bytes 6CB671F2 BA18A194 B90246C7\nBMP checks 3FFFF DONE\n",
+     bmp_write_exceptions,true},
+    {"media-defaults","/MediaDefaults.HC","","Invalid BMP File","DONE",
+     "Invalid BMP File\nMedia defaults 1F DONE\n",media_exceptions,true},
+    {"photo-defaults","/PhotoDefaults.HC","","Photo defaults ","DONE",
+     "Photo defaults 3 DONE\n",photo_exceptions,true,nullptr,true}};
 
 constexpr CTextProbe doc_callbacks_probes[]{
     {"widget-records", "/WidgetRecords.HC", "", "Widget records ", "DONE",

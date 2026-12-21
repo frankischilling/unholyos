@@ -916,6 +916,13 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
                          "RedSeaISO9660Stage1","RedSeaISO9660","RedSeaISOPass1","RedSeaISO"})
     verify_source(std::string("MN:")+name,"Adam/Opt/Boot/DskISORedSea.HC");
   verify_source("MN:CFind","Adam/Opt/Utils/Find.HC");
+  verify_source("MN:GR2MV","Adam/Gr/ScrnCast.HC");
+  verify_source("MN:GR2MVCpp","Adam/Gr/ScrnCast.UCPP");
+  for (const auto *name:{"BMP4To","BMPRLE4To","BMP24To","BMPWrite","BMPPaletteNew",
+                         "BMP24Color","BMPRead","DocBMP","DocPhoto","BMPScrnCapture","GR2BMPLst"}) {
+    verify_source(std::string("MN:")+name,"Adam/Opt/Utils/FileBMP.UCPP");
+    verify_source(std::string("MN:")+name+"HC","Adam/Opt/Utils/FileBMP.asm");
+  }
   verify_source("MN:PF_ARRAY_CNT","Adam/Opt/Utils/Profiler.HC");
   for (const auto &entry:ReportHeaders::globals)
     verify_source(std::string("MN:")+entry.name,"Adam/Opt/Utils/Profiler.HC");

@@ -17,6 +17,8 @@ DocUtilsProbe
 StrUtilsProbe
 TouchProbe
 FileBMPProbe
+MediaDefaults
+PhotoDefaults
 ScaleIndentAllocationProbe
 TreeErrorProbe
 PartitionDeclProbe
