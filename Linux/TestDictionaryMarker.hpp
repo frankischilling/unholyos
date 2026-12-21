@@ -35,6 +35,12 @@ static void VerifyDictionaryMarker(CCharacterGraphicsTest &test)
   test.cmd(R"("DICT live %d %d DONE\n",dms,ToI64(dmt*1000000);)");
   result("DICT live 2416640 ");
 
+  // Look up "a" followed by each byte, including NUL and non-ASCII bytes.
+  test.enter_setup("U8 dcq[3]={97,0,0};U64 dch=0;U8 *dcl=acd.word_lst;");
+  test.cmd("for(ix=0;ix<256;ix++){dcq[1]=ix;dch=dch*257+(ACDWordPtAt(dcq)-dcl);}");
+  test.cmd(R"("DICT bytes %016X DONE\n",dch;)");
+  result("DICT bytes 53EC6DD53D7AF8CB ");
+
   test.cmd(test.reference ?
       R"(ExeFile("T:/Demo/SuggestSpelling.HC.Z");"Spelling done %d\n",6*7;)" :
       R"(ExeFile("T:/Demo/SuggestSpelling.HC");"Spelling done %d\n",6*7;)");
