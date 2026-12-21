@@ -37,4 +37,5 @@ FatSectorCacheNativeProbe
 Fat32WholeExtentProbe
 StreamOpenProbe
 FatCursorProbe
+CopyProtectProbe
 Fat32ImageProbe

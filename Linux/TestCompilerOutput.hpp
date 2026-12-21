@@ -1722,6 +1722,9 @@ constexpr std::string_view stream_open_exceptions[]{
     "BlkDev","BlkDev","BlkDev","BlkDev","BlkDev","BlkDev","Drv","BlkDev",
     "BlkDev","BlkDev","BlkDev","BlkDev","BlkDev","BlkDev","BlkDev","BlkDev"};
 constexpr std::string_view fat_cursor_exceptions[]{"Drv"};
+constexpr std::string_view copy_protect_exceptions[]{
+    "BlkDev","BlkDev","BlkDev","BlkDev","BlkDev","BlkDev",
+    "BlkDev","BlkDev","BlkDev","BlkDev","BlkDev","BlkDev"};
 constexpr CTextProbe fat_sector_cache_probes[]{
     {"fat-pending", "/FatPendingProbe.HC", "", "FAT pending ", "DONE",
      "FAT pending FF DONE\n", fat_reject_exceptions, true},
@@ -1737,6 +1740,14 @@ constexpr CTextProbe fat_sector_cache_probes[]{
      "Stream open 7FFFF 7FFFF DONE\n",stream_open_exceptions,true},
     {"fat-cursor", "/FatCursorProbe.HC", "", "FAT cursor ", "Cursor DONE",
      "FAT cursor 3FFFF Cursor DONE\n",fat_cursor_exceptions,true},
+    {"copy-protect", "/CopyProtectProbe.HC", "", "Make Directory:B:/CTODIR", "Copy protect ",
+     "Make Directory:B:/CTODIR\nMake Directory:B:/CFROM\n"
+     "Copying B:/CEMPTY.BIN to B:/CTODIR/NEW.BIN\n"
+     "Copying B:/CFROM/A.BIN to B:/CTODIR/A.BIN\n"
+     "Make Directory:C:/CTODIR\nMake Directory:C:/CFROM\n"
+     "Copying C:/CEMPTY.BIN to C:/CTODIR/NEW.BIN\n"
+     "Copying C:/CFROM/A.BIN to C:/CTODIR/A.BIN\n"
+     "Copy protect 1FFFF 1FFFF DONE\n",copy_protect_exceptions},
     {"fat-sector-native", "/FatSectorCacheNativeProbe.HC", "",
      "FAT sector native ", "FAT sector native ", "FAT sector native 7F\n", {}, true}};
 

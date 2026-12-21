@@ -6196,10 +6196,11 @@ Directory scan lock 7
 FAT whole file extent 7FFF
 Stream open 7FFFF 7FFFF DONE
 FAT cursor 3FFFF Cursor DONE
+Copy protect 1FFFF 1FFFF DONE
 FAT sector native 7F
 ```
 
-The original DVD runs the seven shared fixtures in the same order.
+The original DVD runs the eight shared fixtures in the same order.
 With four vCPUs, the previous native code returned a mixed pair. The
 current code completed all 128 scans with matching pairs. The tests use the same
 disposable writable FAT32 disk (SHA-256
@@ -6226,6 +6227,13 @@ Its SHA-256 is
 It changes one clean in-memory link within its own four-cluster file,
 restores it, and compares the full file after closing and reopening it.
 The native driver also requires one caught `Drv` on the empty stream.
+
+`CopyProtectProbe.HC` checks the directory, locks and exception after
+six protected copies on each filesystem. It also checks the pending
+allocation sector, the source and destination bytes, and a writable
+retry. The driver compares the directory and copy messages as well as
+the final masks. It requires all twelve caught `BlkDev` diagnostics
+from the native guest.
 
 ```sh
 make -j4 test-fat-sector-cache
