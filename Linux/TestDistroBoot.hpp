@@ -1127,6 +1127,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       vm.Quit();
       return 0;
     }
+    if (mode=="--multicore-load") {
+      VerifyMulticoreLoad(test);
+      vm.Quit();
+      return 0;
+    }
     if (mode.starts_with("--multicore-demos")) {
       VerifyMulticoreDemos(test,cpus);
       vm.Quit();

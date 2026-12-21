@@ -129,6 +129,19 @@ Use `make test-ostest-games-fresh` or `--ostest-games-fresh-reference`
 to keep the original registry defaults. This run can stall at the tip
 described below. Both modes leave the installed registry untouched.
 
+## Multicore load
+
+`make test-multicore-load` runs Terry A. Davis's `Demo/MultiCore/LoadTest.HC`
+on four CPUs. QEMU keeps writes in a temporary snapshot of the FAT32 boot
+disk. The test starts with no `Compiler.BIN.Z` in the compiler directory.
+It sends a space when the file appears or the guest reaches a 30-second
+deadline. The demo must return with all three workers accounted for.
+
+The compiler worker runs silently, so the test checks the serial log for
+compiler exceptions and reads the new module back through HolyC. It saves
+the expanded bytes in `build/multicore-load/Compiler.BIN` and checks the
+signature, file size and patch table offset.
+
 ## Remaining work
 
 The baseline native suite advanced past absent BlackDiamond and Talons
@@ -141,8 +154,8 @@ for Varoom, Rocket, RocketScience, BattleLines, BigGuns, FlapBat, Titanium and
 ToTheFront. The separate runs cover stages 13 through 17 and 18 through
 24. They leave the transitions between those ranges and the later
 demos unverified.
-The multicore load test
-depends on the native compiler build path, which is still incomplete.
+The standalone load test leaves the transition from MPRadix to LoadTest
+and then MPPrint in the full suite unverified.
 Both the native GCC run and the pinned stock DVD run advanced to XCaliber
 (stage 20) and stalled with the solar-storm tip popup visible. `DoXCaliber` checks for
 the popup 100 ms after launching the application asynchronously. Whether

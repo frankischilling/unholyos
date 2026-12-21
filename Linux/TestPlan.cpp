@@ -235,6 +235,7 @@ static unsigned Weight(std::string_view target)
       {"test-mp-radix", 25},
       {"test-multicore-demos-1", 30},
       {"test-multicore-demos-4", 55},
+      {"test-multicore-load", 45},
       {"test-multiproc-1", 10},
       {"test-multiproc-2", 15},
       {"test-multiproc-4", 15},
