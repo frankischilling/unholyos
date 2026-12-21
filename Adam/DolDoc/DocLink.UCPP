@@ -171,14 +171,19 @@ extern "C" int64_t EdLinkCvtCpp(const char *link_st, char **_filename,
                          LMF_IGNORE_CASE);
       filename2 = st + 3;
       if (res == LK_MAN_PAGE) {
-        auto *sym = HashSourceSymbol(
-            HashFind(filename2, task->hash_table, HTG_SRC_SYM));
+        auto *entry=HashFind(filename2,task->hash_table,HTG_SRC_SYM);
+        auto *sym=HashSourceSymbol(entry);
+        // A function without a declaration link inherits its adapter's
+        // instruction map. Prefer the indexed definition for the function
+        // name and keep the instruction map for direct assembly links.
+        const bool adapter=entry && (entry->type&HTT_FUN) && sym &&
+                           (sym->hash.type&HTT_EXPORT_SYS_SYM);
         res=sym && sym->src_link && *sym->src_link
             ? EdLinkCvtCpp(sym->src_link,&filename,&needle_str,&num,edf_dof_flags)
             : -1;
         if (doc_imports.DocLinkSymbol &&
             (res<=LK_FILE_LINE || (res>=LK_PLAIN && res<=LK_PLAIN_LINE)))
-          if (auto *original=doc_imports.DocLinkSymbol(filename2,filename)) {
+          if (auto *original=doc_imports.DocLinkSymbol(filename2,adapter?nullptr:filename)) {
             Free(filename);
             Free(needle_str);
             res=EdLinkCvtCpp(original,&filename,&needle_str,&num,edf_dof_flags);
