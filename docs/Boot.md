@@ -644,9 +644,9 @@ executed the unchanged source through `ExePutS` from a GDB-restored
 guest allocation. The image hash remained unchanged after both runs.
 
 The native-only `Fat32RejectProbe.HC` checks cycle, reserved/free-link,
-and short-chain rejection. It catches `BlkDev` on replacement, file write
-and deletion, checks that the original file survives, and checks directory
-creation refusal. It reports `FAT32 reject probe 1F` on the valid volume and
+and short-chain rejection. It catches `BlkDev` on replacement, file write,
+deletion and directory creation. It checks that the original file survives
+and the new directory is absent. It reports `FAT32 reject probe 1F` on the valid volume and
 `FAT32 invalid geometry rejected` on the invalid volume. These malformed
 cases are intentionally not run through the pinned reader. The focused
 and full-suite commands use generated images and QEMU snapshots:
@@ -6197,10 +6197,11 @@ FAT whole file extent 7FFF
 Stream open 7FFFF 7FFFF DONE
 FAT cursor 3FFFF Cursor DONE
 Copy protect 1FFFF 1FFFF DONE
+MakeDir protect 3FFFFFF 3FFFFFF DONE
 FAT sector native 7F
 ```
 
-The original DVD runs the eight shared fixtures in the same order.
+The original DVD runs the nine shared fixtures in the same order.
 With four vCPUs, the previous native code returned a mixed pair. The
 current code completed all 128 scans with matching pairs. The tests use the same
 disposable writable FAT32 disk (SHA-256
@@ -6234,6 +6235,15 @@ allocation sector, the source and destination bytes, and a writable
 retry. The driver compares the directory and copy messages as well as
 the final masks. It requires all twelve caught `BlkDev` diagnostics
 from the native guest.
+
+`MakeDirProtectProbe.HC` first checks that `DirMk` rejects an existing
+directory without dirtying the allocation sector. On each drive it then
+tries eight ways to create a missing directory, including a two-cluster
+request and a recursive copy. Each attempt must raise `BlkDev`, release
+both locks, leave the parent selected and change the expected number of
+allocation entries in memory. The probe restores the sector from disk
+after each attempt and retries with writes enabled. The native driver
+checks all sixteen caught exceptions.
 
 ```sh
 make -j4 test-fat-sector-cache

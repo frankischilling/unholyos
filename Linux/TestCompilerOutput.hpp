@@ -1590,9 +1590,10 @@ constexpr CTextProbe task_queue_smp[]{
      "Key queue 1F 1/4 DONE\n", {}, true}};
 
 constexpr std::string_view fat_reject_exceptions[]{"BlkDev"};
+constexpr std::string_view fat_reject_writes[]{"BlkDev","BlkDev","BlkDev","BlkDev"};
 constexpr CTextProbe fat_reject_probe{
     "fat32-reject","/Fat32RejectProbe.HC","","FAT32 reject probe ","1F",
-    "Del FRAG.BIN\nMake Directory:C:/NEW\nFAT32 reject probe 1F\n",dir_write_exceptions};
+    "Del FRAG.BIN\nMake Directory:C:/NEW\nFAT32 reject probe 1F\n",fat_reject_writes};
 constexpr std::string_view fat_whole_exceptions[]{"FUF","FUF"};
 constexpr std::string_view fat_walk_exceptions[]{"BlkDev","Drv","Drv"};
 constexpr std::string_view fat_chain_exceptions[]{"BlkDev","BlkDev","BlkDev"};
@@ -1725,6 +1726,9 @@ constexpr std::string_view fat_cursor_exceptions[]{"Drv"};
 constexpr std::string_view copy_protect_exceptions[]{
     "BlkDev","BlkDev","BlkDev","BlkDev","BlkDev","BlkDev",
     "BlkDev","BlkDev","BlkDev","BlkDev","BlkDev","BlkDev"};
+constexpr std::string_view make_dir_protect_exceptions[]{
+    "BlkDev","BlkDev","BlkDev","BlkDev","BlkDev","BlkDev","BlkDev","BlkDev",
+    "BlkDev","BlkDev","BlkDev","BlkDev","BlkDev","BlkDev","BlkDev","BlkDev"};
 constexpr CTextProbe fat_sector_cache_probes[]{
     {"fat-pending", "/FatPendingProbe.HC", "", "FAT pending ", "DONE",
      "FAT pending FF DONE\n", fat_reject_exceptions, true},
@@ -1748,6 +1752,8 @@ constexpr CTextProbe fat_sector_cache_probes[]{
      "Copying C:/CEMPTY.BIN to C:/CTODIR/NEW.BIN\n"
      "Copying C:/CFROM/A.BIN to C:/CTODIR/A.BIN\n"
      "Copy protect 1FFFF 1FFFF DONE\n",copy_protect_exceptions},
+    {"make-dir-protect", "/MakeDirProtectProbe.HC", "", "MakeDir protect ", "DONE",
+     "MakeDir protect 3FFFFFF 3FFFFFF DONE\n",make_dir_protect_exceptions,true},
     {"fat-sector-native", "/FatSectorCacheNativeProbe.HC", "",
      "FAT sector native ", "FAT sector native ", "FAT sector native 7F\n", {}, true}};
 

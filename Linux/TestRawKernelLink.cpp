@@ -287,10 +287,10 @@ struct CTestStrings
   Elf64_Ehdr header{};
   Elf64_Shdr sections[6]{};
   Elf64_Sym symbols[2]{};
-  Elf64_Rela rels[4]{};
+  Elf64_Rela rels[6]{};
   char names[96]="\0.strtab\0.symtab\0.rodata.str1.1\0.kernel_export_names\0.rela.kernel_export_names";
-  char literals[24]="abc\0repeat-me\0repeat-me";
-  uint8_t slots[20]{};
+  char literals[24]="-me\0repeat-me\0repeat-me";
+  uint8_t slots[28]{};
 
   CTestStrings()
   {
@@ -337,6 +337,8 @@ struct CTestStrings
     rels[1]={8,ELF64_R_INFO(1,R_X86_64_32),14};
     rels[2]={12,ELF64_R_INFO(1,R_X86_64_32S),17};
     rels[3]={16,ELF64_R_INFO(1,R_X86_64_32),23};
+    rels[4]={20,ELF64_R_INFO(1,R_X86_64_32),0};
+    rels[5]={24,ELF64_R_INFO(1,R_X86_64_32),3};
   }
 };
 
@@ -361,6 +363,8 @@ static void VerifyStrings(std::vector<CNativeLinkObject> objects,uint64_t stamp)
         uint64_t(second)+10>ro.sh_addr+ro.sh_size ||
         second!=first+(merge?0:10) || Record<uint32_t>(elf,at+12)!=second+3 ||
         Record<uint32_t>(elf,at+16)!=second+9 ||
+        Record<uint32_t>(elf,at+20)!=(merge?first+6:first-4) ||
+        Record<uint32_t>(elf,at+24)!=(merge?first+9:first-1) ||
         std::memcmp(elf.data()+ro.sh_offset+(first-ro.sh_addr),"repeat-me",10))
       throw std::runtime_error("Kernel string relocation mismatch");
   };
@@ -376,7 +380,7 @@ static void VerifyStrings(std::vector<CNativeLinkObject> objects,uint64_t stamp)
   literals.symbols[1].st_info=ELF64_ST_INFO(STB_LOCAL,STT_SECTION);
   literals.literals[23]='!';
   verify(false);
-  std::cout<<"Verified kernel string sharing, interior offsets and unmerged sections\n";
+  std::cout<<"Verified kernel string sharing, suffixes, interior offsets and unmerged sections\n";
 }
 
 struct CTestExport

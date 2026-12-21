@@ -1192,6 +1192,12 @@ static CNativeLinkError KernelReachable(CNativeLink &link)
   return NL_OK;
 }
 
+struct CKernelLiteral
+{
+  const char *text;
+  uint32_t size,owner,at;
+};
+
 // A section-relative absolute relocation names a byte within a literal.
 // Keep other sections intact, including any with their own relocation sites.
 static CNativeLinkError KernelStrings(CNativeLink &link,CKernelLink &kernel)
@@ -1231,28 +1237,67 @@ static CNativeLinkError KernelStrings(CNativeLink &link,CKernelLink &kernel)
   size_t slots=1;
   while (slots<count*2) slots*=2;
   CLinkArray<uint32_t> offsets,table;
+  CLinkArray<CKernelLiteral> literals;
   if (!kernel.strings.Alloc(bytes,link.heap) || !offsets.Alloc(bytes,link.heap) ||
-      !table.Alloc(slots,link.heap))
+      !table.Alloc(slots,link.heap) || !literals.Alloc(count,link.heap))
     return NL_MEMORY;
-  auto *pool=kernel.strings.body;
+  // Hash from the terminator so each additional byte gives the next
+  // suffix. Only complete input strings need hash table entries.
+  auto bucket=[&](uint64_t hash,const char *text,size_t len) {
+    size_t b=hash&(slots-1);
+    while (table[b]) {
+      const auto &other=literals[table[b]-1];
+      if (other.size==len && LinkEqual(text,other.text)) break;
+      b=(b+1)&(slots-1);
+    }
+    return b;
+  };
+  constexpr uint64_t seed=14695981039346656037ULL,prime=1099511628211ULL;
+  uint32_t used=0;
   for (size_t i=1;i<link.header.shnum;i++) {
     const auto &s=link.sections[i];
     if (!s.pool_strings) continue;
     for (uint64_t j=0;j<s.sh.size;) {
       const auto *str=reinterpret_cast<const char *>(s.source+s.sh.offset+j);
       const auto len=LinkLength(str)+1;
-      size_t b=LinkNameHash(str)&(slots-1);
-      while (table[b] && !LinkEqual(str,pool+table[b]-1))
-        b=(b+1)&(slots-1);
+      uint64_t hash=seed;
+      for (size_t k=len;k;)
+        hash=(hash^static_cast<uint8_t>(str[--k]))*prime;
+      size_t b=bucket(hash,str,len);
       if (!table[b]) {
-        table[b]=kernel.string_size+1;
-        LinkCopy(pool+kernel.string_size,str,len);
-        kernel.string_size+=len;
+        literals[used]={str,static_cast<uint32_t>(len),used,0};
+        table[b]=++used;
       }
-      for (size_t k=0;k<len;k++)
-        offsets[s.payload+j+k]=table[b]-1+k;
+      offsets[s.payload+j]=table[b]-1;
       j+=len;
     }
+  }
+  // The longest owner contains every shorter suffix directly, even
+  // when the short string appeared first in a different object.
+  for (uint32_t i=0;i<used;i++) {
+    const auto &s=literals[i];
+    uint64_t hash=seed;
+    for (uint32_t k=s.size;k>1;) {
+      hash=(hash^static_cast<uint8_t>(s.text[--k]))*prime;
+      auto index=table[bucket(hash,s.text+k,s.size-k)];
+      if (!index) continue;
+      auto &suffix=literals[index-1];
+      if (literals[suffix.owner].size<s.size) suffix.owner=i;
+    }
+  }
+  for (uint32_t i=0;i<used;i++) {
+    auto &s=literals[i];
+    if (s.owner!=i) continue;
+    s.at=kernel.string_size;
+    LinkCopy(kernel.strings.body+s.at,s.text,s.size);
+    kernel.string_size+=s.size;
+  }
+  for (size_t j=0;j<bytes;) {
+    const auto &s=literals[offsets[j]];
+    const auto &owner=literals[s.owner];
+    uint32_t start=owner.at+owner.size-s.size;
+    for (uint32_t k=0;k<s.size;k++)
+      offsets[j++]=start+k;
   }
   for (size_t i=0;i<link.rel_count;i++) {
     auto &r=link.rels[i];

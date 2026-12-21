@@ -212,6 +212,7 @@ DISK_CACHE_PROBES := $(addprefix Linux/Fixtures/,DiskSymbolsProbe.HC DiskCachePr
 DISK_CACHE_TEST_ISO := $(BUILD)/disk-cache-test.iso
 FAT_SECTOR_CACHE_PROBE := $(addprefix Linux/Fixtures/,FatSectorCacheProbe.HC FatPendingProbe.HC FatExtentProbe.HC DirectoryScanLockProbe.HC FatSectorCacheNativeProbe.HC Fat32WholeExtentProbe.HC)
 FAT_SECTOR_CACHE_PROBE += Linux/Fixtures/StreamOpenProbe.HC Linux/Fixtures/FatCursorProbe.HC Linux/Fixtures/CopyProtectProbe.HC
+FAT_SECTOR_CACHE_PROBE += Linux/Fixtures/MakeDirProtectProbe.HC
 FAT_SECTOR_CACHE_TEST_ISO := $(BUILD)/fat-sector-cache-test.iso
 STORAGE_LIFECYCLE_PROBE := $(addprefix Linux/Fixtures/,StorageLifecycleProbe.HC DirectoryLockProbe.HC WholeFileReadProbe.HC WholeFileExtentProbe.HC FileFindOrderProbe.HC FileNameDiagnosticProbe.HC DirectoryPathProbe.HC FileWritePathProbe.HC KernelHelpersProbe.HC DrivePathExceptionProbe.HC StorageLifecycleNativeProbe.HC ResidentFileNativeProbe.HC)
 STORAGE_LIFECYCLE_PROBE += Linux/Fixtures/DirRestoreProbe.HC Linux/Fixtures/MappedFileProbe.HC
