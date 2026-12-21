@@ -3562,8 +3562,10 @@ closing brackets, and aggregate initializer braces. The original
 `Demo/GlblVars.HC` is included byte for byte from the pinned tree.
 TempleOS reads its omitted first array bound as zero and reports a
 missing semicolon at the first nested initializer. The
-`test-statement-diagnostics` target checks this case and the message,
-token, source link, and line for malformed declarations and statements.
+`test-statement-diagnostics` target checks this case and the callers,
+colors, message, token, source link and line for malformed declarations
+and statements. It also checks the warning for the unused array in
+`SDVec` before the demo runs.
 For a duplicate label the diagnostic points to the repeated name. For a
 missing colon it points to the token after the name.
 
@@ -7587,7 +7589,7 @@ Terry A. Davis's `Kernel/StrPrint.HC::PrintWarn` formats four return
 addresses. Native calls between compiler routines bypass the HolyC
 adapters, so their C++ return addresses can fall outside the HolyC
 symbol table. `CCmpCaller` records the corresponding adapter addresses
-as the parser and optimizer call each other. For warnings and assembler errors,
+as the parser and optimizer call each other. For warnings and errors,
 `Compiler/CExcept.UCPP` puts up to four of these addresses in stack
 order and continues through the HolyC caller's frame when available.
 The normal `Caller` and `%,p` lookup still resolves each name.
@@ -7598,10 +7600,14 @@ For example, the three register warnings in `OptPass3.HC` show
 A direct call to `UnusedExternWarning` instead shows the function
 and the three HolyC callers. The covered paths also include header
 mismatches, unused locals, duplicate types, parentheses and return
-warnings. The private `PrsExpressionBodyHC` adapter preserves the
-exception boundary between `PrsExpression` and `PrsExpression2` without
-exposing the exception handler as a caller. Other native calls
-without caller information can still print dots.
+warnings. The private `PrsExpressionBodyHC` adapter takes the caller chain
+as a fourth argument across the exception handler. The public
+`PrsExpression` arguments stay the same. For an invalid assignment to
+a local record, `LexExcept` first reports `PrsExpression2 PrsExpression
+PrsVarLst`. When the handler finds entries left on the parser stack,
+the second error starts at `PrsExpression` and continues through
+`PrsVarLst PrsStmt`. Other native calls without caller information
+can still print dots.
 
 The indexed pass in `OptPass3.UCPP` gives explicit RSI, RDI, and R10 through R15 requests
 priority, including parameters used only from inline assembly. It scores
@@ -10200,6 +10206,11 @@ The test checks for missing include diagnostics even if `Cmp` returns zero.
 The native desktop still initializes its own declarations at startup.
 
 `Linux/Bootstrap/DocLinkIndex.cpp` builds the lookup indexes.
+For compiler functions that take a `CCmpCaller` reference, the HolyC
+name opens the translated body in the corresponding source file.
+For example, `MN:PrsType` opens `PrsTypeLinked` in `Compiler/PrsVar.UCPP`.
+`MN:PrsTypeCpp` opens the C++ entry point and `MN:PrsTypeHC` opens
+the assembly adapter in `Compiler/PrsVar.asm`.
 `Linux/DocLinkAnchors.tsv` supplies exact source targets for documented
 types, globals, intrinsics, and defines that lack live source metadata.
 The index builder checks each anchor against its source file.

@@ -102,6 +102,14 @@ static void VerifyDocLinks(const CFiles &dvd)
     check(index.substr(tab+1,nl-tab-1),entry==entries.end() ? key : entry->second,true);
     if (key=="ICU8" || key=="AsmHashLoad")
       check(index.substr(tab+1,nl-tab-1),key+"Cpp(");
+    if (key=="PrsExpression" || key=="PrsUnaryTerm" || key=="PrsFunCall" ||
+        key=="PrsType" || key=="PrsVarInit2" || key=="PrsFunJoin" || key=="PrsVarLst")
+      check(index.substr(tab+1,nl-tab-1),key+"Linked(");
+    if (key=="PrsExpression2" || key=="PrsStmt" || key=="PrsGlblVarLst" ||
+        key=="PrsExpressionCpp" || key=="PrsTypeCpp")
+      check(index.substr(tab+1,nl-tab-1),key+"(");
+    if (key=="PrsExpressionHC" || key=="PrsTypeHC")
+      check(index.substr(tab+1,nl-tab-1),"HOLYC_CPP "+key+",");
     if (key=="Char2ScanCodeCpp" || key=="MsSetCpp" || key=="KbdStageByte")
       check(index.substr(tab+1,nl-tab-1),key+"(");
     if (key=="Char2ScanCodeHC" || key=="MsSetHC" || key=="KeyDevRemHC")

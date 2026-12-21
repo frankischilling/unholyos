@@ -299,12 +299,18 @@ static void NativeDefinitions(const std::string &path,CDefinitions &definitions,
     pending_result=row.starts_with("extern") && std::regex_match(row,result);
     if (name.empty())
       continue;
+    // The compiler passes the HolyC caller chain to the translated body.
+    // Leave the C++ and assembly entry points under their exact names.
+    if (!rank && row.find("const CCmpCaller &")!=row.npos)
+      rank=2;
     const auto end=row.find_first_of(";{}");
     if (end==row.npos)
       continue;
     if (row[end]=='{') {
       AddSymbol(names,name,path,start,0);
-      if (rank && name.ends_with("Cpp"))
+      if (rank==2 && name.ends_with("Linked"))
+        name.resize(name.size()-6);
+      else if (rank==1 && name.ends_with("Cpp"))
         name.resize(name.size()-3);
       if (implementation)
         AddSymbol(definitions,std::pair{original,name},path,start,rank);

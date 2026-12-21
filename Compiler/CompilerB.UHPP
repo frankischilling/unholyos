@@ -108,6 +108,8 @@ extern "C" uint8_t *COCCompileCpp(CCmpCtrl &cc,int64_t *size,CDbgInfo **dbg,int6
 uint8_t *COCCompileLinked(CCmpCtrl &cc,int64_t *size,CDbgInfo **dbg,int64_t *type,
                           const CCmpCaller &caller);
 extern "C" uint8_t PrsExpressionCpp(CCmpCtrl &cc,int64_t *prec,uint8_t end,CPrsStkABI *ps=nullptr);
+uint8_t PrsExpressionLinked(CCmpCtrl &cc,int64_t *prec,uint8_t end,CPrsStkABI *stack,
+                            const CCmpCaller &caller);
 extern "C" int64_t PrsUnaryTermCpp(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **local,CArrayDim **dim,
                                   int64_t *max_prec,int64_t *pre,int64_t *paren);
 extern "C" int64_t PrsUnaryModifierCpp(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **local,
@@ -117,6 +119,9 @@ extern "C" void PrsVarInit2Cpp(CCmpCtrl &cc,uint8_t **dst,CHashClass *cls,CArray
 extern "C" CHashClass *PrsTypeCpp(CCmpCtrl &cc,CHashClass **base,int64_t *mode,CMemberLst *m,
                                  const char **ident,CHashFun **fun,CHashExport **ex,
                                  CArrayDim &dim,int64_t flags);
+CHashClass *PrsTypeLinked(CCmpCtrl &cc,CHashClass **base,int64_t *mode,CMemberLst *m,
+                          const char **ident,CHashFun **fun,CHashExport **ex,CArrayDim &dim,
+                          int64_t flags,const CCmpCaller &caller);
 extern "C" void PrsVarLstCpp(CCmpCtrl &cc,CHashClass &cls,int64_t mode,int64_t union_base=0);
 void PrsVarLstLinked(CCmpCtrl &cc,CHashClass &cls,int64_t mode,int64_t origin,
                      const CCmpCaller &caller);
@@ -124,6 +129,8 @@ extern "C" CHashClass *PrsClassCpp(CCmpCtrl &cc,int64_t keyword,int64_t flags,ui
 CHashClass *PrsClassLinked(CCmpCtrl &cc,int64_t keyword,int64_t flags,uint8_t is_extern,
                            const CCmpCaller &caller);
 extern "C" CHashFun *PrsFunJoinCpp(CCmpCtrl &cc,CHashClass *result,const char *name,int64_t flags);
+CHashFun *PrsFunJoinLinked(CCmpCtrl &cc,CHashClass *result,const char *name,int64_t flags,
+                           const CCmpCaller &caller);
 
 constexpr int64_t CCF_HAS_RETURN=0x400000;
 constexpr int PRS0__EXTERN=1,PRS0__INTERN=2,PRS0__IMPORT=3,PRS0_IMPORT=5,
@@ -133,8 +140,11 @@ constexpr int PRS0__EXTERN=1,PRS0__INTERN=2,PRS0__IMPORT=3,PRS0_IMPORT=5,
 extern "C" void SysSymImportsResolveCpp(const char *name,int64_t flags);
 extern "C" CHeapCtrl *MHeapCtrlCpp(const void *ptr);
 extern "C" void PrsGlblInitCpp(CCmpCtrl &cc,CHashGlblVar &g,int64_t pass);
+void PrsGlblInitLinked(CCmpCtrl &cc,CHashGlblVar &g,int64_t pass,const CCmpCaller &caller);
 extern "C" CCodeCtrlABI *COCPopNoFreeCpp(CCmpCtrl &cc);
 extern "C" int64_t PrsFunCallCpp(CCmpCtrl &cc,CPrsStkABI *ps,uint8_t indirect,CHashFun *f);
+int64_t PrsFunCallLinked(CCmpCtrl &cc,CPrsStkABI *ps,uint8_t indirect,CHashFun *f,
+                         const CCmpCaller &caller);
 extern "C" void LexIncludeStrCpp(CCmpCtrl &cc,const char *name,char *src,uint8_t actual_file);
 extern "C" void PrsAsmBlkCpp(CCmpCtrl &cc,int64_t flags);
 void PrsAsmBlkLinked(CCmpCtrl &cc,int64_t flags,const CCmpCaller &caller);

@@ -4,13 +4,14 @@
 extern "C" void PrsFunJoinHC(),PrsFunHC(),PrsGlblVarLstHC(),PrsStmtHC(),COCCompileHC();
 extern "C" void PrsClassHC(),UnusedExternWarningHC();
 extern "C" void PrsVarLstHC(),PrsAsmBlkHC(),CmpJoinHC();
+extern "C" void PrsTypeHC(),PrsGlblInitHC(),PrsExpressionHC(),PrsFunCallHC(),PrsNoWarnHC();
 
 // Linked declarations from Terry A. Davis's Compiler/PrsStmt.HC.
 CHashClass *PrsClassLinked(CCmpCtrl &cc,int64_t keyword,int64_t flags,uint8_t is_extern,
                            const CCmpCaller &caller)
 {
   if (cc.token!=TK_IDENT)
-    LexExceptCpp(cc,"Expecting identifier at ");
+    caller.Except(cc,"Expecting identifier at ");
   auto *table=cc.htc.glbl_hash_table;
   CHashClass *c=nullptr;
   if (!is_extern) {
@@ -44,14 +45,14 @@ CHashClass *PrsClassLinked(CCmpCtrl &cc,int64_t keyword,int64_t flags,uint8_t is
   HashSrcFileSetCpp(&cc,&c->sym,cc.last_U16=='\n'?-1:0);
   if (LexCpp(cc)==':') {
     if (LexCpp(cc)!=TK_IDENT || !cc.hash_entry || !(cc.hash_entry->type&HTT_CLASS))
-      LexExceptCpp(cc,"Invalid class at ");
+      caller.Except(cc,"Invalid class at ");
     auto *base=reinterpret_cast<CHashClass *>(cc.hash_entry);
     if (LexCpp(cc)==',')
-      LexExceptCpp(cc,"Only one base class allowed at this time at ");
+      caller.Except(cc,"Only one base class allowed at this time at ");
     c->base_class=base;
     c->size+=base->size;
   }
-  PrsVarLstCpp(cc,*c,(PRS1B_CLASS<<8)|(keyword==KW_UNION?PRSF_UNION:0));
+  PrsVarLstLinked(cc,*c,(PRS1B_CLASS<<8)|(keyword==KW_UNION?PRSF_UNION:0),0,{PrsVarLstHC,&caller});
   c->size+=c->neg_offset;
   return c;
 }
@@ -63,8 +64,8 @@ extern "C" CHashClass *PrsClassCpp(CCmpCtrl &cc,int64_t keyword,int64_t flags,ui
 
 extern "C" void UndefinedExternHC();
 
-static CHashFun *PrsFunJoin(CCmpCtrl &cc,CHashClass *result,const char *name,int64_t flags,
-                            const CCmpCaller &caller)
+CHashFun *PrsFunJoinLinked(CCmpCtrl &cc,CHashClass *result,const char *name,int64_t flags,
+                           const CCmpCaller &caller)
 {
   auto *table=cc.htc.glbl_hash_table;
   CHashFun *f=nullptr;
@@ -110,7 +111,7 @@ static CHashFun *PrsFunJoin(CCmpCtrl &cc,CHashClass *result,const char *name,int
   f->return_class=result;
   sym.hash.use_cnt=0;
   HashSrcFileSetCpp(&cc,&sym,0);
-  PrsVarLstCpp(cc,f->cls,PRS1B_FUN_ARG<<8);
+  PrsVarLstLinked(cc,f->cls,PRS1B_FUN_ARG<<8,0,{PrsVarLstHC,&caller});
   f->arg_cnt=f->cls.member_cnt;
   if (f->arg_cnt && f->arg_cnt<=INT16_MAX/8 && !(f->cls.flags&FF_DOT_DOT_DOT))
     __atomic_fetch_or(&f->cls.flags,FF_RET1,__ATOMIC_SEQ_CST);
@@ -137,7 +138,7 @@ static CHashFun *PrsFunJoin(CCmpCtrl &cc,CHashClass *result,const char *name,int
 
 extern "C" CHashFun *PrsFunJoinCpp(CCmpCtrl &cc,CHashClass *result,const char *name,int64_t flags)
 {
-  return PrsFunJoin(cc,result,name,flags,CCmpCaller::Adapter(__builtin_frame_address(0)));
+  return PrsFunJoinLinked(cc,result,name,flags,CCmpCaller::Adapter(__builtin_frame_address(0)));
 }
 
 static CIntermediateCodeABI *PrsBranch(CCmpCtrl &cc,int op,CCodeMisc *label)
@@ -169,7 +170,8 @@ static void PrsFun(CCmpCtrl &cc,CHashClass *result,const char *name,int64_t flag
   cc.fun_lex_file=cc.lex_include_stk;
   cc.min_line=cc.max_line=cc.lex_include_stk->line_num;
   cc.flags&=~CCF_NO_REG_OPT;
-  auto *f=cc.htc.local_var_lst=cc.htc.fun=PrsFunJoin(cc,result,name,flags,{PrsFunJoinHC,&caller});
+  auto *f=cc.htc.local_var_lst=cc.htc.fun=
+      PrsFunJoinLinked(cc,result,name,flags,{PrsFunJoinHC,&caller});
   COCPushCpp(cc);
   cc.flags&=~CCF_PASS_TRACE_PRESENT;
   COCInitCpp(cc);
@@ -242,11 +244,11 @@ static void PrsFunDecl(CCmpCtrl &cc,CHashClass *c,const char *name,int64_t mode,
   }
   if (!(flags&FSF__) && (kind==PRS0__IMPORT ||
       (kind==PRS0__EXTERN && !(mode&PRS1_NOT_REALLY__EXTERN))))
-    LexExceptCpp(cc,"Expecting label with underscore at ");
+    caller.Except(cc,"Expecting label with underscore at ");
   bool import=kind==PRS0_IMPORT || kind==PRS0__IMPORT;
   if (import && !(cc.flags&CCF_AOT_COMPILE))
-    LexExceptCpp(cc,"import not needed at ");
-  auto *f=PrsFunJoin(cc,c,name,flags,{PrsFunJoinHC,&caller});
+    caller.Except(cc,"import not needed at ");
+  auto *f=PrsFunJoinLinked(cc,c,name,flags,{PrsFunJoinHC,&caller});
   auto &sym=f->cls.sym;
   if (kind==PRS0__INTERN) {
     f->exe_addr=reinterpret_cast<uint8_t *>(value);
@@ -277,14 +279,14 @@ static void PrsZeros(CCmpCtrl &cc,int64_t count)
   }
 }
 
-static void PrsGlblData(CCmpCtrl &cc,CHashGlblVar &g,bool unknown)
+static void PrsGlblData(CCmpCtrl &cc,CHashGlblVar &g,bool unknown,const CCmpCaller &caller)
 {
   bool aot=cc.flags&CCF_AOT_COMPILE;
   if (unknown) {
     LexPushCpp(cc);
     LexPushCpp(cc);
     LexCpp(cc);
-    PrsGlblInitCpp(cc,g,1);
+    PrsGlblInitLinked(cc,g,1,{PrsGlblInitHC,&caller});
     LexPopNoRestoreCpp(cc);
     g.size=uint64_t(g.dim.total_cnt)*g.var_class->size;
     if (aot)
@@ -295,7 +297,7 @@ static void PrsGlblData(CCmpCtrl &cc,CHashGlblVar &g,bool unknown)
   }
   LexPushCpp(cc);
   LexCpp(cc);
-  PrsGlblInitCpp(cc,g,2);
+  PrsGlblInitLinked(cc,g,2,{PrsGlblInitHC,&caller});
   if (aot && g.size>0)
     AOTPatchBytes(cc,g.data_addr_rip,g.data_addr,g.size);
   LexPopNoRestoreCpp(cc);
@@ -312,7 +314,7 @@ static void PrsGlblVarLst(CCmpCtrl &cc,int64_t saved,CHashClass *base,
     CHashFun *ptr;
     CHashExport *sym;
     CArrayDim dim;
-    auto *c=PrsTypeCpp(cc,&base,&saved,nullptr,&name,&ptr,&sym,dim,flags);
+    auto *c=PrsTypeLinked(cc,&base,&saved,nullptr,&name,&ptr,&sym,dim,flags,{PrsTypeHC,&caller});
     if (!name)
       return;
     bool unknown=dim.total_cnt<0,array=dim.next || unknown;
@@ -331,7 +333,7 @@ static void PrsGlblVarLst(CCmpCtrl &cc,int64_t saved,CHashClass *base,
     auto kind=uint8_t(mode);
     bool import=kind==PRS0__IMPORT || kind==PRS0_IMPORT;
     if (import && !aot)
-      LexExceptCpp(cc,"import not needed at ");
+      caller.Except(cc,"import not needed at ");
     bool data=cc.opts&(1LL<<OPTf_GLBLS_ON_DATA_HEAP);
     int64_t count=unknown?0:dim.total_cnt;
     int64_t bytes=uint64_t(count)*(ptr?8:c->size);
@@ -361,7 +363,7 @@ static void PrsGlblVarLst(CCmpCtrl &cc,int64_t saved,CHashClass *base,
       auto &ctrl=*cc.aotc;
       if (data) {
         if (cc.token=='=')
-          LexExceptCpp(cc,"Can't init glbl var on data heap in AOT module ");
+          caller.Except(cc,"Can't init glbl var on data heap in AOT module ");
         auto *hg=g->heap_glbl=static_cast<CAOTHeapGlbl *>(PrsMemory(CAlloc(sizeof(CAOTHeapGlbl),heap)));
         hg->size=bytes;
         hg->str=StrNew(name,heap);
@@ -369,7 +371,7 @@ static void PrsGlblVarLst(CCmpCtrl &cc,int64_t saved,CHashClass *base,
         ctrl.heap_glbls=hg;
         g->flags=GVF_DATA_HEAP;
         if (old)
-          LexExceptCpp(cc,"Feature not implemented ");
+          caller.Except(cc,"Feature not implemented ");
       } else {
         if (cc.token=='=')
           g->data_addr=static_cast<uint8_t *>(PrsMemory(CAlloc(bytes,heap)));
@@ -392,7 +394,7 @@ static void PrsGlblVarLst(CCmpCtrl &cc,int64_t saved,CHashClass *base,
           g->dim.next=dim.next;
           g->fun_ptr=ptr;
           HashDel(&h);
-          LexExceptCpp(cc,"Invalid bootstrap global alias ");
+          caller.Except(cc,"Invalid bootstrap global alias ");
         }
         g->data_addr=shared->data;
         g->flags=GVF_ALIAS|GVF_IMPORT;
@@ -423,7 +425,7 @@ static void PrsGlblVarLst(CCmpCtrl &cc,int64_t saved,CHashClass *base,
     if (!aot && !(g->flags&GVF_EXTERN))
       SysSymImportsResolveCpp(name,0);
     if (cc.token=='=')
-      PrsGlblData(cc,*g,unknown);
+      PrsGlblData(cc,*g,unknown,caller);
     if (alias) {
       if (old->sym.hash.use_cnt<2) {
         uint64_t arg=reinterpret_cast<uintptr_t>(old->sym.hash.str);
@@ -436,7 +438,7 @@ static void PrsGlblVarLst(CCmpCtrl &cc,int64_t saved,CHashClass *base,
     }
     if (cc.token!=',') {
       if (cc.token!=';')
-        LexExceptCpp(cc,"Missing ';' at");
+        caller.Except(cc,"Missing ';' at");
       LexCpp(cc);
       return;
     }
@@ -450,9 +452,9 @@ extern "C" void PrsGlblVarLstCpp(CCmpCtrl &cc,int64_t saved,CHashClass *base,
   PrsGlblVarLst(cc,saved,base,initial,flags,nullptr,CCmpCaller::Adapter(__builtin_frame_address(0)));
 }
 
-static void PrsValue(CCmpCtrl &cc,bool end=false)
+static void PrsValue(CCmpCtrl &cc,const CCmpCaller &caller,bool end=false)
 {
-  if (!PrsExpressionCpp(cc,nullptr,end))
+  if (!PrsExpressionLinked(cc,nullptr,end,nullptr,{PrsExpressionHC,&caller}))
     RaiseHolyC(COMPILER_ERROR);
 }
 
@@ -468,7 +470,7 @@ static void PrsExpect(CCmpCtrl &cc,const CCmpCaller &caller,int64_t token,const 
 static void PrsIf(CCmpCtrl &cc,int64_t tries,CCodeMisc *stop,const CCmpCaller &caller)
 {
   PrsExpect(cc,caller,'(',"Expecting '(' at ");
-  PrsValue(cc);
+  PrsValue(cc,caller);
   PrsExpect(cc,caller,')',"Missing ')' at ");
   auto *lb=COCMiscNewCpp(cc,CMT_LABEL);
   PrsBranch(cc,IC_BR_ZERO,lb);
@@ -494,7 +496,7 @@ static void PrsWhile(CCmpCtrl &cc,int64_t tries,const CCmpCaller &caller)
   PrsExpect(cc,caller,'(',"Expecting '(' at ");
   auto *lb=COCMiscNewCpp(cc,CMT_LABEL);
   PrsBranch(cc,IC_LABEL,lb);
-  PrsValue(cc);
+  PrsValue(cc,caller);
   PrsExpect(cc,caller,')',"Missing ')' at ");
   auto *done=COCMiscNewCpp(cc,CMT_LABEL);
   PrsBranch(cc,IC_BR_ZERO,done);
@@ -518,7 +520,7 @@ static void PrsDoWhile(CCmpCtrl &cc,int64_t tries,const CCmpCaller &caller)
     caller.Except(cc,"Missing 'while' at");
   LexCpp(cc);
   PrsExpect(cc,caller,'(',"Expecting '(' at ");
-  PrsValue(cc);
+  PrsValue(cc,caller);
   if (cc.token!=')')
     caller.Except(cc,"Missing ')' at ");
   PrsBranch(cc,IC_BR_NOT_ZERO,lb);
@@ -538,7 +540,7 @@ static void PrsFor(CCmpCtrl &cc,int64_t tries,const CCmpCaller &caller)
   PrsStmtRetained(cc,tries,nullptr,CMPF_PRS_SEMICOLON,nullptr,&caller);
   auto *lb=COCMiscNewCpp(cc,CMT_LABEL);
   PrsBranch(cc,IC_LABEL,lb);
-  PrsValue(cc);
+  PrsValue(cc,caller);
   auto *done=COCMiscNewCpp(cc,CMT_LABEL);
   PrsBranch(cc,IC_BR_ZERO,done);
   PrsExpect(cc,caller,';',"Missing ';' at");
@@ -609,7 +611,7 @@ static void PrsSwitch(CCmpCtrl &cc,int64_t tries,const CCmpCaller &caller)
   auto *dft=PrsSwitchLabel(cc);
   auto *jt=COCMiscNewCpp(cc,CMT_JMP_TABLE);
   jt->begin=PrsSwitchLabel(cc);
-  PrsValue(cc);
+  PrsValue(cc,caller);
   auto *type=cmp.internal_types[RT_I64];
   auto *sub=ICAddCpp(cc,IC_IMM_I64,0,type);
   ICAddCpp(cc,IC_SUB,0,type);
@@ -753,18 +755,23 @@ extern "C" void PrsSwitchCpp(CCmpCtrl &cc,int64_t tries)
   PrsSwitch(cc,tries,CCmpCaller::Adapter(__builtin_frame_address(0)));
 }
 
-extern "C" void PrsNoWarnCpp(CCmpCtrl &cc)
+static void PrsNoWarnLinked(CCmpCtrl &cc,const CCmpCaller &caller)
 {
   while (cc.token==TK_IDENT) {
     auto *m=cc.local_var_entry;
     if (!m)
-      LexExceptCpp(cc,"Expecting local var at ");
+      caller.Except(cc,"Expecting local var at ");
     m->flags|=MLF_NO_UNUSED_WARN;
     if (LexCpp(cc)==',')
       LexCpp(cc);
     else if (cc.token!=';')
-      LexExceptCpp(cc,"Expecting ',' at ");
+      caller.Except(cc,"Expecting ',' at ");
   }
+}
+
+extern "C" void PrsNoWarnCpp(CCmpCtrl &cc)
+{
+  PrsNoWarnLinked(cc,CCmpCaller::Adapter(__builtin_frame_address(0)));
 }
 
 extern "C" void PrsStreamBlkCpp(CCmpCtrl &cc)
@@ -802,11 +809,11 @@ extern "C" void PrsStreamBlkCpp(CCmpCtrl &cc)
   LexCpp(cc);
 }
 
-static CHashFun *PrsExceptionFun(CCmpCtrl &cc,const char *name)
+static CHashFun *PrsExceptionFun(CCmpCtrl &cc,const char *name,const CCmpCaller &caller)
 {
   auto *f=reinterpret_cast<CHashFun *>(HashFind(name,cc.htc.hash_table_lst,HTT_FUN));
   if (!f)
-    LexExceptCpp(cc,"Missing header for SysTry() and SysUntry() at ");
+    caller.Except(cc,"Missing header for SysTry() and SysUntry() at ");
   return f;
 }
 
@@ -826,8 +833,8 @@ static void PrsExceptionCall(CCmpCtrl &cc,CHashFun &f)
 static void PrsTryBlk(CCmpCtrl &cc,int64_t tries,const CCmpCaller &caller)
 {
   auto *type=cmp.internal_types[RT_PTR];
-  auto *enter=PrsExceptionFun(cc,"SysTry");
-  auto *leave=PrsExceptionFun(cc,"SysUntry");
+  auto *enter=PrsExceptionFun(cc,"SysTry",caller);
+  auto *leave=PrsExceptionFun(cc,"SysUntry",caller);
   cc.flags|=CCF_NO_REG_OPT;
   auto *handler=COCMiscNewCpp(cc,CMT_LABEL);
   auto *done=COCMiscNewCpp(cc,CMT_LABEL);
@@ -901,7 +908,7 @@ static void PrsStmtAsm(CCmpCtrl &cc,const CCmpCaller &caller,int64_t &flags,bool
 static bool PrsExternal(CCmpCtrl &cc,int64_t k,int64_t flags,const CCmpCaller &caller)
 {
   if (cc.htc.fun)
-    LexExceptCpp(cc,"Not allowed in fun");
+    caller.Except(cc,"Not allowed in fun");
   LexCpp(cc);
   if (k==KW_EXTERN && (PrsKeyWord(cc)==KW_CLASS || PrsKeyWord(cc)==KW_UNION)) {
     auto what=PrsKeyWord(cc);
@@ -919,12 +926,12 @@ static bool PrsExternal(CCmpCtrl &cc,int64_t k,int64_t flags,const CCmpCaller &c
   const char *import_name=nullptr;
   if (k==KW__EXTERN || k==KW__IMPORT) {
     if (cc.token!=TK_IDENT)
-      LexExceptCpp(cc,"Expecting system sym at ");
+      caller.Except(cc,"Expecting system sym at ");
     if (*cc.cur_str=='_')
       flags|=FSF__;
     if (k==KW__EXTERN) {
       if (!cc.hash_entry || !(cc.hash_entry->type&HTT_EXPORT_SYS_SYM))
-        LexExceptCpp(cc,"Expecting system sym at ");
+        caller.Except(cc,"Expecting system sym at ");
       value=reinterpret_cast<CHashExport *>(cc.hash_entry)->val;
       mode=PRS0__EXTERN;
     } else {
@@ -941,7 +948,7 @@ static bool PrsExternal(CCmpCtrl &cc,int64_t k,int64_t flags,const CCmpCaller &c
     mode=k==KW_EXTERN?PRS0_EXTERN:PRS0_IMPORT;
   auto *h=cc.hash_entry;
   if (cc.token!=TK_IDENT || !h || !(h->type&(HTT_CLASS|HTT_INTERNAL_TYPE)))
-    LexExceptCpp(cc,"Expecting type at ");
+    caller.Except(cc,"Expecting type at ");
   LexCpp(cc);
   PrsGlblVarLst(cc,mode,reinterpret_cast<CHashClass *>(h),value,flags,nullptr,
                 {PrsGlblVarLstHC,&caller});
@@ -965,7 +972,7 @@ static void PrsReturn(CCmpCtrl &cc,int64_t tries,const CCmpCaller &caller)
   if (!cc.htc.fun)
     caller.Except(cc,"Not in fun.  Can't return a val ");
   if (tries) {
-    auto *leave=PrsExceptionFun(cc,"SysUntry");
+    auto *leave=PrsExceptionFun(cc,"SysUntry",caller);
     for (int64_t i=0;i<tries;i++)
       PrsExceptionCall(cc,*leave);
   }
@@ -973,7 +980,7 @@ static void PrsReturn(CCmpCtrl &cc,int64_t tries,const CCmpCaller &caller)
   if (LexCpp(cc)!=';') {
     if (!result->size)
       caller.WarnLex(cc,"Function should NOT return val ");
-    PrsValue(cc);
+    PrsValue(cc,caller);
     ICAddCpp(cc,IC_RETURN_VAL,0,result);
     cc.flags|=CCF_HAS_RETURN;
   } else if (result->size)
@@ -1061,7 +1068,7 @@ static uint8_t PrsStmt(CCmpCtrl &cc,int64_t tries,CCodeMisc *stop,int64_t cmp_fl
           break;
         case KW_NO_WARN:
           LexCpp(cc);
-          PrsNoWarnCpp(cc);
+          PrsNoWarnLinked(cc,{PrsNoWarnHC,&caller});
           semi=true;
           break;
         case KW_UNION: case KW_CLASS: {
@@ -1108,15 +1115,15 @@ static uint8_t PrsStmt(CCmpCtrl &cc,int64_t tries,CCodeMisc *stop,int64_t cmp_fl
             if (!cc.htc.fun)
               caller.Except(cc,"No global labels at ");
           } else {
-            PrsValue(cc,true);
+            PrsValue(cc,caller,true);
             semi=true;
           }
       }
     } else if (cc.token==TK_STR || cc.token==TK_CHAR_CONST) {
-      PrsFunCallCpp(cc,nullptr,false,nullptr);
+      PrsFunCallLinked(cc,nullptr,false,nullptr,{PrsFunCallHC,&caller});
       semi=true;
     } else if (cc.token!=TK_EOF) {
-      PrsValue(cc,true);
+      PrsValue(cc,caller,true);
       semi=true;
     } else
       break;
