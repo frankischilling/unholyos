@@ -27,7 +27,7 @@ extern "C" uint64_t CopyCpp(const char *src,const char *dst)
           res=false;
         Free(st);
       }
-    DirContextDelCpp(dirc,true);
+    DirContextDelCpp(dirc,!error);
   }
   DirTreeDelCpp(first);
   if (error)
@@ -105,7 +105,7 @@ static bool CopyTreeContains(const char *src,const char *dst)
 }
 
 static int64_t CopyTreeChecked(const char *src,const char *dst,uint8_t no_mask,
-                               const char *dvd_aligned,uint64_t &error)
+                               const char *dvd_aligned,uint64_t &error,bool guest)
 {
   auto &task=*CurrentTask();
   auto *st1=DirNameAbsChecked(src,task,error);
@@ -133,11 +133,12 @@ static int64_t CopyTreeChecked(const char *src,const char *dst,uint8_t no_mask,
   if (valid && (dirc=DirContextNewChecked(dst,true,true,false,&bad_drive))) {
     st2=DirCurCpp(nullptr,nullptr);
     // CopyTree2 uses the resolved directory, even if a destination mask remains.
-    if (st2 && WritableFS(*dirc->dv) && !CopyTreeContains(st1,st2)) {
+    if (st2 && !CopyTreeContains(st1,st2) &&
+        (WritableFS(*dirc->dv) || (guest && FileWriteProtected(*dirc->dv)))) {
       size_t i1=StrLen(st1),i2=StrLen(st2);
       res=CopyTree2(de,i1==3?2:i1,i2==3?2:i2,st2,dvd_aligned,error);
     }
-    DirContextDelCpp(dirc,true);
+    DirContextDelCpp(dirc,!guest || !error);
     Free(st2);
   }
   DirTreeDelCpp(de);
@@ -151,14 +152,14 @@ int64_t CopyTree(const char *src,const char *dst,uint8_t no_mask,
                  const char *dvd_aligned)
 {
   uint64_t error=0;
-  auto res=CopyTreeChecked(src,dst,no_mask,dvd_aligned,error);
+  auto res=CopyTreeChecked(src,dst,no_mask,dvd_aligned,error,false);
   return error ? 0 : res;
 }
 
 extern "C" int64_t CopyTreeCpp(const char *src,const char *dst,uint8_t no_mask)
 {
   uint64_t error=0;
-  auto res=CopyTreeChecked(src,dst,no_mask,nullptr,error);
+  auto res=CopyTreeChecked(src,dst,no_mask,nullptr,error,true);
   if (error)
     RaiseHolyC(error);
   return res;

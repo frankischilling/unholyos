@@ -5180,7 +5180,8 @@ With `w`, replacing an existing file reaches that write in `DskCopy.HC::Del`.
 With a positive block count, creating a file can reach it in `ClusAlloc`.
 The caller sees the selected directory after either exception. An empty
 stream can fail on `FClose` instead. Its handle survives so the caller can
-retry. Native copy and image callers still check writability at open.
+retry. The raw copy path follows the same destination open rules.
+Native image creation still checks writability at open.
 
 The HolyC stream path keeps the pending RedSea bitmap or FAT links in
 `CDrv.cur_fat_blk` after a protected allocation fails. RedSea first checks
@@ -5214,6 +5215,14 @@ destination close failure. The whole-file copy passes the write exception
 back to `CopySingle` after freeing the decoded source. `Copy` and
 `CopyTree` can then release their directory records before throwing.
 `FClose` still allows the HolyC caller to retry with its own handle.
+
+On a protected destination, `DskCopy.HC::CopySingle` tries to open the
+output before it prints the copy message. Replacing an existing file
+raises `BlkDev` during deletion. A new nonempty file reaches the same
+exception in preallocation. A new empty file opens successfully, so the
+message appears before `FClose` fails to publish its directory entry.
+The caller can still inspect the selected destination directory. A
+failed `Move` leaves the source intact.
 
 The current copy path checks block I/O return values that the reference
 ignores. It can leave a partially written destination on failure and does
@@ -5265,7 +5274,10 @@ in `Kernel/StrB.UCPP` uses the file utility flag list from `KDefine.UCPP`.
 It updates arbitrary-length flag arrays with locked bit operations, as
 in `StrB.HC`. The native `Touch` adapter propagates allocation and flag
 errors after releasing its disk lock and directory entries.
-Read-only devices are refused before mutation. Writable RAM RedSea and
+On a protected drive, the HolyC `Copy` and `CopyTree` entries propagate
+the first file error without restoring the caller's directory. The
+native ISO builder requires a writable destination before recursion.
+Writable RAM RedSea and
 explicitly writable FAT32 ATA destinations have recursive file-tree
 coverage. The FAT32 probe checks masked copy, move, nested trees, deletion,
 fragmented stream growth, and reclamation across cold boots. Like

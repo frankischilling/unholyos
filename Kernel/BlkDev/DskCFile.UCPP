@@ -626,10 +626,16 @@ static uint64_t FClose2(CFile *f,bool guest,bool owned=false)
   bool okay=FFlush(f,true,guest);
   if (okay && (f->flags & FF_NEEDS_WRITE)) {
     CDirContext *dirc=nullptr;
-    if (guest) {
-      dirc=DirContextNewGuestCpp(f->de.full_name,false,false,false);
-      if (!dirc)
-        return 0x656C6946; // File. The caller can fix the path and retry.
+    if (guest || (owned && FileWriteProtected(*f->dv))) {
+      // An empty copy makes its first write in DirNew. CopySingle owns
+      // that handle, while an ordinary FClose caller can retry it.
+      bool bad_drive=false;
+      dirc=guest ? DirContextNewGuestCpp(f->de.full_name,false,false,false):
+                   DirContextNewChecked(f->de.full_name,false,false,false,&bad_drive);
+      if (!dirc) {
+        if (owned) FDel(f);
+        return bad_drive?0x767244:0x656C6946; // Drv or File
+      }
     }
     if (!(f->flags & FF_USE_OLD_DATETIME)) {
       auto date = Now();
@@ -640,8 +646,10 @@ static uint64_t FClose2(CFile *f,bool guest,bool owned=false)
                                (f->flags&FF_NEW_FILE)!=0);
       // The exception skips the restore in FClose. Keep the selected directory.
       DirContextDelCpp(dirc,!error);
-      if (error)
+      if (error) {
+        if (owned) FDel(f);
         return error;
+      }
     } else
       okay=f->dv->fs_type==FSt_FAT32?
           FAT32StreamCommit(*f,f->de.full_name+2):

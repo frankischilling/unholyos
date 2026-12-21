@@ -66,7 +66,10 @@ bool CopySingleChecked(const char *f1,const char *f2,bool dvd_align,uint64_t &er
   if (in_file) {
     auto size=FSizeCpp(in_file);
     int64_t cnt=size/BLK_SIZE+(size%BLK_SIZE!=0);
-    auto *out_file=FOpenChecked(f2,attr2 & RS_ATTR_CONTIGUOUS ? "wc" : "w",cnt,dvd_align,error);
+    // CopySingle opens the destination before printing. On protected
+    // media a replacement or preallocation can already raise BlkDev.
+    auto *out_file=FOpenChecked(f2,attr2 & RS_ATTR_CONTIGUOUS ? "wc" : "w",
+                                cnt,dvd_align,error,true);
     if (out_file) {
       CopyPrint(f1,f2);
       while (cnt>0) {
