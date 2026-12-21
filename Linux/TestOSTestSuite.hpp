@@ -1,5 +1,7 @@
 #pragma once
 
+#include "TestOSTestDisk.hpp"
+
 // SerializeTree reads every document under /Demo on the current drive.
 // Run it before changing to the empty RAM disk used by the suite.
 static void VerifyOSTestDocuments(CCharacterGraphicsTest &test)
@@ -54,7 +56,9 @@ static void VerifyOSTestSuiteBuild(CCharacterGraphicsTest &test,std::string_view
   const bool mp=mode.starts_with("--ostest-multicore");
   if (mp && !test.reference)
     VerifyOSTestDocuments(test);
-  test.setup_ram_disk("tsbd", 'B', 4095);
+  const bool disk=mode=="--ostest-disk";
+  if (!disk)
+    test.setup_ram_disk("tsbd", 'B', 4095);
   const auto source=FileRead("Misc/OSTestSuite.HC");
   test.cmd(R"(I64 tslen;U8 *tssrc=FileRead("::/Misc/OSTestSuite.HC",&tslen);)");
   test.cmd(R"("TSSRC %X %X %X\n",tssrc,tslen,Fs;)");
@@ -63,6 +67,11 @@ static void VerifyOSTestSuiteBuild(CCharacterGraphicsTest &test,std::string_view
         "Original OSTestSuite source extent differs from the pinned DVD");
   Check(CaptureCompilerMemory(test.vm,test.dir/"OSTestSuite.HC",address,size)==source,
         "Original OSTestSuite bytes differ from the pinned DVD");
+  if (disk) {
+    test.enter_setup("Free(tssrc);");
+    VerifyOSTestDisk(test);
+    return;
+  }
   const bool games=mode.starts_with("--ostest-games");
   const bool apps=mode.starts_with("--ostest-apps");
   const bool split=apps || games || mp;

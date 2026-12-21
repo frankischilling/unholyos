@@ -139,6 +139,10 @@ $(MULTICORE_DEMO_TESTS): test-multicore-demos-%: $(ISO) $(BOOT_TEST)
 test-multicore-load: $(HDD_IMAGE) $(BOOT_TEST)
 	$(BOOT_TEST) --multicore-load "$(QEMU)" $(HDD_IMAGE) $(BUILD)/multicore-load
 
+.PHONY: test-ostest-disk
+test-ostest-disk: $(HDD_IMAGE) $(BOOT_TEST)
+	$(BOOT_TEST) --ostest-disk "$(QEMU)" $(HDD_IMAGE) $(BUILD)/ostest-disk
+
 .PHONY: test-ostest-multicore
 test-ostest-multicore: $(HDD_IMAGE) $(BOOT_TEST)
 	$(BOOT_TEST) --ostest-multicore "$(QEMU)" $(HDD_IMAGE) $(BUILD)/ostest-multicore
