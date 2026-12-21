@@ -261,6 +261,11 @@ constexpr CTextProbe asm_operand_probe{
     "Asm operand FFFFFFFFFF DONE\n", compiler_exception, true};
 constexpr std::string_view compiler_heap_exceptions[]{
     "OutMem","OutMem","OutMem","OutMem","OutMem","OutMem","OutMem","OutMem"};
+constexpr std::string_view asm_heap_exceptions[]{
+    "OutMem","OutMem","OutMem","OutMem","OutMem",
+    "OutMem","OutMem","OutMem","OutMem","OutMem",
+    "OutMem","OutMem","OutMem","OutMem","OutMem",
+    "OutMem","OutMem","OutMem","OutMem","OutMem"};
 const CTextProbe function_records_probes[]{
     {"function-records", "/FunctionRecordsProbe.HC", "", "FR heaps ", "FR DONE",
      function_records_source_output},
@@ -313,6 +318,10 @@ const CTextProbe function_records_probes[]{
      "Compiler heap 3FF DONE\n",compiler_heap_exceptions,true},
     {"compiler-heap-aot","/CompilerHeapProbe.BIN.Z","","Compiler heap ","DONE",
      "Compiler heap 3FF DONE\n",compiler_heap_exceptions,true},
+    {"asm-heap","/AsmHeapProbe.HC","","Asm heap ","DONE",
+     "Asm heap 1FFFFF DONE\n",asm_heap_exceptions,true},
+    {"asm-heap-aot","/AsmHeapProbe.BIN.Z","","Asm heap ","DONE",
+     "Asm heap 1FFFFF DONE\n",asm_heap_exceptions,true},
     {"opt-lib", "/OptLibProbe.HC", "", "Opt lib ", "DONE",
      "Opt lib FFFFFFF DONE\n", {}, true},
     {"opt-lib-aot", "/OptLibProbe.BIN.Z", "", "Opt lib ", "DONE",

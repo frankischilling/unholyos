@@ -924,6 +924,22 @@ and status reporting. Both paths share the dictionary parser. The
 parser bounds each form at four opcode bytes and each opcode at 32 forms
 to fit the storage in `Compiler/AsmInit.HC`.
 
+The HolyC entry allocates the dictionary header and buckets through
+`Kernel/KHashB.UCPP::HashTableNewCpp`. It then requests a single
+544-byte buffer for opcode forms from the calling task. When the
+lexer and dictionary use the same heap, each opcode keeps its token
+string. An alias copies the completed instruction records and keeps its
+own name. If an opcode or register allocation fails, the parser reports
+`OutMem`. Duplicate names still raise `Compiler`.
+
+As `AsmHashLoad` adds the 17 rows from `internal_types_table`, it
+updates `cmp.internal_types` after each insertion. For example, if
+`I0i` succeeds and `I0` fails, the slot for `RT_I0` points to `I0i`.
+[AsmHeapProbe.HC](../Linux/Fixtures/AsmHeapProbe.HC) checks all 17
+stopping points and a complete reload. It also limits the data heap
+during the header, bucket and opcode buffer allocations. These checks
+use a scratch directory on the RAM disk.
+
 `Compiler/CInit.UCPP` retains `Compiler/CInit.HC::CmpLoadDefines` in its
 reference subsystem and preserves all 14 list names, entries, and call
 order. `CInitCpp` invokes it before `AsmHashLoad`, following the first
