@@ -361,10 +361,27 @@ bool PrsType(CCmpState &state, CHashClass *&base, CPrsDeclarator &decl,
 bool PrsFunArgs(CCmpState &state, CHashFun &fun, unsigned depth = 0);
 bool PrsDotDotDot(CHashTable *table,CHashFun &fun,int8_t reg=REG_UNDEF,
                   CCmpState *state=nullptr);
+// PrsExp.HC reads size at the same offset for classes and globals.
+// A member lookup instead follows the global's declared class.
+inline int64_t PrsSymbolSize(const CHash &h)
+{
+  if (h.type&HTT_GLBL_VAR)
+    return reinterpret_cast<const CHashGlblVar &>(h).size;
+  return reinterpret_cast<const CHashClass &>(h).size;
+}
+
+inline CHashClass *PrsQueryClass(CHash *h)
+{
+  if (h && (h->type&HTT_GLBL_VAR))
+    return reinterpret_cast<CHashGlblVar *>(h)->var_class;
+  if (h && (h->type&HTT_CLASS))
+    return reinterpret_cast<CHashClass *>(h);
+  return nullptr;
+}
+
 bool PrsSizeOf(CCmpState &state, bool offset, uint64_t &result);
 bool PrsOffsetOf(CCmpState &state, uint64_t &result);
-bool PrsMemberPath(CCmpState &state, CHashClass *&cls, uint64_t &offset,
-                   uint64_t &count);
+bool PrsMemberPath(CCmpState &state,CHashClass *&cls,uint64_t &offset);
 bool PrsArrayDims(CCmpState &state, CArrayDim &dim, size_t item_size);
 uint8_t *PrsVarAlloc(CCmpState &state, CHashClass &cls, const CArrayDim &dim,
                      CHeapCtrl *heap, uint64_t align = 1);

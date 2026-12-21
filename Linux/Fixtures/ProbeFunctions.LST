@@ -3,3 +3,4 @@ VariadicProbe
 VariadicPtrProbe
 BootForwardArgs
 BootPointerSig
+BootRecordedSize

@@ -619,6 +619,15 @@ struct CDbgInfo
 {
   uint32_t min_line, max_line, body[1];
 
+  int64_t CodeSize() const
+  {
+    // The extra entry marks the end of the last line. HolyC widens
+    // the U32 addresses before subtracting them.
+    const auto *lines=reinterpret_cast<const uint32_t *>(
+        reinterpret_cast<const uint8_t *>(this)+offsetof(CDbgInfo,body));
+    return int64_t(lines[size_t(max_line)+1-min_line])-lines[0];
+  }
+
   size_t Size() const
   {
     return min_line <= max_line
@@ -1120,6 +1129,7 @@ static_assert(sizeof(CHashClass) == 128 && offsetof(CHashClass, flags) == 86 &&
               offsetof(CHashClass, member_lst_and_root) == 88);
 static_assert(sizeof(CHashFun) == 168 && offsetof(CHashFun, exe_addr) == 152);
 static_assert(sizeof(CHashGlblVar) == 136 &&
+              offsetof(CHashGlblVar, size) == offsetof(CHashClass, size) &&
               offsetof(CHashGlblVar, data_addr) == 120 &&
               offsetof(CHashGlblVar, heap_glbl) == 128);
 
