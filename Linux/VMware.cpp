@@ -1,5 +1,6 @@
 // Create a Workstation VM around a RedSea DVD or a private copy of a boot disk.
 #include <algorithm>
+#include "VMware.hpp"
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -36,8 +37,15 @@ static void Disk(const fs::path &dir,const fs::path &image)
 
 int main(int argc,char **argv)
 try {
+  unsigned cpus=1;
+  const bool set_cpus=argc>=3 && std::string(argv[1])=="--cpus";
+  if (set_cpus) {
+    cpus=VMwareCPUCount(argv[2]);
+    argv+=2;
+    argc-=2;
+  }
   if (argc<4 || argc>6)
-    throw std::runtime_error("Usage: VMware dvd|stock|disk image vm-directory [paste-pipe-name [dvd-ide-slot]]");
+    throw std::runtime_error("Usage: VMware [--cpus count] dvd|stock|disk image vm-directory [paste-pipe-name [dvd-ide-slot]]");
   const std::string mode=argv[1];
   const bool disk=mode=="disk";
   if (!disk && mode!="dvd" && mode!="stock")
@@ -61,6 +69,21 @@ try {
         (disk && (!fs::is_regular_file(dir/"UnholyOS.vmdk") ||
                   !fs::is_regular_file(dir/"UnholyOS-flat.vmdk"))))
       throw std::runtime_error("Incomplete VM directory. Choose a fresh VMWARE_DIR");
+    if (set_cpus) {
+      std::ifstream in(config);
+      std::string line,setting;
+      while (std::getline(in,line)) {
+        if (line.ends_with('\r'))
+          line.pop_back();
+        if (line.starts_with("numvcpus = "))
+          setting=line;
+      }
+      // Workstation can omit the default value when it saves a VM.
+      if (setting.empty())
+        setting="numvcpus = \"1\"";
+      if (setting!="numvcpus = \""+std::to_string(cpus)+"\"")
+        throw std::runtime_error("Existing VM uses a different CPU count. Choose a fresh VMWARE_DIR");
+    }
     if (!disk) {
       std::ifstream in(config);
       const auto key=dvd+"fileName = \"";
@@ -99,7 +122,7 @@ try {
     "guestOS = \"other-64\"\n"
     "firmware = \"bios\"\n"
     "memsize = \"1024\"\n"
-    "numvcpus = \"1\"\n"
+    "numvcpus = \""+std::to_string(cpus)+"\"\n"
     "svga.present = \"TRUE\"\n"
     "mks.enable3d = \"FALSE\"\n"
     "gui.enableStretchGuest = \"TRUE\"\n"
