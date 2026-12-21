@@ -10454,6 +10454,13 @@ a single named base. For example, `MN:CCodeOut` and `MN:CStoreOperand`
 open their definitions in `Compiler/CompilerB.UHPP`. The latter derives
 from `CIntOperand`. Both definitions have separate entries.
 
+The index also records named enums and types defined only in an
+implementation file. `MN:CAsm` opens the class in `Compiler/AsmNative.UCPP`
+and skips its two forward declarations. `MN:CLoadError` opens the enum
+in `Kernel/KLoad.UCPP`. A private type needs a unique name to get a new
+link. `MN:CExtent` still opens `Kernel/BlkDev/DskAHCIImage.UHPP`. Use
+`FF:::/Adam/Opt/Boot/BootEFI.UCPP,CExtent` for the packed EFI record.
+
 As in `Adam/DolDoc/DocLink.HC`, `EdLinkCvt` returns the converted target
 of an `MN:` link without parsing its type a second time. A live source
 location takes precedence, including a native assembly wrapper. When
