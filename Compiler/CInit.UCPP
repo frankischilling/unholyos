@@ -7,37 +7,35 @@ CCmpGlbls cmp;
 }
 
 // Compiler/CInit.HC packs the second character or opcode into the low word.
-bool CmpFillTables(CHeapCtrl *heap)
+static bool CmpFillTables(CCmpGlbls &dst,CHeapCtrl *heap)
 {
-  auto *regs = CAlloc(REG_REGS_NUM, heap);
-  auto *non_ptr = CAlloc(REG_REGS_NUM, heap);
-  auto tokens = [&] {
-    return reinterpret_cast<uint32_t *>(
-        CAlloc(TK_TKS_NUM * sizeof(uint32_t), heap));
-  };
-  auto *first = tokens(), *second = tokens(), *third = tokens(),
-       *ops = tokens();
-  if (!regs || !non_ptr || !first || !second || !third || !ops) {
-    Free(regs);
-    Free(non_ptr);
-    Free(first);
-    Free(second);
-    Free(third);
-    Free(ops);
+  auto *regs=CAlloc(REG_REGS_NUM,heap);
+  if (!regs)
     return false;
-  }
-  cmp.to_reg_vars_map = regs;
-  cmp.non_ptr_vars_map = non_ptr;
-  cmp.num_reg_vars=cmp.num_non_ptr_vars=0;
-  cmp.reg_vars_mask = REGG_LOCAL_VARS;
-  cmp.non_ptr_vars_mask = REGG_LOCAL_NON_PTR_VARS;
-  for (unsigned i = 0; i < REG_REGS_NUM; i++) {
-    if (cmp.reg_vars_mask & (1 << i))
-      regs[cmp.num_reg_vars++] = i;
-    if (cmp.non_ptr_vars_mask & (1 << i))
-      non_ptr[cmp.num_non_ptr_vars++] = i;
-  }
-  cmp.dual_U16_tokens1 = first;
+  dst.to_reg_vars_map=regs;
+  dst.num_reg_vars=0;
+  dst.reg_vars_mask=REGG_LOCAL_VARS;
+  for (unsigned i=0;i<REG_REGS_NUM;i++)
+    if (dst.reg_vars_mask & (1<<i))
+      regs[dst.num_reg_vars++]=i;
+
+  auto *non_ptr=CAlloc(REG_REGS_NUM,heap);
+  if (!non_ptr)
+    return false;
+  dst.non_ptr_vars_map=non_ptr;
+  dst.num_non_ptr_vars=0;
+  dst.non_ptr_vars_mask=REGG_LOCAL_NON_PTR_VARS;
+  for (unsigned i=0;i<REG_REGS_NUM;i++)
+    if (dst.non_ptr_vars_mask & (1<<i))
+      non_ptr[dst.num_non_ptr_vars++]=i;
+
+  auto tokens=[heap] {
+    return reinterpret_cast<uint32_t *>(CAlloc(TK_TKS_NUM*sizeof(uint32_t),heap));
+  };
+  auto *first=tokens();
+  if (!first)
+    return false;
+  dst.dual_U16_tokens1=first;
   first['!'] = TK_NOT_EQU << 16 | '=';
   first['&'] = TK_AND_AND << 16 | '&';
   first['*'] = TK_MUL_EQU << 16 | '=';
@@ -52,7 +50,10 @@ bool CmpFillTables(CHeapCtrl *heap)
   first['|'] = TK_OR_OR << 16 | '|';
   first['%'] = TK_MOD_EQU << 16 | '=';
 
-  cmp.dual_U16_tokens2 = second;
+  auto *second=tokens();
+  if (!second)
+    return false;
+  dst.dual_U16_tokens2=second;
   second['&'] = TK_AND_EQU << 16 | '=';
   second['+'] = TK_ADD_EQU << 16 | '=';
   second['-'] = TK_MINUS_MINUS << 16 | '-';
@@ -62,10 +63,17 @@ bool CmpFillTables(CHeapCtrl *heap)
   second['^'] = TK_XOR_XOR << 16 | '^';
   second['|'] = TK_OR_EQU << 16 | '=';
 
-  cmp.dual_U16_tokens3 = third;
+  auto *third=tokens();
+  if (!third)
+    return false;
+  dst.dual_U16_tokens3=third;
   third['-'] = TK_SUB_EQU << 16 | '=';
   third['/'] = TK_DIV_EQU << 16 | '=';
 
+  auto *ops=tokens();
+  if (!ops)
+    return false;
+  dst.binary_ops=ops;
   ops['`'] = (PREC_EXP | ASSOCF_RIGHT) << 16 | IC_POWER;
   ops[TK_SHL] = (PREC_EXP | ASSOCF_LEFT) << 16 | IC_SHL;
   ops[TK_SHR] = (PREC_EXP | ASSOCF_LEFT) << 16 | IC_SHR;
@@ -98,13 +106,39 @@ bool CmpFillTables(CHeapCtrl *heap)
   ops[TK_XOR_EQU] = assign | IC_XOR_EQU;
   ops[TK_ADD_EQU] = assign | IC_ADD_EQU;
   ops[TK_SUB_EQU] = assign | IC_SUB_EQU;
-  cmp.binary_ops = ops;
+  return true;
+}
+
+// The boot loader can retry initialization. Keep its tables private until
+// the last allocation succeeds. HolyC callers see each assignment as it runs.
+bool CmpFillTables(CHeapCtrl *heap)
+{
+  CCmpGlbls next;
+  MemSet(&next,0,sizeof(next));
+  if (!CmpFillTables(next,heap)) {
+    Free(next.to_reg_vars_map);
+    Free(next.non_ptr_vars_map);
+    Free(next.dual_U16_tokens1);
+    Free(next.dual_U16_tokens2);
+    Free(next.dual_U16_tokens3);
+    return false;
+  }
+  cmp.to_reg_vars_map=next.to_reg_vars_map;
+  cmp.num_reg_vars=next.num_reg_vars;
+  cmp.reg_vars_mask=next.reg_vars_mask;
+  cmp.non_ptr_vars_map=next.non_ptr_vars_map;
+  cmp.num_non_ptr_vars=next.num_non_ptr_vars;
+  cmp.non_ptr_vars_mask=next.non_ptr_vars_mask;
+  cmp.dual_U16_tokens1=next.dual_U16_tokens1;
+  cmp.dual_U16_tokens2=next.dual_U16_tokens2;
+  cmp.dual_U16_tokens3=next.dual_U16_tokens3;
+  cmp.binary_ops=next.binary_ops;
   return true;
 }
 
 extern "C" void CmpFillTablesCpp()
 {
-  if (!CmpFillTables(CurrentTask()->data_heap))
+  if (!CmpFillTables(cmp,CurrentTask()->data_heap))
     RaiseHolyC(0x6D654D74754FULL);
 }
 
