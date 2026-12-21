@@ -72,10 +72,34 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.cmd("WinMax;AutoComplete(0);");
   test.enter_setup(R"("DDH %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
   const auto mouse=test.addresses("DDH ",{16,1,1});
+  test.enter_setup(R"("DDP %X %X %X\n",&progress1,&progress1_max,progress1_desc;)");
+  const auto progress=test.addresses("DDP ",{8,8,48});
+  Check(progress[1]==progress[0]+8,"Unexpected help progress layout");
   test.enter_setup(R"(Ed("HI:DolDoc");)");
-  const auto heading=test.visible(test.wait([](const auto &cells) {
-    return CCharacterGraphicsTest::visible(cells).find("DolDoc in memory")!=std::string::npos;
-  },"Missing DolDoc help heading",900));
+  // Who opens source files to read comments. Allow a busy guest to finish
+  // the report while keeping the same bound for a stalled lookup.
+  unsigned polls=0,last_change=0;
+  uint64_t completed=0,total=0;
+  const auto heading=test.visible(test.wait([&](const auto &cells) {
+    const auto screen=CCharacterGraphicsTest::visible(cells);
+    if (screen.find("DolDoc in memory")!=std::string::npos)
+      return true;
+    if (++polls%10==0) {
+      const auto [done,count]=ReadPhysical<2>(test.vm,progress[0]);
+      if (count)
+        total=count;
+      if (done>completed && done<=count) {
+        completed=done;
+        last_change=polls;
+      }
+      if (polls-last_change>=900)
+        throw std::runtime_error("DolDoc help stalled after "+std::to_string(completed)+
+            " of "+std::to_string(total)+" entries\n"+screen);
+    }
+    return false;
+  },"Missing DolDoc help heading",1800));
+  std::cout<<"DolDoc help appeared after "<<polls<<" polls, last observed "
+           <<completed<<" of "<<total<<" entries\n";
   test.click_cell(heading.find("DolDoc in memory"),mouse);
   test.wait_text("DolDoc Overview");
   test.wait_text("DolDoc is a TempleOS document type");

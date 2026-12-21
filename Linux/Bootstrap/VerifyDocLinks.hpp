@@ -82,7 +82,12 @@ static void VerifyDocLinks(const CFiles &dvd)
   const std::map<std::string,std::string> entries{
       {"Yield","_YIELD:"},{"TestExcept","_TEST_EXCEPT:"},
       {"TakeExcept","_TAKE_EXCEPT:"},{"SaveExceptRegs","_SAVE_EXCEPT_REGS:"},
-      {"throw","extern \"C\" void ThrowCpp("}};
+      {"throw","extern \"C\" void ThrowCpp("},
+      {"TaskExe","static CJob *TaskExe("},{"TaskText","static CJob *TaskText("},
+      {"TaskMsg","static CJob *TaskMsg("},{"PostMsg","static void PostMsg("},
+      {"PostMsgWait","void PostMsgWaitGuest("},{"Msg","void MsgGuest("},
+      {"In","void In(char *text)"},{"InStr","bool InStrChecked("},
+      {"XTalk","static bool XTalkText("},{"Adam","int64_t AdamText("}};
   std::string previous;
   size_t symbols=0,topics=0;
   for (size_t pos=0;pos<index.size();) {

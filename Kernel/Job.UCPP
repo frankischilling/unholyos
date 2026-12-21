@@ -44,13 +44,28 @@ static bool JobTaskValid(CTask *srv, CTask *master)
          (!srv->popup_task || (srv->task_flags & TASKF_FILTER_INPUT));
 }
 
-static CJob *JobNew(int64_t code, CTask *master, int64_t flags)
+// ACAlloc and AStrNew throw to HolyC. Native device and setup paths can
+// still handle a failed post without unwinding a task or interrupt handler.
+static CJob *JobNew(int64_t code,CTask *master,int64_t flags,bool holyc,
+                    const char *data=nullptr)
 {
-  auto *job = reinterpret_cast<CJob *>(CAlloc(sizeof(CJob), adam_task->data_heap));
-  if (job) {
-    job->job_code = code;
-    job->master_task = master;
-    job->flags = flags;
+  auto *job=reinterpret_cast<CJob *>(CAlloc(sizeof(CJob),adam_task->data_heap));
+  if (!job) {
+    if (holyc)
+      RaiseHolyC(0x6D654D74754FULL); // OutMem
+    return nullptr;
+  }
+  job->job_code=code;
+  job->master_task=master;
+  job->flags=flags;
+  if (data) {
+    job->aux_str=reinterpret_cast<uint8_t *>(StrNew(data,adam_task->data_heap));
+    if (!job->aux_str) {
+      if (holyc)
+        RaiseHolyC(0x6D654D74754FULL);
+      Free(job);
+      return nullptr;
+    }
   }
   return job;
 }
@@ -80,16 +95,15 @@ bool JobPost(CJob *job, CTask *task, bool suspend_master)
   return true;
 }
 
-extern "C" CJob *TaskExeCpp(CTask *srv, CTask *master, const char *data, int64_t flags)
+static CJob *TaskExe(CTask *srv,CTask *master,const char *data,int64_t flags,bool holyc)
 {
   if (!data || !JobTaskValid(srv, master))
     return nullptr;
-  auto *job = JobNew(JOBT_EXE_STR, master, flags);
+  auto *job=JobNew(JOBT_EXE_STR,master,flags,holyc,data);
   if (!job)
     return nullptr;
-  job->aux_str = reinterpret_cast<uint8_t *>(StrNew(data, adam_task->data_heap));
   bool wake_master = flags & JOBF_WAKE_MASTER;
-  if (!job->aux_str || !JobPost(job, srv, wake_master)) {
+  if (!JobPost(job,srv,wake_master)) {
     JobDelCpp(job);
     return nullptr;
   }
@@ -102,18 +116,23 @@ extern "C" CJob *TaskExeCpp(CTask *srv, CTask *master, const char *data, int64_t
   return job;
 }
 
-extern "C" CJob *TaskTextCpp(CTask *srv, CTask *master, const char *data, int64_t flags)
+extern "C" CJob *TaskExeCpp(CTask *srv,CTask *master,const char *data,int64_t flags)
+{
+  return TaskExe(srv,master,data,flags,false);
+}
+
+extern "C" CJob *TaskExeGuest(CTask *srv,CTask *master,const char *data,int64_t flags)
+{
+  return TaskExe(srv,master,data,flags,true);
+}
+
+static CJob *TaskText(CTask *srv,CTask *master,const char *data,int64_t flags,bool holyc)
 {
   if (!data || !JobTaskValid(srv, master))
     return nullptr;
-  auto *job = JobNew(JOBT_TEXT_INPUT, master, flags);
+  auto *job=JobNew(JOBT_TEXT_INPUT,master,flags,holyc,data);
   if (!job)
     return nullptr;
-  job->aux_str = reinterpret_cast<uint8_t *>(StrNew(data, adam_task->data_heap));
-  if (!job->aux_str) {
-    JobDelCpp(job);
-    return nullptr;
-  }
 
   auto old_flags = GetRFlags();
   auto *task = srv->last_input_filter_task;
@@ -142,12 +161,17 @@ extern "C" CJob *TaskTextCpp(CTask *srv, CTask *master, const char *data, int64_
   return job;
 }
 
-extern "C" CJob *TaskMsgCpp(CTask *srv, CTask *master, int64_t msg_code,
-                            int64_t arg1, int64_t arg2, int64_t flags)
+extern "C" CJob *TaskTextCpp(CTask *srv,CTask *master,const char *data,int64_t flags)
+{
+  return TaskText(srv,master,data,flags,true);
+}
+
+static CJob *TaskMsg(CTask *srv,CTask *master,int64_t msg_code,int64_t arg1,
+                     int64_t arg2,int64_t flags,bool holyc)
 {
   if (!JobTaskValid(srv, master))
     return nullptr;
-  auto *job = JobNew(JOBT_MSG, master, flags);
+  auto *job = JobNew(JOBT_MSG,master,flags,holyc);
   if (!job)
     return nullptr;
   job->msg_code = msg_code < 0 ? int64_t(uint64_t{0} - uint64_t(msg_code)) : msg_code;
@@ -158,15 +182,21 @@ extern "C" CJob *TaskMsgCpp(CTask *srv, CTask *master, int64_t msg_code,
   auto *original = srv;
   auto &record = sys_semas[SEMA_RECORD_MACRO].flags;
   if (msg_code == MSG_KEY_DOWN && (__atomic_load_n(&record, __ATOMIC_RELAXED) & 1)) {
-    CMemLock lock(sys_macro_lock);
-    if ((__atomic_load_n(&record, __ATOMIC_RELAXED) & 1) &&
-        srv != __atomic_load_n(&sys_macro_task, __ATOMIC_ACQUIRE)) {
-      auto *copy = reinterpret_cast<CJob *>(MAlloc(sizeof(CJob), adam_task->data_heap));
-      if (copy) {
-        MemCpy(copy, job, sizeof(CJob));
-        QueIns(*copy, *sys_macro_head.last);
+    bool failed=false;
+    {
+      CMemLock lock(sys_macro_lock);
+      if ((__atomic_load_n(&record,__ATOMIC_RELAXED)&1) &&
+          srv!=__atomic_load_n(&sys_macro_task,__ATOMIC_ACQUIRE)) {
+        auto *copy=reinterpret_cast<CJob *>(MAlloc(sizeof(CJob),adam_task->data_heap));
+        if (copy) {
+          MemCpy(copy,job,sizeof(CJob));
+          QueIns(*copy,*sys_macro_head.last);
+        } else
+          failed=true;
       }
     }
+    if (failed && holyc)
+      RaiseHolyC(0x6D654D74754FULL);
   }
   asm volatile("cli" : : : "memory");
   while ((srv->task_flags & TASKF_FILTER_INPUT) && !(flags & JOBF_DONT_FILTER))
@@ -178,8 +208,20 @@ extern "C" CJob *TaskMsgCpp(CTask *srv, CTask *master, int64_t msg_code,
   }
   SetRFlags(old_flags);
   if (msg_code < 0)
-    TaskMsgCpp(original, master, release, arg1, arg2, flags);
+    TaskMsg(original,master,release,arg1,arg2,flags,holyc);
   return job;
+}
+
+extern "C" CJob *TaskMsgCpp(CTask *srv,CTask *master,int64_t code,
+                            int64_t arg1,int64_t arg2,int64_t flags)
+{
+  return TaskMsg(srv,master,code,arg1,arg2,flags,false);
+}
+
+extern "C" CJob *TaskMsgGuest(CTask *srv,CTask *master,int64_t code,
+                              int64_t arg1,int64_t arg2,int64_t flags)
+{
+  return TaskMsg(srv,master,code,arg1,arg2,flags,true);
 }
 
 extern "C" uint64_t JobResScanCpp(CJob *rqst, int64_t *res)
@@ -205,16 +247,26 @@ extern "C" uint64_t JobResScanCpp(CJob *rqst, int64_t *res)
   return true;
 }
 
-extern "C" void PostMsgCpp(CTask *task, int64_t msg_code, int64_t arg1,
-                           int64_t arg2, int64_t flags)
+static void PostMsg(CTask *task,int64_t code,int64_t arg1,int64_t arg2,
+                    int64_t flags,bool holyc)
 {
   if (!TaskValidateCpp(task))
     return;
   if (task->task_flags & TASKF_INPUT_FILTER_TASK)
-    TaskMsgCpp(task->last_input_filter_task, nullptr, msg_code, arg1, arg2,
-               flags | JOBF_DONT_FILTER);
+    TaskMsg(task->last_input_filter_task,nullptr,code,arg1,arg2,
+            flags|JOBF_DONT_FILTER,holyc);
   else
-    TaskMsgCpp(task, nullptr, msg_code, arg1, arg2, flags);
+    TaskMsg(task,nullptr,code,arg1,arg2,flags,holyc);
+}
+
+extern "C" void PostMsgCpp(CTask *task,int64_t code,int64_t arg1,int64_t arg2,int64_t flags)
+{
+  PostMsg(task,code,arg1,arg2,flags,false);
+}
+
+extern "C" void PostMsgGuest(CTask *task,int64_t code,int64_t arg1,int64_t arg2,int64_t flags)
+{
+  PostMsg(task,code,arg1,arg2,flags,true);
 }
 
 extern "C" void PostMsgWaitCpp(CTask *task, int64_t msg_code, int64_t arg1,
@@ -222,6 +274,17 @@ extern "C" void PostMsgWaitCpp(CTask *task, int64_t msg_code, int64_t arg1,
 {
   PostMsgCpp(task, msg_code, arg1, arg2, flags);
   TaskWaitCpp(task, false);
+}
+
+extern "C" void PostMsgWaitGuest(CTask *task,int64_t code,int64_t arg1,int64_t arg2,int64_t flags)
+{
+  PostMsgGuest(task,code,arg1,arg2,flags);
+  TaskWaitCpp(task,false);
+}
+
+extern "C" void MsgGuest(int64_t code,int64_t arg1,int64_t arg2,int64_t flags)
+{
+  PostMsgGuest(CurrentTask(),code,arg1,arg2,flags);
 }
 
 extern "C" void MsgCpp(int64_t msg_code, int64_t arg1, int64_t arg2, int64_t flags)
@@ -478,19 +541,23 @@ extern "C" void AdamErrCpp(const char *fmt, int64_t argc, const uint64_t *argv)
   Free(text);
 }
 
-static bool TaskInputText(CTask *task, char *text, int64_t flags)
+static bool XTalkText(CTask *task,char *text,bool holyc)
 {
   if (!text)
     return false;
-  auto *shared = StrNew(text, adam_task->data_heap);
-  Free(text);
-  if (!shared)
+  auto *shared=StrNew(text,adam_task->data_heap);
+  if (!shared) {
+    if (holyc)
+      RaiseHolyC(0x6D654D74754FULL);
+    Free(text);
     return false;
+  }
   const uint64_t addr = reinterpret_cast<uintptr_t>(shared);
   const uint64_t args[]{addr, addr};
   auto *source = MStrPrintCpp("\"%%s\",%d;Free(%d);", 2, args);
-  bool posted = source && TaskTextCpp(task, nullptr, source, flags);
+  bool posted=source && TaskText(task,nullptr,source,0,holyc);
   Free(source);
+  Free(text);
   if (!posted)
     Free(shared);
   return posted;
@@ -498,19 +565,19 @@ static bool TaskInputText(CTask *task, char *text, int64_t flags)
 
 bool XTalk(CTask *task, const char *fmt, int64_t argc, const uint64_t *argv)
 {
-  return TaskInputText(task, StrPrintJoin(nullptr, fmt, argc, argv), 0);
+  return XTalkText(task,StrPrintJoin(nullptr,fmt,argc,argv),false);
 }
 
 extern "C" void XTalkCpp(CTask *task, const char *fmt, int64_t argc,
                          const uint64_t *argv)
 {
-  XTalk(task, fmt, argc, argv);
+  XTalkText(task,StrPrintJoin(nullptr,fmt,argc,argv),true);
 }
 
 extern "C" void XTalkWaitCpp(CTask *task, const char *fmt, int64_t argc,
                              const uint64_t *argv)
 {
-  XTalk(task, fmt, argc, argv);
+  XTalkCpp(task,fmt,argc,argv);
   TaskWaitCpp(task, false);
 }
 
@@ -559,12 +626,13 @@ void In(char *text)
 {
   if (!text)
     return;
-  auto *task = CurrentTask();
-  if (task->task_flags & TASKF_INPUT_FILTER_TASK) {
-    PutS(text);
-    Free(text);
-  } else
-    TaskInputText(task, text, JOBF_HIGHEST_PRIORITY);
+  auto *shared=StrNew(text,adam_task->data_heap);
+  if (!shared)
+    RaiseHolyC(0x6D654D74754FULL);
+  const uint64_t addr=reinterpret_cast<uintptr_t>(shared);
+  const uint64_t args[]{addr,addr};
+  InStrCpp("\"%%s\",%d;Free(%d);",2,args);
+  Free(text);
 }
 
 extern "C" void InCpp(const char *fmt, int64_t argc, const uint64_t *argv)
