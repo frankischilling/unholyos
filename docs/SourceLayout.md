@@ -5151,8 +5151,15 @@ unchanged. Closing a dirty handle writes the whole cluster, including
 those leftover bytes. [FAT32 stream reads](FAT32StreamRuns.md) gives
 examples for both behaviors from `DskCFile.HC`.
 
-Buffered FAT32 reads follow the selected FAT copy in
-`DskClus.UCPP::FAT32ClusNumNext`. The HolyC `FBlkRead` adapter raises
+Buffered FAT32 reads and writes follow the selected FAT copy in
+`DskClus.UCPP::FAT32ClusNumNext`. The HolyC `FBlkWrite` entry follows
+`DskCFile.HC` by starting at the buffered cluster for forward seeks.
+It allocates a missing first cluster into that buffer, extends a seek at
+the end of the chain and requests each further cluster after filling the
+previous one. Native copy callers still validate and prepare the whole
+chain before writing. See [FAT32 stream cursors](FAT32StreamRuns.md#empty-streams-and-buffered-writes).
+
+The HolyC `FBlkRead` adapter raises
 after releasing the locks it acquired. The native C++ path returns a
 failure to the copy or image caller. Concurrent open-stream coherence,
 general truncation, transactional recovery, and full error-path parity

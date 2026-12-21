@@ -6189,21 +6189,26 @@ entries in separate FAT32 sectors under one drive lock. Both native
 toolchains report:
 
 ```text
+FAT pending FF DONE
+FAT extent 7F DONE
 FAT sector cache FF 3FF
 Directory scan lock 7
-FAT whole file extent 7
+FAT whole file extent 7FFF
+Stream open 7FFFF 7FFFF DONE
+FAT cursor 3FFFF Cursor DONE
 FAT sector native 7F
 ```
 
-The reference also reports `FF 3FF` and `7` on the two shared fixtures.
+The original DVD runs the seven shared fixtures in the same order.
 With four vCPUs, the previous native code returned a mixed pair. The
 current code completed all 128 scans with matching pairs. The tests use the same
 disposable writable FAT32 disk (SHA-256
 `9e458aed28c8cddcada016e182a64135a07b086bdd351de9ddf91a60bc55568e`)
 and an isolated RAM drive. They verify that the source disk image is
-unchanged. The original cache fixtures have SHA-256
-`293fe9579abf84ec6e751b34a7315ea8f2ede13ba48df3a2cd5801d2e2ecf453`
-and `bf7c12870a24e78a2da98dde24280be211df869dfb1a2108267c31fb10a21969`.
+unchanged. The SHA-256 hashes of `FatSectorCacheProbe.HC` and
+`FatSectorCacheNativeProbe.HC` are
+`7a9ffd904af1a1c3dfd424561307e2655587ed3ca98840b124b31ea8a0b38af8`
+and `630b2d7cbb2889b6714c3e0f1046efe805e41966d8393171f0400dc513f361c0`.
 The boot physical verifier also checks each mounted drive's cache
 allocation (528 bytes including allocator overhead), its heap owner
 and clean initial sector state.
@@ -6212,8 +6217,15 @@ and clean initial sector state.
 clusters, sets the logical size to 1,031 bytes, and closes the stream.
 The whole-file read must return the original bytes, place a zero at the
 logical end, and retain the remaining bytes of the third sector. The
-probe also checks file deletion. Its SHA-256 is
-`e2f85b989cb7c5434545bee7443d2aa86085fcbf1994e91fa54d8ebded36d222`.
+probe also checks file deletion and archive reads on both filesystems.
+Its SHA-256 is
+`aa4d2a01d63a49958be835e326faf3d953cb788ed758af4955f7204232248d23`.
+
+`FatCursorProbe.HC` checks 18 properties of
+[empty streams and buffered writes](FAT32StreamRuns.md#empty-streams-and-buffered-writes).
+It changes one clean in-memory link within its own four-cluster file,
+restores it, and compares the full file after closing and reopening it.
+The native driver also requires one caught `Drv` on the empty stream.
 
 ```sh
 make -j4 test-fat-sector-cache
