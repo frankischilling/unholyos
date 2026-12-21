@@ -543,9 +543,9 @@ extern "C" void TaskDel(CTask *task)
   Free(task);
 }
 
-extern "C" CTask *SpawnCpp(uintptr_t fp_start_addr, uint8_t *data,
-                          const char *task_name, int64_t target_cpu,
-                          CTask *parent, int64_t stk_size, uint64_t flags)
+static CTask *Spawn(uintptr_t fp_start_addr,uint8_t *data,const char *task_name,
+                    int64_t target_cpu,CTask *parent,int64_t stk_size,uint64_t flags,
+                    bool holyc)
 {
   if (stk_size < 0 ||
       (!fp_start_addr && (flags & JOBF_ADD_TO_QUE)))
@@ -554,21 +554,27 @@ extern "C" CTask *SpawnCpp(uintptr_t fp_start_addr, uint8_t *data,
   // Adam can create local workers before its Seth queue starts serving jobs.
   if (target_cpu >= 0 && ((SYS_RUN_LEVEL & RLF_ADAM_SERVER) ||
       target_cpu != cpu->num || CurrentTask() != cpu->seth_task))
-    return SpawnQueCpp(fp_start_addr,data,task_name,target_cpu,parent,stk_size,
-                      flags);
+    return SpawnQue(fp_start_addr,data,task_name,target_cpu,parent,stk_size,flags,holyc);
   if (!parent)
     parent = cpu->seth_task;
   if (!TaskValidateCpp(parent))
     return nullptr;
-  auto *task = reinterpret_cast<CTask *>(CAlloc(sizeof(CTask), adam_task->code_heap));
-  if (!task)
+  auto *task=reinterpret_cast<CTask *>(CAlloc(sizeof(CTask),adam_task->code_heap));
+  if (!task) {
+    if (holyc)
+      RaiseHolyC(0x6D654D74754FULL); // OutMem
     return nullptr;
+  }
   task->task_signature = TASK_SIGNATURE_VAL;
   task->parent_task = parent;
   task->gs = cpu;
   task->code_heap = HeapCtrlInit(task, SYS_CODE_BP);
+  if (!task->code_heap && holyc)
+    RaiseHolyC(0x6D654D74754FULL);
   task->data_heap = SYS_DATA_BP ? HeapCtrlInit(task, SYS_DATA_BP) : task->code_heap;
   if (!task->code_heap || !task->data_heap || !TaskInitCpp(task, stk_size)) {
+    if (holyc)
+      RaiseHolyC(0x6D654D74754FULL);
     TaskDel(task);
     return nullptr;
   }
@@ -578,13 +584,17 @@ extern "C" CTask *SpawnCpp(uintptr_t fp_start_addr, uint8_t *data,
   *--rsp = reinterpret_cast<uintptr_t>(data);
   *--rsp = reinterpret_cast<uintptr_t>(Exit);
   task->rsp = reinterpret_cast<uintptr_t>(rsp);
+  // KTask.HC copies a fixed field from the caller, then a string to the title.
+  // Native callers and the default name supply ordinary C++ strings.
+  const bool fixed=holyc && task_name;
   if (!task_name)
-    task_name = "Unnamed Task";
-  size_t len = 0;
-  while (len < sizeof(task->task_name) && task_name[len])
+    task_name="Unnamed Task";
+  size_t len=0;
+  while (len<TASK_NAME_LEN && task_name[len])
     ++len;
-  MemCpy(task->task_name, task_name, len);
-  MemCpy(task->task_title, task->task_name, len);
+  MemCpy(task->task_name,task_name,fixed?TASK_NAME_LEN:len);
+  MemCpy(task->task_title,task->task_name,len);
+  task->task_title[len]=0;
   task->title_src = TTS_TASK_NAME;
 
   bool attached;
@@ -605,6 +615,18 @@ extern "C" CTask *SpawnCpp(uintptr_t fp_start_addr, uint8_t *data,
     return nullptr;
   }
   return task;
+}
+
+extern "C" CTask *SpawnCpp(uintptr_t fp_start_addr,uint8_t *data,const char *name,
+                           int64_t target_cpu,CTask *parent,int64_t stk_size,uint64_t flags)
+{
+  return Spawn(fp_start_addr,data,name,target_cpu,parent,stk_size,flags,false);
+}
+
+extern "C" CTask *SpawnGuest(uintptr_t fp_start_addr,uint8_t *data,const char *name,
+                             int64_t target_cpu,CTask *parent,int64_t stk_size,uint64_t flags)
+{
+  return Spawn(fp_start_addr,data,name,target_cpu,parent,stk_size,flags,true);
 }
 
 // Kernel/KernelA.HH: CPUf_DYING_TASK_QUE is distinct from CPUf_RAN_A_TASK.

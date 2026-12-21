@@ -170,8 +170,8 @@ GLOBAL TaskInit
 EXTERN TaskInitCpp
 HOLYC_CPP TaskInit,TaskInitCpp,2
 GLOBAL SpawnHC
-EXTERN SpawnCpp
-HOLYC_CPP SpawnHC,SpawnCpp,7
+EXTERN SpawnGuest
+HOLYC_CPP SpawnHC,SpawnGuest,7
 GLOBAL TaskDerivedValsUpdateHC
 EXTERN TaskDerivedValsUpdateCpp
 HOLYC_CPP TaskDerivedValsUpdateHC,TaskDerivedValsUpdateCpp,2

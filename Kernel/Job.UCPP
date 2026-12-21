@@ -139,8 +139,10 @@ static CJob *TaskText(CTask *srv,CTask *master,const char *data,int64_t flags,bo
   if ((flags & JOBF_HIGHEST_PRIORITY) || task == srv) {
     if (task != srv)
       TaskWaitCpp(srv, false);
-    task = SpawnCpp(reinterpret_cast<uintptr_t>(InputFilterTaskHC), nullptr,
-                    "Input Filter", -1, srv, 0, JOBF_ADD_TO_QUE);
+    static constexpr char name[TASK_NAME_LEN]="Input Filter";
+    auto spawn=holyc?SpawnGuest:SpawnCpp;
+    task=spawn(reinterpret_cast<uintptr_t>(InputFilterTaskHC),nullptr,name,
+               -1,srv,0,JOBF_ADD_TO_QUE);
     asm volatile("cli" : : : "memory");
     if (task) {
       task->next_input_filter_task = srv->next_input_filter_task;

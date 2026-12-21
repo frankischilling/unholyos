@@ -83,6 +83,8 @@ static void VerifyDocLinks(const CFiles &dvd)
       {"Yield","_YIELD:"},{"TestExcept","_TEST_EXCEPT:"},
       {"TakeExcept","_TAKE_EXCEPT:"},{"SaveExceptRegs","_SAVE_EXCEPT_REGS:"},
       {"throw","extern \"C\" void ThrowCpp("},
+      {"Spawn","static CTask *Spawn("},{"JobQue","static CJob *JobQue("},
+      {"SpawnQue","CTask *SpawnQue("},
       {"TaskExe","static CJob *TaskExe("},{"TaskText","static CJob *TaskText("},
       {"TaskMsg","static CJob *TaskMsg("},{"PostMsg","static void PostMsg("},
       {"PostMsgWait","void PostMsgWaitGuest("},{"Msg","void MsgGuest("},

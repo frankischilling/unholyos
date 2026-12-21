@@ -16,6 +16,9 @@ gr_x_offsets2	Doc/Source/Adam/Gr/GrMath.HC	gr_x_offsets2[4]={
 gr_y_offsets2	Doc/Source/Adam/Gr/GrMath.HC	gr_y_offsets2[4]={
 ms	Kernel/KGlbls.UCPP	CMsStateGlbls ms, ms_last;
 sys_macro_head	Kernel/KGlbls.UCPP	CJob sys_macro_head;
+Spawn	Kernel/KTask.UCPP	static CTask *Spawn(
+JobQue	Kernel/MultiProc.UCPP	static CJob *JobQue(
+SpawnQue	Kernel/MultiProc.UCPP	CTask *SpawnQue(
 TaskExe	Kernel/Job.UCPP	static CJob *TaskExe(
 TaskText	Kernel/Job.UCPP	static CJob *TaskText(
 TaskMsg	Kernel/Job.UCPP	static CJob *TaskMsg(
