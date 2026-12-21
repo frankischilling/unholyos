@@ -227,9 +227,11 @@ constexpr CTextProbe extern_frame_probes[]{
     {"extern-frame", "/ExternFrameProbe.HC", "", "Extern frames ",
      "DONE", "Extern frames 1F 1F 1F DONE\n", {}, true},
     {"forward-args", "/ForwardArgs.HC", "", "Forward arguments ",
-     "Forward arguments ", "Forward arguments 7 3 1042\n", {}, true}};
+     "Forward arguments ", "Forward arguments 7 3 1042\n", {}, true},
+    {"pointer-sig", "/PointerSig.HC", "", "Pointer signatures ",
+     "Pointer signatures ", "Pointer signatures FF\n", {}, true}};
 constexpr CTextProbe source_map_probes[]{
-    extern_frame_probes[0],extern_frame_probes[1],
+    extern_frame_probes[0],extern_frame_probes[1],extern_frame_probes[2],
     {"rank", "/RankProbe.HC", "", "Rank ",
      "DONE", "Rank BEF67A EB0FADC76 BAFEC6D7 BE067A F F DONE\n", {}, true},
     {"argument-frame", "/ArgumentFrameProbe.HC", "", "Argument frame ",
