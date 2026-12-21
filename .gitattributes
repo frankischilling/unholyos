@@ -544,3 +544,8 @@ Demo/Snd/WaterFowl.HC binary
 Demo/KeyBitMap.HC binary
 Demo/Snd/MorseCode.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Demo/MultiCore/MPPrint.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+
+Apps/Elijah/*.HC -text whitespace=cr-at-eol,-blank-at-eof
+Apps/Elijah/LICENSE -text
+Apps/Elijah/*.bin binary
+Apps/Elijah/*.BIN binary
