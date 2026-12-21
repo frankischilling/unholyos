@@ -1711,12 +1711,17 @@ inline void CCharacterGraphicsTest::RunDocWidgetControls()
   std::cout << "Saved macro, menu value, button, check box, list, data, and hex widgets\n";
 
   vm.ResetDeadline(90s);
+  enter_setup(R"("WCT %X %X %X\n",Fs,&sys_focus_task,&Fs->popup_task;)");
+  const auto tasks=addresses("WCT ");
   const auto wait_closed = [&](std::string_view header) {
     wait([&](const Cells &cells) {
       const auto screen = visible(cells);
-      return screen.find(header) == std::string::npos &&
-             screen.find("T:/Home>") != std::string::npos;
-    }, "The popup did not return to the prompt");
+      // An earlier command can leave the prompt visible behind the popup.
+      return screen.find(header)==std::string::npos &&
+             screen.find("T:/Home>")!=std::string::npos &&
+             input_ready(tasks,false,TASKF_IDLE) &&
+             (ReadPhysical<1>(vm,tasks[0]+offsetof(CTask,task_flags))[0]&TASKF_CMD_LINE_PMT);
+    }, "The popup did not return keyboard focus to the command prompt");
   };
   const auto select_second = [&](std::string_view header) {
     wait_text(header);
