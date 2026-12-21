@@ -1,5 +1,6 @@
 // Inspect the flat 1 GiB RAM file of a running Workstation guest.
 #include "TestMPVector.hpp"
+#include "TestTaskStack.hpp"
 #include "VMware.hpp"
 #include <bit>
 #include <fstream>
@@ -114,10 +115,16 @@ public:
       // CHashTable.next is the first word. CPU 0 runs Adam as Seth.
       if (Word(TaskHash(idle))!=adam || (i ? Word(TaskHash(seth)) : TaskHash(seth))!=adam)
         throw std::runtime_error("Missing Adam symbols on CPU "+std::to_string(i));
+      auto word=[&](uint64_t addr) { return Word(addr); };
+      if (!ValidTaskStack(idle,MEM_DFT_STK,word))
+        throw std::runtime_error("Invalid idle stack on CPU "+std::to_string(i));
+      // CPU 0 uses Adam's bootstrap stack. Only APs spawn a new Seth task.
+      if (i && !ValidTaskStack(seth,MEM_SETH_STK,word))
+        throw std::runtime_error("Invalid Seth stack on CPU "+std::to_string(i));
       CheckTSS(Word(cpu+0x78),i);
     }
     std::cout<<count<<(count==1 ? " CPU" : " CPUs")
-             <<", Adam symbols, GDT at 0x8020, AP vector ends at 0x97030, AP entry 0x"
+             <<", "<<2*count-1<<" task stacks, Adam symbols, GDT at 0x8020, AP vector ends at 0x97030, AP entry 0x"
              <<std::hex<<target<<std::dec<<'\n';
   }
 };

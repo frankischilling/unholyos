@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../Adam/Gr/GrGlbls.UHPP"
+#include "TestTaskStack.hpp"
 #include <bit>
 #include <map>
 
@@ -1377,18 +1378,9 @@ static void VerifyFixedArea(CMonitor &vm, const CBootMedia &media,
   uint64_t left = 0, right = 0, pane = 0;
   if (desktop) {
     Check(winmgr && winmgr != adam, "Missing window manager task");
-    const auto winmgr_stk =
-        ReadPhysical<1>(vm, winmgr + offsetof(CTask, stk))[0];
-    Check(winmgr_stk > sizeof(CMemUsed), "Missing window manager stack");
-    const auto size =
-        ReadPhysical<1>(vm, winmgr_stk + offsetof(CTaskStk, stk_size))[0];
-    const auto heaps = ReadPhysical<2>(vm, winmgr + offsetof(CTask, code_heap));
-    const auto stack_top = winmgr_stk + sizeof(CTaskStk) + size;
-    Check(size >= MEM_DFT_STK &&
-              (heaps[0] != heaps[1] || !(stack_top & 0xFFF)) &&
-              ReadPhysical<1>(vm, winmgr_stk - sizeof(uint64_t))[0] ==
-                  size + sizeof(CTaskStk) + sizeof(CMemUsed),
-          "Window manager stack size or page placement is invalid");
+    Check(ValidTaskStack(winmgr,MEM_DFT_STK,[&](uint64_t addr) {
+      return ReadPhysical<1>(vm,addr)[0];
+    }),"Window manager stack does not occupy its data heap block");
     pane=ReadPhysical<1>(vm,symbols.exports.at("ac")+offsetof(CAutoCompleteGlbls,task))[0];
     Check(pane && ReadPhysical<1>(vm,pane)[0]==pane,"Missing AutoComplete task");
     left = ReadPhysical<1>(vm, pane + 0x88)[0];

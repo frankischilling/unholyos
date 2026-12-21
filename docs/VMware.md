@@ -71,7 +71,9 @@ the flat 1 GiB `.vmem` files in the DVD directories. It checks the copied
 startup instructions, the far jump into each kernel, the processor count,
 the CPU records and the task-state descriptors in the GDT. It also
 checks that each Seth task points back to its own CPU and each idle
-task retains its Core 0 pointer.
+task retains its Core 0 pointer. For each idle task and each secondary
+CPU's Seth task, it checks the stack's data heap, page count and usable
+size. CPU 0 runs Adam on its bootstrap stack.
 
 ## Keep files on C
 

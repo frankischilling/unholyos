@@ -60,7 +60,7 @@ static CMemBlk *MemPagTakeFallback(CBlkPool *bp,size_t pags,uintptr_t end_mask,
     link = &blk->next;
   }
 
-  // Try the normal placement before taking a larger block for a stack.
+  // A dedicated page must keep its exact size and alignment.
   if (!end_mask)
     while (++i < 64 - MEM_PAG_BITS)
       if (auto *blk = MemPagPop(bp->free_pag_hash2[i], 0))
@@ -92,8 +92,6 @@ static CMemBlk *MemPagAlloc(size_t pags,CBlkPool *bp,CMemPagAlign align)
     bp=SYS_CODE_BP;
   CMemLock lock(bp->locked_flags);
   auto *blk=MemPagTake(bp,pags,align==CMemPagAlign::None ? 0 : PAGE_4K_MASK);
-  if (!blk && align==CMemPagAlign::StackEnd)
-    blk = MemPagTake(bp, pags, 0);
   if (blk)
     bp->used_u8s += uint64_t{blk->pags} << MEM_PAG_BITS;
   return blk;

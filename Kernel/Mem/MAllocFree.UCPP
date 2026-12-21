@@ -94,8 +94,8 @@ static CMemUsed *MAllocSmall(size_t size, CHeapCtrl *hc)
                                       unused->size);
 }
 
-static uint8_t *MAllocSize(size_t size,CHeapCtrl *hc,bool align_end,
-                           const uintptr_t *frame=nullptr,bool dedicated_page=false)
+static uint8_t *MAllocSize(size_t size,CHeapCtrl *hc,
+                          const uintptr_t *frame=nullptr,bool dedicated_page=false)
 {
   if (!hc)
     return nullptr;
@@ -113,8 +113,7 @@ static uint8_t *MAllocSize(size_t size,CHeapCtrl *hc,bool align_end,
     if (dedicated_page || size >= MEM_HEAP_HASH_SIZE) {
       const auto pags=dedicated_page ? MEM_PAG_4K_SIZE>>MEM_PAG_BITS :
           (size+sizeof(CMemBlk)+MEM_PAG_SIZE-1)>>MEM_PAG_BITS;
-      const auto align=dedicated_page ? CMemPagAlign::PageEnd :
-          align_end ? CMemPagAlign::StackEnd : CMemPagAlign::None;
+      const auto align=dedicated_page ? CMemPagAlign::PageEnd:CMemPagAlign::None;
       auto *blk=MemPagTaskAlloc(pags,hc,align);
       if (!blk)
         return nullptr;
@@ -139,7 +138,7 @@ static uint8_t *MAllocSize(size_t size,CHeapCtrl *hc,bool align_end,
 
 uint8_t *MAlloc(size_t size, CHeapCtrl *hc)
 {
-  return MAllocSize(size, hc, false);
+  return MAllocSize(size,hc);
 }
 
 // Reserve a full 4 KiB page and report the ordinary small-block size.
@@ -147,17 +146,12 @@ uint8_t *MAllocDedicatedPage(size_t size,CHeapCtrl *hc)
 {
   if (size > MEM_HEAP_HASH_SIZE-sizeof(CMemUsed)-8)
     return nullptr;
-  return MAllocSize(size,hc,false,nullptr,true);
-}
-
-uint8_t *MAllocStack(size_t size, CHeapCtrl *hc)
-{
-  return MAllocSize(size, hc, true);
+  return MAllocSize(size,hc,nullptr,true);
 }
 
 static uint8_t *CAllocWithFrame(size_t size,CHeapCtrl *hc,const uintptr_t *frame)
 {
-  auto *ptr=MAllocSize(size,hc,false,frame);
+  auto *ptr=MAllocSize(size,hc,frame);
   if (ptr)
     MemSet(ptr, 0, size);
   return ptr;
@@ -178,7 +172,7 @@ static uint8_t *MAllocAlignedWithFrame(size_t size,size_t alignment,CHeapCtrl *h
   if (reserve < sizeof(int64_t) || reserve > INT64_MAX || size > SIZE_MAX - reserve)
     return nullptr;
   const size_t extra = reserve;
-  auto *ptr=MAllocSize(size+extra,hc,false,frame);
+  auto *ptr=MAllocSize(size+extra,hc,frame);
   if (!ptr)
     return nullptr;
   uintptr_t base = reinterpret_cast<uintptr_t>(ptr);
@@ -287,7 +281,7 @@ static uint8_t *AllocOrThrow(uint8_t *ptr)
 
 extern "C" uint8_t *MAllocOrThrowCpp(size_t size,void *mem_task,const uintptr_t *frame)
 {
-  return AllocOrThrow(MAllocSize(size,MemTaskHeap(mem_task),false,frame));
+  return AllocOrThrow(MAllocSize(size,MemTaskHeap(mem_task),frame));
 }
 
 extern "C" uint8_t *AMAllocOrThrowCpp(size_t size,const uintptr_t *frame)
@@ -327,7 +321,7 @@ extern "C" uint8_t *MAllocIdentFromHolyC(const void *src,void *mem_task,
   if (!src)
     return nullptr;
   size_t size = MSize(src);
-  auto *ptr=MAllocSize(size,MemTaskHeap(mem_task),false,frame);
+  auto *ptr=MAllocSize(size,MemTaskHeap(mem_task),frame);
   if (ptr)
     MemCpy(ptr, src, size);
   return ptr;
@@ -363,7 +357,7 @@ static char *StrNewWithFrame(const char *src,CHeapCtrl *hc,const uintptr_t *fram
   if (!src)
     src = "";
   size_t size = StrLen(src) + 1;
-  auto *ptr=MAllocSize(size,hc,false,frame);
+  auto *ptr=MAllocSize(size,hc,frame);
   if (ptr)
     MemCpy(ptr, src, size);
   return reinterpret_cast<char *>(ptr);
