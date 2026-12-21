@@ -47,6 +47,7 @@ MousePortProbe
 KeyboardCommandProbe
 DefaultHeapPoolProbe
 HeapLogProbe
+HeapExhaustProbe
 MemoryReportProbe
 ODEImportProbe
 PromptCompilerProbe

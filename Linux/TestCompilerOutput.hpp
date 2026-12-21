@@ -582,6 +582,7 @@ constexpr char register_immediate_output[]=
 constexpr std::string_view keyboard_command_exceptions[]{""};
 constexpr std::string_view define_entry_exceptions[]{"UndefDef"};
 constexpr std::string_view lex_compiler_exception[]{"Compiler"};
+constexpr std::string_view heap_exhaust_exceptions[]{"OutMem","OutMem","OutMem","OutMem","OutMem","OutMem"};
 constexpr CTextProbe processor_services_probes[]{
     {"config-globals", "/ConfigGlobalsProbe.HC", "/ConfigGlobalsProbe.BIN.Z",
      "Config globals ", "DONE", "Config globals 7F DONE\n"},
@@ -654,6 +655,8 @@ constexpr CTextProbe processor_services_probes[]{
      "Default heap pool ", "DONE", "Default heap pool 7 DONE\n"},
     {"heap-log", "/HeapLogProbe.HC", "/HeapLogProbe.BIN.Z",
      "Heap log ", "DONE", "Heap log 7F DONE\n"},
+    {"heap-exhaust", "/HeapExhaustProbe.HC", "/HeapExhaustProbe.BIN.Z",
+     "Heap exhaustion ", "DONE", "Heap exhaustion FF DONE\n",heap_exhaust_exceptions},
     {"memory-report", "/MemoryReportProbe.HC", "/MemoryReportProbe.BIN.Z",
      "Memory report ", "DONE", "Memory report FF DONE\n"},
     {"ode-imports", "/ODEImportProbe.HC", "/ODEImportProbe.BIN.Z",
@@ -786,6 +789,8 @@ constexpr CTextProbe processor_services_reference_probes[]{
     {"default-heap-pool", "/DefaultHeapPoolProbe.HC", "",
      "Default heap pool ", "DONE", "Default heap pool 7 DONE\n"},
     {"heap-log", "/HeapLogProbe.HC", "", "Heap log ", "DONE", "Heap log 7F DONE\n"},
+    {"heap-exhaust", "/HeapExhaustProbe.HC", "",
+     "Heap exhaustion ", "DONE", "Heap exhaustion FF DONE\n",heap_exhaust_exceptions},
     {"memory-report", "/MemoryReportProbe.HC", "", "Memory report ", "DONE",
      "Memory report FF DONE\n"},
     {"prompt-compiler", "/PromptCompilerProbe.HC", "",
