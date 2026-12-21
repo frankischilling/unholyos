@@ -4,6 +4,20 @@
 
 constexpr uint64_t ATA_LBA28_SECTORS=1ULL<<28,ATA_LBA48_SECTORS=1ULL<<48;
 
+// ATAPIReadBlks and DVDImageRead give each timed attempt a fresh deadline.
+template <class Read>
+bool ATAPIReadRetry(uint32_t sectors,Read read)
+{
+  for (unsigned retry=3;retry;retry--)
+    if (read(7000+uint64_t(sectors)*4))
+      return true;
+  return read(0);
+}
+
+struct CBlkDev;
+extern "C" bool ATAPIReadBlks2Cpp(CBlkDev &bd,uint64_t timeout,uint8_t *buf,
+                                  uint64_t native_blk,int64_t cnt,uint8_t lock);
+
 // Kernel/BlkDev/DskATA.HC counts complete 512-byte blocks in each data phase.
 template <class Available,class Output>
 void ATAPIWriteData(uint8_t *buf,int64_t bytes,Available available,Output output)

@@ -4,16 +4,19 @@
 #include <cstdlib>
 
 static void WriteQemuDiskFault(const fs::path &path, const char *event,
-                               uint64_t sector, bool once,const char *iotype=nullptr)
+                               uint64_t sector,bool once,const char *iotype=nullptr,
+                               unsigned errors=1)
 {
   std::ofstream config(path);
-  config << "[inject-error]\n"
-         << "event = \"" << event << "\"\n"
-         << "errno = \"" << EIO << "\"\n"
-         << "sector = \"" << sector << "\"\n"
-         << "once = \"" << (once ? "on" : "off") << "\"\n";
-  if (iotype)
-    config << "iotype = \"" << iotype << "\"\n";
+  for (unsigned i=0;i<errors;i++) {
+    config << "[inject-error]\n"
+           << "event = \"" << event << "\"\n"
+           << "errno = \"" << EIO << "\"\n"
+           << "sector = \"" << sector << "\"\n"
+           << "once = \"" << (once ? "on" : "off") << "\"\n";
+    if (iotype)
+      config << "iotype = \"" << iotype << "\"\n";
+  }
   config.close();
   Check(bool(config), "Could not write ATA fault configuration");
 }
@@ -54,6 +57,8 @@ class CMonitor
   };
 
 public:
+  const bool optical_errors;
+
   static CMonitor EmptyPrimaryDVD(const char *qemu,const fs::path &iso,const fs::path &dir)
   {
     return CMonitor(qemu,iso,dir,"pc","512",false,{},false,true,false,{},"1",{},
@@ -66,7 +71,8 @@ public:
            bool allow_reboot=false, const fs::path &disk_fault={},
            const char *cpus="1", const fs::path &optical_fault={},
            bool serial_socket=false, bool paste_socket=false,bool empty_primary=false)
-      : sockets(debugcon || serial_socket || paste_socket),deadline(Clock::now() + 30s)
+      : optical_errors(!optical_fault.empty()),sockets(debugcon || serial_socket || paste_socket),
+        deadline(Clock::now()+30s)
   {
     std::string image = iso.empty() ? std::string{} : fs::absolute(iso).string();
     std::string optical = optical_fault.empty()

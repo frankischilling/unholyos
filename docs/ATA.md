@@ -47,6 +47,35 @@ reads. The virtual DVD is read-only. A completed sync or close command
 checks the busy flag and stack cleanup. Recording a disc requires
 separate testing with writable media.
 
+## DVD identification and retries
+
+On DVD startup, `BootDVDProbe` in `Kernel/BlkDev/DskATAId.UCPP` reads
+`sys_boot_blk` and takes the 512-byte offset from the high half of
+`sys_boot_src`. It compares the kernel timestamp there with
+`sys_compile_time`. Each of the two attempts issues one sector read
+with a seven-second timeout, as in Terry A. Davis's `DskATAId.HC`.
+`BootRAM` replaces the running kernel header. That path uses the
+original DVD values saved in `CRAMBoot` to find the disc again.
+
+`make test-ata-report` runs `BootDVDProbe.HC` on an IDE DVD. The probe
+changes one boot value at a time and restores all three. A match takes
+one sector read and each mismatch takes two. The test checks both the
+return value and the change in `blkdev.read_cnt`, in 512-byte blocks.
+
+For normal IDE DVD reads, `ATAPIReadBlks` in `DskATA.HC` and
+`DVDImageRead` in `DskCDDVD.HC` allow three timed attempts. Each gets
+seven seconds plus four milliseconds per native sector. The fourth
+attempt has no deadline. The native PIO path still detects explicit
+controller errors and avoids caching failed reads. During early startup
+it also bounds timed polling when only the interrupt-driven PIT is
+available.
+
+`make test-disc-packets` checks the timeout sequence for one sector,
+a full batch and a batch with read-ahead. `make test-atapi-retry-read`
+injects three one-shot read errors at the same dictionary sector.
+The test checks QEMU's failure count and compares the recovered 2,048
+bytes with the ISO.
+
 ## Reproduce the checks
 
 `make -j4 test-ata-whole-device` runs HolyC programs on private

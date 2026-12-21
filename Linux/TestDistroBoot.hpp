@@ -424,6 +424,8 @@ static void VerifyAtapiRetry(CCharacterGraphicsTest &test, const Bytes &disc,
                               uint64_t fault_block)
 {
   constexpr auto blocks = DVD_BLK_SIZE / BLK_SIZE;
+  // TempleOS waits out all three deadlines before the final READ(12).
+  test.vm.ResetDeadline(90s);
   test.cmd("WinMax;AutoComplete(0);");
   test.cmd(std::string(R"(CFile *dvd_file=FOpen("::/Adam/AutoComplete/)") +
            name + R"(","r");)");
@@ -431,11 +433,11 @@ static void VerifyAtapiRetry(CCharacterGraphicsTest &test, const Bytes &disc,
   test.cmd("I64 dvd_ok=dvd_file && FBlkRead(dvd_file,dvd_data," +
            std::to_string(fault_block - first) + "," + std::to_string(blocks) + ");");
   test.cmd(R"("DVDREAD %X %X %X\n",dvd_data,&dvd_ok,dvd_file;)");
-  const auto fields = test.addresses("DVDREAD ", {DVD_BLK_SIZE, 8, sizeof(CFile)});
+  const auto fields = test.addresses("DVDREAD ", {DVD_BLK_SIZE, 8, sizeof(CFile)},2000);
   const auto stats = test.vm.Command(R"({"execute":"query-blockstats"})");
   Check(std::regex_search(stats, std::regex(
-            R"("failed_rd_operations"\s*:\s*[1-9][0-9]*)")),
-        "QEMU did not report the injected optical read error");
+            R"("failed_rd_operations"\s*:\s*3\b)")),
+        "QEMU did not report three failed optical reads");
   Check(ReadPhysical<1>(test.vm, fields[1])[0] == 1,
         "ATAPI did not recover the interrupted DVD read");
   const auto capture = test.dir / "dvd-read.bin";
@@ -449,7 +451,7 @@ static void VerifyAtapiRetry(CCharacterGraphicsTest &test, const Bytes &disc,
             std::equal(actual.begin(), actual.end(), disc.begin() + fault_block * BLK_SIZE),
         "ATAPI retry returned different DVD bytes");
   test.cmd("FClose(dvd_file);Free(dvd_data);");
-  std::cout << "Recovered an ATAPI read error and verified the DVD sector\n";
+  std::cout << "Recovered three ATAPI read errors and verified the DVD sector\n";
 }
 
 #include "TestHomeDefaultTools.hpp"
@@ -883,11 +885,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     uint64_t first = 0, fault_block = 0;
     const auto *dictionary = reference ? "ACDefs.DATA.Z" : "ACDefs.DATA";
     if (mode.starts_with("--atapi-retry-read")) {
-      optical_fault = dir / "optical-error.conf";
       disc = FileRead(media);
       first = DictionaryExtent(disc, dictionary);
       fault_block = (first + 4096 + 3) & ~uint64_t(3);
-      WriteQemuDiskFault(optical_fault, "read_aio", fault_block, true);
+      optical_fault=dir/"optical-error.conf";
+      WriteQemuDiskFault(optical_fault,"read_aio",fault_block,true,nullptr,3);
     }
     const bool supplemental_install=mode=="--supplemental-install";
     const bool supplemental_raw=mode.starts_with("--supplemental-raw");

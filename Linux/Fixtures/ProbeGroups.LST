@@ -18,6 +18,7 @@ ATAIdentifyProbe
 ATACapacityProbe
 ATACommandProbe
 ATAPITrackProbe
+BootDVDProbe
 
 FATEntryProbe
 FATRecordProbe

@@ -3,6 +3,7 @@
 #include "../BootEFI.UHPP"
 #include "../PCIBIOS.UHPP"
 #include "DskAHCI.UHPP"
+#include "DskATA.UHPP"
 #include "../SerialDev/KUSBStorage.UHPP"
 
 extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);
@@ -17,14 +18,19 @@ extern "C" bool BootDVDProbe(CBlkDev &bd)
     if (ATAPIStartStop(bd,true)) {
       PutS(" Started");
       uint8_t sector[DVD_BLK_SIZE];
-      unsigned shift=SYS_RAM_BOOT.dvd_src>>16;
+      // BootRAM replaces the live header but retains the original DVD identity.
+      const bool ram=uint16_t(SYS_BOOT_SRC)==BOOT_SRC_RAM;
+      unsigned shift=(ram?SYS_RAM_BOOT.dvd_src:SYS_BOOT_SRC)>>16;
+      uint32_t blk=ram?SYS_RAM_BOOT.dvd_blk:SYS_BOOT_BLK;
       if (shift<DVD_BLK_SIZE/BLK_SIZE)
         for (unsigned retry=0;retry<2;retry++) {
-          if (ATAPIReadBlks2(bd,sector,SYS_RAM_BOOT.dvd_blk,1)) {
-            uint64_t compile_time;
-            __builtin_memcpy(&compile_time,sector+shift*BLK_SIZE+offsetof(CKernel,compile_time),
-                             sizeof(compile_time));
-            if (compile_time==SYS_RAM_BOOT.dvd_compile_time) {
+          auto timeout=F64AddBits(tSCpp(),__builtin_bit_cast(uint64_t,7.0));
+          if (ATAPIReadBlks2Cpp(bd,timeout,sector,blk,1,false)) {
+            auto *stamp=sector+shift*BLK_SIZE+offsetof(CKernel,compile_time);
+            uint64_t compile_time,expected;
+            __builtin_memcpy(&compile_time,stamp,sizeof(compile_time));
+            __builtin_memcpy(&expected,SYS_COMPILE_TIME,sizeof(expected));
+            if (compile_time==(ram?SYS_RAM_BOOT.dvd_compile_time:expected)) {
               PutS(" Found\n");
               return true;
             }

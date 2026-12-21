@@ -10,7 +10,9 @@ constexpr CTextProbe ata_report_probes[]{
     {"ata-command", "/ATACommandProbe.HC", "", "ATA command ",
      "DONE", "ATA command FFF FF FF 7F DONE\n", {}, true},
     {"ata-track", "/ATAPITrackProbe.HC", "", "ATA track ",
-     "DONE", "ATA track 3F F DONE\n", {}, true}};
+     "DONE", "ATA track 3F F DONE\n", {}, true},
+    {"boot-dvd-probe", "/BootDVDProbe.HC", "", "DVD identity ",
+     "DONE", "DVD identity 1F DONE\n", {}, true}};
 
 static int TestATAReport(int argc, char **argv, bool reference)
 {
