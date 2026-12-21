@@ -407,8 +407,32 @@ static CBlkDev *FImagePrefixDevice(const CFile &f)
   return nullptr;
 }
 
+// On protected media, only deletion or preallocation writes during FOpen.
+// A new empty stream can stay open until its caller commits the directory.
+static bool FOpenProtected(CFile &f,bool update,int64_t cnt,uint64_t &error)
+{
+  if (!update) {
+    DelChecked(f.de.full_name,false,false,false,&error);
+    if (error) return false;
+  }
+  auto *dirc=DirContextNewCpp(f.de.full_name,false,false,false);
+  if (!dirc) return false;
+  bool okay=StrLen(dirc->mask)<sizeof(f.de.name);
+  if (okay) {
+    StrCpyCpp(f.de.name,dirc->mask);
+    f.flags|=FF_NEW_FILE;
+    if (cnt>0) {
+      uint64_t clusters=(uint64_t(cnt)+f.dv->spc-1)/f.dv->spc;
+      error=f.dv->fs_type==FSt_REDSEA?RedSeaProtectedAlloc(*f.dv,clusters):
+          FAT32ProtectedAlloc(*f.dv,0,clusters,f.flags&FF_CONTIGUOUS);
+    }
+  }
+  DirContextDelCpp(dirc,!error);
+  return okay && !error;
+}
+
 CFile *FOpenChecked(const char *filename,const char *flags,int64_t cnt,
-                    bool dvd_align,uint64_t &error)
+                    bool dvd_align,uint64_t &error,bool guest)
 {
   error=0;
   if (!filename || !flags)
@@ -458,7 +482,8 @@ CFile *FOpenChecked(const char *filename,const char *flags,int64_t cnt,
       return f;
     }
   }
-  if (write && (!WritableFS(*f->dv) || DrvHasImageDependents(*f->dv) ||
+  bool protect=write && guest && FileWriteProtected(*f->dv);
+  if (write && ((!protect && !WritableFS(*f->dv)) || DrvHasImageDependents(*f->dv) ||
                 f->de.full_name)) {
     Free(full_name);
     FDel(f);
@@ -482,7 +507,10 @@ CFile *FOpenChecked(const char *filename,const char *flags,int64_t cnt,
     return f;
   }
   f->de.full_name = full_name;
-  if (write) {
+  if (protect) {
+    if (FOpenProtected(*f,FFlag(flags,'+'),cnt,error))
+      return f;
+  } else if (write) {
     bool prepared=f->dv->fs_type==FSt_FAT32?
       FAT32StreamPrepare(*f,full_name+2,cnt):
       RedSeaStreamPrepare(*f->dv,full_name+2,f->de,cnt,dvd_align);
@@ -513,7 +541,7 @@ extern "C" CFile *FOpenGuestCpp(const char *filename,const char *flags,int64_t c
   // DskCFile.HC raises after selecting the drive or checking contiguity.
   // Native callers need a failure result so they can release their resources.
   uint64_t error=0;
-  auto *f=FOpenChecked(filename,flags,cnt,false,error);
+  auto *f=FOpenChecked(filename,flags,cnt,false,error,true);
   if (error)
     RaiseHolyC(error);
   return f;
@@ -778,15 +806,27 @@ static uint64_t FBlkWrite2(CFile *f,const uint8_t *buf,int64_t blk,int64_t cnt,
         !BlkDevWriteBytes(*bd,buf,uint64_t(blk)*BLK_SIZE,size_t(cnt)*BLK_SIZE))
       return false;
   } else if (f->dv->fs_type==FSt_FAT32 && !(f->flags&FF_CONTIGUOUS)) {
-    if (!WritableFS(*f->dv) || !FAT32StreamEnsure(*f,uint64_t(blk)+cnt,true))
+    bool protect=guest && FileWriteProtected(*f->dv);
+    if (!protect && !WritableFS(*f->dv))
+      return false;
+    if (!protect && !FAT32StreamEnsure(*f,uint64_t(blk)+cnt,true))
       return false;
     int64_t spc=f->dv->spc;
     for (int64_t pos=blk,left=cnt;left;) {
+      // FBlkWrite fills the current buffer before requesting another
+      // cluster. A protected allocation leaves that buffer dirty.
+      if (protect) {
+        uint64_t error=0;
+        if (!FAT32StreamEnsure(*f,uint64_t(pos)+1,true,&error)) {
+          if (error) RaiseHolyC(error);
+          return false;
+        }
+      }
       int64_t c, offset = pos % spc, n = spc - offset;
       if (n>left) n=left;
       if (FAT32StreamCluster(*f, pos / spc, c, false))
         return false;
-      if (!offset && left>=2*spc && f->clus!=c) {
+      if (!protect && !offset && left>=2*spc && f->clus!=c) {
         if (!FFlush(f,false,guest)) return false;
         const auto written=FAT32StreamWriteRun(*f->dv,c,buf,left);
         if (written<0) return false;
@@ -798,8 +838,9 @@ static uint64_t FBlkWrite2(CFile *f,const uint8_t *buf,int64_t blk,int64_t cnt,
       MemCpy(f->clus_buf+offset*BLK_SIZE,buf,n*BLK_SIZE);
       f->flags|=FF_BUF_DIRTY;
       buf+=n*BLK_SIZE;pos+=n;left-=n;
-      if (pos*int64_t(BLK_SIZE)>f->de.size) f->de.size=pos*BLK_SIZE;
     }
+    const int64_t size=(blk+cnt)*int64_t(BLK_SIZE);
+    if (size>f->de.size) f->de.size=size;
   } else {
     int64_t start=blk;
     if (f->dv->fs_type==FSt_FAT32 && !guest &&

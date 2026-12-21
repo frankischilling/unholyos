@@ -601,6 +601,18 @@ static uint32_t FAT32AllocClus(CDrv &dv,uint32_t tail,uint64_t count,bool contig
   return first;
 }
 
+// Use the same FAT selection and link updates as ClusAlloc. The failed
+// flush leaves the attempted links visible through cur_fat_blk.
+uint64_t FAT32ProtectedAlloc(CDrv &dv,uint32_t tail,uint64_t count,bool contiguous)
+{
+  CDiskLock lock(dv);
+  if (!FileWriteProtected(dv)) return 0x767244; // Drv
+  uint64_t error=DrvFATBlkFlush(dv,3);
+  if (!error)
+    FAT32AllocClus(dv,tail,count,contiguous,&error);
+  return error?error:0x767244;
+}
+
 static bool FAT32FreeClus(CDrv &dv,uint32_t c,uint64_t *guest_error=nullptr)
 {
   if (dv.fat_blk_dirty&1) return false;
@@ -1618,7 +1630,10 @@ extern "C" int64_t FAT32FilesDelCpp(CDrv *dv,const char *cur_dir,const char *mas
 {
   if (!dv || dv->fs_type!=FSt_FAT32 || !cur_dir || !mask)
     return 0;
-  return FAT32FilesDel(*dv,cur_dir,mask,flags,del_dir,print_msg);
+  uint64_t error=0;
+  auto res=FAT32FilesDel(*dv,cur_dir,mask,flags,del_dir,print_msg,&error);
+  if (error) RaiseHolyC(error);
+  return res;
 }
 
 extern "C" CDirEntry *FAT32FilesFindCpp(const char *mask,uint64_t flags,
@@ -1714,7 +1729,7 @@ bool FAT32StreamCommit(CFile &f,const char *path)
 
 // Validate the chain before accessing it. When extending, allocate and zero
 // the entire new tail before attaching it to an existing file.
-bool FAT32StreamEnsure(CFile &f,uint64_t blocks,bool grow)
+bool FAT32StreamEnsure(CFile &f,uint64_t blocks,bool grow,uint64_t *error)
 {
   auto &dv=*f.dv;
   if (blocks>(uint64_t(UINT32_MAX)+!grow*(BLK_SIZE-1))/BLK_SIZE || f.de.clus<0 ||
@@ -1732,6 +1747,10 @@ bool FAT32StreamEnsure(CFile &f,uint64_t blocks,bool grow)
   } else if (f.de.size) return false;
   if (uint64_t(f.de.size)>count*dv.spc*BLK_SIZE) return false;
   if (need<=count) return true;
+  if (error && grow && FileWriteProtected(dv)) {
+    *error=FAT32ProtectedAlloc(dv,tail,tail?need-count:1,false);
+    return false;
+  }
   if (!grow || (f.flags&FF_CONTIGUOUS) || !FAT32Writable(dv)) return false;
   c=FAT32AllocClus(dv,0,need-count,false);
   if (!c) return false;
@@ -1865,9 +1884,10 @@ bool FAT32StreamExtent(const CFile &f,uint64_t end)
 extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);
 
 int64_t FAT32FilesDel(CDrv &dv,const char *cur_dir,const char *mask,uint64_t flags,
-                      bool del_dir,bool print_msg)
+                      bool del_dir,bool print_msg,uint64_t *error)
 {
-  if (!FAT32Writable(dv)) return 0;
+  bool protect=error && FileWriteProtected(dv);
+  if (!protect && !FAT32Writable(dv)) return 0;
   CDiskLock lock(dv);
   uint64_t dir,size;
   if (!Name2DirClus(dv,cur_dir,StrLen(cur_dir),dir)) return 0;
@@ -1875,14 +1895,19 @@ int64_t FAT32FilesDel(CDrv &dv,const char *cur_dir,const char *mask,uint64_t fla
   FAT32Walk(dv,dir,[&](const CRedSeaDirEntry &de,const CFATDirPos &pos) {
     bool is_dir=de.attr&RS_ATTR_DIR;
     if (de.name[0]=='.' || (!del_dir && is_dir) ||
-        !FilesFindMatch(de.name,mask,flags) || !FAT32ChainSafe(dv,de.clus,dir)) return 0;
-    // Like RedSeaFilesDel, release just this chain. DelTree visits children first.
-    if (!FAT32RemoveEntry(dv,pos) || !FAT32FreeClus(dv,de.clus)) return -1;
-    if (!is_dir) res++;
+        !FilesFindMatch(de.name,mask,flags)) return 0;
+    if (!protect && !FAT32ChainSafe(dv,de.clus,dir)) return 0;
     if (print_msg) {
       uint64_t arg=reinterpret_cast<uintptr_t>(de.name);
       PrintCpp("Del %s\n",1,&arg);
     }
+    if (protect) {
+      *error=0x7665446B6C42; // BlkDev
+      return -1;
+    }
+    // Like RedSeaFilesDel, release just this chain. DelTree visits children first.
+    if (!FAT32RemoveEntry(dv,pos) || !FAT32FreeClus(dv,de.clus)) return -1;
+    if (!is_dir) res++;
     return 0;
   },size);
   return res;

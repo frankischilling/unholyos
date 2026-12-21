@@ -1592,7 +1592,7 @@ constexpr CTextProbe task_queue_smp[]{
 constexpr std::string_view fat_reject_exceptions[]{"BlkDev"};
 constexpr CTextProbe fat_reject_probe{
     "fat32-reject","/Fat32RejectProbe.HC","","FAT32 reject probe ","1F",
-    "Make Directory:C:/NEW\nFAT32 reject probe 1F\n",fat_reject_exceptions};
+    "Del FRAG.BIN\nMake Directory:C:/NEW\nFAT32 reject probe 1F\n",dir_write_exceptions};
 constexpr std::string_view fat_whole_exceptions[]{"FUF","FUF"};
 constexpr std::string_view fat_walk_exceptions[]{"BlkDev","Drv","Drv"};
 constexpr std::string_view fat_chain_exceptions[]{"BlkDev","BlkDev","BlkDev"};
@@ -1718,6 +1718,9 @@ constexpr CTextProbe storage_lifecycle_probes[]{
      "Resident file native ", "Resident file native F\n", {}, true}};
 
 constexpr std::string_view whole_extent_exceptions[]{"Compress","Compress","Compress","Compress"};
+constexpr std::string_view stream_open_exceptions[]{
+    "BlkDev","BlkDev","BlkDev","BlkDev","BlkDev","BlkDev","Drv","BlkDev",
+    "BlkDev","BlkDev","BlkDev","BlkDev","BlkDev","BlkDev","BlkDev","BlkDev"};
 constexpr CTextProbe fat_sector_cache_probes[]{
     {"fat-pending", "/FatPendingProbe.HC", "", "FAT pending ", "DONE",
      "FAT pending FF DONE\n", fat_reject_exceptions, true},
@@ -1729,6 +1732,8 @@ constexpr CTextProbe fat_sector_cache_probes[]{
      "Directory scan lock ", "Directory scan lock 7\n", {}, true},
     {"fat-whole-file-extent", "/Fat32WholeExtentProbe.HC", "", "FAT whole file extent ",
      "FAT whole file extent ", "FAT whole file extent 7FFF\n", whole_extent_exceptions, true},
+    {"stream-open", "/StreamOpenProbe.HC", "", "Stream open ", "DONE",
+     "Stream open 7FFFF 7FFFF DONE\n",stream_open_exceptions,true},
     {"fat-sector-native", "/FatSectorCacheNativeProbe.HC", "",
      "FAT sector native ", "FAT sector native ", "FAT sector native 7F\n", {}, true}};
 

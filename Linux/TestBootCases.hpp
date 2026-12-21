@@ -115,7 +115,7 @@ static void VerifyGuestISO(const char *qemu, CMonitor &vm,
     Check(boot.find("UnholyOS: FIFO heap cleanup 0x0000000000000001") !=
           std::string::npos, "FIFO allocations leaked");
     CheckTimeClockOutput(boot);
-    CheckProgramOutput(boot, "/FileOperationsProbe.HC", file_operations_output, '1');
+    CheckTextProbes(boot,file_operations_probes);
     CheckProgramOutput(boot, "/MemberMetaProbe.HC", "Member metadata 7F\n", '1');
     CheckProgramOutput(boot, "/ClassMeta.HC", class_meta_output, '1');
     CheckProgramOutput(boot, "/MemSetProbe.HC", "Memory set probe 3FF\n", '1');
@@ -341,7 +341,7 @@ static void TestBoot(const char *qemu, const fs::path &iso,
       Check(output.find("UnholyOS: FIFO heap cleanup 0x0000000000000001") !=
             std::string::npos, "FIFO allocations leaked");
       CheckTimeClockOutput(output);
-      CheckProgramOutput(output, "/FileOperationsProbe.HC", file_operations_output, '1');
+      CheckTextProbes(output,file_operations_probes);
       CheckProgramOutput(output, "/MemberMetaProbe.HC", "Member metadata 7F\n", '1');
       CheckProgramOutput(output, "/ClassMeta.HC", class_meta_output, '1');
       CheckProgramOutput(output, "/MemSetProbe.HC", "Memory set probe 3FF\n", '1');

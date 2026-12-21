@@ -104,16 +104,23 @@ extern "C" uint64_t CopySingleCpp(const char *f1,const char *f2)
   return res;
 }
 
-static int64_t DelChecked(const char *mask,uint8_t make_mask,
-                          uint8_t del_dir,uint8_t print_msg,bool *bad_drive)
+int64_t DelChecked(const char *mask,uint8_t make_mask,uint8_t del_dir,
+                   uint8_t print_msg,uint64_t *error)
 {
-  int64_t res = 0;
-  if (auto *dirc = DirContextNewChecked(mask,make_mask,false,false,bad_drive)) {
-    res = dirc->dv->fs_type==FSt_FAT32?
-        FAT32FilesDel(*dirc->dv,CurrentTask()->cur_dir,dirc->mask,0,del_dir,print_msg):
-        RedSeaFilesDel(*dirc->dv,CurrentTask()->cur_dir,dirc->mask,0,del_dir,print_msg);
-    DirContextDelCpp(dirc, true);
+  bool bad_drive=false;
+  if (error) *error=0;
+  auto *dirc=DirContextNewChecked(mask,make_mask,false,false,error?&bad_drive:nullptr);
+  if (!dirc) {
+    if (bad_drive) *error=0x767244; // Drv
+    return 0;
   }
+  auto &dv=*dirc->dv;
+  auto *dir=CurrentTask()->cur_dir;
+  auto res=dv.fs_type==FSt_FAT32?
+      FAT32FilesDel(dv,dir,dirc->mask,0,del_dir,print_msg,error):
+      RedSeaFilesDel(dv,dir,dirc->mask,0,del_dir,print_msg,error);
+  // A failed directory write exits Del before it restores the caller.
+  DirContextDelCpp(dirc,!error || !*error);
   return res;
 }
 
@@ -126,9 +133,9 @@ extern "C" int64_t DelCpp(const char *mask,uint8_t make_mask,
 extern "C" int64_t DelGuestCpp(const char *mask,uint8_t make_mask,
                                 uint8_t del_dir,uint8_t print_msg)
 {
-  bool bad_drive=false;
-  auto res=DelChecked(mask,make_mask,del_dir,print_msg,&bad_drive);
-  if (bad_drive)
-    RaiseHolyC(0x767244); // Drv
+  uint64_t error;
+  auto res=DelChecked(mask,make_mask,del_dir,print_msg,&error);
+  if (error)
+    RaiseHolyC(error);
   return res;
 }
