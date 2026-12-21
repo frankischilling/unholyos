@@ -49,3 +49,41 @@ static void CheckDirectCallers(std::string_view doc)
   Check(doc.find("WARNING:")==doc.npos && doc.find("ERROR:")==doc.npos,
         "Unexpected diagnostic after global label resolution");
 }
+
+static void CheckLabelCallers(std::string_view doc)
+{
+  constexpr auto direct="&COCDel &LCDelete &LCQueue &LabelCallerProbe"sv;
+  CheckCompilerDiagnostic(doc,direct,"Unused label lc_asm\n");
+  CheckCompilerDiagnostic(doc,"&LexWarn &COCDel &LCDelete &LCQueue","Unused label at \"test\" ");
+  CheckCompilerDiagnostic(doc,direct,"Undefined goto label lc_last\n",true);
+  CheckCompilerDiagnostic(doc,"&LexExcept &COCDel &LCDelete &LCQueue",
+                          "Undefined goto label at \"test\" ",true);
+
+  constexpr auto del="&COCDel COCCompile PrsFun PrsGlblVarLst"sv;
+  constexpr auto warn="&LexWarn &COCDel COCCompile PrsFun"sv;
+  CheckCompilerDiagnostic(doc,del,"Unused label lc_free\n");
+  CheckCompilerDiagnostic(doc,warn,"Unused label at in fun 'LCBad'.");
+  CheckCompilerDiagnostic(doc,del,"Undefined goto label lc_y\n",true);
+  CheckCompilerDiagnostic(doc,"&LexExcept &COCDel COCCompile PrsFun",
+                          "Undefined goto label at \"T:0\" ",true);
+  CheckCompilerDiagnostic(doc,"&LexExcept PrsStmt PrsStmt PrsFun",
+                          "Duplicate goto label at \"lc_d\" ",true);
+  for (const auto *name:{"lc_a","lc_b"}) {
+    CheckCompilerDiagnostic(doc,del,std::string("Unused label ")+name+"\n");
+    CheckCompilerDiagnostic(doc,warn,"Unused label at in fun 'LCGood'.");
+  }
+  const char *token="789AB";
+  for (const auto *branch:{"PrsIf","PrsWhile","PrsDoWhile","PrsFor","PrsSwitch"})
+    CheckCompilerDiagnostic(doc,std::string("&LexExcept PrsStmt ")+branch+" PrsStmt",
+                            std::string("Expecting identifier at \"INT:")+*token+++"\" ",true);
+  for (int i=0;i<2;++i)
+    CheckCompilerDiagnostic(doc,"&LexWarn PrsStmt PrsTryBlk PrsStmt",
+                            "Function should NOT return val in fun 'LCTry'.");
+  CheckCompilerDiagnostic(doc,del,"Unused label unused2\n");
+  CheckCompilerDiagnostic(doc,warn,"Unused label at in fun 'Invalid'.");
+  CheckCompilerDiagnostic(doc,del,"Undefined goto label missing2\n",true);
+  CheckCompilerDiagnostic(doc,"&LexExcept &COCDel COCCompile PrsFun",
+                          "Undefined goto label at \"T:0\" ",true);
+  Check(doc.find("WARNING:")==doc.npos && doc.find("ERROR:")==doc.npos,
+        "Unexpected diagnostic after label checks");
+}

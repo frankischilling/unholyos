@@ -592,6 +592,9 @@ static void BootFunctionReport(const CDrv &dv)
   auto *src = FileRead(dv, inputs.path_function_probe, size, heap);
   if (!src)
     return;
+  // LexExcept flushes pending messages. Exclude earlier probes' input from
+  // the compiler allocation balance.
+  FlushMsgsCpp(adam_task);
   const CBootCompilerHeaps before;
   uint64_t hash = 0, count = 0;
   bool command = false, abi = false, rejected = false;
@@ -652,6 +655,7 @@ static void BootFunctionReport(const CDrv &dv)
     for (auto *p=inputs.bad_calls;p<inputs.bad_calls+sizeof(inputs.bad_calls);p+=StrLen(p)+1)
       rejected&=reject(p);
     rejected&=reject(inputs.bad_break);
+    rejected&=reject(inputs.bad_labels) && cc.error_cnt==1 && cc.warning_cnt==1;
     adam_task->last_fun = last_fun;
     adam_task->answer = answer;
     adam_task->answer_type = answer_type;
@@ -789,7 +793,7 @@ static void BootTryReport(const CDrv &dvd, CTask &task)
   auto *ram = MountedDrive('B');
   if (!ram)
     return;
-  constexpr const char *path = "/TryProbe.BIN.Z";
+  constexpr const char *path = inputs.path_try_probe_bin_z;
   if (!BootCompileModule(inputs.path_try_probe,path))
     return;
   BootProgramStart(path);
@@ -1122,19 +1126,19 @@ static void BootCmpReport(const CDrv &dvd, CTask &task)
   SerialPutS(file || rejected ? "UnholyOS: early AOT symbols\r\n"
                              : "UnholyOS: AOT symbols isolated\r\n");
   size_t size;
-  auto *map = FileRead(*ram, "/CmpOutput.MAP.Z", size, task.data_heap);
+  auto *map = FileRead(*ram, inputs.path_cmp_output_map_z, size, task.data_heap);
   if (map) {
     BootSerialReport("AOT source map\r\n");
     SerialPutS(reinterpret_cast<const char *>(map));
     Free(map);
   }
-  BootProbeReport(*ram, task, "/CmpOutput.BIN.Z", "CmpProbeResult",
+  BootProbeReport(*ram, task, inputs.path_cmp_output_bin_z, "CmpProbeResult",
                   "AOT result");
-  BootProgramStart("/CmpPrint.BIN.Z");
-  auto *print = Load(*ram, "/CmpPrint.BIN.Z", task, LDF_JUST_LOAD);
+  BootProgramStart(inputs.path_cmp_print_bin_z);
+  auto *print = Load(*ram, inputs.path_cmp_print_bin_z, task, LDF_JUST_LOAD);
   if (print && LoadPass2(*print))
-    BootProgramFinish("/CmpPrint.BIN.Z",1);
-  BootGuestFileReport(*ram, "/CmpOutput.BIN.Z");
+    BootProgramFinish(inputs.path_cmp_print_bin_z,1);
+  BootGuestFileReport(*ram, inputs.path_cmp_output_bin_z);
 }
 
 static void BootImportReport(const CDrv &dvd, CTask &task)
@@ -1142,11 +1146,11 @@ static void BootImportReport(const CDrv &dvd, CTask &task)
   auto *ram = MountedDrive('B');
   if (!ram || !BootFileOkay(dvd, inputs.path_import_build))
     return;
-  auto *caller = Load(*ram, "/ImportCaller.BIN.Z", task, LDF_JUST_LOAD);
+  auto *caller = Load(*ram, inputs.path_import_caller_bin_z, task, LDF_JUST_LOAD);
   if (!caller || !BootPendingImport(task, "/ImportCaller", "NativeLinkAdd") ||
       !BootPendingImport(task, "/ImportCaller", "NativeLinkBias"))
     return;
-  if (!Load(*ram, "/ImportProvider.BIN.Z", task) ||
+  if (!Load(*ram, inputs.path_import_provider_bin_z, task) ||
       HashSingleTableFind("NativeLinkAdd", task.hash_table,
                           HTT_IMPORT_SYS_SYM) ||
       HashSingleTableFind("NativeLinkBias", task.hash_table,
@@ -1163,7 +1167,7 @@ static void BootImportReport(const CDrv &dvd, CTask &task)
   auto declarations = BootFileProgramReport(dvd,inputs.path_late_import_decls);
   if (!declarations.okay)
     return;
-  auto *late = Load(*ram, "/ImportLate.BIN.Z", task, LDF_JUST_LOAD);
+  auto *late = Load(*ram, inputs.path_import_late_bin_z, task, LDF_JUST_LOAD);
   if (!late || !BootPendingImport(task, "/ImportLate", "NativeLateFn") ||
       !BootPendingImport(task, "/ImportLate", "NativeLateData") ||
       !BootFileOkay(dvd, inputs.path_import_extern) ||
@@ -1178,8 +1182,8 @@ static void BootImportReport(const CDrv &dvd, CTask &task)
   if (!missing.okay && missing.exception == 0x7478456665646E55 &&
       !illegal.okay && !HashFind("BadNativeImport", task.hash_table, HTG_TYPE_MASK))
     BootSerialReport("extern and import rejection matched\r\n");
-  BootGuestFileReport(*ram, "/ImportCaller.BIN.Z");
-  BootGuestFileReport(*ram, "/ImportProvider.BIN.Z");
+  BootGuestFileReport(*ram, inputs.path_import_caller_bin_z);
+  BootGuestFileReport(*ram, inputs.path_import_provider_bin_z);
 }
 
 static void BootAsmReport(const CDrv &dvd, CTask &task)
@@ -1204,8 +1208,7 @@ static void BootAsmReport(const CDrv &dvd, CTask &task)
       !HashFind("_INLINE_ASM_REJECTED", task.hash_table, HTT_EXPORT_SYS_SYM) &&
       !HashFind("InlineAsmRejected", task.hash_table, HTT_FUN))
     BootSerialReport("asm rejected unresolved local\r\n");
-  for (const char *path="/AsmProbe.BIN.Z\0/DivByHand.BIN.Z\0"
-                        "/InlineAsmProbe.BIN.Z\0/GotoProbe.BIN.Z\0/OpcodeProbe.BIN.Z\0";
+  for (const char *path=inputs.asm_modules;
        *path;path+=StrLen(path)+1) {
     BootProgramStart(path);
     auto *module = Load(*ram, path, task, LDF_JUST_LOAD);
@@ -1301,14 +1304,14 @@ static void BootAsmBranchReport(const CDrv &dvd, CTask &task)
       !HashFind("_BRANCH_FAR_BACKWARD", task.hash_table, HTT_EXPORT_SYS_SYM))
     BootSerialReport("short branches rejected out-of-range targets\r\n");
 
-  constexpr const char *path = "/AsmBranchProbe.BIN.Z";
+  constexpr const char *path = inputs.path_asm_branch_probe_bin_z;
   auto *mod = Load(*ram, path, task, LDF_JUST_LOAD);
   if (mod && LoadPass2(*mod) && BootAsmBranchCheck(task)) {
     BootSerialReport("AOT branch values and bytes matched\r\n");
     BootGuestFileReport(*ram, path);
   }
 
-  constexpr const char *imports = "/AsmBranchImport.BIN.Z";
+  constexpr const char *imports = inputs.path_asm_branch_import_bin_z;
   mod = Load(*ram, imports, task, LDF_JUST_LOAD | LDF_SILENT);
   if (!mod)
     return;
@@ -1346,7 +1349,7 @@ static CDrv *BootCompileRunReport(const CDrv &dvd,const char *source,const char 
 
 static void BootSchedulerReport(const CDrv &dvd)
 {
-  constexpr const char *path="/SchedulerProbe.BIN.Z";
+  constexpr const char *path=inputs.path_scheduler_probe_bin_z;
   auto *ram=BootCompileRunReport(dvd,inputs.path_scheduler_probe,path);
   if (!ram)
     return;
@@ -1365,7 +1368,7 @@ static void BootSchedulerReport(const CDrv &dvd)
 
 static void BootJobReport(const CDrv &dvd)
 {
-  constexpr const char *path="/JobProbe.BIN.Z";
+  constexpr const char *path=inputs.path_job_probe_bin_z;
   if (auto *ram=BootCompileRunReport(dvd,inputs.path_job_probe,path))
     BootGuestFileReport(*ram, path);
 }
@@ -1402,18 +1405,18 @@ static void BootAsmListingReport(const CDrv &dvd, CTask &task)
   BootSerialReport("executing listing Cmp\r\n");
   auto run_level = SYS_RUN_LEVEL;
   SYS_RUN_LEVEL |= RLF_DOC;
-  bool built=BootCompileModule(path,"/AsmListingProbe.BIN.Z");
+  bool built=BootCompileModule(path,inputs.path_asm_listing_probe_bin_z);
   SYS_RUN_LEVEL = run_level;
   if (!built)
     return;
   BootSerialReport("finished listing Cmp\r\n");
-  auto *module = Load(*ram, "/AsmListingProbe.BIN.Z", task, LDF_JUST_LOAD);
+  auto *module = Load(*ram, inputs.path_asm_listing_probe_bin_z, task, LDF_JUST_LOAD);
   if (!module || !LoadPass2(*module))
     return;
   called = ExePutS(inputs.asm_values, nullptr, 0);
   if (called.okay && called.value == 42) {
     BootSerialReport("listed module returned 42\r\n");
-    BootGuestFileReport(*ram, "/AsmListingProbe.BIN.Z");
+    BootGuestFileReport(*ram, inputs.path_asm_listing_probe_bin_z);
   }
 }
 
@@ -1425,7 +1428,7 @@ static void BootFixedAsmReport(const CDrv &dvd, CTask &task)
   constexpr uint8_t payload[]{0xB8, 42, 0, 0, 0, 0xC3};
   if (!ram ||
       !RedSeaFileLookup(dvd, inputs.path_fixed_asm, false, false, fixture, prefix) ||
-      !RedSeaFileWrite(*ram, "/FixedPayload.BIN", payload, sizeof(payload), 0,
+      !RedSeaFileWrite(*ram, inputs.path_fixed_payload_bin, payload, sizeof(payload), 0,
                        0) ||
       !BootFileOkay(dvd, inputs.path_fixed_asm))
     return;
@@ -1475,17 +1478,17 @@ static void BootFixedAsmReport(const CDrv &dvd, CTask &task)
     return;
 
   size_t file_size;
-  auto *file = FileRead(*ram, "/FixedImage.BIN", file_size, task.data_heap);
+  auto *file = FileRead(*ram, inputs.path_fixed_image_bin, file_size, task.data_heap);
   if (file && file_size >= sizeof(CBinFile)) {
     reinterpret_cast<CBinFile *>(file)->patch_table_offset = file_size;
-    if (RedSeaFileWrite(*ram, "/FixedBad.BIN", file, file_size, 0, 0) &&
-        !Load(*ram, "/FixedBad.BIN", task, LDF_JUST_LOAD) &&
+    if (RedSeaFileWrite(*ram, inputs.path_fixed_bad_bin, file, file_size, 0, 0) &&
+        !Load(*ram, inputs.path_fixed_bad_bin, task, LDF_JUST_LOAD) &&
         !symbol("_FIXED_IMAGE") && !*reinterpret_cast<uint64_t *>(dest))
       BootSerialReport("rejected malformed fixed image before copying\r\n");
   }
   Free(file);
-  BootProgramStart("/FixedImage.BIN");
-  auto *mod = Load(*ram, "/FixedImage.BIN", task, LDF_JUST_LOAD);
+  BootProgramStart(inputs.path_fixed_image_bin);
+  auto *mod = Load(*ram, inputs.path_fixed_image_bin, task, LDF_JUST_LOAD);
   auto *entry = symbol("_FIXED_IMAGE");
   auto *ptr = symbol("_FIXED_PTR");
   auto *body = symbol("_FIXED_BODY");
@@ -1503,8 +1506,8 @@ static void BootFixedAsmReport(const CDrv &dvd, CTask &task)
                         &result) &&
       result == 42) {
     SerialPutS("fixed load 42\n");
-    BootProgramFinish("/FixedImage.BIN",1);
-    BootGuestFileReport(*ram, "/FixedImage.BIN");
+    BootProgramFinish(inputs.path_fixed_image_bin,1);
+    BootGuestFileReport(*ram, inputs.path_fixed_image_bin);
   }
 }
 
@@ -1520,7 +1523,7 @@ static void BootSwitchReport(const CDrv &dvd, CTask &task)
   if (!dup.okay && !HashFind("DuplicateCase", task.hash_table, HTT_FUN))
     BootSerialReport("switch rejected duplicate case\r\n");
 
-  constexpr const char *path = "/SwitchProbe.BIN.Z";
+  constexpr const char *path = inputs.path_switch_probe_bin_z;
   BootProgramStart(path);
   auto *module = Load(*ram, path, task, LDF_JUST_LOAD);
   if (!module || !LoadPass2(*module))

@@ -2,8 +2,7 @@
 #include "../Kernel/KCfg.UHPP"
 #include "../Kernel/KernelC.UHPP"
 
-extern "C" void PrintErrCpp(const char *fmt,int64_t argc,const uint64_t *argv,
-                            const uintptr_t *frame);
+extern "C" void COCDelHC();
 
 // Compiler/PrsLib.HC uses slot zero as the initial stack position.
 extern "C" void PrsPushCpp(CPrsStkABI &ps,int64_t val)
@@ -238,7 +237,21 @@ extern "C" uintptr_t COCFloatConstFindCpp(CCmpCtrl &cc,uint64_t bits)
   return reinterpret_cast<uintptr_t>(cm->addr);
 }
 
-extern "C" void COCDelCpp(CCmpCtrl &cc,CCodeCtrlABI &coc)
+static void COCUnusedLabel(CCmpCtrl &cc,const char *str,const CCmpCaller &caller)
+{
+  const auto name=reinterpret_cast<uintptr_t>(str);
+  caller.Warn("Unused label %s\n",1,&name);
+  caller.WarnLex(cc,"Unused label at ");
+}
+
+static void COCUndefinedLabel(char *str,const CCmpCaller &caller)
+{
+  const auto name=reinterpret_cast<uintptr_t>(str);
+  caller.Error("Undefined goto label %s\n",1,&name);
+  Free(str);
+}
+
+static char *COCDel(CCmpCtrl &cc,CCodeCtrlABI &coc,const CCmpCaller &caller)
 {
   char *undef=nullptr;
   QueDelCpp(reinterpret_cast<CQue *>(&coc.coc_head),false);
@@ -252,11 +265,8 @@ extern "C" void COCDelCpp(CCmpCtrl &cc,CCodeCtrlABI &coc)
         Free(undef);
         undef=cm->str;
         cm->str=nullptr;
-      } else if (!cm->use_cnt) {
-        auto name=reinterpret_cast<uintptr_t>(cm->str);
-        PrintWarnCpp("Unused label %s\n",1,&name,nullptr);
-        LexWarn(cc,"Unused label at ");
-      }
+      } else if (!cm->use_cnt)
+        COCUnusedLabel(cc,cm->str,caller);
       break;
     case CMT_JMP_TABLE: Free(cm->jmp_table); break;
     case CMT_FLOAT_CONSTS: Free(cm->float_consts); break;
@@ -273,11 +283,15 @@ extern "C" void COCDelCpp(CCmpCtrl &cc,CCodeCtrlABI &coc)
     Free(cm);
     cm=next;
   }
-  if (undef) {
-    auto name=reinterpret_cast<uintptr_t>(undef);
-    PrintErrCpp("Undefined goto label %s\n",1,&name,nullptr);
-    Free(undef);
-    LexExceptCpp(cc,"Undefined goto label at ");
+  return undef;
+}
+
+extern "C" void COCDelCpp(CCmpCtrl &cc,CCodeCtrlABI &coc)
+{
+  const auto caller=CCmpCaller::Adapter(__builtin_frame_address(0));
+  if (auto *undef=COCDel(cc,coc,caller)) {
+    COCUndefinedLabel(undef,caller);
+    caller.Except(cc,"Undefined goto label at ");
   }
 }
 
@@ -356,7 +370,17 @@ uint8_t *COCCompileLinked(CCmpCtrl &cc,int64_t *size,CDbgInfo **dbg,int64_t *typ
     task->last_fun=cc.htc.fun;
   COCHeaderPutCpp(cc,10,false);
   code_size=OptPass789ACpp(cc,regs,res,dbg);
-  COCDelCpp(cc,cc.coc);
+  const CCmpCaller del{COCDelHC,&caller};
+  if (auto *undef=COCDel(cc,cc.coc,del)) {
+    // A failed compilation never hands the image or line map to PrsFun.
+    Free(res);
+    if (dbg) {
+      Free(*dbg);
+      *dbg=nullptr;
+    }
+    COCUndefinedLabel(undef,del);
+    del.Except(cc,"Undefined goto label at ");
+  }
   if (cc.opts&OPTF_TRACE) {
     int64_t seg=aot?cc.aotc->seg_size:64;
     UnCpp(res,code_size,seg==16 || seg==64?seg:32);
@@ -513,10 +537,13 @@ uint32_t CCodeCtrl::LabelNew(uint32_t use_cnt)
 
 CCodeLabel *CCodeCtrl::GoToLabelFind(const char *name, bool create)
 {
-  for (auto *label = labels; label; label = label->next)
+  auto **link=&labels;
+  while (auto *label=*link) {
     if (!StrCmpCpp(reinterpret_cast<const uint8_t *>(label->name),
                    reinterpret_cast<const uint8_t *>(name)))
       return label;
+    link=&label->next;
+  }
   if (!create)
     return nullptr;
 
@@ -530,30 +557,32 @@ CCodeLabel *CCodeCtrl::GoToLabelFind(const char *name, bool create)
     Free(label);
     return nullptr;
   }
-  *label = {labels, str, index, false};
-  labels = label;
+  // COCMiscNew appends at coc_last_misc. COCDel reports in that order.
+  *label={nullptr,str,index,false};
+  *link=label;
   return label;
 }
 
-bool CCodeCtrl::GoToLabelsDefined() const
+bool CCodeCtrl::CheckLabels(const CCmpCaller *outer) const
 {
-  for (auto *label = labels; label; label = label->next)
+  if (!labels)
+    return true;
+  const CCmpCaller compile{COCCompileHC,outer},del{COCDelHC,&compile};
+  CCodeLabel *undef=nullptr;
+  // IC_LABEL.data holds the final use count until layout writes its address.
+  for (auto *label=labels;label;label=label->next)
     if (!label->defined)
-      return false;
-  return true;
-}
-
-void CCodeCtrl::WarnUnusedLabels() const
-{
-  // COCDel checks the final use counts. Layout reuses IC_LABEL.data for
-  // addresses, so issue the warnings before that field changes meaning.
-  if (cmp)
-    for (auto *label=labels;label;label=label->next)
-      if (label->defined && !code[label->ic].data) {
-        const uint64_t name=reinterpret_cast<uintptr_t>(label->name);
-        PrintWarnCpp("Unused label %s\n",1,&name,nullptr);
-        LexWarn(*cmp,"Unused label at ");
-      }
+      undef=label;
+    else if (cmp && !code[label->ic].data)
+      COCUnusedLabel(*cmp,label->name,del);
+  if (!undef)
+    return true;
+  if (cmp) {
+    COCUndefinedLabel(undef->name,del);
+    undef->name=nullptr;
+    del.ErrorLex(*cmp,"Undefined goto label at ");
+  }
+  return false;
 }
 
 CArrayDim *CCodeCtrl::ArrayDimNew()
@@ -645,7 +674,7 @@ struct CTraceSpans
 uint8_t *COCCompile(CCodeCtrl &coc, uint32_t root, CRawType type,
                     CHashFun *fun, CAOT *aot, size_t *bytes,const CCmpCaller *outer)
 {
-  if (coc.failed || !coc.GoToLabelsDefined())
+  if (coc.failed)
     return nullptr;
   auto *cc=coc.cmp;
   if (cc)
@@ -680,7 +709,8 @@ uint8_t *COCCompile(CCodeCtrl &coc, uint32_t root, CRawType type,
     AsmLabelUses(*coc.asm_first);
   trace_pass(3);
   OptPass4(coc);
-  coc.WarnUnusedLabels();
+  if (!coc.CheckLabels(outer))
+    return nullptr;
   trace_pass(4);
   OptPass5(coc.code,coc.Count());
   trace_pass(5);

@@ -1636,6 +1636,10 @@ inline void CCharacterGraphicsTest::RunPrograms()
         cmd("I64 dsz;U8 *dout;");
         CheckDirectCallers(save_diagnostic("parser-callers.dd"));
       }
+      if (probe_name=="label-callers") {
+        cmd("I64 dsz;U8 *dout;");
+        CheckLabelCallers(save_diagnostic("label-callers.dd"));
+      }
       if (probe_name=="dead-label") {
         for (auto text:{"Unused label dl_unused","Unused label at in fun 'DLUnused'.",
                         "FL:B:/DL.HC,10"}) {

@@ -910,8 +910,7 @@ struct CCodeCtrl
   void Append(CICode op, uint32_t left = NO_IC, uint32_t right = NO_IC);
   uint32_t LabelNew(uint32_t use_cnt=0);
   CCodeLabel *GoToLabelFind(const char *name, bool create = false);
-  bool GoToLabelsDefined() const;
-  void WarnUnusedLabels() const;
+  bool CheckLabels(const CCmpCaller *outer) const;
   CArrayDim *ArrayDimNew();
   CHashFun *TakeCastFun(CPrsDeclarator &decl);
   uint32_t LValue(uint32_t address, CHashClass &cls,
