@@ -417,7 +417,7 @@ static uint8_t *FileRead2(const char *filename,size_t *out_size,
   uint64_t attr = 0;
   if (path && !ReadResidentFile(path,alt,hc,data,size,attr) &&
       *path && path[1]==':') {
-    auto *dv=DrvChkCpp(PathDrive(task,path[0]),false);
+    auto *dv=Let2DrvCpp(path[0],false);
     if (!dv && error)
       *error=0x767244; // Drv
     CRedSeaDirEntry entry;
@@ -447,8 +447,14 @@ static uint8_t *FileRead2(const char *filename,size_t *out_size,
         }
       }
     }
-    if (dv) FileReadNameErrors(path+2,leaf,errors);
-    if (dv && !found) FileNotFoundError(filename,frame);
+    if (dv) {
+      // Restore after releasing the drive lock. A resident hit above
+      // returns without selecting a drive in DskFile.HC.
+      DirContextRemap();
+      FileReadNameErrors(path+2,leaf,errors);
+      if (!found)
+        FileNotFoundError(filename,frame);
+    }
   }
   if (data)
     data = FileExpand(data, size, attr, hc,bad_archive);
