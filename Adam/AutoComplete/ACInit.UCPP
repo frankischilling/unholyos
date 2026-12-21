@@ -6,13 +6,6 @@ extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 extern "C" int64_t ToUpperCpp(uint8_t ch);
 extern "C" void ACProgressTaskHC(), MoveHC();
 
-uint8_t *ACDWordNext(uint8_t *record)
-{
-  auto *end = acd.word_lst + acd.word_lst_size;
-  const auto step = StrLen(reinterpret_cast<char *>(record + 1)) + 4;
-  return step < size_t(end - record) ? record + step : end - 1;
-}
-
 static void ACDWordsClear()
 {
   auto *words = acd.word_lst;

@@ -9280,6 +9280,10 @@ entries. The loader accepts entries without a marker, as the original
 does. `ACDWordPtAt` in `ACFill.UCPP` searches the current word list, scanning
 eight bytes at a time for the marker. It applies the same check as
 `ACFill.HC` to distinguish a word marker from the same byte in a block index.
+The lookup folds only ASCII lowercase letters, as `_STRICMP` does in
+`Kernel/StrA.HC`. When it advances to the next record, it scans for NUL
+from the first differing byte and skips the two index bytes. The scan
+reads eight bytes at a time only when they fit inside the list.
 The DVD includes Terry A. Davis's unmodified public-domain
 `Demo/SuggestSpelling.HC`. Definition lookup reads
 up to two 16 KiB blocks from the uncompressed definition file and clips

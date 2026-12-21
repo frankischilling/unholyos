@@ -23,10 +23,8 @@ static int64_t ACDPrevMarker(const uint8_t *list,int64_t i)
   return i;
 }
 
-static int64_t ACDWordMarker(int64_t i)
+static int64_t ACDWordMarker(const uint8_t *list,int64_t size,int64_t i)
 {
-  const auto *list = acd.word_lst;
-  const auto size = acd.word_lst_size;
   if (i >= size)
     i = size - 1;
   while (i > 0) {
@@ -40,35 +38,74 @@ static int64_t ACDWordMarker(int64_t i)
   return i;
 }
 
+// Start at the first byte the comparison has not already ruled out as NUL.
+static uint8_t *ACDNext(uint8_t *p,uint8_t *end)
+{
+  constexpr uint64_t bytes=0x0101010101010101ULL;
+  while (end-p>=8) {
+    uint64_t word;
+    __builtin_memcpy(&word,p,sizeof(word));
+    const auto zeros=(word-bytes)&~word&(bytes*0x80);
+    if (zeros) {
+      // On x86 the lowest set bit identifies the first NUL, even with borrow.
+      p+=std::countr_zero(zeros)/8;
+      break;
+    }
+    p+=8;
+  }
+  while (p<end && *p)
+    p++;
+  return end-p>3 ? p+3 : end-1;
+}
+
+uint8_t *ACDWordNext(uint8_t *record)
+{
+  return ACDNext(record+1,acd.word_lst+acd.word_lst_size);
+}
+
+static uint8_t ACDUpper(uint8_t ch)
+{
+  return ch>='a' && ch<='z' ? ch-'a'+'A' : ch;
+}
+
 extern "C" uint8_t *ACDWordPtAtCpp(const char *word)
 {
-  if (!word || !*word || !acd.word_lst_size)
-    return acd.word_lst;
-  auto *list = acd.word_lst;
-  int64_t start = 0, end = acd.word_lst_size;
-  while (start + 3 < end) {
-    auto i = ACDWordMarker((start + end) >> 1);
-    auto *record = list + i;
-    if (*record != ACD_WORD_CHAR)
-      break;
-    auto cmp = StrICmpCpp(word, reinterpret_cast<char *>(record + 1));
-    if (!cmp)
-      return record;
-    if (cmp < 0) {
-      end = i - 1;
+  auto *list=acd.word_lst;
+  const auto size=acd.word_lst_size;
+  if (!word || !*word || !size)
+    return list;
+  const auto first=ACDUpper(*word);
+  int64_t start=0,end=size;
+  for (;;) {
+    // TempleOS probes the midpoint once more after the interval closes.
+    const bool last=start+3>=end;
+    const auto i=ACDWordMarker(list,size,start+end>0 ? (start+end)>>1 : 0);
+    auto *record=list+i;
+    if (*record!=ACD_WORD_CHAR)
+      return list;
+
+    auto *p=record+1;
+    auto *q=word;
+    auto ch=first;
+    while (p<list+size && ch==ACDUpper(*p)) {
+      if (!ch)
+        return record;
+      ch=ACDUpper(*++q);
+      p++;
+    }
+    if (p==list+size)
+      return list;
+    if (ch<ACDUpper(*p)) {
+      if (last)
+        return record;
+      end=i-1;
     } else {
-      auto next = ACDWordNext(record) - list;
-      if (next <= start)
-        break;
-      start = next;
+      auto *next=ACDNext(p,list+size);
+      if (last || next<=list+start)
+        return *next==ACD_WORD_CHAR ? next : list;
+      start=next-list;
     }
   }
-  auto *record = list + ACDWordMarker(start + end > 0 ? (start + end) >> 1 : 0);
-  if (*record == ACD_WORD_CHAR &&
-      StrICmpCpp(word, reinterpret_cast<char *>(record + 1)) > 0)
-    record = ACDWordNext(record);
-  return record < list + acd.word_lst_size && *record == ACD_WORD_CHAR ? record
-                                                                       : list;
 }
 
 static uint8_t *ACDFieldEnd(uint8_t *field, const uint8_t *end)
