@@ -527,6 +527,17 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
     verify_source(std::string("MN:")+name,"Kernel/KernelB.UHPP");
   for (const char *name:{"CDocLock","CDocOut"})
     verify_source(std::string("MN:")+name,"Adam/DolDoc/DolDoc.UHPP");
+  verify_source("MN:CAsm","Compiler/AsmNative.UCPP");
+  verify_source("MN:CSndQueueLock","Adam/Snd/SndFile.UCPP");
+  verify_source("MN:CSortCompare","Kernel/QSort.UCPP");
+  verify_source("MN:CUSBTD","Kernel/SerialDev/KUSB.UCPP");
+  verify_source("MN:CExtent","Kernel/BlkDev/DskAHCIImage.UHPP");
+  verify_source("FF:::/Adam/Opt/Boot/BootEFI.UCPP,CExtent","Adam/Opt/Boot/BootEFI.UCPP");
+  verify_source("MN:CICode","Compiler/CompilerA.UHPP");
+  verify_source("MN:CLoadError","Kernel/KLoad.UCPP");
+  verify_source("MN:CMem32Insert","Kernel/Mem/MemPhysical.UCPP");
+  verify_source("MN:DocSource","Adam/DolDoc/DocSource.UHPP");
+  verify_source("MN:CBlkResult","Kernel/KernelB.UHPP");
   verify_source("MN:ICAssignCpp","Compiler/BackC.UCPP");
   verify_source("MN:ICAssignHC","Compiler/BackC.asm");
   for (const char *name:{"ICFPointer","ICFLoadPointer","ICFPointerAssign","ICFUpdate","ICFOpEquCpp"})
@@ -583,6 +594,13 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.key("shift-esc");
   test.enter_setup(R"(Ed("FF:::/Compiler/Asm.HC,PrsAsmInst");)");
   test.wait_text("Bool PrsAsmInst(");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("MN:CAsm");)");
+  test.wait_text("class CAsm");
+  test.wait_text("CAsm(CCmpState &state");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("MN:CLoadError");)");
+  test.wait_text("enum CLoadError : uint8_t");
   test.key("shift-esc");
   test.vm.ResetDeadline(90s);
   for (const auto &entry:PopUpHeaders::editing) {

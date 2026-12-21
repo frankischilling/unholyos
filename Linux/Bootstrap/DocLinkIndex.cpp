@@ -118,10 +118,12 @@ static void StripComments(std::string &row,bool &block)
   }
 }
 
-// A forward declaration is common in these headers. Keep the line with the
-// name only when we also see the opening brace of the definition.
-static void NativeRecords(const std::string &path,CDocConstants &constants,
-                          std::map<std::string,CSourceLink> &records)
+using CDefinitions=std::map<std::pair<std::string,std::string>,CSourceLink>;
+using CNames=std::map<std::string,CSourceLink>;
+
+// Keep the line with the name only after finding the opening brace.
+static void NativeTypes(const std::string &path,CDocConstants &constants,
+                        CNames &records,CNames &names)
 {
   std::ifstream in(path);
   if (!in)
@@ -130,7 +132,9 @@ static void NativeRecords(const std::string &path,CDocConstants &constants,
       R"(^(?:struct|union|class)\s+(?:(?:\[\[.*?\]\]|alignas\([^)]+\)|)"
       R"(__attribute__\(\(packed\)\))\s+)*(C\w+)\s*)"
       R"((?::\s*(?:(?:public|protected|private)\s+)?C\w+\s*)?(\{.*)?$)");
-  bool block=false;
+  static const std::regex enumeration(
+      R"(^enum\s+(?:(?:class|struct)\s+)?([A-Za-z_]\w*)\s*(?::\s*\w+\s*)?(\{.*)?$)");
+  bool block=false,is_record=false;
   std::string row,name;
   unsigned start=0;
   CDocConstants::CScan scan;
@@ -141,7 +145,9 @@ static void NativeRecords(const std::string &path,CDocConstants &constants,
     if (pos==row.npos)
       continue;
     std::smatch match;
-    if (std::regex_match(row,match,record)) {
+    const bool is_enum=row.starts_with("enum");
+    if (std::regex_match(row,match,is_enum ? enumeration : record)) {
+      is_record=!is_enum;
       name=match[1].str();
       start=line;
       if (!match[2].matched)
@@ -150,15 +156,14 @@ static void NativeRecords(const std::string &path,CDocConstants &constants,
       name.clear();
     if (name.empty())
       continue;
-    auto [symbol,added]=records.try_emplace(name,CSourceLink{path,start,0});
-    if (!added)
-      symbol->second.ambiguous=true;
+    // Only records can supply the layout for a HolyC class. Exact native
+    // names must also be unique across implementation files.
+    if (is_record)
+      AddSymbol(records,name,path,start,0);
+    AddSymbol(names,name,path,start,0);
     name.clear();
   }
 }
-
-using CDefinitions=std::map<std::pair<std::string,std::string>,CSourceLink>;
-using CNames=std::map<std::string,CSourceLink>;
 
 // DefineLstLoad and DefinePrint store their caller's address. Link to
 // the literal name when that address has no source map.
@@ -342,7 +347,7 @@ try {
   const std::regex external(R"(^(?:public\s+)?_extern\s+\w+\s*$)");
   const std::regex variable(
       R"(^(?:public\s+)?_extern\s+\w+\s+[A-Za-z_]\w*[\t *]+([A-Za-z_]\w*)\s*(?:\[[^\]]*\]\s*)*;)");
-  CNames symbols,native,names,variables;
+  CNames symbols,native,names,variables,private_types;
   CDocConstants constants;
   CDefinitions definitions,private_records;
   std::set<std::string> records;
@@ -352,10 +357,10 @@ try {
   while (std::getline(inputs,path)) {
     if (path.ends_with(".UCPP") || path.ends_with(".UHPP")) {
       if (path.ends_with(".UHPP"))
-        NativeRecords(path,constants,native);
+        NativeTypes(path,constants,native,names);
       else {
         CNames local;
-        NativeRecords(path,constants,local);
+        NativeTypes(path,constants,local,private_types);
         const auto original=OriginalSource(path);
         for (const auto &[name,record]:local)
           if (!record.ambiguous)
@@ -492,12 +497,12 @@ try {
   }
   // Exact native spellings supplement the HolyC namespace. Even an
   // ambiguous HolyC name must not silently select an unrelated helper.
-  for (const auto &[name,record]:native)
-    if (!record.ambiguous)
-      AddSymbol(names,name,record.file,record.line,0);
   symbols.merge(names);
   // A header alias is useful only when there is no definition to open.
   symbols.merge(variables);
+  // A file-local type must not hide an existing link such as the disk
+  // header's CExtent when the EFI loader defines its own CExtent.
+  symbols.merge(private_types);
   LoadAnchors(argv[2],root,symbols);
   // Resolve native definitions first. A HolyC project copy only changes
   // where the editor opens a link that still points to the original source.
