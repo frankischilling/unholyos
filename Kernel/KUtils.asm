@@ -1742,5 +1742,10 @@ HOLYC_CPP GodDoodleSmoothHC,GodDoodleSmooth,1
 HOLYC_CPP GodDoodleBitsInsHC,GodDoodleBitsIns,2
 HOLYC_CPP GodDoodleHexInsHC,GodDoodleHexIns,1
 HOLYC_CPP GodDoodleBitsHC,GodDoodleBits,1
+EXTERN BibleInit,PopUpTimerOk,GodPick
+GLOBAL BibleInitHC,PopUpTimerOkHC,GodPickHC
+HOLYC_CPP BibleInitHC,BibleInit,0
+HOLYC_CPP PopUpTimerOkHC,PopUpTimerOk,2
+HOLYC_CPP GodPickHC,GodPick,1
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

@@ -1,10 +1,10 @@
 #pragma once
 
 inline void CCharacterGraphicsTest::GodForms(const std::array<uint64_t,3> &mouse,
-                                              bool god_input,bool tables)
+                                              std::string_view probe)
 {
-  auto accept_timer = [&](const char *capture_name) {
-    wait_text("a random num from a timer.");
+  auto accept_timer = [&](const char *capture_name,const char *prompt="a random num from a timer.") {
+    wait_text(prompt);
     const auto screen = visible(wait([&](const Cells &cells) {
       const auto text = visible(cells);
       return text.find("Latch:") != std::string::npos &&
@@ -13,7 +13,14 @@ inline void CCharacterGraphicsTest::GodForms(const std::array<uint64_t,3> &mouse
     snapshot(capture_name);
     click_cell(screen.rfind("OKAY"), mouse);
   };
-  if (god_input) {
+  if (probe=="timer-callbacks") {
+    wait_text("Direct timer OKAY");
+    accept_timer("direct-timer","Timer footer");
+    wait_text("Pick a timestamp");
+    accept_timer("pick-timer");
+    return;
+  }
+  if (probe=="god-input") {
     accept_timer("god-input-timer");
     return;
   }
@@ -21,7 +28,7 @@ inline void CCharacterGraphicsTest::GodForms(const std::array<uint64_t,3> &mouse
   snapshot("god-song-settings");
   key("esc");
   accept_timer("god-song-first-timer");
-  if (!tables) {
+  if (probe=="god-song") {
     wait_text("Octave:4");
     key("home");
     key("spc");

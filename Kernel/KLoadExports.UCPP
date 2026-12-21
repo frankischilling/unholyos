@@ -413,6 +413,8 @@ void DocTreeWriteHC(), DocTreeAppendHC(), DocTreeFWriteHC(), DocTreeFAppendHC();
 void DocTreeWriteJoinHC(), DocTreeAppendJoinHC(), ExeDocHC(), DocTreeExeHC(),
     DocTreeFExeHC();
 void GodBitsInsHC(), GodHexInsHC(), GodBitsHC();
+void TimeStampCBHC(), KbdMsTimeCBHC(), PopUpTimerOkHC(), GodPickHC();
+void BibleInitHC(), CtrlAltBHC();
 void GodInitHC(), GodWordStrHC(), GodWordHC();
 void InsNoteHC(), GodSongStrHC(), GodSongHC();
 void GodBiblePassageHC(), BibleLine2VerseHC(), BookLinesHC(), BibleVerseHC();

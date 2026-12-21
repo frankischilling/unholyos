@@ -1074,7 +1074,7 @@ struct CCharacterGraphicsTest
   void RunDocBorderTitle();
   void RunTerminalFileMenu();
   void RunScreenCastVideo();
-  void GodForms(const std::array<uint64_t,3> &mouse,bool god_input,bool tables);
+  void GodForms(const std::array<uint64_t,3> &mouse,std::string_view probe);
   void RunPrograms();
   void RunSpriteDrawing();
   void RunSpriteBitMap();

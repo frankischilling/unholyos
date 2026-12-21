@@ -75,7 +75,7 @@ bool StartOS()
     SerialPutS("UnholyOS: Could not register install form lists\r\n");
     return false;
   }
-  if (!BibleInit()) {
+  if (!MakeGodBible()) {
     SerialPutS("UnholyOS: Could not register Bible definitions\r\n");
     return false;
   }

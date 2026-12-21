@@ -5,7 +5,7 @@ extern "C" int64_t PopUpCpp(const char *src, CTask *parent, CTask **popup);
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 extern "C" void CtrlAltBHC();
 
-bool BibleInit()
+extern "C" bool BibleInit()
 {
   if (!DefineLstLoadCpp("ST_BIBLE_BOOKS", ST_BIBLE_BOOKS, nullptr) ||
       !DefineLstLoadCpp("ST_BIBLE_BOOK_LINES", ST_BIBLE_BOOK_LINES, nullptr))
@@ -14,12 +14,7 @@ bool BibleInit()
   const uint64_t lines =
       Str2I64Cpp(DefineSubCpp(last, "ST_BIBLE_BOOK_LINES"), 10, nullptr) - 1;
   char text[32];
-  if (!DefineLoadCpp("ST_BIBLE_LINES", StrPrintJoin(text, "%d", 1, &lines),
-                     nullptr))
-    return false;
-  CtrlAltCBSetCpp('B', reinterpret_cast<uintptr_t>(CtrlAltBHC), "Cmd /Bible",
-                  nullptr, false);
-  return true;
+  return DefineLoadCpp("ST_BIBLE_LINES",StrPrintJoin(text,"%d",1,&lines),nullptr);
 }
 
 static bool BibleDigit(char ch)
@@ -275,4 +270,12 @@ extern "C" void BibleViewCpp()
 extern "C" void CtrlAltBCpp(int64_t)
 {
   PopUpCpp("BibleView;", nullptr, nullptr);
+}
+
+bool MakeGodBible()
+{
+  if (!BibleInit())
+    return false;
+  CtrlAltCBSetCpp('B',reinterpret_cast<uintptr_t>(CtrlAltBHC),"Cmd /Bible",nullptr,false);
+  return true;
 }
