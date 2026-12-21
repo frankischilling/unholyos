@@ -2,7 +2,7 @@
 #include "../Adam/Menu.UHPP"
 #include "KExts.UHPP"
 
-extern "C" void UserCmdLineHC();
+extern "C" void UserCmdLineHC(),ExitHC();
 
 extern "C" void AdamLogCpp(const char *fmt,int64_t argc,const uint64_t *argv);
 
@@ -614,7 +614,9 @@ static CTask *Spawn(uintptr_t fp_start_addr,uint8_t *data,const char *task_name,
   task->rip = fp_start_addr;
   auto *rsp = reinterpret_cast<uintptr_t *>(task->rsp);
   *--rsp = reinterpret_cast<uintptr_t>(data);
-  *--rsp = reinterpret_cast<uintptr_t>(Exit);
+  // Spawn pushes &Exit. Returning from the entry function must take the
+  // same debugger and staff logging path as an explicit HolyC Exit.
+  *--rsp = reinterpret_cast<uintptr_t>(ExitHC);
   task->rsp = reinterpret_cast<uintptr_t>(rsp);
   // KTask.HC copies a fixed field from the caller, then a string to the title.
   // Native callers and the default name supply ordinary C++ strings.

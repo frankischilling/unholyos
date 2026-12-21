@@ -1648,12 +1648,16 @@ uses those interfaces to enter ring 3 and return through the fault handler.
 
 `Spawn` and the task exit path in `Kernel/KTask.UCPP` follow
 `Kernel/KTask.HC`. A new task starts with its HolyC data argument above
-its return address to `Exit`. Outside the debugger, `Kernel/Sched.asm::Exit`
-clears single-user mode only on the boot CPU, as in `Kernel/KTask.HC::Exit`.
-`HeapCtrlDel` in `Kernel/Mem/HeapCtrl.UCPP`
-returns the task's pages after the dying queue delay. The bootstrap
-scheduler checks that queue from `Yield` on each core. The HolyC
-`TaskKillDying` entry uses the same per-CPU queue and restores the caller's
+its return address to `Exit`. Both a return and an explicit call enter
+`ExitHC` in `Kernel/KTask.asm`. Outside the debugger, `TaskExit` in
+`Kernel/Sched.asm` clears single-user mode only on the boot CPU.
+`_TASK_END_NOW` sets the FS base to the task returned by `TaskEnd`
+before dispatch, as in `Kernel/Sched.HC`.
+
+The window manager and the secondary CPUs' Seth tasks call
+`TaskKillDying` to check their respective queues. After the delay,
+`HeapCtrlDel` in `Kernel/Mem/HeapCtrl.UCPP` returns the task's pages.
+The HolyC `TaskKillDying` entry restores the caller's
 interrupt state after reaping. As in `Kernel/KTask.HC`, both insertion and
 reaping acquire bit 1 (`CPUf_DYING_TASK_QUE`) of `CCPU.cpu_flags`. The
 multicore probe holds this bit on a secondary CPU while its task exits;

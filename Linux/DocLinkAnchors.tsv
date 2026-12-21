@@ -134,6 +134,9 @@ sys_staff_mode_flag	Doc/Source/Kernel/KernelB.HH	U8 sys_staff_mode_flag;
 sys_heap_init_flag	Doc/Source/Kernel/KernelB.HH	U8 sys_heap_init_flag;
 Fs	Doc/Source/Kernel/KernelB.HH	IC_FS CTask *Fs(
 Yield	Kernel/Sched.asm	_YIELD:
+TaskContextRestore	Kernel/Sched.asm	_TASK_CONTEXT_RESTORE:
+TaskEndNow	Kernel/Sched.asm	_TASK_END_NOW:
+Exit	Kernel/KTask.asm	ExitHC:
 TestExcept	Kernel/KExcept.asm	_TEST_EXCEPT:
 TakeExcept	Kernel/KExcept.asm	_TAKE_EXCEPT:
 SaveExceptRegs	Kernel/KExcept.asm	_SAVE_EXCEPT_REGS:

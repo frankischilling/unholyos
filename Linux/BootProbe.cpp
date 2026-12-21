@@ -1567,7 +1567,7 @@ template <typename T> static bool BootFifoCheck(const CFifo<T> *f, size_t size)
          MSize(f->buf) >= size * sizeof(T) && f->mask == int64_t(size - 1);
 }
 
-extern "C" void MsHardDrvrInstallHC();
+extern "C" void MsHardDrvrInstallHC(),ExitHC();
 
 void BootPreCompilerProbe()
 {
@@ -1592,7 +1592,7 @@ void BootPreCompilerProbe()
   BootHexLine("PS/2 installer queued ",stack && installer!=adam_task &&
               installer->parent_task==adam_task && installer->next_task==adam_task &&
               installer->rip==reinterpret_cast<int64_t>(MsHardDrvrInstallHC) &&
-              stack[0]==reinterpret_cast<uintptr_t>(Exit) && !stack[1]);
+              stack[0]==reinterpret_cast<uintptr_t>(ExitHC) && !stack[1]);
   BootHexReport((SYS_BOOT_SRC&0xFFFF)==BOOT_SRC_HARDDRV?
                 "hard-drive boot block ":"DVD LBA ",SYS_BOOT_BLK);
   BootHexField(", source ", SYS_BOOT_SRC & 0xFFFF);

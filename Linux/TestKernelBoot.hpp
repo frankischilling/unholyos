@@ -59,7 +59,7 @@ static uint64_t VerifyHandoff(CMonitor &vm, const std::string &output,
         "PS/2 FIFO buffers are not allocated in the task heap");
   Check(output.find("UnholyOS: PS/2 installer queued 0x0000000000000001\r\n") !=
             std::string::npos,
-        "The mouse installer did not start as Adam's child with a null argument");
+        "Expected Adam's mouse installer task with the HolyC Exit address and a null argument");
   std::array<uint64_t, 9> fields;
   for (size_t i = 0; i < fields.size(); i++)
     fields[i] = std::stoull(match[i + 1].str(), nullptr, 16);

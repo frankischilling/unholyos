@@ -1253,10 +1253,17 @@ The dying queue test holds CPU 1's queue lock while its child exits.
 `Kernel/KTask.HC::TaskEnd` clears the task signature before writing
 `wake_jiffy`. A fixed 10 ms sleep left the timing of the second read
 to the scheduler. GCC run 49532035387 reported `MP dying queue 0 1`.
-The probe now waits up to 2,000 ticks for both changes. It checks that
-the wake time is at least `DYING_JIFFIES` after the signal to exit,
-that the task stays out of the queue while locked and that it appears
-after the lock is released.
+Yielding while holding the lock could also miss the observation window.
+In a four-CPU stress run, a busy peer on CPU 0 delayed the observer
+until 61 ticks after the child's deadline. That reproduces one way
+to get the same result. The earlier log lacks timestamps.
+
+CPU 0 now polls with `PAUSE` for up to 2,000 ticks while CPU 1 writes
+both fields. The deadline must still be in the future. Subtracting
+`DYING_JIFFIES` from it must give a tick between the exit signal and
+the time CPU 0 read the deadline. The probe
+checks that the task stays out of the queue while locked and appears
+after release. The busy-peer run passed with this loop.
 
 The two- and four-CPU runs also execute Terry A. Davis's unmodified
 `Demo/MultiCore/Lock.HC` and require all 33,554,432 locked increments

@@ -18,6 +18,9 @@ static void VerifyTaskCleanup(CCharacterGraphicsTest &test, unsigned cpus)
             (std::string("Unexpected task entry for ")+names[i]).c_str());
   }
   std::cout << "Task lifetime FFF DONE\n";
+  test.upload(fs::absolute("Linux/Fixtures/TaskExitProbe.HC"),true,true,true);
+  test.wait_text("Exit frames 1FF DONE");
+  std::cout<<"Exit frames 1FF DONE\n";
   test.upload(fs::absolute("Linux/Fixtures/TaskHeapProbe.HC"),true,true,true);
   test.wait_text("Task heap FF DONE");
   std::cout << "Task heap FF DONE\n";

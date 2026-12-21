@@ -56,6 +56,10 @@ use the ordinary function names from `Kernel/KernelC.HH`. Adam's help
 links lead to the corresponding lines in Terry A. Davis's archived
 kernel sources.
 
+The fallback source index points `Exit` at `ExitHC` in `Kernel/KTask.asm`
+and both scheduler entries at their labels in `Kernel/Sched.asm`.
+The build checks those destinations separately from the live help records.
+
 A HolyC caller can build a pending import with just the 80 bytes in
 `Kernel/KernelA.HH`'s `CHashImport`. `SysSymImportsResolve` follows
 `module_header_entry` and writes the named patch and its unnamed
@@ -82,6 +86,15 @@ Compare `checks.bin` for each CPU count.
 entry. It initializes a detached task, allocates a second stack and
 checks which registers and flags change when an exit callback is set.
 It also checks `Kill` on a detached task with a private CPU record.
+
+`TaskExitProbe.HC` reads the initial stacks of two detached tasks created
+by `Spawn` and `SpawnQue`. It checks the parent, CPU, hash chain, entry
+point, stack position, argument and return address. The old Clang build
+printed `Exit frames 1DB DONE` on two CPUs. Both return addresses pointed
+to a private helper. With the HolyC address of `Exit` in both slots,
+TempleOS and both native builds print `Exit frames 1FF DONE` on one and
+two CPUs. The last three bits check that the exit callback runs once
+on return, on explicit exit and when a suspended child is killed.
 
 On two CPUs, `TaskDyingProbe.HC` holds CPU 1's queue lock from CPU 0.
 This lets it inspect the cleared fields before insertion. It then holds

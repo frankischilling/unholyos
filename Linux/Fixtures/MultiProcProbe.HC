@@ -212,7 +212,7 @@ Bool MPProbeQueuedInvalid()
 U0 MPProbeDyingTask(U8 *)
 {
   mp_probe_dying_started=TRUE;
-  while (!mp_probe_dying_go) {}
+  while (!mp_probe_dying_go) PAUSE;
 }
 
 Bool MPProbeDyingQueue()
@@ -232,23 +232,27 @@ Bool MPProbeDyingQueue()
     mp_probe_dying_go=TRUE;
     return FALSE;
   }
-  // CPUf_DYING_TASK_QUE is bit 1 in the original CCPU.cpu_flags.
-  while (LBts(&cpu->cpu_flags,1)) PAUSE;
+  while (LBts(&cpu->cpu_flags,CPUf_DYING_TASK_QUE)) PAUSE;
   I64 earliest=cnts.jiffies+DYING_JIFFIES;
   mp_probe_dying_go=TRUE;
   deadline=cnts.jiffies+2000;
-  // TaskEnd clears the signature before it sets wake_jiffy. Keep the
-  // queue locked until the other CPU has published both changes.
+  // CPU 1 can finish TaskEnd's stores while CPU 0 polls. Yielding here
+  // lets another task on CPU 0 run past the deadline we need to sample.
   while ((TaskValidate(task) || task->wake_jiffy<earliest) &&
-         cnts.jiffies<deadline) Yield;
-  held=!TaskValidate(task) && cpu->last_dying!=task &&
-       task->wake_jiffy>=earliest && cnts.jiffies<task->wake_jiffy;
-  LBtr(&cpu->cpu_flags,1);
+         cnts.jiffies<deadline) PAUSE;
+  I64 wake=task->wake_jiffy,stamp=cnts.jiffies;
+  Bool valid=TaskValidate(task),linked=cpu->last_dying==task;
+  held=!valid && !linked && wake>=earliest && stamp<wake &&
+       wake<=stamp+DYING_JIFFIES;
+  LBtr(&cpu->cpu_flags,CPUf_DYING_TASK_QUE);
   deadline=cnts.jiffies+2000;
-  while (cpu->last_dying!=task && cnts.jiffies<deadline) Yield;
+  while (cpu->last_dying!=task && cnts.jiffies<deadline) PAUSE;
   queued=cpu->last_dying==task;
-  if (!held || !queued)
+  if (!held || !queued) {
     "MP dying queue %d %d\n",held,queued;
+    "Valid %d linked %d earliest %d wake %d sample %d\n",
+          valid,linked,earliest,wake,stamp;
+  }
   return held && queued;
 }
 
