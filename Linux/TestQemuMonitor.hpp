@@ -218,14 +218,25 @@ public:
   }
 
   std::string WaitSerial(const fs::path &serial, std::string_view marker,
-                         size_t offset = 0)
+                         size_t offset = 0,Clock::duration module_timeout = 0s)
   {
     std::string output;
-    while (Clock::now() < deadline) {
+    auto until=module_timeout==0s?deadline:std::min(deadline,Clock::now()+module_timeout);
+    size_t last_module=0;
+    while (Clock::now() < until) {
       output = ReadText(serial);
       output.erase(0, offset);
       if (output.find(marker) != std::string::npos)
         return output;
+      // Processor services compiles each module in a separate project.
+      // Only a new successful module can renew the wait, up to the overall limit.
+      if (module_timeout!=0s) {
+        auto pos=output.rfind(".BIN.Z, checks 0x0000000000000001\r\n");
+        if (pos!=output.npos && pos>last_module) {
+          last_module=pos;
+          until=std::min(deadline,Clock::now()+module_timeout);
+        }
+      }
       if (marker == BOOT_MARKER &&
           output.find("UnholyOS: Original StartOS.HC failed") !=
               std::string::npos)

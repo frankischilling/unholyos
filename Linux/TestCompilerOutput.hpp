@@ -1541,7 +1541,11 @@ constexpr std::string_view job_heap_exceptions[]{
     "OutMem","OutMem","OutMem","OutMem","OutMem","OutMem","OutMem","OutMem"};
 constexpr std::string_view spawn_heap_exceptions[]{
     "MultCore","OutMem","OutMem","OutMem","OutMem","OutMem"};
+constexpr std::string_view servant_job_exceptions[]{
+    "OutMem","OutMem","OutMem","OutMem","OutMem"};
 constexpr CTextProbe task_output_probes[]{
+    {"servant-jobs","/ServantJobProbe.HC","","Servant jobs ","DONE",
+     "Servant jobs 3FF DONE\n",servant_job_exceptions,true},
     {"spawn-heap","/SpawnHeapProbe.HC","","Spawn heap ","DONE",
      "Spawn heap 7FF DONE\n",spawn_heap_exceptions,true},
     {"input-jobs","/InputJobProbe.HC","","Input jobs ","DONE",
@@ -1565,6 +1569,8 @@ constexpr CTextProbe task_wait_probes[]{
     {"key-queue", "/TaskKeyQueueProbe.HC", "", "Key queue ", "DONE",
      "Key queue 1F 0/1 DONE\n", {}, true}};
 constexpr CTextProbe task_queue_smp[]{
+    {"spawn-dispatch","/SpawnDispatchProbe.HC","","Spawn dispatch ","DONE",
+     "Spawn dispatch FFF DONE\n",{},true},
     {"key-queue-smp", "/TaskKeyQueueProbe.HC", "", "Key queue ", "DONE",
      "Key queue 1F 1/4 DONE\n", {}, true}};
 
