@@ -335,12 +335,7 @@ extern "C" CTaskStk *TaskStkNew(size_t size,CTask *task)
 {
   if (size > SIZE_MAX - sizeof(CTaskStk))
     return nullptr;
-  // Keep active stack writes off the following code page after bootstrap.
-  const bool align_end =
-      (SYS_RUN_LEVEL & RLF_FULL_HEAPS) && task->code_heap == task->data_heap;
-  auto *ptr = align_end
-                  ? MAllocStack(size + sizeof(CTaskStk), task->data_heap)
-                  : MAlloc(size + sizeof(CTaskStk), task->data_heap);
+  auto *ptr=MAlloc(size+sizeof(CTaskStk),task->data_heap);
   if (!ptr)
     return nullptr;
   auto *stk = reinterpret_cast<CTaskStk *>(ptr);

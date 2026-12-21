@@ -2,6 +2,7 @@
 
 #include "../Adam/Gr/GrGlbls.UHPP"
 #include "TestRainDrops.hpp"
+#include "TestStackGrowth.hpp"
 #include "TestMassSpring.hpp"
 #include "TestSpan.hpp"
 #include "TestPhysicsGames.hpp"
@@ -1722,17 +1723,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode.starts_with("--stack-grow-demo")) {
       vm.ResetDeadline(90s);
       test.cmd("WinMax;AutoComplete(0);");
-      test.cmd(reference ?
-          R"(DocClear(,1);ExeFile2("::/Demo/StkGrow.HC.Z");"Stack demo %X\n",0xD0AE;)" :
-          R"(DocClear(,1);ExeFile2("::/Demo/StkGrow.HC");"Stack demo %X\n",0xD0AE;)");
-      const auto output=test.visible(test.wait_text("Stack demo D0AE"));
-      constexpr std::string_view depth="200000:200000";
-      const size_t first=output.find(depth);
-      const size_t second=first==std::string::npos ? first :
-                          output.find(depth,first+depth.size());
-      Check(second!=std::string::npos && output.find("200000:3E8",second)!=std::string::npos,
-            "The original stack-growth demo's three recursion results differed");
-      std::ofstream(dir/"stack-grow-demo.txt")<<output;
+      VerifyStackGrowDemo(test,reference);
       vm.Quit();
       std::cout<<"StkGrow.HC returned both full depths and the 1000-frame range\n";
       return 0;

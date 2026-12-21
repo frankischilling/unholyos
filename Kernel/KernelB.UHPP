@@ -582,13 +582,12 @@ private:
 };
 
 constexpr size_t MEM_PAG_4K_SIZE=0x1000;
-enum class CMemPagAlign : uint8_t { None, StackEnd, PageEnd };
+enum class CMemPagAlign : uint8_t { None, PageEnd };
 
 CMemBlk *MemPagTaskAlloc(size_t pags,CHeapCtrl *hc,CMemPagAlign align=CMemPagAlign::None);
 uint8_t *MAlloc(size_t size, CHeapCtrl *hc);
 uint8_t *MAllocDedicatedPage(size_t size,CHeapCtrl *hc);
 void FreeDedicatedPage(void *ptr);
-uint8_t *MAllocStack(size_t size, CHeapCtrl *hc);
 inline bool ExeCodeRetain(CExeCode **list, uint8_t *machine, CHeapCtrl *heap)
 {
   auto *record = reinterpret_cast<CExeCode *>(MAlloc(sizeof(CExeCode), heap));

@@ -776,7 +776,12 @@ frame and saved flags.
 
 The production DVD includes Terry A. Davis's unmodified
 `Demo/StkGrow.HC`. `test-stack-grow-demo` checks all three recursion
-results on that DVD. `StackGrowthProbe.HC` exercises the stack links,
+results on that DVD. The test also frees a 57,856-byte allocation and
+asks `CallStkGrow` for a stack of the same size. It repeats this with
+16 MiB to exercise both page hashes. Each callback reads `Fs->stk`
+and must see the address just freed. A 1 GiB request on a 512 MiB
+guest must raise `OutMem` and leave the caller's stack in place.
+`StackGrowthProbe.HC` exercises the stack links,
 threshold, fixed-argument forwarding, caller cleanup, interrupt flags,
 exceptions, heap use, and restoration after callback edits to the stack
 record, from source and from a guest-compiled module.
@@ -10190,14 +10195,13 @@ from `Kernel/KUtils.asm`. `TaskCaller` uses the return address at the
 saved stack pointer in that case. `StkRep` keeps the 32-row layout and
 pads with zero if a snapshot reaches the end of its stack allocation.
 
-`Kernel/KTask.UCPP::TaskStkNew` follows `Kernel/KTask.HC::TaskStkNew`
-for the stack record and usable size. After the full heaps are initialized,
-the allocator prefers to end page-backed stacks on a 4 KiB boundary when
-code and data share a heap.
-This keeps active stack writes off the following page of generated HolyC
-and avoids QEMU TCG's code write checks there. The allocator returns
-trailing 512-byte units to the free-page hash and uses the regular
-placement if memory is too fragmented for an aligned block.
+`Kernel/KTask.UCPP::TaskStkNew` follows `Kernel/KTask.HC::TaskStkNew`.
+New tasks and calls that grow the stack use the task's ordinary data
+heap. The stack takes all the usable bytes after the 24-byte `CTaskStk`
+record. As in `Kernel/Mem/MemPag.HC::MemPagAlloc`, a matching free
+block takes precedence over a fresh allocation even when its end falls
+inside a 4 KiB page. Skipping that block consumed contiguous memory
+that the later calls in `Demo/StkGrow.HC` could need.
 
 `Compiler/PrsLib.UCPP` records the lexer line on intermediate code, as
 `ICAdd` does in `Compiler/PrsLib.HC`. `Compiler/BackCNative.UCPP` and
