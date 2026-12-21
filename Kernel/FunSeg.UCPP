@@ -334,7 +334,12 @@ static const CHashSrcSym *SourceSymbol(const CHash *entry,bool by_address)
   if (sym->dbg_info || !(entry->type & HTT_FUN))
     return sym;
   const auto &fun = *reinterpret_cast<const CHashFun *>(entry);
-  if (!by_address && (sym->src_link || !(fun.cls.flags & FF__EXTERN)))
+  // Explicit _extern declarations own their source link. The assembly
+  // label is a separate symbol, as with MemSetI64 and _MEMSET_I64.
+  if (fun.cls.flags&FF__EXTERN) {
+    if (sym->src_link)
+      return sym;
+  } else if (!by_address || !sym->src_link)
     return sym;
   const auto *exported = reinterpret_cast<const CHashExport *>(
       HashFind(sym->import_name ? sym->import_name : entry->str,
