@@ -142,6 +142,13 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:TRUE","Kernel/KernelA.HH.Z");
   verify_source("MN:MRT_RAM","Kernel/KernelA.HH.Z");
   verify_source("MN:GR_WIDTH","Kernel/KernelA.HH.Z");
+  verify_source("MN:MakeAll","Adam/Opt/Boot/BootHDIns.HC");
+  verify_source("MN:BootDVDIns","Adam/Opt/Boot/BootDVDIns.HC");
+  verify_source("MN:BootRAM","Adam/Opt/Boot/BootRAM.HC");
+  verify_source("MN:BHD_CODE","Adam/Opt/Boot/BootHD.HC");
+  verify_source("MN:BHD_START","Adam/Opt/Boot/BootHD.HC");
+  verify_source("MN:MODULE_SIZE","Adam/Opt/Boot/BootMHD2.HC");
+  verify_source("MN:BOOT_HIGH_LOC_HD","Adam/Opt/Boot/BootHD.HC");
   verify_source("MN:GR_HEIGHT","Kernel/KernelA.HH.Z");
   verify_source("FF:::/Compiler/CompilerDefines.inc,IC_ADD","Compiler/CompilerDefines.inc");
   for (auto *name:{"SPHT_ELEM_CODE","GR_PEN_BRUSHES_NUM","GR_SCRN_ZOOM_MAX",

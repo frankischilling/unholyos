@@ -144,7 +144,8 @@ inline void CCharacterGraphicsTest::RunTourSource()
   snapshot("tour-source-choices");
   key("ctrl-shift-f1");
   wait_text("to abort the source");
-  wait_text(reference?"BootHDIns(U8":"BootHDInsHC,BootHDInsCpp,1");
+  wait_text("BootHDIns.HC");
+  wait_text("public U0 BootHDIns(U8");
   snapshot("tour-boot-source");
   key("shift-esc");
   wait_text("to autocomplete.");

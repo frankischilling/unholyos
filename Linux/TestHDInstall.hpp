@@ -28,8 +28,13 @@ static int TestHDInstall(const char *qemu,const fs::path &iso,
     auto backup=HDDiskSector(image,backup_lba);
     std::fill(backup.begin()+hd_code,backup.begin()+hd_signature,0);
     const auto loader=FileRead(template_path),kernel=FileRead(kernel_path);
-    Check(loader.size()==BLK_SIZE+6,"Missing partition loader metadata");
+    VerifyHostModuleMedia(iso,"Linux/Fixtures/BootLabels.HC","BootLabels.HC");
+    VerifyHostModuleMedia(iso,"Linux/Fixtures/BootMakeAll.HC","BootMakeAll.HC");
+    Check(loader.size()==BLK_SIZE+8,"Missing partition loader metadata");
     const auto count_offset=ReadLE(loader,BLK_SIZE,2),lba_offset=ReadLE(loader,BLK_SIZE+2,2);
+    const auto code_end=ReadLE(loader,BLK_SIZE+6,2);
+    Check(count_offset>=hd_code && count_offset+2<=code_end && lba_offset>=hd_code &&
+              lba_offset+8<=code_end && code_end<=hd_signature,"Invalid partition loader bounds");
 
     for (bool redsea : {false,true}) {
       auto run=dir/(redsea?"redsea":"fat32");
@@ -73,14 +78,17 @@ static int TestHDInstall(const char *qemu,const fs::path &iso,
           std::ofstream(install/"guest.txt",std::ios::app)<<text<<'\n';
           return text;
         };
+        step(R"(ExeFile2("::/BootLabels.HC");)","Boot labels 7F DONE");
         if (redsea) {
           step("hdfmt;","PBR FORMAT 1 DONE");
           initial=HDDiskSector(disk,hd_first);
           step("hdbad;","PBR INVALID 0 1 0 DONE");
           Check(HDDiskSector(disk,hd_first)==initial,"Invalid kernel changed the boot record");
           step("hdcopy;","PBR COPY 1 DONE");
-        } else
+        } else {
           step("hdram;","PBR RAM 1 DONE");
+          step(R"(ExeFile2("::/BootMakeAll.HC");)","Boot builds 3 DONE");
+        }
         const auto before=HDDiskSector(disk,hd_first);
         auto missing_project=[&](const std::string &path) {
           const auto aborted=step("DocClear(,1);hdbuildfail;","PBR BUILD ABORT DONE");
@@ -109,6 +117,9 @@ static int TestHDInstall(const char *qemu,const fs::path &iso,
         }
         step("hdins;","PBR INSTALL 1 DONE");
         const auto after=HDDiskSector(disk,hd_first);
+        const auto fields="PBR PATCH "+std::to_string(ReadLE(after,count_offset,2))+" "+
+                          std::to_string(ReadLE(after,lba_offset,8))+" DONE";
+        step("BootPatch;",fields.c_str());
         Check(ReadLE(after,0,3)==0x9058EB &&
               std::equal(before.begin()+3,before.begin()+hd_code,after.begin()+3) &&
               std::equal(before.begin()+hd_signature,before.end(),after.begin()+hd_signature),

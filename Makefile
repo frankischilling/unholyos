@@ -1175,10 +1175,10 @@ test-hard-drive-boot: $(HDD_TEST_IMAGE) $(BOOT_TEST)
 
 $(HD_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(COMPILER_MODULE) $(COMPILER_RESOURCE) \
 		$(STARTUP_DOC) $(ADAM_STARTUP_SOURCES) $(ADAM_STARTUP_DOCS) $(GOD_VOCAB) Linux/Fixtures/HDInstallProbe.HC \
-		$(HDD_TEST_KERNEL) $(HDD_PROBE)
+		$(HDD_TEST_KERNEL) $(HDD_PROBE) Linux/Fixtures/BootLabels.HC Linux/Fixtures/BootMakeAll.HC
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) \
-		--dir Home --file Linux/Fixtures/HDInstallProbe.HC --file $(HDD_PROBE) \
-		--file-at Kernel.BIN.C $(HDD_TEST_KERNEL)
+		--dir Home --file Linux/Fixtures/HDInstallProbe.HC --file Linux/Fixtures/BootLabels.HC --file $(HDD_PROBE) \
+		--file Linux/Fixtures/BootMakeAll.HC --file-at Kernel.BIN.C $(HDD_TEST_KERNEL)
 
 test-partition-boot-install: $(HD_TEST_ISO) $(HDD_TEST_IMAGE) $(BOOT_TEST)
 	$(BOOT_TEST) --partition-boot-install "$(QEMU)" $(HD_TEST_ISO) $(HDD_TEST_IMAGE) \

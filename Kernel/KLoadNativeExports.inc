@@ -2,6 +2,7 @@
       KERNEL_EXPORT("AdamErrCpp", reinterpret_cast<uintptr_t>(AdamErrCpp))
       KERNEL_EXPORT("ATAPIDiscPacketCpp", reinterpret_cast<uintptr_t>(ATAPIDiscPacketCpp))
       KERNEL_EXPORT("ATAPIReadBytes", reinterpret_cast<uintptr_t>(ATAPIReadBytes))
+      KERNEL_EXPORT("BootHDTemplate", reinterpret_cast<uintptr_t>(BootHDTemplate))
       KERNEL_EXPORT("BlkDevLockTarget", reinterpret_cast<uintptr_t>(BlkDevLockTarget))
       KERNEL_EXPORT("BlkDevLockOwner", reinterpret_cast<uintptr_t>(BlkDevLockOwner))
       KERNEL_EXPORT("BlkDevUnlockOwner", reinterpret_cast<uintptr_t>(BlkDevUnlockOwner))

@@ -17,13 +17,6 @@ constexpr bool DocDefineValue(std::string_view name,std::string_view value)
   if (name=="DD_BOOT_HIGH_LOC_MHD2") return value=="00096A00";
   return !value.empty();
 }
-constexpr std::pair<std::string_view,std::string_view> boot_path_defines[]{
-    {"KERNEL_BIN_C", R"("Kernel.BIN.C")"},
-    {"BOOT_DIR", R"("/0000Boot")"},
-    {"BOOT_DIR_KERNEL_BIN_C", R"(BOOT_DIR "/0000" KERNEL_BIN_C)"},
-    {"BOOT_DIR_BOOTMHD2_BIN_C", R"(BOOT_DIR "/BootMHD2.BIN.C")"},
-    {"BOOT_DIR_OLDMBR_BIN_C", R"(BOOT_DIR "/OldMBR.BIN.C")"}};
-
 namespace KernelDefines {
 struct CHeader {
   std::set<std::string> linked,records,characters,blocks;
