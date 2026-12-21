@@ -3389,8 +3389,16 @@ paths and after booting the guest-built DVD. The startup DVD names the
 file `BootForwardArgs.HC`. The source-map DVD keeps `ForwardArgs.HC`
 so the startup list skips it. Otherwise the prompt would find an
 already loaded export when it reads the first declaration.
-In `ExternFrameProbe.HC`,
-the first two masks cover JIT and AOT calls. The third checks the
+
+In a separate run, loading a module that exported `FaSpread` before
+reading those declarations produced `7 2 1042` on both TempleOS and
+the GCC build. The first `extern` bound to that export. The later
+definition had flags `0x4000` and the direct caller removed five words
+that the assembly routine had already removed. The probe records the
+discrepancy and restores the stack pointer before continuing.
+
+In `ExternFrameProbe.HC`, the first two masks cover JIT and AOT calls.
+The third checks the
 function flags and the dimension records of `argc` and `argv`.
 
 ```sh

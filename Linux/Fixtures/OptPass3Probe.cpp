@@ -444,9 +444,11 @@ void FrameIndexProbe()
 
 void VarArgProbe()
 {
-  enum Use { Count,Forward,Index,Fixed,Escape,BadOffset,BadDim,Static,Duplicate,NoCount };
+  enum Use { Count,Forward,Index,Fixed,Escape,BadOffset,BadDim,Static,Duplicate,NoCount,
+             CountDim,CountTotal,VectorDim };
   for (unsigned fixed:{0U,1U,2U})
-    for (auto use:{Count,Forward,Index,Fixed,Escape,BadOffset,BadDim,Static,Duplicate,NoCount}) {
+    for (auto use:{Count,Forward,Index,Fixed,Escape,BadOffset,BadDim,Static,Duplicate,NoCount,
+                   CountDim,CountTotal,VectorDim}) {
       CProbe p;
       p.fun.arg_cnt=fixed;
       p.fun.cls.flags=FF_DOT_DOT_DOT;
@@ -460,10 +462,14 @@ void VarArgProbe()
       argv.flags=MLF_DOT_DOT_DOT;
       if (use==Static)
         argv.flags|=MLF_STATIC;
-      argv.dim.next=&dim;
-      argv.dim.total_cnt=127;
-      if (use==Duplicate)
-        p.Member(types[0],argc.offset).flags=MLF_DOT_DOT_DOT;
+      // PrsDotDotDot starts with two zeroed MemberLstNew records.
+      argc.dim={nullptr,use==CountDim,use==CountTotal};
+      argv.dim={&dim,use==VectorDim,127};
+      if (use==Duplicate) {
+        auto &other=p.Member(types[0],argc.offset);
+        other.flags=MLF_DOT_DOT_DOT;
+        other.dim={};
+      }
       auto &keep=p.Member(p.i64,-8);
       auto k=p.Access(keep),c=p.Access(argc);
       if (use==Forward) {
