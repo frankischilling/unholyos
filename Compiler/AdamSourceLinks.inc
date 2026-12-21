@@ -18,6 +18,7 @@ bool CmpAdamSourceLinks(CHashTable *table)
         MsgInput,KeyPrompt,TaskCall,TaskView,WinView,MathHeaders,D3Headers,MathRand,
         MemoryHeader,MemoryPools,MemoryInfo,PoolFunctions,PageFunctions,PageTables,
         HeapCtrl,HeapFunctions,AdamHeap,HeapStr,AdamHeapStr,
+        LinkedList,CircularQueue,QueueVector,Fifo,
         CoreReg,PCIData,CpuHeader,CacheData,PageData,TaskReg,ClockReg,
         FocusData,MiscData,ProgressData,
         Bits,BootData,Calls,ExtTable,Conversion,Length,Circular,PortIO,
@@ -175,6 +176,10 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"Doc/Source/Kernel/Mem/MAllocFree.HC.Z","Memory/Adam Heap"},
     {"Doc/Source/Kernel/Mem/MAllocFree.HC.Z","Char/Operations;Memory/Heap"},
     {"Doc/Source/Kernel/Mem/MAllocFree.HC.Z","Char/Operations;Memory/Adam Heap"},
+    {"Doc/Source/Kernel/KDataTypes.HC.Z","Data Types/Linked List"},
+    {"Doc/Source/Kernel/KDataTypes.HC.Z","Data Types/Circular Queue"},
+    {"Doc/Source/Kernel/KDataTypes.HC.Z","Data Types/Queue Vector"},
+    {"Doc/Source/Kernel/KDataTypes.HC.Z","Data Types/Fifo"},
     {"Kernel/KernelB.HH","MultiCore;Processor"},
     {"Kernel/KernelB.HH","PCI"},
     {"Kernel/KernelB.HH","Processor"},
@@ -303,9 +308,9 @@ bool CmpAdamSourceLinks(CHashTable *table)
   const struct {
     const char *name;
     uint16_t line;
-    uint8_t section;
+    uint16_t section;
     bool is_public;
-    uint32_t type=HTT_FUN;
+    uint8_t type=HTT_FUN;
   } symbols[]{
     {"cmp",16,CompilerState,true,HTT_GLBL_VAR},
     {"uasm",21,DisassemblerState,false,HTT_GLBL_VAR},
@@ -746,6 +751,32 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"CAllocAligned",434,HeapFunctions,true},
     {"StrNew",446,HeapStr,true},
     {"AStrNew",461,AdamHeapStr,true},
+    {"LinkedLstDel",1,LinkedList,true},
+    {"LinkedLstCopy",11,LinkedList,true},
+    {"LinkedLstCnt",21,LinkedList,true},
+    {"LinkedLstSize",31,LinkedList,true},
+    {"QueDel",41,CircularQueue,true},
+    {"QueCopy",53,CircularQueue,true},
+    {"QueCnt",65,CircularQueue,true},
+    {"QueSize",76,CircularQueue,true},
+    {"QueVectU8New",87,QueueVector,true},
+    {"QueVectU8Put",96,QueueVector,true},
+    {"QueVectU8Del",132,QueueVector,true},
+    {"QueVectU8Get",140,QueueVector,true},
+    {"FifoU8New",155,Fifo,true},
+    {"FifoU8Del",167,Fifo,true},
+    {"FifoU8Ins",173,Fifo,true},
+    {"FifoU8Rem",190,Fifo,true},
+    {"FifoU8Peek",205,Fifo,true},
+    {"FifoU8Flush",219,Fifo,true},
+    {"FifoU8Cnt",227,Fifo,true},
+    {"FifoI64New",240,Fifo,true},
+    {"FifoI64Del",252,Fifo,true},
+    {"FifoI64Ins",258,Fifo,true},
+    {"FifoI64Rem",275,Fifo,true},
+    {"FifoI64Peek",290,Fifo,true},
+    {"FifoI64Flush",304,Fifo,true},
+    {"FifoI64Cnt",312,Fifo,true},
     {"TaskContextRestore",99,Scheduler,false}, {"TaskEndNow",150,Scheduler,false},
     {"InputFilterTask",1,Messages,false}, {"SysSymImportsResolve",55,Loader,false},
     {"CInit",691,CompilerInit,false},

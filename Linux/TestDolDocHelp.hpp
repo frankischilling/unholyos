@@ -467,6 +467,15 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:RIGHT_ED","Doc/Source/Adam/DolDoc/DocTerm.HC.Z");
   verify_source("MN:KeyDescSet","Doc/Source/Kernel/KeyDev.HC.Z");
   verify_source("MN:PutS","Doc/Source/Kernel/KeyDev.HC.Z");
+  test.vm.ResetDeadline(90s);
+  for (auto name:{"LinkedLstCopy","QueSize","QueVectU8Put","FifoU8Peek","FifoI64Ins"})
+    verify_source(std::string("MN:")+name,"Doc/Source/Kernel/KDataTypes.HC.Z");
+  test.enter_setup(R"(Ed("FF:::/Kernel/KDataTypes.UCPP,QueVectU8PutCpp");)");
+  test.wait_text("void QueVectU8PutCpp(CQueVectU8 *v, int64_t idx, uint8_t ch)");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("FF:::/Kernel/KUtils.asm,FifoI64InsHC:2");)");
+  test.wait_text("HOLYC_CPP FifoI64InsHC,FifoI64InsCpp,2,1");
+  test.key("shift-esc");
   test.enter_setup(R"(Ed("MN:KeyDevRem");)");
   test.wait_text("U0 KeyDevRem(CKeyDevEntry *tmpk)");
   test.key("shift-esc");
