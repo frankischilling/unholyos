@@ -8203,6 +8203,15 @@ or error colors and the text. It also checks that an invalid function
 returns one compiler error even though the compiler prints two lines
 for an undefined label.
 
+The statement test runs 37 malformed files on a RAM disk. Eleven cases
+also trigger a second error when the expression parser checks its stack.
+The test then compiles an unused local array, runs Terry A. Davis's
+`Demo/GlblVars.HC` and compiles a malformed `for` loop ahead of time.
+It checks all 50 errors and the unused variable warning in order,
+including their callers and DolDoc colors. Each error must link to
+the offending source line. The final command checks that the failed
+compile left no binary and that a new array expression returns 42.
+
 The startup tests exercise the indexed compiler separately. They check
 that rejected functions leave no declaration behind and that the heap
 usage returns to its starting value. The test drains earlier input before
@@ -8211,6 +8220,9 @@ measuring because `LexExcept` flushes the task's messages.
 ```sh
 make -j4 test-compiler-warning
 make -j4 test-compiler-parser-warning
+make -j4 test-statement-diagnostics
+build/Linux/TestBoot --statement-diagnostics-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/statement-diagnostics-reference
 build/Linux/TestBoot --compiler-warning-reference qemu-system-x86_64 \
   /path/to/pinned/TOS_Distro.ISO build/compiler-warning-reference
 build/Linux/TestBoot --compiler-parser-warning-reference qemu-system-x86_64 \
