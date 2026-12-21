@@ -19,6 +19,7 @@
 #include "TestBootKernelDefines.hpp"
 #include "TestBootPopUpHeaders.hpp"
 #include "TestBootMathHeaders.hpp"
+#include "TestBootCompilerBindings.hpp"
 #include "TestBootMemoryHeaders.hpp"
 #include "TestBootProcessorHeaders.hpp"
 
@@ -307,6 +308,7 @@ public:
     Check(kernel_header.characters.size()==101,"Missing character or keyboard definition");
     kernel_header.Verify(kernel_lines,compiler_lines);
     Check(job_symbols.size()==std::size(JobHeaders::bindings),"Missing job or input binding");
+    Check(compiler_symbols.size()==std::size(CompilerHeaders::bindings),"Missing compiler binding");
     Check(disk_symbols.size()==DiskHeaders::count,"Missing disk declaration");
     Check(fm_symbols.size()==FileManagerHeaders::count,"Missing file manager declaration");
     Check(widget_symbols.size()==WidgetHeaders::count,"Missing widget wizard declaration");
@@ -509,7 +511,7 @@ private:
     return false;
   }
 
-  std::set<std::string> task_symbols,god_symbols;
+  std::set<std::string> task_symbols,god_symbols,compiler_symbols;
   KernelDefines::CHeader kernel_header;
   const CSourceLines kernel_lines=ReadSource("Linux/Fixtures/DocLinkSources/Kernel/KernelA.HH");
   const CSourceLines compiler_lines=ReadSource("Linux/Fixtures/DocLinkSources/Compiler/CompilerA.HH");
@@ -1559,6 +1561,7 @@ private:
             }
             Members(fun[11],0,handlers,fun[3]);
             if (TaskBinding(name,type,fun[3],fun[19],fun[10]>>48,fun[6]) ||
+                CompilerHeaders::Match(vm,*boot_symbols,name,fun,compiler_symbols) ||
                 FunctionBinding(name,fun,BootHeaders::bindings,BootHeaders::root,installers.functions) ||
                 FunctionBinding(name,fun,GodHeaders::functions,GodHeaders::root,god_symbols) ||
                 FunctionBinding(name,fun,JobHeaders::bindings,"FL:::/Doc/Source/Kernel/",job_symbols) ||

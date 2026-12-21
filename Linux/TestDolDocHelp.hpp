@@ -290,7 +290,12 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   for (const auto &entry:WidgetHeaders::constants)
     widget_source(entry.name);
   test.vm.ResetDeadline(90s);
-  verify_source("MN:LexGetChar","Compiler/Lex.asm");
+  for (const auto &entry:CompilerHeaders::bindings) {
+    const std::string path=entry.source;
+    verify_source(std::string("MN:")+entry.name,"Doc/Source/Compiler/"+path.substr(0,path.find(',')));
+  }
+  test.vm.ResetDeadline(90s);
+  verify_source("FF:::/Compiler/Lex.asm,HOLYC_CPP LexGetCharHC","Compiler/Lex.asm");
   verify_source("MN:LexDocRead","Compiler/Lex.asm");
   verify_source("MN:LexSkipBuffered","Compiler/Lex.UCPP");
   verify_source("MN:CRILex","Doc/Source/Adam/DolDoc/DocCodeTools.HC.Z");

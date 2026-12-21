@@ -2802,6 +2802,14 @@ live on the stack, so the save point copies the 80-byte record directly.
 
 The compiler module exposes the diagnostic calls from
 `Compiler/CExcept.HC` and the line skip from `Compiler/Lex.HC`.
+The compiler's hash records use the argument names and defaults in
+`CompilerB.HH` and link to the corresponding HolyC definitions.
+For example, `MN:LexGetChar` opens `Compiler/Lex.HC` in the source archive.
+`FF:::/Compiler/Lex.asm,HOLYC_CPP LexGetCharHC` opens its native adapter.
+`LastFun` retains its `_LAST_FUN` import. `Cmp` and `StreamDir` remain private.
+`Option` has no declaration in that header and keeps the internal integer
+types of its definition in `Compiler/CMisc.HC`.
+
 `CompilerB.HH` declares `LexPutLine` as `U0`. The adapter still returns
 the next source position in RAX, as the implementation does when called
 from the original assembler. `LexPutToken` sends the opening quote and
