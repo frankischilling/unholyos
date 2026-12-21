@@ -7,11 +7,13 @@ static uint8_t *PrsBuffer(size_t size,bool data)
   return static_cast<uint8_t *>(PrsMemory(MAlloc(size,data?task->data_heap:task->code_heap)));
 }
 
-static void PrsInitCode(CCmpCtrl &cc)
+extern "C" void PrsVarInitHC(),PrsStaticInitHC(),COCCompileHC(),PrsClassHC(),PrsTypeHC();
+
+static void PrsInitCode(CCmpCtrl &cc,const CCmpCaller &caller)
 {
   ICAddCpp(cc,IC_RET,0,nullptr);
   int64_t size;
-  if (auto *code=COCCompileCpp(cc,&size,nullptr,nullptr)) {
+  if (auto *code=COCCompileLinked(cc,&size,nullptr,nullptr,{COCCompileHC,&caller})) {
     auto *site=AOTSiteNew(nullptr,cc.aotc->rip,IET_MAIN);
     PrsMemory(site);
     QueIns(*site,*cc.aot->record.last_ie);
@@ -95,7 +97,7 @@ extern "C" void PrsVarInitCpp(CCmpCtrl &cc,uint8_t **out,CHashClass *c,CArrayDim
           }
           ICAddCpp(cc,IC_ASSIGN,0,c);
           ICAddCpp(cc,IC_END_EXP,0,c,ICF_RES_NOT_USED);
-          PrsInitCode(cc);
+          PrsInitCode(cc,{PrsVarInitHC});
           COCPopCpp(cc);
         } else
           LexPopNoRestoreCpp(cc);
@@ -211,7 +213,7 @@ extern "C" void PrsStaticInitCpp(CCmpCtrl &cc,CMemberLst &m,int64_t pass)
   if ((cc.flags&CCF_AOT_COMPILE) && pass==2) {
     auto &head=cc.coc.coc_head;
     if (head.next!=reinterpret_cast<CIntermediateCodeABI *>(&head))
-      PrsInitCode(cc);
+      PrsInitCode(cc,{PrsStaticInitHC});
     COCPopCpp(cc);
   }
 }
@@ -275,7 +277,8 @@ extern "C" CHashClass *PrsTypeCpp(CCmpCtrl &cc,CHashClass **base,int64_t *mode,C
     if (k!=KW_UNION && k!=KW_CLASS)
       break;
     LexCpp(cc);
-    auto *next=PrsClassCpp(cc,k,flags,uint8_t(how)==PRS0_EXTERN);
+    const CCmpCaller caller{PrsTypeHC};
+    auto *next=PrsClassLinked(cc,k,flags,uint8_t(how)==PRS0_EXTERN,{PrsClassHC,&caller});
     next->fwd_class=c;
     *base=c=next;
     how=0;

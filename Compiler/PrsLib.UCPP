@@ -296,8 +296,16 @@ extern "C" void COCHeaderPutCpp(CCmpCtrl &cc,int64_t pass,uint8_t put)
   cc.pass=pass;
 }
 
-// Compile a linked HolyC code queue as in Terry A. Davis's Compiler/PrsLib.HC.
+extern "C" void OptPass3HC(),COCCompileHC();
+
 extern "C" uint8_t *COCCompileCpp(CCmpCtrl &cc,int64_t *size,CDbgInfo **dbg,int64_t *type)
+{
+  return COCCompileLinked(cc,size,dbg,type,CCmpCaller::Adapter(__builtin_frame_address(0)));
+}
+
+// Compile a linked HolyC code queue as in Terry A. Davis's Compiler/PrsLib.HC.
+uint8_t *COCCompileLinked(CCmpCtrl &cc,int64_t *size,CDbgInfo **dbg,int64_t *type,
+                          const CCmpCaller &caller)
 {
   COptReg regs[REG_REGS_NUM];
   if (dbg)
@@ -308,7 +316,7 @@ extern "C" uint8_t *COCCompileCpp(CCmpCtrl &cc,int64_t *size,CDbgInfo **dbg,int6
   COCHeaderPutCpp(cc,2,true);
   OptPass012Cpp(cc);
   COCHeaderPutCpp(cc,3,true);
-  OptPass3Cpp(cc,regs);
+  OptPass3Linked(cc,regs,{OptPass3HC,&caller});
   COCHeaderPutCpp(cc,4,true);
   OptPass4Cpp(cc,regs,type);
   COCHeaderPutCpp(cc,5,true);
@@ -635,7 +643,7 @@ struct CTraceSpans
 };
 
 uint8_t *COCCompile(CCodeCtrl &coc, uint32_t root, CRawType type,
-                    CHashFun *fun, CAOT *aot, size_t *bytes)
+                    CHashFun *fun, CAOT *aot, size_t *bytes,const CCmpCaller *outer)
 {
   if (coc.failed || !coc.GoToLabelsDefined())
     return nullptr;
@@ -662,8 +670,10 @@ uint8_t *COCCompile(CCodeCtrl &coc, uint32_t root, CRawType type,
     OptPass3(coc.code,coc.Count(),*fun,locals,no_reg_var);
     if (coc.cmp)
       for (unsigned i=0;i<locals.count;i++)
-        if (locals.regs[i].automatic && locals.regs[i].m->size<8)
-          NarrowRegWarning(*coc.cmp,*locals.regs[i].m,*fun);
+        if (locals.regs[i].automatic && locals.regs[i].m->size<8) {
+          const CCmpCaller compile{COCCompileHC,outer},pass{OptPass3HC,&compile};
+          NarrowRegWarning(*coc.cmp,*locals.regs[i].m,*fun,pass);
+        }
   }
   OptLabelUses(coc.code,coc.Count());
   if (coc.asm_first)

@@ -1,6 +1,9 @@
 #include "CompilerB.UHPP"
 #include "../Kernel/KernelC.UHPP"
 
+extern "C" void LexStmt2BinHC(),PrsStmtHC(),PrsGlblVarLstHC(),PrsFunHC();
+extern "C" void PrsFunJoinHC(),UnusedExternWarningHC();
+
 static bool PrsClassBody(CCmpState &state, CHashClass &owner, bool overlay,
                          unsigned depth)
 {
@@ -204,12 +207,12 @@ public:
     }
   }
 
-  bool Body()
+  bool Body(const CCmpCaller &caller)
   {
     if (!Block(0, NO_IC))
       return false;
     if (cc.htc.fun->return_class->size && !has_return)
-      LexWarn(cc, "Function should return val ");
+      caller.WarnLex(cc,"Function should return val ");
     coc.Append(leave);
     return !coc.failed;
   }
@@ -1022,26 +1025,27 @@ static void PrsFunResolve(CHashFun &fun, CHashTable *table, CAOT *aot)
   }
 }
 
-static void PrsFunHeader(CCmpCtrl &cc, const CHashFun &fun, const CHashFun &header)
+static void PrsFunHeader(CCmpCtrl &cc,const CHashFun &fun,const CHashFun &header,
+                         const CCmpCaller &caller)
 {
   if (header.cls.sym.hash.use_cnt < 3)
-    UnusedExternWarning(cc, header.cls);
+    UnusedExternWarningLinked(cc,header.cls,{UnusedExternWarningHC,&caller});
   if (!(cc.opts & OPTF_WARN_HEADER_MISMATCH))
     return;
 
   const uint64_t name = reinterpret_cast<uintptr_t>(fun.cls.sym.hash.str);
   if (fun.return_class != header.return_class) {
-    PrintWarnCpp("Fun Header return mismatch '%s'\n", 1, &name, nullptr);
+    caller.Warn("Fun Header return mismatch '%s'\n",1,&name);
     cc.warning_cnt++;
   }
   if (!MemberLstCmp(fun.cls.member_lst_and_root, header.cls.member_lst_and_root,
                     header.arg_cnt)) {
-    PrintWarnCpp("Fun header args mismatch '%s'\n", 1, &name, nullptr);
+    caller.Warn("Fun header args mismatch '%s'\n",1,&name);
     cc.warning_cnt++;
   }
 }
 
-static void PrsWarnUnused(const CCmpCtrl &cc, const CHashFun &fun)
+static void PrsWarnUnused(const CCmpCtrl &cc,const CHashFun &fun,const CCmpCaller &caller)
 {
   auto *file = cc.lex_include_stk;
   if (!file)
@@ -1061,15 +1065,16 @@ static void PrsWarnUnused(const CCmpCtrl &cc, const CHashFun &fun)
                            uint64_t(file->line_num),
                            reinterpret_cast<uintptr_t>(member->str),
                            reinterpret_cast<uintptr_t>(fun.cls.sym.hash.str)};
-      PrintWarnCpp("%s\n $LK,\"FL:%s,%d\"$ '%s' in '%s'\n", 5, args, nullptr);
+      caller.Warn("%s\n $LK,\"FL:%s,%d\"$ '%s' in '%s'\n",5,args);
     }
   }
 }
 
 static bool PrsFun(CCmpState &state, CHashClass &type, char *name,
                    uint32_t visibility, uint16_t flags, CAOT *aot,
-                   const CPrsDecl &decl)
+                   const CPrsDecl &decl,const CCmpCaller &globals)
 {
+  const CCmpCaller caller{PrsFunHC,&globals};
   auto &cc=state.cc;
   auto *fun = PrsFunNew();
   if (!fun) {
@@ -1105,7 +1110,7 @@ static bool PrsFun(CCmpState &state, CHashClass &type, char *name,
     // Cmp seeds its table with native runtime bindings without source links.
     if (aot ? !(prior->type & HTF_IMPORT) && header->cls.sym.src_link
             : header->cls.flags & CF_EXTERN)
-      PrsFunHeader(cc, *fun, *header);
+      PrsFunHeader(cc,*fun,*header,{PrsFunJoinHC,decl.mode<0?&caller:&globals});
   }
   if (decl.mode >= 0) {
     if (PrsFunDecl(state, *fun, decl, aot, local)) {
@@ -1129,7 +1134,7 @@ static bool PrsFun(CCmpState &state, CHashClass &type, char *name,
   CPrsStmt ps(state, coc);
   uint8_t *machine = nullptr;
   size_t size;
-  if (ps.Body()) {
+  if (ps.Body(caller)) {
     fun->cls.size&=~int64_t{7};
     if (min_line > 0 && uint64_t(min_line) <= UINT32_MAX) {
       coc.min_line = coc.max_line = min_line;
@@ -1147,7 +1152,7 @@ static bool PrsFun(CCmpState &state, CHashClass &type, char *name,
       if (coc.last != NO_IC)
         coc.code[coc.last].line_num =
             line > 0 && uint64_t(line) <= UINT32_MAX ? line : 0;
-      machine = COCCompile(coc, NO_IC, ClassValueType(type), fun, aot, &size);
+      machine=COCCompile(coc,NO_IC,ClassValueType(type),fun,aot,&size,&caller);
     }
   }
   cc.htc.local_var_lst = old_local;
@@ -1180,7 +1185,7 @@ static bool PrsFun(CCmpState &state, CHashClass &type, char *name,
     SysSymImportsResolveCpp(resolved_name, 0);
     CurrentTask()->last_fun = fun;
   }
-  PrsWarnUnused(cc, *fun);
+  PrsWarnUnused(cc,*fun,caller);
   return true;
 }
 
@@ -1392,7 +1397,7 @@ bool PrsStreamBlk(CCmpState &state)
 }
 
 static bool PrsTopLevel(CCmpState &state, uint8_t *&machine, CRawType &type,
-                        int64_t cmp_flags)
+                        int64_t cmp_flags,const CCmpCaller &caller)
 {
   auto &cc=state.cc;
   auto *aot = cc.flags & CCF_AOT_COMPILE ? cc.aot : nullptr;
@@ -1508,7 +1513,7 @@ static bool PrsTopLevel(CCmpState &state, uint8_t *&machine, CRawType &type,
       if (!parsed.fun_ptr && first && cc.token == '(') {
         decl.named_export = parsed.named_export;
         return PrsFun(state, *parsed.cls, parsed.TakeName(), visibility, flags,
-                      aot, decl);
+                      aot,decl,{PrsGlblVarLstHC,&caller});
       }
       if ((!parsed.fun_ptr && flags) || cc.token == '(')
         return false;
@@ -1576,7 +1581,8 @@ static bool LexStmt2BinFlags(CCmpState &state, uint8_t *&machine, CRawType &type
                              int64_t cmp_flags)
 {
   auto &cc=state.cc;
-  if (PrsTopLevel(state, machine, type, cmp_flags))
+  const CCmpCaller caller{LexStmt2BinHC};
+  if (PrsTopLevel(state,machine,type,cmp_flags,{PrsStmtHC,&caller}))
     return true;
   if (!state.jit_exception && !cc.error_cnt) {
     constexpr char parse_failure[] = "Compiler Parse Error at ";

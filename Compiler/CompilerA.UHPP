@@ -156,7 +156,9 @@ void LexWarn(CCmpCtrl &cc, const char *message = nullptr);
 void ParenWarning(CCmpCtrl &cc);
 void LexExceptReport(const CCmpCtrl &cc, const char *message);
 void UnusedExternWarning(CCmpCtrl &cc, const CHashClass &cls);
-void NarrowRegWarning(const CCmpCtrl &cc,const CMemberLst &member,const CHashFun &fun);
+struct CCmpCaller;
+void NarrowRegWarning(const CCmpCtrl &cc,const CMemberLst &member,const CHashFun &fun,
+                      const CCmpCaller &caller);
 int64_t LexRaw(CCmpCtrl &cc);
 int64_t Lex(CCmpState &state);
 [[gnu::noinline]] inline int64_t Lex(CCmpCtrl &cc)
@@ -1246,7 +1248,7 @@ bool LexExpression(CCmpState &state, uint64_t &result);
 bool LexAsmCall(CCmpState &state, const CHashFun &fun, CRawType &type, uint64_t &result);
 uint8_t *COCCompile(CCodeCtrl &coc, uint32_t root, CRawType type,
                     CHashFun *fun = nullptr, CAOT *aot = nullptr,
-                    size_t *size = nullptr);
+                    size_t *size = nullptr,const CCmpCaller *outer=nullptr);
 bool LexStmt2Bin(CCmpState &state,uint8_t *&machine,CRawType &type);
 bool PrsStreamBlk(CCmpState &state);
 bool CmpCall(CCmpState &state, const uint8_t *machine, uint64_t &result);

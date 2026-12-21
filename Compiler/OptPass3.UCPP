@@ -1,17 +1,17 @@
 #include "CompilerB.UHPP"
 
 // Compiler/OptPass3.HC, Terry A. Davis. HolyC uses postfix instruction queues.
-static void OptRegWarning(const CCmpCtrl &cc,const CMemberLst &m,const char *fmt)
+static void OptRegWarning(const CCmpCaller &caller,const CCmpCtrl &cc,const CMemberLst &m,const char *fmt)
 {
   auto *file=cc.lex_include_stk;
   const uint64_t args[]{reinterpret_cast<uintptr_t>(file->full_name),
                         uint64_t(file->line_num),reinterpret_cast<uintptr_t>(m.str),
                         reinterpret_cast<uintptr_t>(cc.htc.fun->cls.sym.hash.str)};
-  PrintWarnCpp(fmt,4,args,nullptr);
+  caller.Warn(fmt,4,args);
 }
 
 static void OptAssignRegs(CCmpCtrl &cc,COptReg *regs,COptMemberVar *mv,int64_t count,
-                          const uint8_t *map,int64_t n,bool non_ptr)
+                          const uint8_t *map,int64_t n,bool non_ptr,const CCmpCaller &caller)
 {
   auto &fun=*cc.htc.fun;
   int64_t pos=0;
@@ -40,12 +40,12 @@ static void OptAssignRegs(CCmpCtrl &cc,COptReg *regs,COptMemberVar *mv,int64_t c
     if (non_ptr)
       v.offset_start=0;
     if (m.size<8)
-      NarrowRegWarning(cc,m,fun);
+      NarrowRegWarning(cc,m,fun,caller);
   }
 }
 
 static void OptAllocateRegs(CCmpCtrl &cc,COptReg *regs,COptMemberVar *mv,int64_t count,
-                            uint32_t used)
+                            uint32_t used,const CCmpCaller &caller)
 {
   auto &fun=*cc.htc.fun;
   fun.used_reg_mask=(fun.used_reg_mask&~OPT_LOCAL_REGS)|used;
@@ -62,7 +62,7 @@ static void OptAllocateRegs(CCmpCtrl &cc,COptReg *regs,COptMemberVar *mv,int64_t
       mv[j].offset_start=v.offset_start;
       mv[j++].offset_end=v.offset_end;
     } else if (v.m->reg==REG_ALLOC)
-      OptRegWarning(cc,*v.m,"Can't reg var\n $LK,\"FL:%s,%d\"$ '%s' in '%s'\n");
+      OptRegWarning(caller,cc,*v.m,"Can't reg var\n $LK,\"FL:%s,%d\"$ '%s' in '%s'\n");
   }
   if (!j)
     return;
@@ -71,8 +71,8 @@ static void OptAllocateRegs(CCmpCtrl &cc,COptReg *regs,COptMemberVar *mv,int64_t
     PrintCpp("Fun:%s\n",1,&name);
   }
   if (j>cmp.num_reg_vars)
-    OptAssignRegs(cc,regs,mv,j,cmp.non_ptr_vars_map,cmp.num_non_ptr_vars,true);
-  OptAssignRegs(cc,regs,mv,j,cmp.to_reg_vars_map,cmp.num_reg_vars,false);
+    OptAssignRegs(cc,regs,mv,j,cmp.non_ptr_vars_map,cmp.num_non_ptr_vars,true,caller);
+  OptAssignRegs(cc,regs,mv,j,cmp.to_reg_vars_map,cmp.num_reg_vars,false,caller);
 }
 
 static void OptScoreFrame(COptMemberVar *mv,int64_t count,int64_t offset,bool address)
@@ -138,6 +138,11 @@ static bool OptBitBranch(CIntermediateCodeABI &i,CIntermediateCodeABI &arg,bool 
 
 extern "C" void OptPass3Cpp(CCmpCtrl &cc,COptReg *regs)
 {
+  OptPass3Linked(cc,regs,CCmpCaller::Adapter(__builtin_frame_address(0)));
+}
+
+void OptPass3Linked(CCmpCtrl &cc,COptReg *regs,const CCmpCaller &caller)
+{
   auto &ps=*cc.ps;
   ps.ptr=ps.ptr2=0;
   for (int j=0;j<REG_REGS_NUM;++j)
@@ -156,7 +161,7 @@ extern "C" void OptPass3Cpp(CCmpCtrl &cc,COptReg *regs)
       auto *c=OptClassFwd(m->member_class);
       if (m->reg>=0 && m->reg<REG_REGS_NUM) {
         if (used&(1U<<m->reg))
-          OptRegWarning(cc,*m,"Reg in use\n $LK,\"FL:%s,%d\"$ '%s' in '%s'\n");
+          OptRegWarning(caller,cc,*m,"Reg in use\n $LK,\"FL:%s,%d\"$ '%s' in '%s'\n");
         used|=1U<<m->reg;
         regs[m->reg]={m->offset,m};
       } else if ((c->raw_type!=RT_F64 && m->reg!=REG_NONE) || m->reg==REG_ALLOC) {
@@ -393,7 +398,7 @@ missing:
     }
   }
   if (cc.htc.fun) {
-    OptAllocateRegs(cc,regs,mv,count,used);
+    OptAllocateRegs(cc,regs,mv,count,used,caller);
     Free(mv);
   }
   OptStackCheck(cc);

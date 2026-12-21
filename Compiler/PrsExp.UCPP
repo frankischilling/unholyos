@@ -956,6 +956,8 @@ extern "C" int64_t PrsUnaryModifierCpp(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **
   return PE_DEREFERENCE;
 }
 
+extern "C" void LexExpression2BinHC(),COCCompileHC();
+
 extern "C" uint8_t *LexExpression2BinCpp(CCmpCtrl &cc,int64_t *type)
 {
   auto trace=cc.flags&CCF_PASS_TRACE_PRESENT;
@@ -967,7 +969,8 @@ extern "C" uint8_t *LexExpression2BinCpp(CCmpCtrl &cc,int64_t *type)
     ICAddCpp(cc,IC_RETURN_VAL,0,nullptr);
     ICAddCpp(cc,IC_RET,0,nullptr);
     int64_t size;
-    res=COCCompileCpp(cc,&size,nullptr,type);
+    const CCmpCaller caller{LexExpression2BinHC};
+    res=COCCompileLinked(cc,&size,nullptr,type,{COCCompileHC,&caller});
   }
   COCPopCpp(cc);
   cc.flags=(cc.flags&~CCF_PASS_TRACE_PRESENT)|trace;

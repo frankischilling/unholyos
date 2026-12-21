@@ -179,16 +179,29 @@ extern "C" [[noreturn]] void UndefinedExternCpp(uint64_t caller)
   RaiseHolyC(0x7478456665646E55); // UndefExt
 }
 
-void UnusedExternWarning(CCmpCtrl &cc, const CHashClass &cls)
+extern "C" void LexWarnHC(),UnusedExternWarningHC();
+
+void CCmpCaller::WarnLex(CCmpCtrl &cc,const char *message) const
+{
+  CCmpCaller{LexWarnHC,this}.Warn(message,0,nullptr);
+  LexWarn(cc,nullptr);
+}
+
+void UnusedExternWarningLinked(CCmpCtrl &cc,const CHashClass &cls,const CCmpCaller &caller)
 {
   const uint64_t arg = reinterpret_cast<uintptr_t>(cls.sym.hash.str);
-  PrintWarnCpp("Unused extern '%s'\n", 1, &arg, nullptr);
+  caller.Warn("Unused extern '%s'\n",1,&arg);
   cc.warning_cnt++;
+}
+
+void UnusedExternWarning(CCmpCtrl &cc,const CHashClass &cls)
+{
+  UnusedExternWarningLinked(cc,cls,{UnusedExternWarningHC});
 }
 
 extern "C" void UnusedExternWarningCpp(CCmpCtrl &cc,const CHashClass &cls)
 {
-  UnusedExternWarning(cc,cls);
+  UnusedExternWarningLinked(cc,cls,CCmpCaller::Adapter(__builtin_frame_address(0)));
 }
 
 extern "C" void ParenWarningCpp(CCmpCtrl &cc)
@@ -310,7 +323,30 @@ extern "C" void ICPutCpp(const CCmpCtrl &cc,const CIntermediateCodeABI &i)
   PutCharsCpp('\n');
 }
 
-void NarrowRegWarning(const CCmpCtrl &cc,const CMemberLst &member,const CHashFun &fun)
+void CCmpCaller::Warn(const char *fmt,int64_t argc,const uint64_t *argv) const
+{
+  // Caller walks increasing stack addresses. Lay out only the translated
+  // frames here, then continue at the real HolyC adapter, if present.
+  uintptr_t frames[4][2];
+  const CCmpCaller *p=this;
+  unsigned n=0;
+  while (p && p->entry && n<4) {
+    frames[n][1]=reinterpret_cast<uintptr_t>(p->entry);
+    if (n)
+      frames[n-1][0]=reinterpret_cast<uintptr_t>(frames[n]);
+    ++n;
+    p=p->parent;
+  }
+  const auto *frame=p?p->adapter:nullptr;
+  if (n) {
+    frames[n-1][0]=reinterpret_cast<uintptr_t>(frame);
+    frame=frames[0];
+  }
+  PrintWarnCpp(fmt,argc,argv,frame);
+}
+
+void NarrowRegWarning(const CCmpCtrl &cc,const CMemberLst &member,const CHashFun &fun,
+                      const CCmpCaller &caller)
 {
   const auto *file=cc.lex_include_stk;
   const auto &type=member.member_class->sym.hash;
@@ -321,7 +357,7 @@ void NarrowRegWarning(const CCmpCtrl &cc,const CMemberLst &member,const CHashFun
                          uint64_t(file->line_num),
                          reinterpret_cast<uintptr_t>(member.str),
                          reinterpret_cast<uintptr_t>(fun.cls.sym.hash.str)};
-  PrintWarnCpp("Using 64-bit reg var.\n $LK,\"FL:%s,%d\"$ '%s' in '%s'\n",4,args,nullptr);
+  caller.Warn("Using 64-bit reg var.\n $LK,\"FL:%s,%d\"$ '%s' in '%s'\n",4,args);
 }
 
 void COCTraceHeader(uint64_t pass)
