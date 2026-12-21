@@ -39,9 +39,10 @@ static int TestStaffMode(const char *qemu,const fs::path &image,
     Check(ReadPhysical<1>(vm,slots[2],'b')[0]==boot_enabled,
           "Unexpected StaffMode boot flag");
     test.cmd("sys_staff_mode_flag=0;");
-    test.cmd("I64 staff_runs=0;");
+    test.cmd("I64 staff_runs=0,staff_word;");
     test.cmd("U0 StaffInner(I64 x){staff_runs++;if(x)Exit;}");
-    test.cmd("U0 StaffOuter(I64 x){StaffInner(x);}");
+    test.cmd("U0 StaffOuter(I64 x){U8 *p=&Fs->stk->stk_base;StaffInner(x);"
+             "staff_word=*(p+Fs->stk->stk_size)(U64 *);}");
 
     auto capture=[&](std::string_view stage) {
       test.cmd("staff_doc=DocSave(DocPut(adam_task),&staff_n);");
@@ -84,8 +85,11 @@ static int TestStaffMode(const char *qemu,const fs::path &image,
     Check(return_trace.size()==explicit_trace.size()+1 &&
           std::equal(explicit_trace.begin(),explicit_trace.end(),return_trace.begin()),
           "Task return did not add one StaffMode trace");
-    Check(return_trace.back().ends_with(reference?":0:0:0:0":":0:0:0:0:0"),
-          "Task return read past its final caller frame");
+    const auto &line=return_trace.back();
+    Check(line.ends_with(":0:0:0:0"),"Task return had extra caller frames");
+    const auto start=line.find(':')+1;
+    test.cmd(R"("Staff %s %p END\n","word",staff_word;)");
+    test.wait_text("Staff word "+line.substr(start,line.find(':',start)-start)+" END");
     test.cmd("sys_staff_mode_flag=0;");
     run_worker(false);
     Check(capture("reset")==return_trace,"Reset StaffMode added a trace");

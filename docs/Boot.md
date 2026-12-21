@@ -8516,6 +8516,13 @@ and `CallerRep` in DolDoc and checks their stack rows, function names,
 and restoration of the caller's symbol table. It expects
 `Stack report checks 7F`.
 
+`Linux/Fixtures/StackEndProbe.HC` reserves extra storage above a four-word
+stack. It checks saved callers at the last word and the inclusive limit,
+rejects a frame above that limit and reads the last row of a 32-word
+snapshot. It expects `Stack end FF DONE`. Run just these two fixtures
+with `--stack-frames` on the source map DVD or `--stack-frames-reference`
+on the reference DVD.
+
 ```sh
 make -j8 BUILD=build/gcc test-source-map
 make -j8 BUILD=build/clang CXX=clang++-20 HOSTCXX=clang++-20 test-source-map

@@ -230,6 +230,11 @@ constexpr CTextProbe extern_frame_probes[]{
      "Forward arguments ", "Forward arguments 7 3 1042\n", {}, true},
     {"pointer-sig", "/PointerSig.HC", "", "Pointer signatures ",
      "Pointer signatures ", "Pointer signatures FF\n", {}, true}};
+constexpr CTextProbe stack_frame_probes[]{
+    {"stack-probe", "/StackProbe.HC", "", "Stack report checks ",
+     "Stack report checks ", "Stack report checks 7F\n", {}, true},
+    {"stack-end", "/StackEndProbe.HC", "", "Stack end ",
+     "DONE", "Stack end FF DONE\n", {}, true}};
 constexpr CTextProbe source_map_probes[]{
     extern_frame_probes[0],extern_frame_probes[1],extern_frame_probes[2],
     {"rank", "/RankProbe.HC", "", "Rank ",
@@ -306,8 +311,7 @@ constexpr CTextProbe source_map_probes[]{
      "Expression AOT ", "Expression JIT F\nExpression AOT F\n", {}, true},
     {"funseg-cache", "/FunSegCacheProbe.HC", "", "Function segment cache ",
      "Function segment cache ", "Function segment cache 3F\n", {}, true},
-    {"stack-probe", "/StackProbe.HC", "", "Stack report checks ",
-     "Stack report checks ", "Stack report checks 7F\n", {}, true}};
+    stack_frame_probes[0],stack_frame_probes[1]};
 
 static std::span<const CTextProbe> SourceMapProbes(std::string_view mode)
 {
@@ -315,6 +319,8 @@ static std::span<const CTextProbe> SourceMapProbes(std::string_view mode)
     return source_map_probes;
   if (mode.starts_with("--extern-frames"))
     return extern_frame_probes;
+  if (mode.starts_with("--stack-frames"))
+    return stack_frame_probes;
   if (mode.starts_with("--float-update"))
     return {&float_update_probe,1};
   return {};
