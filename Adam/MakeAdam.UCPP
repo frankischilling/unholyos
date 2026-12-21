@@ -204,8 +204,6 @@ bool MakeAdam()
   ode_update = reinterpret_cast<uintptr_t>(ODEsUpdateHC);
   ode_alloced_factor_ptr = reinterpret_cast<COdeF64 *>(factor->data_addr);
 
-  // The idle task was created before the compiler was loaded.
-  CurrentCPU()->idle_task->hash_table->next = table;
   adam_source_code = retained_code;
   SerialPutS("UnholyOS: Adam source ready, table ");
   SerialPutHex(reinterpret_cast<uintptr_t>(table));

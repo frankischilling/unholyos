@@ -1,8 +1,22 @@
+#include "Kernel/KernelB.UHPP"
+
+// Spawn links a child to its parent's table. StartOS replaces Adam's
+// table after the idle and Seth tasks have inherited the kernel symbols.
+static void StartOSHashInit()
+{
+  auto *table=adam_task->hash_table;
+  for (int64_t i=0;i<mp_cnt;i++) {
+    auto &cpu=cpu_structs[i];
+    cpu.idle_task->hash_table->next=table;
+    if (i) // Adam is CPU 0's Seth task.
+      cpu.seth_task->hash_table->next=table;
+  }
+}
+
 #ifdef UNHOLYOS_ORIGINAL_STARTUP
 #include "Adam/DolDoc/DolDoc.UHPP"
 #include "Adam/Gr/GrGlbls.UHPP"
 #include "Compiler/CompilerA.UHPP"
-#include "Kernel/KernelB.UHPP"
 
 bool StartOS()
 {
@@ -12,6 +26,7 @@ bool StartOS()
     return false;
   table->next=task->hash_table;
   task->hash_table=table;
+  StartOSHashInit();
 
   // The compiler module has resolved its native DocTop import. Let the
   // original DolDoc sources supply their own public definition.
@@ -42,7 +57,6 @@ bool StartOS()
 #include "Adam/God/GodBible.UHPP"
 #include "Adam/God/GodSong.UHPP"
 #include "HomeSys.UHPP"
-#include "Kernel/KernelB.UHPP"
 #ifdef UNHOLYOS_BOOT_TESTS
 #include "Linux/BootProbe.hpp"
 #endif
@@ -60,6 +74,7 @@ bool StartOS()
     SerialPutS("UnholyOS: Could not load Adam sources\r\n");
     return false;
   }
+  StartOSHashInit();
   GrEnd();
   MusicSettingsRstCpp();
   CtrlsInit();

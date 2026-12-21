@@ -315,7 +315,7 @@ int main(int argc, char **argv)
       if (!reference) {
         for (auto probe : {"MultiProcProbe.HC", "MultiProcIPIProbe.HC",
                            "MultiProcRestartProbe.HC", "ProfilerMPProbe.HC",
-                           "PITTimerProbe.HC"})
+                           "PITTimerProbe.HC", "MPHashProbe.HC"})
           VerifyHostModuleMedia(argv[3], fs::path("Linux/Fixtures") / probe, probe);
         for (const char *demo : {"Lock.HC", "Interrupts.HC"})
           VerifyHostModuleMedia(argv[3], fs::path("Demo/MultiCore") / demo, demo, "Demo/MultiCore");
