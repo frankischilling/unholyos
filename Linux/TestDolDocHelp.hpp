@@ -140,6 +140,28 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:Bsf","Kernel/KernelB.HH.Z");
   verify_source("MN:progress4_max","Kernel/KernelB.HH.Z");
   verify_source("MN:IC_ADD","Compiler/CompilerA.HH.Z");
+  test.vm.ResetDeadline(120s);
+  for (const auto &entry:KernelBindings::functions) {
+    const std::string source=entry.source;
+    auto path=source.substr(0,source.find(','));
+    if (path=="Kernel/KernelC.HH")
+      path+=".Z";
+    verify_source(std::string("MN:")+entry.name,path);
+  }
+  test.vm.ResetDeadline(90s);
+  test.enter_setup(R"(Ed("MN:Yield");)");
+  test.wait_text("_extern _YIELD U0 Yield()");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("FF:::/Kernel/Sched.asm,_YIELD:2");)");
+  test.wait_text("_YIELD:");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("MN:StrUtil");)");
+  test.wait_text("U8 *StrUtil(U8 *_src,I64 flags)");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("FF:::/Kernel/StrA.UCPP,StrUtilCpp");)");
+  test.wait_text("char *StrUtilCpp(char *_src, int64_t flags)");
+  test.key("shift-esc");
+  test.vm.ResetDeadline(90s);
   verify_source("MN:TRUE","Kernel/KernelA.HH.Z");
   verify_source("MN:MRT_RAM","Kernel/KernelA.HH.Z");
   verify_source("MN:GR_WIDTH","Kernel/KernelA.HH.Z");

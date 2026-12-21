@@ -1,5 +1,6 @@
 #pragma once
 
+#include "TestBootArguments.hpp"
 #include "TestBootJobHeaders.hpp"
 
 // Terry A. Davis's CompilerB.HH declarations bind to the following definitions.
@@ -64,32 +65,6 @@ constexpr JobHeaders::CBinding bindings[]{
     {"Un","UAsm.HC.Z,668","Debugging/Unassemble",FF_RET1,3,true},
 };
 
-static void CheckArguments(CMonitor &vm,const std::string &name,uint64_t member)
-{
-  auto arg=[&](unsigned skip,const char *label,const char *type,unsigned stars=0) {
-    for (unsigned i=0;i<skip && member;i++)
-      member=ReadPhysical<1>(vm,member)[0];
-    Check(member!=0,"Missing compiler parameter");
-    const auto m=ReadPhysical<7>(vm,member);
-    Check(m[5] && ReadGuestName(vm,m[5])==label && m[6]>128*stars &&
-              uint8_t(ReadPhysical<1>(vm,m[6]+80)[0]>>32)==stars &&
-              ReadGuestName(vm,ReadPhysical<1>(vm,m[6]-128*stars+8)[0])==type,
-          ("Invalid compiler parameter "+name+"."+label).c_str());
-  };
-  if (name=="ExePutS")
-    arg(3,"htc","CLexHashTableContext",1);
-  else if (name=="MemberMetaData" || name=="MemberMetaFind") {
-    arg(0,"st","U8",1);
-    arg(1,"ml","CMemberLst",1);
-  } else if (name=="Option") {
-    arg(0,"num","I64i");
-    arg(1,"val","I8i");
-  } else if (name=="Cmp")
-    arg(3,"mapfile_drv_let","U8");
-  else if (name=="LexFirstRem")
-    arg(2,"_len","I64");
-}
-
 static bool Match(CMonitor &vm,const CBootSymbols &symbols,const std::string &name,
                   const std::array<uint64_t,21> &fun,std::set<std::string> &found)
 {
@@ -104,7 +79,7 @@ static bool Match(CMonitor &vm,const CBootSymbols &symbols,const std::string &na
                 (fun[10]>>48)==entry.flags && uint32_t(fun[17])==entry.argc &&
                 fun[19]==symbols.exports.at(name) && found.insert(name).second,
             ("Invalid compiler binding "+name).c_str());
-      CheckArguments(vm,name,fun[11]);
+      CheckBindingArguments(vm,name,fun[11]);
       return true;
     }
   return false;

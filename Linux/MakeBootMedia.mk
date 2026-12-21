@@ -1,9 +1,9 @@
 NATIVE_CODE := $(ASM_SRC) $(CXX_SRC) $(COMPILER_ASM_SRC) $(COMPILER_CXX_SRC) $(HDD_BOOT_SOURCES)
-COMPILER_HEADERS := $(addprefix Compiler/,AdamSourceLinks.inc KernelBootRecords.inc KernelDefines.inc CompilerDefines.inc \
+COMPILER_HEADERS := $(addprefix Compiler/,AdamSourceLinks.inc KernelSourceLinks.inc KernelBootRecords.inc KernelDefines.inc CompilerDefines.inc \
 	RuntimeBMP.inc RuntimeCompiler.inc RuntimeDataTypes.inc RuntimeDebugger.inc RuntimeDisk.inc RuntimeDocEdit.inc RuntimeDocFile.inc RuntimeDocFind.inc \
-	RuntimeDocNew.inc RuntimeForms.inc RuntimeJobs.inc RuntimeKeyboard.inc RuntimeMath.inc \
+	RuntimeDocNew.inc RuntimeForms.inc RuntimeHash.inc RuntimeJobs.inc RuntimeKeyboard.inc RuntimeMath.inc \
 	RuntimeMemory.inc RuntimeMouse.inc RuntimeMultiProc.inc RuntimePopUp.inc RuntimeProcessor.inc \
-	RuntimeScreen.inc RuntimeUtils.inc RuntimeWindow.inc)
+	RuntimeScreen.inc RuntimeSound.inc RuntimeString.inc RuntimeUtils.inc RuntimeWindow.inc)
 NATIVE_MAP_SOURCES := $(sort $(NATIVE_CODE) $(COMPILER_HEADERS) Kernel/KernelA.inc \
 	Kernel/KernelChar.inc Kernel/KLoadExports.inc Kernel/KLoadNativeExports.inc Adam/DolDoc/DocExports.inc \
 	$(patsubst ./%,%,$(wildcard $(addsuffix *.UHPP,$(sort $(dir $(NATIVE_CODE)))))))

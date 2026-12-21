@@ -14,8 +14,8 @@ constexpr CTaskBinding task_bindings[]{
   {"mp_cnt_initial","SYS_MP_CNT_INITIAL","KernelB.HH,240",HTT_GLBL_VAR,GVF_ALIAS},
   {"mp_cnt_lock","SYS_MP_CNT_LOCK","KernelB.HH,241",HTT_GLBL_VAR,GVF_ALIAS},
   {"sys_semas","SYS_SEMAS","KernelB.HH,242",HTT_GLBL_VAR,GVF_ALIAS|GVF_ARRAY},
-  {"TaskContextRestore","_TASK_CONTEXT_RESTORE","Sched.HC.Z,99",HTT_FUN,FF__EXTERN},
-  {"TaskEndNow","_TASK_END_NOW","Sched.HC.Z,150",HTT_FUN,FF__EXTERN},
+  {"TaskContextRestore","_TASK_CONTEXT_RESTORE","Sched.HC.Z,283",HTT_FUN,FF__EXTERN},
+  {"TaskEndNow","_TASK_END_NOW","Sched.HC.Z,285",HTT_FUN,FF__EXTERN},
   {"InputFilterTask","InputFilterTask","SerialDev/Message.HC.Z,1",HTT_FUN,0},
   {"SysSymImportsResolve","SysSymImportsResolve","KLoad.HC.Z,55",HTT_FUN,FF_RET1},
   {"TSSBusy","TSSBusy","MultiProc.HC.Z,71",HTT_FUN,FF_RET1},
@@ -33,4 +33,21 @@ constexpr CTaskBinding task_bindings[]{
   {"JobResGet","JobResGet","Job.HC.Z,199",HTT_FUN,FF_RET1},
   {"TaskWait","TaskWait","Job.HC.Z,221",HTT_FUN,FF_RET1},
 };
+
+static bool Match(CMonitor &vm,const CBootSymbols &symbols,std::set<std::string> &found,
+                  const std::string &name,uint32_t type,uint64_t source,
+                  uint64_t address,uint64_t flags,uint64_t import_name)
+{
+  for (const auto &binding:task_bindings)
+    if (name==binding.name && type==binding.type) {
+      const std::string root=std::string_view(binding.source).starts_with("KernelB.")
+                                 ? "FL:::/Kernel/" : "FL:::/Doc/Source/Kernel/";
+      Check(source && ReadGuestName(vm,source)==root+binding.source &&
+                address==symbols.exports.at(binding.symbol) &&
+                flags==binding.flags && !import_name && found.insert(name).second,
+            ("Invalid task binding "+name).c_str());
+      return true;
+    }
+  return false;
+}
 }
