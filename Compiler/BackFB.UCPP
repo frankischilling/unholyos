@@ -332,29 +332,50 @@ static bool ICFDisplaced(const CIntermediateCode *code,const COptAddress &mem)
       (code[mem.index].code!=IC_IMM_I64 || code[mem.index].data)));
 }
 
-static const CIntermediateCode *ICFPointer(const CIntermediateCode *code,
-                                           const CIntermediateCode &target)
+static bool ICFPointer(CCodeOut &out,const CIntermediateCode *code,
+                       const CIntermediateCode &target,CFloatOperand &slot)
 {
   const auto &mem=target.address;
   const auto base=mem.valid?mem.base:target.left;
-  if (target.local_reg || base==NO_IC || ICFDisplaced(code,mem))
-    return nullptr;
+  if (target.code!=IC_DEREF || target.local_reg || base==NO_IC || ICFDisplaced(code,mem))
+    return false;
   const auto &addr=code[base];
-  if (addr.code==IC_DEREF && (addr.local_reg || FrameAddress(addr.address)))
-    return &addr;
-  return nullptr;
+  if (addr.code!=IC_DEREF || addr.locked || !IsInt(addr.type) || TypeSize(addr.type)!=8)
+    return false;
+  slot.reg=addr.local_reg;
+  return slot.reg || ICBranchMemory(out,code,addr,slot.mem);
 }
 
-static void ICFLoadPointer(CCodeOut &out,const CIntermediateCode &addr,uint8_t reg)
+static void ICFLoadPointer(CCodeOut &out,const CFloatOperand &slot,uint8_t reg)
 {
-  if (const auto src=addr.local_reg)
+  if (const auto src=slot.reg)
     out.Bytes(0x48|(src>=8),0x8B,0xC0|(reg<<3)|(src&7));
   else
-    out.Memory(CMemOp::Load,RT_I64,5,16,0,addr.address.disp,reg);
+    ICBranchMemOp(out,CMemOp::Load,RT_I64,slot.mem,reg);
+}
+
+bool ICFPointerAssign(CCodeOut &out,const CIntermediateCode *code,
+                      const CIntermediateCode &node,unsigned depth,unsigned slots)
+{
+  CFloatOperand pointer;
+  unsigned budget=128;
+  if (!ICFPointer(out,code,code[node.left],pointer) ||
+      OptStableStoreValue(code,node.right,budget))
+    return false;
+  // OptPass5 folds the pointer load into ICAssign. A right-hand call can
+  // replace that pointer before the final store through RCX.
+  if (!EmitValue(out,code,node.right,depth+1,slots,RT_F64,CValueUse::Convert)) {
+    out.failed=true;
+    return true;
+  }
+  CCodeOut::CSourceLine line(out,node.line_num);
+  ICFLoadPointer(out,pointer,1);
+  out.Memory(CMemOp::Store,RT_F64,1);
+  return true;
 }
 
 static void ICFUpdate(CCodeOut &out,CICode op,const CFloatOperand &dst,
-                      const CIntermediateCode *pointer,const CFloatOperand *rhs,bool used)
+                      const CFloatOperand *pointer,const CFloatOperand *rhs,bool used)
 {
   const bool stacked=dst.reg || pointer;
   const bool pushed=rhs && rhs->reg;
@@ -412,8 +433,8 @@ bool ICFOpEqu(CCodeOut &out,const CIntermediateCode *code,
   const auto reg=target.local_reg;
   const bool frame=FrameAddress(mem);
   // A bare pointer is fetched after the RHS and leaves RAX alone even when used.
-  const auto *pointer=ICFPointer(code,target);
-  CFloatOperand dst,rhs;
+  CFloatOperand slot,dst,rhs;
+  const auto *pointer=ICFPointer(out,code,target,slot)?&slot:nullptr;
   if (node.type==RT_F64 &&
       (pointer || (ICFStoreOperand(out,code,target,dst) && !dst.imm))) {
     if (ICFStoreOperand(out,code,code[ICF64Value(code,node.right)],rhs)) {
@@ -479,8 +500,9 @@ bool ICFIncDec(CCodeOut &out,const CIntermediateCode *code,
   CCodeOut::CSourceLine line(out, node.line_num);
   CBranchMemory mem;
   if (!target.local_reg) {
-    if (const auto *pointer=ICFPointer(code,target)) {
-      ICFLoadPointer(out,*pointer,1);
+    CFloatOperand pointer;
+    if (ICFPointer(out,code,target,pointer)) {
+      ICFLoadPointer(out,pointer,1);
       mem={{1,16,0,0},nullptr};
     } else if (!ICBranchMemory(out,code,target,mem)) {
       // Evaluate calls and pointer updates once, before using RDX for

@@ -7910,8 +7910,18 @@ Register operands use stack slots in right-to-left order. With two
 registers the store replaces the older slot before the destination pop.
 These forms preserve RAX when the statement discards the result.
 For a bare pointer, `ICFOpEqu` reads the pointer into RCX and uses a
-snapshot of the old value on the stack. Calls that can change a computed
-address still require saving that address across the right expression.
+snapshot of the old value on the stack. The folded pointer can come
+from a global, a frame slot or a field selected by a register and a
+scaled index. `ICFPointerAssign` also delays that load until the right
+operand has run. An address computed from a loaded pointer and a
+displacement still needs saving across the call.
+
+`FloatPointerOrderProbe.HC` checks both destinations when the call
+redirects the pointer. It covers all four compound operations, conversion
+from an integer, an indirect call and the accumulator left by a discarded
+update. It also checks how `Compiler/PrsExp.HC` handles a prefix increment.
+`++*p[1]` advances the pointer before reading the next value.
+`++(*p[1])` increments the value at the original address.
 
 `Compiler/BackLib.UCPP::ICBuiltInFloatConst` selects the same x87 constant
 instructions as `Compiler/BackLib.HC`. `OPTf_NO_BUILTIN_CONST` keeps π and

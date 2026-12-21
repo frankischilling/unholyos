@@ -801,6 +801,8 @@ static bool ICAssign(CCodeOut &out,const CIntermediateCode *code,const CIntermed
         return true;
       }
     }
+    if (dst.type==RT_F64 && node.type==RT_F64)
+      return ICFPointerAssign(out,code,node,depth,slots);
   }
   const auto *ptr=OptStorePointer(code,node);
   if (!ptr)

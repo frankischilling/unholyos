@@ -520,6 +520,10 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:ICPointerUpdate","Compiler/BackA.UCPP");
   verify_source("MN:ICAssignCpp","Compiler/BackC.UCPP");
   verify_source("MN:ICAssignHC","Compiler/BackC.asm");
+  for (const char *name:{"ICFPointer","ICFLoadPointer","ICFPointerAssign","ICFUpdate","ICFOpEquCpp"})
+    verify_source(std::string("MN:")+name,"Compiler/BackFB.UCPP");
+  verify_source("MN:ICFOpEquHC","Compiler/BackFB.asm");
+  verify_source("FI:::/Compiler/BackFB.HC","Compiler/BackFB.HC.Z");
   verify_source("FF:::/Compiler/BackCNative.UCPP,static bool ICAssign(","Compiler/BackCNative.UCPP");
   verify_source("FI:::/Compiler/OptPass5.HC","Compiler/OptPass5.HC.Z");
   verify_source("MN:CIntermediateStruct","Compiler/CompilerA.HH.Z");
