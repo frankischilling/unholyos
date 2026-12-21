@@ -588,7 +588,9 @@ in the guest.
 move, nested tree copies, masked recursive deletion, complete tree removal,
 and preservation of file bytes and timestamps. It checks both the first
 and last allocated blocks of a deleted file in the RedSea bitmap and
-verifies that a read-only RAM drive retains the original file. The two
+verifies that a read-only RAM drive retains the original file. The driver
+requires one caught `BlkDev` from the attempt to delete `Guard.BIN` while
+the drive is protected. It checks the printed text separately. The two
 tree copies return 9 and 7, including the directories, and the final
 result is `File operations probe FFF`.
 

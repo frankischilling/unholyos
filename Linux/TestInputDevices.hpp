@@ -315,6 +315,11 @@ constexpr std::string_view file_operations_output =
     "Del Ops\n"
     "File operations probe FFF\n";
 
+constexpr std::string_view file_operations_exceptions[]{"BlkDev"};
+constexpr CTextProbe file_operations_probes[]{
+    {"file-operations","/FileOperationsProbe.HC","","Make Directory:B:/Ops",
+     "File operations probe FFF",file_operations_output,file_operations_exceptions}};
+
 constexpr std::string_view class_meta_output =
     "age:44 default:38\n"
     "color: default:4\n"
