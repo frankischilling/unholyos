@@ -2348,9 +2348,23 @@ probability dithering and differences between unequal bitmaps.
 `StoreOrderProbe.HC` checks the pointer updates used by the word blitter.
 Following `Compiler/BackB.HC::ICAssignPostIncDec`, a store through a
 postfix pointer evaluates the value, stores it, and then advances the
-pointer. A simple indirect store reads its destination pointer after any
-value expression that may update it. Pure expressions keep the existing
-address and value instruction sequence.
+pointer.
+
+In Terry A. Davis's `Compiler/OptPass4.HC` and `OptPass5.HC`, a pointer
+load that folds into the store is read after the right operand runs.
+For example, in `*p[1]*=Change(p+1,q)` with `p` in a register, the call
+can replace the pointer at `p[1]` before the multiply. In
+`(*p)[1]+=Change(p,q)`, the compiler adds the displacement to the
+loaded pointer before the call and keeps that address for the store.
+
+`OptStorePointer` in `Compiler/OptPass6.UCPP` recognizes the folded
+operands. `ICAssign` in `Compiler/BackCNative.UCPP` reads the pointer
+from a register, a frame slot, a fixed global or a register-based
+memory operand. The original `Compiler/BackC.HC::ICAssign` also returns
+the full source value when the indirect store writes only a byte.
+`make test-address-fold` runs `PointerOrderProbe.HC` from source and a
+compiled module. It checks the result and both possible destinations
+for each used store and counts changes to catch repeated evaluations.
 
 `GrBlot` also handles transparent EQU, MONO and XOR eight pixels at a
 time when the device contexts have separate bodies and the plot has no

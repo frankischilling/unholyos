@@ -196,8 +196,8 @@ static bool OptStackUnary(CICode op)
   }
 }
 
-// OptIC4 can fold a local pointer into the store. A call producing the
-// pointer occupies the first stack slot while the value is computed.
+// OptPass5 folds a MOV into the store's first operand. A call producing
+// the pointer occupies the first stack slot while the value is computed.
 const CIntermediateCode *OptStorePointer(const CIntermediateCode *code,
                                         const CIntermediateCode &node)
 {
@@ -219,14 +219,17 @@ const CIntermediateCode *OptStorePointer(const CIntermediateCode *code,
       return &ptr;
     return nullptr;
   }
-  if (!dst.address.disp && ptr.code==IC_DEREF &&
-      (ICLocalReg(ptr) || (ptr.address.valid && ptr.address.base==NO_IC &&
-                           ptr.address.index==NO_IC))) {
-    // An operand can redirect the local through its address. Keep the
-    // pointer load in the final update when the value has side effects.
+  if (!dst.address.disp && ptr.code==IC_DEREF && !ptr.locked) {
+    // A displacement on the pointer load can fold into MOV. A displacement
+    // added to the loaded pointer must be computed before the right operand.
+    CDirectAddress addr;
+    const auto src=ptr.address.valid?ptr.address.base:ptr.left;
+    if (!ICLocalReg(ptr) && !DirectAddress(code,ptr,addr) &&
+        (src>=base || ptr.address.index!=NO_IC ||
+         (code[src].code!=IC_GLBL_ADDR && code[src].code!=IC_DATA_ADDR)))
+      return nullptr;
     unsigned budget=128;
-    if (call || (node.code!=IC_ASSIGN &&
-                 !OptStableStoreValue(code,node.right,budget)))
+    if (call || !OptStableStoreValue(code,node.right,budget))
       return &ptr;
   }
   return nullptr;
