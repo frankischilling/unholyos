@@ -1091,6 +1091,7 @@ extern "C" CDirContext *DirContextNewCpp(const char *mask, uint8_t make_mask,
 extern "C" CDirContext *DirContextNewGuestCpp(const char *name,uint8_t make_mask,
                                               uint8_t make_dirs,uint8_t no_mask);
 extern "C" void DirContextDelCpp(CDirContext *dirc, uint8_t restore);
+void DirContextRemap();
 CDirContext *DirContextNewChecked(const char *name, uint8_t make_mask,
                                   uint8_t make_dirs, uint8_t no_mask,
                                   bool *bad_drive);

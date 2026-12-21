@@ -6802,6 +6802,17 @@ appends `/*` before splitting the patterns. For example,
 exercises these cases, stale drive records, disabled drives and the two
 `Drv` exceptions in `make test-storage-lifecycle`.
 
+In `Kernel/BlkDev/DskCFile.HC`, `FOpen` looks up the drive letter in the
+absolute filename. The task can still hold an older drive record with
+the same letter. Native stream opens and whole-file disk reads use the
+current mapping. The native write and read paths walk absolute paths
+directly, so `DirContextRemap` restores the saved directory on the new
+drive after the operation releases the drive lock. This also happens
+when the file is missing. A resident hit in `DskFile.HC::FileRead`
+returns before the drive lookup and leaves the task alone.
+[MappedFileProbe](../Linux/Fixtures/MappedFileProbe.HC) checks these
+cases on a RAM drive, including a block write and a missing drive letter.
+
 `DskFile.UCPP` holds the drive and backing-device locks across directory
 lookup and the byte read, as `RedSeaFileRead` and `FAT32FileRead` do in
 `Kernel/BlkDev/FileSysRedSea.HC` and `Kernel/BlkDev/FileSysFAT.HC`.

@@ -2,26 +2,44 @@
 
 extern "C" uint64_t CdGuestCpp(const char *name,uint8_t make_dirs);
 
+static void DirContextRestore(CDrv *dv,const char *dir)
+{
+  if (dv && dv->bd && (dv->bd->flags & BDF_INIT_IN_PROGRESS)) {
+    // Drv would try to initialize the same device again.
+    auto &task=*CurrentTask();
+    task.cur_dv=dv;
+    Free(task.cur_dir);
+    task.cur_dir=StrNew("/",task.data_heap);
+    if (!task.cur_dir)
+      RaiseHolyC(0x6D654D74754FULL); // OutMem
+  } else if (dir) {
+    // Drv resolves the saved letter again and starts Cd at the root.
+    DrvCpp(Drv2LetCpp(dv));
+    CdGuestCpp(dir,false);
+  }
+}
+
+// Absolute disk operations can walk a path without changing Fs. If the
+// drive was remapped, they still owe the caller DirContextDel's restore.
+void DirContextRemap()
+{
+  auto &task=*CurrentTask();
+  auto *dv=task.cur_dv;
+  if (!dv || !task.cur_dir || Let2DrvCpp(dv->drv_let,false)==dv)
+    return;
+  auto *dir=StrNew(task.cur_dir,task.data_heap);
+  if (!dir)
+    RaiseHolyC(0x6D654D74754FULL); // OutMem
+  DirContextRestore(dv,dir);
+  Free(dir);
+}
+
 extern "C" void DirContextDelCpp(CDirContext *dirc, uint8_t restore)
 {
   if (!dirc)
     return;
-  if (restore) {
-    auto &task = *CurrentTask();
-    auto *dv = dirc->old_dv;
-    if (dv && dv->bd && (dv->bd->flags & BDF_INIT_IN_PROGRESS)) {
-      // Drv would try to initialize the same device again.
-      task.cur_dv=dv;
-      Free(task.cur_dir);
-      task.cur_dir=StrNew("/",task.data_heap);
-      if (!task.cur_dir)
-        RaiseHolyC(0x6D654D74754FULL); // OutMem
-    } else if (dirc->old_dir) {
-      // Drv resolves the saved letter again and starts Cd at the root.
-      DrvCpp(Drv2LetCpp(dv));
-      CdGuestCpp(dirc->old_dir,false);
-    }
-  }
+  if (restore)
+    DirContextRestore(dirc->old_dv,dirc->old_dir);
   Free(dirc->old_dir);
   Free(dirc->mask);
   Free(dirc);

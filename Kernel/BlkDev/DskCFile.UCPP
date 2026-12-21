@@ -421,8 +421,7 @@ CFile *FOpenChecked(const char *filename,const char *flags,int64_t cnt,
   f->max_blk = cnt > 0 ? cnt - 1 : INT64_MAX;
   auto *full_name=FileNameAbsChecked(filename,task,0,error);
   if (full_name && *full_name && full_name[1] == ':')
-    f->dv = PathDrive(task, *full_name);
-  f->dv=DrvChkCpp(f->dv,false);
+    f->dv=Let2DrvCpp(*full_name,false);
   if (full_name && !f->dv)
     error=0x767244; // Drv
   if (!f->dv || !ReadableFS(*f->dv) || f->dv->spc<=0) {
@@ -483,12 +482,16 @@ CFile *FOpenChecked(const char *filename,const char *flags,int64_t cnt,
     return f;
   }
   f->de.full_name = full_name;
-  if (write && (f->dv->fs_type==FSt_FAT32?
+  if (write) {
+    bool prepared=f->dv->fs_type==FSt_FAT32?
       FAT32StreamPrepare(*f,full_name+2,cnt):
-      RedSeaStreamPrepare(*f->dv,full_name+2,f->de,cnt,dvd_align))) {
-    if (cnt <= 0)
-      f->flags |= FF_NEW_FILE;
-    return f;
+      RedSeaStreamPrepare(*f->dv,full_name+2,f->de,cnt,dvd_align);
+    DirContextRemap();
+    if (prepared) {
+      if (cnt<=0)
+        f->flags|=FF_NEW_FILE;
+      return f;
+    }
   }
   FDel(f);
   return nullptr;
