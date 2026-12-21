@@ -1747,5 +1747,8 @@ GLOBAL BibleInitHC,PopUpTimerOkHC,GodPickHC
 HOLYC_CPP BibleInitHC,BibleInit,0
 HOLYC_CPP PopUpTimerOkHC,PopUpTimerOk,2
 HOLYC_CPP GodPickHC,GodPick,1
+EXTERN HelpComment
+GLOBAL HelpCommentHC
+HOLYC_CPP HelpCommentHC,HelpComment,3
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

@@ -449,7 +449,7 @@ extern "C" char *Color2StrCpp(char *buf, uint32_t color);
 extern char *str2color_lst;
 extern "C" uint64_t Str2ColorU16Cpp(const char *st);
 extern "C" uint64_t Str2ColorU32Cpp(char *st);
-bool LoadDocDefines();
+extern "C" bool LoadDocDefines();
 bool MakeDoc();
 extern "C" void PutS(const char *text);
 extern "C" void StrCpyCpp(char *dst, const char *src);

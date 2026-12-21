@@ -4020,9 +4020,9 @@ the original `::/Doc/Start.DD` without overriding the window bounds from
 `SrvStartUp` preserve any bounds the caller set before entering the hook.
 Boot waits until each user task reaches
 its prompt before raising the first and calling `WinTileVert`.
-`Adam/DolDoc/DocInit.UCPP` supplies the native `DD_OS_NAME_VERSION` title
-`UnholyOS` used by the document. The original `ADefine.HC` publishes
-its own `TempleOS V5.03` title when run from source. `Adam/Win.UCPP` follows `WinToTop`, `WinFocus`,
+`Adam/ADefine.UCPP` follows `ADefine.HC` and formats `DD_OS_NAME_VERSION`
+from `sys_os_version`. The start document and the HTML converter both
+use the resulting `TempleOS V5.03` string. `Adam/Win.UCPP` follows `WinToTop`, `WinFocus`,
 `WinRefocus`, and the reference tiling functions. The window manager
 restores focus on a refresh after the focused task exits. The terminals
 use generic frames below the wallpaper status line. `UserStartUp` calls `Dir`
@@ -6162,9 +6162,10 @@ and bootstrap processor's APIC between `SysDefinesLoad` and `IntInit1`.
 
 The system lists therefore precede compiler loading, while
 `Compiler/CInit.UCPP::CmpLoadDefines` supplies its fourteen lists when the
-module entry starts. Adam registers `DD_OS_NAME_VERSION` in the native
-document setup and runs the original `ST_RAINBOW_10` definition with the
-palette source.
+module entry starts. Adam runs the original `ST_RAINBOW_10` definition with
+the palette source. `LoadDocDefines` in `Adam/ADefine.UCPP` publishes the
+document values in the caller's hash table. Startup checks the C++ success
+flag. The private HolyC function returns `U0` as in `Adam/ADefine.HC`.
 
 The ten system lists use 50 native allocations totaling 4,376 bytes.
 Each source link occupies a 32-byte heap block and names the return
@@ -9826,11 +9827,16 @@ selection and a multi-megabyte DolDoc save.
 `PopUpHelpIndex` from `Adam/AHash.HC`. Help reports use topics and help
 files from the active symbol tables. They place the help file before the
 symbols in each topic and link symbols to their source. `HelpComment`
-reads the plain DolDoc source at the cursor position used by TempleOS's
-hidden editor task. `HI:` links open these reports through `DocEd.UCPP`.
-Native functions use the compiler's `_extern` calling convention. Their
-source links can point to definitions, so the comment scan stops at an
-opening brace before it reaches a statement in the body. `make test-help-symbols`
+opens a plain editor on the supplied task through `XTalkWait`. An indexed
+`Who` report creates one hidden user task and reuses it for each entry.
+UnholyOS updates the window depth buffer after hiding the task so the
+new terminal cannot cover the report. `HI:` links open these reports
+through `DocEd.UCPP`. As in `Adam/AHash.HC`, external and internal
+functions stop at a semicolon. The report and CPU functions carry the
+flags of their HolyC definitions, so the scan stops at the opening brace.
+`HelpComment` joins the tags on that line, turns tabs into spaces and
+closes the editor with Shift-Esc. `HDR_NUM` retains its private definition
+at line 327. `make test-help-symbols`
 checks the descriptions of `CPURep` and `Who` on the distribution DVD.
 It also checks the private `CWho` record, the three sort callbacks and
 the cursor that `HelpIndexStr` advances through a semicolon-separated list.

@@ -53,7 +53,7 @@ static void VerifyDolDocConversion(CCharacterGraphicsTest &test)
       R"(ExeFile2("HtmlGen.HC");"HTML result %d\n",6*7;)");
   test.wait_text("HTML result 42");
   const auto html=CaptureConvertedDoc(test,"html");
-  Check(ConvertedDocHash(html,test.reference ? "TempleOS V5.03" : "UnholyOS") ==
+  Check(ConvertedDocHash(html,"TempleOS V5.03") ==
         0x5E39B2D2B845673DULL,
         "HtmlGen.HC output differs from the pinned TempleOS DVD");
   std::cout<<"Original DolDoc converters wrote "<<plain.size()<<" text bytes and "

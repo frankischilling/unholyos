@@ -2,7 +2,7 @@
 
 extern "C" const uint8_t COREAP_16BIT_INIT[], COREAP_16BIT_INIT_END[];
 
-bool LoadDocDefines()
+extern "C" bool LoadDocDefines()
 {
   const auto *bfh=reinterpret_cast<const CBinFile *>(uintptr_t(MEM_BOOT_BASE)-
                                                      sizeof(CBinFile));
@@ -14,9 +14,11 @@ bool LoadDocDefines()
     const char *name,*format;
     uint64_t value;
   } defs[]{
+    {"DD_OS_NAME_VERSION","TempleOS V%0.2f",sys_os_version},
     {"DD_TEMPLEOS_AGE","%0.1f",years},
     {"DD_KERNEL","%08X",kernel},
     {"DD_KERNEL_END","%08X",kernel+bfh->file_size-1},
+    {"DD_TEMPLEOS_LOC","80,849",0},
     {"DD_MP_VECT","%08X",MP_VECT_ADDR},
     {"DD_MP_VECT_END","%08X",MP_VECT_ADDR+
         uintptr_t(COREAP_16BIT_INIT_END)-uintptr_t(COREAP_16BIT_INIT)-1},
@@ -30,8 +32,6 @@ bool LoadDocDefines()
     {"DD_MAPPED_SPACE_END","%010X",MEM_MAPPED_SPACE-1},
     {"DD_JIFFY_HZ","%dHz",JIFFY_FREQ},
   };
-  if (!DefineLoadCpp("DD_TEMPLEOS_LOC","80,849",nullptr))
-    return false;
   char buf[32];
   for (const auto &def : defs)
     if (!DefineLoadCpp(def.name,StrPrintJoin(buf,def.format,1,&def.value),nullptr))

@@ -423,6 +423,9 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.wait_text("HOLYC_CPP DocInsDocHC,DocInsDocCpp,2");
   test.key("shift-esc");
   verify_source("MN:EdLinkCvt","Doc/Source/Adam/DolDoc/DocLink.HC.Z");
+  for (const char *name:{"HelpIndexCnt","HelpIndexStr","HelpComment","Who","HDR_NUM","HashDepthRep"})
+    verify_source(std::string("MN:")+name,"Doc/Source/Adam/AHash.HC.Z");
+  verify_source("MN:LoadDocDefines","Doc/Source/Adam/ADefine.HC.Z");
   for (const char *name:{"DocPrint","DocPrintPartial","DocPrintAtomic","DocDump",
                          "DocPutLine","DocDm","DocD"})
     verify_source(std::string("MN:")+name,"Doc/Source/Adam/DolDoc/DocPutS.HC.Z");

@@ -542,6 +542,7 @@ static bool CmpFillHash(CHashTable *table)
       {"LK_DOC_LINE", "15"},
       {"LK_PLACE_ANCHOR", "16"},
       {"DFT_ADDR_LINK_BIN_SIZE","64"},
+      {"HDR_NUM","16"},
       {"DUR_4","0"},
       {"DUR_8_8","1"},
       {"DUR_3_3_3","2"},

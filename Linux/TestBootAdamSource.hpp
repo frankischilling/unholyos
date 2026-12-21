@@ -322,7 +322,7 @@ public:
     Check(task_symbols.size()==std::size(TaskHeaders::task_bindings),
           "Missing task or loader declarations");
     Check(report_symbols.size()==std::size(ReportHeaders::reports)+
-                                 std::size(ReportHeaders::globals)+1,
+                                 std::size(ReportHeaders::globals)+3,
           "Missing CPU report or help index declarations");
     Check(registry_symbols.size()==27,"Missing registry or install declarations");
     Check(doc_symbols.size()==40,"Missing terminal, link or editor definitions");
@@ -1623,10 +1623,17 @@ private:
                           line.find(name+"(")!=std::string_view::npos,
                       ("Invalid registry binding "+name).c_str());
                 adam_runtime.insert(name);
+              } else if (name=="LoadDocDefines") {
+                Check(link=="FL:::/Doc/Source/Adam/ADefine.HC.Z,3" && fun[4] &&
+                          ReadGuestName(vm,fun[4])=="Define;Char/Define" && !fun[5] &&
+                          uint32_t(fun[2])==HTT_FUN && !(fun[10]>>48) && !fun[17] &&
+                          fun[19]==boot_symbols->exports.at(name) && report_symbols.insert(name).second,
+                      "Invalid LoadDocDefines binding");
+                adam_runtime.insert(name);
               } else if (link.starts_with("FL:::/Doc/Source/Adam/AHash.HC.Z,") ||
                   link.starts_with("FL:::/Doc/Source/Adam/CPURep.HC.Z,")) {
                 ReportHeaders::Declaration(vm,report_symbols,name,link,fun[4],fun[2],fun[17]);
-                Check((uint16_t(fun[10]>>48)&(FF__EXTERN|FF_RET1))==(FF__EXTERN|FF_RET1) &&
+                Check((fun[10]>>48)==FF_RET1 &&
                           !fun[5] && fun[19]==boot_symbols->exports.at(name),
                       ("Invalid report binding "+name).c_str());
                 adam_runtime.insert(name);
@@ -1871,6 +1878,11 @@ private:
                 GodHeaders::Duration(def,name,link,help,value,god_symbols);
               } else if (name=="PCI_DEV_FILE") {
                 ProcessorHeaders::DeviceFile(def,link,help,value,processor_symbols);
+              } else if (name=="HDR_NUM") {
+                Check(link=="FL:::/Doc/Source/Adam/AHash.HC.Z,327" && value=="16" &&
+                          help=="Info;Hash;Cmd Line (Typically)" && uint32_t(def[2])==HTT_DEFINE_STR &&
+                          !def[9] && def[10]==UINT64_MAX && report_symbols.insert(name).second,
+                      "Invalid hash depth bound");
               } else if (name=="PF_ARRAY_CNT") {
                 Check(link==std::string(ReportHeaders::profile_source)+"4" &&
                           help==ReportHeaders::profiler && value=="0x100000" &&

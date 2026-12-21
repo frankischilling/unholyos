@@ -70,70 +70,77 @@ extern "C" char *HelpIndexStr(const char **_ptr,const char *idx)
   return nullptr;
 }
 
-// Read the source at the same cursor position used by the hidden Plain editor.
-static char *HelpComment(const CHash &tmph, const char *src_link)
-{
-  auto *link = StrNew(src_link, CurrentTask()->data_heap);
-  if (!link)
-    return nullptr;
-  if (StrLen(link) > 2 && *link == 'F' && link[2] == ':')
-    *link = 'P';
-  char *filename, *needle;
-  int64_t num;
-  const auto type = EdLinkCvtCpp(link, &filename, &needle, &num, 0);
-  Free(link);
-  CDoc *doc = nullptr;
-  if (filename &&
-      (type == LK_PLAIN || type == LK_PLAIN_LINE || type == LK_PLAIN_FIND)) {
-    doc = DocReadCpp(filename, DOCF_PLAIN_TEXT | DOCF_NO_CURSOR);
-    if (doc && type == LK_PLAIN_LINE)
-      DocGoToLineCpp(doc, num);
-    else if (doc && type == LK_PLAIN_FIND)
-      DocFindCpp(doc, INT64_MIN, needle, num);
-  }
-  Free(filename);
-  Free(needle);
-  if (!doc)
-    return nullptr;
+extern "C" void XTalkWaitCpp(CTask *,const char *,int64_t,const uint64_t *);
+extern "C" uint64_t KillCpp(CTask *,uint8_t,uint8_t);
 
-  auto *entry = doc->cur_entry;
-  if (tmph.type & HTT_FUN) {
-    auto *fun = reinterpret_cast<const CHashFun *>(&tmph);
-    const auto flags=fun->cls.flags;
-    // RuntimeHeaders marks native bindings _extern even when the link
-    // opens the original HolyC definition. Stop at its opening brace
-    // before the first statement's semicolon.
-    for (;entry!=&doc->head;entry=entry->next) {
-      if (!(entry->de_flags&DOCEF_TAG) || !entry->tag)
-        continue;
-      auto *tag=reinterpret_cast<const uint8_t *>(entry->tag);
-      if ((flags&(FF__EXTERN|FF_INTERNAL)) && StrOccCpp(tag,';'))
-        break;
-      if (!(flags&FF_INTERNAL) && StrOccCpp(tag,'{'))
-        break;
+extern "C" char *HelpComment(CTask *task,const CHash *tmph,const char *_src_link)
+{
+  auto *src_link=StrNew(_src_link,CurrentTask()->data_heap);
+  if (!src_link)
+    return nullptr;
+  if (*src_link=='F' && src_link[1] && src_link[2]==':')
+    *src_link='P';
+  const uint64_t addr=reinterpret_cast<uintptr_t>(src_link);
+  XTalkWaitCpp(task,"Ed(0x%X,DOF_DONT_WINMGR_SYNC|DOF_DONT_SHOW);\n",1,&addr);
+  Free(src_link);
+
+  char *res=nullptr;
+  auto *doc=DocPutCpp(task);
+  if (doc) {
+    auto *doc_e=doc->cur_entry;
+    if (tmph->type&HTT_FUN) {
+      const auto flags=reinterpret_cast<const CHashFun *>(tmph)->cls.flags;
+      const auto ch=flags&(FF__EXTERN|FF_INTERNAL)?';':'{';
+      while (doc_e!=&doc->head && (!(doc_e->de_flags&DOCEF_TAG) ||
+             !StrOccCpp(reinterpret_cast<const uint8_t *>(doc_e->tag),ch)))
+        doc_e=doc_e->next;
+    }
+    if (doc_e!=&doc->head) {
+      const char *ptr=nullptr;
+      if (doc_e->de_flags&DOCEF_TAG) {
+        ptr=doc_e->tag;
+        if (auto *text=StrMatchCpp("//",ptr))
+          ptr=text+2;
+        else if (auto *text=StrMatchCpp("/*",ptr))
+          ptr=text+2;
+        else if (!StrNCmpCpp(ptr,"public",6))
+          ptr+=6;
+        while (*ptr==' ')
+          ptr++;
+        doc_e=doc_e->next;
+      }
+      // Count the tags first so a long line needs only one allocation.
+      size_t len=ptr?StrLen(ptr):0;
+      auto *end=doc_e;
+      for (;end!=&doc->head && end->Type()!=DOCT_NEW_LINE;end=end->next)
+        if (end->Type()==DOCT_TAB)
+          len++;
+        else if (end->de_flags&DOCEF_TAG)
+          len+=StrLen(end->tag);
+      if (ptr || len) {
+        res=reinterpret_cast<char *>(MAlloc(len+1,CurrentTask()->data_heap));
+        if (res) {
+          auto *dst=res;
+          auto append=[&](const char *tag) {
+            while (*tag)
+              *dst++=*tag++;
+          };
+          if (ptr)
+            append(ptr);
+          for (;doc_e!=end;doc_e=doc_e->next)
+            if (doc_e->Type()==DOCT_TAB)
+              *dst++=' ';
+            else if (doc_e->de_flags&DOCEF_TAG)
+              append(doc_e->tag);
+          *dst=0;
+        }
+      }
     }
   }
-  char *res = nullptr;
-  if (entry != &doc->head) {
-    size_t skip = 0;
-    if ((entry->de_flags & DOCEF_TAG) && entry->tag) {
-      const auto *first = entry->tag;
-      auto *start = StrMatchCpp("//", first);
-      if (!start)
-        start = StrMatchCpp("/*", first);
-      if (start)
-        skip = start - first + 2;
-      else if (!StrNCmpCpp(first, "public", 6))
-        skip = 6;
-    }
-    res = DocScanLineCpp(doc, entry, nullptr, nullptr);
-    if (res) {
-      if (skip)
-        StrCpyCpp(res, res + skip);
-      StrUtilCpp(res, SUF_REM_LEADING | SUF_REM_TRAILING | SUF_SINGLE_SPACE);
-    }
-  }
-  DocDelCpp(doc);
+  const uint64_t key=CH_SHIFT_ESC;
+  XTalkWaitCpp(task,"%c",1,&key);
+  if (res)
+    StrUtilCpp(res,SUF_REM_TRAILING|SUF_REM_LEADING|SUF_SINGLE_SPACE);
   return res;
 }
 
@@ -153,7 +160,7 @@ static bool WhoMatch(const CHash &entry, bool publics)
          (!publics || (entry.type & HTF_PUBLIC));
 }
 
-static void WhoPrint(CDoc *doc, const CHash &ptr, bool indexed, bool publics)
+static void WhoPrint(CDoc *doc,const CHash &ptr,CTask *task,bool publics)
 {
   auto *sym=HashSourceSymbol(&ptr);
   const uint64_t name = reinterpret_cast<uintptr_t>(ptr.str);
@@ -161,13 +168,13 @@ static void WhoPrint(CDoc *doc, const CHash &ptr, bool indexed, bool publics)
   if (sym && sym->src_link) {
     const uint64_t args[]{name, reinterpret_cast<uintptr_t>(sym->src_link)};
     DocPrintCpp(doc, "$LK,\"%-20s\",A=\"%s\"$", 2, args);
-    if (indexed)
-      comment = HelpComment(ptr, sym->src_link);
+    if (task)
+      comment=HelpComment(task,&ptr,sym->src_link);
   } else
     DocPrintCpp(doc, "%-20s", 1, &name);
 
   char buf[512]{};
-  if (!indexed) {
+  if (!task) {
     if (ptr.type & HTT_DEFINE_STR) {
       auto *value = reinterpret_cast<const CHashDefineStr *>(&ptr);
       const uint64_t args[]{reinterpret_cast<uintptr_t>(value->data),
@@ -220,6 +227,16 @@ extern "C" void WhoCpp(const char *fu_flags, CHashTable *h, const char *idx,
              map = f & FUF_MAP;
   if (!h)
     h = CurrentTask()->hash_table;
+  CTask *task=nullptr;
+  if (idx) {
+    task=UserCpp(nullptr,0,nullptr);
+    if (!task)
+      return;
+    TaskWaitCpp(task,false);
+    __atomic_fetch_and(&task->display_flags,~DISPLAYF_SHOW,__ATOMIC_RELAXED);
+    // UserStartUp placed the new terminal above the report window.
+    WinZBufUpdateCpp();
+  }
   int64_t cnt = 0;
   for (auto *table = h; table; table = recurse ? table->next : nullptr)
     for (int64_t i = 0; i <= table->mask; i++)
@@ -280,7 +297,7 @@ extern "C" void WhoCpp(const char *fu_flags, CHashTable *h, const char *idx,
         DocTypeCpp(doc, ptr.str, 1);
         DocPrintCpp(doc, "$WW,0$", 0, nullptr);
       } else
-        WhoPrint(doc, ptr, idx, publics);
+        WhoPrint(doc,ptr,task,publics);
       if (idx)
         progress.val++;
     }
@@ -297,6 +314,8 @@ extern "C" void WhoCpp(const char *fu_flags, CHashTable *h, const char *idx,
     else
       DocRecalc(*doc);
   }
+  if (task)
+    KillCpp(task,true,false);
 }
 
 extern "C" int64_t HashDepthRepCpp(CHashTable *table)

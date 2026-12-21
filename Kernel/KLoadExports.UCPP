@@ -422,7 +422,7 @@ void BibleDocHC(), BibleViewHC();
 void GodDoodleDrawHC(), GodDoodleSmoothHC(), GodDoodleBitsInsHC(), GodDoodleHexInsHC(), GodDoodleBitsHC();
 void GodDoodleSpriteHC(), GodDoodleHC();
 void HashEntriesCompareHC(), HashEntriesCompare2HC(), HashEntriesCompare3HC();
-void HelpIndexCntHC(), HelpIndexStrHC();
+void HelpIndexCntHC(), HelpIndexStrHC(), HelpCommentHC();
 void WhoHC(), HashDepthRepHC(), DocHelpIdxHC(), PopUpHelpIndexHC(), MapFileLoadHC();
 void FunSegFindHC(), SrcLineNumHC(), SrcFileNameHC(), SrcEdLinkHC();
 void EHC(), ManHC(), EdLiteHC(), EdLiteFileLineHC(), ToFileLineHC(), FixHC();
