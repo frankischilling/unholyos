@@ -47,8 +47,8 @@ bool HomeExports(const CHomeExport *exports, unsigned count, const char *decls)
     pending = next;
   }
   if (ExePutSCpp(decls,nullptr,CCF_JUST_LOAD,nullptr)) {
-    // Plain extern binds the visible export without setting FF__EXTERN.
-    // Mark each verified adapter so cleanup leaves its module code alone.
+    // ExePutS assigns the temporary document to each declaration. Link the
+    // verified adapters to the definitions a user would edit in TempleOS.
     unsigned i=0;
     for (;i<count;i++) {
       auto *f=reinterpret_cast<CHashFun *>(
@@ -56,7 +56,14 @@ bool HomeExports(const CHomeExport *exports, unsigned count, const char *decls)
       if (!f || reinterpret_cast<uintptr_t>(f->exe_addr)!=
                     reinterpret_cast<uintptr_t>(exports[i].entry))
         break;
-      f->cls.flags|=FF__EXTERN;
+      auto *source=StrNew(exports[i].source,task->data_heap);
+      if (!source)
+        break;
+      Free(const_cast<char *>(f->cls.sym.src_link));
+      f->cls.sym.src_link=source;
+      // Only the two _extern declarations in BootRAM.HC have this flag.
+      if (!exports[i].alias)
+        f->cls.flags&=~FF__EXTERN;
     }
     if (i==count)
       return true;

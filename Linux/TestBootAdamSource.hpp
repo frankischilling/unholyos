@@ -1595,10 +1595,7 @@ private:
                         adam_runtime.insert(name).second,
                     "Invalid CInit binding");
             } else if (const auto *home=HomeSignature(name)) {
-              Check((uint16_t(fun[10] >> 48) & FF__EXTERN) &&
-                        !fun[5] && bool(fun[11])==bool(home->argc) &&
-                        uint32_t(fun[17])==home->argc && fun[16] &&
-                        bool(fun[2]&HTF_PUBLIC)==home->is_public &&
+              Check(home->Matches(vm,fun) &&
                         Read<1>(fun[16] + offsetof(CHashClass, size))[0]==home->return_size &&
                         home_functions.emplace(home->Label(),fun[19]).second,
                     ("Invalid Home function " + name).c_str());

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "TestBootDiskHeaders.hpp"
+#include "TestBootHomeHeaders.hpp"
 
 static void VerifyAdamHelp(CCharacterGraphicsTest &test)
 {
@@ -149,6 +150,9 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:BHD_START","Adam/Opt/Boot/BootHD.HC");
   verify_source("MN:MODULE_SIZE","Adam/Opt/Boot/BootMHD2.HC");
   verify_source("MN:BOOT_HIGH_LOC_HD","Adam/Opt/Boot/BootHD.HC");
+  for (const auto &home:home_signatures)
+    verify_source("MN:"+std::string(home.name),std::string(home.source.substr(0,home.source.find(','))));
+  test.vm.ResetDeadline(90s);
   verify_source("MN:GR_HEIGHT","Kernel/KernelA.HH.Z");
   verify_source("FF:::/Compiler/CompilerDefines.inc,IC_ADD","Compiler/CompilerDefines.inc");
   for (auto *name:{"SPHT_ELEM_CODE","GR_PEN_BRUSHES_NUM","GR_SCRN_ZOOM_MAX",
@@ -560,6 +564,22 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.key("shift-esc");
   test.enter_setup(R"(Ed("FF:::/Adam/DolDoc/DocPopUp.asm,PopUp2HC:2");)");
   test.wait_text("HOLYC_CPP PopUp2HC,PopUp2Cpp,6");
+  test.key("shift-esc");
+  test.vm.ResetDeadline(90s);
+  test.enter_setup(R"(Ed("MN:RD");)");
+  test.wait_text("public I64 RD(U8 *needle_str");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("MN:MyPutS");)");
+  test.wait_text("Bool MyPutS(U8 *)");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("MN:StartUpTasks");)");
+  test.wait_text("U0 StartUpTasks()");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("MN:HiMemCpy");)");
+  test.wait_text("_extern _HI_MEMCPY U8 *HiMemCpy");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("FF:::/HomeWrappers.UCPP,RDCpp");)");
+  test.wait_text("int64_t RDCpp(");
   test.key("shift-esc");
   test.enter_setup(R"(Ed("MN:EdLinkCvt");)");
   test.wait_text("public I64 EdLinkCvt(");

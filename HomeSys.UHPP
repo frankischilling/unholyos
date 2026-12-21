@@ -6,6 +6,7 @@ struct CHomeExport
 {
   const char *name;
   void (*entry)();
+  const char *source;
   const char *alias=nullptr;
 
   const char *FunName() const { return alias ? alias : name; }

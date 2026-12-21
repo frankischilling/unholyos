@@ -89,10 +89,12 @@ extern "C" void UserStartUpHC(), SrvStartUpHC(), StartUpTasksHC();
 
 bool HomeSysInit()
 {
-  const CHomeExport exports[]{{"UserStartUp",UserStartUpHC},
-                              {"SrvStartUp",SrvStartUpHC},
-                              {"StartUpTasks",StartUpTasksHC}};
-  if (!HomeExports(exports,3,"extern U0 UserStartUp();extern U0 SrvStartUp();"
+  const CHomeExport exports[]{
+      {"UserStartUp",UserStartUpHC,"FL:::/Doc/Source/HomeSys.HC.Z,4"},
+      {"SrvStartUp",SrvStartUpHC,"FL:::/Doc/Source/HomeSys.HC.Z,14"},
+      {"StartUpTasks",StartUpTasksHC,"FL:::/Doc/Source/HomeSys.HC.Z,22"}};
+  if (!HomeExports(exports,3,"#help_index \"Cmd Line (Typically)\"\n"
+                             "extern U0 UserStartUp();extern U0 SrvStartUp();"
                              "extern U0 StartUpTasks();") || !StartUpTasks())
     return false;
   uint64_t date;
