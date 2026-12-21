@@ -1199,6 +1199,7 @@ extern "C" uint64_t HashRemDelCpp(CHash *entry,CHashTable *table,
 extern "C" int64_t FramePtrCpp(const char *name,CTask *task);
 extern "C" CHashGeneric *FramePtrAddCpp(const char *name,int64_t val,CTask *task);
 CHashTable *HashTableNew(size_t size, CHeapCtrl *hc);
+extern "C" CHashTable *HashTableNewCpp(size_t size,void *mem_task);
 extern "C" void HashTableDelCpp(CHashTable *table);
 extern "C" int64_t HashEntrySizeCpp(const CHash &entry);
 void ClassMemberLstDel(CHashClass *cls);

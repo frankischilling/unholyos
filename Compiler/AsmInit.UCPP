@@ -105,39 +105,55 @@ static void AsmPrsArgType(CCmpCtrl &cc,uint8_t &arg,uint8_t &size,const char *ar
   AsmInitLex(cc,!arg_types);
 }
 
-static bool AsmOpcodeAdd(CHashTable *table, CHeapCtrl *heap, const char *name,
-                         const CInst *ins, unsigned count, unsigned flags)
+// AsmInit.HC builds each opcode in one reusable 32-form buffer.
+struct CAsmOpcodeBuffer
 {
-  const size_t head = offsetof(CHashOpcode, ins);
-  auto *op = reinterpret_cast<CHashOpcode *>(
-      CAlloc(head + count * sizeof(*ins), heap));
+  CHash hash;
+  uint16_t inst_entry_cnt,oc_flags,pad[2];
+  CInst ins[32];
+};
+
+static_assert(offsetof(CAsmOpcodeBuffer,ins)==offsetof(CHashOpcode,ins) &&
+              sizeof(CAsmOpcodeBuffer)==offsetof(CHashOpcode,ins)+32*sizeof(CInst));
+
+static constexpr char asm_out_mem[]="Out of memory at ";
+
+static CHashOpcode *AsmOpcodeAdd(CHashTable *table,CHeapCtrl *heap,
+                                 const char *&name,const void *src,size_t size,
+                                 bool alias)
+{
+  auto *op=reinterpret_cast<CHashOpcode *>(MAlloc(size,heap));
   if (!op)
-    return false;
-  op->hash.str = StrNew(name, heap);
-  if (!op->hash.str) {
+    return nullptr;
+  MemCpy(op,src,size);
+  if (heap==CurrentTask()->data_heap) {
+    op->hash.str=name;
+    name=nullptr;
+  } else if (!(op->hash.str=StrNew(name,heap))) {
     Free(op);
-    return false;
+    return nullptr;
   }
-  op->hash.type = HTT_OPCODE;
-  op->inst_entry_cnt = count;
-  op->oc_flags = flags;
-  MemCpy(reinterpret_cast<uint8_t *>(op) + head, ins, count * sizeof(*ins));
-  HashAdd(&op->hash, table);
-  return true;
+  if (alias) {
+    op->hash.next=nullptr;
+    op->oc_flags|=OCF_ALIAS;
+  }
+  HashAdd(&op->hash,table);
+  return op;
 }
 
 static const char *AsmPrsOpcode(CCmpCtrl &cc,CHashTable *table,CHeapCtrl *heap,
-                                const char *name,const char *arg_types)
+                                const char *&name,const char *arg_types,
+                                CAsmOpcodeBuffer &buf)
 {
-  CInst entries[32];
-  unsigned count=0;
+  MemSet(&buf,0,sizeof(buf));
+  buf.hash.type=HTT_OPCODE;
+  auto &count=buf.inst_entry_cnt;
   const bool raw=!arg_types;
   AsmInitLex(cc,raw);
   while (cc.token>TK_EOF && cc.token!=';' && cc.token!=':') {
-    if (count==sizeof(entries)/sizeof(*entries))
+    if (count==sizeof(buf.ins)/sizeof(*buf.ins))
       return "Too many instruction forms at ";
-    auto &ins=entries[count];
-    MemSet(&ins,0,sizeof(ins));
+    auto &ins=buf.ins[count];
     ins.ins_entry_num=count++;
     ins.slash_val=SV_NONE;
     // A leading comma creates a zero-byte instruction in REP_OUTSB.
@@ -159,20 +175,22 @@ static const char *AsmPrsOpcode(CCmpCtrl &cc,CHashTable *table,CHeapCtrl *heap,
   }
   if (HashFind(name,table,HTT_OPCODE))
     return "Duplicate OPCODE entry ";
-  if (!AsmOpcodeAdd(table,heap,name,entries,count,0))
-    return "Out of memory at ";
+  const auto size=offsetof(CHashOpcode,ins)+count*sizeof(CInst);
+  auto *op=AsmOpcodeAdd(table,heap,name,&buf,size,false);
+  if (!op)
+    return asm_out_mem;
   if (cc.token==':')
     while (AsmInitLex(cc,raw)==TK_IDENT) {
       if (HashFind(cc.cur_str,table,HTT_OPCODE))
         return "Duplicate OPCODE ALIAS entry ";
-      if (!AsmOpcodeAdd(table,heap,cc.cur_str,entries,count,OCF_ALIAS))
-        return "Out of memory at ";
+      if (!AsmOpcodeAdd(table,heap,cc.cur_str,op,size,true))
+        return asm_out_mem;
     }
   return nullptr;
 }
 
 static const char *AsmPrsHashEntry(CCmpCtrl &cc,CHashTable *table,CHeapCtrl *heap,
-                                   const char *arg_types)
+                                   const char *arg_types,CAsmOpcodeBuffer &buf)
 {
   static constexpr char kinds[]="NONE\0R8\0R16\0R32\0R64\0SEG\0FSTK\0MM\0XMM\0OPCODE"
                                 "\0KEYWORD\0ASM_KEYWORD\0";
@@ -186,10 +204,10 @@ static const char *AsmPrsHashEntry(CCmpCtrl &cc,CHashTable *table,CHeapCtrl *hea
   if (AsmInitLex(cc,raw)!=TK_IDENT)
     return "Expecting identifier at ";
   if (kind==opcode) {
-    auto *name=const_cast<char *>(cc.cur_str);
+    auto *name=cc.cur_str;
     cc.cur_str=nullptr;
-    auto *error=AsmPrsOpcode(cc,table,heap,name,arg_types);
-    Free(name);
+    auto *error=AsmPrsOpcode(cc,table,heap,name,arg_types,buf);
+    Free(const_cast<char *>(name));
     return error;
   }
   const uint32_t type=kind<=REGT_XMM ? HTT_REG :
@@ -197,13 +215,13 @@ static const char *AsmPrsHashEntry(CCmpCtrl &cc,CHashTable *table,CHeapCtrl *hea
   auto *entry=reinterpret_cast<CHash *>(
       CAlloc(type==HTT_REG ? sizeof(CHashReg) : sizeof(CHashGeneric),heap));
   if (!entry)
-    return "Out of memory at ";
+    return asm_out_mem;
   if (heap==CurrentTask()->data_heap) {
     entry->str=cc.cur_str;
     cc.cur_str=nullptr;
   } else if (!(entry->str=StrNew(cc.cur_str,heap))) {
     Free(entry);
-    return "Out of memory at ";
+    return asm_out_mem;
   }
   if (AsmInitLex(cc,raw)!=TK_I64) {
     Free(const_cast<char *>(entry->str));
@@ -232,10 +250,10 @@ static void AsmSizeMasks()
 }
 
 static const char *AsmReadDictionary(CCmpCtrl &cc,CHashTable *table,CHeapCtrl *heap,
-                                     const char *arg_types)
+                                     const char *arg_types,CAsmOpcodeBuffer &buf)
 {
   while (AsmInitLex(cc,!arg_types)>TK_EOF) {
-    if (auto *error=AsmPrsHashEntry(cc,table,heap,arg_types))
+    if (auto *error=AsmPrsHashEntry(cc,table,heap,arg_types,buf))
       return error;
     if (cc.token!=';')
       return "Missing ';' at";
@@ -291,7 +309,8 @@ bool AsmHashLoad()
   LexSourceInit(cc, file, reinterpret_cast<const char *>(source), 0,
                 "::/Compiler/OpCodes.DD");
   AsmSizeMasks();
-  bool okay=!AsmReadDictionary(cc,table,heap,nullptr);
+  CAsmOpcodeBuffer buf;
+  bool okay=!AsmReadDictionary(cc,table,heap,nullptr,buf);
   LexSourceDel(cc);
   Free(source);
   CHashClass *types[RT_RTS_NUM]{};
@@ -313,38 +332,42 @@ extern "C" void AsmHashLoadCpp()
   // UAsmHashLoad separately after publishing the new dictionary.
   AsmSizeMasks();
   auto *heap=CurrentTask()->data_heap;
-  auto *table=HashTableNew(1024,heap);
-  if (!table)
-    RaiseHolyC(0x6D654D74754FULL);
+  auto *table=HashTableNewCpp(1024,heap);
   {
     // On a syntax error the partially populated dictionary remains visible.
     // Adam's search chain changes only after the final internal type.
     CMemLock lock(asm_hash_lock);
     cmp.asm_hash=table;
   }
+  auto *buf=reinterpret_cast<CAsmOpcodeBuffer *>(MAlloc(sizeof(CAsmOpcodeBuffer),heap));
+  if (!buf)
+    RaiseHolyC(0x6D654D74754FULL);
   auto *arg_types=DefineCpp("ST_ARG_TYPES");
   auto *source=FileReadCpp("OpCodes.DD",nullptr,nullptr);
-  if (!source)
+  if (!source) {
+    Free(buf);
     RaiseHolyC(COMPILER_ERROR);
+  }
   auto *name=FileNameAbs("OpCodes.DD.Z",*CurrentTask());
   auto *cc=name ? CmpCtrlNew(reinterpret_cast<const char *>(source),0,name) : nullptr;
   if (!cc) {
+    Free(buf);
     Free(source);
     RaiseHolyC(0x6D654D74754FULL);
   }
   cc->htc.hash_table_lst=nullptr;
-  auto *error=AsmReadDictionary(*cc,table,heap,arg_types);
-  if (error)
+  auto *error=AsmReadDictionary(*cc,table,heap,arg_types,*buf);
+  if (error && error!=asm_out_mem)
     LexExceptReport(*cc,error);
+  Free(buf);
   CmpCtrlDelCpp(cc);
   if (error)
-    RaiseHolyC(COMPILER_ERROR);
-  CHashClass *types[RT_RTS_NUM];
-  MemCpy(types,cmp.internal_types,sizeof(types));
-  if (!AsmInternalTypes(table,types))
+    RaiseHolyC(error==asm_out_mem ? 0x6D654D74754FULL : COMPILER_ERROR);
+  // Each HashAdd updates the corresponding raw type, even when a later
+  // PrsClassNew fails. Adam keeps the previous chain until the last entry.
+  if (!AsmInternalTypes(table,cmp.internal_types))
     RaiseHolyC(0x6D654D74754FULL);
   CMemLock lock(asm_hash_lock);
-  MemCpy(cmp.internal_types,types,sizeof(types));
   adam_task->hash_table->next=table;
 }
 

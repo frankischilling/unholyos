@@ -14,6 +14,7 @@ AsmOperandProbe
 AsmInstProbe
 AsmInitProbe
 CompilerHeapProbe
+AsmHeapProbe
 OptLibProbe
 OptBrProbe
 CmpJoinProbe

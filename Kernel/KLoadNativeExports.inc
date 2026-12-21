@@ -173,6 +173,8 @@
        reinterpret_cast<uintptr_t>(HashTableDelCpp))
       KERNEL_EXPORT("HashTableNew",
        reinterpret_cast<uintptr_t>(HashTableNew))
+      KERNEL_EXPORT("HashTableNewCpp",
+       reinterpret_cast<uintptr_t>(HashTableNewCpp))
       KERNEL_EXPORT("I64MulF64Bits",
        reinterpret_cast<uintptr_t>(I64MulF64Bits))
       KERNEL_EXPORT("IsRawCpp", reinterpret_cast<uintptr_t>(IsRawCpp))
