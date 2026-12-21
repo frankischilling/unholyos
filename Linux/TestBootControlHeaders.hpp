@@ -5,6 +5,7 @@
 // Terry A. Davis's menu, button, AutoComplete and window definitions.
 namespace ControlHeaders {
 constexpr JobHeaders::CBinding adam[]{
+    {"HostChgDsk","Host.HC.Z,3","Misc/Host",FF_RET1,1,true},
     {"MenuTask","Menu.HC.Z,4","Menus",0,0,false},
     {"MenuSubEntryFind","Menu.HC.Z,15","Menus",FF_RET1,2,true},
     {"MenuEntryFind","Menu.HC.Z,25","Menus",FF_RET1,2,true},

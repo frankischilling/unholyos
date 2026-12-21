@@ -489,7 +489,7 @@ void WinBorderHC(), SettingsPushHC(), SettingsPop2HC(), SettingsPopHC();
 void WallPaperHC(),DrawTermBttnHC(),LeftClickTermBttnHC(),TermBttnNewHC(),WallPaperInitHC();
 void HostChgDskHC();
 void PopUpColorHC(), PopUpColorLightingHC(), PopUpTransformHC();
-void DitherColor2HC(), PopUpColorDitherHC();
+void DitherColorDrawItHC(), DitherColor2HC(), PopUpColorDitherHC();
 void PutFileLinkHC(), PutSrcLinkHC(), FixSetHC(), AdamErrHC(), AdamLogHC();
 void RawHC(), RawPutCharHC(), VGAFlushHC(), DbgModeHC(), IsDbgModeHC();
 void MPCPURepEntry(), CPURepHC(), PCILookUpSingleHC(), PCILookUpDevsHC();

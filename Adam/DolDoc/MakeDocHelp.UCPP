@@ -24,6 +24,21 @@ bool DocHelpRegister(const char *index,const char *file,const char *source,
 
 bool DolDocHelpInit()
 {
+  // MakeGr loaded SpriteMesh.HC after the native headers. DocGr.HC
+  // comes later in MakeAdam.HC and its private DrawIt takes precedence.
+  auto *table=CurrentTask()->hash_table;
+  auto *picker=reinterpret_cast<CHashExport *>(
+      HashFind("DitherColorDrawIt",table,HTT_EXPORT_SYS_SYM));
+  auto *first=reinterpret_cast<CHashFun *>(HashSingleTableFind("DrawIt",table,HTT_FUN));
+  auto *second=reinterpret_cast<CHashFun *>(HashSingleTableFind("DrawIt",table,HTT_FUN,2));
+  if (!picker || !first || !second || first->exe_addr==second->exe_addr)
+    return false;
+  if (reinterpret_cast<uintptr_t>(first->exe_addr)!=picker->val) {
+    if (reinterpret_cast<uintptr_t>(second->exe_addr)!=picker->val)
+      return false;
+    HashRemove(&second->cls.sym.hash,table);
+    HashAdd(&second->cls.sym.hash,table);
+  }
   return DocHelpRegister("DolDoc","::/Doc/DolDoc.DD.Z",
                          "/Adam/DolDoc/MakeDocHelp.UCPP",__LINE__);
 }

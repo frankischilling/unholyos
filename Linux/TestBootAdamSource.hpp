@@ -1263,11 +1263,12 @@ private:
             ("Invalid native DolDoc definition "+name+" = "+value).c_str());
       return;
     }
-    static const std::map<std::string, std::string_view> editor_results{
-        {"SPE_ABORT", "(-1)"}, {"SPE_EXIT", "0"}, {"SPE_CONT", "1"}};
+    static const std::map<std::string,std::pair<int,std::string_view>> editor_results{
+        {"SPE_ABORT",{19,"(-1)"}},{"SPE_EXIT",{20,"0"}},{"SPE_CONT",{21,"1"}}};
     if (auto it = editor_results.find(name); it != editor_results.end()) {
       Check(uint32_t(def[2]) == HTT_DEFINE_STR && def[10] == UINT64_MAX && !def[9] &&
-                !def[3] && !def[4] && value == it->second,
+                link=="FL:::/Doc/Source/Adam/Gr/MakeGr.HC.Z,"+std::to_string(it->second.first) &&
+                idx=="ScrnCast;Snd/AU Files" && value==it->second.second,
             "Invalid sprite editor result define");
       return;
     }
@@ -1580,6 +1581,7 @@ private:
                 FunctionBinding(name,fun,InputHeaders::functions,"FL:::/Doc/Source/Kernel/",input_symbols) ||
                 FunctionBinding(name,fun,PopUpHeaders::editing,PopUpHeaders::root,popup_symbols) ||
                 FunctionBinding(name,fun,PopUpHeaders::bindings,PopUpHeaders::root,popup_symbols) ||
+                PopUpHeaders::DrawIt(vm,*boot_symbols,name,fun,popup_symbols) ||
                 MathHeaders::Match(vm,*boot_symbols,name,fun,math_symbols) ||
                 MemoryHeaders::Match(vm,*boot_symbols,name,fun,memory_symbols) ||
                 ProcessorHeaders::Match(vm,*boot_symbols,name,fun,processor_symbols))
@@ -1876,6 +1878,8 @@ private:
                 FileManagerHeaders::Define(name,link,help,value,fm_symbols);
               } else if (link.starts_with(GodHeaders::song)) {
                 GodHeaders::Duration(def,name,link,help,value,god_symbols);
+              } else if (name=="GOD_BAD_BITS" || name=="GOD_GOOD_BITS") {
+                GodHeaders::Bits(def,name,link,help,value,god_symbols);
               } else if (name=="PCI_DEV_FILE") {
                 ProcessorHeaders::DeviceFile(def,link,help,value,processor_symbols);
               } else if (name=="HDR_NUM") {

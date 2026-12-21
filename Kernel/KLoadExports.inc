@@ -592,6 +592,7 @@
       KERNEL_EXPORT("PopUpColor", reinterpret_cast<uintptr_t>(PopUpColorHC))
       KERNEL_EXPORT("PopUpColorLighting", reinterpret_cast<uintptr_t>(PopUpColorLightingHC))
       KERNEL_EXPORT("PopUpTransform", reinterpret_cast<uintptr_t>(PopUpTransformHC))
+      KERNEL_EXPORT("DitherColorDrawIt", reinterpret_cast<uintptr_t>(DitherColorDrawItHC))
       KERNEL_EXPORT("DitherColor2", reinterpret_cast<uintptr_t>(DitherColor2HC))
       KERNEL_EXPORT("PopUpColorDither", reinterpret_cast<uintptr_t>(PopUpColorDitherHC))
       KERNEL_EXPORT("PopUp1", reinterpret_cast<uintptr_t>(PopUp1HC))

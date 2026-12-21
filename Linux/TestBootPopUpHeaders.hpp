@@ -83,6 +83,19 @@ constexpr JobHeaders::CBinding editing[]{
 };
 
 constexpr JobHeaders::CBinding bindings[]{
+    {"DocPut","DocDblBuf.HC.Z,2","DolDoc/Task;StdOut/Task",FF_RET1,1,true},
+    {"DocDisplay","DocDblBuf.HC.Z,15","DolDoc/Task;StdOut/Task",FF_RET1,1,true},
+    {"DocBorder","DocDblBuf.HC.Z,25","DolDoc/Task;StdOut/Task",FF_RET1,1,true},
+    {"DocDblBufStart","DocDblBuf.HC.Z,35","DolDoc/Task;StdOut/Task",FF_RET1,1,true},
+    {"DocDblBufEnd","DocDblBuf.HC.Z,65","DolDoc/Task;StdOut/Task",FF_RET1,1,true},
+    {"DocDblBufSwap","DocDblBuf.HC.Z,82","DolDoc/Task;StdOut/Task",FF_RET1,1,true},
+    {"ClipDel","DocClipBoard.HC.Z,5","DolDoc/Clip",0,0,true},
+    {"ClipCopy","DocClipBoard.HC.Z,10","DolDoc/Clip",FF_RET1,1,true},
+    {"ClipCut","DocClipBoard.HC.Z,33","DolDoc/Clip",FF_RET1,1,true},
+    {"ClipPaste","DocClipBoard.HC.Z,65","DolDoc/Clip",FF_RET1,1,true},
+    {"DocCut","DocClipBoard.HC.Z,86","DolDoc/Clip",FF_RET1,3,true},
+    {"DocCopy","DocClipBoard.HC.Z,107","DolDoc/Clip",FF_RET1,3,true},
+    {"DocEntryRun","DocRun.HC.Z,3","DolDoc",FF_RET1,4,true},
     {"DocBinFindNum","DocBin.HC.Z,3","DolDoc/Bin",FF_RET1,2,false},
     {"DocBinFindTag","DocBin.HC.Z,14","DolDoc/Bin",FF_RET1,2,false},
     {"DocBinsValidate","DocBin.HC.Z,28","DolDoc/Bin",FF_RET1,1,false},
@@ -198,6 +211,7 @@ constexpr struct CEditorDefine
     {"EF_CTRL_SLIDER","DocCodeTools.HC.Z,35","DolDoc/Misc","3"},
     {"EF_CH_SC","DocCodeTools.HC.Z,36","DolDoc/Misc","4"},
     {"PU_SPACING","DocGr.HC.Z,101","Graphics/Input","10"},
+    {"BIBLE_FILENAME","MakeDoc.HC.Z,35","God","\"::/Misc/Bible.TXT.Z\""},
     {"LK_FILE","DocLink.HC.Z,29","DolDoc/Link","0"},
     {"LK_FILE_ANCHOR","DocLink.HC.Z,30","DolDoc/Link","1"},
     {"LK_FILE_FIND","DocLink.HC.Z,31","DolDoc/Link","2"},
@@ -231,5 +245,18 @@ inline bool EditorDefine(const std::array<uint64_t,11> &def,const std::string &n
     }
   return false;
 }
-constexpr size_t binding_count=std::size(editing)+std::size(bindings)+std::size(editor_defines);
+static bool DrawIt(CMonitor &vm,const CBootSymbols &symbols,const std::string &name,
+                   const std::array<uint64_t,21> &fun,std::set<std::string> &found)
+{
+  if (name!="DrawIt" || !fun[3] ||
+      ReadGuestName(vm,fun[3])!="FL:::/Doc/Source/Adam/DolDoc/DocGr.HC.Z,102")
+    return false;
+  Check(uint32_t(fun[2])==HTT_FUN && fun[4] && ReadGuestName(vm,fun[4])=="Graphics/Input" &&
+            !fun[5] && !fun[6] && (fun[10]>>48)==FF_RET1 && uint32_t(fun[17])==2 &&
+            fun[19]==symbols.exports.at("DitherColorDrawIt") && found.insert(name).second,
+        "Invalid dither picker DrawIt");
+  return true;
+}
+
+constexpr size_t binding_count=std::size(editing)+std::size(bindings)+std::size(editor_defines)+1;
 }
