@@ -823,6 +823,7 @@ static Bytes MakeMap(const CElfFile &elf, const fs::path &input,
                      std::span<const std::vector<CSourceMapExport>> exports)
 {
   CSourceMap map;
+  const auto definitions=HolyCDefinitions();
   const auto wrappers=SourceMapWrappers();
   std::map<std::pair<size_t,uint64_t>,const CAssemblySite *> sites;
   for (const auto &symbol:elf.symbols) {
@@ -852,7 +853,8 @@ static Bytes MakeMap(const CElfFile &elf, const fs::path &input,
             row->second=site->second->location;
         }
       }
-      map.Add(entry,lines,wrapper);
+      auto definition=definitions.find(entry.name);
+      map.Add(entry,lines,wrapper,definition==definitions.end()?nullptr:&definition->second);
     }
   }
   return map.Save();

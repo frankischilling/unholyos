@@ -35,6 +35,53 @@ struct CSourceMapLine
   uint32_t line;
 };
 
+// Terry A. Davis's kernel and compiler maps list the original definitions.
+// Only function records have binary attachments. The addresses in those
+// attachments belong to the original images and never enter our map.
+using CHolyCDefinitions=std::map<std::string,CSourceMapLine>;
+
+static void ReadDefinitions(CHolyCDefinitions &result,const char *file_name,
+                            std::string_view directory)
+{
+  std::ifstream input(file_name,std::ios::binary);
+  std::string text;
+  if (!std::getline(input,text,'\0') || input.eof())
+    throw std::runtime_error(std::string("Cannot read ")+file_name);
+  constexpr std::string_view prefix="$LK,\"",file="\",A=\"FL:::/",binary="\",BI=";
+  for (std::string_view rest=text;!rest.empty();) {
+    const auto end=rest.find('\n');
+    const auto row=rest.substr(0,end);
+    rest.remove_prefix(end==rest.npos?rest.size():end+1);
+    const auto bin=row.find(binary);
+    if (bin==row.npos)
+      continue;
+    const auto split=row.find(file),comma=row.rfind(',',bin);
+    if (!row.starts_with(prefix) || split==row.npos || split<=prefix.size() ||
+        comma==row.npos || comma<=split+file.size() || comma>=bin)
+      throw std::runtime_error("Invalid function in a reference map");
+    const auto name=row.substr(prefix.size(),split-prefix.size());
+    const auto path=row.substr(split+file.size(),comma-split-file.size());
+    uint32_t line=0;
+    const auto number=std::from_chars(row.data()+comma+1,row.data()+bin,line);
+    if (!path.starts_with(directory) || !path.ends_with(".HC.Z") ||
+        number.ec!=std::errc{} || number.ptr!=row.data()+bin || !line ||
+        !result.emplace(name,CSourceMapLine{"Doc/Source/"+std::string(path),line}).second)
+      throw std::runtime_error("Invalid HolyC source link for "+std::string(name));
+  }
+}
+
+// HashEntrySize moved into the kernel and three DVD functions into the
+// compiler module. Match their guest names in either export table.
+static CHolyCDefinitions HolyCDefinitions()
+{
+  CHolyCDefinitions result;
+  ReadDefinitions(result,"Linux/Fixtures/ReferenceMaps/Kernel.MAP","Kernel/");
+  ReadDefinitions(result,"Linux/Fixtures/ReferenceMaps/Compiler.MAP","Compiler/");
+  if (result.size()!=868)
+    throw std::runtime_error("Incomplete HolyC function maps");
+  return result;
+}
+
 struct CAssemblySite
 {
   CSourceMapLine location;
@@ -220,15 +267,17 @@ class CSourceMap
 public:
   void Add(const CSourceMapExport &entry,
            const std::map<uint64_t, CSourceMapLine> &lines,
-           const CSourceMapLine *wrapper)
+           const CSourceMapLine *wrapper,const CSourceMapLine *definition)
   {
     const auto first = lines.lower_bound(entry.start);
     if (!wrapper && (first == lines.end() || first->first >= entry.limit))
       return;
-    const auto &location=wrapper ? *wrapper : first->second;
+    // Named links and the classic line table describe the HolyC definition.
+    // The native table still maps native instruction offsets to the compiled files.
+    const auto &location=definition?*definition:wrapper?*wrapper:first->second;
     const auto &file=location.file;
     std::map<uint32_t, uint32_t> body;
-    if (wrapper)
+    if (definition || wrapper)
       body.emplace(location.line,entry.offset);
     else
       for (auto row=first;row!=lines.end() && row->first<entry.limit;++row)

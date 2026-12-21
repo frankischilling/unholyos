@@ -92,6 +92,7 @@ KERNEL := $(BUILD)/0000Boot/0000Kernel.BIN.C
 TEST_KERNEL := $(BUILD)/Linux/KernelTest.BIN.C
 HDD_KERNEL := $(BUILD)/Kernel/KernelHD.BIN.C
 HDD_TEST_KERNEL := $(BUILD)/Linux/KernelHDTest.BIN.C
+REFERENCE_MAPS := Linux/Fixtures/ReferenceMaps/Kernel.MAP Linux/Fixtures/ReferenceMaps/Compiler.MAP
 KERNEL_MAP := $(BUILD)/Kernel/Kernel.MAP
 TEST_KERNEL_MAP := $(BUILD)/Linux/KernelTest.MAP
 COMPILER_MAP := $(BUILD)/Compiler/Compiler.MAP
@@ -720,10 +721,11 @@ test: test-branch-layout
 $(KERNEL_MAP): $(BUILD)/Kernel/Kernel.elf $(BIN_TOOL)
 $(TEST_KERNEL_MAP): $(BUILD)/Linux/KernelTest.elf $(BIN_TOOL)
 $(HDD_KERNEL_MAP): $(BUILD)/Kernel/KernelHD.elf $(BIN_TOOL)
+$(KERNEL_MAP) $(TEST_KERNEL_MAP) $(HDD_KERNEL_MAP): $(REFERENCE_MAPS)
 $(KERNEL_MAP) $(TEST_KERNEL_MAP) $(HDD_KERNEL_MAP):
 	$(BIN_TOOL) --kernel-map $< $@ $(ADDR2LINE)
 
-$(COMPILER_MAP): $(COMPILER_OBJECT) $(COMPILER_BINDINGS) $(BIN_TOOL)
+$(COMPILER_MAP): $(COMPILER_OBJECT) $(COMPILER_BINDINGS) $(BIN_TOOL) $(REFERENCE_MAPS)
 	$(BIN_TOOL) --compiler-map $< $(COMPILER_BINDINGS) $@ $(ADDR2LINE)
 
 $(MAKE_BIN_TEST): Linux/TestMakeBIN.cpp Compiler/Native/NativeLink.UCPP Compiler/Native/NativeLink.UHPP Linux/BootMedia.hpp $(KERNEL_A_HEADERS)

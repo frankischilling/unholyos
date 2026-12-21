@@ -112,9 +112,31 @@ static void VerifyDocLinks(const CFiles &dvd)
     pos=nl+1;
     symbols++;
   }
+  // Check the definition on disk for every HolyC function in either map.
+  const auto kernel_map=text("Kernel/Kernel.MAP");
+  std::set<std::string> definitions;
+  auto check_definitions=[&](const std::string &map) {
+    std::istringstream records(map);
+    for (std::string row;std::getline(records,row);) {
+      constexpr std::string_view prefix="$LK,\"",source="\",A=\"FL:::/Doc/Source/";
+      const auto split=row.find(source);
+      if (split==row.npos)
+        continue;
+      const auto start=split+source.size(),bin=row.find("\",BI=",start);
+      Require(row.starts_with(prefix) && bin!=row.npos,"Invalid function link "+row);
+      const auto name=row.substr(prefix.size(),split-prefix.size());
+      Require(definitions.insert(name).second,"Duplicate function link for "+name);
+      check("Doc/Source/"+row.substr(start,bin-start),name);
+    }
+  };
+  check_definitions(kernel_map);
+  check_definitions(text("Compiler/Compiler.MAP"));
+  Require(definitions.size()==868,"Expected 868 HolyC definitions, got "+
+          std::to_string(definitions.size()));
+  std::cout<<"Verified "<<definitions.size()<<" HolyC function definitions in both maps\n";
+
   // These exports share instructions in a NASM macro. Check the actual
   // macro invocation and the matching entry in the installed address map.
-  const auto kernel_map=text("Kernel/Kernel.MAP");
   auto assembly=[&](const std::string &file,const std::string &macro,
                     std::initializer_list<const char *> names) {
     for (const char *name:names) {
