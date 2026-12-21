@@ -7923,6 +7923,19 @@ update. It also checks how `Compiler/PrsExp.HC` handles a prefix increment.
 `++*p[1]` advances the pointer before reading the next value.
 `++(*p[1])` increments the value at the original address.
 
+When an F64 expression updates an integer through a pointer,
+`Compiler/BackFB.HC::ICFOpEqu` converts the old integer to binary64.
+It rounds the arithmetic result to binary64 before truncating to I64.
+The indirect store writes the destination width and leaves the full
+integer in RAX. For example, adding 2.5 through a U8 pointer to 254
+stores zero and returns 256. For remainder, `Compiler/BackFA.HC::ICFModEqu`
+uses the FPREM template with the dividend in RDX and divisor in RAX.
+
+`MixedPointerProbe.HC` checks these cases in direct execution and in a
+compiled module. Calls that redirect a folded pointer write to the new
+destination. The frame and offset controls use addresses computed before
+the call. The probe checks both locations and counts the calls.
+
 `Compiler/BackLib.UCPP::ICBuiltInFloatConst` selects the same x87 constant
 instructions as `Compiler/BackLib.HC`. `OPTf_NO_BUILTIN_CONST` keeps π and
 the logarithm constants at binary64. Ordinary floating literals use

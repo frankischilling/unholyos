@@ -13,10 +13,12 @@ RegisterAllocationNativeProbe
 AddressFoldAOTProbe
 PointerOrderAOTProbe
 FloatPointerOrderAOTProbe
+MixedPointerAOTProbe
 
 AddressFoldProbe
 PointerOrderProbe
 FloatPointerOrderProbe
+MixedPointerProbe
 AddressFoldNativeProbe
 StackTempLiveProbe
 

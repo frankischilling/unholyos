@@ -949,6 +949,8 @@ constexpr CTextProbe address_fold_probes[]{
      "Pointer order ", "Pointer order ", "Pointer order 1FFFF DONE\n", {}, true},
     {"float-pointer-order", "/FloatPointerOrderProbe.HC", "",
      "Float pointer order ", "Float pointer order ", "Float pointer order 1FFFF DONE\n", {}, true},
+    {"mixed-pointer", "/MixedPointerProbe.HC", "",
+     "Mixed pointer ", "Mixed pointer ", "Mixed pointer 3FFFF DONE\n", {}, true},
     {"address-fold-native", "/AddressFoldNativeProbe.HC", "",
      "Address fold native ", "Address fold native ",
      "Address fold native 7FFF\n", {}, true},
@@ -964,7 +966,10 @@ constexpr CTextProbe address_fold_aot_probes[]{
      "Pointer order compile 0\nPointer order 1FFFF DONE\nPointer order load 1\n", {}, true},
     {"float-pointer-order-aot", "/FloatPointerOrderAOTProbe.HC", "",
      "FP order compile ", "FP order load ",
-     "FP order compile 0\nFloat pointer order 1FFFF DONE\nFP order load 1\n", {}, true}};
+     "FP order compile 0\nFloat pointer order 1FFFF DONE\nFP order load 1\n", {}, true},
+    {"mixed-pointer-aot", "/MixedPointerAOTProbe.HC", "",
+     "Mixed compile ", "Mixed load ",
+     "Mixed compile 0\nMixed pointer 3FFFF DONE\nMixed load 1\n", {}, true}};
 
 constexpr std::string_view div_fault_exceptions[]{
     "DivZero", "DivZero", "DivZero", "DivZero", "DivZero", "DivZero"};

@@ -359,18 +359,46 @@ bool ICFPointerAssign(CCodeOut &out,const CIntermediateCode *code,
 {
   CFloatOperand pointer;
   unsigned budget=128;
+  const auto type=code[node.left].type;
+  // A narrow store still needs the full result even for a constant RHS.
   if (!ICFPointer(out,code,code[node.left],pointer) ||
-      OptStableStoreValue(code,node.right,budget))
+      (TypeSize(type)==8 && OptStableStoreValue(code,node.right,budget)))
     return false;
   // OptPass5 folds the pointer load into ICAssign. A right-hand call can
   // replace that pointer before the final store through RCX.
-  if (!EmitValue(out,code,node.right,depth+1,slots,RT_F64,CValueUse::Convert)) {
+  const bool plain=node.code==IC_ASSIGN,mod=node.code==IC_MOD_EQU;
+  const bool ok=plain || mod ?
+      EmitValue(out,code,node.right,depth+1,slots,plain?type:RT_F64,CValueUse::Convert) :
+      EmitFloat(out,code,node.right,depth+1,slots);
+  if (!ok) {
     out.failed=true;
     return true;
   }
   CCodeOut::CSourceLine line(out,node.line_num);
   ICFLoadPointer(out,pointer,1);
-  out.Memory(CMemOp::Store,RT_F64,1);
+  if (mod) {
+    // BackFA.HC::ICFModEqu passes the dividend in RDX and divisor in RAX.
+    out.Memory(CMemOp::Load,type,1,16,0,0,2);
+    if (type!=RT_F64) {
+      out.PushReg(2);
+      out.ToFloat(type,0);
+      out.PopReg(2);
+    }
+    ICCopyTemplate(out,CMP_TEMPLATE_MOD);
+    out.Convert(RT_F64,type);
+  } else if (!plain) {
+    // ICFOpEqu converts the old integer to binary64 while ST0 holds the RHS.
+    out.Memory(CMemOp::Load,type,1);
+    out.PushReg(0);
+    out.ToFloat(type,0);
+    out.FloatMem(0xDC,FltArithGroup(ICCompoundOp(node.code),true),0);
+    out.FloatMem(0xDD,3,0);
+    out.FloatMem(0xDD,0,0);
+    out.FloatMem(0xDD,1,0); // FISTTP after rounding to binary64.
+    out.PopReg(0);
+  }
+  // The indirect form returns the full accumulator even for a byte store.
+  out.Memory(CMemOp::Store,type,1);
   return true;
 }
 
