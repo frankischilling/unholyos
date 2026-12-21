@@ -1115,6 +1115,46 @@ bool ICAddSubEctImm(CCodeOut &out,const CIntermediateCode *code,
   return true;
 }
 
+bool ICPointerImm(CCodeOut &out,const CIntermediateCode *code,
+                  const CIntermediateCode &node)
+{
+  const auto &target=code[node.left];
+  if (target.code!=IC_DEREF || target.local_reg)
+    return false;
+  const auto op=ICCompoundOp(node.code);
+  const auto value=code[node.right].data;
+  CCodeOut::CSourceLine line(out,node.line_num);
+  // OptIC4 folds LEA into a by-value update. ICAddSubEctEqu then reads
+  // the result back at the destination width.
+  CBranchMemory dst;
+  if (ICBranchMemory(out,code,target,dst) && (dst.symbol || dst.address.base==5 ||
+      dst.address.index!=16 || dst.address.disp))
+    return ICAddSubEctImm(out,code,target,op,value,false,true);
+
+  if (value>UINT32_MAX || (op!=IC_AND &&
+      ((op!=IC_OR && op!=IC_XOR) || TypeSize(target.type)==8)))
+    return false;
+  const auto &addr=target.address;
+  const auto base=addr.valid?addr.base:target.left;
+  if (base>=node.left || (addr.valid && (addr.index!=NO_IC || addr.disp)))
+    return false;
+  const CIntOperand ptr(out,code,base);
+  if (!ptr.ready || ptr.node.code!=IC_DEREF || ptr.node.locked || TypeSize(ptr.node.type)!=8)
+    return false;
+  ptr.Load(out,1);
+  out.Memory(CMemOp::Load,target.type,1);
+  // AND writes EAX. OR and XOR choose AL, AX or EAX by mask size.
+  // Only a write to EAX clears the high half of a sign-extended value.
+  const unsigned width=op==IC_AND || value>UINT16_MAX?4:value>UINT8_MAX?2:1;
+  if (width==2)
+    out.Bytes(0x66);
+  const uint8_t opcode=op==IC_AND?0x24:op==IC_OR?0x0C:0x34;
+  out.Bytes(0x40,opcode+(width!=1));
+  out.Immediate(value,width);
+  out.Memory(CMemOp::Store,target.type,1);
+  return true;
+}
+
 bool ICAddSubEctEqu(CCodeOut &out, const CIntermediateCode *code,
                     const CIntermediateCode &node, unsigned stack_slots)
 {

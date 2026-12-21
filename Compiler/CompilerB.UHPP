@@ -1257,8 +1257,16 @@ bool ICAddSubEctEqu(CCodeOut &out, const CIntermediateCode *code,
                     const CIntermediateCode &node, unsigned stack_slots);
 bool EmitDirectIncDec(CCodeOut &out,const CIntermediateCode *code,
                       const CIntermediateCode &node,unsigned depth,unsigned slots,bool result);
-void ICStoreImmediate(CCodeOut &out,CRawType type,uint8_t base,
-                      const CIntermediateCode &rhs,bool used);
+struct CStoreOperand : CIntOperand
+{
+  uintptr_t absolute=0;
+  CStoreOperand(CCodeOut &out,const CIntermediateCode *code,uint32_t index);
+  void Load(CCodeOut &out,uint8_t dst) const;
+};
+void ICStoreOperand(CCodeOut &out,CRawType type,uint8_t base,
+                    const CStoreOperand &value,bool used);
+bool ICPointerImm(CCodeOut &out,const CIntermediateCode *code,
+                  const CIntermediateCode &node);
 bool ICAssignPostIncDec(CCodeOut &out,const CIntermediateCode *code,
                         const CIntermediateCode &node,bool used,unsigned depth,unsigned slots);
 void ICPointerUpdate(CCodeOut &out,CICode op,CRawType type,uint8_t ptr,bool used);

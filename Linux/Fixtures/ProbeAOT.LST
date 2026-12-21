@@ -14,11 +14,13 @@ AddressFoldAOTProbe
 PointerOrderAOTProbe
 FloatPointerOrderAOTProbe
 MixedPointerAOTProbe
+IntegerPointerAOTProbe
 
 AddressFoldProbe
 PointerOrderProbe
 FloatPointerOrderProbe
 MixedPointerProbe
+IntegerPointerProbe
 AddressFoldNativeProbe
 StackTempLiveProbe
 

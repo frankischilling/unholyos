@@ -90,6 +90,56 @@ extern "C" void ICAssignCpp(CIntermediateCodeABI &i,int64_t rip)
     ICArgMov(i,i.res,b,rip);
 }
 
+CStoreOperand::CStoreOperand(CCodeOut &out,const CIntermediateCode *code,uint32_t index)
+    : CIntOperand(out,code,index)
+{
+  // Reserve both global reads before COCCompile knows the JIT address.
+  // Once the code heap is known, a reachable symbol uses shorter RIP loads.
+  if (ready || out.AOT() || node.code!=IC_DEREF || !IsInt(node.type) ||
+      node.address.index!=NO_IC)
+    return;
+  const auto base=node.address.valid?node.address.base:node.left;
+  if (base>=index)
+    return;
+  if (auto *symbol=RipSymbol(code,base,false)) {
+    absolute=reinterpret_cast<uintptr_t>(symbol)+node.address.disp;
+    ready=absolute!=0;
+  }
+}
+
+void CStoreOperand::Load(CCodeOut &out,uint8_t dst) const
+{
+  if (absolute) {
+    out.MoveImmediate(dst,absolute);
+    out.Memory(CMemOp::Load,node.type,dst,16,0,0,dst);
+  } else
+    CIntOperand::Load(out,dst);
+}
+
+void ICStoreOperand(CCodeOut &out,CRawType type,uint8_t base,
+                    const CStoreOperand &value,bool used)
+{
+  // ICAssign and ICAssignPostIncDec return the source operand. A partial
+  // store can change that operand before the second ICMov reads it.
+  if (value.node.code==IC_IMM_I64) {
+    const auto width=TypeSize(type);
+    if (width<8 || CompareImm32(value.node)) {
+      out.Memory(CMemOp::StoreImm,type,base);
+      out.Immediate(value.node.data,width<8?width:4);
+    } else {
+      value.Load(out,3);
+      out.Memory(CMemOp::Store,type,base,16,0,0,3);
+    }
+  } else {
+    const uint8_t src=value.reg?value.reg:value.ready?3:0;
+    if (src==3)
+      value.Load(out,src);
+    out.Memory(CMemOp::Store,type,base,16,0,0,src);
+  }
+  if (used && value.ready)
+    value.Load(out,0);
+}
+
 static CICArg ICBrBitArg(CIntermediateCodeABI &i,const CICArg &a,int64_t r,
                          bool index,int64_t rip)
 {
