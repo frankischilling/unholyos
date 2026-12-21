@@ -6,6 +6,7 @@ struct CHomeSignature
   uint32_t argc;
   uint64_t return_size;
   bool is_public;
+  std::string_view source;
 
   std::string_view Label() const
   {
@@ -15,14 +16,31 @@ struct CHomeSignature
       return "_HI_MEMCPY";
     return name;
   }
+
+  bool Matches(CMonitor &vm,const std::array<uint64_t,21> &fun) const
+  {
+    const bool boot=Label()!=name;
+    const unsigned flags=(return_size?FF_RET1:0)|(boot?FF__EXTERN:0);
+    return fun[3] && ReadGuestName(vm,fun[3])==std::string("FL:::/")+std::string(source) &&
+           fun[4] && ReadGuestName(vm,fun[4])==(boot?"Call":"Cmd Line (Typically)") &&
+           (fun[10]>>48)==flags && !fun[5] && bool(fun[11])==bool(argc) &&
+           uint32_t(fun[17])==argc && fun[16] && bool(fun[2]&HTF_PUBLIC)==is_public;
+  }
 };
 
 static constexpr CHomeSignature home_signatures[]{
-    {"F",2,8,true},{"R",3,8,true},{"FD",2,8,true},{"RD",3,8,true},
-    {"TimeIns",0,0,false},{"MyPutKey",2,1,false},{"MyPutS",1,1,false},
-    {"UserStartUp",0,0,false},{"SrvStartUp",0,0,false},
-    {"StartUpTasks",0,0,false},
-    {"HiCall",1,8,false},{"HiMemCpy",3,8,false}};
+    {"F",2,8,true,"Doc/Source/HomeWrappers.HC.Z,8"},
+    {"R",3,8,true,"Doc/Source/HomeWrappers.HC.Z,13"},
+    {"FD",2,8,true,"Doc/Source/HomeWrappers.HC.Z,18"},
+    {"RD",3,8,true,"Doc/Source/HomeWrappers.HC.Z,23"},
+    {"TimeIns",0,0,false,"Doc/Source/HomeKeyPlugIns.HC.Z,4"},
+    {"MyPutKey",2,1,false,"Doc/Source/HomeKeyPlugIns.HC.Z,11"},
+    {"MyPutS",1,1,false,"Doc/Source/HomeKeyPlugIns.HC.Z,197"},
+    {"UserStartUp",0,0,false,"Doc/Source/HomeSys.HC.Z,4"},
+    {"SrvStartUp",0,0,false,"Doc/Source/HomeSys.HC.Z,14"},
+    {"StartUpTasks",0,0,false,"Doc/Source/HomeSys.HC.Z,22"},
+    {"HiCall",1,8,false,"Adam/Opt/Boot/BootRAM.HC,29"},
+    {"HiMemCpy",3,8,false,"Adam/Opt/Boot/BootRAM.HC,30"}};
 
 static const CHomeSignature *HomeSignature(std::string_view name)
 {

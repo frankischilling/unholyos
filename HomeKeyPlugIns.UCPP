@@ -173,8 +173,11 @@ extern "C" bool MyPutSCpp(const char *)
 bool HomeKeyPlugIns()
 {
   const CHomeExport exports[]{
-      {"TimeIns", TimeInsHC}, {"MyPutKey", MyPutKeyHC}, {"MyPutS", MyPutSHC}};
+      {"TimeIns",TimeInsHC,"FL:::/Doc/Source/HomeKeyPlugIns.HC.Z,4"},
+      {"MyPutKey",MyPutKeyHC,"FL:::/Doc/Source/HomeKeyPlugIns.HC.Z,11"},
+      {"MyPutS",MyPutSHC,"FL:::/Doc/Source/HomeKeyPlugIns.HC.Z,197"}};
   if (!HomeExports(exports, 3,
+                   "#help_index \"Cmd Line (Typically)\"\n"
                    "extern U0 TimeIns();extern Bool MyPutKey(I64 ch,I64 "
                    "sc);extern Bool MyPutS(U8 *);"))
     return false;

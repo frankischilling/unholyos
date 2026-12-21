@@ -2672,9 +2672,10 @@ fallbacks through the linked parser. As in Terry A. Davis's
 path also uses the linked parser to load the boot defines and the
 declarations for Home wrappers, keyboard handlers and startup hooks.
 `Compiler/PrsStmt.HC::PrsGlblVarLst` sets `FF__EXTERN` for an explicit
-`_extern` declaration. Our plain `extern` declarations name native
-adapters. `HomeExports` verifies each entry address before marking the
-code as externally owned so Adam's cleanup leaves module code intact.
+`_extern` declaration. `HomeExports` verifies each adapter address and
+keeps this flag only on `HiCall` and `HiMemCpy`. The other Home functions
+retain the flags of their original definitions. Adam's cleanup uses the
+debug line table to distinguish compiled code from borrowed entry points.
 
 The Include command in `Adam/DolDoc/DocTerm.HC::TermRightClickLink`
 passes `CCF_CMD_LINE` to `ExeFile`. The native adapter uses the linked
@@ -4016,6 +4017,13 @@ The loaded compiler also supplies `HomeWrappers.UCPP` and `HomeKeyPlugIns.UCPP`
 when their respective source files are absent. The assembly adapters use
 the HolyC calling convention. The search wrappers retain the `/*` and `*`
 masks, argument defaults, and public declarations from `HomeWrappers.HC`.
+The default Home declarations inherit the last help index in
+`HomeWrappers.HC`, `Cmd Line (Typically)`. Their source links open the
+corresponding lines of Terry A. Davis's `HomeWrappers.HC`, `HomeKeyPlugIns.HC`
+and `HomeSys.HC` under `::/Doc/Source`. Keeping the original files there
+leaves `~/` available for overrides. The two `BootRAM.HC` declarations
+use the `Call` index and link to lines 29 and 30 of the installed source.
+Only the native defaults replace the temporary declaration links.
 The distribution carries Terry A. Davis's pinned `MakeBoot.HC`,
 `MakeUtils.HC`, and their includes at the original paths so a copied
 `Demo/AcctExample/MakeHome.HC` can load them. Only the built-in

@@ -28,7 +28,10 @@ extern "C" void FHC(), RHC(), FDHC(), RDHC();
 bool HomeWrappers()
 {
   const CHomeExport exports[]{
-      {"F", FHC}, {"R", RHC}, {"FD", FDHC}, {"RD", RDHC}};
+      {"F",FHC,"FL:::/Doc/Source/HomeWrappers.HC.Z,8"},
+      {"R",RHC,"FL:::/Doc/Source/HomeWrappers.HC.Z,13"},
+      {"FD",FDHC,"FL:::/Doc/Source/HomeWrappers.HC.Z,18"},
+      {"RD",RDHC,"FL:::/Doc/Source/HomeWrappers.HC.Z,23"}};
   return HomeExports(exports, 4,
                      "#help_index \"Cmd Line (Typically)\"\n"
                      "public extern I64 F(U8 *needle_str,U8 *fu_flags=NULL);"
