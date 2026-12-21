@@ -137,7 +137,7 @@ static std::string ProgramTextOutput(std::string_view serial, const char *path,
                                      char checks)
 {
   static const std::regex local_warning(
-      R"warn(^\. \. \. \. WARNING: (Unused var|Unneeded no_warn)\r?\n)warn"
+      R"warn(^PrsFun PrsGlblVarLst PrsStmt &LexStmt2Bin WARNING: (Unused var|Unneeded no_warn)\r?\n)warn"
       R"warn( \$LK,"FL:[^"\r\n]+,[0-9]+"\$ '[^'\r\n]+' in '[^'\r\n]+'\r?\n)warn",
       std::regex::ECMAScript | std::regex::multiline);
   return std::regex_replace(DiagnosticText(ProgramOutput(serial,path,checks)),
