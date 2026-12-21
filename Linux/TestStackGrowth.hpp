@@ -25,10 +25,8 @@ static void VerifyStackReuse(CCharacterGraphicsTest &test)
   // A 1 GiB stack cannot fit on this 512 MiB guest.
   test.vm.ResetDeadline(90s);
   test.enter_setup("CTaskStk *sgbase=Fs->stk;I64 sgerr=0;");
-  test.type_command("try {CallStkGrow(I64_MAX,0x40000000,&SGAddr);} "
-                    "catch {sgerr=Fs->except_ch;Fs->catch_except=TRUE;}");
-  test.wait_text("catch_except=TRUE;}");
-  test.key("ret");
+  test.enter_setup("U0 SGAlloc(){CallStkGrow(I64_MAX,0x40000000,&SGAddr);}");
+  test.enter_setup("try {SGAlloc;} catch {sgerr=Fs->except_ch;Fs->catch_except=TRUE;}");
   test.cmd(R"("SG fail %d %d DONE\n",sgerr=='OutMem',Fs->stk==sgbase;)");
   test.wait_text("SG fail 1 1 DONE");
   std::cout<<"OutMem preserved the caller's stack\n";
