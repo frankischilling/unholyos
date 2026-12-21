@@ -198,28 +198,34 @@ extern "C" [[noreturn]] void CoreAPSethTaskCpp()
   }
 }
 
-extern "C" CJob *JobQueCpp(uintptr_t addr, uint8_t *data, int64_t target_cpu,
-                           int64_t flags, int64_t job_code, const char *aux_str,
-                           int64_t aux1, int64_t aux2)
+static CJob *JobQue(uintptr_t addr,uint8_t *data,int64_t target_cpu,int64_t flags,
+                    int64_t job_code,const char *aux_str,int64_t aux1,int64_t aux2,
+                    bool holyc)
 {
   if (target_cpu < 0 || target_cpu >= __atomic_load_n(&mp_cnt, __ATOMIC_ACQUIRE))
     RaiseHolyC(0x65726F43746C754DULL); // MultCore
   auto *hc = adam_task->data_heap;
   auto *job = reinterpret_cast<CJob *>(CAlloc(sizeof(CJob), hc));
-  if (!job)
+  if (!job) {
+    if (holyc)
+      RaiseHolyC(0x6D654D74754FULL); // OutMem
     return nullptr;
-  if (aux_str)
-    job->aux_str = reinterpret_cast<uint8_t *>(StrNew(aux_str, hc));
+  }
+  if (aux_str) {
+    job->aux_str=reinterpret_cast<uint8_t *>(StrNew(aux_str,hc));
+    if (!job->aux_str) {
+      if (holyc)
+        RaiseHolyC(0x6D654D74754FULL);
+      JobDelCpp(job);
+      return nullptr;
+    }
+  }
   job->job_code = job_code;
   job->addr = reinterpret_cast<decltype(job->addr)>(addr);
   job->fun_arg = data;
   job->flags = flags;
   job->aux1 = aux1;
   job->aux2 = aux2;
-  if (aux_str && !job->aux_str) {
-    JobDelCpp(job);
-    return nullptr;
-  }
   auto *seth=cpu_structs[target_cpu].seth_task;
   auto *ctrl=job->ctrl=&seth->srv_ctrl;
   auto rflags=JobCtrlLock(*ctrl,true);
@@ -233,13 +239,18 @@ extern "C" CJob *JobQueCpp(uintptr_t addr, uint8_t *data, int64_t target_cpu,
   return job;
 }
 
-extern "C" CTask *SpawnQueCpp(uintptr_t fp_start_addr,uint8_t *data,
-                              const char *name,int64_t target_cpu,CTask *parent,
-                              int64_t stk_size,uint64_t flags)
+extern "C" CJob *JobQueCpp(uintptr_t addr,uint8_t *data,int64_t target_cpu,
+                           int64_t flags,int64_t job_code,const char *aux_str,
+                           int64_t aux1,int64_t aux2)
 {
-  auto *job = JobQueCpp(fp_start_addr, data, target_cpu,
-                        flags & ~JOBF_FREE_ON_COMPLETE, JOBT_SPAWN_TASK, name,
-                        reinterpret_cast<intptr_t>(parent), stk_size);
+  return JobQue(addr,data,target_cpu,flags,job_code,aux_str,aux1,aux2,true);
+}
+
+CTask *SpawnQue(uintptr_t fp_start_addr,uint8_t *data,const char *name,
+                int64_t target_cpu,CTask *parent,int64_t stk_size,uint64_t flags,bool holyc)
+{
+  auto *job=JobQue(fp_start_addr,data,target_cpu,flags&~JOBF_FREE_ON_COMPLETE,
+                   JOBT_SPAWN_TASK,name,reinterpret_cast<intptr_t>(parent),stk_size,holyc);
   if (!job)
     return nullptr;
   auto *caller = CurrentTask();
@@ -256,6 +267,13 @@ extern "C" CTask *SpawnQueCpp(uintptr_t fp_start_addr,uint8_t *data,
   SetRFlags(rflags);
   JobDelCpp(job);
   return task;
+}
+
+extern "C" CTask *SpawnQueCpp(uintptr_t fp_start_addr,uint8_t *data,
+                              const char *name,int64_t target_cpu,CTask *parent,
+                              int64_t stk_size,uint64_t flags)
+{
+  return SpawnQue(fp_start_addr,data,name,target_cpu,parent,stk_size,flags,true);
 }
 
 extern "C" [[noreturn]] void CoreAPSethInitCpp()

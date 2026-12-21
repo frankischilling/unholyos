@@ -1539,7 +1539,11 @@ constexpr std::string_view diag_output_exceptions[]{"UndefDef","Compiler"};
 constexpr std::string_view job_heap_exceptions[]{
     "OutMem","OutMem","OutMem","OutMem","OutMem","OutMem",
     "OutMem","OutMem","OutMem","OutMem","OutMem","OutMem","OutMem","OutMem"};
+constexpr std::string_view spawn_heap_exceptions[]{
+    "MultCore","OutMem","OutMem","OutMem","OutMem","OutMem"};
 constexpr CTextProbe task_output_probes[]{
+    {"spawn-heap","/SpawnHeapProbe.HC","","Spawn heap ","DONE",
+     "Spawn heap 7FF DONE\n",spawn_heap_exceptions,true},
     {"input-jobs","/InputJobProbe.HC","","Input jobs ","DONE",
      "Input jobs 3F DONE\n",{},true},
     {"job-heap","/JobHeapProbe.HC","","Job heap ","DONE",

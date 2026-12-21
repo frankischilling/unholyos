@@ -1750,7 +1750,7 @@ unit so the scheduler saves a valid `RBP` when either wait yields.
 `TaskCaller` and `CallerRep` can use that frame to follow the call
 back to the waiting HolyC program.
 
-`Kernel/MultiProc.UCPP::JobQueCpp` follows `Kernel/MultiProc.HC::JobQue`.
+`Kernel/MultiProc.UCPP::JobQue` follows `Kernel/MultiProc.HC::JobQue`.
 It wakes Seth only when the queue is empty and Seth is awaiting a message.
 Seth clears its own idle bit after yielding. Both `JobQue` and `SpawnQue`
 yield on a busy queue lock and restore the caller's interrupt state.
@@ -1797,6 +1797,17 @@ mode, following `StartOS.HC`.
 A startup program executing on Adam can also create a local worker
 with an explicit selector before Adam starts serving the queue. The boot
 probes use this path when the original ODE source starts its workers.
+The HolyC entry points check the target CPU before allocating a queued
+job. An invalid target raises `MultCore`. An empty Adam heap raises
+`OutMem`, and a failed name copy leaves the 128-byte job allocated.
+Native callers can release the partial request and return null.
+`Kernel/KTask.UCPP::Spawn` follows `Kernel/KTask.HC` for direct HolyC
+calls. It copies all 32 bytes of a supplied name into `task_name`.
+The window title ends at the first zero or the end of the field.
+Native C++ callers pass ordinary strings, so the native path stops
+reading at the terminator. `SpawnHeapProbe.HC` checks the allocation
+order, the two name fields and a successful job after recovery.
+
 The HolyC `SpawnQue` entry follows `Kernel/MultiProc.HC::SpawnQue`.
 It posts a request to Seth, waits for completion and unlinks that request
 directly from the done queue. The native adapter masks an explicit
