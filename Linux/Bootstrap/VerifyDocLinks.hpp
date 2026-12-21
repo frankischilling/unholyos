@@ -625,7 +625,15 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "CeilI64\tKernel/KMathB.asm",
                            "RandHC\tKernel/KMathB.asm",
                            "RandI16Cpp\tKernel/KMathB.asm",
-                           "DefineLoad\tKernel/KDefine.asm",
+                           "DefineLoad\tKernel/KDefine.UCPP",
+                           "DefineLstLoad\tKernel/KDefine.UCPP",
+                           "BDVD_READ_MSG\tAdam/Opt/Boot/BootDVD.asm",
+                           "BDVD_START\tAdam/Opt/Boot/BootDVD.HC",
+                           "EfiMain\tAdam/Opt/Boot/BootEFI.UCPP",
+                           "EFI_ENTER\tAdam/Opt/Boot/BootEFI.asm",
+                           "CNativeLinkObject\tCompiler/Native/NativeLink.UHPP",
+                           "NativeLinkMain\tCompiler/Native/NativeLink.asm",
+                           "NativeKernelImageMain\tCompiler/Native/NativeKernelImage.asm",
                            "SleepUntil\tKernel/KMisc.asm",
                            "CLine\tKernel/EdLite.UCPP",
                            "CCPURep\tAdam/CPURep.UHPP",
@@ -1169,6 +1177,11 @@ static void VerifyDocLinks(const CFiles &dvd)
     adapter_source(name,"Kernel/Sched");
   for (const char *name:{"JobQueDel","JobCtrlInit","JobRunOne"})
     adapter_source(name,"Kernel/Job",true);
+  for (const char *name:{"DefineLoad","DefineLstLoad"})
+    adapter_source(name,"Kernel/KDefine");
+  for (const char *name:{"NativeLink","NativeLinkObjects","NativeKernelLink"})
+    adapter_source(name,"Compiler/Native/NativeLink");
+  adapter_source("NativeKernelImage","Compiler/Native/NativeKernelImage");
   for (const char *name:{"UndefinedDefine","SysDefinesLoad"})
     adapter_source(name,"Kernel/KDefine",true);
   adapter_source("SysGetStr2","Kernel/KDbg");

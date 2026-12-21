@@ -173,9 +173,11 @@ static void WriteBootDisk(const char *disk,std::string_view letter,const char *m
     std::string_view option=argv[i++];
     if (option=="--dir" && i<argc && BootPath(root,argv[i++]).is_dir)
       continue;
-    if (option=="--compress-list" && i<argc) {
-      CompressList(argv[i++],[&](const std::string &name,const std::string &source) {
-        BootFile(BootPath(root,name),CompressFile(source.c_str(),true));
+    if ((option=="--file-list" || option=="--compress-list") && i<argc) {
+      const bool compress=option=="--compress-list";
+      MediaFileList(argv[i++],compress,[&](const std::string &name,const std::string &source) {
+        BootFile(BootPath(root,name),compress ? CompressFile(source.c_str(),true)
+                                              : ReadFile(source.c_str(),true));
       });
       continue;
     }

@@ -236,7 +236,7 @@ int main(int argc,char **argv)
       std::cerr<<"Usage: MakeFAT32 disk.img "
                  "[invalid|writable|install-target|dictionary defs words|generator input source]\n"
                  "       MakeFAT32 disk.img boot letter mbr stage2 vbr kernel "
-                 "[--ahci-lba sector] [--dir path|--file-at path source|--compress-at path source|--compress-list list]...\n";
+                 "[--ahci-lba sector] [--dir path|--file-at path source|--compress-at path source|--file-list list|--compress-list list]...\n";
       return 2;
     }
     if (installer)

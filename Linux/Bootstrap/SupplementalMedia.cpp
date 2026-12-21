@@ -1,106 +1,8 @@
-#include "../../Kernel/Compress.UHPP"
-#include "../BootMedia.hpp"
-
-#include <algorithm>
+#include "RedSeaMedia.hpp"
 #include <iostream>
-#include <map>
-#include <set>
 
 namespace fs=std::filesystem;
-using CFiles=std::map<std::string,Bytes>;
-
-static bool SupplementalRoot(std::string_view name)
-{
-  return name.starts_with("Sup1") || name.starts_with("Sup2") ||
-         name.starts_with("Sup3");
-}
-
-enum class CTree { SupplementalDisc, InstalledSupplementals, Distribution };
-
-static bool IncludePath(std::string_view parent,std::string_view name,CTree tree)
-{
-  if (tree==CTree::Distribution) return true;
-  if (tree==CTree::SupplementalDisc) return !parent.empty() || SupplementalRoot(name);
-  if (parent.empty()) return name=="Home";
-  if (parent=="Home/") return name=="Sup1" || name=="Sup2" || name=="Sup3" ||
-                              name=="Supplemental";
-  return true;
-}
-
-static void Require(bool ok,std::string_view why)
-{
-  if (!ok)
-    throw std::runtime_error(std::string(why));
-}
-
-static std::span<const uint8_t> Extent(std::span<const uint8_t> image,
-                                       uint64_t offset,uint64_t size)
-{
-  Require(offset<=image.size() && size<=image.size()-offset,
-          "File extent outside media");
-  return image.subspan(offset,size);
-}
-
-static void AddFile(CFiles &files,const std::string &path,
-                    std::span<const uint8_t> data)
-{
-  Require(files.emplace(path,Bytes(data.begin(),data.end())).second,
-          "Duplicate path: "+path);
-}
-
-static bool ValidName(std::string_view name)
-{
-  return !name.empty() && name!="." && name!=".." &&
-         std::all_of(name.begin(),name.end(),[](char ch) {
-           return (ch>='a' && ch<='z') || (ch>='A' && ch<='Z') ||
-                  (ch>='0' && ch<='9') || ch=='_' || ch=='-' || ch=='.';
-         });
-}
-
-// RedSea directory entries are 64 bytes (CDirEntry.start in KernelA.HH).
-static void RedSeaFiles(const Bytes &image,uint64_t clus,
-                        const std::string &parent,CFiles &files,
-                        std::set<uint64_t> &dirs,CTree tree)
-{
-  Require(clus<image.size()/512 && dirs.insert(clus).second,
-          "Invalid or repeated RedSea directory");
-  const auto offset=clus*512;
-  auto size=ReadLE(image,offset+48,8);
-  Require(size>=512 && size%512==0,"Invalid RedSea directory size");
-  const auto dir=Extent(image,offset,size);
-  for (size_t pos=128;pos+64<=dir.size();pos+=64) {
-    const auto *name=reinterpret_cast<const char *>(dir.data()+pos+2);
-    const auto *end=std::find(name,name+38,'\0');
-    Require(end!=name+38,"Unterminated RedSea name");
-    if (name==end) break;
-    const std::string part(name,end);
-    if (!IncludePath(parent,part,tree)) continue;
-    Require(ValidName(part),"Invalid media name: "+part);
-    const auto path=parent+part;
-    const auto attr=ReadLE(dir,pos,2), block=ReadLE(dir,pos+40,8);
-    const auto length=ReadLE(dir,pos+48,8);
-    Require(block<=image.size()/512,"Invalid RedSea cluster");
-    if (attr&0x10)
-      RedSeaFiles(image,block,path+"/",files,dirs,tree);
-    else {
-      Require((attr&0x400)!=0 ? path.ends_with(".Z") : !path.ends_with(".Z"),
-              "RedSea compression flag differs from filename: "+path);
-      AddFile(files,path,Extent(image,block*512,length));
-    }
-  }
-}
-
-static CFiles ReadRedSea(const Bytes &image,CTree tree)
-{
-  constexpr size_t boot=22*2048;
-  Require(image.size()>=boot+512 && image[boot+3]==0x88 &&
-          ReadLE(image,boot+8,8)==boot/512 &&
-          ReadLE(image,boot+510,2)==0xAA55,"Not a RedSea DVD");
-  CFiles files;
-  std::set<uint64_t> dirs;
-  RedSeaFiles(image,ReadLE(image,boot+24,8),"",files,dirs,tree);
-  return files;
-}
+using namespace RedSeaMedia;
 
 // Read the FAT32 volume independently of the image writer. The installer may
 // allocate fragmented chains, so follow the FAT rather than assuming adjacency.
@@ -223,27 +125,6 @@ public:
     return files;
   }
 };
-
-static Bytes Expand(const std::string &name,const Bytes &packed)
-{
-  if (!name.ends_with(".Z")) return packed;
-  CArcCompress header{};
-  Require(ArcReadHeader(packed.data(),packed.size(),header) &&
-          header.compressed_size==packed.size() &&
-          header.expanded_size<=64*1024*1024,
-          "Invalid archive: "+name);
-  Bytes expanded(header.expanded_size);
-  CArcDecodeCtrl ctrl{};
-  Require(ArcExpandBuf(packed.data(),packed.size(),expanded.data(),
-                       expanded.size(),&ctrl),"Cannot expand "+name);
-  return expanded;
-}
-
-static std::string SourceName(std::string name)
-{
-  if (name.ends_with(".Z")) name.resize(name.size()-2);
-  return name;
-}
 
 static void Extract(const CFiles &files,const fs::path &dest)
 {
@@ -370,9 +251,24 @@ static void VerifyBootDisk(const CFiles &dvd,const CFiles &disk,
                               "Adam/AMem.HC","Adam/TaskRep.HC"})
     Require(!dvd.contains(file) && Expand(file+".Z",FindFile(dvd,file+".Z"))==FileRead(file),
             "Wrong debug Adam source: "+file);
+  for (const auto *name:{"Adam/Opt/Boot/BootDVD.asm","Adam/Opt/Boot/BootEFI.asm",
+                         "Adam/Opt/Boot/BootEFI.UCPP","Compiler/Native/NativeLink.asm",
+                         "Compiler/Native/NativeLink.UCPP","Compiler/Native/NativeLink.UHPP",
+                         "Compiler/Native/NativeLinkFile.UCPP","Compiler/Native/NativeKernelImage.asm",
+                         "Compiler/Native/NativeKernelImage.UCPP","Compiler/Native/NativeKernelImage.UHPP",
+                         "Compiler/Native/NativeKernelImageIO.UCPP"})
+    Require(dvd.contains(name),std::string("Missing boot or tool source: ")+name);
   VerifyDocLinks(dvd);
+  size_t native=0;
   for (const auto &[name,data]:dvd) {
     if (name=="0000Boot/0000Kernel.BIN.C") continue;
+    if (name.ends_with(".UCPP") || name.ends_with(".UHPP") || name.ends_with(".asm") ||
+        name.ends_with(".inc")) {
+      // DirLongNameFill reads 13 characters from the first slot and 12 from the second.
+      Require(fs::path(name).filename().string().size()<=25,"Native source name too long for FAT32: "+name);
+      Require(data==FileRead(name),"Native source differs on the DVD: "+name);
+      native++;
+    }
     const auto &file=FindFile(disk,name);
     if (name=="Kernel/Kernel.MAP.Z")
       Require(Expand(name,file)==FileRead(map),"Wrong hard disk kernel map");
@@ -383,6 +279,7 @@ static void VerifyBootDisk(const CFiles &dvd,const CFiles &disk,
   Require(!FindFile(disk,"0000Boot/BootMHD2.BIN.C").empty(),"Empty master boot menu");
   Require(FindFile(disk,"0000Boot/OldMBR.BIN.C").size()==512,"Invalid saved MBR");
   Require(disk.size()==dvd.size()+2,"Unexpected files on hard disk");
+  std::cout<<"Verified "<<native<<" native sources on DVD and hard disk\n";
   std::cout<<"Verified "<<disk.size()<<" distribution hard disk files\n";
 }
 
