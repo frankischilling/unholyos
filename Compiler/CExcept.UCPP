@@ -139,7 +139,7 @@ void ParenWarning(CCmpCtrl &cc)
   ParenWarningLinked(cc,{ParenWarningHC,&ops});
 }
 
-static void LexExceptAt(const CCmpCtrl &cc,const char *message,const uintptr_t *frame)
+static void LexExceptAt(const CCmpCtrl &cc,const char *message,const CCmpCaller *caller)
 {
   if (!(SYS_RUN_LEVEL & RLF_ADAM_SERVER)) {
     RawCpp(true);
@@ -148,8 +148,8 @@ static void LexExceptAt(const CCmpCtrl &cc,const char *message,const uintptr_t *
   const uint64_t args[]{reinterpret_cast<uintptr_t>(CurrentTask()),
                         reinterpret_cast<uintptr_t>(message)};
   if (message) {
-    if (frame)
-      PrintErrCpp(message,0,nullptr,frame);
+    if (caller)
+      caller->Error(message,0,nullptr);
     else
       PrintErrCpp("%s",1,args+1,nullptr);
   }
@@ -163,23 +163,40 @@ void LexExceptReport(const CCmpCtrl &cc,const char *message)
   LexExceptAt(cc,message,nullptr);
 }
 
-[[noreturn]] static void LexExceptThrow(CCmpCtrl &cc,const char *message,
-                                       const uintptr_t *frame)
+extern "C" void LexExceptHC();
+
+static void LexError(CCmpCtrl &cc,const char *message,const CCmpCaller *caller)
 {
-  LexExceptAt(cc,message,frame);
+  LexExceptAt(cc,message,caller);
   cc.error_cnt++;
   FlushMsgsCpp(CurrentTask());
+}
+
+// The indexed parser returns through its C++ cleanup scopes. Linked HolyC
+// callers unwind through the compiler exception frame after the same report.
+void CCmpCaller::ErrorLex(CCmpCtrl &cc,const char *message) const
+{
+  const CCmpCaller caller{LexExceptHC,this};
+  LexError(cc,message,&caller);
+}
+
+[[noreturn]] void CCmpCaller::Except(CCmpCtrl &cc,const char *message) const
+{
+  ErrorLex(cc,message);
   RaiseHolyC(COMPILER_ERROR);
 }
 
 extern "C" [[noreturn]] void LexExceptCpp(CCmpCtrl &cc,const char *message)
 {
-  LexExceptThrow(cc,message,nullptr);
+  LexError(cc,message,nullptr);
+  RaiseHolyC(COMPILER_ERROR);
 }
 
 extern "C" [[noreturn]] void LexExceptEntryCpp(CCmpCtrl &cc,const char *message)
 {
-  LexExceptThrow(cc,message,static_cast<const uintptr_t *>(__builtin_frame_address(0)));
+  const auto caller=CCmpCaller::Adapter(__builtin_frame_address(0));
+  LexError(cc,message,&caller);
+  RaiseHolyC(COMPILER_ERROR);
 }
 
 extern "C" [[noreturn]] void UndefinedExternCpp(uint64_t caller)
@@ -346,7 +363,7 @@ void CCmpCaller::Report(bool error,const char *fmt,int64_t argc,const uint64_t *
     ++n;
     p=p->parent;
   }
-  const auto *frame=p?p->adapter:nullptr;
+  const auto *frame=p && !p->entry ? p->adapter : nullptr;
   if (n) {
     frames[n-1][0]=reinterpret_cast<uintptr_t>(frame);
     frame=frames[0];

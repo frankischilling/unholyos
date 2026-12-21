@@ -8,12 +8,20 @@
 struct CCmpCaller
 {
   void (*entry)();
-  const CCmpCaller *parent=nullptr;
-  const uintptr_t *adapter=nullptr;
+  // Only the last link, with no translated entry, holds a HolyC frame.
+  union {
+    const CCmpCaller *parent;
+    const uintptr_t *adapter;
+  };
+
+  constexpr CCmpCaller(void (*entry)(),const CCmpCaller *parent=nullptr)
+    : entry(entry),parent(parent) {}
 
   static CCmpCaller Adapter(const void *frame)
   {
-    return {nullptr,nullptr,static_cast<const uintptr_t *>(frame)};
+    CCmpCaller caller{nullptr};
+    caller.adapter=static_cast<const uintptr_t *>(frame);
+    return caller;
   }
   void Report(bool error,const char *fmt,int64_t argc,const uint64_t *argv) const;
   void Warn(const char *fmt,int64_t argc,const uint64_t *argv) const
@@ -25,6 +33,8 @@ struct CCmpCaller
     Report(true,fmt,argc,argv);
   }
   void WarnLex(CCmpCtrl &cc,const char *message) const;
+  void ErrorLex(CCmpCtrl &cc,const char *message) const;
+  [[noreturn]] void Except(CCmpCtrl &cc,const char *message) const;
 };
 
 enum CmpTemplate : uint8_t

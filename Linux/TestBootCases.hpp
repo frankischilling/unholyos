@@ -456,6 +456,16 @@ static void TestBoot(const char *qemu, const fs::path &iso,
             "The native HolyC function results or stack ABI differed");
       for (const char *message:{
           R"(Expecting type at "y" ~/Tmp.DD.Z,1 I64 Invalid(I64 x, y))",
+          "&LexExcept PrsStmt PrsStmt PrsFun $LTRED$$BK,1$ERROR:$FG$$BK,0$ "
+          R"(Duplicate goto label at "lc_d" ~/Tmp.DD.Z,1 I64 Invalid())",
+          "&LexExcept PrsStmt PrsWhile PrsStmt $LTRED$$BK,1$ERROR:$FG$$BK,0$ "
+          R"(Expecting identifier at "INT:8" ~/Tmp.DD.Z,1 I64 Invalid())",
+          "COCDel COCCompile PrsFun PrsGlblVarLst $RED$$BK,1$WARNING:$FG$$BK,0$ "
+          "Unused label unused2",
+          "COCDel COCCompile PrsFun PrsGlblVarLst $LTRED$$BK,1$ERROR:$FG$$BK,0$ "
+          "Undefined goto label missing2",
+          "&LexExcept COCDel COCCompile PrsFun $LTRED$$BK,1$ERROR:$FG$$BK,0$ "
+          R"(Undefined goto label at "T:0" ~/Tmp.DD.Z,1 I64 Invalid(I64 n))",
           R"(Expecting ',' at "INT:2" ~/Tmp.DD.Z,1 Min(1 2);)",
           R"(Missing ')' at "," ~/Tmp.DD.Z,1 Max(1,2,3);)",
           R"(Expecting ',' at "INT:3" ~/Tmp.DD.Z,1 Print(0 3);)",

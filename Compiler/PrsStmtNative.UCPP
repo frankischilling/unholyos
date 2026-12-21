@@ -3,6 +3,7 @@
 
 extern "C" void LexStmt2BinHC(),PrsStmtHC(),PrsGlblVarLstHC(),PrsFunHC();
 extern "C" void PrsFunJoinHC(),UnusedExternWarningHC();
+extern "C" void PrsIfHC(),PrsWhileHC(),PrsDoWhileHC(),PrsForHC(),PrsSwitchHC(),PrsTryBlkHC();
 
 static bool PrsClassBody(CCmpState &state, CHashClass &owner, bool overlay,
                          unsigned depth)
@@ -209,7 +210,7 @@ public:
 
   bool Body(const CCmpCaller &caller)
   {
-    if (!Block(0, NO_IC))
+    if (!Block(0,NO_IC,{PrsStmtHC,&caller}))
       return false;
     if (cc.htc.fun->return_class->size && !has_return)
       caller.WarnLex(cc,"Function should return val ");
@@ -217,26 +218,26 @@ public:
     return !coc.failed;
   }
 
-  bool Statement(unsigned depth, uint32_t brk, bool semicolon = true)
+  bool Statement(unsigned depth,uint32_t brk,const CCmpCaller &caller,bool semicolon=true)
   {
     if (depth >= 127)
       return false;
     do {
       while (cc.token==',')
         Lex(state);
-      if (cc.token <= TK_EOF || coc.failed || !StatementOne(depth, brk, semicolon))
+      if (cc.token <= TK_EOF || coc.failed || !StatementOne(depth,brk,semicolon,caller))
         return false;
     } while (cc.token==',');
     return true;
   }
 
 private:
-  bool StatementOne(unsigned depth, uint32_t brk, bool semicolon)
+  bool StatementOne(unsigned depth,uint32_t brk,bool semicolon,const CCmpCaller &caller)
   {
     if (cc.token == ';')
       return !semicolon || Consume(';');
     if (cc.token == '{')
-      return Block(depth, brk) && Consume('}');
+      return Block(depth,brk,caller) && Consume('}');
     if (auto *cls = PrsClass(cc))
       return cc.htc.fun && PrsLocal(*cc.htc.fun, cls);
     auto keyword = PrsKeyWord(cc);
@@ -248,7 +249,7 @@ private:
     case KW_LOCK: {
       Lex(state);
       ++coc.lock_cnt;
-      bool okay = Statement(depth + 1, NO_IC);
+      bool okay = Statement(depth+1,NO_IC,{PrsStmtHC,&caller});
       --coc.lock_cnt;
       return okay;
     }
@@ -270,17 +271,18 @@ private:
     }
     case KW_TRY:
       Lex(state);
-      return PrsTryBlk(depth);
+      return PrsTryBlk(depth,{PrsTryBlkHC,&caller});
     case KW_IF:
       Lex(state);
-      return PrsIf(depth, brk);
+      return PrsIf(depth,brk,{PrsIfHC,&caller});
     case KW_FOR:
     case KW_WHILE:
     case KW_DO:
       Lex(state);
-      return PrsLoop(keyword, depth);
+      return PrsLoop(keyword,depth,{keyword==KW_FOR ? PrsForHC :
+                                    keyword==KW_WHILE ? PrsWhileHC : PrsDoWhileHC,&caller});
     case KW_SWITCH:
-      return PrsSwitch(depth);
+      return PrsSwitch(depth,{PrsSwitchHC,&caller});
     case KW_BREAK:
       Lex(state);
       if (brk == NO_IC) {
@@ -290,7 +292,7 @@ private:
       coc.Append(IC_JMP, NO_IC, brk);
       return PrsSemicolon(semicolon);
     case KW_GOTO:
-      return cc.htc.fun && PrsGoTo(semicolon);
+      return cc.htc.fun && PrsGoTo(semicolon,caller);
     case KW_NO_WARN:
       Lex(state);
       return PrsNoWarn() && PrsSemicolon(semicolon);
@@ -299,11 +301,11 @@ private:
         return false;
       if (Lex(state) == ';') {
         if (cc.htc.fun->return_class->size)
-          LexWarn(cc, "Function should return val ");
+          caller.WarnLex(cc,"Function should return val ");
         coc.Append(IC_RETURN_VAL, NO_IC, leave);
       } else {
         if (!cc.htc.fun->return_class->size)
-          LexWarn(cc, "Function should NOT return val ");
+          caller.WarnLex(cc,"Function should NOT return val ");
         auto value = PrsExpression(state, coc);
         if (value == NO_IC || coc.code[value].type == RT_AGGREGATE)
           return false;
@@ -316,7 +318,7 @@ private:
         if (IsAsmStatement(cc))
           return PrsAsmBlk(state, cc.aot, &coc, true);
         if (!cc.hash_entry)
-          return PrsGoToLabel();
+          return PrsGoToLabel(caller);
       }
       auto value = cc.token == TK_STR || cc.token == TK_CHAR_CONST
                        ? PrsPrint(state, coc)
@@ -362,12 +364,12 @@ private:
     return Lex(state) != TK_ERROR;
   }
 
-  bool Block(unsigned depth, uint32_t brk)
+  bool Block(unsigned depth, uint32_t brk,const CCmpCaller &caller)
   {
     if (!Consume('{'))
       return false;
     while (cc.token != '}')
-      if (!Statement(depth + 1, brk))
+      if (!Statement(depth+1,brk,{PrsStmtHC,&caller}))
         return false;
     return true;
   }
@@ -396,7 +398,7 @@ private:
     return !coc.failed;
   }
 
-  bool PrsTryBlk(unsigned depth)
+  bool PrsTryBlk(unsigned depth,const CCmpCaller &caller)
   {
     auto *fun = PrsExceptFun("SysTry");
     if (!fun || !FunPopsArgs(*fun))
@@ -416,7 +418,7 @@ private:
     coc.Append(IC_END_EXP, setup);
 
     ++try_cnt;
-    if (!Statement(depth + 1, NO_IC))
+    if (!Statement(depth+1,NO_IC,{PrsStmtHC,&caller}))
       return false;
     if (PrsKeyWord(cc) != KW_CATCH) {
       state.parse_error = "Missing 'catch' at";
@@ -432,7 +434,7 @@ private:
     auto entry =
         coc.Add({0, NO_IC, NO_IC, IC_CATCH_ENTRY, RT_U0, false, false, false});
     coc.Append(entry);
-    if (!Statement(depth + 1, NO_IC))
+    if (!Statement(depth+1,NO_IC,{PrsStmtHC,&caller}))
       return false;
     coc.Append(IC_RET, NO_IC, entry);
     coc.Append(lb_done);
@@ -440,10 +442,13 @@ private:
     return !coc.failed;
   }
 
-  bool PrsGoTo(bool semicolon)
+  bool PrsGoTo(bool semicolon,const CCmpCaller &caller)
   {
-    if (Lex(state) != TK_IDENT)
+    if (Lex(state) != TK_IDENT) {
+      if (cc.token!=TK_ERROR)
+        caller.ErrorLex(cc,"Expecting identifier at ");
       return false;
+    }
     auto *label = coc.GoToLabelFind(cc.cur_str, true);
     if (!label || Lex(state) == TK_ERROR)
       return false;
@@ -452,13 +457,13 @@ private:
     return PrsSemicolon(semicolon);
   }
 
-  bool PrsGoToLabel()
+  bool PrsGoToLabel(const CCmpCaller &caller)
   {
     auto *label = coc.GoToLabelFind(cc.cur_str, true);
     if (!label)
       return false;
     if (label->defined) {
-      state.parse_error = "Duplicate goto label at ";
+      caller.ErrorLex(cc,"Duplicate goto label at ");
       return false;
     }
     // PrsStmt.HC binds the label while last_line_num still belongs to the name.
@@ -572,11 +577,11 @@ private:
     return Lex(state) != TK_ERROR && OptBranch(coc, value, IC_BR_ZERO, target);
   }
 
-  bool PrsIf(unsigned depth, uint32_t brk)
+  bool PrsIf(unsigned depth, uint32_t brk,const CCmpCaller &caller)
   {
     auto otherwise = coc.LabelNew();
     if (!Consume('(', "Expecting '(' at ") || !Condition(KW_IF, otherwise) ||
-        !Statement(depth + 1, brk))
+        !Statement(depth+1,brk,{PrsStmtHC,&caller}))
       return false;
     if (PrsKeyWord(cc) != KW_ELSE) {
       coc.Append(otherwise);
@@ -586,18 +591,18 @@ private:
     auto done = coc.LabelNew();
     coc.Append(IC_JMP, NO_IC, done);
     coc.Append(otherwise);
-    if (!Statement(depth + 1, brk))
+    if (!Statement(depth+1,brk,{PrsStmtHC,&caller}))
       return false;
     coc.Append(done);
     return true;
   }
 
-  bool PrsLoop(int64_t keyword, unsigned depth)
+  bool PrsLoop(int64_t keyword, unsigned depth,const CCmpCaller &caller)
   {
     auto start = coc.LabelNew(), done = coc.LabelNew();
     if (keyword == KW_DO) {
       coc.Append(start);
-      if (!Statement(depth + 1, done))
+      if (!Statement(depth+1,done,{PrsStmtHC,&caller}))
         return false;
       if (PrsKeyWord(cc) != KW_WHILE) {
         state.parse_error = "Missing 'while' at";
@@ -611,7 +616,7 @@ private:
     } else {
       if (!Consume('(', "Expecting '(' at "))
         return false;
-      if (keyword == KW_FOR && !Statement(depth + 1, NO_IC))
+      if (keyword == KW_FOR && !Statement(depth+1,NO_IC,{PrsStmtHC,&caller}))
         return false;
       coc.Append(start);
       if (!Condition(keyword, done))
@@ -621,7 +626,7 @@ private:
         if (cc.token != ')') {
           // Parse the increment before the body, then link it after the body.
           auto before = coc.last;
-          if (!Statement(depth + 1, NO_IC, false) || coc.failed)
+          if (!Statement(depth+1,NO_IC,{PrsStmtHC,&caller},false) || coc.failed)
             return false;
           step_first = coc.code[before].next;
           step_last = coc.last;
@@ -631,7 +636,7 @@ private:
         if (!Consume(')', "Missing ')' at "))
           return false;
       }
-      if (!Statement(depth + 1, done))
+      if (!Statement(depth+1,done,{PrsStmtHC,&caller}))
         return false;
       if (step_first != NO_IC) {
         coc.code[coc.last].next = step_first;
@@ -717,7 +722,7 @@ private:
     return !coc.failed;
   }
 
-  bool PrsSubSwitch(CSwitchParse &sw, unsigned depth, const CSubSwitch *parent)
+  bool PrsSubSwitch(CSwitchParse &sw, unsigned depth, const CSubSwitch *parent,const CCmpCaller &caller)
   {
     if (depth >= 127)
       return false;
@@ -742,7 +747,7 @@ private:
       coc.Append(sub.start);
       coc.Append(entry);
       do {
-        if (!Statement(depth + 1, NO_IC))
+        if (!Statement(depth+1,NO_IC,{PrsStmtHC,&caller}))
           return false;
         keyword = PrsKeyWord(cc);
       } while (keyword != KW_CASE && keyword != KW_DFT && keyword != KW_START &&
@@ -758,10 +763,10 @@ private:
         coc.Append(IC_SUB_CALL, NO_IC, sub.start);
       }
     }
-    return PrsSwitchBody(sw, depth + 1, &sub);
+    return PrsSwitchBody(sw,depth+1,&sub,caller);
   }
 
-  bool PrsSwitchBody(CSwitchParse &sw, unsigned depth, const CSubSwitch *sub)
+  bool PrsSwitchBody(CSwitchParse &sw, unsigned depth, const CSubSwitch *sub,const CCmpCaller &caller)
   {
     auto brk = sub ? sub->brk : sw.brk;
     while (!coc.failed && cc.token > TK_EOF) {
@@ -787,12 +792,12 @@ private:
         return !coc.failed;
       }
       if (keyword == KW_START) {
-        if (!PrsSubSwitch(sw, depth, sub))
+        if (!PrsSubSwitch(sw,depth,sub,caller))
           return false;
       } else if (keyword == KW_CASE || keyword == KW_DFT) {
         if (!PrsSwitchCase(sw, sub, keyword == KW_DFT))
           return false;
-      } else if (!Statement(depth + 1, brk))
+      } else if (!Statement(depth+1,brk,{PrsStmtHC,&caller}))
         return false;
     }
     if (!coc.failed && cc.token == TK_EOF)
@@ -800,7 +805,7 @@ private:
     return false;
   }
 
-  bool PrsSwitch(unsigned depth)
+  bool PrsSwitch(unsigned depth,const CCmpCaller &caller)
   {
     auto open = Lex(state);
     if (open != '(' && open != '[') {
@@ -823,7 +828,7 @@ private:
       return false;
     auto begin = coc.LabelNew();
     coc.Append(begin);
-    if (!PrsSwitchBody(sw, depth, nullptr) || !sw.cases)
+    if (!PrsSwitchBody(sw,depth,nullptr,caller) || !sw.cases)
       return false;
     if (!sw.has_default)
       coc.Append(sw.dft);
@@ -1543,7 +1548,7 @@ static bool PrsTopLevel(CCmpState &state, uint8_t *&machine, CRawType &type,
       keyword == KW_LOCK) {
     CCodeCtrl coc;
     CPrsStmt ps(state, coc);
-    if (!ps.Statement(0, NO_IC, semicolon))
+    if (!ps.Statement(0,NO_IC,caller,semicolon))
       return false;
     type=RT_I64;
     if (coc.first==NO_IC)

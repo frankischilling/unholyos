@@ -11,8 +11,11 @@ PROBE_SOURCE(bad_calls,"Min(1 2);\0Max(1,2,3);\0Print(0 3);\0Print(0,1 4);\0"
              "U0 Invalid(){I64 (*f)(I64,I64);f(1 5);}\0"
              "U0 Invalid(I64 7){}\0U0 Invalid(I64 x y){}\0"
              "U0 Invalid(I64 (f)){}\0U0 Invalid(I64 (*f()){}\0"
-             "U0 Invalid(I64 (*f)){}")
+             "U0 Invalid(I64 (*f)){}\0"
+             "I64 Invalid(){lc_d: lc_d: return 1;}\0"
+             "I64 Invalid(){while(1) goto 8;return 0;}")
 PROBE_SOURCE(bad_break,"I64 Invalid(I64 x) { I64 a=0; if (x) { break; } return a; }")
+PROBE_SOURCE(bad_labels,"I64 Invalid(I64 n){if(n) goto missing1;unused1: n++;unused2: goto missing2;return n;}")
 PROBE_SOURCE(bad_try,"try { 1; }")
 PROBE_SOURCE(stream_invalid,"#exe { 1 + ; };")
 PROBE_SOURCE(stream_throw,"#exe { StreamPrint(stream_bad_fmt); };")
@@ -117,3 +120,23 @@ PROBE_SOURCE(path_date_offset_probe,"/DateOffsetProbe.HC")
 PROBE_SOURCE(path_prompt_probe,"/PromptProbe.HC")
 PROBE_SOURCE(path_prompt,"/Demo/Prompt.HC")
 PROBE_SOURCE(path_asm_listing_scope,"/AsmListingScope.HC")
+
+// Compiled probe paths share the test DVD's source block.
+PROBE_SOURCE(asm_modules,"/AsmProbe.BIN.Z\0/DivByHand.BIN.Z\0/InlineAsmProbe.BIN.Z\0"
+             "/GotoProbe.BIN.Z\0/OpcodeProbe.BIN.Z\0")
+PROBE_SOURCE(path_try_probe_bin_z,"/TryProbe.BIN.Z")
+PROBE_SOURCE(path_cmp_output_map_z,"/CmpOutput.MAP.Z")
+PROBE_SOURCE(path_cmp_output_bin_z,"/CmpOutput.BIN.Z")
+PROBE_SOURCE(path_cmp_print_bin_z,"/CmpPrint.BIN.Z")
+PROBE_SOURCE(path_import_caller_bin_z,"/ImportCaller.BIN.Z")
+PROBE_SOURCE(path_import_provider_bin_z,"/ImportProvider.BIN.Z")
+PROBE_SOURCE(path_import_late_bin_z,"/ImportLate.BIN.Z")
+PROBE_SOURCE(path_asm_branch_probe_bin_z,"/AsmBranchProbe.BIN.Z")
+PROBE_SOURCE(path_asm_branch_import_bin_z,"/AsmBranchImport.BIN.Z")
+PROBE_SOURCE(path_scheduler_probe_bin_z,"/SchedulerProbe.BIN.Z")
+PROBE_SOURCE(path_job_probe_bin_z,"/JobProbe.BIN.Z")
+PROBE_SOURCE(path_asm_listing_probe_bin_z,"/AsmListingProbe.BIN.Z")
+PROBE_SOURCE(path_fixed_payload_bin,"/FixedPayload.BIN")
+PROBE_SOURCE(path_fixed_image_bin,"/FixedImage.BIN")
+PROBE_SOURCE(path_fixed_bad_bin,"/FixedBad.BIN")
+PROBE_SOURCE(path_switch_probe_bin_z,"/SwitchProbe.BIN.Z")

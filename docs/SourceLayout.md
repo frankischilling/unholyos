@@ -11217,6 +11217,21 @@ through `Caller(4)` in Terry A. Davis's `Kernel/StrPrint.HC`. When
 all three functions and the caller of `LexAttachDoc`. Internal C++ file
 reads without a HolyC frame still print dots for unknown callers.
 
+Terry A. Davis's `Compiler/PrsLib.HC::COCDel` walks labels in creation
+order. It warns for each defined label with no uses, then reports the
+last undefined name and calls `LexExcept`. The linked compiler does this
+after pass 10. The indexed compiler checks the same counts after pass 4,
+before layout replaces them with code addresses. It returns through
+the C++ cleanup code so the failed function can release its locals and
+restore a previous declaration. A branch can target a label through
+another label, so the source alone cannot tell which labels are unused.
+
+`Compiler/PrsStmt.UCPP` and `PrsStmtNative.UCPP` retain the enclosing
+statement and control structure for a diagnostic inside a branch.
+The final caller can depend on code placement when a command runs
+outside a named function. The label test uses named HolyC callers
+throughout the four frames it compares.
+
 The string probe checks an empty mask, the destination return pointer,
 and bits 0, 7 and 63. The guest compiled and ran the probe from source
 and from its compiled module. The source probe also ran on TempleOS V5.03.

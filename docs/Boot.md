@@ -8195,6 +8195,19 @@ The probe then assembles a forward global branch with both `CmpBuf`
 and `ExePutS`. It checks the two different caller lists and the
 seven output bytes, including the jump over a single `NOP`.
 
+The same target runs [LabelCallerProbe.HC](../Linux/Fixtures/LabelCallerProbe.HC).
+It calls `COCDel` from HolyC, compiles functions with `CmpBuf` and runs
+an interactive function with `ExePutS`. The saved document must contain
+24 diagnostics in order. The test checks the four callers, the warning
+or error colors and the text. It also checks that an invalid function
+returns one compiler error even though the compiler prints two lines
+for an undefined label.
+
+The startup tests exercise the indexed compiler separately. They check
+that rejected functions leave no declaration behind and that the heap
+usage returns to its starting value. The test drains earlier input before
+measuring because `LexExcept` flushes the task's messages.
+
 ```sh
 make -j4 test-compiler-warning
 make -j4 test-compiler-parser-warning
@@ -8204,6 +8217,8 @@ build/Linux/TestBoot --compiler-parser-warning-reference qemu-system-x86_64 \
   /path/to/pinned/TOS_Distro.ISO build/compiler-parser-warning-reference
 build/Linux/TestBoot --parser-callers-reference qemu-system-x86_64 \
   /path/to/pinned/TOS_Distro.ISO build/parser-callers-reference
+build/Linux/TestBoot --label-callers-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/label-callers-reference
 ```
 
 ## Install registration
