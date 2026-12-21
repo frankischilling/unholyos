@@ -91,6 +91,8 @@ U0 ParserCallerProbe()
   Free(ctrl);
   CmpCtrlDel(cc);
   bits|=PCGlobal;
+  // A redraw during a long diagnostic can pan the document horizontally.
+  DocPut->line_start_col=0;
   "Parser callers %X DONE\n",bits;
 }
 ParserCallerProbe;
