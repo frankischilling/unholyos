@@ -325,8 +325,8 @@ EXTERN StrFindCpp,WildMatchCpp,Tabs2SpacesCpp,ScaleIndentCpp,MStrUtilCpp
 EXTERN ext
 EXTERN HashValCpp,HashDelCpp,HashTableDelCpp,HashSrcFileSetCpp,SysSymImportsResolveCpp
 EXTERN HashPublicCpp
-EXTERN HashGenericAddCpp,FramePtrCpp,FramePtrAddCpp,FramePtrSetCpp,FramePtrDelCpp
-EXTERN HashLstAddCpp,HashDefineLstAddCpp
+EXTERN HashGenericAddCpp,FramePtrCpp,FramePtrAddHolyC,FramePtrSetCpp,FramePtrDelCpp
+EXTERN HashLstAddCpp,HashDefineLstAddHolyC
 EXTERN HashTablePurgeCpp
 EXTERN HashTableNewCpp,HashTypeNumCpp
 EXTERN HashEntrySizeCpp
@@ -711,9 +711,9 @@ HOLYC_CPP HashSrcFileSetHC,HashSrcFileSetCpp,3
 HOLYC_CPP HashPublicHC,HashPublicCpp,3
 HOLYC_CPP HashGenericAddHC,HashGenericAddCpp,6
 HOLYC_CPP HashLstAddHC,HashLstAddCpp,3
-HOLYC_CPP HashDefineLstAddHC,HashDefineLstAddCpp,3
+HOLYC_CPP HashDefineLstAddHC,HashDefineLstAddHolyC,3
 HOLYC_CPP FramePtrHC,FramePtrCpp,2
-HOLYC_CPP FramePtrAddHC,FramePtrAddCpp,3
+HOLYC_CPP FramePtrAddHC,FramePtrAddHolyC,3
 HOLYC_CPP FramePtrSetHC,FramePtrSetCpp,3
 HOLYC_CPP FramePtrDelHC,FramePtrDelCpp,2
 HOLYC_CPP SysSymImportsResolveHC,SysSymImportsResolveCpp,2

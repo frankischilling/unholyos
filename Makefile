@@ -456,17 +456,6 @@ SPRITE_EDIT_PROBE := Linux/Fixtures/SpriteTextEditProbe.HC Linux/Fixtures/Sprite
 SPRITE_EDIT_PROBE += Linux/Fixtures/SpriteBitMapOpsProbe.HC Linux/Fixtures/SpriteEdDirectProbe.HC
 SPRITE_EDIT_PROBE += Linux/Fixtures/SpriteMainDirectProbe.HC Linux/Fixtures/SpriteBitMapCancelProbe.HC
 SPRITE_CODE_TEST_ISO := $(BUILD)/sprite-code-test.iso
-HASH_LOOKUP_PROBE := Linux/Fixtures/HashLookupProbe.HC
-FRAME_PTR_PROBE := Linux/Fixtures/FramePtrProbe.HC
-PROCESSOR_INTRINSIC_PROBE := Linux/Fixtures/ProcessorIntrinsicProbe.HC
-PROCESSOR_SERVICES_PROBES := $(addprefix Linux/Fixtures/,ProcessorServices.HC ConfigGlobalsProbe.HC BootGlobalsProbe.HC RepOutByte.HC DebugExtensionProbe.HC TimerProfilerProbe.HC KernelMiscProbe.HC MemPhysicalProbe.HC PagePoolProbe.HC DefaultHeapPoolProbe.HC HeapLogProbe.HC MemoryReportProbe.HC ODEImportProbe.HC PromptCompilerProbe.HC CmpControlProbe.HC StackGrowthProbe.HC ComparisonBranchProbe.HC IntegerBranchProbe.HC UnitIncDecProbe.HC CallEncodingProbe.HC CompoundCallProbe.HC ArgumentPushProbe.HC ArgumentValueProbe.HC ArgumentLiteralProbe.HC GlobalOperandProbe.HC StackOperandProbe.HC FrameLayoutProbe.HC LocalInitProbe.HC LocalInitAOTProbe.HC RaxStoreProbe.HC FrameRaxStoreProbe.HC FrameImmediateProbe.HC RaxUpdateProbe.HC RaxMathProbe.HC RaxFrameProbe.HC RaxRegisterProbe.HC RegisterEntryProbe.HC RegisterCopyProbe.HC RecursiveCallProbe.HC RegisterImmediateProbe.HC)
-PROCESSOR_SERVICES_PROBES += Linux/Fixtures/GlobalIncDecProbe.HC Linux/Fixtures/GlobalImmediateProbe.HC
-PROCESSOR_SERVICES_PROBES += Linux/Fixtures/RaxPointerProbe.HC
-PROCESSOR_SERVICES_PROBES += Linux/Fixtures/HeapExhaustProbe.HC Linux/Fixtures/CollectionExhaustProbe.HC
-PUBLIC_CALL_PROBE := Linux/Fixtures/PublicCallProbe.HC
-SCALAR_DEREF_PROBE := Linux/Fixtures/ScalarDerefProbe.HC
-AGGREGATE_SCALAR_PROBE := Linux/Fixtures/AggregateScalarProbe.HC
-FRAME_PTR_TEST_ISO := $(BUILD)/frame-ptr-test.iso
 STRINGS_TEST_ISO := $(BUILD)/strings-test.iso
 STRINGS_PROBES := Linux/Fixtures/StrScanProbe.HC Linux/Fixtures/DocScanProbe.HC Linux/Fixtures/StringUtilitiesProbe.HC Linux/Fixtures/StrPrintFlagsProbe.HC \
 	Linux/Fixtures/FloatScanProbe.HC Linux/Fixtures/DateScanProbe.HC Linux/Fixtures/StringCompareProbe.HC Linux/Fixtures/WildMatchProbe.HC

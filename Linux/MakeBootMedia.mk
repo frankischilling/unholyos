@@ -34,6 +34,26 @@ COMPILER_TERMINAL_EXTRA := $(addprefix Linux/Fixtures/,LexExpressionProbe.HC Fix
 	ComputedScalarDerefProbe.HC CharMapProbe.HC)
 DSK_PRT_SOURCE_ISO := $(BUILD)/dsk-prt-source-test.iso
 DSK_CHK_SOURCE_ISO := $(BUILD)/disk-check-source-test.iso
+HASH_LOOKUP_PROBE := Linux/Fixtures/HashLookupProbe.HC
+FRAME_PTR_PROBE := Linux/Fixtures/FramePtrProbe.HC
+PROCESSOR_INTRINSIC_PROBE := Linux/Fixtures/ProcessorIntrinsicProbe.HC
+PROCESSOR_SERVICES_PROBES := $(addprefix Linux/Fixtures/, \
+	ProcessorServices.HC ConfigGlobalsProbe.HC BootGlobalsProbe.HC RepOutByte.HC \
+	DebugExtensionProbe.HC TimerProfilerProbe.HC KernelMiscProbe.HC MemPhysicalProbe.HC \
+	PagePoolProbe.HC DefaultHeapPoolProbe.HC HeapLogProbe.HC MemoryReportProbe.HC \
+	ODEImportProbe.HC PromptCompilerProbe.HC CmpControlProbe.HC StackGrowthProbe.HC \
+	ComparisonBranchProbe.HC IntegerBranchProbe.HC UnitIncDecProbe.HC CallEncodingProbe.HC \
+	CompoundCallProbe.HC ArgumentPushProbe.HC ArgumentValueProbe.HC ArgumentLiteralProbe.HC \
+	GlobalOperandProbe.HC StackOperandProbe.HC FrameLayoutProbe.HC LocalInitProbe.HC \
+	LocalInitAOTProbe.HC RaxStoreProbe.HC FrameRaxStoreProbe.HC FrameImmediateProbe.HC \
+	RaxUpdateProbe.HC RaxMathProbe.HC RaxFrameProbe.HC RaxRegisterProbe.HC \
+	RegisterEntryProbe.HC RegisterCopyProbe.HC RecursiveCallProbe.HC RegisterImmediateProbe.HC \
+	GlobalIncDecProbe.HC GlobalImmediateProbe.HC RaxPointerProbe.HC HeapExhaustProbe.HC \
+	CollectionExhaustProbe.HC HashHeapProbe.HC PrintHeapProbe.HC)
+PUBLIC_CALL_PROBE := Linux/Fixtures/PublicCallProbe.HC
+SCALAR_DEREF_PROBE := Linux/Fixtures/ScalarDerefProbe.HC
+AGGREGATE_SCALAR_PROBE := Linux/Fixtures/AggregateScalarProbe.HC
+FRAME_PTR_TEST_ISO := $(BUILD)/frame-ptr-test.iso
 PROCESSOR_TEST_ISO := $(BUILD)/processor-services-test.iso
 DRIVE_INIT_ISO := $(BUILD)/drive-init-test.iso
 DRIVE_INIT_PROBES := $(addprefix Linux/Fixtures/,DriveInitProbe.HC ISOInitProbe.HC FormatEntryProbe.HC)

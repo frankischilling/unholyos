@@ -6202,22 +6202,27 @@ cleanup. Its return type is `U0`.
 
 Direct `DefineLoad` calls record their HolyC caller's address.
 `DefinePrint` records its internal call site, as the reference does.
-The C++ implementation keeps `DefineLoadCpp` out of line and uses the
+The C++ implementation keeps `DefineLoad` out of line and uses the
 actual native return address for that internal call. `DefineLstLoadCpp`
 follows the same rule for native boot lists. Both loaders read the
 supplied frame when called from HolyC.
 
-Native allocation failure frees unpublished string-definition storage
-and returns null. The reference does not check those allocations, so
-exhaustion behavior is not claimed to match. `StrPrintJoin` raises at the
-read of a missing argument, before formatting a replacement value or
-appending the completion NUL. Bytes written by earlier conversions or
-literal text remain intact. The pinned formatter checks arguments at the
-same point. Its null-destination allocation behavior still differs:
-TempleOS allocates `STR_LEN` bytes before reading the format, while native
-`CPrintOut` allocates lazily. A missing first argument therefore retains
-the reference's allocation but creates none natively; native output
-already allocated before a later missing argument remains retained.
+When an allocation fails, native initializers free the unpublished
+definition and return null. The HolyC entry points for `DefineLoad`,
+`DefineLstLoad` and `DefinePrint` raise `OutMem` at the failed allocation.
+Earlier allocations stay on the caller's heap. In `Kernel/KDefine.HC`,
+Terry A. Davis copies a list's name and creates its source link before
+allocating the list data and then its index. The native loader now
+follows that order.
+
+`StrPrintJoin` raises at the read of a missing argument, before formatting
+a replacement value or appending the completion NUL. Earlier bytes remain
+intact. With a null destination, `Kernel/StrPrint.HC` allocates `STR_LEN`
+bytes before reading the format. `CPrintOut` does the same. The first
+missing argument leaves that allocation in place. Bulk copies and padding
+stop at each `MSize` boundary so the next allocation matches `SPutChar`,
+even when only the terminator needs more room.
+
 Existing list index arrays
 still point to the original list strings, and `HashDel` still leaves
 their `sub_idx` allocation alone, following the pinned implementation.
@@ -10343,6 +10348,25 @@ two FIFO records and a hash table, the original DVD reported 24, 56, 104,
 Native FIFO and hash table constructors free their partial allocations
 and return null. `make test-processor-services` runs the probe as source
 and as a compiled module.
+
+[HashHeapProbe.HC](../Linux/Fixtures/HashHeapProbe.HC) checks the
+`Kernel/KHashB.HC` insertion paths. `HashGenericAdd` and `FramePtrAdd`
+allocate both the entry and its name on the target task's heap.
+A failed name copy leaves 64 bytes on that heap and publishes no entry.
+`HashLstAdd` and `HashDefineLstAdd` keep earlier names in the table and
+raise `OutMem` when a later name cannot fit. The probe also checks that
+a failed definition never becomes visible.
+
+`Kernel/Mem/MAllocFree.HC::_MALLOC` passes `TRUE` for the second argument
+of `throw`. Native allocation failures keep the serial diagnostic and skip
+`AdamLog`, which would allocate a string on the exhausted heap. An explicit
+HolyC `throw` still uses the caller's logging option.
+
+[PrintHeapProbe.HC](../Linux/Fixtures/PrintHeapProbe.HC) checks the
+allocation size at 143, 144, 500 and 600 output bytes. It also checks the
+storage retained after a missing value, a missing width and a failed
+buffer expansion. Both probes run under `make test-processor-services`
+as source and as compiled modules.
 
 `Kernel/Mem/MAllocFree.UCPP` exposes `AMAlloc`, `AMAllocIdent`,
 `MAllocIdent`, `MAllocAligned` and `CAllocAligned` under their HolyC
