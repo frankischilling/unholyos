@@ -1480,11 +1480,14 @@ inline void CCharacterGraphicsTest::RunPrograms()
       } else if (reference && std::string_view(probe.name) == "dev-info-source") {
         upload(fs::absolute(std::string("Linux/Fixtures") + probe.source), false, false);
         cmd(R"(DocClear(,1);Cd("B:/");ExePutS(cgprobe);Cd("T:/Home");Free(cgprobe);)");
-      } else if (reference && probe_name=="doc-compiler-queue") {
-        // The deliberate parse error can scroll the stock terminal past
-        // the first columns of both the result and the following prompt.
-        upload(fs::absolute(std::string("Linux/Fixtures")+probe.source),false,false);
-        cmd("DocClear(,1);ExePutS(cgprobe);DocPut->line_start_col=0;Free(cgprobe);");
+      } else if (probe_name=="doc-compiler-queue") {
+        // The deliberate parse error can scroll the first columns of the
+        // result and the following prompt out of view on either system.
+        if (reference) {
+          upload(fs::absolute(std::string("Linux/Fixtures")+probe.source),false,false);
+          cmd("DocClear(,1);ExePutS(cgprobe);DocPut->line_start_col=0;Free(cgprobe);");
+        } else
+          cmd(std::string("ExeFile(\"::")+probe.source+"\");DocPut->line_start_col=0;0;");
       } else if (reference && probe.reference_file)
         cmd(std::string("DocClear(,1);ExeFile2(\"") + probe.reference_file + "\");0;");
       else if (debugger_probe) {
