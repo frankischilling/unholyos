@@ -10,24 +10,36 @@ template <class... T> static void RepPrint(const char *fmt, T... args)
   PrintCpp(fmt, sizeof...(args), values);
 }
 
-static bool PCIId(const CDocEntryBase &entry, uint16_t id)
+static bool PCIId(const CDocEntryBase &entry,int64_t id,bool vendor)
 {
-  if (entry.Type() != DOCT_TEXT || StrLen(entry.tag) < 4)
+  if (entry.Type()!=DOCT_TEXT || (vendor && entry.tag[0]==';'))
     return false;
-  char buf[7]{'0', 'x'};
-  MemCpy(buf + 2, entry.tag, 4);
-  return Str2I64Cpp(buf, 10, nullptr) == id;
+  // Str2I64 stops at the first nonhex digit in the four-byte field.
+  const auto *tag=entry.tag;
+  if (!tag[0] || !tag[1] || !tag[2] || !tag[3])
+    return false;
+  unsigned value=0;
+  for (unsigned i=0;i<4;i++) {
+    unsigned ch=uint8_t(tag[i]);
+    if (ch-'0'<=9)
+      value=value*16+ch-'0';
+    else if ((ch|32)-'a'<=5)
+      value=value*16+(ch|32)-'a'+10;
+    else
+      break;
+  }
+  return value==id;
 }
 
-static void PCILookUpSingle(CDoc &doc, uint16_t m, uint16_t d,
-                            uint8_t *&_vendor, uint8_t *&_dev)
+extern "C" void PCILookUpSingle(CDoc *doc,int64_t m,int64_t d,
+                                 uint8_t **_vendor,uint8_t **_dev)
 {
-  auto *head = &doc.head;
+  auto *head = &doc->head;
   auto *doc_e = head->next;
   const char *vendor = nullptr, *name = nullptr;
   bool first = true;
   for (; doc_e != head; doc_e = doc_e->next) {
-    if (first && PCIId(*doc_e, m) && doc_e->tag[0] != ';' &&
+    if (first && PCIId(*doc_e,m,true) &&
         doc_e->next != head && doc_e->next->next != head) {
       doc_e = doc_e->next->next;
       if (doc_e->Type() == DOCT_TEXT) {
@@ -47,7 +59,7 @@ static void PCILookUpSingle(CDoc &doc, uint16_t m, uint16_t d,
         doc_e = doc_e->next;
         if (doc_e == head)
           break;
-        if (PCIId(*doc_e, d) && doc_e->next != head &&
+        if (PCIId(*doc_e,d,false) && doc_e->next != head &&
             doc_e->next->next != head) {
           doc_e = doc_e->next->next;
           if (doc_e->Type() == DOCT_TEXT) {
@@ -61,12 +73,12 @@ static void PCILookUpSingle(CDoc &doc, uint16_t m, uint16_t d,
   }
 
   auto *heap = adam_task->data_heap;
-  _vendor =
+  *_vendor =
       reinterpret_cast<uint8_t *>(StrNew(vendor ? vendor : "Unknown", heap));
-  _dev = reinterpret_cast<uint8_t *>(StrNew(name ? name : "Unknown", heap));
+  *_dev = reinterpret_cast<uint8_t *>(StrNew(name ? name : "Unknown", heap));
 }
 
-static void PCILookUpDevs()
+extern "C" void PCILookUpDevs()
 {
   static uint64_t pci_lookup_lock;
   auto &head = dev.pci_head;
@@ -102,7 +114,7 @@ static void PCILookUpDevs()
           uint16_t w2 = tmppci->dev_id = PCIReadU16(b, d, f, 2);
           tmppci->sub_code = PCIReadU8(b, d, f, 0xA);
           tmppci->base_code = PCIReadU8(b, d, f, 0xB);
-          PCILookUpSingle(*doc, w1, w2, tmppci->vendor_str, tmppci->dev_id_str);
+          PCILookUpSingle(doc,w1,w2,&tmppci->vendor_str,&tmppci->dev_id_str);
           QueIns(*tmppci, *pending.last);
           if (!tmppci->vendor_str || !tmppci->dev_id_str) {
             complete = false;

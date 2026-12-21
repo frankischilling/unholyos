@@ -182,6 +182,16 @@ static void VerifyDocLinks(const CFiles &dvd)
                          "RAND_ENTRY","RandI16H","HeapLogActive","DocLinkBaseName"})
     Require(!lookup(miss),std::string("Spurious DolDoc match for ")+miss);
   check("Doc/Source/Adam/TaskSettings.HC,3","SettingsPush");
+  check("Adam/DevInfo.HC,6","PCI_DEV_FILE");
+  check("Adam/DevInfo.HC,55","PCILookUpSingle");
+  check("Adam/DevInfo.HC,121","PCILookUpDevs");
+  check("Adam/DevInfo.HC,152","PCIRep");
+  check("Adam/DevInfo.HC,172","MemBIOSRep");
+  check("Adam/DevInfo.HC,205","MemPageRep");
+  check("Doc/Source/Kernel/PCIBIOS.HC,152","c32_eax");
+  check("Doc/Source/Kernel/PCIBIOS.HC,159","sys_pci_services");
+  check("Doc/Source/Kernel/PCIBIOS.HC,161","FarCall32");
+  check("Doc/Source/Kernel/PCIBIOS.HC,265","PCIClassFind");
   check("Doc/Source/Adam/DolDoc/DocForm.HC,209","DocForm");
   check("Doc/Source/Kernel/KMain.HC,1","SysGlblsInit");
   check("Doc/Source/Kernel/KMain.HC,65","SysGrInit");
@@ -728,6 +738,9 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "cmp_type_flags_src_code\tCompiler/Lex.UCPP",
                            "sys_font_std\tKernel/FontStd.UCPP",
                            "sys_font_cyrillic\tKernel/FontCyrillic.UCPP",
+                           "PCILookUpSingle\tAdam/DevInfo.HC",
+                           "PCILookUpDevs\tAdam/DevInfo.HC",
+                           "PCIReadU16\tKernel/PCIBIOS.UCPP",
                            "c32_eax\tKernel/PCIBIOS.asm",
                            "ext\tKernel/KGlbls.UCPP",
                            "mem_page_size\tKernel/Mem/PageTables.asm",

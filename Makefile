@@ -271,7 +271,7 @@ ADAM_STARTUP_PROBES += Linux/Fixtures/GrScrnBlotProbe.HC
 ADAM_STARTUP_PROBES += Linux/Fixtures/GrLayoutProbe.HC
 ADAM_STARTUP_PROBES += Linux/Fixtures/GrTextCompositionProbe.HC Linux/Fixtures/AdamSourceRecords.HC
 DEV_INFO_TEST_ISO := $(BUILD)/dev-info-test.iso
-DEV_INFO_PROBES := $(addprefix Linux/Fixtures/,DevInfoProbe.HC DevInfoSource.HC PCIBIOSProbe.HC PCIBIOSBuild.HC)
+DEV_INFO_PROBES := $(addprefix Linux/Fixtures/,DevInfoProbe.HC DevInfoSource.HC PCILookupProbe.HC PCIBIOSProbe.HC PCIBIOSBuild.HC)
 CPU_REP_TEST_ISO := $(BUILD)/cpu-rep-test.iso
 CPU_REP_PROBES := $(addprefix Linux/Fixtures/,CPURepProbe.HC ProfilerProbe.HC ProfilerReportProbe.HC CPUWorkersProbe.HC)
 ADAM_STARTUP_TEST_ISO := $(BUILD)/adam-startup-test.iso
@@ -1669,9 +1669,9 @@ test: test-startup-exec
 
 .PHONY: test-dev-info
 test-dev-info: $(DEV_INFO_TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --pci-lookup "$(QEMU)" $(DEV_INFO_TEST_ISO)
 	$(BOOT_TEST) --dev-info "$(QEMU)" $(DEV_INFO_TEST_ISO)
 	$(BOOT_TEST) --dev-info-source "$(QEMU)" $(DEV_INFO_TEST_ISO)
-
 .PHONY: test-pci-bios
 test-pci-bios: $(DEV_INFO_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --pci-bios "$(QEMU)" $(DEV_INFO_TEST_ISO)
