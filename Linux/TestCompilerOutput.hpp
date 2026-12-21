@@ -1680,6 +1680,7 @@ constexpr CTextProbe disk_cache_smp_probes[]{
     {"disk-unlock", "/DiskUnlockProbe.HC", "", "Disk unlock ", "DONE",
      "Disk unlock 3F 1/4 blocks FFF mirror 1F reset 7 DONE\n",disk_unlock_exceptions,true}};
 constexpr std::string_view storage_lifecycle_exceptions[]{"BlkDev", "Drv", "Drv"};
+constexpr std::string_view dir_restore_exceptions[]{"Drv","Drv"};
 constexpr CTextProbe file_write_path_probe{
     "file-write-path", "/FileWritePathProbe.HC", "", "File write path ",
     "File write path ", "File write path 7FF\n", {}, true};
@@ -1707,6 +1708,8 @@ constexpr CTextProbe storage_lifecycle_probes[]{
     {"kernel-helpers", "/KernelHelpersProbe.HC", "", "Kernel helpers ",
      "Kernel helpers ", "Kernel helpers FF\n", {}, true},
     drive_path_exception_probe,
+    {"dir-restore", "/DirRestoreProbe.HC", "", "Dir restore ",
+     "Dir restore ", "Dir restore 1FFF\n", dir_restore_exceptions, true},
     {"storage-lifecycle-native", "/StorageLifecycleNativeProbe.HC", "", "Storage lifecycle native ",
      "Storage lifecycle native ", "Storage lifecycle native 1F\n", storage_lifecycle_exceptions, true},
     {"resident-file-native", "/ResidentFileNativeProbe.HC", "", "Resident file native ",

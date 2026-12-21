@@ -6783,9 +6783,24 @@ for the remaining failure and allocation-exhaustion paths.
 through the last path component, following `Name2DirClus` and
 `Name2ParentDirClus` in `Kernel/BlkDev/DskStrB.HC`. The storage lifecycle
 probe checks that a second task waits for either root lookup and that a
-lookup preserves locks already held by its caller. When a saved directory
-disappears, `DirContextDel` restores the deepest surviving parent, matching
-the original `Drv` and `Cd` sequence.
+lookup preserves locks already held by its caller.
+
+`Kernel/BlkDev/DskDirContext.UCPP` follows Terry A. Davis's
+`DskDirContext.HC`. `DirContextDel` checks the saved drive with `Drv2Let`,
+selects the current mapping with `Drv` and visits the saved path with
+`Cd`. If a directory disappeared, the task keeps the deepest surviving
+parent and reports the missing component. A null saved path skips the
+drive change. During device initialization the task goes straight to
+the root of the saved drive.
+
+`DirContextNew` reserves the original input length plus two bytes for
+the writable mask, even when the caller requests an empty mask. Only
+the first pattern supplies a directory. As in `DskDirB.HC`, `IsDir`
+appends `/*` before splitting the patterns. For example,
+`IsDir("B:/Missing.DD;!Other.DD")` checks the root of B even if
+`Missing.DD` is absent. The [directory context test](../Linux/Fixtures/DirRestoreProbe.HC)
+exercises these cases, stale drive records, disabled drives and the two
+`Drv` exceptions in `make test-storage-lifecycle`.
 
 `DskFile.UCPP` holds the drive and backing-device locks across directory
 lookup and the byte read, as `RedSeaFileRead` and `FAT32FileRead` do in
