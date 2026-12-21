@@ -7,7 +7,7 @@ EXTERN BootHDInsRecordCpp
 
 HOLYC_CPP BootHDInsRecordHC,BootHDInsRecordCpp,1
 
-SECTION .rodata
+SECTION .data
 GLOBAL BHD_START,BHD_TEMPLATE_END
 
 BHD_START:

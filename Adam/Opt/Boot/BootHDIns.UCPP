@@ -1,7 +1,8 @@
 #include "../../../Kernel/KernelB.UHPP"
+#include "BootHDIns.UHPP"
 
 extern "C" {
-extern const uint8_t BHD_START[],BHD_TEMPLATE_END[];
+extern uint8_t BHD_START[],BHD_TEMPLATE_END[];
 void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);
 void PrintErrCpp(const char *fmt,int64_t argc,const uint64_t *argv,const uintptr_t *frame);
 }
@@ -42,17 +43,10 @@ bool BootHDExtent(CDrv &dv,const CRedSeaDirEntry &de,uint16_t limit,
 
 bool BootHDRecord(CDrv &dv,const CRedSeaDirEntry &de)
 {
-  if (uintptr_t(BHD_TEMPLATE_END)-uintptr_t(BHD_START)!=BLK_SIZE+6)
-    return false;
-  struct {
-    uint16_t count,lba,limit;
-  } patch;
+  CBootHDLayout patch;
   uint16_t count;
   uint64_t blk;
-  MemCpy(&patch,BHD_START+BLK_SIZE,sizeof(patch));
-  if (patch.count<BHD_CODE || patch.count+sizeof(count)>BHD_END ||
-      patch.lba<BHD_CODE || patch.lba+sizeof(blk)>BHD_END ||
-      !BootHDExtent(dv,de,patch.limit,count,blk))
+  if (!BootHDTemplate(&patch) || !BootHDExtent(dv,de,patch.limit,count,blk))
     return false;
 
   CFAT32Boot br;
@@ -62,10 +56,28 @@ bool BootHDRecord(CDrv &dv,const CRedSeaDirEntry &de)
   br.jump_and_nop[0]=0xEB;
   br.jump_and_nop[1]=BHD_CODE-2;
   br.jump_and_nop[2]=0x90;
-  MemCpy(br.code,BHD_START+BHD_CODE,sizeof(br.code));
-  MemCpy(sector+patch.count,&count,sizeof(count));
-  MemCpy(sector+patch.lba,&blk,sizeof(blk));
+  {
+    // Installers on different drives share the template visible to HolyC.
+    static uint64_t template_lock;
+    CMemLock lock(template_lock);
+    MemCpy(BHD_START+patch.count,&count,sizeof(count));
+    MemCpy(BHD_START+patch.lba,&blk,sizeof(blk));
+    MemCpy(br.code,BHD_START+BHD_CODE,patch.end-BHD_CODE);
+  }
+  MemSet(sector+patch.end,0,BHD_END-patch.end);
   return BlkWriteCpp(&dv,sector,dv.drv_offset,1);
+}
+
+extern "C" uint8_t *BootHDTemplate(CBootHDLayout *layout)
+{
+  if (uintptr_t(BHD_TEMPLATE_END)-uintptr_t(BHD_START)!=BLK_SIZE+sizeof(*layout))
+    return nullptr;
+  MemCpy(layout,BHD_START+BLK_SIZE,sizeof(*layout));
+  if (layout->end>BHD_END || layout->count<BHD_CODE ||
+      layout->count+sizeof(uint16_t)>layout->end || layout->lba<BHD_CODE ||
+      layout->lba+sizeof(uint64_t)>layout->end)
+    return nullptr;
+  return BHD_START;
 }
 
 // Partition-record stage of Adam/Opt/Boot/BootHDIns.HC by Terry A. Davis.

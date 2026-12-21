@@ -203,8 +203,12 @@ static void WriteBootDisk(const char *disk,std::string_view letter,const char *m
   auto master=ReadFile(mbr_path), volume=ReadFile(pbr_path);
   constexpr size_t master_code=sizeof(CMasterBoot::code), bpb=offsetof(CFAT32Boot,code);
   BootExtent(master,master_code,0,stage,2);
-  if (volume.size()!=sector_size+6)
+  if (volume.size()!=sector_size+8)
     throw std::runtime_error("Invalid partition boot loader size");
+  const auto code_end=BootOffset(volume,sector_size+6);
+  if (code_end>offsetof(CFAT32Boot,signature) || code_end<=bpb ||
+      BootOffset(volume,sector_size)+2>code_end || BootOffset(volume,sector_size+2)+8>code_end)
+    throw std::runtime_error("Invalid partition boot code extent");
   auto max_sectors=BootOffset(volume,sector_size+4);
   volume.resize(sector_size+4);
   BootExtent(volume,sector_size,bpb,kernel,max_sectors);

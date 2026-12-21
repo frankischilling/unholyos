@@ -755,6 +755,7 @@ import native GrVLineCpp __unholyos_sysv.GrVLineCpp
 import native SilentCpp __unholyos_sysv.SilentCpp
 import native TaskValidateCpp __unholyos_sysv.TaskValidateCpp
 import native TaskWaitCpp __unholyos_sysv.TaskWaitCpp
+import native BootHDTemplate __unholyos_sysv.BootHDTemplate
 import native TypeCpp __unholyos_sysv.TypeCpp
 import native UserCpp __unholyos_sysv.UserCpp
 import native WinBorderCpp __unholyos_sysv.WinBorderCpp

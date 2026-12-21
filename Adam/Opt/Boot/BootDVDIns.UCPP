@@ -22,7 +22,7 @@ static void BootInsCheckProject(const char *path)
   }
 }
 
-static void MakeAll()
+extern "C" void MakeAll()
 {
   BootInsCheckProject("/Compiler/Compiler.PRJ.Z");
   BootInsCheckProject("/Kernel/Kernel.PRJ.Z");

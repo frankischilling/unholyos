@@ -221,6 +221,28 @@ descriptor's sector in the existing `CDrv.file_system_info_sect` field.
 The field lets the file API distinguish Joliet from the raw optical path
 for other supplementary descriptors.
 
+`Adam/Opt/Boot/MakeBoot.UCPP` registers the definitions in the include order
+of Terry A. Davis's `MakeBoot.HC`. The DVD and hard drive installers each
+declare a private `MakeAll`. They have separate entry points and source links.
+Both build the compiler before the kernel. A lookup by name finds the hard
+drive version first. The same rule leaves the two-block `MODULE_SIZE` from
+`BootMHD2.HC` in scope. Later expansions of `BOOT_HIGH_LOC_HD` and
+`BOOT_HIGH_LOC_MHD` yield segment `0x96A0`. The earlier `DefinePrint` calls
+recorded the one-block address `00096C00` in both document definitions.
+
+The exported `BHD_CODE`, `BHD_BLK_CNT`, `BHD_DAP_BLK` and `BHD_END` labels
+point into the writable loader template from `BootHD.asm`. An eight-byte
+trailer after the 512-byte sector supplies the maximum block count and
+the offsets of the count, disk address and end of code. The installer
+patches the template and copies the code through `BHD_END` under one lock.
+It releases the lock before writing the sector. The trailer stays in memory.
+
+`Linux/Fixtures/BootLabels.HC` checks the duplicate definitions, paths,
+addresses and label order. The partition test reads the patched count and
+block address through those labels and compares them with the installed
+sector. `Linux/Fixtures/BootMakeAll.HC` calls both entries on a RAM disk
+and checks a different pair of output bytes after each build.
+
 The distribution also carries Terry A. Davis's unchanged `BootDVDIns.HC`,
 `BootDVD.HC`, and `DskISORedSea.HC` from the pinned reference at their
 original paths. `make test-dvd-installer-source` loads the installer and

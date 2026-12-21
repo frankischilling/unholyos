@@ -669,7 +669,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             "Compiler exports must be unique and relative");
     }
   constexpr std::string_view home_imports[]{
-      "ACInitCpp", "AutoCompleteCpp", "BibleLine2VerseCpp", "CdCpp", "ClipDelCpp",
+      "ACInitCpp", "AutoCompleteCpp", "BibleLine2VerseCpp", "BootHDTemplate", "CdCpp", "ClipDelCpp",
       "DirCpp", "DocTermNewCpp", "FsFileLookup", "FsIsDir", "KbdTypeMaticCpp",
       "KeyDevAddCpp", "MapFileLoad", "PathDrive", "PutKeyCpp", "RandU32Cpp", "SilentCpp",
       "TaskValidateCpp", "TaskWaitCpp", "TypeCpp", "UserCpp", "WinBorderCpp", "WinMaxCpp",

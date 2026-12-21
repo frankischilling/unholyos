@@ -4,6 +4,7 @@
 #include "../Adam/Gr/SpriteMesh.UHPP"
 #include "../Kernel/NativeSourceMap.UHPP"
 #include "TestBootHomeHeaders.hpp"
+#include "TestBootInstallHeaders.hpp"
 #include "TestBootJobHeaders.hpp"
 #include "TestBootGodHeaders.hpp"
 #include "TestBootTaskHeaders.hpp"
@@ -319,6 +320,7 @@ public:
                                  std::size(MemoryHeaders::aliases),"Missing memory binding");
     Check(god_symbols.size()==GodHeaders::binding_count,"Missing song or doodle binding");
     Check(processor_symbols.size()==ProcessorHeaders::binding_count,"Missing processor binding");
+    installers.Verify();
     Check(task_symbols.size()==std::size(TaskHeaders::task_bindings),
           "Missing task or loader declarations");
     Check(report_symbols.size()==std::size(ReportHeaders::reports)+
@@ -431,7 +433,7 @@ public:
               edit_menu_caller && Contains(edit_init, edit_menu_caller, 1) &&
               main_defines.size() == 5 &&
               startup_defines.size() == 30 + std::size(adam_doc_defines) +
-                                        std::size(boot_path_defines) + (heap_log ? 2 : 0) +
+                                        (heap_log ? 2 : 0) +
                                         ode_defines.size() + sprite_defines.size() +
                                         mesh_defines.size() + bitmap_defines.size() +
                                         edit_defines.size() + main_defines.size(),
@@ -590,6 +592,7 @@ private:
   std::map<std::string,uint64_t> native_entries;
   std::map<std::string, uint64_t> saved_entries;
   uint64_t sprite_sizes_slot;
+  BootHeaders::CInstall installers;
   std::set<std::string> startup_defines;
   std::pair<uint64_t, uint64_t> compiler_payload{};
   std::map<std::string, uint64_t> home_functions, home_exports;
@@ -1198,6 +1201,10 @@ private:
     String(def[3]);
     String(def[4]);
     const auto name = ReadGuestName(vm, def[1]);
+    if (installers.Define(vm,name,def)) {
+      String(def[8]);
+      return;
+    }
     Check(startup_defines.insert(name).second,
           ("Duplicate startup define " + name).c_str());
     const auto list = std::find_if(std::begin(adam_startup_lists), std::end(adam_startup_lists),
@@ -1241,13 +1248,6 @@ private:
     const auto idx = def[4] ? ReadGuestName(vm, def[4]) : std::string{};
     const auto link = def[3] ? ReadGuestName(vm, def[3]) : std::string{};
     const auto value = ReadGuestName(vm, def[8]);
-    for (const auto &[boot_name,definition] : boot_path_defines)
-      if (name == boot_name) {
-        Check(uint32_t(def[2]) == HTT_DEFINE_STR && def[10] == UINT64_MAX &&
-                  !def[9] && idx.empty() && link.starts_with("FL:") && value == definition,
-              ("Invalid boot path definition " + name).c_str());
-        return;
-      }
     if (name == "HL_CALLER_DEPTH" || name == "HL_HASH_SIZE") {
       Check(uint32_t(def[2]) == HTT_DEFINE_STR && def[10] == UINT64_MAX &&
                 !def[9] && HeapLogSource(link) && idx == "Debugging/Heap;Memory/Debugging" &&
@@ -1558,6 +1558,7 @@ private:
             }
             Members(fun[11],0,handlers,fun[3]);
             if (TaskBinding(name,type,fun[3],fun[19],fun[10]>>48,fun[6]) ||
+                FunctionBinding(name,fun,BootHeaders::bindings,BootHeaders::root,installers.functions) ||
                 FunctionBinding(name,fun,GodHeaders::functions,GodHeaders::root,god_symbols) ||
                 FunctionBinding(name,fun,JobHeaders::bindings,"FL:::/Doc/Source/Kernel/",job_symbols) ||
                 FunctionBinding(name,fun,DiskHeaders::bindings,"FL:::/Doc/Source/Kernel/BlkDev/",disk_symbols) ||
@@ -1583,7 +1584,10 @@ private:
                 MemoryHeaders::Match(vm,*boot_symbols,name,fun,memory_symbols) ||
                 ProcessorHeaders::Match(vm,*boot_symbols,name,fun,processor_symbols))
               adam_runtime.insert(name);
-            else if (name=="CInit") {
+            else if (name=="MakeAll") {
+              installers.MakeAll(vm,fun);
+              Check(Contains(compiler_payload,fun[19],1),"Invalid MakeAll address");
+            } else if (name=="CInit") {
               Check(fun[3] && ReadGuestName(vm,fun[3])=="FL:::/Doc/Source/Compiler/CMain.HC.Z,691" &&
                         fun[4] && ReadGuestName(vm,fun[4])=="Compiler" && !fun[5] && !fun[6] &&
                         !(fun[2]&(HTF_PUBLIC|HTF_UNRESOLVED)) && (fun[10]>>48)==FF_RET1 &&
@@ -1958,7 +1962,10 @@ private:
             const auto name = ReadGuestName(vm, entry[1]);
             const auto symbol = Read<9>(address);
             const auto link = symbol[3] ? ReadGuestName(vm, symbol[3]) : std::string{};
-            if (auto *image = AsmSource(link)) {
+            if (name.starts_with("BHD_")) {
+              String(symbol[3]);
+              installers.Label(name,link,symbol);
+            } else if (auto *image = AsmSource(link)) {
               String(symbol[3]);
               // CmpFixUpJITAsm copies the source link into a fresh immediate
               // export. The typed _extern keeps the help index.

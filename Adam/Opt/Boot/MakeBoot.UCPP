@@ -1,10 +1,97 @@
 #include "../../../Compiler/CompilerA.UHPP"
+#include "../../../Compiler/RuntimeHeaders.UHPP"
+#include "BootHDIns.UHPP"
 #include "../../../HomeSys.UHPP"
 #include "../../../Kernel/KStart16.UHPP"
 #include "../../../Kernel/KernelB.UHPP"
 
 extern "C" void _HI_CALL();
 extern "C" void _HI_MEMCPY();
+
+extern "C" void MakeAllDVDHC(),MakeAllHDHC();
+
+static bool MakeAllBinding(CHashTable *table,void (*entry)(),const char *link)
+{
+  auto *fun=PrsFunNew();
+  if (!fun)
+    return false;
+  auto &sym=fun->cls.sym;
+  auto *heap=CurrentTask()->data_heap;
+  sym.hash.str=StrNew("MakeAll",heap);
+  sym.src_link=StrNew(link,heap);
+  sym.idx=StrNew("Install",heap);
+  fun->return_class=FindType("U0",table);
+  fun->exe_addr=reinterpret_cast<uint8_t *>(entry);
+  if (!sym.hash.str || !sym.src_link || !sym.idx || !fun->return_class) {
+    HashDel(&sym.hash);
+    return false;
+  }
+  HashAdd(&sym.hash,table);
+  return true;
+}
+
+static bool BootHDLabels(CHashTable *table)
+{
+  CBootHDLayout layout;
+  auto *start=BootHDTemplate(&layout);
+  if (!start)
+    return false;
+  const struct {
+    const char *name,*link;
+    size_t offset;
+  } labels[]{
+    {"BHD_CODE","FL:::/Adam/Opt/Boot/BootHD.HC,10",offsetof(CFAT32Boot,code)},
+    {"BHD_BLK_CNT","FL:::/Adam/Opt/Boot/BootHD.HC,48",layout.count},
+    {"BHD_DAP_BLK","FL:::/Adam/Opt/Boot/BootHD.HC,53",layout.lba},
+    {"BHD_END","FL:::/Adam/Opt/Boot/BootHD.HC,91",layout.end},
+  };
+  auto *heap=CurrentTask()->data_heap;
+  for (const auto &label:labels) {
+    auto *entry=reinterpret_cast<CHashExport *>(CAlloc(sizeof(CHashExport),heap));
+    if (!entry)
+      return false;
+    entry->sym.hash.type=HTT_EXPORT_SYS_SYM|HTF_IMM;
+    entry->sym.hash.str=StrNew(label.name,heap);
+    entry->sym.src_link=StrNew(label.link,heap);
+    if (!entry->sym.hash.str || !entry->sym.src_link) {
+      HashDel(&entry->sym.hash);
+      return false;
+    }
+    entry->val=reinterpret_cast<uintptr_t>(start+label.offset);
+    HashAdd(&entry->sym.hash,table);
+  }
+  return true;
+}
+
+static bool BootDefinitions(CHashTable *table)
+{
+  constexpr char dvd[]="Adam/Opt/Boot/BootDVDIns.HC",hd[]="Adam/Opt/Boot/BootHDIns.HC",
+                 mhd[]="Adam/Opt/Boot/BootMHDIns.HC";
+  constexpr char high[]="((BOOT_RAM_LIMIT-\t\t\t\t(BOOT_STK_SIZE+MODULE_SIZE))>>4)";
+  // Preserve repeated names in MakeBoot.HC include order. HashFind sees
+  // the most recent definition first and can still reach older instances.
+  return CmpDefine(table,"BOOT_HIGH_LOC_DVD",
+                   "((BOOT_RAM_LIMIT-\t\t\t\t(BOOT_STK_SIZE+DVD_BOOT_LOADER_SIZE))>>4)",
+                   1,nullptr,"Adam/Opt/Boot/BootDVD.HC") &&
+         CmpDefine(table,"KERNEL_BIN_C","\"Kernel.BIN.C\"",9,"Install",dvd) &&
+         CmpDefine(table,"BOOT_DIR","\"/0000Boot\"",10,"Install",dvd) &&
+         CmpDefine(table,"BOOT_DIR_KERNEL_BIN_C","BOOT_DIR \"/0000\" KERNEL_BIN_C",11,"Install",dvd) &&
+         MakeAllBinding(table,MakeAllDVDHC,"FL:::/Adam/Opt/Boot/BootDVDIns.HC,13") &&
+         CmpDefine(table,"MODULE_SIZE","1*BLK_SIZE",1,"Install","Adam/Opt/Boot/BootHD.HC") &&
+         CmpDefine(table,"BOOT_HIGH_LOC_HD",high,2,"Install","Adam/Opt/Boot/BootHD.HC") &&
+         BootHDLabels(table) &&
+         CmpDefine(table,"BHD_START","(BHD_CODE-offset(CFAT32Boot.code))",12,"Install",
+                   "Adam/Opt/Boot/BootHD.HC") &&
+         CmpDefine(table,"KERNEL_BIN_C","\"Kernel.BIN.C\"",8,"Install",hd) &&
+         MakeAllBinding(table,MakeAllHDHC,"FL:::/Adam/Opt/Boot/BootHDIns.HC,10") &&
+         CmpDefine(table,"MODULE_SIZE","1*BLK_SIZE",1,"Install","Adam/Opt/Boot/BootMHD.HC") &&
+         CmpDefine(table,"BOOT_HIGH_LOC_MHD",high,2,"Install","Adam/Opt/Boot/BootMHD.HC") &&
+         CmpDefine(table,"MODULE_SIZE","2*BLK_SIZE",1,"Install","Adam/Opt/Boot/BootMHD2.HC") &&
+         CmpDefine(table,"BOOT_HIGH_LOC_MHD2",high,2,"Install","Adam/Opt/Boot/BootMHD2.HC") &&
+         CmpDefine(table,"BOOT_DIR","\"/0000Boot\"",9,"Install",mhd) &&
+         CmpDefine(table,"BOOT_DIR_BOOTMHD2_BIN_C","BOOT_DIR \"/BootMHD2.BIN.C\"",11,"Install",mhd) &&
+         CmpDefine(table,"BOOT_DIR_OLDMBR_BIN_C","BOOT_DIR \"/OldMBR.BIN.C\"",13,"Install",mhd);
+}
 
 bool MakeBoot()
 {
@@ -32,11 +119,5 @@ bool MakeBoot()
       "_extern _HI_CALL I64 HiCall(U8 *machine_code);"
       "_extern _HI_MEMCPY U8 *HiMemCpy(U8 *dst,U8 *src,I64 cnt);"))
     return false;
-  return ExePutSCpp(
-      "#define KERNEL_BIN_C \"Kernel.BIN.C\"\n"
-      "#define BOOT_DIR \"/0000Boot\"\n"
-      "#define BOOT_DIR_KERNEL_BIN_C BOOT_DIR \"/0000\" KERNEL_BIN_C\n"
-      "#define BOOT_DIR_BOOTMHD2_BIN_C BOOT_DIR \"/BootMHD2.BIN.C\"\n"
-      "#define BOOT_DIR_OLDMBR_BIN_C BOOT_DIR \"/OldMBR.BIN.C\"\n",
-      nullptr,CCF_JUST_LOAD,nullptr);
+  return BootDefinitions(CurrentTask()->hash_table);
 }
