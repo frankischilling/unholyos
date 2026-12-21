@@ -10305,13 +10305,36 @@ it emits instructions. Folded operands may leave empty line slots.
 The same map is used for JIT functions and written to disk for AOT
 modules.
 
+### HolyC definitions and native addresses
+
+`Linux/Fixtures/ReferenceMaps/Kernel.MAP` and `Compiler.MAP` are the
+unchanged maps from Terry A. Davis's [TempleOS kernel](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/Kernel.MAP)
+and [compiler](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Compiler/Compiler.MAP).
+Their SHA-256 digests are `e991bcabad4bde3ce9825be54bc2236574920b55c418affa7f06a22e3c9379ce`
+and `ac881d550a8f5bfe08880c2f4afb9d2d330505b47451c0a987873ebab0f96659`.
+
+`Compiler/CHash.HC::MapFileWrite` associates a function's name and
+definition with a binary line table. The host reads the 599 kernel
+and 269 compiler function links up to the first zero in each fixture.
+It matches the names across both modules because the native kernel
+exports `HashEntrySize` and the compiler module exports `DVDImageRead`,
+`DVDImageWrite` and `DVDImageWriteTask`. The build generates fresh line
+tables and address ranges from the linked objects.
+
+After `MakeHome` loads both maps, `Ed("MN:JobRunOne")` opens the original
+`Kernel/Job.HC` at line 269 under `::/Doc/Source`.
+`Ed("MN:JobRunOneHC")` opens the NASM adapter. The native source rows
+retain the assembly and C++ positions that `SrcFileName` and `SrcLineNum`
+use for machine addresses. The classic table gives the starting HolyC
+line for these exports. It cannot describe every instruction in HolyC.
+
 The native ISO includes `Kernel/Kernel.MAP.Z`, `Compiler/Compiler.MAP.Z`,
 and their source files. `Linux/Bootstrap/MakeBIN.cpp` produces the same DolDoc map
 format used by `Compiler/CHash.HC`. For the kernel it reads the ELF export
 descriptions that also supply the boot patch table. For the compiler it
 uses the TOSB payload layout and export bindings. `Linux/Bootstrap/SourceMap.hpp` reads the
-outermost DWARF source positions through binutils. A map uses one file
-per export, so instructions in another file can lack their own line entry.
+outermost DWARF source positions through binutils. The native rows can
+name multiple files within one export.
 
 `MakeHome.UCPP` loads both maps before starting the user tasks, following
 `MakeHome.HC`. It attaches them to the table that owns the boot exports.

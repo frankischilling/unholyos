@@ -289,34 +289,34 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.enter_setup(R"(Ed("MN:SLASH_OP_DIV");)");
   test.wait_text("0x0000000000F7F606");
   test.key("shift-esc");
-  verify_source("MN:KeyDevInit","Kernel/KeyDev.asm");
-  verify_source("MN:UndefinedDefine","Kernel/KDefine.asm");
-  verify_source("MN:SysDefinesLoad","Kernel/KDefine.asm");
-  verify_source("MN:SysGetStr2","Kernel/KDbg.asm");
+  verify_source("MN:KeyDevInit","Doc/Source/Kernel/KeyDev.HC.Z");
+  verify_source("MN:UndefinedDefine","Doc/Source/Kernel/KDefine.HC.Z");
+  verify_source("MN:SysDefinesLoad","Doc/Source/Kernel/KDefine.HC.Z");
+  verify_source("MN:SysGetStr2","Doc/Source/Kernel/KDbg.HC.Z");
   for (const char *name:{"DbgHelp","Dbg2","Fault3","Fault2"})
-    verify_source(std::string("MN:")+name,"Kernel/KDbg.asm");
+    verify_source(std::string("MN:")+name,"Doc/Source/Kernel/KDbg.HC.Z");
   for (const char *name:{"IntsInit","IntFaultHndlrsNew","IntInit1","IntInit2"})
-    verify_source(std::string("MN:")+name,"Kernel/KInts.asm");
-  verify_source("MN:IntCore0TimerHndlr","Kernel/KMisc.asm");
+    verify_source(std::string("MN:")+name,"Doc/Source/Kernel/KInts.HC.Z");
+  verify_source("MN:IntCore0TimerHndlr","Doc/Source/Kernel/KMisc.HC.Z");
   for (const char *name:{"TSSNew","CPUStructInit","MPAPICInit","CoreAPSethInit","Core0Init"})
-    verify_source(std::string("MN:")+name,"Kernel/MultiProc.asm");
+    verify_source(std::string("MN:")+name,"Doc/Source/Kernel/MultiProc.HC.Z");
   for (const char *name:{"Mem32DevIns","Mem32DevInit","UncachedAliasAlloc","BIOSTotalMem"})
-    verify_source(std::string("MN:")+name,"Kernel/Mem/MemPhysical.asm");
-  verify_source("MN:BlkPoolsInit","Kernel/Mem/BlkPool.asm");
+    verify_source(std::string("MN:")+name,"Doc/Source/Kernel/Mem/MemPhysical.HC.Z");
+  verify_source("MN:BlkPoolsInit","Doc/Source/Kernel/Mem/BlkPool.HC.Z");
   for (const char *name:{"LoadOneImport","LoadPass1","LoadPass2","LoadKernel"})
-    verify_source(std::string("MN:")+name,"Kernel/KLoad.asm");
-  verify_source("MN:EdLiteUpdate","Kernel/EdLite.asm");
+    verify_source(std::string("MN:")+name,"Doc/Source/Kernel/KLoad.HC.Z");
+  verify_source("MN:EdLiteUpdate","Doc/Source/Kernel/EdLite.HC.Z");
   for (const char *name:{"JobQueDel","JobCtrlInit","JobRunOne"})
-    verify_source(std::string("MN:")+name,"Kernel/Job.asm");
+    verify_source(std::string("MN:")+name,"Doc/Source/Kernel/Job.HC.Z");
   for (const char *name:{"KbdCmdSend","KbdCmdRead","KbdCmdFlush","KbdLEDsSet","KbdMsCmdAck",
                          "KbdBuildSC","KbdPktRead","KbdHndlr"})
-    verify_source(std::string("MN:")+name,"Kernel/SerialDev/Keyboard.asm");
+    verify_source(std::string("MN:")+name,"Doc/Source/Kernel/SerialDev/Keyboard.HC.Z");
   for (const char *name:{"MsHardPktRead","MsHardGetType","MsHardRst","KbdMsRst"})
-    verify_source(std::string("MN:")+name,"Kernel/SerialDev/Mouse.asm");
+    verify_source(std::string("MN:")+name,"Doc/Source/Kernel/SerialDev/Mouse.HC.Z");
   for (const char *name:{"KDRawPutKey","KDRawPutS","KDInputFilterPutKey","KDInputFilterPutS",
                          "CtrlAltDel","CtrlAltC","CtrlAltD","CtrlAltF","CtrlAltM","CtrlAltN",
                          "CtrlAltT","CtrlAltV","CtrlAltX"})
-    verify_source(std::string("MN:")+name,"Kernel/KeyDev.asm");
+    verify_source(std::string("MN:")+name,"Doc/Source/Kernel/KeyDev.HC.Z");
   verify_source("FF:::/Adam/DolDoc/DocMacro.UCPP,Cmd2MT","Adam/DolDoc/DocMacro.UCPP");
   verify_source("FF:::/Adam/DolDoc/DolDoc.UHPP,struct CMacroTmp","Adam/DolDoc/DolDoc.UHPP");
   verify_source("FF:::/Adam/DolDoc/DocWidgetWiz.UCPP,EdInsLink","Adam/DolDoc/DocWidgetWiz.UCPP");
@@ -394,7 +394,7 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.enter_setup(R"(Ed("FF:::/Compiler/UAsm.UCPP,*UCpp(");)");
   test.wait_text("const uint8_t *UCpp(const uint8_t *rip");
   test.key("shift-esc");
-  verify_source("MN:LexDocRead","Compiler/Lex.asm");
+  verify_source("MN:LexDocRead","Doc/Source/Compiler/Lex.HC.Z");
   verify_source("MN:LexSkipBuffered","Compiler/Lex.UCPP");
   verify_source("MN:CRILex","Doc/Source/Adam/DolDoc/DocCodeTools.HC.Z");
   verify_source("MN:CRenum","Doc/Source/Adam/DolDoc/DocCodeTools.HC.Z");
@@ -467,14 +467,26 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.key("shift-esc");
   verify_source("FI:::/Kernel/KMain.HC","Kernel/KMain.HC.Z");
   for (const char *name:{"SysGlblsInit","SysGrInit","TimersInit","KMain"})
-    verify_source(std::string("MN:")+name,"Kernel/KMain.asm");
+    verify_source(std::string("MN:")+name,"Doc/Source/Kernel/KMain.HC.Z");
   test.enter_setup(R"(Ed("MN:SysGrInit");)");
+  test.wait_text("U0 SysGrInit()");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("MN:SysGrInitHC");)");
   test.wait_text("HOLYC_CPP SysGrInitHC,SysGrInit,0");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("MN:JobRunOne");)");
+  test.wait_text("I64 JobRunOne(I64 run_flags,CJobCtrl *ctrl)");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("MN:JobRunOneHC");)");
+  test.wait_text("HOLYC_CPP JobRunOneHC,JobRunOne,2");
   test.key("shift-esc");
   test.enter_setup(R"(Ed("FF:::/Kernel/KMain.UCPP,SysGrInit");)");
   test.wait_text("bool SysGrInit()");
   test.key("shift-esc");
   test.enter_setup(R"(Ed("MN:ICU8");)");
+  test.wait_text("U0 ICU8(CIntermediateCode *tmpi,U8 b)");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("MN:ICU8HC");)");
   test.wait_text("HOLYC_CPP ICU8HC,ICU8Cpp,2");
   test.key("shift-esc");
   for (const char *name:{"ChkDskConfirm","RedSeaChkDskLst","RedSeaChkDsk",
@@ -784,7 +796,7 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:ClusNumNext","Doc/Source/Kernel/BlkDev/DskClus.HC.Z");
   verify_source("MN:ClusRead","Doc/Source/Kernel/BlkDev/DskClus.HC.Z");
   verify_source("MN:ClusWrite","Doc/Source/Kernel/BlkDev/DskClus.HC.Z");
-  verify_source("MN:CopySingleZ","Kernel/BlkDev/DskCopy.asm");
+  verify_source("MN:CopySingleZ","Doc/Source/Kernel/BlkDev/DskCopy.HC.Z");
   verify_source("MN:CopySingle","Doc/Source/Kernel/BlkDev/DskCopy.HC.Z");
   verify_source("MN:Drv2Let","Doc/Source/Kernel/BlkDev/DskDrv.HC.Z");
   verify_source("MN:DrvChk","Doc/Source/Kernel/BlkDev/DskDrv.HC.Z");
@@ -804,9 +816,9 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:Let2Let","Doc/Source/Kernel/BlkDev/DskDrv.HC.Z");
   verify_source("MN:Name2DirClus","Doc/Source/Kernel/BlkDev/DskStrB.HC.Z");
   verify_source("MN:Name2ParentDirClus","Doc/Source/Kernel/BlkDev/DskStrB.HC.Z");
-  verify_source("MN:ISOInit","Kernel/BlkDev/DskCDDVD.asm");
+  verify_source("MN:ISOInit","Doc/Source/Kernel/BlkDev/DskCDDVD.HC.Z");
   for (const char *name:{"RedSeaInit","RedSeaCd","RedSeaFilesDel","RedSeaFilesFind","RedSeaMkDir"})
-    verify_source(std::string("MN:")+name,"Kernel/BlkDev/FileSysRedSea.asm");
+    verify_source(std::string("MN:")+name,"Doc/Source/Kernel/BlkDev/FileSysRedSea.HC.Z");
   verify_source("MN:RedSeaFreeClus","Doc/Source/Kernel/BlkDev/FileSysRedSea.HC.Z");
   verify_source("MN:DrvEnable","Doc/Source/Kernel/BlkDev/DskAddDev.HC.Z");
   verify_source("MN:BlkDevAdd","Doc/Source/Kernel/BlkDev/DskAddDev.HC.Z");
@@ -816,7 +828,7 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
                          "ATAPIReadTrackInfo",
                          "ATAPIWaitReady","ATAPIReadBlks2","ATAPIReadBlks","ATARBlks",
                          "ATAPISync","ATAPIClose","ATAPIWriteBlks","ATAWBlks"})
-    verify_source(std::string("MN:")+name,"Kernel/BlkDev/DskATA.asm");
+    verify_source(std::string("MN:")+name,"Doc/Source/Kernel/BlkDev/DskATA.HC.Z");
   test.enter_setup(R"(Ed("MN:ATAReadNativeMaxCpp");)");
   test.wait_text("int64_t ATAReadNativeMaxCpp");
   test.key("shift-esc");
@@ -828,17 +840,17 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   for (const char *name:{"ATARep","ATARepFind","ATAIDDrvs","ATAMount","MountIDEAuto"})
     verify_source(std::string("MN:")+name,"Doc/Source/Kernel/BlkDev/DskATAId.HC.Z");
   for (const char *name:{"BootDVDProbe","BootDVDProbeAll","ATARepEntry","ATARepExitAllApplications"})
-    verify_source(std::string("MN:")+name,"Kernel/BlkDev/DskATAId.asm");
-  verify_source("MN:BlkDevLockFwdingSet","Kernel/BlkDev/DskAddDev.asm");
-  verify_source("MN:SysGetI64","Kernel/BlkDev/DskAddDev.asm");
-  verify_source("MN:GetBaseUnit","Kernel/BlkDev/DskAddDev.asm");
-  verify_source("MN:BlkDevsInitAll","Kernel/BlkDev/DskAddDev.asm");
-  verify_source("MN:DVDImageWriteTask","Kernel/BlkDev/DskCDDVDImage.asm");
+    verify_source(std::string("MN:")+name,"Doc/Source/Kernel/BlkDev/DskATAId.HC.Z");
+  verify_source("MN:BlkDevLockFwdingSet","Doc/Source/Kernel/BlkDev/DskAddDev.HC.Z");
+  verify_source("MN:SysGetI64","Doc/Source/Kernel/BlkDev/DskAddDev.HC.Z");
+  verify_source("MN:GetBaseUnit","Doc/Source/Kernel/BlkDev/DskAddDev.HC.Z");
+  verify_source("MN:BlkDevsInitAll","Doc/Source/Kernel/BlkDev/DskAddDev.HC.Z");
+  verify_source("MN:DVDImageWriteTask","Doc/Source/Kernel/BlkDev/DskCDDVD.HC.Z");
   for (const char *name:{"CDate2Dos","Dos2CDate","FATNameTo","FATNameXSum",
                          "FATFromName","DirLongNameFill","FAT32CDirFill","FAT32DirFill","FAT32Cd",
                          "FAT32Init","FAT32Fmt","FAT32FilesDel","FAT32FilesFind","FAT32MkDir"})
-    verify_source(std::string("MN:")+name,"Kernel/BlkDev/FileSysFAT.asm");
-  verify_source("MN:DrvTypeSet","Kernel/BlkDev/DskFmt.asm");
+    verify_source(std::string("MN:")+name,"Doc/Source/Kernel/BlkDev/FileSysFAT.HC.Z");
+  verify_source("MN:DrvTypeSet","Doc/Source/Kernel/BlkDev/DskFmt.HC.Z");
   test.enter_setup(R"(Ed("FF:::/Kernel/BlkDev/DskATAId.UCPP,ATARepEntry");)");
   test.wait_text("void ATARepEntry(int64_t base0");
   test.key("shift-esc");
@@ -919,12 +931,12 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   }
   test.vm.ResetDeadline(90s);
   for (const char *name:{"SPutChar","OutStr","MPrintQ","MPrintq"})
-    verify_source(std::string("MN:")+name,"Kernel/StrPrint.asm");
-  verify_source("MN:ArcDetermineCompressionType","Kernel/Compress.asm");
+    verify_source(std::string("MN:")+name,"Doc/Source/Kernel/StrPrint.HC.Z");
+  verify_source("MN:ArcDetermineCompressionType","Doc/Source/Kernel/Compress.HC.Z");
   for (const char *name:{"QSort2a","QSort2b"})
-    verify_source(std::string("MN:")+name,"Kernel/QSort.asm");
+    verify_source(std::string("MN:")+name,"Doc/Source/Kernel/QSort.HC.Z");
   for (const char *name:{"HasLower","HashFunSegFind","FunSegCacheAdd","FunSegCacheFind","StrPrintFunSeg"})
-    verify_source(std::string("MN:")+name,"Kernel/FunSeg.asm");
+    verify_source(std::string("MN:")+name,"Doc/Source/Kernel/FunSeg.HC.Z");
   test.enter_setup(R"(Ed("MN:CopyTree2");)");
   test.wait_text("I64 CopyTree2(CDirEntry *tmpde");
   test.key("shift-esc");
@@ -945,9 +957,9 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.key("shift-esc");
   verify_source("MN:CAlloc","Doc/Source/Kernel/Mem/MAllocFree.HC.Z");
   for (const char *name:{"SysBadFree","SysBadMAlloc","MemPagTaskAlloc","MemPagTaskFree"})
-    verify_source(std::string("MN:")+name,"Kernel/Mem/MemPag.asm");
+    verify_source(std::string("MN:")+name,"Doc/Source/Kernel/Mem/MemPag.HC.Z");
   for (const char *name:{"TaskFocusNext","TaskQueInsChild"})
-    verify_source(std::string("MN:")+name,"Kernel/Sched.asm");
+    verify_source(std::string("MN:")+name,"Doc/Source/Kernel/Sched.HC.Z");
   verify_source("MN:MSize2","Doc/Source/Kernel/Mem/MAllocFree.HC.Z");
   test.enter_setup(R"(Ed("MN:CAlloc");)");
   test.wait_text("U8 *CAlloc(I64 size,CTask *mem_task=NULL)");
