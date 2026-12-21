@@ -897,7 +897,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
             "FRAME_ACCEL must be tcg or kvm");
       machine = std::string_view(accel) == "kvm" ? "pc,accel=kvm" : "pc,accel=tcg";
     }
-    CMonitor vm(qemu, hard_drive ? fs::path{} : media, dir, machine, "512", false,
+    const bool suite_disk=mode=="--ostest-disk";
+    CMonitor vm(qemu, hard_drive ? fs::path{} : media, dir, machine, suite_disk?"1024":"512", false,
                 hard_drive ? media : (supplemental_install || supplemental_raw) ? dir/"owned.img" : fs::path{},
                 supplemental_install,
                 reference || mode=="--keyboard-lookup" || mode=="--dirty-vga" ||
@@ -993,7 +994,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         .reference = reference, .tic = false, .breaks = false,
         .screen_capture = false, .spline = false, .flood_fill = false,
         .blot = false, .sprite_flood = false, .music_demo = false,
-        .text_probes = {}, .module_files = {}, .memory_limit = 0x20000000,
+        .text_probes = {}, .module_files = {}, .memory_limit = suite_disk?0x40000000U:0x20000000U,
         .startup_output = {}, .stock = CStockStartup::None,
         .desktop = CDesktopTest::None};
     WaitDistroDesktop(test,hard_drive && !reference ? "D:/Home>" : "T:/Home>",

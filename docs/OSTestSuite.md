@@ -51,7 +51,7 @@ build/Linux/TestBoot --ostest-run qemu-system-x86_64 build/unholyos.iso build/os
 ```
 
 `make test-ostest-prefix` runs the native prefix check directly.
-The execution modes redirect the guest home directory and a copy of the
+The DVD execution modes redirect the guest home directory and a copy of the
 registry to the scratch RAM disk before running the original suite. The
 prefix check observes live game draw callbacks and the suite's progress
 through BlackDiamond, Talons, FlatTops, DunGen, CastleFrankenstein (FPS),
@@ -161,6 +161,35 @@ compiler exceptions and reads the new module back through HolyC. It saves
 the expanded bytes in `build/multicore-load/Compiler.BIN` and checks the
 signature, file size and patch table offset.
 
+## Continuous hard-drive run
+
+Run `make test-ostest-disk` to execute Terry A. Davis's complete
+`Misc/OSTestSuite.HC` from BlackDiamond through TaskRep. This optional
+test boots a temporary snapshot of the FAT32 hard drive in QEMU with
+four CPUs and 1 GiB. It keeps the normal writable home directory. The
+XCaliber registry entry marks the tips as already seen, as in
+`test-ostest-games`. Changes to the registry and files go away at shutdown.
+
+The driver checks the suite's bytes before calling `ExeFile` once. Each
+call to `TS` increments `ts_i` and executes the registry branch
+`TempleOS/OSTestSuite`. The test uses that branch to record the counter
+in the guest. This catches fast reports that can finish between two
+host reads and avoids losing a stage when a game resets the progress bars.
+The driver sends no input while the suite runs.
+
+After the elapsed-time report and return to the caller, the test checks
+all 171 counters in order. It saves them as little-endian 64-bit integers
+from 1 through 171 in `build/ostest-disk/stages.bin`. The displayed stage
+numbers start at zero. The compiler directory starts without a module.
+The driver reads back the one produced by LoadTest and checks its header,
+file size and patch table offset.
+
+The test rejects missing attachments, `OutMem` and a change in the number
+of compiler exceptions. The original GlblVars demo raises one on both
+systems. The focused tests still check individual diagnostics, live draw
+callbacks, song tasks and worker functions. A stage entry alone only
+shows that the suite reached the call.
+
 ## Remaining work
 
 The baseline native suite advanced past absent BlackDiamond and Talons
@@ -171,16 +200,20 @@ the suite or its assertions. The remaining thirteen demo paths are now
 restored, and the prefix additionally requires actual live draw callbacks
 for Varoom, Rocket, RocketScience, BattleLines, BigGuns, FlapBat, Titanium and
 ToTheFront. Separate runs cover stages 13 through 17, 18 through 24
-and 25 through 33. The transitions between these runs remain unverified.
+and 25 through 33.
 
 A separate four-CPU run on a 512 MiB writable disk reached every stage
 from 25 through 153. It reported `OutMem` during StkGrow at stage 143.
 A fresh boot starting at StkGrow reached the final report and returned
-without that exception. The cause of the difference is still open.
-The progress counter alone cannot establish that each demo completed.
+without that exception. The stack demo requires a large contiguous block.
+After allocating and releasing five 32 MiB blocks, both the original and
+native 512 MiB DVDs raised `OutMem` on the third recursion test. The
+continuous run uses 1 GiB. Allocation patterns can still differ.
 
 Both the native GCC run and the pinned stock DVD run advanced to XCaliber
 (stage 20) and stalled with the solar-storm tip popup visible. `DoXCaliber` checks for
 the popup 100 ms after launching the application asynchronously. Whether
 the popup appeared too late or did not respond to the original input sequence
-is still unverified. The full suite has not been validated.
+is still unverified. The fresh-profile path remains open. Titanium can
+also stall during a continuous run. A two-minute pause in the stage
+counter saves the screen and CPU registers for inspection.
