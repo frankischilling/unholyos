@@ -362,7 +362,7 @@ extern "C" CTaskStk *TaskStkGrowAlloc(size_t size,size_t argc)
   RaiseHolyC(0x6D654D74754FULL); // OutMem
 }
 
-static CTask *TaskInitCpp(CTask *task,size_t stk_size,bool holyc)
+static CTask *TaskInit(CTask *task,size_t stk_size,bool holyc)
 {
   auto *area = reinterpret_cast<CSysFixedArea *>(SYS_FIXED_AREA);
   auto *hc = task->code_heap;
@@ -430,12 +430,12 @@ static CTask *TaskInitCpp(CTask *task,size_t stk_size,bool holyc)
 extern "C" CTask *TaskInitBootCpp(CTask *task,size_t stk_size)
 {
   // KStart64 has no FS base for exception delivery until Adam has a stack.
-  return TaskInitCpp(task,stk_size,false);
+  return TaskInit(task,stk_size,false);
 }
 
 extern "C" CTask *TaskInitGuest(CTask *task,size_t stk_size)
 {
-  if (!TaskInitCpp(task,stk_size,true))
+  if (!TaskInit(task,stk_size,true))
     RaiseHolyC(0x6D654D74754FULL); // OutMem
   return task;
 }
@@ -604,7 +604,7 @@ static CTask *Spawn(uintptr_t fp_start_addr,uint8_t *data,const char *task_name,
   if (!task->code_heap && holyc)
     RaiseHolyC(0x6D654D74754FULL);
   task->data_heap = SYS_DATA_BP ? HeapCtrlInit(task, SYS_DATA_BP) : task->code_heap;
-  if (!task->code_heap || !task->data_heap || !TaskInitCpp(task,stk_size,holyc)) {
+  if (!task->code_heap || !task->data_heap || !TaskInit(task,stk_size,holyc)) {
     if (holyc)
       RaiseHolyC(0x6D654D74754FULL);
     TaskDel(task);
