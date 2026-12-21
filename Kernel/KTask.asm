@@ -164,11 +164,12 @@ GLOBAL IsSuspendedHC
 EXTERN IsSuspendedCpp
 HOLYC_CPP IsSuspendedHC,IsSuspendedCpp,1
 GLOBAL TaskStkNewHC
-EXTERN TaskStkNew
-HOLYC_CPP TaskStkNewHC,TaskStkNew,2
-GLOBAL TaskInit
-EXTERN TaskInitCpp
-HOLYC_CPP TaskInit,TaskInitCpp,2
+EXTERN TaskStkNewGuest
+HOLYC_CPP TaskStkNewHC,TaskStkNewGuest,2
+GLOBAL TaskInit,TaskInitBoot
+EXTERN TaskInitGuest,TaskInitBootCpp
+HOLYC_CPP TaskInit,TaskInitGuest,2
+HOLYC_CPP TaskInitBoot,TaskInitBootCpp,2
 GLOBAL SpawnHC
 EXTERN SpawnGuest
 HOLYC_CPP SpawnHC,SpawnGuest,7

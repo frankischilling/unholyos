@@ -101,10 +101,11 @@ inline void CCharacterGraphicsTest::RunDocRenumAsm()
   Check(save("CTK", "code-key.HC")=="'q',0x1000000010"+original,
         "The printable key and scan code were not inserted");
 
-  cmd("DocDel(code_doc);code_doc=DocNew;EdChSC(code_doc);0;");
+  cmd(R"(DocDel(code_doc);code_doc=DocNew;EdChSC(code_doc);"CT Enter %d\n",1;)");
   wait_text("Press A Key");
   key("ret");
-  wait_text(prompt);
+  // Earlier prompts stay visible behind the key dialog.
+  wait_text("CT Enter 1");
   Check(save("CTN","code-enter.HC")=="'\n',0x1C0000001C",
         "EdChSC did not insert the original newline and scan code");
 

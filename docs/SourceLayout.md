@@ -10327,6 +10327,21 @@ block takes precedence over a fresh allocation even when its end falls
 inside a 4 KiB page. Skipping that block consumed contiguous memory
 that the later calls in `Demo/StkGrow.HC` could need.
 
+In Terry A. Davis's `Kernel/KTask.HC`, allocation can raise `OutMem`
+before `TaskInit` assigns the result to a task field. The HolyC entries
+for `TaskInit` and `TaskStkNew` preserve that behavior. If the bucket
+allocation fails, the table header stays on the task heap. On success
+`TaskInit` looks up the home drive in `blkdev.let_to_drv` even if the
+task already holds a different drive with the same letter.
+`Kernel/KStart64.asm` calls `TaskInitBoot` for Adam before it sets FS.
+That entry returns null on failure so startup can still reach
+`TaskInitFailed` without an exception handler.
+
+`Linux/Fixtures/TaskHeapProbe.HC` calls both HolyC entries on a detached
+task. It limits the block pool to fail each allocation in turn, then
+checks the exception, task fields, heap usage and lock bits. It also
+checks the home drive and stack on successful calls.
+
 `Compiler/PrsLib.UCPP` records the lexer line on intermediate code, as
 `ICAdd` does in `Compiler/PrsLib.HC`. `Compiler/BackCNative.UCPP` and
 `Compiler/CompilerB.UHPP` record the first emitted address for each line
