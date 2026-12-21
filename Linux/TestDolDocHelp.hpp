@@ -296,6 +296,9 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   }
   test.vm.ResetDeadline(90s);
   verify_source("FF:::/Compiler/Lex.asm,HOLYC_CPP LexGetCharHC","Compiler/Lex.asm");
+  test.enter_setup(R"(Ed("FF:::/Compiler/UAsm.UCPP,*UCpp(");)");
+  test.wait_text("const uint8_t *UCpp(const uint8_t *rip");
+  test.key("shift-esc");
   verify_source("MN:LexDocRead","Compiler/Lex.asm");
   verify_source("MN:LexSkipBuffered","Compiler/Lex.UCPP");
   verify_source("MN:CRILex","Doc/Source/Adam/DolDoc/DocCodeTools.HC.Z");

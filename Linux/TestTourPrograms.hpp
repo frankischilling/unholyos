@@ -160,7 +160,7 @@ inline void CCharacterGraphicsTest::RunTourSource()
   wait_text("Okay");
   key("spc");
   wait_text("to abort the source",450);
-  wait_text(reference?"U(U8 *rip":"UASM_LIST UCpp");
+  wait_text("U(U8 *rip");
   snapshot("tour-disassembler-source");
   key("shift-esc");
   wait_text(chapter);
