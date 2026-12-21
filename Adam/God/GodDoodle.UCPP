@@ -32,7 +32,7 @@ extern "C" void GodDoodleDrawCpp(CTask *task, CDC *dc)
   }
 }
 
-static void GodDoodleSmooth(int64_t num)
+extern "C" void GodDoodleSmooth(int64_t num)
 {
   auto *out = god.doodle_dc;
   auto *dc = DCExtCpp(out, 0, 0, out->width - 1, out->height - 1, nullptr);
@@ -40,6 +40,9 @@ static void GodDoodleSmooth(int64_t num)
     return;
   const auto c_old = out->color;
   const auto width = int64_t(out->width), height = int64_t(out->height);
+  // Larger radii cover the same bitmap. Negative radii leave every bin empty.
+  const auto limit=width>height ? width : height;
+  num=num<0 ? -1 : num>limit ? limit : num;
   for (int64_t y = 0; y < height; y++) {
     int histogram[16]{};
     const auto top = y > num ? y - num : 0;
@@ -71,13 +74,13 @@ static void GodDoodleSmooth(int64_t num)
   DCDelCpp(dc);
 }
 
-static void GodDoodleBitsIns(int64_t num_bits, int64_t n)
+extern "C" void GodDoodleBitsIns(int64_t num_bits, int64_t n)
 {
   for (int64_t i = 0; i < num_bits; i++, n >>= 1)
     FifoIns(*god.doodle_fifo, uint8_t(n & 1));
 }
 
-static void GodDoodleHexIns(const char *st)
+extern "C" void GodDoodleHexIns(const char *st)
 {
   if (!st)
     return;
@@ -89,7 +92,7 @@ static void GodDoodleHexIns(const char *st)
   }
 }
 
-static int64_t GodDoodleBits(int64_t num_bits)
+extern "C" int64_t GodDoodleBits(int64_t num_bits)
 {
   uint64_t res = 0;
   while (num_bits) {

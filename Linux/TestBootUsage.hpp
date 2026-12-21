@@ -194,6 +194,7 @@ static void PrintBootUsage(const char *program)
             << " --key-map[-reference] qemu image.iso [capture-dir]\n"
             << " --god-input[-reference] qemu image.iso [capture-dir]\n"
             << " --god-vocabulary[-reference] qemu image.iso [capture-dir]\n"
+            << " --song-tables[-reference] qemu image.iso [capture-dir]\n"
             << " --god-song[-reference] qemu image.iso [capture-dir]\n"
             << " --god-bible[-reference] qemu image.iso [capture-dir]\n"
             << " --god-doodle[-reference] qemu image.iso [capture-dir]\n"

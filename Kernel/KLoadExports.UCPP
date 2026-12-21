@@ -4,6 +4,7 @@
 #include "../Adam/DolDoc/DolDoc.UHPP"
 #include "../Adam/God/GodBible.UHPP"
 #include "../Adam/God/GodExt.UHPP"
+#include "../Adam/God/GodSong.UHPP"
 #include "../Adam/Gr/Gr.UHPP"
 #include "../Adam/Gr/GrExt.UHPP"
 #include "../Adam/Gr/SpriteEd.UHPP"
@@ -413,9 +414,10 @@ void DocTreeWriteJoinHC(), DocTreeAppendJoinHC(), ExeDocHC(), DocTreeExeHC(),
     DocTreeFExeHC();
 void GodBitsInsHC(), GodHexInsHC(), GodBitsHC();
 void GodInitHC(), GodWordStrHC(), GodWordHC();
-void GodSongStrHC(), GodSongHC();
+void InsNoteHC(), GodSongStrHC(), GodSongHC();
 void GodBiblePassageHC(), BibleLine2VerseHC(), BookLinesHC(), BibleVerseHC();
 void BibleDocHC(), BibleViewHC();
+void GodDoodleDrawHC(), GodDoodleSmoothHC(), GodDoodleBitsInsHC(), GodDoodleHexInsHC(), GodDoodleBitsHC();
 void GodDoodleSpriteHC(), GodDoodleHC();
 void HashEntriesCompareHC(), HashEntriesCompare2HC(), HashEntriesCompare3HC();
 void HelpIndexCntHC(), HelpIndexStrHC();

@@ -1102,9 +1102,20 @@ static bool CmpGodData(CHashTable *table)
 
 static bool CmpMakeSongSettings(CHashTable *table)
 {
-  auto *cls = CmpKernelClass(table, "CMakeSongSettings", sizeof(CMakeSongSettings));
+  auto *cls = CmpKernelClass(table, "CMakeSongSettings", sizeof(CMakeSongSettings),false);
   if (!cls)
     return false;
+  static constexpr struct { const char *name; size_t count; } songs[]{
+      {"god_simple_songs",sizeof(god_simple_songs)},
+      {"god_normal_songs",sizeof(god_normal_songs)},
+      {"god_complex_songs",sizeof(god_complex_songs)},
+  };
+  auto *u8=FindType("U8",table);
+  for (const auto &song:songs) {
+    auto *data=reinterpret_cast<void *>(CmpSysExport(song.name));
+    if (!data || !CmpKernelAlias(table,song.name,u8,data,nullptr,false,song.count))
+      return false;
+  }
   auto *heap = CurrentTask()->data_heap;
   auto *i64 = FindType("I64", table);
   auto *boolean = FindType("Bool", table);

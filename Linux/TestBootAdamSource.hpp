@@ -3,7 +3,9 @@
 #include "../Adam/ASnd.UHPP"
 #include "../Adam/Gr/SpriteMesh.UHPP"
 #include "../Kernel/NativeSourceMap.UHPP"
+#include "TestBootHomeHeaders.hpp"
 #include "TestBootJobHeaders.hpp"
+#include "TestBootGodHeaders.hpp"
 #include "TestBootTaskHeaders.hpp"
 #include "TestBootReportHeaders.hpp"
 #include "TestBootDiskHeaders.hpp"
@@ -315,6 +317,7 @@ public:
     Check(math_symbols.size()==std::size(MathHeaders::bindings),"Missing math binding");
     Check(memory_symbols.size()==std::size(MemoryHeaders::functions)+
                                  std::size(MemoryHeaders::aliases),"Missing memory binding");
+    Check(god_symbols.size()==GodHeaders::binding_count,"Missing song or doodle binding");
     Check(processor_symbols.size()==ProcessorHeaders::binding_count,"Missing processor binding");
     Check(task_symbols.size()==std::size(TaskHeaders::task_bindings),
           "Missing task or loader declarations");
@@ -504,7 +507,7 @@ private:
     return false;
   }
 
-  std::set<std::string> task_symbols;
+  std::set<std::string> task_symbols,god_symbols;
   KernelDefines::CHeader kernel_header;
   const CSourceLines kernel_lines=ReadSource("Linux/Fixtures/DocLinkSources/Kernel/KernelA.HH");
   const CSourceLines compiler_lines=ReadSource("Linux/Fixtures/DocLinkSources/Compiler/CompilerA.HH");
@@ -681,41 +684,11 @@ private:
     return line;
   }
 
-  struct CHomeSignature
-  {
-    std::string_view name;
-    uint32_t argc;
-    uint64_t return_size;
-    bool is_public;
-
-    std::string_view Label() const
-    {
-      if (name=="HiCall")
-        return "_HI_CALL";
-      if (name=="HiMemCpy")
-        return "_HI_MEMCPY";
-      return name;
-    }
-  };
-
   static bool HeapLogSource(std::string_view link)
   {
     return link.starts_with("FL:") &&
            link.find("/Adam/Opt/Utils/HeapLog.HC,") != std::string_view::npos;
   }
-  static constexpr CHomeSignature home_signatures[]{
-      {"F",2,8,true},{"R",3,8,true},{"FD",2,8,true},{"RD",3,8,true},
-      {"TimeIns",0,0,false},{"MyPutKey",2,1,false},{"MyPutS",1,1,false},
-      {"UserStartUp",0,0,false},{"SrvStartUp",0,0,false},
-      {"StartUpTasks",0,0,false},
-      {"HiCall",1,8,false},{"HiMemCpy",3,8,false}};
-
-  static const CHomeSignature *HomeSignature(std::string_view name)
-  {
-    const auto *signature=std::ranges::find(home_signatures,name,&CHomeSignature::name);
-    return signature==std::end(home_signatures) ? nullptr : signature;
-  }
-
   CAdamAsmSource *AsmSource(std::string_view link)
   {
     for (auto &image : asm_sources)
@@ -1585,6 +1558,7 @@ private:
             }
             Members(fun[11],0,handlers,fun[3]);
             if (TaskBinding(name,type,fun[3],fun[19],fun[10]>>48,fun[6]) ||
+                FunctionBinding(name,fun,GodHeaders::functions,GodHeaders::root,god_symbols) ||
                 FunctionBinding(name,fun,JobHeaders::bindings,"FL:::/Doc/Source/Kernel/",job_symbols) ||
                 FunctionBinding(name,fun,DiskHeaders::bindings,"FL:::/Doc/Source/Kernel/BlkDev/",disk_symbols) ||
                 FunctionBinding(name,fun,DiskHeaders::checks,"FL:::/Adam/ABlkDev/",disk_symbols) ||
@@ -1741,6 +1715,7 @@ private:
                              FileManagerHeaders::Alias(vm,*boot_symbols,name,var,fm_symbols) ||
                              ReportHeaders::ProfileAlias(vm,*boot_symbols,name,var,report_symbols) ||
                              GlobalHeaders::Alias(vm,*boot_symbols,name,var,global_symbols) ||
+                             GodHeaders::SongTable(vm,*boot_symbols,name,var,god_symbols) ||
                              ProcessorHeaders::Alias(vm,*boot_symbols,name,var,processor_symbols);
             const bool from_source = var[3] && !registry && !bound &&
                                      name!="music" && name!="scrncast";
@@ -1892,6 +1867,8 @@ private:
               } else if (link.starts_with(FileManagerHeaders::source)) {
                 Check(uint32_t(def[2])==HTT_DEFINE_STR && !def[9] && def[10]==UINT64_MAX,"Invalid file manager define");
                 FileManagerHeaders::Define(name,link,help,value,fm_symbols);
+              } else if (link.starts_with(GodHeaders::song)) {
+                GodHeaders::Duration(def,name,link,help,value,god_symbols);
               } else if (name=="PCI_DEV_FILE") {
                 ProcessorHeaders::DeviceFile(def,link,help,value,processor_symbols);
               } else if (name=="PF_ARRAY_CNT") {
