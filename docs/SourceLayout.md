@@ -10042,6 +10042,20 @@ and anchors in parsed entries. For example, the link in
 boot drive and complete path returned by `DocLinkFile` for each expected
 source. These comparisons run in batches alongside interactive link checks.
 
+Terry A. Davis's `Adam/DolDoc/DocLink.HC` uses the calling task's heap
+for ordinary file links. Only the Bible lookup in `DocLinkFile` passes
+`mem_task` to `StrNew`. The guest test
+[LinkHeapProbe.HC](../Linux/Fixtures/LinkHeapProbe.HC) passes an empty
+heap to both forms. It checks that the file path still belongs to the
+caller and that the Bible lookup raises `OutMem`.
+
+The probe also requests an existing line, the current directory, a source
+filename, an editor link and all six editor status strings on that heap.
+It installs a known source location on its own function for the two
+address lookups and restores the original metadata afterwards.
+`make test-storage-services` checks all eleven exception tags and the
+final heap and pool locks.
+
 The index covers the pinned Adam, Compiler and Kernel HolyC sources. It
 uses the Adam files already on the DVD and keeps the remaining originals
 under `/Doc/Source`. The image builders read the same list of compressed

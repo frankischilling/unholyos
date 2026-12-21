@@ -371,7 +371,12 @@ extern "C" char *DocLinkFileCpp(const char *link_st, CTask *mem_task)
     }
     break;
   case LK_BIBLE_FIND:
-    res = StrNew(BIBLE_FILENAME, MemTaskHeap(mem_task));
+    // DocLink.HC passes mem_task only for the Bible filename.
+    res=StrNew(BIBLE_FILENAME,MemTaskHeap(mem_task));
+    if (!res) {
+      Free(filename);
+      RaiseHolyC(0x6D654D74754FULL); // OutMem
+    }
     break;
   }
   Free(filename);

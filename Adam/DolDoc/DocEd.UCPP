@@ -17,10 +17,10 @@ extern "C" uint64_t ViewCpp()
 static char *EdStatusChar(CTask *mem_task, unsigned char ch)
 {
   auto *st = reinterpret_cast<char *>(MAlloc(8, MemTaskHeap(mem_task)));
-  if (st) {
-    st[0] = ch;
-    st[1] = 0;
-  }
+  if (!st)
+    RaiseHolyC(0x6D654D74754FULL); // OutMem
+  st[0]=ch;
+  st[1]=0;
   return st;
 }
 
@@ -52,8 +52,11 @@ extern "C" char *EdDollarCBCpp(CDoc *, CDocEntryBase *doc_e, CTask *mem_task)
 extern "C" char *EdMoreCBCpp(CDoc *, CDocEntryBase *doc_e, CTask *mem_task)
 {
   auto *doc = reinterpret_cast<CDoc *>(doc_e->user_data);
-  return StrNew(doc->flags & DOCF_MORE ? "More\xC4" : "\xC4\xC4\xC4\xC4\xC4",
-                MemTaskHeap(mem_task));
+  auto *st=reinterpret_cast<char *>(MAlloc(8,MemTaskHeap(mem_task)));
+  if (!st)
+    RaiseHolyC(0x6D654D74754FULL);
+  StrCpyCpp(st,doc->flags&DOCF_MORE ? "More\xC4" : "\xC4\xC4\xC4\xC4\xC4");
+  return st;
 }
 
 extern "C" char *EdDollarTypeCBCpp(CDoc *, CDocEntryBase *doc_e,
@@ -66,10 +69,10 @@ extern "C" char *EdDollarTypeCBCpp(CDoc *, CDocEntryBase *doc_e,
   else if (!src)
     src = "ERR";
   auto *st = reinterpret_cast<char *>(CAlloc(8, MemTaskHeap(mem_task)));
-  if (st) {
-    const uint64_t arg = reinterpret_cast<uintptr_t>(src);
-    StrPrintJoin(st, "%-3ts", 1, &arg);
-  }
+  if (!st)
+    RaiseHolyC(0x6D654D74754FULL);
+  const uint64_t arg=reinterpret_cast<uintptr_t>(src);
+  StrPrintJoin(st,"%-3ts",1,&arg);
   return st;
 }
 
