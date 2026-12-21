@@ -5,6 +5,7 @@
 #include "TestSpriteMesh.hpp"
 #include "TestScreenCast.hpp"
 #include "TestGodForms.hpp"
+#include "TestCompilerWarnings.hpp"
 
 #include <tuple>
 
@@ -1268,6 +1269,7 @@ inline void CCharacterGraphicsTest::RunPrograms()
       return count;
     };
     if (parser_warning) {
+      CheckParserCallers(doc);
       Check(occurrences("Duplicate type at ") == 2 &&
                 occurrences("Duplicate type at in fun 'PWType'.") == 2 &&
                 occurrences("Unnecessary parenthesis ") == 10 &&
@@ -1630,6 +1632,10 @@ inline void CCharacterGraphicsTest::RunPrograms()
       screen_file.close();
       Check(bool(screen_file), "Could not record reference text screen");
       snapshot(probe.name);
+      if (probe_name=="parser-callers") {
+        cmd("I64 dsz;U8 *dout;");
+        CheckDirectCallers(save_diagnostic("parser-callers.dd"));
+      }
       if (probe_name=="dead-label") {
         for (auto text:{"Unused label dl_unused","Unused label at in fun 'DLUnused'.",
                         "FL:B:/DL.HC,10"}) {

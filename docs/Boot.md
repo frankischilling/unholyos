@@ -8179,9 +8179,21 @@ casts. It compares the function and lexer source links. The assembly
 cases check operand size warnings for `INC` and `ADC`. Explicit wide
 branches to nearby labels trigger a short-displacement warning.
 A branch just outside that range keeps its encoding without a warning.
-`Cmp` reports seven counted warnings and no errors. `ExeFile` emits the
-same diagnostics. The probe checks the emitted instructions and still
-reads back 42 from the compiled functions.
+`Cmp` reports seven counted warnings and no errors. The saved DolDoc
+contains ten warning lines for each pass. The two operand size warnings
+end their caller lists with `&LexStmt2Bin` during `Cmp` and `CmpJoin`
+during `ExeFile`. The test checks the order of the twenty diagnostics,
+the emitted instructions and the return value of 42.
+
+`ParserCallerProbe.HC` calls `ParenWarning`, `AsmStoreNum` and `AsmResolve`
+through two HolyC functions. It checks that turning off parenthesis
+warnings suppresses the second call. A displacement of -124 warns and
+stores the result. A displacement of -129 in a one-byte branch raises
+`Compiler` and leaves the byte untouched. The saved document records
+the caller names and colors for those three warnings and the error.
+The probe then assembles a forward global branch with both `CmpBuf`
+and `ExePutS`. It checks the two different caller lists and the
+seven output bytes, including the jump over a single `NOP`.
 
 ```sh
 make -j4 test-compiler-warning
@@ -8190,6 +8202,8 @@ build/Linux/TestBoot --compiler-warning-reference qemu-system-x86_64 \
   /path/to/pinned/TOS_Distro.ISO build/compiler-warning-reference
 build/Linux/TestBoot --compiler-parser-warning-reference qemu-system-x86_64 \
   /path/to/pinned/TOS_Distro.ISO build/compiler-parser-warning-reference
+build/Linux/TestBoot --parser-callers-reference qemu-system-x86_64 \
+  /path/to/pinned/TOS_Distro.ISO build/parser-callers-reference
 ```
 
 ## Install registration

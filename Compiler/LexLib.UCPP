@@ -1,5 +1,4 @@
-#include "../Kernel/KernelB.UHPP"
-#include "CompilerA.UHPP"
+#include "CompilerB.UHPP"
 #include "Lex.UHPP"
 
 extern "C" void LexBackupLastChar(CCmpCtrl &cc)
@@ -217,8 +216,10 @@ static CMemberLst **MemberSlot(CHashClass &owner,const char *name,bool check_bas
   return link;
 }
 
+extern "C" void MemberAddHC(),PrsVarLstHC(),PrsStmtHC();
+
 static void MemberInsert(CCmpCtrl *cc,CMemberLst *member,CHashClass &owner,
-                         CMemberLst **link,bool first_local)
+                         CMemberLst **link,bool first_local,const CCmpCaller *caller)
 {
   *link=member;
   if (first_local) {
@@ -226,8 +227,11 @@ static void MemberInsert(CCmpCtrl *cc,CMemberLst *member,CHashClass &owner,
     auto **slot=MemberClassBaseSlot(member->member_class_base,owner);
     if (!*slot)
       *slot=member;
-    else if (cc && (cc->opts&OPTF_WARN_DUP_TYPES))
-      LexWarn(*cc,"Duplicate type at ");
+    else if (cc && (cc->opts&OPTF_WARN_DUP_TYPES)) {
+      // Only the indexed local declaration parser supplies no caller.
+      const CCmpCaller stmt{PrsStmtHC},vars{PrsVarLstHC,&stmt},add{MemberAddHC,&vars};
+      (caller?caller:&add)->WarnLex(*cc,"Duplicate type at ");
+    }
   } else
     member->member_class_base=nullptr;
   member->left=member->right=nullptr;
@@ -239,14 +243,20 @@ static void MemberInsert(CCmpCtrl *cc,CMemberLst *member,CHashClass &owner,
   owner.last_in_member_lst=member;
 }
 
-extern "C" void MemberAddCpp(CCmpCtrl *cc,CMemberLst *member,CHashClass *owner,
-                             int64_t mode)
+void MemberAddLinked(CCmpCtrl *cc,CMemberLst *member,CHashClass *owner,int64_t mode,
+                     const CCmpCaller &caller)
 {
   constexpr int PRS1B_LOCAL_VAR=1;
   auto **link=MemberSlot(*owner,member->str,true);
   if (!link)
     LexExceptCpp(*cc,"Duplicate member at ");
-  MemberInsert(cc,member,*owner,link,mode==PRS1B_LOCAL_VAR);
+  MemberInsert(cc,member,*owner,link,mode==PRS1B_LOCAL_VAR,&caller);
+}
+
+extern "C" void MemberAddCpp(CCmpCtrl *cc,CMemberLst *member,CHashClass *owner,
+                             int64_t mode)
+{
+  MemberAddLinked(cc,member,owner,mode,CCmpCaller::Adapter(__builtin_frame_address(0)));
 }
 
 extern "C" CMemberLst *MemberLstNewCpp(int64_t reg)
@@ -275,7 +285,7 @@ CMemberLst *MemberAdd(CHashClass &owner,const char *name,CHashClass &cls,
   member->size=cls.size;
   member->dim.cnt=member->dim.total_cnt=1;
   member->offset=offset;
-  MemberInsert(state?&state->cc:nullptr,member,owner,link,first_local);
+  MemberInsert(state?&state->cc:nullptr,member,owner,link,first_local,nullptr);
   ++owner.member_cnt;
   return member;
 }

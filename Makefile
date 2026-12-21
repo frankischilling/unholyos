@@ -507,7 +507,8 @@ TIME_CLOCK_PROBE := Linux/Fixtures/TimeClockProbe.HC Linux/Fixtures/TimeClockInp
 STARTUP_TEST_ISO := $(BUILD)/unholyos-startup-test.iso
 COMPILER_WARNING_PROBES := Linux/Fixtures/CompilerWarningProbe.HC \
 	Linux/Fixtures/ForwardTypeWarningProbe.HC Linux/Fixtures/HeaderWarningProbe.HC \
-	Linux/Fixtures/LocalWarningProbe.HC Linux/Fixtures/ParserWarningProbe.HC
+	Linux/Fixtures/LocalWarningProbe.HC Linux/Fixtures/ParserWarningProbe.HC \
+	Linux/Fixtures/ParserCallerProbe.HC
 COMPILER_WARNING_TEST_ISO := $(BUILD)/compiler-warning-test.iso
 MEMORY_DUMP_PROBE := Linux/Fixtures/MemoryDumpProbe.HC
 MEMORY_DUMP_TEST_ISO := $(BUILD)/memory-dump-test.iso
@@ -1641,6 +1642,7 @@ test: test-compiler-warning
 .PHONY: test-compiler-parser-warning
 test-compiler-parser-warning: $(COMPILER_WARNING_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --compiler-parser-warning "$(QEMU)" $(COMPILER_WARNING_TEST_ISO)
+	$(BOOT_TEST) --parser-callers "$(QEMU)" $(COMPILER_WARNING_TEST_ISO)
 
 test: test-compiler-parser-warning
 

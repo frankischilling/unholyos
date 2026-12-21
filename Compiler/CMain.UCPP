@@ -509,11 +509,11 @@ static CBinFile *AOTBinMake(CAOTABI &res)
 }
 
 extern "C" void CmpJoinBodyHC();
-extern "C" void AOTGlblsResolveCpp(CCmpCtrl &cc,CAOTABI &aot);
+extern "C" void CmpJoinHC(),CmpBufHC(),AOTGlblsResolveHC();
 
 // The HolyC adapter gives the whole parse one exception frame. Assembly
 // callers keep their own frame and can inspect an unfinished block.
-extern "C" void CmpJoinBodyCpp(CCmpCtrl &cc,int64_t flags)
+extern "C" void CmpJoinBodyCpp(CCmpCtrl &cc,int64_t flags,const CCmpCaller &caller)
 {
   auto &res=*reinterpret_cast<CAOTABI *>(cc.aot);
   if (flags&CMPF_LEX_FIRST)
@@ -535,8 +535,8 @@ extern "C" void CmpJoinBodyCpp(CCmpCtrl &cc,int64_t flags)
         break;
     }
   } else
-    PrsStmtCpp(cc,0,nullptr,flags);
-  AOTGlblsResolveCpp(cc,res);
+    PrsStmtRetained(cc,0,nullptr,flags,nullptr,&caller);
+  AOTGlblsResolveLinked(cc,res,{AOTGlblsResolveHC,&caller});
 }
 
 static void CmpJoinResult(CCmpCtrl &cc,CAOTABI &res)
@@ -604,8 +604,8 @@ static void CmpJoinAbort(CCmpCtrl &cc,CAOTCtrl &ctrl,CAOTABI &res,
   Free(&res);
 }
 
-extern "C" CAOTABI *CmpJoinCpp(CCmpCtrl &cc,int64_t flags,const char *map_name,
-                               uint8_t mapfile_drv_let)
+CAOTABI *CmpJoinLinked(CCmpCtrl &cc,int64_t flags,const char *map_name,
+                       uint8_t mapfile_drv_let,const CCmpCaller &caller)
 {
   auto *task=CurrentTask();
   auto *heap=task->data_heap;
@@ -642,11 +642,12 @@ extern "C" CAOTABI *CmpJoinCpp(CCmpCtrl &cc,int64_t flags,const char *map_name,
   htc.fun=nullptr;
   bool okay=true;
   if (flags&CMPF_ASM_BLK)
-    CmpJoinBodyCpp(cc,flags);
+    CmpJoinBodyCpp(cc,flags,caller);
   else {
     uint64_t result;
-    okay=CallHolyC2Checked(reinterpret_cast<uintptr_t>(CmpJoinBodyHC),
-                           reinterpret_cast<uintptr_t>(&cc),flags,&result);
+    okay=CallHolyC3Checked(reinterpret_cast<uintptr_t>(CmpJoinBodyHC),
+                           reinterpret_cast<uintptr_t>(&cc),flags,
+                           reinterpret_cast<uintptr_t>(&caller),&result);
     if (!okay) {
       if (task->except_ch!=COMPILER_ERROR)
         RethrowHolyC();
@@ -677,6 +678,13 @@ extern "C" CAOTABI *CmpJoinCpp(CCmpCtrl &cc,int64_t flags,const char *map_name,
   return res;
 }
 
+extern "C" CAOTABI *CmpJoinCpp(CCmpCtrl &cc,int64_t flags,const char *map_name,
+                               uint8_t mapfile_drv_let)
+{
+  return CmpJoinLinked(cc,flags,map_name,mapfile_drv_let,
+                       CCmpCaller::Adapter(__builtin_frame_address(0)));
+}
+
 extern "C" CAOTABI *CmpBufCpp(const char *buf,const char *map_name,int64_t *error_cnt,
                               int64_t *warning_cnt,uint8_t mapfile_drv_let)
 {
@@ -684,7 +692,8 @@ extern "C" CAOTABI *CmpBufCpp(const char *buf,const char *map_name,int64_t *erro
   PrsMemory(cc);
   cc->flags|=CCF_AOT_COMPILE;
   QueIns(*cc,*CurrentTask()->last_cc);
-  auto *res=CmpJoinCpp(*cc,CMPF_LEX_FIRST,map_name,mapfile_drv_let);
+  const CCmpCaller caller{CmpBufHC};
+  auto *res=CmpJoinLinked(*cc,CMPF_LEX_FIRST,map_name,mapfile_drv_let,{CmpJoinHC,&caller});
   if (error_cnt)
     *error_cnt=cc->error_cnt;
   if (warning_cnt)

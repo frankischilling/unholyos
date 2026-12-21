@@ -1,8 +1,7 @@
-#include "../Kernel/KernelB.UHPP"
-#include "CompilerA.UHPP"
+#include "CompilerB.UHPP"
 
-extern "C" void PrintErrCpp(const char *fmt,int64_t argc,const uint64_t *argv,
-                            const uintptr_t *frame);
+extern "C" void AsmResolveHC(),AOTLocalsResolveHC(),AOTGlblsResolveHC();
+extern "C" void PrsAsmBlkHC(),PrsStmtHC(),CmpJoinHC(),CmpBufHC();
 
 static CAOTImportExport *AsmImportExportNew(CCmpCtrl &cc,size_t rip,uint8_t type)
 {
@@ -13,26 +12,38 @@ static CAOTImportExport *AsmImportExportNew(CCmpCtrl &cc,size_t rip,uint8_t type
 }
 
 static bool AsmBranchCheck(int64_t delta,unsigned width,bool deferred,bool U8_avail,
-                           uint64_t line_num,const char *scope,const char *label)
+                           uint64_t line_num,const char *scope,const char *label,
+                           const CCmpCaller *caller,void (*join_caller)()=nullptr)
 {
   // Asm.HC checks known I32 offsets. AsmResolve.HC truncates deferred ones.
-  if (!(deferred && width==4) && !AsmBranchFits(delta,width)) {
+  const bool fits=(deferred && width==4) || AsmBranchFits(delta,width);
+  if (fits && !(U8_avail && width>1 && AsmShortDisp(delta)))
+    return true;
+
+  // Indexed fixups run after the block parser has returned. Global
+  // references survive until CmpJoin finishes the entire project.
+  const CCmpCaller stmt{PrsStmtHC},block{PrsAsmBlkHC,&stmt};
+  const CCmpCaller outer{join_caller},join{CmpJoinHC,&outer};
+  const CCmpCaller resolve=join_caller ? CCmpCaller{AOTGlblsResolveHC,&join}
+                                       : CCmpCaller{AOTLocalsResolveHC,&block};
+  const CCmpCaller indexed{AsmResolveHC,&resolve};
+  if (!caller)
+    caller=&indexed;
+  if (!fits) {
     const uint64_t args[]{line_num,reinterpret_cast<uintptr_t>(label)};
-    PrintErrCpp("Branch out of range at line:%04d %s\n",2,args,nullptr);
+    caller->Error("Branch out of range at line:%04d %s\n",2,args);
     return false;
   }
-  if (U8_avail && width>1 && AsmShortDisp(delta)) {
-    const uint64_t args[]{line_num,reinterpret_cast<uintptr_t>(scope),
-                          reinterpret_cast<uintptr_t>(label)};
-    PrintWarnCpp("could use I8 displacement at line:%04d %s %s\n",3,args,nullptr);
-  }
+  const uint64_t args[]{line_num,reinterpret_cast<uintptr_t>(scope),
+                        reinterpret_cast<uintptr_t>(label)};
+  caller->Warn("could use I8 displacement at line:%04d %s %s\n",3,args);
   return true;
 }
 
 // Compiler/AsmResolve.HC evaluates a deferred HolyC expression before
 // choosing the relocation and truncating it to the operand's width.
-extern "C" void AsmResolveCpp(CCmpCtrl &cc,CAsmUnresolvedRef &ref,
-                              const char *label,uint8_t undefined)
+static void AsmResolve(CCmpCtrl &cc,CAsmUnresolvedRef &ref,const char *label,
+                       uint8_t undefined,const CCmpCaller &caller)
 {
   auto value=CallHolyC0(ref.machine_code);
   const unsigned width=ref.type<IET_REL_I16 ? 1 : ref.type<IET_REL_I32 ? 2 :
@@ -48,10 +59,17 @@ extern "C" void AsmResolveCpp(CCmpCtrl &cc,CAsmUnresolvedRef &ref,
     }
   } else if (!(ref.type&IEF_IMM_NOT_REL)) {
     value-=ref.rel_rip;
-    if (!AsmBranchCheck(value,width,true,ref.U8_avail,ref.line_num,cc.aotc->last_label,label))
+    if (!AsmBranchCheck(value,width,true,ref.U8_avail,ref.line_num,
+                        cc.aotc->last_label,label,&caller))
       LexExceptCpp(cc,nullptr);
   }
   AOTPatch(*cc.aotc,ref.rip,value,width);
+}
+
+extern "C" void AsmResolveCpp(CCmpCtrl &cc,CAsmUnresolvedRef &ref,
+                              const char *label,uint8_t undefined)
+{
+  AsmResolve(cc,ref,label,undefined,CCmpCaller::Adapter(__builtin_frame_address(0)));
 }
 
 static void AsmUnresolvedDel(CAsmUnresolvedRef *ref)
@@ -74,7 +92,7 @@ void AsmUnresolvedListDel(CAsmUnresolvedRef *ref)
   }
 }
 
-extern "C" void AOTLocalsResolveCpp(CCmpCtrl &cc)
+void AOTLocalsResolveLinked(CCmpCtrl &cc,const CCmpCaller &caller)
 {
   auto &ctrl=*cc.aotc;
   const char *label=nullptr;
@@ -84,12 +102,12 @@ extern "C" void AOTLocalsResolveCpp(CCmpCtrl &cc)
       if (entry.type&HTF_UNRESOLVED) {
         const uint64_t args[]{uint64_t(ref->line_num),reinterpret_cast<uintptr_t>(ctrl.last_label),
                               reinterpret_cast<uintptr_t>(entry.str)};
-        PrintErrCpp("Undefined sym at line:%04d %s %s\n",3,args,nullptr);
+        caller.Error("Undefined sym at line:%04d %s %s\n",3,args);
         LexExceptCpp(cc,nullptr);
       }
       label=entry.str;
     }
-    AsmResolveCpp(cc,*ref,label,false);
+    AsmResolve(cc,*ref,label,false,{AsmResolveHC,&caller});
     ctrl.local_unresolved=ref->next;
     AsmUnresolvedDel(ref);
   }
@@ -104,7 +122,12 @@ extern "C" void AOTLocalsResolveCpp(CCmpCtrl &cc)
   locals->next=htc.glbl_hash_table;
 }
 
-extern "C" void AOTGlblsResolveCpp(CCmpCtrl &cc,CAOTABI &aot)
+extern "C" void AOTLocalsResolveCpp(CCmpCtrl &cc)
+{
+  AOTLocalsResolveLinked(cc,CCmpCaller::Adapter(__builtin_frame_address(0)));
+}
+
+void AOTGlblsResolveLinked(CCmpCtrl &cc,CAOTABI &aot,const CCmpCaller &caller)
 {
   auto &ctrl=*cc.aotc;
   while (auto *ref=ctrl.glbl_unresolved) {
@@ -129,18 +152,18 @@ extern "C" void AOTGlblsResolveCpp(CCmpCtrl &cc,CAOTABI &aot)
       const uint64_t args[]{uint64_t(ref->line_num),reinterpret_cast<uintptr_t>(entry.str)};
       if (!(entry.type&HTF_IMPORT)) {
         if (!cc.htc.local_var_lst) {
-          PrintErrCpp("Undefined sym at line:%04d %s\n",2,args,nullptr);
+          caller.Error("Undefined sym at line:%04d %s\n",2,args);
           LexExceptCpp(cc,nullptr);
         }
         entry.type|=HTF_GOTO_LABEL;
         ++entry.use_cnt;
       } else if (undefined) {
-        PrintErrCpp("Two imports in same expression not allowed at line:%04d %s\n",2,args,nullptr);
+        caller.Error("Two imports in same expression not allowed at line:%04d %s\n",2,args);
         LexExceptCpp(cc,nullptr);
       }
       undefined=true;
     }
-    AsmResolveCpp(cc,*ref,label,undefined);
+    AsmResolve(cc,*ref,label,undefined,{AsmResolveHC,&caller});
     ctrl.glbl_unresolved=ref->next;
     AsmUnresolvedDel(ref);
   }
@@ -161,7 +184,7 @@ extern "C" void AOTGlblsResolveCpp(CCmpCtrl &cc,CAOTABI &aot)
       } else if (entry->type&(HTF_EXPORT|HTF_RESOLVE)) {
         if (entry->type&HTF_UNRESOLVED) {
           const uint64_t arg=reinterpret_cast<uintptr_t>(entry->str);
-          PrintErrCpp("Undefined sym at %s\n",1,&arg,nullptr);
+          caller.Error("Undefined sym at %s\n",1,&arg);
           LexExceptCpp(cc,nullptr);
         }
         auto *fun=reinterpret_cast<CHashFun *>(entry);
@@ -184,6 +207,11 @@ extern "C" void AOTGlblsResolveCpp(CCmpCtrl &cc,CAOTABI &aot)
         }
       }
     }
+}
+
+extern "C" void AOTGlblsResolveCpp(CCmpCtrl &cc,CAOTABI &aot)
+{
+  AOTGlblsResolveLinked(cc,aot,CCmpCaller::Adapter(__builtin_frame_address(0)));
 }
 
 extern "C" void AsmUnresolvedAddCpp(CCmpCtrl &cc,uint8_t *machine_code,int64_t type,
@@ -333,7 +361,8 @@ static bool AsmResolveNames(const CCmpCtrl &cc,CAOT &aot,CAsmValue &value,
   if (!missing)
     return true;
   const uint64_t args[]{line_num,reinterpret_cast<uintptr_t>(missing)};
-  PrintErrCpp("Undefined sym at line:%04d %s\n",2,args,nullptr);
+  const CCmpCaller buf{CmpBufHC},join{CmpJoinHC,&buf};
+  CCmpCaller{AOTGlblsResolveHC,&join}.Error("Undefined sym at line:%04d %s\n",2,args);
   return false;
 }
 
@@ -433,7 +462,7 @@ static bool AsmPrepareDeferred(CCmpState &state,CAOT *aot,CCodeCtrl *coc,
 static bool AsmWriteValue(CAOT *aot,CAsmValue value,size_t rip,unsigned width,
                           bool relative,uint8_t *dest,uintptr_t base,
                           size_t line_num,const char *label,
-                          bool short_form,const char *scope_label,bool deferred)
+                          bool short_form,const char *scope_label,bool deferred,bool global)
 {
   if (relative) {
     value.num-=rip+width;
@@ -450,7 +479,9 @@ static bool AsmWriteValue(CAOT *aot,CAsmValue value,size_t rip,unsigned width,
         !AOTRelAdd(*aot,rip,nullptr,nullptr,IET_ABS_ADDR,0,width))
       return false;
   }
-  if (relative && !AsmBranchCheck(value.num,width,deferred,short_form,line_num,scope_label,label))
+  if (relative && !AsmBranchCheck(value.num,width,deferred,short_form,line_num,
+                                  scope_label,label,nullptr,
+                                  global ? (aot ? CmpBufHC : PrsStmtHC) : nullptr))
     return false;
   AsmWriteField(dest,value.num,width);
   return true;
@@ -526,7 +557,7 @@ bool AsmResolve(CCmpState &state,CAOT *aot,CCodeCtrl *coc,size_t origin,
     return AOTAsmRefAdd(*aot,fix,rip,value,plus_ref,minus_ref);
   return AsmWriteValue(aot,value,rip,fix.width,fix.relative,dest+fix.offset,
                        base,fix.line_num,symbol ? symbol->name : "",
-                       fix.short_form,fix.scope_label,fix.deferred);
+                       fix.short_form,fix.scope_label,fix.deferred,symbol && !symbol->scope);
 }
 
 bool AOTAsmBind(CAOT &aot,CAOTSegment &block)
@@ -560,7 +591,7 @@ bool AOTGlblsResolve(CCmpState &state,CAOT &aot)
         !AsmResolveNames(cc,aot,value,ref->plus,ref->minus,ref->line_num) ||
         !AsmWriteValue(&aot,value,ref->rip,ref->width,ref->relative,bytes,
                        0,ref->line_num,ref->plus ? ref->plus : ref->minus,
-                       ref->short_form,aot.asm_last_label,true))
+                       ref->short_form,aot.asm_last_label,true,true))
       return false;
     AOTCopy(ref->dest,ref->rip,bytes,ref->width);
   }

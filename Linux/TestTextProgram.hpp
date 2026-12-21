@@ -231,7 +231,8 @@ static int TestAsmGrammar(int argc,char **argv,bool reference)
 
 static bool IsLexQueryProbe(std::string_view mode)
 {
-  return mode == "--member-list-reference" || mode == "--lex-stream-reference" ||
+  return mode == "--parser-callers" || mode == "--parser-callers-reference" ||
+         mode == "--member-list-reference" || mode == "--lex-stream-reference" ||
          mode == "--prs-lib-reference" || mode == "--aot-blocks-reference" ||
          mode == "--aot-blocks-module-reference" ||
          mode == "--call-registers-reference" ||
@@ -293,6 +294,11 @@ static bool IsLexQueryProbe(std::string_view mode)
 static int TestLexQueryProbe(int argc, char **argv, std::string_view mode)
 {
   const bool reference = mode.ends_with("-reference");
+  if (mode=="--parser-callers" || mode=="--parser-callers-reference") {
+    constexpr CTextProbe probe{"parser-callers","/ParserCallerProbe.HC","","Parser callers ",
+                               "DONE","Parser callers 1F DONE\n",compiler_exception,true};
+    return TestTextProgram(argc,argv,reference,probe);
+  }
   if (mode=="--member-list-reference")
     return TestTextProgram(argc,argv,true,member_list_probe);
   if (mode=="--lex-stream-reference")
