@@ -201,7 +201,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--scroll-bars" || mode == "--scroll-bars-reference" ||
       mode == "--raw-graphics-demos" || mode == "--raw-graphics-demos-reference" ||
       mode == "--distro-boot" || mode == "--distro-hd-boot" || mode == "--supplemental-install" ||
-      mode == "--neofetch" || mode == "--neofetch-reference" ||
+      mode == "--neofetch" || mode == "--neofetch-reference" || mode == "--elijah" ||
       mode == "--atapi-retry-read" || mode == "--atapi-retry-read-reference" ||
       mode == "--distro-boot-reference" || mode.starts_with("--ring3-demo") ||
       mode == "--stack-grow-demo" || mode == "--stack-grow-demo-reference" ||

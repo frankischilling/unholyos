@@ -389,6 +389,12 @@ test-neofetch-reference: $(BOOT_TEST)
 
 test: test-neofetch
 
+.PHONY: test-elijah
+test-elijah: $(ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --elijah "$(QEMU)" $(ISO) $(BUILD)/elijah
+
+test: test-elijah
+
 .PHONY: test-supplemental-hymns-hd
 test-supplemental-hymns-hd: $(HDD_IMAGE) $(BOOT_TEST)
 	$(BOOT_TEST) --supplemental-hymns-hd "$(QEMU)" $(HDD_IMAGE) $(BUILD)/supplemental-hymns-hd
