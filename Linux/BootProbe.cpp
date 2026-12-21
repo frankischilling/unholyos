@@ -236,7 +236,6 @@ void BootOpcodeResourceReport(const CDrv &dvd)
 
   auto &task = *CurrentTask();
   auto *heap = adam_task->data_heap;
-  // RedSeaISO also uses a temporary drive without registering a drive letter.
   CBlkDev bd{};
   CDrv ram{};
   bd.type = BDT_RAM;
@@ -257,6 +256,10 @@ void BootOpcodeResourceReport(const CDrv &dvd)
   auto *drive = task.cur_dv;
   auto *dir = task.cur_dir;
   const auto boot = blkdev.boot_drv_let;
+  // AsmHashLoad reads through the drive map. Save the unused slot too,
+  // since it can point to a drive record without a valid signature.
+  auto *saved=blkdev.let_to_drv[letter-'A'];
+  blkdev.let_to_drv[letter-'A']=&ram;
   char cwd[] = "/Home";
   task.cur_dv = &ram;
   task.cur_dir = cwd;
@@ -288,6 +291,7 @@ void BootOpcodeResourceReport(const CDrv &dvd)
   blkdev.boot_drv_let = boot;
   task.cur_dv = drive;
   task.cur_dir = dir;
+  blkdev.let_to_drv[letter-'A']=saved;
   Free(bd.RAM_dsk);
   BootHexLine("opcode resource checks ",
               uint64_t(missing) | (uint64_t(loaded)<<1) | (uint64_t(cached)<<2));
