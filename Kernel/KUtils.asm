@@ -440,7 +440,7 @@ EXTERN WebCamStartCpp,WebCamReadCpp,WebCamStopCpp
 GLOBAL WebCamStartHC,WebCamReadHC,WebCamStopHC
 EXTERN ISightPreviewCpp
 GLOBAL ISightPreviewHC
-EXTERN CompressBufCpp,ExpandBufCpp
+EXTERN CompressBufFromHolyC,ExpandBufCpp
 EXTERN ArcCompressBufCpp,ArcFinishCompressionCpp,ArcExpandBufCpp,ArcCtrlNewCpp,ArcCtrlDelCpp
 EXTERN RedSeaISOCpp,RedSeaISO9660Cpp
 EXTERN YorNCpp,StrPrintFlagsCpp,GetOutOfDollarCpp,AreYouSureCpp
@@ -894,7 +894,7 @@ HOLYC_CPP FBlkWriteHC,FBlkWriteGuestCpp,4
 HOLYC_CPP FileAttrHC,FileAttrCpp,2
 HOLYC_CPP CopySingleHC,CopySingleCpp,2
 HOLYC_CPP DelHC,DelGuestCpp,4
-HOLYC_CPP CompressBufHC,CompressBufCpp,3
+HOLYC_CPP CompressBufHC,CompressBufFromHolyC,3
 HOLYC_CPP ExpandBufHC,ExpandBufCpp,2
 HOLYC_CPP ArcCompressBufHC,ArcCompressBufCpp,1
 HOLYC_CPP ArcFinishCompressionHC,ArcFinishCompressionCpp,1,1
