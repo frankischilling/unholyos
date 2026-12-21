@@ -584,7 +584,7 @@ constexpr std::string_view define_entry_exceptions[]{"UndefDef"};
 constexpr std::string_view lex_compiler_exception[]{"Compiler"};
 constexpr std::string_view heap_exhaust_exceptions[]{"OutMem","OutMem","OutMem","OutMem","OutMem","OutMem"};
 constexpr std::string_view print_heap_exceptions[]{
-    "OutMem","OutMem","StrPrint","StrPrint","OutMem"};
+    "OutMem","OutMem","StrPrint","StrPrint","StrPrint","OutMem"};
 constexpr std::string_view hash_heap_exceptions[]{
     "OutMem","OutMem","OutMem","OutMem","OutMem","OutMem","OutMem","OutMem"};
 constexpr std::string_view collection_exceptions[]{
@@ -670,7 +670,7 @@ constexpr CTextProbe processor_services_probes[]{
     {"hash-heap","/HashHeapProbe.HC","/HashHeapProbe.BIN.Z",
      "Hash heap ","DONE","Hash heap 3FFF DONE\n",hash_heap_exceptions},
     {"print-heap","/PrintHeapProbe.HC","/PrintHeapProbe.BIN.Z",
-     "Print heap ","DONE","Print heap 1FF DONE\n",print_heap_exceptions},
+     "Print heap ","DONE","Print heap 3FF DONE\n",print_heap_exceptions},
     {"memory-report", "/MemoryReportProbe.HC", "/MemoryReportProbe.BIN.Z",
      "Memory report ", "DONE", "Memory report FF DONE\n"},
     {"ode-imports", "/ODEImportProbe.HC", "/ODEImportProbe.BIN.Z",
@@ -811,7 +811,7 @@ constexpr CTextProbe processor_services_reference_probes[]{
     {"hash-heap","/HashHeapProbe.HC","",
      "Hash heap ","DONE","Hash heap 3FFF DONE\n",hash_heap_exceptions},
     {"print-heap","/PrintHeapProbe.HC","",
-     "Print heap ","DONE","Print heap 1FF DONE\n",print_heap_exceptions},
+     "Print heap ","DONE","Print heap 3FF DONE\n",print_heap_exceptions},
     {"memory-report", "/MemoryReportProbe.HC", "", "Memory report ", "DONE",
      "Memory report FF DONE\n"},
     {"prompt-compiler", "/PromptCompilerProbe.HC", "",

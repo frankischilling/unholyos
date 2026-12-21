@@ -10368,6 +10368,15 @@ storage retained after a missing value, a missing width and a failed
 buffer expansion. Both probes run under `make test-processor-services`
 as source and as compiled modules.
 
+`Compiler/CMisc.HC::StreamPrint` formats its arguments before checking
+for an active `#exe` block. With no block, a missing value still raises
+`StrPrint`. A successful append uses `MStrPrint("%s%s",...)` to make a
+copy sized for the joined text. The startup test checks the heap after
+each compiler error. A syntax error retains nothing. The direct and
+nested `StreamPrint` failures each retain 144 bytes plus a 16-byte
+allocation header. Recovery and range formatting leave both heap
+totals unchanged.
+
 `Kernel/Mem/MAllocFree.UCPP` exposes `AMAlloc`, `AMAllocIdent`,
 `MAllocIdent`, `MAllocAligned` and `CAllocAligned` under their HolyC
 signatures. The Adam wrappers use Adam's data heap. Both aligned calls

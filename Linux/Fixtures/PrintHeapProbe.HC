@@ -64,6 +64,16 @@ U0 PrintHeapProbe()
   used=hc->used_u8s;
   try {
     Fs->data_heap=hc;
+    StreamPrint("%d");
+    Fs->data_heap=save;
+  } catch {
+    Fs->data_heap=save;
+    if (Fs->except_ch=='StrPrint' && hc->used_u8s==used+160) bits|=512;
+    Fs->catch_except=TRUE;
+  }
+  used=hc->used_u8s;
+  try {
+    Fs->data_heap=hc;
     StrPrint(NULL,"%65536s","a");
     Fs->data_heap=save;
   } catch {
