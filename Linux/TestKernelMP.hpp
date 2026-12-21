@@ -1,5 +1,7 @@
 #pragma once
 
+#include "TestMPVector.hpp"
+
 static int TestKernelMP(const char *qemu,const fs::path &image,
                         std::string_view profile,const fs::path &dir,
                         bool reference)
@@ -32,6 +34,14 @@ static int TestKernelMP(const char *qemu,const fs::path &image,
     test.cmd(R"("AP lock %s %d\n","ready",Bt(&mp_cnt_lock,0);)");
     const char *lock=no_mp?"AP lock ready 0":"AP lock ready 1";
     test.wait_text(lock);
+    if (!no_mp) {
+      CheckMPVector([&]<size_t N>(uint64_t address,std::array<uint8_t,N> &bytes) {
+        const auto data=ReadPhysical<N>(vm,address,'b');
+        std::copy(data.begin(),data.end(),bytes.begin());
+      });
+      test.cmd(R"("AP vector %s %s\n","end",Define("DD_MP_VECT_END");)");
+      test.wait_text("AP vector end 00097030");
+    }
     std::cout<<expected<<'\n'<<lock<<'\n';
     vm.Quit();
     return 0;

@@ -8,23 +8,27 @@ SECTION .text
 ALIGN 16
 BITS 16
 
-; Core 0 copies this part to the SIPI page and supplies the live GDT pointer.
+; Core0StartMP copies this template to the SIPI page and fills ap_gdt_ptr.
 COREAP_16BIT_INIT:
 	JMP	SHORT COREAP_START
 	ALIGN	4,DB 0x90
 AP_GDT_PTR:
-	DW	0
+	DW	(8+2*MP_PROCESSORS_NUM)*16-1	; sizeof(CGDT)-1
 	DQ	0
 COREAP_START:
 	CLI
 	WBINVD
 	MOV	AX,MP_VECT_ADDR>>4
-	MOV	DS,AX
-	O32 LGDT [AP_GDT_PTR-COREAP_16BIT_INIT]
+	; Preserve the operand and address prefixes emitted by the HolyC assembler.
+	O32 MOV	DS,AX
+	O32 A32 LGDT [AP_GDT_PTR-COREAP_16BIT_INIT]
 	MOV	EAX,SYS_START_CR0
 	MOV	CR0,EAX
 	JMP	DWORD GDT_CS32:AP_32BIT_INIT
 COREAP_16BIT_INIT_END:
+%if AP_GDT_PTR-COREAP_16BIT_INIT != 4 || COREAP_16BIT_INIT_END-COREAP_16BIT_INIT != 49
+	%error "Invalid CAP16BitInit layout or startup vector length"
+%endif
 
 BITS 32
 AP_32BIT_INIT:

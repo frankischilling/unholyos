@@ -1642,7 +1642,12 @@ checks free partial stacks and the idle task on failure.
 
 `Kernel/MultiProc.asm` follows `COREAP_16BIT_INIT` and `AP_32BIT_INIT`
 in `Kernel/MultiProc.HC`. Core 0 copies the real-mode entry to
-`0x97000`, supplies the live GDT pointer, and sends INIT and two SIPIs.
+`0x97000`, copies the ten bytes of `SYS_GDT_PTR` into `CAP16BitInit`,
+and sends INIT and two SIPIs when CPUID reports a local APIC.
+The 16-bit code keeps the operand-size prefix on `MOV DS,AX` and the
+32-bit address and operand sizes on `LGDT`. The last byte of the far
+jump is at `0x97030`. Its destination is the linked `AP_32BIT_INIT`
+in each kernel.
 Secondary CPUs reserve a slot in the startup count before moving to
 their own `CCPU.start_stk` and entering long mode. Core 0 clears these
 slots before the startup interrupts. `CPUStructFill` then initializes

@@ -53,6 +53,24 @@ starting it. Answer **No** to the installation and tour prompts for a
 live session. The [catalog](GameCatalog.md) lists the programs and the
 [reference notes](ScheduledFrames.md) identify the DVD and source revision.
 
+### Check multicore startup
+
+New machines default to one CPU. Set `VMWARE_CPUS` when creating either
+DVD or the hard drive. The kernel supports up to 128 CPUs, subject to
+Workstation and host limits. Choose a fresh directory for each CPU count.
+An explicit count also checks the setting before reusing an existing VM.
+
+```sh
+make run-vmware VMWARE_DIR=VMs/four VMWARE_CPUS=4
+make run-vmware-reference VMWARE_DIR=VMs/four VMWARE_CPUS=4 TEMPLEOS_REFERENCE_ISO=/path/to/TOS_Distro.ISO
+```
+
+Once both desktops have started, leave the VMs running and run
+`make test-vmware-mp VMWARE_DIR=VMs/four VMWARE_CPUS=4`. The test reads
+the flat 1 GiB `.vmem` files in the DVD directories. It checks the copied
+startup instructions, the far jump into each kernel, the processor count,
+the CPU records and the task-state descriptors in the GDT.
+
 ## Keep files on C
 
 ```sh
