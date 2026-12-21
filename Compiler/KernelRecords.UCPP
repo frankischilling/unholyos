@@ -136,7 +136,7 @@ static bool CmpRuntimeData(CHashTable *table)
       {"sys_pci_services","SYS_PCI_SERVICES"}};
   for (const auto &entry:u32_globals) {
     auto *addr=reinterpret_cast<void *>(CmpSysExport(entry.symbol));
-    if (!addr || !CmpKernelGlobal(table,entry.name,u32,addr,0,nullptr,entry.symbol))
+    if (!addr || !CmpKernelAlias(table,entry.name,u32,addr,nullptr,true))
       return false;
   }
   static constexpr struct { const char *name,*symbol; } boot[]{

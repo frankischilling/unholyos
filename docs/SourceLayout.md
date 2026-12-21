@@ -10395,6 +10395,26 @@ The compiler publishes the typed `adam_task` pointer as declared in
 in Terry A. Davis's `Adam/DevInfo.HC`. The database conversion
 utility is commented out in the reference.
 
+HolyC can call both private lookup functions before including the source.
+`PCILookUpSingle` takes a document, two signed 64-bit IDs and two string
+output pointers. The returned strings belong to Adam's heap, including
+each copy of `Unknown`. The C++ reader checks the first four bytes of a
+text entry and stops at the first nonhex digit, as `Str2I64` does after
+the original routine adds a `0x` prefix. A short entry cannot match.
+The caller's IDs retain all 64 bits, so an out-of-range ID cannot match
+the low 16 bits of a real device.
+
+The device reports and `PCI_DEV_FILE` link to the installed
+`Adam/DevInfo.HC`. The seven configuration calls, `FarCall32`, its
+registers and `sys_pci_services` link to `Doc/Source/Kernel/PCIBIOS.HC.Z`.
+`sys_PCIBIOS_service_dir` points to its declaration in `Kernel/KernelC.HH`.
+The registers alias the same storage as their assembly labels.
+[PCILookupProbe.HC](../Linux/Fixtures/PCILookupProbe.HC) checks the
+field parser, vendor boundaries, the installed database and queue reuse.
+The DolDoc test also opens the two lookup implementations in
+`Adam/DevInfo.UCPP`, the word reader in `Kernel/PCIBIOS.UCPP` and
+the register storage in `Kernel/PCIBIOS.asm`.
+
 The distribution also carries Terry A. Davis's original `Adam/DevInfo.HC`
 from TempleOS commit `c26482bb6ad3f80106d28504ec5db3c6a360732c`.
 Its 5,457 bytes have SHA-256 `362aff99e1e7513bf7113e7cb482a9e0d7e334762a680babdd54e92e47d39052`.

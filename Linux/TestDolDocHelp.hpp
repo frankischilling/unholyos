@@ -362,7 +362,18 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:lex_zeros","Compiler/Lex.UCPP");
   verify_source("MN:cmp_type_flags_src_code","Compiler/Lex.UCPP");
   verify_source("MN:sys_font_cyrillic","Kernel/FontCyrillic.UCPP");
-  verify_source("MN:c32_eax","Kernel/PCIBIOS.asm");
+  test.vm.ResetDeadline(90s);
+  for (const auto &entry:ProcessorHeaders::devices)
+    verify_source(std::string("MN:")+entry.name,entry.file);
+  for (const auto &entry:ProcessorHeaders::registers) {
+    const std::string path=entry.file;
+    verify_source(std::string("MN:")+entry.name,path.ends_with(".HH") ? path+".Z" : path);
+  }
+  verify_source("MN:PCI_DEV_FILE","Adam/DevInfo.HC");
+  verify_source("FF:::/Adam/DevInfo.UCPP,void PCILookUpSingle(","Adam/DevInfo.UCPP");
+  verify_source("FF:::/Adam/DevInfo.UCPP,void PCILookUpDevs(","Adam/DevInfo.UCPP");
+  verify_source("FF:::/Kernel/PCIBIOS.UCPP,uint16_t PCIReadU16(","Kernel/PCIBIOS.UCPP");
+  verify_source("FF:::/Kernel/PCIBIOS.asm,C32_EAX:","Kernel/PCIBIOS.asm");
   test.enter_setup(R"(Ed("FF:::/Compiler/Asm.UCPP,PrsAsmInstCpp");)");
   test.wait_text("bool PrsAsmInstCpp(");
   test.key("shift-esc");

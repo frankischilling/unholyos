@@ -315,8 +315,7 @@ public:
     Check(math_symbols.size()==std::size(MathHeaders::bindings),"Missing math binding");
     Check(memory_symbols.size()==std::size(MemoryHeaders::functions)+
                                  std::size(MemoryHeaders::aliases),"Missing memory binding");
-    Check(processor_symbols.size()==std::size(ProcessorHeaders::functions)+
-                                    std::size(ProcessorHeaders::aliases),"Missing processor binding");
+    Check(processor_symbols.size()==ProcessorHeaders::binding_count,"Missing processor binding");
     Check(task_symbols.size()==std::size(TaskHeaders::task_bindings),
           "Missing task or loader declarations");
     Check(report_symbols.size()==std::size(ReportHeaders::reports)+
@@ -1893,6 +1892,8 @@ private:
               } else if (link.starts_with(FileManagerHeaders::source)) {
                 Check(uint32_t(def[2])==HTT_DEFINE_STR && !def[9] && def[10]==UINT64_MAX,"Invalid file manager define");
                 FileManagerHeaders::Define(name,link,help,value,fm_symbols);
+              } else if (name=="PCI_DEV_FILE") {
+                ProcessorHeaders::DeviceFile(def,link,help,value,processor_symbols);
               } else if (name=="PF_ARRAY_CNT") {
                 Check(link==std::string(ReportHeaders::profile_source)+"4" &&
                           help==ReportHeaders::profiler && value=="0x100000" &&

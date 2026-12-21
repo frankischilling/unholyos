@@ -144,6 +144,64 @@ constexpr CAlias aliases[]{
     {"mem_page_size","MEM_PAGE_SIZE",285,PageData,true},
 };
 
+constexpr char pci_root[]="Doc/Source/Kernel/PCIBIOS.HC.Z";
+constexpr char dev_root[]="Adam/DevInfo.HC";
+constexpr char reports[]="PCI;Processor;Devices;Info";
+constexpr char far_call[]="Call/FarCall32";
+constexpr struct {
+  const char *name,*file;
+  unsigned line,argc;
+  const char *index;
+  bool published=true;
+} devices[]{
+    {"PCILookUpSingle",dev_root,55,5,reports,false},
+    {"PCILookUpDevs",dev_root,121,0,reports,false},
+    {"PCIRep",dev_root,152,0,reports},
+    {"MemBIOSRep",dev_root,172,0,"Info;Memory/Info"},
+    {"MemPageRep",dev_root,205,0,"Info;Memory/Info"},
+    {"FarCall32",pci_root,161,1,far_call},
+    {"PCIReadU8",pci_root,163,4,"PCI"},
+    {"PCIReadU16",pci_root,182,4,"PCI"},
+    {"PCIReadU32",pci_root,201,4,"PCI"},
+    {"PCIWriteU8",pci_root,220,5,"PCI"},
+    {"PCIWriteU16",pci_root,235,5,"PCI"},
+    {"PCIWriteU32",pci_root,250,5,"PCI"},
+    {"PCIClassFind",pci_root,265,2,"PCI"},
+};
+
+constexpr struct {
+  const char *name,*file;
+  unsigned line;
+  const char *index;
+} registers[]{
+    {"c32_eax",pci_root,152,far_call},
+    {"c32_ebx",pci_root,153,far_call},
+    {"c32_ecx",pci_root,154,far_call},
+    {"c32_edx",pci_root,155,far_call},
+    {"c32_esi",pci_root,156,far_call},
+    {"c32_edi",pci_root,157,far_call},
+    {"c32_eflags",pci_root,158,far_call},
+    {"sys_pci_services",pci_root,159,"PCI"},
+    {"sys_PCIBIOS_service_dir","Kernel/KernelC.HH",654,"PCI"},
+};
+
+constexpr size_t binding_count=std::size(functions)+std::size(aliases)+
+                               std::size(devices)+std::size(registers)+1;
+
+static void DeviceFile(const std::array<uint64_t,11> &def,const std::string &link,
+                       const std::string &help,const std::string &value,std::set<std::string> &seen)
+{
+  Check(link=="FL:::/Adam/DevInfo.HC,6" && help==reports && value=="\"::/Misc/PCIDevices.DD.Z\"" &&
+            uint32_t(def[2])==HTT_DEFINE_STR && !def[9] && def[10]==UINT64_MAX &&
+            seen.insert("PCI_DEV_FILE").second,"Invalid PCI device file definition");
+}
+
+static bool DeviceSource(CMonitor &vm,const auto &entry,uint64_t link,uint64_t index)
+{
+  return link && ReadGuestName(vm,link)=="FL:::/"+std::string(entry.file)+","+std::to_string(entry.line) &&
+         index && ReadGuestName(vm,index)==entry.index;
+}
+
 static bool Source(CMonitor &vm,unsigned line,CIndex section,uint64_t link,uint64_t index)
 {
   return link && ReadGuestName(vm,link)=="FL:::/Kernel/KernelB.HH,"+std::to_string(line) &&
@@ -153,6 +211,18 @@ static bool Source(CMonitor &vm,unsigned line,CIndex section,uint64_t link,uint6
 static bool Match(CMonitor &vm,const CBootSymbols &symbols,const std::string &name,
                   const std::array<uint64_t,21> &fun,std::set<std::string> &seen)
 {
+  for (const auto &entry:devices) {
+    if (name!=entry.name)
+      continue;
+    const bool far=name=="FarCall32";
+    const unsigned flags=(entry.argc ? FF_RET1 : 0)|(far ? FF__EXTERN : 0);
+    Check(uint32_t(fun[2])==(HTT_FUN|(entry.published ? HTF_PUBLIC : 0)) && !fun[5] &&
+              (far ? fun[6] && ReadGuestName(vm,fun[6])=="_FAR_CALL32" : !fun[6]) &&
+              DeviceSource(vm,entry,fun[3],fun[4]) && (fun[10]>>48)==flags &&
+              uint32_t(fun[17])==entry.argc && fun[19]==symbols.exports.at(name) &&
+              seen.insert(name).second,("Invalid device function "+name).c_str());
+    return true;
+  }
   for (const auto &entry:functions) {
     if (name!=entry.name)
       continue;
@@ -171,6 +241,15 @@ static bool Match(CMonitor &vm,const CBootSymbols &symbols,const std::string &na
 static bool Alias(CMonitor &vm,const CBootSymbols &symbols,const std::string &name,
                   const std::array<uint64_t,17> &var,std::set<std::string> &seen)
 {
+  for (const auto &entry:registers) {
+    if (name!=entry.name)
+      continue;
+    Check(uint32_t(var[2])==(HTT_GLBL_VAR|HTF_PUBLIC) && DeviceSource(vm,entry,var[3],var[4]) &&
+              !var[5] && !var[6] && var[8]==4 && var[9]==GVF_ALIAS &&
+              var[15]==symbols.exports.at(name) && seen.insert(name).second,
+          ("Invalid PCI register alias "+name).c_str());
+    return true;
+  }
   for (const auto &entry:aliases) {
     if (name!=entry.name)
       continue;

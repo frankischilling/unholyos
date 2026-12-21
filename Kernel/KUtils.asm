@@ -1731,5 +1731,9 @@ GLOBAL SettingsPop2HC,TermBttnNewHC,WallPaperInitHC
 HOLYC_CPP SettingsPop2HC,SettingsPop2,2
 HOLYC_CPP TermBttnNewHC,TermBttnNew,0
 HOLYC_CPP WallPaperInitHC,WallPaperInitCpp,0
+EXTERN PCILookUpSingle,PCILookUpDevs
+GLOBAL PCILookUpSingleHC,PCILookUpDevsHC
+HOLYC_CPP PCILookUpSingleHC,PCILookUpSingle,5
+HOLYC_CPP PCILookUpDevsHC,PCILookUpDevs,0
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

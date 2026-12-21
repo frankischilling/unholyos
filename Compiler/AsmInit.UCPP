@@ -542,6 +542,7 @@ static bool CmpFillHash(CHashTable *table)
       {"LK_DOC_LINE", "15"},
       {"LK_PLACE_ANCHOR", "16"},
       {"DFT_ADDR_LINK_BIN_SIZE","64"},
+      {"PCI_DEV_FILE", "\"::/Misc/PCIDevices.DD.Z\""},
       {"DS_USE_FILE1", "0"},
       {"DS_USE_FILE2", "1"},
       {"DS_REMAINDER_1", "2"},
