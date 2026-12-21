@@ -50,7 +50,6 @@
       {.name="TOSStdIns", .result=U0, .flags=0, .args={}, .resolved_extern=true},
       {.name="WinBorder", .result=Bool, .flags=FF_RET1,
        .args={{"val", Bool, true}, {"task", TaskPtr, true}}, .resolved_extern=true},
-      {"ProgressBarsRst", U0, FF_RET1, {{"path", U8Ptr, true}}},
       {.name="WinScrollNull", .result=U0, .flags=FF_RET1,
        .args={{"task", TaskPtr}, {"s", D3I64Ptr}}, .resolved_extern=true},
       {.name="WinScrollRestore", .result=U0, .flags=FF_RET1,

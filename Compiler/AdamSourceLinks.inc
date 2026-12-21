@@ -803,7 +803,7 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"FifoI64Peek",290,Fifo,true},
     {"FifoI64Flush",304,Fifo,true},
     {"FifoI64Cnt",312,Fifo,true},
-    {"TaskContextRestore",99,Scheduler,false}, {"TaskEndNow",150,Scheduler,false},
+    {"TaskContextRestore",283,Scheduler,false}, {"TaskEndNow",285,Scheduler,false},
     {"InputFilterTask",1,Messages,false}, {"SysSymImportsResolve",55,Loader,false},
     {"CInit",691,CompilerInit,false},
     {"LexPutToken",1,LexErrors,true},
@@ -1807,6 +1807,7 @@ bool CmpAdamSourceLinks(CHashTable *table)
       sym->hash.type&=~HTF_PUBLIC;
     return true;
   };
+#include "KernelSourceLinks.inc"
   for (const auto &c:kernel_classes)
     if (!set_link(c.name,HTT_CLASS,"Kernel/KernelA.HH",c.line,c.index,c.is_public))
       return false;

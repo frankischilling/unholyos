@@ -506,7 +506,9 @@ bool CmpKernelCallback(CHashTable *table, CHashClass &record,
   if (!CmpCallbackArgs(signature,argc,names,types) ||
       (variadic && !PrsDotDotDot(table,signature)))
     return false;
-  auto *storage = FindType("U0", table) + stars;
+  // PrsVar.HC uses the internal pointer type for storage. The function
+  // companion carries the return type and the parameter list.
+  auto *storage = cmp.internal_types[RT_PTR] + stars;
   auto *entry = MemberAdd(record, decl.name, *storage, offset);
   if (!entry)
     return false;

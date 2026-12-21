@@ -2802,6 +2802,20 @@ live on the stack, so the save point copies the 80-byte record directly.
 
 The compiler module exposes the diagnostic calls from
 `Compiler/CExcept.HC` and the line skip from `Compiler/Lex.HC`.
+`Compiler/KernelSourceLinks.inc` records the kernel definitions that the
+editor opens by name. For example, `MN:Yield` opens the `_extern` declaration
+in Terry A. Davis's `Kernel/Sched.HC`. The second occurrence of `_YIELD`
+in `Kernel/Sched.asm` is the native entry point. `MN:StrUtil` opens the
+definition in `Kernel/StrA.HC`. Its C++ implementation is `StrUtilCpp`
+in `Kernel/StrA.UCPP`.
+
+In `Compiler/KernelRecords.UCPP`, `CmpKernelCallback` uses the internal
+pointer type for callback parameters, as `Compiler/PrsVar.HC` does.
+The callback's own signature describes its arguments and return type.
+`CmpKernelGlobal` marks existing kernel storage with `GVF_ALIAS` and
+retains `GVF_IMPORT` for named imports. `HashDel` in `Kernel/KHashB.UCPP`
+uses the alias bit to leave that storage intact when it frees the record.
+
 The compiler's hash records use the argument names and defaults in
 `CompilerB.HH` and link to the corresponding HolyC definitions.
 For example, `MN:LexGetChar` opens `Compiler/Lex.HC` in the source archive.

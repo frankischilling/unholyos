@@ -20,6 +20,7 @@
 #include "TestBootPopUpHeaders.hpp"
 #include "TestBootMathHeaders.hpp"
 #include "TestBootCompilerBindings.hpp"
+#include "TestBootKernelBindings.hpp"
 #include "TestBootMemoryHeaders.hpp"
 #include "TestBootProcessorHeaders.hpp"
 
@@ -308,6 +309,7 @@ public:
     Check(kernel_header.characters.size()==101,"Missing character or keyboard definition");
     kernel_header.Verify(kernel_lines,compiler_lines);
     Check(job_symbols.size()==std::size(JobHeaders::bindings),"Missing job or input binding");
+    Check(kernel_symbols.size()==std::size(KernelBindings::functions),"Missing kernel binding");
     Check(compiler_symbols.size()==std::size(CompilerHeaders::bindings),"Missing compiler binding");
     Check(disk_symbols.size()==DiskHeaders::count,"Missing disk declaration");
     Check(fm_symbols.size()==FileManagerHeaders::count,"Missing file manager declaration");
@@ -506,31 +508,16 @@ private:
                   (fun[10]>>48)==entry.flags && uint32_t(fun[17])==entry.argc &&
                   fun[19]==boot_symbols->exports.at(name) && found.insert(name).second,
               ("Invalid function binding "+name).c_str());
+        CheckBindingArguments(vm,name,fun[11]);
         return true;
       }
     return false;
   }
 
-  std::set<std::string> task_symbols,god_symbols,compiler_symbols;
+  std::set<std::string> task_symbols,god_symbols,compiler_symbols,kernel_symbols;
   KernelDefines::CHeader kernel_header;
   const CSourceLines kernel_lines=ReadSource("Linux/Fixtures/DocLinkSources/Kernel/KernelA.HH");
   const CSourceLines compiler_lines=ReadSource("Linux/Fixtures/DocLinkSources/Compiler/CompilerA.HH");
-  bool TaskBinding(const std::string &name,uint32_t type,uint64_t source,
-                   uint64_t address,uint64_t flags,uint64_t import_name)
-  {
-    for (const auto &binding:TaskHeaders::task_bindings)
-      if (name==binding.name && type==binding.type) {
-        const std::string root=std::string_view(binding.source).starts_with("KernelB.")
-                                   ? "FL:::/Kernel/" : "FL:::/Doc/Source/Kernel/";
-        Check(source && ReadGuestName(vm,source)==root+binding.source &&
-                  address==boot_symbols->exports.at(binding.symbol) &&
-                  flags==binding.flags && !import_name && task_symbols.insert(name).second,
-              ("Invalid task binding "+name).c_str());
-        return true;
-      }
-    return false;
-  }
-
   std::set<std::string> report_symbols;
   bool profiler_help=false;
   bool capture_data=false;
@@ -1560,7 +1547,8 @@ private:
                   }
             }
             Members(fun[11],0,handlers,fun[3]);
-            if (TaskBinding(name,type,fun[3],fun[19],fun[10]>>48,fun[6]) ||
+            if (TaskHeaders::Match(vm,*boot_symbols,task_symbols,name,type,fun[3],fun[19],fun[10]>>48,fun[6]) ||
+                FunctionBinding(name,fun,KernelBindings::functions,"FL:::/",kernel_symbols) ||
                 CompilerHeaders::Match(vm,*boot_symbols,name,fun,compiler_symbols) ||
                 FunctionBinding(name,fun,BootHeaders::bindings,BootHeaders::root,installers.functions) ||
                 FunctionBinding(name,fun,GodHeaders::functions,GodHeaders::root,god_symbols) ||
@@ -1629,7 +1617,10 @@ private:
                 adam_runtime.insert(name);
               } else if (link.starts_with(registry_link) || link.starts_with(install_link)) {
                 const auto line=NativeDeclaration(name,link,fun[4]);
-                Check((uint16_t(fun[10]>>48)&FF__EXTERN) && !fun[5] &&
+                const bool variadic=name=="RegWrite" || name=="RegAppend" || name=="AOnce" ||
+                    name=="Once" || name=="AOnceDrv" || name=="OnceDrv";
+                const auto flags=variadic ? FF_DOT_DOT_DOT : uint32_t(fun[17]) ? FF_RET1 : 0;
+                Check(uint16_t(fun[10]>>48)==flags && !fun[5] && !fun[6] && !(fun[2]&HTF_UNRESOLVED) &&
                           fun[19]==boot_symbols->exports.at(name) &&
                           bool(fun[2]&HTF_PUBLIC)==line.starts_with("public ") &&
                           line.find(name+"(")!=std::string_view::npos,
@@ -1660,7 +1651,7 @@ private:
                       ("Invalid kernel debugger binding "+name).c_str());
                 adam_runtime.insert(name);
               } else if (link.starts_with("FL:::/Doc/Source/Kernel/KMisc.HC.Z,")) {
-                Check((uint16_t(fun[10]>>48)&(FF__EXTERN|FF_RET1))==(FF__EXTERN|FF_RET1) &&
+                Check(uint16_t(fun[10]>>48)==(uint32_t(fun[17]) ? FF_RET1 : 0) && !fun[6] &&
                           (fun[2]&(HTF_PUBLIC|HTF_UNRESOLVED))==HTF_PUBLIC && !fun[5] &&
                           fun[19]==boot_symbols->exports.at(name) &&
                           ReadGuestName(vm,fun[4])==(name=="ScrnCast" ?
@@ -1676,8 +1667,8 @@ private:
                     screen && name=="DCBlotColor8" ? 2U :
                     unsigned(shortcut || name=="GrScaleZoom" ||
                              name=="GrUpdateTaskODEs" || name=="GrUpdateTaskWin");
-                Check((uint16_t(fun[10]>>48)&(FF__EXTERN|FF_RET1))==
-                          (FF__EXTERN|FF_RET1) && !(fun[2]&HTF_UNRESOLVED) && !fun[5] &&
+                Check(uint16_t(fun[10]>>48)==(uint32_t(fun[17]) ? FF_RET1 : 0) &&
+                          !(fun[2]&HTF_UNRESOLVED) && !fun[5] && !fun[6] &&
                           fun[19]==boot_symbols->exports.at(name) &&
                           bool(fun[2]&HTF_PUBLIC)==line.starts_with("public ") &&
                           line.find(name+"(")!=std::string_view::npos &&
@@ -1725,7 +1716,7 @@ private:
             const bool registry=name=="sys_registry_doc" || name=="sys_msg_flags" ||
                                 name=="registry_version" || name=="ins_reg";
             const bool colors=name=="highlight_hash_type_colors";
-            const bool bound=colors || TaskBinding(name,type,var[3],var[15],var[9],var[6]) ||
+            const bool bound=colors || TaskHeaders::Match(vm,*boot_symbols,task_symbols,name,type,var[3],var[15],var[9],var[6]) ||
                              MemoryHeaders::Alias(vm,*boot_symbols,name,var,memory_symbols) ||
                              InputHeaders::Alias(vm,*boot_symbols,name,var,input_symbols) ||
                              ControlHeaders::MenuAlias(vm,*boot_symbols,name,var,control_symbols) ||
