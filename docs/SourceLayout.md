@@ -51,6 +51,16 @@ each name to the corresponding line under the Char help heading.
 The `winmgr` declaration uses the existing native record, and the DolDoc
 declarations use `RECALCt_NORMAL` from `Kernel/KernelA.HH`.
 
+The nine routines in Terry A. Davis's `Adam/AutoComplete/ACFill.HC` link
+to their definitions under `Doc/Source`. The dictionary routines use the
+`AutoComplete/Dictionary` help index. `ACFillIn` and `ACMan` use
+`AutoComplete`. The native headers keep these definitions and
+`WinCursorPosSet` visible when Adam reads the forward declarations in
+`AExts.HC`. The slider template functions and the three button and slider
+records are private to match `CtrlsSlider.HC` and `CtrlsBttn.HC`.
+The editor can open both `MN:ACMan` and the native implementation at
+`FF:::/Adam/AutoComplete/ACFill.UCPP,void ACMan(`.
+
 The compiler module also supplies HolyC stack adapters for `WinCursorPosSet`,
 `DocUpdateTaskDocs`, and `DrawCtrls` in `Adam/WinMgr.asm`,
 `Adam/DolDoc/DocRecalcLib.asm`, and `Adam/Ctrls/CtrlsA.asm`. The cursor routine

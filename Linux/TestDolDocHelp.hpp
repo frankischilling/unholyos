@@ -238,6 +238,15 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
     const std::string path=entry.source;
     verify_source(std::string("MN:")+entry.name,"Doc/Source/Adam/"+path.substr(0,path.find(',')));
   }
+  verify_source("MN:CCtrlBttnState","Doc/Source/Adam/Ctrls/CtrlsBttn.HC.Z");
+  for (auto name:{"CTemplateCSSlider","CTemplateCS"})
+    verify_source(std::string("MN:")+name,"Doc/Source/Adam/Ctrls/CtrlsSlider.HC.Z");
+  test.enter_setup(R"(Ed("MN:ACMan");)");
+  test.wait_text("U0 ACMan(I64 n,CTask *parent_task=NULL)");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("FF:::/Adam/AutoComplete/ACFill.UCPP,void ACMan(");)");
+  test.wait_text("void ACMan(");
+  test.key("shift-esc");
   test.vm.ResetDeadline(90s);
   auto widget_source=[&](const char *name) {
     verify_source(std::string("MN:")+name,"Doc/Source/Adam/DolDoc/DocWidgetWiz.HC.Z");
