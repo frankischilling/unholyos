@@ -16,23 +16,28 @@ static void VerifyDriveMap(CCharacterGraphicsTest &test)
   auto bits=ReadPhysical<64>(vm,map[0]);
   test.cmd("DrvView('A');");
   constexpr unsigned w=624,h=456;
+  auto color=[&](unsigned i) {
+    const auto c=i*count/(w*h);
+    return bits[c/64]>>(c%64)&1 ? 1U : 15U;
+  };
   uint64_t origin=0;
   test.wait([&](const auto &) {
     auto x=ReadPhysical<1>(vm,left)[0],y=ReadPhysical<1>(vm,top)[0];
     if (x>640-w || y>480-h)
       return false;
     origin=y*640+x;
-    return ReadPhysical<1>(vm,body+origin+(h-1)*640+w-1,'b')[0]==15;
-  },"Drive map did not reach the last pixel");
+    // The previous screen can already be white at the bottom right.
+    // Wait for both the allocated prefix and the end of the last row.
+    return ReadPhysical<1>(vm,body+origin,'b')[0]==color(0) &&
+           ReadPhysical<1>(vm,body+origin+(h-1)*640+w-1,'b')[0]==color(w*h-1);
+  },"Drive map did not reach both endpoint colors");
   const auto file=test.dir/"drive-map.raw";
   vm.Command(R"({"execute":"pmemsave","arguments":{"val":)"+
              std::to_string(body)+R"(,"size":307200,"filename":")"+file.string()+R"("}})");
   auto pixels=FileRead(file);
   Check(pixels.size()==640*480,"Incomplete drive map");
   for (unsigned i=0;i<w*h;i++) {
-    auto c=i*count/(w*h);
-    auto color=bits[c/64]>>(c%64)&1?1:15;
-    if (pixels[origin+i/w*640+i%w]!=color)
+    if (pixels[origin+i/w*640+i%w]!=color(i))
       throw std::runtime_error("Wrong drive map pixel "+std::to_string(i));
   }
   test.key("spc");

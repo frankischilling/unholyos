@@ -95,6 +95,7 @@
 %define CTask_RAX		0x138
 %define CTask_RCX		0x140
 %define CTask_R15		0x1A0
+%define CTask_GS		0x1A8
 %define CTask_FPU		0x1B0
 %define CTask_SWAP_CNT		0x1B8
 %define CTask_BPT_LST		0x390

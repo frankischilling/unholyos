@@ -69,7 +69,9 @@ Once both desktops have started, leave the VMs running and run
 `make test-vmware-mp VMWARE_DIR=VMs/four VMWARE_CPUS=4`. The test reads
 the flat 1 GiB `.vmem` files in the DVD directories. It checks the copied
 startup instructions, the far jump into each kernel, the processor count,
-the CPU records and the task-state descriptors in the GDT.
+the CPU records and the task-state descriptors in the GDT. It also
+checks that each Seth task points back to its own CPU and each idle
+task retains its Core 0 pointer.
 
 ## Keep files on C
 
