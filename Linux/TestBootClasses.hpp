@@ -43,7 +43,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
       "CEdPageSetting2","CEdText","CEdSong","CEdHtmlCode","CEdMacroMenu",
       "CEdBttn","CEdCursorMovement","CEdDataNum","CEdDataStr","CEdCheckBox",
       "CEdLst","CEdHexEd","CEdBin","CEdTree","CEdMacroSprite",
-      "CWallPaperGlbls","CTaskWallPaperData",
+      "CWallPaperGlbls","CTaskWallPaperData","CMakeSongSettings",
       "CEdMenuSprite","CRILex","CRenum","CTransformForm",
   };
   constexpr std::string_view records[]{
@@ -51,7 +51,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
       "CSpriteDitherColor","CSpriteT","CSpritePt","CSpritePtRad","CSpritePtPt",
       "CSpritePtPtAng","CSpritePtWH","CSpritePtWHU8s","CSpritePtWHAng","CSpritePtWHAngSides",
       "CSpriteNumU8s","CSpriteNumPtU8s","CSpritePtStr","CSpriteMeshU8s","CSpritePtMeshU8s",
-      "CSprite","CMusicGlbls","CSndWaveCtrl","CGodGlbls","CMakeSongSettings",
+      "CSprite","CMusicGlbls","CSndWaveCtrl","CGodGlbls",
       "CCtrlBttnState","CTemplateCSSlider","CTemplateCS",
   };
   constexpr size_t class_count=std::size(compiler_internal_types)+
@@ -95,6 +95,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
   };
   read_header("Kernel/KernelA.HH",164);
   read_header("Compiler/CompilerA.HH",2);
+  declared["CMakeSongSettings"]={"FL:::/Doc/Source/Adam/God/GodSong.HC.Z,5","God"};
   declared["CWallPaperGlbls"]={"FL:::/Doc/Source/Adam/WallPaper.HC.Z,3","Windows"};
   declared["CTaskWallPaperData"]={"FL:::/Doc/Source/Adam/WallPaper.HC.Z,11","Windows"};
   declared["CRILex"]={"FL:::/Doc/Source/Adam/DolDoc/DocCodeTools.HC.Z,57","DolDoc/Misc"};

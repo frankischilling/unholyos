@@ -363,6 +363,19 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:cmp_type_flags_src_code","Compiler/Lex.UCPP");
   verify_source("MN:sys_font_cyrillic","Kernel/FontCyrillic.UCPP");
   test.vm.ResetDeadline(90s);
+  for (const auto &entry:GodHeaders::functions) {
+    const std::string source=entry.source;
+    verify_source(std::string("MN:")+entry.name,"Doc/Source/Adam/God/"+source.substr(0,source.find(',')));
+  }
+  for (auto name:GodHeaders::durations)
+    verify_source(std::string("MN:")+name,"Doc/Source/Adam/God/GodSong.HC.Z");
+  for (auto name:GodHeaders::tables)
+    verify_source(std::string("MN:")+name,"Doc/Source/Adam/God/GodSong.HC.Z");
+  verify_source("MN:CMakeSongSettings","Doc/Source/Adam/God/GodSong.HC.Z");
+  verify_source("FF:::/Adam/God/GodSong.UCPP,void InsNote(","Adam/God/GodSong.UCPP");
+  verify_source("FF:::/Adam/God/GodSong.UHPP,CMakeSongSettings","Adam/God/GodSong.UHPP");
+  verify_source("FF:::/Adam/God/GodDoodle.UCPP,void GodDoodleSmooth(","Adam/God/GodDoodle.UCPP");
+  test.vm.ResetDeadline(90s);
   for (const auto &entry:ProcessorHeaders::devices)
     verify_source(std::string("MN:")+entry.name,entry.file);
   for (const auto &entry:ProcessorHeaders::registers) {

@@ -287,7 +287,7 @@ GOD_VOCAB := Adam/God/Vocab.DD
 GOD_INPUT_TEST_ISO := $(BUILD)/god-input-test.iso
 GOD_VOCAB_PROBE := Linux/Fixtures/GodVocabularyProbe.HC
 GOD_VOCAB_TEST_ISO := $(BUILD)/god-vocab-test.iso
-GOD_SONG_PROBE := Linux/Fixtures/GodSongProbe.HC
+GOD_SONG_PROBE := Linux/Fixtures/GodSongProbe.HC Linux/Fixtures/SongTables.HC
 GOD_SONG_TEST_ISO := $(BUILD)/god-song-test.iso
 GOD_BIBLE_PROBE := Linux/Fixtures/GodBibleProbe.HC
 GOD_BIBLE_TEST_ISO := $(BUILD)/god-bible-test.iso
@@ -973,7 +973,7 @@ $(GOD_BIBLE_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(GOD
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --compress-at $(BIBLE).Z $(BIBLE) --dir Home --file $(GOD_BIBLE_PROBE)
 
 $(GOD_SONG_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(GOD_SONG_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
-	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(GOD_SONG_PROBE)
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(GOD_SONG_PROBE))
 
 $(REGISTRY_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(REGISTRY_PROBE) $(REGISTRY_BOOT) $(REGISTRY_DEMO) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --compress-at Home/Registry.HC.Z $(REGISTRY_BOOT) --file $(REGISTRY_PROBE) --file-at $(REGISTRY_DEMO) $(REGISTRY_DEMO)
@@ -1425,8 +1425,8 @@ test: test-god-vocabulary
 
 .PHONY: test-god-song
 test-god-song: $(GOD_SONG_TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --song-tables "$(QEMU)" $(GOD_SONG_TEST_ISO)
 	$(BOOT_TEST) --god-song "$(QEMU)" $(GOD_SONG_TEST_ISO)
-
 test: test-god-song
 
 .PHONY: test-god-bible

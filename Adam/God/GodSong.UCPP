@@ -8,7 +8,7 @@ bool GodSongInit()
                           nullptr);
 }
 
-static void InsNote(CMakeSongSettings &mss, char *buf, int64_t k, int64_t &j)
+extern "C" void InsNote(CMakeSongSettings &mss, char *buf, int64_t k, int64_t &j)
 {
   if (!k && mss.rests) {
     buf[j++] = 'R';
@@ -41,11 +41,11 @@ enum : uint8_t
   DUR_16_16_8
 };
 
-static constexpr uint8_t god_simple_songs[5]{DUR_4, DUR_4, DUR_4, DUR_4,
+uint8_t god_simple_songs[5]{DUR_4, DUR_4, DUR_4, DUR_4,
                                              DUR_8_8};
-static constexpr uint8_t god_normal_songs[5]{DUR_4, DUR_4, DUR_8_8, DUR_3_3_3,
+uint8_t god_normal_songs[5]{DUR_4, DUR_4, DUR_8_8, DUR_3_3_3,
                                              DUR_16_16_16_16};
-static constexpr uint8_t god_complex_songs[9]{
+uint8_t god_complex_songs[9]{
     DUR_4,     DUR_4,       DUR_8_8,     DUR_8_8,        DUR_8DOT_16,
     DUR_3_3_3, DUR_8_16_16, DUR_16_16_8, DUR_16_16_16_16};
 

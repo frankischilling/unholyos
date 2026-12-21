@@ -1735,5 +1735,12 @@ EXTERN PCILookUpSingle,PCILookUpDevs
 GLOBAL PCILookUpSingleHC,PCILookUpDevsHC
 HOLYC_CPP PCILookUpSingleHC,PCILookUpSingle,5
 HOLYC_CPP PCILookUpDevsHC,PCILookUpDevs,0
+EXTERN InsNote,GodDoodleSmooth,GodDoodleBitsIns,GodDoodleHexIns,GodDoodleBits
+GLOBAL InsNoteHC,GodDoodleSmoothHC,GodDoodleBitsInsHC,GodDoodleHexInsHC,GodDoodleBitsHC
+HOLYC_CPP InsNoteHC,InsNote,4
+HOLYC_CPP GodDoodleSmoothHC,GodDoodleSmooth,1
+HOLYC_CPP GodDoodleBitsInsHC,GodDoodleBitsIns,2
+HOLYC_CPP GodDoodleHexInsHC,GodDoodleHexIns,1
+HOLYC_CPP GodDoodleBitsHC,GodDoodleBits,1
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

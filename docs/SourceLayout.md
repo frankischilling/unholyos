@@ -6430,6 +6430,19 @@ rhythm tables, octave changes, meter prefix, and progress counter.
 F6 in `Adam/DolDoc/DocPutKey.UCPP` calls `GodSong`, which writes
 both phrases twice in a DolDoc song entry.
 
+The private `InsNote` function accepts a pointer to the 26-byte settings
+record, an output buffer, a note value and a pointer to the write index.
+HolyC can change the five simple, five normal and nine complex rhythm
+entries that `GodSongStr` reads. The three arrays carry `GVF_ALIAS`
+in addition to the reference's `GVF_ARRAY` because the kernel owns the
+storage. Their dimensions, initial values and the seven `DUR_` definitions
+follow Terry A. Davis's `Adam/God/GodSong.HC`.
+
+[SongTables.HC](../Linux/Fixtures/SongTables.HC) switches the first normal
+entry from one quarter note to two eighth notes. With a stream of zero
+bits, the original generator writes sixteen G notes. The test restores
+the entry and checks the score, note cursor, octave changes and rests.
+
 `Adam/God/GodDoodle.UCPP` follows Terry A. Davis's `GodDoodle.HC`.
 It keeps the separate drawing FIFO, the original order of bit reads
 for shapes, palette colors, and the neighborhood filter's preference
@@ -6440,6 +6453,13 @@ bitmap sprite, and `GodDoodle` inserts it into the current DolDoc.
 Shift-F6 runs it with the document unlocked so the desktop can draw
 the canvas. The drawing callback and exception handler use HolyC
 stack adapters. Task settings are restored before the canvas is freed.
+
+The drawing callback, smoothing pass and three bit helpers are also
+callable from HolyC. The smoothing pass clamps a radius larger than
+both dimensions once the window covers the entire bitmap. Negative
+radii leave the histogram empty and select black. The three-pixel
+case in `SongTables.HC` checks the tie at each edge, the center pixel
+and restoration of the drawing color.
 
 `Adam/God/GodBible.UCPP` follows Terry A. Davis's `GodBible.HC`. It
 registers the book names, one-based line offsets, and final passage line.
