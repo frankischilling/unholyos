@@ -326,22 +326,35 @@ static char *ExportSourceFile(const CNativeSourceRows &map,
   return file;
 }
 
-const CHashSrcSym *HashSourceSymbol(const CHash *entry)
+static const CHashSrcSym *SourceSymbol(const CHash *entry,bool by_address)
 {
   if (!entry || !(entry->type & HTG_SRC_SYM))
     return nullptr;
   const auto *sym = reinterpret_cast<const CHashSrcSym *>(entry);
-  if (sym->src_link || sym->dbg_info || !(entry->type & HTT_FUN))
+  if (sym->dbg_info || !(entry->type & HTT_FUN))
     return sym;
   const auto &fun = *reinterpret_cast<const CHashFun *>(entry);
-  if (!(fun.cls.flags & FF__EXTERN))
+  // Explicit _extern declarations own their source link. The assembly
+  // label is a separate symbol, as with MemSetI64 and _MEMSET_I64.
+  if (fun.cls.flags&FF__EXTERN) {
+    if (sym->src_link)
+      return sym;
+  } else if (!by_address || !sym->src_link)
     return sym;
   const auto *exported = reinterpret_cast<const CHashExport *>(
       HashFind(sym->import_name ? sym->import_name : entry->str,
                CurrentTask()->hash_table,HTT_EXPORT_SYS_SYM));
-  if (exported && exported->val == reinterpret_cast<uintptr_t>(fun.exe_addr))
+  // A HolyC definition can share its entry point with a native adapter.
+  // Keep the named link, but use the adapter's map for its instructions.
+  if (exported && exported->val==reinterpret_cast<uintptr_t>(fun.exe_addr) &&
+      (!sym->src_link || (exported->sym.src_link && exported->sym.dbg_info)))
     return &exported->sym;
   return sym;
+}
+
+const CHashSrcSym *HashSourceSymbol(const CHash *entry)
+{
+  return SourceSymbol(entry,false);
 }
 
 static uintptr_t SourceMapAddress(const CHashSrcSym &sym, uintptr_t addr)
@@ -364,7 +377,7 @@ static void SrcLocation(uintptr_t addr,int64_t count,int64_t *line,
                         char **file,CTask *mem_task)
 {
   uint64_t offset;
-  const auto *sym=HashSourceSymbol(FunSegFind(addr,offset));
+  const auto *sym=SourceSymbol(FunSegFind(addr,offset),true);
   if (!sym || (file && !sym->src_link))
     return;
   if (auto *map=static_cast<const CDbgInfo *>(sym->dbg_info)) {

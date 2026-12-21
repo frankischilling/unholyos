@@ -1,6 +1,6 @@
 NATIVE_CODE := $(ASM_SRC) $(CXX_SRC) $(COMPILER_ASM_SRC) $(COMPILER_CXX_SRC) $(HDD_BOOT_SOURCES)
 COMPILER_HEADERS := $(addprefix Compiler/,AdamSourceLinks.inc KernelBootRecords.inc KernelDefines.inc CompilerDefines.inc \
-	RuntimeBMP.inc RuntimeDataTypes.inc RuntimeDebugger.inc RuntimeDisk.inc RuntimeDocEdit.inc RuntimeDocFile.inc RuntimeDocFind.inc \
+	RuntimeBMP.inc RuntimeCompiler.inc RuntimeDataTypes.inc RuntimeDebugger.inc RuntimeDisk.inc RuntimeDocEdit.inc RuntimeDocFile.inc RuntimeDocFind.inc \
 	RuntimeDocNew.inc RuntimeForms.inc RuntimeJobs.inc RuntimeKeyboard.inc RuntimeMath.inc \
 	RuntimeMemory.inc RuntimeMouse.inc RuntimeMultiProc.inc RuntimePopUp.inc RuntimeProcessor.inc \
 	RuntimeScreen.inc RuntimeUtils.inc RuntimeWindow.inc)
