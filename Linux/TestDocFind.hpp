@@ -98,8 +98,15 @@ inline void CCharacterGraphicsTest::RunDocRenumAsm()
   wait_text("'q',0x");
   key("shift-esc");
   wait_text(prompt);
-  Check(save("CTK", "code-key.HC").find("'q',0x10") != std::string::npos,
+  Check(save("CTK", "code-key.HC")=="'q',0x1000000010"+original,
         "The printable key and scan code were not inserted");
+
+  cmd("DocDel(code_doc);code_doc=DocNew;EdChSC(code_doc);0;");
+  wait_text("Press A Key");
+  key("ret");
+  wait_text(prompt);
+  Check(save("CTN","code-enter.HC")=="'\n',0x1C0000001C",
+        "EdChSC did not insert the original newline and scan code");
 
   vm.ResetDeadline(120s);
   cmd("CodeToolsRenumNew;DocEd(code_doc);0;");

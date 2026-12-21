@@ -304,7 +304,7 @@ DOC_TREE_AOT_PROBE := Linux/Fixtures/DocTreeAOTProbe.HC
 DOC_TREE_TEST_ISO := $(BUILD)/doc-tree-test.iso
 DOC_FIND_PROBE := Linux/Fixtures/DocFindProbe.HC Linux/Fixtures/DocFilterProbe.HC
 DOC_RENUM_ASM_PROBE := Linux/Fixtures/DocRenumAsmProbe.HC
-DOC_CODE_TOOLS_PROBE := Linux/Fixtures/DocCodeToolsProbe.HC
+DOC_CODE_TOOLS_PROBE := Linux/Fixtures/DocCodeToolsProbe.HC Linux/Fixtures/CodeHelpersProbe.HC
 DOC_FIND_TEST_ISO := $(BUILD)/doc-find-test.iso
 DOC_UNDO_PROBE := Linux/Fixtures/DocUndoProbe.HC Linux/Fixtures/DocUndoApiProbe.HC
 DOC_UNDO_TEST_ISO := $(BUILD)/doc-undo-test.iso
@@ -940,7 +940,7 @@ $(DOC_TREE_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(DOC_
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(DOC_TREE_PROBE) --file $(DOC_TREE_AOT_PROBE)
 
 $(DOC_FIND_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(DOC_FIND_PROBE) $(DOC_RENUM_ASM_PROBE) $(DOC_CODE_TOOLS_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
-	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(DOC_FIND_PROBE)) --file $(DOC_RENUM_ASM_PROBE) --file $(DOC_CODE_TOOLS_PROBE)
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(DOC_FIND_PROBE)) --file $(DOC_RENUM_ASM_PROBE) $(addprefix --file ,$(DOC_CODE_TOOLS_PROBE))
 
 $(DOC_UNDO_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(DOC_UNDO_PROBE) Linux/Fixtures/DocPage.HC $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(DOC_UNDO_PROBE)) --file Linux/Fixtures/DocPage.HC
@@ -1811,6 +1811,7 @@ test: test-doc-macro
 test-doc-find: $(DOC_FIND_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --doc-find "$(QEMU)" $(DOC_FIND_TEST_ISO)
 	$(BOOT_TEST) --find-wizard "$(QEMU)" $(DOC_FIND_TEST_ISO)
+	$(BOOT_TEST) --code-helpers "$(QEMU)" $(DOC_FIND_TEST_ISO)
 	$(BOOT_TEST) --doc-renum-asm "$(QEMU)" $(DOC_FIND_TEST_ISO)
 
 test: test-doc-find

@@ -498,11 +498,14 @@ static bool CmpFillHash(CHashTable *table)
       {"SPT_TEXT","27"},
       {"SPT_TEXT_BOX","28"},
       {"SPT_TEXT_DIAMOND","29"},
+      {"C_INDENT_SPACES","2"},
+      {"ASM_RENUM_SPACING","5"},
       {"EF_REINDENT", "0"},
       {"EF_CMP_CHK", "1"},
       {"EF_RENUM_ASM", "2"},
       {"EF_CTRL_SLIDER", "3"},
       {"EF_CH_SC", "4"},
+      {"PU_SPACING","10"},
       {"SK_NAME", "0"},
       {"SK_CLUS", "1"},
       {"RR_UNREGISTER", "-1"},
@@ -533,11 +536,12 @@ static bool CmpFillHash(CHashTable *table)
       {"LK_DEF", "9"},
       {"LK_HELP_INDEX", "10"},
       {"LK_ADDR", "11"},
-      {"LK_DOC", "12"},
+      {"LK_DOC", "12 "},
       {"LK_DOC_ANCHOR", "13"},
       {"LK_DOC_FIND", "14"},
       {"LK_DOC_LINE", "15"},
       {"LK_PLACE_ANCHOR", "16"},
+      {"DFT_ADDR_LINK_BIN_SIZE","64"},
       {"DS_USE_FILE1", "0"},
       {"DS_USE_FILE2", "1"},
       {"DS_REMAINDER_1", "2"},
@@ -562,7 +566,6 @@ static bool CmpFillHash(CHashTable *table)
       {"GOD_GOOD_BITS", "24"},
       {"REGISTRY_FILENAME", "\"~/Registry.HC.Z\""},
       {"BIBLE_FILENAME", "\"::/Misc/Bible.TXT.Z\""},
-      {"LK_BIBLE_FIND", "8"},
       {"DHT_DOC_CMD", "1"},
       {"DHT_DOC_FLAG", "2"},
       {"DHT_COLOR", "4"},
@@ -637,7 +640,8 @@ static bool CmpFillHash(CHashTable *table)
       return false;
   auto *task = CmpKernelClass(table, "CTask", sizeof(CTask));
   return task && CmpKernelRecords(table, task) && CmpAdamRecords(table, task) &&
-         CmpGlblsInit(table) && CmpLexData(table, task) && CmpRuntimeHeaders(table);
+         CmpGlblsInit(table) && CmpLexData(table, task) &&
+         CmpCodeToolsData(table) && CmpRuntimeHeaders(table);
 }
 
 CHashTable *CmpAsmHashNew()

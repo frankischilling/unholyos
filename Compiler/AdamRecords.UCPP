@@ -3,6 +3,7 @@
 #include "../Adam/ABlkDev/FileMgr.UHPP"
 #include "../Adam/AHash.UHPP"
 #include "../Adam/CPURep.UHPP"
+#include "../Adam/DolDoc/DocCodeTools.UHPP"
 #include "../Adam/DolDoc/DocGr.UHPP"
 #include "../Adam/Ctrls/CtrlsBttn.UHPP"
 #include "../Adam/Ctrls/CtrlsSlider.UHPP"
@@ -86,9 +87,35 @@ static bool CmpProgressData(CHashTable *table)
   return CmpKernelAlias(table,"sys_progresses",cls,progress,nullptr,true,PROGRESS_BARS_NUM);
 }
 
+bool CmpCodeToolsData(CHashTable *table)
+{
+  auto *rx=CmpKernelClass(table,"CRILex",sizeof(CRILex),false);
+  auto *renum=CmpKernelClass(table,"CRenum",sizeof(CRenum),false);
+  auto *cc=FindType("CCmpCtrl",table),*v=FindType("CQueVectU8",table);
+  auto *u8=FindType("U8",table),*i64=FindType("I64",table),*b=FindType("Bool",table);
+  if (!rx || !renum || !cc || !v || !u8 || !i64 || !b)
+    return false;
+  const CKernelMember lexer[]{
+    {"cc1",cc+1,offsetof(CRILex,cc1)},
+    {"cc2",cc+1,offsetof(CRILex,cc2)},
+    {"indent",v+1,offsetof(CRILex,indent)},
+    {"depth",i64,offsetof(CRILex,depth)},
+    {"exp_depth",i64,offsetof(CRILex,exp_depth)},
+    {"one_shot",i64,offsetof(CRILex,one_shot)},
+    {"was_new_line",b,offsetof(CRILex,was_new_line)},
+    {"is_not_cont",b,offsetof(CRILex,is_not_cont)},
+  };
+  const CKernelMember labels[]{
+    {"next",renum+1,offsetof(CRenum,next)},
+    {"last",renum+1,offsetof(CRenum,last)},
+    {"label",u8,offsetof(CRenum,label),sizeof(CRenum::label)},
+  };
+  return CmpKernelMembers(*rx,lexer) && CmpKernelMembers(*renum,labels);
+}
+
 static bool CmpTransformFormData(CHashTable *table)
 {
-  auto *cls=CmpKernelClass(table,"CTransformForm",sizeof(CTransformForm));
+  auto *cls=CmpKernelClass(table,"CTransformForm",sizeof(CTransformForm),false);
   auto *f64=FindType("F64",table);
   if (!cls || !f64)
     return false;

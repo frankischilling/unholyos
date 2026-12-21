@@ -23,6 +23,7 @@ bool CmpKernelFunctionPointer(CHashTable *table,const char *name,
                               CHashClass *type=nullptr);
 bool CmpKernelRecords(CHashTable *table, CHashClass *task);
 bool CmpAdamRecords(CHashTable *table, CHashClass *task);
+bool CmpCodeToolsData(CHashTable *table);
 bool CmpAdamSourceLinks(CHashTable *table);
 bool CmpRuntimeHeaders(CHashTable *table);
 bool CmpLexData(CHashTable *table, CHashClass *task);

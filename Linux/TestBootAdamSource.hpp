@@ -1899,7 +1899,8 @@ private:
                           help==ReportHeaders::profiler && value=="0x100000" &&
                           uint32_t(def[2])==HTT_DEFINE_STR && !def[9] && def[10]==UINT64_MAX &&
                           report_symbols.insert(name).second,"Invalid profiler array bound");
-              } else if (def[3] || def[4]) {
+              } else if ((def[3] || def[4]) &&
+                         !PopUpHeaders::EditorDefine(def,name,link,help,value,popup_symbols)) {
                 const auto line=NativeDeclaration(name,link,def[4]);
                 Check(line.starts_with("#define ") && uint32_t(def[2])==HTT_DEFINE_STR &&
                           def[10]==UINT64_MAX && !def[9],"Invalid native Adam define");

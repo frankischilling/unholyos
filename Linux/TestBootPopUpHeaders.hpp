@@ -16,6 +16,26 @@ constexpr char DocJob[]="Job/Exe;Task/Job/Exe;Compiler";
 
 constexpr char root[]="FL:::/Doc/Source/Adam/DolDoc/";
 constexpr JobHeaders::CBinding editing[]{
+    {"EdReplaceTroubleOne","DocCodeTools.HC.Z,3","DolDoc/Misc",FF_RET1,6,false},
+    {"EdReplaceTroubleAll","DocCodeTools.HC.Z,14","DolDoc/Misc",FF_RET1,3,false},
+    {"PopUpEdFmt","DocCodeTools.HC.Z,38","DolDoc/Misc",0,0,false},
+    {"EdRILex","DocCodeTools.HC.Z,65","DolDoc/Misc",FF_RET1,1,false},
+    {"EdRIExp","DocCodeTools.HC.Z,94","DolDoc/Misc",FF_RET1,1,false},
+    {"EdRIStmt","DocCodeTools.HC.Z,120","DolDoc/Misc",FF_RET1,2,false},
+    {"EdRICode","DocCodeTools.HC.Z,244","DolDoc/Misc",FF_RET1,1,false},
+    {"EdRemFunLeadingSpace","DocCodeTools.HC.Z,271","DolDoc/Misc",FF_RET1,1,false},
+    {"EdRAGetU8","DocCodeTools.HC.Z,335","DolDoc/Misc",FF_RET1,1,false},
+    {"EdRACollect","DocCodeTools.HC.Z,346","DolDoc/Misc",FF_RET1,2,false},
+    {"EdRenumAsm","DocCodeTools.HC.Z,387","DolDoc/Misc",FF_RET1,1,false},
+    {"EdCodeTools2","DocCodeTools.HC.Z,422","DolDoc/Misc",FF_RET1,3,false},
+    {"EdPopUpChSC","DocCodeTools.HC.Z,600","DolDoc/Misc",FF_RET1,2,false},
+    {"EdChSC","DocCodeTools.HC.Z,610","DolDoc/Misc",FF_RET1,1,false},
+    {"EdCodeTools","DocCodeTools.HC.Z,642","DolDoc/Misc",FF_RET1,1,false},
+    {"PopUpColor","DocGr.HC.Z,3","Graphics/Input",FF_RET1,3,true},
+    {"PopUpColorLighting","DocGr.HC.Z,21","Graphics/Input",FF_RET1,1,true},
+    {"PopUpTransform","DocGr.HC.Z,69","Graphics/Input;Graphics/Math/3D Transformation",FF_RET1,1,true},
+    {"DitherColor2","DocGr.HC.Z,127","Graphics/Input",FF_RET1,1,false},
+    {"PopUpColorDither","DocGr.HC.Z,158","Graphics/Input",FF_RET1,1,true},
     {"EdCurU8","DocChar.HC.Z,3","DolDoc/Editor",FF_RET1,1,true},
     {"EdCursorLeft","DocChar.HC.Z,21","DolDoc/Editor",FF_RET1,2,true},
     {"EdCursorRight","DocChar.HC.Z,93","DolDoc/Editor",FF_RET1,2,true},
@@ -166,5 +186,50 @@ constexpr JobHeaders::CBinding bindings[]{
     {"DocEntryToggle","DocPlain.HC.Z,490",DocMisc,FF_RET1,1,false},
     {"DocFlagsToggle","DocPlain.HC.Z,586",DocMisc,FF_RET1,2,false},
 };
-constexpr size_t binding_count=std::size(editing)+std::size(bindings);
+constexpr struct CEditorDefine
+{
+  const char *name,*source,*index,*value;
+} editor_defines[]{
+    {"C_INDENT_SPACES","DocCodeTools.HC.Z,29","DolDoc/Misc","2"},
+    {"ASM_RENUM_SPACING","DocCodeTools.HC.Z,30","DolDoc/Misc","5"},
+    {"EF_REINDENT","DocCodeTools.HC.Z,32","DolDoc/Misc","0"},
+    {"EF_CMP_CHK","DocCodeTools.HC.Z,33","DolDoc/Misc","1"},
+    {"EF_RENUM_ASM","DocCodeTools.HC.Z,34","DolDoc/Misc","2"},
+    {"EF_CTRL_SLIDER","DocCodeTools.HC.Z,35","DolDoc/Misc","3"},
+    {"EF_CH_SC","DocCodeTools.HC.Z,36","DolDoc/Misc","4"},
+    {"PU_SPACING","DocGr.HC.Z,101","Graphics/Input","10"},
+    {"LK_FILE","DocLink.HC.Z,29","DolDoc/Link","0"},
+    {"LK_FILE_ANCHOR","DocLink.HC.Z,30","DolDoc/Link","1"},
+    {"LK_FILE_FIND","DocLink.HC.Z,31","DolDoc/Link","2"},
+    {"LK_FILE_LINE","DocLink.HC.Z,32","DolDoc/Link","3"},
+    {"LK_MAN_PAGE","DocLink.HC.Z,33","DolDoc/Link","4"},
+    {"LK_PLAIN","DocLink.HC.Z,34","DolDoc/Link","5"},
+    {"LK_PLAIN_FIND","DocLink.HC.Z,35","DolDoc/Link","6"},
+    {"LK_PLAIN_LINE","DocLink.HC.Z,36","DolDoc/Link","7"},
+    {"LK_BIBLE_FIND","DocLink.HC.Z,37","DolDoc/Link","8"},
+    {"LK_DEF","DocLink.HC.Z,38","DolDoc/Link","9"},
+    {"LK_HELP_INDEX","DocLink.HC.Z,39","DolDoc/Link","10"},
+    {"LK_ADDR","DocLink.HC.Z,40","DolDoc/Link","11"},
+    {"LK_DOC","DocLink.HC.Z,41","DolDoc/Link","12 "},
+    {"LK_DOC_ANCHOR","DocLink.HC.Z,42","DolDoc/Link","13"},
+    {"LK_DOC_FIND","DocLink.HC.Z,43","DolDoc/Link","14"},
+    {"LK_DOC_LINE","DocLink.HC.Z,44","DolDoc/Link","15"},
+    {"LK_PLACE_ANCHOR","DocLink.HC.Z,45","DolDoc/Link","16"},
+    {"DFT_ADDR_LINK_BIN_SIZE","DocLink.HC.Z,178","DolDoc/Link","64"},
+};
+
+inline bool EditorDefine(const std::array<uint64_t,11> &def,const std::string &name,
+                         const std::string &link,const std::string &help,
+                         const std::string &value,std::set<std::string> &found)
+{
+  for (const auto &e:editor_defines)
+    if (name==e.name) {
+      Check(uint32_t(def[2])==HTT_DEFINE_STR && !def[9] && def[10]==UINT64_MAX &&
+                link==root+std::string(e.source) && help==e.index && value==e.value &&
+                found.insert(name).second,("Invalid editor definition "+name).c_str());
+      return true;
+    }
+  return false;
+}
+constexpr size_t binding_count=std::size(editing)+std::size(bindings)+std::size(editor_defines);
 }
