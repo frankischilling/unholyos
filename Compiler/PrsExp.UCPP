@@ -110,7 +110,10 @@ static void PrsDeref(CCmpCtrl &cc)
     ICAddCpp(cc,op,0,OptClassFwd(i->ic_class-1));
 }
 
-extern "C" void PrsExpression2Cpp(CCmpCtrl &cc,int64_t *max_prec,CPrsStkABI &ps)
+extern "C" void ParenWarningHC(),PrsExpression2HC(),PrsExpressionHC();
+
+static void PrsExpression2(CCmpCtrl &cc,int64_t *max_prec,CPrsStkABI &ps,
+                           const CCmpCaller &caller)
 {
   int64_t max=0,pre=0,post=0,paren=0,left=PREC_MAX;
   int64_t state=PE_UNARY_TERM1,op=0,top=0;
@@ -143,10 +146,10 @@ extern "C" void PrsExpression2Cpp(CCmpCtrl &cc,int64_t *max_prec,CPrsStkABI &ps)
         if (paren) {
           if (pre || post) {
             if (paren<=pre && !post)
-              ParenWarning(cc);
+              ParenWarningLinked(cc,{ParenWarningHC,&caller});
             paren=0;
           } else if (paren<=PREC_UNARY_PRE+ASSOC_MASK)
-            ParenWarning(cc);
+            ParenWarningLinked(cc,{ParenWarningHC,&caller});
         }
         op=uint64_t(cc.token)<TK_TKS_NUM?cmp.binary_ops[cc.token]:0;
         [[fallthrough]];
@@ -208,7 +211,7 @@ extern "C" void PrsExpression2Cpp(CCmpCtrl &cc,int64_t *max_prec,CPrsStkABI &ps)
         if (paren>PREC_UNARY_PRE+ASSOC_MASK &&
             (paren&~ASSOC_MASK)<(left&~ASSOC_MASK)+(paren&ASSOCF_RIGHT) &&
             (paren&~ASSOC_MASK)<(right&~ASSOC_MASK)+!(paren&ASSOCF_RIGHT))
-          ParenWarning(cc);
+          ParenWarningLinked(cc,{ParenWarningHC,&caller});
         if (right>max)
           max=right;
         left=right;
@@ -251,7 +254,7 @@ extern "C" void PrsExpression2Cpp(CCmpCtrl &cc,int64_t *max_prec,CPrsStkABI &ps)
       case PE_POP_ALL1:
         if (paren>PREC_UNARY_PRE+ASSOC_MASK &&
             (paren&~ASSOC_MASK)<=(left&~ASSOC_MASK)-(paren&ASSOCF_LEFT)-(left&ASSOCF_LEFT))
-          ParenWarning(cc);
+          ParenWarningLinked(cc,{ParenWarningHC,&caller});
         state=PE_POP_ALL2;
         [[fallthrough]];
       case PE_POP_ALL2:
@@ -268,7 +271,19 @@ extern "C" void PrsExpression2Cpp(CCmpCtrl &cc,int64_t *max_prec,CPrsStkABI &ps)
   }
 }
 
-extern "C" void PrsExpression2HC();
+extern "C" void PrsExpression2Cpp(CCmpCtrl &cc,int64_t *max_prec,CPrsStkABI &ps)
+{
+  PrsExpression2(cc,max_prec,ps,CCmpCaller::Adapter(__builtin_frame_address(0)));
+}
+
+// The checked call sets up the exception handler between the two parsers.
+// Its saved frame belongs to the bridge, outside the HolyC caller chain.
+extern "C" void PrsExpressionBodyHC();
+extern "C" void PrsExpressionBodyCpp(CCmpCtrl &cc,int64_t *max_prec,CPrsStkABI &ps)
+{
+  const CCmpCaller expr{PrsExpressionHC};
+  PrsExpression2(cc,max_prec,ps,{PrsExpression2HC,&expr});
+}
 
 extern "C" uint8_t PrsExpressionCpp(CCmpCtrl &cc,int64_t *prec,uint8_t end,CPrsStkABI *stack)
 {
@@ -280,7 +295,7 @@ extern "C" uint8_t PrsExpressionCpp(CCmpCtrl &cc,int64_t *prec,uint8_t end,CPrsS
   }
   PrsOperator(*ps,nullptr,0);
   uint64_t ignored;
-  bool ok=CallHolyC3Checked(reinterpret_cast<uintptr_t>(PrsExpression2HC),
+  bool ok=CallHolyC3Checked(reinterpret_cast<uintptr_t>(PrsExpressionBodyHC),
                            reinterpret_cast<uintptr_t>(&cc),reinterpret_cast<uintptr_t>(prec),
                            reinterpret_cast<uintptr_t>(ps),&ignored);
   if (!ok && CurrentTask()->except_ch!=COMPILER_ERROR)

@@ -509,12 +509,13 @@ static CBinFile *AOTBinMake(CAOTABI &res)
 }
 
 extern "C" void CmpJoinBodyHC();
-extern "C" void AOTGlblsResolveCpp(CCmpCtrl &cc,CAOTABI &aot);
+extern "C" void CmpJoinHC(),AOTGlblsResolveHC();
 
 // The HolyC adapter gives the whole parse one exception frame. Assembly
 // callers keep their own frame and can inspect an unfinished block.
 extern "C" void CmpJoinBodyCpp(CCmpCtrl &cc,int64_t flags)
 {
+  const CCmpCaller caller{CmpJoinHC};
   auto &res=*reinterpret_cast<CAOTABI *>(cc.aot);
   if (flags&CMPF_LEX_FIRST)
     LexCpp(cc);
@@ -535,8 +536,8 @@ extern "C" void CmpJoinBodyCpp(CCmpCtrl &cc,int64_t flags)
         break;
     }
   } else
-    PrsStmtCpp(cc,0,nullptr,flags);
-  AOTGlblsResolveCpp(cc,res);
+    PrsStmtRetained(cc,0,nullptr,flags,nullptr,&caller);
+  AOTGlblsResolveLinked(cc,res,{AOTGlblsResolveHC,&caller});
 }
 
 static void CmpJoinResult(CCmpCtrl &cc,CAOTABI &res)

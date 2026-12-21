@@ -476,7 +476,10 @@ static void PrsClassMeta(CCmpCtrl &cc,CMemberLst &m)
   }
 }
 
-extern "C" void PrsVarLstCpp(CCmpCtrl &cc,CHashClass &c,int64_t mode,int64_t origin)
+extern "C" void PrsVarLstHC(),MemberAddHC();
+
+void PrsVarLstLinked(CCmpCtrl &cc,CHashClass &c,int64_t mode,int64_t origin,
+                     const CCmpCaller &caller)
 {
   int64_t old=cc.flags;
   cc.flags|=CCF_DONT_MAKE_RES;
@@ -519,7 +522,7 @@ extern "C" void PrsVarLstCpp(CCmpCtrl &cc,CHashClass &c,int64_t mode,int64_t ori
       LexExceptCpp(cc,"Expecting type at ");
     if (PrsKeyWord(cc)==KW_UNION) {
       LexCpp(cc);
-      PrsVarLstCpp(cc,c,mode|PRSF_UNION,c.size);
+      PrsVarLstLinked(cc,c,mode|PRSF_UNION,c.size,{PrsVarLstHC,&caller});
       continue;
     }
     if (!(hash->type&(HTT_CLASS|HTT_INTERNAL_TYPE)))
@@ -544,7 +547,7 @@ extern "C" void PrsVarLstCpp(CCmpCtrl &cc,CHashClass &c,int64_t mode,int64_t ori
       if (m->fun_ptr)
         m->flags|=MLF_FUN;
       kind=uint8_t(mode>>8);
-      MemberAddCpp(&cc,m,&c,first?kind:0);
+      MemberAddLinked(&cc,m,&c,first?kind:0,{MemberAddHC,&caller});
       ++c.member_cnt;
       int64_t size=uint64_t(m->member_class->size)*m->dim.total_cnt;
       switch (kind) {
@@ -611,6 +614,11 @@ extern "C" void PrsVarLstCpp(CCmpCtrl &cc,CHashClass &c,int64_t mode,int64_t ori
 done:
   constexpr auto mask=CCF_CLASS_DOL_OFFSET|CCF_DONT_MAKE_RES;
   cc.flags=(cc.flags&~mask)|(old&mask);
+}
+
+extern "C" void PrsVarLstCpp(CCmpCtrl &cc,CHashClass &c,int64_t mode,int64_t origin)
+{
+  PrsVarLstLinked(cc,c,mode,origin,CCmpCaller::Adapter(__builtin_frame_address(0)));
 }
 
 CPrsDeclarator::~CPrsDeclarator()

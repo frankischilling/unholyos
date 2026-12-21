@@ -1,5 +1,7 @@
 #include "CompilerB.UHPP"
 
+extern "C" void AsmStoreNumHC(),PrsAsmInstHC(),AOTLocalsResolveHC();
+
 unsigned AsmKeyword(const char *name)
 {
   auto *h = reinterpret_cast<const CHashGeneric *>(
@@ -176,7 +178,8 @@ extern "C" int64_t AsmMakeArgMaskCpp(CCmpCtrl &cc,CAsmArgABI &arg)
   }
 }
 
-extern "C" bool AsmStoreNumCpp(CCmpCtrl &cc,CAsmNum2 &num2,int64_t cnt,uint8_t U8_avail)
+static bool AsmStoreNum(CCmpCtrl &cc,CAsmNum2 &num2,int64_t cnt,uint8_t U8_avail,
+                        const CCmpCaller &caller)
 {
   auto &num=num2.num;
   auto &ctrl=*cc.aotc;
@@ -218,11 +221,16 @@ extern "C" bool AsmStoreNumCpp(CCmpCtrl &cc,CAsmNum2 &num2,int64_t cnt,uint8_t U
     else
       AOTStoreCodeU64Cpp(cc,num.i);
     if (U8_avail && !deferred && !num2.imm_flag && AsmShortDisp(num.i)) {
-      LexWarn(cc,"could use I8 displacement at ");
+      caller.WarnLex(cc,"could use I8 displacement at ");
       return false;
     }
   }
   return true;
+}
+
+extern "C" bool AsmStoreNumCpp(CCmpCtrl &cc,CAsmNum2 &num2,int64_t cnt,uint8_t U8_avail)
+{
+  return AsmStoreNum(cc,num2,cnt,U8_avail,CCmpCaller::Adapter(__builtin_frame_address(0)));
 }
 
 extern "C" {
@@ -333,7 +341,7 @@ static void AsmInstImm(CAsmIns &cur,const CAsmArgABI &arg,unsigned type)
     cur.REX|=8;
 }
 
-extern "C" bool PrsAsmInstCpp(CCmpCtrl &cc,CHashOpcode &op,int64_t argcnt)
+static bool PrsAsmInst(CCmpCtrl &cc,CHashOpcode &op,int64_t argcnt,const CCmpCaller &caller)
 {
   auto &ctrl=*cc.aotc;
   auto &a=ctrl.arg1,&b=ctrl.arg2;
@@ -377,7 +385,7 @@ extern "C" bool PrsAsmInstCpp(CCmpCtrl &cc,CHashOpcode &op,int64_t argcnt)
         auto *file=cc.lex_include_stk;
         const uint64_t args[]{reinterpret_cast<uintptr_t>(file->full_name),
                               uint64_t(file->line_num-1)};
-        PrintWarnCpp("no size specified at %s,%04d\n",2,args,nullptr);
+        caller.Warn("no size specified at %s,%04d\n",2,args);
       }
     }
     if (argcnt && (ins.flags&IEF_PLUS_OPCODE)) {
@@ -456,17 +464,22 @@ extern "C" bool PrsAsmInstCpp(CCmpCtrl &cc,CHashOpcode &op,int64_t argcnt)
   AOTStoreBytes(cc,bytes,n);
   if (best.disp.U8_cnt) {
     best.disp.rel=ctrl.rip+best.disp.U8_cnt+best.imm.U8_cnt;
-    if (!AsmStoreNumCpp(cc,best.disp,1,U8_avail))
+    if (!AsmStoreNum(cc,best.disp,1,U8_avail,{AsmStoreNumHC,&caller}))
       return false;
   }
   if (best.imm.U8_cnt) {
     best.imm.rel=ctrl.rip+best.imm.U8_cnt;
-    if (!AsmStoreNumCpp(cc,best.imm,1,U8_avail))
+    if (!AsmStoreNum(cc,best.imm,1,U8_avail,{AsmStoreNumHC,&caller}))
       return false;
   }
   if (ins.flags&IEF_ENDING_ZERO)
     AOTStoreCodeU8Cpp(cc,0);
   return true;
+}
+
+extern "C" bool PrsAsmInstCpp(CCmpCtrl &cc,CHashOpcode &op,int64_t argcnt)
+{
+  return PrsAsmInst(cc,op,argcnt,CCmpCaller::Adapter(__builtin_frame_address(0)));
 }
 
 extern "C" int64_t AsmLexExpressionCpp(CCmpCtrl &cc);
@@ -532,7 +545,6 @@ extern "C" void PrsBinFileCpp(CCmpCtrl &cc)
 }
 
 extern "C" void AsmLineLstCpp(CCmpCtrl &cc);
-extern "C" void AOTLocalsResolveCpp(CCmpCtrl &cc);
 extern "C" CCodeMisc *COCGoToLabelFindCpp(CCmpCtrl &cc,const char *name);
 extern "C" CCodeMisc *COCMiscNewCpp(CCmpCtrl &cc,int64_t type);
 extern "C" CIntermediateCodeABI *ICAddCpp(CCmpCtrl &cc,int64_t op,int64_t arg,
@@ -549,7 +561,7 @@ static CHashExport *AsmNewSym(CCmpCtrl &cc)
   return sym;
 }
 
-static void AsmLabelDef(CCmpCtrl &cc,CHashExport *sym)
+static void AsmLabelDef(CCmpCtrl &cc,CHashExport *sym,const CCmpCaller &caller)
 {
   auto &ctrl=*cc.aotc;
   const bool fresh=!sym;
@@ -596,7 +608,7 @@ static void AsmLabelDef(CCmpCtrl &cc,CHashExport *sym)
   if (cc.token==TK_DBL_COLON) {
     h.type|=HTF_EXPORT;
     HashSrcFileSetCpp(&cc,&sym->sym,0);
-    AOTLocalsResolveCpp(cc);
+    AOTLocalsResolveLinked(cc,{AOTLocalsResolveHC,&caller});
     ctrl.last_label=h.str;
   }
   Lex(cc);
@@ -667,7 +679,7 @@ static void AsmDirective(CCmpCtrl &cc,int64_t key)
   }
 }
 
-extern "C" void PrsAsmBlkCpp(CCmpCtrl &cc,int64_t cmp_flags)
+void PrsAsmBlkLinked(CCmpCtrl &cc,int64_t cmp_flags,const CCmpCaller &caller)
 {
   auto &ctrl=*cc.aotc;
   const auto old_flags=cc.flags&CCF_ASM_EXPRESSIONS;
@@ -683,7 +695,7 @@ extern "C" void PrsAsmBlkCpp(CCmpCtrl &cc,int64_t cmp_flags)
     if (cc.token==TK_IDENT) {
       auto *entry=cc.hash_entry;
       if (!entry || (entry->type&HTT_EXPORT_SYS_SYM))
-        AsmLabelDef(cc,reinterpret_cast<CHashExport *>(entry));
+        AsmLabelDef(cc,reinterpret_cast<CHashExport *>(entry),caller);
       else if (entry->type&HTT_ASM_KEYWORD)
         AsmDirective(cc,reinterpret_cast<CHashGeneric *>(entry)->user_data0);
       else if (entry->type&HTT_OPCODE) {
@@ -701,7 +713,7 @@ extern "C" void PrsAsmBlkCpp(CCmpCtrl &cc,int64_t cmp_flags)
             PrsAsmArgCpp(cc,ctrl.arg2,AsmRel(op.ins[0].arg2));
           }
         }
-        PrsAsmInstCpp(cc,op,argcnt);
+        PrsAsmInst(cc,op,argcnt,{PrsAsmInstHC,&caller});
       } else
         LexExceptCpp(cc,"Syntax error at ");
     } else if (cc.token==';')
@@ -712,7 +724,12 @@ extern "C" void PrsAsmBlkCpp(CCmpCtrl &cc,int64_t cmp_flags)
         !(cc.hash_entry->type&(HTT_OPCODE|HTT_ASM_KEYWORD))))
       break;
   }
-  AOTLocalsResolveCpp(cc);
+  AOTLocalsResolveLinked(cc,{AOTLocalsResolveHC,&caller});
   ctrl.lst=false;
   cc.flags=(cc.flags&~CCF_ASM_EXPRESSIONS)|old_flags;
+}
+
+extern "C" void PrsAsmBlkCpp(CCmpCtrl &cc,int64_t cmp_flags)
+{
+  PrsAsmBlkLinked(cc,cmp_flags,CCmpCaller::Adapter(__builtin_frame_address(0)));
 }

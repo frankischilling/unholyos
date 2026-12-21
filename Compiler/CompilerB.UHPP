@@ -15,7 +15,15 @@ struct CCmpCaller
   {
     return {nullptr,nullptr,static_cast<const uintptr_t *>(frame)};
   }
-  void Warn(const char *fmt,int64_t argc,const uint64_t *argv) const;
+  void Report(bool error,const char *fmt,int64_t argc,const uint64_t *argv) const;
+  void Warn(const char *fmt,int64_t argc,const uint64_t *argv) const
+  {
+    Report(false,fmt,argc,argv);
+  }
+  void Error(const char *fmt,int64_t argc,const uint64_t *argv) const
+  {
+    Report(true,fmt,argc,argv);
+  }
   void WarnLex(CCmpCtrl &cc,const char *message) const;
 };
 
@@ -67,6 +75,9 @@ extern "C" char *LexExtStrCpp(CCmpCtrl &cc,int64_t *len=nullptr,uint8_t lex_next
 extern "C" uint8_t *LexExpression2BinCpp(CCmpCtrl &cc,int64_t *type);
 extern "C" uint64_t LexExpressionCpp(CCmpCtrl &cc);
 extern "C" void MemberAddCpp(CCmpCtrl *cc,CMemberLst *member,CHashClass *owner,int64_t mode);
+void MemberAddLinked(CCmpCtrl *cc,CMemberLst *member,CHashClass *owner,int64_t mode,
+                     const CCmpCaller &caller);
+void ParenWarningLinked(CCmpCtrl &cc,const CCmpCaller &caller);
 extern "C" CMemberLst *MemberLstNewCpp(int64_t reg);
 extern "C" void MemberLstDelCpp(CMemberLst *member);
 extern "C" void UnusedExternWarningCpp(CCmpCtrl &cc,const CHashClass &cls);
@@ -97,6 +108,8 @@ extern "C" CHashClass *PrsTypeCpp(CCmpCtrl &cc,CHashClass **base,int64_t *mode,C
                                  const char **ident,CHashFun **fun,CHashExport **ex,
                                  CArrayDim &dim,int64_t flags);
 extern "C" void PrsVarLstCpp(CCmpCtrl &cc,CHashClass &cls,int64_t mode,int64_t union_base=0);
+void PrsVarLstLinked(CCmpCtrl &cc,CHashClass &cls,int64_t mode,int64_t origin,
+                     const CCmpCaller &caller);
 extern "C" CHashClass *PrsClassCpp(CCmpCtrl &cc,int64_t keyword,int64_t flags,uint8_t is_extern);
 CHashClass *PrsClassLinked(CCmpCtrl &cc,int64_t keyword,int64_t flags,uint8_t is_extern,
                            const CCmpCaller &caller);
@@ -114,6 +127,9 @@ extern "C" CCodeCtrlABI *COCPopNoFreeCpp(CCmpCtrl &cc);
 extern "C" int64_t PrsFunCallCpp(CCmpCtrl &cc,CPrsStkABI *ps,uint8_t indirect,CHashFun *f);
 extern "C" void LexIncludeStrCpp(CCmpCtrl &cc,const char *name,char *src,uint8_t actual_file);
 extern "C" void PrsAsmBlkCpp(CCmpCtrl &cc,int64_t flags);
+void PrsAsmBlkLinked(CCmpCtrl &cc,int64_t flags,const CCmpCaller &caller);
+void AOTLocalsResolveLinked(CCmpCtrl &cc,const CCmpCaller &caller);
+void AOTGlblsResolveLinked(CCmpCtrl &cc,CAOTABI &aot,const CCmpCaller &caller);
 extern "C" CAOTABI *CmpJoinCpp(CCmpCtrl &cc,int64_t flags,const char *map_name,uint8_t drv);
 extern "C" uint8_t PrsStmtCpp(CCmpCtrl &cc,int64_t tries=0,CCodeMisc *stop=nullptr,
                               int64_t flags=CMPF_PRS_SEMICOLON);

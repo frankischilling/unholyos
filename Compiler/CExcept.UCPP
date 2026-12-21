@@ -123,11 +123,20 @@ extern "C" void LexWarnCpp(CCmpCtrl &cc,const char *message)
   LexWarn(cc,nullptr);
 }
 
-void ParenWarning(CCmpCtrl &cc)
+extern "C" void ParenWarningHC(),PrsExpression2HC(),PrsExpressionHC();
+
+void ParenWarningLinked(CCmpCtrl &cc,const CCmpCaller &caller)
 {
   if ((cc.opts & OPTF_WARN_PAREN) &&
       !(cc.lex_include_stk->flags & LFSF_DEFINE))
-    LexWarn(cc, "Unnecessary parenthesis ");
+    caller.WarnLex(cc,"Unnecessary parenthesis ");
+}
+
+// The indexed parser folds PrsExpression and PrsExpression2 into one pass.
+void ParenWarning(CCmpCtrl &cc)
+{
+  const CCmpCaller expr{PrsExpressionHC},ops{PrsExpression2HC,&expr};
+  ParenWarningLinked(cc,{ParenWarningHC,&ops});
 }
 
 static void LexExceptAt(const CCmpCtrl &cc,const char *message,const uintptr_t *frame)
@@ -206,7 +215,7 @@ extern "C" void UnusedExternWarningCpp(CCmpCtrl &cc,const CHashClass &cls)
 
 extern "C" void ParenWarningCpp(CCmpCtrl &cc)
 {
-  ParenWarning(cc);
+  ParenWarningLinked(cc,CCmpCaller::Adapter(__builtin_frame_address(0)));
 }
 
 extern "C" void ICClassPutCpp(const CHashClass *c)
@@ -323,7 +332,7 @@ extern "C" void ICPutCpp(const CCmpCtrl &cc,const CIntermediateCodeABI &i)
   PutCharsCpp('\n');
 }
 
-void CCmpCaller::Warn(const char *fmt,int64_t argc,const uint64_t *argv) const
+void CCmpCaller::Report(bool error,const char *fmt,int64_t argc,const uint64_t *argv) const
 {
   // Caller walks increasing stack addresses. Lay out only the translated
   // frames here, then continue at the real HolyC adapter, if present.
@@ -342,7 +351,10 @@ void CCmpCaller::Warn(const char *fmt,int64_t argc,const uint64_t *argv) const
     frames[n-1][0]=reinterpret_cast<uintptr_t>(frame);
     frame=frames[0];
   }
-  PrintWarnCpp(fmt,argc,argv,frame);
+  if (error)
+    PrintErrCpp(fmt,argc,argv,frame);
+  else
+    PrintWarnCpp(fmt,argc,argv,frame);
 }
 
 void NarrowRegWarning(const CCmpCtrl &cc,const CMemberLst &member,const CHashFun &fun,

@@ -3,6 +3,7 @@
 
 extern "C" void PrsFunJoinHC(),PrsFunHC(),PrsGlblVarLstHC(),PrsStmtHC(),COCCompileHC();
 extern "C" void PrsClassHC(),UnusedExternWarningHC();
+extern "C" void PrsVarLstHC(),PrsAsmBlkHC();
 
 // Linked declarations from Terry A. Davis's Compiler/PrsStmt.HC.
 CHashClass *PrsClassLinked(CCmpCtrl &cc,int64_t keyword,int64_t flags,uint8_t is_extern,
@@ -827,7 +828,7 @@ extern "C" void PrsTryBlkCpp(CCmpCtrl &cc,int64_t tries)
   PrsBranch(cc,IC_LABEL,done);
 }
 
-static void PrsStmtAsm(CCmpCtrl &cc,int64_t &flags,bool single,bool inline_asm,
+static void PrsStmtAsm(CCmpCtrl &cc,const CCmpCaller &caller,int64_t &flags,bool single,bool inline_asm,
                        CExeCode **retained_code=nullptr)
 {
   bool shared=(cc.flags&CCF_AOT_COMPILE) || cc.aot_depth;
@@ -842,7 +843,7 @@ static void PrsStmtAsm(CCmpCtrl &cc,int64_t &flags,bool single,bool inline_asm,
   if (shared) {
     if (!single)
       LexCpp(cc);
-    PrsAsmBlkCpp(cc,opt);
+    PrsAsmBlkLinked(cc,opt,{PrsAsmBlkHC,&caller});
     if (!single && (cc.flags&CCF_AOT_COMPILE) && cc.aot_depth==1)
       LexCpp(cc);
   } else {
@@ -959,7 +960,7 @@ uint8_t PrsStmtRetained(CCmpCtrl &cc,int64_t tries,CCodeMisc *stop,int64_t cmp_f
   auto *binding=context?context->glbl_alias:nullptr;
   int64_t flags=0;
   if (cmp_flags&CMPF_ONE_ASM_INS) {
-    PrsStmtAsm(cc,flags,true,false,retained_code);
+    PrsStmtAsm(cc,caller,flags,true,false,retained_code);
     return FSF_ASM;
   }
   for (;;) {
@@ -981,7 +982,7 @@ uint8_t PrsStmtRetained(CCmpCtrl &cc,int64_t tries,CCodeMisc *stop,int64_t cmp_f
       auto k=PrsKeyWord(cc);
       switch (k) {
         case KW_ASM:
-          PrsStmtAsm(cc,flags,false,cc.htc.fun!=nullptr,retained_code);
+          PrsStmtAsm(cc,caller,flags,false,cc.htc.fun!=nullptr,retained_code);
           break;
         case KW_LOCK:
           LexCpp(cc);
@@ -1051,7 +1052,7 @@ uint8_t PrsStmtRetained(CCmpCtrl &cc,int64_t tries,CCodeMisc *stop,int64_t cmp_f
           if (h && (h->type&(HTT_CLASS|HTT_INTERNAL_TYPE))) {
             if (cc.htc.fun) {
               int mode=flags&FSF_STATIC?PRS1B_STATIC_LOCAL_VAR:PRS1B_LOCAL_VAR;
-              PrsVarLstCpp(cc,cc.htc.fun->cls,mode<<8);
+              PrsVarLstLinked(cc,cc.htc.fun->cls,mode<<8,0,{PrsVarLstHC,&caller});
               if (cc.token=='}')
                 return flags&FSF_ASM;
             } else {
@@ -1065,7 +1066,7 @@ uint8_t PrsStmtRetained(CCmpCtrl &cc,int64_t tries,CCodeMisc *stop,int64_t cmp_f
           if (h && (h->type&(HTT_OPCODE|HTT_ASM_KEYWORD))) {
             if (!cc.htc.fun)
               LexExceptCpp(cc,"Use Asm Blk at ");
-            PrsStmtAsm(cc,flags,true,true);
+            PrsStmtAsm(cc,caller,flags,true,true);
             flags&=FSF_ASM;
           } else if (!h && !cc.local_var_entry) {
             auto *lb=PrsGotoLabel(cc);

@@ -1,7 +1,9 @@
-#include "../Kernel/KernelB.UHPP"
-#include "CompilerA.UHPP"
+#include "CompilerB.UHPP"
 
 #include <new>
+
+extern "C" void AsmStoreNumHC(),PrsAsmInstHC(),PrsAsmBlkHC(),PrsStmtHC();
+extern "C" void LexStmt2BinHC(),CmpJoinHC();
 
 extern "C" void SysSymImportsResolveCpp(const char *name, int64_t flags);
 extern "C" void PrintErrCpp(const char *fmt, int64_t argc, const uint64_t *argv,
@@ -1034,7 +1036,8 @@ private:
     if (relative && short_form && !n.c_address && !deferred) {
       if (AsmShortDisp(target-origin-size-width-tail)) {
         SkipNewLines();
-        LexWarn(cc,"could use I8 displacement at ");
+        const CCmpCaller block{PrsAsmBlkHC},ins{PrsAsmInstHC,&block};
+        CCmpCaller{AsmStoreNumHC,&ins}.WarnLex(cc,"could use I8 displacement at ");
       }
       short_form=false;
     }
@@ -1245,7 +1248,11 @@ private:
       const auto *file=cc.lex_include_stk;
       const uint64_t args[]{reinterpret_cast<uintptr_t>(file->full_name),
                             uint64_t(file->line_num-1)};
-      PrintWarnCpp("no size specified at %s,%04d\n",2,args,nullptr);
+      // CmpJoin calls PrsStmt directly for a JIT block. In an AOT
+      // project it calls LexStmt2Bin for each statement.
+      const CCmpCaller outer{aot ? LexStmt2BinHC : CmpJoinHC};
+      const CCmpCaller stmt{PrsStmtHC,&outer},block{PrsAsmBlkHC,&stmt};
+      CCmpCaller{PrsAsmInstHC,&block}.Warn("no size specified at %s,%04d\n",2,args);
       warned_size=true;
     }
 
