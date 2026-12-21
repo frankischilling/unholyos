@@ -313,7 +313,7 @@ public:
     Check(input_symbols.size()==std::size(InputHeaders::functions)+
                                 std::size(InputHeaders::aliases)+std::size(InputHeaders::records),
           "Missing input binding");
-    Check(popup_symbols.size()==std::size(PopUpHeaders::bindings)+1,"Missing DolDoc binding");
+    Check(popup_symbols.size()==PopUpHeaders::binding_count+1,"Missing DolDoc binding");
     Check(math_symbols.size()==std::size(MathHeaders::bindings),"Missing math binding");
     Check(memory_symbols.size()==std::size(MemoryHeaders::functions)+
                                  std::size(MemoryHeaders::aliases),"Missing memory binding");
@@ -1605,8 +1605,8 @@ private:
                 FunctionBinding(name,fun,DiskHeaders::images,"FL:::/Adam/Opt/Boot/",disk_symbols) ||
                 FunctionBinding(name,fun,DiskHeaders::reports,"FL:::/Adam/Opt/Utils/",disk_symbols) ||
                 FunctionBinding(name,fun,InputHeaders::functions,"FL:::/Doc/Source/Kernel/",input_symbols) ||
-                FunctionBinding(name,fun,PopUpHeaders::bindings,"FL:::/Doc/Source/Adam/DolDoc/",
-                                popup_symbols) ||
+                FunctionBinding(name,fun,PopUpHeaders::editing,PopUpHeaders::root,popup_symbols) ||
+                FunctionBinding(name,fun,PopUpHeaders::bindings,PopUpHeaders::root,popup_symbols) ||
                 MathHeaders::Match(vm,*boot_symbols,name,fun,math_symbols) ||
                 MemoryHeaders::Match(vm,*boot_symbols,name,fun,memory_symbols) ||
                 ProcessorHeaders::Match(vm,*boot_symbols,name,fun,processor_symbols))

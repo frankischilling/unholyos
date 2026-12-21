@@ -87,6 +87,11 @@ CDocEntryBase *DocPutS(CDoc &doc, const char *src, size_t size,
       if (src == end || !*src)
         break;
       const char *closing = src++;
+      if (closing==body+1 && *body==CH_CURSOR) {
+        if (!PutBase(doc,DOCT_CURSOR))
+          break;
+        ++body;
+      }
       if (closing == body) {
         if (!PutBase(doc, DOCT_TEXT, "$$", doc.flags & DOCF_DBL_DOLLARS ? 2 : 1,
                      false, 1))
@@ -139,15 +144,20 @@ CDocEntryBase *DocPutS(CDoc &doc, const char *src, size_t size,
   return last_command;
 }
 
+extern "C" CDocEntryBase *DocPutSCpp(CDoc *doc,const char *st)
+{
+  if (!doc)
+    doc=DocPut();
+  if (!st || !doc || doc->doc_signature!=DOC_SIGNATURE_VAL)
+    return nullptr;
+  return DocPutS(*doc,st,StrLen(st));
+}
+
 extern "C" CDocEntryBase *DocPrintCpp(CDoc *doc, const char *fmt, int64_t argc,
                                       const uint64_t *argv)
 {
-  if (!doc)
-    doc = DocPut();
   auto *text = StrPrintJoin(nullptr, fmt, argc, argv);
-  auto *entry = doc && doc->doc_signature == DOC_SIGNATURE_VAL
-                    ? DocPutS(*doc, text, StrLen(text))
-                    : nullptr;
+  auto *entry=DocPutSCpp(doc,text);
   Free(text);
   return entry;
 }

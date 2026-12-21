@@ -214,7 +214,7 @@ GLOBAL SoundEffectEndTaskCBHC,SoundEffectTaskHC,NoiseHC,SweepHC
 GLOBAL SingleUserHC,IsSingleUserHC,RebootHC
 GLOBAL CtrlAltWHC,CtrlAltZHC
 GLOBAL Scrn2ClipHC,CtrlAltSHC
-GLOBAL KDDocPutKeyHC,KDDocPutSHC
+GLOBAL KDDocPutKeyHC,DocPutSHC,KDDocPutSHC
 GLOBAL GrPaletteIndicesSetHC,GrPaletteColorSetHC,GrPaletteColorGetHC
 GLOBAL GrPaletteGetHC,GrPaletteSetHC,PaletteSetStdHC
 GLOBAL CallHolyC1,CallHolyC3,CallHolyC4,CallHolyC5
@@ -269,7 +269,7 @@ EXTERN SingleUserCpp,IsSingleUserCpp,RebootCpp
 EXTERN OneTimePopUpCpp,RegOneTimePopUpCpp
 EXTERN CtrlAltWCpp,CtrlAltZCpp
 EXTERN Scrn2ClipCpp,CtrlAltSCpp
-EXTERN KDDocPutKeyCpp,KDDocPutSCpp
+EXTERN KDDocPutKeyCpp,DocPutSCpp,KDDocPutSCpp
 EXTERN GrPaletteIndicesSetCpp,GrPaletteColorSetCpp,GrPaletteColorGetCpp
 EXTERN GrPaletteGetCpp,GrPaletteSetCpp,PaletteSetStdCpp
 EXTERN DrawStdMsCpp,DrawGrabMsCpp
@@ -1725,5 +1725,6 @@ GLOBAL WebCamWindowHC,WebCamWindowTaskHC,WebCamWindowEndHC
 HOLYC_CPP WebCamWindowHC,WebCamWindowCpp,1
 HOLYC_CPP WebCamWindowTaskHC,WebCamWindowTaskCpp,1
 HOLYC_CPP WebCamWindowEndHC,WebCamWindowEndCpp,0
+HOLYC_CPP DocPutSHC,DocPutSCpp,2
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

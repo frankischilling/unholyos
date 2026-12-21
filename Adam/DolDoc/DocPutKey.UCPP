@@ -421,7 +421,7 @@ static void DocKeyDispatch(CDoc *doc,int64_t ch,int64_t sc,uint64_t &error)
   }
   if (ch=='\n' || (!ctrl && uint64_t(ch)<=UINT8_MAX &&
                    (char_bmp_printable[ch/32] & (1U<<(ch%32)))))
-    EdCharIns(*doc,ch,sc);
+    EdCharIns(ch,sc,*doc);
 }
 
 extern "C" bool KDDocPutKeyCpp(int64_t ch, int64_t sc)

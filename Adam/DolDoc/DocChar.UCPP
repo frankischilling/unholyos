@@ -353,8 +353,9 @@ extern "C" void EdLineDownCpp(CDoc *doc, int64_t sc)
     EdLineDown(*doc, sc);
 }
 
-void EdCharDel(CDoc &doc)
+extern "C" void EdCharDel(CDoc &doc)
 {
+  CDocLock lock(doc);
   auto *entry=doc.cur_entry;
   if (entry==&doc.head)
     return;
@@ -380,7 +381,7 @@ void EdCharDel(CDoc &doc)
   DocRemSoftNewLines(doc,doc.cur_entry);
 }
 
-static bool ChkDollarBufSize(CDoc &doc)
+extern "C" bool ChkDollarBufSize(CDoc &doc)
 {
   if (doc.dollar_buf_ptr < doc.dollar_buf_size - 2)
     return true;
@@ -530,8 +531,9 @@ static void EdCharInsDone(CDoc &doc)
     DocDataScan(doc,*reinterpret_cast<CDocEntry *>(entry));
 }
 
-bool EdCharIns(CDoc &doc, int64_t ch, int64_t sc)
+extern "C" void EdCharIns(int64_t ch,int64_t sc,CDoc &doc)
 {
+  CDocLock lock(doc);
   const bool in_dollar=doc.flags&DOCF_IN_DOLLAR;
   if (in_dollar || (ch=='$' && !(doc.flags&DOCG_PLAIN))) {
     if (!in_dollar)
@@ -547,34 +549,32 @@ bool EdCharIns(CDoc &doc, int64_t ch, int64_t sc)
           doc.dollar_buf_ptr=0;
           goto ic_cont;
         }
+        doc.dollar_buf[doc.dollar_buf_ptr]=0;
         DocPutS(doc,doc.dollar_buf,doc.dollar_buf_ptr);
         doc.dollar_buf_ptr=0;
       }
     }
     EdCharInsDone(doc);
-    return true;
+    return;
+  }
+  if (ch=='\r') {
+    EdCharInsDone(doc);
+    return;
   }
 ic_cont:
   auto *entry = doc.cur_entry;
   constexpr auto actions = DOCEF_LEFT_EXP | DOCEF_RIGHT_EXP | DOCEF_LEFT_CB |
                            DOCEF_RIGHT_CB | DOCEF_LEFT_MACRO | DOCEF_RIGHT_MACRO |
                            DOCEF_LEFT_IN_STR | DOCEF_RIGHT_IN_STR | DOCEF_LINK |
-                           DOCEF_CHECK_COLLAPSABLE | DOCEF_LST;
-  if ((ch==' ' || ch=='\n') && !(sc&(SCF_ALT|SCF_CTRL|SCF_SHIFT|SCF_KEY_DESC)) &&
+                           DOCEF_CHECK_COLLAPSABLE | DOCEF_LST | DOCEF_TREE;
+  if ((ch==' ' || ch=='\n') && !(sc&(SCF_CTRL|SCF_SHIFT)) &&
       entry!=&doc.head && (entry->de_flags&actions)) {
     doc.cmd_U8=ch;
     DocEntryRunCpp(&doc,entry,false,nullptr);
     DocLock(doc);
-    EdCharInsDone(doc);
-    return true;
-  }
-  if (entry->Type()==DOCT_HEX_ED && !(sc&(SCF_ALT|SCF_KEY_DESC)) &&
-      (!(sc&SCF_CTRL) || ch=='\n')) {
+  } else if (entry->Type()==DOCT_HEX_ED) {
     EdHexInsCpp(&doc,ch);
-    EdCharInsDone(doc);
-    return true;
-  }
-  if (ch=='\n' || ch=='\t') {
+  } else if (ch=='\n' || ch=='\t') {
     const bool overstrike=doc.flags&DOCF_OVERSTRIKE;
     if (overstrike && ch=='\n') {
       const auto y=entry->y;
@@ -596,17 +596,12 @@ ic_cont:
       if (inserted && !DocInsEntry(doc,*inserted))
         Free(inserted);
     }
-    EdCharInsDone(doc);
-    return true;
-  }
-  if (ch<0 || ch>UINT8_MAX || !(char_bmp_displayable[ch/32] & (1U << (ch%32))))
-    return false;
-  EdTextIns(doc,char(ch));
+  } else if (uint64_t(ch)<=UINT8_MAX && (char_bmp_displayable[ch/32] & (1U<<(ch%32))))
+    EdTextIns(doc,char(ch));
   EdCharInsDone(doc);
-  return true;
 }
 
-void EdLineDel(CDoc &doc)
+extern "C" void EdLineDel(CDoc &doc)
 {
   auto *entry=doc.cur_entry;
   auto *head=&doc.head;

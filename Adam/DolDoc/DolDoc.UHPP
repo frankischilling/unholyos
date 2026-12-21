@@ -78,7 +78,7 @@ inline bool DocDataEntry(const CDocEntryBase &entry)
   return type<DOCT_TYPES_NUM && ((doldoc.type_flags_data[0]>>type)&1);
 }
 extern const char doc_commands[],doc_flags[];
-bool DocInit();
+extern "C" bool DocInit();
 void DocInitDefaults();
 bool DolDocHelpInit();
 bool DocHelpRegister(const char *index,const char *file,const char *source,
@@ -208,9 +208,10 @@ void EdCursorLeft(CDoc &doc, int64_t sc);
 void EdCursorRight(CDoc &doc, int64_t sc);
 void EdLineUp(CDoc &doc,int64_t sc);
 void EdLineDown(CDoc &doc, int64_t sc);
-void EdCharDel(CDoc &doc);
-void EdLineDel(CDoc &doc);
-bool EdCharIns(CDoc &doc, int64_t ch, int64_t sc);
+extern "C" void EdCharDel(CDoc &doc);
+extern "C" bool ChkDollarBufSize(CDoc &doc);
+extern "C" void EdCharIns(int64_t ch,int64_t sc,CDoc &doc);
+extern "C" void EdLineDel(CDoc &doc);
 extern "C" void DocTopCpp(CDoc *doc);
 extern "C" void DocBottomCpp(CDoc *doc);
 extern "C" void DocCenterCpp(CDoc *doc, int64_t recalc_flags);

@@ -346,7 +346,21 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.enter_setup(R"(Ed("FF:::/Compiler/Asm.HC,PrsAsmInst");)");
   test.wait_text("Bool PrsAsmInst(");
   test.key("shift-esc");
-  verify_source("MN:EdMoreCB","Adam/DolDoc/DocEd.asm");
+  test.vm.ResetDeadline(90s);
+  for (const auto &entry:PopUpHeaders::editing) {
+    const std::string source=entry.source;
+    verify_source(std::string("MN:")+entry.name,"Doc/Source/Adam/DolDoc/"+source.substr(0,source.find(',')));
+  }
+  test.enter_setup(R"(Ed("MN:EdCharIns");)");
+  test.wait_text("U0 EdCharIns(I64 ch,I64 sc,CDoc *doc)");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("FF:::/Adam/DolDoc/DocChar.UCPP,void EdCharIns(");)");
+  test.wait_text("void EdCharIns(int64_t ch,int64_t sc,CDoc &doc)");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("FF:::/Adam/DolDoc/DocChar.asm,EdCharInsHC:2");)");
+  test.wait_text("HOLYC_CPP EdCharInsHC,EdCharIns,3");
+  test.key("shift-esc");
+  verify_source("FF:::/Adam/DolDoc/DocEd.asm,EdMoreCBHC","Adam/DolDoc/DocEd.asm");
   verify_source("MN:DocCaptureUndo","Doc/Source/Adam/DolDoc/DocFile.HC.Z");
   test.enter_setup(R"(Ed("MN:DocInsDoc");)");
   test.wait_text("public U0 DocInsDoc(CDoc *doc");
@@ -709,7 +723,7 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.enter_setup(R"(Ed("FF:::/Kernel/Mem/MAllocFree.asm,HEAP_ALLOC_HOLYC CAllocHC");)");
   test.wait_text("HEAP_ALLOC_HOLYC CAllocHC,");
   test.key("shift-esc");
-  verify_source("MN:DocTreeWrite","Kernel/KUtils.asm");
+  verify_source("FF:::/Kernel/KUtils.asm,DocTreeWriteHC","Kernel/KUtils.asm");
   test.enter_setup(R"(Ed("MN:COptReg");)");
   test.wait_text("class COptReg");
   test.key("shift-esc");
