@@ -39,6 +39,9 @@ static void PrintBootUsage(const char *program)
             << "       " << program << " --account-home[-reference] qemu image.iso capture-dir\n"
             << "       " << program << " --account-deferred-install qemu hard-drive.img capture-dir\n"
             << "       " << program << " --ostest-{build|prefix|prefix-titanium|apps|games|games-fresh|run}[-reference] qemu image.iso capture-dir\n"
+            << "       " << program << " --ostest-multicore qemu hard-drive.img capture-dir\n"
+            << "       " << program << " --ostest-multicore-reference qemu image.iso capture-dir\n"
+            << "       " << program << " --multicore-load qemu hard-drive.img capture-dir\n"
             << "       " << program
             << " --compiler-defines[-reference] qemu image.iso [capture-dir]\n"
             << "       " << program

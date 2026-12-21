@@ -135,21 +135,25 @@ REFERENCE_DOCS := $(addprefix Doc/,Asm.DD AutoComplete.DD Bit.DD BlkChain.DD Boo
 	ChgLog.DD CompilerOverview.DD CutCorners.DD D3.DD Date.DD DbgFunSeg.DD \
 	DbgOverview.DD Define.DD Demands.DD Directives.DD DolDocOverview.DD FAQ.DD \
 	Features.DD FileLowLevel.DD Frame.DD Glossary.DD GraphicsOverview.DD GuideLines.DD \
-	Hash.DD HelloWorld.DD HolyC.DD InFile.DD Install.DD Job.DD KeyAlloc.DD \
+	HelloWorld.DD HolyC.DD InFile.DD Install.DD Job.DD KeyAlloc.DD \
 	KeyDev.DD Lex.DD MemOverview.DD Menus.DD Mouse.DD Msgs.DD MultiCore.DD \
 	NewASCII.DD Once.DD Options.DD Pags.DD PreProcessor.DD Print.DD Que.DD \
 	Quirks.DD RedSea.DD Reliability.DD Requirements.DD ScopingLinkage.DD Snd.DD StdOutTask.DD \
 	StdTempleOSPC.DD Strategy.DD Streams.DD TOSZ.DD TimeCycles.DD TimeDate.DD TimeHPET.DD \
 	TimeJiffy.DD Upgrade.DD WhyNotMore.DD Windows.DD)
-REFERENCE_DOCS += Demo/AcctExample/PersonalMenu.DD Demo/AcctExample/PersonalNotes.DD \
+REFERENCE_DOCS += Demo/AcctExample/PersonalNotes.DD \
 	Demo/AcctExample/TOS/TOSPolicies.DD Demo/DolDoc/DemoDoc.DD \
 	Demo/Games/Stadium/StadiumBG.DD Demo/InFile/InEd.DD \
 	Demo/Lectures/64BitAsmQuiz.DD Demo/ToHtmlToTXTDemo/DemoInPage.DD
 DISTRO_MEDIA += $(REFERENCE_DOCS)
 DISTRO_ARGS += $(foreach doc,$(REFERENCE_DOCS),--compress-at $(doc).Z $(doc))
-ACCOUNT_EXAMPLE := $(wildcard Demo/AcctExample/*.HC Demo/AcctExample/TOS/*.HC)
+ACCOUNT_EXAMPLE := $(filter-out Demo/AcctExample/TOS/TOSTheme.HC,$(wildcard Demo/AcctExample/*.HC Demo/AcctExample/TOS/*.HC))
 DISTRO_MEDIA += $(ACCOUNT_EXAMPLE)
 DISTRO_ARGS += $(foreach source,$(ACCOUNT_EXAMPLE),--compress-at $(source).Z $(source))
+# The Git copies lack bytes in their DolDoc attachment tables.
+ACCOUNT_ARCHIVES := Demo/AcctExample/PersonalMenu.DD.Z Demo/AcctExample/TOS/TOSTheme.HC.Z
+DISTRO_MEDIA += $(ACCOUNT_ARCHIVES) Doc/Hash.DD.Z
+DISTRO_ARGS += $(foreach file,$(ACCOUNT_ARCHIVES) Doc/Hash.DD.Z,--file-at $(file) $(file))
 HEAP_LOG_HC := Adam/Opt/Utils/HeapLog.HC
 MEM_REP_HC := Adam/Opt/Utils/MemRep.HC
 DISTRO_MEDIA += $(HEAP_LOG_HC) $(MEM_REP_HC) Doc/HeapDbg.DD
@@ -229,9 +233,10 @@ $(DISTRO_DVDS): private BOOT_KERNEL := $(KERNEL)
 $(DISTRO_DVDS): private BOOT_MAP_ARGS := $(NATIVE_MAP_ARGS)
 $(HOME_DEFAULT_TOOLS_ISO): $(HOME_DEFAULT_TOOLS_PROBE) $(POST_INSTALL_PROBE)
 $(HOME_DEFAULT_TOOLS_ISO): private BOOT_FIXTURE_ARGS := --file $(HOME_DEFAULT_TOOLS_PROBE) --file $(POST_INSTALL_PROBE)
-$(ACCOUNT_HOME_ISO): $(ACCOUNT_HOME_FILES) $(ACCOUNT_HOME_PROBE)
+$(ACCOUNT_HOME_ISO): $(ACCOUNT_HOME_FILES) $(ACCOUNT_ARCHIVES) $(ACCOUNT_HOME_PROBE)
 $(ACCOUNT_HOME_ISO): private BOOT_FIXTURE_ARGS := --file $(ACCOUNT_HOME_PROBE) $(foreach p,$(ACCOUNT_HOME_FILES),\
-	--compress-at $(patsubst Demo/AcctExample/%,Home/%,$(p)).Z $(p))
+	--compress-at $(patsubst Demo/AcctExample/%,Home/%,$(p)).Z $(p)) \
+	$(foreach p,$(ACCOUNT_ARCHIVES),--file-at $(patsubst Demo/AcctExample/%,Home/%,$(p)) $(p))
 $(MP_RADIX_TEST_ISO): $(QSORT4_PROBE) $(SCALED_INC_DEC_PROBE)
 $(MP_RADIX_TEST_ISO): private BOOT_FIXTURE_ARGS := --file $(QSORT4_PROBE) --file $(SCALED_INC_DEC_PROBE)
 

@@ -339,6 +339,15 @@ static void VerifyBootDisk(const CFiles &dvd,const CFiles &disk,
                            const fs::path &kernel,const fs::path &map)
 {
   VerifyDistribution(dvd);
+  // A text-only comparison misses damage after the DolDoc NUL separator.
+  for (const std::string name:{"Demo/AcctExample/PersonalMenu.DD.Z",
+                               "Demo/AcctExample/TOS/TOSTheme.HC.Z","Doc/Hash.DD.Z"}) {
+    Require(FindFile(dvd,name)==FileRead(name),"Wrong DVD archive: "+name);
+    Require(!dvd.contains(name.substr(0,name.size()-2)),"Duplicate document: "+name);
+  }
+  Require(!dvd.contains("Demo/DolDoc/DemoDoc.DD") &&
+          Expand("DemoDoc.DD.Z",FindFile(dvd,"Demo/DolDoc/DemoDoc.DD.Z"))==
+              FileRead("Demo/DolDoc/DemoDoc.DD"),"Expected one compressed DemoDoc");
   const fs::path root="Linux/Fixtures/DocLinkSources";
   size_t sources=0;
   for (const auto *dir:{"Kernel","Compiler"})
