@@ -917,6 +917,14 @@ inline void CCharacterGraphicsTest::RunPrograms()
     outcome.close();
     Check(bool(outcome), "Could not save multicore count");
     if (reference)
+      upload(fs::absolute("Linux/Fixtures/MPHashProbe.HC"),true);
+    else
+      cmd(R"hc(ExeFile2("::/MPHashProbe.HC");0;)hc");
+    const auto symbols=visible(wait_text("MP symbols "));
+    Check(symbols.find("MP symbols -1 DONE")!=std::string::npos,
+          ("Missing inherited symbols on CPU\n"+symbols).c_str());
+    std::cout<<"Idle, Seth and worker tasks found HolyC definitions on "<<count<<" CPUs\n";
+    if (reference)
       upload(fs::absolute("Linux/Fixtures/MPPrintProbe.HC"), true);
     else
       cmd(R"hc(ExeFile2("::/MPPrintProbe.HC");0;)hc");

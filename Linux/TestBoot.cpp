@@ -102,7 +102,7 @@ int main(int argc, char **argv)
     return TestDistroBoot(argv[2], argv[3], fs::absolute(argv[4]),
                           DistroHardDrive(mode),
                           mode.ends_with("-reference"),mode,
-                          mode.starts_with("--light-table") ? "2" : "1");
+                          mode=="--multicore-load" ? "4" : mode.starts_with("--light-table") ? "2" : "1");
   if ((argc==4 || argc==5) && (mode=="--file-diff" || mode=="--file-diff-reference"))
     return TestFileDiff(argc,argv,mode.ends_with("-reference"));
   if ((argc == 4 || argc == 5) &&
@@ -315,7 +315,7 @@ int main(int argc, char **argv)
       if (!reference) {
         for (auto probe : {"MultiProcProbe.HC", "MultiProcIPIProbe.HC",
                            "MultiProcRestartProbe.HC", "ProfilerMPProbe.HC",
-                           "PITTimerProbe.HC"})
+                           "PITTimerProbe.HC", "MPHashProbe.HC"})
           VerifyHostModuleMedia(argv[3], fs::path("Linux/Fixtures") / probe, probe);
         for (const char *demo : {"Lock.HC", "Interrupts.HC"})
           VerifyHostModuleMedia(argv[3], fs::path("Demo/MultiCore") / demo, demo, "Demo/MultiCore");

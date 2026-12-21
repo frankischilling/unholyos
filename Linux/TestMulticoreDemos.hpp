@@ -1,5 +1,41 @@
 #pragma once
 
+static void VerifyMulticoreLoad(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(180s);
+  test.cmd("WinMax;AutoComplete(0);DocClear(,1);");
+  test.cmd(R"(U8 *load_bin="::/Compiler/Compiler.BIN.Z";)");
+  test.cmd(R"hc("Load disk %d %d %d\n",mp_cnt,!!DrvIsWritable(':'),!!FileFind(load_bin);)hc");
+  test.wait_text("Load disk 4 1 0");
+
+  // The compiler task is silent. Give it time to write the first module
+  // before sending the space used by Misc/OSTestSuite.HC::TSFileChar.
+  test.cmd("U0 LoadStop(CTask *task){");
+  test.cmd("I64 end=cnts.jiffies+30000;");
+  test.cmd("while(!FileFind(load_bin)&&cnts.jiffies<end) Sleep(50);");
+  test.cmd("TaskMsg(task,NULL,MSG_KEY_DOWN,CH_SPACE,0,0);}");
+  test.cmd("Spawn(&LoadStop,Fs);");
+  test.enter_setup(R"hc(ExeFile2("::/Demo/MultiCore/LoadTest.HC");"Load %s\n","stopped";)hc");
+  test.wait([&](const auto &cells) {
+    Check(ReadText(test.dir/"serial.log").find("Except:Compiler")==std::string::npos,
+          "LoadTest raised a compiler exception");
+    return test.visible(cells).find("Load stopped")!=std::string::npos;
+  },"LoadTest did not return after the first compiler output",3000);
+  test.cmd(R"("Load workers %d %d\n",app_done,app_done_ack;)");
+  test.wait_text("Load workers 1 0");
+  test.cmd("I64 load_size;U8 *load_data=FileRead(load_bin,&load_size);");
+  test.cmd(R"("LOADBIN %X %X %X\n",load_data,load_size,Fs;)");
+  const auto [address,size,task]=test.addresses("LOADBIN ",{1,1,1});
+  Check(task && size>sizeof(CBinFile) && test.in_memory(address,size),
+        "LoadTest did not produce a compiler module");
+  const auto bin=CaptureCompilerMemory(test.vm,test.dir/"Compiler.BIN",address,size);
+  const auto patch=ReadLE(bin,offsetof(CBinFile,patch_table_offset),8);
+  Check(ReadLE(bin,offsetof(CBinFile,bin_signature),4)==BIN_SIGNATURE_VAL &&
+        ReadLE(bin,offsetof(CBinFile,file_size),8)==size &&
+        patch>=sizeof(CBinFile) && patch<size,"Invalid LoadTest compiler module");
+  std::cout<<"LoadTest finished all three workers and produced "<<size<<" compiler bytes\n";
+}
+
 static void VerifyMulticoreDemos(CCharacterGraphicsTest &test,std::string_view cpus)
 {
   Check(cpus=="1" || cpus=="4","The multicore demo test expects one or four vCPUs");

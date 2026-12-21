@@ -34,6 +34,14 @@ public:
     return value;
   }
 
+  uint64_t TaskHash(uint64_t task)
+  {
+    const auto table=Word(task+0x3D0);
+    if (!table)
+      throw std::runtime_error("Missing task hash table");
+    return table;
+  }
+
   // Follow Adam's CTask.hash_table chain in HashFind order. Only
   // HTT_EXPORT_SYS_SYM entries carry the kernel addresses needed here.
   uint64_t Export(std::string_view name)
@@ -42,7 +50,7 @@ public:
     for (unsigned char ch:name)
       hash=std::rotl(hash,1)+ch;
     hash+=(hash>>16)+((hash>>15)&1);
-    auto table=Word(0x100300+0x3D0);
+    auto table=TaskHash(0x100300);
     for (unsigned i=0;table && i<16;i++,table=Word(table)) {
       const auto mask=Word(table+8);
       if (mask>=65536)
@@ -93,6 +101,7 @@ public:
     if (!(Word(Export("SYS_MP_CNT_LOCK"))&1))
       throw std::runtime_error("AP admission is still open");
     const auto slots=Word(Export("SYS_CPU_STRUCTS"));
+    const auto adam=TaskHash(0x100300);
     for (unsigned i=0;i<count;i++) {
       const auto cpu=slots+0x100*i;
       const auto seth=Word(cpu+0x38),idle=Word(cpu+0x40);
@@ -102,10 +111,13 @@ public:
       if (Word(seth)!=seth || Word(seth+0x1A8)!=cpu ||
           Word(idle)!=idle || Word(idle+0x1A8)!=slots)
         throw std::runtime_error("Invalid task or saved GS on CPU "+std::to_string(i));
+      // CHashTable.next is the first word. CPU 0 runs Adam as Seth.
+      if (Word(TaskHash(idle))!=adam || (i ? Word(TaskHash(seth)) : TaskHash(seth))!=adam)
+        throw std::runtime_error("Missing Adam symbols on CPU "+std::to_string(i));
       CheckTSS(Word(cpu+0x78),i);
     }
     std::cout<<count<<(count==1 ? " CPU" : " CPUs")
-             <<", GDT at 0x8020, AP vector ends at 0x97030, AP entry 0x"
+             <<", Adam symbols, GDT at 0x8020, AP vector ends at 0x97030, AP entry 0x"
              <<std::hex<<target<<std::dec<<'\n';
   }
 };

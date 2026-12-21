@@ -135,7 +135,11 @@ MULTICORE_DEMO_TESTS := test-multicore-demos-1 test-multicore-demos-4
 $(MULTICORE_DEMO_TESTS): test-multicore-demos-%: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --multicore-demos "$(QEMU)" $(ISO) $(BUILD)/multicore-demos-$* $*
 
-test: $(MULTICORE_DEMO_TESTS)
+.PHONY: test-multicore-load
+test-multicore-load: $(HDD_IMAGE) $(BOOT_TEST)
+	$(BOOT_TEST) --multicore-load "$(QEMU)" $(HDD_IMAGE) $(BUILD)/multicore-load
+
+test: $(MULTICORE_DEMO_TESTS) test-multicore-load
 
 TASK_CLEANUP_TESTS := test-task-cleanup-1 test-task-cleanup-2
 .PHONY: $(TASK_CLEANUP_TESTS)
