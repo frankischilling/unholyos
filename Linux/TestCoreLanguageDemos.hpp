@@ -52,10 +52,13 @@ static void VerifyCoreLanguageDemos(CCharacterGraphicsTest &test)
   test.vm.ResetDeadline(240s);
   test.enter_setup("WinMax;AutoComplete(0);");
   test.cmd("I64 dsz;U8 *dout;");
+  // Keep the command and its marker visible even if a long diagnostic
+  // scrolls the document while the demo is running.
+  test.cmd(R"(U0 LangDone(){DocPut->line_start_col=0;"Language done %d\n",6*7;})");
   auto run=[&](const char *name) {
     test.cmd("DocClear(,1);0;");
     const auto file=std::string("::/Demo/")+name+(test.reference?".HC.Z":".HC");
-    test.enter_setup("ExeFile(\""+file+"\");\"Language done %d\\n\",6*7;");
+    test.enter_setup("ExeFile(\""+file+"\");LangDone;");
   };
   auto done=[&]() {
     return test.visible(test.wait_text_at_column("Language done 42",1));
