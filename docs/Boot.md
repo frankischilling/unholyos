@@ -8190,7 +8190,10 @@ through two HolyC functions. It checks that turning off parenthesis
 warnings suppresses the second call. A displacement of -124 warns and
 stores the result. A displacement of -129 in a one-byte branch raises
 `Compiler` and leaves the byte untouched. The saved document records
-the caller names and colors for all three warnings and the error.
+the caller names and colors for those three warnings and the error.
+The probe then assembles a forward global branch with both `CmpBuf`
+and `ExePutS`. It checks the two different caller lists and the
+seven output bytes, including the jump over a single `NOP`.
 
 ```sh
 make -j4 test-compiler-warning

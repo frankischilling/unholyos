@@ -43,6 +43,9 @@ static void CheckDirectCallers(std::string_view doc)
   constexpr auto resolve="&AsmResolve &PCInner &PCOuter &ParserCallerProbe"sv;
   CheckCompilerDiagnostic(doc,resolve,"could use I8 displacement at line:0037 scope near");
   CheckCompilerDiagnostic(doc,resolve,"Branch out of range at line:0037 far",true);
+  constexpr auto near="could use I8 displacement at line:0004 PC_NEXT PC_NEXT"sv;
+  CheckCompilerDiagnostic(doc,"&AsmResolve AOTGlblsResolve CmpJoin &CmpBuf",near);
+  CheckCompilerDiagnostic(doc,"&AsmResolve AOTGlblsResolve CmpJoin PrsStmt",near);
   Check(doc.find("WARNING:")==doc.npos && doc.find("ERROR:")==doc.npos,
-        "Unexpected diagnostic after the branch error");
+        "Unexpected diagnostic after global label resolution");
 }

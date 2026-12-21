@@ -1,4 +1,5 @@
 // Check the live HolyC callers of Terry A. Davis's compiler diagnostics.
+extern CAOT *CmpBuf(U8 *buf,U8 *map_name=NULL,I64 *errors=NULL,I64 *warnings=NULL,U8 drv=0);
 extern U0 ParenWarning(CCmpCtrl *cc);
 extern Bool AsmStoreNum(CCmpCtrl *cc,CAsmNum2 *n,I64 cnt,Bool U8_avail);
 extern U0 AsmResolve(CCmpCtrl *cc,CAsmUnresolvedRef *ref,U8 *label,Bool undefined);
@@ -51,6 +52,31 @@ I64 PCOuter(CCmpCtrl *cc)
   return PCInner(cc);
 }
 
+I64 PCGlobal()
+{
+  U8 *src="asm {\n JMP I32 PC_NEXT\n NOP\nPC_NEXT::\n RET\n}\n";
+  I64 errors=-1,warnings=-1,bits=0;
+  CAOT *a=CmpBuf(src,,&errors,&warnings);
+  CAOTImportExport *ie;
+  if (a) {
+    if (!errors && !warnings && a->aot_U8s==7 && a->buf[0]==0xE9 &&
+        a->buf[1](U32)==1 && a->buf[5]==0x90 && a->buf[6]==0xC3)
+      bits|=16;
+    while ((ie=a->next_ie)!=&a->next_ie) {
+      QueRem(ie);
+      Free(ie->str);
+      Free(ie->src_link);
+      Free(ie);
+    }
+    LinkedLstDel(a->abss);
+    Free(a->buf);
+    QueRem(a);
+    Free(a);
+  }
+  ExePutS(src);
+  return bits;
+}
+
 U0 ParserCallerProbe()
 {
   CCmpCtrl *cc=CmpCtrlNew("test;",CCF_DONT_FREE_BUF);
@@ -64,6 +90,7 @@ U0 ParserCallerProbe()
   Free(ctrl->bin);
   Free(ctrl);
   CmpCtrlDel(cc);
+  bits|=PCGlobal;
   "Parser callers %X DONE\n",bits;
 }
 ParserCallerProbe;

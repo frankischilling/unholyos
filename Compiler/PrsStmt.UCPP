@@ -3,7 +3,7 @@
 
 extern "C" void PrsFunJoinHC(),PrsFunHC(),PrsGlblVarLstHC(),PrsStmtHC(),COCCompileHC();
 extern "C" void PrsClassHC(),UnusedExternWarningHC();
-extern "C" void PrsVarLstHC(),PrsAsmBlkHC();
+extern "C" void PrsVarLstHC(),PrsAsmBlkHC(),CmpJoinHC();
 
 // Linked declarations from Terry A. Davis's Compiler/PrsStmt.HC.
 CHashClass *PrsClassLinked(CCmpCtrl &cc,int64_t keyword,int64_t flags,uint8_t is_extern,
@@ -834,7 +834,7 @@ static void PrsStmtAsm(CCmpCtrl &cc,const CCmpCaller &caller,int64_t &flags,bool
   bool shared=(cc.flags&CCF_AOT_COMPILE) || cc.aot_depth;
   auto opt=single?CMPF_ONE_ASM_INS:0;
   if (inline_asm) {
-    if (auto *aot=CmpJoinCpp(cc,CMPF_ASM_BLK|opt,nullptr,0))
+    if (auto *aot=CmpJoinLinked(cc,CMPF_ASM_BLK|opt,nullptr,0,{CmpJoinHC,&caller}))
       ICAddCpp(cc,IC_ASM,reinterpret_cast<int64_t>(aot),nullptr);
     if (!single)
       LexCpp(cc);
@@ -847,7 +847,7 @@ static void PrsStmtAsm(CCmpCtrl &cc,const CCmpCaller &caller,int64_t &flags,bool
     if (!single && (cc.flags&CCF_AOT_COMPILE) && cc.aot_depth==1)
       LexCpp(cc);
   } else {
-    if (auto *aot=CmpJoinCpp(cc,CMPF_ASM_BLK|opt,nullptr,0)) {
+    if (auto *aot=CmpJoinLinked(cc,CMPF_ASM_BLK|opt,nullptr,0,{CmpJoinHC,&caller})) {
       // Top-level asm owns a separate buffer. Inline asm is part of the
       // enclosing function, and ORG names caller storage.
       auto *code=aot->buf;

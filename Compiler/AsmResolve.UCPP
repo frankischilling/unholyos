@@ -1,7 +1,7 @@
 #include "CompilerB.UHPP"
 
 extern "C" void AsmResolveHC(),AOTLocalsResolveHC(),AOTGlblsResolveHC();
-extern "C" void PrsAsmBlkHC(),PrsStmtHC(),CmpJoinHC();
+extern "C" void PrsAsmBlkHC(),PrsStmtHC(),CmpJoinHC(),CmpBufHC();
 
 static CAOTImportExport *AsmImportExportNew(CCmpCtrl &cc,size_t rip,uint8_t type)
 {
@@ -13,7 +13,7 @@ static CAOTImportExport *AsmImportExportNew(CCmpCtrl &cc,size_t rip,uint8_t type
 
 static bool AsmBranchCheck(int64_t delta,unsigned width,bool deferred,bool U8_avail,
                            uint64_t line_num,const char *scope,const char *label,
-                           const CCmpCaller *caller,bool global=false)
+                           const CCmpCaller *caller,void (*join_caller)()=nullptr)
 {
   // Asm.HC checks known I32 offsets. AsmResolve.HC truncates deferred ones.
   const bool fits=(deferred && width==4) || AsmBranchFits(delta,width);
@@ -22,9 +22,10 @@ static bool AsmBranchCheck(int64_t delta,unsigned width,bool deferred,bool U8_av
 
   // Indexed fixups run after the block parser has returned. Global
   // references survive until CmpJoin finishes the entire project.
-  const CCmpCaller stmt{PrsStmtHC},block{PrsAsmBlkHC,&stmt},join{CmpJoinHC};
-  const CCmpCaller resolve=global ? CCmpCaller{AOTGlblsResolveHC,&join}
-                                  : CCmpCaller{AOTLocalsResolveHC,&block};
+  const CCmpCaller stmt{PrsStmtHC},block{PrsAsmBlkHC,&stmt};
+  const CCmpCaller outer{join_caller},join{CmpJoinHC,&outer};
+  const CCmpCaller resolve=join_caller ? CCmpCaller{AOTGlblsResolveHC,&join}
+                                       : CCmpCaller{AOTLocalsResolveHC,&block};
   const CCmpCaller indexed{AsmResolveHC,&resolve};
   if (!caller)
     caller=&indexed;
@@ -360,7 +361,7 @@ static bool AsmResolveNames(const CCmpCtrl &cc,CAOT &aot,CAsmValue &value,
   if (!missing)
     return true;
   const uint64_t args[]{line_num,reinterpret_cast<uintptr_t>(missing)};
-  const CCmpCaller join{CmpJoinHC};
+  const CCmpCaller buf{CmpBufHC},join{CmpJoinHC,&buf};
   CCmpCaller{AOTGlblsResolveHC,&join}.Error("Undefined sym at line:%04d %s\n",2,args);
   return false;
 }
@@ -479,7 +480,8 @@ static bool AsmWriteValue(CAOT *aot,CAsmValue value,size_t rip,unsigned width,
       return false;
   }
   if (relative && !AsmBranchCheck(value.num,width,deferred,short_form,line_num,
-                                  scope_label,label,nullptr,global))
+                                  scope_label,label,nullptr,
+                                  global ? (aot ? CmpBufHC : PrsStmtHC) : nullptr))
     return false;
   AsmWriteField(dest,value.num,width);
   return true;
@@ -555,7 +557,7 @@ bool AsmResolve(CCmpState &state,CAOT *aot,CCodeCtrl *coc,size_t origin,
     return AOTAsmRefAdd(*aot,fix,rip,value,plus_ref,minus_ref);
   return AsmWriteValue(aot,value,rip,fix.width,fix.relative,dest+fix.offset,
                        base,fix.line_num,symbol ? symbol->name : "",
-                       fix.short_form,fix.scope_label,fix.deferred,false);
+                       fix.short_form,fix.scope_label,fix.deferred,symbol && !symbol->scope);
 }
 
 bool AOTAsmBind(CAOT &aot,CAOTSegment &block)

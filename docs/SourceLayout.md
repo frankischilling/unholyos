@@ -1460,7 +1460,10 @@ printed later by `AsmResolve` leaves that count unchanged.
 The two warnings also have different callers. `AsmStoreNum` calls
 `LexWarn` while `PrsAsmInst` still has the current operands. A forward
 branch reaches `AsmResolve` through `AOTLocalsResolve` when the assembler
-closes the local scope. The indexed parser keeps the same distinction
+closes the local scope. A global label goes through `AOTGlblsResolve`
+at the end of `CmpJoin`. Its private exception adapter carries the caller
+from `CmpBuf` or `PrsStmt` across the checked call. The public `CmpJoin`
+still takes four arguments. The indexed parser keeps the same distinction
 when applying fixups after parsing. Direct calls from HolyC retain
 the caller's own frames, including on a branch range error.
 

@@ -296,7 +296,7 @@ static int TestLexQueryProbe(int argc, char **argv, std::string_view mode)
   const bool reference = mode.ends_with("-reference");
   if (mode=="--parser-callers" || mode=="--parser-callers-reference") {
     constexpr CTextProbe probe{"parser-callers","/ParserCallerProbe.HC","","Parser callers ",
-                               "DONE","Parser callers F DONE\n",compiler_exception,true};
+                               "DONE","Parser callers 1F DONE\n",compiler_exception,true};
     return TestTextProgram(argc,argv,reference,probe);
   }
   if (mode=="--member-list-reference")
