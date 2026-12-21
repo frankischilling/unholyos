@@ -713,16 +713,19 @@ metadata must end before the fixed bootstrap records at 0x100000.
 Packed sections may reference the script's SYS_KERNEL_END symbol,
 but cannot reference input symbols in the export metadata that the
 packer replaces.
-The fixed kernel linker shares identical strings from live, byte-aligned
-read-only sections marked `SHF_MERGE | SHF_STRINGS`. It maps absolute
-32-bit and 64-bit references through the section symbol to the same byte
-of the shared string, including interior bytes and the terminator.
+The fixed kernel linker shares identical strings and suffixes from live,
+byte-aligned read-only sections marked `SHF_MERGE | SHF_STRINGS`. It
+hashes each string backwards and stores it in the longest matching
+literal, even when the shorter input comes first. For example, `-me`
+can start at byte six of `repeat-me`. Absolute 32-bit and 64-bit
+references through the section symbol retain their offsets within the
+shorter string, including references to its terminator.
 Sections with named objects, relocation sites, other reference types,
 stronger alignment or an unterminated final string keep their original
 layout. The module linker still lays out its inputs separately.
 
-The linker does not implement a general linker-script interpreter, suffix
-merging, GOT relaxation, common or TLS symbols, or complete debug tables.
+The linker does not implement a general linker-script interpreter,
+GOT relaxation, common or TLS symbols, or complete debug tables.
 The resulting addresses and image sizes can differ from GNU ld.
 
 The hosted harness links the same raw objects twice, compares the public
