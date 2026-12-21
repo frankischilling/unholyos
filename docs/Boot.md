@@ -555,8 +555,9 @@ pixels. The terminal frames and the printed `ExeFile` result differ.
 is Terry A. Davis's public-domain startup document, copied byte for
 byte from the pinned source. Its SHA-256 is
 `0f5f7dc1ebd091d2acee39b81b4211a8ffcd0febc423e6b8d5075e9854017530`.
-The title uses the runtime `DD_OS_NAME_VERSION` definition, currently
-`UnholyOS`. Help navigation, the directory chooser, border controls,
+The title uses the runtime `DD_OS_NAME_VERSION` definition. With
+`sys_os_version` set to 5.03, both terminals show `TempleOS V5.03`
+at column 13 of their respective panes. Help navigation, the directory chooser, border controls,
 menus, autocomplete, and the full editor remain pending.
 
 ## Copying RedSea files

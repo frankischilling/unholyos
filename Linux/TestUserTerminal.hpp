@@ -400,7 +400,7 @@ static void DriveUserTask(CMonitor &vm, const fs::path &dir,
 
   constexpr auto start_body = "Public Domain Operating System";
   for (bool right_pane : {false, true}) {
-    wait_text("UnholyOS", right_pane, 1, 2, 16);
+    wait_text("TempleOS V5.03", right_pane, 1, 2, 13);
     wait_text(start_body, right_pane, 1, 4, 5);
     wait_text("Help & Index, Quick Start: Cmd line", right_pane, 1, 6, 1);
     wait_text("Directory of T:/Home", right_pane, 1, 8, 1);

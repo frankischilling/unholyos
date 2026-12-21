@@ -106,7 +106,6 @@ constexpr CDefineList compiler_defines[]{
     {"ST_FSTK_REGS", "ST0\0ST1\0ST2\0ST3\0ST4\0ST5\0ST6\0ST7\0", 8}};
 
 constexpr CDefineList adam_defines[]{
-    {"DD_OS_NAME_VERSION", "UnholyOS\0", 1},
     {"ST_DOC_CMDS",
      "TX\0CR\0SR\0TB\0PB\0CU\0MK\0PT\0CL\0PL\0LM\0RM\0HD\0FO\0ID\0FG\0"
      "BG\0FD\0BD\0WW\0HL\0BK\0IV\0UL\0SX\0SY\0CM\0AN\0LK\0BT\0"
@@ -175,9 +174,9 @@ static_assert(std::size(system_defines) == 10 &&
                   std::array<uint64_t, 3>{170, 980, 4376});
 static_assert(DefineListTotals(compiler_defines) ==
               std::array<uint64_t, 3>{207, 946, 5472});
-static_assert(std::size(adam_defines) == 4 &&
+static_assert(std::size(adam_defines) == 3 &&
               DefineListTotals(adam_defines) ==
-                  std::array<uint64_t, 3>{122, 375, 2184});
+                  std::array<uint64_t, 3>{121, 365, 1952});
 
 static bool GuestBytesEqual(CMonitor &vm, uint64_t address,
                             std::string_view expected)

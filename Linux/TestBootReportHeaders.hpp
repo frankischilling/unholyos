@@ -14,6 +14,7 @@ static constexpr CReportSymbol reports[]{
     {"CPURep",26,1,true,processor}, {"CWho",2,0,false,symbols},
     {"HashEntriesCompare",8,2,false,symbols}, {"HashEntriesCompare2",18,2,false,symbols},
     {"HelpIndexCnt",31,2,false,symbols}, {"HelpIndexStr",46,2,false,symbols},
+    {"HelpComment",70,3,false,symbols},
     {"HashEntriesCompare3",130,2,false,symbols}, {"Who",149,4,true,symbols},
     {"HashDepthRep",328,1,true,"Info;Hash;Cmd Line (Typically)"},
     {"DocHelpIdx",358,2,true,"Help System"}, {"PopUpHelpIndex",363,2,true,"Help System"},

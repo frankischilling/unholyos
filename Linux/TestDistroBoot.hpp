@@ -1674,6 +1674,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       test.enter_setup("DocClear(,1);");
       test.cmd("ExePutS(cgprobe);Free(cgprobe);");
       test.wait_text("Help symbols 1FF DONE");
+      test.upload(fs::absolute("Linux/Fixtures/HelpCommentProbe.HC"),false,false,true);
+      test.enter_setup("DocClear(,1);");
+      test.cmd("ExePutS(cgprobe);Free(cgprobe);");
+      test.wait_text("Help comments FF DONE");
+      std::cout<<"Help comments FF DONE\n";
       std::cout<<"Help symbols and source comments matched\n";
       vm.Quit();
       return 0;

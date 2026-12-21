@@ -1493,6 +1493,7 @@
       KERNEL_EXPORT("HashEntriesCompare2", reinterpret_cast<uintptr_t>(HashEntriesCompare2HC))
       KERNEL_EXPORT("HelpIndexCnt", reinterpret_cast<uintptr_t>(HelpIndexCntHC))
       KERNEL_EXPORT("HelpIndexStr", reinterpret_cast<uintptr_t>(HelpIndexStrHC))
+      KERNEL_EXPORT("HelpComment", reinterpret_cast<uintptr_t>(HelpCommentHC))
       KERNEL_EXPORT("HashEntriesCompare3", reinterpret_cast<uintptr_t>(HashEntriesCompare3HC))
       KERNEL_EXPORT("Who", reinterpret_cast<uintptr_t>(WhoHC))
       KERNEL_EXPORT("HashDepthRep", reinterpret_cast<uintptr_t>(HashDepthRepHC))

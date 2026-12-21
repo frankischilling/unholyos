@@ -7,6 +7,7 @@ export BootRAMHC BootRAM
 export BootDVDInsHC BootDVDIns
 export BootHDInsHC BootHDIns
 export ISO9660ISOHC ISO9660ISO
+export LoadDocDefinesHC LoadDocDefines
 export ToDolDocHC ToDolDoc
 export Doc2TXTHC Doc2TXT
 export ToTXTHC ToTXT
