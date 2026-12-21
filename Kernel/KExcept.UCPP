@@ -101,7 +101,7 @@ static void DispatchException()
 }
 
 static void PrepareException(int64_t tag, uint8_t no_log,
-                             const uintptr_t *frame)
+                             const uintptr_t *frame, bool native=false)
 {
   auto &task = *CurrentTask();
   task.except_ch = tag;
@@ -113,6 +113,10 @@ static void PrepareException(int64_t tag, uint8_t no_log,
   if (!no_log) {
     // Keep the native serial trace alongside KExcept.HC's symbolic log.
     ReportException(task);
+    // _MALLOC throws with no_log set. AdamLog itself needs heap space.
+    // An explicit HolyC throw still obeys the caller's no_log argument.
+    if (native && tag==0x6D654D74754F) // 'OutMem'
+      return;
     if (SYS_RUN_LEVEL & RLF_ADAM_SERVER) {
       uint64_t args[1+TASK_EXCEPT_CALLERS];
       args[0]=tag;
@@ -133,7 +137,7 @@ extern "C" void ThrowCpp(int64_t tag, uint8_t no_log, const uintptr_t *frame)
 extern "C" [[noreturn]] void ThrowNativeCpp(int64_t tag, uint8_t no_log,
                                             const uintptr_t *frame)
 {
-  PrepareException(tag, no_log, frame);
+  PrepareException(tag, no_log, frame, true);
   RethrowHolyC();
 }
 

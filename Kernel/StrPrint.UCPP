@@ -46,6 +46,8 @@ public:
   explicit CPrintOut(char *dst, size_t size = SIZE_MAX)
       : data(dst), initial(dst), capacity(dst ? size : 0)
   {
+    if (!dst)
+      Reserve(STR_LEN);
   }
 
   void Put(char ch)
@@ -56,17 +58,24 @@ public:
 
   void Put(const char *src, size_t size)
   {
-    if (Reserve(size) && size) {
-      MemCpy(data + length, src, size);
-      length += size;
+    while (size) {
+      size_t n=Chunk(size);
+      if (!n) return;
+      MemCpy(data+length,src,n);
+      length+=n;
+      src+=n;
+      size-=n;
     }
   }
 
   void Fill(char ch, size_t count)
   {
-    if (Reserve(count) && count) {
-      MemSet(data + length, ch, count);
-      length += count;
+    while (count) {
+      size_t n=Chunk(count);
+      if (!n) return;
+      MemSet(data+length,ch,n);
+      length+=n;
+      count-=n;
     }
   }
 
@@ -87,6 +96,15 @@ public:
   }
 
 private:
+  // SPutChar grows at the first byte past MSize, including the final NUL.
+  // Copy whole spans up to that boundary without changing heap requests.
+  size_t Chunk(size_t count)
+  {
+    if (!Reserve(initial ? count : 1))
+      return 0;
+    return count<capacity-length ? count : capacity-length;
+  }
+
   bool Reserve(size_t count)
   {
     if (!ok)
@@ -102,8 +120,11 @@ private:
     if (grow < need)
       grow = need;
     auto *next = reinterpret_cast<char *>(MAlloc(grow, CurrentTask()->data_heap));
-    if (!next)
+    if (!next) {
+      if (!initial)
+        RaiseHolyC(0x6D654D74754FULL); // OutMem
       return ok = false;
+    }
     if (length)
       MemCpy(next, data, length);
     if (data != initial)

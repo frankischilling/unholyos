@@ -170,26 +170,38 @@ extern "C" int64_t HashTablePurgeCpp(CHashTable *table)
   return count;
 }
 
-extern "C" CHashGeneric *HashGenericAddCpp(const char *name,int64_t type,
-                                           int64_t u0,int64_t u1,int64_t u2,
-                                           CTask *task)
+static CHashGeneric *HashGenericAdd(const char *name,int64_t type,
+                                    int64_t u0,int64_t u1,int64_t u2,
+                                    CTask *task,bool holyc)
 {
   if (!task) task=CurrentTask();
   auto *res=reinterpret_cast<CHashGeneric *>(
       CAlloc(sizeof(CHashGeneric),task->data_heap));
-  if (!res)
-    return nullptr;
-  res->hash.str=StrNew(name,task->data_heap);
-  if (!res->hash.str) {
-    Free(res);
+  if (!res) {
+    if (holyc)
+      RaiseHolyC(0x6D654D74754FULL);
     return nullptr;
   }
   res->hash.type=type;
   res->user_data0=u0;
   res->user_data1=u1;
   res->user_data2=u2;
+  res->hash.str=StrNew(name,task->data_heap);
+  if (!res->hash.str) {
+    if (holyc)
+      RaiseHolyC(0x6D654D74754FULL);
+    Free(res);
+    return nullptr;
+  }
   HashAdd(&res->hash,task->hash_table);
   return res;
+}
+
+extern "C" CHashGeneric *HashGenericAddCpp(const char *name,int64_t type,
+                                           int64_t u0,int64_t u1,int64_t u2,
+                                           CTask *task)
+{
+  return HashGenericAdd(name,type,u0,u1,u2,task,true);
 }
 
 extern "C" void HashSrcFileSetCpp(const CCmpCtrl *cc, CHashSrcSym *sym,
@@ -238,7 +250,7 @@ extern "C" CHashGeneric *HashPublicCpp(const char *st, uint64_t mask,
 }
 
 
-extern "C" int64_t HashLstAddCpp(const char *lst,int64_t type,CHashTable *table)
+static int64_t HashLstAdd(const char *lst,int64_t type,CHashTable *table,bool holyc)
 {
   int64_t count=0;
   auto *heap=CurrentTask()->data_heap;
@@ -246,15 +258,20 @@ extern "C" int64_t HashLstAddCpp(const char *lst,int64_t type,CHashTable *table)
     bool alias=*lst=='@';
     lst+=alias;
     auto *entry=reinterpret_cast<CHashGeneric *>(CAlloc(sizeof(CHashGeneric),heap));
-    if (!entry)
+    if (!entry) {
+      if (holyc)
+        RaiseHolyC(0x6D654D74754FULL);
       break;
+    }
+    entry->user_data0=count-alias;
     entry->hash.str=StrNew(lst,heap);
     if (!entry->hash.str) {
+      if (holyc)
+        RaiseHolyC(0x6D654D74754FULL);
       Free(entry);
       break;
     }
     count+=!alias;
-    entry->user_data0=count-1;
     entry->hash.type=type;
     HashAdd(&entry->hash,table);
     lst+=StrLen(lst)+1;
@@ -262,12 +279,29 @@ extern "C" int64_t HashLstAddCpp(const char *lst,int64_t type,CHashTable *table)
   return count;
 }
 
-extern "C" int64_t HashDefineLstAddCpp(const char *dname,int64_t type,
-                                       CHashTable *table)
+extern "C" int64_t HashLstAddCpp(const char *lst,int64_t type,CHashTable *table)
+{
+  return HashLstAdd(lst,type,table,true);
+}
+
+static int64_t HashDefineLstAdd(const char *dname,int64_t type,CHashTable *table,
+                                bool holyc)
 {
   auto *entry=reinterpret_cast<CHashDefineStr *>(
       HashFind(dname,CurrentTask()->hash_table,HTT_DEFINE_STR));
-  return entry ? HashLstAddCpp(entry->data,type,table) : 0;
+  return entry ? HashLstAdd(entry->data,type,table,holyc) : 0;
+}
+
+extern "C" int64_t HashDefineLstAddCpp(const char *dname,int64_t type,
+                                       CHashTable *table)
+{
+  return HashDefineLstAdd(dname,type,table,false);
+}
+
+extern "C" int64_t HashDefineLstAddHolyC(const char *dname,int64_t type,
+                                         CHashTable *table)
+{
+  return HashDefineLstAdd(dname,type,table,true);
 }
 
 extern "C" int64_t FramePtrCpp(const char *name,CTask *task)
@@ -283,7 +317,12 @@ extern "C" int64_t FramePtrCpp(const char *name,CTask *task)
 
 extern "C" CHashGeneric *FramePtrAddCpp(const char *name,int64_t val,CTask *task)
 {
-  return HashGenericAddCpp(name,HTT_FRAME_PTR,val,0,0,task);
+  return HashGenericAdd(name,HTT_FRAME_PTR,val,0,0,task,false);
+}
+
+extern "C" CHashGeneric *FramePtrAddHolyC(const char *name,int64_t val,CTask *task)
+{
+  return HashGenericAdd(name,HTT_FRAME_PTR,val,0,0,task,true);
 }
 
 extern "C" int64_t FramePtrSetCpp(const char *name,int64_t val,CTask *task)

@@ -3,75 +3,94 @@
 extern "C" int64_t LstMatchCpp(const uint8_t *needle, const uint8_t *list,
                                uint64_t flags);
 
-// Keep the actual return address of DefinePrint's internal DefineLoad call.
-extern "C" [[gnu::noinline]] CHashDefineStr *
-DefineLoadCpp(const char *name, const char *text, const uintptr_t *frame)
+// HolyC stops at the failing allocation. Native initializers still release
+// incomplete definitions and report failure to their caller.
+static CHashDefineStr *DefineFailed(CHashDefineStr *entry,bool holyc)
 {
-  auto &task = *CurrentTask();
-  auto *hc = task.data_heap;
-  auto *entry =
-      reinterpret_cast<CHashDefineStr *>(CAlloc(sizeof(CHashDefineStr), hc));
-  if (!entry)
-    return nullptr;
-  entry->sym.hash.type = HTT_DEFINE_STR;
-  entry->sym.hash.str = StrNew(name, hc);
-  entry->data = StrNew(text, hc);
-  entry->cnt = -1;
-  uint64_t pc = reinterpret_cast<uintptr_t>(
-      frame ? Caller(frame, 0, task) : __builtin_return_address(0));
-  char link[5 + 16 + 1];
-  entry->sym.src_link = StrNew(StrPrintJoin(link, "AD:0x%X", 1, &pc), hc);
-  if (!entry->sym.hash.str || !entry->data || !entry->sym.src_link) {
+  if (holyc)
+    RaiseHolyC(0x6D654D74754FULL); // OutMem
+  if (entry) {
     Free(const_cast<char *>(entry->sym.hash.str));
-    Free(entry->data);
     Free(const_cast<char *>(entry->sym.src_link));
+    Free(entry->data);
     Free(entry);
-    return nullptr;
   }
-  HashAdd(&entry->sym.hash, task.hash_table);
+  return nullptr;
+}
+
+// Keep the actual return address of DefinePrint's internal DefineLoad call.
+[[gnu::noinline]] static CHashDefineStr *
+DefineLoad(const char *name,const char *text,uint64_t pc,bool holyc)
+{
+  auto &task=*CurrentTask();
+  auto *hc=task.data_heap;
+  auto *entry=reinterpret_cast<CHashDefineStr *>(CAlloc(sizeof(CHashDefineStr),hc));
+  if (!entry)
+    return DefineFailed(entry,holyc);
+  entry->sym.hash.type=HTT_DEFINE_STR;
+  entry->sym.hash.str=StrNew(name,hc);
+  if (!entry->sym.hash.str)
+    return DefineFailed(entry,holyc);
+  entry->data=StrNew(text,hc);
+  if (!entry->data)
+    return DefineFailed(entry,holyc);
+  entry->cnt=-1;
+  if (!pc)
+    pc=reinterpret_cast<uintptr_t>(__builtin_return_address(0));
+  char link[5+16+1];
+  entry->sym.src_link=StrNew(StrPrintJoin(link,"AD:0x%X",1,&pc),hc);
+  if (!entry->sym.src_link)
+    return DefineFailed(entry,holyc);
+  HashAdd(&entry->sym.hash,task.hash_table);
   return entry;
 }
 
 extern "C" [[gnu::noinline]] CHashDefineStr *
-DefineLstLoadCpp(const char *name, const char *list, const uintptr_t *frame)
+DefineLoadCpp(const char *name,const char *text,const uintptr_t *frame)
 {
-  auto &task = *CurrentTask();
-  auto *hc = task.data_heap;
-  auto *entry =
-      reinterpret_cast<CHashDefineStr *>(CAlloc(sizeof(CHashDefineStr), hc));
+  auto pc=reinterpret_cast<uintptr_t>(
+      frame ? Caller(frame,0,*CurrentTask()) : __builtin_return_address(0));
+  return DefineLoad(name,text,pc,frame!=nullptr);
+}
+
+extern "C" [[gnu::noinline]] CHashDefineStr *
+DefineLstLoadCpp(const char *name,const char *list,const uintptr_t *frame)
+{
+  auto &task=*CurrentTask();
+  auto *hc=task.data_heap;
+  auto *entry=reinterpret_cast<CHashDefineStr *>(CAlloc(sizeof(CHashDefineStr),hc));
   if (!entry)
-    return nullptr;
-  const char *end = list;
-  size_t count = 0;
+    return DefineFailed(entry,frame!=nullptr);
+  entry->sym.hash.type=HTT_DEFINE_STR;
+  entry->sym.hash.str=StrNew(name,hc);
+  if (!entry->sym.hash.str)
+    return DefineFailed(entry,frame!=nullptr);
+  uint64_t pc=reinterpret_cast<uintptr_t>(
+      frame ? Caller(frame,0,task) : __builtin_return_address(0));
+  char link[5+16+1];
+  entry->sym.src_link=StrNew(StrPrintJoin(link,"AD:0x%X",1,&pc),hc);
+  if (!entry->sym.src_link)
+    return DefineFailed(entry,frame!=nullptr);
+  const char *end=list;
+  size_t count=0;
   while (*end) {
-    count += *end != '@';
-    end += StrLen(end) + 1;
+    count+=*end!='@';
+    end+=StrLen(end)+1;
   }
-  entry->sym.hash.str = StrNew(name, hc);
-  entry->data = reinterpret_cast<char *>(MAlloc(end - list + 1, hc));
-  entry->sub_idx =
-      reinterpret_cast<const char **>(MAlloc(count * sizeof(char *), hc));
-  uint64_t pc = reinterpret_cast<uintptr_t>(
-      frame ? Caller(frame, 0, task) : __builtin_return_address(0));
-  char link[5 + 16 + 1];
-  entry->sym.src_link = StrNew(StrPrintJoin(link, "AD:0x%X", 1, &pc), hc);
-  if (!entry->sym.hash.str || !entry->data || !entry->sub_idx ||
-      !entry->sym.src_link) {
-    Free(const_cast<char *>(entry->sym.hash.str));
-    Free(const_cast<char *>(entry->sym.src_link));
-    Free(entry->data);
-    Free(entry->sub_idx);
-    Free(entry);
-    return nullptr;
-  }
-  MemCpy(entry->data, list, end - list + 1);
-  entry->cnt = count;
-  auto **index = entry->sub_idx;
-  for (auto *p = list; *p; p += StrLen(p) + 1)
-    if (*p != '@')
-      *index++ = p;
-  entry->sym.hash.type = HTT_DEFINE_STR;
-  HashAdd(&entry->sym.hash, task.hash_table);
+  entry->data=reinterpret_cast<char *>(MAlloc(end-list+1,hc));
+  if (!entry->data)
+    return DefineFailed(entry,frame!=nullptr);
+  MemCpy(entry->data,list,end-list+1);
+  entry->cnt=count;
+
+  entry->sub_idx=reinterpret_cast<const char **>(MAlloc(count*sizeof(char *),hc));
+  if (!entry->sub_idx)
+    return DefineFailed(entry,frame!=nullptr);
+  auto **index=entry->sub_idx;
+  for (auto *p=list;*p;p+=StrLen(p)+1)
+    if (*p!='@')
+      *index++=p;
+  HashAdd(&entry->sym.hash,task.hash_table);
   return entry;
 }
 
@@ -144,7 +163,9 @@ extern "C" void DefinePrintCpp(const char *name, const char *src, int64_t argc,
                                const uint64_t *argv)
 {
   auto *buf = StrPrintJoin(nullptr, src, argc, argv);
-  DefineLoadCpp(name, buf, nullptr);
+  if (!buf)
+    RaiseHolyC(0x6D654D74754FULL);
+  DefineLoad(name,buf,0,true);
   Free(buf);
 }
 

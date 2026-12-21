@@ -49,6 +49,8 @@ DefaultHeapPoolProbe
 HeapLogProbe
 HeapExhaustProbe
 CollectionExhaustProbe
+HashHeapProbe
+PrintHeapProbe
 MemoryReportProbe
 ODEImportProbe
 PromptCompilerProbe

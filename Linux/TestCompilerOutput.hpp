@@ -583,6 +583,10 @@ constexpr std::string_view keyboard_command_exceptions[]{""};
 constexpr std::string_view define_entry_exceptions[]{"UndefDef"};
 constexpr std::string_view lex_compiler_exception[]{"Compiler"};
 constexpr std::string_view heap_exhaust_exceptions[]{"OutMem","OutMem","OutMem","OutMem","OutMem","OutMem"};
+constexpr std::string_view print_heap_exceptions[]{
+    "OutMem","OutMem","StrPrint","StrPrint","StrPrint","OutMem"};
+constexpr std::string_view hash_heap_exceptions[]{
+    "OutMem","OutMem","OutMem","OutMem","OutMem","OutMem","OutMem","OutMem"};
 constexpr std::string_view collection_exceptions[]{
     "OutMem","OutMem","OutMem","OutMem","OutMem","OutMem","OutMem",
     "OutMem","OutMem","OutMem","OutMem","OutMem"};
@@ -663,6 +667,10 @@ constexpr CTextProbe processor_services_probes[]{
     {"collection-exhaust","/CollectionExhaustProbe.HC","/CollectionExhaustProbe.BIN.Z",
      "Collection exhaustion ","Partial collections 7F DONE",
      "Collection exhaustion FFF DONE\nPartial collections 7F DONE\n",collection_exceptions},
+    {"hash-heap","/HashHeapProbe.HC","/HashHeapProbe.BIN.Z",
+     "Hash heap ","DONE","Hash heap 3FFF DONE\n",hash_heap_exceptions},
+    {"print-heap","/PrintHeapProbe.HC","/PrintHeapProbe.BIN.Z",
+     "Print heap ","DONE","Print heap 3FF DONE\n",print_heap_exceptions},
     {"memory-report", "/MemoryReportProbe.HC", "/MemoryReportProbe.BIN.Z",
      "Memory report ", "DONE", "Memory report FF DONE\n"},
     {"ode-imports", "/ODEImportProbe.HC", "/ODEImportProbe.BIN.Z",
@@ -800,6 +808,10 @@ constexpr CTextProbe processor_services_reference_probes[]{
     {"collection-exhaust","/CollectionExhaustProbe.HC","",
      "Collection exhaustion ","Partial collections 7F DONE",
      "Collection exhaustion FFF DONE\nPartial collections 7F DONE\n",collection_exceptions},
+    {"hash-heap","/HashHeapProbe.HC","",
+     "Hash heap ","DONE","Hash heap 3FFF DONE\n",hash_heap_exceptions},
+    {"print-heap","/PrintHeapProbe.HC","",
+     "Print heap ","DONE","Print heap 3FF DONE\n",print_heap_exceptions},
     {"memory-report", "/MemoryReportProbe.HC", "", "Memory report ", "DONE",
      "Memory report FF DONE\n"},
     {"prompt-compiler", "/PromptCompilerProbe.HC", "",

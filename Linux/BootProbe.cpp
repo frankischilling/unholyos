@@ -870,14 +870,26 @@ static void BootStreamReport(const CDrv &dv)
   auto *except_head = reinterpret_cast<CExcept *>(&adam_task->next_except);
   const CBootCompilerHeaps before;
   auto invalid = ExePutS(inputs.stream_invalid, nullptr, 0);
+  bool heaps_ok=CBootCompilerHeaps{}==before;
+  // Each missing argument leaves StrPrintJoin's initial buffer on the heap.
+  // Adam can share one heap for code and data on small machines.
+  auto expected=before;
+  auto retained_buffer=[&]() {
+    expected.data+=STR_LEN+sizeof(CMemUsed);
+    if (adam_task->code_heap==adam_task->data_heap)
+      expected.code=expected.data;
+    return CBootCompilerHeaps{}==expected;
+  };
   auto thrown = ExePutS(inputs.stream_throw, nullptr, 0);
+  heaps_ok&=retained_buffer();
   auto nested = ExePutS(inputs.stream_nested, nullptr, 0);
+  heaps_ok&=retained_buffer();
   auto recovery = ExePutS(inputs.stream_recovery, nullptr, 0);
   bool clean = adam_task->last_cc == cc_head &&
                adam_task->next_cc == cc_head &&
                adam_task->last_except == except_head &&
                adam_task->next_except == except_head &&
-               CBootCompilerHeaps{}==before;
+               heaps_ok && CBootCompilerHeaps{}==expected;
   BootHexLine("stream checks ",(run.okay && format.okay && run.value == 164) |
                ((!invalid.okay && !invalid.exception) << 1) |
                ((!thrown.okay && thrown.exception == STR_PRINT_ERROR &&
@@ -904,7 +916,7 @@ static void BootStreamReport(const CDrv &dv)
       Free(row);
     bit<<=1;
   }
-  BootHexLine("range label checks ",checks | ((CBootCompilerHeaps{}.data==before.data)<<4));
+  BootHexLine("range label checks ",checks | ((CBootCompilerHeaps{}==expected)<<4));
 }
 
 static void BootMemoryReport(const CDrv &dv)
