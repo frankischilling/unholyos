@@ -1,0 +1,13 @@
+%include "Kernel/KernelA.inc"
+HC_KERNEL_FRAMES EXTERN
+
+GLOBAL EdCharDelHC,ChkDollarBufSizeHC,EdCharInsHC,EdLineDelHC
+EXTERN EdCharDel,ChkDollarBufSize,EdCharIns,EdLineDel
+
+SECTION .text
+BITS 64
+
+HOLYC_CPP EdCharDelHC,EdCharDel,1
+HOLYC_CPP ChkDollarBufSizeHC,ChkDollarBufSize,1
+HOLYC_CPP EdCharInsHC,EdCharIns,3
+HOLYC_CPP EdLineDelHC,EdLineDel,1

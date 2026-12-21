@@ -294,6 +294,7 @@ static void PrintBootUsage(const char *program)
             << " --doc-callbacks-aot qemu image.iso [capture-dir]\n"
             << " --doc-dbl-buf[-reference] qemu image.iso [capture-dir]\n"
             << " --doc-key-swap[-reference] qemu image.iso [capture-dir]\n"
+            << " --doc-char[-reference] qemu image.iso [capture-dir]\n"
             << " --doc-term-links[-reference] qemu image.iso [capture-dir]\n"
             << " --doc-global-links[-reference] qemu image.iso [capture-dir]\n"
             << " --doc-show-flags[-reference] qemu image.iso [capture-dir]\n"

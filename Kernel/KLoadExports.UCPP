@@ -432,6 +432,8 @@ void InGetStrHC(), InPrintHC(), InGetKeyHC(), InGetCharHC(), InUntilKeyHC(),
 void DocMenuHC(), PopUpMenuHC(), PopUpFormHC(), PopUpHC(), PopUpPrintHC(),
     SrvCmdLineHC(), OneTimePopUpHC(), RegOneTimePopUpHC();
 void DocPrintHC(), Doc2PlainTextHC(), PrsDollarCmdHC(), DocBinsValidateHC();
+void DocInitHC(), DocPutSHC(), KDDocPutKeyHC(), KDDocPutSHC();
+void EdCharDelHC(), ChkDollarBufSizeHC(), EdCharInsHC(), EdLineDelHC();
 void DocCharDistHC(), DocDelToNumHC(), DocDelToEntryHC(), DocBorderLstDrawHC();
 void DocWordWrapDelHC(), DocRecalcXYHC(), DocSplitTagHC(), DocWordWrapAddHC(), DocTmpAttrHC();
 void DocPutHC(), DocDisplayHC(), DocBorderHC(), DocRecalcHC(), DocPutKeyHC();

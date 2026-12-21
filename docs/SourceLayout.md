@@ -98,7 +98,7 @@ cursor. Edits outside the backing range are ignored. `DocHex.UCPP` and
 `DocPutSExtras.UCPP` run in the loaded compiler module to keep the kernel below
 the relocated DVD loader.
 
-The seven output and dump functions from `Adam/DolDoc/DocPutS.HC`
+The nine output and dump functions from `Adam/DolDoc/DocPutS.HC`
 carry their definition lines and help indexes. `DocD` is public and
 `DocDump` stays local to Adam. Their earlier declarations in `AExts.HC`
 leave the definitions visible. The three variadic print functions keep
@@ -5561,6 +5561,22 @@ runs when the cursor changes entries.
 formatting, and position fields as in `DocNew.HC`. When flags refer to fields
 in `CDocEntry`, the C++ copy reserves that record's storage and leaves the
 payload zeroed.
+
+`Compiler/RuntimeDocEdit.inc` declares the HolyC interfaces for editing,
+terminal input and tree operations. `EdCharIns(ch,sc,doc)`, `EdCharDel(doc)`,
+`ChkDollarBufSize(doc)` and `EdLineDel(doc)` use the stack adapters in
+`Adam/DolDoc/DocChar.asm`. The two character operations acquire the document
+lock when called directly and leave a caller's lock intact. Line deletion
+keeps entries marked `DOCEF_FILTER_SKIP`. The native allocation helpers
+report failure to their C++ callers. HolyC sees the original `U0` results
+for `ChkDollarBufSize` and `DocInit`.
+
+`MN:EdCharIns` opens Terry A. Davis's declaration in `DocChar.HC`.
+`FF:::/Adam/DolDoc/DocChar.UCPP,void EdCharIns(` opens the implementation
+and `FF:::/Adam/DolDoc/DocChar.asm,EdCharInsHC:2` opens the stack adapter.
+`Linux/Fixtures/DocCharProbe.HC` exercises the editor directly, including
+the printable carriage return inside a dollar command, a cursor between
+two dollar signs, and hexadecimal input with modifier bits set.
 
 `Adam/DolDoc/DocChar.UCPP::EdCharIns` follows `Adam/DolDoc/DocChar.HC`
 for printable keys in editable text. Insertion keeps the current entry

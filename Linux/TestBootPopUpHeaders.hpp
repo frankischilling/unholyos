@@ -14,6 +14,54 @@ constexpr char DefineInput[]="DolDoc/Input;Char/Lists;Char/Define;StdIn/DolDoc";
 constexpr char DocInput[]="DolDoc/Input;StdIn/DolDoc";
 constexpr char DocJob[]="Job/Exe;Task/Job/Exe;Compiler";
 
+constexpr char root[]="FL:::/Doc/Source/Adam/DolDoc/";
+constexpr JobHeaders::CBinding editing[]{
+    {"EdCurU8","DocChar.HC.Z,3","DolDoc/Editor",FF_RET1,1,true},
+    {"EdCursorLeft","DocChar.HC.Z,21","DolDoc/Editor",FF_RET1,2,true},
+    {"EdCursorRight","DocChar.HC.Z,93","DolDoc/Editor",FF_RET1,2,true},
+    {"EdLineUp","DocChar.HC.Z,169","DolDoc/Editor",FF_RET1,2,true},
+    {"EdLineDown","DocChar.HC.Z,280","DolDoc/Editor",FF_RET1,2,true},
+    {"EdCharDel","DocChar.HC.Z,388","DolDoc/Editor",FF_RET1,1,false},
+    {"ChkDollarBufSize","DocChar.HC.Z,426","DolDoc/Editor",FF_RET1,1,false},
+    {"EdCharIns","DocChar.HC.Z,438","DolDoc/Editor",FF_RET1,3,false},
+    {"EdLineDel","DocChar.HC.Z,636","DolDoc/Editor",FF_RET1,1,false},
+    {"View","DocEd.HC.Z,3","DolDoc/Output;StdOut/DolDoc",0,0,true},
+    {"EdOverStrikeCB","DocEd.HC.Z,12","DolDoc",FF_RET1,3,false},
+    {"EdAutoSaveCB","DocEd.HC.Z,24","DolDoc",FF_RET1,3,false},
+    {"EdFilterCB","DocEd.HC.Z,36","DolDoc",FF_RET1,3,false},
+    {"EdDollarCB","DocEd.HC.Z,48","DolDoc",FF_RET1,3,false},
+    {"EdMoreCB","DocEd.HC.Z,60","DolDoc",FF_RET1,3,false},
+    {"EdDollarTypeCB","DocEd.HC.Z,71","DolDoc",FF_RET1,3,false},
+    {"DocEd","DocEd.HC.Z,84","DolDoc",FF_RET1,2,true},
+    {"Ed","DocEd.HC.Z,204","DolDoc/Cmd Line (Typically);Cmd Line (Typically)",FF_RET1,2,true},
+    {"Plain","DocEd.HC.Z,249","DolDoc/Cmd Line (Typically);Cmd Line (Typically)",FF_RET1,2,true},
+    {"PopUpEd","DocEd.HC.Z,259","DolDoc;Job/Exe;Task/Job/Exe",FF_RET1,3,true},
+    {"EdUndoFilter","DocGet.HC.Z,3","DolDoc",FF_RET1,1,false},
+    {"DocGetKey","DocGet.HC.Z,16","DolDoc",FF_RET1,1,true},
+    {"DocScanLine","DocGet.HC.Z,39","DolDoc/Input;StdIn/DolDoc",FF_RET1,4,true},
+    {"DocGetStr2","DocGet.HC.Z,98","DolDoc/Input;StdIn/DolDoc",FF_RET1,1,false},
+    {"GetI64","DocGet.HC.Z,172","Keyboard Devices;Char/Input;StdIn",FF_RET1,4,true},
+    {"GetF64","DocGet.HC.Z,198","Keyboard Devices;Char/Input;StdIn",FF_RET1,4,true},
+    {"GetDate","DocGet.HC.Z,224","Keyboard Devices;Char/Input;StdIn",FF_RET1,4,true},
+    {"DocInit","DocInit.HC.Z,3","DolDoc",0,0,false},
+    {"DocPutKey","DocPutKey.HC.Z,3","DolDoc/Output;StdOut/DolDoc",FF_RET1,3,true},
+    {"KDDocPutKey","DocPutKey.HC.Z,723","DolDoc/Output;StdOut/DolDoc",FF_RET1,2,false},
+    {"DocPutS","DocPutS.HC.Z,3","DolDoc/Output;StdOut/DolDoc",FF_RET1,2,false},
+    {"KDDocPutS","DocPutS.HC.Z,224","DolDoc/Output;StdOut/DolDoc",FF_RET1,1,false},
+    {"DocTreeFind","DocTree.HC.Z,3","DolDoc/Tree",FF_RET1,5,true},
+    {"DocTreeFFind","DocTree.HC.Z,61","DolDoc/Tree",FF_RET1,2,true},
+    {"DocTreeMake","DocTree.HC.Z,69","DolDoc/Tree",FF_RET1,2,true},
+    {"DocTreeWriteJoin","DocTree.HC.Z,124","DolDoc/Tree",FF_RET1,6,false},
+    {"DocTreeAppendJoin","DocTree.HC.Z,145","DolDoc/Tree",FF_RET1,6,false},
+    {"DocTreeWrite","DocTree.HC.Z,165","DolDoc/Tree",FF_DOT_DOT_DOT,4,true},
+    {"DocTreeAppend","DocTree.HC.Z,170","DolDoc/Tree",FF_DOT_DOT_DOT,4,true},
+    {"DocTreeFWrite","DocTree.HC.Z,175","DolDoc/Tree",FF_DOT_DOT_DOT,3,true},
+    {"DocTreeFAppend","DocTree.HC.Z,183","DolDoc/Tree",FF_DOT_DOT_DOT,3,true},
+    {"ExeDoc","DocTree.HC.Z,192","DolDoc/Compiler;Compiler",FF_RET1,2,true},
+    {"DocTreeExe","DocTree.HC.Z,220","DolDoc/Tree;DolDoc/Compiler;Compiler",FF_RET1,2,true},
+    {"DocTreeFExe","DocTree.HC.Z,236","DolDoc/Tree;DolDoc/Compiler;Compiler",FF_RET1,2,true},
+};
+
 constexpr JobHeaders::CBinding bindings[]{
     {"DocBinFindNum","DocBin.HC.Z,3","DolDoc/Bin",FF_RET1,2,false},
     {"DocBinFindTag","DocBin.HC.Z,14","DolDoc/Bin",FF_RET1,2,false},
@@ -118,4 +166,5 @@ constexpr JobHeaders::CBinding bindings[]{
     {"DocEntryToggle","DocPlain.HC.Z,490",DocMisc,FF_RET1,1,false},
     {"DocFlagsToggle","DocPlain.HC.Z,586",DocMisc,FF_RET1,2,false},
 };
+constexpr size_t binding_count=std::size(editing)+std::size(bindings);
 }
