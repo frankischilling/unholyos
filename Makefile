@@ -280,7 +280,7 @@ ENDIAN_TEST_ISO := $(BUILD)/endian-test.iso
 DOC_TREE_PROBE := Linux/Fixtures/DocTreeProbe.HC
 KEY_MAP_PROBE := Linux/Fixtures/KeyMapProbe.HC
 KEY_MAP_TEST_ISO := $(BUILD)/key-map-test.iso
-GOD_INPUT_PROBE := Linux/Fixtures/GodInputProbe.HC
+GOD_INPUT_PROBE := Linux/Fixtures/GodInputProbe.HC Linux/Fixtures/TimerCallbacks.HC
 GOD_HELP := Adam/God/HSNotes.DD
 BIBLE := Misc/Bible.TXT
 GOD_VOCAB := Adam/God/Vocab.DD
@@ -949,7 +949,7 @@ $(KEY_MAP_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(KEY_M
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(KEY_MAP_PROBE)
 
 $(GOD_INPUT_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(GOD_INPUT_PROBE) $(GOD_HELP) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
-	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --file-at $(GOD_HELP) $(GOD_HELP) --dir Home --file $(GOD_INPUT_PROBE)
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --file-at $(GOD_HELP) $(GOD_HELP) --dir Home $(addprefix --file ,$(GOD_INPUT_PROBE))
 
 $(GOD_VOCAB_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(GOD_VOCAB_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(GOD_VOCAB_PROBE)
@@ -1413,8 +1413,8 @@ test: test-key-map
 
 .PHONY: test-god-input
 test-god-input: $(GOD_INPUT_TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --timer-callbacks "$(QEMU)" $(GOD_INPUT_TEST_ISO)
 	$(BOOT_TEST) --god-input "$(QEMU)" $(GOD_INPUT_TEST_ISO)
-
 test: test-god-input
 
 .PHONY: test-god-vocabulary

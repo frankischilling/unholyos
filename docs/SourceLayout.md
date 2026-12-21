@@ -6473,6 +6473,19 @@ share one decoded document. The separate `BibleLine2Verse` and `BookLines`
 entry points still read the file when called. The standard DVD packages the
 pinned `Misc/Bible.TXT` as `Misc/Bible.TXT.Z`.
 
+In `Adam/God/GodBible.HC`, `BibleInit` reloads the definitions. The
+file registers `CtrlAltB` separately at line 348. `StartOS.UCPP` calls
+`MakeGodBible` once to do both jobs. A later HolyC call to `BibleInit`
+leaves the user's Ctrl-Alt-B binding in place. The C++ return value
+reports startup failures. HolyC sees the original `U0` return type.
+
+The HolyC bindings keep `BibleInit`, `CtrlAltB`, `TimeStampCB`,
+`KbdMsTimeCB`, `PopUpTimerOk` and `GodPick` private. The source links
+for all 18 functions in `GodBible.HC` and `HolySpirit.HC` point to their
+original definitions. `Linux/Fixtures/TimerCallbacks.HC` checks the clock
+and input timestamps, reloads the book lists with a temporary shortcut
+installed, restores the shortcut and opens both timer dialogs.
+
 ## Speaker sound effects
 
 `Noise` and `Sweep` use the task creation routines in

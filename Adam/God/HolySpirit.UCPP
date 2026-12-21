@@ -19,7 +19,7 @@ extern "C" char *KbdMsTimeCBCpp(CDoc *, CDocEntry *, CTask *mem_task)
   return st ? StrPrintJoin(st, "%X", 1, &stamp) : nullptr;
 }
 
-static int64_t PopUpTimerOk(const char *header, const char *footer)
+extern "C" int64_t PopUpTimerOk(const char *header,const char *footer)
 {
   auto *doc = DocNewCpp(nullptr, nullptr);
   if (!doc)
@@ -43,7 +43,7 @@ static int64_t PopUpTimerOk(const char *header, const char *footer)
   return res;
 }
 
-static int64_t GodPick(const char *msg)
+extern "C" int64_t GodPick(const char *msg)
 {
   const uint64_t arg = reinterpret_cast<uintptr_t>(msg);
   auto *st = MStrPrintCpp("%s\n\nPress $GREEN$OKAY$FG$ to generate \n"

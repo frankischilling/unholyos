@@ -1415,14 +1415,13 @@ inline void CCharacterGraphicsTest::RunPrograms()
       if (reference && std::string_view(probe.name) == "bmp")
         cmd(R"(ExeFile2("B:/FileBMP.HC");0;)");
       cmd("DocClear(,1);");
-      const bool god_input = std::string_view(probe.name) == "god-input";
-      const bool tables=std::string_view(probe.name)=="song-tables";
-      const bool god_song=tables || std::string_view(probe.name)=="god-song";
+      const std::string_view probe_name=probe.name;
+      const bool god_input=probe_name=="god-input" || probe_name=="timer-callbacks";
+      const bool god_song=probe_name=="song-tables" || probe_name=="god-song";
       const bool god_bible = std::string_view(probe.name) == "god-bible";
       const bool god_doodle = std::string_view(probe.name) == "god-doodle";
       const bool help_idx = std::string_view(probe.name) == "help-idx";
       const bool source_map = std::string_view(probe.name) == "source-map";
-      const std::string_view probe_name=probe.name;
       const bool map_project=probe_name=="source-range" ||
           probe_name=="branch-line" || probe_name=="label-line" ||
           probe_name=="dec-branch" || probe_name=="empty-update" || probe_name=="float-store" ||
@@ -1584,7 +1583,7 @@ inline void CCharacterGraphicsTest::RunPrograms()
       if (std::string_view(probe.name) == "file-editor")
         file_editor();
       if (god_input || god_song)
-        GodForms(mouse,god_input,tables);
+        GodForms(mouse,probe_name);
       if (std::string_view(probe.name) == "key-map") {
         wait_text("Press the key map probe chord");
         key("ctrl-alt-q");

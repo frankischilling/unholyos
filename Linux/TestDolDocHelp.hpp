@@ -372,6 +372,10 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   for (auto name:GodHeaders::tables)
     verify_source(std::string("MN:")+name,"Doc/Source/Adam/God/GodSong.HC.Z");
   verify_source("MN:CMakeSongSettings","Doc/Source/Adam/God/GodSong.HC.Z");
+  verify_source("FF:::/Adam/God/HolySpirit.UCPP,int64_t PopUpTimerOk(","Adam/God/HolySpirit.UCPP");
+  verify_source("FF:::/Adam/God/HolySpirit.UCPP,int64_t GodPick(","Adam/God/HolySpirit.UCPP");
+  verify_source("FF:::/Adam/God/GodBible.UCPP,bool BibleInit(","Adam/God/GodBible.UCPP");
+  verify_source("FF:::/Adam/God/GodBible.UCPP,void CtrlAltBCpp(","Adam/God/GodBible.UCPP");
   verify_source("FF:::/Adam/God/GodSong.UCPP,void InsNote(","Adam/God/GodSong.UCPP");
   verify_source("FF:::/Adam/God/GodSong.UHPP,CMakeSongSettings","Adam/God/GodSong.UHPP");
   verify_source("FF:::/Adam/God/GodDoodle.UCPP,void GodDoodleSmooth(","Adam/God/GodDoodle.UCPP");
