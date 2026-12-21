@@ -3000,6 +3000,10 @@ forced refresh. It saves whether autocomplete has a live task and
 passes that setting to `AutoComplete` on pop. `Adam/AutoComplete/ACTask.UCPP`
 starts and stops the pane task and raises it without changing keyboard focus.
 
+HolyC can call `SettingsPop2(task,tmpse)` to restore the display settings
+without removing the saved record. `SettingsPop` calls the same helper on
+each side of the refresh, as in Terry A. Davis's `Adam/TaskSettings.HC`.
+
 `WinBorder` in `Adam/Win.UCPP` preserves the one-cell geometry changes
 and previous-state return from `Win.HC`. `GrUpdateTaskWin` in
 `Adam/Gr/GrScrn.UCPP` calls the visible task's `draw_it` with a task-owned
@@ -3838,6 +3842,16 @@ by `Kernel/Mem/PageTables.asm`. `Kernel/KMisc.UCPP::BlinkCpp` implements
 the jiffy-based phase used by the terminal button. `TermBttnNew` publishes
 the control in the desktop task's queue. A click reaches it only where a
 foreground window leaves the desktop uncovered.
+
+`Adam/WallPaper.UHPP` describes the 1,184-byte `CWallPaperGlbls` and
+144-byte `CTaskWallPaperData` records from `Adam/WallPaper.HC`.
+`WallPaper` reads and updates the second record in place at
+`CTask.wallpaper_data`. The original 32-update interval for caller names
+and heap totals is unchanged. The native startup allocates the shared
+state before calling the same initialization routine as HolyC.
+Calling `WallPaperInit` again adds a terminal button and sets the drawing
+callback while keeping the existing `wall` pointer.
+
 `Adam/Gr/GrTextBase.asm` clips and writes text cells.
 `Adam/Gr/GrTextBase.UCPP` fills rectangles and draws the original CP437 frame.
 `TextBorder` writes the four corners, the horizontal edges and then the
@@ -9011,6 +9025,15 @@ procedures in `Adam/InFile.HC`. It sends accepted keys back through
 list fits. It receives the HolyC inline `argv` without a fixed
 argument, as does `InUntilChar`. `InSetMs` uses the graphics line
 walker and the mouse state from `Kernel/SerialDev/Mouse.HC`.
+The callback `InSetMsPlot` reads the button states in `in_plot_l` and
+`in_plot_r`, calls `MsSet` and sleeps for the requested interval.
+The native compiler marks these two variables and `Adam/WallPaper.HC`'s
+`wall` pointer with `GVF_ALIAS`. This extra flag keeps `CHash.UCPP` from
+freeing kernel storage when it releases the symbol table.
+`make test-task-output` exercises the callbacks and settings stack with
+`DesktopHooks.HC`. The same file runs on the original DVD with
+`--desktop-hooks-reference`.
+
 `Kernel/SerialDev/Keyboard.UCPP` shares `Char2KeyName` between
 the character prompt and `ScanCode2KeyName`. `Kernel/KUtils.asm`
 exports TempleOS's locked bit assignment as `_LBEQU` and returns

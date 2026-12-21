@@ -1726,5 +1726,10 @@ HOLYC_CPP WebCamWindowHC,WebCamWindowCpp,1
 HOLYC_CPP WebCamWindowTaskHC,WebCamWindowTaskCpp,1
 HOLYC_CPP WebCamWindowEndHC,WebCamWindowEndCpp,0
 HOLYC_CPP DocPutSHC,DocPutSCpp,2
+EXTERN SettingsPop2,TermBttnNew,WallPaperInitCpp
+GLOBAL SettingsPop2HC,TermBttnNewHC,WallPaperInitHC
+HOLYC_CPP SettingsPop2HC,SettingsPop2,2
+HOLYC_CPP TermBttnNewHC,TermBttnNew,0
+HOLYC_CPP WallPaperInitHC,WallPaperInitCpp,0
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

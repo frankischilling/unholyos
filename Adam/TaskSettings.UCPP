@@ -61,7 +61,7 @@ extern "C" CTaskSettings *SettingsPushCpp(CTask *task, int64_t flags)
   return tmpse;
 }
 
-static void SettingsPop2(CTask *task, const CTaskSettings *tmpse)
+extern "C" void SettingsPop2(CTask *task, const CTaskSettings *tmpse)
 {
   if (auto *doc = DocPutCpp(task)) {
     constexpr auto mask =

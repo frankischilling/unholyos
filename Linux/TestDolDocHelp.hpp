@@ -161,6 +161,20 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   }
   verify_source("FF:::/Adam/DolDoc/DolDoc.UHPP,LK_MAN_PAGE","Adam/DolDoc/DolDoc.UHPP");
   test.vm.ResetDeadline(90s);
+  for (const auto &entry:InputHeaders::desktop) {
+    const std::string source=entry.source;
+    verify_source(std::string("MN:")+entry.name,"Doc/Source/Adam/"+source.substr(0,source.find(',')));
+  }
+  for (auto name:{"wall","CWallPaperGlbls","CTaskWallPaperData"})
+    verify_source(std::string("MN:")+name,"Doc/Source/Adam/WallPaper.HC.Z");
+  for (auto name:{"in_plot_l","in_plot_r"})
+    verify_source(std::string("MN:")+name,"Doc/Source/Adam/InFile.HC.Z");
+  verify_source("FF:::/Adam/WallPaper.UHPP,struct CWallPaperGlbls","Adam/WallPaper.UHPP");
+  verify_source("FF:::/Adam/WallPaper.UCPP,void WallPaper(","Adam/WallPaper.UCPP");
+  verify_source("FF:::/Adam/TaskSettings.UCPP,void SettingsPop2(","Adam/TaskSettings.UCPP");
+  verify_source("FF:::/Adam/InFile.UCPP,bool InSetMsPlotCpp(","Adam/InFile.UCPP");
+  verify_source("FF:::/Kernel/KUtils.asm,InSetMsPlotHC:2","Kernel/KUtils.asm");
+  test.vm.ResetDeadline(90s);
   verify_source("FI:::/Compiler/BackLib.HC","Compiler/BackLib.HC.Z");
   verify_source("FI:::/Doc/Source/Compiler/BackLib.HC","Doc/Source/Compiler/BackLib.HC.Z");
   verify_source("FF:::/Kernel/Kernel.PRJ,KStart16:1","Kernel/Kernel.PRJ.Z");

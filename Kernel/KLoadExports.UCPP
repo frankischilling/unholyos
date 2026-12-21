@@ -9,6 +9,7 @@
 #include "../Adam/Gr/SpriteEd.UHPP"
 #include "../Adam/Gr/GrGlbls.UHPP"
 #include "../Adam/Menu.UHPP"
+#include "../Adam/WallPaper.UHPP"
 #include "../Adam/Opt/Boot/BootHDIns.UHPP"
 #include "../Adam/Opt/Boot/BootMHDIns.UHPP"
 #include "../Adam/Opt/Boot/DskISORedSea.UHPP"
@@ -27,6 +28,7 @@ static_assert(sizeof(CD3) == 24 && offsetof(CD3, x) == 0 &&
               offsetof(CD3, y) == 8 && offsetof(CD3, z) == 16);
 
 extern CTask *ext_ASCII_task;
+extern int64_t in_plot_l,in_plot_r;
 
 extern uint8_t fat_long_name_map[13];
 
@@ -428,7 +430,7 @@ void AOnceFlushHC(), OnceFlushHC(), AOnceHC(), OnceHC(), AOnceDrvHC(),
     OnceDrvHC(), OnceExeHC(), XTalkHC();
 void XTalkWaitHC(), InStrHC(), InFileHC(), InHC(), XTalkStrHC(), XTalkStrWaitHC();
 void InGetStrHC(), InPrintHC(), InGetKeyHC(), InGetCharHC(), InUntilKeyHC(),
-     InUntilCharHC(), InViewHC(), InSetMsHC();
+     InUntilCharHC(), InViewHC(), InSetMsPlotHC(), InSetMsHC();
 void DocMenuHC(), PopUpMenuHC(), PopUpFormHC(), PopUpHC(), PopUpPrintHC(),
     SrvCmdLineHC(), OneTimePopUpHC(), RegOneTimePopUpHC();
 void DocPrintHC(), Doc2PlainTextHC(), PrsDollarCmdHC(), DocBinsValidateHC();
@@ -479,7 +481,8 @@ void PopUp2HC(), PopUpCancelOkHC(), EdHC(), PopUpEdHC(), DocEntryLinkHC(), DocFi
      PopUpRunFileHC(),
      EdLinkCvtHC(), DocGoToLineHC(), DocFindHC(), DocAnchorFindHC(), DocCenterHC(),
      DocCollapseHC();
-void WinBorderHC(), SettingsPushHC(), SettingsPopHC();
+void WinBorderHC(), SettingsPushHC(), SettingsPop2HC(), SettingsPopHC();
+void WallPaperHC(),DrawTermBttnHC(),LeftClickTermBttnHC(),TermBttnNewHC(),WallPaperInitHC();
 void HostChgDskHC();
 void PopUpColorHC(), PopUpColorLightingHC(), PopUpTransformHC();
 void DitherColor2HC(), PopUpColorDitherHC();

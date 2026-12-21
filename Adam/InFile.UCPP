@@ -126,7 +126,7 @@ extern "C" bool InViewCpp()
   return res;
 }
 
-static int64_t in_plot_l, in_plot_r;
+int64_t in_plot_l,in_plot_r;
 
 extern "C" bool InSetMsPlotCpp(int64_t mS, int64_t x, int64_t y, int64_t z)
 {

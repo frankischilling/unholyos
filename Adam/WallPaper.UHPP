@@ -1,0 +1,31 @@
+#pragma once
+
+#include "../Kernel/KernelA.UHPP"
+
+struct CWallPaperGlbls
+{
+  int64_t last_calc_idle_cnt, last_swap_cnter[MP_PROCESSORS_NUM];
+  uint64_t last_calc_idle_delta_time;
+  char top_line[STR_LEN];
+};
+
+// TempleOS overlays this record on CTask.wallpaper_data.
+struct [[gnu::may_alias]] CTaskWallPaperData
+{
+  int64_t alloced_u8s, used_u8s;
+  char caller_stk[sizeof(CTask::wallpaper_data) - 2 * sizeof(int64_t)];
+};
+
+static_assert(sizeof(CWallPaperGlbls) == 1184 &&
+              offsetof(CWallPaperGlbls,last_calc_idle_cnt)==0 &&
+              offsetof(CWallPaperGlbls,last_swap_cnter)==8 &&
+              offsetof(CWallPaperGlbls, last_calc_idle_delta_time) == 1032 &&
+              offsetof(CWallPaperGlbls, top_line) == 1040);
+static_assert(sizeof(CTaskWallPaperData) == sizeof(CTask::wallpaper_data) &&
+              alignof(CTask)>=alignof(CTaskWallPaperData) &&
+              offsetof(CTask,wallpaper_data)%alignof(CTaskWallPaperData)==0 &&
+              offsetof(CTaskWallPaperData,alloced_u8s)==0 &&
+              offsetof(CTaskWallPaperData,used_u8s)==8 &&
+              offsetof(CTaskWallPaperData, caller_stk) == 16);
+
+extern CWallPaperGlbls *wall;

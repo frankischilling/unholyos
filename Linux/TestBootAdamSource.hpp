@@ -310,9 +310,7 @@ public:
     Check(macro_symbols.size()==MacroHeaders::count,"Missing macro declaration");
     Check(control_symbols.size()==ControlHeaders::count,"Missing control declaration");
     Check(global_symbols.size()==GlobalHeaders::count,"Missing global");
-    Check(input_symbols.size()==std::size(InputHeaders::functions)+
-                                std::size(InputHeaders::aliases)+std::size(InputHeaders::records),
-          "Missing input binding");
+    Check(input_symbols.size()==InputHeaders::binding_count,"Missing input binding");
     Check(popup_symbols.size()==PopUpHeaders::binding_count+1,"Missing DolDoc binding");
     Check(math_symbols.size()==std::size(MathHeaders::bindings),"Missing math binding");
     Check(memory_symbols.size()==std::size(MemoryHeaders::functions)+
@@ -1604,6 +1602,7 @@ private:
                                 "FL:::/Doc/Source/Adam/ABlkDev/",fm_symbols) ||
                 FunctionBinding(name,fun,DiskHeaders::images,"FL:::/Adam/Opt/Boot/",disk_symbols) ||
                 FunctionBinding(name,fun,DiskHeaders::reports,"FL:::/Adam/Opt/Utils/",disk_symbols) ||
+                FunctionBinding(name,fun,InputHeaders::desktop,InputHeaders::adam_root,input_symbols) ||
                 FunctionBinding(name,fun,InputHeaders::functions,"FL:::/Doc/Source/Kernel/",input_symbols) ||
                 FunctionBinding(name,fun,PopUpHeaders::editing,PopUpHeaders::root,popup_symbols) ||
                 FunctionBinding(name,fun,PopUpHeaders::bindings,PopUpHeaders::root,popup_symbols) ||
