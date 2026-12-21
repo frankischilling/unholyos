@@ -16,10 +16,34 @@
 #include "../Adam/Opt/Utils/FileBMP.UHPP"
 #include "../Adam/Opt/Utils/Profiler.UHPP"
 #include "../Adam/Snd/MakeSnd.UHPP"
+#include "../Adam/WallPaper.UHPP"
 #include "CompilerA.UHPP"
 #include "CompilerB.UHPP"
 #include "RuntimeHeaders.UHPP"
 #include "KernelMembers.UHPP"
+
+static bool CmpWallPaperData(CHashTable *table)
+{
+  auto *state=CmpKernelClass(table,"CWallPaperGlbls",sizeof(CWallPaperGlbls),false);
+  auto *data=CmpKernelClass(table,"CTaskWallPaperData",sizeof(CTaskWallPaperData),false);
+  auto *i64=FindType("I64",table),*u8=FindType("U8",table),*f64=FindType("F64",table);
+  auto *slot=reinterpret_cast<void *>(CmpSysExport("wall"));
+  if (!state || !data || !i64 || !u8 || !f64 || !slot)
+    return false;
+  const CKernelMember globals[]{
+    {"last_calc_idle_cnt",i64,offsetof(CWallPaperGlbls,last_calc_idle_cnt)},
+    {"last_swap_cnter",i64,offsetof(CWallPaperGlbls,last_swap_cnter),MP_PROCESSORS_NUM},
+    {"last_calc_idle_delta_time",f64,offsetof(CWallPaperGlbls,last_calc_idle_delta_time)},
+    {"top_line",u8,offsetof(CWallPaperGlbls,top_line),sizeof(CWallPaperGlbls::top_line)},
+  };
+  const CKernelMember per_task[]{
+    {"alloced_u8s",i64,offsetof(CTaskWallPaperData,alloced_u8s)},
+    {"used_u8s",i64,offsetof(CTaskWallPaperData,used_u8s)},
+    {"caller_stk",u8,offsetof(CTaskWallPaperData,caller_stk),sizeof(CTaskWallPaperData::caller_stk)},
+  };
+  return CmpKernelMembers(*state,globals) && CmpKernelMembers(*data,per_task) &&
+         CmpKernelAlias(table,"wall",state+1,slot,nullptr,false);
+}
 
 static bool CmpProgressData(CHashTable *table)
 {
@@ -411,7 +435,11 @@ static bool CmpMouseData(CHashTable *table)
     if (member.format && !CmpMemberFormat(*entry, member.format, heap))
       return false;
   }
-  return CmpKernelAlias(table,"ms",state,&ms,nullptr,true) &&
+  auto *left=reinterpret_cast<void *>(CmpSysExport("in_plot_l"));
+  auto *right=reinterpret_cast<void *>(CmpSysExport("in_plot_r"));
+  return left && right && CmpKernelAlias(table,"in_plot_l",i64,left,nullptr,false) &&
+         CmpKernelAlias(table,"in_plot_r",i64,right,nullptr,false) &&
+         CmpKernelAlias(table,"ms",state,&ms,nullptr,true) &&
          CmpKernelAlias(table,"ms_last",state,last,nullptr,false) &&
          CmpKernelGlobal(table,"old_ms",state,old,0,nullptr,nullptr,false) &&
          CmpKernelAlias(table,"ms_hard",hard,&ms_hard,nullptr,true) &&
@@ -1589,7 +1617,7 @@ static bool CmpElTorito(CHashTable *table)
 bool CmpAdamRecords(CHashTable *table, CHashClass *task)
 {
   return CmpACData(table, task) &&
-         CmpTextData(table) &&
+         CmpTextData(table) && CmpWallPaperData(table) &&
          CmpMouseData(table) && CmpPaletteClass(table) && CmpDCData(table) &&
          CmpBMPRecords(table) &&
          CmpSpriteData(table) && CmpScrnCastData(table) && CmpMusicData(table) &&

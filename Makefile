@@ -196,7 +196,7 @@ DOC_TERM_SOURCES += Kernel/KGlbls.HC
 DOC_CALLBACKS_PROBE += Linux/Fixtures/CompilerPassTraceProbe.HC Linux/Fixtures/DocRecalcEntriesProbe.HC Linux/Fixtures/DocBinTagProbe.HC Linux/Fixtures/KernelCProbe.HC Linux/Fixtures/ProgressResetProbe.HC
 DOC_CALLBACKS_PROBE += Linux/Fixtures/DocKeySwapProbe.HC Linux/Fixtures/DocCharProbe.HC Linux/Fixtures/DocLinkTypesProbe.HC Linux/Fixtures/DocAnswerProbe.HC
 DOC_CALLBACKS_TEST_ISO := $(BUILD)/doc-callbacks-test.iso
-TASK_PROBES := $(addprefix Linux/Fixtures/,TaskOutputProbe.HC CharEchoProbe.HC TaskWaitProbe.HC \
+TASK_PROBES := $(addprefix Linux/Fixtures/,TaskOutputProbe.HC DesktopHooks.HC CharEchoProbe.HC TaskWaitProbe.HC \
                TaskKeyQueueProbe.HC KeyDevListProbe.HC TaskFrameProbe.HC DiagOutputProbe.HC)
 CLUSTER_ENTRY_PROBES := $(addprefix Linux/Fixtures/,PartitionDeclProbe.HC DskChkDeclProbe.HC ADskDeclProbe.HC ADskTreeProbe.HC PathFormatProbe.HC PathDeclProbe.HC DriveSlotProbe.HC LowLevelProbe.HC DirWriteProbe.HC FileCloseProbe.HC ClusterEntryProbe.HC ClusterProtectProbe.HC StreamProtectProbe.HC StreamClusterProbe.HC ClusterLockProbe.HC)
 CLUSTER_ENTRY_TEST_ISO := $(BUILD)/cluster-entry-test.iso

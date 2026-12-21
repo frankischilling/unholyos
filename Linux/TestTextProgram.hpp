@@ -950,6 +950,8 @@ static int TestLexQueryProbe(int argc, char **argv, std::string_view mode)
 static const CTextProbe *SingleFileProbe(std::string_view mode)
 {
   static constexpr CTextProbe probes[]{
+      {"desktop-hooks","/DesktopHooks.HC","","Desktop hooks ","DONE",
+       "Desktop hooks 3FF DONE\n",{},true,"B:/DesktopHooks.HC"},
       {"code-helpers","/CodeHelpersProbe.HC","","Code helpers ","DONE",
        "Code helpers 7FFF 50 160 DONE\n",{},true,"B:/CodeHelpersProbe.HC"},
       {"doc-char","/DocCharProbe.HC","","Doc chars ","DONE",
