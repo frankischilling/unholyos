@@ -77,17 +77,23 @@ extern "C" int64_t ACPriorWordInStrCpp(const char *src,char *dst,int64_t len,
 
 extern "C" void ACFillInAddCpp(CHashAC *word)
 {
+  // ACDWordsLoad stores the dictionary block in the low half of user_data0.
+  // The original scan reads the high half as CHashAC.hits.
+  static_assert(offsetof(CHashAC,hits)==offsetof(CHashGeneric,user_data0)+4);
+  uint32_t hits;
+  __builtin_memcpy(&hits,reinterpret_cast<const uint8_t *>(word)+offsetof(CHashAC,hits),
+                   sizeof(hits));
   if (ac.num_fillins >= AC_FILLINS_NUM &&
-      word->hits <= ac.fillin_hits[ac.num_fillins - 1])
+      hits <= ac.fillin_hits[ac.num_fillins - 1])
     return;
   auto i = ac.num_fillins;
-  while (i && word->hits > ac.fillin_hits[i - 1]) {
+  while (i && hits > ac.fillin_hits[i - 1]) {
     ac.fillin_matches[i] = ac.fillin_matches[i - 1];
     ac.fillin_hits[i] = ac.fillin_hits[i - 1];
     i--;
   }
   ac.fillin_matches[i] = word;
-  ac.fillin_hits[i] = word->hits;
+  ac.fillin_hits[i] = hits;
   if (ac.num_fillins < AC_FILLINS_NUM)
     ac.num_fillins++;
 }
@@ -118,8 +124,8 @@ extern "C" void ACPutChoicesCpp(CDoc &focus_doc,CDocEntryBase *entry,
   if (*word)
     for (int64_t i = 0; i <= ac.hash_table->mask && GetTSC() < deadline; i++)
       for (auto *item = ac.hash_table->body[i]; item; item = item->next)
-        if ((item->type & HTT_WORD) &&
-            !StrNCmpCpp(word, item->str, ac.partial_len))
+        if (*item->str==*word && (ac.partial_len==1 ||
+            !StrNCmpCpp(word+1,item->str+1,ac.partial_len-1)))
           ACFillInAddCpp(reinterpret_cast<CHashAC *>(item));
   ACDocRstCpp(51,13);
   if (!*word) {
@@ -130,7 +136,7 @@ extern "C" void ACPutChoicesCpp(CDoc &focus_doc,CDocEntryBase *entry,
   const uint64_t prefix[]{reinterpret_cast<uintptr_t>(word)};
   PrintCpp("$PURPLE$Word:%s$FG$\n", 1, prefix);
   for (int64_t i = 0; i < ac.num_fillins; i++) {
-    const auto *match = ac.fillin_matches[i]->hash.str;
+    const auto *match=reinterpret_cast<const CHash *>(ac.fillin_matches[i])->str;
     const uint64_t label[]{uint64_t(i + 1)};
     PrintCpp("$GREEN$F%02d$FG$ ", 1, label);
     const auto *entry=TaskValidateCpp(focus_task)?

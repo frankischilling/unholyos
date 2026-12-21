@@ -1080,6 +1080,7 @@ constexpr CTextProbe gr_text_composition_probes[]{
      "Layout zoom 3AD174853FD39018 3B18B04AD5378731\n"
      "Layout map 8E489928DF5AEDE1 DB451EFCEBF54876 DONE\n",{},true}};
 
+constexpr std::string_view completion_exceptions[]{"StrPrint","StrPrint"};
 constexpr CTextProbe adam_startup_probes[]{
     {"adam-source-records","/AdamSourceRecords.HC","","Adam records "," DONE",
      "Adam records 1 344 11 1 DONE\n",{},true},
@@ -1095,6 +1096,8 @@ constexpr CTextProbe adam_startup_probes[]{
      "Derived controls FF F DONE\n",{},true},
     {"adam-autocomplete","/AdamAutoCompleteProbe.HC","","Adam autocomplete "," DONE",
      "Adam autocomplete 3F DONE\n",{},true},
+    {"ac-completion","/ACCompletionProbe.HC","","Completion inputs "," DONE",
+     "Completion inputs FF DONE\n",completion_exceptions,true},
     {"adam-doc-hex","/AdamDocHexProbe.HC","","Adam hex "," DONE",
      "Adam hex 7F 3 3 3 DONE\n",{},true},
     {"adam-ed-sprite","/AdamEdSpriteProbe.HC","","Adam sprite "," DONE",
