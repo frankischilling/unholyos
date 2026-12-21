@@ -2,6 +2,7 @@
 
 #include "TestBootDiskHeaders.hpp"
 #include "TestBootHomeHeaders.hpp"
+#include <iomanip>
 
 static void VerifyAdamHelp(CCharacterGraphicsTest &test)
 {
@@ -18,6 +19,52 @@ static void VerifyAdamHelp(CCharacterGraphicsTest &test)
   test.wait_text("can puppet you.");
   test.snapshot("god-help");
   std::cout<<"Ctrls, Profiler and God help opened the original documents\n";
+}
+
+static void VerifySourceDestinations(CCharacterGraphicsTest &test,
+    const std::vector<std::pair<std::string,std::string>> &sources)
+{
+  // Keep each probe below the transfer limit and check every intermediate
+  // result. A truncated batch cannot print the expected count.
+  constexpr size_t batch=256;
+  for (size_t first=0;first<sources.size();first+=batch) {
+    const auto last=std::min(first+batch,sources.size());
+    const auto id=std::to_string(first);
+    const auto file=test.dir/("DocPaths"+id+".HC");
+    std::ofstream out(file);
+    if (!first)
+      out<<R"(I64 dls_ok=0;
+U0 DLS(U8 *link,U8 *expected)
+{
+  U8 *p=DocLinkFile(link);
+  if (p && *p==blkdev.boot_drv_let && !StrCmp(p+1,expected))
+    dls_ok++;
+  else
+    "Wrong destination %s -> %s\n",link,p;
+  Free(p);
+}
+)";
+    out<<"U0 CheckPaths"<<id<<"(){\n";
+    for (size_t i=first;i<last;i++) {
+      const auto &[link,path]=sources[i];
+      out<<"DLS("<<std::quoted(link)<<","<<std::quoted(":/"+path)<<");\n";
+    }
+    const auto marker="Paths "+id+" done ";
+    out<<"\""<<marker<<"%d!\\n\",dls_ok;\n}\nCheckPaths"<<id<<";\n";
+    out.close();
+    Check(bool(out),"Could not write the source path probe");
+    test.vm.ResetDeadline(180s);
+    test.upload(file,true,true,true);
+    const auto expected=marker+std::to_string(last)+"!";
+    const auto screen=test.visible(test.wait([&](const auto &cells) {
+      const auto text=CCharacterGraphicsTest::visible(cells);
+      const auto pos=text.find(marker);
+      return pos!=text.npos && text.find('!',pos)!=text.npos;
+    },"Missing source path report",4000));
+    if (screen.find(expected)==screen.npos)
+      throw std::runtime_error("Wrong DolDoc source destination\n"+screen);
+  }
+  std::cout<<"DocLinkFile matched "<<sources.size()<<" source paths on the boot drive\n";
 }
 
 static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
@@ -121,22 +168,24 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.cmd(R"(EdLinkCvt("MN:StrLen",,,&len_line);)");
   test.cmd(R"("Source rows %d %d %d\n",bsf_line,bt_line,len_line;)");
   test.wait_text("Source rows 10 14 61");
-  // Both DVD and hard-drive boots reach this phase after the editor checks.
-  // Keep the repeated command short. Each character is a timed key event.
-  test.vm.ResetDeadline(90s);
-  test.cmd(R"(U0 DLS(I64 n,U8 *link){U8 *p=DocLinkFile(link);DocClear(,1);)"
-           R"(if(p) "Source %d %s #%d!\n",*p==blkdev.boot_drv_let,p+1,n;)"
-           R"(else "Missing #%d!\n",n;Free(p);})");
-  unsigned source_id=0;
+  // Keep interactive navigation above and below. Run the path comparisons
+  // inside the guest to avoid typing a command for every symbol.
+  std::vector<std::pair<std::string,std::string>> sources;
   auto verify_source=[&](const std::string &link,const std::string &path) {
-    const auto id=std::to_string(++source_id);
-    test.enter_setup("DLS("+id+",\""+link+"\");");
-    // A screen capture can catch Print halfway through the path.
-    const auto marker="#"+id+"!";
-    auto output=test.visible(test.wait_text(marker));
-    if (output.find("Source 1 :/"+path+" "+marker)==std::string::npos)
-      throw std::runtime_error("Wrong destination for "+link+"\n"+output);
+    sources.emplace_back(link,path);
   };
+  for (const char *name:{"DefineLoad","DefineLstLoad"}) {
+    verify_source(std::string("MN:")+name+"Cpp","Kernel/KDefine.UCPP");
+    verify_source(std::string("MN:")+name+"HC","Kernel/KDefine.asm");
+  }
+  verify_source("MN:BDVD_READ_MSG","Adam/Opt/Boot/BootDVD.asm");
+  verify_source("MN:EFI_ENTER","Adam/Opt/Boot/BootEFI.asm");
+  verify_source("MN:EfiMain","Adam/Opt/Boot/BootEFI.UCPP");
+  verify_source("MN:CNativeLinkObject","Compiler/Native/NativeLink.UHPP");
+  verify_source("MN:NativeLinkCpp","Compiler/Native/NativeLink.UCPP");
+  verify_source("MN:NativeKernelLinkFilesHC","Compiler/Native/NativeLink.asm");
+  verify_source("MN:NativeKernelImageHC","Compiler/Native/NativeKernelImage.asm");
+  verify_source("MN:NativeKernelImageFileCpp","Compiler/Native/NativeKernelImageFile.UCPP");
   verify_source("MN:Bsf","Kernel/KernelB.HH.Z");
   verify_source("MN:progress4_max","Kernel/KernelB.HH.Z");
   verify_source("MN:IC_ADD","Compiler/CompilerA.HH.Z");
@@ -899,6 +948,7 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.enter_setup(R"(Ed("FF:::/Adam/TaskSettings.HC,SettingsPush");)");
   test.wait_text("CTaskSettings *SettingsPush(");
   test.key("shift-esc");
+  VerifySourceDestinations(test,sources);
   test.cmd("U0 LinkTargetProbe() {}");
   test.cmd(R"(CHashFun *link_sym=HashFind("LinkTargetProbe",Fs->hash_table,HTT_FUN);)");
   test.cmd(R"(U8 *saved_link=link_sym->src_link,*link_word=NULL; I64 link_num;)");

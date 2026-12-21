@@ -247,7 +247,7 @@ int main(int argc, char **argv)
     std::cerr << "Usage: " << argv[0]
               << " loader kernel output.iso [StartOS.HC.Z]"
                  " [--file path | --file-at guest-path path"
-                 " | --compress-at guest-path path | --compress-list list | --dir guest-path]...\n";
+                 " | --compress-at guest-path path | --file-list list | --compress-list list | --dir guest-path]...\n";
     return 2;
   }
   try {
@@ -280,15 +280,16 @@ int main(int argc, char **argv)
         std::string_view name = argv[arg++];
         const fs::path path = argv[arg++];
         AddEntry(files, name, &path, option == "--compress-at");
-      } else if (option == "--compress-list" && arg < argc) {
-        CompressList(argv[arg++], [&](const std::string &name, const fs::path &path) {
-          AddEntry(files, name, &path, true);
+      } else if ((option == "--file-list" || option == "--compress-list") && arg < argc) {
+        const bool compress = option == "--compress-list";
+        MediaFileList(argv[arg++], compress, [&](const std::string &name, const fs::path &path) {
+          AddEntry(files, name, &path, compress);
         });
       } else if (option == "--dir" && arg < argc) {
         AddEntry(files, argv[arg++], nullptr);
       } else
         throw std::runtime_error(
-            "Expected --file, --file-at, --compress-at, --compress-list, or --dir");
+            "Expected --file, --file-at, --compress-at, --file-list, --compress-list, or --dir");
     }
     size_t root;
     CDvdExtent extent;

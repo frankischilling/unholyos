@@ -4,13 +4,26 @@ COMPILER_HEADERS := $(addprefix Compiler/,AdamSourceLinks.inc KernelSourceLinks.
 	RuntimeDocNew.inc RuntimeForms.inc RuntimeHash.inc RuntimeJobs.inc RuntimeKeyboard.inc RuntimeMath.inc \
 	RuntimeMemory.inc RuntimeMouse.inc RuntimeMultiProc.inc RuntimePopUp.inc RuntimeProcessor.inc \
 	RuntimeScreen.inc RuntimeSound.inc RuntimeString.inc RuntimeUtils.inc RuntimeWindow.inc)
-NATIVE_MAP_SOURCES := $(sort $(NATIVE_CODE) $(COMPILER_HEADERS) Kernel/KernelA.inc \
+# The DVD loader, EFI entry and separately loaded build tools have no
+# object in the kernel or compiler map. Keep their sources on both media.
+BOOT_TOOL_SOURCES := Adam/Opt/Boot/BootDVD.asm Adam/Opt/Boot/BootEFI.asm Adam/Opt/Boot/BootEFI.UCPP \
+	$(wildcard Compiler/Native/*.UCPP Compiler/Native/*.UHPP Compiler/Native/*.asm)
+NATIVE_MAP_SOURCES := $(sort $(NATIVE_CODE) $(BOOT_TOOL_SOURCES) $(COMPILER_HEADERS) Kernel/KernelA.inc \
 	Kernel/KernelChar.inc Kernel/KLoadExports.inc Kernel/KLoadNativeExports.inc Adam/DolDoc/DocExports.inc \
 	$(patsubst ./%,%,$(wildcard $(addsuffix *.UHPP,$(sort $(dir $(NATIVE_CODE)))))))
-NATIVE_MAP_FILES := $(KERNEL_MAP) $(COMPILER_MAP) $(NATIVE_MAP_SOURCES)
+# Listing every source twice in the image command exceeds the shell's
+# argument limit on the probe DVD. Keep the same guest paths and order.
+NATIVE_MAP_LIST := $(BUILD)/Doc/Source/native.list
+.PHONY: native-map-inputs
+$(NATIVE_MAP_LIST): native-map-inputs
+	mkdir -p $(@D)
+	@printf '%s\t%s\n' $(foreach src,$(NATIVE_MAP_SOURCES),$(src) $(src)) > $@.tmp
+	@if cmp -s $@.tmp $@; then rm $@.tmp; else mv $@.tmp $@; fi
+
+NATIVE_MAP_FILES := $(KERNEL_MAP) $(COMPILER_MAP) $(NATIVE_MAP_SOURCES) $(NATIVE_MAP_LIST)
 NATIVE_MAP_ARGS := --compress-at Kernel/Kernel.MAP.Z $(KERNEL_MAP) \
 	--compress-at Compiler/Compiler.MAP.Z $(COMPILER_MAP) \
-	$(foreach src,$(NATIVE_MAP_SOURCES),--file-at $(src) $(src))
+	--file-list $(NATIVE_MAP_LIST)
 TEST_NATIVE_MAP_FILES := $(subst $(KERNEL_MAP),$(TEST_KERNEL_MAP),$(NATIVE_MAP_FILES))
 TEST_NATIVE_MAP_ARGS := $(subst $(KERNEL_MAP),$(TEST_KERNEL_MAP),$(NATIVE_MAP_ARGS))
 

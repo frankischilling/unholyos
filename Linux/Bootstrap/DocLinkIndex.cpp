@@ -251,7 +251,8 @@ static void NativeAssembly(const std::string &path,CNames &names)
     }
   }
   for (const auto &[name,line]:definitions)
-    if (exports.contains(name))
+    // BootDVD is a flat binary. Its BDVD labels have no GLOBAL directive.
+    if (exports.contains(name) || (path=="Adam/Opt/Boot/BootDVD.asm" && name.starts_with("BDVD_")))
       AddSymbol(names,name,path,line,0);
 }
 
@@ -267,6 +268,10 @@ static void NativeDefinitions(const std::string &path,CDefinitions &definitions,
       R"((?:static\s+)?(?:inline\s+)?(?:constexpr\s+)?(?:const\s+)?[A-Za-z_]\w*))"
       R"([\t *&]+([A-Za-z_]\w*)\s*\()");
   static const std::regex instance(R"(^C\w+\s+([A-Za-z_]\w*)\s*;\s*$)");
+  // KDefine puts the return type and the function name on separate lines.
+  static const std::regex result(R"(^extern\s+"C"\s+[^;{}()]+[\w*&]\s*$)");
+  static const std::regex next_name(R"(^\s*([A-Za-z_]\w*)\s*\()");
+  bool pending_result=false;
   const bool implementation=path.ends_with(".UCPP");
   const auto original=OriginalSource(path);
   bool block=false,continued=false;
@@ -276,8 +281,12 @@ static void NativeDefinitions(const std::string &path,CDefinitions &definitions,
     StripComments(row,block);
     if (implementation)
       DefineCall(names,path,line,row,continued,true);
-    if (!row.empty() && row.find_first_not_of(" \t\r")==0) {
-      std::smatch match;
+    std::smatch match;
+    if (pending_result && std::regex_search(row,match,next_name)) {
+      name=match[1].str();
+      rank=1;
+      start=line;
+    } else if (!row.empty() && row.find_first_not_of(" \t\r")==0) {
       if (implementation && row.front()=='C' && std::regex_match(row,match,instance))
         AddSymbol(definitions,std::pair{original,match[1].str()},path,line,0);
       else if (std::regex_search(row,match,signature)) {
@@ -287,6 +296,7 @@ static void NativeDefinitions(const std::string &path,CDefinitions &definitions,
         start=line;
       }
     }
+    pending_result=row.starts_with("extern") && std::regex_match(row,result);
     if (name.empty())
       continue;
     const auto end=row.find_first_of(";{}");

@@ -10014,6 +10014,28 @@ The native desktop still initializes its own declarations at startup.
 types, globals, intrinsics, and defines that lack live source metadata.
 The index builder checks each anchor against its source file.
 
+The DVD and hard drive also carry the boot loader, EFI entry and the two
+build tools under `Compiler/Native`. These sources sit outside the kernel
+and compiler link maps. Both image builders read the same ordered list of
+uncompressed sources. `make test-supplemental-media` compares each file
+with the checkout and compares the two installed copies.
+
+`MN:DefineLoadCpp` and `MN:DefineLstLoadCpp` open the function names in
+`Kernel/KDefine.UCPP`, where each return type occupies the preceding
+line. The `HC` suffix selects the assembly entry in `Kernel/KDefine.asm`.
+The flat DVD loader has no global export table. Its `BDVD_` labels fill in
+missing destinations such as `MN:BDVD_READ_MSG`. The original
+`Adam/Opt/Boot/BootDVD.HC` still supplies `MN:BDVD_START`.
+
+`make test-doldoc-help` extracts literal `FF:::/`, `FA:::/` and `PF:::/`
+targets from the DVD documents, sources and project files. It calls
+`Ed(link,EDF_BAIL)` in the guest. This lets the editor find escaped text
+and anchors in parsed entries. For example, the link in
+`Demo/Graphics/SpritePutExt.HC` searches for `BP=""` in
+`Doc/DolDocOverview.DD`. The DVD and hard-drive tests also compare the
+boot drive and complete path returned by `DocLinkFile` for each expected
+source. These comparisons run in batches alongside interactive link checks.
+
 The index covers the pinned Adam, Compiler and Kernel HolyC sources. It
 uses the Adam files already on the DVD and keeps the remaining originals
 under `/Doc/Source`. The image builders read the same list of compressed

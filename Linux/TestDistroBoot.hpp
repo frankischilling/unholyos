@@ -119,6 +119,7 @@
 #include "TestDistroModes.hpp"
 #include "TestDocList.hpp"
 #include "TestDolDocHelp.hpp"
+#include "TestDocSearchLinks.hpp"
 #include "TestLife.hpp"
 #include "TestClickCallBack.hpp"
 #include "TestDocDisplay.hpp"
@@ -902,7 +903,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                 hard_drive ? media : (supplemental_install || supplemental_raw) ? dir/"owned.img" : fs::path{},
                 supplemental_install,
                 reference || mode=="--keyboard-lookup" || mode=="--dirty-vga" ||
-                    mode=="--dc-callback-identity" ||
+                    mode=="--dc-callback-identity" || mode=="--doldoc-help" ||
+                    mode=="--distro-hd-boot" ||
                     mode=="--text-foreground" || mode=="--tour-programs" ||
                     mode=="--tour-source" ||
                     (mode=="--horizontal-lines" && (std::getenv("COVERED_SPAN_BENCH") ||
@@ -1048,6 +1050,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       return 0;
     }
     if (mode.starts_with("--doldoc-help")) {
+      if (!reference)
+        VerifyDocSearchLinks(test,media);
       vm.ResetDeadline(90s);
       VerifyDolDocHelp(test);
       vm.Quit();
