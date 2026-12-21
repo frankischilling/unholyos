@@ -10318,8 +10318,17 @@ In `Kernel/Compress.HC`, `ExpandBuf` uses `mem_task` for the result.
 [CollectionExhaustProbe.HC](../Linux/Fixtures/CollectionExhaustProbe.HC)
 checks seven `OutMem` exceptions against an empty pool, then adds 32 pages
 to that pool and expands a three-byte string into it. The probe checks
-the returned bytes and their owning heap. `make test-processor-services`
-runs it as source and as a compiled module.
+the returned bytes and their owning heap.
+
+When a second allocation fails, the HolyC caller can still see the
+first allocation in `hc->used_u8s`. The probe gives five calls one shared
+16 KiB pool. After copying a list node, copying a queue head, and allocating
+two FIFO records and a hash table, the original DVD reported 24, 56, 104,
+152 and 200 bytes respectively. Each call raised `OutMem` on the next
+64 KiB request. The probe checks these totals before deleting the heap.
+Native FIFO and hash table constructors free their partial allocations
+and return null. `make test-processor-services` runs the probe as source
+and as a compiled module.
 
 `Kernel/Mem/MAllocFree.UCPP` exposes `AMAlloc`, `AMAllocIdent`,
 `MAllocIdent`, `MAllocAligned` and `CAllocAligned` under their HolyC

@@ -87,4 +87,62 @@ U0 CollectionExhaustProbe()
   "Collection exhaustion %X DONE\n",bits;
 }
 
+U0 PartialCollectionProbe()
+{
+  // The pool holds each header or first node. The next request needs 64 KiB.
+  I64 bits=0;
+  U8 *arena=MAllocAligned(32*MEM_PAG_SIZE,MEM_PAG_SIZE);
+  CBlkPool *bp=CAlloc(sizeof(CBlkPool));
+  CHeapCtrl *hc=HeapCtrlInit(,Fs,bp);
+  U8 **node=CAlloc(sizeof(U8 *)),*big=CAlloc(65536);
+  CQue *head=CAlloc(sizeof(CQue)),*tail=CAlloc(65536);
+  *node=big;
+  QueInit(head);
+  QueIns(tail,head);
+  BlkPoolAdd(bp,arena,32);
+  try {
+    LinkedLstCopy(node,hc);
+  } catch {
+    if (Fs->except_ch=='OutMem' && hc->used_u8s==24) bits|=1;
+    Fs->catch_except=TRUE;
+  }
+  try {
+    QueCopy(head,hc);
+  } catch {
+    if (Fs->except_ch=='OutMem' && hc->used_u8s==56) bits|=2;
+    Fs->catch_except=TRUE;
+  }
+  try {
+    FifoU8New(65536,hc);
+  } catch {
+    if (Fs->except_ch=='OutMem' && hc->used_u8s==104) bits|=4;
+    Fs->catch_except=TRUE;
+  }
+  try {
+    FifoI64New(8192,hc);
+  } catch {
+    if (Fs->except_ch=='OutMem' && hc->used_u8s==152) bits|=8;
+    Fs->catch_except=TRUE;
+  }
+  try {
+    HashTableNew(8192,hc);
+  } catch {
+    if (Fs->except_ch=='OutMem' && hc->used_u8s==200) bits|=16;
+    Fs->catch_except=TRUE;
+  }
+  if (*node==big && head->next==tail && tail->last==head && head->last==tail && tail->next==head)
+    bits|=32;
+  if (!Bt(&hc->locked_flags,HClf_LOCKED) && !Bt(&bp->locked_flags,BPlf_LOCKED))
+    bits|=64;
+  Free(head);
+  Free(tail);
+  Free(big);
+  Free(node);
+  HeapCtrlDel(hc);
+  Free(bp);
+  Free(arena);
+  "Partial collections %X DONE\n",bits;
+}
+
 CollectionExhaustProbe;
+PartialCollectionProbe;

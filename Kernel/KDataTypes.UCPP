@@ -22,12 +22,10 @@ extern "C" uint8_t *LinkedLstCopyCpp(const void *node,CTask *mem_task)
   void *slot=&res;
   while (node) {
     tmp=MAllocIdentCpp(node,mem_task);
-    if (!tmp) {
-      LinkedLstDelCpp(res);
+    // MAllocIdent throws before the next link is assigned. Earlier copies
+    // remain on the destination heap, as in Kernel/KDataTypes.HC.
+    if (!tmp)
       RaiseHolyC(0x6D654D74754FULL); // OutMem
-    }
-    void *next=nullptr;
-    MemCpy(tmp,&next,sizeof(next));
     MemCpy(slot,&tmp,sizeof(tmp));
     slot=tmp;
     node=LinkedLstNext(node);
@@ -73,21 +71,17 @@ extern "C" void QueDelCpp(CQue *head, uint8_t remove)
 
 extern "C" CQue *QueCopyCpp(CQue *head,CTask *mem_task)
 {
+  if (!head)
+    return nullptr;
   auto *res=reinterpret_cast<CQue *>(MAllocIdentCpp(head,mem_task));
-  if (!res) {
-    if (!head)
-      return nullptr;
+  if (!res)
     RaiseHolyC(0x6D654D74754FULL);
-  }
   QueInit(res->next,res->last);
   CQue *tmpq=head->next,*tmpq1;
   while (tmpq!=head) {
     tmpq1=reinterpret_cast<CQue *>(MAllocIdentCpp(tmpq,mem_task));
-    if (!tmpq1) {
-      QueDel(res,false);
-      Free(res);
+    if (!tmpq1)
       RaiseHolyC(0x6D654D74754FULL);
-    }
     QueIns(*tmpq1,*res->last);
     tmpq=tmpq->next;
   }
@@ -185,7 +179,7 @@ extern "C" int64_t QueVectU8GetCpp(CQueVectU8 *v, int64_t idx)
   return 0 <= idx && idx < v->total_cnt ? QueVectU8At(v, idx) : 0;
 }
 
-template <typename T> static CFifo<T> *FifoNew(int64_t size, CTask *mem_task)
+template <typename T> static CFifo<T> *FifoNew(int64_t size,CTask *mem_task,bool holyc=false)
 {
   if (size < 0 || uint64_t(size) > SIZE_MAX / sizeof(T))
     return nullptr;
@@ -195,6 +189,8 @@ template <typename T> static CFifo<T> *FifoNew(int64_t size, CTask *mem_task)
     return nullptr;
   f->buf = reinterpret_cast<T *>(MAlloc(size * sizeof(T), heap));
   if (!f->buf) {
+    if (holyc)
+      RaiseHolyC(0x6D654D74754FULL);
     Free(f);
     return nullptr;
   }
@@ -231,7 +227,7 @@ void FifoI64Del(CFifoI64 *f)
 
 extern "C" CFifoU8 *FifoU8NewCpp(int64_t size, CTask *mem_task)
 {
-  auto *f=FifoU8New(size,mem_task);
+  auto *f=FifoNew<uint8_t>(size,mem_task,true);
   if (!f)
     RaiseHolyC(0x6D654D74754FULL);
   return f;
@@ -269,7 +265,7 @@ extern "C" int64_t FifoU8CntCpp(CFifoU8 *f)
 
 extern "C" CFifoI64 *FifoI64NewCpp(int64_t size, CTask *mem_task)
 {
-  auto *f=FifoI64New(size,mem_task);
+  auto *f=FifoNew<int64_t>(size,mem_task,true);
   if (!f)
     RaiseHolyC(0x6D654D74754FULL);
   return f;

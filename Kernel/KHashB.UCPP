@@ -1,6 +1,6 @@
 #include "KernelB.UHPP"
 
-CHashTable *HashTableNew(size_t size, CHeapCtrl *hc)
+static CHashTable *HashTableAlloc(size_t size,CHeapCtrl *hc,bool holyc)
 {
   if (size > SIZE_MAX / sizeof(CHash *))
     return nullptr;
@@ -9,6 +9,8 @@ CHashTable *HashTableNew(size_t size, CHeapCtrl *hc)
     return nullptr;
   table->body = reinterpret_cast<CHash **>(CAlloc(size * sizeof(CHash *), hc));
   if (!table->body) {
+    if (holyc)
+      RaiseHolyC(0x6D654D74754FULL);
     Free(table);
     return nullptr;
   }
@@ -16,9 +18,14 @@ CHashTable *HashTableNew(size_t size, CHeapCtrl *hc)
   return table;
 }
 
+CHashTable *HashTableNew(size_t size,CHeapCtrl *hc)
+{
+  return HashTableAlloc(size,hc,false);
+}
+
 extern "C" CHashTable *HashTableNewCpp(size_t size, void *mem_task)
 {
-  auto *table=HashTableNew(size,MemTaskHeap(mem_task));
+  auto *table=HashTableAlloc(size,MemTaskHeap(mem_task),true);
   if (!table)
     RaiseHolyC(0x6D654D74754FULL); // OutMem
   return table;
