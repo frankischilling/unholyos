@@ -15,8 +15,8 @@ extern "C" int64_t HashEntrySizeCpp(const CHash &entry)
   case HTT_FUN: {
     const auto *dbg=static_cast<const CDbgInfo *>(
         reinterpret_cast<const CHashSrcSym &>(entry).dbg_info);
-    if (dbg && dbg->max_line>=dbg->min_line)
-      return int64_t(dbg->body[dbg->max_line+1-dbg->min_line])-dbg->body[0];
+    if (dbg && uint64_t(dbg->max_line)+1>=dbg->min_line)
+      return dbg->CodeSize();
     return -1;
   }
   case HTT_MODULE:

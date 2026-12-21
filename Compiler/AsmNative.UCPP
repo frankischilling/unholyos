@@ -711,8 +711,7 @@ private:
           cls = var->var_class;
       }
       Lex(state);
-      uint64_t count = 1;
-      if (cc.token == '.' && (!cls || !PrsMemberPath(state, cls, n.addend, count)))
+      if (cc.token=='.' && (!cls || !PrsMemberPath(state,cls,n.addend)))
         return false;
       if (imported) {
         if (!cls || cls->ptr_stars_cnt == PTR_STARS_NUM)

@@ -16,6 +16,8 @@ static void VerifyFunctionDeclarations(std::string_view output)
   CheckProgramOutput(output,"/BootForwardArgs.BIN.Z","Forward arguments 7 3 1042\n",'1');
   CheckProgramOutput(output,"/BootPointerSig.HC","Pointer signatures FF\n",'1');
   CheckProgramOutput(output,"/BootPointerSig.BIN.Z","Pointer signatures 1\n",'1');
+  CheckProgramOutput(output,"/BootRecordedSize.HC","Recorded sizes FF 28 0 DONE\n",'1');
+  CheckProgramOutput(output,"/BootRecordedSize.BIN.Z","Recorded sizes 3F 28 DONE\n",'1');
 }
 
 static void CacheBootRAM(CMonitor &vm,const fs::path &dir)

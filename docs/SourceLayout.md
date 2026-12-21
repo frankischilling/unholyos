@@ -1499,6 +1499,23 @@ operands. It shares the same `sizeof` and `offset` parsing with HolyC
 expressions. `Compiler/CMisc.HC` uses a member displacement after an
 `FS:` override. The following bracket is parsed as an assembly address.
 
+`Compiler/PrsExp.HC::PrsSizeOf` reads a global's recorded byte size
+directly. Both parsers read `CHashGlblVar.size` through the global
+record. A compile-time assertion checks that this field has the same
+offset as `CHashClass.size`. For a local or a selected member, the
+parser multiplies its class size by its own dimension count. Only a
+member selection needs to follow the global's `var_class` pointer.
+
+For a function or exported symbol, `sizeof` subtracts the first code
+address from the end of the last line. `CDbgInfo::CodeSize` widens
+both addresses before subtraction. `HashEntrySize` and `HashEntrySize2`
+in `Compiler/CHash.HC` use this calculation for functions too.
+[RecordedSize.HC](../Linux/Fixtures/RecordedSize.HC) changes its own
+array's recorded size from 28 to 71 during compilation, then restores
+it. It checks the HolyC expression and inline assembly operand, a
+descending pair of line addresses and an empty line range. The module
+uses the original array size and skips the JIT record changes.
+
 `Compiler/AsmLib.UCPP` implements `AsmLineLst` from
 `Compiler/AsmLib.HC`. It keeps offsets into the active source so a
 popped include cannot leave a stale line pointer. `LexPutLine` in

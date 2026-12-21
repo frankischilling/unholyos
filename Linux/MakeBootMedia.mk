@@ -29,7 +29,7 @@ TEST_NATIVE_MAP_ARGS := $(subst $(KERNEL_MAP),$(TEST_KERNEL_MAP),$(NATIVE_MAP_AR
 
 COMPILER_TERMINAL_ISO := $(BUILD)/compiler-terminal-test.iso
 COMPILER_TERMINAL_EXTRA := $(addprefix Linux/Fixtures/,LexExpressionProbe.HC FixedArrayInitProbe.HC \
-	SourceDirectivesProbe.HC LexSavePointProbe.HC SizeOffsetProbe.HC LexLiteralProbe.HC \
+	SourceDirectivesProbe.HC LexSavePointProbe.HC SizeOffsetProbe.HC RecordedSize.HC LexLiteralProbe.HC \
 	LexDocumentProbe.HC LexTailProbe.HC LexIndexProbe.HC LexTokenProbe.HC ZeroWidthDeclProbe.HC UnaryTypesProbe.HC \
 	ComputedScalarDerefProbe.HC CharMapProbe.HC)
 DSK_PRT_SOURCE_ISO := $(BUILD)/dsk-prt-source-test.iso
@@ -68,6 +68,8 @@ BOOT_PROBE_FILES := $(addprefix Linux/Fixtures/,StreamErrorSetup.HC AggregateFil
 $(STARTUP_TEST_ISO): Linux/Fixtures/ForwardArgs.HC Linux/Fixtures/PointerSig.HC
 $(STARTUP_TEST_ISO): private COMPILER_ISO_ARGS += --file-at BootForwardArgs.HC Linux/Fixtures/ForwardArgs.HC
 $(STARTUP_TEST_ISO): private COMPILER_ISO_ARGS += --file-at BootPointerSig.HC Linux/Fixtures/PointerSig.HC
+$(STARTUP_TEST_ISO): Linux/Fixtures/RecordedSize.HC
+$(STARTUP_TEST_ISO): private COMPILER_ISO_ARGS += --file-at BootRecordedSize.HC Linux/Fixtures/RecordedSize.HC
 PROBE_HEADER = Linux/Fixtures/ProbeHeaders.HH
 $(PROCESSOR_TEST_ISO): private PROBE_HEADER = Linux/Fixtures/ProbeServices.HH
 $(PROCESSOR_TEST_ISO): Linux/Fixtures/ProbeServices.HH

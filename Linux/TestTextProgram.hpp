@@ -209,12 +209,18 @@ static int TestLexSavePoints(int argc,char **argv,bool reference)
 
 static int TestSizeOffset(int argc,char **argv,bool reference)
 {
-  constexpr CTextProbe probe{"size-offset","/SizeOffsetProbe.HC","","Size offset ",
-      "DONE","Size offset FF DONE\n",{},true,"B:/SizeOffsetProbe.HC"};
-  const CModuleFile source{fs::absolute("Linux/Fixtures/SizeOffsetProbe.HC"),
-                           "SizeOffsetProbe.HC","size-offset-source"};
-  return TestTextProgram(argc,argv,reference,{&probe,1},
-                         reference ? std::span<const CModuleFile>{&source,1} :
+  constexpr CTextProbe probes[]{
+      {"size-offset","/SizeOffsetProbe.HC","","Size offset ",
+       "DONE","Size offset FF DONE\n",{},true,"B:/SizeOffsetProbe.HC"},
+      {"recorded-size","/RecordedSize.HC","","Recorded sizes ",
+       "DONE","Recorded sizes FF 28 0 DONE\n",{},true,"B:/RecordedSize.HC"}};
+  const CModuleFile sources[]{
+      {fs::absolute("Linux/Fixtures/SizeOffsetProbe.HC"),
+       "SizeOffsetProbe.HC","size-offset-source"},
+      {fs::absolute("Linux/Fixtures/RecordedSize.HC"),
+       "RecordedSize.HC","recorded-size-source"}};
+  return TestTextProgram(argc,argv,reference,probes,
+                         reference ? std::span<const CModuleFile>{sources} :
                                      std::span<const CModuleFile>{});
 }
 

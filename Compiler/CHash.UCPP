@@ -26,7 +26,7 @@ int64_t HashEntrySize2(const CHash &entry)
       if (alloc_size>=sizeof(CMemUsed)+offsetof(CDbgInfo,body)) {
         const auto bytes=dbg->Size();
         if (bytes && bytes<=alloc_size-sizeof(CMemUsed))
-          res+=int64_t(dbg->body[dbg->max_line+1-dbg->min_line])-dbg->body[0];
+          res+=dbg->CodeSize();
       }
     } else if (entry.type&HTT_DEFINE_STR)
       res+=MSize2(reinterpret_cast<const CHashDefineStr &>(entry).data);
