@@ -1721,6 +1721,7 @@ constexpr std::string_view whole_extent_exceptions[]{"Compress","Compress","Comp
 constexpr std::string_view stream_open_exceptions[]{
     "BlkDev","BlkDev","BlkDev","BlkDev","BlkDev","BlkDev","Drv","BlkDev",
     "BlkDev","BlkDev","BlkDev","BlkDev","BlkDev","BlkDev","BlkDev","BlkDev"};
+constexpr std::string_view fat_cursor_exceptions[]{"Drv"};
 constexpr CTextProbe fat_sector_cache_probes[]{
     {"fat-pending", "/FatPendingProbe.HC", "", "FAT pending ", "DONE",
      "FAT pending FF DONE\n", fat_reject_exceptions, true},
@@ -1734,6 +1735,8 @@ constexpr CTextProbe fat_sector_cache_probes[]{
      "FAT whole file extent ", "FAT whole file extent 7FFF\n", whole_extent_exceptions, true},
     {"stream-open", "/StreamOpenProbe.HC", "", "Stream open ", "DONE",
      "Stream open 7FFFF 7FFFF DONE\n",stream_open_exceptions,true},
+    {"fat-cursor", "/FatCursorProbe.HC", "", "FAT cursor ", "Cursor DONE",
+     "FAT cursor 3FFFF Cursor DONE\n",fat_cursor_exceptions,true},
     {"fat-sector-native", "/FatSectorCacheNativeProbe.HC", "",
      "FAT sector native ", "FAT sector native ", "FAT sector native 7F\n", {}, true}};
 

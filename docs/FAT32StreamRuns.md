@@ -210,6 +210,32 @@ of scope. A lock already held by the caller stays held. Native C++
 copies use `FBlkReadCpp` and return failure on a short chain so that
 the caller can close the files.
 
+## Empty streams and buffered writes
+
+In Terry A. Davis's `DskCFile.HC`, a new FAT32 stream has directory
+cluster zero and buffer cluster `INVALID_CLUS`. On a drive with two
+sectors per cluster, reading block 2 follows the link from zero and
+gets `INVALID_CLUS`. That matches the buffer, so the read returns its
+existing bytes. Reading block 0 selects cluster zero before raising
+`Drv`. Retrying block 0 now hits the buffer.
+
+The first write assigns a newly allocated cluster to the buffer.
+Writing just block 1 preserves the bytes in block 0. A forward seek
+that reaches the end of the chain allocates the missing clusters in
+one call. During a multi-cluster write, `FBlkWrite` fills each buffer
+before following the next link. A hit on the same physical cluster
+keeps `file_clus_num` even when a different logical block selected it.
+Writing intervening clusters displaces that buffer. A later return to
+the same physical cluster records its new index, including when the
+intervening writes used a single transfer.
+
+The HolyC entry follows the selected FAT sector for both single writes
+and runs of consecutive clusters. A clean link changed in memory can
+redirect a write before the disk changes. With `BDF_READ_ONLY` set on
+an open handle's device, the buffered path lets `ClusBlkWrite` check
+`BDF_READ_ONLY_OVERRIDE` when it flushes. The native copy path still
+checks the full chain and zeroes new space before attaching it.
+
 ## Verification
 
 `Fat32WalkProbe.HC` creates a 300-block file on the disposable disk.

@@ -692,6 +692,17 @@ static bool FBlkExtent(CFile *f,int64_t &blk,int64_t cnt,bool guest)
   return true;
 }
 
+// DskCFile.HC starts a forward seek at the buffered cluster. A backward
+// seek starts at the directory entry, even if the buffer is dirty.
+static int64_t FStartClus(CFile *f,int64_t &index)
+{
+  if (0<=f->file_clus_num && f->file_clus_num<=index) {
+    index-=f->file_clus_num;
+    return f->clus;
+  }
+  return f->de.clus;
+}
+
 static uint64_t FReadBuffered(CFile *f, uint8_t *buf, int64_t blk, int64_t cnt,
                               bool guest)
 {
@@ -699,7 +710,11 @@ static uint64_t FReadBuffered(CFile *f, uint8_t *buf, int64_t blk, int64_t cnt,
   if (spc <= 0 || spc > 128)
     return 0x767244; // Drv
   int64_t c;
-  if (auto error = FAT32StreamCluster(*f, blk / spc, c, true))
+  if (guest) {
+    int64_t i=blk/spc;
+    c=FStartClus(f,i);
+    if (i) c=ClusNumNextCpp(f->dv,c,i);
+  } else if (auto error = FAT32StreamCluster(*f, blk / spc, c, true))
     return error;
   while (cnt) {
     // Native copies must fail on a short chain. The HolyC entry compares
@@ -790,6 +805,21 @@ extern "C" uint64_t FBlkReadGuestCpp(CFile *f, uint8_t *buf, int64_t blk,
 extern "C" uint64_t BlkWriteGuestCpp(CDrv *dv,const uint8_t *buf,int64_t blk,
                                      int64_t cnt);
 
+static int64_t FWriteClus(CDrv *dv,int64_t c,int64_t index)
+{
+  while (index>0) {
+    auto next=ClusNumNextCpp(dv,c,1);
+    if (next==int64_t(INVALID_CLUS)) {
+      c=ClusAllocCpp(dv,c,index,false);
+      if (index>1) c=ClusNumNextCpp(dv,c,index-1);
+      break;
+    }
+    c=next;
+    index--;
+  }
+  return c;
+}
+
 static uint64_t FBlkWrite2(CFile *f,const uint8_t *buf,int64_t blk,int64_t cnt,
                           bool guest)
 {
@@ -806,38 +836,53 @@ static uint64_t FBlkWrite2(CFile *f,const uint8_t *buf,int64_t blk,int64_t cnt,
         !BlkDevWriteBytes(*bd,buf,uint64_t(blk)*BLK_SIZE,size_t(cnt)*BLK_SIZE))
       return false;
   } else if (f->dv->fs_type==FSt_FAT32 && !(f->flags&FF_CONTIGUOUS)) {
-    bool protect=guest && FileWriteProtected(*f->dv);
-    if (!protect && !WritableFS(*f->dv))
+    auto *bd=f->dv->bd;
+    int64_t spc=f->dv->spc,c=0;
+    if (!bd || bd->type!=BDT_ATA || bd->flags&BDF_REMOVABLE ||
+        spc<=0 || spc>128 || __int128(blk)+cnt>UINT32_MAX/BLK_SIZE)
       return false;
-    if (!protect && !FAT32StreamEnsure(*f,uint64_t(blk)+cnt,true))
+    // A guest can change the device flags after opening the file.
+    // ClusBlkWrite checks BDF_READ_ONLY_OVERRIDE at the actual transfer.
+    if (!guest && (!WritableFS(*f->dv) ||
+                   !FAT32StreamEnsure(*f,uint64_t(blk)+cnt,true)))
       return false;
-    int64_t spc=f->dv->spc;
-    for (int64_t pos=blk,left=cnt;left;) {
-      // FBlkWrite fills the current buffer before requesting another
-      // cluster. A protected allocation leaves that buffer dirty.
-      if (protect) {
-        uint64_t error=0;
-        if (!FAT32StreamEnsure(*f,uint64_t(pos)+1,true,&error)) {
-          if (error) RaiseHolyC(error);
-          return false;
-        }
+    if (guest) {
+      if (!f->de.clus) {
+        // The first allocation belongs to the existing buffer. A partial
+        // write must leave the other bytes in that buffer alone.
+        f->de.clus=f->clus=ClusAllocCpp(f->dv,0,1,false);
+        f->file_clus_num=0;
+        f->flags|=FF_NEEDS_WRITE|FF_NEW_FILE;
       }
-      int64_t c, offset = pos % spc, n = spc - offset;
+      int64_t i=blk/spc;
+      c=FStartClus(f,i);
+      c=FWriteClus(f->dv,c,i);
+    }
+    for (int64_t pos=blk,left=cnt;left;) {
+      int64_t offset = pos % spc, n = spc - offset;
       if (n>left) n=left;
-      if (FAT32StreamCluster(*f, pos / spc, c, false))
+      if (!guest && FAT32StreamCluster(*f,pos/spc,c,false))
         return false;
-      if (!protect && !offset && left>=2*spc && f->clus!=c) {
+      if (!offset && left>=2*spc && f->clus!=c &&
+          !(bd->flags&BDF_READ_ONLY) && !(f->dv->fat_blk_dirty&1)) {
         if (!FFlush(f,false,guest)) return false;
-        const auto written=FAT32StreamWriteRun(*f->dv,c,buf,left);
+        const auto written=FAT32StreamWriteRun(*f->dv,c,buf,left,guest);
         if (written<0) return false;
+        // The skipped FSetClus calls displaced the old buffer. Even a
+        // return to the same physical cluster must record its new index.
+        if (written) f->clus=f->file_clus_num=INVALID_CLUS;
         buf+=written*BLK_SIZE;pos+=written;left-=written;
         c+=written/spc;
       }
-      if (FSetClus(f,c,pos,n!=spc,guest))
+      // A partial load can return the following link. FBlkWrite advances
+      // from the cluster it just changed, after the buffer becomes dirty.
+      auto current=c;
+      if (FSetClus(f,current,pos,n!=spc,guest))
         return false;
       MemCpy(f->clus_buf+offset*BLK_SIZE,buf,n*BLK_SIZE);
       f->flags|=FF_BUF_DIRTY;
       buf+=n*BLK_SIZE;pos+=n;left-=n;
+      if (guest && left) c=FWriteClus(f->dv,c,1);
     }
     const int64_t size=(blk+cnt)*int64_t(BLK_SIZE);
     if (size>f->de.size) f->de.size=size;

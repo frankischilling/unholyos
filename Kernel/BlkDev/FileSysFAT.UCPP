@@ -1729,7 +1729,7 @@ bool FAT32StreamCommit(CFile &f,const char *path)
 
 // Validate the chain before accessing it. When extending, allocate and zero
 // the entire new tail before attaching it to an existing file.
-bool FAT32StreamEnsure(CFile &f,uint64_t blocks,bool grow,uint64_t *error)
+bool FAT32StreamEnsure(CFile &f,uint64_t blocks,bool grow)
 {
   auto &dv=*f.dv;
   if (blocks>(uint64_t(UINT32_MAX)+!grow*(BLK_SIZE-1))/BLK_SIZE || f.de.clus<0 ||
@@ -1747,10 +1747,6 @@ bool FAT32StreamEnsure(CFile &f,uint64_t blocks,bool grow,uint64_t *error)
   } else if (f.de.size) return false;
   if (uint64_t(f.de.size)>count*dv.spc*BLK_SIZE) return false;
   if (need<=count) return true;
-  if (error && grow && FileWriteProtected(dv)) {
-    *error=FAT32ProtectedAlloc(dv,tail,tail?need-count:1,false);
-    return false;
-  }
   if (!grow || (f.flags&FF_CONTIGUOUS) || !FAT32Writable(dv)) return false;
   c=FAT32AllocClus(dv,0,need-count,false);
   if (!c) return false;
@@ -1801,7 +1797,7 @@ uint64_t FAT32StreamCluster(CFile &f, uint64_t index, int64_t &clus, bool read)
   return 0;
 }
 
-template <bool read>
+template <bool selected_fat>
 static int64_t FAT32StreamRun(CDrv &dv, uint32_t first, int64_t blocks)
 {
   const auto limit = FAT32ClusLimit(dv);
@@ -1811,7 +1807,7 @@ static int64_t FAT32StreamRun(CDrv &dv, uint32_t first, int64_t blocks)
   const int64_t spc = dv.spc, clusters = blocks / spc;
   int64_t run = 1;
   while (run < clusters && run * spc <= 128 && uint64_t(first + run) < limit) {
-    if constexpr (read) {
+    if constexpr (selected_fat) {
       // Follow the selected copy, including a clean in-memory link.
       int64_t next = first + run - 1;
       if (FAT32ClusNumNext(dv, next, 1))
@@ -1844,11 +1840,13 @@ int64_t FAT32StreamReadRun(CDrv &dv,uint32_t first,uint8_t *buf,int64_t blocks)
   return read;
 }
 
-int64_t FAT32StreamWriteRun(CDrv &dv,uint32_t first,const uint8_t *buf,int64_t blocks)
+int64_t FAT32StreamWriteRun(CDrv &dv,uint32_t first,const uint8_t *buf,
+                            int64_t blocks,bool guest)
 {
   CDiskLock lock(dv);
   if (!FAT32Writable(dv)) return -1;
-  const auto written = FAT32StreamRun<false>(dv, first, blocks);
+  const auto written=guest ? FAT32StreamRun<true>(dv,first,blocks):
+                             FAT32StreamRun<false>(dv,first,blocks);
   if (written<0) return -1;
   // Each displaced cluster would pass through ClusBlkWrite and enter the cache.
   if (written && !BlkWriteCpp(&dv,buf,FAT32ClusPos(dv,first)/BLK_SIZE,written))
