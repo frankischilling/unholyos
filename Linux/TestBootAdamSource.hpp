@@ -393,10 +393,8 @@ public:
         error << " mismatched winmgr alias";
       throw std::runtime_error(error.str());
     }
-    for (const auto *name : {"WinCursorPosSet",
-                             "ACDFillin", "ACDDef", "ACFillIn", "ACMan"})
-      Check(adam_bound.contains(name), "An Adam native declaration is unbound");
-    for (const auto *name:{"DrawCtrls","MenuFilePush","MenuPop"})
+    for (const auto *name:{"DrawCtrls","MenuFilePush","MenuPop","TemplateCtrlSlider",
+                           "WinCursorPosSet","ACDFillin","ACDDefsPut","ACDDef","ACFillIn","ACMan"})
       Check(control_symbols.contains(name) && !adam_declarations.contains(name),
             ("AExts masked the "+std::string(name)+" definition").c_str());
     Check(widget_symbols.contains("EdSprite") && !adam_declarations.contains("EdSprite"),

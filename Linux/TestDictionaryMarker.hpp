@@ -27,9 +27,11 @@ static void VerifyDictionaryMarker(CCharacterGraphicsTest &test)
   };
   result("DICT marker CC2BEF5A802CB965 ");
 
-  test.enter_setup("I64 dmi,dms=0;F64 dmt;");
-  test.enter_setup(R"(U8 *dmwords[4]={"Albatros","dictionary","Horse","Zygomatic"};)");
-  test.cmd("dmt=tS;for(dmi=0;dmi<32768;dmi++)dms+=ACDWordPtAt(dmwords[dmi&3])[1];dmt=tS-dmt;");
+  // Keep the prompt and loop on one line. Horizontal scrolling hides the
+  // start of the next result on the original desktop.
+  test.enter_setup("I64 ix=0,dms=0;F64 dmt;");
+  test.enter_setup(R"(U8 *dmw[4]={"Albatros","dictionary","Horse","Zygomatic"};)");
+  test.cmd("dmt=tS;for(;ix<32768;ix++)dms+=ACDWordPtAt(dmw[ix&3])[1];dmt=tS-dmt;");
   test.cmd(R"("DICT live %d %d DONE\n",dms,ToI64(dmt*1000000);)");
   result("DICT live 2416640 ");
 

@@ -926,8 +926,10 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {"ClipPaste", U0, FF_RET1, {{"doc", DocPtr}}},
 #include "RuntimeDocEdit.inc"
 #include "RuntimeDocFind.inc"
-      {"CtrlSliderGet", TemplateCSPtr, FF_RET1, {}},
-      {"TemplateCtrlSlider", U0, FF_RET1, {{"doc", DocPtr}}},
+      {.name="CtrlSliderGet", .result=TemplateCSPtr, .flags=0,
+       .args={}, .published=false, .resolved_extern=true},
+      {.name="TemplateCtrlSlider", .result=U0, .flags=FF_RET1,
+       .args={{"doc", DocPtr}}, .published=false, .resolved_extern=true},
       {.name="SysMacroStripKey", .result=U0, .flags=FF_RET1,
        .args={{"macro_head",JobPtr},{"arg1",I64},{"arg2",I64}},
        .published=false, .resolved_extern=true},

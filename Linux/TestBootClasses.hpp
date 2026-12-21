@@ -45,6 +45,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
       "CEdLst","CEdHexEd","CEdBin","CEdTree","CEdMacroSprite",
       "CWallPaperGlbls","CTaskWallPaperData","CMakeSongSettings",
       "CEdMenuSprite","CRILex","CRenum","CTransformForm",
+      "CCtrlBttnState","CTemplateCSSlider","CTemplateCS",
   };
   constexpr std::string_view records[]{
       "CDolDocGlbls","CFileBMP","CMeshTri","CSpriteBase","CSpriteColor",
@@ -52,7 +53,6 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
       "CSpritePtPtAng","CSpritePtWH","CSpritePtWHU8s","CSpritePtWHAng","CSpritePtWHAngSides",
       "CSpriteNumU8s","CSpriteNumPtU8s","CSpritePtStr","CSpriteMeshU8s","CSpritePtMeshU8s",
       "CSprite","CMusicGlbls","CSndWaveCtrl","CGodGlbls",
-      "CCtrlBttnState","CTemplateCSSlider","CTemplateCS",
   };
   constexpr size_t class_count=std::size(compiler_internal_types)+
                                std::size(nonpublic)+std::size(records)+164+2;
@@ -101,6 +101,9 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
   declared["CRILex"]={"FL:::/Doc/Source/Adam/DolDoc/DocCodeTools.HC.Z,57","DolDoc/Misc"};
   declared["CRenum"]={"FL:::/Doc/Source/Adam/DolDoc/DocCodeTools.HC.Z,329","DolDoc/Misc"};
   declared["CTransformForm"]={"FL:::/Doc/Source/Adam/DolDoc/DocGr.HC.Z,54","Graphics/Input"};
+  declared["CCtrlBttnState"]={"FL:::/Doc/Source/Adam/Ctrls/CtrlsBttn.HC.Z,5","Ctrls"};
+  declared["CTemplateCSSlider"]={"FL:::/Doc/Source/Adam/Ctrls/CtrlsSlider.HC.Z,1","Ctrls"};
+  declared["CTemplateCS"]={"FL:::/Doc/Source/Adam/Ctrls/CtrlsSlider.HC.Z,8","Ctrls"};
   std::set<uint64_t> seen;
   const auto entry_limit=(code.used+data.used)/CompilerAllocationSize(24);
   uint64_t used = 0;
