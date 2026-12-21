@@ -9358,6 +9358,16 @@ on a cache hit and uses `HashFind` on a miss.
 
 `ACPutChoices` scans the active DolDoc line, finds the prefix before
 the cursor, and ranks up to ten matching words by hit count.
+Terry A. Davis's `Adam/AutoComplete/ACTask.HC` scans the whole table,
+including uppercase dictionary entries. Their block number occupies
+the low half of `CHashGeneric.user_data0`. The high half overlaps
+`CHashAC.hits`, so those entries normally rank below source words.
+[ACCompletionProbe.HC](../Linux/Fixtures/ACCompletionProbe.HC) checks
+that the dictionary entry remains selectable after the source word
+is removed. It also checks how `ACFillIn` and `ACDFillin` pass a suffix
+to `In` as its format string. A doubled percent sign inserts one
+percent sign. A missing argument raises `StrPrint`.
+
 `ACFill.UCPP` follows `ACFillIn` and `ACMan` in `ACFill.HC`.
 `DocPutKey` uses Ctrl-F1 through Ctrl-F10 to insert the selected
 suffix through the task input queue. Ctrl-Shift with those keys
