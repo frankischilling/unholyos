@@ -1536,7 +1536,14 @@ constexpr CTextProbe compiler_pass_trace_probe{
 
 constexpr std::string_view task_output_exceptions[]{"LogTag","Hidden"};
 constexpr std::string_view diag_output_exceptions[]{"UndefDef","Compiler"};
+constexpr std::string_view job_heap_exceptions[]{
+    "OutMem","OutMem","OutMem","OutMem","OutMem","OutMem",
+    "OutMem","OutMem","OutMem","OutMem","OutMem","OutMem","OutMem","OutMem"};
 constexpr CTextProbe task_output_probes[]{
+    {"input-jobs","/InputJobProbe.HC","","Input jobs ","DONE",
+     "Input jobs 3F DONE\n",{},true},
+    {"job-heap","/JobHeapProbe.HC","","Job heap ","DONE",
+     "Job heap 7FFF DONE\n",job_heap_exceptions,true},
     {"task-output", "/TaskOutputProbe.HC", "", "Task output ", "DONE",
      "Task output 6CF DONE\n",task_output_exceptions,true},
     {"char-echo", "/CharEchoProbe.HC", "", "Character echo ", "DONE",

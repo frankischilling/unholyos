@@ -9173,8 +9173,25 @@ propagate compiler and runtime exceptions.
 `Kernel/Job.UCPP` follows `InStr`, `InFile`, `In`, and the `XTalk` variants
 in `Kernel/Job.HC`. `InFile` carries the caller's current drive and
 directory into the input filter before including the script. A call
-from inside the filter executes there, so nested scripts and input text
-reach the same terminal.
+from inside the filter executes there. `In` copies the text to Adam's
+heap and sends the print and free commands through `InStr`. The filter
+runs those commands in a nested compiler context before the calling
+script continues. `InputJobProbe.HC` checks the compiler chain from a
+keyboard device callback, the order of the keys and the filter's exit.
+
+The HolyC entry points for `TaskExe`, `TaskText` and `TaskMsg` follow
+the allocation order in `Kernel/Job.HC`. Failure to allocate the job or
+its source raises `OutMem`. If the source copy fails, the job's 128
+bytes remain allocated. Native callers such as the keyboard driver
+can still handle a failed post by checking the return value.
+`JobHeapProbe.HC` tests these paths with a private heap in a single-CPU
+guest. Both probes run in `make test-task-output`.
+
+The native index sends `TaskExe`, `TaskText`, `TaskMsg` and `PostMsg`
+to their shared implementations in `Kernel/Job.UCPP`. The `Msg` and
+`PostMsgWait` links open the HolyC entry points that post these jobs.
+`In`, `InStr`, `XTalk` and `Adam` open the routines that process the
+text. The media test checks the definition at each destination.
 
 The DVD carries Terry A. Davis's original `Demo/InFile` scripts and
 document from the pinned TempleOS tree. `make test-infile-demos` runs

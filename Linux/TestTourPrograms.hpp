@@ -123,6 +123,8 @@ inline void CCharacterGraphicsTest::RunTourSource()
   cmd("WinMax;AutoComplete(0);");
   upload(fs::absolute("Linux/Fixtures/ACScanProbe.HC"),true);
   wait_text("AutoComplete words 3FF DONE");
+  cmd(R"("  TCA %X %X %X\n",Fs,&sys_focus_task,&ac.partial_len;)");
+  const auto [term,focus,partial]=addresses("TCA ");
   cmd(R"(Cd("T:/Misc/Tour");InFile("Tour");)");
   constexpr std::string_view chapter="Part  6: AutoComplete";
   wait_text(chapter);
@@ -149,7 +151,27 @@ inline void CCharacterGraphicsTest::RunTourSource()
   snapshot("tour-boot-source");
   key("shift-esc");
   wait_text("to autocomplete.");
-  wait_text("F01 BootHDIns");
+  // The F1 label alone does not identify the task or the prefix it belongs to.
+  bool reported=false;
+  wait([&](const Cells &cells) {
+    const auto screen=visible(cells);
+    if (screen.find("F01 BootHDIns ")==std::string::npos)
+      return false;
+    const auto [length,count]=ReadPhysical<2>(vm,partial);
+    const auto active=ReadPhysical<1>(vm,focus)[0];
+    const auto popup=ReadPhysical<1>(vm,term+offsetof(CTask,popup_task))[0];
+    if (active==term && !popup && length==6 && count &&
+        screen.find("Word:BootHD ")!=std::string::npos &&
+        screen.find("T:/Demo>BootHD ")!=std::string::npos)
+      return true;
+    if (!reported) {
+      std::cout<<"Waiting for terminal completion, prefix length "<<length
+               <<", choices "<<count<<", terminal focus "<<(active==term)
+               <<", editor open "<<!!popup<<"\n";
+      reported=true;
+    }
+    return false;
+  },"The terminal did not regain its BootHD choices after the editor closed");
   key("ctrl-f1");
   wait_text("restart the AutoComplete");
   wait_text("T:/Demo>BootHDIns");
