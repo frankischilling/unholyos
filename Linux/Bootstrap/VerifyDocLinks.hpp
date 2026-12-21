@@ -536,7 +536,7 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "ST_SPRITE_ELEM_CODES\tAdam/Gr/GrInitA.HC,13",
                            "ST_OFF_ON\tKernel/KDefine.UCPP,175",
                            "ST_DAYS_OF_WEEK\tKernel/KDefine.UCPP,186",
-                           "ST_ARG_TYPES\tCompiler/CInit.UCPP,805",
+                           "ST_ARG_TYPES\tCompiler/CInit.UCPP,839",
                            "ST_DOC_FLAGS\tAdam/DolDoc/DocInit.UCPP,22",
                            "BibleInit\tAdam/God/GodBible.UCPP,8",
                            "GodInit\tAdam/God/HolySpirit.UCPP,127",

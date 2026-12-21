@@ -70,13 +70,12 @@ static int64_t InstPtrCompare(const void *a,const void *b)
                             **static_cast<const CInst *const *>(b),INS64_ARG_MASK);
 }
 
-bool UAsmHashLoad(const CHashTable &hash,CHeapCtrl *heap)
+static bool UAsmHashLoad(CUAsmGlbls &dst,const CHashTable &hash,CHeapCtrl *heap)
 {
-  CUAsmGlbls next;
-  MemSet(&next,0,sizeof(next));
-  next.ins64_arg_mask=INS64_ARG_MASK;
-  next.signed_arg_mask=0xFE;
-  next.mem_arg_mask=0xFULL<<ARGT_M8;
+  dst.ins64_arg_mask=INS64_ARG_MASK;
+  dst.signed_arg_mask=0xFE;
+  dst.mem_arg_mask=0xFULL<<ARGT_M8;
+  dst.table_16_32_entries=dst.table_64_entries=0;
   for (int64_t i=0;i<=hash.mask;++i)
     for (auto *h=hash.body[i];h;h=h->next)
       if (h->type==HTT_OPCODE) {
@@ -84,22 +83,23 @@ bool UAsmHashLoad(const CHashTable &hash,CHeapCtrl *heap)
         if (op.oc_flags&OCF_ALIAS) continue;
         auto *ins=AsmInstEntries(op);
         for (unsigned j=0;j<op.inst_entry_cnt;++j) {
-          ++next.table_16_32_entries;
+          ++dst.table_16_32_entries;
           if (!(ins[j].flags&IEF_NOT_IN_64_BIT))
-            ++next.table_64_entries;
+            ++dst.table_64_entries;
         }
       }
   // A dictionary can contain only legacy instructions. UAsmHashLoad
   // still allocates both tables and publishes the zero count.
-  next.table_16_32=reinterpret_cast<const CInst **>(
-      MAlloc(next.table_16_32_entries*sizeof(CInst *),heap));
-  next.table_64=reinterpret_cast<const CInst **>(
-      MAlloc(next.table_64_entries*sizeof(CInst *),heap));
-  if (!next.table_16_32 || !next.table_64) {
-    Free(next.table_16_32);
-    Free(next.table_64);
+  auto **legacy=reinterpret_cast<const CInst **>(
+      MAlloc(dst.table_16_32_entries*sizeof(CInst *),heap));
+  if (!legacy)
     return false;
-  }
+  dst.table_16_32=legacy;
+  auto **wide=reinterpret_cast<const CInst **>(
+      MAlloc(dst.table_64_entries*sizeof(CInst *),heap));
+  if (!wide)
+    return false;
+  dst.table_64=wide;
   size_t a=0,b=0;
   for (int64_t i=0;i<=hash.mask;++i)
     for (auto *h=hash.body[i];h;h=h->next)
@@ -108,21 +108,34 @@ bool UAsmHashLoad(const CHashTable &hash,CHeapCtrl *heap)
         if (op.oc_flags&OCF_ALIAS) continue;
         auto *ins=AsmInstEntries(op);
         for (unsigned j=0;j<op.inst_entry_cnt;++j) {
-          next.table_16_32[a++]=&ins[j];
+          dst.table_16_32[a++]=&ins[j];
           if (!(ins[j].flags&IEF_NOT_IN_64_BIT))
-            next.table_64[b++]=&ins[j];
+            dst.table_64[b++]=&ins[j];
         }
       }
-  QSortNative(next.table_16_32,a,sizeof(CInst *),InstPtrCompare);
-  QSortNative(next.table_64,b,sizeof(CInst *),InstPtrCompare);
+  QSortNative(dst.table_16_32,a,sizeof(CInst *),InstPtrCompare);
+  QSortNative(dst.table_64,b,sizeof(CInst *),InstPtrCompare);
+  return true;
+}
+
+bool UAsmHashLoad(const CHashTable &hash,CHeapCtrl *heap)
+{
+  CUAsmGlbls next;
+  MemSet(&next,0,sizeof(next));
+  if (!UAsmHashLoad(next,hash,heap)) {
+    Free(next.table_16_32);
+    return false;
+  }
   uasm=next;
   return true;
 }
 
 extern "C" void UAsmHashLoadCpp()
 {
-  if (cmp.asm_hash)
-    UAsmHashLoad(*cmp.asm_hash,CurrentTask()->data_heap);
+  // Compiler/UAsm.HC publishes the counts before either allocation and
+  // stores the legacy table before requesting the 64-bit table.
+  if (cmp.asm_hash && !UAsmHashLoad(uasm,*cmp.asm_hash,CurrentTask()->data_heap))
+    RaiseHolyC(0x6D654D74754FULL);
 }
 
 struct CUiOut

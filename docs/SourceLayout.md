@@ -900,6 +900,21 @@ reference DVD. The guest probe calls the four functions used by
 both register counts. The probe then calls `AsmHashLoad` and
 `UAsmHashLoad` in order.
 
+When HolyC calls `CmpFillTables`, each register map and token table
+becomes visible as soon as its allocation succeeds. If a later allocation
+raises `OutMem`, the caller keeps the completed tables. The field that
+would receive the failed allocation keeps its old value. In
+`Compiler/UAsm.HC`, `UAsmHashLoad` sets both counts and all three masks
+before allocating the 16/32-bit table, then the 64-bit table. It fills
+and sorts them only after it has both pointers. The native module loader
+stages these tables privately so a failed boot can release its allocations.
+
+[CompilerHeapProbe.HC](../Linux/Fixtures/CompilerHeapProbe.HC) uses a
+private heap to stop at each of the eight allocations. It also checks
+two successful reloads against the original tables, including the order
+of every instruction pointer. The test restores the caller's compiler
+records before releasing the heap.
+
 The guest's `AsmHashLoad` reads `OpCodes.DD` in the current directory
 and uses the active `ST_ARG_TYPES` list. It sets `cmp.asm_hash` before
 parsing. A duplicate opcode or alias raises `Compiler` and leaves the
