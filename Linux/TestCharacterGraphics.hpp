@@ -223,7 +223,13 @@ constexpr CTextProbe float_update_probe{
     "float-update", "/FloatUpdateProbe.HC", "", "Float updates ",
     "DONE", "Float updates EEEEEEEEEEEEEEEE EEEEEEEEEEEEEEEE\n"
     "Float chains EEEEEEEE EEEEEEEE DONE\n", {}, true};
+constexpr CTextProbe extern_frame_probes[]{
+    {"extern-frame", "/ExternFrameProbe.HC", "", "Extern frames ",
+     "DONE", "Extern frames 1F 1F 1F DONE\n", {}, true},
+    {"forward-args", "/ForwardArgs.HC", "", "Forward arguments ",
+     "Forward arguments ", "Forward arguments 7 3 1042\n", {}, true}};
 constexpr CTextProbe source_map_probes[]{
+    extern_frame_probes[0],extern_frame_probes[1],
     {"rank", "/RankProbe.HC", "", "Rank ",
      "DONE", "Rank BEF67A EB0FADC76 BAFEC6D7 BE067A F F DONE\n", {}, true},
     {"argument-frame", "/ArgumentFrameProbe.HC", "", "Argument frame ",
@@ -300,6 +306,18 @@ constexpr CTextProbe source_map_probes[]{
      "Function segment cache ", "Function segment cache 3F\n", {}, true},
     {"stack-probe", "/StackProbe.HC", "", "Stack report checks ",
      "Stack report checks ", "Stack report checks 7F\n", {}, true}};
+
+static std::span<const CTextProbe> SourceMapProbes(std::string_view mode)
+{
+  if (mode.starts_with("--source-map"))
+    return source_map_probes;
+  if (mode.starts_with("--extern-frames"))
+    return extern_frame_probes;
+  if (mode.starts_with("--float-update"))
+    return {&float_update_probe,1};
+  return {};
+}
+
 constexpr CTextProbe raw_vga_probes[]{
     {"raw-vga", "/RawVGAProbe.HC", "", "Raw VGA checks ",
      "Raw VGA checks ", "Raw VGA checks FF\n", {}, true},

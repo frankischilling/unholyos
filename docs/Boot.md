@@ -3376,6 +3376,37 @@ command was `qemu-system-x86_64 -machine pc -cpu qemu64 -m 512 -boot d
 file:build/variadic-check/aot.log -monitor none -no-reboot`. The startup
 and guest-built ISO tests also check the six lines in both execution modes.
 
+`ForwardArgs.HC` checks calls compiled before and after a function
+definition. The startup compiler used to replace the calling convention
+from the first declaration and set the element count of `argc` to one.
+In the initial two-call test the source printed `0 81042` and the
+compiled module printed `3 1042`. Both stack checks failed in the source
+run. The extra 80,000 came from multiplying `sizeof(argc)` by 10,000.
+
+The expanded test also calls an assembly routine that drops a variable
+number of arguments. It expects `Forward arguments 7 3 1042` from both
+paths and after booting the guest-built DVD. The startup DVD names the
+file `BootForwardArgs.HC`. The source-map DVD keeps `ForwardArgs.HC`
+so the startup list skips it. Otherwise the prompt would find an
+already loaded export when it reads the first declaration.
+
+In a separate run, loading a module that exported `FaSpread` before
+reading those declarations produced `7 2 1042` on both TempleOS and
+the GCC build. The first `extern` bound to that export. The later
+definition had flags `0x4000` and the direct caller removed five words
+that the assembly routine had already removed. The probe records the
+discrepancy and restores the stack pointer before continuing.
+
+In `ExternFrameProbe.HC`, the first two masks cover JIT and AOT calls.
+The third checks the
+function flags and the dimension records of `argc` and `argv`.
+
+```sh
+make test-source-map test-boot-startup-512
+build/Linux/TestBoot --extern-frames qemu-system-x86_64 build/source-map-test.iso build/frames
+build/Linux/TestBoot --extern-frames-reference qemu-system-x86_64 "$TEMPLEOS_REFERENCE_ISO" build/stock-frames
+```
+
 `Linux/Fixtures/Grid.HC` contains the original 672 bytes of Terry A.
 Davis's [Grid demo](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Demo/Graphics/Grid.HC).
 QEMU sends PS/2 motion to move the 5×5 cursor to a new grid cell. A

@@ -835,6 +835,9 @@ bool PrsDotDotDot(CHashTable *table, CHashFun &fun, int8_t reg, CCmpState *state
   }
   member->flags = MLF_DOT_DOT_DOT;
   member->reg = reg;
+  // MemberLstNew leaves the dimension head zeroed for argc. PrsSizeOf
+  // uses that count even though the argument occupies a full stack slot.
+  member->dim={};
   --fun.cls.member_cnt; // Only explicitly declared arguments are counted.
 
   name = StrNew("argv", heap);
@@ -850,9 +853,8 @@ bool PrsDotDotDot(CHashTable *table, CHashFun &fun, int8_t reg, CCmpState *state
   if (!dim)
     return false;
   // The reference uses an arbitrary array bound; actual slots follow argc.
-  member->dim.total_cnt = dim->cnt = 127;
-  dim->total_cnt = 1;
-  member->dim.next = dim;
+  member->dim={dim,0,127};
+  *dim={nullptr,127,1};
   return true;
 }
 

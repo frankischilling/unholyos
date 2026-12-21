@@ -377,9 +377,7 @@ void BarrierProbe()
     argc.size=argv.size=8;
     argc.offset=16;
     argv.offset=24;
-    argc.dim.total_cnt=1;
-    argv.dim.next=&dim;
-    argv.dim.total_cnt=127;
+    argv.dim={&dim,0,127};
     p.fun.cls.flags=FF_DOT_DOT_DOT;
     p.fun.cls.member_lst_and_root=&argc;
     CHashFun callee{};

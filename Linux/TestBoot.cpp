@@ -438,6 +438,7 @@ int main(int argc, char **argv)
        mode == "--god-doodle" || mode == "--god-doodle-reference" ||
        mode == "--help-idx" || mode == "--help-idx-reference" ||
        mode == "--source-map" || mode == "--source-map-reference" ||
+       mode == "--extern-frames" || mode == "--extern-frames-reference" ||
        mode == "--float-update" || mode == "--float-update-reference" ||
        mode == "--native-source-map" || mode == "--native-source-map-reference" ||
        mode == "--raw-vga" || mode == "--raw-vga-reference" ||
@@ -477,8 +478,7 @@ int main(int argc, char **argv)
     const bool god_bible = mode.starts_with("--god-bible");
     const bool god_doodle = mode.starts_with("--god-doodle");
     const bool help_idx = mode.starts_with("--help-idx");
-    const bool source_map = mode.starts_with("--source-map");
-    const bool float_update = mode.starts_with("--float-update");
+    const auto map_probes=SourceMapProbes(mode);
     const bool native_source_map = mode.starts_with("--native-source-map");
     const bool raw_vga = mode.starts_with("--raw-vga");
     const bool raw_reports = mode.starts_with("--raw-reports");
@@ -567,11 +567,8 @@ int main(int argc, char **argv)
         VerifyHostModuleMedia(argv[3], "Kernel/Mem/MAllocFree.UCPP", "MAllocFree.UCPP",
                               "Kernel/Mem");
         VerifyHostModuleMedia(argv[3], "Compiler/CMain.UCPP", "CMain.UCPP", "Compiler");
-      } else if (!reference && float_update) {
-        VerifyHostModuleMedia(argv[3], std::string("Linux/Fixtures") + float_update_probe.source,
-                              float_update_probe.source + 1);
-      } else if (!reference && source_map) {
-        for (const auto &probe : source_map_probes)
+      } else if (!reference && !map_probes.empty()) {
+        for (const auto &probe : map_probes)
           VerifyHostModuleMedia(argv[3], std::string("Linux/Fixtures") + probe.source,
                                 probe.source + 1);
       } else if (!reference && help_idx) {
@@ -651,10 +648,8 @@ int main(int argc, char **argv)
         probes = raw_vga_probes;
       else if (raw_reports)
         probes = raw_report_probes;
-      else if (source_map)
-        probes = source_map_probes;
-      else if (float_update)
-        probes = std::span(&float_update_probe,1);
+      else if (!map_probes.empty())
+        probes=map_probes;
       else if (native_source_map || debugger || unhandled || task_shortcuts ||
                user_terminal || keyboard_shortcuts || keyboard_callbacks ||
                extended_ascii || mouse_grid || screencast || host_disc || doc_graphics ||

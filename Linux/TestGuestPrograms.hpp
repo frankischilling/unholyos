@@ -1446,7 +1446,7 @@ inline void CCharacterGraphicsTest::RunPrograms()
           probe_name=="fold-line" || probe_name=="store-line" || probe_name=="float-line" ||
           probe_name=="inline-map" || probe_name=="call-frame" || probe_name=="frame-view" ||
           probe_name=="switch-map" || probe_name=="frame-line" || probe_name=="sub-reg" ||
-          probe_name=="extern-map" || probe_name=="expression-map" ||
+          probe_name=="extern-map" || probe_name=="extern-frame" || probe_name=="expression-map" ||
           probe_name=="queue-frame" || probe_name=="index-frame" ||
           probe_name=="alias-frame" || probe_name=="mask-branch" || probe_name=="word-bit";
       const bool asm_map = std::string_view(probe.name) == "asm-map-order";
