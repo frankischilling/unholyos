@@ -241,6 +241,19 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:CCtrlBttnState","Doc/Source/Adam/Ctrls/CtrlsBttn.HC.Z");
   for (auto name:{"CTemplateCSSlider","CTemplateCS"})
     verify_source(std::string("MN:")+name,"Doc/Source/Adam/Ctrls/CtrlsSlider.HC.Z");
+  test.vm.ResetDeadline(90s);
+  for (auto name:{"winmgr","ProgressBarsRegTf","WinGrid","WinFocus","WinToTop","WinMax"})
+    verify_source(std::string("MN:")+name,"Doc/Source/Adam/Win.HC.Z");
+  for (auto name:{"Refresh","WinMgrSleep","WinMgrTask"})
+    verify_source(std::string("MN:")+name,"Doc/Source/Adam/WinMgr.HC.Z");
+  verify_source("MN:DrawGrabMs","Doc/Source/Adam/AMouse.HC.Z");
+  test.enter_setup(R"(Ed("MN:WinFocus");)");
+  test.wait_text("public CTask *WinFocus(CTask *task=NULL)");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("FF:::/Adam/Win.UCPP,WinFocusCpp");)");
+  test.wait_text("CTask *WinFocusCpp(CTask *task)");
+  test.key("shift-esc");
+  test.vm.ResetDeadline(90s);
   test.enter_setup(R"(Ed("MN:ACMan");)");
   test.wait_text("U0 ACMan(I64 n,CTask *parent_task=NULL)");
   test.key("shift-esc");

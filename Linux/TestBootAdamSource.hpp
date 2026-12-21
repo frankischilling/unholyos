@@ -394,7 +394,9 @@ public:
       throw std::runtime_error(error.str());
     }
     for (const auto *name:{"DrawCtrls","MenuFilePush","MenuPop","TemplateCtrlSlider",
-                           "WinCursorPosSet","ACDFillin","ACDDefsPut","ACDDef","ACFillIn","ACMan"})
+                           "WinBorder","WinHorz","WinVert","WinMax","WinToTop","WinScrollNull",
+                           "WinScrollRestore","Refresh","WinCursorPosSet","ACDFillin","ACDDefsPut",
+                           "ACDDef","ACFillIn","ACMan"})
       Check(control_symbols.contains(name) && !adam_declarations.contains(name),
             ("AExts masked the "+std::string(name)+" definition").c_str());
     Check(widget_symbols.contains("EdSprite") && !adam_declarations.contains("EdSprite"),
@@ -1582,7 +1584,13 @@ private:
                 MemoryHeaders::Match(vm,*boot_symbols,name,fun,memory_symbols) ||
                 ProcessorHeaders::Match(vm,*boot_symbols,name,fun,processor_symbols))
               adam_runtime.insert(name);
-            else if (name=="MakeAll") {
+            else if (name=="ProgressBarsRegTf") {
+              Check(uint32_t(fun[2])==HTT_FUN && fun[3] && fun[4] && !fun[5] && !fun[6] &&
+                        ReadGuestName(vm,fun[3])=="FL:::/Doc/Source/Adam/Win.HC.Z,13" &&
+                        ReadGuestName(vm,fun[4])=="Windows" && (fun[10]>>48)==FF_RET1 &&
+                        uint32_t(fun[17])==1 && Contains(compiler_payload,fun[19],1) &&
+                        control_symbols.insert(name).second,"Invalid progress registry callback");
+            } else if (name=="MakeAll") {
               installers.MakeAll(vm,fun);
               Check(Contains(compiler_payload,fun[19],1),"Invalid MakeAll address");
             } else if (name=="CInit") {
@@ -1724,6 +1732,7 @@ private:
                              GodHeaders::SongTable(vm,*boot_symbols,name,var,god_symbols) ||
                              ProcessorHeaders::Alias(vm,*boot_symbols,name,var,processor_symbols);
             const bool from_source = var[3] && !registry && !bound &&
+                                     (name!="winmgr" || !(var[2]&HTF_PUBLIC)) &&
                                      name!="music" && name!="scrncast";
             Allocation(address, from_source ? 0 : 1, sizeof(CHashGlblVar), name);
             String(var[1]);
@@ -1828,16 +1837,8 @@ private:
               ode_factor = true;
             } else
               Check(var[9] & GVF_ALIAS, "Adam runtime global is not a native alias");
-            if (name == "winmgr") {
-              if (var[3]) {
-                const auto link = ReadGuestName(vm, var[3]);
-                Check(!adam_winmgr && link.starts_with("FL:") &&
-                          link.find("/Adam/AExts.HC,") != std::string::npos && data,
-                      "Invalid winmgr declaration from Adam/AExts.HC");
-                adam_winmgr = data;
-              } else
-                native_winmgr = data;
-            }
+            if (name=="winmgr")
+              ControlHeaders::WinManager(vm,*boot_symbols,var,adam_winmgr,native_winmgr);
             Dimensions(var[12]);
             if (var[11])
               Callback(var[11], 0);

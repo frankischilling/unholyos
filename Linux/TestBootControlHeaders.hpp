@@ -52,9 +52,55 @@ constexpr JobHeaders::CBinding adam[]{
     {"CtrlBttnDel","Ctrls/CtrlsBttn.HC.Z,85","Ctrls",FF_RET1,1,true},
     {"CtrlSliderGet","Ctrls/CtrlsSlider.HC.Z,15","Ctrls",0,0,false},
     {"TemplateCtrlSlider","Ctrls/CtrlsSlider.HC.Z,44","Ctrls",FF_RET1,1,false},
-    {"WinCursorPosSet","WinMgr.HC.Z,315","Windows",FF_RET1,4,false},
     {"DrawProgressBars","Win.HC.Z,29","Windows",FF_RET1,1,false},
+    {"DrawWinGrid","Win.HC.Z,89","Windows",FF_RET1,1,false},
+    {"WinGrid","Win.HC.Z,100","Windows",FF_RET1,1,false},
+    {"CtrlAltG","Win.HC.Z,113","Windows",FF_RET1,1,false},
+    {"ExtendedASCII","Win.HC.Z,124","Windows",0,0,false},
+    {"CtrlAltA","Win.HC.Z,150","Windows",FF_RET1,1,false},
+    {"WinScrollNull","Win.HC.Z,157","Windows",FF_RET1,2,true},
+    {"WinScrollRestore","Win.HC.Z,167","Windows",FF_RET1,2,true},
+    {"DrawMs","Win.HC.Z,174","Windows",FF_RET1,1,false},
+    {"WinFinalUpdate","Win.HC.Z,202","Windows",FF_RET1,1,false},
+    {"WinMsUpdate","Win.HC.Z,219","Windows",0,0,false},
+    {"WinRefocus","Win.HC.Z,256","Windows",FF_RET1,1,true},
+    {"WinOnTopWindows","Win.HC.Z,274","Windows",0,0,false},
+    {"WinToTop","Win.HC.Z,301","Windows",FF_RET1,2,true},
+    {"WinFocus","Win.HC.Z,344","Windows",FF_RET1,1,true},
+    {"WinHorz","Win.HC.Z,357","Windows",FF_RET1,3,true},
+    {"WinVert","Win.HC.Z,391","Windows",FF_RET1,3,true},
+    {"WinTileHorz","Win.HC.Z,425","Windows",0,0,true},
+    {"WinTileVert","Win.HC.Z,465","Windows",0,0,true},
+    {"WinMax","Win.HC.Z,503","Windows",FF_RET1,1,true},
+    {"WinBorder","Win.HC.Z,517","Windows",FF_RET1,2,true},
+    {"Refresh","WinMgr.HC.Z,3","Windows;Task/Delay",FF_RET1,2,true},
+    {"WinQueIPMsgs","WinMgr.HC.Z,36","Windows",FF_RET1,1,false},
+    {"WinCalcIdles","WinMgr.HC.Z,189","Windows",0,0,false},
+    {"WinMgrSleep","WinMgr.HC.Z,220","Windows",FF_RET1,1,false},
+    {"WinCursorPosSet","WinMgr.HC.Z,315","Windows",FF_RET1,4,false},
+    {"WinKeyNavMenu","WinMgr.HC.Z,347","Windows",0,0,false},
+    {"WinMgrTask","WinMgr.HC.Z,418","Windows",FF_RET1,1,false},
+    {"DrawGrabMs","AMouse.HC.Z,11","Graphics/Misc;Mouse/Ptr",FF_RET1,4,true},
 };
+
+static void WinManager(CMonitor &vm,const CBootSymbols &symbols,
+                       const std::array<uint64_t,17> &var,uint64_t &decl,uint64_t &def)
+{
+  Check(var[3] && var[4] && !var[5] && !var[6] && var[8]==sizeof(CWinMgrGlbls) &&
+            var[15]==symbols.exports.at("winmgr"),"Invalid winmgr storage");
+  if (!def) {
+    Check(uint32_t(var[2])==(HTT_GLBL_VAR|HTF_PUBLIC) && var[9]==GVF_ALIAS &&
+              ReadGuestName(vm,var[3])=="FL:::/Doc/Source/Adam/Win.HC.Z,9" &&
+              ReadGuestName(vm,var[4])=="Windows","Invalid public winmgr definition");
+    def=var[15];
+  } else {
+    Check(!decl && uint32_t(var[2])==(HTT_GLBL_VAR|HTF_UNRESOLVED) &&
+              var[9]==(GVF_ALIAS|GVF_EXTERN) && ReadGuestName(vm,var[4])=="Hash/System" &&
+              ReadGuestName(vm,var[3]).ends_with("/Adam/AExts.HC,95"),
+          "Invalid winmgr forward declaration");
+    decl=var[15];
+  }
+}
 
 static bool MenuAlias(CMonitor &vm,const CBootSymbols &symbols,const std::string &name,
                       const std::array<uint64_t,17> &var,std::set<std::string> &seen)
@@ -106,7 +152,7 @@ constexpr struct {
     {"PROGRESS_BAR_HEIGHT","27","20",win,"Windows"},
     {"PROGRESS_BAR_WIDTH","28","(3*GR_WIDTH/4)",win,"Windows"},
 };
-constexpr auto count=std::size(functions)+std::size(constants)+std::size(adam)+1;
+constexpr auto count=std::size(functions)+std::size(constants)+std::size(adam)+2;
 
 static bool IsControlDefine(const std::string &link)
 {
