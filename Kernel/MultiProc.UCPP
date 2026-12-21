@@ -8,11 +8,13 @@ constexpr uint32_t LAPIC_APIC_ID = 0xFEE00020, LAPIC_EOI = 0xFEE000B0,
                    LAPIC_LVT_ERR = 0xFEE00370;
 constexpr uint32_t LAPICF_APIC_ENABLED = 0x100;
 static_assert(offsetof(CJobCtrl,next_waiting)==0);
+static_assert(offsetof(CTask,gs)==0x1A8);
 
 extern "C" {
 extern uint8_t COREAP_16BIT_INIT[], COREAP_16BIT_INIT_END[], SYS_GDT_PTR[];
 uint64_t mp_cnt_initial = 1, mp_cnt_lock = 1;
-uint32_t mp_admission_closed, mp_start_ready;
+uint32_t mp_admission_closed;
+CCPU *mp_start_limit;
 void CoreAPSethInitHC(), CoreAPSethTaskHC();
 void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 [[noreturn]] void SysHlt();
@@ -163,7 +165,8 @@ static CCPU *CPUStructFill(int64_t num,CCPU *cpu,CTask *seth_task)
       return nullptr;
     }
   }
-  cpu->seth_task = seth_task;
+  // AP_32BIT_INIT reads this pointer as soon as the slot is ready.
+  __atomic_store_n(&cpu->seth_task,seth_task,__ATOMIC_RELEASE);
   return cpu;
 }
 
@@ -182,11 +185,12 @@ extern "C" [[noreturn]] void CoreAPSethTaskCpp()
     for (;;) {
       TaskKillDying();
       JobCtrlAcquire(ctrl,false);
-      if (!JobRunOne(GetRFlags(),&ctrl))
+      if (ctrl.next_waiting==reinterpret_cast<CJob *>(&ctrl) ||
+          !JobRunOne(GetRFlags(),&ctrl))
         break;
     }
     asm volatile("cli" : : : "memory");
-    __atomic_fetch_or(&task->task_flags,TASKF_AWAITING_MSG,__ATOMIC_RELAXED);
+    __atomic_fetch_or(&task->task_flags,TASKF_AWAITING_MSG,__ATOMIC_RELEASE);
     JobCtrlUnlock(ctrl);
     __atomic_fetch_or(&task->task_flags,TASKF_IDLE,__ATOMIC_RELAXED);
     _YIELD();
@@ -336,8 +340,7 @@ extern "C" void Core0StartMP()
       JobQueDel(reinterpret_cast<CJob *>(&ctrl.next_done));
     }
   }
-  // Re-arm the barrier before any AP can consume a previous boot's count.
-  __atomic_store_n(&mp_start_ready, 0, __ATOMIC_RELEASE);
+  __atomic_store_n(&mp_start_limit,slots+MP_PROCESSORS_NUM,__ATOMIC_RELEASE);
   // Clear each slot before the AP starts using its embedded start_stk.
   MemSet(slots + 1, 0, sizeof(CCPU) * (MP_PROCESSORS_NUM - 1));
   auto *mp=reinterpret_cast<CAP16BitInit *>(MP_VECT_ADDR);
@@ -375,24 +378,19 @@ extern "C" void Core0StartMP()
     seth->task_name[13] = seth->task_title[13] = hex[ready >> 4];
     seth->task_name[14] = seth->task_title[14] = hex[ready & 15];
     seth->rflags = 0;
-    seth->gs=&slots[ready];
     if (!CPUStructFill(ready,&slots[ready],seth)) {
       TaskDel(seth);
       break;
     }
+    asm volatile("wbinvd" : : : "memory");
   }
-  __atomic_store_n(&mp_start_ready, ready, __ATOMIC_RELEASE);
-  unsigned started = 1;
-  for (; started < ready; ++started) {
-    auto &flags = slots[started].seth_task->task_flags;
-    for (unsigned wait = 0; wait < 1000; ++wait) {
-      if (__atomic_load_n(&flags, __ATOMIC_ACQUIRE) & TASKF_AWAITING_MSG)
-        break;
-      BusyCpp(100);
-    }
-    if (!(__atomic_load_n(&flags, __ATOMIC_ACQUIRE) & TASKF_AWAITING_MSG))
-      break;
+  if (ready<found)
+    __atomic_store_n(&mp_start_limit,slots+ready,__ATOMIC_RELEASE);
+  for (unsigned i=1;i<ready;i++) {
+    auto &flags=slots[i].seth_task->task_flags;
+    while (!(__atomic_load_n(&flags,__ATOMIC_ACQUIRE)&TASKF_AWAITING_MSG))
+      asm volatile("pause");
   }
-  __atomic_store_n(&mp_cnt, started, __ATOMIC_RELEASE);
+  __atomic_store_n(&mp_cnt,ready,__ATOMIC_RELEASE);
   SetRFlags(rflags);
 }

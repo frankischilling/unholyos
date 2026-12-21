@@ -1,8 +1,8 @@
 %include "Kernel/KernelA.inc"
 
 GLOBAL COREAP_16BIT_INIT,AP_GDT_PTR,COREAP_16BIT_INIT_END
-EXTERN mp_cnt_initial,mp_cnt_lock,mp_admission_closed,cpu_structs,mp_start_ready
-EXTERN SYS_ENTER_LONG_MODE,SET_GS_BASE,SET_FS_BASE,TASK_CONTEXT_RESTORE,SysHlt
+EXTERN mp_cnt_initial,mp_cnt_lock,mp_admission_closed,cpu_structs,mp_start_limit
+EXTERN SYS_ENTER_LONG_MODE,SET_GS_BASE,SET_FS_BASE,_TASK_CONTEXT_RESTORE,SysHlt
 
 SECTION .text
 ALIGN 16
@@ -52,7 +52,6 @@ AP_32BIT_INIT:
 	LOCK BTR DWORD [mp_cnt_lock],0
 	CMP	EAX,MP_PROCESSORS_NUM
 	JAE	.halt32
-	MOV	EDI,EAX
 	MOV	ESI,EAX
 	SHL	ESI,8			; sizeof(CCPU)
 	ADD	ESI,[cpu_structs]
@@ -67,16 +66,18 @@ BITS 64
 	MOV	RAX,RSI
 	CALL	SET_GS_BASE
 .ready:
-	PAUSE
-	MOV	EAX,[REL mp_start_ready]
-	TEST	EAX,EAX
-	JZ	.ready
-	CMP	EDI,EAX
+	MOV	RAX,[RSI+CCPU_SETH_TASK]
+	TEST	RAX,RAX
+	JNZ	.start
+	; Stop only if Core 0 could not allocate this CPU's tasks.
+	CMP	RSI,[REL mp_start_limit]
 	JAE	SysHlt
-	MOV	RSI,[RSI+CCPU_SETH_TASK]
-	MOV	RAX,RSI
+	PAUSE
+	JMP	.ready
+.start:
+	MOV	[RAX+CTask_GS],RSI
 	CALL	SET_FS_BASE
-	JMP	TASK_CONTEXT_RESTORE
+	JMP	_TASK_CONTEXT_RESTORE
 
 BITS 32
 .halt32:

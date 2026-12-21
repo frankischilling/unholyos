@@ -1651,12 +1651,16 @@ in each kernel.
 Secondary CPUs reserve a slot in the startup count before moving to
 their own `CCPU.start_stk` and entering long mode. Core 0 clears these
 slots before the startup interrupts. `CPUStructFill` then initializes
-the records without clearing a stack already in use. The native count has
-a closed bit so late APs can stop before touching an unassigned slot.
-`MultiProc.UCPP` creates each secondary CPU's Seth and idle task, loads
-the shared IDT and the per-CPU TSS, and publishes CPUs after Seth is
-waiting for work. The AP idle record keeps the Core 0 owner pointer as
-in the reference. The hardware GS base still points to the local CPU.
+the records without clearing a stack already in use. Core 0 closes
+admission before allocating the tasks. If an allocation fails, it sets
+`mp_start_limit` to the first unassigned slot so those CPUs can halt.
+
+Each AP waits for its own `CCPU.seth_task`. Core 0 stores that pointer
+last, after initializing the idle task and TSS. The AP writes its CPU
+pointer to Seth's `CTask.gs`, sets the FS base and jumps to
+`_TASK_CONTEXT_RESTORE`, which reads the task pointer from FS.
+The idle task keeps the Core 0 owner pointer as in the reference.
+The hardware GS base still points to the local CPU.
 The HolyC exports bracket the same real-mode bytes copied by Core 0.
 `Adam/ADefine.HC` uses them to compute `DD_MP_VECT_END`.
 
@@ -1682,9 +1686,9 @@ advancing the global jiffy twice. The PS/2 service stays on Core 0.
 On a live restart, `Core0StartMP` calls `MPHalt` and deletes the waiting
 and completed jobs on each old Seth task. As in `Kernel/MultiProc.HC`,
 it leaves the old task allocations in place. It clears the secondary
-slots and resets the startup barrier before sending INIT. The native
-code waits up to 100 ms per Seth task before publishing the count.
-The reference waits without a timeout. The startup path covers the
+slots before sending INIT. As in `Kernel/MultiProc.HC`, Core 0 waits
+for every initialized Seth task to set `TASKf_AWAITING_MSG` before
+publishing `mp_cnt`. The startup path covers the
 reference's xAPIC mapping. Cross-core debugger entry and x2APIC
 machines remain unverified.
 

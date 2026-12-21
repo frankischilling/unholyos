@@ -90,12 +90,18 @@ public:
       throw std::runtime_error("AP startup addresses differ from kernel exports");
     if (Word(Export("SYS_MP_CNT"))!=count || Word(Export("SYS_MP_CNT_INITIAL"))!=count)
       throw std::runtime_error("Unexpected processor count");
+    if (!(Word(Export("SYS_MP_CNT_LOCK"))&1))
+      throw std::runtime_error("AP admission is still open");
     const auto slots=Word(Export("SYS_CPU_STRUCTS"));
     for (unsigned i=0;i<count;i++) {
       const auto cpu=slots+0x100*i;
-      if (!slots || Word(cpu)!=cpu || Word(cpu+8)!=i || !Word(cpu+0x38) ||
-          !Word(cpu+0x40) || !Word(cpu+0x78))
+      const auto seth=Word(cpu+0x38),idle=Word(cpu+0x40);
+      if (!slots || Word(cpu)!=cpu || Word(cpu+8)!=i || !seth || !idle || !Word(cpu+0x78))
         throw std::runtime_error("Invalid CCPU, Seth, idle task or TSS for CPU "+std::to_string(i));
+      // Only Seth switches to the new CPU. Core 0 spawned the idle task.
+      if (Word(seth)!=seth || Word(seth+0x1A8)!=cpu ||
+          Word(idle)!=idle || Word(idle+0x1A8)!=slots)
+        throw std::runtime_error("Invalid task or saved GS on CPU "+std::to_string(i));
       CheckTSS(Word(cpu+0x78),i);
     }
     std::cout<<count<<(count==1 ? " CPU" : " CPUs")
