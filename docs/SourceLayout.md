@@ -10020,6 +10020,12 @@ and compiler link maps. Both image builders read the same ordered list of
 uncompressed sources. `make test-supplemental-media` compares each file
 with the checkout and compares the two installed copies.
 
+The FAT32 reader in Terry A. Davis's `Kernel/BlkDev/FileSysFAT.HC`
+reads 13 characters from the first long-name slot and 12 from the next.
+To fit that limit, `MN:NativeKernelImageFileCpp` opens
+`Compiler/Native/NativeKernelImageIO.UCPP`. The guest installer copies
+this file with the same name as the DVD.
+
 `MN:DefineLoadCpp` and `MN:DefineLstLoadCpp` open the function names in
 `Kernel/KDefine.UCPP`, where each return type occupies the preceding
 line. The `HC` suffix selects the assembly entry in `Kernel/KDefine.asm`.

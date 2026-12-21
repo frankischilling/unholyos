@@ -1,4 +1,4 @@
-NATIVE_KERNEL_IMAGE_CPP := $(BUILD)/Compiler/Native/NativeKernelImage.UCPP.o $(BUILD)/Compiler/Native/NativeKernelImageFile.UCPP.o
+NATIVE_KERNEL_IMAGE_CPP := $(BUILD)/Compiler/Native/NativeKernelImage.UCPP.o $(BUILD)/Compiler/Native/NativeKernelImageIO.UCPP.o
 NATIVE_KERNEL_IMAGE_ASM := $(BUILD)/Compiler/Native/NativeKernelImage.asm.o
 NATIVE_KERNEL_IMAGE_OBJECT := $(BUILD)/Compiler/Native/NativeKernelImage.o
 NATIVE_KERNEL_IMAGE_MODULE := $(BUILD)/Compiler/Native/NativeKernelImage.BIN

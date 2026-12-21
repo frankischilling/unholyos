@@ -185,7 +185,7 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:NativeLinkCpp","Compiler/Native/NativeLink.UCPP");
   verify_source("MN:NativeKernelLinkFilesHC","Compiler/Native/NativeLink.asm");
   verify_source("MN:NativeKernelImageHC","Compiler/Native/NativeKernelImage.asm");
-  verify_source("MN:NativeKernelImageFileCpp","Compiler/Native/NativeKernelImageFile.UCPP");
+  verify_source("MN:NativeKernelImageFileCpp","Compiler/Native/NativeKernelImageIO.UCPP");
   verify_source("MN:Bsf","Kernel/KernelB.HH.Z");
   verify_source("MN:progress4_max","Kernel/KernelB.HH.Z");
   verify_source("MN:IC_ADD","Compiler/CompilerA.HH.Z");

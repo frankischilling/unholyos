@@ -256,7 +256,7 @@ static void VerifyBootDisk(const CFiles &dvd,const CFiles &disk,
                          "Compiler/Native/NativeLink.UCPP","Compiler/Native/NativeLink.UHPP",
                          "Compiler/Native/NativeLinkFile.UCPP","Compiler/Native/NativeKernelImage.asm",
                          "Compiler/Native/NativeKernelImage.UCPP","Compiler/Native/NativeKernelImage.UHPP",
-                         "Compiler/Native/NativeKernelImageFile.UCPP"})
+                         "Compiler/Native/NativeKernelImageIO.UCPP"})
     Require(dvd.contains(name),std::string("Missing boot or tool source: ")+name);
   VerifyDocLinks(dvd);
   size_t native=0;
@@ -264,6 +264,8 @@ static void VerifyBootDisk(const CFiles &dvd,const CFiles &disk,
     if (name=="0000Boot/0000Kernel.BIN.C") continue;
     if (name.ends_with(".UCPP") || name.ends_with(".UHPP") || name.ends_with(".asm") ||
         name.ends_with(".inc")) {
+      // DirLongNameFill reads 13 characters from the first slot and 12 from the second.
+      Require(fs::path(name).filename().string().size()<=25,"Native source name too long for FAT32: "+name);
       Require(data==FileRead(name),"Native source differs on the DVD: "+name);
       native++;
     }
