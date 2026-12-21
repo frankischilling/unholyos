@@ -788,26 +788,33 @@ void ICStoreImmediate(CCodeOut &out,CRawType type,uint8_t base,
   if (used) out.MoveImmediate(0,rhs.data);
 }
 
+static bool IsFloatUpdate(CICode op)
+{
+  return op==IC_ADD_EQU || op==IC_SUB_EQU || op==IC_MUL_EQU || op==IC_DIV_EQU;
+}
+
 static bool ICAssign(CCodeOut &out,const CIntermediateCode *code,const CIntermediateCode &node,
                      bool used,unsigned depth,unsigned slots)
 {
-  if (node.code==IC_ASSIGN && !node.locked) {
-    const auto &dst=code[node.left];
-    if (!dst.local_reg && !dst.address.valid && dst.code==IC_DEREF) {
-      const auto &addr=code[dst.left];
-      if (!addr.locked && (addr.code==IC_PP_ || addr.code==IC_MM_)) {
-        if (!ICAssignPostIncDec(out,code,node,used,depth,slots))
-          out.failed=true;
-        return true;
-      }
+  if (node.locked || (node.code!=IC_ASSIGN && !ICIsCompoundAssign(node.code)))
+    return false;
+  const auto &dst=code[node.left],&rhs=code[node.right];
+  const bool plain=node.code==IC_ASSIGN,mod=node.code==IC_MOD_EQU;
+  if (plain && !dst.local_reg && !dst.address.valid && dst.code==IC_DEREF) {
+    const auto &addr=code[dst.left];
+    if (!addr.locked && (addr.code==IC_PP_ || addr.code==IC_MM_)) {
+      if (!ICAssignPostIncDec(out,code,node,used,depth,slots))
+        out.failed=true;
+      return true;
     }
-    if (dst.type==RT_F64 && node.type==RT_F64)
-      return ICFPointerAssign(out,code,node,depth,slots);
   }
+  const bool mixed=IsInt(dst.type) && rhs.type==RT_F64;
+  if (dst.type==node.type && (((plain || mod) && (mixed || dst.type==RT_F64)) ||
+      (mixed && IsFloatUpdate(node.code))))
+    return ICFPointerAssign(out,code,node,depth,slots);
   const auto *ptr=OptStorePointer(code,node);
   if (!ptr)
     return false;
-  const auto &dst=code[node.left],&rhs=code[node.right];
   const bool literal=rhs.code==IC_IMM_I64;
   const bool computed=ptr->code!=IC_DEREF;
   CBranchMemory pointer;
@@ -864,11 +871,6 @@ static bool ICAssign(CCodeOut &out,const CIntermediateCode *code,const CIntermed
   else
     out.Memory(CMemOp::Store,dst.type,base);
   return true;
-}
-
-static bool IsFloatUpdate(CICode op)
-{
-  return op==IC_ADD_EQU || op==IC_SUB_EQU || op==IC_MUL_EQU || op==IC_DIV_EQU;
 }
 
 bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,

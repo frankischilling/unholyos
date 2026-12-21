@@ -1719,7 +1719,7 @@ int main(int argc, char **argv)
     if (register_allocation_probe && reference)
       text_probes=text_probes.first(std::size(register_allocation_probes)-1);
     if (address_fold_probe && reference)
-      text_probes=text_probes.first(3);
+      text_probes=text_probes.first(4);
     if (backend_probe && reference)
       text_probes=text_probes.first(7);
     if (uasm_probe && reference && !uasm_funrep)
@@ -1790,7 +1790,7 @@ int main(int argc, char **argv)
                                 "Linux/Fixtures/RegisterAllocationProbe.HC",
                                 "RegisterAllocationProbe.HC");
         if (address_fold_aot)
-          for (auto name:{"AddressFoldProbe.HC","PointerOrderProbe.HC","FloatPointerOrderProbe.HC"})
+          for (auto name:{"AddressFoldProbe.HC","PointerOrderProbe.HC","FloatPointerOrderProbe.HC","MixedPointerProbe.HC"})
             VerifyHostModuleMedia(argv[3],std::string("Linux/Fixtures/")+name,name);
         if (backend_aot)
           for (auto *name:{"BackendProbe.HC","IntrinsicProbe.HC","OperandPairProbe.HC","FoldedPairProbe.HC",
