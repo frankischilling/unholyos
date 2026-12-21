@@ -65,6 +65,8 @@ constexpr struct {
     {"mon_start_days2","Doc/Source/Kernel/KDate.HC.Z,5","Time/Date;Date",true,true},
     {"old_ms","Doc/Source/Adam/Win.HC.Z,4","Windows",false,false},
     {"ext_ASCII_task","Doc/Source/Adam/Win.HC.Z,123","Windows",false,false},
+    {"god","Doc/Source/Adam/God/GodExt.HC.Z,17","God",true,false},
+    {"doldoc","Doc/Source/Adam/DolDoc/MakeDoc.HC.Z,31","DolDoc",true,false},
 };
 constexpr size_t count=std::size(imports)+std::size(bitmaps)+std::size(globals);
 

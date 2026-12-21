@@ -254,6 +254,26 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.wait_text("CTask *WinFocusCpp(CTask *task)");
   test.key("shift-esc");
   test.vm.ResetDeadline(90s);
+  for (auto name:{"DocPut","DocDisplay","DocBorder","DocDblBufStart","DocDblBufEnd","DocDblBufSwap"})
+    verify_source(std::string("MN:")+name,"Doc/Source/Adam/DolDoc/DocDblBuf.HC.Z");
+  for (auto name:{"ClipDel","ClipCopy","ClipCut","ClipPaste","DocCut","DocCopy"})
+    verify_source(std::string("MN:")+name,"Doc/Source/Adam/DolDoc/DocClipBoard.HC.Z");
+  for (auto name:{"CDolDocGlbls","doldoc","BIBLE_FILENAME"})
+    verify_source(std::string("MN:")+name,"Doc/Source/Adam/DolDoc/MakeDoc.HC.Z");
+  for (auto name:{"CGodGlbls","god","GOD_BAD_BITS","GOD_GOOD_BITS"})
+    verify_source(std::string("MN:")+name,"Doc/Source/Adam/God/GodExt.HC.Z");
+  for (auto name:{"SPE_ABORT","SPE_EXIT","SPE_CONT"})
+    verify_source(std::string("MN:")+name,"Doc/Source/Adam/Gr/MakeGr.HC.Z");
+  verify_source("MN:DocEntryRun","Doc/Source/Adam/DolDoc/DocRun.HC.Z");
+  verify_source("MN:HostChgDsk","Doc/Source/Adam/Host.HC.Z");
+  verify_source("MN:DrawIt","Doc/Source/Adam/DolDoc/DocGr.HC.Z");
+  test.enter_setup(R"(Ed("MN:DrawIt");)");
+  test.wait_text("U0 DrawIt(CTask *task,CDC *dc)");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("FF:::/Adam/DolDoc/DocGr.UCPP,DitherColorDrawItCpp");)");
+  test.wait_text("void DitherColorDrawItCpp(CTask *task, CDC *dc)");
+  test.key("shift-esc");
+  test.vm.ResetDeadline(90s);
   test.enter_setup(R"(Ed("MN:ACMan");)");
   test.wait_text("U0 ACMan(I64 n,CTask *parent_task=NULL)");
   test.key("shift-esc");

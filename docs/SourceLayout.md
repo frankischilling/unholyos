@@ -3902,6 +3902,19 @@ unset bits and the existing panning and clipping rules. The NASM loop
 reads each row's live mask and skips the framebuffer store when that
 mask is zero.
 
+Terry A. Davis's `Adam/MakeAdam.HC` loads `Gr/SpriteMesh.HC` before
+`DolDoc/DocGr.HC`. Both define a private `DrawIt`. The mesh editor keeps
+its original callback. After the graphics module loads, `DolDocHelpInit`
+puts the dither picker first in the hash table so a later `DrawIt` call
+and the `MN:DrawIt` link both select the picker. The native entry point
+is `Adam/DolDoc/DocGr.UCPP::DitherColorDrawItCpp`.
+
+`Compiler/AdamSourceLinks.inc` records the original definitions for the
+document buffers, clipboard, `DocEntryRun`, `HostChgDsk`, sprite editor
+results and the globals from `MakeDoc.HC` and `God/GodExt.HC`. The native
+`doldoc` and `god` records retain `GVF_ALIAS | GVF_IMPORT` because their
+storage belongs to the kernel.
+
 `Adam/DolDoc/DocDblBuf.UCPP` provides the task's put, display, and border
 document accessors. The rest of `DocDblBuf.HC` loads with the compiler
 module from `Adam/DolDoc/DocDblBufOps.UCPP`. Start copies the document's

@@ -3,6 +3,9 @@
 static void VerifyDocDisplay(CCharacterGraphicsTest &test)
 {
   test.cmd("WinMax;AutoComplete(0);");
+  test.upload(fs::absolute("Linux/Fixtures/DitherDrawProbe.HC"),true,true,true);
+  test.wait_text_at_column("Dither draw F DONE",1);
+  std::cout << "Dither draw F DONE\n";
   test.cmd(R"(PutChars(0x447F431F4241);"\nRaw keys %d\n",6*7;)");
   const auto keys=test.visible(test.wait_text("Raw keys 42"));
   std::ofstream(test.dir/"raw-keys.txt")<<keys;

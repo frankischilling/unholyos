@@ -37,7 +37,18 @@ constexpr JobHeaders::CBinding functions[]{
 constexpr const char *durations[]{
     "DUR_4","DUR_8_8","DUR_3_3_3","DUR_16_16_16_16","DUR_8DOT_16","DUR_8_16_16","DUR_16_16_8"};
 constexpr const char *tables[]{"god_simple_songs","god_normal_songs","god_complex_songs"};
-constexpr size_t binding_count=std::size(functions)+std::size(durations)+std::size(tables);
+constexpr size_t binding_count=std::size(functions)+std::size(durations)+std::size(tables)+2;
+
+static void Bits(const std::array<uint64_t,11> &def,const std::string &name,
+                 const std::string &link,const std::string &help,const std::string &value,
+                 std::set<std::string> &seen)
+{
+  const bool good=name=="GOD_GOOD_BITS";
+  Check(link==std::string("FL:::/Doc/Source/Adam/God/GodExt.HC.Z,")+(good?"4":"3") &&
+            help=="God" && value==(good?"24":"4") && uint32_t(def[2])==HTT_DEFINE_STR &&
+            !def[9] && def[10]==UINT64_MAX && seen.insert(name).second,
+        ("Invalid bit count "+name).c_str());
+}
 
 static void Duration(const std::array<uint64_t,11> &def,const std::string &name,
                      const std::string &link,const std::string &help,const std::string &value,

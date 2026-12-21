@@ -101,6 +101,8 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
   declared["CRILex"]={"FL:::/Doc/Source/Adam/DolDoc/DocCodeTools.HC.Z,57","DolDoc/Misc"};
   declared["CRenum"]={"FL:::/Doc/Source/Adam/DolDoc/DocCodeTools.HC.Z,329","DolDoc/Misc"};
   declared["CTransformForm"]={"FL:::/Doc/Source/Adam/DolDoc/DocGr.HC.Z,54","Graphics/Input"};
+  declared["CGodGlbls"]={"FL:::/Doc/Source/Adam/God/GodExt.HC.Z,6","God"};
+  declared["CDolDocGlbls"]={"FL:::/Doc/Source/Adam/DolDoc/MakeDoc.HC.Z,21","DolDoc"};
   declared["CCtrlBttnState"]={"FL:::/Doc/Source/Adam/Ctrls/CtrlsBttn.HC.Z,5","Ctrls"};
   declared["CTemplateCSSlider"]={"FL:::/Doc/Source/Adam/Ctrls/CtrlsSlider.HC.Z,1","Ctrls"};
   declared["CTemplateCS"]={"FL:::/Doc/Source/Adam/Ctrls/CtrlsSlider.HC.Z,8","Ctrls"};

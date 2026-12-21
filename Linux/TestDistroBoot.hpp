@@ -927,6 +927,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                     mode=="--window-overlays" ||
                     mode=="--window-pump" ||
                     mode=="--window-startup" ||
+                    mode=="--doc-display" ||
                     mode=="--task-cleanup" ||
                     mode=="--ode-steps" ||
                     mode=="--matrix-native" ||
