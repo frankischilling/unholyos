@@ -2,6 +2,8 @@
 #include "../Kernel/KLoadRecords.UHPP"
 #include "CompilerB.UHPP"
 
+extern "C" void LexStmt2BinHC(),COCCompileHC();
+
 static uint8_t *LexStmtRetained(CCmpCtrl &cc,int64_t *type,int64_t flags,
                                 const CExeContext *context)
 {
@@ -14,13 +16,14 @@ static uint8_t *LexStmtRetained(CCmpCtrl &cc,int64_t *type,int64_t flags,
   COCInitCpp(cc);
   auto &head=cc.coc.coc_head;
   auto *end=reinterpret_cast<CIntermediateCodeABI *>(&head);
-  if (!PrsStmtRetained(cc,0,nullptr,flags,context)) {
+  const CCmpCaller caller{LexStmt2BinHC};
+  if (!PrsStmtRetained(cc,0,nullptr,flags,context,&caller)) {
     if (head.next!=end) {
       head.last->ic_flags&=~ICF_RES_NOT_USED;
       ICAddCpp(cc,IC_RETURN_VAL2,0,nullptr);
       ICAddCpp(cc,IC_RET,0,nullptr);
       int64_t size;
-      res=COCCompileCpp(cc,&size,nullptr,type);
+      res=COCCompileLinked(cc,&size,nullptr,type,{COCCompileHC,&caller});
       if (res && (cc.flags&CCF_AOT_COMPILE)) {
         auto rip=cc.aotc->rip;
         PrsStoreCode(cc,res,size);

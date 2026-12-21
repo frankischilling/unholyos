@@ -150,7 +150,7 @@ constexpr std::string_view internal_types_output =
     "IT DONE\n";
 // The serial log retains the compiler warning that DocClear erases on screen.
 const std::string internal_types_serial =
-    std::string(". . . . WARNING: Using 64-bit reg var.\n"
+    std::string("OptPass3 COCCompile PrsFun PrsGlblVarLst WARNING: Using 64-bit reg var.\n"
                 " $LK,\"FL:T:/InternalTypesProbe.HC,102\"$ 'saved' in 'InternalTypesTable'\n") +
     std::string(internal_types_output);
 const CTextProbe internal_types_probes[]{
@@ -613,7 +613,7 @@ constexpr CTextProbe processor_services_probes[]{
     {"timer-profiler", "/TimerProfilerProbe.HC", "/TimerProfilerProbe.BIN.Z",
      "Timer profiler ", "DONE", "Timer profiler FF DONE\n"},
     {"kernel-misc", "/KernelMiscProbe.HC", "/KernelMiscProbe.BIN.Z",
-     "Kernel misc ", "DONE", ". . . . WARNING: Using 64-bit reg var.\n"
+     "Kernel misc ", "DONE", "OptPass3 COCCompile PrsFun PrsGlblVarLst WARNING: Using 64-bit reg var.\n"
      " $LK,\"FL:T:/KernelMiscProbe.HC,52\"$ 'count' in 'KernelMiscProbe'\n"
      "Kernel misc 1FF DONE\n",{},false,nullptr,false,"Kernel misc 1FF DONE\n"},
     {"memory-init", "/MemInitProbe.HC", "/MemInitProbe.BIN.Z",
@@ -928,6 +928,8 @@ constexpr CTextProbe register_allocation_probes[]{
      "Register allocation 1FF\n", {}, true},
     {"narrow-registers", "/NarrowRegisterProbe.HC", "", "Narrow registers ",
      "Narrow registers ", "Narrow registers FF\n", {}, true},
+    {"register-callers", "/RegCallerProbe.HC", "", "Reg requests ", "DONE",
+     "Reg requests FFF DONE\n", {}, true},
     {"register-allocation-native", "/RegisterAllocationNativeProbe.HC", "",
      "Register allocation native ", "Register allocation native ",
      "Register allocation native 1FF\n", {}, true}};

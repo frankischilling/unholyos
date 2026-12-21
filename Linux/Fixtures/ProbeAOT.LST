@@ -7,6 +7,7 @@ NarrowRegisterAOTProbe
 
 RegisterAllocationProbe
 NarrowRegisterProbe
+RegCallerProbe
 RegisterAllocationNativeProbe
 
 AddressFoldAOTProbe

@@ -3,6 +3,22 @@
 #include "../Kernel/KernelB.UHPP"
 #include "CompilerA.UHPP"
 
+// Native calls within the compiler bypass the HolyC adapters. Keep the
+// corresponding entry addresses for StrPrint.HC's four Caller arguments.
+struct CCmpCaller
+{
+  void (*entry)();
+  const CCmpCaller *parent=nullptr;
+  const uintptr_t *adapter=nullptr;
+
+  static CCmpCaller Adapter(const void *frame)
+  {
+    return {nullptr,nullptr,static_cast<const uintptr_t *>(frame)};
+  }
+  void Warn(const char *fmt,int64_t argc,const uint64_t *argv) const;
+  void WarnLex(CCmpCtrl &cc,const char *message) const;
+};
+
 enum CmpTemplate : uint8_t
 {
   CMP_TEMPLATE_INC,CMP_TEMPLATE_DEC,CMP_TEMPLATE_MOD,
@@ -54,6 +70,7 @@ extern "C" void MemberAddCpp(CCmpCtrl *cc,CMemberLst *member,CHashClass *owner,i
 extern "C" CMemberLst *MemberLstNewCpp(int64_t reg);
 extern "C" void MemberLstDelCpp(CMemberLst *member);
 extern "C" void UnusedExternWarningCpp(CCmpCtrl &cc,const CHashClass &cls);
+void UnusedExternWarningLinked(CCmpCtrl &cc,const CHashClass &cls,const CCmpCaller &caller);
 extern "C" void PrsPush2Cpp(CPrsStkABI &ps,int64_t val);
 extern "C" int64_t PrsPop2Cpp(CPrsStkABI &ps);
 extern "C" void PrsPopDerefCpp(CPrsStkABI &ps);
@@ -67,6 +84,8 @@ extern "C" void COCPopCpp(CCmpCtrl &cc);
 extern "C" void COCAppendCpp(CCmpCtrl &cc,CCodeCtrlABI *saved);
 extern "C" CCodeMisc *COCMiscNewCpp(CCmpCtrl &cc,int64_t type);
 extern "C" uint8_t *COCCompileCpp(CCmpCtrl &cc,int64_t *size,CDbgInfo **dbg,int64_t *type);
+uint8_t *COCCompileLinked(CCmpCtrl &cc,int64_t *size,CDbgInfo **dbg,int64_t *type,
+                          const CCmpCaller &caller);
 extern "C" uint8_t PrsExpressionCpp(CCmpCtrl &cc,int64_t *prec,uint8_t end,CPrsStkABI *ps=nullptr);
 extern "C" int64_t PrsUnaryTermCpp(CCmpCtrl &cc,CPrsStkABI &ps,CMemberLst **local,CArrayDim **dim,
                                   int64_t *max_prec,int64_t *pre,int64_t *paren);
@@ -79,6 +98,8 @@ extern "C" CHashClass *PrsTypeCpp(CCmpCtrl &cc,CHashClass **base,int64_t *mode,C
                                  CArrayDim &dim,int64_t flags);
 extern "C" void PrsVarLstCpp(CCmpCtrl &cc,CHashClass &cls,int64_t mode,int64_t union_base=0);
 extern "C" CHashClass *PrsClassCpp(CCmpCtrl &cc,int64_t keyword,int64_t flags,uint8_t is_extern);
+CHashClass *PrsClassLinked(CCmpCtrl &cc,int64_t keyword,int64_t flags,uint8_t is_extern,
+                           const CCmpCaller &caller);
 extern "C" CHashFun *PrsFunJoinCpp(CCmpCtrl &cc,CHashClass *result,const char *name,int64_t flags);
 
 constexpr int64_t CCF_HAS_RETURN=0x400000;
@@ -97,7 +118,7 @@ extern "C" CAOTABI *CmpJoinCpp(CCmpCtrl &cc,int64_t flags,const char *map_name,u
 extern "C" uint8_t PrsStmtCpp(CCmpCtrl &cc,int64_t tries=0,CCodeMisc *stop=nullptr,
                               int64_t flags=CMPF_PRS_SEMICOLON);
 uint8_t PrsStmtRetained(CCmpCtrl &cc,int64_t tries,CCodeMisc *stop,int64_t flags,
-                        const CExeContext *context);
+                        const CExeContext *context,const CCmpCaller *outer=nullptr);
 void PrsStoreCode(CCmpCtrl &cc,uint8_t *code,int64_t size);
 
 inline void *PrsMemory(void *p)
@@ -363,6 +384,7 @@ extern "C" void ICLeaCpp(CIntermediateCodeABI &i,uint16_t t1,int64_t r1,int64_t 
 extern "C" void ICDerefCpp(CIntermediateCodeABI &i,int64_t rip);
 extern "C" CIntermediateCodeABI *OptPass012Cpp(CCmpCtrl &cc);
 extern "C" void OptPass3Cpp(CCmpCtrl &cc,COptReg *regs);
+void OptPass3Linked(CCmpCtrl &cc,COptReg *regs,const CCmpCaller &caller);
 extern "C" void OptPass4Cpp(CCmpCtrl &cc,const COptReg *regs,int64_t *type);
 extern "C" void OptPass5Cpp(CCmpCtrl &cc);
 extern "C" void OptPass6Cpp(CCmpCtrl &cc);

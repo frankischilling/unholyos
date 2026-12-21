@@ -7573,6 +7573,23 @@ the queue, label counts, register assignments and warning text.
 The reference modes are `--opt-regs-reference` and
 `--opt-regs-module-reference`.
 
+Terry A. Davis's `Kernel/StrPrint.HC::PrintWarn` formats four return
+addresses. Native calls between compiler routines bypass the HolyC
+adapters, so their C++ return addresses can fall outside the HolyC
+symbol table. `CCmpCaller` records the corresponding adapter addresses
+as the parser and optimizer call each other. On a warning,
+`Compiler/CExcept.UCPP` puts up to four of these addresses in stack
+order and continues through the HolyC caller's frame when available.
+The normal `Caller` and `%,p` lookup still resolves each name.
+This leaves the task and compiler control record layouts unchanged.
+
+For example, the three register warnings in `OptPass3.HC` show
+`OptPass3 COCCompile PrsFun PrsGlblVarLst` when compiling a function.
+A direct call to `UnusedExternWarning` instead shows the function
+and the three HolyC callers. The covered paths also include header
+mismatches, unused locals and return warnings. Other native calls
+without caller information can still print dots.
+
 The indexed pass in `OptPass3.UCPP` gives explicit RSI, RDI, and R10 through R15 requests
 priority, including parameters used only from inline assembly. It scores
 direct accesses for automatic allocation to RSI, RDI, R10, R11, R14 and

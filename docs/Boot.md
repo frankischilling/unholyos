@@ -6463,28 +6463,39 @@ for unimplemented optimizer stages.
 
 ## Register allocation
 
-`RegisterAllocationProbe.HC` (1778 bytes, SHA-256
-`3fb705984de08bcdc055fc2d235aaae8f8fac77bf449931855af9ddbe7ba7936`)
+`RegisterAllocationProbe.HC` (2,480 bytes, SHA-256
+`be0e0942cf688b77156d2b6d959484e788d0e57bc11aafe67ba91096195b2538`)
 checks register hints, default arguments, nested calls, escaped frame
 addresses, register pressure, try/catch and static storage. The pinned
-reference and both native compiler builds produced `Register allocation 7F`
+reference and both native compiler builds produced `Register allocation 1FF`
 under QEMU 8.2.2, `pc`, `qemu64`, 512 MiB and one vCPU.
+
+The same three runs produced `Narrow registers FF` and
+`Reg requests FFF DONE`. [RegCallerProbe.HC](../Linux/Fixtures/RegCallerProbe.HC)
+captures ten warnings before DolDoc processes their color and link commands.
+It checks the caller names, four source line links, the number of callbacks
+and the warning count on a direct call from HolyC. The old compiler produced
+`C00`. Its counts and links matched, but all ten caller checks failed.
 
 The native-only probe checks allocated member records and register masks,
 distinct preserved registers, named R15, `noreg`, address escape,
 arithmetic across calls and a store to a neighboring frame slot through
 an escaped pointer. It also checks a call chain that clobbers R12 from
 assembly and a callee that reads and updates the caller's frame.
-Both native builds produce `Register allocation native FF`.
-The host pass probe checks 39 allocation and clobber cases.
+Both native builds produce `Register allocation native 1FF`.
+The host pass probe reports 14,776 checks across the opcode table,
+register allocation, instruction encodings and clobber masks.
 
 The separate AOT guest compiles and loads the shared source in a fresh
 session. Both native builds produced:
 
 ```text
 Register AOT compile 0
-Register allocation 7F
+Register allocation 1FF
 Register AOT load 1
+Narrow AOT compile 0
+Narrow registers FF
+Narrow AOT load 1
 ```
 
 ```sh
