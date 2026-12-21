@@ -25,7 +25,6 @@
 #include "TestVoidArgs.hpp"
 #include "TestToTheFront.hpp"
 #include "TestDistroMaps.hpp"
-#include "TestOSTestSuite.hpp"
 #include "TestGrModels.hpp"
 #include "TestBudget.hpp"
 #include "TestPsalmody.hpp"
@@ -51,6 +50,7 @@
 #include "TestWebLogDemos.hpp"
 #include "TestDebuggerDemos.hpp"
 #include "TestMulticoreDemos.hpp"
+#include "TestOSTestSuite.hpp"
 #include "TestMPRadix.hpp"
 #include "TestCompilerLectures.hpp"
 #include "TestAssemblerDemos.hpp"
@@ -581,7 +581,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
         VerifyHostModuleMedia(media,fs::path("Apps/ToTheFront/AIs")/name,name,
                               "Apps/ToTheFront/AIs");
     }
-    if (!reference && mode.starts_with("--ostest-")) {
+    if (!reference && !hard_drive && mode.starts_with("--ostest-")) {
       VerifyHostModuleMedia(media,"Misc/OSTestSuite.HC","OSTestSuite.HC","Misc");
       if (mode=="--ostest-apps") {
         const auto disc=FileRead(media);

@@ -3,7 +3,7 @@
 static bool DistroHardDrive(std::string_view mode)
 {
   return mode == "--distro-hd-boot" || mode == "--original-startup-hd" ||
-         mode == "--multicore-load" ||
+         mode == "--multicore-load" || mode=="--ostest-multicore" ||
          mode == "--supplemental-hymns-hd" || mode == "--elijah-hd";
 }
 
@@ -12,6 +12,7 @@ static bool IsDistroBootMode(std::string_view mode)
   return mode == "--to-the-front" || mode == "--to-the-front-reference" ||
       mode == "--multicore-load" ||
       mode == "--ostest-build" || mode == "--ostest-build-reference" ||
+      mode=="--ostest-multicore" || mode=="--ostest-multicore-reference" ||
       mode == "--ostest-run" || mode == "--ostest-run-reference" ||
       mode == "--ostest-apps" || mode == "--ostest-apps-reference" ||
       mode == "--ostest-games" || mode == "--ostest-games-reference" ||

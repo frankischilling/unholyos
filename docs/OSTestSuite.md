@@ -129,6 +129,25 @@ Use `make test-ostest-games-fresh` or `--ostest-games-fresh-reference`
 to keep the original registry defaults. This run can stall at the tip
 described below. Both modes leave the installed registry untouched.
 
+## RadixSort through Interrupts
+
+`make test-ostest-multicore` boots a temporary FAT32 snapshot with
+four CPUs and 512 MiB. It checks the [three restored documents](SourceLayout.md)
+in the guest and runs `Demo/Dsk/SerializeTree.HC` while the current drive
+still contains the demo directory. It then checks the original suite bytes
+and compiles the entire suite. The driver copies the declarations and
+the contiguous calls for stages 25 through 33 to a RAM disk.
+
+The first label in the original source is `RadixDort`. During each stage,
+the driver checks the new user task's own symbol table for a function from
+the selected demo. It waits for the final call to return and checks the
+compiler module left by LoadTest. The original DVD skips LoadTest because
+the boot drive is read-only. The other eight stages ran on both systems.
+
+```sh
+build/Linux/TestBoot --ostest-multicore-reference qemu-system-x86_64 /path/to/TOS_Distro.ISO build/ostest-mp-reference
+```
+
 ## Multicore load
 
 `make test-multicore-load` runs Terry A. Davis's `Demo/MultiCore/LoadTest.HC`
@@ -151,11 +170,15 @@ Restoring the six source files fixed those media omissions without changing
 the suite or its assertions. The remaining thirteen demo paths are now
 restored, and the prefix additionally requires actual live draw callbacks
 for Varoom, Rocket, RocketScience, BattleLines, BigGuns, FlapBat, Titanium and
-ToTheFront. The separate runs cover stages 13 through 17 and 18 through
-24. They leave the transitions between those ranges and the later
-demos unverified.
-The standalone load test leaves the transition from MPRadix to LoadTest
-and then MPPrint in the full suite unverified.
+ToTheFront. Separate runs cover stages 13 through 17, 18 through 24
+and 25 through 33. The transitions between these runs remain unverified.
+
+A separate four-CPU run on a 512 MiB writable disk reached every stage
+from 25 through 153. It reported `OutMem` during StkGrow at stage 143.
+A fresh boot starting at StkGrow reached the final report and returned
+without that exception. The cause of the difference is still open.
+The progress counter alone cannot establish that each demo completed.
+
 Both the native GCC run and the pinned stock DVD run advanced to XCaliber
 (stage 20) and stalled with the solar-storm tip popup visible. `DoXCaliber` checks for
 the popup 100 ms after launching the application asynchronously. Whether

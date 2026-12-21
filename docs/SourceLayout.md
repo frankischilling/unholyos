@@ -5368,9 +5368,29 @@ expansion stack across calls. Compression takes byte input and bit
 output, while expansion takes bit input and byte output. The
 screen-cast file split uses the actual control record size.
 
-The ISO includes Terry A. Davis's unchanged
-`Demo/Dsk/SerializeTree.HC` and `Demo/DolDoc/DemoDoc.DD` from
-TempleOS `c26482bb6ad3f80106d28504ec5db3c6a360732c`.
+The disk images include Terry A. Davis's unchanged `Demo/Dsk/SerializeTree.HC`.
+The demo calls `LineRep1`, which opens each DolDoc file under `/Demo`.
+The images store `Demo/DolDoc/DemoDoc.DD` once, as `DemoDoc.DD.Z`, so
+the recursive search sees the same entry as on the original DVD.
+
+Three files in TempleOS `c26482bb6ad3f80106d28504ec5db3c6a360732c`
+have incomplete DolDoc attachments. The original paths keep those Git
+files. The image builders use the adjacent unmodified archives from
+Terry A. Davis's TempleOS 5.03 DVD, SHA-256
+`3c68ca395d0b64f779f1ffa330e2685798b17862e3c36ae4e349537fd676b40b`.
+The markup before each terminating NUL matches the corresponding Git file.
+
+| DVD path | Expanded bytes | Attachments |
+| --- | ---: | ---: |
+| `Demo/AcctExample/PersonalMenu.DD.Z` | 66,437 | 28 |
+| `Demo/AcctExample/TOS/TOSTheme.HC.Z` | 30,687 | 4 |
+| `Doc/Hash.DD.Z` | 2,091 | 1 |
+
+In the example menu, the fifth binary record in the Git file claims
+16,777,394 bytes. Only 53,347 bytes remain including its header.
+`DocBinsValidate` reports each missing attachment with a three-second
+delay. Loading the DVD archive resolves all 28 references. The separate
+default menu at the root has its own artwork.
 
 ## HolyC function pointers
 

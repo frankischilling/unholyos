@@ -1,5 +1,5 @@
 # Original applications and demo payloads used by the distro and boot tests.
-DISK_DEMOS := Demo/Dsk/SerializeTree.HC Demo/DolDoc/DemoDoc.DD
+DISK_DEMOS := Demo/Dsk/SerializeTree.HC
 DISK_DEMOS += Demo/Dsk/BlkDevRep.HC Demo/Dsk/UnusedSpaceRep.HC
 DISK_DEMOS += Demo/Dsk/DskRaw.HC Demo/Dsk/FPrintF.HC
 GAME_DEMOS := Demo/Games/Digits.HC Demo/Games/Maze.HC Demo/Games/CharDemo.HC Demo/Games/TicTacToe.HC Demo/Games/RainDrops.HC Demo/Games/MassSpring.HC

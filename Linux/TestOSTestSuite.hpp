@@ -1,12 +1,62 @@
 #pragma once
 
+// SerializeTree reads every document under /Demo on the current drive.
+// Run it before changing to the empty RAM disk used by the suite.
+static void VerifyOSTestDocuments(CCharacterGraphicsTest &test)
+{
+  test.cmd("I64 BinCount(U8 *name){");
+  test.cmd("CDoc *d=DocRead(name);CDocBin *b=d->bin_head.next;I64 n=0;");
+  test.cmd("while(b!=&d->bin_head){if(b->size&&b->use_cnt)n++;b=b->next;}");
+  test.cmd("DocDel(d);return n;}");
+  test.cmd("I64 tsbins;");
+  auto bins=[&](const std::string &file,int count) {
+    test.enter_setup("tsbins=BinCount(\"::/"+file+"\");");
+    test.cmd(R"("Bins %d DONE\n",tsbins;)");
+    test.wait_text("Bins "+std::to_string(count)+" DONE");
+  };
+  bins("Demo/AcctExample/PersonalMenu.DD.Z",28);
+  bins("Demo/AcctExample/TOS/TOSTheme.HC.Z",4);
+  bins("Doc/Hash.DD.Z",1);
+  test.enter_setup(R"hc(ExeFile2("::/Demo/Dsk/SerializeTree.HC");"Tree %d DONE\n",42;)hc");
+  test.wait_text("Tree 42 DONE",500);
+  const auto log=ReadText(test.dir/"serial.log");
+  Check(log.find("Bin Not Found")==log.npos && log.find("Except:")==log.npos,
+        "Failed to read a document while serializing the demo tree");
+  std::cout<<"Read 33 attachments and returned from SerializeTree\n";
+}
+
+// Inspect only the user task's own table. Adam can already have a
+// definition with the same name, and HashFind would follow that link.
+static bool OSTestHasFunction(CCharacterGraphicsTest &test,uint64_t task,std::string_view name)
+{
+  auto &vm=test.vm;
+  const auto table=ReadPhysical<1>(vm,task+offsetof(CTask,hash_table))[0];
+  if (!test.in_memory(table,sizeof(CHashTable)))
+    return false;
+  const auto header=ReadPhysical<4>(vm,table);
+  if (header[1]>=65536 || !test.in_memory(header[3],8*(header[1]+1)))
+    return false;
+  auto entry=ReadPhysical<1>(vm,header[3]+8*(BootSymbolHash(name)&header[1]))[0];
+  for (unsigned i=0;entry && i<256 && test.in_memory(entry,24);++i) {
+    const auto hash=ReadPhysical<3>(vm,entry);
+    if ((hash[2]&HTG_TYPE_MASK)==HTT_FUN && test.in_memory(hash[1],name.size()+1) &&
+        ReadGuestName(vm,hash[1])==name)
+      return true;
+    entry=hash[0];
+  }
+  return false;
+}
+
 static void VerifyOSTestSuiteBuild(CCharacterGraphicsTest &test,std::string_view mode)
 {
   test.vm.ResetDeadline(180s);
   test.cmd("WinMax;AutoComplete(0);DocClear(,1);");
+  const bool mp=mode.starts_with("--ostest-multicore");
+  if (mp && !test.reference)
+    VerifyOSTestDocuments(test);
   test.setup_ram_disk("tsbd", 'B', 4095);
   const auto source=FileRead("Misc/OSTestSuite.HC");
-  test.cmd(R"(I64 tslen;U8 *tssrc=FileRead("T:/Misc/OSTestSuite.HC",&tslen);)");
+  test.cmd(R"(I64 tslen;U8 *tssrc=FileRead("::/Misc/OSTestSuite.HC",&tslen);)");
   test.cmd(R"("TSSRC %X %X %X\n",tssrc,tslen,Fs;)");
   const auto [address,size,task]=test.addresses("TSSRC ",{1,1,1});
   Check(task && size==source.size() && test.in_memory(address,size),
@@ -15,14 +65,16 @@ static void VerifyOSTestSuiteBuild(CCharacterGraphicsTest &test,std::string_view
         "Original OSTestSuite bytes differ from the pinned DVD");
   const bool games=mode.starts_with("--ostest-games");
   const bool apps=mode.starts_with("--ostest-apps");
-  const bool split=apps || games;
+  const bool split=apps || games || mp;
   if (split) {
-    // Use the DVD's exact declarations and calls in two separate RAM files.
+    // Use the original declarations and calls in two separate RAM files.
     // The normal run below still starts at BlackDiamond on the original DVD.
     const std::string_view text(reinterpret_cast<const char *>(source.data()),size);
     const auto defs=text.find("U0 OSTestSuite()");
-    const auto begin=text.find(apps?R"(TS("ToTheFront");)":R"(TS("RawHide");)",defs);
-    const auto end=text.find(apps?R"(TS("RawHide");)":R"(TS("RadixDort");)",begin);
+    const auto begin=text.find(mp?R"(TS("RadixDort");)":
+                               apps?R"(TS("ToTheFront");)":R"(TS("RawHide");)",defs);
+    const auto end=text.find(mp?R"(TS("SpritePlot");)":
+                             apps?R"(TS("RawHide");)":R"(TS("RadixDort");)",begin);
     Check(defs<begin && begin<end && end<size,"Missing application suite boundaries");
     test.enter_setup("FileWrite(\"B:/Defs.HC\",tssrc,"+std::to_string(defs)+");");
     test.enter_setup("FileWrite(\"B:/Calls.HC\",tssrc+"+std::to_string(begin)+","+
@@ -50,6 +102,12 @@ static void VerifyOSTestSuiteBuild(CCharacterGraphicsTest &test,std::string_view
   std::cout<<"Original OSTestSuite compiled to a "<<module_size<<"-byte AOT module\n";
   if (mode.starts_with("--ostest-build"))
     return;
+  if (mp) {
+    test.cmd(R"(U8 *load_bin="::/Compiler/Compiler.BIN.Z";)");
+    test.cmd(R"hc("TS MP %d %d %d\n",mp_cnt,!!DrvIsWritable(':'),!!FileFind(load_bin);)hc");
+    // The original read-only DVD already includes Compiler.BIN.Z.
+    test.wait_text(test.reference?"TS MP 4 0 1":"TS MP 4 1 0");
+  }
   test.enter_setup(R"(HomeSet("B:/");Drv('B');)");
   test.cmd(R"("TS writable %d DONE\n",DrvIsWritable('~')&&DrvIsWritable('B');)");
   test.wait_text("TS writable 1 DONE");
@@ -80,9 +138,9 @@ static void VerifyOSTestSuiteBuild(CCharacterGraphicsTest &test,std::string_view
     if (games && !mode.starts_with("--ostest-games-fresh")) {
       test.cmd(R"(RegWrite("TempleOS/XCaliber","I64 best_score=0;\nI64 msg_flags=3;\n");)");
     }
-    test.cmd(apps?R"(ts_t0=tS;ts_i=13;"TS ready %d\n",ts_i;)":
-                  R"(ts_t0=tS;ts_i=18;"TS ready %d\n",ts_i;)");
-    test.wait_text(apps?"TS ready 13":"TS ready 18");
+    const auto first=std::to_string(mp?25:apps?13:18);
+    test.cmd("ts_t0=tS;ts_i="+first+R"(;"TS ready %d\n",ts_i;)");
+    test.wait_text("TS ready "+first);
     test.cmd(R"(ExeFile("B:/Calls.HC");"TS calls %d DONE\n",ts_i;)");
   } else
     test.cmd(R"(ExeFile("T:/Misc/OSTestSuite.HC");)");
@@ -96,9 +154,15 @@ static void VerifyOSTestSuiteBuild(CCharacterGraphicsTest &test,std::string_view
       "16. Span","17. Strut"};
   constexpr std::string_view later[]{"18. RawHide","19. KeepAway","20. XCaliber",
       "21. Wenceslas","22. BomberGolf","23. TheDead","24. TreeCheckers"};
+  constexpr std::string_view multicore[]{"25. RadixDort","26. MPAdd","27. Primes","28. Palindrome",
+      "29. MPRadix","30. LoadTest","31. MPPrint","32. Lock","33. Interrupts"};
+  constexpr std::string_view functions[]{"RadixSort","MPAdd","Primes","Palindrome",
+      "MPRadixSortDemo","Job1","MPPrintDemo","LockedInc","IntTest"};
+  static_assert(std::size(multicore)==std::size(functions));
   std::span<const std::string_view> names=opening;
   if (apps) names=middle;
   if (games) names=later;
+  if (mp) names=multicore;
   std::vector<bool> started(names.size());
   uint64_t last=UINT64_MAX;
   std::string last_desc;
@@ -120,7 +184,7 @@ static void VerifyOSTestSuiteBuild(CCharacterGraphicsTest &test,std::string_view
     const auto cells=test.capture();
     // An incremented progress counter alone is not evidence that a game ran.
     // User() starts a child of Adam. Exclude popup and input filter tasks.
-    const auto index=apps?stage-13:games?stage-18:stage;
+    const auto index=mp?stage-25:apps?stage-13:games?stage-18:stage;
     const bool reset_label=apps && stage==13 && desc.empty();
     if (index<names.size() && !started[index] &&
         (reset_label || desc.find(names[index])!=std::string::npos)) {
@@ -131,7 +195,10 @@ static void VerifyOSTestSuiteBuild(CCharacterGraphicsTest &test,std::string_view
                 TASK_SIGNATURE_VAL ||
             ReadPhysical<1>(test.vm,task+offsetof(CTask,parent_task))[0]!=progress[2])
           continue;
-        if (apps && stage==15) {
+        if (mp) {
+          if (!OSTestHasFunction(test,task,functions[index]))
+            continue;
+        } else if (apps && stage==15) {
           // JukeBox has no DrawIt. SingleSong starts a named child and
           // keeps it running while the song chooser opens again.
           const auto popup=ReadPhysical<1>(test.vm,task+offsetof(CTask,popup_task))[0];
@@ -163,7 +230,23 @@ static void VerifyOSTestSuiteBuild(CCharacterGraphicsTest &test,std::string_view
         break;
       }
     }
-    if (split &&
+    if (mp && test.visible(cells).find("TS calls 34 DONE")!=std::string::npos) {
+      for (size_t i=0;i<names.size();++i) {
+        if (test.reference && i==5)
+          continue; // LoadTest requires a writable boot drive.
+        if (!started[i])
+          throw std::runtime_error("Missing demo function for "+std::string(names[i]));
+      }
+      if (!test.reference) {
+        Check(ReadText(test.dir/"serial.log").find("Except:Compiler")==std::string::npos,
+              "Compiler exception in the multicore sequence");
+        VerifyLoadTestModule(test);
+      }
+      test.snapshot("ostest-multicore");
+      std::cout<<"OSTestSuite returned from RadixSort through Interrupts\n";
+      return;
+    }
+    if (split && !mp &&
         test.visible(cells).find(apps?"TS calls 18 DONE":"TS calls 25 DONE")!=std::string::npos) {
       Check(std::all_of(started.begin(),started.end(),[](bool value){return value;}),
             "An application returned without its drawing callback or JukeBox song task");
@@ -186,7 +269,7 @@ static void VerifyOSTestSuiteBuild(CCharacterGraphicsTest &test,std::string_view
       std::cout<<"Original OSTestSuite ran the first fourteen games and reached Psalmody\n";
       return;
     }
-    if (!games && test.visible(cells).find("Elapsed Time:")!=std::string::npos && stage==0) {
+    if (!split && test.visible(cells).find("Elapsed Time:")!=std::string::npos && stage==0) {
       Check(std::all_of(started.begin(),started.end(),[](bool value){return value;}),
             "OSTestSuite elapsed report appeared without running the original prefix");
       test.snapshot("ostest-completed");

@@ -252,6 +252,7 @@ static unsigned Weight(std::string_view target)
       {"test-ostest-apps", 40},
       {"test-ostest-build", 15},
       {"test-ostest-games", 45},
+      {"test-ostest-multicore", 65},
       {"test-ostest-prefix-titanium", 100},
       {"test-palette-demo", 10},
       {"test-pan-text", 25},

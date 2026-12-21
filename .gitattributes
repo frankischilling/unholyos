@@ -5,6 +5,9 @@ Linux/Fixtures/DocLinkHistory/** -text whitespace=cr-at-eol,-blank-at-eol,-blank
 Linux/Fixtures/UnholyCPPMapProbe.HC text eol=lf
 Linux/Fixtures/UnholyCPPSource.HC text eol=lf
 Doc/*.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+Doc/Hash.DD.Z binary
+Demo/AcctExample/PersonalMenu.DD.Z binary
+Demo/AcctExample/TOS/TOSTheme.HC.Z binary
 Demo/Games/TreeCheckers.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Home/Supplemental/** -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof,-space-before-tab
 Home/Snippets/**/*.HC -text whitespace=cr-at-eol
