@@ -18,7 +18,10 @@ CHashTable *HashTableNew(size_t size, CHeapCtrl *hc)
 
 extern "C" CHashTable *HashTableNewCpp(size_t size, void *mem_task)
 {
-  return HashTableNew(size, MemTaskHeap(mem_task));
+  auto *table=HashTableNew(size,MemTaskHeap(mem_task));
+  if (!table)
+    RaiseHolyC(0x6D654D74754FULL); // OutMem
+  return table;
 }
 
 extern "C" int64_t HashTypeNumCpp(const CHash *entry)

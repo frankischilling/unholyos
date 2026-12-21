@@ -10306,6 +10306,21 @@ request. The native allocator releases its locks before the bridge
 raises the exception. C++ callers can still check the native return
 value to unwind a partial allocation.
 
+The HolyC entries for `LinkedLstCopy`, `QueCopy`, `FifoU8New`, `FifoI64New`
+and `HashTableNew` propagate the same exception as the calls to
+`MAllocIdent`, `MAlloc` and `CAlloc` in Terry A. Davis's `Kernel/KDataTypes.HC`
+and `Kernel/KHashB.HC`. A null linked list needs no allocation. Both FIFO
+constructors accept zero and return a record with a buffer, zero read and
+write positions and a mask of -1.
+
+In `Kernel/Compress.HC`, `ExpandBuf` uses `mem_task` for the result.
+`ArcCtrlNew` uses the calling task's heap for the dictionary and stack.
+[CollectionExhaustProbe.HC](../Linux/Fixtures/CollectionExhaustProbe.HC)
+checks seven `OutMem` exceptions against an empty pool, then adds 32 pages
+to that pool and expands a three-byte string into it. The probe checks
+the returned bytes and their owning heap. `make test-processor-services`
+runs it as source and as a compiled module.
+
 `Kernel/Mem/MAllocFree.UCPP` exposes `AMAlloc`, `AMAllocIdent`,
 `MAllocIdent`, `MAllocAligned` and `CAllocAligned` under their HolyC
 signatures. The Adam wrappers use Adam's data heap. Both aligned calls

@@ -356,12 +356,12 @@ extern "C" CArcCtrl *ArcCtrlNewCpp(uint8_t expand, int64_t compression_type)
   auto *hc = CurrentTask()->data_heap;
   auto *c = reinterpret_cast<CArcCtrl *>(CAlloc(sizeof(CArcCtrl), hc));
   if (!c)
-    return nullptr;
+    RaiseHolyC(0x6D654D74754FULL); // OutMem
   if (expand) {
     c->stk_base = MAlloc(ARC_TABLE_SIZE, hc);
     if (!c->stk_base) {
       Free(c);
-      return nullptr;
+      RaiseHolyC(0x6D654D74754FULL);
     }
     c->stk_ptr = c->stk_base;
   }
@@ -382,19 +382,31 @@ extern "C" void ArcCtrlDelCpp(CArcCtrl *c)
   Free(c);
 }
 
-uint8_t *ExpandBuf(const uint8_t *data, size_t size, size_t &expanded,
-                   CHeapCtrl *hc)
+static uint8_t *ExpandBufAlloc(const uint8_t *data,size_t size,size_t &expanded,
+                               CHeapCtrl *hc,bool holyc)
 {
   CArcCompress arc;
   if (!ArcReadHeader(data, size, arc) || arc.expanded_size > MEM_MAPPED_SPACE)
     return nullptr;
   auto *res = MAlloc(arc.expanded_size + 1, hc);
-  if (!res)
+  if (!res) {
+    if (holyc)
+      RaiseHolyC(0x6D654D74754FULL);
     return nullptr;
-  CArcDecodeCtrl *ctrl = nullptr;
-  if (arc.compression_type != CT_NONE && arc.expanded_size)
-    ctrl =
-        reinterpret_cast<CArcDecodeCtrl *>(MAlloc(sizeof(CArcDecodeCtrl), hc));
+  }
+  CArcDecodeCtrl *ctrl=nullptr;
+  if (arc.compression_type!=CT_NONE && arc.expanded_size) {
+    // ExpandBuf passes mem_task only to the result allocation. ArcCtrlNew
+    // allocates its dictionary and stack on the calling task's heap.
+    auto *heap=holyc ? CurrentTask()->data_heap : hc;
+    ctrl=reinterpret_cast<CArcDecodeCtrl *>(MAlloc(sizeof(CArcDecodeCtrl),heap));
+    if (!ctrl) {
+      Free(res);
+      if (holyc)
+        RaiseHolyC(0x6D654D74754FULL);
+      return nullptr;
+    }
+  }
   bool ok = ArcExpandBuf(data, size, res, arc.expanded_size, ctrl);
   Free(ctrl);
   if (!ok) {
@@ -406,14 +418,19 @@ uint8_t *ExpandBuf(const uint8_t *data, size_t size, size_t &expanded,
   return res;
 }
 
+uint8_t *ExpandBuf(const uint8_t *data,size_t size,size_t &expanded,CHeapCtrl *hc)
+{
+  return ExpandBufAlloc(data,size,expanded,hc,false);
+}
+
 extern "C" uint8_t *ExpandBufCpp(const CArcCompress *arc, void *mem_task)
 {
   if (!arc || arc->compression_type < CT_NONE ||
       arc->compression_type > CT_8_BIT || arc->expanded_size > MEM_MAPPED_SPACE)
     RaiseHolyC(COMPRESS_ERROR);
   size_t expanded;
-  return ExpandBuf(reinterpret_cast<const uint8_t *>(arc), arc->compressed_size,
-                   expanded, MemTaskHeap(mem_task));
+  return ExpandBufAlloc(reinterpret_cast<const uint8_t *>(arc),arc->compressed_size,
+                        expanded,MemTaskHeap(mem_task),true);
 }
 
 extern "C" CArcCompress *CompressBufCpp(const uint8_t *src, int64_t size,
@@ -434,5 +451,14 @@ extern "C" CArcCompress *CompressBufCpp(const uint8_t *src, int64_t size,
     MemCpy(res, buf, bytes);
   Free(buf);
   return reinterpret_cast<CArcCompress *>(res);
+}
+
+extern "C" CArcCompress *CompressBufFromHolyC(const uint8_t *src,int64_t size,
+                                             void *mem_task)
+{
+  auto *arc=CompressBufCpp(src,size,mem_task);
+  if (!arc)
+    RaiseHolyC(0x6D654D74754FULL);
+  return arc;
 }
 #endif

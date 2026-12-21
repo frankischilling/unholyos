@@ -24,7 +24,7 @@ extern "C" uint8_t *LinkedLstCopyCpp(const void *node,CTask *mem_task)
     tmp=MAllocIdentCpp(node,mem_task);
     if (!tmp) {
       LinkedLstDelCpp(res);
-      return nullptr;
+      RaiseHolyC(0x6D654D74754FULL); // OutMem
     }
     void *next=nullptr;
     MemCpy(tmp,&next,sizeof(next));
@@ -74,8 +74,11 @@ extern "C" void QueDelCpp(CQue *head, uint8_t remove)
 extern "C" CQue *QueCopyCpp(CQue *head,CTask *mem_task)
 {
   auto *res=reinterpret_cast<CQue *>(MAllocIdentCpp(head,mem_task));
-  if (!res)
-    return nullptr;
+  if (!res) {
+    if (!head)
+      return nullptr;
+    RaiseHolyC(0x6D654D74754FULL);
+  }
   QueInit(res->next,res->last);
   CQue *tmpq=head->next,*tmpq1;
   while (tmpq!=head) {
@@ -83,7 +86,7 @@ extern "C" CQue *QueCopyCpp(CQue *head,CTask *mem_task)
     if (!tmpq1) {
       QueDel(res,false);
       Free(res);
-      return nullptr;
+      RaiseHolyC(0x6D654D74754FULL);
     }
     QueIns(*tmpq1,*res->last);
     tmpq=tmpq->next;
@@ -184,7 +187,7 @@ extern "C" int64_t QueVectU8GetCpp(CQueVectU8 *v, int64_t idx)
 
 template <typename T> static CFifo<T> *FifoNew(int64_t size, CTask *mem_task)
 {
-  if (size <= 0 || uint64_t(size) > SIZE_MAX / sizeof(T))
+  if (size < 0 || uint64_t(size) > SIZE_MAX / sizeof(T))
     return nullptr;
   auto *heap = MemTaskHeap(mem_task);
   auto *f = reinterpret_cast<CFifo<T> *>(MAlloc(sizeof(CFifo<T>), heap));
@@ -228,7 +231,10 @@ void FifoI64Del(CFifoI64 *f)
 
 extern "C" CFifoU8 *FifoU8NewCpp(int64_t size, CTask *mem_task)
 {
-  return FifoU8New(size, mem_task);
+  auto *f=FifoU8New(size,mem_task);
+  if (!f)
+    RaiseHolyC(0x6D654D74754FULL);
+  return f;
 }
 
 extern "C" void FifoU8DelCpp(CFifoU8 *f)
@@ -263,7 +269,10 @@ extern "C" int64_t FifoU8CntCpp(CFifoU8 *f)
 
 extern "C" CFifoI64 *FifoI64NewCpp(int64_t size, CTask *mem_task)
 {
-  return FifoI64New(size, mem_task);
+  auto *f=FifoI64New(size,mem_task);
+  if (!f)
+    RaiseHolyC(0x6D654D74754FULL);
+  return f;
 }
 
 extern "C" void FifoI64DelCpp(CFifoI64 *f)

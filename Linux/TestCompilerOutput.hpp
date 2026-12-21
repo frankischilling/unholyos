@@ -583,6 +583,8 @@ constexpr std::string_view keyboard_command_exceptions[]{""};
 constexpr std::string_view define_entry_exceptions[]{"UndefDef"};
 constexpr std::string_view lex_compiler_exception[]{"Compiler"};
 constexpr std::string_view heap_exhaust_exceptions[]{"OutMem","OutMem","OutMem","OutMem","OutMem","OutMem"};
+constexpr std::string_view collection_exceptions[]{
+    "OutMem","OutMem","OutMem","OutMem","OutMem","OutMem","OutMem"};
 constexpr CTextProbe processor_services_probes[]{
     {"config-globals", "/ConfigGlobalsProbe.HC", "/ConfigGlobalsProbe.BIN.Z",
      "Config globals ", "DONE", "Config globals 7F DONE\n"},
@@ -657,6 +659,8 @@ constexpr CTextProbe processor_services_probes[]{
      "Heap log ", "DONE", "Heap log 7F DONE\n"},
     {"heap-exhaust", "/HeapExhaustProbe.HC", "/HeapExhaustProbe.BIN.Z",
      "Heap exhaustion ", "DONE", "Heap exhaustion FF DONE\n",heap_exhaust_exceptions},
+    {"collection-exhaust","/CollectionExhaustProbe.HC","/CollectionExhaustProbe.BIN.Z",
+     "Collection exhaustion ","DONE","Collection exhaustion FFF DONE\n",collection_exceptions},
     {"memory-report", "/MemoryReportProbe.HC", "/MemoryReportProbe.BIN.Z",
      "Memory report ", "DONE", "Memory report FF DONE\n"},
     {"ode-imports", "/ODEImportProbe.HC", "/ODEImportProbe.BIN.Z",
@@ -791,6 +795,8 @@ constexpr CTextProbe processor_services_reference_probes[]{
     {"heap-log", "/HeapLogProbe.HC", "", "Heap log ", "DONE", "Heap log 7F DONE\n"},
     {"heap-exhaust", "/HeapExhaustProbe.HC", "",
      "Heap exhaustion ", "DONE", "Heap exhaustion FF DONE\n",heap_exhaust_exceptions},
+    {"collection-exhaust","/CollectionExhaustProbe.HC","",
+     "Collection exhaustion ","DONE","Collection exhaustion FFF DONE\n",collection_exceptions},
     {"memory-report", "/MemoryReportProbe.HC", "", "Memory report ", "DONE",
      "Memory report FF DONE\n"},
     {"prompt-compiler", "/PromptCompilerProbe.HC", "",
