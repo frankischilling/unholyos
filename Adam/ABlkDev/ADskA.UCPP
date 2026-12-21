@@ -61,11 +61,8 @@ static int64_t CopyTree2(CDirEntry *de,size_t src_dir_len,size_t dst_dir_len,
       int64_t cnt=0;
       for (auto *child=de->sub;child;child=child->next)
         cnt++;
-      bool bad_drive=false;
-      DirMkChecked(st,cnt,&bad_drive);
-      if (bad_drive)
-        error=0x767244; // Drv
-      else
+      DirMkChecked(st,cnt,&error);
+      if (!error)
         res+=CopyTree2(de->sub,src_dir_len,dst_dir_len,dst_dir,dvd_aligned,error);
     } else {
       bool align=dvd_aligned && !StrCmpCpp(reinterpret_cast<const uint8_t *>(st),
@@ -130,7 +127,7 @@ static int64_t CopyTreeChecked(const char *src,const char *dst,uint8_t no_mask,
   valid=st1 && !CopyTreeContains(st1,st2);
   Free(st2);
   int64_t res=0;
-  if (valid && (dirc=DirContextNewChecked(dst,true,true,false,&bad_drive))) {
+  if (valid && (dirc=DirContextNewChecked(dst,true,true,false,&bad_drive,guest?&error:nullptr))) {
     st2=DirCurCpp(nullptr,nullptr);
     // CopyTree2 uses the resolved directory, even if a destination mask remains.
     if (st2 && !CopyTreeContains(st1,st2) &&

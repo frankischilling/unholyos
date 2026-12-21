@@ -40,7 +40,14 @@ U0 Fat32RejectProbe()
     Del("C:/FRAG.BIN");
   } catch {
     if (error=='BlkDev' && Fs->except_ch=='BlkDev' && !FileFind("C:/NEW.BIN") &&
-        FileFind("C:/FRAG.BIN") && !bd->owning_task && !DirMk("C:/NEW")) res|=16;
+        FileFind("C:/FRAG.BIN") && !bd->owning_task) error=1;
+    Fs->catch_except=TRUE;
+  }
+  try {
+    DirMk("C:/NEW");
+  } catch {
+    if (error==1 && Fs->except_ch=='BlkDev' && !bd->owning_task &&
+        !FileFind("C:/NEW")) res|=16;
     Fs->catch_except=TRUE;
   }
   Cd(saved);

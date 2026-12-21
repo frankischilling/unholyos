@@ -5256,6 +5256,17 @@ blocks for a specified entry count. As in TempleOS, `Del` on a nonempty
 directory with `del_dir` set is not a recursive deletion; use `DelTree`
 to reclaim the descendant extents as well.
 
+On a write-protected drive, `RedSeaMkDir` and `FAT32MkDir` in Terry A.
+Davis's `Kernel/BlkDev/FileSysRedSea.HC` and `FileSysFAT.HC` reach
+`FileWrite` before the allocation sector fails to flush. For a missing
+directory, `ProtectedMkDir` in `DskDirB.UCPP` uses the same allocation
+cache as protected stream opens. RedSea reserves three extra entries.
+FAT32 adds two and shifts the count by `FAT32_ENTRIES_BITS`, estimating
+16 bytes per entry. `CdChecked` and `DirMkChecked` return the pending
+exception to the caller so it can release temporary storage and leave
+the parent selected before raising it in HolyC. This also applies when
+`DirContextNew`, `FileWrite` or `CopyTree` creates a directory.
+
 `Adam/ABlkDev/ADskADump.UCPP` follows the opening of `ADskA.HC` for `DBlk`,
 `DClus`, and `Dump`. It loads with the compiler module to use `DocD` and
 keeps the public HolyC read and write calls, including their exceptions.

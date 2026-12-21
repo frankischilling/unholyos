@@ -500,7 +500,7 @@ uint64_t FileWriteChecked(const char *filename,const uint8_t *data,
   if (!absname)
     return 0;
   bool bad_drive=false;
-  auto *dirc = DirContextNewChecked(filename,false,true,false,&bad_drive);
+  auto *dirc=DirContextNewChecked(filename,false,true,false,&bad_drive,&error);
   auto *dv = dirc ? task.cur_dv : nullptr;
   char *path = nullptr;
   if (bad_drive)

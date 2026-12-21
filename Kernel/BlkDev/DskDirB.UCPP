@@ -18,7 +18,24 @@ extern "C" void HomeSetCpp(const char *dirname)
   }
 }
 
-static uint64_t Cd2(const char *name,uint8_t make_dirs,bool *bad_drive,uint64_t *error)
+static uint64_t ProtectedMkDir(CDrv &dv,const char *name,int64_t entry_cnt)
+{
+  // MkDir calls FileWrite. Replacing a file fails before cluster allocation.
+  if (FileFindCpp(name,nullptr,FUF_JUST_FILES))
+    return 0x7665446B6C42; // BlkDev
+  uint64_t entries=entry_cnt>0?entry_cnt:0;
+  if (dv.fs_type==FSt_REDSEA) {
+    constexpr uint64_t per=BLK_SIZE/sizeof(CRedSeaDirEntry);
+    return RedSeaProtectedAlloc(dv,(entries+3+per-1)/per);
+  }
+  // FAT32MkDir estimates 16 bytes per entry, including . and ..
+  constexpr uint64_t estimate=BLK_SIZE/sizeof(CFAT32DirEntry);
+  uint64_t per=dv.spc*(BLK_SIZE/estimate);
+  if (!per) return 0x767244; // Drv
+  return FAT32ProtectedAlloc(dv,0,(entries+2+per-1)/per,false);
+}
+
+uint64_t CdChecked(const char *name,uint8_t make_dirs,bool *bad_drive,uint64_t *error)
 {
   if (!name)
     name = "~";
@@ -135,6 +152,8 @@ static uint64_t Cd2(const char *name,uint8_t make_dirs,bool *bad_drive,uint64_t 
           PrintCpp("Make Directory:%s\n", 1, &arg);
           if (WritableFS(*dv))
             exists = FsMkDir(*dv, dir);
+          else if (error && FileWriteProtected(*dv))
+            *error=ProtectedMkDir(*dv,dir,0);
         }
       }
       if (exists) {
@@ -166,11 +185,6 @@ static uint64_t Cd2(const char *name,uint8_t make_dirs,bool *bad_drive,uint64_t 
   return res;
 }
 
-uint64_t CdChecked(const char *name,uint8_t make_dirs,bool *bad_drive)
-{
-  return Cd2(name,make_dirs,bad_drive,nullptr);
-}
-
 extern "C" uint64_t CdCpp(const char *name,uint8_t make_dirs)
 {
   return CdChecked(name,make_dirs,nullptr);
@@ -180,7 +194,7 @@ extern "C" uint64_t CdGuestCpp(const char *name,uint8_t make_dirs)
 {
   bool bad_drive=false;
   uint64_t error=0;
-  auto res=Cd2(name,make_dirs,&bad_drive,&error);
+  auto res=CdChecked(name,make_dirs,&bad_drive,&error);
   if (error)
     RaiseHolyC(error);
   if (bad_drive)
@@ -307,12 +321,18 @@ extern "C" int64_t DirGuestCpp(const char *mask,uint8_t full)
   return res;
 }
 
-bool FsRawMkDir(CDrv *dv,const char *dir,const char *name,int64_t entry_cnt,int64_t fs_type)
+static bool FsRawMkDirChecked(CDrv *dv,const char *dir,const char *name,int64_t entry_cnt,
+                              int64_t fs_type,uint64_t *error)
 {
   auto *task=CurrentTask();
-  if (!dv || dv!=task->cur_dv || dv->fs_type!=fs_type || !WritableFS(*dv) ||
+  if (!dv || dv!=task->cur_dv || dv->fs_type!=fs_type ||
       !dir || !task->cur_dir || !FileNameChk(name))
     return false;
+  if (!WritableFS(*dv)) {
+    if (error && FileWriteProtected(*dv))
+      *error=ProtectedMkDir(*dv,name,entry_cnt);
+    return false;
+  }
   // Both MkDir routines call FileWrite in the current directory. The path
   // passed separately supplies the parent cluster stored in the child.
   auto parent=dir==task->cur_dir?INVALID_CLUS:Name2DirClusCpp(dv,dir);
@@ -324,12 +344,22 @@ bool FsRawMkDir(CDrv *dv,const char *dir,const char *name,int64_t entry_cnt,int6
   return res;
 }
 
-uint64_t DirMkChecked(const char *filename,int64_t entry_cnt,bool *bad_drive)
+bool FsRawMkDir(CDrv *dv,const char *dir,const char *name,int64_t entry_cnt,int64_t fs_type)
+{
+  uint64_t error=0;
+  bool res=FsRawMkDirChecked(dv,dir,name,entry_cnt,fs_type,&error);
+  if (error)
+    RaiseHolyC(error);
+  return res;
+}
+
+uint64_t DirMkChecked(const char *filename,int64_t entry_cnt,uint64_t *error)
 {
   if (!filename || FileFindCpp(filename, nullptr, FUF_JUST_DIRS))
     return false;
   bool res = false;
-  if (auto *dirc = DirContextNewChecked(filename,false,false,false,bad_drive)) {
+  bool bad_drive=false;
+  if (auto *dirc=DirContextNewChecked(filename,false,false,false,error?&bad_drive:nullptr)) {
     if (*dirc->mask) {
       if (!FileNameChk(dirc->mask))
         FileNameError(dirc->mask);
@@ -337,12 +367,13 @@ uint64_t DirMkChecked(const char *filename,int64_t entry_cnt,bool *bad_drive)
         uint64_t arg = reinterpret_cast<uintptr_t>(filename);
         PrintCpp("Make Directory:%s\n", 1, &arg);
         auto *name = PathTrim(dirc->mask, CurrentTask()->data_heap);
-        res=FsRawMkDir(dirc->dv,CurrentTask()->cur_dir,name,entry_cnt,dirc->dv->fs_type);
+        res=FsRawMkDirChecked(dirc->dv,CurrentTask()->cur_dir,name,entry_cnt,dirc->dv->fs_type,error);
         Free(name);
       }
     }
-    DirContextDelCpp(dirc, true);
-  }
+    DirContextDelCpp(dirc,!error || !*error);
+  } else if (error && bad_drive)
+    *error=0x767244; // Drv
   return res;
 }
 
@@ -353,9 +384,9 @@ extern "C" uint64_t DirMkCpp(const char *filename,int64_t entry_cnt)
 
 extern "C" uint64_t DirMkGuestCpp(const char *filename,int64_t entry_cnt)
 {
-  bool bad_drive=false;
-  auto res=DirMkChecked(filename,entry_cnt,&bad_drive);
-  if (bad_drive)
-    RaiseHolyC(0x767244); // Drv
+  uint64_t error=0;
+  auto res=DirMkChecked(filename,entry_cnt,&error);
+  if (error)
+    RaiseHolyC(error);
   return res;
 }

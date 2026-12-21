@@ -38,4 +38,5 @@ Fat32WholeExtentProbe
 StreamOpenProbe
 FatCursorProbe
 CopyProtectProbe
+MakeDirProtectProbe
 Fat32ImageProbe

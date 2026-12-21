@@ -56,7 +56,7 @@ static CDirContext *DirContextOutMem(CDirContext *dirc,char *text,bool guest)
 
 static CDirContext *DirContextNew(const char *name,uint8_t make_mask,
                                   uint8_t make_dirs,uint8_t no_mask,
-                                  bool *bad_drive,bool guest)
+                                  bool *bad_drive,bool guest,uint64_t *error)
 {
   auto &task = *CurrentTask();
   auto *heap = task.data_heap;
@@ -102,7 +102,7 @@ static CDirContext *DirContextNew(const char *name,uint8_t make_mask,
     valid=drive!=nullptr;
   }
   auto cd=[&](const char *path) {
-    return guest?CdGuestCpp(path,make_dirs):CdChecked(path,make_dirs,bad_drive);
+    return CdChecked(path,make_dirs,bad_drive,error);
   };
   if (valid) {
     // The caller owns a writable mask sized from the untrimmed input.
@@ -139,6 +139,10 @@ static CDirContext *DirContextNew(const char *name,uint8_t make_mask,
     }
   }
   Free(text);
+  if (error && *error) {
+    DirContextDelCpp(dirc,false);
+    return nullptr;
+  }
   if (!valid || (bad_drive && *bad_drive)) {
     DirContextDelCpp(dirc, true);
     return nullptr;
@@ -148,9 +152,9 @@ static CDirContext *DirContextNew(const char *name,uint8_t make_mask,
 
 CDirContext *DirContextNewChecked(const char *name,uint8_t make_mask,
                                   uint8_t make_dirs,uint8_t no_mask,
-                                  bool *bad_drive)
+                                  bool *bad_drive,uint64_t *error)
 {
-  return DirContextNew(name,make_mask,make_dirs,no_mask,bad_drive,false);
+  return DirContextNew(name,make_mask,make_dirs,no_mask,bad_drive,false,error);
 }
 
 extern "C" CDirContext *DirContextNewCpp(const char *name, uint8_t make_mask,
@@ -165,7 +169,10 @@ extern "C" CDirContext *DirContextNewGuestCpp(const char *name, uint8_t make_mas
   // DskDirContext.HC selects explicit drives with Let2Drv's default
   // exception behavior. Release the temporary context before throwing.
   bool bad_drive=false;
-  auto *dirc=DirContextNew(name,make_mask,make_dirs,no_mask,&bad_drive,true);
+  uint64_t error=0;
+  auto *dirc=DirContextNew(name,make_mask,make_dirs,no_mask,&bad_drive,true,&error);
+  if (error)
+    RaiseHolyC(error);
   if (bad_drive)
     RaiseHolyC(0x767244); // Drv
   return dirc;
