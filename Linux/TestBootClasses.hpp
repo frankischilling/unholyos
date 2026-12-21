@@ -43,7 +43,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
       "CEdPageSetting2","CEdText","CEdSong","CEdHtmlCode","CEdMacroMenu",
       "CEdBttn","CEdCursorMovement","CEdDataNum","CEdDataStr","CEdCheckBox",
       "CEdLst","CEdHexEd","CEdBin","CEdTree","CEdMacroSprite",
-      "CEdMenuSprite",
+      "CEdMenuSprite","CRILex","CRenum","CTransformForm",
   };
   constexpr std::string_view records[]{
       "CDolDocGlbls","CFileBMP","CMeshTri","CSpriteBase","CSpriteColor",
@@ -51,11 +51,11 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
       "CSpritePtPtAng","CSpritePtWH","CSpritePtWHU8s","CSpritePtWHAng","CSpritePtWHAngSides",
       "CSpriteNumU8s","CSpriteNumPtU8s","CSpritePtStr","CSpriteMeshU8s","CSpritePtMeshU8s",
       "CSprite","CMusicGlbls","CSndWaveCtrl","CGodGlbls","CMakeSongSettings",
-      "CTransformForm","CCtrlBttnState","CTemplateCSSlider","CTemplateCS",
+      "CCtrlBttnState","CTemplateCSSlider","CTemplateCS",
   };
   constexpr size_t class_count=std::size(compiler_internal_types)+
                                std::size(nonpublic)+std::size(records)+164+2;
-  static_assert(class_count==248);
+  static_assert(class_count==250);
   std::map<std::string,uint32_t> expected;
   for (const auto &type:compiler_internal_types)
     expected.emplace(type.name,0x20);
@@ -94,6 +94,9 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
   };
   read_header("Kernel/KernelA.HH",164);
   read_header("Compiler/CompilerA.HH",2);
+  declared["CRILex"]={"FL:::/Doc/Source/Adam/DolDoc/DocCodeTools.HC.Z,57","DolDoc/Misc"};
+  declared["CRenum"]={"FL:::/Doc/Source/Adam/DolDoc/DocCodeTools.HC.Z,329","DolDoc/Misc"};
+  declared["CTransformForm"]={"FL:::/Doc/Source/Adam/DolDoc/DocGr.HC.Z,54","Graphics/Input"};
   std::set<uint64_t> seen;
   const auto entry_limit=(code.used+data.used)/CompilerAllocationSize(24);
   uint64_t used = 0;
@@ -227,6 +230,8 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
           if (name == "CTemplateCSSlider" || name == "CTemplateCS")
             Check(block[8] == (name == "CTemplateCSSlider" ? 32 : 56),
                   "Startup slider template record has the wrong size");
+          if (name=="CRILex" || name=="CRenum")
+            Check(block[8]==(name=="CRILex" ? 50 : 160),"Wrong Code Tools record size");
           if (name == "CTransformForm")
             Check(block[8] == 72, "Startup transform form has the wrong size");
           if (name == "CArcCompress")

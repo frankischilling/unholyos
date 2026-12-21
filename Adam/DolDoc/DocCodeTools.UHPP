@@ -1,0 +1,26 @@
+#pragma once
+
+#include "../../Kernel/KernelA.UHPP"
+
+struct [[gnu::packed]] CRILex
+{
+  CCmpCtrl *cc1,*cc2;
+  CQueVectU8 *indent;
+  int64_t depth,exp_depth,one_shot;
+  bool was_new_line,is_not_cont;
+};
+
+static_assert(sizeof(CRILex)==50 && offsetof(CRILex,cc1)==0 &&
+              offsetof(CRILex,cc2)==8 && offsetof(CRILex,indent)==16 &&
+              offsetof(CRILex,depth)==24 && offsetof(CRILex,exp_depth)==32 &&
+              offsetof(CRILex,one_shot)==40 && offsetof(CRILex,was_new_line)==48 &&
+              offsetof(CRILex,is_not_cont)==49);
+
+struct CRenum
+{
+  CRenum *next,*last;
+  char label[sizeof(CEdFindText::find_text)];
+};
+
+static_assert(sizeof(CRenum)==160 && offsetof(CRenum,next)==0 &&
+              offsetof(CRenum,last)==8 && offsetof(CRenum,label)==16);

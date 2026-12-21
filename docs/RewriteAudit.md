@@ -36,9 +36,9 @@ holds the native counterparts of the reference forward declarations.
 | TempleOS file | UnholyOS path |
 | --- | --- |
 | `DocBin.HC` | [DocBin.UCPP](../Adam/DolDoc/DocBin.UCPP), [DocBin.asm](../Adam/DolDoc/DocBin.asm) |
-| `DocChar.HC` | [DocChar.UCPP](../Adam/DolDoc/DocChar.UCPP) |
+| `DocChar.HC` | [DocChar.UCPP](../Adam/DolDoc/DocChar.UCPP), [DocChar.asm](../Adam/DolDoc/DocChar.asm) |
 | `DocClipBoard.HC` | [DocClipBoard.UCPP](../Adam/DolDoc/DocClipBoard.UCPP) |
-| `DocCodeTools.HC` | [DocCodeTools.UCPP](../Adam/DolDoc/DocCodeTools.UCPP), [DocCodeTools.asm](../Adam/DolDoc/DocCodeTools.asm) |
+| `DocCodeTools.HC` | [DocCodeTools.UCPP](../Adam/DolDoc/DocCodeTools.UCPP), [DocCodeToolsLex.UCPP](../Adam/DolDoc/DocCodeToolsLex.UCPP), [DocCodeTools.UHPP](../Adam/DolDoc/DocCodeTools.UHPP), [DocCodeTools.asm](../Adam/DolDoc/DocCodeTools.asm) |
 | `DocDblBuf.HC` | [DocDblBuf.UCPP](../Adam/DolDoc/DocDblBuf.UCPP), [DocDblBuf.asm](../Adam/DolDoc/DocDblBuf.asm) |
 | `DocEd.HC` | [DocEd.UCPP](../Adam/DolDoc/DocEd.UCPP), [DocEd.asm](../Adam/DolDoc/DocEd.asm) |
 | `DocExt.HC` | [DocExt.UHPP](../Adam/DolDoc/DocExt.UHPP) |
@@ -48,7 +48,7 @@ holds the native counterparts of the reference forward declarations.
 | `DocGet.HC` | [DocGet.UCPP](../Adam/DolDoc/DocGet.UCPP), [DocGet.asm](../Adam/DolDoc/DocGet.asm) |
 | `DocGr.HC` | [DocGr.UCPP](../Adam/DolDoc/DocGr.UCPP), [DocGr.UHPP](../Adam/DolDoc/DocGr.UHPP) |
 | `DocHighlight.HC` | [DocHighlight.UCPP](../Adam/DolDoc/DocHighlight.UCPP) |
-| `DocInit.HC` | [DocInit.UCPP](../Adam/DolDoc/DocInit.UCPP) |
+| `DocInit.HC` | [DocInit.UCPP](../Adam/DolDoc/DocInit.UCPP), [DocInit.asm](../Adam/DolDoc/DocInit.asm) |
 | `DocLink.HC` | [DocLink.UCPP](../Adam/DolDoc/DocLink.UCPP), [DocLink.asm](../Adam/DolDoc/DocLink.asm) |
 | `DocMacro.HC` | [DocMacro.UCPP](../Adam/DolDoc/DocMacro.UCPP) |
 | `DocNew.HC` | [DocNew.UCPP](../Adam/DolDoc/DocNew.UCPP), [DocNew.asm](../Adam/DolDoc/DocNew.asm) |

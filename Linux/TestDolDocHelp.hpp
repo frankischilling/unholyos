@@ -155,7 +155,12 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:MODR_RIP_REL","Compiler/BackLib.UCPP");
   verify_source("MN:SLASH_OP_DIV","Compiler/CompilerB.UHPP");
   verify_source("MN:PE_DO_BINARY_OP","Compiler/PrsExp.UCPP");
-  verify_source("MN:LK_MAN_PAGE","Adam/DolDoc/DolDoc.UHPP");
+  for (const auto &e:PopUpHeaders::editor_defines) {
+    const std::string source=e.source;
+    verify_source(std::string("MN:")+e.name,"Doc/Source/Adam/DolDoc/"+source.substr(0,source.find(',')));
+  }
+  verify_source("FF:::/Adam/DolDoc/DolDoc.UHPP,LK_MAN_PAGE","Adam/DolDoc/DolDoc.UHPP");
+  test.vm.ResetDeadline(90s);
   verify_source("FI:::/Compiler/BackLib.HC","Compiler/BackLib.HC.Z");
   verify_source("FI:::/Doc/Source/Compiler/BackLib.HC","Doc/Source/Compiler/BackLib.HC.Z");
   verify_source("FF:::/Kernel/Kernel.PRJ,KStart16:1","Kernel/Kernel.PRJ.Z");
@@ -221,8 +226,12 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:LexGetChar","Compiler/Lex.asm");
   verify_source("MN:LexDocRead","Compiler/Lex.asm");
   verify_source("MN:LexSkipBuffered","Compiler/Lex.UCPP");
-  verify_source("MN:CRILex","Adam/DolDoc/DocCodeToolsLex.UCPP");
-  verify_source("MN:EdRIExp","Adam/DolDoc/DocCodeToolsLex.UCPP");
+  verify_source("MN:CRILex","Doc/Source/Adam/DolDoc/DocCodeTools.HC.Z");
+  verify_source("MN:CRenum","Doc/Source/Adam/DolDoc/DocCodeTools.HC.Z");
+  verify_source("MN:CTransformForm","Doc/Source/Adam/DolDoc/DocGr.HC.Z");
+  verify_source("FF:::/Adam/DolDoc/DocCodeTools.UHPP,struct CRenum","Adam/DolDoc/DocCodeTools.UHPP");
+  verify_source("FF:::/Adam/DolDoc/DocCodeToolsLex.UCPP,void EdRIExp(","Adam/DolDoc/DocCodeToolsLex.UCPP");
+  verify_source("FF:::/Adam/DolDoc/DocCodeTools.asm,EdRIExpHC:2","Adam/DolDoc/DocCodeTools.asm");
   test.vm.ResetDeadline(90s);
   for (const char *name:{"MenuTask","sys_cur_submenu_entry","MenuSubEntryFind","MenuEntryFind",
                          "MenuNewSub","MenuNew","MenuFile","MenuDelSub","MenuDel","MenuEntryWidth",

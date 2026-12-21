@@ -9615,6 +9615,32 @@ The key capture inserts a HolyC character and scan-code literal.
 `Adam/Ctrls/CtrlsSlider.UCPP` supplies the reference's prompts and inserts
 HolyC slider code.
 
+HolyC can call all 15 functions in `Adam/DolDoc/DocCodeTools.HC` directly.
+`EdReplaceTroubleOne` and `EdReplaceTroubleAll` honor the caller's selection
+flag. The reindent command passes false so it can protect directives
+throughout the document. `EdRemFunLeadingSpace` preserves a lock held by
+its caller. `EdRACollect` recalculates the document after scanning labels,
+before the renumbering passes start.
+
+`EdChSC` inserts a literal line feed between single quotes for Enter.
+With the default keyboard settings, the following text is `,0x1C0000001C`.
+The high half of the scan code contains the raw key and the low half
+contains the translated key, as in `Kernel/SerialDev/Keyboard.HC`.
+
+`DocCodeTools.UHPP` describes the 50-byte `CRILex` and 160-byte `CRenum`.
+The compiler registers the two records after `CCmpCtrl` so HolyC sees the
+types of both lexer pointers. `DocCodeToolsLex.UCPP` advances those same
+pointers when parsing nested statements. `make test-doc-find` runs
+`CodeHelpersProbe.HC` and the interactive editor checks. The reference
+driver accepts `--code-helpers-reference` with the original TempleOS DVD.
+
+The editor constants in `DocCodeTools.HC`, `DocGr.HC` and `DocLink.HC`
+carry their original definition text, help topics and source lines.
+`LK_DOC` retains the space before its source comment. In the editor,
+`MN:EdRIExp` opens the original HolyC. The native implementation is at
+`FF:::/Adam/DolDoc/DocCodeToolsLex.UCPP,void EdRIExp(` and its adapter
+is at `FF:::/Adam/DolDoc/DocCodeTools.asm,EdRIExpHC:2`.
+
 The source version of Code Tools reads `CCmpCtrl.hash_entry`, the records
 on its `CLexFile` stack, and the `CQueVectU8` used for per-line indent
 depths. These records use the field order from `Kernel/KernelA.HH`.

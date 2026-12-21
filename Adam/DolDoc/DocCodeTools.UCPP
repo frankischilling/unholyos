@@ -1,5 +1,6 @@
 #include "../../Compiler/CompilerA.UHPP"
 #include "DolDoc.UHPP"
+#include "DocCodeTools.UHPP"
 
 extern "C" CQueVectU8 *EdRICodeCpp(CDoc *target);
 extern "C" int64_t QueVectU8GetCpp(CQueVectU8 *v, int64_t idx);
@@ -15,25 +16,27 @@ extern "C" char *DirFileCpp(const char *dirname, const char *name,
                             const char *extension);
 extern "C" char *FileNameAbsCpp(const char *name, uint64_t flags);
 
-static void EdReplaceTroubleOne(CDoc &doc, const char *original,
-                                const char *safe, uint64_t num, bool to_safe)
+extern "C" void EdReplaceTroubleOne(CDoc &doc,const char *st_original,
+                                   const char *st_safe,uint64_t num,bool to_safe,bool sel)
 {
   char buf[STR_LEN];
-  StrPrintJoin(buf, safe, 1, &num);
-  EdReplaceCpp(&doc, to_safe ? original : buf, to_safe ? buf : original, false,
-               true, false);
+  StrPrintJoin(buf,st_safe,1,&num);
+  if (to_safe)
+    EdReplaceCpp(&doc,st_original,buf,sel,true,false);
+  else
+    EdReplaceCpp(&doc,buf,st_original,sel,true,false);
 }
 
-static void EdReplaceTroubleAll(CDoc &doc, bool to_safe)
+extern "C" void EdReplaceTroubleAll(CDoc &doc, bool to_safe, bool sel)
 {
-  EdReplaceTroubleOne(doc, "#assert", "//<@%d@>", 0, to_safe);
-  EdReplaceTroubleOne(doc, "#define", "//<@%d@>", 1, to_safe);
-  EdReplaceTroubleOne(doc, "#include", "//<@%d@>", 2, to_safe);
-  EdReplaceTroubleOne(doc, "#if", "//<@%d@>", 3, to_safe);
-  EdReplaceTroubleOne(doc, "#endif", "//<@%d@>", 4, to_safe);
-  EdReplaceTroubleOne(doc, "#exe", "union @%d@", 5, to_safe);
-  EdReplaceTroubleOne(doc, "'{'", "'<@%d@>'", 6, to_safe);
-  EdReplaceTroubleOne(doc, "'}'", "'<@%d@>'", 7, to_safe);
+  EdReplaceTroubleOne(doc, "#assert", "//<@%d@>", 0, to_safe, sel);
+  EdReplaceTroubleOne(doc, "#define", "//<@%d@>", 1, to_safe, sel);
+  EdReplaceTroubleOne(doc, "#include", "//<@%d@>", 2, to_safe, sel);
+  EdReplaceTroubleOne(doc, "#if", "//<@%d@>", 3, to_safe, sel);
+  EdReplaceTroubleOne(doc, "#endif", "//<@%d@>", 4, to_safe, sel);
+  EdReplaceTroubleOne(doc, "#exe", "union @%d@", 5, to_safe, sel);
+  EdReplaceTroubleOne(doc, "'{'", "'<@%d@>'", 6, to_safe, sel);
+  EdReplaceTroubleOne(doc, "'}'", "'<@%d@>'", 7, to_safe, sel);
 }
 
 static constexpr int64_t C_INDENT_SPACES = 2, ASM_RENUM_SPACING = 5;
@@ -47,7 +50,7 @@ enum : int64_t
   EF_CH_SC
 };
 
-static int64_t PopUpEdFmt()
+extern "C" int64_t PopUpEdFmt()
 {
   auto *doc = DocNewCpp(nullptr, nullptr);
   if (!doc)
@@ -67,17 +70,16 @@ static int64_t PopUpEdFmt()
   return res;
 }
 
-static void EdRemFunLeadingSpace(CDoc &doc)
+extern "C" void EdRemFunLeadingSpace(CDoc &doc)
 {
+  const bool unlock=DocLock(doc);
   EdGoToFunCpp(&doc, false, false);
   auto *const start = doc.cur_entry;
-  if (start == &doc.head)
-    return;
   bool start_of_line = true;
   int64_t levels = 1;
-  for (auto *entry = start->next; entry != &doc.head && levels;) {
+  for (auto *entry = start->next; entry != start && levels;) {
     auto *next = entry->next;
-    if (!(entry->de_flags & (DOCEG_DONT_EDIT & ~DOCEF_SCROLLING_X))) {
+    if (entry!=&doc.head && !(entry->de_flags & (DOCEG_DONT_EDIT & ~DOCEF_SCROLLING_X))) {
       switch (entry->Type()) {
       case DOCT_TEXT:
         if (entry->tag) {
@@ -120,6 +122,8 @@ static void EdRemFunLeadingSpace(CDoc &doc)
   }
   DocRecalc(doc);
   DocCenterCpp(&doc, RECALCt_NORMAL);
+  if (unlock)
+    DocUnlock(doc);
 }
 
 static void EdPutFunLeadingSpace(CDoc &doc, CQueVectU8 &indent)
@@ -137,10 +141,11 @@ static void EdPutFunLeadingSpace(CDoc &doc, CQueVectU8 &indent)
     } else if (start_of_line) {
       start_of_line = false;
       auto spaces = QueVectU8GetCpp(&indent, entry->y) * C_INDENT_SPACES;
+      auto x=entry->x+1;
       while (spaces > 0) {
         const auto type = spaces > 8 ? DOCT_TAB : DOCT_TEXT;
-        auto *prefix =
-            DocEntryNewBase(doc, type | doc.settings_head.dft_text_attr << 8);
+        auto *prefix=DocEntryNewBase(doc,type | doc.settings_head.dft_text_attr << 8,
+                                     0,x,entry->y,entry->page_line_num);
         if (!prefix)
           break;
         if (type == DOCT_TEXT) {
@@ -152,23 +157,18 @@ static void EdPutFunLeadingSpace(CDoc &doc, CQueVectU8 &indent)
           }
           MemSet(prefix->tag, ' ', spaces);
           prefix->tag[spaces] = 0;
-          prefix->max_col = spaces;
+          prefix->max_col=1;
         }
         prefix->settings = entry->settings;
         DocEntryInsert(*prefix, *entry);
         spaces -= 8;
+        x+=8;
       }
     }
   }
 }
 
-struct CRenum
-{
-  CRenum *next, *last;
-  char label[sizeof(CEdFindText::find_text)];
-};
-
-static int64_t EdRAGetU8(CDoc &doc)
+extern "C" int64_t EdRAGetU8(CDoc &doc)
 {
   int64_t res = -1;
   while (doc.cur_entry != &doc.head && (doc.cur_entry->type & ATTRF_SEL) &&
@@ -183,7 +183,7 @@ static int64_t EdRAGetU8(CDoc &doc)
   return res;
 }
 
-static bool EdRACollect(CDoc &doc, CRenum &head)
+extern "C" bool EdRACollect(CDoc &doc, CRenum &head)
 {
   char buf[sizeof(CEdFindText::find_text)];
   buf[0] = buf[1] = '@';
@@ -211,13 +211,17 @@ static bool EdRACollect(CDoc &doc, CRenum &head)
         ch = EdRAGetU8(doc);
         auto *label = reinterpret_cast<CRenum *>(
             MAlloc(sizeof(CRenum), CurrentTask()->data_heap));
-        if (!label)
+        if (!label) {
+          DocRecalc(doc);
           return false;
+        }
         MemCpy(label->label, buf, i + 1);
         QueIns(*label, *head.last);
       }
     }
   }
+  // Cursor movement splits entries. Join them before the next search.
+  DocRecalc(doc);
   return true;
 }
 
@@ -230,8 +234,6 @@ extern "C" void EdRenumAsmCpp(CDoc *doc)
   QueInit(head.next, head.last);
   EdSelFunCpp(doc, true);
   const bool collected = EdRACollect(*doc, head);
-  // Cursor movement splits text entries. Join them before searching again.
-  DocRecalc(*doc);
 
   uint64_t num = 0;
   char buf[sizeof(CEdFindText::find_text)], buf2[sizeof(buf)];
@@ -361,7 +363,7 @@ extern "C" void EdCodeTools2Cpp(CDoc *doc, int64_t tool_action, bool beep)
     }
     break;
   case EF_REINDENT: {
-    EdReplaceTroubleAll(*doc, true);
+    EdReplaceTroubleAll(*doc, true, false);
     DocGoToLineCpp(doc, goto_line_num);
     if (EdGoToFunCpp(doc, false, false)) {
       if (auto *indent = EdRICodeCpp(doc)) {
@@ -372,7 +374,7 @@ extern "C" void EdCodeTools2Cpp(CDoc *doc, int64_t tool_action, bool beep)
         QueVectU8DelCpp(indent);
       }
     }
-    EdReplaceTroubleAll(*doc, false);
+    EdReplaceTroubleAll(*doc, false, false);
     break;
   }
   case EF_RENUM_ASM:
@@ -414,7 +416,7 @@ extern "C" void EdPopUpChSCCpp(int64_t *ch, int64_t *scan)
   *scan = sc;
 }
 
-static void EdChSC(CDoc &doc)
+extern "C" void EdChSC(CDoc &doc)
 {
   int64_t ch = 0, sc = INT64_MIN;
   const uint64_t ptrs[]{reinterpret_cast<uintptr_t>(&ch),
@@ -430,7 +432,7 @@ static void EdChSC(CDoc &doc)
     fmt = "CH_BACKSPACE,0x%X";
     break;
   case '\n':
-    fmt = "'\\n',0x%X";
+    fmt = "'\n',0x%X";
     break;
   case '$':
     fmt = "'$$',0x%X";
