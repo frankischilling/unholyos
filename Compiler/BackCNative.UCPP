@@ -774,20 +774,6 @@ bool EmitAddress(CCodeOut &out,const CIntermediateCode *code,
   return !out.failed;
 }
 
-void ICStoreImmediate(CCodeOut &out,CRawType type,uint8_t base,
-                      const CIntermediateCode &rhs,bool used)
-{
-  const auto width=TypeSize(type);
-  if (width<8 || CompareImm32(rhs)) {
-    out.Memory(CMemOp::StoreImm,type,base);
-    out.Immediate(rhs.data,width<8?width:4);
-  } else {
-    out.MoveImmediate(3,rhs.data);
-    out.Memory(CMemOp::Store,type,base,16,0,0,3);
-  }
-  if (used) out.MoveImmediate(0,rhs.data);
-}
-
 static bool IsFloatUpdate(CICode op)
 {
   return op==IC_ADD_EQU || op==IC_SUB_EQU || op==IC_MUL_EQU || op==IC_DIV_EQU;
@@ -812,19 +798,24 @@ static bool ICAssign(CCodeOut &out,const CIntermediateCode *code,const CIntermed
   if (dst.type==node.type && (((plain || mod) && (mixed || dst.type==RT_F64)) ||
       (mixed && IsFloatUpdate(node.code))))
     return ICFPointerAssign(out,code,node,depth,slots);
+  if (used && node.code>=IC_AND_EQU && node.code<=IC_SUB_EQU &&
+      rhs.code==IC_IMM_I64 && IsInt(dst.type) && dst.type==node.type &&
+      ICPointerImm(out,code,node))
+    return true;
   const auto *ptr=OptStorePointer(code,node);
   if (!ptr)
     return false;
-  const bool literal=rhs.code==IC_IMM_I64;
+  const CStoreOperand value(out,code,node.right);
+  const bool ready=plain && value.ready;
   const bool computed=ptr->code!=IC_DEREF;
   CBranchMemory pointer;
   if (!computed && !ICLocalReg(*ptr) && !ICBranchMemory(out,code,*ptr,pointer))
     return false;
   const bool reg=node.stack_reg && !out.r9_live;
-  if (computed && !node.stack_reg && !literal &&
+  if (computed && !node.stack_reg && !ready &&
       rhs.code!=IC_CALL && rhs.code!=IC_CALL_INDIRECT)
     return false;
-  const bool spill=computed && !reg && !literal;
+  const bool spill=computed && !reg && !ready;
   const auto op=node.code==IC_ASSIGN ? IC_ASSIGN : ICCompoundOp(node.code);
   // A spilled pointer cannot occupy RCX when the count or divisor needs it.
   uint8_t base=op==IC_DIV || op==IC_MOD ? 3 : op==IC_SHL || op==IC_SHR ? 2 : 1;
@@ -834,7 +825,7 @@ static bool ICAssign(CCodeOut &out,const CIntermediateCode *code,const CIntermed
       return true;
     }
     CCodeOut::CSourceLine line(out,ptr->line_num);
-    if (reg || literal) {
+    if (reg || ready) {
       base=reg?9:8;
       if (dst.address.disp)
         out.Memory(CMemOp::Lea,RT_I64,0,16,0,dst.address.disp,base);
@@ -847,7 +838,7 @@ static bool ICAssign(CCodeOut &out,const CIntermediateCode *code,const CIntermed
       out.PushReg(0);
     }
   }
-  if (!literal && !Emit(out,code,node.right,depth+1,slots+spill)) {
+  if (!ready && !Emit(out,code,node.right,depth+1,slots+spill)) {
     out.failed=true;
     return true;
   }
@@ -864,12 +855,10 @@ static bool ICAssign(CCodeOut &out,const CIntermediateCode *code,const CIntermed
       ICBranchMemOp(out,CMemOp::Load,RT_I64,pointer,base);
     }
   }
-  if (op!=IC_ASSIGN)
-    ICPointerUpdate(out,op,dst.type,base,used);
-  else if (literal)
-    ICStoreImmediate(out,dst.type,base,rhs,used);
+  if (plain)
+    ICStoreOperand(out,dst.type,base,value,used);
   else
-    out.Memory(CMemOp::Store,dst.type,base);
+    ICPointerUpdate(out,op,dst.type,base,used);
   return true;
 }
 

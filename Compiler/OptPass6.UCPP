@@ -212,9 +212,9 @@ const CIntermediateCode *OptStorePointer(const CIntermediateCode *code,
     return nullptr;
   const auto &ptr=code[base];
   const bool call=rhs.code==IC_CALL || rhs.code==IC_CALL_INDIRECT;
+  const bool copy=node.code==IC_ASSIGN && (rhs.code==IC_IMM_I64 || rhs.code==IC_DEREF);
   if (ptr.code==IC_CALL || ptr.code==IC_CALL_INDIRECT) {
-    if (call || (node.code==IC_ASSIGN && rhs.code==IC_IMM_I64) ||
-        OptStackBinary(rhs.code) || OptStackUnary(rhs.code) ||
+    if (call || copy || OptStackBinary(rhs.code) || OptStackUnary(rhs.code) ||
         ICIsMinMax(rhs.code) || rhs.code==IC_MOD_U64)
       return &ptr;
     return nullptr;
@@ -229,7 +229,10 @@ const CIntermediateCode *OptStorePointer(const CIntermediateCode *code,
          (code[src].code!=IC_GLBL_ADDR && code[src].code!=IC_DATA_ADDR)))
       return nullptr;
     unsigned budget=128;
-    if (call || !OptStableStoreValue(code,node.right,budget))
+    // ICAssign can use a stable operand twice. A narrow store must not
+    // truncate the full expression result, even when the RHS is constant.
+    if (copy || (node.code==IC_ASSIGN && TypeSize(dst.type)<8) ||
+        call || !OptStableStoreValue(code,node.right,budget))
       return &ptr;
   }
   return nullptr;

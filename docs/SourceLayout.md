@@ -2366,6 +2366,21 @@ the full source value when the indirect store writes only a byte.
 compiled module. It checks the result and both possible destinations
 for each used store and counts changes to catch repeated evaluations.
 
+`ICStoreOperand` in `Compiler/BackC.UCPP` implements the two moves in
+`Compiler/BackC.HC::ICAssign` and `Compiler/BackB.HC::ICAssignPostIncDec`.
+When the result is used, the second move reads the source again. For
+example, storing the low byte of 0x123456 over its second byte returns
+0x125656 if the source is the same memory word. A function that produces
+the pointer runs once. The initial JIT layout allows space for both
+reads of a global before the compiler knows the distance to the code.
+
+`Compiler/BackA.UCPP::ICPointerImm` follows `BackA.HC::ICAddSubEctEqu`.
+An immediate update through a folded address reads back the destination
+at its stored width. For indirect masks, AND writes EAX. OR and XOR on
+narrow integers select AL, AX or EAX by mask size. Only EAX clears the
+upper 32 bits of a negative value. `IntegerPointerProbe.HC` checks the
+results, adjacent bytes and call counts in both modes of `test-address-fold`.
+
 `GrBlot` also handles transparent EQU, MONO and XOR eight pixels at a
 time when the device contexts have separate bodies and the plot has no
 per-pixel side effects. A transparent EQU or XOR byte leaves the
@@ -10433,6 +10448,11 @@ points to its `.UHPP` record. Forward declarations do not count. The
 `Kernel/KernelACompiler.UHPP`. The optimizer uses different structures
 with the original names. The link for `intermediate_code_table` opens the
 table in `Compiler/CInit.UCPP`.
+
+The native index also accepts C++ class definitions and records with
+a single named base. For example, `MN:CCodeOut` and `MN:CStoreOperand`
+open their definitions in `Compiler/CompilerB.UHPP`. The latter derives
+from `CIntOperand`. Both definitions have separate entries.
 
 As in `Adam/DolDoc/DocLink.HC`, `EdLinkCvt` returns the converted target
 of an `MN:` link without parsing its type a second time. A live source

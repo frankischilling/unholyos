@@ -856,7 +856,7 @@ bool ICAssignPostIncDec(CCodeOut &out,const CIntermediateCode *code,
     const bool indirect=!direct && !pointer.address.valid &&
         ICBranchMemory(out,code,code[pointer.left],mem);
     if (direct || indirect) {
-      const CIntOperand value(out,code,node.right);
+      const CStoreOperand value(out,code,node.right);
       if (!value.ready && !Emit(out,code,node.right,depth+1,stack_slots))
         return false;
       CCodeOut::CSourceLine line(out,node.line_num);
@@ -867,16 +867,7 @@ bool ICAssignPostIncDec(CCodeOut &out,const CIntermediateCode *code,
       }
       if (!reg)
         ICBranchMemOp(out,CMemOp::Load,RT_I64,mem,base);
-      // ICMov copies a memory operand through RBX. A used assignment
-      // reads its source again, even when only the low byte was stored.
-      if (value.node.code==IC_IMM_I64)
-        ICStoreImmediate(out,target.type,base,value.node,used);
-      else {
-        const uint8_t src=value.reg?value.reg:value.ready?3:0;
-        if (src==3) value.Load(out,src);
-        out.Memory(CMemOp::Store,target.type,base,16,0,0,src);
-        if (used && value.ready) value.Load(out,0);
-      }
+      ICStoreOperand(out,target.type,base,value,used);
       if (reg)
         ICRegIncDec(out,address,reg,false,false);
       else if (address.data==1)

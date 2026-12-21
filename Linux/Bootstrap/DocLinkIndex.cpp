@@ -127,8 +127,9 @@ static void NativeRecords(const std::string &path,CDocConstants &constants,
   if (!in)
     throw std::runtime_error("Could not open "+path);
   static const std::regex record(
-      R"(^(?:struct|union)\s+(?:(?:\[\[.*?\]\]|alignas\([^)]+\)|)"
-      R"(__attribute__\(\(packed\)\))\s+)*(C\w+)\s*(\{.*)?$)");
+      R"(^(?:struct|union|class)\s+(?:(?:\[\[.*?\]\]|alignas\([^)]+\)|)"
+      R"(__attribute__\(\(packed\)\))\s+)*(C\w+)\s*)"
+      R"((?::\s*(?:(?:public|protected|private)\s+)?C\w+\s*)?(\{.*)?$)");
   bool block=false;
   std::string row,name;
   unsigned start=0;

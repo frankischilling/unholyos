@@ -518,6 +518,15 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:COptReg","Compiler/CompilerA.HH.Z");
   verify_source("MN:OptStorePointer","Compiler/OptPass6.UCPP");
   verify_source("MN:ICPointerUpdate","Compiler/BackA.UCPP");
+  verify_source("MN:ICPointerImm","Compiler/BackA.UCPP");
+  verify_source("MN:ICStoreOperand","Compiler/BackC.UCPP");
+  for (const char *name:{"CStoreOperand","CTraceImage","CCodeOut"})
+    verify_source(std::string("MN:")+name,"Compiler/CompilerB.UHPP");
+  verify_source("MN:CLexBuffer","Compiler/Lex.UHPP");
+  for (const char *name:{"CMemLock","CYieldLock","CDiskLock"})
+    verify_source(std::string("MN:")+name,"Kernel/KernelB.UHPP");
+  for (const char *name:{"CDocLock","CDocOut"})
+    verify_source(std::string("MN:")+name,"Adam/DolDoc/DolDoc.UHPP");
   verify_source("MN:ICAssignCpp","Compiler/BackC.UCPP");
   verify_source("MN:ICAssignHC","Compiler/BackC.asm");
   for (const char *name:{"ICFPointer","ICFLoadPointer","ICFPointerAssign","ICFUpdate","ICFOpEquCpp"})
