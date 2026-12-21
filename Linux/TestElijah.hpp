@@ -6,6 +6,8 @@ static void VerifyElijah(CCharacterGraphicsTest &test)
   test.cmd(R"(ExeFile("::/Apps/Elijah/Run.HC");)");
   test.wait_text("ELIJAH-1.5M",450);
   test.wait_text("User>");
+  test.cmd("/simd avx2");
+  test.wait_text("AVX2 unavailable");
   test.cmd("/len 8");
   test.wait_text("[max_toks=8]");
   test.cmd("/temp 0");

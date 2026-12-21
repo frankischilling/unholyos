@@ -10,6 +10,9 @@ $FG,2$ExeFile("::/Apps/Elijah/Run.HC");$FG$
 Type a prompt at User> and press Enter. Use /help for chat commands,
 /reset to clear the conversation, and /quit to return to HolyC.
 
+The launcher uses SSE2 or scalar inference. Elijah's optional AVX
+backends are disabled here because AVX2 can fault during generation.
+
 Elijah by veriepicc, distributed under the Unlicense.
 https://github.com/veriepicc/Elijah/tree/8fdcf9be524ff8a5139bae72c1f1161e79f909fc
 The inference sources and assets in Apps/Elijah are from that revision.
