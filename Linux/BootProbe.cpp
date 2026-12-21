@@ -58,16 +58,18 @@ static consteval uint64_t BootSourcesHash()
   return BootFileHash(14695981039346656037ULL,text,sizeof(inputs));
 }
 
-static void BootSourcesRead(const CDrv &dv)
+static bool BootSourcesRead(const CDrv &dv)
 {
   size_t size;
   auto *src=FileRead(dv,"/Linux/ProbeSources.BIN",size,adam_task->data_heap);
-  if (src && size==sizeof(inputs) &&
-      BootFileHash(14695981039346656037ULL,src,size)==BootSourcesHash())
+  const bool valid=src && size==sizeof(inputs) &&
+      BootFileHash(14695981039346656037ULL,src,size)==BootSourcesHash();
+  if (valid)
     MemCpy(&inputs,src,size);
   else
     BootSerialReport("Missing or invalid compiler probe inputs\r\n");
   Free(src);
+  return valid;
 }
 
 [[gnu::noinline]] static size_t BootHolyCPath(char *path,const char *stem)
@@ -123,7 +125,7 @@ static void BootProbeGroup(const CDrv &dv,const char *&group,const char *end)
 static void BootAOTProgramsReport(const CDrv &dv)
 {
   size_t size;
-  auto *list=BootProbeListRead(dv,"/Linux/ProbeAOT.LST",size);
+  auto *list=BootProbeListRead(dv,inputs.path_probe_aot,size);
   if (!list)
     return;
   // Blank lines separate each compiled list and its source fallback.
@@ -358,7 +360,7 @@ static uint64_t BootLexHash(const char *src, int64_t flags,
 static void BootLexReport(const CDrv &dv)
 {
   size_t size;
-  auto *src = FileRead(dv, "/LexProbe.HC", size, adam_task->data_heap);
+  auto *src = FileRead(dv, inputs.path_lex_probe, size, adam_task->data_heap);
   if (!src)
     return;
   constexpr char flags_source[] = "@A .7 '..' #\\\n// Comment\r\nP\x1F"
@@ -376,14 +378,14 @@ static void BootDirectiveReport(const CDrv &dv)
 {
   size_t size;
   auto *heap = adam_task->data_heap;
-  auto *src = FileRead(dv, "/LexDirectives.HC", size, heap);
+  auto *src = FileRead(dv, inputs.path_lex_directives, size, heap);
   if (!src)
     return;
   if (!AsmHashLoad()) {
     Free(src);
     return;
   }
-  auto *name = FileNameAbs("/LexDirectives.HC", *adam_task);
+  auto *name = FileNameAbs(inputs.path_lex_directives, *adam_task);
   auto *nested = FileNameAbs("/LexNested.HH", *adam_task);
   auto *guide = FileNameAbs("LexGuide.DD.Z", *adam_task);
   uint64_t nested_arg = reinterpret_cast<uintptr_t>(nested);
@@ -489,7 +491,7 @@ static void BootExpressionReport(const CDrv &dv)
 {
   auto *heap = adam_task->data_heap;
   size_t size;
-  auto *src = FileRead(dv, "/ExpressionProbe.HC", size, heap);
+  auto *src = FileRead(dv, inputs.path_expression_probe, size, heap);
   if (!src)
     return;
   const CBootCompilerHeaps before;
@@ -515,7 +517,7 @@ static void BootExpressionReport(const CDrv &dv)
     CCmpCtrl cc;
     CLexFile file;
     LexSourceInit(cc, file, reinterpret_cast<const char *>(src), 0,
-                  "/ExpressionProbe.HC", table);
+                  inputs.path_expression_probe, table);
     hash = 14695981039346656037ULL;
     while (Lex(cc) != TK_EOF) {
       CRawType type;
@@ -536,7 +538,7 @@ static void BootExpressionReport(const CDrv &dv)
       ++count;
     }
     LexSourceDel(cc);
-    LexSourceInit(cc, file, inputs.bad_expression, 0, "/ExpressionProbe.HC", table);
+    LexSourceInit(cc, file, inputs.bad_expression, 0, inputs.path_expression_probe, table);
     Lex(cc);
     CRawType type;
     auto *invalid = LexExpression2Bin(cc, type);
@@ -587,7 +589,7 @@ static void BootFunctionReport(const CDrv &dv)
 {
   auto *heap = adam_task->data_heap;
   size_t size;
-  auto *src = FileRead(dv, "/FunctionProbe.HC", size, heap);
+  auto *src = FileRead(dv, inputs.path_function_probe, size, heap);
   if (!src)
     return;
   const CBootCompilerHeaps before;
@@ -601,7 +603,7 @@ static void BootFunctionReport(const CDrv &dv)
     CCmpCtrl cc;
     CLexFile file;
     LexSourceInit(cc, file, reinterpret_cast<const char *>(src), 0,
-                  "/FunctionProbe.HC", table);
+                  inputs.path_function_probe, table);
     hash = 14695981039346656037ULL;
     CCmpState state{cc};
     for (Lex(state); cc.token != TK_EOF;) {
@@ -713,7 +715,7 @@ static void BootTimeClockReport(const CDrv &dvd)
   CRedSeaDirEntry entry;
   size_t prefix;
   if (!MountedDrive('B') ||
-      !RedSeaFileLookup(dvd,"/TimeClockProbe.HC",false,false,entry,prefix))
+      !RedSeaFileLookup(dvd,inputs.path_time_clock_probe,false,false,entry,prefix))
     return;
   auto *task=CurrentTask();
   auto *saved_dir=DirCurCpp(task,task);
@@ -721,7 +723,7 @@ static void BootTimeClockReport(const CDrv &dvd)
   if (saved_dir && home) {
     auto *saved_home=blkdev.home_dir;
     blkdev.home_dir=home;
-    BootFileProgramReport(dvd,"/TimeClockProbe.HC");
+    BootFileProgramReport(dvd,inputs.path_time_clock_probe);
     blkdev.home_dir=saved_home;
     CdCpp(saved_dir,false);
   }
@@ -731,14 +733,14 @@ static void BootTimeClockReport(const CDrv &dvd)
 
 static void BootRasterReport(const CDrv &dv)
 {
-  const auto raster=BootFileProgramReport(dv, "/RasterProbe.HC");
+  const auto raster=BootFileProgramReport(dv, inputs.path_raster_probe);
   if (!raster.okay)
     return;
   if (auto *ram = MountedDrive('B'))
     BootGuestFileReport(*ram, "/RasterProbe.GR.Z");
-  BootProbeList(dv,"/Linux/ProbeRaster.LST",false);
+  BootProbeList(dv,inputs.path_probe_raster,false);
   BootHexLine("raster context ",reinterpret_cast<uintptr_t>(gr.dc->body));
-  BootFileProgramReport(dv, "/Lines.HC");
+  BootFileProgramReport(dv, inputs.path_lines);
 }
 
 static void BootDepthAllocReport()
@@ -767,7 +769,7 @@ static void BootGridReport(const CDrv &dv)
 {
   auto draw = gr.fp_draw_ms;
   auto grid = ms_grid;
-  if (!BootFileOkay(dv, "/Grid.HC") || gr.fp_draw_ms != draw)
+  if (!BootFileOkay(dv, inputs.path_grid) || gr.fp_draw_ms != draw)
     return;
   auto *before = reinterpret_cast<const uint8_t *>(&grid);
   auto *after = reinterpret_cast<const uint8_t *>(&ms_grid);
@@ -779,7 +781,7 @@ static void BootGridReport(const CDrv &dv)
 
 static void BootTryReport(const CDrv &dvd, CTask &task)
 {
-  if (!BootFileOkay(dvd, "/TryProbe.HC"))
+  if (!BootFileOkay(dvd, inputs.path_try_probe))
     return;
   auto invalid = ExePutS(inputs.bad_try, nullptr, 0);
   if (!invalid.okay && !invalid.exception)
@@ -788,7 +790,7 @@ static void BootTryReport(const CDrv &dvd, CTask &task)
   if (!ram)
     return;
   constexpr const char *path = "/TryProbe.BIN.Z";
-  if (!BootCompileModule("/TryProbe.HC",path))
+  if (!BootCompileModule(inputs.path_try_probe,path))
     return;
   BootProgramStart(path);
   auto *mod = Load(*ram, path, task, LDF_JUST_LOAD);
@@ -846,7 +848,7 @@ static void BootISOReport(const CDrv &dv)
   CRedSeaDirEntry entry;
   size_t prefix;
   auto *source = MountedDrive('B');
-  if (!source || !RedSeaFileLookup(dv, "/RedSeaISOProbe.HC", false, false,
+  if (!source || !RedSeaFileLookup(dv, inputs.path_red_sea_isoprobe, false, false,
                                   entry, prefix))
     return;
 
@@ -856,7 +858,7 @@ static void BootISOReport(const CDrv &dv)
   bd->max_blk = dv.size + source->size + 1024 - 1;
   if (BlkDevAddCpp(bd, INT64_MIN, false, true) != 1)
     return;
-  auto run = BootFileProgramReport(dv, "/RedSeaISOProbe.HC");
+  auto run = BootFileProgramReport(dv, inputs.path_red_sea_isoprobe);
   if (auto *ram = MountedDrive('A'); ram && run.okay) {
     BootGuestFileReport(*ram, "/GuestBuild.ISO.C");
     BootGuestFileReport(*ram, "/GuestData.ISO.C");
@@ -865,11 +867,11 @@ static void BootISOReport(const CDrv &dv)
 
 static void BootStreamReport(const CDrv &dv)
 {
-  auto run = BootFileProgramReport(dv, "/StreamProbe.HC");
+  auto run = BootFileProgramReport(dv, inputs.path_stream_probe);
   if (!run.okay)
     return;
   BootHexLine("source file result ",run.value);
-  auto format = BootFileProgramReport(dv,"/Linux/StreamErrorSetup.HC");
+  auto format = BootFileProgramReport(dv,inputs.path_stream_error_setup);
   auto *cc_head = reinterpret_cast<CCmpCtrl *>(&adam_task->next_cc);
   auto *except_head = reinterpret_cast<CExcept *>(&adam_task->next_except);
   const CBootCompilerHeaps before;
@@ -925,7 +927,7 @@ static void BootStreamReport(const CDrv &dv)
 
 static void BootMemoryReport(const CDrv &dv)
 {
-  if (!BootFileOkay(dv, "/MemoryProbe.HC"))
+  if (!BootFileOkay(dv, inputs.path_memory_probe))
     return;
   auto flag = sys_var_init_flag, value = sys_var_init_val;
   sys_var_init_flag = 1;
@@ -955,12 +957,12 @@ static void BootMemoryReport(const CDrv &dv)
 
 static void BootAggregateReport(const CDrv &dv)
 {
-  if (!BootFileOkay(dv, "/AggregateProbe.HC"))
+  if (!BootFileOkay(dv, inputs.path_aggregate_probe))
     return;
   auto flag = sys_var_init_flag, value = sys_var_init_val;
   sys_var_init_flag = 1;
   sys_var_init_val = 0xA5;
-  auto init = BootFileProgramReport(dv,"/Linux/AggregateFillProbe.HC");
+  auto init = BootFileProgramReport(dv,inputs.path_aggregate_fill_probe);
   sys_var_init_flag = flag;
   sys_var_init_val = value;
   auto fwd = ExePutS(inputs.forward_partial, nullptr, 0);
@@ -998,9 +1000,9 @@ static void BootAggregateReport(const CDrv &dv)
 
 static void BootClassRecordsReport(const CDrv &dv)
 {
-  if (!BootFileOkay(dv, "/ClassRecordsProbe.HC"))
+  if (!BootFileOkay(dv, inputs.path_class_records_probe))
     return;
-  BootProbeList(dv,"/Linux/ProbeClasses.LST",false);
+  BootProbeList(dv,inputs.path_probe_classes,false);
   constexpr auto *name = "CClassRecordsNativeRetry";
   auto *table = adam_task->hash_table;
   uint64_t checks = 0;
@@ -1067,7 +1069,7 @@ static void BootClassRecordsReport(const CDrv &dv)
 
 static void BootCompoundReport(const CDrv &dv)
 {
-  if (!BootFileOkay(dv, "/CompoundProbe.HC"))
+  if (!BootFileOkay(dv, inputs.path_compound_probe))
     return;
   const CBootCompilerHeaps before;
   auto invalid = ExePutS(inputs.bad_compound, nullptr, 0);
@@ -1113,7 +1115,7 @@ static void BootExportGroup(const char *&p,const char *end)
 static void BootCmpReport(const CDrv &dvd, CTask &task)
 {
   auto *ram = MountedDrive('B');
-  if (!ram || !BootFileOkay(dvd, "/CmpProbeRunner.HC"))
+  if (!ram || !BootFileOkay(dvd, inputs.path_cmp_probe_runner))
     return;
   auto *file = HashFind("CmpProbeResult", task.hash_table, HTG_TYPE_MASK);
   auto *rejected = HashFind("CmpStaleExport", task.hash_table, HTG_TYPE_MASK);
@@ -1138,7 +1140,7 @@ static void BootCmpReport(const CDrv &dvd, CTask &task)
 static void BootImportReport(const CDrv &dvd, CTask &task)
 {
   auto *ram = MountedDrive('B');
-  if (!ram || !BootFileOkay(dvd, "/ImportBuild.HC"))
+  if (!ram || !BootFileOkay(dvd, inputs.path_import_build))
     return;
   auto *caller = Load(*ram, "/ImportCaller.BIN.Z", task, LDF_JUST_LOAD);
   if (!caller || !BootPendingImport(task, "/ImportCaller", "NativeLinkAdd") ||
@@ -1158,13 +1160,13 @@ static void BootImportReport(const CDrv &dvd, CTask &task)
   if (entry && date == *reinterpret_cast<const uint64_t *>(
                            reinterpret_cast<const CHashExport *>(entry)->val))
     BootSerialReport("AOT system alias matched\r\n");
-  auto declarations = BootFileProgramReport(dvd,"/Linux/LateImportDecls.HC");
+  auto declarations = BootFileProgramReport(dvd,inputs.path_late_import_decls);
   if (!declarations.okay)
     return;
   auto *late = Load(*ram, "/ImportLate.BIN.Z", task, LDF_JUST_LOAD);
   if (!late || !BootPendingImport(task, "/ImportLate", "NativeLateFn") ||
       !BootPendingImport(task, "/ImportLate", "NativeLateData") ||
-      !BootFileOkay(dvd, "/ImportExtern.HC") ||
+      !BootFileOkay(dvd, inputs.path_import_extern) ||
       HashSingleTableFind("NativeLateFn", task.hash_table,
                           HTT_IMPORT_SYS_SYM) ||
       HashSingleTableFind("NativeLateData", task.hash_table,
@@ -1183,9 +1185,9 @@ static void BootImportReport(const CDrv &dvd, CTask &task)
 static void BootAsmReport(const CDrv &dvd, CTask &task)
 {
   auto *ram = MountedDrive('B');
-  if (!ram || !BootFileOkay(dvd, "/AsmBuild.HC"))
+  if (!ram || !BootFileOkay(dvd, inputs.path_asm_build))
     return;
-  BootProbeList(dvd,"/Linux/ProbeAsm.LST",false);
+  BootProbeList(dvd,inputs.path_probe_asm,false);
   auto goto_missing = ExePutS(inputs.missing_label, nullptr, 0);
   auto goto_duplicate = ExePutS(
       inputs.duplicate_label, nullptr, 0);
@@ -1287,13 +1289,13 @@ static bool BootAsmBranchCheck(const CTask &task)
 static void BootAsmBranchReport(const CDrv &dvd, CTask &task)
 {
   auto *ram = MountedDrive('B');
-  if (!ram || !BootFileOkay(dvd, "/AsmBranchProbe.HC") ||
+  if (!ram || !BootFileOkay(dvd, inputs.path_asm_branch_probe) ||
       !BootAsmBranchCheck(task))
     return;
   BootSerialReport("JIT branch values and bytes matched\r\n");
 
-  auto forward = BootFileProgramReport(dvd,"/Linux/ShortJumpForward.HC");
-  auto backward = BootFileProgramReport(dvd,"/Linux/ShortJumpBackward.HC");
+  auto forward = BootFileProgramReport(dvd,inputs.path_short_jump_forward);
+  auto backward = BootFileProgramReport(dvd,inputs.path_short_jump_backward);
   if (forward.parse_error && backward.parse_error &&
       !HashFind("_BRANCH_FAR_FORWARD", task.hash_table, HTT_EXPORT_SYS_SYM) &&
       !HashFind("_BRANCH_FAR_BACKWARD", task.hash_table, HTT_EXPORT_SYS_SYM))
@@ -1345,7 +1347,7 @@ static CDrv *BootCompileRunReport(const CDrv &dvd,const char *source,const char 
 static void BootSchedulerReport(const CDrv &dvd)
 {
   constexpr const char *path="/SchedulerProbe.BIN.Z";
-  auto *ram=BootCompileRunReport(dvd,"/SchedulerProbe.HC",path);
+  auto *ram=BootCompileRunReport(dvd,inputs.path_scheduler_probe,path);
   if (!ram)
     return;
   SleepCpp(2 * DYING_JIFFIES + 10);
@@ -1364,16 +1366,16 @@ static void BootSchedulerReport(const CDrv &dvd)
 static void BootJobReport(const CDrv &dvd)
 {
   constexpr const char *path="/JobProbe.BIN.Z";
-  if (auto *ram=BootCompileRunReport(dvd,"/JobProbe.HC",path))
+  if (auto *ram=BootCompileRunReport(dvd,inputs.path_job_probe,path))
     BootGuestFileReport(*ram, path);
 }
 
 static void BootKeyboardReport(const CDrv &dvd)
 {
-  BootFileProgramReport(dvd, "/KeyboardProbe.HC");
+  BootFileProgramReport(dvd, inputs.path_keyboard_probe);
   auto level = SYS_RUN_LEVEL;
   SYS_RUN_LEVEL |= RLF_DOC;
-  BootFileProgramReport(dvd, "/MsgLoop.HC");
+  BootFileProgramReport(dvd, inputs.path_msg_loop);
   SYS_RUN_LEVEL = level;
 }
 
@@ -1382,7 +1384,7 @@ static void BootAsmListingReport(const CDrv &dvd, CTask &task)
   auto *ram = MountedDrive('B');
   if (!ram)
     return;
-  constexpr const char *path = "/AsmListingProbe.HC";
+  constexpr const char *path = inputs.path_asm_listing_probe;
   size_t size;
   auto *src = FileRead(dvd, path, size, task.data_heap);
   if (!src)
@@ -1422,18 +1424,18 @@ static void BootFixedAsmReport(const CDrv &dvd, CTask &task)
   size_t prefix;
   constexpr uint8_t payload[]{0xB8, 42, 0, 0, 0, 0xC3};
   if (!ram ||
-      !RedSeaFileLookup(dvd, "/FixedAsm.HC", false, false, fixture, prefix) ||
+      !RedSeaFileLookup(dvd, inputs.path_fixed_asm, false, false, fixture, prefix) ||
       !RedSeaFileWrite(*ram, "/FixedPayload.BIN", payload, sizeof(payload), 0,
                        0) ||
-      !BootFileOkay(dvd, "/FixedAsm.HC"))
+      !BootFileOkay(dvd, inputs.path_fixed_asm))
     return;
 
   auto symbol = [&](const char *name) {
     return reinterpret_cast<const CHashExport *>(
         HashFind(name, task.hash_table, HTT_EXPORT_SYS_SYM));
   };
-  auto missing = BootFileProgramReport(dvd,"/Linux/BinFileMissing.HC");
-  auto malformed = BootFileProgramReport(dvd,"/Linux/BinFileMalformed.HC");
+  auto missing = BootFileProgramReport(dvd,inputs.path_bin_file_missing);
+  auto malformed = BootFileProgramReport(dvd,inputs.path_bin_file_malformed);
   auto *empty = symbol("_FIXED_ASM_MISSING");
   if (missing.okay && malformed.parse_error && !symbol("_FIXED_ASM_BAD_FILE") &&
       empty && *reinterpret_cast<const uint8_t *>(empty->val) == 0xC3)
@@ -1461,7 +1463,7 @@ static void BootFixedAsmReport(const CDrv &dvd, CTask &task)
   auto *src = MStrPrintCpp(
       "#define FIXED_IMAGE_ORG 0x%X\n#include \"::/FixedImage.HC\"\n", 1,
       &address);
-  bool wrote = src && RedSeaFileWrite(*ram, "/FixedImageBuild.HC",
+  bool wrote = src && RedSeaFileWrite(*ram, inputs.path_fixed_image_build,
                                       reinterpret_cast<const uint8_t *>(src),
                                       StrLen(src), 0, 0);
   Free(src);
@@ -1509,7 +1511,7 @@ static void BootFixedAsmReport(const CDrv &dvd, CTask &task)
 static void BootSwitchReport(const CDrv &dvd, CTask &task)
 {
   auto *ram = MountedDrive('B');
-  if (!ram || !BootFileOkay(dvd, "/SwitchBuild.HC"))
+  if (!ram || !BootFileOkay(dvd, inputs.path_switch_build))
     return;
   BootFileProgramsReport(dvd,"NullCase\0SubSwitch\0SwitchProbe\0");
   auto dup = ExePutS(
@@ -1653,11 +1655,12 @@ void BootProbe()
   auto &task=*adam_task;
   if (task.cur_dv) {
     const auto &dvd=*task.cur_dv;
-    BootSourcesRead(dvd);
+    if (!BootSourcesRead(dvd))
+      return;
     // Keep raw fixture traces out of Adam's terminal.
     const auto was_raw=RawCpp(true);
     const auto doc_level=SYS_RUN_LEVEL&RLF_DOC;
-    const bool full_screen=FileFindCpp("/RasterProbe.HC",nullptr,FUF_JUST_FILES);
+    const bool full_screen=FileFindCpp(inputs.path_raster_probe,nullptr,FUF_JUST_FILES);
     // The pre-DolDoc fixtures use a user task's starting directory.
     auto *home=full_screen ? DirContextNewCpp("/Home",false,false,true) : nullptr;
     const auto left=task.win_left,right=task.win_right;
@@ -1673,12 +1676,12 @@ void BootProbe()
                             0x50000000,false);
     // The private boot programs share a project prelude. Drop its macro
     // before Adam hands the terminal to interactive programs.
-    BootFileProgramReport(dvd,"/Linux/ProbeProject.HC");
+    BootFileProgramReport(dvd,inputs.path_probe_project);
     auto *project=HashSingleTableFind("Cmp",task.hash_table,HTT_DEFINE_STR);
     size_t groups_size;
-    auto *groups=BootProbeListRead(dvd,"/Linux/ProbeGroups.LST",groups_size);
+    auto *groups=BootProbeListRead(dvd,inputs.path_probe_groups,groups_size);
     const char *group=groups,*groups_end=groups?groups+groups_size:nullptr;
-    BootProbeList(dvd,"/Linux/ProbeFiles.LST",false);
+    BootProbeList(dvd,inputs.path_probe_files,false);
     BootAOTProgramsReport(dvd);
     BootProbeGroup(dvd,group,groups_end);
     BootLateImportReport(dvd, task);
@@ -1686,11 +1689,11 @@ void BootProbe()
     BootNativeImportReport(dvd, task);
     BootProbeGroup(dvd,group,groups_end);
     if (MountedDrive('C')) {
-      BootFileProgramReport(dvd,"/AtaPartitionsProbe.HC");
-      BootFileProgramReport(dvd,"/Fat32ReadProbe.HC");
-      if (BootFileOkay(dvd,"/AtaWriteProbe.HC"))
+      BootFileProgramReport(dvd,inputs.path_ata_partitions_probe);
+      BootFileProgramReport(dvd,inputs.path_fat32_read_probe);
+      if (BootFileOkay(dvd,inputs.path_ata_write_probe))
         BootATAByteReport(*MountedDrive('C'));
-      BootProbeList(dvd,"/Linux/ProbeStorage.LST",false);
+      BootProbeList(dvd,inputs.path_probe_storage,false);
     }
     BootProbeGroup(dvd,group,groups_end);
     BootStartupReport(dvd);
@@ -1699,16 +1702,16 @@ void BootProbe()
     BootDocLexReport(dvd);
     BootExpressionReport(dvd);
     BootFunctionReport(dvd);
-    BootFileProgramReport(dvd, "/Print.HC");
-    BootPrintReport(dvd, "/PrintSourceProbe.HC");
+    BootFileProgramReport(dvd, inputs.path_print);
+    BootPrintReport(dvd, inputs.path_print_source_probe);
     BootStreamReport(dvd);
     BootMemoryReport(dvd);
-    BootFileProgramReport(dvd, "/SubIntAccess.HC");
+    BootFileProgramReport(dvd, inputs.path_sub_int_access);
     BootAggregateReport(dvd);
     BootCompoundReport(dvd);
     BootModuleReport(dvd, task);
     size_t export_size;
-    auto *exports=BootProbeListRead(dvd,"/Linux/ProbeExports.LST",export_size);
+    auto *exports=BootProbeListRead(dvd,inputs.path_probe_exports,export_size);
     const char *next=exports,*end=exports?exports+export_size:nullptr;
     BootExportGroup(next,end);
     auto *hash_caller =
@@ -1726,21 +1729,21 @@ void BootProbe()
     }
     BootExportGroup(next,end);
     Free(exports);
-    BootProbeList(dvd,"/Linux/ProbeRecords.LST",true);
+    BootProbeList(dvd,inputs.path_probe_records,true);
     if (HashFind("VarInitStringCheck", task.hash_table, HTT_EXPORT_SYS_SYM) &&
         HashFind("var_init_rows", task.hash_table, HTT_EXPORT_SYS_SYM))
       BootSerialReport("AOT default exports\r\n");
-    BootStagedLoadReport(dvd, "/LoadApiProbe.HC",
+    BootStagedLoadReport(dvd, inputs.path_load_api_probe,
                          "::/LoadApiConsumer.BIN", "B:/LoadApiConsumer.BIN",
                          "UnholyOS: Load API input bytes verified\r\n");
-    BootStagedLoadReport(dvd, "/LoadPass2Probe.HC",
+    BootStagedLoadReport(dvd, inputs.path_load_pass2_probe,
                          "::/LateImportConsumer.BIN",
                          "B:/LateImportConsumer.BIN",
                          "UnholyOS: LoadPass2 input bytes verified\r\n");
-    BootSourceModuleReport(dvd, task, "/AssertWarningProbe.HC");
+    BootSourceModuleReport(dvd, task, inputs.path_assert_warning_probe);
     BootProbeGroup(dvd,group,groups_end);
     BootClassRecordsReport(dvd);
-    BootSourceModuleReport(dvd, task, "/LastClassProbe.HC");
+    BootSourceModuleReport(dvd, task, inputs.path_last_class_probe);
     BootCmpReport(dvd, task);
     BootImportReport(dvd, task);
     BootAsmReport(dvd, task);
@@ -1750,7 +1753,7 @@ void BootProbe()
     BootJobReport(dvd);
     BootKeyboardReport(dvd);
     BootProbeGroup(dvd,group,groups_end);
-    if (BootFileOkay(dvd, "/DCProbe.HC"))
+    if (BootFileOkay(dvd, inputs.path_dcprobe))
       if (auto *ram = MountedDrive('B'))
         BootGuestFileReport(*ram, "/DCProbe.GR.Z");
     BootProbeGroup(dvd,group,groups_end);
@@ -1758,11 +1761,11 @@ void BootProbe()
     if (full_screen)
       BootDepthAllocReport();
     BootProbeGroup(dvd,group,groups_end);
-    BootProbeList(dvd,"/Linux/ProbeFunctions.LST",true);
+    BootProbeList(dvd,inputs.path_probe_functions,true);
     BootGridReport(dvd);
     BootProbeGroup(dvd,group,groups_end);
-    BootProbeList(dvd,"/Linux/ProbeModules.LST",true);
-    if (BootFileOkay(dvd, "/FifoProbe.HC")) {
+    BootProbeList(dvd,inputs.path_probe_modules,true);
+    if (BootFileOkay(dvd, inputs.path_fifo_probe)) {
       auto *fun = reinterpret_cast<CHashFun *>(
           HashFind("FifoProbe", task.hash_table, HTT_FUN));
       auto *heap = task.data_heap;
@@ -1774,14 +1777,14 @@ void BootProbe()
       BootHexLine("FIFO heap cleanup ",okay);
     }
     BootTimeClockReport(dvd);
-    BootFileProgramReport(dvd, "/FileOperationsProbe.HC");
+    BootFileProgramReport(dvd, inputs.path_file_operations_probe);
     {
       auto run_level = SYS_RUN_LEVEL;
       SYS_RUN_LEVEL |= RLF_DOC;
       BootProbeGroup(dvd,group,groups_end);
       SYS_RUN_LEVEL = run_level;
     }
-    if (BootFileOkay(dvd, "/DocCallback.HC")) {
+    if (BootFileOkay(dvd, inputs.path_doc_callback)) {
       auto thrown = ExePutS(inputs.callback_throw, nullptr, 0);
       auto cleanup = ExePutS(inputs.callback_check, nullptr, 0);
       BootHexLine("document callback propagation ",
@@ -1791,17 +1794,17 @@ void BootProbe()
     BootTryReport(dvd, task);
     BootProbeGroup(dvd,group,groups_end);
     Free(groups);
-    if (BootFileOkay(dvd,"/FontTextProbe.HC")) {
+    if (BootFileOkay(dvd,inputs.path_font_text_probe)) {
       auto glyph=text.font[255];
-      BootFileProgramReport(dvd,"/Demo/ExtChars.HC");
+      BootFileProgramReport(dvd,inputs.path_ext_chars);
       BootHexLine("extended character glyph ",text.font[255]);
       text.font[255]=glyph;
     }
     BootSoundReport(dvd, task);
-    BootFileProgramReport(dvd, "/DateOffsetProbe.HC");
-    if (BootFileOkay(dvd,"/PromptProbe.HC"))
-      BootFileProgramReport(dvd,"/Demo/Prompt.HC");
-    BootFileProgramReport(dvd, "/AsmListingScope.HC");
+    BootFileProgramReport(dvd, inputs.path_date_offset_probe);
+    if (BootFileOkay(dvd,inputs.path_prompt_probe))
+      BootFileProgramReport(dvd,inputs.path_prompt);
+    BootFileProgramReport(dvd, inputs.path_asm_listing_scope);
     BootFixedAsmReport(dvd, task);
     BootSwitchReport(dvd, task);
     BootISOReport(dvd);

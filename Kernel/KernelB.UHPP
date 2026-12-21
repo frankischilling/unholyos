@@ -963,7 +963,8 @@ bool FAT32FilesFind(CDrv &dv, CDiskLock &lock, uint64_t clus, const char *direct
 bool FAT32StreamExtent(const CFile &f,uint64_t end);
 bool FAT32StreamPrepare(CFile &f, const char *path, int64_t cnt);
 bool FAT32StreamCommit(CFile &f, const char *path);
-bool FAT32StreamEnsure(CFile &f, uint64_t blocks, bool grow);
+uint64_t FAT32ProtectedAlloc(CDrv &dv,uint32_t tail,uint64_t count,bool contiguous);
+bool FAT32StreamEnsure(CFile &f,uint64_t blocks,bool grow,uint64_t *error=nullptr);
 // The caller holds the drive lock while walking links in cur_fat_blk.
 uint64_t FAT32ClusNumNext(CDrv &dv, int64_t &c, int64_t cnt);
 uint64_t FAT32StreamCluster(CFile &f, uint64_t index, int64_t &clus, bool read);
@@ -977,7 +978,7 @@ uint64_t FAT32FileWrite(CDrv &dv,const char *path,const uint8_t *data,
                          size_t size,uint64_t date,uint16_t attr);
 bool FAT32MkDir(CDrv &dv,const char *path,int64_t entry_cnt=0,uint64_t parent=INVALID_CLUS);
 int64_t FAT32FilesDel(CDrv &dv,const char *cur_dir,const char *mask,
-                      uint64_t flags,bool del_dir,bool print_msg);
+                      uint64_t flags,bool del_dir,bool print_msg,uint64_t *error=nullptr);
 inline bool ReadableFS(const CDrv &dv)
 {
   return dv.fs_type==FSt_REDSEA || dv.fs_type==FSt_FAT32 ||
@@ -1022,6 +1023,7 @@ bool FsFileLookup(const CDrv &dv, const char *path, bool alternate,
                    bool scan_parents, CRedSeaDirEntry &entry, size_t &prefix);
 uint64_t RedSeaAllocClus(const CDrv &dv, uint64_t blocks, bool dvd_align=false);
 uint64_t RedSeaProtectedWrite(CDrv &dv,const char *dir,const char *name,size_t size);
+uint64_t RedSeaProtectedAlloc(CDrv &dv,int64_t cnt);
 CDrv *PathDrive(const CTask &task, char letter);
 uint64_t RedSeaFileWrite(CDrv &dv, const char *path, const uint8_t *data,
                          size_t size, uint64_t date, uint16_t attr);
@@ -1031,7 +1033,7 @@ bool RedSeaStreamCommit(CDrv &dv, const char *path, CDirEntry &de, bool new_file
 extern "C" int64_t FSizeCpp(CFile *f);
 CFile *FOpen(const char *filename,const char *flags,int64_t cnt,bool dvd_align);
 CFile *FOpenChecked(const char *filename,const char *flags,int64_t cnt,
-                    bool dvd_align,uint64_t &error);
+                    bool dvd_align,uint64_t &error,bool guest=false);
 extern "C" CFile *FOpenCpp(const char *filename, const char *flags, int64_t cnt);
 CFile *FOpenImageRead(const char *absolute,CDrv *backing);
 struct CImageMountUndo
@@ -1113,6 +1115,8 @@ bool IsDotExt(const char *name, char ext);
 extern "C" uint64_t FileAttrCpp(const char *name,uint64_t attr);
 bool CopySingleChecked(const char *f1,const char *f2,bool dvd_align,uint64_t &error);
 extern "C" uint64_t CopySingleCpp(const char *f1,const char *f2);
+int64_t DelChecked(const char *mask,uint8_t make_mask,uint8_t del_dir,
+                   uint8_t print_msg,uint64_t *error);
 extern "C" int64_t DelCpp(const char *mask, uint8_t make_mask,
                            uint8_t del_dir, uint8_t print_msg);
 extern "C" int64_t DelGuestCpp(const char *mask,uint8_t make_mask,
@@ -1175,7 +1179,7 @@ inline bool FsMkDir(CDrv &dv,const char *path,int64_t entry_cnt)
   return dv.fs_type==FSt_FAT32?FAT32MkDir(dv,path,entry_cnt):RedSeaMkDir(dv,path,entry_cnt);
 }
 int64_t RedSeaFilesDel(CDrv &dv, const char *cur_dir, const char *mask,
-                      uint64_t flags, bool del_dir, bool print_msg);
+                      uint64_t flags, bool del_dir, bool print_msg,uint64_t *error=nullptr);
 void QSortNative(void *base, int64_t count, size_t width,
                  int64_t (*compare)(const void *, const void *));
 void QSortI64Native(int64_t *base, int64_t count,

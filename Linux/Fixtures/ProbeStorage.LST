@@ -35,4 +35,5 @@ DskChkCycleProbe
 FatSectorCacheProbe
 FatSectorCacheNativeProbe
 Fat32WholeExtentProbe
+StreamOpenProbe
 Fat32ImageProbe

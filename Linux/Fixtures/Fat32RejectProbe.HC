@@ -1,6 +1,6 @@
 U0 Fat32RejectProbe()
 {
-  U8 *buf;
+  U8 *buf,*saved;
   CFile *f;
   CBlkDev *bd;
   I64 res=0,flags,error=0;
@@ -15,20 +15,36 @@ U0 Fat32RejectProbe()
   if (!(buf=FileRead("C:/SHORT.BIN"))) res|=4;
   Free(buf);
   bd=Let2Drv('C')->bd;
+  saved=DirCur;
   flags=bd->flags;
   bd->flags=(flags|BDF_READ_ONLY)&~BDF_READ_ONLY_OVERRIDE;
-  f=FOpen("C:/FRAG.BIN","w",2);
-  if (!f) res|=8;
-  FClose(f);
+  try {
+    f=FOpen("C:/FRAG.BIN","w",2);
+    if (f) {
+      f->flags=0;
+      FClose(f);
+    }
+  } catch {
+    if (Fs->except_ch=='BlkDev' && Fs->cur_dv==Let2Drv('C') &&
+        !StrCmp(Fs->cur_dir,"/") && FileFind("C:/FRAG.BIN")) res|=8;
+    Fs->catch_except=TRUE;
+  }
+  Cd(saved);
   try {
     FileWrite("C:/NEW.BIN","x",1);
   } catch {
     error=Fs->except_ch;
     Fs->catch_except=TRUE;
   }
-  if (error=='BlkDev' && !FileFind("C:/NEW.BIN") &&
-	!Del("C:/FRAG.BIN") && FileFind("C:/FRAG.BIN") &&
-	!DirMk("C:/NEW")) res|=16;
+  try {
+    Del("C:/FRAG.BIN");
+  } catch {
+    if (error=='BlkDev' && Fs->except_ch=='BlkDev' && !FileFind("C:/NEW.BIN") &&
+        FileFind("C:/FRAG.BIN") && !bd->owning_task && !DirMk("C:/NEW")) res|=16;
+    Fs->catch_except=TRUE;
+  }
+  Cd(saved);
+  Free(saved);
   bd->flags=flags;
   "FAT32 reject probe %02X\n",res;
 }

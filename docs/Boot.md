@@ -642,8 +642,9 @@ executed the unchanged source through `ExePutS` from a GDB-restored
 guest allocation. The image hash remained unchanged after both runs.
 
 The native-only `Fat32RejectProbe.HC` checks cycle, reserved/free-link,
-and short-chain rejection, plus write, deletion, and directory-creation
-refusal. It reports `FAT32 reject probe 1F` on the valid volume and
+and short-chain rejection. It catches `BlkDev` on replacement, file write
+and deletion, checks that the original file survives, and checks directory
+creation refusal. It reports `FAT32 reject probe 1F` on the valid volume and
 `FAT32 invalid geometry rejected` on the invalid volume. These malformed
 cases are intentionally not run through the pinned reader. The focused
 and full-suite commands use generated images and QEMU snapshots:
@@ -1675,10 +1676,10 @@ of the 185 intermediate instructions. It also checks the source entry
 mask and attaches a document starting with a tab to the lexer. The
 original DVD prints `Compiler data FF DONE`.
 
-The test DVDs carry the short HolyC inputs from `ProbeSources.inc` in
-`/Linux/ProbeSources.BIN`. The test kernel checks their size and hash
-before using them. Keeping those strings on the DVD leaves room for the
-kernel exports below the boot loader.
+The test DVDs store the short HolyC inputs and fixture paths from
+`ProbeSources.inc` in `/Linux/ProbeSources.BIN`. The test kernel checks
+the file size and hash before running the probes. Keeping those strings
+on the DVD leaves room for the kernel exports below the boot loader.
 
 The TempleOS 5.03 DVD has one exception. In its `_REP_OUT_U8` routine,
 the byte after the count load is `00`, followed by the register pops and

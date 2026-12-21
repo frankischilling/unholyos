@@ -5166,6 +5166,24 @@ null-returning open path, including the optical-image module. The FAT32
 cluster probe checks both read and write rejection, unchanged file
 contents and successful ordinary opens.
 
+On a write-protected RedSea or FAT32 drive, `DskCFile.HC::FOpen` can
+open an existing file with `w+` or prepare an empty file without allocating
+space. The first operation that writes to the device raises `BlkDev`.
+With `w`, replacing an existing file reaches that write in `DskCopy.HC::Del`.
+With a positive block count, creating a file can reach it in `ClusAlloc`.
+The caller sees the selected directory after either exception. An empty
+stream can fail on `FClose` instead. Its handle survives so the caller can
+retry. Native copy and image callers still check writability at open.
+
+The HolyC stream path keeps the pending RedSea bitmap or FAT links in
+`CDrv.cur_fat_blk` after a protected allocation fails. RedSea first checks
+for a free extent and raises `Drv` if none fits. A buffered FAT32 write
+can fill the current cluster before requesting another. Failure to grow
+leaves that buffer dirty and preserves the original file size and block
+position. [StreamOpenProbe.HC](../Linux/Fixtures/StreamOpenProbe.HC)
+checks those states against the disk sector on a RAM drive and a disposable
+ATA snapshot in `make test-fat-sector-cache`.
+
 FAT32 chain validation follows each link in order and checks for cycles with
 a moving checkpoint. `DskDrv.UCPP::DrvFATLoad` reads through the drive cache,
 as `DskDrv.HC::DrvFATBlkSet` does through `BlkRead`. Zero-filling a file
@@ -5210,7 +5228,11 @@ sector 511 in QEMU. The block probe also checks the exception tags,
 preservation of the caller's lock, and zero-block operations.
 
 `Del` in `DskCopy.UCPP` resolves a directory context and calls
-`RedSeaFilesDel` in `FileSysRedSea.UCPP`. The latter marks matching directory
+`RedSeaFilesDel` or `FAT32FilesDel`. Both match the mask and print the
+requested deletion message before attempting the directory write. A
+protected drive with no match returns zero. On the first matching entry,
+the HolyC call raises `BlkDev` after releasing the locks it acquired.
+`RedSeaFilesDel` in `FileSysRedSea.UCPP` marks matching directory
 entries deleted and releases their contiguous extents in the allocation
 bitmap. It excludes dot names, counts files only, and deletes directories
 only when requested. `DirMk` in `DskDirB.UCPP` supports preallocating directory
