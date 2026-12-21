@@ -1324,6 +1324,8 @@ bool EmitAddress(CCodeOut &out,const CIntermediateCode *code,
                  unsigned depth,unsigned stack_slots,uint8_t group=0);
 void EmitAssignResult(CCodeOut &out,const CIntermediateCode &node,
                       const CIntermediateCode &target,bool frame);
+bool ICFPointerAssign(CCodeOut &out,const CIntermediateCode *code,
+                      const CIntermediateCode &node,unsigned depth,unsigned slots);
 bool ICFOpEqu(CCodeOut &out,const CIntermediateCode *code,
               const CIntermediateCode &node,bool used,unsigned depth,unsigned slots);
 enum class CFloatResult { Discard, Value, Linked };
