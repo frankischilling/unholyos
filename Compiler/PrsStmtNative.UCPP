@@ -1098,15 +1098,22 @@ static bool PrsFun(CCmpState &state, CHashClass &type, char *name,
     HashDel(&symbol.hash);
     return false;
   }
-  if (fun->arg_cnt && 8 * fun->arg_cnt <= INT16_MAX &&
-      !(fun->cls.flags & FF_DOT_DOT_DOT))
-    fun->cls.flags |= FF_RET1;
   if (decl.mode < 0 && Lex(state) != '{') {
     HashDel(&symbol.hash);
     return false;
   }
   auto *table = cc.htc.glbl_hash_table;
   auto *local = HashSingleTableFind(name, table, HTT_FUN);
+  // PrsFunJoin applies the function modifiers only when it creates the
+  // record. ClassMemberLstDel resets the counts but leaves its flags set.
+  // Keep the old entry untouched until the new declaration can replace it.
+  if (decl.mode<0 || decl.mode==KW_EXTERN)
+    if (auto *forward=PrsFunForward(local))
+      fun->cls.flags=(fun->cls.flags&~FSG_FUN_FLAGS1) |
+          (forward->cls.flags&(FSG_FUN_FLAGS1|FF_RET1|FF_DOT_DOT_DOT));
+  if (fun->arg_cnt && 8*fun->arg_cnt<=INT16_MAX &&
+      !(fun->cls.flags&FF_DOT_DOT_DOT))
+    fun->cls.flags|=FF_RET1;
   auto *prior = local;
   if (!prior && aot)
     prior = HashFind(name, table->next, HTT_FUN);

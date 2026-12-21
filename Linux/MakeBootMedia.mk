@@ -64,6 +64,9 @@ $(DRIVE_INIT_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(DRIVE_I
 BOOT_TEST_MEDIA := $(foreach target,$(filter %_ISO,$(.VARIABLES)),$($(target)))
 BOOT_PROBE_LISTS := $(addprefix Linux/Fixtures/,ProbeFiles.LST ProbeModules.LST ProbeRaster.LST ProbeClasses.LST ProbeAOT.LST ProbeStorage.LST ProbeRecords.LST ProbeFunctions.LST ProbeAsm.LST ProbeGroups.LST ProbeExports.LST)
 BOOT_PROBE_FILES := $(addprefix Linux/Fixtures/,StreamErrorSetup.HC AggregateFillProbe.HC)
+# Only the startup DVD should load these exports before the prompt.
+$(STARTUP_TEST_ISO): Linux/Fixtures/ForwardArgs.HC
+$(STARTUP_TEST_ISO): private COMPILER_ISO_ARGS += --file-at BootForwardArgs.HC Linux/Fixtures/ForwardArgs.HC
 PROBE_HEADER = Linux/Fixtures/ProbeHeaders.HH
 $(PROCESSOR_TEST_ISO): private PROBE_HEADER = Linux/Fixtures/ProbeServices.HH
 $(PROCESSOR_TEST_ISO): Linux/Fixtures/ProbeServices.HH

@@ -457,7 +457,9 @@ private:
       member = member->next;
     }
     uint32_t slots = callee.arg_cnt;
-    if (variadic) {
+    // PrsFunCall tests the next member. A former variadic declaration
+    // may have left the function flag set after a fixed-argument body.
+    if (member && (member->flags&MLF_DOT_DOT_DOT)) {
       uint32_t extra = 0;
       // Arguments are pushed in reverse order, so argc follows the fixed
       // slots in memory and precedes the inline argv.

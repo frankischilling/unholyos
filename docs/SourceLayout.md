@@ -337,6 +337,14 @@ source link keep their separate binding paths. `ExternMapProbe.HC` checks
 record identity, the links in the saved map, calls across declarations
 and a retry after a syntax error.
 
+In `Compiler/PrsStmt.HC`, only the first declaration sets the flags in
+`FSG_FUN_FLAGS1`. Both parsers keep those flags when an unresolved
+function gets another declaration or its body. An earlier caller and
+the final return instruction must agree on who removes the arguments.
+`ClassMemberLstDel` clears the counts and leaves `Ff_RET1` and
+`Ff_DOT_DOT_DOT` intact. As in `Compiler/PrsExp.HC::PrsFunCall`, the
+member following the fixed arguments determines whether to push a count.
+
 `PrsTopLevel` follows the `sm_import` and `sm_underscore_import` paths
 in `Compiler/PrsStmt.HC` when `OPTf_EXTERNS_TO_IMPORTS` is enabled.
 Typed `extern` and `_extern` declarations use the existing import paths.
@@ -5545,10 +5553,18 @@ on the cast-and-bind probe.
 `PrsDotDotDot` in `Compiler/PrsVar.UCPP` follows the corresponding HolyC
 routine for native variadic functions and pointer signatures. The hidden
 `argc` and inline `argv` members follow the fixed parameters at positive RBP
-offsets. Their count is excluded from `arg_cnt` and `member_cnt`; `argv`
-retains the reference's 127-element array metadata. Variadic functions use
-caller cleanup, including indirect calls. Explicit `argpop` variadic calls
-remain unsupported.
+offsets. Neither contributes to `arg_cnt` or `member_cnt`. Both occupy
+eight bytes in the function record. The zeroed dimension fields of
+`argc` make `sizeof(argc)` zero. The optimizer can still assign it a
+register. The array bound of 127 makes `sizeof(argv)` 1,016 regardless
+of the actual number of trailing words.
+
+The caller normally drops the fixed arguments, count and trailing words.
+With `argpop`, the function must arrange to drop the trailing words too.
+The automatic `RET1` in `Compiler/OptPass789A.HC` knows only the fixed
+count. Terry A. Davis's `Kernel/KTask.HC::CallStkGrow` handles the
+variable part in assembly. After an indirect call the caller always
+removes its saved target. `noargpop` takes precedence over `argpop`.
 
 `Compiler/PrsVar.UCPP::PrsFunArgs` follows the function-argument branch
 of `PrsVarLst` in `Compiler/PrsVar.HC`. Semicolons can separate formal

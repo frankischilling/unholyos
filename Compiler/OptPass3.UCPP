@@ -419,9 +419,9 @@ bool OptArgFrame(const CHashFun &fun)
         ClassRawType(*m->member_class)!=RT_I64 || (m->flags&MLF_STATIC) || m->size!=8)
       return false;
     auto *dim=m->dim.next;
-    if (!argc && m->offset==offset && !dim && m->dim.total_cnt==1)
+    if (!argc && m->offset==offset && !dim && !m->dim.cnt && !m->dim.total_cnt)
       argc=true;
-    else if (!argv && m->offset==offset+8 && dim && !dim->next &&
+    else if (!argv && m->offset==offset+8 && !m->dim.cnt && dim && !dim->next &&
              dim->cnt==127 && dim->total_cnt==1 && m->dim.total_cnt==127)
       argv=true;
     else
@@ -440,12 +440,18 @@ static bool OptArgSlot(const CHashFun &fun,const CMemberLst &m)
   return slot<fun.arg_cnt;
 }
 
+static bool OptFrameScalar(const CMemberLst &m)
+{
+  // argc has a zero dimension count and still holds one I64.
+  return !m.dim.next && (m.dim.total_cnt==1 ||
+                         ((m.flags&MLF_DOT_DOT_DOT) && !m.dim.total_cnt));
+}
+
 // OptPass012 has already established the operand tree. Score each frame
 // member by direct dereferences, rejecting addresses that escape the lvalue.
 static bool OptFrameMember(const CHashFun &fun,const CMemberLst &m)
 {
-  if (!m.member_class || m.dim.next ||
-      m.dim.total_cnt!=1 || (m.flags&MLF_STATIC) ||
+  if (!m.member_class || !OptFrameScalar(m) || (m.flags&MLF_STATIC) ||
       m.reg==REG_NONE)
     return false;
   auto type=ClassRawType(*m.member_class);
@@ -512,8 +518,7 @@ static bool OptDirectFrameAccess(const CHashFun &fun,
     return false;
   for (auto *m=fun.cls.member_lst_and_root;m;m=m->next)
     if (offset==m->offset && m->size>=int64_t(width) &&
-        !(m->flags&MLF_STATIC) && !m->dim.next &&
-        m->dim.total_cnt==1 && OptFrameAccess(node,*m))
+        !(m->flags&MLF_STATIC) && OptFrameScalar(*m) && OptFrameAccess(node,*m))
       return offset<0?offset>=fun.cls.size && offset<=-int64_t(width):
           OptArgSlot(fun,*m);
   return false;

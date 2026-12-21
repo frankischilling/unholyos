@@ -207,6 +207,7 @@ static void PrintBootUsage(const char *program)
             << " --god-doodle[-reference] qemu image.iso [capture-dir]\n"
             << " --help-idx[-reference] qemu image.iso [capture-dir]\n"
             << " --source-map[-reference] qemu image.iso [capture-dir]\n"
+            << " --extern-frames[-reference] qemu image.iso [capture-dir]\n"
             << " --float-update[-reference] qemu image.iso [capture-dir]\n"
             << " --native-source-map[-reference] qemu image.iso [capture-dir]\n"
             << "       " << program
