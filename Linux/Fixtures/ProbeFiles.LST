@@ -54,6 +54,7 @@ DirectoryPathProbe
 FileWritePathProbe
 KernelHelpersProbe
 DrivePathExceptionProbe
+DirRestoreProbe
 FatPendingProbe
 FatExtentProbe
 DirectoryScanLockProbe

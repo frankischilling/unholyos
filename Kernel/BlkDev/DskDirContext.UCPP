@@ -1,5 +1,7 @@
 #include "../KernelB.UHPP"
 
+extern "C" uint64_t CdGuestCpp(const char *name,uint8_t make_dirs);
+
 extern "C" void DirContextDelCpp(CDirContext *dirc, uint8_t restore)
 {
   if (!dirc)
@@ -8,43 +10,48 @@ extern "C" void DirContextDelCpp(CDirContext *dirc, uint8_t restore)
     auto &task = *CurrentTask();
     auto *dv = dirc->old_dv;
     if (dv && dv->bd && (dv->bd->flags & BDF_INIT_IN_PROGRESS)) {
-      if (auto *root = StrNew("/", task.data_heap)) {
-        Free(dirc->old_dir);
-        dirc->old_dir = root;
-      }
-    } else if (dv && dv->bd && dirc->old_dir &&
-               *dirc->old_dir == '/' && dirc->old_dir[1])
-      dirc->old_dir[Name2DirPrefix(*dv, dirc->old_dir)] = 0;
-    Free(task.cur_dir);
-    task.cur_dir = dirc->old_dir;
-    task.cur_dv = dv;
-    dirc->old_dir = nullptr;
+      // Drv would try to initialize the same device again.
+      task.cur_dv=dv;
+      Free(task.cur_dir);
+      task.cur_dir=StrNew("/",task.data_heap);
+      if (!task.cur_dir)
+        RaiseHolyC(0x6D654D74754FULL); // OutMem
+    } else if (dirc->old_dir) {
+      // Drv resolves the saved letter again and starts Cd at the root.
+      DrvCpp(Drv2LetCpp(dv));
+      CdGuestCpp(dirc->old_dir,false);
+    }
   }
   Free(dirc->old_dir);
   Free(dirc->mask);
   Free(dirc);
 }
 
-CDirContext *DirContextNewChecked(const char *name, uint8_t make_mask,
-                                  uint8_t make_dirs, uint8_t no_mask,
-                                  bool *bad_drive)
+static CDirContext *DirContextOutMem(CDirContext *dirc,char *text,bool guest)
+{
+  DirContextDelCpp(dirc,text!=nullptr);
+  Free(text);
+  if (guest)
+    RaiseHolyC(0x6D654D74754FULL); // OutMem
+  return nullptr;
+}
+
+static CDirContext *DirContextNew(const char *name,uint8_t make_mask,
+                                  uint8_t make_dirs,uint8_t no_mask,
+                                  bool *bad_drive,bool guest)
 {
   auto &task = *CurrentTask();
   auto *heap = task.data_heap;
-  auto *text = PathTrim(name, heap);
+  const size_t mask_len=name?StrLen(name):0;
   auto *dirc =
       reinterpret_cast<CDirContext *>(CAlloc(sizeof(CDirContext), heap));
-  if (!text || !dirc) {
-    Free(text);
-    Free(dirc);
-    return nullptr;
-  }
+  if (!dirc)
+    return DirContextOutMem(nullptr,nullptr,guest);
+  dirc->old_dir=StrNew(task.cur_dir,heap);
   dirc->old_dv = task.cur_dv;
-  if (task.cur_dir && !(dirc->old_dir = StrNew(task.cur_dir, heap))) {
-    Free(text);
-    DirContextDelCpp(dirc, false);
-    return nullptr;
-  }
+  auto *text=dirc->old_dir?PathTrim(name,heap):nullptr;
+  if (!text)
+    return DirContextOutMem(dirc,nullptr,guest);
   bool valid = true;
   auto *buf = text;
   auto select = [&](uint8_t letter) {
@@ -54,12 +61,14 @@ CDirContext *DirContextNewChecked(const char *name, uint8_t make_mask,
         *bad_drive = true;
       return false;
     }
-    if (!ReadableFS(*drive))
-      return false;
     if (drive == task.cur_dv)
       return true;
-    char path[]{static_cast<char>(drive->drv_let), ':', '/', 0};
-    return bool(CdCpp(path, false));
+    if (!BlkDevChkCpp(drive->bd,false)) {
+      if (bad_drive)
+        *bad_drive=true;
+      return false;
+    }
+    return bool(DrvCpp(letter));
   };
   if (*buf && buf[1] == ':') {
     valid = select(*buf);
@@ -72,32 +81,43 @@ CDirContext *DirContextNewChecked(const char *name, uint8_t make_mask,
     auto *drive=DrvChkCpp(dirc->dv,false);
     if (!drive && bad_drive)
       *bad_drive=true;
-    valid=drive && ReadableFS(*drive);
+    valid=drive!=nullptr;
   }
+  auto cd=[&](const char *path) {
+    return guest?CdGuestCpp(path,make_dirs):CdChecked(path,make_dirs,bad_drive);
+  };
   if (valid) {
-    if (no_mask) {
-      dirc->mask = StrNew("", heap);
-    } else {
+    // The caller owns a writable mask sized from the untrimmed input.
+    dirc->mask=reinterpret_cast<char *>(MAlloc(mask_len+2,heap));
+    if (!dirc->mask)
+      return DirContextOutMem(dirc,text,guest);
+    if (no_mask)
+      *dirc->mask=0;
+    else {
+      // Only the first pattern contributes directory components.
       char *split = nullptr;
       for (auto *p = buf; *p && *p != ';'; p++)
         if (*p == '/')
           split = p;
-      dirc->mask = StrNew(split ? split + 1 : buf, heap);
+      StrCpyCpp(dirc->mask,split?split+1:buf);
       if (split == buf)
         split++;
       *(split ? split : buf) = 0;
     }
-    valid = dirc->mask && (!*buf || CdChecked(buf,make_dirs,bad_drive));
+    valid=!*buf || cd(buf);
   }
   if (valid && make_mask) {
-    const bool old_silent=SilentCpp(true);
-    bool is_dir=!*dirc->mask || ((!make_dirs || FileNameChk(dirc->mask)) &&
-                                CdChecked(dirc->mask,make_dirs,bad_drive));
-    SilentCpp(old_silent);
+    bool is_dir=!*dirc->mask;
+    if (!is_dir && (!make_dirs || FileNameChk(dirc->mask))) {
+      const bool old_silent=SilentCpp(true);
+      is_dir=cd(dirc->mask);
+      SilentCpp(old_silent);
+    }
     if (is_dir) {
       Free(dirc->mask);
       dirc->mask = StrNew("*", heap);
-      valid = dirc->mask != nullptr;
+      if (!dirc->mask)
+        return DirContextOutMem(dirc,text,guest);
     }
   }
   Free(text);
@@ -106,6 +126,13 @@ CDirContext *DirContextNewChecked(const char *name, uint8_t make_mask,
     return nullptr;
   }
   return dirc;
+}
+
+CDirContext *DirContextNewChecked(const char *name,uint8_t make_mask,
+                                  uint8_t make_dirs,uint8_t no_mask,
+                                  bool *bad_drive)
+{
+  return DirContextNew(name,make_mask,make_dirs,no_mask,bad_drive,false);
 }
 
 extern "C" CDirContext *DirContextNewCpp(const char *name, uint8_t make_mask,
@@ -120,7 +147,7 @@ extern "C" CDirContext *DirContextNewGuestCpp(const char *name, uint8_t make_mas
   // DskDirContext.HC selects explicit drives with Let2Drv's default
   // exception behavior. Release the temporary context before throwing.
   bool bad_drive=false;
-  auto *dirc=DirContextNewChecked(name,make_mask,make_dirs,no_mask,&bad_drive);
+  auto *dirc=DirContextNew(name,make_mask,make_dirs,no_mask,&bad_drive,true);
   if (bad_drive)
     RaiseHolyC(0x767244); // Drv
   return dirc;

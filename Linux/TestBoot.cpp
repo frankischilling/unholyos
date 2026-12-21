@@ -1715,7 +1715,7 @@ int main(int argc, char **argv)
     if (cluster_entry_probe && reference)
       text_probes=text_probes.first(std::size(cluster_entry_probes)-1);
     if (storage_lifecycle_probe && reference && mode.starts_with("--storage-lifecycle"))
-      text_probes=text_probes.first(10);
+      text_probes=text_probes.first(std::size(storage_lifecycle_probes)-2);
     if (file_backed_redsea_probe && reference)
       text_probes=text_probes.first(2);
     if (nested_redsea_probe && reference)

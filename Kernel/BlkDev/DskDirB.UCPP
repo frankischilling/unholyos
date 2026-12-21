@@ -190,12 +190,17 @@ extern "C" uint64_t CdGuestCpp(const char *name,uint8_t make_dirs)
 
 uint64_t IsDirChecked(const char *name,bool *bad_drive)
 {
-  if (!name)
+  // DskDirB.HC appends the wildcard before DirContextNew splits the
+  // first pattern from the rest of a semicolon-separated mask.
+  const uint64_t arg=reinterpret_cast<uintptr_t>(name);
+  auto *mask=MStrPrintCpp("%s/*",1,&arg);
+  if (!mask)
     return false;
   const bool old_silent=SilentCpp(true);
-  auto *context = DirContextNewChecked(name,false,false,true,bad_drive);
+  auto *context=DirContextNewChecked(mask,false,false,false,bad_drive);
   bool res = context != nullptr;
   DirContextDelCpp(context, true);
+  Free(mask);
   if (!bad_drive || !*bad_drive)
     SilentCpp(old_silent);
   return res;
