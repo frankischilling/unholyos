@@ -229,10 +229,10 @@ REGISTER_ALLOCATION_PROBES += $(addprefix Linux/Fixtures/,InlineAsmRegisterProbe
 REGISTER_ALLOCATION_TEST_ISO := $(BUILD)/register-allocation-test.iso
 REGISTER_ALLOCATION_AOT_PROBES := $(addprefix Linux/Fixtures/,RegisterAllocationAOTProbe.HC NarrowRegisterAOTProbe.HC)
 REGISTER_ALLOCATION_AOT_TEST_ISO := $(BUILD)/register-allocation-aot-test.iso
-ADDRESS_FOLD_PROBES := $(addprefix Linux/Fixtures/,AddressFoldProbe.HC AddressFoldNativeProbe.HC)
-ADDRESS_FOLD_PROBES += Linux/Fixtures/StackTempLiveProbe.HC
+ADDRESS_FOLD_SHARED := $(addprefix Linux/Fixtures/,AddressFoldProbe.HC PointerOrderProbe.HC)
+ADDRESS_FOLD_PROBES := $(ADDRESS_FOLD_SHARED) Linux/Fixtures/AddressFoldNativeProbe.HC Linux/Fixtures/StackTempLiveProbe.HC
 ADDRESS_FOLD_TEST_ISO := $(BUILD)/address-fold-test.iso
-ADDRESS_FOLD_AOT_PROBE := Linux/Fixtures/AddressFoldAOTProbe.HC
+ADDRESS_FOLD_AOT_PROBE := $(addprefix Linux/Fixtures/,AddressFoldAOTProbe.HC PointerOrderAOTProbe.HC)
 ADDRESS_FOLD_AOT_TEST_ISO := $(BUILD)/address-fold-aot-test.iso
 DIV_FAULT_PROBE := Linux/Fixtures/DivFaultProbe.HC
 DIV_FAULT_AOT_PROBE := Linux/Fixtures/DivFaultAOTProbe.HC
@@ -897,8 +897,8 @@ $(REGISTER_ALLOCATION_AOT_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STAR
 $(ADDRESS_FOLD_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(ADDRESS_FOLD_PROBES) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(ADDRESS_FOLD_PROBES))
 
-$(ADDRESS_FOLD_AOT_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(firstword $(ADDRESS_FOLD_PROBES)) $(ADDRESS_FOLD_AOT_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
-	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(firstword $(ADDRESS_FOLD_PROBES)) --file $(ADDRESS_FOLD_AOT_PROBE)
+$(ADDRESS_FOLD_AOT_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(ADDRESS_FOLD_SHARED) $(ADDRESS_FOLD_AOT_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(ADDRESS_FOLD_SHARED) $(ADDRESS_FOLD_AOT_PROBE))
 
 $(BACKEND_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(BACKEND_PROBES) $(STREAM_DOC_PROBES) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(BACKEND_PROBES) $(STREAM_DOC_PROBES))

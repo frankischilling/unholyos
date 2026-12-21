@@ -516,6 +516,12 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.wait_text("I64 RedSeaUnusedDrvSpace(U8 drv_let=0)");
   test.key("shift-esc");
   verify_source("MN:COptReg","Compiler/CompilerA.HH.Z");
+  verify_source("MN:OptStorePointer","Compiler/OptPass6.UCPP");
+  verify_source("MN:ICPointerUpdate","Compiler/BackA.UCPP");
+  verify_source("MN:ICAssignCpp","Compiler/BackC.UCPP");
+  verify_source("MN:ICAssignHC","Compiler/BackC.asm");
+  verify_source("FF:::/Compiler/BackCNative.UCPP,static bool ICAssign(","Compiler/BackCNative.UCPP");
+  verify_source("FI:::/Compiler/OptPass5.HC","Compiler/OptPass5.HC.Z");
   verify_source("MN:CIntermediateStruct","Compiler/CompilerA.HH.Z");
   verify_source("FF:::/Compiler/CompilerA.UHPP,struct COptReg","Compiler/CompilerA.UHPP");
   verify_source("MN:CIntermediateCode","Kernel/KernelA.HH.Z");

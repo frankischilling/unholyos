@@ -11,8 +11,10 @@ RegCallerProbe
 RegisterAllocationNativeProbe
 
 AddressFoldAOTProbe
+PointerOrderAOTProbe
 
 AddressFoldProbe
+PointerOrderProbe
 AddressFoldNativeProbe
 StackTempLiveProbe
 
