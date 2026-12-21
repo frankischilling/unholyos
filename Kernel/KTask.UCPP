@@ -331,7 +331,7 @@ static CFPU *TaskFPUInit(CHeapCtrl *hc, const CFPU *initial)
   return fpu;
 }
 
-extern "C" CTaskStk *TaskStkNew(size_t size,CTask *task)
+static CTaskStk *TaskStkNew(size_t size,CTask *task)
 {
   if (size > SIZE_MAX - sizeof(CTaskStk))
     return nullptr;
@@ -345,6 +345,14 @@ extern "C" CTaskStk *TaskStkNew(size_t size,CTask *task)
   return stk;
 }
 
+extern "C" CTaskStk *TaskStkNewGuest(size_t size,CTask *task)
+{
+  auto *stk=TaskStkNew(size,task);
+  if (!stk)
+    RaiseHolyC(0x6D654D74754FULL); // OutMem
+  return stk;
+}
+
 extern "C" CTaskStk *TaskStkGrowAlloc(size_t size,size_t argc)
 {
   auto *stk=TaskStkNew(size,CurrentTask());
@@ -354,7 +362,7 @@ extern "C" CTaskStk *TaskStkGrowAlloc(size_t size,size_t argc)
   RaiseHolyC(0x6D654D74754FULL); // OutMem
 }
 
-extern "C" CTask *TaskInitCpp(CTask *task, size_t stk_size)
+static CTask *TaskInitCpp(CTask *task,size_t stk_size,bool holyc)
 {
   auto *area = reinterpret_cast<CSysFixedArea *>(SYS_FIXED_AREA);
   auto *hc = task->code_heap;
@@ -381,13 +389,21 @@ extern "C" CTask *TaskInitCpp(CTask *task, size_t stk_size)
   QueInit(task->next_ode, task->last_ode);
 
   auto *data = task->data_heap;
-  if (!(task->fpu_mmx = TaskFPUInit(data, &area->init_fpu_mmx)))
+  // In KTask.HC a failed allocation throws before its destination changes.
+  auto *fpu=TaskFPUInit(data,&area->init_fpu_mmx);
+  if (!fpu)
     return nullptr;
-  if (!(task->hash_table = HashTableNew(TASK_HASH_TABLE_SIZE, data)))
+  task->fpu_mmx=fpu;
+  auto *table=holyc?HashTableNewCpp(TASK_HASH_TABLE_SIZE,data):
+                    HashTableNew(TASK_HASH_TABLE_SIZE,data);
+  if (!table)
     return nullptr;
-  if (!(task->stk = TaskStkNew(stk_size ? stk_size : MEM_DFT_STK, task)))
+  task->hash_table=table;
+  auto *stk=TaskStkNew(stk_size?stk_size:MEM_DFT_STK,task);
+  if (!stk)
     return nullptr;
-  task->rsp = reinterpret_cast<uintptr_t>(task->stk + 1) + task->stk->stk_size;
+  task->stk=stk;
+  task->rsp=reinterpret_cast<uintptr_t>(stk+1)+stk->stk_size;
 
   task->text_attr = 0xF1;
   task->border_attr = DrvTextAttrGetCpp(':');
@@ -398,13 +414,29 @@ extern "C" CTask *TaskInitCpp(CTask *task, size_t stk_size)
   task->win_bottom = text.rows - 2;
 
   const char *home = blkdev.home_dir;
-  if (home)
-    task->cur_dv = PathDrive(*task, *home);
-  task->cur_dir = StrNew(home ? home + 2 : HOME_DIR, data);
-  if (!task->cur_dir)
+  if (home) {
+    const unsigned index=*home-'A';
+    task->cur_dv=index<DRVS_NUM?blkdev.let_to_drv[index]:nullptr;
+  }
+  auto *dir=StrNew(home?home+2:HOME_DIR,data);
+  if (!dir)
     return nullptr;
+  task->cur_dir=dir;
 
   SeedCpp(0, task);
+  return task;
+}
+
+extern "C" CTask *TaskInitBootCpp(CTask *task,size_t stk_size)
+{
+  // KStart64 has no FS base for exception delivery until Adam has a stack.
+  return TaskInitCpp(task,stk_size,false);
+}
+
+extern "C" CTask *TaskInitGuest(CTask *task,size_t stk_size)
+{
+  if (!TaskInitCpp(task,stk_size,true))
+    RaiseHolyC(0x6D654D74754FULL); // OutMem
   return task;
 }
 
@@ -572,7 +604,7 @@ static CTask *Spawn(uintptr_t fp_start_addr,uint8_t *data,const char *task_name,
   if (!task->code_heap && holyc)
     RaiseHolyC(0x6D654D74754FULL);
   task->data_heap = SYS_DATA_BP ? HeapCtrlInit(task, SYS_DATA_BP) : task->code_heap;
-  if (!task->code_heap || !task->data_heap || !TaskInitCpp(task, stk_size)) {
+  if (!task->code_heap || !task->data_heap || !TaskInitCpp(task,stk_size,holyc)) {
     if (holyc)
       RaiseHolyC(0x6D654D74754FULL);
     TaskDel(task);

@@ -18,6 +18,9 @@ static void VerifyTaskCleanup(CCharacterGraphicsTest &test, unsigned cpus)
             (std::string("Unexpected task entry for ")+names[i]).c_str());
   }
   std::cout << "Task lifetime FFF DONE\n";
+  test.upload(fs::absolute("Linux/Fixtures/TaskHeapProbe.HC"),true,true,true);
+  test.wait_text("Task heap FF DONE");
+  std::cout << "Task heap FF DONE\n";
   test.cmd("    TaskCleanupRun;");
   const size_t count = cpus > 1 ? 32 : 24;
   const auto [values, entries, cores] =
