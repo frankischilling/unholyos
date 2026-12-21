@@ -1,9 +1,10 @@
 #pragma once
 
-// Terry A. Davis's KernelB.HH, KernelC.HH and Kernel/Mem declarations.
+// Terry A. Davis's KernelB.HH, KernelC.HH and Kernel/Mem declarations and KDataTypes.HC definitions.
 namespace MemoryHeaders {
 enum CSource { MemoryHeader, MemoryPools, MemoryInfo, PoolFunctions, PageFunctions,
-               PageTables, HeapCtrl, HeapFunctions, AdamHeap, HeapStr, AdamHeapStr };
+               PageTables, HeapCtrl, HeapFunctions, AdamHeap, HeapStr, AdamHeapStr,
+               LinkedList, CircularQueue, QueueVector, Fifo };
 struct CLocation {
   const char *path,*index;
 };
@@ -19,6 +20,10 @@ constexpr CLocation locations[]{
     {"FL:::/Doc/Source/Kernel/Mem/MAllocFree.HC.Z,","Memory/Adam Heap"},
     {"FL:::/Doc/Source/Kernel/Mem/MAllocFree.HC.Z,","Char/Operations;Memory/Heap"},
     {"FL:::/Doc/Source/Kernel/Mem/MAllocFree.HC.Z,","Char/Operations;Memory/Adam Heap"},
+    {"FL:::/Doc/Source/Kernel/KDataTypes.HC.Z,","Data Types/Linked List"},
+    {"FL:::/Doc/Source/Kernel/KDataTypes.HC.Z,","Data Types/Circular Queue"},
+    {"FL:::/Doc/Source/Kernel/KDataTypes.HC.Z,","Data Types/Queue Vector"},
+    {"FL:::/Doc/Source/Kernel/KDataTypes.HC.Z,","Data Types/Fifo"},
 };
 
 struct CFunction {
@@ -56,6 +61,32 @@ constexpr CFunction functions[]{
     {"CAllocAligned",434,4,HeapFunctions,nullptr},
     {"StrNew",446,2,HeapStr,nullptr},
     {"AStrNew",461,1,AdamHeapStr,nullptr},
+    {"LinkedLstDel",1,1,LinkedList,nullptr},
+    {"LinkedLstCopy",11,2,LinkedList,nullptr},
+    {"LinkedLstCnt",21,1,LinkedList,nullptr},
+    {"LinkedLstSize",31,1,LinkedList,nullptr},
+    {"QueDel",41,2,CircularQueue,nullptr},
+    {"QueCopy",53,2,CircularQueue,nullptr},
+    {"QueCnt",65,1,CircularQueue,nullptr},
+    {"QueSize",76,1,CircularQueue,nullptr},
+    {"QueVectU8New",87,1,QueueVector,nullptr},
+    {"QueVectU8Put",96,3,QueueVector,nullptr},
+    {"QueVectU8Del",132,1,QueueVector,nullptr},
+    {"QueVectU8Get",140,2,QueueVector,nullptr},
+    {"FifoU8New",155,2,Fifo,nullptr},
+    {"FifoU8Del",167,1,Fifo,nullptr},
+    {"FifoU8Ins",173,2,Fifo,nullptr},
+    {"FifoU8Rem",190,2,Fifo,nullptr},
+    {"FifoU8Peek",205,2,Fifo,nullptr},
+    {"FifoU8Flush",219,1,Fifo,nullptr},
+    {"FifoU8Cnt",227,1,Fifo,nullptr},
+    {"FifoI64New",240,2,Fifo,nullptr},
+    {"FifoI64Del",252,1,Fifo,nullptr},
+    {"FifoI64Ins",258,2,Fifo,nullptr},
+    {"FifoI64Rem",275,2,Fifo,nullptr},
+    {"FifoI64Peek",290,2,Fifo,nullptr},
+    {"FifoI64Flush",304,1,Fifo,nullptr},
+    {"FifoI64Cnt",312,1,Fifo,nullptr},
 };
 
 struct CAlias {

@@ -6569,6 +6569,13 @@ initializes the new head, and inserts entries in the original order.
 `QueCnt` and `QueSize` exclude the sentinel head; both size routines
 include the allocator overhead through `MSize2`.
 
+The 26 list, queue, queue vector and FIFO functions have resolved
+declarations in `Compiler/RuntimeDataTypes.inc` and use the help indexes
+from `Kernel/KernelC.HH`. Their `MN:` links open the definitions in
+`Doc/Source/Kernel/KDataTypes.HC.Z`. Use `FF:` to open the corresponding
+`Cpp` functions in `Kernel/KDataTypes.UCPP` or the HolyC entry points
+in `Kernel/KUtils.asm`.
+
 The native list implementation reads and writes link fields with
 `MemCpy` so packed records do not require C++ pointer alignment.
 The copy routines use the existing allocator's task or heap selection.
