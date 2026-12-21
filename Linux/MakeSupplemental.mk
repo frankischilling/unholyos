@@ -17,9 +17,9 @@ test-supplemental-media: $(ISO) $(HDD_IMAGE) $(SUPPLEMENTAL_TOOL)
 	$(SUPPLEMENTAL_TOOL) verify-fat $(HDD_IMAGE) 0 $(SUPPLEMENTAL_ARGS)
 
 .PHONY: test-supplemental-install
-test-supplemental-install: $(ISO) $(FAT_WRITE_DISK) $(BOOT_TEST) $(SUPPLEMENTAL_TOOL)
+test-supplemental-install: $(ISO) $(FAT_TOOL) $(BOOT_TEST) $(SUPPLEMENTAL_TOOL)
 	mkdir -p $(BUILD)/supplemental-install
-	cp $(FAT_WRITE_DISK) $(BUILD)/supplemental-install/owned.img
+	$(FAT_TOOL) $(BUILD)/supplemental-install/owned.img install-target
 	$(BOOT_TEST) --supplemental-install "$(QEMU)" $(ISO) $(BUILD)/supplemental-install
 	$(SUPPLEMENTAL_TOOL) verify-copy $(ISO) $(BUILD)/supplemental-install/owned.img
 	$(SUPPLEMENTAL_TOOL) verify-fat $(BUILD)/supplemental-install/owned.img 0 $(SUPPLEMENTAL_ARGS)

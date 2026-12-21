@@ -15,12 +15,21 @@
 #include "CompressList.hpp"
 #include "../../Kernel/BlkDev/DskAddDev.UHPP"
 
-// Default geometry for the small IDE disk and filesystem fixtures.
+// Default geometry for the filesystem fixtures.
 constexpr uint32_t sector_size=512,reserved=32;
 static uint32_t spc=2,fat_sects=513,clusters=65536,part=2048,
                 first=reserved+2*fat_sects,total=first+clusters*spc;
 using Sector=std::array<uint8_t,sector_size>;
 using Cluster=std::array<uint8_t,sector_size*2>;
+
+static void IDEDistributionGeometry()
+{
+  // Give the distribution 128 MiB of data space with 1 KiB clusters.
+  clusters=128*1024;
+  fat_sects=((clusters+2)*sizeof(uint32_t)+sector_size-1)/sector_size;
+  first=reserved+2*fat_sects;
+  total=first+clusters*spc;
+}
 
 static void AHCIPosition(std::string_view lba)
 {
@@ -213,21 +222,25 @@ int main(int argc,char **argv)
       if (argc>=10 && std::string_view(argv[8])=="--ahci-lba") {
         AHCIPosition(argv[9]);
         options=10;
-      }
+      } else
+        IDEDistributionGeometry();
       WriteBootDisk(argv[1],argv[3],argv[4],argv[5],argv[6],argv[7],argc-options,argv+options);
       return 0;
     }
     const bool dictionary = argc == 5 && mode == "dictionary";
     const bool generator = argc == 5 && mode == "generator";
-    const bool writable = mode == "writable" || dictionary || generator;
+    const bool installer = argc == 3 && mode == "install-target";
+    const bool writable = mode == "writable" || dictionary || generator || installer;
     if (argc!=2 && !dictionary && !generator &&
-        (argc!=3 || (mode!="invalid" && mode!="writable"))) {
+        (argc!=3 || (mode!="invalid" && mode!="writable" && !installer))) {
       std::cerr<<"Usage: MakeFAT32 disk.img "
-                 "[invalid|writable|dictionary defs words|generator input source]\n"
+                 "[invalid|writable|install-target|dictionary defs words|generator input source]\n"
                  "       MakeFAT32 disk.img boot letter mbr stage2 vbr kernel "
                  "[--ahci-lba sector] [--dir path|--file-at path source|--compress-at path source|--compress-list list]...\n";
       return 2;
     }
+    if (installer)
+      IDEDistributionGeometry();
     std::ofstream out(argv[1],std::ios::binary|std::ios::trunc);
     WriteHeaders(out,PartitionTable(),VolumeBootRecord(mode=="invalid","FATPROBE   "),
                  writable?18:0xFFFFFFFF);

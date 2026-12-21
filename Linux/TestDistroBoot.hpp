@@ -1008,7 +1008,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       vm.Quit();
       return 0;
     }
-    if (mode=="--elijah") {
+    if (mode=="--elijah" || mode=="--elijah-hd") {
       VerifyElijah(test);
       vm.Quit();
       return 0;

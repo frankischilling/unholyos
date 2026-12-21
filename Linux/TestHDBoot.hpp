@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../Kernel/BlkDev/DskAddDev.UHPP"
+
 static std::string HDBootMenu(CMonitor &vm,const fs::path &dir)
 {
   const auto path=dir/"bios-text.bin";
@@ -41,6 +43,16 @@ static int TestHDBoot(const char *qemu,const fs::path &disk,const fs::path &dir,
   try {
     fs::create_directories(dir);
     const auto serial=dir/"serial.log";
+    std::array<uint8_t,BLK_SIZE> mbr;
+    std::ifstream source(disk,std::ios::binary);
+    Check(bool(source.read(reinterpret_cast<char *>(mbr.data()),mbr.size())),
+          "Could not read the hard-drive partition table");
+    source.close();
+    constexpr size_t partition=offsetof(CMasterBoot,p);
+    std::ostringstream volume;
+    volume<<"IDE VOLUME "<<fs_type<<' '<<std::hex<<std::uppercase
+          <<ReadLE(mbr,partition+offsetof(CMBRPrt,offset),4)<<' '
+          <<ReadLE(mbr,partition+offsetof(CMBRPrt,size),4)<<' ';
     CMonitor vm(qemu,{},dir,"pc","512",false,disk);
     vm.Connect();
     ChooseHDBoot(vm, dir);
@@ -64,7 +76,7 @@ static int TestHDBoot(const char *qemu,const fs::path &disk,const fs::path &dir,
     std::ofstream(dir/"guest.txt")<<visible;
     test.snapshot("guest");
     Check(visible.find("IDE BOOT 3 D 2 1F0 3F4 0")!=std::string::npos &&
-          visible.find("IDE VOLUME "+std::to_string(fs_type)+" 800 20422")!=std::string::npos &&
+          visible.find(volume.str())!=std::string::npos &&
           visible.find("IDE INSTALL 170 0 0")!=std::string::npos,
           "Hard-drive boot state differs from TempleOS");
     test.cmd(R"(FileWrite("HDBootWrite.TXT","ATA",3);)");

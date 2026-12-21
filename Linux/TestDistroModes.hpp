@@ -3,7 +3,7 @@
 static bool DistroHardDrive(std::string_view mode)
 {
   return mode == "--distro-hd-boot" || mode == "--original-startup-hd" ||
-         mode == "--supplemental-hymns-hd";
+         mode == "--supplemental-hymns-hd" || mode == "--elijah-hd";
 }
 
 static bool IsDistroBootMode(std::string_view mode)
@@ -201,7 +201,8 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--scroll-bars" || mode == "--scroll-bars-reference" ||
       mode == "--raw-graphics-demos" || mode == "--raw-graphics-demos-reference" ||
       mode == "--distro-boot" || mode == "--distro-hd-boot" || mode == "--supplemental-install" ||
-      mode == "--neofetch" || mode == "--neofetch-reference" || mode == "--elijah" ||
+      mode == "--neofetch" || mode == "--neofetch-reference" ||
+      mode == "--elijah" || mode == "--elijah-hd" ||
       mode == "--atapi-retry-read" || mode == "--atapi-retry-read-reference" ||
       mode == "--distro-boot-reference" || mode.starts_with("--ring3-demo") ||
       mode == "--stack-grow-demo" || mode == "--stack-grow-demo-reference" ||
