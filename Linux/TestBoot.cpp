@@ -439,6 +439,7 @@ int main(int argc, char **argv)
        mode == "--help-idx" || mode == "--help-idx-reference" ||
        mode == "--source-map" || mode == "--source-map-reference" ||
        mode == "--extern-frames" || mode == "--extern-frames-reference" ||
+       mode == "--stack-frames" || mode == "--stack-frames-reference" ||
        mode == "--float-update" || mode == "--float-update-reference" ||
        mode == "--native-source-map" || mode == "--native-source-map-reference" ||
        mode == "--raw-vga" || mode == "--raw-vga-reference" ||

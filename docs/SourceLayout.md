@@ -859,8 +859,9 @@ the same x87 instructions for both calling conventions. The SysV entries
 leave RBX alone and return directly to C++.
 
 `Kernel/KStart32.asm` supplies the heap debug and staff-mode bytes from
-`Kernel/KStart32.HC`. Both have the pinned image's default value. The
-staff-mode task-exit logging path remains open. The exported memory
+`Kernel/KStart32.HC`. Both have the pinned image's default value.
+`Kernel/KTask.asm` captures the exit frame for [staff-mode logging](KernelConfiguration.md)
+before aligning the stack for `ExitLogCpp`. The exported memory
 fields reflect the running page tables and allocator bounds. The page
 table setup writes the reference 2 MiB page size, and the heap base uses
 an eight-byte field so HolyC can read it as a pointer.
@@ -10489,8 +10490,12 @@ before entering C++. The compiler supplies `GetRBP` and `GetRSP` as
 register reads and exposes `CTaskStk.stk_base` at byte 24. For a task
 paused in `Yield`, `Kernel/Sched.asm` saves the shared `_RET` address
 from `Kernel/KUtils.asm`. `TaskCaller` uses the return address at the
-saved stack pointer in that case. `StkRep` keeps the 32-row layout and
-pads with zero if a snapshot reaches the end of its stack allocation.
+saved stack pointer in that case. The caller routines check the frame
+address against both inclusive stack bounds. They can read a mapped
+return slot above the limit. `StkRep` copies 32 words starting at the
+stack pointer and uses a strict upper bound to highlight frame addresses.
+If the snapshot crosses unmapped memory, UnholyOS leaves the unreadable
+suffix zeroed. The reference assumes the full span is readable.
 
 `Kernel/KTask.UCPP::TaskStkNew` follows `Kernel/KTask.HC::TaskStkNew`.
 New tasks and calls that grow the stack use the task's ordinary data

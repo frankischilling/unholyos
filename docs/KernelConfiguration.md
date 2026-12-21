@@ -220,12 +220,15 @@ before ending the task. UnholyOS captures the guest return frame at the
 assembly entry, before switching stacks. The HolyC entry preserves the
 focused debugger path. The native and HolyC exits and the task return
 trampoline share the same logging path. Native code addresses and
-offsets reflect the UnholyOS call adapter and linker layout. On a bare
-task return, UnholyOS emits `0` for a return slot beyond the task stack.
+offsets reflect the UnholyOS call adapter and linker layout. As in
+`Exit`, the logger passes eight caller addresses to a format with six
+fields. When a task returns, the second field reads the word at the
+stack limit. Its value depends on the allocation.
 
 Run `make test-staff-mode` to check the default flag, explicit `Exit`,
 task return and disabling logging again. The test reads Adam's DolDoc
-log. It also checks the configured boot flag when run with
+log and compares the second field with the word the worker saved
+just before returning. It also checks the configured boot flag with
 `--staff-mode-boot`.
 
 ```sh
