@@ -9,9 +9,12 @@ extern "C" char *DocLineReadCpp(const char *filename,int64_t line,CTask *mem_tas
   auto *doc=DocLineReadDoc(filename,DOCF_PLAIN_TEXT_TABS|DOCF_NO_CURSOR);
   if (!doc)
     return nullptr;
-  if (DocGoToLineCpp(doc,line) && doc->cur_entry->Type()==DOCT_TEXT)
+  bool found=DocGoToLineCpp(doc,line) && doc->cur_entry->Type()==DOCT_TEXT;
+  if (found)
     res=StrNew(doc->cur_entry->tag,MemTaskHeap(mem_task));
   DocDelCpp(doc);
+  if (found && !res)
+    RaiseHolyC(0x6D654D74754FULL); // OutMem
   return res;
 }
 

@@ -435,7 +435,7 @@ extern "C" char *FileNameAbsGuestCpp(const char *name,uint64_t flags)
   return res;
 }
 
-static char *DirCurChecked(const CTask *task,void *mem_task,bool *bad_drive)
+static char *DirCurChecked(const CTask *task,void *mem_task,uint64_t *error)
 {
   if (!task)
     task = CurrentTask();
@@ -443,12 +443,15 @@ static char *DirCurChecked(const CTask *task,void *mem_task,bool *bad_drive)
     return nullptr;
   auto *dv=DrvChkCpp(task->cur_dv ? task->cur_dv : CurrentTask()->cur_dv,false);
   if (!dv) {
-    if (bad_drive)
-      *bad_drive=true;
+    if (error)
+      *error=0x767244; // Drv
     return nullptr;
   }
   char drive[]{static_cast<char>(dv->drv_let), ':', 0};
-  return Join(drive, "", task->cur_dir, "", MemTaskHeap(mem_task));
+  auto *res=Join(drive,"",task->cur_dir,"",MemTaskHeap(mem_task));
+  if (!res && error)
+    *error=0x6D654D74754FULL; // OutMem
+  return res;
 }
 
 extern "C" char *DirCurCpp(const CTask *task,void *mem_task)
@@ -458,10 +461,10 @@ extern "C" char *DirCurCpp(const CTask *task,void *mem_task)
 
 extern "C" char *DirCurGuestCpp(const CTask *task,void *mem_task)
 {
-  bool bad_drive=false;
-  auto *res=DirCurChecked(task,mem_task,&bad_drive);
-  if (bad_drive)
-    RaiseHolyC(0x767244); // Drv
+  uint64_t error=0;
+  auto *res=DirCurChecked(task,mem_task,&error);
+  if (error)
+    RaiseHolyC(error);
   return res;
 }
 

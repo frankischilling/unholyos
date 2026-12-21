@@ -317,12 +317,12 @@ static char *ExportSourceFile(const CNativeSourceRows &map,
   if (nul==end || nul==path)
     return nullptr;
   auto *file=reinterpret_cast<char *>(MAlloc(nul-path+4,MemTaskHeap(mem_task)));
-  if (file) {
-    file[0]=blkdev.boot_drv_let;
-    file[1]=':';
-    file[2]='/';
-    MemCpy(file+3,path,nul-path+1);
-  }
+  if (!file)
+    RaiseHolyC(0x6D654D74754FULL); // OutMem
+  file[0]=blkdev.boot_drv_let;
+  file[1]=':';
+  file[2]='/';
+  MemCpy(file+3,path,nul-path+1);
   return file;
 }
 
@@ -402,7 +402,10 @@ static void SrcLocation(uintptr_t addr,int64_t count,int64_t *line,
         number=ptr+1;
     *line=Str2I64Cpp(number,10,nullptr);
   }
-  if (file && (*file=StrNew(sym->src_link,MemTaskHeap(mem_task)))) {
+  if (file) {
+    *file=StrNew(sym->src_link,MemTaskHeap(mem_task));
+    if (!*file)
+      RaiseHolyC(0x6D654D74754FULL);
     StrFirstRemCpp(*file,reinterpret_cast<const uint8_t *>(":"),nullptr);
     StrLastRemCpp(*file,reinterpret_cast<const uint8_t *>(","),nullptr);
   }
@@ -436,7 +439,9 @@ extern "C" char *SrcEdLink(uintptr_t addr, int64_t count, CTask *mem_task)
   if (link && mem_task) {
     auto *copy = StrNew(link, MemTaskHeap(mem_task));
     Free(link);
-    link = copy;
+    if (!copy)
+      RaiseHolyC(0x6D654D74754FULL);
+    link=copy;
   }
   return link;
 }

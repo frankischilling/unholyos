@@ -1323,6 +1323,9 @@ constexpr std::string_view touch_exceptions[]{"ScanFlag"};
 constexpr CTextProbe tree_error_probe{
     "tree-errors", "/TreeErrorProbe.HC", "", "Tree errors ", "DONE",
     "Tree errors F DONE\n", {}, true};
+constexpr std::string_view link_heap_exceptions[]{
+    "OutMem","OutMem","OutMem","OutMem","OutMem","OutMem",
+    "OutMem","OutMem","OutMem","OutMem","OutMem"};
 constexpr CTextProbe storage_services_probes[]{
     {"drive-services", "/DriveServicesProbe.HC", "", "Drive services ",
      "Drive services ", "Drive services 7FF\n", {}, true},
@@ -1341,6 +1344,8 @@ constexpr CTextProbe storage_services_probes[]{
      "Archive stream done\n", {}, true},
     {"link-check", "/LinkChkProbe.HC", "", "Link check ", "Link check done",
      "Link check 7F 3 0 0\nLink check done\n", link_check_exceptions, true},
+    {"link-heap","/LinkHeapProbe.HC","","Link heap ","DONE",
+     "Link heap FFF DONE\n",link_heap_exceptions,true},
     {"ed-lite", "/EdLiteProbe.HC", "", "EdLite checks ", "EdLite checks ",
      "EdLite checks 3F\n", {}, true},
     {"to-doldoc", "/ToDolDocProbe.HC", "", "ToDolDoc checks ", "ToDolDoc checks ",
