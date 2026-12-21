@@ -1754,6 +1754,14 @@ back to the waiting HolyC program.
 It wakes Seth only when the queue is empty and Seth is awaiting a message.
 Seth clears its own idle bit after yielding. Both `JobQue` and `SpawnQue`
 yield on a busy queue lock and restore the caller's interrupt state.
+For `JOBT_SPAWN_TASK`, `JobRunOne` unlinks the job, marks it dispatched
+and releases the lock before calling `Spawn`. An allocation exception
+leaves the job out of both queues. `ServantJobProbe.HC` checks this on
+a private queue. `SpawnDispatchProbe.HC` checks all three secondary
+processors with an absent, short or padded name. A job can supply all
+32 bytes, even after the first zero. For shorter allocations the native
+dispatcher pads the rest with zeros to avoid reading past the allocation.
+
 `Kernel/Job.UCPP::JobRunOne` follows `Kernel/Job.HC`. Its caller locks the
 queue. If no job can run, Seth marks itself as waiting before it releases
 that lock. A job with a master posts its result to the master's done queue.
@@ -10319,6 +10327,10 @@ editor preserves dollar signs in C++ and assembly.
 
 `Kernel/Job.UCPP` follows `Kernel/Job.HC` for `PopUp` and `PopUpPrint`.
 The servant enters `SrvCmdLine` and runs the standard execute job.
+HolyC calls to `PopUp`, `PopUpPrint` and `Adam` propagate `OutMem` from
+task creation or job allocation. A failed spawn leaves the caller's
+popup pointer unchanged. Native startup and diagnostic callers can
+still handle a failed allocation locally.
 A modal call records its child in `popup_task` and suspends the caller
 until the servant returns the job result. The asynchronous form exits
 the servant when the job completes. `HomeSys.UCPP` establishes the

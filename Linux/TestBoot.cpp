@@ -1834,7 +1834,7 @@ int main(int argc, char **argv)
                   reference,false,{},mode.starts_with("--disk-cache-smp") || mode.starts_with("--task-wait-smp")?"4":"1");
       vm.Connect();
       if (mode=="--processor-services" || mode=="--function-records")
-        vm.ResetDeadline(mode=="--processor-services"?150s:90s);
+        vm.ResetDeadline(mode=="--processor-services"?210s:90s);
       if (!text_probes.empty() && !reference && !bit_field_probe &&
           !function_records_layout_probe && !memory_dump_probe && !doc_song &&
           !doc_callbacks && !task_probe) {
@@ -1843,7 +1843,8 @@ int main(int argc, char **argv)
                                           "UnholyOS: finished "
                                           "/AssertWarningProbe.BIN.Z, checks "
                                           "0x0000000000000001\r\n")
-                          : vm.Boot(dir / "serial.log");
+                          : vm.WaitSerial(dir/"serial.log",BOOT_MARKER,0,
+                                          mode=="--processor-services"?30s:0s);
         if (source_probe) {
           for (const auto &probe:text_probes)
             CheckBootSourceProbe(output, probe, dir);

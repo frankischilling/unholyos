@@ -89,7 +89,8 @@ static void VerifyDocLinks(const CFiles &dvd)
       {"TaskMsg","static CJob *TaskMsg("},{"PostMsg","static void PostMsg("},
       {"PostMsgWait","void PostMsgWaitGuest("},{"Msg","void MsgGuest("},
       {"In","void In(char *text)"},{"InStr","bool InStrChecked("},
-      {"XTalk","static bool XTalkText("},{"Adam","int64_t AdamText("}};
+      {"XTalk","static bool XTalkText("},{"Adam","int64_t AdamText("},
+      {"PopUp","static int64_t PopUp("},{"PopUpPrint","static int64_t PopUpPrint("}};
   std::string previous;
   size_t symbols=0,topics=0;
   for (size_t pos=0;pos<index.size();) {

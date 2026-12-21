@@ -28,6 +28,8 @@ Msg	Kernel/Job.UCPP	void MsgGuest(
 In	Kernel/Job.UCPP	void In(char *text)
 InStr	Kernel/Job.UCPP	bool InStrChecked(
 XTalk	Kernel/Job.UCPP	static bool XTalkText(
+PopUp	Kernel/Job.UCPP	static int64_t PopUp(
+PopUpPrint	Kernel/Job.UCPP	static int64_t PopUpPrint(
 Adam	Kernel/Job.UCPP	int64_t AdamText(
 sys_macro_task	Kernel/KGlbls.UCPP	CTask *sys_macro_task;
 sys_clip_doc	Kernel/KGlbls.UCPP	CDoc *sys_clip_doc;

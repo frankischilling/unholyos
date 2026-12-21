@@ -269,7 +269,8 @@ static unsigned Weight(std::string_view target)
       {"test-predator-prey-4", 75},
       {"test-primes-1", 10},
       {"test-primes-4", 10},
-      {"test-processor-services", 35},
+      // Runs 50785465025 and 50785465019 took 107 and 123 seconds.
+      {"test-processor-services", 115},
       {"test-progress", 40},
       {"test-raindrops", 15},
       {"test-range-demos-1", 30},

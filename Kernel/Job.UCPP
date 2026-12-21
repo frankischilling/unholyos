@@ -360,10 +360,16 @@ extern "C" int64_t JobRunOne(uint64_t run_flags,CJobCtrl *queue)
   JobCtrlUnlock(ctrl);
 
   if (job->job_code==JOBT_SPAWN_TASK) {
-    job->spawned_task = SpawnCpp(reinterpret_cast<uintptr_t>(job->addr),
-        job->fun_arg, job->aux_str ?
-            reinterpret_cast<const char *>(job->aux_str) : "Unnamed", -1,
-        reinterpret_cast<CTask *>(job->aux1), job->aux2,
+    // JobQue duplicates a string. A caller can also supply a full name
+    // field in a private job. Keep its padding within the owned allocation.
+    char name[TASK_NAME_LEN]{};
+    if (job->aux_str) {
+      auto size=MSize(job->aux_str);
+      MemCpy(name,job->aux_str,size<sizeof(name)?size:sizeof(name));
+    } else
+      MemCpy(name,"Unnamed",sizeof("Unnamed"));
+    job->spawned_task=SpawnGuest(reinterpret_cast<uintptr_t>(job->addr),
+        job->fun_arg,name,-1,reinterpret_cast<CTask *>(job->aux1),job->aux2,
         __atomic_load_n(&job->flags,__ATOMIC_RELAXED));
   } else {
     SetRFlags(run_flags);
@@ -436,19 +442,21 @@ extern "C" int64_t JobsHndlrCpp(uint64_t run_flags, CTask *task)
 
 extern "C" void SrvCmdLineHC();
 
-extern "C" int64_t PopUpCpp(const char *src, CTask *parent, CTask **popup_task)
+static int64_t PopUp(const char *src,CTask *parent,CTask **popup_task,bool holyc)
 {
-  if (popup_task)
-    *popup_task = nullptr;
+  // Job.HC leaves the output alone until TaskExe returns.
+  if (!holyc && popup_task)
+    *popup_task=nullptr;
   if (!src)
     return 0;
-  auto *task = SpawnCpp(reinterpret_cast<uintptr_t>(SrvCmdLineHC), nullptr,
-                       "Servant", -1, parent, 0, JOBF_ADD_TO_QUE);
+  static constexpr char name[TASK_NAME_LEN]="Servant";
+  auto spawn=holyc?SpawnGuest:SpawnCpp;
+  auto *task=spawn(reinterpret_cast<uintptr_t>(SrvCmdLineHC),nullptr,
+                   name,-1,parent,0,JOBF_ADD_TO_QUE);
   if (!task)
     return 0;
   if (!parent) {
-    if (TaskExeCpp(task, nullptr, src,
-                   JOBF_EXIT_ON_COMPLETE | JOBF_FREE_ON_COMPLETE)) {
+    if (TaskExe(task,nullptr,src,JOBF_EXIT_ON_COMPLETE|JOBF_FREE_ON_COMPLETE,holyc)) {
       if (popup_task)
         *popup_task = task;
     } else
@@ -457,7 +465,7 @@ extern "C" int64_t PopUpCpp(const char *src, CTask *parent, CTask **popup_task)
   }
   auto *caller = CurrentTask();
   caller->popup_task = task;
-  auto *job = TaskExeCpp(task, parent, src, JOBF_WAKE_MASTER | JOBF_FOCUS_MASTER);
+  auto *job=TaskExe(task,parent,src,JOBF_WAKE_MASTER|JOBF_FOCUS_MASTER,holyc);
   if (popup_task)
     *popup_task = task;
   int64_t res = 0;
@@ -470,24 +478,46 @@ extern "C" int64_t PopUpCpp(const char *src, CTask *parent, CTask **popup_task)
   return res;
 }
 
-extern "C" int64_t PopUpPrintCpp(const char *fmt, int64_t argc,
-                                  const uint64_t *argv)
+extern "C" int64_t PopUpCpp(const char *src,CTask *parent,CTask **popup_task)
 {
-  auto *src = StrPrintJoin(nullptr, fmt, argc, argv);
-  if (!src)
+  return PopUp(src,parent,popup_task,false);
+}
+
+extern "C" int64_t PopUpGuest(const char *src,CTask *parent,CTask **popup_task)
+{
+  return PopUp(src,parent,popup_task,true);
+}
+
+static int64_t PopUpPrint(const char *fmt,int64_t argc,const uint64_t *argv,bool holyc)
+{
+  auto *src=StrPrintJoin(nullptr,fmt,argc,argv);
+  if (!src) {
+    if (holyc)
+      RaiseHolyC(0x6D654D74754FULL);
     return 0;
-  auto res = PopUpCpp(src, CurrentTask(), nullptr);
+  }
+  auto res=PopUp(src,CurrentTask(),nullptr,holyc);
   Free(src);
   return res;
 }
 
-int64_t AdamText(const char *src)
+extern "C" int64_t PopUpPrintCpp(const char *fmt,int64_t argc,const uint64_t *argv)
+{
+  return PopUpPrint(fmt,argc,argv,false);
+}
+
+extern "C" int64_t PopUpPrintGuest(const char *fmt,int64_t argc,const uint64_t *argv)
+{
+  return PopUpPrint(fmt,argc,argv,true);
+}
+
+int64_t AdamText(const char *src,bool holyc)
 {
   auto *task=CurrentTask();
   const bool local=task==adam_task;
   if (!local)
     TaskWaitCpp(adam_task,false);
-  auto *job=TaskExeCpp(adam_task,task,src,local?0:JOBF_WAKE_MASTER);
+  auto *job=TaskExe(adam_task,task,src,local?0:JOBF_WAKE_MASTER,holyc);
   if (!job)
     return 0;
   if (local)
@@ -497,14 +527,27 @@ int64_t AdamText(const char *src)
   return res;
 }
 
-extern "C" int64_t AdamCpp(const char *fmt, int64_t argc, const uint64_t *argv)
+static int64_t Adam(const char *fmt,int64_t argc,const uint64_t *argv,bool holyc)
 {
-  auto *src = StrPrintJoin(nullptr, fmt, argc, argv);
-  if (!src)
+  auto *src=StrPrintJoin(nullptr,fmt,argc,argv);
+  if (!src) {
+    if (holyc)
+      RaiseHolyC(0x6D654D74754FULL);
     return 0;
-  auto res = AdamText(src);
+  }
+  auto res=AdamText(src,holyc);
   Free(src);
   return res;
+}
+
+extern "C" int64_t AdamCpp(const char *fmt,int64_t argc,const uint64_t *argv)
+{
+  return Adam(fmt,argc,argv,false);
+}
+
+extern "C" int64_t AdamGuest(const char *fmt,int64_t argc,const uint64_t *argv)
+{
+  return Adam(fmt,argc,argv,true);
 }
 
 static void AdamPutS(const char *text)
