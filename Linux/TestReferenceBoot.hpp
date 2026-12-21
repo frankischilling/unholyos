@@ -43,7 +43,9 @@ static void AnswerReferenceDVD(CMonitor &vm,const fs::path &dir,bool ram_boot=fa
   // These questions block the terminal before the test can read gr.text_base.
   const auto screen=dir/"reference-startup.ppm";
   auto wait_text=[&](std::string_view text,bool allow_home=false) {
-    const auto deadline=Clock::now()+60s;
+    // During startup the DVD read-ahead window can reach the fault sector.
+    // Each of the three timed transfers may take over 23 seconds.
+    const auto deadline=Clock::now()+(vm.optical_errors?135s:60s);
     do {
       vm.Command(R"({"execute":"screendump","arguments":{"filename":")"+
                  screen.string()+R"("}})");

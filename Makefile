@@ -395,7 +395,7 @@ ATA_EXT_PROBE := Linux/Fixtures/ATANativeMaxProbe.HC Linux/Fixtures/AtaLBA48Prob
 ATA_REPORT_ISO := $(BUILD)/ata-report-test.iso
 ATA_REPORT_PROBE := Linux/Fixtures/ATAReportProbe.HC Linux/Fixtures/ATAIdentifyProbe.HC \
 	Linux/Fixtures/ATACapacityProbe.HC Linux/Fixtures/ATACommandProbe.HC \
-	Linux/Fixtures/ATAPITrackProbe.HC
+	Linux/Fixtures/ATAPITrackProbe.HC Linux/Fixtures/BootDVDProbe.HC
 DSK_PRT_ISO := $(BUILD)/dsk-prt-test.iso
 DSK_PRT_PROBE := Linux/Fixtures/DskPrtProbe.HC
 FAT_STREAM_ISO := $(BUILD)/fat32-stream-test.iso

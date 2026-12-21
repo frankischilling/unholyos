@@ -36,6 +36,21 @@ struct CTestPackets
   }
 };
 
+static void TestReadRetry()
+{
+  for (uint32_t sectors:{1U,0x800U,0x1002U})
+    for (unsigned success=1;success<=5;success++) {
+      unsigned attempts=0;
+      bool okay=ATAPIReadRetry(sectors,[&](uint64_t ms) {
+        ++attempts;
+        assert(ms==(attempts==4?0:7000+4*sectors));
+        return attempts==success;
+      });
+      assert(okay==(success<=4));
+      assert(attempts==(okay?success:4));
+    }
+}
+
 static void TestWriteData()
 {
   uint8_t buf[2048];
@@ -58,6 +73,7 @@ static void TestWriteData()
 
 int main()
 {
+  TestReadRetry();
   TestWriteData();
   CTestPackets test;
   auto send=[&](const uint16_t (&cmd)[6],void *buf,int64_t bytes,uint64_t time) {

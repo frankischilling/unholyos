@@ -118,8 +118,8 @@ extern "C" void ATACmdCpp(CBlkDev &bd,uint8_t cmd)
 
 static int ATAWait(const CBlkDev &bd, uint64_t deadline, uint8_t mask)
 {
-  // The PIT interrupt counter cannot advance during early mount with IF clear.
-  // Retain a finite polling bound in addition to the clock deadline.
+  // With IF clear the PIT may stall during early mount. A zero HolyC timeout
+  // (UINT64_MAX here) still waits without a time or poll limit.
   unsigned polls=0;
   do {
     for (unsigned i = 0; i < 3; i++) {
@@ -131,7 +131,8 @@ static int ATAWait(const CBlkDev &bd, uint64_t deadline, uint8_t mask)
         return status;
     }
     asm volatile("pause");
-  } while (++polls<0x200000 && ATANow() < deadline);
+  } while (deadline==UINT64_MAX ||
+           ((cnts.HPET_freq || ++polls<0x200000) && ATANow()<=deadline));
   return -1;
 }
 
@@ -1058,17 +1059,17 @@ bool ATAPIReadBlks2(CBlkDev &bd, uint8_t *buf, uint32_t lba,
     }
     return true;
   }
-  for (unsigned retry = 0; retry <= ATA_PIO_RETRIES; ++retry) {
-    if (ATAPIReadBlksOnce(bd,buf,lba,count,ATADeadline(7000+uint64_t(count)*4))) {
-      __atomic_add_fetch(&blkdev.read_cnt, uint64_t{count} * bd.blk_size / BLK_SIZE,
-                         __ATOMIC_RELAXED);
+  bool okay=ATAPIReadRetry(count,[&](uint64_t ms) {
+    if (ATAPIReadBlksOnce(bd,buf,lba,count,ms?ATADeadline(ms):UINT64_MAX))
       return true;
-    }
     // Packet devices can accept a command with the ready bit clear.
-    if (!ATARecoverPIO(bd, 0))
-      break;
-  }
-  return false;
+    ATARecoverPIO(bd,0);
+    return false;
+  });
+  if (okay)
+    __atomic_add_fetch(&blkdev.read_cnt,uint64_t(count)*bd.blk_size/BLK_SIZE,
+                       __ATOMIC_RELAXED);
+  return okay;
 }
 
 struct CATAPIRead
