@@ -25,6 +25,9 @@ static bool FunSourceRange(const CHashFun &fun,uintptr_t &first,uintptr_t &end,
 static void HashFunSegFind(const CHashTable &table,uintptr_t addr,uint8_t &has_lower,
                            uint64_t &offset,const CHash *&symbol,bool native)
 {
+  auto lower=has_lower;
+  auto best=offset;
+  auto *res=symbol;
   for (int64_t i = 0; i <= table.mask; i++)
     for (auto *entry = table.body[i]; entry; entry = entry->next) {
       const bool is_fun = entry->type & HTT_FUN;
@@ -34,25 +37,36 @@ static void HashFunSegFind(const CHashTable &table,uintptr_t addr,uint8_t &has_l
         if (fun->cls.flags & (CF_EXTERN | FF_INTERNAL))
           continue;
         addr0 = reinterpret_cast<uintptr_t>(fun->exe_addr);
-        uintptr_t first,end;
         // A native entry may dispatch to a separately compiled HolyC body.
-        if (native && FunSourceRange(*fun,first,end) && first<=addr && addr<end)
-          addr0=first;
+        if (native) {
+          const auto *info=static_cast<const CDbgInfo *>(fun->cls.sym.dbg_info);
+          if (info && info->min_line<=info->max_line && info->body[0]!=addr0 &&
+              info->body[0] && info->body[0]<=addr) {
+            const auto *body=reinterpret_cast<const uint32_t *>(info)+2;
+            if (addr<body[uint64_t(info->max_line)+1-info->min_line])
+              addr0=body[0];
+          }
+        }
       } else if (entry->type & HTT_EXPORT_SYS_SYM)
         addr0 = reinterpret_cast<const CHashExport *>(entry)->val;
       else
         continue;
-      if (!addr0 || addr0 > addr)
+      if (!addr0)
         continue;
-      auto delta = addr - addr0;
-      if (delta < offset ||
-          (delta == offset &&
-           (!has_lower || (is_fun && symbol && (symbol->type & HTT_EXPORT_SYS_SYM))))) {
-        has_lower=HasLowerCpp(entry->str);
-        symbol = entry;
-        offset = delta;
-      }
+      // HashFunSegFind takes a U64 bound, which may include wrapped offsets.
+      const uint64_t delta=addr-addr0;
+      if (delta>best)
+        continue;
+      if (delta==best && lower &&
+          ((entry->type&HTT_EXPORT_SYS_SYM) || !res || !(res->type&HTT_EXPORT_SYS_SYM)))
+        continue;
+      lower=HasLowerCpp(entry->str);
+      best=delta;
+      res=entry;
     }
+  has_lower=lower;
+  offset=best;
+  symbol=res;
 }
 
 extern "C" void HashFunSegFindCpp(const CHashTable *h,uintptr_t addr,uint8_t *has_lower,
@@ -153,7 +167,7 @@ extern "C" const char *FunSegCacheFindCpp(uintptr_t addr,uint64_t *offset)
   return FunSegCacheFind(addr,*offset);
 }
 
-char *StrPrintFunSeg(uintptr_t addr,int64_t field_len,unsigned flags)
+char *StrPrintFunSegBuf(char *buf,size_t size,uintptr_t addr,int64_t field_len,unsigned flags)
 {
   if (!(flags&PRTF_TRUNCATE))
     field_len=0;
@@ -172,24 +186,18 @@ char *StrPrintFunSeg(uintptr_t addr,int64_t field_len,unsigned flags)
     }
   }
   if (!str) {
-    if (short_name)
-      return StrNew(".",MemTaskHeap(nullptr));
     const uint64_t args[]{uint64_t(field_len),addr};
-    return field_len?MStrPrintCpp("%*tX",2,args)
-                    :MStrPrintCpp("%X",1,args+1);
+    if (short_name)
+      return StrPrintBuf(buf,size,".",0,nullptr);
+    return StrPrintBuf(buf,size,field_len?"%*tX":"%X",1+bool(field_len),args+!field_len);
   }
 
-  // The full name and offset fit one format when there is no width to clip.
-  if (is_fun && !field_len) {
-    const uint64_t args[]{reinterpret_cast<uintptr_t>(str),offset>0xFFFF?0xFFFF:offset};
-    return MStrPrintCpp(short_name?"&%s":"&%s+0x%04X",short_name?1:2,args);
-  }
   char *fun_name=nullptr;
   if (is_fun) {
     const uint64_t arg=reinterpret_cast<uintptr_t>(str);
     fun_name=MStrPrintCpp("&%s",1,&arg);
     if (!fun_name)
-      return nullptr;
+      RaiseHolyC(0x6D654D74754FULL); // OutMem
     str=fun_name;
   }
   if (!short_name)
@@ -201,18 +209,20 @@ char *StrPrintFunSeg(uintptr_t addr,int64_t field_len,unsigned flags)
                         offset>0xFFFF?0xFFFF:offset};
   const char *fmt=short_name?(field_len?"%*ts":"%s")
                             :(field_len?"%*ts+0x%04X":"%s+0x%04X");
-  auto *result=MStrPrintCpp(fmt,(short_name?1:2)+bool(field_len),
-                            args+!field_len);
+  auto *result=StrPrintBuf(buf,size,fmt,(short_name?1:2)+bool(field_len),args+!field_len);
   Free(fun_name);
   return result;
 }
 
+// The profiler's native import returns an owned string.
+char *StrPrintFunSeg(uintptr_t addr,int64_t field_len,unsigned flags)
+{
+  return StrPrintFunSegBuf(nullptr,0,addr,field_len,flags);
+}
+
 extern "C" void StrPrintFunSegCpp(char *buf,uintptr_t addr,int64_t field_len,int64_t flags)
 {
-  if (auto *str=StrPrintFunSeg(addr,field_len,flags)) {
-    StrCpyCpp(buf,str);
-    Free(str);
-  }
+  StrPrintFunSegBuf(buf,SIZE_MAX,addr,field_len,flags);
 }
 
 static int64_t LineFromMap(const CDbgInfo &dbg_info, uintptr_t addr,
@@ -371,6 +381,14 @@ static uintptr_t SourceMapAddress(const CHashSrcSym &sym, uintptr_t addr)
   return addr;
 }
 
+static char *SourceString(const char *src,CTask *mem_task=nullptr)
+{
+  auto *copy=StrNew(src,MemTaskHeap(mem_task));
+  if (!copy)
+    RaiseHolyC(0x6D654D74754FULL); // OutMem
+  return copy;
+}
+
 // Resolve both halves of an editor link during one walk of the task tables.
 // A line query can succeed beyond the byte range accepted for a filename.
 static void SrcLocation(uintptr_t addr,int64_t count,int64_t *line,
@@ -395,19 +413,19 @@ static void SrcLocation(uintptr_t addr,int64_t count,int64_t *line,
       return;
     if (line)
       *line=LineFromMap(*map,addr,count);
-  } else if (line && sym->src_link) {
-    const char *number=sym->src_link;
-    for (const char *ptr=number;*ptr;ptr++)
-      if (*ptr==',')
-        number=ptr+1;
-    *line=Str2I64Cpp(number,10,nullptr);
   }
   if (file) {
-    *file=StrNew(sym->src_link,MemTaskHeap(mem_task));
-    if (!*file)
-      RaiseHolyC(0x6D654D74754FULL);
+    *file=SourceString(sym->src_link,mem_task);
     StrFirstRemCpp(*file,reinterpret_cast<const uint8_t *>(":"),nullptr);
     StrLastRemCpp(*file,reinterpret_cast<const uint8_t *>(","),nullptr);
+  }
+  if (!sym->dbg_info && line && sym->src_link) {
+    auto *src=SourceString(sym->src_link);
+    auto *number=SourceString(sym->src_link);
+    StrLastRemCpp(src,reinterpret_cast<const uint8_t *>(","),number);
+    *line=Str2I64Cpp(number,10,nullptr);
+    Free(src);
+    Free(number);
   }
 }
 
@@ -436,14 +454,11 @@ extern "C" char *SrcEdLink(uintptr_t addr, int64_t count, CTask *mem_task)
                         line > 0 ? uint64_t(line) : 1};
   auto *link = MStrPrintCpp("FL:%s,%d", 2, args);
   Free(file);
-  if (link && mem_task) {
-    auto *copy = StrNew(link, MemTaskHeap(mem_task));
-    Free(link);
-    if (!copy)
-      RaiseHolyC(0x6D654D74754FULL);
-    link=copy;
-  }
-  return link;
+  if (!link)
+    RaiseHolyC(0x6D654D74754FULL);
+  auto *copy=SourceString(link,mem_task);
+  Free(link);
+  return copy;
 }
 
 extern "C" uint64_t PutSrcLinkCpp(uintptr_t addr, int64_t count, char *buf)

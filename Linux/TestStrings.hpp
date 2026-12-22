@@ -124,7 +124,13 @@ constexpr std::string_view string_compare_output =
     "SC upper ED25B86AE3E78265 0\n"
     "SC DONE\n";
 
+constexpr std::string_view segment_print_exceptions[]{"OutMem","OutMem"};
+constexpr CTextProbe segment_print_probe{
+    "segment-print","/SegPrintProbe.HC","/SegPrintProbe.BIN.Z",
+    "Segment print ","DONE","Segment print 3FFF DONE\n",segment_print_exceptions,true};
+
 constexpr CTextProbe string_probes[]{
+    segment_print_probe,
     {"str-scan", "/StrScanProbe.HC", "/StrScanProbe.BIN.Z", "scan integers ",
      "StrScan probe ", str_scan_output, str_scan_exceptions},
     {"doc-scan", "/DocScanProbe.HC", "/DocScanProbe.BIN.Z", "DocScan probe ",

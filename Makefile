@@ -469,6 +469,7 @@ STRINGS_TEST_ISO := $(BUILD)/strings-test.iso
 STRINGS_PROBES := Linux/Fixtures/StrScanProbe.HC Linux/Fixtures/DocScanProbe.HC Linux/Fixtures/StringUtilitiesProbe.HC Linux/Fixtures/StrPrintFlagsProbe.HC \
 	Linux/Fixtures/FloatScanProbe.HC Linux/Fixtures/DateScanProbe.HC Linux/Fixtures/StringCompareProbe.HC Linux/Fixtures/WildMatchProbe.HC
 STRINGS_PROBES += $(addprefix Linux/Fixtures/,PrintBufProbe.HC SortEntryProbe.HC SegEntryProbe.HC)
+STRINGS_PROBES += Linux/Fixtures/SegPrintProbe.HC
 STARTUP_FIXTURE := Linux/Fixtures/StartOS.HC.Z
 STARTUP_DOC := Doc/Start.DD
 PCI_DEV_FILE := Misc/PCIDevices.DD

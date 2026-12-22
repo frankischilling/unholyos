@@ -1,15 +1,24 @@
 %include "Kernel/KernelA.inc"
 HC_KERNEL_FRAMES EXTERN
 
-GLOBAL HasLowerHC,HashFunSegFindHC,FunSegCacheAddHC,FunSegCacheFindHC,StrPrintFunSegHC
-EXTERN HasLowerCpp,HashFunSegFindCpp,FunSegCacheAddCpp,FunSegCacheFindCpp,StrPrintFunSegCpp
+GLOBAL HasLowerHC,HashFunSegFindHC,FunSegFindHC,FunSegCacheAddHC,FunSegCacheFindHC
+GLOBAL StrPrintFunSegHC,SrcLineNumHC,SrcFileNameHC,SrcEdLinkHC,PutSrcLinkHC,EHC,ManHC
+EXTERN HasLowerCpp,HashFunSegFindCpp,FunSegFindCpp,FunSegCacheAddCpp,FunSegCacheFindCpp
+EXTERN StrPrintFunSegCpp,SrcLineNumCpp,SrcFileNameCpp,SrcEdLink,PutSrcLinkCpp,ECpp,ManCpp
 
 SECTION .text
 BITS 64
 HOLYC_CPP HasLowerHC,HasLowerCpp,1
 HOLYC_CPP HashFunSegFindHC,HashFunSegFindCpp,5
+HOLYC_CPP FunSegFindHC,FunSegFindCpp,2
 HOLYC_CPP FunSegCacheAddHC,FunSegCacheAddCpp,2
 HOLYC_CPP FunSegCacheFindHC,FunSegCacheFindCpp,2
 HOLYC_CPP StrPrintFunSegHC,StrPrintFunSegCpp,4
+HOLYC_CPP SrcLineNumHC,SrcLineNumCpp,2
+HOLYC_CPP SrcFileNameHC,SrcFileNameCpp,3
+HOLYC_CPP SrcEdLinkHC,SrcEdLink,3
+HOLYC_CPP PutSrcLinkHC,PutSrcLinkCpp,3
+HOLYC_CPP EHC,ECpp,3,1
+HOLYC_CPP ManHC,ManCpp,2,1
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

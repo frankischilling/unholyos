@@ -278,7 +278,8 @@ static void NativeDefinitions(const std::string &path,CDefinitions &definitions,
     throw std::runtime_error("Could not open "+path);
   static const std::regex signature(
       R"(^(?:\[\[.*?\]\]\s+)*(?!struct\b|union\b|class\b)(?:extern\s+"C"\s+[^;{}(]*|)"
-      R"((?:static\s+)?(?:inline\s+)?(?:constexpr\s+)?(?:const\s+)?[A-Za-z_]\w*))"
+      R"((?:static\s+)?(?:inline\s+)?(?:__attribute__\(\(\w+\)\)\s+)?)"
+      R"((?:constexpr\s+)?(?:const\s+)?[A-Za-z_]\w*))"
       R"([\t *&]+([A-Za-z_]\w*)\s*\()");
   static const std::regex instance(R"(^C\w+\s+([A-Za-z_]\w*)\s*;\s*$)");
   // KDefine puts the return type and the function name on separate lines.
