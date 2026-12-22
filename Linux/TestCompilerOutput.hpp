@@ -1345,6 +1345,15 @@ constexpr CTextProbe rip_address_probe{
     "rip-address", "/RipAddressProbe.HC", "", "RIP address ", "DONE",
     "RIP address 7 DONE\n", {}, true};
 
+constexpr CTextProbe uasm_cache_probe{
+    "uasm-cache","/UAsmCacheProbe.HC","","Ui cache ","DONE",
+    "Ui cache F DONE\n",{},true};
+
+constexpr std::string_view uasm_fields_exceptions[]{"StrPrint"};
+constexpr CTextProbe uasm_fields_probe{
+    "uasm-fields","/UAsmFieldsProbe.HC","/UAsmFieldsProbe.BIN.Z","Ui fields ","DONE",
+    "Ui fields 7FF DONE\n",uasm_fields_exceptions,true};
+
 constexpr CTextProbe uasm_rows_probe{
     "uasm-rows","/UAsmRowsProbe.HC","","Ui rows ","DONE",
     "Ui rows 5EC903AED923774A 2354DA2A9765CCA4\n"
@@ -1365,7 +1374,7 @@ constexpr CTextProbe uasm_probes[]{
      "UAsm masks 3F DONE\n",{},true},
     {"uasm-modes","/UAsmModesProbe.HC","","UAsm modes ","DONE",
      "UAsm modes FF DONE\n",{},true},
-    uasm_rows_probe,
+    uasm_rows_probe,uasm_fields_probe,uasm_cache_probe,
     {"uasm-native","/UAsmNativeProbe.HC","","UAsm native ","UAsm native ",
      "UAsm native 3F\n",{},true},
     {"asm-data-list","/AsmDataListProbe.HC","","Asm data list ","DONE",

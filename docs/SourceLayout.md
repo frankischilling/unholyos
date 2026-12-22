@@ -1132,6 +1132,28 @@ trailing zero advances RIP without changing the displayed memory address.
 These checks cover the selected encodings. The full combination of
 prefixes, operands and debugger contexts still needs comparison.
 
+The operand fields in `Compiler/UAsm.HC::Ui` accumulate text in order.
+The register encoded in the opcode comes first, followed by the ModR/M
+fields and then the fixed name or immediate. The x87 stack index uses
+the last byte consumed at that point. A mnemonic and a direct r/m register
+name pass through `CatPrint` as formats. The other register is a list value,
+so a doubled percent sign there stays doubled.
+
+[UAsmFieldsProbe.HC](../Linux/Fixtures/UAsmFieldsProbe.HC) installs one
+temporary opcode row and restores the original table before the listing
+tests. It checks both operand orders, percent signs, and the state after
+`StrPrint` throws. The jump target resets to -1, while the caller keeps
+the original instruction pointer and output. The probe also writes both
+forms of the listing over their own input. The C++ routine builds the
+listing in local buffers before replacing the caller's bytes.
+
+Even a one-byte instruction formats both addresses before decoding.
+Each address can add an entry to the function segment cache. A source
+link can add another entry in a document. The `just_ins` flag discards
+the columns after formatting them. [UAsmCacheProbe.HC](../Linux/Fixtures/UAsmCacheProbe.HC)
+checks the cache index and the stored names in raw and document mode
+for both values of the flag.
+
 The primitive probe checks selected record fields and pointer
 companions. Its original comparison at `24030d55` preceded the class
 allocation and list-initialization changes below; it does not establish
@@ -6347,6 +6369,15 @@ debugger can identify the function before Adam loads the source maps.
 the same three arguments on the HolyC stack.
 The debugger restores the console state before returning through
 `TASK_CONTEXT_RESTORE`.
+
+`Kernel/KDbg.HC::Dbg2` calls `Ui` in raw mode and `U` in a terminal document.
+The document retains the highlight commands around the instruction.
+`RawDr` asks for the instruction alone. The debugger test enters `Dbg2`
+directly after the first resume. It queues the resume command as key
+messages before entering the debugger with interrupts disabled, then
+saves the terminal document and checks both highlight commands and the
+one-byte return instruction.
+
 The NASM entry leaves the hardware frame beneath the interrupted stack
 pointer for the C++ call and restores the saved pointer with `IRETQ`.
 The native path polls the keyboard and enters the debugger terminal

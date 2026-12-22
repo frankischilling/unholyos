@@ -398,6 +398,28 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   }
   test.vm.ResetDeadline(90s);
   verify_source("FF:::/Compiler/Lex.asm,HOLYC_CPP LexGetCharHC","Compiler/Lex.asm");
+  for (const char *name:{"InstEntriesCompare","InstEntryFind","UAsmHashLoad","Ui","U","Un"}) {
+    const auto link=std::string("MN:")+name;
+    verify_source(link+"Cpp","Compiler/UAsm.UCPP");
+    verify_source(link+"HC","Compiler/UAsm.asm");
+  }
+  verify_source("MN:UnBodyCpp","Compiler/UAsm.UCPP");
+  for (const char *name:{"CUiOut","CUiReader","CUiPrefix","InstOwner","InstOpcodeCount",
+                         "InstOpcodeCompare","InstHasArg","InstImm64","InstPtrCompare",
+                         "InstSearchCompare","InstTableFind","UiPutSrcLink","UiPrefixes",
+                         "UiMem","UiReg","UiImmSize","UiRegName","UiSize","UiSigned",
+                         "UiMemory","UiDecode","UiListing"})
+    verify_source(std::string("MN:")+name,"Compiler/UAsm.UCPP");
+  verify_source("MN:DbgInstruction","Kernel/KDbg.UCPP");
+  test.enter_setup(R"(Ed("MN:Ui");)");
+  test.wait_text("U0 Ui(U8 *buf,U8 **_rip");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("MN:UiCpp");)");
+  test.wait_text("void UiCpp(char *buf,const uint8_t **rip");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("MN:UiHC");)");
+  test.wait_text("HOLYC_CPP UiHC,UiCpp,5");
+  test.key("shift-esc");
   test.enter_setup(R"(Ed("FF:::/Compiler/UAsm.UCPP,*UCpp(");)");
   test.wait_text("const uint8_t *UCpp(const uint8_t *rip");
   test.key("shift-esc");

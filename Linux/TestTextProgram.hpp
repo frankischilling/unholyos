@@ -33,6 +33,10 @@ static const CTextProbe *TextProgramProbe(std::string_view mode)
     mode.remove_suffix(suffix.size());
   if (mode == "--uasm-rows")
     return &uasm_rows_probe;
+  if (mode == "--uasm-fields")
+    return &uasm_fields_probe;
+  if (mode == "--uasm-cache")
+    return &uasm_cache_probe;
   if (mode == "--rect")
     return &rect_probe;
   if (mode == "--curve-flags")

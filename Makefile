@@ -365,6 +365,7 @@ UASM_PROBES := $(addprefix Linux/Fixtures/,UAsmProbe.HC UAsmNativeProbe.HC UAsmO
 UASM_PROBES += $(ASM_CALL_PROBE) Linux/Fixtures/AsmGrammarProbe.HC
 UASM_PROBES += Linux/Fixtures/CompilerTablesProbe.HC Linux/Fixtures/UAsmSearchProbe.HC
 UASM_PROBES += Linux/Fixtures/UAsmMaskProbe.HC Linux/Fixtures/UAsmModesProbe.HC Linux/Fixtures/UAsmRowsProbe.HC
+UASM_PROBES += Linux/Fixtures/UAsmFieldsProbe.HC Linux/Fixtures/UAsmCacheProbe.HC
 UASM_TEST_ISO := $(BUILD)/uasm-test.iso
 UASM_AOT_PROBE := Linux/Fixtures/UAsmAOTProbe.HC Linux/Fixtures/CompilerTablesAOT.HC
 UASM_AOT_TEST_ISO := $(BUILD)/uasm-aot-test.iso
