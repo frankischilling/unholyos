@@ -23,7 +23,7 @@ GLOBAL GrLinePoints,GrArcPoints
 GLOBAL Mat4x4Dot,Mat4x4Product,Mat4x4Angles,Mat4x4ScaleCpp
 GLOBAL Mat4x4RotProduct
 GLOBAL GrScaleNormal,GrPlaneNormal
-GLOBAL GrBezierNext,GrSqrtI64
+GLOBAL GrBezierCoords,GrBezierPoints,GrSqrtI64
 GLOBAL GrRegPolyStep
 GLOBAL GrArcStep,GrArcAngles,GrArcStart
 
@@ -516,6 +516,41 @@ GrSqrtI64:
 	POP	RAX
 	RET
 
+; Each row begins with the original coordinate followed by the differences
+; from that coordinate. ICFCvt sign-extends each I32 to a stack word
+; before FILD. Keep the same operand width at reduced x87 precision.
+GrBezierCoords:
+	MOV	R9D,3
+	SUB	RSP,8
+.axis:
+	MOVSXD	RAX,DWORD [RSI]
+	MOV	[RSP],RAX
+	FILD	QWORD [RSP]
+	; xx, yy and zz are converted from the stored F64 variables.
+	FSTP	QWORD [RDI]
+	FLD	QWORD [RDI]
+	FISTTP	QWORD [RCX]
+	MOV	R10,RDI
+	LEA	R8,[RSI+12]
+	MOV	RAX,RDX
+.delta:
+	MOVSXD	R11,DWORD [R8]
+	MOV	[RSP],R11
+	FILD	QWORD [RSP]
+	FSUB	QWORD [R10]
+	FSTP	QWORD [RDI+8]
+	ADD	RDI,8
+	ADD	R8,12
+	DEC	RAX
+	JNZ	.delta
+	ADD	RSI,4
+	ADD	RDI,8
+	ADD	RCX,8
+	DEC	R9D
+	JNZ	.axis
+	ADD	RSP,8
+	RET
+
 ; RDI points to the coefficient rows for x, y and z. Each partial
 ; sum goes to F64. The final addition goes straight to FISTTP.
 %macro BEZIER_AXES 1
@@ -546,26 +581,47 @@ GrSqrtI64:
 %undef axis
 %endmacro
 
-; RDX points to CGrBezierState. A duplicate does not call the plotter.
-; On a new point return after s*=0.9 so the callback runs before t+=s.
-GrBezierNext:
-	SUB	RSP,40
+; Keep the three weights and all callback state local to this segment.
+; RDX points to CGrBezierState. R8..R10 hold the last accepted point.
+GrBezierPoints:
+	PUSH	RBP
+	MOV	RBP,RSP
+	PUSH	RBX
+	PUSH	R12
+	PUSH	R13
+	PUSH	R14
+	PUSH	R15
+	PUSH	RDI
+	PUSH	RSI
+	PUSH	RDX
+	PUSH	RCX
+	SUB	RSP,56
 	MOV	R8,[RDX]
 	MOV	R9,[RDX+8]
 	MOV	R10,[RDX+16]
 	LEA	RAX,[RDI+RSI*8+8]
 	LEA	RAX,[RAX+RSI*8+8]
-	; The first coefficient is the initial Z already in state.p.z.
-	; With zero deltas every sample keeps it, including nonzero depths.
+	; Check the Z deltas once for the segment.
 	MOV	R11,[RAX+8]
 	OR	R11,[RAX+16]
 	CMP	ESI,2
 	JE	.first
 	OR	R11,[RAX+24]
 .first:
-	; At t=0 the sample is always ctrl[0], even if first was false.
-	CMP	QWORD [RDX+24],0
-	JNE	.advance
+	; A wide constant Z can round during addition at 24-bit precision.
+	; A plotter can change the control word partway through the walk.
+	LEA	RAX,[R10+0x1000000]
+	CMP	RAX,0x2000000
+	JBE	.depth
+	MOV	R11D,1
+.depth:
+	MOV	[RSP+40],R11
+	FNSTCW	[RSP+48]
+	TEST	BYTE [RSP+49],3
+	JNZ	.duplicate
+	XOR	EAX,EAX
+	JMP	.sample
+	; At wider precision the first sample exactly repeats ctrl[0].
 .duplicate:
 	FLD	QWORD [REL .grow]
 	FMUL	QWORD [RDX+32]
@@ -580,6 +636,7 @@ GrBezierNext:
 	MOV	RAX,[RDX+24]
 	CMP	RAX,[REL .one]
 	JA	.done
+.sample:
 	MOV	[RSP],RAX
 	FLD1
 	FSUB	QWORD [RSP]
@@ -618,12 +675,45 @@ GrBezierNext:
 	FLD	QWORD [REL .shrink]
 	FMUL	QWORD [RDX+32]
 	FSTP	QWORD [RDX+32]
-	MOV	EAX,1
-	ADD	RSP,40
-	RET
+	; Call after s*=0.9 and before t+=s. A nested plot can overwrite
+	; every scratch register, including the pointers to the coefficients.
+	MOV	RAX,[RSP+56]
+	MOV	RDI,[RAX]
+	MOV	RSI,[RDX]
+	MOV	RCX,[RDX+16]
+	MOV	RDX,[RDX+8]
+	CMP	BYTE [RAX+16],0
+	JE	.native
+	PUSH	RCX
+	PUSH	RDX
+	PUSH	RSI
+	PUSH	RDI
+	CALL	QWORD [RAX+8]
+	CLD
+	JMP	.check
+.native:
+	CALL	QWORD [RAX+8]
+.check:
+	TEST	AL,AL
+	JZ	.return
+	MOV	RDX,[RSP+64]
+	MOV	RSI,[RSP+72]
+	MOV	RDI,[RSP+80]
+	MOV	R11,[RSP+40]
+	MOV	R8,[RDX]
+	MOV	R9,[RDX+8]
+	MOV	R10,[RDX+16]
+	JMP	.advance
 .done:
-	XOR	EAX,EAX
-	ADD	RSP,40
+	MOV	AL,1
+.return:
+	ADD	RSP,88
+	POP	R15
+	POP	R14
+	POP	R13
+	POP	R12
+	POP	RBX
+	POP	RBP
 	RET
 .one:	DQ 1.0
 .grow:	DQ 0x3FF199999999999A

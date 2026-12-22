@@ -285,10 +285,7 @@ extern "C" int64_t Gr3MeshCpp(CDC *dc, int64_t vertex_cnt, CD3I32 *p,
   size_t bytes = vertex_cnt * sizeof(CD3I32);
   // A transform may switch the task's heap before the reflected pass.
   auto vertices=[bytes]() {
-    auto *v=reinterpret_cast<CD3I32 *>(MAlloc(bytes,CurrentTask()->data_heap));
-    if (!v)
-      RaiseHolyC(0x6D654D74754FULL); // OutMem
-    return v;
+    return reinterpret_cast<CD3I32 *>(MAllocOrThrowCpp(bytes));
   };
   CD3I32 *pt = nullptr;
   if (dc->flags & DCF_TRANSFORMATION) {

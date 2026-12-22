@@ -2808,14 +2808,21 @@ last edge of full polygons with 11, 15, 22 and 30 sides in the probe.
 The curve walkers keep the reference's adaptive step, coefficient
 expressions, duplicate suppression and endpoint rules. Closed splines
 construct the additional control segment before walking the curves.
-`GrBezierNext` in `GrMath.asm` advances past duplicate samples and
-returns each changed point to the callback. If all Z differences are
-zero, each sample keeps the starting depth. A completed weight and
+`GrBezierCoords` in `GrMath.asm` sign-extends each I32 before loading
+the x87 stack, as in `Compiler/BackFA.HC::ICFCvt`. It stores the
+initial coordinates as F64 and reloads them to set the previous point.
+At 24-bit precision the first addition can round a wide coordinate,
+so `GrBezierPoints` evaluates the sample at zero. It skips constant
+depth calculations only when the depth fits exactly at every precision.
+A completed weight and
 each partial sum round to binary64. The final sum goes directly to
 `FISTTP`. The cubic curve stores `nt=1-t` as binary64. The quadratic
 curve keeps the subtraction on the x87 stack through multiplication.
-The callback runs after the step shrinks and before the next addition
-to `t`. The integer coordinates of the cubic spline's two intermediate
+The inner samples share one callback frame per segment. The callback
+runs after the step shrinks and before the next addition to `t`.
+`BezierWalk` reads the endpoint again after the last callback. A plotter
+can change that point without changing the segment's coefficients.
+The integer coordinates of the cubic spline's two intermediate
 points use signed 64-bit weighted sums divided by three.
 `D3I32Dist`, `D3I32DistSqr` and `D3I32NormSqr` expose their native
 return types through the HolyC ABI. The compiler accepts all twelve
@@ -2848,7 +2855,14 @@ array on the task heap, even for short splines. Success frees it.
 As in `GrMath.HC`, a callback that returns FALSE leaves the array
 allocated. Repeated cancellations therefore consume task memory.
 The probe reads the heap counter inside the first callback and again
-after return. Allocation failure remains untested.
+after return.
+
+`SplineHeapProbe.HC` exercises the `OutMem` path in `Kernel/Mem/MAllocFree.HC`.
+The 3D wrappers allocate the transformed and reflected arrays even for
+an empty spline. A transform can switch the task heap before reflection
+or spline construction. If that allocation fails, the exception leaves
+the drawing flags as they were at the failed call. `GrFloodFillRay`
+also raises `OutMem` when it cannot allocate the ray stack.
 
 ## Arrows and raster text
 

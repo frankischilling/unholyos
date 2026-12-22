@@ -64,6 +64,9 @@ static void VerifyCurveNative(CCharacterGraphicsTest &test)
   test.upload(fs::absolute("Linux/Fixtures/ArcCallbackProbe.HC"), true, true,
               true);
   test.wait_text("Arc checks F DONE");
+  test.upload(fs::absolute("Linux/Fixtures/SplineHeapProbe.HC"), true, true,
+              true);
+  test.wait_text("Spline heap 3FFFF DONE");
   test.cmd("6*7;");
   test.wait_text("ans=0x0000002A=42");
 }
