@@ -67,19 +67,28 @@ static Bytes SupplementaryDVD(bool scan)
       disc[pos+24]=67;
       if (scan) {
         auto entry=[&](size_t p,std::string_view name,uint32_t sector=23,
-                       uint32_t size=5) {
+                       uint32_t size=5,bool dir=false) {
           Bytes id;
           for (char ch:name) {
             id.push_back(0);
             id.push_back(ch);
           }
-          record(p,sector,size,sector!=file_sector,id);
+          record(p,sector,size,dir,id);
           return p+disc[p];
         };
         // A directory without "." gets one sector. Another has a partial
         // second sector. Both have records after runs of zero bytes.
-        auto next=entry(pos+disc[pos],"Single",24,DVD_BLK_SIZE);
-        entry(next,"Long",25,DVD_BLK_SIZE+123);
+        auto next=entry(pos+disc[pos],"Single",24,DVD_BLK_SIZE,true);
+        next=entry(next,"Long",25,DVD_BLK_SIZE+123,true);
+        next=entry(next,"Bad/Name");
+        next=entry(next,"Empty.TXT",28,0);
+        next=entry(next,"Across.BIN.C;1",29,DVD_BLK_SIZE+1);
+        next=entry(next,"Exact.HC.Z",31,BLK_SIZE);
+        next=entry(next,"Plain.C");
+        entry(next,"Plain.Z");
+        for (size_t i=0;i<2*DVD_BLK_SIZE;i++)
+          disc[29*DVD_BLK_SIZE+i]=uint8_t(i*31+7);
+        std::fill_n(disc.begin()+31*DVD_BLK_SIZE,BLK_SIZE,0xB7);
         next=entry(24*DVD_BLK_SIZE,"First.TXT");
         entry(next+17,"Gap.TXT");
         record(25*DVD_BLK_SIZE,25,DVD_BLK_SIZE+123,true,current);
@@ -247,17 +256,14 @@ static void VerifyISO1Find(CCharacterGraphicsTest &test,bool reference)
   if (!reference)
     out<<"#define ISO1_NATIVE 1\n";
   out<<ReadText("Linux/Fixtures/ISO1FindRef.HC")<<'\n';
-  if (reference) {
-    auto source=ReadText("Linux/Fixtures/DocLinkSources/Kernel/BlkDev/FileSysISO.HC");
-    const auto end=source.find("U8 *ISO1FileRead(");
-    Check(end!=source.npos,"Missing end of the original ISO directory lookup");
-    out<<source.substr(0,end)<<'\n';
-  }
+  if (reference)
+    out<<ReadText("Linux/Fixtures/DocLinkSources/Kernel/BlkDev/FileSysISO.HC")<<'\n';
   out<<ReadText("Linux/Fixtures/ISO1FindProbe.HC");
   out.close();
   Check(bool(out),"Could not prepare ISO1FileFind");
   test.upload(path,true);
   test.wait_text("ISO entry FF DONE");
+  test.wait_text("ISO read 1FF DONE");
   if (!reference)
     test.wait_text("ISO tree F DONE");
 }

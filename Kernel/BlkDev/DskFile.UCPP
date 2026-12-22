@@ -159,7 +159,6 @@ static uint8_t *FileReadFound(const CDrv &dv, const CRedSeaDirEntry &entry,
 
 static bool RawFileDrive(CDrv *dv,int64_t fs_type)
 {
-  DrvChkCpp(dv,true);
   if (dv->fs_type==fs_type)
     return true;
   PrintErrCpp(fs_type==FSt_REDSEA?"Not RedSea Drv\n":
@@ -177,6 +176,7 @@ uint64_t FsRawFileFind(CDrv *dv, int64_t dir, const char *name, CDirEntry *res,
   if (!res)
     return false;
   MemSet(res, 0, sizeof(*res));
+  DrvChkCpp(dv,true);
   if (!RawFileDrive(dv, fs_type) || !name)
     return false;
   if (!FileNameChk(name)) {
@@ -193,24 +193,27 @@ uint64_t FsRawFileFind(CDrv *dv, int64_t dir, const char *name, CDirEntry *res,
 uint8_t *FsRawFileRead(CDrv *dv,const char *cur_dir,const char *name,
                        size_t *size,uint64_t *attr,int64_t fs_type)
 {
+  DrvChkCpp(dv,true);
   if (size) *size=0;
   if (attr) *attr=0;
   if (!RawFileDrive(dv,fs_type) || !cur_dir || !name)
     return nullptr;
-  CDiskLock lock(*dv,CDiskLock::Mode::Ownership);
-  auto dir=Name2DirClusCpp(dv,cur_dir);
-  if (fs_type!=FSt_ISO9660 && !FileNameChk(name)) {
-    FileNameError(name);
-    return nullptr;
-  }
+  // All three FileSys readers call DrvUnlock even if DrvLock returned
+  // false because the current task already owned the drive.
+  DrvLockCpp(dv);
+  const auto dir=Name2DirClusCpp(dv,cur_dir);
+  uint8_t *buf=nullptr;
   CRedSeaDirEntry entry;
-  if (!dir || !FsFileFind(*dv,dir,name,entry,FUF_JUST_FILES))
-    return nullptr;
-  auto *buf=FileReadFound(*dv,entry,CurrentTask()->data_heap,true);
-  if (buf) {
-    if (size) *size=entry.size;
-    if (attr) *attr=FileAttrCpp(entry.name,entry.attr);
+  if (fs_type!=FSt_ISO9660 && !FileNameChk(name))
+    FileNameError(name);
+  else if (dir && FsFileFind(*dv,dir,name,entry,FUF_JUST_FILES)) {
+    buf=FileReadFound(*dv,entry,CurrentTask()->data_heap,true);
+    if (buf) {
+      if (size) *size=entry.size;
+      if (attr) *attr=FileAttrCpp(entry.name,entry.attr);
+    }
   }
+  DrvUnlockCpp(dv,false);
   return buf;
 }
 
@@ -224,6 +227,7 @@ uint64_t FsRawFileWrite(CDrv *dv,const char *cur_dir,const char *name,
                         const uint8_t *buf,int64_t size,uint64_t date,
                         uint64_t attr,int64_t fs_type)
 {
+  DrvChkCpp(dv,true);
   if (!RawFileDrive(dv,fs_type) || !cur_dir)
     return 0;
   if (!FileNameChk(name)) {
