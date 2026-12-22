@@ -10973,7 +10973,25 @@ When an import and a C++ function share a name, the function takes
 precedence. This keeps `MN:MemberMetaDataCpp` in `Compiler/LexLib.UCPP`.
 The numbered entry and return helpers open their respective labels
 in `Kernel/KernelA.inc`. The DVD test compares the path and line from
-`EdLinkCvt` with 141 import calls and 39 frame entries on the disc.
+`EdLinkCvt` with 141 import calls, 39 frame entries and 236 other
+assembly definitions on the disc.
+
+Terry A. Davis's `Kernel/Sched.HC` jumps to `RESTORE_RSI_TASK` from
+several branches. `MN:RESTORE_RSI_TASK` opens the label in
+`Kernel/Sched.asm`. This also works for an assembly entry created by
+a macro, such as `GrPeekWindowHC`, and for field offsets and boot
+defaults such as `CTask_WIN_LEFT` and `KCFG_MEM_INIT`. These names
+are editor destinations only. The index leaves out dot labels, macro
+parameters, register-relative aliases and names with multiple local
+definitions such as `CDC_WIDTH`.
+
+The index uses native header constants before local assembly definitions.
+For example, `MN:BOOT_DVD_RELOC_BASE` opens the second declarator in
+`Kernel/KStart16.UHPP`. `MN:BOOT_RAM_BASE` still opens the HolyC definition
+in `Kernel/KernelA.HH`. A comma inside a quoted string or nested expression
+does not start a new declaration. The linker names `kernel_exports` and
+`kernel_native_exports` open their table definitions in
+`Kernel/KLoadExports.UCPP`.
 
 `make test-doldoc-help` extracts literal `FF:::/`, `FA:::/` and `PF:::/`
 targets from the DVD documents, sources and project files. It calls

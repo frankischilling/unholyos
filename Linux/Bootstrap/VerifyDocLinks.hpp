@@ -282,8 +282,13 @@ static void VerifyDocLinks(const CFiles &dvd)
   constants("Adam/Ctrls/CtrlsA","VIEWANGLES_","Adam/Ctrls/CtrlsA.UCPP",4);
   for (const char *miss:{"","DocPrin","DocPrint_","SettingsPUSH","regs","~",
                          "alignas","HOLYC_CPP","Char2ScanCodeH","MsSetCPp",".resume",
-                         "RAND_ENTRY","RandI16H","HEAP_QUERY","HeapLogActive","DocLinkBaseName"})
+                         "RAND_ENTRY","RandI16H","HEAP_QUERY","HeapLogActive","DocLinkBaseName",
+                         "CDC_WIDTH","MODULE_SIZE","HC_MAX_ENTRY_ARGS","HC_KERNEL_ARGS",
+                         "HC_SHARED_RETURNS","MEMSET_U8_BYTES","VGA_RUN_BYTES","sample_bits"})
     Require(!lookup(miss),std::string("Spurious DolDoc match for ")+miss);
+  Require(destination("BOOT_RAM_BASE").starts_with("Kernel/KernelA.HH,") &&
+          destination("TEXT_COLS").starts_with("Adam/Gr/GrGlbls.HC,"),
+          "Assembly constants hid HolyC definitions");
   check("Doc/Source/Adam/TaskSettings.HC,3","SettingsPush");
   check("Adam/DevInfo.HC,6","PCI_DEV_FILE");
   check("Adam/DevInfo.HC,55","PCILookUpSingle");
@@ -714,7 +719,19 @@ static void VerifyDocLinks(const CFiles &dvd)
       Require(destination(name).starts_with(file+".UCPP,"),"Wrong global definition for "+name);
   for (const char *name:{"__kernel_image_limit","cpp_words","cam_owner","bulk_td"})
     Require(!lookup(name),std::string("Indexed private data or an extern declaration for ")+name);
-  for (const char *target:{"Char2ScanCodeCpp\tKernel/SerialDev/Keyboard.UCPP",
+  for (const char *target:{"kernel_exports\tKernel/KLoadExports.UCPP",
+                           "kernel_native_exports\tKernel/KLoadExports.UCPP",
+                           "HOME_DIR\tKernel/KernelA.UHPP",
+                           "DFT_TMP_FILENAME\tKernel/KernelA.UHPP",
+                           "BIN_HEADER_SIZE\tKernel/KernelA.UHPP",
+                           "BOOT_DVD_RELOC_BASE\tKernel/KStart16.UHPP",
+                           "BOOT_DVD_RELOC_SIZE\tKernel/KStart16.UHPP",
+                           "ATA_LBA48_SECTORS\tKernel/BlkDev/DskATA.UHPP",
+                           "AHCI_FLUSH\tKernel/BlkDev/DskAHCI.UHPP",
+                           "KCFG_DEVICE_SLOTS\tKernel/KCfgBoot.UHPP",
+                           "AC_STANDBY\tAdam/AutoComplete/AutoComplete.UHPP",
+                           "GOD_WORD_FILE_MASK\tAdam/God/GodExt.UHPP",
+                           "Char2ScanCodeCpp\tKernel/SerialDev/Keyboard.UCPP",
                            "Char2ScanCodeHC\tKernel/SerialDev/Keyboard.asm",
                            "KbdStageByte\tKernel/SerialDev/Keyboard.UCPP",
                            "MsHardStageByte\tKernel/SerialDev/Mouse.UCPP",
