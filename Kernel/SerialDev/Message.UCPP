@@ -38,8 +38,10 @@ extern "C" int64_t ScanMsgCpp(int64_t *arg1, int64_t *arg2, uint64_t mask,
   if (!sys_winmgr_task)
     KbdMsService();
   auto old_flags = GetRFlags();
-  while (TaskValidateCpp(task)) {
-    for (;;) {
+  for (;;) {
+    if (!TaskValidateCpp(task))
+      task = nullptr;
+    while (task) {
       asm volatile("cli" : : : "memory");
       auto *job=JobInput(task,JOBT_MSG,old_flags);
       if (!job)
@@ -57,16 +59,17 @@ extern "C" int64_t ScanMsgCpp(int64_t *arg1, int64_t *arg2, uint64_t mask,
            !(task->win_inhibit & WIF_SELF_KEY_DESC)))
         return code;
     }
-    auto *parent = task->parent_task;
+    if (arg1)
+      *arg1 = 0;
+    if (arg2)
+      *arg2 = 0;
+    auto *parent = task ? task->parent_task : nullptr;
     if (!parent || parent->popup_task != task)
       break;
+    SetRFlags(old_flags);
     task = parent;
   }
   SetRFlags(old_flags);
-  if (arg1)
-    *arg1 = 0;
-  if (arg2)
-    *arg2 = 0;
   return MSG_NULL;
 }
 
