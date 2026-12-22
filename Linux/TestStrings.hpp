@@ -154,8 +154,10 @@ static std::string TextProbeOutput(std::string_view serial,
 {
   auto output=ProgramTextOutput(serial, path, '1');
   size_t count = 0, pos = 0;
-  const std::regex diagnostic(
+  static const std::regex diagnostic(
       R"(Except:([^:\r\n]*):(0x[0-9A-Fa-f]{16}:){8}\r\n)");
+  static const std::regex adam_log(
+      R"(Except:([^:\r\n]*):([^:\r\n]+:){5}[^:\r\n]+\n)");
   while ((pos = output.find("Except:", pos)) != std::string::npos) {
     auto end = output.find("\r\n", pos);
     Check((!pos || output[pos - 1] == '\n') && end != std::string::npos,
@@ -167,8 +169,16 @@ static std::string TextProbeOutput(std::string_view serial,
     Check(count < probe.exceptions.size() &&
               match[1].str() == probe.exceptions[count],
           "Unexpected native exception tag or order");
+    auto next=end+2;
+    // Silent(TRUE) suppresses Adam's output. The serial trace is always present.
+    if (std::string_view(output).substr(next).starts_with("Except:") &&
+        std::regex_search(output.cbegin()+next,output.cend(),match,adam_log,
+                          std::regex_constants::match_continuous)) {
+      Check(match[1].str()==probe.exceptions[count],"Wrong Adam exception tag");
+      next+=match.length();
+    }
     ++count;
-    output.erase(pos, line.size());
+    output.erase(pos,next-pos);
   }
   Check(count == probe.exceptions.size(),
         "Missing native exception diagnostic");

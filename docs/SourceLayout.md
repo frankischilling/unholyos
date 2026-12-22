@@ -11465,9 +11465,10 @@ boot path sends early cross-task diagnostics to serial while Adam is
 still starting.
 
 `Kernel/KExcept.HC::throw` supplies eight callers to a format string
-with six `%p` fields. Once the Adam server starts, `PrepareException`
-uses that format before the catch runs. A non-Adam caller waits for
-Adam and posts a job with `JOBf_WAKE_MASTER`. The server wakes the
+with six `%p` fields. `PrepareException` uses that format before the
+catch runs. Adam can print directly once the compiler is ready. After
+the server starts, other tasks post a job with `JOBf_WAKE_MASTER`
+and wait for Adam. The server wakes the
 caller after publishing the result. The separate serial trace retains
 all eight addresses. Native frames can name C++ or assembly adapters
 where the HolyC image would name a compiled function. `no_log` skips
