@@ -1866,6 +1866,19 @@ supplied by the caller. A message at the head stays queued and leaves the
 lock with the caller. Seth disables interrupts before marking itself as
 waiting in `Kernel/MultiProc.UCPP`.
 
+In Terry A. Davis's `Kernel/Job.HC`, a throw that reaches `JobRunOne`
+skips the assignment to `CJob.res`. For a text job, `ExePutS` in
+`Compiler/CMain.HC` catches `Compiler` and `Break` first and returns zero.
+`Linux/Fixtures/JobOutcomeProbe.HC` seeds the result before dispatch and
+checks what `JobResScan` receives on both the private and master queues.
+
+`Kernel/SerialDev/Message.UCPP` follows `Kernel/SerialDev/Message.HC` when
+`ScanMsg` runs out of messages in a popup. It clears both output arguments
+and restores the caller's flags before scanning the parent queue.
+`Linux/Fixtures/PopupScanProbe.HC` reads the arguments from a parent job
+before the next key arrives. It checks an empty popup queue and one with
+a key release outside the requested mask.
+
 `Compiler/KernelRecords.UCPP::CmpJobData` follows `Kernel/KernelA.HH` when
 it registers `CJob.addr` between `msg_code` and `fun_arg`. The member at
 offset `0x30` takes one `U8 *` argument and returns an `I64`.

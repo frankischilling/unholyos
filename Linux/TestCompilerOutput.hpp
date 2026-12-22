@@ -1607,6 +1607,10 @@ constexpr CTextProbe task_output_probes[]{
      "Task frames 7F DONE\n", {}, true}};
 
 constexpr CTextProbe task_wait_probes[]{
+    {"popup-scan","/PopupScanProbe.HC","","Popup scan ","DONE",
+     "Popup scan 1FF DONE\n",{},true},
+    {"job-outcome","/JobOutcomeProbe.HC","","Job outcome ","DONE",
+     "Job outcome 7F DONE\n",{},true},
     {"task-wait", "/TaskWaitProbe.HC", "", "Task waits ", "DONE",
      "Task waits FF DONE\n", {}, true},
     {"key-queue", "/TaskKeyQueueProbe.HC", "", "Key queue ", "DONE",

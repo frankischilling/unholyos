@@ -347,6 +347,12 @@ static void JobComplete(CJob *job,CJobCtrl &ctrl)
   __atomic_fetch_or(&job->flags,JOBF_DONE,__ATOMIC_RELEASE);
 }
 
+static bool ExePrintCaught(int64_t exception)
+{
+  constexpr int64_t brk=0x6B61657242;
+  return exception==COMPILER_ERROR || exception==brk;
+}
+
 extern "C" int64_t JobRunOne(uint64_t run_flags,CJobCtrl *queue)
 {
   auto &ctrl=*queue;
@@ -379,8 +385,12 @@ extern "C" int64_t JobRunOne(uint64_t run_flags,CJobCtrl *queue)
       if (job->addr && CallHolyC1ResultChecked(reinterpret_cast<uintptr_t>(job->addr),
               reinterpret_cast<uintptr_t>(job->fun_arg), &result))
         job->res = result;
-    } else
-      job->res=ExePrintText(reinterpret_cast<const char *>(job->aux_str)).value;
+    } else {
+      auto result=ExePrintText(reinterpret_cast<const char *>(job->aux_str));
+      // ExePutS returns zero for Compiler and Break. Other throws skip the store.
+      if (result.okay || ExePrintCaught(result.exception))
+        job->res=result.value;
+    }
     SetRFlags(old_flags);
   }
 
@@ -637,9 +647,7 @@ bool InStrChecked(char *src)
   else
     TaskTextCpp(task, nullptr, src, JOBF_HIGHEST_PRIORITY);
   Free(src);
-  constexpr int64_t brk = 0x6B61657242;
-  return !result.exception || result.exception == COMPILER_ERROR ||
-         result.exception == brk;
+  return !result.exception || ExePrintCaught(result.exception);
 }
 
 void InStr(char *src)

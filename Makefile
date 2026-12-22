@@ -198,7 +198,8 @@ DOC_CALLBACKS_PROBE += Linux/Fixtures/CompilerPassTraceProbe.HC Linux/Fixtures/D
 DOC_CALLBACKS_PROBE += Linux/Fixtures/DocKeySwapProbe.HC Linux/Fixtures/DocCharProbe.HC Linux/Fixtures/DocLinkTypesProbe.HC Linux/Fixtures/DocAnswerProbe.HC
 DOC_CALLBACKS_TEST_ISO := $(BUILD)/doc-callbacks-test.iso
 TASK_PROBES := $(addprefix Linux/Fixtures/,TaskOutputProbe.HC InputJobProbe.HC JobHeapProbe.HC SpawnHeapProbe.HC ServantJobProbe.HC DesktopHooks.HC CharEchoProbe.HC TaskWaitProbe.HC \
-               TaskKeyQueueProbe.HC SpawnDispatchProbe.HC KeyDevListProbe.HC TaskFrameProbe.HC DiagOutputProbe.HC)
+               TaskKeyQueueProbe.HC SpawnDispatchProbe.HC KeyDevListProbe.HC TaskFrameProbe.HC DiagOutputProbe.HC \
+               JobOutcomeProbe.HC PopupScanProbe.HC)
 CLUSTER_ENTRY_PROBES := $(addprefix Linux/Fixtures/,PartitionDeclProbe.HC DskChkDeclProbe.HC ADskDeclProbe.HC ADskTreeProbe.HC PathFormatProbe.HC PathDeclProbe.HC DriveSlotProbe.HC LowLevelProbe.HC DirWriteProbe.HC FileCloseProbe.HC ClusterEntryProbe.HC ClusterProtectProbe.HC StreamProtectProbe.HC StreamClusterProbe.HC ClusterLockProbe.HC)
 CLUSTER_ENTRY_TEST_ISO := $(BUILD)/cluster-entry-test.iso
 CLUSTER_ENTRY_PROBES += Linux/Fixtures/CopyFailureProbe.HC Linux/Fixtures/FatReadRecoveryProbe.HC
