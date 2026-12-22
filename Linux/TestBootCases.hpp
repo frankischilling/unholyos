@@ -755,10 +755,13 @@ static void TestBoot(const char *qemu, const fs::path &iso,
               "UnholyOS: rejected malformed fixed image before copying") !=
               std::string::npos,
           "Invalid fixed image modified its destination or published a symbol");
-      Check(output.find("switch build 0\n") != std::string::npos &&
-                output.find("UnholyOS: switch rejected duplicate case") !=
-                    std::string::npos,
-            "Guest switch build or duplicate case check failed");
+      auto dup=output.find("Duplicate case at ",output.find("switch build 0\n"));
+      auto rejected=output.find("UnholyOS: switch rejected duplicate case",dup);
+      auto pos=rejected;
+      for (int i=0;i<3 && pos!=std::string::npos;i++)
+        pos=output.find("switch range error at ",pos+1);
+      Check(output.find("UnholyOS: switch rejected oversized and empty ranges",pos)!=std::string::npos,
+            "Missing switch build, duplicate case or range error report");
       CheckProgramOutput(output, "/NullCase.HC",
                          "Zero\nOne\nTwo\nThree\nTen\nEleven\n", '1');
       CheckProgramOutput(output, "/SubSwitch.HC",

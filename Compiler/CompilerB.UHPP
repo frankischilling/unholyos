@@ -160,6 +160,29 @@ uint8_t PrsStmtRetained(CCmpCtrl &cc,int64_t tries,CCodeMisc *stop,int64_t flags
                         const CExeContext *context,const CCmpCaller *outer=nullptr);
 void PrsStoreCode(CCmpCtrl &cc,uint8_t *code,int64_t size);
 
+inline uint32_t PrsSwitchRange(int64_t &lo,int64_t hi)
+{
+  if (0<lo && lo<=16)
+    lo=0;
+  auto delta=uint64_t(hi)-uint64_t(lo);
+  return lo<=hi && delta<0xFFFF ? uint32_t(delta+1) : 0;
+}
+
+template<class T>
+inline bool PrsSwitchFill(T *table,int64_t lo,int64_t start,int64_t end,T dft,T label)
+{
+  // PrsSwitch walks the case list backwards, including each inclusive range.
+  auto first=uint64_t(start)-uint64_t(lo);
+  auto past=uint64_t(end)-uint64_t(lo)+1;
+  while (past>first) {
+    auto &slot=table[--past];
+    if (slot!=dft)
+      return false;
+    slot=label;
+  }
+  return true;
+}
+
 inline void *PrsMemory(void *p)
 {
   if (!p)

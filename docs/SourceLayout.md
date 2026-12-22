@@ -7602,9 +7602,20 @@ the generated code in `PrsFun` and `LexStmt2Bin`.
 bytes across 64 KiB blocks in `AsmLib.UCPP`. For an inferred JIT array
 length, `PrsGlblVarLst` uses the computed byte count for the optional
 initial fill. The reference uses a local count that can be unset there.
-`PrsSwitch` parses the rest of an oversized switch before reporting the
-range error. It skips case allocations once the table cannot fit and
-frees the pending list on range and duplicate errors.
+
+Both parsers follow `Compiler/PrsStmt.HC::PrsSwitch` through the closing
+brace before checking the table size. A low bound from 1 through 16
+extends the table down to zero. The linked parser stores each range's
+upper bound in the unused `CSwitchCase.ss` slot. It fills the table
+backwards in the same order as the reference's list of individual values.
+Both parsers skip further case allocations once the span exceeds 65,535
+slots. They report empty or oversized ranges before checking duplicates.
+
+`SwitchRangeProbe.HC` inspects a 15-slot table and a 65,535-slot table.
+It samples heap use inside each switch before the parser allocates the
+table. The boot test also checks the diagnostic text and symbol lookup
+after a duplicate, a padded range, an implicit case past `I64_MAX` and
+a switch with only a default.
 
 `PrsFlowProbe.HC` calls seven generated functions with 32 inputs each.
 `PrsCasesProbe.HC` calls six with 64 inputs each, including reversed

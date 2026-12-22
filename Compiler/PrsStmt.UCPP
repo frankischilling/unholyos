@@ -563,6 +563,7 @@ extern "C" void PrsForCpp(CCmpCtrl &cc,int64_t tries)
   PrsFor(cc,tries,CCmpCaller::Adapter(__builtin_frame_address(0)));
 }
 
+namespace {
 struct CSubSwitch
 {
   CSubSwitch *next,*last;
@@ -574,11 +575,17 @@ struct CSwitchCase
   CSwitchCase *next;
   CCodeMisc *label;
   int64_t val;
-  CSubSwitch *ss;
+  // PrsSwitch in PrsStmt.HC never reads ss. Keep the upper endpoint in its slot.
+  union {
+    CSubSwitch *ss;
+    int64_t end;
+  };
 };
 
 static_assert(sizeof(CSubSwitch)==32 && offsetof(CSubSwitch,lb_break)==24);
-static_assert(sizeof(CSwitchCase)==32 && offsetof(CSwitchCase,val)==16);
+static_assert(sizeof(CSwitchCase)==32 && offsetof(CSwitchCase,val)==16 &&
+              offsetof(CSwitchCase,ss)==24 && offsetof(CSwitchCase,end)==24);
+}
 
 static CCodeMisc *PrsSwitchLabel(CCmpCtrl &cc)
 {
@@ -706,26 +713,22 @@ static void PrsSwitch(CCmpCtrl &cc,int64_t tries,const CCmpCaller &caller)
         hi=end;
       // Even an oversized switch must parse to its closing brace before
       // the range diagnostic. No table can use the remaining entries.
-      if (uint64_t(hi)-uint64_t(lo)<0xFFFF)
-        for (auto i=start;;i++) {
-          auto *item=static_cast<CSwitchCase *>(PrsMemory(MAlloc(sizeof(CSwitchCase),heap)));
-          item->label=entry;
-          item->val=i;
-          item->next=cases;
-          cases=item;
-          if (i==end)
-            break;
-        }
+      if (uint64_t(hi)-uint64_t(lo)<0xFFFF) {
+        auto *item=static_cast<CSwitchCase *>(PrsMemory(MAlloc(sizeof(CSwitchCase),heap)));
+        item->label=entry;
+        item->val=start;
+        item->end=end;
+        item->next=cases;
+        cases=item;
+      }
       start=end;
     } else
       PrsStmtRetained(cc,tries,head.last->lb_break,CMPF_PRS_SEMICOLON,nullptr,&caller);
   }
   if (!have_dft)
     PrsBranch(cc,IC_LABEL,dft);
-  if (0<lo && lo<=16)
-    lo=0;
-  uint64_t range=uint64_t(hi)-uint64_t(lo)+1;
-  if (lo>hi || !range || range>0xFFFF) {
+  auto range=PrsSwitchRange(lo,hi);
+  if (!range) {
     LinkedLstDelCpp(cases);
     caller.Except(cc,"switch range error at ");
   }
@@ -736,12 +739,11 @@ static void PrsSwitch(CCmpCtrl &cc,int64_t tries,const CCmpCaller &caller)
   cmp_value->ic_data=range;
   while (cases) {
     auto *next=cases->next;
-    if (table[cases->val-lo]!=dft) {
+    if (!PrsSwitchFill(table,lo,cases->val,cases->end,dft,cases->label)) {
       LinkedLstDelCpp(cases);
       Free(table);
       caller.Except(cc,"Duplicate case at ");
     }
-    table[cases->val-lo]=cases->label;
     Free(cases);
     cases=next;
   }
