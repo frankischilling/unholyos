@@ -184,7 +184,27 @@ constexpr CTextProbe snd_wave_probes[]{{
      "Mix result 14F476B10ECCE84B 4008CC320138EE01\n"
      "Mix result A209C6CDFB7E4A1D 4008CC320138EE33\n"
      "Mix result 606B7674323A4CBB 4008CC320138E4D1\n"
-     "Mix DONE\n",{},true,"B:/SndMixTime.HC"}};
+     "Mix DONE\n",{},true,"B:/SndMixTime.HC"},
+    {"snd-round","/SndRoundingProbe.HC","","Level -1 ","DONE",
+     "Level -1 2147483647 0 0000000000000000\n"
+     "Level 0 2147483647 0 0000000000000000\n"
+     "Level 1 -2147483647 0 0000000000000000\n"
+     "Ramp 3 0 2147483647 1073741823 400921FB54442D18\n"
+     "Ramp 3 1 -2147483646 -1073741823 0000000000000000\n"
+     "Ramp 3 2 -2147483646 -1073741823 400921FB54442D18\n"
+     "Ramp 3 3 2147483647 1073741823 400921FB54442D18\n"
+     "Ramp 3 4 780353096 390176548 401521FB54442D18\n"
+     "Ramp 4 0 -2147483647 -1073741823 400921FB54442D18\n"
+     "Ramp 4 1 0 0 0000000000000000\n"
+     "Ramp 4 2 0 0 0000000000000000\n"
+     "Ramp 4 3 -2147483647 -1073741823 400921FB54442D18\n"
+     "Ramp 4 4 1463918371 731959185 400121FB54442D18\n"
+     "Boundary 2 DD519BA01C821642\n"
+     "Boundary 3 3811054B11DAFE32\n"
+     "Boundary 4 3AE861E9017B0F25\n"
+     "Boundary 5 7AE7C866AFFD1904\n"
+     "Noise 3 3 0000000000000000\n"
+     "Round 1 1 DONE\n",{},true,"B:/SndRoundingProbe.HC"}};
 constexpr std::string_view snd_phase_exceptions[]{"OutMem"};
 constexpr CTextProbe snd_file_probes[]{{
     "snd-file", "/SndFileProbe.HC", "/SndFileProbe.BIN.Z",

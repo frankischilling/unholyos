@@ -420,7 +420,7 @@ MATH_PROBE := Linux/Fixtures/MathHelpersProbe.HC
 MUSIC_PRECISION_ISO := $(BUILD)/music-precision-test.iso
 MUSIC_PRECISION_PROBE := Linux/Fixtures/MusicPrecision.HC
 WAVEFORM_PROBE := Linux/Fixtures/WaveformProbe.HC
-SND_PROBES := $(addprefix Linux/Fixtures/,SndWaveProbe.HC SndFileProbe.HC SndPhaseProbe.HC SndMixTime.HC)
+SND_PROBES := $(addprefix Linux/Fixtures/,SndWaveProbe.HC SndFileProbe.HC SndPhaseProbe.HC SndMixTime.HC SndRoundingProbe.HC)
 SND_WAVE_TEST_ISO := $(BUILD)/snd-wave-test.iso
 DOC_PLAIN_TOGGLE_PROBES := $(addprefix Linux/Fixtures/,DocPlainToggleProbe.HC DocFormatKeyProbe.HC \
 	DocLineTreeKeyProbe.HC DocPaginationProbe.HC DocWindowKeyProbe.HC DocDeleteKeyProbe.HC DocCursorNodeProbe.HC DocInsertNodeProbe.HC DocSpecialTextProbe.HC DocDataKeyProbe.HC DocFormParityProbe.HC DocFormZeroWidthProbe.HC DocLayoutBoundsProbe.HC)

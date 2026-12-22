@@ -6923,11 +6923,11 @@ for `SndWaveCtrlNew`, `SndWaveCtrlDel`, `SinPhaseCont`, and
 from `Adam/Snd/MakeSnd.HC`, the waveform constants, and the three public
 functions. The mixer adds to existing sample values and keeps phase
 between calls. Like the reference, 24-bit samples occupy 32-bit slots
-and the added value has its low byte cleared. `SndWaveAddSample` uses
-fixed-width copies so GCC and Clang can add directly to unaligned slots.
-`SndWaveScale` skips the floating-point conversion for signed 32-bit
-samples at unity gain. Larger values still go through the original
-conversion. Equal stereo gains reuse the scaled integer for both channels.
+and the added value has its low byte cleared. `SndWaveMixFrames` in
+`Adam/Snd/SndMath.asm` adds directly to unaligned 16-bit and 32-bit
+slots. It converts the integer sample for each channel separately and
+advances the phase once per frame. The C++ helpers `SndWaveTurn` and
+`SndWaveNoise` update the controller at triangle turns and noise samples.
 
 `make build/snd-mix-time.iso` runs `SndMixTime.HC` on the test kernel.
 Each timed run mixes 256 blocks of 512 frames at 48 kHz. The stereo
@@ -6936,9 +6936,35 @@ starts one byte into a nonzero buffer and includes both guard bytes
 in the hash. `make test-snd-wave` checks the final phase and hash for
 all seven repetitions of each mix. The timing varies with the VM.
 
-`SndMath.asm` keeps the
-phase-step division and multiplication together on the x87 stack. Its
-triangle half-cycle subtraction uses x87 pi to match the observed phase bits.
+`SndMath.asm` keeps the phase-step division and multiplication together
+on the x87 stack. The half-cycle comparison in `SndWaveAddBuf` uses
+the x87 value of pi. The nearest binary64 value, `400921FB54442D18`,
+is slightly smaller. At that value the square wave still has its high
+level and the triangle keeps its current slope. The next binary64
+value crosses the boundary. The full-cycle test uses the folded
+binary64 constant for twice pi.
+
+In Terry A. Davis's `Compiler/BackFA.HC`, `ICFCvt` can use `FISTTP`
+on a result still on the x87 stack. The mixer converts the waveform to
+the integer `j` before applying channel gain. It then truncates the
+product to `k` directly. For example, multiplying 2147483647 by the
+gain with bits `3E00000000200000` gives a value just below one.
+Storing that product in binary64 first would change the sample from
+zero to one. `SndRoundingProbe.HC` checks both signs, the half-cycle
+boundary, phase wrapping and the x87 stack depth and control word.
+It compares both channels for 1,024 starting levels per waveform
+across sine, triangle, sawtooth and noise. In the triangle expression
+the compiler stores the first product in binary64 while it computes
+the second one. Keeping both products on the x87 stack changes the
+triangle checksum from `3811054B11DAFE32` to `0AD8BEB4265FC146`.
+
+`SndWaveSineY` keeps the result of `FSIN` on the x87 stack until after
+the amplitude multiply. Storing the sine first changed the final phase
+in the [VMware comparison](VMware.md#compare-the-pcm-mixer) even when
+every byte in the output buffer matched. The QEMU comparison on the
+same host missed that difference. Compare both systems on the same
+virtual CPU because the low bits of trigonometric results can vary.
+
 `SinPhaseCont` uses the same `ASin` instructions as the desktop. On a
 falling slope, `SndWaveDescendingPhase` subtracts the binary64 angle from
 x87 pi before storing the phase. Using binary64 pi here changes the next

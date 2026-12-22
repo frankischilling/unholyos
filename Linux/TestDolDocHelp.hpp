@@ -580,6 +580,12 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
     verify_source(std::string("MN:")+name,"Adam/DolDoc/DolDoc.UHPP");
   verify_source("MN:CAsm","Compiler/AsmNative.UCPP");
   verify_source("MN:CSndQueueLock","Adam/Snd/SndFile.UCPP");
+  for (const char *name:{"SndWaveAtLeast","SndWaveCtrlTryNew","SndWaveTurn","SndWaveNoise"})
+    verify_source(std::string("MN:")+name,"Adam/Snd/SndMath.UCPP");
+  for (const char *name:{"SndWaveASin","SndWaveDescendingPhase","SndWavePhaseStep",
+                         "SndWaveTrianglePhase","SndWaveNoiseY","SndWaveMixFrames",
+                         "SndWaveSineY","SndWaveNoiseI64"})
+    verify_source(std::string("MN:")+name,"Adam/Snd/SndMath.asm");
   for (const char *name:{"SinPhaseCont","SndWaveCtrlNew","SndWaveCtrlDel",
                          "SndWaveAddBuf","SndFileCreate"}) {
     const auto link=std::string("MN:")+name;

@@ -53,6 +53,39 @@ starting it. Answer **No** to the installation and tour prompts for a
 live session. The [catalog](GameCatalog.md) lists the programs and the
 [reference notes](ScheduledFrames.md) identify the DVD and source revision.
 
+### Compare the PCM mixer
+
+Use the TempleOS V5.03 DVD with SHA-256
+`5d0fc944e5d89c155c0fc17c148646715bc1db6fa5750c0b913772cfec19ba26`.
+Choose a fresh build directory and VM directory on a drive that
+Workstation can read.
+
+```sh
+make -j8 vmware-snd BUILD=build/sound VMWARE_DIR=VMs/sound TEMPLEOS_REFERENCE_ISO=/path/to/TempleOS.ISO
+```
+
+The test writes a separate `build/sound/snd-reference.iso`. The copy
+uses the original kernel, compiler and Adam. Its startup script runs
+the probes after registry initialization, before the install prompt.
+The DVD loads `ASnd.HC` by default. The test adds the controller
+declaration from `MakeSnd.HC` and the pinned `Adam/Snd/SndMath.HC`
+by Terry A. Davis. It writes the results to COM1.
+
+Start `VMs/sound/TempleOS-Snd/Boot.vmx` and wait for `Mix DONE` in its
+`serial.log`. Power off that VM and boot `VMs/sound/UnholyOS-Snd/Boot.vmx`.
+Wait for `kernel entered in 64-bit mode` in the second log and power it
+off. Keep the same host, CPU count and VM settings for both runs.
+
+```sh
+make test-vmware-snd BUILD=build/sound VMWARE_DIR=VMs/sound
+```
+
+The comparison checks sample boundaries, four waveform checksums, x87
+stack depth and control word, and all 28 PCM hashes and final phases.
+It prints the median guest timestamp counter ticks across seven runs
+per format. Timing varies with host load. The probes work in memory
+and leave audio hardware disabled.
+
 ### Check multicore startup
 
 New machines default to one CPU. Set `VMWARE_CPUS` when creating either
