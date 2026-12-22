@@ -1,82 +1,76 @@
-#include "../Compiler/CompilerA.UHPP"
+#include "../Compiler/CompilerB.UHPP"
 #include "Menu.UHPP"
 
-static bool MenuNewSub(CCmpState &state, CTask *task, CMenuEntry **link,
-                       const char *&error, bool single)
+static void MenuNewSub(CCmpCtrl &cc,CTask *task,CMenuEntry **link)
 {
-  auto &cc=state.cc;
-  while (cc.token == TK_IDENT) {
-    auto *entry = reinterpret_cast<CMenuEntry *>(
-        CAlloc(sizeof(CMenuEntry), task->data_heap));
-    if (!entry) {
-      error = "Out of memory";
-      return false;
-    }
-    *link = entry;
-    link = &entry->next;
-    for (size_t i=0;i<sizeof(entry->name)-1 && cc.cur_str[i];i++)
-      entry->name[i]=cc.cur_str[i];
+  if (cc.token!=TK_IDENT)
+    return;
+  auto *entry=reinterpret_cast<CMenuEntry *>(CAlloc(sizeof(CMenuEntry),task->data_heap));
+  if (!entry)
+    RaiseHolyC(0x6D654D74754FULL); // OutMem
+  *link=entry;
+  for (size_t i=0;i<sizeof(entry->name)-1 && cc.cur_str[i];i++)
+    entry->name[i]=cc.cur_str[i];
 
-    if (Lex(state) == '(') {
-      entry->msg_code = -MSG_KEY_DOWN;
-      Lex(state);
-      int64_t *args[]{&entry->msg_code, &entry->arg1, &entry->arg2};
-      for (size_t i = 0; i < 3 && cc.token != ')'; i++) {
-        if (cc.token != ',') {
-          auto *machine = LexTypedExpression2Bin(state, RT_I64, true);
-          uint64_t value;
-          bool okay = machine && CmpCall(state, machine, value);
-          Free(machine);
-          if (!okay) {
-            error = "Invalid menu expression";
-            return false;
-          }
-          *args[i] = value;
-        }
-        if (i == 2 || cc.token != ',')
-          break;
-        Lex(state);
-      }
-      if (cc.token != ')') {
-        error = "Missing ')' at ";
-        return false;
-      }
-      if (Lex(state) != ';') {
-        error = "Missing ';' at";
-        return false;
-      }
-      Lex(state);
-    } else if (cc.token == '{') {
-      entry->dir = true;
-      Lex(state);
-      if (!MenuNewSub(state, task, &entry->sub, error, false))
-        return false;
-      if (cc.token != '}') {
-        error = "Missing '}' at ";
-        return false;
-      }
-      Lex(state);
-    } else {
-      error = "Expecting '{' at ";
-      return false;
+  if (LexCpp(cc)=='(') {
+    entry->msg_code=MSG_KEY_DOWN_UP;
+    if (LexCpp(cc)!=',' && cc.token!=')')
+      entry->msg_code=LexExpressionI64Cpp(cc);
+    if (cc.token==',')
+      LexCpp(cc);
+    if (cc.token!=',' && cc.token!=')')
+      entry->arg1=LexExpressionI64Cpp(cc);
+    if (cc.token==',')
+      LexCpp(cc);
+    if (cc.token!=',' && cc.token!=')')
+      entry->arg2=LexExpressionI64Cpp(cc);
+    if (cc.token!=')')
+      LexExceptCpp(cc,"Missing ')' at ");
+    if (LexCpp(cc)!=';')
+      LexExceptCpp(cc,"Missing ';' at");
+    LexCpp(cc);
+  } else if (cc.token=='{') {
+    LexCpp(cc);
+    entry->dir=true;
+    auto **sub=&entry->sub;
+    while (cc.token==TK_IDENT) {
+      MenuNewSub(cc,task,sub);
+      sub=&(*sub)->next;
     }
-    if (single)
-      break;
-  }
-  return true;
+    if (cc.token!='}')
+      LexExceptCpp(cc,"Missing '}' at ");
+    LexCpp(cc);
+  } else
+    LexExceptCpp(cc,"Expecting '{' at ");
 }
 
-extern "C" bool MenuParseCpp(CCmpCtrl &cc,CTask *task,CMenuEntry **link,
-                             const char *&error,uint64_t &threw,bool single)
+extern "C" void MenuParseBodyCpp(CCmpCtrl &cc,CTask *task,CMenuEntry **link,uint8_t single)
 {
-  CCmpState state{cc};
-  if (!single)
-    Lex(state);
-  bool okay=MenuNewSub(state,task,link,error,single);
-  if (!single && okay && cc.token==TK_ERROR) {
-    error="Invalid menu source";
-    okay=false;
+  if (single) {
+    MenuNewSub(cc,task,link);
+    return;
   }
-  threw=state.jit_threw;
-  return okay && !threw;
+  LexCpp(cc);
+  while (cc.token==TK_IDENT) {
+    MenuNewSub(cc,task,link);
+    link=&(*link)->next;
+  }
+}
+
+extern "C" void MenuParseBodyHC();
+
+extern "C" bool MenuParseCpp(CCmpCtrl &cc,CTask *task,CMenuEntry **link,bool single)
+{
+  auto *outer=cc.htc.next;
+  auto *saved=cc.coc.coc_next;
+  uint64_t ignored;
+  if (CallHolyC4Checked(reinterpret_cast<uintptr_t>(MenuParseBodyHC),
+                       reinterpret_cast<uintptr_t>(&cc),reinterpret_cast<uintptr_t>(task),
+                       reinterpret_cast<uintptr_t>(link),single,&ignored))
+    return true;
+  // A throw in #exe or LexExpression2Bin can bypass its closing pop.
+  CmpStreamAbort(cc,outer);
+  while (cc.coc.coc_next && cc.coc.coc_next!=saved)
+    COCPopCpp(cc);
+  return false;
 }

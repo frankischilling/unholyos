@@ -564,7 +564,7 @@ static void CmpJoinResult(CCmpCtrl &cc,CAOTABI &res)
   ctrl.heap_glbls=nullptr;
 }
 
-static void CmpStreamAbort(CCmpCtrl &cc,CLexHashTableContext *outer)
+void CmpStreamAbort(CCmpCtrl &cc,CLexHashTableContext *outer)
 {
   // A throw inside #exe can leave the task table in every htc slot.
   // Unwind the stream contexts before releasing the compiler's tables.

@@ -55,7 +55,7 @@ GUEST_TEST_SRC := Linux/BootProbe.cpp Linux/BootModuleProbe.cpp Linux/BootKernel
 GUEST_TEST_ASM_SRC := Linux/BootProbe.asm
 COMPILER_ASM_SRC := Compiler/CExcept.asm Compiler/CMain.asm Compiler/CMisc.asm Compiler/LexLib.asm Compiler/Templates.asm $(COMPILER_BLKDEV_ASM) $(COMPILER_AC_ASM) Adam/Ctrls/CtrlsA.asm Adam/DolDoc/DocCodeTools.asm Adam/DolDoc/DocGet.asm Adam/DolDoc/DocNew.asm Adam/DolDoc/DocPopUpGet.asm Adam/DolDoc/DocRecalcLib.asm Adam/DolDoc/DocWidgetWiz.asm Adam/Gr/SpriteBitMap.asm Adam/Gr/SpriteCode.asm Adam/Gr/SpriteEd.asm Adam/Gr/SpriteMain.asm Adam/Gr/SpriteMesh.asm Adam/Gr/SpriteSideBar.asm Adam/WinMgr.asm
 COMPILER_ASM_SRC += Compiler/Asm.asm Compiler/AsmInit.asm Compiler/CInit.asm Compiler/AsmLib.asm Compiler/AsmResolve.asm Compiler/CHash.asm Compiler/Lex.asm Compiler/OptLib.asm Compiler/PrsLib.asm Compiler/PrsExp.asm Compiler/PrsStmt.asm Compiler/PrsVar.asm Adam/DolDoc/DocBin.asm Adam/DolDoc/DocFile.asm Adam/DolDoc/DocFind.asm Adam/DolDoc/DocPutS.asm Adam/DolDoc/DocPlainFlags.asm Adam/DolDoc/DocDblBufOps.asm Kernel/BlkDev/DskCDDVDImage.asm HomeSys.asm
-COMPILER_ASM_SRC += Compiler/UAsm.asm HomeWrappers.asm HomeKeyPlugIns.asm $(COMPILER_BOOT_ASM)
+COMPILER_ASM_SRC += Compiler/UAsm.asm Adam/MenuParse.asm HomeWrappers.asm HomeKeyPlugIns.asm $(COMPILER_BOOT_ASM)
 COMPILER_ASM_SRC += Compiler/OptPass789A.asm Compiler/BackC.asm Compiler/BackB.asm Compiler/BackFB.asm Compiler/BackFA.asm Compiler/BackA.asm Compiler/OptPass012.asm Compiler/OptPass4.asm Compiler/OptPass3.asm Compiler/OptPass6.asm Compiler/OptPass5.asm Compiler/BackLib.asm $(COMPILER_UTILS_ASM)
 COMPILER_ASM_SRC += Adam/Gr/GrBitMapDepth.asm Adam/Gr/GrPrimativesPoints.asm Adam/WinRegistry.asm Adam/ADefine.asm
 COMPILER_ASM_SRC += Adam/ABlkDev/ADskADump.asm Adam/AMath.asm Adam/AMem.asm Adam/TaskRep.asm Adam/AMathODE.asm
@@ -1587,13 +1587,6 @@ test-popup-menus: $(POPUP_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --popup-menus "$(QEMU)" $(POPUP_TEST_ISO)
 
 test: test-popup-menus
-
-.PHONY: test-menu-diagnostic
-test-menu-diagnostic: $(TEST_ISO) $(BOOT_TEST)
-	$(BOOT_TEST) --menu-commands "$(QEMU)" $(TEST_ISO) $(BUILD)/menu-commands
-	$(BOOT_TEST) --menu-diagnostic "$(QEMU)" $(TEST_ISO)
-
-test: test-menu-diagnostic
 
 .PHONY: test-compiler-diagnostic
 test-compiler-diagnostic: $(TEST_ISO) $(BOOT_TEST)

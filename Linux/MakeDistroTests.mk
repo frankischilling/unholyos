@@ -478,3 +478,11 @@ test-boot-ram-hd: $(HDD_TEST_IMAGE) $(BOOT_TEST)
 	$(BOOT_TEST) --boot-ram-hd "$(QEMU)" $< $(BUILD)/boot-ram-hd
 
 test: test-boot-ram-dvd test-boot-ram-hd
+
+.PHONY: test-menu-diagnostic
+test-menu-diagnostic: $(TEST_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --menu-commands "$(QEMU)" $(TEST_ISO) $(BUILD)/menu-commands
+	$(BOOT_TEST) --menu-arguments "$(QEMU)" $(TEST_ISO) $(BUILD)/menu-arguments
+	$(BOOT_TEST) --menu-diagnostic "$(QEMU)" $(TEST_ISO)
+
+test: test-menu-diagnostic

@@ -71,45 +71,30 @@ extern "C" CMenuEntry *MenuEntryFindCpp(CMenu *haystack_menu,
 
 extern "C" void MenuDelCpp(CMenu *m);
 
-static CMenu *MenuNew(const char *st, int64_t flags, CTask *task,
-                      const char *&error, uint64_t &threw)
+static CMenu *MenuNew(const char *st,int64_t flags,CTask *task,bool &threw)
 {
-  auto *fs = CurrentTask();
+  auto *fs=CurrentTask();
   if (!task)
-    task = fs;
+    task=fs;
   if (!CmpAsmHashLoad(fs->hash_table))
     return nullptr;
-  auto *m = reinterpret_cast<CMenu *>(CAlloc(sizeof(CMenu), task->data_heap));
-  if (!m)
-    return nullptr;
-  m->task = task;
-  m->flags = flags;
-  m->attr = BLUE << 4 | YELLOW;
-
   auto *cc=CmpCtrlNew(st,CCF_DONT_FREE_BUF);
-  if (!cc) {
-    Free(m);
+  if (!cc)
     return nullptr;
+  auto *m=reinterpret_cast<CMenu *>(CAlloc(sizeof(CMenu),task->data_heap));
+  if (m) {
+    m->task=task;
+    m->flags=flags;
+    m->attr=BLUE<<4 | YELLOW;
+    // Menu.HC leaves Fs->last_cc pointing at the caller during evaluation.
+    threw=!MenuParseCpp(*cc,task,&m->sub,false);
   }
-  QueIns(*cc, *fs->last_cc);
-  bool okay=MenuParseCpp(*cc,task,&m->sub,error,threw,false);
-  if (!okay && !threw)
-    LexExceptReport(*cc, error);
-  QueRem(*cc);
   CmpCtrlDelCpp(cc);
-  if (!okay) {
+  if (threw) {
     MenuDelCpp(m);
     return nullptr;
   }
   return m;
-}
-
-static void MenuExcept(const char *error, uint64_t threw)
-{
-  if (threw)
-    RethrowHolyC();
-  if (error)
-    ThrowNativeCpp(COMPILER_ERROR, true, nullptr);
 }
 
 extern "C" void MenuDelSub(CMenuEntry *entry);
@@ -117,37 +102,32 @@ extern "C" void MenuDelSub(CMenuEntry *entry);
 extern "C" CMenuEntry *MenuNewSubCpp(CCmpCtrl *cc,CTask *task)
 {
   CMenuEntry *entry=nullptr;
-  const char *error=nullptr;
-  uint64_t threw=0;
-  if (MenuParseCpp(*cc,task?task:CurrentTask(),&entry,error,threw,true))
+  if (MenuParseCpp(*cc,task?task:CurrentTask(),&entry,true))
     return entry;
-  if (!threw)
-    LexExceptReport(*cc,error);
   MenuDelSub(entry);
-  MenuExcept(error,threw);
-  return nullptr;
+  RethrowHolyC();
 }
 
-extern "C" CMenu *MenuNewCpp(const char *st, int64_t flags, CTask *task)
+extern "C" CMenu *MenuNewCpp(const char *st,int64_t flags,CTask *task)
 {
-  const char *error = nullptr;
-  uint64_t threw = 0;
-  auto *m = MenuNew(st, flags, task, error, threw);
-  MenuExcept(error, threw);
+  bool threw=false;
+  auto *m=MenuNew(st,flags,task,threw);
+  if (threw)
+    RethrowHolyC();
   return m;
 }
 
-extern "C" CMenu *MenuFileCpp(const char *filename, int64_t flags, CTask *task)
+extern "C" CMenu *MenuFileCpp(const char *filename,int64_t flags,CTask *task)
 {
-  uint64_t arg = reinterpret_cast<uintptr_t>(filename);
-  auto *st = MStrPrintCpp("#include \"%s\"", 1, &arg);
+  uint64_t arg=reinterpret_cast<uintptr_t>(filename);
+  auto *st=MStrPrintCpp("#include \"%s\"",1,&arg);
   if (!st)
     return nullptr;
-  const char *error = nullptr;
-  uint64_t threw = 0;
-  auto *m = MenuNew(st, flags, task, error, threw);
+  bool threw=false;
+  auto *m=MenuNew(st,flags,task,threw);
   Free(st);
-  MenuExcept(error, threw);
+  if (threw)
+    RethrowHolyC();
   return m;
 }
 
