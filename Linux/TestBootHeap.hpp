@@ -1053,7 +1053,7 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
                         uint64_t graphics, uint64_t music, uint64_t disk, uint64_t winmgr, uint64_t left,
                         uint64_t right, uint64_t pane, uint64_t god, bool desktop,
                         const CCompilerState &compiler,const CBootSymbols &symbols,
-                        std::span<const CNativeSourceMap> maps,bool heap_log,bool mem_rep)
+                        std::span<const CNativeSourceMap> maps,const CBootMedia &media)
 {
   constexpr uint64_t adam = 0x100300, adam_hc = 0x101188, code_pool = 0x1007A8;
   constexpr uint64_t code_base = 0x1000000, page = 512;
@@ -1189,7 +1189,7 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
           "Missing retained Adam code list");
     source_used = graph.Verify(adam_table, classes, kernel_table, graphics, music,
                                std::stoull(retained[1].str(), nullptr, 16),compiler,symbols,maps,
-                               heap_log,mem_rep);
+                               media.heap_log,media.mem_rep,media.help_files);
   } else
     Check(adam_table == kernel_table, "Compiler failure published Adam sources");
   const uint64_t code_bytes = ram_end - heap + limit - code_base;
@@ -1433,7 +1433,7 @@ static void VerifyFixedArea(CMonitor &vm, const CBootMedia &media,
         "Invalid idle task record");
   VerifyPools(vm, dir, heap, ram_end, output, range_bytes, symbol_used,
               key_device_used, e820, idle, graphics, music, disk, winmgr, left, right,
-              pane, god, desktop, compiler, symbols, maps, media.heap_log, media.mem_rep);
+              pane, god, desktop, compiler, symbols, maps, media);
 
   constexpr uint64_t task_alloced = 0x44800;
   uint64_t used_block = ram_end - task_alloced;

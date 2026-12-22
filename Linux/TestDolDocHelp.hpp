@@ -67,9 +67,36 @@ U0 DLS(U8 *link,U8 *expected)
   std::cout<<"DocLinkFile matched "<<sources.size()<<" source paths on the boot drive\n";
 }
 
+static void VerifyHelpFiles(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(90s);
+  test.upload(fs::absolute("Linux/Fixtures/HelpFilesProbe.HC"),true,true,true);
+  const auto [rows,opened,links]=test.addresses("HELPROWS ",{8192,8,8},1800);
+  const auto bytes=FileRead(CaptureGuestFile(test.vm,test.dir/"help-files.bin",rows,8192));
+  std::istringstream input(std::string(bytes.begin(),std::find(bytes.begin(),bytes.end(),0)));
+  std::vector<std::string> names;
+  std::string row;
+  while (std::getline(input,row))
+    names.push_back(row);
+  std::sort(names.begin(),names.end());
+  std::ifstream original("Linux/Fixtures/HelpFiles.TXT");
+  for (const auto &name:names)
+    Check(std::getline(original,row) && row==name,("Unexpected help registration "+name).c_str());
+  Check(names.size()==43 && !std::getline(original,row),"Missing TempleOS help registration");
+  Check(ReadPhysical<1>(test.vm,opened)[0]==names.size(),"Could not open every help document");
+  Check(ReadPhysical<1>(test.vm,links)[0]==names.size(),"Missing help directive source");
+  std::cout<<"Verified "<<names.size()<<" help registrations, documents and source links\n";
+}
+
 static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
 {
   test.cmd("WinMax;AutoComplete(0);");
+  VerifyHelpFiles(test);
+  test.enter_setup(R"(Ed("HI:DolDoc/Task");)");
+  test.wait_text("There is one");
+  test.wait_text("Fs->display_doc");
+  test.key("shift-esc");
+  test.wait_text("/Home>");
   test.enter_setup(R"("DDH %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
   const auto mouse=test.addresses("DDH ",{16,1,1});
   test.enter_setup(R"("DDP %X %X %X\n",&progress1,&progress1_max,progress1_desc;)");

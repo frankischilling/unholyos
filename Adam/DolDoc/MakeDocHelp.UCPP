@@ -22,6 +22,47 @@ bool DocHelpRegister(const char *index,const char *file,const char *source,
   return true;
 }
 
+// The distribution carries the #help_file directives from the headers
+// and Adam files replaced by native code. Small boot images omit them.
+static bool DocHelpFiles()
+{
+  size_t bytes=0;
+  auto *data=FileReadCpp("::/Doc/Source/HelpFiles.TXT.Z",&bytes,nullptr);
+  if (!data)
+    return true;
+  auto *p=reinterpret_cast<char *>(data);
+  const auto *end=p+bytes;
+  auto field=[&](char separator) -> char * {
+    auto *start=p;
+    while (p<end && *p && *p!='\t' && *p!='\n')
+      p++;
+    if (p==start || p==end || *p!=separator)
+      return nullptr;
+    *p++=0;
+    return start;
+  };
+  bool okay=true;
+  while (p<end) {
+    auto *index=field('\t');
+    auto *file=field('\t');
+    auto *source=field('\t');
+    auto *row=field('\n');
+    if (!index || !file || !source || !row) {
+      okay=false;
+      break;
+    }
+    uint64_t line=0;
+    while (*row>='0' && *row<='9' && line<=UINT32_MAX)
+      line=line*10+(*row++-'0');
+    if (!line || line>UINT32_MAX || *row || !DocHelpRegister(index,file,source,line)) {
+      okay=false;
+      break;
+    }
+  }
+  Free(data);
+  return okay;
+}
+
 bool DolDocHelpInit()
 {
   // MakeGr loaded SpriteMesh.HC after the native headers. DocGr.HC
@@ -39,8 +80,8 @@ bool DolDocHelpInit()
     HashRemove(&second->cls.sym.hash,table);
     HashAdd(&second->cls.sym.hash,table);
   }
-  return DocHelpRegister("DolDoc","::/Doc/DolDoc.DD.Z",
-                         "/Adam/DolDoc/MakeDocHelp.UCPP",__LINE__);
+  return DocHelpFiles() &&
+         DocHelpRegister("DolDoc","::/Doc/DolDoc.DD.Z","/Adam/DolDoc/MakeDocHelp.UCPP",__LINE__);
 }
 
 static bool DocPathPrefix(const char *path,const char *prefix)

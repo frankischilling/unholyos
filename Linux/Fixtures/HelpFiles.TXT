@@ -1,0 +1,43 @@
+/Doc/AutoComplete.DD.Z	AutoComplete
+/Doc/Bit.DD.Z	Bit
+/Doc/Boot.DD.Z	Boot
+/Doc/Ctrls.DD.Z	Ctrls
+/Doc/D3.DD.Z	Math/CD3;Data Types/CD3
+/Doc/Date.DD.Z	Time/Date;Date
+/Doc/DbgFunSeg.DD.Z	Debugging/FunSeg
+/Doc/Define.DD.Z	Define;Char/Define
+/Doc/Directives.DD.Z	Compiler/Directive
+/Doc/DolDoc.DD.Z	DolDoc
+/Doc/FileLowLevel.DD.Z	File/Low Level
+/Doc/Frame.DD.Z	Hash/Frame
+/Doc/GRFiles.DD.Z	Graphics/GR Files
+/Doc/God.DD.Z	God
+/Doc/Hash.DD.Z	Hash
+/Doc/HeapDbg.DD.Z	Debugging/Heap;Memory/Debugging
+/Doc/HelpSystem.DD.Z	Help System
+/Doc/InFile.DD.Z	InFile;Help System/Training
+/Doc/Install.DD.Z	Install
+/Doc/Job.DD.Z	Job;Task/Job
+/Doc/KeyDev.DD.Z	Keyboard Devices/System;Char/System
+/Doc/Lex.DD.Z	Compiler/Lex
+/Doc/Menus.DD.Z	Menus
+/Doc/Mouse.DD.Z	Mouse
+/Doc/Msgs.DD.Z	Messages
+/Doc/MultiCore.DD.Z	MultiCore
+/Doc/ODE.DD.Z	Math/ODE
+/Doc/Once.DD.Z	Boot/Once;Registry/Once
+/Doc/Pags.DD.Z	Memory/BlkPool
+/Doc/Profiler.DD.Z	Debugging/Profiler;Profiler;Cmd Line (Typically)/Profiler
+/Doc/Que.DD.Z	Data Types/Circular Queue
+/Doc/Snd.DD.Z	Snd
+/Doc/Sprite.DD.Z	Graphics/Sprite;Sprites
+/Doc/StdOutTask.DD.Z	DolDoc/Task;StdOut/Task
+/Doc/Streams.DD.Z	StdIn
+/Doc/Streams.DD.Z	StdOut
+/Doc/TextBase.DD.Z	TextBase Layer;Char/TextBase Layer
+/Doc/TimeCycles.DD.Z	Time/CPU Cycles
+/Doc/TimeDate.DD.Z	Time/Date/CDate;Date/CDate
+/Doc/TimeHPET.DD.Z	Time/HPET
+/Doc/TimeJiffy.DD.Z	Time/Jiffies
+/Doc/Transform.DD.Z	Graphics/Math/3D Transformation
+/Doc/Windows.DD.Z	Windows

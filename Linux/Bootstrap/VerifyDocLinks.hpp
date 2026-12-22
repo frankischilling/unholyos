@@ -1472,6 +1472,26 @@ static void VerifyDocLinks(const CFiles &dvd)
     topics++;
   }
   Require(topics>0,"Empty DolDoc topic index");
+  // The lexer records the line after #help_file. Check the two directives
+  // against the installed sources, including the two uses of Streams.DD.
+  std::istringstream files(text("Doc/Source/HelpFiles.TXT"));
+  std::set<std::pair<std::string,unsigned>> sites;
+  while (std::getline(files,row)) {
+    std::istringstream fields(row);
+    std::string group,doc,src;
+    unsigned line=0;
+    Require(std::getline(fields,group,'\t') && std::getline(fields,doc,'\t') &&
+            std::getline(fields,src,'\t') && fields>>line && fields.eof() && line>2 &&
+            doc.starts_with("::/Doc/") && doc.ends_with(".DD.Z") &&
+            src.starts_with('/') && src.ends_with(".Z") && sites.emplace(src,line).second,
+            "Invalid help file registration "+row);
+    const auto path=doc.substr(3,doc.size()-5);
+    Require(dvd.contains(path) || dvd.contains(path+".Z"),"Missing help document "+doc);
+    src.erase(0,1);
+    check(src+","+std::to_string(line-2),"#help_index \""+group+"\"");
+    check(src+","+std::to_string(line-1),"#help_file \""+doc.substr(0,doc.size()-5)+"\"");
+  }
+  Require(sites.size()==33,"Missing native startup help files");
   // EdLinkCvt splits a file link at its last comma. Check the project
   // copy directly so the archive fallback cannot hide missing media.
   std::set<std::string> project_links;

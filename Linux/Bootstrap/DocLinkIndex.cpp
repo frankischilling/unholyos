@@ -485,13 +485,13 @@ static void NativeDefinitions(const std::string &path,CDefinitions &definitions,
 
 int main(int argc,char **argv)
 try {
-  if (argc<6)
-    throw std::runtime_error("Usage: DocLinkIndex source-directory anchors symbol-index topic-index inputs [installed-files...] [--projects files...]");
+  if (argc<7)
+    throw std::runtime_error("Usage: DocLinkIndex source-directory anchors symbol-index topic-index help-files inputs [installed-files...] [--projects files...]");
   const std::string root=argv[1];
   // Resolve both parsed and explicit anchors to the file that the compiler
   // opens. An explicit FI link to the source archive still opens its own copy.
-  const auto projects=std::find(argv+6,argv+argc,std::string_view("--projects"));
-  std::set<std::string_view> installed(argv+6,projects);
+  const auto projects=std::find(argv+7,argv+argc,std::string_view("--projects"));
+  std::set<std::string_view> installed(argv+7,projects);
   const auto destination=[&](std::string_view file) {
     constexpr std::string_view prefix="Doc/Source/";
     if (file.starts_with(prefix) && installed.contains(file.substr(prefix.size())))
@@ -511,7 +511,13 @@ try {
   CDefinitions definitions,private_records;
   std::set<std::string> records;
   std::map<std::string,std::vector<CSourceLink>> topics;
-  std::ifstream inputs(argv[5]);
+  // The native startup code replaces these includes. Other help files
+  // are registered by LexHelpFile or by their own Adam modules.
+  const std::set<std::string_view> help_sources{
+      "Kernel/KernelA.HH","Kernel/KernelB.HH","Kernel/KernelC.HH","Compiler/CompilerB.HH",
+      "Adam/Menu.HC","Adam/Win.HC","Adam/InFile.HC","Adam/ARegistry.HC","Adam/AHash.HC"};
+  std::ofstream help_out(argv[5]);
+  std::ifstream inputs(argv[6]);
   std::string path;
   while (std::getline(inputs,path)) {
     if (path.ends_with(".UCPP") || path.ends_with(".UHPP")) {
@@ -540,7 +546,8 @@ try {
     std::ifstream in(path,std::ios::binary);
     if (!in)
       throw std::runtime_error("Could not open "+path);
-    std::string row,pending;
+    std::string row,pending,help_index;
+    const bool help_source=path.starts_with(root) && help_sources.contains(path.substr(root.size()));
     bool block=false,continued=false,record=false;
     const bool header=path.ends_with(".HH");
     const bool installed_hc=!header && !destination(file).starts_with("Doc/Source/");
@@ -553,10 +560,13 @@ try {
       if (installed_hc)
         DefineCall(variables,file,line,row,continued,false);
       constexpr std::string_view directive="#help_index \"";
+      constexpr std::string_view help_file="#help_file \"::/Doc/";
       if (row.starts_with(directive)) {
         const auto end=row.find('"',directive.size());
         std::string_view names(row.data()+directive.size(),
                                end==row.npos ? 0 : end-directive.size());
+        if (help_source)
+          help_index=names;
         while (!names.empty()) {
           const auto split=names.find(';');
           const auto name=names.substr(0,split);
@@ -566,6 +576,15 @@ try {
             break;
           names.remove_prefix(split+1);
         }
+      } else if (help_source && row.starts_with(help_file)) {
+        const auto end=row.find('"',help_file.size());
+        const auto name=row.substr(help_file.size(),end-help_file.size());
+        if (end==row.npos || name.empty() || help_index.empty() ||
+            name.find_first_of("\t/\\")!=name.npos || help_index.find('\t')!=help_index.npos)
+          throw std::runtime_error("Invalid help file directive in "+path);
+        // Lex has read the newline when HashSrcFileSet records the position.
+        help_out<<help_index<<"\t::/Doc/"<<name<<".DD.Z\t/"<<destination(file)
+                <<".Z\t"<<line+1<<'\n';
       }
       std::smatch match;
       // Some KernelB.HH array declarations start on the next line after
@@ -708,7 +727,8 @@ try {
       EmitTopic(topic_out,name,destination(link.file),link.line);
   sym_out.close();
   topic_out.close();
-  if (!sym_out || !topic_out || symbols.empty() || topics.empty())
+  help_out.close();
+  if (!sym_out || !topic_out || !help_out || symbols.empty() || topics.empty())
     throw std::runtime_error("Could not write the DolDoc source indexes");
 } catch (const std::exception &error) {
   std::cerr<<error.what()<<'\n';
