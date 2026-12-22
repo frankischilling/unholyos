@@ -690,9 +690,7 @@ private:
 
     int64_t lo, hi;
     if (cc.token == ':') {
-      if (sw.previous == INT64_MAX)
-        return false;
-      lo = sw.previous == INT64_MIN ? 0 : sw.previous + 1;
+      lo=sw.previous==INT64_MIN ? 0 : uint64_t(sw.previous)+1;
     } else if (!SwitchValue(lo))
       return false;
     hi = lo;
@@ -708,17 +706,19 @@ private:
       lo = hi;
       hi = t;
     }
-    auto *entry = reinterpret_cast<CSwitchCase *>(
-        MAlloc(sizeof(CSwitchCase), CurrentTask()->data_heap));
-    if (!entry)
-      return false;
-    *entry = {sw.cases, lo, hi, label};
-    sw.cases = entry;
     if (lo < sw.lo)
       sw.lo = lo;
     if (hi > sw.hi)
       sw.hi = hi;
     sw.previous = hi;
+    if (uint64_t(sw.hi)-uint64_t(sw.lo)<0xFFFF) {
+      auto *entry=reinterpret_cast<CSwitchCase *>(
+          MAlloc(sizeof(CSwitchCase),CurrentTask()->data_heap));
+      if (!entry)
+        return false;
+      *entry={sw.cases,lo,hi,label};
+      sw.cases=entry;
+    }
     return !coc.failed;
   }
 
@@ -828,16 +828,15 @@ private:
       return false;
     auto begin = coc.LabelNew();
     coc.Append(begin);
-    if (!PrsSwitchBody(sw,depth,nullptr,caller) || !sw.cases)
+    if (!PrsSwitchBody(sw,depth,nullptr,caller))
       return false;
     if (!sw.has_default)
       coc.Append(sw.dft);
-    if (0 < sw.lo && sw.lo <= 16)
-      sw.lo = 0;
-    auto delta = uint64_t(sw.hi) - uint64_t(sw.lo);
-    if (delta >= 0xFFFF)
+    auto range=PrsSwitchRange(sw.lo,sw.hi);
+    if (!range) {
+      state.parse_error="switch range error at ";
       return false;
-    auto range = static_cast<uint32_t>(delta + 1);
+    }
     auto *table = reinterpret_cast<CSwitchTable *>(
         MAlloc(sizeof(CSwitchTable) + range * sizeof(uint32_t),
                CurrentTask()->data_heap));
@@ -849,15 +848,11 @@ private:
     auto *targets = reinterpret_cast<uint32_t *>(table + 1);
     for (uint32_t i = 0; i < range; ++i)
       targets[i] = sw.dft;
-    for (auto *c = sw.cases; c; c = c->next) {
-      auto first = uint64_t(c->lo) - uint64_t(sw.lo);
-      auto last = uint64_t(c->hi) - uint64_t(sw.lo);
-      for (auto i = first; i <= last; ++i) {
-        if (targets[i] != sw.dft)
-          return false;
-        targets[i] = c->label;
+    for (auto *c=sw.cases;c;c=c->next)
+      if (!PrsSwitchFill(targets,sw.lo,c->lo,c->hi,sw.dft,c->label)) {
+        state.parse_error="Duplicate case at ";
+        return false;
       }
-    }
     return !coc.failed;
   }
 

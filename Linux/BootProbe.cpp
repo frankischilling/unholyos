@@ -1517,11 +1517,16 @@ static void BootSwitchReport(const CDrv &dvd, CTask &task)
   if (!ram || !BootFileOkay(dvd, inputs.path_switch_build))
     return;
   BootFileProgramsReport(dvd,"NullCase\0SubSwitch\0SwitchProbe\0");
-  auto dup = ExePutS(
-      inputs.duplicate_case,
-      nullptr, 0);
-  if (!dup.okay && !HashFind("DuplicateCase", task.hash_table, HTT_FUN))
+  auto rejected=[&](const char *source,const char *name) {
+    auto result=ExePutS(source,nullptr,0);
+    return !result.okay && result.parse_error && !result.threw &&
+           !HashFind(name,task.hash_table,HTT_FUN);
+  };
+  if (rejected(inputs.duplicate_case,"DuplicateCase"))
     BootSerialReport("switch rejected duplicate case\r\n");
+  if (rejected(inputs.wide_case,"WideCase") && rejected(inputs.wrap_case,"WrapCase") &&
+      rejected(inputs.empty_case,"EmptyCase"))
+    BootSerialReport("switch rejected oversized and empty ranges\r\n");
 
   constexpr const char *path = inputs.path_switch_probe_bin_z;
   BootProgramStart(path);
