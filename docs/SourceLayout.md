@@ -7365,6 +7365,22 @@ and FSInfo for that case, a new chain, a contiguous allocation and an
 append. It also allocates 258 clusters around two occupied slots, appends
 two more and checks four sectors of each copy before and after release.
 
+`FAT32FreeClus` starts at the same cluster for each copy. It saves the
+full 32-bit link before clearing the slot. Zero and values at or above
+`0x0FFFFFF8` stop that walk. If both passes start in the selected sector,
+`DrvFATBlkSet` keeps its current bytes even when the copy number changes.
+[`Fat32FreeOrderProbe.HC`](../Linux/Fixtures/Fat32FreeOrderProbe.HC)
+checks different middle links in the two copies, two links with high
+bits set, and a mirror sector selected before release.
+
+UnholyOS checks both chains before clearing any slots. The checks use a
+detached drive record so they leave the caller's selected sector in place.
+[`Fat32FreeGuardProbe.HC`](../Linux/Fixtures/Fat32FreeGuardProbe.HC)
+checks that a cyclic mirror chain, a link to the root or a bad cluster
+raises `Drv` with both copies unchanged. These checks extend the original
+routine. The shared geometry and chain checks live in
+[`FileSysFAT.UHPP`](../Kernel/BlkDev/FileSysFAT.UHPP).
+
 `FatPendingProbe.HC` checks the two copies across sector boundaries and
 checks the FSInfo hint after each allocation mode. Whole-file writers
 still reject pending edits. A private copy selector preserves the public

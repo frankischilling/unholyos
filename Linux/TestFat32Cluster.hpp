@@ -17,6 +17,8 @@ constexpr CTextProbe fat_cluster_protect_probes[]{
      "DONE", "FAT32 cluster protection FFFFF DONE\n", fat_cluster_protect_exceptions, true},
     {"fat32-alloc-order", "/Fat32AllocOrderProbe.HC", "", "FAT allocation order ",
      "DONE", "FAT allocation order FFFFF DONE\n", fat_reject_writes, true},
+    {"fat32-free-order", "/Fat32FreeOrderProbe.HC", "", "FAT release order ",
+     "DONE", "FAT release order FFFF DONE\n", {}, true},
     {"fat32-dir-write", "/Fat32DirWriteProbe.HC", "", "FAT32 directory write ",
      "DONE", "FAT32 directory write 7 DONE\n", fat_dir_write_exceptions, true}};
 constexpr std::string_view iso_init_exceptions[]{"Drv","Drv"};
@@ -52,7 +54,8 @@ constexpr CTextProbe fat_cluster_probes[]{
      "DONE", "FAT32 chain cache 7FF DONE\n", fat_chain_exceptions, true},
     {"fat32-cluster", "/Fat32ClusterProbe.HC", "", "FAT32 cluster entry ",
      "FAT32 cluster entry ", "FAT32 cluster entry FFFFF\n", fat_open_exceptions, true},
-    fat_cluster_protect_probes[0], fat_cluster_protect_probes[1], fat_cluster_protect_probes[2],
+    fat_cluster_protect_probes[0], fat_cluster_protect_probes[1],
+    fat_cluster_protect_probes[2], fat_cluster_protect_probes[3],
     {"fat32-touch", "/Fat32TouchProbe.HC", "", "C:/SUB/Touch Mixed Name.TXT", "DONE",
      "C:/SUB/Touch Mixed Name.TXT                      +R+H\nFAT32 Touch checks F DONE\n", {}, true},
     {"fat32-info", "/Fat32InfoProbe.HC", "", "FAT32 FSInfo ", "DONE",

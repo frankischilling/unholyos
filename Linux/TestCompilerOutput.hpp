@@ -1729,6 +1729,8 @@ constexpr std::string_view copy_protect_exceptions[]{
 constexpr std::string_view make_dir_protect_exceptions[]{
     "BlkDev","BlkDev","BlkDev","BlkDev","BlkDev","BlkDev","BlkDev","BlkDev",
     "BlkDev","BlkDev","BlkDev","BlkDev","BlkDev","BlkDev","BlkDev","BlkDev"};
+constexpr std::string_view fat_release_errors[]{"Drv","Drv","Drv"};
+constexpr size_t fat_sector_native_count=2;
 constexpr CTextProbe fat_sector_cache_probes[]{
     {"fat-pending", "/FatPendingProbe.HC", "", "FAT pending ", "DONE",
      "FAT pending FF DONE\n", fat_reject_exceptions, true},
@@ -1755,7 +1757,9 @@ constexpr CTextProbe fat_sector_cache_probes[]{
     {"make-dir-protect", "/MakeDirProtectProbe.HC", "", "MakeDir protect ", "DONE",
      "MakeDir protect 3FFFFFF 3FFFFFF DONE\n",make_dir_protect_exceptions,true},
     {"fat-sector-native", "/FatSectorCacheNativeProbe.HC", "",
-     "FAT sector native ", "FAT sector native ", "FAT sector native 7F\n", {}, true}};
+     "FAT sector native ", "FAT sector native ", "FAT sector native 7F\n", {}, true},
+    {"fat-release-guard", "/Fat32FreeGuardProbe.HC", "", "FAT release guard ",
+     "DONE", "FAT release guard F DONE\n", fat_release_errors, true}};
 
 static void CheckBootProbeOrder(const std::string &serial,
                                 std::span<const char *const> paths)
