@@ -104,6 +104,7 @@ extern "C" void COCPushCpp(CCmpCtrl &cc);
 extern "C" void COCPopCpp(CCmpCtrl &cc);
 extern "C" void COCAppendCpp(CCmpCtrl &cc,CCodeCtrlABI *saved);
 extern "C" CCodeMisc *COCMiscNewCpp(CCmpCtrl &cc,int64_t type);
+CCodeMisc *COCMiscAlloc(CCmpCtrl &cc,int64_t type,size_t size);
 extern "C" uint8_t *COCCompileCpp(CCmpCtrl &cc,int64_t *size,CDbgInfo **dbg,int64_t *type);
 uint8_t *COCCompileLinked(CCmpCtrl &cc,int64_t *size,CDbgInfo **dbg,int64_t *type,
                           const CCmpCaller &caller);
@@ -152,8 +153,10 @@ void AOTLocalsResolveLinked(CCmpCtrl &cc,const CCmpCaller &caller);
 void AOTGlblsResolveLinked(CCmpCtrl &cc,CAOTABI &aot,const CCmpCaller &caller);
 extern "C" CAOTABI *CmpJoinCpp(CCmpCtrl &cc,int64_t flags,const char *map_name,uint8_t drv);
 void CmpStreamAbort(CCmpCtrl &cc,CLexHashTableContext *outer);
+enum class CJoinOwner { Caller,Buffer,Inline };
 CAOTABI *CmpJoinLinked(CCmpCtrl &cc,int64_t flags,const char *map_name,
-                       uint8_t mapfile_drv_let,const CCmpCaller &caller,bool inline_aot=false);
+                       uint8_t mapfile_drv_let,const CCmpCaller &caller,
+                       CJoinOwner owner=CJoinOwner::Caller);
 extern "C" uint8_t PrsStmtCpp(CCmpCtrl &cc,int64_t tries=0,CCodeMisc *stop=nullptr,
                               int64_t flags=CMPF_PRS_SEMICOLON);
 uint8_t PrsStmtRetained(CCmpCtrl &cc,int64_t tries,CCodeMisc *stop,int64_t flags,
@@ -454,7 +457,7 @@ extern "C" int64_t UnCpp(const uint8_t *rip,int64_t cnt,int64_t seg_size);
 extern "C" void CmpFixUpJITAsmCpp(CCmpCtrl &cc,CAOTABI &aot);
 extern "C" void CmpFixUpAOTAsmCpp(CCmpCtrl &cc,CAOTABI &aot);
 extern "C" void COCDelCpp(CCmpCtrl &cc,CCodeCtrlABI &coc);
-void COCAbortInline(CCmpCtrl &cc);
+void COCAbortParse(CCmpCtrl &cc);
 extern "C" void COCHeaderPutCpp(CCmpCtrl &cc,int64_t pass,uint8_t put);
 extern "C" int64_t OptPass789ACpp(CCmpCtrl &cc,const COptReg *regs,uint8_t *buf,CDbgInfo **dbg);
 

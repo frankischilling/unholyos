@@ -585,6 +585,24 @@ struct CSwitchCase
 static_assert(sizeof(CSubSwitch)==32 && offsetof(CSubSwitch,lb_break)==24);
 static_assert(sizeof(CSwitchCase)==32 && offsetof(CSwitchCase,val)==16 &&
               offsetof(CSwitchCase,ss)==24 && offsetof(CSwitchCase,end)==24);
+
+// The label owns the parser record. COCDel can release both on a HolyC
+// throw even when control never returns to the local switch queues.
+template<class T>
+struct CSwitchLabel
+{
+  CCodeMisc lb;
+  T record;
+};
+
+template<class T>
+CSwitchLabel<T> *PrsSwitchEntry(CCmpCtrl &cc)
+{
+  static_assert(offsetof(CSwitchLabel<T>,lb)==0 && offsetof(CSwitchLabel<T>,record)==88);
+  auto *lb=COCMiscAlloc(cc,CMT_LABEL,sizeof(CSwitchLabel<T>));
+  ++lb->use_cnt;
+  return reinterpret_cast<CSwitchLabel<T> *>(lb);
+}
 }
 
 static CCodeMisc *PrsSwitchLabel(CCmpCtrl &cc)
@@ -641,7 +659,6 @@ static void PrsSwitch(CCmpCtrl &cc,int64_t tries,const CCmpCaller &caller)
         break;
       }
       QueRem(*s);
-      Free(s);
       if (k!=KW_END)
         caller.Except(cc,"Missing 'end' at ");
       LexCpp(cc);
@@ -649,9 +666,10 @@ static void PrsSwitch(CCmpCtrl &cc,int64_t tries,const CCmpCaller &caller)
     } else if (k==KW_START) {
       LexCpp(cc);
       PrsExpect(cc,caller,':',"Expecting ':' at ");
-      auto *s=static_cast<CSubSwitch *>(PrsMemory(MAlloc(sizeof(CSubSwitch),heap)));
+      auto *brk=PrsSwitchEntry<CSubSwitch>(cc);
+      auto *s=&brk->record;
       QueIns(*s,*head.last);
-      s->lb_break=PrsSwitchLabel(cc);
+      s->lb_break=&brk->lb;
       auto *fwd=COCMiscNewCpp(cc,CMT_LABEL);
       auto *jmp=PrsBranch(cc,IC_JMP,fwd);
       s->lb_start=COCMiscNewCpp(cc,CMT_LABEL);
@@ -689,8 +707,11 @@ static void PrsSwitch(CCmpCtrl &cc,int64_t tries,const CCmpCaller &caller)
         have_dft=true;
         continue;
       }
-      auto *entry=PrsSwitchLabel(cc);
-      PrsBranch(cc,IC_LABEL,entry);
+      // Parse the rest of an oversized switch before reporting the error.
+      // It still needs labels, but no more records for the jump table.
+      auto *entry=lo<=hi && uint64_t(hi)-uint64_t(lo)>=0xFFFF?
+          nullptr:PrsSwitchEntry<CSwitchCase>(cc);
+      PrsBranch(cc,IC_LABEL,entry?&entry->lb:PrsSwitchLabel(cc));
       PrsSubCases(cc,head,fwd);
       if (cc.token==':')
         start=start==INT64_MIN?0:uint64_t(start)+1;
@@ -711,11 +732,9 @@ static void PrsSwitch(CCmpCtrl &cc,int64_t tries,const CCmpCaller &caller)
         lo=start;
       if (end>hi)
         hi=end;
-      // Even an oversized switch must parse to its closing brace before
-      // the range diagnostic. No table can use the remaining entries.
-      if (uint64_t(hi)-uint64_t(lo)<0xFFFF) {
-        auto *item=static_cast<CSwitchCase *>(PrsMemory(MAlloc(sizeof(CSwitchCase),heap)));
-        item->label=entry;
+      if (entry) {
+        auto *item=&entry->record;
+        item->label=&entry->lb;
         item->val=start;
         item->end=end;
         item->next=cases;
@@ -728,25 +747,18 @@ static void PrsSwitch(CCmpCtrl &cc,int64_t tries,const CCmpCaller &caller)
   if (!have_dft)
     PrsBranch(cc,IC_LABEL,dft);
   auto range=PrsSwitchRange(lo,hi);
-  if (!range) {
-    LinkedLstDelCpp(cases);
+  if (!range)
     caller.Except(cc,"switch range error at ");
-  }
   auto **table=static_cast<CCodeMisc **>(PrsMemory(MAlloc((8*range+511)&~511ULL,heap)));
   for (uint64_t j=0;j<range;j++)
     table[j]=dft;
   sub->ic_data=lo;
   cmp_value->ic_data=range;
-  while (cases) {
-    auto *next=cases->next;
+  for (;cases;cases=cases->next)
     if (!PrsSwitchFill(table,lo,cases->val,cases->end,dft,cases->label)) {
-      LinkedLstDelCpp(cases);
       Free(table);
       caller.Except(cc,"Duplicate case at ");
     }
-    Free(cases);
-    cases=next;
-  }
   jt->dft=dft;
   jt->jmp_table=table;
   jt->range=range;
@@ -878,7 +890,8 @@ static void PrsStmtAsm(CCmpCtrl &cc,const CCmpCaller &caller,int64_t &flags,bool
   auto opt=single?CMPF_ONE_ASM_INS:0;
   if (inline_asm) {
     bool inline_aot=cc.aot && (cc.flags&CCF_AOT_COMPILE);
-    if (auto *aot=CmpJoinLinked(cc,CMPF_ASM_BLK|opt,nullptr,0,{CmpJoinHC,&caller},inline_aot))
+    auto owner=inline_aot?CJoinOwner::Inline:CJoinOwner::Caller;
+    if (auto *aot=CmpJoinLinked(cc,CMPF_ASM_BLK|opt,nullptr,0,{CmpJoinHC,&caller},owner))
       ICAddCpp(cc,IC_ASM,reinterpret_cast<int64_t>(aot),nullptr);
     if (!single)
       LexCpp(cc);

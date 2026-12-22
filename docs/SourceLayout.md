@@ -1322,8 +1322,10 @@ an error first returns to the block's own handler. It restores the
 function's local symbol table and passes the exception to the module
 handler. At this point the function has yet to reach pass 10. Its
 earlier `IC_ASM` instructions still own their buffers and absolute
-address lists. `COCAbortInline` releases those allocations and discards
-the unfinished function without issuing more label diagnostics.
+address lists. `COCAbortParse` releases those allocations and discards
+the unfinished function without issuing more label diagnostics. It
+checks each instruction's `ICF_CODE_FINAL` flag because `cc.pass` can
+still refer to the previous function.
 
 [`AsmAbortProbe.HC`](../Linux/Fixtures/AsmAbortProbe.HC) checks the
 task's heap counters and active compiler after eight errors in
@@ -7610,6 +7612,19 @@ upper bound in the unused `CSwitchCase.ss` slot. It fills the table
 backwards in the same order as the reference's list of individual values.
 Both parsers skip further case allocations once the span exceeds 65,535
 slots. They report empty or oversized ranges before checking duplicates.
+
+The reference marks the case list and sub-switch queue as leaks on
+exceptions. The linked parser allocates each record directly after its
+entry or break label. The first 88 bytes still hold a `CCodeMisc`.
+The record now lives until `COCDel` frees the label. This saves one
+allocation per record and keeps the storage reachable if parsing throws.
+
+`CmpBuf` discards the active instruction and label queues before it
+pops the failed compiler context. A direct `CmpJoin` caller still owns
+its queue. `SwitchAbortProbe.HC` checks the task's heap counters and
+active compiler after eight rejected buffers. The cases include nested
+switches, missing delimiters and a duplicate following inline assembly
+in the second function of a module.
 
 `SwitchRangeProbe.HC` inspects a 15-slot table and a 65,535-slot table.
 It samples heap use inside each switch before the parser allocates the

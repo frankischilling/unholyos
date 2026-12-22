@@ -191,14 +191,19 @@ extern "C" void COCAppendCpp(CCmpCtrl &cc,CCodeCtrlABI *saved)
   Free(saved);
 }
 
-extern "C" CCodeMisc *COCMiscNewCpp(CCmpCtrl &cc,int64_t type)
+CCodeMisc *COCMiscAlloc(CCmpCtrl &cc,int64_t type,size_t size)
 {
   auto *cm=static_cast<CCodeMisc *>(
-      PrsAlloc(CAlloc(sizeof(CCodeMisc),CurrentTask()->data_heap)));
+      PrsAlloc(CAlloc(size,CurrentTask()->data_heap)));
   cm->addr=reinterpret_cast<uint8_t *>(INVALID_PTR);
   cm->type=type;
   QueIns(*cm,*cc.coc.coc_last_misc);
   return cm;
+}
+
+extern "C" CCodeMisc *COCMiscNewCpp(CCmpCtrl &cc,int64_t type)
+{
+  return COCMiscAlloc(cc,type,sizeof(CCodeMisc));
 }
 
 extern "C" CCodeMisc *COCGoToLabelFindCpp(CCmpCtrl &cc,const char *name)
@@ -297,14 +302,14 @@ extern "C" void COCDelCpp(CCmpCtrl &cc,CCodeCtrlABI &coc)
   }
 }
 
-void COCAbortInline(CCmpCtrl &cc)
+void COCAbortParse(CCmpCtrl &cc)
 {
-  // Before pass 10 each IC_ASM still owns its image and absolute sites.
-  // CmpJoin releases the descriptors on the parent queue.
+  // OptPatch leaves ICF_CODE_FINAL set when it transfers an IC_ASM image
+  // and its absolute sites. cc.pass may still describe a previous function.
   auto &head=cc.coc.coc_head;
   auto *end=reinterpret_cast<CIntermediateCodeABI *>(&head);
   for (auto *i=head.next;i!=end;i=i->base.next)
-    if (i->base.ic_code==IC_ASM) {
+    if (i->base.ic_code==IC_ASM && !(i->ic_flags&ICF_CODE_FINAL)) {
       auto *a=reinterpret_cast<CAOTABI *>(i->ic_data);
       Free(a->buf);
       LinkedLstDelCpp(a->abss);
@@ -389,7 +394,9 @@ uint8_t *COCCompileLinked(CCmpCtrl &cc,int64_t *size,CDbgInfo **dbg,int64_t *typ
   COCHeaderPutCpp(cc,10,false);
   code_size=OptPass789ACpp(cc,regs,res,dbg);
   const CCmpCaller del{COCDelHC,&caller};
-  if (auto *undef=COCDel(cc,cc.coc,&del)) {
+  auto *undef=COCDel(cc,cc.coc,&del);
+  COCInitCpp(cc);
+  if (undef) {
     // A failed compilation never hands the image or line map to PrsFun.
     Free(res);
     if (dbg) {
