@@ -13,6 +13,27 @@ static bool DrvSlot(const CDrv *dv)
   return blkdev.drvs && offset<sizeof(CDrv)*DRVS_NUM && !(offset%sizeof(CDrv));
 }
 
+// File system information sectors belong to FAT32. Keep optical name
+// decoding with the mount table so HolyC can save and restore blkdev.
+static CISONameMode *DrvISOState(const CDrv &dv)
+{
+  if (!DrvSlot(&dv)) return nullptr;
+  auto *table=BlkDevTableState(blkdev);
+  return table?&table->iso_names[&dv-blkdev.drvs]:nullptr;
+}
+
+CISONameMode ISO1NameMode(const CDrv &dv)
+{
+  auto *mode=DrvISOState(dv);
+  return mode?*mode:CISONameMode::None;
+}
+
+void ISO1SetNameMode(CDrv &dv,CISONameMode mode)
+{
+  if (auto *slot=DrvISOState(dv))
+    *slot=mode;
+}
+
 static CFATCacheState *DrvFATState(const CDrv &dv)
 {
   if (!DrvSlot(&dv)) return nullptr;
@@ -514,6 +535,7 @@ bool DrvDeleteReady(const CDrv *dv)
 
 void DrvDelete(CDrv &dv)
 {
+  ISO1SetNameMode(dv,CISONameMode::None);
   DskCacheInvalidate2Cpp(&dv);
   DrvResidentClear(dv);
   for (size_t i=0;i<DRVS_NUM;i++)
@@ -898,6 +920,7 @@ extern "C" uint64_t DVDEjectCpp(uint8_t letter)
       !AHCIDVDEject(bd))
     return false;
   // Keep the assigned letter. A later DskChg must rebuild all media state.
+  ISO1SetNameMode(*dv,CISONameMode::None);
   DskCacheInvalidate2Cpp(dv);
   DrvResidentClear(*dv);
   DrvFreeListClear(*dv);

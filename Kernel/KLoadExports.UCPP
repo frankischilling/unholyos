@@ -123,6 +123,8 @@ void HasLowerHC(), HashFunSegFindHC(), FunSegCacheAddHC(), FunSegCacheFindHC(), 
 void QSortHC(), QSortI64HC(), LstMatchHC();
 void FileReadHC(), FileNameAbsHC(), DirNameAbsHC(), DirCurHC(), DirFileHC();
 void RedSeaFileFindHC(), FAT32FileFindHC();
+void Date2ISO1HC(), ISO1DateStruct2CDateHC(), ISO1FromNameHC(), ISO1CDirFillHC();
+void ISO1FileFindHC(), ISO1CdHC(), ISO1FilesFindHC();
 void FAT32InitHC(), FAT32FmtHC(), RedSeaInitHC(), ISOInitHC();
 void RedSeaCdHC(), FAT32CdHC();
 void RedSeaFilesDelHC(),RedSeaFilesFindHC(),RedSeaMkDirHC();

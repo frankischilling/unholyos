@@ -9,7 +9,7 @@ static void ChangeDVD(CMonitor &vm,const fs::path &media)
              fs::absolute(media).string()+R"(","format":"raw"}})");
 }
 
-static Bytes SupplementaryDVD()
+static Bytes SupplementaryDVD(bool scan)
 {
   constexpr uint32_t volume_sectors=32, physical_sectors=48;
   constexpr uint32_t primary_root=21, supplementary_root=22, file_sector=23;
@@ -65,6 +65,29 @@ static Bytes SupplementaryDVD()
       const size_t pos=directory+68+disc[directory+68];
       record(pos,file_sector,5,false,pairs);
       disc[pos+24]=67;
+      if (scan) {
+        auto entry=[&](size_t p,std::string_view name,uint32_t sector=23,
+                       uint32_t size=5) {
+          Bytes id;
+          for (char ch:name) {
+            id.push_back(0);
+            id.push_back(ch);
+          }
+          record(p,sector,size,sector!=file_sector,id);
+          return p+disc[p];
+        };
+        // A directory without "." gets one sector. Another has a partial
+        // second sector. Both have records after runs of zero bytes.
+        auto next=entry(pos+disc[pos],"Single",24,DVD_BLK_SIZE);
+        entry(next,"Long",25,DVD_BLK_SIZE+123);
+        next=entry(24*DVD_BLK_SIZE,"First.TXT");
+        entry(next+17,"Gap.TXT");
+        record(25*DVD_BLK_SIZE,25,DVD_BLK_SIZE+123,true,current);
+        record(25*DVD_BLK_SIZE+34,root,DVD_BLK_SIZE,true,parent);
+        entry(25*DVD_BLK_SIZE+69,"Middle.TXT");
+        entry(26*DVD_BLK_SIZE+41,"Last.TXT");
+        entry(27*DVD_BLK_SIZE,"Outside.TXT");
+      }
     }
   }
   descriptor(18,ISOT_TERMINATOR);
@@ -215,16 +238,40 @@ static int TestDVDLoaderBoundary(char **argv)
   }
 }
 
+static void VerifyISO1Find(CCharacterGraphicsTest &test,bool reference)
+{
+  // The V5.03 kernel omits FileSysISO.HC. Compile the original lookup
+  // with the ISO sector mapping from DskCluster.HC::RClustersBlks.
+  const auto path=test.dir/"ISO1Find.HC";
+  std::ofstream out(path,std::ios::binary);
+  if (!reference)
+    out<<"#define ISO1_NATIVE 1\n";
+  out<<ReadText("Linux/Fixtures/ISO1FindRef.HC")<<'\n';
+  if (reference) {
+    auto source=ReadText("Linux/Fixtures/DocLinkSources/Kernel/BlkDev/FileSysISO.HC");
+    const auto end=source.find("U8 *ISO1FileRead(");
+    Check(end!=source.npos,"Missing end of the original ISO directory lookup");
+    out<<source.substr(0,end)<<'\n';
+  }
+  out<<ReadText("Linux/Fixtures/ISO1FindProbe.HC");
+  out.close();
+  Check(bool(out),"Could not prepare ISO1FileFind");
+  test.upload(path,true);
+  test.wait_text("ISO entry FF DONE");
+  if (!reference)
+    test.wait_text("ISO tree F DONE");
+}
+
 static int TestDVDSupplementary(const char *qemu,const fs::path &boot_media,
                                const fs::path &dir,const fs::path &disk,bool reference)
 {
   try {
     fs::create_directories(dir);
-    const auto disc=SupplementaryDVD();
+    const auto disc=SupplementaryDVD(true);
     const auto image=dir/"supplementary.iso";
     WriteDVDImage(image,disc);
 
-    CMonitor vm(qemu,boot_media,dir,"pc","512",false,disk,false,reference);
+    CMonitor vm(qemu,boot_media,dir,"pc","512",false,disk,false,true);
     vm.Connect();
     vm.ResetDeadline(90s);
     const auto boot=reference ? "" : vm.Boot(dir/"serial.log");
@@ -248,6 +295,11 @@ static int TestDVDSupplementary(const char *qemu,const fs::path &boot_media,
     test.wait_text("JOL1 3 4 128");
     test.cmd(R"("JOL2 %d %d %d\n",jd->root_clus,jd->data_area,jd->drv_offset;)");
     test.wait_text("JOL2 22 0 0");
+    test.cmd(R"("JOLINFO %d\n",jd->file_system_info_sect;)");
+    test.wait_text("JOLINFO 0");
+    vm.ResetDeadline(120s);
+    VerifyISO1Find(test,reference);
+    test.snapshot("directory-scan");
     if (!reference) {
       test.enter_setup(R"(I64 jfs;U8 *jfile=FileRead("T:/READ.TXT",&jfs);)");
       test.cmd(R"("JOLFILE %d\n",jfile && jfs==5 && !MemCmp(jfile,"HELLO",5);)");

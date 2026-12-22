@@ -1172,7 +1172,17 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:SLOP","Kernel/StrPrint.UCPP");
   verify_source("MN:STK_REP_LEN","Kernel/KDbg.UCPP");
   verify_source("MN:BMP_COLORS_NUM","Adam/Opt/Utils/FileBMP.UHPP");
-  verify_source("MN:ISO1FilesFind","Kernel/BlkDev/FileSysISO.UCPP");
+  verify_source("MN:Date2ISO1","Kernel/BlkDev/FileSysISO.UHPP");
+  for (const char *name:{"ISO1DateStruct2CDate","ISO1FromName","ISO1CDirFill",
+                         "ISO1DirOpen","ISO1DirNext","ISO1RecordValid","ISO1FileFind",
+                         "ISO1FileRead","ISO1Cd","ISO1FilesFind"})
+    verify_source(std::string("MN:")+name,"Kernel/BlkDev/FileSysISO.UCPP");
+  for (const char *name:{"Date2ISO1HC","ISO1DateStruct2CDateHC","ISO1FromNameHC",
+                         "ISO1CDirFillHC","ISO1FileFindHC","ISO1CdHC","ISO1FilesFindHC"})
+    verify_source(std::string("MN:")+name,"Kernel/BlkDev/FileSysISO.asm");
+  for (const char *name:{"DrvISOState","ISO1NameMode","ISO1SetNameMode"})
+    verify_source(std::string("MN:")+name,"Kernel/BlkDev/DskDrv.UCPP");
+  verify_source("MN:ISO1Joliet","Kernel/BlkDev/DskCDDVD.UCPP");
   for (const std::string prefix:{"HC_ENTRY_","HC_RETURN_","HC_RETURN_U8_"})
     for (unsigned argc=0;argc<=12;argc++)
       verify_source("MN:"+prefix+std::to_string(argc),"Kernel/KernelA.inc");
