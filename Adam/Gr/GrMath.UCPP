@@ -126,115 +126,79 @@ static int64_t GrArcRotate(int64_t a, int64_t b, int64_t c, int64_t d)
 
 struct CGrArc
 {
-  int64_t c, s, x, y, len, step;
-
-  CGrArc(int64_t radius, int64_t max_radius, int64_t delta,
-         uint64_t start, uint64_t length)
-  {
-    uint64_t t;
-    len = F64ToI64(GrArcStep(max_radius, length, &t), 0x0800);
-    GrArcAngles(t, &c, &s);
-    if (delta < 0)
-      s = -s;
-    step = static_cast<int64_t>(AbsI64(delta));
-    x = radius;
-    y = 0;
-    if (start & (UINT64_MAX >> 1))
-      GrArcStart(radius, start, &x, &y);
-    x = uint64_t(x) << GR_SCALE2_BITS;
-    y = uint64_t(y) << GR_SCALE2_BITS;
-  }
-
-  void Advance()
-  {
-    for (int64_t j = 0; j < step; j++) {
-      auto nx = GrArcRotate(c, x, s, y);
-      y = GrArcRotate(-s, x, c, y);
-      x = nx;
-    }
-  }
+  int64_t x, y, c, s, len, step;
+  int64_t cx, cy, cz, xr, yr, c2, s12, old_x, old_y;
+  CGrCurvePlot plot;
 };
 
-template<class Plot>
-static bool CircleArc(int64_t cx, int64_t cy, int64_t cz, int64_t radius,
-                      Plot plot, int64_t step, uint64_t start, uint64_t length)
-{
-  if (radius <= 0 || !step)
-    return true;
-  if (step == INT64_MIN)
-    return false;
-  CGrArc arc(radius, radius, step, start, length);
-  for (int64_t i = 0; i <= arc.len;) {
-    if (!plot(uint64_t(cx) + (arc.x >> GR_SCALE2_BITS),
-              uint64_t(cy) + (arc.y >> GR_SCALE2_BITS), cz))
-      return false;
-    if (arc.step > arc.len - i)
-      break;
-    arc.Advance();
-    i += arc.step;
-  }
-  return true;
-}
+static_assert(sizeof(CGrArc) == 144 && offsetof(CGrArc, c) == 16 &&
+              offsetof(CGrArc, len) == 32 && offsetof(CGrArc, cx) == 48 &&
+              offsetof(CGrArc, xr) == 72 && offsetof(CGrArc, c2) == 88 &&
+              offsetof(CGrArc, old_x) == 104 && offsetof(CGrArc, plot) == 120 &&
+              offsetof(CGrCurvePlot, fp) == 8 && offsetof(CGrCurvePlot, holyc) == 16);
+extern "C" bool GrArcPoints(CGrArc *arc);
 
-template<class Plot>
-static bool EllipseArc(int64_t cx, int64_t cy, int64_t cz, int64_t xr,
-                       int64_t yr, Plot plot, uint64_t rotation, int64_t step,
-                       uint64_t start, uint64_t length)
+static bool ArcWalk(int64_t cx, int64_t cy, int64_t cz, int64_t xr,
+                    int64_t yr, const CGrCurvePlot &plot, uint64_t rotation,
+                    int64_t step, uint64_t start, uint64_t length)
 {
-  if (xr <= 0 || yr <= 0 || !step)
+  if (xr <= 0 || !step)
     return true;
-  if (step == INT64_MIN)
-    return false;
-  CGrArc arc(xr, xr >= yr ? xr : yr, step, start, length);
-  int64_t c, s;
-  GrArcAngles(rotation, &c, &s);
-  int64_t old_x = 0, old_y = 0;
-  bool first = true;
-  for (int64_t i = 0; i <= arc.len;) {
-    auto scaled_y = int64_t(uint64_t(arc.y) * yr) / xr;
-    auto x = GrArcRotate(c, arc.x, s, scaled_y) >> GR_SCALE2_BITS;
-    auto y = GrArcRotate(-s, arc.x, c, scaled_y) >> GR_SCALE2_BITS;
-    if ((first || x != old_x || y != old_y) &&
-        !plot(uint64_t(cx) + x, uint64_t(cy) + y, cz))
-      return false;
-    first = false;
-    old_x = x;
-    old_y = y;
-    if (arc.step > arc.len - i)
-      break;
-    arc.Advance();
-    i += arc.step;
+  uint64_t t;
+  CGrArc a;
+  a.len = F64ToI64(GrArcStep(xr >= yr ? xr : yr, length, &t), 0x0800);
+  if (a.len < 0)
+    return true;
+  GrArcAngles(t, &a.c, &a.s);
+  if (step < 0)
+    a.s = -a.s;
+  a.step = AbsI64(step);
+  a.cx = cx;
+  a.cy = cy;
+  a.cz = cz;
+  a.xr = xr;
+  a.yr = yr;
+  if (yr) {
+    GrArcAngles(rotation, &a.c2, &a.s12);
+    // The first projected coordinate fits in 32 signed bits.
+    a.old_x = INT64_MIN;
   }
-  return true;
+  a.x = xr;
+  a.y = 0;
+  if (start & (UINT64_MAX >> 1))
+    GrArcStart(xr, start, &a.x, &a.y);
+  a.x = uint64_t(a.x) << GR_SCALE2_BITS;
+  a.y = uint64_t(a.y) << GR_SCALE2_BITS;
+  a.plot = plot;
+  return GrArcPoints(&a);
 }
 
 bool Circle(CDC *dc, int64_t cx, int64_t cy, int64_t cz, int64_t radius,
             GrLinePlotFn fp_plot, int64_t step, uint64_t start, uint64_t length)
 {
-  return CircleArc(cx, cy, cz, radius,
-                   [=](int64_t x, int64_t y, int64_t z) {
-                     return fp_plot(dc, x, y, z);
-                   }, step, start, length);
+  return ArcWalk(cx, cy, cz, radius, 0,
+                 {reinterpret_cast<uintptr_t>(dc),
+                  reinterpret_cast<uintptr_t>(fp_plot), false},
+                 0, step, start, length);
 }
 
 bool Ellipse(CDC *dc, int64_t cx, int64_t cy, int64_t cz, int64_t xr,
              int64_t yr, GrLinePlotFn fp_plot, uint64_t rotation, int64_t step,
              uint64_t start, uint64_t length)
 {
-  return EllipseArc(cx, cy, cz, xr, yr,
-                    [=](int64_t x, int64_t y, int64_t z) {
-                      return fp_plot(dc, x, y, z);
-                    }, rotation, step, start, length);
+  return yr <= 0 ||
+         ArcWalk(cx, cy, cz, xr, yr,
+                 {reinterpret_cast<uintptr_t>(dc),
+                  reinterpret_cast<uintptr_t>(fp_plot), false},
+                 rotation, step, start, length);
 }
 
 extern "C" bool CircleCpp(uintptr_t aux, int64_t cx, int64_t cy, int64_t cz,
                           int64_t radius, uintptr_t fp_plot, int64_t step,
                           uint64_t start, uint64_t length)
 {
-  return CircleArc(cx, cy, cz, radius,
-                   [=](int64_t x, int64_t y, int64_t z) {
-                     return uint8_t(CallHolyC4(fp_plot, aux, x, y, z)) != 0;
-                   }, step, start, length);
+  return ArcWalk(cx, cy, cz, radius, 0, {aux, fp_plot, true}, 0, step, start,
+                 length);
 }
 
 extern "C" bool EllipseCpp(uintptr_t aux, int64_t cx, int64_t cy, int64_t cz,
@@ -242,10 +206,9 @@ extern "C" bool EllipseCpp(uintptr_t aux, int64_t cx, int64_t cy, int64_t cz,
                            uint64_t rotation, int64_t step, uint64_t start,
                            uint64_t length)
 {
-  return EllipseArc(cx, cy, cz, xr, yr,
-                    [=](int64_t x, int64_t y, int64_t z) {
-                      return uint8_t(CallHolyC4(fp_plot, aux, x, y, z)) != 0;
-                    }, rotation, step, start, length);
+  return yr <= 0 ||
+         ArcWalk(cx, cy, cz, xr, yr, {aux, fp_plot, true}, rotation, step,
+                 start, length);
 }
 
 extern "C" int64_t GrRegPolyStep(int64_t sides, uint64_t length,

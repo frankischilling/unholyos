@@ -61,6 +61,9 @@ static void VerifyCurveNative(CCharacterGraphicsTest &test)
               code[2] == ReadBootExport(vm,"Ellipse"),
           "Wrong native curve entry");
   }
+  test.upload(fs::absolute("Linux/Fixtures/ArcCallbackProbe.HC"), true, true,
+              true);
+  test.wait_text("Arc checks F DONE");
   test.cmd("6*7;");
   test.wait_text("ans=0x0000002A=42");
 }
