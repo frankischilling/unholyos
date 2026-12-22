@@ -350,17 +350,16 @@ inline void CCharacterGraphicsTest::RunDebuggerSession(bool demo, unsigned crash
   enter_setup(R"(CHash *d2sym=HashFind("Dbg2",Fs->hash_table,HTT_EXPORT_SYS_SYM);)");
   enter_setup("U0 (*d2)()=HashVal(d2sym);");
   enter_setup("U8 *d2code=CAlloc(32);*d2code=0xC3;");
-  // Fault3 disables interrupts while GetKey polls the keyboard.
-  enter_setup("U0 D2Doc(){I64 old=Fs->rip,flags=GetRFlags;U8 *s;DocClear(,1);");
+  // Fault3 disables interrupts. Queue G before the window stops refreshing.
+  enter_setup("U0 D2Doc(){I64 old=Fs->rip,flags=GetRFlags;");
+  enter_setup(R"(U8 *s="G;\n";DocClear(,1);)");
   enter_setup("CLI");
-  enter_setup("DbgMode(1);Fs->rip=d2code;dr=20;(*d2)();Fs->rip=old;");
-  enter_setup("DbgMode(0);SetRFlags(flags);dr=1;s=DocSave(DocPut);");
+  enter_setup("while (*s) TaskMsg(Fs,NULL,MSG_KEY_DOWN,*s++,0,0);");
+  enter_setup("DbgMode(1);Fs->rip=d2code;(*d2)();Fs->rip=old;");
+  enter_setup("DbgMode(0);SetRFlags(flags);s=DocSave(DocPut);");
   enter_setup(R"("D2 highlight %d\n",!!StrMatch("HL,1",s)&&!!StrMatch("HL,0",s);)");
   enter_setup("Free(s);}");
   enter_setup("D2Doc;");
-  wait_state(20,"The document debugger did not start");
-  cmd("G;");
-  wait_state(1,"The document debugger did not resume");
   wait_text("C3           RET");
   wait_text("D2 highlight 1");
   cmd("Free(d2code);");

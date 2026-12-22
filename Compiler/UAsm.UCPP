@@ -512,6 +512,7 @@ static size_t UiDecode(CUiOut &out,const uint8_t *rip,
                        size_t available,int64_t seg_size,int64_t &jump)
 {
   CUiReader r{rip,available};
+  const auto begin=out.len;
   jump = -1;
   auto p = UiPrefixes(r, seg_size);
   const auto *ins=InstEntryFind(r,p.op_size,p.seg_size,true);
@@ -609,11 +610,7 @@ static size_t UiDecode(CUiOut &out,const uint8_t *rip,
   }
   // Keep the byte walk moving when the selected form cannot be decoded.
   jump = -1;
-  out.len=0;
-  if (!available) {
-    out.Finish();
-    return 0;
-  }
+  out.len=begin;
   const auto byte=*rip;
   out.Text("DU8\t");
   out.Hex(byte,2);
@@ -625,36 +622,43 @@ static size_t UiDecode(CUiOut &out,const uint8_t *rip,
 static size_t UiListing(char *buf,const uint8_t *rip,size_t available,
                         int64_t seg_size,int64_t &jump,bool just_ins=false)
 {
-  char instruction[1024];
-  CUiOut text{instruction,sizeof(instruction)};
-  auto n=UiDecode(text,rip,available,seg_size,jump);
-  if (just_ins) {
-    MemCpy(buf,instruction,text.len+1);
-    return n;
+  if (!available) {
+    *buf=0;
+    jump=-1;
+    return 0;
   }
-  // The caller may use the instruction bytes as the listing buffer.
-  uint8_t bytes[12];
-  MemCpy(bytes,rip,n<sizeof(bytes)?n:sizeof(bytes));
-  CUiOut out{buf, 1024};
-  if (available && !IsRawCpp() &&
-      UiPutSrcLink(out, reinterpret_cast<uintptr_t>(rip), 1))
+  char line1[1024],line2[512];
+  CUiOut out{line1,sizeof(line1)},second{line2,sizeof(line2)};
+  // Both addresses update the function cache, even for just_ins.
+  uint64_t addr=reinterpret_cast<uintptr_t>(rip);
+  if (!IsRawCpp() && UiPutSrcLink(out,addr,1))
     out.Ch('\n');
-  const size_t shown=n>6 ? 12 : 6;
-  for (size_t i=0;available && i<shown;i+=6) {
-    const uint64_t addr=reinterpret_cast<uintptr_t>(rip+i);
-    out.Format("%24tp ",1,&addr);
-    for (unsigned j=0;j<6;++j)
-      if (i+j<n)
-        out.Hex(bytes[i+j],2);
-      else
-        out.Text("  ");
-    if (!i) {
-      out.Ch(' ');
-      out.Text(instruction);
-    } else
+  out.Format("%24tp ",1,&addr);
+  CUiOut bytes{line1+out.len,sizeof(line1)-out.len};
+  addr+=6;
+  second.Format("%24tp ",1,&addr);
+  if (just_ins)
+    out.len=0;
+  else
+    out.Text("             ");
+  const auto n=UiDecode(out,rip,available,seg_size,jump);
+  if (!just_ins) {
+    for (size_t i=0;i<n && i<6;i++)
+      bytes.Hex(rip[i],2);
+    if (n>6) {
+      second.Finish();
+      out.Text(line2);
+      for (size_t i=6;i<12;i++)
+        if (i<n)
+          out.Hex(rip[i],2);
+        else
+          out.Text("  ");
       out.Ch('\n');
+      out.Finish();
+    }
   }
-  out.Finish();
+  // A listing can replace its own input.
+  MemCpy(buf,line1,out.len+1);
   return n;
 }
 

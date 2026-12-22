@@ -86,6 +86,7 @@ UAsmSearchProbe
 UAsmMaskProbe
 UAsmModesProbe
 UAsmRowsProbe
+UAsmCacheProbe
 AsmDataListProbe
 AsmMemberOffsetProbe
 UAsmNativeProbe

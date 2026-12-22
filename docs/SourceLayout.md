@@ -1144,8 +1144,15 @@ temporary opcode row and restores the original table before the listing
 tests. It checks both operand orders, percent signs, and the state after
 `StrPrint` throws. The jump target resets to -1, while the caller keeps
 the original instruction pointer and output. The probe also writes both
-forms of the listing over their own input. The C++ routine saves up to
-twelve bytes for the hex columns before writing the address.
+forms of the listing over their own input. The C++ routine builds the
+listing in local buffers before replacing the caller's bytes.
+
+Even a one-byte instruction formats both addresses before decoding.
+Each address can add an entry to the function segment cache. A source
+link can add another entry in a document. The `just_ins` flag discards
+the columns after formatting them. [UAsmCacheProbe.HC](../Linux/Fixtures/UAsmCacheProbe.HC)
+checks the cache index and the stored names in raw and document mode
+for both values of the flag.
 
 The primitive probe checks selected record fields and pointer
 companions. Its original comparison at `24030d55` preceded the class
@@ -6366,8 +6373,10 @@ The debugger restores the console state before returning through
 `Kernel/KDbg.HC::Dbg2` calls `Ui` in raw mode and `U` in a terminal document.
 The document retains the highlight commands around the instruction.
 `RawDr` asks for the instruction alone. The debugger test enters `Dbg2`
-directly after the first resume, saves the terminal document and checks
-both commands around a one-byte return instruction.
+directly after the first resume. It queues the resume command as key
+messages before entering the debugger with interrupts disabled, then
+saves the terminal document and checks both highlight commands and the
+one-byte return instruction.
 
 The NASM entry leaves the hardware frame beneath the interrupted stack
 pointer for the C++ call and restores the saved pointer with `IRETQ`.
