@@ -11142,8 +11142,11 @@ Terry A. Davis's `Adam/CPURep.HC`. The short report reads the calibrated
 TSC frequency. The detailed report starts a worker for each initialized
 CPU, samples yields and TSC cycles while the caller sleeps for two
 seconds, and calculates rates and averages from those samples.
-`Kernel/KUtils.asm` adapts the public Boolean argument and the worker
-entry to the HolyC stack ABI.
+`Adam/CPURep.asm` adapts the public Boolean argument and the worker
+entry to the HolyC stack ABI. Both entries load with the compiler module,
+alongside the Adam task reports. The worker imports `Kernel/KMisc.UCPP`'s
+`GetTSC` to read the cycle counter. This keeps the report out of the
+BIOS kernel below the DVD loader.
 
 The report uses the reference's packed completion record. It explicitly
 parents the workers to the reporting task so task teardown stops the

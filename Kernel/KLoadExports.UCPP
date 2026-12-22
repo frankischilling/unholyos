@@ -463,7 +463,7 @@ void PopUpColorHC(), PopUpColorLightingHC(), PopUpTransformHC();
 void DitherColorDrawItHC(), DitherColor2HC(), PopUpColorDitherHC();
 void PutFileLinkHC(), PutSrcLinkHC(), FixSetHC(), AdamErrHC(), AdamLogHC();
 void RawHC(), RawPutCharHC(), VGAFlushHC(), DbgModeHC(), IsDbgModeHC();
-void MPCPURepEntry(), CPURepHC(), PCILookUpSingleHC(), PCILookUpDevsHC();
+void PCILookUpSingleHC(), PCILookUpDevsHC();
 void PCIRepHC(), MemBIOSRepHC(), MemPageRepHC();
 void SysTimerReadHC(), tSHC(), TimeCalHC(), BlinkHC(), BusyHC(), SleepUntilHC(), SleepHC(), Ona2FreqHC(), Freq2OnaHC();
 void EndianU16HC(), EndianU32HC(), EndianI64HC();
