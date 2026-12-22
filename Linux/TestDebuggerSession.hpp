@@ -344,6 +344,22 @@ inline void CCharacterGraphicsTest::RunDebuggerSession(bool demo, unsigned crash
   cmd("G;");
   wait_state(1, "Debugger did not restore the console state");
 
+  // Fault2 normally forces raw output. Call Dbg2 directly with a document.
+  cmd(R"(U0 (*d2)()=HashVal(HashFind("Dbg2",Fs->hash_table,HTT_EXPORT_SYS_SYM));)");
+  cmd("U8 *d2code=CAlloc(32);*d2code=0xC3;");
+  cmd("U0 D2Doc(){I64 old=Fs->rip;U8 *s;DocClear(,1);DbgMode(1);");
+  cmd("Fs->rip=d2code;dr=20;(*d2)();Fs->rip=old;DbgMode(0);dr=1;");
+  cmd("s=DocSave(DocPut);");
+  cmd(R"("D2 highlight %d\n",!!StrMatch("HL,1",s)&&!!StrMatch("HL,0",s);Free(s);})");
+  cmd("D2Doc;");
+  wait_state(20,"The document debugger did not start");
+  cmd("G;");
+  wait_text("C3           RET");
+  wait_text("D2 highlight 1");
+  cmd("Free(d2code);");
+  std::cout<<"Dbg2 highlighted the instruction in the terminal document\n";
+  vm.ResetDeadline(120s);
+
   cmd("U0 DbgProbeLeaf() {dr=dr+2;}");
   cmd("B(&DbgProbeLeaf);DbgProbeLeaf;dr=dr+4*(B2==0);");
   wait_raw("Fault:0x03", 3);
