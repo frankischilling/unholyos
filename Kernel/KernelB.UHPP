@@ -536,7 +536,12 @@ inline bool DskCacheEnabled()
 
 extern "C" void DskCacheAddCpp(CDrv *dv,const uint8_t *buf,int64_t blk,int64_t cnt);
 extern "C" void DskCacheInvalidate2Cpp(CDrv *dv);
-int64_t DskCacheClusterRun(CDrv &dv,int64_t blk,int64_t cnt);
+struct CCacheClusterRun
+{
+  int64_t blocks;
+  bool copied;
+};
+CCacheClusterRun DskCacheClusterRun(CDrv &dv,uint8_t *buf,int64_t blk,int64_t cnt);
 extern "C" void RCacheCpp(CDrv *dv,uint8_t **buf,int64_t *blk,int64_t *cnt);
 void DskCacheInvalidateDevice(CBlkDev *bd);
 void DskCacheWriteThrough(CBlkDev *bd,const uint8_t *buf,uint64_t pos,
@@ -670,7 +675,7 @@ bool FAT32StreamEnsure(CFile &f,uint64_t blocks,bool grow);
 uint64_t FAT32ClusNumNext(CDrv &dv, int64_t &c, int64_t cnt);
 uint64_t FAT32StreamCluster(CFile &f, uint64_t index, int64_t &clus, bool read);
 int64_t FAT32StreamReadRun(CDrv &dv, uint32_t first, uint8_t *buf,
-                           int64_t blocks);
+                           int64_t blocks,bool guest);
 int64_t FAT32StreamWriteRun(CDrv &dv, uint32_t first, const uint8_t *buf,
                             int64_t blocks,bool guest);
 uint64_t FAT32ClusRead(CDrv &dv, int64_t &clus, uint8_t *buf, uint64_t blocks);

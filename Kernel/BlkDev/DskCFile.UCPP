@@ -724,6 +724,7 @@ static uint64_t FReadBuffered(CFile *f, uint8_t *buf, int64_t blk, int64_t cnt,
     if (i) c=ClusNumNextCpp(f->dv,c,i);
   } else if (auto error = FAT32StreamCluster(*f, blk / spc, c, true))
     return error;
+  bool batch=true;
   while (cnt) {
     // Native copies must fail on a short chain. The HolyC entry compares
     // even INVALID_CLUS against the previous cluster in FSetClus.
@@ -731,13 +732,15 @@ static uint64_t FReadBuffered(CFile *f, uint8_t *buf, int64_t blk, int64_t cnt,
       return 0x767244; // Drv
     const int64_t offset = blk % spc;
     // FSetClus leaves c unchanged on a hit, even across a boundary.
-    if (c >= 2 && c <= UINT32_MAX && c != f->clus &&
+    if (batch && c >= 2 && c <= UINT32_MAX && c != f->clus &&
         !(f->flags & (FF_WRITE | FF_BUF_DIRTY)) &&
         !offset && cnt >= 2 * spc) {
-      const auto read = FAT32StreamReadRun(*f->dv, c, buf, cnt);
-      if (read < 0)
-        return 0x767244; // Drv
-      if (read) {
+      const auto read=FAT32StreamReadRun(*f->dv,c,buf,cnt,guest);
+      if (read<0) {
+        if (!guest) return 0x767244; // Drv
+        // FSetClus records the failing cluster before ClusBlkRead raises.
+        batch=false;
+      } else if (read) {
         buf += read * BLK_SIZE;
         blk += read;
         cnt -= read;
@@ -867,21 +870,26 @@ static uint64_t FBlkWrite2(CFile *f,const uint8_t *buf,int64_t blk,int64_t cnt,
       c=FStartClus(f,i);
       c=FWriteClus(f->dv,c,i);
     }
+    bool batch=true;
     for (int64_t pos=blk,left=cnt;left;) {
       int64_t offset = pos % spc, n = spc - offset;
       if (n>left) n=left;
       if (!guest && FAT32StreamCluster(*f,pos/spc,c,false))
         return false;
-      if (!offset && left>=2*spc && c>=2 && c<=UINT32_MAX && f->clus!=c &&
+      if (batch && !offset && left>=2*spc && c>=2 && c<=UINT32_MAX && f->clus!=c &&
           !(bd->flags&BDF_READ_ONLY) && !(f->dv->fat_blk_dirty&1)) {
         if (!FFlush(f,false,guest)) return false;
         const auto written=FAT32StreamWriteRun(*f->dv,c,buf,left,guest);
-        if (written<0) return false;
-        // The skipped FSetClus calls displaced the old buffer. Even a
-        // return to the same physical cluster must record its new index.
-        if (written) f->clus=f->file_clus_num=INVALID_CLUS;
-        buf+=written*BLK_SIZE;pos+=written;left-=written;
-        c+=written/spc;
+        if (written<0) {
+          if (!guest) return false;
+          // Only the individual flush can distinguish an idle final ERR
+          // from a failed cluster that must stay dirty for the caller.
+          batch=false;
+        } else if (written) {
+          f->clus=f->file_clus_num=INVALID_CLUS;
+          buf+=written*BLK_SIZE;pos+=written;left-=written;
+          c+=written/spc;
+        }
       }
       // A partial load can return the following link. FBlkWrite advances
       // from the cluster it just changed, after the buffer becomes dirty.

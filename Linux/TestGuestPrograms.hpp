@@ -1460,8 +1460,9 @@ inline void CCharacterGraphicsTest::RunPrograms()
       const bool debugger_probe = map_compile || funseg_cache || stack_probe ||
                                   raw_vga || raw_report;
       // Stock Cmp can take longer than the editor wait on a busy QEMU host.
-      // Two persistent ATA reads each take four one-second attempts.
-      const bool ata_retry=probe_name=="ata-fault" || probe_name=="ata-cluster";
+      // Each failed stock ATA read can take four one-second attempts.
+      const bool ata_retry=probe_name=="ata-fault" || probe_name=="ata-cluster" ||
+                           probe_name=="ata-stream";
       // The stock reader opens the file 1,024 times while a writer
       // competes for the same drive on the single-CPU test machine.
       // The FAT32 probe invalidates the drive cache before each of 512 reads.

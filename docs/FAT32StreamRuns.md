@@ -14,7 +14,7 @@ until the stream changes clusters or closes.
 
 UnholyOS uses the same buffer on a hit. For a fresh aligned read,
 `Kernel/BlkDev/FileSysFAT.UCPP` can copy consecutive whole clusters
-directly to the caller. This displaces the previous cached cluster.
+in one transfer. This displaces the previous cached cluster.
 The last full cluster of the run still loads into `CFile.clus_buf`,
 even if its cluster number matches the one cached before the read.
 
@@ -53,6 +53,36 @@ suffix, then retries a read with bit 32 set in the directory entry.
 The native driver checks seven `Drv` diagnostics. These tests cover drive
 bounds and invalid clusters. They do not inject hardware failures.
 
+## ATA errors inside a stream
+
+Terry A. Davis's `Kernel/BlkDev/DskCFile.HC` copies a cluster to the
+caller only after `FSetClus` returns. In `DskATA.HC`, `ATAGetRes` clears
+the destination before polling the device. A failed read can leave zeros
+in `f->clus_buf` while the caller's buffer keeps its original bytes.
+
+`FAT32StreamReadRun` stages a multi-cluster disk read for a HolyC
+stream. On failure, `FReadBuffered` returns to the first cluster of
+the failed run and uses `FSetClus` for the rest of the request. Completed
+clusters reach the caller. A persistent read error raises `BlkDev` with
+the failed cluster selected and `fblk_num` unchanged. A retry at that
+position finds the cleared buffer.
+
+After a failed grouped write, `FBlkWrite2` also switches to individual
+clusters. When a one-sector flush ends with an idle ATA error, the
+stream can advance and leave its final cluster dirty even though the
+failed sector kept its old data. Native image and copy callers still
+report a failed transfer. The extra grouped attempt can change the
+number of device commands. The test covers persistent errors on the
+virtual controller.
+
+`make test-ata-whole-device` runs [AtaStreamProbe.HC](../Linux/Fixtures/AtaStreamProbe.HC)
+on a private 12,000-sector image. The probe moves a four-cluster chain
+across the failing sector. It checks every byte, both cursors, a retry,
+and ownership with and without a caller-held drive lock. On the second
+boot it checks the dirty buffer and reads back each sector before
+restoring the scratch data. The host compares the full disk after each
+boot. See [ATA faults](ATA.md#persistent-pio-errors) for the setup.
+
 ## Cached sectors inside a run
 
 `Kernel/BlkDev/DskClus.HC` calls `BlkRead` once per cluster. In each call
@@ -62,7 +92,9 @@ For example, with two sectors per cluster, a cached block 3 supplies
 the second half of cluster 1 even if blocks 2 and 4 are missing.
 Combining the clusters into one request used to overwrite block 3.
 
-`DskCacheClusterRun` groups consecutive fully cached clusters. It also
+`DskCacheClusterRun` copies complete cached clusters under the cache lock.
+It retains the matching entries for up to 128 sectors so each hit needs
+one lookup. It also
 groups clusters where both ends miss, since `RCache` skips any interior
 hits in that case. A partial hit goes through the ordinary cluster path.
 The cache lock covers the lookup and is released before disk I/O.

@@ -890,6 +890,12 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   // The disk commands alone require over a hundred separate terminal calls.
   test.vm.ResetDeadline(90s);
   verify_source("MN:DskCacheInit","Doc/Source/Kernel/BlkDev/DskCache.HC.Z");
+  verify_source("MN:CCacheClusterRun","Kernel/KernelB.UHPP");
+  verify_source("MN:DskCacheClusterRun","Kernel/BlkDev/DskCache.UCPP");
+  for (const char *name:{"FReadBuffered","FBlkWrite2","FSetClusCpp"})
+    verify_source(std::string("MN:")+name,"Kernel/BlkDev/DskCFile.UCPP");
+  for (const char *name:{"FAT32StreamReadRun","FAT32StreamWriteRun","FAT32ReadWhole"})
+    verify_source(std::string("MN:")+name,"Kernel/BlkDev/FileSysFAT.UCPP");
   verify_source("MN:DskCacheInvalidate","Doc/Source/Kernel/BlkDev/DskDrv.HC.Z");
   verify_source("MN:FSize","Doc/Source/Kernel/BlkDev/DskCFile.HC.Z");
   verify_source("MN:FOpen","Doc/Source/Kernel/BlkDev/DskCFile.HC.Z");

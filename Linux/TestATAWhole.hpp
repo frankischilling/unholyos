@@ -142,6 +142,8 @@ static int TestATAWhole(int argc, char **argv, bool reference)
                             "AtaFaultProbe.HC");
       VerifyHostModuleMedia(argv[3], "Linux/Fixtures/AtaClusterProbe.HC",
                             "AtaClusterProbe.HC");
+      VerifyHostModuleMedia(argv[3], "Linux/Fixtures/AtaStreamProbe.HC",
+                            "AtaStreamProbe.HC");
     }
     std::fill(image.end() - blk, image.end(), 0xA5);
     for (const char *phase : {"write", "reboot"}) {
@@ -162,6 +164,9 @@ static int TestATAWhole(int argc, char **argv, bool reference)
            std::span(errors).first(read?2:0),true},
           {"ata-cluster","/AtaClusterProbe.HC","","ATA cluster ","DONE",
            read?"ATA cluster 3BA bitmap 1BE DONE\n":"ATA cluster 375 bitmap 17D DONE\n",
+           std::span(errors).first(read?4:0),true},
+          {"ata-stream","/AtaStreamProbe.HC","","ATA stream ","DONE",
+           read?"ATA stream F 0 DONE\n":"ATA stream F F DONE\n",
            std::span(errors).first(read?4:0),true}};
       CMonitor vm(argv[2], argv[3], run, "pc", "512", false, disk, true,
                   reference, false, fault);
