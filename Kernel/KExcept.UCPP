@@ -115,7 +115,7 @@ static void PrepareException(int64_t tag, uint8_t no_log,
     // An explicit HolyC throw still obeys the caller's no_log argument.
     if (native && tag==0x6D654D74754F) // 'OutMem'
       return;
-    if (SYS_RUN_LEVEL & RLF_ADAM_SERVER) {
+    if (SYS_RUN_LEVEL&RLF_ADAM_SERVER || (&task==adam_task && SYS_RUN_LEVEL&RLF_COMPILER)) {
       uint64_t args[1+TASK_EXCEPT_CALLERS];
       args[0]=tag;
       for (size_t i=0;i<TASK_EXCEPT_CALLERS;i++)

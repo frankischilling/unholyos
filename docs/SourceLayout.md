@@ -11373,6 +11373,12 @@ console output and calls `PutExcept` and `Dbg` before setting
 `RLf_ADAM_SERVER`. `Kernel/KExcept.UCPP` can print the symbolic report
 as soon as the compiler is ready.
 
+`Kernel/KExcept.HC::throw` also calls `Kernel/Job.HC::AdamLog` unless
+the caller requests `no_log`. Adam can write to its own console while
+running `StartOS.HC`, before it accepts jobs from other tasks. The
+native kernel keeps a separate serial trace of all eight saved callers.
+The guest log prints the first six, as in the original format string.
+
 The original startup images use the same kernel as the standard images.
 Their `StartOS.HC` includes
 `Adam/MakeAdam.HC` and the Home startup sources. `StartOS.UCPP` creates an
@@ -11459,9 +11465,10 @@ boot path sends early cross-task diagnostics to serial while Adam is
 still starting.
 
 `Kernel/KExcept.HC::throw` supplies eight callers to a format string
-with six `%p` fields. Once the Adam server starts, `PrepareException`
-uses that format before the catch runs. A non-Adam caller waits for
-Adam and posts a job with `JOBf_WAKE_MASTER`. The server wakes the
+with six `%p` fields. `PrepareException` uses that format before the
+catch runs. Adam can print directly once the compiler is ready. After
+the server starts, other tasks post a job with `JOBf_WAKE_MASTER`
+and wait for Adam. The server wakes the
 caller after publishing the result. The separate serial trace retains
 all eight addresses. Native frames can name C++ or assembly adapters
 where the HolyC image would name a compiled function. `no_log` skips

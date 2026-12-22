@@ -90,7 +90,10 @@ command and prints the exception. Type `G;` at the debugger prompt to
 continue into Adam's server. The script does not resume.
 
 The test reads Adam's exception tag and checks the console flags and
-run level. None of these scripts reaches Home startup. The serial logs
+run level. For `Compiler` and `Break`, it checks that Adam prints the
+six caller slots after the serial trace. The other two programs pass
+`no_log=TRUE` to `throw`. Only the kernel's catch handler prints their
+exception reports. None of these scripts reaches Home startup. The serial logs
 are under `build/invalid-startup-global/` and `build/startup-exceptions/`.
 
 ### Original Adam startup
