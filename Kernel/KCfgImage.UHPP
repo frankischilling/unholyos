@@ -45,6 +45,11 @@ struct CKCfgInput
 
   void Space()
   {
+    if (uint8_t(*p)<=' ' || *p=='/' || *p==CH_CURSOR) SkipSpace();
+  }
+
+  [[gnu::noinline]] void SkipSpace()
+  {
     for (;;) {
       while (*p==' ' || *p=='\t' || *p=='\n' || *p=='\r' || *p==CH_CURSOR) p++;
       if (*p!='/') return;
@@ -65,16 +70,17 @@ struct CKCfgInput
     }
   }
 
-  bool Match(const char *text)
+  template<size_t N>
+  bool Match(const char (&text)[N])
   {
-    const char *s=p;
-    while (*text)
-      if (*s++!=*text++) return false;
-    p=s;
+    for (size_t i=0;i<N-1;i++)
+      if (p[i]!=text[i]) return false;
+    p+=N-1;
     return true;
   }
 
-  bool Take(const char *text)
+  template<size_t N>
+  bool Take(const char (&text)[N])
   {
     Space();
     return Match(text);
@@ -107,8 +113,9 @@ struct CKCfgInput
     for (;;) {
       unsigned digit=Digit(*p);
       if (digit==16) break;
-      if (digit>=base || digit>limit || value>(limit-digit)/base) return false;
-      value=value*base+digit;
+      uint64_t product;
+      if (digit>=base || __builtin_mul_overflow(value,base,&product) ||
+          __builtin_add_overflow(product,digit,&value) || value>limit) return false;
       p++;
     }
     return p!=start;
@@ -268,6 +275,12 @@ struct CKCfgInput
   bool Constant(uint64_t &value,bool &is_unsigned,unsigned depth)
   {
     is_unsigned=false;
+    if (*p=='\'' || (*p>='0' && *p<='9')) {
+      if (!(Match("'")?CharConst(value):Number(value,UINT64_MAX))) return false;
+      // PrsExp.HC selects RT_U64 for an integer token with bit 63 set.
+      is_unsigned=value>INT64_MAX;
+      return true;
+    }
     const bool size=Match("sizeof");
     if (size || Match("offset")) {
       const auto *end=p;
@@ -290,12 +303,6 @@ struct CKCfgInput
         p=member.p;
         return true;
       }
-    }
-    if (*p=='\'' || (*p>='0' && *p<='9')) {
-      if (!(Match("'")?CharConst(value):Number(value,UINT64_MAX))) return false;
-      // PrsExp.HC selects RT_U64 for an integer token with bit 63 set.
-      is_unsigned=value>INT64_MAX;
-      return true;
     }
     static_assert(BLK_SIZE==(1<<9));
     if (Match("BLK_SIZE_BITS")) value=9;
