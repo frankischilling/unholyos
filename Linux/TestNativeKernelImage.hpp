@@ -191,7 +191,7 @@ static int TestNativeKernelImage(char **argv)
     test.cmd("DocClear(,1);");
     test.cmd(R"(ExeFile2("::/NativeDistroProbe.HC");)");
     // Match KernelProjectRAMCfg.HC's two RAM drives with HolyC expressions.
-    test.cmd(R"("Distro DVD %d DONE\n",NativeDistroDVD("TB\n+(0b1<<16)\nA0B1<<26\nDVD_BLK_SIZE\nTs0x170\n0\n!TRUE\n\n");)");
+    test.cmd(R"("Distro DVD %d DONE\n",NativeDistroDVD("TB\n+(0b1<<16)\nA0B1<<26\n(9>=BLK_SIZE_BITS>1)*DVD_BLK_SIZE\nTs0x170\n0\n!TRUE||U64_MAX>>63!=1\n\n");)");
     test.wait_text("Distro DVD 1 DONE",1000);
     capture(dir/"Distro.ISO.C");
     vm.Quit();

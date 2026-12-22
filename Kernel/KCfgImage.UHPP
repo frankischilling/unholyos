@@ -83,10 +83,15 @@ struct CKCfgInput
 
   // KernelA.HH constants used by the boot configuration. The packer can
   // also run on the host, before the guest's macro table exists.
-  bool Constant(uint64_t &value)
+  bool Constant(uint64_t &value,bool &is_unsigned)
   {
-    if (*p>='0' && *p<='9')
-      return Number(value,UINT64_MAX);
+    is_unsigned=false;
+    if (*p>='0' && *p<='9') {
+      if (!Number(value,UINT64_MAX)) return false;
+      // PrsExp.HC selects RT_U64 for an integer token with bit 63 set.
+      is_unsigned=value>INT64_MAX;
+      return true;
+    }
     static_assert(BLK_SIZE==(1<<9));
     if (Match("BLK_SIZE_BITS")) value=9;
     else if (Match("BLK_SIZE")) value=BLK_SIZE;
@@ -109,52 +114,99 @@ struct CKCfgInput
       else if (Match("64_")) bits=64;
       else return false;
       auto mask=UINT64_MAX>>(64-bits+sign);
-      if (Match("MAX")) value=mask;
-      else if (Match("MIN")) value=sign?~mask:0;
+      if (Match("MAX")) {
+        value=mask;
+        is_unsigned=value>INT64_MAX;
+      } else if (Match("MIN")) value=sign?~mask:0;
       else return false;
     } else return false;
     return true;
   }
 
+  template<class T>
+  static bool Compare(T a,T b,char op,bool equal)
+  {
+    if (op=='=') return a==b;
+    if (op=='!') return a!=b;
+    if (op=='<') return equal?a<=b:a<b;
+    return equal?a>=b:a>b;
+  }
+
+  bool Integer(uint64_t &value)
+  {
+    bool is_unsigned;
+    return Integer(value,is_unsigned,1,0);
+  }
+
   // Compiler/CInit.HC puts shifts above multiplication, and bitwise
   // operators above addition. Fold only integer operands here. Scale2Mem
   // itself needs the pool size of the machine that boots this image.
-  bool Integer(uint64_t &value,unsigned prec=1,unsigned depth=0)
+  bool Integer(uint64_t &value,bool &is_unsigned,unsigned prec,unsigned depth)
   {
+    enum { OR_OR=1,XOR_XOR,AND_AND,CMP2,CMP,ADD,OR,XOR,AND,MUL,SHIFT,UNARY };
     if (depth>=24) return false;
     if (Take("(")) {
-      if (!Integer(value,1,depth+1) || !Take(")")) return false;
+      if (!Integer(value,is_unsigned,OR_OR,depth+1) || !Take(")")) return false;
     } else if (*p=='-' || *p=='+' || *p=='~' || *p=='!') {
       const char op=*p++;
-      if (((op=='-' || op=='+') && *p==op) || !Integer(value,7,depth+1))
+      if (((op=='-' || op=='+') && *p==op) ||
+          !Integer(value,is_unsigned,UNARY,depth+1))
         return false;
       if (op=='-') value=0-value;
       if (op=='~') value=~value;
       if (op=='!') value=!value;
-    } else if (!Constant(value))
+      if (op!='+') is_unsigned=false;
+    } else if (!Constant(value,is_unsigned))
       return false;
+    bool chain=false,previous_unsigned=false;
+    uint64_t previous=0;
     for (;;) {
       Space();
       const char op=*p;
+      if (!op) return true;
+      const char next=p[1];
       unsigned rank;
       switch (op) {
-        case '+': case '-': rank=1; break;
-        case '|': rank=2; break;
-        case '^': rank=3; break;
-        case '&': rank=4; break;
-        case '*': case '/': case '%': rank=5; break;
-        case '<': case '>': rank=6; break;
+        case '+': case '-': rank=ADD; break;
+        case '|': rank=next==op?OR_OR:OR; break;
+        case '^': rank=next==op?XOR_XOR:XOR; break;
+        case '&': rank=next==op?AND_AND:AND; break;
+        case '*': case '/': case '%': rank=MUL; break;
+        case '<': case '>': rank=next==op?SHIFT:CMP; break;
+        case '=': case '!':
+          if (next!='=') return false;
+          rank=CMP2;
+          break;
         default: return true;
       }
       if (rank<prec) return true;
       p++;
-      if (rank==6) {
-        if (*p!=op) return false;
-        p++;
-      } else if (*p==op) return false;
+      if (rank<=CMP2 || rank==SHIFT || (rank==CMP && next=='=')) p++;
+      else if (next==op) return false;
+
+      // These are value expressions. Even 0&&1/0 raises DivZero in HolyC.
       uint64_t rhs;
-      if (!Integer(rhs,rank+1,depth+1)) return false;
-      switch (op) {
+      bool rhs_unsigned;
+      if (!Integer(rhs,rhs_unsigned,rank+1,depth+1)) return false;
+      if (rank==CMP || rank==CMP2) {
+        // PrsExp.HC saves the middle operand of a chain with IC_PUSH_CMP.
+        const uint64_t lhs=chain?previous:value;
+        const bool u=(chain?previous_unsigned:is_unsigned) || rhs_unsigned;
+        const bool match=u?Compare(lhs,rhs,op,next=='='):
+                           Compare(int64_t(lhs),int64_t(rhs),op,next=='=');
+        value=(!chain || value) && match;
+        is_unsigned=false;
+        previous=rhs;
+        previous_unsigned=rhs_unsigned;
+        chain=true;
+        continue;
+      }
+      chain=false;
+      is_unsigned=rank>AND_AND && (is_unsigned || rhs_unsigned);
+      if (rank==OR_OR) value=value || rhs;
+      else if (rank==AND_AND) value=value && rhs;
+      else if (rank==XOR_XOR) value=bool(value)!=bool(rhs);
+      else switch (op) {
         case '+': value+=rhs; break;
         case '-': value-=rhs; break;
         case '|': value|=rhs; break;
@@ -162,11 +214,15 @@ struct CKCfgInput
         case '&': value&=rhs; break;
         case '*': value*=rhs; break;
         case '/': case '%':
-          if (!rhs || (int64_t(value)==INT64_MIN && int64_t(rhs)==-1)) return false;
-          value=op=='/'?int64_t(value)/int64_t(rhs):int64_t(value)%int64_t(rhs);
+          if (!rhs) return false;
+          if (is_unsigned) value=op=='/'?value/rhs:value%rhs;
+          else {
+            if (int64_t(value)==INT64_MIN && int64_t(rhs)==-1) return false;
+            value=op=='/'?int64_t(value)/int64_t(rhs):int64_t(value)%int64_t(rhs);
+          }
           break;
         case '<': value<<=rhs&63; break;
-        case '>': value=int64_t(value)>>(rhs&63); break;
+        case '>': value=is_unsigned?value>>(rhs&63):int64_t(value)>>(rhs&63); break;
       }
     }
   }
