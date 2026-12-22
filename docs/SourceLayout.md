@@ -2748,9 +2748,19 @@ y coordinate uses the negated radius converted to binary64. The
 reference converts the sine and cosine of the starting angle to
 binary64 before multiplying. The rotation coefficients stay on the
 x87 stack through scaling and truncation.
-The callback adapters use the HolyC stack convention and
-preserve the Boolean return. The public compiler headers describe
-the four-argument plot callback rather than an untyped address.
+
+`GrArcPoints` in `Adam/Gr/GrMath.asm` saves the caller's registers
+once per arc. Each invocation has its own cursor, so a plotter can
+draw a second arc before returning. HolyC plotters take four stack
+arguments and native plotters take four register arguments. Both
+stop the walk when AL is zero.
+
+Negating the minimum I64 leaves it negative. In `GrMath.HC` the inner
+rotation loop then takes no steps. A circle keeps offering the first
+point until the callback cancels. An ellipse suppresses the duplicates
+and can run forever if the first call succeeds. `ArcCallbackProbe.HC`
+checks cancellation on the third circle point and the first ellipse
+point, negative arc lengths and a nested circle drawn from an ellipse.
 
 `GrCircle`, `GrEllipse`, `GrCircle3` and `GrEllipse3` in
 `GrPrimatives.UCPP` follow their counterparts in `GrPrimatives.HC`.

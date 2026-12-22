@@ -19,7 +19,7 @@ HOLYC_CPP Bezier3HC,Bezier3Cpp,4,1
 HOLYC_CPP BSpline2HC,BSpline2Cpp,5,1
 HOLYC_CPP BSpline3HC,BSpline3Cpp,5,1
 
-GLOBAL GrLinePoints
+GLOBAL GrLinePoints,GrArcPoints
 GLOBAL Mat4x4Dot,Mat4x4Product,Mat4x4Angles,Mat4x4ScaleCpp
 GLOBAL Mat4x4RotProduct
 GLOBAL GrScaleNormal,GrPlaneNormal
@@ -64,6 +64,128 @@ GrLinePoints:
 .done:
 	TEST	AL,AL
 	SETNZ	AL
+	ADD	RSP,8
+	POP	R15
+	POP	R14
+	POP	R13
+	POP	R12
+	POP	RBX
+	POP	RBP
+	RET
+
+; CGrArc in GrMath.UCPP. Keep the cursor on the caller's stack so a
+; plotter can draw a nested arc and use all the HolyC scratch registers.
+STRUC Arc
+	.x	RESQ 1
+	.y	RESQ 1
+	.c	RESQ 1
+	.s	RESQ 1
+	.len	RESQ 1
+	.step	RESQ 1
+	.cx	RESQ 1
+	.cy	RESQ 1
+	.cz	RESQ 1
+	.xr	RESQ 1
+	.yr	RESQ 1
+	.c2	RESQ 1
+	.s12	RESQ 1
+	.old_x	RESQ 1
+	.old_y	RESQ 1
+	.aux	RESQ 1
+	.fp	RESQ 1
+	.holyc	RESB 1
+ENDSTRUC
+
+; Rotate (R8,R9) with the low 64 bits of both products, then shift.
+%macro ARC_ROTATE 3
+	MOV	R10,[RDI+%1]
+	MOV	R11,[RDI+%2]
+	MOV	RAX,R8
+	MOV	RDX,R9
+	IMUL	RAX,R10
+	IMUL	RDX,R11
+	IMUL	R9,R10
+	IMUL	R8,R11
+	ADD	RAX,RDX
+	SUB	R9,R8
+	SAR	RAX,%3
+	SAR	R9,%3
+	MOV	R8,RAX
+%endmacro
+
+GrArcPoints:
+	PUSH	RBP
+	MOV	RBP,RSP
+	PUSH	RBX
+	PUSH	R12
+	PUSH	R13
+	PUSH	R14
+	PUSH	R15
+	PUSH	RDI
+.point:
+	MOV	R8,[RDI+Arc.x]
+	MOV	R9,[RDI+Arc.y]
+	CMP	QWORD [RDI+Arc.yr],0
+	JNZ	.ellipse
+	SAR	R8,8
+	SAR	R9,8
+	JMP	.plot
+.ellipse:
+	MOV	RAX,R9
+	IMUL	RAX,[RDI+Arc.yr]
+	CQO
+	IDIV	QWORD [RDI+Arc.xr]
+	MOV	R9,RAX
+	ARC_ROTATE Arc.c2,Arc.s12,24+8
+	CMP	R8,[RDI+Arc.old_x]
+	JNE	.changed
+	CMP	R9,[RDI+Arc.old_y]
+	JE	.advance
+.changed:
+	MOV	[RDI+Arc.old_x],R8
+	MOV	[RDI+Arc.old_y],R9
+.plot:
+	ADD	R8,[RDI+Arc.cx]
+	ADD	R9,[RDI+Arc.cy]
+	MOV	RCX,[RDI+Arc.cz]
+	MOV	RAX,[RDI+Arc.fp]
+	CMP	BYTE [RDI+Arc.holyc],0
+	JE	.native
+	PUSH	RCX
+	PUSH	R9
+	PUSH	R8
+	PUSH	QWORD [RDI+Arc.aux]
+	CALL	RAX
+	CLD
+	JMP	.check
+.native:
+	MOV	RSI,R8
+	MOV	RDX,R9
+	MOV	RDI,[RDI+Arc.aux]
+	CALL	RAX
+.check:
+	TEST	AL,AL
+	JZ	.done
+	MOV	RDI,[RSP]
+.advance:
+	MOV	RCX,[RDI+Arc.step]
+	; NEG leaves INT64_MIN negative. The inner loop takes no steps.
+	TEST	RCX,RCX
+	JS	.point
+	SUB	[RDI+Arc.len],RCX
+	JS	.success
+	MOV	R8,[RDI+Arc.x]
+	MOV	R9,[RDI+Arc.y]
+.rotate:
+	ARC_ROTATE Arc.c,Arc.s,24
+	DEC	RCX
+	JNZ	.rotate
+	MOV	[RDI+Arc.x],R8
+	MOV	[RDI+Arc.y],R9
+	JMP	.point
+.success:
+	MOV	AL,1
+.done:
 	ADD	RSP,8
 	POP	R15
 	POP	R14
