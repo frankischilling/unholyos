@@ -68,11 +68,12 @@ hits in that case. A partial hit goes through the ordinary cluster path.
 The cache lock covers the lookup and is released before disk I/O.
 
 `Fat32RunRetryProbe.HC` seeds the cache with bytes distinct from the
-on-disk data for all 256 subsets of eight sectors. It compares the
-returned bytes, the last cluster buffer, both cursor positions and the
-most recently inserted cache block. Before this change UnholyOS passed
-88 cases. The original DVD and the updated guest both printed
-`FAT32 run retry 7FFFFF 256 DONE`.
+on-disk data for all 256 subsets of eight sectors. It checks both
+`FBlkRead` and `FileRead`, including returned bytes and the last block
+inserted on a miss. For streams it also checks both cursors and the
+last cluster buffer. Before this change UnholyOS passed 88 stream cases
+and 37 whole-file cases. The original DVD and the updated guest both
+printed `FAT32 run retry 7FFFFF 256 256 DONE`.
 
 ## Retrying FClose
 

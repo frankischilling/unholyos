@@ -1462,7 +1462,8 @@ inline void CCharacterGraphicsTest::RunPrograms()
       const bool ata_retry=probe_name=="ata-fault" || probe_name=="ata-cluster";
       // The stock reader opens the file 1,024 times while a writer
       // competes for the same drive on the single-CPU test machine.
-      const bool whole_read=probe_name=="whole-file-read";
+      // The FAT32 probe invalidates the drive cache before each of 512 reads.
+      const bool whole_read=probe_name=="whole-file-read" || probe_name=="fat32-run-retry";
       const unsigned attempts=reference && (map_compile || ata_retry || whole_read) ? 1000 : 180;
       std::array<uint64_t, 3> mouse{};
       if (god_input || god_song) {
