@@ -6937,8 +6937,19 @@ division in `a*RandI16/U16_MAX` before storing `next_y`. In
 product to binary64 first can select the next note at a boundary.
 
 The reference leaves the sample unassigned for `WF_NULL` and unknown
-waveform numbers. The translation adds zero in those cases. Its allocator
-returns null on allocation failure.
+waveform numbers. The translation adds zero in those cases.
+`SndWaveCtrlNew` raises `OutMem` when its heap runs out of blocks.
+The native file writer calls `SndWaveCtrlTryNew` so it can restore the
+recording queue if allocation fails.
+
+The DVD loads `Adam/ASnd.HC` at startup. UnholyOS also registers the
+separate `Adam/Snd` library. The compiler keeps `CSndWaveCtrl`,
+`CFileSND` and `SinPhaseCont` private. The phase helper accepts four
+`F64` arguments through `SinPhaseContHC`. The compiler and writer share
+the packed record in `Adam/Snd/SndFile.UHPP`. Its six `U32` fields take
+24 bytes and the single `I16` in `body` brings the class size to 26.
+`SndSourceProbe.HC` checks the visibility and help index of 16 sound
+symbols and reads the declaration at each DolDoc link in the archive.
 
 `Adam/Snd/SndFile.UCPP::SndFileCreateCpp` follows Terry A. Davis's
 `Adam/Snd/SndFile.HC::SndFileCreate`. It drains the recording queue and
@@ -6964,6 +6975,10 @@ sizes, and complete-file hashes for plain, dry sine, averaged, echoed,
 combined, and shifted recordings. The reference harness maps the three
 queue identifiers in `SndFileRef.HC` and includes the pinned `SndFile.HC`
 and `SndMath.HC` from byte-verified RAM files.
+`SndPhaseProbe.HC` calls the private helper through a typed pointer and
+compares six phase results bit for bit. It checks stack cleanup, both
+file constants and the in-memory header, then tries an empty block pool
+and checks the exception and both allocator locks.
 
 The pinned `SndFile.HC` also ran in UnholyOS as source and as a loaded
 module. The test wrapper maps the queue identifiers and renames the

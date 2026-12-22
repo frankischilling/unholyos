@@ -1,19 +1,9 @@
 #include "../../Kernel/KernelB.UHPP"
 #include "../AMathODE.UHPP"
 #include "MakeSnd.UHPP"
+#include "SndFile.UHPP"
 
 #include <bit>
-
-static constexpr int64_t SNDFILE_SAMPLE_RATE = 8000,
-                         SND_FILE_DATA_MAX = 0x7FFFFF00;
-
-struct [[gnu::packed]] CFileSND
-{
-  uint32_t signature, offset, data_size, coding, sample_rate, channels;
-  int16_t body[1];
-};
-
-static_assert(sizeof(CFileSND) == 26 && offsetof(CFileSND, body) == 24);
 
 static constexpr uint64_t F64(double value)
 {
@@ -79,7 +69,8 @@ extern "C" int64_t SndFileCreateCpp(const char *base_filename,
   auto *heap = CurrentTask()->data_heap;
   auto *name = base_filename ? StrNew(base_filename, heap) : nullptr;
   auto *data = CAlloc(offsetof(CFileSND, body) + cnt * sizeof(int16_t), heap);
-  auto *swc = SndWaveCtrlNewCpp(SNDFILE_SAMPLE_RATE, 16, 1, nullptr);
+  // Restore the detached recording queue before leaving on allocation failure.
+  auto *swc = SndWaveCtrlTryNew(SNDFILE_SAMPLE_RATE, 16, 1, nullptr);
   if (!name || !data || !swc) {
     {
       CSndQueueLock lock;

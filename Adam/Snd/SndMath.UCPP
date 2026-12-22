@@ -33,7 +33,7 @@ extern "C" uint64_t SndWavePhaseStep(int64_t sample_rate,uint64_t freq);
 extern "C" uint64_t SndWaveTrianglePhase(uint64_t phase);
 extern "C" uint64_t SndWaveNoiseY(uint64_t amplitude,int64_t random);
 
-static uint64_t SinPhaseCont(uint64_t last_y,uint64_t last_dydt,
+extern "C" uint64_t SinPhaseContCpp(uint64_t last_y,uint64_t last_dydt,
   uint64_t current_amp,uint64_t phase_offset)
 {
   uint64_t phase=F64DivBits(last_y,current_amp);
@@ -46,8 +46,8 @@ static uint64_t SinPhaseCont(uint64_t last_y,uint64_t last_dydt,
   return F64SubBits(phase,phase_offset);
 }
 
-extern "C" CSndWaveCtrl *SndWaveCtrlNewCpp(int64_t sample_rate,int64_t sample_bits,
-  int64_t channels,CTask *mem_task)
+CSndWaveCtrl *SndWaveCtrlTryNew(int64_t sample_rate,int64_t sample_bits,
+                               int64_t channels,CTask *mem_task)
 {
   auto *swc=reinterpret_cast<CSndWaveCtrl *>(CAllocCpp(sizeof(CSndWaveCtrl),mem_task));
   if (swc) {
@@ -58,6 +58,15 @@ extern "C" CSndWaveCtrl *SndWaveCtrlNewCpp(int64_t sample_rate,int64_t sample_bi
     swc->channels=channels;
     swc->last_dydt=F64(1.0);
   }
+  return swc;
+}
+
+extern "C" CSndWaveCtrl *SndWaveCtrlNewCpp(int64_t sample_rate,int64_t sample_bits,
+                                           int64_t channels,CTask *mem_task)
+{
+  auto *swc=SndWaveCtrlTryNew(sample_rate,sample_bits,channels,mem_task);
+  if (!swc)
+    RaiseHolyC(0x6D654D74754FULL); // OutMem
   return swc;
 }
 
@@ -106,7 +115,7 @@ extern "C" void SndWaveAddBufCpp(CSndWaveCtrl *swc,uint8_t *buf,int64_t num_samp
       a=F64DivBits(amp,PI);
       break;
     case WF_SINE:
-      phase=SinPhaseCont(swc->last_y,swc->last_dydt,amp,0);
+      phase=SinPhaseContCpp(swc->last_y,swc->last_dydt,amp,0);
       break;
   }
   while (F64Less(phase,0))

@@ -1,0 +1,18 @@
+#pragma once
+
+#include "../../Kernel/KernelA.UHPP"
+
+constexpr int64_t SNDFILE_SAMPLE_RATE=8000;
+
+struct [[gnu::packed]] CFileSND
+{
+  uint32_t signature,offset,data_size,coding,sample_rate,channels;
+  int16_t body[1];
+};
+
+static_assert(sizeof(CFileSND)==26 && offsetof(CFileSND,signature)==0 &&
+              offsetof(CFileSND,offset)==4 && offsetof(CFileSND,data_size)==8 &&
+              offsetof(CFileSND,coding)==12 && offsetof(CFileSND,sample_rate)==16 &&
+              offsetof(CFileSND,channels)==20 && offsetof(CFileSND,body)==24);
+
+constexpr int64_t SND_FILE_DATA_MAX=0x7FFFFF00;

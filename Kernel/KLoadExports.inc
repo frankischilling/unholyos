@@ -1206,6 +1206,7 @@
       KERNEL_EXPORT("Note2Ona", reinterpret_cast<uintptr_t>(Note2OnaHC))
       KERNEL_EXPORT("Ona2Note", reinterpret_cast<uintptr_t>(Ona2NoteHC))
       KERNEL_EXPORT("Ona2Octave", reinterpret_cast<uintptr_t>(Ona2OctaveHC))
+      KERNEL_EXPORT("SinPhaseCont", reinterpret_cast<uintptr_t>(SinPhaseContHC))
       KERNEL_EXPORT("SndWaveCtrlNew", reinterpret_cast<uintptr_t>(SndWaveCtrlNewHC))
       KERNEL_EXPORT("SndWaveCtrlDel", reinterpret_cast<uintptr_t>(SndWaveCtrlDelHC))
       KERNEL_EXPORT("SndWaveAddBuf", reinterpret_cast<uintptr_t>(SndWaveAddBufHC))

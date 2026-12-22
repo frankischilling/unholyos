@@ -580,6 +580,16 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
     verify_source(std::string("MN:")+name,"Adam/DolDoc/DolDoc.UHPP");
   verify_source("MN:CAsm","Compiler/AsmNative.UCPP");
   verify_source("MN:CSndQueueLock","Adam/Snd/SndFile.UCPP");
+  for (const char *name:{"SinPhaseCont","SndWaveCtrlNew","SndWaveCtrlDel",
+                         "SndWaveAddBuf","SndFileCreate"}) {
+    const auto link=std::string("MN:")+name;
+    const bool file=link=="MN:SndFileCreate";
+    verify_source(link,file ? "Doc/Source/Adam/Snd/SndFile.HC.Z" :
+                              "Doc/Source/Adam/Snd/SndMath.HC.Z");
+    verify_source(link+"Cpp",file ? "Adam/Snd/SndFile.UCPP" : "Adam/Snd/SndMath.UCPP");
+    verify_source(link+"HC",link=="MN:SinPhaseCont" ? "Adam/Snd/SndMath.asm" :
+                                                      "Kernel/KUtils.asm");
+  }
   verify_source("MN:CSortCompare","Kernel/QSort.UCPP");
   verify_source("MN:CUSBTD","Kernel/SerialDev/KUSB.UCPP");
   verify_source("MN:CExtent","Kernel/BlkDev/DskAHCIImage.UHPP");
@@ -1199,6 +1209,11 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.wait_text("CTaskSettings *SettingsPush(");
   test.key("shift-esc");
   VerifySourceDestinations(test,sources);
+  test.upload(fs::absolute("Linux/Fixtures/SndSourceProbe.HC"),true,true,true);
+  const auto sound=test.visible(test.wait_text(" DONE"));
+  if (sound.find("Sound sources 16 DONE")==sound.npos)
+    throw std::runtime_error("Wrong sound declaration or source link\n"+sound);
+  std::cout<<"Verified 16 sound declarations and source lines\n";
   test.cmd("U0 LinkTargetProbe() {}");
   test.cmd(R"(CHashFun *link_sym=HashFind("LinkTargetProbe",Fs->hash_table,HTT_FUN);)");
   test.cmd(R"(U8 *saved_link=link_sym->src_link,*link_word=NULL; I64 link_num;)");

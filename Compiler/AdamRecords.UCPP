@@ -16,6 +16,7 @@
 #include "../Adam/Opt/Utils/FileBMP.UHPP"
 #include "../Adam/Opt/Utils/Profiler.UHPP"
 #include "../Adam/Snd/MakeSnd.UHPP"
+#include "../Adam/Snd/SndFile.UHPP"
 #include "../Adam/WallPaper.UHPP"
 #include "CompilerA.UHPP"
 #include "CompilerB.UHPP"
@@ -960,7 +961,7 @@ static bool CmpMusicData(CHashTable *table)
 
 static bool CmpSndWaveCtrlData(CHashTable *table)
 {
-  auto *cls=CmpKernelClass(table,"CSndWaveCtrl",sizeof(CSndWaveCtrl));
+  auto *cls=CmpKernelClass(table,"CSndWaveCtrl",sizeof(CSndWaveCtrl),false);
   if (!cls)
     return false;
   auto *heap=CurrentTask()->data_heap;
@@ -988,6 +989,46 @@ static bool CmpSndWaveCtrlData(CHashTable *table)
       return false;
     }
   }
+  return true;
+}
+
+static bool CmpFileSNDData(CHashTable *table)
+{
+  auto *cls=CmpKernelClass(table,"CFileSND",sizeof(CFileSND),false);
+  auto *u32=FindType("U32",table),*i16=FindType("I16",table);
+  if (!cls || !u32 || !i16)
+    return false;
+  auto *heap=CurrentTask()->data_heap;
+  const struct {
+    const char *name;
+    size_t offset;
+  } fields[]{
+    {"signature",offsetof(CFileSND,signature)},
+    {"offset",offsetof(CFileSND,offset)},
+    {"data_size",offsetof(CFileSND,data_size)},
+    {"coding",offsetof(CFileSND,coding)},
+    {"sample_rate",offsetof(CFileSND,sample_rate)},
+    {"channels",offsetof(CFileSND,channels)}
+  };
+  for (const auto &field:fields) {
+    auto *name=StrNew(field.name,heap);
+    if (!name || !MemberAdd(*cls,name,*u32,field.offset)) {
+      Free(name);
+      return false;
+    }
+  }
+  auto *name=StrNew("body",heap);
+  auto *body=name ? MemberAdd(*cls,name,*i16,offsetof(CFileSND,body)) : nullptr;
+  if (!body) {
+    Free(name);
+    return false;
+  }
+  auto *dim=reinterpret_cast<CArrayDim *>(CAlloc(sizeof(CArrayDim),heap));
+  if (!dim)
+    return false;
+  dim->cnt=dim->total_cnt=1;
+  body->dim={dim,1,1};
+  body->size=sizeof(CFileSND::body);
   return true;
 }
 
@@ -1632,7 +1673,8 @@ bool CmpAdamRecords(CHashTable *table, CHashClass *task)
          CmpMouseData(table) && CmpPaletteClass(table) && CmpDCData(table) &&
          CmpBMPRecords(table) &&
          CmpSpriteData(table) && CmpScrnCastData(table) && CmpMusicData(table) &&
-         CmpSndWaveCtrlData(table) && CmpSoundEffectFrameData(table) && CmpGodData(table) &&
+         CmpSndWaveCtrlData(table) && CmpSoundEffectFrameData(table) &&
+         CmpFileSNDData(table) && CmpGodData(table) &&
          CmpMakeSongSettings(table) &&
          CmpTaskSettingsData(table) && CmpMenuData(table, task) &&
          CmpCtrlData(table, task) && CmpTransformFormData(table) &&
