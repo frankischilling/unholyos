@@ -90,6 +90,9 @@ static void VerifyMouseState(CCharacterGraphicsTest &test)
   std::cout<<"Mouse ports 7F DONE, packet queues, reset and wheel detection matched\n";
   test.wait_text("Port commands 7F DONE");
   std::cout<<"Port commands 7F DONE, replies, acknowledgements and timeout matched\n";
+  test.upload(fs::absolute("Linux/Fixtures/KeyboardTimerProbe.HC"),true,true,true);
+  test.wait_text("Controller clock 7 DONE");
+  std::cout<<"Controller clock 7 DONE, HPET timed the flush and the empty read\n";
   test.upload(fs::absolute("Linux/Fixtures/InputPollProbe.HC"), true, true, true);
   test.wait_text("Input polling FF DONE");
   std::cout << "Input polling FF DONE, IRQ and polling paths matched\n";
