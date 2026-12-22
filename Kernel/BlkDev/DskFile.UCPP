@@ -292,39 +292,26 @@ static bool ReadResidentFile(const char *name,const char *alt,CHeapCtrl *hc,
   return true;
 }
 
-static bool CacheResidentFile(const char *name, const uint8_t *data,
-                              size_t size, size_t storage, size_t copy_size,
-                              CHashGeneric *entry = nullptr)
+static bool CacheResidentFile(const char *name,const uint8_t *data,
+                              size_t size,CHashGeneric *entry=nullptr)
 {
-  auto *hc = adam_task->data_heap;
-  auto *copy = MAlloc(storage, hc);
-  if (!copy)
+  // FileRead terminates the caller's copy. Adam keeps the entire heap
+  // allocation, including bytes beyond the length in user_data1.
+  if (size && !data) return false;
+  auto *copy=AMAllocIdentCpp(data,nullptr);
+  if (!copy && data)
     return false;
-  MemCpy(copy, data, copy_size);
-  copy[size] = 0;
   if (entry) {
     Free(reinterpret_cast<void *>(entry->user_data0));
     entry->user_data0 = reinterpret_cast<uintptr_t>(copy);
     entry->user_data1 = size;
     return true;
   }
-  size_t len = StrLen(name) + 1;
-  entry =
-      reinterpret_cast<CHashGeneric *>(CAlloc(sizeof(CHashGeneric), hc));
-  auto *key = MAlloc(len, hc);
-  if (!entry || !key) {
-    Free(entry);
-    Free(copy);
-    Free(key);
-    return false;
-  }
-  MemCpy(key, name, len);
-  entry->hash.str = reinterpret_cast<char *>(key);
-  entry->hash.type = HTT_FILE;
-  entry->user_data0 = reinterpret_cast<uintptr_t>(copy);
-  entry->user_data1 = size;
-  HashAdd(&entry->hash, adam_task->hash_table);
-  return true;
+  if (HashGenericAdd(name,HTT_FILE,reinterpret_cast<uintptr_t>(copy),size,0,
+                     adam_task,false))
+    return true;
+  Free(copy);
+  return false;
 }
 
 static void RemoveResidentFile(CHash *hash, CHashTable *table)
@@ -352,7 +339,7 @@ static void CacheDiskRead(const char *name,uint8_t *data,size_t size,uint64_t at
 {
   if (data && (attr&RS_ATTR_RESIDENT)) {
     CMemLock lock(resident_lock_flags);
-    CacheResidentFile(name,data,size,MSize(data),(size+BLK_SIZE-1)&~(BLK_SIZE-1));
+    CacheResidentFile(name,data,size);
   }
 }
 
@@ -491,72 +478,80 @@ extern "C" uint8_t *FileReadGuestCpp(const char *filename,size_t *out_size,
   return data;
 }
 
+static void FileWriteCache(const char *name,const uint8_t *data,size_t size,
+                           uint64_t attr)
+{
+  CMemLock lock(resident_lock_flags);
+  auto *table=adam_task->hash_table;
+  auto *hash=HashFind(name,table,HTT_FILE);
+  if ((attr&RS_ATTR_RESIDENT) &&
+      CacheResidentFile(name,data,size,reinterpret_cast<CHashGeneric *>(hash)))
+    return;
+  if (hash) HashRemDelCpp(hash,table,1);
+}
+
+static uint64_t FileWriteDisk(CDirContext *dirc,const char *absname,
+                              const uint8_t *data,size_t size,uint64_t date,
+                              uint64_t attr,uint64_t &error)
+{
+  auto *dv=dirc->dv;
+  auto *dir=CurrentTask()->cur_dir;
+  // A rejected leaf returns normally to DskFile.HC. Its cache update
+  // still runs, unlike an exception or a failed DirContextNew.
+  if (dv->fs_type!=FSt_REDSEA && dv->fs_type!=FSt_FAT32)
+    PrintErrCpp("File System Not Supported\n",0,nullptr,nullptr);
+  else if (!FileNameChk(dirc->mask))
+    FileNameError(dirc->mask);
+  else {
+    if (FileWriteProtected(*dv)) {
+      error=dv->fs_type==FSt_REDSEA ?
+          RedSeaProtectedWrite(*dv,dir,dirc->mask,size) : 0x7665446B6C42;
+      return 0;
+    }
+    if (!dir || !WritableFS(*dv)) return 0;
+    auto *path=DirEntryFullName(dir,dirc->mask);
+    if (!path) return 0;
+    CDiskLock lock(*dv,CDiskLock::Mode::Ownership);
+    auto cluster=dv->fs_type==FSt_FAT32?
+        FAT32FileWrite(*dv,path,data,size,date,attr):
+        RedSeaFileWrite(*dv,path,data,size,date,attr);
+    Free(path);
+    if (cluster) FileWriteCache(absname,data,size,attr);
+    return cluster;
+  }
+  FileWriteCache(absname,data,size,attr);
+  return 0;
+}
+
 uint64_t FileWriteChecked(const char *filename,const uint8_t *data,
                           uint64_t count,uint64_t date,uint64_t attr,
                           uint64_t &error)
 {
   error=0;
-  auto &task = *CurrentTask();
-  auto *absname=FileNameAbsChecked(filename,task,0,error);
-  if (!absname)
-    return 0;
+  auto *absname=FileNameAbsChecked(filename,*CurrentTask(),0,error);
+  if (!absname) return 0;
+  uint64_t cluster=0;
   bool bad_drive=false;
   auto *dirc=DirContextNewChecked(filename,false,true,false,&bad_drive,&error);
-  auto *dv = dirc ? task.cur_dv : nullptr;
-  char *path = nullptr;
   if (bad_drive)
     error=0x767244; // Drv
-  else if (dv && (WritableFS(*dv) || FileWriteProtected(*dv))) {
-    if (!FileNameChk(dirc->mask))
-      FileNameError(dirc->mask);
-    else if (task.cur_dir)
-      path = DirEntryFullName(task.cur_dir, dirc->mask);
-  }
-  if (!path) {
-    DirContextDelCpp(dirc, true);
-    Free(absname);
-    return 0;
-  }
-
-  size_t size = static_cast<int64_t>(count) >= 0 ? count : 0;
-  attr = FileAttrCpp(dirc->mask, attr);
-  uint8_t *encoded = nullptr;
-  if (attr & RS_ATTR_COMPRESSED) {
-    auto *hc = task.data_heap;
-    if (size <= SIZE_MAX / 8 - ARC_WRITE_OVERHEAD)
-      encoded = MAlloc(size + ARC_WRITE_OVERHEAD, hc);
-    auto *ctrl =
-        reinterpret_cast<CArcEncodeCtrl *>(MAlloc(sizeof(CArcEncodeCtrl), hc));
-    size = encoded && ctrl ? ArcCompressBuf(data, size, encoded,
-                                            size + ARC_WRITE_OVERHEAD, *ctrl)
-                           : 0;
-    Free(ctrl);
-    data = encoded;
-  }
-
-  uint64_t cluster = 0;
-  if (FileWriteProtected(*dv))
-    error=dv->fs_type==FSt_REDSEA ?
-        RedSeaProtectedWrite(*dv,task.cur_dir,dirc->mask,size) : 0x7665446B6C42;
-  else if (!(attr & RS_ATTR_COMPRESSED) || size) {
-    CDiskLock lock(*dv,CDiskLock::Mode::Ownership);
-    cluster = dv->fs_type==FSt_FAT32?
-        FAT32FileWrite(*dv,path,data,size,date?date:Now(),attr):
-        RedSeaFileWrite(*dv,path,data,size,date?date:Now(),attr);
-    if (cluster) {
-      CMemLock cache_lock(resident_lock_flags);
-      auto *table=adam_task->hash_table;
-      auto *hash=HashFind(absname,table,HTT_FILE);
-      if (!(attr&RS_ATTR_RESIDENT) ||
-          !CacheResidentFile(absname,data,size,size+1,size,
-                             reinterpret_cast<CHashGeneric *>(hash)))
-        if (hash)
-          HashRemDelCpp(hash,table,1);
+  else if (dirc) {
+    size_t size=static_cast<int64_t>(count)>=0?count:0;
+    attr=FileAttrCpp(dirc->mask,attr);
+    CArcCompress *arc=nullptr;
+    if (attr&RS_ATTR_COMPRESSED) {
+      arc=CompressBufCpp(data,size,nullptr);
+      if (arc) {
+        data=reinterpret_cast<const uint8_t *>(arc);
+        size=arc->compressed_size;
+      } else
+        error=0x6D654D74754FULL; // OutMem
     }
+    if (!error)
+      cluster=FileWriteDisk(dirc,absname,data,size,date?date:Now(),attr,error);
+    Free(arc);
   }
-  Free(encoded);
-  Free(path);
-  DirContextDelCpp(dirc, true);
+  DirContextDelCpp(dirc,true);
   Free(absname);
   return cluster;
 }

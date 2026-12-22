@@ -105,6 +105,13 @@ both cases on RedSea and FAT32. The stock kernel omits the ISO9660
 reader. The [Joliet comparison](ISO9660.md#directory-lookup) loads
 that reader from Terry A. Davis's original source on the stock DVD.
 
+`Raw resident F F DONE` checks how the original `Sup1Utils/FileRaw.HC`
+and `Kernel/BlkDev/DskFile.HC` share Adam's cache on RedSea and FAT32.
+`FileWriteRaw` inserts an archive. `FileRead` expands it through the
+name without `.Z`. A resident `FileWrite` then replaces the payload in
+the same entry. `FileReadRaw` returns the new compressed bytes, and a
+nonresident raw write removes the entry.
+
 The BinRep test runs the original `Sup1Utils/BinRep.HC` against a small
 guest-compiled TOSB module. The compiler seeds the patch-table `IET_*`
 tags and `IEF_IMM_NOT_REL` flag from the pinned `Kernel/KernelA.HH`.

@@ -48,6 +48,8 @@ static void VerifySupplementalRaw(CCharacterGraphicsTest &test,const fs::path &b
     test.cmd(R"(DocClear(,1);ExeFile("::/Linux/Fixtures/SupplementalRawProbe.HC");)");
   test.wait_text_at_column("Supplemental raw 1FFF DONE",1);
   test.wait_text_at_column("Raw read locks F DONE",1);
+  test.wait_text_at_column("Raw resident F F DONE",1);
+  std::cout<<"FileRaw and FileWrite shared resident archives on RedSea and FAT32\n";
   test.wait_text_at_column("Raw drive exceptions 1F DONE",1);
   if (const char *media_dir=std::getenv("UNHOLYOS_SUPPLEMENTAL_MEDIA"))
     VerifySupplementalRawMedia(test,boot_media,media_dir);

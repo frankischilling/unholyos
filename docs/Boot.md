@@ -6461,8 +6461,16 @@ builds report `File name diagnostic 1F`.
 then rewrites plain and compressed resident files. It verifies the original
 hash entry, its use count, the replacement bytes, and removal of the cache
 entry on a nonresident rewrite. GCC, Clang 20 and the pinned stock ISO all
-report `File write path 7FF`. The native implementation retains its existing
-rule that unsuccessful disk writes do not update the resident cache.
+reported `File write path 7FF` on the original eleven checks.
+
+The expanded probe also checks Adam's heap ownership, allocation length,
+bytes beyond the logical end and independence from the caller's buffer.
+It exercises insertion, replacement and removal after the filesystem
+rejects a leaf name, then checks that a failed directory change leaves
+no cache entry. The previous Clang kernel at `47483fb0` reported
+`File write path 816FFF`. The stock DVD reports `File write path FFFFFF`.
+The expanded probe's SHA-256 is
+`b40e4f989f5afb55427e3aaa56951c7f75a0e23ad1e1a4418c0290f58919b6fe`.
 
 `ResidentFileNativeProbe.HC` checks failed resident and nonresident
 rewrites, then drops the cache entry and reads the original bytes from

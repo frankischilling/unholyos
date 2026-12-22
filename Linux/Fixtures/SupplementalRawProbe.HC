@@ -68,6 +68,48 @@ U0 SupplementalReadLocks()
 }
 SupplementalReadLocks;
 
+// Terry A. Davis's FileRaw.HC and DskFile.HC use the same HTT_FILE entry.
+I64 RawResident(U8 *name,U8 *alias)
+{
+  I64 bits=0,size,attr;
+  CHashGeneric *first,*after;
+  CArcCompress *arc;
+  U8 *buf=MAlloc(BLK_SIZE),*copy;
+  MemSet(buf,'R',BLK_SIZE);
+  arc=CompressBuf(buf,7);
+  if (FileWriteRaw(name,arc,arc->compressed_size,0,RS_ATTR_RESIDENT)) {
+    first=HashFind(name,adam_task->hash_table,HTT_FILE);
+    copy=FileRead(alias,&size);
+    if (first && copy && size==7 && !MemCmp(copy,buf,7) && !copy[7]) bits|=1;
+    Free(copy);
+    Free(arc);
+    MemSet(buf,'T',BLK_SIZE);
+    arc=CompressBuf(buf,23);
+    if (FileWrite(name,buf,23,0,RS_ATTR_RESIDENT)) {
+      after=HashFind(name,adam_task->hash_table,HTT_FILE);
+      if (after && after==first && after->user_data1==arc->compressed_size &&
+          MSize(after->user_data0)==MSize(arc)) bits|=2;
+      copy=FileReadRaw(alias,&size,&attr);
+      if (copy && size==arc->compressed_size && !MemCmp(copy,arc,size) &&
+          !copy[size] && attr==RS_ATTR_COMPRESSED) bits|=4;
+      Free(copy);
+    }
+    if (FileWriteRaw(name,arc,arc->compressed_size) &&
+        !HashFind(name,adam_task->hash_table,HTT_FILE)) bits|=8;
+  }
+  Free(arc);
+  Free(buf);
+  return bits;
+}
+
+U0 SupplementalResident()
+{
+  I64 b=RawResident("B:/HOT.DD.Z","B:/HOT.DD");
+  I64 c=RawResident("C:/HOT.DD.Z","C:/HOT.DD");
+  "Raw resident %X %X DONE\n",b,c;
+}
+SupplementalResident;
+
 U0 SupplementalRawDriveProbe()
 {
   I64 noreg res=0,size=123,attr=456;
