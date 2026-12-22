@@ -1126,6 +1126,21 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:STK_REP_LEN","Kernel/KDbg.UCPP");
   verify_source("MN:BMP_COLORS_NUM","Adam/Opt/Utils/FileBMP.UHPP");
   verify_source("MN:ISO1FilesFind","Kernel/BlkDev/FileSysISO.UCPP");
+  for (const std::string prefix:{"HC_ENTRY_","HC_RETURN_","HC_RETURN_U8_"})
+    for (unsigned argc=0;argc<=12;argc++)
+      verify_source("MN:"+prefix+std::to_string(argc),"Kernel/KernelA.inc");
+  verify_source("MN:FMFilesFind","Adam/ABlkDev/FileMgr.asm");
+  verify_source("MN:SpriteGrLine3","Adam/Gr/SpriteMain.asm");
+  verify_source("MN:DVDImageYield","Kernel/BlkDev/DskCDDVDImage.asm");
+  verify_source("MN:_Z11AsmHashLoadv","Kernel/KExts.asm");
+  verify_source("MN:MemberMetaDataCpp","Compiler/LexLib.UCPP");
+  verify_source("MN:ClusReadCpp","Kernel/BlkDev/DskClus.UCPP");
+  test.enter_setup(R"(Ed("MN:HC_RETURN_U8_12");)");
+  test.wait_text("HC_RETURN_U8_%+%%argc:");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("MN:FMFilesFind");)");
+  test.wait_text("SPRITE_DRAW_IMPORT FMFilesFind,FilesFindHC,2");
+  test.key("shift-esc");
   test.enter_setup(R"(Ed("MN:_MSIZE2");)");
   test.wait_text("HEAP_QUERY _MSIZE2,CMemUsed_SIZE");
   test.key("shift-esc");

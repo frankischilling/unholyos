@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../../Adam/DolDoc/DocLinkIndex.UHPP"
+#include "AssemblyLinks.hpp"
 #include "RandomEntry.hpp"
 #include "VerifyKernelC.hpp"
 #include <charconv>
@@ -81,7 +82,7 @@ static void VerifyDocLinks(const CFiles &dvd)
   auto lookup=[&](const std::string &key) {
     return DocSymbolFind(index.data(),index.size(),key.c_str());
   };
-  const std::map<std::string,std::string> entries{
+  std::map<std::string,std::string> entries{
       {"GodInit","int64_t GodInitCpp("},{"Who","void WhoCpp("},
       {"GR2MVCpp","int64_t GR2MVCpp("},{"ISO9660ISO","int64_t ISO9660ISOCpp("},
       {"BMPRead","CDC *BMPReadCpp("},{"DocPhoto","void DocPhotoCpp("},
@@ -113,6 +114,9 @@ static void VerifyDocLinks(const CFiles &dvd)
       {"In","void In(char *text)"},{"InStr","bool InStrChecked("},
       {"XTalk","static bool XTalkText("},{"Adam","int64_t AdamText("},
       {"PopUp","static int64_t PopUp("},{"PopUpPrint","static int64_t PopUpPrint("}};
+  const CAssemblyLinks assembly_links(dvd);
+  for (const auto &[name,site]:assembly_links.sites)
+    entries.emplace(name,site.label);
   std::string previous;
   size_t symbols=0,topics=0;
   for (size_t pos=0;pos<index.size();) {
@@ -149,6 +153,14 @@ static void VerifyDocLinks(const CFiles &dvd)
     Require(path,"Missing source for "+name);
     return std::string(path,std::string_view(path).find('\n'));
   };
+  for (const auto &[name,site]:assembly_links.sites)
+    Require(destination(name)==site.file+","+std::to_string(site.line),
+            "Wrong assembly site for "+name);
+  for (const auto &name:assembly_links.bodies) {
+    const auto target=destination(name);
+    Require(target.find(".UCPP,")!=target.npos,"Import hid the body of "+name);
+    check(target,name+"(");
+  }
   for (const std::string name:{"BlkRead","BlkWrite","Cd","Del","Dir","DirContextNew",
                                "DirCur","DirFile","DirMk","DirNameAbs","DocWrite","DskCacheInit","FBlkRead",
                                "FBlkWrite","FClose","FOpen","FileNameAbs","FileRead",

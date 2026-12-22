@@ -10647,6 +10647,16 @@ The flat DVD loader has no global export table. Its `BDVD_` labels fill in
 missing destinations such as `MN:BDVD_READ_MSG`. The original
 `Adam/Opt/Boot/BootDVD.HC` still supplies `MN:BDVD_START`.
 
+Terry A. Davis's `EdLinkCvt` in `Adam/DolDoc/DocLink.HC` follows the
+source link on a live symbol. UnholyOS also indexes native assembly
+names that have no HolyC declaration. For example, `MN:FMFilesFind`
+opens the `SPRITE_DRAW_IMPORT` call in `Adam/ABlkDev/FileMgr.asm`.
+When an import and a C++ function share a name, the function takes
+precedence. This keeps `MN:MemberMetaDataCpp` in `Compiler/LexLib.UCPP`.
+The numbered entry and return helpers open their respective labels
+in `Kernel/KernelA.inc`. The DVD test compares the path and line from
+`EdLinkCvt` with 141 import calls and 39 frame entries on the disc.
+
 `make test-doldoc-help` extracts literal `FF:::/`, `FA:::/` and `PF:::/`
 targets from the DVD documents, sources and project files. It calls
 `Ed(link,EDF_BAIL)` in the guest. This lets the editor find escaped text

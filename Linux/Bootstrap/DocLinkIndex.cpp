@@ -222,9 +222,36 @@ static std::string OriginalSource(const std::string &path)
 
 using CGuestCalls=std::map<std::pair<std::string,unsigned>,std::string>;
 
+// HC_KERNEL_FRAMES exports one entry and two returns per argument count.
+// The three instruction sequences have separate labels in KernelA.inc.
+static void KernelFrames(const std::string &path,CNames &names)
+{
+  std::ifstream in(path);
+  const std::regex count(R"(^\s*%define\s+HC_KERNEL_ARGS\s+([0-9]+)\s*$)");
+  const std::regex label(R"(^\s*(HC_ENTRY_|HC_RETURN_|HC_RETURN_U8_)%\+%%argc:)");
+  std::map<std::string,unsigned> labels;
+  std::string row;
+  unsigned long limit=0;
+  for (unsigned line=1;std::getline(in,row);line++) {
+    if (const auto comment=row.find(';');comment!=row.npos)
+      row.resize(comment);
+    std::smatch match;
+    if (std::regex_search(row,match,label))
+      labels.emplace(match[1].str(),line);
+    else if (std::regex_match(row,match,count))
+      limit=std::stoul(match[1].str());
+  }
+  // RET encodes the stack adjustment in bytes as a 16-bit immediate.
+  if (!limit || limit>65535/8 || labels.size()!=3)
+    throw std::runtime_error("Invalid HolyC frame table in "+path);
+  for (const auto &[prefix,line]:labels)
+    for (unsigned argc=0;argc<=limit;argc++)
+      AddSymbol(names,prefix+std::to_string(argc),path,line,0);
+}
+
 // GLOBAL only declares the name. Send the editor to the label or to the
 // macro call that emits it, even when GLOBAL follows the definition.
-static void NativeAssembly(const std::string &path,CNames &names,CGuestCalls &guests)
+static void NativeAssembly(const std::string &path,CNames &names,CNames &imports,CGuestCalls &guests)
 {
   std::ifstream in(path);
   if (!in)
@@ -232,6 +259,8 @@ static void NativeAssembly(const std::string &path,CNames &names,CGuestCalls &gu
   static const std::regex global(R"(^\s*GLOBAL\s+(.+))");
   static const std::regex identifier(R"((?:^|,)\s*([A-Za-z_]\w*)\s*(?=[:,]|$))");
   static const std::regex label(R"(^\s*([A-Za-z_]\w*)\s*:)");
+  static const std::regex stub(
+      R"(^\s*(?:SPRITE_DRAW_IMPORT|COMPILER_IMPORT)\s+([A-Za-z_]\w*)\s*,)");
   static const std::regex init(
       R"(^\s*KCFG_INIT_BYTE\s+([A-Za-z_]\w*)\s*,\s*([A-Za-z_]\w*)\s*,)");
   std::set<std::string> exports;
@@ -247,6 +276,8 @@ static void NativeAssembly(const std::string &path,CNames &names,CGuestCalls &gu
         exports.insert(i->str(1));
     } else if (std::regex_search(row,match,label))
       definitions.emplace_back(match[1].str(),line);
+    else if (std::regex_search(row,match,stub))
+      AddSymbol(imports,match[1].str(),path,line,0);
     else if (const auto random=RandomEntry(row);!random.empty()) {
       // RAND_ENTRY emits two global labels at the same instruction.
       for (const char *suffix:{"HC","Cpp"})
@@ -355,7 +386,7 @@ try {
   const std::regex external(R"(^(?:public\s+)?_extern\s+\w+\s*$)");
   const std::regex variable(
       R"(^(?:public\s+)?_extern\s+\w+\s+[A-Za-z_]\w*[\t *]+([A-Za-z_]\w*)\s*(?:\[[^\]]*\]\s*)*;)");
-  CNames symbols,native,names,variables,private_types;
+  CNames symbols,native,names,imports,variables,private_types;
   CGuestCalls guests;
   CDocConstants constants;
   CDefinitions definitions,private_records;
@@ -378,8 +409,12 @@ try {
       NativeDefinitions(path,definitions,names);
       continue;
     }
+    if (path=="Kernel/KernelA.inc") {
+      KernelFrames(path,names);
+      continue;
+    }
     if (path.ends_with(".asm")) {
-      NativeAssembly(path,names,guests);
+      NativeAssembly(path,names,imports,guests);
       continue;
     }
     if (!path.ends_with(".HC") && !path.ends_with(".HH"))
@@ -525,6 +560,9 @@ try {
   // A file-local type must not hide an existing link such as the disk
   // header's CExtent when the EFI loader defines its own CExtent.
   symbols.merge(private_types);
+  // A cross-module import can share its spelling with the C++ body.
+  // Only use the stub when the name has no definition of its own.
+  symbols.merge(imports);
   LoadAnchors(argv[2],root,symbols);
   // Resolve native definitions first. A HolyC project copy only changes
   // where the editor opens a link that still points to the original source.
