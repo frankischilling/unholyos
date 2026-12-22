@@ -1,9 +1,6 @@
 #include "../KernelB.UHPP"
 #include "DskAHCI.UHPP"
 
-extern "C" void PrintErrCpp(const char *fmt,int64_t argc,const uint64_t *argv,
-                            const uintptr_t *frame);
-
 struct CISOVolumeDescriptor
 {
   CISOPriDesc header;

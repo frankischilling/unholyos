@@ -4,8 +4,6 @@
 
 extern "C" void UserCmdLineHC(),ExitHC();
 
-extern "C" void AdamLogCpp(const char *fmt,int64_t argc,const uint64_t *argv);
-
 extern "C" void ExitLogCpp(const uintptr_t *frame)
 {
   const auto &task=*CurrentTask();

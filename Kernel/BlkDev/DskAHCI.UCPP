@@ -4,8 +4,6 @@
 #include "../BootEFI.UHPP"
 #include "DskAddDev.UHPP"
 
-extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);
-
 // AHCI 1.3.1 sections 3, 4 and 10. Each port owns its command slot
 // and DMA buffer, including while recovering from a timed-out transfer.
 namespace {

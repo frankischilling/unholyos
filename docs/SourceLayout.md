@@ -9331,8 +9331,22 @@ exports and invalid entries without modifying inherited tables.
 native compiler. The original `Adam/Gr/GrAsm.HC` loads `rev_bits_table`
 through its address when converting bitmap rows for VGA output.
 
-`Kernel/KernelC.UHPP` holds the native declarations for source links,
-hash-entry deletion, and progress reset. `Compiler/RuntimeHeaders.UCPP`
+`Kernel/KernelC.UHPP` follows the order of Terry A. Davis's
+`Kernel/KernelC.HH`. It declares the native counterparts of the 441
+routines and 58 globals. `KernelB.UHPP` includes it so existing kernel
+callers and inline helpers use the shared signatures. A caller that
+needs only those signatures can include `KernelC.UHPP` directly.
+
+The native signatures make argument arrays and caller frames explicit.
+For instance, `PrintErrCpp` takes the format, argument count, argument
+array and frame. The HolyC declaration remains variadic. Assembly labels
+such as `_HASH_ADD_AFTER` provide addresses for the export table and
+expect the HolyC stack layout. The PCI service words use their assembly
+labels, as specified by the two `_extern` declarations in `KernelC.HH`.
+[VerifyKernelC.hpp](../Linux/Bootstrap/VerifyKernelC.hpp) compares the
+names and order in both headers on the DVD. It does not compare types.
+
+`Compiler/RuntimeHeaders.UCPP`
 registers `HashSrcFileSet`, `HashDel`, and `ProgressBarsRst` with the
 types and defaults in `KernelC.HH`. `KernelCProbe.HC` checks the same
 behavior through JIT calls using these declarations and through a compiled

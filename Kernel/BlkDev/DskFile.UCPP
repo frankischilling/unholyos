@@ -1,8 +1,6 @@
 #include "../Compress.UHPP"
 #include "../KernelB.UHPP"
 
-extern "C" void PrintErrCpp(const char *,int64_t,const uint64_t *,const uintptr_t *);
-
 bool FsFileFind(const CDrv &dv,uint64_t dir,const char *name,
                 CRedSeaDirEntry &entry,uint64_t flags)
 {

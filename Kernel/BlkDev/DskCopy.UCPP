@@ -1,6 +1,5 @@
 #include "../KernelB.UHPP"
 
-extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);
 static void CopyPrint(const char *f1,const char *f2)
 {
   uint64_t args[]{reinterpret_cast<uintptr_t>(f1),

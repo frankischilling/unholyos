@@ -2,10 +2,746 @@
 
 #include "KernelA.UHPP"
 
+// Follow Terry A. Davis's KernelC.HH. The HC and uppercase assembly
+// labels with HolyC arguments supply addresses for the export table.
+// Native calls use the C++ signatures, including explicit argument arrays.
+struct CArcCompress;
+struct CArcCtrl;
+struct CLoadedModule;
+
+extern CAutoCompleteGlbls ac;
+
+extern CAutoCompleteDictGlbls acd;
+
+extern "C" int64_t BCntCpp(int64_t d);
+extern uint8_t *rev_bits_table, *set_bits_table;
+
+extern "C" [[noreturn]] void RebootCpp();
+
+extern "C" void CallStkGrowHC();
+
+extern "C" bool FarCall32(uint32_t entry);
+extern "C" uint32_t C32_EAX;
+extern "C" uint32_t C32_EBX;
+extern "C" uint32_t C32_ECX;
+extern "C" uint32_t C32_EDI;
+extern "C" uint32_t C32_EDX;
+extern "C" uint32_t C32_EFLAGS;
+extern "C" uint32_t C32_ESI;
+
+extern uint32_t char_bmp_alpha[16], char_bmp_alpha_numeric[16],
+    char_bmp_alpha_numeric_no_at[16], char_bmp_word[16],
+    char_bmp_dec_numeric[16], char_bmp_hex_numeric[16],
+    char_bmp_white_space[16], char_bmp_non_eol_white_space[16],
+    char_bmp_zero_cr_nl_cursor[16], char_bmp_zero_tab_cr_nl_cursor[16],
+    char_bmp_zero_tab_cr_nl_cursor_dollar[16], char_bmp_macro[16],
+    char_bmp_printable[16], char_bmp_displayable[16], char_bmp_safe_dollar[16],
+    char_bmp_filename[16], char_bmp_non_eol[16];
+
+extern "C" char *Char2KeyNameCpp(int64_t ch, uint8_t include_ctrl);
+extern "C" int64_t Char2ScanCodeCpp(int64_t ch, int64_t sc_flags);
+extern "C" uint8_t ScanCode2CharCpp(int64_t sc);
+extern "C" char *ScanCode2KeyNameCpp(int64_t sc);
+extern "C" uint64_t Str2F64Cpp(const char *text, const char **end);
+extern "C" int64_t Str2I64Cpp(const char *text, int64_t radix,
+                              const char **end);
+extern "C" char *StrScanCpp(char *src, const char *fmt, int64_t argc,
+                            const uint64_t *argv);
+
+extern "C" uint64_t Str2DateCpp(const char *src);
+
+extern "C" void ScanFlagsCpp(uint8_t *dst, const uint8_t *list,
+                             const char *src);
+extern "C" char *StrPrintFlagsCpp(char *dst, const char *list, uint64_t flags);
+
+extern "C" int64_t LstMatchCpp(const uint8_t *needle, const uint8_t *list,
+                               uint64_t flags);
+extern "C" const char *LstSub(int64_t index, const char *list);
+
+extern "C" char *MStrPrintCpp(const char *fmt, int64_t argc,
+                              const uint64_t *argv);
+extern "C" char *MStrUtilCpp(const char *src, int64_t flags,
+                             uint64_t indent_scale_factor);
+extern "C" char *ScaleIndentCpp(const char *src, uint64_t indent_scale_factor);
+extern "C" int64_t Spaces2TabsCpp(char *dst, const char *src);
+extern "C" int64_t StrCmpCpp(const uint8_t *a, const uint8_t *b);
+extern "C" void StrCpyCpp(char *dst, const char *src);
+extern "C" const char *StrFindCpp(const char *needle, const char *haystack,
+                                  int64_t flags);
+extern "C" char *StrFirstOccCpp(char *src, const uint8_t *marker);
+extern "C" char *StrFirstRemCpp(char *src, const uint8_t *marker, char *dst);
+extern "C" int64_t StrICmpCpp(const char *st1, const char *st2);
+extern "C" const char *StrIMatchCpp(const char *needle, const char *haystack);
+extern "C" char *StrLastOccCpp(char *src, const uint8_t *marker);
+extern "C" char *StrLastRemCpp(char *src, const uint8_t *marker, char *dst);
+extern "C" const char *StrMatchCpp(const char *needle, const char *haystack);
+extern "C" int64_t StrNCmpCpp(const char *st1, const char *st2, int64_t n);
+extern "C" int64_t StrNICmpCpp(const char *st1, const char *st2, int64_t n);
+extern "C" int64_t StrOccCpp(const uint8_t *src, int64_t ch);
+extern "C" void StrPrintHC();
+extern "C" char *StrPrintJoin(char *dst, const char *fmt, int64_t argc,
+                              const uint64_t *argv);
+extern "C" char *StrUtilCpp(char *src, int64_t flags);
+extern "C" char *Tabs2SpacesCpp(const char *src);
+bool WildMatch(const char *test_str,const char *wild_str,const char *end);
+extern "C" uint64_t WildMatchCpp(const char *test_str,const char *wild_str);
+
+extern "C" char *CatPrintCpp(char *dst, const char *fmt, int64_t argc,
+                             const uint64_t *argv);
+
+extern "C" char *AStrNewCpp(const char *src,const uintptr_t *frame);
+
+char *StrNew(const char *src, CHeapCtrl *hc);
+extern "C" char *StrNewCpp(const char *src,void *mem_task,const uintptr_t *frame);
+
+extern "C" void GetOutOfDollarCpp();
+extern "C" uint64_t IsSilentCpp();
+extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
+extern "C" void PrintErrCpp(const char *fmt, int64_t argc, const uint64_t *argv,
+                            const uintptr_t *frame);
+extern "C" void PrintWarnCpp(const char *fmt, int64_t argc,
+                             const uint64_t *argv, const uintptr_t *frame);
+extern "C" uint64_t PutCharsCpp(uint64_t chars);
+extern "C" void PutHexCpp(uint64_t num, int64_t width);
+extern "C" uint64_t PutKeyCpp(int64_t ch, int64_t sc);
+extern "C" void PutS(const char *text);
+extern "C" uint64_t SilentCpp(uint8_t val);
+extern "C" char *StrPrintHexCpp(char *dst,int64_t num,int64_t width);
+
+extern CTextGlbls text;
+
 extern "C" void HashSrcFileSetCpp(const CCmpCtrl *cc, CHashSrcSym *sym,
                                   int64_t line_offset);
 
+extern "C" CBinFile *LoadCpp(const char *filename, int64_t ld_flags,
+                             CBinFile *bfh_addr);
+CLoadedModule *Load(const CDrv &dv, const char *path, CTask &task,
+                    unsigned flags = 0);
+
+extern "C" CArcCompress *CompressBufCpp(const uint8_t *src, int64_t size,
+                                        void *mem_task);
+extern "C" uint8_t *ExpandBufCpp(const CArcCompress *arc, void *mem_task);
+
+extern "C" void ArcCompressBufCpp(CArcCtrl *c);
+extern "C" void ArcCtrlDelCpp(CArcCtrl *c);
+extern "C" CArcCtrl *ArcCtrlNewCpp(uint8_t expand, int64_t compression_type);
+extern "C" void ArcExpandBufCpp(CArcCtrl *c);
+extern "C" bool ArcFinishCompressionCpp(CArcCtrl *c);
+
+extern "C" int64_t QueCntCpp(CQue *head);
+extern "C" CQue *QueCopyCpp(CQue *head,CTask *mem_task);
+extern "C" void QueDelCpp(CQue *head,uint8_t remove);
+extern "C" int64_t QueSizeCpp(CQue *head);
+
+extern "C" int64_t FifoI64CntCpp(CFifoI64 *f);
+void FifoI64Del(CFifoI64 *f);
+extern "C" void FifoI64DelCpp(CFifoI64 *f);
+extern "C" void FifoI64FlushCpp(CFifoI64 *f);
+extern "C" bool FifoI64InsCpp(CFifoI64 *f, int64_t value);
+CFifoI64 *FifoI64New(int64_t size, CTask *mem_task = nullptr);
+extern "C" CFifoI64 *FifoI64NewCpp(int64_t size, CTask *mem_task);
+extern "C" bool FifoI64PeekCpp(CFifoI64 *f, int64_t *value);
+extern "C" bool FifoI64RemCpp(CFifoI64 *f, int64_t *value);
+extern "C" int64_t FifoU8CntCpp(CFifoU8 *f);
+void FifoU8Del(CFifoU8 *f);
+extern "C" void FifoU8DelCpp(CFifoU8 *f);
+extern "C" void FifoU8FlushCpp(CFifoU8 *f);
+extern "C" bool FifoU8InsCpp(CFifoU8 *f, uint8_t value);
+CFifoU8 *FifoU8New(int64_t size, CTask *mem_task = nullptr);
+extern "C" CFifoU8 *FifoU8NewCpp(int64_t size, CTask *mem_task);
+extern "C" bool FifoU8PeekCpp(CFifoU8 *f, uint8_t *value);
+extern "C" bool FifoU8RemCpp(CFifoU8 *f, uint8_t *value);
+
+extern "C" int64_t LinkedLstCntCpp(const void *node);
+extern "C" uint8_t *LinkedLstCopyCpp(const void *node,CTask *mem_task);
+extern "C" void LinkedLstDelCpp(void *node);
+extern "C" uint64_t LinkedLstSizeCpp(const void *node);
+
+extern "C" void QueVectU8DelCpp(CQueVectU8 *v);
+extern "C" int64_t QueVectU8GetCpp(CQueVectU8 *v, int64_t idx);
+extern "C" CQueVectU8 *QueVectU8NewCpp(int64_t min_idx);
+extern "C" void QueVectU8PutCpp(CQueVectU8 *v, int64_t idx, uint8_t ch);
+
+uint8_t *Caller(const uintptr_t *frame, int64_t depth, const CTask &task);
+extern "C" uint8_t *CallerCpp(const uintptr_t *frame,int64_t depth);
+bool ChkCodePtr(uintptr_t addr);
+extern "C" uint64_t ChkCodePtrCpp(uintptr_t addr);
+extern "C" uint64_t ChkOnStkCpp(uintptr_t ptr,const CTask *task);
+bool ChkPtr(const void *ptr);
+extern "C" uint64_t ChkPtrCpp(const void *ptr);
+extern "C" uint64_t IsSingleUserCpp();
+extern "C" uint64_t IsSysDbgCpp();
+extern "C" uint64_t SingleUserCpp(uint8_t val);
+extern "C" uint64_t SysDbgCpp(uint8_t val);
+extern "C" uint8_t *TaskCallerCpp(CTask *task,int64_t num,uint8_t saved_context,
+                                  const uintptr_t *frame);
+extern "C" int64_t UnusedStkCpp(const CTask *task,uintptr_t rsp);
+alignas(int64_t) extern CDbgGlbls dbg;
+
+extern "C" uint64_t BCpp(uint8_t *addr, CTask *task, uint8_t live);
+extern "C" int64_t B2Cpp(CTask *task, uint8_t live);
+extern "C" CBpt *BptFindCpp(const uint8_t *addr, CTask *task, uint8_t rem);
+extern "C" uint64_t BptRCpp(uint8_t *addr, CTask *task, uint8_t live,
+                             uint8_t rem);
+extern "C" uint64_t BptSCpp(uint8_t *addr, CTask *task, uint8_t live);
+extern "C" uint64_t DbgModeCpp(uint8_t enabled);
+extern "C" bool ECpp(uintptr_t addr, int64_t cnt, int64_t edf_dof_flags);
+extern "C" bool EdLiteCpp(const char *filename, int64_t num, int64_t edf_dof_flags);
+extern "C" bool EdLiteFileLine(const char *fl_file_line, int64_t edf_dof_flags);
+extern "C" bool FixCpp(int64_t edf_dof_flags);
+extern "C" void FixSetCpp(const char *filename, int64_t line);
+extern "C" void GCpp(uintptr_t ip, CTask *task);
+extern "C" void G2Cpp(uintptr_t ip, CTask *task);
+extern "C" uint64_t IsDbgModeCpp();
+extern "C" void SCpp(uintptr_t ip, CTask *task);
+
+extern "C" bool ManCpp(const char *st, int64_t edf_dof_flags);
+
+extern "C" void CallerRepCpp(uintptr_t rbp,CTask *task,const uintptr_t *frame);
+extern "C" void DCpp(const uint8_t *addr, int64_t cnt, uint8_t show_offset);
+extern "C" void DaCpp(const uint8_t *const *addr, int64_t cnt);
+extern "C" void DmCpp(const uint8_t *addr, int64_t cnt);
+extern "C" void DrCpp(CTask *task);
+extern "C" void StkRepCpp(CTask *task,const uintptr_t *frame);
+extern "C" int64_t *TaskRegAddr(CTask *task,int64_t reg_num);
+
+extern "C" uint64_t PutSrcLinkCpp(uintptr_t addr, int64_t count, char *buf);
+extern "C" char *SrcEdLink(uintptr_t addr, int64_t count, CTask *mem_task = nullptr);
+extern "C" char *SrcFileNameCpp(uintptr_t addr, int64_t count, CTask *mem_task);
+extern "C" int64_t SrcLineNumCpp(uintptr_t addr, int64_t count);
+
+const CHash *FunSegFind(uintptr_t addr, uint64_t &offset);
+extern "C" const CHash *FunSegFindCpp(uintptr_t addr, uint64_t *offset);
+
+extern "C" uint64_t IsRawCpp();
+extern "C" uint64_t RawCpp(uint8_t enabled);
+extern "C" void RawDCpp(int64_t mS, const uint8_t *addr, int64_t cnt);
+extern "C" void RawDmCpp(int64_t mS, const uint8_t *addr, int64_t cnt);
+extern "C" void RawDrCpp(CTask *task);
+extern "C" void RawPrintCpp(int64_t mS, const char *fmt, int64_t argc,
+                            const uint64_t *argv);
+extern "C" void RawPutChar(int64_t ch);
+extern "C" void VGAFlush();
+
+extern "C" void DbgCpp(const char *msg, int64_t msg_num);
+extern "C" void PanicCpp(const char *msg, int64_t msg_num, uint8_t panic);
+
+extern "C" const char *DefineCpp(const char *name);
+extern "C" CHashDefineStr *DefineLoadCpp(const char *name, const char *text,
+                                         const uintptr_t *frame);
+extern "C" void DefinePrintCpp(const char *name, const char *src, int64_t argc,
+                               const uint64_t *argv);
+
+extern "C" int64_t DefineCntCpp(const char *name);
+extern "C" CHashDefineStr *DefineLstLoadCpp(const char *name, const char *list,
+                                            const uintptr_t *frame);
+extern "C" int64_t DefineMatchCpp(const uint8_t *needle, const char *name,
+                                  uint64_t flags);
+const char *DefineSub(int64_t index, const char *name, bool &defined);
+extern "C" const char *DefineSubCpp(int64_t index, const char *name);
+
+extern "C" uintptr_t Mem32DevAlloc(int64_t size,int64_t alignment);
+extern "C" void Mem32DevFree(uintptr_t base);
+extern "C" uintptr_t Mem64DevAlloc(const int64_t *pages1Gig);
+extern "C" void Mem64DevFree(uintptr_t base,int64_t pages1Gig);
+extern CDevGlbls dev;
+
+extern CDoc *sys_clip_doc;
+
+extern "C" uintptr_t fp_doc_put;
+
+extern "C" void BreakCpp();
+extern "C" void BreakHC();
+extern "C" bool BreakLockCpp(CTask *task);
+extern "C" bool BreakUnlockCpp(CTask *task);
+extern "C" void PutExceptCpp(uint8_t catch_it);
+extern "C" bool SysTryCpp(const CExcept *saved);
+extern "C" void SysUntryCpp();
+extern "C" void ThrowCpp(int64_t tag, uint8_t no_log, const uintptr_t *frame);
+
+extern "C" void DVDImageReadCpp(uint8_t dvd_drv_let,const char *out_name);
+extern "C" void DVDImageWriteCpp(uint8_t dvd_drv_let,const char *in_name,
+                                  int64_t media_type);
+
+extern "C" uint64_t FBlkReadCpp(CFile *f, uint8_t *buf, int64_t blk, int64_t cnt);
+extern "C" uint64_t FBlkWriteCpp(CFile *f, const uint8_t *buf, int64_t blk, int64_t cnt);
+extern "C" void FCloseCpp(CFile *f);
+CFile *FOpen(const char *filename,const char *flags,int64_t cnt,bool dvd_align);
+extern "C" CFile *FOpenCpp(const char *filename, const char *flags, int64_t cnt);
+extern "C" int64_t FSizeCpp(CFile *f);
+
+extern "C" uint64_t CdCpp(const char *name, uint8_t make_dirs);
+extern "C" int64_t DelCpp(const char *mask, uint8_t make_mask,
+                           uint8_t del_dir, uint8_t print_msg);
+extern "C" int64_t DirCpp(const char *mask, uint8_t full);
+extern "C" uint64_t DirMkCpp(const char *filename, int64_t entry_cnt);
+extern "C" uint64_t DrvCpp(uint8_t drv_let);
+extern "C" void DskChgCpp(uint8_t drv_let);
+extern "C" void HomeSetCpp(const char *dirname);
+
+extern "C" uint64_t DrvMapCpp(uint8_t drv_let,CDrv *dv);
+
+extern "C" CDirEntry *Cd2DirEntryCpp(CDirEntry *tmpde,const char *abs_name);
+extern "C" char *DirCurCpp(const CTask *task, void *mem_task);
+extern "C" char *DirFileCpp(const char *dirname,const char *name,
+                            const char *extension);
+char *DirNameAbs(const char *name, const CTask &task);
+extern "C" char *DirNameAbsCpp(const char *name);
+extern "C" CBlkDev *DrvIsWritableCpp(uint8_t drv_let,uint8_t except);
+extern "C" char *ExtChgCpp(const char *name, const char *ext);
+extern "C" char *ExtDftCpp(const char *name, const char *ext);
+const char *FileExtDot(const char *name);
+extern "C" char *FileExtDotCpp(char *src);
+extern "C" char *FileExtRemCpp(char *src,char *dst);
+char *FileNameAbs(const char *name, const CTask &task, uint64_t flags = 0);
+extern "C" char *FileNameAbsCpp(const char *name, uint64_t flags);
+bool FileNameChk(const char *name);
+extern "C" uint64_t FileNameChkCpp(const char *filename);
+bool FilesFindMatch(const char *name, const char *mask, uint64_t flags = 0);
+extern "C" uint64_t FilesFindMatchCpp(const char *name, const char *mask,
+                                      uint64_t flags);
+extern "C" uint64_t IsDirCpp(const char *name);
+extern "C" uint64_t IsDotCCpp(const char *filename);
+extern "C" uint64_t IsDotZCpp(const char *filename);
+extern "C" void PutDirLinkCpp(const char *name, const char *full_name);
+extern "C" void PutFileLinkCpp(const char *filename, const char *full_name,
+                               int64_t line, uint8_t plain_text);
+char *ToFileLine(const char *fl_file_line, int64_t &line);
+extern "C" void ToFileLineCpp(const char *fl_file_line, char **filename,
+                              int64_t *line);
+extern "C" char *ToggleZorNotZCpp(const char *name);
+char *ToggleZorNotZ(const char *name, CHeapCtrl *hc);
+
+extern "C" char *FileNameTmpTxtCpp();
+
+extern "C" void DirContextDelCpp(CDirContext *dirc, uint8_t restore);
+extern "C" CDirContext *DirContextNewCpp(const char *mask, uint8_t make_mask,
+                                         uint8_t make_dirs, uint8_t no_mask);
+extern "C" uint64_t DirNewCpp(CDrv *dv,const char *cur_dir,CDirEntry *entry,
+                              uint8_t free_old_chain);
+extern "C" uint64_t FileAttrCpp(const char *name,uint64_t attr);
+
+extern "C" CBlkDev *BlkDevChkCpp(CBlkDev *bd,uint8_t except);
+extern "C" void BlkDevDelCpp(CBlkDev *bd);
+extern "C" uint64_t BlkDevLockCpp(CBlkDev *bd);
+CBlkDev *BlkDevNextFreeSlot(uint8_t first_drv_let,uint32_t type);
+extern "C" CBlkDev *BlkDevNextFreeSlotCpp(uint8_t first_drv_let,int64_t type);
+extern "C" uint64_t BlkDevUnlockCpp(CBlkDev *bd,uint8_t rst);
+void BlkDevsRelease(bool can_yield);
+extern "C" void BlkDevsReleaseCpp();
+extern "C" uint64_t BlkReadCpp(CDrv *dv, uint8_t *buf, int64_t blk, int64_t count);
+extern "C" uint64_t BlkWriteCpp(CDrv *dv, const uint8_t *buf, int64_t blk, int64_t count);
+bool BlkWriteZero(CDrv &dv,uint64_t blk,uint64_t cnt,bool cache=false);
+extern "C" void BlkWriteZeroCpp(CDrv *dv, int64_t blk, int64_t cnt);
+extern "C" int64_t Clus2BlkCpp(CDrv *dv,int64_t c);
+extern "C" int64_t ClusAllocCpp(CDrv *dv,int64_t c,int64_t cnt,uint8_t contiguous);
+extern "C" int64_t ClusBlkReadCpp(CDrv *dv,uint8_t *buf,int64_t c,int64_t blks);
+extern "C" int64_t ClusBlkWriteCpp(CDrv *dv,const uint8_t *buf,int64_t c,int64_t blks);
+extern "C" int64_t ClusNumNextCpp(CDrv *dv,int64_t c,int64_t cnt);
+extern "C" int64_t ClusReadCpp(CDrv *dv,uint8_t *buf,int64_t c,int64_t cnt);
+extern "C" int64_t ClusWriteCpp(CDrv *dv,const uint8_t *buf,int64_t c,int64_t cnt);
+extern "C" uint64_t CopySingleCpp(const char *f1,const char *f2);
+extern "C" uint64_t Drv2LetCpp(CDrv *dv);
+extern "C" CDrv *DrvChkCpp(CDrv *dv,uint8_t except);
+extern "C" void DrvDelCpp(CDrv *dv);
+extern "C" uint64_t DrvLockCpp(CDrv *dv);
+extern "C" CDrv *DrvMakeFreeSlotCpp(uint8_t drv_let);
+extern "C" char *DrvModelNumCpp(uint8_t drv_let);
+uint8_t DrvNextFreeLet(uint8_t first_drv_let);
+extern "C" uint64_t DrvNextFreeLetCpp(uint8_t first_drv_let);
+extern "C" char *DrvSerialNumCpp(uint8_t drv_let);
+extern "C" uint64_t DrvTextAttrGetCpp(uint8_t drv_let);
+extern "C" uint64_t DrvUnlockCpp(CDrv *dv,uint8_t rst);
+void DrvsRelease(bool can_yield);
+extern "C" void DrvsReleaseCpp();
+extern "C" void FAT32FreeClusCpp(CDrv *dv,int64_t c);
+extern "C" CBlkDev *Let2BlkDevCpp(uint8_t drv_let,uint8_t except);
+extern "C" int64_t Let2BlkDevTypeCpp(uint8_t drv_let);
+extern "C" CDrv *Let2DrvCpp(uint8_t letter, uint8_t except);
+extern "C" uint64_t Let2LetCpp(uint8_t drv_let);
+bool Name2DirClus(const CDrv &dv, const char *path, size_t count, uint64_t &dir);
+bool Name2DirClus(const CDrv &dv,const char *path,size_t count,
+                   uint64_t &dir,uint64_t &parent);
+extern "C" uint64_t Name2DirClusCpp(CDrv *dv,const char *dirname);
+bool Name2ParentDirClus(const CDrv &dv, const char *path, size_t count,
+                        uint64_t &parent);
+extern "C" uint64_t Name2ParentDirClusCpp(CDrv *dv,const char *dirname);
+extern "C" void RedSeaFreeClusCpp(CDrv *dv,int64_t c,int64_t cnt);
+
+extern "C" void DirEntryDelCpp(CDirEntry *entry);
+extern "C" void DirEntryDel2Cpp(CDirEntry *entry);
+extern "C" void DirTreeDelCpp(CDirEntry *entry);
+extern "C" void DirTreeDel2Cpp(CDirEntry *entry);
+extern "C" uint64_t FileFindCpp(const char *name, CDirEntry *entry,
+                                uint64_t flags);
+uint8_t *FileRead(const CDrv &dv, const char *path, size_t &size,
+                  CHeapCtrl *hc);
+extern "C" uint8_t *FileReadCpp(const char *filename, size_t *out_size,
+                                uint64_t *out_attr);
+extern "C" uint64_t FileWriteCpp(const char *filename, const uint8_t *data,
+                                 uint64_t count, uint64_t date, uint64_t attr);
+
+extern "C" CDirEntry *FilesFindCpp(const char *mask, uint64_t flags);
+
+extern "C" CATARep *ATAIDDrvsCpp(CATARep *head,CATARep **_ata_drv,
+                                CATARep **_atapi_drv);
+extern "C" CBlkDev *ATAMountCpp(uint8_t first_drv_let,int64_t type,int64_t base0,
+                               int64_t base1,int64_t unit);
+bool ATAPIStartStop(CBlkDev &bd, bool start);
+extern "C" bool ATAPIStartStopCpp(CBlkDev *bd,uint64_t timeout,uint8_t start);
+extern "C" int64_t ATAProbeCpp(int64_t base0,int64_t base1,int64_t unit);
+uint32_t ATAProbe(const CBlkDev &bd);
+extern "C" void ATAReadBlksCpp(CBlkDev *bd,uint8_t *buf,int64_t blk,int64_t cnt);
+extern "C" void ATAWriteBlksCpp(CBlkDev *bd,uint8_t *buf,int64_t blk,int64_t cnt);
+extern "C" int64_t BlkDevAddCpp(CBlkDev *bd,int64_t prt_num,uint8_t whole_drv,
+                                uint8_t make_free);
+extern "C" void DskCacheInitCpp(int64_t size_in_U8s);
+extern "C" void DskCacheInvalidateCpp(CDrv *dv);
+extern "C" int64_t MountIDEAutoCpp();
+extern CBlkDevGlbls blkdev;
+
+extern "C" uintptr_t fp_set_std_palette;
+extern "C" char *Color2StrCpp(char *buf, uint32_t color);
+extern "C" uint64_t Str2ColorU16Cpp(const char *st);
+extern "C" uint64_t Str2ColorU32Cpp(char *st);
+
+void HashAdd(CHash *entry, CHashTable *table);
+extern "C" void HashAddCpp(CHash *entry,CHashTable *table);
+extern "C" void _HASH_ADD_AFTER();
+extern "C" CHash **HashBucketFindCpp(const char *name, CHashTable *table);
+CHash *HashFind(const char *name, CHashTable *table, uint32_t mask,
+                uint64_t instance = 1);
+extern "C" CHash *HashFindCpp(const char *name,CHashTable *table,
+                              uint32_t mask,uint64_t instance);
+CHash *HashSingleTableFind(const char *name, CHashTable *table, uint32_t mask,
+                           uint64_t instance = 1);
+extern "C" CHash *HashSingleTableFindCpp(const char *name,CHashTable *table,
+                                         uint32_t mask,uint64_t instance);
+extern "C" void _HASH_STR();
+CHashTable *HashTableNew(size_t size, CHeapCtrl *hc);
+extern "C" CHashTable *HashTableNewCpp(size_t size,void *mem_task);
+
+extern "C" int64_t FramePtrCpp(const char *name,CTask *task);
+extern "C" CHashGeneric *FramePtrAddCpp(const char *name,int64_t val,CTask *task);
+extern "C" int64_t FramePtrDelCpp(const char *name,CTask *task);
+extern "C" int64_t FramePtrSetCpp(const char *name,int64_t val,CTask *task);
+
 void HashDel(CHash *entry);
 extern "C" void HashDelCpp(CHash *entry);
+extern "C" CHashGeneric *HashGenericAddCpp(const char *name,int64_t type,
+                                           int64_t u0,int64_t u1,int64_t u2,
+                                           CTask *task);
+extern "C" CHashGeneric *HashPublicCpp(const char *st, uint64_t mask,
+                                       uint8_t val);
+extern "C" uint64_t HashRemDelCpp(CHash *entry,CHashTable *table,
+                                  uint64_t instance);
+extern "C" void HashTableDelCpp(CHashTable *table);
+extern "C" int64_t HashTablePurgeCpp(CHashTable *table);
+extern "C" int64_t HashTypeNumCpp(const CHash *entry);
+extern "C" uint64_t HashValCpp(const CHash *entry);
+extern "C" void SysSymImportsResolveCpp(const char *name, int64_t);
+
+extern "C" int64_t HashLstAddCpp(const char *lst,int64_t type,CHashTable *table);
+
+extern "C" int64_t HashDefineLstAddCpp(const char *dname,int64_t type,
+                                       CHashTable *table);
+
+extern "C" void HelpCpp();
+
+extern "C" void DrvRepCpp();
+
+extern "C" CATARep *ATARepFindCpp(CATARep *head,int64_t needle_num);
+extern "C" uint64_t DrvEnableCpp(uint8_t drv_let,uint8_t val);
+
+extern "C" void FmtCpp(uint8_t drv_let, uint8_t quick, uint8_t confirm, int64_t type);
+
+extern "C" int64_t Scale2Mem(int64_t min,int64_t max,int64_t limit);
+
+extern "C" void AdamErrCpp(const char *fmt, int64_t argc, const uint64_t *argv);
+extern "C" void AdamLogCpp(const char *fmt, int64_t argc, const uint64_t *argv);
+extern "C" uint64_t ExeCmdLineCpp(CCmpCtrl *cc);
+extern "C" void JobDelCpp(CJob *job);
+extern "C" int64_t JobsHndlrCpp(uint64_t run_flags, CTask *task);
+extern "C" [[noreturn]] void SrvCmdLineCpp(int64_t);
+extern "C" [[noreturn]] void SrvTaskContCpp();
+extern "C" CJob *TaskExeCpp(CTask *srv,CTask *master,const char *data,int64_t flags);
+extern "C" void TaskRstAwaitingMsgCpp(CTask *task);
+void UserTaskCont();
+
+extern "C" int64_t AdamCpp(const char *fmt,int64_t argc,const uint64_t *argv);
+extern "C" int64_t PopUpCpp(const char *src,CTask *parent,CTask **popup_task);
+extern "C" int64_t PopUpPrintCpp(const char *fmt, int64_t argc,
+                                  const uint64_t *argv);
+
+extern "C" int64_t JobResGetCpp(CJob *rqst);
+extern "C" uint64_t JobResScanCpp(CJob *rqst, int64_t *res);
+
+extern "C" CJob *TaskTextCpp(CTask *srv,CTask *master,const char *data,int64_t flags);
+
+// Takes ownership of text.
+void In(char *text);
+extern "C" void InCpp(const char *fmt, int64_t argc, const uint64_t *argv);
+extern "C" void InFileCpp(const char *filename);
+bool InStrChecked(char *src);
+// Takes ownership of src.
+void InStr(char *src);
+extern "C" void InStrCpp(const char *fmt, int64_t argc, const uint64_t *argv);
+bool XTalk(CTask *task, const char *fmt, int64_t argc, const uint64_t *argv);
+extern "C" void XTalkCpp(CTask *task, const char *fmt, int64_t argc,
+                         const uint64_t *argv);
+extern "C" void XTalkStrCpp(CTask *task, const char *fmt, int64_t argc,
+                            const uint64_t *argv);
+extern "C" void XTalkStrWaitCpp(CTask *task, const char *fmt, int64_t argc,
+                                const uint64_t *argv);
+extern "C" void XTalkWaitCpp(CTask *task, const char *fmt, int64_t argc,
+                             const uint64_t *argv);
+
+extern "C" void MsgCpp(int64_t msg_code, int64_t arg1, int64_t arg2, int64_t flags);
+extern "C" void PostMsgCpp(CTask *task,int64_t code,int64_t arg1,int64_t arg2,int64_t flags);
+extern "C" void PostMsgWaitCpp(CTask *task, int64_t msg_code, int64_t arg1,
+                               int64_t arg2, int64_t flags);
+extern "C" CJob *TaskMsgCpp(CTask *srv, CTask *master, int64_t code,
+                           int64_t arg1, int64_t arg2, int64_t flags);
+
+extern "C" void CtrlAltCBSetCpp(uint8_t ch, uintptr_t hndlr, const char *no_shift,
+                                const char *shift, uint8_t in_irq);
+extern "C" void KeyDescSetCpp(const char *fmt, int64_t argc,
+                              const uint64_t *argv, const uintptr_t *frame);
+extern "C" CKeyDevEntry *KeyDevAddCpp(uintptr_t put_key, uintptr_t put_s,
+                                     int64_t priority, uint8_t key_descs);
+extern "C" void KeyDevRemCpp(CKeyDevEntry *entry);
+extern "C" CKeyDevGlbls keydev;
+extern CJob sys_macro_head;
+extern CTask *sys_macro_task;
+
+extern "C" uintptr_t fp_getstr2;
+extern "C" uint64_t AreYouSureCpp();
+extern "C" int64_t GetCharCpp(int64_t *scan_code, uint8_t echo, uint8_t raw_cursor);
+extern "C" int64_t GetKeyCpp(int64_t *sc, uint8_t echo, uint8_t raw_cursor);
+extern "C" int64_t GetSCpp(char *buf, int64_t size, uint8_t allow_ext);
+extern "C" char *GetStrCpp(const char *msg, const char *dft, int64_t flags);
+bool KbdInit(bool reset=false);
+extern "C" void KbdInitCpp();
+extern "C" int64_t KbdMsEvtTimeCpp();
+extern "C" void KbdMsHndlr(bool poll_kbd, bool poll_ms);
+bool KbdMsInit(bool reset=false);
+extern "C" void KbdMsInitCpp();
+extern "C" int64_t KbdMsgsQue();
+extern "C" void KbdTypeMaticCpp(uint8_t delay);
+extern "C" bool MsHardDrvrInstall(int64_t dummy=0);
+extern "C" int64_t PressAKeyCpp();
+extern "C" int64_t ScanCharCpp();
+extern "C" uint64_t ScanKeyCpp(int64_t *ch, int64_t *scan_code, uint8_t echo);
+extern "C" uint64_t YorNCpp();
+extern CKbdStateGlbls kbd;
+
+extern "C" void CeilI64HC();
+extern "C" uint64_t CeilU64Cpp(uint64_t num, uint64_t to);
+extern "C" uint64_t ClampCpp(uint64_t d, uint64_t lo, uint64_t hi);
+extern "C" void FloorI64HC();
+extern "C" void FloorU64HC();
+extern "C" void MaxHC();
+extern "C" void MinHC();
+extern "C" uint64_t Pow10I64Cpp(int64_t exponent);
+extern "C" uint64_t RandCpp();
+extern "C" int64_t RandI16Cpp();
+extern "C" int64_t RandI32Cpp();
+extern "C" int64_t RandI64Cpp();
+extern "C" uint64_t RandU16Cpp();
+extern "C" uint64_t RandU32Cpp();
+extern "C" uint64_t RandU64Cpp();
+extern "C" void RoundI64HC();
+extern "C" int64_t SeedCpp(int64_t seed, CTask *task);
+
+extern "C" uint8_t *ACAllocCpp(size_t size);
+extern "C" uint8_t *ACAllocOrThrowCpp(size_t size);
+extern "C" uint8_t *AMAllocOrThrowCpp(size_t size,const uintptr_t *frame);
+extern "C" uint8_t *AMAllocIdentCpp(const void *src,const uintptr_t *frame);
+
+extern "C" void BlkPoolAddCpp(CBlkPool *bp,CMemBlk *m,int64_t pags);
+extern "C" void BlkPoolInitCpp(CBlkPool *bp,int64_t pags);
+extern "C" CMemBlk *MemPagAllocCpp(int64_t pags,CBlkPool *bp);
+extern "C" void MemPagFree(CMemBlk *blk,CBlkPool *bp);
+
+extern "C" uint8_t *CAllocCpp(size_t size, void *mem_task);
+uint8_t *CAlloc(size_t size, CHeapCtrl *hc);
+extern "C" uint8_t *CAllocAlignedCpp(size_t size,size_t alignment,void *mem_task,
+                                      int64_t misalignment,const uintptr_t *frame);
+void Free(void *ptr);
+extern "C" void FreeCpp(void *ptr,const uintptr_t *frame);
+extern "C" uint8_t *MAllocCpp(size_t size, void *mem_task);
+uint8_t *MAlloc(size_t size, CHeapCtrl *hc);
+uint8_t *MAllocAligned(size_t size, size_t alignment, CHeapCtrl *hc,
+                       int64_t misalignment = 0);
+extern "C" uint8_t *MAllocAlignedCpp(size_t size,size_t alignment,void *mem_task,
+                                      int64_t misalignment,const uintptr_t *frame);
+extern "C" uint8_t *MAllocIdentCpp(const void *src, void *mem_task);
+extern "C" CHeapCtrl *MHeapCtrlCpp(const void *ptr);
+size_t MSize(const void *ptr);
+size_t MSize2(const void *ptr);
+
+extern "C" void HeapCtrlDel(CHeapCtrl *hc);
+CHeapCtrl *HeapCtrlInit(CTask *task, CBlkPool *bp);
+extern "C" CHeapCtrl *HeapCtrlInitCpp(CHeapCtrl *hc,CTask *task,CBlkPool *bp);
+
+extern "C" uint64_t *MemPageTable(uintptr_t addr);
+
+extern "C" int64_t FlushMsgsCpp(CTask *task);
+extern "C" int64_t GetMsgCpp(int64_t *arg1, int64_t *arg2, uint64_t mask,
+                             CTask *task);
+extern "C" void InputFilterTaskHC();
+extern "C" void InputFilterTaskCpp();
+extern "C" int64_t ScanMsgCpp(int64_t *arg1, int64_t *arg2, uint64_t mask,
+                              CTask *task);
+
+extern "C" int64_t EndianI64Cpp(int64_t d);
+extern "C" uint64_t EndianU16Cpp(uint16_t d);
+extern "C" uint64_t EndianU32Cpp(uint32_t d);
+void QSortNative(void *base, int64_t count, size_t width,
+                 int64_t (*compare)(const void *, const void *));
+extern "C" void QSortCpp(uint8_t *base, int64_t count, size_t width,
+                         uintptr_t compare);
+void QSortI64Native(int64_t *base, int64_t count,
+                    int64_t (*compare)(int64_t, int64_t));
+extern "C" void QSortI64Cpp(int64_t *base, int64_t count, uintptr_t compare);
+extern uint64_t sys_os_version;
 
 extern "C" void ProgressBarsRstHC();
+
+extern "C" void GridInitCpp();
+extern "C" void MsSetCpp(int64_t x, int64_t y, int64_t z, int64_t l, int64_t r);
+extern CMsStateGlbls ms;
+extern CGridGlbls ms_grid;
+extern CMsHardStateGlbls ms_hard;
+extern CMsHardStateGlbls ms_hard_last;
+extern CMsStateGlbls ms_last;
+
+extern "C" void MsInit();
+extern "C" void MsUpdate(int64_t x, int64_t y, int64_t z, uint8_t l, uint8_t r);
+
+extern "C" void Core0StartMP();
+extern "C" [[noreturn]] void CoreAPSethTaskCpp();
+extern "C" void MPInt(uint8_t num, int64_t cpu_num);
+extern "C" void MPIntAll(uint8_t num);
+extern "C" void MPNMInt();
+CTask *SpawnQue(uintptr_t fp_start_addr,uint8_t *data,const char *name,
+                int64_t target_cpu,CTask *parent,int64_t stk_size,uint64_t flags,bool holyc);
+extern "C" CTask *SpawnQueCpp(uintptr_t fp_start_addr,uint8_t *data,
+                              const char *name,int64_t target_cpu,CTask *parent,
+                              int64_t stk_size,uint64_t flags);
+
+extern "C" void MPHalt();
+
+extern "C" CJob *JobQueCpp(uintptr_t addr, uint8_t *data, int64_t target_cpu,
+                           int64_t flags, int64_t job_code, const char *aux_str,
+                           int64_t aux1, int64_t aux2);
+
+extern "C" int64_t PCIClassFind(int64_t class_code,int64_t n);
+extern "C" uint16_t PCIReadU16(int64_t bus,int64_t dev,int64_t fun,int64_t rg);
+extern "C" uint32_t PCIReadU32(int64_t bus,int64_t dev,int64_t fun,int64_t rg);
+extern "C" uint8_t PCIReadU8(int64_t bus,int64_t dev,int64_t fun,int64_t rg);
+extern "C" void PCIWriteU16(int64_t bus,int64_t dev,int64_t fun,int64_t rg,int64_t val);
+extern "C" void PCIWriteU32(int64_t bus,int64_t dev,int64_t fun,int64_t rg,int64_t val);
+extern "C" void PCIWriteU8(int64_t bus,int64_t dev,int64_t fun,int64_t rg,int64_t val);
+extern "C" uint32_t SYS_PCIBIOS_SERVICE_DIR;
+extern "C" uint32_t SYS_PCI_SERVICES;
+
+extern "C" int64_t ATARepCpp(uint8_t pmt,uint8_t just_ide,CATARep **_head);
+
+extern "C" uint8_t *IntEntryGet(int64_t irq);
+extern "C" uint8_t *IntEntrySet(int64_t irq, void (*handler)(), int64_t type = 0xE,
+                                int64_t dpl = 0);
+
+extern "C" uint64_t ScrnCastCpp(uint8_t val, uint8_t just_audio,
+                                const char *print_fmt);
+extern CScrnCastGlbls scrncast;
+
+extern "C" void BeepCpp(int8_t ona, uint8_t busy);
+extern "C" uint64_t Freq2OnaCpp(uint64_t freq);
+extern "C" uint64_t IsMuteCpp();
+extern "C" uint64_t MuteCpp(uint8_t val);
+extern "C" uint64_t Ona2FreqCpp(int8_t ona);
+extern "C" void SndCpp(int8_t ona);
+extern "C" void SndRstCpp();
+
+extern "C" int64_t BirthWaitCpp(CTask **_task,int64_t task_num);
+extern "C" void DeathWaitCpp(CTask **_task,uint8_t send_exit=false);
+extern "C" [[noreturn]] void Exit();
+extern "C" void ExitCpp();
+extern "C" uint64_t IsSuspendedCpp(CTask *task);
+bool KillTask(CTask *task, bool wait = true);
+extern "C" uint64_t KillCpp(CTask *task, uint8_t wait, uint8_t just_break);
+extern "C" uint64_t SuspendCpp(CTask *task, uint8_t state);
+extern "C" [[noreturn]] void _TASK_CONTEXT_RESTORE();
+extern "C" void _TASK_END_NOW();
+extern "C" void TaskKillDying();
+extern "C" void TaskQueInsCpp(CTask *task, CTask *pred);
+extern "C" void TaskQueRemCpp(CTask *task);
+extern "C" uint64_t TaskValidateCpp(CTask *task);
+extern "C" void TaskWaitCpp(CTask *task, uint8_t cmd_line_pmt);
+extern "C" CTask *UserCpp(const char *fmt, int64_t argc, const uint64_t *argv);
+extern "C" void UserCmdLineCpp(int64_t);
+extern "C" void _YIELD();
+extern CTask *adam_task;
+extern int64_t sys_num_spawned_tasks;
+extern CTask *sys_winmgr_task,*sys_task_being_scrn_updated;
+
+extern "C" void BusyCpp(int64_t microseconds);
+
+inline void PortNop()
+{
+  InU8(0x21);
+}
+
+extern "C" void PortNopCpp();
+extern "C" int64_t TimeCal();
+
+extern "C" void SleepCpp(int64_t ms);
+extern "C" void SleepUntilCpp(int64_t wake_jiffy);
+
+extern "C" uintptr_t fp_update_ctrls;
+extern "C" void TSSBusy(int64_t tr,uint8_t val);
+extern "C" void TaskDerivedValsUpdateCpp(CTask *task, uint8_t update_z_buf);
+extern "C" void WinDerivedValsUpdate(CTask *task);
+
+extern "C" CTask *SpawnCpp(uintptr_t fp_start_addr, uint8_t *data,
+                          const char *task_name, int64_t target_cpu,
+                          CTask *parent, int64_t stk_size, uint64_t flags);
+extern "C" CTask *SpawnGuest(uintptr_t fp_start_addr,uint8_t *data,const char *name,
+                             int64_t target_cpu,CTask *parent,int64_t stk_size,uint64_t flags);
+
+extern CCntsGlbls cnts;
+
+void Date2Struct(CDateStruct &ds, CDate cdt);
+extern "C" void Date2StructCpp(CDateStruct *ds, uint64_t bits);
+extern "C" char *MPrintDateCpp(CDate cdt);
+extern "C" char *MPrintTimeCpp(CDate cdt);
+uint64_t Now();
+extern "C" uint64_t NowCpp();
+CDate Struct2Date(const CDateStruct &ds);
+extern "C" uint64_t Struct2DateCpp(const CDateStruct *ds);
+extern CDate local_time_offset;
+
+int64_t DayOfWeek(int64_t date);
+extern "C" int64_t DayOfWeekCpp(int64_t day);
+int64_t FirstDayOfMon(int64_t date);
+extern "C" int64_t FirstDayOfMonCpp(int64_t day);
+int64_t FirstDayOfYear(int64_t date);
+extern "C" int64_t FirstDayOfYearCpp(int64_t day);
+int64_t LastDayOfMon(int64_t date);
+extern "C" int64_t LastDayOfMonCpp(int64_t day);
+int64_t LastDayOfYear(int64_t date);
+extern "C" int64_t LastDayOfYearCpp(int64_t day);
+int64_t YearStartDate(int64_t year);
+extern "C" int64_t YearStartDateCpp(int64_t year);
+extern uint16_t mon_start_days1[12];
+extern uint16_t mon_start_days2[12];
+
+extern "C" uint64_t HPET();
+
+extern "C" uint64_t SysTimerRead();
+
+extern "C" uint64_t BlinkCpp(uint64_t hz);
+extern "C" uint64_t tSCpp();
+
+extern "C" bool WinInside(int64_t x,int64_t y,CTask *task,int64_t border);

@@ -1,10 +1,6 @@
 #include "../KernelB.UHPP"
 #include "../../Adam/Opt/Boot/DskISORedSea.UHPP"
 
-extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
-extern "C" void PrintErrCpp(const char *fmt, int64_t argc, const uint64_t *argv,
-                             const uintptr_t *frame);
-
 extern "C" void RedSeaFreeFreeLstCpp(CDrv *dv)
 {
   const bool unlock=DrvLockCpp(dv);

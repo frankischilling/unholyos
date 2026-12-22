@@ -2,8 +2,6 @@
 #include "KUSBVideo.UHPP"
 #include "KUSBW541.UHPP"
 
-extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);
-
 // W541 integrated high-speed UVC camera. One slot, control endpoint and
 // isochronous IN endpoint. xHCI sections 4.3, 4.8, 6.2 and 6.4.
 namespace {

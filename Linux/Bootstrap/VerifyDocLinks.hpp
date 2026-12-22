@@ -2,6 +2,7 @@
 
 #include "../../Adam/DolDoc/DocLinkIndex.UHPP"
 #include "RandomEntry.hpp"
+#include "VerifyKernelC.hpp"
 #include <charconv>
 #include <sstream>
 
@@ -39,6 +40,7 @@ static void VerifyDocLinks(const CFiles &dvd)
     auto data=Expand(path,FindFile(dvd,path));
     return std::string(data.begin(),std::find(data.begin(),data.end(),0));
   };
+  VerifyKernelC(text("Kernel/KernelC.HH"),text("Kernel/KernelC.UHPP"));
   std::map<std::string,std::vector<std::string>> sources;
   auto check=[&](const std::string &target,const std::string &needle,bool indexed=false) {
     const auto comma=target.rfind(',');
@@ -535,7 +537,7 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "TestExcept\tKernel/KExcept.asm,15",
                            "TakeExcept\tKernel/KExcept.asm,20",
                            "SaveExceptRegs\tKernel/KExcept.asm,26",
-                           "throw\tKernel/KExcept.UCPP,131",
+                           "throw\tKernel/KExcept.UCPP,129",
                            "CMP_TEMPLATES\tCompiler/Templates.asm,6",
                            "CallStkGrow\tKernel/KTask.asm,55",
                            "RandI16\tKernel/KMathB.asm,122",
@@ -562,8 +564,8 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "TEXT_COLS\tAdam/Gr/GrGlbls.HC,54",
                            "ST_RAINBOW_10\tAdam/Gr/GrPalette.HC,5",
                            "ST_SPRITE_ELEM_CODES\tAdam/Gr/GrInitA.HC,13",
-                           "ST_OFF_ON\tKernel/KDefine.UCPP,175",
-                           "ST_DAYS_OF_WEEK\tKernel/KDefine.UCPP,186",
+                           "ST_OFF_ON\tKernel/KDefine.UCPP,172",
+                           "ST_DAYS_OF_WEEK\tKernel/KDefine.UCPP,183",
                            "ST_ARG_TYPES\tCompiler/CInit.UCPP,839",
                            "ST_DOC_FLAGS\tAdam/DolDoc/DocInit.UCPP,22",
                            "BibleInit\tAdam/God/GodBible.UCPP,8",
@@ -600,7 +602,7 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "sys_code_bp\tKernel/KernelB.HH,190",
                            "sys_data_bp\tKernel/KernelB.HH,191",
                            "sys_focus_task\tKernel/KernelB.HH,200",
-                           "InputFilterTask\tKernel/SerialDev/Message.UCPP,6",
+                           "InputFilterTask\tKernel/SerialDev/Message.UCPP,4",
                            "Bsf\tKernel/KernelB.HH,10",
                            "Bsr\tKernel/KernelB.HH,12",
                            "Bt\tKernel/KernelB.HH,14",

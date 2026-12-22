@@ -1,9 +1,6 @@
 #include "../KernelB.UHPP"
 #include "DskAddDev.UHPP"
 
-extern "C" void ATAReadBlksCpp(CBlkDev *bd,uint8_t *buf,int64_t blk,int64_t cnt);
-extern "C" void ATAWriteBlksCpp(CBlkDev *bd,uint8_t *buf,int64_t blk,int64_t cnt);
-
 // DskFmt.HC counts drives from first_drv_let. Unlike prt_num, this
 // count skips the links between extended partition tables.
 extern "C" bool DrvTypeSetCpp(uint8_t drv_let,int64_t type)

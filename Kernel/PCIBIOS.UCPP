@@ -2,8 +2,6 @@
 #include "BootEFI.UHPP"
 #include "PCIBIOS.UHPP"
 
-extern "C" bool FarCall32(uint32_t entry);
-
 static uint64_t PCILock()
 {
   auto flags=GetRFlags();

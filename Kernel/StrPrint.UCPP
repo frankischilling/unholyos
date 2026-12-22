@@ -1,6 +1,5 @@
 #include "KernelB.UHPP"
 
-extern "C" uint8_t *FileReadCpp(const char *path, size_t *size, uint64_t *attr);
 extern "C" uint8_t *DocSaveNoCursorCpp(CDoc *doc);
 extern "C" uint64_t F64MulBits(uint64_t a, uint64_t b);
 extern "C" uint64_t F64DivBits(uint64_t a, uint64_t b);

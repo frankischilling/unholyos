@@ -8,7 +8,6 @@
 #include "../BootEFI.UHPP"
 #include "../../Adam/DolDoc/DolDoc.UHPP"
 
-extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);
 extern "C" void WebCamWindowTaskHC(),WebCamWindowEndHC();
 
 // Extend Terry A. Davis's Sup1CodeScraps/KUSB.HC for boot HID devices

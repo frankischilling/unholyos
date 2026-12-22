@@ -16,9 +16,7 @@ uint64_t mp_cnt_initial = 1, mp_cnt_lock = 1;
 uint32_t mp_admission_closed;
 CCPU *mp_start_limit;
 void CoreAPSethInitHC(), CoreAPSethTaskHC();
-void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 [[noreturn]] void SysHlt();
-[[noreturn]] void _TASK_CONTEXT_RESTORE();
 }
 
 static volatile uint32_t &LAPIC(uint32_t reg)

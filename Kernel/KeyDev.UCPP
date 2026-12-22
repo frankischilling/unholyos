@@ -31,7 +31,6 @@ extern "C" void KDInputFilterPutKeyHC(), KDInputFilterPutSHC(),
                 KDRawPutKeyHC(), KDRawPutSHC();
 extern "C" void CtrlAltCHC(), CtrlAltDHC(), CtrlAltFHC(), CtrlAltMHC(),
                 CtrlAltNHC(), CtrlAltTHC(), CtrlAltVHC(), CtrlAltXHC();
-extern "C" uint64_t BptSCpp(uint8_t *addr, CTask *task, uint8_t live);
 
 static uint64_t keydev_changes;
 

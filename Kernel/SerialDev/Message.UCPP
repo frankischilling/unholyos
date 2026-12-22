@@ -1,8 +1,6 @@
 #include "../KernelB.UHPP"
 #include "../../Compiler/CompilerA.UHPP"
 
-extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
-
 extern "C" void InputFilterTaskCpp()
 {
   auto *task = CurrentTask();

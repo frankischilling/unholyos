@@ -1,8 +1,5 @@
 #include "KernelB.UHPP"
 
-extern "C" int64_t LstMatchCpp(const uint8_t *needle, const uint8_t *list,
-                               uint64_t flags);
-
 // HolyC stops at the failing allocation. Native initializers still release
 // incomplete definitions and report failure to their caller.
 static CHashDefineStr *DefineFailed(CHashDefineStr *entry,bool holyc)

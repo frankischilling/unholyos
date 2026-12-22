@@ -1,9 +1,6 @@
 #include "../KernelB.UHPP"
 
 constexpr uint32_t FAT32_EOC=0x0FFFFFF8, FAT32_RESERVED=0x0FFFFFF0;
-extern "C" uint64_t RandU32Cpp();
-extern "C" void PrintErrCpp(const char *fmt,int64_t argc,const uint64_t *argv,
-                            const uintptr_t *frame);
 
 static void CDate2Dos(uint16_t *t,uint16_t *d,uint64_t cdt,bool clamp)
 {
@@ -1878,8 +1875,6 @@ bool FAT32StreamExtent(const CFile &f,uint64_t end)
          end<=(uint64_t(f.de.size)+BLK_SIZE-1)/BLK_SIZE &&
          end<=(limit-c)*dv.spc;
 }
-
-extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);
 
 int64_t FAT32FilesDel(CDrv &dv,const char *cur_dir,const char *mask,uint64_t flags,
                       bool del_dir,bool print_msg,uint64_t *error)

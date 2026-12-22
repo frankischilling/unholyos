@@ -538,6 +538,12 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:CMem32Insert","Kernel/Mem/MemPhysical.UCPP");
   verify_source("MN:DocSource","Adam/DolDoc/DocSource.UHPP");
   verify_source("MN:CBlkResult","Kernel/KernelB.UHPP");
+  for (const char *name:{"Char2ScanCodeCpp","HashSingleTableFindCpp","MAllocCpp",
+                         "TaskWaitCpp","SYS_PCIBIOS_SERVICE_DIR","_TASK_CONTEXT_RESTORE"})
+    verify_source(std::string("FF:::/Kernel/KernelC.UHPP,")+name,"Kernel/KernelC.UHPP");
+  verify_source("FF:::/Kernel/KernelC.HH,TaskWait(","Kernel/KernelC.HH.Z");
+  verify_source("FF:::/Kernel/KernelC.UHPP,inline void PortNop(","Kernel/KernelC.UHPP");
+  verify_source("MN:PortNopCpp","Kernel/KMisc.UCPP");
   verify_source("MN:ICAssignCpp","Compiler/BackC.UCPP");
   verify_source("MN:ICAssignHC","Compiler/BackC.asm");
   for (const char *name:{"ICFPointer","ICFLoadPointer","ICFPointerAssign","ICFUpdate","ICFOpEquCpp"})
