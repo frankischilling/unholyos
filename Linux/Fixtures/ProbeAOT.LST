@@ -11,6 +11,7 @@ RegCallerProbe
 RegisterAllocationNativeProbe
 ImmediateUpdateProbe
 OperandUpdateProbe
+IndexedUpdateProbe
 
 AddressFoldAOTProbe
 PointerOrderAOTProbe

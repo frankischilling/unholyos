@@ -463,6 +463,19 @@ bool ICCmpAndBranch(CCodeOut &out,const CIntermediateCode *code,
   return true;
 }
 
+static void ICRegIncDec(CCodeOut &out,const CIntermediateCode &node,uint8_t reg)
+{
+  const bool dec=node.code==IC__MM || node.code==IC_MM_;
+  if (node.data==1)
+    out.Bytes(0x48|(reg>=8?1:0),0xFF,0xC0|(dec?8:0)|(reg&7));
+  else {
+    // ICPreIncDec and ICPostIncDec use ICAddSubEctImm for scaled pointers.
+    // A decrement is ADD with a negative immediate, including its flags.
+    const COptRhs rhs{COptRhsKind::Imm32,dec?-int32_t(node.data):int32_t(node.data)};
+    out.Instruction(ICBinaryRhs(IC_ADD,rhs,reg));
+  }
+}
+
 bool ICTestAndBranch(CCodeOut &out,const CIntermediateCode *code,
                      CIntermediateCode &branch,const CIntermediateCode &condition)
 {
@@ -476,7 +489,7 @@ bool ICTestAndBranch(CCodeOut &out,const CIntermediateCode *code,
     if (target.local_reg) {
       if (!ICDirectIncDec(code,condition))
         return false;
-      ICRegIncDec(out,condition,target.local_reg,false,false);
+      ICRegIncDec(out,condition,target.local_reg);
     } else if (!ICAddSubEctImm(out,code,target,IC_SUB,condition.data,condition.locked))
       return false;
   } else if (const auto reg=ICLocalReg(condition))
@@ -630,22 +643,6 @@ bool ICDirectIncDec(const CIntermediateCode *code,const CIntermediateCode &node)
          (!node.locked || !code[node.left].local_reg) &&
          IsInt(node.type) && (node.data==1 ||
          (node.data>1 && node.data<=INT32_MAX && TypeSize(node.type)==8));
-}
-
-void ICRegIncDec(CCodeOut &out,const CIntermediateCode &node,uint8_t reg,
-                 bool read_old,bool read_new)
-{
-  const bool dec=node.code==IC__MM || node.code==IC_MM_;
-  if (read_old) out.LocalLoad(reg);
-  if (node.data==1)
-    out.Bytes(0x48|(reg>=8?1:0),0xFF,0xC0|(dec?8:0)|(reg&7));
-  else {
-    // ICPreIncDec and ICPostIncDec use ICAddSubEctImm for scaled pointers.
-    // A decrement is ADD with a negative immediate, including its flags.
-    const COptRhs rhs{COptRhsKind::Imm32,dec?-int32_t(node.data):int32_t(node.data)};
-    out.Instruction(ICBinaryRhs(IC_ADD,rhs,reg));
-  }
-  if (read_new) out.LocalLoad(reg);
 }
 
 uint8_t ICBitEquGroup(CICode op,uint64_t value,uint8_t &bit)
@@ -802,7 +799,7 @@ bool EmitBitOp(CCodeOut &out,const CIntermediateCode *code,
 
 bool EmitDirectIncDec(CCodeOut &out,const CIntermediateCode *code,
                       const CIntermediateCode &node,unsigned depth,
-                      unsigned slots,bool result)
+                      unsigned slots,bool result,uint8_t dst)
 {
   CCodeOut::CSourceLine line(out,node.line_num);
   const auto &target=code[node.left];
@@ -812,7 +809,9 @@ bool EmitDirectIncDec(CCodeOut &out,const CIntermediateCode *code,
   const bool read_new=result && !postfix;
 
   if (const auto reg=target.local_reg) {
-    ICRegIncDec(out,node,reg,read_old,read_new);
+    if (read_old) out.LocalMove(dst,reg);
+    ICRegIncDec(out,node,reg);
+    if (read_new) out.LocalMove(dst,reg);
     return !out.failed;
   }
 
@@ -829,7 +828,7 @@ bool EmitDirectIncDec(CCodeOut &out,const CIntermediateCode *code,
     if (read_old) out.LocalMove(1,0);
     mem={{uint8_t(read_old),16,0,0},nullptr};
   }
-  if (read_old) ICBranchMemOp(out,CMemOp::Load,target.type,mem);
+  if (read_old) ICBranchMemOp(out,CMemOp::Load,target.type,mem,dst);
   if (node.locked) out.Bytes(0xF0);
   if (!suffix)
     ICBranchMemOp(out,CMemOp::IncDec,target.type,mem,dec);
@@ -838,7 +837,7 @@ bool EmitDirectIncDec(CCodeOut &out,const CIntermediateCode *code,
                   target.type,mem,0,suffix);
     out.Immediate(delta,suffix);
   }
-  if (read_new) ICBranchMemOp(out,CMemOp::Load,target.type,mem);
+  if (read_new) ICBranchMemOp(out,CMemOp::Load,target.type,mem,dst);
   return !out.failed;
 }
 
@@ -869,7 +868,7 @@ bool ICAssignPostIncDec(CCodeOut &out,const CIntermediateCode *code,
         ICBranchMemOp(out,CMemOp::Load,RT_I64,mem,base);
       ICStoreOperand(out,target.type,base,value,used);
       if (reg)
-        ICRegIncDec(out,address,reg,false,false);
+        ICRegIncDec(out,address,reg);
       else if (address.data==1)
         ICBranchMemOp(out,CMemOp::IncDec,RT_I64,mem,!inc);
       else {

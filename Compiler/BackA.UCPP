@@ -800,8 +800,89 @@ void ICPointerUpdate(CCodeOut &out,CICode op,CRawType type,uint8_t ptr,bool used
     out.LocalLoad(result);
 }
 
+static bool ICByValAddress(const CBranchMemory &mem)
+{
+  return mem.symbol || mem.address.base==5 || mem.address.index!=16 || mem.address.disp;
+}
+
+// OptIC4 leaves a folded displacement or SIB in the update itself. Read
+// those registers after the right operand. Only a computed pointer needs
+// to survive evaluation on the stack.
+static bool ICUpdateOperands(CCodeOut &out,const CIntermediateCode *code,
+                             const CIntermediateCode &node,unsigned depth,
+                             unsigned stack_slots,CICode op,bool immediate,
+                             CBranchMemory &mem)
+{
+  const auto &dst=code[node.left];
+  const CIntOperand rhs(out,code,node.right);
+  const bool direct=ICLocalReg(dst) || ICBranchMemory(out,code,dst,mem);
+  const auto &addr=dst.address;
+  const auto base=addr.valid?addr.base:dst.left;
+  CBranchMemory pointer{};
+  const bool bare=!direct && base<node.left && addr.index==NO_IC && !addr.disp &&
+                  TypeSize(code[base].type)==8 && !code[base].locked;
+  const bool load=bare && ICBranchMemory(out,code,code[base],pointer);
+  const bool step=bare && ICDirectIncDec(code,code[base]) &&
+                  (rhs.ready || rhs.node.code==IC_GET_RAX);
+  const bool save=!direct && !load && !step;
+  if (step) {
+    // OptPass6 gives the first argument R8 when the other is folded.
+    if (!EmitDirectIncDec(out,code,code[base],depth+1,stack_slots,true,8))
+      return false;
+  } else if (save) {
+    if (!EmitAddress(out,code,dst,CMemOp::Lea,depth+1,stack_slots))
+      return false;
+    out.PushReg(0);
+  }
+  if (!immediate) {
+    const uint8_t reg=op==IC_MUL?0:1;
+    if (rhs.ready)
+      rhs.Load(out,reg);
+    else {
+      if (!EmitValue(out,code,node.right,depth+1,stack_slots+save,rhs.node.type))
+        return false;
+      out.LocalMove(reg,0);
+    }
+  }
+  if (!direct || (!ICLocalReg(dst) && !ICByValAddress(mem))) {
+    // MUL leaves its high half in RDX. DIV needs both RAX and RDX.
+    const uint8_t reg=op==IC_MUL?1:op==IC_SHL || op==IC_SHR?2:3;
+    if (save)
+      out.PopReg(reg);
+    else if (load)
+      ICBranchMemOp(out,CMemOp::Load,RT_I64,pointer,reg);
+    else
+      out.LocalMove(reg,step?8:mem.address.base);
+    mem.address={reg,16,0,0};
+  }
+  return !out.failed;
+}
+
+// OptIC4 copies a LEA operand into both res and the next assignment's
+// arg2. The second store has pointer width even for a narrow destination.
+static void ICUpdateResult(CCodeOut &out,const CIntermediateCode &dst,
+                           const CBranchMemory &mem,uint8_t reg,bool used,
+                           const CIntOperand *result)
+{
+  if (!result) {
+    if (used)
+      out.LocalLoad(reg);
+    return;
+  }
+  if (!dst.local_reg && !mem.symbol && ICByValAddress(mem)) {
+    if (TypeSize(dst.type)!=8)
+      ICBranchMemOp(out,CMemOp::Store,RT_I64,mem,reg);
+    reg=result->reg?result->reg:3;
+    ICBranchMemOp(out,CMemOp::Load,RT_I64,mem,reg);
+  }
+  if (result->reg)
+    out.LocalMove(result->reg,reg);
+  else
+    ICBranchMemOp(out,CMemOp::Store,result->node.type,result->mem,reg);
+}
+
 bool ICMulEqu(CCodeOut &out,const CIntermediateCode *code,const CIntermediateCode &node,
-              bool used,unsigned depth,unsigned stack_slots)
+              bool used,unsigned depth,unsigned stack_slots,const CIntOperand *forward)
 {
   if (node.code!=IC_MUL_EQU || node.locked)
     return false;
@@ -815,38 +896,12 @@ bool ICMulEqu(CCodeOut &out,const CIntermediateCode *code,const CIntermediateCod
   const bool imm=literal && !IsUnsigned(type) && rhs.data==uint64_t(int64_t(int32_t(rhs.data)));
   const auto reg=ICLocalReg(dst);
   CBranchMemory mem{};
-  const bool indirect=!reg && !ICBranchMemory(out,code,dst,mem);
   CCodeOut::CSourceLine line(out,node.line_num);
-  if (indirect) {
-    if (!EmitAddress(out,code,dst,CMemOp::Lea,depth+1,stack_slots)) {
-      out.failed=true;
-      return true;
-    }
-    out.Bytes(0x50); // Save the address across the right operand.
+  if (!ICUpdateOperands(out,code,node,depth,stack_slots,IC_MUL,imm,mem)) {
+    out.failed=true;
+    return true;
   }
-  if (!imm) {
-    if (literal)
-      out.MoveImmediate(0,rhs.data);
-    else if (!EmitValue(out,code,node.right,depth+1,stack_slots+indirect,rhs.type)) {
-      out.failed=true;
-      return true;
-    }
-  }
-  const bool fixed=reg || mem.symbol || (!indirect && mem.address.base==5 &&
-                                         mem.address.index==16);
-  if (!fixed) {
-    // ICMulEqu holds a pointer in RCX across the load and store.
-    // RDX receives the high half and must survive the write.
-    const auto &addr=mem.address;
-    if (indirect)
-      out.Bytes(0x59); // POP RCX
-    else if (addr.index==16 && !addr.disp)
-      out.LocalMove(1,addr.base);
-    else
-      out.Memory(CMemOp::Lea,RT_I64,addr.base,addr.index,addr.shift,addr.disp,1);
-    mem.address={1,16,0,0};
-  }
-  const uint8_t src=imm && fixed?reg:3;
+  const uint8_t src=imm && (reg || ICByValAddress(mem))?reg:3;
   if (reg)
     out.LocalMove(src,reg);
   else
@@ -860,64 +915,12 @@ bool ICMulEqu(CCodeOut &out,const CIntermediateCode *code,const CIntermediateCod
     out.LocalMove(reg,result);
   else
     ICBranchMemOp(out,CMemOp::Store,type,mem,result);
-  if (used && result)
-    out.LocalLoad(result);
+  ICUpdateResult(out,dst,mem,result,used,forward);
   return true;
 }
 
-// ICDivEqu and ICShiftEqu take their second operand in RCX unless the
-// shift count fits in the instruction. Keep their pointer registers distinct.
-static bool ICUpdateOperands(CCodeOut &out,const CIntermediateCode *code,
-                             const CIntermediateCode &node,unsigned depth,
-                             unsigned stack_slots,CICode op,CBranchMemory &mem)
-{
-  const auto &dst=code[node.left],&rhs=code[node.right];
-  const bool shift=op==IC_SHL || op==IC_SHR;
-  const uint8_t pointer=shift ? 2 : 3; // RDX for shifts, RBX across DIV/IDIV.
-  const bool literal=rhs.code==IC_IMM_I64;
-  const auto reg=ICLocalReg(dst),second=ICLocalReg(rhs);
-  CBranchMemory src{};
-  const bool direct=reg || ICBranchMemory(out,code,dst,mem);
-  const bool fixed=reg || mem.symbol || (direct && mem.address.base==5 &&
-                                         mem.address.index==16);
-  const bool folded=literal || second || rhs.code==IC_GET_RAX ||
-                    ICBranchMemory(out,code,rhs,src);
-  // Evaluate an address with side effects once, before the right operand.
-  const bool save=!direct || (!fixed && !folded);
-  if (save) {
-    if (!EmitAddress(out,code,dst,CMemOp::Lea,depth+1,stack_slots))
-      return false;
-    out.Bytes(0x50); // PUSH RAX
-  }
-  if (literal) {
-    if (!shift)
-      out.MoveImmediate(1,rhs.data);
-  } else if (second)
-    out.LocalMove(1,second);
-  else if (rhs.code==IC_GET_RAX)
-    out.LocalMove(1,0);
-  else if (folded)
-    ICBranchMemOp(out,CMemOp::Load,rhs.type,src,1);
-  else {
-    if (!EmitValue(out,code,node.right,depth+1,stack_slots+save,rhs.type))
-      return false;
-    out.LocalMove(1,0);
-  }
-  if (!fixed) {
-    const auto &addr=mem.address;
-    if (save)
-      out.Bytes(0x58+pointer);
-    else if (addr.index==16 && !addr.disp)
-      out.LocalMove(pointer,addr.base);
-    else
-      out.Memory(CMemOp::Lea,RT_I64,addr.base,addr.index,addr.shift,addr.disp,pointer);
-    mem.address={pointer,16,0,0};
-  }
-  return !out.failed;
-}
-
 bool ICDivEqu(CCodeOut &out,const CIntermediateCode *code,const CIntermediateCode &node,
-              bool used,unsigned depth,unsigned stack_slots)
+              bool used,unsigned depth,unsigned stack_slots,const CIntOperand *forward)
 {
   if ((node.code!=IC_DIV_EQU && node.code!=IC_MOD_EQU) || node.locked)
     return false;
@@ -930,7 +933,7 @@ bool ICDivEqu(CCodeOut &out,const CIntermediateCode *code,const CIntermediateCod
   CCodeOut::CSourceLine line(out,node.line_num);
   const auto reg=ICLocalReg(dst);
   CBranchMemory mem{};
-  if (!ICUpdateOperands(out,code,node,depth,stack_slots,ICCompoundOp(node.code),mem)) {
+  if (!ICUpdateOperands(out,code,node,depth,stack_slots,ICCompoundOp(node.code),false,mem)) {
     out.failed=true;
     return true;
   }
@@ -944,13 +947,12 @@ bool ICDivEqu(CCodeOut &out,const CIntermediateCode *code,const CIntermediateCod
     out.LocalMove(reg,result);
   else
     ICBranchMemOp(out,CMemOp::Store,type,mem,result);
-  if (used && result)
-    out.LocalLoad(result);
+  ICUpdateResult(out,dst,mem,result,used,forward);
   return true;
 }
 
 bool ICShiftEqu(CCodeOut &out,const CIntermediateCode *code,const CIntermediateCode &node,
-                bool used,unsigned depth,unsigned stack_slots)
+                bool used,unsigned depth,unsigned stack_slots,const CIntOperand *forward)
 {
   if (node.locked || (node.code!=IC_SHL_EQU && node.code!=IC_SHR_EQU &&
                       node.code!=IC_MUL_EQU && node.code!=IC_DIV_EQU))
@@ -970,7 +972,7 @@ bool ICShiftEqu(CCodeOut &out,const CIntermediateCode *code,const CIntermediateC
   CCodeOut::CSourceLine line(out,node.line_num);
   const auto reg=ICLocalReg(dst);
   CBranchMemory mem{};
-  if (!ICUpdateOperands(out,code,node,depth,stack_slots,op,mem)) {
+  if (!ICUpdateOperands(out,code,node,depth,stack_slots,op,rhs.code==IC_IMM_I64,mem)) {
     out.failed=true;
     return true;
   }
@@ -979,8 +981,7 @@ bool ICShiftEqu(CCodeOut &out,const CIntermediateCode *code,const CIntermediateC
   ICShift(out,op,IsUnsigned(type),reg,rhs.code==IC_IMM_I64 ? &count : nullptr);
   if (!reg)
     ICBranchMemOp(out,CMemOp::Store,type,mem);
-  else if (used)
-    out.LocalLoad(reg);
+  ICUpdateResult(out,dst,mem,reg,used,forward);
   return true;
 }
 
@@ -1188,11 +1189,6 @@ static bool ICImmediateUpdate(CICode &op,uint64_t &value)
   return true;
 }
 
-static bool ICByValAddress(const CBranchMemory &mem)
-{
-  return mem.symbol || mem.address.base==5 || mem.address.index!=16 || mem.address.disp;
-}
-
 // BackA.HC::ICAddSubEctEqu tests the result mode separately from
 // ICF_RES_NOT_USED. OptPass6 can give a discarded update a destination.
 static bool ICUpdateDirect(CCodeOut &out,const CIntermediateCode *code,
@@ -1200,7 +1196,8 @@ static bool ICUpdateDirect(CCodeOut &out,const CIntermediateCode *code,
                            const CIntOperand *result=nullptr)
 {
   const CIntOperand dst(out,code,node.left),src(out,code,node.right);
-  if (!dst.ready || !src.ready || dst.node.code!=IC_DEREF)
+  const bool acc=src.node.code==IC_GET_RAX;
+  if (!dst.ready || (!src.ready && !acc) || dst.node.code!=IC_DEREF)
     return false;
   const auto op=ICCompoundOp(node.code);
   const bool wide=TypeSize(dst.node.type)==8;
@@ -1210,13 +1207,15 @@ static bool ICUpdateDirect(CCodeOut &out,const CIntermediateCode *code,
   CCodeOut::CSourceLine line(out,node.line_num);
   uint8_t reg;
   if (pointer && !node.locked) {
-    src.Load(out,0);
+    if (!acc)
+      src.Load(out,0);
     ICPointerUpdate(out,op,dst.node.type,dst.mem.address.base,false);
     reg=3;
   } else if (wide && !used) {
     // Stage a memory source through RCX, leaving RAX intact.
-    const uint8_t tmp=src.reg?src.reg:1;
-    src.Load(out,tmp);
+    const uint8_t tmp=acc?0:src.reg?src.reg:1;
+    if (!acc)
+      src.Load(out,tmp);
     if (node.locked) out.Bytes(0xF0);
     if (dst.reg)
       out.Instruction(ICUpdateReg(op,dst.reg,tmp));
@@ -1227,31 +1226,20 @@ static bool ICUpdateDirect(CCodeOut &out,const CIntermediateCode *code,
     reg=dst.reg?dst.reg:1;
     if (wide && TypeSize(src.node.type)==8) {
       dst.Load(out,reg);
-      if (src.reg)
+      if (src.reg || acc)
         out.Instruction(ICBinaryRhs(op,{COptRhsKind::Reg,0,src.reg},reg));
       else
         ICArithMemory(out,op,src.mem,reg,false);
     } else {
-      src.Load(out,0);
+      if (!acc)
+        src.Load(out,0);
       dst.Load(out,reg);
       out.Instruction(ICBinaryRhs(op,{COptRhsKind::Reg,0,0},reg));
     }
-    if (!dst.reg) {
+    if (!dst.reg)
       ICBranchMemOp(out,CMemOp::Store,dst.node.type,dst.mem,reg);
-      if (result && !dst.mem.symbol) {
-        // OptIC4 copies the LEA operand to both res and the next
-        // assignment's arg2. The result store has pointer width.
-        if (!wide)
-          ICBranchMemOp(out,CMemOp::Store,RT_I64,dst.mem,reg);
-        reg=result->reg?result->reg:3;
-        ICBranchMemOp(out,CMemOp::Load,RT_I64,dst.mem,reg);
-      }
-    }
   }
-  if (result && !result->reg)
-    ICBranchMemOp(out,CMemOp::Store,result->node.type,result->mem,reg);
-  else if (used)
-    out.LocalMove(result?result->reg:0,reg);
+  ICUpdateResult(out,dst.node,dst.mem,reg,used,result);
   return true;
 }
 
@@ -1264,7 +1252,7 @@ bool ICUpdateStore(CCodeOut &out,const CIntermediateCode *code,
   if (node.code!=IC_ASSIGN || node.locked)
     return false;
   const auto &src=code[node.right];
-  if (src.code<IC_MOD_EQU || src.code>IC_SUB_EQU || src.locked || !IsInt(src.type))
+  if (!ICIsCompoundAssign(src.code) || src.locked || !IsInt(src.type))
     return false;
   const auto &target=code[src.left],&dest=code[node.left];
   if (target.code!=IC_DEREF || target.type!=src.type ||
@@ -1272,6 +1260,13 @@ bool ICUpdateStore(CCodeOut &out,const CIntermediateCode *code,
     return false;
   const CIntOperand result(out,code,node.left);
   if (dest.code!=IC_DEREF || !result.ready || (!result.reg && !ICByValAddress(result.mem)))
+    return false;
+  if (src.code<=IC_MOD_EQU &&
+      (ICMulEqu(out,code,src,true,2,slots,&result) ||
+       ICDivEqu(out,code,src,true,2,slots,&result) ||
+       ICShiftEqu(out,code,src,true,2,slots,&result)))
+    return true;
+  if (src.code<IC_MOD_EQU)
     return false;
   if (code[src.right].code!=IC_IMM_I64)
     return src.code!=IC_MOD_EQU && IsInt(code[src.right].type) &&
@@ -1298,11 +1293,11 @@ bool ICUpdateStore(CCodeOut &out,const CIntermediateCode *code,
   if (!reg) {
     // OptPass6 puts a computed first argument in R8.
     reg=8;
-    if (post && ICDirectIncDec(code,ptr) && ICLocalReg(code[ptr.left])) {
-      CCodeOut::CSourceLine line(out,ptr.line_num);
-      const auto pointer=ICLocalReg(code[ptr.left]);
-      out.LocalMove(reg,pointer);
-      ICRegIncDec(out,ptr,pointer,false,false);
+    if (post && ICDirectIncDec(code,ptr)) {
+      if (!EmitDirectIncDec(out,code,ptr,2,slots,true,reg)) {
+        out.failed=true;
+        return true;
+      }
     } else {
       if (!Emit(out,code,base,2,slots)) {
         out.failed=true;
@@ -1433,6 +1428,11 @@ bool ICAddSubEctEqu(CCodeOut &out, const CIntermediateCode *code,
 bool ICRaxCompound(CCodeOut &out,CICode code,CRawType type,
                     const CBranchMemory &mem,bool used,uint8_t local_reg)
 {
+  const auto op=ICCompoundOp(code);
+  if (!local_reg && !ICByValAddress(mem)) {
+    ICPointerUpdate(out,op,type,mem.address.base,used);
+    return !out.failed;
+  }
   const auto memory=[&](CMemOp mode,uint8_t group=0) {
     if (local_reg) {
       if (mode==CMemOp::Load)
@@ -1443,7 +1443,6 @@ bool ICRaxCompound(CCodeOut &out,CICode code,CRawType type,
       ICBranchMemOp(out,mode,type,mem,group);
     return !out.failed;
   };
-  const auto op=ICCompoundOp(code);
   uint8_t result=0;
   if (op==IC_MUL) {
     // ICMulEqu multiplies the incoming RAX by the value loaded in RBX.
