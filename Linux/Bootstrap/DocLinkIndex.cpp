@@ -220,9 +220,11 @@ static std::string OriginalSource(const std::string &path)
   return "Doc/Source/"+base+".HC";
 }
 
+using CGuestCalls=std::map<std::pair<std::string,unsigned>,std::string>;
+
 // GLOBAL only declares the name. Send the editor to the label or to the
 // macro call that emits it, even when GLOBAL follows the definition.
-static void NativeAssembly(const std::string &path,CNames &names,CNames &guests)
+static void NativeAssembly(const std::string &path,CNames &names,CGuestCalls &guests)
 {
   std::ifstream in(path);
   if (!in)
@@ -256,8 +258,8 @@ static void NativeAssembly(const std::string &path,CNames &names,CNames &guests)
     } else if (const auto entry=AssemblyEntry(row);!entry.name.empty()) {
       if (entry.global)
         exports.emplace(entry.name);
-      if (entry.guest)
-        AddSymbol(guests,std::string(entry.name.substr(0,entry.name.size()-2)),path,line,0);
+      if (!entry.guest.empty())
+        guests.emplace(std::pair{path,line},entry.guest);
       definitions.emplace_back(entry.name,line);
     }
   }
@@ -352,7 +354,8 @@ try {
   const std::regex external(R"(^(?:public\s+)?_extern\s+\w+\s*$)");
   const std::regex variable(
       R"(^(?:public\s+)?_extern\s+\w+\s+[A-Za-z_]\w*[\t *]+([A-Za-z_]\w*)\s*(?:\[[^\]]*\]\s*)*;)");
-  CNames symbols,native,names,variables,private_types,guests;
+  CNames symbols,native,names,variables,private_types;
+  CGuestCalls guests;
   CDocConstants constants;
   CDefinitions definitions,private_records;
   std::set<std::string> records;
@@ -486,14 +489,15 @@ try {
       continue;
     // The guest adapter can raise a HolyC exception where the native
     // helper returns failure. Follow the exported wrapper's actual call.
-    if (auto guest=guests.find(name);guest!=guests.end() && !guest->second.ambiguous) {
-      const auto wrapper=names.find(name+"HC"),body=names.find(name+"GuestCpp");
-      if (wrapper!=names.end() && !wrapper->second.ambiguous &&
-          wrapper->second.file==guest->second.file && wrapper->second.line==guest->second.line &&
-          body!=names.end() && !body->second.ambiguous && body->second.file.ends_with(".UCPP") &&
-          OriginalSource(body->second.file)==link.file) {
-        link=body->second;
-        continue;
+    if (auto wrapper=names.find(name+"HC");wrapper!=names.end() && !wrapper->second.ambiguous) {
+      auto guest=guests.find({wrapper->second.file,wrapper->second.line});
+      if (guest!=guests.end()) {
+        const auto body=names.find(guest->second);
+        if (body!=names.end() && !body->second.ambiguous && body->second.file.ends_with(".UCPP") &&
+            OriginalSource(body->second.file)==link.file) {
+          link=body->second;
+          continue;
+        }
       }
     }
     auto found=definitions.find({link.file,name});

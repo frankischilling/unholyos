@@ -144,20 +144,33 @@ static void VerifyDocLinks(const CFiles &dvd)
   }
   // Compare all three entry points on the installed media. A file-only
   // check cannot distinguish the two C++ functions in the same source.
+  auto destination=[&](const std::string &name) {
+    const auto *path=lookup(name);
+    Require(path,"Missing source for "+name);
+    return std::string(path,std::string_view(path).find('\n'));
+  };
   for (const std::string name:{"BlkRead","BlkWrite","Cd","Del","Dir","DirContextNew",
                                "DirCur","DirFile","DirMk","DirNameAbs","DocWrite","DskCacheInit","FBlkRead",
                                "FBlkWrite","FClose","FOpen","FileNameAbs","FileRead",
                                "FileWrite","FilesFind","IsDir"}) {
-    auto target=[&](const std::string &suffix) {
-      const auto *path=lookup(name+suffix);
-      Require(path,"Missing source for "+name+suffix);
-      return std::string(path,std::string_view(path).find('\n'));
-    };
-    const auto guest=target("GuestCpp"),native=target("Cpp");
-    Require(target("")==guest && native!=guest,"Wrong guest entry for "+name);
+    const auto guest=destination(name+"GuestCpp"),native=destination(name+"Cpp");
+    Require(destination(name)==guest && native!=guest,"Wrong guest entry for "+name);
     check(guest,name+"GuestCpp(");
     check(native,name+"Cpp(");
-    check(target("HC"),"HOLYC_CPP "+name+"HC,"+name+"GuestCpp,");
+    check(destination(name+"HC"),"HOLYC_CPP "+name+"HC,"+name+"GuestCpp,");
+  }
+  for (const auto &[name,callee]:std::map<std::string,std::string>{
+           {"AMAlloc","AMAllocOrThrowCpp"},{"CAlloc","CAllocOrThrowCpp"},
+           {"ACAlloc","ACAllocOrThrowFromHolyC"},{"MAllocIdent","MAllocIdentFromHolyC"},
+           {"AMAllocIdent","AMAllocIdentCpp"},{"MAllocAligned","MAllocAlignedCpp"},
+           {"CAllocAligned","CAllocAlignedCpp"},{"StrNew","StrNewCpp"},{"AStrNew","AStrNewCpp"}}) {
+    const auto target=destination(name);
+    Require(target==destination(callee) && target.starts_with("Kernel/Mem/MAllocFree.UCPP,"),
+            "Wrong heap entry for "+name);
+    check(target,callee+"(");
+    check(destination(name+"HC"),"HEAP_ALLOC_HOLYC "+name+"HC,"+callee+",");
+    if (callee!=name+"Cpp" && name!="AMAlloc")
+      check(destination(name+"Cpp"),name+"Cpp(");
   }
   // Check the definition on disk for every HolyC function in either map.
   const auto kernel_map=text("Kernel/Kernel.MAP");
@@ -699,7 +712,7 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "MEM_PML4\tKernel/Mem/PageTables.asm",
                            "sys_mem_init_val\tKernel/KStart32.asm",
                            "AMAllocHC\tKernel/Mem/MAllocFree.asm",
-                           "AMAlloc\tKernel/Mem/MAllocFree.asm",
+                           "AMAlloc\tKernel/Mem/MAllocFree.UCPP",
                            "ClampHC\tKernel/KMathB.asm",
                            "Min\tKernel/KMathB.asm",
                            "Max\tKernel/KMathB.asm",
