@@ -264,27 +264,39 @@ void DskCacheWriteThrough(CBlkDev *bd,const uint8_t *buf,uint64_t pos,
 
 // ClusBlkRead calls RCache separately for every cluster. A single larger
 // transfer is equivalent for consecutive full hits or consecutive misses.
-int64_t DskCacheClusterRun(CDrv &dv,int64_t blk,int64_t cnt)
+CCacheClusterRun DskCacheClusterRun(CDrv &dv,uint8_t *buf,int64_t blk,int64_t cnt)
 {
   const int64_t spc=dv.spc;
-  if (cnt<=spc || !(dv.bd->flags&BDF_READ_CACHE) || !DskCacheEnabled())
-    return cnt;
+  if (cnt<=0 || cnt>128 || spc<=0 || cnt%spc)
+    return {0,false};
+  if (!(dv.bd->flags&BDF_READ_CACHE) || !DskCacheEnabled())
+    return {cnt,false};
+  if (dv.dv_signature!=DRV_SIGNATURE_VAL || !(dv.bd->flags&BDF_INITIALIZED) ||
+      !BlkDevChkCpp(dv.bd,false) || !BlkDevLockTarget(dv.bd))
+    return {0,false};
   CYieldLock lock(sys_semas[SEMA_DSK_CACHE]);
   if (!blkdev.cache_hash_table)
-    return cnt;
-  if (DskCacheFind(&dv,blk)) {
-    // Stop before a partial hit. Its trailing sectors belong to RCache.
-    for (int64_t i=1;i<cnt;i++)
-      if (!DskCacheFind(&dv,blk+i))
-        return i-i%spc;
+    return {cnt,false};
+  if (auto *first=DskCacheFind(&dv,blk)) {
+    // A partial cluster may still fail on disk. Keep its bytes out of
+    // the caller's buffer until FSetClus has read the missing sectors.
+    const CCacheBlk *hits[128];
+    hits[0]=first;
+    int64_t i=1;
+    while (i<cnt && (hits[i]=DskCacheFind(&dv,blk+i)))
+      i++;
+    i-=i%spc;
+    for (int64_t j=0;j<i;j++)
+      MemCpy(buf+j*BLK_SIZE,hits[j]->body,BLK_SIZE);
+    return {i,i!=0};
   } else {
     // RCache ignores interior sectors when both ends miss.
     for (int64_t i=0;i<cnt;i+=spc)
       if ((i && DskCacheFind(&dv,blk+i)) ||
           (spc>1 && DskCacheFind(&dv,blk+i+spc-1)))
-        return i;
+        return {i,false};
   }
-  return cnt;
+  return {cnt,false};
 }
 
 extern "C" void RCacheCpp(CDrv *dv,uint8_t **_buf,int64_t *_blk,

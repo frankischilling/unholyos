@@ -5492,6 +5492,12 @@ write when the drive ends inside a cluster. See the
 256 cache patterns for four two-sector clusters through both `FBlkRead`
 and `FileRead`.
 
+On a persistent ATA fault, the HolyC stream path repeats the failed
+run one cluster at a time. This lets `FSetClus` expose the failing
+cluster and keeps unread bytes in the caller's buffer intact.
+The [stream fault probe](FAT32StreamRuns.md#ata-errors-inside-a-stream)
+also checks the final dirty cluster after an idle write error.
+
 The HolyC `FBlkRead` adapter raises
 after releasing the locks it acquired. The native C++ path returns a
 failure to the copy or image caller. Concurrent open-stream coherence,
