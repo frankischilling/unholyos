@@ -33,6 +33,9 @@ constexpr std::string_view fat_retry_exceptions[]{"Drv","Drv","Drv","Drv","Drv",
 constexpr CTextProbe fat_retry_probe{
     "fat32-run-retry","/Fat32RunRetryProbe.HC","","FAT32 run retry ","DONE",
     "FAT32 run retry 7FFFFF 256 256 128 DONE\n",fat_retry_exceptions,true};
+constexpr CTextProbe fat_long_slot_probe{
+    "fat32-long-slot","/Fat32LongSlotProbe.HC","","FAT32 long slots ","DONE",
+    "FAT32 long slots 7FFF DONE\n",{},true};
 constexpr CTextProbe fat_cluster_probes[]{
     {"fat-entries", "/FATEntryProbe.HC", "", "FAT entries ",
      "DONE", "FAT entries 3FF DONE\n", {}, true},
@@ -44,6 +47,7 @@ constexpr CTextProbe fat_cluster_probes[]{
      "DONE", "Directory lookups FF DONE\n", {}, true},
     {"directory-chain", "/DirChainProbe.HC", "", "Directory chain ",
      "DONE", "Directory chain F DONE\n", {}, true},
+    fat_long_slot_probe,
     {"fat32-names", "/Fat32NamesProbe.HC", "", "FAT32 names ",
      "DONE", "FAT32 names 3FF DONE\n", {}, true},
     {"fat32-walk", "/Fat32WalkProbe.HC", "", "FAT32 stream walk ",

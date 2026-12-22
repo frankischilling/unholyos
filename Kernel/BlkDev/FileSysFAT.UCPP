@@ -797,19 +797,25 @@ static void FATLongChars(char *name,const CFAT32DirEntryLong &de)
   }
 }
 
+template<class Entry>
+static bool DirLongNameFill(Entry &tmpde,const CFAT32DirEntryLong &de,int64_t &xsum)
+{
+  if (de.ord&0x40) {
+    tmpde={};
+    xsum=de.xsum;
+  } else if (de.type || de.zero || de.xsum!=xsum) {
+    tmpde={};
+    xsum=0;
+    return false;
+  }
+  FATLongChars(tmpde.name,de);
+  return true;
+}
+
 extern "C" bool DirLongNameFillCpp(CDirEntry *tmpde,const CFAT32DirEntryLong *de,
                                     int64_t *xsum)
 {
-  if (de->ord&0x40) {
-    *tmpde={};
-    *xsum=de->xsum;
-  } else if (de->type || de->zero || de->xsum!=*xsum) {
-    *tmpde={};
-    *xsum=0;
-    return false;
-  }
-  FATLongChars(tmpde->name,*de);
-  return true;
+  return DirLongNameFill(*tmpde,*de,*xsum);
 }
 
 // Up to 255 UTF-16 code units occupy 20 VFAT slots. DirLongNameFill
@@ -819,27 +825,7 @@ constexpr unsigned FAT32_LONG_SLOTS=(255+12)/13;
 struct CFATLongName
 {
   char name[CDIR_FILENAME_LEN]{};
-  uint8_t next=0,xsum=0;
-  bool valid=false;
 };
-
-static void DirLongNameFill(CFATLongName &long_name,const CFAT32DirEntryLong &de)
-{
-  unsigned ord=de.ord&0x3F;
-  if (de.ord&0x40) {
-    long_name={};
-    long_name.valid=ord>=1 && ord<=FAT32_LONG_SLOTS;
-    long_name.next=ord;
-    long_name.xsum=de.xsum;
-  }
-  if (!long_name.valid || !ord || ord!=long_name.next || de.type || de.zero ||
-      de.xsum!=long_name.xsum || (de.ord&0x80)) {
-    long_name={};
-    return;
-  }
-  FATLongChars(long_name.name,de);
-  long_name.next--;
-}
 
 extern "C" bool FAT32CDirFillCpp(CDirEntry *tmpde,const CFAT32DirEntry *de,
                                   uint64_t local_time_offset)
@@ -857,8 +843,7 @@ static bool FAT32CDirFill(CRedSeaDirEntry &entry, const CFAT32DirEntry &de,
                           const char *name)
 {
   entry = {};
-  const bool use_long = long_name.valid && !long_name.next &&
-                        long_name.name[0] && FileNameChk(long_name.name);
+  const bool use_long = long_name.name[0] && FileNameChk(long_name.name);
   if (!use_long && !FATFromNameCpp(entry.name, de.name))
     return false;
   // A lookup only needs the timestamp and cluster of the matching entry.
@@ -948,6 +933,8 @@ static bool FAT32Walk(const CDrv &dv, uint32_t clus, CFATDirVisit visit,
   } else if (!FAT32ChainLength(dv, clus, count))
     return false;
   CFATLongName long_name;
+  // FileSysFAT.HC clears the name at a deleted or short entry but keeps xsum.
+  int64_t xsum=0;
   CFATDirPos pos;
   CFAT32DirEntry entries[BLK_SIZE/sizeof(CFAT32DirEntry)];
   for (uint64_t i=0;i<count;i++) {
@@ -971,20 +958,19 @@ static bool FAT32Walk(const CDrv &dv, uint32_t clus, CFATDirVisit visit,
         if ((de.attr&0x3F)==0x0F) {
           CFAT32DirEntryLong ld;
           MemCpy(&ld,&de,sizeof(ld));
-          if (ld.ord&0x40)
-            pos.long_count=0;
-          DirLongNameFill(long_name,ld);
-          if (long_name.valid && pos.long_count<FAT32_LONG_SLOTS)
-            pos.long_pos[pos.long_count++]=offset;
-          else
-            pos.long_count=0;
+          DirLongNameFill(long_name,ld,xsum);
+          // FAT32FilesDel walks back over adjacent long entries even when
+          // the checksum selects the short alias. Bound a damaged run.
+          if (pos.long_count<FAT32_LONG_SLOTS)
+            pos.long_pos[pos.long_count]=offset;
+          if (pos.long_count<=FAT32_LONG_SLOTS)
+            pos.long_count++;
           continue;
         }
-        if (!long_name.valid || long_name.next ||
-            long_name.xsum != FATNameXSumCpp(de.name)) {
-          pos.long_count = 0;
-          long_name.valid = false;
-        }
+        if (long_name.name[0] && xsum!=FATNameXSumCpp(de.name))
+          long_name.name[0]=0;
+        if (pos.long_count>FAT32_LONG_SLOTS)
+          pos.long_count=0;
         CRedSeaDirEntry entry;
         bool valid = !(de.attr & 8) &&
                      (!name || FileFindAttr(de.attr, flags)) &&
@@ -1443,10 +1429,23 @@ extern "C" uint64_t FAT32DirNewCpp(CDrv *dv,const char *cur_dir,
 static bool FAT32RemoveEntry(CDrv &dv,const CFATDirPos &pos)
 {
   const uint8_t deleted=0xE5;
-  if (!BlkDevWriteBytes(*dv.bd,&deleted,pos.short_pos,1)) return false;
-  for (unsigned i=0;i<pos.long_count;i++)
-    if (!BlkDevWriteBytes(*dv.bd,&deleted,pos.long_pos[i],1)) return false;
-  return true;
+  unsigned n=pos.long_count;
+  uint64_t last=pos.short_pos;
+  if (!n)
+    return BlkDevWriteBytes(*dv.bd,&deleted,last,1);
+  // Both callers own the drive. Read each sector once, including when
+  // an earlier deletion in the same scan has already changed it.
+  uint8_t sector[BLK_SIZE];
+  for (;;) {
+    const auto base=last-last%BLK_SIZE;
+    if (!BlkDevReadBytes(*dv.bd,sector,base,BLK_SIZE)) return false;
+    sector[last-base]=deleted;
+    while (n && pos.long_pos[n-1]-base<BLK_SIZE)
+      sector[pos.long_pos[--n]-base]=deleted;
+    if (!BlkDevWriteBytes(*dv.bd,sector,base,BLK_SIZE)) return false;
+    if (!n) return true;
+    last=pos.long_pos[--n];
+  }
 }
 
 static uint32_t FAT32MkDirAt(CDrv &dv,uint32_t dir,const char *name,int64_t entry_cnt,

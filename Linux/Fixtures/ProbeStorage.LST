@@ -12,6 +12,7 @@ Fat32TreeProbe
 Fat32WholeProbe
 DirLookupProbe
 DirChainProbe
+Fat32LongSlotProbe
 Fat32NamesProbe
 Fat32WalkProbe
 Fat32BufferProbe
