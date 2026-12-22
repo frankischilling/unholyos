@@ -1315,7 +1315,7 @@ static bool FAT32UpdateEntry(CDrv &dv,const CFATDirPos &pos,const CRedSeaDirEntr
   // FAT32FileWrite and FOpen("w") delete the name first. A shorter run
   // immediately before it can then hold the beginning of the new name.
   if (!dest && recreate && first/BLK_SIZE==pos.short_pos/BLK_SIZE &&
-      pos.preceding+pos.long_count+1>=count)
+      pos.preceding+pos.long_count+1U>=count)
     dest=first-pos.preceding*size;
   if (!dest) {
     // DirNew reached the matching record before it could place the name.
