@@ -2166,7 +2166,10 @@ result matches the AU bytes written by stock TempleOS at tick
 boundaries. `make test-screencast-video` checks the timestamp bytes,
 negative zero, and a NaN in the sound queue.
 
-`GR2MV` scans `+f+F` in the calling task's `ST_FILE_UTIL_FLAGS` list.
+`GR2MV` creates its 640 by 480 canvas before scanning `+f+F` in the
+calling task's `ST_FILE_UTIL_FLAGS` list. If that allocation raises
+`OutMem`, the progress counters still have their original values.
+The movie buffer and encoder are allocated only when files match.
 `Adam/AHash.HC::Who` and `Adam/Opt/Boot/DskISO9660.HC::ISO9660ISO`
 start with `+r`. Each scans the supplied flags afterwards, so the caller
 can clear a default. An unknown default raises `ScanFlag` even if the
@@ -7161,7 +7164,19 @@ checks the distinction with command port `0x101F7`, which selects the
 primary channel and appears as `0x101F0` in the list.
 
 `Kernel/BlkDev/DskStrA.UCPP` supplies extension handling, filename checks,
-temporary names and the directory-entry lookup. `DskStrB.UCPP` translates
+temporary names and the directory-entry lookup. As in Terry A. Davis's
+`Kernel/BlkDev/DskStrA.HC`, `ExtDft` and `ExtChg` allocate the length of
+the original name plus the length of the new extension plus two bytes.
+`ExtDft` reserves that space even if the name already has an extension.
+`ExtChg` copies the whole name first. A shorter replacement leaves the
+rest of the original bytes after the new terminator.
+
+[FileExtensionProbe.HC](../Linux/Fixtures/FileExtensionProbe.HC) checks
+the strings, allocation sizes and retained bytes. It also exhausts the
+task heap while calling the filename, GR, movie and audio routines.
+The TempleOS V5.03 DVD and UnholyOS printed `File extension FFFF DONE`.
+
+`DskStrB.UCPP` translates
 `CFileNameTo`, `Name2DirClus` and `Name2ParentDirClus`; the filesystem's
 bounded internal traversal shares that implementation. `DskDirA.UCPP`
 provides extension-first sorting, cluster sorting, recursive flattening

@@ -372,7 +372,10 @@ char *ToggleZorNotZ(const char *name, CHeapCtrl *hc)
 
 extern "C" char *ToggleZorNotZCpp(const char *name)
 {
-  return ToggleZorNotZ(name, MemTaskHeap(nullptr));
+  auto *res=ToggleZorNotZ(name,MemTaskHeap(nullptr));
+  if (!res)
+    RaiseHolyC(0x6D654D74754FULL); // 'OutMem'
+  return res;
 }
 
 extern "C" char *FileNameTmpTxtCpp()
@@ -383,16 +386,15 @@ extern "C" char *FileNameTmpTxtCpp()
 
 static char *ExtSet(const char *name, const char *ext, bool replace)
 {
-  auto *hc = MemTaskHeap(nullptr);
-  const auto *dot = FileExtDot(name);
-  if (dot && !replace)
-    return StrNew(name, hc);
-  size_t len = dot ? dot - name : StrLen(name), suffix = StrLen(ext);
-  auto *res = reinterpret_cast<char *>(MAlloc(len + suffix + 2, hc));
-  if (res) {
-    MemCpy(res, name, len);
-    res[len] = '.';
-    MemCpy(res + len + 1, ext, suffix + 1);
+  // ExtChg and ExtDft reserve space for both strings before removing a suffix.
+  size_t len=StrLen(name),suffix=StrLen(ext);
+  auto *res=reinterpret_cast<char *>(MAllocOrThrowCpp(len+suffix+2));
+  MemCpy(res,name,len+1);
+  const auto *dot=FileExtDot(name);
+  if (replace || !dot) {
+    auto *dst=res+(dot ? dot-name : len);
+    *dst='.';
+    MemCpy(dst+1,ext,suffix+1);
   }
   return res;
 }

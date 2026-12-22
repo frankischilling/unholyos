@@ -200,7 +200,7 @@ DISTRO_PROBE_ISO := $(BUILD)/unholyos-probes.iso
 DISTRO_PROBES := $(addprefix Linux/Fixtures/,\
 	BinRepPatchProbe.HC BitmapTransformProbe.HC DiagonalLineProbe.HC \
 	DictionaryMarkerProbe.HC DiskBlockExceptionProbe.HC DiskDumpProbe.HC \
-	FileMaskRetryProbe.HC FloatEqualityProbe.HC FloodSpanBench.HC \
+	FileExtensionProbe.HC FileMaskRetryProbe.HC FloatEqualityProbe.HC FloodSpanBench.HC \
 	HeaderSortProbe.HC HorizontalLinesProbe.HC LanguageTemplatesProbe.HC PCIInterruptsProbe.HC \
 	ScheduledFramesProbe.HC ScreenComposeBench.HC SearchDemosProbe.HC \
 	SupplementalCmpChkProbe.HC SupplementalCvtCmpProbe.HC SupplementalEditingProbe.HC SupplementalFileBMPProbe.HC \
