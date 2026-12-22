@@ -344,8 +344,7 @@ inline void CCharacterGraphicsTest::RunTourChapter(int chapter)
     // be at the prompt before counting back eight lines to the source link.
     wait([&](const Cells &cells) {
       const auto text=visible(cells);
-      const auto size=text.find("Code Size:");
-      return size!=text.npos && text.find("T:/Misc/Tour>",size)!=text.npos &&
+      return cursor_after_prompt(cells,text,"Code Size:","T:/Misc/Tour>") &&
              text.find("00000010 size")!=text.npos &&
              text.find("00000018 mem_task")!=text.npos &&
              text.find("&CAlloc+0x0000")!=text.npos;
