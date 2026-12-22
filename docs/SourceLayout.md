@@ -1317,6 +1317,21 @@ symbol table. `CmpBuf` removes and frees its controller on both exits.
 The reference only calls `CmpCtrlDel` after success. The direct
 `CMPF_ASM_BLK` error path still leaves its records for the outer handler.
 
+When `PrsStmt` calls `CmpJoin` for inline assembly in an AOT function,
+an error first returns to the block's own handler. It restores the
+function's local symbol table and passes the exception to the module
+handler. At this point the function has yet to reach pass 10. Its
+earlier `IC_ASM` instructions still own their buffers and absolute
+address lists. `COCAbortInline` releases those allocations and discards
+the unfinished function without issuing more label diagnostics.
+
+[`AsmAbortProbe.HC`](../Linux/Fixtures/AsmAbortProbe.HC) checks the
+task's heap counters and active compiler after eight errors in
+`Compiler/Asm.HC` and `Compiler/AsmLib.HC` paths. These include a
+second block failing after a 65,539-byte `DU8`, a missing label colon,
+an exported local label, and unresolved `ALIGN` and `DUP` expressions.
+It then compiles a function under the same name and calls it.
+
 `CmpJoinProbe.HC` checks the records and executes the returned code.
 The DVD runs use `TestBoot --cmp-join-reference` and
 `TestBoot --cmp-join-module-reference`.

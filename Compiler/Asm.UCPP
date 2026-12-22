@@ -500,6 +500,14 @@ extern "C" void PrsAsmDefineCpp(CCmpCtrl &cc,int64_t U8_cnt)
       int64_t cnt=1;
       if (cc.token==TK_IDENT && cc.hash_entry && (cc.hash_entry->type&HTT_ASM_KEYWORD) &&
           reinterpret_cast<CHashGeneric *>(cc.hash_entry)->user_data0==AKW_DUP) {
+        // DUP needs the count now. No fixup will own its expression, even
+        // if parsing the repeated value throws before the count diagnostic.
+        bool undefined=n.num.local_asm_undef_hash || n.num.glbl_asm_undef_hash;
+        if (undefined) {
+          Free(n.num.machine_code);
+          LinkedLstDelCpp(n.num.local_asm_undef_hash);
+          LinkedLstDelCpp(n.num.glbl_asm_undef_hash);
+        }
         if (Lex(cc)!='(')
           LexExceptCpp(cc,"Expecting '(' at ");
         Lex(cc);
@@ -508,12 +516,8 @@ extern "C" void PrsAsmDefineCpp(CCmpCtrl &cc,int64_t U8_cnt)
         if (cc.token!=')')
           LexExceptCpp(cc,"Expecting ')' at ");
         Lex(cc);
-        if (n.num.local_asm_undef_hash || n.num.glbl_asm_undef_hash) {
-          Free(n.num.machine_code);
-          LinkedLstDelCpp(n.num.local_asm_undef_hash);
-          LinkedLstDelCpp(n.num.glbl_asm_undef_hash);
+        if (undefined)
           LexExceptCpp(cc,"Undefined DUP cnt at ");
-        }
       }
       n.num.abs_cnts=cc.abs_cnts;
       AsmStoreNumCpp(cc,n,cnt,false);
@@ -582,12 +586,17 @@ static void AsmLabelDef(CCmpCtrl &cc,CHashExport *sym,const CCmpCaller &caller)
     LexExceptCpp(cc,"attempt to define import at ");
   sym->val=ctrl.rip;
   Lex(cc);
-  if (cc.token!=':' && (cc.token!=TK_DBL_COLON || (h.type&HTF_LOCAL)))
+  if (cc.token!=':' && (cc.token!=TK_DBL_COLON || (h.type&HTF_LOCAL))) {
+    if (fresh)
+      HashDel(&h);
     LexExceptCpp(cc,"Expecting ':' at ");
+  }
   if (fresh) {
     const bool local=h.str[0]=='@' && h.str[1]=='@';
-    if (local && cc.token==TK_DBL_COLON)
+    if (local && cc.token==TK_DBL_COLON) {
+      HashDel(&h);
       LexExceptCpp(cc,"No local glbl exports at ");
+    }
     HashAdd(&h,local ? cc.htc.local_hash_table : cc.htc.glbl_hash_table);
     if (cc.htc.local_var_lst) {
       auto *lb=COCGoToLabelFindCpp(cc,h.str);

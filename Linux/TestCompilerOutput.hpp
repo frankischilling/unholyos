@@ -237,6 +237,8 @@ constexpr std::string_view function_ptr_cast_output =
 constexpr std::string_view compiler_exception[]{"Compiler"};
 constexpr std::string_view direct_cast_exceptions[]{"Compiler","Compiler"};
 constexpr std::string_view four_compiler_exceptions[]{"Compiler","Compiler","Compiler","Compiler"};
+constexpr std::string_view asm_abort_exceptions[]{"Compiler","Compiler","Compiler","Compiler",
+                                                 "Compiler","Compiler","Compiler","Compiler"};
 constexpr std::string_view undefined_extern_exception[]{"UndefExt"};
 constexpr CTextProbe direct_cast_reject_probe{
     "direct-cast-reject", "/FunctionPtrCastRejectProbe.HC", "", "Direct cast rejected ",
@@ -478,6 +480,10 @@ const CTextProbe function_records_probes[]{
      "Prs recover FFFF DONE\n", four_compiler_exceptions, true},
     {"prs-recover-aot", "/PrsRecoverProbe.BIN.Z", "", "Prs recover ", "DONE",
      "Prs recover FFFF DONE\n", four_compiler_exceptions, true},
+    {"asm-abort", "/AsmAbortProbe.HC", "", "Asm abort ", "DONE",
+     "Asm abort 1FFFFFFFF DONE\n", asm_abort_exceptions, true},
+    {"asm-abort-aot", "/AsmAbortProbe.BIN.Z", "", "Asm abort ", "DONE",
+     "Asm abort 1FFFFFFFF DONE\n", asm_abort_exceptions, true},
     {"prs-exec", "/PrsExecProbe.HC", "", "Prs exec ", "DONE",
      "Prs exec FFFF DONE\n", {}, true},
     {"prs-exec-aot", "/PrsExecProbe.BIN.Z", "", "Prs exec ", "DONE",

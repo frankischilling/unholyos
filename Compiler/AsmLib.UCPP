@@ -226,6 +226,8 @@ bool AsmExpressionBin(CCmpCtrl &cc,uint8_t *&code)
   if (cc.abs_cnts.externs) {
     Free(code);
     code=nullptr;
+    LinkedLstDelCpp(cc.asm_undef_hash);
+    cc.asm_undef_hash=nullptr;
     LexExceptCpp(cc,"Extern Not Allowed at ");
   }
   return true;
@@ -238,6 +240,8 @@ extern "C" int64_t AsmLexExpressionCpp(CCmpCtrl &cc)
     return 0;
   if (cc.flags&CCF_UNRESOLVED) {
     Free(code);
+    LinkedLstDelCpp(cc.asm_undef_hash);
+    cc.asm_undef_hash=nullptr;
     LexExceptCpp(cc,"Undefined sym at ");
   }
   auto res=CallHolyC0(code);
