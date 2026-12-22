@@ -288,6 +288,7 @@ static void PrintBootUsage(const char *program)
             << " --tour-help[-reference] qemu image.iso [capture-dir]\n"
             << " --tour-basics[-reference] qemu image.iso [capture-dir]\n"
             << " --tour-programs[-reference] qemu image.iso capture-dir\n"
+            << " --tour-macros[-reference] qemu image.iso capture-dir\n"
             << " --tour-source[-reference] qemu image.iso capture-dir\n"
             << " --tour-search[-reference] qemu image.iso capture-dir\n"
             << " --tour-masks[-reference] qemu image.iso capture-dir\n"

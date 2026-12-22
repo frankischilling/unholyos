@@ -511,9 +511,10 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
 {
   try {
     const int chapter=TourChapter(mode);
-    if (mode=="--tour-programs" || mode=="--tour-source" || (chapter && !reference))
+    const bool programs=mode=="--tour-programs" || mode=="--tour-macros";
+    if (programs || mode=="--tour-source" || (chapter && !reference))
       VerifyTourFiles(media);
-    if (mode=="--tour-programs") {
+    if (programs) {
       VerifyHostModuleMedia(media,"Demo/Games/CastleFrankenstein.HC",
                             "CastleFrankenstein.HC","Demo/Games");
     }
@@ -1545,8 +1546,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       vm.Quit();
       return 0;
     }
-    if (mode.starts_with("--tour-programs")) {
-      test.RunTourPrograms();
+    if (mode.starts_with("--tour-programs") || mode.starts_with("--tour-macros")) {
+      test.RunTourPrograms(mode.starts_with("--tour-macros"));
       vm.Quit();
       return 0;
     }

@@ -12,10 +12,8 @@ static void VerifyTourFiles(const fs::path &media)
   }
 }
 
-inline void CCharacterGraphicsTest::RunTourPrograms()
+inline void CCharacterGraphicsTest::PrepareTourPrograms()
 {
-  vm.ResetDeadline(210s);
-  cmd("WinMax;AutoComplete(0);");
   upload(fs::absolute("Linux/Fixtures/DocProtectedProbe.HC"),true);
   wait_text("Protected saves 1F DONE");
   // F5 calls DocWrite before PopUpFile. Point :: at writable media for
@@ -30,6 +28,14 @@ inline void CCharacterGraphicsTest::RunTourPrograms()
   enter_setup(R"("Game copy %d\n",!!FileWrite(tp_file,tp_buf,tp_size);Free(tp_buf);)");
   wait_text("Game copy 1");
   enter_setup("blkdev.boot_drv_let='A';");
+}
+
+inline void CCharacterGraphicsTest::RunTourPrograms(bool macros)
+{
+  vm.ResetDeadline(210s);
+  cmd("WinMax;AutoComplete(0);");
+  if (!macros)
+    PrepareTourPrograms();
   cmd(R"("TPM %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
   const auto mouse=addresses("TPM ",{16,1,1});
   cmd(R"("TP %X %X %X\n",Fs,&sys_focus_task,&winmgr.updates;)");
@@ -53,16 +59,71 @@ inline void CCharacterGraphicsTest::RunTourPrograms()
     wait([&](const Cells &) {return read(updates)>=start+6 && playing(task);},
          "CastleFrankenstein did not stay active while moving");
     snapshot(label);
+    if (macros)
+      wait_text("Move around");
     key("shift-esc");
     wait([&](const Cells &) {
+      if (popup && macros)
+        return read(focus)!=task &&
+               ReadPhysical<1>(vm,task+offsetof(CTask,task_signature),'w')[0]!=TASK_SIGNATURE_VAL;
       return !read(task+offsetof(CTask,animate_task)) &&
              !read(task+offsetof(CTask,song_task));
     },"CastleFrankenstein did not release its animation and song tasks");
     return task;
   };
 
-  // Follow Terry A. Davis's Misc/Tour/Tour3.IN from the distribution DVD.
+  // Follow Terry A. Davis's Tour3.IN and Tour4.IN from the distribution DVD.
   cmd(R"(Cd("T:/Misc/Tour");InFile("Tour");)");
+  if (macros) {
+    constexpr auto menu="Part  4: Adding macros to PersonalMenu";
+    wait_text(menu);
+    for (int i=0;i<3;i++)
+      key("down");
+    key("spc");
+    wait_text("to get to your");
+    key("ctrl-m");
+    wait_text("Copy this file to your /Home");
+    wait_text("to invoke the");
+    key("ctrl-l");
+    wait_text("until you reach");
+    for (int i=0;i<6;i++)
+      key("down");
+    wait_text("Press <SPACE>.");
+    key("spc");
+    wait_text("visible tag");
+    wait_text("Okay");
+    key("spc");
+    for (bool popup:{false,true}) {
+      if (popup) {
+        wait_text("fancier macro");
+        wait_text("Okay");
+        key("spc");
+        wait_text("check-box",850);
+        key("down");
+        key("down");
+        wait_text("to check the box");
+        key("spc");
+      }
+      wait_text("to exit the form",730);
+      wait_text(R"(#include "CastleFrankenstein";)");
+      snapshot(popup?"popup-form":"macro-form");
+      key("esc");
+      wait_text("<CTRL-SHIFT-ENTER>");
+      key("ctrl-shift-ret");
+      wait_text("to test it");
+      wait_text(popup?"Pop-up version":"Click Here");
+      snapshot(popup?"popup-entry":"macro-entry");
+      key("spc");
+      play(popup,popup?"popup-game":"macro-game");
+    }
+    wait_text("to save your");
+    wait_text("Okay");
+    key("spc");
+    wait_text(menu);
+    key("shift-esc");
+    wait_text("Directory of T:/Home");
+    return;
+  }
   constexpr std::string_view chapter="Part  3: Editing and running programs";
   wait_text(chapter);
   key("down");

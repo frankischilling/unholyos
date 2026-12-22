@@ -10018,8 +10018,12 @@ The native stock startup test DVD includes Terry A. Davis's original
 `Once.HC` at the root and all thirteen `Misc/Tour/*.IN` files. The live
 DVD prompt and the tour entry menu run through the original scripts.
 The first chapter runs through the help pane and modifier-key holds.
-The key-description pane, installer wizard, and remaining chapters
-still need work.
+`test-tour-programs` follows `Tour3.IN` through the editor and F5.
+`test-tour-macros` runs `Tour4.IN` from the DVD. It creates two entries
+in the personal menu, runs CastleFrankenstein in the terminal and in a
+separate task, then closes the menu without saving. The last chapter
+starts `Misc/OSTestSuite.HC`. See [the suite checks](OSTestSuite.md)
+for the limits of the continuous run.
 
 `Compiler/CMain.UCPP` runs the compiled file before forwarding the caller's
 arguments to its last declared function. `Compiler/CMisc.asm` bridges

@@ -162,6 +162,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--supplemental-words" || mode == "--supplemental-words-reference" ||
       mode == "--compiler-headers" || mode == "--compiler-headers-reference" ||
       mode == "--tour-programs" || mode == "--tour-programs-reference" ||
+      mode == "--tour-macros" || mode == "--tour-macros-reference" ||
       mode == "--tour-source" || mode == "--tour-source-reference" ||
       mode == "--tour-search" || mode == "--tour-search-reference" ||
       mode == "--tour-masks" || mode == "--tour-masks-reference" ||

@@ -359,6 +359,7 @@ static unsigned Weight(std::string_view target)
       {"test-tour-basics", 5},
       {"test-tour-debugging", 35},
       {"test-tour-filter", 35},
+      {"test-tour-macros", 45},
       {"test-tour-masks", 25},
       {"test-tour-programs", 30},
       {"test-tour-search", 70},
