@@ -48,8 +48,6 @@ static_assert(offsetof(CLoadedModule, image) == 0 &&
               offsetof(CLoadedModule, started) == 33);
 
 extern "C" void CallModuleMain(const uint8_t *entry);
-extern "C" CHashGeneric *HashGenericAddCpp(const char *,int64_t,int64_t,int64_t,int64_t,CTask *);
-extern "C" void PrintCpp(const char *,int64_t,const uint64_t *);
 
 static bool LoadRecords(const uint8_t *image, const CBinFile &header,
                         CLoadRecord *records, size_t &count, bool allow_tail_abs)

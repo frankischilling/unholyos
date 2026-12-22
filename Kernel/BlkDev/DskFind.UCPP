@@ -1,8 +1,5 @@
 #include "../KernelB.UHPP"
 
-extern "C" void PrintErrCpp(const char *fmt, int64_t argc,
-                            const uint64_t *argv, const uintptr_t *frame);
-
 bool FilesFindReadDir(CDrv &dv,const char *dir,const char *mask,uint64_t flags,
                        CDirEntry *parent,CDirEntry *&res,uint64_t &dir_size)
 {

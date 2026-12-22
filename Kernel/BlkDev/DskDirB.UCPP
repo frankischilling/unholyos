@@ -1,7 +1,5 @@
 #include "../KernelB.UHPP"
 
-extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
-
 extern "C" void HomeSetCpp(const char *dirname)
 {
   uint64_t error;

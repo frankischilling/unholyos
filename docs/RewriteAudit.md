@@ -397,9 +397,12 @@ Linux/make_tosz
   while retaining the kernel/compiler module split and object order.
   The pinned `Kernel/Kernel.PRJ` includes `KMain.HC`. The alternate
   `KEnd.HC` also defines `KMain` and sits outside that project.
-  `Kernel/KernelC.UHPP` holds the native declarations for source links,
-  hash-entry deletion, and progress reset from `KernelC.HH`. The rest
-  of the native declaration split remains open.
+  [KernelC.UHPP](../Kernel/KernelC.UHPP) declares the native counterparts
+  of all 441 routines and 58 globals in `KernelC.HH`. The media check
+  compares names and order on the DVD. The declarations alone do not
+  verify the calling conventions or behavior of all 441 routines.
+  The native `KernelB.UHPP` still includes subsystem helpers alongside
+  the declarations for the original assembly and intrinsic operations.
 - Review existing scheduler, interrupt, device, memory and exception
   routines against the reference. Single-CPU boot and selected device
   tests do not establish SMP, driver or scheduling parity.

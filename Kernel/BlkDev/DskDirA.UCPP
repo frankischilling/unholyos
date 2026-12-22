@@ -1,9 +1,5 @@
 #include "../KernelB.UHPP"
 
-extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
-extern "C" void PrintErrCpp(const char *fmt,int64_t argc,const uint64_t *argv,
-                            const uintptr_t *rbp);
-
 extern "C" uint64_t DirNewCpp(CDrv *dv,const char *cur_dir,CDirEntry *entry,
                                uint8_t free_old_chain)
 {

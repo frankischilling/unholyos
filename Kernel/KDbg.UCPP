@@ -4,7 +4,6 @@
 // Based on Terry A. Davis's public-domain Kernel/KDbg.HC.
 
 extern "C" [[noreturn]] void SysHlt();
-extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 
 static uintptr_t BootDataLimit(uintptr_t addr)
 {

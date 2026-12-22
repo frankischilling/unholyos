@@ -1,7 +1,5 @@
 #include "../KernelB.UHPP"
 
-extern "C" uint8_t *ACAllocOrThrowCpp(size_t size);
-
 static CHeapCtrl *HeapCtrlInit(CHeapCtrl *hc,CTask *task,CBlkPool *bp)
 {
   if (!hc)

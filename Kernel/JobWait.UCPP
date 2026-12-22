@@ -1,7 +1,6 @@
 #include "KernelB.UHPP"
 
 // Based on Terry A. Davis's public-domain Kernel/Job.HC.
-extern "C" uint64_t JobResScanCpp(CJob *rqst, int64_t *res);
 
 extern "C" int64_t JobResGetCpp(CJob *rqst)
 {

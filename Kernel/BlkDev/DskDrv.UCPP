@@ -2,10 +2,6 @@
 #include "DskAHCI.UHPP"
 #include "DskAddDev.UHPP"
 
-extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);
-extern "C" void PrintErrCpp(const char *fmt,int64_t argc,const uint64_t *argv,
-                           const uintptr_t *frame);
-
 // Copy 0 is the primary and 1 is the mirror. After an I/O error the guest
 // keeps its sector number, but native readers must reload the primary.
 constexpr uint8_t FAT_COPY_STALE=2;

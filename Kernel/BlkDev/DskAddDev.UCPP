@@ -742,8 +742,6 @@ extern "C" uint64_t DrvEnableCpp(uint8_t drv_let,uint8_t val)
   return old;
 }
 
-extern "C" int64_t GetCharCpp(int64_t *scan_code,uint8_t echo,uint8_t raw_cursor);
-
 extern "C" int64_t SysGetI64Cpp()
 {
   char st[STR_LEN];

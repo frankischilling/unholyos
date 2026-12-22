@@ -1,8 +1,5 @@
 #include "../KernelB.UHPP"
 
-extern "C" void PrintErrCpp(const char *fmt, int64_t argc, const uint64_t *argv,
-                            const uintptr_t *frame);
-
 void FileNameError(const char *name)
 {
   const uint64_t arg=reinterpret_cast<uintptr_t>(name);
