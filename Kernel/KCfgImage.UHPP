@@ -27,10 +27,20 @@ static_assert(sizeof(CKCfg)==56 && offsetof(CKCfg,add_dev)==8 &&
               offsetof(CKCfg,home_dir)==32 && offsetof(CKCfg,opts)==40 &&
               offsetof(CKCfg,mem_init_val)==50 && offsetof(CKCfg,boot_drv_let)==53);
 
+// The image packer also runs before the compiler has a hash table. Use
+// KernelA.HH names and the packed records that will read the resulting disk.
+struct CKCfgMember
+{
+  char name[24];
+  uint16_t offset,size;
+  const CKCfgMember *members=nullptr;
+};
+
 // Mount2 emits HolyC for StreamDoc. Translate its device statements into
 // boot records so KMain can use them before the compiler has loaded.
 struct CKCfgInput
 {
+  static const CKCfgMember classes[];
   const char *p;
 
   void Space()
@@ -141,13 +151,30 @@ struct CKCfgInput
     return Match("'");
   }
 
-  // PrsSizeOf accepts bare names, repeated parentheses and pointer stars.
-  // Use the packed kernel records even when configuring an image on the host.
-  bool SizeOf(uint64_t &value)
+  const CKCfgMember *Member(const CKCfgMember *list)
+  {
+    if (!list) return nullptr;
+    Space();
+    const auto *start=p;
+    while ((*p>='A' && *p<='Z') || (*p>='a' && *p<='z') ||
+           (*p>='0' && *p<='9') || *p=='_') p++;
+    const auto len=size_t(p-start);
+    if (!len || len>=sizeof(list->name)) return nullptr;
+    for (;list->name[0];list++) {
+      size_t i=0;
+      while (i<len && list->name[i]==start[i]) i++;
+      if (i==len && !list->name[i]) return list;
+    }
+    return nullptr;
+  }
+
+  // Compiler/PrsExp.HC accepts CFile.de.size as an offset without a
+  // keyword. PrsSizeOf uses only the final member, including array extent.
+  bool Layout(uint64_t &value,bool size)
   {
     unsigned parens=0;
     while (Take("(")) parens++;
-    if (*p=='I' || *p=='U' || *p=='F') {
+    if (size && (*p=='I' || *p=='U' || *p=='F')) {
       const bool real=*p++=='F';
       if (Match("64")) value=8;
       else if (real) return false;
@@ -157,21 +184,21 @@ struct CKCfgInput
       else if (Match("0")) value=0;
       else return false;
       Match("i");
-    } else if (Match("Bool")) value=1;
-    else if (Match("CBinFile")) value=sizeof(CBinFile);
-    else if (Match("CMBRPrt")) value=sizeof(CMBRPrt);
-    else if (Match("CMasterBoot")) value=sizeof(CMasterBoot);
-    else if (Match("CRedSeaBoot")) value=sizeof(CRedSeaBoot);
-    else if (Match("CFAT32Boot")) value=sizeof(CFAT32Boot);
-    else if (Match("CFAT32FileInfoSect")) value=sizeof(CFAT32FileInfoSect);
-    else if (Match("CFAT32DirEntryLong")) value=sizeof(CFAT32DirEntryLong);
-    else if (Match("CFAT32DirEntry")) value=sizeof(CFAT32DirEntry);
-    else if (Match("CDirEntry")) value=sizeof(CDirEntry);
-    else if (Match("CFile")) value=sizeof(CFile);
-    else if (Match("CBlkDev")) value=sizeof(CBlkDev);
-    else if (Match("CDrv")) value=sizeof(CDrv);
-    else return false;
-    while (Take("*")) value=sizeof(uint64_t);
+    } else if (size && Match("Bool")) value=1;
+    else {
+      auto *entry=Member(classes);
+      if (!entry) return false;
+      value=size?entry->size:0;
+      Space();
+      if (!size && *p!='.') return false;
+      while (Take(".")) {
+        entry=Member(entry->members);
+        if (!entry) return false;
+        value=size?entry->size:value+entry->offset;
+      }
+    }
+    if (size)
+      while (Take("*")) value=sizeof(uint64_t);
     while (parens) {
       if (!Take(")")) return false;
       parens--;
@@ -184,12 +211,22 @@ struct CKCfgInput
   bool Constant(uint64_t &value,bool &is_unsigned)
   {
     is_unsigned=false;
-    if (Match("sizeof")) {
+    const bool size=Match("sizeof");
+    if (size || Match("offset")) {
       const auto *end=p;
       Space();
       if (p==end && *p!='(') return false;
-      return SizeOf(value);
+      return Layout(value,size);
     }
+    if (Match("CDIR_SIZE")) {
+      value=sizeof(CDirEntry)-offsetof(CDirEntry,attr);
+      return true;
+    }
+    if (Match("CDIR_FILENAME_LEN")) {
+      value=CDIR_FILENAME_LEN;
+      return true;
+    }
+    if (*p=='C') return Layout(value,false);
     if (*p=='\'' || (*p>='0' && *p<='9')) {
       if (!(Match("'")?CharConst(value):Number(value,UINT64_MAX))) return false;
       // PrsExp.HC selects RT_U64 for an integer token with bit 63 set.

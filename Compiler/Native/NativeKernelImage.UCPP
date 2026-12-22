@@ -1,6 +1,7 @@
 #include "NativeKernelImage.UHPP"
 #include "../../Kernel/KCfgImage.UHPP"
 #include "../../Kernel/KStart16.UHPP"
+#include "../../Kernel/KCfgMembers.inc"
 
 extern "C" uint8_t *KernelImageAlloc(size_t size,void *heap);
 extern "C" void KernelImageFree(void *ptr);

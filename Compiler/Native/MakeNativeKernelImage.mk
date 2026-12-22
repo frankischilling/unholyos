@@ -12,7 +12,7 @@ RAW_KERNEL_IMAGE := $(BUILD)/RawKernelExpected.BIN.C
 RAW_KERNEL_PATHS := $(BUILD)/RawKernelPaths.HC
 NATIVE_KCFG := Linux/Fixtures/DocLinkSources/Kernel/KCfg.HC
 NATIVE_KCFG_HEADERS := Kernel/KCfgImage.UHPP Kernel/KCfgBoot.UHPP Kernel/KCfg.UHPP Kernel/KStart16.UHPP
-NATIVE_KCFG_HEADERS += Kernel/BlkDev/DskAddDev.UHPP
+NATIVE_KCFG_HEADERS += Kernel/BlkDev/DskAddDev.UHPP Kernel/KCfgMembers.inc
 $(NATIVE_KERNEL_IMAGE_CPP) $(NATIVE_KERNEL_IMAGE_TEST) $(RAW_KERNEL_TEST): $(NATIVE_KCFG_HEADERS)
 $(NATIVE_KERNEL_IMAGE_ISO): $(NATIVE_KCFG) Linux/Fixtures/NativeKernelConfigProbe.HC Demo/AcctExample/TOS/TOSCfg.HC
 $(NATIVE_KERNEL_IMAGE_ISO): Linux/Fixtures/KernelProjectRAMCfg.HC Linux/Fixtures/NativeDistroProbe.HC

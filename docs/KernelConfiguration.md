@@ -329,10 +329,20 @@ for an eight-byte pointer. The packer knows the HolyC integer types,
 
 * `CBinFile`, `CMBRPrt`, `CMasterBoot` and `CRedSeaBoot`
 * `CFAT32Boot`, `CFAT32FileInfoSect`, `CFAT32DirEntry` and `CFAT32DirEntryLong`
-* `CDirEntry`, `CFile`, `CBlkDev` and `CDrv`
+* `CDirEntry`, `CFile`, `CDate`, `CBlkDev` and `CDrv`
 
-Expressions that depend on a variable, function or member size still
-need the HolyC compiler.
+Use `offset(CFile.de.size)` or `CFile.de.size` for the byte position of
+the file size. Both give 104. The expression `sizeof(CFile.de.size)`
+gives 8. Array sizes include every element, so `sizeof(CMasterBoot.p)`
+gives 64 for the four partition records.
+
+`CDIR_FILENAME_LEN` includes the terminating zero. `CDIR_SIZE` gives
+the 64 bytes stored on disk. Its definition in `Kernel/KernelA.HH`
+subtracts `offset(CDirEntry.start)` from `sizeof(CDirEntry)`. The
+zero-byte `start` member shares the offset of `attr`.
+
+The packer follows embedded records. Expressions that need variables,
+functions or classes declared by the user still need the HolyC compiler.
 
 The packer recognizes `BLK_SIZE`, `BLK_SIZE_BITS`, `DVD_BLK_SIZE`,
 `MEM_PAG_SIZE`, `MEM_PAG_BITS`, the Adam, Seth, interrupt and default
