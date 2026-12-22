@@ -731,7 +731,8 @@ static uint64_t FReadBuffered(CFile *f, uint8_t *buf, int64_t blk, int64_t cnt,
       return 0x767244; // Drv
     const int64_t offset = blk % spc;
     // FSetClus leaves c unchanged on a hit, even across a boundary.
-    if (c >= 2 && c != f->clus && !(f->flags & (FF_WRITE | FF_BUF_DIRTY)) &&
+    if (c >= 2 && c <= UINT32_MAX && c != f->clus &&
+        !(f->flags & (FF_WRITE | FF_BUF_DIRTY)) &&
         !offset && cnt >= 2 * spc) {
       const auto read = FAT32StreamReadRun(*f->dv, c, buf, cnt);
       if (read < 0)
@@ -871,7 +872,7 @@ static uint64_t FBlkWrite2(CFile *f,const uint8_t *buf,int64_t blk,int64_t cnt,
       if (n>left) n=left;
       if (!guest && FAT32StreamCluster(*f,pos/spc,c,false))
         return false;
-      if (!offset && left>=2*spc && f->clus!=c &&
+      if (!offset && left>=2*spc && c>=2 && c<=UINT32_MAX && f->clus!=c &&
           !(bd->flags&BDF_READ_ONLY) && !(f->dv->fat_blk_dirty&1)) {
         if (!FFlush(f,false,guest)) return false;
         const auto written=FAT32StreamWriteRun(*f->dv,c,buf,left,guest);

@@ -1157,6 +1157,7 @@ int main(int argc, char **argv)
   }
   if ((argc==5 || argc==6) &&
       (mode=="--fat32-cluster" || mode=="--fat32-cluster-reference" ||
+       mode=="--fat32-run-retry" || mode=="--fat32-run-retry-reference" ||
        mode=="--drive-init" || mode=="--drive-init-reference" ||
        mode=="--fat32-cluster-protect" || mode=="--fat32-cluster-protect-reference" ||
        mode=="--fat-sector-cache" || mode=="--fat-sector-cache-reference" ||
@@ -1168,6 +1169,7 @@ int main(int argc, char **argv)
     bool disk_check_source=mode=="--disk-check-source";
     std::span<const CTextProbe> probes=sector_cache
         ? std::span<const CTextProbe>(fat_sector_cache_probes)
+        : mode.starts_with("--fat32-run-retry") ? std::span(&fat_retry_probe,1)
         : disk_check_source ? std::span(disk_check_probes).first(1)
         : disk_check ? std::span<const CTextProbe>(disk_check_probes)
         : mode.starts_with("--drive-init") ? std::span<const CTextProbe>(drive_init_probes)

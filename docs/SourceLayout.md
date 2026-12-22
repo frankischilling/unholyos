@@ -5360,6 +5360,10 @@ It allocates a missing first cluster into that buffer, extends a seek at
 the end of the chain and requests each further cluster after filling the
 previous one. Native copy callers still validate and prepare the whole
 chain before writing. See [FAT32 stream cursors](FAT32StreamRuns.md#empty-streams-and-buffered-writes).
+For aligned transfers, `FileSysFAT.UCPP::FAT32StreamRun` uses the selected
+sector's resident links. `FSetClus` retains the attempted read or pending
+write when the drive ends inside a cluster. See the
+[retry cases](FAT32StreamRuns.md#retrying-a-failed-transfer).
 
 The HolyC `FBlkRead` adapter raises
 after releasing the locks it acquired. The native C++ path returns a

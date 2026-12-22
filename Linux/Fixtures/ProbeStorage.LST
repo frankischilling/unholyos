@@ -22,6 +22,7 @@ Fat32DirWriteProbe
 Fat32TouchProbe
 Fat32InfoProbe
 Fat32FlushProbe
+Fat32RunRetryProbe
 DirRawProbe
 DirCopyProbe
 DriveInitProbe
