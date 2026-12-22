@@ -37,9 +37,8 @@ struct CKCfgInput
     while (*p==' ' || *p=='\t' || *p=='\n' || *p=='\r' || *p==CH_CURSOR) p++;
   }
 
-  bool Take(const char *text)
+  bool Match(const char *text)
   {
-    Space();
     const char *s=p;
     while (*text)
       if (*s++!=*text++) return false;
@@ -47,11 +46,28 @@ struct CKCfgInput
     return true;
   }
 
+  bool Take(const char *text)
+  {
+    Space();
+    return Match(text);
+  }
+
   bool Number(uint64_t &value,uint64_t limit)
   {
-    const unsigned base=Take("0x") || Take("0X")?16:10;
-    const char *start=p;
+    Space();
+    unsigned base=10;
     value=0;
+    if (*p>='0' && *p<='9') {
+      if (p[1]=='x' || p[1]=='X') base=16;
+      if (p[1]=='b' || p[1]=='B') base=2;
+      if (base!=10) {
+        // Compiler/Lex.HC retains the first digit even in 1b01 and 1xFF.
+        value=*p-'0';
+        if (value>limit) return false;
+        p+=2;
+      }
+    }
+    const char *start=p;
     for (;;) {
       unsigned digit;
       if (*p>='0' && *p<='9') digit=*p-'0';
@@ -65,6 +81,41 @@ struct CKCfgInput
     return p!=start;
   }
 
+  // KernelA.HH constants used by the boot configuration. The packer can
+  // also run on the host, before the guest's macro table exists.
+  bool Constant(uint64_t &value)
+  {
+    if (*p>='0' && *p<='9')
+      return Number(value,UINT64_MAX);
+    static_assert(BLK_SIZE==(1<<9));
+    if (Match("BLK_SIZE_BITS")) value=9;
+    else if (Match("BLK_SIZE")) value=BLK_SIZE;
+    else if (Match("DVD_BLK_SIZE")) value=DVD_BLK_SIZE;
+    else if (Match("MEM_PAG_BITS")) value=MEM_PAG_BITS;
+    else if (Match("MEM_PAG_SIZE")) value=MEM_PAG_SIZE;
+    else if (Match("MEM_ADAM_STK")) value=MEM_ADAM_STK;
+    else if (Match("MEM_SETH_STK")) value=MEM_SETH_STK;
+    else if (Match("MEM_INTERRUPT_STK")) value=MEM_INTERRUPT_STK;
+    else if (Match("MEM_DFT_STK")) value=MEM_DFT_STK;
+    else if (Match("STR_LEN")) value=STR_LEN;
+    else if (Match("TRUE") || Match("ON")) value=1;
+    else if (Match("FALSE") || Match("OFF") || Match("NULL")) value=0;
+    else if (*p=='I' || *p=='U') {
+      bool sign=*p++=='I';
+      unsigned bits;
+      if (Match("8_")) bits=8;
+      else if (Match("16_")) bits=16;
+      else if (Match("32_")) bits=32;
+      else if (Match("64_")) bits=64;
+      else return false;
+      auto mask=UINT64_MAX>>(64-bits+sign);
+      if (Match("MAX")) value=mask;
+      else if (Match("MIN")) value=sign?~mask:0;
+      else return false;
+    } else return false;
+    return true;
+  }
+
   // Compiler/CInit.HC puts shifts above multiplication, and bitwise
   // operators above addition. Fold only integer operands here. Scale2Mem
   // itself needs the pool size of the machine that boots this image.
@@ -73,11 +124,14 @@ struct CKCfgInput
     if (depth>=24) return false;
     if (Take("(")) {
       if (!Integer(value,1,depth+1) || !Take(")")) return false;
-    } else if (*p=='-' || *p=='~') {
+    } else if (*p=='-' || *p=='+' || *p=='~' || *p=='!') {
       const char op=*p++;
-      if (*p==op || !Integer(value,7,depth+1)) return false;
-      value=op=='-'?0-value:~value;
-    } else if (!Number(value,INT64_MAX))
+      if (((op=='-' || op=='+') && *p==op) || !Integer(value,7,depth+1))
+        return false;
+      if (op=='-') value=0-value;
+      if (op=='~') value=~value;
+      if (op=='!') value=!value;
+    } else if (!Constant(value))
       return false;
     for (;;) {
       Space();
