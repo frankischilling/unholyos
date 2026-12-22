@@ -117,6 +117,171 @@ inline void CCharacterGraphicsTest::RunTourPrograms()
   std::cout<<"Edited CastleFrankenstein and ran it by include, function call and F5\n";
 }
 
+inline void CCharacterGraphicsTest::RunTourSearch(std::string_view mode)
+{
+  vm.ResetDeadline(210s);
+  const int chapter=mode.starts_with("--tour-search")?7:mode.starts_with("--tour-masks")?8:9;
+  cmd("WinMax;AutoComplete(0);");
+  if (chapter==8) {
+    upload(fs::absolute("Linux/Fixtures/FindMaskProbe.HC"),true);
+    wait_text("Mask errors FFFFF DONE");
+    snapshot("mask-errors");
+  }
+
+  cmd(R"(Cd("T:/Misc/Tour");InFile("Tour");)");
+  constexpr auto menu="Part  7: Search (Find)";
+  wait_text(menu);
+  for (int i=1;i<chapter;i++)
+    key("down");
+  key("spc");
+  auto okay=[&](std::string_view line) {
+    wait_text(line);
+    wait_text("Okay");
+    key("spc");
+  };
+
+  // TourPut runs in a separate task. Its next instruction can appear
+  // while the terminal is still listing results for the previous one.
+  unsigned long last=0;
+  auto result=[&](const char *name) {
+    std::string screen;
+    unsigned long count=0;
+    wait([&](const Cells &cells) {
+      screen=visible(cells);
+      const auto pos=screen.rfind("s ans=0x");
+      if (pos==screen.npos || screen.find("T:/Misc/Tour>",pos)==screen.npos)
+        return false;
+      if (chapter==7) {
+        static const std::regex line(R"(T:/[^ ,\n]+,[0-9]{4})");
+        std::smatch match;
+        if (!std::regex_search(screen,match,line))
+          return false;
+        const size_t i=match.position();
+        if ((cells[i/81*80+i%81]&0x80000FFF)!=0x80000454)
+          return false;
+      }
+      count=std::stoul(screen.substr(pos+8),nullptr,16);
+      return count && (!last || count<last);
+    },"Missing next tour command result",2000);
+    last=count;
+    snapshot(name);
+    std::cout<<name<<" returned "<<count<<"\n";
+    return screen;
+  };
+
+  if (chapter==7) {
+    okay("wrapper around Find");
+    auto search=[&](const char *name) {
+      wait_text("Press <ENTER>");
+      wait_text("F(\"RED\"");
+      key("ret");
+      wait_text("number of matches",500);
+      result(name);
+      key("spc");
+    };
+    search("tour-substring");
+    okay("whole labels");
+    search("tour-label");
+    okay("+l-i");
+    search("tour-exact");
+    okay("wrapper function");
+    wait_text("Ed(\"~/HomeWrappers");
+    key("ret");
+    wait_text("to abort");
+    wait_text("public I64 F(");
+    wait_text(R"(return Find(needle_str,"/*",fu_flags);)");
+    wait_text(R"(return Find(needle_str,"*",fu_flags);)");
+    wait_text("Home/Home");
+    snapshot("tour-wrappers");
+    key("shift-esc");
+    wait_text("whole label just");
+    wait_text("s ans=0x00000000=0");
+    snapshot("tour-inherited");
+    key("spc");
+  } else if (chapter==8) {
+    wait_text("Let's list files");
+    wait_text("FF(\"/Kernel/*\");");
+    key("ret");
+    wait_text("recurse");
+    result("tour-recursive");
+    wait_text(R"(FF("/Kernel/*","-r");)");
+    key("ret");
+    wait_text("two mask");
+    result("tour-flat");
+    wait_text(R"(FF("/Kernel/St*;*.HH*");)");
+    key("ret");
+    wait_text("Let's unsel");
+    const auto both=result("tour-multiple");
+    const auto count=last;
+    wait_text(R"(FF("/Kernel/St*;*.HH*;!*)");
+    key("ret");
+    wait_text("no way to include");
+    const auto excluded=result("tour-excluded");
+    const auto start=excluded.rfind("T:/Misc/Tour>FF(");
+    Check(start!=excluded.npos,"Missing exclusion command");
+    const auto files=excluded.substr(start);
+    for (auto file:{"StrA.HC.Z","StrB.HC.Z","StrScan.HC.Z","KernelA.HH.Z",
+                    "KernelB.HH.Z","KernelC.HH.Z"})
+      Check(both.find(file)!=both.npos && files.find(file)!=files.npos,
+            "A matching Kernel file disappeared");
+    // UnholyOS also installs the native source and assembly alongside HolyC.
+    for (auto file:{"StrPrint.HC.Z","StrPrint.UCPP","StrPrint.asm"})
+      Check((both.find(file)!=both.npos)==(!reference || file=="StrPrint.HC.Z"sv) &&
+            files.find(file)==files.npos,"The Print exclusion changed the wrong files");
+    Check(count-last==(reference?1U:3U),"Unexpected file mask count difference");
+    key("spc");
+  } else {
+    wait_text("to find.");
+    wait_text("Bible.TXT");
+    key("ctrl-f");
+    wait_text("Cursor down 8 times",500);
+    wait_text("Find        :new song");
+    for (int i=0;i<8;i++)
+      key("down");
+    wait_text("to show all lines");
+    key("2");
+    wait_text("to exit the form");
+    wait_text("Filter Lines:2");
+    snapshot("tour-find");
+    key("esc");
+    wait([&](const Cells &cells) {
+      const auto screen=visible(cells);
+      if (screen.find("turn off")==screen.npos)
+        return false;
+      size_t pos=0;
+      for (auto row:{"33:3 Sing unto","40:3 And he hath","96:1 O sing","98:1 O sing",
+                     "144:9 I will","149:1 Praise","42:10 Sing","5:9 And they",
+                     "14:3 And they","before the throne"}) {
+        pos=screen.find(row,pos);
+        if (pos==screen.npos) return false;
+      }
+      return true;
+    },"The filtered Bible rows differ from TempleOS",900);
+    snapshot("tour-filter");
+    key("esc");
+    okay("combine filters");
+  }
+  wait_text(menu);
+  key("shift-esc");
+  wait_text("Directory of T:/Home");
+  if (chapter==7) {
+    setup_ram_disk("tour_disk",'A',511);
+    enter_setup(R"(DirMk("A:/Home");HomeSet("A:/Home");)");
+    enter_setup(R"(FileWrite("~/HomeWrappers.HC.Z","Account source\n",15);)");
+    cmd(R"("Account edit %d DONE\n",Ed("~/HomeWrappers.HC.Z");)");
+    wait([&](const Cells &cells) {
+      const auto screen=visible(cells);
+      return screen.find("A:/Home/")!=screen.npos && screen.find("Account source")!=screen.npos &&
+             screen.find("Undo:000")!=screen.npos;
+    },"The editor did not open the account copy");
+    snapshot("tour-override");
+    key("shift-esc");
+    wait_text("Account edit 1 DONE");
+    cmd(R"(HomeSet("T:/Home");)");
+  }
+  std::cout<<"Finished tour chapter "<<chapter<<"\n";
+}
+
 inline void CCharacterGraphicsTest::RunTourSource()
 {
   vm.ResetDeadline(200s);

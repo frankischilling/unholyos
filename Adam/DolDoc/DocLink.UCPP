@@ -55,18 +55,24 @@ bool DocNativeSource(const char *filename)
 }
 
 extern "C" CDoc *DocFileReadCpp(const char *filename, uint64_t flags,
-                                 uint64_t *found)
+                                 uint64_t *found,const char *edit_name)
 {
   constexpr auto find_parents = FUF_JUST_FILES | FUF_Z_OR_NOT_Z |
                                 FUF_SCAN_PARENTS;
   const bool bail = *found & EDF_BAIL;
+  if (edit_name) {
+    // DocLink.HC counts a parent hit as other_found except for EDF_BAIL.
+    // As in DocRead, retain the requested name for the title and DocWrite.
+    *found=bail?1:2;
+    return DocRead(edit_name,flags,nullptr,nullptr,filename);
+  }
   *found = FileFindCpp(filename, nullptr, bail ? find_parents : FUF_JUST_FILES)
       ? 1 : !bail && FileFindCpp(filename, nullptr, find_parents) ? 2 : 0;
   return DocReadCpp(filename, flags);
 }
 
 bool DocFileEd(int64_t type, const char *filename, const char *needle,
-               int64_t *num, int64_t edf_dof_flags)
+               int64_t *num, int64_t edf_dof_flags,const char *edit_name)
 {
   const bool in_memory = LK_DOC <= type && type <= LK_DOC_LINE;
   uint64_t flags = 0;
@@ -93,9 +99,9 @@ bool DocFileEd(int64_t type, const char *filename, const char *needle,
       flags |= DOCF_PLAIN_TEXT | DOCF_NO_CURSOR;
     const auto old_silent = SilentCpp(true);
     uint64_t found = edf_dof_flags, loaded;
-    const bool okay = CallHolyC3Checked(reinterpret_cast<uintptr_t>(DocFileReadHC),
+    const bool okay = CallHolyC4Checked(reinterpret_cast<uintptr_t>(DocFileReadHC),
         reinterpret_cast<uintptr_t>(filename), flags | DOCF_ALLOW_UNDO,
-        reinterpret_cast<uintptr_t>(&found), &loaded);
+        reinterpret_cast<uintptr_t>(&found),reinterpret_cast<uintptr_t>(edit_name),&loaded);
     SilentCpp(old_silent);
     if (!okay)
       return false;
@@ -189,6 +195,12 @@ static bool DocExportAdapter(const CHashSrcSym &sym)
 extern "C" int64_t EdLinkCvtCpp(const char *link_st, char **_filename,
                                char **_needle_str, int64_t *_num,
                                int64_t edf_dof_flags)
+{
+  return EdLinkCvtPaths(link_st,_filename,_needle_str,_num,edf_dof_flags,nullptr);
+}
+
+int64_t EdLinkCvtPaths(const char *link_st,char **_filename,char **_needle_str,
+                       int64_t *_num,int64_t edf_dof_flags,char **edit_name)
 {
   auto *task = CurrentTask();
   char *filename = nullptr, *needle_str = nullptr;
@@ -324,8 +336,8 @@ extern "C" int64_t EdLinkCvtCpp(const char *link_st, char **_filename,
     if (res >= 0 && filename2)
       filename = LK_DOC <= res && res <= LK_DOC_LINE
                      ? StrNew(filename2, task->data_heap)
-                     : doc_imports.DocLinkPath ? doc_imports.DocLinkPath(filename2)
-                                               : FileNameAbs(filename2,*task,FUF_Z_OR_NOT_Z);
+                     : doc_imports.DocLinkPaths ? doc_imports.DocLinkPaths(filename2,edit_name)
+                                                : FileNameAbs(filename2,*task,FUF_Z_OR_NOT_Z);
     Free(st);
   }
   if (_filename)

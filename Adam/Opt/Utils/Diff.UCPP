@@ -335,7 +335,7 @@ extern "C" void ZipRepCpp(const char *files_find_mask, const char *fu_flags,
                           uint8_t just_text_not_graphics)
 {
   const auto flags = FileUtilityFlags("+r+F+S", fu_flags);
-  auto *tmpde1 = FilesFindCpp(files_find_mask, flags);
+  auto *tmpde1 = FilesFindGuestCpp(files_find_mask, flags);
   auto **sort_buf = reinterpret_cast<CDirEntry **>(MAlloc(
       LinkedLstCntCpp(tmpde1) * sizeof(CDirEntry *), CurrentTask()->data_heap));
   if (sort_buf) {

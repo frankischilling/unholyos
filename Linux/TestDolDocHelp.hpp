@@ -576,6 +576,9 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   for (const char *name:{"CStoreOperand","CTraceImage","CCodeOut"})
     verify_source(std::string("MN:")+name,"Compiler/CompilerB.UHPP");
   verify_source("MN:CLexBuffer","Compiler/Lex.UHPP");
+  verify_source("MN:FileUtilityFind","Adam/ABlkDev/ADskB.UHPP");
+  verify_source("MN:EdLinkCvtPaths","Adam/DolDoc/DocLink.UCPP");
+  verify_source("MN:DocLinkPathsModule","Adam/DolDoc/MakeDocHelp.UCPP");
   for (const char *name:{"CMemLock","CYieldLock","CDiskLock"})
     verify_source(std::string("MN:")+name,"Kernel/KernelB.UHPP");
   for (const char *name:{"CDocLock","CDocOut"})

@@ -38,7 +38,7 @@ extern "C" void CursorRemFileCpp(const char *filename)
 extern "C" void CursorRemCpp(const char *files_find_mask)
 {
   const auto fuf_flags = FileUtilityFlags("+r+T+f+F+O", nullptr);
-  auto *tmpde1 = FilesFindCpp(files_find_mask, fuf_flags);
+  auto *tmpde1 = FilesFindGuestCpp(files_find_mask, fuf_flags);
   for (auto *tmpde = tmpde1; tmpde; tmpde = tmpde->next)
     CursorRemFile(tmpde->full_name,&tmpde->datetime);
   DirTreeDelCpp(tmpde1);
@@ -62,7 +62,7 @@ extern "C" void CollapseCpp(const char *files_find_mask, uint8_t collapse,
                             const char *fu_flags)
 {
   const auto fuf_flags = FileUtilityFlags("+r+f+F+$+O", fu_flags);
-  auto *tmpde1 = FilesFindCpp(files_find_mask, fuf_flags);
+  auto *tmpde1 = FilesFindGuestCpp(files_find_mask, fuf_flags);
   for (auto *tmpde = tmpde1; tmpde && !(fuf_flags & FUF_CANCEL);
        tmpde = tmpde->next)
     CollapseFile(tmpde->full_name,collapse,&tmpde->datetime);
@@ -181,6 +181,6 @@ extern "C" int64_t DocOptLstCpp(CDirEntry *tmpde, uint64_t fuf_flags)
 extern "C" int64_t DocOptCpp(const char *files_find_mask, const char *fu_flags)
 {
   const auto fuf_flags = FileUtilityFlags("+r+$", fu_flags);
-  return DocOptLstCpp(FilesFindCpp(files_find_mask, fuf_flags & FUG_FILES_FIND),
-                   fuf_flags & ~FUG_FILES_FIND);
+  return DocOptLstCpp(FilesFindGuestCpp(files_find_mask,fuf_flags & FUG_FILES_FIND),
+                      fuf_flags & ~FUG_FILES_FIND);
 }

@@ -378,7 +378,11 @@ extern "C" int64_t GR2BMPLstCpp(const char *files_find_mask,
     return 0;
   int64_t res = 0, cdt = INT64_MIN;
   const auto flags = FileUtilityFlags("+f+F", fu_flags);
-  auto *tmpde1 = FilesFindCpp(files_find_mask, flags & FUG_FILES_FIND);
+  CDirEntry *tmpde1;
+  if (!FileUtilityFind(files_find_mask,flags & FUG_FILES_FIND,tmpde1)) {
+    DCDelCpp(base);
+    RethrowHolyC();
+  }
   auto &progress = sys_progresses[0];
   progress.max = LinkedLstCntCpp(tmpde1);
   uint64_t error=0;

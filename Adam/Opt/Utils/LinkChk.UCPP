@@ -99,7 +99,7 @@ static void LinkChkProgress(const char *fmt, const char *filename, int64_t res)
 extern "C" int64_t LinkChkCpp(const char *files_find_mask, const char *fu_flags)
 {
   auto fuf_flags = FileUtilityFlags("+r+$+f+F+O", fu_flags);
-  auto *tmpde1 = FilesFindCpp(files_find_mask, fuf_flags);
+  auto *tmpde1 = FilesFindGuestCpp(files_find_mask, fuf_flags);
   sys_progresses[1].max = 1;
   bool okay = true;
   int64_t res = 0;

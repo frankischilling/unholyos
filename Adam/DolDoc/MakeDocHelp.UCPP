@@ -112,7 +112,7 @@ char *DocSupplementalSource(const char *path,bool check_original)
   return nullptr;
 }
 
-extern "C" char *DocLinkPathModule(const char *name)
+extern "C" char *DocLinkPathsModule(const char *name,char **edit_name)
 {
   constexpr auto flags=FUF_JUST_FILES|FUF_Z_OR_NOT_Z;
   auto *path=FileNameAbs(name,*CurrentTask());
@@ -170,11 +170,12 @@ extern "C" char *DocLinkPathModule(const char *name)
   const bool archived=DocPathPrefix(src,root);
   const bool supplemental=DocPathPrefix(src,"/Home/Sup") &&
       src[9]>='1' && src[9]<='3' && src[10]=='/';
+  const bool home=!supplemental && DocPathPrefix(src,"/Home/");
   if (archived)
     src+=sizeof(root)-2;
   else if (supplemental)
     src+=10;
-  else if (DocPathPrefix(src,"/Home/"))
+  else if (home)
     src+=5; // TempleOS distributed these Home files at the source root.
   const uint64_t arg=reinterpret_cast<uintptr_t>(src);
   const char *format=archived ? "::%s" : supplemental
@@ -184,7 +185,12 @@ extern "C" char *DocLinkPathModule(const char *name)
   Free(other);
   if (!found)
     return path;
-  Free(path);
+  // Ed keeps the requested Home name for inherited files. Other link
+  // callers only need the installed path to the source.
+  if (edit_name && home && path[0]==blkdev.boot_drv_let && DocLinkBaseName(src)==src+1)
+    *edit_name=path;
+  else
+    Free(path);
   return entry.full_name;
 }
 

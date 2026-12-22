@@ -126,7 +126,7 @@ extern "C" size_t DocSizeCpp(CDoc *doc);
 extern "C" size_t DocEntrySizeCpp(CDoc *doc, CDocEntryBase *entry);
 extern "C" CDoc *DocReadCpp(const char *name, int64_t flags);
 CDoc *DocRead(const char *name, int64_t flags, const CDocReadContext *parent,
-              CTask *task = nullptr);
+              CTask *task = nullptr,const char *source_name=nullptr);
 uint64_t DocWriteChecked(CDoc *doc,uint8_t prompt,uint64_t &error);
 extern "C" uint64_t DocWriteCpp(CDoc *doc, uint8_t prompt);
 bool DocInsDoc(CDoc &doc, CDoc &source);
@@ -270,10 +270,12 @@ enum : int64_t
 constexpr int64_t DFT_ADDR_LINK_BIN_SIZE = 64;
 extern "C" int64_t EdLinkCvtCpp(const char *link_st, char **filename,
                                char **needle, int64_t *num, int64_t flags);
+int64_t EdLinkCvtPaths(const char *link_st,char **filename,char **needle,
+                       int64_t *num,int64_t flags,char **edit_name);
 extern "C" char *DocLinkFileCpp(const char *link_st, CTask *mem_task);
 bool DocNativeSource(const char *filename);
 bool DocFileEd(int64_t type, const char *filename, const char *needle,
-               int64_t *num, int64_t flags);
+               int64_t *num, int64_t flags,const char *edit_name=nullptr);
 extern "C" int64_t PopUpMenuCpp(CDoc *doc, int64_t dof_flags);
 extern "C" int64_t PopUpPickDefineSubCpp(const char *name);
 extern "C" bool PopUpOkCpp(const char *header, const char *footer);

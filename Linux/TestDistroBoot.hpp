@@ -509,7 +509,9 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                           const char *catalog=nullptr)
 {
   try {
-    if (mode=="--tour-programs" || mode=="--tour-source")
+    const bool search_tour=mode.starts_with("--tour-search") ||
+        mode.starts_with("--tour-masks") || mode.starts_with("--tour-filter");
+    if (mode=="--tour-programs" || mode=="--tour-source" || (search_tour && !reference))
       VerifyTourFiles(media);
     if (mode=="--tour-programs") {
       VerifyHostModuleMedia(media,"Demo/Games/CastleFrankenstein.HC",
@@ -909,7 +911,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                     mode=="--dc-callback-identity" || mode=="--doldoc-help" ||
                     mode=="--distro-hd-boot" ||
                     mode=="--text-foreground" || mode=="--tour-programs" ||
-                    mode=="--tour-source" ||
+                    mode=="--tour-source" || search_tour ||
                     (mode=="--horizontal-lines" && (std::getenv("COVERED_SPAN_BENCH") ||
                                                      std::getenv("THIN_LINE3_BENCH") ||
                                                      std::getenv("THIN_PLOT_BENCH"))) ||
@@ -1530,6 +1532,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--supplemental-raw")) {
       VerifySupplementalRaw(test,media);
+      vm.Quit();
+      return 0;
+    }
+    if (search_tour) {
+      test.RunTourSearch(mode);
       vm.Quit();
       return 0;
     }

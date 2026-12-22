@@ -530,7 +530,7 @@ export DocPutLineHC DocPutLine
 export DocPrintPartialHC DocPrintPartial
 export DocPrintAtomicHC DocPrintAtomic
 export DocPrintPartialModule __unholyos_sysv.DocPrintPartialData
-export DocLinkPathModule __unholyos_sysv.DocLinkPath
+export DocLinkPathsModule __unholyos_sysv.DocLinkPaths
 export DocLinkSymbolModule __unholyos_sysv.DocLinkSymbol
 export DocLinkHelpModule __unholyos_sysv.DocLinkHelp
 export DocDblBufStartHC DocDblBufStart

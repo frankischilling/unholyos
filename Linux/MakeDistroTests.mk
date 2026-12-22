@@ -71,6 +71,7 @@ DISTRO_APP_TESTS += test-sup1-rocks-include test-sup1-pilgrims-include test-blin
 DISTRO_APP_TESTS += test-supplemental-binrep
 DISTRO_APP_TESTS += test-compiler-headers
 DISTRO_APP_TESTS += test-tour-programs test-tour-source
+DISTRO_APP_TESTS += test-tour-search test-tour-masks test-tour-filter
 DISTRO_APP_TESTS += test-supplemental-runtime
 DISTRO_APP_TESTS += test-supplemental-editing
 DISTRO_APP_TESTS += test-supplemental-cyrillic-font

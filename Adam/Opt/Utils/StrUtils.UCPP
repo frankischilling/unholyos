@@ -126,7 +126,11 @@ extern "C" int64_t WordsCpp(const char *files_find_mask,
   if (!doc_out)
     return 0;
   const auto fuf_flags = FileUtilityFlags("+r+f+F+T", fu_flags);
-  auto *tmpde1 = FilesFindCpp(files_find_mask, fuf_flags);
+  CDirEntry *tmpde1;
+  if (!FileUtilityFind(files_find_mask,fuf_flags,tmpde1)) {
+    DocDelCpp(doc_out);
+    RethrowHolyC();
+  }
   int64_t res = 0;
   if (!char_bmp)
     char_bmp = char_bmp_alpha;
@@ -161,7 +165,7 @@ extern "C" int64_t LongLinesCpp(const char *files_find_mask, int64_t cols,
                                 const char *fu_flags)
 {
   const auto fuf_flags = FileUtilityFlags("+r+f+F+S", fu_flags);
-  auto *tmpde1 = FilesFindCpp(files_find_mask, fuf_flags);
+  auto *tmpde1 = FilesFindGuestCpp(files_find_mask, fuf_flags);
   int64_t res = 0;
   for (auto *tmpde = tmpde1; tmpde; tmpde = tmpde->next)
     if (LongLinesFileCpp(tmpde->full_name, cols))
@@ -203,7 +207,7 @@ extern "C" void SUCpp(const char *files_find_mask, int64_t suf_flags,
                       const char *fu_flags, uint64_t indent_scale_factor)
 {
   const auto fuf_flags = FileUtilityFlags("+f+F+T", fu_flags);
-  auto *tmpde1 = FilesFindCpp(files_find_mask, fuf_flags);
+  auto *tmpde1 = FilesFindGuestCpp(files_find_mask, fuf_flags);
   for (auto *tmpde = tmpde1; tmpde; tmpde = tmpde->next)
     SUFileCpp(tmpde->full_name, suf_flags, indent_scale_factor);
   DirTreeDelCpp(tmpde1);

@@ -114,7 +114,7 @@ application.
 Home on the RAM disk. It reopens `HDAudioCfg.HC.Z` and reads the link
 from the saved document. The tag still names
 `::/TempleOS/Adam/Snd/HDCfg.HC.Z`. When that file is missing on the
-boot drive, `DocLinkPathModule` looks for the installed source under
+boot drive, `DocLinkPathsModule` looks for the installed source under
 `::/Home/Supplemental/Sup1HDAudio`. The test reads the destination
 and checks the link with `DocLinkChk`. The stock DVD keeps the same tag
 without the installed destination. This check needs no audio hardware.
