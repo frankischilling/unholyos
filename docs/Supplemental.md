@@ -185,6 +185,19 @@ this before `Debugging/Unassemble` in the stock guest and before `Bit` in
 UnholyOS. The test checks every declaration and accepts at most one missing
 blank line immediately before a help section in each file.
 
+The same test runs Terry A. Davis's `Sup1Utils/CmpChk.HC` with its
+default `~/Sup1/*` mask. It points Home at a temporary directory on B
+and restores the old path after the scan. The directory contains plain
+and compressed HolyC sources, a text file, one invalid source and an
+unchanged copy of `Sup1Utils/PressKeyHelp.HC` in a subdirectory.
+
+`CmpChk FF DONE` means the scan loaded the commands without running
+their top-level statements, skipped the text file and produced one
+file link to `B:/Check/Sup1/Missing.HC.Z`. In particular, the terminal
+can find `PressKeyHelp` without entering its keyboard loop. This tests
+the default search and error handling on a small tree. It does not
+check every project on the disc.
+
 `make test-supplemental-cyrillic-font` copies the original
 `Sup1Utils/CyrillicFont.HC` to a RedSea RAM disk, verifies its expanded bytes
 and executes it through both bitmap views. It checks the generated

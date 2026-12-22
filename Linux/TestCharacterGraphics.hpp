@@ -1012,7 +1012,9 @@ struct CCharacterGraphicsTest
     // never leave a second command printing the previous freed pointer.
     const std::string variable=probe_number ? "cgprobe" : "U8 *cgprobe";
     const auto marker="CGPROBE:"+std::to_string(++probe_number)+":";
-    send(variable+"=CAlloc("+std::to_string(allocation)+");\""+marker+
+    // After a long file command the stock terminal can still be scrolled
+    // a few columns to the right. Keep the complete address marker visible.
+    send(variable+"=CAlloc("+std::to_string(allocation)+");\""+(reference?"        ":"")+marker+
          R"(%X:END\n",cgprobe;)");
     const std::regex pattern(marker+"([0-9A-Fa-f]+):END");
     std::smatch match;

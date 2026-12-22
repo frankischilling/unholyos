@@ -647,6 +647,26 @@ static void VerifySupplementalEditing(CCharacterGraphicsTest &test)
   for (const auto &path:sources)
     VerifySortedHeader(path,test.dir/path.filename());
   std::cout<<"SortHeaders processed all six installed headers on a RAM disk\n";
+
+  test.vm.ResetDeadline(90s);
+  test.cmd("DocClear(,1);");
+  if (test.reference) {
+    UploadSupplementalSource(test,fs::absolute("Home/Supplemental/Sup1Utils/CmpChk.HC"));
+    UploadSupplementalSource(test,fs::absolute("Home/Supplemental/Sup1Utils/PressKeyHelp.HC"));
+    test.upload(fs::absolute("Linux/Fixtures/SupplementalCmpChkProbe.HC"),true);
+    test.cmd(R"(CmpChkProbe("B:/CmpChk.HC","B:/PressKeyHelp.HC");)");
+  } else {
+    test.cmd(R"(ExeFile("T:/Linux/Fixtures/SupplementalCmpChkProbe.HC");)");
+    test.cmd(R"(Cd("T:/Home/Supplemental/Sup1Utils");)");
+    test.cmd(R"(CmpChkProbe("CmpChk.HC.Z","PressKeyHelp.HC.Z");)");
+  }
+  const auto result=test.visible(test.wait([&](const auto &cells) {
+    return std::regex_search(test.visible(cells),std::regex("CmpChk [0-9A-F]+ DONE"));
+  },"CmpChk did not finish",900));
+  if (result.find("CmpChk FF DONE")==result.npos)
+    throw std::runtime_error("Unexpected CmpChk results\n"+result);
+  test.snapshot("cmpchk");
+  std::cout<<"CmpChk compiled nested sources without running them and linked the bad file\n";
 }
 
 static void VerifySupplementalReindent(CCharacterGraphicsTest &test)
