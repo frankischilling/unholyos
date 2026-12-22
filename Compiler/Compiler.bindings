@@ -728,7 +728,6 @@ import native CallHolyC4Checked __unholyos_sysv.CallHolyC4Checked
 import native CompressBufCpp __unholyos_sysv.CompressBufCpp
 import native DirEntryDelCpp __unholyos_sysv.DirEntryDelCpp
 import native DocCollapseCpp __unholyos_sysv.DocCollapseCpp
-import native DocEntryLinkCpp __unholyos_sysv.DocEntryLinkCpp
 import native DocInsDocCpp __unholyos_sysv.DocInsDocCpp
 import native DocLinkFileCpp __unholyos_sysv.DocLinkFileCpp
 import native EdCpp __unholyos_sysv.EdCpp
@@ -1072,6 +1071,7 @@ import holyc DocGetKeyHC DocGetKey
 import holyc DocScanLineHC DocScanLine
 import holyc BusyHC Busy
 import holyc DocBottomHC DocBottom
+import holyc DocEntryLinkHC DocEntryLink
 import holyc DocLinkChkHC DocLinkChk
 import holyc _MEMCMP _MEMCMP
 import holyc DocLockHC DocLock

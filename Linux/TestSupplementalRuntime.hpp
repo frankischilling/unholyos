@@ -140,6 +140,14 @@ static void VerifySupplementalHDCompile(CCharacterGraphicsTest &test)
   }
   std::cout << "Supplemental HD Audio sources, semaphores and 12 graph steps "
                "passed\n";
+  if (!test.reference)
+    test.setup_ram_disk("hd_save_bd",'B',511);
+  test.upload(fs::absolute("Linux/Fixtures/HDConfigLinkProbe.HC"),true,true,true);
+  const auto saved=test.visible(test.wait_text(" DONE"));
+  const auto marker=test.reference?"HD config link 3 DONE":"HD config link F DONE";
+  if (saved.find(marker)==saved.npos)
+    throw std::runtime_error("Wrong generated HD configuration link\n"+saved);
+  std::cout<<marker<<'\n';
 }
 
 static void VerifySupplementalPointRecords(CCharacterGraphicsTest &test)

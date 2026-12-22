@@ -130,6 +130,15 @@ extern "C" char *DocLinkPathModule(const char *name)
       return path;
   }
   const char *src=path+2;
+  // Sup1HDAudio/HDCfg.HC writes this older source path into HDAudioCfg.
+  // Keep a real file at that location and leave other drives alone.
+  if (path[0]==blkdev.boot_drv_let && DocPathPrefix(src,"/TempleOS/") &&
+      (!StrICmpCpp(src,"/TempleOS/Adam/Snd/HDCfg.HC.Z") ||
+       !StrICmpCpp(src,"/TempleOS/Adam/Snd/HDCfg.HC")) &&
+      FileFindCpp("::/Home/Supplemental/Sup1HDAudio/HDCfg.HC",&entry,flags)) {
+    Free(path);
+    return entry.full_name;
+  }
   const bool archived=DocPathPrefix(src,root);
   const bool supplemental=DocPathPrefix(src,"/Home/Sup") &&
       src[9]>='1' && src[9]<='3' && src[10]=='/';

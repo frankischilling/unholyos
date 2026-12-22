@@ -258,6 +258,7 @@ extern "C" bool EdCpp(const char *link_st, int64_t edf_dof_flags);
 extern "C" bool PlainCpp(const char *filename, int64_t edf_dof_flags);
 extern "C" int64_t PopUpEdCpp(const char *filename, CTask *parent, CTask **popup);
 extern "C" char *DocEntryLinkCpp(CDoc *doc, CDocEntryBase *entry);
+char *DocEntryLinkChecked(CDoc *doc,CDocEntryBase *entry,uint64_t &error);
 enum : int64_t
 {
   LK_FILE, LK_FILE_ANCHOR, LK_FILE_FIND, LK_FILE_LINE, LK_MAN_PAGE,

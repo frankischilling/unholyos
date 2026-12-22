@@ -109,6 +109,16 @@ These checks establish packaging, file access and the exercised utility
 behavior; they do not establish execution compatibility for every supplemental
 application.
 
+`make test-supplemental-hd-compile` runs the original
+`Sup1HDAudio/HDCfg.HC::HDCfgSave` with an empty graph and a temporary
+Home on the RAM disk. It reopens `HDAudioCfg.HC.Z` and reads the link
+from the saved document. The tag still names
+`::/TempleOS/Adam/Snd/HDCfg.HC.Z`. When that file is missing on the
+boot drive, `DocLinkPathModule` looks for the installed source under
+`::/Home/Supplemental/Sup1HDAudio`. The test reads the destination
+and checks the link with `DocLinkChk`. The stock DVD keeps the same tag
+without the installed destination. This check needs no audio hardware.
+
 `make -j6 test-supplemental-synth` exercises Terry A. Davis's original
 `Sup1HDAudio/Examples/Synth.HC`. The example reads `msx` and `msy`.
 Both guests reported an invalid lvalue at `msx` when compiling it directly.
