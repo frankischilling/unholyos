@@ -1163,6 +1163,8 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "ICDivEqu\tCompiler/BackA.UCPP",
                            "ICMod\tCompiler/BackA.UCPP",
                            "ICAddSubEctEqu\tCompiler/BackA.UCPP",
+                           "ICMaskStore\tCompiler/BackA.UCPP",
+                           "ICMaskReg\tCompiler/BackC.UCPP",
                            "ICShift\tCompiler/BackA.UCPP",
                            "ICShiftEqu\tCompiler/BackA.UCPP",
                            "CmpNoteFloatOp\tCompiler/BackFA.UCPP",

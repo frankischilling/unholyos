@@ -2485,6 +2485,33 @@ narrow integers select AL, AX or EAX by mask size. Only EAX clears the
 upper 32 bits of a negative value. `IntegerPointerProbe.HC` checks the
 results, adjacent bytes and call counts in both modes of `test-address-fold`.
 
+For integer `%=` by a power of two, Terry A. Davis's
+`Compiler/OptPass012.HC` replaces the divisor with a mask, even for
+signed operands. The indexed emitter in `Compiler/BackA.UCPP` applies
+the same rule without changing the literal shared by other expressions.
+It updates register variables and folded memory operands directly. A
+qword constant outside the signed 32-bit range goes through RAX.
+
+In `n=*p%=64;`, `OptPass6.HC` can forward the destination `n` to the
+mask operation along with `ICF_RES_NOT_USED`. For a register pointer
+and a small immediate, `BackA.HC::ICAddSubEctEqu` updates the memory
+operand and reaches the final `ICMov` without assigning `res_reg`.
+The pinned `Compiler/Compiler.BIN` keeps that local in RDI. In
+`BackC.HC`, `ICAndEqu` leaves the low set bit index of the inverted
+mask there, `ICXorEqu` leaves the low set bit index of the mask,
+and `ICOrEqu` leaves the mask itself. For a mask of 63 the result
+therefore comes from RSI, register 6. The single-bit instructions
+in `ICBitOps` have their own return path.
+
+`BackC.UCPP::ICMaskReg` supplies that register number to both emitters.
+The HolyC adapter in `BackA.asm` passes the incoming RDI to C++ in
+the alignment slot and still removes 13 arguments. The boot harness
+and the terminal run `Linux/Fixtures/ImmediateUpdateProbe.HC` in
+`make test-register-allocation`. The probe also loads the compiled
+module and checks two instruction sequences from the exported emitter.
+Run `build/Linux/TestBoot --immediate-update-reference qemu-system-x86_64
+TempleOS.ISO` for the same probe on the stock DVD.
+
 `GrBlot` also handles transparent EQU, MONO and XOR eight pixels at a
 time when the device contexts have separate bodies and the plot has no
 per-pixel side effects. A transparent EQU or XOR byte leaves the
