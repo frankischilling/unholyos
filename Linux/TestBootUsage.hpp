@@ -356,6 +356,7 @@ static void PrintBootUsage(const char *program)
             << " --fat32-cluster[-reference] qemu image.iso disk.img [capture-dir]\n"
             << " --fat32-long-slot[-reference] qemu image.iso disk.img [capture-dir]\n"
             << " --fat32-dir-slot[-reference] qemu image.iso disk.img [capture-dir]\n"
+            << " --fat32-replace[-reference] qemu image.iso disk.img [capture-dir]\n"
             << " --fat32-run-retry[-reference] qemu image.iso disk.img [capture-dir]\n"
             << " --fat32-cluster-protect[-reference] qemu image.iso disk.img [capture-dir]\n"
             << " --ata-partitions[-reference] qemu image.iso disk.img [capture-dir]\n"

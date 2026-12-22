@@ -84,6 +84,7 @@ static std::span<const CTextProbe> Fat32ClusterProbes(std::string_view mode)
   if (mode=="--fat32-run-retry") return {&fat_retry_probe,1};
   if (mode=="--fat32-long-slot") return {&fat_long_slot_probe,1};
   if (mode=="--fat32-dir-slot") return {&fat_dir_slot_probe,1};
+  if (mode=="--fat32-replace") return {&fat_replace_probe,1};
   if (mode=="--fat32-cluster-protect") return fat_cluster_protect_probes;
   if (mode=="--drive-init") return drive_init_probes;
   if (mode=="--fat-sector-cache") return fat_sector_cache_probes;

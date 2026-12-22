@@ -7530,16 +7530,36 @@ The RedSea RAM implementation copies the supplied 64-byte disk record,
 sets the contiguous attribute, preserves or releases the prior extent
 according to `free_old_chain`, and updates the parent entry or boot root
 when a directory grows. FAT32 publishes the supplied cluster chain and
-metadata, retains the long-name alias on replacement, and reclaims the
-old chain when requested. Both `DirNew` implementations return false
-even after successful publication, as in the reference.
+metadata and reclaims the old chain when requested. Both `DirNew`
+implementations return false even after successful publication, as in
+the reference.
+
+Terry A. Davis's `FileSysFAT.HC::FAT32DirNew` can encounter deleted
+slots before finding the name it will replace. The directory scan
+records the first run of one, two and three slots within a sector.
+If a run fits, the writer moves the name there and marks the old
+records deleted. Otherwise `DirNew` updates just the short record.
+The writer keeps the sector containing the end marker while it holds
+the drive lock. When the entry and its new end marker fit, it writes
+that sector once. Otherwise it resumes at that sector in the same
+cluster and prepares the next sector before publishing the entry.
+
+`FAT32FileWrite` and `DskCFile.HC::FOpen` in write mode first delete
+the old name in TempleOS. UnholyOS keeps the old chain until publication
+and includes adjacent deleted slots when placing the replacement.
+Closing an existing file opened with `w+` follows `DirNew` instead.
+The writer combines overlapping edits in one sector write. For a move
+between sectors it publishes the new records first and attempts to
+restore the destination if retiring the old records fails.
+[Fat32ReplaceProbe.HC](../Linux/Fixtures/Fat32ReplaceProbe.HC) compares
+directory bytes, verifies whole-file and stream contents and checks
+both FAT copies after a move between nonadjacent directory clusters.
 
 The native implementation rejects malformed geometry and invalid cluster
 links, protects the root and overlapping or shared chains, and refuses
 nonterminal append, freeing an overlapping extent, or replacing a
 nonempty directory with a different chain. Same-chain metadata changes
-preserve the chain; FAT32 replacement may stay in place instead of using
-an earlier deleted slot. Allocation uses the per-drive FAT sector cache
+preserve the chain. Allocation uses the per-drive FAT sector cache
 and RedSea free-extent queue described below.
 Low-level freeing still relies on caller ownership outside the checked
 root, parent and directory entries. Rollback is best effort on hardware
