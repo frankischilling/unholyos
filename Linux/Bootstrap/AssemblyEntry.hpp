@@ -10,7 +10,7 @@ struct CAssemblyEntry
 {
   std::string_view name;
   bool global;
-  bool guest=false;
+  std::string_view guest{};
 };
 
 static inline CAssemblyEntry AssemblyEntry(std::string_view row)
@@ -40,17 +40,20 @@ static inline CAssemblyEntry AssemblyEntry(std::string_view row)
   if ((name.front()>='0' && name.front()<='9') ||
       name.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_0123456789")!=name.npos)
     return {};
-  // HOLYC_CPP FooHC,FooGuestCpp,n identifies the guest implementation.
-  // Other macros can have a different meaning for the second argument.
-  if (token=="HOLYC_CPP" && name.ends_with("HC")) {
+  // Both macros call their second argument. The heap wrappers also
+  // supply caller frames to the throwing allocator entry points.
+  if ((token=="HOLYC_CPP" || token=="HEAP_ALLOC_HOLYC") && name.ends_with("HC")) {
     const auto next=row.find_first_not_of(" \t",comma+1);
     const auto end=row.find(',',next);
     if (end!=row.npos && end>next) {
-      auto callee=row.substr(next,row.find_last_not_of(" \t",end-1)-next+1);
-      if (callee.ends_with("GuestCpp")) {
-        callee.remove_suffix(8);
-        if (callee==name.substr(0,name.size()-2))
-          return {name,global,true};
+      const auto callee=row.substr(next,row.find_last_not_of(" \t",end-1)-next+1);
+      const auto stem=name.substr(0,name.size()-2);
+      if (!stem.empty() && callee.starts_with(stem)) {
+        const auto suffix=callee.substr(stem.size());
+        if (token=="HOLYC_CPP" ? suffix=="GuestCpp" :
+            suffix=="Cpp" || suffix=="OrThrowCpp" ||
+            suffix=="FromHolyC" || suffix=="OrThrowFromHolyC")
+          return {name,global,callee};
       }
     }
   }

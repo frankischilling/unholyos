@@ -1062,17 +1062,20 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.cmd(R"("Nested definition %s %d\n",link_word,link_num;)");
   test.wait_text("Nested definition word 3");
   test.cmd("Free(link_word);");
-  // Remove the live declaration for one lookup, then check the actual
-  // line in the guest implementation and restore normal HolyC navigation.
-  test.cmd(R"(link_sym=HashFind("FBlkRead",Fs->hash_table,HTT_FUN);)");
-  test.cmd("saved_link=link_sym->src_link;link_sym->src_link=NULL;");
-  test.cmd(R"(EdLinkCvt("MN:FBlkRead",&link_word,,&link_num);)");
-  test.cmd("link_sym->src_link=saved_link;");
+  // Temporarily clear each live source link to exercise the DVD index.
   test.cmd(R"(U8 *guest_path;I64 guest_row;)");
-  test.cmd(R"(EdLinkCvt("MN:FBlkReadGuestCpp",&guest_path,,&guest_row);)");
-  test.cmd(R"("Guest entry %d\n",guest_row>0 && link_num==guest_row && !StrCmp(link_word,guest_path);)");
-  test.wait_text("Guest entry 1");
-  test.cmd("Free(link_word);Free(guest_path);");
+  auto fallback=[&](std::string name,std::string callee) {
+    test.cmd("link_sym=HashFind(\""+name+"\",Fs->hash_table,HTT_FUN);");
+    test.cmd("saved_link=link_sym->src_link;link_sym->src_link=NULL;");
+    test.cmd("EdLinkCvt(\"MN:"+name+"\",&link_word,,&link_num);");
+    test.cmd("link_sym->src_link=saved_link;");
+    test.cmd("EdLinkCvt(\"MN:"+callee+"\",&guest_path,,&guest_row);");
+    test.cmd("\""+name+R"( entry %d\n",guest_row>0 && link_num==guest_row && !StrCmp(link_word,guest_path);)");
+    test.wait_text(name+" entry 1");
+    test.cmd("Free(link_word);Free(guest_path);");
+  };
+  fallback("FBlkRead","FBlkReadGuestCpp");
+  fallback("CAlloc","CAllocOrThrowCpp");
   test.enter_setup(R"(Ed("FF:::/Doc/ChgLog.DD,Profanity");)");
   const auto change = test.visible(test.wait([](const auto &cells) {
     return CCharacterGraphicsTest::visible(cells).find("Added chk for Profanity")!=std::string::npos;

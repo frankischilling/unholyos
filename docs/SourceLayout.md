@@ -10593,10 +10593,18 @@ that call to `Kernel/BlkDev/DskCFile.UCPP`. It requires a unique exported
 the original HolyC file. The exact names `FBlkReadCpp`, `FBlkReadGuestCpp`
 and `FBlkReadHC` still have separate destinations.
 
-`make test-supplemental-media` checks the three definitions for each of
-20 disk functions and `DocWrite`. `make test-doldoc-help` follows the live
-HolyC links and temporarily clears the source link of `FBlkRead` to check
-the fallback file and line in the editor.
+The nine `HEAP_ALLOC_HOLYC` wrappers in `Kernel/Mem/MAllocFree.asm`
+pass a caller frame to the function named by their second argument.
+The index follows that argument in the translation of Terry A. Davis's
+`Kernel/Mem/MAllocFree.HC`. For example, the fallback for `CAlloc` opens
+`CAllocOrThrowCpp`. A direct link to `CAllocCpp` opens the native helper
+and `CAllocHC` opens the assembly wrapper.
+
+`make test-supplemental-media` checks the destinations for 20 disk
+functions, `DocWrite` and the nine heap wrappers on the installed media.
+`make test-doldoc-help` follows the live HolyC links and temporarily
+clears the source links of `FBlkRead` and `CAlloc` to check each fallback
+file and line in the editor.
 
 `OriginalSource` groups split implementations by the file they translate.
 For example, `MenuNewSub` belongs to `Adam/Menu.HC` and now opens
