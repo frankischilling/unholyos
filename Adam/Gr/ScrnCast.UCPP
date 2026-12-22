@@ -15,15 +15,14 @@ extern "C" int64_t GR2MVCpp(const char *print_fmt, const char *files_find_mask,
 {
   if (!print_fmt || !files_find_mask)
     return 0;
+  auto *dc_base=DCNewCpp(GR_WIDTH,GR_HEIGHT,nullptr,false);
   const auto flags=FileUtilityFlags("+f+F",fu_flags);
   auto *files = FilesFindCpp(files_find_mask, flags & FUG_FILES_FIND);
   auto &progress = sys_progresses[0];
   progress.max = LinkedLstCntCpp(files);
-  auto *dc_base = progress.max ? DCNewCpp(GR_WIDTH, GR_HEIGHT, nullptr, false)
-                               : nullptr;
-  auto *base = dc_base ? MAllocCpp(MV_FILE_MAX, nullptr) : nullptr;
+  auto *base=progress.max ? MAllocOrThrowCpp(MV_FILE_MAX) : nullptr;
   auto *ctrl=base ? reinterpret_cast<CArcEncodeCtrl *>(
-      MAllocCpp(sizeof(CArcEncodeCtrl),nullptr)) : nullptr;
+      MAllocOrThrowCpp(sizeof(CArcEncodeCtrl))) : nullptr;
   auto *entry=files;
   size_t used = 0;
   uint64_t file_num=0,error=0;
@@ -49,8 +48,6 @@ extern "C" int64_t GR2MVCpp(const char *print_fmt, const char *files_find_mask,
         if (!write())
           break;
         dc = DCCopyCpp(dc_base, nullptr);
-        if (!dc)
-          break;
         dc->cdt = cdt;
       }
       auto size=DCSaveMovie(dc,base+used,MV_FILE_MAX-used,*ctrl);
@@ -104,13 +101,7 @@ extern "C" int64_t AUWriteCpp(const char *filename, CSndData *head,
     cnt++;
   size_t size = cnt * sizeof(CAUData);
   auto *st = ExtDftCpp(filename, "AU");
-  auto *base = reinterpret_cast<CAUData *>(
-      MAlloc(size, CurrentTask()->data_heap));
-  if (!st || !base) {
-    Free(st);
-    Free(base);
-    return 0;
-  }
+  auto *base=reinterpret_cast<CAUData *>(MAllocOrThrowCpp(size));
   auto *dst = base;
   auto *tmpsd = head;
   do {

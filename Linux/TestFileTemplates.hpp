@@ -4,6 +4,14 @@ static void VerifyFileTemplates(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(260s);
   test.cmd("WinMax;AutoComplete(0);");
+  if (test.reference)
+    test.upload(fs::absolute("Linux/Fixtures/FileExtensionProbe.HC"),true);
+  else
+    test.cmd(R"(DocClear(,1);ExeFile("::/Linux/Fixtures/FileExtensionProbe.HC");)");
+  const auto ext=test.visible(test.wait_text(" DONE"));
+  if (ext.find("File extension FFFF DONE")==ext.npos)
+    throw std::runtime_error("File extension mismatch\n"+ext);
+  std::cout<<"File extension FFFF DONE\n";
   auto load_template=[&](unsigned number) {
     const auto id=std::to_string(number);
     const auto path="::/Demo/Templates/Util"+id+(test.reference ? ".HC.Z" : ".HC");
