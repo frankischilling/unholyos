@@ -45,6 +45,12 @@ int main()
   static_assert(KCfgScale2Mem(0x80000000,2048,0x40000,0x80000000)==0x40000);
   static_assert(KCfgScale2Mem(0x80000000,2048,0x100000,0x100000000)==525312);
   static_assert(KCfgScale2Mem(UINT64_MAX,8192,8192,0x80000000)==8192);
+  static_assert(KCfgScale2Mem(1,9,4,3)==8);
+  static_assert(KCfgScale2Mem(2,9,4,3)==6);
+  static_assert(KCfgScale2Mem(3,9,4,3)==4);
+  static_assert(KCfgScale2Mem(0,9,4,0)==4);
+  static_assert(KCfgScale2Mem(0,9,4,UINT64_MAX)==4);
+  static_assert(KCfgScale2Mem(1ULL<<62,8,10,INT64_MAX)==7);
 
   // This object is assembled with the explicit test options in Makefile.
   assert(sys_mem_init_flag==1 && sys_mem_init_val==0xA5);

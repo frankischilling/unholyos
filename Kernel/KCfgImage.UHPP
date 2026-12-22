@@ -45,6 +45,11 @@ struct CKCfgInput
 
   void Space()
   {
+    if (uint8_t(*p)<=' ' || *p=='/' || *p==CH_CURSOR) SkipSpace();
+  }
+
+  [[gnu::noinline]] void SkipSpace()
+  {
     for (;;) {
       while (*p==' ' || *p=='\t' || *p=='\n' || *p=='\r' || *p==CH_CURSOR) p++;
       if (*p!='/') return;
@@ -65,16 +70,17 @@ struct CKCfgInput
     }
   }
 
-  bool Match(const char *text)
+  template<size_t N>
+  bool Match(const char (&text)[N])
   {
-    const char *s=p;
-    while (*text)
-      if (*s++!=*text++) return false;
-    p=s;
+    for (size_t i=0;i<N-1;i++)
+      if (p[i]!=text[i]) return false;
+    p+=N-1;
     return true;
   }
 
-  bool Take(const char *text)
+  template<size_t N>
+  bool Take(const char (&text)[N])
   {
     Space();
     return Match(text);
@@ -107,8 +113,9 @@ struct CKCfgInput
     for (;;) {
       unsigned digit=Digit(*p);
       if (digit==16) break;
-      if (digit>=base || digit>limit || value>(limit-digit)/base) return false;
-      value=value*base+digit;
+      uint64_t product;
+      if (digit>=base || __builtin_mul_overflow(value,base,&product) ||
+          __builtin_add_overflow(product,digit,&value) || value>limit) return false;
       p++;
     }
     return p!=start;
@@ -206,11 +213,74 @@ struct CKCfgInput
     return true;
   }
 
+  // KernelB.HH integer intrinsics, KUtils.HC clamps and KMathB.HC
+  // multiples. Only calls whose results depend on their arguments belong
+  // here. All arguments share the surrounding expression's depth limit.
+  bool Math(uint64_t &value,bool &is_unsigned,unsigned depth)
+  {
+    enum { ABS,SIGN,SQR,MIN,MAX,CLAMP,ROUND,FLOOR,CEIL } op;
+    if (Match("AbsI64")) op=ABS;
+    else if (Match("SignI64")) op=SIGN;
+    else if (Match("RoundI64")) op=ROUND;
+    else {
+      if (Match("Sqr")) op=SQR;
+      else if (Match("Min")) op=MIN;
+      else if (Match("Max")) op=MAX;
+      else if (Match("Clamp")) op=CLAMP;
+      else if (Match("Floor")) op=FLOOR;
+      else if (Match("Ceil")) op=CEIL;
+      else return false;
+      is_unsigned=Match("U64");
+      if (!is_unsigned && !Match("I64")) return false;
+    }
+    uint64_t a,b=0,hi=0;
+    bool arg_unsigned;
+    if (!Take("(") || !Integer(a,arg_unsigned,1,depth+1) ||
+        (op>=MIN && (!Take(",") || !Integer(b,arg_unsigned,1,depth+1))) ||
+        (op==CLAMP && (!Take(",") || !Integer(hi,arg_unsigned,1,depth+1))) ||
+        !Take(")")) return false;
+
+    const bool neg=int64_t(a)<0;
+    const auto less=[&](uint64_t x,uint64_t y) {
+      return is_unsigned?x<y:int64_t(x)<int64_t(y);
+    };
+    switch (op) {
+      case ABS: value=neg?0-a:a; break;
+      case SIGN: value=neg?UINT64_MAX:uint64_t(a!=0); break;
+      case SQR: value=a*a; break;
+      case MIN: value=less(a,b)?a:b; break;
+      case MAX: value=less(a,b)?b:a; break;
+      case CLAMP:
+        if (less(a,b)) a=b;
+        value=less(hi,a)?hi:a;
+        break;
+      case ROUND: case FLOOR: case CEIL:
+        if (!b) return false;
+        if (op==CEIL) a+=b-1;
+        if (is_unsigned) value=a-a%b;
+        else {
+          // CeilI64 tests the original sign, even if a+to-1 crosses zero.
+          if (neg && op==FLOOR) a++;
+          if (int64_t(a)==INT64_MIN && int64_t(b)==-1) return false;
+          value=a-int64_t(a)%int64_t(b);
+          if (neg && op!=ROUND) value-=b;
+        }
+        break;
+    }
+    return true;
+  }
+
   // KernelA.HH constants used by the boot configuration. The packer can
   // also run on the host, before the guest's macro table exists.
-  bool Constant(uint64_t &value,bool &is_unsigned)
+  bool Constant(uint64_t &value,bool &is_unsigned,unsigned depth)
   {
     is_unsigned=false;
+    if (*p=='\'' || (*p>='0' && *p<='9')) {
+      if (!(Match("'")?CharConst(value):Number(value,UINT64_MAX))) return false;
+      // PrsExp.HC selects RT_U64 for an integer token with bit 63 set.
+      is_unsigned=value>INT64_MAX;
+      return true;
+    }
     const bool size=Match("sizeof");
     if (size || Match("offset")) {
       const auto *end=p;
@@ -226,12 +296,13 @@ struct CKCfgInput
       value=CDIR_FILENAME_LEN;
       return true;
     }
-    if (*p=='C') return Layout(value,false);
-    if (*p=='\'' || (*p>='0' && *p<='9')) {
-      if (!(Match("'")?CharConst(value):Number(value,UINT64_MAX))) return false;
-      // PrsExp.HC selects RT_U64 for an integer token with bit 63 set.
-      is_unsigned=value>INT64_MAX;
-      return true;
+    if (*p=='C') {
+      // Ceil and Clamp share the initial C with the record names.
+      CKCfgInput member{p};
+      if (member.Layout(value,false)) {
+        p=member.p;
+        return true;
+      }
     }
     static_assert(BLK_SIZE==(1<<9));
     if (Match("BLK_SIZE_BITS")) value=9;
@@ -260,7 +331,7 @@ struct CKCfgInput
         is_unsigned=value>INT64_MAX;
       } else if (Match("MIN")) value=sign?~mask:0;
       else return false;
-    } else return false;
+    } else return Math(value,is_unsigned,depth);
     return true;
   }
 
@@ -297,7 +368,7 @@ struct CKCfgInput
       if (op=='~') value=~value;
       if (op=='!') value=!value;
       if (op!='+') is_unsigned=false;
-    } else if (!Constant(value,is_unsigned))
+    } else if (!Constant(value,is_unsigned,depth))
       return false;
     bool chain=false,previous_unsigned=false;
     uint64_t previous=0;
@@ -372,16 +443,34 @@ struct CKCfgInput
   bool Scale(CKCfgScaleT<Limit> &s)
   {
     uint64_t min,max,limit=0x80000000;
+    const auto *start=p;
+    unsigned depth=0;
+    while (Take("(")) if (++depth>=24) return false;
     if (Take("Scale2Mem")) {
-      if (!Take("(") || !Integer(min) || !Take(",") || !Integer(max) ||
-          (Take(",") && !Integer(limit)) || !Take(")") ||
-          !limit || limit>INT64_MAX || limit!=Limit(limit) || max<min)
+      bool arg_unsigned;
+      if (!Take("(") || !Integer(min,arg_unsigned,1,depth+1) || !Take(",") ||
+          !Integer(max,arg_unsigned,1,depth+1))
         return false;
+      if (Take(",")) {
+        Space();
+        if (*p!=')' && !Integer(limit,arg_unsigned,1,depth+1)) return false;
+      }
+      if (!Take(")")) return false;
+      while (depth) {
+        if (!Take(")")) return false;
+        depth--;
+      }
+      // MemPhysical.HC returns max for every pool when limit<=0.
+      if (int64_t(limit)<=0) {
+        min=max;
+        limit=0x80000000;
+      }
     } else {
+      p=start;
       if (!Integer(min)) return false;
       max=min;
     }
-    if (max>INT32_MAX) return false;
+    if (min>INT32_MAX || max>INT32_MAX || limit!=Limit(limit)) return false;
     s={uint32_t(min),uint32_t(max),Limit(limit)};
     return true;
   }
@@ -408,7 +497,7 @@ struct CKCfgInput
       case BDT_ISO_FILE_WRITE: {
         CKCfgScaleT<Limit> blocks;
         if ((type==BDT_ISO_FILE_WRITE && (let<'Q' || let>'S')) ||
-            unit || !Take("bd->max_blk=(") || !Scale(blocks) || !blocks.min ||
+            unit || !Take("bd->max_blk=(") || !Scale(blocks) || !blocks.min || !blocks.max ||
             !Take(")-1;"))
           return false;
         dev.blocks=blocks;

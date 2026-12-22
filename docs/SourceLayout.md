@@ -5418,6 +5418,15 @@ As in `Compiler/OptLib.HC::OptFixupBinaryOp1`, an unsigned operand
 selects unsigned division, remainder, comparison and right shift.
 Unary minus makes the result signed, as in `Compiler/OptPass012.HC`.
 
+`CKCfgInput::Math` evaluates integer calls from `Kernel/KernelB.HH`,
+`Kernel/KUtils.HC` and `Kernel/KMathB.HC`. The signed routines keep
+the reference remainder rules. For example, `RoundI64(-5,4)` gives -4
+and `FloorI64(-5,4)` gives -8. `CeilI64(-1,4)` gives -4 because it tests
+the sign before adding 3. `CKCfgInput::Scale` leaves the pool calculation
+to `Kernel/Mem/MemPhysical.asm::Scale2MemHC`. The host check in
+`Kernel/KCfg.UHPP::KCfgScale2Mem` uses the same low 64 bits of the
+product and signed division as `Kernel/Mem/MemPhysical.HC::Scale2Mem`.
+
 `Kernel/KCfg.HC::KCfgAddDev` chooses the account drive before calling
 `Mount2`. `KCfgImage` accepts A and B when the configuration includes
 that RAM drive. `Demo/AcctExample/TOS/TOSCfg.HC::TOS_DVD_DBG_CFG` uses
