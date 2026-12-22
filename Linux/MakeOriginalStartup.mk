@@ -3,7 +3,7 @@
 .PHONY: test-original-distro test-original-ram-drives
 
 INVALID_STARTUP_ISO := $(BUILD)/invalid-startup-global.iso
-STARTOS_EXCEPT_ISOS := $(addprefix $(BUILD)/,StartupBreak.iso StartupThrow.iso StartupZero.iso)
+STARTOS_EXCEPT_ISOS := $(addprefix $(BUILD)/,StartupBreak.iso StartupThrow.iso StartupZero.iso StartupPanic.iso)
 $(INVALID_STARTUP_ISO): Linux/Fixtures/InvalidStartupGlobal.HC
 $(STARTOS_EXCEPT_ISOS): $(BUILD)/%.iso: Linux/Fixtures/%.HC
 $(INVALID_STARTUP_ISO) $(STARTOS_EXCEPT_ISOS): $(KERNEL) $(LOADER) $(ISO_TOOL) $(COMPILER_MODULE) \

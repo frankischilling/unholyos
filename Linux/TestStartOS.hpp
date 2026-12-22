@@ -26,12 +26,23 @@ static void CheckStartupServer(CMonitor &vm)
         "A failed startup script must reach Adam's server without starting Home");
 }
 
+static void ResumeStartupDebugger(CMonitor &vm)
+{
+  const auto level=ReadBootExport(vm,"SYS_RUN_LEVEL");
+  Check(!(ReadPhysical<1>(vm,level,'w')[0]&RLF_ADAM_SERVER),
+        "Adam started serving jobs before G");
+  auto tap=[&](const std::string &key) { TapGuestKey(vm,key,15ms,50ms); };
+  GuestTextKeys("G;",tap);
+  tap("ret");
+}
+
 static int TestStartupExceptions(char **argv)
 {
-  const auto dir=fs::absolute(argv[6]);
+  const auto dir=fs::absolute(argv[7]);
   try {
-    for (int i=0;i<3;i++) {
-      const auto run=dir/(i==0?"break":i==1?"throw":"zero");
+    constexpr const char *names[]{"break","throw","zero","panic"};
+    for (int i=0;i<4;i++) {
+      const auto run=dir/names[i];
       fs::create_directories(run);
       const auto serial=run/"serial.log";
       CMonitor vm(argv[2],argv[3+i],run,"pc","512",false,{},false,true);
@@ -43,6 +54,20 @@ static int TestStartupExceptions(char **argv)
         Check(boot.find("TempleOS Debugger")==boot.npos &&
               boot.find("Unreachable startup code")==boot.npos,
               "ExePutS did not catch the startup Break");
+      } else if (i==3) {
+        const auto prompt=vm.WaitSerial(serial,"T:/Home>");
+        const auto report=CheckStartupReport(prompt,"Except:Child:",false);
+        Check(prompt.find("Except:Child:&StartupWorker+0x",report)==report &&
+              prompt.find("Task \"Startup worker\"",report)!=prompt.npos &&
+              prompt.find("Fault:0x32 Dbg",report)!=prompt.npos &&
+              prompt.find("!!! Unhandled Exception !!!",report)!=prompt.npos,
+              "Unhandled startup task did not enter Panic");
+        ResumeStartupDebugger(vm);
+        const auto boot=vm.Boot(serial,prompt.size());
+        Check(boot.find("Exit Dbg")!=boot.npos &&
+              boot.find("Startup worker resumed 4")!=boot.npos &&
+              boot.find("Original StartOS.HC returned")!=boot.npos,
+              "G did not resume the startup task and restore its console state");
       } else {
         const auto prompt=vm.WaitSerial(serial,"T:/>");
         const auto report=CheckStartupReport(prompt,i==1?"Except:BootTest:":"Except::",false);
@@ -50,17 +75,12 @@ static int TestStartupExceptions(char **argv)
               prompt.find("TempleOS Debugger",report)!=prompt.npos &&
               prompt.find("Unreachable startup code")==prompt.npos,
               "KMain did not report the startup exception before opening the debugger");
-        const auto level=ReadBootExport(vm,"SYS_RUN_LEVEL");
-        Check(!(ReadPhysical<1>(vm,level,'w')[0]&RLF_ADAM_SERVER),
-              "Adam started serving jobs before G");
         const auto task=ReadPhysical<1>(vm,ReadBootExport(vm,"adam_task"))[0];
         const auto tag=ReadPhysical<1>(vm,task+offsetof(CTask,except_ch))[0];
         Check(tag==(i==1?0x74736554746F6F42ULL:0),"Wrong startup exception tag");
         const auto raw=ReadBootExport(vm,"text")+offsetof(CTextGlbls,raw_flags);
         Check(!(ReadPhysical<1>(vm,raw)[0]&RWF_IN_DOLLAR),"Startup left a dollar command open");
-        auto tap=[&](const std::string &key) { TapGuestKey(vm,key,15ms,50ms); };
-        GuestTextKeys("G;",tap);
-        tap("ret");
+        ResumeStartupDebugger(vm);
         const auto boot=vm.Boot(serial,prompt.size());
         Check(boot.find("Exit Dbg")!=boot.npos && boot.find("Unreachable startup code")==boot.npos,
               "G did not resume KMain after the failed script");
@@ -70,7 +90,7 @@ static int TestStartupExceptions(char **argv)
       CheckStartupServer(vm);
       vm.Quit();
     }
-    std::cout<<"ExePutS caught Break. KMain resumed from tagged and zero exceptions with G.\n";
+    std::cout<<"ExePutS caught Break. G resumed KMain and a startup task after exceptions.\n";
     return 0;
   } catch (const std::exception &error) {
     std::cerr<<error.what()<<'\n'<<"Evidence: "<<dir<<'\n';
