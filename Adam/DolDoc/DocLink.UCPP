@@ -208,9 +208,7 @@ extern "C" int64_t EdLinkCvtCpp(const char *link_st, char **_filename,
           break;
         const auto result=ExePrintText(expr);
         Free(expr);
-        constexpr int64_t brk = 0x6B61657242; // Break
-        if (result.exception && result.exception != COMPILER_ERROR &&
-            result.exception != brk) {
+        if (ExeRethrow(result)) {
           Free(st);
           RethrowHolyC();
         }

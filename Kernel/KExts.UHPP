@@ -84,7 +84,8 @@ static_assert(offsetof(CCompilerImports, MenuParseCpp) == 264);
 static_assert(sizeof(CExeResult) == 24 && offsetof(CExeResult, value) == 0 &&
               offsetof(CExeResult, exception) == 8 &&
               offsetof(CExeResult, okay) == 16 &&
-              offsetof(CExeResult, parse_error) == 17);
+              offsetof(CExeResult, parse_error) == 17 &&
+              offsetof(CExeResult, threw) == 18);
 
 extern "C" const CCompilerImports *compiler_imports;
 bool CompilerImportsPublish(const CCompilerImports &imports);

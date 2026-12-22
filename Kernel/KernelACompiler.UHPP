@@ -373,6 +373,7 @@ struct CCmpState
   CCmpCtrl &cc;
   int64_t jit_exception=0;
   const char *parse_error=nullptr;
+  bool jit_threw=false;
   bool expression_error=false;
   bool linked_parser=false;
   CAsm *asm_blk=nullptr;

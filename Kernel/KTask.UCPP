@@ -29,6 +29,7 @@ bool CmpCall(CCmpState &state,const uint8_t *machine,uint64_t &result)
 {
   if (CallHolyC0Checked(machine, &result))
     return true;
+  state.jit_threw = true;
   state.jit_exception = CurrentTask()->except_ch;
   return false;
 }
@@ -85,7 +86,7 @@ bool ExeCmdLine(CCmpState &state, uint64_t &result)
     CRawType type;
     if (!LexStmt2Bin(state, machine, type))
       return false;
-    if (state.jit_exception) {
+    if (state.jit_threw) {
       Free(machine);
       return false;
     }
@@ -106,7 +107,7 @@ bool ExeCmdLine(CCmpState &state, uint64_t &result)
   }
   if (cc.flags & CCF_JUST_LOAD)
     result=!cc.error_cnt;
-  return !state.jit_exception;
+  return !state.jit_threw;
 }
 
 static void ExeCmdLineTitle(CTask &task, const CLexFile *file)
@@ -198,6 +199,7 @@ CExeResult ExeCmdLineChecked(CCmpCtrl &cc)
   QueIns(cc,*task.last_cc);
   CExeResult result{};
   result.okay=ExeCmdLineRun(cc,result.value,&result.exception,true);
+  result.threw=!result.okay;
   result.parse_error=cc.error_cnt!=0;
   QueRem(cc);
   return result;

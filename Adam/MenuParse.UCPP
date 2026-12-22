@@ -67,7 +67,7 @@ static bool MenuNewSub(CCmpState &state, CTask *task, CMenuEntry **link,
 }
 
 extern "C" bool MenuParseCpp(CCmpCtrl &cc,CTask *task,CMenuEntry **link,
-                             const char *&error,uint64_t &exception,bool single)
+                             const char *&error,uint64_t &threw,bool single)
 {
   CCmpState state{cc};
   if (!single)
@@ -77,6 +77,6 @@ extern "C" bool MenuParseCpp(CCmpCtrl &cc,CTask *task,CMenuEntry **link,
     error="Invalid menu source";
     okay=false;
   }
-  exception=state.jit_exception;
-  return okay;
+  threw=state.jit_threw;
+  return okay && !threw;
 }
