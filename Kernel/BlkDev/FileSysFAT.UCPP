@@ -1838,8 +1838,12 @@ int64_t FAT32StreamReadRun(CDrv &dv,uint32_t first,uint8_t *buf,int64_t blocks)
   // cluster and bytes read before raising that error.
   if (dv.fat_blk_dirty & 1)
     return 0;
-  const auto read = FAT32StreamRun<true>(dv, first, blocks);
-  if (read<0 || (read && !DrvReadBytes(dv,buf,FAT32ClusPos(dv,first),read*BLK_SIZE)))
+  const auto run=FAT32StreamRun<true>(dv,first,blocks);
+  if (run<=0)
+    return run;
+  const auto pos=FAT32ClusPos(dv,first);
+  const auto read=DskCacheClusterRun(dv,pos/BLK_SIZE,run);
+  if (read && !DrvReadBytes(dv,buf,pos,read*BLK_SIZE))
     return -1;
   return read;
 }

@@ -55,6 +55,50 @@ I64 RunRetryWrite(CFile *f,U8 *src,U8 *old,U8 *out,I64 index)
   return bits;
 }
 
+// DskClus.HC calls BlkRead once per cluster. Each call gives RCache
+// another chance to consume the leading and trailing cached sectors.
+I64 RunCacheReads(CFile *f,U8 *src,U8 *cached,U8 *out)
+{
+  CDrv *dv=f->dv;
+  I64 mask,i,blk=Clus2Blk(dv,f->de.clus),last,passed=0,old_size=0;
+  U8 *expected;
+  U0 (*init)(I64 size_in_U8s);
+  U0 (*add)(CDrv *drive,U8 *data,I64 block,I64 count);
+  U0 (*invalidate)(CDrv *drive);
+  init=&DskCacheInit;
+  add=&DskCacheAdd;
+  invalidate=&DskCacheInvalidate2;
+  if (blkdev.cache_base) old_size=MSize(blkdev.cache_base);
+  (*init)(0x2000);
+  dv->bd->flags|=BDF_READ_CACHE;
+  for (i=0;i<8;i++) MemSet(cached+i*BLK_SIZE,0x81+i,BLK_SIZE);
+  ClusNumNext(dv,f->de.clus);
+  for (mask=0;mask<256;mask++) {
+    (*invalidate)(dv);
+    last=7;
+    for (i=0;i<8;i++)
+      if (mask&(1<<i))
+        (*add)(dv,cached+i*BLK_SIZE,blk+i,1);
+      else
+        last=i;
+    f->clus=f->file_clus_num=-1;
+    MemSet(out,0,8*BLK_SIZE);
+    if (FBlkRead(f,out,0,8) && f->fblk_num==8 && f->file_clus_num==3 &&
+        f->clus==f->de.clus+3 && !MemCmp(f->clus_buf,out+6*BLK_SIZE,2*BLK_SIZE) &&
+        blkdev.cache_ctrl->last_lru->dv==dv && blkdev.cache_ctrl->last_lru->blk==blk+last) {
+      for (i=0;i<8;i++) {
+        expected=src;
+        if (mask&(1<<i)) expected=cached;
+        if (MemCmp(out+i*BLK_SIZE,expected+i*BLK_SIZE,BLK_SIZE)) break;
+      }
+      if (i==8) passed++;
+    }
+  }
+  dv->bd->flags&=~BDF_READ_CACHE;
+  (*init)(old_size);
+  return passed;
+}
+
 U0 Fat32RunRetryProbe()
 {
   CDrv *dv=Let2Drv('C',FALSE);
@@ -62,7 +106,7 @@ U0 Fat32RunRetryProbe()
   CFile *f;
   U8 *name="C:/SUB/Retry.BIN",*src=MAlloc(8*BLK_SIZE),*out=MAlloc(8*BLK_SIZE);
   U8 *next=MAlloc(8*BLK_SIZE);
-  I64 flags,i,j,c,bits=0;
+  I64 flags,i,j,c,bits=0,reads=0;
   if (!dv) {
     bd=BlkDevNextFreeSlot('C',BDT_ATA);
     bd->base0=0x1F0;
@@ -100,6 +144,9 @@ U0 Fat32RunRetryProbe()
   // The FAT link is a U32, but the directory entry retains all 64 bits.
   f=FOpen(name,"r");
   if (f) {
+    reads=RunCacheReads(f,src,next,out);
+    f->clus=f->file_clus_num=-1;
+    f->fblk_num=0;
     ClusNumNext(dv,c);
     f->de.clus=c+0x100000000;
     bits|=RunRetryRead(f,src,out,0)<<20;
@@ -114,6 +161,6 @@ done:
   Free(next);
   Free(out);
   Free(src);
-  "FAT32 run retry %X DONE\n",bits;
+  "FAT32 run retry %X %d DONE\n",bits,reads;
 }
 Fat32RunRetryProbe;

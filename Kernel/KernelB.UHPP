@@ -535,6 +535,7 @@ inline bool DskCacheEnabled()
 
 extern "C" void DskCacheAddCpp(CDrv *dv,const uint8_t *buf,int64_t blk,int64_t cnt);
 extern "C" void DskCacheInvalidate2Cpp(CDrv *dv);
+int64_t DskCacheClusterRun(CDrv &dv,int64_t blk,int64_t cnt);
 extern "C" void RCacheCpp(CDrv *dv,uint8_t **buf,int64_t *blk,int64_t *cnt);
 void DskCacheInvalidateDevice(CBlkDev *bd);
 void DskCacheWriteThrough(CBlkDev *bd,const uint8_t *buf,uint64_t pos,
