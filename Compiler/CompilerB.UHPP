@@ -1285,7 +1285,8 @@ bool ICRegArithmetic(CCodeOut &out, const CIntermediateCode *code,
 bool ICAddSubEctEqu(CCodeOut &out, const CIntermediateCode *code,
                     const CIntermediateCode &node,bool used,unsigned depth,unsigned stack_slots);
 bool EmitDirectIncDec(CCodeOut &out,const CIntermediateCode *code,
-                      const CIntermediateCode &node,unsigned depth,unsigned slots,bool result);
+                      const CIntermediateCode &node,unsigned depth,unsigned slots,bool result,
+                      uint8_t dst=0);
 struct CStoreOperand : CIntOperand
 {
   uintptr_t absolute=0;
@@ -1306,12 +1307,12 @@ void ICBinaryOperands(CCodeOut &out,bool use_r9);
 bool ICMul(CCodeOut &out,const CIntermediateCode *code,const CIntermediateCode &node,
            unsigned depth,unsigned stack_slots);
 bool ICMulEqu(CCodeOut &out,const CIntermediateCode *code,const CIntermediateCode &node,
-              bool used,unsigned depth,unsigned stack_slots);
+              bool used,unsigned depth,unsigned stack_slots,const CIntOperand *forward=nullptr);
 bool ICDivEqu(CCodeOut &out,const CIntermediateCode *code,const CIntermediateCode &node,
-              bool used,unsigned depth,unsigned stack_slots);
+              bool used,unsigned depth,unsigned stack_slots,const CIntOperand *forward=nullptr);
 void ICShift(CCodeOut &out,CICode op,bool uns,uint8_t reg,const uint64_t *count=nullptr);
 bool ICShiftEqu(CCodeOut &out,const CIntermediateCode *code,const CIntermediateCode &node,
-                bool used,unsigned depth,unsigned stack_slots);
+                bool used,unsigned depth,unsigned stack_slots,const CIntOperand *forward=nullptr);
 void IntBinary(CCodeOut &out,CICode op,bool uns);
 bool ICFoldedInt(CCodeOut &out,const CIntermediateCode *code,
                  const CIntermediateCode &node,unsigned depth,unsigned slots);
@@ -1394,8 +1395,6 @@ bool ICAddSubEctImm(CCodeOut &out,const CIntermediateCode *code,
                     const CIntermediateCode &target,CICode op,uint64_t value,
                     bool locked=false,bool used=false);
 bool ICDirectIncDec(const CIntermediateCode *code,const CIntermediateCode &node);
-void ICRegIncDec(CCodeOut &out,const CIntermediateCode &node,uint8_t reg,
-                 bool read_old,bool read_new);
 bool ICToBool(CCodeOut &out,const CIntermediateCode *code,
               const CIntermediateCode &node,unsigned depth,unsigned slots);
 bool ICIntrinsicPair(CCodeOut &out,const CIntermediateCode *code,

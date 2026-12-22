@@ -8067,6 +8067,25 @@ and division assignments by powers of two. `DivideStoreProbe.HC` checks
 the registers, stored values and expression results before and after
 loading the compiled module.
 
+For `*=`, `/=`, `%=`, `<<=` and `>>=`, `BackA.UCPP::ICUpdateOperands`
+uses the displacement or scaled index that `OptPass4.HC::OptIC4` folds
+into the destination. The processor reads that address after the right
+operand. If a call changes the index or base register, the update reaches
+the new element. A pointer increment on the left still executes first.
+When the right operand is already available, `OptPass6.HC` puts that
+pointer result in R8. `BackB.UCPP::EmitDirectIncDec` copies the pointer
+before a postfix step or after a prefix step, leaving RAX available.
+
+`ICUpdateResult` handles the next assignment when the optimizer forwards
+a result. For example, `x=p[i]%=7` can leave the quotient in RAX while
+both destinations receive the remainder. A folded LEA can also cause
+a qword store after a byte update. `Linux/Fixtures/IndexedUpdateProbe.HC`
+checks both stores in a padded array. It also checks bare pointers,
+stack slots, high products, shifts, call order and the incoming RAX.
+`make test-register-allocation` runs the probe at boot and in a terminal.
+Run `build/Linux/TestBoot --indexed-update-reference qemu-system-x86_64
+TempleOS.ISO` to check the same source and loaded module on the stock DVD.
+
 Constant branches retain
 evaluation order and comparison-chain links. As in
 `Compiler/OptPass012.HC::IC_MUL`, the compiler evaluates literal binary64

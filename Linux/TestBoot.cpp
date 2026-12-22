@@ -81,10 +81,10 @@ int main(int argc, char **argv)
     return TestClassReturns(argc,argv,mode.ends_with("-reference"));
   if ((argc==4 || argc==5) && (mode=="--inline-asm-registers" || mode=="--inline-asm-registers-reference"))
     return TestInlineAsmRegisters(argc,argv,mode.ends_with("-reference"));
-  if ((argc==4 || argc==5) && mode=="--immediate-update-reference")
-    return TestUpdateReference(argc,argv,immediate_update_probe);
-  if ((argc==4 || argc==5) && mode=="--operand-update-reference")
-    return TestUpdateReference(argc,argv,operand_update_probe);
+  if ((argc==4 || argc==5) && mode.ends_with("-update-reference"))
+    for (auto *probe:{&immediate_update_probe,&operand_update_probe,&indexed_update_probe})
+      if (mode=="--"+std::string(probe->name)+"-reference")
+        return TestUpdateReference(argc,argv,*probe);
   if (argc==6 && (mode=="--catalog" || mode=="--catalog-reference"))
     return TestDistroBoot(argv[2],argv[3],fs::absolute(argv[4]),false,
                           mode.ends_with("-reference"),mode,"1",argv[5]);
