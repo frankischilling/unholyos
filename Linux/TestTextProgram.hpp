@@ -174,7 +174,7 @@ static int TestNativeLink(int argc,char **argv)
 
 static bool IsNativeBuildMode(int argc,std::string_view mode)
 {
-  return (argc==7 && mode=="--startup-exceptions") ||
+  return (argc==8 && mode=="--startup-exceptions") ||
          ((argc==4 || argc==5) && mode=="--native-link") ||
          (argc==5 && (mode=="--native-kernel-image" || mode=="--native-raw-compiler" ||
                       mode=="--debug-distro"));

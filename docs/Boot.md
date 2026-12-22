@@ -82,18 +82,25 @@ standalone `StartOS.HC.Z` fixture.
 
 ### Startup exceptions
 
-`make test-startos-exceptions` boots four small DVDs with the production
-kernel. A compiler error or a `Break` ends the script and lets Adam start
-serving jobs. For other exceptions, including a zero tag, the kernel
+`make test-startos-exceptions` boots five small DVDs with the production
+kernel. In Adam, a compiler error or a `Break` ends the script and lets Adam
+start serving jobs. For other exceptions, including a zero tag, the kernel
 restores raw output, turns off silent mode, closes any unfinished dollar
 command and prints the exception. Type `G;` at the debugger prompt to
 continue into Adam's server. The script does not resume.
 
 The test reads Adam's exception tag and checks the console flags and
 run level. For `Compiler` and `Break`, it checks that Adam prints the
-six caller slots after the serial trace. The other two programs pass
+six caller slots after the serial trace. The tagged and zero cases pass
 `no_log=TRUE` to `throw`. Only the kernel's catch handler prints their
-exception reports. None of these scripts reaches Home startup. The serial logs
+exception reports.
+
+The fifth DVD runs [StartupPanic.HC](../Linux/Fixtures/StartupPanic.HC).
+Adam waits for a child task that throws `'Child'` without a handler.
+At the child's `T:/Home>` debugger prompt, `G;` returns to the instruction
+after `throw`. The child checks its raw output and debugger flags before
+exiting. Adam then finishes the script and starts the server.
+None of these scripts reaches Home startup. The serial logs
 are under `build/invalid-startup-global/` and `build/startup-exceptions/`.
 
 ### Original Adam startup

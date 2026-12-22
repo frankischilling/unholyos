@@ -6136,9 +6136,11 @@ faulting instruction.
 The freestanding C++ callers of `RaiseHolyC` and `RethrowHolyC` use the
 same handler queue and debugger. Those callers require a nonreturning
 function. If they exhaust the queue and the debugger resumes, their
-task exits. Before the Adam server starts, the unhandled path writes
-the serial diagnostic and halts. The initial throw diagnostic uses
-the native serial log.
+task exits. Before the compiler is ready, the unhandled path writes
+the serial diagnostic and halts. Once `RLF_COMPILER` is set, a child
+task with an empty exception queue can enter the debugger even while
+Adam is executing `StartOS.HC`. The child has its own queue, so Adam's
+startup handler cannot catch its exception.
 
 `Kernel/KExcept.UCPP` follows `Break`, `BreakLock`, and
 `BreakUnlock` in `KExcept.HC`. `KeyDev.UCPP` records the

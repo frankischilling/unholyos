@@ -81,7 +81,7 @@ static void DispatchException()
     TestExcept(task.last_except);
     SysUntryCpp();
   }
-  if (!(SYS_RUN_LEVEL & RLF_ADAM_SERVER)) {
+  if (!(SYS_RUN_LEVEL & RLF_COMPILER)) {
     ReportException(task);
     SerialPutS("Unhandled Exception\r\n");
     SysHlt();
