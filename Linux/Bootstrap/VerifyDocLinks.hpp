@@ -142,6 +142,23 @@ static void VerifyDocLinks(const CFiles &dvd)
     pos=nl+1;
     symbols++;
   }
+  // Compare all three entry points on the installed media. A file-only
+  // check cannot distinguish the two C++ functions in the same source.
+  for (const std::string name:{"BlkRead","BlkWrite","Cd","Del","Dir","DirContextNew",
+                               "DirCur","DirFile","DirMk","DirNameAbs","DocWrite","FBlkRead",
+                               "FBlkWrite","FClose","FOpen","FileNameAbs","FileRead",
+                               "FileWrite","FilesFind","IsDir"}) {
+    auto target=[&](const std::string &suffix) {
+      const auto *path=lookup(name+suffix);
+      Require(path,"Missing source for "+name+suffix);
+      return std::string(path,std::string_view(path).find('\n'));
+    };
+    const auto guest=target("GuestCpp"),native=target("Cpp");
+    Require(target("")==guest && native!=guest,"Wrong guest entry for "+name);
+    check(guest,name+"GuestCpp(");
+    check(native,name+"Cpp(");
+    check(target("HC"),"HOLYC_CPP "+name+"HC,"+name+"GuestCpp,");
+  }
   // Check the definition on disk for every HolyC function in either map.
   const auto kernel_map=text("Kernel/Kernel.MAP");
   std::set<std::string> definitions;

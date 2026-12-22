@@ -811,6 +811,12 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:FClose","Doc/Source/Kernel/BlkDev/DskCFile.HC.Z");
   verify_source("MN:FBlkRead","Doc/Source/Kernel/BlkDev/DskCFile.HC.Z");
   verify_source("MN:FBlkWrite","Doc/Source/Kernel/BlkDev/DskCFile.HC.Z");
+  for (const char *name:{"FOpen","FClose","FBlkRead","FBlkWrite"}) {
+    const auto link=std::string("MN:")+name;
+    verify_source(link+"Cpp","Kernel/BlkDev/DskCFile.UCPP");
+    verify_source(link+"GuestCpp","Kernel/BlkDev/DskCFile.UCPP");
+    verify_source(link+"HC","Kernel/KUtils.asm");
+  }
   verify_source("MN:DirContextDel","Doc/Source/Kernel/BlkDev/DskDirContext.HC.Z");
   verify_source("MN:DirContextNew","Doc/Source/Kernel/BlkDev/DskDirContext.HC.Z");
   verify_source("MN:DirNew","Doc/Source/Kernel/BlkDev/DskDirA.HC.Z");
@@ -1056,6 +1062,17 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.cmd(R"("Nested definition %s %d\n",link_word,link_num;)");
   test.wait_text("Nested definition word 3");
   test.cmd("Free(link_word);");
+  // Remove the live declaration for one lookup, then check the actual
+  // line in the guest implementation and restore normal HolyC navigation.
+  test.cmd(R"(link_sym=HashFind("FBlkRead",Fs->hash_table,HTT_FUN);)");
+  test.cmd("saved_link=link_sym->src_link;link_sym->src_link=NULL;");
+  test.cmd(R"(EdLinkCvt("MN:FBlkRead",&link_word,,&link_num);)");
+  test.cmd("link_sym->src_link=saved_link;");
+  test.cmd(R"(U8 *guest_path;I64 guest_row;)");
+  test.cmd(R"(EdLinkCvt("MN:FBlkReadGuestCpp",&guest_path,,&guest_row);)");
+  test.cmd(R"("Guest entry %d\n",guest_row>0 && link_num==guest_row && !StrCmp(link_word,guest_path);)");
+  test.wait_text("Guest entry 1");
+  test.cmd("Free(link_word);Free(guest_path);");
   test.enter_setup(R"(Ed("FF:::/Doc/ChgLog.DD,Profanity");)");
   const auto change = test.visible(test.wait([](const auto &cells) {
     return CCharacterGraphicsTest::visible(cells).find("Added chk for Profanity")!=std::string::npos;
