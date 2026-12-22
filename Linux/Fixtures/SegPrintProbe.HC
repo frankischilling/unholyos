@@ -8,7 +8,8 @@ U0 SegPrintProbe()
   CHashExport ex;
   CHashFun fun;
   CHash *head=&ex,*match=NULL;
-  U8 buf[1024],*pc=CAlloc(32),*idle,*s;
+  // ChkCodePtr excludes the high data heap on larger machines.
+  U8 buf[1024],*pc=CAlloc(32,Fs->code_heap),*idle,*s;
   I64 bits=0,best=-1;
   Bool lower=FALSE,single,raw;
   U0 (*format)(U8 *,I64,I64,I64);
