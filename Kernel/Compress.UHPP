@@ -89,4 +89,5 @@ size_t ArcCompressBuf(const uint8_t *src, size_t size, uint8_t *dst,
 struct CHeapCtrl;
 uint8_t *ExpandBuf(const uint8_t *data, size_t size, size_t &expanded,
                    CHeapCtrl *hc);
+uint8_t *ExpandBuf(const CArcCompress *arc,void *mem_task,size_t expected);
 #endif

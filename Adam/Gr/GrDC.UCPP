@@ -409,8 +409,6 @@ static void DCSaveHeader(uint8_t *dst,const CDC *dc,uint32_t flags,
 
 extern "C" uint8_t *DCSaveCpp(CDC *dc, int64_t *_size, int64_t dcsf_flags)
 {
-  if (_size)
-    *_size = 0;
   if (dc->width_internal < 0 || dc->height < 0)
     return nullptr;
   size_t body_size = DCBodySize(dc);
@@ -424,11 +422,13 @@ extern "C" uint8_t *DCSaveCpp(CDC *dc, int64_t *_size, int64_t dcsf_flags)
     if (body_size > SIZE_MAX / 8 - ARC_WRITE_OVERHEAD)
       return nullptr;
     size_t capacity = body_size + ARC_WRITE_OVERHEAD;
-    arc = MAlloc(capacity, hc);
-    auto *ctrl =
-        reinterpret_cast<CArcEncodeCtrl *>(MAlloc(sizeof(CArcEncodeCtrl), hc));
-    body_size =
-        arc && ctrl ? ArcCompressBuf(body, body_size, arc, capacity, *ctrl) : 0;
+    auto *ctrl=reinterpret_cast<CArcEncodeCtrl *>(MAllocOrThrowCpp(sizeof(CArcEncodeCtrl)));
+    arc=MAlloc(capacity,hc);
+    if (!arc) {
+      Free(ctrl);
+      RaiseHolyC(0x6D654D74754FULL); // 'OutMem'
+    }
+    body_size=ArcCompressBuf(body,body_size,arc,capacity,*ctrl);
     Free(ctrl);
     if (!body_size) {
       Free(arc);
@@ -445,13 +445,16 @@ extern "C" uint8_t *DCSaveCpp(CDC *dc, int64_t *_size, int64_t dcsf_flags)
   size_t palette_size=DCSavePalette(palette,flags);
   size_t total_size = DC_HEADER_SIZE + palette_size + body_size;
   auto *res = MAlloc(total_size, hc);
-  if (res) {
-    DCSaveHeader(res,dc,flags,palette,palette_size);
-    MemCpy(res + DC_HEADER_SIZE + palette_size, body, body_size);
-    if (_size)
-      *_size = total_size;
+  if (!res) {
+    Free(arc);
+    RaiseHolyC(0x6D654D74754FULL); // 'OutMem'
   }
+  DCSaveHeader(res,dc,flags,palette,palette_size);
+  MemCpy(res+DC_HEADER_SIZE+palette_size,body,body_size);
   Free(arc);
+  // The caller can pass a field in the input header as the size output.
+  if (_size)
+    *_size=total_size;
   return res;
 }
 
@@ -465,7 +468,7 @@ size_t DCSaveMovie(CDC *dc,uint8_t *dst,size_t available,CArcEncodeCtrl &ctrl)
   size_t size=DCBodySize(dc);
   if (size>available-prefix-ARC_WRITE_OVERHEAD) {
     // An oversized canvas may still fit once compressed.
-    int64_t bytes;
+    int64_t bytes=0;
     auto *src=DCSaveCpp(dc,&bytes,DCSF_COMPRESSED);
     if (src && uint64_t(bytes)<=available)
       MemCpy(dst,src,bytes);
@@ -482,17 +485,12 @@ size_t DCSaveMovie(CDC *dc,uint8_t *dst,size_t available,CArcEncodeCtrl &ctrl)
 static CDC *DCLoad(const uint8_t *src, size_t available, int64_t *_size,
                    CTask *task)
 {
-  if (_size)
-    *_size = 0;
   if (!src || available < DC_HEADER_SIZE)
     return nullptr;
   if (!task)
     task = CurrentTask();
-  auto *res = reinterpret_cast<CDC *>(CAllocCpp(sizeof(CDC), task));
-  if (!res)
-    return nullptr;
+  auto *res=reinterpret_cast<CDC *>(CAllocOrThrowCpp(sizeof(CDC),task));
   res->win_task = res->mem_task = task;
-  res->dc_signature = DCS_SIGNATURE_VAL;
   MemCpy(res, src, DC_HEADER_SIZE);
   size_t extra = res->flags & DCF_PALETTE ? sizeof(res->palette) : 0;
   size_t prefix = DC_HEADER_SIZE + extra;
@@ -507,49 +505,34 @@ static CDC *DCLoad(const uint8_t *src, size_t available, int64_t *_size,
          sizeof(res->palette));
   const auto *body = src + prefix;
   size_t body_size = DCBodySize(res), stored = body_size;
-  bool compressed = res->flags & DCF_COMPRESSED;
-  CArcCompress arc{};
-  if (compressed) {
-    if (!ArcReadHeader(body, available - prefix, arc) ||
-        arc.expanded_size != body_size) {
+  if (res->flags&DCF_COMPRESSED) {
+    const auto *arc=reinterpret_cast<const CArcCompress *>(body);
+    if (available-prefix<sizeof(CArcCompress) || arc->compressed_size>available-prefix) {
       Free(res);
       return nullptr;
     }
-    stored = arc.compressed_size;
-  } else if (stored > available - prefix) {
-    Free(res);
-    return nullptr;
-  }
-
-  res->body = MAllocCpp(body_size + compressed, task);
-  // The checked file decoder frees partial input on failure.
-  res->r=reinterpret_cast<int64_t *>(MAllocCpp(16*sizeof(int64_t),task));
-  if (res->body && res->r) {
-    Mat4x4IdentEquCpp(res->r);
-    bool okay = true;
-    if (compressed) {
-      auto *ctrl = arc.compression_type != CT_NONE
-                       ? reinterpret_cast<CArcDecodeCtrl *>(
-                             MAlloc(sizeof(CArcDecodeCtrl), CurrentTask()->data_heap))
-                       : nullptr;
-      okay = ArcExpandBuf(body, stored, res->body, body_size, ctrl);
-      Free(ctrl);
-      res->body[body_size] = 0;
-      res->flags &= ~DCF_COMPRESSED;
-    } else
-      MemCpy(res->body, body, body_size);
-    if (okay) {
-      res->thick = 1;
-      res->r_norm = GR_SCALE;
-      if (_size)
-        *_size = prefix + stored;
-      return res;
+    res->flags&=~DCF_COMPRESSED;
+    res->body=ExpandBuf(arc,task,body_size);
+    if (!res->body) {
+      Free(res);
+      return nullptr;
     }
+    stored=arc->compressed_size;
+  } else {
+    if (stored>available-prefix) {
+      Free(res);
+      return nullptr;
+    }
+    res->body=MAllocOrThrowCpp(body_size,task);
+    MemCpy(res->body,body,body_size);
   }
-  // The file flags are untrusted, and the allocations above belong to res.
-  res->flags &= ~DCF_ALIAS;
-  DCDelCpp(res);
-  return nullptr;
+  res->thick=1;
+  res->r=Mat4x4IdentNewCpp(task);
+  res->r_norm=GR_SCALE;
+  res->dc_signature=DCS_SIGNATURE_VAL;
+  if (_size)
+    *_size=prefix+stored;
+  return res;
 }
 
 extern "C" CDC *DCLoadCpp(const uint8_t *src, int64_t *_size, CTask *task)
@@ -560,7 +543,7 @@ extern "C" CDC *DCLoadCpp(const uint8_t *src, int64_t *_size, CTask *task)
 bool GRWriteFile(const char *filename, CDC *dc, int64_t dcsf_flags,
                  int64_t *size,uint64_t *error)
 {
-  int64_t bytes;
+  int64_t bytes=0;
   uint64_t err=0;
   auto *st = ExtDftCpp(filename, "GR.Z");
   auto *src = DCSaveCpp(dc, &bytes, dcsf_flags);

@@ -2270,8 +2270,26 @@ both routines finish with individual byte accesses.
 
 `GrMath.UCPP` supplies the matrix copy used by native `DCCopy`.
 `CDC` retains its 32-byte on-disk header and the optional palette that
-precedes the pixel body. `DCSave` and `DCLoad` use the kernel's TempleOS
-LZW codec. The native `GRRead` checks that the serialized data fits the file.
+precedes the pixel body. `DCSave` and `DCLoad` write the byte count after
+copying the header and pixels. A caller can therefore use the timestamp
+field in the input as the size output. An exception leaves the count
+untouched.
+
+As in Terry A. Davis's `Adam/Gr/GrDC.HC` and `Kernel/Compress.HC`,
+`DCLoad` expands the pixels before allocating the identity matrix.
+The context, pixels and matrix use the destination heap. The LZW
+dictionary uses the caller's heap. A failed allocation raises `OutMem`.
+An unknown compression type or an expanded size above mapped memory
+raises `Compress`. The native `GRRead` also checks the file bounds, and
+the decoder rejects an expanded size that disagrees with the bitmap
+dimensions. `DCSave` copies the compressed bytes straight from the
+encoder buffer into the result.
+
+[DCStorageProbe.HC](../Linux/Fixtures/DCStorageProbe.HC) printed
+`DC storage 1FFF DONE` on the TempleOS V5.03 DVD and UnholyOS. It tests
+seven allocation failures, two invalid compression headers and four
+size outputs that overlap the raw or compressed input.
+
 `DCAlias` copies the depth pointer along with the pixel pointer. `DCDel`
 keeps the aliased pixel body and releases the depth pointer when present.
 `DCDepthBufAlloc` releases the old allocation before requesting its replacement,
