@@ -7222,11 +7222,23 @@ for the call emitted by `Kernel/KMain.HC::SysGlblsInit`.
 
 As in `Kernel/BlkDev/DskCache.HC`, a disabled cache bypasses
 `SEMA_DSK_CACHE`. A busy cache makes the caller yield. The caller
-checks the base again after acquiring the semaphore in case another
-task disabled the cache during the wait. Initialization publishes the
-new base after setting up both queues. The native `MemRep` also holds
-the semaphore when measuring the three allocations so it cannot read
-freed heap headers during a resize.
+checks the hash table after acquiring the semaphore in case another
+task disabled the cache or failed to finish initialization. The native
+`MemRep` holds the same semaphore while measuring the allocations.
+
+Terry A. Davis's `DskCacheInit` allocates the controller first, builds
+the LRU queue in the block array and then allocates the hash table.
+If an allocation fails, HolyC catches `OutMem` with the semaphore still
+held. The handler can inspect the completed allocations and release
+the semaphore before calling `DskCacheInit` again. The rewrite clears
+freed pointers during teardown so a retry cannot free them twice.
+Early native boot has no HolyC handler and frees a partial cache.
+
+[`DiskCacheKeys.HC`](../Linux/Fixtures/DiskCacheKeys.HC) requests 1 GiB
+in a 512 MiB VM, checks the handler state and rebuilds a small cache.
+It also checks that the cache accepts a null drive key and advances
+from `I64_MAX` to `I64_MIN` on both insertion and lookup. These calls
+use memory only. Drive I/O still checks the device bounds.
 
 HolyC callers of `DskCacheHash`, `DskCacheFind`, `DskCacheQueRem` and
 `DskCacheQueIns` manage the semaphore themselves. `DskCacheHash` returns
@@ -10575,7 +10587,7 @@ the original HolyC file. The exact names `FBlkReadCpp`, `FBlkReadGuestCpp`
 and `FBlkReadHC` still have separate destinations.
 
 `make test-supplemental-media` checks the three definitions for each of
-19 disk functions and `DocWrite`. `make test-doldoc-help` follows the live
+20 disk functions and `DocWrite`. `make test-doldoc-help` follows the live
 HolyC links and temporarily clears the source link of `FBlkRead` to check
 the fallback file and line in the editor.
 
