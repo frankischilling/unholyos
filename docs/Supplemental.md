@@ -339,8 +339,35 @@ entire pixel buffer against fingerprints captured from stock TempleOS 5.03,
 including Flappy's zero and 363 collision counts. These checks do not cover
 every game state, Chess's AI or AfterEgypt's other turn choices.
 
-For a stock comparison, append `-reference` to the corresponding `TestBoot`
-mode and supply the pinned `TOS_Distro.ISO` (SHA-256
+Five launch commands on the first disc refer to an older installation.
+The original macros and the commands in `DoChess`, `DoRocks` and `DoBling`
+can still use those names. The editor and the HolyC include reader first
+look for the requested file. If it is missing on the boot drive, they use
+the corresponding source under `::/Home/Supplemental`.
+
+| Original path under `::/TempleOS` | Installed source under `::/Home/Supplemental` |
+| --- | --- |
+| `Demo/Games/Chess` | `Sup1Games/Chess.HC.Z` |
+| `Demo/Games/MissileDefense` | `Sup1Games/MissileDefense.HC.Z` |
+| `Demo/Games/Rocks` | `Sup1Games/Rocks.HC.Z` |
+| `Apps/Pilgrims/Run` | `Sup1Games/Pilgrims/Pilgrims.HC.Z` |
+| `Demo/Graphics/Bling` | `Sup1Graphics/Bling.HC.Z` |
+
+The include reader uses the installed filename for `__DIR__`. Pilgrims
+then finds `GrVectMap.HC` and `NewEngland.GR` beside its source.
+The tests repeat the input and display checks from the direct launches.
+They type the commands from `DoChess`, `DoRocks` and `DoBling` at the
+prompt. For Missile Defense and Pilgrims they pass the popup macro text
+to `ExePutS` in the test task. Both macros end at the closing quote.
+At an interactive prompt the compiler waits for another line.
+
+```sh
+make -j4 test-sup1-chess-include test-sup1-missile-defense-include \
+  test-sup1-rocks-include test-sup1-pilgrims-include test-bling-include
+```
+
+For a stock comparison, append `-reference` to the direct launch mode
+in `TestBoot` and supply the pinned `TOS_Distro.ISO` (SHA-256
 `3c68ca395d0b64f779f1ffa330e2685798b17862e3c36ae4e349537fd676b40b`).
 The test transfers the original expanded game files, including their sprite
 data and Pilgrims' map dependencies, into a guest RAM disk. For AfterEgypt,

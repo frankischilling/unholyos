@@ -49,6 +49,9 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--sup1-chess" || mode == "--sup1-chess-reference" ||
       mode == "--sup1-dining-stars" || mode == "--sup1-dining-stars-reference" ||
       mode == "--sup1-pilgrims" || mode == "--sup1-pilgrims-reference" ||
+      mode == "--sup1-pilgrims-include" || mode == "--sup1-chess-include" ||
+      mode == "--sup1-missile-defense-include" || mode == "--sup1-rocks-include" ||
+      mode == "--bling-include" ||
       mode == "--sup1-after-egypt" || mode == "--sup1-after-egypt-reference" ||
       mode == "--game-template" || mode == "--game-template-reference" ||
       mode == "--circle-trace" || mode == "--circle-trace-reference" ||
