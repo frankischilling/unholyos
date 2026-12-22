@@ -55,14 +55,64 @@ I64 RunRetryWrite(CFile *f,U8 *src,U8 *old,U8 *out,I64 index)
   return bits;
 }
 
+// DskClus.HC calls BlkRead once per cluster. Each call gives RCache
+// another chance to consume the leading and trailing cached sectors.
+I64 RunCacheReads(CFile *f,U8 *src,U8 *cached,U8 *out,Bool whole)
+{
+  CDrv *dv=f->dv;
+  I64 mask,i,blk=Clus2Blk(dv,f->de.clus),last,passed=0,size;
+  U8 *expected,*data;
+  Bool okay;
+  U0 (*add)(CDrv *drive,U8 *data,I64 block,I64 count);
+  U0 (*invalidate)(CDrv *drive);
+  add=&DskCacheAdd;
+  invalidate=&DskCacheInvalidate2;
+  for (i=0;i<8;i++) MemSet(cached+i*BLK_SIZE,0x81+i,BLK_SIZE);
+  ClusNumNext(dv,f->de.clus);
+  for (mask=0;mask<256;mask++) {
+    (*invalidate)(dv);
+    last=7;
+    for (i=0;i<8;i++)
+      if (mask&(1<<i))
+        (*add)(dv,cached+i*BLK_SIZE,blk+i,1);
+      else
+        last=i;
+    if (whole) {
+      data=FileRead(f->de.full_name,&size);
+      okay=data && size==8*BLK_SIZE && !data[size];
+    } else {
+      f->clus=f->file_clus_num=-1;
+      data=out;
+      MemSet(data,0,8*BLK_SIZE);
+      okay=FBlkRead(f,data,0,8) && f->fblk_num==8 && f->file_clus_num==3 &&
+           f->clus==f->de.clus+3 && !MemCmp(f->clus_buf,data+6*BLK_SIZE,2*BLK_SIZE);
+    }
+    // With every data sector cached, the directory can be the last miss.
+    if (okay && ((whole && mask==255) ||
+        (blkdev.cache_ctrl->last_lru->dv==dv && blkdev.cache_ctrl->last_lru->blk==blk+last))) {
+      for (i=0;i<8;i++) {
+        expected=src;
+        if (mask&(1<<i)) expected=cached;
+        if (MemCmp(data+i*BLK_SIZE,expected+i*BLK_SIZE,BLK_SIZE)) break;
+      }
+      if (i==8) passed++;
+    }
+    if (whole) Free(data);
+  }
+  return passed;
+}
+
 U0 Fat32RunRetryProbe()
 {
   CDrv *dv=Let2Drv('C',FALSE);
   CBlkDev *bd;
   CFile *f;
+  CDirContext *dirc;
   U8 *name="C:/SUB/Retry.BIN",*src=MAlloc(8*BLK_SIZE),*out=MAlloc(8*BLK_SIZE);
   U8 *next=MAlloc(8*BLK_SIZE);
-  I64 flags,i,j,c,bits=0;
+  I64 flags,i,j,c,bits=0,reads=0,whole=0,old_size=0;
+  U0 (*init)(I64 size_in_U8s);
+  init=&DskCacheInit;
   if (!dv) {
     bd=BlkDevNextFreeSlot('C',BDT_ATA);
     bd->base0=0x1F0;
@@ -97,9 +147,25 @@ U0 Fat32RunRetryProbe()
   }
   if (BlkRead(dv,out,Clus2Blk(dv,c),8) && !MemCmp(out,src,8*BLK_SIZE))
     bits|=1<<19;
-  // The FAT link is a U32, but the directory entry retains all 64 bits.
   f=FOpen(name,"r");
   if (f) {
+    // Keep the working directory on the scratch drive between FileRead calls.
+    dirc=DirContextNew(name);
+    if (!dirc) {
+      FClose(f);
+      goto remove;
+    }
+    if (blkdev.cache_base) old_size=MSize(blkdev.cache_base);
+    (*init)(0x8000);
+    bd->flags|=BDF_READ_CACHE;
+    reads=RunCacheReads(f,src,next,out,FALSE);
+    whole=RunCacheReads(f,src,next,out,TRUE);
+    bd->flags&=~BDF_READ_CACHE;
+    (*init)(old_size);
+    DirContextDel(dirc);
+    // The FAT link is a U32, but the directory entry retains all 64 bits.
+    f->clus=f->file_clus_num=-1;
+    f->fblk_num=0;
     ClusNumNext(dv,c);
     f->de.clus=c+0x100000000;
     bits|=RunRetryRead(f,src,out,0)<<20;
@@ -114,6 +180,6 @@ done:
   Free(next);
   Free(out);
   Free(src);
-  "FAT32 run retry %X DONE\n",bits;
+  "FAT32 run retry %X %d %d DONE\n",bits,reads,whole;
 }
 Fat32RunRetryProbe;

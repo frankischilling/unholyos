@@ -1153,10 +1153,22 @@ static bool FAT32ReadWhole(CDrv &dv, uint32_t c, uint8_t *buf, size_t bytes)
       if (!adjacent)
         break;
     } while (n < bytes && n + cluster <= 128 * BLK_SIZE);
-    if (!DrvReadBytes(dv, buf, FAT32ClusPos(dv, first), n))
-      return false;
-    buf += n;
-    bytes -= n;
+    auto pos=FAT32ClusPos(dv,first);
+    bytes-=n;
+    while (n) {
+      size_t step=n;
+      if (n>cluster && (dv.bd->flags&BDF_READ_CACHE) && DskCacheEnabled()) {
+        // The last partial cluster has its own trailing cache boundary.
+        const auto full=n/cluster*dv.spc;
+        const auto run=DskCacheClusterRun(dv,pos/BLK_SIZE,full);
+        step=run ? run*BLK_SIZE : cluster;
+      }
+      if (!DrvReadBytes(dv,buf,pos,step))
+        return false;
+      buf+=step;
+      pos+=step;
+      n-=step;
+    }
   }
   return true;
 }
@@ -1838,8 +1850,12 @@ int64_t FAT32StreamReadRun(CDrv &dv,uint32_t first,uint8_t *buf,int64_t blocks)
   // cluster and bytes read before raising that error.
   if (dv.fat_blk_dirty & 1)
     return 0;
-  const auto read = FAT32StreamRun<true>(dv, first, blocks);
-  if (read<0 || (read && !DrvReadBytes(dv,buf,FAT32ClusPos(dv,first),read*BLK_SIZE)))
+  const auto run=FAT32StreamRun<true>(dv,first,blocks);
+  if (run<=0)
+    return run;
+  const auto pos=FAT32ClusPos(dv,first);
+  const auto read=DskCacheClusterRun(dv,pos/BLK_SIZE,run);
+  if (read && !DrvReadBytes(dv,buf,pos,read*BLK_SIZE))
     return -1;
   return read;
 }

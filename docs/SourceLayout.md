@@ -5364,6 +5364,11 @@ For aligned transfers, `FileSysFAT.UCPP::FAT32StreamRun` uses the selected
 sector's resident links. `FSetClus` retains the attempted read or pending
 write when the drive ends inside a cluster. See the
 [retry cases](FAT32StreamRuns.md#retrying-a-failed-transfer).
+`DskCache.UCPP::DskCacheClusterRun` splits reads where a single call to
+`RCache` would skip a cluster's leading or trailing hit. The
+[cache test](FAT32StreamRuns.md#cached-sectors-inside-a-run) covers all
+256 cache patterns for four two-sector clusters through both `FBlkRead`
+and `FileRead`.
 
 The HolyC `FBlkRead` adapter raises
 after releasing the locks it acquired. The native C++ path returns a

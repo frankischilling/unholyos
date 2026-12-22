@@ -28,7 +28,7 @@ constexpr CTextProbe drive_init_probes[]{
 constexpr std::string_view fat_retry_exceptions[]{"Drv","Drv","Drv","Drv","Drv","Drv","Drv"};
 constexpr CTextProbe fat_retry_probe{
     "fat32-run-retry","/Fat32RunRetryProbe.HC","","FAT32 run retry ","DONE",
-    "FAT32 run retry 7FFFFF DONE\n",fat_retry_exceptions,true};
+    "FAT32 run retry 7FFFFF 256 256 DONE\n",fat_retry_exceptions,true};
 constexpr CTextProbe fat_cluster_probes[]{
     {"fat-entries", "/FATEntryProbe.HC", "", "FAT entries ",
      "DONE", "FAT entries 3FF DONE\n", {}, true},

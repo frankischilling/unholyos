@@ -50,9 +50,30 @@ This also keeps a 64-bit cluster number from aliasing a valid 32-bit link.
 and restores it before retrying. It checks failures in the first three
 clusters of an eight-block file, compares the written prefix and untouched
 suffix, then retries a read with bit 32 set in the directory entry.
-The original DVD and UnholyOS printed `FAT32 run retry 7FFFFF DONE`.
-The native driver also checks seven `Drv` diagnostics. These tests cover
-drive bounds and invalid clusters. They do not inject hardware failures.
+The native driver checks seven `Drv` diagnostics. These tests cover drive
+bounds and invalid clusters. They do not inject hardware failures.
+
+## Cached sectors inside a run
+
+`Kernel/BlkDev/DskClus.HC` calls `BlkRead` once per cluster. In each call
+`RCache` takes the leading and trailing cached sectors, then `BlkRead`
+fetches the rest from disk. A cache hit leaves the eviction order alone.
+For example, with two sectors per cluster, a cached block 3 supplies
+the second half of cluster 1 even if blocks 2 and 4 are missing.
+Combining the clusters into one request used to overwrite block 3.
+
+`DskCacheClusterRun` groups consecutive fully cached clusters. It also
+groups clusters where both ends miss, since `RCache` skips any interior
+hits in that case. A partial hit goes through the ordinary cluster path.
+The cache lock covers the lookup and is released before disk I/O.
+
+`Fat32RunRetryProbe.HC` seeds the cache with bytes distinct from the
+on-disk data for all 256 subsets of eight sectors. It checks both
+`FBlkRead` and `FileRead`, including returned bytes and the last block
+inserted on a miss. For streams it also checks both cursors and the
+last cluster buffer. Before this change UnholyOS passed 88 stream cases
+and 37 whole-file cases. The original DVD and the updated guest both
+printed `FAT32 run retry 7FFFFF 256 256 DONE`.
 
 ## Retrying FClose
 

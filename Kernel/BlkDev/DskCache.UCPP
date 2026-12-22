@@ -236,6 +236,31 @@ void DskCacheWriteThrough(CBlkDev *bd,const uint8_t *buf,uint64_t pos,
   }
 }
 
+// ClusBlkRead calls RCache separately for every cluster. A single larger
+// transfer is equivalent for consecutive full hits or consecutive misses.
+int64_t DskCacheClusterRun(CDrv &dv,int64_t blk,int64_t cnt)
+{
+  const int64_t spc=dv.spc;
+  if (cnt<=spc || !(dv.bd->flags&BDF_READ_CACHE) || !DskCacheEnabled())
+    return cnt;
+  CYieldLock lock(sys_semas[SEMA_DSK_CACHE]);
+  if (!blkdev.cache_base)
+    return cnt;
+  if (DskCacheFind(&dv,blk)) {
+    // Stop before a partial hit. Its trailing sectors belong to RCache.
+    for (int64_t i=1;i<cnt;i++)
+      if (!DskCacheFind(&dv,blk+i))
+        return i-i%spc;
+  } else {
+    // RCache ignores interior sectors when both ends miss.
+    for (int64_t i=0;i<cnt;i+=spc)
+      if ((i && DskCacheFind(&dv,blk+i)) ||
+          (spc>1 && DskCacheFind(&dv,blk+i+spc-1)))
+        return i;
+  }
+  return cnt;
+}
+
 extern "C" void RCacheCpp(CDrv *dv,uint8_t **_buf,int64_t *_blk,
                            int64_t *_cnt)
 {
