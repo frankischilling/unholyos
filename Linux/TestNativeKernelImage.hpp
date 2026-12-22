@@ -58,6 +58,7 @@ static int TestNativeKernelImage(char **argv)
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/NativeKernelImageProbe.HC","NativeKernelImageProbe.HC");
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/DocLinkSources/Kernel/KCfg.HC","KCfg.HC");
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/NativeKernelConfigProbe.HC","NativeKernelConfigProbe.HC");
+    VerifyHostModuleMedia(argv[3],"Linux/Fixtures/NativeDistroProbe.HC","NativeDistroProbe.HC");
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/KernelProjectRAMCfg.HC","KernelProjectRAMCfg.HC");
     VerifyHostModuleMedia(argv[3],"Demo/AcctExample/TOS/TOSCfg.HC","TOSCfg.HC");
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/NativeLinkProbe.HC","NativeLinkProbe.HC");
@@ -186,7 +187,28 @@ static int TestNativeKernelImage(char **argv)
     test.cmd(R"("Drives DVD %d DONE\n",NativeAccountDVD(KERNEL_PROJECT_INPUT);)");
     test.wait_text("Drives DVD 1 DONE",1000);
     capture(dir/"Drives.ISO.C");
+    vm.Command(R"({"execute":"cont"})");
+    test.cmd("DocClear(,1);");
+    test.cmd(R"(ExeFile2("::/NativeDistroProbe.HC");)");
+    test.cmd(R"("Distro DVD %d DONE\n",NativeDistroDVD(KERNEL_PROJECT_INPUT);)");
+    test.wait_text("Distro DVD 1 DONE",1000);
+    capture(dir/"Distro.ISO.C");
     vm.Quit();
+    {
+      const auto run=dir/"distro";
+      fs::create_directories(run);
+      CMonitor debug(argv[2],dir/"Distro.ISO.C",run,"pc","512",false,{},false,true);
+      debug.Connect();
+      debug.Boot(run/"serial.log");
+      const auto end=ReadBootExport(debug,"SYS_KERNEL_END");
+      const auto patch=ReadBootExport(debug,"SYS_BOOT_PATCH_TABLE_BASE");
+      Check(ReadPhysical<1>(debug,patch,'w')[0]==end+25 &&
+            ReadPhysical<1>(debug,end+16)[0]==0x6775626564534F54 &&
+            ReadPhysical<1>(debug,end+24,'b')[0]=='!',
+            "Debug payload or relocated BIOS patch table differs");
+      debug.Quit();
+      std::cout<<"Booted a debug distribution with the expanded BINFILE and relocated exports\n";
+    }
     fs::create_directories(third);
     CMonitor next(argv[2],configured,third,"pc","512",false,{},false,true);
     next.Connect();

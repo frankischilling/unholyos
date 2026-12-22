@@ -1,5 +1,6 @@
 #include "../KernelB.UHPP"
 #include "../KCfgBoot.UHPP"
+#include "../KStart16.UHPP"
 #include "../BootEFI.UHPP"
 #include "DskAddDev.UHPP"
 #include "DskAHCI.UHPP"
@@ -9,6 +10,7 @@
 
 CBlkDevTableState *blkdev_tables;
 uint64_t mount_flags;
+extern "C" const uint8_t SYS_KERNEL_END[];
 
 uint8_t *BlkDevOwnedRAM(const CBlkDev *bd)
 {
@@ -865,7 +867,10 @@ CDrv *BlkDevsInitAll()
         bd->drv_offset=ISO_DRV_OFFSET;
         if (dev.type==BDT_RAM && dev.ram_addr) {
           const auto bytes=(uint64_t(bd->max_blk)+1)*BLK_SIZE;
-          if (!KCfgRAMRange(MEM_E820,dev.ram_addr,bytes,MEM_HEAP_BASE,
+          // KMain.HC appends the debug RAM disk between these two symbols.
+          if (!KCfgDistroRange(dev.ram_addr,bytes,reinterpret_cast<uintptr_t>(SYS_KERNEL_END),
+                               SYS_BOOT_PATCH_TABLE_BASE,BOOT_RAM_FILE_LIMIT) &&
+              !KCfgRAMRange(MEM_E820,dev.ram_addr,bytes,MEM_HEAP_BASE,
                             MEM_E820[0].type?0:BIOSTotalMem())) return nullptr;
           bd->RAM_dsk=reinterpret_cast<uint8_t *>(dev.ram_addr);
         }

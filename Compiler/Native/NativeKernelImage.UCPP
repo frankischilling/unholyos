@@ -333,7 +333,7 @@ static bool ConfigureBoot(uint8_t *image,const CKCfg &c,const char *mount,
       init<boot+sizeof(Boot) || !Range(init,7,patch))
     return false;
   auto b=Record<Boot>(image+boot);
-  if (!KCfgImage(c,mount,b,Read(cfg,4)==0x33474643)) return false;
+  if (!KCfgImage(c,mount,b,Read(cfg,4)>=0x33474643)) return false;
   Copy(image+boot,&b,sizeof(b));
   image[init]=c.opts[CFG_MEM_INIT];    image[init+1]=c.mem_init_val;
   image[init+2]=c.opts[CFG_HEAP_INIT]; image[init+3]=c.heap_init_val;
@@ -359,7 +359,48 @@ bool NativeKernelConfigure(uint8_t *image,size_t size,const CKCfg &c,const char 
   switch (Read(cfg,4)) {
     case 0x31474643: return ConfigureBoot<CKCfgBoot1>(image,c,mount,entry,h.patch_table_offset);
     case 0x32474643:
-    case 0x33474643: return ConfigureBoot<CKCfgBoot>(image,c,mount,entry,h.patch_table_offset);
+    case 0x33474643:
+    case 0x34474643: return ConfigureBoot<CKCfgBoot>(image,c,mount,entry,h.patch_table_offset);
     default: return false;
   }
+}
+
+// Kernel/KMain.HC places the BINFILE at a physical address following
+// SYS_KERNEL_END. Keep the original input intact until its replacement fits.
+int64_t NativeKernelDistro(uint8_t *&image,size_t &size,const CKCfg &c,const char *mount,
+                           const uint8_t *body,size_t bytes,void *heap)
+{
+  constexpr size_t limit=BOOT_RAM_FILE_LIMIT-BOOT_RAM_BASE;
+  if (!image || size<sizeof(CKernel) || size>limit || !body || !bytes ||
+      c.opts[CFG_DBG_DISTRO]!=1)
+    return NL_CONFIG;
+  const auto patch=Read(image+offsetof(CBinFile,patch_table_offset),8);
+  const auto entry=BIN_HEADER_SIZE+3+Read(image+BIN_HEADER_SIZE+1,2);
+  const auto addr=reinterpret_cast<uintptr_t>(c.dbg_distro_start);
+  if (patch>=size || entry<16 || entry>=patch || Read(image+entry-16,4)!=0x34474643 ||
+      addr<BOOT_RAM_BASE+patch)
+    return NL_CONFIG;
+  const auto at=addr-BOOT_RAM_BASE;
+  if (!Range(at,bytes,limit) || !Range(at+bytes,size-patch,limit))
+    return NL_OVERFLOW;
+  const auto end=at+bytes;
+  const auto total=(end+(size-patch)+15)&~size_t{15};
+  auto *next=KernelImageAlloc(total,heap);
+  if (!next) return NL_MEMORY;
+  Copy(next,image,patch);
+  auto cfg=c;
+  cfg.opts[CFG_DBG_DISTRO]=0;
+  if (!NativeKernelConfigure(next,size,cfg,mount)) {
+    KernelImageFree(next);
+    return NL_CONFIG;
+  }
+  Copy(next+at,body,bytes);
+  Copy(next+end,image+patch,size-patch);
+  Write(next+offsetof(CBinFile,patch_table_offset),end,8);
+  Write(next+offsetof(CBinFile,file_size),total,8);
+  next[entry-2]=1; // A packed distribution cannot accept another payload.
+  KernelImageFree(image);
+  image=next;
+  size=total;
+  return NL_OK;
 }
