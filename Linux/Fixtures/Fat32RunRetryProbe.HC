@@ -60,7 +60,8 @@ I64 RunRetryWrite(CFile *f,U8 *src,U8 *old,U8 *out,I64 index)
 I64 RunCacheReads(CFile *f,U8 *src,U8 *cached,U8 *out,Bool whole)
 {
   CDrv *dv=f->dv;
-  I64 mask,i,blk=Clus2Blk(dv,f->de.clus),last,passed=0,size,sector,prev;
+  CCacheBlk *tail;
+  I64 mask,i,blk=Clus2Blk(dv,f->de.clus),last,passed=0,size;
   I64 blocks=(f->de.size+BLK_SIZE-1)/BLK_SIZE;
   U8 *expected,*data;
   Bool okay;
@@ -72,21 +73,14 @@ I64 RunCacheReads(CFile *f,U8 *src,U8 *cached,U8 *out,Bool whole)
   ClusNumNext(dv,f->de.clus);
   for (mask=0;mask<(1<<blocks);mask++) {
     (*invalidate)(dv);
-    // FileRead walks SUB in FAT sector zero before reading the file.
-    // A sector switch follows the data transfer of that cluster.
-    prev=0;
     last=blk+blocks-1;
-    if (whole) last=-1;
+    // The first cluster loads FAT sector 1 after its two data blocks.
+    if (whole) last=dv->fat1+1;
     for (i=0;i<blocks;i++) {
       if (mask&(1<<i))
         (*add)(dv,cached+i*BLK_SIZE,blk+i,1);
-      else
+      else if (!whole || i>=dv->spc)
         last=blk+i;
-      if (whole && ((i+1)%dv->spc==0 || i+1==blocks)) {
-        sector=(f->de.clus+i/dv->spc)/(BLK_SIZE/4);
-        if (sector!=prev) last=dv->fat1+sector;
-        prev=sector;
-      }
     }
     if (whole) {
       data=FileRead(f->de.full_name,&size);
@@ -98,9 +92,17 @@ I64 RunCacheReads(CFile *f,U8 *src,U8 *cached,U8 *out,Bool whole)
       okay=FBlkRead(f,data,0,8) && f->fblk_num==8 && f->file_clus_num==3 &&
            f->clus==f->de.clus+3 && !MemCmp(f->clus_buf,data+6*BLK_SIZE,2*BLK_SIZE);
     }
-    // With every data sector cached, the directory can be the last miss.
-    if (okay && (last<0 ||
-        (blkdev.cache_ctrl->last_lru->dv==dv && blkdev.cache_ctrl->last_lru->blk==last))) {
+    tail=blkdev.cache_ctrl->last_lru;
+    if (whole) {
+      // DirContextDel returns to SUB. On the first iteration its FAT
+      // sector is already cached by the lookup at the start of FileRead.
+      if (dv->cur_fat_blk_num) okay=FALSE;
+      if (mask) {
+        if (tail->dv!=dv || tail->blk!=dv->fat1) okay=FALSE;
+        tail=tail->last_lru;
+      }
+    }
+    if (okay && tail->dv==dv && tail->blk==last) {
       for (i=0;i<blocks;i++) {
         expected=src;
         if (mask&(1<<i)) expected=cached;
@@ -140,10 +142,14 @@ U0 Fat32RunRetryProbe()
   flags=bd->flags;
   bd->flags&=~(BDF_READ_ONLY|BDF_READ_CACHE);
   for (i=0;i<8;i++) MemSet(src+i*BLK_SIZE,0x31+i,BLK_SIZE);
+  // Keep the data links in FAT sector 1 and the directory in sector 0.
+  if (!dv->fis) goto restore;
+  dv->fis->most_recently_alloced=188;
   f=FOpen(name,"w",8);
   if (!f) goto restore;
   c=f->de.clus;
-  if (ClusNumNext(dv,c,3)==c+3 && FBlkWrite(f,src,0,8)) bits|=1;
+  if (c>=128 && c+3<256 && ClusNumNext(dv,c,3)==c+3 &&
+      FBlkWrite(f,src,0,8)) bits|=1;
   FClose(f);
   if (!bits) goto remove;
   for (i=0;i<3;i++) {

@@ -70,9 +70,15 @@ The cache lock covers the lookup and is released before disk I/O.
 `Fat32RunRetryProbe.HC` seeds the cache with bytes distinct from the
 on-disk data for all 256 subsets of eight sectors. It checks both
 `FBlkRead` and `FileRead`, including returned bytes and the last block
-inserted on a miss. The last insertion can be a FAT sector when the
-file and its directory use different parts of the table. For streams
-the probe also checks both cursors and the last cluster buffer.
+inserted on a miss. For streams the probe also checks both cursors
+and the last cluster buffer.
+
+The allocation hint puts the data links in FAT sector 1 and the
+directory in sector 0. After a disk read, `DirContextDel` calls `Cd`
+to restore `C:/SUB`. The probe checks that sector 0 is selected again.
+On the first pass the path lookup has already cached that sector.
+On subsequent passes the restore fetches it again. The probe checks
+the cache entry immediately before that fetch as well.
 
 The probe then shortens the file to six sectors plus 137 bytes and tries
 all 128 cache layouts for the seven sectors. It checks the terminator
