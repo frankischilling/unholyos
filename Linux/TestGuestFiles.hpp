@@ -75,6 +75,22 @@ static int TestFat32StreamReference(int argc,char **argv)
   }
 }
 
+static std::span<const CTextProbe> Fat32ClusterProbes(std::string_view mode)
+{
+  if (mode=="--disk-check-source") return std::span(disk_check_probes).first(1);
+  constexpr std::string_view suffix="-reference";
+  if (mode.ends_with(suffix)) mode.remove_suffix(suffix.size());
+  if (mode=="--fat32-cluster") return fat_cluster_probes;
+  if (mode=="--fat32-run-retry") return {&fat_retry_probe,1};
+  if (mode=="--fat32-long-slot") return {&fat_long_slot_probe,1};
+  if (mode=="--fat32-dir-slot") return {&fat_dir_slot_probe,1};
+  if (mode=="--fat32-cluster-protect") return fat_cluster_protect_probes;
+  if (mode=="--drive-init") return drive_init_probes;
+  if (mode=="--fat-sector-cache") return fat_sector_cache_probes;
+  if (mode=="--disk-check") return disk_check_probes;
+  return {};
+}
+
 static bool IsFat32ProbeMode(int argc,std::string_view mode)
 {
   return (argc==5 || argc==6) && (mode=="--fat32-readonly" ||

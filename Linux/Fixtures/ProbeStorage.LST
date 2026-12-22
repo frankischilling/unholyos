@@ -14,6 +14,7 @@ DirLookupProbe
 DirChainProbe
 Fat32LongSlotProbe
 Fat32NamesProbe
+Fat32DirSlotProbe
 Fat32WalkProbe
 Fat32BufferProbe
 Fat32ChainCacheProbe

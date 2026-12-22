@@ -1,20 +1,14 @@
 #include "FileSysFAT.UHPP"
 
-static void CDate2Dos(uint16_t *t,uint16_t *d,uint64_t cdt,bool clamp)
+extern "C" void CDate2DosCpp(uint16_t *t,uint16_t *d,uint64_t cdt)
 {
   CDateStruct ds;
   Date2Struct(ds,DateFromBits(cdt));
   uint32_t year=uint32_t(ds.year)-1980;
-  if (clamp && year>127) year=ds.year<1980?0:127;
   const uint16_t date=(year<<9)|(ds.mon<<5)|ds.day_of_mon;
   const uint16_t time=(ds.hour<<11)|(ds.min<<5)|(ds.sec>>1);
   __builtin_memcpy(d,&date,sizeof(date));
   __builtin_memcpy(t,&time,sizeof(time));
-}
-
-extern "C" void CDate2DosCpp(uint16_t *t,uint16_t *d,uint64_t cdt)
-{
-  CDate2Dos(t,d,cdt,false);
 }
 
 extern "C" uint64_t Dos2CDateCpp(uint16_t t,uint16_t d)
@@ -1129,16 +1123,6 @@ static bool FAT32NameValid(const char *name)
   return true;
 }
 
-static bool FATAliasFree(const CDrv &dv,uint32_t dir,const uint8_t *alias)
-{
-  uint64_t size;
-  return FAT32Walk(dv,dir,[&](const CRedSeaDirEntry &,const CFATDirPos &p) {
-    for (unsigned i=0;i<11;i++)
-      if (alias[i]!=p.raw.name[i]) return 0;
-    return -1;
-  },size);
-}
-
 static void FAT32DirFields(CFAT32DirEntry &de,const CRedSeaDirEntry &entry,const CDrv &dv)
 {
   de.attr=entry.attr;
@@ -1147,7 +1131,7 @@ static void FAT32DirFields(CFAT32DirEntry &de,const CRedSeaDirEntry &entry,const
   de.size=entry.attr&RS_ATTR_DIR?0:entry.size;
   uint16_t t,d;
   uint64_t date=entry.datetime?entry.datetime:Now();
-  CDate2Dos(&t,&d,date+uint64_t(dv.fat32_local_time_offset),true);
+  CDate2DosCpp(&t,&d,date+uint64_t(dv.fat32_local_time_offset));
   de.WrtTime=t;
   de.WrtDate=d;
 }
@@ -1208,29 +1192,14 @@ extern "C" bool FAT32DirFillCpp(CFAT32DirEntry *de,CDirEntry *tmpde,
 }
 
 static unsigned FAT32DirFill(CFAT32DirEntry (&entries)[3],const CRedSeaDirEntry &entry,
-                             const CDrv &dv,uint32_t dir,bool check_alias=true)
+                             const CDrv &dv)
 {
-  CFAT32DirEntry de{};
-  FATNameTo(de.name,entry.name,sizeof(de.name));
-  if (check_alias && !FATAliasFree(dv,dir,de.name)) {
-    // The pinned writer can truncate different names to the same short alias.
-    // Keep its first choice, but use a numbered alias rather than duplicate it.
-    uint8_t base[11];
-    MemCpy(base,de.name,11);
-    bool found=false;
-    for (unsigned n=1;n<1000;n++) {
-      MemCpy(de.name,base,11);
-      unsigned j=7,v=n;
-      do { de.name[j--]='0'+v%10;v/=10; } while (v);
-      de.name[j]='~';
-      if (FATAliasFree(dv,dir,de.name)) { found=true;break; }
-    }
-    if (!found) return 0;
-  }
-  unsigned count=FATLongEntries(entries,entry.name,de.name);
-  FAT32DirFields(de,entry,dv);
-  entries[count++]=de;
-  return count;
+  // FileSysFAT.HC uses the same short alias for distinct long names
+  // that truncate alike. The long slots distinguish the two entries.
+  CDirEntry tmpde{};
+  MemCpy(&tmpde.attr,&entry,sizeof(entry));
+  int64_t count;
+  return FAT32DirFillCpp(entries,&tmpde,&count,dv.fat32_local_time_offset)?count:0;
 }
 
 static uint32_t FAT32DirGrow(CDrv &dv,uint32_t tail)
@@ -1243,49 +1212,56 @@ static uint32_t FAT32DirGrow(CDrv &dv,uint32_t tail)
   return 0;
 }
 
-// A new long name fits within one sector, as in FAT32DirNew.HC. If the
-// end marker must move to the next sector, publish the new sector first.
+// FileSysFAT.HC keeps the short record and its long slots in one sector.
+// When the end marker moves, prepare its sector before exposing the name.
 static bool FAT32DirNew(CDrv &dv,uint32_t dir,const CRedSeaDirEntry &entry)
 {
   CFAT32DirEntry new_entries[3],sector[BLK_SIZE/sizeof(CFAT32DirEntry)];
-  unsigned need=FAT32DirFill(new_entries,entry,dv,dir);
+  unsigned need=FAT32DirFill(new_entries,entry,dv);
   constexpr unsigned slots=BLK_SIZE/sizeof(CFAT32DirEntry);
   uint64_t chain_count;
   if (!need || !FAT32ChainLength(dv,dir,chain_count)) return false;
-  uint64_t pad_pos=0;
-  CFAT32DirEntry pad[slots];
-  bool after_end=false;
+  uint64_t pending_pos=0;
+  CFAT32DirEntry pending[slots];
   uint32_t c=dir;
   for (uint64_t i=0;i<=chain_count;i++) {
     if (i==chain_count) {
       c=FAT32DirGrow(dv,c);
       if (!c) return false;
-      after_end=true;
+      // The new cluster is already zeroed, including the end marker.
+      if (!need)
+        return BlkDevWriteBytes(*dv.bd,reinterpret_cast<const uint8_t *>(pending),
+                                pending_pos,sizeof(pending));
     }
     for (int64_t s=0;s<dv.spc;s++) {
       uint64_t pos=FAT32ClusPos(dv,c)+s*BLK_SIZE;
-      if (after_end) MemSet(sector,0,sizeof(sector));
+      if (i==chain_count) MemSet(sector,0,sizeof(sector));
       else if (!DrvReadBytes(dv,reinterpret_cast<uint8_t *>(sector),pos,sizeof(sector)))
         return false;
       for (unsigned j=0;j<slots;) {
-        if (sector[j].name[0]==0) {
+        if (pending_pos || !sector[j].name[0]) {
           if (slots-j>need) {
             MemCpy(sector+j,new_entries,need*sizeof(CFAT32DirEntry));
             MemSet(sector+j+need,0,sizeof(CFAT32DirEntry));
             if (!BlkDevWriteBytes(*dv.bd,reinterpret_cast<const uint8_t *>(sector),pos,sizeof(sector)))
               return false;
-            return !pad_pos || BlkDevWriteBytes(*dv.bd,reinterpret_cast<const uint8_t *>(pad),pad_pos,sizeof(pad));
+            return !pending_pos || BlkDevWriteBytes(*dv.bd,reinterpret_cast<const uint8_t *>(pending),
+                                                    pending_pos,sizeof(pending));
           }
-          MemCpy(pad,sector,sizeof(pad));
-          for (unsigned k=j;k<slots;k++) pad[k].name[0]=0xE5;
-          pad_pos=pos;
-          after_end=true;
+          MemCpy(pending,sector,sizeof(pending));
+          pending_pos=pos;
+          if (slots-j==need) {
+            MemCpy(pending+j,new_entries,need*sizeof(CFAT32DirEntry));
+            need=0;
+          } else
+            for (unsigned k=j;k<slots;k++) pending[k].name[0]=0xE5;
           break;
         }
         if (sector[j].name[0]==0xE5) {
           unsigned n=1;
-          while (j+n<slots && sector[j+n].name[0]==0xE5) n++;
-          if (n>=need) {
+          while (n<need && j+n<slots && sector[j+n].name[0]==0xE5) n++;
+          // A zero after deleted slots makes the rest of the sector available.
+          if (n==need || (slots-j>=need && !sector[j+n].name[0])) {
             MemCpy(sector+j,new_entries,need*sizeof(CFAT32DirEntry));
             return BlkDevWriteBytes(*dv.bd,reinterpret_cast<const uint8_t *>(sector),pos,sizeof(sector));
           }
@@ -1466,10 +1442,10 @@ static uint32_t FAT32MkDirAt(CDrv &dv,uint32_t dir,const char *name,int64_t entr
   de.clus=c;
   CFAT32DirEntry dots[3],parent[3];
   de.name[0]='.';
-  FAT32DirFill(dots,de,dv,c,false);
+  FAT32DirFill(dots,de,dv);
   de.name[1]='.';
   de.clus=parent_clus==INVALID_CLUS?dir:parent_clus;
-  FAT32DirFill(parent,de,dv,c,false);
+  FAT32DirFill(parent,de,dv);
   dots[1]=parent[0];
   de.clus=c;
   MemCpy(de.name,name,StrLen(name)+1);

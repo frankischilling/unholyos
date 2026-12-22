@@ -5188,15 +5188,18 @@ records to `FileSysFAT.UCPP`. As in Terry A. Davis's `FileSysFAT.HC`,
 `Dos2CDate` decodes the two words. `FAT32DirFill` adds the caller's
 offset and fills a missing timestamp in the caller's record.
 `FAT32CDirFill` subtracts the offset and keeps all 32 cluster bits.
-The mounted writer still clamps the year to 1980 through 2107.
+Mounted writes use the same seven year bits, including the wrap at
+the start of 1980 and 2108.
 
 `FATNameTo` pads 11 bytes but keeps writing non-dot characters past
 the third extension byte. A direct caller needs space for the whole
 result. `FATNameXSum` and `FATFromName` read only the short alias.
 The raw `FAT32DirFill` confines that alias to its 32-byte record and
 uses at most two 13-character slots. The original loop can index past
-`fat_long_name_map` for longer input. The mounted writer limits the
-alias to 11 bytes and checks for collisions.
+`fat_long_name_map` for longer input. The mounted writer calls the
+same formatter for new entries. Two names such as `Case.TXT` and
+`case.TXT` produce identical short aliases. TempleOS distinguishes
+them by their long slots. Other FAT readers may treat them as duplicates.
 
 `DskDirB.UCPP` resolves the parent before calling `RedSeaCd` or
 `FAT32Cd`. As in `FileSysRedSea.HC` and `FileSysFAT.HC`, these calls
@@ -5283,20 +5286,26 @@ the sector write succeeds. Whole-file replacement
 writes a new chain before replacing the directory entry and reclaiming
 the old chain. Large file writes group contiguous clusters and yield
 between PIO batches while the drive stays locked, so the desktop can
-display write progress. Directory
-growth allocates and zeroes a cluster before
-linking it; deletion tracks the short entry and its validated long-name
-records, including names that cross a cluster boundary.
+display write progress. Directory growth allocates and zeroes a cluster
+before linking it. Deletion tracks adjacent long slots even across a
+cluster boundary.
 
-The writer bounds short aliases to eleven bytes and chooses a numbered
-alias for a collision instead of emitting duplicate aliases. Nonempty
-directory deletion is refused to avoid orphaning children. These are
-intentional safety differences from the pinned code. Allocation and
-replacement have best-effort cleanup on write failure, not a transaction
-or general corruption-repair facility. Full filesystem exception
-parity and Unicode support remain open. FAT32 mutations
-require an explicitly writable ATA device; the normal mount policy is
-unchanged.
+In `FileSysFAT.HC::FAT32DirNew`, HolyC evaluates the bit mask before
+the subtraction in the available slot count. All 16 slots are available
+at a sector boundary. Deleted slots followed by the end marker can
+hold a longer name. An exact fit moves just the end marker into the next
+sector or a new cluster. A name too large for the remaining slots goes
+in the next sector, with the skipped slots marked deleted. UnholyOS
+prepares the following sector first so a failed allocation leaves the old
+end marker in place.
+[Fat32DirSlotProbe.HC](../Linux/Fixtures/Fat32DirSlotProbe.HC) compares
+whole clusters against records from `FAT32DirFill` and checks that the
+two case variants remain individually accessible.
+
+Nonempty directory deletion is refused to avoid orphaning children.
+Allocation and replacement attempt cleanup after write failures. Full
+filesystem exception parity and Unicode support remain open. FAT32
+mutations require an explicitly writable ATA device.
 
 An explicit `BlkDevAdd` call with `whole_drv` creates the initial raw
 drive record that `DskPrt.HC` expects. It probes ATA sector zero and
