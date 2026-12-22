@@ -256,7 +256,8 @@ static void VerifyBootDisk(const CFiles &dvd,const CFiles &disk,
                          "Compiler/Native/NativeLink.UCPP","Compiler/Native/NativeLink.UHPP",
                          "Compiler/Native/NativeLinkFile.UCPP","Compiler/Native/NativeKernelImage.asm",
                          "Compiler/Native/NativeKernelImage.UCPP","Compiler/Native/NativeKernelImage.UHPP",
-                         "Compiler/Native/NativeKernelImageIO.UCPP"})
+                         "Compiler/Native/NativeKernelImageIO.UCPP",
+                         "Kernel/KCfg.inc","Kernel/KCfgImage.UHPP","Kernel/KCfgMembers.inc"})
     Require(dvd.contains(name),std::string("Missing boot or tool source: ")+name);
   VerifyDocLinks(dvd);
   size_t native=0;

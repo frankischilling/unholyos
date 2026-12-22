@@ -834,6 +834,12 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.enter_setup(R"(Ed("FF:::/Kernel/KernelChar.inc,SC_ENTER");)");
   test.wait_text("SC_ENTER,0x1C,3500");
   test.key("shift-esc");
+  test.enter_setup(R"(Ed("FF:::/Kernel/KCfg.inc,KCFG_MEM_INIT");)");
+  test.wait_text("%define KCFG_MEM_INIT -1");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("FF:::/Kernel/KCfgMembers.inc,KCfgCDirEntry");)");
+  test.wait_text("KCFG_FIELD(CDirEntry,attr)");
+  test.key("shift-esc");
   test.enter_setup(R"(Ed("FF:::/Compiler/KernelDefines.inc,TK_SHR");)");
   test.wait_text(R"("TK_SHR","0x10A",2093)");
   test.key("shift-esc");
