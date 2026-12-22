@@ -1,3 +1,27 @@
+DEBUG_DISTRO_ISO := $(BUILD)/debug-distro-test.iso
+DEBUG_DISTRO_ROOT := Home/Supplemental/Sup1Distro
+DEBUG_DISTRO_FILES := DbgStartOS.HC DbgMakeAdam.HC DbgMount.HC
+DEBUG_DISTRO_SRC := $(filter %.HH,$(HOLYC_HEADERS)) $(filter Kernel/BlkDev/%,$(HOLYC_PROJECTS))
+DEBUG_DISTRO_ADAM := $(addprefix Adam/,AExts.HC AMath.HC Training.HC AMem.HC TaskRep.HC)
+DEBUG_DISTRO_DVD := $(BUILD)/Kernel/DebugDVD.BIN.C
+DEBUG_DISTRO_RAM := $(BUILD)/Kernel/DebugRAM.BIN.C
+$(DEBUG_DISTRO_DVD) $(DEBUG_DISTRO_RAM) &: $(NATIVE_KERNEL_IMAGE_TEST) $(NATIVE_KERNEL_ELF) $(KERNEL)
+	$(NATIVE_KERNEL_IMAGE_TEST) $(NATIVE_KERNEL_ELF) $(KERNEL) $(DEBUG_DISTRO_DVD) $(DEBUG_DISTRO_RAM)
+
+$(DEBUG_DISTRO_ISO): $(DEBUG_DISTRO_DVD) $(DEBUG_DISTRO_RAM) $(LOADER) $(ISO_TOOL) $(COMPILER_MODULE) \
+		$(COMPILER_RESOURCE) $(addprefix $(DOC_LINK_ROOT),$(DEBUG_DISTRO_SRC)) $(DEBUG_DISTRO_ADAM) \
+		$(addprefix $(DEBUG_DISTRO_ROOT)/,$(DEBUG_DISTRO_FILES)) Linux/Fixtures/DebugDistroBoot.HC Linux/MakeDistroTests.mk
+	$(ISO_TOOL) $(LOADER) $(DEBUG_DISTRO_DVD) $@ --file-at Debug.BIN.C $(DEBUG_DISTRO_RAM) \
+		--file-at StartOS.HC Linux/Fixtures/DebugDistroBoot.HC --compress-at Compiler/Compiler.BIN.Z $(COMPILER_MODULE) \
+		--compress-at $(COMPILER_RESOURCE).Z $(COMPILER_RESOURCE) \
+		$(foreach path,$(DEBUG_DISTRO_SRC),--compress-at $(path).Z $(DOC_LINK_ROOT)$(path)) \
+		$(foreach path,$(DEBUG_DISTRO_ADAM),--compress-at $(path).Z $(path)) \
+		$(foreach name,$(DEBUG_DISTRO_FILES),--compress-at Sup1Distro/$(name).Z $(DEBUG_DISTRO_ROOT)/$(name))
+
+.PHONY: test-debug-distro
+test-debug-distro: $(DEBUG_DISTRO_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --debug-distro "$(QEMU)" $< $(BUILD)/debug-distro
+
 .PHONY: test-digital-logic
 test-digital-logic: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --digital-logic "$(QEMU)" $(ISO) $(BUILD)/digital-logic
@@ -193,7 +217,7 @@ $(DISTRO_PROBE_TESTS): test-%: $(DISTRO_PROBE_ISO) $(BOOT_TEST)
 $(filter-out $(DISTRO_PROBE_TESTS),$(DISTRO_APP_TESTS)) test-ostest-prefix test-ostest-games-fresh: test-%: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --$* "$(QEMU)" $< $(BUILD)/$*
 
-test: test-digital-logic $(DISTRO_APP_TESTS)
+test: test-debug-distro test-digital-logic $(DISTRO_APP_TESTS)
 
 .PHONY: test-thin-line3
 test-thin-line3: $(DISTRO_PROBE_ISO) $(BOOT_TEST)

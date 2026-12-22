@@ -1,5 +1,59 @@
 #pragma once
 
+static int TestDebugDistro(char **argv)
+{
+  const auto dir=fs::absolute(argv[4]),serial=dir/"serial.log";
+  try {
+    fs::create_directories(dir);
+    CMonitor vm(argv[2],argv[3],dir,"pc","512",false,{},false,true);
+    vm.ResetDeadline(90s);
+    vm.Connect();
+    const auto prompt=vm.WaitSerial(serial,"A:/>");
+    const auto fault=prompt.find("Fault:0x32 Dbg");
+    const auto ip=prompt.find("RIP:",fault);
+    Check(ip!=prompt.npos && prompt.find("!!! Welcome to the Debug Distro !!!",ip)!=prompt.npos,
+          "Missing supplemental debugger startup");
+    const auto regs=vm.WaitSerial(serial,"RIP:00000000"+prompt.substr(ip+4,8),ip+4);
+    const auto sp=prompt.find("RSP:",ip);
+    Check(sp!=prompt.npos && regs.find("RSP:00000000"+prompt.substr(sp+4,8))!=regs.npos,
+          "The debugger lost the interrupted stack");
+    const auto globals=ReadBootExport(vm,"blkdev");
+    const auto drives=ReadPhysical<20>(vm,globals+offsetof(CBlkDevGlbls,let_to_drv));
+    Check(uint16_t(ReadPhysical<1>(vm,ReadBootExport(vm,"SYS_BOOT_SRC"),'w')[0])==BOOT_SRC_RAM &&
+          ReadPhysical<1>(vm,globals+offsetof(CBlkDevGlbls,boot_drv_let),'b')[0]=='A',
+          "Expected RAM boot on A");
+    auto device=[&](char letter) {
+      const auto drive=drives[letter-'A'];
+      return drive ? ReadPhysical<1>(vm,drive+offsetof(CDrv,bd))[0] : 0;
+    };
+    Check(device('B') && !device('T'),"Expected drive B without a mounted DVD");
+    const auto a=device('A');
+    Check(a && ReadPhysical<1>(vm,a+offsetof(CBlkDev,RAM_dsk))[0]==0x4000000 &&
+          ReadPhysical<1>(vm,a+offsetof(CBlkDev,max_blk))[0]==4095,
+          "Debug RAM drive moved or changed size");
+    auto cmd=[&](std::string_view text) {
+      auto tap=[&](const std::string &key) { TapGuestKey(vm,key,15ms,50ms); };
+      GuestTextKeys(text,tap);
+      tap("ret");
+    };
+    cmd("6*7;");
+    auto answer=vm.WaitSerial(serial,"A:/>",prompt.size());
+    Check(answer.find("ans=0x0000002A=42")!=answer.npos,"Wrong debugger result");
+    vm.Command(R"({"execute":"screendump","arguments":{"filename":")"+
+               (dir/"debug.ppm").string()+R"("}})");
+    cmd("G;");
+    const auto boot=vm.Boot(serial,prompt.size()+answer.size());
+    Check(boot.find("Exit Dbg")!=boot.npos &&
+          boot.find("Original StartOS.HC returned")!=boot.npos,"G did not resume StartOS");
+    vm.Quit();
+    std::cout<<"BootRAM ran DbgStartOS from A, evaluated 6*7 and resumed with G\n";
+    return 0;
+  } catch (const std::exception &error) {
+    std::cerr<<error.what()<<'\n'<<"Evidence: "<<dir<<'\n';
+    return 1;
+  }
+}
+
 static void TestAccountDriveOrder(const char *qemu,const fs::path &dir)
 {
   const auto run=dir/"empty-primary";

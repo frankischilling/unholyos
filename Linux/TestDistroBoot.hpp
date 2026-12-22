@@ -961,7 +961,9 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     const bool distro_boot=mode=="--distro-boot" || mode=="--distro-hd-boot";
     // The full distribution loads Adam and its dictionary before the prompt.
     // Keep that startup budget independent of the test's interaction budget.
-    if (supplemental_raw || catalog)
+    if (mode=="--original-startup" || mode=="--original-startup-hd")
+      vm.ResetDeadline(180s);
+    else if (supplemental_raw || catalog)
       vm.ResetDeadline(120s);
     else if (!reference || mode.starts_with("--sup1-") || supplemental_install ||
              mode.starts_with("--sprite-raw") || mode.starts_with("--mouse-demo") ||

@@ -54,6 +54,10 @@ static void RunAccountInstall(const char *qemu,const fs::path &disk,
   Check(screen.find("Errs:0 Warns:0 Code:")!=screen.npos &&
         screen.find("Modifying partition boot record.")!=screen.npos &&
         screen.find("C:/>")!=screen.npos,"The queued account installer failed");
+  // The first two boots exercise the native post-install commands. The
+  // guest-built TempleOS kernel needs its own startup script at the root.
+  test.cmd(R"("Installed startup %d DONE\n",Copy("C:/0000Boot/StartOS.HC","C:/StartOS.HC");)");
+  test.wait_text("Installed startup 1 DONE");
   test.snapshot("installed");
   vm.Quit();
 }
