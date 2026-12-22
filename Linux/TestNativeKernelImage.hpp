@@ -194,7 +194,43 @@ static int TestNativeKernelImage(char **argv)
     test.cmd(R"("Distro DVD %d DONE\n",NativeDistroDVD("TB\n+(0b1<<16)\nA0B1<<26\n(9>=BLK_SIZE_BITS>1)*DVD_BLK_SIZE\nTs0x170\n0\n!TRUE||U64_MAX>>63!=1\n\n");)");
     test.wait_text("Distro DVD 1 DONE",1000);
     capture(dir/"Distro.ISO.C");
+    // Use the guest's complete RedSea image as the boot volume. Leave T
+    // out of the new configuration so startup has to read the compiler from A.
+    vm.Command(R"({"execute":"cont"})");
+    vm.ResetDeadline(100s);
+    test.cmd("DocClear(,1);");
+    test.cmd(R"(U8 *ram_cfg=MStrPrint("AA0x%X\n0x%X\n\n0\n\n",kernel_dvd,kernel_dvd_size>>9);)");
+    test.cmd(R"("RAM config %d DONE\n",NativeKernelConfigProbe(ram_cfg);)");
+    test.wait_text("RAM config 1 DONE",1000);
+    const auto serial=second/"serial.log";
+    const auto offset=fs::file_size(serial);
+    test.cmd(R"(BootRAM("B:/Configured.BIN.C");)");
+    vm.ResetDeadline(90s);
+    const auto warm=vm.Boot(serial,offset);
+    auto ram=OriginalKernelTerminal(vm,second,warm,false);
+    ram.base=ReadPhysical<1>(vm,ReadBootExport(vm,"gr")+offsetof(CGrGlbls,text_base))[0];
+    Check(ram.in_memory(ram.base,sizeof(CCharacterGraphicsTest::Cells)),
+          "Invalid RAM boot text buffer");
+    ram.wait_text("A:/Home>");
+    ram.cmd("WinMax;AutoComplete(0);DocClear(,1);");
+    ram.cmd(R"("RAM boot %d %d %d DONE\n",sys_boot_src.u16[0],Let2BlkDev(':')->type,!Let2Drv('T',FALSE);)");
+    ram.wait_text("RAM boot 2 1 1 DONE");
+    auto check_config=[](CMonitor &guest,CCharacterGraphicsTest &term,const fs::path &run,
+                         char drive) {
+      term.cmd(std::string("I64 cfg_len;U8 *cfg_bytes=FileRead(\"")+drive+
+               ":/TOSCfg.HC\",&cfg_len);");
+      term.cmd(R"("KCFGFILE %X %X %X\n",cfg_bytes,&cfg_len,&cfg_bytes;)");
+      const auto file=term.addresses("KCFGFILE ",{1,8,8});
+      const auto size=ReadPhysical<1>(guest,file[1])[0];
+      const auto original=FileRead("Demo/AcctExample/TOS/TOSCfg.HC");
+      Check(size==original.size() && term.in_memory(file[0],size) &&
+            FileRead(CaptureGuestFile(guest,run/"TOSCfg.HC",file[0],size))==original,
+            "Mounted TOSCfg.HC differs from the original");
+    };
+    check_config(vm,ram,second,':');
+    ram.snapshot("ram-boot");
     vm.Quit();
+    std::cout<<"BootRAM loaded Adam and read TOSCfg.HC from A without a DVD drive\n";
     {
       const auto run=dir/"distro";
       fs::create_directories(run);
@@ -237,14 +273,7 @@ static int TestNativeKernelImage(char **argv)
     live.wait_text("Config devices 10000 170 0 DONE");
     live.cmd(R"("Config image %d %d DONE\n",Let2BlkDev('M')->type,DrvIsWritable('M',FALSE);)");
     live.wait_text("Config image 3 0 DONE");
-    live.cmd(R"(I64 cfg_len;U8 *cfg_bytes=FileRead("M:/TOSCfg.HC",&cfg_len);)");
-    live.cmd(R"("KCFGFILE %X %X %X\n",cfg_bytes,&cfg_len,&cfg_bytes;)");
-    const auto file=live.addresses("KCFGFILE ",{1,8,8});
-    const auto size=ReadPhysical<1>(next,file[1])[0];
-    const auto original=FileRead("Demo/AcctExample/TOS/TOSCfg.HC");
-    Check(size==original.size() && live.in_memory(file[0],size) &&
-          FileRead(CaptureGuestFile(next,third/"TOSCfg.HC",file[0],size))==original,
-          "Configured ISO file differs from TOSCfg.HC");
+    check_config(next,live,third,'M');
     live.snapshot("configured-kernel");
     next.Quit();
     TestAccountDVD(argv[2],dir,"Account",512,"40000");

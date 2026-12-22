@@ -5231,6 +5231,12 @@ As in `Compiler/OptLib.HC::OptFixupBinaryOp1`, an unsigned operand
 selects unsigned division, remainder, comparison and right shift.
 Unary minus makes the result signed, as in `Compiler/OptPass012.HC`.
 
+`Kernel/KCfg.HC::KCfgAddDev` chooses the account drive before calling
+`Mount2`. `KCfgImage` accepts A and B when the configuration includes
+that RAM drive. `Demo/AcctExample/TOS/TOSCfg.HC::TOS_DVD_DBG_CFG` uses
+A this way. As in `Kernel/BlkDev/DskAddDev.HC::BlkDevAdd`, mounting the
+drive during startup lets `BootRAM` reuse an existing RedSea volume.
+
 `DskAddDev.HC::BlkDevLockFwdingSet` groups ATA and ATAPI devices by
 command port. An ATAPI alias registered with control port zero shares the
 same controller lock as a device registered with an explicit control port.

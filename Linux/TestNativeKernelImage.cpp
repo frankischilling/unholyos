@@ -221,6 +221,24 @@ static void VerifyConfig(const Bytes &image)
   auto cfg2=image;
   Store<uint32_t>(cfg2,cfg,0x32474643);
   reject(cfg2,fixed);
+  c.boot_drv_let='B';
+  Check(NativeKernelConfigure(configured.data(),configured.size(),c,ram),
+        "Could not select an allocated RAM drive for BootRAM");
+  b=Record<CKCfgBoot>(configured,boot);
+  Check(b.boot_drv_let=='B' && b.devices[0].type==BDT_RAM &&
+        !b.devices[0].ram_addr && !b.devices[1].let,"RAM boot record differs");
+  c.boot_drv_let='A';
+  reject(image,ram);
+  std::string boot_ram=ram;
+  boot_ram[boot_ram.find("'B'")+1]='A';
+  boot_ram.replace(boot_ram.find("RAM_dsk=0")+8,1,"0x4000000");
+  reject(cfg2,boot_ram);
+  Check(NativeKernelConfigure(configured.data(),configured.size(),c,boot_ram.c_str()),
+        "Could not select a fixed RAM drive for BootRAM");
+  b=Record<CKCfgBoot>(configured,boot);
+  Check(b.boot_drv_let=='A' && b.devices[0].let=='A' && b.devices[0].ram_addr==0x4000000 &&
+        !b.devices[1].let,"Fixed RAM boot record differs");
+  c.boot_drv_let='T';
   Check(NativeKernelConfigure(cfg2.data(),cfg2.size(),c,standard.c_str()) &&
         Record<CKCfgBoot>(cfg2,boot).devices[0].prt_num==INT64_MIN,
         "CFG2 lost its RAM partition sentinel");

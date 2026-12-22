@@ -364,7 +364,10 @@ bool KCfgImage(const CKCfg &c,const char *mount,CKCfgBootT<Limit> &b,bool ram_ad
     if (!*in.p) break;
     if (!in.Device(dev,c.boot_drv_let,b.names,used,ram_address)) return false;
     if (dev.let==c.boot_drv_let) {
-      if (dev.type!=BDT_ATA && dev.type!=BDT_ATAPI && dev.type!=BDT_ISO_FILE_READ)
+      // TOS_DVD_DBG_CFG selects an existing RedSea volume on A. BootRAM
+      // can also recover a volume when the allocator reuses its address.
+      if (dev.type!=BDT_RAM && dev.type!=BDT_ATA && dev.type!=BDT_ATAPI &&
+          dev.type!=BDT_ISO_FILE_READ)
         return false;
       have_boot=true;
     }
