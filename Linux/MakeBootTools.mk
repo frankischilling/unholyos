@@ -19,12 +19,40 @@ $(TOSZ_TEST): Linux/TestTOSZ.cpp Linux/TOSZMedia.cpp Kernel/Compress.UCPP $(TOSZ
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -ffp-contract=off -o $@ -x c++ Linux/TestTOSZ.cpp Linux/TOSZMedia.cpp Kernel/Compress.UCPP
 
-.PHONY: host-tools test-tosz
+.PHONY: host-tools test-tosz Linux/make_tosz Downloads/Linux/make_tosz
+Linux/make_tosz: $(TOSZ_TOOL)
+Downloads/Linux/make_tosz: $(TOSZ_DOWNLOAD_TOOL)
 host-tools: $(TOSZ_TOOL) $(TOSZ_DOWNLOAD_TOOL)
-test-tosz: host-tools $(TOSZ_TEST)
+test-tosz: $(TOSZ_TOOL) $(TOSZ_DOWNLOAD_TOOL) $(TOSZ_TEST)
 	$(TOSZ_TEST) $(TOSZ_TOOL) $(TOSZ_DOWNLOAD_TOOL) $(STARTUP_FIXTURE) Linux/Fixtures/KDbg.HC.Z
 
 test: test-tosz
+
+GOD_WORD_TOOLS := $(addprefix $(BUILD)/,Linux/GodWords Linux/GodWords100 Linux/gw Downloads/Linux/gw)
+GOD_PASSAGE := $(BUILD)/Linux/GodPassage
+GOD_TEXT_TEST := $(BUILD)/Linux/TestGodText
+
+$(BUILD)/Linux/Bible.TXT: Misc/Bible.TXT
+	mkdir -p $(@D)
+	cp $< $@
+
+$(BUILD)/Linux/LinuxDict.TXT $(BUILD)/Downloads/Linux/LinuxDict.TXT: Home/Supplemental/Sup1Words/LinuxDict.TXT
+	mkdir -p $(@D)
+	cp $< $@
+
+$(GOD_PASSAGE): | $(BUILD)/Linux/Bible.TXT
+$(filter $(BUILD)/Linux/%,$(GOD_WORD_TOOLS)): | $(BUILD)/Linux/LinuxDict.TXT
+$(BUILD)/Downloads/Linux/gw: | $(BUILD)/Downloads/Linux/LinuxDict.TXT
+$(GOD_WORD_TOOLS) $(GOD_PASSAGE) $(GOD_TEXT_TEST): $(BUILD)/%: %.cpp Linux/GodText.hpp
+	mkdir -p $(@D)
+	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
+
+.PHONY: test-god-text
+host-tools: $(GOD_WORD_TOOLS) $(GOD_PASSAGE)
+test-god-text: $(GOD_TEXT_TEST) $(GOD_PASSAGE) $(GOD_WORD_TOOLS)
+	$^
+
+test: test-god-text
 
 $(COMPRESS_TEST): Linux/TestCompress.cpp Linux/BootMedia.hpp Kernel/Compress.UCPP \
 	Kernel/Compress.UHPP $(KERNEL_A_HEADERS) Kernel/KernelB.UHPP

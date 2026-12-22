@@ -181,6 +181,7 @@ static unsigned Weight(std::string_view target)
       {"test-god-doodle", 5},
       {"test-god-input", 5},
       {"test-god-song", 5},
+      {"test-god-text", 5},
       {"test-god-vocabulary", 5},
       {"test-gr-models", 30},
       {"test-grab-mouse", 5},
