@@ -398,6 +398,35 @@ void RemainderMasks()
   Check(!OptAndBranchImm(p.code.data(),node,operand,mask),"Keep all 33 mask bits");
 }
 
+void FoldedLoads()
+{
+  CProbe p;
+  auto call=p.Add(IC_CALL,RT_I64,NO_IC,0);
+  auto wide=p.Int(0x123456789);
+  auto byte=p.Frame(RT_I8,-1);
+  auto cast=p.Add(IC_HOLYC_TYPECAST,RT_U8,p.Frame(RT_I64,-16));
+  auto global=p.Add(IC_DEREF,RT_I64,p.Add(IC_GLBL_ADDR,RT_I64));
+  auto indirect=p.Add(IC_DEREF,RT_U16,call);
+  auto bits=p.Add(IC_XOR,RT_I64,wide,call);
+  auto product=p.Add(IC_MUL,RT_I64,call,wide);
+  auto sum=p.Add(IC_ADD,RT_I64,call,byte);
+  auto diff=p.Add(IC_SUB,RT_I64,cast,call);
+  auto cmp=p.Add(IC_LESS,RT_I64,call,global);
+  auto nested=p.Add(IC_ADD,RT_I64,bits,product);
+  auto ptr=p.Add(IC_DIV,RT_I64,call,indirect);
+  p.Run();
+  Check(p.code[bits].folded_arg==1 && p.code[product].folded_arg==2,
+        "A wide literal on either side needs no stack slot");
+  Check(p.code[sum].folded_arg==2 && p.code[diff].folded_arg==1 &&
+        p.code[cmp].folded_arg==2,"Fold byte, cast and global loads");
+  Check(!p.code[nested].folded_arg && !p.code[ptr].folded_arg,
+        "Keep computed operands and indirect addresses live");
+  p.Add(IC_ASM,RT_U0);
+  p.Run();
+  Check(!p.code[bits].folded_arg && !p.code[sum].folded_arg,
+        "Clear both load choices when register optimization is disabled");
+}
+
 void OperandSelection()
 {
   constexpr auto imm=COptRhsKind::Imm32,reg=COptRhsKind::Reg,
@@ -516,7 +545,7 @@ void OperandSelection()
   p.code.back().asm_distance=true;
   p.Run();
   for (auto i:rejected)
-    p.Choice(i,stack,0,0,"Unsafe or unimplemented operand keeps stack path");
+    p.Choice(i,stack,0,0,"Operand cannot share the arithmetic instruction");
 
   // Re-running the pass clears stale annotations around stack changes.
   for (auto op:{IC_ASM,IC_SET_RSP}) {
@@ -643,6 +672,7 @@ int main()
     AddressBytes();
     BinaryBytes();
     OperandSelection();
+    FoldedLoads();
     RemainderMasks();
     AddressSelection();
     std::cout<<"Operand lowering: "<<checks<<" checks passed\n";

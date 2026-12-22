@@ -972,6 +972,8 @@ constexpr CTextProbe address_fold_probes[]{
      "Mixed pointer ", "Mixed pointer ", "Mixed pointer 3FFFF DONE\n", {}, true},
     {"integer-pointer", "/IntegerPointerProbe.HC", "",
      "Integer pointer ", "Integer pointer ", "Integer pointer FFFFFFFF DONE\n", {}, true},
+    {"folded-calls", "/FoldedCallProbe.HC", "",
+     "Folded calls ", "Folded calls ", "Folded calls FFFF DONE\n", {}, true},
     {"address-fold-native", "/AddressFoldNativeProbe.HC", "",
      "Address fold native ", "Address fold native ",
      "Address fold native 7FFF\n", {}, true},

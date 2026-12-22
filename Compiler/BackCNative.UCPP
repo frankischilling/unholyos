@@ -943,6 +943,9 @@ bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
   }
   if (op==IC_RDTSC)
     return ICCopyTemplate(out,CMP_TEMPLATE_RDTSC);
+  if (node.folded_arg && (ICIsAddEct(op) || op==IC_SUB || op==IC_MUL ||
+      code[node.folded_arg==1?node.left:node.right].code==IC_HOLYC_TYPECAST))
+    return ICFoldedInt(out,code,node,depth,stack_slots);
   if (ICIsLogical(op) || ((ICIsComparison(op) || op==IC_DIV || op==IC_MOD ||
       op==IC_SHL || op==IC_SHR) && !node.chain && !node.cmp_link &&
       IsInt(code[node.left].type) && IsInt(code[node.right].type)))

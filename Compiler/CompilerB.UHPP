@@ -1309,6 +1309,8 @@ void ICShift(CCodeOut &out,CICode op,bool uns,uint8_t reg,const uint64_t *count=
 bool ICShiftEqu(CCodeOut &out,const CIntermediateCode *code,const CIntermediateCode &node,
                 bool used,unsigned depth,unsigned stack_slots);
 void IntBinary(CCodeOut &out,CICode op,bool uns);
+bool ICFoldedInt(CCodeOut &out,const CIntermediateCode *code,
+                 const CIntermediateCode &node,unsigned depth,unsigned slots);
 bool ICDirectLeft(CCodeOut &out,const CIntermediateCode *code,
                   const CIntermediateCode &node,const void *symbol,
                   CIntermediateCode *branch=nullptr);

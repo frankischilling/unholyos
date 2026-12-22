@@ -383,7 +383,7 @@ void OptPass6(CIntermediateCode *code,uint32_t count,CHashFun *fun,
     }
     const bool pair=OptIntrinsicPair(node.code);
     if ((!pair && (!OptStackBinary(node.code) || !OptStackInt(node))) ||
-        node.rhs.kind!=COptRhsKind::Stack || node.left>=i || node.right>=i ||
+        node.rhs.kind!=COptRhsKind::Stack || node.folded_arg || node.left>=i || node.right>=i ||
         !OptStackInt(code[node.left]) || !OptStackInt(code[node.right]))
       continue;
     // PrsFunCall evaluates the last argument first. Only computed pairs
