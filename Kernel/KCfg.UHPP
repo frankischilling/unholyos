@@ -58,6 +58,12 @@ constexpr bool KCfgRAMRange(const Map &map,uint64_t base,uint64_t bytes,
   return map[0].type ? KCfgCodeLimit(map,base,end)==end : end<=bios_total;
 }
 
+constexpr bool KCfgDistroRange(uint64_t base,uint64_t bytes,uint64_t kernel_end,
+                               uint64_t patch,uint64_t limit)
+{
+  return kernel_end<=base && base<patch && patch<limit && bytes && bytes<=patch-base;
+}
+
 constexpr uint64_t KCfgPoolBoundary(uint64_t limit,uint64_t total,uint64_t page_size)
 {
   if (limit==total)

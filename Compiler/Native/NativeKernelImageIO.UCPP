@@ -6,6 +6,23 @@ extern "C" uint64_t KernelImageWrite(const char *name,const uint8_t *body,
                                     uint64_t size,uint64_t date,uint64_t attr);
 extern "C" void KernelImageFree(void *ptr);
 extern "C" char *KernelImageDocSave(CDoc *doc,size_t *size);
+extern "C" char *KernelImageExtDft(const char *name,const char *ext);
+
+static int64_t KernelImageDistro(uint8_t *&image,size_t &size,const CKCfg &cfg,
+                                  const char *mount,void *heap)
+{
+  if (!cfg.dbg_distro_file || !*cfg.dbg_distro_file || !cfg.dbg_distro_start)
+    return NL_CONFIG;
+  auto *path=KernelImageExtDft(cfg.dbg_distro_file,"BIN");
+  if (!path) return NL_MEMORY;
+  size_t bytes=0;
+  auto *body=KernelImageRead(path,&bytes,nullptr);
+  KernelImageFree(path);
+  if (!body) return NL_READ;
+  auto status=NativeKernelDistro(image,size,cfg,mount,body,bytes,heap);
+  KernelImageFree(body);
+  return status;
+}
 
 static int64_t KernelImageFile(const char *elf,const char *output,void *heap,
                                const CKCfg *cfg)
@@ -24,7 +41,10 @@ static int64_t KernelImageFile(const char *elf,const char *output,void *heap,
       image=NativeKernelImageCpp(input,input_size,&size,&status,heap);
     if (image && cfg) {
       auto *mount=KernelImageDocSave(cfg->add_dev,nullptr);
-      if (!NativeKernelConfigure(image,size,*cfg,mount)) status=NL_CONFIG;
+      if (cfg->opts[CFG_DBG_DISTRO])
+        status=KernelImageDistro(image,size,*cfg,mount,heap);
+      else if (!NativeKernelConfigure(image,size,*cfg,mount))
+        status=NL_CONFIG;
       KernelImageFree(mount);
     }
   }

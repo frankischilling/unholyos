@@ -208,7 +208,63 @@ static void VerifyConfig(const Bytes &image)
   const auto deep=std::string(64,'(')+"1"+std::string(64,')');
   c.dsk_cache_size_exp=deep.c_str();
   reject(image,ram);
-  std::cout<<"Verified DVD, ATA, automatic IDE, CFG1 through CFG3, RAM addresses and arithmetic\n";
+  std::cout<<"Verified DVD, ATA, automatic IDE, CFG1 through CFG4, RAM addresses and arithmetic\n";
+}
+
+static void VerifyDistro(const Bytes &image)
+{
+  constexpr size_t limit=BOOT_RAM_FILE_LIMIT-BOOT_RAM_BASE;
+  constexpr const char *dvd="bd=BlkDevNextFreeSlot('T',5);bd->unit=0;GetBaseUnit(bd);"
+                            "BlkDevAdd(bd,-9223372036854775808,0,1);";
+  const auto patch=ReadLE(image,offsetof(CBinFile,patch_table_offset),8);
+  const auto cfg=BIN_HEADER_SIZE+3+ReadLE(image,BIN_HEADER_SIZE+1,2)-16;
+  const auto base=BOOT_RAM_BASE+patch;
+  Check(image.size()+32<=limit && ReadLE(image,cfg,4)==0x34474643,"No CFG4 debug space");
+  CKCfg c{};
+  c.boot_drv_let='T';
+  c.home_dir="::/Home";
+  c.dsk_cache_size_exp="0";
+  c.opts[CFG_DBG_DISTRO]=1;
+  Bytes body(limit-image.size(),0xA5);
+  auto pack=[&](const Bytes &input,size_t addr,size_t bytes,int64_t expected) {
+    size_t size=input.size();
+    auto *p=KernelImageAlloc(size,nullptr);
+    std::memcpy(p,input.data(),size);
+    auto *before=p;
+    c.dbg_distro_start=reinterpret_cast<const char *>(addr);
+    auto status=NativeKernelDistro(p,size,c,dvd,body.data(),bytes,nullptr);
+    Check(status==expected,"Unexpected debug distribution status "+std::to_string(status));
+    if (status!=NL_OK)
+      Check(before==p && size==input.size() && !std::memcmp(p,input.data(),size),
+            "Failed debug embedding changed the kernel");
+    Bytes result(p,p+size);
+    KernelImageFree(p);
+    return result;
+  };
+  const auto packed=pack(image,base+16,9,NL_OK);
+  Check(packed.size()==image.size()+32 && ReadLE(packed,24,8)==packed.size() &&
+        ReadLE(packed,16,8)==patch+25 &&
+        std::all_of(packed.begin()+patch,packed.begin()+patch+16,[](auto b){return !b;}) &&
+        std::equal(body.begin(),body.begin()+9,packed.begin()+patch+16) &&
+        std::equal(image.begin()+patch,image.end(),packed.begin()+patch+25),
+        "Debug gap, BINFILE, header or exports differ");
+  Check(pack(image,base,body.size(),NL_OK).size()==limit,"Exact fit failed");
+  pack(image,base,body.size()+1,NL_OVERFLOW);
+  pack(image,UINT64_MAX,2,NL_OVERFLOW);
+  pack(image,base-1,1,NL_CONFIG);
+  pack(image,base,0,NL_CONFIG);
+  pack(packed,base+25,1,NL_CONFIG);
+  auto legacy=image;
+  legacy[cfg+3]='3';
+  pack(legacy,base,1,NL_CONFIG);
+  c.opts[CFG_DBG_DISTRO]=0;
+  Check(NativeKernelConfigure(legacy.data(),legacy.size(),c,dvd),"CFG3 repack failed");
+  Check(KCfgDistroRange(base+16,9,base,base+25,BOOT_RAM_FILE_LIMIT) &&
+        !KCfgDistroRange(base-1,1,base,base+25,BOOT_RAM_FILE_LIMIT) &&
+        !KCfgDistroRange(base+16,10,base,base+25,BOOT_RAM_FILE_LIMIT) &&
+        !KCfgDistroRange(base,UINT64_MAX,base,base+25,BOOT_RAM_FILE_LIMIT),
+        "Unsafe embedded RAM range");
+  std::cout<<"Verified debug kernel boundaries and preserved export bytes\n";
 }
 
 int main(int argc,char **argv)
@@ -221,6 +277,7 @@ int main(int argc,char **argv)
     const auto elf=FileRead(argv[1]),expected=FileRead(argv[2]);
     Verify(elf,&expected,NL_OK);
     VerifyConfig(expected);
+    VerifyDistro(expected);
     const auto h=Record<Elf64_Ehdr>(elf,0);
     const auto names=Record<Elf64_Shdr>(elf,SectionOffset(h,h.e_shstrndx));
     unsigned sym_index=0,export_index=0,boot_index=0;

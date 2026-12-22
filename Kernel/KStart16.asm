@@ -106,7 +106,7 @@ BITS 16
 ; Locate configuration in both a linked ELF and the installed TOSB.
 ; Keep this 16-byte record immediately before the near jump target.
 EXTERN kcfg_boot_drv_let,sys_mem_init_flag
-	DB	'CFG3'
+	DB	'CFG4'
 	DD	kcfg_boot_drv_let,sys_mem_init_flag
 	DW	744
 	DB	0
@@ -296,7 +296,13 @@ CORE0_16BIT_INIT:
 	OR	AL,2
 	OUT	0x92,AL
 	MOV	DWORD [MEM_BOOT_BASE-SYS_KERNEL],SYS_KERNEL_BASE
-	MOV	DWORD [SYS_BOOT_PATCH_TABLE_BASE-SYS_KERNEL],BOOT_RAM_BASE+__patch_table_offset
+	; KMain.HC can insert a debug distribution before the patch table.
+	MOV	DX,CS
+	SUB	DX,BIN_HEADER_SIZE/16
+	MOV	GS,DX
+	MOV	EDX,[GS:16]	; CBinFile.patch_table_offset
+	ADD	EDX,BOOT_RAM_BASE
+	MOV	[SYS_BOOT_PATCH_TABLE_BASE-SYS_KERNEL],EDX
 
 	O32 LGDT [SYS_GDT_PTR-SYS_KERNEL]
 	MOV	EAX,SYS_START_CR0

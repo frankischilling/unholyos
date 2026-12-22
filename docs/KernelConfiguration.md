@@ -302,13 +302,13 @@ parentheses, arithmetic, shifts, bitwise operations and
 `Scale2Mem(min,max[,limit])`. As in `Compiler/CInit.HC`, shifts bind more
 tightly than multiplication and bitwise operators bind more tightly than
 addition. Sizes must fit a nonnegative signed 32-bit value. The native
-`CFG2` and `CFG3` records hold positive signed 64-bit pool limits. The packer can
+`CFG2` through `CFG4` records hold positive signed 64-bit pool limits. The packer can
 also update `CFG1` kernels when each limit fits 32 bits. The boot path
 evaluates the scale against the target machine's memory pool. Home paths
 must fit in 144 bytes including the terminator.
 
 At the RAM disk address prompt, press Enter to let Adam allocate the
-drive. A `CFG3` kernel also accepts a fixed byte address. The next prompt
+drive. A `CFG3` or `CFG4` kernel also accepts a fixed byte address. The next prompt
 still takes a count of 512-byte blocks. `Adam/ABlkDev/Mount.HC::Mount2`
 writes these values to `RAM_dsk` and `max_blk`. A fixed drive keeps the
 requested block count. A drive allocated by Adam uses the usable size of
@@ -317,17 +317,17 @@ the allocation, including any extra blocks from page rounding.
 Choose a fixed address only if you know the region is free. As in
 `Kernel/BlkDev/DskBlkDev.HC::BlkDevInit`, a fixed drive borrows memory
 without reserving it in the allocator. Formatting it can overwrite other
-data, and later allocations can overwrite the drive. The native BIOS path
-rejects addresses below the initial heap and requires the whole extent
-to fit in usable BIOS memory. When E820 is unavailable it uses the
+data, and later allocations can overwrite the drive. Outside an embedded
+debug distribution, the native BIOS path requires the whole extent to fit
+in usable memory from the initial heap base up. When E820 is unavailable it uses the
 contiguous memory size. The fixed address occupies the partition field
-of a RAM device in `CFG3`. The packer rejects nonzero addresses for
+of a RAM device in `CFG3` and `CFG4`. The packer rejects nonzero addresses for
 `CFG1` and `CFG2`, whose kernels ignore that field on RAM drives.
 
 To mount a RedSea image at boot, add its backing drive first, then
 choose M through P and enter the image filename. For example, add T
 before mounting `T:/Probe.ISO.C` on M. `Mount2` resolves the path on the
-configuration machine. Both `CFG2` and `CFG3` hold 288 bytes of paths,
+configuration machine. Versions `CFG2` through `CFG4` hold 288 bytes of paths,
 with a maximum of 144 bytes per name including its terminator. Use plain
 absolute paths without embedded quotes or escapes.
 
@@ -337,9 +337,27 @@ mounted. In that case it selects the already initialized drive with
 `Drv(':')` so a second probe cannot invalidate the mounted image.
 
 The reference compiles the whole document as HolyC. The native packer
-rejects arbitrary expressions,
-`DbgDistro` embedding and AHCI images. EFI retains its own drive setup.
+rejects arbitrary expressions and AHCI images. EFI retains its own drive setup.
 Only kernels with the native configuration record can be repacked.
+
+### Embed a debug distribution
+
+With a `CFG4` BIOS kernel, choose `DbgDistro` in `KCfgNew`. Enter a
+filename and the physical address for its first byte. The packer uses
+the default extension `.BIN` and expands a compressed file before copying
+it. Use the original kernel as input each time.
+
+The earliest address is `0x7C00 + patch_table_offset` in the input
+kernel. The packer fills the gap up to the chosen address with zeros,
+copies the payload, then moves the export table past it. The gap and
+expanded file together must fit in `0x8EA00 - file_size` bytes. This
+limit leaves room for the DVD loader and boot stack. A kernel near
+the limit may have room for only a small test file.
+
+To use an embedded RedSea drive, give the RAM device the same physical
+address and its size in 512-byte blocks. The whole device must fit
+between `SYS_KERNEL_END` and the relocated patch table. It must also
+have room for the normal drive offset and filesystem records.
 
 For MemInit, the low memory fill begins at the free heap base after the
 fixed area and page tables, using the same contiguous E801 range as the

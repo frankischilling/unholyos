@@ -5218,11 +5218,29 @@ original build workflow.
 command port. An ATAPI alias registered with control port zero shares the
 same controller lock as a device registered with an explicit control port.
 The generated `GetBaseUnit` call probes for the boot disc before
-prompting for ports. The guest build configuration and its
-`CFG_DONT_PROBE` option still need a native build path.
+prompting for ports. `KCfgImage` carries the guest's `CFG_DONT_PROBE`
+setting to `kcfg_dont_probe`. When set, `GetBaseUnit` goes straight to
+the prompt.
 An explicit ATAPI replacement uses the same drive letter when the drive
 can be released. The native checks reject replacement through remapped
 letters or while a drive is locked or backs a mounted image.
+
+`Kernel/KMain.HC` emits a zero-filled gap and a `BINFILE` after
+`SYS_KERNEL_END` for `CFG_DBG_DISTRO`. The native linker places
+`SYS_KERNEL_END` at the original patch table. `NativeKernelDistro` in
+`Compiler/Native/NativeKernelImage.UCPP` inserts the expanded file and
+moves the patch records without changing the exported addresses.
+`Kernel/KStart16.asm` reads the new offset through GS as in
+`Kernel/KStart16.HC`. The `CFG4` signature distinguishes this entry
+code from earlier kernels with a fixed table address. Byte 14 of the
+configuration record marks a packed distribution.
+
+`make test-native-kernel-image` checks the last usable byte before the
+DVD loader and rejects an overlapping or oversized payload. The guest
+packs the same compressed input from an ELF and an installed kernel.
+After a cold boot the test reads the expanded bytes at
+`SYS_KERNEL_END+16` and checks `SYS_BOOT_PATCH_TABLE_BASE`. This test
+uses a nine-byte payload. It does not mount a debug RAM disk.
 
 `DskFmt.UCPP` follows `DskFmt.HC` for `Fmt` and partition type updates.
 `FAT32Fmt` in `FileSysFAT.UCPP` uses the pinned sector-per-cluster

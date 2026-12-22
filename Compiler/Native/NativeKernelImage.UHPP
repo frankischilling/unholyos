@@ -5,6 +5,8 @@
 struct CKCfg;
 constexpr int64_t NL_CONFIG=10;
 bool NativeKernelConfigure(uint8_t *image,size_t size,const CKCfg &c,const char *mount);
+int64_t NativeKernelDistro(uint8_t *&image,size_t &size,const CKCfg &c,const char *mount,
+                           const uint8_t *body,size_t bytes,void *heap);
 
 // Convert a fixed-address linked kernel ELF to its DVD TOSB image.
 extern "C" uint8_t *NativeKernelImageCpp(const uint8_t *elf,size_t elf_size,
