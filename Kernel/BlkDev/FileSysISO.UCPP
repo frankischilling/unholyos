@@ -36,7 +36,8 @@ static bool ISO1FromName(char *dst,const uint8_t *src,size_t len,bool primary)
       dst[i]=ch;
     }
   }
-  return FileNameChk(dst);
+  // The loop already checked the length and every filename byte.
+  return *dst!=0;
 }
 
 static uint64_t ISO1VolumeBytes(const CDrv &dv)
@@ -63,17 +64,27 @@ static bool ISO1RecordValid(const CISO1DirEntry &record,size_t left,uint64_t vol
 }
 
 static bool ISO1CDirFill(CRedSeaDirEntry &de,const CISO1DirEntry &record,
-                          const uint8_t *name,bool primary)
+                          const uint8_t *id,bool primary,const char *name,CDirEntry *res)
 {
-  de={};
-  if ((record.flags&ISO1_ATTR_MULTI_EXTENT) || record.interleave || record.gap ||
-      !ISO1FromName(de.name,name,record.name_len,primary))
+  if ((record.flags&ISO1_ATTR_MULTI_EXTENT) || record.interleave || record.gap)
+    return false;
+  const bool valid=ISO1FromName(de.name,id,record.name_len,primary);
+  // ISO1FileFind compares the decoded prefix even when ISO1FromName
+  // stops at an invalid byte. Only a matching name touches the output.
+  if (name && (!*de.name || StrCmpCpp(reinterpret_cast<const uint8_t *>(de.name),
+                                      reinterpret_cast<const uint8_t *>(name))))
+    return false;
+  if (!valid && !res)
     return false;
   de.attr=FileAttrCpp(de.name,record.flags&ISO1_ATTR_DIR?RS_ATTR_DIR:0);
   de.clus=ISO1Extent(record);
   de.size=record.size.little;
   de.datetime=DateBits(ISO1DateStruct2CDate(record.date));
-  return true;
+  if (res) {
+    MemSet(res,0,offsetof(CDirEntry,attr));
+    MemCpy(&res->attr,&de,sizeof(de));
+  }
+  return valid;
 }
 
 struct CISO1DirCursor
@@ -112,7 +123,8 @@ static bool ISO1DirOpen(CISO1DirCursor &cursor,uint64_t clus)
   return true;
 }
 
-static bool ISO1DirNext(CISO1DirCursor &cursor,CRedSeaDirEntry &entry)
+static bool ISO1DirNext(CISO1DirCursor &cursor,CRedSeaDirEntry &entry,
+                        const char *name=nullptr,CDirEntry *res=nullptr)
 {
   while (cursor.okay) {
     // Zero length skips one byte. Check full words of padding without
@@ -147,7 +159,7 @@ static bool ISO1DirNext(CISO1DirCursor &cursor,CRedSeaDirEntry &entry)
       return false;
     }
     cursor.pos+=record.len;
-    if (ISO1CDirFill(entry,record,data+sizeof(record),cursor.primary))
+    if (ISO1CDirFill(entry,record,data+sizeof(record),cursor.primary,name,res))
       return true;
   }
   return false;
@@ -238,15 +250,8 @@ static bool ISO1FileFind(const CDrv &dv,uint64_t dir,const char *name,
   if (!ISO1DirOpen(cursor,dir))
     return false;
   CRedSeaDirEntry de;
-  while (ISO1DirNext(cursor,de))
-    if (!StrCmpCpp(reinterpret_cast<const uint8_t *>(de.name),
-                   reinterpret_cast<const uint8_t *>(name))) {
-      if (res) {
-        MemSet(res,0,sizeof(*res));
-        MemCpy(&res->attr,&de,sizeof(de));
-      }
-      if (!FileFindAttr(de.attr,flags))
-        continue;
+  while (ISO1DirNext(cursor,de,name,res))
+    if (FileFindAttr(de.attr,flags)) {
       entry=de;
       return true;
     }

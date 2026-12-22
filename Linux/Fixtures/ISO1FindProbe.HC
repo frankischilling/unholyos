@@ -2,13 +2,11 @@
 U0 ISO1FindProbe(CDrv *dv)
 {
   CDirEntry de;
-#ifdef ISO1_NATIVE
   CDirEntry *tree;
-#endif
   CISO1Date dt;
   U8 name[CDIR_FILENAME_LEN],*buf=MAlloc(DVD_BLK_SIZE);
   CISO1DirEntry *record=buf;
-  I64 flags=0;
+  I64 flags=0,size,attr,i;
 
   BlkRead(dv,buf,24*dv->spc,dv->spc);
   if (ISO1FromName(name,&record->name_len) && !StrCmp(name,"First.TXT"))
@@ -42,6 +40,57 @@ U0 ISO1FindProbe(CDrv *dv)
     Fs->catch_except=TRUE;
   }
   "ISO entry %X DONE\n",flags;
+  flags=0;
+  if (ISO1Cd("Single",dv->root_clus) && !StrCmp(Fs->cur_dir,"/"))
+    flags|=1;
+  MemSet(&de,0xA5,sizeof(CDirEntry));
+  if (!ISO1FileFind(dv,dv->root_clus,"Bad",&de) && de.clus==23 && !StrCmp(de.name,"Bad") &&
+      de.size==5 && !de.parent && !de.full_name)
+    flags|=2;
+  size=attr=123;
+  DrvLock(dv);
+  buf=ISO1FileRead(dv,"/","Long",&size,&attr);
+  if (!buf && !size && !attr && !dv->owning_task && !dv->bd->owning_task)
+    flags|=4;
+  DrvUnlock(dv);
+  Free(buf);
+  buf=ISO1FileRead(dv,"/","Empty.TXT",&size,&attr);
+  if (buf && !size && !attr && !*buf)
+    flags|=8;
+  Free(buf);
+  buf=ISO1FileRead(dv,"/","Across.BIN.C",&size,&attr);
+  if (buf && size==DVD_BLK_SIZE+1 && attr&RS_ATTR_CONTIGUOUS &&
+      MSize(buf)>=5*BLK_SIZE+1 && !buf[size]) {
+    for (i=0;i<5*BLK_SIZE;i++)
+      if (i!=size && buf[i]!=((i*31+7)&255))
+        break;
+    if (i==5*BLK_SIZE)
+      flags|=16;
+  }
+  Free(buf);
+  DrvLock(dv);
+  buf=ISO1FileRead(dv,"/","Exact.HC.Z",&size,&attr);
+  if (buf && size==BLK_SIZE && attr&RS_ATTR_COMPRESSED &&
+      *buf==0xB7 && buf[size-1]==0xB7 && !buf[size] &&
+      !dv->owning_task && !dv->bd->owning_task)
+    flags|=32;
+  DrvUnlock(dv);
+  Free(buf);
+  tree=ISO1FilesFind("*.TXT",FUF_JUST_FILES,&de);
+  if (tree && tree->parent==&de && !StrCmp(tree->name,"Empty.TXT") &&
+      tree->next && tree->next->parent==&de && !StrCmp(tree->next->name,"READ.TXT") &&
+      !tree->next->next)
+    flags|=64;
+  DirTreeDel(tree);
+  try ISO1FilesFind("*",1<<60);
+  catch {
+    if (Fs->except_ch=='FUF') flags|=128;
+    Fs->catch_except=TRUE;
+  }
+  if (ISO1FileFind(dv,dv->root_clus,"Plain.C",&de) && !de.attr &&
+      ISO1FileFind(dv,dv->root_clus,"Plain.Z",&de) && !de.attr)
+    flags|=256;
+  "ISO read %X DONE\n",flags;
 #ifdef ISO1_NATIVE
   flags=0;
   if (ISO1Cd("Single",dv->root_clus) && !StrCmp(Fs->cur_dir,"/") &&
@@ -61,11 +110,10 @@ U0 ISO1FindProbe(CDrv *dv)
       tree->next && !StrCmp(tree->next->name,"Gap.TXT") && !tree->next->next)
     flags|=4;
   DirTreeDel(tree);
-  try ISO1FilesFind("*",1<<60);
-  catch {
-    if (Fs->except_ch=='FUF') flags|=8;
-    Fs->catch_except=TRUE;
-  }
+  if (FileFind("T:/Across.BIN.C",&de) && de.size==DVD_BLK_SIZE+1 &&
+      !StrCmp(de.full_name,"T:/Across.BIN.C"))
+    flags|=8;
+  Free(de.full_name);
   "ISO tree %X DONE\n",flags;
 #endif
 }

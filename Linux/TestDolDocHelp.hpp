@@ -1262,13 +1262,15 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
                          "ISO1FileRead","ISO1Cd","ISO1FilesFind"})
     verify_source(std::string("MN:")+name,"Kernel/BlkDev/FileSysISO.UCPP");
   for (const char *name:{"Date2ISO1HC","ISO1DateStruct2CDateHC","ISO1FromNameHC",
-                         "ISO1CDirFillHC","ISO1FileFindHC","ISO1CdHC","ISO1FilesFindHC"})
+                         "ISO1CDirFillHC","ISO1FileFindHC","ISO1FileReadHC","ISO1CdHC","ISO1FilesFindHC"})
     verify_source(std::string("MN:")+name,"Kernel/BlkDev/FileSysISO.asm");
   for (const char *name:{"DrvISOState","ISO1NameMode","ISO1SetNameMode"})
     verify_source(std::string("MN:")+name,"Kernel/BlkDev/DskDrv.UCPP");
   verify_source("MN:ISO1Joliet","Kernel/BlkDev/DskCDDVD.UCPP");
-  for (const char *fs:{"RedSea","FAT32","ISO1"})
-    verify_source(std::string("MN:")+fs+"FileReadHC","Kernel/KUtils.asm");
+  for (const char *suffix:{"FileFindHC","FileReadHC","FileWriteHC"}) {
+    verify_source(std::string("MN:RedSea")+suffix,"Kernel/BlkDev/FileSysRedSea.asm");
+    verify_source(std::string("MN:FAT32")+suffix,"Kernel/BlkDev/FileSysFAT.asm");
+  }
   verify_source("MN:RedSeaFileRead","Doc/Source/Kernel/BlkDev/FileSysRedSea.HC.Z");
   verify_source("MN:FAT32FileRead","Doc/Source/Kernel/BlkDev/FileSysFAT.HC.Z");
   test.enter_setup(R"(Ed("MN:ISO1FilesFind");)");

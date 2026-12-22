@@ -97,9 +97,13 @@ The kernel exposes the five original low-level read/write interfaces from
 `Kernel/BlkDev/FileSysRedSea.HC`, `FileSysFAT.HC` and `FileSysISO.HC` through
 HolyC stack adapters. The reads bypass archive expansion and the resident-file
 cache, and writes use the existing filesystem's allocation and bounds checks.
-The native writers zero unused sector padding rather than reading past a
-caller's logical buffer. The ISO9660 check is native-only; the reference test
-does not establish parity for that filesystem's raw reader.
+The native writers zero unused sector padding. The three raw readers
+validate the drive before clearing the size and attribute outputs.
+Once the reader locks the drive, it calls `DrvUnlock` on a hit or miss,
+even if the task already held the lock. `Raw read locks F DONE` covers
+both cases on RedSea and FAT32. The stock kernel omits the ISO9660
+reader. The [Joliet comparison](ISO9660.md#directory-lookup) loads
+that reader from Terry A. Davis's original source on the stock DVD.
 
 The BinRep test runs the original `Sup1Utils/BinRep.HC` against a small
 guest-compiled TOSB module. The compiler seeds the patch-table `IET_*`

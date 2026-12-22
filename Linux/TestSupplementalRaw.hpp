@@ -47,7 +47,8 @@ static void VerifySupplementalRaw(CCharacterGraphicsTest &test,const fs::path &b
   else
     test.cmd(R"(DocClear(,1);ExeFile("::/Linux/Fixtures/SupplementalRawProbe.HC");)");
   test.wait_text_at_column("Supplemental raw 1FFF DONE",1);
-  test.wait_text_at_column("Raw drive exceptions 7 DONE",1);
+  test.wait_text_at_column("Raw read locks F DONE",1);
+  test.wait_text_at_column("Raw drive exceptions 1F DONE",1);
   if (const char *media_dir=std::getenv("UNHOLYOS_SUPPLEMENTAL_MEDIA"))
     VerifySupplementalRawMedia(test,boot_media,media_dir);
   if (!test.reference) {

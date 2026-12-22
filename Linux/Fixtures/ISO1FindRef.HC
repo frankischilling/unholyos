@@ -19,13 +19,23 @@ extern Bool ISO1FromName(U8 *dst,U8 *src);
 extern Bool ISO1CDirFill(CDirEntry *tmpde,CISO1DirEntry *de);
 extern Bool ISO1FileFind(CDrv *dv,I64 cur_dir_clus,U8 *name,
                         CDirEntry *_res,I64 fuf_flags=0);
+extern U8 *ISO1FileRead(CDrv *dv,U8 *cur_dir,U8 *filename,I64 *_size,I64 *_attr);
 extern Bool ISO1Cd(U8 *name,I64 cur_dir_clus);
 extern CDirEntry *ISO1FilesFind(U8 *files_find_mask,I64 fuf_flags,CDirEntry *parent=NULL);
 #else
+// ISO case from Kernel/BlkDev/DskCluster.HC::RClustersBlks.
+I64 ISO1BlkReadTest(CDrv *dv,U8 *buf,I64 c,I64 blks)
+{
+  if (blks>0) {
+    BlkRead(dv,buf,dv->data_area+c*dv->spc,blks);
+    c+=(blks+dv->spc-1)/dv->spc;
+  }
+  return c;
+}
 I64 ISO1ReadTest(CDrv *dv,U8 *buf,I64 c,I64 cnt)
 {
-  BlkRead(dv,buf,dv->data_area+c*dv->spc,cnt*dv->spc);
-  return c+cnt;
+  return ISO1BlkReadTest(dv,buf,c,cnt*dv->spc);
 }
 #define ClusRead ISO1ReadTest
+#define ClusBlkRead ISO1BlkReadTest
 #endif

@@ -233,8 +233,12 @@ from primary byte identifiers on SATA and from raw optical media.
 TempleOS. Changing or ejecting the disc clears the old format.
 
 `FileSysISO.asm` exposes the HolyC entries for date conversion, names,
-directory records, lookup, directory selection and enumeration.
-`ISO1FileRead` retains its existing adapter in `Kernel/KUtils.asm`.
+directory records, lookup, file reads, directory selection and enumeration.
+`FileSysRedSea.asm` and `FileSysFAT.asm` also keep the lookup, read and
+write adapters beside their respective filesystem implementations.
+The seven adapters moved from `Kernel/KUtils.asm` use the same
+`HOLYC_CPP` frames and remove five arguments for lookup and read or
+seven for write. The kernel symbol map records their new addresses.
 The [directory probes](ISO9660.md#directory-lookup) compare lookup
 results with the original routines compiled on the stock DVD.
 

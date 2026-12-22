@@ -39,9 +39,38 @@ U0 SupplementalRawProbe()
 }
 SupplementalRawProbe;
 
+// Terry A. Davis's FileSysRedSea.HC and FileSysFAT.HC release both
+// locks after a raw read, even when the caller already owns the drive.
+U0 SupplementalReadLocks()
+{
+  CDrv *dv;
+  U8 *buf,*name;
+  I64 i,j,mask=0,size,attr;
+  for (i=0;i<2;i++) {
+    dv=Let2Drv('B'+i);
+    for (j=0;j<2;j++) {
+      if (j) name="Absent.HC"; else name="PACK.HC.Z";
+      size=attr=123;
+      if (!DrvLock(dv)) break;
+      if (i)
+        buf=FAT32FileRead(dv,"/",name,&size,&attr);
+      else
+        buf=RedSeaFileRead(dv,"/",name,&size,&attr);
+      if (!dv->owning_task && !dv->bd->owning_task &&
+          ((j && !buf && !size && !attr) ||
+           (!j && buf && size>0 && attr&RS_ATTR_COMPRESSED)))
+        mask|=1<<(2*i+j);
+      DrvUnlock(dv);
+      Free(buf);
+    }
+  }
+  "Raw read locks %X DONE\n",mask;
+}
+SupplementalReadLocks;
+
 U0 SupplementalRawDriveProbe()
 {
-  I64 noreg res=0;
+  I64 noreg res=0,size=123,attr=456;
   CDirContext *dirc;
   try {
     dirc=DirContextNew("?:/Missing.HC");
@@ -64,6 +93,20 @@ U0 SupplementalRawDriveProbe()
     Fs->catch_except=TRUE;
     if (Fs->except_ch=='Drv')
       res|=4;
+  }
+  try {
+    Free(RedSeaFileRead(NULL,"/","PACK.HC.Z",&size,&attr));
+  } catch {
+    Fs->catch_except=TRUE;
+    if (Fs->except_ch=='Drv' && size==123 && attr==456)
+      res|=8;
+  }
+  try {
+    Free(FAT32FileRead(NULL,"/","PACK.HC.Z",&size,&attr));
+  } catch {
+    Fs->catch_except=TRUE;
+    if (Fs->except_ch=='Drv' && size==123 && attr==456)
+      res|=16;
   }
   "Raw drive exceptions %X DONE\n",res;
 }
