@@ -1798,18 +1798,25 @@ template <bool selected_fat>
 static int64_t FAT32StreamRun(CDrv &dv, uint32_t first, int64_t blocks)
 {
   const auto limit = FAT32ClusLimit(dv);
+  // FSetClus records the attempted cluster before ClusBlkRead can throw.
+  // On writes it keeps the failed flush in the dirty buffer for a retry.
   if (first < 2 || first >= limit)
-    return -1;
+    return selected_fat ? 0 : -1;
+  constexpr int64_t links_per_blk = BLK_SIZE / sizeof(*dv.cur_fat_blk);
+  const auto slot = first % links_per_blk;
+  if constexpr (selected_fat) {
+    // A speculative sector change could discard a guest edit or raise an
+    // error before the preceding data reaches the caller.
+    if (!DrvFATBlkCached(dv,first / links_per_blk))
+      return 0;
+  }
   CFAT32StreamLinks links;
   const int64_t spc = dv.spc, clusters = blocks / spc;
   int64_t run = 1;
   while (run < clusters && run * spc <= 128 && uint64_t(first + run) < limit) {
     if constexpr (selected_fat) {
-      // Follow the selected copy, including a clean in-memory link.
-      int64_t next = first + run - 1;
-      if (FAT32ClusNumNext(dv, next, 1))
-        break;
-      if (next != first + run)
+      const auto i = slot + run - 1;
+      if (i >= links_per_blk || dv.cur_fat_blk[i] != first + run)
         break;
     } else {
       uint32_t next;

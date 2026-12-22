@@ -32,6 +32,28 @@ from block 1 over block 3. Seeking back to block 0 before closing flushes
 only block 2 and preserves block 3. Both guests reproduce this behavior
 on the scratch disk.
 
+## Retrying a failed transfer
+
+In Terry A. Davis's `Kernel/BlkDev/DskCFile.HC`, `FSetClus` records
+the physical cluster and its file index before it calls `ClusBlkRead`.
+When the drive ends halfway through that cluster, the next read of the
+same cluster returns the previous buffer contents. On a write, changing
+clusters flushes the dirty buffer first. A failed flush leaves the buffer
+dirty. In both cases `fblk_num` keeps its value from before the request.
+
+`FAT32StreamRun` batches consecutive guest transfers only while the links
+are in the selected FAT sector. The ordinary cluster path handles the
+next sector selection and any cluster outside the computed extent.
+This also keeps a 64-bit cluster number from aliasing a valid 32-bit link.
+
+`Fat32RunRetryProbe.HC` limits the scratch drive during each transfer
+and restores it before retrying. It checks failures in the first three
+clusters of an eight-block file, compares the written prefix and untouched
+suffix, then retries a read with bit 32 set in the directory entry.
+The original DVD and UnholyOS printed `FAT32 run retry 7FFFFF DONE`.
+The native driver also checks seven `Drv` diagnostics. These tests cover
+drive bounds and invalid clusters. They do not inject hardware failures.
+
 ## Retrying FClose
 
 In Terry A. Davis's `Kernel/BlkDev/DskCFile.HC`, `FClose` flushes dirty
