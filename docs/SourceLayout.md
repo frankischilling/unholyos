@@ -6936,9 +6936,28 @@ starts one byte into a nonzero buffer and includes both guard bytes
 in the hash. `make test-snd-wave` checks the final phase and hash for
 all seven repetitions of each mix. The timing varies with the VM.
 
-`SndMath.asm` keeps the
-phase-step division and multiplication together on the x87 stack. Its
-triangle half-cycle subtraction uses x87 pi to match the observed phase bits.
+`SndMath.asm` keeps the phase-step division and multiplication together
+on the x87 stack. The half-cycle comparison in `SndWaveAddBuf` uses
+the x87 value of pi. The nearest binary64 value, `400921FB54442D18`,
+is slightly smaller. At that value the square wave still has its high
+level and the triangle keeps its current slope. The next binary64
+value crosses the boundary. The full-cycle test uses the folded
+binary64 constant for twice pi.
+
+In Terry A. Davis's `Compiler/BackFA.HC`, `ICFCvt` can use `FISTTP`
+on a result still on the x87 stack. The mixer converts the waveform to
+the integer `j` before applying channel gain. It then truncates the
+product to `k` directly. For example, multiplying 2147483647 by the
+gain with bits `3E00000000200000` gives a value just below one.
+Storing that product in binary64 first would change the sample from
+zero to one. `SndRoundingProbe.HC` checks both signs, the half-cycle
+boundary, phase wrapping and the x87 stack depth and control word.
+It compares both channels for 1,024 starting levels per waveform
+across sine, triangle, sawtooth and noise. In the triangle expression
+the compiler stores the first product in binary64 while it computes
+the second one. Keeping both products on the x87 stack changes the
+triangle checksum from `3811054B11DAFE32` to `0AD8BEB4265FC146`.
+
 `SinPhaseCont` uses the same `ASin` instructions as the desktop. On a
 falling slope, `SndWaveDescendingPhase` subtracts the binary64 angle from
 x87 pi before storing the phase. Using binary64 pi here changes the next

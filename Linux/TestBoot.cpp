@@ -1368,6 +1368,7 @@ int main(int argc, char **argv)
           {fs::absolute("Linux/Fixtures/SndWaveRef.HC"), "SndWaveRef.HC", "snd-wave-header"},
           {fs::absolute("Linux/Fixtures/SndWaveProbe.HC"), "SndWaveProbe.HC", "snd-wave-probe"},
           {fs::absolute("Linux/Fixtures/SndMixTime.HC"), "SndMixTime.HC", "snd-mix"},
+          {fs::absolute("Linux/Fixtures/SndRoundingProbe.HC"), "SndRoundingProbe.HC", "snd-round"},
       };
       CMonitor vm(argv[2], argv[3], dir, "pc", "512", false, {}, false, true);
       vm.Connect();
@@ -1763,16 +1764,10 @@ int main(int argc, char **argv)
       if (waveform && !reference)
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/WaveformProbe.HC",
                               "WaveformProbe.HC");
-      if (mode == "--snd-wave") {
-        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/SndWaveProbe.HC",
-                              "SndWaveProbe.HC");
-        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/SndMixTime.HC","SndMixTime.HC");
-      }
-      if (mode == "--snd-file") {
-        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/SndFileProbe.HC",
-                              "SndFileProbe.HC");
-        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/SndPhaseProbe.HC","SndPhaseProbe.HC");
-      }
+      if (mode=="--snd-wave" || mode=="--snd-file")
+        for (const auto &probe:text_probes)
+          VerifyHostModuleMedia(argv[3],std::string("Linux/Fixtures")+probe.source,
+                                probe.source+1);
       if (bit_field_probe && !reference)
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/BitFieldProbe.HC",
                               "BitFieldProbe.HC");
