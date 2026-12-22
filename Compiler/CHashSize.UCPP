@@ -1,5 +1,19 @@
 #include "../Kernel/KernelB.UHPP"
 
+// PrsSizeOf and HashEntrySize use the same endpoints. A native function
+// can have a declaration in Adam and a separate map on its kernel export.
+extern "C" bool HashCodeSize(const CHash &entry,uint64_t &size)
+{
+  const auto *sym=reinterpret_cast<const CHashSrcSym *>(&entry);
+  if (!sym->dbg_info && (entry.type&HTT_FUN) && entry.str && sym->src_link)
+    sym=SourceSymbol(&entry,true);
+  const auto *dbg=static_cast<const CDbgInfo *>(sym->dbg_info);
+  if (!dbg || uint64_t(dbg->max_line)+1<dbg->min_line)
+    return false;
+  size=dbg->CodeSize();
+  return true;
+}
+
 // TempleOS Compiler/CHash.HC, HashEntrySize by Terry A. Davis.
 extern "C" int64_t HashEntrySizeCpp(const CHash &entry)
 {
@@ -13,11 +27,8 @@ extern "C" int64_t HashEntrySizeCpp(const CHash &entry)
   case HTT_INTERNAL_TYPE:
     return reinterpret_cast<const CHashClass &>(entry).size;
   case HTT_FUN: {
-    const auto *dbg=static_cast<const CDbgInfo *>(
-        reinterpret_cast<const CHashSrcSym &>(entry).dbg_info);
-    if (dbg && uint64_t(dbg->max_line)+1>=dbg->min_line)
-      return dbg->CodeSize();
-    return -1;
+    uint64_t size;
+    return HashCodeSize(entry,size)?int64_t(size):-1;
   }
   case HTT_MODULE:
     if (!StrCmpCpp(reinterpret_cast<const uint8_t *>(entry.str),

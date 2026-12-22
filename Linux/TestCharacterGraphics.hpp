@@ -1098,6 +1098,7 @@ struct CCharacterGraphicsTest
                    bool optional_tour=false);
   void RunDesktop(std::string_view initial_prompt="T:/Home>");
   void RunDebuggerSession(bool demo=false, unsigned crash_cpus=0);
+  void RunNativeSourceMap();
   void RunTourHelp();
   void RunTourBasics();
   void PrepareTourPrograms();

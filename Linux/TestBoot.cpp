@@ -559,6 +559,7 @@ int main(int argc, char **argv)
           VerifyHostModuleMedia(argv[3], std::string("Linux/Fixtures") + probe.source,
                                 probe.source + 1);
       } else if (!reference && native_source_map) {
+        VerifyHostModuleMedia(argv[3],"Linux/Fixtures/FunctionSizeProbe.HC","FunctionSizeProbe.HC");
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/UnholyCPPMapProbe.HC",
                               "UnholyCPPMapProbe.HC");
         VerifyHostModuleMedia(argv[3], "Kernel/KernelA.UHPP", "KernelA.UHPP", "Kernel");

@@ -76,12 +76,10 @@ static bool PrsSizeValue(CCmpState &state,uint64_t &size)
       return false;
     }
     if (h->type&(HTT_FUN|HTT_EXPORT_SYS_SYM)) {
-      const auto *dbg=static_cast<const CDbgInfo *>(reinterpret_cast<CHashSrcSym *>(h)->dbg_info);
-      if (!dbg || uint64_t(dbg->max_line)+1<dbg->min_line) {
+      if (!HashCodeSize(*h,size)) {
         state.parse_error="Size not defined at ";
         return false;
       }
-      size=dbg->CodeSize();
       Lex(state);
       return cc.token!=TK_ERROR;
     }

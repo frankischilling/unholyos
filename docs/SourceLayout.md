@@ -1579,6 +1579,22 @@ it. It checks the HolyC expression and inline assembly operand, a
 descending pair of line addresses and an empty line range. The module
 uses the original array size and skips the JIT record changes.
 
+TempleOS keeps the line table for a compiled function on its hash entry.
+For a native function such as `CAlloc`, the HolyC declaration and the
+export can occupy separate tables. `Compiler/CHashSize.UCPP::HashCodeSize`
+checks the declaration first. When its map is absent, the parser and
+`HashEntrySize` use the same address lookup as `Uf`. The export must
+match the entry point. An explicit `_extern` declaration such as
+`MAlloc` retains its own source link and has no code size.
+
+`Kernel/FunSeg.UCPP::SourceExport` computes the name hash once with
+`Kernel/KHashA.asm::SYS_HASH_STR` and checks the corresponding bucket
+in each table. This preserves the export's use count. The map stays
+with its owner for deletion and memory accounting by `HashEntrySize2`.
+The `test-native-source-map` fixture checks the size in HolyC, inline
+assembly and the instruction emitted by `PrsSizeOf`. Each system uses
+its own code addresses and can produce a different byte count.
+
 `Compiler/AsmLib.UCPP` implements `AsmLineLst` from
 `Compiler/AsmLib.HC`. It keeps offsets into the active source so a
 popped include cannot leave a stale line pointer. `LexPutLine` in

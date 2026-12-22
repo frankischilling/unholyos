@@ -1,0 +1,49 @@
+#pragma once
+
+inline void CCharacterGraphicsTest::RunNativeSourceMap()
+{
+  if (reference) {
+    const auto fixture = fs::absolute("Linux/Fixtures/NativeSourceMapProbe.HC");
+    upload(fixture, false, false);
+    cmd("FileWrite(\"B:/NativeSourceMapProbe.HC\",cgprobe," +
+        std::to_string(fs::file_size(fixture)) + ");Free(cgprobe);");
+    cmd(R"hc(ExeFile2("B:/NativeSourceMapProbe.HC");0;)hc");
+  } else
+    cmd(R"hc(ExeFile2("::/UnholyCPPMapProbe.HC");0;)hc");
+  cmd(reference ? "NativeMapProbe(TRUE);0;" : "NativeMapProbe;0;");
+  wait_text_at_column("Native boot maps F", 1, "Boot source map lookup failed");
+  cmd("NativeMapOpen;0;");
+  const auto source = reference ? "I64 Cmp(U8 *filename" : "CExeResult ExePutS(";
+  wait_text(source);
+  snapshot("native-map-editor");
+  key("shift-esc");
+  wait_text_at_column("Native source editor 1", 1);
+  wait([&](const Cells &cells) {
+    const auto screen = visible(cells);
+    return screen.find(source) == std::string::npos &&
+           screen.find(prompt) != std::string::npos;
+  }, "Source editor did not return to the prompt");
+  if (!reference) {
+    cmd(R"(CHashFun *bf=HashFind("GrBlot",Fs->hash_table,HTT_FUN);0;)");
+    cmd(R"(I64 bp=bf->dbg_info(U32 *)[2];0;)");
+    cmd(R"(U8 *bn=SrcFileName(bp,64);0;)");
+    cmd(R"(Bool bok=bn && !StrCmp(bn+2,"/Adam/Gr/GrBitMap.HC");0;)");
+    cmd(R"("Bitmap source map %d\n",bok && SrcLineNum(bp,64)>0;0;)");
+    wait_text_at_column("Bitmap source map 1", 1);
+    cmd("Free(bn);0;");
+    cmd(R"hc(ExeFile2("::/KeySourceProbe.HC");0;)hc");
+    wait_text_at_column("Key sources 1FF 120 DONE",1,"Key descriptions opened the wrong source lines");
+    cmd(R"hc("Key editor %d\n",Ed(key_source_link);Free(key_source_link);0;)hc");
+    wait_text("Char  /'");
+    key("shift-esc");
+    wait_text_at_column("Key editor 1",1);
+  }
+  if (reference)
+    upload(fs::absolute("Linux/Fixtures/FunctionSizeProbe.HC"),true);
+  else
+    cmd(R"hc(DocClear(,1);ExeFile2("::/FunctionSizeProbe.HC");0;)hc");
+  wait_text_at_column("Function sizes 3FF DONE",1,"Function size disagrees with the instruction map");
+  snapshot("function-sizes");
+  std::cout << "Boot source maps resolved kernel and compiler addresses and opened source\n"
+            << "Function sizes matched the maps and preserved undefined sizes\n";
+}

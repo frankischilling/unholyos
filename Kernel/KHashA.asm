@@ -253,7 +253,11 @@ _HASH_REM_DEL:
 
 ; The SysV adapters preserve RBX across HolyC calls. The fixed-arity entries
 ; above remove the arguments these adapters place on the stack.
-GLOBAL HashBucketFindCpp,HashFindCpp,HashSingleTableFindCpp,HashAddCpp,HashRemDelCpp
+GLOBAL HashStrCpp,HashBucketFindCpp,HashFindCpp,HashSingleTableFindCpp,HashAddCpp,HashRemDelCpp
+HashStrCpp:
+	MOV	RSI,RDI
+	JMP	SYS_HASH_STR
+
 HashBucketFindCpp:
 	XCHG	RSI,RDI
 	JMP	SYS_HASH_BUCKET_FIND

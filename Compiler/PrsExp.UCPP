@@ -356,10 +356,8 @@ static void PrsSizeOfLinked(CCmpCtrl &cc,const CCmpCaller &caller)
     if (!h || !(h->type&(HTT_CLASS|HTT_INTERNAL_TYPE|HTT_GLBL_VAR|HTT_FUN|HTT_EXPORT_SYS_SYM)))
       caller.Except(cc,"Invalid class at ");
     if (h->type&(HTT_FUN|HTT_EXPORT_SYS_SYM)) {
-      auto *dbg=static_cast<CDbgInfo *>(reinterpret_cast<CHashSrcSym *>(h)->dbg_info);
-      if (!dbg || uint64_t(dbg->max_line)+1<dbg->min_line)
+      if (!HashCodeSize(*h,size))
         caller.Except(cc,"Size not defined at ");
-      size=dbg->CodeSize();
       h=nullptr;
     } else
       size=PrsSymbolSize(*h);
