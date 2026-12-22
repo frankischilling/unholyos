@@ -129,13 +129,15 @@ uint64_t CdChecked(const char *name,uint8_t make_dirs,bool *bad_drive,uint64_t *
         dir[pos++] = '/';
       MemCpy(dir + pos, part, size + 1);
       bool exists;
-      if (dv && (dv->fs_type==FSt_REDSEA || dv->fs_type==FSt_FAT32)) {
+      if (dv && ReadableFS(*dv)) {
         uint64_t cur_dir_clus;
         if (!Name2DirClus(*dv,dir,len,cur_dir_clus)) {
           FileNotFoundError(part);
           exists=false;
         } else if (dv->fs_type==FSt_REDSEA)
           exists=RedSeaCdCpp(part,cur_dir_clus);
+        else if (dv->fs_type==FSt_ISO9660)
+          exists=ISO1CdCpp(part,cur_dir_clus);
         else
           exists=FAT32CdCpp(part,cur_dir_clus);
       } else {

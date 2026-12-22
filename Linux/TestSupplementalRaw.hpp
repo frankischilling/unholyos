@@ -1,7 +1,7 @@
 #pragma once
 
 static void ChangeDVD(CMonitor &vm,const fs::path &media);
-static Bytes SupplementaryDVD();
+static Bytes SupplementaryDVD(bool scan);
 static void WriteDVDImage(const fs::path &image,const Bytes &disc);
 
 static void VerifySupplementalRawMedia(CCharacterGraphicsTest &test,const fs::path &boot_media,
@@ -52,7 +52,7 @@ static void VerifySupplementalRaw(CCharacterGraphicsTest &test,const fs::path &b
     VerifySupplementalRawMedia(test,boot_media,media_dir);
   if (!test.reference) {
     const auto image=test.dir/"raw-iso9660.iso";
-    WriteDVDImage(image,SupplementaryDVD());
+    WriteDVDImage(image,SupplementaryDVD(false));
     test.enter_setup("CDrv *rawiso=Let2Drv('T');");
     ChangeDVD(test.vm,image);
     test.enter_setup("DskChg('T');");

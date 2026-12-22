@@ -11,6 +11,13 @@ static_assert(sizeof(CISOVolumeDescriptor)==DVD_BLK_SIZE);
 
 static constexpr char publisher[]="TempleOS RedSea";
 
+static bool ISO1Joliet(const CISOVolumeDescriptor &desc)
+{
+  const auto *escape=reinterpret_cast<const uint8_t *>(&desc)+88;
+  return escape[0]=='%' && escape[1]=='/' &&
+         (escape[2]=='@' || escape[2]=='C' || escape[2]=='E');
+}
+
 static bool ISODescriptorID(const CISOPriDesc &iso)
 {
   if (!StrNCmpCpp(reinterpret_cast<const char *>(iso.id),"CD001",sizeof(iso.id)))
@@ -28,6 +35,7 @@ extern "C" bool ISOInitCpp(CDrv *dv,int64_t blk)
   if (blk<0 || (bd.blk_size!=BLK_SIZE && bd.blk_size!=DVD_BLK_SIZE))
     RaiseHolyC(0x767244); // Drv
   const bool unlock=DrvLockCpp(dv);
+  ISO1SetNameMode(*dv,CISONameMode::None);
   dv->fs_type=FSt_ISO9660;
   dv->spc=spc;
   dv->data_area=dv->root_clus=dv->drv_offset=bd.drv_offset=dv->size=0;
@@ -55,6 +63,8 @@ extern "C" bool ISOInitCpp(CDrv *dv,int64_t blk)
     } else {
       dv->size=total;
       dv->root_clus=iso.root_dir_record.loc.little;
+      if (bd.blk_size==DVD_BLK_SIZE && ISO1Joliet(descriptor))
+        ISO1SetNameMode(*dv,CISONameMode::Joliet);
     }
     res=true;
     break;
@@ -96,6 +106,7 @@ bool ISOInit(CDrv &dv,bool probe)
     return false;
   DrvFreeListClear(dv);
   DrvFATCacheDrop(dv);
+  ISO1SetNameMode(dv,CISONameMode::None);
   dv.fs_type=FSt_ISO9660;
   dv.spc=spc;
   dv.data_area=dv.root_clus=dv.drv_offset=bd.drv_offset=dv.size=0;
@@ -103,8 +114,6 @@ bool ISOInit(CDrv &dv,bool probe)
   bd.max_blk=-1;
   bool sata=BootAHCI() && AHCIDVDMatches(bd);
   // READ CAPACITY consumes unit attention after a SATA media change.
-  if (sata)
-    dv.file_system_info_sect=0;
   if ((probe && !sata && (ATAProbe(bd)!=BDT_ATAPI || !ATAPIStartStop(bd,true))) ||
       !ATAPIReadCapacity(bd))
     return false;
@@ -153,10 +162,8 @@ bool ISOInit(CDrv &dv,bool probe)
             return false;
           dv.root_clus=root;
           dv.size=total;
-          const auto *escape=reinterpret_cast<const uint8_t *>(&descriptor)+88;
-          if (escape[0]=='%' && escape[1]=='/' &&
-              (escape[2]=='@' || escape[2]=='C' || escape[2]=='E'))
-            dv.file_system_info_sect=lba;
+          if (ISO1Joliet(descriptor))
+            ISO1SetNameMode(dv,CISONameMode::Joliet);
           else if (sata) {
             dv.root_clus=dv.size=0;
             break;
@@ -180,8 +187,7 @@ bool ISOInit(CDrv &dv,bool probe)
         if (sata && primary_root) {
           dv.root_clus=primary_root;
           dv.size=uint64_t(primary_size)*spc;
-          // No Joliet descriptor sector. FileSysISO reads byte identifiers.
-          dv.file_system_info_sect=-1;
+          ISO1SetNameMode(dv,CISONameMode::Primary);
           return true;
         }
         if (sata)

@@ -226,10 +226,17 @@ and [guest DVD authoring](ISO9660.md) for the format and runtime checks.
 `Kernel/BlkDev/FileSysISO.UCPP` reads single-extent Joliet files and
 walks directories one sector at a time. It follows
 `FileSysISO.HC::ISO1FromName` by exposing the single-byte identifier and
-discarding its version suffix. `DskCDDVD.UCPP::ISOInit` stores the Joliet
-descriptor's sector in the existing `CDrv.file_system_info_sect` field.
-The field lets the file API distinguish Joliet from the raw optical path
-for other supplementary descriptors.
+discarding its version suffix. `DskCDDVD.UCPP::ISOInit` records the
+identifier format in the native drive table. This distinguishes Joliet
+from primary byte identifiers on SATA and from raw optical media.
+`CDrv.file_system_info_sect` stays zero on the optical drive, as in
+TempleOS. Changing or ejecting the disc clears the old format.
+
+`FileSysISO.asm` exposes the HolyC entries for date conversion, names,
+directory records, lookup, directory selection and enumeration.
+`ISO1FileRead` retains its existing adapter in `Kernel/KUtils.asm`.
+The [directory probes](ISO9660.md#directory-lookup) compare lookup
+results with the original routines compiled on the stock DVD.
 
 `Adam/Opt/Boot/MakeBoot.UCPP` registers the definitions in the include order
 of Terry A. Davis's `MakeBoot.HC`. The DVD and hard drive installers each
@@ -10965,8 +10972,13 @@ link. `MN:CExtent` still opens `Kernel/BlkDev/DskAHCIImage.UHPP`. Use
 
 As in `Adam/DolDoc/DocLink.HC`, `EdLinkCvt` returns the converted target
 of an `MN:` link without parsing its type a second time. A live source
-location takes precedence, including a native assembly wrapper. When
-it is missing, `DocLinkSymbolModule` searches the sorted index by name.
+location takes precedence. When a kernel export points at the exact
+file and line indexed for its `HC` adapter, `EdLinkCvt` looks up the
+function name separately. For example, `MN:ISO1FilesFind` opens the
+directory walk in `Kernel/BlkDev/FileSysISO.UCPP`. The debugger and
+`MN:ISO1FilesFindHC` still use `Kernel/BlkDev/FileSysISO.asm`.
+`DocLinkSymbolModule` also searches the sorted index by name when the
+live source file is missing.
 `make test-supplemental-media` checks the installed symbol and topic
 destinations against their source lines and looks up literal `A="MN:…"`
 identifiers in the text sections of HolyC and DolDoc files. This scan

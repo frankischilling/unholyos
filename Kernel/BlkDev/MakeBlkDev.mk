@@ -1,4 +1,4 @@
-KERNEL_BLKDEV_ASM := $(addprefix Kernel/BlkDev/,DskATA.asm DskATAId.asm DskAddDev.asm DskCDDVD.asm DskCopy.asm DskFmt.asm FileSysFAT.asm FileSysRedSea.asm)
+KERNEL_BLKDEV_ASM := $(addprefix Kernel/BlkDev/,DskATA.asm DskATAId.asm DskAddDev.asm DskCDDVD.asm DskCopy.asm DskFmt.asm FileSysFAT.asm FileSysISO.asm FileSysRedSea.asm)
 KERNEL_BLKDEV_SRC := $(addprefix Kernel/BlkDev/, \
 	DskATA.UCPP DskAHCI.UCPP DskATAId.UCPP DskAddDev.UCPP DskCDDVD.UCPP DskDrv.UCPP DskBlkDev.UCPP \
 	FileSysRedSea.UCPP FileSysFAT.UCPP FileSysISO.UCPP DskFile.UCPP DskCFile.UCPP DskCopy.UCPP \

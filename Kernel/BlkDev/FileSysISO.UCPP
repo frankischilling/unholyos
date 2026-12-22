@@ -82,7 +82,7 @@ struct CISO1DirCursor
   uint8_t *buf=nullptr;
   uint64_t volume=0,next=0,left=0;
   size_t pos=0;
-  bool okay=false;
+  bool okay=false,primary=false;
 
   ~CISO1DirCursor() { Free(buf); }
 };
@@ -97,13 +97,17 @@ static bool ISO1DirOpen(CISO1DirCursor &cursor,uint64_t clus)
     return false;
   CISO1DirEntry self;
   MemCpy(&self,cursor.buf,sizeof(self));
-  if (!ISO1RecordValid(self,DVD_BLK_SIZE,cursor.volume) ||
-      self.name_len!=1 || cursor.buf[sizeof(self)] ||
-      !(self.flags&ISO1_ATTR_DIR) || ISO1Extent(self)!=clus ||
-      !self.size.little || self.size.little%DVD_BLK_SIZE)
-    return false;
+  // ISO1FileFind and ISO1FilesFind use one sector without a leading ".".
+  // Only a validated self record can extend the scan past that sector.
+  cursor.left=0;
+  if (self.len && self.name_len==1 && !cursor.buf[sizeof(self)]) {
+    if (!ISO1RecordValid(self,DVD_BLK_SIZE,cursor.volume) ||
+        !(self.flags&ISO1_ATTR_DIR) || ISO1Extent(self)!=clus || !self.size.little)
+      return false;
+    cursor.left=(self.size.little-1)/DVD_BLK_SIZE;
+  }
   cursor.next=clus+1;
-  cursor.left=self.size.little/DVD_BLK_SIZE-1;
+  cursor.primary=ISO1NameMode(cursor.dv)==CISONameMode::Primary;
   cursor.okay=true;
   return true;
 }
@@ -111,7 +115,17 @@ static bool ISO1DirOpen(CISO1DirCursor &cursor,uint64_t clus)
 static bool ISO1DirNext(CISO1DirCursor &cursor,CRedSeaDirEntry &entry)
 {
   while (cursor.okay) {
-    if (cursor.pos==DVD_BLK_SIZE || !cursor.buf[cursor.pos]) {
+    // Zero length skips one byte. Check full words of padding without
+    // reading beyond the sector or assuming aligned directory records.
+    while (cursor.pos+sizeof(uint64_t)<=DVD_BLK_SIZE && !cursor.buf[cursor.pos]) {
+      uint64_t word;
+      __builtin_memcpy(&word,cursor.buf+cursor.pos,sizeof(word));
+      if (word) break;
+      cursor.pos+=sizeof(word);
+    }
+    while (cursor.pos<DVD_BLK_SIZE && !cursor.buf[cursor.pos])
+      cursor.pos++;
+    if (cursor.pos==DVD_BLK_SIZE) {
       if (!cursor.left)
         return false;
       cursor.okay=DrvReadBytes(cursor.dv,cursor.buf,cursor.next*DVD_BLK_SIZE,DVD_BLK_SIZE);
@@ -133,8 +147,7 @@ static bool ISO1DirNext(CISO1DirCursor &cursor,CRedSeaDirEntry &entry)
       return false;
     }
     cursor.pos+=record.len;
-    if (ISO1CDirFill(entry,record,data+sizeof(record),
-                     BootAHCI() && cursor.dv.file_system_info_sect==-1))
+    if (ISO1CDirFill(entry,record,data+sizeof(record),cursor.primary))
       return true;
   }
   return false;
@@ -186,8 +199,39 @@ static bool ISO1FilesFind(CDrv &dv,uint64_t clus,const char *directory,const cha
 
 } // namespace
 
-bool ISO1FileFind(const CDrv &dv,uint64_t dir,const char *name,
-                  CRedSeaDirEntry &entry,uint64_t flags)
+extern "C" void Date2ISO1Cpp(CISO1Date *dst,uint64_t cdt)
+{
+  Date2ISO1(*dst,DateFromBits(cdt));
+}
+
+extern "C" uint64_t ISO1DateStruct2CDateCpp(const CISO1Date *dt)
+{
+  return DateBits(ISO1DateStruct2CDate(*dt));
+}
+
+extern "C" bool ISO1FromNameCpp(char *dst,const uint8_t *src)
+{
+  return ISO1FromName(dst,src+1,*src,false);
+}
+
+extern "C" bool ISO1CDirFillCpp(CDirEntry *tmpde,const CISO1DirEntry *de)
+{
+  // The HolyC caller supplies the record followed by its identifier.
+  // Even a rejected name leaves the other directory fields populated.
+  MemSet(tmpde,0,sizeof(*tmpde));
+  bool res=ISO1FromName(tmpde->name,reinterpret_cast<const uint8_t *>(de+1),
+                        de->name_len,false);
+  tmpde->clus=de->loc.little;
+  tmpde->size=de->size.little;
+  tmpde->attr=FileAttrCpp(tmpde->name,0);
+  if (de->flags&ISO1_ATTR_DIR)
+    tmpde->attr|=RS_ATTR_DIR;
+  tmpde->datetime=ISO1DateStruct2CDate(de->date);
+  return res;
+}
+
+static bool ISO1FileFind(const CDrv &dv,uint64_t dir,const char *name,
+                         CRedSeaDirEntry &entry,uint64_t flags,CDirEntry *res)
 {
   CDiskLock lock(const_cast<CDrv &>(dv));
   CISO1DirCursor cursor{dv};
@@ -195,13 +239,38 @@ bool ISO1FileFind(const CDrv &dv,uint64_t dir,const char *name,
     return false;
   CRedSeaDirEntry de;
   while (ISO1DirNext(cursor,de))
-    if (FileFindAttr(de.attr,flags) &&
-        !StrCmpCpp(reinterpret_cast<const uint8_t *>(de.name),
+    if (!StrCmpCpp(reinterpret_cast<const uint8_t *>(de.name),
                    reinterpret_cast<const uint8_t *>(name))) {
+      if (res) {
+        MemSet(res,0,sizeof(*res));
+        MemCpy(&res->attr,&de,sizeof(de));
+      }
+      if (!FileFindAttr(de.attr,flags))
+        continue;
       entry=de;
       return true;
     }
   return false;
+}
+
+bool ISO1FileFind(const CDrv &dv,uint64_t dir,const char *name,
+                  CRedSeaDirEntry &entry,uint64_t flags)
+{
+  return ISO1FileFind(dv,dir,name,entry,flags,nullptr);
+}
+
+extern "C" bool ISO1FileFindCpp(CDrv *dv,int64_t dir,const char *name,
+                                CDirEntry *res,uint64_t flags)
+{
+  if (flags&~FUG_FILE_FIND)
+    RaiseHolyC(0x465546); // FUF
+  DrvChkCpp(dv,true);
+  if (dv->fs_type!=FSt_ISO9660) {
+    PrintErrCpp("Not ISO9660 Drv\n",0,nullptr,nullptr);
+    return false;
+  }
+  CRedSeaDirEntry de;
+  return name && ISO1FileFind(*dv,dir,name,de,flags,res);
 }
 
 bool ISO1FileRead(const CDrv &dv,const CRedSeaDirEntry &entry,uint64_t pos,
@@ -223,9 +292,29 @@ extern "C" uint8_t *ISO1FileReadCpp(CDrv *dv,const char *cur_dir,const char *nam
   return FsRawFileRead(dv,cur_dir,name,size,attr,FSt_ISO9660);
 }
 
+extern "C" bool ISO1CdCpp(const char *name,int64_t cur_dir_clus)
+{
+  auto *dv=CurrentTask()->cur_dv;
+  if (!dv || dv->fs_type!=FSt_ISO9660)
+    PrintErrCpp("Not ISO9660 Drv\n",0,nullptr,nullptr);
+  else if (ISO1FileFindCpp(dv,cur_dir_clus,name,nullptr,FUF_JUST_DIRS))
+    return true;
+  else {
+    const uint64_t arg=reinterpret_cast<uintptr_t>(name);
+    PrintCpp("%s ",1,&arg);
+    PrintErrCpp("File not found.\n",0,nullptr,nullptr);
+  }
+  return false;
+}
+
 bool ISO1FilesFind(CDrv &dv,uint64_t clus,const char *directory,const char *mask,
                    uint64_t flags,CDirEntry *&res)
 {
   CDiskLock lock(dv);
   return ISO1FilesFind(dv,clus,directory,mask,flags,nullptr,res,0);
+}
+
+extern "C" CDirEntry *ISO1FilesFindCpp(const char *mask,uint64_t flags,CDirEntry *parent)
+{
+  return FsRawFilesFind(mask,flags,parent,nullptr,FSt_ISO9660);
 }

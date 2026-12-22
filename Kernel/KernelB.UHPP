@@ -680,12 +680,14 @@ uint64_t FAT32FileWrite(CDrv &dv,const char *path,const uint8_t *data,
 bool FAT32MkDir(CDrv &dv,const char *path,int64_t entry_cnt=0,uint64_t parent=INVALID_CLUS);
 int64_t FAT32FilesDel(CDrv &dv,const char *cur_dir,const char *mask,
                       uint64_t flags,bool del_dir,bool print_msg,uint64_t *error=nullptr);
+enum class CISONameMode:uint8_t {None,Joliet,Primary};
+CISONameMode ISO1NameMode(const CDrv &dv);
+void ISO1SetNameMode(CDrv &dv,CISONameMode mode);
 inline bool ReadableFS(const CDrv &dv)
 {
   return dv.fs_type==FSt_REDSEA || dv.fs_type==FSt_FAT32 ||
-         (dv.fs_type==FSt_ISO9660 && (dv.file_system_info_sect>=16 ||
-          (BootAHCI() && dv.file_system_info_sect==-1)) &&
-          dv.root_clus>0 && dv.size>0);
+         (dv.fs_type==FSt_ISO9660 && dv.root_clus>0 && dv.size>0 &&
+          ISO1NameMode(dv)!=CISONameMode::None);
 }
 bool ISO1FileFind(const CDrv &dv,uint64_t dir,const char *name,
                   CRedSeaDirEntry &entry,uint64_t flags);
@@ -704,6 +706,7 @@ inline bool WritableFS(const CDrv &dv)
 inline bool FsMkDir(CDrv &dv,const char *path,int64_t entry_cnt=0);
 size_t Name2DirPrefix(const CDrv &dv, const char *path);
 extern "C" bool FAT32CdCpp(const char *name,int64_t cur_dir_clus);
+extern "C" bool ISO1CdCpp(const char *name,int64_t cur_dir_clus);
 extern "C" bool RedSeaCdCpp(const char *name,int64_t cur_dir_clus);
 bool FsIsDir(const CDrv &dv, const char *path);
 inline bool FileFindAttr(uint16_t attr,uint64_t flags)
