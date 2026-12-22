@@ -371,6 +371,20 @@ static bool ICMovRedundant(const uint8_t *a,const uint8_t *b,int n,uint16_t type
   return true;
 }
 
+void CCodeOut::MoveInstruction(const CCodeBytes &ins)
+{
+  // ICMov compares the last instruction even during branch sizing, when
+  // the indexed emitter has no output buffer to read back.
+  if (move_end==size && last_move.count==ins.count &&
+      ICMovRedundant(last_move.bytes,ins.bytes,ins.count,0)) {
+    EndMovePair();
+    return;
+  }
+  Instruction(ins);
+  last_move=ins;
+  move_end=size;
+}
+
 extern "C" void ICMovCpp(CIntermediateCodeABI &i,uint16_t t1,int64_t r1,int64_t d1,
                          uint16_t t2,int64_t r2,int64_t d2,int64_t rip)
 {

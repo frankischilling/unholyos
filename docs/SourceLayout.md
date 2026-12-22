@@ -8342,6 +8342,18 @@ The DVD comparisons use `TestBoot --back-lib-reference` and
 `--back-mov-reference`, with `--back-lib-module-reference` and
 `--back-mov-module-reference` for compiled modules.
 
+The indexed compiler also uses the `ICMov` byte comparison for adjacent
+64-bit register and displacement moves. `CCodeOut::MoveInstruction` keeps
+the last encoding during sizing and output. Labels, subroutine and catch
+entries, inline assembly and branch fixups end the pair. For example,
+after `p[1]*=5`, `p[1]>>=3` can use RAX directly. The corresponding
+`p[i]` sequence still reloads through the scaled index, as `ICMov`
+requires for `MDF_SIB`.
+
+`MovePairProbe.HC` checks results and instruction bytes in source and
+compiled code. Run `make test-register-allocation` for the boot and
+terminal paths or `TestBoot --move-update-reference` on the TempleOS DVD.
+
 `Compiler/BackA.UCPP` exports the eleven integer emitters from Terry A.
 Davis's `Compiler/BackA.HC`. The NASM entries in `BackA.asm` accept the
 packed `CICType` and a separate register and displacement per operand.
