@@ -798,7 +798,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (mode == "--file-templates") {
       for (const auto *name:{"Util1.HC","Util2.HC"})
         VerifyHostModuleMedia(media,fs::path("Demo/Templates")/name,name,"Demo/Templates");
-      for (const auto *name:{"FileExtensionProbe.HC","FileMaskRetryProbe.HC"})
+      for (const auto *name:{"FileExtensionProbe.HC","FileMaskHeapProbe.HC","FileMaskRetryProbe.HC"})
         VerifyHostModuleMedia(media,fs::path("Linux/Fixtures")/name,name,"Linux/Fixtures");
     }
     if (mode == "--language-templates") {

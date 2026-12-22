@@ -12,6 +12,18 @@ static void VerifyFileTemplates(CCharacterGraphicsTest &test)
   if (ext.find("File extension FFFF DONE")==ext.npos)
     throw std::runtime_error("File extension mismatch\n"+ext);
   std::cout<<"File extension FFFF DONE\n";
+  if (test.reference)
+    test.upload(fs::absolute("Linux/Fixtures/FileMaskHeapProbe.HC"),true);
+  else
+    test.cmd(R"(DocClear(,1);ExeFile("::/Linux/Fixtures/FileMaskHeapProbe.HC");)");
+  const auto heap=test.visible(test.wait([&](const auto &cells) {
+    const auto screen=test.visible(cells);
+    const auto start=screen.find("File mask heap ");
+    return start!=screen.npos && screen.find(" DONE",start)!=screen.npos;
+  },"Missing file mask heap result"));
+  if (heap.find("File mask heap FFFF DONE")==heap.npos)
+    throw std::runtime_error("File mask heap mismatch\n"+heap);
+  std::cout<<"File mask heap FFFF DONE\n";
   auto load_template=[&](unsigned number) {
     const auto id=std::to_string(number);
     const auto path="::/Demo/Templates/Util"+id+(test.reference ? ".HC.Z" : ".HC");
