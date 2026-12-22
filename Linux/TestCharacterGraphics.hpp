@@ -622,6 +622,19 @@ struct CCharacterGraphicsTest
     return result;
   }
 
+  // DocRecalc marks the cursor in gr.text_base after drawing the text.
+  // visible() adds a newline after each row of 80 cells.
+  static bool cursor_after_prompt(const Cells &cells,std::string_view text,
+                                  std::string_view result,std::string_view prompt)
+  {
+    constexpr uint32_t DOCET_BLINK=0x10000000;
+    auto pos=text.rfind(result);
+    if (pos==text.npos || (pos=text.find(prompt,pos+result.size()))==text.npos)
+      return false;
+    pos+=prompt.size();
+    return pos<text.size() && pos%81<80 && (cells[pos/81*80+pos%81]&DOCET_BLINK);
+  }
+
   Cells wait(auto predicate, const char *message, unsigned attempts = 180) {
     Cells cells{};
     for (unsigned i = 0; i < attempts; i++) {
@@ -1098,6 +1111,7 @@ struct CCharacterGraphicsTest
                    bool optional_tour=false);
   void RunDesktop(std::string_view initial_prompt="T:/Home>");
   void RunDebuggerSession(bool demo=false, unsigned crash_cpus=0);
+  void RunNativeSourceMap();
   void RunTourHelp();
   void RunTourBasics();
   void PrepareTourPrograms();

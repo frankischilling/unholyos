@@ -1517,7 +1517,9 @@ inline void CCharacterGraphicsTest::RunDocWidgetContent()
   wait_text("Place Anchor");
   wait_text("Wizard %d literal");
   key("spc");
-  wait_text("Wiz type 1");
+  wait([&](const Cells &cells) {
+    return cursor_after_prompt(cells,visible(cells),"Wiz type 1",prompt);
+  },"Link type selection did not return to the prompt");
   enter_setup("ctrl_L_footer=wf;");
   enter_setup("wp=wq=TRUE;wh=wf;wok=GetLink(LK_FILE,&wt,&wl,&wp,&wq,&wh);");
   wait_text("Tag Text      :");

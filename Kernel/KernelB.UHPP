@@ -226,6 +226,7 @@ extern "C" char *StrPrintBuf(char *buf, size_t size, const char *fmt, int64_t ar
 bool StrPrintNoArgs(char *text);
 char *StrPrintFunSegBuf(char *buf,size_t size,uintptr_t addr,int64_t field_len,unsigned flags);
 char *StrPrintFunSeg(uintptr_t addr,int64_t field_len,unsigned flags);
+extern "C" uint64_t HashStrCpp(const char *name);
 const CHashSrcSym *SourceSymbol(const CHash *entry,bool by_address);
 const CHashSrcSym *HashSourceSymbol(const CHash *entry);
 extern CBGR48 *gr_palette_std;
@@ -826,6 +827,7 @@ void ResidentDriveClear(char letter);
 void DrvResidentClear(CDrv &dv);
 
 void HashRemove(CHash *entry, CHashTable *table);
+extern "C" bool HashCodeSize(const CHash &entry,uint64_t &size);
 extern "C" int64_t HashEntrySizeCpp(const CHash &entry);
 void ClassMemberLstDel(CHashClass *cls);
 

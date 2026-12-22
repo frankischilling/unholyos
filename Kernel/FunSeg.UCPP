@@ -336,6 +336,20 @@ static char *ExportSourceFile(const CNativeSourceRows &map,
   return file;
 }
 
+// Reading a function's line table must leave the companion export's
+// use_cnt alone. HashFind increments it on every successful lookup.
+static const CHashExport *SourceExport(const char *name)
+{
+  const auto hash=HashStrCpp(name);
+  for (auto *t=CurrentTask()->hash_table;t;t=t->next)
+    for (auto *h=t->body[hash&t->mask];h;h=h->next)
+      if ((h->type&HTT_EXPORT_SYS_SYM) &&
+          !StrCmpCpp(reinterpret_cast<const uint8_t *>(h->str),
+                     reinterpret_cast<const uint8_t *>(name)))
+        return reinterpret_cast<const CHashExport *>(h);
+  return nullptr;
+}
+
 const CHashSrcSym *SourceSymbol(const CHash *entry,bool by_address)
 {
   if (!entry || !(entry->type & HTG_SRC_SYM))
@@ -351,9 +365,7 @@ const CHashSrcSym *SourceSymbol(const CHash *entry,bool by_address)
       return sym;
   } else if (!by_address || !sym->src_link)
     return sym;
-  const auto *exported = reinterpret_cast<const CHashExport *>(
-      HashFind(sym->import_name ? sym->import_name : entry->str,
-               CurrentTask()->hash_table,HTT_EXPORT_SYS_SYM));
+  const auto *exported=SourceExport(sym->import_name?sym->import_name:entry->str);
   // A HolyC definition can share its entry point with a native adapter.
   // Keep the named link, but use the adapter's map for its instructions.
   if (exported && exported->val==reinterpret_cast<uintptr_t>(fun.exe_addr) &&

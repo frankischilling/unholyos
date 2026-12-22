@@ -898,6 +898,7 @@ import native _Z6StrNewPKcP9CHeapCtrl __unholyos_sysv.StrNew
 import native _Z7CmpCallR9CCmpStatePKhRm __unholyos_sysv.CmpCall
 import native _Z7DocPutSR4CDocPKcmPK15CDocReadContext __unholyos_sysv.DocPutS
 import native _Z7HashAddP5CHashP10CHashTable __unholyos_sysv.HashAdd
+import native HashCodeSize __unholyos_sysv.HashCodeSize
 import native _Z7HashDelP5CHash __unholyos_sysv.HashDel
 import native _Z8HashFindPKcP10CHashTablejm __unholyos_sysv.HashFind
 import native _Z11QSortNativePvlmPFlPKvS1_E __unholyos_sysv.QSortNative
