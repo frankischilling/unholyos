@@ -797,8 +797,10 @@ inline void CCharacterGraphicsTest::RunPrograms()
   if (desktop == CDesktopTest::SpriteText) {
     if (reference)
       upload(fs::absolute("Linux/Fixtures/SpriteTextProbe.HC"), true);
-    else
+    else {
+      CheckTextProbes(boot,{&composite_probe,1});
       cmd(R"hc(ExeFile2("::/SpriteTextProbe.HC");0;)hc");
+    }
     const auto result = visible(wait_text("GRTEXT "));
     Check(result.find("GRTEXT FF 8 20480") != std::string::npos,
           ("Sprite text ABI or return values differ from TempleOS\n" + result)

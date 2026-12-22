@@ -1051,6 +1051,39 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:OutPointer","Kernel/StrPrint.UCPP");
   verify_source("MN:DbgWaitForMouse","Kernel/KDbg.UCPP");
   verify_source("MN:GrOverlayWord","Adam/Gr/GrScrn.UCPP");
+  auto graphics_source=[&](const std::string &name,const std::string &base) {
+    verify_source("MN:"+name,base+".HC");
+    verify_source("MN:"+name+"Cpp",base+".UCPP");
+    verify_source("MN:"+name+"HC",base+".asm");
+  };
+  for (const char *name:{"GrFillPoly3","GrRectB","GrRect3","GrBorder",
+                         "GrArrow3","GrTextBox3","GrTextDiamond3","Gr3Mesh",
+                         "DrawStdMs","DrawWaitMs","GRScrnCaptureRead","GRScrnCaptureWrite"})
+    graphics_source(name,"Adam/Gr/GrComposites");
+  for (const char *name:{"GrClamp","GrPlot","GrFloodFill","GrFillCircle",
+                         "GrPlot3B","GrPlot3","GrLine","GrCircle",
+                         "GrEllipse","GrRegPoly","Gr2Bezier","Gr3Bezier",
+                         "Gr2BSpline","Gr3BSpline","GrLine3","GrPutChar3",
+                         "GrPrint3","GrVPrint3","GrEllipse3","GrCircle3",
+                         "GrRegPoly3","GrFloodFill3","GrBlot3","Gr2Bezier3",
+                         "Gr3Bezier3","Gr2BSpline3","Gr3BSpline3","GrFillTri0"})
+    graphics_source(name,"Adam/Gr/GrPrimatives");
+  for (const char *name:{"GrPlot0","GrPeek0","GrPutChar","GrPrint",
+                         "GrVPrint","GrRect","GrHLine","GrVLine"})
+    graphics_source(name,"Adam/Gr/GrBitMap");
+  for (const char *name:{"Line","DCSymmetry3Set","DCReflect","Circle",
+                         "Ellipse","RegPoly","Bezier2","Bezier3",
+                         "BSpline2","BSpline3"})
+    graphics_source(name,"Adam/Gr/GrMath");
+  test.enter_setup(R"(Ed("MN:GrTextBox3");)");
+  test.wait_text("Bool GrTextBox3(CDC *dc=gr.dc");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("MN:GrTextBox3Cpp");)");
+  test.wait_text("bool GrTextBox3Cpp(CDC *dc, int64_t x1");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("MN:GrTextBox3HC");)");
+  test.wait_text("HOLYC_CPP GrTextBox3HC,GrTextBox3Cpp,6,1");
+  test.key("shift-esc");
   test.enter_setup(R"(Ed("MN:SrcLineNum");)");
   test.wait_text("I64 SrcLineNum(U8 *addr,I64 cnt=1)");
   test.key("shift-esc");

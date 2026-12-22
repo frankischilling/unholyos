@@ -1,5 +1,11 @@
 #pragma once
 
+constexpr std::string_view composite_exceptions[]{
+    "OutMem","OutMem","OutMem","OutMem","OutMem","OutMem","OutMem","OutMem","OutMem"};
+constexpr CTextProbe composite_probe{
+    "gr-composite","/GrCompositeProbe.HC","/GrCompositeProbe.BIN.Z",
+    "Composite heap ","DONE","Composite heap FFF DONE\n",composite_exceptions,true};
+
 inline void CCharacterGraphicsTest::RunSpriteDrawing()
 {
   cmd("WinMax;AutoComplete(0);DocClear(,1);gr.fp_draw_ms=NULL;");

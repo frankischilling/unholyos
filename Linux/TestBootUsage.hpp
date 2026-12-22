@@ -603,6 +603,7 @@ static void PrintBootUsage(const char *program)
             << " --sprite-mesh[-reference] qemu image.iso [capture-dir]\n"
             << " --sprite-curves[-reference] qemu image.iso [capture-dir]\n"
             << " --sprite-text[-reference] qemu image.iso [capture-dir]\n"
+            << " --gr-composite[-reference] qemu image.iso [capture-dir]\n"
             << " --sprite-geometry[-reference] qemu image.iso [capture-dir]\n"
             << " --sprite-interpolation[-reference] qemu image.iso [capture-dir]\n"
             << " --doc-sprite-hit[-reference] qemu image.iso [capture-dir]\n"

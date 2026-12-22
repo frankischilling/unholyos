@@ -575,7 +575,7 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "DbgCpp\tKernel/KDbg.asm,115",
                            "PanicCpp\tKernel/KDbg.asm,117",
                            "SYS_KERNEL\tKernel/KStart16.asm,26",
-                           "_MEMCPY\tKernel/KUtils.asm,1251",
+                           "_MEMCPY\tKernel/KUtils.asm,1124",
                            "JOB_DONE\tKernel/Job.UCPP,299",
                            "JOB_CONT\tKernel/Job.UCPP,299",
                            "JOB_EXIT\tKernel/Job.UCPP,299",
@@ -1378,6 +1378,18 @@ static void VerifyDocLinks(const CFiles &dvd)
                          "PutSrcLink","E","Man"})
     adapter_source(name,"Kernel/FunSeg");
   adapter_source("SrcEdLink","Kernel/FunSeg",true);
+  for (const char *name:{"GrPlot0","GrPeek0","GrPutChar","GrPrint","GrVPrint",
+                         "GrRect","GrHLine","GrVLine"})
+    adapter_source(name,"Adam/Gr/GrBitMap");
+  for (const char *name:{"Line","Circle","Ellipse","RegPoly","DCSymmetry3Set","DCReflect"})
+    adapter_source(name,"Adam/Gr/GrMath");
+  for (const char *name:{"GrLine3","GrLineFat3","GrPrint3","GrVPrint3","GrEllipse3",
+                         "GrRegPoly3","GrFillTri0"})
+    adapter_source(name,"Adam/Gr/GrPrimatives");
+  for (const char *name:{"GrFillPoly3","GrRectB","GrRect3","GrBorder","GrArrow3",
+                         "GrTextBox3","GrTextDiamond3","Gr3Mesh","DrawStdMs","DrawWaitMs",
+                         "GRScrnCaptureRead","GRScrnCaptureWrite"})
+    adapter_source(name,"Adam/Gr/GrComposites");
   for (const char *name:{"DbgWaitForMouse","OutPointer","GrOverlayWord"}) {
     auto *path=lookup(name);
     Require(path,"Missing function with an inline attribute: "+std::string(name));

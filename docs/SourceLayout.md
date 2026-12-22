@@ -471,7 +471,7 @@ sizes in `Adam/Opt/Boot/BootDVD.HC::BOOT_HIGH_LOC_DVD`.
 To keep that boundary, selected fixed-argument wrappers in `KUtils.asm`
 share the last five register pops and the return instruction. Each direct
 call still returns into its own wrapper. A jump selects the return for
-zero through eight arguments. Byte results enter three bytes earlier
+zero through twelve arguments. Byte results enter three bytes earlier
 to clear the high bits of RAX. Each path restores RSP from RBP, pops
 R11, R10, RDI, RSI and RBP and removes eight bytes per argument. The
 curve and device context wrappers from `Bezier2` through `GRScrnCaptureWrite`
@@ -495,9 +495,15 @@ bits of the C++ Boolean result before returning to HolyC.
 `Kernel/Mem/MemPag.asm`, `Kernel/Sched.asm`, `Adam/DolDoc/DocLink.asm`
 and `Adam/DolDoc/DocTerm.asm` use them for fixed-argument `HOLYC_CPP`
 entries. Each C++ call stays inside its named HolyC adapter.
-`Kernel/KInts.asm`, `Kernel/KLoad.asm` and `Adam/Gr/GrPrimatives.asm`
-share those frames for fixed calls with up to eight arguments. The
-interrupt handlers and the nine-argument `GrLineFat3` keep their own frames.
+`Kernel/KInts.asm` and `Kernel/KLoad.asm` use the same helpers for fixed
+calls. Interrupt handlers keep their own frames. In `Adam/Gr/` the
+adapters in `GrMath.asm`, `GrBitMap.asm`, `GrPrimatives.asm` and
+`GrComposites.asm` follow their HolyC source files. For long calls such
+as `GrLineFat3`, `GrArrow3`, `Ellipse` and `RegPoly`, the entry helper
+loads the first six arguments into registers. It pushes the rest in
+reverse order, padding above them when the count is odd. The seventh
+word therefore sits next to the C++ return address. The fixed returns
+discard 72, 80, 88 and 96 bytes for those four routines.
 `TaskValidate` and the common print calls from `StrPrint` through
 `PrintWarn` keep inline frames.
 The entry helper removes its own return address
@@ -2815,7 +2821,7 @@ seven private helpers. Seven entries keep the compiled body as a fallback
 for the native point, line, fill and bitmap adapters. A later startup
 failure restores those saved addresses and the original function entries.
 
-`GrPrimatives.asm` supplies the private HolyC stack adapters.
+`GrPrimatives.asm` supplies the public and private HolyC stack adapters.
 `DCClipLine` passes both margins to `GrClamp` before converting window
 coordinates. `GrFillSemiCircle` accepts the eight cap selectors that
 `GrLineFat3` uses in the two directions. `GrLinePlot` sets the depth
@@ -2860,11 +2866,21 @@ Adam binds the five text routines in `GrBitMap.HC` before compiling
 `GrPrimatives.HC`, including the private `GrPutS` and `GrVPutS` helpers.
 It binds the transformed versions before compiling `GrComposites.HC`.
 The loader checks the declared argument count, ellipsis flag and stack
-cleanup convention. The four variadic print entries in `Kernel/KUtils.asm`
-pass the argument count and a pointer to the trailing slots to C++.
+cleanup convention. The two variadic print entries in `GrBitMap.asm` and
+the two in `GrPrimatives.asm` pass the argument count and a pointer to
+the trailing slots to C++. For the 3D calls, `GR_PRINT` passes that
+pointer on the stack after the six register arguments.
 Their callers remove the entire argument list. Fixed-argument entries
 remove their own slots. The compiled bodies remain available for source
 lookup, and failed startup restores the previous function addresses.
+
+`GrPrint3` and `GrVPrint3` format the input before the transform callback.
+After the callback they pass the result through `GrPrint` or `GrVPrint`
+with `"%s"`, as in Terry A. Davis's `Adam/Gr/GrPrimatives.HC`.
+`GrTextBox3` and `GrTextDiamond3` also use `GrPrint`. This preserves the
+input if the first glyph overwrites the text on the destination bitmap.
+`StrPrintBuf` copies a plain `%s` without scanning flags. It still uses
+the same allocator and buffer growth rules.
 
 `PressAKey` in `Kernel/StrB.UCPP` prints the blinking prompt and
 reads a nonzero character without echo, as in `StrB.HC`.
@@ -4488,6 +4504,14 @@ caller's color and skips triangles whose indices fall outside the vertex
 array. The reference assumes valid indices. The compiler publishes the
 mesh records and their zero-length payload fields from `Gr.HH`, along
 with the `I64` size table from `SpriteNew.HC`.
+
+`Gr3Mesh` uses the current data heap at each allocation. A transform
+callback can change that heap before the reflected pass. Both passes
+request storage even for zero vertices. An empty heap raises `OutMem`.
+[GrCompositeProbe.HC](../Linux/Fixtures/GrCompositeProbe.HC) checks
+these allocations, the order of text formatting and transformation,
+and overlapping text and bitmap memory. The sprite text test runs
+the probe both from source and as a loaded module.
 
 `Sprite3B` applies its temporary translation and restores the caller's
 context. `Sprite3` dispatches packed circles, ellipses, regular polygons,

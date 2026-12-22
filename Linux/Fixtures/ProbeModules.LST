@@ -97,3 +97,4 @@ PrintBufProbe
 SortEntryProbe
 SegEntryProbe
 SegPrintProbe
+GrCompositeProbe
