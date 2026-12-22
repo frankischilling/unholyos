@@ -3635,17 +3635,33 @@ caller. `MenuNew` reads the whole list. `MenuDelSub` frees the selected
 entry and its children, leaving its siblings intact. The adapters in
 `Adam/Menu.asm` also expose `MenuTask`, `MenuEntryWidth` and `DrawMenu`
 to HolyC. Menu files still use lexical includes.
+
+As in Terry A. Davis's `Adam/Menu.HC`, the parser uses `Lex` and
+`Compiler/PrsExp.HC::LexExpressionI64` for each supplied argument.
+`MenuNew` keeps its compiler control off the task queue. A callback in a
+menu expression or a `#exe` block therefore sees the caller's compiler
+in `Fs->last_cc`, even when the callback creates another menu.
+`Linux/Fixtures/MenuArgProbe.HC` checks the queue during evaluation,
+the order of nested calls, fractional and 64-bit values, omitted fields
+and the next token after a single command.
+
 The kernel owns the menu records. `CMenu` and
 `CMenuEntry` keep the reference record layouts and `CTask.cur_menu`
 points to the top of the menu stack. A throw while evaluating a menu
-argument keeps its original tag, including zero. `MenuParseCpp` reports
-that a throw occurred and leaves the tag in `Fs->except_ch`.
+argument keeps its original tag, including zero. The private compiler
+entry `MenuParseCpp` takes the compiler control, target task, first entry
+slot and single-entry flag. Its return value reports success. The kernel
+and compiler module must be rebuilt together for this signature.
+`Adam/MenuParse.asm` places the four arguments on the HolyC side of
+one exception handler for the parse. On failure, the compiler unwinds
+unfinished stream and code queues. The kernel frees the partial menu
+and propagates the original exception from `Fs->except_ch`.
 `ZeroTagProbe.HC` checks `MenuNew` and `MenuNewSub` and then parses a
 valid command. Menu syntax errors throw the `Compiler` exception.
 `LexExceptReport` follows the source-position report
 in `Compiler/CExcept.HC`. It prints the token, file link and source line,
-and passes the location to `FixSet` even during boot. `MenuNew` reports before
-freeing the lexer context and raises the exception after cleanup.
+and passes the location to `FixSet` even during boot. The linked
+`LexExcept` path records the location before `MenuNew` frees the lexer context.
 If loading Adam fails, the debugger keeps this one link. The rollback
 report excludes its allocation from the private source table totals.
 The malformed `TaskRep.HC` test checks the retained filename and line as

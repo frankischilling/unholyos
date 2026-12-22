@@ -167,6 +167,6 @@ DocTreeWriteJoin	Kernel/KUtils.asm	HOLYC_CPP DocTreeWriteJoinHC,DocTreeWriteCpp,
 DocTreeAppendJoin	Kernel/KUtils.asm	HOLYC_CPP DocTreeAppendJoinHC,DocTreeAppendCpp,6
 StrPrint	Kernel/KUtils.asm	HOLYC_PRINT StrPrintHC,StrPrintJoin,2
 Date2ISO1	Kernel/BlkDev/FileSysISO.UHPP	inline void Date2ISO1(
-MenuNewSub	Adam/MenuParse.UCPP	static bool MenuNewSub(CCmpState &state,
+MenuNewSub	Adam/MenuParse.UCPP	static void MenuNewSub(CCmpCtrl &cc,
 FMRebuildDoc	Adam/ABlkDev/FileMgr.UCPP	static void FMRebuildDoc(CDoc *&doc,
 WinMgrTask	Adam/WinMgr.asm	WinMgrTaskEntry:

@@ -236,6 +236,7 @@ static void PrintBootUsage(const char *program)
             << " --utility-commands[-reference] qemu image.iso [capture-dir]\n"
             << " --doc-bin-commands[-reference] qemu image.iso [capture-dir]\n"
             << " --menu-commands[-reference] qemu image.iso [capture-dir]\n"
+            << " --menu-arguments[-reference] qemu image.iso [capture-dir]\n"
             << " --menu-diagnostic[-reference] qemu image.iso [capture-dir]\n"
             << " --compiler-diagnostic[-reference] qemu image.iso [capture-dir]\n"
             << " --extern-import-option[-reference] qemu image.iso [capture-dir]\n"

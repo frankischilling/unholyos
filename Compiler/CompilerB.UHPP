@@ -151,6 +151,7 @@ void PrsAsmBlkLinked(CCmpCtrl &cc,int64_t flags,const CCmpCaller &caller);
 void AOTLocalsResolveLinked(CCmpCtrl &cc,const CCmpCaller &caller);
 void AOTGlblsResolveLinked(CCmpCtrl &cc,CAOTABI &aot,const CCmpCaller &caller);
 extern "C" CAOTABI *CmpJoinCpp(CCmpCtrl &cc,int64_t flags,const char *map_name,uint8_t drv);
+void CmpStreamAbort(CCmpCtrl &cc,CLexHashTableContext *outer);
 CAOTABI *CmpJoinLinked(CCmpCtrl &cc,int64_t flags,const char *map_name,
                        uint8_t mapfile_drv_let,const CCmpCaller &caller);
 extern "C" uint8_t PrsStmtCpp(CCmpCtrl &cc,int64_t tries=0,CCodeMisc *stop=nullptr,

@@ -992,6 +992,8 @@ static const CTextProbe *SingleFileProbe(std::string_view mode)
        "Doc bin commands 3FF DONE\n",{},true,"B:/DocBinCommands.HC"},
       {"menu-commands","/MenuCommands.HC","","Menu commands ","DONE",
        "Menu commands 1FF DONE\n",{},true,"B:/MenuCommands.HC"},
+      {"menu-arguments","/MenuArgProbe.HC","","Menu arguments ","DONE",
+       "Menu arguments 1FF DONE\n",{},true,"B:/MenuArgProbe.HC"},
       {"redsea-boot","/RedSeaBootProbe.HC","","RedSea boot ","DONE",
        "RedSea boot 3F DONE\n",{},true,"B:/RedSeaBootProbe.HC"}};
   if (!mode.starts_with("--"))
