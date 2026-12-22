@@ -1035,8 +1035,31 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:ArcDetermineCompressionType","Doc/Source/Kernel/Compress.HC.Z");
   for (const char *name:{"QSort2a","QSort2b"})
     verify_source(std::string("MN:")+name,"Doc/Source/Kernel/QSort.HC.Z");
-  for (const char *name:{"HasLower","HashFunSegFind","FunSegCacheAdd","FunSegCacheFind","StrPrintFunSeg"})
+  for (const char *name:{"HasLower","HashFunSegFind","FunSegFind","FunSegCacheAdd",
+                         "FunSegCacheFind","StrPrintFunSeg","SrcLineNum","SrcFileName",
+                         "SrcEdLink","PutSrcLink","E","Man"}) {
     verify_source(std::string("MN:")+name,"Doc/Source/Kernel/FunSeg.HC.Z");
+    if (std::string_view(name)!="SrcEdLink")
+      verify_source(std::string("MN:")+name+"Cpp","Kernel/FunSeg.UCPP");
+    verify_source(std::string("MN:")+name+"HC","Kernel/FunSeg.asm");
+  }
+  for (const char *name:{"FunSourceRange","StrPrintFunSegBuf","LineFromMap",
+                         "HasMappedSource","ExportSourceRows","ExportSourceRow",
+                         "ExportSourceFile","SourceSymbol","HashSourceSymbol",
+                         "SourceMapAddress","SourceString","SrcLocation"})
+    verify_source(std::string("MN:")+name,"Kernel/FunSeg.UCPP");
+  verify_source("MN:OutPointer","Kernel/StrPrint.UCPP");
+  verify_source("MN:DbgWaitForMouse","Kernel/KDbg.UCPP");
+  verify_source("MN:GrOverlayWord","Adam/Gr/GrScrn.UCPP");
+  test.enter_setup(R"(Ed("MN:SrcLineNum");)");
+  test.wait_text("I64 SrcLineNum(U8 *addr,I64 cnt=1)");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("MN:SrcLineNumCpp");)");
+  test.wait_text("int64_t SrcLineNumCpp(uintptr_t addr,int64_t count)");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("MN:SrcLineNumHC");)");
+  test.wait_text("HOLYC_CPP SrcLineNumHC,SrcLineNumCpp,2");
+  test.key("shift-esc");
   test.enter_setup(R"(Ed("MN:CopyTree2");)");
   test.wait_text("I64 CopyTree2(CDirEntry *tmpde");
   test.key("shift-esc");

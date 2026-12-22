@@ -428,9 +428,16 @@ static void VerifyDocLinks(const CFiles &dvd)
   check("Doc/Source/Kernel/QSort.HC,55","QSort2b");
   check("Doc/Source/Kernel/FunSeg.HC,1","HasLower");
   check("Doc/Source/Kernel/FunSeg.HC,10","HashFunSegFind");
+  check("Doc/Source/Kernel/FunSeg.HC,54","FunSegFind");
   check("Doc/Source/Kernel/FunSeg.HC,92","FunSegCacheAdd");
   check("Doc/Source/Kernel/FunSeg.HC,114","FunSegCacheFind");
   check("Doc/Source/Kernel/FunSeg.HC,134","StrPrintFunSeg");
+  check("Doc/Source/Kernel/FunSeg.HC,206","SrcLineNum");
+  check("Doc/Source/Kernel/FunSeg.HC,261","SrcFileName");
+  check("Doc/Source/Kernel/FunSeg.HC,300","SrcEdLink");
+  check("Doc/Source/Kernel/FunSeg.HC,317","PutSrcLink");
+  check("Doc/Source/Kernel/FunSeg.HC,332","Bool E(");
+  check("Doc/Source/Kernel/FunSeg.HC,346","Bool Man(");
   check("Doc/Source/Kernel/BlkDev/DskCDDVD.HC,1","ISOInit");
   check("Doc/Source/Kernel/BlkDev/FileSysRedSea.HC,58","RedSeaInit");
   check("Doc/Source/Kernel/BlkDev/FileSysFAT.HC,22","FAT32Init");
@@ -568,7 +575,7 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "DbgCpp\tKernel/KDbg.asm,115",
                            "PanicCpp\tKernel/KDbg.asm,117",
                            "SYS_KERNEL\tKernel/KStart16.asm,26",
-                           "_MEMCPY\tKernel/KUtils.asm,1262",
+                           "_MEMCPY\tKernel/KUtils.asm,1251",
                            "JOB_DONE\tKernel/Job.UCPP,299",
                            "JOB_CONT\tKernel/Job.UCPP,299",
                            "JOB_EXIT\tKernel/Job.UCPP,299",
@@ -1366,8 +1373,17 @@ static void VerifyDocLinks(const CFiles &dvd)
   adapter_source("ArcDetermineCompressionType","Kernel/Compress");
   for (const char *name:{"QSort2a","QSort2b"})
     adapter_source(name,"Kernel/QSort");
-  for (const char *name:{"HasLower","HashFunSegFind","FunSegCacheAdd","FunSegCacheFind","StrPrintFunSeg"})
+  for (const char *name:{"HasLower","HashFunSegFind","FunSegFind","FunSegCacheAdd",
+                         "FunSegCacheFind","StrPrintFunSeg","SrcLineNum","SrcFileName",
+                         "PutSrcLink","E","Man"})
     adapter_source(name,"Kernel/FunSeg");
+  adapter_source("SrcEdLink","Kernel/FunSeg",true);
+  for (const char *name:{"DbgWaitForMouse","OutPointer","GrOverlayWord"}) {
+    auto *path=lookup(name);
+    Require(path,"Missing function with an inline attribute: "+std::string(name));
+    const std::string_view row(path);
+    check(std::string(row.substr(0,row.find('\n'))),"void "+std::string(name)+"(");
+  }
   std::istringstream help(text("Doc/Source/Topics.DD"));
   std::string row;
   while (std::getline(help,row)) {

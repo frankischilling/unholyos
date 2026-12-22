@@ -148,8 +148,6 @@ GLOBAL GodDoodleSpriteHC,GodDoodleHC,GodDoodleDrawHC,GodDoodleRunHC
 GLOBAL HashEntriesCompareHC,HashEntriesCompare2HC,HashEntriesCompare3HC
 GLOBAL HelpIndexCntHC,HelpIndexStrHC
 GLOBAL WhoHC,HashDepthRepHC,DocHelpIdxHC,PopUpHelpIndexHC,MapFileLoadHC
-GLOBAL FunSegFindHC,SrcLineNumHC,SrcFileNameHC,SrcEdLinkHC
-GLOBAL EHC,ManHC
 GLOBAL RegCacheHC,RegInitHC
 GLOBAL RegDftHC,RegExeHC,RegWriteHC,RegCntHC,RegAppendHC
 GLOBAL OneTimePopUpHC,RegOneTimePopUpHC
@@ -193,7 +191,7 @@ GLOBAL FirstDayOfMonHC,LastDayOfMonHC,FirstDayOfYearHC,LastDayOfYearHC
 GLOBAL DocTermNewHC,DocGetKeyHC,DocScanLineHC
 GLOBAL TextCharHC,TextLenStrHC,TextLenAttrStrHC,TextLenAttrHC,TextPrintHC
 GLOBAL TextRectHC,TextBorderHC,WinZBufUpdateHC
-GLOBAL RawHC,RawPutCharHC,VGAFlushHC,DbgModeHC,IsDbgModeHC,PutFileLinkHC,PutSrcLinkHC
+GLOBAL RawHC,RawPutCharHC,VGAFlushHC,DbgModeHC,IsDbgModeHC,PutFileLinkHC
 GLOBAL PCIRepHC,MemBIOSRepHC,MemPageRepHC
 EXTERN PCIRep,MemBIOSRep,MemPageRep
 GLOBAL SysTimerReadHC,tSHC,TimeCalHC,BusyHC,SleepHC,Ona2FreqHC,Freq2OnaHC,SndHC
@@ -462,7 +460,6 @@ EXTERN GodDoodleSpriteCpp,GodDoodleCpp,GodDoodleDrawCpp,GodDoodleRunCpp
 EXTERN HashEntriesCompare,HashEntriesCompare2,HashEntriesCompare3
 EXTERN HelpIndexCnt,HelpIndexStr
 EXTERN WhoCpp,HashDepthRepCpp,DocHelpIdxCpp,PopUpHelpIndexCpp,MapFileLoadCpp
-EXTERN FunSegFindCpp,SrcLineNumCpp,SrcFileNameCpp,SrcEdLink
 EXTERN RegCacheCpp,RegInitCpp
 EXTERN RegDftCpp,RegExeCpp,RegWriteCpp,RegCntCpp,RegAppendCpp
 EXTERN InsRegCpp,InsReregCpp,InsUnregCpp
@@ -506,8 +503,7 @@ EXTERN FirstDayOfMonCpp,LastDayOfMonCpp,FirstDayOfYearCpp,LastDayOfYearCpp
 EXTERN DocTermNewCpp,DocGetKeyCpp,DocScanLineCpp
 EXTERN TextCharCpp,TextLenStrCpp,TextLenAttrStrCpp,TextLenAttrCpp,TextPrintCpp
 EXTERN TextRectCpp,TextBorderCpp,WinZBufUpdateCpp
-EXTERN RawCpp,RawPutChar,VGAFlush,DbgModeCpp,IsDbgModeCpp,PutFileLinkCpp,PutSrcLinkCpp
-EXTERN ECpp,ManCpp
+EXTERN RawCpp,RawPutChar,VGAFlush,DbgModeCpp,IsDbgModeCpp,PutFileLinkCpp
 EXTERN SysTimerRead,tSCpp,TimeCal,BusyCpp,SleepCpp,Ona2FreqCpp,Freq2OnaCpp,SndCpp
 EXTERN EndianU16Cpp,EndianU32Cpp,EndianI64Cpp
 EXTERN PortNopCpp,BCntCpp,HPET,SysDbgCpp,IsSysDbgCpp
@@ -1188,13 +1184,6 @@ HOLYC_CPP IsMuteHC,IsMuteCpp,0
 HOLYC_CPP SilentHC,SilentCpp,1
 HOLYC_CPP IsSilentHC,IsSilentCpp,0
 HOLYC_CPP PutFileLinkHC,PutFileLinkCpp,4
-HOLYC_CPP FunSegFindHC,FunSegFindCpp,2
-HOLYC_CPP SrcLineNumHC,SrcLineNumCpp,2
-HOLYC_CPP SrcFileNameHC,SrcFileNameCpp,3
-HOLYC_CPP SrcEdLinkHC,SrcEdLink,3
-HOLYC_CPP PutSrcLinkHC,PutSrcLinkCpp,3
-HOLYC_CPP EHC,ECpp,3,1
-HOLYC_CPP ManHC,ManCpp,2,1
 HOLYC_CPP OneTimePopUpHC,OneTimePopUpCpp,3
 HOLYC_CPP RegOneTimePopUpHC,RegOneTimePopUpCpp,2
 HOLYC_CPP InsRegHC,InsRegCpp,2

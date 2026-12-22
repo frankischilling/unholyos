@@ -708,6 +708,23 @@ static void OutChars(CPrintOut &out, uint64_t value, CPrintFmt fmt, bool upper)
     OutStr(out, text, fmt);
 }
 
+static __attribute__((noinline)) void OutPointer(CPrintOut &out,uint64_t addr,
+                                                 CPrintFmt fmt,bool link)
+{
+  char tmp_buf[TMP_BUF_LEN],tmp_buf2[TMP_BUF_LEN*2];
+  auto *name=StrPrintFunSegBuf(tmp_buf,sizeof(tmp_buf),addr,fmt.width,fmt.flags);
+  auto *text=name;
+  if (link) {
+    const uint64_t args[]{reinterpret_cast<uintptr_t>(name),addr};
+    text=StrPrintBuf(tmp_buf2,sizeof(tmp_buf2),"$LK,\"%s\",A=\"AD:0x%X\"$",2,args);
+  }
+  OutStr(out,text,fmt);
+  if (text!=name && text!=tmp_buf2)
+    Free(text);
+  if (name!=tmp_buf)
+    Free(name);
+}
+
 static void OutFormatted(CPrintOut &out, char kind, CPrintFmt fmt,
                          CPrintArgs &args, bool buffer)
 {
@@ -752,18 +769,9 @@ static void OutFormatted(CPrintOut &out, char kind, CPrintFmt fmt,
     break;
   }
   case 'p':
-  case 'P': {
-    uint64_t addr = args.Take();
-    allocated=StrPrintFunSeg(addr,fmt.width,fmt.flags);
-    if (allocated && kind=='P' && (buffer || !IsRawCpp())) {
-      const uint64_t link_args[]{reinterpret_cast<uintptr_t>(allocated),addr};
-      auto *link=MStrPrintCpp("$LK,\"%s\",A=\"AD:0x%X\"$",2,link_args);
-      Free(allocated);
-      allocated=link;
-    }
-    text = allocated;
-    break;
-  }
+  case 'P':
+    OutPointer(out,args.Take(),fmt,kind=='P' && (buffer || !IsRawCpp()));
+    return;
   case 'q':
   case 'Q': {
     auto *src = reinterpret_cast<const char *>(args.Take());

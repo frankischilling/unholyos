@@ -10814,19 +10814,34 @@ the given count. `SrcLineNum` advances through gaps to the next mapped
 line and then tests the count against that address. A zero count can
 therefore yield a line number and no filename. `SourceRangeProbe.HC`
 checks these bounds, duplicate addresses, a filename with a comma and
-the fallback to a source link when a function has no line table.
+the fallback to a source link when a function has no line table. In that
+case `SrcLineNum` copies the link twice and uses `StrLastRem` to extract
+the number after the last comma. `SrcEdLink` copies the result into the
+requested task's heap even when the caller uses the default task.
 
-`FunSegFind`
-searches the current task's symbol tables in normal mode. In debugger
-mode it searches each active CPU's task list, as in `Kernel/FunSeg.HC`.
-UnholyOS currently starts one CPU. `StrPrintFunSeg` formats the names
-used by `%p` and `%P`, including the special name for `SYS_IDLE_PT`.
+`FunSegFind` searches the current task's symbol tables in normal mode.
+In debugger mode it searches each active CPU's task list, as in
+`Kernel/FunSeg.HC`. It starts with a maximum offset of `0xFFFF`.
+`HashFunSegFind` takes an unsigned bound from its caller. A bound of
+`U64_MAX` admits a wrapped offset from a label above the requested address.
+When offsets tie, the search uses the caller's lowercase flag and symbol
+type. The direct entry compares function entry addresses. Native lookup
+also checks the line table when a dispatch stub and its HolyC body start
+at different addresses.
+
+`StrPrintFunSeg` writes numeric addresses, exports and `SYS_IDLE_PT` into
+the caller's buffer. A function name still needs a temporary copy with
+an initial `&`. In `Kernel/StrPrint.UCPP`, `OutPointer` uses local buffers
+for `%p` and the `%P` DolDoc link. The native profiler receives an owned
+string. [SegPrintProbe.HC](../Linux/Fixtures/SegPrintProbe.HC) checks
+these formats, clipping and the two paths that raise `OutMem` on an empty
+heap. The HolyC adapters for this group live in `Kernel/FunSeg.asm`.
+The DolDoc index recognizes functions such as `OutPointer` with a
+compiler attribute before their return type.
+
 `SysGlblsInit` in `Kernel/KMain.UCPP` allocates the 256-entry function
 segment cache. Like `FunSegCacheFind` in `Kernel/FunSeg.HC`, a cache
 entry qualifies only if its timestamp is greater than `tS+8.0`.
-The direct `HashFunSegFind` entry uses the caller's best offset, symbol
-and lowercase flag to resolve ties. It compares function entry addresses.
-Native lookup also recognizes a HolyC body behind a dispatch stub.
 The direct `FunSegCacheAdd` entry extends the debug range to include
 the supplied address. Native lookup keeps a separate dispatch stub
 outside that range. A cache miss leaves the caller's offset untouched.
