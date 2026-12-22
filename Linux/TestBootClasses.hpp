@@ -36,7 +36,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
   const auto dictionary = table_header(cmp[0]);
   std::map<std::string, uint64_t> internal;
   constexpr std::string_view nonpublic[]{
-      "CFind","CSoundEffectFrame","CWho","CCPURep","CPlannedDrv",
+      "CFind","CSndWaveCtrl","CSoundEffectFrame","CFileSND","CWho","CCPURep","CPlannedDrv",
       "CFMUncollapsedLst","CMacroTmp","CElTorito","CEdLineGoTo","CEdFileLink",
       "CEdFileAnchorLink","CEdFileFindLink","CEdFileLineLink","CEdManPageLink","CEdAddrLink",
       "CEdPlaceAnchor","CEdBibleLink","CEdDefLink","CEdProject","CEdPageSetting1",
@@ -52,11 +52,11 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
       "CSpriteDitherColor","CSpriteT","CSpritePt","CSpritePtRad","CSpritePtPt",
       "CSpritePtPtAng","CSpritePtWH","CSpritePtWHU8s","CSpritePtWHAng","CSpritePtWHAngSides",
       "CSpriteNumU8s","CSpriteNumPtU8s","CSpritePtStr","CSpriteMeshU8s","CSpritePtMeshU8s",
-      "CSprite","CMusicGlbls","CSndWaveCtrl","CGodGlbls",
+      "CSprite","CMusicGlbls","CGodGlbls",
   };
   constexpr size_t class_count=std::size(compiler_internal_types)+
                                std::size(nonpublic)+std::size(records)+164+2;
-  static_assert(class_count==252);
+  static_assert(class_count==253);
   std::map<std::string,uint32_t> expected;
   for (const auto &type:compiler_internal_types)
     expected.emplace(type.name,0x20);
@@ -329,6 +329,8 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
           if (name == "CSndWaveCtrl")
             Check(block[8] == 72,
                   "Startup CSndWaveCtrl record has the wrong size");
+          if (name=="CFileSND")
+            Check(block[8]==26,"Startup CFileSND record has the wrong size");
           if (name == "CGodGlbls")
             Check(block[8] == 65, "Startup CGodGlbls record has the wrong size");
           if (name == "CMakeSongSettings")

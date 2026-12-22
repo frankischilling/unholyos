@@ -179,7 +179,8 @@ constexpr std::string_view snd_wave_output =
 constexpr CTextProbe snd_wave_probe{
     "snd-wave", "/SndWaveProbe.HC", "/SndWaveProbe.BIN.Z",
     "PCM 16 ", "PCM done 1F", snd_wave_output, {}, true};
-constexpr CTextProbe snd_file_probe{
+constexpr std::string_view snd_phase_exceptions[]{"OutMem"};
+constexpr CTextProbe snd_file_probes[]{{
     "snd-file", "/SndFileProbe.HC", "/SndFileProbe.BIN.Z",
     "SND empty ", "SND done",
     "SND empty 0 1\n"
@@ -189,7 +190,11 @@ constexpr CTextProbe snd_file_probe{
     "SND 1001 2026 506216E5111C8C6B 1\n"
     "SND 1001 2026 8D46A5645C486D63 1\n"
     "SND 1001 2026 9C07B99A7CF88031 1\n"
-    "SND done\n", {}, false, "B:/SndFileProbe.HC"};
+    "SND done\n", {}, false, "B:/SndFileProbe.HC"},
+    {"snd-phase","/SndPhaseProbe.HC","","Phases ","DONE",
+     "Phases 3FE0C152382D7366 4002F1A6C638D03F 400090FDAA22168C\n"
+     "Offset 3FF121FB54442D18 BFB6FF8D3C144444 400121FB54442D18\n"
+     "Snd phase 3F DONE\n",snd_phase_exceptions,true,"B:/SndPhaseProbe.HC"}};
 constexpr CTextProbe training_input_probes[]{
     {"training-input", "/InputTrainingProbe.HC", "",
      "Training result ", "Training result FF", "Training result FF\n", {}, true}};

@@ -475,7 +475,7 @@ void SawHC(), FullSawHC(), CawHC(), FullCawHC(), TriHC(), FullTriHC();
 void SndTaskEndCBHC(), tMHC(), BeatHC(), MusicSetOctaveHC(), MusicSetMeterHC();
 void CurSongTaskHC(), SoundEffectEndTaskCBHC(), SoundEffectTaskHC();
 void MusicSetNoteLenHC(), Note2OnaHC(), Ona2NoteHC(), Ona2OctaveHC();
-void SndWaveCtrlNewHC(), SndWaveCtrlDelHC(), SndWaveAddBufHC();
+void SinPhaseContHC(), SndWaveCtrlNewHC(), SndWaveCtrlDelHC(), SndWaveAddBufHC();
 void SndFileCreateHC();
 void LowPass1HC();
 void BMP4ToHC(),BMPRLE4ToHC(),BMP24ToHC(),BMPWriteHC(),BMPReadHC();

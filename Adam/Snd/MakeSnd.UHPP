@@ -31,6 +31,8 @@ enum : int64_t
   WF_WAVEFORMS_NUM
 };
 
+CSndWaveCtrl *SndWaveCtrlTryNew(int64_t sample_rate,int64_t sample_bits,
+                               int64_t channels,CTask *mem_task);
 extern "C" CSndWaveCtrl *SndWaveCtrlNewCpp(int64_t sample_rate,
                                            int64_t sample_bits,
                                            int64_t channels, CTask *mem_task);

@@ -486,6 +486,8 @@ static bool CmpFillHash(CHashTable *table)
       {"WF_SAWTOOTH", "4"},
       {"WF_NOISE", "5"},
       {"WF_WAVEFORMS_NUM", "6"},
+      {"SNDFILE_SAMPLE_RATE", "8000"},
+      {"SND_FILE_DATA_MAX", "0x7FFFFF00"},
       {"BMP_COLORS_NUM","16"},
       {"GR_SCALE","(1<<32)"},
       {"SPG_TYPE_MASK","0x7F"},
