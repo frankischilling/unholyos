@@ -530,6 +530,12 @@ static void VerifyDocLinks(const CFiles &dvd)
   check("Doc/Source/Compiler/Asm.HC,904","PrsAsmBlk");
   for (const char *target:{"GrBlot\tAdam/Gr/GrBitMap.HC,71",
                            "IntDivZero\tKernel/KInts.asm,124",
+                           "Panic\tKernel/KDbg.asm,88",
+                           "PanicHC\tKernel/KDbg.asm,88",
+                           "Dbg\tKernel/KDbg.asm,104",
+                           "DbgHC\tKernel/KDbg.asm,104",
+                           "DbgCpp\tKernel/KDbg.asm,115",
+                           "PanicCpp\tKernel/KDbg.asm,117",
                            "SYS_KERNEL\tKernel/KStart16.asm,26",
                            "_MEMCPY\tKernel/KUtils.asm,1262",
                            "HDR_NUM\tDoc/Source/Adam/AHash.HC,327",

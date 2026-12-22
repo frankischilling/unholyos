@@ -26,6 +26,11 @@
 %define MEM_E820_SIZE		20
 %define MP_PROCESSORS_NUM	128
 %define MP_VECT_ADDR		0x97000
+%define I_DBG			0x32
+
+%define CDbgGlbls_MSG		8
+%define CDbgGlbls_MSG_NUM	16
+%define CDbgGlbls_PANIC		64
 
 %define GDT_BOOT_DS		0x10
 %define GDT_BOOT_CS		0x20
