@@ -23,6 +23,7 @@
 #include "TestBootKernelBindings.hpp"
 #include "TestBootMemoryHeaders.hpp"
 #include "TestBootProcessorHeaders.hpp"
+#include "TestBootSoundHeaders.hpp"
 
 // Count the persistent compiler graph from actual allocation headers rather
 // than using the guest's reported startup delta as the expected total.
@@ -290,7 +291,7 @@ public:
     Check(gr_data == graphics && gr_class && gr_class == gr_type,
           "The original gr declaration does not use the native graphics record");
     Check(music_data==music && music_class && music_class==music_type && sound_class &&
-              sound_functions.size()==22 && sound_defines.size()==2,
+              sound_functions.size()==22 && sound_defines.size()==2 && split_sound.size()==16,
           "The sound declarations do not match the native sound providers");
     Check(shortcut_functions==std::set<std::string>{"CtrlAltS","CtrlAltZ","Scrn2Clip"},
           "Missing native graphics shortcut declarations");
@@ -493,7 +494,7 @@ private:
   };
   std::map<std::string,CDebugDeclaration> kernel_debug;
   std::set<std::string> sound_functions,sound_defines,shortcut_functions,screen_functions;
-  std::set<std::string> recording_functions,speaker_functions;
+  std::set<std::string> recording_functions,speaker_functions,split_sound;
   std::set<std::string> input_symbols,disk_symbols,global_symbols,fm_symbols;
   std::set<std::string> widget_symbols,macro_symbols,control_symbols;
   std::set<std::string> job_symbols,popup_symbols,math_symbols,memory_symbols,processor_symbols;
@@ -1451,6 +1452,7 @@ private:
             const auto name=!classes || cls[3] ? ReadGuestName(vm,cls[1]) : std::string{};
             if (classes && cls[3]) {
               InputHeaders::Record(vm,name,cls,input_symbols);
+              SoundHeaders::Record(vm,name,cls,split_sound);
               kernel_header.Record(vm,name,cls);
             }
             if (name=="CPlannedDrv") {
@@ -1556,6 +1558,7 @@ private:
                 FunctionBinding(name,fun,BootHeaders::bindings,BootHeaders::root,installers.functions) ||
                 FunctionBinding(name,fun,GodHeaders::functions,GodHeaders::root,god_symbols) ||
                 FunctionBinding(name,fun,JobHeaders::bindings,"FL:::/Doc/Source/Kernel/",job_symbols) ||
+                FunctionBinding(name,fun,SoundHeaders::functions,SoundHeaders::root,split_sound) ||
                 FunctionBinding(name,fun,DiskHeaders::bindings,"FL:::/Doc/Source/Kernel/BlkDev/",disk_symbols) ||
                 FunctionBinding(name,fun,DiskHeaders::checks,"FL:::/Adam/ABlkDev/",disk_symbols) ||
                 FunctionBinding(name,fun,DiskHeaders::paths,"FL:::/Doc/Source/Kernel/",disk_symbols) ||
@@ -1875,6 +1878,8 @@ private:
                 FileManagerHeaders::Define(name,link,help,value,fm_symbols);
               } else if (link.starts_with(GodHeaders::song)) {
                 GodHeaders::Duration(def,name,link,help,value,god_symbols);
+              } else if (link.starts_with(SoundHeaders::root)) {
+                SoundHeaders::Define(def,name,link,help,value,split_sound);
               } else if (name=="GOD_BAD_BITS" || name=="GOD_GOOD_BITS") {
                 GodHeaders::Bits(def,name,link,help,value,god_symbols);
               } else if (name=="PCI_DEV_FILE") {
