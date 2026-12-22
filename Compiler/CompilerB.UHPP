@@ -1294,8 +1294,8 @@ struct CStoreOperand : CIntOperand
 };
 void ICStoreOperand(CCodeOut &out,CRawType type,uint8_t base,
                     const CStoreOperand &value,bool used);
-bool ICMaskStore(CCodeOut &out,const CIntermediateCode *code,
-                 const CIntermediateCode &node,unsigned slots);
+bool ICUpdateStore(CCodeOut &out,const CIntermediateCode *code,
+                   const CIntermediateCode &node,unsigned slots);
 bool ICPointerImm(CCodeOut &out,const CIntermediateCode *code,
                   const CIntermediateCode &node,CICode op,uint64_t value,
                   bool used,unsigned depth,unsigned stack_slots);

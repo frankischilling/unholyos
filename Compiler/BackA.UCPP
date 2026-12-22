@@ -1107,6 +1107,20 @@ bool ICDirectLeft(CCodeOut &out,const CIntermediateCode *code,
   return !out.failed;
 }
 
+static void ICArithMemory(CCodeOut &out,CICode op,const CBranchMemory &mem,
+                          uint8_t reg,bool store)
+{
+  const auto &addr=mem.address;
+  const auto disp=mem.symbol?0:addr.disp;
+  const auto ins=store?
+      ICModr1(CMemOp::Update,RT_I64,addr.base,addr.index,addr.shift,disp,op,reg):
+      ICBinaryRhs(op,{COptRhsKind::Memory,disp,addr.base,addr.index,addr.shift},reg);
+  if (!mem.symbol)
+    out.Instruction(ins);
+  else if (!out.RipInstruction(ins,mem.symbol,addr.disp))
+    out.failed=true;
+}
+
 bool ICAddSubEctImm(CCodeOut &out,const CIntermediateCode *code,
                     const CIntermediateCode &target,CICode op,uint64_t value,
                     bool locked,bool used)
@@ -1132,14 +1146,8 @@ bool ICAddSubEctImm(CCodeOut &out,const CIntermediateCode *code,
     // ICAddSubEctImm falls through to ICAddEct with the literal in RAX.
     if (locked || !ICBranchMemory(out,code,target,dst))
       return false;
-    const auto &addr=dst.address;
-    const auto ins=ICBinaryRhs(op,{COptRhsKind::Memory,dst.symbol?0:addr.disp,
-                                   addr.base,addr.index,addr.shift});
     out.MoveImmediate(0,value);
-    if (!dst.symbol)
-      out.Instruction(ins);
-    else if (!out.RipInstruction(ins,dst.symbol,addr.disp))
-      out.failed=true;
+    ICArithMemory(out,op,dst,0,false);
     ICBranchMemOp(out,CMemOp::Store,type,dst);
     if (used)
       ICBranchMemOp(out,CMemOp::Load,type,dst);
@@ -1185,25 +1193,90 @@ static bool ICByValAddress(const CBranchMemory &mem)
   return mem.symbol || mem.address.base==5 || mem.address.index!=16 || mem.address.disp;
 }
 
+// BackA.HC::ICAddSubEctEqu tests the result mode separately from
+// ICF_RES_NOT_USED. OptPass6 can give a discarded update a destination.
+static bool ICUpdateDirect(CCodeOut &out,const CIntermediateCode *code,
+                           const CIntermediateCode &node,bool used,
+                           const CIntOperand *result=nullptr)
+{
+  const CIntOperand dst(out,code,node.left),src(out,code,node.right);
+  if (!dst.ready || !src.ready || dst.node.code!=IC_DEREF)
+    return false;
+  const auto op=ICCompoundOp(node.code);
+  const bool wide=TypeSize(dst.node.type)==8;
+  const bool pointer=!dst.reg && !ICByValAddress(dst.mem);
+  if (node.locked && (dst.reg || used || !wide))
+    return false;
+  CCodeOut::CSourceLine line(out,node.line_num);
+  uint8_t reg;
+  if (pointer && !node.locked) {
+    src.Load(out,0);
+    ICPointerUpdate(out,op,dst.node.type,dst.mem.address.base,false);
+    reg=3;
+  } else if (wide && !used) {
+    // Stage a memory source through RCX, leaving RAX intact.
+    const uint8_t tmp=src.reg?src.reg:1;
+    src.Load(out,tmp);
+    if (node.locked) out.Bytes(0xF0);
+    if (dst.reg)
+      out.Instruction(ICUpdateReg(op,dst.reg,tmp));
+    else
+      ICArithMemory(out,op,dst.mem,tmp,true);
+    return true;
+  } else {
+    reg=dst.reg?dst.reg:1;
+    if (wide && TypeSize(src.node.type)==8) {
+      dst.Load(out,reg);
+      if (src.reg)
+        out.Instruction(ICBinaryRhs(op,{COptRhsKind::Reg,0,src.reg},reg));
+      else
+        ICArithMemory(out,op,src.mem,reg,false);
+    } else {
+      src.Load(out,0);
+      dst.Load(out,reg);
+      out.Instruction(ICBinaryRhs(op,{COptRhsKind::Reg,0,0},reg));
+    }
+    if (!dst.reg) {
+      ICBranchMemOp(out,CMemOp::Store,dst.node.type,dst.mem,reg);
+      if (result && !dst.mem.symbol) {
+        // OptIC4 copies the LEA operand to both res and the next
+        // assignment's arg2. The result store has pointer width.
+        if (!wide)
+          ICBranchMemOp(out,CMemOp::Store,RT_I64,dst.mem,reg);
+        reg=result->reg?result->reg:3;
+        ICBranchMemOp(out,CMemOp::Load,RT_I64,dst.mem,reg);
+      }
+    }
+  }
+  if (result && !result->reg)
+    ICBranchMemOp(out,CMemOp::Store,result->node.type,result->mem,reg);
+  else if (used)
+    out.LocalMove(result?result->reg:0,reg);
+  return true;
+}
+
 // OptPass6 forwards the destination of a discarded assignment to its
 // producer, along with ICF_RES_NOT_USED. Only the bit-test instructions
 // skip the final move. The short mask form uses the caller's RDI.
-bool ICMaskStore(CCodeOut &out,const CIntermediateCode *code,
-                 const CIntermediateCode &node,unsigned slots)
+bool ICUpdateStore(CCodeOut &out,const CIntermediateCode *code,
+                   const CIntermediateCode &node,unsigned slots)
 {
   if (node.code!=IC_ASSIGN || node.locked)
     return false;
   const auto &src=code[node.right];
-  if (src.code<IC_MOD_EQU || src.code>IC_XOR_EQU || src.locked ||
-      !IsInt(src.type) || code[src.right].code!=IC_IMM_I64)
+  if (src.code<IC_MOD_EQU || src.code>IC_SUB_EQU || src.locked || !IsInt(src.type))
     return false;
   const auto &target=code[src.left],&dest=code[node.left];
-  if (target.code!=IC_DEREF || target.local_reg || target.type!=src.type ||
+  if (target.code!=IC_DEREF || target.type!=src.type ||
       !IsInt(dest.type) || dest.type!=node.type)
     return false;
-  CBranchMemory mem{};
-  const auto local=ICLocalReg(dest);
-  if (!local && (!ICBranchMemory(out,code,dest,mem) || !ICByValAddress(mem)))
+  const CIntOperand result(out,code,node.left);
+  if (dest.code!=IC_DEREF || !result.ready || (!result.reg && !ICByValAddress(result.mem)))
+    return false;
+  if (code[src.right].code!=IC_IMM_I64)
+    return src.code!=IC_MOD_EQU && IsInt(code[src.right].type) &&
+           ICUpdateDirect(out,code,src,true,&result);
+  if (target.local_reg || src.code>IC_XOR_EQU)
     return false;
   const auto &addr=target.address;
   const auto base=addr.valid?addr.base:target.left;
@@ -1247,10 +1320,10 @@ bool ICMaskStore(CCodeOut &out,const CIntermediateCode *code,
     out.Immediate(value,1);
     const auto res=ICMaskReg(op,value);
     const uint8_t src_reg=res>7 ? 8+(res&7) : res;
-    if (local)
-      out.LocalMove(local,src_reg);
+    if (result.reg)
+      out.LocalMove(result.reg,src_reg);
     else
-      ICBranchMemOp(out,CMemOp::Store,dest.type,mem,src_reg);
+      ICBranchMemOp(out,CMemOp::Store,dest.type,result.mem,src_reg);
   }
   return true;
 }
@@ -1315,7 +1388,7 @@ bool ICAddSubEctEqu(CCodeOut &out, const CIntermediateCode *code,
   const auto &target = code[node.left], &rhs = code[node.right];
   if (node.type!=target.type || !IsInt(target.type) || !IsInt(rhs.type))
     return false;
-  const auto reg = ICLocalReg(rhs), dst = ICLocalReg(target);
+  const auto dst=ICLocalReg(target);
   auto op=ICCompoundOp(node.code);
   if (rhs.code==IC_IMM_I64) {
     auto value=rhs.data;
@@ -1333,36 +1406,27 @@ bool ICAddSubEctEqu(CCodeOut &out, const CIntermediateCode *code,
       out.LocalLoad(dst);
     return true;
   }
-  if (used || op==IC_MOD || TypeSize(target.type)!=8 || TypeSize(rhs.type)!=8)
+  if (op==IC_MOD)
     return false;
-  if (!dst) {
-    CBranchMemory mem;
-    if (!reg || !ICBranchMemory(out,code,target,mem))
-      return false;
-    CCodeOut::CSourceLine line(out, node.line_num);
-    if (node.locked) out.Bytes(0xF0);
-    const auto &addr=mem.address;
-    auto ins=ICModr1(CMemOp::Update,target.type,addr.base,addr.index,addr.shift,
-                     mem.symbol?0:addr.disp,op,reg);
-    if (!mem.symbol)
-      out.Instruction(ins);
-    else if (!out.RipInstruction(ins,mem.symbol,addr.disp))
-      out.failed=true;
+  if (ICUpdateDirect(out,code,node,used))
     return true;
-  }
-  if (node.locked) return false;
-  CCodeOut::CSourceLine line(out, node.line_num);
-  if (!reg) {
-    if (rhs.code != IC_CALL && rhs.code != IC_CALL_INDIRECT &&
-        !ICIsAddEct(rhs.code) && rhs.code != IC_SUB &&
-        rhs.code != IC_SHL_CONST && rhs.code != IC_SHR_CONST)
-      return false;
-    if (!EmitValue(out, code, node.right, 1, stack_slots, rhs.type)) {
-      out.failed = true;
-      return true;
-    }
-  }
-  out.Instruction(ICUpdateReg(op, dst, reg));
+  if (node.locked)
+    return false;
+  // A call returns in RAX. A fixed destination can be read after the
+  // call, even if the callee or an argument changed the old value.
+  CBranchMemory mem{};
+  if (!dst && (!ICBranchMemory(out,code,target,mem) ||
+      (!mem.symbol && (mem.address.base!=5 || mem.address.index!=16))))
+    return false;
+  if (rhs.code!=IC_CALL && rhs.code!=IC_CALL_INDIRECT &&
+      (!dst || used || TypeSize(target.type)!=8 || TypeSize(rhs.type)!=8 ||
+       (!ICIsAddEct(rhs.code) && rhs.code!=IC_SUB &&
+        rhs.code!=IC_SHL_CONST && rhs.code!=IC_SHR_CONST)))
+    return false;
+  CCodeOut::CSourceLine line(out,node.line_num);
+  if (!EmitValue(out,code,node.right,depth+1,stack_slots,rhs.type) ||
+      !ICRaxCompound(out,node.code,target.type,mem,used,dst))
+    out.failed=true;
   return true;
 }
 

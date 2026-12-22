@@ -1090,6 +1090,14 @@ static int TestCPUWorkers(int argc,char **argv,bool reference)
                          reference?std::span(files):std::span<const CModuleFile>{},"4");
 }
 
+static int TestUpdateReference(int argc,char **argv,const CTextProbe &probe)
+{
+  const auto file=fs::path(probe.source).filename();
+  const auto name=file.string(),label=std::string(probe.name)+"-source";
+  const CModuleFile source{fs::absolute("Linux/Fixtures"/file),name.c_str(),label.c_str()};
+  return TestTextProgram(argc,argv,true,{&probe,1},{&source,1});
+}
+
 static int TestInlineAsmRegisters(int argc,char **argv,bool reference)
 {
   constexpr CTextProbe probes[]{
@@ -1110,6 +1118,7 @@ static int TestInlineAsmRegisters(int argc,char **argv,bool reference)
     {"divide-store","/DivideStoreProbe.HC","","Divide stores ","DONE",
      "Divide stores 3FFF 3FFF DONE\n",{},true,"B:/DivideStoreProbe.HC"},
     immediate_update_probe,
+    operand_update_probe,
     {"locked-store","/LockedStoreProbe.HC","","Locked stores ","DONE",
      "Locked stores FFF FFF DONE\n",{},true,"B:/LockedStoreProbe.HC"},
     {"flag-local","/FlagLocalProbe.HC","","Flag locals ","DONE",
@@ -1133,6 +1142,8 @@ static int TestInlineAsmRegisters(int argc,char **argv,bool reference)
      "DivideStoreProbe.HC","divide-store-source"},
     {fs::absolute("Linux/Fixtures/ImmediateUpdateProbe.HC"),
      "ImmediateUpdateProbe.HC","immediate-update-source"},
+    {fs::absolute("Linux/Fixtures/OperandUpdateProbe.HC"),
+     "OperandUpdateProbe.HC","operand-update-source"},
     {fs::absolute("Linux/Fixtures/LockedStoreProbe.HC"),
      "LockedStoreProbe.HC","locked-store-source"},
     {fs::absolute("Linux/Fixtures/FlagLocalProbe.HC"),
