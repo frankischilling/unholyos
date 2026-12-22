@@ -859,6 +859,12 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:DrvUnlock","Doc/Source/Kernel/BlkDev/DskDrv.HC.Z");
   verify_source("MN:DrvsRelease","Doc/Source/Kernel/BlkDev/DskDrv.HC.Z");
   verify_source("MN:FAT32FreeClus","Doc/Source/Kernel/BlkDev/FileSysFAT.HC.Z");
+  for (const char *name:{"CFAT32Chain","CFAT32StreamLinks","FAT32ChainLength",
+                         "FAT32StreamNext","FAT32ValidClus"})
+    verify_source(std::string("MN:")+name,"Kernel/BlkDev/FileSysFAT.UHPP");
+  for (const char *name:{"FAT32FreeClusCpp","FAT32GuestFree","FAT32ReleaseCheck",
+                         "FAT32GuestContiguous","FAT32GuestFinish"})
+    verify_source(std::string("MN:")+name,"Kernel/BlkDev/FileSysFAT.UCPP");
   verify_source("MN:Let2BlkDev","Doc/Source/Kernel/BlkDev/DskBlkDev.HC.Z");
   verify_source("MN:Let2BlkDevType","Doc/Source/Kernel/BlkDev/DskDrv.HC.Z");
   verify_source("MN:Let2Drv","Doc/Source/Kernel/BlkDev/DskDrv.HC.Z");

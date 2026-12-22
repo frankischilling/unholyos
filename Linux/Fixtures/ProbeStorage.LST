@@ -19,6 +19,7 @@ Fat32ChainCacheProbe
 Fat32ClusterProbe
 Fat32ClusterProtectProbe
 Fat32AllocOrderProbe
+Fat32FreeOrderProbe
 Fat32DirWriteProbe
 Fat32TouchProbe
 Fat32InfoProbe
@@ -36,6 +37,7 @@ DskChkListProbe
 DskChkCycleProbe
 FatSectorCacheProbe
 FatSectorCacheNativeProbe
+Fat32FreeGuardProbe
 Fat32WholeExtentProbe
 StreamOpenProbe
 FatCursorProbe
