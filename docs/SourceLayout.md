@@ -5206,11 +5206,23 @@ the path. The native ISO9660 path still uses `FsIsDir`.
 Terry A. Davis's `Kernel/BlkDev/FileSysFAT.HC::DirLongNameFill` takes
 the low byte of 13 code units from slot one and 12 from slot two. A zero
 low byte ends that part of the name. The reader keeps this 25-byte prefix
-even when the disk holds a longer name. It tracks all 20 possible slots
-for deletion and checks their sequence and checksum. A failed checksum
-selects the short name. The
-short alias of a valid long name is not an alternate lookup, matching
-the pinned reader. `FAT32FileFind` and the write path share a directory
+even when the disk holds a longer name. Bit 6 starts a new name and
+sets the checksum. Only continuation slots check the type, reserved
+cluster field and saved checksum. The low six bits select the character
+positions, so a gap in the ordinals need not discard the name.
+Deleted and short entries clear the name but leave the checksum in
+place. A checksum mismatch at the short entry selects the alias.
+
+`FAT32FilesDel` uses the adjacent long entries even when lookup selected
+the alias. The writer groups the deletion marks by sector, starting
+with the short entry. For a damaged run longer than the VFAT maximum
+of 20 slots, UnholyOS marks only the short entry. The pinned routine
+walks back through the current and previous directory clusters.
+[Fat32LongSlotProbe.HC](../Linux/Fixtures/Fat32LongSlotProbe.HC) checks
+lookup across clusters 2 and 9, file contents, a directory listing and
+the bytes around a deleted alias in a subdirectory.
+
+`FAT32FileFind` and the write path share a directory
 scan. They check the attributes and name before decoding the matching
 entry's cluster and timestamp. The HolyC entries `FAT32FileFind` and
 `RedSeaFileFind` accept a drive, directory cluster, leaf name, result
