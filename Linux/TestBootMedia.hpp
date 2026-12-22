@@ -695,7 +695,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "DocEntryNewTag", "DocRemSoftNewLines", "DocPutKeyCpp", "CallHolyC3", "Yield"};
   constexpr std::string_view iso_writer_imports[]{
       "Date2Struct", "DvdPrepareStage1", "DefineCpp", "DirTreeDel2Cpp", "FOpenCpp", "FSizeCpp",
-      "FilesFindCpp", "StrICmpCpp"};
+      "StrICmpCpp"};
   constexpr std::string_view doc_conversion_imports[]{
       "DocBinFindTag", "DocBinPtrRstCpp",
       "DirTreeDelCpp", "FileUtilityFlags", "DocReadCpp",
@@ -735,6 +735,8 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             std::ranges::all_of(doc_output_imports, [&](auto name) {
               return import_names.contains("__unholyos_sysv." + std::string(name));
             }) &&
+            import_names.contains("FilesFind") &&
+            import_names.contains("__unholyos_sysv.RethrowHolyC") &&
             std::ranges::all_of(iso_writer_imports, [&](auto name) {
               return import_names.contains("__unholyos_sysv." + std::string(name));
             }) &&

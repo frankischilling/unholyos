@@ -69,6 +69,7 @@ DISTRO_APP_TESTS += test-sup1-after-egypt
 DISTRO_APP_TESTS += test-sup1-chess-include test-sup1-missile-defense-include
 DISTRO_APP_TESTS += test-sup1-rocks-include test-sup1-pilgrims-include test-bling-include
 DISTRO_APP_TESTS += test-supplemental-binrep
+DISTRO_APP_TESTS += test-supplemental-words
 DISTRO_APP_TESTS += test-compiler-headers
 DISTRO_APP_TESTS += test-tour-programs test-tour-source
 DISTRO_APP_TESTS += test-tour-search test-tour-masks test-tour-filter
@@ -460,7 +461,8 @@ test-dvd-loader-boundary: $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(BOOT_TEST)
 test: test-dvd-loader-boundary
 
 ISO9660_TEST_ISO := $(BUILD)/iso9660-writer-test.iso
-ISO9660_TEST_PROBES := Linux/Fixtures/ISO9660WriterProbe.HC Linux/Fixtures/ISO9660ReadProbe.HC
+ISO9660_TEST_PROBES := Linux/Fixtures/ISO9660WriterProbe.HC Linux/Fixtures/ISO9660ReadProbe.HC \
+	Linux/Fixtures/ISOMaskProbe.HC
 
 $(ISO9660_TEST_ISO): $(KERNEL) $(LOADER) $(ISO_TOOL) $(COMPILER_RESOURCE) \
 		$(COMPILER_MODULE) $(ADAM_STARTUP_SOURCES) $(ADAM_STARTUP_DOCS) $(GOD_VOCAB) \

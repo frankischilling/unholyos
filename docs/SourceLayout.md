@@ -7110,6 +7110,12 @@ that reloads it. The old strings stay valid after replacing the pointer
 table, as in the reference. A failed second scan leaves the previous
 vocabulary available.
 
+In `Adam/God/HolySpirit.HC`, `GodInit` validates the flags before it
+changes the mask. An invalid flag combination raises `'FUF'` and leaves
+the vocabulary settings alone. A bad drive raises `'Drv'` after the new
+mask and flags take effect. The previous word table and count remain
+available until a new search succeeds.
+
 `Adam/God/GodSong.UCPP` follows `InsNote`, `GodSongStr`, and `GodSong`
 from `GodSong.HC`. The settings dialog uses the native metadata for
 `CMakeSongSettings` and the original rhythm list. The generator keeps the
@@ -9682,9 +9688,12 @@ remains pending.
 `Kernel/BlkDev/DskFind.HC::FilesFind` can raise `'Drv'` while opening
 the directory context. File utilities pass that exception to the caller.
 The search, conversion and reporting commands use `FilesFindGuestCpp`.
-`Words`, `Merge`, `GR2MV` and `GR2BMPLst` also use `FileUtilityFind` in
-`Adam/ABlkDev/ADskB.UHPP` when they have a document, directory list or
-bitmap to release before rethrowing.
+`Words`, `Merge`, `GR2MV`, `GR2BMPLst` and `ISO9660ISO` use
+`Adam/ABlkDev/ADskB.UHPP::FileUtilityFind` so they can release documents,
+directory lists, bitmaps or allocated paths before rethrowing. The ISO
+writer was the last compiler module caller of the private
+`__unholyos_sysv.FilesFindCpp` export. It now uses the HolyC `FilesFind`
+entry through the checked call adapter.
 
 `test-tour-search`, `test-tour-masks` and `test-tour-filter` run Terry A.
 Davis's `Misc/Tour/Tour7.IN` through `Tour9.IN` from the tour menu. The

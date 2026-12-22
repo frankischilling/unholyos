@@ -719,7 +719,6 @@ import native DefineCpp __unholyos_sysv.DefineCpp
 import native DirTreeDel2Cpp __unholyos_sysv.DirTreeDel2Cpp
 import native FOpenCpp __unholyos_sysv.FOpenCpp
 import native FSizeCpp __unholyos_sysv.FSizeCpp
-import native FilesFindCpp __unholyos_sysv.FilesFindCpp
 import native DirTreeDelCpp __unholyos_sysv.DirTreeDelCpp
 import native _Z16FileUtilityFlagsPKcS0_ __unholyos_sysv.FileUtilityFlags
 import native StrICmpCpp __unholyos_sysv.StrICmpCpp

@@ -426,28 +426,32 @@ extern "C" int64_t ISO9660ISOCpp(const char *filename,const char *src_files_find
   auto *path=name?FileNameAbs(name,task):nullptr;
   Free(name);
   auto *stage2=stage2_filename?FileNameAbs(stage2_filename,task):nullptr;
+  CDirEntry root{};
+  if (!FileUtilityFind(src_files_find_mask,flags,root.sub)) {
+    Free(stage2);
+    Free(path);
+    RethrowHolyC();
+  }
+  if ((flags&FUF_SINGLE) && root.sub) {
+    root.sub->next=root.sub->parent=root.sub->sub=nullptr;
+    root.sub->user_data=0;
+  }
   auto *target_drv=path?PathDrive(task,path[0]):nullptr;
   auto *stage2_drv=stage2?PathDrive(task,stage2[0]):nullptr;
   uint32_t total=0;
   if (target_drv && (!stage2_filename || stage2_drv)) {
     CCDVDUserData data{};
-    CDirEntry root{};
     root.parent=&root;
     root.attr=RS_ATTR_DIR;
     root.datetime=DateFromBits(Now());
     root.user_data=reinterpret_cast<intptr_t>(&data);
-    root.sub=FilesFindCpp(src_files_find_mask,flags);
-    if ((flags&FUF_SINGLE) && root.sub) {
-      root.sub->next=root.sub->parent=root.sub->sub=nullptr;
-      root.sub->user_data=0;
-    }
 
     CISO1Layout layout{stage2?ISO_LOADER_LBA+1:ISO_CATALOG_LBA,1,{10,10},
                        path,stage2,nullptr,target_drv,stage2_drv};
     if (DVDFileCreate2(root,layout,1) && (!stage2 || layout.stage2))
       total=DVDWriteISO(root,layout);
-    DirTreeDel2Cpp(root.sub);
   }
+  DirTreeDel2Cpp(root.sub);
   Free(stage2);
   Free(path);
   return total;
