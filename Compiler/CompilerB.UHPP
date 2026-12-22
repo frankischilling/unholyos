@@ -603,11 +603,19 @@ public:
     for (unsigned i=0;i<ins.count;i++) Byte(ins.bytes[i]);
   }
 
+  void MoveInstruction(const CCodeBytes &ins);
+  void EndMovePair() {last_move.count=0;}
+
   void Memory(CMemOp op,CRawType type,uint8_t base,
               uint8_t index=16,uint8_t shift=0,int32_t disp=0,
               uint8_t group=0,uint8_t update_reg=0)
   {
-    Instruction(ICModr1(op,type,base,index,shift,disp,group,update_reg));
+    const auto ins=ICModr1(op,type,base,index,shift,disp,group,update_reg);
+    if ((op==CMemOp::Load || op==CMemOp::Store) && TypeSize(type)==8 &&
+        base<16 && index==16 && base!=group)
+      MoveInstruction(ins);
+    else
+      Instruction(ins);
   }
 
   bool MovSegment(const CIntermediateCode *code,const CIntermediateCode &node)
@@ -766,7 +774,8 @@ public:
   void LocalMove(uint8_t dst,uint8_t src)
   {
     if (dst!=src)
-      Bytes(0x48|(dst>=8?4:0)|(src>=8?1:0),0x8B,0xC0|((dst&7)<<3)|(src&7));
+      MoveInstruction({{uint8_t(0x48|(dst>=8?4:0)|(src>=8?1:0)),0x8B,
+                        uint8_t(0xC0|((dst&7)<<3)|(src&7))},3});
   }
 
   void CompareRegisters(uint8_t left,uint8_t right)
@@ -981,6 +990,7 @@ public:
 
   void PatchBranch(size_t end, size_t target,bool short_branch=false)
   {
+    EndMovePair();
     if (!buf)
       return;
     int64_t disp=static_cast<int64_t>(target)-static_cast<int64_t>(end);
@@ -1146,6 +1156,9 @@ public:
   unsigned stack_base=0;
 
 private:
+  CCodeBytes last_move;
+  size_t move_end=0;
+
   bool JitRel32(uintptr_t target,size_t ins_len)
   {
     needs_jit_layout=true;

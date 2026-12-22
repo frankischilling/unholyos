@@ -12,6 +12,7 @@ RegisterAllocationNativeProbe
 ImmediateUpdateProbe
 OperandUpdateProbe
 IndexedUpdateProbe
+MovePairProbe
 
 AddressFoldAOTProbe
 PointerOrderAOTProbe

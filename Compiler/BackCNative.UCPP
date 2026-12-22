@@ -1764,6 +1764,9 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
         ? code[node.left] : node;
     CCodeOut::CTraceSpan trace(out,trace_node);
     out.stack_base=stack_slots;
+    if (node.code==IC_LABEL || node.code==IC_SUB_ENTRY ||
+        node.code==IC_CATCH_ENTRY || node.code==IC_ASM)
+      out.EndMovePair();
     switch (node.code) {
     case IC_ASM:
       if (!out.Asm(*reinterpret_cast<CAsm *>(node.data)))
