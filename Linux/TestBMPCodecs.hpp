@@ -13,6 +13,8 @@ static void VerifyBMPCodecs(CCharacterGraphicsTest &test)
     test.enter_setup(R"("BMP funcs %d DONE\n",!!&BMPRead;)");
     test.wait_text("BMP funcs 1 DONE");
   }
+  test.upload(fs::absolute("Linux/Fixtures/BMPMaskProbe.HC"),true,true,true);
+  test.wait_text("BMP mask 767244 DONE");
   test.upload(fs::absolute("Linux/Fixtures/BMPCodecsProbe.HC"), true, true,
               true);
   const auto fields = test.addresses("CODECS ", {192, 96, 32}, 2000);

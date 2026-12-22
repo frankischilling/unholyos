@@ -168,7 +168,7 @@ extern "C" int64_t FindCpp(const char *needle_str, const char *files_find_mask,
     RaiseHolyC(0x465546); // FUF
   if (!needle_str || !*needle_str)
     return 0;
-  auto *tmpde1 = FilesFindCpp(files_find_mask, fuf_flags & FUG_FILES_FIND);
+  auto *tmpde1 = FilesFindGuestCpp(files_find_mask, fuf_flags & FUG_FILES_FIND);
   fuf_flags &= FIND_FLAGS;
   if (replace_text)
     fuf_flags |= FUF_REPLACE;

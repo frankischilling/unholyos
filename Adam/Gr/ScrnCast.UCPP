@@ -17,7 +17,11 @@ extern "C" int64_t GR2MVCpp(const char *print_fmt, const char *files_find_mask,
     return 0;
   auto *dc_base=DCNewCpp(GR_WIDTH,GR_HEIGHT,nullptr,false);
   const auto flags=FileUtilityFlags("+f+F",fu_flags);
-  auto *files = FilesFindCpp(files_find_mask, flags & FUG_FILES_FIND);
+  CDirEntry *files;
+  if (!FileUtilityFind(files_find_mask,flags & FUG_FILES_FIND,files)) {
+    DCDelCpp(dc_base);
+    RethrowHolyC();
+  }
   auto &progress = sys_progresses[0];
   progress.max = LinkedLstCntCpp(files);
   auto *base=progress.max ? MAllocOrThrowCpp(MV_FILE_MAX) : nullptr;

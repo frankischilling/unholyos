@@ -66,7 +66,7 @@ extern "C" void DocLoadCpp(CDoc *doc, const uint8_t *src, int64_t size)
 }
 
 CDoc *DocRead(const char *name, int64_t flags, const CDocReadContext *parent,
-              CTask *task)
+              CTask *task,const char *source_name)
 {
   auto *path = FileNameAbs(name ? name : blkdev.tmp_filename, *CurrentTask());
   for (auto *read = parent; path && read; read = read->parent)
@@ -83,7 +83,7 @@ CDoc *DocRead(const char *name, int64_t flags, const CDocReadContext *parent,
     if (source)
       doc->flags |= DOCF_PLAIN_TEXT | DOCF_NO_CURSOR;
     size_t size = 0;
-    auto *src = path ? FileReadCpp(path, &size, &doc->file_attr) : nullptr;
+    auto *src = path ? FileReadCpp(source_name?source_name:path,&size,&doc->file_attr) : nullptr;
     if (src && size <= INT64_MAX) {
       if (source)
         for (size_t i=0;i<size;i++) {

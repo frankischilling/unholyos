@@ -4,3 +4,17 @@
 
 uint64_t FileUtilityFlags(const char *dft, const char *fu_flags);
 uint64_t FileEntrySize(const CDirEntry &de, const uint64_t *flags);
+
+// Callers that already own a document, bitmap or list must release it
+// before rethrowing the guest's FilesFind exception.
+extern "C" void FilesFindHC();
+
+inline bool FileUtilityFind(const char *mask,uint64_t flags,CDirEntry *&files)
+{
+  uint64_t result;
+  if (!CallHolyC2Checked(reinterpret_cast<uintptr_t>(FilesFindHC),
+                         reinterpret_cast<uintptr_t>(mask),flags,&result))
+    return false;
+  files=reinterpret_cast<CDirEntry *>(result);
+  return true;
+}

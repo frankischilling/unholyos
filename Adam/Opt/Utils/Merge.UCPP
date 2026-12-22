@@ -47,8 +47,12 @@ extern "C" void MergeCpp(const char *dst_files_find_mask,
   if (flags & ~(FUG_FILES_FIND | FUF_DIFF))
     RaiseHolyC(0x465546); // 'FUF'
   PrintWarnCpp("This is based strictly on file dates.\n", 0, nullptr, nullptr);
-  auto *tmpde1 = FilesFindCpp(src_files_find_mask, flags & FUG_FILES_FIND);
-  auto *tmpde2 = FilesFindCpp(dst_files_find_mask, flags & FUG_FILES_FIND);
+  auto *tmpde1 = FilesFindGuestCpp(src_files_find_mask, flags & FUG_FILES_FIND);
+  CDirEntry *tmpde2;
+  if (!FileUtilityFind(dst_files_find_mask,flags & FUG_FILES_FIND,tmpde2)) {
+    DirTreeDelCpp(tmpde1);
+    RethrowHolyC();
+  }
   int64_t df_flags = 0;
   Merge2Cpp(tmpde1, tmpde2, flags & FUF_DIFF, df_flags);
   DirTreeDelCpp(tmpde1);
@@ -61,7 +65,7 @@ extern "C" void NewFilesCpp(const char *files_find_mask, int64_t cdt,
   if (!cdt)
     MemCpy(&cdt, SYS_COMPILE_TIME, sizeof(cdt));
   const auto flags = FileUtilityFlags("+r+F", fu_flags);
-  auto *tmpde1 = FilesFindCpp(files_find_mask, flags);
+  auto *tmpde1 = FilesFindGuestCpp(files_find_mask, flags);
   for (auto *tmpde = tmpde1; tmpde; tmpde = tmpde->next)
     if (int64_t(DateBits(tmpde->datetime)) > cdt) {
       const uint64_t name = reinterpret_cast<uintptr_t>(tmpde->full_name);

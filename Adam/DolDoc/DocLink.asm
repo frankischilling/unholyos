@@ -28,6 +28,7 @@ DocLinkCall:
 HOLYC_CPP DocLinkChkTypeHC,DocLinkChkTypeCpp,1,1
 HOLYC_CPP DocLinkChkHC,DocLinkChkCpp,2,1
 HOLYC_CPP DocLinkFileHC,DocLinkFileCpp,2
-HOLYC_CPP DocFileReadHC,DocFileReadCpp,3
+; The private read adapter passes the editable Home path in slot four.
+HOLYC_CPP DocFileReadHC,DocFileReadCpp,4
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

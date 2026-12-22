@@ -1,3 +1,9 @@
+ifneq ($(findstring clang,$(CXX)),)
+# Clang's switch tables for DolDoc commands and links crowd the DVD loader.
+$(BUILD)/Adam/DolDoc/DocPlain.o $(BUILD)/Adam/DolDoc/DocLink.o: private KERNEL_CXXFLAGS += -fno-jump-tables
+$(BUILD)/Adam/DolDoc/DocPlain.o $(BUILD)/Adam/DolDoc/DocLink.o: $(BUILD)/%.o: %.UCPP Linux/MakeBootMedia.mk
+endif
+
 NATIVE_CODE := $(ASM_SRC) $(CXX_SRC) $(COMPILER_ASM_SRC) $(COMPILER_CXX_SRC) $(HDD_BOOT_SOURCES)
 COMPILER_HEADERS := $(addprefix Compiler/,AdamSourceLinks.inc KernelSourceLinks.inc KernelBootRecords.inc KernelDefines.inc CompilerDefines.inc \
 	RuntimeBMP.inc RuntimeCompiler.inc RuntimeDataTypes.inc RuntimeDebugger.inc RuntimeDisk.inc RuntimeDocEdit.inc RuntimeDocFile.inc RuntimeDocFind.inc \

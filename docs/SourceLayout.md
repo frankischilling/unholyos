@@ -4411,6 +4411,17 @@ and `HomeSys.HC` under `::/Doc/Source`. Keeping the original files there
 leaves `~/` available for overrides. The two `BootRAM.HC` declarations
 use the `Call` index and link to lines 29 and 30 of the installed source.
 Only the native defaults replace the temporary declaration links.
+
+In `Adam/DolDoc/DocLink.HC`, `DocFileEd` distinguishes a direct match
+from a file found in a parent directory. In Tour 7, Shift-Esc from
+`Ed("~/HomeWrappers.HC.Z")` returns zero for the inherited copy and one
+for an account copy. The inherited file still opens under the Home name.
+`MakeDocHelp.UCPP::DocLinkPathsModule` returns both paths for this case.
+`EdLinkCvtPaths` passes the Home name through the fourth slot of the
+private `DocFileReadHC` adapter. `DocRead` reads the archived bytes and
+keeps the Home name for the title and saves. The HolyC entry points keep
+their original arguments. Explicit source links still open the archive.
+
 The distribution carries Terry A. Davis's pinned `MakeBoot.HC`,
 `MakeUtils.HC`, and their includes at the original paths so a copied
 `Demo/AcctExample/MakeHome.HC` can load them. Only the built-in
@@ -9668,6 +9679,22 @@ remains pending.
 
 ## String file utilities
 
+`Kernel/BlkDev/DskFind.HC::FilesFind` can raise `'Drv'` while opening
+the directory context. File utilities pass that exception to the caller.
+The search, conversion and reporting commands use `FilesFindGuestCpp`.
+`Words`, `Merge`, `GR2MV` and `GR2BMPLst` also use `FileUtilityFind` in
+`Adam/ABlkDev/ADskB.UHPP` when they have a document, directory list or
+bitmap to release before rethrowing.
+
+`test-tour-search`, `test-tour-masks` and `test-tour-filter` run Terry A.
+Davis's `Misc/Tour/Tour7.IN` through `Tour9.IN` from the tour menu. The
+DVD includes native and supplemental files, so the tests check the
+effect of narrowing the search and the filenames removed by the Print
+exclusion. The filter test checks the order of the Bible passages.
+`FindMaskProbe.HC` checks drive errors, flag precedence and preservation
+of the working directory. `test-bmp-codecs` checks `GR2BMPLst` separately
+because stock TempleOS loads `FileBMP.HC` on demand.
+
 `Adam/Opt/Utils/StrUtils.UCPP` follows Terry A. Davis's `StrUtils.HC`.
 `Sort` orders complete line groups by their first text entry and leaves
 the final incomplete group outside the sort. A nonpositive
@@ -11864,7 +11891,9 @@ The host-linked image retains parts of Adam and the boot probes in low
 memory. The compiler objects, including the native Home startup code
 and its HolyC entry adapters, form the separate TOSB module.
 `make` enables Clang's machine outliner for the low-memory kernel
-objects, including the boot probes. The compiler module uses its own
+objects, including the boot probes. Clang builds `DocPlain.UCPP` and
+`DocLink.UCPP` without jump tables to keep the command and link switches
+within the DVD loader's memory limit. The compiler module uses its own
 build flags.
 `Kernel/Kernel.ld` keeps the kernel file below the reference DVD loader
 at `0x96600`. The temporary stack keeps the address used by
