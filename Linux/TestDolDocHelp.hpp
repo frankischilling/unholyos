@@ -732,6 +732,15 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:kbd","Doc/Source/Kernel/KGlbls.HC.Z");
   verify_source("MN:sys_clip_doc","Doc/Source/Kernel/KGlbls.HC.Z");
   verify_source("MN:fp_doc_put","Doc/Source/Kernel/KGlbls.HC.Z");
+  verify_source("MN:char_bmp_word","Doc/Source/Kernel/StrA.HC.Z");
+  verify_source("MN:MusicJiffyRate","Adam/Snd/SndMusic.UCPP");
+  verify_source("MN:gr_plot3_source","Adam/Gr/MakeGr.UCPP");
+  verify_source("MN:doc_form_type_flags","Adam/DolDoc/DocPlain.UCPP");
+  verify_source("MN:asm_seg_prefixes","Compiler/Asm.UCPP");
+  verify_source("MN:CInitStatus","Compiler/CMain.UCPP");
+  test.enter_setup(R"(Ed("MN:MusicJiffyRate");)");
+  test.wait_text("MusicJiffyRate=F64(JIFFY_FREQ)");
+  test.key("shift-esc");
   test.enter_setup(R"(Ed("MN:sys_macro_head");)");
   test.wait_text("CJob sys_macro_head;");
   test.key("shift-esc");
@@ -1191,6 +1200,13 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   };
   fallback("FBlkRead","FBlkReadGuestCpp");
   fallback("CAlloc","CAllocOrThrowCpp");
+  test.cmd(R"(CHashGlblVar *link_var=HashFind("winmgr",Fs->hash_table,HTT_GLBL_VAR);)");
+  test.cmd("saved_link=link_var->src_link;link_var->src_link=NULL;");
+  test.cmd(R"(EdLinkCvt("MN:winmgr",&link_word,,&link_num);)");
+  test.cmd("link_var->src_link=saved_link;");
+  test.cmd(R"("Native winmgr %s %d\n",link_word+1,link_num;)");
+  test.wait_text("Native winmgr :/Adam/Win.UCPP 10");
+  test.cmd("Free(link_word);");
   test.enter_setup(R"(Ed("FF:::/Doc/ChgLog.DD,Profanity");)");
   const auto change = test.visible(test.wait([](const auto &cells) {
     return CCharacterGraphicsTest::visible(cells).find("Added chk for Profanity")!=std::string::npos;

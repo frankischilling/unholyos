@@ -89,11 +89,12 @@ static void LoadAnchors(const fs::path &list,const fs::path &root,
 
 // Keep strings intact for #help_index. A comment can contain an entire
 // example program, including directives and routines at the left margin.
-static void StripComments(std::string &row,bool &block)
+static int StripComments(std::string &row,bool &block)
 {
   // A trailing CR prevents whole-line matches on single-line definitions.
   if (row.ends_with('\r'))
     row.pop_back();
+  int braces=0;
   char quote=0;
   for (size_t i=0;i<row.size();i++) {
     const char ch=row[i],next=row[i+1];
@@ -117,8 +118,10 @@ static void StripComments(std::string &row,bool &block)
       row[i]=' ';
       row[++i]=' ';
       block=true;
-    }
+    } else
+      braces+=(ch=='{')-(ch=='}');
   }
+  return braces;
 }
 
 using CDefinitions=std::map<std::pair<std::string,std::string>,CSourceLink>;
@@ -300,9 +303,33 @@ static void NativeAssembly(const std::string &path,CNames &names,CNames &imports
       AddSymbol(names,name,path,line,0);
 }
 
+// Follow comma-separated global names up to the first initializer.
+// A comma inside a table or function call belongs to its value.
+static void NativeGlobals(const std::string &path,CNames &globals,
+                          const std::string &row,unsigned line)
+{
+  static const std::regex type(
+      R"(^(?:extern\s+"C"\s+)?(?:alignas\([\w()]+\)\s+)?(?:constinit\s+)?(?:const\s+)?)"
+      R"((?:C\w+|u?int(?:8|16|32|64|ptr)_t|char|bool|double|size_t)\s+)");
+  static const std::regex item(
+      R"(\s*\**\s*([A-Za-z_]\w*)\s*(?:\[[^\]]*\]\s*)*([=;{,]))");
+  std::smatch match;
+  if ((row.starts_with("extern") && row.find_first_of("={")==row.npos) ||
+      !std::regex_search(row,match,type))
+    return;
+  auto cursor=match[0].second;
+  while (std::regex_search(cursor,row.end(),match,item,std::regex_constants::match_continuous)) {
+    AddSymbol(globals,match[1].str(),path,line,0);
+    if (*match[2].first!=',')
+      break;
+    cursor=match[0].second;
+  }
+}
+
 // Match routines and record instances within the original source file.
 // A private definition in another translation unit is a different link.
-static void NativeDefinitions(const std::string &path,CDefinitions &definitions,CNames &names)
+static void NativeDefinitions(const std::string &path,CDefinitions &definitions,CNames &names,
+                              CNames &globals)
 {
   std::ifstream in(path);
   if (!in)
@@ -317,13 +344,16 @@ static void NativeDefinitions(const std::string &path,CDefinitions &definitions,
   static const std::regex result(R"(^extern\s+"C"\s+[^;{}()]+[\w*&]\s*$)");
   static const std::regex next_name(R"(^\s*([A-Za-z_]\w*)\s*\()");
   bool pending_result=false;
+  int namespace_depth=0;
   const bool implementation=path.ends_with(".UCPP");
   const auto original=OriginalSource(path);
   bool block=false,continued=false;
   std::string row,name;
   unsigned start=0,rank=0;
   for (unsigned line=1;std::getline(in,row);++line) {
-    StripComments(row,block);
+    const int braces=StripComments(row,block);
+    if (namespace_depth || row.starts_with("namespace "))
+      namespace_depth+=braces;
     if (implementation)
       DefineCall(names,path,line,row,continued,true);
     std::smatch match;
@@ -332,6 +362,8 @@ static void NativeDefinitions(const std::string &path,CDefinitions &definitions,
       rank=1;
       start=line;
     } else if (!row.empty() && row.find_first_not_of(" \t\r")==0) {
+      if (implementation && !namespace_depth && name.empty())
+        NativeGlobals(path,globals,row,line);
       if (implementation && row.front()=='C' && std::regex_match(row,match,instance))
         AddSymbol(definitions,std::pair{original,match[1].str()},path,line,0);
       else if (std::regex_search(row,match,signature)) {
@@ -386,7 +418,7 @@ try {
   const std::regex external(R"(^(?:public\s+)?_extern\s+\w+\s*$)");
   const std::regex variable(
       R"(^(?:public\s+)?_extern\s+\w+\s+[A-Za-z_]\w*[\t *]+([A-Za-z_]\w*)\s*(?:\[[^\]]*\]\s*)*;)");
-  CNames symbols,native,names,imports,variables,private_types;
+  CNames symbols,native,names,imports,globals,variables,private_types;
   CGuestCalls guests;
   CDocConstants constants;
   CDefinitions definitions,private_records;
@@ -406,7 +438,7 @@ try {
           if (!record.ambiguous)
             AddSymbol(private_records,std::pair{original,name},path,record.line,0);
       }
-      NativeDefinitions(path,definitions,names);
+      NativeDefinitions(path,definitions,names,globals);
       continue;
     }
     if (path=="Kernel/KernelA.inc") {
@@ -560,6 +592,7 @@ try {
   // A file-local type must not hide an existing link such as the disk
   // header's CExtent when the EFI loader defines its own CExtent.
   symbols.merge(private_types);
+  symbols.merge(globals);
   // A cross-module import can share its spelling with the C++ body.
   // Only use the stub when the name has no definition of its own.
   symbols.merge(imports);

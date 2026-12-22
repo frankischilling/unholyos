@@ -10624,9 +10624,14 @@ name opens the translated body in the corresponding source file.
 For example, `MN:PrsType` opens `PrsTypeLinked` in `Compiler/PrsVar.UCPP`.
 `MN:PrsTypeCpp` opens the C++ entry point and `MN:PrsTypeHC` opens
 the assembly adapter in `Compiler/PrsVar.asm`.
-`Linux/DocLinkAnchors.tsv` supplies exact source targets for documented
-types, globals, intrinsics, and defines that lack live source metadata.
-The index builder checks each anchor against its source file.
+When a global has a live HolyC source link, `EdLinkCvt` follows it first.
+For example, `MN:winmgr` opens Terry A. Davis's `Adam/Win.HC`. With the
+live link cleared, the same name opens the aligned definition in
+`Adam/Win.UCPP`. The index reads global names from native declarations,
+including arrays and lists such as `efi_stretch,efi_dim` in
+`Kernel/KeyDev.UCPP`. It skips anonymous namespaces and uninitialized
+external declarations. `Linux/DocLinkAnchors.tsv` supplies the remaining
+explicit targets. The builder checks each anchor against its source file.
 
 The DVD and hard drive also carry the boot loader, EFI entry and the two
 build tools under `Compiler/Native`. These sources sit outside the kernel

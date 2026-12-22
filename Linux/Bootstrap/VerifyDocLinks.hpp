@@ -694,6 +694,26 @@ static void VerifyDocLinks(const CFiles &dvd)
     Require(path && std::string_view(path).starts_with(file),
             std::string("Wrong native global destination for ")+name);
   }
+  // Check initialized objects, arrays and the last declarator in a list.
+  for (const auto &[file,names]:std::map<std::string,std::vector<std::string>>{
+      {"Adam/Win",{"winmgr","old_ms","ext_ASCII_task"}},
+      {"Adam/InsReg",{"ins_reg"}},
+      {"Adam/Snd/SndMusic",{"music","MusicJiffyRate"}},
+      {"Adam/DolDoc/DocPlain",{"doc_form_type_flags"}},
+      {"Adam/DolDoc/DocInit",{"doc_commands","doc_flags"}},
+      {"Adam/Gr/MakeGr",{"gr_plot_source","gr_peek_source","gr_plot3b_source","gr_plot3_source"}},
+      {"Adam/Opt/Utils/Profiler",{"pf_array","pf_cpu","pf_buf_in_ptr","pf_depth","pf_prof_active"}},
+      {"Compiler/Asm",{"asm_seg_prefixes"}},
+      {"Compiler/CInit",{"cmp","internal_types_table"}},
+      {"Compiler/CMain",{"CInitStatus"}},
+      {"Kernel/StrA",{"char_bmp_word","char_bmp_displayable","char_bmp_zero_tab_cr_nl_cursor_dollar"}},
+      {"Kernel/KeyDev",{"efi_stretch","efi_dim"}},
+      {"Kernel/SerialDev/Keyboard",{"num_lock_map","scan_code_map"}},
+      {"Kernel/BlkDev/DskDrv",{"blkdev_text_attr","drv_text_attr"}}})
+    for (const auto &name:names)
+      Require(destination(name).starts_with(file+".UCPP,"),"Wrong global definition for "+name);
+  for (const char *name:{"__kernel_image_limit","cpp_words","cam_owner","bulk_td"})
+    Require(!lookup(name),std::string("Indexed private data or an extern declaration for ")+name);
   for (const char *target:{"Char2ScanCodeCpp\tKernel/SerialDev/Keyboard.UCPP",
                            "Char2ScanCodeHC\tKernel/SerialDev/Keyboard.asm",
                            "KbdStageByte\tKernel/SerialDev/Keyboard.UCPP",
