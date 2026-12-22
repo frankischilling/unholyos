@@ -45,14 +45,18 @@ extern "C" uint64_t IsDotCCpp(const char *filename)
   return IsDotExt(filename, 'C');
 }
 
-bool FilesFindMatch(const char *name, const char *mask, uint64_t flags)
+static bool FilesFindMatchParts(const char *name,const char *basename,
+                                const char *mask,char *mask2,uint64_t flags)
 {
-  if (!name || !mask)
-    return false;
-  const char *basename = name;
-  for (const char *p = name; *p; p++)
-    if (*p == '/')
-      basename = p + 1;
+  static constexpr struct
+  {
+    uint64_t flag;
+    const char *mask;
+  } filters[]{
+      {FUF_JUST_TXT,FILEMASK_TXT}, {FUF_JUST_DD,FILEMASK_DD},
+      {FUF_JUST_SRC,FILEMASK_SRC}, {FUF_JUST_AOT,FILEMASK_AOT},
+      {FUF_JUST_JIT,FILEMASK_JIT}, {FUF_JUST_GR,FILEMASK_GR},
+  };
   bool found = false;
   for (const char *end = mask; *mask; mask = end + 1) {
     bool path_mask = false;
@@ -63,36 +67,74 @@ bool FilesFindMatch(const char *name, const char *mask, uint64_t flags)
     }
     if (mask == end)
       break;
-    bool exclude = *mask == '!';
-    if (WildMatch(path_mask ? name : basename, mask + exclude, end)) {
+    const char *part=mask;
+    size_t len=end-mask;
+    if (mask2) {
+      MemCpy(mask2,mask,len);
+      mask2[len]=0;
+      part=mask2;
+    }
+    bool exclude=*part=='!';
+    if (WildMatch(path_mask ? name : basename,part+exclude,part+len)) {
       if (exclude)
         return false;
-      found = true;
+      // A positive match runs its filters before the next exclusion.
+      if (flags)
+        for (const auto &filter:filters)
+          if (flags&filter.flag) {
+            bool match=mask2 ? FilesFindMatchCpp(name,filter.mask,0)
+                             : FilesFindMatch(name,filter.mask);
+            if (!match)
+              return false;
+          }
+      found=true;
     }
     if (!*end)
       break;
   }
-  if (!found)
+  return found;
+}
+
+bool FilesFindMatch(const char *name,const char *mask,uint64_t flags)
+{
+  if (!name || !mask)
     return false;
-  constexpr struct
-  {
-    uint64_t flag;
-    const char *mask;
-  } filters[]{
-      {FUF_JUST_TXT, FILEMASK_TXT}, {FUF_JUST_DD, FILEMASK_DD},
-      {FUF_JUST_SRC, FILEMASK_SRC}, {FUF_JUST_AOT, FILEMASK_AOT},
-      {FUF_JUST_JIT, FILEMASK_JIT}, {FUF_JUST_GR, FILEMASK_GR},
-  };
-  for (const auto &filter : filters)
-    if ((flags & filter.flag) && !FilesFindMatch(name, filter.mask))
-      return false;
-  return true;
+  const char *basename=name;
+  for (const char *p=name;*p;p++)
+    if (*p=='/')
+      basename=p+1;
+  return FilesFindMatchParts(name,basename,mask,nullptr,flags);
 }
 
 extern "C" uint64_t FilesFindMatchCpp(const char *name, const char *mask,
                                       uint64_t flags)
 {
-  return FilesFindMatch(name, mask, flags);
+  if (!name || !mask)
+    return false;
+  size_t tn_len=0,base=0,mask_len=StrLen(mask);
+  while (name[tn_len]) {
+    if (name[tn_len]=='/')
+      base=tn_len+1;
+    tn_len++;
+  }
+  auto *mask1=reinterpret_cast<char *>(MAllocOrThrowCpp(mask_len+1));
+  auto *mask2=reinterpret_cast<char *>(MAllocOrThrowCpp(mask_len+1));
+  MemCpy(mask1,mask,mask_len+1);
+  char *test_name1=nullptr,*test_name2=nullptr;
+  if (base) {
+    test_name1=reinterpret_cast<char *>(MAllocOrThrowCpp(tn_len+1));
+    test_name2=reinterpret_cast<char *>(MAllocOrThrowCpp(tn_len+1));
+    MemCpy(test_name1,name,tn_len+1);
+    // StrLastRem at the slash found while counting the name.
+    MemCpy(test_name2,test_name1+base,tn_len+1-base);
+    test_name1[base-1]=0;
+  }
+  bool res=FilesFindMatchParts(name,base ? test_name2 : name,mask1,mask2,flags);
+  Free(test_name1);
+  Free(test_name2);
+  Free(mask1);
+  Free(mask2);
+  return res;
 }
 
 static char *Join(const char *dir, const char *separator, const char *name,

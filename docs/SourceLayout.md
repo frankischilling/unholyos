@@ -6598,6 +6598,20 @@ On a failed suffix match, the retry resumes after the byte matched by
 the star. A retry before that byte would match it again and repeat the
 same suffix comparison.
 
+The HolyC entry for `FilesFindMatch` allocates two mask buffers and,
+when the name contains a slash, two full-length name buffers. It runs
+the requested file-type filters on each positive match. For example,
+`*;!*.GR` with `FUF_JUST_GR` can raise `OutMem` while testing the GR
+filter before reaching the exclusion. The scanner advances through
+the mask copy without shifting the remaining bytes. Internal filesystem
+walks reuse the scanner with borrowed strings so they can run while a
+drive is locked.
+
+[FileMaskHeapProbe.HC](../Linux/Fixtures/FileMaskHeapProbe.HC) gives
+the heap zero through eight free slots. It checks each failed allocation,
+the bytes still in use on an exception, and the normal cleanup paths.
+The test also covers exclusions, empty components and masks with a path.
+
 The DVD includes Terry A. Davis's original `Demo/Templates/Util1.HC`
 and `Util2.HC`. The file template test follows their recursive file
 listing and DolDoc read/write paths on a RedSea RAM drive.
