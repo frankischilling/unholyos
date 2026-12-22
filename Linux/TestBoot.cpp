@@ -615,6 +615,12 @@ int main(int argc, char **argv)
       }
       CMonitor vm(argv[2], argv[3], dir, "pc", "512", false, {}, false, reference);
       vm.Connect();
+      if (!reference && (debugger || unhandled)) {
+        // BootProbe reports the display before it runs the compiler probes.
+        // Give each stage its own deadline on the instrumented DVD.
+        vm.WaitSerial(dir/"serial.log","UnholyOS: text base ");
+        vm.ResetDeadline(30s);
+      }
       std::span<const CTextProbe> probes = doc_tree_probes;
       if (registry)
         probes = reference ? registry_reference_probes : registry_probes;

@@ -77,7 +77,10 @@ U0 Fat32WholeExtentProbe()
     if (FBlkWrite(f,buf,0,3)) {
       f->de.size=2*BLK_SIZE+7;
       FClose(f);
+      DrvLock(dv);
       data=FileRead(name,&size);
+      if (!dv->owning_task && !dv->bd->owning_task) checks|=0x8000;
+      DrvUnlock(dv);
       if (data && size==2*BLK_SIZE+7 && !MemCmp(data,buf,size) && !data[size]) {
         checks|=1;
         if (MSize(data)>=3*BLK_SIZE+1 &&
