@@ -97,8 +97,8 @@ The kernel exposes the five original low-level read/write interfaces from
 `Kernel/BlkDev/FileSysRedSea.HC`, `FileSysFAT.HC` and `FileSysISO.HC` through
 HolyC stack adapters. The reads bypass archive expansion and the resident-file
 cache, and writes use the existing filesystem's allocation and bounds checks.
-The native writers zero unused sector padding. The three raw readers
-validate the drive before clearing the size and attribute outputs.
+The three raw readers validate the drive before clearing the size and
+attribute outputs.
 Once the reader locks the drive, it calls `DrvUnlock` on a hit or miss,
 even if the task already held the lock. `Raw read locks F DONE` covers
 both cases on RedSea and FAT32. The stock kernel omits the ISO9660
@@ -111,6 +111,21 @@ and `Kernel/BlkDev/DskFile.HC` share Adam's cache on RedSea and FAT32.
 name without `.Z`. A resident `FileWrite` then replaces the payload in
 the same entry. `FileReadRaw` returns the new compressed bytes, and a
 nonresident raw write removes the entry.
+
+`Raw write sectors 3F 3F 1 DONE` checks Terry A. Davis's
+`RedSeaFileWrite` and `FAT32FileWrite` with buffers from `MAlloc`, `AMAlloc`
+and `MAllocAligned`. The directory records the exact length. `FBlkRead`
+sees the full last sector, including the byte that `FileReadRaw` replaces
+with a terminator in its copy. On FAT32 the test reuses a two-sector
+cluster and checks that a five-byte write leaves the second sector intact,
+as in `Kernel/BlkDev/DskClus.HC` (`ClusBlkWrite`).
+
+TempleOS reads complete sectors from the supplied pointer. UnholyOS
+copies the last sector directly when the current task's or Adam's data
+heap holds the entire rounded buffer. If it cannot verify that extent,
+it copies the remaining file bytes and clears the rest of that sector.
+The native check `Raw short buffers 1 1 1 DONE` covers a literal, a local
+array and a short allocation with a misaligned start.
 
 The BinRep test runs the original `Sup1Utils/BinRep.HC` against a small
 guest-compiled TOSB module. The compiler seeds the patch-table `IET_*`

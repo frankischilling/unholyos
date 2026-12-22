@@ -232,6 +232,52 @@ size_t MSize2(const void *ptr)
   return used ? used->size : 0;
 }
 
+// FileWrite also accepts literals and stack buffers. Only follow allocator
+// records inside a known block, never a size or pointer supplied by the data.
+static bool MAllocCovers(CHeapCtrl *hc,uintptr_t addr,size_t bytes)
+{
+  CMemLock lock(hc->locked_flags);
+  auto *head=reinterpret_cast<CMemBlk *>(&hc->next_mem_blk);
+  for (auto *blk=hc->last_mem_blk;blk!=head;blk=blk->last) {
+    auto pos=reinterpret_cast<uintptr_t>(blk+1);
+    auto end=reinterpret_cast<uintptr_t>(blk)+(uintptr_t(blk->pags)<<MEM_PAG_BITS);
+    if (addr<pos || addr>=end) continue;
+    if (bytes>end-addr) return false;
+    while (pos+sizeof(CMemUsed)<=addr) {
+      CMemUsed used;
+      __builtin_memcpy(&used,reinterpret_cast<const void *>(pos),sizeof(used));
+      size_t size=used.size;
+      if (size<sizeof(used) || size>end-pos || (size&7)) {
+        // MAllocSmallChunk leaves the old block header at each join.
+        if ((pos&(MEM_PAG_SIZE-1)) || end-pos<sizeof(CMemBlk) ||
+            reinterpret_cast<CMemBlk *>(pos)->mb_signature!=MBS_USED_SIGNATURE_VAL)
+          return false;
+        pos+=sizeof(CMemBlk);
+        continue;
+      }
+      if (addr-pos<size) {
+        if (used.hc!=hc || bytes>size-(addr-pos)) return false;
+        uintptr_t base=pos+sizeof(used),offset;
+        if (addr==base) return true;
+        if (addr-base<sizeof(offset)) return false;
+        __builtin_memcpy(&offset,reinterpret_cast<const void *>(addr-sizeof(offset)),sizeof(offset));
+        return offset==base-addr; // MAllocAligned
+      }
+      pos+=size;
+    }
+    return false;
+  }
+  return false;
+}
+
+bool MAllocCovers(const void *ptr,size_t bytes)
+{
+  auto addr=reinterpret_cast<uintptr_t>(ptr);
+  auto *task=CurrentTask();
+  return MAllocCovers(task->data_heap,addr,bytes) ||
+         (task!=adam_task && MAllocCovers(adam_task->data_heap,addr,bytes));
+}
+
 static void FreeWithFrame(void *ptr,const uintptr_t *frame,bool dedicated_page=false)
 {
   if (__builtin_expect(HeapLogActive(),false)) {

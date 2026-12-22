@@ -401,6 +401,7 @@ enum class CMemPagAlign : uint8_t { None, PageEnd };
 
 CMemBlk *MemPagTaskAlloc(size_t pags,CHeapCtrl *hc,CMemPagAlign align=CMemPagAlign::None);
 uint8_t *MAllocDedicatedPage(size_t size,CHeapCtrl *hc);
+bool MAllocCovers(const void *ptr,size_t bytes);
 void FreeDedicatedPage(void *ptr);
 inline bool ExeCodeRetain(CExeCode **list, uint8_t *machine, CHeapCtrl *heap)
 {
@@ -649,6 +650,9 @@ uint64_t FsRawFileFind(CDrv *dv, int64_t dir, const char *name, CDirEntry *res,
 uint8_t *FsRawFileRead(CDrv *dv,const char *cur_dir,const char *name,
                        size_t *size,uint64_t *attr,int64_t fs_type);
 bool FileWriteProtected(const CDrv &dv);
+bool FileWriteBlocks(CDrv &dv,uint64_t c,const uint8_t *data,size_t size);
+bool FAT32WriteChain(CDrv &dv,uint32_t c,uint64_t pos,const uint8_t *buf,size_t bytes);
+bool RedSeaBlkWrite(CDrv &dv,const void *buf,uint64_t blk,uint64_t cnt=1);
 uint64_t FsRawFileWrite(CDrv *dv,const char *cur_dir,const char *name,
                         const uint8_t *buf,int64_t size,uint64_t date,
                         uint64_t attr,int64_t fs_type);

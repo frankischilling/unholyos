@@ -195,6 +195,27 @@ bool FileWriteProtected(const CDrv &dv)
       (dv.bd->flags&(BDF_READ_ONLY|BDF_READ_ONLY_OVERRIDE))==BDF_READ_ONLY;
 }
 
+static bool FileWriteRun(CDrv &dv,uint64_t c,size_t pos,const uint8_t *buf,size_t bytes)
+{
+  if (dv.fs_type==FSt_FAT32)
+    return FAT32WriteChain(dv,c,pos,buf,bytes);
+  return RedSeaBlkWrite(dv,buf,c+pos/BLK_SIZE,bytes/BLK_SIZE);
+}
+
+// Both FileSys writers transfer complete sectors. Stage the final sector
+// only when we cannot verify the caller supplied a full block.
+bool FileWriteBlocks(CDrv &dv,uint64_t c,const uint8_t *data,size_t size)
+{
+  size_t tail=size%BLK_SIZE,full=size-tail;
+  if (tail && MAllocCovers(data,full+BLK_SIZE))
+    return FileWriteRun(dv,c,0,data,full+BLK_SIZE);
+  if (full && !FileWriteRun(dv,c,0,data,full)) return false;
+  if (!tail) return true;
+  uint8_t sector[BLK_SIZE]{};
+  MemCpy(sector,data+full,tail);
+  return FileWriteRun(dv,c,full,sector,BLK_SIZE);
+}
+
 uint64_t FsRawFileWrite(CDrv *dv,const char *cur_dir,const char *name,
                         const uint8_t *buf,int64_t size,uint64_t date,
                         uint64_t attr,int64_t fs_type)
