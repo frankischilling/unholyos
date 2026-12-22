@@ -145,7 +145,7 @@ static void VerifyDocLinks(const CFiles &dvd)
   // Compare all three entry points on the installed media. A file-only
   // check cannot distinguish the two C++ functions in the same source.
   for (const std::string name:{"BlkRead","BlkWrite","Cd","Del","Dir","DirContextNew",
-                               "DirCur","DirFile","DirMk","DirNameAbs","DocWrite","FBlkRead",
+                               "DirCur","DirFile","DirMk","DirNameAbs","DocWrite","DskCacheInit","FBlkRead",
                                "FBlkWrite","FClose","FOpen","FileNameAbs","FileRead",
                                "FileWrite","FilesFind","IsDir"}) {
     auto target=[&](const std::string &suffix) {

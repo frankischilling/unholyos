@@ -365,7 +365,7 @@ EXTERN BlkDevLockCpp
 EXTERN BlkDevUnlockCpp
 EXTERN BlkDevInitCpp
 EXTERN BlkDevsReleaseCpp
-EXTERN DskCacheInitCpp
+EXTERN DskCacheInitGuestCpp
 EXTERN DskCacheHash
 EXTERN DskCacheQueRem
 EXTERN DskCacheQueIns
@@ -786,7 +786,7 @@ HOLYC_CPP BlkDevLockHC,BlkDevLockCpp,1
 HOLYC_CPP BlkDevUnlockHC,BlkDevUnlockCpp,2
 HOLYC_CPP BlkDevInitHC,BlkDevInitCpp,1
 HOLYC_CPP BlkDevsReleaseHC,BlkDevsReleaseCpp,0
-HOLYC_CPP DskCacheInitHC,DskCacheInitCpp,1
+HOLYC_CPP DskCacheInitHC,DskCacheInitGuestCpp,1
 HOLYC_CPP DskCacheHashHC,DskCacheHash,1
 HOLYC_CPP DskCacheQueRemHC,DskCacheQueRem,1
 HOLYC_CPP DskCacheQueInsHC,DskCacheQueIns,1

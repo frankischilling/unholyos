@@ -46,6 +46,7 @@ CacheChangeProbe
 DVDReadAheadProbe
 RedSeaCacheProbe
 DiskUnlockProbe
+DiskCacheKeys
 StorageLifecycleProbe
 DirectoryLockProbe
 WholeFileReadProbe
