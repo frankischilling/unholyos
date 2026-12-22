@@ -798,10 +798,6 @@ static bool ICAssign(CCodeOut &out,const CIntermediateCode *code,const CIntermed
   if (dst.type==node.type && (((plain || mod) && (mixed || dst.type==RT_F64)) ||
       (mixed && IsFloatUpdate(node.code))))
     return ICFPointerAssign(out,code,node,depth,slots);
-  if (used && node.code>=IC_AND_EQU && node.code<=IC_SUB_EQU &&
-      rhs.code==IC_IMM_I64 && IsInt(dst.type) && dst.type==node.type &&
-      ICPointerImm(out,code,node))
-    return true;
   const auto *ptr=OptStorePointer(code,node);
   if (!ptr)
     return false;
@@ -1017,6 +1013,7 @@ bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     if (EmitLocalRegAssign(out,code,node,true) ||
         EmitMemImmediateAssign(out,code,node,true) ||
         EmitRaxAssign(out,code,node,true) ||
+        ICAddSubEctEqu(out,code,node,true,depth,stack_slots) ||
         ICAssign(out,code,node,true,depth,stack_slots) ||
         ICMulEqu(out,code,node,true,depth,stack_slots) ||
         ICDivEqu(out,code,node,true,depth,stack_slots) ||
@@ -1031,11 +1028,6 @@ bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
         CValueUse::Convert : CValueUse::Value;
     const auto right=op==IC_ASSIGN ? target.type : convert_bitwise ? RT_I64 : rhs.type;
     if (node.locked) {
-      // ICAddSubEctEqu reads a used immediate result after the locked store.
-      if (IC_AND_EQU<=op && op<=IC_SUB_EQU && rhs.code==IC_IMM_I64 &&
-          IsInt(target.type) && target.type==node.type &&
-          ICAddSubEctImm(out,code,target,ICCompoundOp(op),rhs.data,true,true))
-        return !out.failed;
       if (target.local_reg ||
           !EmitAddress(out,code,target,CMemOp::Lea,depth+1,stack_slots))
         return false;
@@ -1843,6 +1835,7 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
         }
         if (ICFIncDec(out,code,expression,CFloatResult::Discard,1,stack_slots) ||
             ICFOpStore(out,code,expression) ||
+            ICMaskStore(out,code,expression,stack_slots) ||
             EmitLocalRegAssign(out,code,expression,false) ||
             EmitMemImmediateAssign(out,code,expression,false) ||
             EmitDirectMemAssign(out,code,expression,stack_slots) ||
@@ -1852,7 +1845,7 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
             ICDivEqu(out,code,expression,false,1,stack_slots) ||
             ICShiftEqu(out,code,expression,false,1,stack_slots) ||
             EmitLocalAddSubConst(out,code,expression,false,1,stack_slots) ||
-            ICAddSubEctEqu(out,code,expression,stack_slots)) {
+            ICAddSubEctEqu(out,code,expression,false,1,stack_slots)) {
           if (out.failed)
             return false;
           break;

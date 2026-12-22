@@ -315,10 +315,11 @@ void ICBitOps(CIntermediateCodeABI &i,const CICArg &a,const CICArg &b,bool unuse
               uint32_t op,uint32_t op_imm,int64_t rip);
 extern "C" void ICBitOpsCpp(CIntermediateCodeABI &i,const CICArg &a,const CICArg &b,
                             const CIntermediateCodeABI &next,uint32_t op,uint32_t op_imm,int64_t rip);
+int64_t ICMaskReg(CICode op,uint64_t value);
 extern "C" void ICAddSubEctEquCpp(CIntermediateCodeABI &i,uint8_t pt,
                                   uint16_t t1,int64_t r1,int64_t d1,uint16_t t2,int64_t r2,
                                   int64_t d2,uint16_t t3,int64_t r3,int64_t d3,
-                                  uint64_t op,int64_t rip);
+                                  uint64_t op,int64_t rip,int64_t res=REG_RAX);
 void ICJcc(CIntermediateCodeABI &i,int64_t rip,uint32_t op,bool relax,
            uintptr_t addr,unsigned skip);
 void ICBranch(CIntermediateCodeABI &i,int64_t rip,uint32_t op,uintptr_t buf,bool compare,
@@ -1282,7 +1283,7 @@ bool ICRegBitEqu(CCodeOut &out, CICode op, uint8_t reg, uint64_t value);
 bool ICRegArithmetic(CCodeOut &out, const CIntermediateCode *code,
                      const CIntermediateCode &rhs, uint8_t reg);
 bool ICAddSubEctEqu(CCodeOut &out, const CIntermediateCode *code,
-                    const CIntermediateCode &node, unsigned stack_slots);
+                    const CIntermediateCode &node,bool used,unsigned depth,unsigned stack_slots);
 bool EmitDirectIncDec(CCodeOut &out,const CIntermediateCode *code,
                       const CIntermediateCode &node,unsigned depth,unsigned slots,bool result);
 struct CStoreOperand : CIntOperand
@@ -1293,8 +1294,11 @@ struct CStoreOperand : CIntOperand
 };
 void ICStoreOperand(CCodeOut &out,CRawType type,uint8_t base,
                     const CStoreOperand &value,bool used);
+bool ICMaskStore(CCodeOut &out,const CIntermediateCode *code,
+                 const CIntermediateCode &node,unsigned slots);
 bool ICPointerImm(CCodeOut &out,const CIntermediateCode *code,
-                  const CIntermediateCode &node);
+                  const CIntermediateCode &node,CICode op,uint64_t value,
+                  bool used,unsigned depth,unsigned stack_slots);
 bool ICAssignPostIncDec(CCodeOut &out,const CIntermediateCode *code,
                         const CIntermediateCode &node,bool used,unsigned depth,unsigned slots);
 void ICPointerUpdate(CCodeOut &out,CICode op,CRawType type,uint8_t ptr,bool used);

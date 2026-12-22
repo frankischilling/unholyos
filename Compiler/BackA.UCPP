@@ -317,9 +317,8 @@ extern "C" void ICModCpp(CIntermediateCodeABI &i,int64_t rip)
 extern "C" void ICAddSubEctEquCpp(CIntermediateCodeABI &i,uint8_t pt,
                                   uint16_t t1,int64_t r1,int64_t d1,uint16_t t2,int64_t r2,
                                   int64_t d2,uint16_t t3,int64_t r3,int64_t d3,
-                                  uint64_t op,int64_t rip)
+                                  uint64_t op,int64_t rip,int64_t res)
 {
-  int64_t res=REG_RAX;
   uint16_t dst=(t2&MDG_MASK)+pt;
   if (i.ic_flags&ICF_BY_VAL) {
     if (t3&MDF_IMM) {
@@ -360,9 +359,13 @@ extern "C" void ICAddSubEctEquCpp(CIntermediateCodeABI &i,uint8_t pt,
     if (imm && (i.ic_flags&ICF_RES_NOT_USED) && (t2&MDF_REG) && d3<=INT8_MAX) {
       ICSlashOpCpp(i,MDF_DISP+pt,r2,0,SLASH_OP_IMM_U8+uint8_t(op>>32),rip);
       ICU8Cpp(i,d3);
+      // This path reaches the final ICMov without assigning res_reg.
+      if (t1&MDG_MASK)
+        ICMovCpp(i,t1,r1,d1,MDF_REG+RT_I64,res,0,rip);
       return;
     }
     if (imm && (byte_op==0x24 || pt<RT_I64)) {
+      res=REG_RAX;
       ICMovCpp(i,MDF_REG+RT_I64,REG_RCX,0,t2,r2,d2,rip);
       ICMovCpp(i,MDF_REG+RT_I64,REG_RAX,0,MDF_DISP+pt,REG_RCX,0,rip);
       ICLock(i);
@@ -1125,8 +1128,23 @@ bool ICAddSubEctImm(CCodeOut &out,const CIntermediateCode *code,
   }
   const auto type=target.type;
   const auto width=TypeSize(type);
-  if (width==8 && value!=uint64_t(int64_t(int32_t(value))))
-    return false;
+  if (width==8 && value!=uint64_t(int64_t(int32_t(value)))) {
+    // ICAddSubEctImm falls through to ICAddEct with the literal in RAX.
+    if (locked || !ICBranchMemory(out,code,target,dst))
+      return false;
+    const auto &addr=dst.address;
+    const auto ins=ICBinaryRhs(op,{COptRhsKind::Memory,dst.symbol?0:addr.disp,
+                                   addr.base,addr.index,addr.shift});
+    out.MoveImmediate(0,value);
+    if (!dst.symbol)
+      out.Instruction(ins);
+    else if (!out.RipInstruction(ins,dst.symbol,addr.disp))
+      out.failed=true;
+    ICBranchMemOp(out,CMemOp::Store,type,dst);
+    if (used)
+      ICBranchMemOp(out,CMemOp::Load,type,dst);
+    return true;
+  }
   const bool unit=op==IC_ADD && (value==1 || value==UINT64_MAX);
   const bool small=width==1 || value==uint64_t(int64_t(int8_t(value)));
   const unsigned suffix=unit?0:small?1:width==2?2:4;
@@ -1150,33 +1168,132 @@ bool ICAddSubEctImm(CCodeOut &out,const CIntermediateCode *code,
   return true;
 }
 
+static bool ICImmediateUpdate(CICode &op,uint64_t &value)
+{
+  if (op==IC_MOD) {
+    // OptPass012.HC turns even signed %= into &= for powers of two.
+    if (!ICSingleBit(value))
+      return false;
+    op=IC_AND;
+    value--;
+  }
+  return true;
+}
+
+static bool ICByValAddress(const CBranchMemory &mem)
+{
+  return mem.symbol || mem.address.base==5 || mem.address.index!=16 || mem.address.disp;
+}
+
+// OptPass6 forwards the destination of a discarded assignment to its
+// producer, along with ICF_RES_NOT_USED. Only the bit-test instructions
+// skip the final move. The short mask form uses the caller's RDI.
+bool ICMaskStore(CCodeOut &out,const CIntermediateCode *code,
+                 const CIntermediateCode &node,unsigned slots)
+{
+  if (node.code!=IC_ASSIGN || node.locked)
+    return false;
+  const auto &src=code[node.right];
+  if (src.code<IC_MOD_EQU || src.code>IC_XOR_EQU || src.locked ||
+      !IsInt(src.type) || code[src.right].code!=IC_IMM_I64)
+    return false;
+  const auto &target=code[src.left],&dest=code[node.left];
+  if (target.code!=IC_DEREF || target.local_reg || target.type!=src.type ||
+      !IsInt(dest.type) || dest.type!=node.type)
+    return false;
+  CBranchMemory mem{};
+  const auto local=ICLocalReg(dest);
+  if (!local && (!ICBranchMemory(out,code,dest,mem) || !ICByValAddress(mem)))
+    return false;
+  const auto &addr=target.address;
+  const auto base=addr.valid?addr.base:target.left;
+  if (base>=src.left || addr.index!=NO_IC || addr.disp)
+    return false;
+  const auto &ptr=code[base];
+  auto reg=ICLocalReg(ptr);
+  const bool post=ptr.code==IC_PP_ || ptr.code==IC_MM_;
+  if (!reg && !post && ptr.code!=IC_CALL && ptr.code!=IC_CALL_INDIRECT)
+    return false;
+  auto op=ICCompoundOp(src.code);
+  auto value=code[src.right].data;
+  if (!ICImmediateUpdate(op,value))
+    return false;
+  uint8_t bit;
+  const auto group=ICBitEquGroup(op,value,bit);
+  if (!group && (value>INT8_MAX || (op==IC_XOR && !value)))
+    return false;
+  if (!reg) {
+    // OptPass6 puts a computed first argument in R8.
+    reg=8;
+    if (post && ICDirectIncDec(code,ptr) && ICLocalReg(code[ptr.left])) {
+      CCodeOut::CSourceLine line(out,ptr.line_num);
+      const auto pointer=ICLocalReg(code[ptr.left]);
+      out.LocalMove(reg,pointer);
+      ICRegIncDec(out,ptr,pointer,false,false);
+    } else {
+      if (!Emit(out,code,base,2,slots)) {
+        out.failed=true;
+        return true;
+      }
+      out.LocalMove(reg,0);
+    }
+  }
+  CCodeOut::CSourceLine line(out,src.line_num);
+  if (group) {
+    out.Memory(CMemOp::UpdateBit,bit<32?RT_U32:RT_U64,reg,16,0,0,group);
+    out.Immediate(bit,1);
+  } else {
+    out.Memory(CMemOp::UpdateImm8,target.type,reg,16,0,0,op==IC_AND?4:op==IC_OR?1:6);
+    out.Immediate(value,1);
+    const auto res=ICMaskReg(op,value);
+    const uint8_t src_reg=res>7 ? 8+(res&7) : res;
+    if (local)
+      out.LocalMove(local,src_reg);
+    else
+      ICBranchMemOp(out,CMemOp::Store,dest.type,mem,src_reg);
+  }
+  return true;
+}
+
 bool ICPointerImm(CCodeOut &out,const CIntermediateCode *code,
-                  const CIntermediateCode &node)
+                  const CIntermediateCode &node,CICode op,uint64_t value,
+                  bool used,unsigned depth,unsigned stack_slots)
 {
   const auto &target=code[node.left];
   if (target.code!=IC_DEREF || target.local_reg)
     return false;
-  const auto op=ICCompoundOp(node.code);
-  const auto value=code[node.right].data;
-  CCodeOut::CSourceLine line(out,node.line_num);
   // OptIC4 folds LEA into a by-value update. ICAddSubEctEqu then reads
   // the result back at the destination width.
   CBranchMemory dst;
-  if (ICBranchMemory(out,code,target,dst) && (dst.symbol || dst.address.base==5 ||
-      dst.address.index!=16 || dst.address.disp))
-    return ICAddSubEctImm(out,code,target,op,value,false,true);
+  const bool direct=ICBranchMemory(out,code,target,dst);
+  const bool by_val=direct && ICByValAddress(dst);
+  const bool mask=op==IC_AND || op==IC_OR || op==IC_XOR;
+  uint8_t bit;
+  if (node.locked || by_val || (direct && !used &&
+      ((mask && value<=INT8_MAX) || ICBitEquGroup(op,value,bit))))
+    return ICAddSubEctImm(out,code,target,op,value,node.locked,used);
 
-  if (value>UINT32_MAX || (op!=IC_AND &&
-      ((op!=IC_OR && op!=IC_XOR) || TypeSize(target.type)==8)))
-    return false;
   const auto &addr=target.address;
   const auto base=addr.valid?addr.base:target.left;
-  if (base>=node.left || (addr.valid && (addr.index!=NO_IC || addr.disp)))
-    return false;
-  const CIntOperand ptr(out,code,base);
-  if (!ptr.ready || ptr.node.code!=IC_DEREF || ptr.node.locked || TypeSize(ptr.node.type)!=8)
-    return false;
-  ptr.Load(out,1);
+  if (direct)
+    out.LocalMove(1,dst.address.base);
+  else if (base<node.left && addr.index==NO_IC && !addr.disp &&
+           code[base].code==IC_DEREF && TypeSize(code[base].type)==8 &&
+           !code[base].locked && ICBranchMemory(out,code,code[base],dst))
+    ICBranchMemOp(out,CMemOp::Load,RT_I64,dst,1);
+  else {
+    // A call or postincrement can supply the pointer. Evaluate it once.
+    if (!EmitAddress(out,code,target,CMemOp::Lea,depth+1,stack_slots)) {
+      out.failed=true;
+      return true;
+    }
+    out.LocalMove(1,0);
+  }
+  if (!mask || value>UINT32_MAX || (op!=IC_AND && TypeSize(target.type)==8)) {
+    out.MoveImmediate(0,value);
+    ICPointerUpdate(out,op,target.type,1,used);
+    return true;
+  }
   out.Memory(CMemOp::Load,target.type,1);
   // AND writes EAX. OR and XOR choose AL, AX or EAX by mask size.
   // Only a write to EAX clears the high half of a sign-extended value.
@@ -1191,20 +1308,32 @@ bool ICPointerImm(CCodeOut &out,const CIntermediateCode *code,
 }
 
 bool ICAddSubEctEqu(CCodeOut &out, const CIntermediateCode *code,
-                    const CIntermediateCode &node, unsigned stack_slots)
+                    const CIntermediateCode &node,bool used,unsigned depth,unsigned stack_slots)
 {
-  if (node.code < IC_AND_EQU || node.code > IC_SUB_EQU)
+  if (node.code < IC_MOD_EQU || node.code > IC_SUB_EQU)
     return false;
   const auto &target = code[node.left], &rhs = code[node.right];
   if (node.type!=target.type || !IsInt(target.type) || !IsInt(rhs.type))
     return false;
   const auto reg = ICLocalReg(rhs), dst = ICLocalReg(target);
-  const auto op = ICCompoundOp(node.code);
-  if (!dst && rhs.code==IC_IMM_I64) {
+  auto op=ICCompoundOp(node.code);
+  if (rhs.code==IC_IMM_I64) {
+    auto value=rhs.data;
+    if (!ICImmediateUpdate(op,value))
+      return false;
     CCodeOut::CSourceLine line(out,node.line_num);
-    return ICAddSubEctImm(out,code,target,op,rhs.data,node.locked);
+    if (!dst)
+      return ICPointerImm(out,code,node,op,value,used,depth,stack_slots);
+    if (node.locked)
+      return false;
+    if (!used && ICRegBitEqu(out,op,dst,value))
+      return true;
+    ICAddSubEctImm(out,op,dst,value);
+    if (used)
+      out.LocalLoad(dst);
+    return true;
   }
-  if (TypeSize(target.type)!=8 || TypeSize(rhs.type)!=8)
+  if (used || op==IC_MOD || TypeSize(target.type)!=8 || TypeSize(rhs.type)!=8)
     return false;
   if (!dst) {
     CBranchMemory mem;
@@ -1223,9 +1352,6 @@ bool ICAddSubEctEqu(CCodeOut &out, const CIntermediateCode *code,
   }
   if (node.locked) return false;
   CCodeOut::CSourceLine line(out, node.line_num);
-  if (rhs.code == IC_IMM_I64)
-    return ICRegBitEqu(out, op, dst, rhs.data) ||
-           ICAddSubEctImm(out, op, dst, rhs.data);
   if (!reg) {
     if (rhs.code != IC_CALL && rhs.code != IC_CALL_INDIRECT &&
         !ICIsAddEct(rhs.code) && rhs.code != IC_SUB &&

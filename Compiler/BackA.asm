@@ -36,7 +36,15 @@ HOLYC_CPP ICModHC,ICModCpp,2
 
 GLOBAL ICAddSubEctEquHC
 EXTERN ICAddSubEctEquCpp
-HOLYC_CPP ICAddSubEctEquHC,ICAddSubEctEquCpp,13
+ICAddSubEctEquHC:
+        HC_FRAME_ARGS 13
+        ; Compiler.BIN keeps res_reg in RDI. Pass its entry value to C++
+        ; in the alignment slot above the seven SysV stack arguments.
+        MOV     RAX,[RBP-16]
+        MOV     [RSP+7*8],RAX
+        CALL    ICAddSubEctEquCpp
+        HC_FRAME_LEAVE
+        RET     13*8
 
 GLOBAL ICShiftHC
 EXTERN ICShiftCpp

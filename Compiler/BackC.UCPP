@@ -319,10 +319,21 @@ extern "C" void ICSwapCpp(CIntermediateCodeABI &i,int64_t rip)
   ICStoreReg(i,a,REG_RDX,rip);
 }
 
+// In TempleOS Compiler.BIN, ICAndEqu and ICXorEqu keep bit in RDI.
+// ICOrEqu keeps i there. ICAddSubEctEqu inherits RDI as res_reg.
+int64_t ICMaskReg(CICode op,uint64_t value)
+{
+  if (op==IC_OR)
+    return value;
+  const auto bits=op==IC_AND ? ~value : value;
+  return bits ? __builtin_ctzll(bits) : -1;
+}
+
 static void ICBitEqu(CIntermediateCodeABI &i,int64_t rip,uint32_t op,uint32_t imm,uint64_t full)
 {
   auto &a=i.arg1;
   auto &b=i.arg2;
+  int64_t res=REG_RAX;
   if (ICMode(b,MDF_IMM) && !ICMode(a,MDF_STK) && (i.ic_flags&ICF_RES_NOT_USED)) {
     uint64_t bits=op==0xB30F ? ~b.disp : b.disp;
     if (bits && !(bits&(bits-1)) && (op!=0xAB0F || b.disp>INT8_MAX)) {
@@ -332,9 +343,11 @@ static void ICBitEqu(CIntermediateCodeABI &i,int64_t rip,uint32_t op,uint32_t im
       ICBitOpsCpp(i,b,a,i,op,imm,rip);
       return;
     }
+    if (i.res.type.mode && ICMode(a,MDF_REG) && !(i.ic_flags&ICF_BY_VAL))
+      res=ICMaskReg(op==0xB30F ? IC_AND : op==0xAB0F ? IC_OR : IC_XOR,b.disp);
   }
   ICAddSubEctEquCpp(i,i.arg1_type_pointed_to,ICTypeBits(i.res.type),i.res.reg,i.res.disp,
-                    ICTypeBits(a.type),a.reg,a.disp,ICTypeBits(b.type),b.reg,b.disp,full,rip);
+                    ICTypeBits(a.type),a.reg,a.disp,ICTypeBits(b.type),b.reg,b.disp,full,rip,res);
 }
 
 extern "C" void ICAndEquCpp(CIntermediateCodeABI &i,int64_t rip)

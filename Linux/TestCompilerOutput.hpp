@@ -941,6 +941,9 @@ constexpr CTextProbe optimizer_aot_probes[]{
      "Optimizer AOT compile 0\nOptimizer probe 7FFF\nOptimizer AOT load 1\n",
      {}, true}};
 
+constexpr CTextProbe immediate_update_probe{
+    "immediate-update","/ImmediateUpdateProbe.HC","","Immediate updates ","DONE",
+    "Immediate updates FFFFFFFF FFFFFFFF 3 DONE\n",{},true,"B:/ImmediateUpdateProbe.HC"};
 constexpr CTextProbe register_allocation_probes[]{
     {"register-allocation", "/RegisterAllocationProbe.HC", "",
      "Register allocation ", "Register allocation ",
@@ -951,7 +954,8 @@ constexpr CTextProbe register_allocation_probes[]{
      "Reg requests FFF DONE\n", {}, true},
     {"register-allocation-native", "/RegisterAllocationNativeProbe.HC", "",
      "Register allocation native ", "Register allocation native ",
-     "Register allocation native 1FF\n", {}, true}};
+     "Register allocation native 1FF\n", {}, true},
+    immediate_update_probe};
 constexpr CTextProbe register_allocation_aot_probes[]{
     {"register-allocation-aot", "/RegisterAllocationAOTProbe.HC", "",
      "Register AOT compile ", "Register AOT load ",
