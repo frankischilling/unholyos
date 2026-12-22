@@ -11373,6 +11373,12 @@ console output and calls `PutExcept` and `Dbg` before setting
 `RLf_ADAM_SERVER`. `Kernel/KExcept.UCPP` can print the symbolic report
 as soon as the compiler is ready.
 
+`Kernel/KExcept.HC::throw` also calls `Kernel/Job.HC::AdamLog` unless
+the caller requests `no_log`. Adam can write to its own console while
+running `StartOS.HC`, before it accepts jobs from other tasks. The
+native kernel keeps a separate serial trace of all eight saved callers.
+The guest log prints the first six, as in the original format string.
+
 The original startup images use the same kernel as the standard images.
 Their `StartOS.HC` includes
 `Adam/MakeAdam.HC` and the Home startup sources. `StartOS.UCPP` creates an

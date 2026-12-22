@@ -1,5 +1,23 @@
 #pragma once
 
+static size_t CheckStartupReport(std::string_view serial,std::string_view prefix,bool logged)
+{
+  auto report=serial.find(prefix);
+  Check(report!=serial.npos,"Missing startup exception");
+  if (logged) {
+    Check(serial.substr(report+prefix.size()).starts_with("0x"),"Missing serial caller trace");
+    report=serial.find(prefix,report+prefix.size());
+    Check(report!=serial.npos,"Adam did not print the exception before server startup");
+  }
+  const auto start=report+prefix.size();
+  const auto fields=serial.substr(start,serial.find_first_of("\r\n",start)-start);
+  Check(!fields.starts_with("0x") && fields.find("+0x")!=fields.npos &&
+        std::count(fields.begin(),fields.end(),':')==5 &&
+        serial.find(prefix,start)==serial.npos,
+        "Expected one symbolic exception report with six caller slots");
+  return report;
+}
+
 static void CheckStartupServer(CMonitor &vm)
 {
   const auto level=ReadPhysical<1>(vm,ReadBootExport(vm,"SYS_RUN_LEVEL"),'w')[0];
@@ -21,14 +39,14 @@ static int TestStartupExceptions(char **argv)
       vm.Connect();
       if (!i) {
         const auto boot=vm.Boot(serial);
-        Check(boot.find("Except:Break:")!=boot.npos &&
-              boot.find("TempleOS Debugger")==boot.npos &&
+        CheckStartupReport(boot,"Except:Break:",true);
+        Check(boot.find("TempleOS Debugger")==boot.npos &&
               boot.find("Unreachable startup code")==boot.npos,
               "ExePutS did not catch the startup Break");
       } else {
         const auto prompt=vm.WaitSerial(serial,"T:/>");
-        const auto report=prompt.find(i==1?"Except:BootTest:":"Except:");
-        Check(report!=prompt.npos && prompt.find("Fault:0x32 Dbg",report)!=prompt.npos &&
+        const auto report=CheckStartupReport(prompt,i==1?"Except:BootTest:":"Except::",false);
+        Check(prompt.find("Fault:0x32 Dbg",report)!=prompt.npos &&
               prompt.find("TempleOS Debugger",report)!=prompt.npos &&
               prompt.find("Unreachable startup code")==prompt.npos,
               "KMain did not report the startup exception before opening the debugger");
