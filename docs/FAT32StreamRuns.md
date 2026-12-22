@@ -70,10 +70,20 @@ The cache lock covers the lookup and is released before disk I/O.
 `Fat32RunRetryProbe.HC` seeds the cache with bytes distinct from the
 on-disk data for all 256 subsets of eight sectors. It checks both
 `FBlkRead` and `FileRead`, including returned bytes and the last block
-inserted on a miss. For streams it also checks both cursors and the
-last cluster buffer. Before this change UnholyOS passed 88 stream cases
-and 37 whole-file cases. The original DVD and the updated guest both
-printed `FAT32 run retry 7FFFFF 256 256 DONE`.
+inserted on a miss. For streams the probe also checks both cursors
+and the last cluster buffer.
+
+The allocation hint puts the data links in FAT sector 1 and the
+directory in sector 0. After a disk read, `DirContextDel` calls `Cd`
+to restore `C:/SUB`. The probe checks that sector 0 is selected again.
+On the first pass the path lookup has already cached that sector.
+On subsequent passes the restore fetches it again. The probe checks
+the cache entry immediately before that fetch as well.
+
+The probe then shortens the file to six sectors plus 137 bytes and tries
+all 128 cache layouts for the seven sectors. It checks the terminator
+and the remaining bytes of the seventh sector. The original DVD and the
+updated guest both printed `FAT32 run retry 7FFFFF 256 256 128 DONE`.
 
 ## Retrying FClose
 
@@ -196,10 +206,17 @@ The original `FAT32FileRead` in `Kernel/BlkDev/FileSysFAT.HC` reads the
 number of sectors implied by the directory entry. It looks up the link
 in the final cluster but never reads the next cluster just to check
 where the chain ends. That distinction matters when another sector
-would replace the selected FAT copy. The native code groups adjacent
-clusters into transfers of up to 128 sectors. It checks the visited
-links for invalid addresses, free clusters and cycles. Writes, mounted
-image checks and internal byte-range reads retain full-chain validation.
+would replace the selected FAT copy. In `Kernel/BlkDev/DskClus.HC`,
+`ClusBlkRead` reads the data before calling `ClusNumNext`. A FAT sector
+loaded by that call enters the cache after the data blocks.
+
+The native code groups adjacent clusters into transfers of up to 128
+sectors when their links are already in memory. It reads the data
+before switching FAT sectors. The walk checks the links it follows
+for invalid addresses, free clusters and cycles. Once the requested
+bytes are complete, only the final lookup has to succeed. Its value
+does not affect the result. Writes, mounted image checks and internal
+byte-range reads retain full-chain validation.
 
 `Fat32WholeProbe.HC` changes only the clean in-memory copy of the FAT.
 The 2,501-byte test file normally occupies clusters 5, 12 and 7. After
@@ -209,10 +226,17 @@ the terminator and the rest of the final sector. It also tests a link
 past the logical end and a long name split between directory clusters
 2 and 9. An end marker in the first cluster hides that name.
 
+The final link tests replace the word at cluster 7 with zero, one,
+a self-link, a link back to 12, a bad-cluster marker and `0x10000009`
+with a reserved bit set. The data still ends in cluster 7. Redirecting
+the third cluster to 128 instead puts the last lookup in the next FAT
+sector. The probe checks the returned bytes and the order of the two
+newest cache entries.
+
 The same probe calls `FAT32FileFind` and `RedSeaFileFind` with the
 original five-argument signatures. It checks names, attributes, result
 clearing, directory filters and exceptions on invalid flags. The
-reference and native guests both print `FAT32 whole reads FFFFF DONE`.
+reference and native guests both print `FAT32 whole reads FFFFFFF DONE`.
 
 `Fat32NamesProbe.HC` changes the long-name slots of the test file that
 spans root clusters 2 and 9. It checks a 25-byte name, the discarded

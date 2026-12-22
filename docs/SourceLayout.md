@@ -7092,6 +7092,13 @@ returns before the drive lookup and leaves the task alone.
 [MappedFileProbe](../Linux/Fixtures/MappedFileProbe.HC) checks these
 cases on a RAM drive, including a block write and a missing drive letter.
 
+On a FAT32 subdirectory the restore also matters when the drive mapping
+stays the same. In Terry A. Davis's `Kernel/BlkDev/DskDirContext.HC`,
+`DirContextDel` calls `Drv` and `Cd`. Looking up the saved directory can
+change the selected FAT sector and the order of cached blocks.
+`DirContextRemap` repeats that lookup after a whole-file disk read or
+stream creation. See the [FAT32 cache checks](FAT32StreamRuns.md).
+
 `DskFile.UCPP` holds the drive and backing-device locks across directory
 lookup and the byte read, as `RedSeaFileRead` and `FAT32FileRead` do in
 `Kernel/BlkDev/FileSysRedSea.HC` and `Kernel/BlkDev/FileSysFAT.HC`.

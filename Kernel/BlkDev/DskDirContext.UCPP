@@ -19,13 +19,16 @@ static void DirContextRestore(CDrv *dv,const char *dir)
   }
 }
 
-// Absolute disk operations can walk a path without changing Fs. If the
-// drive was remapped, they still owe the caller DirContextDel's restore.
+// Absolute disk operations can walk a path without changing Fs. Restoring
+// a FAT32 subdirectory with Cd also reselects the directory's FAT sector.
 void DirContextRemap()
 {
   auto &task=*CurrentTask();
   auto *dv=task.cur_dv;
-  if (!dv || !task.cur_dir || Let2DrvCpp(dv->drv_let,false)==dv)
+  if (!dv || !task.cur_dir)
+    return;
+  if (Let2DrvCpp(dv->drv_let,false)==dv &&
+      !(dv->fs_type==FSt_FAT32 && *task.cur_dir && task.cur_dir[1]))
     return;
   auto *dir=StrNew(task.cur_dir,task.data_heap);
   if (!dir)

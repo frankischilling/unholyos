@@ -998,7 +998,12 @@ struct CFAT32ReadLinks
       next = FAT32_EOC;
       return dv.cur_fat_blk[c % (BLK_SIZE / sizeof(uint32_t))] != 0;
     }
-    if (link < 2 || uint64_t(link) >= limit || link == c || link == checkpoint)
+    return Follow(c,link,next);
+  }
+
+  bool Follow(uint32_t c,uint32_t link,uint32_t &next)
+  {
+    if (link < 2 || link >= limit || link == c || link == checkpoint)
       return false;
     next = link;
     if (++steps == span) {
@@ -1140,19 +1145,22 @@ static bool FAT32ReadWhole(CDrv &dv, uint32_t c, uint8_t *buf, size_t bytes)
   const uint64_t cluster = uint64_t(dv.spc) * BLK_SIZE;
   if (links.limit <= 2 || bytes > (links.limit - 2) * cluster)
     return false;
+  constexpr uint32_t per_sector=BLK_SIZE/sizeof(uint32_t);
   while (bytes) {
-    uint32_t first = c;
-    size_t n = 0;
-    do {
-      uint32_t next;
-      if (!links.Next(dv, c, next))
-        return false;
-      n += bytes - n < cluster ? bytes - n : cluster;
-      const bool adjacent = next == c + 1;
-      c = next;
-      if (!adjacent)
-        break;
-    } while (n < bytes && n + cluster <= 128 * BLK_SIZE);
+    if (c<2 || c>=links.limit)
+      return false;
+    const uint32_t first=c;
+    size_t n=bytes<cluster ? bytes : cluster;
+    // ClusBlkRead reads data before selecting its FAT sector. Look ahead
+    // only through links already resident under the drive lock.
+    if (n<bytes && DrvFATBlkCached(dv,c/per_sector)) {
+      while (n<bytes && n+cluster<=128*BLK_SIZE &&
+             c/per_sector==first/per_sector && dv.cur_fat_blk[c%per_sector]==c+1) {
+        if (!links.Follow(c,c+1,c))
+          return false;
+        n+=bytes-n<cluster ? bytes-n : cluster;
+      }
+    }
     auto pos=FAT32ClusPos(dv,first);
     bytes-=n;
     while (n) {
@@ -1169,6 +1177,14 @@ static bool FAT32ReadWhole(CDrv &dv, uint32_t c, uint8_t *buf, size_t bytes)
       pos+=step;
       n-=step;
     }
+    if (!bytes) {
+      // FAT32FileRead discards ClusBlkRead's return value. Select the
+      // last sector even when its link cannot name another data cluster.
+      int64_t last=c;
+      return !FAT32ClusNumNext(dv,last,1);
+    }
+    if (!links.Next(dv,c,c))
+      return false;
   }
   return true;
 }
