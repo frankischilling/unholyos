@@ -138,6 +138,9 @@ static void VerifyConfig(const Bytes &image)
   reject(corrupt,hd);
   for (const char *expr:{"","4294967296","-1","Scale2Mem(2,1)","Scale2Mem(1,2,0)",
                          "1/0","1%(2-2)","(1<<63)/-1","1+","2--1","1<2","(3","0x",
+                         "0b","0B102","1b02","0x10000000000000000","++2","1++2",
+                         "I 8_MAX","U64_ MAX","U7_MIN","BLK_SIZE_BITS2","BLK_size",
+                         "U64_MAX","I64_MIN","I64_MIN/-1","!","MEM_PAG_BITS()",
                          "1;Foo()","Scale2Mem(1,2,1<<63)","Scale2Mem(1,-1,3)"}) {
     c.dsk_cache_size_exp=expr;
     reject(image,hd);
@@ -162,11 +165,32 @@ static void VerifyConfig(const Bytes &image)
   Store<uint16_t>(legacy,cfg+12,sizeof(CKCfgBoot1));
   Store(legacy,boot,CKCfgBoot1{});
   reject(legacy,ram);
-  c.dsk_cache_size_exp="2+3 | 4*3>>1";
   auto addressed=[&](const char *expr) {
     auto mount=standard;
     return mount.replace(mount.find("RAM_dsk=0")+8,1,expr);
   };
+  constexpr struct { const char *expression; uint32_t bytes; } literals[]{
+    {"0B101 + 0b11",8},{"1b01 + 1xFF",516},{"!OFF + !!ON + !NULL",3},
+    {"~~+BLK_SIZE",512},{"DVD_BLK_SIZE >> BLK_SIZE_BITS",4},
+    {"MEM_PAG_SIZE << MEM_PAG_BITS",262144},{"MEM_DFT_STK + STR_LEN",262288},
+    {"U64_MAX & U16_MAX",65535},{"I8_MAX - I8_MIN",255},
+    {"I64_MIN + 0x8000000000000001",1},{"0xFFFFFFFFFFFFFFFF + TRUE",0},
+    {"U32_MAX & I32_MAX",2147483647},{"!FALSE * (U8_MAX + 1)",256}
+  };
+  for (auto [expr,bytes]:literals) {
+    c.dsk_cache_size_exp=expr;
+    Check(NativeKernelConfigure(configured.data(),configured.size(),c,standard.c_str()) &&
+          Record<CKCfgBoot>(configured,boot).cache.min==bytes &&
+          Record<CKCfgBoot>(configured,boot).cache.max==bytes,
+          std::string("Cache expression differs for ")+expr);
+  }
+  c.dsk_cache_size_exp="Scale2Mem(0b100*BLK_SIZE,DVD_BLK_SIZE<<4,U32_MAX+1)";
+  Check(NativeKernelConfigure(configured.data(),configured.size(),c,
+                              addressed("0B1<<26").c_str()),"Failed RAM expressions");
+  b=Record<CKCfgBoot>(configured,boot);
+  Check(b.cache.min==2048 && b.cache.max==32768 && b.cache.limit==0x100000000 &&
+        b.devices[0].ram_addr==0x4000000,"Scale2Mem or RAM address differs");
+  c.dsk_cache_size_exp="2+3 | 4*3>>1";
   const auto fixed=addressed("0x100000000+64*1024*1024");
   Check(NativeKernelConfigure(configured.data(),configured.size(),c,fixed.c_str()),
         "Could not configure a fixed RAM drive");

@@ -5214,6 +5214,15 @@ mount settings in place of the reference's generated `kernel_cfg->add_dev`
 statements. Running arbitrary configuration code still needs the
 original build workflow.
 
+`Kernel/KCfgImage.UHPP::CKCfgInput` reads integer expressions from
+`Kernel/KCfg.HC::KCfgNew` and `Adam/ABlkDev/Mount.HC::Mount2`. As in
+`Compiler/Lex.HC::Lex`, the digit before a binary or hexadecimal prefix
+contributes to the value. For example, `1b01` gives 5 and `1xFF` gives
+511. The packer requires at least one digit after the prefix and rejects
+literals wider than 64 bits. It recognizes a
+[subset of KernelA.HH constants](KernelConfiguration.md#compatibility-limits)
+and checks the final result against the destination field.
+
 `DskAddDev.HC::BlkDevLockFwdingSet` groups ATA and ATAPI devices by
 command port. An ATAPI alias registered with control port zero shares the
 same controller lock as a device registered with an explicit control port.

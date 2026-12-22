@@ -190,7 +190,8 @@ static int TestNativeKernelImage(char **argv)
     vm.Command(R"({"execute":"cont"})");
     test.cmd("DocClear(,1);");
     test.cmd(R"(ExeFile2("::/NativeDistroProbe.HC");)");
-    test.cmd(R"("Distro DVD %d DONE\n",NativeDistroDVD(KERNEL_PROJECT_INPUT);)");
+    // Match KernelProjectRAMCfg.HC's two RAM drives with HolyC expressions.
+    test.cmd(R"("Distro DVD %d DONE\n",NativeDistroDVD("TB\n+(0b1<<16)\nA0B1<<26\nDVD_BLK_SIZE\nTs0x170\n0\n!TRUE\n\n");)");
     test.wait_text("Distro DVD 1 DONE",1000);
     capture(dir/"Distro.ISO.C");
     vm.Quit();
@@ -206,6 +207,16 @@ static int TestNativeKernelImage(char **argv)
             ReadPhysical<1>(debug,end+16)[0]==0x6775626564534F54 &&
             ReadPhysical<1>(debug,end+24,'b')[0]=='!',
             "Debug payload or relocated BIOS patch table differs");
+      const auto globals=ReadBootExport(debug,"blkdev");
+      const auto drives=ReadPhysical<2>(debug,globals+offsetof(CBlkDevGlbls,let_to_drv));
+      Check(drives[0] && drives[1],"Missing expression-configured drives");
+      const auto a=ReadPhysical<1>(debug,drives[0]+offsetof(CDrv,bd))[0];
+      const auto b=ReadPhysical<1>(debug,drives[1]+offsetof(CDrv,bd))[0];
+      Check(a && b && ReadPhysical<1>(debug,a+offsetof(CBlkDev,RAM_dsk))[0]==0x4000000 &&
+            ReadPhysical<1>(debug,a+offsetof(CBlkDev,max_blk))[0]==2047 &&
+            ReadPhysical<1>(debug,b+offsetof(CBlkDev,max_blk))[0]==0x10000 &&
+            !ReadPhysical<1>(debug,globals+offsetof(CBlkDevGlbls,cache_size))[0],
+            "RAM addresses, block counts or cache size differ after evaluation");
       debug.Quit();
       std::cout<<"Booted a debug distribution with the expanded BINFILE and relocated exports\n";
     }

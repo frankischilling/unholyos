@@ -297,8 +297,11 @@ ATAPI drives and ISO read and write requests. Add at least one drive. Select the
 boot drive explicitly or let `MountIDEAuto` assign it within the configured
 IDE letter ranges. Boot still requires a mounted drive at that letter.
 
-Block counts and cache sizes accept decimal and hexadecimal integers,
-parentheses, arithmetic, shifts, bitwise operations and
+Block counts, RAM addresses and cache sizes accept decimal, binary
+and hexadecimal integers, parentheses, arithmetic, shifts, bitwise
+operations and unary `+`, `-`, `!` and `~`. For example, `0b1<<26`
+selects an address at 64 MiB. `DVD_BLK_SIZE/BLK_SIZE` gives four
+512-byte blocks. Block counts and cache sizes also accept
 `Scale2Mem(min,max[,limit])`. As in `Compiler/CInit.HC`, shifts bind more
 tightly than multiplication and bitwise operators bind more tightly than
 addition. Sizes must fit a nonnegative signed 32-bit value. The native
@@ -306,6 +309,12 @@ addition. Sizes must fit a nonnegative signed 32-bit value. The native
 also update `CFG1` kernels when each limit fits 32 bits. The boot path
 evaluates the scale against the target machine's memory pool. Home paths
 must fit in 144 bytes including the terminator.
+
+The packer recognizes `BLK_SIZE`, `BLK_SIZE_BITS`, `DVD_BLK_SIZE`,
+`MEM_PAG_SIZE`, `MEM_PAG_BITS`, the Adam, Seth, interrupt and default
+stack sizes, `STR_LEN`, `TRUE`, `FALSE`, `ON`, `OFF`, `NULL` and the
+signed and unsigned integer limits from `KernelA.HH`. These names are
+case sensitive. User-defined macros still need the HolyC compiler.
 
 At the RAM disk address prompt, press Enter to let Adam allocate the
 drive. A `CFG3` or `CFG4` kernel also accepts a fixed byte address. The next prompt
