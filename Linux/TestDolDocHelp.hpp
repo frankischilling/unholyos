@@ -204,6 +204,19 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
                          "FI:::/Home/Supplemental/Sup1HDAudio/HDCfg.HC"})
     verify_source(link,"Home/Supplemental/Sup1HDAudio/HDCfg.HC.Z");
   verify_source("FI:::/Home/Sup1/Sup1HDAudio/HDCfg.HC","Home/Sup1/Sup1HDAudio/HDCfg.HC.Z");
+  for (const char *game:{"Chess","MissileDefense","Rocks"}) {
+    const auto link=std::string("::/TempleOS/Demo/Games/")+game;
+    const auto path=std::string("Home/Supplemental/Sup1Games/")+game+".HC.Z";
+    verify_source(link,path);
+    verify_source("FI:"+link+".HC",path);
+    verify_source("PI:"+link+".HC.Z",path);
+  }
+  verify_source("::/TempleOS/Apps/Pilgrims/Run","Home/Supplemental/Sup1Games/Pilgrims/Pilgrims.HC.Z");
+  verify_source("::/TempleOS/Demo/Graphics/Bling","Home/Supplemental/Sup1Graphics/Bling.HC.Z");
+  verify_source("::/templeos/demo/graphics/bling.hc.z","Home/Supplemental/Sup1Graphics/Bling.HC.Z");
+  for (const char *name:{"Rocks2.HC","Rocks.DD","Rocks.HC.BAK","Rocks/H.HC"})
+    verify_source(std::string("::/TempleOS/Demo/Games/")+name,
+                  std::string("TempleOS/Demo/Games/")+name);
   test.enter_setup(R"(Ed("FF:::/TempleOS/Adam/Snd/HDCfg.HC,HDCfgSave");)");
   test.wait_text("U0 HDCfgSave()");
   test.key("shift-esc");

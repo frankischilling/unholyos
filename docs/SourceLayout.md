@@ -10777,6 +10777,15 @@ calls the HolyC entry point through `CallHolyC2Checked` so it can release
 the lock before rethrowing. `DocEntryLockProbe.HC` checks both native
 callers and reacquires the document after the exceptions.
 
+The `KW_INCLUDE` branch of `Compiler/Lex.HC::Lex` applies `ExtDft` and
+`FileNameAbs` before attaching a document. At that point in `Lex.UCPP`,
+`LexIncludeFile` also checks for the [old supplemental paths](Supplemental.md).
+`DocSupplementalSource` in `Adam/DolDoc/MakeDocHelp.UCPP` shares these
+destinations with the editor. It accepts only the six known names on the
+boot drive, with no extension, `.HC` or `.HC.Z`. The installed file must
+exist. File searches, writes and directory listings keep the actual disk
+layout.
+
 The index covers the pinned Adam, Compiler and Kernel HolyC sources. It
 uses the Adam files already on the DVD and keeps the remaining originals
 under `/Doc/Source`. The image builders read the same list of compressed

@@ -79,6 +79,39 @@ static bool DocDVDFile(const char *path,CRedSeaDirEntry &entry,size_t &prefix)
          FsFileLookup(*dv,path+2,true,false,entry,prefix);
 }
 
+// The saved HD Audio link and five launch commands on Supplemental 1
+// name an older installation tree. Keep the actual source directory for
+// __DIR__, relative includes and source links.
+char *DocSupplementalSource(const char *path,bool check_original)
+{
+  if (!path || path[0]!=blkdev.boot_drv_let || path[1]!=':' ||
+      !DocPathPrefix(path+2,"/TempleOS/"))
+    return nullptr;
+  static constexpr struct {
+    const char *old_name,*source;
+  } files[]{
+    {"Adam/Snd/HDCfg","::/Home/Supplemental/Sup1HDAudio/HDCfg.HC"},
+    {"Apps/Pilgrims/Run","::/Home/Supplemental/Sup1Games/Pilgrims/Pilgrims.HC"},
+    {"Demo/Games/Chess","::/Home/Supplemental/Sup1Games/Chess.HC"},
+    {"Demo/Games/MissileDefense","::/Home/Supplemental/Sup1Games/MissileDefense.HC"},
+    {"Demo/Games/Rocks","::/Home/Supplemental/Sup1Games/Rocks.HC"},
+    {"Demo/Graphics/Bling","::/Home/Supplemental/Sup1Graphics/Bling.HC"}
+  };
+  constexpr auto flags=FUF_JUST_FILES|FUF_Z_OR_NOT_Z;
+  const char *src=path+2+sizeof("/TempleOS/")-1;
+  for (const auto &file:files)
+    if (DocPathPrefix(src,file.old_name)) {
+      const auto *ext=src+StrLen(file.old_name);
+      if (*ext && StrICmpCpp(ext,".HC") && StrICmpCpp(ext,".HC.Z"))
+        return nullptr;
+      if (check_original && FileFindCpp(path,nullptr,flags))
+        return nullptr;
+      CDirEntry entry;
+      return FileFindCpp(file.source,&entry,flags) ? entry.full_name : nullptr;
+    }
+  return nullptr;
+}
+
 extern "C" char *DocLinkPathModule(const char *name)
 {
   constexpr auto flags=FUF_JUST_FILES|FUF_Z_OR_NOT_Z;
@@ -130,14 +163,9 @@ extern "C" char *DocLinkPathModule(const char *name)
       return path;
   }
   const char *src=path+2;
-  // Sup1HDAudio/HDCfg.HC writes this older source path into HDAudioCfg.
-  // Keep a real file at that location and leave other drives alone.
-  if (path[0]==blkdev.boot_drv_let && DocPathPrefix(src,"/TempleOS/") &&
-      (!StrICmpCpp(src,"/TempleOS/Adam/Snd/HDCfg.HC.Z") ||
-       !StrICmpCpp(src,"/TempleOS/Adam/Snd/HDCfg.HC")) &&
-      FileFindCpp("::/Home/Supplemental/Sup1HDAudio/HDCfg.HC",&entry,flags)) {
+  if (auto *installed=DocSupplementalSource(path,false)) {
     Free(path);
-    return entry.full_name;
+    return installed;
   }
   const bool archived=DocPathPrefix(src,root);
   const bool supplemental=DocPathPrefix(src,"/Home/Sup") &&

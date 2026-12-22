@@ -1117,6 +1117,10 @@ static char *LexFileName(const char *file, const char *ext)
 
 static bool LexIncludeFile(CCmpCtrl &cc, char *name)
 {
+  if (auto *installed=DocSupplementalSource(name,true)) {
+    Free(name);
+    name=installed;
+  }
   if (!(SYS_RUN_LEVEL & RLF_DOC)) {
     auto *src = name ? FileReadCpp(name, nullptr, nullptr) : nullptr;
     return LexIncludeStr(cc, name, reinterpret_cast<char *>(src), 0);

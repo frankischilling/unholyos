@@ -81,6 +81,7 @@ extern const char doc_commands[],doc_flags[];
 extern "C" bool DocInit();
 void DocInitDefaults();
 bool DolDocHelpInit();
+char *DocSupplementalSource(const char *path,bool check_original);
 bool DocHelpRegister(const char *index,const char *file,const char *source,
                      uint64_t line);
 bool DocCleanScanCode(uint8_t sc);

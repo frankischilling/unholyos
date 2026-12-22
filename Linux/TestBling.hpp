@@ -1,6 +1,6 @@
 #pragma once
 
-static void VerifyBling(CCharacterGraphicsTest &test)
+static void VerifyBling(CCharacterGraphicsTest &test,bool include)
 {
   auto &vm = test.vm;
   vm.ResetDeadline(180s);
@@ -16,6 +16,8 @@ static void VerifyBling(CCharacterGraphicsTest &test)
   test.enter_setup("Seed(12345);");
   if (test.reference)
     test.upload(fs::absolute("Home/Supplemental/Sup1Graphics/Bling.HC"), true);
+  else if (include)
+    test.cmd(R"(#include "::/TempleOS/Demo/Graphics/Bling";)");
   else
     test.cmd(R"(ExeFile("T:/Home/Supplemental/Sup1Graphics/Bling.HC.Z");)");
   uint64_t control = 0;

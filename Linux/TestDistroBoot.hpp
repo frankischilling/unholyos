@@ -1308,7 +1308,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       return 0;
     }
     if (mode.starts_with("--bling")) {
-      VerifyBling(test);
+      VerifyBling(test,mode.ends_with("-include"));
       vm.Quit();
       return 0;
     }

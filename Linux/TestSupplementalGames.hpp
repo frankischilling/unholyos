@@ -138,7 +138,16 @@ static void VerifySupplementalGame(CCharacterGraphicsTest &test,std::string_view
     test.cmd(R"(DocClear(,1);"        MOUSE %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
     mouse=test.addresses("MOUSE ",{16,1,1});
   }
-  test.cmd("ExeFile(\""+path+"\");");
+  if (mode.ends_with("-include")) {
+    const auto old=pilgrims ? "Apps/Pilgrims/Run" : "Demo/Games/"+name;
+    if (missile || pilgrims)
+      // The popup macros end at the closing quote. ExePutS supplies
+      // end of input where the interactive compiler asks for another line.
+      test.cmd("ExePutS(\"#include \\\"::/TempleOS/"+old+"\\\"\");");
+    else
+      test.cmd("#include \"::/TempleOS/"+old+"\";");
+  } else
+    test.cmd("ExeFile(\""+path+"\");");
   if (missile || rocks) {
     test.wait_text("Write games, don't play them.");
     test.key("spc");
