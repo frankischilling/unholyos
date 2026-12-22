@@ -711,7 +711,6 @@ inline bool WritableFS(const CDrv &dv)
           (dv.fs_type==FSt_FAT32 && dv.bd->type==BDT_ATA));
 }
 inline bool FsMkDir(CDrv &dv,const char *path,int64_t entry_cnt=0);
-size_t Name2DirPrefix(const CDrv &dv, const char *path);
 extern "C" bool FAT32CdCpp(const char *name,int64_t cur_dir_clus);
 extern "C" bool ISO1CdCpp(const char *name,int64_t cur_dir_clus);
 extern "C" bool RedSeaCdCpp(const char *name,int64_t cur_dir_clus);
