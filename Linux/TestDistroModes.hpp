@@ -166,6 +166,8 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--tour-search" || mode == "--tour-search-reference" ||
       mode == "--tour-masks" || mode == "--tour-masks-reference" ||
       mode == "--tour-filter" || mode == "--tour-filter-reference" ||
+      mode == "--tour-debugging" || mode == "--tour-debugging-reference" ||
+      mode == "--tour-type" || mode == "--tour-type-reference" ||
       mode == "--supplemental-runtime" || mode == "--supplemental-runtime-reference" ||
       mode == "--supplemental-editing" || mode == "--supplemental-editing-reference" ||
       mode == "--supplemental-movie-bmp" || mode == "--supplemental-movie-bmp-reference" ||

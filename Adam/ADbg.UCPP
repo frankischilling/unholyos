@@ -291,7 +291,10 @@ extern "C" void UfCpp(const char *st)
     return;
   if (sym->hash.type & HTT_FUN)
     FunRepCpp(st, nullptr, 2, nullptr);
-  const auto *dbg_info = static_cast<const CDbgInfo *>(sym->dbg_info);
+  // A HolyC declaration and its native entry can share an address. Use
+  // the same instruction map as SrcEdLink for the extent of the listing.
+  const auto *source=SourceSymbol(&sym->hash,true);
+  const auto *dbg_info=source?static_cast<const CDbgInfo *>(source->dbg_info):nullptr;
   if (dbg_info && dbg_info->min_line <= dbg_info->max_line) {
     const auto *body = reinterpret_cast<const uint32_t *>(
         reinterpret_cast<const uint8_t *>(dbg_info) + offsetof(CDbgInfo, body));

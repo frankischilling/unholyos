@@ -1102,7 +1102,7 @@ struct CCharacterGraphicsTest
   void RunTourBasics();
   void RunTourPrograms();
   void RunTourSource();
-  void RunTourSearch(std::string_view mode);
+  void RunTourChapter(int chapter);
   void RunTourLinks();
   void StartDocWidgetTest();
   void OpenDocWidget(unsigned row);

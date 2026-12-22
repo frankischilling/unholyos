@@ -292,6 +292,8 @@ static void PrintBootUsage(const char *program)
             << " --tour-search[-reference] qemu image.iso capture-dir\n"
             << " --tour-masks[-reference] qemu image.iso capture-dir\n"
             << " --tour-filter[-reference] qemu image.iso capture-dir\n"
+            << " --tour-debugging[-reference] qemu image.iso capture-dir\n"
+            << " --tour-type[-reference] qemu image.iso capture-dir\n"
             << " --file-manager[-reference] qemu image.iso [capture-dir]\n"
             << " --tour-links[-reference] qemu image.iso [capture-dir]\n"
             << " --doc-widget-content[-reference] qemu image.iso [capture-dir]\n"

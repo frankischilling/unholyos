@@ -117,10 +117,19 @@ inline void CCharacterGraphicsTest::RunTourPrograms()
   std::cout<<"Edited CastleFrankenstein and ran it by include, function call and F5\n";
 }
 
-inline void CCharacterGraphicsTest::RunTourSearch(std::string_view mode)
+static int TourChapter(std::string_view mode)
+{
+  if (mode.starts_with("--tour-search")) return 7;
+  if (mode.starts_with("--tour-masks")) return 8;
+  if (mode.starts_with("--tour-filter")) return 9;
+  if (mode.starts_with("--tour-debugging")) return 10;
+  if (mode.starts_with("--tour-type")) return 11;
+  return 0;
+}
+
+inline void CCharacterGraphicsTest::RunTourChapter(int chapter)
 {
   vm.ResetDeadline(210s);
-  const int chapter=mode.starts_with("--tour-search")?7:mode.starts_with("--tour-masks")?8:9;
   cmd("WinMax;AutoComplete(0);");
   if (chapter==8) {
     upload(fs::absolute("Linux/Fixtures/FindMaskProbe.HC"),true);
@@ -230,7 +239,7 @@ inline void CCharacterGraphicsTest::RunTourSearch(std::string_view mode)
             files.find(file)==files.npos,"The Print exclusion changed the wrong files");
     Check(count-last==(reference?1U:3U),"Unexpected file mask count difference");
     key("spc");
-  } else {
+  } else if (chapter==9) {
     wait_text("to find.");
     wait_text("Bible.TXT");
     key("ctrl-f");
@@ -260,6 +269,68 @@ inline void CCharacterGraphicsTest::RunTourSearch(std::string_view mode)
     snapshot("tour-filter");
     key("esc");
     okay("combine filters");
+  } else if (chapter==10) {
+    wait_text("HI:Debugging");
+    key("ret");
+    wait_text("to abort");
+    wait_text("IsDbgMode",1200);
+    snapshot("tour-debugging");
+    key("shift-esc");
+    wait_text("Uf(\"CAlloc\");",520);
+    key("ret");
+    wait_text("eight times",500);
+    // The tour and the terminal run in different tasks. The cursor must
+    // be at the prompt before counting back eight lines to the source link.
+    wait([&](const Cells &cells) {
+      const auto text=visible(cells);
+      const auto size=text.find("Code Size:");
+      return size!=text.npos && text.find("T:/Misc/Tour>",size)!=text.npos &&
+             text.find("00000010 size")!=text.npos &&
+             text.find("00000018 mem_task")!=text.npos &&
+             text.find("&CAlloc+0x0000")!=text.npos;
+    },"Uf did not list the mapped CAlloc body",650);
+    snapshot("tour-named-function");
+    for (int i=0;i<8;i++)
+      key("up");
+    wait_text("Press <SPACE>");
+    key("spc");
+    wait_text("when finished");
+    wait_text(reference?"U8 *CAlloc(I64 size":"HEAP_ALLOC_HOLYC CAllocHC,",900);
+    snapshot("tour-allocator-source");
+    key("shift-esc");
+    wait_text("U(&CAlloc);",500);
+    key("ret");
+    wait_text("slightly nonstandard");
+    wait([&](const Cells &cells) {
+      const auto text=visible(cells);
+      const auto cmd=text.find("U(&CAlloc);");
+      return cmd!=text.npos && text.find("&CAlloc+0x0000",cmd)!=text.npos;
+    },"U did not list the allocator address");
+    snapshot("tour-address");
+    key("spc");
+    wait_text("to abort");
+    wait_text("OPCODE MOV",1200);
+    snapshot("tour-opcodes");
+    key("shift-esc");
+  } else {
+    wait_text("Type(\"~/PersonalMenu.DD\");");
+    wait_text("Press <ENTER>");
+    key("ret");
+    wait([&](const Cells &cells) {
+      const auto text=visible(cells);
+      auto attr=[&](const char *word) {
+        const auto i=text.find(word);
+        return i==text.npos?0U:cells[i/81*80+i%81]&0x80000F00U;
+      };
+      return text.find("Copy this file to your /Home")!=text.npos &&
+             attr("Cd;Dir;")==0x80000900U && attr("Take Tour")==0x80000900U &&
+             attr("TOSStdIns")==0x80000400U && attr("BootHDIns")==0x80000400U;
+    },"Type did not retain the personal menu macros and links",450);
+    snapshot("tour-type");
+    wait_text("Directory of T:/Misc/Tour");
+    wait_text("TourB.IN");
+    snapshot("tour-listing");
+    okay("can also be used");
   }
   wait_text(menu);
   key("shift-esc");

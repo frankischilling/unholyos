@@ -73,6 +73,7 @@ DISTRO_APP_TESTS += test-supplemental-words
 DISTRO_APP_TESTS += test-compiler-headers
 DISTRO_APP_TESTS += test-tour-programs test-tour-source
 DISTRO_APP_TESTS += test-tour-search test-tour-masks test-tour-filter
+DISTRO_APP_TESTS += test-tour-debugging test-tour-type
 DISTRO_APP_TESTS += test-supplemental-runtime
 DISTRO_APP_TESTS += test-supplemental-editing
 DISTRO_APP_TESTS += test-supplemental-cyrillic-font

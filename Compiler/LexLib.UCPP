@@ -277,7 +277,7 @@ CMemberLst *MemberAdd(CHashClass &owner,const char *name,CHashClass &cls,
       state->parse_error="Duplicate member at ";
     return nullptr;
   }
-  auto *member=MemberLstNewCpp(0);
+  auto *member=MemberLstNewCpp(REG_UNDEF);
   if (!member)
     return nullptr;
   member->str=name;
