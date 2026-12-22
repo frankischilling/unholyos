@@ -1183,6 +1183,16 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   for (const char *name:{"DrvISOState","ISO1NameMode","ISO1SetNameMode"})
     verify_source(std::string("MN:")+name,"Kernel/BlkDev/DskDrv.UCPP");
   verify_source("MN:ISO1Joliet","Kernel/BlkDev/DskCDDVD.UCPP");
+  for (const char *fs:{"RedSea","FAT32","ISO1"})
+    verify_source(std::string("MN:")+fs+"FileReadHC","Kernel/KUtils.asm");
+  verify_source("MN:RedSeaFileRead","Doc/Source/Kernel/BlkDev/FileSysRedSea.HC.Z");
+  verify_source("MN:FAT32FileRead","Doc/Source/Kernel/BlkDev/FileSysFAT.HC.Z");
+  test.enter_setup(R"(Ed("MN:ISO1FilesFind");)");
+  test.wait_text("static bool ISO1FilesFind(");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("MN:ISO1FilesFindHC");)");
+  test.wait_text("HOLYC_CPP ISO1FilesFindHC,ISO1FilesFindCpp,3");
+  test.key("shift-esc");
   for (const std::string prefix:{"HC_ENTRY_","HC_RETURN_","HC_RETURN_U8_"})
     for (unsigned argc=0;argc<=12;argc++)
       verify_source("MN:"+prefix+std::to_string(argc),"Kernel/KernelA.inc");

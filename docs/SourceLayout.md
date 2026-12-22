@@ -10972,8 +10972,13 @@ link. `MN:CExtent` still opens `Kernel/BlkDev/DskAHCIImage.UHPP`. Use
 
 As in `Adam/DolDoc/DocLink.HC`, `EdLinkCvt` returns the converted target
 of an `MN:` link without parsing its type a second time. A live source
-location takes precedence, including a native assembly wrapper. When
-it is missing, `DocLinkSymbolModule` searches the sorted index by name.
+location takes precedence. When a kernel export points at the exact
+file and line indexed for its `HC` adapter, `EdLinkCvt` looks up the
+function name separately. For example, `MN:ISO1FilesFind` opens the
+directory walk in `Kernel/BlkDev/FileSysISO.UCPP`. The debugger and
+`MN:ISO1FilesFindHC` still use `Kernel/BlkDev/FileSysISO.asm`.
+`DocLinkSymbolModule` also searches the sorted index by name when the
+live source file is missing.
 `make test-supplemental-media` checks the installed symbol and topic
 destinations against their source lines and looks up literal `A="MN:…"`
 identifiers in the text sections of HolyC and DolDoc files. This scan
