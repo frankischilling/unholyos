@@ -423,14 +423,21 @@ uint8_t *ExpandBuf(const uint8_t *data,size_t size,size_t &expanded,CHeapCtrl *h
   return ExpandBufAlloc(data,size,expanded,hc,false);
 }
 
-extern "C" uint8_t *ExpandBufCpp(const CArcCompress *arc, void *mem_task)
+uint8_t *ExpandBuf(const CArcCompress *arc,void *mem_task,size_t expected)
 {
   if (!arc || arc->compression_type < CT_NONE ||
       arc->compression_type > CT_8_BIT || arc->expanded_size > MEM_MAPPED_SPACE)
     RaiseHolyC(COMPRESS_ERROR);
+  if (expected!=SIZE_MAX && arc->expanded_size!=expected)
+    return nullptr;
   size_t expanded;
   return ExpandBufAlloc(reinterpret_cast<const uint8_t *>(arc),arc->compressed_size,
                         expanded,MemTaskHeap(mem_task),true);
+}
+
+extern "C" uint8_t *ExpandBufCpp(const CArcCompress *arc,void *mem_task)
+{
+  return ExpandBuf(arc,mem_task,SIZE_MAX);
 }
 
 extern "C" CArcCompress *CompressBufCpp(const uint8_t *src, int64_t size,

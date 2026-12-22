@@ -46,6 +46,11 @@ static void VerifyDCNative(CCharacterGraphicsTest &test)
   auto &vm = test.vm;
   vm.ResetDeadline(260s);
   test.cmd("WinMax;AutoComplete(0);");
+  test.upload(fs::absolute("Linux/Fixtures/DCStorageProbe.HC"),true,true,true);
+  const auto screen=test.visible(test.wait_text(" DONE"));
+  if (screen.find("DC storage 1FFF DONE")==screen.npos)
+    throw std::runtime_error("DC storage mismatch\n"+screen);
+  std::cout<<"DC storage 1FFF DONE\n";
   test.upload(fs::absolute("Linux/Fixtures/DCNativeProbe.HC"), true, true,
               true);
   test.cmd("    DRRun;");
