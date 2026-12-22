@@ -578,6 +578,15 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:CLexBuffer","Compiler/Lex.UHPP");
   verify_source("MN:FileUtilityFind","Adam/ABlkDev/ADskB.UHPP");
   verify_source("MN:EdLinkCvtPaths","Adam/DolDoc/DocLink.UCPP");
+  verify_source("MN:kernel_exports","Kernel/KLoadExports.UCPP");
+  verify_source("MN:kernel_native_exports","Kernel/KLoadExports.UCPP");
+  verify_source("MN:HOME_DIR","Kernel/KernelA.UHPP");
+  verify_source("MN:DFT_TMP_FILENAME","Kernel/KernelA.UHPP");
+  verify_source("MN:BOOT_DVD_RELOC_BASE","Kernel/KStart16.UHPP");
+  verify_source("MN:KCFG_DEVICE_SLOTS","Kernel/KCfgBoot.UHPP");
+  verify_source("MN:ATA_LBA48_SECTORS","Kernel/BlkDev/DskATA.UHPP");
+  verify_source("MN:AC_STANDBY","Adam/AutoComplete/AutoComplete.UHPP");
+  verify_source("MN:GOD_WORD_FILE_MASK","Adam/God/GodExt.UHPP");
   verify_source("MN:DocLinkPathsModule","Adam/DolDoc/MakeDocHelp.UCPP");
   for (const char *name:{"CMemLock","CYieldLock","CDiskLock"})
     verify_source(std::string("MN:")+name,"Kernel/KernelB.UHPP");
@@ -894,6 +903,19 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.key("shift-esc");
   test.enter_setup(R"(Ed("FF:::/Adam/DolDoc/DocLink.asm,EdLinkCvtHC:2");)");
   test.wait_text("EdLinkCvtHC:");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("MN:RESTORE_RSI_TASK");)");
+  test.wait_text("RESTORE_RSI_TASK:");
+  test.wait_text("RESTORE_RSI_TASK2:");
+  test.snapshot("scheduler-label");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("MN:CTask_WIN_LEFT");)");
+  test.wait_text("%define CTask_WIN_LEFT");
+  test.snapshot("task-offset");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("MN:kernel_native_exports");)");
+  test.wait_text("asm(\"kernel_native_exports\")");
+  test.snapshot("native-exports");
   test.key("shift-esc");
   verify_source("MN:SpawnQue","Doc/Source/Kernel/MultiProc.HC.Z");
   verify_source("MN:TaskKillDying","Doc/Source/Kernel/KTask.HC.Z");

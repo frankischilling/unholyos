@@ -254,7 +254,8 @@ static void KernelFrames(const std::string &path,CNames &names)
 
 // GLOBAL only declares the name. Send the editor to the label or to the
 // macro call that emits it, even when GLOBAL follows the definition.
-static void NativeAssembly(const std::string &path,CNames &names,CNames &imports,CGuestCalls &guests)
+static void NativeAssembly(const std::string &path,CNames &names,CNames &imports,
+                           CGuestCalls &guests,CNames &local)
 {
   std::ifstream in(path);
   if (!in)
@@ -262,18 +263,45 @@ static void NativeAssembly(const std::string &path,CNames &names,CNames &imports
   static const std::regex global(R"(^\s*GLOBAL\s+(.+))");
   static const std::regex identifier(R"((?:^|,)\s*([A-Za-z_]\w*)\s*(?=[:,]|$))");
   static const std::regex label(R"(^\s*([A-Za-z_]\w*)\s*:)");
+  static const std::regex define(R"(^\s*%define\s+([A-Za-z_]\w*)\s+\S)");
+  static const std::regex undef(R"(^\s*%undef\s+([A-Za-z_]\w*)\b)");
+  static const std::regex equ(R"(^\s*([A-Za-z_]\w*)\s+EQU\s+\S)");
   static const std::regex stub(
       R"(^\s*(?:SPRITE_DRAW_IMPORT|COMPILER_IMPORT)\s+([A-Za-z_]\w*)\s*,)");
   static const std::regex init(
       R"(^\s*KCFG_INIT_BYTE\s+([A-Za-z_]\w*)\s*,\s*([A-Za-z_]\w*)\s*,)");
-  std::set<std::string> exports;
+  std::set<std::string> exports,scoped;
   std::vector<std::pair<std::string,unsigned>> definitions;
+  std::vector<std::pair<std::string,unsigned>> constants;
+  bool macro=false;
   std::string row;
   for (unsigned line=1;std::getline(in,row);line++) {
     if (const auto comment=row.find(';');comment!=row.npos)
       row.resize(comment);
+    const auto start=row.find_first_not_of(" \t");
+    if (start==row.npos)
+      continue;
     std::smatch match;
-    if (std::regex_search(row,match,global)) {
+    if (row[start]=='%') {
+      const auto token=std::string_view(row).substr(start,row.find_first_of(" \t\r",start)-start);
+      if (token=="%macro" || token=="%imacro")
+        macro=true;
+      else if (token=="%endmacro")
+        macro=false;
+      // SndMath aliases memory operands with %define. They have no
+      // independent value outside the routine that sets up the registers.
+      else if (!macro && token=="%define" && row.find('[')==row.npos &&
+               std::regex_search(row,match,define))
+        constants.emplace_back(match[1].str(),line);
+      else if (!macro && token=="%undef" && std::regex_search(row,match,undef))
+        scoped.insert(match[1].str());
+      continue;
+    }
+    if (macro)
+      continue;
+    if (row.find("EQU")!=row.npos && std::regex_search(row,match,equ))
+      constants.emplace_back(match[1].str(),line);
+    else if (std::regex_search(row,match,global)) {
       const auto list=match[1].str();
       for (std::sregex_iterator i(list.begin(),list.end(),identifier),end;i!=end;++i)
         exports.insert(i->str(1));
@@ -297,10 +325,57 @@ static void NativeAssembly(const std::string &path,CNames &names,CNames &imports
       definitions.emplace_back(entry.name,line);
     }
   }
+  // A NASM constant can name a frame slot inside just one routine.
+  // Keep only file-wide definitions and labels with their own spelling.
+  for (const auto &[name,line]:constants)
+    if (!scoped.contains(name))
+      AddSymbol(local,name,path,line,0);
   for (const auto &[name,line]:definitions)
     // BootDVD is a flat binary. Its BDVD labels have no GLOBAL directive.
     if (exports.contains(name) || (path=="Adam/Opt/Boot/BootDVD.asm" && name.starts_with("BDVD_")))
       AddSymbol(names,name,path,line,0);
+    else
+      AddSymbol(local,name,path,line,0);
+}
+
+// The names after a comma can start on another line. Keep the line of
+// each declarator and skip quoted text and commas inside its initializer.
+static bool HeaderConstants(const std::string &path,CNames &globals,
+                            const std::string &row,unsigned line,bool continued)
+{
+  static const std::regex type(R"(^(?:inline\s+)?constexpr\s+\w+\s+)");
+  static const std::regex item(R"(\s*([A-Z][A-Za-z_0-9]*)\s*(?:\[[^\]]*\]\s*)?=)");
+  std::smatch match;
+  auto cursor=row.begin();
+  if (!continued) {
+    if ((!row.starts_with("constexpr") && !row.starts_with("inline")) ||
+        !std::regex_search(row,match,type))
+      return false;
+    cursor=match[0].second;
+  }
+  while (std::regex_search(cursor,row.end(),match,item,std::regex_constants::match_continuous)) {
+    AddSymbol(globals,match[1].str(),path,line,0);
+    char quote=0;
+    unsigned depth=0;
+    for (cursor=match[0].second;cursor!=row.end();++cursor) {
+      const auto ch=*cursor;
+      if (quote) {
+        if (ch=='\\' && cursor+1!=row.end()) ++cursor;
+        else if (ch==quote) quote=0;
+      } else if (ch=='"' || ch=='\'') quote=ch;
+      else if (ch=='(' || ch=='{' || ch=='[') ++depth;
+      else if (ch==')' || ch=='}' || ch==']') {
+        if (!depth) return false;
+        --depth;
+      } else if (!depth && ch==';') return false;
+      else if (!depth && ch==',') break;
+    }
+    if (cursor==row.end()) return false;
+    ++cursor;
+    if (std::all_of(cursor,row.end(),[](char c) { return c==' ' || c=='\t'; }))
+      return true;
+  }
+  return false;
 }
 
 // Follow comma-separated global names up to the first initializer.
@@ -313,7 +388,15 @@ static void NativeGlobals(const std::string &path,CNames &globals,
       R"((?:C\w+|u?int(?:8|16|32|64|ptr)_t|char|bool|double|size_t)\s+)");
   static const std::regex item(
       R"(\s*\**\s*([A-Za-z_]\w*)\s*(?:\[[^\]]*\]\s*)*([=;{,]))");
+  // KLoadExports gives each table a separate linker name. Only the
+  // defining declaration with an initializer supplies a destination.
+  static const std::regex binding(
+      R"tag(^static\s+(?:const\s+)?\w+\s+\w+\s*\[\]\s+asm\("([A-Za-z_]\w*)"\)\s*[{=])tag");
   std::smatch match;
+  if (row.find("asm(")!=row.npos && std::regex_search(row,match,binding)) {
+    AddSymbol(globals,match[1].str(),path,line,0);
+    return;
+  }
   if ((row.starts_with("extern") && row.find_first_of("={")==row.npos) ||
       !std::regex_search(row,match,type))
     return;
@@ -343,7 +426,7 @@ static void NativeDefinitions(const std::string &path,CDefinitions &definitions,
   // KDefine puts the return type and the function name on separate lines.
   static const std::regex result(R"(^extern\s+"C"\s+[^;{}()]+[\w*&]\s*$)");
   static const std::regex next_name(R"(^\s*([A-Za-z_]\w*)\s*\()");
-  bool pending_result=false;
+  bool pending_result=false,more_constants=false;
   int namespace_depth=0;
   const bool implementation=path.ends_with(".UCPP");
   const auto original=OriginalSource(path);
@@ -356,6 +439,8 @@ static void NativeDefinitions(const std::string &path,CDefinitions &definitions,
       namespace_depth+=braces;
     if (implementation)
       DefineCall(names,path,line,row,continued,true);
+    else if (!namespace_depth)
+      more_constants=HeaderConstants(path,globals,row,line,more_constants);
     std::smatch match;
     if (pending_result && std::regex_search(row,match,next_name)) {
       name=match[1].str();
@@ -418,7 +503,7 @@ try {
   const std::regex external(R"(^(?:public\s+)?_extern\s+\w+\s*$)");
   const std::regex variable(
       R"(^(?:public\s+)?_extern\s+\w+\s+[A-Za-z_]\w*[\t *]+([A-Za-z_]\w*)\s*(?:\[[^\]]*\]\s*)*;)");
-  CNames symbols,native,names,imports,globals,variables,private_types;
+  CNames symbols,native,names,imports,globals,variables,private_types,assembly;
   CGuestCalls guests;
   CDocConstants constants;
   CDefinitions definitions,private_records;
@@ -441,12 +526,10 @@ try {
       NativeDefinitions(path,definitions,names,globals);
       continue;
     }
-    if (path=="Kernel/KernelA.inc") {
+    if (path=="Kernel/KernelA.inc")
       KernelFrames(path,names);
-      continue;
-    }
-    if (path.ends_with(".asm")) {
-      NativeAssembly(path,names,imports,guests);
+    if (path.ends_with(".asm") || path.ends_with(".inc")) {
+      NativeAssembly(path,names,imports,guests,assembly);
       continue;
     }
     if (!path.ends_with(".HC") && !path.ends_with(".HH"))
@@ -596,6 +679,9 @@ try {
   // A cross-module import can share its spelling with the C++ body.
   // Only use the stub when the name has no definition of its own.
   symbols.merge(imports);
+  // A local label may share its name with a live HolyC symbol, native
+  // definition or stub. Only offer a destination for an unused name.
+  symbols.merge(assembly);
   LoadAnchors(argv[2],root,symbols);
   // Resolve native definitions first. A HolyC project copy only changes
   // where the editor opens a link that still points to the original source.

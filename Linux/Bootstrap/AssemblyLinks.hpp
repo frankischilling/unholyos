@@ -18,9 +18,30 @@ struct CAssemblyLinks
 
   explicit CAssemblyLinks(const RedSeaMedia::CFiles &dvd)
   {
+    std::map<std::string,CSite> offsets;
+    std::set<std::string> repeated;
+    std::set<std::string> labels{
+        "END_RSI_TASK","RESTORE_RSI_TASK","RESTORE_RSI_TASK2","AP_32BIT_INIT",
+        "COREAP_START","SET_SEG_BASE","SYS_GDT_END","SYS_DVD_COMPILE_TIME",
+        "SYS_DVD_BOOT_SRC","SYS_DVD_BOOT_BLK","CORE0_EFI_INIT","kcfg_text_mode",
+        "DocLinkCall","DCScale","TextLenClip","Mat4x4ScaleFactor","UAsmWarn16",
+        "CompilerImportMissing","GrScaleFixed","MeshStatus","SpriteEditorServiceTable","SCRNCAST_CDATE_FREQ",
+        "half","noise_divisor","progress_bars_reg_tf","semitones_per_octave","tau","two_pi",
+        "BHD_ERROR","BHD_GET_RIP","BHD_LOADING","BHD_PRINT","BMHD_GET_RIP",
+        "BMHD_OLD_CS_RIP","BMHD2_GETCHAR","BMHD2_OLD_CS_RIP","BMHD2_PAGE"};
+    for (const std::string prefix:{"BHD_","BMHD_","BMHD2_"})
+      for (const char *field:{"BIOS_DRV_NUM","DAP","DAP_BLK_HI","DAP_BLK_LO","DAP_BUF","HISTART"})
+        labels.insert(prefix+field);
+    const std::set<std::string> constants{
+        "BDVD_DIRECT","BDVD_LAST","BDVD_TAIL","BHD_MAX_SECTORS","DEV_UNCACHED_ALIAS","HC_BP",
+        "HC_LAST_UM","HC_MEM_TASK","HC_NEXT_UM","HC_SIGNATURE","LARGE_PAGE_SIZE",
+        "MEM_E820_SIZE","PAGE_TABLE_SIZE","POINT_FLAGS",
+        "SYS_FIXED_ADAM","SYS_FIXED_ADAM_HC","SYS_FIXED_AREA_SIZE","SYS_FIXED_BOOT_CPU",
+        "SYS_FIXED_CODE_BP","SYS_FIXED_GR_TEXT_CELLS","SYS_FIXED_GR_TEXT_ROWS",
+        "SYS_KERNEL_BASE","SYS_KERNEL_SEG","SYS_RAM_BOOT_OFFSET","SYS_RAM_BOOT_SIGNATURE"};
     for (const auto &[path,packed]:dvd) {
       const auto file=RedSeaMedia::SourceName(path);
-      if (!file.ends_with(".asm") && file!="Kernel/KernelA.inc")
+      if (!file.ends_with(".asm") && file!="Kernel/KernelA.inc" && file!="Kernel/KCfg.inc")
         continue;
       const auto bytes=RedSeaMedia::Expand(path,packed);
       std::istringstream input(std::string(bytes.begin(),bytes.end()));
@@ -28,6 +49,27 @@ struct CAssemblyLinks
       for (unsigned line=1;std::getline(input,row);line++) {
         if (row.ends_with('\r'))
           row.pop_back();
+        if (row.starts_with("%define ")) {
+          std::istringstream fields(row);
+          std::string directive,name,value;
+          if (fields>>directive>>name>>value &&
+              (constants.contains(name) || name.starts_with("KCFG_") || name.starts_with("STK_") ||
+               name.starts_with("GDT_") || name.starts_with("BP_") || name.starts_with("MB_") ||
+               (name.size()>1 && name[0]=='C' && name[1]>='A' && name[1]<='Z' &&
+                !name.starts_with("CTRL_")))) {
+            if (!offsets.emplace(name,CSite{file,line,row}).second)
+              repeated.insert(name);
+          }
+        }
+        const auto colon=row.find(':');
+        if (colon!=row.npos && labels.contains(row.substr(0,colon)))
+          sites.emplace(row.substr(0,colon),CSite{file,line,row});
+        if (row.starts_with("HOLYC_CPP GrPeekWindowHC,"))
+          sites.emplace("GrPeekWindowHC",CSite{file,line,row});
+        if (row.starts_with("AMATH_INVERSE SndWaveASinHC,"))
+          sites.emplace("SndWaveASinHC",CSite{file,line,row});
+        if (row.starts_with("GR_TEXT_BASE EQU "))
+          sites.emplace("GR_TEXT_BASE",CSite{file,line,row});
         if (file=="Kernel/KernelA.inc") {
           for (const std::string prefix:{"HC_ENTRY_","HC_RETURN_","HC_RETURN_U8_"})
             if (row==prefix+"%+%%argc:")
@@ -50,7 +92,17 @@ struct CAssemblyLinks
           sites.emplace(name,CSite{file,line,name});
       }
     }
-    RedSeaMedia::Require(sites.size()==180 && bodies.size()==31,
-                         "Unexpected assembly import or frame count");
+    RedSeaMedia::Require(sites.size()==180+labels.size()+3 && bodies.size()==31,
+                         "Unexpected assembly import, label or frame count");
+    // A field such as CDC_WIDTH is defined in several assembly files.
+    // An unqualified name must not pick a file by directory order.
+    for (const auto &name:repeated)
+      offsets.erase(name);
+    for (const auto &name:constants)
+      RedSeaMedia::Require(offsets.contains(name),"Missing assembly constant "+name);
+    RedSeaMedia::Require(offsets.contains("CTask_WIN_LEFT") && offsets.contains("CArcCtrl_HASH") &&
+                         offsets.contains("KCFG_DONT_PROBE") && repeated.contains("CDC_WIDTH"),
+                         "Missing assembly offsets or kernel defaults");
+    sites.merge(offsets);
   }
 };
