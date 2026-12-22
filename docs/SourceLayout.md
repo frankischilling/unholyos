@@ -10561,6 +10561,19 @@ data such as `CMP_TEMPLATES`. The index also checks the `HC` suffix on
 exported labels. For example, `LexDocRead` opens `LexDocReadHC` in
 `Compiler/Lex.asm`.
 
+Some C++ helpers return failure where the HolyC entry raises an exception.
+For example, `Kernel/KUtils.asm` calls `FBlkReadGuestCpp` from `FBlkReadHC`.
+When the live `FBlkRead` declaration is unavailable, the index follows
+that call to `Kernel/BlkDev/DskCFile.UCPP`. It requires a unique exported
+`HOLYC_CPP` wrapper and a matching guest definition in the translation of
+the original HolyC file. The exact names `FBlkReadCpp`, `FBlkReadGuestCpp`
+and `FBlkReadHC` still have separate destinations.
+
+`make test-supplemental-media` checks the three definitions for each of
+19 disk functions and `DocWrite`. `make test-doldoc-help` follows the live
+HolyC links and temporarily clears the source link of `FBlkRead` to check
+the fallback file and line in the editor.
+
 `OriginalSource` groups split implementations by the file they translate.
 For example, `MenuNewSub` belongs to `Adam/Menu.HC` and now opens
 `Adam/MenuParse.UCPP`. This also keeps private records such as `CRILex`
