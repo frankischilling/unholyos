@@ -581,12 +581,15 @@ void CmpStreamAbort(CCmpCtrl &cc,CLexHashTableContext *outer)
 }
 
 static void CmpJoinAbort(CCmpCtrl &cc,CAOTCtrl &ctrl,CAOTABI &res,
-                         CLexHashTableContext *outer,const CCodeCtrlABI &coc)
+                         CLexHashTableContext *outer,const CCodeCtrlABI &coc,bool inline_aot)
 {
   CmpStreamAbort(cc,outer);
   while (cc.coc.coc_next && cc.coc.coc_next!=coc.coc_next)
     COCPopCpp(cc);
-  cc.coc=coc;
+  if (inline_aot && cc.coc.coc_next==coc.coc_next)
+    COCAbortInline(cc);
+  else
+    cc.coc=coc;
   if (cc.aotc!=&ctrl) {
     // An inner assembly block propagated its error to this frame.
     AOTCtrlDel(*cc.aotc);
@@ -605,7 +608,7 @@ static void CmpJoinAbort(CCmpCtrl &cc,CAOTCtrl &ctrl,CAOTABI &res,
 }
 
 CAOTABI *CmpJoinLinked(CCmpCtrl &cc,int64_t flags,const char *map_name,
-                       uint8_t mapfile_drv_let,const CCmpCaller &caller)
+                       uint8_t mapfile_drv_let,const CCmpCaller &caller,bool inline_aot)
 {
   auto *task=CurrentTask();
   auto *heap=task->data_heap;
@@ -641,14 +644,16 @@ CAOTABI *CmpJoinLinked(CCmpCtrl &cc,int64_t flags,const char *map_name,
   htc.local_var_lst=saved.fun;
   htc.fun=nullptr;
   bool okay=true;
-  if (flags&CMPF_ASM_BLK)
+  // A direct CmpJoin caller can inspect the failed block. Inside CmpBuf,
+  // restore the function's symbol tables before the outer handler runs.
+  if ((flags&CMPF_ASM_BLK) && !inline_aot)
     CmpJoinBodyCpp(cc,flags,caller);
   else {
     uint64_t result;
     okay=CallHolyC3Checked(reinterpret_cast<uintptr_t>(CmpJoinBodyHC),
                            reinterpret_cast<uintptr_t>(&cc),flags,
                            reinterpret_cast<uintptr_t>(&caller),&result);
-    if (!okay) {
+    if (!okay && !inline_aot) {
       if (task->except_ch!=COMPILER_ERROR)
         RethrowHolyC();
       LexPutPos(cc);
@@ -661,7 +666,7 @@ CAOTABI *CmpJoinLinked(CCmpCtrl &cc,int64_t flags,const char *map_name,
   } else {
     if (cc.error_cnt<1)
       cc.error_cnt=1;
-    CmpJoinAbort(cc,*ctrl,*res,saved.next,coc);
+    CmpJoinAbort(cc,*ctrl,*res,saved.next,coc,inline_aot);
     res=nullptr;
   }
   if (htc.local_hash_table!=task->hash_table && htc.local_hash_table!=table)
@@ -675,6 +680,8 @@ CAOTABI *CmpJoinLinked(CCmpCtrl &cc,int64_t flags,const char *map_name,
   Free(ctrl);
   cc.aotc=old;
   cc.aot_depth=depth;
+  if (!okay && inline_aot)
+    RethrowHolyC();
   return res;
 }
 

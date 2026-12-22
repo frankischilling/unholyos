@@ -251,7 +251,7 @@ static void COCUndefinedLabel(char *str,const CCmpCaller &caller)
   Free(str);
 }
 
-static char *COCDel(CCmpCtrl &cc,CCodeCtrlABI &coc,const CCmpCaller &caller)
+static char *COCDel(CCmpCtrl &cc,CCodeCtrlABI &coc,const CCmpCaller *caller)
 {
   char *undef=nullptr;
   QueDelCpp(reinterpret_cast<CQue *>(&coc.coc_head),false);
@@ -261,12 +261,14 @@ static char *COCDel(CCmpCtrl &cc,CCodeCtrlABI &coc,const CCmpCaller &caller)
     switch (cm->type) {
     case CMT_GOTO_LABEL:
     case CMT_ASM_LABEL:
+      if (!caller)
+        break;
       if (!(cm->flags&CMF_DEFINED)) {
         Free(undef);
         undef=cm->str;
         cm->str=nullptr;
       } else if (!cm->use_cnt)
-        COCUnusedLabel(cc,cm->str,caller);
+        COCUnusedLabel(cc,cm->str,*caller);
       break;
     case CMT_JMP_TABLE: Free(cm->jmp_table); break;
     case CMT_FLOAT_CONSTS: Free(cm->float_consts); break;
@@ -289,10 +291,26 @@ static char *COCDel(CCmpCtrl &cc,CCodeCtrlABI &coc,const CCmpCaller &caller)
 extern "C" void COCDelCpp(CCmpCtrl &cc,CCodeCtrlABI &coc)
 {
   const auto caller=CCmpCaller::Adapter(__builtin_frame_address(0));
-  if (auto *undef=COCDel(cc,coc,caller)) {
+  if (auto *undef=COCDel(cc,coc,&caller)) {
     COCUndefinedLabel(undef,caller);
     caller.Except(cc,"Undefined goto label at ");
   }
+}
+
+void COCAbortInline(CCmpCtrl &cc)
+{
+  // Before pass 10 each IC_ASM still owns its image and absolute sites.
+  // CmpJoin releases the descriptors on the parent queue.
+  auto &head=cc.coc.coc_head;
+  auto *end=reinterpret_cast<CIntermediateCodeABI *>(&head);
+  for (auto *i=head.next;i!=end;i=i->base.next)
+    if (i->base.ic_code==IC_ASM) {
+      auto *a=reinterpret_cast<CAOTABI *>(i->ic_data);
+      Free(a->buf);
+      LinkedLstDelCpp(a->abss);
+    }
+  COCDel(cc,cc.coc,nullptr);
+  COCInitCpp(cc);
 }
 
 extern "C" void COCHeaderPutCpp(CCmpCtrl &cc,int64_t pass,uint8_t put)
@@ -371,7 +389,7 @@ uint8_t *COCCompileLinked(CCmpCtrl &cc,int64_t *size,CDbgInfo **dbg,int64_t *typ
   COCHeaderPutCpp(cc,10,false);
   code_size=OptPass789ACpp(cc,regs,res,dbg);
   const CCmpCaller del{COCDelHC,&caller};
-  if (auto *undef=COCDel(cc,cc.coc,del)) {
+  if (auto *undef=COCDel(cc,cc.coc,&del)) {
     // A failed compilation never hands the image or line map to PrsFun.
     Free(res);
     if (dbg) {

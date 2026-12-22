@@ -153,7 +153,7 @@ void AOTGlblsResolveLinked(CCmpCtrl &cc,CAOTABI &aot,const CCmpCaller &caller);
 extern "C" CAOTABI *CmpJoinCpp(CCmpCtrl &cc,int64_t flags,const char *map_name,uint8_t drv);
 void CmpStreamAbort(CCmpCtrl &cc,CLexHashTableContext *outer);
 CAOTABI *CmpJoinLinked(CCmpCtrl &cc,int64_t flags,const char *map_name,
-                       uint8_t mapfile_drv_let,const CCmpCaller &caller);
+                       uint8_t mapfile_drv_let,const CCmpCaller &caller,bool inline_aot=false);
 extern "C" uint8_t PrsStmtCpp(CCmpCtrl &cc,int64_t tries=0,CCodeMisc *stop=nullptr,
                               int64_t flags=CMPF_PRS_SEMICOLON);
 uint8_t PrsStmtRetained(CCmpCtrl &cc,int64_t tries,CCodeMisc *stop,int64_t flags,
@@ -431,6 +431,7 @@ extern "C" int64_t UnCpp(const uint8_t *rip,int64_t cnt,int64_t seg_size);
 extern "C" void CmpFixUpJITAsmCpp(CCmpCtrl &cc,CAOTABI &aot);
 extern "C" void CmpFixUpAOTAsmCpp(CCmpCtrl &cc,CAOTABI &aot);
 extern "C" void COCDelCpp(CCmpCtrl &cc,CCodeCtrlABI &coc);
+void COCAbortInline(CCmpCtrl &cc);
 extern "C" void COCHeaderPutCpp(CCmpCtrl &cc,int64_t pass,uint8_t put);
 extern "C" int64_t OptPass789ACpp(CCmpCtrl &cc,const COptReg *regs,uint8_t *buf,CDbgInfo **dbg);
 

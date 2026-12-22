@@ -54,6 +54,7 @@ PrsBufProbe
 PrsLinkProbe
 PrsUnitProbe
 PrsRecoverProbe
+AsmAbortProbe
 PrsExecProbe
 PrsEvalProbe
 AsmFixProbe

@@ -875,7 +875,8 @@ static void PrsStmtAsm(CCmpCtrl &cc,const CCmpCaller &caller,int64_t &flags,bool
   bool shared=(cc.flags&CCF_AOT_COMPILE) || cc.aot_depth;
   auto opt=single?CMPF_ONE_ASM_INS:0;
   if (inline_asm) {
-    if (auto *aot=CmpJoinLinked(cc,CMPF_ASM_BLK|opt,nullptr,0,{CmpJoinHC,&caller}))
+    bool inline_aot=cc.aot && (cc.flags&CCF_AOT_COMPILE);
+    if (auto *aot=CmpJoinLinked(cc,CMPF_ASM_BLK|opt,nullptr,0,{CmpJoinHC,&caller},inline_aot))
       ICAddCpp(cc,IC_ASM,reinterpret_cast<int64_t>(aot),nullptr);
     if (!single)
       LexCpp(cc);
