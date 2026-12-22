@@ -198,6 +198,15 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   auto verify_source=[&](const std::string &link,const std::string &path) {
     sources.emplace_back(link,path);
   };
+  for (const char *link:{"::/TempleOS/Adam/Snd/HDCfg.HC.Z",
+                         "FI:::/TempleOS/Adam/Snd/HDCfg.HC",
+                         "FF:::/TempleOS/Adam/Snd/HDCfg.HC,HDCfgSave",
+                         "FI:::/Home/Supplemental/Sup1HDAudio/HDCfg.HC"})
+    verify_source(link,"Home/Supplemental/Sup1HDAudio/HDCfg.HC.Z");
+  verify_source("FI:::/Home/Sup1/Sup1HDAudio/HDCfg.HC","Home/Sup1/Sup1HDAudio/HDCfg.HC.Z");
+  test.enter_setup(R"(Ed("FF:::/TempleOS/Adam/Snd/HDCfg.HC,HDCfgSave");)");
+  test.wait_text("U0 HDCfgSave()");
+  test.key("shift-esc");
   for (const char *name:{"DefineLoad","DefineLstLoad"}) {
     verify_source(std::string("MN:")+name+"Cpp","Kernel/KDefine.UCPP");
     verify_source(std::string("MN:")+name+"HC","Kernel/KDefine.asm");

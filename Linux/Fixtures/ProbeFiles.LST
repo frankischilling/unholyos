@@ -8,6 +8,8 @@ LocalInitAOTProbe
 ArchiveStreamProbe
 LinkChkProbe
 LinkHeapProbe
+DocEntryLinkProbe
+DocEntryLockProbe
 EdLiteProbe
 ToDolDocProbe
 DocConversionAOTProbe

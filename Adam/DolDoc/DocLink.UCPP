@@ -6,16 +6,32 @@
 extern "C" void DocEdHC(), DocEntryRunHC(), DocWriteHC(), DocLinkChkTypeHC();
 extern "C" void DocFileReadHC();
 
-extern "C" char *DocEntryLinkCpp(CDoc *doc, CDocEntryBase *entry)
+char *DocEntryLinkChecked(CDoc *doc,CDocEntryBase *entry,uint64_t &error)
 {
-  if (!doc || !entry || !(entry->de_flags & DOCEF_LINK))
+  error=0;
+  if (!doc || !entry || !(entry->de_flags&DOCEF_LINK))
     return nullptr;
-  const char *st = nullptr;
-  if (entry->de_flags & DOCEF_AUX_STR)
-    st = reinterpret_cast<const CDocEntry *>(entry)->aux_str;
-  else if (entry->de_flags & DOCEF_TAG)
-    st = entry->tag;
-  return st ? StrNew(st, MemTaskHeap(doc->mem_task)) : nullptr;
+  const char *st;
+  if (entry->de_flags&DOCEF_AUX_STR)
+    st=reinterpret_cast<const CDocEntry *>(entry)->aux_str;
+  else if (entry->de_flags&DOCEF_TAG)
+    st=entry->tag;
+  else
+    return nullptr;
+  // DocLink.HC passes even a null field to StrNew, which allocates "".
+  auto *res=StrNew(st,MemTaskHeap(doc->mem_task));
+  if (!res)
+    error=0x6D654D74754FULL; // OutMem
+  return res;
+}
+
+extern "C" char *DocEntryLinkCpp(CDoc *doc,CDocEntryBase *entry)
+{
+  uint64_t error;
+  auto *res=DocEntryLinkChecked(doc,entry,error);
+  if (error)
+    RaiseHolyC(error);
+  return res;
 }
 
 [[gnu::noinline]] static const char *DocLinkBaseName(const char *filename)

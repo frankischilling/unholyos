@@ -3,7 +3,7 @@
 
 extern "C" uint64_t ScanKeyCpp(int64_t *ch, int64_t *scan_code, uint8_t echo);
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
-extern "C" void DocLinkChkHC();
+extern "C" void DocEntryLinkHC(),DocLinkChkHC();
 
 constexpr uint64_t FUF_CANCEL = 0x10;
 
@@ -17,7 +17,16 @@ static int64_t LinkChkDoc(CDoc &doc, uint64_t &fuf_flags, bool &okay)
       fuf_flags |= FUF_CANCEL;
       break;
     }
-    if (auto *st = DocEntryLinkCpp(&doc, doc_e)) {
+    uint64_t link=0;
+    if (doc_e->de_flags&DOCEF_LINK) {
+      // Release the document lock before propagating a failed StrNew.
+      okay=CallHolyC2Checked(reinterpret_cast<uintptr_t>(DocEntryLinkHC),
+                             reinterpret_cast<uintptr_t>(&doc),
+                             reinterpret_cast<uintptr_t>(doc_e),&link);
+      if (!okay)
+        break;
+    }
+    if (auto *st=reinterpret_cast<char *>(link)) {
       auto *old_doc = DocPut();
       const bool unlock = old_doc && DocLock(*old_doc);
       auto *old_put_doc = task->put_doc;

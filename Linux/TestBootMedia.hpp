@@ -652,7 +652,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "FlushMsgs", "DocGetKey", "DocScanLine",
       "Busy", "DocBottom", "DocLock", "DocUnlock", "DocEntryRun", "Exit", "Ln", "Exp", "LowPass1", "SYS_POW",
       "MPHalt", "OnceExe", "DocClear", "InsRereg", "PressAKey",
-      "HostChgDsk", "Once", "YorN", "Reboot", "PrintWarn", "DocLinkChk", "_MEMCMP"};
+      "HostChgDsk", "Once", "YorN", "Reboot", "PrintWarn", "DocEntryLink", "DocLinkChk", "_MEMCMP"};
   size_t native_imports = 0, data_imports = 0, holyc_imports = 0;
   for (const auto &record : records)
     if ((record.type == 8 || record.type == 11) && !record.name.empty()) {
@@ -679,7 +679,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "UnusedStkCpp"};
   constexpr std::string_view utility_imports[]{
       "CallHolyC4Checked", "CompressBufCpp", "DirEntryDelCpp", "DocCollapseCpp",
-      "DocEntryLinkCpp", "DocInsDocCpp", "DocLinkFileCpp", "EdCpp", "FilesFindGuestCpp",
+      "DocInsDocCpp", "DocLinkFileCpp", "EdCpp", "FilesFindGuestCpp",
       "IsDotZCpp", "IsSilentCpp", "LinkedLstCntCpp", "MStrUtilCpp", "ScanKeyCpp",
       "StrFindCpp", "StrMatchCpp", "FileEntrySize", "FilesFindMatch", "DocInsDoc",
       "StrPrintFunSeg"};
@@ -712,7 +712,8 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             std::ranges::all_of(utility_imports, [&](auto name) {
               return import_names.contains("__unholyos_sysv." + std::string(name));
             }) &&
-            import_names.contains("DocLinkChk") && import_names.contains("_MEMCMP") &&
+            import_names.contains("DocEntryLink") && import_names.contains("DocLinkChk") &&
+            import_names.contains("_MEMCMP") &&
             !import_names.contains("__unholyos_sysv.FindCpp") &&
             std::ranges::all_of(ac_imports, [&](auto name) {
               return import_names.contains("__unholyos_sysv." + std::string(name));

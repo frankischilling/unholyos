@@ -10765,6 +10765,18 @@ address lookups and restores the original metadata afterwards.
 `make test-storage-services` checks all eleven exception tags and the
 final heap and pool locks.
 
+`Adam/DolDoc/DocLink.HC::DocEntryLink` selects the auxiliary string
+before the tag. When the selected field is null, `StrNew` still allocates
+an empty string on the document heap. A link with neither field flag
+returns null. `DocEntryLinkProbe.HC` checks those cases, copy ownership
+and the two `OutMem` paths on an empty block pool.
+
+The F5 handler in `DocPutKey.UCPP` passes an allocation error back to
+the caller that owns the document lock. `Adam/Opt/Utils/LinkChk.UCPP`
+calls the HolyC entry point through `CallHolyC2Checked` so it can release
+the lock before rethrowing. `DocEntryLockProbe.HC` checks both native
+callers and reacquires the document after the exceptions.
+
 The index covers the pinned Adam, Compiler and Kernel HolyC sources. It
 uses the Adam files already on the DVD and keeps the remaining originals
 under `/Doc/Source`. The image builders read the same list of compressed

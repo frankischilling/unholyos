@@ -190,7 +190,10 @@ static void DocKeyDispatch(CDoc *doc,int64_t ch,int64_t sc,uint64_t &error)
   }
   if (!ch && key == SC_F5 && !ctrl) {
     char *name;
-    if (auto *link = DocEntryLinkCpp(doc, doc->cur_entry)) {
+    auto *link=DocEntryLinkChecked(doc,doc->cur_entry,error);
+    if (error)
+      return;
+    if (link) {
       name = DocLinkFileCpp(link, nullptr);
       Free(link);
     } else {
