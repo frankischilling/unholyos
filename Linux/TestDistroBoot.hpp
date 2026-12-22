@@ -10,6 +10,7 @@
 #include "TestSupplemental.hpp"
 #include "TestSupplementalRaw.hpp"
 #include "TestSupplementalBinRep.hpp"
+#include "TestSupplementalWords.hpp"
 #include "TestCompilerHeaders.hpp"
 #include "TestTourPrograms.hpp"
 #include "TestSupplementalRuntime.hpp"
@@ -911,7 +912,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                     mode=="--dc-callback-identity" || mode=="--doldoc-help" ||
                     mode=="--distro-hd-boot" ||
                     mode=="--text-foreground" || mode=="--tour-programs" ||
-                    mode=="--tour-source" || search_tour ||
+                    mode=="--tour-source" || search_tour || mode=="--supplemental-words" ||
                     (mode=="--horizontal-lines" && (std::getenv("COVERED_SPAN_BENCH") ||
                                                      std::getenv("THIN_LINE3_BENCH") ||
                                                      std::getenv("THIN_PLOT_BENCH"))) ||
@@ -1552,6 +1553,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--compiler-headers")) {
       VerifyCompilerHeaders(test);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--supplemental-words")) {
+      VerifySupplementalWords(test);
       vm.Quit();
       return 0;
     }

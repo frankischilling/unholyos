@@ -173,6 +173,9 @@ static int TestISO9660Writer(const char *qemu,const fs::path &media,const fs::pa
     test.enter_setup("if(!Let2Drv('C',0))ATAMount('C',BDT_ATA,0x1F0,0x3F4,0);");
     test.enter_setup("Let2BlkDev('C')->flags&=~BDF_READ_ONLY;");
     test.setup_ram_disk("od_bd", 'B', 16383);
+    test.enter_setup(R"(ExeFile("T:/ISOMaskProbe.HC");)");
+    test.wait_text("ISO masks 7 DONE");
+    test.snapshot("iso-masks");
     test.enter_setup(R"(ExeFile("T:/ISO9660WriterProbe.HC");)");
     const auto terminal=test.visible(test.wait_text("ODDONE 1"));
     Check(terminal.find("!!! Boot Stage 2 !!!")!=std::string::npos &&

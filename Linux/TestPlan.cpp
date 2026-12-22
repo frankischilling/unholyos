@@ -340,6 +340,7 @@ static unsigned Weight(std::string_view target)
       {"test-supplemental-processor-defines", 20},
       {"test-supplemental-runtime", 40},
       {"test-supplemental-theme", 55},
+      {"test-supplemental-words", 15},
       {"test-system-defines", 5},
       {"test-task-cleanup-1", 20},
       {"test-task-cleanup-2", 20},

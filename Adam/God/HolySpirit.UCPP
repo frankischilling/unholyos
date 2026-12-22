@@ -135,7 +135,11 @@ extern "C" int64_t GodInitCpp(const char *files_find_mask, const char *fu_flags)
   auto *mask = StrNew(files_find_mask, heap);
   if (!mask)
     return god.num_words;
-  auto *entries = FilesFindCpp(mask, fuf_flags);
+  // A drive error leaves the new mask and flags beside the old word table.
+  Free(god.word_file_mask);
+  god.word_file_mask = reinterpret_cast<uint8_t *>(mask);
+  god.word_fuf_flags = fuf_flags;
+  auto *entries = FilesFindGuestCpp(mask, fuf_flags);
   const auto count = GodVocabularyRead(entries, nullptr, 0, heap);
   auto **words =
       reinterpret_cast<uint8_t **>(CAlloc(count * sizeof(*god.words), heap));
@@ -146,14 +150,10 @@ extern "C" int64_t GodInitCpp(const char *files_find_mask, const char *fu_flags)
       for (int64_t i = 0; i < count; i++)
         Free(words[i]);
     Free(words);
-    Free(mask);
     return god.num_words;
   }
 
-  Free(god.word_file_mask);
   Free(god.words);
-  god.word_file_mask = reinterpret_cast<uint8_t *>(mask);
-  god.word_fuf_flags = fuf_flags;
   god.num_words = count;
   god.words = words;
   return count;

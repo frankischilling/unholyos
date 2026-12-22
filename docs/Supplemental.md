@@ -18,6 +18,12 @@ Disc 1 supplies `Sup1Bin`, `Sup1Blog`, `Sup1CodeScraps`, `Sup1Distro`,
 `Sup1Utils`, `Sup1Videos` and `Sup1Words`. Discs 2 and 3 supply
 `Sup2Hymns` and `Sup3Hymns`.
 
+`make test-supplemental-words` loads `~/Sup1/Sup1Words/HappyWords.TXT*`
+with `GodInit`, as in Terry A. Davis's `Demo/AcctExample/TOS/TOSHolySpirit.HC`.
+It checks all 702 words in order, tries invalid flags and a missing
+drive, then reloads the list and restores the startup vocabulary.
+The stock comparison uses the same file in a temporary RAM disk account.
+
 The 346 files are checked into their original disc directories under
 `Home/Supplemental/` in the source tree.
 The 282 original `.Z` archives are stored expanded so their HolyC and
