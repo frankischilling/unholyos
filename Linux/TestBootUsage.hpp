@@ -344,6 +344,7 @@ static void PrintBootUsage(const char *program)
             << " --drive-path-exception[-reference] qemu image.iso [capture-dir]\n"
             << " --file-write-path[-reference] qemu image.iso [capture-dir]\n"
             << " --whole-file-read[-reference] qemu image.iso [capture-dir]\n"
+            << " --whole-file-extent[-reference] qemu image.iso [capture-dir]\n"
             << " --file-backed-redsea[-reference] qemu image.iso [capture-dir]\n"
             << " --redsea-boot[-reference] qemu image.iso [capture-dir]\n"
             << " --nested-redsea[-reference] qemu image.iso [capture-dir]\n"

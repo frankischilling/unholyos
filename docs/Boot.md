@@ -6288,7 +6288,7 @@ FAT pending FF DONE
 FAT extent 7F DONE
 FAT sector cache FF 3FF
 Directory scan lock 7
-FAT whole file extent 7FFF
+FAT whole file extent FFFF
 Stream open 7FFFF 7FFFF DONE
 FAT cursor 3FFFF Cursor DONE
 Copy protect 1FFFF 1FFFF DONE
@@ -6314,9 +6314,11 @@ and clean initial sector state.
 clusters, sets the logical size to 1,031 bytes, and closes the stream.
 The whole-file read must return the original bytes, place a zero at the
 logical end, and retain the remaining bytes of the third sector. The
-probe also checks file deletion and archive reads on both filesystems.
+caller locks the drive before the read and checks that the reader
+released both the drive and the controller. The probe also checks
+file deletion and archive reads on both filesystems.
 Its SHA-256 is
-`aa4d2a01d63a49958be835e326faf3d953cb788ed758af4955f7204232248d23`.
+`90934837adac140e55b0c56e8b56e4a6cc7a91c570ebba762dde44c1e0ca7122`.
 
 `FatCursorProbe.HC` checks 18 properties of
 [empty streams and buffered writes](FAT32StreamRuns.md#empty-streams-and-buffered-writes).
@@ -6424,11 +6426,18 @@ including a resident file's cold read and the subsequent logical-length
 cache hit. It also checks the four directory-component diagnostics for
 missing or invalid intermediate directories, followed by the final
 file-not-found message, with the caller's current directory unchanged.
-The pinned stock ISO reports `Whole file extent 3F`. The GCC build of
-`3dc6fd4af026754fd01da05eb97fb9ddbdf8b28e` with only the probe and
-runner changes reports `9`; both fixed toolchains report `3F`.
+The low six bits cover these cases. The remaining bits check lock
+ownership and directory restoration for direct reads, compressed
+aliases, parent searches, missing files and resident hits. With
+interrupts disabled at the root of B:, the task switch counter advances
+by two for an exact read, four for a second attempt with `.Z` and zero
+for a resident hit. A cached read leaves a vanished working directory
+alone. A disk read tries to restore it and reports the missing name.
+
+The original DVD reports `Whole file extent 1FFFF`. With the expanded
+probe and runner, the Clang build of `9a958e62` reported `11C3F`.
 The fixture SHA-256 is
-`a71edb1584fcb121da13e31ee4b150b8ce23df69c7f0e16432dd9ecba46d886d`.
+`14ffe78d7addb55463814cd8ddf94395c7fdc0c74edc96e1a33da34a4fe46f47`.
 
 ```sh
 make -j4 BUILD=build/gcc test-storage-lifecycle test-fat-sector-cache test-storage-services

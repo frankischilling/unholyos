@@ -36,89 +36,52 @@ static size_t PathFileOffset(const char *path)
   return prefix;
 }
 
-struct CFileLookupErrors
+static bool FindInParents(const CDrv &dv,const char *path,const char *name,
+                           size_t &prefix,CRedSeaDirEntry &entry)
 {
-  const char *alt_name;
-  bool name_in_dir=false,alt_in_dir=false;
-  size_t name_in_parents=0,alt_in_parents=0;
-  size_t missing_dir=0;
-};
-
-static bool FindInParents(const CDrv &dv, const char *path, const char *name,
-                           size_t &prefix, CRedSeaDirEntry &entry,
-                           size_t *invalid)
-{
-  size_t parent = prefix;
-  while (parent > 1) {
+  size_t parent=prefix;
+  while (parent>1) {
     do {
       parent--;
-    } while (parent > 1 && path[parent - 1] != '/');
+    } while (parent>1 && path[parent-1]!='/');
     uint64_t dir;
-    if (Name2DirClus(dv, path, parent, dir)) {
-      if (invalid)
-        ++*invalid;
-      else if (FsFileFind(dv, dir, name, entry, FUF_JUST_FILES)) {
-        prefix = parent;
-        return true;
-      }
+    if (Name2DirClus(dv,path,parent,dir) &&
+        FsFileFind(dv,dir,name,entry,FUF_JUST_FILES)) {
+      prefix=parent;
+      return true;
     }
   }
   return false;
 }
 
-static bool FileLookup(const CDrv &dv,const char *path,bool alternate,
-                        bool scan_parents,CRedSeaDirEntry &entry,size_t &prefix,
-                        CFileLookupErrors *errors)
-{
-  prefix = PathFileOffset(path);
-  auto *name = path + prefix;
-  size_t len = StrLen(name);
-  uint64_t dir;
-  if (!len && !errors)
-    return false;
-  if (!Name2DirClus(dv,path,prefix,dir)) {
-    if (errors && ReadableFS(dv)) {
-      size_t valid=Name2DirPrefix(dv,path);
-      size_t missing=valid>1?valid+1:1;
-      if (missing<prefix) errors->missing_dir=missing;
-    }
-    return false;
-  }
-  bool exact = len < CDIR_FILENAME_LEN && (!errors || FileNameChk(name));
-  if (exact && FsFileFind(dv, dir, name, entry, FUF_JUST_FILES))
-    return true;
-  if (errors) errors->name_in_dir=!exact;
-
-  char alt[CDIR_FILENAME_LEN]{};
-  auto *alt_name=errors?errors->alt_name:nullptr;
-  if (alternate && !alt_name) {
-    if (IsDotExt(path, 'Z')) {
-      if (len - 2 < sizeof(alt))
-        MemCpy(alt, name, len - 2);
-    } else if (len + 2 < sizeof(alt)) {
-      MemCpy(alt, name, len);
-      alt[len] = '.';
-      alt[len + 1] = 'Z';
-    }
-    if (*alt) alt_name=alt;
-  }
-  bool other=alt_name && (!errors || FileNameChk(alt_name));
-  if (other && FsFileFind(dv,dir,alt_name,entry,FUF_JUST_FILES))
-    return true;
-  if (errors) errors->alt_in_dir=errors->alt_name && !other;
-  if (!scan_parents) return false;
-  if ((exact || errors) && FindInParents(dv,path,name,prefix,entry,
-                                          exact?nullptr:&errors->name_in_parents))
-    return true;
-  return (other || (errors && errors->alt_name)) &&
-      FindInParents(dv,path,alt_name,prefix,entry,
-                     other?nullptr:&errors->alt_in_parents);
-}
-
 bool FsFileLookup(const CDrv &dv,const char *path,bool alternate,
                    bool scan_parents,CRedSeaDirEntry &entry,size_t &prefix)
 {
-  return FileLookup(dv,path,alternate,scan_parents,entry,prefix,nullptr);
+  prefix=PathFileOffset(path);
+  auto *name=path+prefix;
+  size_t len=StrLen(name);
+  uint64_t dir;
+  if (!len || !Name2DirClus(dv,path,prefix,dir))
+    return false;
+  bool exact=len<CDIR_FILENAME_LEN;
+  if (exact && FsFileFind(dv,dir,name,entry,FUF_JUST_FILES))
+    return true;
+  char alt[CDIR_FILENAME_LEN]{};
+  if (alternate) {
+    if (len>=2 && IsDotExt(path,'Z')) {
+      if (len-2<sizeof(alt))
+        MemCpy(alt,name,len-2);
+    } else if (len+2<sizeof(alt)) {
+      MemCpy(alt,name,len);
+      alt[len]='.';
+      alt[len+1]='Z';
+    }
+    if (*alt && FsFileFind(dv,dir,alt,entry,FUF_JUST_FILES))
+      return true;
+  }
+  return scan_parents &&
+      ((exact && FindInParents(dv,path,name,prefix,entry)) ||
+       (*alt && FindInParents(dv,path,alt,prefix,entry)));
 }
 
 bool RedSeaFileLookup(const CDrv &dv,const char *path,bool alternate,
@@ -190,6 +153,26 @@ uint64_t FsRawFileFind(CDrv *dv, int64_t dir, const char *name, CDirEntry *res,
   return true;
 }
 
+static uint8_t *FileReadLocked(CDrv *dv,const char *cur_dir,const char *name,
+                                size_t *size,uint64_t *attr,bool &found)
+{
+  found=false;
+  const auto dir=Name2DirClusCpp(dv,cur_dir);
+  uint8_t *buf=nullptr;
+  CRedSeaDirEntry entry;
+  if (dv->fs_type!=FSt_ISO9660 && !FileNameChk(name))
+    FileNameError(name);
+  else if (dir && FsFileFind(*dv,dir,name,entry,FUF_JUST_FILES)) {
+    found=true;
+    buf=FileReadFound(*dv,entry,CurrentTask()->data_heap,true);
+    if (buf) {
+      if (size) *size=entry.size;
+      if (attr) *attr=FileAttrCpp(entry.name,entry.attr);
+    }
+  }
+  return buf;
+}
+
 uint8_t *FsRawFileRead(CDrv *dv,const char *cur_dir,const char *name,
                        size_t *size,uint64_t *attr,int64_t fs_type)
 {
@@ -198,21 +181,10 @@ uint8_t *FsRawFileRead(CDrv *dv,const char *cur_dir,const char *name,
   if (attr) *attr=0;
   if (!RawFileDrive(dv,fs_type) || !cur_dir || !name)
     return nullptr;
-  // All three FileSys readers call DrvUnlock even if DrvLock returned
-  // false because the current task already owned the drive.
+  // The FileSys readers unlock even when the caller owned the drive.
   DrvLockCpp(dv);
-  const auto dir=Name2DirClusCpp(dv,cur_dir);
-  uint8_t *buf=nullptr;
-  CRedSeaDirEntry entry;
-  if (fs_type!=FSt_ISO9660 && !FileNameChk(name))
-    FileNameError(name);
-  else if (dir && FsFileFind(*dv,dir,name,entry,FUF_JUST_FILES)) {
-    buf=FileReadFound(*dv,entry,CurrentTask()->data_heap,true);
-    if (buf) {
-      if (size) *size=entry.size;
-      if (attr) *attr=FileAttrCpp(entry.name,entry.attr);
-    }
-  }
+  bool found;
+  auto *buf=FileReadLocked(dv,cur_dir,name,size,attr,found);
   DrvUnlockCpp(dv,false);
   return buf;
 }
@@ -257,37 +229,6 @@ uint64_t FsRawFileWrite(CDrv *dv,const char *cur_dir,const char *name,
   return c;
 }
 
-static uint8_t *FileReadDisk(const CDrv &dv,const char *path,
-                            CRedSeaDirEntry &entry,CHeapCtrl *hc,
-                            bool scan_parents,bool block_storage,bool &found,
-                            CFileLookupErrors *errors=nullptr)
-{
-  CDiskLock lock(const_cast<CDrv &>(dv),CDiskLock::Mode::Ownership);
-  size_t prefix;
-  found=FileLookup(dv,path,true,scan_parents,entry,prefix,errors);
-  return found?FileReadFound(dv,entry,hc,block_storage):nullptr;
-}
-
-static void FileReadNameErrors(char *path,const char *name,const CFileLookupErrors &errors)
-{
-  if (errors.missing_dir) {
-    auto *part=path+errors.missing_dir,*end=part;
-    while (*end && *end!='/') end++;
-    auto saved=*end;
-    *end=0;
-    // Both the direct and parent-search passes try the name and its alternate.
-    for (int i=0;i<(errors.alt_name?4:2);i++) {
-      if (!FileNameChk(part)) FileNameError(part);
-      FileNotFoundError(part);
-    }
-    *end=saved;
-    return;
-  }
-  if (errors.name_in_dir) FileNameError(name);
-  if (errors.alt_in_dir) FileNameError(errors.alt_name);
-  for (size_t i=0;i<errors.name_in_parents;i++) FileNameError(name);
-  for (size_t i=0;i<errors.alt_in_parents;i++) FileNameError(errors.alt_name);
-}
 
 static uint8_t *FileExpand(uint8_t *data, size_t &size, uint64_t attr,
                            CHeapCtrl *hc,bool *bad_archive=nullptr)
@@ -313,8 +254,14 @@ uint8_t *FileRead(const CDrv &dv, const char *path, size_t &size, CHeapCtrl *hc)
 {
   size = 0;
   CRedSeaDirEntry entry;
-  bool found;
-  auto *data = FileReadDisk(dv,path,entry,hc,false,false,found);
+  uint8_t *data;
+  {
+    CDiskLock lock(const_cast<CDrv &>(dv),CDiskLock::Mode::Ownership);
+    size_t prefix;
+    if (!FsFileLookup(dv,path,true,false,entry,prefix))
+      return nullptr;
+    data=FileReadFound(dv,entry,hc,false);
+  }
   if (!data)
     return nullptr;
   size = entry.size;
@@ -401,6 +348,55 @@ void ResidentDriveClear(char letter)
   }
 }
 
+static uint8_t *FileReadDisk(const char *filename,const char *path,
+                              const char *alt,size_t &size,uint64_t &attr,
+                              uint64_t &error,const uintptr_t *frame)
+{
+  auto &task=*CurrentTask();
+  const char *names[]={path,alt};
+  // DskFile.HC tries both names locally, then walks all parents for
+  // the exact name before walking them again for the alternate.
+  for (int parents=0;parents<2;parents++)
+    for (auto *name:names) {
+      if (!name) continue;
+      bool bad_drive=false;
+      auto *dirc=DirContextNewChecked(name,false,false,false,&bad_drive,&error);
+      if (bad_drive) error=0x767244; // Drv
+      if (error) return nullptr;
+      if (!dirc) continue;
+      auto *dv=dirc->dv;
+      uint8_t *data=nullptr;
+      bool found=false;
+      do {
+        if (parents && (!task.cur_dir || !*task.cur_dir || !task.cur_dir[1] ||
+                        !CdChecked("..",false,&bad_drive,&error)))
+          break;
+        if (!ReadableFS(*dv)) {
+          PrintErrCpp("File System Not Supported\n",0,nullptr,nullptr);
+          continue;
+        }
+        DrvLockCpp(dv);
+        // A writer can publish a resident file while we wait for the drive.
+        found=ReadResidentFile(path,alt,task.data_heap,data,size,attr);
+        if (!found) {
+          data=FileReadLocked(dv,task.cur_dir,dirc->mask,&size,&attr,found);
+          if (data && (attr&RS_ATTR_RESIDENT)) {
+            CMemLock lock(resident_lock_flags);
+            CacheResidentFile(name,data,size,MSize(data),
+                              (size+BLK_SIZE-1)&~(BLK_SIZE-1));
+          }
+        }
+        DrvUnlockCpp(dv,false);
+      } while (parents && !found);
+      DirContextDelCpp(dirc,true);
+      if (bad_drive) error=0x767244;
+      // A malformed chain must not fall through to an alias or parent.
+      if (found || error) return data;
+    }
+  FileNotFoundError(filename,frame);
+  return nullptr;
+}
+
 static uint8_t *FileRead2(const char *filename,size_t *out_size,
                           uint64_t *out_attr,bool *bad_archive,uint64_t *error,
                           const uintptr_t *frame)
@@ -419,44 +415,9 @@ static uint8_t *FileRead2(const char *filename,size_t *out_size,
   uint64_t attr = 0;
   if (path && !ReadResidentFile(path,alt,hc,data,size,attr) &&
       *path && path[1]==':') {
-    auto *dv=Let2DrvCpp(path[0],false);
-    if (!dv && error)
-      *error=0x767244; // Drv
-    CRedSeaDirEntry entry;
-    bool found=false;
-    const auto offset=PathFileOffset(path);
-    const auto *leaf=path+offset;
-    CFileLookupErrors errors{alt?alt+offset:nullptr};
-    if (dv) {
-      CDiskLock lock(*dv,CDiskLock::Mode::Ownership);
-      // A writer may have published the entry since the initial lookup.
-      if (ReadResidentFile(path,alt,hc,data,size,attr)) found=true;
-      else {
-        data=FileReadDisk(*dv,path+2,entry,hc,true,true,found,
-                           dv->fs_type==FSt_ISO9660?nullptr:&errors);
-        if (data) {
-          size=entry.size;
-          attr=FileAttrCpp(entry.name,entry.attr);
-          if (alt && (attr&RS_ATTR_RESIDENT)) {
-            size_t len=StrLen(leaf);
-            bool exact=len==StrLen(entry.name);
-            for (size_t i=0;exact && i<len;i++) exact=leaf[i]==entry.name[i];
-            CMemLock cache_lock(resident_lock_flags);
-            size_t extent=dv->fs_type==FSt_ISO9660?size:
-                (size+BLK_SIZE-1)&~(BLK_SIZE-1);
-            CacheResidentFile(exact?path:alt,data,size,MSize(data),extent);
-          }
-        }
-      }
-    }
-    if (dv) {
-      // Restore after releasing the drive lock. A resident hit above
-      // returns without selecting a drive in DskFile.HC.
-      DirContextRemap();
-      FileReadNameErrors(path+2,leaf,errors);
-      if (!found)
-        FileNotFoundError(filename,frame);
-    }
+    uint64_t disk_error=0;
+    data=FileReadDisk(filename,path,alt,size,attr,disk_error,frame);
+    if (error) *error=disk_error;
   }
   if (data)
     data = FileExpand(data, size, attr, hc,bad_archive);
