@@ -1342,7 +1342,9 @@ constexpr CTextProbe uasm_funrep_probes[]{
     {"uasm-funrep", "/FunRepProbe.HC", "", "Function report ", "Function report ",
      "Function report 3F\n", {}, true},
     {"register-image", "/RegVarImgProbe.HC", "", "Register image ", "DONE",
-     "Register image 3F DONE\n", {}, true}};
+     "Register image 3F DONE\n", {}, true},
+    {"builtin-members", "/BuiltinMembersProbe.HC", "", "Builtin members ", "DONE",
+     "Builtin members 1FF DONE\n", {}, true}};
 
 constexpr CTextProbe asm_directive_probe{
     "asm-directives", "/AsmDirectiveProbe.HC", "", "Asm directives ", "DONE",

@@ -662,11 +662,13 @@ static void VerifySupplementalEditing(CCharacterGraphicsTest &test)
     UploadSupplementalSource(test,fs::absolute("Home/Supplemental/Sup1Utils/CmpChk.HC"));
     UploadSupplementalSource(test,fs::absolute("Home/Supplemental/Sup1Utils/PressKeyHelp.HC"));
     test.upload(fs::absolute("Linux/Fixtures/SupplementalCmpChkProbe.HC"),true);
-    test.cmd(R"(CmpChkProbe("B:/CmpChk.HC","B:/PressKeyHelp.HC");)");
+    test.cmd(R"(CmpChkProbe("B:/CmpChk.HC","B:/PressKeyHelp.HC");DocPut->line_start_col=0;)");
   } else {
     test.cmd(R"(ExeFile("T:/Linux/Fixtures/SupplementalCmpChkProbe.HC");)");
     test.cmd(R"(Cd("T:/Home/Supplemental/Sup1Utils");)");
-    test.cmd(R"(CmpChkProbe("CmpChk.HC.Z","PressKeyHelp.HC.Z");)");
+    // A refresh during the long Missing.HC.Z diagnostic can scroll the
+    // result off the left edge. Return to column zero before reading it.
+    test.cmd(R"(CmpChkProbe("CmpChk.HC.Z","PressKeyHelp.HC.Z");DocPut->line_start_col=0;)");
   }
   const auto result=test.visible(test.wait([&](const auto &cells) {
     return std::regex_search(test.visible(cells),std::regex("CmpChk [0-9A-F]+ DONE"));

@@ -336,7 +336,7 @@ static char *ExportSourceFile(const CNativeSourceRows &map,
   return file;
 }
 
-static const CHashSrcSym *SourceSymbol(const CHash *entry,bool by_address)
+const CHashSrcSym *SourceSymbol(const CHash *entry,bool by_address)
 {
   if (!entry || !(entry->type & HTG_SRC_SYM))
     return nullptr;

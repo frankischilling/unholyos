@@ -6044,6 +6044,27 @@ saved registers before calling `ClassRep`. `Uf` uses the debug map's final
 entry to find the code length, then calls `Un` and prints the length. It calls
 `U` for a symbol without a debug map.
 
+In `Adam/ADbg.HC`, a compiled function carries its own line table.
+For a built-in HolyC declaration the table can instead belong to its
+native export. `ADbg.UCPP::UfCpp` uses the same address lookup as
+`Kernel/FunSeg.UCPP::SrcEdLink`. The export must point to the function's
+entry address. Named help links still use the declaration.
+
+`Compiler/LexLib.UCPP::MemberAdd` starts a member with `REG_UNDEF`,
+as `PrsVarLst` does in `Compiler/PrsVar.HC`. This also covers native
+headers and records built without the parser. A zero here tells
+`FunRep` that the argument lives in RAX. For `CAlloc` the argument
+locations are the stack offsets 0x10 and 0x18.
+
+`test-tour-debugging` runs Terry A. Davis's `Misc/Tour/TourA.IN`.
+After `Uf("CAlloc")`, eight Up presses and Space open the allocation
+routine. TempleOS shows `Kernel/Mem/MAllocFree.HC`. UnholyOS shows the
+wrapper in `Kernel/Mem/MAllocFree.asm` for that instruction. The test
+then runs `U(&CAlloc)` and follows the tour's search for MOV in
+`Compiler/OpCodes.DD`. `test-tour-type` runs `TourB.IN` and checks the
+macro and link attributes that `Type` copies from the personal menu to
+the terminal.
+
 `Adam/DolDoc/DocForm.UCPP` follows `DocForm.HC` for metadata-driven form
 construction, navigation, bound data formatting and scanning, list fields,
 checkboxes, and reallocated string fields. `DocEd.UCPP` handles modal editing
@@ -9997,8 +10018,12 @@ The native stock startup test DVD includes Terry A. Davis's original
 `Once.HC` at the root and all thirteen `Misc/Tour/*.IN` files. The live
 DVD prompt and the tour entry menu run through the original scripts.
 The first chapter runs through the help pane and modifier-key holds.
-The key-description pane, installer wizard, and remaining chapters
-still need work.
+`test-tour-programs` follows `Tour3.IN` through the editor and F5.
+`test-tour-macros` runs `Tour4.IN` from the DVD. It creates two entries
+in the personal menu, runs CastleFrankenstein in the terminal and in a
+separate task, then closes the menu without saving. The last chapter
+starts `Misc/OSTestSuite.HC`. See [the suite checks](OSTestSuite.md)
+for the limits of the continuous run.
 
 `Compiler/CMain.UCPP` runs the compiled file before forwarding the caller's
 arguments to its last declared function. `Compiler/CMisc.asm` bridges

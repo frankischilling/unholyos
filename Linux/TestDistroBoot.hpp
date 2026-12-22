@@ -510,11 +510,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                           const char *catalog=nullptr)
 {
   try {
-    const bool search_tour=mode.starts_with("--tour-search") ||
-        mode.starts_with("--tour-masks") || mode.starts_with("--tour-filter");
-    if (mode=="--tour-programs" || mode=="--tour-source" || (search_tour && !reference))
+    const int chapter=TourChapter(mode);
+    const bool programs=mode=="--tour-programs" || mode=="--tour-macros";
+    if (programs || mode=="--tour-source" || (chapter && !reference))
       VerifyTourFiles(media);
-    if (mode=="--tour-programs") {
+    if (programs) {
       VerifyHostModuleMedia(media,"Demo/Games/CastleFrankenstein.HC",
                             "CastleFrankenstein.HC","Demo/Games");
     }
@@ -912,7 +912,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                     mode=="--dc-callback-identity" || mode=="--doldoc-help" ||
                     mode=="--distro-hd-boot" ||
                     mode=="--text-foreground" || mode=="--tour-programs" ||
-                    mode=="--tour-source" || search_tour || mode=="--supplemental-words" ||
+                    mode=="--tour-source" || chapter==8 || mode=="--supplemental-words" ||
                     (mode=="--horizontal-lines" && (std::getenv("COVERED_SPAN_BENCH") ||
                                                      std::getenv("THIN_LINE3_BENCH") ||
                                                      std::getenv("THIN_PLOT_BENCH"))) ||
@@ -1536,8 +1536,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       vm.Quit();
       return 0;
     }
-    if (search_tour) {
-      test.RunTourSearch(mode);
+    if (chapter) {
+      test.RunTourChapter(chapter);
       vm.Quit();
       return 0;
     }
@@ -1546,8 +1546,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       vm.Quit();
       return 0;
     }
-    if (mode.starts_with("--tour-programs")) {
-      test.RunTourPrograms();
+    if (mode.starts_with("--tour-programs") || mode.starts_with("--tour-macros")) {
+      test.RunTourPrograms(mode.starts_with("--tour-macros"));
       vm.Quit();
       return 0;
     }

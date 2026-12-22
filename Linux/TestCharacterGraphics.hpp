@@ -1100,9 +1100,10 @@ struct CCharacterGraphicsTest
   void RunDebuggerSession(bool demo=false, unsigned crash_cpus=0);
   void RunTourHelp();
   void RunTourBasics();
-  void RunTourPrograms();
+  void PrepareTourPrograms();
+  void RunTourPrograms(bool macros);
   void RunTourSource();
-  void RunTourSearch(std::string_view mode);
+  void RunTourChapter(int chapter);
   void RunTourLinks();
   void StartDocWidgetTest();
   void OpenDocWidget(unsigned row);

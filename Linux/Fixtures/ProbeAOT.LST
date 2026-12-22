@@ -100,3 +100,4 @@ UAsmListingProbe
 UAsmOperandProbe
 FunRepProbe
 RegVarImgProbe
+BuiltinMembersProbe
