@@ -1,10 +1,3 @@
-cmp	Compiler/CInit.UCPP	CCmpGlbls cmp;
-uasm	Compiler/UAsm.UCPP	CUAsmGlbls uasm;
-mon_start_days1	Kernel/KDate.UCPP	uint16_t mon_start_days1[12]
-mon_start_days2	Kernel/KDate.UCPP	uint16_t mon_start_days2[12]
-old_ms	Adam/Win.UCPP	CMsStateGlbls old_ms;
-ext_ASCII_task	Adam/Win.UCPP	CTask *ext_ASCII_task;
-sprite_elem_base_sizes	Adam/Gr/SpriteNew.UCPP	int64_t sprite_elem_base_sizes[
 DocPhoto	Adam/Opt/Utils/FileBMP.UCPP	void DocPhotoCpp(
 MakeAll	Doc/Source/Adam/Opt/Boot/BootHDIns.HC	U0 MakeAll()
 Sqrt	Doc/Source/Kernel/KernelB.HH	IC_SQRT F64 Sqrt(
@@ -15,8 +8,6 @@ char_bmp_alpha	Doc/Source/Kernel/KernelC.HH	public extern U32 char_bmp_alpha[16]
 char_bmp_alpha_numeric	Doc/Source/Kernel/KernelC.HH	public extern U32 char_bmp_alpha[16],
 gr_x_offsets2	Doc/Source/Adam/Gr/GrMath.HC	gr_x_offsets2[4]={
 gr_y_offsets2	Doc/Source/Adam/Gr/GrMath.HC	gr_y_offsets2[4]={
-ms	Kernel/KGlbls.UCPP	CMsStateGlbls ms, ms_last;
-sys_macro_head	Kernel/KGlbls.UCPP	CJob sys_macro_head;
 Spawn	Kernel/KTask.UCPP	static CTask *Spawn(
 JobQue	Kernel/MultiProc.UCPP	static CJob *JobQue(
 SpawnQue	Kernel/MultiProc.UCPP	CTask *SpawnQue(
@@ -32,32 +23,7 @@ XTalk	Kernel/Job.UCPP	static bool XTalkText(
 PopUp	Kernel/Job.UCPP	static int64_t PopUp(
 PopUpPrint	Kernel/Job.UCPP	static int64_t PopUpPrint(
 Adam	Kernel/Job.UCPP	int64_t AdamText(
-sys_macro_task	Kernel/KGlbls.UCPP	CTask *sys_macro_task;
-sys_clip_doc	Kernel/KGlbls.UCPP	CDoc *sys_clip_doc;
-sys_winmgr_task	Kernel/KGlbls.UCPP	*sys_winmgr_task,
 sys_task_being_scrn_updated	Kernel/KGlbls.UCPP	*sys_task_being_scrn_updated;
-rev_bits_table	Kernel/KGlbls.UCPP	uint8_t *rev_bits_table,
-set_bits_table	Kernel/KGlbls.UCPP	*set_bits_table;
-sys_os_version	Kernel/KGlbls.UCPP	uint64_t sys_os_version =
-acd	Kernel/KGlbls.UCPP	CAutoCompleteDictGlbls acd;
-ac	Kernel/KGlbls.UCPP	CAutoCompleteGlbls ac;
-blkdev	Kernel/KGlbls.UCPP	CBlkDevGlbls blkdev;
-cnts	Kernel/KGlbls.UCPP	CCntsGlbls cnts{
-dbg	Kernel/KGlbls.UCPP	CDbgGlbls dbg;
-dev	Kernel/KGlbls.UCPP	CDevGlbls dev;
-fp_getstr2	Kernel/KGlbls.UCPP	uintptr_t fp_getstr2,
-fp_update_ctrls	Kernel/KGlbls.UCPP	fp_update_ctrls,
-fp_doc_put	Kernel/KGlbls.UCPP	fp_doc_put,
-fp_set_std_palette	Kernel/KGlbls.UCPP	fp_set_std_palette;
-ms_last	Kernel/KGlbls.UCPP	CMsStateGlbls ms, ms_last;
-ms_hard	Kernel/KGlbls.UCPP	CMsHardStateGlbls ms_hard, ms_hard_last;
-ms_hard_last	Kernel/KGlbls.UCPP	CMsHardStateGlbls ms_hard, ms_hard_last;
-ms_grid	Kernel/KGlbls.UCPP	CGridGlbls ms_grid;
-kbd	Kernel/KGlbls.UCPP	CKbdStateGlbls kbd;
-keydev	Kernel/KeyDev.UCPP	CKeyDevGlbls keydev;
-scrncast	Kernel/KGlbls.UCPP	CScrnCastGlbls scrncast;
-adam_task	Kernel/KGlbls.UCPP	CTask *adam_task,
-sys_num_spawned_tasks	Kernel/KGlbls.UCPP	int64_t sys_num_spawned_tasks;
 cpu_structs	Kernel/KGlbls.UCPP	CCPU *cpu_structs;
 mp_cnt	Kernel/KGlbls.UCPP	int64_t mp_cnt;
 mp_cnt_initial	Kernel/MultiProc.UCPP	uint64_t mp_cnt_initial = 1,
@@ -65,7 +31,6 @@ mp_cnt_lock	Kernel/MultiProc.UCPP	, mp_cnt_lock = 1;
 sys_semas	Kernel/KGlbls.UCPP	CSema *sys_semas;
 SysSymImportsResolve	Kernel/KLoad.UCPP	static void SysSymImportsResolve(
 I64	Doc/Source/Kernel/KernelA.HH	I64i union I64
-intermediate_code_table	Compiler/CInit.UCPP	CIntermediateStruct intermediate_code_table[]{
 c32_eax	Kernel/PCIBIOS.asm	C32_EAX:
 c32_ebx	Kernel/PCIBIOS.asm	C32_EBX:
 c32_ecx	Kernel/PCIBIOS.asm	C32_ECX:
@@ -73,7 +38,6 @@ c32_edi	Kernel/PCIBIOS.asm	C32_EDI:
 c32_edx	Kernel/PCIBIOS.asm	C32_EDX:
 c32_eflags	Kernel/PCIBIOS.asm	C32_EFLAGS:
 c32_esi	Kernel/PCIBIOS.asm	C32_ESI:
-ext	Kernel/KGlbls.UCPP	CExt *ext;
 SYS_EXTERN_TABLE	Kernel/KGlbls.UCPP	CExt *ext;
 mem_boot_base	Kernel/KStart16.asm	MEM_BOOT_BASE:
 mem_heap_base	Kernel/Mem/PageTables.asm	MEM_HEAP_BASE:
@@ -117,20 +81,14 @@ sys_pci_busses	Kernel/KStart16.asm	SYS_PCI_BUSES:
 sys_pci_services	Kernel/PCIBIOS.asm	SYS_PCI_SERVICES:
 SYS_VAR_INIT_FLAG	Kernel/KStart32.asm	KCFG_INIT_BYTE sys_var_init_flag,
 SYS_VAR_INIT_VAL	Kernel/KStart32.asm	KCFG_INIT_BYTE sys_var_init_flag,
-sys_pos_pows_lets	Kernel/StrPrint.UCPP	*sys_pos_pows_lets=
 sys_neg_pows_lets	Kernel/StrPrint.UCPP	*sys_neg_pows_lets=
 sys_pos_pows_lst	Kernel/StrPrint.UCPP	*sys_pos_pows_lst=
 sys_neg_pows_lst	Kernel/StrPrint.UCPP	*sys_neg_pows_lst=
-sys_font_std	Kernel/FontStd.UCPP	uint64_t sys_font_std[256]
-sys_font_cyrillic	Kernel/FontCyrillic.UCPP	uint64_t sys_font_cyrillic[256]
-pow10_I64	Kernel/KGlbls.UCPP	uint64_t *pow10_I64;
 cmp_templates	Compiler/CompilerB.UHPP	cmp_templates[CMP_TEMPLATE_COUNT+1]
 cmp_templates_dont_pop	Compiler/CompilerB.UHPP	cmp_templates_dont_pop[CMP_TEMPLATE_COUNT+1]
 cmp_templates_dont_push	Compiler/CompilerB.UHPP	cmp_templates_dont_push[CMP_TEMPLATE_COUNT+1]
 cmp_templates_dont_push_pop	Compiler/CompilerB.UHPP	cmp_templates_dont_push_pop[CMP_TEMPLATE_COUNT+1]
 cmp_templates_dont_push2	Compiler/CompilerB.UHPP	cmp_templates_dont_push2[CMP_TEMPLATE_COUNT+1]
-lex_zeros	Compiler/Lex.UCPP	uint32_t lex_zeros=
-cmp_type_flags_src_code	Compiler/Lex.UCPP	uint64_t cmp_type_flags_src_code[
 sys_staff_mode_flag	Doc/Source/Kernel/KernelB.HH	U8 sys_staff_mode_flag;
 sys_heap_init_flag	Doc/Source/Kernel/KernelB.HH	U8 sys_heap_init_flag;
 Fs	Doc/Source/Kernel/KernelB.HH	IC_FS CTask *Fs(
@@ -148,13 +106,11 @@ HashStr	Doc/Source/Kernel/KernelC.HH	I64 HashStr(U8 *st);
 ToI64	Doc/Source/Kernel/KernelB.HH	IC_TO_I64 I64 ToI64(
 ToF64	Doc/Source/Kernel/KernelB.HH	IC_TO_F64 F64 ToF64(
 U16	Doc/Source/Kernel/KernelA.HH	U16i union U16
-text	Kernel/KGlbls.UCPP	CTextGlbls text;
 char_bmp_filename	Doc/Source/Kernel/KernelC.HH	char_bmp_filename[16],
 CallExtNum	Doc/Source/Kernel/KernelB.HH	I64 CallExtNum(
 Gs	Doc/Source/Kernel/KernelB.HH	IC_GS CCPU *Gs(
 CMemUsed	Kernel/KernelA.UHPP	struct CMemUsed
 GetTSC	Doc/Source/Kernel/KernelB.HH	IC_RDTSC I64 GetTSC(
-local_time_offset	Kernel/KGlbls.UCPP	CDate local_time_offset;
 ToUpper	Doc/Source/Kernel/KernelB.HH	IC_TOUPPER I64 ToUpper(
 DBlk	Adam/ABlkDev/ADskADump.UCPP	uint8_t *DBlkCpp(
 DClus	Adam/ABlkDev/ADskADump.UCPP	uint8_t *DClusCpp(
