@@ -340,6 +340,16 @@ contiguous memory size. The fixed address occupies the partition field
 of a RAM device in `CFG3` and `CFG4`. The packer rejects nonzero addresses for
 `CFG1` and `CFG2`, whose kernels ignore that field on RAM drives.
 
+A or B can be the boot drive. The drive must already contain a RedSea
+volume with the compiler, startup files and account directory when the
+kernel mounts it. Use the address of the entire image, including the
+88 blocks before the RedSea boot sector. Enter the size in 512-byte
+blocks. The same layout works with a RedSea DVD image in memory.
+
+An allocated RAM drive can survive `BootRAM` if the allocator returns
+the same region and the contents survive startup. A new or invalid
+volume gets formatted. It will lack the files required to start Adam.
+
 To mount a RedSea image at boot, add its backing drive first, then
 choose M through P and enter the image filename. For example, add T
 before mounting `T:/Probe.ISO.C` on M. `Mount2` resolves the path on the
