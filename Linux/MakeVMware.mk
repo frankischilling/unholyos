@@ -53,3 +53,16 @@ $(BUILD)/Linux/TestVMwareMP: Linux/TestVMwareMP.cpp Linux/TestMPVector.hpp Linux
 .PHONY: test-vmware-mp
 test-vmware-mp: $(BUILD)/Linux/TestVMwareMP
 	$< "$(or $(VMWARE_CPUS),1)" "$(VMWARE_DIR)/UnholyOS-DVD"/*.vmem "$(VMWARE_DIR)/TempleOS-DVD"/*.vmem
+
+$(BUILD)/Linux/TestVMwareSnd: Linux/TestVMwareSnd.cpp Linux/BootMedia.hpp
+	mkdir -p $(@D)
+	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
+
+.PHONY: vmware-snd test-vmware-snd
+vmware-snd: $(BUILD)/Linux/TestVMwareSnd $(VMWARE_TOOL) $(BUILD)/snd-wave-test.iso
+	$< prepare "$(TEMPLEOS_REFERENCE_ISO)" "$(BUILD)/snd-reference.iso"
+	$(VMWARE_TOOL) stock "$(BUILD)/snd-reference.iso" "$(VMWARE_DIR)/TempleOS-Snd"
+	$(VMWARE_TOOL) dvd "$(BUILD)/snd-wave-test.iso" "$(VMWARE_DIR)/UnholyOS-Snd"
+
+test-vmware-snd: $(BUILD)/Linux/TestVMwareSnd
+	$< compare "$(VMWARE_DIR)/TempleOS-Snd/serial.log" "$(VMWARE_DIR)/UnholyOS-Snd/serial.log"

@@ -6923,11 +6923,11 @@ for `SndWaveCtrlNew`, `SndWaveCtrlDel`, `SinPhaseCont`, and
 from `Adam/Snd/MakeSnd.HC`, the waveform constants, and the three public
 functions. The mixer adds to existing sample values and keeps phase
 between calls. Like the reference, 24-bit samples occupy 32-bit slots
-and the added value has its low byte cleared. `SndWaveAddSample` uses
-fixed-width copies so GCC and Clang can add directly to unaligned slots.
-`SndWaveScale` skips the floating-point conversion for signed 32-bit
-samples at unity gain. Larger values still go through the original
-conversion. Equal stereo gains reuse the scaled integer for both channels.
+and the added value has its low byte cleared. `SndWaveMixFrames` in
+`Adam/Snd/SndMath.asm` adds directly to unaligned 16-bit and 32-bit
+slots. It converts the integer sample for each channel separately and
+advances the phase once per frame. The C++ helpers `SndWaveTurn` and
+`SndWaveNoise` update the controller at triangle turns and noise samples.
 
 `make build/snd-mix-time.iso` runs `SndMixTime.HC` on the test kernel.
 Each timed run mixes 256 blocks of 512 frames at 48 kHz. The stereo
@@ -6957,6 +6957,13 @@ across sine, triangle, sawtooth and noise. In the triangle expression
 the compiler stores the first product in binary64 while it computes
 the second one. Keeping both products on the x87 stack changes the
 triangle checksum from `3811054B11DAFE32` to `0AD8BEB4265FC146`.
+
+`SndWaveSineY` keeps the result of `FSIN` on the x87 stack until after
+the amplitude multiply. Storing the sine first changed the final phase
+in the [VMware comparison](VMware.md#compare-the-pcm-mixer) even when
+every byte in the output buffer matched. The QEMU comparison on the
+same host missed that difference. Compare both systems on the same
+virtual CPU because the low bits of trigonometric results can vary.
 
 `SinPhaseCont` uses the same `ASin` instructions as the desktop. On a
 falling slope, `SndWaveDescendingPhase` subtracts the binary64 angle from
