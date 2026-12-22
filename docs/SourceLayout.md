@@ -7539,8 +7539,10 @@ slots before finding the name it will replace. The directory scan
 records the first run of one, two and three slots within a sector.
 If a run fits, the writer moves the name there and marks the old
 records deleted. Otherwise `DirNew` updates just the short record.
-The scan also remembers the end marker so a new entry that fits beside
-it can be written without walking the directory again.
+The writer keeps the sector containing the end marker while it holds
+the drive lock. When the entry and its new end marker fit, it writes
+that sector once. Otherwise it resumes at that sector in the same
+cluster and prepares the next sector before publishing the entry.
 
 `FAT32FileWrite` and `DskCFile.HC::FOpen` in write mode first delete
 the old name in TempleOS. UnholyOS keeps the old chain until publication

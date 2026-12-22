@@ -864,6 +864,15 @@ struct CFATDirPos
   uint8_t long_count=0,preceding=0;
 };
 
+// Only a writer keeps the sector containing the end marker. Its drive
+// lock covers the lookup and publication of the new directory entry.
+struct CFATDirSpace
+{
+  CFATDirPos pos;
+  uint32_t end_clus=0;
+  uint8_t sector[BLK_SIZE];
+};
+
 // FAT32FileFind and FAT32FileRead use ClusRead and ClusBlkRead. A load
 // selects the sector of the current cluster and returns its full U32 link.
 // Stop at the last requested cluster, even when it has another link.
@@ -915,7 +924,7 @@ struct CFATDirVisit
 // Directory records may cross a sector or cluster boundary in a long name.
 static bool FAT32Walk(const CDrv &dv, uint32_t clus, CFATDirVisit visit,
                       uint64_t &dir_size, const char *name = nullptr,
-                      uint64_t flags = 0, bool selected = false,CFATDirPos *space=nullptr)
+                      uint64_t flags = 0, bool selected = false,CFATDirSpace *space=nullptr)
 {
   CFAT32ReadLinks links{selected ? FAT32ClusLimit(dv) : 0, clus};
   uint64_t count;
@@ -946,9 +955,18 @@ static bool FAT32Walk(const CDrv &dv, uint32_t clus, CFATDirVisit visit,
         if (!de.name[0]) {
           // A completed lookup can also supply the insertion position.
           // A matching entry may already have captured an earlier gap.
-          if (space && !space->short_pos) {
-            MemCpy(space->gap,pos.gap,sizeof(pos.gap));
-            if (!deleted) space->end_pos=offset;
+          if (space && !space->pos.short_pos) {
+            MemCpy(space->pos.gap,pos.gap,sizeof(pos.gap));
+            space->pos.end_pos=offset;
+            space->end_clus=clus;
+            MemCpy(space->sector,entries,BLK_SIZE);
+            // Deleted slots can extend through the end marker.
+            if (deleted) {
+              const auto available=deleted+(base+BLK_SIZE-offset)/sizeof(de);
+              for (unsigned n=deleted;n<3 && n<available;n++)
+                if (!space->pos.gap[n])
+                  space->pos.gap[n]=offset-deleted*sizeof(de);
+            }
           }
           return true;
         }
@@ -1007,7 +1025,7 @@ static bool FAT32Walk(const CDrv &dv, uint32_t clus, CFATDirVisit visit,
 }
 
 static bool FAT32FindPos(const CDrv &dv, uint32_t dir, const char *name,
-                         CRedSeaDirEntry &entry, CFATDirPos *pos,
+                         CRedSeaDirEntry &entry, CFATDirSpace *space,
                          uint64_t flags, bool selected = false)
 {
   uint64_t size;
@@ -1016,12 +1034,12 @@ static bool FAT32FindPos(const CDrv &dv, uint32_t dir, const char *name,
              dv, dir,
              [&](const CRedSeaDirEntry &de, const CFATDirPos &p) {
                entry = de;
-               if (pos)
-                 *pos = p;
+               if (space)
+                 space->pos = p;
                found = true;
                return 1;
              },
-             size, name, flags, selected,pos) &&
+             size, name, flags, selected,space) &&
          found;
 }
 
@@ -1218,22 +1236,24 @@ static uint32_t FAT32DirGrow(CDrv &dv,uint32_t tail)
 // FileSysFAT.HC keeps the short record and its long slots in one sector.
 // When the end marker moves, prepare its sector before exposing the name.
 static bool FAT32DirNew(CDrv &dv,uint32_t dir,const CRedSeaDirEntry &entry,
-                        const CFATDirPos &space)
+                        CFATDirSpace &space)
 {
-  CFAT32DirEntry new_entries[4],sector[BLK_SIZE/sizeof(CFAT32DirEntry)];
+  CFAT32DirEntry new_entries[3],sector[BLK_SIZE/sizeof(CFAT32DirEntry)];
   unsigned need=FAT32DirFill(new_entries,entry,dv);
   constexpr unsigned slots=BLK_SIZE/sizeof(CFAT32DirEntry);
   if (!need) return false;
   // The caller still owns the directory. Publish a known run directly if
   // neither the new records nor their end marker need another sector.
-  if (auto gap=space.gap[need-1])
+  if (auto gap=space.pos.gap[need-1])
     return BlkDevWriteBytes(*dv.bd,reinterpret_cast<const uint8_t *>(new_entries),
                             gap,need*sizeof(*new_entries));
-  if (space.end_pos && space.end_pos%BLK_SIZE+(need+1)*sizeof(*new_entries)<=BLK_SIZE) {
-    new_entries[need]={};
-    return BlkDevWriteBytes(*dv.bd,reinterpret_cast<const uint8_t *>(new_entries),
-                            space.end_pos,(need+1)*sizeof(*new_entries));
+  const auto end=space.pos.end_pos,offset=end%BLK_SIZE;
+  if (end && offset+(need+1)*sizeof(*new_entries)<=BLK_SIZE) {
+    MemCpy(space.sector+offset,new_entries,need*sizeof(*new_entries));
+    MemSet(space.sector+offset+need*sizeof(*new_entries),0,sizeof(*new_entries));
+    return BlkDevWriteBytes(*dv.bd,space.sector,end-offset,BLK_SIZE);
   }
+  if (end) dir=space.end_clus;
   uint64_t chain_count;
   if (!FAT32ChainLength(dv,dir,chain_count)) return false;
   uint64_t pending_pos=0;
@@ -1248,9 +1268,11 @@ static bool FAT32DirNew(CDrv &dv,uint32_t dir,const CRedSeaDirEntry &entry,
         return BlkDevWriteBytes(*dv.bd,reinterpret_cast<const uint8_t *>(pending),
                                 pending_pos,sizeof(pending));
     }
-    for (int64_t s=0;s<dv.spc;s++) {
+    int64_t start=!i && end?(end-FAT32ClusPos(dv,c))/BLK_SIZE:0;
+    for (int64_t s=start;s<dv.spc;s++) {
       uint64_t pos=FAT32ClusPos(dv,c)+s*BLK_SIZE;
       if (i==chain_count) MemSet(sector,0,sizeof(sector));
+      else if (end && pos==end-offset) MemCpy(sector,space.sector,BLK_SIZE);
       else if (!DrvReadBytes(dv,reinterpret_cast<uint8_t *>(sector),pos,sizeof(sector)))
         return false;
       for (unsigned j=0;j<slots;) {
@@ -1362,7 +1384,8 @@ static bool FAT32DirReplace(CDrv &dv,uint32_t dir,const CRedSeaDirEntry &entry,
        entry.size>count*uint64_t(dv.spc)*BLK_SIZE))
     return false;
   CRedSeaDirEntry old{};
-  CFATDirPos pos;
+  CFATDirSpace space;
+  auto &pos=space.pos;
   bool exists=false;
   if (!FAT32Walk(dv,dir,[&](const CRedSeaDirEntry &de,const CFATDirPos &p) {
     if (StrCmpCpp(reinterpret_cast<const uint8_t *>(de.name),
@@ -1374,7 +1397,7 @@ static bool FAT32DirReplace(CDrv &dv,uint32_t dir,const CRedSeaDirEntry &entry,
     old=de;
     pos=p;
     return 0;
-  },dir_size,nullptr,0,false,&pos))
+  },dir_size,nullptr,0,false,&space))
     return false;
   if (exists &&
       (!FAT32ChainTail(dv,old.clus,old_tail,count) ||
@@ -1398,7 +1421,7 @@ static bool FAT32DirReplace(CDrv &dv,uint32_t dir,const CRedSeaDirEntry &entry,
       },dir_size))
     return false;
   if (!exists)
-    return FAT32DirNew(dv,dir,entry,pos);
+    return FAT32DirNew(dv,dir,entry,space);
   if (free_old_chain && old_tail && old.clus!=entry.clus &&
       (old.attr&RS_ATTR_DIR)) {
     uint64_t child_size;
@@ -1484,7 +1507,7 @@ static bool FAT32RemoveEntry(CDrv &dv,const CFATDirPos &pos)
 }
 
 static uint32_t FAT32MkDirAt(CDrv &dv,uint32_t dir,const char *name,int64_t entry_cnt,
-                             uint64_t parent_clus,const CFATDirPos &space)
+                             uint64_t parent_clus,CFATDirSpace &space)
 {
   if (entry_cnt<0) entry_cnt=0;
   uint64_t clus_size=dv.spc*BLK_SIZE;
@@ -1533,14 +1556,14 @@ static uint64_t FAT32Write(CDrv &dv,const char *path,const uint8_t *data,
     MemCpy(entry.name,part,len);
     if (!FAT32NameValid(entry.name)) return 0;
     CRedSeaDirEntry old{};
-    CFATDirPos pos;
-    bool exists=FAT32FindPos(dv,dir,entry.name,old,&pos,0);
+    CFATDirSpace space;
+    bool exists=FAT32FindPos(dv,dir,entry.name,old,&space,0);
     if (*path || directory) {
       if (exists) {
         if (!(old.attr&RS_ATTR_DIR)) return 0;
         dir=old.clus;
       } else {
-        dir=FAT32MkDirAt(dv,dir,entry.name,*path?0:entry_cnt,*path?INVALID_CLUS:parent,pos);
+        dir=FAT32MkDirAt(dv,dir,entry.name,*path?0:entry_cnt,*path?INVALID_CLUS:parent,space);
         if (!dir) return 0;
       }
       if (!*path) return dir;
@@ -1566,7 +1589,7 @@ static uint64_t FAT32Write(CDrv &dv,const char *path,const uint8_t *data,
       okay=FAT32WriteChain(dv,c,0,data,size) &&
            FAT32WriteChain(dv,c,size,nullptr,count*clus_size-size);
     if (okay)
-      okay=exists?FAT32UpdateEntry(dv,pos,entry,true):FAT32DirNew(dv,dir,entry,pos);
+      okay=exists?FAT32UpdateEntry(dv,space.pos,entry,true):FAT32DirNew(dv,dir,entry,space);
     if (!okay) {
       FAT32FreeClus(dv,c);
       return 0;
@@ -1633,8 +1656,8 @@ bool FAT32StreamPrepare(CFile &f,const char *path,int64_t cnt)
   const char *name;
   if (!FAT32StreamDir(dv,path,dir,name)) return false;
   CRedSeaDirEntry old{},entry{};
-  CFATDirPos pos;
-  bool exists=FAT32FindPos(dv,dir,name,old,&pos,0);
+  CFATDirSpace space;
+  bool exists=FAT32FindPos(dv,dir,name,old,&space,0);
   if (exists && ((old.attr&RS_ATTR_DIR) || !FAT32ChainSafe(dv,old.clus,dir)))
     return false;
   MemCpy(entry.name,name,StrLen(name)+1);
@@ -1647,12 +1670,12 @@ bool FAT32StreamPrepare(CFile &f,const char *path,int64_t cnt)
     entry.datetime=Now();
     bool okay=FAT32WriteChain(dv,c,0,nullptr,count*dv.spc*BLK_SIZE);
     if (okay)
-      okay=exists?FAT32UpdateEntry(dv,pos,entry,true):FAT32DirNew(dv,dir,entry,pos);
+      okay=exists?FAT32UpdateEntry(dv,space.pos,entry,true):FAT32DirNew(dv,dir,entry,space);
     if (!okay) {
       FAT32FreeClus(dv,c);
       return false;
     }
-  } else if (exists && !FAT32RemoveEntry(dv,pos)) return false;
+  } else if (exists && !FAT32RemoveEntry(dv,space.pos)) return false;
   if (exists && !FAT32FreeClus(dv,old.clus)) return false;
   MemCpy(&f.de.attr,&entry,sizeof(entry));
   return true;
@@ -1675,14 +1698,14 @@ bool FAT32StreamCommit(CFile &f,const char *path)
   uint64_t count=0;
   if (entry.size && (!FAT32ChainLength(dv,entry.clus,count) ||
                       entry.size>count*dv.spc*BLK_SIZE)) return false;
-  CFATDirPos pos;
-  bool exists=FAT32FindPos(dv,dir,name,old,&pos,0);
+  CFATDirSpace space;
+  bool exists=FAT32FindPos(dv,dir,name,old,&space,0);
   if (f.flags&FF_NEW_FILE)
-    return !exists && FAT32DirNew(dv,dir,entry,pos);
+    return !exists && FAT32DirNew(dv,dir,entry,space);
   if (!exists || (old.attr&RS_ATTR_DIR) ||
       (old.clus!=entry.clus && (old.size || (old.clus && old.clus<FAT32_EOC))))
     return false;
-  return FAT32UpdateEntry(dv,pos,entry,false);
+  return FAT32UpdateEntry(dv,space.pos,entry,false);
 }
 
 // Validate the chain before accessing it. When extending, allocate and zero
