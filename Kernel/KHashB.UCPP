@@ -204,31 +204,29 @@ extern "C" CHashGeneric *HashGenericAddCpp(const char *name,int64_t type,
   return HashGenericAdd(name,type,u0,u1,u2,task,true);
 }
 
-extern "C" void HashSrcFileSetCpp(const CCmpCtrl *cc, CHashSrcSym *sym,
-                                  int64_t line_offset)
+extern "C" void HashSrcFileSetCpp(const CCmpCtrl *cc,CHashSrcSym *h,
+                                  int64_t line_num_offset)
 {
-  constexpr uint64_t OPTF_KEEP_PRIVATE = uint64_t{1} << 0x21;
-  const auto *file = cc->lex_include_stk;
-  int64_t line = static_cast<int64_t>(uint64_t(file->line_num) + line_offset);
-  uint64_t args[]{reinterpret_cast<uintptr_t>(file->full_name),
-                  line < 1 ? 1 : uint64_t(line)};
-  auto *link = MStrPrintCpp("FL:%s,%d", 2, args);
-  if (!link)
-    return;
-  char *idx = nullptr;
+  constexpr uint64_t OPTF_KEEP_PRIVATE=uint64_t{1}<<0x21;
+  const auto *tmpf=cc->lex_include_stk;
+  int64_t line_num=static_cast<int64_t>(uint64_t(tmpf->line_num)+line_num_offset);
+  if (line_num<1) line_num=1;
+  uint64_t args[]{reinterpret_cast<uintptr_t>(tmpf->full_name),uint64_t(line_num)};
+  Free(const_cast<char *>(h->src_link));
+  // A compiler error can unwind into HashDel before the replacement exists.
+  h->src_link=nullptr;
+  h->src_link=MStrPrintCpp("FL:%s,%d",2,args);
+  if (!h->src_link)
+    RaiseHolyC(0x6D654D74754FULL);
+  if (cc->opts&OPTF_KEEP_PRIVATE)
+    h->hash.type|=HTF_PRIVATE;
+  Free(const_cast<char *>(h->idx));
+  h->idx=nullptr;
   if (cc->cur_help_idx && *cc->cur_help_idx) {
-    idx = StrNew(cc->cur_help_idx, CurrentTask()->data_heap);
-    if (!idx) {
-      Free(link);
-      return;
-    }
+    h->idx=StrNew(cc->cur_help_idx,CurrentTask()->data_heap);
+    if (!h->idx)
+      RaiseHolyC(0x6D654D74754FULL);
   }
-  Free(const_cast<char *>(sym->src_link));
-  sym->src_link = link;
-  if (cc->opts & OPTF_KEEP_PRIVATE)
-    sym->hash.type |= HTF_PRIVATE;
-  Free(const_cast<char *>(sym->idx));
-  sym->idx = idx;
 }
 
 extern "C" CHashGeneric *HashPublicCpp(const char *st, uint64_t mask,

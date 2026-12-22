@@ -10976,6 +10976,20 @@ A failed name copy leaves 64 bytes on that heap and publishes no entry.
 raise `OutMem` when a later name cannot fit. The probe also checks that
 a failed definition never becomes visible.
 
+`Kernel/KHashB.HC::HashSrcFileSet` frees the old source link before
+formatting the new file and line number. It sets `HTF_PRIVATE` when
+requested, then replaces the help index. If the index copy raises
+`OutMem`, the symbol keeps its new link and private flag.
+[SourceHeapProbe.HC](../Linux/Fixtures/SourceHeapProbe.HC) tracks the two
+old strings on a separate heap. It tries an empty pool for the link,
+then a 16 KiB pool for a short link and a 64 KiB index. It retries with
+a short index and checks that an empty index clears the field.
+
+The C++ routine clears each freed pointer before replacing it so that
+`HashDel` can clean up after an exception. The original leaves the old
+address in the field until assignment. The probe checks the release
+through the heap counters and never reads a freed string.
+
 `Kernel/Mem/MAllocFree.HC::_MALLOC` passes `TRUE` for the second argument
 of `throw`. Native allocation failures keep the serial diagnostic and skip
 `AdamLog`, which would allocate a string on the exhausted heap. An explicit
