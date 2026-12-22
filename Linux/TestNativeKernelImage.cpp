@@ -136,7 +136,12 @@ static void VerifyConfig(const Bytes &image)
   corrupt=image;
   corrupt[cfg]^=8;
   reject(corrupt,hd);
-  for (const char *expr:{"","4294967296","-1","Scale2Mem(2,1)","Scale2Mem(1,2,0)",
+  for (const char *expr:{"","4294967296","-1","Scale2Mem(-1,1)","Scale2Mem(1,,0)",
+                         "Scale2Mem(,1)","Scale2Mem(1,2,,)","(Scale2Mem(1,2)",
+                         "Scale2Mem(1,2,3,4)","Scale2Mem(I32_MAX+1,2)",
+                         "RoundI64(I64_MIN,-1)","CeilU64(7,0)","FloorI64(3,0)",
+                         "RoundU64(2,1)","MinI64(1)","AbsI64(1,2)","SqrI64()",
+                         "ClampI64(0,1,)","MaxI64(0,1/0)","Min U64(1,2)",
                          "1/0","1%(2-2)","(1<<63)/-1","1+","2--1","1<","(3","0x",
                          "1=1","1!2","1< =2","1<==2","1<<<2","1!==2","1<>2",
                          "1&&&0","2|||3","1^ ^2","0||1/0","1&&1%0","0^^1/0",
@@ -156,7 +161,7 @@ static void VerifyConfig(const Bytes &image)
                          "1/*open","2/*outside/*inside*/","12/*x*/34","1//end",
                          "'","'A","'123456789'&255","'1234567\\''&255","'\\",
                          "U64_MAX","I64_MIN","I64_MIN/-1","!","MEM_PAG_BITS()",
-                         "1;Foo()","Scale2Mem(1,2,1<<63)","Scale2Mem(1,-1,3)"}) {
+                         "1;Foo()","Scale2Mem(1,-1,3)"}) {
     c.dsk_cache_size_exp=expr;
     reject(image,hd);
   }
@@ -185,6 +190,15 @@ static void VerifyConfig(const Bytes &image)
     return mount.replace(mount.find("RAM_dsk=0")+8,1,expr);
   };
   constexpr struct { const char *expression; uint32_t bytes; } literals[]{
+    {"CeilI64(513,BLK_SIZE)",1024},{"-CeilI64(-1,4)",4},
+    {"-FloorI64(-5,4)",8},{"-RoundI64(-5,4)",4},{"RoundI64(7,4)",4},
+    {"CeilU64(U64_MAX,4)",0},{"FloorU64(-1,2)>>63",1},
+    {"FloorU64(1025,BLK_SIZE)",1024},{"AbsI64(-33)",33},
+    {"SignI64(-5)+SignI64(5)+SignI64(0)",0},{"SqrI64(-3)",9},{"SqrU64(-1)",1},
+    {"MaxI64(-1,2)",2},{"-MinI64(-1,2)",1},{"MinU64(-1,2)",2},
+    {"MaxU64(-1,2)>>63",1},{"ClampU64(-1,3,7)",7},{"ClampI64(-1,3,7)",3},
+    {"ClampI64(0,7,3)",3},{"(MaxI64(1,2)+1)*BLK_SIZE",1536},
+    {"Scale2Mem(1,2,0)",2},{"Scale2Mem(1,3,-1)",3},{"Scale2Mem(1,2,1<<63)",2},
     {"sizeof U8 + sizeof((I16)) + sizeof(U32i) + sizeof(I64)",15},
     {"sizeof(Bool)+sizeof(I0)+sizeof(U0i)+sizeof(F64i)",9},
     {"sizeof(CFile **)+sizeof U0 * +sizeof(U8*)",24},
@@ -237,6 +251,15 @@ static void VerifyConfig(const Bytes &image)
           Record<CKCfgBoot>(configured,boot).cache.max==bytes,
           std::string("Cache expression differs for ")+expr);
   }
+  c.dsk_cache_size_exp="((Scale2Mem(CeilU64(MaxI64(1,4095),BLK_SIZE),2048, /*default*/ )))";
+  Check(NativeKernelConfigure(configured.data(),configured.size(),c,standard.c_str()),
+        "Could not pack descending Scale2Mem");
+  b=Record<CKCfgBoot>(configured,boot);
+  Check(b.cache.min==4096 && b.cache.max==2048 && b.cache.limit==0x80000000,
+        "Scale2Mem changed the bounds or default limit");
+  auto empty_ram=standard;
+  empty_ram.replace(empty_ram.find("0x40000"),7,"0");
+  reject(image,empty_ram);
   c.dsk_cache_size_exp="Scale2Mem(0b100*sizeof(CRedSeaBoot),DVD_BLK_SIZE<<4,U32_MAX+'\\x01')";
   Check(NativeKernelConfigure(configured.data(),configured.size(),c,
                               addressed("0B1<<('Z'-'A'+1)").c_str()),"Failed RAM expressions");
@@ -302,6 +325,10 @@ static void VerifyConfig(const Bytes &image)
         old.devices[0].blocks.limit==0x80000000,"CFG1 settings differ");
   const auto deep=std::string(64,'(')+"1"+std::string(64,')');
   c.dsk_cache_size_exp=deep.c_str();
+  reject(image,ram);
+  std::string nested="1";
+  for (int i=0;i<32;i++) nested="AbsI64("+nested+")";
+  c.dsk_cache_size_exp=nested.c_str();
   reject(image,ram);
   std::cout<<"Verified DVD, ATA, automatic IDE, CFG1 through CFG4, RAM addresses and arithmetic\n";
 }

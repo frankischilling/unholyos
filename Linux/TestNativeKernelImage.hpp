@@ -250,7 +250,7 @@ static int TestNativeKernelImage(char **argv)
     test.cmd("DocClear(,1);");
     test.cmd(R"(ExeFile2("::/NativeDistroProbe.HC");)");
     // Match KernelProjectRAMCfg.HC's two RAM drives with HolyC expressions.
-    test.cmd(R"("Distro DVD %d DONE\n",NativeDistroDVD("TB\n+(0b1<<16)\nA0B1<<('Z'-'A'+1)\n(9>=BLK_SIZE_BITS>1)*4*sizeof(CRedSeaBoot)\nTs0x170\n0\n!TRUE||U64_MAX>>63!=1\n\n");)");
+    test.cmd(R"("Distro DVD %d DONE\n",NativeDistroDVD("TB\n(Scale2Mem(0x20000,+(0b1<<16),1))\nA0B1<<('Z'-'A'+1)\n(9>=BLK_SIZE_BITS>1)*4*sizeof(CRedSeaBoot)\nTs0x170\n0\n!TRUE||U64_MAX>>63!=1\n\n");)");
     test.wait_text("Distro DVD 1 DONE",1000);
     capture(dir/"Distro.ISO.C");
     // Use the guest's complete RedSea image as the boot volume. Leave T
@@ -258,7 +258,7 @@ static int TestNativeKernelImage(char **argv)
     vm.Command(R"({"execute":"cont"})");
     vm.ResetDeadline(100s);
     test.cmd("DocClear(,1);");
-    test.cmd(R"(U8 *ram_cfg=MStrPrint("AA0x%X\n0x%X/(offset(CRedSeaBoot.signature2)+sizeof(CRedSeaBoot.signature2))\n\n0\n\n",kernel_dvd,kernel_dvd_size);)");
+    test.cmd(R"(U8 *ram_cfg=MStrPrint("AA0x%X\nCeilU64(0x%X,BLK_SIZE)/(offset(CRedSeaBoot.signature2)+sizeof(CRedSeaBoot.signature2))\n\n0\n\n",kernel_dvd,kernel_dvd_size);)");
     test.cmd(R"("RAM config %d DONE\n",NativeKernelConfigProbe(ram_cfg);)");
     test.wait_text("RAM config 1 DONE",1000);
     const auto serial=second/"serial.log";

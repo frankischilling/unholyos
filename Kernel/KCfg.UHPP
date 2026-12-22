@@ -78,7 +78,9 @@ constexpr uint64_t KCfgPoolBoundary(uint64_t limit,uint64_t total,uint64_t page_
 constexpr uint64_t KCfgScale2Mem(uint64_t mem, uint32_t min, uint32_t max,
                                  uint64_t limit)
 {
-  return mem>=limit?max:min+uint64_t(max-min)*mem/limit;
+  // Scale2MemHC keeps the low product and divides it as a signed I64.
+  if (int64_t(limit)<=0 || mem>=limit) return max;
+  return min+int64_t((uint64_t(max)-min)*mem)/int64_t(limit);
 }
 
 constexpr char KCfgHomeDrive(const char *home,char boot)

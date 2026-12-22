@@ -304,11 +304,23 @@ selects an address at 64 MiB. `DVD_BLK_SIZE/BLK_SIZE` gives four
 512-byte blocks. Block counts and cache sizes also accept
 `Scale2Mem(min,max[,limit])`. As in `Compiler/CInit.HC`, shifts bind more
 tightly than multiplication and bitwise operators bind more tightly than
-addition. Sizes must fit a nonnegative signed 32-bit value. The native
-`CFG2` through `CFG4` records hold positive signed 64-bit pool limits. The packer can
-also update `CFG1` kernels when each limit fits 32 bits. The boot path
-evaluates the scale against the target machine's memory pool. Home paths
-must fit in 144 bytes including the terminator.
+addition. Sizes must fit a nonnegative signed 32-bit value. RAM drives
+need a positive block count at both ends of the range. Home paths must
+fit in 144 bytes including the terminator.
+
+The boot path evaluates `Scale2Mem` against the target machine's memory
+pool. For example, `Scale2Mem(4096,2048,)` starts at 4096 and decreases
+to 2048 at the default 2 GiB limit. A zero or negative limit always
+selects the second argument, so the packer stores that size as a fixed
+value. Positive limits fit in 32 bits on `CFG1` and in a signed 64-bit
+field on `CFG2` through `CFG4`.
+
+Use `CeilU64(bytes,BLK_SIZE)/BLK_SIZE` to count blocks including the
+last partial block. Replace `bytes` with an integer expression. The
+packer accepts the I64 and U64 forms of `Ceil`, `Floor`, `Clamp`, `Min`,
+`Max` and `Sqr`, plus `AbsI64`, `SignI64` and `RoundI64`. These calls may
+nest inside each other and inside the arguments to `Scale2Mem`.
+`Scale2Mem` itself must supply the whole size expression.
 
 Comparisons can share an operand. In `9>=BLK_SIZE_BITS>1`, both
 comparisons use the value of `BLK_SIZE_BITS`. The logical operators bind
