@@ -7347,8 +7347,24 @@ independent FAT mirror updates and best-effort rollback. Normal FAT
 link reads and RedSea bitmap reads consume the persistent buffer.
 Raw writes update its clean, selected sector; conflicting overlapping
 writes are rejected while a guest's dirty sector is pending.
-`FAT32AllocClus`, `FAT32AllocContiguousClus` and `FAT32FreeClus` flush
-pending guest edits to both copies under the drive lock before scanning.
+In Terry A. Davis's `Kernel/BlkDev/FileSysFAT.HC`, `FAT32AllocClus`
+links each previous cluster when it finds the next free slot. The HolyC
+entry does this in the selected sector, including any pending edits.
+Changing sectors can flush those links before the chain is complete.
+The last flush precedes the FSInfo update. This path needs no temporary
+array of cluster numbers. `FAT32AllocContiguousClus` flushes after it
+finds a run and before writing the two copies separately.
+`FAT32FreeClus` flushes before it starts the walk.
+
+On a write-protected disk, starting at cluster 126 and requesting three
+clusters leaves 126 pointing to 127. The switch to the next sector
+fails before the allocator can link 127 to 128.
+[`Fat32AllocOrderProbe.HC`](../Linux/Fixtures/Fat32AllocOrderProbe.HC)
+checks the pending sector, both disk copies, the exception, lock ownership
+and FSInfo for that case, a new chain, a contiguous allocation and an
+append. It also allocates 258 clusters around two occupied slots, appends
+two more and checks four sectors of each copy before and after release.
+
 `FatPendingProbe.HC` checks the two copies across sector boundaries and
 checks the FSInfo hint after each allocation mode. Whole-file writers
 still reject pending edits. A private copy selector preserves the public
