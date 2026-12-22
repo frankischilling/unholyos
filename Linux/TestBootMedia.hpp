@@ -185,6 +185,7 @@ constexpr std::string_view compiler_ctrl_names[]{
 constexpr std::string_view compiler_public_names[]{
     "BootRAM", "BootDVDIns", "BootHDIns", "ISO9660ISO", "LoadDocDefines",
     "ToDolDoc", "Doc2TXT", "ToTXT", "TOSStaffIns", "TOSStdIns",
+    "MPCPURep", "CPURep",
     "Cmp", "HashEntrySize2", "HashTableSize2", "ExePutS", "ExePrint", "ExeFile", "RunFile", "ExePutS2",
     "ExePrint2", "ExeFile2", "RunFile2", "_LAST_FUN", "LastFun", "StreamExePrint",
     "StreamPrint", "StreamDoc", "StreamDir", "MemberMetaData", "MemberMetaFind",
@@ -704,7 +705,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "ACHashAddCpp", "ACSingleFileAddCpp", "ACMainFileLstTraverseCpp",
       "ACDDictWordsAddCpp", "ACDocRstCpp", "ACSkipCrapCpp", "ACPriorWordInStrCpp",
       "ACFillInAddCpp", "ACPutChoicesCpp", "ACTaskNormalCpp", "ACTaskCtrlCpp", "ACTaskAltCpp"};
-  Check(native_imports == 158 + std::size(home_imports) + std::size(doc_output_imports) +
+  Check(native_imports == 159 + std::size(home_imports) + std::size(doc_output_imports) +
             std::size(iso_writer_imports) + std::size(doc_conversion_imports) +
             std::size(win_registry_imports) + std::size(ode_imports) + std::size(ac_imports) +
             std::size(utility_imports) &&
@@ -815,6 +816,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             import_names.contains("__unholyos_sysv.F64DivBits") &&
             import_names.contains("__unholyos_sysv.F64RemBits") &&
             import_names.contains("__unholyos_sysv.F64AddBits") &&
+            import_names.contains("__unholyos_sysv.GetTSC") &&
             import_names.contains("__unholyos_sysv.F64CompareBits") &&
             import_names.contains("__unholyos_sysv.F64ToI64") &&
             import_names.contains("__unholyos_sysv.StrOccCpp") &&
