@@ -91,6 +91,9 @@ static void LoadAnchors(const fs::path &list,const fs::path &root,
 // example program, including directives and routines at the left margin.
 static void StripComments(std::string &row,bool &block)
 {
+  // A trailing CR prevents whole-line matches on single-line definitions.
+  if (row.ends_with('\r'))
+    row.pop_back();
   char quote=0;
   for (size_t i=0;i<row.size();i++) {
     const char ch=row[i],next=row[i+1];

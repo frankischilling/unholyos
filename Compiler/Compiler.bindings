@@ -13,6 +13,8 @@ export Doc2TXTHC Doc2TXT
 export ToTXTHC ToTXT
 export TOSStaffInsHC TOSStaffIns
 export TOSStdInsHC TOSStdIns
+export MPCPURepEntry MPCPURep
+export CPURepHC CPURep
 export R2PGuestHC __unholyos_holyc.R2PGuest
 export P2RGuestHC __unholyos_holyc.P2RGuest
 export WrapGuestHC __unholyos_holyc.WrapGuest
@@ -864,6 +866,7 @@ import native F64DivBits __unholyos_sysv.F64DivBits
 import native F64AddBits __unholyos_sysv.F64AddBits
 import native F64SubBits __unholyos_sysv.F64SubBits
 import native F64RemBits __unholyos_sysv.F64RemBits
+import native _Z6GetTSCv __unholyos_sysv.GetTSC
 import native tSCpp __unholyos_sysv.tSCpp
 import native RegWriteCpp __unholyos_sysv.RegWriteCpp
 import native F64CompareBits __unholyos_sysv.F64CompareBits

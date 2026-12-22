@@ -36,6 +36,9 @@ static void VerifyKernelC(const std::string &holyc,const std::string &native)
     position=0;
     std::istringstream input(reference ? holyc : native);
     for (std::string row;std::getline(input,row);) {
+      // A CRLF blank line would consume the next declaration as array data.
+      if (row.ends_with('\r'))
+        row.pop_back();
       if (row.empty() || row.find_first_of(" \t/#{}")==0 || row.starts_with("struct "))
         continue;
       std::string label;

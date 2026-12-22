@@ -71,7 +71,16 @@ build/Linux/TestBoot --distro-boot-reference qemu-system-x86_64 \
   /path/to/TOS_Distro.ISO build/distro-dvd-reference
 ```
 
-## Original Adam startup
+## Boot from StartOS
+
+The production kernel looks for `::/StartOS.HC.Z` or `::/StartOS.HC` on
+the boot drive. When present, the script runs in Adam's task. An error in
+the script stops startup. The standard DVD and hard-drive images omit
+this root file and use the native Adam startup sequence. The instrumented
+test kernel always starts native Adam so its file probes can read the
+standalone `StartOS.HC.Z` fixture.
+
+### Original Adam startup
 
 Set `TEMPLEOS_STARTUP_ROOT` to an unpacked source archive of Terry A. Davis's
 TempleOS at `c26482bb6ad3f80106d28504ec5db3c6a360732c`. Keep the source
@@ -102,7 +111,24 @@ terminal button and checks its bounds from (599, 455) to (639, 479).
 `DrawTermBttn` and `TermBttnNew`. The hard-drive test also checks that
 startup created `/Tmp`. A separate test DVD loads `InvalidStartupGlobal.HC`
 in place of `StartOS.HC`. The compiler must reject its one-byte declaration
-of `gr`. The standard DVD and hard-drive images use the native startup sequence.
+of `gr`.
+
+### Supplemental debug startup
+
+`make test-debug-distro` builds `build/debug-distro-test.iso` and starts
+it on QEMU PC with one `qemu64` CPU and 512 MiB of RAM. To try it in
+VMware, attach the ISO as the secondary IDE master in a diskless BIOS
+VM with one CPU and 1 GiB of RAM.
+
+The first boot formats a 2 MiB RAM drive at 64 MiB, copies the compiler
+and debug sources from T to A, then calls `BootRAM`. The second kernel
+mounts only A and B. It executes Terry A. Davis's `DbgStartOS.HC` from
+Supplemental 1 as `A:/StartOS.HC.Z`. Look for
+`!!! Welcome to the Debug Distro !!!` and the `A:/>` prompt.
+Enter `6*7;` to see 42, then `G;` to resume. The test checks the fault's
+instruction and stack pointers, the result and the return from StartOS.
+See [Kernel configuration](KernelConfiguration.md#embed-a-debug-distribution)
+for the size limit on embedding a drive in the BIOS kernel.
 
 ## Boot tests
 

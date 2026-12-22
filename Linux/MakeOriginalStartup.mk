@@ -10,13 +10,10 @@ ORIGINAL_STARTUP_ISO := $(BUILD)/unholyos-original-startup.iso
 INVALID_STARTUP_ISO := $(BUILD)/invalid-startup-global.iso
 ORIGINAL_INSTALL_ISO := $(BUILD)/unholyos-original-install.iso
 ORIGINAL_STARTUP_HDD := $(BUILD)/unholyos-original-startup-hd.img
-ORIGINAL_STARTUP_OBJ := $(BUILD)/Kernel/StartOSOriginal.o
-ORIGINAL_STARTUP_ELF := $(BUILD)/Kernel/OriginalStartup.elf
-ORIGINAL_STARTUP_HDD_ELF := $(BUILD)/Kernel/OriginalStartupHD.elf
-ORIGINAL_STARTUP_KERNEL := $(BUILD)/Kernel/OriginalStartup.BIN.C
-ORIGINAL_STARTUP_HDD_KERNEL := $(BUILD)/Kernel/OriginalStartupHD.BIN.C
-ORIGINAL_STARTUP_MAP := $(BUILD)/Kernel/OriginalStartup.MAP
-ORIGINAL_STARTUP_HDD_MAP := $(BUILD)/Kernel/OriginalStartupHD.MAP
+ORIGINAL_STARTUP_KERNEL := $(KERNEL)
+ORIGINAL_STARTUP_HDD_KERNEL := $(HDD_KERNEL)
+ORIGINAL_STARTUP_MAP := $(KERNEL_MAP)
+ORIGINAL_STARTUP_HDD_MAP := $(HDD_KERNEL_MAP)
 ACCOUNT_DEFERRED_BOOT := $(BUILD)/Kernel/KStart32AccountHD.asm.o
 ACCOUNT_DEFERRED_ELF := $(BUILD)/Kernel/AccountDeferredHD.elf
 ACCOUNT_DEFERRED_KERNEL := $(BUILD)/Kernel/AccountDeferredHD.BIN.C
@@ -39,28 +36,6 @@ ORIGINAL_INSTALL_PROJECTS := $(filter-out $(ORIGINAL_STARTUP_SOURCES),$(ORIGINAL
 ORIGINAL_MEDIA_ARGS = $(DISTRO_ARGS) $(subst $(KERNEL_MAP),$(ORIGINAL_MEDIA_MAP),$(NATIVE_MAP_ARGS)) \
 	$(foreach path,$(ORIGINAL_ADAM_EXTRA) $(ORIGINAL_STARTUP_SOURCES),--file-at $(path) "$(ADAM_STARTUP_ROOT)$(path)") \
 	$(foreach path,$(ORIGINAL_HOME_SOURCES),--file-at Home/$(path) "$(ADAM_STARTUP_ROOT)$(path)")
-
-$(ORIGINAL_STARTUP_OBJ): StartOS.UCPP $(KERNEL_A_HEADERS) Kernel/KernelB.UHPP Adam/Gr/GrGlbls.UHPP Adam/DolDoc/DolDoc.UHPP Compiler/CompilerA.UHPP Makefile Linux/MakeOriginalStartup.mk
-	mkdir -p $(@D)
-	$(CXX) $(KERNEL_CXXFLAGS) -ffunction-sections -fdata-sections -g1 -DUNHOLYOS_ORIGINAL_STARTUP -c -o $@ $<
-
--include $(ORIGINAL_STARTUP_OBJ:.o=.d)
-
-$(ORIGINAL_STARTUP_ELF): $(ASM_OBJ)
-$(ORIGINAL_STARTUP_HDD_ELF): $(subst $(BUILD)/Kernel/KStart32.asm.o,$(BUILD)/Kernel/KStart32HD.asm.o,$(ASM_OBJ))
-$(ORIGINAL_STARTUP_ELF) $(ORIGINAL_STARTUP_HDD_ELF): $(filter-out $(BUILD)/StartOS.o,$(CXX_OBJ)) $(ORIGINAL_STARTUP_OBJ) Kernel/Kernel.ld $(KERNEL_SOURCE_LISTS) $(BIN_TOOL) Linux/MakeBootMedia.mk
-	$(LINK_KERNEL)
-
-$(ORIGINAL_STARTUP_KERNEL): $(ORIGINAL_STARTUP_ELF)
-$(ORIGINAL_STARTUP_HDD_KERNEL): $(ORIGINAL_STARTUP_HDD_ELF)
-$(ORIGINAL_STARTUP_KERNEL) $(ORIGINAL_STARTUP_HDD_KERNEL):
-	$(BIN_TOOL) --kernel-image $< $@
-
-$(ORIGINAL_STARTUP_MAP): $(ORIGINAL_STARTUP_ELF) $(BIN_TOOL)
-$(ORIGINAL_STARTUP_HDD_MAP): $(ORIGINAL_STARTUP_HDD_ELF) $(BIN_TOOL)
-$(ORIGINAL_STARTUP_MAP) $(ORIGINAL_STARTUP_HDD_MAP): $(REFERENCE_MAPS)
-$(ORIGINAL_STARTUP_MAP) $(ORIGINAL_STARTUP_HDD_MAP):
-	$(BIN_TOOL) --kernel-map $< $@ $(ADDR2LINE)
 
 # Keep the two supplemental layouts out of the shell's single -c argument.
 # These paths are already separate make words and need no shell quoting.
@@ -123,7 +98,7 @@ $(ACCOUNT_DEFERRED_HDD): $(ACCOUNT_DEFERRED_KERNEL) $(ACCOUNT_DEFERRED_MAP) $(HD
 	$(FAT_TOOL) $@ boot C $(HDD_LOADERS) $(ACCOUNT_DEFERRED_KERNEL) \
 		$(subst --file-at Compiler/Compiler.BIN $(COMPILER_MODULE),--compress-at Compiler/Compiler.BIN.Z $(COMPILER_MODULE),$(DISTRO_ARGS)) \
 		$(subst $(KERNEL_MAP),$(ACCOUNT_DEFERRED_MAP),$(NATIVE_MAP_ARGS)) \
-		--file-at StartOS.HC "$(ADAM_STARTUP_ROOT)StartOS.HC" --compress-at Once.HC.Z Once.HC \
+		--file-at 0000Boot/StartOS.HC "$(ADAM_STARTUP_ROOT)StartOS.HC" --compress-at Once.HC.Z Once.HC \
 		$(foreach path,$(ORIGINAL_ADAM_EXTRA) $(ORIGINAL_PROJECT_FILES),--file-at $(path) "$(ADAM_STARTUP_ROOT)$(path)")
 
 test-account-deferred-install: $(ACCOUNT_DEFERRED_HDD) $(BOOT_TEST) $(SUPPLEMENTAL_TOOL)

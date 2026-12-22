@@ -104,6 +104,7 @@ static unsigned Weight(std::string_view target)
       {"test-computed-scalar-deref", 5},
       {"test-core-language-demos", 35},
       {"test-cpu-rep", 35},
+      {"test-debug-distro", 10},
       {"test-debugger", 40},
       {"test-debugger-demos", 40},
       {"test-demo-blot", 5},

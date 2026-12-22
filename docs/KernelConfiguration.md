@@ -385,6 +385,12 @@ address and its size in 512-byte blocks. The whole device must fit
 between `SYS_KERNEL_END` and the relocated patch table. It must also
 have room for the normal drive offset and filesystem records.
 
+The full debug filesystem exceeds the space left below the DVD loader
+in the current kernel. [The debug boot test](Boot.md#supplemental-debug-startup)
+uses a separate RAM drive at `0x4000000` and two kernel configurations.
+It checks startup from that drive. The embedded payload and relocated
+exports have separate coverage in `make test-native-kernel-image`.
+
 For MemInit, the low memory fill begins at the free heap base after the
 fixed area and page tables, using the same contiguous E801 range as the
 early allocator. Above 16 MiB the fill intersects each newly admitted

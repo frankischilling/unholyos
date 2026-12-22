@@ -174,11 +174,14 @@ static int TestNativeLink(int argc,char **argv)
 static bool IsNativeBuildMode(int argc,std::string_view mode)
 {
   return ((argc==4 || argc==5) && mode=="--native-link") ||
-         (argc==5 && (mode=="--native-kernel-image" || mode=="--native-raw-compiler"));
+         (argc==5 && (mode=="--native-kernel-image" || mode=="--native-raw-compiler" ||
+                      mode=="--debug-distro"));
 }
 
 static int TestNativeBuild(int argc,char **argv,std::string_view mode)
 {
+  if (mode=="--debug-distro")
+    return TestDebugDistro(argv);
   if (mode=="--native-kernel-image")
     return TestNativeKernelImage(argv);
   if (mode=="--native-raw-compiler")

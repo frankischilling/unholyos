@@ -214,8 +214,10 @@ and runs three VM boots with QEMU 8.2.2, `-machine pc -cpu qemu64 -smp 1
 -m 512 -rtc clock=rt`, and the disk attached as primary IDE. It checks
 that the first boot reports all three supplemental discs installed and
 queues the command without changing either boot record. The second boot
-updates both records while preserving
-the partition table and FAT32 volume header. The third boot loads the
+updates both records while preserving the partition table and FAT32
+volume header. The runner then copies the pinned `0000Boot/StartOS.HC` to
+the volume root from the guest terminal. This keeps the native account
+installer active for the first two boots. The third boot loads the
 guest-built TempleOS kernel without a DVD, reaches `C:/Home>`, evaluates
 `6*7`, and checks that the registry queue is empty. The runner then
 compares the supplemental files on disk with the originals. Captures are under

@@ -531,7 +531,7 @@ static void VerifyDocLinks(const CFiles &dvd)
   for (const char *target:{"GrBlot\tAdam/Gr/GrBitMap.HC,71",
                            "IntDivZero\tKernel/KInts.asm,124",
                            "SYS_KERNEL\tKernel/KStart16.asm,26",
-                           "_MEMCPY\tKernel/KUtils.asm,1264",
+                           "_MEMCPY\tKernel/KUtils.asm,1262",
                            "HDR_NUM\tDoc/Source/Adam/AHash.HC,327",
                            "CTryStk\tKernel/KExcept.asm,43",
                            "TestExcept\tKernel/KExcept.asm,15",

@@ -168,7 +168,7 @@ Preserve the spelling and case of the reference directories and basenames. Use `
 | `Kernel/KStart16.HC`, `KStart32.HC`, `KStart64.HC` | Corresponding `.asm` files under `Kernel/` | Firmware entry and CPU mode transitions |
 | `Kernel/Mem/PageTables.HC` | `Kernel/Mem/PageTables.asm`, `PageTables.UCPP` | Early page tables and memory mapping |
 | `Kernel/KMain.HC` | `Kernel/KMain.UCPP` | Kernel initialization and startup |
-| `StartOS.HC` | `StartOS.UCPP` | Native Adam and desktop startup after the compiler loads |
+| `StartOS.HC` | `StartOS.UCPP` | Boot-volume script or native Adam startup after the compiler loads |
 | `Kernel/KLoad.HC` | `Kernel/KLoad.UCPP`, `KLoadRecords.UHPP`, `KLoadExports.UCPP`, `KLoad.asm` | TOSB loading, patch records, module registration, kernel exports, and the public HolyC `Load` adapter |
 | `Kernel/KDefine.HC` | `Kernel/KDefine.UCPP` | String and list definitions, lookup, formatting, undefined-name exceptions, and packed color conversion as implemented |
 | Compiler imports in `Kernel/Kernel.PRJ`, guarded-import guidance in `Kernel/KExts.HC` | `Kernel/KExts.UHPP`, `KExts.UCPP`, `KExts.asm` | Typed native reverse imports and guards for the separately loaded compiler |
@@ -11142,8 +11142,11 @@ Terry A. Davis's `Adam/CPURep.HC`. The short report reads the calibrated
 TSC frequency. The detailed report starts a worker for each initialized
 CPU, samples yields and TSC cycles while the caller sleeps for two
 seconds, and calculates rates and averages from those samples.
-`Kernel/KUtils.asm` adapts the public Boolean argument and the worker
-entry to the HolyC stack ABI.
+`Adam/CPURep.asm` adapts the public Boolean argument and the worker
+entry to the HolyC stack ABI. Both entries load with the compiler module,
+alongside the Adam task reports. The worker imports `Kernel/KMisc.UCPP`'s
+`GetTSC` to read the cycle counter. This keeps the report out of the
+BIOS kernel below the DVD loader.
 
 The report uses the reference's packed completion record. It explicitly
 parents the workers to the reporting task so task teardown stops the
@@ -11346,7 +11349,10 @@ sets the window to rows 2 through 10, and starts the window manager. It
 sets the display and input flags before home startup. The hosted fixture
 reads the task and its screen geometry after both user terminals start.
 
-The original startup images execute `StartOS.HC`, which includes
+Following `Kernel/KMain.HC`, the production kernel calls `ExeFile` on
+`::/StartOS` when the boot volume supplies a plain or compressed script.
+The original startup images use the same kernel as the standard images.
+Their `StartOS.HC` includes
 `Adam/MakeAdam.HC` and the Home startup sources. `StartOS.UCPP` creates an
 Adam symbol table and binds the HolyC `gr` declaration in
 `Adam/Gr/GrGlbls.HC` to the kernel's graphics record. It also binds
@@ -11412,9 +11418,11 @@ device. The split keeps the kernel below the relocated DVD loader.
 output. The debugger temporarily installs `SysGetStr2` and restores
 the prior callback on exit, as in `Kernel/KDbg.HC`.
 `Dbg2` also releases single-user mode while it yields for the first
-mouse installation attempt. It restores single-user mode before opening
-the debugger prompt so the startup task can run even when a fault
-occurs early in boot.
+mouse installation attempt. As `Kernel/KDbg.HC::Fault2` warns, a task
+switch can overwrite the interrupted context. When a wait is needed,
+`DbgWaitForMouse` saves the registers and FPU image that `_YIELD` reuses
+in `CTask`. It restores them before the prompt so register edits and
+`G` apply to the interrupted code.
 
 The slots contain HolyC stack-call addresses. The compiler's aliases
 retain the pointer signatures and zero defaults from `Kernel/KernelC.HH`.

@@ -682,6 +682,21 @@ extern "C" void DbgHelp()
        "After resuming, <CTRL-ALT-v> flushes scrn VGA cache.\n\n");
 }
 
+static __attribute__((noinline)) void DbgWaitForMouse(CTask *task)
+{
+  // Yield uses the same register slots as INT_FAULT. Keep the interrupted
+  // frame intact when the debugger starts before the first mouse probe.
+  uint8_t regs[offsetof(CTask,gs)-offsetof(CTask,rip)];
+  static_assert(sizeof(regs)==18*sizeof(int64_t));
+  CFPU fpu;
+  MemCpy(regs,&task->rip,sizeof(regs));
+  MemCpy(&fpu,task->fpu_mmx,sizeof(fpu));
+  while (!ms_hard.install_attempts)
+    _YIELD();
+  MemCpy(task->fpu_mmx,&fpu,sizeof(fpu));
+  MemCpy(&task->rip,regs,sizeof(regs));
+}
+
 extern "C" void Dbg2()
 {
   auto *task=CurrentTask();
@@ -706,8 +721,8 @@ extern "C" void Dbg2()
   const auto old_getstr2 = fp_getstr2;
   fp_getstr2 = reinterpret_cast<uintptr_t>(SysGetStr2HC);
   const bool old_single = SingleUserCpp(false);
-  while (!ms_hard.install_attempts)
-    _YIELD();
+  if (!ms_hard.install_attempts)
+    DbgWaitForMouse(task);
   SingleUserCpp(old_single);
   UserTaskCont();
   fp_getstr2 = old_getstr2;

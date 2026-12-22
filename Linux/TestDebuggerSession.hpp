@@ -175,6 +175,14 @@ inline void CCharacterGraphicsTest::RunDebuggerSession(bool demo, unsigned crash
     Check(ReadPhysical<1>(vm,entry[2]+SEMA_SINGLE_USER*sizeof(CSema),'b')[0]&1,
           "The debugger did not restore single-user mode after mouse setup");
     snapshot("debugger-mouse-startup");
+    if (!reference) {
+      cmd("G;");
+      wait([&](const Cells &) {
+        return ReadPhysical<1>(vm,code[1])[0]==raw_flags;
+      },"The mouse startup probe did not leave the debugger");
+      cmd(R"("Mouse resume %d DONE\n",6*7;)");
+      wait_text("Mouse resume 42 DONE");
+    }
     std::cout<<"Debugger waited for mouse setup before entering single-user mode\n";
     return;
   }
