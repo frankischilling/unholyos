@@ -203,7 +203,7 @@ DISTRO_PROBES := $(addprefix Linux/Fixtures/,\
 	FileMaskRetryProbe.HC FloatEqualityProbe.HC FloodSpanBench.HC \
 	HeaderSortProbe.HC HorizontalLinesProbe.HC LanguageTemplatesProbe.HC PCIInterruptsProbe.HC \
 	ScheduledFramesProbe.HC ScreenComposeBench.HC SearchDemosProbe.HC \
-	SupplementalCvtCmpProbe.HC SupplementalEditingProbe.HC SupplementalFileBMPProbe.HC \
+	SupplementalCmpChkProbe.HC SupplementalCvtCmpProbe.HC SupplementalEditingProbe.HC SupplementalFileBMPProbe.HC \
 	SupplementalHymnCheck.HC SupplementalKeyHelpProbe.HC SupplementalRawProbe.HC \
 	SupplementalReindentProbe.HC SupplementalSpriteProbe.HC VoidArgsProbe.HC \
 	WebLogDemoProbe.HC WordDefaultProbe.HC IntrinsicDefaults.HC)
