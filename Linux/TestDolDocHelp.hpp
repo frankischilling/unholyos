@@ -568,8 +568,9 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.key("shift-esc");
   verify_source("MN:COptReg","Compiler/CompilerA.HH.Z");
   verify_source("MN:OptStorePointer","Compiler/OptPass6.UCPP");
-  verify_source("MN:ICPointerUpdate","Compiler/BackA.UCPP");
-  verify_source("MN:ICPointerImm","Compiler/BackA.UCPP");
+  for (const char *name:{"ICPointerUpdate","ICPointerImm","ICArithMemory",
+                         "ICUpdateDirect","ICUpdateStore"})
+    verify_source(std::string("MN:")+name,"Compiler/BackA.UCPP");
   verify_source("MN:ICStoreOperand","Compiler/BackC.UCPP");
   for (const char *name:{"CStoreOperand","CTraceImage","CCodeOut"})
     verify_source(std::string("MN:")+name,"Compiler/CompilerB.UHPP");

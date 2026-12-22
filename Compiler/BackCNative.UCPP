@@ -1835,7 +1835,7 @@ static bool EmitBody(CCodeOut &out, CCodeCtrl &coc, CRawType type,
         }
         if (ICFIncDec(out,code,expression,CFloatResult::Discard,1,stack_slots) ||
             ICFOpStore(out,code,expression) ||
-            ICMaskStore(out,code,expression,stack_slots) ||
+            ICUpdateStore(out,code,expression,stack_slots) ||
             EmitLocalRegAssign(out,code,expression,false) ||
             EmitMemImmediateAssign(out,code,expression,false) ||
             EmitDirectMemAssign(out,code,expression,stack_slots) ||

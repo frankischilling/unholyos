@@ -9127,6 +9127,25 @@ with the same arithmetic instruction when the memory address is folded.
 assignment value, the order when the argument updates the destination,
 and accumulator preservation across folded memory updates.
 
+`Compiler/BackA.UCPP::ICUpdateDirect` follows the two operand directions
+in `BackA.HC::ICAddSubEctEqu` for integer `+=`, `-=`, `&=`, `|=` and
+`^=`. A discarded qword update uses a register source directly or loads
+a memory source into RCX. When the expression needs a value, a qword
+source can remain in memory. A narrow operation takes its right operand
+in RAX. A bare pointer goes in RCX and the result in RBX. Calls that
+supply a fixed destination's right operand finish before the compiler
+reads that destination.
+
+`OptPass4.HC::OptIC4` can give a compound update and the next assignment
+the same LEA operand. In `z=p[1]+=y` with an I8 pointer and an I16 frame
+destination, the byte store is followed by a qword result store at the
+same address. The stock compiler overwrites the next seven bytes.
+`Linux/Fixtures/OperandUpdateProbe.HC` reserves two qwords and checks
+both. `make test-register-allocation` runs the probe at boot and in the
+terminal. Each run also compiles and loads the module. To compare the
+same source on TempleOS, run `build/Linux/TestBoot --operand-update-reference
+qemu-system-x86_64 TempleOS.ISO`.
+
 `BackLib.HC::ICPush` pushes register and 64-bit memory operands directly.
 It uses sign-extended immediate pushes for signed byte and dword values
 and uses RBX for wider constants and narrow memory loads. Call arguments

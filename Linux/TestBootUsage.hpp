@@ -62,6 +62,7 @@ static void PrintBootUsage(const char *program)
             << " --kernel-c[-reference] qemu image.iso [capture-dir]\n"
             << " --inline-asm-registers[-reference] qemu image.iso [capture-dir]\n"
             << " --immediate-update-reference qemu image.iso [capture-dir]\n"
+            << " --operand-update-reference qemu image.iso [capture-dir]\n"
             << " --memory-dump[-reference] qemu image.iso [capture-dir]\n"
             << " --bit-field[-reference] qemu image.iso [capture-dir]\n"
             << " --function-records[-reference] qemu image.iso [capture-dir]\n"
