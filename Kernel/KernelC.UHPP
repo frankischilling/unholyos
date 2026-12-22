@@ -564,6 +564,8 @@ extern "C" CMemBlk *MemPagAllocCpp(int64_t pags,CBlkPool *bp);
 extern "C" void MemPagFree(CMemBlk *blk,CBlkPool *bp);
 
 extern "C" uint8_t *CAllocCpp(size_t size, void *mem_task);
+extern "C" uint8_t *CAllocOrThrowCpp(size_t size,void *mem_task=nullptr,
+                                     const uintptr_t *frame=nullptr);
 uint8_t *CAlloc(size_t size, CHeapCtrl *hc);
 extern "C" uint8_t *CAllocAlignedCpp(size_t size,size_t alignment,void *mem_task,
                                       int64_t misalignment,const uintptr_t *frame);

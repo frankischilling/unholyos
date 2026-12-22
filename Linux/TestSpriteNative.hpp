@@ -44,6 +44,11 @@ static void VerifySpriteNative(CCharacterGraphicsTest &test)
   auto &vm = test.vm;
   vm.ResetDeadline(240s);
   test.cmd("WinMax;AutoComplete(0);");
+  test.upload(fs::absolute("Linux/Fixtures/SpriteHeapProbe.HC"),true,true,true);
+  const auto screen=test.visible(test.wait_text(" DONE"));
+  if (screen.find("Sprite heap 3FFFFFF DONE")==screen.npos)
+    throw std::runtime_error("Sprite heap mismatch\n"+screen);
+  std::cout<<"Sprite heap 3FFFFFF DONE\n";
   test.upload(fs::absolute("Linux/Fixtures/SpriteNativeProbe.HC"), true, true,
               true);
   // DrawCase folds depth values into a[1] and only writes a[13] for matrices.

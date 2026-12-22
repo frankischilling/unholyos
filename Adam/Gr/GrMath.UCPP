@@ -453,9 +453,8 @@ extern "C" int64_t *Mat4x4MulMat4x4EquCpp(int64_t *dst, const int64_t *m1,
 extern "C" int64_t *Mat4x4MulMat4x4NewCpp(const int64_t *m1, const int64_t *m2,
                                           CTask *mem_task)
 {
-  auto *dst =
-      reinterpret_cast<int64_t *>(MAllocCpp(16 * sizeof(int64_t), mem_task));
-  return dst ? Mat4x4MulMat4x4EquCpp(dst, m1, m2) : nullptr;
+  auto *dst=reinterpret_cast<int64_t *>(MAllocOrThrowCpp(16*sizeof(int64_t),mem_task));
+  return Mat4x4MulMat4x4EquCpp(dst,m1,m2);
 }
 
 extern "C" int64_t *Mat4x4EquCpp(int64_t *dst, const int64_t *src)
@@ -466,9 +465,8 @@ extern "C" int64_t *Mat4x4EquCpp(int64_t *dst, const int64_t *src)
 
 extern "C" int64_t *Mat4x4NewCpp(const int64_t *src, CTask *mem_task)
 {
-  auto *dst =
-      reinterpret_cast<int64_t *>(MAllocCpp(16 * sizeof(int64_t), mem_task));
-  return dst ? Mat4x4EquCpp(dst, src) : nullptr;
+  auto *dst=reinterpret_cast<int64_t *>(MAllocOrThrowCpp(16*sizeof(int64_t),mem_task));
+  return Mat4x4EquCpp(dst,src);
 }
 
 extern "C" void Mat4x4Angles(uint64_t angle, int64_t *cosine, int64_t *sine,
