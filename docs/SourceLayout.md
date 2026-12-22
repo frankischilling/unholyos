@@ -5251,13 +5251,15 @@ into the returned allocation, then the logical end is set to zero.
 The reported file size is unchanged. A cold resident read retains these
 sector bytes in Adam's cache; a cache hit copies only the logical bytes.
 Internal byte-range reads and ISO9660 reads retain their existing bounds.
-Like Terry A. Davis's `Kernel/BlkDev/DskFile.HC::FileRead`, the C++ and
-HolyC entries try the requested name and its alternate locally, then
+Like Terry A. Davis's `Kernel/BlkDev/DskFile.HC::FileRead`, the HolyC
+entry tries the requested name and its alternate locally, then
 search all parents for each name in turn. Each pass opens its own
 directory context. If a directory is missing, `Cd` reports the failed
 component on each attempt. A successful directory change reaches the
 raw reader, which unlocks the controller and drive even when the caller
 already owned them. A resident hit bypasses the directory changes.
+Internal `FileReadCpp` calls retain the absolute path lookup. The compiler
+loads its opcode dictionary before it can safely yield on a drive unlock.
 
 `FAT32AllocClus`, `FAT32FreeClus`, `FAT32DirFill`, `FAT32DirNew`,
 `FAT32MkDir`, `FAT32FilesDel`, and `FAT32FileWrite` follow the corresponding
@@ -7422,9 +7424,9 @@ exercises these cases, stale drive records, disabled drives and the two
 In `Kernel/BlkDev/DskCFile.HC`, `FOpen` looks up the drive letter in the
 absolute filename. The task can still hold an older drive record with
 the same letter. Native stream opens and whole-file disk reads use the
-current mapping. Stream creation walks the absolute path directly and
-uses `DirContextRemap` to restore the saved directory on the new drive.
-Whole-file reads restore it through `DirContextDel`. This also happens
+current mapping. Stream creation and internal `FileReadCpp` calls walk the
+absolute path directly and use `DirContextRemap` to restore the saved directory
+on the new drive. HolyC `FileRead` uses `DirContextDel`. This also happens
 when the file is missing. A resident hit in `DskFile.HC::FileRead`
 returns before the drive lookup and leaves the task alone.
 [MappedFileProbe](../Linux/Fixtures/MappedFileProbe.HC) checks these
@@ -7434,7 +7436,7 @@ On a FAT32 subdirectory the restore also matters when the drive mapping
 stays the same. In Terry A. Davis's `Kernel/BlkDev/DskDirContext.HC`,
 `DirContextDel` calls `Drv` and `Cd`. Looking up the saved directory can
 change the selected FAT sector and the order of cached blocks.
-Stream creation repeats that lookup in `DirContextRemap`.
+Stream creation and internal reads repeat that lookup in `DirContextRemap`.
 See the [FAT32 cache checks](FAT32StreamRuns.md).
 
 `DskFile.UCPP` holds the drive and backing-device locks across directory
