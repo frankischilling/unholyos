@@ -288,7 +288,7 @@ static CPrintFmt PrintFlags(const char *&fmt, CPrintArgs &args)
   }
 }
 
-constexpr size_t TMP_BUF_LEN = 256, TMP_NUM_LEN = TMP_BUF_LEN - 8;
+constexpr size_t TMP_BUF_LEN=256,SLOP=8,TMP_NUM_LEN=TMP_BUF_LEN-SLOP;
 
 struct CPrintDigits
 {

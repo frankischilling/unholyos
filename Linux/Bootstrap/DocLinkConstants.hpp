@@ -72,29 +72,43 @@ struct CDocConstants
   // Called on comment-stripped lines at the same time as the record scan.
   // Accept simple anonymous enums and lists of integer constexpr declarations.
   struct CScan {
-    bool enumeration=false,more=false;
+    bool enumeration=false,more=false,need_brace=false;
     uint64_t ordinal=0;
     void Read(CDocConstants &index,const std::string &path,unsigned line,std::string_view row)
     {
-      if (!more) {
+      if (!more && !need_brace) {
         if (row.starts_with("static "))
           row.remove_prefix(7);
-        enumeration=row.starts_with("enum : ");
-        if (!enumeration && !row.starts_with("constexpr "))
+        enumeration=row.starts_with("enum");
+        if (enumeration)
+          row=Trim(row.substr(4));
+        else if (row.starts_with("constexpr "))
+          row=Trim(row.substr(10));
+        else
           return;
-        row.remove_prefix(enumeration ? 7 : 10);
-        const auto end=row.find_first_of(" \t\r{");
-        const auto type=row.substr(0,end);
-        if (type!="int64_t" && type!="uint64_t" && type!="uint8_t" &&
-            type!="unsigned" && type!="int")
-          return;
-        row=end==row.npos ? std::string_view{} : Trim(row.substr(end));
+        if (!enumeration || row.starts_with(':')) {
+          if (enumeration)
+            row=Trim(row.substr(1));
+          const auto end=row.find_first_of(" \t\r{");
+          const auto type=row.substr(0,end);
+          if (type!="int64_t" && type!="uint64_t" && type!="uint8_t" &&
+              type!="unsigned" && type!="int" && type!="size_t")
+            return;
+          row=end==row.npos ? std::string_view{} : Trim(row.substr(end));
+        }
+        need_brace=enumeration;
         ordinal=0;
       }
       more=false;
       row=Trim(row);
-      if (enumeration && row.starts_with('{'))
+      if (need_brace) {
+        if (row.empty())
+          return;
+        need_brace=false;
+        if (!row.starts_with('{'))
+          return;
         row=Trim(row.substr(1));
+      }
       while (!row.empty()) {
         const auto end=row.find_first_of(",;}");
         auto item=Trim(row.substr(0,end));

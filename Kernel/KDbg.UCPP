@@ -187,6 +187,8 @@ extern "C" uint8_t *TaskCallerCpp(CTask *task,int64_t num,uint8_t saved_context,
   return reinterpret_cast<uint8_t *>(TaskIP(*task,task->rsp));
 }
 
+constexpr size_t STK_REP_LEN=32;
+
 extern "C" void StkRepCpp(CTask *task,const uintptr_t *frame)
 {
   auto *current=CurrentTask();
@@ -194,8 +196,6 @@ extern "C" void StkRepCpp(CTask *task,const uintptr_t *frame)
     task=current;
   if (!StackTaskValid(task))
     return;
-
-  constexpr size_t STK_REP_LEN=32;
   uintptr_t words[STK_REP_LEN]{};
   const auto flags=GetRFlags();
   asm volatile("cli" ::: "memory");

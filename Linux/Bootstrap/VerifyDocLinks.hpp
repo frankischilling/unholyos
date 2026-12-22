@@ -182,6 +182,7 @@ static void VerifyDocLinks(const CFiles &dvd)
   assembly("KMathA","F64_ROUND",{"_ROUND","_TRUNC","_FLOOR","_CEIL"});
   assembly("KMathA","F64_EXP",{"_POW10","_EXP"});
   assembly("KMathA","F64_LOG",{"_LOG10","_LOG2","_LN"});
+  assembly("Mem/MAllocFree","HEAP_QUERY",{"_MSIZE","_MSIZE2","_MHEAP_CTRL"});
   assembly("KUtils","MEMSET",{"_MEMSET_U16","_MEMSET_I64"});
   assembly("KUtils","REP_IO",{"_REP_IN_U32","_REP_IN_U16","_REP_IN_U8",
                               "_REP_OUT_U32","_REP_OUT_U16","_REP_OUT_U8"});
@@ -239,7 +240,7 @@ static void VerifyDocLinks(const CFiles &dvd)
   constants("Adam/Ctrls/CtrlsA","VIEWANGLES_","Adam/Ctrls/CtrlsA.UCPP",4);
   for (const char *miss:{"","DocPrin","DocPrint_","SettingsPUSH","regs","~",
                          "alignas","HOLYC_CPP","Char2ScanCodeH","MsSetCPp",".resume",
-                         "RAND_ENTRY","RandI16H","HeapLogActive","DocLinkBaseName"})
+                         "RAND_ENTRY","RandI16H","HEAP_QUERY","HeapLogActive","DocLinkBaseName"})
     Require(!lookup(miss),std::string("Spurious DolDoc match for ")+miss);
   check("Doc/Source/Adam/TaskSettings.HC,3","SettingsPush");
   check("Adam/DevInfo.HC,6","PCI_DEV_FILE");
@@ -538,6 +539,14 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "PanicCpp\tKernel/KDbg.asm,117",
                            "SYS_KERNEL\tKernel/KStart16.asm,26",
                            "_MEMCPY\tKernel/KUtils.asm,1262",
+                           "JOB_DONE\tKernel/Job.UCPP,299",
+                           "JOB_CONT\tKernel/Job.UCPP,299",
+                           "JOB_EXIT\tKernel/Job.UCPP,299",
+                           "TMP_BUF_LEN\tKernel/StrPrint.UCPP,291",
+                           "SLOP\tKernel/StrPrint.UCPP,291",
+                           "STK_REP_LEN\tKernel/KDbg.UCPP,190",
+                           "BMP_COLORS_NUM\tAdam/Opt/Utils/FileBMP.UHPP,5",
+                           "ISO1FilesFind\tKernel/BlkDev/FileSysISO.UCPP,143",
                            "HDR_NUM\tDoc/Source/Adam/AHash.HC,327",
                            "CTryStk\tKernel/KExcept.asm,43",
                            "TestExcept\tKernel/KExcept.asm,15",
