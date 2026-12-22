@@ -1367,12 +1367,13 @@ int main(int argc, char **argv)
           {fs::absolute(argv[4]), "SndMath.HC", "snd-math"},
           {fs::absolute("Linux/Fixtures/SndWaveRef.HC"), "SndWaveRef.HC", "snd-wave-header"},
           {fs::absolute("Linux/Fixtures/SndWaveProbe.HC"), "SndWaveProbe.HC", "snd-wave-probe"},
+          {fs::absolute("Linux/Fixtures/SndMixTime.HC"), "SndMixTime.HC", "snd-mix"},
       };
       CMonitor vm(argv[2], argv[3], dir, "pc", "512", false, {}, false, true);
       vm.Connect();
       DriveCharacterGraphics(vm, dir, "", true, false, false, false, false,
                              false, false, false, false,
-                             std::span(&snd_wave_probe, 1), files);
+                             snd_wave_probes, files);
       vm.Quit();
       return 0;
     } catch (const std::exception &error) {
@@ -1600,7 +1601,7 @@ int main(int argc, char **argv)
     else if (waveform)
       text_probes = waveform_probes;
     else if (mode == "--snd-wave")
-      text_probes = std::span(&snd_wave_probe, 1);
+      text_probes = snd_wave_probes;
     else if (mode == "--snd-file")
       text_probes = snd_file_probes;
     else if (sound_effects)
@@ -1762,9 +1763,11 @@ int main(int argc, char **argv)
       if (waveform && !reference)
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/WaveformProbe.HC",
                               "WaveformProbe.HC");
-      if (mode == "--snd-wave")
+      if (mode == "--snd-wave") {
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/SndWaveProbe.HC",
                               "SndWaveProbe.HC");
+        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/SndMixTime.HC","SndMixTime.HC");
+      }
       if (mode == "--snd-file") {
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/SndFileProbe.HC",
                               "SndFileProbe.HC");

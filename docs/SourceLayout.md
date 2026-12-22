@@ -6923,7 +6923,20 @@ for `SndWaveCtrlNew`, `SndWaveCtrlDel`, `SinPhaseCont`, and
 from `Adam/Snd/MakeSnd.HC`, the waveform constants, and the three public
 functions. The mixer adds to existing sample values and keeps phase
 between calls. Like the reference, 24-bit samples occupy 32-bit slots
-and the added value has its low byte cleared. `SndMath.asm` keeps the
+and the added value has its low byte cleared. `SndWaveAddSample` uses
+fixed-width copies so GCC and Clang can add directly to unaligned slots.
+`SndWaveScale` skips the floating-point conversion for signed 32-bit
+samples at unity gain. Larger values still go through the original
+conversion. Equal stereo gains reuse the scaled integer for both channels.
+
+`make build/snd-mix-time.iso` runs `SndMixTime.HC` on the test kernel.
+Each timed run mixes 256 blocks of 512 frames at 48 kHz. The stereo
+block size follows `Sup1HDAudio/HDAudio.HC::HDFillBuf`. The fixture
+starts one byte into a nonzero buffer and includes both guard bytes
+in the hash. `make test-snd-wave` checks the final phase and hash for
+all seven repetitions of each mix. The timing varies with the VM.
+
+`SndMath.asm` keeps the
 phase-step division and multiplication together on the x87 stack. Its
 triangle half-cycle subtraction uses x87 pi to match the observed phase bits.
 `SinPhaseCont` uses the same `ASin` instructions as the desktop. On a

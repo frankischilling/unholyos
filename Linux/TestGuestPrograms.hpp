@@ -1466,7 +1466,9 @@ inline void CCharacterGraphicsTest::RunPrograms()
       // competes for the same drive on the single-CPU test machine.
       // The FAT32 probe invalidates the drive cache before each of 512 reads.
       const bool whole_read=probe_name=="whole-file-read" || probe_name=="fat32-run-retry";
-      const unsigned attempts=reference && (map_compile || ata_retry || whole_read) ? 1000 : 180;
+      // The mixer renders 28 runs of 131,072 frames before the final hashes.
+      const bool long_probe=map_compile || ata_retry || whole_read || probe_name=="snd-mix";
+      const unsigned attempts=reference && long_probe ? 1000 : 180;
       std::array<uint64_t, 3> mouse{};
       if (god_input || god_song) {
         cmd(R"("GIM %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
