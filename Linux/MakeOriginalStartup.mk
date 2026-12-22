@@ -2,12 +2,29 @@
 .PHONY: original-install-iso test-original-install-wizard test-account-deferred-install
 .PHONY: test-original-distro test-original-ram-drives
 
+INVALID_STARTUP_ISO := $(BUILD)/invalid-startup-global.iso
+STARTOS_EXCEPT_ISOS := $(addprefix $(BUILD)/,StartupBreak.iso StartupThrow.iso StartupZero.iso)
+$(INVALID_STARTUP_ISO): Linux/Fixtures/InvalidStartupGlobal.HC
+$(STARTOS_EXCEPT_ISOS): $(BUILD)/%.iso: Linux/Fixtures/%.HC
+$(INVALID_STARTUP_ISO) $(STARTOS_EXCEPT_ISOS): $(KERNEL) $(LOADER) $(ISO_TOOL) $(COMPILER_MODULE) \
+		$(COMPILER_RESOURCE) $(addprefix $(DOC_LINK_ROOT),$(filter %.HH,$(HOLYC_HEADERS))) Linux/MakeOriginalStartup.mk
+	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ --dir Home \
+		--file-at $(COMPILER_RESOURCE) $(COMPILER_RESOURCE) --file-at Compiler/Compiler.BIN $(COMPILER_MODULE) \
+		$(foreach path,$(filter %.HH,$(HOLYC_HEADERS)),--compress-at $(path).Z $(DOC_LINK_ROOT)$(path)) \
+		--file-at StartOS.HC $(filter %.HC,$^)
+
+.PHONY: test-startos-exceptions
+test-startos-exceptions: $(INVALID_STARTUP_ISO) $(STARTOS_EXCEPT_ISOS) $(BOOT_TEST)
+	$(BOOT_TEST) --invalid-startup-global "$(QEMU)" $(INVALID_STARTUP_ISO) $(BUILD)/invalid-startup-global
+	$(BOOT_TEST) --startup-exceptions "$(QEMU)" $(STARTOS_EXCEPT_ISOS) $(BUILD)/startup-exceptions
+
+test: test-startos-exceptions
+
 ifeq ($(strip $(TEMPLEOS_STARTUP_ROOT)),)
 original-startup-iso original-startup-hd test-original-startup test-original-kernel-project test-original-ram-drives original-install-iso test-original-install-wizard test-account-deferred-install:
 	$(error Set TEMPLEOS_STARTUP_ROOT to the pinned TempleOS source directory)
 else
 ORIGINAL_STARTUP_ISO := $(BUILD)/unholyos-original-startup.iso
-INVALID_STARTUP_ISO := $(BUILD)/invalid-startup-global.iso
 ORIGINAL_INSTALL_ISO := $(BUILD)/unholyos-original-install.iso
 ORIGINAL_STARTUP_HDD := $(BUILD)/unholyos-original-startup-hd.img
 ORIGINAL_STARTUP_KERNEL := $(KERNEL)
@@ -115,14 +132,7 @@ test-original-install-wizard: $(ORIGINAL_INSTALL_ISO) $(BOOT_TEST) $(SUPPLEMENTA
 	$(SUPPLEMENTAL_TOOL) verify-fat "$$(cat $(BUILD)/original-install-wizard/installed-disk.txt)" 0 $(SUPPLEMENTAL_ARGS)
 	$(SUPPLEMENTAL_TOOL) verify-fat "$$(cat $(BUILD)/original-install-wizard/installed-disk.txt)" 1 $(SUPPLEMENTAL_ARGS)
 
-$(INVALID_STARTUP_ISO): $(ORIGINAL_STARTUP_KERNEL) $(LOADER) $(ISO_TOOL) $(COMPILER_MODULE) \
-		$(COMPILER_RESOURCE) Linux/Fixtures/InvalidStartupGlobal.HC Linux/MakeOriginalStartup.mk
-	$(ISO_TOOL) $(LOADER) $(ORIGINAL_STARTUP_KERNEL) $@ --dir Home \
-		--file-at $(COMPILER_RESOURCE) $(COMPILER_RESOURCE) --file-at Compiler/Compiler.BIN $(COMPILER_MODULE) \
-		--file-at StartOS.HC Linux/Fixtures/InvalidStartupGlobal.HC
-
-test-original-startup: $(ORIGINAL_STARTUP_ISO) $(ORIGINAL_STARTUP_HDD) $(INVALID_STARTUP_ISO) $(BOOT_TEST)
-	$(BOOT_TEST) --invalid-startup-global "$(QEMU)" $(INVALID_STARTUP_ISO) $(BUILD)/invalid-startup-global
+test-original-startup: $(ORIGINAL_STARTUP_ISO) $(ORIGINAL_STARTUP_HDD) test-startos-exceptions $(BOOT_TEST)
 	$(BOOT_TEST) --original-startup "$(QEMU)" $(ORIGINAL_STARTUP_ISO) $(BUILD)/original-startup
 	$(BOOT_TEST) --original-startup-hd "$(QEMU)" $(ORIGINAL_STARTUP_HDD) $(BUILD)/original-startup-hd
 

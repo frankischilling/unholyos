@@ -561,7 +561,8 @@ static void TestBoot(const char *qemu, const fs::path &iso,
             "The native HolyC file-write probe did not pass all checks");
       Check(output.find("exception probe 0x000000000000007f") !=
                     std::string::npos &&
-                output.find("Except:Print:0x") != std::string::npos &&
+                std::regex_search(output,std::regex(
+                    R"(Except:Print:ProbePutExcept\+0x[0-9A-F]+:ProbeExceptAll\+0x[0-9A-F]+:ExceptProbeResult\+0x[0-9A-F]+:)")) &&
                 output.find("Except:Leaf:") == std::string::npos,
             "The native HolyC exception probe did not pass all checks");
       Check(

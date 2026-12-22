@@ -7,6 +7,9 @@
 #include "SerialDev/HDA.UHPP"
 #ifdef UNHOLYOS_BOOT_TESTS
 #include "../Linux/BootProbe.hpp"
+#else
+#include "../Compiler/CompilerA.UHPP"
+CExeResult StartOSFile();
 #endif
 
 extern "C" [[noreturn]] void SysHlt();
@@ -358,6 +361,25 @@ extern "C" void KMainCpp()
   DbgModeCpp(false);
   cnts.time_stamp_freq_initial = TimeCal();
   CdCpp("/",false);
+#ifndef UNHOLYOS_BOOT_TESTS
+  // The instrumented kernel reads its standalone StartOS fixture as data.
+  if (FileFindCpp("::/StartOS.HC.Z",nullptr,FUF_JUST_FILES|FUF_Z_OR_NOT_Z)) {
+    const auto result=StartOSFile();
+    if (result.okay)
+      BootSerialReport("Original StartOS.HC returned\r\n");
+    else if (!result.threw) {
+      BootSerialReport("Original StartOS.HC failed to start\r\n");
+      return;
+    } else if (ExeRethrow(result)) {
+      // ExePutS catches Compiler and Break. KMain.HC catches the rest.
+      RawCpp(true);
+      SilentCpp(false);
+      GetOutOfDollarCpp();
+      PutExceptCpp(true);
+      DbgCpp(nullptr,0);
+    }
+  } else
+#endif
   if (!StartOS())
     return;
   __atomic_fetch_or(&SYS_RUN_LEVEL,RLF_ADAM_SERVER,__ATOMIC_RELEASE);

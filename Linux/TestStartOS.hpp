@@ -1,0 +1,61 @@
+#pragma once
+
+static void CheckStartupServer(CMonitor &vm)
+{
+  const auto level=ReadPhysical<1>(vm,ReadBootExport(vm,"SYS_RUN_LEVEL"),'w')[0];
+  constexpr auto mask=RLF_COMPILER|RLF_HOME|RLF_ADAM_SERVER;
+  Check((level&mask)==(RLF_COMPILER|RLF_ADAM_SERVER),
+        "A failed startup script must reach Adam's server without starting Home");
+}
+
+static int TestStartupExceptions(char **argv)
+{
+  const auto dir=fs::absolute(argv[6]);
+  try {
+    for (int i=0;i<3;i++) {
+      const auto run=dir/(i==0?"break":i==1?"throw":"zero");
+      fs::create_directories(run);
+      const auto serial=run/"serial.log";
+      CMonitor vm(argv[2],argv[3+i],run,"pc","512",false,{},false,true);
+      vm.ResetDeadline(90s);
+      vm.Connect();
+      if (!i) {
+        const auto boot=vm.Boot(serial);
+        Check(boot.find("Except:Break:")!=boot.npos &&
+              boot.find("TempleOS Debugger")==boot.npos &&
+              boot.find("Unreachable startup code")==boot.npos,
+              "ExePutS did not catch the startup Break");
+      } else {
+        const auto prompt=vm.WaitSerial(serial,"T:/>");
+        const auto report=prompt.find(i==1?"Except:BootTest:":"Except:");
+        Check(report!=prompt.npos && prompt.find("Fault:0x32 Dbg",report)!=prompt.npos &&
+              prompt.find("TempleOS Debugger",report)!=prompt.npos &&
+              prompt.find("Unreachable startup code")==prompt.npos,
+              "KMain did not report the startup exception before opening the debugger");
+        const auto level=ReadBootExport(vm,"SYS_RUN_LEVEL");
+        Check(!(ReadPhysical<1>(vm,level,'w')[0]&RLF_ADAM_SERVER),
+              "Adam started serving jobs before G");
+        const auto task=ReadPhysical<1>(vm,ReadBootExport(vm,"adam_task"))[0];
+        const auto tag=ReadPhysical<1>(vm,task+offsetof(CTask,except_ch))[0];
+        Check(tag==(i==1?0x74736554746F6F42ULL:0),"Wrong startup exception tag");
+        const auto raw=ReadBootExport(vm,"text")+offsetof(CTextGlbls,raw_flags);
+        Check(!(ReadPhysical<1>(vm,raw)[0]&RWF_IN_DOLLAR),"Startup left a dollar command open");
+        auto tap=[&](const std::string &key) { TapGuestKey(vm,key,15ms,50ms); };
+        GuestTextKeys("G;",tap);
+        tap("ret");
+        const auto boot=vm.Boot(serial,prompt.size());
+        Check(boot.find("Exit Dbg")!=boot.npos && boot.find("Unreachable startup code")==boot.npos,
+              "G did not resume KMain after the failed script");
+        const auto flags=ReadPhysical<1>(vm,task+offsetof(CTask,display_flags),'w')[0];
+        Check(!(flags&(DISPLAYF_NOT_RAW|DISPLAYF_SILENT)),"Startup lost raw console output");
+      }
+      CheckStartupServer(vm);
+      vm.Quit();
+    }
+    std::cout<<"ExePutS caught Break. KMain resumed from tagged and zero exceptions with G.\n";
+    return 0;
+  } catch (const std::exception &error) {
+    std::cerr<<error.what()<<'\n'<<"Evidence: "<<dir<<'\n';
+    return 1;
+  }
+}
