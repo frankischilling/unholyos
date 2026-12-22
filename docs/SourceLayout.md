@@ -10935,6 +10935,25 @@ checks the descriptions of `CPURep` and `Who` on the distribution DVD.
 It also checks the private `CWho` record, the three sort callbacks and
 the cursor that `HelpIndexStr` advances through a semicolon-separated list.
 
+Terry A. Davis's `Compiler/Lex.HC` adds a public `HTT_HELP_FILE` entry
+for each `#help_file`. `Kernel/KHashB.HC::HashSrcFileSet` copies the
+current help index and records the line after the directive. The
+distribution build writes the 33 directives from four native startup
+headers and five Adam sources to `Doc/Source/HelpFiles.TXT.Z`.
+`Adam/DolDoc/MakeDocHelp.UCPP` registers them in the current task's
+hash table. Header links open the installed HolyC copies. The five
+Adam links open the original HolyC files under `Doc/Source/Adam`.
+The other ten registrations come from the guest lexer and Adam modules.
+Small boot images without the index keep their existing registrations.
+
+`HI:DolDoc/Task` includes `StdOutTask.DD` before the symbol list.
+`StdIn` and `StdOut` each have a separate registration for `Streams.DD`.
+[HelpFiles.TXT](../Linux/Fixtures/HelpFiles.TXT) lists the 43 document
+paths and topic strings from the TempleOS 5.03 DVD, sorted without
+the drive letter. [HelpFilesProbe.HC](../Linux/Fixtures/HelpFilesProbe.HC)
+walks the public entries, opens each document and checks its source
+link. The DVD and hard-drive tests also open the task topic in the editor.
+
 When the live index has no matching entries, DolDoc can link to the matching
 help sections in Terry A. Davis's original source. Unresolved `MN:` links can
 use an unambiguous definition or declaration from that source.
