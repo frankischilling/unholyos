@@ -1,4 +1,35 @@
-# Host TOSZ tools
+# Linux host tools
+
+## Random words and passages
+
+`make host-tools` builds C++20 versions of Terry A. Davis's Linux
+commands. Each accepts an optional text file as its first argument.
+
+| Command | Output |
+| --- | --- |
+| `build/Linux/GodWords` | 10 words |
+| `build/Linux/GodWords100` | 100 words |
+| `build/Linux/gw` or `build/Downloads/Linux/gw` | 32 words |
+| `build/Linux/GodPassage` | A line number and up to 16 lines of text |
+
+The word commands sample lines from `/usr/share/dict/words` without
+replacement. If that file is missing, they use the copy of Supplemental 1's
+`Sup1Words/LinuxDict.TXT` next to the executable. Two identical lines
+can both appear in the output. Each word ends with a space.
+
+`GodPassage` looks for `Bible.TXT` in the current directory. The original
+script tried to download a missing file. The port reads the bundled
+`Misc/Bible.TXT` copy offline and skips the download messages. The
+number after `Line` tells you how many lines to count back from the end.
+It ranges from 1 to 100,000. For example, `Line 3:` prints the final
+three lines of a longer file. Run `make test-god-text` to check these
+commands.
+
+## TOSZ
+
+Use `make Linux/make_tosz` or `make Downloads/Linux/make_tosz` to
+build either utility on its own. These targets replace the two
+`make_tosz` scripts and keep the compiler's normal executable permissions.
 
 `make host-tools` builds `build/Linux/TOSZ` and `build/Downloads/Linux/TOSZ` (or the corresponding paths under `BUILD`). Both are C++20 implementations of the respective TempleOS host utilities. They share the kernel archive decoder and host recording conversion code; no prebuilt reference executable is required to build or run them.
 

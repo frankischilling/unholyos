@@ -238,6 +238,12 @@ The [original-project build](Boot.md#rebuilding-the-original-holyc-kernel-and-co
 takes `Compiler/Compiler.PRJ` and `Kernel/Kernel.PRJ` from the pinned
 reference checkout.
 
+The literal path count below includes Linux commands that now build
+from C++20. [Linux host tools](TOSZ.md) covers `GodPassage`,
+`GodWords`, `GodWords100`, both copies of `gw` and both `TOSZ` binaries.
+The two `make_tosz` scripts have Make targets with the same names.
+Supplemental 1 retains the original scripts under `Home/Supplemental/Sup1Bin`.
+
 <details>
 <summary>Root files (1)</summary>
 
