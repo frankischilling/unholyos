@@ -299,7 +299,7 @@ IDE letter ranges. Boot still requires a mounted drive at that letter.
 
 Block counts, RAM addresses and cache sizes accept decimal, binary
 and hexadecimal integers, parentheses, arithmetic, shifts, bitwise
-operations and unary `+`, `-`, `!` and `~`. For example, `0b1<<26`
+operations, comparisons and unary `+`, `-`, `!` and `~`. For example, `0b1<<26`
 selects an address at 64 MiB. `DVD_BLK_SIZE/BLK_SIZE` gives four
 512-byte blocks. Block counts and cache sizes also accept
 `Scale2Mem(min,max[,limit])`. As in `Compiler/CInit.HC`, shifts bind more
@@ -309,6 +309,13 @@ addition. Sizes must fit a nonnegative signed 32-bit value. The native
 also update `CFG1` kernels when each limit fits 32 bits. The boot path
 evaluates the scale against the target machine's memory pool. Home paths
 must fit in 144 bytes including the terminator.
+
+Comparisons can share an operand. In `9>=BLK_SIZE_BITS>1`, both
+comparisons use the value of `BLK_SIZE_BITS`. The logical operators bind
+in the order `&&`, `^^`, then `||`. These expressions produce values.
+Both operands are evaluated, so `0&&1/0` and `2<1<1/0` are invalid.
+An integer literal with bit 63 set is unsigned. For example,
+`U64_MAX>>63` gives 1, while `I64_MIN>>63` gives -1.
 
 The packer recognizes `BLK_SIZE`, `BLK_SIZE_BITS`, `DVD_BLK_SIZE`,
 `MEM_PAG_SIZE`, `MEM_PAG_BITS`, the Adam, Seth, interrupt and default

@@ -5223,6 +5223,14 @@ literals wider than 64 bits. It recognizes a
 [subset of KernelA.HH constants](KernelConfiguration.md#compatibility-limits)
 and checks the final result against the destination field.
 
+`CKCfgInput::Integer` follows the operator order in `Compiler/CInit.HC`.
+It saves the middle value of a comparison chain in a local variable
+where `Compiler/PrsExp.HC` emits `IC_PUSH_CMP`. This lets the host packer
+evaluate chains without generating code. Parentheses start a new chain.
+As in `Compiler/OptLib.HC::OptFixupBinaryOp1`, an unsigned operand
+selects unsigned division, remainder, comparison and right shift.
+Unary minus makes the result signed, as in `Compiler/OptPass012.HC`.
+
 `DskAddDev.HC::BlkDevLockFwdingSet` groups ATA and ATAPI devices by
 command port. An ATAPI alias registered with control port zero shares the
 same controller lock as a device registered with an explicit control port.
