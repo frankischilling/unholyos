@@ -584,6 +584,15 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:DFT_TMP_FILENAME","Kernel/KernelA.UHPP");
   verify_source("MN:BOOT_DVD_RELOC_BASE","Kernel/KStart16.UHPP");
   verify_source("MN:KCFG_DEVICE_SLOTS","Kernel/KCfgBoot.UHPP");
+  for (const char *name:{"CFG_MEM_INIT","CFG_HEAP_INIT","CFG_VAR_INIT","CFG_STAFF_MODE",
+                         "CFG_HOME_DIR","CFG_NO_MP","CFG_TEXT_MODE","CFG_DONT_PROBE",
+                         "CFG_MOUNT_IDE_AUTO","CFG_DBG_DISTRO","CFG_OPTIONS_NUM"})
+    verify_source(std::string("MN:")+name,"Kernel/KCfgImage.UHPP");
+  verify_source("MN:CFG_HELP","Kernel/KCfg.HC.Z");
+  for (const char *name:{"SK_NAME","SK_CLUS"})
+    verify_source(std::string("MN:")+name,"Kernel/BlkDev/DskDirA.UCPP");
+  for (const char *name:{"LIN_CONGRUE_A","LIN_CONGRUE_C"})
+    verify_source(std::string("MN:")+name,"Kernel/KernelA.inc");
   verify_source("MN:ATA_LBA48_SECTORS","Kernel/BlkDev/DskATA.UHPP");
   verify_source("MN:AC_STANDBY","Adam/AutoComplete/AutoComplete.UHPP");
   verify_source("MN:GOD_WORD_FILE_MASK","Adam/God/GodExt.UHPP");
@@ -845,6 +854,15 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.key("shift-esc");
   test.enter_setup(R"(Ed("FF:::/Kernel/KCfg.inc,KCFG_MEM_INIT");)");
   test.wait_text("%define KCFG_MEM_INIT -1");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("MN:CFG_MEM_INIT");)");
+  test.wait_text("CFG_MEM_INIT,CFG_HEAP_INIT,CFG_VAR_INIT");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("MN:SK_CLUS");)");
+  test.wait_text("enum { SK_NAME, SK_CLUS };");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("MN:LIN_CONGRUE_A");)");
+  test.wait_text("%define LIN_CONGRUE_A");
   test.key("shift-esc");
   test.enter_setup(R"(Ed("FF:::/Kernel/KCfgMembers.inc,KCfgCDirEntry");)");
   test.wait_text("KCFG_FIELD(CDirEntry,attr)");
