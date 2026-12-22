@@ -30,8 +30,10 @@ static uint8_t *LexStmtRetained(CCmpCtrl &cc,int64_t *type,int64_t flags,
         res=reinterpret_cast<uint8_t *>(rip);
       }
     }
-  } else
+  } else {
     QueDelCpp(reinterpret_cast<CQue *>(&head.next),false);
+    QueInit(head.next,head.last);
+  }
   if (cc.aot_depth==2)
     COCAppendCpp(cc,COCPopNoFreeCpp(cc));
   return res;
@@ -581,13 +583,16 @@ void CmpStreamAbort(CCmpCtrl &cc,CLexHashTableContext *outer)
 }
 
 static void CmpJoinAbort(CCmpCtrl &cc,CAOTCtrl &ctrl,CAOTABI &res,
-                         CLexHashTableContext *outer,const CCodeCtrlABI &coc,bool inline_aot)
+                         CLexHashTableContext *outer,const CCodeCtrlABI &coc,CJoinOwner owner)
 {
   CmpStreamAbort(cc,outer);
+  // CmpBuf owns its compiler. A direct CmpJoin caller retains its queue.
+  if (owner==CJoinOwner::Buffer && cc.coc.coc_head.next && cc.coc.coc_next_misc)
+    COCAbortParse(cc);
   while (cc.coc.coc_next && cc.coc.coc_next!=coc.coc_next)
     COCPopCpp(cc);
-  if (inline_aot && cc.coc.coc_next==coc.coc_next)
-    COCAbortInline(cc);
+  if (owner==CJoinOwner::Inline && cc.coc.coc_next==coc.coc_next)
+    COCAbortParse(cc);
   else
     cc.coc=coc;
   if (cc.aotc!=&ctrl) {
@@ -608,8 +613,9 @@ static void CmpJoinAbort(CCmpCtrl &cc,CAOTCtrl &ctrl,CAOTABI &res,
 }
 
 CAOTABI *CmpJoinLinked(CCmpCtrl &cc,int64_t flags,const char *map_name,
-                       uint8_t mapfile_drv_let,const CCmpCaller &caller,bool inline_aot)
+                       uint8_t mapfile_drv_let,const CCmpCaller &caller,CJoinOwner owner)
 {
+  bool inline_aot=owner==CJoinOwner::Inline;
   auto *task=CurrentTask();
   auto *heap=task->data_heap;
   auto *old=cc.aotc;
@@ -666,7 +672,7 @@ CAOTABI *CmpJoinLinked(CCmpCtrl &cc,int64_t flags,const char *map_name,
   } else {
     if (cc.error_cnt<1)
       cc.error_cnt=1;
-    CmpJoinAbort(cc,*ctrl,*res,saved.next,coc,inline_aot);
+    CmpJoinAbort(cc,*ctrl,*res,saved.next,coc,owner);
     res=nullptr;
   }
   if (htc.local_hash_table!=task->hash_table && htc.local_hash_table!=table)
@@ -700,7 +706,8 @@ extern "C" CAOTABI *CmpBufCpp(const char *buf,const char *map_name,int64_t *erro
   cc->flags|=CCF_AOT_COMPILE;
   QueIns(*cc,*CurrentTask()->last_cc);
   const CCmpCaller caller{CmpBufHC};
-  auto *res=CmpJoinLinked(*cc,CMPF_LEX_FIRST,map_name,mapfile_drv_let,{CmpJoinHC,&caller});
+  auto *res=CmpJoinLinked(*cc,CMPF_LEX_FIRST,map_name,mapfile_drv_let,
+                          {CmpJoinHC,&caller},CJoinOwner::Buffer);
   if (error_cnt)
     *error_cnt=cc->error_cnt;
   if (warning_cnt)

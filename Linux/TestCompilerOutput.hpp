@@ -237,7 +237,7 @@ constexpr std::string_view function_ptr_cast_output =
 constexpr std::string_view compiler_exception[]{"Compiler"};
 constexpr std::string_view direct_cast_exceptions[]{"Compiler","Compiler"};
 constexpr std::string_view four_compiler_exceptions[]{"Compiler","Compiler","Compiler","Compiler"};
-constexpr std::string_view asm_abort_exceptions[]{"Compiler","Compiler","Compiler","Compiler",
+constexpr std::string_view eight_compiler_exceptions[]{"Compiler","Compiler","Compiler","Compiler",
                                                  "Compiler","Compiler","Compiler","Compiler"};
 constexpr std::string_view undefined_extern_exception[]{"UndefExt"};
 constexpr CTextProbe direct_cast_reject_probe{
@@ -452,6 +452,10 @@ const CTextProbe function_records_probes[]{
      "Switch ranges 1FF DONE\n", {}, true},
     {"switch-ranges-aot", "/SwitchRangeProbe.BIN.Z", "", "Switch ranges ", "DONE",
      "Switch ranges 1FF DONE\n", {}, true},
+    {"switch-abort", "/SwitchAbortProbe.HC", "", "Switch abort ", "DONE",
+     "Switch abort FFFFFFFF DONE\n", eight_compiler_exceptions, true},
+    {"switch-abort-aot", "/SwitchAbortProbe.BIN.Z", "", "Switch abort ", "DONE",
+     "Switch abort FFFFFFFF DONE\n", eight_compiler_exceptions, true},
     {"prs-glbl", "/PrsGlblProbe.HC", "", "Prs glbl ", "DONE",
      "Prs glbl FFFFF DONE\n", {}, true},
     {"prs-glbl-aot", "/PrsGlblProbe.BIN.Z", "", "Prs glbl ", "DONE",
@@ -485,9 +489,9 @@ const CTextProbe function_records_probes[]{
     {"prs-recover-aot", "/PrsRecoverProbe.BIN.Z", "", "Prs recover ", "DONE",
      "Prs recover FFFF DONE\n", four_compiler_exceptions, true},
     {"asm-abort", "/AsmAbortProbe.HC", "", "Asm abort ", "DONE",
-     "Asm abort 1FFFFFFFF DONE\n", asm_abort_exceptions, true},
+     "Asm abort 1FFFFFFFF DONE\n", eight_compiler_exceptions, true},
     {"asm-abort-aot", "/AsmAbortProbe.BIN.Z", "", "Asm abort ", "DONE",
-     "Asm abort 1FFFFFFFF DONE\n", asm_abort_exceptions, true},
+     "Asm abort 1FFFFFFFF DONE\n", eight_compiler_exceptions, true},
     {"prs-exec", "/PrsExecProbe.HC", "", "Prs exec ", "DONE",
      "Prs exec FFFF DONE\n", {}, true},
     {"prs-exec-aot", "/PrsExecProbe.BIN.Z", "", "Prs exec ", "DONE",

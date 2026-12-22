@@ -47,6 +47,7 @@ PrsCallProbe
 PrsFlowProbe
 PrsCasesProbe
 SwitchRangeProbe
+SwitchAbortProbe
 PrsGlblProbe
 PrsGuardProbe
 PrsBlockProbe
