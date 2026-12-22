@@ -75,18 +75,27 @@ extern "C" void SndWaveCtrlDelCpp(CSndWaveCtrl *swc)
   Free(swc);
 }
 
+static int64_t SndWaveScale(int64_t j,uint64_t gain)
+{
+  // Ordinary PCM samples round-trip through F64 exactly at unity gain.
+  if (gain==F64(1.0) && j>=INT32_MIN && j<=INT32_MAX)
+    return j;
+  return ToI64(F64MulBits(F64FromI64(j),gain));
+}
+
 static void SndWaveAddSample(uint8_t *buf,int64_t i,int64_t bits,int64_t k)
 {
+  // The buffer can start at an odd address. Keep each add at its slot width.
   if (bits==16) {
     uint16_t sample;
-    MemCpy(&sample,buf+i*sizeof(sample),sizeof(sample));
+    __builtin_memcpy(&sample,buf+i*sizeof(sample),sizeof(sample));
     sample+=uint16_t(k>>16);
-    MemCpy(buf+i*sizeof(sample),&sample,sizeof(sample));
+    __builtin_memcpy(buf+i*sizeof(sample),&sample,sizeof(sample));
   } else {
     uint32_t sample;
-    MemCpy(&sample,buf+i*sizeof(sample),sizeof(sample));
+    __builtin_memcpy(&sample,buf+i*sizeof(sample),sizeof(sample));
     sample+=bits==24 ? uint32_t(k)&0xFFFFFF00U : uint32_t(k);
-    MemCpy(buf+i*sizeof(sample),&sample,sizeof(sample));
+    __builtin_memcpy(buf+i*sizeof(sample),&sample,sizeof(sample));
   }
 }
 
@@ -159,9 +168,10 @@ extern "C" void SndWaveAddBufCpp(CSndWaveCtrl *swc,uint8_t *buf,int64_t num_samp
         break;
       }
     }
-    SndWaveAddSample(buf,i++,swc->sample_bits,ToI64(F64MulBits(F64FromI64(j),left)));
+    const auto k=SndWaveScale(j,left);
+    SndWaveAddSample(buf,i++,swc->sample_bits,k);
     if (swc->channels==2)
-      SndWaveAddSample(buf,i++,swc->sample_bits,ToI64(F64MulBits(F64FromI64(j),right)));
+      SndWaveAddSample(buf,i++,swc->sample_bits,right==left ? k : SndWaveScale(j,right));
     phase=F64AddBits(phase,f);
     while (F64AtLeast(phase,TAU))
       phase=F64SubBits(phase,TAU);

@@ -176,9 +176,15 @@ constexpr std::string_view snd_wave_output =
     "PCM note 97 40AD229EC465C8A4 97\n"
     "PCM note hash AFDD2CA7CF90B33F\n"
     "PCM done 1F\n";
-constexpr CTextProbe snd_wave_probe{
+constexpr CTextProbe snd_wave_probes[]{{
     "snd-wave", "/SndWaveProbe.HC", "/SndWaveProbe.BIN.Z",
-    "PCM 16 ", "PCM done 1F", snd_wave_output, {}, true};
+    "PCM 16 ", "PCM done 1F", snd_wave_output, {}, true},
+    {"snd-mix","/SndMixTime.HC","","Mix result ","Mix DONE",
+     "Mix result 2EC2D54C82746B37 4008CC320138EE33\n"
+     "Mix result 14F476B10ECCE84B 4008CC320138EE01\n"
+     "Mix result A209C6CDFB7E4A1D 4008CC320138EE33\n"
+     "Mix result 606B7674323A4CBB 4008CC320138E4D1\n"
+     "Mix DONE\n",{},true,"B:/SndMixTime.HC"}};
 constexpr std::string_view snd_phase_exceptions[]{"OutMem"};
 constexpr CTextProbe snd_file_probes[]{{
     "snd-file", "/SndFileProbe.HC", "/SndFileProbe.BIN.Z",

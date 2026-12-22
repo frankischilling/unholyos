@@ -11,6 +11,7 @@ LinkHeapProbe
 DocEntryLinkProbe
 DocEntryLockProbe
 SndPhaseProbe
+SndMixTime
 EdLiteProbe
 ToDolDocProbe
 DocConversionAOTProbe

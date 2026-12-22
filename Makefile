@@ -420,8 +420,7 @@ MATH_PROBE := Linux/Fixtures/MathHelpersProbe.HC
 MUSIC_PRECISION_ISO := $(BUILD)/music-precision-test.iso
 MUSIC_PRECISION_PROBE := Linux/Fixtures/MusicPrecision.HC
 WAVEFORM_PROBE := Linux/Fixtures/WaveformProbe.HC
-SND_WAVE_PROBE := Linux/Fixtures/SndWaveProbe.HC
-SND_FILE_PROBE := Linux/Fixtures/SndFileProbe.HC
+SND_PROBES := $(addprefix Linux/Fixtures/,SndWaveProbe.HC SndFileProbe.HC SndPhaseProbe.HC SndMixTime.HC)
 SND_WAVE_TEST_ISO := $(BUILD)/snd-wave-test.iso
 DOC_PLAIN_TOGGLE_PROBES := $(addprefix Linux/Fixtures/,DocPlainToggleProbe.HC DocFormatKeyProbe.HC \
 	DocLineTreeKeyProbe.HC DocPaginationProbe.HC DocWindowKeyProbe.HC DocDeleteKeyProbe.HC DocCursorNodeProbe.HC DocInsertNodeProbe.HC DocSpecialTextProbe.HC DocDataKeyProbe.HC DocFormParityProbe.HC DocFormZeroWidthProbe.HC DocLayoutBoundsProbe.HC)
@@ -1158,8 +1157,8 @@ $(SPRITE_CODE_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(COMPILER_RESOURCE) $(COMPILE
 $(WAVEFORM_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(WAVEFORM_PROBE) $(FILE_WRITE_PROBE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home --file $(WAVEFORM_PROBE) --file $(FILE_WRITE_PROBE)
 
-$(SND_WAVE_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(SND_WAVE_PROBE) $(SND_FILE_PROBE) Linux/Fixtures/SndPhaseProbe.HC $(FILE_WRITE_PROBE)
-	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home --file $(SND_WAVE_PROBE) --file $(SND_FILE_PROBE) --file Linux/Fixtures/SndPhaseProbe.HC --file $(FILE_WRITE_PROBE)
+$(SND_WAVE_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(SND_PROBES) $(FILE_WRITE_PROBE)
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home $(addprefix --file ,$(SND_PROBES)) --file $(FILE_WRITE_PROBE)
 
 $(MUSIC_PRECISION_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(MUSIC_PRECISION_PROBE) $(FILE_WRITE_PROBE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(MUSIC_PRECISION_PROBE) --file $(FILE_WRITE_PROBE)
