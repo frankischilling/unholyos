@@ -1,6 +1,7 @@
 #pragma once
 
 #include "BootMedia.hpp"
+#include "Bootstrap/RedSeaMedia.hpp"
 #include "../Adam/God/GodBible.UHPP"
 #include "../Kernel/KernelA.UHPP"
 #include "../Kernel/KStart16.UHPP"
@@ -154,6 +155,8 @@ static void CheckProgramOutput(std::string_view serial, const char *path,
                              "\nActual:\n"+std::string(actual));
 }
 
+using CBootHelpFiles=std::set<std::array<std::string,3>>;
+
 struct CBootMedia
 {
   uint64_t lba, shift, drive, blocks, root, bitmap, kernel_clus, kernel_size,
@@ -161,6 +164,7 @@ struct CBootMedia
   Bytes compiler;
   std::array<bool, 2> native_maps;
   bool heap_log, mem_rep;
+  CBootHelpFiles help_files;
 };
 
 constexpr std::string_view compiler_native_names[]{"AsmHashLoad",
@@ -556,6 +560,37 @@ static size_t FindRedSeaEntry(const Bytes &disc, uint64_t directory,
   if (auto entry = FindRedSeaEntryOrZero(disc, directory, name))
     return entry;
   throw std::runtime_error("Missing RedSea entry " + std::string(name));
+}
+
+static CBootHelpFiles BootHelpFiles(const Bytes &disc,uint64_t root)
+{
+  CBootHelpFiles files;
+  for (const auto part:{"Doc","Source"}) {
+    const auto entry=FindRedSeaEntryOrZero(disc,root,part);
+    if (!entry)
+      return files;
+    root=ReadLE(disc,entry+40,8);
+  }
+  const auto entry=FindRedSeaEntryOrZero(disc,root,"HelpFiles.TXT.Z");
+  if (!entry)
+    return files;
+  const auto start=ReadLE(disc,entry+40,8),size=ReadLE(disc,entry+48,8);
+  Check(start<disc.size()/512 && size<=disc.size()-start*512,"Invalid help file index extent");
+  const auto first=disc.begin()+start*512;
+  const auto data=RedSeaMedia::Expand("HelpFiles.TXT.Z",Bytes(first,first+size));
+  std::istringstream input(std::string(data.begin(),data.end()));
+  std::string row;
+  while (std::getline(input,row)) {
+    std::istringstream fields(row);
+    std::string group,file,source,line;
+    Check(std::getline(fields,group,'\t') && std::getline(fields,file,'\t') &&
+          std::getline(fields,source,'\t') && std::getline(fields,line) &&
+          file.starts_with("::/") &&
+          files.insert({"T"+file.substr(1),"FL:::"+source+","+line,group}).second,
+          "Invalid startup help file registration");
+  }
+  Check(files.size()==33,"Incomplete startup help file index");
+  return files;
 }
 
 static void VerifyStartDoc(const Bytes &disc, uint64_t root)
@@ -1143,5 +1178,5 @@ static CBootMedia VerifyMedia(const fs::path &iso, const fs::path &kernel_path,
   return {lba, shift, drive, blocks, root, bitmap_blocks, start, size, hash,
           std::move(compiler), native_maps,
           has_file({"Adam", "Opt", "Utils"}, "HeapLog.HC"),
-          has_file({"Adam", "Opt", "Utils"}, "MemRep.HC")};
+          has_file({"Adam", "Opt", "Utils"}, "MemRep.HC"),BootHelpFiles(disc,root)};
 }

@@ -43,8 +43,9 @@ public:
                                  uint64_t retained, const CCompilerState &compiler,
                                  const CBootSymbols &symbols,
                                  std::span<const CNativeSourceMap> maps,
-                                 bool heap_log,bool mem_rep)
+                                 bool heap_log,bool mem_rep,const CBootHelpFiles &files)
   {
+    help_files=files;
     compiler_payload={compiler.payload_begin,compiler.payload_end};
     kernel_payload=KernelPayloadBounds(vm);
     define_loader=symbols.exports.at("__unholyos_sysv.DefineLstLoadCpp");
@@ -426,8 +427,8 @@ public:
               heap_log_globals.size() == (heap_log ? 3u : 0u) &&
               heap_log_help == heap_log,
           "Heap logger records differ from the boot media");
-    Check(doldoc_help && ctrls_help && god_help,
-          "Missing DolDoc, Ctrls or God help index heading");
+    Check(doldoc_help && ctrls_help && god_help && help_files.empty(),
+          "Missing Adam help registration");
     Check(ode_factor && ode_help && !ode_defines.empty() &&
               palette_arrays.size() == 3 && math_arrays.size() == 4 &&
               transform_help && gr_files_help && sprite_help && sprite_arrays.size() == 2 &&
@@ -571,8 +572,8 @@ private:
   uint64_t rainbow_caller = 0;
   bool rainbow_init = false;
   bool ode_factor = false, ode_help = false;
-  bool heap_log_help = false, doldoc_help = false;
-  bool ctrls_help = false, god_help = false;
+  CBootHelpFiles help_files;
+  bool heap_log_help=false,doldoc_help=false,ctrls_help=false,god_help=false;
   std::set<std::string> heap_log_classes, heap_log_globals;
   std::map<uint64_t, uint64_t> allocations;
   std::map<uint64_t, Bytes> snapshots;
@@ -1926,10 +1927,9 @@ private:
           } else if (!classes && type == HTT_HELP_FILE) {
             Allocation(address, 1, sizeof(CHashSrcSym));
             const auto help = Read<8>(address);
-            String(help[1]);
-            String(help[3]);
-            String(help[4]);
+            for (auto i:{1,3,4}) String(help[i]);
             const auto name = ReadGuestName(vm, help[1]);
+            const auto link=ReadGuestName(vm,help[3]),idx=ReadGuestName(vm,help[4]);
             const struct {
               std::string_view name, source, index;
               bool *registered;
@@ -1952,12 +1952,12 @@ private:
             const auto *doc=std::find_if(std::begin(docs),std::end(docs),[&](const auto &item) {
               return name.ends_with(item.name);
             });
-            Check(doc != std::end(docs) && !*doc->registered &&
-                      uint32_t(help[2]) == (HTT_HELP_FILE | HTF_PUBLIC) &&
-                      ReadGuestName(vm, help[3]).find(doc->source) != std::string::npos &&
-                      ReadGuestName(vm, help[4]) == doc->index && !help[5] && !help[6] && !help[7],
+            const bool valid=doc==std::end(docs) ? help_files.erase({name,link,idx})==1 :
+                !*doc->registered && link.find(doc->source)!=link.npos && idx==doc->index;
+            Check(valid && uint32_t(help[2])==(HTT_HELP_FILE|HTF_PUBLIC) &&
+                      !help[5] && !help[6] && !help[7],
                   ("Invalid Adam help registration " + name).c_str());
-            *doc->registered=true;
+            if (doc!=std::end(docs)) *doc->registered=true;
           } else if (!classes && type == HTT_EXPORT_SYS_SYM) {
             Allocation(address, 1, sizeof(CHashExport));
             String(entry[1]);
