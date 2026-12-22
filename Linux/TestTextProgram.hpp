@@ -39,6 +39,8 @@ static const CTextProbe *TextProgramProbe(std::string_view mode)
     return &uasm_cache_probe;
   if (mode == "--segment-print")
     return &segment_print_probe;
+  if (mode == "--gr-composite")
+    return &composite_probe;
   if (mode == "--rect")
     return &rect_probe;
   if (mode == "--curve-flags")

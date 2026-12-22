@@ -298,17 +298,18 @@ HC_ENTRY_%+%%argc:
 ; Kernel adapters in separate objects use the same frame code as KUtils.asm.
 ; Keep the C++ call inside each named adapter for Caller and the source map.
 %macro HC_KERNEL_FRAMES 1
+%define HC_KERNEL_ARGS 12
 %assign %%argc 0
-%rep 9
+%rep HC_KERNEL_ARGS+1
 	%1 HC_ENTRY_%+%%argc,HC_RETURN_%+%%argc,HC_RETURN_U8_%+%%argc
 %assign %%argc %%argc+1
 %endrep
 %ifidni %1,GLOBAL
-	HC_ENTRY_TABLE 8
-	HC_RETURN_TABLE 8
+	HC_ENTRY_TABLE HC_KERNEL_ARGS
+	HC_RETURN_TABLE HC_KERNEL_ARGS
 %else
-%define HC_MAX_ENTRY_ARGS 8
-%define HC_MAX_RETURN_ARGS 8
+%define HC_MAX_ENTRY_ARGS HC_KERNEL_ARGS
+%define HC_MAX_RETURN_ARGS HC_KERNEL_ARGS
 %endif
 %define HC_SHARED_RETURNS
 %endmacro
@@ -349,6 +350,22 @@ HC_ENTRY_%+%%argc:
 	MOVZX	EAX,AL
 %endif
 	RET	%3*8
+%endmacro
+
+; The fixed words include argc. argv still points into the HolyC frame.
+%macro GR_PRINT 2-3 0
+%1:
+%if %3
+	HC_FRAME_SETUP 6
+	LEA	RAX,[RBP+64]
+	SUB	RSP,16
+	MOV	[RSP],RAX
+%else
+	HC_FRAME_SETUP 5
+	LEA	R9,[RBP+56]
+%endif
+	CALL	%2
+	JMP	HC_RETURN_0
 %endmacro
 
 ; Pass the drawing calls through the existing HolyC exports. Each callee

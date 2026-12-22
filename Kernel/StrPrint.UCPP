@@ -840,6 +840,14 @@ extern "C" char *StrPrintBuf(char *dst, size_t size, const char *fmt, int64_t ar
       out.Put(ch);
       continue;
     }
+    // GrPrint3 and GrTextBox3 copy text through an unadorned %s.
+    if (*fmt=='s') {
+      fmt++;
+      auto *s=reinterpret_cast<const char *>(args.Take());
+      if (s)
+        out.Put(s,StrLen(s));
+      continue;
+    }
     auto spec = PrintFlags(fmt, args);
     // A missing width or precision leaves the supplied buffer unterminated.
     if (args.error)

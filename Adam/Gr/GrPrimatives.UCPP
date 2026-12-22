@@ -895,7 +895,8 @@ extern "C" int64_t GrPrint3Cpp(CDC *dc, int64_t x, int64_t y, int64_t z,
   CD3I64 p{x, y, z};
   if (dc->flags & DCF_TRANSFORMATION)
     DCTransformPoint(*dc, p);
-  auto res = GrPutS(dc, p.x, p.y, buf);
+  const uint64_t arg=reinterpret_cast<uintptr_t>(buf);
+  auto res=GrPrintCpp(dc,p.x,p.y,"%s",1,&arg);
   Free(buf);
   return res;
 }
@@ -910,7 +911,8 @@ extern "C" int64_t GrVPrint3Cpp(CDC *dc, int64_t x, int64_t y, int64_t z,
   CD3I64 p{x, y, z};
   if (dc->flags & DCF_TRANSFORMATION)
     DCTransformPoint(*dc, p);
-  auto res = GrVPutS(dc, p.x, p.y, buf);
+  const uint64_t arg=reinterpret_cast<uintptr_t>(buf);
+  auto res=GrVPrintCpp(dc,p.x,p.y,"%s",1,&arg);
   Free(buf);
   return res;
 }

@@ -3,15 +3,33 @@ HC_KERNEL_FRAMES EXTERN
 
 BITS 64
 SECTION .text
+GLOBAL GrPlot0HC,GrPeek0HC,GrPutCharHC,GrPrintHC,GrVPrintHC,GrRectHC,GrHLineHC
+GLOBAL GrVLineHC
+EXTERN GrPlot0Cpp,GrPeek0Cpp,GrPutCharCpp,GrPrintCpp,GrVPrintCpp,GrRectCpp
+EXTERN GrHLineCpp,GrVLineCpp
 GLOBAL GrBlotHC,GrBitMap4ToBitMap8HC,DCDiffHC
 GLOBAL GrBitMap1ToBitMap8HC,GrRayLenMinusHC,GrRayLenHC
 EXTERN GrBlotGuestCpp,GrBitMap4ToBitMap8,DCDiffGuestCpp
 EXTERN GrBitMap1ToBitMap8,GrRayLenMinus,GrRayLen
 
+%undef HC_SHARED_RETURNS
+HOLYC_CPP GrPlot0HC,GrPlot0Cpp,3
+HOLYC_CPP GrPeek0HC,GrPeek0Cpp,3
+%define HC_SHARED_RETURNS
 HOLYC_CPP GrBlotHC,GrBlotGuestCpp,4
 HOLYC_CPP GrBitMap4ToBitMap8HC,GrBitMap4ToBitMap8,4
 HOLYC_CPP GrBitMap1ToBitMap8HC,GrBitMap1ToBitMap8,4
 HOLYC_CPP DCDiffHC,DCDiffGuestCpp,2
+%undef HC_SHARED_RETURNS
+HOLYC_CPP GrPutCharHC,GrPutCharCpp,4
+%define HC_SHARED_RETURNS
+GR_PRINT GrPrintHC,GrPrintCpp
+GR_PRINT GrVPrintHC,GrVPrintCpp
+%undef HC_SHARED_RETURNS
+HOLYC_CPP GrRectHC,GrRectCpp,5
+HOLYC_CPP GrHLineHC,GrHLineCpp,6
+HOLYC_CPP GrVLineHC,GrVLineCpp,6
+%define HC_SHARED_RETURNS
 HOLYC_CPP GrRayLenMinusHC,GrRayLenMinus,3
 HOLYC_CPP GrRayLenHC,GrRayLen,5
 

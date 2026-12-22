@@ -186,8 +186,10 @@ static std::string TextProbeOutput(std::string_view serial,
     ++count;
     output.erase(pos,next-pos);
   }
-  Check(count == probe.exceptions.size(),
-        "Missing native exception diagnostic");
+  if (count!=probe.exceptions.size())
+    throw std::runtime_error(std::string("Missing native exception diagnostic for ")+
+                             path+" (saw "+std::to_string(count)+" of "+
+                             std::to_string(probe.exceptions.size())+")\n"+output);
   if (probe.allow_prefix) {
     auto first=output.find(probe.first);
     Check(first!=std::string::npos && (!first || output[first-1]=='\n'),

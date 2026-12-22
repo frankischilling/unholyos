@@ -377,21 +377,15 @@ int main(int argc, char **argv)
       if (!reference)
         VerifyHostModuleMedia(argv[3], fs::path("Linux/Fixtures") / probe,
                               probe);
-      if (!reference && sprite_code)
+      if (!reference && sprite_text)
+        VerifyHostModuleMedia(argv[3],"Linux/Fixtures/GrCompositeProbe.HC","GrCompositeProbe.HC");
+      if (!reference && sprite_code) {
         VerifyHostModuleMedia(argv[3], "Demo/Graphics/SpriteText.HC",
                               "SpriteText.HC", "Demo/Graphics");
-      if (!reference && sprite_code)
-        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/SpriteParseProbe.HC",
-                              "SpriteParseProbe.HC");
-      if (!reference && sprite_code) {
-        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/SpriteTextEditProbe.HC",
-                              "SpriteTextEditProbe.HC");
-        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/SpriteMenuProbe.HC",
-                              "SpriteMenuProbe.HC");
-        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/SpriteEdDirectProbe.HC",
-                              "SpriteEdDirectProbe.HC");
-        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/SpriteMainDirectProbe.HC",
-                              "SpriteMainDirectProbe.HC");
+        for (const char *name:{"SpriteParseProbe.HC","SpriteTextEditProbe.HC",
+                               "SpriteMenuProbe.HC","SpriteEdDirectProbe.HC",
+                               "SpriteMainDirectProbe.HC"})
+          VerifyHostModuleMedia(argv[3],fs::path("Linux/Fixtures")/name,name);
       }
       if (!reference && geometry)
         VerifyHostModuleMedia(argv[3], "Demo/Graphics/Extents.HC", "Extents.HC",

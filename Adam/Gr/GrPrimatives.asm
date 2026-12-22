@@ -1,13 +1,24 @@
 %include "Kernel/KernelA.inc"
 HC_KERNEL_FRAMES EXTERN
 
+GLOBAL GrClampHC,GrPlotHC,GrFloodFillHC,GrFillCircleHC,GrPlot3BHC,GrPlot3HC
+GLOBAL GrLineHC,GrCircleHC,GrEllipseHC,GrRegPolyHC,Gr2BezierHC,Gr3BezierHC
+GLOBAL Gr2BSplineHC,Gr3BSplineHC,GrLine3HC,GrPutChar3HC,GrPrint3HC,GrVPrint3HC
+GLOBAL GrEllipse3HC,GrCircle3HC,GrRegPoly3HC,GrFloodFill3HC,GrBlot3HC
+GLOBAL Gr2Bezier3HC,Gr3Bezier3HC,Gr2BSpline3HC,Gr3BSpline3HC,GrFillTri0HC
+EXTERN GrClampCpp,GrPlotCpp,GrFloodFillCpp,GrFillCircleCpp,GrPlot3BCpp,GrPlot3Cpp
+EXTERN GrLineCpp,GrCircleCpp,GrEllipseCpp,GrRegPolyCpp,Gr2BezierCpp,Gr3BezierCpp
+EXTERN Gr2BSplineCpp,Gr3BSplineCpp,GrLine3Cpp,GrPutChar3Cpp,GrPrint3Cpp
+EXTERN GrVPrint3Cpp,GrEllipse3Cpp,GrCircle3Cpp,GrRegPoly3Cpp,GrFloodFill3Cpp
+EXTERN GrBlot3Cpp,Gr2Bezier3Cpp,Gr3Bezier3Cpp,Gr2BSpline3Cpp,Gr3BSpline3Cpp
+EXTERN GrFillTri0Cpp
 GLOBAL GrPeekHC,GrLineGuestHC,GrBlot3GuestHC
 GLOBAL DCClipLineHC,GrPlot1HC,GrFloodFillRayHC,GrFillSemiCircleHC
 GLOBAL GrLinePlot0HC,GrLinePlotHC,GrLineFat3HC
 EXTERN DCClipLine,GrPlot1,GrFloodFillRay,GrFillSemiCircle,GrLinePlot0,GrLinePlot
 EXTERN GrLineFat3Cpp
-EXTERN GrPeekCpp,GrLineHC,GrLineSolidCpp,gr_line_source
-EXTERN GrBlot3HC,GrBlot3GuestCpp,gr_blot3_source
+EXTERN GrPeekCpp,GrLineSolidCpp,gr_line_source
+EXTERN GrBlot3GuestCpp,gr_blot3_source
 
 %define CDC_WIDTH	16
 %define CDC_WIDTH_INTERNAL	20
@@ -19,13 +30,12 @@ EXTERN GrBlot3HC,GrBlot3GuestCpp,gr_blot3_source
 SECTION .text
 BITS 64
 
+HOLYC_CPP GrClampHC,GrClampCpp,7
 HOLYC_CPP DCClipLineHC,DCClipLine,7,1
+%undef HC_SHARED_RETURNS
+HOLYC_CPP GrPlotHC,GrPlotCpp,3
+%define HC_SHARED_RETURNS
 HOLYC_CPP GrPlot1HC,GrPlot1,3,1
-HOLYC_CPP GrFloodFillRayHC,GrFloodFillRay,5
-HOLYC_CPP GrFillSemiCircleHC,GrFillSemiCircle,6
-HOLYC_CPP GrLinePlot0HC,GrLinePlot0,4,1
-HOLYC_CPP GrLinePlotHC,GrLinePlot,4,1
-HOLYC_CPP GrLineFat3HC,GrLineFat3Cpp,9
 
 ; Read an off-screen bitmap without switching calling conventions.
 ; Null and window device contexts use the same clipping and occlusion logic
@@ -59,6 +69,41 @@ GrPeekHC:
 	RET	24
 
 HOLYC_CPP GrPeekWindowHC,GrPeekCpp,3
+HOLYC_CPP GrFloodFillRayHC,GrFloodFillRay,5
+HOLYC_CPP GrFloodFillHC,GrFloodFillCpp,6
+HOLYC_CPP GrFillSemiCircleHC,GrFillSemiCircle,6
+HOLYC_CPP GrFillCircleHC,GrFillCircleCpp,5
+%undef HC_SHARED_RETURNS
+HOLYC_CPP GrPlot3BHC,GrPlot3BCpp,4,1
+HOLYC_CPP GrPlot3HC,GrPlot3Cpp,4,1
+%define HC_SHARED_RETURNS
+HOLYC_CPP GrLinePlot0HC,GrLinePlot0,4,1
+HOLYC_CPP GrLinePlotHC,GrLinePlot,4,1
+%undef HC_SHARED_RETURNS
+HOLYC_CPP GrLineHC,GrLineCpp,7
+%define HC_SHARED_RETURNS
+HOLYC_CPP GrCircleHC,GrCircleCpp,7,1
+HOLYC_CPP GrEllipseHC,GrEllipseCpp,9,1
+HOLYC_CPP GrRegPolyHC,GrRegPolyCpp,10,1
+HOLYC_CPP Gr2BezierHC,Gr2BezierCpp,2,1
+HOLYC_CPP Gr3BezierHC,Gr3BezierCpp,2,1
+HOLYC_CPP Gr2BSplineHC,Gr2BSplineCpp,4,1
+HOLYC_CPP Gr3BSplineHC,Gr3BSplineCpp,4,1
+HOLYC_CPP GrLineFat3HC,GrLineFat3Cpp,9
+HOLYC_CPP GrLine3HC,GrLine3Cpp,9,1
+HOLYC_CPP GrPutChar3HC,GrPutChar3Cpp,5,1
+GR_PRINT GrPrint3HC,GrPrint3Cpp,1
+GR_PRINT GrVPrint3HC,GrVPrint3Cpp,1
+HOLYC_CPP GrEllipse3HC,GrEllipse3Cpp,10,1
+HOLYC_CPP GrCircle3HC,GrCircle3Cpp,8,1
+HOLYC_CPP GrRegPoly3HC,GrRegPoly3Cpp,11,1
+HOLYC_CPP GrFloodFill3HC,GrFloodFill3Cpp,5
+HOLYC_CPP GrBlot3HC,GrBlot3Cpp,5
+HOLYC_CPP Gr2Bezier3HC,Gr2Bezier3Cpp,2,1
+HOLYC_CPP Gr3Bezier3HC,Gr3Bezier3Cpp,2,1
+HOLYC_CPP Gr2BSpline3HC,Gr2BSpline3Cpp,4
+HOLYC_CPP Gr3BSpline3HC,Gr3BSpline3Cpp,4,1
+HOLYC_CPP GrFillTri0HC,GrFillTri0Cpp,4
 
 GrLineGuestHC:
 	MOV	RAX,[RSP+8]

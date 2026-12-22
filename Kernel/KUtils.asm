@@ -217,48 +217,24 @@ GLOBAL GrPaletteIndicesSetHC,GrPaletteColorSetHC,GrPaletteColorGetHC
 GLOBAL GrPaletteGetHC,GrPaletteSetHC,PaletteSetStdHC
 GLOBAL CallHolyC1,CallHolyC3,CallHolyC4,CallHolyC5
 GLOBAL HelpHC,DocTopHC
-GLOBAL DrawStdMsHC,DrawGrabMsHC
-GLOBAL DrawWaitMsHC
+GLOBAL DrawGrabMsHC
 GLOBAL BootTextLayerHC
 GLOBAL SignI64HC
-GLOBAL IsPixCovered0HC,GrPlot0HC,GrPeek0HC
-GLOBAL GrRectHC,GrRectBHC,GrClampHC
-GLOBAL GrPlotHC,GrLineHC,ClipLineHC
-GLOBAL GrFloodFillHC,GrFloodFill3HC
-GLOBAL GrFillCircleHC,GrPlot3BHC,GrPlot3HC,GrLine3HC,DCThickScaleHC
-GLOBAL CircleHC,EllipseHC,GrCircleHC,GrEllipseHC,GrCircle3HC,GrEllipse3HC
-GLOBAL LineHC
-GLOBAL RegPolyHC
-GLOBAL GrRegPolyHC
-GLOBAL GrRegPoly3HC
-GLOBAL Bezier2HC
-GLOBAL BSpline2HC
-GLOBAL Gr2BezierHC
-GLOBAL Gr2Bezier3HC
-GLOBAL Gr2BSplineHC
-GLOBAL Gr2BSpline3HC
-GLOBAL Bezier3HC
-GLOBAL BSpline3HC
-GLOBAL Gr3BezierHC
-GLOBAL Gr3Bezier3HC
-GLOBAL Gr3BSplineHC
-GLOBAL Gr3BSpline3HC
+GLOBAL IsPixCovered0HC
+GLOBAL ClipLineHC
+GLOBAL DCThickScaleHC
 GLOBAL D3I32DistHC
 GLOBAL D3I32DistSqrHC
 GLOBAL D3I32NormSqrHC
 GLOBAL SpriteElem2CodeHC,Sprite2CodeHC,DCExtHC,DocGRHC
-GLOBAL GrBlot3HC,DCSymmetry3SetHC,DCReflectHC
-GLOBAL GrHLineHC,GrVLineHC,GrFillTri0HC,GrFillPoly3HC,GrRect3HC
-GLOBAL Gr3MeshHC
-GLOBAL GrBorderHC,GrArrow3HC,GrPutCharHC,GrPrintHC,PressAKeyHC
-GLOBAL GrVPrintHC,GrPutChar3HC,GrPrint3HC,GrVPrint3HC,GrTextBox3HC,GrTextDiamond3HC
+GLOBAL PressAKeyHC
 GLOBAL Mat4x4MulXYZHC,DCTransformHC,Mat4x4IdentEquHC,Mat4x4IdentNewHC
 GLOBAL Mat4x4NormSqr65536HC,DCMat4x4SetHC,DCLightingHC,DCFillHC
 GLOBAL DCClearHC,DCRstHC,DCExtentsInitHC,DCAliasHC
 GLOBAL DCNewHC,DCDelHC,DCSizeHC,DCDepthBufRstHC
 GLOBAL DCDepthBufAllocHC,DCCopyHC,DCMonoHC,DCColorChgHC
 GLOBAL DCSaveHC,DCLoadHC,GRWriteHC,GRReadHC
-GLOBAL DCScrnCaptureHC,GRScrnCaptureReadHC,GRScrnCaptureWriteHC
+GLOBAL DCScrnCaptureHC
 GLOBAL Mat4x4EquHC,Mat4x4NewHC
 GLOBAL Mat4x4MulMat4x4EquHC,Mat4x4MulMat4x4NewHC,Mat4x4RotXHC,Mat4x4RotYHC
 GLOBAL Mat4x4RotZHC,Mat4x4ScaleHC,Mat4x4TranslationEquHC,Mat4x4TranslationAddHC
@@ -270,48 +246,24 @@ EXTERN Scrn2ClipCpp,CtrlAltSCpp
 EXTERN KDDocPutKeyCpp,DocPutSCpp,KDDocPutSCpp
 EXTERN GrPaletteIndicesSetCpp,GrPaletteColorSetCpp,GrPaletteColorGetCpp
 EXTERN GrPaletteGetCpp,GrPaletteSetCpp,PaletteSetStdCpp
-EXTERN DrawStdMsCpp,DrawGrabMsCpp
-EXTERN DrawWaitMsCpp
+EXTERN DrawGrabMsCpp
 EXTERN BootTextLayer
 EXTERN SignI64Cpp
-EXTERN IsPixCovered0Cpp,GrPlot0Cpp,GrPeek0Cpp
-EXTERN GrRectCpp,GrRectBCpp,GrClampCpp
-EXTERN GrPlotCpp,GrLineCpp,ClipLineCpp
-EXTERN GrFloodFillCpp,GrFloodFill3Cpp
-EXTERN GrFillCircleCpp,GrPlot3BCpp,GrPlot3Cpp,GrLine3Cpp,DCThickScaleCpp
-EXTERN CircleCpp,EllipseCpp,GrCircleCpp,GrEllipseCpp,GrCircle3Cpp,GrEllipse3Cpp
-EXTERN LineCpp
-EXTERN RegPolyCpp
-EXTERN GrRegPolyCpp
-EXTERN GrRegPoly3Cpp
-EXTERN Bezier2Cpp
-EXTERN BSpline2Cpp
-EXTERN Gr2BezierCpp
-EXTERN Gr2Bezier3Cpp
-EXTERN Gr2BSplineCpp
-EXTERN Gr2BSpline3Cpp
-EXTERN Bezier3Cpp
-EXTERN BSpline3Cpp
-EXTERN Gr3BezierCpp
-EXTERN Gr3Bezier3Cpp
-EXTERN Gr3BSplineCpp
-EXTERN Gr3BSpline3Cpp
+EXTERN IsPixCovered0Cpp
+EXTERN ClipLineCpp
+EXTERN DCThickScaleCpp
 EXTERN D3I32DistCpp
 EXTERN D3I32DistSqrCpp
 EXTERN D3I32NormSqrCpp
 EXTERN SpriteElem2CodeCpp,Sprite2CodeCpp,DCExtCpp,DocGRCpp
-EXTERN GrBlot3Cpp,DCSymmetry3SetCpp,DCReflectCpp
-EXTERN GrHLineCpp,GrVLineCpp,GrFillTri0Cpp,GrFillPoly3Cpp,GrRect3Cpp
-EXTERN Gr3MeshCpp
-EXTERN GrBorderCpp,GrArrow3Cpp,GrPutCharCpp,GrPrintCpp,PressAKeyCpp
-EXTERN GrVPrintCpp,GrPutChar3Cpp,GrPrint3Cpp,GrVPrint3Cpp,GrTextBox3Cpp,GrTextDiamond3Cpp
+EXTERN PressAKeyCpp
 EXTERN Mat4x4MulXYZCpp,DCTransformCpp,Mat4x4IdentEquCpp,Mat4x4IdentNewCpp
 EXTERN Mat4x4NormSqr65536Cpp,DCMat4x4SetCpp,DCLightingCpp,DCFillCpp
 EXTERN DCClearCpp,DCRstCpp,DCExtentsInitCpp,DCAliasCpp
 EXTERN DCNewCpp,DCDelCpp,DCSizeCpp,DCDepthBufRstCpp
 EXTERN DCDepthBufAllocCpp,DCCopyCpp,DCMonoCpp,DCColorChgCpp
 EXTERN DCSaveCpp,DCLoadCpp,GRWriteCpp,GRReadCpp
-EXTERN DCScrnCaptureCpp,GRScrnCaptureReadCpp,GRScrnCaptureWriteCpp
+EXTERN DCScrnCaptureCpp
 EXTERN Mat4x4EquCpp,Mat4x4NewCpp
 EXTERN Mat4x4MulMat4x4EquCpp,Mat4x4MulMat4x4NewCpp,Mat4x4RotXCpp,Mat4x4RotYCpp
 EXTERN Mat4x4RotZCpp,Mat4x4ScaleCpp,Mat4x4TranslationEquCpp,Mat4x4TranslationAddCpp
@@ -533,94 +485,17 @@ HOLYC_CPP GrPaletteColorGetHC,GrPaletteColorGetCpp,1
 HOLYC_CPP GrPaletteGetHC,GrPaletteGetCpp,1
 HOLYC_CPP GrPaletteSetHC,GrPaletteSetCpp,1
 HOLYC_CPP PaletteSetStdHC,PaletteSetStdCpp,0
-; Keep the drawing loops' returns inline.
-%undef HC_SHARED_RETURNS
-HOLYC_CPP DrawStdMsHC,DrawStdMsCpp,3
-HOLYC_CPP DrawWaitMsHC,DrawWaitMsCpp,3
 HOLYC_CPP DrawGrabMsHC,DrawGrabMsCpp,4
 HOLYC_CPP BootTextLayerHC,BootTextLayer,1
+; Keep the short arithmetic and pixel checks inline.
+%undef HC_SHARED_RETURNS
 HOLYC_CPP SignI64HC,SignI64Cpp,1
 HOLYC_CPP IsPixCovered0HC,IsPixCovered0Cpp,3
-HOLYC_CPP GrPlot0HC,GrPlot0Cpp,3
-HOLYC_CPP GrPeek0HC,GrPeek0Cpp,3
-HOLYC_CPP GrRectHC,GrRectCpp,5
-HOLYC_CPP GrRectBHC,GrRectBCpp,5
-HOLYC_CPP GrClampHC,GrClampCpp,7
-HOLYC_CPP GrPlotHC,GrPlotCpp,3
-HOLYC_CPP GrFillCircleHC,GrFillCircleCpp,5
-HOLYC_CPP GrPlot3BHC,GrPlot3BCpp,4,1
-HOLYC_CPP GrPlot3HC,GrPlot3Cpp,4,1
+%define HC_SHARED_RETURNS
 HOLYC_CPP DCExtHC,DCExtCpp,6
 HOLYC_CPP DocGRHC,DocGRCpp,2
 HOLYC_CPP SpriteElem2CodeHC,SpriteElem2CodeCpp,2
 HOLYC_CPP Sprite2CodeHC,Sprite2CodeCpp,2
-HOLYC_CPP GrBlot3HC,GrBlot3Cpp,5
-HOLYC_CPP GrHLineHC,GrHLineCpp,6
-HOLYC_CPP GrVLineHC,GrVLineCpp,6
-HOLYC_CPP GrFillTri0HC,GrFillTri0Cpp,4
-HOLYC_CPP GrFillPoly3HC,GrFillPoly3Cpp,3
-HOLYC_CPP Gr3MeshHC,Gr3MeshCpp,5
-HOLYC_CPP GrRect3HC,GrRect3Cpp,6
-HOLYC_CPP GrBorderHC,GrBorderCpp,7
-HOLYC_CPP GrArrow3HC,GrArrow3Cpp,10,1
-HOLYC_CPP GrPutCharHC,GrPutCharCpp,4
-
-%macro GR_PRINT 2-3 0
-%1:
-	HC_FRAME_ENTER
-	MOV	RDI,[RBP+16]
-	MOV	RSI,[RBP+24]
-	MOV	RDX,[RBP+32]
-	MOV	RCX,[RBP+40]
-	MOV	R8,[RBP+48]
-%if %3
-	MOV	R9,[RBP+56]
-	AND	RSP,-16
-	SUB	RSP,16
-	LEA	RAX,[RBP+64]
-	MOV	[RSP],RAX
-%else
-	LEA	R9,[RBP+56]
-%endif
-	HC_FRAME_CALL %2
-	RET
-%endmacro
-GR_PRINT GrPrintHC,GrPrintCpp
-GR_PRINT GrVPrintHC,GrVPrintCpp
-HOLYC_CPP GrPutChar3HC,GrPutChar3Cpp,5,1
-GR_PRINT GrPrint3HC,GrPrint3Cpp,1
-GR_PRINT GrVPrint3HC,GrVPrint3Cpp,1
-HOLYC_CPP GrTextBox3HC,GrTextBox3Cpp,6,1
-HOLYC_CPP GrTextDiamond3HC,GrTextDiamond3Cpp,6,1
-HOLYC_CPP DCSymmetry3SetHC,DCSymmetry3SetCpp,10
-HOLYC_CPP DCReflectHC,DCReflectCpp,4
-HOLYC_CPP GrFloodFillHC,GrFloodFillCpp,6
-HOLYC_CPP GrFloodFill3HC,GrFloodFill3Cpp,5
-HOLYC_CPP GrLineHC,GrLineCpp,7
-HOLYC_CPP GrLine3HC,GrLine3Cpp,9,1
-HOLYC_CPP CircleHC,CircleCpp,9,1
-HOLYC_CPP EllipseHC,EllipseCpp,11,1
-HOLYC_CPP GrCircleHC,GrCircleCpp,7,1
-HOLYC_CPP GrEllipseHC,GrEllipseCpp,9,1
-HOLYC_CPP GrCircle3HC,GrCircle3Cpp,8,1
-HOLYC_CPP GrEllipse3HC,GrEllipse3Cpp,10,1
-HOLYC_CPP LineHC,LineCpp,10,1
-HOLYC_CPP RegPolyHC,RegPolyCpp,12,1
-HOLYC_CPP GrRegPolyHC,GrRegPolyCpp,10,1
-HOLYC_CPP GrRegPoly3HC,GrRegPoly3Cpp,11,1
-%define HC_SHARED_RETURNS
-HOLYC_CPP Bezier2HC,Bezier2Cpp,4,1
-HOLYC_CPP BSpline2HC,BSpline2Cpp,5,1
-HOLYC_CPP Gr2BezierHC,Gr2BezierCpp,2,1
-HOLYC_CPP Gr2Bezier3HC,Gr2Bezier3Cpp,2,1
-HOLYC_CPP Gr2BSplineHC,Gr2BSplineCpp,4,1
-HOLYC_CPP Gr2BSpline3HC,Gr2BSpline3Cpp,4
-HOLYC_CPP Bezier3HC,Bezier3Cpp,4,1
-HOLYC_CPP BSpline3HC,BSpline3Cpp,5,1
-HOLYC_CPP Gr3BezierHC,Gr3BezierCpp,2,1
-HOLYC_CPP Gr3Bezier3HC,Gr3Bezier3Cpp,2,1
-HOLYC_CPP Gr3BSplineHC,Gr3BSplineCpp,4,1
-HOLYC_CPP Gr3BSpline3HC,Gr3BSpline3Cpp,4,1
 HOLYC_CPP D3I32DistHC,D3I32DistCpp,2
 HOLYC_CPP D3I32DistSqrHC,D3I32DistSqrCpp,2
 HOLYC_CPP D3I32NormSqrHC,D3I32NormSqrCpp,1
@@ -652,8 +527,6 @@ HOLYC_CPP DCLoadHC,DCLoadCpp,3
 HOLYC_CPP GRWriteHC,GRWriteCpp,3
 HOLYC_CPP GRReadHC,GRReadCpp,2
 HOLYC_CPP DCScrnCaptureHC,DCScrnCaptureCpp,2
-HOLYC_CPP GRScrnCaptureReadHC,GRScrnCaptureReadCpp,4,1
-HOLYC_CPP GRScrnCaptureWriteHC,GRScrnCaptureWriteCpp,2
 HOLYC_CPP Mat4x4MulMat4x4EquHC,Mat4x4MulMat4x4EquCpp,3
 HOLYC_CPP Mat4x4MulMat4x4NewHC,Mat4x4MulMat4x4NewCpp,3
 HOLYC_CPP Mat4x4RotXHC,Mat4x4RotXCpp,2

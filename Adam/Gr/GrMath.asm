@@ -1,5 +1,24 @@
+%include "Kernel/KernelA.inc"
+HC_KERNEL_FRAMES EXTERN
+
+GLOBAL LineHC,DCSymmetry3SetHC,DCReflectHC,CircleHC,EllipseHC,RegPolyHC,Bezier2HC
+GLOBAL Bezier3HC,BSpline2HC,BSpline3HC
+EXTERN LineCpp,DCSymmetry3SetCpp,DCReflectCpp,CircleCpp,EllipseCpp,RegPolyCpp
+EXTERN Bezier2Cpp,Bezier3Cpp,BSpline2Cpp,BSpline3Cpp
+
 BITS 64
 SECTION .text
+HOLYC_CPP LineHC,LineCpp,10,1
+HOLYC_CPP DCSymmetry3SetHC,DCSymmetry3SetCpp,10
+HOLYC_CPP DCReflectHC,DCReflectCpp,4
+HOLYC_CPP CircleHC,CircleCpp,9,1
+HOLYC_CPP EllipseHC,EllipseCpp,11,1
+HOLYC_CPP RegPolyHC,RegPolyCpp,12,1
+HOLYC_CPP Bezier2HC,Bezier2Cpp,4,1
+HOLYC_CPP Bezier3HC,Bezier3Cpp,4,1
+HOLYC_CPP BSpline2HC,BSpline2Cpp,5,1
+HOLYC_CPP BSpline3HC,BSpline3Cpp,5,1
+
 GLOBAL GrLinePoints
 GLOBAL Mat4x4Dot,Mat4x4Product,Mat4x4Angles,Mat4x4ScaleCpp
 GLOBAL Mat4x4RotProduct

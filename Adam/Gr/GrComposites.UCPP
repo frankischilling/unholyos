@@ -152,7 +152,9 @@ extern "C" bool GrTextBox3Cpp(CDC *dc, int64_t x1, int64_t y1, int64_t z1,
   }
   if (w > w_max)
     w_max = w;
-  auto res = GrPutS(dc, p.x, p.y, s);
+  // The first glyph may cover the caller's string in the destination bitmap.
+  const uint64_t arg=reinterpret_cast<uintptr_t>(s);
+  auto res=GrPrintCpp(dc,p.x,p.y,"%s",1,&arg);
   int64_t l = uint64_t(p.x) - border, r = uint64_t(p.x) + w_max + border,
           t = uint64_t(p.y) - border, b = uint64_t(p.y) + h + border;
   res |= GrLineCpp(dc, l, t, r, t, 1, 0);
@@ -177,7 +179,7 @@ extern "C" bool GrTextDiamond3Cpp(CDC *dc, int64_t x1, int64_t y1, int64_t z1,
 
   auto *s = StrNew(_s, CurrentTask()->data_heap);
   if (!s)
-    return false;
+    RaiseHolyC(0x6D654D74754FULL); // OutMem
   int64_t h = FONT_HEIGHT;
   auto *ptr = s;
   for (; *ptr; ptr++) {
@@ -200,7 +202,8 @@ extern "C" bool GrTextDiamond3Cpp(CDC *dc, int64_t x1, int64_t y1, int64_t z1,
     ptr += StrLen(st) + 1;
     StrUtilCpp(st, SUF_REM_LEADING | SUF_REM_TRAILING);
     int64_t w = (StrLen(st) * FONT_WIDTH) >> 1;
-    res |= GrPutS(dc, uint64_t(p.x) - w, y, st);
+    const uint64_t arg=reinterpret_cast<uintptr_t>(st);
+    res|=GrPrintCpp(dc,uint64_t(p.x)-w,y,"%s",1,&arg);
     if (w) {
       w += uint64_t(border);
       int64_t dx_old, dy_old;
@@ -274,18 +277,22 @@ extern "C" int64_t Gr3MeshCpp(CDC *dc, int64_t vertex_cnt, CD3I32 *p,
 {
   if (!dc)
     dc = gr.dc;
-  if (!p || !dc || vertex_cnt <= 0 ||
+  if (!dc || (vertex_cnt && !p) ||
       uint64_t(vertex_cnt) > INT64_MAX / sizeof(CD3I32) ||
       (!tri && tri_cnt > 0))
     return 0;
   auto old_color = dc->color;
   size_t bytes = vertex_cnt * sizeof(CD3I32);
-  auto *heap = CurrentTask()->data_heap;
+  // A transform may switch the task's heap before the reflected pass.
+  auto vertices=[bytes]() {
+    auto *v=reinterpret_cast<CD3I32 *>(MAlloc(bytes,CurrentTask()->data_heap));
+    if (!v)
+      RaiseHolyC(0x6D654D74754FULL); // OutMem
+    return v;
+  };
   CD3I32 *pt = nullptr;
   if (dc->flags & DCF_TRANSFORMATION) {
-    pt = reinterpret_cast<CD3I32 *>(MAlloc(bytes, heap));
-    if (!pt)
-      return 0;
+    pt=vertices();
     for (int64_t i = 0; i < vertex_cnt; i++) {
       CD3I64 v{p[i].x, p[i].y, p[i].z};
       DCTransformPoint(*dc, v);
@@ -296,16 +303,14 @@ extern "C" int64_t Gr3MeshCpp(CDC *dc, int64_t vertex_cnt, CD3I32 *p,
 
   int64_t res = 0;
   if (dc->flags & DCF_SYMMETRY) {
-    auto *pt_sym = reinterpret_cast<CD3I32 *>(MAlloc(bytes, heap));
-    if (pt_sym) {
-      for (int64_t i = 0; i < vertex_cnt; i++) {
-        CD3I64 v{p[i].x, p[i].y, p[i].z};
-        DCReflectCpp(dc, &v.x, &v.y, &v.z);
-        pt_sym[i] = {int32_t(v.x), int32_t(v.y), int32_t(v.z)};
-      }
-      res = Gr3MeshPass(dc, vertex_cnt, pt_sym, tri_cnt, tri, true);
-      Free(pt_sym);
+    auto *pt_sym=vertices();
+    for (int64_t i = 0; i < vertex_cnt; i++) {
+      CD3I64 v{p[i].x, p[i].y, p[i].z};
+      DCReflectCpp(dc, &v.x, &v.y, &v.z);
+      pt_sym[i] = {int32_t(v.x), int32_t(v.y), int32_t(v.z)};
     }
+    res = Gr3MeshPass(dc, vertex_cnt, pt_sym, tri_cnt, tri, true);
+    Free(pt_sym);
     if (dc->flags & DCF_JUST_MIRROR)
       goto mesh_done;
   }
