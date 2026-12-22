@@ -5223,6 +5223,14 @@ literals wider than 64 bits. It recognizes a
 [subset of KernelA.HH constants](KernelConfiguration.md#compatibility-limits)
 and checks the final result against the destination field.
 
+`CKCfgInput::CharConst` follows the character loop in `Compiler/Lex.HC`.
+It keeps an unknown escape as two bytes and treats a pair of dollar
+signs as one. `CKCfgInput::SizeOf` reads pointer stars and optional
+parentheses as in `Compiler/PrsExp.HC::PrsSizeOf`. The packer uses the
+sizes from `Compiler/CInit.HC::internal_types_table` and the packed
+kernel records listed in [KernelConfiguration.md](KernelConfiguration.md).
+It can evaluate these sizes before the guest symbol table exists.
+
 `CKCfgInput::Integer` follows the operator order in `Compiler/CInit.HC`.
 It saves the middle value of a comparison chain in a local variable
 where `Compiler/PrsExp.HC` emits `IC_PUSH_CMP`. This lets the host packer

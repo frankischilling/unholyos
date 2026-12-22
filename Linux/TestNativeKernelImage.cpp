@@ -145,6 +145,11 @@ static void VerifyConfig(const Bytes &image)
                          "1||0b2","0&&1;Foo()","1||Scale2Mem(1,2)",
                          "0b","0B102","1b02","0x10000000000000000","++2","1++2",
                          "I 8_MAX","U64_ MAX","U7_MIN","BLK_SIZE_BITS2","BLK_size",
+                         "sizeof()","sizeof(F32)","sizeof(U128)","sizeof(U8","sizeofU8",
+                         "sizeof((U16)","sizeof(CFAT32DirEntryBad)","sizeof(U8+1)",
+                         "sizeof(U 8)","sizeof(I16 i)","sizeof(U8*)0","sizeof Foo*",
+                         "1/*open","2/*outside/*inside*/","12/*x*/34","1//end",
+                         "'","'A","'123456789'&255","'1234567\\''&255","'\\",
                          "U64_MAX","I64_MIN","I64_MIN/-1","!","MEM_PAG_BITS()",
                          "1;Foo()","Scale2Mem(1,2,1<<63)","Scale2Mem(1,-1,3)"}) {
     c.dsk_cache_size_exp=expr;
@@ -175,6 +180,19 @@ static void VerifyConfig(const Bytes &image)
     return mount.replace(mount.find("RAM_dsk=0")+8,1,expr);
   };
   constexpr struct { const char *expression; uint32_t bytes; } literals[]{
+    {"sizeof U8 + sizeof((I16)) + sizeof(U32i) + sizeof(I64)",15},
+    {"sizeof(Bool)+sizeof(I0)+sizeof(U0i)+sizeof(F64i)",9},
+    {"sizeof(CFile **)+sizeof U0 * +sizeof(U8*)",24},
+    {"sizeof(CMasterBoot)/sizeof(CMBRPrt)",32},
+    {"sizeof(CRedSeaBoot)+sizeof(CFAT32Boot)+sizeof(CFAT32FileInfoSect)",1536},
+    {"sizeof(CFAT32DirEntry)+sizeof(CFAT32DirEntryLong)+sizeof(CBinFile)",96},
+    {"sizeof(CBlkDev)+sizeof(CDrv)+sizeof(CDirEntry)+sizeof(CFile)",564},
+    {"sizeof/*sector*/ (CRedSeaBoot)/*a/*b*/c*/ / // pages\n 2",256},
+    {"'T'-'A'+1",20},{"''",0},{"'AB'",0x4241},{"'A\\0B'",0x420041},
+    {R"('\n\r\t')",0x090D0A},{R"('\'\"\\')",0x5C2227},
+    {R"('\x4G')",0x4704},{R"('\X41\x62')",0x6241},{R"('\q')",0x715C},
+    {R"('$$\d')",0x2424},{"'12345678'>>32",0x38373635},
+    {R"('1234567\xFF'>>63)",1},{R"('1234567\'>>56)",0x27},
     {"0B101 + 0b11",8},{"1b01 + 1xFF",516},{"!OFF + !!ON + !NULL",3},
     {"~~+BLK_SIZE",512},{"DVD_BLK_SIZE >> BLK_SIZE_BITS",4},
     {"MEM_PAG_SIZE << MEM_PAG_BITS",262144},{"MEM_DFT_STK + STR_LEN",262288},
@@ -201,9 +219,9 @@ static void VerifyConfig(const Bytes &image)
           Record<CKCfgBoot>(configured,boot).cache.max==bytes,
           std::string("Cache expression differs for ")+expr);
   }
-  c.dsk_cache_size_exp="Scale2Mem(0b100*BLK_SIZE,DVD_BLK_SIZE<<4,U32_MAX+1)";
+  c.dsk_cache_size_exp="Scale2Mem(0b100*sizeof(CRedSeaBoot),DVD_BLK_SIZE<<4,U32_MAX+'\\x01')";
   Check(NativeKernelConfigure(configured.data(),configured.size(),c,
-                              addressed("0B1<<26").c_str()),"Failed RAM expressions");
+                              addressed("0B1<<('Z'-'A'+1)").c_str()),"Failed RAM expressions");
   b=Record<CKCfgBoot>(configured,boot);
   Check(b.cache.min==2048 && b.cache.max==32768 && b.cache.limit==0x100000000 &&
         b.devices[0].ram_addr==0x4000000,"Scale2Mem or RAM address differs");
