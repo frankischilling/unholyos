@@ -10,7 +10,8 @@ EXTERN RawPrintCpp,RawDCpp,RawDmCpp,TaskRegAddr,RawDrCpp,DrCpp
 GLOBAL SysGetStr2HC,DbgHelpHC,Dbg2HC,Fault3HC,Fault2HC
 EXTERN SysGetStr2Cpp,DbgHelp,Dbg2,Fault3,Fault2
 GLOBAL BptFindHC,BptSHC,BptRHC,BHC,B2HC,GHC,G2HC,SHC,PanicHC,DbgHC
-EXTERN BptFindCpp,BptSCpp,BptRCpp,BCpp,B2Cpp,GCpp,G2Cpp,SCpp,PanicCpp,DbgCpp
+EXTERN BptFindCpp,BptSCpp,BptRCpp,BCpp,B2Cpp,GCpp,G2Cpp,SCpp,dbg
+GLOBAL PanicCpp,DbgCpp
 
 SECTION .text
 BITS 64
@@ -81,7 +82,43 @@ HOLYC_CPP Fault2HC,Fault2,2
 HOLYC_CPP GHC,GCpp,2
 HOLYC_CPP G2HC,G2Cpp,2
 HOLYC_CPP SHC,SCpp,2
-HOLYC_CPP PanicHC,PanicCpp,3
-HOLYC_CPP DbgHC,DbgCpp,2
+
+; Kernel/KDbg.HC saves the flags before CLI. Keep the interrupted RIP
+; inside Panic so RawDr and CallerRep can name it before MapFileLoad.
+PanicHC:
+	PUSH	RBP
+	MOV	RBP,RSP
+	PUSHFQ
+	CLI
+	MOV	RAX,[RBP+16]
+	MOV	[REL dbg+CDbgGlbls_MSG],RAX
+	MOV	RAX,[RBP+24]
+	MOV	[REL dbg+CDbgGlbls_MSG_NUM],RAX
+	MOV	AL,[RBP+32]
+	MOV	[REL dbg+CDbgGlbls_PANIC],AL
+	INT	I_DBG
+	POPFQ
+	POP	RBP
+	RET	24
+
+DbgHC:
+	PUSH	RBP
+	MOV	RBP,RSP
+	PUSH	0
+	PUSH	QWORD [RBP+24]
+	PUSH	QWORD [RBP+16]
+	CALL	PanicHC
+	POP	RBP
+	RET	16
+
+; System V callers supply msg, msg_num and panic in RDI, RSI and DL.
+DbgCpp:
+	MOV	EDX,0
+PanicCpp:
+	PUSH	RDX
+	PUSH	RSI
+	PUSH	RDI
+	CALL	PanicHC
+	RET
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

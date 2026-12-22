@@ -804,17 +804,3 @@ extern "C" void Fault2(int64_t fault_num,int64_t fault_err_code)
       TASKF_KILL_AFTER_DBG)
     ExitCpp();
 }
-
-extern "C" void PanicCpp(const char *msg, int64_t msg_num, uint8_t panic)
-{
-  CDbgLock lock;
-  dbg.msg = msg;
-  dbg.msg_num = msg_num;
-  dbg.panic = panic;
-  asm volatile("int %0" : : "i"(I_DBG) : "cc", "memory");
-}
-
-extern "C" void DbgCpp(const char *msg, int64_t msg_num)
-{
-  PanicCpp(msg, msg_num, false);
-}

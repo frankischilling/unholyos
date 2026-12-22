@@ -6320,6 +6320,12 @@ adapters in `Kernel/KDbg.asm` read the same values from the stack.
 symbol. `Fault3` saves the flags and disables interrupts before `Dbg2`
 starts the terminal on the faulting task.
 `Dbg2` installs the raw `SysGetStr2` reader until that terminal exits.
+In `Kernel/KDbg.asm`, `PanicHC` saves the flags, disables interrupts,
+stores the message, number and panic byte, then issues `INT I_DBG`.
+The saved instruction pointer addresses `POPFQ` in `Panic`, so the
+debugger can identify the function before Adam loads the source maps.
+`DbgHC` calls it with a zero panic byte. The System V entries pass
+the same three arguments on the HolyC stack.
 The debugger restores the console state before returning through
 `TASK_CONTEXT_RESTORE`.
 The NASM entry leaves the hardware frame beneath the interrupted stack

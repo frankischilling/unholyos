@@ -13,6 +13,11 @@ static int TestDebugDistro(char **argv)
     const auto ip=prompt.find("RIP:",fault);
     Check(ip!=prompt.npos && prompt.find("!!! Welcome to the Debug Distro !!!",ip)!=prompt.npos,
           "Missing supplemental debugger startup");
+    const auto rip=std::stoull(prompt.substr(ip+4,8),nullptr,16);
+    const auto trap=ReadPhysical<3>(vm,rip-2,'b');
+    Check(prompt.compare(ip+12,10,":&Panic+0x")==0 &&
+          trap[0]==0xCD && trap[1]==I_DBG && trap[2]==0x9D,
+          "The debugger did not stop at the flag restore inside Panic");
     const auto regs=vm.WaitSerial(serial,"RIP:00000000"+prompt.substr(ip+4,8),ip+4);
     const auto sp=prompt.find("RSP:",ip);
     Check(sp!=prompt.npos && regs.find("RSP:00000000"+prompt.substr(sp+4,8))!=regs.npos,

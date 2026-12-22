@@ -670,11 +670,13 @@ struct CDbgGlbls
   char *fix_file_line;
   CFunSegCache *fun_seg_cache;
   int64_t fun_seg_cache_index;
-  bool panic;
+  uint8_t panic;
 };
 #pragma pack(pop)
 
 static_assert(sizeof(CSema) == 128 && sizeof(CDbgGlbls) == 65 &&
+              offsetof(CDbgGlbls, msg) == 8 &&
+              offsetof(CDbgGlbls, msg_num) == 16 &&
               offsetof(CDbgGlbls, mp_crash) == 24 &&
               offsetof(CDbgGlbls, fix_file_line) == 40 &&
               offsetof(CDbgGlbls, fun_seg_cache) == 48 &&
