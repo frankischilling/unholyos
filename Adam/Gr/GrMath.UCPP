@@ -17,6 +17,8 @@ struct CGrCurvePlot
                                               y, z);
   }
 };
+static_assert(sizeof(CGrCurvePlot) == 24 && offsetof(CGrCurvePlot, aux) == 0 &&
+              offsetof(CGrCurvePlot, fp) == 8 && offsetof(CGrCurvePlot, holyc) == 16);
 
 struct CGrLineRun
 {
@@ -134,8 +136,7 @@ struct CGrArc
 static_assert(sizeof(CGrArc) == 144 && offsetof(CGrArc, c) == 16 &&
               offsetof(CGrArc, len) == 32 && offsetof(CGrArc, cx) == 48 &&
               offsetof(CGrArc, xr) == 72 && offsetof(CGrArc, c2) == 88 &&
-              offsetof(CGrArc, old_x) == 104 && offsetof(CGrArc, plot) == 120 &&
-              offsetof(CGrCurvePlot, fp) == 8 && offsetof(CGrCurvePlot, holyc) == 16);
+              offsetof(CGrArc, old_x) == 104 && offsetof(CGrArc, plot) == 120);
 extern "C" bool GrArcPoints(CGrArc *arc);
 
 static bool ArcWalk(int64_t cx, int64_t cy, int64_t cz, int64_t xr,
@@ -295,40 +296,37 @@ struct CGrBezierState
   CD3I64 p;
   uint64_t t, s;
 };
-static_assert(sizeof(CGrBezierState) == 40 &&
+static_assert(sizeof(CGrBezierState) == 40 && offsetof(CGrBezierState, p) == 0 &&
               offsetof(CGrBezierState, t) == 24 &&
               offsetof(CGrBezierState, s) == 32);
 
-extern "C" bool GrBezierNext(const uint64_t *coords, int64_t order,
-                             CGrBezierState *state);
+static_assert(sizeof(CD3I32) == 12 && offsetof(CD3I32, y) == 4 &&
+              offsetof(CD3I32, z) == 8);
+extern "C" void GrBezierCoords(uint64_t *coords, const CD3I32 *ctrl, size_t order,
+                               CD3I64 *initial);
+extern "C" bool GrBezierPoints(const uint64_t *coords, size_t order,
+                               CGrBezierState *state, const CGrCurvePlot *plot);
 
-template<size_t order>
-static bool BezierWalk(const CD3I32 *ctrl,const CGrCurvePlot &plot,bool first)
+static bool BezierWalk(const CD3I32 *ctrl, size_t order, const CGrCurvePlot &plot,
+                       bool first)
 {
   constexpr uint64_t half = 0x3FE0000000000000;
-  uint64_t coords[3][order + 1];
-  auto &x = coords[0], &y = coords[1], &z = coords[2];
-  x[0] = F64FromI64(ctrl[0].x);
-  y[0] = F64FromI64(ctrl[0].y);
-  z[0] = F64FromI64(ctrl[0].z);
-  for (size_t i = 1; i <= order; i++) {
-    x[i] = F64FromI64(int64_t(ctrl[i].x) - ctrl[0].x);
-    y[i] = F64FromI64(int64_t(ctrl[i].y) - ctrl[0].y);
-    z[i] = F64FromI64(int64_t(ctrl[i].z) - ctrl[0].z);
-  }
+  uint64_t coords[3 * 4];
+  CGrBezierState state;
+  GrBezierCoords(coords, ctrl, order, &state.p);
   // The source accumulates consecutive edges before the closing edge.
   uint64_t d = D3I32DistCpp(ctrl, ctrl + 1);
   for (size_t i = 1; i < order; i++)
     d = F64AddBits(d, D3I32DistCpp(ctrl + i, ctrl + i + 1));
   d = F64AddBits(d, D3I32DistCpp(ctrl + order, ctrl));
-  CGrBezierState state{
-      {ctrl[0].x, ctrl[0].y, ctrl[0].z}, 0, F64DivBits(half, d)};
+  state.t = 0;
+  state.s = F64DivBits(half, d);
   const auto &p = state.p;
   if (first && !plot(p.x, p.y, p.z))
     return false;
-  while (GrBezierNext(coords[0], order, &state))
-    if (!plot(p.x, p.y, p.z))
-      return false;
+  if (!GrBezierPoints(coords, order, &state, &plot))
+    return false;
+  // A callback may have changed the endpoint since the coefficients were set.
   return (p.x == ctrl[order].x && p.y == ctrl[order].y &&
           p.z == ctrl[order].z) ||
          plot(ctrl[order].x, ctrl[order].y, ctrl[order].z);
@@ -358,9 +356,7 @@ static bool BSplineWalk(const CD3I32 *ctrl,int64_t cnt,const CGrCurvePlot &plot,
     return false;
   int64_t segments = closed ? cnt : cnt - 1;
   auto *c = reinterpret_cast<CD3I32 *>(
-      MAllocCpp(sizeof(CD3I32) * (segments * order + 1), nullptr));
-  if (!c)
-    return false;
+      MAllocOrThrowCpp(sizeof(CD3I32) * (segments * order + 1)));
   for (int64_t i = 0; i < segments; i++) {
     const auto &a = ctrl[i], &b = ctrl[i + 1 == cnt ? 0 : i + 1];
     if constexpr (order == 2)
@@ -382,7 +378,7 @@ static bool BSplineWalk(const CD3I32 *ctrl,int64_t cnt,const CGrCurvePlot &plot,
   // GrMath.HC returns before Free(c) on callback refusal. The task
   // can observe the allocation both inside the callback and on return.
   for (int64_t i = 0; i < segments; i++)
-    if (!BezierWalk<order>(&c[i * order], plot, !i))
+    if (!BezierWalk(&c[i * order], order, plot, !i))
       return false;
   Free(c);
   return true;
@@ -390,13 +386,13 @@ static bool BSplineWalk(const CD3I32 *ctrl,int64_t cnt,const CGrCurvePlot &plot,
 
 bool Bezier2(CDC *dc, const CD3I32 *ctrl, GrLinePlotFn fp_plot, bool first)
 {
-  return BezierWalk<2>(ctrl,{reinterpret_cast<uintptr_t>(dc),
+  return BezierWalk(ctrl,2,{reinterpret_cast<uintptr_t>(dc),
       reinterpret_cast<uintptr_t>(fp_plot),false},first);
 }
 
 bool Bezier3(CDC *dc, const CD3I32 *ctrl, GrLinePlotFn fp_plot, bool first)
 {
-  return BezierWalk<3>(ctrl,{reinterpret_cast<uintptr_t>(dc),
+  return BezierWalk(ctrl,3,{reinterpret_cast<uintptr_t>(dc),
       reinterpret_cast<uintptr_t>(fp_plot),false},first);
 }
 
@@ -414,12 +410,12 @@ bool BSpline3(CDC *dc, const CD3I32 *ctrl, int64_t cnt, GrLinePlotFn fp_plot, bo
 
 extern "C" bool Bezier2Cpp(uintptr_t aux, const CD3I32 *ctrl, uintptr_t fp_plot, uint64_t first)
 {
-  return BezierWalk<2>(ctrl,{aux,fp_plot,true},uint8_t(first) != 0);
+  return BezierWalk(ctrl,2,{aux,fp_plot,true},uint8_t(first) != 0);
 }
 
 extern "C" bool Bezier3Cpp(uintptr_t aux, const CD3I32 *ctrl, uintptr_t fp_plot, uint64_t first)
 {
-  return BezierWalk<3>(ctrl,{aux,fp_plot,true},uint8_t(first) != 0);
+  return BezierWalk(ctrl,3,{aux,fp_plot,true},uint8_t(first) != 0);
 }
 
 extern "C" bool BSpline2Cpp(uintptr_t aux, const CD3I32 *ctrl, int64_t cnt,

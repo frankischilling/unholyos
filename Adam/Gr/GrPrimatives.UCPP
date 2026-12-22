@@ -199,9 +199,7 @@ extern "C" int64_t GrFloodFillRay(CDC *dc, int64_t x, int64_t y, int64_t z,
                                   int32_t *db)
 {
   constexpr size_t count = 0x80000;
-  auto *base = reinterpret_cast<CFFRay *>(MAllocCpp(sizeof(CFFRay) * count, nullptr));
-  if (!base)
-    return 0;
+  auto *base = reinterpret_cast<CFFRay *>(MAllocOrThrowCpp(sizeof(CFFRay) * count));
   size_t i = 0;
   int64_t res = 0;
   // A task's own offscreen bitmap needs no window coverage checks. Keep
@@ -960,14 +958,13 @@ using GrCurveDraw = bool (*)(CDC *, const CD3I32 *, int64_t, bool);
 {
   if (!dc)
     dc = gr.dc;
-  if (cnt <= 0 || uint64_t(cnt) > INT64_MAX / sizeof(CD3I32))
+  // The transformation and symmetry passes allocate even for an empty spline.
+  if (uint64_t(cnt) > INT64_MAX / sizeof(CD3I32))
     return false;
   const auto flags = dc->flags;
   CD3I32 *transformed = nullptr, *reflected = nullptr;
   if (flags & DCF_TRANSFORMATION) {
-    transformed = reinterpret_cast<CD3I32 *>(MAllocCpp(cnt * sizeof(CD3I32), nullptr));
-    if (!transformed)
-      return false;
+    transformed = reinterpret_cast<CD3I32 *>(MAllocOrThrowCpp(cnt * sizeof(CD3I32)));
     for (int64_t i = 0; i < cnt; i++) {
       CD3I64 p{ctrl[i].x, ctrl[i].y, ctrl[i].z};
       DCTransformPoint(*dc, p);
@@ -979,12 +976,7 @@ using GrCurveDraw = bool (*)(CDC *, const CD3I32 *, int64_t, bool);
   bool res = false;
   // A HolyC transform can change symmetry while it visits the controls.
   if (dc->flags & DCF_SYMMETRY) {
-    reflected = reinterpret_cast<CD3I32 *>(MAllocCpp(cnt * sizeof(CD3I32), nullptr));
-    if (!reflected) {
-      dc->flags = flags;
-      Free(transformed);
-      return false;
-    }
+    reflected = reinterpret_cast<CD3I32 *>(MAllocOrThrowCpp(cnt * sizeof(CD3I32)));
     for (int64_t i = 0; i < cnt; i++) {
       CD3I64 p{ctrl[i].x, ctrl[i].y, ctrl[i].z};
       DCReflectCpp(dc, &p.x, &p.y, &p.z);
