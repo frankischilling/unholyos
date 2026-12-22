@@ -3,6 +3,7 @@
 #include "KCfgBoot.UHPP"
 #include "KCfg.UHPP"
 #include "KernelA.UHPP"
+#include "BlkDev/DskAddDev.UHPP"
 
 enum {
   CFG_MEM_INIT,CFG_HEAP_INIT,CFG_VAR_INIT,CFG_STAFF_MODE,CFG_HOME_DIR,
@@ -34,7 +35,24 @@ struct CKCfgInput
 
   void Space()
   {
-    while (*p==' ' || *p=='\t' || *p=='\n' || *p=='\r' || *p==CH_CURSOR) p++;
+    for (;;) {
+      while (*p==' ' || *p=='\t' || *p=='\n' || *p=='\r' || *p==CH_CURSOR) p++;
+      if (*p!='/') return;
+      const char *start=p;
+      if (Match("//")) {
+        while (*p && *p!='\n' && *p!='\r') p++;
+        // KMain.HC appends ");" on the same line as the expression.
+        if (!*p) { p=start; return; }
+      } else if (Match("/*")) {
+        size_t depth=1;
+        while (depth) {
+          if (!*p) { p=start; return; }
+          if (Match("/*")) depth++;
+          else if (Match("*/")) depth--;
+          else p++;
+        }
+      } else return;
+    }
   }
 
   bool Match(const char *text)
@@ -50,6 +68,14 @@ struct CKCfgInput
   {
     Space();
     return Match(text);
+  }
+
+  static unsigned Digit(char ch)
+  {
+    if (ch>='0' && ch<='9') return ch-'0';
+    if (ch>='a' && ch<='f') return ch-'a'+10;
+    if (ch>='A' && ch<='F') return ch-'A'+10;
+    return 16;
   }
 
   bool Number(uint64_t &value,uint64_t limit)
@@ -69,11 +95,8 @@ struct CKCfgInput
     }
     const char *start=p;
     for (;;) {
-      unsigned digit;
-      if (*p>='0' && *p<='9') digit=*p-'0';
-      else if (*p>='a' && *p<='f') digit=*p-'a'+10;
-      else if (*p>='A' && *p<='F') digit=*p-'A'+10;
-      else break;
+      unsigned digit=Digit(*p);
+      if (digit==16) break;
       if (digit>=base || digit>limit || value>(limit-digit)/base) return false;
       value=value*base+digit;
       p++;
@@ -81,13 +104,94 @@ struct CKCfgInput
     return p!=start;
   }
 
+  // Lex.HC packs the first character into the low byte. An unknown
+  // escape keeps the backslash and leaves the next character unread.
+  bool CharConst(uint64_t &value)
+  {
+    value=0;
+    for (unsigned shift=0;shift<64;shift+=8) {
+      if (!*p) return false;
+      uint8_t ch=*p++;
+      if (ch=='\'') return true;
+      if (ch=='\\') {
+        switch (*p) {
+          case '0': ch=0; p++; break;
+          case '\'': case '"': case '\x60': case '\\':
+            ch=*p++;
+            // Lex tests the last input byte after the eighth character.
+            if (shift==56 && ch=='\'') {
+              value|=uint64_t(ch)<<shift;
+              return true;
+            }
+            break;
+          case 'd': ch='$'; p++; break;
+          case 'n': ch='\n'; p++; break;
+          case 'r': ch='\r'; p++; break;
+          case 't': ch='\t'; p++; break;
+          case 'x': case 'X':
+            ch=0;
+            p++;
+            for (unsigned i=0;i<2 && Digit(*p)<16;i++)
+              ch=ch*16+Digit(*p++);
+            break;
+        }
+      } else if (ch=='$' && *p=='$') p++;
+      value|=uint64_t(ch)<<shift;
+    }
+    return Match("'");
+  }
+
+  // PrsSizeOf accepts bare names, repeated parentheses and pointer stars.
+  // Use the packed kernel records even when configuring an image on the host.
+  bool SizeOf(uint64_t &value)
+  {
+    unsigned parens=0;
+    while (Take("(")) parens++;
+    if (*p=='I' || *p=='U' || *p=='F') {
+      const bool real=*p++=='F';
+      if (Match("64")) value=8;
+      else if (real) return false;
+      else if (Match("32")) value=4;
+      else if (Match("16")) value=2;
+      else if (Match("8")) value=1;
+      else if (Match("0")) value=0;
+      else return false;
+      Match("i");
+    } else if (Match("Bool")) value=1;
+    else if (Match("CBinFile")) value=sizeof(CBinFile);
+    else if (Match("CMBRPrt")) value=sizeof(CMBRPrt);
+    else if (Match("CMasterBoot")) value=sizeof(CMasterBoot);
+    else if (Match("CRedSeaBoot")) value=sizeof(CRedSeaBoot);
+    else if (Match("CFAT32Boot")) value=sizeof(CFAT32Boot);
+    else if (Match("CFAT32FileInfoSect")) value=sizeof(CFAT32FileInfoSect);
+    else if (Match("CFAT32DirEntryLong")) value=sizeof(CFAT32DirEntryLong);
+    else if (Match("CFAT32DirEntry")) value=sizeof(CFAT32DirEntry);
+    else if (Match("CDirEntry")) value=sizeof(CDirEntry);
+    else if (Match("CFile")) value=sizeof(CFile);
+    else if (Match("CBlkDev")) value=sizeof(CBlkDev);
+    else if (Match("CDrv")) value=sizeof(CDrv);
+    else return false;
+    while (Take("*")) value=sizeof(uint64_t);
+    while (parens) {
+      if (!Take(")")) return false;
+      parens--;
+    }
+    return true;
+  }
+
   // KernelA.HH constants used by the boot configuration. The packer can
   // also run on the host, before the guest's macro table exists.
   bool Constant(uint64_t &value,bool &is_unsigned)
   {
     is_unsigned=false;
-    if (*p>='0' && *p<='9') {
-      if (!Number(value,UINT64_MAX)) return false;
+    if (Match("sizeof")) {
+      const auto *end=p;
+      Space();
+      if (p==end && *p!='(') return false;
+      return SizeOf(value);
+    }
+    if (*p=='\'' || (*p>='0' && *p<='9')) {
+      if (!(Match("'")?CharConst(value):Number(value,UINT64_MAX))) return false;
       // PrsExp.HC selects RT_U64 for an integer token with bit 63 set.
       is_unsigned=value>INT64_MAX;
       return true;

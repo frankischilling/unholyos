@@ -317,6 +317,23 @@ Both operands are evaluated, so `0&&1/0` and `2<1<1/0` are invalid.
 An integer literal with bit 63 set is unsigned. For example,
 `U64_MAX>>63` gives 1, while `I64_MIN>>63` gives -1.
 
+Character constants hold up to eight bytes, low byte first. For
+example, `'AB'` gives `0x4241` and `1<<('Z'-'A'+1)` selects 64 MiB.
+The packer reads HolyC escapes, doubled dollar signs and nested block
+comments. A line comment needs a newline because the kernel appends
+the rest of the statement after the expression.
+
+Use `sizeof(CRedSeaBoot)` for one 512-byte sector or `sizeof(U8 *)`
+for an eight-byte pointer. The packer knows the HolyC integer types,
+`Bool`, `F64` and the following records from `Kernel/KernelA.HH`.
+
+* `CBinFile`, `CMBRPrt`, `CMasterBoot` and `CRedSeaBoot`
+* `CFAT32Boot`, `CFAT32FileInfoSect`, `CFAT32DirEntry` and `CFAT32DirEntryLong`
+* `CDirEntry`, `CFile`, `CBlkDev` and `CDrv`
+
+Expressions that depend on a variable, function or member size still
+need the HolyC compiler.
+
 The packer recognizes `BLK_SIZE`, `BLK_SIZE_BITS`, `DVD_BLK_SIZE`,
 `MEM_PAG_SIZE`, `MEM_PAG_BITS`, the Adam, Seth, interrupt and default
 stack sizes, `STR_LEN`, `TRUE`, `FALSE`, `ON`, `OFF`, `NULL` and the
