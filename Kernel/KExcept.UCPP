@@ -60,7 +60,7 @@ static void ReportException(const CTask &task)
 extern "C" void PutExceptCpp(uint8_t catch_it)
 {
   auto &task = *CurrentTask();
-  if (SYS_RUN_LEVEL & RLF_ADAM_SERVER) {
+  if (SYS_RUN_LEVEL & RLF_COMPILER) {
     const uint64_t tag = task.except_ch;
     uint64_t callers[8];
     for (size_t i = 0; i < 8; i++)

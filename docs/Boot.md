@@ -74,11 +74,24 @@ build/Linux/TestBoot --distro-boot-reference qemu-system-x86_64 \
 ## Boot from StartOS
 
 The production kernel looks for `::/StartOS.HC.Z` or `::/StartOS.HC` on
-the boot drive. When present, the script runs in Adam's task. An error in
-the script stops startup. The standard DVD and hard-drive images omit
+the boot drive. When present, the script runs in Adam's task. The
+standard DVD and hard-drive images omit
 this root file and use the native Adam startup sequence. The instrumented
 test kernel always starts native Adam so its file probes can read the
 standalone `StartOS.HC.Z` fixture.
+
+### Startup exceptions
+
+`make test-startos-exceptions` boots four small DVDs with the production
+kernel. A compiler error or a `Break` ends the script and lets Adam start
+serving jobs. For other exceptions, including a zero tag, the kernel
+restores raw output, turns off silent mode, closes any unfinished dollar
+command and prints the exception. Type `G;` at the debugger prompt to
+continue into Adam's server. The script does not resume.
+
+The test reads Adam's exception tag and checks the console flags and
+run level. None of these scripts reaches Home startup. The serial logs
+are under `build/invalid-startup-global/` and `build/startup-exceptions/`.
 
 ### Original Adam startup
 

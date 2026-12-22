@@ -307,6 +307,7 @@ static unsigned Weight(std::string_view target)
       {"test-sprite-text", 5},
       {"test-stack-grow-demo", 15},
       {"test-staff-mode", 15},
+      {"test-startos-exceptions", 20},
       {"test-startup-exec", 5},
       {"test-statement-diagnostics", 45},
       {"test-static-initializers", 40},

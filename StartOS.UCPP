@@ -18,12 +18,12 @@ static void StartOSHashInit()
 #include "Adam/Gr/GrGlbls.UHPP"
 #include "Compiler/CompilerA.UHPP"
 
-static bool StartOSFile()
+CExeResult StartOSFile()
 {
   auto *task=CurrentTask();
   auto *table=HashTableNew(1024,task->data_heap);
   if (!table)
-    return false;
+    return {};
   table->next=task->hash_table;
   task->hash_table=table;
   StartOSHashInit();
@@ -41,15 +41,7 @@ static bool StartOSFile()
                            sizeof(doldoc)};
   const CExeGlblAlias graphics{"gr", reinterpret_cast<uint8_t *>(&gr),
                                sizeof(gr), &docs};
-  const auto result=ExeFile("::/StartOS",0,&graphics);
-  if (!result.okay) {
-    SerialPutS("UnholyOS: Original StartOS.HC failed ");
-    SerialPutHex(result.exception);
-    SerialPutS("\r\n");
-    return false;
-  }
-  SerialPutS("UnholyOS: Original StartOS.HC returned\r\n");
-  return true;
+  return ExeFile("::/StartOS",0,&graphics);
 }
 #endif
 #include "Adam/Ctrls/CtrlsA.UHPP"
@@ -62,12 +54,6 @@ static bool StartOSFile()
 
 bool StartOS()
 {
-#ifndef UNHOLYOS_BOOT_TESTS
-  // KMain.HC executes StartOS on the boot volume. The test kernel reads
-  // its standalone StartOS.HC.Z fixture as data for the file probes.
-  if (FileFindCpp("::/StartOS.HC.Z",nullptr,FUF_JUST_FILES|FUF_Z_OR_NOT_Z))
-    return StartOSFile();
-#endif
   if (!MakeDoc()) {
     SerialPutS("UnholyOS: Could not register document definitions\r\n");
     return false;

@@ -14,6 +14,7 @@
 #include "TestTourPrograms.hpp"
 #include "TestSupplementalRuntime.hpp"
 #include "TestSupplementalDebugAdam.hpp"
+#include "TestStartOS.hpp"
 #include "TestSupplementalBMPView.hpp"
 #include "TestSpriteGames.hpp"
 #include "TestBoardGames.hpp"
@@ -985,11 +986,13 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     if (hard_drive)
       ChooseHDBoot(vm, dir);
     if (mode=="--invalid-startup-global") {
-      auto output=vm.WaitSerial(dir/"serial.log","UnholyOS: Original StartOS.HC failed");
+      const auto output=vm.Boot(dir/"serial.log");
       Check(output.find("Invalid bootstrap global alias")!=output.npos &&
             output.find("Except:Compiler:")!=output.npos &&
-            output.find(BOOT_MARKER)==output.npos,
+            output.find("TempleOS Debugger")==output.npos &&
+            output.find("Original StartOS.HC returned")==output.npos,
             "StartOS did not reject the mismatched graphics record");
+      CheckStartupServer(vm);
       vm.Quit();
       std::cout<<"Rejected a one-byte declaration for the shared graphics record\n";
       return 0;

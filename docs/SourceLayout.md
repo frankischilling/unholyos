@@ -11357,6 +11357,14 @@ reads the task and its screen geometry after both user terminals start.
 
 Following `Kernel/KMain.HC`, the production kernel calls `ExeFile` on
 `::/StartOS` when the boot volume supplies a plain or compressed script.
+`StartOS.UCPP::StartOSFile` returns the checked execution result to
+`KMainCpp`. The separate throw flag preserves a zero exception tag.
+`ExeRethrow` applies the `Compiler` and `Break` rules from
+`Compiler/CMain.HC::ExePutS`. For other exceptions, `KMainCpp` restores
+console output and calls `PutExcept` and `Dbg` before setting
+`RLf_ADAM_SERVER`. `Kernel/KExcept.UCPP` can print the symbolic report
+as soon as the compiler is ready.
+
 The original startup images use the same kernel as the standard images.
 Their `StartOS.HC` includes
 `Adam/MakeAdam.HC` and the Home startup sources. `StartOS.UCPP` creates an

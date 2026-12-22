@@ -247,6 +247,7 @@ static void PrintBootUsage(const char *program)
             << " --original-startup[-reference] qemu image.iso capture-dir\n"
             << " --original-startup-hd qemu image.img capture-dir\n"
             << " --invalid-startup-global qemu image.iso capture-dir\n"
+            << " --startup-exceptions qemu break.iso throw.iso zero.iso capture-dir\n"
             << " --original-kernel-project qemu seed.iso stock.iso capture-dir\n"
             << " --native-link qemu seed.iso [capture-dir]\n"
             << " --debug-distro qemu dvd.iso capture-dir\n"

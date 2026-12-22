@@ -87,6 +87,7 @@ static int TestTextProgram(int argc,char **argv,bool reference,const CTextProbe 
 
 #include "TestNativeKernelImage.hpp"
 #include "TestNativeRawCompiler.hpp"
+#include "TestStartOS.hpp"
 
 static int TestNativeLink(int argc,char **argv)
 {
@@ -173,13 +174,16 @@ static int TestNativeLink(int argc,char **argv)
 
 static bool IsNativeBuildMode(int argc,std::string_view mode)
 {
-  return ((argc==4 || argc==5) && mode=="--native-link") ||
+  return (argc==7 && mode=="--startup-exceptions") ||
+         ((argc==4 || argc==5) && mode=="--native-link") ||
          (argc==5 && (mode=="--native-kernel-image" || mode=="--native-raw-compiler" ||
                       mode=="--debug-distro"));
 }
 
 static int TestNativeBuild(int argc,char **argv,std::string_view mode)
 {
+  if (mode=="--startup-exceptions")
+    return TestStartupExceptions(argv);
   if (mode=="--debug-distro")
     return TestDebugDistro(argv);
   if (mode=="--native-kernel-image")
