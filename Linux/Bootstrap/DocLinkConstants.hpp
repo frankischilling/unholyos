@@ -146,6 +146,13 @@ struct CDocConstants
     }
   };
 
+  bool SameValue(const std::string &file,unsigned line,
+                 const std::string &other,unsigned other_line) const
+  {
+    const auto a=defines.find({file,line}),b=defines.find({other,other_line});
+    return a!=defines.end() && b!=defines.end() && a->second==b->second;
+  }
+
   bool Resolve(const std::string &name,std::string &file,unsigned &line) const
   {
     auto original=defines.find({file,line});
@@ -155,6 +162,7 @@ struct CDocConstants
     const auto base=file.substr(prefix.size(),file.size()-prefix.size()-3);
     // Shared declarations for these implementations live in subsystem headers.
     static const std::map<std::string,std::string> headers{
+        {"Kernel/KCfg","Kernel/KCfgImage"},
         {"Compiler/BackFA","Compiler/CompilerB"},
         {"Compiler/BackLib","Compiler/CompilerB"},
         {"Compiler/CInit","Compiler/CompilerA"},

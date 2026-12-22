@@ -249,7 +249,7 @@ static void VerifyDocLinks(const CFiles &dvd)
     }
   }
   auto constants=[&](const std::string &source,std::string_view prefix,
-                     const std::string &target,unsigned count) {
+                     const std::string &target,unsigned count,std::string_view skip={}) {
     std::istringstream input(text("Doc/Source/"+source+".HC"));
     std::string row;
     unsigned found=0;
@@ -259,7 +259,7 @@ static void VerifyDocLinks(const CFiles &dvd)
       std::istringstream fields(row);
       std::string directive,name;
       fields>>directive>>name;
-      if (!name.starts_with(prefix))
+      if (!name.starts_with(prefix) || name==skip)
         continue;
       auto *file=lookup(name);
       Require(file && std::string_view(file).starts_with(target+","),
@@ -280,6 +280,11 @@ static void VerifyDocLinks(const CFiles &dvd)
   constants("Adam/DolDoc/DocMacro","SM_","Adam/DolDoc/DocMacro.UCPP",5);
   constants("Adam/God/GodSong","DUR_","Adam/God/GodSong.UCPP",7);
   constants("Adam/Ctrls/CtrlsA","VIEWANGLES_","Adam/Ctrls/CtrlsA.UCPP",4);
+  constants("Kernel/BlkDev/DskDirA","SK_","Kernel/BlkDev/DskDirA.UCPP",2);
+  constants("Kernel/KMathB","LIN_CONGRUE_","Kernel/KernelA.inc",2);
+  constants("Kernel/KCfg","CFG_","Kernel/KCfgImage.UHPP",11,"CFG_HELP");
+  Require(destination("CFG_HELP")=="Kernel/KCfg.HC,18",
+          "CFG_HELP shares its value with CFG_OPTIONS_NUM but has its own source");
   for (const char *miss:{"","DocPrin","DocPrint_","SettingsPUSH","regs","~",
                          "alignas","HOLYC_CPP","Char2ScanCodeH","MsSetCPp",".resume",
                          "RAND_ENTRY","RandI16H","HEAP_QUERY","HeapLogActive","DocLinkBaseName",

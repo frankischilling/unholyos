@@ -255,7 +255,7 @@ static void KernelFrames(const std::string &path,CNames &names)
 // GLOBAL only declares the name. Send the editor to the label or to the
 // macro call that emits it, even when GLOBAL follows the definition.
 static void NativeAssembly(const std::string &path,CNames &names,CNames &imports,
-                           CGuestCalls &guests,CNames &local)
+                           CGuestCalls &guests,CNames &local,CDocConstants &values)
 {
   std::ifstream in(path);
   if (!in)
@@ -291,9 +291,11 @@ static void NativeAssembly(const std::string &path,CNames &names,CNames &imports
       // SndMath aliases memory operands with %define. They have no
       // independent value outside the routine that sets up the registers.
       else if (!macro && token=="%define" && row.find('[')==row.npos &&
-               std::regex_search(row,match,define))
+               std::regex_search(row,match,define)) {
         constants.emplace_back(match[1].str(),line);
-      else if (!macro && token=="%undef" && std::regex_search(row,match,undef))
+        if (path=="Kernel/KernelA.inc")
+          values.Define(path,line,std::string_view(row).substr(match.position(1)+match.length(1)));
+      } else if (!macro && token=="%undef" && std::regex_search(row,match,undef))
         scoped.insert(match[1].str());
       continue;
     }
@@ -529,7 +531,7 @@ try {
     if (path=="Kernel/KernelA.inc")
       KernelFrames(path,names);
     if (path.ends_with(".asm") || path.ends_with(".inc")) {
-      NativeAssembly(path,names,imports,guests,assembly);
+      NativeAssembly(path,names,imports,guests,assembly,constants);
       continue;
     }
     if (!path.ends_with(".HC") && !path.ends_with(".HH"))
@@ -638,6 +640,16 @@ try {
     }
     if (link.file.ends_with(".HC") && constants.Resolve(name,link.file,link.line))
       continue;
+    // KMathB.asm takes the random sequence constants from KernelA.inc.
+    // Use only a unique file-wide definition with the same numeric value.
+    if (link.file=="Doc/Source/Kernel/KMathB.HC") {
+      const auto def=assembly.find(name);
+      if (def!=assembly.end() && !def->second.ambiguous &&
+          constants.SameValue(link.file,link.line,def->second.file,def->second.line)) {
+        link=def->second;
+        continue;
+      }
+    }
     // The guest adapter can raise a HolyC exception where the native
     // helper returns failure. Follow the exported wrapper's actual call.
     if (auto wrapper=names.find(name+"HC");wrapper!=names.end() && !wrapper->second.ambiguous) {

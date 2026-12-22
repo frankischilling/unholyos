@@ -11034,6 +11034,18 @@ does not start a new declaration. The linker names `kernel_exports` and
 `kernel_native_exports` open their table definitions in
 `Kernel/KLoadExports.UCPP`.
 
+Terry A. Davis's `Kernel/KCfg.HC` defines the ten configuration options
+and their count. Their `MN:` links open the enum in `Kernel/KCfgImage.UHPP`.
+`CFG_HELP` shares the value 10 with `CFG_OPTIONS_NUM` but has no entry
+in that enum, so it opens its own definition in `Kernel/KCfg.HC`.
+The directory sort keys `SK_NAME` and `SK_CLUS` open the enum beside
+`DirFilesSortKey` in `Kernel/BlkDev/DskDirA.UCPP`.
+
+`Kernel/KMathB.asm` uses `LIN_CONGRUE_A` and `LIN_CONGRUE_C` from
+`Kernel/KernelA.inc`. The index selects a file-wide NASM definition
+only when the name is unique and the value matches `Kernel/KMathB.HC`.
+An explicit link to the original HolyC file still opens that file.
+
 `make test-doldoc-help` extracts literal `FF:::/`, `FA:::/` and `PF:::/`
 targets from the DVD documents, sources and project files. It calls
 `Ed(link,EDF_BAIL)` in the guest. This lets the editor find escaped text
