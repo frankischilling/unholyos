@@ -144,11 +144,23 @@ static COptRhs OptDirectArg(const CIntermediateCode *code,uint32_t i,uint32_t op
   return {COptRhsKind::Memory,direct.disp,direct.base,direct.index,direct.shift,left};
 }
 
+// A folded operand can still need a load, e.g. MOVSX from a byte or
+// MOV of a full 64-bit immediate. It doesn't occupy a virtual stack slot.
+static bool OptLoadArg(const CIntermediateCode *code,uint32_t i,uint32_t op)
+{
+  if (code[i].code==IC_HOLYC_TYPECAST && code[i].left<i &&
+      OptRhsInt(code[code[i].left]))
+    i=code[i].left;
+  return code[i].code==IC_IMM_I64 || (code[i].code==IC_DEREF &&
+         OptDirectArg(code,i,op,true).kind!=COptRhsKind::Stack);
+}
+
 void OptPass5(CIntermediateCode *code,uint32_t count)
 {
   bool safe=true;
   for (uint32_t i=0;i<count;i++) {
     code[i].rhs={};
+    code[i].folded_arg=0;
     if ((code[i].code==IC_ASM && !code[i].asm_reg_safe) ||
         (ICExplicitProcessorState(code[i]) && code[i].code!=IC_GET_RAX))
       safe=false;
@@ -185,7 +197,14 @@ void OptPass5(CIntermediateCode *code,uint32_t count)
       continue;
     }
     node.rhs=OptDirectArg(code,node.right,i,false);
-    if (node.rhs.kind==COptRhsKind::Stack && !node.locked && !node.asm_distance)
-      node.rhs=OptDirectArg(code,node.left,i,true);
+    if (node.rhs.kind!=COptRhsKind::Stack || node.locked || node.asm_distance)
+      continue;
+    node.rhs=OptDirectArg(code,node.left,i,true);
+    if (node.rhs.kind==COptRhsKind::Stack) {
+      if (OptLoadArg(code,node.right,i))
+        node.folded_arg=2;
+      else if (left.code!=IC_DEREF && OptLoadArg(code,node.left,i))
+        node.folded_arg=1;
+    }
   }
 }

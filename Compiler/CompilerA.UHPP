@@ -803,6 +803,7 @@ struct CIntermediateCode
   bool asm_distance = false;
   bool subarray:1 = false;
   bool asm_reg_safe:1 = false;
+  uint8_t folded_arg:2 = 0; // MOV operand loaded separately from the binary instruction.
 };
 
 struct CICTraceSpan

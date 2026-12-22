@@ -21,6 +21,7 @@ PointerOrderProbe
 FloatPointerOrderProbe
 MixedPointerProbe
 IntegerPointerProbe
+FoldedCallProbe
 AddressFoldNativeProbe
 StackTempLiveProbe
 

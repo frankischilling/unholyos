@@ -8381,6 +8381,15 @@ This selection excludes comparison chains, assembly that can touch
 register locals, explicit processor state and addresses that need a
 computed base or index.
 
+Terry A. Davis's `Compiler/OptPass5.HC` removes a MOV even when the
+operator needs a separate instruction to load its operand. The indexed
+compiler records that operand in `folded_arg`. `OptPass6` leaves it out
+of the R9 count and `BackA.UCPP::ICFoldedInt` reads it after evaluating
+the other expression. This matters when a call changes a global read
+through a cast or writes R9 in inline assembly. `FoldedCallProbe.HC`
+checks the results and both register masks, including a nested call
+where the caller really does have a live R9 temporary.
+
 `Compiler/OptPass4.HC::OptIC4` uses displacement zero for a register
 pointer. In `Kernel/KDate.HC::Struct2Date` this includes the first
 byte of `CDateStruct`. A pointer stored in a frame slot needs its own

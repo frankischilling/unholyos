@@ -1019,6 +1019,41 @@ void IntBinary(CCodeOut &out, CICode op, bool uns)
   }
 }
 
+bool ICFoldedInt(CCodeOut &out,const CIntermediateCode *code,
+                 const CIntermediateCode &node,unsigned depth,unsigned slots)
+{
+  const bool left=node.folded_arg==1;
+  const auto index=left?node.left:node.right;
+  const auto &arg=code[index];
+  const bool cast=arg.code==IC_HOLYC_TYPECAST;
+  // OptPass5 removes the MOV. A call on the other side runs before the
+  // resulting read, even if it changes the variable being read.
+  if (!Emit(out,code,left?node.right:node.left,depth+1,slots))
+    return false;
+  const CStoreOperand src(out,code,cast?arg.left:index);
+  const bool reverse=left && !ICIsAddEct(node.code) && node.code!=IC_MUL;
+  if (src.ready) {
+    if (reverse)
+      out.LocalMove(1,0);
+    src.Load(out,reverse?0:1);
+    if (cast && src.node.code==IC_DEREF)
+      out.Extend(arg.type,reverse?0xC0:0xC9);
+  } else {
+    // An unresolved global may require a full address calculation.
+    out.PushReg(0);
+    if (!Emit(out,code,index,depth+1,slots+1))
+      return false;
+    if (!reverse)
+      out.LocalMove(1,0);
+    out.PopReg(reverse?1:0);
+  }
+  const bool uns=ICIsComparison(node.code)?
+      node.cmp_unsigned || IsUnsigned(code[node.left].type) || IsUnsigned(code[node.right].type):
+      IsUnsigned(node.type);
+  IntBinary(out,node.code,uns);
+  return !out.failed;
+}
+
 bool ICDirectLeft(CCodeOut &out,const CIntermediateCode *code,
                   const CIntermediateCode &node,const void *symbol,CIntermediateCode *branch)
 {
