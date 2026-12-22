@@ -49,7 +49,7 @@ PROCESSOR_SERVICES_PROBES := $(addprefix Linux/Fixtures/, \
 	RaxUpdateProbe.HC RaxMathProbe.HC RaxFrameProbe.HC RaxRegisterProbe.HC \
 	RegisterEntryProbe.HC RegisterCopyProbe.HC RecursiveCallProbe.HC RegisterImmediateProbe.HC \
 	GlobalIncDecProbe.HC GlobalImmediateProbe.HC RaxPointerProbe.HC HeapExhaustProbe.HC \
-	CollectionExhaustProbe.HC HashHeapProbe.HC PrintHeapProbe.HC)
+	CollectionExhaustProbe.HC HashHeapProbe.HC SourceHeapProbe.HC PrintHeapProbe.HC)
 PUBLIC_CALL_PROBE := Linux/Fixtures/PublicCallProbe.HC
 SCALAR_DEREF_PROBE := Linux/Fixtures/ScalarDerefProbe.HC
 AGGREGATE_SCALAR_PROBE := Linux/Fixtures/AggregateScalarProbe.HC

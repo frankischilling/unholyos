@@ -616,6 +616,7 @@ constexpr std::string_view print_heap_exceptions[]{
     "OutMem","OutMem","StrPrint","StrPrint","StrPrint","OutMem"};
 constexpr std::string_view hash_heap_exceptions[]{
     "OutMem","OutMem","OutMem","OutMem","OutMem","OutMem","OutMem","OutMem"};
+constexpr std::string_view source_heap_exceptions[]{"OutMem","OutMem"};
 constexpr std::string_view collection_exceptions[]{
     "OutMem","OutMem","OutMem","OutMem","OutMem","OutMem","OutMem",
     "OutMem","OutMem","OutMem","OutMem","OutMem"};
@@ -698,6 +699,8 @@ constexpr CTextProbe processor_services_probes[]{
      "Collection exhaustion FFF DONE\nPartial collections 7F DONE\n",collection_exceptions},
     {"hash-heap","/HashHeapProbe.HC","/HashHeapProbe.BIN.Z",
      "Hash heap ","DONE","Hash heap 3FFF DONE\n",hash_heap_exceptions},
+    {"source-heap","/SourceHeapProbe.HC","/SourceHeapProbe.BIN.Z",
+     "Source heap ","DONE","Source heap 3F DONE\n",source_heap_exceptions},
     {"print-heap","/PrintHeapProbe.HC","/PrintHeapProbe.BIN.Z",
      "Print heap ","DONE","Print heap 3FF DONE\n",print_heap_exceptions},
     {"memory-report", "/MemoryReportProbe.HC", "/MemoryReportProbe.BIN.Z",
@@ -839,6 +842,8 @@ constexpr CTextProbe processor_services_reference_probes[]{
      "Collection exhaustion FFF DONE\nPartial collections 7F DONE\n",collection_exceptions},
     {"hash-heap","/HashHeapProbe.HC","",
      "Hash heap ","DONE","Hash heap 3FFF DONE\n",hash_heap_exceptions},
+    {"source-heap","/SourceHeapProbe.HC","",
+     "Source heap ","DONE","Source heap 3F DONE\n",source_heap_exceptions},
     {"print-heap","/PrintHeapProbe.HC","",
      "Print heap ","DONE","Print heap 3FF DONE\n",print_heap_exceptions},
     {"memory-report", "/MemoryReportProbe.HC", "", "Memory report ", "DONE",

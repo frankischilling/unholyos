@@ -50,6 +50,7 @@ HeapLogProbe
 HeapExhaustProbe
 CollectionExhaustProbe
 HashHeapProbe
+SourceHeapProbe
 PrintHeapProbe
 MemoryReportProbe
 ODEImportProbe

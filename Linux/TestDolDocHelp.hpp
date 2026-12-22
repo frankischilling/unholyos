@@ -219,8 +219,15 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
     auto path=source.substr(0,source.find(','));
     if (path=="Kernel/KernelC.HH")
       path+=".Z";
-    verify_source(std::string("MN:")+entry.name,path);
+    const auto link=std::string("MN:")+entry.name;
+    verify_source(link,path);
+    if (path=="Doc/Source/Kernel/KHashB.HC.Z") {
+      verify_source(link+"Cpp","Kernel/KHashB.UCPP");
+      verify_source(link+"HC","Kernel/KUtils.asm");
+    }
   }
+  verify_source("MN:HashDefineLstAddHolyC","Kernel/KHashB.UCPP");
+  verify_source("MN:FramePtrAddHolyC","Kernel/KHashB.UCPP");
   test.vm.ResetDeadline(90s);
   test.enter_setup(R"(Ed("MN:Yield");)");
   test.wait_text("_extern _YIELD U0 Yield()");
@@ -544,6 +551,15 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("FF:::/Kernel/KernelC.HH,TaskWait(","Kernel/KernelC.HH.Z");
   verify_source("FF:::/Kernel/KernelC.UHPP,inline void PortNop(","Kernel/KernelC.UHPP");
   verify_source("MN:PortNopCpp","Kernel/KMisc.UCPP");
+  test.enter_setup(R"(Ed("MN:HashSrcFileSet");)");
+  test.wait_text("U0 HashSrcFileSet(CCmpCtrl *cc");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("MN:HashSrcFileSetCpp");)");
+  test.wait_text("void HashSrcFileSetCpp(const CCmpCtrl *cc");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("MN:HashSrcFileSetHC");)");
+  test.wait_text("HOLYC_CPP HashSrcFileSetHC,HashSrcFileSetCpp,3");
+  test.key("shift-esc");
   verify_source("MN:ICAssignCpp","Compiler/BackC.UCPP");
   verify_source("MN:ICAssignHC","Compiler/BackC.asm");
   for (const char *name:{"ICFPointer","ICFLoadPointer","ICFPointerAssign","ICFUpdate","ICFOpEquCpp"})
