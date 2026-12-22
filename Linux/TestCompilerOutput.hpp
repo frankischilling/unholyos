@@ -1720,7 +1720,7 @@ constexpr std::string_view storage_lifecycle_exceptions[]{"BlkDev", "Drv", "Drv"
 constexpr std::string_view drive_pair_exceptions[]{"Drv","Drv"};
 constexpr CTextProbe file_write_path_probe{
     "file-write-path", "/FileWritePathProbe.HC", "", "File write path ",
-    "File write path ", "File write path 7FF\n", {}, true};
+    "File write path ", "File write path FFFFFF\n", {}, true};
 constexpr std::string_view drive_path_exceptions[]{
     "Drv", "Drv", "Drv", "Drv", "Drv", "Drv", "Drv", "Drv", "Drv", "Drv"};
 constexpr CTextProbe drive_path_exception_probe{

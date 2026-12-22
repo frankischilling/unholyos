@@ -7458,20 +7458,29 @@ path and the decoder's bounds checks. The whole-file extent probe checks
 both errors and compressed document save, reopen, replacement and deletion
 on FAT32 and RAM RedSea.
 
-Native resident file reads, writes and drive cache removal serialize
-access to the resident entries in Adam's hash table. A disk read holds
-drive ownership until a resident entry has been published; after obtaining
-ownership, it checks the cache again. A disk write similarly retains
-ownership through the cache update. This preserves the reference's hash
-entry identity and alternate compressed-name lookup without allowing a
-failed disk write to replace or remove a resident entry. The lock protects
-these filesystem operations, not arbitrary direct hash-table edits by
-HolyC programs.
+Terry A. Davis's `Kernel/BlkDev/DskFile.HC` calls `AMAllocIdent` for
+resident files. Adam owns a copy of the whole heap allocation. The
+`HTT_FILE` entry records the logical byte count in `user_data1`.
+`FileRead` copies that many bytes on a cache hit and terminates the
+result. `FileWrite` uses `CompressBuf` for a compressed name, so Adam
+receives the finished archive. Replacing the payload preserves the
+hash entry and its use count. New entries use the same `HashGenericAdd`
+as other kernel callers.
+
+With a valid directory context, an invalid leaf name prints the filename
+error and returns zero. The cache update still runs. A failed directory
+change or a write-protection exception skips it. The native writers also
+leave the old entry intact when disk allocation fails.
+
+Reads, writes and drive cache removal serialize access to resident
+entries in Adam's hash table. A reader checks the cache again after
+acquiring the drive. Both readers and writers keep drive ownership
+through publication. Direct HolyC edits to the hash table bypass this lock.
 
 `FileFind` and `FileRead` report invalid RedSea and FAT32 names for the
 exact and alternate candidates they try. Parent searches keep the
-reference's candidate order. `FileRead` prints the recorded diagnostics
-after releasing the drive lock, before its final missing-file message.
+reference's candidate order. Each failed directory change or rejected
+leaf reports its own diagnostic before the final missing-file message.
 
 `DskFind.UCPP` passes the file and directory flags into one filesystem scan.
 `RedSeaFileFind` and `FAT32FileFind` hold the drive lock for that scan, as

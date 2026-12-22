@@ -428,6 +428,9 @@ extern "C" int64_t FramePtrSetCpp(const char *name,int64_t val,CTask *task);
 
 void HashDel(CHash *entry);
 extern "C" void HashDelCpp(CHash *entry);
+CHashGeneric *HashGenericAdd(const char *name,int64_t type,
+                             int64_t u0,int64_t u1,int64_t u2,
+                             CTask *task,bool holyc);
 extern "C" CHashGeneric *HashGenericAddCpp(const char *name,int64_t type,
                                            int64_t u0,int64_t u1,int64_t u2,
                                            CTask *task);

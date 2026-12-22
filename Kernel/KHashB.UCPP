@@ -170,9 +170,9 @@ extern "C" int64_t HashTablePurgeCpp(CHashTable *table)
   return count;
 }
 
-static CHashGeneric *HashGenericAdd(const char *name,int64_t type,
-                                    int64_t u0,int64_t u1,int64_t u2,
-                                    CTask *task,bool holyc)
+CHashGeneric *HashGenericAdd(const char *name,int64_t type,
+                             int64_t u0,int64_t u1,int64_t u2,
+                             CTask *task,bool holyc)
 {
   if (!task) task=CurrentTask();
   auto *res=reinterpret_cast<CHashGeneric *>(
