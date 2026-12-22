@@ -107,9 +107,7 @@ static CD3I32 *SpritePoints(const uint8_t *data, int64_t cnt, uint64_t x,
                            uint64_t y, uint64_t z)
 {
   size_t bytes = cnt * sizeof(CD3I32);
-  auto *p = reinterpret_cast<CD3I32 *>(MAlloc(bytes, CurrentTask()->data_heap));
-  if (!p)
-    return nullptr;
+  auto *p=reinterpret_cast<CD3I32 *>(MAllocOrThrowCpp(bytes));
   MemCpy(p, data, bytes);
   if (x || y || z)
     for (int64_t i = 0; i < cnt; i++) {
@@ -124,8 +122,6 @@ static void SpriteMesh(CDC &dc, const uint8_t *data, int64_t vertex_cnt,
                        int64_t tri_cnt, uint64_t x, uint64_t y, uint64_t z)
 {
   auto *p = SpritePoints(data, vertex_cnt, x, y, z);
-  if (!p)
-    return;
   Gr3MeshCpp(&dc, vertex_cnt, p, tri_cnt,
              reinterpret_cast<const CMeshTri *>(data + vertex_cnt * sizeof(*p)));
   Free(p);
@@ -282,15 +278,16 @@ bool Sprite3(CDC &dc, int64_t x0, int64_t y0, int64_t z0, const uint8_t *elems,
       int64_t x1 = x + pp.p.x1, y1 = y + pp.p.y1, z1 = z;
       auto *old_r = dc.r;
       Mat4x4MulXYZCpp(old_r, &x1, &y1, &z1);
-      int64_t r2[16], r[16];
-      Mat4x4IdentEquCpp(r2);
+      dc.flags|=DCF_TRANSFORMATION;
+      auto *r2=Mat4x4IdentNewCpp(nullptr);
       uint64_t angle = SpriteAngle(elem + offsetof(CSpritePtPtAng, angle));
       Mat4x4RotZCpp(r2, angle ^ (1ULL << 63));
       Mat4x4TranslationEquCpp(r2, x1, y1, z1);
-      dc.flags |= DCF_TRANSFORMATION;
-      DCMat4x4SetCpp(&dc, Mat4x4MulMat4x4EquCpp(r, old_r, r2));
+      DCMat4x4SetCpp(&dc,Mat4x4MulMat4x4NewCpp(old_r,r2,nullptr));
       GrRect3Cpp(&dc, 0, 0, 0, int64_t(pp.x2) - pp.p.x1,
                  int64_t(pp.y2) - pp.p.y1);
+      Free(dc.r);
+      Free(r2);
       DCMat4x4SetCpp(&dc, old_r);
       dc.flags = (dc.flags & ~DCF_TRANSFORMATION) | old_flags;
       break;
@@ -328,8 +325,6 @@ bool Sprite3(CDC &dc, int64_t x0, int64_t y0, int64_t z0, const uint8_t *elems,
       CSpriteNumU8s spline;
       __builtin_memcpy(&spline, elem, sizeof(spline));
       auto *p = SpritePoints(elem + sizeof(spline), spline.num, x, y, z);
-      if (!p)
-        break;
       if (type == SPT_BSPLINE2 || type == SPT_BSPLINE2_CLOSED)
         Gr2BSpline3Cpp(&dc, p, spline.num, type == SPT_BSPLINE2_CLOSED);
       else
@@ -340,14 +335,14 @@ bool Sprite3(CDC &dc, int64_t x0, int64_t y0, int64_t z0, const uint8_t *elems,
     case SPT_BITMAP: {
       CSpritePtWH pwh;
       __builtin_memcpy(&pwh, elem, sizeof(pwh));
-      CDC img;
-      MemSet(&img, 0, sizeof(img));
-      img.width = pwh.width;
-      img.width_internal = (pwh.width + 7) & ~7;
-      img.height = pwh.height;
-      img.body = const_cast<uint8_t *>(elem + sizeof(pwh));
-      img.dc_signature = DCS_SIGNATURE_VAL;
-      GrBlot3Cpp(&dc, pwh.p.x1 + x, pwh.p.y1 + y, z, &img);
+      auto *img=reinterpret_cast<CDC *>(CAllocOrThrowCpp(sizeof(CDC)));
+      img->width=pwh.width;
+      img->width_internal=(int64_t(pwh.width)+7)&~7;
+      img->height=pwh.height;
+      img->body=const_cast<uint8_t *>(elem+sizeof(pwh));
+      img->dc_signature=DCS_SIGNATURE_VAL;
+      GrBlot3Cpp(&dc,pwh.p.x1+x,pwh.p.y1+y,z,img);
+      Free(img);
       break;
     }
     case SPT_MESH: {
@@ -544,9 +539,7 @@ extern "C" uint8_t *SpriteInterpolateCpp(uint64_t t, const uint8_t *elems0,
   const auto size = SpriteSizeCpp(src);
   if (size <= 0)
     RaiseHolyC(GRAPHICS_EXCEPTION);
-  auto *res = MAlloc(size, CurrentTask()->data_heap);
-  if (!res)
-    return nullptr;
+  auto *res=MAllocOrThrowCpp(size);
   MemCpy(res, src, size);
 
   const auto *p0 = elems0, *p1 = elems1;

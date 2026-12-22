@@ -61,9 +61,8 @@ extern "C" int64_t *Mat4x4IdentEquCpp(int64_t *r)
 
 extern "C" int64_t *Mat4x4IdentNewCpp(CTask *mem_task)
 {
-  auto *r =
-      reinterpret_cast<int64_t *>(MAllocCpp(16 * sizeof(int64_t), mem_task));
-  return r ? Mat4x4IdentEquCpp(r) : nullptr;
+  auto *r=reinterpret_cast<int64_t *>(MAllocOrThrowCpp(16*sizeof(int64_t),mem_task));
+  return Mat4x4IdentEquCpp(r);
 }
 
 static uint64_t SqrI64(uint64_t value)
@@ -214,7 +213,10 @@ static CDC *DCAliasNew(CDC *dc,CTask *task,bool dedicated_page)
 
 extern "C" CDC *DCAliasCpp(CDC *dc,CTask *task)
 {
-  return DCAliasNew(dc,task,false);
+  auto *res=DCAliasNew(dc,task,false);
+  if (!res)
+    RaiseHolyC(0x6D654D74754FULL); // 'OutMem'
+  return res;
 }
 
 CDC *DCAliasForDraw(CDC *dc,CTask *task,bool &dedicated_page)
@@ -224,7 +226,7 @@ CDC *DCAliasForDraw(CDC *dc,CTask *task,bool &dedicated_page)
   if (task->code_heap==task->data_heap)
     res=DCAliasNew(dc,task,true);
   dedicated_page=res!=nullptr;
-  return res ? res : DCAliasCpp(dc,task);
+  return res ? res : DCAliasNew(dc,task,false);
 }
 
 extern "C" CDC *DCNewCpp(int64_t width, int64_t height, CTask *task,
@@ -235,9 +237,7 @@ extern "C" CDC *DCNewCpp(int64_t width, int64_t height, CTask *task,
     return nullptr;
   if (!task)
     task = CurrentTask();
-  auto *res = reinterpret_cast<CDC *>(CAllocCpp(sizeof(CDC), task));
-  if (!res)
-    return nullptr;
+  auto *res=reinterpret_cast<CDC *>(CAllocOrThrowCpp(sizeof(CDC),task));
   res->win_task = res->mem_task = task;
   res->width = width;
   res->width_internal = (width + 7) & ~7;
@@ -245,14 +245,10 @@ extern "C" CDC *DCNewCpp(int64_t width, int64_t height, CTask *task,
   if (null_bitmap)
     res->flags |= DCF_DONT_DRAW;
   else
-    res->body = CAllocCpp(DCBodySize(res), task);
-  res->r = reinterpret_cast<int64_t *>(MAllocCpp(16 * sizeof(int64_t), task));
-  res->dc_signature = DCS_SIGNATURE_VAL;
-  if (!res->r || (!null_bitmap && !res->body)) {
-    DCDelCpp(res);
-    return nullptr;
-  }
+    res->body=CAllocOrThrowCpp(DCBodySize(res),task);
+  res->r=reinterpret_cast<int64_t *>(MAllocOrThrowCpp(16*sizeof(int64_t),task));
   DCRstCpp(res);
+  res->dc_signature=DCS_SIGNATURE_VAL;
   return res;
 }
 
@@ -296,7 +292,7 @@ extern "C" int32_t *DCDepthBufAllocCpp(CDC *dc)
 {
   Free(dc->depth_buf);
   dc->depth_buf = reinterpret_cast<int32_t *>(
-      MAllocCpp(DCBodySize(dc) * sizeof(int32_t), dc->mem_task));
+      MAllocOrThrowCpp(DCBodySize(dc)*sizeof(int32_t),dc->mem_task));
   return DCDepthBufRstCpp(dc);
 }
 
@@ -306,24 +302,18 @@ extern "C" CDC *DCCopyCpp(CDC *dc, CTask *task)
     return nullptr;
   if (dc->dc_signature != DCS_SIGNATURE_VAL)
     RaiseHolyC(GRAPHICS_EXCEPTION);
-  auto *res = reinterpret_cast<CDC *>(MAllocIdentCpp(dc, task));
-  if (!res)
-    return nullptr;
-  auto *r = Mat4x4NewCpp(dc->r, task);
-  auto *body = MAllocIdentCpp(dc->body, task);
-  auto *depth =
-      reinterpret_cast<int32_t *>(MAllocIdentCpp(dc->depth_buf, task));
-  if (!r || (dc->body && !body) || (dc->depth_buf && !depth)) {
-    Free(r);
-    Free(body);
-    Free(depth);
-    Free(res);
-    return nullptr;
-  }
-  DCMat4x4SetCpp(res, r);
-  res->mem_task = task;
-  res->body = body;
-  res->depth_buf = depth;
+  // Null bitmaps and absent depth buffers need no allocation.
+  auto copy=[task](const void *src) {
+    auto *dst=MAllocIdentCpp(src,task);
+    if (src && !dst)
+      RaiseHolyC(0x6D654D74754FULL); // 'OutMem'
+    return dst;
+  };
+  auto *res=reinterpret_cast<CDC *>(copy(dc));
+  DCMat4x4SetCpp(res,Mat4x4NewCpp(dc->r,task));
+  res->mem_task=task;
+  res->body=copy(dc->body);
+  res->depth_buf=reinterpret_cast<int32_t *>(copy(dc->depth_buf));
   return res;
 }
 
@@ -532,8 +522,10 @@ static CDC *DCLoad(const uint8_t *src, size_t available, int64_t *_size,
   }
 
   res->body = MAllocCpp(body_size + compressed, task);
-  res->r = Mat4x4IdentNewCpp(task);
+  // The checked file decoder frees partial input on failure.
+  res->r=reinterpret_cast<int64_t *>(MAllocCpp(16*sizeof(int64_t),task));
   if (res->body && res->r) {
+    Mat4x4IdentEquCpp(res->r);
     bool okay = true;
     if (compressed) {
       auto *ctrl = arc.compression_type != CT_NONE
@@ -623,11 +615,7 @@ extern "C" CDC *DCScrnCaptureCpp(uint8_t include_zoom,CTask *task)
     return nullptr;
   dc->flags&=~DCF_SCRN_BITMAP;
   int64_t size=dc->width_internal*dc->height;
-  uint8_t *dst=MAllocCpp(size,task);
-  if (!dst) {
-    DCDelCpp(dc);
-    return nullptr;
-  }
+  uint8_t *dst=MAllocOrThrowCpp(size,task);
   GrBitMap4ToBitMap8(dst,dc->body,size>>1,COLOR_INVALID);
   Free(dc->body);
   dc->body=dst;

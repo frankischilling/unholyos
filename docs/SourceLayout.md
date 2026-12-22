@@ -2245,6 +2245,14 @@ pointer, palette hook and function addresses. Each new context exposes
 the HolyC entries for `DCTransform` and `DCLighting`, including those
 created for screen buffers, pen brushes and window drawing callbacks.
 
+`DCNew`, `DCAlias`, `DCCopy`, `DCDepthBufAlloc` and `DCScrnCapture`
+raise `OutMem` on allocation failure. As in Terry A. Davis's
+`Adam/Gr/GrDC.HC`, a context with no bitmap or depth buffer can still
+be copied. `DCCopy(NULL)` returns `NULL`. The matrix constructors in
+`GrDC.UCPP` and `GrMath.UCPP` use the same throwing allocator for both
+the current task and an explicit destination heap. The window manager
+can still retry a dedicated-page alias on the ordinary heap.
+
 `DCMat4x4Set` uses `GrDC.asm` to keep the square root and its multiplication
 by 65536 on the x87 stack through truncation. `DCLighting` also takes
 the square root directly from the signed integer sum of squares.
@@ -4544,9 +4552,25 @@ and open and closed B-splines to the existing 3D draw calls. The
 from the device context, the negated angle, and the transformed
 origin. Restoring the original matrix through `DCMat4x4Set` also
 recalculates the pen scale, as in the reference.
-The native raster path keeps both temporary rectangle matrices on the
-stack, reads packed polyline points without an aligned-pointer cast, and
-skips the coordinate adjustment pass when the sprite has no offset.
+Both rectangle matrices live on the task heap during the transform
+callback. A bitmap element allocates only the temporary `CDC` header
+and borrows its pixels from the sprite. The raster path reads packed
+polyline points without an aligned-pointer cast and skips the coordinate
+adjustment pass when the sprite has no offset.
+
+The spline and mesh cases allocate their vertex copies before drawing.
+Like `SpriteInterpolate`, they raise `OutMem` if that allocation fails.
+The exception leaves the drawing state at the point of failure. For
+example, a shiftable mesh has already added its translation to the
+context when the vertex allocation fails. `make test-sprite-native`
+runs [SpriteHeapProbe.HC](../Linux/Fixtures/SpriteHeapProbe.HC) with
+an empty block pool, then checks live heap usage during bitmap and
+rectangle callbacks and verifies that both draws free their allocations.
+The TempleOS V5.03 DVD and the rewritten guest both printed
+`Sprite heap 3FFFFFF DONE` for the 23 allocation failures, two callback
+checks and one copy without a bitmap. The native serial trace records
+the caught exceptions. As in `Kernel/Mem/MAllocFree.HC`, these failures
+skip `AdamLog`, which would need to allocate from the exhausted heap.
 
 `GrBitMap.UCPP`, `GrPrimatives.UCPP`, and `GrComposites.UCPP` provide the
 graphics text routines used by `SPT_TEXT`, `SPT_TEXT_BOX`, and
