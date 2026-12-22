@@ -332,8 +332,9 @@ Linux/make_tosz
   It checks the initial bytes, the first match after an edit, and the
   Shift and Ctrl table boundaries. The boot test checks the source links
   for 15 keyboard and mouse routines, seven globals and the five tables.
-  These checks cover translation and the guest interface. They leave
-  controller timing and hardware recovery open.
+  The [PS/2 timing checks](PS2.md) cover the flush interval and read
+  timeout with HPET, plus simulated counter wrap with and without HPET.
+  Recovery on physical hardware remains open.
 
 - In Terry A. Davis's `Kernel/SerialDev/Mouse.HC`, `MsUpdate` stores the
   low byte of each button argument. `LBEqu` then sets or clears one bit of

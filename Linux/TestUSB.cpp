@@ -10,6 +10,27 @@
 
 static void TestPS2()
 {
+  static uint64_t hpet,tsc;
+  auto timer=[] {return hpet;};
+  auto cycles=[] {return tsc;};
+  for (bool flush:{false,true}) {
+    hpet=UINT64_MAX-7;
+    tsc=0;
+    const CKbdWait primary(1001,8000,timer,cycles,flush);
+    tsc+=10000;
+    hpet+=flush?30:125;
+    assert(primary.Pending());
+    hpet++;
+    assert(!primary.Pending());
+    tsc=UINT64_MAX-7;
+    const CKbdWait fallback(0,8000,timer,cycles,flush);
+    hpet+=10000;
+    tsc+=flush?239:999;
+    assert(fallback.Pending());
+    tsc++;
+    assert(!fallback.Pending());
+  }
+
   unsigned attempts=0,flushes=0;
   assert(KbdMsRetry([&](uint8_t &ack) {
     ++attempts;

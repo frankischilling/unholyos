@@ -50,6 +50,14 @@ interrupt. The caller of `KbdMsCmdAck(...)` removes the count and all
 arguments. Each command gets up to five attempts, including when the
 preceding command needed retries.
 
+`KbdCmdSend` and `KbdCmdRead` wait up to 125 ms. `KbdCmdFlush` reads
+the data port for 30 ms. The controller uses HPET when available, as
+`Kernel/KMisc.HC::tS` does. Without HPET, the native code measures
+elapsed time with the timestamp counter. The PIT used by the original
+`tS` needs interrupts to count full periods, and controller setup can
+run with interrupts masked. Packet timestamps still use the timestamp
+counter on both paths.
+
 `Mouse.HC::MsHardPktRead` stages bytes even if the driver has yet to
 install. The IRQ handler checks installation before calling it.
 `MsHardGetType` sets the wheel flag for ID 3 and the extra button flag
@@ -151,6 +159,16 @@ The second reads a mouse byte, checks the LED reply, sends empty and
 multi-command lists and catches a read timeout. Both check stack cleanup
 and the interrupt flag. The expected lines are `Mouse ports 7F DONE`
 and `Port commands 7F DONE`.
+
+`make test-mouse-state` runs [KeyboardTimerProbe.HC](../Linux/Fixtures/KeyboardTimerProbe.HC)
+on a single CPU with HPET. It masks interrupts, disables the two PS/2
+ports and temporarily sets the recorded timestamp frequency to eight
+ticks per second. It checks the elapsed time for a flush and an empty
+read and checks the zero exception tag. The probe restores the frequency
+and controller settings before enabling interrupts again. Both the
+original DVD and UnholyOS printed `Controller clock 7 DONE` on QEMU
+8.2.2. The host test checks both clock sources across counter wrap and
+checks fractional tick rounding.
 
 This exercises emulated PS/2 devices. It does not cover physical
 keyboards, missing devices or concurrent resets.

@@ -34,16 +34,21 @@ static bool ready;
 static uint64_t KbdBuildSC(uint8_t raw_byte, uint8_t &last_raw_byte,
                            uint64_t last_sc,bool in_irq,bool dispatch);
 
+static CKbdWait KbdWait(bool flush=false)
+{
+  // The PIT cannot count full periods with interrupts masked during reset.
+  return {cnts.HPET_freq,uint64_t(cnts.time_stamp_freq),HPET,GetTSC,flush};
+}
+
 bool KbdCmdSend(uint16_t port, uint8_t value)
 {
-  auto start = GetTSC();
-  auto timeout = uint64_t(cnts.time_stamp_freq) / 8;
-  do {
+  const auto timeout=KbdWait();
+  while (timeout.Pending()) {
     if (!(InU8(KBD_CTRL) & 2)) {
       OutU8(port, value);
       return true;
     }
-  } while (GetTSC() - start < timeout);
+  }
   return false;
 }
 
@@ -55,9 +60,8 @@ extern "C" void KbdCmdSendCpp(int64_t port,uint8_t val)
 
 bool KbdCmdRead(uint8_t &value,CKbdReply source)
 {
-  auto start = GetTSC();
-  auto timeout = uint64_t(cnts.time_stamp_freq) / 8;
-  do {
+  const auto timeout=KbdWait();
+  while (timeout.Pending()) {
     auto status = InU8(KBD_CTRL);
     if (status & 1) {
       value = InU8(KBD_PORT);
@@ -69,7 +73,7 @@ bool KbdCmdRead(uint8_t &value,CKbdReply source)
       else
         KbdStageByte(value);
     }
-  } while (GetTSC() - start < timeout);
+  }
   return false;
 }
 
@@ -83,14 +87,9 @@ extern "C" int64_t KbdCmdReadCpp()
 
 extern "C" void KbdCmdFlush()
 {
-  if (auto freq = cnts.HPET_freq) {
-    const auto start = HPET();
-    const auto ticks = freq * 3 / 100;
-    while (HPET() - start < ticks)
-      InU8(KBD_PORT);
-  } else
-    for (unsigned i = 0; i < 30000; ++i)
-      InU8(KBD_PORT);
+  const auto timeout=KbdWait(true);
+  while (timeout.Pending())
+    InU8(KBD_PORT);
 }
 
 void KbdStageByte(uint8_t raw_byte)
@@ -115,10 +114,9 @@ void KbdStageByte(uint8_t raw_byte)
 static bool KbdKeyCmd(uint8_t value, bool report_ack = false)
 {
   for (unsigned retry = 0; retry < 3 && KbdCmdSend(KBD_PORT, value); ++retry) {
-    auto start = GetTSC();
-    auto timeout = uint64_t(cnts.time_stamp_freq) / 8;
+    const auto timeout=KbdWait();
     uint8_t reply;
-    while (GetTSC() - start < timeout && KbdCmdRead(reply,CKbdReply::Keyboard)) {
+    while (timeout.Pending() && KbdCmdRead(reply,CKbdReply::Keyboard)) {
       if (reply == 0xFA) {
         if (report_ack)
           KbdStageByte(reply);

@@ -4,6 +4,24 @@
 struct CTask;
 bool KbdTableLinks(CTask &task);
 
+// Keyboard.HC waits 1/8 second per command and 3/100 second per flush.
+// Round up so a fractional tick cannot shorten the wait.
+struct CKbdWait
+{
+  uint64_t (*clock)();
+  uint64_t start,ticks;
+
+  CKbdWait(uint64_t hpet_freq,uint64_t tsc_freq,uint64_t (*hpet)(),
+           uint64_t (*tsc)(),bool flush=false)
+    :clock(hpet_freq?hpet:tsc),start(clock())
+  {
+    const auto freq=hpet_freq?hpet_freq:tsc_freq;
+    ticks=flush?(freq*3+99)/100:(freq+7)/8;
+  }
+
+  bool Pending() const {return clock()-start<ticks;}
+};
+
 // Keyboard.HC::KbdMsCmdAck flushes only when a send or read times out.
 template<class Command,class Flush>
 bool KbdMsRetry(Command command,Flush flush)
