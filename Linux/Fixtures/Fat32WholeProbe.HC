@@ -22,6 +22,55 @@ Bool FatFragmentBytes(U8 *buf,I64 size,Bool swap)
   return TRUE;
 }
 
+// ClusBlkRead still calls ClusNumNext after reading the last data block.
+// Only the sector selection matters once the requested bytes are complete.
+I64 FatLastLink(CDrv *dv)
+{
+  U32 ends[6],*fat=dv->cur_fat_blk;
+  I64 bits=0,i,size,attr,saved=fat[7],flags=dv->bd->flags;
+  U8 *buf,*last=MAlloc(BLK_SIZE);
+  U0 (*invalidate)(CDrv *drive);
+  U0 (*select)(CDrv *drive,I64 cluster,I64 selector);
+  invalidate=&DskCacheInvalidate2;
+  select=&DrvFATBlkSet;
+  ends[0]=0;
+  ends[1]=1;
+  ends[2]=7;
+  ends[3]=12;
+  ends[4]=0x0FFFFFF7;
+  ends[5]=0x10000009;
+  for (i=0;i<6;i++) {
+    fat[7]=ends[i];
+    buf=FAT32FileRead(dv,"/","FRAG.BIN",&size,&attr);
+    if (FatFragmentBytes(buf,size,FALSE) && attr==0x20 &&
+        !dv->cur_fat_blk_num && fat[7]==ends[i] && !dv->fat_blk_dirty)
+      bits|=1<<i;
+    Free(buf);
+  }
+  fat[7]=saved;
+
+  // Redirect only the in-memory link. Cluster 128 starts a new FAT sector.
+  if (blkdev.cache_base && BlkRead(dv,last,Clus2Blk(dv,128),1)) {
+    (*invalidate)(dv);
+    dv->bd->flags|=BDF_READ_CACHE;
+    fat[12]=128;
+    buf=FileRead("C:/FRAG.BIN",&size,&attr);
+    if (buf && size==2501 && !buf[size] && !MemCmp(buf+2048,last,453) &&
+        !MemCmp(buf+2502,last+454,58) && dv->cur_fat_blk_num==1 &&
+        !fat[0] && !dv->fat_blk_dirty) bits|=64;
+    if (blkdev.cache_ctrl->last_lru->dv==dv &&
+        blkdev.cache_ctrl->last_lru->blk==dv->fat1+1 &&
+        blkdev.cache_ctrl->last_lru->last_lru->blk==Clus2Blk(dv,128))
+      bits|=128;
+    Free(buf);
+    (*invalidate)(dv);
+    dv->bd->flags=flags;
+    (*select)(dv,2,3);
+  }
+  Free(last);
+  return bits;
+}
+
 U0 Fat32WholeProbe()
 {
   I64 res=0,size,attr;
@@ -98,6 +147,7 @@ U0 Fat32WholeProbe()
       fat[7]>=0x0FFFFFF8 && !dv->owning_task && !dv->bd->owning_task)
     res|=2048;
   Free(buf);
+  res|=FatLastLink(dv)<<20;
   if (FAT32FileFind(dv,2,"FRAG.BIN",&de,FUF_JUST_FILES) &&
       !de.full_name && !de.next && !de.parent && !de.sub &&
       de.clus==5 && de.size==2501 && !StrCmp(de.name,"FRAG.BIN"))

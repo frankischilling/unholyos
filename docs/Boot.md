@@ -698,10 +698,12 @@ the ATA disk automatically, so the reference wrapper called
 executed the unchanged source through `ExePutS` from a GDB-restored
 guest allocation. The image hash remained unchanged after both runs.
 
-The native-only `Fat32RejectProbe.HC` checks cycle, reserved/free-link,
-and short-chain rejection. It catches `BlkDev` on replacement, file write,
+The native-only `Fat32RejectProbe.HC` rejects cycles, short chains
+and required links to free, reserved or bad clusters. The 100 bytes of
+`BAD.BIN` fit in the first cluster, so its unused link to 1 does not
+prevent the read. The probe catches `BlkDev` on replacement, file write,
 deletion and directory creation. It checks that the original file survives
-and the new directory is absent. It reports `FAT32 reject probe 1F` on the valid volume and
+and the new directory is absent. It reports `FAT32 reject probe 3F` on the valid volume and
 `FAT32 invalid geometry rejected` on the invalid volume. These malformed
 cases are intentionally not run through the pinned reader. The focused
 and full-suite commands use generated images and QEMU snapshots:

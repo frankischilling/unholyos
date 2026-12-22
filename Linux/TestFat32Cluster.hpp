@@ -4,7 +4,7 @@ constexpr std::string_view fat_reject_exceptions[]{"BlkDev"};
 constexpr std::string_view fat_reject_writes[]{"BlkDev","BlkDev","BlkDev","BlkDev"};
 constexpr CTextProbe fat_reject_probe{
     "fat32-reject","/Fat32RejectProbe.HC","","FAT32 reject probe ","1F",
-    "Del FRAG.BIN\nMake Directory:C:/NEW\nFAT32 reject probe 1F\n",fat_reject_writes};
+    "Del FRAG.BIN\nMake Directory:C:/NEW\nFAT32 reject probe 3F\n",fat_reject_writes};
 constexpr std::string_view fat_whole_exceptions[]{"FUF","FUF"};
 constexpr std::string_view fat_walk_exceptions[]{"BlkDev","Drv","Drv"};
 constexpr std::string_view fat_chain_exceptions[]{"BlkDev","BlkDev","BlkDev"};
@@ -28,14 +28,14 @@ constexpr CTextProbe drive_init_probes[]{
 constexpr std::string_view fat_retry_exceptions[]{"Drv","Drv","Drv","Drv","Drv","Drv","Drv"};
 constexpr CTextProbe fat_retry_probe{
     "fat32-run-retry","/Fat32RunRetryProbe.HC","","FAT32 run retry ","DONE",
-    "FAT32 run retry 7FFFFF 256 256 DONE\n",fat_retry_exceptions,true};
+    "FAT32 run retry 7FFFFF 256 256 128 DONE\n",fat_retry_exceptions,true};
 constexpr CTextProbe fat_cluster_probes[]{
     {"fat-entries", "/FATEntryProbe.HC", "", "FAT entries ",
      "DONE", "FAT entries 3FF DONE\n", {}, true},
     {"fat-records", "/FATRecordProbe.HC", "", "FAT records ",
      "DONE", "FAT records 3FF DONE\n", {}, true},
     {"fat32-whole", "/Fat32WholeProbe.HC", "", "FAT32 whole reads ",
-     "DONE", "FAT32 whole reads FFFFF DONE\n", fat_whole_exceptions},
+     "DONE", "FAT32 whole reads FFFFFFF DONE\n", fat_whole_exceptions},
     {"dir-lookup", "/DirLookupProbe.HC", "", "Directory lookups ",
      "DONE", "Directory lookups FF DONE\n", {}, true},
     {"directory-chain", "/DirChainProbe.HC", "", "Directory chain ",

@@ -60,7 +60,8 @@ I64 RunRetryWrite(CFile *f,U8 *src,U8 *old,U8 *out,I64 index)
 I64 RunCacheReads(CFile *f,U8 *src,U8 *cached,U8 *out,Bool whole)
 {
   CDrv *dv=f->dv;
-  I64 mask,i,blk=Clus2Blk(dv,f->de.clus),last,passed=0,size;
+  I64 mask,i,blk=Clus2Blk(dv,f->de.clus),last,passed=0,size,sector,prev;
+  I64 blocks=(f->de.size+BLK_SIZE-1)/BLK_SIZE;
   U8 *expected,*data;
   Bool okay;
   U0 (*add)(CDrv *drive,U8 *data,I64 block,I64 count);
@@ -69,17 +70,27 @@ I64 RunCacheReads(CFile *f,U8 *src,U8 *cached,U8 *out,Bool whole)
   invalidate=&DskCacheInvalidate2;
   for (i=0;i<8;i++) MemSet(cached+i*BLK_SIZE,0x81+i,BLK_SIZE);
   ClusNumNext(dv,f->de.clus);
-  for (mask=0;mask<256;mask++) {
+  for (mask=0;mask<(1<<blocks);mask++) {
     (*invalidate)(dv);
-    last=7;
-    for (i=0;i<8;i++)
+    // FileRead walks SUB in FAT sector zero before reading the file.
+    // A sector switch follows the data transfer of that cluster.
+    prev=0;
+    last=blk+blocks-1;
+    if (whole) last=-1;
+    for (i=0;i<blocks;i++) {
       if (mask&(1<<i))
         (*add)(dv,cached+i*BLK_SIZE,blk+i,1);
       else
-        last=i;
+        last=blk+i;
+      if (whole && ((i+1)%dv->spc==0 || i+1==blocks)) {
+        sector=(f->de.clus+i/dv->spc)/(BLK_SIZE/4);
+        if (sector!=prev) last=dv->fat1+sector;
+        prev=sector;
+      }
+    }
     if (whole) {
       data=FileRead(f->de.full_name,&size);
-      okay=data && size==8*BLK_SIZE && !data[size];
+      okay=data && size==f->de.size && !data[size] && MSize(data)>=blocks*BLK_SIZE+1;
     } else {
       f->clus=f->file_clus_num=-1;
       data=out;
@@ -88,14 +99,16 @@ I64 RunCacheReads(CFile *f,U8 *src,U8 *cached,U8 *out,Bool whole)
            f->clus==f->de.clus+3 && !MemCmp(f->clus_buf,data+6*BLK_SIZE,2*BLK_SIZE);
     }
     // With every data sector cached, the directory can be the last miss.
-    if (okay && ((whole && mask==255) ||
-        (blkdev.cache_ctrl->last_lru->dv==dv && blkdev.cache_ctrl->last_lru->blk==blk+last))) {
-      for (i=0;i<8;i++) {
+    if (okay && (last<0 ||
+        (blkdev.cache_ctrl->last_lru->dv==dv && blkdev.cache_ctrl->last_lru->blk==last))) {
+      for (i=0;i<blocks;i++) {
         expected=src;
         if (mask&(1<<i)) expected=cached;
+        // Check the bytes after the terminator in the last sector too.
+        if (whole && i==size/BLK_SIZE) data[size]=expected[size];
         if (MemCmp(data+i*BLK_SIZE,expected+i*BLK_SIZE,BLK_SIZE)) break;
       }
-      if (i==8) passed++;
+      if (i==blocks) passed++;
     }
     if (whole) Free(data);
   }
@@ -110,7 +123,7 @@ U0 Fat32RunRetryProbe()
   CDirContext *dirc;
   U8 *name="C:/SUB/Retry.BIN",*src=MAlloc(8*BLK_SIZE),*out=MAlloc(8*BLK_SIZE);
   U8 *next=MAlloc(8*BLK_SIZE);
-  I64 flags,i,j,c,bits=0,reads=0,whole=0,old_size=0;
+  I64 flags,i,j,c,bits=0,reads=0,whole=0,partial=0,old_size=0;
   U0 (*init)(I64 size_in_U8s);
   init=&DskCacheInit;
   if (!dv) {
@@ -161,8 +174,6 @@ U0 Fat32RunRetryProbe()
     reads=RunCacheReads(f,src,next,out,FALSE);
     whole=RunCacheReads(f,src,next,out,TRUE);
     bd->flags&=~BDF_READ_CACHE;
-    (*init)(old_size);
-    DirContextDel(dirc);
     // The FAT link is a U32, but the directory entry retains all 64 bits.
     f->clus=f->file_clus_num=-1;
     f->fblk_num=0;
@@ -171,6 +182,21 @@ U0 Fat32RunRetryProbe()
     bits|=RunRetryRead(f,src,out,0)<<20;
     f->de.clus=c;
     FClose(f);
+    f=FOpen(name,"w+");
+    if (f) {
+      f->de.size=6*BLK_SIZE+137;
+      FClose(f);
+      f=FOpen(name,"r");
+      if (f) {
+        bd->flags|=BDF_READ_CACHE;
+        if (f->de.size==6*BLK_SIZE+137)
+          partial=RunCacheReads(f,src,next,out,TRUE);
+        bd->flags&=~BDF_READ_CACHE;
+        FClose(f);
+      }
+    }
+    (*init)(old_size);
+    DirContextDel(dirc);
   }
 remove:
   Del(name,,,FALSE);
@@ -180,6 +206,6 @@ done:
   Free(next);
   Free(out);
   Free(src);
-  "FAT32 run retry %X %d %d DONE\n",bits,reads,whole;
+  "FAT32 run retry %X %d %d %d DONE\n",bits,reads,whole,partial;
 }
 Fat32RunRetryProbe;
