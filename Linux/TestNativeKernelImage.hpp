@@ -258,7 +258,7 @@ static int TestNativeKernelImage(char **argv)
     vm.Command(R"({"execute":"cont"})");
     vm.ResetDeadline(100s);
     test.cmd("DocClear(,1);");
-    test.cmd(R"(U8 *ram_cfg=MStrPrint("AA0x%X\n0x%X\n\n0\n\n",kernel_dvd,kernel_dvd_size>>9);)");
+    test.cmd(R"(U8 *ram_cfg=MStrPrint("AA0x%X\n0x%X/(offset(CRedSeaBoot.signature2)+sizeof(CRedSeaBoot.signature2))\n\n0\n\n",kernel_dvd,kernel_dvd_size);)");
     test.cmd(R"("RAM config %d DONE\n",NativeKernelConfigProbe(ram_cfg);)");
     test.wait_text("RAM config 1 DONE",1000);
     const auto serial=second/"serial.log";

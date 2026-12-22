@@ -5401,11 +5401,14 @@ and checks the final result against the destination field.
 
 `CKCfgInput::CharConst` follows the character loop in `Compiler/Lex.HC`.
 It keeps an unknown escape as two bytes and treats a pair of dollar
-signs as one. `CKCfgInput::SizeOf` reads pointer stars and optional
-parentheses as in `Compiler/PrsExp.HC::PrsSizeOf`. The packer uses the
-sizes from `Compiler/CInit.HC::internal_types_table` and the packed
-kernel records listed in [KernelConfiguration.md](KernelConfiguration.md).
-It can evaluate these sizes before the guest symbol table exists.
+signs as one. `CKCfgInput::Layout` follows `PrsSizeOf` and `PrsOffsetOf`
+in `Compiler/PrsExp.HC`. Each dot adds a member offset. A size query
+uses the last member's full extent, including any array dimensions.
+`Kernel/KCfgMembers.inc` takes these values from the packed C++ records
+so the host packer can resolve the [supported types](KernelConfiguration.md#compatibility-limits)
+before the guest symbol table exists. The `U0` marker `CDirEntry.start`
+uses the offset of the next field, `attr`, because C++ has no zero-byte
+integer type.
 
 `CKCfgInput::Integer` follows the operator order in `Compiler/CInit.HC`.
 It saves the middle value of a comparison chain in a local variable

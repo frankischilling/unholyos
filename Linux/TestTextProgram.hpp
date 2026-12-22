@@ -228,12 +228,16 @@ static int TestSizeOffset(int argc,char **argv,bool reference)
       {"size-offset","/SizeOffsetProbe.HC","","Size offset ",
        "DONE","Size offset FF DONE\n",{},true,"B:/SizeOffsetProbe.HC"},
       {"recorded-size","/RecordedSize.HC","","Recorded sizes ",
-       "DONE","Recorded sizes FF 28 0 DONE\n",{},true,"B:/RecordedSize.HC"}};
+       "DONE","Recorded sizes FF 28 0 DONE\n",{},true,"B:/RecordedSize.HC"},
+      {"config-layout","/ConfigLayout.HC","","Config layout ",
+       "DONE","Config layout 3F DONE\n",{},true,"B:/ConfigLayout.HC"}};
   const CModuleFile sources[]{
       {fs::absolute("Linux/Fixtures/SizeOffsetProbe.HC"),
        "SizeOffsetProbe.HC","size-offset-source"},
       {fs::absolute("Linux/Fixtures/RecordedSize.HC"),
-       "RecordedSize.HC","recorded-size-source"}};
+       "RecordedSize.HC","recorded-size-source"},
+      {fs::absolute("Linux/Fixtures/ConfigLayout.HC"),
+       "ConfigLayout.HC","config-layout-source"}};
   return TestTextProgram(argc,argv,reference,probes,
                          reference ? std::span<const CModuleFile>{sources} :
                                      std::span<const CModuleFile>{});

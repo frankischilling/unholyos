@@ -14,8 +14,8 @@ COMPILER_HEADERS := $(addprefix Compiler/,AdamSourceLinks.inc KernelSourceLinks.
 # object in the kernel or compiler map. Keep their sources on both media.
 BOOT_TOOL_SOURCES := Adam/Opt/Boot/BootDVD.asm Adam/Opt/Boot/BootEFI.asm Adam/Opt/Boot/BootEFI.UCPP \
 	$(wildcard Compiler/Native/*.UCPP Compiler/Native/*.UHPP Compiler/Native/*.asm)
-NATIVE_MAP_SOURCES := $(sort $(NATIVE_CODE) $(BOOT_TOOL_SOURCES) $(COMPILER_HEADERS) Kernel/KernelA.inc \
-	Kernel/KernelChar.inc Kernel/KLoadExports.inc Kernel/KLoadNativeExports.inc Adam/DolDoc/DocExports.inc \
+NATIVE_MAP_SOURCES := $(sort $(NATIVE_CODE) $(BOOT_TOOL_SOURCES) $(COMPILER_HEADERS) \
+	$(wildcard Kernel/*.inc) Adam/DolDoc/DocExports.inc \
 	$(patsubst ./%,%,$(wildcard $(addsuffix *.UHPP,$(sort $(dir $(NATIVE_CODE)))))))
 # Listing every source twice in the image command exceeds the shell's
 # argument limit on the probe DVD. Keep the same guest paths and order.
@@ -35,7 +35,7 @@ TEST_NATIVE_MAP_ARGS := $(subst $(KERNEL_MAP),$(TEST_KERNEL_MAP),$(NATIVE_MAP_AR
 
 COMPILER_TERMINAL_ISO := $(BUILD)/compiler-terminal-test.iso
 COMPILER_TERMINAL_EXTRA := $(addprefix Linux/Fixtures/,LexExpressionProbe.HC FixedArrayInitProbe.HC \
-	SourceDirectivesProbe.HC LexSavePointProbe.HC SizeOffsetProbe.HC RecordedSize.HC LexLiteralProbe.HC \
+	SourceDirectivesProbe.HC LexSavePointProbe.HC SizeOffsetProbe.HC RecordedSize.HC ConfigLayout.HC LexLiteralProbe.HC \
 	LexDocumentProbe.HC LexTailProbe.HC LexIndexProbe.HC LexTokenProbe.HC ZeroWidthDeclProbe.HC UnaryTypesProbe.HC \
 	ComputedScalarDerefProbe.HC CharMapProbe.HC)
 DSK_PRT_SOURCE_ISO := $(BUILD)/dsk-prt-source-test.iso
