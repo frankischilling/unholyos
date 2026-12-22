@@ -10563,11 +10563,16 @@ For example, `MenuNewSub` belongs to `Adam/Menu.HC` and now opens
 in the same source group as the HolyC declaration. Explicit anchors
 select the overload of `FMRebuildDoc` that updates the caller's document
 and the six-argument adapters for `DocTreeWriteJoin` and `DocTreeAppendJoin`.
+`ISO1FilesFind` opens the recursive directory search in
+`Kernel/BlkDev/FileSysISO.UCPP`. The other overload supplies the initial
+parent and depth.
 
 For numeric `#define` lines in archived implementations, the index checks
 the matching native file and header. It follows a unique integer constant
-or anonymous enum member only when the name and value agree. An expression
-such as a bit shift keeps the original link. The shared declarations in
+or anonymous enum member only when the name and value agree. This includes
+the three job results in `Kernel/Job.UCPP` and the `size_t` constants in
+`Kernel/StrPrint.UCPP`, `Kernel/KDbg.UCPP` and `Adam/Opt/Utils/FileBMP.UHPP`.
+An expression such as a bit shift keeps the original link. The shared declarations in
 `Compiler/CompilerB.UHPP` include the 23 `SLASH_OP_` encodings in the
 order used by `Compiler/BackLib.HC`. The nine `MODR_` values stay next
 to `ICModr1` in `Compiler/BackLib.UCPP`. Explicit file links still open
@@ -10579,6 +10584,11 @@ records the body in `Compiler/Lex.UCPP`. File links to `Kernel/KMain.HC`
 still open the original. An installed HolyC file keeps its own symbols,
 including classes such as `CMusicGlbls` in `Adam/ASnd.HC`. Explicit
 anchors take priority in the index.
+
+In `Kernel/Mem/MAllocFree.asm`, `_MSIZE`, `_MSIZE2` and `_MHEAP_CTRL`
+each start at a different `HEAP_QUERY` call. The symbol index and the
+kernel address map use those three lines. The live `MN:MSize2` link
+keeps its HolyC declaration in `Kernel/Mem/MAllocFree.HC`.
 
 In `Kernel/KMathB.asm`, each `RAND_ENTRY` emits two labels at one
 address. The symbol index and address map both point to the macro call.

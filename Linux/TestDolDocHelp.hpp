@@ -1011,6 +1011,18 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   for (const char *name:{"TaskFocusNext","TaskQueInsChild"})
     verify_source(std::string("MN:")+name,"Doc/Source/Kernel/Sched.HC.Z");
   verify_source("MN:MSize2","Doc/Source/Kernel/Mem/MAllocFree.HC.Z");
+  for (const char *name:{"_MSIZE","_MSIZE2","_MHEAP_CTRL"})
+    verify_source(std::string("MN:")+name,"Kernel/Mem/MAllocFree.asm");
+  for (const char *name:{"JOB_DONE","JOB_CONT","JOB_EXIT"})
+    verify_source(std::string("MN:")+name,"Kernel/Job.UCPP");
+  verify_source("MN:TMP_BUF_LEN","Kernel/StrPrint.UCPP");
+  verify_source("MN:SLOP","Kernel/StrPrint.UCPP");
+  verify_source("MN:STK_REP_LEN","Kernel/KDbg.UCPP");
+  verify_source("MN:BMP_COLORS_NUM","Adam/Opt/Utils/FileBMP.UHPP");
+  verify_source("MN:ISO1FilesFind","Kernel/BlkDev/FileSysISO.UCPP");
+  test.enter_setup(R"(Ed("MN:_MSIZE2");)");
+  test.wait_text("HEAP_QUERY _MSIZE2,CMemUsed_SIZE");
+  test.key("shift-esc");
   test.enter_setup(R"(Ed("MN:CAlloc");)");
   test.wait_text("U8 *CAlloc(I64 size,CTask *mem_task=NULL)");
   test.key("shift-esc");

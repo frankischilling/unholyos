@@ -28,7 +28,7 @@ static inline CAssemblyEntry AssemblyEntry(std::string_view row)
       "GR_POINT","GR_DEPTH_GUEST","AMATH_INVERSE","HYPERBOLIC",
       "CALL_HOLYC_CALLBACK","CALL_HOLYC_CHECKED","F64_BINOP","F64_UNOP",
       "F64_ROUND","F64_EXP","F64_LOG","ODE_SCALE","ODE_KARP","MEMSET",
-      "REP_IO","XCHG_HC","PUT_HEX"};
+      "REP_IO","XCHG_HC","PUT_HEX","HEAP_QUERY"};
   if (!global && std::find(std::begin(macros),std::end(macros),token)==std::end(macros))
     return {};
   const auto first=row.find_first_not_of(" \t",space);
