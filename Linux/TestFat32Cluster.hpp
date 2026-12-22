@@ -36,6 +36,9 @@ constexpr CTextProbe fat_retry_probe{
 constexpr CTextProbe fat_long_slot_probe{
     "fat32-long-slot","/Fat32LongSlotProbe.HC","","FAT32 long slots ","DONE",
     "FAT32 long slots 7FFF DONE\n",{},true};
+constexpr CTextProbe fat_dir_slot_probe{
+    "fat32-dir-slot","/Fat32DirSlotProbe.HC","","FAT32 directory slots ","DONE",
+    "FAT32 directory slots FFFF DONE\n",{},true};
 constexpr CTextProbe fat_cluster_probes[]{
     {"fat-entries", "/FATEntryProbe.HC", "", "FAT entries ",
      "DONE", "FAT entries 3FF DONE\n", {}, true},
@@ -50,6 +53,7 @@ constexpr CTextProbe fat_cluster_probes[]{
     fat_long_slot_probe,
     {"fat32-names", "/Fat32NamesProbe.HC", "", "FAT32 names ",
      "DONE", "FAT32 names 3FF DONE\n", {}, true},
+    fat_dir_slot_probe,
     {"fat32-walk", "/Fat32WalkProbe.HC", "", "FAT32 stream walk ",
      "DONE", "FAT32 stream walk FFFFF DONE\n", fat_walk_exceptions, true},
     {"fat32-buffer", "/Fat32BufferProbe.HC", "", "FAT32 stream buffer ",
