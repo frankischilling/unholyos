@@ -1596,7 +1596,7 @@ static bool LexStmt2BinFlags(CCmpState &state, uint8_t *&machine, CRawType &type
   const CCmpCaller caller{LexStmt2BinHC};
   if (PrsTopLevel(state,machine,type,cmp_flags,{PrsStmtHC,&caller}))
     return true;
-  if (!state.jit_exception && !cc.error_cnt) {
+  if (!state.jit_threw && !cc.error_cnt) {
     constexpr char parse_failure[] = "Compiler Parse Error at ";
     LexExceptReport(cc, state.parse_error ? state.parse_error : parse_failure);
     cc.error_cnt = 1;

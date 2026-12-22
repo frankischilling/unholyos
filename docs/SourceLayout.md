@@ -588,10 +588,20 @@ full aligned status word and its initial zero value, along with all
 publishes it once under `CMemLock`. The table uses Adam's heap. An
 unresolved or already-started module is rejected.
 The private `ExePutS` and `ExeFile` exports use the actual native
-bodies returning `CExeResult`, whose size is 24 bytes with fields at
-offsets 0, 8, and 16. The assembly dispatch preserves the hidden
+bodies returning `CExeResult`. The 24-byte record holds the value at
+offset 0, the exception tag at 8 and the `okay`, `parse_error` and
+`threw` flags at 16, 17 and 18. The assembly dispatch preserves the hidden
 return-storage argument. Their public HolyC adapters retain the
 reference's integer return convention.
+
+In Terry A. Davis's `Kernel/KExcept.HC`, the default tag for `throw`
+is zero. The native compiler records whether a call threw separately
+from the tag. A missing document branch and an empty document can both
+return zero without raising an exception. `Compiler/CMain.HC::ExePutS`
+and `Adam/DolDoc/DocTree.HC::ExeDoc` handle `Compiler` and `Break`
+locally. Other tags, including zero, reach the enclosing handler.
+`Linux/Fixtures/ZeroTagProbe.HC` checks this through `InStr`, an
+`AD:` link, direct and tree document execution and a nested `#exe` block.
 
 The HolyC entries for `ExePutS`, `ExePrint`, `ExeFile`, `RunFile` and
 their throwing variants in `Compiler/CMain.UCPP` use the linked parser.
@@ -3627,8 +3637,12 @@ entry and its children, leaving its siblings intact. The adapters in
 to HolyC. Menu files still use lexical includes.
 The kernel owns the menu records. `CMenu` and
 `CMenuEntry` keep the reference record layouts and `CTask.cur_menu`
-points to the top of the menu stack. Menu parse failures throw the
-`Compiler` exception. `LexExceptReport` follows the source-position report
+points to the top of the menu stack. A throw while evaluating a menu
+argument keeps its original tag, including zero. `MenuParseCpp` reports
+that a throw occurred and leaves the tag in `Fs->except_ch`.
+`ZeroTagProbe.HC` checks `MenuNew` and `MenuNewSub` and then parses a
+valid command. Menu syntax errors throw the `Compiler` exception.
+`LexExceptReport` follows the source-position report
 in `Compiler/CExcept.HC`. It prints the token, file link and source line,
 and passes the location to `FixSet` even during boot. `MenuNew` reports before
 freeing the lexer context and raises the exception after cleanup.
@@ -7516,6 +7530,13 @@ queue and pass trace flag, compile the expression with `COCCompile` and
 restore the caller's queue. A function pointer cast puts the pointer
 companion in `CMT_HASH_ENTRY`. When releasing that record, `COCDel` in
 `PrsLib.UCPP` finds the allocation base before calling `HashDel`.
+
+`LexExpression`, `LexExpressionI64` and `LexExpressionF64` call the
+generated code directly. As in `Compiler/PrsExp.HC`, a throw skips the
+following `Free` and reaches the caller's handler with its original
+frame and caller addresses. `Linux/Fixtures/LexThrowProbe.HC` compares
+`except_rbp` and `except_callers[0]` in two successive handlers for
+each evaluator, then evaluates another expression.
 
 `PrsClass` and `PrsFunJoin` in `Compiler/PrsStmt.UCPP` use the linked
 declaration routines from `Compiler/PrsVar.HC`. For fixed byte arrays

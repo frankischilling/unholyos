@@ -72,7 +72,7 @@ extern "C" CMenuEntry *MenuEntryFindCpp(CMenu *haystack_menu,
 extern "C" void MenuDelCpp(CMenu *m);
 
 static CMenu *MenuNew(const char *st, int64_t flags, CTask *task,
-                      const char *&error, uint64_t &exception)
+                      const char *&error, uint64_t &threw)
 {
   auto *fs = CurrentTask();
   if (!task)
@@ -92,8 +92,8 @@ static CMenu *MenuNew(const char *st, int64_t flags, CTask *task,
     return nullptr;
   }
   QueIns(*cc, *fs->last_cc);
-  bool okay=MenuParseCpp(*cc,task,&m->sub,error,exception,false);
-  if (!okay && !exception)
+  bool okay=MenuParseCpp(*cc,task,&m->sub,error,threw,false);
+  if (!okay && !threw)
     LexExceptReport(*cc, error);
   QueRem(*cc);
   CmpCtrlDelCpp(cc);
@@ -104,9 +104,9 @@ static CMenu *MenuNew(const char *st, int64_t flags, CTask *task,
   return m;
 }
 
-static void MenuExcept(const char *error, uint64_t exception)
+static void MenuExcept(const char *error, uint64_t threw)
 {
-  if (exception)
+  if (threw)
     RethrowHolyC();
   if (error)
     ThrowNativeCpp(COMPILER_ERROR, true, nullptr);
@@ -118,22 +118,22 @@ extern "C" CMenuEntry *MenuNewSubCpp(CCmpCtrl *cc,CTask *task)
 {
   CMenuEntry *entry=nullptr;
   const char *error=nullptr;
-  uint64_t exception=0;
-  if (MenuParseCpp(*cc,task?task:CurrentTask(),&entry,error,exception,true))
+  uint64_t threw=0;
+  if (MenuParseCpp(*cc,task?task:CurrentTask(),&entry,error,threw,true))
     return entry;
-  if (!exception)
+  if (!threw)
     LexExceptReport(*cc,error);
   MenuDelSub(entry);
-  MenuExcept(error,exception);
+  MenuExcept(error,threw);
   return nullptr;
 }
 
 extern "C" CMenu *MenuNewCpp(const char *st, int64_t flags, CTask *task)
 {
   const char *error = nullptr;
-  uint64_t exception = 0;
-  auto *m = MenuNew(st, flags, task, error, exception);
-  MenuExcept(error, exception);
+  uint64_t threw = 0;
+  auto *m = MenuNew(st, flags, task, error, threw);
+  MenuExcept(error, threw);
   return m;
 }
 
@@ -144,10 +144,10 @@ extern "C" CMenu *MenuFileCpp(const char *filename, int64_t flags, CTask *task)
   if (!st)
     return nullptr;
   const char *error = nullptr;
-  uint64_t exception = 0;
-  auto *m = MenuNew(st, flags, task, error, exception);
+  uint64_t threw = 0;
+  auto *m = MenuNew(st, flags, task, error, threw);
   Free(st);
-  MenuExcept(error, exception);
+  MenuExcept(error, threw);
   return m;
 }
 

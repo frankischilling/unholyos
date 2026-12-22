@@ -122,9 +122,9 @@ extern "C" char *LexExtStrCpp(CCmpCtrl &cc, int64_t *len, uint8_t lex_next)
   size_t size;
   auto *text=LexExtStr(state,size,lex_next);
   // Lex can fail while fetching the token after the last string.
-  if (state.jit_exception || cc.error_cnt!=errors) {
+  if (state.jit_threw || cc.error_cnt!=errors) {
     Free(text);
-    if (state.jit_exception)
+    if (state.jit_threw)
       RethrowHolyC();
     RaiseHolyC(COMPILER_ERROR);
   }

@@ -1043,12 +1043,8 @@ static uint64_t LexExpressionValue(CCmpCtrl &cc,int64_t *type)
   auto *code=LexExpression2BinCpp(cc,type);
   if (!code)
     return 0;
-  uint64_t value;
-  CCmpState state{cc};
-  auto okay=CmpCall(state,code,value);
+  auto value=CallHolyC0(code);
   Free(code);
-  if (!okay)
-    RaiseHolyC(state.jit_exception);
   return value;
 }
 

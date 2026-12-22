@@ -1293,7 +1293,7 @@ extern "C" int64_t LexCpp(CCmpCtrl &cc)
   state.linked_parser=true;
   auto error_cnt=cc.error_cnt;
   auto token=Lex(state);
-  if (state.jit_exception)
+  if (state.jit_threw)
     RethrowHolyC();
   if (cc.error_cnt!=error_cnt)
     RaiseHolyC(COMPILER_ERROR);

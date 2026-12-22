@@ -1273,8 +1273,20 @@ struct CExeResult
 {
   uint64_t value;
   int64_t exception;
-  bool okay, parse_error;
+  bool okay, parse_error, threw;
 };
+
+constexpr bool ExePutSCatches(int64_t tag)
+{
+  constexpr int64_t brk=0x6B61657242;
+  return tag==COMPILER_ERROR || tag==brk;
+}
+
+// A failed setup has no exception to propagate. A HolyC throw can have tag zero.
+constexpr bool ExeRethrow(const CExeResult &result)
+{
+  return result.threw && !ExePutSCatches(result.exception);
+}
 
 extern "C" bool ExeCmdLineRun(CCmpCtrl &cc,uint64_t &result,int64_t *exception,
                               bool lex_first);

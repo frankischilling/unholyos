@@ -944,14 +944,16 @@ static CExeResult ExeBuffer(const char *src,const char *filename,int64_t flags,
   }
   QueIns(*cc,*task->last_cc);
   CExeResult result{};
-  if (context)
+  if (context) {
     result.okay=ExeCmdLineCheckedRun(*cc,result.value,&result.exception,true,context);
-  else {
+    result.threw=!result.okay;
+  } else {
     CCmpState state{*cc};
     Lex(state);
     uint64_t value;
     result.okay=ExeCmdLine(state,value);
     result.exception=state.jit_exception;
+    result.threw=state.jit_threw;
     if (result.okay)
       result.value=value;
   }
@@ -1057,8 +1059,7 @@ static int64_t ExeSource(const char *src,const char *filename,int64_t flags,
     result=ExePutSBodyCpp(*cc,nullptr);
   else if (!CallHolyC2Checked(reinterpret_cast<uintptr_t>(ExePutSBodyHC),
                               reinterpret_cast<uintptr_t>(cc),0,&result)) {
-    constexpr int64_t brk=0x6B61657242;
-    bool caught=task->except_ch==COMPILER_ERROR || task->except_ch==brk;
+    bool caught=ExePutSCatches(task->except_ch);
     if (!caught && cc->htc.next==outer)
       RethrowHolyC();
     QueRem(*cc);
