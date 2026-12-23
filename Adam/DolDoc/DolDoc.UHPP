@@ -35,6 +35,18 @@ struct CDocReadContext
   const CDocReadContext *parent;
 };
 
+int64_t DocBinPtrRst(CDoc &doc,CDocEntry &entry,const CDocReadContext *context);
+
+struct CPlainParse
+{
+  CDocEntry &entry;
+  CHeapCtrl *heap;
+  CDoc &doc;
+  const CDocReadContext *context;
+  decltype(&DocBinPtrRst) reset_bin;
+  uint8_t *machine=nullptr;
+};
+
 class CDocLock
 {
 public:
@@ -140,7 +152,7 @@ extern "C" uint64_t DocTypeCpp(CDoc *doc, const char *name,
 extern "C" uint64_t TypeCpp(const char *name, int64_t trailing_new_lines);
 extern "C" char *Doc2PlainTextCpp(CDoc *doc, CDocEntryBase *entry);
 extern "C" CDocEntry *PrsDollarCmdCpp(CDoc *doc,const char *st);
-extern "C" bool PrsDollarCmdLinked(CDocEntry *entry,CHeapCtrl *heap,const char *text,size_t len);
+extern "C" bool PrsDollarCmdLinked(CPlainParse &p,const char *text,size_t len);
 CDocEntryBase *DocEntryNewBase(CDoc &doc,uint32_t type,uint64_t flags=0,
                                int32_t x=0,int32_t y=0,int32_t page_line_num=0);
 CDocEntryBase *DocEntryNewTag(CDoc &doc,const CDocEntryBase &entry,const char *tag);
@@ -319,7 +331,6 @@ inline void DocApplyFlag(uint64_t &flags, uint32_t &type, unsigned index, bool t
 CDocEntry *PrsDollarCmd(CDoc &doc, const char *text, const char *end,
                         const CDocReadContext *context);
 CDocBin *DocBinCopy(CDoc &doc, const CDocBin &source, const char *tag);
-int64_t DocBinPtrRst(CDoc &doc,CDocEntry &entry,const CDocReadContext *context);
 extern "C" int64_t DocBinPtrRstCpp(CDoc *doc,CDocEntry *doc_e);
 void DocBinsValidate(CDoc &doc);
 extern "C" void DocBinDel(CDoc *doc, CDocBin *bin);

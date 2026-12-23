@@ -6,6 +6,7 @@
 #include "KernelB.UHPP"
 
 struct CDocHexResult;
+struct CPlainParse;
 
 // Native C++ entries for the compiler imports in Kernel/Kernel.PRJ.
 struct CCompilerImports
@@ -18,7 +19,7 @@ struct CCompilerImports
   decltype(&::LexSourceInit) LexSourceInit;
   decltype(&::LexSourceDel) LexSourceDel;
   int64_t (*Lex)(CCmpState &state);
-  bool (*PrsDollarCmdLinked)(CDocEntry *,CHeapCtrl *,const char *,size_t);
+  bool (*PrsDollarCmdLinked)(CPlainParse &,const char *,size_t);
   decltype(&::MemberMetaDataCpp) MemberMetaDataCpp;
   decltype(&::AsmHashFind) AsmHashFind;
   decltype(&::CmpAsmHashNew) CmpAsmHashNew;

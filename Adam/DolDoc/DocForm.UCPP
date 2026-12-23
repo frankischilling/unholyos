@@ -368,12 +368,12 @@ extern "C" uint64_t DocFormCpp(uint8_t *d, const char *class_name,
     if (!format)
       continue;
     auto *base = DocPutS(*doc, format, StrLen(format));
-    if (!base || (base->Type() != DOCT_DATA && base->Type() != DOCT_LST &&
-                  base->Type() != DOCT_CHECK_BOX))
+    if (!base)
       continue;
     auto &entry = *reinterpret_cast<CDocEntry *>(base);
     auto *type = ml->member_class;
-    if (type && !type->ptr_stars_cnt) {
+    if ((base->Type()==DOCT_DATA || base->Type()==DOCT_LST ||
+         base->Type()==DOCT_CHECK_BOX) && type && !type->ptr_stars_cnt) {
       while (type->fwd_class)
         type = type->fwd_class;
       type -= type->ptr_stars_cnt;
@@ -382,6 +382,11 @@ extern "C" uint64_t DocFormCpp(uint8_t *d, const char *class_name,
           if (type->raw_type == RT_U8 && (base->de_flags & DOCEF_DFT_LEN)) {
             base->de_flags &= ~DOCEF_DFT_LEN;
             entry.len = ml->dim.total_cnt - bool(base->de_flags & DOCEF_HAS_TERMINATOR);
+            auto *tag = MAlloc(entry.len + base->min_col + 2, MemTaskHeap(doc->mem_task));
+            if (tag) {
+              Free(base->tag);
+              base->tag = reinterpret_cast<char *>(tag);
+            }
           }
         } else if (base->de_flags & DOCEF_DFT_RAW_TYPE) {
           base->de_flags &= ~DOCEF_DFT_RAW_TYPE;

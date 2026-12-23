@@ -4517,7 +4517,7 @@ the cursor advances to the next entry and keeps its column.
 In raw mode `DocPutS.UCPP` scans
 the source document into lines for output. `DocRead` enters the
 document's directory while it parses the file and restores the caller's
-directory afterward. `DocPlain.UCPP` and `DocBin.UCPP` resolve
+directory afterward. `DocPlainFlags.UCPP` and `DocBin.UCPP` resolve
 `DOCEF_BIN_PTR_LINK` by attachment number or tag. `DocBinFindNum` compares
 the full signed 64-bit argument with the unsigned 32-bit attachment number.
 `DocBinPtrRst` returns the destination number. Only a request without a
@@ -4527,8 +4527,11 @@ copy with the original use count. A missing target clears the entry's
 number. An empty link leaves it alone. In `DocRecalc.HC`, the sprite
 fallback tests `DOCEF_HAS_BIN` on the document itself. This is the
 `DOCF_FORM` bit, so a form can recover a missing pointer by number.
-A cyclic link produces
-an error entry. Saving preserves the `BP` reference and omits the
+The native `DocRead` rejects a recursive read. In that case the internal
+`DocBinPtrRst` returns -1 to stop parsing the command and clear its flags.
+This keeps the cycle out of `DocBinsValidate`. The HolyC entry point has
+no parent read context and keeps the reference number or zero result.
+Saving preserves the `BP` reference and omits the
 external binary from the appended data. `DocType` dispatches graphics
 files through `DocGR` and appends the requested trailing newlines.
 
@@ -6176,6 +6179,12 @@ the original cursor-column reset when it reaches the document head.
 Up and Down use the editor's line movement, including its handling of
 collapsed tree entries in the file picker.
 
+In `Adam/DolDoc/DocForm.HC::DocForm`, the last command in each member's
+format receives the member address and its `data` metadata. Only data
+fields, lists and checkboxes infer default lengths and raw types.
+`DocFormBindProbe.HC` opens a form, checks a button and hex editor
+alongside a byte array and a U16 field, then cancels the edit.
+
 `Compiler/RuntimeForms.inc` exposes the nine routines from Terry A. Davis's
 `Adam/DolDoc/DocForm.HC` and six from `Adam/DolDoc/DocPlain.HC`.
 `DocForm.asm` contains the HolyC form and menu entry points. The kernel
@@ -6196,8 +6205,19 @@ An attempt to parse before compiler binding or `DocInit` returns a
 can use the calling task's definitions. The lexer joins adjacent strings
 and the compiler evaluates each expression before reading the next
 argument. A thrown exception releases the generated code and returns
-an error entry. The kernel resolves binary links with the document's
-read context and formats lists after the parser returns.
+an error entry. The kernel formats lists after the parser returns.
+
+As in `Adam/DolDoc/DocPlain.HC::PrsDollarCmd`, the parser calls
+`DocBinPtrRst` as soon as it reads `BP`. The kernel supplies the function
+and the current read context in the per-call `CPlainParse` record.
+The kernel and compiler must agree on this internal calling convention.
+The HolyC arguments to `PrsDollarCmd` remain unchanged.
+
+Later expressions can inspect the copy. A later `BI` can change the
+entry's number without renumbering that copy. A failed lookup sets
+`DOCT_ERROR` and keeps the flags and strings. The parser still uses the
+original command to format subsequent fields. A syntax error clears the
+flags. `DocBinOrderProbe.HC` exercises both errors and both field orders.
 
 `DocPlainCallProbe.HC` checks token consumption, lookup counts and both
 editor commands. `DocPlainExpressionProbe.HC` checks the low bits of

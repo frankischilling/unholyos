@@ -1052,7 +1052,11 @@ static int TestDocRecalcEntries(int argc,char **argv,bool reference)
       {"doc-recalc-entries","/DocRecalcEntriesProbe.HC","","Doc recalc entries ","DONE",
        "Doc recalc entries 3F DONE\n",{},true,"B:/DocRecalcEntriesProbe.HC"},
       {"doc-bin-tag","/DocBinTagProbe.HC","","Doc bin tag ","DONE",
-       "Doc bin tag 1F DONE\n",{},true,"B:/DocBinTagProbe.HC"}};
+       "Doc bin tag 1F DONE\n",{},true,"B:/DocBinTagProbe.HC"},
+      {"doc-bin-order","/DocBinOrderProbe.HC","","Doc bin order ","DONE",
+       "Doc bin order FF DONE\n",{},true,"B:/DocBinOrderProbe.HC"},
+      {"doc-form-bind","/DocFormBindProbe.HC","","Form binding ","DONE",
+       "Form binding 7F DONE\n",{},true,"B:/DocFormBindProbe.HC"}};
   const CModuleFile sources[]{
       {fs::absolute("Linux/Fixtures/DocRecalcLibrary.HC"),
        "DocRecalcLibrary.HC","doc-library-source"},
@@ -1063,7 +1067,11 @@ static int TestDocRecalcEntries(int argc,char **argv,bool reference)
       {fs::absolute("Linux/Fixtures/DocRecalcEntriesProbe.HC"),
        "DocRecalcEntriesProbe.HC","doc-recalc-source"},
       {fs::absolute("Linux/Fixtures/DocBinTagProbe.HC"),
-       "DocBinTagProbe.HC","doc-bin-tag-source"}};
+       "DocBinTagProbe.HC","doc-bin-tag-source"},
+      {fs::absolute("Linux/Fixtures/DocBinOrderProbe.HC"),
+       "DocBinOrderProbe.HC","doc-bin-order-source"},
+      {fs::absolute("Linux/Fixtures/DocFormBindProbe.HC"),
+       "DocFormBindProbe.HC","doc-form-bind-source"}};
   return TestTextProgram(argc,argv,reference,probes,
                          reference ? std::span<const CModuleFile>{sources} :
                                      std::span<const CModuleFile>{});

@@ -28,13 +28,6 @@ extern "C" int64_t PrsDocFlagsCpp(CCmpCtrl *cc,uint64_t *de_flags,uint32_t *type
 }
 
 // Adam/DolDoc/DocPlain.HC::PrsDollarCmd by Terry A. Davis.
-struct CPlainParse
-{
-  CDocEntry &entry;
-  CHeapCtrl *heap;
-  uint8_t *machine=nullptr;
-};
-
 static int64_t DocExpression(CCmpCtrl &cc,CPlainParse &p,bool integer)
 {
   // LexExpression leaves F64 bits intact. LexExpressionI64 truncates them.
@@ -49,7 +42,7 @@ static int64_t DocExpression(CCmpCtrl &cc,CPlainParse &p,bool integer)
   return type==RT_F64?F64ToI64(value,0xC00):int64_t(value);
 }
 
-static bool DocArgString(CCmpCtrl &cc,CPlainParse &p,unsigned arg)
+static bool DocArgString(CCmpCtrl &cc,CPlainParse &p,unsigned arg,unsigned type)
 {
   auto &e=p.entry;
   auto &b=e.base;
@@ -64,7 +57,7 @@ static bool DocArgString(CCmpCtrl &cc,CPlainParse &p,unsigned arg)
   char **dst=&b.tag;
   switch (arg) {
     case 0:
-      if (b.Type()==DOCT_CHECK_BOX)
+      if (type==DOCT_CHECK_BOX)
         prefix="[X] ";
       else if (b.de_flags&DOCEF_LST) {
         if (*s!='[') {
@@ -96,7 +89,7 @@ static bool DocArgString(CCmpCtrl &cc,CPlainParse &p,unsigned arg)
   Free(s);
   if (!*dst)
     return false;
-  if (arg==2 && b.Type()==DOCT_DATA) {
+  if (arg==2 && type==DOCT_DATA) {
     for (auto *q=e.aux_str;*q;q++)
       if (*q==':') {
         b.min_col=q-e.aux_str+1;
@@ -111,8 +104,16 @@ static bool DocArgString(CCmpCtrl &cc,CPlainParse &p,unsigned arg)
   }
   if (arg==3 && (b.de_flags&DOCEF_LST) && !b.tag)
     return (b.tag=StrNew("[]",p.heap))!=nullptr;
-  if ((arg==6 || arg==8) && b.Type()==DOCT_MACRO && !b.tag)
+  if ((arg==6 || arg==8) && type==DOCT_MACRO && !b.tag)
     return (b.tag=StrNew(*dst,p.heap))!=nullptr;
+  if (arg==10) {
+    const auto num=p.reset_bin(p.doc,e,p.context);
+    if (num<0)
+      return false;
+    // A missing target changes the entry type. Later fields still parse.
+    if (!num)
+      b.type=DOCT_ERROR;
+  }
   return true;
 }
 
@@ -172,7 +173,7 @@ extern "C" bool PrsDollarCmdBodyCpp(CCmpCtrl &cc,CPlainParse &p)
     processed|=1ULL<<arg;
     switch (arg) {
       case 0: case 2: case 3: case 4: case 6: case 8: case 10:
-        if (!DocArgString(cc,p,arg)) return false;
+        if (!DocArgString(cc,p,arg,type)) return false;
         break;
       case 11: {
         if (cc.token!=TK_IDENT) return false;
@@ -204,7 +205,7 @@ extern "C" bool PrsDollarCmdBodyCpp(CCmpCtrl &cc,CPlainParse &p)
 
 extern "C" void PrsDollarCmdBodyHC();
 
-extern "C" bool PrsDollarCmdLinked(CDocEntry *entry,CHeapCtrl *heap,const char *text,size_t len)
+extern "C" bool PrsDollarCmdLinked(CPlainParse &p,const char *text,size_t len)
 {
   // Direct calls already supply a string. DocPutS passes a nonempty slice.
   char local[STR_LEN],*buf=nullptr;
@@ -217,7 +218,6 @@ extern "C" bool PrsDollarCmdLinked(CDocEntry *entry,CHeapCtrl *heap,const char *
     text=buf;
   }
   auto *cc=CmpCtrlNew(text,CCF_DONT_FREE_BUF);
-  CPlainParse p{*entry,heap};
   uint64_t result=0;
   if (cc && !CallHolyC2Checked(reinterpret_cast<uintptr_t>(PrsDollarCmdBodyHC),
                               reinterpret_cast<uintptr_t>(cc),reinterpret_cast<uintptr_t>(&p),
