@@ -15,3 +15,12 @@ $(BUILD)/Linux/TestBootFont.o: Kernel/FontStd.UCPP Linux/MakeTestBoot.mk
 	$(HOSTCXX) $(HOSTCXXFLAGS) -MMD -MP -x c++ -c -o $@ $<
 
 -include $(filter-out $(HOST_COMPRESS:.o=.d),$(BOOT_TEST_OBJECTS:.o=.d))
+
+# Bling starts a new random frame if its first 20 rows exceed 100 ms.
+# ProfilerProbe needs an idle interrupt during its 60 ms sleep. Run these
+# after the other guests, in this order if they ever share a shard.
+ifeq ($(CI_SHARD),1)
+test-bling: | $(filter-out test-bling test-bling-include test-cpu-rep,$(MAKECMDGOALS))
+test-bling-include: | $(filter-out test-bling-include test-cpu-rep,$(MAKECMDGOALS))
+test-cpu-rep: | $(filter-out test-cpu-rep,$(MAKECMDGOALS))
+endif

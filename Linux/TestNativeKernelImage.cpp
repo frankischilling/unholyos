@@ -124,7 +124,32 @@ static void VerifyConfig(const Bytes &image)
   };
   reject(image,dvd);
   reject(image,std::string(hd)+"Extra();");
-  reject(image,"bd=BlkDevNextFreeSlot('D',2);bd->unit=0;bd->base0=0x10000;");
+  auto ports=[&](const std::string &command,const std::string &control) {
+    std::string mount=hd;
+    mount.replace(mount.find("0x3F4"),5,control);
+    return mount.replace(mount.find("0x1F0"),5,command);
+  };
+  auto check_ports=[&](const std::string &mount,uint16_t base0,uint16_t base1) {
+    auto copy=image;
+    Check(NativeKernelConfigure(copy.data(),copy.size(),c,mount.c_str()),
+          "Failed to pack ATA ports in "+mount);
+    const auto d=Record<CKCfgBoot>(copy,boot).devices[0];
+    Check(d.let=='D' && d.type==BDT_ATA && d.unit==1 && d.prt_num==3 &&
+          d.ports.base0==base0 && d.ports.base1==base1,"ATA ports differ for "+mount);
+    if (base0==0x1F0 && base1==0x3F4)
+      Check(copy==configured,"Expression and literal ATA images differ");
+  };
+  check_ports(ports("0x1F7-ATAR0_CMD","0x3F6-ATAR1_CTRL"),0x1F0,0x3F4);
+  check_ports(ports("0x1E0+16","0x400-12"),0x1F0,0x3F4);
+  check_ports(ports("0x1F0 /* master */","0x400-sizeof(CATARep.irq)-4"),0x1F0,0x3F4);
+  check_ports(ports("U16_MAX-ATAR0_STAT","U16_MAX-ATAR1_CTRL"),0xFFF8,0xFFFD);
+  for (const char *bad:{"","0x10000","U16_MAX-6","1-1","-1","1/0","0x1F0;Extra()",
+                        "Scale2Mem(10,20)","ATAR0_CMD2","ATAR0_REASON","ATAR0_ CMD"})
+    reject(image,ports(bad,"0x3F4"));
+  for (const char *bad:{"","0x10000","U16_MAX-1","2-2","-1","1%0","0x3F4;Extra()",
+                        "ATAR1_DATA","ATA_SET_MAX_EXT2","ATA_FLUSH","CATARep.missing"})
+    reject(image,ports("0x1F0",bad));
+  std::cout<<"Verified ATA port arithmetic, register bounds and unchanged literal images\n";
   std::string many;
   for (unsigned i=0;i<=KCFG_DEVICE_SLOTS;i++) many+=hd;
   reject(image,many);
@@ -179,6 +204,23 @@ static void VerifyConfig(const Bytes &image)
   c.home_dir="::/Home";
   c.dsk_cache_size_exp="Scale2Mem(1+2, (0x10+1)*1024, 4*1024*1024*1024)";
   reject(image,ram);
+  auto optical=[](const std::string &command,const std::string &control) {
+    return "bd=BlkDevNextFreeSlot('T',5);bd->unit=0;bd->base0="+command+
+           ";bd->base1="+control+";BlkDevAdd(bd,-9223372036854775808,0,0);";
+  };
+  auto disc=image;
+  Check(NativeKernelConfigure(disc.data(),disc.size(),c,optical("0x177-ATAR0_STAT","0").c_str()),
+        "Could not configure the secondary master");
+  auto optical_dev=Record<CKCfgBoot>(disc,boot).devices[0];
+  Check(optical_dev.let=='T' && optical_dev.type==BDT_ATAPI && !optical_dev.make_free &&
+        optical_dev.ports.base0==0x170 && !optical_dev.ports.base1,
+        "Explicit ATAPI port selected automatic detection");
+  Check(NativeKernelConfigure(disc.data(),disc.size(),c,optical("0x170","U16_MAX").c_str()) &&
+        Record<CKCfgBoot>(disc,boot).devices[0].ports.base1==UINT16_MAX,
+        "ATAPI control field lost its high bits");
+  reject(image,optical("0x170-0x170","0"));
+  reject(image,optical("0xFFF8+1","0"));
+  reject(image,optical("0x170","U16_MAX+1"));
   c.opts[CFG_MOUNT_IDE_AUTO]=1;
   Check(NativeKernelConfigure(configured.data(),configured.size(),c,ram),
         "Automatic DVD lookup failed");
@@ -196,6 +238,17 @@ static void VerifyConfig(const Bytes &image)
     return mount.replace(mount.find("RAM_dsk=0")+8,1,expr);
   };
   constexpr struct { const char *expression; uint32_t bytes; } literals[]{
+    {"ATA_NOP==0 && ATA_DEV_RST==8 && ATA_PACKET==0xA0 && ATA_ID_DEV==0xEC",1},
+    {"ATA_READ_NATIVE_MAX==0xF8 && ATA_READ_NATIVE_MAX_EXT==0x27",1},
+    {"ATA_SET_MAX==0xF9 && ATA_SET_MAX_EXT==0x37",1},
+    {"ATA_READ_MULTI==0xC4 && ATA_READ_MULTI_EXT==0x29",1},
+    {"ATA_WRITE_MULTI==0xC5 && ATA_WRITE_MULTI_EXT==0x39",1},
+    {"ATAS_ERR==1 && ATAS_DRQ==8 && ATAS_DF==32 && ATAS_DRDY==64 && ATAS_BSY==128",1},
+    {"ATAR0_DATA==0 && ATAR0_FEAT==1 && ATAR0_NSECT==2 && ATAR0_SECT==3",1},
+    {"ATAR0_LCYL==4 && ATAR0_HCYL==5 && ATAR0_SEL==6 && ATAR0_STAT==7",1},
+    {"ATAR0_CMD==7 && ATAR1_CTRL==2",1},
+    {"sizeof(CATARep)==56 && CATARep.next==0 && CATARep.num==8 && CATARep.type==16",1},
+    {"CATARep.base0==24 && CATARep.base1==32 && CATARep.unit==40 && CATARep.irq==48",1},
     {"Bsf(0)==-1 && Bsr(0)==-1",1},{"Bsf(I64_MIN)",63},{"Bsr(-1)",63},
     {"Bsf(0xC0)",6},{"Bsr(0xC0)",7},{"BCnt(-1)",64},{"BCnt(0)",0},
     {"BCnt(0x0123456789ABCDEF)",32},{"BCnt(~(1<<63))",63},

@@ -1679,13 +1679,6 @@ test-pci-bios: $(DEV_INFO_TEST_ISO) $(BOOT_TEST)
 test: test-dev-info test-pci-bios
 
 .PHONY: test-cpu-rep
-# Bling starts a new random frame if its first 20 rows exceed 100 ms.
-# ProfilerProbe needs an idle interrupt during its 60 ms sleep. Run these
-# after the other guests, in this order if they ever share a shard.
-ifeq ($(CI_SHARD),1)
-test-bling: | $(filter-out test-bling test-cpu-rep,$(MAKECMDGOALS))
-test-cpu-rep: | $(filter-out test-cpu-rep,$(MAKECMDGOALS))
-endif
 test-cpu-rep: $(CPU_REP_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --cpu-rep "$(QEMU)" $(CPU_REP_TEST_ISO)
 	$(BOOT_TEST) --cpu-workers "$(QEMU)" $(CPU_REP_TEST_ISO)

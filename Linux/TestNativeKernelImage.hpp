@@ -249,10 +249,14 @@ static int TestNativeKernelImage(char **argv)
     vm.Command(R"({"execute":"cont"})");
     test.cmd("DocClear(,1);");
     test.cmd(R"(ExeFile2("::/NativeDistroProbe.HC");)");
+    test.cmd(R"(ExeFile2("::/ConfigPorts.HC");)");
+    test.cmd(R"("Config ports %X DONE\n",ConfigPorts;)");
+    test.wait_text("Config ports 1FF DONE",1000);
+    test.cmd("DocClear(,1);");
     // Match KernelProjectRAMCfg.HC's two RAM drives with HolyC expressions.
     test.cmd(R"("Distro DVD %d DONE\n",NativeDistroDVD("TB\n)"
              R"((Scale2Mem(1<<Bsf(0x20000),+AOT_BIN_BLK_SIZE,1))\nA0B1<<DRVS_NUM\n)"
-             R"((9>=BLK_SIZE_BITS>1)*BCnt(255)*sizeof(CKernel.sys_gdt.tr)/8\nTs0x170\n0\n)"
+             R"((9>=BLK_SIZE_BITS>1)*BCnt(255)*sizeof(CKernel.sys_gdt.tr)/8\nTs0x177-ATAR0_STAT\n0\n)"
              R"(!TRUE||U64_MAX>>63!=1||EndianU16(2)!=BLK_SIZE\n\n");)");
     test.wait_text("Distro DVD 1 DONE",1000);
     capture(dir/"Distro.ISO.C");
@@ -307,6 +311,13 @@ static int TestNativeKernelImage(char **argv)
             "Debug payload or relocated BIOS patch table differs");
       const auto globals=ReadBootExport(debug,"blkdev");
       const auto drives=ReadPhysical<2>(debug,globals+offsetof(CBlkDevGlbls,let_to_drv));
+      const auto t=ReadPhysical<1>(debug,globals+offsetof(CBlkDevGlbls,let_to_drv)+
+                                    ('T'-'A')*sizeof(uint64_t))[0];
+      Check(t,"Missing expression-configured DVD drive");
+      const auto dvd=ReadPhysical<1>(debug,t+offsetof(CDrv,bd))[0];
+      Check(dvd && ReadPhysical<1>(debug,dvd+offsetof(CBlkDev,base0),'w')[0]==0x170 &&
+            !ReadPhysical<1>(debug,dvd+offsetof(CBlkDev,base1),'w')[0],
+            "Secondary DVD port expression differs after boot");
       Check(drives[0] && drives[1],"Missing expression-configured drives");
       const auto a=ReadPhysical<1>(debug,drives[0]+offsetof(CDrv,bd))[0];
       const auto b=ReadPhysical<1>(debug,drives[1]+offsetof(CDrv,bd))[0];

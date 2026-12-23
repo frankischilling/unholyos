@@ -291,6 +291,42 @@ struct CKCfgInput
     return true;
   }
 
+  bool ATAConstant(uint64_t &value)
+  {
+    if (Match("_")) {
+      if (Match("NOP")) value=ATA_NOP;
+      else if (Match("DEV_RST")) value=ATA_DEV_RST;
+      else if (Match("PACKET")) value=ATA_PACKET;
+      else if (Match("READ_NATIVE_MAX"))
+        value=Match("_EXT")?ATA_READ_NATIVE_MAX_EXT:ATA_READ_NATIVE_MAX;
+      else if (Match("SET_MAX")) value=Match("_EXT")?ATA_SET_MAX_EXT:ATA_SET_MAX;
+      else if (Match("READ_MULTI")) value=Match("_EXT")?ATA_READ_MULTI_EXT:ATA_READ_MULTI;
+      else if (Match("WRITE_MULTI")) value=Match("_EXT")?ATA_WRITE_MULTI_EXT:ATA_WRITE_MULTI;
+      else if (Match("ID_DEV")) value=ATA_ID_DEV;
+      else return false;
+    } else if (Match("S_")) {
+      if (Match("ERR")) value=ATAS_ERR;
+      else if (Match("DRQ")) value=ATAS_DRQ;
+      else if (Match("DF")) value=ATAS_DF;
+      else if (Match("DRDY")) value=ATAS_DRDY;
+      else if (Match("BSY")) value=ATAS_BSY;
+      else return false;
+    } else if (Match("R0_")) {
+      if (Match("DATA")) value=ATAR0_DATA;
+      else if (Match("FEAT")) value=ATAR0_FEAT;
+      else if (Match("NSECT")) value=ATAR0_NSECT;
+      else if (Match("SECT")) value=ATAR0_SECT;
+      else if (Match("LCYL")) value=ATAR0_LCYL;
+      else if (Match("HCYL")) value=ATAR0_HCYL;
+      else if (Match("SEL")) value=ATAR0_SEL;
+      else if (Match("STAT")) value=ATAR0_STAT;
+      else if (Match("CMD")) value=ATAR0_CMD;
+      else return false;
+    } else if (Match("R1_CTRL")) value=ATAR1_CTRL;
+    else return false;
+    return true;
+  }
+
   // KernelA.HH constants used by the boot configuration. The packer can
   // also run on the host, before the guest's macro table exists.
   bool Constant(uint64_t &value,bool &is_unsigned,unsigned depth)
@@ -331,6 +367,7 @@ struct CKCfgInput
     else if (Match("MEM_E820_ENTRIES_NUM")) value=sizeof(CKernel::mem_E820)/sizeof(CMemE820);
     else if (Match("AOT_BIN_BLK_BITS")) value=AOT_BIN_BLK_BITS;
     else if (Match("AOT_BIN_BLK_SIZE")) value=AOT_BIN_BLK_SIZE;
+    else if (Match("ATA")) return ATAConstant(value);
     else if (Match("BLK_SIZE_BITS")) value=std::countr_zero(uint64_t(BLK_SIZE));
     else if (Match("BLK_SIZE")) value=BLK_SIZE;
     else if (Match("DVD_BLK_SIZE")) value=DVD_BLK_SIZE;
@@ -566,9 +603,10 @@ struct CKCfgInput
         if (probe) {
           if (unit) return false;
           base0=base1=0;
-        } else if (!Take("bd->base0=") || !Number(base0,0xFFF8) || !base0 ||
-                   !Take(";bd->base1=") || !Number(base1,0xFFFF) || !Take(";") ||
-                   (type==BDT_ATA && (!base1 || base1>0xFFFD)))
+        } else if (!Take("bd->base0=") || !Integer(base0) || !base0 ||
+                   base0>UINT16_MAX-ATAR0_CMD ||
+                   !Take(";bd->base1=") || !Integer(base1) || !Take(";") ||
+                   base1>UINT16_MAX || (type==BDT_ATA && (!base1 || base1>UINT16_MAX-ATAR1_CTRL)))
           return false;
         dev.ports={uint16_t(base0),uint16_t(base1)};
         break;

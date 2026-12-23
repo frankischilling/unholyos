@@ -3542,9 +3542,11 @@ The distribution also includes Terry A. Davis's original
 `make test-game-template test-circle-trace` exercises the original
 song and animation tasks, menu stack, keyboard and mouse input,
 draw callbacks, window updates, and restoration of task settings.
-CircleTrace writes the resulting score to a compressed registry
-document on a writable RAM disk, and the test reads the saved score
-back from the file. The driver accepts the stock DVD with
+The CircleTrace test waits for `BlkDevAdd` to finish before saving
+the original registry pointer. It checks the command echo before
+submitting each registry command. After tracing the circle, it reads
+the score from the compressed registry file on the RAM disk and checks
+that cleanup restores the original pointer. The driver accepts the stock DVD with
 `--game-template-reference` and `--circle-trace-reference`.
 The original `Demo/Games/Collision.HC` and `Demo/Games/Whap.HC` are
 also distributed unchanged. Collision exercises fixed-point animation;
@@ -5518,6 +5520,15 @@ contributes to the value. For example, `1b01` gives 5 and `1xFF` gives
 literals wider than 64 bits. It recognizes a
 [subset of KernelA.HH constants](KernelConfiguration.md#compatibility-limits)
 and checks the final result against the destination field.
+
+`Adam/ABlkDev/Mount.HC::Mount2` reads a leading number with `Str2I64`
+to select a reported device. For an explicit port it copies the input
+into the assignment to `bd->base0` or `bd->base1`. `CKCfgInput::Device`
+evaluates that expression before checking the native 16-bit boot
+fields. The original `CBlkDev` holds 32-bit values. The packer leaves
+room for `ATAR0_CMD` and, on ATA, `ATAR1_CTRL`, as used by
+`Kernel/BlkDev/DskATA.HC::ATABlkSel`. A blank DVD selection emits
+`GetBaseUnit(bd);` and takes a different path through the packer.
 
 `CKCfgInput::CharConst` follows the character loop in `Compiler/Lex.HC`.
 It keeps an unknown escape as two bytes and treats a pair of dollar
