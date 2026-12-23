@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <initializer_list>
 #include <iostream>
 #include <map>
 #include <regex>
@@ -422,30 +423,68 @@ static bool ForwardsTo(std::string_view body,std::string_view name)
     body.remove_prefix(token.size());
     return true;
   };
+  auto sequence=[&](std::initializer_list<std::string_view> tokens) {
+    const auto before=body;
+    for (auto token:tokens)
+      if (!take(token)) {
+        body=before;
+        return false;
+      }
+    return true;
+  };
   auto arguments=[&] {
     if (!take("("))
       return false;
-    unsigned depth=1;
+    unsigned depth=1,braces=0;
     while (!body.empty()) {
       const auto ch=body.front();
       body.remove_prefix(1);
       if (ch=='(')
         depth++;
       else if (ch==')' && !--depth)
-        return true;
-      else if (ch==';' || ch=='"' || ch=='\'' || ch=='{' || ch=='}')
+        return braces==0;
+      // InstEntryFind passes a reader as {rip,15}. Reject statement
+      // bodies, including lambdas, even inside an argument.
+      else if (ch=='{')
+        braces++;
+      else if (ch=='}') {
+        if (!braces)
+          return false;
+        braces--;
+      } else if (ch==';' || ch=='"' || ch=='\'' || ch=='[')
         return false;
     }
     return false;
   };
+  // Some DolDoc adapters supply DocPut before checking the document.
+  // Other assignments and calls can change the result and stay visible.
+  sequence({"if","(","!","doc",")","doc","=","DocPut","(",")",";"});
   if (take("if")) {
     if (!arguments())
       return false;
     if (!take("return nullptr;") && !take("return false;"))
       take("return 0;");
   }
-  take("return ");
-  return take(name) && arguments() && take(";") &&
+  // FunSegFind supplies a local offset when the caller omits the output.
+  sequence({"uint64_t","unused",";"});
+  const bool result=take("return ");
+  // Accept a pointer or signature check before a call that returns
+  // nullptr on failure. A conditional inside the argument list is local
+  // to the call, as in FunSegFind.
+  const auto question=body.find('?');
+  const bool nullable=result && question<body.find('(');
+  if (nullable) {
+    static const std::regex guard(
+        R"(^\s*[A-Za-z_]\w*(?:(?:\.|->)\w+)*(?:\s*&&\s*\w+->\w+\s*==\s*\w+)?\s*$)");
+    if (!std::regex_match(body.begin(),body.begin()+question,guard))
+      return false;
+    body.remove_prefix(question+1);
+  }
+  if (result && !nullable)
+    sequence({"doc","&&"});
+  const bool cast=result && sequence({"const_cast","<","char","*",">","("});
+  return take(name) && arguments() && (!cast || take(")")) &&
+         (!nullable || sequence({":","nullptr"})) && take(";") &&
          body.find_first_not_of(" \t")==body.npos;
 }
 
@@ -526,10 +565,15 @@ static void NativeDefinitions(const std::string &path,CDefinitions &definitions,
         name.resize(name.size()-6);
       else if (rank==1 && name.ends_with("Cpp")) {
         name.resize(name.size()-3);
-        if (implementation && row.find_first_not_of(" \t",end+1)==row.npos) {
-          adapter=name;
-          adapter_line=start;
-          body.clear();
+        if (implementation) {
+          const auto tail=std::string_view(row).substr(end+1);
+          const auto last=tail.find_last_not_of(" \t");
+          if (last==tail.npos) {
+            adapter=name;
+            adapter_line=start;
+            body.clear();
+          } else if (tail[last]=='}' && ForwardsTo(tail.substr(0,last),name))
+            AddSymbol(forwarders,name,path,start,0);
         }
       }
       if (implementation)

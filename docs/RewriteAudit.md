@@ -104,6 +104,23 @@ or address, `DocFileEd` still needs the requested Home name for the title
 and for `DocWrite`. The test checks the saved character and cursor in each
 Home copy and verifies that all three originals stayed intact.
 
+In `Adam/DolDoc/DocLink.HC`, `EdLinkCvt` follows the source link of a
+known symbol even when the string is empty. Without `EDF_BAIL` this
+opens `blkdev.tmp_filename`, which can contain a search and occurrence
+number. UnholyOS first checks the installed index for a translation
+when the live link is empty. A missing index on a small boot image
+leaves the document unchanged. [DocLiveLinksProbe.HC](../Linux/Fixtures/DocLiveLinksProbe.HC)
+checks both empty and null links, the bail result and an unknown name.
+
+The index distinguishes a translated routine from an adapter that
+only supplies arguments and calls it. For example, `MN:InstEntryFind`
+can open the instruction search while `MN:InstEntryFindCpp` opens the
+adapter that supplies a 15-byte reader. A live HolyC declaration still
+takes precedence. [DocBodyLinksProbe.HC](../Linux/Fixtures/DocBodyLinksProbe.HC)
+temporarily clears each live link to check the fallback, restores it
+and reads both source lines from the DVD. The media check also keeps
+links to adapters with their own processing, such as `Doc2PlainText`.
+
 The boot test checks another 12 functions from `DocFind.HC`, the two
 editor form classes, the ten terminal menu choices and the three replace
 dialog choices. `EdGoToLine` uses the same form as Ctrl+G. The compiler

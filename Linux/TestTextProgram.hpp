@@ -53,6 +53,8 @@ static const CTextProbe *TextProgramProbe(std::string_view mode)
     return &doc_term_links_probe;
   if (mode == "--doc-global-links")
     return &doc_global_links_probe;
+  if (mode == "--doc-live-links")
+    return &doc_live_links_probe;
   if (mode == "--doc-show-flags")
     return &doc_show_flags_probe;
   if (mode == "--doc-key-swap")

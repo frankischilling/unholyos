@@ -327,6 +327,7 @@ static void PrintBootUsage(const char *program)
             << " --doc-char[-reference] qemu image.iso [capture-dir]\n"
             << " --doc-term-links[-reference] qemu image.iso [capture-dir]\n"
             << " --doc-global-links[-reference] qemu image.iso [capture-dir]\n"
+            << " --doc-live-links[-reference] qemu image.iso [capture-dir]\n"
             << " --doc-show-flags[-reference] qemu image.iso [capture-dir]\n"
             << " --lex-expression[-reference] qemu image.iso [capture-dir]\n"
             << " --source-directives[-reference] qemu image.iso [capture-dir]\n"

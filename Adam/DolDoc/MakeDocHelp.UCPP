@@ -22,12 +22,21 @@ bool DocHelpRegister(const char *index,const char *file,const char *source,
   return true;
 }
 
+// Small boot images can omit the source indexes. A lookup miss there
+// should leave the caller's document alone.
+static uint8_t *DocIndexRead(const char *path,size_t &bytes)
+{
+  if (!FileFindCpp(path,nullptr,FUF_JUST_FILES|FUF_Z_OR_NOT_Z))
+    return nullptr;
+  return FileReadCpp(path,&bytes,nullptr);
+}
+
 // The distribution carries the #help_file directives from the headers
 // and Adam files replaced by native code. Small boot images omit them.
 static bool DocHelpFiles()
 {
   size_t bytes=0;
-  auto *data=FileReadCpp("::/Doc/Source/HelpFiles.TXT.Z",&bytes,nullptr);
+  auto *data=DocIndexRead("::/Doc/Source/HelpFiles.TXT.Z",bytes);
   if (!data)
     return true;
   auto *p=reinterpret_cast<char *>(data);
@@ -276,7 +285,7 @@ static const char *DocSymbolIndex(size_t &bytes,uint8_t *&owned)
 
   // Keep the boot DVD map in Adam's heap only after a fallback needs it.
   // Concurrent readers use their own buffers until a complete copy is ready.
-  owned=FileReadCpp(symbol_file,&bytes,nullptr);
+  owned=DocIndexRead(symbol_file,bytes);
   if (owned && dvd && !index && adam_task && bytes<=SIZE_MAX-sizeof(CDocSymbolIndex)) {
     auto *copy=reinterpret_cast<CDocSymbolIndex *>(
         MAlloc(sizeof(CDocSymbolIndex)+bytes,adam_task->data_heap));

@@ -206,15 +206,19 @@ static void VerifyDocLinks(const CFiles &dvd)
   for (const std::string name:{
            "ACHashAdd","ACSingleFileAdd","AsmPrsInsFlags","BMP24Color","BMPRead",
            "BlkDevsRelease","BlkPoolAdd","BlkPoolInit","ChkCodePtr","ChkPtr",
-           "ClassMemberLstDel","Date2Struct","DirLongNameFill","DirTreeDel",
+           "ClassMemberLstDel","ClassRep2","Date2Struct","DayOfWeek","DirLongNameFill","DirTreeDel",
            "DocBinPtrRst","DocBinsValidate","DocDataFmt","DocDataScan","DocFileEd",
-           "DocHighlight","DocLoad","DocRead","DrvsRelease","EdLineDown","EdLineUp",
+           "DocHighlight","DocInsDoc","DocLoad","DocPutS","DocRead","DocRemSoftNewLines",
+           "DocRst","DocSave","DocUnlock","DrvsRelease","EdLineDown","EdLineUp",
            "EdSprite","FATNameTo","FifoI64Del","FifoU8Del","FileNameChk","FunSegCacheAdd",
-           "FunSegCacheFind","HashDefineLstAdd","HashDel","HashEntrySize2","HashFunSegFind",
+           "FileExtDot","FirstDayOfMon","FirstDayOfYear","FunSegCacheFind","FunSegFind",
+           "HashDefineLstAdd","HashDel","HashEntrySize2","HashFunSegFind",
            "HashGenericAdd","HashLstAdd","ISO1FromName","InstEntriesCompare","KbdHndlr",
-           "KbdInit","KbdLEDsSet","LexPutPos","MapFileLoad","MapFileWrite","MemPagAlloc",
-           "MemPagTaskAlloc","MemberLstCmp","MemberLstSize","Now","NowDateTimeStruct",
-           "OptMVCompare","PopUpRangeF64","PrsDollarCmd","TaskFocusNext"}) {
+           "InstEntryFind","KbdInit","KbdLEDsSet","LastDayOfMon","LastDayOfYear",
+           "LexPutLine","LexPutPos","MapFileLoad","MapFileWrite","MemPagAlloc",
+           "MemPagTaskAlloc","MemberFind","MemberLstCmp","MemberLstSize","Now","NowDateTimeStruct",
+           "OptMVCompare","PopUpRangeF64","PrsDollarCmd","QSort","QSort2a","QSort2b",
+           "TaskFocusNext","YearStartDate"}) {
     const auto body=destination(name),adapter=destination(name+"Cpp");
     Require(body!=adapter && body.substr(0,body.rfind(','))==adapter.substr(0,adapter.rfind(',')),
             "Wrong forwarded body for "+name);

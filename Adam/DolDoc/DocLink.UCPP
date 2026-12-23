@@ -230,9 +230,9 @@ int64_t EdLinkCvtPaths(const char *link_st,char **_filename,char **_needle_str,
             ((entry->type&HTT_FUN) || (doc_imports.DocLinkSymbol && DocExportAdapter(*sym)));
         // Follow the source link with both paths. An inherited Home file
         // reads from the archive but saves under the requested name.
-        res=sym && sym->src_link && *sym->src_link
-            ? EdLinkCvtPaths(sym->src_link,&filename,&needle_str,&num,edf_dof_flags,edit_name)
-            : -1;
+        const bool live=sym && sym->src_link && *sym->src_link;
+        res=live ? EdLinkCvtPaths(sym->src_link,&filename,&needle_str,&num,
+                                  edf_dof_flags,edit_name) : -1;
         if (doc_imports.DocLinkSymbol &&
             (res<=LK_FILE_LINE || (res>=LK_PLAIN && res<=LK_PLAIN_LINE)))
           if (auto *original=doc_imports.DocLinkSymbol(filename2,adapter?nullptr:filename)) {
@@ -245,6 +245,10 @@ int64_t EdLinkCvtPaths(const char *link_st,char **_filename,char **_needle_str,
             res=EdLinkCvtPaths(original,&filename,&needle_str,&num,edf_dof_flags,edit_name);
             Free(original);
           }
+        // DocLink.HC passes an empty source link back to EdLinkCvt.
+        // Only a known symbol can inherit blkdev.tmp_filename this way.
+        if (sym && !live && res<0)
+          res=EdLinkCvtPaths(nullptr,&filename,&needle_str,&num,edf_dof_flags,edit_name);
         // The recursive call already converted the target, including HI,
         // DN and BF links. DocLink.HC returns through lc_done here.
         filename2 = nullptr;
