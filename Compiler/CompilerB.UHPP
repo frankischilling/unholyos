@@ -55,6 +55,9 @@ enum : uint32_t {
   CMT_FLOAT_CONSTS,CMT_ARRAY_DIM,CMT_HASH_ENTRY
 };
 constexpr uint32_t CMF_POP_CMP=1,CMF_DEFINED=2;
+// Private to the linked parser and epilogue. TempleOS warns against
+// returning from a catch because it runs on the thrower's stack.
+constexpr int64_t ICF_CATCH_RETURN=1LL<<33;
 constexpr unsigned MDF_STK=0x100,MDF_IMM=0x200,MDF_REG=0x400,MDF_DISP=0x800,
                    MDF_SIB=0x1000,MDF_RIP_DISP32=0x2000,MDG_MASK=0xFF00;
 constexpr int64_t ICF_RES_TO_F64=1,ICF_RES_TO_INT=2,ICF_USE_F64=0x40,ICF_CODE_FINAL=0x400,

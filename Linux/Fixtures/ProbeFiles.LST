@@ -71,7 +71,7 @@ StorageLifecycleNativeProbe
 ResidentFileNativeProbe
 FileBackedRedSeaProbe
 FileBackedRedSeaWriteProbe
-FileBackedRedSeaNativeProbe
+FileBackedRedSeaNativeProbe|adam_task
 NestedRedSeaProbe
 RedSeaFreeListProbe
 RedSeaBitmapProbe

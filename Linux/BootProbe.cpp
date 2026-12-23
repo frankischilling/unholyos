@@ -91,13 +91,57 @@ static bool BootSourcesRead(const CDrv &dv)
   return BootFileProgramReport(dv,path).okay;
 }
 
+static CExeResult BootIndexed(const char *src);
+
+static void BootSourceFile(const CDrv &dv,const char *source,const char *export_name)
+{
+  // A standalone fixture can redeclare a symbol already typed by Adam.
+  // Expose the system export for that declaration only.
+  auto *table=adam_task->hash_table;
+  auto *symbol=export_name ? HashFind(export_name,table,HTT_EXPORT_SYS_SYM) : nullptr;
+  CHashExport binding;
+  if (symbol) {
+    binding=*reinterpret_cast<CHashExport *>(symbol);
+    HashAdd(&binding.sym.hash,table);
+  }
+  BootFileProgramReport(dv,source);
+  if (symbol)
+    HashRemove(&binding.sym.hash,table);
+}
+
 static const char *BootFileProgramsReport(const CDrv &dv,const char *stems)
 {
   char source[STR_LEN];
   while (*stems) {
-    stems+=BootHolyCPath(source,stems);
-    if (*source)
-      BootFileProgramReport(dv,source);
+    // These tests inspect the indexed emitter's own bytes and register masks.
+    constexpr char prefix[]="indexed ";
+    bool indexed=!StrNCmpCpp(stems,prefix,sizeof(prefix)-1);
+    if (indexed)
+      stems+=sizeof(prefix)-1;
+    auto *stem=stems;
+    stems+=BootHolyCPath(source,stem);
+    if (!*source)
+      continue;
+    if (indexed) {
+      size_t size;
+      auto *src=FileRead(dv,source,size,adam_task->data_heap);
+      if (src) {
+        BootProgramStart(source);
+        auto run=BootIndexed(reinterpret_cast<const char *>(src));
+        BootProgramFinish(source,run.okay);
+        Free(src);
+      }
+    } else {
+      auto *p=source+1;
+      while (*p && *p!='|')
+        p++;
+      const char *name=nullptr;
+      if (*p) {
+        name=stem+(p-source);
+        __builtin_memcpy(p,".HC",4);
+      }
+      BootSourceFile(dv,source,name);
+    }
   }
   return stems;
 }
@@ -116,21 +160,10 @@ static char *BootProbeListRead(const CDrv &dv,const char *path,size_t &size)
   return list;
 }
 
-static void BootProbeGroup(const CDrv &dv,const char *&group,const char *end,
-                           const char *export_name=nullptr)
+static void BootProbeGroup(const CDrv &dv,const char *&group,const char *end)
 {
-  if (!group || group>=end)
-    return;
-  auto *table=adam_task->hash_table;
-  auto *symbol=export_name ? HashFind(export_name,table,HTT_EXPORT_SYS_SYM) : nullptr;
-  CHashExport binding;
-  if (symbol) {
-    binding=*reinterpret_cast<CHashExport *>(symbol);
-    HashAdd(&binding.sym.hash,table);
-  }
-  group=BootFileProgramsReport(dv,group)+1;
-  if (symbol)
-    HashRemove(&binding.sym.hash,table);
+  if (group && group<end)
+    group=BootFileProgramsReport(dv,group)+1;
 }
 
 static void BootAOTProgramsReport(const CDrv &dv)
@@ -173,18 +206,18 @@ static void BootProbeList(const CDrv &dv,const char *path,CProbeRun run=CProbeRu
     return;
   auto *end=list+size;
   char source[STR_LEN];
-  for (auto *p=list;p<end;) {
+  for (const char *p=list;p<end;) {
     if (!*p) {
       p++;
       continue;
     }
-    p+=BootHolyCPath(source,p);
-    if (!*source)
-      continue;
     if (run==CProbeRun::Source)
-      BootFileProgramReport(dv,source);
-    else
-      BootSourceModuleReport(dv,task,source,run==CProbeRun::Record);
+      p=BootFileProgramsReport(dv,p);
+    else {
+      p+=BootHolyCPath(source,p);
+      if (*source)
+        BootSourceModuleReport(dv,task,source,run==CProbeRun::Record);
+    }
   }
   Free(list);
 }
@@ -1794,8 +1827,7 @@ void BootProbe()
     BootRasterReport(dvd);
     if (full_screen)
       BootDepthAllocReport();
-    // CursorExcept redeclares throw. Expose the export ahead of Adam's prototype.
-    BootProbeGroup(dvd,group,groups_end,"throw");
+    BootProbeGroup(dvd,group,groups_end);
     BootProbeList(dvd,inputs.path_probe_functions,CProbeRun::Module);
     BootGridReport(dvd);
     BootProbeGroup(dvd,group,groups_end);

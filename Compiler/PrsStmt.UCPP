@@ -164,6 +164,9 @@ void PrsStoreCode(CCmpCtrl &cc,uint8_t *code,int64_t size)
   Free(code);
 }
 
+// Temporary flags on this function's leave label, cleared before optimization.
+static constexpr uint32_t CMF_IN_CATCH=0x40,CMF_CATCH_RETURN=0x80;
+
 static void PrsFun(CCmpCtrl &cc,CHashClass *result,const char *name,int64_t flags,
                    const CCmpCaller &caller)
 {
@@ -185,8 +188,10 @@ static void PrsFun(CCmpCtrl &cc,CHashClass *result,const char *name,int64_t flag
   if (result->size && !(cc.flags&CCF_HAS_RETURN))
     caller.WarnLex(cc,"Function should return val ");
   PrsBranch(cc,IC_LABEL,cc.lb_leave);
+  bool catch_return=cc.lb_leave->flags&CMF_CATCH_RETURN;
+  cc.lb_leave->flags&=~CMF_CATCH_RETURN;
   cc.lb_leave=saved;
-  ICAddCpp(cc,IC_LEAVE,0,result);
+  ICAddCpp(cc,IC_LEAVE,0,result,catch_return?ICF_CATCH_RETURN:0);
   f->cls.size&=~7LL;
   auto &sym=f->cls.sym;
   CDbgInfo *dbg=nullptr;
@@ -873,7 +878,13 @@ static void PrsTryBlk(CCmpCtrl &cc,int64_t tries,const CCmpCaller &caller)
     caller.Except(cc,"Missing 'catch' at");
   LexCpp(cc);
   PrsBranch(cc,IC_LABEL,handler);
+  auto *leave_label=cc.htc.fun ? cc.lb_leave : nullptr;
+  bool nested=leave_label && (leave_label->flags&CMF_IN_CATCH);
+  if (leave_label)
+    leave_label->flags|=CMF_IN_CATCH;
   PrsStmtRetained(cc,tries+1,nullptr,CMPF_PRS_SEMICOLON,nullptr,&caller);
+  if (leave_label && !nested)
+    leave_label->flags&=~CMF_IN_CATCH;
   ICAddCpp(cc,IC_RET,0,type);
   PrsBranch(cc,IC_LABEL,done);
 }
@@ -987,6 +998,8 @@ static void PrsReturn(CCmpCtrl &cc,int64_t tries,const CCmpCaller &caller)
 {
   if (!cc.htc.fun)
     caller.Except(cc,"Not in fun.  Can't return a val ");
+  if (cc.lb_leave && (cc.lb_leave->flags&CMF_IN_CATCH))
+    cc.lb_leave->flags|=CMF_CATCH_RETURN;
   if (tries) {
     auto *leave=PrsExceptionFun(cc,"SysUntry",caller);
     for (int64_t i=0;i<tries;i++)

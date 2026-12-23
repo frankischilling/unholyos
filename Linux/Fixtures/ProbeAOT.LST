@@ -8,7 +8,7 @@ NarrowRegisterAOTProbe
 RegisterAllocationProbe
 NarrowRegisterProbe
 RegCallerProbe
-RegisterAllocationNativeProbe
+indexed RegisterAllocationNativeProbe
 ImmediateUpdateProbe
 OperandUpdateProbe
 IndexedUpdateProbe
@@ -20,14 +20,14 @@ FloatPointerOrderAOTProbe
 MixedPointerAOTProbe
 IntegerPointerAOTProbe
 
-AddressFoldProbe
+indexed AddressFoldProbe
 PointerOrderProbe
 FloatPointerOrderProbe
 MixedPointerProbe
 IntegerPointerProbe
 FoldedCallProbe
-AddressFoldNativeProbe
-StackTempLiveProbe
+indexed AddressFoldNativeProbe
+indexed StackTempLiveProbe
 
 BackendAOTProbe
 FloatConvertAOTProbe
