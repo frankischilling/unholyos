@@ -25,6 +25,8 @@ extern Bool DocTreeFWrite(U8 *name,U8 *path,U8 *fmt,...);
 extern Bool DocTreeFAppend(U8 *name,U8 *path,U8 *fmt,...);
 extern I64 DocTreeExe(CDoc *doc,U8 *path);
 extern I64 DocTreeFExe(U8 *name,U8 *path);
+extern CDoc *sys_registry_doc;
+extern I64 RegExe(U8 *path);
 
 // Terry A. Davis, Adam/Gr/GrGlbls.HC
 class CGrGlbls

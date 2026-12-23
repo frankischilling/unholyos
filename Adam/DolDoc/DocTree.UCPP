@@ -295,16 +295,15 @@ CExeResult DocTreeExe(CDoc *doc, const char *path)
 {
   if (!doc || doc->doc_signature != DOC_SIGNATURE_VAL)
     return {};
-  CDoc *copy = nullptr;
-  {
-    CDocLock lock(*doc);
-    CDocEntryBase *tree, *end;
-    if (DocTreeFindCpp(doc, path, &tree, nullptr, &end))
-      copy = DocCopyCpp(doc, tree, end);
-  }
+  // A nested DocTreeExe or RegExe sees the caller as the source owner.
+  CDocLock lock(*doc);
+  CDocEntryBase *tree,*end;
+  if (!DocTreeFindCpp(doc,path,&tree,nullptr,&end))
+    return {};
+  auto *copy=DocCopyCpp(doc,tree,end);
   if (!copy)
     return {};
-  auto result = ExeDoc(*copy, 0);
+  auto result=ExeDoc(*copy,0);
   DocDelCpp(copy);
   return result;
 }

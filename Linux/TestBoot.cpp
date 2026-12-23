@@ -611,11 +611,15 @@ int main(int argc, char **argv)
                               "DocTreeProbe.HC");
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DocTreeStateProbe.HC",
                               "DocTreeStateProbe.HC");
+        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DocTreeLockProbe.HC",
+                              "DocTreeLockProbe.HC");
         if (aot) {
           VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DocTreeAOTProbe.HC",
                                 "DocTreeAOTProbe.HC");
           VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DocTreeStateAOT.HC",
                                 "DocTreeStateAOT.HC");
+          VerifyHostModuleMedia(argv[3], "Linux/Fixtures/DocTreeLockAOT.HC",
+                                "DocTreeLockAOT.HC");
         }
       }
       CMonitor vm(argv[2], argv[3], dir, "pc", "512", false, {}, false, reference);
