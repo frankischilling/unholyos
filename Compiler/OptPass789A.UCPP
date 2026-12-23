@@ -335,10 +335,25 @@ static bool OptInstruction(CCmpCtrl &cc,CIntermediateCodeABI &i,int64_t rip,uint
   auto *f=cc.htc.fun;
   auto base=reinterpret_cast<uintptr_t>(buf);
   switch (i.base.ic_code) {
-    case IC_LEAVE:
-      if (f)
-        ICPopRegsCpp(i,OptSavedRegs(*f));
-      if (i.ic_data<=INT16_MAX)
+    case IC_LEAVE: {
+      auto saved=f?OptSavedRegs(*f):0;
+      bool catch_return=i.ic_flags&ICF_CATCH_RETURN;
+      if (catch_return && saved) {
+        // TestExcept restores RBP but keeps the throw stack until TakeExcept.
+        // A direct return must find the saved registers below the locals.
+        int64_t disp=-i.ic_data;
+        for (auto mask=saved;mask;mask&=mask-1)
+          disp-=8;
+        auto first=disp<INT32_MIN ? INT32_MIN : disp;
+        ICLeaCpp(i,MDF_REG+RT_I64,REG_RSP,0,MDF_DISP+RT_I64,REG_RBP,first,cc,buf,rip2);
+        if (disp!=first)
+          ICAddRSPCpp(i,disp-first,false);
+      }
+      if (saved)
+        ICPopRegsCpp(i,saved);
+      if (catch_return)
+        ICU8Cpp(i,0xC9);
+      else if (i.ic_data<=INT16_MAX)
         ICU8Cpp(i,i.ic_data?0xC9:0x5D);
       else {
         ICAddRSPCpp(i,i.ic_data);
@@ -354,6 +369,7 @@ static bool OptInstruction(CCmpCtrl &cc,CIntermediateCodeABI &i,int64_t rip,uint
       } else
         ICU8Cpp(i,0xC3);
       break;
+    }
     case IC_RET:
       ICU8Cpp(i,0xC3);
       break;

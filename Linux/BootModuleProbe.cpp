@@ -24,12 +24,7 @@ CExeResult BootFileProgramReport(const CDrv &dv, const char *path)
   if (!RedSeaFileLookup(dv,path,false,false,entry,prefix))
     return {};
   BootProgramStart(path);
-  // Private probes repeat extern declarations in a shared hash table.
-  // Run them through the indexed ExePutS harness used by the module builds.
-  uint64_t arg=reinterpret_cast<uintptr_t>(path);
-  auto *include=StrPrintJoin(nullptr,"#include \"%s\";",1,&arg);
-  auto run=include?ExePutS(include,path,CCF_DONT_FREE_BUF):CExeResult{};
-  Free(include);
+  auto run=ExeFile(path);
   BootProgramFinish(path,run.okay);
   return run;
 }
@@ -61,9 +56,49 @@ bool BootCompileModule(const char *source,const char *path)
   return compiled.okay && !compiled.value;
 }
 
-void BootSourceModuleReport(const CDrv &dvd, CTask &task, const char *source)
+// Record probes compare the JIT definitions with the loaded module. Keep
+// those definitions, but let each file declare its own compiler imports.
+static bool BootRecordSource(const CDrv &dvd,CTask &task,const char *source)
 {
-  if (!BootFileProgramReport(dvd, source).okay)
+  auto *table=HashTableNew(256,task.data_heap);
+  if (!table)
+    return false;
+  table->next=task.hash_table;
+  task.hash_table=table;
+  bool okay=BootFileProgramReport(dvd,source).okay;
+  task.hash_table=table->next;
+  for (int64_t i=0;i<=table->mask;i++) {
+    auto **link=&table->body[i];
+    // HashAdd prepends. Reverse the retained entries to preserve shadowing.
+    CHash *keep=nullptr;
+    while (auto *h=*link) {
+      if (h->type&HTT_FUN) {
+        auto *f=reinterpret_cast<CHashFun *>(h);
+        auto *e=reinterpret_cast<CHashExport *>(
+            HashFind(h->str,task.hash_table,HTT_EXPORT_SYS_SYM));
+        if (e && e->val==reinterpret_cast<uintptr_t>(f->exe_addr) && f!=task.last_fun) {
+          link=&h->next;
+          continue;
+        }
+      }
+      *link=h->next;
+      h->next=keep;
+      keep=h;
+    }
+    while (keep) {
+      auto *next=keep->next;
+      HashAdd(keep,task.hash_table);
+      keep=next;
+    }
+  }
+  HashTableDelCpp(table);
+  return okay;
+}
+
+void BootSourceModuleReport(const CDrv &dvd, CTask &task, const char *source,bool separate)
+{
+  bool ran=separate ? BootRecordSource(dvd,task,source) : BootFileProgramReport(dvd,source).okay;
+  if (!ran)
     return;
   auto *ram = MountedDrive('B');
   if (!ram)

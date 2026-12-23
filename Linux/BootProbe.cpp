@@ -91,13 +91,57 @@ static bool BootSourcesRead(const CDrv &dv)
   return BootFileProgramReport(dv,path).okay;
 }
 
+static CExeResult BootIndexed(const char *src);
+
+static void BootSourceFile(const CDrv &dv,const char *source,const char *export_name)
+{
+  // A standalone fixture can redeclare a symbol already typed by Adam.
+  // Expose the system export for that declaration only.
+  auto *table=adam_task->hash_table;
+  auto *symbol=export_name ? HashFind(export_name,table,HTT_EXPORT_SYS_SYM) : nullptr;
+  CHashExport binding;
+  if (symbol) {
+    binding=*reinterpret_cast<CHashExport *>(symbol);
+    HashAdd(&binding.sym.hash,table);
+  }
+  BootFileProgramReport(dv,source);
+  if (symbol)
+    HashRemove(&binding.sym.hash,table);
+}
+
 static const char *BootFileProgramsReport(const CDrv &dv,const char *stems)
 {
   char source[STR_LEN];
   while (*stems) {
-    stems+=BootHolyCPath(source,stems);
-    if (*source)
-      BootFileProgramReport(dv,source);
+    // These tests inspect the indexed emitter's own bytes and register masks.
+    constexpr char prefix[]="indexed ";
+    bool indexed=!StrNCmpCpp(stems,prefix,sizeof(prefix)-1);
+    if (indexed)
+      stems+=sizeof(prefix)-1;
+    auto *stem=stems;
+    stems+=BootHolyCPath(source,stem);
+    if (!*source)
+      continue;
+    if (indexed) {
+      size_t size;
+      auto *src=FileRead(dv,source,size,adam_task->data_heap);
+      if (src) {
+        BootProgramStart(source);
+        auto run=BootIndexed(reinterpret_cast<const char *>(src));
+        BootProgramFinish(source,run.okay);
+        Free(src);
+      }
+    } else {
+      auto *p=source+1;
+      while (*p && *p!='|')
+        p++;
+      const char *name=nullptr;
+      if (*p) {
+        name=stem+(p-source);
+        __builtin_memcpy(p,".HC",4);
+      }
+      BootSourceFile(dv,source,name);
+    }
   }
   return stems;
 }
@@ -151,7 +195,9 @@ static void BootAOTProgramsReport(const CDrv &dv)
   Free(list);
 }
 
-static void BootProbeList(const CDrv &dv,const char *path,bool compile)
+enum class CProbeRun {Source,Module,Record};
+
+static void BootProbeList(const CDrv &dv,const char *path,CProbeRun run=CProbeRun::Source)
 {
   auto &task=*adam_task;
   size_t size;
@@ -160,18 +206,18 @@ static void BootProbeList(const CDrv &dv,const char *path,bool compile)
     return;
   auto *end=list+size;
   char source[STR_LEN];
-  for (auto *p=list;p<end;) {
+  for (const char *p=list;p<end;) {
     if (!*p) {
       p++;
       continue;
     }
-    p+=BootHolyCPath(source,p);
-    if (!*source)
-      continue;
-    if (compile)
-      BootSourceModuleReport(dv,task,source);
-    else
-      BootFileProgramReport(dv,source);
+    if (run==CProbeRun::Source)
+      p=BootFileProgramsReport(dv,p);
+    else {
+      p+=BootHolyCPath(source,p);
+      if (*source)
+        BootSourceModuleReport(dv,task,source,run==CProbeRun::Record);
+    }
   }
   Free(list);
 }
@@ -577,7 +623,7 @@ static void BootCompilerTableDel(CHashTable *table)
   HashTableDelCpp(table);
 }
 
-// Exercise declaration rollback in the indexed compiler used by startup.
+// Exercise declaration rollback in the indexed parser.
 static bool BootExeCmdLine(CCmpCtrl &cc,uint64_t &result)
 {
   CCmpState state{cc};
@@ -742,7 +788,7 @@ static void BootRasterReport(const CDrv &dv)
     return;
   if (auto *ram = MountedDrive('B'))
     BootGuestFileReport(*ram, "/RasterProbe.GR.Z");
-  BootProbeList(dv,inputs.path_probe_raster,false);
+  BootProbeList(dv,inputs.path_probe_raster);
   BootHexLine("raster context ",reinterpret_cast<uintptr_t>(gr.dc->body));
   BootFileProgramReport(dv, inputs.path_lines);
 }
@@ -783,12 +829,35 @@ static void BootGridReport(const CDrv &dv)
   BootSerialReport("Grid restored the cursor and mouse grid\r\n");
 }
 
+// These parser tests inspect partial declarations, allocation balance and
+// the distinction between a rejected statement and a throw from JIT code.
+static CExeResult BootIndexed(const char *src)
+{
+  auto *cc=CmpCtrlNew(src,CCF_DONT_FREE_BUF);
+  if (!cc)
+    return {};
+  QueIns(*cc,*adam_task->last_cc);
+  CCmpState state{*cc};
+  Lex(state);
+  CExeResult result{};
+  result.okay=ExeCmdLine(state,result.value);
+  result.exception=state.jit_exception;
+  result.threw=state.jit_threw;
+  result.parse_error=cc->error_cnt!=0;
+  QueRem(*cc);
+  CmpCtrlDelCpp(cc);
+  return result;
+}
+
 static void BootTryReport(const CDrv &dvd, CTask &task)
 {
   if (!BootFileOkay(dvd, inputs.path_try_probe))
     return;
-  auto invalid = ExePutS(inputs.bad_try, nullptr, 0);
-  if (!invalid.okay && !invalid.exception)
+  auto invalid=BootIndexed(inputs.bad_try);
+  auto *outer=task.last_cc;
+  auto linked=ExePutS(inputs.bad_try,nullptr,0);
+  if (!invalid.okay && !invalid.exception && !linked.okay && linked.parse_error &&
+      linked.threw && linked.exception==COMPILER_ERROR && task.last_cc==outer)
     BootSerialReport("try rejected missing catch\r\n");
   auto *ram = MountedDrive('B');
   if (!ram)
@@ -879,7 +948,7 @@ static void BootStreamReport(const CDrv &dv)
   auto *cc_head = reinterpret_cast<CCmpCtrl *>(&adam_task->next_cc);
   auto *except_head = reinterpret_cast<CExcept *>(&adam_task->next_except);
   const CBootCompilerHeaps before;
-  auto invalid = ExePutS(inputs.stream_invalid, nullptr, 0);
+  auto invalid = BootIndexed(inputs.stream_invalid);
   bool heaps_ok=CBootCompilerHeaps{}==before;
   // Each missing argument leaves StrPrintJoin's initial buffer on the heap.
   // Adam can share one heap for code and data on small machines.
@@ -890,11 +959,11 @@ static void BootStreamReport(const CDrv &dv)
       expected.code=expected.data;
     return CBootCompilerHeaps{}==expected;
   };
-  auto thrown = ExePutS(inputs.stream_throw, nullptr, 0);
+  auto thrown = BootIndexed(inputs.stream_throw);
   heaps_ok&=retained_buffer();
-  auto nested = ExePutS(inputs.stream_nested, nullptr, 0);
+  auto nested = BootIndexed(inputs.stream_nested);
   heaps_ok&=retained_buffer();
-  auto recovery = ExePutS(inputs.stream_recovery, nullptr, 0);
+  auto recovery = BootIndexed(inputs.stream_recovery);
   bool clean = adam_task->last_cc == cc_head &&
                adam_task->next_cc == cc_head &&
                adam_task->last_except == except_head &&
@@ -936,20 +1005,18 @@ static void BootMemoryReport(const CDrv &dv)
   auto flag = sys_var_init_flag, value = sys_var_init_val;
   sys_var_init_flag = 1;
   sys_var_init_val = 0xA5;
-  auto fill = ExePutS(inputs.fill,
-                      nullptr, 0);
+  auto fill = BootIndexed(inputs.fill);
   sys_var_init_flag = flag;
   sys_var_init_val = value;
-  auto call = ExePutS(inputs.pointer_narrow, nullptr, 0);
+  auto call = BootIndexed(inputs.pointer_narrow);
   bool call_type = call.okay && call.value == 255 &&
                    adam_task->answer_type == RT_I64;
-  auto byte = ExePutS(inputs.read_byte, nullptr, 0);
+  auto byte = BootIndexed(inputs.read_byte);
   bool byte_type = byte.okay && byte.value == UINT64_MAX &&
                    adam_task->answer_type == RT_I64;
   const CBootCompilerHeaps before;
-  auto global = ExePutS(inputs.bad_global, nullptr, 0);
-  auto local = ExePutS(inputs.bad_local,
-                       nullptr, 0);
+  auto global = BootIndexed(inputs.bad_global);
+  auto local = BootIndexed(inputs.bad_local);
   auto *table = adam_task->hash_table;
   bool rejected = !global.okay && !local.okay &&
                   !HashFind("probe_bad", table, HTT_GLBL_VAR) &&
@@ -969,13 +1036,12 @@ static void BootAggregateReport(const CDrv &dv)
   auto init = BootFileProgramReport(dv,inputs.path_aggregate_fill_probe);
   sys_var_init_flag = flag;
   sys_var_init_val = value;
-  auto fwd = ExePutS(inputs.forward_partial, nullptr, 0);
+  auto fwd = BootIndexed(inputs.forward_partial);
   auto *table = adam_task->hash_table;
   auto *pending = HashFind("AggPartial", table, HTT_CLASS);
   const CBootCompilerHeaps before;
-  auto malformed = ExePutS(inputs.bad_partial,
-                           nullptr, 0);
-  auto omitted = ExePutS(inputs.bad_array, nullptr, 0);
+  auto malformed = BootIndexed(inputs.bad_partial);
+  auto omitted = BootIndexed(inputs.bad_array);
   auto *array = reinterpret_cast<CHashGlblVar *>(
       HashFind("agg_bad_array", table, HTT_GLBL_VAR));
   bool retained = !omitted.okay && array && array->data_addr &&
@@ -984,8 +1050,7 @@ static void BootAggregateReport(const CDrv &dv)
     HashRemove(&array->sym.hash, table);
     HashDel(&array->sym.hash);
   }
-  auto stat = ExePutS(inputs.bad_static,
-                       nullptr, 0);
+  auto stat = BootIndexed(inputs.bad_static);
   auto *still_pending = reinterpret_cast<CHashClass *>(
       HashFind("AggPartial", table, HTT_CLASS));
   bool clean = CBootCompilerHeaps{}==before &&
@@ -994,8 +1059,7 @@ static void BootAggregateReport(const CDrv &dv)
   bool pending_ok = fwd.okay && !malformed.okay && still_pending &&
                     &still_pending->sym.hash == pending &&
                     (still_pending->flags & CF_EXTERN) && !still_pending->size;
-  auto retry = ExePutS(inputs.complete_partial,
-                        nullptr, 0);
+  auto retry = BootIndexed(inputs.complete_partial);
   bool reused = HashFind("AggPartial", table, HTT_CLASS) == pending;
   BootHexLine("aggregate checks ",(init.okay && init.value == 0xA507A5) | (pending_ok << 1) |
                ((retained && !stat.okay && clean) << 2) |
@@ -1006,14 +1070,13 @@ static void BootClassRecordsReport(const CDrv &dv)
 {
   if (!BootFileOkay(dv, inputs.path_class_records_probe))
     return;
-  BootProbeList(dv,inputs.path_probe_classes,false);
+  BootProbeList(dv,inputs.path_probe_classes);
   constexpr auto *name = "CClassRecordsNativeRetry";
   auto *table = adam_task->hash_table;
   uint64_t checks = 0;
   if (!HashFind(name, table, HTT_CLASS)) {
     const CBootCompilerHeaps before;
-    auto forward =
-        ExePutS(inputs.forward_retry, nullptr, 0);
+    auto forward=BootIndexed(inputs.forward_retry);
     auto *cls =
         reinterpret_cast<CHashClass *>(HashFind(name, table, HTT_CLASS));
     if (cls) {
@@ -1025,8 +1088,7 @@ static void BootClassRecordsReport(const CDrv &dv)
           !cls->member_lst_and_root && cls->last_in_member_lst == sentinel)
         checks |= 1;
       const CBootCompilerHeaps declared;
-      auto invalid = ExePutS(inputs.bad_retry,
-                             nullptr, 0);
+      auto invalid = BootIndexed(inputs.bad_retry);
       if (!invalid.okay)
         checks |= 2;
       bool reset = HashFind(name, table, HTT_CLASS) == &cls->sym.hash &&
@@ -1039,8 +1101,7 @@ static void BootClassRecordsReport(const CDrv &dv)
       if (CBootCompilerHeaps{}==declared)
         checks |= 8;
       if (!invalid.okay && reset) {
-        auto retry = ExePutS(inputs.complete_retry,
-                             nullptr, 0);
+        auto retry = BootIndexed(inputs.complete_retry);
         auto *left = cls->member_lst_and_root;
         auto *right = left ? left->next : nullptr;
         if (retry.okay && retry.value == 9 &&
@@ -1076,7 +1137,7 @@ static void BootCompoundReport(const CDrv &dv)
   if (!BootFileOkay(dv, inputs.path_compound_probe))
     return;
   const CBootCompilerHeaps before;
-  auto invalid = ExePutS(inputs.bad_compound, nullptr, 0);
+  auto invalid = BootIndexed(inputs.bad_compound);
   auto clean=CBootCompilerHeaps{}==before;
   auto *symbol = HashFind("CompoundBad", adam_task->hash_table, HTT_FUN);
   BootHexLine("compound checks ",!invalid.okay && !symbol && clean);
@@ -1164,12 +1225,16 @@ static void BootImportReport(const CDrv &dvd, CTask &task)
   if (entry && date == *reinterpret_cast<const uint64_t *>(
                            reinterpret_cast<const CHashExport *>(entry)->val))
     BootSerialReport("AOT system alias matched\r\n");
-  auto declarations = BootFileProgramReport(dvd,inputs.path_late_import_decls);
-  if (!declarations.okay)
+  // LoadOneImport sees a forward function's UndefinedExtern address.
+  // Load before the declarations so both names have pending patch sites.
+  auto *late=Load(*ram,inputs.path_import_late_bin_z,task,LDF_JUST_LOAD);
+  if (!late)
     return;
-  auto *late = Load(*ram, inputs.path_import_late_bin_z, task, LDF_JUST_LOAD);
-  if (!late || !BootPendingImport(task, "/ImportLate", "NativeLateFn") ||
-      !BootPendingImport(task, "/ImportLate", "NativeLateData") ||
+  auto *fn=BootPendingImport(task,"/ImportLate","NativeLateFn");
+  auto *data=BootPendingImport(task,"/ImportLate","NativeLateData");
+  if (!fn || !data || !BootFileOkay(dvd,inputs.path_late_import_decls) ||
+      BootPendingImport(task,"/ImportLate","NativeLateFn")!=fn ||
+      BootPendingImport(task,"/ImportLate","NativeLateData")!=data ||
       !BootFileOkay(dvd, inputs.path_import_extern) ||
       HashSingleTableFind("NativeLateFn", task.hash_table,
                           HTT_IMPORT_SYS_SYM) ||
@@ -1191,18 +1256,15 @@ static void BootAsmReport(const CDrv &dvd, CTask &task)
   auto *ram = MountedDrive('B');
   if (!ram || !BootFileOkay(dvd, inputs.path_asm_build))
     return;
-  BootProbeList(dvd,inputs.path_probe_asm,false);
-  auto goto_missing = ExePutS(inputs.missing_label, nullptr, 0);
-  auto goto_duplicate = ExePutS(
-      inputs.duplicate_label, nullptr, 0);
+  BootProbeList(dvd,inputs.path_probe_asm);
+  auto goto_missing = BootIndexed(inputs.missing_label);
+  auto goto_duplicate = BootIndexed(inputs.duplicate_label);
   if (!goto_missing.okay && !goto_duplicate.okay &&
       !HashFind("GotoMissing", task.hash_table, HTT_FUN) &&
       !HashFind("GotoDuplicate", task.hash_table, HTT_FUN))
     BootSerialReport("goto rejected missing and duplicate labels\r\n");
-  auto rejected = ExePutS(inputs.bad_asm, nullptr, 0);
-  auto inline_rejected = ExePutS(
-      inputs.bad_inline,
-      nullptr, 0);
+  auto rejected = BootIndexed(inputs.bad_asm);
+  auto inline_rejected = BootIndexed(inputs.bad_inline);
   if (!rejected.okay && !inline_rejected.okay &&
       !HashFind("_ASM_REJECTED", task.hash_table, HTT_EXPORT_SYS_SYM) &&
       !HashFind("_INLINE_ASM_REJECTED", task.hash_table, HTT_EXPORT_SYS_SYM) &&
@@ -1447,13 +1509,10 @@ static void BootFixedAsmReport(const CDrv &dvd, CTask &task)
   auto *jit = symbol("_FIXED_ASM_BYTES");
   if (!jit)
     return;
-  auto rejected = ExePutS(inputs.bad_origin,
-                          nullptr, 0);
-  auto misplaced = ExePutS(inputs.misplaced_origin, nullptr, 0);
-  auto duplicate =
-      ExePutS(inputs.duplicate_origin, nullptr, 0);
-  auto in_fun =
-      ExePutS(inputs.function_origin, nullptr, 0);
+  auto rejected = BootIndexed(inputs.bad_origin);
+  auto misplaced = BootIndexed(inputs.misplaced_origin);
+  auto duplicate=BootIndexed(inputs.duplicate_origin);
+  auto in_fun=BootIndexed(inputs.function_origin);
   if (!rejected.okay && !misplaced.okay && !duplicate.okay && !in_fun.okay &&
       !symbol("_FIXED_ASM_REJECTED") &&
       *reinterpret_cast<const uint8_t *>(jit->val) == payload[0])
@@ -1518,7 +1577,7 @@ static void BootSwitchReport(const CDrv &dvd, CTask &task)
     return;
   BootFileProgramsReport(dvd,"NullCase\0SubSwitch\0SwitchProbe\0");
   auto rejected=[&](const char *source,const char *name) {
-    auto result=ExePutS(source,nullptr,0);
+    auto result=BootIndexed(source);
     return !result.okay && result.parse_error && !result.threw &&
            !HashFind(name,task.hash_table,HTT_FUN);
   };
@@ -1689,7 +1748,7 @@ void BootProbe()
     size_t groups_size;
     auto *groups=BootProbeListRead(dvd,inputs.path_probe_groups,groups_size);
     const char *group=groups,*groups_end=groups?groups+groups_size:nullptr;
-    BootProbeList(dvd,inputs.path_probe_files,false);
+    BootProbeList(dvd,inputs.path_probe_files);
     BootAOTProgramsReport(dvd);
     BootProbeGroup(dvd,group,groups_end);
     BootLateImportReport(dvd, task);
@@ -1701,7 +1760,7 @@ void BootProbe()
       BootFileProgramReport(dvd,inputs.path_fat32_read_probe);
       if (BootFileOkay(dvd,inputs.path_ata_write_probe))
         BootATAByteReport(*MountedDrive('C'));
-      BootProbeList(dvd,inputs.path_probe_storage,false);
+      BootProbeList(dvd,inputs.path_probe_storage);
     }
     BootProbeGroup(dvd,group,groups_end);
     BootStartupReport(dvd);
@@ -1737,7 +1796,7 @@ void BootProbe()
     }
     BootExportGroup(next,end);
     Free(exports);
-    BootProbeList(dvd,inputs.path_probe_records,true);
+    BootProbeList(dvd,inputs.path_probe_records,CProbeRun::Record);
     if (HashFind("VarInitStringCheck", task.hash_table, HTT_EXPORT_SYS_SYM) &&
         HashFind("var_init_rows", task.hash_table, HTT_EXPORT_SYS_SYM))
       BootSerialReport("AOT default exports\r\n");
@@ -1769,10 +1828,10 @@ void BootProbe()
     if (full_screen)
       BootDepthAllocReport();
     BootProbeGroup(dvd,group,groups_end);
-    BootProbeList(dvd,inputs.path_probe_functions,true);
+    BootProbeList(dvd,inputs.path_probe_functions,CProbeRun::Module);
     BootGridReport(dvd);
     BootProbeGroup(dvd,group,groups_end);
-    BootProbeList(dvd,inputs.path_probe_modules,true);
+    BootProbeList(dvd,inputs.path_probe_modules,CProbeRun::Module);
     if (BootFileOkay(dvd, inputs.path_fifo_probe)) {
       auto *fun = reinterpret_cast<CHashFun *>(
           HashFind("FifoProbe", task.hash_table, HTT_FUN));

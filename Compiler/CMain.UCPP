@@ -931,6 +931,18 @@ extern "C" int64_t CmpCpp(const char *filename,const char *map_name,
 static bool ExeCmdLineCheckedRun(CCmpCtrl &cc,uint64_t &result,int64_t *exception,
                                  bool lex_first,const CExeContext *context);
 
+static void ExeQueue(CTask &task,CCmpCtrl &cc,const CLexHashTableContext *htc)
+{
+  if (task.last_cc!=reinterpret_cast<CCmpCtrl *>(&task.next_cc)) {
+    cc.opts=task.last_cc->opts;
+    if (htc) {
+      cc.flags=(cc.flags&~CCF_ASM_EXPRESSIONS)|(htc->old_flags&CCF_ASM_EXPRESSIONS);
+      cc.htc=*htc;
+    }
+  }
+  QueIns(cc,*task.last_cc);
+}
+
 static CExeResult ExeBuffer(const char *src,const char *filename,int64_t flags,
                              const CLexHashTableContext *htc,const CExeContext *context)
 {
@@ -947,30 +959,10 @@ static CExeResult ExeBuffer(const char *src,const char *filename,int64_t flags,
   auto *cc=CmpCtrlNew(src,flags,path);
   if (!cc)
     return {};
-  auto *head = reinterpret_cast<CCmpCtrl *>(&task->next_cc);
-  if (task->last_cc != head) {
-    cc->opts = task->last_cc->opts;
-    if (htc) {
-      cc->flags = (cc->flags & ~CCF_ASM_EXPRESSIONS) |
-                 (htc->old_flags & CCF_ASM_EXPRESSIONS);
-      cc->htc = *htc;
-    }
-  }
-  QueIns(*cc,*task->last_cc);
+  ExeQueue(*task,*cc,htc);
   CExeResult result{};
-  if (context) {
-    result.okay=ExeCmdLineCheckedRun(*cc,result.value,&result.exception,true,context);
-    result.threw=!result.okay;
-  } else {
-    CCmpState state{*cc};
-    Lex(state);
-    uint64_t value;
-    result.okay=ExeCmdLine(state,value);
-    result.exception=state.jit_exception;
-    result.threw=state.jit_threw;
-    if (result.okay)
-      result.value=value;
-  }
+  result.okay=ExeCmdLineCheckedRun(*cc,result.value,&result.exception,true,context);
+  result.threw=!result.okay;
   QueRem(*cc);
   result.parse_error=cc->error_cnt!=0;
   // A nested ExePutS borrows the enclosing #exe block's saved contexts.
@@ -986,8 +978,8 @@ CExeResult ExePutS(const char *src,const char *filename,int64_t flags,
   return ExeBuffer(src,filename,flags,htc,nullptr);
 }
 
-CExeResult ExePutSLinked(const char *src,const char *filename,int64_t flags,
-                         CExeCode **retained_code)
+CExeResult ExePutSRetained(const char *src,const char *filename,int64_t flags,
+                           CExeCode **retained_code)
 {
   CExeContext context{retained_code,nullptr};
   return ExeBuffer(src,filename,flags,nullptr,&context);
@@ -1059,14 +1051,7 @@ static int64_t ExeSource(const char *src,const char *filename,int64_t flags,
 {
   auto *task=CurrentTask();
   auto *cc=CmpCtrlNewCpp(src,flags|CCF_DONT_FREE_BUF,filename?filename:blkdev.tmp_filename);
-  if (task->last_cc!=reinterpret_cast<CCmpCtrl *>(&task->next_cc)) {
-    cc->opts=task->last_cc->opts;
-    if (htc) {
-      cc->flags=(cc->flags&~CCF_ASM_EXPRESSIONS)|(htc->old_flags&CCF_ASM_EXPRESSIONS);
-      cc->htc=*htc;
-    }
-  }
-  QueIns(*cc,*task->last_cc);
+  ExeQueue(*task,*cc,htc);
   auto *outer=cc->htc.next;
   uint64_t result=0;
   if (propagate)

@@ -628,7 +628,11 @@ static void TestBoot(const char *qemu, const fs::path &iso,
                     std::string::npos,
             "Guest-built imports or extern declarations failed to link");
       CheckProgramOutput(output, "/ImportExtern.HC",
-                         "native extern 15 34 49\nnative extern date 1\n", '1');
+                         "native extern 15 34 49\nnative extern date 1\n"
+                         "UnusedExternWarning PrsFunJoin PrsFun PrsGlblVarLst WARNING: "
+                         "Unused extern 'NativeLateFn'\n"
+                         "PrsGlblVarLst PrsStmt &LexStmt2Bin . WARNING: "
+                         "Unused extern 'NativeLateData'\n", '1');
       if (std::string_view(memory) == "512")
         for (auto *name : {"ImportCaller.BIN.Z", "ImportProvider.BIN.Z"})
           fs::copy_file(CaptureGuestFile(vm, dir, output, name),

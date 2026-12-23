@@ -3061,13 +3061,26 @@ these globals on the code heap. Here `GVF_ALIAS` protects the kernel
 storage from `HashDel` and `GVF_IMPORT` lets module code refer to its
 export. The bindings live in a native command context outside `CCmpCtrl`.
 
-The private module tests in `Linux/BootModuleProbe.cpp` use the indexed
-`ExePutS` harness. They share a table across files that repeat extern
-declarations. For example, `CursorExcept.HC` redeclares `throw`, and
-`AsmResolveProbe.HC` and `AsmOperandProbe.HC` both declare
-`AOTLocalsResolve`. The linked parser follows the visible symbol at
-each declaration. A second plain extern can hide the definition the
-next probe needs. During the private boot tests, `ProbeProject.HC` wraps
+The private module tests in `Linux/BootModuleProbe.cpp` run source files
+through `ExeFile` and issue `Cmp` commands through `ExePutS`. Both follow
+the linked command loop. In `Compiler/PrsStmt.HC::PrsGlblVarLst`, a plain
+`extern` binds to an export only when the lexer sees that export. For
+example, `AsmResolveProbe.HC` and `AsmOperandProbe.HC` both declare
+`AOTLocalsResolve`. The record tests give each file a temporary table
+and keep its JIT definitions for comparison with the loaded module.
+They drop the local declarations bound to existing exports. A suffix
+such as `|throw` in a boot list puts that export ahead of the existing
+prototype while the fixture runs. `CursorExcept.HC` redeclares `throw`
+and `FileBackedRedSeaNativeProbe.HC` redeclares `adam_task`.
+
+`Kernel/KLoad.HC::LoadOneImport` reads a visible function's `exe_addr`
+even when it still points at `UndefinedExtern`. The late import test
+loads the module before declaring either name and checks that both
+patch records survive the declarations. The definitions then resolve
+the imports. Neither declaration has a source use before its definition,
+so the startup test also checks both unused extern warnings.
+
+During the private boot tests, `ProbeProject.HC` wraps
 standalone sources in a RAM disk project with `ProbeHeaders.HH` and calls
 the guest's `Cmp`. The test removes the macro before interactive input.
 
@@ -6418,9 +6431,15 @@ The backend emits RIP-relative label addresses and uses the existing
 external symbol machinery for the runtime calls in `.BIN.Z`. The
 bootstrap's `SysTryHC` aligns its internal C++ call and saves the
 unpadded guest stack for resumption. `Demo/Exceptions.HC` warns against
-returning from a catch body. UnholyOS restores the function's stack
-before that return so the epilogue can read its saved registers.
-`ClusterLockProbe.HC` exercises this path.
+returning from a catch body. The UnholyOS storage probes rely on this
+extension. `PrsTryBlk` marks the function's leave label while parsing
+the handler. A return there sets a private flag on `IC_LEAVE`.
+`OptPass789A.UCPP` locates any saved registers below the locals using
+RBP, then emits `LEAVE` even for a function without locals. A plain
+`POP RBP` would read the thrower's stack. Functions without a return
+in a handler keep the reference epilogue. `ClusterLockProbe.HC` checks
+drive lock ownership. `CatchReturnProbe.HC` checks argument cleanup,
+nested catches, R12, RSP and the exception queue in JIT and loaded code.
 
 When the exception queue is exhausted, `throw` follows
 `Kernel/KExcept.HC` by selecting raw output, printing `PutExcept(FALSE)`,
@@ -8143,6 +8162,23 @@ The matching reference modes are `--prs-expr-reference`,
 with `-module-reference` in place of `-reference` for AOT.
 
 ### Linked statements and functions
+
+The C++ and HolyC entry points in `Compiler/CMain.UCPP` share the
+option and hash context setup from `Compiler/CMain.HC::ExePutS`.
+`ExePutSRetained` also keeps the code blocks that Adam needs for
+startup rollback. The private `BootIndexed` helper in `Linux/BootProbe.cpp`
+calls the older parser directly for tests of allocation balance, partial
+declarations and error recovery. A missing `catch` exercises both paths.
+The linked parser raises `Compiler` and restores the enclosing command
+queue. The indexed parser reports a failed statement without a JIT throw.
+
+Four source entries in `Linux/Fixtures/ProbeAOT.LST` carry the
+`indexed` prefix. `RegisterAllocationNativeProbe.HC` checks the indexed
+emitter's frame slots. `AddressFoldNativeProbe.HC` inspects the bytes of
+its own functions and those from `AddressFoldProbe.HC`.
+`StackTempLiveProbe.HC` counts R9 saves and spills. The list selects
+the emitter before execution. A failure never triggers a retry with
+another parser. The AOT projects still use the linked compiler.
 
 `Compiler/PrsStmt.UCPP` follows Terry A. Davis's `Compiler/PrsStmt.HC`.
 HolyC calls to `LexStmt2Bin` enter `CMain.UCPP`, which asks `PrsStmt`
