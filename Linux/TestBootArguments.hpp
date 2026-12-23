@@ -46,6 +46,16 @@ static void CheckBindingArguments(CMonitor &vm,const std::string &name,uint64_t 
     arg(1,"last_dydt","F64");
     arg(1,"current_amp","F64");
     arg(1,"phase_offset","F64");
+  } else if (name=="DVDFileCreate2") {
+    arg(0,"out_file","CFile",1);
+    arg(1,"tmpde","CDirEntry",1);
+    arg(1,"tmpi","CISO1DirEntry",1);
+    arg(1,"tmpi2","CISO1DirEntry",1);
+    arg(1,"_cur_blk","I64",1);
+    arg(1,"parent","CDirEntry",1);
+    arg(1,"write","Bool");
+    arg(1,"stage2_filename","U8",1);
+    arg(1,"_stage2_blk","I64",1);
   } else if (name=="DVDTableLen") {
     arg(0,"tmpde","CDirEntry",1);
     arg(1,"size1","I64",1);

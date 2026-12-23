@@ -467,6 +467,7 @@ bool CmpAdamSourceLinks(CHashTable *table)
     {"RedSeaISO9660Stage1",28,ISOImage,false}, {"RedSeaISO9660",48,ISOImage,false},
     {"RedSeaISOPass1",119,ISOImage,false}, {"RedSeaISO",136,ISOImage,true},
     {"CCDVDUserData",3,ISOPaths,false,HTT_CLASS},
+    {"DVDFileCreate2",9,ISOPaths,false},
     {"DVDTableLen",224,ISOPaths,false}, {"DVDFillPathTable",240,ISOPaths,false},
     {"ISO9660ISO",304,ISOPaths,true},
     {"LineRep1",3,LineReports,false},

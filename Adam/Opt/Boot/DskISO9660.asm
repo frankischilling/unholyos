@@ -1,6 +1,11 @@
 %include "Kernel/KernelA.inc"
 
 SECTION .text
+GLOBAL DVDFileCreate2HC
+EXTERN DVDFileCreate2Cpp
+HOLYC_CPP DVDFileCreate2HC,DVDFileCreate2Cpp,9
+SPRITE_DRAW_IMPORT DVDOpen,FOpenHC,3
+
 GLOBAL DVDTableLenHC,DVDFillPathTableHC
 EXTERN DVDTableLenCpp,DVDFillPathTableCpp
 HOLYC_CPP DVDTableLenHC,DVDTableLenCpp,4

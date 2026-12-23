@@ -1,6 +1,7 @@
 // Declarations for Terry A. Davis's Kernel/BlkDev/FileSysISO.HC.
 #define ISO1_BASE_YEAR 1900
 #define ISO1_ATTR_DIR 2
+#ifndef ISO1_NATIVE
 class CISO1Date {U8 year,mon,day,hour,min,sec,sec100;};
 class CISO1DirEntry
 {
@@ -11,6 +12,7 @@ class CISO1DirEntry
   CPalindromeU16 vol_seq_num;
   U8 name_len,name;
 };
+#endif
 
 #ifdef ISO1_NATIVE
 extern U0 Date2ISO1(CISO1Date *dst,CDate cdt);

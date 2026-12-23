@@ -10,7 +10,7 @@ struct CISO1Date
   uint8_t year,mon,day,hour,min,sec,sec100;
 };
 
-// The variable-length identifier follows name_len on the disc.
+// name is the first byte of the variable-length identifier.
 struct CISO1DirEntry
 {
   uint8_t len,ext_attr_len;
@@ -18,14 +18,14 @@ struct CISO1DirEntry
   CISO1Date date;
   uint8_t flags,interleave,gap;
   CPalindromeU16 vol_seq_num;
-  uint8_t name_len;
+  uint8_t name_len,name;
 };
 
 static_assert(sizeof(CISO1Date)==7 && offsetof(CISO1Date,sec100)==6);
-static_assert(sizeof(CISO1DirEntry)==33 && offsetof(CISO1DirEntry,loc)==2 &&
+static_assert(sizeof(CISO1DirEntry)==34 && offsetof(CISO1DirEntry,loc)==2 &&
               offsetof(CISO1DirEntry,size)==10 && offsetof(CISO1DirEntry,date)==18 &&
               offsetof(CISO1DirEntry,flags)==25 && offsetof(CISO1DirEntry,vol_seq_num)==28 &&
-              offsetof(CISO1DirEntry,name_len)==32);
+              offsetof(CISO1DirEntry,name_len)==32 && offsetof(CISO1DirEntry,name)==33);
 
 inline void Date2ISO1(CISO1Date &dst,CDate cdt)
 {

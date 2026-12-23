@@ -187,7 +187,7 @@ constexpr std::string_view compiler_native_names[]{"AsmHashLoad",
 constexpr std::string_view compiler_ctrl_names[]{
     "CmpCtrlNew", "CmpCtrlDelCpp", "ExeCmdLineRun", "MenuParseCpp"};
 constexpr std::string_view compiler_public_names[]{
-    "BootRAM", "BootDVDIns", "BootHDIns", "DVDTableLen", "DVDFillPathTable",
+    "BootRAM", "BootDVDIns", "BootHDIns", "DVDFileCreate2", "DVDTableLen", "DVDFillPathTable",
     "ISO9660ISO", "LoadDocDefines",
     "ToDolDoc", "Doc2TXT", "ToTXT", "TOSStaffIns", "TOSStdIns",
     "MPCPURep", "CPURep",
@@ -683,7 +683,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "DelTree", "Del", "DirMk", "PopUpCancelOk", "Define", "PopUpOk", "Copy",
       "Msg", "DskChg", "MountFile", "Let2BlkDev", "Unmount", "Fmt", "RedSeaISO",
       "BootHDInsRecord", "Let2BlkDevType", "Drv", "PutExcept",
-      "Let2Drv", "FClose", "FBlkRead", "FBlkWrite", "FileAttr", "BlkDevInit",
+      "Let2Drv", "FOpen", "FClose", "FBlkRead", "FBlkWrite", "FileAttr", "BlkDevInit",
       "BlkRead", "BlkWrite", "ClusNumNext", "ClusRead", "ClusWrite", "FileRead", "View",
       "FlushMsgs", "DocGetKey", "DocScanLine",
       "Busy", "DocBottom", "DocLock", "DocUnlock", "DocEntryRun", "Exit", "Ln", "Exp", "LowPass1", "SYS_POW",

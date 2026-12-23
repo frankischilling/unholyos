@@ -5,6 +5,7 @@
 #include "../Adam/DolDoc/DolDoc.UHPP"
 #include "../Adam/DolDoc/DocWidgetWiz.UHPP"
 #include "../Adam/Opt/Boot/DskISO9660.UHPP"
+#include "../Kernel/BlkDev/FileSysISO.UHPP"
 #include "../Adam/Opt/Utils/Find.UHPP"
 #include "CompilerA.UHPP"
 #include "CompilerB.UHPP"
@@ -1309,10 +1310,12 @@ static bool CmpDirData(CHashTable *table)
   auto *pal32 = CmpKernelClass(table, "CPalindromeU32", sizeof(CPalindromeU32));
   auto *iso_entry = CmpKernelClass(table, "CISODirEntry", sizeof(CISODirEntry));
   auto *iso_desc = CmpKernelClass(table, "CISOPriDesc", sizeof(CISOPriDesc));
+  auto *date1=CmpKernelClass(table,"CISO1Date",sizeof(CISO1Date),false);
+  auto *dir1=CmpKernelClass(table,"CISO1DirEntry",sizeof(CISO1DirEntry),false);
   auto *path=CmpKernelClass(table,"CISO1PathEntry",sizeof(CISO1PathEntry),false);
   auto *dvd=CmpKernelClass(table,"CCDVDUserData",sizeof(CCDVDUserData),false);
   if (!cache || !free_lst || !arc || !prt || !mbr || !ata_rep ||
-      !pal16 || !pal32 || !iso_entry || !iso_desc || !path || !dvd)
+      !pal16 || !pal32 || !iso_entry || !iso_desc || !date1 || !dir1 || !path || !dvd)
     return false;
   if (!entry || !context || !drive || !fis || !bd || !file || !glbls)
     return false;
@@ -1331,6 +1334,24 @@ static bool CmpDirData(CHashTable *table)
       {"big", pal16, u16, offsetof(CPalindromeU16, big)},
       {"little", pal32, u32, offsetof(CPalindromeU32, little)},
       {"big", pal32, u32, offsetof(CPalindromeU32, big)},
+      {"year",date1,u8,offsetof(CISO1Date,year)},
+      {"mon",date1,u8,offsetof(CISO1Date,mon)},
+      {"day",date1,u8,offsetof(CISO1Date,day)},
+      {"hour",date1,u8,offsetof(CISO1Date,hour)},
+      {"min",date1,u8,offsetof(CISO1Date,min)},
+      {"sec",date1,u8,offsetof(CISO1Date,sec)},
+      {"sec100",date1,u8,offsetof(CISO1Date,sec100)},
+      {"len",dir1,u8,offsetof(CISO1DirEntry,len)},
+      {"ext_attr_len",dir1,u8,offsetof(CISO1DirEntry,ext_attr_len)},
+      {"loc",dir1,pal32,offsetof(CISO1DirEntry,loc)},
+      {"size",dir1,pal32,offsetof(CISO1DirEntry,size)},
+      {"date",dir1,date1,offsetof(CISO1DirEntry,date)},
+      {"flags",dir1,u8,offsetof(CISO1DirEntry,flags)},
+      {"interleave",dir1,u8,offsetof(CISO1DirEntry,interleave)},
+      {"gap",dir1,u8,offsetof(CISO1DirEntry,gap)},
+      {"vol_seq_num",dir1,pal16,offsetof(CISO1DirEntry,vol_seq_num)},
+      {"name_len",dir1,u8,offsetof(CISO1DirEntry,name_len)},
+      {"name",dir1,u8,offsetof(CISO1DirEntry,name)},
       {"name_len",path,u8,offsetof(CISO1PathEntry,name_len)},
       {"ext_attr_len",path,u8,offsetof(CISO1PathEntry,ext_attr_len)},
       {"blk",path,u32,offsetof(CISO1PathEntry,blk)},
