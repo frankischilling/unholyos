@@ -119,8 +119,9 @@ Cmd2MT	Adam/DolDoc/DocMacro.UCPP	static CMacroTmp *Cmd2MT(
 DocWordWrapDel	Adam/DolDoc/DocRecalc.UCPP	static int64_t DocWordWrapDel(
 DocRecalc	Adam/DolDoc/DocRecalc.UCPP	bool DocRecalc(CDoc &doc,
 DocCharDist	Adam/DolDoc/DocRecalcLib.UHPP	inline int64_t DocCharDist(
-DocTreeWriteJoin	Kernel/KUtils.asm	HOLYC_CPP DocTreeWriteJoinHC,DocTreeWriteCpp,6
-DocTreeAppendJoin	Kernel/KUtils.asm	HOLYC_CPP DocTreeAppendJoinHC,DocTreeAppendCpp,6
+DocTreeMake	Adam/DolDoc/DocTree.UCPP	bool DocTreeMake(CDoc &doc,
+DocTreeWriteJoin	Adam/DolDoc/DocTree.UCPP	static bool DocTreeWriteJoin(
+DocTreeAppendJoin	Adam/DolDoc/DocTree.UCPP	static bool DocTreeAppendJoin(
 StrPrint	Kernel/KUtils.asm	HOLYC_PRINT StrPrintHC,StrPrintJoin,2
 Date2ISO1	Kernel/BlkDev/FileSysISO.UHPP	inline void Date2ISO1(
 ISO1FilesFind	Kernel/BlkDev/FileSysISO.UCPP	static bool ISO1FilesFind(
