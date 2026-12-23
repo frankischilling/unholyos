@@ -725,9 +725,61 @@ HOLYC_CPP FileWriteHC,FileWriteGuestCpp,5
 HOLYC_CPP FSizeHC,FSizeCpp,1
 HOLYC_CPP FOpenHC,FOpenGuestCpp,3
 HOLYC_CPP FCloseHC,FCloseGuestCpp,1
-HOLYC_CPP FSetClusHC,FSetClusCpp,4
-HOLYC_CPP FBlkReadHC,FBlkReadGuestCpp,4
-HOLYC_CPP FBlkWriteHC,FBlkWriteGuestCpp,4
+
+; KernelA.UHPP checks the CFile offsets. A hit in DskCFile.HC neither
+; touches the cluster buffer nor changes file_clus_num.
+%define CFile_DV        120
+%define CFile_FBLK_NUM  128
+%define CFile_CLUS      136
+%define CFile_MAX_BLK   152
+FSetClusHC:
+	MOV	RCX,[RSP+8]
+	TEST	RCX,RCX
+	JZ	.change
+	MOV	RAX,[RSP+16]
+	CMP	RAX,[RCX+CFile_CLUS]
+	JNE	.change
+	RET	32
+HOLYC_CPP .change,FSetClusCpp,4
+
+; Empty requests only inspect the handle. Keep the four HolyC stack
+; slots until RET and use the normal SysV frame for actual transfers.
+FBlkReadHC:
+	CMP	QWORD [RSP+32],0
+	JLE	FBlkEmptyRead
+HOLYC_CPP .read,FBlkReadGuestCpp,4
+FBlkWriteHC:
+	CMP	QWORD [RSP+32],0
+	JLE	FBlkEmptyWrite
+HOLYC_CPP .write,FBlkWriteGuestCpp,4
+FBlkEmptyRead:
+	MOV	RCX,[RSP+8]
+	TEST	RCX,RCX
+	JZ	FBlkEmpty.fail
+	JMP	FBlkEmpty
+FBlkEmptyWrite:
+	MOV	RCX,[RSP+8]
+	TEST	RCX,RCX
+	JZ	FBlkEmpty.fail
+	TEST	BYTE [RCX],1	; FF_WRITE
+	JZ	FBlkEmpty.fail
+FBlkEmpty:
+	CMP	QWORD [RCX+CFile_DV],0
+	JE	.fail
+	MOV	RDX,[RSP+24]
+	MOV	RAX,0x7FFFFFFFFFFFFFFF	; FFB_NEXT_BLK
+	CMP	RDX,RAX
+	CMOVE	RDX,[RCX+CFile_FBLK_NUM]
+	ADD	RDX,[RSP+32]
+	DEC	RDX
+	XOR	EAX,EAX
+	CMP	RDX,[RCX+CFile_MAX_BLK]
+	SETLE	AL
+	RET	32
+.fail:
+	XOR	EAX,EAX
+	RET	32
+
 HOLYC_CPP FileAttrHC,FileAttrCpp,2
 HOLYC_CPP CopySingleHC,CopySingleCpp,2
 HOLYC_CPP DelHC,DelGuestCpp,4

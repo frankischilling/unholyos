@@ -1549,6 +1549,8 @@ constexpr CTextProbe cluster_entry_probes[]{
      "DONE", "Stream protection 3F DONE\n", stream_protect_exceptions, true},
     {"stream-cluster", "/StreamClusterProbe.HC", "", "Stream cluster ",
      "DONE", "Stream cluster FF DONE\n", stream_cluster_exceptions, true},
+    {"stream-edges", "/StreamEdgeProbe.HC", "", "Stream edges ",
+     "DONE", "Stream edges FFF DONE\n", {}, true},
     {"cluster-lock", "/ClusterLockProbe.HC", "", "Cluster lock ",
      "Cluster lock ", "Cluster lock 7\n", cluster_lock_exceptions, true}};
 
