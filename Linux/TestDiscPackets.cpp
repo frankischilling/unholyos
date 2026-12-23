@@ -71,8 +71,45 @@ static void TestWriteData()
   assert(phase==std::size(avail) && transfer==std::size(words) && offset==sizeof(buf));
 }
 
+static void TestDVDReader()
+{
+  uint8_t a=0,b=0;
+  CDualBuf d{&a,&b,1,1,260,nullptr,nullptr};
+  int64_t limit=200,reads=0,waits=0;
+  DVDImageReadBlocks(d,[&] {return limit;},[&] {
+    // Neither slot may change until the consumer releases one.
+    assert(d.in_buf==3 && d.out_buf==1 && a==2 && b==1);
+    if (++waits==2) d.out_buf++;
+    return true;
+  },[&](uint8_t *buf,int64_t blk,int64_t n) {
+    assert(d.in_buf==reads+1 && buf==(reads&1?&a:&b));
+    assert(blk==128*reads && n==(reads<2?128:4));
+    *buf=++reads;
+    return true;
+  });
+  assert(reads==3 && waits==2 && d.in_buf==4 && d.out_buf==2 && d.cnt==260);
+  assert(a==2 && b==3);
+
+  // Stop a blocked producer. Never publish a cancelled or failed read.
+  auto fail=[&](uint8_t *buf,int64_t blk,int64_t n) {
+    assert(buf==&a && !blk && n==3);
+    reads++;
+    return false;
+  };
+  limit=3;
+  auto cancel=[&] {waits++; return false;};
+  DVDImageReadBlocks(d,[&] {return limit;},cancel,fail);
+  assert(reads==3 && waits==3 && d.in_buf==4);
+  d.out_buf++;
+  DVDImageReadBlocks(d,[&] {return limit;},cancel,fail);
+  assert(reads==4 && waits==3 && d.in_buf==4);
+  DVDImageReadBlocks(d,[] {return 0;},cancel,fail);
+  assert(reads==4 && waits==3 && d.in_buf==4);
+}
+
 int main()
 {
+  TestDVDReader();
   TestReadRetry();
   TestWriteData();
   CTestPackets test;

@@ -1,5 +1,43 @@
 #pragma once
+#include <stddef.h>
 #include <stdint.h>
+
+struct CBlkDev;
+
+// Kernel/BlkDev/DskCDDVD.HC by Terry A. Davis.
+struct CDualBuf
+{
+  uint8_t *buf0,*buf1;
+  int64_t in_buf,out_buf,cnt;
+  const char *filename;
+  CBlkDev *dvd_bd;
+};
+
+static_assert(sizeof(CDualBuf)==56 && offsetof(CDualBuf,buf0)==0 &&
+              offsetof(CDualBuf,buf1)==8 && offsetof(CDualBuf,in_buf)==16 &&
+              offsetof(CDualBuf,out_buf)==24 && offsetof(CDualBuf,cnt)==32 &&
+              offsetof(CDualBuf,filename)==40 && offsetof(CDualBuf,dvd_bd)==48);
+
+constexpr int64_t COPY_BUF_BLKS=0x80;
+
+// Both producers publish a slot only after the read has finished.
+template <class Limit,class Wait,class Read>
+void DVDImageReadBlocks(CDualBuf &d,Limit limit,Wait wait,Read read)
+{
+  int64_t blk=0,cnt=d.cnt;
+  while (cnt>0) {
+    int64_t n=cnt>COPY_BUF_BLKS?COPY_BUF_BLKS:cnt,max_writes=limit();
+    if (n>max_writes) n=max_writes;
+    if (n<=0) return;
+    auto *buf=d.in_buf&1?d.buf1:d.buf0;
+    while (d.in_buf>d.out_buf+1)
+      if (!wait()) return;
+    if (!read(buf,blk,n)) return;
+    d.in_buf++;
+    cnt-=n;
+    blk+=n;
+  }
+}
 
 constexpr int64_t MT_CD=1, MT_DVD=2;
 

@@ -1,6 +1,6 @@
 // Terry A. Davis's Kernel/BlkDev/DskCDDVD.HC::DVDImageWriteTask.
 // Exercise the file reader alone. No optical commands are issued.
-class CDVDReader
+class CDualBuf
 {
   U8 *buf0,*buf1;
   I64 in_buf,out_buf,cnt;
@@ -8,11 +8,22 @@ class CDVDReader
   CBlkDev *dvd_bd;
 };
 
+extern U0 DVDImageWriteTask(CDualBuf *d);
+
+#assert sizeof(CDualBuf)==56
+#assert offset(CDualBuf.buf0)==0
+#assert offset(CDualBuf.buf1)==8
+#assert offset(CDualBuf.in_buf)==16
+#assert offset(CDualBuf.out_buf)==24
+#assert offset(CDualBuf.cnt)==32
+#assert offset(CDualBuf.filename)==40
+#assert offset(CDualBuf.dvd_bd)==48
+
 I64 DVDReaderCase(I64 limit,I64 count,I64 first)
 {
   CBlkDev bd;
-  CDVDReader d;
-  U0 (*reader)(CDVDReader *);
+  CDualBuf d;
+  U0 (*reader)(CDualBuf *);
   U8 *src=MAlloc(count*BLK_SIZE),*stk=GetRSP,*a,*b;
   I64 i,bits=0,n=MinI64(128,limit);
   reader=&DVDImageWriteTask;
@@ -29,7 +40,10 @@ I64 DVDReaderCase(I64 limit,I64 count,I64 first)
   for (i=0;i<count;i++)
     MemSet(src+i*BLK_SIZE,i+1,BLK_SIZE);
   if (!FileWrite(d.filename,src,count*BLK_SIZE)) goto done;
-  (*reader)(&d);
+  if (first)
+    (*reader)(&d);
+  else
+    DVDImageWriteTask(&d);
   if (first&1) {
     a=d.buf1;
     b=d.buf0;
@@ -41,7 +55,7 @@ I64 DVDReaderCase(I64 limit,I64 count,I64 first)
   if (!MemCmp(a,src,n*BLK_SIZE) && a[n*BLK_SIZE]==0xA5) bits|=2;
   if (!MemCmp(b,src+n*BLK_SIZE,(count-n)*BLK_SIZE) &&
       b[(count-n)*BLK_SIZE]==0xA5) bits|=4;
-  if (sizeof(CDVDReader)==56 && GetRSP==stk) bits|=8;
+  if (d.dvd_bd->max_writes==limit && GetRSP==stk) bits|=8;
   Del(d.filename);
 done:
   Free(d.buf1);
@@ -53,7 +67,7 @@ done:
 I64 DVDReaderWait()
 {
   CBlkDev bd;
-  CDVDReader d;
+  CDualBuf d;
   CTask *task;
   U8 src[3*BLK_SIZE];
   I64 bits=0;

@@ -87,6 +87,7 @@ static void VerifyDocLinks(const CFiles &dvd)
       {"GR2MVCpp","int64_t GR2MVCpp("},{"ISO9660ISO","int64_t ISO9660ISOCpp("},
       {"DVDFileCreate2","int64_t DVDFileCreate2Cpp("},
       {"CISO1PriDesc","struct [[gnu::packed]] CISO1PriDesc"},
+      {"CDualBuf","struct CDualBuf"},
       {"CISO1Date","struct CISO1Date"},{"CISO1DirEntry","struct CISO1DirEntry"},
       {"DVDTableLen","int64_t DVDTableLenCpp("},{"DVDFillPathTable","void DVDFillPathTableCpp("},
       {"CCDVDUserData","struct CCDVDUserData"},{"CISO1PathEntry","struct CISO1PathEntry"},
@@ -491,6 +492,7 @@ static void VerifyDocLinks(const CFiles &dvd)
   check("Doc/Source/Kernel/BlkDev/DskAddDev.HC,179","SysGetI64");
   check("Doc/Source/Kernel/BlkDev/DskAddDev.HC,186","GetBaseUnit");
   check("Doc/Source/Kernel/BlkDev/DskAddDev.HC,225","BlkDevsInitAll");
+  check("Doc/Source/Kernel/BlkDev/DskCDDVD.HC,105","CDualBuf");
   check("Doc/Source/Kernel/BlkDev/DskCDDVD.HC,113","DVDImageWriteTask");
   check("Doc/Source/Kernel/BlkDev/DskFmt.HC,1","DrvTypeSet");
   check("Doc/Source/Kernel/BlkDev/DskATA.HC,1","ATABlkSel");
@@ -805,7 +807,7 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "SleepUntil\tKernel/KMisc.asm",
                            "CLine\tKernel/EdLite.UCPP",
                            "CCPURep\tAdam/CPURep.UHPP",
-                           "CDualBuf\tKernel/BlkDev/DskCDDVDImage.UCPP",
+                           "CDualBuf\tKernel/BlkDev/DskCDDVDImage.UHPP",
                            "CRILex\tAdam/DolDoc/DocCodeTools.UHPP",
                            "CRenum\tAdam/DolDoc/DocCodeTools.UHPP",
                            "EdRACollect\tAdam/DolDoc/DocCodeTools.UCPP",
