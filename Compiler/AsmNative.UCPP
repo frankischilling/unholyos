@@ -6,8 +6,6 @@ extern "C" void AsmStoreNumHC(),PrsAsmInstHC(),PrsAsmBlkHC(),PrsStmtHC();
 extern "C" void LexStmt2BinHC(),CmpJoinHC();
 
 extern "C" void SysSymImportsResolveCpp(const char *name, int64_t flags);
-extern "C" void PrintErrCpp(const char *fmt, int64_t argc, const uint64_t *argv,
-                            const uintptr_t *frame);
 
 static bool Same(const char *a, const char *b)
 {
@@ -1105,16 +1103,14 @@ private:
   {
     if (cc.token != TK_STR)
       return false;
-    auto *path = ExtDftCpp(cc.cur_str, "BIN");
-    if (!path)
-      return false;
     size_t count = 0;
-    auto *data = FileReadCpp(path, &count, nullptr);
-    if (!data) {
-      const uint64_t name = reinterpret_cast<uintptr_t>(path);
-      PrintErrCpp("File not found: \"%s\".\n", 1, &name, nullptr);
+    uint64_t error;
+    auto *data=AsmReadBin(cc.cur_str,count,error);
+    if (error) {
+      state.jit_threw=true;
+      state.jit_exception=error;
+      return false;
     }
-    Free(path);
     if (count > INT32_MAX - origin - size)
       failed = true;
     if (data && !failed) {

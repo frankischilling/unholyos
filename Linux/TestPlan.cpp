@@ -44,6 +44,7 @@ static unsigned Weight(std::string_view target)
       {"test-aot-typed-asm-import", 40},
       {"test-array-cast", 10},
       {"test-asm-calls", 5},
+      {"test-asm-context", 5},
       {"test-asm-directives", 5},
       {"test-asm-float", 5},
       {"test-asm-grammar", 5},

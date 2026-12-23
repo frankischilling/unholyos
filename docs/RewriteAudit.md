@@ -518,6 +518,13 @@ Linux/make_tosz
   and assembler controls. [AsmInstProbe.HC](../Linux/Fixtures/AsmInstProbe.HC)
   checks the resulting bytes, executes a generated function, and inspects
   imports, local branches, exported labels and function label records.
+  [AsmContextProbe.HC](../Linux/Fixtures/AsmContextProbe.HC) runs `#exe`
+  in a data directive, an immediate operand and a `DUP` expression.
+  The linked assembler calls the same lexer as HolyC. In Terry A. Davis's
+  `Compiler/Asm.HC::PrsBinFile`, `FileRead` runs before the lexer advances.
+  A path error leaves the string token and output position in place.
+  The probe also reads a compressed alternate file with a zero byte in
+  the middle and checks the generated token after the semicolon.
   The native parser in `Compiler/AsmNative.UCPP` still keeps separate
   operand and relocation state. Its 64-bit addressing now follows
   `Compiler/Asm.HC::PrsAsmInst` for numeric targets in brackets, including
