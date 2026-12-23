@@ -416,6 +416,17 @@ struct CATARep
 };
 static_assert(sizeof(CATARep)==56 && offsetof(CATARep,irq)==48);
 
+constexpr uint8_t ATA_NOP=0x00,ATA_DEV_RST=0x08,ATA_PACKET=0xA0,
+                  ATA_READ_NATIVE_MAX=0xF8,ATA_READ_NATIVE_MAX_EXT=0x27,
+                  ATA_SET_MAX=0xF9,ATA_SET_MAX_EXT=0x37,
+                  ATA_READ_MULTI=0xC4,ATA_READ_MULTI_EXT=0x29,
+                  ATA_WRITE_MULTI=0xC5,ATA_WRITE_MULTI_EXT=0x39,ATA_ID_DEV=0xEC;
+constexpr uint8_t ATAS_ERR=0x01,ATAS_DRQ=0x08,ATAS_DF=0x20,
+                  ATAS_DRDY=0x40,ATAS_BSY=0x80;
+constexpr uint16_t ATAR0_DATA=0,ATAR0_FEAT=1,ATAR0_NSECT=2,ATAR0_SECT=3,
+                   ATAR0_LCYL=4,ATAR0_HCYL=5,ATAR0_SEL=6,ATAR0_STAT=7,
+                   ATAR0_CMD=7,ATAR1_CTRL=2;
+
 enum : size_t
 {
   SEMA_DEBUG = 0,

@@ -5519,6 +5519,15 @@ literals wider than 64 bits. It recognizes a
 [subset of KernelA.HH constants](KernelConfiguration.md#compatibility-limits)
 and checks the final result against the destination field.
 
+`Adam/ABlkDev/Mount.HC::Mount2` reads a leading number with `Str2I64`
+to select a reported device. For an explicit port it copies the input
+into the assignment to `bd->base0` or `bd->base1`. `CKCfgInput::Device`
+evaluates that expression before checking the native 16-bit boot
+fields. The original `CBlkDev` holds 32-bit values. The packer leaves
+room for `ATAR0_CMD` and, on ATA, `ATAR1_CTRL`, as used by
+`Kernel/BlkDev/DskATA.HC::ATABlkSel`. A blank DVD selection emits
+`GetBaseUnit(bd);` and takes a different path through the packer.
+
 `CKCfgInput::CharConst` follows the character loop in `Compiler/Lex.HC`.
 It keeps an unknown escape as two bytes and treats a pair of dollar
 signs as one. `CKCfgInput::Layout` follows `PrsSizeOf` and `PrsOffsetOf`

@@ -55,6 +55,12 @@ static constexpr CKCfgMember KCfgCAP16BitInit[]={
   KCFG_FIELD(CAP16BitInit,jmp),KCFG_EMBED(CAP16BitInit,ap_gdt_ptr,CSysLimitBase),{}
 };
 
+static constexpr CKCfgMember KCfgCATARep[]={
+  KCFG_FIELD(CATARep,next),KCFG_FIELD(CATARep,num),KCFG_FIELD(CATARep,type),
+  KCFG_FIELD(CATARep,base0),KCFG_FIELD(CATARep,base1),KCFG_FIELD(CATARep,unit),
+  KCFG_FIELD(CATARep,irq),{}
+};
+
 static constexpr CKCfgMember KCfgCMBRPrt[]={
   KCFG_FIELD(CMBRPrt,active),KCFG_FIELD(CMBRPrt,start_head),
   KCFG_FIELD(CMBRPrt,start_cyl),KCFG_FIELD(CMBRPrt,type),
@@ -160,7 +166,8 @@ static constexpr CKCfgMember KCfgCDrv[]={
 const CKCfgMember CKCfgInput::classes[]={
   KCFG_CLASS(CDate),KCFG_CLASS(CGDTEntry),KCFG_CLASS(CGDT),KCFG_CLASS(CSysLimitBase),
   KCFG_CLASS(CMemE820),KCFG_CLASS(CBinFile),KCFG_CLASS(CPatchTableAbsAddr),
-  KCFG_CLASS(CKernel),KCFG_CLASS(CAP16BitInit),KCFG_CLASS(CMBRPrt),KCFG_CLASS(CMasterBoot),
+  KCFG_CLASS(CKernel),KCFG_CLASS(CAP16BitInit),KCFG_CLASS(CATARep),
+  KCFG_CLASS(CMBRPrt),KCFG_CLASS(CMasterBoot),
   KCFG_CLASS(CRedSeaBoot),KCFG_CLASS(CFAT32Boot),KCFG_CLASS(CFAT32FileInfoSect),
   KCFG_CLASS(CFAT32DirEntry),KCFG_CLASS(CFAT32DirEntryLong),KCFG_CLASS(CDirEntry),
   KCFG_CLASS(CFile),KCFG_CLASS(CBlkDev),KCFG_CLASS(CDrv),{}

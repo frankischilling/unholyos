@@ -297,6 +297,20 @@ ATAPI drives and ISO read and write requests. Add at least one drive. Select the
 boot drive explicitly or let `MountIDEAuto` assign it within the configured
 IDE letter ranges. Boot still requires a mounted drive at that letter.
 
+At the IDE prompts, enter a device number from the report or a port
+with a hexadecimal prefix. For example, after skipping the report,
+`0x1F7-ATAR0_CMD` and `0x3F6-ATAR1_CTRL` select the primary ATA ports
+`0x1F0` and `0x3F4`. The secondary ATAPI command port can be written
+as `0x177-ATAR0_STAT`. Leave the DVD port blank to request detection.
+An explicit expression that evaluates to zero is invalid there.
+
+The packer checks the final integer value of each port. The command
+base must be between 1 and `0xFFF8` so the status register fits. The
+ATA control base must be between 1 and `0xFFFD`. ATAPI allows the
+full 16-bit control field and normally uses zero. The prompts still
+check the leading number for a device selection before saving the
+expression. `Scale2Mem` applies only to sizes.
+
 Block counts, RAM addresses and cache sizes accept decimal, binary
 and hexadecimal integers, parentheses, arithmetic, shifts, bitwise
 operations, comparisons and unary `+`, `-`, `!` and `~`. For example, `0b1<<26`
@@ -346,7 +360,7 @@ for an eight-byte pointer. The packer knows the HolyC integer types,
 `Bool`, `F64` and the following records from `Kernel/KernelA.HH`.
 
 * `CGDTEntry`, `CGDT`, `CSysLimitBase` and `CMemE820`
-* `CBinFile`, `CPatchTableAbsAddr`, `CKernel` and `CAP16BitInit`
+* `CBinFile`, `CPatchTableAbsAddr`, `CKernel`, `CAP16BitInit` and `CATARep`
 * `CMBRPrt`, `CMasterBoot` and `CRedSeaBoot`
 * `CFAT32Boot`, `CFAT32FileInfoSect`, `CFAT32DirEntry` and `CFAT32DirEntryLong`
 * `CDirEntry`, `CFile`, `CDate`, `CBlkDev` and `CDrv`
@@ -373,7 +387,8 @@ The packer recognizes these case-sensitive names from `KernelA.HH`.
 
 * Disk expressions can use `BLK_SIZE`, `BLK_SIZE_BITS`, `DVD_BLK_SIZE`,
   `INVALID_CLUS`, `FAT32_ENTRIES_PER_BLK`, `FAT32_ENTRIES_BITS`,
-  `BLKDEVS_NUM` and `DRVS_NUM`.
+  `BLKDEVS_NUM` and `DRVS_NUM`. The ATA command, status and register
+  names from `KernelA.HH` begin with `ATA_`, `ATAS_`, `ATAR0_` or `ATAR1_`.
 * Boot expressions can use `BOOT_RAM_BASE`, `BOOT_RAM_LIMIT`,
   `BOOT_STK_SIZE`, `MP_PROCESSORS_NUM`, `MEM_E820_ENTRIES_NUM`,
   `AOT_BIN_BLK_BITS` and `AOT_BIN_BLK_SIZE`.

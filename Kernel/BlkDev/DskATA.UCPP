@@ -23,19 +23,9 @@ static bool EFIDvd(const CBlkDev &bd)
   return sys_efi.dvd && bd.type==BDT_ATAPI && !bd.base0;
 }
 
-constexpr uint8_t ATA_NOP = 0, ATA_DEV_RST = 0x08, ATA_READ = 0x20, ATA_WRITE = 0x30,
-                  ATA_READ_NATIVE_MAX = 0xF8, ATA_READ_NATIVE_MAX_EXT = 0x27,
-                  ATA_SET_MAX = 0xF9, ATA_SET_MAX_EXT = 0x37,
-                  ATA_READ_EXT = 0x24, ATA_WRITE_EXT = 0x34,
-                  ATA_READ_MULTI = 0xC4, ATA_WRITE_MULTI = 0xC5,
-                  ATA_READ_MULTI_EXT = 0x29, ATA_WRITE_MULTI_EXT = 0x39,
-                  ATA_PACKET = 0xA0,
-                  ATA_FLUSH = 0xE7, ATA_ID_DEV = 0xEC;
-constexpr uint8_t ATAS_ERR = 1, ATAS_DRQ = 8, ATAS_DF = 0x20,
-                  ATAS_DRDY = 0x40, ATAS_BSY = 0x80;
-constexpr uint16_t ATAR0_DATA = 0, ATAR0_FEAT = 1, ATAR0_SECT = 3, ATAR0_LCYL = 4,
-                   ATAR0_HCYL = 5, ATAR0_SEL = 6, ATAR0_STAT = 7, ATAR0_CMD = 7,
-                   ATAR0_NSECT = 2, ATAR0_REASON = 2, ATAR1_CTRL = 2;
+constexpr uint8_t ATA_READ=0x20,ATA_WRITE=0x30,ATA_READ_EXT=0x24,
+                  ATA_WRITE_EXT=0x34,ATA_FLUSH=0xE7;
+constexpr uint16_t ATAR0_REASON=ATAR0_NSECT;
 constexpr uint8_t ATA_CTRL = 0x08, ATA_SRST = 0x04;
 constexpr unsigned ATA_PIO_RETRIES = 3;
 
