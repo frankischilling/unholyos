@@ -871,6 +871,7 @@ import native F64DivBits __unholyos_sysv.F64DivBits
 import native F64AddBits __unholyos_sysv.F64AddBits
 import native F64SubBits __unholyos_sysv.F64SubBits
 import native F64RemBits __unholyos_sysv.F64RemBits
+import native F64NegBits __unholyos_sysv.F64NegBits
 import native _Z6GetTSCv __unholyos_sysv.GetTSC
 import native tSCpp __unholyos_sysv.tSCpp
 import native RegWriteCpp __unholyos_sysv.RegWriteCpp

@@ -599,6 +599,12 @@ Linux/make_tosz
   Equality compares the 64-bit encodings, including the sign of zero.
   The backend suite runs the same source through the linked JIT and AOT
   compiler and checks the indexed emitter separately.
+  [FloatNegProbe.HC](../Linux/Fixtures/FloatNegProbe.HC) checks unary
+  minus in the same two linked paths. In `Compiler/BackFA.HC`,
+  `ICFUnaryMinus` loads a binary64 operand before `FCHS`. That load
+  quiets a signaling NaN. Both constant folders use the same x87
+  sequence through the private `F64NegBits` adapter in `Kernel/KMathA.asm`.
+  The indexed probe also checks the emitted instructions at runtime.
 - `OptPass3` accepts linked operand trees and fills the caller's
   `COptReg` array. `OptRegsProbe.HC` checks frame accesses, escaping
   addresses, register pressure, diagnostics, branch folds and goto

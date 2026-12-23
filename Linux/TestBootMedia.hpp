@@ -738,15 +738,18 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "DocBinFindTag", "DocBinPtrRstCpp",
       "DirTreeDelCpp", "FileUtilityFlags", "DocReadCpp",
       "SettingsPushCpp", "SettingsPopCpp", "StrCpyCpp"};
-  constexpr std::string_view win_registry_imports[]{"F64SubBits", "tSCpp", "RegWriteCpp"};
+  constexpr std::string_view win_registry_imports[]{"tSCpp", "RegWriteCpp"};
+  constexpr std::string_view float_imports[]{
+      "F64FromI64", "F64MulBits", "F64DivBits", "F64AddBits", "F64SubBits",
+      "F64RemBits", "F64NegBits", "F64CompareBits", "F64ToI64"};
   constexpr std::string_view ac_imports[]{
       "ACHashAddCpp", "ACSingleFileAddCpp", "ACMainFileLstTraverseCpp",
       "ACDDictWordsAddCpp", "ACDocRstCpp", "ACSkipCrapCpp", "ACPriorWordInStrCpp",
       "ACFillInAddCpp", "ACPutChoicesCpp", "ACTaskNormalCpp", "ACTaskCtrlCpp", "ACTaskAltCpp"};
-  Check(native_imports == 160 + std::size(home_imports) + std::size(doc_output_imports) +
+  Check(native_imports == 153 + std::size(home_imports) + std::size(doc_output_imports) +
             std::size(iso_writer_imports) + std::size(doc_conversion_imports) +
             std::size(win_registry_imports) + std::size(ode_imports) + std::size(ac_imports) +
-            std::size(utility_imports) &&
+            std::size(utility_imports) + std::size(float_imports) &&
             std::ranges::all_of(utility_imports, [&](auto name) {
               return import_names.contains("__unholyos_sysv." + std::string(name));
             }) &&
@@ -853,14 +856,10 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             import_names.contains("__unholyos_sysv.GrInitAbort") &&
             import_names.contains("__unholyos_sysv.GrHLineCpp") &&
             import_names.contains("__unholyos_sysv.GrVLineCpp") &&
-            import_names.contains("__unholyos_sysv.F64FromI64") &&
-            import_names.contains("__unholyos_sysv.F64MulBits") &&
-            import_names.contains("__unholyos_sysv.F64DivBits") &&
-            import_names.contains("__unholyos_sysv.F64RemBits") &&
-            import_names.contains("__unholyos_sysv.F64AddBits") &&
+            std::ranges::all_of(float_imports, [&](auto name) {
+              return import_names.contains("__unholyos_sysv." + std::string(name));
+            }) &&
             import_names.contains("__unholyos_sysv.GetTSC") &&
-            import_names.contains("__unholyos_sysv.F64CompareBits") &&
-            import_names.contains("__unholyos_sysv.F64ToI64") &&
             import_names.contains("__unholyos_sysv.StrOccCpp") &&
             import_names.contains("__unholyos_sysv.StrIMatchCpp") &&
             import_names.contains("__unholyos_sysv.Str2ColorU32Cpp") &&

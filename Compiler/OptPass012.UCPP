@@ -123,8 +123,9 @@ static void OptUnary(CIntermediateCodeABI &i,CIntermediateCodeABI &a,uint8_t &un
     auto kind=OptFixupUnaryOpCpp(i,a,&uns);
     if (kind) {
       const bool fp=kind==FBO1_F64;
+      // The x87 load quiets a signaling NaN before FCHS changes its sign.
       if (op==IC_UNARY_MINUS)
-        i.ic_data=fp ? uint64_t(a.ic_data)^(1ULL<<63) : 0ULL-a.ic_data;
+        i.ic_data=fp ? F64NegBits(a.ic_data) : 0ULL-a.ic_data;
       else {
         // HolyC converts the count to F64 before the CPU reads CL.
         uint64_t n=fp ? F64FromI64(i.ic_data) : i.ic_data;
@@ -783,7 +784,7 @@ static bool OptFold(CIntermediateCode &node,const CIntermediateCode &left,
     case IC_NOT: res=!a; return true;
     case IC_COM: res=~a; return true;
     case IC_UNARY_MINUS:
-      res=left.type==RT_F64?a^F64_SIGN:uint64_t{0}-a;
+      res=left.type==RT_F64 ? F64NegBits(a) : uint64_t{0}-a;
       return true;
     case IC_TO_BOOL:
       // OptPass012 tests literal bits before pass two converts F64 arguments.

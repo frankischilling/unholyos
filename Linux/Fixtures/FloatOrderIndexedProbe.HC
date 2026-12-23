@@ -20,9 +20,13 @@ I64 FOIndexedBranch(F64 noreg x,F64 noreg y)
   return r;
 }
 
+I64 FOIndexedNeg(F64 noreg x) {return (-x)(I64);}
+
 U0 FOIndexedRun()
 {
   F64 q=0x7FF8000000000023(F64);
+  "FP indexed minus %X %X %X\n",(-0x7FF0000000000023(F64))(I64),
+        FOIndexedNeg(0xFFF0000000000001(F64)),FOIndexedNeg(0.0);
   "FP indexed %X %X%X %X%X%X ",FOIndexedConstant,
         FOIndexedValue(q,1.0),FOIndexedValue(1.0,q),FOIndexedValue(1.0,2.0),
         FOIndexedValue(2.0,1.0),FOIndexedValue(0.0,0x8000000000000000(F64));

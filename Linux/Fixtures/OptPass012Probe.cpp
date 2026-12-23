@@ -206,6 +206,28 @@ void FloatProbe()
   p.Value(nan,1,"the LESS template returns carry for an unordered pair");
 }
 
+void FloatNegProbe()
+{
+  struct Pair { uint64_t bits,negated; };
+  constexpr Pair pairs[]{
+    {0,0x8000000000000000},{0x8000000000000000,0},
+    {1,0x8000000000000001},{0x8000000000000001,1},
+    {0x3FF0000000000000,0xBFF0000000000000},{0xFFEFFFFFFFFFFFFF,0x7FEFFFFFFFFFFFFF},
+    {0xFFF0000000000000,0x7FF0000000000000},{0x7FF0000000000000,0xFFF0000000000000},
+    {0x7FF8000000000023,0xFFF8000000000023},{0xFFF8000000000001,0x7FF8000000000001},
+    {0x7FF0000000000023,0xFFF8000000000023},{0xFFF0000000000001,0x7FF8000000000001}};
+  for (auto pair:pairs) {
+    CProbe p;
+    auto input=p.Add(IC_IMM_F64,RT_F64,NO_IC,NO_IC,pair.bits);
+    auto neg=p.Add(IC_UNARY_MINUS,RT_F64,input);
+    auto twice=p.Add(IC_UNARY_MINUS,RT_F64,neg);
+    p.Run();
+    p.Value(input,pair.bits,"negation preserves the source encoding");
+    p.Value(neg,pair.negated,"FCHS after FLD");
+    p.Value(twice,pair.negated^(1ULL<<63),"double negation keeps a quiet NaN");
+  }
+}
+
 void FloatRelationProbe()
 {
   // Rank the ordered inputs by hand. Both zeros have rank zero.
@@ -464,6 +486,7 @@ int main()
   try {
     IntegerProbe();
     FloatProbe();
+    FloatNegProbe();
     FloatRelationProbe();
     FloatPrecisionProbe();
     FloatChainProbe();
