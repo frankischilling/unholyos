@@ -122,6 +122,8 @@ DocCharDist	Adam/DolDoc/DocRecalcLib.UHPP	inline int64_t DocCharDist(
 DocTreeMake	Adam/DolDoc/DocTree.UCPP	bool DocTreeMake(CDoc &doc,
 DocTreeWriteJoin	Adam/DolDoc/DocTree.UCPP	static bool DocTreeWriteJoin(
 DocTreeAppendJoin	Adam/DolDoc/DocTree.UCPP	static bool DocTreeAppendJoin(
+ExeDoc	Adam/DolDoc/DocTree.UCPP	CExeResult ExeDoc(CDoc &doc,
+DocTreeExe	Adam/DolDoc/DocTree.UCPP	CExeResult DocTreeExe(CDoc *doc,
 StrPrint	Kernel/KUtils.asm	HOLYC_PRINT StrPrintHC,StrPrintJoin,2
 Date2ISO1	Kernel/BlkDev/FileSysISO.UHPP	inline void Date2ISO1(
 ISO1FilesFind	Kernel/BlkDev/FileSysISO.UCPP	static bool ISO1FilesFind(

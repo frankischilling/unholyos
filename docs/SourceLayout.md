@@ -10204,9 +10204,12 @@ The native code stops there to avoid using that cursor for another insertion.
 entry ranges with owned payloads and cuts ranges without deleting the
 document sentinel. The native `ExeDoc` attaches a root document to a
 compiler context, executes it through the normal statement compiler and
-restores the context and document lock on failure. Branch execution copies
-the selected range before compiling it and releases the original document
-lock before executing the copy.
+restores the context and document lock on failure. Like Terry A. Davis's
+`Adam/DolDoc/DocTree.HC::DocTreeExe`, the caller holds the source lock
+while it copies, executes and deletes the branch copy. A nested `RegExe`
+or `DocTreeExe` on the same document leaves the outer lock in place.
+The `ExeDoc` and `DocTreeExe` links open those implementations. Their
+`Cpp` and `HC` links open the C++ and assembly adapters respectively.
 
 `Adam/DolDoc/DocClipBoard.UCPP` also implements Terry A. Davis's shared
 `sys_clip_doc`. Startup creates it after Adam's source files load, following
