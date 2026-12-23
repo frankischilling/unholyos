@@ -10,9 +10,9 @@ bool InsRegInit()
                           "Other\0Native\0VMware\0QEMU\0VirtualBox\0", nullptr);
 }
 
-constexpr int64_t RR_UNREGISTER = -1, RR_REREGISTER = 1;
+constexpr int64_t RR_UNREGISTER=-1,RR_REGISTER=0,RR_REREGISTER=1;
 
-extern "C" uint64_t InsRegCpp(uint8_t drv_let, int64_t action)
+extern "C" uint64_t InsRegCpp(uint8_t drv_let, int64_t action=RR_REGISTER)
 {
   CInsReg r;
   if (action == RR_UNREGISTER)

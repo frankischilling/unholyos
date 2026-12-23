@@ -7,7 +7,7 @@
 #include <string_view>
 #include <utility>
 
-// Compare integer literals by value and scaled dimensions by their tokens.
+// Compare integer literals by value and simple expressions by their tokens.
 // Ambiguous declarations keep their original source link.
 struct CDocConstants
 {
@@ -45,9 +45,6 @@ struct CDocConstants
   // Keep the operands in order and never evaluate an unknown identifier.
   static std::string Scale(std::string_view text)
   {
-    text=Trim(text);
-    if (text.starts_with('(') && text.ends_with(')'))
-      text=text.substr(1,text.size()-2);
     const auto mul=text.find('*'),div=text.find('/');
     if (mul==text.npos || div==text.npos || mul>=div)
       return {};
@@ -60,19 +57,50 @@ struct CDocConstants
     return std::to_string(factor)+"*"+std::string(name)+"/"+std::to_string(divisor);
   }
 
-  void Define(const std::string &file,unsigned line,std::string_view text)
+  // DOCT_ERROR+1 and DOCT_ERROR+2 are relative to the command list.
+  // Keep the name and offset together instead of assuming a list length.
+  static std::string Value(std::string_view text)
   {
+    text=Trim(text);
+    if (text.starts_with('(') && text.ends_with(')'))
+      text=Trim(text.substr(1,text.size()-2));
     uint64_t value;
     if (Literal(text,value))
-      defines.emplace(std::pair{file,line},std::to_string(value));
-    else if (auto scale=Scale(text);!scale.empty())
-      defines.emplace(std::pair{file,line},std::move(scale));
+      return std::to_string(value);
+    if (text.starts_with('-')) {
+      const auto digits=Trim(text.substr(1));
+      if (digits.find_first_not_of("0123456789")==digits.npos &&
+          Literal(digits,value) && value<=INT64_MAX)
+        return std::to_string(-int64_t(value));
+      return {};
+    }
+    const auto plus=text.find('+');
+    if (plus!=text.npos) {
+      const auto name=Trim(text.substr(0,plus));
+      if (!name.empty() && name.front()>='A' && name.front()<='Z' &&
+          name.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZ_0123456789")==name.npos &&
+          Literal(text.substr(plus+1),value))
+        return std::string(name)+"+"+std::to_string(value);
+      return {};
+    }
+    // Plain paths only. HolyC dollar signs and escapes have their own rules.
+    if (text.size()>=2 && text.front()=='"' && text.back()=='"' &&
+        text.substr(1,text.size()-2).find_first_not_of(
+            "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_~:./-")==text.npos)
+      return std::string(text);
+    return Scale(text);
+  }
+
+  void Define(const std::string &file,unsigned line,std::string_view text)
+  {
+    if (auto value=Value(text);!value.empty())
+      defines.emplace(std::pair{file,line},std::move(value));
   }
 
   // Called on comment-stripped lines at the same time as the record scan.
-  // Accept simple anonymous enums and lists of integer constexpr declarations.
+  // Accept simple anonymous enums, integer constants and plain char arrays.
   struct CScan {
-    bool enumeration=false,more=false,need_brace=false;
+    bool enumeration=false,more=false,need_brace=false,chars=false,signed64=false;
     uint64_t ordinal=0;
     void Read(CDocConstants &index,const std::string &path,unsigned line,std::string_view row)
     {
@@ -86,12 +114,15 @@ struct CDocConstants
           row=Trim(row.substr(10));
         else
           return;
+        chars=signed64=false;
         if (!enumeration || row.starts_with(':')) {
           if (enumeration)
             row=Trim(row.substr(1));
           const auto end=row.find_first_of(" \t\r{");
           const auto type=row.substr(0,end);
-          if (type!="int64_t" && type!="uint64_t" && type!="uint8_t" &&
+          chars=!enumeration && type=="char";
+          signed64=type=="int64_t";
+          if (!chars && !signed64 && type!="uint64_t" && type!="uint8_t" && type!="uint32_t" &&
               type!="unsigned" && type!="int" && type!="size_t")
             return;
           row=end==row.npos ? std::string_view{} : Trim(row.substr(end));
@@ -116,13 +147,23 @@ struct CDocConstants
           return;
         const auto equal=item.find('=');
         auto name=Trim(item.substr(0,equal));
+        if (chars) {
+          if (!name.ends_with("[]"))
+            return;
+          name=Trim(name.substr(0,name.size()-2));
+        }
         if (name.empty() || name.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZ_0123456789")!=name.npos)
           return;
         std::string value;
         if (equal!=item.npos) {
           const auto rhs=item.substr(equal+1);
-          if (!Literal(rhs,ordinal)) {
-            if (enumeration || (value=Scale(rhs)).empty())
+          if (enumeration) {
+            if (!Literal(rhs,ordinal))
+              return;
+          } else {
+            value=Value(rhs);
+            if (value.empty() || chars!=value.starts_with('"') ||
+                (!signed64 && value.starts_with('-')))
               return;
           }
         } else if (!enumeration)
@@ -167,10 +208,15 @@ struct CDocConstants
         {"Compiler/BackLib","Compiler/CompilerB"},
         {"Compiler/CInit","Compiler/CompilerA"},
         {"Compiler/OptLib","Compiler/CompilerB"},
-        {"Adam/DolDoc/DocLink","Adam/DolDoc/DolDoc"}};
+        {"Adam/DolDoc/DocLink","Adam/DolDoc/DolDoc"},
+        {"Adam/DolDoc/MakeDoc","Adam/DolDoc/DolDoc"},
+        {"Adam/Gr/MakeGr","Adam/Gr/SpriteEd"},
+        {"Adam/Snd/SndMath","Adam/Snd/MakeSnd"}};
     const auto header=headers.find(base);
     const auto impl=native.find({base+".UCPP",name});
-    const auto decl=native.find({(header==headers.end()?base:header->second)+".UHPP",name});
+    const auto &shared=header==headers.end()?base:header->second;
+    const auto decl=native.find({base=="Adam/DolDoc/MakeDoc" && name=="BIBLE_FILENAME" ?
+                                 "Adam/God/GodBible.UHPP":shared+".UHPP",name});
     if (impl!=native.end() && decl!=native.end())
       return false;
     const auto entry=impl!=native.end() ? impl : decl;

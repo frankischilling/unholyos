@@ -2,6 +2,7 @@
 
 #include "../../Adam/DolDoc/DocLinkIndex.UHPP"
 #include "AssemblyLinks.hpp"
+#include "DocLinkConstants.hpp"
 #include "RandomEntry.hpp"
 #include "VerifyKernelC.hpp"
 #include <charconv>
@@ -35,6 +36,31 @@ static bool KernelAliasLine(std::string_view name,std::string_view line)
 // seen by the editor. Stop before the binary records at the end of a DolDoc.
 static void VerifyDocLinks(const CFiles &dvd)
 {
+  // A same-named constant in the right file still has to match the value.
+  auto matches=[](std::string_view original,std::string_view declaration,bool duplicate=false) {
+    CDocConstants constants;
+    CDocConstants::CScan scan;
+    std::string file="Doc/Source/Adam/Example.HC";
+    unsigned line=1;
+    constants.Define(file,line,original);
+    scan.Read(constants,"Adam/Example.UCPP",2,declaration);
+    if (duplicate)
+      scan.Read(constants,"Adam/Example.UCPP",3,declaration);
+    if (constants.Resolve("NAME",file,line))
+      return file=="Adam/Example.UCPP" && line==2;
+    Require(file=="Doc/Source/Adam/Example.HC" && line==1,"Changed original constant link");
+    return false;
+  };
+  Require(matches("(-1)","constexpr int64_t NAME=-1;") &&
+          !matches("(-1)","constexpr uint32_t NAME=-1;") &&
+          !matches("(-1)","constexpr int64_t NAME=-1;",true) &&
+          !matches("(-1)","constexpr int64_t NAME=1;") &&
+          !matches("(DOCT_ERROR+1)","constexpr int64_t NAME=DOCT_ERROR+2;") &&
+          !matches("(DOCT_ERROR+1)","constexpr int64_t NAME=OTHER+1;") &&
+          !matches("BASE+1+2","constexpr int64_t NAME=BASE+1+2;") &&
+          !matches(R"("~/One")",R"(constexpr char NAME[]="~/Two";)") &&
+          !matches(R"("$HOME")",R"(constexpr char NAME[]="$HOME";)"),
+          "Incorrect DolDoc constant match");
   auto text=[&](std::string path) {
     if (!dvd.contains(path))
       path+=".Z";
@@ -275,6 +301,16 @@ static void VerifyDocLinks(const CFiles &dvd)
     Require(found==count,"Wrong constant count in "+source+" for "+std::string(prefix));
   };
   constants("Adam/Win","PROGRESS_BAR_","Adam/Win.UCPP",2);
+  constants("Adam/ABlkDev/FileMgr","FMR_","Adam/ABlkDev/FileMgr.UCPP",14);
+  constants("Adam/AHash","HDR_NUM","Adam/AHash.UCPP",1);
+  constants("Adam/ARegistry","REGISTRY_FILENAME","Adam/ARegistry.UCPP",1);
+  constants("Adam/DolDoc/DocWidgetWiz","EST_","Adam/DolDoc/DocWidgetWiz.UCPP",7);
+  constants("Adam/DolDoc/DocWidgetWiz","WIZ_HIGHLIGHT_","Adam/DolDoc/DocWidgetWiz.UCPP",2);
+  constants("Adam/DolDoc/MakeDoc","DHT_","Adam/DolDoc/DolDoc.UHPP",3);
+  constants("Adam/DolDoc/MakeDoc","BIBLE_FILENAME","Adam/God/GodBible.UHPP",1);
+  constants("Adam/Gr/MakeGr","SPE_","Adam/Gr/SpriteEd.UHPP",3);
+  constants("Adam/InsReg","RR_","Adam/InsReg.UCPP",3);
+  constants("Adam/Snd/SndMath","WF_","Adam/Snd/MakeSnd.UHPP",7);
   constants("Compiler/BackLib","MODR_","Compiler/BackLib.UCPP",9);
   constants("Compiler/BackLib","SLASH_OP_","Compiler/CompilerB.UHPP",23);
   constants("Compiler/BackFA","CN_","Compiler/CompilerB.UHPP",4);
@@ -613,7 +649,7 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "STK_REP_LEN\tKernel/KDbg.UCPP,190",
                            "BMP_COLORS_NUM\tAdam/Opt/Utils/FileBMP.UHPP,5",
                            "ISO1FilesFind\tKernel/BlkDev/FileSysISO.UCPP,168",
-                           "HDR_NUM\tDoc/Source/Adam/AHash.HC,327",
+                           "HDR_NUM\tAdam/AHash.UCPP,319",
                            "CTryStk\tKernel/KExcept.asm,43",
                            "TestExcept\tKernel/KExcept.asm,15",
                            "TakeExcept\tKernel/KExcept.asm,20",
