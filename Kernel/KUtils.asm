@@ -732,26 +732,30 @@ HOLYC_CPP FCloseHC,FCloseGuestCpp,1
 %define CFile_FBLK_NUM  128
 %define CFile_CLUS      136
 %define CFile_MAX_BLK   152
-FSetClusHC:
+%macro FSET_CLUS_HIT 0
 	MOV	RCX,[RSP+8]
 	TEST	RCX,RCX
-	JZ	.change
+	JZ	%%change
 	MOV	RAX,[RSP+16]
 	CMP	RAX,[RCX+CFile_CLUS]
-	JNE	.change
+	JNE	%%change
 	RET	32
-HOLYC_CPP .change,FSetClusCpp,4
+%%change:
+%endmacro
 
 ; Empty requests only inspect the handle. Keep the four HolyC stack
 ; slots until RET and use the normal SysV frame for actual transfers.
-FBlkReadHC:
+%macro FBLK_READ_COUNT 0
 	CMP	QWORD [RSP+32],0
 	JLE	FBlkEmptyRead
-HOLYC_CPP .read,FBlkReadGuestCpp,4
-FBlkWriteHC:
+%endmacro
+%macro FBLK_WRITE_COUNT 0
 	CMP	QWORD [RSP+32],0
 	JLE	FBlkEmptyWrite
-HOLYC_CPP .write,FBlkWriteGuestCpp,4
+%endmacro
+HOLYC_CPP FSetClusHC,FSetClusCpp,4,0,FSET_CLUS_HIT
+HOLYC_CPP FBlkReadHC,FBlkReadGuestCpp,4,0,FBLK_READ_COUNT
+HOLYC_CPP FBlkWriteHC,FBlkWriteGuestCpp,4,0,FBLK_WRITE_COUNT
 FBlkEmptyRead:
 	MOV	RCX,[RSP+8]
 	TEST	RCX,RCX

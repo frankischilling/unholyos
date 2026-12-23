@@ -701,7 +701,7 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "DbgCpp\tKernel/KDbg.asm,115",
                            "PanicCpp\tKernel/KDbg.asm,117",
                            "SYS_KERNEL\tKernel/KStart16.asm,26",
-                           "_MEMCPY\tKernel/KUtils.asm,1051",
+                           "_MEMCPY\tKernel/KUtils.asm,1107",
                            "JOB_DONE\tKernel/Job.UCPP,336",
                            "JOB_CONT\tKernel/Job.UCPP,336",
                            "JOB_EXIT\tKernel/Job.UCPP,336",
