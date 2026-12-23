@@ -130,6 +130,51 @@ I64 ReplaceChain(CDrv *dv,I64 c,U8 *buf,U8 *out)
   return bits;
 }
 
+// Terry A. Davis's DskCFile.HC reserves blocks without writing them.
+// Contiguous allocation reuses the first free cluster after replacement.
+I64 ReplaceExtent(CDrv *dv,U8 *buf,U8 *out)
+{
+  U8 *path="C:/REUSE.BIN.C";
+  CFile *f;
+  I64 first,c,bits=0;
+  if (FileFind(path)) return 0;
+  MemSet(buf,0x37,BLK_SIZE);
+  MemSet(buf+BLK_SIZE,0x72,BLK_SIZE);
+  first=FileWrite(path,buf,2*BLK_SIZE);
+  if (!first) return 0;
+  f=FOpen(path,"wc",1);
+  if (f) {
+    if (f->de.clus==first && f->max_blk==0 && FSize(f)==BLK_SIZE &&
+        !(f->flags&FF_NEW_FILE)) bits|=1;
+    MemSet(out,0,2*BLK_SIZE);
+    if (FBlkRead(f,out,0,1) && !MemCmp(buf,out,BLK_SIZE)) bits|=2;
+    MemSet(buf,0x43,BLK_SIZE);
+    if (FBlkWrite(f,buf,0,1)) bits|=4;
+    FClose(f);
+  }
+  if (BlkRead(dv,out,Clus2Blk(dv,first),2) &&
+      !MemCmp(buf,out,2*BLK_SIZE)) bits|=8;
+  f=FOpen(path,"w+c",2);
+  if (f) {
+    if (f->de.clus==first && f->max_blk==0 && FSize(f)==BLK_SIZE &&
+        FBlkRead(f,out,0,1) && !MemCmp(buf,out,BLK_SIZE)) bits|=16;
+    FClose(f);
+  }
+  MemSet(buf,0x29,BLK_SIZE);
+  c=FileWrite(path,buf,7);
+  if (c==first && BlkRead(dv,out,Clus2Blk(dv,c),2) &&
+      !MemCmp(buf,out,2*BLK_SIZE)) bits|=32;
+  if (Del(path,,,FALSE)==1) bits|=64;
+  f=FOpen(path,"wc",2);
+  if (f) {
+    if (f->de.clus==first && FBlkRead(f,out,0,2) &&
+        !MemCmp(buf,out,2*BLK_SIZE)) bits|=128;
+    FClose(f);
+    Del(path,,,FALSE);
+  }
+  return bits;
+}
+
 U0 Fat32ReplaceProbe()
 {
   Bool (*mk)(CDrv *,U8 *,U8 *,I64);
@@ -167,6 +212,7 @@ U0 Fat32ReplaceProbe()
     for (i=0;i<4;i++) bits|=ReplaceStream(dv,c,buf,out,i)<<(8+2*i);
     bits|=ReplaceChain(dv,c,buf,out)<<16;
     Del("C:/REPLACE",,TRUE,FALSE);
+    bits|=ReplaceExtent(dv,buf,out)<<20;
   }
   dv->bd->flags=flags;
   Cd(old);

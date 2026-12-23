@@ -1324,6 +1324,16 @@ static bool FAT32ChainSafe(const CDrv &dv,uint32_t c,uint32_t parent)
 
 static bool FAT32RemoveEntry(CDrv &dv,const CFATDirPos &pos);
 
+static uint64_t FAT32ReplacementGap(const CFATDirPos &pos,unsigned count)
+{
+  // Removing the old name can extend a short run of deleted entries.
+  if (auto gap=pos.gap[count-1]) return gap;
+  const auto first=pos.long_count?pos.long_pos[0]:pos.short_pos;
+  if (first/BLK_SIZE==pos.short_pos/BLK_SIZE && pos.preceding+pos.long_count+1U>=count)
+    return first-pos.preceding*sizeof(CFAT32DirEntry);
+  return 0;
+}
+
 static bool FAT32UpdateEntry(CDrv &dv,const CFATDirPos &pos,const CRedSeaDirEntry &entry,
                               bool recreate)
 {
@@ -1331,14 +1341,8 @@ static bool FAT32UpdateEntry(CDrv &dv,const CFATDirPos &pos,const CRedSeaDirEntr
   const unsigned count=FAT32DirFill(records,entry,dv);
   if (!count) return false;
   constexpr auto size=sizeof(*records);
-  const auto first=pos.long_count?pos.long_pos[0]:pos.short_pos;
   const auto bytes=count*size;
-  uint64_t dest=pos.gap[count-1];
-  // FAT32FileWrite and FOpen("w") delete the name first. A shorter run
-  // immediately before it can then hold the beginning of the new name.
-  if (!dest && recreate && first/BLK_SIZE==pos.short_pos/BLK_SIZE &&
-      pos.preceding+pos.long_count+1U>=count)
-    dest=first-pos.preceding*size;
+  uint64_t dest=recreate?FAT32ReplacementGap(pos,count):pos.gap[count-1];
   if (!dest) {
     // DirNew reached the matching record before it could place the name.
     return BlkDevWriteBytes(*dv.bd,reinterpret_cast<const uint8_t *>(&records[count-1]),
@@ -1539,6 +1543,16 @@ static uint32_t FAT32MkDirAt(CDrv &dv,uint32_t dir,const char *name,int64_t entr
   return 0;
 }
 
+static bool FAT32DeleteOld(CDrv &dv,const CRedSeaDirEntry &old,CFATDirPos &pos)
+{
+  // FileSysFAT.HC and DskCFile.HC release the name and chain before
+  // ClusAlloc searches for space. A contiguous file can reuse its extent.
+  if (!FAT32RemoveEntry(dv,pos) || !FAT32FreeClus(dv,old.clus)) return false;
+  for (unsigned i=0;i<3;i++)
+    pos.gap[i]=FAT32ReplacementGap(pos,i+1);
+  return true;
+}
+
 static uint64_t FAT32Write(CDrv &dv,const char *path,const uint8_t *data,
                            size_t size,uint64_t date,uint16_t attr,bool directory,
                            int64_t entry_cnt=0,uint64_t parent=INVALID_CLUS)
@@ -1571,19 +1585,16 @@ static uint64_t FAT32Write(CDrv &dv,const char *path,const uint8_t *data,
       continue;
     }
     // TempleOS treats the file's read-only bit as metadata, not as a write lock.
-    if (exists && ((old.attr&RS_ATTR_DIR) || !FAT32ChainSafe(dv,old.clus,dir))) return 0;
+    if (exists && ((old.attr&RS_ATTR_DIR) || !FAT32ChainSafe(dv,old.clus,dir) ||
+                   !FAT32DeleteOld(dv,old,space.pos))) return 0;
     uint64_t clus_size=dv.spc*BLK_SIZE,count=(size+clus_size-1)/clus_size;
     uint32_t c=count?FAT32AllocClus(dv,0,count,attr&RS_ATTR_CONTIGUOUS):0x0FFFFFFF;
     if (!c) return 0;
     entry.clus=c;entry.size=size;entry.attr=attr;entry.datetime=date;
-    bool okay=FileWriteBlocks(dv,c,data,size);
-    if (okay)
-      okay=exists?FAT32UpdateEntry(dv,space.pos,entry,true):FAT32DirNew(dv,dir,entry,space);
-    if (!okay) {
+    if (!FileWriteBlocks(dv,c,data,size) || !FAT32DirNew(dv,dir,entry,space)) {
       FAT32FreeClus(dv,c);
       return 0;
     }
-    if (exists && !FAT32FreeClus(dv,old.clus)) return 0;
     return c;
   }
 }
@@ -1636,7 +1647,7 @@ static bool FAT32StreamDir(CDrv &dv,const char *path,uint64_t &dir,const char *&
   return FAT32NameValid(name) && Name2DirClus(dv,path,name-path,dir);
 }
 
-bool FAT32StreamPrepare(CFile &f,const char *path,int64_t cnt)
+bool FAT32StreamPrepare(CFile &f,const char *path,int64_t cnt,bool image)
 {
   auto &dv=*f.dv;
   if (!FAT32Writable(dv) || cnt>int64_t(UINT32_MAX/BLK_SIZE)) return false;
@@ -1649,6 +1660,7 @@ bool FAT32StreamPrepare(CFile &f,const char *path,int64_t cnt)
   bool exists=FAT32FindPos(dv,dir,name,old,&space,0);
   if (exists && ((old.attr&RS_ATTR_DIR) || !FAT32ChainSafe(dv,old.clus,dir)))
     return false;
+  if (exists && !image && !FAT32DeleteOld(dv,old,space.pos)) return false;
   MemCpy(entry.name,name,StrLen(name)+1);
   if (cnt>0) {
     uint64_t count=(uint64_t(cnt)+dv.spc-1)/dv.spc;
@@ -1657,15 +1669,17 @@ bool FAT32StreamPrepare(CFile &f,const char *path,int64_t cnt)
     entry.clus=c;
     entry.size=uint64_t(cnt)*BLK_SIZE;
     entry.datetime=Now();
-    bool okay=FAT32WriteChain(dv,c,0,nullptr,count*dv.spc*BLK_SIZE);
+    // Only the native image formatter needs a cleared backing store and
+    // keeps its previous chain until the replacement has been published.
+    bool okay=!image || FAT32WriteChain(dv,c,0,nullptr,count*dv.spc*BLK_SIZE);
     if (okay)
-      okay=exists?FAT32UpdateEntry(dv,space.pos,entry,true):FAT32DirNew(dv,dir,entry,space);
+      okay=image && exists?FAT32UpdateEntry(dv,space.pos,entry,true):FAT32DirNew(dv,dir,entry,space);
     if (!okay) {
       FAT32FreeClus(dv,c);
       return false;
     }
-  } else if (exists && !FAT32RemoveEntry(dv,space.pos)) return false;
-  if (exists && !FAT32FreeClus(dv,old.clus)) return false;
+  }
+  if (image && exists && !FAT32FreeClus(dv,old.clus)) return false;
   MemCpy(&f.de.attr,&entry,sizeof(entry));
   return true;
 }

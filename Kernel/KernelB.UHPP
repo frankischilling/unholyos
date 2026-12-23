@@ -673,7 +673,7 @@ bool FAT32FilesFind(CDrv &dv, CDiskLock &lock, uint64_t clus, const char *direct
                     const char *mask, uint64_t flags, CDirEntry *parent,
                     CDirEntry *&res, uint64_t &dir_size);
 bool FAT32StreamExtent(const CFile &f,uint64_t end);
-bool FAT32StreamPrepare(CFile &f, const char *path, int64_t cnt);
+bool FAT32StreamPrepare(CFile &f,const char *path,int64_t cnt,bool image=false);
 bool FAT32StreamCommit(CFile &f, const char *path);
 uint64_t FAT32ProtectedAlloc(CDrv &dv,uint32_t tail,uint64_t count,bool contiguous);
 bool FAT32StreamEnsure(CFile &f,uint64_t blocks,bool grow);
