@@ -31,6 +31,8 @@ DskChkDeclProbe
 ADskDeclProbe
 ADskTreeProbe
 PathFormatProbe
+PathStorageProbe
+PathSearchProbe
 PathDeclProbe
 DriveSlotProbe
 LowLevelProbe

@@ -379,6 +379,14 @@ Linux/make_tosz
   and writable RedSea file-backed devices are implemented, including
   contiguous FAT32 files, nested images, optical backing pins, and
   the mounted-image guest ISO builder.
+  [PathStorageProbe.HC](../Linux/Fixtures/PathStorageProbe.HC) checks
+  the text and allocation sizes of `DskStrA.HC` paths. `FileNameAbs`
+  reserves a slash even at the root and measures the leaf before formatting.
+  [PathSearchProbe.HC](../Linux/Fixtures/PathSearchProbe.HC) checks RedSea
+  searches on a RAM drive. `FilesFind` keeps the name on disk in `name`
+  and matches the formatted `full_name`. A malformed format raises
+  `StrPrint` even when the search requests only directories. The C++ scan
+  releases disk locks and temporary entries before raising the exception.
   `DskCache.UCPP` now supplies the block cache and drive and device
   locking use task ownership. `DskClus.UCPP` supplies cluster traversal, allocation,
   reads and writes, and `DirNew` publishes RedSea and FAT32 directory

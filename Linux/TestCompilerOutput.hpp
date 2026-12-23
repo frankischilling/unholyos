@@ -1492,6 +1492,8 @@ constexpr std::string_view stream_cluster_exceptions[]{"BlkDev"};
 constexpr std::string_view file_close_exceptions[]{"Drv","File","BlkDev"};
 constexpr std::string_view dir_write_exceptions[]{"BlkDev","BlkDev","BlkDev"};
 constexpr std::string_view drive_slot_exceptions[]{"BlkDev"};
+constexpr std::string_view path_search_exceptions[]{
+    "StrPrint","StrPrint","StrPrint","StrPrint","StrPrint"};
 constexpr std::string_view path_format_exceptions[]{
     "Drv","Drv","Drv","StrPrint","StrPrint","StrPrint","FUF",
     "StrPrint","StrPrint","StrPrint","StrPrint","StrPrint","StrPrint","StrPrint","StrPrint"};
@@ -1514,6 +1516,10 @@ constexpr CTextProbe cluster_entry_probes[]{
      "DONE", "Adam tree 3FFFFF 7FF DONE\n", adsk_tree_exceptions, true},
     {"path-format", "/PathFormatProbe.HC", "", "Path format ",
      "DONE", "Path format 3FFFFFF DONE\n", path_format_exceptions, true},
+    {"path-storage", "/PathStorageProbe.HC", "", "Path storage ",
+     "DONE", "Path storage FFF 276B0E16980EC464 DONE\n", {}, true},
+    {"path-search", "/PathSearchProbe.HC", "", "Path search ",
+     "DONE", "Path search 7FF DONE\n", path_search_exceptions, true},
     {"path-decl", "/PathDeclProbe.HC", "", "Path declarations ",
      "DONE", "Path declarations 1FFFFFFF DONE\n", {}, true},
     {"drive-slot", "/DriveSlotProbe.HC", "", "Drive slot ",
