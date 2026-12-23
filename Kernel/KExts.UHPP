@@ -18,7 +18,7 @@ struct CCompilerImports
   decltype(&::LexSourceInit) LexSourceInit;
   decltype(&::LexSourceDel) LexSourceDel;
   int64_t (*Lex)(CCmpState &state);
-  decltype(&::LexTypedExpression2Bin) LexTypedExpression2Bin;
+  bool (*PrsDollarCmdLinked)(CDocEntry *,CHeapCtrl *,const char *,size_t);
   decltype(&::MemberMetaDataCpp) MemberMetaDataCpp;
   decltype(&::AsmHashFind) AsmHashFind;
   decltype(&::CmpAsmHashNew) CmpAsmHashNew;
@@ -55,7 +55,7 @@ static_assert(offsetof(CCompilerImports, CmpAsmHashLoad) == 32);
 static_assert(offsetof(CCompilerImports, LexSourceInit) == 40);
 static_assert(offsetof(CCompilerImports, LexSourceDel) == 48);
 static_assert(offsetof(CCompilerImports, Lex) == 56);
-static_assert(offsetof(CCompilerImports, LexTypedExpression2Bin) == 64);
+static_assert(offsetof(CCompilerImports, PrsDollarCmdLinked) == 64);
 static_assert(offsetof(CCompilerImports, MemberMetaDataCpp) == 72);
 static_assert(offsetof(CCompilerImports, AsmHashFind) == 80);
 static_assert(offsetof(CCompilerImports, CmpAsmHashNew) == 88);

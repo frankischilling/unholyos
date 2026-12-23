@@ -3126,9 +3126,10 @@ from `Kernel/KernelB.HH` and `Kernel/KernelA.HH`. `ADefine.UCPP` runs
 in the loaded Adam module to keep its formatting code above the early
 boot stack. It publishes the date, kernel bounds, AP vector bounds,
 fixed-area bounds, and memory values through the native DolDoc hash.
-`DocPlain.HC` uses `Compiler/PrsExp.HC::LexExpression` for entry
-attributes that retain the raw result bits, including floating-point
-values.
+`DocPlain.HC` uses `Compiler/PrsExp.HC::LexExpression` for lengths,
+left and right expressions and user data. These fields retain the raw
+result bits up to the width of the destination. Attributes, hex editor
+dimensions, binary numbers, shifts and scrolling use `LexExpressionI64`.
 `Compiler/PrsExp.asm` exposes `LexExpression2Bin` and
 `IsLexExpression2Bin` through the HolyC calling convention. As in
 `Compiler/PrsExp.HC`, callers execute and free the returned code.
@@ -6169,12 +6170,26 @@ provides `PrsDollarCmd` and `Doc2PlainText` through `DocPlain.asm`.
 `DocPlainFlags.asm` supplies the compiler module's flag parsers and
 editor commands. The source links point to the original HolyC files.
 
-`PrsDocFlagSingle` and `PrsDocFlags` consume tokens from a caller's
-`CCmpCtrl`. The native document reader scans a bounded string directly.
-Both paths use the flags in `doldoc.hash` and copy blink, invert, selection
-and underline bits into the entry type. Before `DocInit` installs the hash
-table, the reader uses the built-in names. `DocPlainCallProbe.HC` checks
-token consumption, lookup counts and direct calls to both editor commands.
+`PrsDollarCmd` allocates the entry on the document heap. It calls
+`PrsDollarCmdLinked` in `DocPlainFlags.UCPP` through the compiler import
+at byte offset 64. Direct HolyC calls supply a terminated string.
+`DocPutS` passes a slice that ends at the closing dollar sign. The parser
+copies short slices to the stack and longer ones to the task heap.
+An attempt to parse before compiler binding or `DocInit` returns a
+`DOCT_ERROR` entry. `MakeDoc` installs the output hooks after both steps.
+
+`PrsDollarCmdBodyCpp`, `PrsDocFlags` and `PrsDocFlagSingle` share a
+`CCmpCtrl`. Command and flag names use `doldoc.hash`. Argument values
+can use the calling task's definitions. The lexer joins adjacent strings
+and the compiler evaluates each expression before reading the next
+argument. A thrown exception releases the generated code and returns
+an error entry. The kernel resolves binary links with the document's
+read context and formats lists after the parser returns.
+
+`DocPlainCallProbe.HC` checks token consumption, lookup counts and both
+editor commands. `DocPlainExpressionProbe.HC` checks the low bits of
+decimal literals, conversions, calls, duplicate flags and recovery after
+a throw against TempleOS.
 
 `Doc2PlainText` reads the current task's `ST_DOC_CMDS`, `ST_DOC_FLAGS`,
 `ST_COLORS` and `ST_RAW_TYPES` definitions when it writes an entry.
@@ -11520,10 +11535,8 @@ association after the servant is reaped. `DocEd.UCPP` uses a checked
 HolyC call around `View` so it can restore the editor's state when a
 task-end callback unwinds the input loop.
 
-`DocPlain.UCPP` keeps literal numeric fields on its direct parser path
-and uses the HolyC compiler for integer expressions in other fields.
-This follows the expression evaluation of `PrsDollarCmd` and lets
-button actions reference the calling task's defines.
+`PrsDollarCmd` compiles literal and computed fields with the same HolyC
+expression parser. Button actions can use the calling task's defines.
 `Adam/ARegistry.UCPP` uses the original checkbox and OKAY button text.
 `RegOneTimePopUp` saves the system message flags when the user elects
 to suppress the message.

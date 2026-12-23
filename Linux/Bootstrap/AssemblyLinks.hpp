@@ -41,7 +41,8 @@ struct CAssemblyLinks
         "SYS_KERNEL_BASE","SYS_KERNEL_SEG","SYS_RAM_BOOT_OFFSET","SYS_RAM_BOOT_SIGNATURE"};
     for (const auto &[path,packed]:dvd) {
       const auto file=RedSeaMedia::SourceName(path);
-      if (!file.ends_with(".asm") && file!="Kernel/KernelA.inc" && file!="Kernel/KCfg.inc")
+      const bool plain=file=="Adam/DolDoc/DocPlainFlags.UCPP";
+      if (!plain && !file.ends_with(".asm") && file!="Kernel/KernelA.inc" && file!="Kernel/KCfg.inc")
         continue;
       const auto bytes=RedSeaMedia::Expand(path,packed);
       std::istringstream input(std::string(bytes.begin(),bytes.end()));
@@ -49,6 +50,11 @@ struct CAssemblyLinks
       for (unsigned line=1;std::getline(input,row);line++) {
         if (row.ends_with('\r'))
           row.pop_back();
+        if (plain) {
+          if (row.starts_with("extern \"C\" bool PrsDollarCmdLinked("))
+            sites.emplace("PrsDollarCmdLinked",CSite{file,line,row});
+          continue;
+        }
         if (row.starts_with("%define ")) {
           std::istringstream fields(row);
           std::string directive,name,value;
@@ -86,14 +92,14 @@ struct CAssemblyLinks
         std::getline(fields>>std::ws,name,',');
         // These imports share the exact spelling of a C++ definition.
         if (name.ends_with("Cpp") || name=="MakeAdam" || name=="MakeHome" ||
-            name=="DocDump" || name=="ExeCmdLineRun")
+            name=="DocDump" || name=="ExeCmdLineRun" || name=="PrsDollarCmdLinked")
           bodies.insert(name);
         else
           sites.emplace(name,CSite{file,line,name});
       }
     }
-    RedSeaMedia::Require(sites.size()==181+labels.size()+3 && bodies.size()==31 &&
-                         sites.contains("DVDOpen"),
+    RedSeaMedia::Require(sites.size()==181+labels.size()+3 && bodies.size()==32 &&
+                         sites.contains("DVDOpen") && sites.contains("PrsDollarCmdLinked"),
                          "Unexpected assembly import, label or frame count");
     // A field such as CDC_WIDTH is defined in several assembly files.
     // An unqualified name must not pick a file by directory order.

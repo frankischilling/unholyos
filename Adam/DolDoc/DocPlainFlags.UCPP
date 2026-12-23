@@ -27,6 +27,216 @@ extern "C" int64_t PrsDocFlagsCpp(CCmpCtrl *cc,uint64_t *de_flags,uint32_t *type
   return res;
 }
 
+// Adam/DolDoc/DocPlain.HC::PrsDollarCmd by Terry A. Davis.
+struct CPlainParse
+{
+  CDocEntry &entry;
+  CHeapCtrl *heap;
+  uint8_t *machine=nullptr;
+};
+
+static int64_t DocExpression(CCmpCtrl &cc,CPlainParse &p,bool integer)
+{
+  // LexExpression leaves F64 bits intact. LexExpressionI64 truncates them.
+  // Keep the allocation visible to the catch frame during a HolyC call.
+  int64_t type=RT_I64;
+  p.machine=LexExpression2BinCpp(cc,integer?&type:nullptr);
+  if (!p.machine)
+    return 0;
+  auto value=CallHolyC0(p.machine);
+  Free(p.machine);
+  p.machine=nullptr;
+  return type==RT_F64?F64ToI64(value,0xC00):int64_t(value);
+}
+
+static bool DocArgString(CCmpCtrl &cc,CPlainParse &p,unsigned arg)
+{
+  auto &e=p.entry;
+  auto &b=e.base;
+  if (!arg && b.tag)
+    return true;
+  if (cc.token!=TK_STR)
+    return false;
+  auto *s=LexExtStrCpp(cc);
+  if (!s)
+    return false;
+  const char *prefix="",*suffix="";
+  char **dst=&b.tag;
+  switch (arg) {
+    case 0:
+      if (b.Type()==DOCT_CHECK_BOX)
+        prefix="[X] ";
+      else if (b.de_flags&DOCEF_LST) {
+        if (*s!='[') {
+          prefix="[";
+          suffix="]";
+        }
+      } else if (b.de_flags&DOCEF_TREE)
+        prefix="+] ";
+      if (*prefix || (b.de_flags&DOCEF_LST))
+        b.min_col=1;
+      break;
+    case 2: dst=&e.aux_str; break;
+    case 3: dst=&e.define_str; break;
+    case 4: dst=&e.html_link; break;
+    case 6: dst=&e.left_macro; break;
+    case 8: dst=&e.right_macro; break;
+    case 10: dst=&e.bin_ptr_link; break;
+  }
+  if (*prefix) {
+    size_t pre=StrLen(prefix),len=StrLen(s),post=StrLen(suffix);
+    *dst=reinterpret_cast<char *>(MAlloc(pre+len+post+1,p.heap));
+    if (*dst) {
+      MemCpy(*dst,prefix,pre);
+      MemCpy(*dst+pre,s,len);
+      MemCpy(*dst+pre+len,suffix,post+1);
+    }
+  } else
+    *dst=StrNew(s,p.heap);
+  Free(s);
+  if (!*dst)
+    return false;
+  if (arg==2 && b.Type()==DOCT_DATA) {
+    for (auto *q=e.aux_str;*q;q++)
+      if (*q==':') {
+        b.min_col=q-e.aux_str+1;
+        break;
+      }
+    int64_t bytes=int64_t(e.len)+b.min_col+2;
+    if (bytes<=0)
+      return false;
+    Free(b.tag);
+    b.tag=reinterpret_cast<char *>(CAlloc(bytes,p.heap));
+    return b.tag;
+  }
+  if (arg==3 && (b.de_flags&DOCEF_LST) && !b.tag)
+    return (b.tag=StrNew("[]",p.heap))!=nullptr;
+  if ((arg==6 || arg==8) && b.Type()==DOCT_MACRO && !b.tag)
+    return (b.tag=StrNew(*dst,p.heap))!=nullptr;
+  return true;
+}
+
+extern "C" bool PrsDollarCmdBodyCpp(CCmpCtrl &cc,CPlainParse &p)
+{
+  auto &e=p.entry;
+  auto &b=e.base;
+  auto *table=cc.htc.hash_table_lst;
+  cc.htc.hash_table_lst=nullptr;
+  if (LexCpp(cc)!=TK_IDENT)
+    return false;
+  auto *cmd=reinterpret_cast<CHashGeneric *>(
+      HashFind(cc.cur_str,doldoc.hash,DHT_DOC_CMD|DHT_COLOR));
+  if (!cmd)
+    return false;
+  const bool color=!(cmd->hash.type&DHT_DOC_CMD);
+  const auto type=color?uint64_t(DOCT_FOREGROUND):cmd->user_data0;
+  if (type>=DOCT_ERROR)
+    return false;
+  LexCpp(cc);
+  b.type=type|doldoc.dft_type_flags[type];
+  b.de_flags=doldoc.dft_de_flags[type];
+  e.raw_type=type==DOCT_CHECK_BOX?RT_I8:RT_I64;
+  e.len=64;
+  PrsDocFlagsCpp(&cc,&b.de_flags,&b.type);
+  cc.htc.hash_table_lst=table;
+  auto commas=[&] {
+    while (cc.token==',')
+      LexCpp(cc);
+    return cc.token!=TK_EOF;
+  };
+  if (type==DOCT_HEX_ED) {
+    if (!commas()) return false;
+    e.len=DocExpression(cc,p,true);
+    if (!commas()) return false;
+    e.hex_ed_width=DocExpression(cc,p,true);
+  } else if (type>=DOCT_PAGE_LEN && type<=DOCT_SHIFTED_Y) {
+    e.attr=commas()?DocExpression(cc,p,true):color?int64_t(cmd->user_data0):DOC_DFT;
+  }
+
+  uint64_t processed=0;
+  for (;;) {
+    // Command and flag names must not expand as task macros.
+    cc.htc.hash_table_lst=nullptr;
+    commas();
+    cc.htc.hash_table_lst=table;
+    auto arg=PrsDocFlagSingleCpp(&cc,&b.de_flags,&b.type,true);
+    auto remaining=~processed&b.de_flags&0xFFFF;
+    if (!remaining)
+      return true;
+    if (cc.token=='=')
+      LexCpp(cc);
+    else
+      arg=__builtin_ctzll(remaining);
+    if (arg<0 || arg>=16 || (processed&(1ULL<<arg)))
+      return false;
+    processed|=1ULL<<arg;
+    switch (arg) {
+      case 0: case 2: case 3: case 4: case 6: case 8: case 10:
+        if (!DocArgString(cc,p,arg)) return false;
+        break;
+      case 11: {
+        if (cc.token!=TK_IDENT) return false;
+        auto rt=LstMatchCpp(reinterpret_cast<const uint8_t *>(cc.cur_str),
+                            reinterpret_cast<const uint8_t *>(DefineCpp("ST_RAW_TYPES")),0);
+        if (rt<0) return false;
+        e.raw_type=rt;
+        b.de_flags&=~DOCEF_DFT_RAW_TYPE;
+        LexCpp(cc);
+        break;
+      }
+      default: {
+        if (cc.token==TK_EOF) return false;
+        auto value=DocExpression(cc,p,arg==9 || (arg>=12 && arg<=14));
+        switch (arg) {
+          case 1: e.len=value; b.de_flags&=~DOCEF_DFT_LEN; break;
+          case 5: e.left_exp=value; break;
+          case 7: e.right_exp=value; break;
+          case 9: e.bin_num=value; break;
+          case 12: b.type|=(value&31)<<16; break;
+          case 13: b.type|=(value&31)<<21; break;
+          case 14: e.scroll_len=value; break;
+          case 15: b.user_data=value; break;
+        }
+      }
+    }
+  }
+}
+
+extern "C" void PrsDollarCmdBodyHC();
+
+extern "C" bool PrsDollarCmdLinked(CDocEntry *entry,CHeapCtrl *heap,const char *text,size_t len)
+{
+  // Direct calls already supply a string. DocPutS passes a nonempty slice.
+  char local[STR_LEN],*buf=nullptr;
+  if (len) {
+    buf=len<sizeof(local)?local:reinterpret_cast<char *>(MAlloc(len+1,CurrentTask()->data_heap));
+    if (!buf)
+      return false;
+    MemCpy(buf,text,len);
+    buf[len]=0;
+    text=buf;
+  }
+  auto *cc=CmpCtrlNew(text,CCF_DONT_FREE_BUF);
+  CPlainParse p{*entry,heap};
+  uint64_t result=0;
+  if (cc && !CallHolyC2Checked(reinterpret_cast<uintptr_t>(PrsDollarCmdBodyHC),
+                              reinterpret_cast<uintptr_t>(cc),reinterpret_cast<uintptr_t>(&p),
+                              &result)) {
+    Free(p.machine);
+    CmpStreamAbort(*cc,nullptr);
+    while (cc->coc.coc_next) {
+      if (cc->coc.coc_head.next && cc->coc.coc_next_misc)
+        COCAbortParse(*cc);
+      COCPopCpp(*cc);
+    }
+    result=0;
+  }
+  CmpCtrlDelCpp(cc);
+  if (buf!=local)
+    Free(buf);
+  return result;
+}
+
 static void DocEntryMergeText(CDoc &doc, CDocEntryBase &entry, bool before)
 {
   auto *other = before ? entry.last : entry.next;
