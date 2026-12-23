@@ -17,10 +17,9 @@ CDocEntry *PrsDollarCmd(CDoc &doc, const char *text, const char *end,
   auto *heap = MemTaskHeap(doc.mem_task);
   auto *entry = reinterpret_cast<CDocEntry *>(CAlloc(sizeof(CDocEntry), heap));
   if (entry) {
+    CPlainParse parse{*entry,heap,doc,context,DocBinPtrRst};
     if (!doldoc.hash || !(SYS_RUN_LEVEL&RLF_COMPILER) ||
-        !PrsDollarCmdLinked(entry,heap,text,end ? end-text : 0) ||
-        ((entry->base.de_flags & DOCEF_BIN_PTR_LINK) &&
-         !DocBinPtrRst(doc, *entry, context)))
+        !PrsDollarCmdLinked(parse,text,end ? end-text : 0))
       DocEntryError(*entry);
     else if ((entry->base.de_flags & DOCEF_LST) &&
              ((entry->base.de_flags & DOCEF_REMALLOC_DATA) ||
