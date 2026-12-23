@@ -460,7 +460,7 @@ static uint8_t *FileRead2(const char *filename,size_t *out_size,
   uint64_t attr = 0;
   if (path && !ReadResidentFile(path,alt,hc,data,size,attr) &&
       *path && path[1]==':') {
-    if (!error && !(SYS_RUN_LEVEL&RLF_ADAM_SERVER))
+    if (!frame && !(SYS_RUN_LEVEL&RLF_ADAM_SERVER))
       data=FileReadBoot(filename,path,alt,size,attr);
     else
       data=FileReadDisk(filename,path,alt,size,attr,error?*error:path_error,frame);
@@ -482,6 +482,23 @@ extern "C" uint8_t *FileReadCpp(const char *filename,size_t *out_size,
                                 uint64_t *out_attr)
 {
   return FileRead2(filename,out_size,out_attr,nullptr,nullptr,nullptr);
+}
+
+// A native caller may need to release its document before raising a
+// HolyC exception. Keep the early loader's directory walk for these reads.
+extern "C" uint8_t *FileReadCheckedCpp(const char *filename,size_t *out_size,
+                                       uint64_t *out_attr,uint64_t &error)
+{
+  bool bad_archive=false;
+  error=0;
+  auto *data=FileRead2(filename,out_size,out_attr,&bad_archive,&error,nullptr);
+  if (!error && bad_archive)
+    error=0x73736572706D6F43; // Compress
+  if (error) {
+    Free(data);
+    return nullptr;
+  }
+  return data;
 }
 
 extern "C" uint8_t *FileReadGuestCpp(const char *filename,size_t *out_size,

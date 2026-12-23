@@ -36,6 +36,7 @@ CompilerDataProbe
 LexDocumentProbe
 LexTailProbe
 LexIndexProbe
+LexPathProbe
 LexTokenProbe
 CharMapProbe
 PrintCallerProbe

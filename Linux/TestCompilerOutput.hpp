@@ -620,6 +620,8 @@ constexpr char register_immediate_output[]=
 constexpr std::string_view keyboard_command_exceptions[]{""};
 constexpr std::string_view define_entry_exceptions[]{"UndefDef"};
 constexpr std::string_view lex_compiler_exception[]{"Compiler"};
+constexpr std::string_view lex_path_exceptions[]{
+    "StrPrint","StrPrint","StrPrint","StrPrint","Drv","Drv","Drv","Drv","StrPrint"};
 constexpr std::string_view heap_exhaust_exceptions[]{"OutMem","OutMem","OutMem","OutMem","OutMem","OutMem"};
 constexpr std::string_view print_heap_exceptions[]{
     "OutMem","OutMem","StrPrint","StrPrint","StrPrint","OutMem"};
@@ -688,6 +690,8 @@ constexpr CTextProbe processor_services_probes[]{
      "Lex tail ", "DONE", "Lex tail 7F DONE\n"},
     {"lex-index", "/LexIndexProbe.HC", "/LexIndexProbe.BIN.Z",
      "Lex index ", "DONE", "Lex index 3F DONE\n",lex_compiler_exception},
+    {"lex-paths", "/LexPathProbe.HC", "/LexPathProbe.BIN.Z",
+     "Lex paths ", "DONE", "Lex paths 7FF DONE\n",lex_path_exceptions},
     {"lex-tokens", "/LexTokenProbe.HC", "/LexTokenProbe.BIN.Z",
      "Lex tokens ", "DONE", "Lex tokens 1F FF 7 DONE\n",lex_compiler_exception},
     {"char-maps", "/CharMapProbe.HC", "/CharMapProbe.BIN.Z",
