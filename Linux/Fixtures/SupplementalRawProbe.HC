@@ -110,6 +110,106 @@ U0 SupplementalResident()
 }
 SupplementalResident;
 
+// RedSeaFileWrite and FAT32FileWrite in Terry A. Davis's FileSys*.HC
+// store the byte count in the directory, then transfer whole sectors.
+I64 RawWriteSectors(U8 *name)
+{
+  U8 *buf,*copy,*disk=MAlloc(3*BLK_SIZE);
+  I64 i,j,len,blks,size,c,bits=0;
+  CFile *f;
+  for (i=0;i<3;i++) {
+    if (!i) {
+      buf=MAlloc(3*BLK_SIZE);
+      len=2*BLK_SIZE+7;
+    } else if (i==1) {
+      buf=AMAlloc(BLK_SIZE);
+      len=13;
+    } else {
+      buf=MAllocAligned(2*BLK_SIZE,64,,3);
+      len=BLK_SIZE+1;
+    }
+    blks=(len+BLK_SIZE-1)/BLK_SIZE;
+    for (j=0;j<blks*BLK_SIZE;j++) buf[j]=j*23+i+9;
+    if (i==1) c=FileWriteRaw(name,buf,len);
+    else c=FileWrite(name,buf,len);
+    if (c) {
+      f=FOpen(name,"r");
+      if (f) {
+        MemSet(disk,0,3*BLK_SIZE);
+        if (f->de.size==len && FBlkRead(f,disk,0,blks) &&
+            !MemCmp(disk,buf,blks*BLK_SIZE)) bits|=1<<(2*i);
+        FClose(f);
+      }
+      copy=FileReadRaw(name,&size);
+      if (copy && size==len && !copy[len] && !MemCmp(copy,buf,len) &&
+          MSize(copy)>=blks*BLK_SIZE &&
+          !MemCmp(copy+len+1,buf+len+1,blks*BLK_SIZE-len-1)) bits|=2<<(2*i);
+      Free(copy);
+    }
+    Free(buf);
+  }
+  Free(disk);
+  return bits;
+}
+
+// ClusBlkWrite leaves the rest of a FAT cluster untouched. Contiguous
+// allocation picks the same first free cluster again after Del.
+Bool RawClusterTail()
+{
+  CDrv *dv=Let2Drv('C');
+  U8 *buf=MAlloc(2*BLK_SIZE),*disk=MAlloc(2*BLK_SIZE);
+  I64 c;
+  Bool ok=FALSE;
+  MemSet(buf,'Z',2*BLK_SIZE);
+  c=FAT32FileWrite(dv,"/","TAIL.BIN",buf,2*BLK_SIZE,Now,RS_ATTR_CONTIGUOUS);
+  if (dv->spc==2 && c && Del("C:/TAIL.BIN",,,FALSE)==1) {
+    MemSet(buf,'A',BLK_SIZE);
+    if (FAT32FileWrite(dv,"/","TAIL.BIN",buf,5,Now,RS_ATTR_CONTIGUOUS)==c &&
+        BlkRead(dv,disk,Clus2Blk(dv,c),2) && !MemCmp(buf,disk,2*BLK_SIZE))
+      ok=TRUE;
+  }
+  Free(disk);
+  Free(buf);
+  return ok;
+}
+
+U0 SupplementalWriteSectors()
+{
+  I64 b=RawWriteSectors("B:/SECTOR.BIN");
+  I64 c=RawWriteSectors("C:/SECTOR.BIN");
+  "Raw write sectors %X %X %d DONE\n",b,c,RawClusterTail;
+}
+SupplementalWriteSectors;
+
+// Called only on UnholyOS. Short buffers have no complete sector to copy.
+Bool RawShortBuffer(U8 *name,U8 *src,I64 len)
+{
+  I64 size,i,limit=(len+BLK_SIZE-1)/BLK_SIZE*BLK_SIZE;
+  U8 *copy;
+  Bool ok=FALSE;
+  if (FileWriteRaw(name,src,len)) {
+    copy=FileReadRaw(name,&size);
+    if (copy && size==len && !MemCmp(copy,src,len) && MSize(copy)>=limit) {
+      for (i=len;i<limit && !copy[i];i++);
+      ok=i==limit;
+    }
+    Free(copy);
+  }
+  return ok;
+}
+
+U0 RawWriteBounds()
+{
+  U8 local[16],*buf=MAllocAligned(BLK_SIZE+12,64,,3);
+  MemSet(local,'L',16);
+  MemSet(buf,'M',BLK_SIZE+12);
+  "Raw short buffers %d %d %d DONE\n",
+      RawShortBuffer("B:/SHORT.BIN","short source",3),
+      RawShortBuffer("C:/LOCAL.BIN",local,5),
+      RawShortBuffer("C:/ALIGNED.BIN",buf,BLK_SIZE+2);
+  Free(buf);
+}
+
 U0 SupplementalRawDriveProbe()
 {
   I64 noreg res=0,size=123,attr=456;
