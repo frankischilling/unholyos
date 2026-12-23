@@ -1,6 +1,8 @@
 #include "KernelB.UHPP"
 #include "../Compiler/CompilerA.UHPP"
 
+// Based on Terry A. Davis's public-domain Kernel/Job.HC.
+
 extern "C" void JobDelCpp(CJob *job)
 {
   if (job) {
@@ -249,6 +251,41 @@ extern "C" uint64_t JobResScanCpp(CJob *rqst, int64_t *res)
   return true;
 }
 
+extern "C" int64_t JobResGetCpp(CJob *rqst)
+{
+  auto *task = CurrentTask();
+  auto **next=&task->srv_ctrl.next_done;
+  while (rqst ? !(__atomic_load_n(&rqst->flags, __ATOMIC_ACQUIRE) & JOBF_DONE)
+              : __atomic_load_n(next,__ATOMIC_ACQUIRE)==reinterpret_cast<CJob *>(next)) {
+    __atomic_fetch_or(&task->task_flags, TASKF_IDLE, __ATOMIC_RELAXED);
+    _YIELD();
+  }
+  __atomic_fetch_and(&task->task_flags, ~TASKF_IDLE, __ATOMIC_RELAXED);
+  int64_t res;
+  JobResScanCpp(rqst, &res);
+  return res;
+}
+
+extern "C" void TaskWaitCpp(CTask *task, uint8_t cmd_line_pmt)
+{
+  if (!task)
+    task = CurrentTask();
+  auto old_flags = GetRFlags();
+  asm volatile("cli" : : : "memory");
+  while (TaskValidateCpp(task)) {
+    auto *filter=task->last_input_filter_task;
+    if (filter==CurrentTask() || !TaskValidateCpp(filter))
+      break;
+    auto **next=&filter->srv_ctrl.next_waiting;
+    auto flags=__atomic_load_n(&filter->task_flags,__ATOMIC_ACQUIRE);
+    if (__atomic_load_n(next,__ATOMIC_RELAXED)==reinterpret_cast<CJob *>(next) &&
+        (flags&TASKF_IDLE) && (!cmd_line_pmt || (flags&TASKF_CMD_LINE_PMT)))
+      break;
+    _YIELD();
+  }
+  SetRFlags(old_flags);
+}
+
 static void PostMsg(CTask *task,int64_t code,int64_t arg1,int64_t arg2,
                     int64_t flags,bool holyc)
 {
@@ -305,28 +342,6 @@ static bool JobRunnable(const CJobCtrl &ctrl)
   return job != reinterpret_cast<const CJob *>(&ctrl.next_waiting) &&
          (job->job_code == JOBT_EXE_STR || job->job_code == JOBT_CALL ||
           job->job_code == JOBT_SPAWN_TASK);
-}
-
-// The producer may be on another CPU. Inspect and unlink the head under
-// JobPost's lock, then release it before running any pending commands.
-CJob *JobInput(CTask *task,int64_t code,uint64_t run_flags)
-{
-  auto &ctrl=task->srv_ctrl;
-  for (;;) {
-    {
-      CMemLock lock(reinterpret_cast<uint64_t &>(ctrl.flags));
-      auto *job=ctrl.next_waiting;
-      if (job==reinterpret_cast<CJob *>(&ctrl.next_waiting))
-        return nullptr;
-      if (job->job_code==code) {
-        QueRem(*job);
-        return job;
-      }
-      if (task!=CurrentTask() || !JobRunnable(ctrl))
-        return nullptr;
-    }
-    JobsHndlrCpp(run_flags,task);
-  }
 }
 
 bool TaskJobIdle(CTask *task,bool input)
@@ -420,28 +435,54 @@ extern "C" int64_t JobRunOne(uint64_t run_flags,CJobCtrl *queue)
   return result;
 }
 
-extern "C" int64_t JobsHndlrCpp(uint64_t run_flags, CTask *task)
+// ScanMsg and InputFilterTask take the first input job under the same
+// lock that stops command dispatch. A popup can read its parent's
+// messages, but only the parent can execute its queued commands.
+static int64_t JobsHndlr(uint64_t run_flags,CTask *task,int64_t code,CJob **input)
 {
   if (!task)
     task = CurrentTask();
   int64_t count = 0;
   auto old_flags = GetRFlags();
   auto &ctrl=task->srv_ctrl;
+  auto *head=reinterpret_cast<CJob *>(&ctrl.next_waiting);
+  bool run=!input || task==CurrentTask();
   asm volatile("cli" : : : "memory");
   for (;;) {
     JobCtrlAcquire(ctrl,false);
-    auto action=JobRunOne(run_flags,&ctrl);
-    if (action==JOB_DONE) {
-      JobCtrlUnlock(ctrl);
+    auto *job=ctrl.next_waiting;
+    if (job==head)
+      break;
+    if (input && job->job_code==code) {
+      QueRem(*job);
+      *input=job;
       break;
     }
+    if (!run)
+      break;
+    auto action=JobRunOne(run_flags,&ctrl);
+    if (action==JOB_DONE)
+      break;
     if (action == JOB_EXIT &&
         (!CurrentCPU()->num || task != CurrentCPU()->seth_task))
       Exit();
     ++count;
   }
+  JobCtrlUnlock(ctrl);
   SetRFlags(old_flags);
   return count;
+}
+
+extern "C" int64_t JobsHndlrCpp(uint64_t run_flags,CTask *task)
+{
+  return JobsHndlr(run_flags,task,0,nullptr);
+}
+
+CJob *JobInput(CTask *task,int64_t code,uint64_t run_flags)
+{
+  CJob *job=nullptr;
+  JobsHndlr(run_flags,task,code,&job);
+  return job;
 }
 
 extern "C" void SrvCmdLineHC();

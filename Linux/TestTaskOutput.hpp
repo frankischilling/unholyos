@@ -1,0 +1,53 @@
+#pragma once
+
+constexpr std::string_view task_output_exceptions[]{"LogTag","Hidden"};
+constexpr std::string_view diag_output_exceptions[]{"UndefDef","Compiler"};
+constexpr std::string_view job_heap_exceptions[]{
+    "OutMem","OutMem","OutMem","OutMem","OutMem","OutMem",
+    "OutMem","OutMem","OutMem","OutMem","OutMem","OutMem","OutMem","OutMem"};
+constexpr std::string_view spawn_heap_exceptions[]{
+    "MultCore","OutMem","OutMem","OutMem","OutMem","OutMem"};
+constexpr std::string_view servant_job_exceptions[]{
+    "OutMem","OutMem","OutMem","OutMem","OutMem"};
+constexpr CTextProbe task_output_probes[]{
+    {"servant-jobs","/ServantJobProbe.HC","","Servant jobs ","DONE",
+     "Servant jobs 3FF DONE\n",servant_job_exceptions,true},
+    {"spawn-heap","/SpawnHeapProbe.HC","","Spawn heap ","DONE",
+     "Spawn heap 7FF DONE\n",spawn_heap_exceptions,true},
+    {"input-jobs","/InputJobProbe.HC","","Input jobs ","DONE",
+     "Input jobs 3F DONE\n",{},true},
+    {"job-heap","/JobHeapProbe.HC","","Job heap ","DONE",
+     "Job heap 7FFF DONE\n",job_heap_exceptions,true},
+    {"task-output", "/TaskOutputProbe.HC", "", "Task output ", "DONE",
+     "Task output 6CF DONE\n",task_output_exceptions,true},
+    {"char-echo", "/CharEchoProbe.HC", "", "Character echo ", "DONE",
+     "Character echo 3F 2 2 DONE\n", {}, true},
+    {"diag-output", "/DiagOutputProbe.HC", "", "Diagnostic output ", "DONE",
+     "Diagnostic output FFF DONE\n",diag_output_exceptions,true},
+    {"keydev-list", "/KeyDevListProbe.HC", "", "Hook list ", "DONE",
+     "Hook list 7FF DONE\n", {}, true},
+    {"task-frames", "/TaskFrameProbe.HC", "", "Task frames ", "DONE",
+     "Task frames 7F DONE\n", {}, true}};
+
+constexpr CTextProbe task_wait_probes[]{
+    {"job-clock","/JobClockProbe.HC","","Job clock ","DONE",
+     "Job clock 7F DONE\n",{},true},
+    {"job-input","/JobInputProbe.HC","","Job input ","DONE",
+     "Job input 7F DONE\n",{},true},
+    {"zero-tag","/ZeroTagProbe.HC","","Zero tag ","DONE",
+     "Zero tag 1FFF DONE\n",{},true},
+    {"lex-throw","/LexThrowProbe.HC","","Lex throw ","DONE",
+     "Lex throw 1FFF DONE\n",{},true},
+    {"popup-scan","/PopupScanProbe.HC","","Popup scan ","DONE",
+     "Popup scan 1FF DONE\n",{},true},
+    {"job-outcome","/JobOutcomeProbe.HC","","Job outcome ","DONE",
+     "Job outcome 7F DONE\n",{},true},
+    {"task-wait", "/TaskWaitProbe.HC", "", "Task waits ", "DONE",
+     "Task waits FF DONE\n", {}, true},
+    {"key-queue", "/TaskKeyQueueProbe.HC", "", "Key queue ", "DONE",
+     "Key queue 1F 0/1 DONE\n", {}, true}};
+constexpr CTextProbe task_queue_smp[]{
+    {"spawn-dispatch","/SpawnDispatchProbe.HC","","Spawn dispatch ","DONE",
+     "Spawn dispatch FFF DONE\n",{},true},
+    {"key-queue-smp", "/TaskKeyQueueProbe.HC", "", "Key queue ", "DONE",
+     "Key queue 1F 1/4 DONE\n", {}, true}};

@@ -11,6 +11,7 @@ gr_y_offsets2	Doc/Source/Adam/Gr/GrMath.HC	gr_y_offsets2[4]={
 Spawn	Kernel/KTask.UCPP	static CTask *Spawn(
 JobQue	Kernel/MultiProc.UCPP	static CJob *JobQue(
 SpawnQue	Kernel/MultiProc.UCPP	CTask *SpawnQue(
+JobsHndlr	Kernel/Job.UCPP	static int64_t JobsHndlr(
 TaskExe	Kernel/Job.UCPP	static CJob *TaskExe(
 TaskText	Kernel/Job.UCPP	static CJob *TaskText(
 TaskMsg	Kernel/Job.UCPP	static CJob *TaskMsg(

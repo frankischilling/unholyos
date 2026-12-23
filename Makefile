@@ -37,7 +37,7 @@ CXX_SRC := Kernel/KMain.UCPP Kernel/KGlbls.UCPP Kernel/KInts.UCPP Kernel/KMisc.U
 	Kernel/KTask.UCPP Kernel/Sched.UCPP Kernel/KHashA.UCPP Kernel/KHashB.UCPP Kernel/KLoad.UCPP Kernel/KLoadExports.UCPP Kernel/KMathB.UCPP Kernel/StrA.UCPP \
 	Kernel/KDataTypes.UCPP Kernel/KDate.UCPP Kernel/KExcept.UCPP Kernel/KExts.UCPP Kernel/QSort.UCPP \
 	Kernel/StrPrint.UCPP Kernel/FunSeg.UCPP Kernel/KDefine.UCPP Kernel/KeyDev.UCPP Kernel/StrB.UCPP Kernel/StrScan.UCPP \
-	Kernel/EdLite.UCPP Kernel/Job.UCPP Kernel/JobWait.UCPP $(KERNEL_SERIAL_SRC) \
+	Kernel/EdLite.UCPP Kernel/Job.UCPP $(KERNEL_SERIAL_SRC) \
 	Kernel/PCIBIOS.UCPP $(KERNEL_MEM_SRC) $(KERNEL_BLKDEV_SRC) Kernel/Compress.UCPP \
 	Adam/AMouse.UCPP Adam/ADbg.UCPP Adam/ARegistry.UCPP Adam/InsReg.UCPP Adam/Host.UCPP Adam/Training.UCPP Adam/InFile.UCPP Adam/ASnd.UCPP Adam/Snd/SndMath.UCPP Adam/Snd/SndMusic.UCPP Adam/Snd/SndEffects.UCPP Adam/Snd/SndFile.UCPP Adam/God/GodExt.UCPP Adam/God/GodBible.UCPP Adam/God/HolySpirit.UCPP Adam/God/GodSong.UCPP Adam/God/GodDoodle.UCPP Adam/AHash.UCPP Adam/TaskSettings.UCPP Adam/DevInfo.UCPP $(ADAM_AC_SRC) Adam/Ctrls/CtrlsA.UCPP Adam/Ctrls/CtrlsBttn.UCPP Adam/Menu.UCPP Adam/Win.UCPP Adam/WinMgr.UCPP Adam/WallPaper.UCPP Adam/Gr/GrGlbls.UCPP Adam/Gr/GrPalette.UCPP Adam/Gr/GrDC.UCPP Adam/Gr/GrInitB.UCPP Adam/Gr/GrMath.UCPP \
 	Adam/AutoComplete/ACDictGen.UCPP Adam/Gr/GrBitMap.UCPP Adam/Gr/GrPrimatives.UCPP Adam/Gr/GrComposites.UCPP Adam/Gr/GrScrn.UCPP Adam/Gr/GrEnd.UCPP Adam/Gr/GrTextBase.UCPP \
@@ -201,7 +201,7 @@ DOC_CALLBACKS_PROBE += Linux/Fixtures/DocKeySwapProbe.HC Linux/Fixtures/DocCharP
 DOC_CALLBACKS_TEST_ISO := $(BUILD)/doc-callbacks-test.iso
 TASK_PROBES := $(addprefix Linux/Fixtures/,TaskOutputProbe.HC InputJobProbe.HC JobHeapProbe.HC SpawnHeapProbe.HC ServantJobProbe.HC DesktopHooks.HC CharEchoProbe.HC TaskWaitProbe.HC \
                TaskKeyQueueProbe.HC SpawnDispatchProbe.HC KeyDevListProbe.HC TaskFrameProbe.HC DiagOutputProbe.HC \
-               JobOutcomeProbe.HC PopupScanProbe.HC ZeroTagProbe.HC LexThrowProbe.HC)
+               JobOutcomeProbe.HC JobInputProbe.HC JobClockProbe.HC PopupScanProbe.HC ZeroTagProbe.HC LexThrowProbe.HC)
 CLUSTER_ENTRY_PROBES := $(addprefix Linux/Fixtures/,PartitionDeclProbe.HC DskChkDeclProbe.HC ADskDeclProbe.HC ADskTreeProbe.HC PathFormatProbe.HC PathDeclProbe.HC DriveSlotProbe.HC LowLevelProbe.HC DirWriteProbe.HC FileCloseProbe.HC ClusterEntryProbe.HC ClusterProtectProbe.HC StreamProtectProbe.HC StreamClusterProbe.HC ClusterLockProbe.HC)
 CLUSTER_ENTRY_TEST_ISO := $(BUILD)/cluster-entry-test.iso
 CLUSTER_ENTRY_PROBES += Linux/Fixtures/CopyFailureProbe.HC Linux/Fixtures/FatReadRecoveryProbe.HC
@@ -634,7 +634,7 @@ $(filter-out $(ADAM_KERNEL_ASM),$(TEST_ASM_OBJ)) $(COMPILER_ASM_OBJ): $(BUILD)/%
 	$(NASM) $(NASMFLAGS) -g -F dwarf -f elf64 -o $@ $<
 
 # TaskWait, JobResGet and SpawnQue yield with their frames on the HolyC stack.
-$(BUILD)/Kernel/JobWait.o $(BUILD)/Kernel/MultiProc.o: private KERNEL_CXXFLAGS += -fno-omit-frame-pointer
+$(BUILD)/Kernel/Job.o $(BUILD)/Kernel/MultiProc.o: private KERNEL_CXXFLAGS += -fno-omit-frame-pointer
 
 $(CXX_OBJ): $(BUILD)/%.o: %.UCPP Makefile
 $(TEST_PROBE_OBJ): $(BUILD)/%.o: %.cpp Makefile

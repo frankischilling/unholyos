@@ -1890,6 +1890,16 @@ tick. The HolyC `SysTimerRead` entry restores the caller's interrupt
 flag. `PITTimerProbe.HC` checks the flag and holds the semaphore
 from another CPU to exercise both paths.
 
+`Kernel/KMisc.UCPP::TimeCal` reports a zero timer interval through
+`AdamErr`, as in Terry A. Davis's `Kernel/KMisc.HC`. It leaves the
+calibration flag and kHz estimate alone and starts a new interval.
+`Busy` uses the signed low 64 bits of the frequency product before
+division and compares the counter with a signed deadline.
+`Linux/Fixtures/JobClockProbe.HC` runs on Adam with one CPU and interrupts
+disabled while it substitutes a fixed counter for the HPET. It checks
+the error text, the next successful sample and a wrapped delay, then
+restores the hardware mapping and starts a fresh measurement.
+
 HolyC timing expressions use the definitions of `SYS_TIMER_FREQ`,
 `SYS_TIMER0_PERIOD`, `HPET_GCAP_ID`, `HPET_GEN_CONF` and `HPET_MAIN_CNT`
 from `Kernel/KernelA.HH`. `ATACommandProbe.HC` checks the period,
@@ -1929,11 +1939,19 @@ and `InputFilterTask` in `Kernel/SerialDev/Message.HC`. The compiler
 inlines `GetRFlags` and exposes the queue fields and message constants
 used by these APIs.
 
-`TaskWait` and `JobResGet` in `Kernel/JobWait.UCPP` follow
-`Kernel/Job.HC`. The build keeps frame pointers in this translation
-unit so the scheduler saves a valid `RBP` when either wait yields.
+`TaskWait` and `JobResGet` follow `JobResScan` in `Kernel/Job.UCPP`,
+as in `Kernel/Job.HC`. The build keeps frame pointers in this file
+so the scheduler saves a valid `RBP` when either wait yields.
 `TaskCaller` and `CallerRep` can use that frame to follow the call
 back to the waiting HolyC program.
+
+`ScanMsg` and `InputFilterTask` use the dispatch loop in `JobsHndlr`.
+When the loop reaches the requested input, it removes that job before
+releasing the queue lock. This keeps a producer on another CPU from
+changing the queue between dispatch and removal. A popup can take
+messages from its parent without running the parent's commands.
+`Linux/Fixtures/JobInputProbe.HC` queues commands between key press and
+release and checks when each result becomes available.
 
 `Kernel/MultiProc.UCPP::JobQue` follows `Kernel/MultiProc.HC::JobQue`.
 It wakes Seth only when the queue is empty and Seth is awaiting a message.
@@ -2181,8 +2199,8 @@ channel 2 programming, mute, beep, and sound event capture.
 `F64Log2Bits` in `Kernel/KMathA.asm` uses the x87 instruction sequence
 from `_LOG2` in `Kernel/KMathA.HC`. The packed `CAUData`, `CSndData`,
 and `CScrnCastGlbls` records in `Kernel/KernelA.UHPP` follow
-`Kernel/KernelA.HH`. `Kernel/KUtils.asm` adapts the exported HolyC
-stack calls to the C++ ABI.
+`Kernel/KernelA.HH`. `Kernel/KMisc.asm` holds the HolyC stack adapters
+for the timers, sound and task flags in `Kernel/KMisc.HC`.
 
 `Kernel/KMisc.asm` implements `SleepUntil` from `Kernel/KMisc.HC`.
 It sets the idle bit and wake jiffy before yielding, then restores the

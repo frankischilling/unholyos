@@ -44,55 +44,6 @@ extern "C" int64_t BCntCpp(int64_t d)
   return res;
 }
 
-extern "C" uint64_t BlinkCpp(uint64_t hz)
-{
-  if (!(hz << 1))
-    return false;
-  auto jiffies = __atomic_load_n(&cnts.jiffies, __ATOMIC_RELAXED);
-  auto phase = F64MulBits(F64FromI64(2 * jiffies), hz);
-  return F64ToI64(F64DivBits(phase, F64FromI64(JIFFY_FREQ)), 0xC00) & 1;
-}
-
-extern "C" uint64_t RawCpp(uint8_t enabled)
-{
-  if (enabled)
-    return !(__atomic_fetch_and(&CurrentTask()->display_flags,
-                                ~DISPLAYF_NOT_RAW, __ATOMIC_RELAXED) &
-             DISPLAYF_NOT_RAW);
-  VGAFlush();
-  return !(__atomic_fetch_or(&CurrentTask()->display_flags, DISPLAYF_NOT_RAW,
-                             __ATOMIC_RELAXED) &
-           DISPLAYF_NOT_RAW);
-}
-
-extern "C" uint64_t IsRawCpp()
-{
-  // HolyC tests the full return register for Bool calls.
-  return !(CurrentTask()->display_flags & DISPLAYF_NOT_RAW);
-}
-
-[[gnu::noinline]] static uint64_t SemaBitEqu(CSema &sema,uint8_t val)
-{
-  uint8_t old;
-  if (val)
-    asm volatile("lock btsq $0,%0; setc %1"
-                 : "+m"(sema.flags),"=q"(old) : : "cc","memory");
-  else
-    asm volatile("lock btrq $0,%0; setc %1"
-                 : "+m"(sema.flags),"=q"(old) : : "cc","memory");
-  return old;
-}
-
-extern "C" uint64_t DbgModeCpp(uint8_t enabled)
-{
-  return SemaBitEqu(sys_semas[SEMA_DBG_MODE],enabled);
-}
-
-extern "C" uint64_t IsDbgModeCpp()
-{
-  return __atomic_load_n(&sys_semas[SEMA_DBG_MODE].flags, __ATOMIC_RELAXED) & 1;
-}
-
 static uint64_t &SysTimerLock()
 {
   auto &flags=sys_semas[SEMA_SYS_TIMER].flags;
@@ -162,7 +113,7 @@ extern "C" int64_t TimeCal()
       cnts.time_stamp_kHz_freq = cnts.time_stamp_freq / 1000;
       cnts.time_stamp_calibrated = true;
     } else {
-      SerialPutS("Timer Cal Error\r\n");
+      AdamErrCpp("Timer Cal Error",0,nullptr);
     }
     asm volatile("pushq %0; popfq" : : "r"(flags) : "cc", "memory");
   }
@@ -189,14 +140,22 @@ extern "C" uint64_t tSCpp()
                     F64FromI64(freq ? freq : SYS_TIMER_FREQ));
 }
 
+extern "C" uint64_t BlinkCpp(uint64_t hz)
+{
+  if (!(hz << 1))
+    return false;
+  auto jiffies = __atomic_load_n(&cnts.jiffies, __ATOMIC_RELAXED);
+  auto phase = F64MulBits(F64FromI64(2 * jiffies), hz);
+  return F64ToI64(F64DivBits(phase, F64FromI64(JIFFY_FREQ)), 0xC00) & 1;
+}
+
 extern "C" void BusyCpp(int64_t microseconds)
 {
-  if (microseconds <= 0)
-    return;
-  if (auto freq = cnts.HPET_freq) {
-    auto start = HPET();
-    auto ticks = freq * uint64_t(microseconds) / 1000000;
-    while (HPET() - start < ticks)
+  if (auto freq=cnts.HPET_freq) {
+    auto start=HPET();
+    auto ticks=int64_t(freq*uint64_t(microseconds))/1000000;
+    auto deadline=int64_t(start+uint64_t(ticks));
+    while (int64_t(HPET())<deadline)
       asm volatile("pause");
   } else
     for (int64_t i = 0; i < microseconds; i++)
@@ -315,6 +274,18 @@ extern "C" void BeepCpp(int8_t ona, uint8_t busy)
     SleepCpp(200);
 }
 
+[[gnu::noinline]] static uint64_t SemaBitEqu(CSema &sema,uint8_t val)
+{
+  uint8_t old;
+  if (val)
+    asm volatile("lock btsq $0,%0; setc %1"
+                 : "+m"(sema.flags),"=q"(old) : : "cc","memory");
+  else
+    asm volatile("lock btrq $0,%0; setc %1"
+                 : "+m"(sema.flags),"=q"(old) : : "cc","memory");
+  return old;
+}
+
 extern "C" uint64_t MuteCpp(uint8_t val)
 {
   auto &sema = sys_semas[SEMA_MUTE];
@@ -357,6 +328,24 @@ extern "C" uint64_t IsSysDbgCpp()
   return __atomic_load_n(&sys_semas[SEMA_DEBUG].flags,__ATOMIC_RELAXED)&1;
 }
 
+extern "C" uint64_t RawCpp(uint8_t enabled)
+{
+  if (enabled)
+    return !(__atomic_fetch_and(&CurrentTask()->display_flags,
+                                ~DISPLAYF_NOT_RAW, __ATOMIC_RELAXED) &
+             DISPLAYF_NOT_RAW);
+  VGAFlush();
+  return !(__atomic_fetch_or(&CurrentTask()->display_flags, DISPLAYF_NOT_RAW,
+                             __ATOMIC_RELAXED) &
+           DISPLAYF_NOT_RAW);
+}
+
+extern "C" uint64_t IsRawCpp()
+{
+  // HolyC tests the full return register for Bool calls.
+  return !(CurrentTask()->display_flags & DISPLAYF_NOT_RAW);
+}
+
 extern "C" uint64_t SingleUserCpp(uint8_t val)
 {
   return SemaBitEqu(sys_semas[SEMA_SINGLE_USER],val);
@@ -365,4 +354,14 @@ extern "C" uint64_t SingleUserCpp(uint8_t val)
 extern "C" uint64_t IsSingleUserCpp()
 {
   return __atomic_load_n(&sys_semas[SEMA_SINGLE_USER].flags, __ATOMIC_RELAXED) & 1;
+}
+
+extern "C" uint64_t DbgModeCpp(uint8_t enabled)
+{
+  return SemaBitEqu(sys_semas[SEMA_DBG_MODE],enabled);
+}
+
+extern "C" uint64_t IsDbgModeCpp()
+{
+  return __atomic_load_n(&sys_semas[SEMA_DBG_MODE].flags, __ATOMIC_RELAXED) & 1;
 }
