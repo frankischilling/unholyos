@@ -1289,9 +1289,14 @@ bool Emit(CCodeOut &out, const CIntermediateCode *code, uint32_t index,
     return true;
   }
   if (op == IC_COM || op == IC_UNARY_MINUS) {
-    if (op == IC_UNARY_MINUS && left == RT_F64)
-      out.Bytes(0x48, 0x0F, 0xBA, 0xF8, 63); // BTC RAX,63
-    else
+    if (op==IC_UNARY_MINUS && left==RT_F64) {
+      // BackFA.HC::ICFUnaryMinus with the operand and result in RAX.
+      out.PushReg(0);
+      out.FloatMem(0xDD,0,0); // FLD
+      out.Bytes(0xD9,0xE0); // FCHS
+      out.FloatMem(0xDD,3,0); // FSTP
+      out.PopReg(0);
+    } else
       out.Bytes(0x48, 0xF7, op == IC_COM ? 0xD0 : 0xD8);
     return true;
   }

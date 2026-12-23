@@ -857,6 +857,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             import_names.contains("__unholyos_sysv.F64MulBits") &&
             import_names.contains("__unholyos_sysv.F64DivBits") &&
             import_names.contains("__unholyos_sysv.F64RemBits") &&
+            import_names.contains("__unholyos_sysv.F64NegBits") &&
             import_names.contains("__unholyos_sysv.F64AddBits") &&
             import_names.contains("__unholyos_sysv.GetTSC") &&
             import_names.contains("__unholyos_sysv.F64CompareBits") &&

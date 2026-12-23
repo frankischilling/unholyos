@@ -236,6 +236,7 @@
       KERNEL_EXPORT("F64AddBits", reinterpret_cast<uintptr_t>(F64AddBits))
       KERNEL_EXPORT("F64SubBits", reinterpret_cast<uintptr_t>(F64SubBits))
       KERNEL_EXPORT("F64RemBits", reinterpret_cast<uintptr_t>(F64RemBits))
+      KERNEL_EXPORT("F64NegBits", reinterpret_cast<uintptr_t>(F64NegBits))
       KERNEL_EXPORT("GetTSC", reinterpret_cast<uintptr_t>(GetTSC))
       KERNEL_EXPORT("tSCpp", reinterpret_cast<uintptr_t>(tSCpp))
       KERNEL_EXPORT("RegWriteCpp", reinterpret_cast<uintptr_t>(RegWriteCpp))

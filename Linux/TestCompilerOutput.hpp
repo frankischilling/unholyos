@@ -1037,6 +1037,16 @@ constexpr CTextProbe div_fault_aot_probe{
     "Divide fault AOT compile 0\nDivide fault FF\nDivide fault AOT load 1\n",
     div_fault_exceptions, true};
 
+constexpr std::string_view float_minus_aot=
+    "FP minus compile 0\n"
+    "FP minus fold FFF8000000000023 7FF8000000000001 7FF8000000000042\n"
+    "FP minus live FFF8000000000023 7FF8000000000001 7FF8000000000023\n"
+    "FP minus range FFF0000000000000 8000000000000000 C008000000000000\n"
+    "FP minus sign 8000000000000000 0 FFF0000000000000 10 DONE\n"
+    "FP minus load 1\n";
+constexpr auto minus_start=float_minus_aot.find("FP minus fold ");
+constexpr auto float_minus=float_minus_aot.substr(minus_start,float_minus_aot.find("FP minus load ")-minus_start);
+
 constexpr CTextProbe backend_probes[]{
     {"backend","/BackendProbe.HC","","Backend updates ","Backend probe ",
      "Backend updates FFF\nBackend probe 7FFFFFF\n",{},true},
@@ -1050,6 +1060,7 @@ constexpr CTextProbe backend_probes[]{
      "FP fold call 1 3FEFFFFFFFFFFFFF DONE\n",{},true},
     {"float-order","/FloatOrderProbe.HC","","FP order fold ","FP order branch ",
      "FP order fold 5555 AC3F\nFP order value 55 CC\nFP order branch 5 CC DONE\n",{},true},
+    {"float-minus","/FloatNegProbe.HC","","FP minus fold ","FP minus sign ",float_minus,{},true},
     {"float-promote","/FloatPromoteProbe.HC","","FP promote contexts ","FP promote addresses ",
      "FP promote contexts 7F\nFP promote producers FF\nFP promote consumers FF\n"
      "FP promote addresses 7F DONE\n",{},true},
@@ -1080,7 +1091,8 @@ constexpr CTextProbe backend_probes[]{
      "Redirect stores 1FFF DONE\nPost stores FF DONE\n",{},true},
     {"backend-native","/BackendNativeProbe.HC","","Backend native ","Backend native ",
      "Backend native 7FF\n",{},true},
-    {"float-order-indexed","/FloatOrderIndexedProbe.HC","","FP indexed ","DONE",
+    {"float-order-indexed","/FloatOrderIndexedProbe.HC","","FP indexed minus ","DONE",
+     "FP indexed minus FFF8000000000023 7FF8000000000001 8000000000000000\n"
      "FP indexed 5 55 3CA CC DONE\n",{},true},
     div_fault_probe};
 constexpr CTextProbe backend_aot_probes[]{
@@ -1124,6 +1136,7 @@ constexpr CTextProbe backend_aot_probes[]{
     {"float-order-aot","/FloatOrderAOTProbe.HC","","FP order compile ","FP order load ",
      "FP order compile 0\nFP order fold 5555 AC3F\nFP order value 55 CC\n"
      "FP order branch 5 CC DONE\nFP order load 1\n",{},true},
+    {"float-minus-aot","/FloatNegAOTProbe.HC","","FP minus compile ","FP minus load ",float_minus_aot,{},true},
     {"float-promote-aot","/FloatPromoteAOTProbe.HC","","FP promote AOT compile ","FP promote AOT load ",
      "FP promote AOT compile 0\nFP promote contexts 7F\nFP promote producers FF\n"
      "FP promote consumers FF\nFP promote addresses 7F DONE\n"
