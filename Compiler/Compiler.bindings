@@ -779,6 +779,7 @@ import native DefineLoadCpp __unholyos_sysv.DefineLoadCpp
 import native Str2DateCpp __unholyos_sysv.Str2DateCpp
 import native _Z3Nowv __unholyos_sysv.Now
 import native DirCurCpp __unholyos_sysv.DirCurCpp
+import native DirCurGuestCpp __unholyos_sysv.DirCurGuestCpp
 import native DirFileCpp __unholyos_sysv.DirFileCpp
 import native DirFileGuestCpp __unholyos_sysv.DirFileGuestCpp
 import native Doc2PlainTextCpp __unholyos_sysv.Doc2PlainTextCpp

@@ -542,8 +542,10 @@ extern "C" char *FileNameAbsGuestCpp(const char *name,uint64_t flags)
   return res;
 }
 
-static char *DirCurChecked(const CTask *task,void *mem_task,uint64_t *error)
+char *DirCurChecked(const CTask *task,void *mem_task,uint64_t *error)
 {
+  if (error)
+    *error=0;
   if (!task)
     task = CurrentTask();
   if (!task->cur_dir)

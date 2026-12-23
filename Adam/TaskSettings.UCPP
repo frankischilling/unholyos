@@ -9,11 +9,12 @@ extern "C" CTaskSettings *SettingsPushCpp(CTask *task, int64_t flags)
   auto *tmpse =
       reinterpret_cast<CTaskSettings *>(CAllocCpp(sizeof(CTaskSettings), task));
   if (!tmpse)
-    return nullptr;
-  tmpse->cur_dir = DirCurCpp(task, task);
-  if (!tmpse->cur_dir && task->cur_dv && task->cur_dir) {
+    RaiseHolyC(0x6D654D74754FULL); // OutMem
+  uint64_t error;
+  tmpse->cur_dir=DirCurChecked(task,task,&error);
+  if (error) {
     Free(tmpse);
-    return nullptr;
+    RaiseHolyC(error);
   }
   tmpse->draw_it = task->draw_it;
   GrPaletteGetCpp(tmpse->palette);
@@ -100,7 +101,7 @@ extern "C" void SettingsPopCpp(CTask *task, int64_t flags)
     return;
   if (auto *tmpse = task->next_settings) {
     task->next_settings = tmpse->next;
-    CdCpp(tmpse->cur_dir, false);
+    CdGuestCpp(tmpse->cur_dir,false);
     Free(tmpse->cur_dir);
     task->draw_it = tmpse->draw_it;
     task->task_end_cb = tmpse->task_end_cb;

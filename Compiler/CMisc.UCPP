@@ -91,7 +91,7 @@ extern "C" char *CmdLinePmt()
     }
     task->new_answer = false;
   }
-  if (auto *path = DirCurCpp(task, task)) {
+  if (auto *path=DirCurGuestCpp(nullptr,nullptr)) {
     PutS(path);
     Free(path);
   }

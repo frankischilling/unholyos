@@ -61,7 +61,7 @@ extern "C" CTask *PopUpViewPrintCpp(const char *fmt, int64_t argc,
 
 static char *PopUpPick(const char *dir, int64_t mode)
 {
-  auto *cwd = dir ? nullptr : DirCurCpp(nullptr, nullptr);
+  auto *cwd=dir ? nullptr : DirCurGuestCpp(nullptr,nullptr);
   const uint64_t args[]{reinterpret_cast<uintptr_t>(dir ? dir : cwd), uint64_t(mode)};
   auto *src = MStrPrintCpp("Cd(\"%Q\");FileMgr(%d,Fs->parent_task);", 2, args);
   Free(cwd);
