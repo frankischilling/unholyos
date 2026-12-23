@@ -457,6 +457,10 @@ static void VerifyDocLinks(const CFiles &dvd)
   check("Doc/Source/Kernel/Job.HC,7","JobQueDel");
   check("Doc/Source/Kernel/Job.HC,18","JobCtrlInit");
   check("Doc/Source/Kernel/Job.HC,269","JobRunOne");
+  check("Doc/Source/Kernel/Job.HC,164","JobResScan");
+  check("Doc/Source/Kernel/Job.HC,199","JobResGet");
+  check("Doc/Source/Kernel/Job.HC,221","TaskWait");
+  check("Doc/Source/Kernel/Job.HC,349","JobsHndlr");
   check("Doc/Source/Kernel/KDefine.HC,43","UndefinedDefine");
   check("Doc/Source/Kernel/KDefine.HC,97","SysDefinesLoad");
   check("Doc/Source/Kernel/KDbg.HC,337","SysGetStr2");
@@ -470,6 +474,14 @@ static void VerifyDocLinks(const CFiles &dvd)
   check("Doc/Source/Kernel/KInts.HC,180","IntInit1");
   check("Doc/Source/Kernel/KInts.HC,195","IntInit2");
   check("Doc/Source/Kernel/KMisc.HC,47","IntCore0TimerHndlr");
+  check("Doc/Source/Kernel/KMisc.HC,61","SysTimerRead");
+  check("Doc/Source/Kernel/KMisc.HC,80","HPET");
+  check("Doc/Source/Kernel/KMisc.HC,85","TimeCal");
+  check("Doc/Source/Kernel/KMisc.HC,122","tS");
+  check("Doc/Source/Kernel/KMisc.HC,130","Blink");
+  check("Doc/Source/Kernel/KMisc.HC,136","Busy");
+  check("Doc/Source/Kernel/KMisc.HC,147","SleepUntil");
+  check("Doc/Source/Kernel/KMisc.HC,155","Sleep");
   check("Doc/Source/Kernel/MultiProc.HC,76","TSSNew");
   check("Doc/Source/Kernel/MultiProc.HC,116","CPUStructInit");
   check("Doc/Source/Kernel/MultiProc.HC,171","MPAPICInit");
@@ -663,10 +675,10 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "DbgCpp\tKernel/KDbg.asm,115",
                            "PanicCpp\tKernel/KDbg.asm,117",
                            "SYS_KERNEL\tKernel/KStart16.asm,26",
-                           "_MEMCPY\tKernel/KUtils.asm,1113",
-                           "JOB_DONE\tKernel/Job.UCPP,299",
-                           "JOB_CONT\tKernel/Job.UCPP,299",
-                           "JOB_EXIT\tKernel/Job.UCPP,299",
+                           "_MEMCPY\tKernel/KUtils.asm,1072",
+                           "JOB_DONE\tKernel/Job.UCPP,336",
+                           "JOB_CONT\tKernel/Job.UCPP,336",
+                           "JOB_EXIT\tKernel/Job.UCPP,336",
                            "TMP_BUF_LEN\tKernel/StrPrint.UCPP,291",
                            "SLOP\tKernel/StrPrint.UCPP,291",
                            "STK_REP_LEN\tKernel/KDbg.UCPP,190",
@@ -883,7 +895,10 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "DocSource\tAdam/DolDoc/DocSource.UHPP",
                            "CBlkResult\tKernel/KernelB.UHPP",
                            "DVDImageWriteTask\tKernel/BlkDev/DskCDDVDImage.UCPP",
-                           "TaskWait\tKernel/JobWait.UCPP",
+                           "TaskWait\tKernel/Job.UCPP",
+                           "JobResGet\tKernel/Job.UCPP",
+                           "JobResScan\tKernel/Job.UCPP",
+                           "JobsHndlr\tKernel/Job.UCPP",
                            "HashEntrySize\tCompiler/CHashSize.UCPP",
                            "LexDocRead\tCompiler/Lex.asm",
                            "LexSkipBuffered\tCompiler/Lex.UCPP",
@@ -1475,6 +1490,16 @@ static void VerifyDocLinks(const CFiles &dvd)
     adapter_source(name,"Kernel/Sched");
   for (const char *name:{"JobQueDel","JobCtrlInit","JobRunOne"})
     adapter_source(name,"Kernel/Job",true);
+  for (const char *name:{"JobResScan","JobResGet","TaskWait","JobsHndlr"})
+    adapter_source(name,"Kernel/Job");
+  for (const char *name:{"SysTimerRead","HPET","TimeCal"})
+    adapter_source(name,"Kernel/KMisc",true);
+  for (const char *name:{"PortNop","EndianU16","EndianU32","EndianI64","BCnt",
+                         "tS","Blink","Busy","Sleep","Ona2Freq","Freq2Ona","Snd",
+                         "ScrnCast","SndRst","Beep","Mute","IsMute","Silent","IsSilent",
+                         "SysDbg","IsSysDbg","Raw","IsRaw","SingleUser","IsSingleUser",
+                         "DbgMode","IsDbgMode"})
+    adapter_source(name,"Kernel/KMisc");
   for (const char *name:{"DefineLoad","DefineLstLoad"})
     adapter_source(name,"Kernel/KDefine");
   for (const char *name:{"NativeLink","NativeLinkObjects","NativeKernelLink"})

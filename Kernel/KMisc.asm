@@ -1,8 +1,18 @@
 %include "Kernel/KernelA.inc"
 
+GLOBAL PortNopHC,EndianU16HC,EndianU32HC,EndianI64HC,BCntHC
+EXTERN PortNopCpp,EndianU16Cpp,EndianU32Cpp,EndianI64Cpp,BCntCpp
+GLOBAL SysTimerReadHC,HPETHC,TimeCalHC,tSHC,BlinkHC,BusyHC,SleepHC
+EXTERN SysTimerRead,HPET,TimeCal,tSCpp,BlinkCpp,BusyCpp,SleepCpp
 GLOBAL SleepUntilHC,SleepUntilCpp
 GLOBAL IntCore0TimerHndlrHC
 EXTERN IntCore0TimerHndlr
+GLOBAL Ona2FreqHC,Freq2OnaHC,SndHC,ScrnCastHC,SndRstHC,BeepHC
+EXTERN Ona2FreqCpp,Freq2OnaCpp,SndCpp,ScrnCastCpp,SndRstCpp,BeepCpp
+GLOBAL MuteHC,IsMuteHC,SilentHC,IsSilentHC,SysDbgHC,IsSysDbgHC
+EXTERN MuteCpp,IsMuteCpp,SilentCpp,IsSilentCpp,SysDbgCpp,IsSysDbgCpp
+GLOBAL RawHC,IsRawHC,SingleUserHC,IsSingleUserHC,DbgModeHC,IsDbgModeHC
+EXTERN RawCpp,IsRawCpp,SingleUserCpp,IsSingleUserCpp,DbgModeCpp,IsDbgModeCpp
 GLOBAL ProgressBarsRstHC
 GLOBAL Freq2OnaTrunc
 EXTERN _YIELD,_CALLEXTSTR,_MEMSET_I64,SYS_PROGRESSES
@@ -11,7 +21,18 @@ SECTION .text
 BITS 64
 HC_KERNEL_FRAMES EXTERN
 
+HOLYC_CPP PortNopHC,PortNopCpp,0
+HOLYC_CPP EndianU16HC,EndianU16Cpp,1
+HOLYC_CPP EndianU32HC,EndianU32Cpp,1
+HOLYC_CPP EndianI64HC,EndianI64Cpp,1
+HOLYC_CPP BCntHC,BCntCpp,1
 HOLYC_CPP IntCore0TimerHndlrHC,IntCore0TimerHndlr,1
+HOLYC_CPP SysTimerReadHC,SysTimerRead,0
+HOLYC_CPP HPETHC,HPET,0
+HOLYC_CPP TimeCalHC,TimeCal,0
+HOLYC_CPP tSHC,tSCpp,0
+HOLYC_CPP BlinkHC,BlinkCpp,1
+HOLYC_CPP BusyHC,BusyCpp,1
 
 ; Keep the product in x87 precision until the integer argument to ClampI64.
 Freq2OnaTrunc:
@@ -50,6 +71,26 @@ SleepUntilHC:
 .done:
 	POP	RBP
 	RET	8
+
+HOLYC_CPP SleepHC,SleepCpp,1
+HOLYC_CPP Ona2FreqHC,Ona2FreqCpp,1
+HOLYC_CPP Freq2OnaHC,Freq2OnaCpp,1
+HOLYC_CPP SndHC,SndCpp,1
+HOLYC_CPP ScrnCastHC,ScrnCastCpp,3
+HOLYC_CPP SndRstHC,SndRstCpp,0
+HOLYC_CPP BeepHC,BeepCpp,2
+HOLYC_CPP MuteHC,MuteCpp,1
+HOLYC_CPP IsMuteHC,IsMuteCpp,0
+HOLYC_CPP SilentHC,SilentCpp,1
+HOLYC_CPP IsSilentHC,IsSilentCpp,0
+HOLYC_CPP SysDbgHC,SysDbgCpp,1
+HOLYC_CPP IsSysDbgHC,IsSysDbgCpp,0
+HOLYC_CPP RawHC,RawCpp,1
+HOLYC_CPP IsRawHC,IsRawCpp,0
+HOLYC_CPP SingleUserHC,SingleUserCpp,1
+HOLYC_CPP IsSingleUserHC,IsSingleUserCpp,0
+HOLYC_CPP DbgModeHC,DbgModeCpp,1
+HOLYC_CPP IsDbgModeHC,IsDbgModeCpp,0
 
 ; Keep both calls in the HolyC ABI.
 ProgressBarsRstHC:

@@ -215,8 +215,7 @@ static std::string OriginalSource(const std::string &path)
       {"Adam/MenuParse","Adam/Menu"},
       {"Adam/WinRegistry","Adam/Win"},
       {"Compiler/CHashSize","Compiler/CHash"},
-      {"Kernel/BlkDev/DskCDDVDImage","Kernel/BlkDev/DskCDDVD"},
-      {"Kernel/JobWait","Kernel/Job"}};
+      {"Kernel/BlkDev/DskCDDVDImage","Kernel/BlkDev/DskCDDVD"}};
   auto base=path.substr(0,path.rfind('.'));
   if (auto part=parts.find(base);part!=parts.end())
     base=part->second;
