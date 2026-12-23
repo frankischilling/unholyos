@@ -1424,7 +1424,6 @@ inline void CCharacterGraphicsTest::RunPrograms()
       const bool map_compile = source_map || asm_map || map_project;
       const bool debugger_probe = map_compile || funseg_cache || stack_probe ||
                                   raw_vga || raw_report;
-      // Stock Cmp can take longer than the editor wait on a busy QEMU host.
       // Each failed stock ATA read can take four one-second attempts.
       const bool ata_retry=probe_name=="ata-fault" || probe_name=="ata-cluster" ||
                            probe_name=="ata-stream";
@@ -1434,7 +1433,9 @@ inline void CCharacterGraphicsTest::RunPrograms()
       const bool whole_read=probe_name=="whole-file-read" || probe_name=="fat32-run-retry";
       // The mixer renders 28 runs of 131,072 frames before the final hashes.
       const bool long_probe=map_compile || ata_retry || whole_read || probe_name=="snd-mix";
-      const unsigned attempts=reference && long_probe ? 1000 : 180;
+      // A map project can compile and load multiple modules before it
+      // prints a result. Give both guests the same wait for that work.
+      const unsigned attempts=map_project || (reference && long_probe) ? 1000 : 180;
       std::array<uint64_t, 3> mouse{};
       if (god_input || god_song) {
         cmd(R"("GIM %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
@@ -1586,8 +1587,11 @@ inline void CCharacterGraphicsTest::RunPrograms()
               "KeyMap is missing a Ctrl-Alt command description");
       }
       constexpr size_t terminal_origin = 2 * 81 + 1;
+      unsigned polls=0;
+      const auto missing=std::string("Missing completed text probe ")+probe.name;
       const auto cells = wait(
           [&](const Cells &cells) {
+            polls++;
             const auto screen = visible(cells);
             const auto finish = screen.find(probe.finish, terminal_origin);
             if (finish == std::string::npos)
@@ -1597,8 +1601,10 @@ inline void CCharacterGraphicsTest::RunPrograms()
                    screen.find_first_not_of(' ', pos + prompt.size()) ==
                        screen.find('\n', pos);
           },
-          "Missing completed reference text probe",
+          missing.c_str(),
           god_bible || god_doodle || help_idx ? 3000 : attempts);
+      if (map_project)
+        std::cout<<probe.name<<" completed after "<<polls<<" polls\n";
       const auto screen = visible(cells);
       std::ofstream screen_file(
           dir / (std::string(probe.name) + "-reference-screen.txt"));
