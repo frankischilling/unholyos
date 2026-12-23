@@ -88,6 +88,7 @@
       KERNEL_EXPORT("EdSelFunCpp", reinterpret_cast<uintptr_t>(EdSelFunCpp))
       KERNEL_EXPORT("FileFindCpp", reinterpret_cast<uintptr_t>(FileFindCpp))
       KERNEL_EXPORT("FileNameAbsCpp", reinterpret_cast<uintptr_t>(FileNameAbsCpp))
+      KERNEL_EXPORT("FileNameChkCpp", reinterpret_cast<uintptr_t>(FileNameChkCpp))
       KERNEL_EXPORT("GetI64Cpp", reinterpret_cast<uintptr_t>(GetI64Cpp))
       KERNEL_EXPORT("GetMsgCpp", reinterpret_cast<uintptr_t>(GetMsgCpp))
       KERNEL_EXPORT("JobResScanCpp", reinterpret_cast<uintptr_t>(JobResScanCpp))

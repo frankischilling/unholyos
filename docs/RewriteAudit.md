@@ -112,6 +112,36 @@ when the live link is empty. A missing index on a small boot image
 leaves the document unchanged. [DocLiveLinksProbe.HC](../Linux/Fixtures/DocLiveLinksProbe.HC)
 checks both empty and null links, the bail result and an unknown name.
 
+[LaunchPathProbe.HC](../Linux/Fixtures/LaunchPathProbe.HC) checks the
+order of path errors in Terry A. Davis's `Adam/DolDoc/DocPopUp.HC` and
+`DocLink.HC`. With a current directory, `FileNameAbs` checks the current
+drive before formatting even a drive-qualified name. `AdamFile`,
+`PopUpFile` and `PopUpRunFile` propagate that error before dispatch.
+`EdLinkCvt` leaves the caller's outputs alone on an exception. A definition
+link skips filename conversion and a file link goes through it again when
+`DocLinkFile` searches parent directories.
+
+When a malformed file link raises `StrPrint`, F5 in `DocPutKey.HC` and
+`TermRightClickLink` in `DocTerm.HC` still hold the document lock. The
+probe checks the owner and releases the lock after each catch. It also
+checks that `DocLinkChk` can validate a Bible link after a directory
+disappears. An invalid drive raises `Drv` instead. Both guests printed
+`Launch path FFFF 7F DONE`.
+
+On the boot DVD, `DocLinkFind` checks the requested spelling and its
+`.Z` alternate before trying the source archive. A miss on an ordinary
+short name can skip a second search in `FileFind`. Masks, invalid names
+and long names still use the general search for diagnostics.
+
+The DVD writer follows `Adam/Opt/Boot/DskISORedSea.HC::RedSeaISO9660Stage1`.
+The kernel carries the bytes from `BDVD_START` to `BDVD_END` in
+`BootDVD.asm`. The writer zeroes the rest of the 2,048-byte sector and
+patches the extent. The host still builds the full sector for the DVD.
+`test-iso9660-writer` compares the guest sector with that DVD and checks
+the eight extent bytes against the guest's stage-two file. Keeping the
+padding out of the kernel saves 1,472 bytes of template data below
+the loader at `0x96600`.
+
 The index distinguishes a translated routine from an adapter that
 only supplies arguments and calls it. For example, `MN:InstEntryFind`
 can open the instruction search while `MN:InstEntryFindCpp` opens the

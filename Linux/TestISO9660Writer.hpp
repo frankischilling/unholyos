@@ -257,13 +257,19 @@ static int TestISO9660Writer(const char *qemu,const fs::path &media,const fs::pa
           bootable.at(catalog+32)==0x88 && ReadLE(bootable,catalog+38,2)==4 &&
           ReadLE(bootable,catalog+40,4)==21,"Invalid El Torito catalog");
     constexpr std::string_view marker="UNHOLYOS-CD-LBA!";
+    Check(bootable.size()>=loader+DVD_BLK_SIZE,"Truncated guest DVD loader");
     const auto load_end=bootable.begin()+loader+DVD_BLK_SIZE;
     const auto patch=std::search(bootable.begin()+loader,load_end,marker.begin(),marker.end());
     Check(patch!=load_end,"Missing El Torito loader");
     const auto info=patch-bootable.begin()+marker.size();
-    Check(ReadLE(bootable,info,4)==stage.lba &&
+    Check(info+8<=loader+DVD_BLK_SIZE && ReadLE(bootable,info,4)==stage.lba &&
           ReadLE(bootable,info+4,2)==(stage.size+DVD_BLK_SIZE-1)/DVD_BLK_SIZE &&
           !ReadLE(bootable,info+6,2),"El Torito loader points at the wrong extent");
+    const auto original=FileRead(media);
+    Check(original.size()>=loader+DVD_BLK_SIZE &&
+          std::equal(bootable.begin()+loader,bootable.begin()+info,original.begin()+loader) &&
+          std::equal(bootable.begin()+info+8,load_end,original.begin()+info+8),
+          "Guest DVD loader code or padding differs from the boot DVD");
 
     test.enter_setup(R"(U8 *od_read_src=FileRead("T:/ISO9660ReadProbe.HC");)");
     test.cmd(R"("ODSOURCE %d\n",od_read_src && *od_read_src;)");

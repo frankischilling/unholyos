@@ -17,5 +17,8 @@ GLOBAL BDVD_START,BDVD_END
 BDVD_START:
 	INCBIN	BDVD_FILE
 BDVD_END:
+%if BDVD_END-BDVD_START >= DVD_BOOT_LOADER_SIZE
+	%error Expected the live BootDVD template without sector padding
+%endif
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

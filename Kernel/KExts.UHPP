@@ -96,7 +96,7 @@ struct CDocImports
 {
   uintptr_t DocUnlock, DocBottom, DocGetStr2, PopUpPickLst;
   void (*DocPrintPartialData)(CDoc *doc,const char *text);
-  char *(*DocLinkPaths)(const char *name,char **edit_name);
+  char *(*DocLinkPaths)(const char *name,char **edit_name,uint64_t &error);
   char *(*DocLinkSymbol)(const char *name,const char *filename);
   bool (*DocLinkHelp)(CDoc *doc,const char *name);
   uintptr_t Lex,PrsDocFlags;

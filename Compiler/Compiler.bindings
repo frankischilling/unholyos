@@ -533,7 +533,7 @@ export DocPutLineHC DocPutLine
 export DocPrintPartialHC DocPrintPartial
 export DocPrintAtomicHC DocPrintAtomic
 export DocPrintPartialModule __unholyos_sysv.DocPrintPartialData
-export DocLinkPathsModule __unholyos_sysv.DocLinkPaths
+export DocLinkPathsModule __unholyos_sysv.DocLinkPathsChecked
 export DocLinkSymbolModule __unholyos_sysv.DocLinkSymbol
 export DocLinkHelpModule __unholyos_sysv.DocLinkHelp
 export DocDblBufStartHC DocDblBufStart
@@ -925,6 +925,7 @@ import native EdSelAllCpp __unholyos_sysv.EdSelAllCpp
 import native EdSelFunCpp __unholyos_sysv.EdSelFunCpp
 import native FileFindCpp __unholyos_sysv.FileFindCpp
 import native FileNameAbsCpp __unholyos_sysv.FileNameAbsCpp
+import native FileNameChkCpp __unholyos_sysv.FileNameChkCpp
 import native GetI64Cpp __unholyos_sysv.GetI64Cpp
 import native GetMsgCpp __unholyos_sysv.GetMsgCpp
 import native JobResScanCpp __unholyos_sysv.JobResScanCpp

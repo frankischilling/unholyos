@@ -215,4 +215,6 @@ BDVD_END:
 %if BDVD_END-BDVD_START > BOOT_DVD_RELOC_SIZE
 	%error Live DVD loader overlaps the boot stack
 %endif
+%ifndef BDVD_TEMPLATE
 TIMES DVD_BOOT_LOADER_SIZE-($-$$) DB 0
+%endif

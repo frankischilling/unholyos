@@ -299,6 +299,7 @@ extern "C" char *FileExtDotCpp(char *src);
 extern "C" char *FileExtRemCpp(char *src,char *dst);
 char *FileNameAbs(const char *name, const CTask &task, uint64_t flags = 0);
 extern "C" char *FileNameAbsCpp(const char *name, uint64_t flags);
+extern "C" char *FileNameAbsGuestCpp(const char *name,uint64_t flags);
 bool FileNameChk(const char *name);
 extern "C" uint64_t FileNameChkCpp(const char *filename);
 bool FilesFindMatch(const char *name, const char *mask, uint64_t flags = 0);

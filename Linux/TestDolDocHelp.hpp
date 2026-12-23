@@ -619,6 +619,9 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:CLexBuffer","Compiler/Lex.UHPP");
   verify_source("MN:FileUtilityFind","Adam/ABlkDev/ADskB.UHPP");
   verify_source("MN:EdLinkCvtPaths","Adam/DolDoc/DocLink.UCPP");
+  verify_source("MN:EdLinkCvtChecked","Adam/DolDoc/DocLink.UCPP");
+  verify_source("MN:DocLinkFileChecked","Adam/DolDoc/DocLink.UCPP");
+  verify_source("MN:DocLinkFind","Adam/DolDoc/MakeDocHelp.UCPP");
   verify_source("MN:kernel_exports","Kernel/KLoadExports.UCPP");
   verify_source("MN:kernel_native_exports","Kernel/KLoadExports.UCPP");
   verify_source("MN:HOME_DIR","Kernel/KernelA.UHPP");

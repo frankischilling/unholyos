@@ -215,6 +215,7 @@ static unsigned Weight(std::string_view target)
       {"test-keyboard-sound-demos", 25},
       {"test-late-imports", 5},
       {"test-lattice", 30},
+      {"test-launch-path", 5},
       {"test-lex-expression", 5},
       {"test-lex-literal", 5},
       {"test-lex-save-points", 5},

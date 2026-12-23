@@ -773,6 +773,8 @@ extern "C" uint64_t FAT32DirNewCpp(CDrv *dv,const char *cur_dir,CDirEntry *entry
 extern "C" uint64_t RedSeaDirNewCpp(CDrv *dv,const char *cur_dir,CDirEntry *entry,
                                     uint8_t free_old_chain);
 uint64_t DirNewChecked(CDrv *dv,const char *cur_dir,CDirEntry *entry,bool free_old_chain);
+char *DirFileChecked(const char *dirname,const char *name,
+                     const char *extension,uint64_t &error);
 char *FileNameAbsChecked(const char *name,const CTask &task,uint64_t flags,uint64_t &error);
 char *DirNameAbsChecked(const char *name,const CTask &task,uint64_t &error);
 char *PathTrim(const char *name, CHeapCtrl *hc);

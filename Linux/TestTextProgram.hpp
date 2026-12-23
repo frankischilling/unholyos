@@ -24,6 +24,10 @@ constexpr CTextProbe curve_flags_probe{
     "curve-flags", "/CurveFlagsProbe.HC", "", "Curve flags ",
     "DONE", curve_flags_output, {}, true};
 
+constexpr CTextProbe launch_path_probe{
+    "launch-path", "/LaunchPathProbe.HC", "", "Launch path ",
+    "DONE", "Launch path FFFF 7F DONE\n", {}, true};
+
 constexpr CTextProbe prompt_path_probe{
     "prompt-path", "/PromptPathProbe.HC", "", "Prompt path ",
     "DONE", "Prompt path 7FF DONE\n", {}, true};
@@ -43,6 +47,8 @@ static const CTextProbe *TextProgramProbe(std::string_view mode)
     return &rax_pointer_probe;
   if (mode.ends_with(suffix))
     mode.remove_suffix(suffix.size());
+  if (mode == "--launch-path")
+    return &launch_path_probe;
   if (mode == "--prompt-path")
     return &prompt_path_probe;
   if (mode == "--asm-context")
