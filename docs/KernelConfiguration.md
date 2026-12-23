@@ -322,6 +322,12 @@ packer accepts the I64 and U64 forms of `Ceil`, `Floor`, `Clamp`, `Min`,
 nest inside each other and inside the arguments to `Scale2Mem`.
 `Scale2Mem` itself must supply the whole size expression.
 
+`Bsf` and `Bsr` find the lowest and highest set bit. Both return -1
+for zero. For example, `Bsf(BLK_SIZE)` gives 9 and
+`Bsf(FAT32_ENTRIES_PER_BLK)` gives 4. `BCnt` counts the set bits in
+all 64 bits of its argument. `EndianU16`, `EndianU32` and `EndianI64`
+reverse the bytes in the low 16, 32 or 64 bits.
+
 Comparisons can share an operand. In `9>=BLK_SIZE_BITS>1`, both
 comparisons use the value of `BLK_SIZE_BITS`. The logical operators bind
 in the order `&&`, `^^`, then `||`. These expressions produce values.
@@ -339,7 +345,9 @@ Use `sizeof(CRedSeaBoot)` for one 512-byte sector or `sizeof(U8 *)`
 for an eight-byte pointer. The packer knows the HolyC integer types,
 `Bool`, `F64` and the following records from `Kernel/KernelA.HH`.
 
-* `CBinFile`, `CMBRPrt`, `CMasterBoot` and `CRedSeaBoot`
+* `CGDTEntry`, `CGDT`, `CSysLimitBase` and `CMemE820`
+* `CBinFile`, `CPatchTableAbsAddr`, `CKernel` and `CAP16BitInit`
+* `CMBRPrt`, `CMasterBoot` and `CRedSeaBoot`
 * `CFAT32Boot`, `CFAT32FileInfoSect`, `CFAT32DirEntry` and `CFAT32DirEntryLong`
 * `CDirEntry`, `CFile`, `CDate`, `CBlkDev` and `CDrv`
 
@@ -347,6 +355,11 @@ Use `offset(CFile.de.size)` or `CFile.de.size` for the byte position of
 the file size. Both give 104. The expression `sizeof(CFile.de.size)`
 gives 8. Array sizes include every element, so `sizeof(CMasterBoot.p)`
 gives 64 for the four partition records.
+
+`sizeof(CKernel.mem_E820)` gives 960 bytes for all 48 BIOS entries.
+`CKernel.mem_E820.type` gives the offset of the first entry's type
+byte from the start of the kernel. `CKernel.start` and
+`CKernel.boot_base` both give 60.
 
 `CDIR_FILENAME_LEN` includes the terminating zero. `CDIR_SIZE` gives
 the 64 bytes stored on disk. Its definition in `Kernel/KernelA.HH`
@@ -356,11 +369,21 @@ zero-byte `start` member shares the offset of `attr`.
 The packer follows embedded records. Expressions that need variables,
 functions or classes declared by the user still need the HolyC compiler.
 
-The packer recognizes `BLK_SIZE`, `BLK_SIZE_BITS`, `DVD_BLK_SIZE`,
-`MEM_PAG_SIZE`, `MEM_PAG_BITS`, the Adam, Seth, interrupt and default
-stack sizes, `STR_LEN`, `TRUE`, `FALSE`, `ON`, `OFF`, `NULL` and the
-signed and unsigned integer limits from `KernelA.HH`. These names are
-case sensitive. User-defined macros still need the HolyC compiler.
+The packer recognizes these case-sensitive names from `KernelA.HH`.
+
+* Disk expressions can use `BLK_SIZE`, `BLK_SIZE_BITS`, `DVD_BLK_SIZE`,
+  `INVALID_CLUS`, `FAT32_ENTRIES_PER_BLK`, `FAT32_ENTRIES_BITS`,
+  `BLKDEVS_NUM` and `DRVS_NUM`.
+* Boot expressions can use `BOOT_RAM_BASE`, `BOOT_RAM_LIMIT`,
+  `BOOT_STK_SIZE`, `MP_PROCESSORS_NUM`, `MEM_E820_ENTRIES_NUM`,
+  `AOT_BIN_BLK_BITS` and `AOT_BIN_BLK_SIZE`.
+* Memory sizes include `MEM_PAG_SIZE`, `MEM_PAG_BITS`,
+  `MEM_HEAP_HASH_SIZE`, `MEM_FREE_PAG_HASH_SIZE`, `MEM_EXTRA_HASH2_PAGS`,
+  `MEM_MIN_MEG` and the Adam, Seth, interrupt and default stack sizes.
+
+All expressions can also use `STR_LEN`, `TRUE`, `FALSE`, `ON`, `OFF`,
+`NULL` and the signed and unsigned integer limits. User-defined
+macros still need the HolyC compiler.
 
 At the RAM disk address prompt, press Enter to let Adam allocate the
 drive. A `CFG3` or `CFG4` kernel also accepts a fixed byte address. The next prompt

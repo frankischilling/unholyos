@@ -39,7 +39,7 @@ COMPILER_TERMINAL_EXTRA := $(addprefix Linux/Fixtures/,LexExpressionProbe.HC Fix
 	AsmContextProbe.HC LexSavePointProbe.HC \
 	SizeOffsetProbe.HC RecordedSize.HC ConfigLayout.HC LexLiteralProbe.HC \
 	LexDocumentProbe.HC LexTailProbe.HC LexIndexProbe.HC LexPathProbe.HC LexTokenProbe.HC ZeroWidthDeclProbe.HC UnaryTypesProbe.HC \
-	ComputedScalarDerefProbe.HC CharMapProbe.HC ConfigMath.HC)
+	ComputedScalarDerefProbe.HC CharMapProbe.HC ConfigMath.HC ConfigBits.HC)
 DSK_PRT_SOURCE_ISO := $(BUILD)/dsk-prt-source-test.iso
 DSK_CHK_SOURCE_ISO := $(BUILD)/disk-check-source-test.iso
 HASH_LOOKUP_PROBE := Linux/Fixtures/HashLookupProbe.HC
