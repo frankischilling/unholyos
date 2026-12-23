@@ -671,7 +671,7 @@ bool FAT32FileRead(const CDrv &dv, const CRedSeaDirEntry &entry, uint64_t pos,
                    uint8_t *buf, size_t bytes, bool whole = false);
 bool FAT32FilesFind(CDrv &dv, CDiskLock &lock, uint64_t clus, const char *directory,
                     const char *mask, uint64_t flags, CDirEntry *parent,
-                    CDirEntry *&res, uint64_t &dir_size);
+                    CDirEntry *&res, uint64_t &dir_size,uint64_t *error);
 bool FAT32StreamExtent(const CFile &f,uint64_t end);
 bool FAT32StreamPrepare(CFile &f,const char *path,int64_t cnt,bool image=false);
 bool FAT32StreamCommit(CFile &f, const char *path);
@@ -705,7 +705,7 @@ bool ISO1FileFind(const CDrv &dv,uint64_t dir,const char *name,
 bool ISO1FileRead(const CDrv &dv,const CRedSeaDirEntry &entry,uint64_t pos,
                   uint8_t *buf,size_t bytes);
 bool ISO1FilesFind(CDrv &dv,uint64_t clus,const char *directory,const char *mask,
-                   uint64_t flags,CDirEntry *&res);
+                   uint64_t flags,CDirEntry *&res,uint64_t *error);
 inline bool WritableFS(const CDrv &dv)
 {
   return dv.bd && BlkDevImageCanWrite(dv.bd) && !BlkDevImageBacking(dv.bd) &&
@@ -805,6 +805,7 @@ extern "C" CDirEntry *DirFilesFlattenCpp(CDirEntry *entry,CDirEntry **res,
                                         uint64_t flags);
 extern "C" CDirEntry *FilesFind2Cpp(const char *mask,uint64_t flags);
 char *DirEntryFullName(const char *directory, const char *name);
+char *FilesFindName(const char *directory,const char *name,bool recurse,uint64_t *error);
 extern "C" CDirEntry *FilesFindGuestCpp(const char *mask,uint64_t flags);
 CDirEntry *FilesFindChecked(const char *mask,uint64_t flags,bool *bad_drive);
 uint64_t CdChecked(const char *name,uint8_t make_dirs,bool *bad_drive,uint64_t *error=nullptr);
@@ -815,10 +816,10 @@ CDirEntry *FsRawFilesFind(const char *mask,uint64_t flags,CDirEntry *parent,
                           uint64_t *dir_size,int64_t fs_type);
 bool FsRawMkDir(CDrv *dv,const char *dir,const char *name,int64_t entry_cnt,int64_t fs_type);
 bool FilesFindReadDir(CDrv &dv,const char *dir,const char *mask,uint64_t flags,
-                       CDirEntry *parent,CDirEntry *&res,uint64_t &dir_size);
+                       CDirEntry *parent,CDirEntry *&res,uint64_t &dir_size,uint64_t *error=nullptr);
 bool RedSeaFilesFind(CDrv &dv, CDiskLock &lock, uint64_t clus, uint64_t parent_clus,
                      const char *directory, const char *mask, uint64_t flags,
-                     CDirEntry *parent, CDirEntry *&res);
+                     CDirEntry *parent, CDirEntry *&res,uint64_t *error);
 bool RedSeaMkDir(CDrv &dv,const char *path,int64_t entry_cnt=0,uint64_t parent=INVALID_CLUS);
 inline bool FsMkDir(CDrv &dv,const char *path,int64_t entry_cnt)
 {

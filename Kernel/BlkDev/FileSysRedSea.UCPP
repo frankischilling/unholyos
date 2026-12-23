@@ -1283,7 +1283,7 @@ static CRedSeaDirEntry *RedSeaReadDir(CDrv &dv, uint64_t clus)
 
 bool RedSeaFilesFind(CDrv &dv, CDiskLock &lock, uint64_t clus, uint64_t parent_clus,
                      const char *directory, const char *mask, uint64_t flags,
-                     CDirEntry *parent, CDirEntry *&res)
+                     CDirEntry *parent, CDirEntry *&res,uint64_t *error)
 {
   auto *disk = RedSeaReadDir(dv, clus);
   if (!disk)
@@ -1299,14 +1299,14 @@ bool RedSeaFilesFind(CDrv &dv, CDiskLock &lock, uint64_t clus, uint64_t parent_c
       continue;
     bool dir = de.attr & RS_ATTR_DIR;
     bool recurse = dir && (flags & FUF_RECURSE);
-    if ((recurse && de.name[0] == '.') || (!dir && (flags & FUF_JUST_DIRS)))
+    if (recurse && de.name[0] == '.')
       continue;
-    auto *name = DirEntryFullName(directory, de.name);
+    auto *name = FilesFindName(directory,de.name,recurse,error);
     if (!name) {
       valid = false;
       break;
     }
-    if (!recurse && !FilesFindMatch(name, mask, flags)) {
+    if ((!dir && (flags & FUF_JUST_DIRS)) || (!recurse && !FilesFindMatch(name, mask, flags))) {
       Free(name);
       continue;
     }
@@ -1329,7 +1329,7 @@ bool RedSeaFilesFind(CDrv &dv, CDiskLock &lock, uint64_t clus, uint64_t parent_c
       if (valid)
         valid = lock.WithoutOwnership([&] {
           uint64_t size;
-          return FilesFindReadDir(dv,name,mask,flags,entry,entry->sub,size);
+          return FilesFindReadDir(dv,name,mask,flags,entry,entry->sub,size,error);
         });
     }
   }

@@ -1,7 +1,7 @@
 #include "../KernelB.UHPP"
 
 bool FilesFindReadDir(CDrv &dv,const char *dir,const char *mask,uint64_t flags,
-                       CDirEntry *parent,CDirEntry *&res,uint64_t &dir_size)
+                       CDirEntry *parent,CDirEntry *&res,uint64_t &dir_size,uint64_t *error)
 {
   CDiskLock lock(dv,CDiskLock::Mode::Ownership);
   uint64_t clus,parent_clus;
@@ -14,14 +14,14 @@ bool FilesFindReadDir(CDrv &dv,const char *dir,const char *mask,uint64_t flags,
       if (uint64_t(p->clus)==clus) return false;
   }
   if (dv.fs_type==FSt_ISO9660)
-    return ISO1FilesFind(dv,clus,dir,mask,flags,res);
+    return ISO1FilesFind(dv,clus,dir,mask,flags,res,error);
   if (dv.fs_type==FSt_FAT32)
-    return FAT32FilesFind(dv,lock,clus,dir,mask,flags,parent,res,dir_size);
-  return RedSeaFilesFind(dv,lock,clus,parent_clus,dir,mask,flags,parent,res);
+    return FAT32FilesFind(dv,lock,clus,dir,mask,flags,parent,res,dir_size,error);
+  return RedSeaFilesFind(dv,lock,clus,parent_clus,dir,mask,flags,parent,res,error);
 }
 
-CDirEntry *FsRawFilesFind(const char *mask,uint64_t flags,CDirEntry *parent,
-                          uint64_t *dir_size,int64_t fs_type)
+static CDirEntry *FsRawFilesFindChecked(const char *mask,uint64_t flags,CDirEntry *parent,
+                                        uint64_t *dir_size,int64_t fs_type,uint64_t &error)
 {
   if (flags&~FUG_FILES_FIND)
     RaiseHolyC(0x465546); // FUF
@@ -35,10 +35,10 @@ CDirEntry *FsRawFilesFind(const char *mask,uint64_t flags,CDirEntry *parent,
   if (!dir) return nullptr;
   CDirEntry *res=nullptr;
   uint64_t size=0;
-  bool okay=FilesFindReadDir(*dv,dir,mask,flags,nullptr,res,size);
+  bool okay=FilesFindReadDir(*dv,dir,mask,flags,nullptr,res,size,&error);
   Free(dir);
   if (dir_size) *dir_size=size;
-  if (!okay) {
+  if (!okay || error) {
     DirTreeDelCpp(res);
     return nullptr;
   }
@@ -48,10 +48,20 @@ CDirEntry *FsRawFilesFind(const char *mask,uint64_t flags,CDirEntry *parent,
   return res;
 }
 
-extern "C" CDirEntry *FilesFind2Cpp(const char *mask,uint64_t flags)
+CDirEntry *FsRawFilesFind(const char *mask,uint64_t flags,CDirEntry *parent,
+                          uint64_t *dir_size,int64_t fs_type)
+{
+  uint64_t error=0;
+  auto *res=FsRawFilesFindChecked(mask,flags,parent,dir_size,fs_type,error);
+  if (error)
+    RaiseHolyC(error);
+  return res;
+}
+
+static CDirEntry *FilesFind2Checked(const char *mask,uint64_t flags,uint64_t &error)
 {
   auto *dv=CurrentTask()->cur_dv;
-  auto *res=FsRawFilesFind(mask,flags,nullptr,nullptr,dv?dv->fs_type:0);
+  auto *res=FsRawFilesFindChecked(mask,flags,nullptr,nullptr,dv?dv->fs_type:0,error);
   if (!res) return nullptr;
   if (!DirFilesSort(res,false)) {
     DirTreeDelCpp(res);
@@ -63,6 +73,15 @@ extern "C" CDirEntry *FilesFind2Cpp(const char *mask,uint64_t flags)
     DirTreeDelCpp(res);
     return nullptr;
   }
+  return res;
+}
+
+extern "C" CDirEntry *FilesFind2Cpp(const char *mask,uint64_t flags)
+{
+  uint64_t error=0;
+  auto *res=FilesFind2Checked(mask,flags,error);
+  if (error)
+    RaiseHolyC(error);
   return res;
 }
 
@@ -81,11 +100,13 @@ CDirEntry *FilesFindChecked(const char *mask,uint64_t flags,bool *bad_drive)
     return nullptr;
   }
 
-  auto *dirc = DirContextNewChecked(mask,true,false,false,bad_drive);
-  if (!dirc)
-    return nullptr;
-  auto *res = FilesFind2Cpp(dirc->mask, flags);
-  DirContextDelCpp(dirc, true);
+  uint64_t error=0;
+  auto *dirc=DirContextNewChecked(mask,true,false,false,bad_drive,bad_drive?&error:nullptr);
+  auto *res=dirc ? FilesFind2Checked(dirc->mask,flags,error) : nullptr;
+  if (dirc)
+    DirContextDelCpp(dirc,!error || !bad_drive);
+  if (bad_drive && error)
+    RaiseHolyC(error);
   return res;
 }
 

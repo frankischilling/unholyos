@@ -1933,18 +1933,18 @@ int64_t FAT32FilesDel(CDrv &dv,const char *cur_dir,const char *mask,uint64_t fla
 }
 
 bool FAT32FilesFind(CDrv &dv,CDiskLock &lock,uint64_t clus,const char *directory,const char *mask,
-                    uint64_t flags,CDirEntry *parent,CDirEntry *&res,uint64_t &dir_size)
+                    uint64_t flags,CDirEntry *parent,CDirEntry *&res,uint64_t &dir_size,uint64_t *error)
 {
   if (!FAT32ValidClus(dv,clus))
     return false;
   return FAT32Walk(dv,clus,[&](const CRedSeaDirEntry &de,const CFATDirPos &) {
     bool dir=de.attr&RS_ATTR_DIR,recurse=dir && (flags&FUF_RECURSE);
-    if ((recurse && de.name[0]=='.') || (!dir && (flags&FUF_JUST_DIRS)))
+    if (recurse && de.name[0]=='.')
       return 0;
-    auto *name=DirEntryFullName(directory,de.name);
+    auto *name=FilesFindName(directory,de.name,recurse,error);
     if (!name)
       return -1;
-    if (!recurse && !FilesFindMatch(name,mask,flags)) {
+    if ((!dir && (flags&FUF_JUST_DIRS)) || (!recurse && !FilesFindMatch(name,mask,flags))) {
       Free(name);
       return 0;
     }
@@ -1965,7 +1965,7 @@ bool FAT32FilesFind(CDrv &dv,CDiskLock &lock,uint64_t clus,const char *directory
         valid=uint64_t(p->clus)!=de.clus && ++depth<64;
       uint64_t size=entry->size;
       if (!valid || !lock.WithoutOwnership([&] {
-        return FilesFindReadDir(dv,name,mask,flags,entry,entry->sub,size);
+        return FilesFindReadDir(dv,name,mask,flags,entry,entry->sub,size,error);
       }))
         return -1;
       entry->size=size;

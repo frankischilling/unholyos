@@ -166,7 +166,7 @@ static bool ISO1DirNext(CISO1DirCursor &cursor,CRedSeaDirEntry &entry,
 }
 
 static bool ISO1FilesFind(CDrv &dv,uint64_t clus,const char *directory,const char *mask,
-                           uint64_t flags,CDirEntry *parent,CDirEntry *&res,size_t depth)
+                           uint64_t flags,CDirEntry *parent,CDirEntry *&res,size_t depth,uint64_t *error)
 {
   if (depth==128)
     return false;
@@ -177,12 +177,12 @@ static bool ISO1FilesFind(CDrv &dv,uint64_t clus,const char *directory,const cha
   while (ISO1DirNext(cursor,de)) {
     const bool dir=de.attr&RS_ATTR_DIR;
     const bool recurse=dir && (flags&FUF_RECURSE);
-    if ((recurse && de.name[0]=='.') || (!dir && (flags&FUF_JUST_DIRS)))
+    if (recurse && de.name[0]=='.')
       continue;
-    auto *name=DirEntryFullName(directory,de.name);
+    auto *name=FilesFindName(directory,de.name,recurse,error);
     if (!name)
       return false;
-    if (!recurse && !FilesFindMatch(name,mask,flags)) {
+    if ((!dir && (flags&FUF_JUST_DIRS)) || (!recurse && !FilesFindMatch(name,mask,flags))) {
       Free(name);
       continue;
     }
@@ -202,7 +202,7 @@ static bool ISO1FilesFind(CDrv &dv,uint64_t clus,const char *directory,const cha
       for (auto *p=parent;p;p=p->parent)
         if (uint64_t(p->clus)==de.clus)
           return false;
-      if (!ISO1FilesFind(dv,de.clus,name,mask,flags,entry,entry->sub,depth+1))
+      if (!ISO1FilesFind(dv,de.clus,name,mask,flags,entry,entry->sub,depth+1,error))
         return false;
     }
   }
@@ -313,10 +313,10 @@ extern "C" bool ISO1CdCpp(const char *name,int64_t cur_dir_clus)
 }
 
 bool ISO1FilesFind(CDrv &dv,uint64_t clus,const char *directory,const char *mask,
-                   uint64_t flags,CDirEntry *&res)
+                   uint64_t flags,CDirEntry *&res,uint64_t *error)
 {
   CDiskLock lock(dv);
-  return ISO1FilesFind(dv,clus,directory,mask,flags,nullptr,res,0);
+  return ISO1FilesFind(dv,clus,directory,mask,flags,nullptr,res,0,error);
 }
 
 extern "C" CDirEntry *ISO1FilesFindCpp(const char *mask,uint64_t flags,CDirEntry *parent)

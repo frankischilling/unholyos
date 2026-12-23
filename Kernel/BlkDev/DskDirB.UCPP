@@ -145,16 +145,22 @@ uint64_t CdChecked(const char *name,uint8_t make_dirs,bool *bad_drive,uint64_t *
         if (!exists) FileNotFoundError(part);
       }
       if (!exists && dv && make_dirs) {
-        uint64_t arg = reinterpret_cast<uintptr_t>(part);
-        if (!FileNameChk(part))
-          FileNameError(part);
-        else {
-          PrintCpp("Make Directory:%s\n", 1, &arg);
-          if (WritableFS(*dv))
-            exists = FsMkDir(*dv, dir);
-          else if (error && FileWriteProtected(*dv))
-            *error=ProtectedMkDir(*dv,dir,0);
+        // Cd publishes the parent before DirMk. It stays current if
+        // FileWrite throws while formatting the new leaf.
+        char saved=dir[len];
+        dir[len]=0;
+        auto *parent=StrNew(dir,task.data_heap);
+        dir[len]=saved;
+        if (!parent) {
+          if (error)
+            *error=0x6D654D74754FULL; // OutMem
+          Free(dir);
+          Free(input);
+          return false;
         }
+        Free(task.cur_dir);
+        task.cur_dir=parent;
+        exists=DirMkChecked(part,0,error);
       }
       if (exists) {
         // RedSeaCd and FAT32Cd look up the original name. Only the
@@ -328,6 +334,19 @@ static bool FsRawMkDirChecked(CDrv *dv,const char *dir,const char *name,int64_t 
   if (!dv || dv!=task->cur_dv || dv->fs_type!=fs_type ||
       !dir || !task->cur_dir || !FileNameChk(name))
     return false;
+  // Both reference MkDir routines call FileWrite. Its FileNameAbs
+  // formats the cache key before the raw directory name reaches disk.
+  for (auto *p=name;*p;p++)
+    if (*p=='%') {
+      char key[CDIR_FILENAME_LEN];
+      StrCpyCpp(key,name);
+      if (!StrPrintNoArgs(key)) {
+        if (error)
+          *error=STR_PRINT_ERROR;
+        return false;
+      }
+      break;
+    }
   if (!WritableFS(*dv)) {
     if (error && FileWriteProtected(*dv))
       *error=ProtectedMkDir(*dv,name,entry_cnt);
@@ -359,7 +378,7 @@ uint64_t DirMkChecked(const char *filename,int64_t entry_cnt,uint64_t *error)
     return false;
   bool res = false;
   bool bad_drive=false;
-  if (auto *dirc=DirContextNewChecked(filename,false,false,false,error?&bad_drive:nullptr)) {
+  if (auto *dirc=DirContextNewChecked(filename,false,false,false,error?&bad_drive:nullptr,error)) {
     if (*dirc->mask) {
       if (!FileNameChk(dirc->mask))
         FileNameError(dirc->mask);
