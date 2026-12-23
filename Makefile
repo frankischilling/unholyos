@@ -287,7 +287,7 @@ CPU_REP_PROBES := $(addprefix Linux/Fixtures/,CPURepProbe.HC ProfilerProbe.HC Pr
 ADAM_STARTUP_TEST_ISO := $(BUILD)/adam-startup-test.iso
 ENDIAN_PROBE := Linux/Fixtures/EndianProbe.HC
 ENDIAN_TEST_ISO := $(BUILD)/endian-test.iso
-DOC_TREE_PROBE := Linux/Fixtures/DocTreeProbe.HC
+DOC_TREE_PROBE := Linux/Fixtures/DocTreeProbe.HC Linux/Fixtures/DocTreeStateProbe.HC
 KEY_MAP_PROBE := Linux/Fixtures/KeyMapProbe.HC
 KEY_MAP_TEST_ISO := $(BUILD)/key-map-test.iso
 GOD_INPUT_PROBE := Linux/Fixtures/GodInputProbe.HC Linux/Fixtures/TimerCallbacks.HC
@@ -310,7 +310,7 @@ RAW_VGA_PROBE := Linux/Fixtures/RawVGAProbe.HC
 RAW_VGA_TEST_ISO := $(BUILD)/raw-vga-test.iso
 RAW_REPORT_PROBES := $(addprefix Linux/Fixtures/,RawReportProbe.HC PromptInputProbe.HC DebugRecordsProbe.HC)
 RAW_REPORT_TEST_ISO := $(BUILD)/raw-report-test.iso
-DOC_TREE_AOT_PROBE := Linux/Fixtures/DocTreeAOTProbe.HC
+DOC_TREE_AOT_PROBE := Linux/Fixtures/DocTreeAOTProbe.HC Linux/Fixtures/DocTreeStateAOT.HC
 DOC_TREE_TEST_ISO := $(BUILD)/doc-tree-test.iso
 DOC_FIND_PROBE := Linux/Fixtures/DocFindProbe.HC Linux/Fixtures/DocFilterProbe.HC
 DOC_RENUM_ASM_PROBE := Linux/Fixtures/DocRenumAsmProbe.HC
@@ -942,7 +942,7 @@ $(ENDIAN_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(ENDIAN
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(ENDIAN_PROBE)
 
 $(DOC_TREE_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(DOC_TREE_PROBE) $(DOC_TREE_AOT_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
-	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home --file $(DOC_TREE_PROBE) --file $(DOC_TREE_AOT_PROBE)
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(DOC_TREE_PROBE) $(DOC_TREE_AOT_PROBE))
 
 $(DOC_FIND_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(DOC_FIND_PROBE) $(DOC_RENUM_ASM_PROBE) $(DOC_CODE_TOOLS_PROBE) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(DOC_FIND_PROBE)) --file $(DOC_RENUM_ASM_PROBE) $(addprefix --file ,$(DOC_CODE_TOOLS_PROBE))

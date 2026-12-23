@@ -10188,7 +10188,19 @@ save/reopen on a RAM drive, and cross-task list label ownership.
 `Adam/DolDoc/DocTree.UCPP` follows the reference tree paths and relative
 indent records. It finds existing branches, creates nested missing branches,
 rewrites and appends formatted text, and reads and writes the DolDoc files
-through the ordinary filesystem. `DocClipBoard.UCPP` copies inclusive
+through the ordinary filesystem. `DocTreeFind` compares each path component
+in place. Like `StrFirstRem` in `Kernel/StrA.HC`, it consumes one separator
+at a time. A second trailing slash leaves a remainder after the last name.
+
+`DocTreeMake` prints missing branches at the parent’s closing indent or
+the document head. The new entries inherit that position, the indent and
+the document’s text color. As in `Adam/DolDoc/DocTree.HC`, an existing
+heading without an indent pair makes the lookup fail. The writers still
+insert text at the selected cursor and return false. In plain text mode
+the commands print literally and the closing command returns a null cursor.
+The native code stops there to avoid using that cursor for another insertion.
+
+`DocClipBoard.UCPP` copies inclusive
 entry ranges with owned payloads and cuts ranges without deleting the
 document sentinel. The native `ExeDoc` attaches a root document to a
 compiler context, executes it through the normal statement compiler and
@@ -11359,7 +11371,9 @@ For example, `MenuNewSub` belongs to `Adam/Menu.HC` and now opens
 `Adam/MenuParse.UCPP`. This also keeps private records such as `CRILex`
 in the same source group as the HolyC declaration. Explicit anchors
 select the overload of `FMRebuildDoc` that updates the caller's document
-and the six-argument adapters for `DocTreeWriteJoin` and `DocTreeAppendJoin`.
+and the branch writers `DocTreeWriteJoin` and `DocTreeAppendJoin` in
+`Adam/DolDoc/DocTree.UCPP`. The corresponding `HC` symbols point to the
+six-argument adapters in `Kernel/KUtils.asm`.
 `ISO1FilesFind` opens the recursive directory search in
 `Kernel/BlkDev/FileSysISO.UCPP`. The other overload supplies the initial
 parent and depth.

@@ -187,6 +187,7 @@ extern "C" CDoc *DocCopyCpp(CDoc *doc, CDocEntryBase *start, CDocEntryBase *end)
 extern "C" uint64_t DocTreeFindCpp(CDoc *doc, const char *path,
                                     CDocEntryBase **tree, CDocEntryBase **start,
                                     CDocEntryBase **end);
+bool DocTreeMake(CDoc &doc,const char *path,bool *created=nullptr);
 extern "C" uint64_t DocTreeMakeCpp(CDoc *doc, const char *path);
 extern "C" uint64_t DocTreeWriteCpp(CDoc *doc, const char *path, uint8_t write,
                                      const char *fmt, int64_t argc,
