@@ -26,6 +26,7 @@ static void VerifyDictionaryMarker(CCharacterGraphicsTest &test)
     std::cout<<line<<std::endl;
   };
   result("DICT marker CC2BEF5A802CB965 ");
+  result("DICT offsets 1253930 95293 9EEC0BC44F7E3FC2 ");
 
   // Keep the prompt and loop on one line. Horizontal scrolling hides the
   // start of the next result on the original desktop.

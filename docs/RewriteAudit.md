@@ -508,6 +508,18 @@ Linux/make_tosz
 
 ## Remaining compiler and Adam work
 
+[ACWordProbe.cpp](../Linux/Fixtures/ACWordProbe.cpp) compares the native
+`ACDWordPtAt` result pointer with a byte-at-a-time translation of
+Terry A. Davis's `Adam/AutoComplete/ACFill.HC`. It queries all 95,293
+words, lowercase variants, shortened prefixes and high-byte suffixes
+on both the installation fixture and the expanded DVD word list.
+The two lists differ. [DictionaryMarkerProbe.HC](../Linux/Fixtures/DictionaryMarkerProbe.HC)
+checks the 1,253,930-byte DVD list and the digest of all 95,293 returned
+offsets against the original DVD's `9EEC0BC44F7E3FC2`.
+It also checks where `ACDWordNext` stops when the last word or its
+two-byte block number is incomplete. Run `make test-ac-word` for this
+check or `make test-dictionary-marker` to include the guest tests.
+
 [ACReloadProbe.HC](../Linux/Fixtures/ACReloadProbe.HC) checks the
 dictionary paths in Terry A. Davis's `Adam/AutoComplete/ACFill.HC` and
 `ACInit.HC`. Without a current drive, a word absent from the hash table
