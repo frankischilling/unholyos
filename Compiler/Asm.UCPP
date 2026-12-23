@@ -57,17 +57,17 @@ extern "C" void PrsAsmArgCpp(CCmpCtrl &cc,CAsmArgABI &arg,uint8_t rel)
       arg.reg1_type=reg->reg_type;
       if (reg->reg_type==REGT_SEG) {
         arg.seg=reg->reg_num;
-        if (Lex(cc)!=':') {
+        if (LexCpp(cc)!=':') {
           arg.just_seg=true;
           return;
         }
-        Lex(cc);
+        LexCpp(cc);
         continue;
       }
       arg.size=reg->reg_type>=REGT_R8 && reg->reg_type<=REGT_R64 ?
                1<<(reg->reg_type-REGT_R8) : 8;
       arg.reg1=reg->reg_num;
-      Lex(cc);
+      LexCpp(cc);
       return;
     }
     if (cc.token==TK_IDENT && cc.hash_entry &&
@@ -80,7 +80,7 @@ extern "C" void PrsAsmArgCpp(CCmpCtrl &cc,CAsmArgABI &arg,uint8_t rel)
           arg.size=1<<(key-AKW_U8);
         else
           LexExceptCpp(cc,"syntax error at ");
-        Lex(cc);
+        LexCpp(cc);
         continue;
       }
     }
@@ -93,7 +93,7 @@ extern "C" void PrsAsmArgCpp(CCmpCtrl &cc,CAsmArgABI &arg,uint8_t rel)
         return;
     }
     arg.indirect=true;
-    Lex(cc);
+    LexCpp(cc);
     while (cc.token && cc.token!=']') {
       const auto *reg=AsmOperandReg(cc);
       if (reg && reg->reg_type>=REGT_R16 && reg->reg_type<=REGT_R64) {
@@ -106,12 +106,12 @@ extern "C" void PrsAsmArgCpp(CCmpCtrl &cc,CAsmArgABI &arg,uint8_t rel)
             arg.reg1=reg->reg_num;
         } else
           arg.reg2=reg->reg_num;
-        Lex(cc);
+        LexCpp(cc);
       } else if (cc.token=='*') {
-        if (Lex(cc)!=TK_I64)
+        if (LexCpp(cc)!=TK_I64)
           LexExceptCpp(cc,"Expecting scale factor at ");
         arg.scale=cc.cur_i64;
-        Lex(cc);
+        LexCpp(cc);
         if (arg.reg2!=REG_NONE) {
           const auto n=arg.reg1,type=arg.reg1_type;
           arg.reg1=arg.reg2;
@@ -120,7 +120,7 @@ extern "C" void PrsAsmArgCpp(CCmpCtrl &cc,CAsmArgABI &arg,uint8_t rel)
           arg.reg2_type=type;
         }
       } else if (cc.token=='+')
-        Lex(cc);
+        LexCpp(cc);
       else {
         PrsAsmImmCpp(cc,arg);
         arg.num.abs_cnts=cc.abs_cnts;
@@ -128,7 +128,7 @@ extern "C" void PrsAsmArgCpp(CCmpCtrl &cc,CAsmArgABI &arg,uint8_t rel)
     }
     if (cc.token!=']')
       LexExceptCpp(cc,"Missing ']' at ");
-    Lex(cc);
+    LexCpp(cc);
     return;
   }
 }
@@ -490,7 +490,7 @@ extern "C" void PrsAsmDefineCpp(CCmpCtrl &cc,int64_t U8_cnt)
     if (cc.token==TK_STR) {
       if (cc.cur_str_len>1)
         AOTStoreBytes(cc,reinterpret_cast<const uint8_t *>(cc.cur_str),cc.cur_str_len-1);
-      Lex(cc);
+      LexCpp(cc);
     } else {
       CAsmNum2 n{};
       n.U8_cnt=U8_cnt;
@@ -508,14 +508,14 @@ extern "C" void PrsAsmDefineCpp(CCmpCtrl &cc,int64_t U8_cnt)
           LinkedLstDelCpp(n.num.local_asm_undef_hash);
           LinkedLstDelCpp(n.num.glbl_asm_undef_hash);
         }
-        if (Lex(cc)!='(')
+        if (LexCpp(cc)!='(')
           LexExceptCpp(cc,"Expecting '(' at ");
-        Lex(cc);
+        LexCpp(cc);
         cnt=n.num.i;
         n.num.i=AsmLexExpressionCpp(cc);
         if (cc.token!=')')
           LexExceptCpp(cc,"Expecting ')' at ");
-        Lex(cc);
+        LexCpp(cc);
         if (undefined)
           LexExceptCpp(cc,"Undefined DUP cnt at ");
       }
@@ -523,29 +523,40 @@ extern "C" void PrsAsmDefineCpp(CCmpCtrl &cc,int64_t U8_cnt)
       AsmStoreNumCpp(cc,n,cnt,false);
     }
     if (cc.token==',')
-      Lex(cc);
+      LexCpp(cc);
   }
   if (cc.token!=';')
     LexExceptCpp(cc,"Missing ';' at");
-  Lex(cc);
+  LexCpp(cc);
+}
+
+uint8_t *AsmReadBin(const char *name,size_t &size,uint64_t &error)
+{
+  auto *path=ExtDftCpp(name,"BIN");
+  if (!path) {
+    error=0x6D654D74754FULL; // OutMem
+    return nullptr;
+  }
+  auto *buf=FileReadCheckedCpp(path,&size,nullptr,error);
+  Free(path);
+  return buf;
 }
 
 extern "C" void PrsBinFileCpp(CCmpCtrl &cc)
 {
   if (cc.token!=TK_STR)
     LexExceptCpp(cc,"Expecting string at ");
-  auto *path=ExtDftCpp(cc.cur_str,"BIN");
-  if (!path)
-    RaiseHolyC(0x6D654D74754FULL);
   size_t size=0;
-  auto *buf=FileReadCpp(path,&size,nullptr);
-  Free(path);
+  uint64_t error;
+  auto *buf=AsmReadBin(cc.cur_str,size,error);
+  if (error)
+    RaiseHolyC(error);
   if (buf)
     AOTStoreBytes(cc,buf,size);
   Free(buf);
-  if (Lex(cc)!=';')
+  if (LexCpp(cc)!=';')
     LexExceptCpp(cc,"Missing ';' at");
-  Lex(cc);
+  LexCpp(cc);
 }
 
 extern "C" void AsmLineLstCpp(CCmpCtrl &cc);
@@ -575,17 +586,17 @@ static void AsmLabelDef(CCmpCtrl &cc,CHashExport *sym,const CCmpCaller &caller)
   if (!fresh && !(h.type&HTF_UNRESOLVED)) {
     if (sym->val!=ctrl.rip)
       LexExceptCpp(cc,"Redefinition at ");
-    Lex(cc);
+    LexCpp(cc);
     if (cc.token!=':' && cc.token!=TK_DBL_COLON)
       LexExceptCpp(cc,"Expecting ':' at ");
-    Lex(cc);
+    LexCpp(cc);
     return;
   }
   h.type&=~HTF_UNRESOLVED;
   if (h.type&HTF_IMPORT)
     LexExceptCpp(cc,"attempt to define import at ");
   sym->val=ctrl.rip;
-  Lex(cc);
+  LexCpp(cc);
   if (cc.token!=':' && (cc.token!=TK_DBL_COLON || (h.type&HTF_LOCAL))) {
     if (fresh)
       HashDel(&h);
@@ -620,13 +631,13 @@ static void AsmLabelDef(CCmpCtrl &cc,CHashExport *sym,const CCmpCaller &caller)
     AOTLocalsResolveLinked(cc,{AOTLocalsResolveHC,&caller});
     ctrl.last_label=h.str;
   }
-  Lex(cc);
+  LexCpp(cc);
 }
 
 static void AsmDirective(CCmpCtrl &cc,int64_t key)
 {
   auto &ctrl=*cc.aotc;
-  Lex(cc);
+  LexCpp(cc);
   switch (key) {
   case AKW_IMPORT:
     while (cc.token && cc.token!=';') {
@@ -636,12 +647,12 @@ static void AsmDirective(CCmpCtrl &cc,int64_t key)
       h.type|=HTF_UNRESOLVED;
       HashAdd(&h,cc.htc.glbl_hash_table);
       h.type|=HTF_IMPORT;
-      if (Lex(cc)==',')
-        Lex(cc);
+      if (LexCpp(cc)==',')
+        LexCpp(cc);
     }
     if (cc.token!=';')
       LexExceptCpp(cc,"Missing ';' at");
-    Lex(cc);
+    LexCpp(cc);
     break;
   case AKW_ORG:
     if (cc.htc.local_var_lst)
@@ -666,7 +677,7 @@ static void AsmDirective(CCmpCtrl &cc,int64_t key)
     auto end=(ctrl.rip+align-1)&-align;
     if (cc.token!=',')
       LexExceptCpp(cc,"Expecting ',' at ");
-    Lex(cc);
+    LexCpp(cc);
     auto value=AsmLexExpressionCpp(cc);
     if (!ctrl.lst && end>ctrl.rip)
       AOTRepeat(ctrl,value,1,end-ctrl.rip);
@@ -697,7 +708,7 @@ void PrsAsmBlkLinked(CCmpCtrl &cc,int64_t cmp_flags,const CCmpCaller &caller)
   if (!(cmp_flags&CMPF_ONE_ASM_INS)) {
     if (cc.token!='{')
       LexExceptCpp(cc,"Expecting '{' at ");
-    Lex(cc);
+    LexCpp(cc);
   }
   while (cc.token && cc.token!='}') {
     AsmLineLstCpp(cc);
@@ -709,7 +720,7 @@ void PrsAsmBlkLinked(CCmpCtrl &cc,int64_t cmp_flags,const CCmpCaller &caller)
         AsmDirective(cc,reinterpret_cast<CHashGeneric *>(entry)->user_data0);
       else if (entry->type&HTT_OPCODE) {
         auto &op=*reinterpret_cast<CHashOpcode *>(entry);
-        Lex(cc);
+        LexCpp(cc);
         int64_t argcnt=0;
         if (op.inst_entry_cnt && op.ins[0].arg1) {
           ++argcnt;
@@ -718,7 +729,7 @@ void PrsAsmBlkLinked(CCmpCtrl &cc,int64_t cmp_flags,const CCmpCaller &caller)
             ++argcnt;
             if (cc.token!=',')
               LexExceptCpp(cc,"Expecting ',' at ");
-            Lex(cc);
+            LexCpp(cc);
             PrsAsmArgCpp(cc,ctrl.arg2,AsmRel(op.ins[0].arg2));
           }
         }
@@ -726,7 +737,7 @@ void PrsAsmBlkLinked(CCmpCtrl &cc,int64_t cmp_flags,const CCmpCaller &caller)
       } else
         LexExceptCpp(cc,"Syntax error at ");
     } else if (cc.token==';')
-      Lex(cc);
+      LexCpp(cc);
     else
       LexExceptCpp(cc,"Syntax error at ");
     if ((cmp_flags&CMPF_ONE_ASM_INS) && (cc.token!=TK_IDENT || !cc.hash_entry ||
