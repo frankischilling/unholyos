@@ -689,7 +689,9 @@ struct CCharacterGraphicsTest
     type_command(line);
     for (unsigned attempt=0;attempt<2;++attempt) {
       std::string echo;
-      for (unsigned j=0;j<15;++j) {
+      // The stock terminal can still be echoing queued keys after type_command.
+      const unsigned polls=reference?180:15;
+      for (unsigned j=0;j<polls;++j) {
         echo=input(capture());
         if (echo==line)
           break;
