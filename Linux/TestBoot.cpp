@@ -1720,7 +1720,7 @@ int main(int argc, char **argv)
     if (nested_redsea_probe && reference)
       text_probes=text_probes.first(3);
     if (register_allocation_probe && reference)
-      text_probes=text_probes.first(3);
+      text_probes=text_probes.first(4);
     if (address_fold_probe && reference)
       text_probes=text_probes.first(std::size(address_fold_probes)-2);
     if (backend_probe && reference)

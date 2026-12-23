@@ -75,17 +75,67 @@ static void OptAllocateRegs(CCmpCtrl &cc,COptReg *regs,COptMemberVar *mv,int64_t
   OptAssignRegs(cc,regs,mv,j,cmp.to_reg_vars_map,cmp.num_reg_vars,false,caller);
 }
 
-static void OptScoreFrame(COptMemberVar *mv,int64_t count,int64_t offset,bool address)
+// PrsVarLst places arguments above RBP and locals below it. Index the
+// initial run of full slots until the first gap, alias or different size.
+struct COptFrame
 {
-  for (int64_t j=0;j<count;++j) {
-    auto &v=mv[j];
-    if (address ? v.offset_start<=offset && offset<v.offset_end : v.offset_start==offset) {
-      v.lea_balance+=address ? 1 : -1;
-      ++v.score;
-      break;
+  COptMemberVar *mv=nullptr;
+  int64_t count=0,args=0,locals=0;
+  COptMemberVar *load=nullptr;
+
+  void Add(CMemberLst &m)
+  {
+    if (m.size==8 && count==args+locals) {
+      if (!locals && m.offset==16+8*args)
+        ++args;
+      else if (m.offset==-8*(locals+1))
+        ++locals;
+    }
+    auto &v=mv[count++];
+    if (m.reg==REG_ALLOC)
+      v.score=INT64_MAX/2;
+    v.offset_start=m.offset;
+    v.offset_end=uint64_t(m.offset)+(m.size>1 ? m.size : 1);
+    v.m=&m;
+  }
+
+  COptMemberVar *Find(int64_t offset,bool address)
+  {
+    if (address || !(offset&7)) {
+      if (offset<0 && offset>=-8*locals)
+        return mv+args+((-offset-1)>>3);
+      if (offset>=16 && offset<16+8*args)
+        return mv+((offset-16)>>3);
+    }
+    // A LEA uses the first containing member. Remember the first exact
+    // start we see for a subsequent load, even if the ranges overlap.
+    if (address) {
+      load=nullptr;
+      for (int64_t j=args+locals;j<count;++j) {
+        auto *v=mv+j;
+        if (!load && v->offset_start==offset)
+          load=v;
+        if (v->offset_start<=offset && offset<v->offset_end)
+          return v;
+      }
+    } else {
+      if (load && load->offset_start==offset)
+        return load;
+      for (int64_t j=args+locals;j<count;++j)
+        if (mv[j].offset_start==offset)
+          return mv+j;
+    }
+    return nullptr;
+  }
+
+  void Score(int64_t offset,bool address)
+  {
+    if (auto *v=Find(offset,address)) {
+      v->lea_balance+=address ? 1 : -1;
+      ++v->score;
     }
   }
-}
+};
 
 static CIntermediateCodeABI *OptStackArg(CPrsStkABI &ps,CICArg &arg,CHashClass *&type)
 {
@@ -148,14 +198,14 @@ void OptPass3Linked(CCmpCtrl &cc,COptReg *regs,const CCmpCaller &caller)
   for (int j=0;j<REG_REGS_NUM;++j)
     regs[j]={INT64_MAX,nullptr};
   uint32_t used=0;
-  int64_t count=0;
-  COptMemberVar *mv=nullptr;
+  COptFrame frame;
   if (auto *fun=cc.htc.fun) {
     size_t capacity=fun->cls.member_cnt;
     if (fun->cls.flags&FF_DOT_DOT_DOT)
       capacity+=2;
-    mv=reinterpret_cast<COptMemberVar *>(CAlloc(capacity*sizeof(*mv),CurrentTask()->data_heap));
-    if (capacity && !mv)
+    frame.mv=reinterpret_cast<COptMemberVar *>(
+        CAlloc(capacity*sizeof(*frame.mv),CurrentTask()->data_heap));
+    if (capacity && !frame.mv)
       RaiseHolyC(0x6D654D74754FULL);
     for (auto *m=fun->cls.member_lst_and_root;m;m=m->next) {
       auto *c=OptClassFwd(m->member_class);
@@ -164,14 +214,8 @@ void OptPass3Linked(CCmpCtrl &cc,COptReg *regs,const CCmpCaller &caller)
           OptRegWarning(caller,cc,*m,"Reg in use\n $LK,\"FL:%s,%d\"$ '%s' in '%s'\n");
         used|=1U<<m->reg;
         regs[m->reg]={m->offset,m};
-      } else if ((c->raw_type!=RT_F64 && m->reg!=REG_NONE) || m->reg==REG_ALLOC) {
-        auto &v=mv[count++];
-        if (m->reg==REG_ALLOC)
-          v.score=INT64_MAX/2;
-        v.offset_start=m->offset;
-        v.offset_end=m->offset+(m->size>1 ? m->size : 1);
-        v.m=m;
-      }
+      } else if ((c->raw_type!=RT_F64 && m->reg!=REG_NONE) || m->reg==REG_ALLOC)
+        frame.Add(*m);
     }
   }
 
@@ -183,12 +227,6 @@ void OptPass3Linked(CCmpCtrl &cc,COptReg *regs,const CCmpCaller &caller)
       OptFreeCpp(i);
       continue;
     }
-    auto *lag=OptLagCpp(i);
-    auto *lag2=lag ? OptLagCpp(lag) : nullptr;
-    if (!lag)
-      lag=&cmp.ic_nop;
-    if (!lag2)
-      lag2=&cmp.ic_nop;
     auto *c=i->ic_class;
     CIntermediateCodeABI *a=nullptr,*b=nullptr;
     if (code>=IC_ICS_NUM)
@@ -236,7 +274,7 @@ void OptPass3Linked(CCmpCtrl &cc,COptReg *regs,const CCmpCaller &caller)
       break;
     case IC_RBP:
       i->base.ic_code=IC_REG;
-      i->arg1.reg=5;
+      i->arg1.reg=REG_RBP;
       break;
     case IC_DEREF:
       i->arg1_type_pointed_to=i->res.type.raw_type;
@@ -246,9 +284,12 @@ void OptPass3Linked(CCmpCtrl &cc,COptReg *regs,const CCmpCaller &caller)
         i->arg1_type_pointed_to=CmpRawTypePointedCpp(c);
         i->base.ic_code=IC_MOV;
         OptFreeCpp(a);
-        if (i->arg1.reg==5)
-          OptScoreFrame(mv,count,i->arg1.disp,false);
-      } else if (lag->base.ic_code==IC_ADD_CONST && lag2->base.ic_code==IC_REG) {
+        if (i->arg1.reg==REG_RBP)
+          frame.Score(i->arg1.disp,false);
+      } else if (auto *lag=OptLagCpp(i);lag && lag->base.ic_code==IC_ADD_CONST) {
+        auto *lag2=OptLagCpp(lag);
+        if (!lag2 || lag2->base.ic_code!=IC_REG)
+          break;
         i->ic_flags|=lag2->ic_flags|lag->ic_flags;
         i->arg1={{i->res.type.raw_type,MDF_DISP>>8},lag2->arg1.reg,i->ic_data};
         i->arg1_type_pointed_to=CmpRawTypePointedCpp(c);
@@ -261,8 +302,8 @@ void OptPass3Linked(CCmpCtrl &cc,COptReg *regs,const CCmpCaller &caller)
       CmpMinTypePointedCpp(*i,CmpRawTypePointedCpp(i->t.arg1_class));
       [[fallthrough]];
     case IC_DEREF_PP: case IC_DEREF_MM:
-      if (a->base.ic_code==IC_LEA && ICMode(a->arg1,MDF_DISP) && a->arg1.reg==5)
-        OptScoreFrame(mv,count,a->arg1.disp,false);
+      if (a->base.ic_code==IC_LEA && ICMode(a->arg1,MDF_DISP) && a->arg1.reg==REG_RBP)
+        frame.Score(a->arg1.disp,false);
       i->arg1_type_pointed_to=i->res.type.raw_type;
       break;
     case IC_MUL: case IC_DIV:
@@ -280,13 +321,15 @@ void OptPass3Linked(CCmpCtrl &cc,COptReg *regs,const CCmpCaller &caller)
         i->base.ic_code=IC_ADD_CONST;
         i->arg1_type_pointed_to=i->res.type.raw_type;
         i->arg2.type={};
-        const bool frame=lag2->base.ic_code==IC_REG && lag2->arg1.reg==5;
+        auto *lag=OptLagCpp(i);
+        auto *lag2=lag ? OptLagCpp(lag) : nullptr;
+        const bool rbp=lag2 && lag2->base.ic_code==IC_REG && lag2->arg1.reg==REG_RBP;
         OptFreeCpp(a);
-        if (frame) {
+        if (rbp) {
           i->ic_flags|=lag2->ic_flags;
           i->base.ic_code=IC_LEA;
-          i->arg1={{i->arg1.type.raw_type,MDF_DISP>>8},5,i->ic_data};
-          OptScoreFrame(mv,count,i->ic_data,true);
+          i->arg1={{i->arg1.type.raw_type,MDF_DISP>>8},REG_RBP,i->ic_data};
+          frame.Score(i->ic_data,true);
           OptFreeCpp(lag2);
         }
       }
@@ -313,13 +356,16 @@ void OptPass3Linked(CCmpCtrl &cc,COptReg *regs,const CCmpCaller &caller)
     case IC_ASSIGN_PP: case IC_ASSIGN_MM: case IC_ASSIGN:
     case IC_SHL_EQU: case IC_SHR_EQU: case IC_MOD_EQU:
     case IC_AND_EQU: case IC_OR_EQU: case IC_XOR_EQU:
-      if (a->base.ic_code==IC_LEA && ICMode(a->arg1,MDF_DISP) && a->arg1.reg==5)
-        OptScoreFrame(mv,count,a->arg1.disp,false);
+      if (a->base.ic_code==IC_LEA && ICMode(a->arg1,MDF_DISP) && a->arg1.reg==REG_RBP)
+        frame.Score(a->arg1.disp,false);
       i->arg1_type_pointed_to=i->res.type.raw_type;
       CmpMinTypePointedCpp(*i,CmpRawTypePointedCpp(i->t.arg1_class));
       break;
     case IC_RETURN_VAL: case IC_RETURN_VAL2:
       if (c) {
+        auto *lag=OptLagCpp(i);
+        if (!lag)
+          lag=&cmp.ic_nop;
         if (c->raw_type==RT_F64 && lag->ic_class->raw_type!=RT_F64)
           lag->ic_flags|=ICF_RES_TO_F64;
         else if (c->raw_type!=RT_F64 && lag->ic_class->raw_type==RT_F64)
@@ -367,8 +413,8 @@ void OptPass3Linked(CCmpCtrl &cc,COptReg *regs,const CCmpCaller &caller)
       OptLabelUse(*i);
       break;
     case IC_BR_MM_ZERO: case IC_BR_MM_NOT_ZERO:
-      if (a->base.ic_code==IC_LEA && ICMode(a->arg1,MDF_DISP) && a->arg1.reg==5)
-        OptScoreFrame(mv,count,a->arg1.disp,false);
+      if (a->base.ic_code==IC_LEA && ICMode(a->arg1,MDF_DISP) && a->arg1.reg==REG_RBP)
+        frame.Score(a->arg1.disp,false);
       i->arg1_type_pointed_to=CmpRawTypeCpp(c);
       OptLabelUse(*i);
       break;
@@ -391,15 +437,15 @@ void OptPass3Linked(CCmpCtrl &cc,COptReg *regs,const CCmpCaller &caller)
     case IC_BR_AND_AND_ZERO: case IC_BR_AND_AND_NOT_ZERO:
     case IC_BR_OR_OR_ZERO: case IC_BR_OR_OR_NOT_ZERO:
 missing:
-      Free(mv);
+      Free(frame.mv);
       PrintCpp("Pass:%d Missing IC hndlr\n",1,reinterpret_cast<const uint64_t *>(&cc.pass));
       ICPutCpp(cc,*i);
       LexExceptCpp(cc,"Compiler Optimization Error at ");
     }
   }
   if (cc.htc.fun) {
-    OptAllocateRegs(cc,regs,mv,count,used,caller);
-    Free(mv);
+    OptAllocateRegs(cc,regs,frame.mv,frame.count,used,caller);
+    Free(frame.mv);
   }
   OptStackCheck(cc);
 }

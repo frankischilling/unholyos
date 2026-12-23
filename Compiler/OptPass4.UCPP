@@ -13,7 +13,10 @@ static bool OptDisp(int64_t d,uint16_t reg)
 
 extern "C" uint8_t OptIC4Cpp(CIntermediateCodeABI &i)
 {
-  if (i.base.ic_code<IC_IMM_I64)
+  // Only a stack operand or a register dereference can fold here.
+  if (i.base.ic_code<IC_IMM_I64 ||
+      (!ICMode(i.arg1,MDF_STK) && !ICMode(i.arg2,MDF_STK) &&
+       !(i.base.ic_code==IC_DEREF && ICMode(i.arg1,MDF_REG))))
     return false;
   auto *prev=OptLag1Cpp(&i);
   if (!prev)
