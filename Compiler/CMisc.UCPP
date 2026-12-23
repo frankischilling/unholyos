@@ -1,18 +1,11 @@
-#include "../Kernel/KernelB.UHPP"
-#include "CompilerA.UHPP"
-
-extern "C" void PrintErrCpp(const char *fmt, int64_t argc, const uint64_t *argv,
-                            const uintptr_t *frame);
-extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
-extern "C" char *DirCurCpp(const CTask *task, void *mem_task);
-extern "C" char *DirFileCpp(const char *dirname, const char *name,
-                            const char *extension);
+#include "CompilerB.UHPP"
+#include "../Kernel/KernelC.UHPP"
 
 static void LexPointToken(CCmpCtrl &cc, int64_t token, const char *message)
 {
   if (cc.token!=token)
     LexExceptCpp(cc, message);
-  Lex(cc);
+  LexCpp(cc);
 }
 
 extern "C" CD2I32 *LexD2I32Cpp(CCmpCtrl &cc, CD2I32 *point)
@@ -158,10 +151,8 @@ extern "C" void StreamDirCpp()
   if (cc == reinterpret_cast<CCmpCtrl *>(&task->next_cc))
     return;
   auto *file = cc->lex_include_stk;
-  while (file && (file->flags & LFSF_DEFINE))
-    file = file->next;
   if (file && file->full_name) {
-    if (auto *dirname = DirFileCpp(file->full_name, nullptr, nullptr)) {
+    if (auto *dirname = DirFileGuestCpp(file->full_name, nullptr, nullptr)) {
       uint64_t arg = reinterpret_cast<uintptr_t>(dirname);
       StreamPrintCpp("\"%s\"", 1, &arg, nullptr);
       Free(dirname);

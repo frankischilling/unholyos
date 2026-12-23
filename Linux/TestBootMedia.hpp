@@ -714,7 +714,8 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "JobPost", "CallExtStr0", "DCSizeCpp", "DocBorderCpp", "DrvUnusedCpp",
       "UnusedStkCpp"};
   constexpr std::string_view utility_imports[]{
-      "CallHolyC4Checked", "CompressBufCpp", "DirEntryDelCpp", "DocCollapseCpp",
+      "CallHolyC4Checked", "CompressBufCpp", "DirEntryDelCpp", "DirFileGuestCpp",
+      "DocCollapseCpp",
       "DocInsDocCpp", "DocLinkFileCpp", "EdCpp", "FileNameAbsChecked",
       "FileReadCheckedCpp", "FilesFindGuestCpp",
       "IsDotZCpp", "IsSilentCpp", "LinkedLstCntCpp", "MStrUtilCpp", "ScanKeyCpp",

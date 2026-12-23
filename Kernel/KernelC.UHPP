@@ -285,6 +285,8 @@ extern "C" CDirEntry *Cd2DirEntryCpp(CDirEntry *tmpde,const char *abs_name);
 extern "C" char *DirCurCpp(const CTask *task, void *mem_task);
 extern "C" char *DirFileCpp(const char *dirname,const char *name,
                             const char *extension);
+extern "C" char *DirFileGuestCpp(const char *dirname,const char *name,
+                                 const char *extension);
 char *DirNameAbs(const char *name, const CTask &task);
 extern "C" char *DirNameAbsCpp(const char *name);
 extern "C" CBlkDev *DrvIsWritableCpp(uint8_t drv_let,uint8_t except);

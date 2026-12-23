@@ -331,6 +331,7 @@ static void PrintBootUsage(const char *program)
             << " --doc-show-flags[-reference] qemu image.iso [capture-dir]\n"
             << " --lex-expression[-reference] qemu image.iso [capture-dir]\n"
             << " --source-directives[-reference] qemu image.iso [capture-dir]\n"
+            << " --stream-context[-reference] qemu image.iso [capture-dir]\n"
             << " --fixed-array-init[-reference] qemu image.iso [capture-dir]\n"
             << " --size-offset[-reference] qemu image.iso [capture-dir]\n"
             << " --zero-width[-reference] qemu image.iso [capture-dir]\n"

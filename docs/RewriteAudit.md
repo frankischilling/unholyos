@@ -624,6 +624,15 @@ Linux/make_tosz
   source and loaded code. The native terminal and startup loader use
   the same statement parser. Adam tracks standalone assembly and
   retained statements so it can free them if a later include fails.
+- [StreamContextProbe.HC](../Linux/Fixtures/StreamContextProbe.HC) checks
+  `StreamDir` in Terry A. Davis's `Compiler/CMisc.HC`. Inside a macro,
+  `__DIR__` and `__FILE__` use the same active lexer file. The compiler
+  calls the guest version of `DirFile` so HolyC can catch `Drv` and
+  `StrPrint`. The probe also runs `#exe` inside 2D and 3D points, between
+  line endpoints and after adjacent strings in `Adam/Gr/SpriteCode.HC`.
+  These paths use the linked lexer and the saved compiler records from
+  `Compiler/PrsStmt.HC::PrsStreamBlk`. When a document parse fails,
+  the C++ adapter releases any unfinished streams on its private compiler.
 - [LexPathProbe.HC](../Linux/Fixtures/LexPathProbe.HC) checks
   `Compiler/Lex.HC` and `CMain.HC`. A bad current drive raises `Drv` before
   `FileNameAbs` can report a bad format. `CmpCtrlNew`, `ExePutS`, `#include`
