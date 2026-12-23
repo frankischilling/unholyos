@@ -1564,6 +1564,9 @@ constexpr CTextProbe file_bmp_probes[]{
     {"photo-defaults","/PhotoDefaults.HC","","Photo defaults ","DONE",
      "Photo defaults 3 DONE\n",photo_exceptions,true,nullptr,true}};
 
+constexpr CTextProbe doc_live_links_probe{
+    "doc-live-links", "/DocLiveLinksProbe.HC", "", "Live links ", "DONE",
+    "Live links FF DONE\n", {}, true};
 constexpr CTextProbe doc_callbacks_probes[]{
     {"widget-records", "/WidgetRecords.HC", "", "Widget records ", "DONE",
      "Widget records 28 DONE\n", {}, true},
@@ -1575,6 +1578,7 @@ constexpr CTextProbe doc_callbacks_probes[]{
      "Edit paths 7 DONE\n", {}, true, nullptr, true},
     {"doc-link-types", "/DocLinkTypesProbe.HC", "", "Doc link types ", "DONE",
      "Doc link types 3F DONE\n", {}, true},
+    doc_live_links_probe,
     {"doc-wrap-runs", "/DocWrapRunsProbe.HC", "", "Doc wrap runs ", "DONE",
      "Doc wrap runs F DONE\n", {}, true},
     {"doc-prune", "/DocPruneProbe.HC", "", "Doc prune ", "DONE",

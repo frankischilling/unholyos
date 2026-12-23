@@ -1352,8 +1352,14 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.wait_text("CTaskSettings *SettingsPush(");
   test.key("shift-esc");
   VerifySourceDestinations(test,sources);
+  test.vm.ResetDeadline(90s);
+  test.upload(fs::absolute("Linux/Fixtures/DocBodyLinksProbe.HC"),true,true,true);
+  const auto pairs=test.visible(test.wait_text("Native link pairs "));
+  if (pairs.find("Native link pairs 21 DONE")==pairs.npos)
+    throw std::runtime_error("Wrong native source link\n"+pairs);
+  std::cout<<"Verified 21 translated bodies and their C++ adapters\n";
   test.upload(fs::absolute("Linux/Fixtures/SndSourceProbe.HC"),true,true,true);
-  const auto sound=test.visible(test.wait_text(" DONE"));
+  const auto sound=test.visible(test.wait_text("Sound sources "));
   if (sound.find("Sound sources 16 DONE")==sound.npos)
     throw std::runtime_error("Wrong sound declaration or source link\n"+sound);
   std::cout<<"Verified 16 sound declarations and source lines\n";
