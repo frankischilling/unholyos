@@ -1072,7 +1072,13 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:SysGetI64","Doc/Source/Kernel/BlkDev/DskAddDev.HC.Z");
   verify_source("MN:GetBaseUnit","Doc/Source/Kernel/BlkDev/DskAddDev.HC.Z");
   verify_source("MN:BlkDevsInitAll","Doc/Source/Kernel/BlkDev/DskAddDev.HC.Z");
-  verify_source("MN:CDualBuf","Doc/Source/Kernel/BlkDev/DskCDDVD.HC.Z");
+  verify_source("MN:CDualBuf","Kernel/BlkDev/DskCDDVDImage.UHPP");
+  test.enter_setup(R"(Ed("MN:CDualBuf");)");
+  test.wait_text("struct CDualBuf");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("FL:::/Doc/Source/Kernel/BlkDev/DskCDDVD.HC.Z,105");)");
+  test.wait_text("class CDualBuf");
+  test.key("shift-esc");
   verify_source("MN:DVDImageWriteTask","Doc/Source/Kernel/BlkDev/DskCDDVD.HC.Z");
   for (const char *name:{"CDate2Dos","Dos2CDate","FATNameTo","FATNameXSum",
                          "FATFromName","DirLongNameFill","FAT32CDirFill","FAT32DirFill","FAT32Cd",
