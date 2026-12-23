@@ -911,19 +911,9 @@ void FltBinary(CCodeOut &out, const CIntermediateCode &node,
     return;
   }
   if (ICIsComparison(op)) {
-    if ((node.chain || node.cmp_link) && op>=IC_LESS) {
-      const bool reverse=op==IC_GREATER || op==IC_LESS_EQU;
-      FltCompareStack(out,reverse);
-      out.SetBool(op==IC_LESS || op==IC_GREATER?2:3);
-      return;
-    }
-    out.FloatMem(0xDD, 0, 0);
-    out.FloatMem(0xDD, 0, 1);
-    out.Bytes(0xDF, 0xE9, 0xDD, 0xD8); // FUCOMIP ST0,ST1 / FSTP ST0
-    out.DropPair();
-    out.SetBool(CmpCondition(op, true));
-    if (op == IC_LESS || op == IC_LESS_EQU)
-      out.Bytes(0x0F, 0x9B, 0xC2, 0x20, 0xD0); // SETNP DL / AND AL,DL
+    // Match the load order and carry test of the four Templates.HC values.
+    FltCompareStack(out,op==IC_GREATER || op==IC_LESS_EQU);
+    out.SetBool(op==IC_LESS || op==IC_GREATER ? 2 : 3);
     return;
   }
   if (op == IC_MOD) {

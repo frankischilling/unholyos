@@ -34,6 +34,7 @@ BackendAOTProbe
 FloatConvertAOTProbe
 FloatPoolAOTProbe
 FloatFoldAOTProbe
+FloatOrderAOTProbe
 FloatPromoteAOTProbe
 IntrinsicAOTProbe
 OperandPairAOTProbe
@@ -53,6 +54,7 @@ BackendProbe
 FloatConvertProbe
 FloatPoolProbe
 FloatFoldProbe
+FloatOrderProbe
 FloatPromoteProbe
 IntrinsicProbe
 OperandPairProbe
@@ -67,6 +69,7 @@ CompareValueProbe
 DivideValueProbe
 PointerStoreProbe
 BackendNativeProbe
+indexed FloatOrderIndexedProbe
 DivFaultProbe
 
 AdamMathAOTProbe

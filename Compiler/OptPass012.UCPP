@@ -146,6 +146,16 @@ static void OptUnary(CIntermediateCodeABI &i,CIntermediateCodeABI &a,uint8_t &un
 
 extern "C" uint64_t OptSignedDivide(uint64_t a,uint64_t b,bool remainder);
 
+static bool OptF64Relation(CICode op,uint64_t a,uint64_t b)
+{
+  // Templates.HC tests carry for < and >, and its inverse for <= and >=.
+  // FCOMIP sets carry for unordered operands in either load order.
+  const auto order=F64CompareBits(a,b);
+  if (order==2)
+    return op==IC_LESS || op==IC_GREATER;
+  return OptCompare(op,order,int64_t(0));
+}
+
 static uint64_t OptConstValue(CICode op,uint64_t a,uint64_t b,bool fp,bool uns)
 {
   if (fp) {
@@ -155,10 +165,8 @@ static uint64_t OptConstValue(CICode op,uint64_t a,uint64_t b,bool fp,bool uns)
     case IC_MOD: return F64RemBits(a,b);
     case IC_ADD: return F64AddBits(a,b);
     case IC_SUB: return F64SubBits(a,b);
-    case IC_LESS: case IC_GREATER_EQU: case IC_GREATER: case IC_LESS_EQU: {
-      auto order=F64CompareBits(a,b);
-      return order!=2 && OptCompare(op,order,int64_t(0));
-    }
+    case IC_LESS: case IC_GREATER_EQU: case IC_GREATER: case IC_LESS_EQU:
+      return OptF64Relation(op,a,b);
     default: break;
     }
   }
@@ -729,18 +737,13 @@ static bool OptF64Binary(const CIntermediateCode &node,uint64_t a,uint64_t b,
   if (op==IC_EQU_EQU || op==IC_NOT_EQU ||
       op==IC_AND || op==IC_OR || op==IC_XOR || op==IC_SHL || op==IC_SHR)
     return OptIntBinary(op,a,b,false,res);
+  if (ICIsComparison(op)) {
+    res=OptF64Relation(op,a,b);
+    return true;
+  }
   COptF64 x,y;
   if (!OptF64Decode(a,x) || !OptF64Decode(b,y))
     return false;
-  if (ICIsComparison(op)) {
-    // Binary64 order agrees with the magnitude field, reversed for negatives.
-    auto key=[](uint64_t bits) {
-      if (!(bits&~F64_SIGN)) bits=0;
-      return bits&F64_SIGN?~bits:bits|F64_SIGN;
-    };
-    res=OptCompare(op,key(a),key(b));
-    return true;
-  }
   if (op==IC_MUL)
     return OptF64Mul(a,b,x,y,res);
   if (op==IC_DIV) {

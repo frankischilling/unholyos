@@ -1048,6 +1048,8 @@ constexpr CTextProbe backend_probes[]{
      "FP fold 0 7FF\nFP fold 1 7FF\nFP fold mul 7FF0000000000023 7FF8000000000023 7FF8000000000023\n"
      "FP fold convert 1 2\nFP fold branch 1 1\nFP fold memory 1 1 1 3FD45F306DC9C883\n"
      "FP fold call 1 3FEFFFFFFFFFFFFF DONE\n",{},true},
+    {"float-order","/FloatOrderProbe.HC","","FP order fold ","FP order branch ",
+     "FP order fold 5555 AC3F\nFP order value 55 CC\nFP order branch 5 CC DONE\n",{},true},
     {"float-promote","/FloatPromoteProbe.HC","","FP promote contexts ","FP promote addresses ",
      "FP promote contexts 7F\nFP promote producers FF\nFP promote consumers FF\n"
      "FP promote addresses 7F DONE\n",{},true},
@@ -1078,6 +1080,8 @@ constexpr CTextProbe backend_probes[]{
      "Redirect stores 1FFF DONE\nPost stores FF DONE\n",{},true},
     {"backend-native","/BackendNativeProbe.HC","","Backend native ","Backend native ",
      "Backend native 7FF\n",{},true},
+    {"float-order-indexed","/FloatOrderIndexedProbe.HC","","FP indexed ","DONE",
+     "FP indexed 5 55 3CA CC DONE\n",{},true},
     div_fault_probe};
 constexpr CTextProbe backend_aot_probes[]{
     {"backend-aot","/BackendAOTProbe.HC","","Backend AOT compile ","Backend AOT load ",
@@ -1117,6 +1121,9 @@ constexpr CTextProbe backend_aot_probes[]{
      "FP fold mul 7FF0000000000023 7FF8000000000023 7FF8000000000023\n"
      "FP fold convert 1 2\nFP fold branch 1 1\nFP fold memory 1 1 1 3FD45F306DC9C883\n"
      "FP fold call 1 3FEFFFFFFFFFFFFF DONE\nFP fold AOT load 1\n",{},true},
+    {"float-order-aot","/FloatOrderAOTProbe.HC","","FP order compile ","FP order load ",
+     "FP order compile 0\nFP order fold 5555 AC3F\nFP order value 55 CC\n"
+     "FP order branch 5 CC DONE\nFP order load 1\n",{},true},
     {"float-promote-aot","/FloatPromoteAOTProbe.HC","","FP promote AOT compile ","FP promote AOT load ",
      "FP promote AOT compile 0\nFP promote contexts 7F\nFP promote producers FF\n"
      "FP promote consumers FF\nFP promote addresses 7F DONE\n"
