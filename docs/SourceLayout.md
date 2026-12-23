@@ -4471,6 +4471,17 @@ private `DocFileReadHC` adapter. `DocRead` reads the archived bytes and
 keeps the Home name for the title and saves. The HolyC entry points keep
 their original arguments. Explicit source links still open the archive.
 
+When a link names a file directly under the boot drive's `Home` directory,
+`DocLinkPathsModule` checks the account copy and the installed default at
+the drive root before trying `/Doc/Source`. For an inherited file,
+`EdLinkCvt("~/PersonalMenu.DD")` keeps the requested name under `Home`.
+`DocLinkFile` searches the parent directory and returns the compressed
+file at the root. This follows `Adam/DolDoc/DocLink.HC` and the lookup
+order in `Kernel/BlkDev/DskFind.HC`. The RedSea DVD uses the prefix from
+`FsFileLookup` to distinguish a parent hit from an account copy.
+`Linux/Fixtures/DocHomeLinks.HC` checks the names, plain and formatted
+searches, and a direct link to the root menu on the DVD and hard disk.
+
 The distribution carries Terry A. Davis's pinned `MakeBoot.HC`,
 `MakeUtils.HC`, and their includes at the original paths so a copied
 `Demo/AcctExample/MakeHome.HC` can load them. Only the built-in

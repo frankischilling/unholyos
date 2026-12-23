@@ -92,6 +92,9 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
 {
   test.cmd("WinMax;AutoComplete(0);");
   VerifyHelpFiles(test);
+  test.upload(fs::absolute("Linux/Fixtures/DocHomeLinks.HC"),true,true,true);
+  test.wait_text("Home link paths 8 DONE");
+  std::cout<<"Verified inherited Home names, installed files and editor searches\n";
   test.enter_setup(R"(Ed("HI:DolDoc/Task");)");
   test.wait_text("There is one");
   test.wait_text("Fs->display_doc");
@@ -225,6 +228,10 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   auto verify_source=[&](const std::string &link,const std::string &path) {
     sources.emplace_back(link,path);
   };
+  for (const char *file:{"PersonalMenu.DD","PersonalNotes.DD","HomeWrappers.HC","HomeSys.HC"}) {
+    const auto archive=std::string("Doc/Source/")+file+".Z";
+    verify_source("::/"+archive,archive);
+  }
   for (const char *link:{"::/TempleOS/Adam/Snd/HDCfg.HC.Z",
                          "FI:::/TempleOS/Adam/Snd/HDCfg.HC",
                          "FF:::/TempleOS/Adam/Snd/HDCfg.HC,HDCfgSave",

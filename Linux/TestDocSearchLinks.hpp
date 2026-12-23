@@ -113,14 +113,12 @@ Free(reg_target);
   Check(bool(out),"Could not write the media link probe");
   test.vm.ResetDeadline(180s);
   test.upload(file,true,true,true);
-  const auto screen=test.visible(test.wait_text("Media links ",6000));
-  if (screen.find("Media links "+std::to_string(links.files.size())+" DONE")==screen.npos)
-    throw std::runtime_error("A media link failed in DocLinkChk\n"+screen);
+  // The title bar can show part of the format string during compilation.
+  // Wait for the rendered count and terminator from this probe.
+  test.wait_text("Media links "+std::to_string(links.files.size())+" DONE",6000);
   std::cout<<"DocLinkChk checked "<<links.files.size()<<" DVD file links\n";
   test.upload(fs::absolute("Linux/Fixtures/DocNativeLinks.HC"),true,true,true);
-  const auto rows=test.visible(test.wait_text("Native link rows ",3000));
-  if (rows.find("Native link rows 1F DONE")==rows.npos)
-    throw std::runtime_error("Wrong DolDoc implementation or adapter\n"+rows);
+  test.wait_text("Native link rows 1F DONE",3000);
   std::cout<<"Verified five native bodies, ABI adapters and live HolyC definitions\n";
 }
 
@@ -164,11 +162,9 @@ U0 CheckDocSearchLinks(){
   test.vm.ResetDeadline(180s);
   test.cmd("WinMax;AutoComplete(0);");
   test.upload(file,true,true,true);
-  const auto screen=test.visible(test.wait_text(" DONE",3000));
   const auto result="Document searches "+std::to_string(links.size())+
                     " assembly links "+std::to_string(assembly.sites.size())+" DONE";
-  if (screen.find(result)==screen.npos)
-    throw std::runtime_error("A DVD search failed in Ed\n"+screen);
+  test.wait_text(result,3000);
   std::cout<<"Ed found "<<links.size()<<" distinct DVD search and anchor targets\n";
   std::cout<<"EdLinkCvt matched "<<assembly.sites.size()<<" assembly files and lines\n";
   VerifyFileLinks(test,media_links);
