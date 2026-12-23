@@ -276,6 +276,7 @@ static unsigned Weight(std::string_view target)
       // Runs 50785465025 and 50785465019 took 107 and 123 seconds.
       {"test-processor-services", 115},
       {"test-progress", 40},
+      {"test-prompt-path", 5},
       {"test-raindrops", 15},
       {"test-range-demos-1", 30},
       {"test-raw-graphics-demos", 25},

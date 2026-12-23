@@ -389,6 +389,16 @@ Linux/make_tosz
   Both guests printed `Debug records FF DONE`. The interactive debugger
   test also checks that a single step advances the saved instruction pointer.
 
+- [PromptPathProbe.HC](../Linux/Fixtures/PromptPathProbe.HC) checks
+  `DirCur` in Terry A. Davis's `Kernel/BlkDev/DskStrA.HC`. A task with no
+  directory can read input without a drive. With a directory but no valid
+  drive, `Compiler/CMisc.HC::CmdLinePmt` prints the pending answer and
+  raises `Drv` before asking for input. Both pickers in
+  `Adam/DolDoc/DocPopUp.HC` check the default directory before opening a
+  window. In `Adam/TaskSettings.HC`, a failed push leaves the settings
+  stack intact. A pop removes the entry before changing directories.
+  If `Cd` raises an exception, the remaining settings stay unchanged.
+  The C++ push frees the unpublished record on failure.
 - `Kernel/BlkDev/MakeBlkDev.HC` omits the pinned reference's
   `FileSysISO.HC`. UnholyOS uses its directory traversal and
   single-byte name rules for read-only Joliet volumes. Other ordinary
