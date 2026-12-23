@@ -347,7 +347,7 @@ CFile *FOpenImageWrite(const char *absolute,CDrv *backing,int64_t cnt,
   f->flags|=FF_WRITE;
   f->max_blk=cnt-1;
   bool okay=backing->fs_type==FSt_FAT32?
-      FAT32StreamPrepare(*f,absolute+2,cnt):
+      FAT32StreamPrepare(*f,absolute+2,cnt,true):
       RedSeaStreamPrepare(*backing,absolute+2,f->de,cnt);
   undo.prepared=okay;
   if (okay)

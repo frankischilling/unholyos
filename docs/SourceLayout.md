@@ -7565,16 +7565,25 @@ the drive lock. When the entry and its new end marker fit, it writes
 that sector once. Otherwise it resumes at that sector in the same
 cluster and prepares the next sector before publishing the entry.
 
-`FAT32FileWrite` and `DskCFile.HC::FOpen` in write mode first delete
-the old name in TempleOS. UnholyOS keeps the old chain until publication
-and includes adjacent deleted slots when placing the replacement.
-Closing an existing file opened with `w+` follows `DirNew` instead.
-The writer combines overlapping edits in one sector write. For a move
-between sectors it publishes the new records first and attempts to
-restore the destination if retiring the old records fails.
+`FileSysFAT.HC::FAT32FileWrite` and `DskCFile.HC::FOpen` in `w` mode
+delete the old name and free its chain before allocating a replacement.
+UnholyOS checks the old chain against the parent and root first. The
+allocator can then reuse the same clusters, and the directory writer
+can use the old slots together with adjacent deleted slots. As in
+TempleOS, a failed allocation at this point can leave the old file gone.
+
+Preallocating with `FOpen` publishes the length without writing the
+data sectors. An immediate read can return the previous contents.
+Opening an existing file with `w+` keeps its chain and length. The
+native image formatter uses a separate path in `FOpenImageWrite`. It
+clears the new backing store and keeps the old chain until publication
+so a failed format can restore the original file.
+
 [Fat32ReplaceProbe.HC](../Linux/Fixtures/Fat32ReplaceProbe.HC) compares
-directory bytes, verifies whole-file and stream contents and checks
-both FAT copies after a move between nonadjacent directory clusters.
+directory bytes and both FAT copies after a move between nonadjacent
+directory clusters. `FAT32 replacement FFFFFFF DONE` also checks the
+cluster number, block limits and contents before and after `wc`, `w+c`
+and a seven-byte whole-file replacement.
 
 The native implementation rejects malformed geometry and invalid cluster
 links, protects the root and overlapping or shared chains, and refuses
