@@ -7880,10 +7880,21 @@ closes the tracks and disc with the reference's CD and DVD packet sequences.
 The HolyC entry for `DskCDDVD.HC::DVDImageWriteTask` lives in
 `Kernel/BlkDev/DskCDDVDImage.asm`. It accepts the original 56-byte
 `CDualBuf` layout, opens the named file and yields while both buffers
-are full. It leaves bytes past the last requested block untouched.
-A missing file or a zero write limit stops the reader. The native
-packet writer keeps its own file handle, cancellation flags and sector
-padding in `CDiscPackets`.
+are full. The record and the shared producer loop live in
+[`DskCDDVDImage.UHPP`](../Kernel/BlkDev/DskCDDVDImage.UHPP).
+Both producers limit a read to 128 blocks and the device limit. The
+HolyC entry leaves bytes past the last requested block untouched and
+advances the slot even when `FBlkRead` returns zero. A missing file or
+a zero write limit stops the reader. The native packet writer keeps
+its file handle and cancellation flags in `CDiscPackets`. It stops on a
+failed read and clears the rest of the last optical sector before
+publishing the buffer.
+
+The stock terminal requires the `ISOInit` declaration from
+`Kernel/KExts.HC` for a direct call. The drive tests supply it and the
+private `CDualBuf` and `DVDImageWriteTask` declarations from
+`Kernel/BlkDev/DskCDDVD.HC`. They exercise direct and indirect calls,
+the seven field offsets and a spawned reader on a RAM drive.
 
 The image writer uses bounded PIO waits and reports failed write or close
 commands. The raw IDE entry `ATAPIWriteBlks` waits indefinitely and

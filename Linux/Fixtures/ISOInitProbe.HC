@@ -1,4 +1,7 @@
 // Terry A. Davis's Kernel/BlkDev/DskCDDVD.HC::ISOInit.
+// Kernel/KExts.HC supplies this declaration during the kernel build.
+extern Bool ISOInit(CDrv *dv,I64 blk);
+
 // Give the copied RAM device its own sectors and no shared read cache.
 U0 ISOInitProbe()
 {
@@ -26,7 +29,7 @@ U0 ISOInitProbe()
   iso->vol_space_size.little=120;
   iso->root_dir_record.loc.little=25;
   if (!DrvLock(&scan)) goto release;
-  if ((*init)(&scan,29) && scan.fs_type==FSt_ISO9660 &&
+  if (ISOInit(&scan,29) && scan.fs_type==FSt_ISO9660 &&
       scan.size==480 && scan.spc==4 && scan.root_clus==25 &&
       !scan.data_area) bits|=1;
   if (scan.owning_task==Fs && GetRSP==stk) bits|=2;

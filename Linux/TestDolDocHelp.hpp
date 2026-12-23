@@ -1072,6 +1072,7 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:SysGetI64","Doc/Source/Kernel/BlkDev/DskAddDev.HC.Z");
   verify_source("MN:GetBaseUnit","Doc/Source/Kernel/BlkDev/DskAddDev.HC.Z");
   verify_source("MN:BlkDevsInitAll","Doc/Source/Kernel/BlkDev/DskAddDev.HC.Z");
+  verify_source("MN:CDualBuf","Doc/Source/Kernel/BlkDev/DskCDDVD.HC.Z");
   verify_source("MN:DVDImageWriteTask","Doc/Source/Kernel/BlkDev/DskCDDVD.HC.Z");
   for (const char *name:{"CDate2Dos","Dos2CDate","FATNameTo","FATNameXSum",
                          "FATFromName","DirLongNameFill","FAT32CDirFill","FAT32DirFill","FAT32Cd",
