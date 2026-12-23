@@ -136,6 +136,7 @@ extern "C" uint64_t DocTypeCpp(CDoc *doc, const char *name,
 extern "C" uint64_t TypeCpp(const char *name, int64_t trailing_new_lines);
 extern "C" char *Doc2PlainTextCpp(CDoc *doc, CDocEntryBase *entry);
 extern "C" CDocEntry *PrsDollarCmdCpp(CDoc *doc,const char *st);
+extern "C" bool PrsDollarCmdLinked(CDocEntry *entry,CHeapCtrl *heap,const char *text,size_t len);
 CDocEntryBase *DocEntryNewBase(CDoc &doc,uint32_t type,uint64_t flags=0,
                                int32_t x=0,int32_t y=0,int32_t page_line_num=0);
 CDocEntryBase *DocEntryNewTag(CDoc &doc,const CDocEntryBase &entry,const char *tag);

@@ -3,6 +3,7 @@ FormatMissingArgsProbe
 SystemDefinesProbe
 KernelHeaderProbe
 DocPlainNamesProbe
+DocPlainExpressionProbe
 CompilerDefinesProbe
 StringDefinesProbe
 

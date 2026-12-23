@@ -483,7 +483,7 @@ bool LoadCompilerImports(CLoadedModule &module, const int64_t *&status)
     COMPILER_BIND(LexSourceInit),
     COMPILER_BIND(LexSourceDel),
     COMPILER_BIND(Lex),
-    COMPILER_BIND(LexTypedExpression2Bin),
+    COMPILER_BIND(PrsDollarCmdLinked),
     COMPILER_BIND(MemberMetaDataCpp),
     COMPILER_BIND(AsmHashFind),
     COMPILER_BIND(CmpAsmHashNew),
