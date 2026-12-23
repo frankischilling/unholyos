@@ -58,6 +58,15 @@ static void VerifyDictionaryMarker(CCharacterGraphicsTest &test)
   test.cmd("ACScanProbe;");
   result("AC scan 2047 2051 2051 8D5EB8099C9CF2B3 ");
   result("AC memory 3 ");
+  if (test.reference) {
+    test.upload(fs::absolute("Home/Supplemental/Sup1CodeScraps/ACMisspell.HC"),true);
+    test.upload(fs::absolute("Linux/Fixtures/ACReloadProbe.HC"),true);
+  } else {
+    test.cmd(R"(ExeFile2("::/Home/Supplemental/Sup1CodeScraps/ACMisspell.HC.Z");)");
+    test.cmd(R"(DocClear(,1);ExeFile2("::/Linux/Fixtures/ACReloadProbe.HC");)");
+  }
+  result("AC spelling F ");
+  result("AC reload FF ");
 }
 
 static void VerifyAutoCompleteReset(CCharacterGraphicsTest &test)

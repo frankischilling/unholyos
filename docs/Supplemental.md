@@ -127,6 +127,15 @@ it copies the remaining file bytes and clears the rest of that sector.
 The native check `Raw short buffers 1 1 1 DONE` covers a literal, a local
 array and a short allocation with a misaligned start.
 
+`make test-dictionary-marker` loads Terry A. Davis's unmodified
+[`ACMisspell.HC`](../Home/Supplemental/Sup1CodeScraps/ACMisspell.HC)
+from the supplemental files on the probe DVD. The
+[probe](../Linux/Fixtures/ACReloadProbe.HC) checks that the search
+wraps to the first misspelling, preserves both text entries and leaves
+a caller's document lock in place. It then uses a RAM drive to check
+missing and repeated word list loads and numbered definitions.
+The expected results are `AC spelling F DONE` and `AC reload FF DONE`.
+
 `make test-dvd-supplementary` compiles Terry A. Davis's
 [`FileSysISO3.HC`](../Home/Supplemental/Sup1CodeScraps/FileSysISO3.HC)
 in the terminal. The driver includes the original file between a

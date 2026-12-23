@@ -859,6 +859,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       VerifyHostModuleMedia(media,"Demo/SuggestSpelling.HC","SuggestSpelling.HC","Demo");
       VerifyHostModuleMedia(media,"Linux/Fixtures/DictionaryMarkerProbe.HC",
                             "DictionaryMarkerProbe.HC","Linux/Fixtures");
+      VerifyHostModuleMedia(media,"Linux/Fixtures/ACReloadProbe.HC",
+                            "ACReloadProbe.HC","Linux/Fixtures");
     }
     if (mode == "--statement-diagnostics")
       VerifyHostModuleMedia(media,"Demo/GlblVars.HC","GlblVars.HC","Demo");

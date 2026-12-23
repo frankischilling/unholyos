@@ -1492,6 +1492,9 @@ struct CAutoCompleteGlbls
 static_assert(sizeof(CAutoCompleteGlbls) == 232 && offsetof(CAutoCompleteGlbls, hash_table) == 8 &&
               offsetof(CAutoCompleteGlbls, task) == 32 && offsetof(CAutoCompleteGlbls, fillin_matches) == 144);
 
+constexpr char ACD_WORD_FILENAME[] = "/Adam/AutoComplete/ACWords.DATA.Z",
+               ACD_DEF_FILENAME[] = "/Adam/AutoComplete/ACDefs.DATA",
+               ACD_DEF_FILENAME_Z[] = "/Adam/AutoComplete/ACDefs.DATA.Z";
 constexpr int64_t ACD_BLK_SIZE = 0x4000, ACD_FILLINS_NUM = 10;
 constexpr int64_t ACD_H1 = 0, ACD_H1_END = 1, ACD_DEF = 2, ACD_DEF_END = 3,
                   ACD_PRONUNCIATION = 4, ACD_PRONUNCIATION_END = 5,

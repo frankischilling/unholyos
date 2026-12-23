@@ -27,7 +27,7 @@ KERNEL_CXXFLAGS += -mllvm -enable-machine-outliner=always
 endif
 
 ASM_SRC := Kernel/KStart16.asm Kernel/KStart32.asm Kernel/KStart64.asm Kernel/KUtils.asm Kernel/KeyDev.asm \
-	Kernel/KDefine.asm Kernel/EdLite.asm Kernel/KMain.asm \
+	Kernel/KDefine.asm Kernel/EdLite.asm Kernel/KMain.asm Adam/AutoComplete/ACDictGen.asm \
 	Kernel/FunSeg.asm Kernel/QSort.asm Kernel/StrPrint.asm \
 	Kernel/KHashA.asm Kernel/KMathA.asm Kernel/KMathB.asm Kernel/StrA.asm Kernel/Compress.asm Kernel/KInts.asm Kernel/KMisc.asm Kernel/KDbg.asm Kernel/KExcept.asm Kernel/KLoad.asm Kernel/KExts.asm Kernel/Sched.asm Kernel/KTask.asm Kernel/MultiProc.asm Kernel/Job.asm Kernel/PCIBIOS.asm \
 	$(KERNEL_MEM_ASM) $(KERNEL_BLKDEV_ASM) $(KERNEL_SERIAL_ASM) $(KERNEL_BOOT_ASM) $(ADAM_BLKDEV_ASM) Adam/Training.asm Adam/Menu.asm Adam/Win.asm \
@@ -71,7 +71,7 @@ COMPILER_CXX_SRC += $(COMPILER_UTILS_SRC)
 COMPILER_CXX_SRC += Adam/Gr/GrBitMapDepth.UCPP Adam/WinRegistry.UCPP
 COMPILER_CXX_SRC += Adam/ABlkDev/ADskADump.UCPP Adam/AMath.UCPP Adam/AMem.UCPP Adam/TaskRep.UCPP Adam/AMathODE.UCPP
 COMPILER_CXX_SRC += Adam/CPURep.UCPP
-ADAM_KERNEL_ASM := $(addprefix $(BUILD)/Adam/,WinMgrKernel.asm.o AMathODEKernel.asm.o DolDoc/DocNewKernel.asm.o DolDoc/DocFileKernel.asm.o)
+ADAM_KERNEL_ASM := $(addprefix $(BUILD)/Adam/,WinMgrKernel.asm.o AMathODEKernel.asm.o DolDoc/DocNewKernel.asm.o DolDoc/DocFileKernel.asm.o) $(COMPILER_AC_ASM:%.asm=$(BUILD)/%Kernel.asm.o)
 ASM_OBJ := $(ASM_SRC:%.asm=$(BUILD)/%.asm.o) $(ADAM_KERNEL_ASM)
 CXX_OBJ := $(CXX_SRC:%.UCPP=$(BUILD)/%.o)
 # The instrumented BIOS kernel shares low memory with its relocated loader.

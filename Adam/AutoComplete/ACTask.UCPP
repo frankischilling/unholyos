@@ -16,7 +16,7 @@ extern "C" void ACDDictWordsAddCpp(const char *word)
   if (!record)
     return;
   int64_t i = 0;
-  for (; i < ACD_FILLINS_NUM && *record == ACD_WORD_CHAR;
+  for (; i<ACD_FILLINS_NUM && record && *record==ACD_WORD_CHAR;
        i++, record = ACDWordNext(record)) {
     if (i)
       PutS("\n");

@@ -199,7 +199,7 @@ SCALED_INC_DEC_PROBE := Linux/Fixtures/ScaledIncDecProbe.HC
 DISTRO_PROBE_ISO := $(BUILD)/unholyos-probes.iso
 DISTRO_PROBES := $(addprefix Linux/Fixtures/,\
 	BinRepPatchProbe.HC BitmapTransformProbe.HC DiagonalLineProbe.HC \
-	DictionaryMarkerProbe.HC DiskBlockExceptionProbe.HC DiskDumpProbe.HC \
+	DictionaryMarkerProbe.HC ACReloadProbe.HC DiskBlockExceptionProbe.HC DiskDumpProbe.HC \
 	FileExtensionProbe.HC FileMaskHeapProbe.HC FileMaskRetryProbe.HC FloatEqualityProbe.HC FloodSpanBench.HC \
 	HeaderSortProbe.HC HorizontalLinesProbe.HC LanguageTemplatesProbe.HC PCIInterruptsProbe.HC \
 	ScheduledFramesProbe.HC ScreenComposeBench.HC SearchDemosProbe.HC \

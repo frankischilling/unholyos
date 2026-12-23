@@ -1,3 +1,7 @@
+$(BUILD)/Adam/AutoComplete/%Kernel.asm.o: Adam/AutoComplete/%.asm Kernel/KernelA.inc Makefile Adam/MakeAdamAsm.mk
+	mkdir -p $(@D)
+	$(NASM) $(NASMFLAGS) -DAC_KERNEL -g -F dwarf -f elf64 -o $@ $<
+
 $(BUILD)/Adam/WinMgrKernel.asm.o: Adam/WinMgr.asm Kernel/KernelA.inc Makefile Adam/MakeAdamAsm.mk
 	mkdir -p $(@D)
 	$(NASM) $(NASMFLAGS) -DWINMGR_KERNEL -g -F dwarf -f elf64 -o $@ $<

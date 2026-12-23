@@ -301,6 +301,13 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:TRUE","Kernel/KernelA.HH.Z");
   verify_source("MN:MRT_RAM","Kernel/KernelA.HH.Z");
   verify_source("MN:GR_WIDTH","Kernel/KernelA.HH.Z");
+  verify_source("MN:ACD_WORD_FILENAME","Kernel/KernelA.HH.Z");
+  verify_source("FF:::/Kernel/KernelA.HH,ACD_DEF_FILENAME_Z","Kernel/KernelA.HH.Z");
+  verify_source("FF:::/Kernel/KernelA.UHPP,ACD_DEF_FILENAME_Z","Kernel/KernelA.UHPP");
+  verify_source("MN:ACDWordsLoadCpp","Adam/AutoComplete/ACInit.UCPP");
+  verify_source("MN:ACDWordsLoadHC","Adam/AutoComplete/ACInit.asm");
+  verify_source("MN:ACDDefsPutHC","Adam/AutoComplete/ACFill.asm");
+  verify_source("MN:AutoCompleteHC","Adam/AutoComplete/ACTask.asm");
   verify_source("MN:MakeAll","Adam/Opt/Boot/BootHDIns.HC");
   verify_source("MN:BootDVDIns","Adam/Opt/Boot/BootDVDIns.HC");
   verify_source("MN:BootRAM","Adam/Opt/Boot/BootRAM.HC");

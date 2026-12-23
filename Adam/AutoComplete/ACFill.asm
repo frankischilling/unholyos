@@ -1,5 +1,18 @@
 %include "Kernel/KernelA.inc"
 
+%ifdef AC_KERNEL
+GLOBAL ACDDefGetHC,ACDDefsGetHC,ACDWordPtAtHC,ACDDefsPutHC,ACDPopUpDefHC
+EXTERN ACDDefGetCpp,ACDDefsGetCpp,ACDWordPtAtCpp,ACDDefsPutCpp,ACDPopUpDefCpp
+
+SECTION .text
+BITS 64
+HC_KERNEL_FRAMES EXTERN
+HOLYC_CPP ACDDefGetHC,ACDDefGetCpp,2
+HOLYC_CPP ACDDefsGetHC,ACDDefsGetCpp,1
+HOLYC_CPP ACDWordPtAtHC,ACDWordPtAtCpp,1
+HOLYC_CPP ACDDefsPutHC,ACDDefsPutCpp,3
+HOLYC_CPP ACDPopUpDefHC,ACDPopUpDefCpp,3
+%else
 GLOBAL ACDFillinHC,ACDDefHC,ACFillInHC,ACManHC
 EXTERN ACDFillin,ACDDef,ACFillIn,ACMan
 
@@ -10,4 +23,5 @@ HOLYC_CPP ACDDefHC,ACDDef,2
 HOLYC_CPP ACFillInHC,ACFillIn,1
 HOLYC_CPP ACManHC,ACMan,2
 
+%endif
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

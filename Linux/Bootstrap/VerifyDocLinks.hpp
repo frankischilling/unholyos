@@ -61,6 +61,18 @@ static void VerifyDocLinks(const CFiles &dvd)
           !matches(R"("~/One")",R"(constexpr char NAME[]="~/Two";)") &&
           !matches(R"("$HOME")",R"(constexpr char NAME[]="$HOME";)"),
           "Incorrect DolDoc constant match");
+  {
+    CDocConstants constants;
+    CDocConstants::CScan scan;
+    std::string file="Doc/Source/Adam/Example.HH";
+    unsigned line=1;
+    constants.Define(file,line,"0x10");
+    scan.Read(constants,"Adam/Example.UCPP",2,"constexpr int64_t NAME=16;");
+    Require(!constants.Resolve("NAME",file,line),"Local constant hid a header macro");
+    scan.Read(constants,"Adam/Example.UHPP",3,"constexpr int64_t NAME=16;");
+    Require(constants.Resolve("NAME",file,line) && file=="Adam/Example.UHPP" && line==3,
+            "Header macro missed its matching declaration");
+  }
   auto text=[&](std::string path) {
     if (!dvd.contains(path))
       path+=".Z";
@@ -630,6 +642,16 @@ static void VerifyDocLinks(const CFiles &dvd)
   check("Doc/Source/Kernel/BlkDev/DskDirB.HC,1","HomeSet");
   check("Doc/Source/Kernel/BlkDev/DskDrv.HC,252","DrvMap");
   check("Doc/Source/Kernel/BlkDev/DskDrv.HC,331","DrvRep");
+  check("Doc/Source/Adam/AutoComplete/ACInit.HC,5","ACDWordsLoad");
+  check("Doc/Source/Adam/AutoComplete/ACInit.HC,127","ACInit");
+  check("Doc/Source/Adam/AutoComplete/ACInit.HC,163","AutoCompleteSize");
+  check("Doc/Source/Adam/AutoComplete/ACTask.HC,2","ACDDictWordsAdd");
+  check("Doc/Source/Adam/AutoComplete/ACTask.HC,259","AutoComplete");
+  check("Doc/Source/Adam/AutoComplete/ACFill.HC,2","ACDDefGet");
+  check("Doc/Source/Adam/AutoComplete/ACFill.HC,46","ACDDefsGet");
+  check("Doc/Source/Adam/AutoComplete/ACFill.HC,91","ACDWordPtAt");
+  check("Doc/Source/Adam/AutoComplete/ACFill.HC,150","ACDDefsPut");
+  check("Doc/Source/Adam/AutoComplete/ACFill.HC,193","ACDPopUpDef");
   check("Doc/Source/Adam/ABlkDev/ADskA.HC,2","DBlk");
   check("Doc/Source/Adam/ABlkDev/ADskA.HC,21","DClus");
   check("Doc/Source/Adam/ABlkDev/ADskA.HC,42","Dump");
@@ -675,7 +697,7 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "DbgCpp\tKernel/KDbg.asm,115",
                            "PanicCpp\tKernel/KDbg.asm,117",
                            "SYS_KERNEL\tKernel/KStart16.asm,26",
-                           "_MEMCPY\tKernel/KUtils.asm,1072",
+                           "_MEMCPY\tKernel/KUtils.asm,1051",
                            "JOB_DONE\tKernel/Job.UCPP,336",
                            "JOB_CONT\tKernel/Job.UCPP,336",
                            "JOB_EXIT\tKernel/Job.UCPP,336",
@@ -812,6 +834,13 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "AHCI_FLUSH\tKernel/BlkDev/DskAHCI.UHPP",
                            "KCFG_DEVICE_SLOTS\tKernel/KCfgBoot.UHPP",
                            "AC_STANDBY\tAdam/AutoComplete/AutoComplete.UHPP",
+                           "ACD_WORD_FILENAME\tKernel/KernelA.UHPP",
+                           "ACD_WORD_CHAR\tKernel/KernelA.UHPP",
+                           "ACD_FILLINS_NUM\tKernel/KernelA.UHPP",
+                           "ACD_DEF_FILENAME\tKernel/KernelA.UHPP",
+                           "ACD_DEF_FILENAME_Z\tKernel/KernelA.UHPP",
+                           "AKW_ALIGN\tCompiler/CompilerA.UHPP",
+                           "SPT_BITMAP\tAdam/Gr/Gr.UHPP",
                            "GOD_WORD_FILE_MASK\tAdam/God/GodExt.UHPP",
                            "Char2ScanCodeCpp\tKernel/SerialDev/Keyboard.UCPP",
                            "Char2ScanCodeHC\tKernel/SerialDev/Keyboard.asm",
@@ -1416,12 +1445,19 @@ static void VerifyDocLinks(const CFiles &dvd)
             adapter && std::string_view(adapter).starts_with(base+".asm,"),
             "Wrong native implementation for "+name);
   };
-  for (const char *name:{"ACHashAdd","ACSingleFileAdd","ACMainFileLstTraverse"})
+  for (const char *name:{"ACDWordsLoad","ACHashAdd","ACSingleFileAdd","ACMainFileLstTraverse",
+                         "ACProgressTask","ACInit","AutoCompleteSize"})
     adapter_source(name,"Adam/AutoComplete/ACInit");
+  for (const char *name:{"ACDDefGet","ACDDefsGet","ACDWordPtAt","ACDDefsPut","ACDPopUpDef"})
+    adapter_source(name,"Adam/AutoComplete/ACFill");
+  for (const char *name:{"ACDFillin","ACDDef","ACFillIn","ACMan"})
+    adapter_source(name,"Adam/AutoComplete/ACFill",true);
+  adapter_source("ACDictGen","Adam/AutoComplete/ACDictGen");
   for (const char *name:{"ACDDictWordsAdd","ACDocRst","ACSkipCrap","ACPriorWordInStr",
                          "ACFillInAdd","ACPutChoices"})
     adapter_source(name,"Adam/AutoComplete/ACTask");
-  for (const char *name:{"ACTaskNormal","ACTaskCtrl","ACTaskAlt"})
+  for (const char *name:{"ACTaskNormal","ACTaskCtrl","ACTaskAlt","ACTaskEndCB","ACTask",
+                         "AutoComplete"})
     adapter_source(name,"Adam/AutoComplete/ACTask");
   for (const char *name:{"PopUpDiffMenu","DiffEntriesCompare","DiffSel","DiffSub","DiffBins","ZRepCompare",
                          "Diff","ZipRep"})

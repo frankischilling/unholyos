@@ -663,7 +663,7 @@ try {
       if (declaration && row.find("#define")==row.npos) {
         record=row.find_first_of(";}")==row.npos;
         records.insert(match[1].str());
-      } else if (declaration && file.ends_with(".HC"))
+      } else if (declaration)
         constants.Define(file,line,std::string_view(row).substr(match.length()));
       if (function || declaration || std::regex_search(row,match,label) ||
           (closing && std::regex_search(row,match,instance))) {
@@ -704,8 +704,13 @@ try {
   }
   for (auto &[name,link]:symbols) {
     constexpr std::string_view prefix="Doc/Source/";
-    if (link.ambiguous || !link.file.starts_with(prefix) ||
-        installed.contains(std::string_view(link.file).substr(prefix.size())))
+    if (link.ambiguous || !link.file.starts_with(prefix))
+      continue;
+    if (link.file.ends_with(".HH")) {
+      constants.Resolve(name,link.file,link.line);
+      continue;
+    }
+    if (installed.contains(std::string_view(link.file).substr(prefix.size())))
       continue;
     if (records.contains(name)) {
       auto record=private_records.find({link.file,name});
@@ -713,7 +718,7 @@ try {
         link=record->second;
       continue;
     }
-    if (link.file.ends_with(".HC") && constants.Resolve(name,link.file,link.line))
+    if (constants.Resolve(name,link.file,link.line))
       continue;
     // KMathB.asm takes the random sequence constants from KernelA.inc.
     // Use only a unique file-wide definition with the same numeric value.

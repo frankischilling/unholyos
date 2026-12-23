@@ -55,17 +55,12 @@ static uint8_t *ACDNext(uint8_t *p,uint8_t *end)
   }
   while (p<end && *p)
     p++;
-  return end-p>3 ? p+3 : end-1;
+  return end-p>3 ? p+3 : nullptr;
 }
 
 uint8_t *ACDWordNext(uint8_t *record)
 {
   return ACDNext(record+1,acd.word_lst+acd.word_lst_size);
-}
-
-static uint8_t ACDUpper(uint8_t ch)
-{
-  return ch>='a' && ch<='z' ? ch-'a'+'A' : ch;
 }
 
 extern "C" uint8_t *ACDWordPtAtCpp(const char *word)
@@ -101,6 +96,8 @@ extern "C" uint8_t *ACDWordPtAtCpp(const char *word)
       end=i-1;
     } else {
       auto *next=ACDNext(p,list+size);
+      if (!next)
+        return list;
       if (last || next<=list+start)
         return *next==ACD_WORD_CHAR ? next : list;
       start=next-list;
@@ -115,7 +112,7 @@ static uint8_t *ACDFieldEnd(uint8_t *field, const uint8_t *end)
   return field;
 }
 
-static uint8_t *ACDRecord(const char *word,int64_t def_num)
+static uint8_t *ACDRecord(const char *word,int64_t def_num,bool all)
 {
   if (!word || !*word || !ac.hash_table)
     return nullptr;
@@ -134,7 +131,7 @@ static uint8_t *ACDRecord(const char *word,int64_t def_num)
   auto *heap = CurrentTask()->data_heap;
   uint8_t *buffer = nullptr;
   int64_t bytes = 0;
-  if (start < size) {
+  if (start>=0 && start<size) {
     bytes = size - start;
     if (bytes > ACD_BLK_SIZE * 2)
       bytes = ACD_BLK_SIZE * 2;
@@ -164,7 +161,9 @@ static uint8_t *ACDRecord(const char *word,int64_t def_num)
     // ACDDefGet copies just the requested field from the two-block window.
     // ACDDefsGet keeps the word marker and every field through the last NUL.
     auto *start=record,*next=field+1;
-    if (def_num) {
+    if (!all) {
+      if (def_num<=0)
+        break;
       while (next<end && *next!=ACD_WORD_CHAR) {
         if (*next++==ACD_DEF_CHAR && !--def_num)
           break;
@@ -191,16 +190,14 @@ static uint8_t *ACDRecord(const char *word,int64_t def_num)
   return result;
 }
 
-extern "C" uint8_t *ACDDefsGetCpp(const char *word)
+extern "C" char *ACDDefGetCpp(const char *word,int64_t def_num)
 {
-  return ACDRecord(word,0);
+  return reinterpret_cast<char *>(ACDRecord(word,def_num,false));
 }
 
-extern "C" char *ACDDefGetCpp(const char *word, int64_t def_num)
+extern "C" uint8_t *ACDDefsGetCpp(const char *word)
 {
-  if (def_num <= 0)
-    return nullptr;
-  return reinterpret_cast<char *>(ACDRecord(word,def_num));
+  return ACDRecord(word,0,true);
 }
 
 extern "C" void ACDDefsPutCpp(CDoc *doc, const char *word, int64_t num)
@@ -211,16 +208,19 @@ extern "C" void ACDDefsPutCpp(CDoc *doc, const char *word, int64_t num)
     word++;
   const uint64_t title[]{reinterpret_cast<uintptr_t>(word)};
   DocPrintCpp(doc, "$WW,1$$RED$%s:$FG$\n\n", 1, title);
-  if (num >= 0) {
-    if (auto *def = ACDDefGetCpp(word, num)) {
-      const uint64_t args[]{uint64_t(num), reinterpret_cast<uintptr_t>(def)};
-      DocPrintCpp(doc, "$GREEN$(%d)$FG$ %s\n", 2, args);
+  int64_t i=0;
+  if (num>=0) {
+    // Each call updates the dictionary entry's use count, including the miss.
+    while (auto *def=ACDDefGetCpp(word,++i)) {
+      if (i==num) {
+        const uint64_t args[]{uint64_t(i),reinterpret_cast<uintptr_t>(def)};
+        DocPrintCpp(doc,"$GREEN$(%d)$FG$ %s\n",2,args);
+      }
       Free(def);
     }
     return;
   }
   auto *defs = ACDDefsGetCpp(word);
-  int64_t i = 0;
   if (defs)
     for (auto *field = defs; *field;
          field += StrLen(reinterpret_cast<char *>(field + 1)) + 2) {

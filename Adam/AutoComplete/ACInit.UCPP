@@ -3,102 +3,66 @@
 #include "AutoComplete.UHPP"
 
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
-extern "C" int64_t ToUpperCpp(uint8_t ch);
 extern "C" void ACProgressTaskHC(), MoveHC();
 
-static void ACDWordsClear()
+// ACInit.HC checks for both files when MakeAC loads, before ACInit runs.
+void ACDInit()
 {
-  auto *words = acd.word_lst;
-  acd = {};
-  Free(words);
+  acd.has_words=FileFindCpp(ACD_WORD_FILENAME,nullptr,0);
+  acd.has_defs=FileFindCpp(ACD_DEF_FILENAME,nullptr,0) ||
+               FileFindCpp(ACD_DEF_FILENAME_Z,nullptr,0);
 }
 
 extern "C" void ACDWordsLoadCpp()
 {
-  auto *table = ac.hash_table;
+  acd.num_words=0;
+  auto *table=ac.hash_table;
   if (!table)
     return;
   size_t size;
-  auto *data = FileReadCpp(ACD_WORD_FILENAME, &size, nullptr);
+  auto *data=FileReadCpp(ACD_WORD_FILENAME,&size,nullptr);
   if (!data)
     return;
-  auto *heap = adam_task->data_heap;
-  auto *words = size && !data[size - 1] ? MAlloc(size, heap) : nullptr;
-  if (words)
-    MemCpy(words, data, size);
-  Free(data);
-  CHash *pending = nullptr;
-  auto **tail = &pending;
-  int64_t count = 0;
-  auto *in = words;
-  auto *end = words ? words + size : nullptr;
-  bool valid = words;
-  while (in != end) {
-    if (*in == ACD_WORD_CHAR)
-      in++;
-    if (!*in) {
-      if (end - in <= 3)
-        break;
-      in += 3;
-      continue;
-    }
-    const auto length = StrLen(reinterpret_cast<char *>(in));
-    const auto *block = in + length + 1;
-    if (end - block <= 2) {
-      valid = false;
-      break;
-    }
-    auto *entry = reinterpret_cast<CHashGeneric *>(
-        CAlloc(sizeof(CHashGeneric) + length + 1, heap));
-    if (!entry) {
-      valid = false;
-      break;
-    }
-    auto *name = reinterpret_cast<char *>(entry + 1);
-    for (size_t j = 0; j < length; j++)
-      name[j] = ToUpperCpp(in[j]);
-    entry->user_data0 = uint64_t(block[0]) | uint64_t(block[1]) << 8;
-    entry->hash.str = name;
-    entry->hash.type = HTT_DICT_WORD;
-    entry->hash.use_cnt = 1;
-    *tail = &entry->hash;
-    tail = &entry->hash.next;
-    in += length + 3;
-    count++;
-  }
-  if (!valid || ac.hash_table != table) {
-    while (pending) {
-      auto *entry = pending;
-      pending = entry->next;
-      HashDel(entry);
-    }
-    Free(words);
+  auto *heap=adam_task->data_heap;
+  Free(acd.word_lst);
+  auto *words=acd.word_lst=MAlloc(size,heap);
+  if (!words) {
+    acd.word_lst_size=0;
+    Free(data);
     return;
   }
+  MemCpy(words,data,size);
+  Free(data);
+  acd.word_lst_size=size;
 
-  for (int64_t bucket = 0; bucket <= table->mask; bucket++) {
-    auto **slot = &table->body[bucket];
-    while (auto *entry = *slot) {
-      if (entry->type & HTT_DICT_WORD) {
-        *slot = entry->next;
-        HashDel(entry);
-      } else {
-        slot = &entry->next;
-      }
+  // A direct reload appends hash entries. Only ACInit replaces the table.
+  auto *in=words,*end=words+size;
+  while (in<end) {
+    if (*in==ACD_WORD_CHAR)
+      in++;
+    auto *name=in;
+    while (in<end && *in)
+      in++;
+    if (end-in<3)
+      break;
+    auto len=in-name;
+    in++;
+    if (len) {
+      auto *entry=reinterpret_cast<CHashGeneric *>(CAlloc(sizeof(CHashGeneric)+len+1,heap));
+      if (!entry)
+        return;
+      auto *upper=reinterpret_cast<char *>(entry+1);
+      for (int64_t i=0;i<len;i++)
+        upper[i]=ACDUpper(name[i]);
+      entry->hash.str=upper;
+      entry->hash.use_cnt=1;
+      entry->hash.type=HTT_DICT_WORD;
+      entry->user_data0=in[0]|(uint16_t(in[1])<<8);
+      HashAdd(&entry->hash,table);
+      acd.num_words++;
     }
+    in+=2;
   }
-  while (pending) {
-    auto *entry = pending;
-    pending = entry->next;
-    HashAdd(entry, table);
-  }
-  ACDWordsClear();
-  acd.word_lst = words;
-  acd.word_lst_size = size;
-  acd.num_words = count;
-  acd.has_words = true;
-  acd.has_defs = FileFindCpp(ACD_DEF_FILENAME, nullptr, FUF_JUST_FILES) ||
-                 FileFindCpp(ACD_DEF_FILENAME_Z, nullptr, FUF_JUST_FILES);
 }
 
 // Keep the public 2048-bucket table and its insertion order. The scan's
@@ -279,7 +243,6 @@ extern "C" void ACInitCpp(const char *mask)
     }
   }
   HashTableDelCpp(ac.hash_table);
-  ACDWordsClear();
   ac.hash_table = HashTableNew(2048, adam_task->data_heap);
   ac.num_words = 0;
   ac.partial_len = ac.num_fillins = 0;
