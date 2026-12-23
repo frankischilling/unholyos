@@ -5,8 +5,6 @@
 #include "../God/GodSong.UHPP"
 
 extern "C" int64_t DocMenuCpp(CDoc *doc, int64_t dof_flags);
-extern "C" char *DirFileCpp(const char *dirname, const char *name,
-                            const char *extension);
 
 static int64_t EdPageRow(const CDoc &doc)
 {
@@ -194,15 +192,18 @@ static void DocKeyDispatch(CDoc *doc,int64_t ch,int64_t sc,uint64_t &error)
     if (error)
       return;
     if (link) {
-      name = DocLinkFileCpp(link, nullptr);
+      name=DocLinkFileChecked(link,nullptr,error);
       Free(link);
+      // DocPutKey.HC raises a link error before reaching DocUnlock.
+      if (error)
+        RaiseHolyC(error);
     } else {
       DocWriteChecked(doc,false,error);
       if (error)
         return;
       name = StrNew(doc->filename.name, CurrentTask()->data_heap);
     }
-    if (auto *run = DirFileCpp(name, "Run", "HC.Z")) {
+    if (auto *run=DirFileChecked(name,"Run","HC.Z",error)) {
       if (FileFindCpp(run, nullptr, 0)) {
         Free(name);
         name = run;
@@ -210,13 +211,15 @@ static void DocKeyDispatch(CDoc *doc,int64_t ch,int64_t sc,uint64_t &error)
         Free(run);
       }
     }
-    if (name) {
+    if (name && !error) {
       if (sc & SCF_SHIFT)
         AdamFileCpp(name, true);
       else
         PopUpFileCpp(name, true, nullptr, nullptr);
-      Free(name);
     }
+    Free(name);
+    if (error)
+      RaiseHolyC(error);
     return;
   }
   if (!ch && key == SC_F6 && !ctrl) {
@@ -298,9 +301,12 @@ static void DocKeyDispatch(CDoc *doc,int64_t ch,int64_t sc,uint64_t &error)
   }
   if (!shift && ch == CH_CTRLA) {
     if (DocWriteChecked(doc,true,error)) {
-      if (auto *name = FileNameAbs(doc->filename.name, *CurrentTask())) {
+      if (auto *name=FileNameAbsChecked(doc->filename.name,*CurrentTask(),0,error)) {
         DirContextDelCpp(doc->filename.dirc, true);
-        doc->filename.dirc = DirContextNewCpp(name, false, false, false);
+        bool bad_drive=false;
+        doc->filename.dirc=DirContextNewChecked(name,false,false,false,&bad_drive,&error);
+        if (bad_drive && !error)
+          error=0x767244; // Drv
         Free(name);
       }
     }

@@ -199,8 +199,9 @@ extern "C" int64_t EdLinkCvtCpp(const char *link_st, char **_filename,
   return EdLinkCvtPaths(link_st,_filename,_needle_str,_num,edf_dof_flags,nullptr);
 }
 
-int64_t EdLinkCvtPaths(const char *link_st,char **_filename,char **_needle_str,
-                       int64_t *_num,int64_t edf_dof_flags,char **edit_name)
+static int64_t EdLinkCvtChecked(const char *link_st,char **_filename,char **_needle_str,
+                                int64_t *_num,int64_t edf_dof_flags,char **edit_name,
+                                uint64_t &error)
 {
   auto *task = CurrentTask();
   char *filename = nullptr, *needle_str = nullptr;
@@ -231,9 +232,9 @@ int64_t EdLinkCvtPaths(const char *link_st,char **_filename,char **_needle_str,
         // Follow the source link with both paths. An inherited Home file
         // reads from the archive but saves under the requested name.
         const bool live=sym && sym->src_link && *sym->src_link;
-        res=live ? EdLinkCvtPaths(sym->src_link,&filename,&needle_str,&num,
-                                  edf_dof_flags,edit_name) : -1;
-        if (doc_imports.DocLinkSymbol &&
+        res=live ? EdLinkCvtChecked(sym->src_link,&filename,&needle_str,&num,
+                                    edf_dof_flags,edit_name,error) : -1;
+        if (!error && doc_imports.DocLinkSymbol &&
             (res<=LK_FILE_LINE || (res>=LK_PLAIN && res<=LK_PLAIN_LINE)))
           if (auto *original=doc_imports.DocLinkSymbol(filename2,adapter?nullptr:filename)) {
             Free(filename);
@@ -242,13 +243,16 @@ int64_t EdLinkCvtPaths(const char *link_st,char **_filename,char **_needle_str,
               Free(*edit_name);
               *edit_name=nullptr;
             }
-            res=EdLinkCvtPaths(original,&filename,&needle_str,&num,edf_dof_flags,edit_name);
+            filename=needle_str=nullptr;
+            res=EdLinkCvtChecked(original,&filename,&needle_str,&num,
+                                 edf_dof_flags,edit_name,error);
             Free(original);
           }
         // DocLink.HC passes an empty source link back to EdLinkCvt.
         // Only a known symbol can inherit blkdev.tmp_filename this way.
-        if (sym && !live && res<0)
-          res=EdLinkCvtPaths(nullptr,&filename,&needle_str,&num,edf_dof_flags,edit_name);
+        if (!error && sym && !live && res<0)
+          res=EdLinkCvtChecked(nullptr,&filename,&needle_str,&num,
+                               edf_dof_flags,edit_name,error);
         // The recursive call already converted the target, including HI,
         // DN and BF links. DocLink.HC returns through lc_done here.
         filename2 = nullptr;
@@ -273,7 +277,7 @@ int64_t EdLinkCvtPaths(const char *link_st,char **_filename,char **_needle_str,
           RethrowHolyC();
         }
         if (auto *link = SrcEdLink(result.value, count)) {
-          res=EdLinkCvtPaths(link,&filename,&needle_str,&num,edf_dof_flags,edit_name);
+          res=EdLinkCvtChecked(link,&filename,&needle_str,&num,edf_dof_flags,edit_name,error);
           Free(link);
         }
         break;
@@ -295,7 +299,7 @@ int64_t EdLinkCvtPaths(const char *link_st,char **_filename,char **_needle_str,
           res = -1;
         else {
           num = Str2I64Cpp(DefineSubCpp(book, "ST_BIBLE_BOOK_LINES"), 10, nullptr);
-          filename = FileNameAbs(BIBLE_FILENAME, *task, FUF_Z_OR_NOT_Z);
+          filename=FileNameAbsChecked(BIBLE_FILENAME,*task,FUF_Z_OR_NOT_Z,error);
         }
         filename2 = nullptr;
         break;
@@ -343,12 +347,20 @@ int64_t EdLinkCvtPaths(const char *link_st,char **_filename,char **_needle_str,
         break;
       }
     }
-    if (res >= 0 && filename2)
-      filename = LK_DOC <= res && res <= LK_DOC_LINE
-                     ? StrNew(filename2, task->data_heap)
-                     : doc_imports.DocLinkPaths ? doc_imports.DocLinkPaths(filename2,edit_name)
-                                                : FileNameAbs(filename2,*task,FUF_Z_OR_NOT_Z);
+    if (res>=0 && filename2) {
+      if (LK_DOC<=res && res<=LK_DOC_LINE)
+        filename=StrNew(filename2,task->data_heap);
+      else if (doc_imports.DocLinkPaths)
+        filename=doc_imports.DocLinkPaths(filename2,edit_name,error);
+      else
+        filename=FileNameAbsChecked(filename2,*task,FUF_Z_OR_NOT_Z,error);
+    }
     Free(st);
+    if (error) {
+      Free(filename);
+      Free(needle_str);
+      return -1;
+    }
   }
   if (_filename)
     *_filename = filename;
@@ -360,6 +372,16 @@ int64_t EdLinkCvtPaths(const char *link_st,char **_filename,char **_needle_str,
     Free(needle_str);
   if (_num)
     *_num = num;
+  return res;
+}
+
+int64_t EdLinkCvtPaths(const char *link_st,char **filename,char **needle,
+                       int64_t *num,int64_t edf_dof_flags,char **edit_name)
+{
+  uint64_t error=0;
+  auto res=EdLinkCvtChecked(link_st,filename,needle,num,edf_dof_flags,edit_name,error);
+  if (error)
+    RaiseHolyC(error);
   return res;
 }
 
@@ -398,11 +420,13 @@ extern "C" bool DocLinkChkCpp(CDoc *doc, const char *link_st)
 {
   if (!doc || !link_st)
     return false;
-  auto *st = FileNameAbs(doc->filename.name, *CurrentTask());
-  auto *dirc = st ? DirContextNewCpp(st, false, false, false) : nullptr;
+  auto *st=FileNameAbsGuestCpp(doc->filename.name,0);
+  uint64_t error=0;
+  bool bad_drive=false;
+  auto *dirc=st ? DirContextNewChecked(st,false,false,false,&bad_drive,&error) : nullptr;
   Free(st);
-  if (!dirc)
-    return false;
+  if (error || bad_drive)
+    RaiseHolyC(error ? error : 0x767244); // Drv
   uint64_t res;
   const bool okay = CallHolyC1ResultChecked(
       reinterpret_cast<uintptr_t>(DocLinkChkTypeHC),
@@ -413,13 +437,14 @@ extern "C" bool DocLinkChkCpp(CDoc *doc, const char *link_st)
   return res;
 }
 
-extern "C" char *DocLinkFileCpp(const char *link_st, CTask *mem_task)
+char *DocLinkFileChecked(const char *link_st,CTask *mem_task,uint64_t &error)
 {
+  error=0;
   if (!link_st)
     return nullptr;
   char *filename = nullptr, *res = nullptr;
   auto &task = *CurrentTask();
-  switch (EdLinkCvtCpp(link_st, &filename, nullptr, nullptr, 0)) {
+  switch (EdLinkCvtChecked(link_st,&filename,nullptr,nullptr,0,nullptr,error)) {
   case LK_FILE:
   case LK_FILE_ANCHOR:
   case LK_FILE_FIND:
@@ -427,21 +452,29 @@ extern "C" char *DocLinkFileCpp(const char *link_st, CTask *mem_task)
   case LK_PLAIN:
   case LK_PLAIN_FIND:
   case LK_PLAIN_LINE:
-    if (auto *st =
-            FileNameAbs(filename, task, FUF_Z_OR_NOT_Z | FUF_SCAN_PARENTS)) {
+    if (auto *st=FileNameAbsChecked(filename,task,FUF_Z_OR_NOT_Z|FUF_SCAN_PARENTS,error)) {
       res = StrNew(st, task.data_heap);
       Free(st);
+      if (!res)
+        error=0x6D654D74754FULL; // OutMem
     }
     break;
   case LK_BIBLE_FIND:
     // DocLink.HC passes mem_task only for the Bible filename.
     res=StrNew(BIBLE_FILENAME,MemTaskHeap(mem_task));
-    if (!res) {
-      Free(filename);
-      RaiseHolyC(0x6D654D74754FULL); // OutMem
-    }
+    if (!res)
+      error=0x6D654D74754FULL; // OutMem
     break;
   }
   Free(filename);
+  return res;
+}
+
+extern "C" char *DocLinkFileCpp(const char *link_st,CTask *mem_task)
+{
+  uint64_t error;
+  auto *res=DocLinkFileChecked(link_st,mem_task,error);
+  if (error)
+    RaiseHolyC(error);
   return res;
 }

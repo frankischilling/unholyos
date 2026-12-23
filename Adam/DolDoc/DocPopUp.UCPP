@@ -63,7 +63,7 @@ extern "C" bool PopUpCancelOkCpp(const char *header, const char *footer)
 
 extern "C" int64_t AdamFileCpp(const char *filename, uint8_t warn_ext)
 {
-  auto *name = FileNameAbs(filename, *CurrentTask());
+  auto *name=FileNameAbsGuestCpp(filename,0);
   auto *name2 = name ? ExtDftCpp(name, "HC.Z") : nullptr;
   int64_t res = 0;
   if (name2 &&
@@ -81,7 +81,7 @@ extern "C" int64_t AdamFileCpp(const char *filename, uint8_t warn_ext)
 extern "C" int64_t PopUpFileCpp(const char *filename, uint8_t warn_ext,
                                 CTask *parent, CTask **popup)
 {
-  auto *name = FileNameAbs(filename, *CurrentTask());
+  auto *name=FileNameAbsGuestCpp(filename,0);
   auto *name2 = name ? ExtDftCpp(name, "HC.Z") : nullptr;
   int64_t res = 0;
   if (name2 &&
@@ -105,7 +105,7 @@ extern "C" int64_t PopUpFileCpp(const char *filename, uint8_t warn_ext,
 extern "C" int64_t PopUpRunFileCpp(const char *filename, int64_t ccf_flags,
                                    int64_t argc, const uint64_t *argv)
 {
-  auto *name = FileNameAbs(filename, *CurrentTask());
+  auto *name=FileNameAbsGuestCpp(filename,0);
   auto *name2 = name ? ExtDftCpp(name, "HC.Z") : nullptr;
   int64_t res = 0;
   if (name2) {

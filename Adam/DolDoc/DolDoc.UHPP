@@ -291,6 +291,7 @@ extern "C" int64_t EdLinkCvtCpp(const char *link_st, char **filename,
                                char **needle, int64_t *num, int64_t flags);
 int64_t EdLinkCvtPaths(const char *link_st,char **filename,char **needle,
                        int64_t *num,int64_t flags,char **edit_name);
+char *DocLinkFileChecked(const char *link_st,CTask *mem_task,uint64_t &error);
 extern "C" char *DocLinkFileCpp(const char *link_st, CTask *mem_task);
 bool DocNativeSource(const char *filename);
 bool DocFileEd(int64_t type, const char *filename, const char *needle,

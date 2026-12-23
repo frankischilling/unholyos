@@ -171,8 +171,13 @@ static bool TermRightCheck(const char *file, const char *mask,
 extern "C" int64_t TermRightClickLinkCpp(CDoc *doc, CDocEntryBase *doc_e)
 {
   bool send_new_line = false, res = false;
-  auto *st2 = DocEntryLinkCpp(doc, doc_e);
-  auto *st = DocLinkFileCpp(st2, nullptr);
+  uint64_t error=0;
+  auto *st2=DocEntryLinkCpp(doc,doc_e);
+  auto *st=st2 ? DocLinkFileChecked(st2,nullptr,error) : nullptr;
+  if (error) {
+    Free(st2);
+    RaiseHolyC(error);
+  }
   if (st) {
     DocUnlock(*doc);
     const auto action = PopUpTermRightCpp(st);

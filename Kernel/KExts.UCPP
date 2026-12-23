@@ -26,7 +26,7 @@ bool DocImportsBind(CHashTable *table)
 {
   constexpr const char *names[]{
       "DocUnlock","DocBottom","DocGetStr2","PopUpPickLst",
-      "__unholyos_sysv.DocPrintPartialData","__unholyos_sysv.DocLinkPaths",
+      "__unholyos_sysv.DocPrintPartialData","__unholyos_sysv.DocLinkPathsChecked",
       "__unholyos_sysv.DocLinkSymbol","__unholyos_sysv.DocLinkHelp",
       "Lex","PrsDocFlags"};
   constexpr size_t count=sizeof(names)/sizeof(*names);

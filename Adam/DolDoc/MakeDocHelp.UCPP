@@ -120,14 +120,25 @@ static const char *DocLinkBaseName(const char *path)
 // These paths are already absolute. On a RedSea DVD the directory lookup
 // can try both leaf names without changing the caller's directory twice.
 static bool DocDVDFile(const char *path,CRedSeaDirEntry &entry,size_t &prefix,
-                       bool parents=false)
+                       bool parents=false,bool *missing=nullptr)
 {
-  if (*path!=blkdev.boot_drv_let || path[1]!=':' || path[2]!='/' ||
-      StrLen(DocLinkBaseName(path))>=CDIR_FILENAME_LEN)
+  if (*path!=blkdev.boot_drv_let || path[1]!=':' || path[2]!='/')
+    return false;
+  const auto *leaf=DocLinkBaseName(path);
+  const size_t len=StrLen(leaf);
+  if (len>=CDIR_FILENAME_LEN)
     return false;
   const auto *dv=Let2DrvCpp(*path,false);
-  return dv && dv->fs_type==FSt_REDSEA && dv->bd && dv->bd->type==BDT_ATAPI &&
-         FsFileLookup(*dv,path+2,true,parents,entry,prefix);
+  if (!dv || dv->fs_type!=FSt_REDSEA || !dv->bd || dv->bd->type!=BDT_ATAPI)
+    return false;
+  if (FsFileLookup(*dv,path+2,true,parents,entry,prefix))
+    return true;
+  // FileFind also diagnoses invalid names and parses masks. Skip its
+  // second search only when both spellings fit an ordinary DVD entry.
+  if (missing && len+2<CDIR_FILENAME_LEN && len && *leaf!='.' &&
+      FileNameChkCpp(leaf) && !StrOccCpp(reinterpret_cast<const uint8_t *>(path),';'))
+    *missing=true;
+  return false;
 }
 
 // The saved HD Audio link and five launch commands on Supplemental 1
@@ -163,10 +174,44 @@ char *DocSupplementalSource(const char *path,bool check_original)
   return nullptr;
 }
 
-extern "C" char *DocLinkPathsModule(const char *name,char **edit_name)
+// On a hit replace the caller's owned path with the spelling on disk.
+static bool DocLinkFind(char *&path,bool home_file=false)
 {
   constexpr auto flags=FUF_JUST_FILES|FUF_Z_OR_NOT_Z;
-  auto *path=FileNameAbs(name,*CurrentTask());
+  CRedSeaDirEntry dvd;
+  size_t prefix;
+  bool missing=false;
+  if (DocDVDFile(path,dvd,prefix,home_file,&missing)) {
+    if (home_file && prefix==1)
+      return true;
+    prefix+=2;
+    if (!StrNCmpCpp(path+prefix,dvd.name,CDIR_FILENAME_LEN))
+      return true;
+    const size_t len=StrLen(dvd.name)+1;
+    auto *full=reinterpret_cast<char *>(MAlloc(prefix+len,CurrentTask()->data_heap));
+    if (full) {
+      MemCpy(full,path,prefix);
+      MemCpy(full+prefix,dvd.name,len);
+      Free(path);
+      path=full;
+      return true;
+    }
+  }
+  CDirEntry entry;
+  if (missing || !FileFindCpp(path,&entry,home_file ? flags|FUF_SCAN_PARENTS : flags))
+    return false;
+  if (home_file && DocLinkBaseName(entry.full_name)==entry.full_name+3)
+    Free(entry.full_name);
+  else {
+    Free(path);
+    path=entry.full_name;
+  }
+  return true;
+}
+
+extern "C" char *DocLinkPathsModule(const char *name,char **edit_name,uint64_t &error)
+{
+  auto *path=FileNameAbsChecked(name,*CurrentTask(),0,error);
   if (!path)
     return nullptr;
   // DocFileEd and DocRead keep the account name when a parent supplies
@@ -174,33 +219,7 @@ extern "C" char *DocLinkPathsModule(const char *name,char **edit_name)
   constexpr char home_dir[]="/Home/";
   const bool home_file=path[0]==blkdev.boot_drv_let && path[1]==':' &&
       DocPathPrefix(path+2,home_dir) && DocLinkBaseName(path+2)==path+2+sizeof(home_dir)-1;
-  CRedSeaDirEntry dvd;
-  size_t prefix;
-  if (DocDVDFile(path,dvd,prefix,home_file)) {
-    if (home_file && prefix==1)
-      return path;
-    prefix+=2;
-    if (!StrNCmpCpp(path+prefix,dvd.name,CDIR_FILENAME_LEN))
-      return path;
-    const size_t len=StrLen(dvd.name)+1;
-    auto *full=reinterpret_cast<char *>(MAlloc(prefix+len,CurrentTask()->data_heap));
-    if (full) {
-      MemCpy(full,path,prefix);
-      MemCpy(full+prefix,dvd.name,len);
-      Free(path);
-      return full;
-    }
-  }
-  CDirEntry entry;
-  if (FileFindCpp(path,&entry,home_file ? flags|FUF_SCAN_PARENTS : flags)) {
-    if (home_file && DocLinkBaseName(entry.full_name)==entry.full_name+3) {
-      Free(entry.full_name);
-      return path;
-    }
-    Free(path);
-    return entry.full_name;
-  }
-  if (path[1]!=':' || path[2]!='/')
+  if (DocLinkFind(path,home_file) || !*path || path[1]!=':' || path[2]!='/')
     return path;
 
   constexpr char root[]="/Doc/Source/";
@@ -215,10 +234,8 @@ extern "C" char *DocLinkPathsModule(const char *name,char **edit_name)
     if (project) {
       const auto drive=path[0];
       path[0]=blkdev.boot_drv_let;
-      if (FileFindCpp(path,&entry,flags)) {
-        Free(path);
-        return entry.full_name;
-      }
+      if (DocLinkFind(path))
+        return path;
       path[0]=drive;
     }
     if (!reading_source)
@@ -243,17 +260,20 @@ extern "C" char *DocLinkPathsModule(const char *name,char **edit_name)
   const char *format=archived ? "::%s" : supplemental
       ? "::/Home/Supplemental%s" : "::/Doc/Source%s";
   auto *other=MStrPrintCpp(format,1,&arg);
-  const bool found=other && FileFindCpp(other,&entry,flags);
-  Free(other);
-  if (!found)
+  if (!other)
     return path;
+  *other=blkdev.boot_drv_let;
+  if (!DocLinkFind(other)) {
+    Free(other);
+    return path;
+  }
   // Ed keeps the requested Home name for inherited files. Other link
   // callers only need the installed path to the source.
   if (edit_name && home_file)
     *edit_name=path;
   else
     Free(path);
-  return entry.full_name;
+  return other;
 }
 
 static constexpr char symbol_file[]="::/Doc/Source/Symbols.TXT.Z";
