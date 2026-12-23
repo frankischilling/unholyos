@@ -508,6 +508,15 @@ Linux/make_tosz
 
 ## Remaining compiler and Adam work
 
+[ACReloadProbe.HC](../Linux/Fixtures/ACReloadProbe.HC) checks the
+dictionary paths in Terry A. Davis's `Adam/AutoComplete/ACFill.HC` and
+`ACInit.HC`. Without a current drive, a word absent from the hash table
+returns immediately. A hit increments the use count before `FOpen`
+raises `Drv`, even for definition zero. `ACDDefsPut` has already written
+the title at that point. The probe also follows a numbered `DN:` link
+through `Adam/DolDoc/DocEd.HC`. `ACInit` checks the device before replacing
+the table, while `ACDWordsLoad` resets the count before the file read.
+
 - HolyC can call all six functions in Terry A. Davis's `Adam/ADbg.HC`.
   [ADbg.asm](../Adam/ADbg.asm) adapts the HolyC stack arguments for
   [ADbg.UCPP](../Adam/ADbg.UCPP). `FunRep` and direct calls to

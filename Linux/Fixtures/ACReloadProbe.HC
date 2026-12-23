@@ -121,5 +121,66 @@ U0 ACReloadProbe()
   "AC reload %X DONE\n",bits;
 }
 
+// ACFill.HC looks up the word before opening the dictionary on the current drive.
+U0 ACDriveProbe()
+{
+  CHashTable *saved=ac.hash_table,*table=HashTableNew(16,adam_task);
+  CHashGeneric *apple=ACAlloc(sizeof(CHashGeneric)+6);
+  CDrv *dv=Fs->cur_dv;
+  CDoc *doc=DocNew;
+  I64 words=acd.num_words,i,err,bits=0;
+  U8 *s,*list=acd.word_lst;
+  Bool quiet=Silent(TRUE);
+  ac.hash_table=table;
+  apple->str=apple+1;
+  StrCpy(apple->str,"APPLE");
+  apple->type=HTT_DICT_WORD;
+  HashAdd(apple,table);
+  acd.num_words=123;
+  for (i=0;i<9;i++) {
+    err=0;
+    s=NULL;
+    try {
+      Fs->cur_dv=NULL;
+      switch (i) {
+        case 0: s=ACDDefGet("Apple"); break;
+        case 1: s=ACDDefsGet("Apple"); break;
+        case 2: ACDDefsPut(doc,"Apple"); break;
+        case 3: ACDDefsPut(doc,"Apple",2); break;
+        case 4: s=ACDDefGet("Pear"); break;
+        case 5: s=ACDDefGet("Apple",0); break;
+        case 6: Ed("DN:Apple,1"); break;
+        case 7: ACInit; break;
+        case 8: ACDWordsLoad; break;
+      }
+    } catch {
+      Fs->cur_dv=dv;
+      err=Fs->except_ch;
+      Fs->catch_except=TRUE;
+    }
+    Fs->cur_dv=dv;
+    if (!s && (i==4 && !err || i!=4 && err=='Drv'))
+      bits|=1<<i;
+    if (i==7 && ac.hash_table==table && acd.num_words==123)
+      bits|=512;
+    Free(s);
+  }
+  Silent(quiet);
+  if (ac.hash_table==table && apple->use_cnt==6)
+    bits|=1024;
+  if (!acd.num_words && acd.word_lst==list)
+    bits|=2048;
+  s=DocSave(doc);
+  if (StrMatch("Apple:",s))
+    bits|=4096;
+  Free(s);
+  acd.num_words=words;
+  HashTableDel(ac.hash_table);
+  ac.hash_table=saved;
+  DocDel(doc);
+  "AC drive %X DONE\n",bits;
+}
+
 ACSpellingProbe;
 ACReloadProbe;
+ACDriveProbe;
