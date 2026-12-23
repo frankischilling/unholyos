@@ -599,7 +599,10 @@ static uint64_t FSetClus(CFile *f,int64_t &c,int64_t blk,bool read,bool guest)
 
 extern "C" int64_t FSetClusCpp(CFile *f,int64_t c,int64_t blk,uint8_t read)
 {
-  if (!f || !f->dv || !f->clus_buf || f->dv->spc<=0 ||
+  if (f && f->clus==c)
+    return c;
+  if (!f || !f->dv || f->dv->spc<=0 ||
+      (!f->clus_buf && (read || (f->flags&FF_BUF_DIRTY))) ||
       (f->flags&FF_IMAGE_PREFIX) || FImageMounted(f))
     RaiseHolyC(0x656C6946); // File
   if (auto error=FSetClus(f,c,blk,read,true))
@@ -678,11 +681,14 @@ extern "C" void FCloseGuestCpp(CFile *f)
 
 static bool FBlkRange(CFile *f, int64_t &blk, int64_t cnt)
 {
-  if (!f || !f->dv || !ReadableFS(*f->dv))
+  if (!f || !f->dv)
     return false;
   if (blk == FFB_NEXT_BLK)
     blk = f->fblk_num;
-  return blk >= 0 && __int128(blk) + cnt - 1 <= f->max_blk;
+  // DskCFile.HC checks the signed I64 last block even for empty requests.
+  if (cnt<=0)
+    return int64_t(uint64_t(blk)+uint64_t(cnt)-1)<=f->max_blk;
+  return blk>=0 && __int128(blk)+cnt-1<=f->max_blk && ReadableFS(*f->dv);
 }
 
 static bool FBlkExtent(CFile *f,int64_t &blk,int64_t cnt,bool guest)
@@ -834,12 +840,12 @@ static int64_t FWriteClus(CDrv *dv,int64_t c,int64_t index)
 static uint64_t FBlkWrite2(CFile *f,const uint8_t *buf,int64_t blk,int64_t cnt,
                           bool guest)
 {
-  if (!FBlkRange(f, blk, cnt) || !(f->flags & FF_WRITE) ||
-      (!(f->flags&FF_IMAGE_PREFIX) && DrvHasImageDependents(*f->dv)))
+  if (!FBlkRange(f,blk,cnt) || !(f->flags&FF_WRITE))
     return false;
   if (cnt <= 0)
     return true;
-  if (!buf) return false;
+  if (!buf || (!(f->flags&FF_IMAGE_PREFIX) && DrvHasImageDependents(*f->dv)))
+    return false;
   if (f->flags&FF_IMAGE_PREFIX) {
     CDiskLock lock(*f->dv);
     auto *bd=FImagePrefixDevice(*f);

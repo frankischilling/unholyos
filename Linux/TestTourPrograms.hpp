@@ -419,8 +419,8 @@ inline void CCharacterGraphicsTest::RunTourSource()
   cmd("WinMax;AutoComplete(0);");
   upload(fs::absolute("Linux/Fixtures/ACScanProbe.HC"),true);
   wait_text("AutoComplete words 3FF DONE");
-  cmd(R"("  TCA %X %X %X\n",Fs,&sys_focus_task,&ac.partial_len;)");
-  const auto [term,focus,partial]=addresses("TCA ");
+  cmd(R"("  TCA %X %X %X\n",Fs,&sys_focus_task,&ac;)");
+  const auto [term,focus,ac_base]=addresses("TCA ");
   cmd(R"(Cd("T:/Misc/Tour");InFile("Tour");)");
   constexpr std::string_view chapter="Part  6: AutoComplete";
   wait_text(chapter);
@@ -447,19 +447,38 @@ inline void CCharacterGraphicsTest::RunTourSource()
   snapshot("tour-boot-source");
   key("shift-esc");
   wait_text("to autocomplete.");
-  // The F1 label alone does not identify the task or the prefix it belongs to.
+  // ACTask can still be rebuilding the list behind the old F1 label.
+  // Wait for its next sleep after the terminal regains the prefix.
+  uint64_t first_wake=0;
   bool reported=false;
   wait([&](const Cells &cells) {
     const auto screen=visible(cells);
-    if (screen.find("F01 BootHDIns ")==std::string::npos)
+    if (screen.find("F01 BootHDIns ")==std::string::npos) {
+      first_wake=0;
       return false;
-    const auto [length,count]=ReadPhysical<2>(vm,partial);
+    }
+    const auto [task,length,count]=ReadPhysical<3>(vm,ac_base+offsetof(CAutoCompleteGlbls,task));
     const auto active=ReadPhysical<1>(vm,focus)[0];
     const auto popup=ReadPhysical<1>(vm,term+offsetof(CTask,popup_task))[0];
-    if (active==term && !popup && length==6 && count &&
+    if (active==term && !popup && length==6 && count && in_memory(task,sizeof(CTask)) &&
         screen.find("Word:BootHD ")!=std::string::npos &&
-        screen.find("T:/Demo>BootHD ")!=std::string::npos)
-      return true;
+        screen.find("T:/Demo>BootHD ")!=std::string::npos) {
+      const auto wake=ReadPhysical<1>(vm,task+offsetof(CTask,wake_jiffy))[0];
+      if (!first_wake)
+        first_wake=wake;
+      if (wake<=first_wake)
+        return false;
+      const auto match=ReadPhysical<1>(vm,ac_base+offsetof(CAutoCompleteGlbls,fillin_matches))[0];
+      if (!in_memory(match,sizeof(CHashAC)))
+        return false;
+      const auto name=ReadPhysical<1>(vm,match+offsetof(CHash,str))[0];
+      constexpr char expected[]="BootHDIns";
+      if (!in_memory(name,sizeof(expected)))
+        return false;
+      const auto text=ReadPhysical<sizeof(expected)>(vm,name,'b');
+      return std::equal(text.begin(),text.end(),expected);
+    }
+    first_wake=0;
     if (!reported) {
       std::cout<<"Waiting for terminal completion, prefix length "<<length
                <<", choices "<<count<<", terminal focus "<<(active==term)

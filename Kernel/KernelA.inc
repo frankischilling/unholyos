@@ -327,8 +327,12 @@ HC_ENTRY_%+%%argc:
 %endmacro
 
 ; Widen unsigned SysV results for HolyC. 1 selects the byte form.
-%macro HOLYC_CPP 3-4 0
+; An optional fifth argument runs on the original HolyC stack.
+%macro HOLYC_CPP 3-5 0
 %1:
+%if %0=5
+	%5
+%endif
 	HC_FRAME_SETUP %3
 	CALL	%2
 %ifdef HC_SHARED_RETURNS

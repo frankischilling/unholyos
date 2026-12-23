@@ -444,6 +444,15 @@ Linux/make_tosz
   and matches the formatted `full_name`. A malformed format raises
   `StrPrint` even when the search requests only directories. The C++ scan
   releases disk locks and temporary entries before raising the exception.
+  [StreamEdgeProbe.HC](../Linux/Fixtures/StreamEdgeProbe.HC) covers empty
+  transfers in Terry A. Davis's `Kernel/BlkDev/DskCFile.HC`. `FBlkRead` and
+  `FBlkWrite` resolve `FFB_NEXT_BLK` and compare the signed 64-bit last block
+  even for a negative count. Writes still require `FF_WRITE`. `FSetClus`
+  leaves a matching cluster alone, including a dirty buffer. A clean switch
+  with reading disabled needs only the drive geometry. `Kernel/KUtils.asm`
+  handles empty requests and cluster hits on the HolyC stack. The other
+  calls enter `DskCFile.UCPP` through the usual adapter. Positive transfers
+  retain the native bounds checks.
   `DskCache.UCPP` now supplies the block cache and drive and device
   locking use task ownership. `DskClus.UCPP` supplies cluster traversal, allocation,
   reads and writes, and `DirNew` publishes RedSea and FAT32 directory

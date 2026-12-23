@@ -828,6 +828,7 @@ struct CFile
   uint8_t *clus_buf;
 };
 
+static_assert(offsetof(CFile, flags)==0 && FF_WRITE==1 && FFB_NEXT_BLK==INT64_MAX);
 static_assert(sizeof(CFile) == 168 && offsetof(CFile, de) == 8 &&
               offsetof(CFile, dv) == 120 && offsetof(CFile, fblk_num) == 128 &&
               offsetof(CFile, clus) == 136 && offsetof(CFile, file_clus_num) == 144 &&
