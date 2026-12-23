@@ -56,7 +56,7 @@ struct CFunSegMatch
 };
 
 template<bool native,size_t N>
-static void HashFunSegFind(const CHashTable &table,CFunSegMatch (&matches)[N])
+static void HashFunSegScan(const CHashTable &table,CFunSegMatch (&matches)[N])
 {
   for (int64_t i=0;i<=table.mask;i++)
     for (auto *entry=table.body[i];entry;entry=entry->next) {
@@ -84,22 +84,28 @@ static void HashFunSegFind(const CHashTable &table,CFunSegMatch (&matches)[N])
     }
 }
 
+static void HashFunSegFind(const CHashTable &h,uintptr_t addr,uint8_t &has_lower,
+                           uint64_t &best,const CHash *&res)
+{
+  CFunSegMatch match[]{{addr,best,res,has_lower}};
+  HashFunSegScan<false>(h,match);
+  has_lower=match[0].has_lower;
+  best=match[0].offset;
+  res=match[0].symbol;
+}
+
 extern "C" void HashFunSegFindCpp(const CHashTable *h,uintptr_t addr,uint8_t *has_lower,
                                  uint64_t *best,const CHash **res)
 {
-  CFunSegMatch match[]{{addr,*best,*res,*has_lower}};
-  HashFunSegFind<false>(*h,match);
-  *has_lower=match[0].has_lower;
-  *best=match[0].offset;
-  *res=match[0].symbol;
+  HashFunSegFind(*h,addr,*has_lower,*best,*res);
 }
 
 template<size_t N>
-static void FunSegFind(CFunSegMatch (&matches)[N])
+static void FunSegScan(CFunSegMatch (&matches)[N])
 {
   auto find_in_task = [&](const CTask &task) {
     for (auto *table = task.hash_table; table; table = table->next)
-      HashFunSegFind<true>(*table,matches);
+      HashFunSegScan<true>(*table,matches);
   };
   if (IsDbgModeCpp()) {
     if (cpu_structs)
@@ -121,7 +127,7 @@ const CHash *FunSegFind(uintptr_t addr,uint64_t &offset)
 {
   CFunSegMatch match[]{{addr}};
   if (ChkCodePtr(addr))
-    FunSegFind(match);
+    FunSegScan(match);
   offset=match[0].offset;
   return match[0].symbol;
 }
@@ -190,8 +196,8 @@ extern "C" const char *FunSegCacheFindCpp(uintptr_t addr,uint64_t *offset)
   return FunSegCacheFind(addr,*offset);
 }
 
-static char *StrPrintFunSegBuf(char *buf,size_t size,uintptr_t addr,int64_t field_len,
-                              unsigned flags,const CFunSegMatch *match)
+static char *StrPrintFunSegMatch(char *buf,size_t size,uintptr_t addr,int64_t field_len,
+                                unsigned flags,const CFunSegMatch *match)
 {
   if (!(flags&PRTF_TRUNCATE))
     field_len=0;
@@ -245,7 +251,7 @@ static char *StrPrintFunSegBuf(char *buf,size_t size,uintptr_t addr,int64_t fiel
 
 char *StrPrintFunSegBuf(char *buf,size_t size,uintptr_t addr,int64_t field_len,unsigned flags)
 {
-  return StrPrintFunSegBuf(buf,size,addr,field_len,flags,nullptr);
+  return StrPrintFunSegMatch(buf,size,addr,field_len,flags,nullptr);
 }
 
 // The profiler's native import returns an owned string.
@@ -520,7 +526,7 @@ extern "C" char *FunSegColumnsCpp(uintptr_t addr,uintptr_t next,CFunSegColumns &
 {
   CFunSegMatch pair[]{{addr},{next}};
   if (ChkCodePtr(addr) && ChkCodePtr(next))
-    FunSegFind(pair);
+    FunSegScan(pair);
   else
     for (auto &m:pair)
       m.symbol=FunSegFind(m.addr,m.offset);
@@ -529,15 +535,15 @@ extern "C" char *FunSegColumnsCpp(uintptr_t addr,uintptr_t next,CFunSegColumns &
   if (!IsRawCpp())
     if (auto *src=SrcEdLinkBuf(addr,1,nullptr,pair)) {
       char text[256];
-      auto *name=StrPrintFunSegBuf(text,sizeof(text),addr,0,0,pair);
+      auto *name=StrPrintFunSegMatch(text,sizeof(text),addr,0,0,pair);
       const uint64_t args[]{reinterpret_cast<uintptr_t>(name),reinterpret_cast<uintptr_t>(src)};
       link=StrPrintBuf(buf,size,"$LK,\"%s\",A=\"%s\"$",2,args);
       if (name!=text)
         Free(name);
       Free(src);
     }
-  StrPrintFunSegBuf(cols.first,sizeof(cols.first),addr,24,PRTF_TRUNCATE,pair);
-  StrPrintFunSegBuf(cols.second,sizeof(cols.second),next,24,PRTF_TRUNCATE,pair+1);
+  StrPrintFunSegMatch(cols.first,sizeof(cols.first),addr,24,PRTF_TRUNCATE,pair);
+  StrPrintFunSegMatch(cols.second,sizeof(cols.second),next,24,PRTF_TRUNCATE,pair+1);
   return link;
 }
 
