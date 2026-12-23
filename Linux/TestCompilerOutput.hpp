@@ -113,7 +113,9 @@ constexpr CTextProbe system_defines_probes[]{
     {"doc-plain-names", "/DocPlainNamesProbe.HC", "", "Plain names ", "DONE",
      "Plain names 3F DONE\n"},
     {"doc-plain-expression", "/DocPlainExpressionProbe.HC", "", "Plain expression ", "DONE",
-     "Plain expression 3FF DONE\n", doc_expression_exceptions}};
+     "Plain expression 3FF DONE\n", doc_expression_exceptions},
+    {"doc-init", "/DocInitProbe.HC", "", "Doc init ", "DONE",
+     "Doc init 3FF 17 41 15 4 3FFF8000000 DONE\n"}};
 
 constexpr std::string_view color_conversions_exceptions[]{"StrPrint"};
 constexpr std::string_view color_conversions_output = "CC abi 3F\n"

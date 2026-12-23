@@ -4,6 +4,7 @@ SystemDefinesProbe
 KernelHeaderProbe
 DocPlainNamesProbe
 DocPlainExpressionProbe
+DocInitProbe
 CompilerDefinesProbe
 StringDefinesProbe
 

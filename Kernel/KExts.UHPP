@@ -98,6 +98,7 @@ struct CDocImports
   char *(*DocLinkPaths)(const char *name,char **edit_name);
   char *(*DocLinkSymbol)(const char *name,const char *filename);
   bool (*DocLinkHelp)(CDoc *doc,const char *name);
+  uintptr_t Lex,PrsDocFlags;
 };
 
 extern CDocImports doc_imports;

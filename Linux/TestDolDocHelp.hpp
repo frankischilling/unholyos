@@ -823,7 +823,7 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:char_bmp_word","Doc/Source/Kernel/StrA.HC.Z");
   verify_source("MN:MusicJiffyRate","Adam/Snd/SndMusic.UCPP");
   verify_source("MN:gr_plot3_source","Adam/Gr/MakeGr.UCPP");
-  verify_source("MN:doc_form_type_flags","Adam/DolDoc/DocPlain.UCPP");
+  verify_source("MN:doc_defaults","Adam/DolDoc/DocInit.UCPP");
   verify_source("MN:asm_seg_prefixes","Compiler/Asm.UCPP");
   verify_source("MN:CInitStatus","Compiler/CMain.UCPP");
   test.enter_setup(R"(Ed("MN:MusicJiffyRate");)");

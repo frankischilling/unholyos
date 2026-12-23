@@ -60,8 +60,13 @@ struct [[gnu::packed]] CDolDocGlbls
   uint32_t dft_type_flags[DOCT_TYPES_NUM];
 };
 
-static_assert(sizeof(CDolDocGlbls)==588 &&
+static_assert(DOCT_TYPES_NUM<=64 && sizeof(CDolDocGlbls)==588 &&
+              offsetof(CDolDocGlbls,dft_de_flags)==8 &&
+              offsetof(CDolDocGlbls,type_flags_nontag_invis)==352 &&
+              offsetof(CDolDocGlbls,type_flags_form)==360 &&
+              offsetof(CDolDocGlbls,type_flags_data)==368 &&
               offsetof(CDolDocGlbls,type_flags_chk_dup)==376 &&
+              offsetof(CDolDocGlbls,clean_scan_codes)==384 &&
               offsetof(CDolDocGlbls,dft_type_flags)==416);
 extern "C" CDolDocGlbls doldoc;
 
@@ -77,9 +82,8 @@ inline bool DocDataEntry(const CDocEntryBase &entry)
   const auto type=entry.Type();
   return type<DOCT_TYPES_NUM && ((doldoc.type_flags_data[0]>>type)&1);
 }
-extern const char doc_commands[],doc_flags[];
+extern const char doc_commands[],doc_flags[],doc_defaults[];
 extern "C" bool DocInit();
-void DocInitDefaults();
 bool DolDocHelpInit();
 char *DocSupplementalSource(const char *path,bool check_original);
 bool DocHelpRegister(const char *index,const char *file,const char *source,
@@ -251,7 +255,6 @@ void DocPrintPartialData(CDoc &doc, const char *text);
 CHashDefineStr *DocDataList(const CDoc &doc,const CDocEntry &entry);
 void DocDataFmt(CDoc &doc, CDocEntry &entry, int64_t d = DOCM_CANCEL);
 bool DocDataScan(CDoc &doc, CDocEntry &entry);
-extern const uint64_t doc_form_type_flags;
 bool DocFormEntry(const CDocEntryBase &entry);
 void DocFormFwd(CDoc &doc, bool giveup = false);
 void DocFormBwd(CDoc &doc, bool giveup = false);

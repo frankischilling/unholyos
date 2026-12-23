@@ -9853,9 +9853,9 @@ commands write the original directory timestamp with the file data.
 TempleOS restores it with a separate `Touch` call.
 
 `DocOpt` removes redundant link targets, eligible `.Z` suffixes, and
-duplicate formatting entries. It uses the default duplicate type mask
-from `Adam/DolDoc/DocInit.HC`. The writable `doldoc` type flag record
-remains pending.
+duplicate formatting entries. It reads the current
+`doldoc.type_flags_chk_dup` mask that `Adam/DolDoc/DocInit.UCPP`
+initializes from the command types in `Adam/DolDoc/DocInit.HC`.
 
 ## String file utilities
 
@@ -10090,6 +10090,27 @@ to build its sprite hash table.
 `Adam/DolDoc/DocInit.UCPP` publishes `ST_DOC_CMDS`, `ST_DOC_FLAGS`, and
 `ST_LINK_TYPES` in Adam's symbol table in the order and byte encoding of
 `Adam/DolDoc/DocInit.HC`. Child tasks inherit the definitions.
+The native initializer builds the color hash from the calling task's
+`ST_COLORS` list, including aliases. The native path in
+`Kernel/KHashB.UCPP::HashLstAdd` returns -1 for an incomplete allocation
+so a short color list can succeed. The HolyC entry still raises `OutMem`.
+If setup fails, `DocHashDel` clears the DolDoc type bits before releasing
+each generic hash entry. The system hash destructor otherwise treats a
+command as an export and a color as a string definition.
+
+`DocInit` parses the 17 commands in `doc_defaults` with `Lex` and
+`PrsDocFlags` through their HolyC entry points. It turns off macro
+lookup while reading the defaults. The underline bits stay in
+`dft_type_flags` after the formatting bits are cleared from
+`dft_de_flags`. The form mask includes tagged commands other than text
+and also includes the hex editor. `EdLineDown` reads the live
+`type_flags_nontag_invis` mask for zero-width entries at the target
+column.
+
+`Linux/Fixtures/DocInitProbe.HC` checks the hash lookup counts,
+both arrays, the form mask, color alias serialization and Shift+Down
+selection before and after changing the invisible entry mask.
+
 Markup parsing and serialization read the exported `doldoc` default
 flag arrays. Document serialization and clipboard copies use its
 `type_flags_data` bitmap, and form navigation uses `type_flags_form`.
