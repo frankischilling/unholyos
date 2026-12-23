@@ -3542,9 +3542,11 @@ The distribution also includes Terry A. Davis's original
 `make test-game-template test-circle-trace` exercises the original
 song and animation tasks, menu stack, keyboard and mouse input,
 draw callbacks, window updates, and restoration of task settings.
-CircleTrace writes the resulting score to a compressed registry
-document on a writable RAM disk, and the test reads the saved score
-back from the file. The driver accepts the stock DVD with
+The CircleTrace test waits for `BlkDevAdd` to finish before saving
+the original registry pointer. It checks the command echo before
+submitting each registry command. After tracing the circle, it reads
+the score from the compressed registry file on the RAM disk and checks
+that cleanup restores the original pointer. The driver accepts the stock DVD with
 `--game-template-reference` and `--circle-trace-reference`.
 The original `Demo/Games/Collision.HC` and `Demo/Games/Whap.HC` are
 also distributed unchanged. Collision exercises fixed-point animation;

@@ -1683,7 +1683,8 @@ test: test-dev-info test-pci-bios
 # ProfilerProbe needs an idle interrupt during its 60 ms sleep. Run these
 # after the other guests, in this order if they ever share a shard.
 ifeq ($(CI_SHARD),1)
-test-bling: | $(filter-out test-bling test-cpu-rep,$(MAKECMDGOALS))
+test-bling: | $(filter-out test-bling test-bling-include test-cpu-rep,$(MAKECMDGOALS))
+test-bling-include: | $(filter-out test-bling-include test-cpu-rep,$(MAKECMDGOALS))
 test-cpu-rep: | $(filter-out test-cpu-rep,$(MAKECMDGOALS))
 endif
 test-cpu-rep: $(CPU_REP_TEST_ISO) $(BOOT_TEST)

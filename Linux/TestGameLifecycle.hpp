@@ -6,12 +6,22 @@ static void VerifyGameLifecycle(CCharacterGraphicsTest &test,bool circle)
 {
   test.vm.ResetDeadline(150s);
   test.cmd("WinMax;AutoComplete(0);DocClear(,1);");
+  uint64_t registry=0,saved=0;
   if (circle) {
-    test.cmd("CBlkDev *ctbd=BlkDevNextFreeSlot('B',BDT_RAM);");
-    test.cmd("ctbd->max_blk=511;BlkDevAdd(ctbd,,FALSE,TRUE);");
-    test.cmd("CDoc *ctsaved=sys_registry_doc;");
-    test.cmd(R"(sys_registry_doc=DocNew("B:/CircleRegistry.HC.Z");)");
-    test.cmd(R"("MOUSE %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
+    test.prompt_command("CBlkDev *ctbd=BlkDevNextFreeSlot('B',BDT_RAM);",true);
+    test.prompt_command(R"(ctbd->max_blk=511;"Circle RAM %d\n",BlkDevAdd(ctbd,,FALSE,TRUE);)",true);
+    test.wait_text("Circle RAM 1");
+    test.prompt_command("CDoc *ctsaved=sys_registry_doc;",true);
+    test.prompt_command(R"("CT REG %X %X %X\n",&sys_registry_doc,&ctsaved,ctbd;)",true);
+    const auto slots=test.addresses("CT REG ",{8,8,sizeof(CBlkDev)});
+    registry=slots[0];
+    saved=ReadPhysical<1>(test.vm,registry)[0];
+    Check(ReadPhysical<1>(test.vm,slots[1])[0]==saved,"CircleTrace registry was not saved");
+    test.prompt_command(R"(sys_registry_doc=DocNew("B:/CircleRegistry.HC.Z");)",true);
+    const auto temporary=ReadPhysical<1>(test.vm,registry)[0];
+    Check(temporary!=saved && test.in_memory(temporary,sizeof(CDoc)),
+          "CircleTrace did not select the temporary registry");
+    test.prompt_command(R"("MOUSE %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)",true);
   }
   const auto mouse=circle ? test.addresses("MOUSE ",{16,1,1}) :
                            decltype(test.addresses("MOUSE ",{16,1,1})){};
@@ -69,13 +79,14 @@ static void VerifyGameLifecycle(CCharacterGraphicsTest &test,bool circle)
            test.visible(cells).find("T:/Home>")!=std::string::npos;
   },"Original game did not restore the terminal",400);
   if (circle) {
-    test.cmd(R"(U8 *ctbody=FileRead("B:/CircleRegistry.HC.Z");)");
-    test.cmd(R"(U8 *ctexpected=MStrPrint("F64 best_score=%5.4f;",best_score);)");
-    test.cmd(R"(Bool ctsaved_ok=ctbody && !!StrMatch(ctexpected,ctbody);)");
-    test.cmd(R"("Circle saved %d %d\n",best_score<999,ctsaved_ok;)");
+    test.prompt_command(R"(U8 *ctbody=FileRead("B:/CircleRegistry.HC.Z");)",true);
+    test.prompt_command(R"(U8 *ctexpected=MStrPrint("F64 best_score=%5.4f;",best_score);)",true);
+    test.prompt_command(R"(Bool ctsaved_ok=ctbody && !!StrMatch(ctexpected,ctbody);)",true);
+    test.prompt_command(R"("Circle saved %d %d\n",best_score<999,ctsaved_ok;)",true);
     test.wait_text("Circle saved 1 1");
-    test.cmd("Free(ctbody);Free(ctexpected);");
-    test.cmd("DocDel(sys_registry_doc);sys_registry_doc=ctsaved;");
+    test.prompt_command("Free(ctbody);Free(ctexpected);",true);
+    test.prompt_command("DocDel(sys_registry_doc);sys_registry_doc=ctsaved;",true);
+    Check(read(registry)==saved,"CircleTrace registry was not restored");
   }
   test.cmd("6*7;");
   test.wait_text("=42");
