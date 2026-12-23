@@ -300,20 +300,10 @@ void EdLineDown(CDoc &doc, int64_t sc)
       DocFormBwd(doc);
     entry = doc.cur_entry;
   }
-  constexpr uint64_t invisible =
-      (1ull << DOCT_PMT) | (1ull << DOCT_PAGE_LEN) |
-      (1ull << DOCT_LEFT_MARGIN) | (1ull << DOCT_RIGHT_MARGIN) |
-      (1ull << DOCT_HEADER) | (1ull << DOCT_FOOTER) | (1ull << DOCT_INDENT) |
-      (1ull << DOCT_FOREGROUND) | (1ull << DOCT_BACKGROUND) |
-      (1ull << DOCT_DFT_FOREGROUND) | (1ull << DOCT_DFT_BACKGROUND) |
-      (1ull << DOCT_WORD_WRAP) | (1ull << DOCT_HIGHLIGHT) |
-      (1ull << DOCT_BLINK) | (1ull << DOCT_INVERT) | (1ull << DOCT_UNDERLINE) |
-      (1ull << DOCT_SHIFTED_X) | (1ull << DOCT_SHIFTED_Y) |
-      (1ull << DOCT_SPRITE);
   while (start != &doc.head && (start != entry || IsEditableText(*entry))) {
     if (start->y < y || start->x < x || (start->de_flags & skipped) ||
         (start->x == x && !start->max_col && start->Type() < 64 &&
-         (invisible & (1ull << start->Type()))))
+         (doldoc.type_flags_nontag_invis[0] & (1ull << start->Type()))))
       EdSelect(*start, sc);
     if (start == entry)
       break;

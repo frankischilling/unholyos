@@ -259,7 +259,7 @@ static int64_t HashLstAdd(const char *lst,int64_t type,CHashTable *table,bool ho
     if (!entry) {
       if (holyc)
         RaiseHolyC(0x6D654D74754FULL);
-      break;
+      return -1;
     }
     entry->user_data0=count-alias;
     entry->hash.str=StrNew(lst,heap);
@@ -267,7 +267,7 @@ static int64_t HashLstAdd(const char *lst,int64_t type,CHashTable *table,bool ho
       if (holyc)
         RaiseHolyC(0x6D654D74754FULL);
       Free(entry);
-      break;
+      return -1;
     }
     count+=!alias;
     entry->hash.type=type;

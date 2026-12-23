@@ -8,3 +8,5 @@ SECTION .text
 BITS 64
 
 HOLYC_CPP DocInitHC,DocInit,0
+
+SECTION .note.GNU-stack noalloc noexec nowrite progbits
