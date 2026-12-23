@@ -305,6 +305,7 @@ static void PrintBootUsage(const char *program)
             << " --uasm-rows[-reference] qemu image.iso [capture-dir]\n"
             << " --uasm-fields[-reference] qemu image.iso [capture-dir]\n"
             << " --uasm-cache[-reference] qemu image.iso [capture-dir]\n"
+            << " --uasm-source[-reference] qemu image.iso [capture-dir]\n"
             << " --segment-print[-reference] qemu image.iso [capture-dir]\n"
             << " --uasm-order[-reference] qemu image.iso [capture-dir]\n"
             << " --uasm-listing[-reference] qemu image.iso [capture-dir]\n"

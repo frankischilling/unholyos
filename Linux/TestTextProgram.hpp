@@ -37,6 +37,8 @@ static const CTextProbe *TextProgramProbe(std::string_view mode)
     return &uasm_fields_probe;
   if (mode == "--uasm-cache")
     return &uasm_cache_probe;
+  if (mode == "--uasm-source")
+    return &uasm_source_probe;
   if (mode == "--segment-print")
     return &segment_print_probe;
   if (mode == "--gr-composite")

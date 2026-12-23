@@ -226,6 +226,12 @@ extern "C" char *StrPrintBuf(char *buf, size_t size, const char *fmt, int64_t ar
 bool StrPrintNoArgs(char *text);
 char *StrPrintFunSegBuf(char *buf,size_t size,uintptr_t addr,int64_t field_len,unsigned flags);
 char *StrPrintFunSeg(uintptr_t addr,int64_t field_len,unsigned flags);
+struct CFunSegColumns
+{
+  char first[25],second[25];
+};
+extern "C" char *FunSegColumnsCpp(uintptr_t addr,uintptr_t next,CFunSegColumns &cols,
+                                 char *buf,size_t size);
 extern "C" uint64_t HashStrCpp(const char *name);
 const CHashSrcSym *SourceSymbol(const CHash *entry,bool by_address);
 const CHashSrcSym *HashSourceSymbol(const CHash *entry);
@@ -840,4 +846,5 @@ extern "C" void LoadPass2Cpp(const uint8_t *src, uint8_t *module_base,
                              int64_t ld_flags);
 bool LoadKernel(CTask &task);
 bool LoadPass2(CLoadedModule &module);
+extern uintptr_t compiler_code_base,compiler_code_limit;
 bool LoadCompilerImports(CLoadedModule &module, const int64_t *&status);

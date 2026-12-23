@@ -22,70 +22,90 @@ static bool FunSourceRange(const CHashFun &fun,uintptr_t &first,uintptr_t &end,
   return !native || (first && first<end);
 }
 
-static void HashFunSegFind(const CHashTable &table,uintptr_t addr,uint8_t &has_lower,
-                           uint64_t &offset,const CHash *&symbol,bool native)
+// BindNativeEntry targets the kernel or the loaded compiler. A HolyC
+// function's first line can start after exe_addr or have no address at all.
+static bool NativeEntry(const CHashFun &fun)
 {
-  auto lower=has_lower;
-  auto best=offset;
-  auto *res=symbol;
-  for (int64_t i = 0; i <= table.mask; i++)
-    for (auto *entry = table.body[i]; entry; entry = entry->next) {
-      const bool is_fun = entry->type & HTT_FUN;
-      uint64_t addr0;
-      if (is_fun) {
-        auto *fun = reinterpret_cast<const CHashFun *>(entry);
-        if (fun->cls.flags & (CF_EXTERN | FF_INTERNAL))
+  constexpr auto mask=REGG_CLOBBERED|REGG_STK_TMP;
+  const auto addr=reinterpret_cast<uintptr_t>(fun.exe_addr);
+  return (fun.used_reg_mask&fun.clobbered_reg_mask&mask)==mask &&
+         ((MEM_BOOT_BASE<=addr && addr<0xA0000) ||
+          (compiler_code_base<=addr && addr<compiler_code_limit));
+}
+
+struct CFunSegMatch
+{
+  uintptr_t addr;
+  uint64_t offset=0xFFFF;
+  const CHash *symbol=nullptr;
+  uint8_t has_lower=0;
+
+  void Check(const CHash *entry,uintptr_t base)
+  {
+    // HashFunSegFind takes a U64 bound, which may include wrapped offsets.
+    const uint64_t delta=addr-base;
+    if (delta>offset)
+      return;
+    if (delta==offset && has_lower &&
+        ((entry->type&HTT_EXPORT_SYS_SYM) || !symbol || !(symbol->type&HTT_EXPORT_SYS_SYM)))
+      return;
+    has_lower=HasLowerCpp(entry->str);
+    offset=delta;
+    symbol=entry;
+  }
+};
+
+template<bool native,size_t N>
+static void HashFunSegScan(const CHashTable &table,CFunSegMatch (&matches)[N])
+{
+  for (int64_t i=0;i<=table.mask;i++)
+    for (auto *entry=table.body[i];entry;entry=entry->next) {
+      uintptr_t base;
+      if (entry->type&HTT_FUN) {
+        auto &fun=*reinterpret_cast<const CHashFun *>(entry);
+        if (fun.cls.flags&(CF_EXTERN|FF_INTERNAL))
           continue;
-        addr0 = reinterpret_cast<uintptr_t>(fun->exe_addr);
-        // A native entry may dispatch to a separately compiled HolyC body.
-        if (native) {
-          const auto *info=static_cast<const CDbgInfo *>(fun->cls.sym.dbg_info);
-          if (info && info->min_line<=info->max_line && info->body[0]!=addr0 &&
-              info->body[0] && info->body[0]<=addr) {
-            const auto *body=reinterpret_cast<const uint32_t *>(info)+2;
-            if (addr<body[uint64_t(info->max_line)+1-info->min_line])
-              addr0=body[0];
+        base=reinterpret_cast<uintptr_t>(fun.exe_addr);
+        if (native && NativeEntry(fun)) {
+          uintptr_t first,end;
+          if (FunSourceRange(fun,first,end)) {
+            for (auto &m:matches)
+              m.Check(entry,first<=m.addr && m.addr<end?first:base);
+            continue;
           }
         }
-      } else if (entry->type & HTT_EXPORT_SYS_SYM)
-        addr0 = reinterpret_cast<const CHashExport *>(entry)->val;
+      } else if (entry->type&HTT_EXPORT_SYS_SYM)
+        base=reinterpret_cast<const CHashExport *>(entry)->val;
       else
         continue;
-      if (!addr0)
-        continue;
-      // HashFunSegFind takes a U64 bound, which may include wrapped offsets.
-      const uint64_t delta=addr-addr0;
-      if (delta>best)
-        continue;
-      if (delta==best && lower &&
-          ((entry->type&HTT_EXPORT_SYS_SYM) || !res || !(res->type&HTT_EXPORT_SYS_SYM)))
-        continue;
-      lower=HasLowerCpp(entry->str);
-      best=delta;
-      res=entry;
+      if (base)
+        for (auto &m:matches)
+          m.Check(entry,base);
     }
-  has_lower=lower;
-  offset=best;
-  symbol=res;
+}
+
+static void HashFunSegFind(const CHashTable &h,uintptr_t addr,uint8_t &has_lower,
+                           uint64_t &best,const CHash *&res)
+{
+  CFunSegMatch match[]{{addr,best,res,has_lower}};
+  HashFunSegScan<false>(h,match);
+  has_lower=match[0].has_lower;
+  best=match[0].offset;
+  res=match[0].symbol;
 }
 
 extern "C" void HashFunSegFindCpp(const CHashTable *h,uintptr_t addr,uint8_t *has_lower,
                                  uint64_t *best,const CHash **res)
 {
-  HashFunSegFind(*h,addr,*has_lower,*best,*res,false);
+  HashFunSegFind(*h,addr,*has_lower,*best,*res);
 }
 
-const CHash *FunSegFind(uintptr_t addr, uint64_t &offset)
+template<size_t N>
+static void FunSegScan(CFunSegMatch (&matches)[N])
 {
-  offset = 0xFFFF;
-  if (!ChkCodePtr(addr))
-    return nullptr;
-
-  const CHash *symbol = nullptr;
-  uint8_t has_lower=0;
   auto find_in_task = [&](const CTask &task) {
     for (auto *table = task.hash_table; table; table = table->next)
-      HashFunSegFind(*table,addr,has_lower,offset,symbol,true);
+      HashFunSegScan<true>(*table,matches);
   };
   if (IsDbgModeCpp()) {
     if (cpu_structs)
@@ -101,7 +121,15 @@ const CHash *FunSegFind(uintptr_t addr, uint64_t &offset)
       }
   } else if (auto *task = CurrentTask())
     find_in_task(*task);
-  return symbol;
+}
+
+const CHash *FunSegFind(uintptr_t addr,uint64_t &offset)
+{
+  CFunSegMatch match[]{{addr}};
+  if (ChkCodePtr(addr))
+    FunSegScan(match);
+  offset=match[0].offset;
+  return match[0].symbol;
 }
 
 extern "C" const CHash *FunSegFindCpp(uintptr_t addr, uint64_t *offset)
@@ -116,9 +144,10 @@ static void FunSegCacheAdd(const CHash *sym,uintptr_t addr,bool native)
     return;
   const auto &fun=*reinterpret_cast<const CHashFun *>(sym);
   uintptr_t first,end;
-  if (!FunSourceRange(fun,first,end,native))
+  const bool adapter=native && NativeEntry(fun);
+  if (!FunSourceRange(fun,first,end,adapter))
     return;
-  if (native && first!=reinterpret_cast<uintptr_t>(fun.exe_addr) &&
+  if (adapter && first!=reinterpret_cast<uintptr_t>(fun.exe_addr) &&
       (addr<first || addr>=end))
     return;
 
@@ -167,7 +196,8 @@ extern "C" const char *FunSegCacheFindCpp(uintptr_t addr,uint64_t *offset)
   return FunSegCacheFind(addr,*offset);
 }
 
-char *StrPrintFunSegBuf(char *buf,size_t size,uintptr_t addr,int64_t field_len,unsigned flags)
+static char *StrPrintFunSegMatch(char *buf,size_t size,uintptr_t addr,int64_t field_len,
+                                unsigned flags,const CFunSegMatch *match)
 {
   if (!(flags&PRTF_TRUNCATE))
     field_len=0;
@@ -179,10 +209,15 @@ char *StrPrintFunSegBuf(char *buf,size_t size,uintptr_t addr,int64_t field_len,u
     str=FunSegCacheFind(addr,offset);
     if (str)
       is_fun=addr!=reinterpret_cast<uintptr_t>(SYS_IDLE_PT);
-    else if (const auto *sym=FunSegFind(addr,offset)) {
-      FunSegCacheAdd(sym,addr,true);
-      str=sym->str;
-      is_fun=sym->type&HTT_FUN;
+    else {
+      const auto *sym=match?match->symbol:FunSegFind(addr,offset);
+      if (sym) {
+        if (match)
+          offset=match->offset;
+        FunSegCacheAdd(sym,addr,true);
+        str=sym->str;
+        is_fun=sym->type&HTT_FUN;
+      }
     }
   }
   if (!str) {
@@ -212,6 +247,11 @@ char *StrPrintFunSegBuf(char *buf,size_t size,uintptr_t addr,int64_t field_len,u
   auto *result=StrPrintBuf(buf,size,fmt,(short_name?1:2)+bool(field_len),args+!field_len);
   Free(fun_name);
   return result;
+}
+
+char *StrPrintFunSegBuf(char *buf,size_t size,uintptr_t addr,int64_t field_len,unsigned flags)
+{
+  return StrPrintFunSegMatch(buf,size,addr,field_len,flags,nullptr);
 }
 
 // The profiler's native import returns an owned string.
@@ -386,7 +426,7 @@ static uintptr_t SourceMapAddress(const CHashSrcSym &sym, uintptr_t addr)
   if (sym.hash.type & HTT_FUN) {
     const auto &fun = reinterpret_cast<const CHashFun &>(sym);
     uintptr_t first, end;
-    if (addr == reinterpret_cast<uintptr_t>(fun.exe_addr) &&
+    if (NativeEntry(fun) && addr == reinterpret_cast<uintptr_t>(fun.exe_addr) &&
         FunSourceRange(fun, first, end) && (addr < first || addr >= end))
       return first;
   }
@@ -404,10 +444,10 @@ static char *SourceString(const char *src,CTask *mem_task=nullptr)
 // Resolve both halves of an editor link during one walk of the task tables.
 // A line query can succeed beyond the byte range accepted for a filename.
 static void SrcLocation(uintptr_t addr,int64_t count,int64_t *line,
-                        char **file,CTask *mem_task)
+                        char **file,CTask *mem_task,const CFunSegMatch *match=nullptr)
 {
   uint64_t offset;
-  const auto *sym=SourceSymbol(FunSegFind(addr,offset),true);
+  const auto *sym=SourceSymbol(match?match->symbol:FunSegFind(addr,offset),true);
   if (!sym || (file && !sym->src_link))
     return;
   if (auto *map=static_cast<const CDbgInfo *>(sym->dbg_info)) {
@@ -455,11 +495,12 @@ extern "C" char *SrcFileNameCpp(uintptr_t addr,int64_t count,CTask *mem_task)
   return file;
 }
 
-extern "C" char *SrcEdLink(uintptr_t addr, int64_t count, CTask *mem_task)
+static char *SrcEdLinkBuf(uintptr_t addr,int64_t count,CTask *mem_task,
+                          const CFunSegMatch *match)
 {
   char *file=nullptr;
   int64_t line=-1;
-  SrcLocation(addr,count,&line,&file,nullptr);
+  SrcLocation(addr,count,&line,&file,nullptr,match);
   if (!file)
     return nullptr;
   const uint64_t args[]{reinterpret_cast<uintptr_t>(file),
@@ -471,6 +512,39 @@ extern "C" char *SrcEdLink(uintptr_t addr, int64_t count, CTask *mem_task)
   auto *copy=SourceString(link,mem_task);
   Free(link);
   return copy;
+}
+
+extern "C" char *SrcEdLink(uintptr_t addr,int64_t count,CTask *mem_task)
+{
+  return SrcEdLinkBuf(addr,count,mem_task,nullptr);
+}
+
+// Ui prints two %24tp fields. Share the table walk within one instruction,
+// but still consult and update the live cache in the original print order.
+extern "C" char *FunSegColumnsCpp(uintptr_t addr,uintptr_t next,CFunSegColumns &cols,
+                                 char *buf,size_t size)
+{
+  CFunSegMatch pair[]{{addr},{next}};
+  if (ChkCodePtr(addr) && ChkCodePtr(next))
+    FunSegScan(pair);
+  else
+    for (auto &m:pair)
+      m.symbol=FunSegFind(m.addr,m.offset);
+
+  char *link=nullptr;
+  if (!IsRawCpp())
+    if (auto *src=SrcEdLinkBuf(addr,1,nullptr,pair)) {
+      char text[256];
+      auto *name=StrPrintFunSegMatch(text,sizeof(text),addr,0,0,pair);
+      const uint64_t args[]{reinterpret_cast<uintptr_t>(name),reinterpret_cast<uintptr_t>(src)};
+      link=StrPrintBuf(buf,size,"$LK,\"%s\",A=\"%s\"$",2,args);
+      if (name!=text)
+        Free(name);
+      Free(src);
+    }
+  StrPrintFunSegMatch(cols.first,sizeof(cols.first),addr,24,PRTF_TRUNCATE,pair);
+  StrPrintFunSegMatch(cols.second,sizeof(cols.second),next,24,PRTF_TRUNCATE,pair+1);
+  return link;
 }
 
 extern "C" uint64_t PutSrcLinkCpp(uintptr_t addr, int64_t count, char *buf)

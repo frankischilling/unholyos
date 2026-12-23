@@ -186,6 +186,7 @@
       KERNEL_EXPORT("IsDbgModeCpp", reinterpret_cast<uintptr_t>(IsDbgModeCpp))
       KERNEL_EXPORT("DefineSubCpp", reinterpret_cast<uintptr_t>(DefineSubCpp))
       KERNEL_EXPORT("SrcEdLink", reinterpret_cast<uintptr_t>(SrcEdLink))
+      KERNEL_EXPORT("FunSegColumnsCpp", reinterpret_cast<uintptr_t>(FunSegColumnsCpp))
       KERNEL_EXPORT("LinkedLstDelCpp",
        reinterpret_cast<uintptr_t>(LinkedLstDelCpp))
       KERNEL_EXPORT("QueDelCpp", reinterpret_cast<uintptr_t>(QueDelCpp))
