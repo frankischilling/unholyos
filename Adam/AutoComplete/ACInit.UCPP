@@ -13,14 +13,15 @@ void ACDInit()
                FileFindCpp(ACD_DEF_FILENAME_Z,nullptr,0);
 }
 
-extern "C" void ACDWordsLoadCpp()
+static void ACDWordsLoad(uint64_t &error)
 {
+  error=0;
   acd.num_words=0;
   auto *table=ac.hash_table;
   if (!table)
     return;
   size_t size;
-  auto *data=FileReadCpp(ACD_WORD_FILENAME,&size,nullptr);
+  auto *data=FileReadCheckedCpp(ACD_WORD_FILENAME,&size,nullptr,error);
   if (!data)
     return;
   auto *heap=adam_task->data_heap;
@@ -63,6 +64,14 @@ extern "C" void ACDWordsLoadCpp()
     }
     in+=2;
   }
+}
+
+extern "C" void ACDWordsLoadCpp()
+{
+  uint64_t error;
+  ACDWordsLoad(error);
+  if (error)
+    RaiseHolyC(error);
 }
 
 // Keep the public 2048-bucket table and its insertion order. The scan's
@@ -204,13 +213,14 @@ static int64_t ACDDefBlocks()
 
 extern "C" void ACInitCpp(const char *mask)
 {
+  // ACInit.HC resolves the device before changing the active dictionary.
+  auto *bd=Let2BlkDevCpp(0,true);
   __atomic_fetch_and(&SYS_RUN_LEVEL,~RLF_AUTO_COMPLETE,__ATOMIC_RELEASE);
   AutoCompleteCpp(false);
   while (__atomic_fetch_or(&ac.flags, ACF_INIT_IN_PROGRESS, __ATOMIC_ACQUIRE) &
          ACF_INIT_IN_PROGRESS)
     _YIELD();
-  if (auto *bd = DrvIsWritableCpp(0, false);
-      bd && FileFindCpp(ACD_DEF_FILENAME_Z, nullptr, FUF_JUST_FILES) &&
+  if (DrvIsWritableCpp(0,false) && FileFindCpp(ACD_DEF_FILENAME_Z, nullptr, FUF_JUST_FILES) &&
       !FileFindCpp(ACD_DEF_FILENAME, nullptr, FUF_JUST_FILES)) {
     CTask *task = nullptr;
     int64_t task_num = 0;
@@ -248,13 +258,16 @@ extern "C" void ACInitCpp(const char *mask)
   ac.partial_len = ac.num_fillins = 0;
   Free(ac.cur_word);
   ac.cur_word = nullptr;
+  uint64_t error=0;
   if (ac.hash_table) {
     if (mask)
       ACMainFileLstTraverseCpp(mask);
-    ACDWordsLoadCpp();
+    ACDWordsLoad(error);
   }
   const bool ready=ac.hash_table!=nullptr;
   __atomic_fetch_and(&ac.flags, ~ACF_INIT_IN_PROGRESS, __ATOMIC_RELEASE);
+  if (error)
+    RaiseHolyC(error);
   if (ready)
     __atomic_fetch_or(&SYS_RUN_LEVEL,RLF_AUTO_COMPLETE,__ATOMIC_RELEASE);
   AutoCompleteCpp(true);

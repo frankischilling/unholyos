@@ -193,6 +193,7 @@ extern "C" bool EdCpp(const char *link_st, int64_t edf_dof_flags)
   const int64_t type=EdLinkCvtPaths(link_st,&filename,&needle_str,&num,
                                    edf_dof_flags,&edit_name);
   bool res = false;
+  uint64_t error=0;
   if ((type == LK_DEF || type == LK_HELP_INDEX) && filename) {
     res = !(edf_dof_flags & EDF_WAS_WRITE);
     if (!(edf_dof_flags & EDF_BAIL)) {
@@ -200,12 +201,13 @@ extern "C" bool EdCpp(const char *link_st, int64_t edf_dof_flags)
       if (doc) {
         if (type == LK_DEF) {
           doc->desc = 0x0066654474636944; // DictDef
-          ACDDefsPutCpp(doc, filename, num);
+          error=ACDDefsPutChecked(doc,filename,num);
         } else {
           doc->desc = 0x78646E49706C6548; // HelpIndx
           DocHelpIdxCpp(doc, filename);
         }
-        DocEdCpp(doc, 0);
+        if (!error)
+          DocEdCpp(doc,0);
         DocDelCpp(doc);
       } else {
         res = false;
@@ -223,6 +225,8 @@ extern "C" bool EdCpp(const char *link_st, int64_t edf_dof_flags)
   Free(edit_name);
   Free(filename);
   Free(needle_str);
+  if (error)
+    RaiseHolyC(error);
   return res;
 }
 

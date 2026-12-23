@@ -33,6 +33,7 @@ extern "C" void ACDWordsLoadCpp();
 extern "C" uint8_t *ACDWordPtAtCpp(const char *word);
 extern "C" char *ACDDefGetCpp(const char *word, int64_t def_num);
 extern "C" uint8_t *ACDDefsGetCpp(const char *word);
+uint64_t ACDDefsPutChecked(CDoc *doc,const char *word,int64_t num);
 extern "C" void ACDDefsPutCpp(CDoc *doc, const char *word, int64_t num);
 uint8_t *ACDWordNext(uint8_t *record);
 extern "C" void ACDFillin(int64_t n);

@@ -67,6 +67,7 @@ static void VerifyDictionaryMarker(CCharacterGraphicsTest &test)
   }
   result("AC spelling F ");
   result("AC reload FF ");
+  result("AC drive 1FFF ");
 }
 
 static void VerifyAutoCompleteReset(CCharacterGraphicsTest &test)
