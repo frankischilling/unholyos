@@ -5276,7 +5276,12 @@ As in `Kernel/BlkDev/FileSysFAT.HC`, the free-space scan requires all
 first cluster and length. The release path checks the chain for cycles
 and overlap with the root directory, keeping one sector at a time under
 the drive lock. Only a fragmented chain needs a second walk to save the
-cluster numbers for rollback.
+cluster numbers for rollback. For a replacement, `FAT32ChainSafe` records
+the cluster count and whether the links are consecutive. The release
+uses those results while the caller holds the drive lock. Closing a stream
+uses the same walk to check its byte length against the chain. No result
+survives a change to the FAT. Deletion rechecks the chain if it printed
+the file name, since an output callback can run during the print.
 
 Terry A. Davis's `FileSysFAT.HC::FAT32MkDir` estimates directory space
 by shifting the requested count plus two by `FAT32_ENTRIES_BITS`.
@@ -7581,9 +7586,12 @@ so a failed format can restore the original file.
 
 [Fat32ReplaceProbe.HC](../Linux/Fixtures/Fat32ReplaceProbe.HC) compares
 directory bytes and both FAT copies after a move between nonadjacent
-directory clusters. `FAT32 replacement FFFFFFF DONE` also checks the
+directory clusters. `FAT32 replacement FFFFFFF 1F DONE` also checks the
 cluster number, block limits and contents before and after `wc`, `w+c`
-and a seven-byte whole-file replacement.
+and a seven-byte whole-file replacement. In a subdirectory the test
+frees two nonadjacent clusters while leaving an intervening allocation
+live. It then replaces a 150-cluster file with one sector and checks all
+150 original links and the replacement in both FAT copies.
 
 The native implementation rejects malformed geometry and invalid cluster
 links, protects the root and overlapping or shared chains, and refuses

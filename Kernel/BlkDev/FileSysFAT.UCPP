@@ -483,20 +483,33 @@ uint64_t FAT32ProtectedAlloc(CDrv &dv,uint32_t tail,uint64_t count,bool contiguo
   return error?error:0x767244;
 }
 
-static bool FAT32FreeClus(CDrv &dv,uint32_t c)
+// Valid only while the caller owns the drive and the FAT is unchanged.
+struct CFAT32CheckedChain
+{
+  uint64_t count=0;
+  bool linear=true;
+};
+
+static bool FAT32ChainSafe(const CDrv &dv,uint64_t c,uint32_t parent,CFAT32CheckedChain &chain)
+{
+  chain={};
+  if (!c || c>=FAT32_EOC) return true;
+  uint32_t tail,dir_tail;
+  uint64_t count;
+  if (!FAT32ChainLength(dv,c,chain.count,&tail,0,false,&chain.linear) ||
+      !FAT32ChainTail(dv,dv.root_clus,dir_tail,count) || !dir_tail || tail==dir_tail)
+    return false;
+  return parent==dv.root_clus ||
+         (FAT32ChainTail(dv,parent,dir_tail,count) && dir_tail && tail!=dir_tail);
+}
+
+static bool FAT32ReleaseChain(CDrv &dv,uint32_t c,const CFAT32CheckedChain &checked)
 {
   if (dv.fat_blk_dirty&1) return false;
-  if (!c || c>=FAT32_EOC)
-    return true;
-  uint64_t count,root_count;
-  uint32_t tail,root_tail;
-  bool linear=true;
-  if (!FAT32ChainLength(dv,c,count,&tail,0,false,&linear) ||
-      !FAT32ChainTail(dv,dv.root_clus,root_tail,root_count) ||
-      !root_tail || tail==root_tail)
-    return false;
+  const auto count=checked.count;
+  if (!count) return true;
   CFAT32Chain chain{c,nullptr};
-  if (!linear) {
+  if (!checked.linear) {
     chain.list=reinterpret_cast<uint32_t *>(
         MAlloc(count*sizeof(uint32_t),CurrentTask()->data_heap));
     if (!chain.list)
@@ -527,6 +540,13 @@ static bool FAT32FreeClus(CDrv &dv,uint32_t c)
   }
   Free(chain.list);
   return okay;
+}
+
+static bool FAT32FreeClus(CDrv &dv,uint32_t c)
+{
+  CFAT32CheckedChain checked;
+  return !(dv.fat_blk_dirty&1) && FAT32ChainSafe(dv,c,dv.root_clus,checked) &&
+         FAT32ReleaseChain(dv,c,checked);
 }
 
 // Let BlkWrite handle write protection and its override. Both success
@@ -1311,17 +1331,6 @@ static bool FAT32DirNew(CDrv &dv,uint32_t dir,const CRedSeaDirEntry &entry,
   return false;
 }
 
-static bool FAT32ChainSafe(const CDrv &dv,uint32_t c,uint32_t parent)
-{
-  if (!c || c>=FAT32_EOC) return true;
-  uint32_t tail,parent_tail,root_tail;
-  uint64_t count;
-  return FAT32ChainTail(dv,c,tail,count) &&
-         FAT32ChainTail(dv,parent,parent_tail,count) &&
-         FAT32ChainTail(dv,dv.root_clus,root_tail,count) &&
-         parent_tail && root_tail && tail!=parent_tail && tail!=root_tail;
-}
-
 static bool FAT32RemoveEntry(CDrv &dv,const CFATDirPos &pos);
 
 static uint64_t FAT32ReplacementGap(const CFATDirPos &pos,unsigned count)
@@ -1543,11 +1552,13 @@ static uint32_t FAT32MkDirAt(CDrv &dv,uint32_t dir,const char *name,int64_t entr
   return 0;
 }
 
-static bool FAT32DeleteOld(CDrv &dv,const CRedSeaDirEntry &old,CFATDirPos &pos)
+static bool FAT32DeleteOld(CDrv &dv,uint32_t dir,const CRedSeaDirEntry &old,CFATDirPos &pos)
 {
   // FileSysFAT.HC and DskCFile.HC release the name and chain before
   // ClusAlloc searches for space. A contiguous file can reuse its extent.
-  if (!FAT32RemoveEntry(dv,pos) || !FAT32FreeClus(dv,old.clus)) return false;
+  CFAT32CheckedChain checked;
+  if ((old.attr&RS_ATTR_DIR) || !FAT32ChainSafe(dv,old.clus,dir,checked) ||
+      !FAT32RemoveEntry(dv,pos) || !FAT32ReleaseChain(dv,old.clus,checked)) return false;
   for (unsigned i=0;i<3;i++)
     pos.gap[i]=FAT32ReplacementGap(pos,i+1);
   return true;
@@ -1585,8 +1596,7 @@ static uint64_t FAT32Write(CDrv &dv,const char *path,const uint8_t *data,
       continue;
     }
     // TempleOS treats the file's read-only bit as metadata, not as a write lock.
-    if (exists && ((old.attr&RS_ATTR_DIR) || !FAT32ChainSafe(dv,old.clus,dir) ||
-                   !FAT32DeleteOld(dv,old,space.pos))) return 0;
+    if (exists && !FAT32DeleteOld(dv,dir,old,space.pos)) return 0;
     uint64_t clus_size=dv.spc*BLK_SIZE,count=(size+clus_size-1)/clus_size;
     uint32_t c=count?FAT32AllocClus(dv,0,count,attr&RS_ATTR_CONTIGUOUS):0x0FFFFFFF;
     if (!c) return 0;
@@ -1658,9 +1668,12 @@ bool FAT32StreamPrepare(CFile &f,const char *path,int64_t cnt,bool image)
   CRedSeaDirEntry old{},entry{};
   CFATDirSpace space;
   bool exists=FAT32FindPos(dv,dir,name,old,&space,0);
-  if (exists && ((old.attr&RS_ATTR_DIR) || !FAT32ChainSafe(dv,old.clus,dir)))
-    return false;
-  if (exists && !image && !FAT32DeleteOld(dv,old,space.pos)) return false;
+  if (exists) {
+    if (image) {
+      CFAT32CheckedChain checked;
+      if ((old.attr&RS_ATTR_DIR) || !FAT32ChainSafe(dv,old.clus,dir,checked)) return false;
+    } else if (!FAT32DeleteOld(dv,dir,old,space.pos)) return false;
+  }
   MemCpy(entry.name,name,StrLen(name)+1);
   if (cnt>0) {
     uint64_t count=(uint64_t(cnt)+dv.spc-1)/dv.spc;
@@ -1692,15 +1705,14 @@ bool FAT32StreamCommit(CFile &f,const char *path)
   CDiskLock lock(dv);
   uint64_t dir;
   const char *name;
+  CFAT32CheckedChain checked;
   if (!FAT32StreamDir(dv,path,dir,name) ||
       StrCmpCpp(reinterpret_cast<const uint8_t *>(name),
                 reinterpret_cast<const uint8_t *>(f.de.name)) ||
-      !FAT32ChainSafe(dv,f.de.clus,dir)) return false;
+      !FAT32ChainSafe(dv,f.de.clus,dir,checked)) return false;
   CRedSeaDirEntry entry,old{};
   MemCpy(&entry,&f.de.attr,sizeof(entry));
-  uint64_t count=0;
-  if (entry.size && (!FAT32ChainLength(dv,entry.clus,count) ||
-                      entry.size>count*dv.spc*BLK_SIZE)) return false;
+  if (entry.size>checked.count*dv.spc*BLK_SIZE) return false;
   CFATDirSpace space;
   bool exists=FAT32FindPos(dv,dir,name,old,&space,0);
   if (f.flags&FF_NEW_FILE)
@@ -1900,7 +1912,8 @@ int64_t FAT32FilesDel(CDrv &dv,const char *cur_dir,const char *mask,uint64_t fla
     bool is_dir=de.attr&RS_ATTR_DIR;
     if (de.name[0]=='.' || (!del_dir && is_dir) ||
         !FilesFindMatch(de.name,mask,flags)) return 0;
-    if (!protect && !FAT32ChainSafe(dv,de.clus,dir)) return 0;
+    CFAT32CheckedChain checked;
+    if (!protect && !FAT32ChainSafe(dv,de.clus,dir,checked)) return 0;
     if (print_msg) {
       uint64_t arg=reinterpret_cast<uintptr_t>(de.name);
       PrintCpp("Del %s\n",1,&arg);
@@ -1910,7 +1923,9 @@ int64_t FAT32FilesDel(CDrv &dv,const char *cur_dir,const char *mask,uint64_t fla
       return -1;
     }
     // Like RedSeaFilesDel, release just this chain. DelTree visits children first.
-    if (!FAT32RemoveEntry(dv,pos) || !FAT32FreeClus(dv,de.clus)) return -1;
+    // Printing can run a task's output callback. Recheck after it returns.
+    if (print_msg && !FAT32ChainSafe(dv,de.clus,dir,checked)) return -1;
+    if (!FAT32RemoveEntry(dv,pos) || !FAT32ReleaseChain(dv,de.clus,checked)) return -1;
     if (!is_dir) res++;
     return 0;
   },size);
