@@ -61,7 +61,9 @@
       KERNEL_EXPORT("F64PowerBits",
        reinterpret_cast<uintptr_t>(F64PowerBits))
       KERNEL_EXPORT("FileNameAbs", reinterpret_cast<uintptr_t>(FileNameAbs))
+      KERNEL_EXPORT("FileNameAbsChecked", reinterpret_cast<uintptr_t>(FileNameAbsChecked))
       KERNEL_EXPORT("FileReadCpp", reinterpret_cast<uintptr_t>(FileReadCpp))
+      KERNEL_EXPORT("FileReadCheckedCpp", reinterpret_cast<uintptr_t>(FileReadCheckedCpp))
       KERNEL_EXPORT("FileWriteCpp",
        reinterpret_cast<uintptr_t>(FileWriteCpp))
       KERNEL_EXPORT("FileUtilityFlags", reinterpret_cast<uintptr_t>(FileUtilityFlags))

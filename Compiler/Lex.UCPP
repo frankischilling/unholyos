@@ -224,9 +224,10 @@ CCmpCtrl *CmpCtrlNew(const char *buf,int64_t flags,char *filename,
 
 extern "C" CCmpCtrl *CmpCtrlNewCpp(const char *buf,int64_t flags,const char *filename)
 {
-  auto *name=filename ? FileNameAbs(filename,*CurrentTask()) : nullptr;
-  if (filename && !name)
-    RaiseHolyC(OUT_MEM);
+  uint64_t error=0;
+  auto *name=filename ? FileNameAbsChecked(filename,*CurrentTask(),0,error) : nullptr;
+  if (error)
+    RaiseHolyC(error);
   auto *cc=CmpCtrlNew(buf,flags,name);
   if (!cc)
     RaiseHolyC(OUT_MEM);
@@ -273,13 +274,17 @@ extern "C" CDoc *LexDocLoadCpp(CDoc *doc,uint8_t *src,size_t size)
   return doc;
 }
 
-static CDoc *LexDocReadCpp(const char *filename,uint64_t flags)
+static CDoc *LexDocReadCpp(const char *filename,uint64_t flags,uint64_t &error)
 {
   auto *doc=LexDocNewCpp(filename,flags);
   if (!doc)
     return nullptr;
   size_t size=0;
-  auto *src=FileReadCpp(filename,&size,nullptr);
+  auto *src=FileReadCheckedCpp(filename,&size,nullptr,error);
+  if (error) {
+    DocDelCpp(doc);
+    return nullptr;
+  }
   return LexDocLoadCpp(doc,src,size);
 }
 
@@ -1109,24 +1114,36 @@ static int64_t LexIfToken(int64_t keyword)
 
 static char *LexFileName(const char *file, const char *ext)
 {
-  auto *extended = ExtDftCpp(file, ext);
-  auto *abs = extended ? FileNameAbs(extended, *CurrentTask()) : nullptr;
+  uint64_t error=0;
+  auto *extended=ExtDftCpp(file,ext);
+  auto *abs=extended ? FileNameAbsChecked(extended,*CurrentTask(),0,error) : nullptr;
   Free(extended);
+  if (error)
+    RaiseHolyC(error);
   return abs;
 }
 
 static bool LexIncludeFile(CCmpCtrl &cc, char *name)
 {
+  if (!name)
+    return false;
   if (auto *installed=DocSupplementalSource(name,true)) {
     Free(name);
     name=installed;
   }
+  uint64_t error=0;
   if (!(SYS_RUN_LEVEL & RLF_DOC)) {
-    auto *src = name ? FileReadCpp(name, nullptr, nullptr) : nullptr;
+    auto *src=FileReadCheckedCpp(name,nullptr,nullptr,error);
+    if (error) {
+      Free(name);
+      RaiseHolyC(error);
+    }
     return LexIncludeStr(cc, name, reinterpret_cast<char *>(src), 0);
   }
-  auto *doc = name ? LexDocReadCpp(name,DOCF_DBL_DOLLARS) : nullptr;
+  auto *doc=LexDocReadCpp(name,DOCF_DBL_DOLLARS,error);
   Free(name);
+  if (error)
+    RaiseHolyC(error);
   if (!doc)
     return false;
   if (LexAttachDoc(cc,*doc)) {
@@ -1155,15 +1172,17 @@ static bool LexHelpFile(CCmpCtrl &cc)
 {
   if (!cc.htc.glbl_hash_table)
     return false;
+  // FileNameAbs can throw before the new help entry has an owner.
+  auto *name=LexFileName(cc.cur_str,"DD.Z");
+  if (!name)
+    return false;
   auto *entry = reinterpret_cast<CHashSrcSym *>(
       CAlloc(sizeof(CHashSrcSym), CurrentTask()->data_heap));
-  if (!entry)
-    return false;
-  entry->hash.str = LexFileName(cc.cur_str, "DD.Z");
-  if (!entry->hash.str) {
-    Free(entry);
+  if (!entry) {
+    Free(name);
     return false;
   }
+  entry->hash.str=name;
   entry->hash.type = HTT_HELP_FILE | HTF_PUBLIC;
   HashSrcFileSetCpp(&cc, entry, 0);
   HashAdd(&entry->hash, cc.htc.glbl_hash_table);

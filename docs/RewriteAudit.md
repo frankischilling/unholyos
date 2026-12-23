@@ -607,6 +607,12 @@ Linux/make_tosz
   source and loaded code. The native terminal and startup loader use
   the same statement parser. Adam tracks standalone assembly and
   retained statements so it can free them if a later include fails.
+- [LexPathProbe.HC](../Linux/Fixtures/LexPathProbe.HC) checks
+  `Compiler/Lex.HC` and `CMain.HC`. A bad current drive raises `Drv` before
+  `FileNameAbs` can report a bad format. `CmpCtrlNew`, `ExePutS`, `#include`
+  and `#help_file` preserve both errors. A doubled percent can survive
+  the first pass and cause `StrPrint` when `FileRead` resolves the include
+  again. The native lexer releases its temporary document before throwing.
 - `Compiler/AsmInit.UCPP` and `CInit.UCPP` expose `AsmPrsInsFlags`,
   `AsmHashLoad`, `CmpLoadDefines` and `CmpFillTables` to HolyC.
   [AsmInitProbe.HC](../Linux/Fixtures/AsmInitProbe.HC) builds a custom

@@ -815,6 +815,7 @@ import native UnusedStkCpp __unholyos_sysv.UnusedStkCpp
 import native ExtChgCpp __unholyos_sysv.ExtChgCpp
 import native ExtDftCpp __unholyos_sysv.ExtDftCpp
 import native FileReadCpp __unholyos_sysv.FileReadCpp
+import native FileReadCheckedCpp __unholyos_sysv.FileReadCheckedCpp
 import native FileWriteCpp __unholyos_sysv.FileWriteCpp
 import native FixSetCpp __unholyos_sysv.FixSetCpp
 import native GetStrCpp __unholyos_sysv.GetStrCpp
@@ -888,6 +889,7 @@ import native ExeCmdLineRetainedCpp __unholyos_sysv.ExeCmdLineRetainedCpp
 import holyc ExeCmdLineHC ExeCmdLine
 import native _Z10HashRemoveP5CHashP10CHashTable __unholyos_sysv.HashRemove
 import native _Z11FileNameAbsPKcRK5CTaskm __unholyos_sysv.FileNameAbs
+import native _Z18FileNameAbsCheckedPKcRK5CTaskmRm __unholyos_sysv.FileNameAbsChecked
 import native _Z12HashTableNewmP9CHeapCtrl __unholyos_sysv.HashTableNew
 import native HashTableNewCpp __unholyos_sysv.HashTableNewCpp
 import native _Z12RethrowHolyCv __unholyos_sysv.RethrowHolyC

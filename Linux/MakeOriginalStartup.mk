@@ -147,11 +147,12 @@ $(ORIGINAL_DRIVES_ISO): PROJECT_CFG := Linux/Fixtures/KernelProjectRAMCfg.HC
 $(ORIGINAL_PROJECT_ISO) $(ORIGINAL_DRIVES_ISO): $(TEST_KERNEL) $(LOADER) $(ISO_TOOL) $(TEMPLEOS_REFERENCE_ISO) \
 		$(STARTUP_DOC) $(COMPILER_MODULE) $(COMPILER_RESOURCE) $(ADAM_STARTUP_SOURCES) \
 		$(ADAM_STARTUP_DOCS) $(GOD_VOCAB) Adam/MakeAdam.mk Linux/MakeBootMedia.mk \
-		Linux/Fixtures/KernelProjectProbe.HC Linux/Fixtures/ProbeKernelProject.LST \
+		Linux/Fixtures/KernelProjectProbe.HC Linux/Fixtures/ProbeKernelProject.LST $(PROBE_SOURCES) \
 		$(addprefix $(TEMPLEOS_STARTUP_ROOT)/,$(ORIGINAL_PROJECT_FILES)) Linux/MakeOriginalStartup.mk
 	$(ISO_TOOL) $(LOADER) $< $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) \
 		--dir Home --file-at Stock.ISO.C "$(TEMPLEOS_REFERENCE_ISO)" \
 		--file Linux/Fixtures/KernelProjectProbe.HC --file-at KernelProjectCfg.HC $(PROJECT_CFG) \
+		--file-at Linux/ProbeSources.BIN $(PROBE_SOURCES) \
 		--file-at Linux/ProbeFiles.LST Linux/Fixtures/ProbeKernelProject.LST \
 		$(foreach path,$(ORIGINAL_PROJECT_FILES),--file-at Reference/$(path) "$(TEMPLEOS_STARTUP_ROOT)/$(path)")
 
