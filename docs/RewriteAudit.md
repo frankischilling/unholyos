@@ -590,6 +590,15 @@ Linux/make_tosz
   288 expressions. `OptFlowProbe.HC` checks conversions, bit scans, frame
   offsets, assignments, segment loads and branches, then runs one frame
   expression through passes 1 to 6.
+  [FloatOrderProbe.HC](../Linux/Fixtures/FloatOrderProbe.HC) checks the
+  unordered results of Terry A. Davis's `Compiler/Templates.HC` and
+  `Compiler/OptPass012.HC`. With a NaN, an ordinary comparison value
+  sets both `<` and `>`. A folded condition uses that value. A branch
+  comparing two F64 parameters takes `>` and `>=` in this fixture.
+  `ICFCmpAndBranch` uses its own operand order and branch conditions.
+  Equality compares the 64-bit encodings, including the sign of zero.
+  The backend suite runs the same source through the linked JIT and AOT
+  compiler and checks the indexed emitter separately.
 - `OptPass3` accepts linked operand trees and fills the caller's
   `COptReg` array. `OptRegsProbe.HC` checks frame accesses, escaping
   addresses, register pressure, diagnostics, branch folds and goto

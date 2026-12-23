@@ -202,8 +202,38 @@ void FloatProbe()
         "floating intrinsics retain rounding and exceptional cases");
   p.FloatValue(rounded,0x1.0000008p0,"literal addition uses the compiler x87 precision");
   p.Value(inexact,0x3FD5555555555555,"literal division rounds at compile time");
-  Check(p.code[divzero].code==IC_DIV && p.code[nan].code==IC_LESS,
-        "exceptional operations stay executable");
+  Check(p.code[divzero].code==IC_DIV,"division by zero stays executable");
+  p.Value(nan,1,"the LESS template returns carry for an unordered pair");
+}
+
+void FloatRelationProbe()
+{
+  // Rank the ordered inputs by hand. Both zeros have rank zero.
+  struct Input { uint64_t bits; int rank; };
+  constexpr Input inputs[]{
+    {0xFFF0000000000000,-3},{0xBFF0000000000000,-2},{0x8000000000000001,-1},
+    {0x8000000000000000,0},{0,0},{1,1},{0x3FF0000000000000,2},
+    {0x7FF0000000000000,3},{0x7FF8000000000023,4},{0xFFF0000000000001,4}};
+  for (auto a:inputs)
+    for (auto b:inputs) {
+      CProbe p;
+      const auto x=p.Add(IC_IMM_F64,RT_F64,NO_IC,NO_IC,a.bits);
+      const auto y=p.Add(IC_IMM_F64,RT_F64,NO_IC,NO_IC,b.bits);
+      const bool unordered=a.rank==4 || b.rank==4;
+      const auto lt=p.Add(IC_LESS,RT_I64,x,y);
+      const auto gt=p.Add(IC_GREATER,RT_I64,x,y);
+      const auto le=p.Add(IC_LESS_EQU,RT_I64,x,y);
+      const auto ge=p.Add(IC_GREATER_EQU,RT_I64,x,y);
+      const auto eq=p.Add(IC_EQU_EQU,RT_I64,x,y);
+      const auto ne=p.Add(IC_NOT_EQU,RT_I64,x,y);
+      p.Run();
+      p.Value(lt,unordered || a.rank<b.rank,"F64 less");
+      p.Value(gt,unordered || a.rank>b.rank,"F64 greater");
+      p.Value(le,!unordered && a.rank<=b.rank,"F64 less or equal");
+      p.Value(ge,!unordered && a.rank>=b.rank,"F64 greater or equal");
+      p.Value(eq,a.bits==b.bits,"F64 equal encodings");
+      p.Value(ne,a.bits!=b.bits,"F64 different encodings");
+    }
 }
 
 void FloatChainProbe()
@@ -434,6 +464,7 @@ int main()
   try {
     IntegerProbe();
     FloatProbe();
+    FloatRelationProbe();
     FloatPrecisionProbe();
     FloatChainProbe();
     SegmentProbe();
