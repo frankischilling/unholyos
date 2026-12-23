@@ -262,6 +262,19 @@ static void VerifyISO1Find(CCharacterGraphicsTest &test,bool reference)
   if (reference)
     out<<ReadText("Linux/Fixtures/DocLinkSources/Kernel/BlkDev/FileSysISO.HC")<<'\n';
   out<<ReadText("Linux/Fixtures/ISO1FindProbe.HC");
+  if (reference) {
+    // The stock boot project omits DskISO9660.HC. Load its original
+    // record and path routines without the separate image writer.
+    const auto src=ReadText("Linux/Fixtures/DocLinkSources/Adam/Opt/Boot/DskISO9660.HC");
+    const auto record=src.find("class CCDVDUserData"),end=src.find("I64 DVDFileCreate2(");
+    const auto begin=src.find("I64 DVDTableLen("),writer=src.find("public I64 ISO9660ISO(");
+    Check(record<end && end<begin && begin<writer && writer!=src.npos,
+          "Cannot locate the original ISO path routines");
+    out<<"\nclass CISO1PathEntry {U8 name_len,ext_attr_len; U32 blk; "
+          "U16 parent_entry_num; U8 name,pad;};\n"
+       <<src.substr(record,end-record)<<src.substr(begin,writer-begin);
+  }
+  out<<'\n'<<ReadText("Linux/Fixtures/ISOPathTableProbe.HC");
   if (reference)
     out<<'\n'<<ReadText("Linux/Fixtures/ISO1StreamRef.HC")<<'\n'
        <<ReadText("Linux/Fixtures/DocLinkSources/Kernel/BlkDev/DskCFile.HC");
@@ -273,6 +286,7 @@ static void VerifyISO1Find(CCharacterGraphicsTest &test,bool reference)
   test.wait_text("ISO read 1FF DONE");
   if (!reference)
     test.wait_text("ISO tree F DONE");
+  test.wait_text("ISO tables FFFF DONE");
   test.wait_text("ISO stream 3FF DONE");
   if (!reference) {
     test.wait_text("File System Not Supported");

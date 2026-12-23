@@ -4,6 +4,7 @@
 #include "../Kernel/KernelB.UHPP"
 #include "../Adam/DolDoc/DolDoc.UHPP"
 #include "../Adam/DolDoc/DocWidgetWiz.UHPP"
+#include "../Adam/Opt/Boot/DskISO9660.UHPP"
 #include "../Adam/Opt/Utils/Find.UHPP"
 #include "CompilerA.UHPP"
 #include "CompilerB.UHPP"
@@ -1308,8 +1309,10 @@ static bool CmpDirData(CHashTable *table)
   auto *pal32 = CmpKernelClass(table, "CPalindromeU32", sizeof(CPalindromeU32));
   auto *iso_entry = CmpKernelClass(table, "CISODirEntry", sizeof(CISODirEntry));
   auto *iso_desc = CmpKernelClass(table, "CISOPriDesc", sizeof(CISOPriDesc));
+  auto *path=CmpKernelClass(table,"CISO1PathEntry",sizeof(CISO1PathEntry),false);
+  auto *dvd=CmpKernelClass(table,"CCDVDUserData",sizeof(CCDVDUserData),false);
   if (!cache || !free_lst || !arc || !prt || !mbr || !ata_rep ||
-      !pal16 || !pal32 || !iso_entry || !iso_desc)
+      !pal16 || !pal32 || !iso_entry || !iso_desc || !path || !dvd)
     return false;
   if (!entry || !context || !drive || !fis || !bd || !file || !glbls)
     return false;
@@ -1328,6 +1331,15 @@ static bool CmpDirData(CHashTable *table)
       {"big", pal16, u16, offsetof(CPalindromeU16, big)},
       {"little", pal32, u32, offsetof(CPalindromeU32, little)},
       {"big", pal32, u32, offsetof(CPalindromeU32, big)},
+      {"name_len",path,u8,offsetof(CISO1PathEntry,name_len)},
+      {"ext_attr_len",path,u8,offsetof(CISO1PathEntry,ext_attr_len)},
+      {"blk",path,u32,offsetof(CISO1PathEntry,blk)},
+      {"parent_entry_num",path,u16,offsetof(CISO1PathEntry,parent_entry_num)},
+      {"name",path,u8,offsetof(CISO1PathEntry,name)},
+      {"loc",dvd,i64,offsetof(CCDVDUserData,loc)},
+      {"path_entry_num",dvd,i64,offsetof(CCDVDUserData,path_entry_num)},
+      {"short_dir_blks",dvd,i64,offsetof(CCDVDUserData,short_dir_blks)},
+      {"long_dir_blks",dvd,i64,offsetof(CCDVDUserData,long_dir_blks)},
       {"pad", iso_entry, u8, offsetof(CISODirEntry, pad0), sizeof(CISODirEntry::pad0)},
       {"loc", iso_entry, pal32, offsetof(CISODirEntry, loc)},
       {"pad", iso_entry, u8, offsetof(CISODirEntry, pad1), sizeof(CISODirEntry::pad1)},

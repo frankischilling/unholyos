@@ -1574,6 +1574,7 @@ private:
                 FunctionBinding(name,fun,FileManagerHeaders::functions,
                                 "FL:::/Doc/Source/Adam/ABlkDev/",fm_symbols) ||
                 FunctionBinding(name,fun,DiskHeaders::images,"FL:::/Adam/Opt/Boot/",disk_symbols) ||
+                FunctionBinding(name,fun,DiskHeaders::iso_paths,"FL:::/Doc/Source/Adam/Opt/Boot/",disk_symbols) ||
                 FunctionBinding(name,fun,DiskHeaders::reports,"FL:::/Adam/Opt/Utils/",disk_symbols) ||
                 FunctionBinding(name,fun,InputHeaders::desktop,InputHeaders::adam_root,input_symbols) ||
                 FunctionBinding(name,fun,InputHeaders::functions,"FL:::/Doc/Source/Kernel/",input_symbols) ||

@@ -215,6 +215,10 @@ constexpr JobHeaders::CBinding images[]{
     {"RedSeaISO9660","DskISORedSea.HC,48","File/CD DVD",FF_RET1,2,false},
     {"RedSeaISOPass1","DskISORedSea.HC,119","File/CD DVD",FF_RET1,1,false},
     {"RedSeaISO","DskISORedSea.HC,136","File/CD DVD",FF_RET1,3,true}};
+constexpr JobHeaders::CBinding iso_paths[]{
+    {"DVDTableLen","DskISO9660.HC.Z,224","File/CD DVD",FF_RET1,4,false},
+    {"DVDFillPathTable","DskISO9660.HC.Z,240","File/CD DVD",FF_RET1,8,false},
+    {"ISO9660ISO","DskISO9660.HC.Z,304","File/CD DVD",FF_RET1,4,true}};
 struct CUtilityDefine {const char *name,*source,*value;};
 constexpr CUtilityDefine utility_defines[]{
     {"DS_USE_FILE1","Diff.HC,3","0"},
@@ -238,7 +242,7 @@ constexpr CUtilityDefine utility_defines[]{
 };
 
 constexpr auto count=std::size(bindings)+std::size(paths)+std::size(commands)+
-                     std::size(utility_defines)+
+                     std::size(utility_defines)+std::size(iso_paths)+
                      std::size(reports)+std::size(checks)+std::size(images)+3; // CPlannedDrv and two defines
 
 inline void DiskDefine(CMonitor &vm,const std::array<uint64_t,11> &def,

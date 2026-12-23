@@ -38,6 +38,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
   constexpr std::string_view nonpublic[]{
       "CFind","CSndWaveCtrl","CSoundEffectFrame","CFileSND","CWho","CCPURep","CPlannedDrv",
       "CFMUncollapsedLst","CMacroTmp","CElTorito","CEdLineGoTo","CEdFileLink",
+      "CCDVDUserData","CISO1PathEntry",
       "CEdFileAnchorLink","CEdFileFindLink","CEdFileLineLink","CEdManPageLink","CEdAddrLink",
       "CEdPlaceAnchor","CEdBibleLink","CEdDefLink","CEdProject","CEdPageSetting1",
       "CEdPageSetting2","CEdText","CEdSong","CEdHtmlCode","CEdMacroMenu",
@@ -56,7 +57,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
   };
   constexpr size_t class_count=std::size(compiler_internal_types)+
                                std::size(nonpublic)+std::size(records)+164+2;
-  static_assert(class_count==253);
+  static_assert(class_count==255);
   std::map<std::string,uint32_t> expected;
   for (const auto &type:compiler_internal_types)
     expected.emplace(type.name,0x20);
@@ -268,6 +269,13 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
             Check(block[8] == 34, "Startup ISO directory entry has the wrong size");
           if (name == "CISOPriDesc")
             Check(block[8] == 2044, "Startup ISO volume descriptor has the wrong size");
+          if (name=="CISO1PathEntry")
+            Check(block[8]==10,"Startup ISO path record has the wrong size");
+          if (name=="CCDVDUserData")
+            Check(block[8]==32 && block[3] && ReadGuestName(vm,block[3])==
+                      "FL:::/Doc/Source/Adam/Opt/Boot/DskISO9660.HC.Z,3" &&
+                      block[4] && ReadGuestName(vm,block[4])=="File/CD DVD",
+                  "Invalid DVD directory data declaration");
           if (name == "CMemE820")
             Check(block[8] == 20, "Startup E820 record has the wrong size");
           if (name == "CDocEntryBase")
