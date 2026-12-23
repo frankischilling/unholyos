@@ -10954,9 +10954,16 @@ native import table. The kernel builds native export names with their
 shared namespace prefix during registration. The boot image still
 reserves the stock DVD loader address.
 
-`make test-doc-find` checks the saved renumbering and reindentation
-results and drives the Code Tools popup. Use `--doc-renum-asm-reference`
-with the stock DVD to run the same probe.
+`PopUpEdFmt` and `PopUpSpriteEd` pass the five `EF_` and fifteen
+`SPED_` action names to DolDoc. The sprite menu skips action 1, as in
+`Adam/Gr/SpriteEd.HC`. When a definition changes, the next popup uses
+its new value.
+
+`make test-doc-find` changes `EF_CMP_CHK` and `SPED_EXIT` temporarily,
+clicks Compile Check and Exit Sprite, then checks the return values
+and restored definitions. It also checks the saved renumbering and
+reindentation results. Use `--doc-renum-asm-reference` with the stock
+DVD to run the same probe.
 
 `DocTerm.UCPP` opens file links through the reference left-click
 callback. The terminal's right-click callback runs the file menu from
