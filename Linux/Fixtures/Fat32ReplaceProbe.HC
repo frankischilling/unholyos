@@ -175,6 +175,70 @@ I64 ReplaceExtent(CDrv *dv,U8 *buf,U8 *out)
   return bits;
 }
 
+// Use the two-sector clusters on the disposable MakeFAT32 volume.
+// Keep another allocation between two links and verify both FAT copies.
+I64 ReplaceLinks(CDrv *dv,U8 *buf,U8 *out)
+{
+  U0 (*release)(CDrv *,I64);
+  U8 *path="C:/SUB/RELINK.BIN",*wide="C:/SUB/WIDE.BIN.C";
+  I64 i,j,fat,start,gap,last,c,bits=0;
+  U32 *slots=out;
+  CDirEntry de;
+  CFile *f;
+  if (FileFind(path) || FileFind(wide)) return 0;
+  start=ClusAlloc(dv,0,1);
+  gap=ClusAlloc(dv,0,1);
+  last=ClusAlloc(dv,start,1);
+  if (ClusNumNext(dv,start)!=last || last==start+1) return 0;
+  MemSet(&de,0,sizeof(CDirEntry));
+  StrCpy(de.name,"RELINK.BIN");
+  de.clus=start;
+  de.size=4*BLK_SIZE;
+  DirNew(dv,"/SUB",&de,TRUE);
+  MemSet(buf,0x6A,2*BLK_SIZE);
+  f=FOpen(path,"w+");
+  if (f) {
+    if (f->de.clus==start && FBlkWrite(f,buf,2,2)) bits|=1;
+    FClose(f);
+  }
+  if (BlkRead(dv,out,Clus2Blk(dv,last),2) && !MemCmp(out,buf,2*BLK_SIZE) &&
+      Del(path,,,FALSE)==1) bits|=2;
+  for (i=0;i<2;i++) {
+    fat=dv->fat1;
+    if (i) fat=dv->fat2;
+    if (!BlkRead(dv,out,fat+start/128,1) || slots[start%128] ||
+        !BlkRead(dv,out,fat+last/128,1) || slots[last%128] ||
+        !BlkRead(dv,out,fat+gap/128,1) || slots[gap%128]<0x0FFFFFF8) break;
+  }
+  if (i==2) bits|=4;
+  release=&FAT32FreeClus;
+  (*release)(dv,gap);
+  f=FOpen(wide,"wc",300);
+  if (f) {
+    start=f->de.clus;
+    if (FBlkWrite(f,buf,298,2)) bits|=8;
+    FClose(f);
+    // A one-cluster file can also fit in an earlier hole.
+    c=FileWrite(wide,buf,BLK_SIZE);
+    if (2<=c<=start) {
+      for (i=0;i<2;i++) {
+        fat=dv->fat1;
+        if (i) fat=dv->fat2;
+        if (!BlkRead(dv,out,fat+c/128,1) || slots[c%128]<0x0FFFFFF8) break;
+        for (j=0;j<150;j++) {
+          if ((!j || !((start+j)%128)) &&
+              !BlkRead(dv,out,fat+(start+j)/128,1)) break;
+          if (start+j!=c && slots[(start+j)%128]) break;
+        }
+        if (j!=150) break;
+      }
+      if (i==2) bits|=16;
+    }
+    Del(wide,,,FALSE);
+  }
+  return bits;
+}
+
 U0 Fat32ReplaceProbe()
 {
   Bool (*mk)(CDrv *,U8 *,U8 *,I64);
@@ -183,7 +247,7 @@ U0 Fat32ReplaceProbe()
   CDirEntry de;
   U8 *buf=MAlloc(2*BLK_SIZE),*out=MAlloc(2*BLK_SIZE),*old=DirCur;
   U8 *a="A.TXT",*b="Pair.TXT",*d="LongNameXX.ZZZ";
-  I64 bits=0,flags,c,i;
+  I64 bits=0,flags,c,i,links=0;
   mk=&FAT32MkDir;
   if (!dv) {
     bd=BlkDevNextFreeSlot('C',BDT_ATA);
@@ -213,6 +277,7 @@ U0 Fat32ReplaceProbe()
     bits|=ReplaceChain(dv,c,buf,out)<<16;
     Del("C:/REPLACE",,TRUE,FALSE);
     bits|=ReplaceExtent(dv,buf,out)<<20;
+    links=ReplaceLinks(dv,buf,out);
   }
   dv->bd->flags=flags;
   Cd(old);
@@ -220,6 +285,6 @@ done:
   Free(buf);
   Free(out);
   Free(old);
-  "FAT32 replacement %X DONE\n",bits;
+  "FAT32 replacement %X %X DONE\n",bits,links;
 }
 Fat32ReplaceProbe;

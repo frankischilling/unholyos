@@ -41,7 +41,7 @@ constexpr CTextProbe fat_dir_slot_probe{
     "FAT32 directory slots FFFF DONE\n",{},true};
 constexpr CTextProbe fat_replace_probe{
     "fat32-replace","/Fat32ReplaceProbe.HC","","FAT32 replacement ","DONE",
-    "FAT32 replacement FFFFFFF DONE\n",{},true};
+    "FAT32 replacement FFFFFFF 1F DONE\n",{},true};
 constexpr CTextProbe fat_cluster_probes[]{
     {"fat-entries", "/FATEntryProbe.HC", "", "FAT entries ",
      "DONE", "FAT entries 3FF DONE\n", {}, true},
