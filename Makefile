@@ -548,16 +548,16 @@ test: $(STARTUP_BOOT_TESTS) $(BOOT_CASES) test-boot-database test-boot-database-
 	$(DEMO_BOOT_TESTS) test-boot-graphics test-boot-music $(COMPILER_FAILURE_TESTS) \
 	test-boot-storage test-boot-tools test-break
 
-$(LOADER): Adam/Opt/Boot/BootDVD.asm Kernel/KernelA.inc
+$(LOADER) $(LOADER).template: Adam/Opt/Boot/BootDVD.asm Kernel/KernelA.inc
 	mkdir -p $(@D)
-	$(NASM) -f bin -o $@ $<
+	$(NASM) $(if $(filter %.template,$@),-DBDVD_TEMPLATE) -f bin -o $@ $<
 
 $(HDD_LOADERS): $(BUILD)/%.BIN: %.asm Kernel/KernelA.inc
 	mkdir -p $(@D)
 	$(NASM) $(AHCI_ASM) -f bin -o $@ $<
 
-$(BUILD)/Adam/Opt/Boot/DskISORedSea.asm.o: NASMFLAGS += -D'BDVD_FILE="$(LOADER)"'
-$(BUILD)/Adam/Opt/Boot/DskISORedSea.asm.o: $(LOADER)
+$(BUILD)/Adam/Opt/Boot/DskISORedSea.asm.o: NASMFLAGS += -D'BDVD_FILE="$(LOADER).template"'
+$(BUILD)/Adam/Opt/Boot/DskISORedSea.asm.o: $(LOADER).template
 
 $(BUILD)/Adam/Opt/Boot/BootMHDIns.asm.o: NASMFLAGS += -D'BMHD_FILE="$(BUILD)/Adam/Opt/Boot/BootMHD.BIN"' \
 	-D'BMHD2_FILE="$(BUILD)/Adam/Opt/Boot/BootMHD2.BIN"'

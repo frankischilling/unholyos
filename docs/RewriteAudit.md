@@ -133,6 +133,15 @@ On the boot DVD, `DocLinkFind` checks the requested spelling and its
 short name can skip a second search in `FileFind`. Masks, invalid names
 and long names still use the general search for diagnostics.
 
+The DVD writer follows `Adam/Opt/Boot/DskISORedSea.HC::RedSeaISO9660Stage1`.
+The kernel carries the bytes from `BDVD_START` to `BDVD_END` in
+`BootDVD.asm`. The writer zeroes the rest of the 2,048-byte sector and
+patches the extent. The host still builds the full sector for the DVD.
+`test-iso9660-writer` compares the guest sector with that DVD and checks
+the eight extent bytes against the guest's stage-two file. Keeping the
+padding out of the kernel saves 1,472 bytes of template data below
+the loader at `0x96600`.
+
 The index distinguishes a translated routine from an adapter that
 only supplies arguments and calls it. For example, `MN:InstEntryFind`
 can open the instruction search while `MN:InstEntryFindCpp` opens the
