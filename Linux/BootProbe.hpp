@@ -29,4 +29,4 @@ void BootSoundReport(const CDrv &dvd, CTask &task);
 CExeResult BootFileProgramReport(const CDrv &dv, const char *path);
 void BootGuestFileReport(const CDrv &dv, const char *path);
 bool BootCompileModule(const char *source,const char *path);
-void BootSourceModuleReport(const CDrv &dvd, CTask &task, const char *source);
+void BootSourceModuleReport(const CDrv &dvd, CTask &task, const char *source,bool separate=false);

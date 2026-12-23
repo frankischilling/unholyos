@@ -517,9 +517,9 @@ Linux/make_tosz
   into linked records. The six [statement probes](SourceLayout.md#linked-statements-and-functions)
   exercise JIT functions, AOT storage, nested control flow, inline
   assembly, stream blocks and errors. The prompt, both Adam startup
-  paths and project compilation use the linked parser. The private
-  module drivers still use [indexed expression records](SourceLayout.md#linked-statements-and-functions)
-  to run their setup code.
+  paths, project compilation and the private module drivers use the
+  linked parser. The [indexed parser tests](SourceLayout.md#linked-statements-and-functions)
+  still exercise declaration rollback and heap accounting separately.
 - `Compiler/OptLib.UCPP` exports the linked optimizer routines from
   `Compiler/OptLib.HC`. `OptLibProbe.HC` and `OptBrProbe.HC` exercise
   the instruction queues, numeric conversions, comparison flags,

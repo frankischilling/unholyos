@@ -56,7 +56,7 @@ bool AdamSourceLoad(const char *file,CExeCode **retained_code,int64_t flags)
       "#include \"%s%s\";",2,name);
   if (!program)
     return false;
-  auto result=ExePutSLinked(program,file,flags,retained_code);
+  auto result=ExePutSRetained(program,file,flags,retained_code);
   Free(program);
   return result.okay && !result.exception;
 }

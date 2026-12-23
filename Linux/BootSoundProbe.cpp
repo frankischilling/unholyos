@@ -34,9 +34,7 @@ void BootSoundReport(const CDrv &dvd, CTask &task)
   auto *ram = MountedDrive('B');
   if (!ram)
     return;
-  auto compiled = ExePutS(
-      "Cmp(\"::/SoundRecord.HC\",,\"B:/SoundRecord.BIN.Z\");", nullptr, 0);
-  if (!compiled.okay || compiled.value)
+  if (!BootCompileModule("/SoundRecord.HC","/SoundRecord.BIN.Z"))
     return;
   auto *mod = Load(*ram, "/SoundRecord.BIN.Z", task, LDF_JUST_LOAD);
   if (!mod)
