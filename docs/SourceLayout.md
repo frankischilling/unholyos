@@ -225,6 +225,10 @@ the inferred ten-byte `CISO1PathEntry` for HolyC. The four-argument
 `DVDTableLen` and eight-argument `DVDFillPathTable` use the original
 parameter order. The [path table checks](ISO9660.md#path-tables) compare
 their output with the routines compiled in the stock terminal.
+The compiler's `File/CD DVD` help entries open the original declarations
+of `CCDVDUserData`, `DVDTableLen`, `DVDFillPathTable` and `ISO9660ISO`
+in `/Doc/Source/Adam/Opt/Boot/DskISO9660.HC.Z`. The DolDoc symbol index
+opens the native definitions in `DskISO9660.UHPP` and `DskISO9660.UCPP`.
 See [ECMA-119](https://ecma-international.org/wp-content/uploads/ECMA-119_5th_edition_december_2024.pdf)
 and [guest DVD authoring](ISO9660.md) for the format and runtime checks.
 

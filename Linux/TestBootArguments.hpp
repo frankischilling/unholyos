@@ -46,6 +46,20 @@ static void CheckBindingArguments(CMonitor &vm,const std::string &name,uint64_t 
     arg(1,"last_dydt","F64");
     arg(1,"current_amp","F64");
     arg(1,"phase_offset","F64");
+  } else if (name=="DVDTableLen") {
+    arg(0,"tmpde","CDirEntry",1);
+    arg(1,"size1","I64",1);
+    arg(1,"size2","I64",1);
+    arg(1,"cur_depth","I64");
+  } else if (name=="DVDFillPathTable") {
+    arg(0,"tmpde","CDirEntry",1);
+    arg(1,"_itabbuf","CISO1PathEntry",2);
+    arg(1,"_itabbuf2","CISO1PathEntry",2);
+    arg(1,"parent_entry_num","I64");
+    arg(1,"big_endian","Bool");
+    arg(1,"first_free","I64",1);
+    arg(1,"cur_level","I64");
+    arg(1,"output_level","I64");
   } else if (name=="SndWaveCtrlNew") {
     arg(0,"sample_rate","I64");
     arg(1,"sample_bits","I64");

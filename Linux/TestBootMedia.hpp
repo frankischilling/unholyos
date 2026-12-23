@@ -187,7 +187,8 @@ constexpr std::string_view compiler_native_names[]{"AsmHashLoad",
 constexpr std::string_view compiler_ctrl_names[]{
     "CmpCtrlNew", "CmpCtrlDelCpp", "ExeCmdLineRun", "MenuParseCpp"};
 constexpr std::string_view compiler_public_names[]{
-    "BootRAM", "BootDVDIns", "BootHDIns", "ISO9660ISO", "LoadDocDefines",
+    "BootRAM", "BootDVDIns", "BootHDIns", "DVDTableLen", "DVDFillPathTable",
+    "ISO9660ISO", "LoadDocDefines",
     "ToDolDoc", "Doc2TXT", "ToTXT", "TOSStaffIns", "TOSStdIns",
     "MPCPURep", "CPURep",
     "Cmp", "HashEntrySize2", "HashTableSize2", "ExePutS", "ExePrint", "ExeFile", "RunFile", "ExePutS2",
@@ -956,8 +957,14 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
     expected_exports.insert("__unholyos_sysv." + std::string(name));
   for (auto name : compiler_public_names)
     expected_exports.emplace(name);
-  Check(export_names == expected_exports,
-        "Compiler native, HolyC, or data export contract differs");
+  if (export_names!=expected_exports) {
+    std::string error="Compiler native, HolyC, or data export contract differs";
+    for (const auto &name:expected_exports)
+      if (!export_names.contains(name)) error+="\nMissing "+name;
+    for (const auto &name:export_names)
+      if (!expected_exports.contains(name)) error+="\nUnexpected "+name;
+    throw std::runtime_error(error);
+  }
   const auto globals = std::find_if(records.begin(), records.end(),
       [](const auto &record) { return record.type == 16 &&
                                     record.name == compiler_glbls_name; });
