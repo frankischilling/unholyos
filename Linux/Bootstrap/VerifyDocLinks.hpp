@@ -117,7 +117,8 @@ static void VerifyDocLinks(const CFiles &dvd)
       {"CISO1Date","struct CISO1Date"},{"CISO1DirEntry","struct CISO1DirEntry"},
       {"DVDTableLen","int64_t DVDTableLenCpp("},{"DVDFillPathTable","void DVDFillPathTableCpp("},
       {"CCDVDUserData","struct CCDVDUserData"},{"CISO1PathEntry","struct CISO1PathEntry"},
-      {"BMPRead","CDC *BMPReadCpp("},{"DocPhoto","void DocPhotoCpp("},
+      {"BMPRead","static CDC *BMPRead("},{"BMPReadCpp","CDC *BMPReadCpp("},
+      {"DocPhoto","void DocPhotoCpp("},
       {"OptStorePointer","const CIntermediateCode *OptStorePointer("},
       {"ICFPointer","static bool ICFPointer("},{"ICFPointerAssign","bool ICFPointerAssign("},
       {"ICFUpdate","static void ICFUpdate("},{"ICFLoadPointer","static void ICFLoadPointer("},
@@ -188,6 +189,28 @@ static void VerifyDocLinks(const CFiles &dvd)
   for (const auto &[name,site]:assembly_links.sites)
     Require(destination(name)==site.file+","+std::to_string(site.line),
             "Wrong assembly site for "+name);
+  // The plain name opens the translated body. The Cpp suffix opens
+  // the adapter, even when both signatures are on the same screen.
+  for (const std::string name:{
+           "ACHashAdd","ACSingleFileAdd","AsmPrsInsFlags","BMP24Color","BMPRead",
+           "BlkDevsRelease","BlkPoolAdd","BlkPoolInit","ChkCodePtr","ChkPtr",
+           "ClassMemberLstDel","Date2Struct","DirLongNameFill","DirTreeDel",
+           "DocBinPtrRst","DocBinsValidate","DocDataFmt","DocDataScan","DocFileEd",
+           "DocHighlight","DocLoad","DocRead","DrvsRelease","EdLineDown","EdLineUp",
+           "EdSprite","FATNameTo","FifoI64Del","FifoU8Del","FileNameChk","FunSegCacheAdd",
+           "FunSegCacheFind","HashDefineLstAdd","HashDel","HashEntrySize2","HashFunSegFind",
+           "HashGenericAdd","HashLstAdd","ISO1FromName","InstEntriesCompare","KbdHndlr",
+           "KbdInit","KbdLEDsSet","LexPutPos","MapFileLoad","MapFileWrite","MemPagAlloc",
+           "MemPagTaskAlloc","MemberLstCmp","MemberLstSize","Now","NowDateTimeStruct",
+           "OptMVCompare","PopUpRangeF64","PrsDollarCmd","TaskFocusNext"}) {
+    const auto body=destination(name),adapter=destination(name+"Cpp");
+    Require(body!=adapter && body.substr(0,body.rfind(','))==adapter.substr(0,adapter.rfind(',')),
+            "Wrong forwarded body for "+name);
+    check(body,name+"(");
+    check(adapter,name+"Cpp(");
+  }
+  Require(destination("Doc2PlainText")==destination("Doc2PlainTextCpp"),
+          "Lost Doc2PlainText allocation and sizing logic");
   for (const auto &name:assembly_links.bodies) {
     const auto target=destination(name);
     Require(target.find(".UCPP,")!=target.npos,"Import hid the body of "+name);
