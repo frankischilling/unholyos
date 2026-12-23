@@ -44,6 +44,7 @@ CExeResult StartOSFile()
   return ExeFile("::/StartOS",0,&graphics);
 }
 #endif
+#include "Adam/AutoComplete/AutoComplete.UHPP"
 #include "Adam/Ctrls/CtrlsA.UHPP"
 #include "Adam/God/GodBible.UHPP"
 #include "Adam/God/GodSong.UHPP"
@@ -69,6 +70,7 @@ bool StartOS()
   GrEnd();
   MusicSettingsRstCpp();
   CtrlsInit();
+  ACDInit();
   if (!ClipBoardInit()) {
     SerialPutS("UnholyOS: Could not create the clipboard document\r\n");
     return false;

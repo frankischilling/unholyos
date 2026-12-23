@@ -213,7 +213,9 @@ struct CDocConstants
         {"Adam/Gr/MakeGr","Adam/Gr/SpriteEd"},
         {"Adam/Snd/SndMath","Adam/Snd/MakeSnd"}};
     const auto header=headers.find(base);
-    const auto impl=native.find({base+".UCPP",name});
+    // A header macro can refer to a shared declaration. A file-local
+    // constant in the implementation cannot supply that declaration.
+    const auto impl=file.ends_with(".HH") ? native.end() : native.find({base+".UCPP",name});
     const auto &shared=header==headers.end()?base:header->second;
     const auto decl=native.find({base=="Adam/DolDoc/MakeDoc" && name=="BIBLE_FILENAME" ?
                                  "Adam/God/GodBible.UHPP":shared+".UHPP",name});

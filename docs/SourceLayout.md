@@ -10543,9 +10543,17 @@ The regular UnholyOS DVD and HDD image use the paired
 `ACWords.DATA.Z` and `ACDefs.DATA.Z` archives from the pinned TempleOS DVD.
 Terry A. Davis credits
 Project Gutenberg for the Webster dictionary in [Credits](../Doc/Credits.DD).
-`ACDWordsLoad` expands the word list and installs its case-folded hash
-entries. The loader accepts entries without a marker, as the original
-does. `ACDWordPtAt` in `ACFill.UCPP` searches the current word list, scanning
+The first two statements in `Adam/AutoComplete/ACInit.HC` check for the
+word list and definitions as Adam loads the module. `StartOS.UCPP` calls
+`ACDInit` at this point. `ACDWordsLoad` resets the word count before
+reading. A failed read leaves the old list and its size intact. A
+successful read replaces the list and adds uppercase names to the
+existing hash table. Reloading the same file creates duplicate entries
+that callers can select with the instance argument to `HashFind`.
+`ACInit` rebuilds the table. Neither a missing marker nor a nonzero
+high byte in the last block number ends the load early.
+
+`ACDWordPtAt` in `ACFill.UCPP` searches the current word list, scanning
 eight bytes at a time for the marker. It applies the same check as
 `ACFill.HC` to distinguish a word marker from the same byte in a block index.
 The lookup folds only ASCII lowercase letters, as `_STRICMP` does in
@@ -10556,6 +10564,14 @@ The DVD includes Terry A. Davis's unmodified public-domain
 `Demo/SuggestSpelling.HC`. Definition lookup reads
 up to two 16 KiB blocks from the uncompressed definition file and clips
 the final read to the file extent.
+
+For a numbered definition, `ACDDefsPut` calls `ACDDefGet` for each
+number through the first miss. Only the requested definition appears in
+the document. Each lookup increments the dictionary entry's use count.
+The HolyC entry points live beside the C++ implementations in
+`ACInit.asm`, `ACFill.asm`, `ACTask.asm` and `ACDictGen.asm`.
+The first three files use `AC_KERNEL` to separate the kernel entry
+points from the adapters linked into the compiler.
 
 The source checkout's word list has 1,238,691 bytes and lacks 15,199
 record markers. Its word strings and definition offsets also differ.
@@ -11288,6 +11304,14 @@ defaults such as `CTask_WIN_LEFT` and `KCFG_MEM_INIT`. These names
 are editor destinations only. The index leaves out dot labels, macro
 parameters, register-relative aliases and names with multiple local
 definitions such as `CDC_WIDTH`.
+
+The index matches a HolyC header macro to a constant in the corresponding
+`.UHPP` when the name and value agree and the declaration is unique.
+A local constant in a `.UCPP` file cannot replace a header macro.
+The DVD index points `ACD_WORD_FILENAME` to `Kernel/KernelA.UHPP`.
+A live HolyC source link still takes precedence when its file exists.
+An explicit `FF:::/Kernel/KernelA.HH,ACD_WORD_FILENAME` opens the
+original declaration.
 
 The index uses native header constants before local assembly definitions.
 For example, `MN:BOOT_DVD_RELOC_BASE` opens the second declarator in

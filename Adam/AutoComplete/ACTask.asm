@@ -1,5 +1,16 @@
 %include "Kernel/KernelA.inc"
 
+%ifdef AC_KERNEL
+GLOBAL ACTaskEndCBHC,ACTaskHC,AutoCompleteHC
+EXTERN ACTaskEndCBCpp,ACTaskCpp,AutoCompleteCpp
+
+SECTION .text
+BITS 64
+HC_KERNEL_FRAMES EXTERN
+HOLYC_CPP ACTaskEndCBHC,ACTaskEndCBCpp,0
+HOLYC_CPP ACTaskHC,ACTaskCpp,1
+HOLYC_CPP AutoCompleteHC,AutoCompleteCpp,1
+%else
 GLOBAL ACDDictWordsAddHC,ACDocRstHC,ACSkipCrapHC,ACPriorWordInStrHC,ACFillInAddHC,ACPutChoicesHC
 GLOBAL ACTaskNormalHC,ACTaskCtrlHC,ACTaskAltHC
 EXTERN ACDDictWordsAddCpp,ACDocRstCpp,ACSkipCrapCpp,ACPriorWordInStrCpp,ACFillInAddCpp,ACPutChoicesCpp
@@ -17,4 +28,5 @@ HOLYC_CPP ACTaskNormalHC,ACTaskNormalCpp,4
 HOLYC_CPP ACTaskCtrlHC,ACTaskCtrlCpp,4
 HOLYC_CPP ACTaskAltHC,ACTaskAltCpp,4
 
+%endif
 SECTION .note.GNU-stack noalloc noexec nowrite progbits
