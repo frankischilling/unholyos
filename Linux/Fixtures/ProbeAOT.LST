@@ -8,6 +8,7 @@ NarrowRegisterAOTProbe
 RegisterAllocationProbe
 NarrowRegisterProbe
 RegCallerProbe
+FrameScoreProbe
 indexed RegisterAllocationNativeProbe
 ImmediateUpdateProbe
 OperandUpdateProbe

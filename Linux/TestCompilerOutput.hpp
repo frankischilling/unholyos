@@ -970,6 +970,9 @@ constexpr CTextProbe register_allocation_probes[]{
      "Narrow registers ", "Narrow registers FF\n", {}, true},
     {"register-callers", "/RegCallerProbe.HC", "", "Reg requests ", "DONE",
      "Reg requests FFF DONE\n", {}, true},
+    {"frame-score", "/FrameScoreProbe.HC", "", "Frame scores ", "DONE",
+     "Frame scores 4C0000000030809 EF54F7EE195E74DB D8F7B8ACCBD6F755\n"
+     "Overlap C000000000060A 40000000000008 DONE\n", {}, true},
     {"register-allocation-native", "/RegisterAllocationNativeProbe.HC", "",
      "Register allocation native ", "Register allocation native ",
      "Register allocation native 1FF\n", {}, true},

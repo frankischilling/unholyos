@@ -496,6 +496,15 @@ Linux/make_tosz
   `COptReg` array. `OptRegsProbe.HC` checks frame accesses, escaping
   addresses, register pressure, diagnostics, branch folds and goto
   references. It constructs the input trees directly.
+  [FrameScoreProbe.HC](../Linux/Fixtures/FrameScoreProbe.HC) checks the
+  register mask and member order for 4, 48 and 256 locals and two
+  overlapping layouts. The rewrite indexes consecutive eight-byte
+  arguments and locals in declaration order. At the first gap or size
+  change it resumes the search from `Compiler/OptPass3.HC`. A frame
+  address counts against the first member containing that byte. A load
+  counts against the first member starting there. These can differ in
+  a union. Passes 3, 4 and 6 look back through the instruction queue
+  only when the current operation can use an earlier instruction.
 - `OptIC4` and `OptPass4` fold addresses in the linked queue.
   `OptAddrProbe.HC` follows a frame load and multiply through passes
   3 to 6. It starts with a typed tree and checks the final operands

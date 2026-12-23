@@ -3,12 +3,11 @@
 // Compiler/OptPass6.HC, Terry A. Davis.
 extern "C" uint8_t OptIC6Cpp(CIntermediateCodeABI &i)
 {
-  if (i.base.ic_code<IC_IMM_I64)
+  if (i.base.ic_code!=IC_DEREF || !(i.ic_flags&ICF_ARG1_WAS_STK) || !ICMode(i.arg1,MDF_REG))
     return false;
   auto *prev=OptLag1Cpp(&i);
-  if (!prev || prev->base.ic_code!=IC_ADD_CONST || i.base.ic_code!=IC_DEREF ||
-      !(i.ic_flags&ICF_ARG1_WAS_STK) || !ICMode(i.arg1,MDF_REG) ||
-      !ICMode(prev->res,MDF_REG) || prev->ic_data<INT32_MIN || prev->ic_data>INT32_MAX ||
+  if (!prev || prev->base.ic_code!=IC_ADD_CONST || !ICMode(prev->res,MDF_REG) ||
+      prev->ic_data<INT32_MIN || prev->ic_data>INT32_MAX ||
       (cmp.non_ptr_vars_mask&(1ULL<<(prev->arg1.reg&63))))
     return false;
   i.base.ic_code=IC_MOV;
@@ -61,8 +60,8 @@ extern "C" void OptPass6LagCpp(CCmpCtrl &cc,CPrsStkABI &ps,CIntermediateCodeABI 
     OptStackReg(i.res,tmp);
     mask|=REGG_STK_TMP;
   }
-  while (OptIC6Cpp(i))
-    ;
+  // The only successful rewrite changes IC_DEREF to IC_MOV.
+  OptIC6Cpp(i);
   if (i.res.type.raw_type!=RT_F64 && !(i.ic_flags&ICF_USE_F64))
     i.ic_flags|=ICF_USE_INT;
   depth=sp;
