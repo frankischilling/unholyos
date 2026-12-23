@@ -119,6 +119,10 @@ int64_t DocBinPtrRst(CDoc &doc,CDocEntry &entry,const CDocReadContext *context)
       if (data)
         copy=DocBinCopy(doc,*data,entry.base.de_flags&DOCEF_TAG ? entry.base.tag : nullptr);
       DocDelCpp(source);
+    } else if (context) {
+      // DocRead rejected a nested read. No attachment can be validated.
+      Free(path);
+      return -1;
     }
   }
   Free(path);

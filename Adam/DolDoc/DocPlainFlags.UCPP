@@ -106,9 +106,14 @@ static bool DocArgString(CCmpCtrl &cc,CPlainParse &p,unsigned arg,unsigned type)
     return (b.tag=StrNew("[]",p.heap))!=nullptr;
   if ((arg==6 || arg==8) && type==DOCT_MACRO && !b.tag)
     return (b.tag=StrNew(*dst,p.heap))!=nullptr;
-  // A missing target changes the entry type. Later fields still parse.
-  if (arg==10 && !p.reset_bin(p.doc,e,p.context))
-    b.type=DOCT_ERROR;
+  if (arg==10) {
+    const auto num=p.reset_bin(p.doc,e,p.context);
+    if (num<0)
+      return false;
+    // A missing target changes the entry type. Later fields still parse.
+    if (!num)
+      b.type=DOCT_ERROR;
+  }
   return true;
 }
 

@@ -4527,8 +4527,11 @@ copy with the original use count. A missing target clears the entry's
 number. An empty link leaves it alone. In `DocRecalc.HC`, the sprite
 fallback tests `DOCEF_HAS_BIN` on the document itself. This is the
 `DOCF_FORM` bit, so a form can recover a missing pointer by number.
-A cyclic link produces
-an error entry. Saving preserves the `BP` reference and omits the
+The native `DocRead` rejects a recursive read. In that case the internal
+`DocBinPtrRst` returns -1 to stop parsing the command and clear its flags.
+This keeps the cycle out of `DocBinsValidate`. The HolyC entry point has
+no parent read context and keeps the reference number or zero result.
+Saving preserves the `BP` reference and omits the
 external binary from the appended data. `DocType` dispatches graphics
 files through `DocGR` and appends the requested trailing newlines.
 
