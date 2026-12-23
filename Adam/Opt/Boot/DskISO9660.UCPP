@@ -1,3 +1,4 @@
+#include "DskISO9660.UHPP"
 #include "DskISORedSea.UHPP"
 #include "../../ABlkDev/ADskB.UHPP"
 #include "../../../Kernel/BlkDev/FileSysISO.UHPP"
@@ -9,24 +10,10 @@ namespace {
 constexpr size_t dvd_spc=DVD_BLK_SIZE/BLK_SIZE, dvd_buf_size=16*DVD_BLK_SIZE;
 constexpr size_t iso_root_record=156;
 
-struct CCDVDUserData
-{
-  uint32_t loc;
-  uint32_t dir_blks[2];
-  uint16_t path_entry_num;
-};
-
-struct CISO1PathEntry
-{
-  uint8_t name_len,ext_attr_len,loc[4],parent[2];
-};
-
-static_assert(sizeof(CISO1PathEntry)==8 && offsetof(CISO1PathEntry,parent)==6);
-
 struct CISO1Layout
 {
   uint64_t cur_blk;
-  size_t dir_count=1,path_size[2]{10,10};
+  size_t dir_count=1,path_size[2]{sizeof(CISO1PathEntry),sizeof(CISO1PathEntry)};
   const char *filename,*stage2_filename;
   const CDirEntry *stage2=nullptr;
   const CDrv *target_drv,*stage2_drv;
@@ -48,7 +35,7 @@ static void DVDPutBoth(uint8_t *dst,uint32_t value,size_t bytes)
 
 static size_t DVDTabRecordSize(size_t name_len)
 {
-  return sizeof(CISO1PathEntry)+name_len+(name_len&1);
+  return offsetof(CISO1PathEntry,name)+name_len+(name_len&1);
 }
 
 static size_t DVDDirRecordSize(size_t name_len)
@@ -126,7 +113,7 @@ static bool DVDFileCreate2(CDirEntry &dir,CISO1Layout &layout,unsigned depth)
     const auto blocks=DVDBlks(dir_size[i]);
     if (blocks>UINT32_MAX/DVD_BLK_SIZE)
       return false;
-    data.dir_blks[i]=blocks;
+    (i?data.long_dir_blks:data.short_dir_blks)=blocks;
     layout.cur_blk+=blocks;
   }
   return layout.cur_blk<=UINT32_MAX;
@@ -134,7 +121,7 @@ static bool DVDFileCreate2(CDirEntry &dir,CISO1Layout &layout,unsigned depth)
 
 static uint32_t DVDDirLoc(const CCDVDUserData &data,bool wide)
 {
-  return data.loc+(wide?data.dir_blks[0]:0);
+  return uint64_t(data.loc)+(wide?uint64_t(data.short_dir_blks):0);
 }
 
 static void DVDName(uint8_t *dst,const char *name,size_t len,bool wide)
@@ -155,7 +142,7 @@ static void DVDDirRecord(uint8_t *dst,const CDirEntry &de,const char *name,
   const bool dir=de.attr&RS_ATTR_DIR;
   entry.flags=dir?ISO1_ATTR_DIR:0;
   const uint32_t loc=dir?DVDDirLoc(data,wide):data.loc;
-  const uint32_t size=dir?data.dir_blks[wide]*DVD_BLK_SIZE:de.size;
+  const uint32_t size=dir?(wide?data.long_dir_blks:data.short_dir_blks)*DVD_BLK_SIZE:de.size;
   entry.loc={loc,__builtin_bswap32(loc)};
   entry.size={size,__builtin_bswap32(size)};
   entry.vol_seq_num={1,0x0100};
@@ -223,7 +210,7 @@ static bool DVDWriteTree(CFile *out,const CDirEntry &dir,const CDirEntry *stage2
     } else {
       if (de==stage2)
         PrintCpp("$RED$!!! Boot Stage 2 !!!$FG$\n",0,nullptr);
-      const uint64_t args[]{DVDUserData(*de).loc,
+      const uint64_t args[]{uint64_t(DVDUserData(*de).loc),
                             reinterpret_cast<uintptr_t>(de->full_name)};
       PrintCpp("%X:%s\n",2,args);
       if (!DVDWriteFile(out,*de,buf))
@@ -231,6 +218,66 @@ static bool DVDWriteTree(CFile *out,const CDirEntry &dir,const CDirEntry *stage2
     }
   }
   return DVDWriteDir(out,dir,false,buf) && DVDWriteDir(out,dir,true,buf);
+}
+
+// The ISO writer already visits every child during DVDFileCreate2. Keep
+// the standalone HolyC walk for callers measuring their own directory tree.
+extern "C" int64_t DVDTableLenCpp(CDirEntry *tmpde,uint64_t *size1,uint64_t *size2,
+                                   int64_t cur_depth)
+{
+  auto max_depth=cur_depth;
+  for (auto *de=tmpde->sub;de;de=de->next)
+    if (de->attr&RS_ATTR_DIR) {
+      auto len=StrLen(de->name);
+      *size1+=DVDTabRecordSize(len);
+      *size2+=DVDTabRecordSize(len*2);
+      auto depth=DVDTableLenCpp(de,size1,size2,int64_t(uint64_t(cur_depth)+1));
+      if (depth>max_depth) max_depth=depth;
+    }
+  return max_depth;
+}
+
+static uint8_t *DVDPathRecord(uint8_t *dst,const CDirEntry &dir,size_t len,
+                              uint16_t parent,bool wide,bool big)
+{
+  auto &entry=*reinterpret_cast<CISO1PathEntry *>(dst);
+  entry.name_len=len<<wide;
+  DVDPut(entry.blk,DVDDirLoc(DVDUserData(dir),wide),4,big);
+  DVDPut(entry.parent_entry_num,parent,2,big);
+  auto *name=dst+offsetof(CISO1PathEntry,name);
+  if (wide) {
+    // The caller supplies the high bytes of the Joliet name.
+    for (size_t i=0;i<len;i++)
+      name[2*i+1]=dir.name[i];
+  } else
+    MemCpy(name,dir.name,len);
+  return dst+DVDTabRecordSize(entry.name_len);
+}
+
+extern "C" void DVDFillPathTableCpp(CDirEntry *tmpde,uint8_t **_itabbuf,uint8_t **_itabbuf2,
+                                     int64_t parent_entry_num,uint8_t big_endian,
+                                     uint64_t *first_free,int64_t cur_level,int64_t output_level)
+{
+  if (cur_level==output_level) {
+    auto *tabbuf=*_itabbuf,*tabbuf2=*_itabbuf2;
+    for (auto *de=tmpde->sub;de;de=de->next)
+      if (de->attr&RS_ATTR_DIR) {
+        DVDUserData(*de).path_entry_num=*first_free;
+        auto len=StrLen(de->name);
+        auto *end=tabbuf+offsetof(CISO1PathEntry,name)+len;
+        tabbuf=DVDPathRecord(tabbuf,*de,len,parent_entry_num,false,big_endian);
+        *end=0; // StrCpy also terminates an even-length primary name.
+        tabbuf2=DVDPathRecord(tabbuf2,*de,len,parent_entry_num,true,big_endian);
+        (*first_free)++;
+      }
+    *_itabbuf=tabbuf;
+    *_itabbuf2=tabbuf2;
+  } else if (cur_level<output_level) {
+    for (auto *de=tmpde->sub;de;de=de->next)
+      if (de->attr&RS_ATTR_DIR)
+        DVDFillPathTableCpp(de,_itabbuf,_itabbuf2,DVDUserData(*de).path_entry_num,
+                            big_endian,first_free,cur_level+1,output_level);
+  }
 }
 
 static void DVDPathOrder(CDirEntry **dirs,CDirEntry &root,size_t count)
@@ -246,21 +293,19 @@ static void DVDPathOrder(CDirEntry **dirs,CDirEntry &root,size_t count)
       }
 }
 
-static void DVDFillPathTable(uint8_t *dst,CDirEntry *const *dirs,size_t count,
-                             bool wide,bool big)
+static void DVDWritePathTable(uint8_t *dst,CDirEntry *const *dirs,size_t count,
+                              bool wide,bool big)
 {
-  for (size_t i=0;i<count;i++) {
+  // ISO9660ISO uses two zero bytes for the root in all four tables.
+  auto &root=*reinterpret_cast<CISO1PathEntry *>(dst);
+  root.name_len=2;
+  DVDPut(root.blk,DVDDirLoc(DVDUserData(*dirs[0]),wide),4,big);
+  DVDPut(root.parent_entry_num,1,2,big);
+  dst+=sizeof(root);
+  for (size_t i=1;i<count;i++) {
     auto &dir=*dirs[i];
-    auto &data=DVDUserData(dir);
-    const auto *name=i?dir.name:"\0";
-    const auto len=i?StrLen(name):1;
-    CISO1PathEntry entry{};
-    entry.name_len=len<<(i && wide);
-    DVDPut(entry.loc,DVDDirLoc(data,wide),4,big);
-    DVDPut(entry.parent,DVDUserData(*dir.parent).path_entry_num,2,big);
-    MemCpy(dst,&entry,sizeof(entry));
-    DVDName(dst+sizeof(entry),name,len,i && wide);
-    dst+=DVDTabRecordSize(entry.name_len);
+    dst=DVDPathRecord(dst,dir,StrLen(dir.name),DVDUserData(*dir.parent).path_entry_num,
+                      wide,big);
   }
 }
 
@@ -371,7 +416,7 @@ static uint32_t DVDWriteISO(CDirEntry &root,const CISO1Layout &layout)
   if (layout.stage2) {
     auto &de=*layout.stage2;
     if (uint64_t(de.size)>BOOT_RAM_FILE_LIMIT-BOOT_RAM_BASE ||
-        DvdPrepareStage1(loader,{DVDUserData(de).loc,DVDBlks(de.size),0})!=DVD_EXTENT_OK)
+        DvdPrepareStage1(loader,{uint64_t(DVDUserData(de).loc),DVDBlks(de.size),0})!=DVD_EXTENT_OK)
       return 0;
   }
   auto *heap=CurrentTask()->data_heap;
@@ -389,7 +434,7 @@ static uint32_t DVDWriteISO(CDirEntry &root,const CISO1Layout &layout)
       for (size_t i=0;okay && i<4;i++) {
         const auto blocks=DVDBlks(layout.path_size[i&1]);
         MemSet(path_buf,0,blocks*DVD_BLK_SIZE);
-        DVDFillPathTable(path_buf,dirs,layout.dir_count,i&1,i>=2);
+        DVDWritePathTable(path_buf,dirs,layout.dir_count,i&1,i>=2);
         const uint64_t args[]{lbas[i],i};
         PrintCpp("%X: Path Table %d\n",2,args);
         okay=DVDWrite(out,path_buf,lbas[i],blocks);
@@ -399,7 +444,7 @@ static uint32_t DVDWriteISO(CDirEntry &root,const CISO1Layout &layout)
       Free(dirs);
       FCloseCpp(out);
       if (okay && layout.stage2) {
-        auto lba=DVDUserData(*layout.stage2).loc;
+        uint64_t lba=DVDUserData(*layout.stage2).loc;
         const uint64_t args[]{lba,lba+DVDBlks(layout.stage2->size)-1};
         PrintCpp("$RED$!!! Boot Stage 2 !!! %X-%X$FG$\n",2,args);
       }
@@ -446,8 +491,9 @@ extern "C" int64_t ISO9660ISOCpp(const char *filename,const char *src_files_find
     root.datetime=DateFromBits(Now());
     root.user_data=reinterpret_cast<intptr_t>(&data);
 
-    CISO1Layout layout{stage2?ISO_LOADER_LBA+1:ISO_CATALOG_LBA,1,{10,10},
-                       path,stage2,nullptr,target_drv,stage2_drv};
+    CISO1Layout layout{.cur_blk=stage2?ISO_LOADER_LBA+1:ISO_CATALOG_LBA,
+                       .filename=path,.stage2_filename=stage2,
+                       .target_drv=target_drv,.stage2_drv=stage2_drv};
     if (DVDFileCreate2(root,layout,1) && (!stage2 || layout.stage2))
       total=DVDWriteISO(root,layout);
   }

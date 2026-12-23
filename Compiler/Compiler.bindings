@@ -6,6 +6,8 @@ export CmpFillTablesHC CmpFillTables
 export BootRAMHC BootRAM
 export BootDVDInsHC BootDVDIns
 export BootHDInsHC BootHDIns
+export DVDTableLenHC DVDTableLen
+export DVDFillPathTableHC DVDFillPathTable
 export ISO9660ISOHC ISO9660ISO
 export LoadDocDefinesHC LoadDocDefines
 export ToDolDocHC ToDolDoc

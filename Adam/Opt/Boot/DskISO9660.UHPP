@@ -1,0 +1,23 @@
+#pragma once
+
+#include <stddef.h>
+#include <stdint.h>
+
+struct CCDVDUserData
+{
+  int64_t loc,path_entry_num,short_dir_blks,long_dir_blks;
+};
+
+// The root occupies ten bytes. Child names replace its last two bytes.
+struct CISO1PathEntry
+{
+  uint8_t name_len,ext_attr_len,blk[4],parent_entry_num[2],name[2];
+};
+
+static_assert(sizeof(CCDVDUserData)==32 && offsetof(CCDVDUserData,loc)==0 &&
+              offsetof(CCDVDUserData,path_entry_num)==8 &&
+              offsetof(CCDVDUserData,short_dir_blks)==16 &&
+              offsetof(CCDVDUserData,long_dir_blks)==24);
+static_assert(sizeof(CISO1PathEntry)==10 && offsetof(CISO1PathEntry,name_len)==0 &&
+              offsetof(CISO1PathEntry,ext_attr_len)==1 && offsetof(CISO1PathEntry,blk)==2 &&
+              offsetof(CISO1PathEntry,parent_entry_num)==6 && offsetof(CISO1PathEntry,name)==8);

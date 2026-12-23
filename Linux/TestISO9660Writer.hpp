@@ -9,6 +9,7 @@ struct CAuthoredISOTree
 {
   std::map<std::string,CAuthoredISOEntry> files;
   std::vector<CAuthoredISOEntry> directories;
+  std::map<uint32_t,std::string> paths;
 };
 
 static uint32_t AuthoredISOBig(const Bytes &disc,size_t pos,unsigned bytes)
@@ -46,8 +47,7 @@ static void AuthoredISODirectory(const Bytes &disc,CAuthoredISOTree &tree,
   const auto end=pos+dir.size;
   Check(end<=disc.size() && dir.size && !(dir.size%DVD_BLK_SIZE),
         "Invalid authored directory extent");
-  for (auto &seen:tree.directories)
-    Check(seen.lba!=dir.lba,"Duplicate directory extent");
+  Check(tree.paths.emplace(dir.lba,prefix).second,"Duplicate directory extent");
   tree.directories.push_back(dir);
   unsigned index=0;
   while (pos<end) {
@@ -107,7 +107,8 @@ static CAuthoredISOTree AuthoredISODescriptor(const Bytes &disc,size_t lba,bool 
   Check(size && little!=big && little+size<=disc.size() && big+size<=disc.size(),
         "Invalid ISO path table locations");
   size_t offset=0;
-  std::vector<uint32_t> path_lbas;
+  std::vector<std::string> paths;
+  auto remaining=tree.paths;
   while (offset<size) {
     auto len=disc[little+offset];
     auto bytes=8+len+(len&1);
@@ -117,19 +118,26 @@ static CAuthoredISOTree AuthoredISODescriptor(const Bytes &disc,size_t lba,bool 
     auto parent=ReadLE(disc,little+offset+6,2);
     Check(path_lba==AuthoredISOBig(disc,big+offset+2,4) &&
           parent==AuthoredISOBig(disc,big+offset+6,2) && parent &&
-          parent<=(offset?path_lbas.size():1) &&
+          parent<=(offset?paths.size():1) &&
           std::equal(disc.begin()+little+offset+8,disc.begin()+little+offset+bytes,
                      disc.begin()+big+offset+8),
           "Path tables disagree");
+    std::string path;
     if (!offset)
-      Check(len==1 && !disc[little+8] && path_lba==dir.lba,"Wrong root path record");
-    path_lbas.push_back(path_lba);
+      Check(len==2 && !disc[little+8] && !disc[little+9] && path_lba==dir.lba,
+            "Wrong root path record");
+    else {
+      path=paths[parent-1]+AuthoredISOName(disc,little+offset+8,len,wide)+'/';
+      Check(!(len&1) || !disc[little+offset+8+len],"Incorrect path name padding");
+    }
+    const auto found=remaining.find(path_lba);
+    Check(found!=remaining.end() && found->second==path,
+          "Path table name or parent disagrees with the directory tree");
+    remaining.erase(found);
+    paths.push_back(path);
     offset+=bytes;
   }
-  Check(path_lbas.size()==tree.directories.size() &&
-        std::all_of(tree.directories.begin(),tree.directories.end(),[&](auto entry) {
-          return std::count(path_lbas.begin(),path_lbas.end(),entry.lba)==1;
-        }),"Path table directories differ from the volume tree");
+  Check(remaining.empty(),"Path table omitted a directory");
   return tree;
 }
 
