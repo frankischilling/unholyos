@@ -26,13 +26,12 @@ static int64_t TreeIndent(const CDocEntryBase &entry)
   return reinterpret_cast<const CDocEntry &>(entry).attr;
 }
 
-extern "C" uint64_t DocTreeFindCpp(CDoc *doc, const char *path,
-                                    CDocEntryBase **tree,
-                                    CDocEntryBase **start,
-                                    CDocEntryBase **end)
+// RegCnt includes both indent entries. Count them while locating the end.
+int64_t DocTreeFindCnt(CDoc *doc,const char *path,CDocEntryBase **tree,
+                       CDocEntryBase **start,CDocEntryBase **end)
 {
   if (!doc || doc->doc_signature != DOC_SIGNATURE_VAL || !path)
-    return false;
+    return 0;
   CDocLock lock(*doc);
   auto *head = &doc->head;
   if (tree)
@@ -62,22 +61,28 @@ extern "C" uint64_t DocTreeFindCpp(CDoc *doc, const char *path,
           indent = TreeIndent(*entry);
           if (start)
             *start = entry;
-          for (entry = entry->next; entry != head && indent > 0;
-               entry = entry->next)
+          int64_t count=2;
+          for (entry=entry->next;entry!=head && indent>0;entry=entry->next,count++)
             if (entry->Type() == DOCT_INDENT &&
                 (indent += TreeIndent(*entry)) <= 0) {
               if (end)
                 *end = entry;
-              return true;
+              return count;
             }
         }
-        return false;
+        return 0;
       }
       entry = entry->next;
     }
     level += 2;
   }
-  return false;
+  return 0;
+}
+
+extern "C" uint64_t DocTreeFindCpp(CDoc *doc,const char *path,CDocEntryBase **tree,
+                                   CDocEntryBase **start,CDocEntryBase **end)
+{
+  return DocTreeFindCnt(doc,path,tree,start,end)!=0;
 }
 
 extern "C" uint64_t DocTreeFFindCpp(const char *name, const char *path)

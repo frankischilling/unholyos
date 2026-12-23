@@ -184,6 +184,8 @@ extern "C" void ClipCutCpp(CDoc *doc);
 extern "C" void ClipPasteCpp(CDoc *doc);
 extern "C" void DocCutCpp(CDoc *doc, CDocEntryBase *start, CDocEntryBase *end);
 extern "C" CDoc *DocCopyCpp(CDoc *doc, CDocEntryBase *start, CDocEntryBase *end);
+int64_t DocTreeFindCnt(CDoc *doc,const char *path,CDocEntryBase **tree,
+                       CDocEntryBase **start,CDocEntryBase **end);
 extern "C" uint64_t DocTreeFindCpp(CDoc *doc, const char *path,
                                     CDocEntryBase **tree, CDocEntryBase **start,
                                     CDocEntryBase **end);
