@@ -118,9 +118,17 @@ int64_t DelChecked(const char *mask,uint8_t make_mask,uint8_t del_dir,
   }
   auto &dv=*dirc->dv;
   auto *dir=CurrentTask()->cur_dir;
-  auto res=dv.fs_type==FSt_FAT32?
-      FAT32FilesDel(dv,dir,dirc->mask,0,del_dir,print_msg,error):
-      RedSeaFilesDel(dv,dir,dirc->mask,0,del_dir,print_msg,error);
+  int64_t res=0;
+  switch (dv.fs_type) {
+    case FSt_REDSEA:
+      res=RedSeaFilesDel(dv,dir,dirc->mask,0,del_dir,print_msg,error);
+      break;
+    case FSt_FAT32:
+      res=FAT32FilesDel(dv,dir,dirc->mask,0,del_dir,print_msg,error);
+      break;
+    default:
+      PrintErrCpp("File System Not Supported\n",0,nullptr,nullptr);
+  }
   // A failed directory write exits Del before it restores the caller.
   DirContextDelCpp(dirc,!error || !*error);
   return res;
