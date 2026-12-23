@@ -177,10 +177,12 @@ static int TestISO9660Writer(const char *qemu,const fs::path &media,const fs::pa
     test.wait_text("ISO masks 7 DONE");
     test.snapshot("iso-masks");
     test.enter_setup(R"(ExeFile("T:/ISO9660WriterProbe.HC");)");
-    const auto terminal=test.visible(test.wait_text("ODDONE 1"));
-    Check(terminal.find("!!! Boot Stage 2 !!!")!=std::string::npos &&
-          terminal.find("$RED$!!! Boot Stage 2 !!!")==std::string::npos,
-          "The stage-two message contains raw DolDoc color commands");
+    // The result can appear while DocRecalc is still drawing earlier rows.
+    const auto terminal=test.visible(test.wait([&](const auto &cells) {
+      return test.cursor_after_prompt(cells,test.visible(cells),"ODDONE 1","T:/Home>");
+    },"The ISO writer did not return to the prompt"));
+    if (terminal.find("$RED$!!! Boot Stage 2 !!!")!=terminal.npos)
+      throw std::runtime_error("The stage-two message contains raw DolDoc color commands\n"+terminal);
     const auto capture=[&](std::string name,std::string marker) {
       const auto [address,size,task]=test.addresses(marker+" ",{1,1,1});
       Check(task && size && test.in_memory(address,size),"Invalid authored ISO capture buffer");
@@ -231,6 +233,11 @@ static int TestISO9660Writer(const char *qemu,const fs::path &media,const fs::pa
     const auto boot_tree=AuthoredISOTrees(bootable,true);
     const auto stage=boot_tree.files.at("Native.BIN");
     AuthoredISOFile(bootable,stage,kernel);
+    std::ostringstream range;
+    range<<"!!! Boot Stage 2 !!! "<<std::hex<<std::uppercase<<stage.lba<<'-'
+         <<stage.lba+(stage.size-1)/DVD_BLK_SIZE;
+    if (terminal.find(range.str())==terminal.npos)
+      throw std::runtime_error("Expected "+range.str()+" in the ISO writer output\n"+terminal);
     const size_t boot_record=17*DVD_BLK_SIZE,catalog=20*DVD_BLK_SIZE,loader=21*DVD_BLK_SIZE;
     uint16_t sum=0;
     for (size_t i=0;i<32;i+=2)

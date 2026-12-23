@@ -5408,6 +5408,11 @@ raw image reader through the logical end of the disc. The pinned
 uses `Kernel/BlkDev/FileSysISO.HC` for single-extent Joliet reads.
 The [ISO directory checks](ISO9660.md#directory-dates-and-filenames)
 cover the shared date record and filename conversion.
+`DskClus.UCPP` uses the optical cases in `DskCluster.HC::ClusterNumNext`,
+`Cluster2Blk` and `RClustersBlks` for the [ISO file stream](ISO9660.md#optical-file-streams).
+`DskCFile.UCPP` keeps the HolyC buffer and cursor visible. Private copy
+handles read linear extents directly. `DskCopy.UCPP::DelChecked` reports
+the unsupported filesystem before restoring the caller's directory.
 UnholyOS reports the same diagnostic for other identifiers, clears drive
 geometry before probing, and restores the physical capacity if the RedSea
 header fails validation. On this media-change path a rejected descriptor

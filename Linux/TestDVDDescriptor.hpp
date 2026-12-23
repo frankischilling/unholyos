@@ -85,7 +85,10 @@ static Bytes SupplementaryDVD(bool scan)
         next=entry(next,"Across.BIN.C;1",29,DVD_BLK_SIZE+1);
         next=entry(next,"Exact.HC.Z",31,BLK_SIZE);
         next=entry(next,"Plain.C");
-        entry(next,"Plain.Z");
+        next=entry(next,"Plain.Z");
+        entry(next,"Stream.BIN",19,DVD_BLK_SIZE+17);
+        for (size_t i=0;i<8;i++)
+          std::fill_n(disc.begin()+19*DVD_BLK_SIZE+i*BLK_SIZE,BLK_SIZE,0x40+i);
         for (size_t i=0;i<2*DVD_BLK_SIZE;i++)
           disc[29*DVD_BLK_SIZE+i]=uint8_t(i*31+7);
         std::fill_n(disc.begin()+31*DVD_BLK_SIZE,BLK_SIZE,0xB7);
@@ -259,6 +262,10 @@ static void VerifyISO1Find(CCharacterGraphicsTest &test,bool reference)
   if (reference)
     out<<ReadText("Linux/Fixtures/DocLinkSources/Kernel/BlkDev/FileSysISO.HC")<<'\n';
   out<<ReadText("Linux/Fixtures/ISO1FindProbe.HC");
+  if (reference)
+    out<<'\n'<<ReadText("Linux/Fixtures/ISO1StreamRef.HC")<<'\n'
+       <<ReadText("Linux/Fixtures/DocLinkSources/Kernel/BlkDev/DskCFile.HC");
+  out<<'\n'<<ReadText("Linux/Fixtures/ISO1StreamProbe.HC");
   out.close();
   Check(bool(out),"Could not prepare ISO1FileFind");
   test.upload(path,true);
@@ -266,6 +273,11 @@ static void VerifyISO1Find(CCharacterGraphicsTest &test,bool reference)
   test.wait_text("ISO read 1FF DONE");
   if (!reference)
     test.wait_text("ISO tree F DONE");
+  test.wait_text("ISO stream 3FF DONE");
+  if (!reference) {
+    test.wait_text("File System Not Supported");
+    test.wait_text("ISO copy F DONE");
+  }
 }
 
 static int TestDVDSupplementary(const char *qemu,const fs::path &boot_media,

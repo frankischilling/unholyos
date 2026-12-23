@@ -42,6 +42,7 @@ extern "C" int64_t ClusNumNextCpp(CDrv *dv, int64_t c, int64_t cnt)
   const bool unlock = DrvLockCpp(dv);
   uint64_t error = 0;
   switch (dv->fs_type) {
+  case FSt_ISO9660:
   case FSt_REDSEA:
     c = int64_t(uint64_t(c) + uint64_t(cnt));
     break;
@@ -55,14 +56,20 @@ extern "C" int64_t ClusNumNextCpp(CDrv *dv, int64_t c, int64_t cnt)
   return c;
 }
 
+static int64_t ClusDataBlk(const CDrv &dv,int64_t c)
+{
+  return int64_t(uint64_t(dv.data_area)+uint64_t(c)*dv.spc);
+}
+
 extern "C" int64_t Clus2BlkCpp(CDrv *dv,int64_t c)
 {
   DrvChkCpp(dv,true);
   switch (dv->fs_type) {
     case FSt_REDSEA:
       return c;
+    case FSt_ISO9660:
     case FSt_FAT32:
-      return int64_t(uint64_t(dv->data_area)+uint64_t(c)*dv->spc);
+      return ClusDataBlk(*dv,c);
     default:
       RaiseHolyC(DRV_EXCEPT);
   }
@@ -76,6 +83,14 @@ static int64_t ClusBlkTransfer(CDrv *dv,uint8_t *dst,const uint8_t *src,
   const bool unlock=DrvLockCpp(dv);
   uint64_t error=0;
   switch (dv->fs_type) {
+    case FSt_ISO9660:
+      // DskCluster.HC::RClustersBlks advances by whole optical sectors.
+      if (!dst || dv->spc!=DVD_BLK_SIZE/BLK_SIZE ||
+          !BlkGuestTransfer(dv,dst,nullptr,ClusDataBlk(*dv,c),blks,error)) {
+        if (!error) error=DRV_EXCEPT;
+      } else
+        c=int64_t(uint64_t(c)+1+(blks-1)/(DVD_BLK_SIZE/BLK_SIZE));
+      break;
     case FSt_REDSEA:
       if (!BlkGuestTransfer(dv,dst,src,c,blks,error) && !error)
         error=DRV_EXCEPT;
@@ -84,7 +99,7 @@ static int64_t ClusBlkTransfer(CDrv *dv,uint8_t *dst,const uint8_t *src,
     case FSt_FAT32:
       while (blks && dv->spc>0 && 0<c && c<FAT32_EOC) {
         int64_t i=blks<dv->spc?blks:dv->spc;
-        const auto blk=int64_t(uint64_t(dv->data_area)+uint64_t(c)*dv->spc);
+        const auto blk=ClusDataBlk(*dv,c);
         if (!BlkGuestTransfer(dv,dst,src,blk,i,error))
           break;
         error=FAT32ClusNumNext(*dv,c,1);
