@@ -24,6 +24,10 @@ constexpr CTextProbe curve_flags_probe{
     "curve-flags", "/CurveFlagsProbe.HC", "", "Curve flags ",
     "DONE", curve_flags_output, {}, true};
 
+constexpr CTextProbe stream_context_probe{
+    "stream-context", "/StreamContextProbe.HC", "", "Stream context ",
+    "DONE", "Stream context FFF DONE\n", {}, true};
+
 static const CTextProbe *TextProgramProbe(std::string_view mode)
 {
   constexpr std::string_view suffix = "-reference";
@@ -31,6 +35,8 @@ static const CTextProbe *TextProgramProbe(std::string_view mode)
     return &rax_pointer_probe;
   if (mode.ends_with(suffix))
     mode.remove_suffix(suffix.size());
+  if (mode == "--stream-context")
+    return &stream_context_probe;
   if (mode == "--uasm-rows")
     return &uasm_rows_probe;
   if (mode == "--uasm-fields")

@@ -20,6 +20,7 @@
        reinterpret_cast<uintptr_t>(DefineLstLoadCpp))
       KERNEL_EXPORT("DirCurCpp", reinterpret_cast<uintptr_t>(DirCurCpp))
       KERNEL_EXPORT("DirFileCpp", reinterpret_cast<uintptr_t>(DirFileCpp))
+      KERNEL_EXPORT("DirFileGuestCpp", reinterpret_cast<uintptr_t>(DirFileGuestCpp))
       KERNEL_EXPORT("DirTreeDelCpp", reinterpret_cast<uintptr_t>(DirTreeDelCpp))
       KERNEL_EXPORT("Doc2PlainTextCpp",
        reinterpret_cast<uintptr_t>(Doc2PlainTextCpp))
