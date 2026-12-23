@@ -10829,8 +10829,11 @@ device can consume a key or let it continue to DolDoc. This includes
 Alt characters that would otherwise invoke file actions. Shift+arrow
 selects entries. Ctrl+V and Shift+Insert paste and rebuild the tree.
 `PopUpFMRight` opens on Enter or right-click and uses the two-column
-button layout from `FileMgr.HC`. `FMRightClick` posts the same key
-messages as the reference. The media actions reuse `DskChg`, `MountFile`,
+button layout from `FileMgr.HC`. DolDoc evaluates the fourteen `FMR_`
+expressions and `DOCM_CANCEL` each time the menu opens. The File Manager
+test temporarily changes `FMR_HELP` from 13 to 73, clicks Help and checks
+both the return value and the restored definition. `FMRightClick` posts
+the key message for the selected action. The media actions reuse `DskChg`, `MountFile`,
 `Unmount`, `Fmt`, and `RedSeaISO`. `FMFmtDrv` retains the confirmation
 before formatting the selected drive.
 Dragging a file or directory shows its tag beside the mouse pointer
@@ -11312,11 +11315,22 @@ the matching native file and header. It follows a unique integer constant
 or anonymous enum member only when the name and value agree. This includes
 the three job results in `Kernel/Job.UCPP` and the `size_t` constants in
 `Kernel/StrPrint.UCPP`, `Kernel/KDbg.UCPP` and `Adam/Opt/Utils/FileBMP.UHPP`.
-An expression such as a bit shift keeps the original link. The shared declarations in
+The index also compares signed decimal values, plain filename strings
+and offsets such as `DOCT_ERROR+1`. A different base name or offset,
+an escaped string or an expression such as a bit shift keeps the original
+link. The shared declarations in
 `Compiler/CompilerB.UHPP` include the 23 `SLASH_OP_` encodings in the
 order used by `Compiler/BackLib.HC`. The nine `MODR_` values stay next
 to `ICModr1` in `Compiler/BackLib.UCPP`. Explicit file links still open
 the original HolyC definitions.
+
+The media test checks 42 Adam constants in the native index. These
+include the File Manager actions, sprite and highlighting choices,
+DolDoc hash types, waveforms, registration actions, hash report limit
+and the Bible and registry filenames. With the live `FMR_HELP` link
+cleared, `EdLinkCvt` finds the action in `Adam/ABlkDev/FileMgr.UCPP`.
+Restoring the link takes the editor back to Terry A. Davis's
+`Adam/ABlkDev/FileMgr.HC`.
 
 The editor follows a live symbol's valid source link first. For example,
 `MN:LexGetChar` opens the adapter in `Compiler/Lex.asm` while the index

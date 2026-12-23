@@ -696,6 +696,11 @@ extern "C" void EdInsWidgetWizCpp(CDoc *doc)
   }
 }
 
+enum {
+  EST_SPRITE,EST_SPRITE_PTR,EST_DUP_SPRITE,EST_SPRITE_SIZE,
+  EST_SPRITE_MACRO,EST_SPRITE_MENU,EST_SPRITE_LINK
+};
+
 extern "C" int64_t PopUpSpriteTypeCpp()
 {
   auto *doc = DocNewCpp(nullptr, nullptr);
@@ -767,8 +772,6 @@ static char *EdSpriteFormat(const char *flags,const char *tag,const char *html_l
 
 static char *EdSprite(int64_t bin_num,bool defer_num)
 {
-  enum { EST_SPRITE,EST_SPRITE_PTR,EST_DUP_SPRITE,EST_SPRITE_SIZE,
-         EST_SPRITE_MACRO,EST_SPRITE_MENU,EST_SPRITE_LINK };
   const auto type=PopUpSpriteTypeCpp();
   if (type==EST_SPRITE) {
     const uint64_t args[]{uint64_t(bin_num),uint64_t(bin_num)};

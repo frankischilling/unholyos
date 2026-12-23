@@ -149,6 +149,17 @@ inline void CCharacterGraphicsTest::RunFileManager()
   wait_text("FM keys 111");
   std::cout << "File Manager dispatched ordinary, Alt and cursor keys through PutKey\n";
 
+  // PopUpFMRight builds a new document and evaluates its LE fields each time.
+  enter_setup(R"(CHashDefineStr *fm_def=HashFind("FMR_HELP",Fs->hash_table,HTT_DEFINE_STR);)");
+  enter_setup(R"(U8 *fm_saved=fm_def->data;I64 fm_choice;)");
+  enter_setup(R"(fm_def->data="73";fm_choice=PopUpFMRight;)");
+  wait_text("MOUNT ISO.C FILE");
+  choose_menu("HELP");
+  enter_setup("fm_def->data=fm_saved;");
+  enter_setup(R"("FM result %d %d\n",fm_choice,FMR_HELP;)");
+  wait_text("FM result 73 13");
+  std::cout << "File Manager evaluated the live FMR_HELP definition and restored it\n";
+
   open_manager();
   key("ret");
   wait_text("MOUNT ISO.C FILE");

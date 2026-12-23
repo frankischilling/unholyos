@@ -316,11 +316,12 @@ extern "C" void WhoCpp(const char *fu_flags, CHashTable *h, const char *idx,
     KillCpp(task,true,false);
 }
 
+constexpr int64_t HDR_NUM=16;
+
 extern "C" int64_t HashDepthRepCpp(CHashTable *table)
 {
   if (!table)
     table = CurrentTask()->hash_table;
-  constexpr int64_t HDR_NUM = 16;
   int64_t longest = 0, cnt = 0, a[HDR_NUM]{};
   for (int64_t i = 0; i <= table->mask; i++)
     if (auto *ptr = table->body[i]) {
