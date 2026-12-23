@@ -11148,6 +11148,16 @@ occurrences and line numbers of literal `FI`, `FF` and `FL` links into
 these two trees. This checks source text on disk. The editor tests open
 selected links on both media.
 
+`make test-doldoc-help` passes file links from the DVD to `DocLinkChk`.
+It keeps plain tags separate from `FI:` arguments and resolves relative
+links from the directory of the document that contains them. For a line
+link, this checks that the file exists. The test uses `Ed` for searches
+and reads selected source lines after `EdLinkCvt` resolves them.
+On the stock DVD, both spellings of the link to `~/Registry.HC` fail.
+`RegDft` in `Adam/ARegistry.HC` creates the registry on writable media.
+The DVD test checks that DolDoc still looks for it in the boot drive's
+`Home` directory.
+
 An explicit archive link still opens its copy. The index resolves native
 definitions before sending remaining HolyC links to the installed files.
 For example, the link in `Kernel/KStart16.HC` opens the `KStart16` include
@@ -11168,6 +11178,12 @@ name opens the translated body in the corresponding source file.
 For example, `MN:PrsType` opens `PrsTypeLinked` in `Compiler/PrsVar.UCPP`.
 `MN:PrsTypeCpp` opens the C++ entry point and `MN:PrsTypeHC` opens
 the assembly adapter in `Compiler/PrsVar.asm`.
+The index also follows a C++ adapter that calls a single function of
+the same base name in the same file, optionally after an argument check.
+For example, `MN:DocBinPtrRst` opens the body in `Adam/DolDoc/DocBin.UCPP`
+and `MN:DocBinPtrRstCpp` opens its adapter. The index leaves adapters
+with additional statements in place.
+
 When a global has a live HolyC source link, `EdLinkCvt` follows it first.
 For example, `MN:winmgr` opens Terry A. Davis's `Adam/Win.HC`. With the
 live link cleared, the same name opens the aligned definition in

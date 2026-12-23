@@ -411,10 +411,49 @@ static void NativeGlobals(const std::string &path,CNames &globals,
   }
 }
 
+// A HolyC adapter can check its arguments before delegating to the native
+// routine. Only follow a single call with the same name. Keep wrappers
+// with their own control flow or postprocessing as destinations.
+static bool ForwardsTo(std::string_view body,std::string_view name)
+{
+  auto take=[&](std::string_view token) {
+    body.remove_prefix(std::min(body.size(),body.find_first_not_of(" \t")));
+    if (!body.starts_with(token))
+      return false;
+    body.remove_prefix(token.size());
+    return true;
+  };
+  auto arguments=[&] {
+    if (!take("("))
+      return false;
+    unsigned depth=1;
+    while (!body.empty()) {
+      const auto ch=body.front();
+      body.remove_prefix(1);
+      if (ch=='(')
+        depth++;
+      else if (ch==')' && !--depth)
+        return true;
+      else if (ch==';' || ch=='"' || ch=='\'' || ch=='{' || ch=='}')
+        return false;
+    }
+    return false;
+  };
+  if (take("if")) {
+    if (!arguments())
+      return false;
+    if (!take("return nullptr;") && !take("return false;"))
+      take("return 0;");
+  }
+  take("return ");
+  return take(name) && arguments() && take(";") &&
+         body.find_first_not_of(" \t")==body.npos;
+}
+
 // Match routines and record instances within the original source file.
 // A private definition in another translation unit is a different link.
 static void NativeDefinitions(const std::string &path,CDefinitions &definitions,CNames &names,
-                              CNames &globals)
+                              CNames &globals,CNames &forwarders)
 {
   std::ifstream in(path);
   if (!in)
@@ -433,10 +472,22 @@ static void NativeDefinitions(const std::string &path,CDefinitions &definitions,
   const bool implementation=path.ends_with(".UCPP");
   const auto original=OriginalSource(path);
   bool block=false,continued=false;
-  std::string row,name;
-  unsigned start=0,rank=0;
+  std::string row,name,adapter,body;
+  unsigned start=0,rank=0,adapter_line=0;
   for (unsigned line=1;std::getline(in,row);++line) {
     const int braces=StripComments(row,block);
+    if (!adapter.empty()) {
+      if (row.starts_with('}')) {
+        if (ForwardsTo(body,adapter))
+          AddSymbol(forwarders,adapter,path,adapter_line,0);
+        adapter.clear();
+      } else if (braces)
+        adapter.clear();
+      else {
+        body+=' ';
+        body+=row;
+      }
+    }
     if (namespace_depth || row.starts_with("namespace "))
       namespace_depth+=braces;
     if (implementation)
@@ -474,8 +525,14 @@ static void NativeDefinitions(const std::string &path,CDefinitions &definitions,
       AddSymbol(names,name,path,start,0);
       if (rank==2 && name.ends_with("Linked"))
         name.resize(name.size()-6);
-      else if (rank==1 && name.ends_with("Cpp"))
+      else if (rank==1 && name.ends_with("Cpp")) {
         name.resize(name.size()-3);
+        if (implementation && row.find_first_not_of(" \t",end+1)==row.npos) {
+          adapter=name;
+          adapter_line=start;
+          body.clear();
+        }
+      }
       if (implementation)
         AddSymbol(definitions,std::pair{original,name},path,start,rank);
     }
@@ -505,7 +562,7 @@ try {
   const std::regex external(R"(^(?:public\s+)?_extern\s+\w+\s*$)");
   const std::regex variable(
       R"(^(?:public\s+)?_extern\s+\w+\s+[A-Za-z_]\w*[\t *]+([A-Za-z_]\w*)\s*(?:\[[^\]]*\]\s*)*;)");
-  CNames symbols,native,names,imports,globals,variables,private_types,assembly;
+  CNames symbols,native,names,imports,globals,variables,private_types,assembly,forwarders;
   CGuestCalls guests;
   CDocConstants constants;
   CDefinitions definitions,private_records;
@@ -531,7 +588,7 @@ try {
           if (!record.ambiguous)
             AddSymbol(private_records,std::pair{original,name},path,record.line,0);
       }
-      NativeDefinitions(path,definitions,names,globals);
+      NativeDefinitions(path,definitions,names,globals,forwarders);
       continue;
     }
     if (path=="Kernel/KernelA.inc")
@@ -697,6 +754,15 @@ try {
         }
       }
     }
+  }
+  // Only adjust the selected adapter. Exact Cpp and HC spellings still
+  // open the ABI entry points, and an unrelated helper cannot win.
+  for (const auto &[name,adapter]:forwarders) {
+    const auto target=symbols.find(name),body=names.find(name);
+    if (!adapter.ambiguous && target!=symbols.end() && !target->second.ambiguous &&
+        target->second.file==adapter.file && target->second.line==adapter.line &&
+        body!=names.end() && !body->second.ambiguous && body->second.file==adapter.file)
+      target->second=body->second;
   }
   // Exact native spellings supplement the HolyC namespace. Even an
   // ambiguous HolyC name must not silently select an unrelated helper.

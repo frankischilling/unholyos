@@ -3,11 +3,42 @@
 #include "Bootstrap/AssemblyLinks.hpp"
 #include <iomanip>
 
+struct CDocMediaLinks
+{
+  std::set<std::string> searches;
+  std::map<std::pair<std::string,std::string>,std::string> files;
+
+  void Add(const std::string &source,const std::string &target)
+  {
+    if (target.starts_with("FF:::/") || target.starts_with("FA:::/") ||
+        target.starts_with("PF:::/")) {
+      searches.insert(target);
+      return;
+    }
+    // Keep FI: and plain tags distinct. Relative paths and drive fallbacks
+    // depend on the directory of the document containing the link.
+    std::string_view path=target;
+    if (path.starts_with("FI:") || path.starts_with("FL:") ||
+        path.starts_with("FF:") || path.starts_with("FA:") ||
+        path.starts_with("PI:") || path.starts_with("PL:") || path.starts_with("PF:"))
+      path.remove_prefix(3);
+    else if (!path.starts_with("::") && !path.starts_with("~/") &&
+             !path.starts_with("/") && !path.starts_with("./") && !path.starts_with("../"))
+      return;
+    const bool relative=path.starts_with("./") || path.starts_with("../");
+    const bool drive=path.size()>1 && path[1]==':' && path[0]!=':';
+    const auto dir=relative || drive ?
+        fs::path(source).parent_path().generic_string() : "";
+    files.try_emplace(std::pair{target,dir},source);
+  }
+};
+
 // FF and FA search parsed document entries. A byte search misses text like
 // BP="" in DolDocOverview.DD because the file stores the quotes as \".
-static std::set<std::string> DocSearchLinks(const RedSeaMedia::CFiles &files)
+static CDocMediaLinks DocSearchLinks(const RedSeaMedia::CFiles &files)
 {
-  std::set<std::string> links;
+  CDocMediaLinks links;
+  const std::regex tag(R"lk(\$LK[^,$\r\n]*,"([^"$\r\n]+)"\$)lk");
   for (const auto &[path,packed]:files) {
     const auto name=RedSeaMedia::SourceName(path);
     if (!name.ends_with(".DD") && !name.ends_with(".HC") && !name.ends_with(".HH") &&
@@ -15,11 +46,13 @@ static std::set<std::string> DocSearchLinks(const RedSeaMedia::CFiles &files)
       continue;
     const auto data=RedSeaMedia::Expand(path,packed);
     const std::string text(data.begin(),std::find(data.begin(),data.end(),0));
+    if (text.find("$LK")!=text.npos)
+      for (std::sregex_iterator it(text.begin(),text.end(),tag),end;it!=end;++it)
+        links.Add(path,(*it)[1].str());
     for (size_t pos=0;(pos=text.find("A=\"",pos))!=text.npos;) {
       pos+=3;
       const auto target=std::string_view(text).substr(pos);
-      if (!target.starts_with("FF:::/") && !target.starts_with("FA:::/") &&
-          !target.starts_with("PF:::/"))
+      if (target.size()<3 || target[2]!=':' || (target[0]!='F' && target[0]!='P'))
         continue;
       std::string link;
       for (;pos<text.size() && text[pos]!='"';pos++) {
@@ -29,16 +62,73 @@ static std::set<std::string> DocSearchLinks(const RedSeaMedia::CFiles &files)
       }
       Check(pos<text.size() && link.find_first_of("\r\n$")==link.npos,
             ("Malformed search link in "+path).c_str());
-      links.insert(link);
+      links.Add(path,link);
     }
   }
   return links;
 }
 
+static void VerifyFileLinks(CCharacterGraphicsTest &test,const CDocMediaLinks &links)
+{
+  const auto file=test.dir/"DocFiles.HC";
+  std::ofstream out(file);
+  out<<R"(CDoc *media_doc=DocNew("::/Doc/Print.DD");
+I64 media_hits=0;
+U0 LinkAt(U8 *link)
+{
+  if (DocLinkChk(media_doc,link))
+    media_hits++;
+  else
+    "Missing %s in %s\n",link,media_doc->filename.name;
+}
+)";
+  // RegDft creates the file only on a writable drive. Check the same
+  // unresolved Home path returned by the stock DVD.
+  Check(links.files.contains({"~/Registry.HC",""}) &&
+        links.files.contains({"FI:~/Registry.HC",""}) &&
+        links.files.contains({"FI:./Camp.HC","Home/Supplemental/Sup1Games/AfterEgypt"}) &&
+        links.files.contains({"~/Sup1/Sup1Games/Rocks.HC",""}) &&
+        links.files.contains({"FL:::/Adam/Gr/SpriteEd.HC,789",""}),
+        "Missing Home, relative or line link");
+  out<<R"(U8 *reg_target=DocLinkFile("FI:~/Registry.HC");
+if (reg_target && *reg_target==blkdev.boot_drv_let &&
+    !StrCmp(reg_target+1,":/Home/Registry.HC") &&
+    !DocLinkChk(media_doc,"FI:~/Registry.HC") &&
+    !DocLinkChk(media_doc,"~/Registry.HC")) media_hits+=2;
+Free(reg_target);
+)";
+  std::map<std::string,std::vector<std::string>> by_source;
+  for (const auto &[key,src]:links.files)
+    if (key.first!="~/Registry.HC" && key.first!="FI:~/Registry.HC")
+      by_source[src].push_back(key.first);
+  for (const auto &[src,targets]:by_source) {
+    out<<"StrCpy(media_doc->filename.name,"<<std::quoted("::/"+src)<<");\n";
+    for (const auto &target:targets)
+      out<<"LinkAt("<<std::quoted(target)<<");\n";
+  }
+  out<<R"(DocDel(media_doc);
+"Media links %d DONE\n",media_hits;
+)";
+  out.close();
+  Check(bool(out),"Could not write the media link probe");
+  test.vm.ResetDeadline(180s);
+  test.upload(file,true,true,true);
+  const auto screen=test.visible(test.wait_text("Media links ",6000));
+  if (screen.find("Media links "+std::to_string(links.files.size())+" DONE")==screen.npos)
+    throw std::runtime_error("A media link failed in DocLinkChk\n"+screen);
+  std::cout<<"DocLinkChk checked "<<links.files.size()<<" DVD file links\n";
+  test.upload(fs::absolute("Linux/Fixtures/DocNativeLinks.HC"),true,true,true);
+  const auto rows=test.visible(test.wait_text("Native link rows ",3000));
+  if (rows.find("Native link rows 1F DONE")==rows.npos)
+    throw std::runtime_error("Wrong DolDoc implementation or adapter\n"+rows);
+  std::cout<<"Verified five native bodies, ABI adapters and live HolyC definitions\n";
+}
+
 static void VerifyDocSearchLinks(CCharacterGraphicsTest &test,const fs::path &media)
 {
   const auto files=RedSeaMedia::ReadRedSea(FileRead(media),RedSeaMedia::CTree::Distribution);
-  const auto links=DocSearchLinks(files);
+  const auto media_links=DocSearchLinks(files);
+  const auto &links=media_links.searches;
   const CAssemblyLinks assembly(files);
   Check(links.contains("FA:::/Adam/DolDoc/DocPlain.HC,DataTagWidth") &&
         links.contains("FF:::/Doc/DolDocOverview.DD,BP=\"\"") &&
@@ -81,4 +171,5 @@ U0 CheckDocSearchLinks(){
     throw std::runtime_error("A DVD search failed in Ed\n"+screen);
   std::cout<<"Ed found "<<links.size()<<" distinct DVD search and anchor targets\n";
   std::cout<<"EdLinkCvt matched "<<assembly.sites.size()<<" assembly files and lines\n";
+  VerifyFileLinks(test,media_links);
 }
