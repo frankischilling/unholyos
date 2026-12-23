@@ -13,21 +13,9 @@ static constexpr uint64_t F64(double value)
   return std::bit_cast<uint64_t>(value);
 }
 
-static int64_t Trunc(uint64_t bits)
-{
-  return F64ToI64(bits, 0x0C00);
-}
-
-static int64_t ScalePos(int64_t pos, uint64_t scale)
-{
-  return Trunc(F64MulBits(F64FromI64(pos), scale));
-}
-
-static int64_t SnapPos(uint64_t pos, uint64_t spacing, uint64_t offset)
-{
-  auto grid = Trunc(F64DivBits(pos, spacing));
-  return Trunc(F64AddBits(F64MulBits(F64FromI64(grid), spacing), offset));
-}
+extern "C" int64_t MsScalePos(int64_t pos,uint64_t scale);
+extern "C" int64_t MsUnscalePos(int64_t pos,uint64_t scale);
+extern "C" int64_t MsSnapPos(int64_t pos,uint64_t spacing,uint64_t offset);
 
 extern "C" void GridInitCpp()
 {
@@ -49,13 +37,13 @@ static void MsButtonBit(uint8_t down)
 
 extern "C" void MsUpdate(int64_t x, int64_t y, int64_t z, uint8_t l, uint8_t r)
 {
-  ms.presnap.x = ScalePos(x, ms.scale.x) + ms.offset.x;
-  ms.presnap.y = ScalePos(y, ms.scale.y) + ms.offset.y;
-  ms.presnap.z = ScalePos(z, ms.scale.z) + ms.offset.z;
+  ms.presnap.x = uint64_t(MsScalePos(x,ms.scale.x))+ms.offset.x;
+  ms.presnap.y = uint64_t(MsScalePos(y,ms.scale.y))+ms.offset.y;
+  ms.presnap.z = uint64_t(MsScalePos(z,ms.scale.z))+ms.offset.z;
   if (ms_grid.snap) {
-    ms.pos.x = SnapPos(F64FromI64(ms.presnap.x), ms_grid.x, ms_grid.x_offset);
-    ms.pos.y = SnapPos(F64FromI64(ms.presnap.y), ms_grid.y, ms_grid.y_offset);
-    ms.pos.z = SnapPos(F64FromI64(ms.presnap.z), ms_grid.z, ms_grid.z_offset);
+    ms.pos.x = MsSnapPos(ms.presnap.x,ms_grid.x,ms_grid.x_offset);
+    ms.pos.y = MsSnapPos(ms.presnap.y,ms_grid.y,ms_grid.y_offset);
+    ms.pos.z = MsSnapPos(ms.presnap.z,ms_grid.z,ms_grid.z_offset);
   } else
     ms.pos = ms.presnap;
 
@@ -98,9 +86,9 @@ extern "C" void MsSetCpp(int64_t x, int64_t y, int64_t z, int64_t l, int64_t r)
   if (r < 0 || r > 1)
     r = ms.rb;
 
-  x = Trunc(F64DivBits(F64FromI64(x - ms.offset.x), ms.scale.x));
-  y = Trunc(F64DivBits(F64FromI64(y - ms.offset.y), ms.scale.y));
-  z = Trunc(F64DivBits(F64FromI64(z - ms.offset.z), ms.scale.z));
+  x = MsUnscalePos(uint64_t(x)-ms.offset.x,ms.scale.x);
+  y = MsUnscalePos(uint64_t(y)-ms.offset.y,ms.scale.y);
+  z = MsUnscalePos(uint64_t(z)-ms.offset.z,ms.scale.z);
   MsUpdate(x, y, z, l, r);
   MsHardSet(x, y, z, l, r);
 }
@@ -283,6 +271,8 @@ extern "C" bool MsHardRst()
   return true;
 }
 
+extern "C" uint64_t MsHardSpeed(int64_t dd,int64_t freq,int64_t elapsed);
+
 extern "C" void MsHardSpeedSet()
 {
   auto dx = uint64_t(ms_hard_last.pos.x) - uint64_t(ms_hard.pos.x);
@@ -290,9 +280,7 @@ extern "C" void MsHardSpeedSet()
   auto dd = int64_t(dx * dx + dy * dy);
   auto elapsed = int64_t(uint64_t(ms_hard.timestamp) - ms_hard_last.timestamp);
   if (dd && elapsed)
-    ms_hard.speed = F64DivBits(F64MulBits(F64SqrtBits(F64FromI64(dd)),
-                                         F64FromI64(cnts.time_stamp_freq)),
-                                F64FromI64(elapsed));
+    ms_hard.speed=MsHardSpeed(dd,cnts.time_stamp_freq,elapsed);
   ms_hard_last.timestamp = ms_hard.timestamp;
 }
 
@@ -303,10 +291,8 @@ extern "C" void MsHardSetPre()
   ms_hard_last.timestamp = timestamp;
 }
 
-static int64_t MsHardScale(int64_t pos, uint64_t scale, uint64_t speed)
-{
-  return Trunc(F64MulBits(F64MulBits(F64FromI64(pos), scale), speed));
-}
+extern "C" int64_t MsHardScale(int64_t pos,uint64_t scale,uint64_t speed);
+extern "C" int64_t MsHardEdge(int64_t pos,uint64_t scale,uint64_t spacing,int64_t offset);
 
 extern "C" void MsHardSetPost()
 {
@@ -314,18 +300,16 @@ extern "C" void MsHardSetPost()
   ms_hard.pos.y = MsHardScale(ms_hard.prescale.y, ms_hard.scale.y, ms_grid.y_speed);
   ms_hard.pos.z = MsHardScale(ms_hard.prescale.z, ms_hard.scale.z, ms_grid.z_speed);
 
-  auto x = SnapPos(F64MulBits(F64FromI64(ms_hard.pos.x), ms.scale.x),
-                   ms_grid.x, F64FromI64(ms.offset.x));
+  auto x=MsHardEdge(ms_hard.pos.x,ms.scale.x,ms_grid.x,ms.offset.x);
   if (x < 0)
-    ms.offset.x -= x;
+    ms.offset.x=uint64_t(ms.offset.x)-x;
   else if (x >= GR_WIDTH)
-    ms.offset.x += GR_WIDTH - 1 - x;
-  auto y = SnapPos(F64MulBits(F64FromI64(ms_hard.pos.y), ms.scale.y),
-                   ms_grid.y, F64FromI64(ms.offset.y));
+    ms.offset.x=uint64_t(ms.offset.x)+GR_WIDTH-1-x;
+  auto y=MsHardEdge(ms_hard.pos.y,ms.scale.y,ms_grid.y,ms.offset.y);
   if (y < 0)
-    ms.offset.y -= y;
+    ms.offset.y=uint64_t(ms.offset.y)-y;
   else if (y >= GR_HEIGHT)
-    ms.offset.y += GR_HEIGHT - 1 - y;
+    ms.offset.y=uint64_t(ms.offset.y)+GR_HEIGHT-1-y;
 
   if (ms_hard.pos.x != ms_hard_last.pos.x || ms_hard.pos.y != ms_hard_last.pos.y ||
       ms_hard.pos.z != ms_hard_last.pos.z) {
@@ -360,10 +344,7 @@ extern "C" void MsHardHndlr()
   MsHardSetPost();
 }
 
-static int64_t MsHardUnscale(int64_t pos, uint64_t scale, uint64_t speed)
-{
-  return Trunc(F64DivBits(F64DivBits(F64FromI64(pos), scale), speed));
-}
+extern "C" int64_t MsHardUnscale(int64_t pos,uint64_t scale,uint64_t speed);
 
 extern "C" void MsHardSet(int64_t x, int64_t y, int64_t z, int64_t l, int64_t r)
 {

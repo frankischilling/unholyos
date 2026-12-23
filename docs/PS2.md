@@ -130,6 +130,16 @@ tests also check that an installation attempt completed and that the
 task left both the run queue and the delayed cleanup queue before the
 heap inspection.
 
+`make test-mouse-state` runs the same
+[coordinate probe](../Linux/Fixtures/MouseScaleProbe.HC) on the native
+DVD that `TestBoot --mouse-state-reference` runs on TempleOS. It checks
+726 combinations of wheel positions and scales, 240 pairs of edge
+corrections and 90 speed samples. With a grid spacing of 2⁻⁶⁴, the wheel
+position stays at 7. The probe also checks that the x87 control word
+survives the calculations. It saves the mouse and grid records, keyboard
+scan code and clock calibration and restores them before enabling
+interrupts again.
+
 `make test-mouse-state` runs `Linux/Fixtures/InputInitProbe.HC` after
 the mouse motion and click tests. The probe replaces the queues, masks
 IRQ1, runs keyboard setup, seeds pending input and calls the installer

@@ -2130,12 +2130,28 @@ and the system hotkey callbacks remain pending.
 `Kernel/SerialDev/Mouse.UCPP` follows `Kernel/SerialDev/Mouse.HC` for
 auxiliary port commands, packet assembly, wheel negotiation, position
 scaling, and grid snapping. `IRQMsHard` acknowledges the cascaded PIC
-interrupt and calls `MsHardPktRead` on the legacy path. A failed reset
-leaves IRQ12 masked.
+interrupt and calls `MsHardPktRead` on the legacy path. As in
+`Mouse.HC::MsHardRst`, the legacy installer still enables IRQ12 if a
+mouse command goes unanswered.
 The HolyC `MsUpdate` entry clamps the scaled pointer against both the pixel
 and text extents. `CMsHardStateGlbls.bttns` exposes the original five
 button slots to HolyC callers, and `ms_last` exposes the previous mouse
 state used by `Adam/WinMgr.HC::WinQueIPMsgs`.
+
+The arithmetic in `Kernel/SerialDev/Mouse.asm` follows the x87 stores
+in the V5.03 kernel. In `Mouse.HC::MsUpdate`, the integer coordinate
+enters the multiply with all 64 bits. The product rounds to F64 before
+`ToI64`. In `MsSet`, the difference rounds to F64 before division and
+`FISTTP` truncates the quotient directly. The integer differences and
+offset corrections wrap at 64 bits.
+
+`MsHardSet` and `MsHardSetPost` round between the two divisions or
+multiplications. Grid snapping calls for a floating-point `Trunc`, as
+in `Kernel/KMathA.HC::_TRUNC`. The quotient can exceed the I64 range
+even when the final coordinate is small. `MsSnapPos` uses the floating
+grid offset. `MsHardEdge` uses the integer mouse offset even when
+snapping is off. `MsHardSpeedSet` rounds the square root and the product
+with the time stamp frequency before dividing by elapsed ticks.
 
 `MsInit` clears both `ms` and `ms_last` before it sets the scale, timestamp,
 visibility and click threshold. `Adam/Win.UCPP::WinInit` initializes `old_ms`

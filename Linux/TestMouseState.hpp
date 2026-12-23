@@ -64,6 +64,14 @@ static void VerifyMouseState(CCharacterGraphicsTest &test)
   test.wait_text("Mouse set FF00 FFFFFFFFFFFFFF00 10000");
   test.wait_text("Mouse grid 21 8 -6 21 8 -5 DONE");
   std::cout << "MsUpdate preserved the button bytes and changed only the mouse flags\n";
+  test.upload(fs::absolute("Linux/Fixtures/MouseScaleProbe.HC"),true,true,true);
+  const auto scale=test.visible(test.wait_text("Speed 4D9EE96B5D38C4FE DONE"));
+  for (const char *row:{"Scale 6ABD25BDEECE1E7E EFAF6496A4C313DD",
+                        "Snap FF8B01932E37AF64 090E30A2744A6C00",
+                        "Hard B40F6EFC9CF55E00 7A199457ED72EA00 051E7827E6E26400",
+                        "Edge 1733E9A8260D7DC3 7 0"})
+    Check(scale.find(row)!=scale.npos,("Mouse arithmetic mismatch\n"+scale).c_str());
+  std::cout<<"Mouse scales, grid offsets, edges, speed and x87 control word matched\n";
   test.upload(fs::absolute("Linux/Fixtures/InputPacketProbe.HC"), true, true, true);
   const auto packets=test.visible(test.wait_text("Input packets 3FF DONE"));
   Check(packets.find("Repeat rate FA 0 0 DONE")!=packets.npos,
