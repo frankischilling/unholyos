@@ -9,7 +9,7 @@ struct CHashAC;
 
 constexpr char AC_STANDBY[] = "::/Doc/StandBy.DD.Z";
 
-inline uint8_t ACDUpper(uint8_t ch)
+constexpr uint8_t ACDUpper(uint8_t ch)
 {
   return ch>='a' && ch<='z' ? ch-'a'+'A' : ch;
 }

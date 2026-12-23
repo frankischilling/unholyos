@@ -43,6 +43,25 @@ U0 DictionaryMarkerProbe()
 
 DictionaryMarkerProbe;
 
+U0 DictionaryOffsets()
+{
+  U8 *list=acd.word_lst,*p=list,*end=list+acd.word_lst_size;
+  U64 digest=14695981039346656037;
+  I64 count=0;
+  // Walk the records as ACInit.HC does and include the exact marker offset.
+  while (p<end) {
+    if (*p==ACD_WORD_CHAR) p++;
+    if (*p) {
+      digest=(digest^(ACDWordPtAt(p)-list))*1099511628211;
+      count++;
+    }
+    p+=StrLen(p)+3;
+  }
+  "DICT offsets %d %d %016X DONE\n",acd.word_lst_size,count,digest;
+}
+
+DictionaryOffsets;
+
 U0 ACScanProbe()
 {
   U8 *buf=CAlloc(512*1024),*out=buf,*p;

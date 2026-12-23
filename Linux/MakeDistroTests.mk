@@ -219,6 +219,22 @@ endif
 $(DISTRO_PROBE_TESTS): test-%: $(DISTRO_PROBE_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --$* "$(QEMU)" $< $(BUILD)/$*
 
+$(BUILD)/Linux/TestACWord: Linux/Fixtures/ACWordProbe.cpp $(BUILD)/Adam/AutoComplete/ACFill.o $(KERNEL_A_HEADERS) Kernel/KernelB.UHPP Adam/AutoComplete/AutoComplete.UHPP
+	mkdir -p $(@D)
+	$(HOSTCXX) $(HOSTCXXFLAGS) -fno-pie -no-pie -Wl,--gc-sections -o $@ $(filter %.cpp %.o,$^)
+
+$(BUILD)/Linux/ACWords.DATA: $(DISTRO_AC_WORDS) $(EXPAND_ARCHIVE)
+	mkdir -p $(@D)
+	$(EXPAND_ARCHIVE) $< $@.tmp
+	mv $@.tmp $@
+
+.PHONY: test-ac-word
+test-ac-word: $(BUILD)/Linux/TestACWord $(AC_WORDS) $(BUILD)/Linux/ACWords.DATA
+	$< $(AC_WORDS)
+	$< $(BUILD)/Linux/ACWords.DATA
+
+test-dictionary-marker: test-ac-word
+
 $(filter-out $(DISTRO_PROBE_TESTS),$(DISTRO_APP_TESTS)) test-ostest-prefix test-ostest-games-fresh: test-%: $(ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --$* "$(QEMU)" $< $(BUILD)/$*
 
