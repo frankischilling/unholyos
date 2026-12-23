@@ -9,6 +9,7 @@
 #include <cstring>
 #include <elf.h>
 #include <iostream>
+#include <string_view>
 
 static void Check(bool okay,const std::string &message)
 {
@@ -142,6 +143,11 @@ static void VerifyConfig(const Bytes &image)
                          "RoundI64(I64_MIN,-1)","CeilU64(7,0)","FloorI64(3,0)",
                          "RoundU64(2,1)","MinI64(1)","AbsI64(1,2)","SqrI64()",
                          "ClampI64(0,1,)","MaxI64(0,1/0)","Min U64(1,2)",
+                         "Bsf()","Bsf(0)","Bsr(0)","Bsr(1,2)","BCnt(1/0)",
+                         "EndianU16()","EndianU32(1,)","EndianU64(0)","BsfU64(1)",
+                         "FAT32_ENTRIES_BITS2","MEM_E820_ENTRIES_NUM()","BOOT_RAM_LIMIt",
+                         "CKernel.gdt_align","CKernel.start.base","CKernel.mem_E820.base.len",
+                         "sizeof(CKernel.sys_gdt.tr[0])","offset(CKernel.sys_gdt_ptr.missing)",
                          "1/0","1%(2-2)","(1<<63)/-1","1+","2--1","1<","(3","0x",
                          "1=1","1!2","1< =2","1<==2","1<<<2","1!==2","1<>2",
                          "1&&&0","2|||3","1^ ^2","0||1/0","1&&1%0","0^^1/0",
@@ -190,6 +196,28 @@ static void VerifyConfig(const Bytes &image)
     return mount.replace(mount.find("RAM_dsk=0")+8,1,expr);
   };
   constexpr struct { const char *expression; uint32_t bytes; } literals[]{
+    {"Bsf(0)==-1 && Bsr(0)==-1",1},{"Bsf(I64_MIN)",63},{"Bsr(-1)",63},
+    {"Bsf(0xC0)",6},{"Bsr(0xC0)",7},{"BCnt(-1)",64},{"BCnt(0)",0},
+    {"BCnt(0x0123456789ABCDEF)",32},{"BCnt(~(1<<63))",63},
+    {"EndianU16(0x123456)",0x5634},{"EndianU32(0x123456789A)==0x9A785634",1},
+    {"EndianI64(0x0102030405060708)==0x0807060504030201",1},
+    {"EndianI64(128)>>63==-1",1},{"Bsf(EndianU32(1))",24},
+    {"FAT32_ENTRIES_PER_BLK",16},{"FAT32_ENTRIES_BITS",4},{"Bsf(BLK_SIZE)",9},
+    {"DRVS_NUM+BLKDEVS_NUM",52},{"INVALID_CLUS<0",1},
+    {"Bsr(MEM_FREE_PAG_HASH_SIZE)+1",9},{"MEM_HEAP_HASH_SIZE",1024},
+    {"MEM_EXTRA_HASH2_PAGS",2},{"MEM_MIN_MEG",512},{"MEM_E820_ENTRIES_NUM",48},
+    {"BOOT_RAM_LIMIT-BOOT_RAM_BASE",0x8F400},{"BOOT_STK_SIZE",512},
+    {"MP_PROCESSORS_NUM",128},{"AOT_BIN_BLK_BITS",16},{"AOT_BIN_BLK_SIZE",65536},
+    {"sizeof(CKernel)",5280},{"offset(CKernel.start)",60},{"sizeof(CKernel.start)",0},
+    {"CKernel.boot_base==CKernel.start",1},{"CKernel.compile_time.date",56},
+    {"CKernel.h.file_size",24},{"sizeof(CKernel.mem_E820)",960},{"sizeof(CMemE820)",20},
+    {"CKernel.mem_E820.type",84},{"sizeof(CKernel.mem_E820.pad)",3},
+    {"CKernel.mem_physical_space",1028},{"sizeof(CGDT)",4224},{"sizeof(CGDTEntry)",16},
+    {"sizeof(CKernel.sys_gdt.tr)",2048},{"CKernel.sys_gdt.tr_ring3.hi",3240},
+    {"sizeof(CSysLimitBase)",10},{"CKernel.sys_gdt_ptr.base",1038},
+    {"sizeof(CAP16BitInit)",14},{"CAP16BitInit.ap_gdt_ptr.base",6},
+    {"sizeof(CPatchTableAbsAddr)",10},{"CPatchTableAbsAddr.abs_addres",6},
+    {"sizeof(CPatchTableAbsAddr.abs_addres)",4},
     {"CeilI64(513,BLK_SIZE)",1024},{"-CeilI64(-1,4)",4},
     {"-FloorI64(-5,4)",8},{"-RoundI64(-5,4)",4},{"RoundI64(7,4)",4},
     {"CeilU64(U64_MAX,4)",0},{"FloorU64(-1,2)>>63",1},
@@ -251,6 +279,25 @@ static void VerifyConfig(const Bytes &image)
           Record<CKCfgBoot>(configured,boot).cache.max==bytes,
           std::string("Cache expression differs for ")+expr);
   }
+  for (unsigned i=0;i<64;i++) {
+    const auto bit="1<<"+std::to_string(i);
+    const auto expr="Bsf("+bit+")=="+std::to_string(i)+" && Bsr("+bit+")=="+
+                    std::to_string(i)+" && BCnt("+bit+")==1 && BCnt(~("+bit+"))==63";
+    CKCfgInput in{expr.c_str()};
+    uint64_t result;
+    Check(in.Integer(result) && !*in.p && result==1,"Bit expression differs for "+bit);
+  }
+  c.dsk_cache_size_exp="Scale2Mem(1<<Bsf(0x20000),AOT_BIN_BLK_SIZE,1)";
+  auto drives=addressed("1<<DRVS_NUM");
+  constexpr std::string_view blocks="Scale2Mem(2048,0x40000)";
+  drives.replace(drives.find(blocks),blocks.size(),"BCnt(255)*sizeof(CKernel.sys_gdt.tr)/8");
+  Check(NativeKernelConfigure(configured.data(),configured.size(),c,drives.c_str()),
+        "Could not pack bit and boot record expressions");
+  b=Record<CKCfgBoot>(configured,boot);
+  Check(b.cache.min==0x20000 && b.cache.max==65536 && b.cache.limit==1 &&
+        b.devices[0].ram_addr==0x4000000 && b.devices[0].blocks.min==2048 &&
+        b.devices[0].blocks.max==2048,"Packed cache range or RAM geometry differs");
+  std::cout<<"Verified bit scans and counts at all 64 positions and packed RAM geometry\n";
   c.dsk_cache_size_exp="((Scale2Mem(CeilU64(MaxI64(1,4095),BLK_SIZE),2048, /*default*/ )))";
   Check(NativeKernelConfigure(configured.data(),configured.size(),c,standard.c_str()),
         "Could not pack descending Scale2Mem");

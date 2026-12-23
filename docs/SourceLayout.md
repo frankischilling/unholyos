@@ -5528,7 +5528,10 @@ uses the last member's full extent, including any array dimensions.
 so the host packer can resolve the [supported types](KernelConfiguration.md#compatibility-limits)
 before the guest symbol table exists. The `U0` marker `CDirEntry.start`
 uses the offset of the next field, `attr`, because C++ has no zero-byte
-integer type.
+integer type. The same rule places `CKernel.start` at `boot_base`.
+The native `gdt_align` bytes correspond to the alignment directive in
+`Kernel/KernelA.HH`. HolyC code can query the aligned `CKernel.sys_gdt`
+and its members, but the padding has no HolyC name.
 
 `CKCfgInput::Integer` follows the operator order in `Compiler/CInit.HC`.
 It saves the middle value of a comparison chain in a local variable
@@ -5538,8 +5541,14 @@ As in `Compiler/OptLib.HC::OptFixupBinaryOp1`, an unsigned operand
 selects unsigned division, remainder, comparison and right shift.
 Unary minus makes the result signed, as in `Compiler/OptPass012.HC`.
 
-`CKCfgInput::Math` evaluates integer calls from `Kernel/KernelB.HH`,
-`Kernel/KUtils.HC` and `Kernel/KMathB.HC`. The signed routines keep
+`CKCfgInput::Math` follows the bit scans in `Kernel/KernelB.HH` and
+the byte swaps in `Kernel/KMisc.HC`. The standalone packer counts bits
+in parallel within a word because it runs without the kernel's
+`set_bits_table`. [ConfigBits.HC](../Linux/Fixtures/ConfigBits.HC)
+checks each single-bit value and its complement, the boot records
+and the expressions used to configure RAM drives.
+
+For `Kernel/KUtils.HC` and `Kernel/KMathB.HC`, the signed routines keep
 the reference remainder rules. For example, `RoundI64(-5,4)` gives -4
 and `FloorI64(-5,4)` gives -8. `CeilI64(-1,4)` gives -4 because it tests
 the sign before adding 3. `CKCfgInput::Scale` leaves the pool calculation

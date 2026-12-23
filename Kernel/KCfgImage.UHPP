@@ -3,7 +3,10 @@
 #include "KCfgBoot.UHPP"
 #include "KCfg.UHPP"
 #include "KernelA.UHPP"
+#include "KStart16.UHPP"
 #include "BlkDev/DskAddDev.UHPP"
+
+#include <bit>
 
 enum {
   CFG_MEM_INIT,CFG_HEAP_INIT,CFG_VAR_INIT,CFG_STAFF_MODE,CFG_HOME_DIR,
@@ -213,13 +216,19 @@ struct CKCfgInput
     return true;
   }
 
-  // KernelB.HH integer intrinsics, KUtils.HC clamps and KMathB.HC
-  // multiples. Only calls whose results depend on their arguments belong
-  // here. All arguments share the surrounding expression's depth limit.
+  // KernelB.HH intrinsics and integer functions in KMisc.HC, KUtils.HC
+  // and KMathB.HC. All arguments share the expression's depth limit.
   bool Math(uint64_t &value,bool &is_unsigned,unsigned depth)
   {
-    enum { ABS,SIGN,SQR,MIN,MAX,CLAMP,ROUND,FLOOR,CEIL } op;
-    if (Match("AbsI64")) op=ABS;
+    enum { BSF,BSR,ENDIAN16,ENDIAN32,ENDIAN64,BCNT,ABS,SIGN,SQR,
+           MIN,MAX,CLAMP,ROUND,FLOOR,CEIL } op;
+    if (Match("Bsf")) op=BSF;
+    else if (Match("Bsr")) op=BSR;
+    else if (Match("EndianU16")) op=ENDIAN16;
+    else if (Match("EndianU32")) op=ENDIAN32;
+    else if (Match("EndianI64")) op=ENDIAN64;
+    else if (Match("BCnt")) op=BCNT;
+    else if (Match("AbsI64")) op=ABS;
     else if (Match("SignI64")) op=SIGN;
     else if (Match("RoundI64")) op=ROUND;
     else {
@@ -245,6 +254,18 @@ struct CKCfgInput
       return is_unsigned?x<y:int64_t(x)<int64_t(y);
     };
     switch (op) {
+      case BSF: value=a?std::countr_zero(a):-1; break;
+      case BSR: value=63-std::countl_zero(a); break;
+      case ENDIAN16: value=__builtin_bswap16(uint16_t(a)); break;
+      case ENDIAN32: value=__builtin_bswap32(uint32_t(a)); break;
+      case ENDIAN64: value=__builtin_bswap64(a); break;
+      case BCNT:
+        // The standalone packer has neither set_bits_table nor libgcc.
+        a-=(a>>1)&0x5555555555555555;
+        a=(a&0x3333333333333333)+((a>>2)&0x3333333333333333);
+        a=(a+(a>>4))&0x0F0F0F0F0F0F0F0F;
+        value=a*0x0101010101010101>>56;
+        break;
       case ABS: value=neg?0-a:a; break;
       case SIGN: value=neg?UINT64_MAX:uint64_t(a!=0); break;
       case SQR: value=a*a; break;
@@ -304,16 +325,33 @@ struct CKCfgInput
         return true;
       }
     }
-    static_assert(BLK_SIZE==(1<<9));
-    if (Match("BLK_SIZE_BITS")) value=9;
+    constexpr auto entries=BLK_SIZE/sizeof(CFAT32DirEntry);
+    static_assert(std::has_single_bit(entries));
+    if (Match("MP_PROCESSORS_NUM")) value=MP_PROCESSORS_NUM;
+    else if (Match("MEM_E820_ENTRIES_NUM")) value=sizeof(CKernel::mem_E820)/sizeof(CMemE820);
+    else if (Match("AOT_BIN_BLK_BITS")) value=AOT_BIN_BLK_BITS;
+    else if (Match("AOT_BIN_BLK_SIZE")) value=AOT_BIN_BLK_SIZE;
+    else if (Match("BLK_SIZE_BITS")) value=std::countr_zero(uint64_t(BLK_SIZE));
     else if (Match("BLK_SIZE")) value=BLK_SIZE;
     else if (Match("DVD_BLK_SIZE")) value=DVD_BLK_SIZE;
+    else if (Match("INVALID_CLUS")) value=INVALID_CLUS;
+    else if (Match("FAT32_ENTRIES_PER_BLK")) value=entries;
+    else if (Match("FAT32_ENTRIES_BITS")) value=std::countr_zero(entries);
+    else if (Match("BLKDEVS_NUM")) value=BLKDEVS_NUM;
+    else if (Match("DRVS_NUM")) value=DRVS_NUM;
     else if (Match("MEM_PAG_BITS")) value=MEM_PAG_BITS;
     else if (Match("MEM_PAG_SIZE")) value=MEM_PAG_SIZE;
+    else if (Match("MEM_HEAP_HASH_SIZE")) value=MEM_HEAP_HASH_SIZE;
+    else if (Match("MEM_FREE_PAG_HASH_SIZE")) value=MEM_FREE_PAG_HASH_SIZE;
+    else if (Match("MEM_EXTRA_HASH2_PAGS")) value=MEM_EXTRA_HASH2_PAGS;
     else if (Match("MEM_ADAM_STK")) value=MEM_ADAM_STK;
     else if (Match("MEM_SETH_STK")) value=MEM_SETH_STK;
     else if (Match("MEM_INTERRUPT_STK")) value=MEM_INTERRUPT_STK;
     else if (Match("MEM_DFT_STK")) value=MEM_DFT_STK;
+    else if (Match("MEM_MIN_MEG")) value=MEM_MIN_MEG;
+    else if (Match("BOOT_RAM_BASE")) value=BOOT_RAM_BASE;
+    else if (Match("BOOT_RAM_LIMIT")) value=BOOT_RAM_LIMIT;
+    else if (Match("BOOT_STK_SIZE")) value=BOOT_STK_SIZE;
     else if (Match("STR_LEN")) value=STR_LEN;
     else if (Match("TRUE") || Match("ON")) value=1;
     else if (Match("FALSE") || Match("OFF") || Match("NULL")) value=0;

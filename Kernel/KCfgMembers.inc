@@ -7,11 +7,52 @@ static constexpr CKCfgMember KCfgCDate[]={
   KCFG_FIELD(CDate,time),KCFG_FIELD(CDate,date),{}
 };
 
+static constexpr CKCfgMember KCfgCGDTEntry[]={
+  KCFG_FIELD(CGDTEntry,lo),KCFG_FIELD(CGDTEntry,hi),{}
+};
+
+static constexpr CKCfgMember KCfgCGDT[]={
+  KCFG_EMBED(CGDT,null,CGDTEntry),KCFG_EMBED(CGDT,boot_ds,CGDTEntry),
+  KCFG_EMBED(CGDT,boot_cs,CGDTEntry),KCFG_EMBED(CGDT,cs32,CGDTEntry),
+  KCFG_EMBED(CGDT,cs64,CGDTEntry),KCFG_EMBED(CGDT,cs64_ring3,CGDTEntry),
+  KCFG_EMBED(CGDT,ds,CGDTEntry),KCFG_EMBED(CGDT,ds_ring3,CGDTEntry),
+  KCFG_EMBED(CGDT,tr,CGDTEntry),KCFG_EMBED(CGDT,tr_ring3,CGDTEntry),{}
+};
+
+static constexpr CKCfgMember KCfgCSysLimitBase[]={
+  KCFG_FIELD(CSysLimitBase,limit),KCFG_FIELD(CSysLimitBase,base),{}
+};
+
+static constexpr CKCfgMember KCfgCMemE820[]={
+  KCFG_FIELD(CMemE820,base),KCFG_FIELD(CMemE820,len),
+  KCFG_FIELD(CMemE820,type),KCFG_FIELD(CMemE820,pad),{}
+};
+
 static constexpr CKCfgMember KCfgCBinFile[]={
   KCFG_FIELD(CBinFile,jmp),KCFG_FIELD(CBinFile,module_align_bits),
   KCFG_FIELD(CBinFile,reserved),KCFG_FIELD(CBinFile,bin_signature),
   KCFG_FIELD(CBinFile,org),KCFG_FIELD(CBinFile,patch_table_offset),
   KCFG_FIELD(CBinFile,file_size),{}
+};
+
+static constexpr CKCfgMember KCfgCPatchTableAbsAddr[]={
+  KCFG_FIELD(CPatchTableAbsAddr,eit_abs_addr),KCFG_FIELD(CPatchTableAbsAddr,abs_addres_cnt),
+  KCFG_FIELD(CPatchTableAbsAddr,zero),KCFG_FIELD(CPatchTableAbsAddr,abs_addres),{}
+};
+
+static constexpr CKCfgMember KCfgCKernel[]={
+  KCFG_EMBED(CKernel,h,CBinFile),KCFG_FIELD(CKernel,jmp),
+  KCFG_FIELD(CKernel,boot_src),KCFG_FIELD(CKernel,boot_blk),
+  KCFG_FIELD(CKernel,boot_patch_table_base),KCFG_FIELD(CKernel,sys_run_level),
+  KCFG_EMBED(CKernel,compile_time,CDate),{"start",offsetof(CKernel,boot_base),0},
+  KCFG_FIELD(CKernel,boot_base),KCFG_FIELD(CKernel,mem_E801),
+  KCFG_EMBED(CKernel,mem_E820,CMemE820),KCFG_FIELD(CKernel,mem_physical_space),
+  KCFG_EMBED(CKernel,sys_gdt_ptr,CSysLimitBase),KCFG_FIELD(CKernel,sys_pci_busses),
+  KCFG_EMBED(CKernel,sys_gdt,CGDT),{}
+};
+
+static constexpr CKCfgMember KCfgCAP16BitInit[]={
+  KCFG_FIELD(CAP16BitInit,jmp),KCFG_EMBED(CAP16BitInit,ap_gdt_ptr,CSysLimitBase),{}
 };
 
 static constexpr CKCfgMember KCfgCMBRPrt[]={
@@ -117,7 +158,9 @@ static constexpr CKCfgMember KCfgCDrv[]={
 
 #define KCFG_CLASS(c) {#c,0,sizeof(c),KCfg##c}
 const CKCfgMember CKCfgInput::classes[]={
-  KCFG_CLASS(CDate),KCFG_CLASS(CBinFile),KCFG_CLASS(CMBRPrt),KCFG_CLASS(CMasterBoot),
+  KCFG_CLASS(CDate),KCFG_CLASS(CGDTEntry),KCFG_CLASS(CGDT),KCFG_CLASS(CSysLimitBase),
+  KCFG_CLASS(CMemE820),KCFG_CLASS(CBinFile),KCFG_CLASS(CPatchTableAbsAddr),
+  KCFG_CLASS(CKernel),KCFG_CLASS(CAP16BitInit),KCFG_CLASS(CMBRPrt),KCFG_CLASS(CMasterBoot),
   KCFG_CLASS(CRedSeaBoot),KCFG_CLASS(CFAT32Boot),KCFG_CLASS(CFAT32FileInfoSect),
   KCFG_CLASS(CFAT32DirEntry),KCFG_CLASS(CFAT32DirEntryLong),KCFG_CLASS(CDirEntry),
   KCFG_CLASS(CFile),KCFG_CLASS(CBlkDev),KCFG_CLASS(CDrv),{}
