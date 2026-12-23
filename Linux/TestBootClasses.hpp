@@ -38,7 +38,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
   constexpr std::string_view nonpublic[]{
       "CFind","CSndWaveCtrl","CSoundEffectFrame","CFileSND","CWho","CCPURep","CPlannedDrv",
       "CFMUncollapsedLst","CMacroTmp","CElTorito","CEdLineGoTo","CEdFileLink",
-      "CCDVDUserData","CISO1PathEntry","CISO1Date","CISO1DirEntry",
+      "CCDVDUserData","CISO1PathEntry","CISO1Date","CISO1DirEntry","CISO1PriDesc",
       "CEdFileAnchorLink","CEdFileFindLink","CEdFileLineLink","CEdManPageLink","CEdAddrLink",
       "CEdPlaceAnchor","CEdBibleLink","CEdDefLink","CEdProject","CEdPageSetting1",
       "CEdPageSetting2","CEdText","CEdSong","CEdHtmlCode","CEdMacroMenu",
@@ -57,7 +57,7 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
   };
   constexpr size_t class_count=std::size(compiler_internal_types)+
                                std::size(nonpublic)+std::size(records)+164+2;
-  static_assert(class_count==257);
+  static_assert(class_count==258);
   std::map<std::string,uint32_t> expected;
   for (const auto &type:compiler_internal_types)
     expected.emplace(type.name,0x20);
@@ -269,6 +269,8 @@ static void VerifyAdamClassRecords(CMonitor &vm, uint64_t class_table,
             Check(block[8] == 34, "Startup ISO directory entry has the wrong size");
           if (name == "CISOPriDesc")
             Check(block[8] == 2044, "Startup ISO volume descriptor has the wrong size");
+          if (name=="CISO1PriDesc")
+            Check(block[8]==2048,"Startup ISO1 volume descriptor has the wrong size");
           if (name=="CISO1Date")
             Check(block[8]==7,"Startup ISO date has the wrong size");
           if (name=="CISO1DirEntry")

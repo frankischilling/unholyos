@@ -220,10 +220,12 @@ fields and marks the wide-name descriptor as Joliet. The optical drive
 reader accepts that root offset alongside the older descriptor layout.
 The writer runs in the loaded compiler module to leave room for the
 relocated DVD loader in low memory.
-`Compiler/KernelRecords.UCPP` describes the 32-byte `CCDVDUserData` and
-the inferred ten-byte `CISO1PathEntry` for HolyC. It also exposes the
-seven-byte `CISO1Date` and 34-byte `CISO1DirEntry` from
-`Kernel/BlkDev/FileSysISO.UHPP`. The nine-argument `DVDFileCreate2`
+`Compiler/KernelRecords.UCPP` registers the CD/DVD classes and
+[`KernelISORecords.inc`](../Compiler/KernelISORecords.inc) lists their
+members. `DskISO9660.UHPP` supplies the 32-byte `CCDVDUserData` and the
+inferred ten-byte `CISO1PathEntry`. `Kernel/BlkDev/FileSysISO.UHPP`
+supplies the seven-byte `CISO1Date`, 34-byte `CISO1DirEntry` and
+2,048-byte `CISO1PriDesc`. The nine-argument `DVDFileCreate2`
 and the image writer share the [directory encoder](ISO9660.md#directory-records).
 The reader accepts both packed and padded names. The four-argument
 `DVDTableLen` and eight-argument `DVDFillPathTable` use the original

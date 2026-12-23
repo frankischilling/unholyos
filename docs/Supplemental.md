@@ -127,6 +127,26 @@ it copies the remaining file bytes and clears the rest of that sector.
 The native check `Raw short buffers 1 1 1 DONE` covers a literal, a local
 array and a short allocation with a misaligned start.
 
+`make test-dvd-supplementary` compiles Terry A. Davis's
+[`FileSysISO3.HC`](../Home/Supplemental/Sup1CodeScraps/FileSysISO3.HC)
+in the terminal. The driver includes the original file between a
+[header adapter](../Linux/Fixtures/ISO3Ref.HC) and a
+[scanner probe](../Linux/Fixtures/ISO3Probe.HC). The adapter maps
+the old list and descriptor names, keeps the sample's `ISOInit`
+separate from the kernel entry and uses a terminal declaration for
+its AOT import. The probe reverses the old `ClassRep` arguments when
+calling the current function. The stock terminal also needs a declaration
+for the [full volume descriptor](ISO9660.md#volume-descriptors).
+
+The scanner reads synthetic descriptors from a disposable DVD. Both
+guests check a terminated sequence with no partition and a second
+sequence that points to a file set, a file, an extended file and a
+file identifier. The test checks the five calls to `ClassRep` including
+the partition itself, then verifies that the scanner released its locks.
+The adapter maps the unused ISO13346 drive type to `FSt_UNKNOWN`. The
+test calls the partition scanners directly. The sample's ISO13346 root
+assignment is commented out, so mounting that filesystem remains open.
+
 The BinRep test runs the original `Sup1Utils/BinRep.HC` against a small
 guest-compiled TOSB module. The compiler seeds the patch-table `IET_*`
 tags and `IEF_IMM_NOT_REL` flag from the pinned `Kernel/KernelA.HH`.

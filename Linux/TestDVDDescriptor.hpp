@@ -102,6 +102,23 @@ static Bytes SupplementaryDVD(bool scan)
       }
     }
   }
+  if (scan) {
+    // The supplemental scanner reads these sectors independently of
+    // the stock descriptor sequence at sector 16.
+    WriteLE(disc,4*DVD_BLK_SIZE,5,2); // Partition starting at sector 6
+    WriteLE(disc,4*DVD_BLK_SIZE+188,6,4);
+    WriteLE(disc,5*DVD_BLK_SIZE,8,2);
+    WriteLE(disc,6*DVD_BLK_SIZE,256,2);
+    WriteLE(disc,7*DVD_BLK_SIZE,261,2);
+    WriteLE(disc,8*DVD_BLK_SIZE,266,2);
+    WriteLE(disc,9*DVD_BLK_SIZE,257,2);
+    WriteLE(disc,11*DVD_BLK_SIZE,2,2);
+    WriteLE(disc,12*DVD_BLK_SIZE,8,2);
+    WriteLE(disc,13*DVD_BLK_SIZE,258,2);
+    const auto pos=descriptor(15,ISOT_SUPPLEMENTARY_DESC);
+    number(pos+80,volume_sectors,4);
+    record(pos+156,supplementary_root,DVD_BLK_SIZE,true,current);
+  }
   descriptor(18,ISOT_TERMINATOR);
   std::copy_n("HELLO",5,disc.begin()+file_sector*DVD_BLK_SIZE);
   return disc;
@@ -276,6 +293,9 @@ static void VerifyISO1Find(CCharacterGraphicsTest &test,bool reference)
   }
   out<<'\n'<<ReadText("Linux/Fixtures/ISOPathTableProbe.HC");
   out<<'\n'<<ReadText("Linux/Fixtures/ISOFileCreateProbe.HC");
+  out<<'\n'<<ReadText("Linux/Fixtures/ISO3Ref.HC")
+     <<'\n'<<ReadText("Home/Supplemental/Sup1CodeScraps/FileSysISO3.HC")
+     <<'\n'<<ReadText("Linux/Fixtures/ISO3Probe.HC");
   if (reference)
     out<<'\n'<<ReadText("Linux/Fixtures/ISO1StreamRef.HC")<<'\n'
        <<ReadText("Linux/Fixtures/DocLinkSources/Kernel/BlkDev/DskCFile.HC");
@@ -289,6 +309,7 @@ static void VerifyISO1Find(CCharacterGraphicsTest &test,bool reference)
     test.wait_text("ISO tree F DONE");
   test.wait_text("ISO tables FFFF DONE");
   test.wait_text("ISO create 1FFFF DONE");
+  test.wait_text("ISO3 scan FF DONE");
   test.wait_text("ISO stream 3FF DONE");
   if (!reference) {
     test.wait_text("File System Not Supported");
@@ -296,6 +317,8 @@ static void VerifyISO1Find(CCharacterGraphicsTest &test,bool reference)
   }
   test.cmd("ISOFileBoundary(Let2Drv('C'));");
   test.wait_text("ISO boundary FF DONE");
+  test.cmd("ISO3Partition(Let2Drv('T'));");
+  test.wait_text("ISO3 partition FF DONE");
 }
 
 static int TestDVDSupplementary(const char *qemu,const fs::path &boot_media,

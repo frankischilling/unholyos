@@ -21,11 +21,32 @@ struct CISO1DirEntry
   uint8_t name_len,name;
 };
 
+// DskISO9660.HC and the supplemental FileSysISO3.HC use the full
+// descriptor. KernelA.HH's shorter CISOPriDesc remains the RedSea layout.
+struct [[gnu::packed]] CISO1PriDesc
+{
+  uint8_t type,id[5],version,pad0[73];
+  CPalindromeU32 vol_space_size;
+  uint8_t pad1[32];
+  CPalindromeU16 vol_set_size,vol_seq_num,log_block_size;
+  CPalindromeU32 path_table_size;
+  uint32_t type_l_path_table,opt_type_l_path_table,type_m_path_table,opt_type_m_path_table;
+  CISO1DirEntry root_dir_record;
+  uint8_t pad2[128],publisher_id[128],pad3[435],file_structure_version,pad4[1166];
+};
+
 static_assert(sizeof(CISO1Date)==7 && offsetof(CISO1Date,sec100)==6);
 static_assert(sizeof(CISO1DirEntry)==34 && offsetof(CISO1DirEntry,loc)==2 &&
               offsetof(CISO1DirEntry,size)==10 && offsetof(CISO1DirEntry,date)==18 &&
               offsetof(CISO1DirEntry,flags)==25 && offsetof(CISO1DirEntry,vol_seq_num)==28 &&
               offsetof(CISO1DirEntry,name_len)==32 && offsetof(CISO1DirEntry,name)==33);
+static_assert(sizeof(CISO1PriDesc)==DVD_BLK_SIZE && offsetof(CISO1PriDesc,id)==1 &&
+              offsetof(CISO1PriDesc,version)==6 && offsetof(CISO1PriDesc,vol_space_size)==80 &&
+              offsetof(CISO1PriDesc,vol_set_size)==120 && offsetof(CISO1PriDesc,vol_seq_num)==124 &&
+              offsetof(CISO1PriDesc,log_block_size)==128 && offsetof(CISO1PriDesc,path_table_size)==132 &&
+              offsetof(CISO1PriDesc,type_l_path_table)==140 && offsetof(CISO1PriDesc,type_m_path_table)==148 &&
+              offsetof(CISO1PriDesc,root_dir_record)==156 && offsetof(CISO1PriDesc,publisher_id)==318 &&
+              offsetof(CISO1PriDesc,file_structure_version)==881);
 
 inline void Date2ISO1(CISO1Date &dst,CDate cdt)
 {

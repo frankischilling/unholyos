@@ -616,10 +616,10 @@ int main(int argc, char **argv)
       CMonitor vm(argv[2], argv[3], dir, "pc", "512", false, {}, false, reference);
       vm.Connect();
       if (!reference && (debugger || unhandled)) {
-        // BootProbe reports the display before it runs the compiler probes.
-        // Give each stage its own deadline on the instrumented DVD.
+        // Keep the initial 30-second display deadline. BootProbe still
+        // has to run its compiler tests before Adam starts the terminal.
         vm.WaitSerial(dir/"serial.log","UnholyOS: text base ");
-        vm.ResetDeadline(30s);
+        vm.ResetDeadline(90s);
       }
       std::span<const CTextProbe> probes = doc_tree_probes;
       if (registry)

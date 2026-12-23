@@ -9,7 +9,6 @@ extern "C" CFile *DVDOpen(const char *filename,const char *flags,int64_t cnt);
 namespace {
 
 constexpr size_t dvd_spc=DVD_BLK_SIZE/BLK_SIZE, dvd_buf_size=16*DVD_BLK_SIZE;
-constexpr size_t iso_root_record=156;
 
 struct CISO1Layout
 {
@@ -26,12 +25,6 @@ static void DVDPut(uint8_t *dst,uint32_t value,size_t bytes,bool big=false)
     dst[big?bytes-i-1:i]=uint8_t(value);
     value>>=8;
   }
-}
-
-static void DVDPutBoth(uint8_t *dst,uint32_t value,size_t bytes)
-{
-  DVDPut(dst,value,bytes);
-  DVDPut(dst+bytes,value,bytes,true);
 }
 
 static size_t DVDTabRecordSize(size_t name_len)
@@ -390,17 +383,18 @@ static void DVDVolumeDescriptor(uint8_t *buf,const CDirEntry &root,uint32_t tota
     MemSet(buf+8,' ',64);
     MemSet(buf+190,' ',623);
   }
-  DVDPutBoth(buf+80,total,4);
-  DVDPutBoth(buf+120,1,2);
-  DVDPutBoth(buf+124,1,2);
-  DVDPutBoth(buf+128,DVD_BLK_SIZE,2);
-  DVDPutBoth(buf+132,path_size,4);
-  DVDPut(buf+140,path_l,4);
-  DVDPut(buf+148,path_m,4,true);
-  DVDDirRecord(*reinterpret_cast<CISO1DirEntry *>(buf+iso_root_record),root,DVDUserData(root),wide);
+  auto &iso=*reinterpret_cast<CISO1PriDesc *>(buf);
+  iso.vol_space_size={total,__builtin_bswap32(total)};
+  iso.vol_set_size={1,0x0100};
+  iso.vol_seq_num={1,0x0100};
+  iso.log_block_size={DVD_BLK_SIZE,__builtin_bswap16(DVD_BLK_SIZE)};
+  iso.path_table_size={path_size,__builtin_bswap32(path_size)};
+  iso.type_l_path_table=path_l;
+  iso.type_m_path_table=__builtin_bswap32(path_m);
+  DVDDirRecord(iso.root_dir_record,root,DVDUserData(root),wide);
   for (size_t i=813;i<881;i+=17)
     MemSet(buf+i,'0',16);
-  buf[881]=1;
+  iso.file_structure_version=1;
 }
 
 static void DVDPreBoot(uint8_t *buf)
