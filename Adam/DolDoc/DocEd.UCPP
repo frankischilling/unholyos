@@ -85,23 +85,22 @@ extern "C" uint64_t DocEdCpp(CDoc *doc, int64_t dof_flags)
   auto *border = DocNewCpp(nullptr, task);
   if (!border)
     return false;
-  border->flags |= DOCF_BORDER_DOC;
-  constexpr char controls[] = "$CM+TY+LX+NC,0,-1$$TX+RX+BD,\"[X]\"$"
-                              "$BK,1$$TX+LX+BD,\"MENU\"$$BK,0$";
-  DocPutS(*border, controls, sizeof(controls) - 1);
   auto old_attr = task->text_attr, old_title_src = task->title_src;
-  uint8_t old_title[sizeof(task->task_title)];
-  MemCpy(old_title, task->task_title, sizeof(old_title));
   auto old_left = task->win_left, old_right = task->win_right;
   auto old_top = task->win_top, old_bottom = task->win_bottom;
   if (dof_flags & DOF_WIN_MAX)
     WinMaxCpp(task);
   bool unlock = DocLock(*doc);
   doc->win_task = task;
+  border->flags |= DOCF_BORDER_DOC;
+  constexpr char controls[] = "$CM+TY+LX+NC,0,-1$$TX+RX+BD,\"[X]\"$"
+                              "$BK,1$$TX+LX+BD,\"MENU\"$$BK,0$";
+  DocPutS(*border, controls, sizeof(controls) - 1);
+  uint8_t old_title[sizeof(task->task_title)];
+  MemCpy(old_title, task->task_title, sizeof(old_title));
   if (task->title_src != TTS_LOCKED_CONST) {
     task->title_src = TTS_ED_FILENAME;
     MemCpy(task->task_title, doc->filename.name, sizeof(task->task_title) - 1);
-    task->task_title[sizeof(task->task_title) - 1] = 0;
   }
   DocBorderTitle(*border, *task, 16, false);
   if (doc->flags & DOCF_ALLOW_UNDO) {
@@ -168,18 +167,18 @@ extern "C" uint64_t DocEdCpp(CDoc *doc, int64_t dof_flags)
     for (auto *entry = doc->head.next; entry != &doc->head; entry = entry->next)
       if (entry->Type() == DOCT_DATA || entry->Type() == DOCT_CHECK_BOX)
         DocDataScan(*doc, *reinterpret_cast<CDocEntry *>(entry));
+  if (unlock)
+    DocUnlock(*doc);
   task->border_doc = old_border;
   task->display_doc = old_display;
   task->put_doc = old_put;
   task->text_attr = old_attr;
   TaskTitleRestore(*task, old_title_src, old_title);
+  DocDelCpp(border);
   if (dof_flags & DOF_SIZE_MIN) {
     WinHorzCpp(old_left, old_right, task);
     WinVertCpp(old_top, old_bottom, task);
   }
-  if (unlock)
-    DocUnlock(*doc);
-  DocDelCpp(border);
   WinZBufUpdateCpp();
   if (!okay)
     RethrowHolyC();

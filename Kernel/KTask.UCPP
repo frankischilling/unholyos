@@ -115,7 +115,8 @@ static void ExeCmdLineTitle(CTask &task, const CLexFile *file)
   if (!file)
     return;
   auto *dst = task.task_title;
-  const auto *limit = dst + sizeof(task.task_title) - 1;
+  constexpr size_t width=sizeof(task.task_title)-1;
+  const auto *limit = dst + width;
   if (file->flags & LFSF_DOC) {
     auto *entry = file->cur_entry;
     while (entry && file->doc && entry != &file->doc->head && dst < limit) {
@@ -127,14 +128,16 @@ static void ExeCmdLineTitle(CTask &task, const CLexFile *file)
         *dst++ = '.';
       entry = entry->next;
     }
-  } else {
-    auto *src = file->line_start;
-    if (!src || !*src)
-      return;
-    while (*src && dst < limit)
-      *dst++ = *src++;
+    if (dst < limit)
+      *dst = 0;
+  } else if (auto *src=file->line_start; src && *src) {
+    // HolyC can inspect the whole field, including bytes beyond the first NUL.
+    // Only read a full window when it fits in mapped guest memory.
+    if (ChkPtrRange(src,width))
+      MemCpy(dst,src,width);
+    else
+      while (dst<limit && (*dst++=*src++)) {}
   }
-  *dst = 0;
 }
 
 extern "C" uint64_t ExeCmdLineCpp(CCmpCtrl *cc)

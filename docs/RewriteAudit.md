@@ -87,6 +87,23 @@ checks the text and cursor at three column boundaries. The
 [keyboard test](../Linux/Fixtures/DocScanCodeProbe.HC) checks the
 scan codes, bit masks and expression text that HolyC programs read.
 
+Two more checks run under `make test-doc-callbacks`.
+The [task title test](../Linux/Fixtures/TaskTitleProbe.HC) reads all 144 bytes
+of `CTask.task_title`. In `Kernel/KTask.HC`, `ExeCmdLine` copies 143 bytes
+from a text buffer. A document supplies text entries and dots for tabs and
+line breaks. The loop adds a terminator only if space remains in those
+143 bytes. `DocEd` also leaves byte 143 alone when it copies the filename.
+For a short string at the edge of mapped guest memory, the native command
+loop stops at the terminator if the full range is unavailable.
+
+The [editor path test](../Linux/Fixtures/DocEditPathProbe.HC) follows
+file, symbol and address links to inherited files on a RAM drive.
+TempleOS reads defaults from the parent directory. UnholyOS also looks
+in `/Doc/Source` for archived defaults. When `EdLinkCvt` follows a symbol
+or address, `DocFileEd` still needs the requested Home name for the title
+and for `DocWrite`. The test checks the saved character and cursor in each
+Home copy and verifies that all three originals stayed intact.
+
 The boot test checks another 12 functions from `DocFind.HC`, the two
 editor form classes, the ten terminal menu choices and the three replace
 dialog choices. `EdGoToLine` uses the same form as Ctrl+G. The compiler
