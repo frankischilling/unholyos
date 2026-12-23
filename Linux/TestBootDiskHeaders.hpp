@@ -216,6 +216,7 @@ constexpr JobHeaders::CBinding images[]{
     {"RedSeaISOPass1","DskISORedSea.HC,119","File/CD DVD",FF_RET1,1,false},
     {"RedSeaISO","DskISORedSea.HC,136","File/CD DVD",FF_RET1,3,true}};
 constexpr JobHeaders::CBinding iso_paths[]{
+    {"DVDFileCreate2","DskISO9660.HC.Z,9","File/CD DVD",FF_RET1,9,false},
     {"DVDTableLen","DskISO9660.HC.Z,224","File/CD DVD",FF_RET1,4,false},
     {"DVDFillPathTable","DskISO9660.HC.Z,240","File/CD DVD",FF_RET1,8,false},
     {"ISO9660ISO","DskISO9660.HC.Z,304","File/CD DVD",FF_RET1,4,true}};

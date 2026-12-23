@@ -92,7 +92,8 @@ struct CAssemblyLinks
           sites.emplace(name,CSite{file,line,name});
       }
     }
-    RedSeaMedia::Require(sites.size()==180+labels.size()+3 && bodies.size()==31,
+    RedSeaMedia::Require(sites.size()==181+labels.size()+3 && bodies.size()==31 &&
+                         sites.contains("DVDOpen"),
                          "Unexpected assembly import, label or frame count");
     // A field such as CDC_WIDTH is defined in several assembly files.
     // An unqualified name must not pick a file by directory order.

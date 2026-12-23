@@ -54,7 +54,7 @@ static uint64_t ISO1Extent(const CISO1DirEntry &record)
 static bool ISO1RecordValid(const CISO1DirEntry &record,size_t left,uint64_t volume)
 {
   if (!record.name_len || record.len>left ||
-      record.len<sizeof(record)+record.name_len+!(record.name_len&1) ||
+      record.len<offsetof(CISO1DirEntry,name)+record.name_len ||
       record.loc.little!=__builtin_bswap32(record.loc.big) ||
       record.size.little!=__builtin_bswap32(record.size.big) ||
       record.vol_seq_num.little!=1 || record.vol_seq_num.big!=0x0100)
@@ -111,7 +111,7 @@ static bool ISO1DirOpen(CISO1DirCursor &cursor,uint64_t clus)
   // ISO1FileFind and ISO1FilesFind use one sector without a leading ".".
   // Only a validated self record can extend the scan past that sector.
   cursor.left=0;
-  if (self.len && self.name_len==1 && !cursor.buf[sizeof(self)]) {
+  if (self.len && self.name_len==1 && !self.name) {
     if (!ISO1RecordValid(self,DVD_BLK_SIZE,cursor.volume) ||
         !(self.flags&ISO1_ATTR_DIR) || ISO1Extent(self)!=clus || !self.size.little)
       return false;
@@ -159,7 +159,7 @@ static bool ISO1DirNext(CISO1DirCursor &cursor,CRedSeaDirEntry &entry,
       return false;
     }
     cursor.pos+=record.len;
-    if (ISO1CDirFill(entry,record,data+sizeof(record),cursor.primary,name,res))
+    if (ISO1CDirFill(entry,record,data+offsetof(CISO1DirEntry,name),cursor.primary,name,res))
       return true;
   }
   return false;
@@ -231,7 +231,7 @@ extern "C" bool ISO1CDirFillCpp(CDirEntry *tmpde,const CISO1DirEntry *de)
   // The HolyC caller supplies the record followed by its identifier.
   // Even a rejected name leaves the other directory fields populated.
   MemSet(tmpde,0,sizeof(*tmpde));
-  bool res=ISO1FromName(tmpde->name,reinterpret_cast<const uint8_t *>(de+1),
+  bool res=ISO1FromName(tmpde->name,&de->name,
                         de->name_len,false);
   tmpde->clus=de->loc.little;
   tmpde->size=de->size.little;

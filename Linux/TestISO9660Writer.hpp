@@ -59,9 +59,9 @@ static void AuthoredISODirectory(const Bytes &disc,CAuthoredISOTree &tree,
       pos+=remaining;
       continue;
     }
-    Check(len>=34 && len<=remaining,"Directory record crosses a sector");
+    Check(len>=34 && len<remaining,"Directory record reaches the next sector");
     auto names=disc[pos+32];
-    Check(len==33+names+!(names&1),"Directory record name padding");
+    Check(len==33+names,"Directory record length differs from DVDFileCreate2");
     const CAuthoredISOEntry entry{AuthoredISOBoth(disc,pos+2,4),
                                   AuthoredISOBoth(disc,pos+10,4)};
     const bool directory=disc[pos+25]&2;
@@ -95,7 +95,7 @@ static CAuthoredISOTree AuthoredISODescriptor(const Bytes &disc,size_t lba,bool 
         AuthoredISOBoth(disc,desc+128,2)==DVD_BLK_SIZE,
         "Invalid authored ISO volume descriptor");
   const auto root=desc+156;
-  Check(disc.at(root)==34 && disc.at(root+25)==2 && disc.at(root+32)==1 && !disc.at(root+33),
+  Check(disc.at(root)==34 && disc.at(root+25)==2 && disc.at(root+32)==1 && disc.at(root+33)==!wide,
         "Invalid root record in the authored descriptor");
   const CAuthoredISOEntry dir{AuthoredISOBoth(disc,root+2,4),AuthoredISOBoth(disc,root+10,4)};
   CAuthoredISOTree tree;

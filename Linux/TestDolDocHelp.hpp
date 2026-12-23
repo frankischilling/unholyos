@@ -1256,7 +1256,12 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:SLOP","Kernel/StrPrint.UCPP");
   verify_source("MN:STK_REP_LEN","Kernel/KDbg.UCPP");
   verify_source("MN:BMP_COLORS_NUM","Adam/Opt/Utils/FileBMP.UHPP");
-  verify_source("MN:Date2ISO1","Kernel/BlkDev/FileSysISO.UHPP");
+  for (const char *name:{"Date2ISO1","CISO1DirEntry","CISO1Date"})
+    verify_source(std::string("MN:")+name,"Kernel/BlkDev/FileSysISO.UHPP");
+  for (const char *name:{"DVDFileCreate2","DVDTableLen","DVDFillPathTable","ISO9660ISO"})
+    verify_source(std::string("MN:")+name,"Adam/Opt/Boot/DskISO9660.UCPP");
+  for (const char *name:{"DVDFileCreate2HC","DVDTableLenHC","DVDFillPathTableHC","DVDOpen"})
+    verify_source(std::string("MN:")+name,"Adam/Opt/Boot/DskISO9660.asm");
   for (const char *name:{"ISO1DateStruct2CDate","ISO1FromName","ISO1CDirFill",
                          "ISO1DirOpen","ISO1DirNext","ISO1RecordValid","ISO1FileFind",
                          "ISO1FileRead","ISO1Cd","ISO1FilesFind"})

@@ -85,6 +85,8 @@ static void VerifyDocLinks(const CFiles &dvd)
   std::map<std::string,std::string> entries{
       {"GodInit","int64_t GodInitCpp("},{"Who","void WhoCpp("},
       {"GR2MVCpp","int64_t GR2MVCpp("},{"ISO9660ISO","int64_t ISO9660ISOCpp("},
+      {"DVDFileCreate2","int64_t DVDFileCreate2Cpp("},
+      {"CISO1Date","struct CISO1Date"},{"CISO1DirEntry","struct CISO1DirEntry"},
       {"DVDTableLen","int64_t DVDTableLenCpp("},{"DVDFillPathTable","void DVDFillPathTableCpp("},
       {"CCDVDUserData","struct CCDVDUserData"},{"CISO1PathEntry","struct CISO1PathEntry"},
       {"BMPRead","CDC *BMPReadCpp("},{"DocPhoto","void DocPhotoCpp("},
@@ -858,6 +860,9 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "GodInit\tAdam/God/HolySpirit.UCPP",
                            "GR2MVCpp\tAdam/Gr/ScrnCast.UCPP",
                            "ISO9660ISO\tAdam/Opt/Boot/DskISO9660.UCPP",
+                           "CISO1Date\tKernel/BlkDev/FileSysISO.UHPP",
+                           "CISO1DirEntry\tKernel/BlkDev/FileSysISO.UHPP",
+                           "DVDFileCreate2\tAdam/Opt/Boot/DskISO9660.UCPP",
                            "DVDTableLen\tAdam/Opt/Boot/DskISO9660.UCPP",
                            "DVDFillPathTable\tAdam/Opt/Boot/DskISO9660.UCPP",
                            "CCDVDUserData\tAdam/Opt/Boot/DskISO9660.UHPP",
