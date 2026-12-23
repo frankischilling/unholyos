@@ -265,6 +265,12 @@ public:
       }), path.end());
       if (!path.empty())
         error += " (last program started: " + path + ")";
+    } else if (const auto last=output.rfind("UnholyOS: ");last!=output.npos) {
+      auto line=output.substr(last,128);
+      line.erase(std::find_if(line.begin(),line.end(),[](unsigned char ch) {
+        return ch<' ' || ch>'~';
+      }),line.end());
+      error+=" (last serial message: "+line+")";
     }
     throw std::runtime_error(error);
   }
