@@ -92,6 +92,7 @@ static CAuthoredISOTree AuthoredISODescriptor(const Bytes &disc,size_t lba,bool 
         std::equal(disc.begin()+desc+1,disc.begin()+desc+6,"CD001") &&
         (!wide || std::equal(disc.begin()+desc+88,disc.begin()+desc+91,"%/E")) &&
         AuthoredISOBoth(disc,desc+80,4)*DVD_BLK_SIZE==disc.size() &&
+        AuthoredISOBoth(disc,desc+120,2)==1 && AuthoredISOBoth(disc,desc+124,2)==1 &&
         AuthoredISOBoth(disc,desc+128,2)==DVD_BLK_SIZE,
         "Invalid authored ISO volume descriptor");
   const auto root=desc+156;
@@ -104,7 +105,8 @@ static CAuthoredISOTree AuthoredISODescriptor(const Bytes &disc,size_t lba,bool 
   const auto size=AuthoredISOBoth(disc,desc+132,4);
   const size_t little=ReadLE(disc,desc+140,4)*DVD_BLK_SIZE;
   const size_t big=AuthoredISOBig(disc,desc+148,4)*DVD_BLK_SIZE;
-  Check(size && little!=big && little+size<=disc.size() && big+size<=disc.size(),
+  Check(size && little!=big && little+size<=disc.size() && big+size<=disc.size() &&
+        !ReadLE(disc,desc+144,4) && !ReadLE(disc,desc+152,4),
         "Invalid ISO path table locations");
   size_t offset=0;
   std::vector<std::string> paths;

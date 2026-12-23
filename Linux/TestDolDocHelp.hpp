@@ -900,6 +900,9 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.enter_setup(R"(Ed("FF:::/Compiler/KernelBootRecords.inc,CFAT32DirEntryLong");)");
   test.wait_text("auto *long_dir=CmpKernelClass");
   test.key("shift-esc");
+  test.enter_setup(R"(Ed("FF:::/Compiler/KernelISORecords.inc,type_m_path_table");)");
+  test.wait_text("type_m_path_table\",desc1,u32");
+  test.key("shift-esc");
   test.enter_setup(R"(Ed("FF:::/Compiler/RuntimeMemory.inc,MemCmp");)");
   test.wait_text(R"(.name="MemCmp", .result=I64)");
   test.key("shift-esc");
@@ -1256,7 +1259,7 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:SLOP","Kernel/StrPrint.UCPP");
   verify_source("MN:STK_REP_LEN","Kernel/KDbg.UCPP");
   verify_source("MN:BMP_COLORS_NUM","Adam/Opt/Utils/FileBMP.UHPP");
-  for (const char *name:{"Date2ISO1","CISO1DirEntry","CISO1Date"})
+  for (const char *name:{"Date2ISO1","CISO1DirEntry","CISO1Date","CISO1PriDesc"})
     verify_source(std::string("MN:")+name,"Kernel/BlkDev/FileSysISO.UHPP");
   for (const char *name:{"DVDFileCreate2","DVDTableLen","DVDFillPathTable","ISO9660ISO"}) {
     verify_source(std::string("MN:")+name,"Doc/Source/Adam/Opt/Boot/DskISO9660.HC.Z");
