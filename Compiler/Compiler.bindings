@@ -833,6 +833,7 @@ import native RawDrCpp __unholyos_sysv.RawDrCpp
 import native IsDbgModeCpp __unholyos_sysv.IsDbgModeCpp
 import native DefineSubCpp __unholyos_sysv.DefineSubCpp
 import native SrcEdLink __unholyos_sysv.SrcEdLink
+import native FunSegColumnsCpp __unholyos_sysv.FunSegColumnsCpp
 import native LinkedLstDelCpp __unholyos_sysv.LinkedLstDelCpp
 import native QueDelCpp __unholyos_sysv.QueDelCpp
 import native LinkedLstSizeCpp __unholyos_sysv.LinkedLstSizeCpp

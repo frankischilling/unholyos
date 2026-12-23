@@ -630,13 +630,22 @@ static size_t UiListing(char *buf,const uint8_t *rip,size_t available,
   char line1[1024],line2[512];
   CUiOut out{line1,sizeof(line1)},second{line2,sizeof(line2)};
   // Both addresses update the function cache, even for just_ins.
-  uint64_t addr=reinterpret_cast<uintptr_t>(rip);
-  if (!IsRawCpp() && UiPutSrcLink(out,addr,1))
+  const auto addr=reinterpret_cast<uintptr_t>(rip);
+  CFunSegColumns cols;
+  if (auto *link=FunSegColumnsCpp(addr,addr+6,cols,line1,sizeof(line1))) {
+    if (link==line1)
+      out.len=StrLen(link);
+    else {
+      out.Text(link);
+      Free(link);
+    }
     out.Ch('\n');
-  out.Format("%24tp ",1,&addr);
+  }
+  out.Text(cols.first);
+  out.Ch(' ');
   CUiOut bytes{line1+out.len,sizeof(line1)-out.len};
-  addr+=6;
-  second.Format("%24tp ",1,&addr);
+  second.Text(cols.second);
+  second.Ch(' ');
   if (just_ins)
     out.len=0;
   else

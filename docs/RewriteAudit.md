@@ -624,13 +624,21 @@ Linux/make_tosz
   from source and a loaded module. It checks that the call leaves its
   argument on the stack and sets `cmp.ic_nop.ic_class` before replacing
   the internal types. The boot loader uses `CInitBootHC` for cached startup.
-- `UAsm.UCPP` supplies the last missing corresponding compiler path,
-  building immutable opcode-table views at compiler initialization and
-  exposing `Ui`, `U` and `Un` through the loaded compiler module. It
-  decodes selected integer, control-transfer and x87 forms; complete
-  instruction coverage, matching selection and formatting in every
-  operand/address-size mode, source links and debugger integration
-  still need work. The split backend now has
+- `Compiler/UAsm.UCPP` exposes `Ui`, `U` and `Un` through the loaded compiler
+  module. `Ui` reads the live opcode tables. It resolves the addresses at
+  RIP and RIP+6 in one pass through the symbol tables, then prints each
+  pointer through the function segment cache in the order used by
+  `Compiler/UAsm.HC`. [UAsmSourceProbe.HC](../Linux/Fixtures/UAsmSourceProbe.HC)
+  checks a ten-byte instruction that spans two symbols, edits to the
+  second entry point, cache hits in either column and sparse line tables.
+  As in `Kernel/FunSeg.HC`, a HolyC function's offset starts at `exe_addr`
+  even when the first line has no code. `FunSegCacheAdd` still uses the
+  smaller of the first line address and the address being printed.
+  Adam's native adapters retain their separate HolyC line tables. The
+  kernel recognizes their register masks and entry points in the kernel
+  or compiler image. Instruction selection and formatting still need
+  comparisons across the full range of operand and address sizes.
+- The split backend now has
   corresponding integer and floating instruction-selection files, a
   shared emitter, register-ABI symbol resolution and NASM templates.
   Continue translating the

@@ -453,6 +453,8 @@ static uintptr_t CompilerExport(const CLoadedModule &module, const char *name,
   return result;
 }
 
+uintptr_t compiler_code_base,compiler_code_limit;
+
 bool LoadCompilerImports(CLoadedModule &module, const int64_t *&status)
 {
   status = nullptr;
@@ -549,6 +551,8 @@ bool LoadCompilerImports(CLoadedModule &module, const int64_t *&status)
       ReadWidth(reinterpret_cast<const uint8_t *>(address), sizeof(int64_t)) ||
       !CompilerImportsPublish(imports))
     return false;
+  compiler_code_base=reinterpret_cast<uintptr_t>(ModuleBase(module));
+  compiler_code_limit=compiler_code_base+payload;
   status = reinterpret_cast<const int64_t *>(address);
   return true;
 }
