@@ -598,8 +598,8 @@ int main(int argc, char **argv)
         VerifyHostModuleMedia(argv[3], "Linux/Fixtures/OnceHome.HC",
                               "Once.HC", "Home");
       } else if (!reference && registry) {
-        VerifyHostModuleMedia(argv[3], "Linux/Fixtures/RegistryProbe.HC",
-                              "RegistryProbe.HC");
+        for (auto name:{"RegistryProbe.HC","RegistryDefaultsProbe.HC","RegistryDefaultsAOT.HC"})
+          VerifyHostModuleMedia(argv[3],fs::path("Linux/Fixtures")/name,name);
         VerifyHostModuleMedia(argv[3], "Demo/RegistryDemo.HC",
                               "RegistryDemo.HC", "Demo");
       } else if (!reference && !debugger && !unhandled && !task_shortcuts &&
@@ -632,7 +632,7 @@ int main(int argc, char **argv)
       }
       std::span<const CTextProbe> probes = doc_tree_probes;
       if (registry)
-        probes = reference ? registry_reference_probes : registry_probes;
+        probes=reference ? std::span<const CTextProbe>(registry_reference_probes) : registry_probes;
       else if (once)
         probes = once_probes;
       else if (popup)

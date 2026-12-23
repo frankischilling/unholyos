@@ -319,7 +319,7 @@ DOC_FIND_TEST_ISO := $(BUILD)/doc-find-test.iso
 DOC_UNDO_PROBE := Linux/Fixtures/DocUndoProbe.HC Linux/Fixtures/DocUndoApiProbe.HC
 DOC_UNDO_TEST_ISO := $(BUILD)/doc-undo-test.iso
 REGISTRY_DEMO := Demo/RegistryDemo.HC
-REGISTRY_PROBE := Linux/Fixtures/RegistryProbe.HC
+REGISTRY_PROBE := $(addprefix Linux/Fixtures/,RegistryProbe.HC RegistryDefaultsProbe.HC RegistryDefaultsAOT.HC)
 REGISTRY_BOOT := Linux/Fixtures/RegistryBoot.DD
 REGISTRY_TEST_ISO := $(BUILD)/registry-test.iso
 ONCE_PROBE := Linux/Fixtures/OnceProbe.HC
@@ -981,7 +981,7 @@ $(GOD_SONG_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(GOD_
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(GOD_SONG_PROBE))
 
 $(REGISTRY_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(REGISTRY_PROBE) $(REGISTRY_BOOT) $(REGISTRY_DEMO) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
-	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --compress-at Home/Registry.HC.Z $(REGISTRY_BOOT) --file $(REGISTRY_PROBE) --file-at $(REGISTRY_DEMO) $(REGISTRY_DEMO)
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --compress-at Home/Registry.HC.Z $(REGISTRY_BOOT) $(addprefix --file ,$(REGISTRY_PROBE)) --file-at $(REGISTRY_DEMO) $(REGISTRY_DEMO)
 
 $(ONCE_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(ONCE_PROBE) $(ONCE_HOME) $(ONCE_BOOT) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --compress-at Home/Registry.HC.Z $(ONCE_BOOT) --file-at Home/Once.HC $(ONCE_HOME) --file $(ONCE_PROBE)

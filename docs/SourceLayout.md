@@ -10246,11 +10246,24 @@ as their 64-bit representations on the C++ side. `CmpAdamSourceLinks` maps
 27 functions, globals, and defines to Terry A. Davis's declarations and
 help categories in `Adam/ARegistry.HC` and `Adam/InsReg.HC`.
 
-`RegDft` releases the document lock before dispatching an Adam entry and
-reacquires it to save. A caller waiting for Adam then allows Adam to enter
-the registry. `Kernel/Job.UCPP` uses its existing execute job and
-`JobResGet` to wait and reap the result. `RegWrite` and `RegAppend` share
-the DolDoc tree writers.
+As in Terry A. Davis's `Adam/ARegistry.HC`, the task calling `RegDft`
+owns the document through insertion, execution of an Adam default and
+the write to disk. On Adam itself the default runs through `ExePrintText`.
+When another task calls, Adam runs the code while the caller still owns
+the lock. Code dispatched this way must avoid waiting for the same lock.
+On a local HolyC exception the native adapter releases its own lock before
+rethrowing because a HolyC throw skips C++ destructors.
+
+`RegCnt` reads the current registry without loading it. The native
+`DocTreeFindCnt` counts entries as it searches for the closing indent,
+including both indent entries. An empty branch counts as two. A missing
+branch, an unmatched indent or a null registry returns zero. The HolyC
+`DocTreeFind` entry still returns a Boolean and fills the requested
+entry pointers. `RegWrite` and `RegAppend` share the DolDoc tree writers.
+
+Source links for `RegCache`, `RegInit` and `DocTreeFind` open the cache
+loader, startup routine and branch search respectively. Their `Cpp` and
+`HC` symbols open the C++ and assembly adapters.
 
 ## Once startup
 

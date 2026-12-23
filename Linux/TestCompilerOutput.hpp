@@ -1215,10 +1215,17 @@ constexpr CTextProbe adam_startup_probes[]{
 
 #include "TestDocTree.hpp"
 
+constexpr CTextProbe registry_defaults{
+    "registry-defaults","/RegistryDefaultsProbe.HC","","Registry defaults "," DONE",
+    "Registry defaults FF DONE\n",{},true};
 constexpr CTextProbe registry_probes[]{
+    registry_defaults,
     {"registry","/RegistryProbe.HC","","High Score:","Registry probe ",
-     "High Score:1.23000\nVal:1234\nRegistry reload 3FF DONE\nRegistry probe 7F flags 123\n",{},true}};
+     "High Score:1.23000\nVal:1234\nRegistry reload 3FF DONE\nRegistry probe 7F flags 123\n",{},true},
+    {"registry-defaults-aot","/RegistryDefaultsAOT.HC","","Registry defaults ","Registry module DONE",
+     "Registry defaults FF DONE\nRegistry module DONE\n",{},true}};
 constexpr CTextProbe registry_reference_probes[]{
+    registry_defaults,
     {"registry","/RegistryProbe.HC","","High Score:","Registry probe ",
      "High Score:1.23000\nVal:1234\nRegistry reload 3FF DONE\nRegistry probe 7F flags 0\n",{},true}};
 

@@ -38,32 +38,31 @@ extern "C" uint64_t RegCacheCpp()
   return RegCache(doc);
 }
 
-extern "C" uint64_t RegDftCpp(const char *path, const char *val,
-                               uint8_t is_adam_entry)
+extern "C" uint64_t RegDftCpp(const char *path,const char *val,uint8_t is_adam_entry)
 {
-  auto *doc = RegCache();
+  auto *doc=RegCache();
   if (!doc || !path || !val)
     return false;
+  bool rethrow=false;
   {
     CDocLock lock(*doc);
-    if (DocTreeFindCpp(doc, path, nullptr, nullptr, nullptr))
+    if (DocTreeFindCpp(doc,path,nullptr,nullptr,nullptr))
       return true;
     if (!DocTreeMake(*doc,path) || !doc->cur_entry)
       return false;
-    DocPutS(*doc, val, StrLen(val));
+    DocPutS(*doc,val,StrLen(val));
+    if (is_adam_entry) {
+      if (CurrentTask()==adam_task)
+        rethrow=ExeRethrow(ExePrintText(val));
+      else
+        AdamText(val);
+    }
+    if (!rethrow && DrvIsWritableCpp(doc->filename.name[0],false))
+      DocWriteCpp(doc,false);
   }
-  // A registry entry can call the registry again, including from Adam.
-  if (is_adam_entry) {
-    if (CurrentTask() == adam_task) {
-      auto result=ExePrintText(val);
-      if (ExeRethrow(result))
-        RethrowHolyC();
-    } else
-      AdamText(val);
-  }
-  CDocLock lock(*doc);
-  if (DrvIsWritableCpp(doc->filename.name[0], false))
-    DocWriteCpp(doc, false);
+  // A HolyC rethrow skips C++ destructors. Release our lock first.
+  if (rethrow)
+    RethrowHolyC();
   return false;
 }
 
@@ -80,20 +79,8 @@ extern "C" uint64_t RegWriteCpp(const char *path, const char *fmt,
 
 extern "C" int64_t RegCntCpp(const char *path)
 {
-  auto *doc = RegCache();
-  if (!doc)
-    return 0;
-  CDocLock lock(*doc);
-  CDocEntryBase *start, *end;
-  if (!DocTreeFindCpp(doc, path, nullptr, &start, &end))
-    return 0;
-  int64_t res = 0;
-  end = end->next;
-  while (start != end) {
-    res++;
-    start = start->next;
-  }
-  return res;
+  auto *doc=__atomic_load_n(&sys_registry_doc,__ATOMIC_ACQUIRE);
+  return DocTreeFindCnt(doc,path,nullptr,nullptr,nullptr);
 }
 
 extern "C" uint64_t RegAppendCpp(const char *path, const char *fmt,
@@ -144,8 +131,8 @@ static CExeResult RegInitRun()
   if (!RegCache())
     return {};
   char version[64];
-  StrPrintJoin(version, "registry_version=%4.3f;\n", 1, &sys_os_version);
   RegDftCpp("Adam/SysMsgFlags", "sys_msg_flags[0]=0;\n", true);
+  StrPrintJoin(version, "registry_version=%4.3f;\n", 1, &sys_os_version);
   RegDftCpp("Adam/SysRegVer", version, true);
   auto result = DocTreeExe(RegCache(), "Adam");
   if (result.okay && registry_version != sys_os_version) {
