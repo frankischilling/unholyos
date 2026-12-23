@@ -60,6 +60,27 @@ inline void CCharacterGraphicsTest::RunDocRenumAsm()
     const auto screen = visible(wait_text(choice));
     click_cell(screen.find(choice), mouse);
   };
+  // LE expressions are evaluated while the popup document is being built.
+  vm.ResetDeadline(90s);
+  enter_setup("CHashDefineStr *ct_def;U8 *ct_saved;I64 ct_action,ct_elem=0;");
+  enter_setup(R"(ct_def=HashFind("EF_CMP_CHK",Fs->hash_table,HTT_DEFINE_STR);)");
+  enter_setup(R"(ct_saved=ct_def->data;ct_def->data="57";ct_action=PopUpEdFmt;)");
+  wait_text("Renum Asm Local @@ Labels");
+  choose("Compile Check");
+  enter_setup("ct_def->data=ct_saved;");
+  enter_setup(R"("Code choice %d %d\n",ct_action,EF_CMP_CHK;)");
+  wait_text("Code choice 57 1");
+  enter_setup("CSprite *ct_head=CAlloc(sizeof(CSprite));QueInit(ct_head);");
+  enter_setup(R"(ct_def=HashFind("SPED_EXIT",Fs->hash_table,HTT_DEFINE_STR);)");
+  enter_setup(R"(ct_saved=ct_def->data;ct_def->data="63";)");
+  enter_setup("ct_action=PopUpSpriteEd(&ct_head,&ct_elem);");
+  wait_text("Sprite SideBar");
+  choose("Exit  Sprite");
+  enter_setup("ct_def->data=ct_saved;Free(ct_head);");
+  enter_setup(R"("Sprite choice %d %d\n",ct_action,SPED_EXIT;)");
+  wait_text("Sprite choice 63 15");
+  std::cout << "Code Tools and Sprite Edit evaluated the current action definitions\n";
+  vm.ResetDeadline(120s);
   const auto open_tools = [&] {
     key("ctrl-shift-l");
     wait_text("Compile Check");

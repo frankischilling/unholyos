@@ -56,11 +56,11 @@ extern "C" int64_t PopUpEdFmt()
   if (!doc)
     return DOCM_CANCEL;
   static constexpr char menu[] =
-      "$LTBLUE$$MU,\"Compile Check\",LE=1$\n"
-      "$MU,\"Reindent HolyC Fun (Beware braces in strings.)\",LE=0$\n"
-      "$MU,\"Renum Asm Local @@ Labels for Fun\",LE=2$\n"
-      "$MU,\"Insert Template Code: Ctrl Slider\",LE=3$\n"
-      "$MU,\"Insert ASCII/Scan Code Hex Codes for key pressed\",LE=4$\n\n"
+      "$LTBLUE$$MU,\"Compile Check\",LE=EF_CMP_CHK$\n"
+      "$MU,\"Reindent HolyC Fun (Beware braces in strings.)\",LE=EF_REINDENT$\n"
+      "$MU,\"Renum Asm Local @@ Labels for Fun\",LE=EF_RENUM_ASM$\n"
+      "$MU,\"Insert Template Code: Ctrl Slider\",LE=EF_CTRL_SLIDER$\n"
+      "$MU,\"Insert ASCII/Scan Code Hex Codes for key pressed\",LE=EF_CH_SC$\n\n"
       "$MU,\"CANCEL\",LE=DOCM_CANCEL$\n\n"
       "$GREEN$<ALT-BACKSPACE>$FG$ to undo if not happy\n"
       "with the ress.\n";
