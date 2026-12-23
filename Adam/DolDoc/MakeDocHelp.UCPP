@@ -110,14 +110,15 @@ static const char *DocLinkBaseName(const char *path)
 
 // These paths are already absolute. On a RedSea DVD the directory lookup
 // can try both leaf names without changing the caller's directory twice.
-static bool DocDVDFile(const char *path,CRedSeaDirEntry &entry,size_t &prefix)
+static bool DocDVDFile(const char *path,CRedSeaDirEntry &entry,size_t &prefix,
+                       bool parents=false)
 {
   if (*path!=blkdev.boot_drv_let || path[1]!=':' || path[2]!='/' ||
       StrLen(DocLinkBaseName(path))>=CDIR_FILENAME_LEN)
     return false;
   const auto *dv=Let2DrvCpp(*path,false);
   return dv && dv->fs_type==FSt_REDSEA && dv->bd && dv->bd->type==BDT_ATAPI &&
-         FsFileLookup(*dv,path+2,true,false,entry,prefix);
+         FsFileLookup(*dv,path+2,true,parents,entry,prefix);
 }
 
 // The saved HD Audio link and five launch commands on Supplemental 1
@@ -159,9 +160,16 @@ extern "C" char *DocLinkPathsModule(const char *name,char **edit_name)
   auto *path=FileNameAbs(name,*CurrentTask());
   if (!path)
     return nullptr;
+  // DocFileEd and DocRead keep the account name when a parent supplies
+  // the bytes. Only try the source archive after the installed default.
+  constexpr char home_dir[]="/Home/";
+  const bool home_file=path[0]==blkdev.boot_drv_let && path[1]==':' &&
+      DocPathPrefix(path+2,home_dir) && DocLinkBaseName(path+2)==path+2+sizeof(home_dir)-1;
   CRedSeaDirEntry dvd;
   size_t prefix;
-  if (DocDVDFile(path,dvd,prefix)) {
+  if (DocDVDFile(path,dvd,prefix,home_file)) {
+    if (home_file && prefix==1)
+      return path;
     prefix+=2;
     if (!StrNCmpCpp(path+prefix,dvd.name,CDIR_FILENAME_LEN))
       return path;
@@ -175,7 +183,11 @@ extern "C" char *DocLinkPathsModule(const char *name,char **edit_name)
     }
   }
   CDirEntry entry;
-  if (FileFindCpp(path,&entry,flags)) {
+  if (FileFindCpp(path,&entry,home_file ? flags|FUF_SCAN_PARENTS : flags)) {
+    if (home_file && DocLinkBaseName(entry.full_name)==entry.full_name+3) {
+      Free(entry.full_name);
+      return path;
+    }
     Free(path);
     return entry.full_name;
   }
@@ -211,13 +223,13 @@ extern "C" char *DocLinkPathsModule(const char *name,char **edit_name)
   const bool archived=DocPathPrefix(src,root);
   const bool supplemental=DocPathPrefix(src,"/Home/Sup") &&
       src[9]>='1' && src[9]<='3' && src[10]=='/';
-  const bool home=!supplemental && DocPathPrefix(src,"/Home/");
+  const bool home=!supplemental && DocPathPrefix(src,home_dir);
   if (archived)
     src+=sizeof(root)-2;
   else if (supplemental)
     src+=10;
   else if (home)
-    src+=5; // TempleOS distributed these Home files at the source root.
+    src+=sizeof(home_dir)-2; // Retain the slash before the file name.
   const uint64_t arg=reinterpret_cast<uintptr_t>(src);
   const char *format=archived ? "::%s" : supplemental
       ? "::/Home/Supplemental%s" : "::/Doc/Source%s";
@@ -228,7 +240,7 @@ extern "C" char *DocLinkPathsModule(const char *name,char **edit_name)
     return path;
   // Ed keeps the requested Home name for inherited files. Other link
   // callers only need the installed path to the source.
-  if (edit_name && home && path[0]==blkdev.boot_drv_let && DocLinkBaseName(src)==src+1)
+  if (edit_name && home_file)
     *edit_name=path;
   else
     Free(path);
