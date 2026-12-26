@@ -264,6 +264,7 @@
       KERNEL_EXPORT("CallHolyC0", reinterpret_cast<uintptr_t>(CallHolyC0))
       KERNEL_EXPORT("GrInitStart", reinterpret_cast<uintptr_t>(GrInitStart))
       KERNEL_EXPORT("GrInitPrepare", reinterpret_cast<uintptr_t>(GrInitPrepare))
+      KERNEL_EXPORT("GrInitPrepareNative", reinterpret_cast<uintptr_t>(GrInitPrepareNative))
       KERNEL_EXPORT("GrInitAbort", reinterpret_cast<uintptr_t>(GrInitAbort))
       KERNEL_EXPORT("F64FromI64", reinterpret_cast<uintptr_t>(F64FromI64))
       KERNEL_EXPORT("F64MulBits", reinterpret_cast<uintptr_t>(F64MulBits))

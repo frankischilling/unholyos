@@ -1231,6 +1231,8 @@ constexpr CTextProbe adam_startup_probes[]{
      "Adam device context module 1 DONE\n",{},true,nullptr,true},
     {"adam-gr-init","/AdamGrInitProbe.HC","","Adam graphics init "," DONE",
      "Adam graphics init 3F DONE\n",{},true},
+    {"gr-init-tables","/GrInitTablesProbe.HC","","Graphics tables "," DONE",
+     "Graphics tables 3FF DONE\n",{},true},
     gr_math_default_probes[0],
     gr_math_default_probes[1],
     {"gr-screen-blot","/GrScrnBlotProbe.HC","","GrScrn blot "," DONE",

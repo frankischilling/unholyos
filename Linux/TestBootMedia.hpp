@@ -762,7 +762,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "ACHashAddCpp", "ACSingleFileAddCpp", "ACMainFileLstTraverseCpp",
       "ACDDictWordsAddCpp", "ACDocRstCpp", "ACSkipCrapCpp", "ACPriorWordInStrCpp",
       "ACFillInAddCpp", "ACPutChoicesCpp", "ACTaskNormalCpp", "ACTaskCtrlCpp", "ACTaskAltCpp"};
-  Check(native_imports == 153 + std::size(home_imports) + std::size(doc_output_imports) +
+  Check(native_imports == 154 + std::size(home_imports) + std::size(doc_output_imports) +
             std::size(iso_writer_imports) + std::size(doc_conversion_imports) +
             std::size(win_registry_imports) + std::size(ode_imports) + std::size(ac_imports) +
             std::size(utility_imports) + std::size(float_imports) &&
@@ -869,6 +869,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             import_names.contains("__unholyos_sysv.CallHolyC0") &&
             import_names.contains("__unholyos_sysv.GrInitStart") &&
             import_names.contains("__unholyos_sysv.GrInitPrepare") &&
+            import_names.contains("__unholyos_sysv.GrInitPrepareNative") &&
             import_names.contains("__unholyos_sysv.GrInitAbort") &&
             import_names.contains("__unholyos_sysv.GrHLineCpp") &&
             import_names.contains("__unholyos_sysv.GrVLineCpp") &&

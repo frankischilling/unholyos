@@ -121,7 +121,15 @@ extern "C" uint64_t TaskMemUsedCpp(CTask *task, uint8_t override_validate);
 bool HeapLogBind(CHashTable *table);
 bool MemRepBind(CHashTable *table);
 
-bool AdamSourceLoad(const char *file,CExeCode **retained_code,int64_t flags=0);
+struct CAdamSourceVersion
+{
+  const uint8_t *bytes;
+  size_t size;
+  bool matched=false;
+};
+
+bool AdamSourceLoad(const char *file,CExeCode **retained_code,int64_t flags=0,
+                    CAdamSourceVersion *version=nullptr);
 bool AdamExterns(CHashTable *table,const char *file,CExeCode **retained_code);
 bool WinRegistryInit(CHashTable *table);
 bool MakeCtrlsHelp();

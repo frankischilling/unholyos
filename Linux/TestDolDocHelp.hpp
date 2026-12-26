@@ -638,6 +638,17 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
                          "CFG_HOME_DIR","CFG_NO_MP","CFG_TEXT_MODE","CFG_DONT_PROBE",
                          "CFG_MOUNT_IDE_AUTO","CFG_DBG_DISTRO","CFG_OPTIONS_NUM"})
     verify_source(std::string("MN:")+name,"Kernel/KCfgImage.UHPP");
+  for (const char *name:{"VGAP_ATTR_INDEX","VGAP_ATTR_DATA_WRITE","VGAP_ATTR_DATA_READ",
+                         "VGAP_MISC_OUTPUT","VGAP_IDX","VGAP_DATA","VGAP_PALETTE_MASK",
+                         "VGAP_REG_READ","VGAP_REG_WRITE","VGAP_PALETTE_DATA","VGAP_CRTC_INDEX",
+                         "VGAP_CRTC_DATA","VGAP_INPUT_STAT","VGAR_MAP_MASK"}) {
+    verify_source(std::string("MN:")+name,"Kernel/KernelA.HH.Z");
+    verify_source(std::string("FF:::/Kernel/KernelA.UHPP,")+name,"Kernel/KernelA.UHPP");
+  }
+  for (const char *name:{"GrSetUpTablesCpp","GrInit2Cpp","GrInitPrepare","GrInitPrepareNative"})
+    verify_source(std::string("MN:")+name,"Adam/Gr/GrInitB.UCPP");
+  verify_source("MN:DCNewForStartup","Adam/Gr/GrDC.UCPP");
+  verify_source("MN:DCAliasForStartup","Adam/Gr/GrDC.UCPP");
   verify_source("MN:CFG_HELP","Kernel/KCfg.HC.Z");
   for (const char *name:{"KCfgAddDev","KCfgOptions","KCfgNew","KCfgDel","kernel_cfg_options"})
     verify_source(std::string("MN:")+name,"Kernel/KCfg.UCPP");
@@ -1419,6 +1430,15 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.cmd("Free(link_word);");
   test.enter_setup(R"(Ed("MN:FMR_HELP");)");
   test.wait_text("#define FMR_HELP");
+  test.key("shift-esc");
+  test.cmd(R"(link_def=HashFind("VGAP_ATTR_INDEX",Fs->hash_table,HTT_DEFINE_STR);)");
+  test.cmd("saved_link=link_def->src_link;link_def->src_link=NULL;");
+  test.enter_setup(R"(Ed("MN:VGAP_ATTR_INDEX");)");
+  test.wait_text("VGAP_ATTR_INDEX = 0x03C0,");
+  test.key("shift-esc");
+  test.cmd("link_def->src_link=saved_link;");
+  test.enter_setup(R"(Ed("MN:VGAP_ATTR_INDEX");)");
+  test.wait_text("#define VGAP_ATTR_INDEX");
   test.key("shift-esc");
   test.cmd(R"(CHashGlblVar *link_var=HashFind("winmgr",Fs->hash_table,HTT_GLBL_VAR);)");
   test.cmd("saved_link=link_var->src_link;link_var->src_link=NULL;");

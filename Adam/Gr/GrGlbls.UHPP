@@ -52,6 +52,8 @@ static_assert(sizeof(CGrGlbls) == 10507 && offsetof(CGrGlbls, to_8_bits) == 0 &&
               offsetof(CGrGlbls, scrn_zoom) == 10480);
 
 extern CGrGlbls gr;
+extern bool gr_native_init;
+void GrTablesDel();
 
 inline int64_t GrTextRows()
 {

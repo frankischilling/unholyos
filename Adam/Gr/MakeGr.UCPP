@@ -8,6 +8,8 @@
 #include "SpriteMesh.UHPP"
 
 extern "C" {
+extern const uint8_t gr_init_source[];
+extern const size_t gr_init_size;
 uintptr_t gr_hline_source, gr_vline_source;
 uintptr_t gr_plot_source, gr_peek_source, gr_plot3b_source, gr_plot3_source;
 void GrHLineGuestHC(), GrVLineGuestHC();
@@ -264,9 +266,12 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
 
   // Compile the entire file before its GrInit2 entry changes the shared gr.
   constexpr const char *graphics_init="/Adam/Gr/GrInitB.HC";
-  if (!AdamSourceLoad(graphics_init,retained_code,CCF_JUST_LOAD))
+  CAdamSourceVersion version{gr_init_source,gr_init_size};
+  if (!AdamSourceLoad(graphics_init,retained_code,CCF_JUST_LOAD,&version))
     return graphics_init;
-  if (!GrInitPrepare(table,&startup.old_palette))
+  // An edited GrInitB.HC controls both Adam and the window manager.
+  auto prepare=version.matched ? GrInitPrepareNative : GrInitPrepare;
+  if (!prepare(table,&startup.old_palette))
     return graphics_init;
   startup.prepared = true;
   constexpr const char *graphics_math = "/Adam/Gr/GrMath.HC";

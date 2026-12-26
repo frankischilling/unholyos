@@ -101,7 +101,7 @@ struct CDocConstants
   // Accept simple anonymous enums, integer constants and plain char arrays.
   struct CScan {
     bool enumeration=false,more=false,need_brace=false,chars=false,signed64=false;
-    uint64_t ordinal=0;
+    uint64_t ordinal=0,limit=UINT64_MAX;
     void Read(CDocConstants &index,const std::string &path,unsigned line,std::string_view row)
     {
       if (!more && !need_brace) {
@@ -115,6 +115,7 @@ struct CDocConstants
         else
           return;
         chars=signed64=false;
+        limit=UINT64_MAX;
         if (!enumeration || row.starts_with(':')) {
           if (enumeration)
             row=Trim(row.substr(1));
@@ -122,8 +123,10 @@ struct CDocConstants
           const auto type=row.substr(0,end);
           chars=!enumeration && type=="char";
           signed64=type=="int64_t";
-          if (!chars && !signed64 && type!="uint64_t" && type!="uint8_t" && type!="uint32_t" &&
-              type!="unsigned" && type!="int" && type!="size_t")
+          if (type=="uint16_t")
+            limit=UINT16_MAX;
+          else if (!chars && !signed64 && type!="uint64_t" && type!="uint8_t" &&
+                   type!="uint32_t" && type!="unsigned" && type!="int" && type!="size_t")
             return;
           row=end==row.npos ? std::string_view{} : Trim(row.substr(end));
         }
@@ -170,6 +173,11 @@ struct CDocConstants
           return;
         if (value.empty())
           value=std::to_string(ordinal);
+        if (limit!=UINT64_MAX) {
+          uint64_t number;
+          if (!Literal(value,number) || number>limit)
+            return;
+        }
         auto [it,added]=index.native.try_emplace(std::pair{path,std::string(name)},
                                                  CValue{std::move(value),line});
         if (!added)

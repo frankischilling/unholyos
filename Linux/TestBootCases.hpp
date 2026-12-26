@@ -216,8 +216,11 @@ static void TestBoot(const char *qemu, const fs::path &iso,
     std::string output = desktop
                              ? vm.Boot(serial)
                              : vm.WaitSerial(serial, CompilerFailureMarker(phase));
-    if (desktop)
+    if (desktop) {
+      Check(output.find("UnholyOS: native graphics setup 0x0000000000000001")!=output.npos,
+            "The installed graphics initializer did not use the native implementation");
       WaitForOnceStartup(vm);
+    }
     std::string registers = StopAtIdle(vm,true);
     vm.ResetDeadline(60s);
     if (!desktop) {

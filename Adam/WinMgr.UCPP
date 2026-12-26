@@ -797,9 +797,11 @@ extern "C" bool WinMgrTaskInitCpp()
   task->win_inhibit &= ~WIF_SELF_CTRLS;
   if (!GrSetUpTables())
     return false;
-  scrncast.dc2_alias = DCAliasCpp(gr.dc2, task);
-  if (!scrncast.dc2_alias)
+  scrncast.dc2_alias=DCAliasForStartup(gr.dc2,task);
+  if (!scrncast.dc2_alias) {
+    GrTablesDel();
     return false;
+  }
   WinZBufUpdateCpp();
   __atomic_fetch_or(&SYS_RUN_LEVEL, RLF_WINMGR, __ATOMIC_RELEASE);
   return true;

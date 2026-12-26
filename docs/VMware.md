@@ -53,10 +53,10 @@ starting it. Answer **No** to the installation and tour prompts for a
 live session. The [catalog](GameCatalog.md) lists the programs and the
 [reference notes](ScheduledFrames.md) identify the DVD and source revision.
 
-### Compare storage, document and kernel configuration behavior
+### Compare storage, document, configuration and graphics behavior
 
 Use a fresh build directory and the V5.03 DVD identified below. This
-target creates two diskless machines. The reference copy runs eight
+target creates two diskless machines. The reference copy runs ten
 HolyC probes after `RegInit` and sends the document text to COM1. It
 loads the DVD's `Adam/Opt/Utils/LinkChk.HC` and the optional HolyC sources
 needed by the probes. The UnholyOS test DVD runs the same checks with
@@ -67,8 +67,9 @@ make -j8 vmware-doc BUILD=build/doc VMWARE_DIR=VMs/doc TEMPLEOS_REFERENCE_ISO=/p
 ```
 
 Boot `VMs/doc/TempleOS-Doc/Boot.vmx` and `VMs/doc/UnholyOS-Doc/Boot.vmx`.
-Wait for `Kernel choices FFFF DONE` in each machine's
-`serial.log`, then power off both machines and compare the logs.
+Wait for `Graphics timing 0 1 DONE` in the reference machine's
+`serial.log` and `Graphics timing 1 1 DONE` on UnholyOS. Power off
+both machines and compare the logs.
 
 ```sh
 make test-vmware-doc BUILD=build/doc VMWARE_DIR=VMs/doc
@@ -90,6 +91,15 @@ The remaining probes check RAM disk ownership after removal, failures
 in the image readers and dictionary generator, and the ten options in
 `Kernel/KCfg.HC`. The configuration probe checks both the generated
 RAM drive statements and the prompts that follow a change of settings.
+
+The graphics probe checks the six screen contexts, palette hook, pen
+bitmaps and padding, circle spans, glyph masks, color and zoom tables.
+The comparator requires the UnholyOS test kernel to report native setup.
+The timing probe runs `GrSetUpTables` nine times with fresh buffers.
+It compares each result with the live tables and restores the original
+graphics state before enabling interrupts. Each `Table clocks` line
+reports a sample in timestamp counter ticks. The comparator reports
+the median for each guest. Host load can affect these measurements.
 
 ### Compare the PCM mixer
 

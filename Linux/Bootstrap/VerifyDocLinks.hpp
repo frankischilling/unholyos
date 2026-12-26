@@ -333,7 +333,7 @@ static void VerifyDocLinks(const CFiles &dvd)
   }
   auto constants=[&](const std::string &source,std::string_view prefix,
                      const std::string &target,unsigned count,std::string_view skip={}) {
-    std::istringstream input(text("Doc/Source/"+source+".HC"));
+    std::istringstream input(text("Doc/Source/"+source+(source.ends_with(".HH")?"":".HC")));
     std::string row;
     unsigned found=0;
     while (std::getline(input,row)) {
@@ -351,6 +351,13 @@ static void VerifyDocLinks(const CFiles &dvd)
     }
     Require(found==count,"Wrong constant count in "+source+" for "+std::string(prefix));
   };
+  constants("Kernel/KernelA.HH","VGAP_","Kernel/KernelA.UHPP",13);
+  constants("Kernel/KernelA.HH","VGAR_","Kernel/KernelA.UHPP",1);
+  for (const std::string name:{"GrSetUpTablesCpp","GrInit2Cpp","GrInitPrepare","GrInitPrepareNative"}) {
+    auto target=destination(name);
+    Require(target.starts_with("Adam/Gr/GrInitB.UCPP,"),"Wrong graphics initializer for "+name);
+    check(target,name+"(");
+  }
   constants("Adam/Win","PROGRESS_BAR_","Adam/Win.UCPP",2);
   constants("Adam/ABlkDev/FileMgr","FMR_","Adam/ABlkDev/FileMgr.UCPP",14);
   constants("Adam/AHash","HDR_NUM","Adam/AHash.UCPP",1);

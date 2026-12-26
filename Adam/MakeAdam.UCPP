@@ -35,16 +35,24 @@ static void AdamSourceDel(CHashTable *table, CHashTable *kernel)
   }
 }
 
-bool AdamSourceLoad(const char *file,CExeCode **retained_code,int64_t flags)
+bool AdamSourceLoad(const char *file,CExeCode **retained_code,int64_t flags,
+                    CAdamSourceVersion *version)
 {
   SerialPutS("UnholyOS: loading Adam source ");
   SerialPutS(file);
   SerialPutS("\r\n");
   // A missing include is normally treated as empty by the HolyC lexer.
   uint64_t attr;
-  auto *source=FileReadCpp(file,nullptr,&attr);
+  size_t size=0;
+  auto *source=FileReadCpp(file,&size,&attr);
   if (!source)
     return false;
+  if (version) {
+    version->matched=size==version->size;
+    for (size_t i=0;version->matched && i<size;i++)
+      if (source[i]!=version->bytes[i])
+        version->matched=false;
+  }
   Free(source);
   // MakeAdam.HC includes the basename. Lex defaults it to HC.Z on the
   // distribution, and the key map displays that name in the source link.

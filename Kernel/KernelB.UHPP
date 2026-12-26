@@ -240,6 +240,7 @@ extern CBGR48 *gr_palette_std;
 bool GrPaletteBind(CHashTable *table);
 bool GrInitListsReady(CHashTable *table);
 extern "C" bool GrInitPrepare(CHashTable *table,uintptr_t *old_palette);
+extern "C" bool GrInitPrepareNative(CHashTable *table,uintptr_t *old_palette);
 extern "C" void GrInitAbort(uintptr_t palette);
 extern "C" bool GrInitStart(CHashTable *table);
 bool GrSetUpTables();
@@ -274,6 +275,7 @@ extern "C" CDC *DCNewCpp(int64_t width, int64_t height, CTask *task,
 extern "C" CDC *DCAliasCpp(CDC *dc, CTask *task);
 extern "C" void DCDelCpp(CDC *dc);
 extern "C" void DCFillCpp(CDC *dc, uint32_t val);
+extern "C" void GrPaletteIndicesSetCpp();
 extern "C" void GrPaletteGetCpp(CBGR48 *bgr48);
 extern "C" void GrPaletteSetCpp(const CBGR48 *bgr48);
 uint64_t FileWriteChecked(const char *filename,const uint8_t *data,
