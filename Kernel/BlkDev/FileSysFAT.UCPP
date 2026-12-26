@@ -1890,13 +1890,14 @@ bool FAT32ClusWrite(CDrv &dv,uint32_t clus,const uint8_t *buf,uint64_t blocks)
          BlkDevWriteBytes(*dv.bd,buf,FAT32ClusPos(dv,clus),blocks*BLK_SIZE);
 }
 
-bool FAT32StreamExtent(const CFile &f,uint64_t end)
+bool FAT32StreamExtent(const CFile &f,uint64_t end,bool guest)
 {
   const auto &dv=*f.dv;
   const uint64_t limit=FAT32ClusLimit(dv),c=f.de.clus;
-  return c>=2 && c<limit && uint64_t(f.de.size)<=UINT32_MAX &&
-         end<=(uint64_t(f.de.size)+BLK_SIZE-1)/BLK_SIZE &&
-         end<=(limit-c)*dv.spc;
+  if (!guest && (uint64_t(f.de.size)>UINT32_MAX ||
+                 end>(uint64_t(f.de.size)+BLK_SIZE-1)/BLK_SIZE))
+    return false;
+  return c>=2 && c<limit && end<=(limit-c)*dv.spc;
 }
 
 int64_t FAT32FilesDel(CDrv &dv,const char *cur_dir,const char *mask,uint64_t flags,

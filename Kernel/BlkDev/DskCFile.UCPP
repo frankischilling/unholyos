@@ -738,7 +738,7 @@ static bool FBlkExtent(CFile *f,int64_t &blk,int64_t cnt,bool guest)
   if (!guest && !DrvChkCpp(&dv,false)) return false;
   if (dv.fs_type==FSt_FAT32) {
     const uint64_t end=uint64_t(blk)+cnt;
-    if (!FAT32StreamExtent(*f,end) || (!guest && !FAT32StreamEnsure(*f,end,false)))
+    if (!FAT32StreamExtent(*f,end,guest) || (!guest && !FAT32StreamEnsure(*f,end,false)))
       return false;
   }
   const auto start=Clus2BlkCpp(&dv,f->de.clus);
@@ -830,8 +830,11 @@ static uint64_t FBlkRead2(CFile *f, uint8_t *buf, int64_t blk, int64_t cnt,
     // Guest ISO reads expose FSetClus state. A private copy handle can
     // transfer the same linear extent in one request below.
     const auto end=__int128(blk)+cnt;
-    if (f->de.size<0 || end>(uint64_t(UINT32_MAX)+BLK_SIZE-1)/BLK_SIZE ||
-        (!(f->flags&FF_WRITE) && end>(__int128(f->de.size)+BLK_SIZE-1)/BLK_SIZE))
+    // FOpen sets max_blk once. A later change to de.size doesn't move it.
+    if (!f->clus_buf ||
+        (f->dv->fs_type!=FSt_REDSEA && end>(uint64_t(UINT32_MAX)+BLK_SIZE-1)/BLK_SIZE) ||
+        (!guest && (f->de.size<0 ||
+          (!(f->flags&FF_WRITE) && end>(__int128(f->de.size)+BLK_SIZE-1)/BLK_SIZE))))
       return false;
     if (auto error = FReadBuffered(f, buf, blk, cnt, guest)) {
       if (guest)
@@ -893,11 +896,18 @@ static uint64_t FBlkWrite2(CFile *f,const uint8_t *buf,int64_t blk,int64_t cnt,
     if (!bd || blk>=bd->drv_offset || cnt>bd->drv_offset-blk ||
         !BlkDevWriteBytes(*bd,buf,uint64_t(blk)*BLK_SIZE,size_t(cnt)*BLK_SIZE))
       return false;
-  } else if (f->dv->fs_type==FSt_FAT32 && !(f->flags&FF_CONTIGUOUS)) {
+  } else if (!(f->flags&FF_CONTIGUOUS) &&
+             (f->dv->fs_type==FSt_FAT32 || (guest && f->dv->fs_type==FSt_REDSEA))) {
     auto *bd=f->dv->bd;
+    const bool fat=f->dv->fs_type==FSt_FAT32;
     int64_t spc=f->dv->spc,c=0;
-    if (!bd || !FAT32WriteDevice(*bd) || bd->flags&BDF_REMOVABLE ||
-        spc<=0 || spc>128 || __int128(blk)+cnt>UINT32_MAX/BLK_SIZE)
+    if (!bd || !f->clus_buf || spc<=0 || spc>128)
+      return false;
+    if (fat) {
+      if (!FAT32WriteDevice(*bd) || bd->flags&BDF_REMOVABLE ||
+          __int128(blk)+cnt>UINT32_MAX/BLK_SIZE)
+        return false;
+    } else if (spc!=1 || __int128(blk)+cnt>f->dv->size)
       return false;
     // A guest can change the device flags after opening the file.
     // ClusBlkWrite checks BDF_READ_ONLY_OVERRIDE at the actual transfer.
@@ -916,7 +926,7 @@ static uint64_t FBlkWrite2(CFile *f,const uint8_t *buf,int64_t blk,int64_t cnt,
       c=FStartClus(f,i);
       c=FWriteClus(f->dv,c,i);
     }
-    bool batch=true;
+    bool batch=fat;
     for (int64_t pos=blk,left=cnt;left;) {
       int64_t offset = pos % spc, n = spc - offset;
       if (n>left) n=left;
