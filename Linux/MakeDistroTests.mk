@@ -296,8 +296,9 @@ $(COMM_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(DISTRO_MEDIA) $(AC_STANDBY) 
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(DISTRO_ARGS) --compress-at $(AC_STANDBY).Z $(AC_STANDBY) --file Linux/Fixtures/CommProbe.HC
 
 .PHONY: test-comm
-test-comm: $(COMM_TEST_ISO) $(BOOT_TEST)
+test-comm: $(COMM_TEST_ISO) $(ISO) $(BOOT_TEST) $(BUILD)/Linux/TestVMwareComm $(BUILD)/Linux/VMware $(BUILD)/vmware-comm.iso
 	$(BOOT_TEST) --comm "$(QEMU)" $(COMM_TEST_ISO) $(BUILD)/comm
+	$(BOOT_TEST) --comm-example "$(QEMU)" $(ISO) $(BUILD)/comm-example
 
 test: test-comm
 

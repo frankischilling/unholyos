@@ -1,19 +1,4 @@
-// Terry A. Davis's FileSysISO3.HC uses names from an older header.
-// Keep its scanner separate from the kernel's ISOInit.
-U0 ISO3Show(U8 *d,U8 *name,I64 depth,Bool fun,I64 off)
-{
-  ClassRep(d,name,depth,fun,off);
-}
-// The terminal uses extern for the project's AOT import.
-#define import extern
-#define ClassRep ISO3ClassRep
-#define ISOInit SupplementalISOInit
-#define LstEntryMatch LstMatch
-#define LEF_EXACT LMF_EXACT
-#define ISO1T_SUPPLEMENTARY_DESC ISOT_SUPPLEMENTARY_DESC
-#define ISO1T_TERMINATOR ISOT_TERMINATOR
-#define FSt_ISO13346 FSt_UNKNOWN
-
+// The V5.03 boot project lacks this volume descriptor.
 #ifndef ISO1_NATIVE
 class CISO1PriDesc
 {
@@ -27,3 +12,38 @@ class CISO1PriDesc
   U8 pad[128],publisher_id[128],pad[435],file_structure_version,pad[1166];
 };
 #endif
+
+// Observe the arguments that reach the current ClassRep after the
+// scanner calls its older, class-name-first entry.
+I64 iso3_seen=0;
+U0 ISO3Report(U8 *d,U8 *class_name,I64 max_depth,Bool fun,I64 offset)
+{
+  U16 *id=d;
+  if (max_depth==3 && !fun && !offset) {
+    if (*id==5 && !StrCmp(class_name,"CISO3Drv")) iso3_seen|=1;
+    if (*id==256 && !StrCmp(class_name,"CISO3FileSetDesc")) iso3_seen|=2;
+    if (*id==261 && !StrCmp(class_name,"CISO3File")) iso3_seen|=4;
+    if (*id==266 && !StrCmp(class_name,"CISO3FileExt")) iso3_seen|=8;
+    if (*id==257 && !StrCmp(class_name,"CISO3FileIdDesc")) iso3_seen|=16;
+  }
+  ClassRep(d,class_name,max_depth,fun,offset);
+}
+
+CHashDefineStr *iso3_report=DefineLoad("ClassRep","ISO3Report");
+I64 ISO3Names(Bool save)
+{
+  static U8 *names[8]={"import","ClassRep","ISOInit","LstEntryMatch","LEF_EXACT",
+                       "ISO1T_SUPPLEMENTARY_DESC","ISO1T_TERMINATOR","FSt_ISO13346"};
+  static CHash *before[8];
+  CHash *entry;
+  I64 i,bits=0;
+  for (i=0;i<8;i++) {
+    entry=HashFind(names[i],Fs->hash_table,HTG_TYPE_MASK);
+    if (save)
+      before[i]=entry;
+    else if (entry==before[i])
+      bits|=1<<i;
+  }
+  return bits;
+}
+ISO3Names(TRUE);

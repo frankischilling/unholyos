@@ -376,6 +376,8 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:TOS_CFG","Demo/AcctExample/TOS/TOSCfg.HC.Z");
   verify_source("MN:ST_FAMLY_PHOTOS","Demo/AcctExample/TOS/TOSExt.HC.Z");
   verify_source("MN:FindSrc","Home/Snippets/FindSrc.HC");
+  verify_source("MN:ISO3Include","Home/Snippets/LoadISO3.HC");
+  verify_source("MN:ISO3ClassRep","Home/Snippets/LoadISO3.HC");
   verify_source("MN:RunGodDict","Home/Snippets/RunGodDict.HC");
   verify_source("MN:ACDWord","Home/Supplemental/Sup1Words/GodDict.HC.Z");
   verify_source("MN:GodDict","Home/Supplemental/Sup1Words/GodDict.HC.Z");

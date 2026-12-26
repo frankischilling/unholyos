@@ -66,6 +66,12 @@ private:
   int fd;
 };
 
+static bool CommMode(std::string_view mode)
+{
+  return mode=="--comm" || mode=="--comm-reference" ||
+         mode=="--comm-example" || mode=="--comm-example-reference";
+}
+
 static void VerifyComm(CCharacterGraphicsTest &test)
 {
   test.vm.ResetDeadline(90s);
@@ -92,4 +98,33 @@ static void VerifyComm(CCharacterGraphicsTest &test)
   std::ofstream(test.dir/"comm-terminal.txt") <<
       test.visible(test.wait_text("Comm restored 1"));
   std::cout << "Original Comm.HC matched UART transmit, receive, and reinitialization\n";
+}
+
+// CommTest includes Doc/Comm itself. Use a fresh task and interrupt table.
+static void VerifyCommExample(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(90s);
+  CCommTestPeer peer(test.vm.SerialSocketPath());
+  test.cmd("WinMax;AutoComplete(0);");
+  if (test.reference)
+    test.upload("Home/Supplemental/Sup1CodeScraps/Comm/CommTest.HC",true);
+  else
+    test.enter_setup(R"hc(ExeFile2("::/Home/Supplemental/Sup1CodeScraps/Comm/CommTest.HC.Z");)hc");
+  // Leave time for one 8N1 frame at 9600 baud. Raising the RX interrupt
+  // during the transmit interrupt can leave the original driver waiting.
+  constexpr std::string_view echo="TestingTesting";
+  try {
+    for (uint8_t byte:echo) {
+      peer.Expect({&byte,1});
+      std::this_thread::sleep_for(2ms);
+      peer.Send(byte);
+    }
+  } catch (const std::exception &error) {
+    throw std::runtime_error(std::string(error.what())+"\n"+test.visible(test.capture()));
+  }
+  test.wait_text(echo);
+  test.key("q");
+  test.cmd(R"("Comm returned %d\n",6*7;)");
+  std::ofstream(test.dir/"comm-example.txt")<<test.visible(test.wait_text("Comm returned 42"));
+  std::cout<<"CommTest.HC echoed two messages and returned on key release\n";
 }

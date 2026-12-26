@@ -2,7 +2,7 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <winsock2.h>
-#include <windows.h>
+#include "VMwarePipe.hpp"
 #include <fcntl.h>
 #include <io.h>
 #else
@@ -38,30 +38,8 @@ class CChannel
 {
   Socket fd=no_socket;
 #ifdef _WIN32
-  HANDLE pipe=INVALID_HANDLE_VALUE;
-  HANDLE ready=nullptr;
+  CVMwarePipe pipe;
   bool winsock=false;
-
-  int PipeIO(bool writing,void *data,int size,unsigned timeout)
-  {
-    OVERLAPPED op{};
-    op.hEvent=ready;
-    ResetEvent(ready);
-    DWORD count=0;
-    if (writing ? WriteFile(pipe,data,size,&count,&op)
-                : ReadFile(pipe,data,size,&count,&op))
-      return count;
-    if (GetLastError()!=ERROR_IO_PENDING)
-      throw std::runtime_error("VMware paste pipe disconnected");
-    if (WaitForSingleObject(ready,timeout ? timeout : INFINITE)!=WAIT_OBJECT_0) {
-      CancelIoEx(pipe,&op);
-      GetOverlappedResult(pipe,&op,&count,TRUE);
-      return 0;
-    }
-    if (!GetOverlappedResult(pipe,&op,&count,FALSE))
-      throw std::runtime_error("VMware paste pipe disconnected");
-    return count;
-  }
 #endif
 
 public:
@@ -74,10 +52,6 @@ public:
     if (fd!=no_socket)
       CloseSocket(fd);
 #ifdef _WIN32
-    if (pipe!=INVALID_HANDLE_VALUE)
-      CloseHandle(pipe);
-    if (ready)
-      CloseHandle(ready);
     if (winsock)
       WSACleanup();
 #endif
@@ -106,24 +80,15 @@ public:
   }
 
 #ifdef _WIN32
-  void OpenPipe(const char *path)
-  {
-    if (!std::string_view(path).starts_with(R"(\\.\pipe\)"))
-      throw std::runtime_error("Specify a local VMware named pipe");
-    pipe=CreateFileA(path,GENERIC_READ|GENERIC_WRITE,0,nullptr,OPEN_EXISTING,
-                    FILE_FLAG_OVERLAPPED,nullptr);
-    ready=CreateEventW(nullptr,TRUE,FALSE,nullptr);
-    if (pipe==INVALID_HANDLE_VALUE || !ready)
-      throw std::runtime_error("Could not open the VMware paste pipe");
-  }
+  void OpenPipe(const char *path) { pipe.Open(path); }
 #endif
 
   int Read(unsigned timeout=0)
   {
     uint8_t ch;
 #ifdef _WIN32
-    if (pipe!=INVALID_HANDLE_VALUE)
-      return PipeIO(false,&ch,1,timeout)==1 ? ch : -1;
+    if (pipe)
+      return pipe.Transfer(false,&ch,1,timeout)==1 ? ch : -1;
 #endif
     if (timeout) {
       fd_set fds;
@@ -149,8 +114,8 @@ public:
   {
     while (size) {
 #ifdef _WIN32
-      const int count=pipe!=INVALID_HANDLE_VALUE
-          ? PipeIO(true,const_cast<char *>(bytes),static_cast<int>(size),2000)
+      const int count=pipe
+          ? pipe.Transfer(true,const_cast<char *>(bytes),static_cast<int>(size),2000)
           : send(fd,bytes,static_cast<int>(size),0);
 #else
       const auto count=send(fd,bytes,size,MSG_NOSIGNAL);

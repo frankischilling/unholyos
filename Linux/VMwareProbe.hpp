@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <iomanip>
 #include <iostream>
 #include <sstream>
 #include <string>
@@ -44,6 +45,26 @@ U0 ProbeSerial(U8 *s)
 }
 )";
   return start;
+}
+
+// Stock StartOS reads DolDoc markup before HolyC sees the string. Escape
+// dollar signs too, so links and control bytes survive the transfer.
+[[maybe_unused]] static std::string StockFile(const char *source,const char *path)
+{
+  const auto data=FileRead(source);
+  std::ostringstream save;
+  save<<"FileWrite("<<std::quoted(path)<<",\"";
+  for (size_t i=0;i<data.size();i++) {
+    unsigned ch=data[i];
+    if (i && !(i%96))
+      save<<"\"\n\"";
+    if (ch<32 || ch>126 || ch=='$' || ch=='"' || ch=='\\')
+      save<<"\\x"<<std::hex<<std::setw(2)<<std::setfill('0')<<ch;
+    else
+      save<<char(ch);
+  }
+  save<<"\","<<std::dec<<data.size()<<");\n";
+  return save.str();
 }
 
 static void Write64(Bytes &disc,size_t pos,uint64_t value)

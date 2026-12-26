@@ -966,7 +966,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                     mode=="--supplemental-hymn-interpolation" ||
                     mode=="--window-points" ||
                     mode=="--bitmap-transform-upload", false, {},
-                cpus, optical_fault, mode=="--comm" || mode=="--comm-reference");
+                cpus, optical_fault, CommMode(mode));
     const bool distro_boot=mode=="--distro-boot" || mode=="--distro-hd-boot";
     // The full distribution loads Adam and its dictionary before the prompt.
     // Keep that startup budget independent of the test's interaction budget.
@@ -1748,8 +1748,9 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       vm.Quit();
       return 0;
     }
-    if (mode == "--comm" || mode == "--comm-reference") {
-      VerifyComm(test);
+    if (CommMode(mode)) {
+      if (mode.starts_with("--comm-example")) VerifyCommExample(test);
+      else VerifyComm(test);
       vm.Quit();
       return 0;
     }

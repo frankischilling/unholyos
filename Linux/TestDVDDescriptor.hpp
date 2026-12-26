@@ -301,15 +301,37 @@ static int TestDVDLoaderBoundary(char **argv)
   }
 }
 
+// Load the original scanner before exchanging the boot DVD for the fixture.
+static void LoadISO3(CCharacterGraphicsTest &test,bool reference)
+{
+  test.setup_ram_disk("iso3_bd",'B',511);
+  const auto path=test.dir/"ISO3Setup.HC";
+  std::ofstream out(path,std::ios::binary);
+  if (reference) {
+    test.upload_file("Home/Supplemental/Sup1CodeScraps/FileSysISO3.HC","B:/ISO3.HC.Z");
+    out<<"#define ISO3_SOURCE \"B:/ISO3.HC.Z\"\n";
+  } else
+    out<<"#define ISO1_NATIVE 1\n";
+  out<<ReadText("Linux/Fixtures/ISO1FindRef.HC")<<'\n'
+     <<ReadText("Linux/Fixtures/ISO3Ref.HC")<<'\n';
+  if (reference)
+    out<<ReadText("Home/Snippets/LoadISO3.HC")<<'\n';
+  else
+    out<<"ExeFile2(\"::/Home/Snippets/LoadISO3.HC\");\n";
+  out<<ReadText("Linux/Fixtures/ISO3Loaded.HC");
+  out.close();
+  Check(bool(out),"Could not prepare the supplemental scanner");
+  test.upload(path,true);
+  test.wait_text("ISO3 names FF FF F DONE");
+  std::cout<<"The ISO3 scanner restored all eight task names after loading and throwing\n";
+}
+
 static void VerifyISO1Find(CCharacterGraphicsTest &test,bool reference)
 {
   // The V5.03 kernel omits FileSysISO.HC. Compile the original lookup
   // with the ISO sector mapping from DskCluster.HC::RClustersBlks.
   const auto path=test.dir/"ISO1Find.HC";
   std::ofstream out(path,std::ios::binary);
-  if (!reference)
-    out<<"#define ISO1_NATIVE 1\n";
-  out<<ReadText("Linux/Fixtures/ISO1FindRef.HC")<<'\n';
   if (reference)
     out<<ReadText("Linux/Fixtures/DocLinkSources/Kernel/BlkDev/FileSysISO.HC")<<'\n';
   out<<ReadText("Linux/Fixtures/ISO1FindProbe.HC");
@@ -327,9 +349,7 @@ static void VerifyISO1Find(CCharacterGraphicsTest &test,bool reference)
   }
   out<<'\n'<<ReadText("Linux/Fixtures/ISOPathTableProbe.HC");
   out<<'\n'<<ReadText("Linux/Fixtures/ISOFileCreateProbe.HC");
-  out<<'\n'<<ReadText("Linux/Fixtures/ISO3Ref.HC")
-     <<'\n'<<ReadText("Home/Supplemental/Sup1CodeScraps/FileSysISO3.HC")
-     <<'\n'<<ReadText("Linux/Fixtures/ISO3Probe.HC");
+  out<<'\n'<<ReadText("Linux/Fixtures/ISO3Probe.HC");
   if (reference)
     out<<'\n'<<ReadText("Linux/Fixtures/ISO1StreamRef.HC")<<'\n'
        <<ReadText("Linux/Fixtures/DocLinkSources/Kernel/BlkDev/DskCFile.HC");
@@ -379,6 +399,8 @@ static int TestDVDSupplementary(const char *qemu,const fs::path &boot_media,
     }
     vm.ResetDeadline(120s);
     test.cmd("WinMax;AutoComplete(0);");
+    LoadISO3(test,reference);
+    vm.ResetDeadline(120s);
     test.enter_setup("CDrv *jd=Let2Drv('T');");
     test.enter_setup("U8 *jb=CAlloc(65536);");
     test.enter_setup("if(!Let2Drv('C',0))ATAMount('C',BDT_ATA,0x1F0,0x3F4,0);");

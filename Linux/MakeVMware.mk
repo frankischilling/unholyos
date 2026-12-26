@@ -2,6 +2,8 @@
 VMWARE_DIR ?= VMs
 VMWARE_UI ?= gui
 VMWARE_PASTE_PIPE ?=
+VMWARE_COMM_PIPE ?=
+VMWARE_COMM_ARGS = $(if $(VMWARE_COMM_PIPE),--comm-pipe "$(VMWARE_COMM_PIPE)")
 VMWARE_DVD_IDE ?= 1:0
 VMWARE_MACHINE_ARGS = $(if $(VMWARE_CPUS),--cpus "$(VMWARE_CPUS)")
 VMWARE_MACHINE_ARGS += $(if $(VMWARE_MEMORY),--memory "$(VMWARE_MEMORY)")
@@ -27,15 +29,15 @@ $(VMWARE_TOOL): Linux/VMware.cpp Linux/VMware.hpp
 
 RUN_ISO ?= $(ISO)
 vmware: $(VMWARE_TOOL) $(RUN_ISO)
-	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) dvd "$(RUN_ISO)" "$(VMWARE_DIR)/UnholyOS-DVD" "$(VMWARE_PASTE_PIPE)" "$(VMWARE_DVD_IDE)"
+	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) $(VMWARE_COMM_ARGS) dvd "$(RUN_ISO)" "$(VMWARE_DIR)/UnholyOS-DVD" "$(VMWARE_PASTE_PIPE)" "$(VMWARE_DVD_IDE)"
 
 vmware-reference: $(VMWARE_TOOL)
-	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) stock "$(TEMPLEOS_REFERENCE_ISO)" "$(VMWARE_DIR)/TempleOS-DVD" "" "$(VMWARE_DVD_IDE)"
+	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) $(VMWARE_COMM_ARGS) stock "$(TEMPLEOS_REFERENCE_ISO)" "$(VMWARE_DIR)/TempleOS-DVD" "" "$(VMWARE_DVD_IDE)"
 
 # Keep the C: kernel out of the normal D: hard-drive build.
 vmware-hd: $(VMWARE_TOOL)
 	$(MAKE) BUILD="$(BUILD)/ide-c" HDD_BOOT_LETTER=C hard-drive
-	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) disk "$(BUILD)/ide-c/unholyos-hd.img" "$(VMWARE_DIR)/UnholyOS" "$(VMWARE_PASTE_PIPE)"
+	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) $(VMWARE_COMM_ARGS) disk "$(BUILD)/ide-c/unholyos-hd.img" "$(VMWARE_DIR)/UnholyOS" "$(VMWARE_PASTE_PIPE)"
 
 run-vmware: vmware
 	"$(VMRUN)" -T ws start "$(call vmx_path,UnholyOS-DVD)" $(VMWARE_UI)
@@ -108,6 +110,28 @@ vmware-doc: $(BUILD)/Linux/TestVMwareDoc $(VMWARE_TOOL) $(BUILD)/vmware-doc.iso
 
 test-vmware-doc: $(BUILD)/Linux/TestVMwareDoc
 	$< compare "$(VMWARE_DIR)/TempleOS-Doc/serial.log" "$(VMWARE_DIR)/UnholyOS-Doc/serial.log"
+
+VMWARE_COMM_SOURCE := Home/Supplemental/Sup1CodeScraps/Comm/CommTest.HC
+VMWARE_COMM_NAME = $(if $(VMWARE_COMM_PIPE),$(VMWARE_COMM_PIPE),UnholyOS-Comm)
+
+$(BUILD)/Linux/TestVMwareComm: Linux/TestVMwareComm.cpp Linux/BootMedia.hpp Linux/VMwareProbe.hpp
+	mkdir -p $(@D)
+	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
+
+$(BUILD)/vmware-comm.iso: $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(PROBE_SOURCES) $(VMWARE_COMM_SOURCE) \
+		$(COMPILER_RESOURCE) $(COMPILER_MODULE) $(ADAM_STARTUP_SOURCES) $(ADAM_STARTUP_DOCS) \
+		$(GOD_VOCAB) $(STARTUP_DOC) Linux/MakeVMware.mk Linux/Fixtures/CommEcho.HC Doc/Comm.HC
+	printf '%s\n' CommEcho > $(BUILD)/VMwareComm.LST
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home \
+		--compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --file Linux/Fixtures/CommEcho.HC \
+		--file-at Doc/Comm.HC Doc/Comm.HC --compress-at $(VMWARE_COMM_SOURCE).Z $(VMWARE_COMM_SOURCE) \
+		--file-at Linux/ProbeSources.BIN $(PROBE_SOURCES) --file-at Linux/ProbeFiles.LST $(BUILD)/VMwareComm.LST
+
+.PHONY: vmware-comm
+vmware-comm: $(BUILD)/Linux/TestVMwareComm $(VMWARE_TOOL) $(BUILD)/vmware-comm.iso
+	$< "$(TEMPLEOS_REFERENCE_ISO)" "$(BUILD)/vmware-comm-reference.iso"
+	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) --comm-pipe "$(VMWARE_COMM_NAME)-stock" stock "$(BUILD)/vmware-comm-reference.iso" "$(VMWARE_DIR)/TempleOS-Comm"
+	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) --comm-pipe "$(VMWARE_COMM_NAME)" dvd "$(BUILD)/vmware-comm.iso" "$(VMWARE_DIR)/UnholyOS-Comm"
 
 VMWARE_FAT_PROBES := DriveInitProbe AtaSectorState Fat32InfoProbe FatSectorCacheNativeProbe FatSectorRestore
 VMWARE_FAT_FILES := $(addsuffix .HC,$(addprefix Linux/Fixtures/,$(VMWARE_FAT_PROBES)))

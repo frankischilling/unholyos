@@ -91,7 +91,7 @@ static unsigned Weight(std::string_view target)
       {"test-class-records", 5},
       {"test-cluster-entry", 5},
       {"test-color-conversions", 5},
-      {"test-comm", 15},
+      {"test-comm", 25},
       {"test-compiler-defines", 5},
       {"test-compiler-failures-adam", 25},
       {"test-compiler-failures-desktop", 50},

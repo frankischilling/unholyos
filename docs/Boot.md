@@ -8898,7 +8898,18 @@ The external serial test exercises each direction without that condition.
 make -j8 test-comm
 build/Linux/TestBoot --comm-reference qemu-system-x86_64 \
   /path/to/TOS_Distro.ISO build/comm-reference
+build/Linux/TestBoot --comm-example-reference qemu-system-x86_64 \
+  /path/to/TOS_Distro.ISO build/comm-example-reference
 ```
+
+The second half of `test-comm` boots the distribution DVD with a fresh
+interrupt table. The stock comparison supplies the same 417 bytes of
+`Sup1CodeScraps/Comm/CommTest.HC` in the terminal. Each guest includes its
+own copy of `Doc/Comm.HC`. After each byte, the host waits 2 ms to allow
+a 9600 baud frame to finish before sending the byte back. The test reads
+`TestingTesting` from the screen, presses and releases Q, then evaluates
+`6*7` at the prompt. [VMware](VMware.md#echo-the-supplemental-serial-example)
+uses a named pipe and checks the guest's output callbacks.
 
 ## Raw debugger reports
 
