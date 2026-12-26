@@ -3,6 +3,16 @@
 static std::string Startup()
 {
   auto start=StockStartup();
+  constexpr std::string_view adam="#include \"/Adam/MakeAdam\"";
+  auto pos=start.find(adam);
+  Check(pos!=start.npos,"Missing stock MakeAdam include");
+  start.insert(pos+adam.size(),"\nvm_adam_ticks=GetTSC-vm_adam_ticks;;\n");
+  start.insert(pos,"I64 vm_adam_ticks=GetTSC;;\n");
+  start+=R"(
+U8 *vm_adam_line=MStrPrint("TempleOS: MakeAdam ticks 0x%X\n",vm_adam_ticks);
+ProbeSerial(vm_adam_line);
+Free(vm_adam_line);
+)";
   start+="\nDocClear(,1);\n";
   start+=Source("DirectoryPathErrorProbe.HC");
   start+="\n"+Source("DocEmptyMacroProbe.HC");
@@ -82,7 +92,7 @@ struct CSamples
 
 struct CTimings
 {
-  uint64_t tables,small,large,words,heap,compiler,numbers,lines;
+  uint64_t adam,tables,small,large,words,heap,compiler,numbers,lines;
 };
 
 static CTimings CheckResults(const fs::path &path,bool native)
@@ -118,10 +128,19 @@ static CTimings CheckResults(const fs::path &path,bool native)
   CSamples tables,small,large,words,heap,compiler,numbers,lines;
   unsigned cached=0,uncached=0,bad_volume=0,bad_extent=0,short_images=0;
   size_t next=0;
+  const std::string_view startup=native ? "UnholyOS: MakeAdam ticks 0x" :
+                                          "TempleOS: MakeAdam ticks 0x";
+  uint64_t adam=0;
   bool native_setup=false,private_maps=false,private_stack=false;
   while (std::getline(input,line)) {
     if (line.ends_with('\r'))
       line.pop_back();
+    if (line.starts_with(startup)) {
+      std::istringstream sample(line.substr(startup.size()));
+      std::string extra;
+      Check(!adam && (sample>>std::hex>>adam) && adam && !(sample>>extra),
+            "Invalid MakeAdam timing");
+    }
     if (line=="UnholyOS: native graphics setup 0x0000000000000001")
       native_setup=true;
     if (line=="Private source maps 3F 3F 1 DONE")
@@ -162,7 +181,8 @@ static CTimings CheckResults(const fs::path &path,bool native)
   Check(private_maps==native,"Private kernel and compiler lines did not resolve");
   Check(private_stack==native,"FileRead exception named the wrong stack frames");
   Check(cached==4 && uncached==4,"Incomplete supplemental memory timings");
-  return {tables.Median(),small.Median(),large.Median(),words.Median(),heap.Median(),
+  Check(adam,"Missing MakeAdam timing");
+  return {adam,tables.Median(),small.Median(),large.Median(),words.Median(),heap.Median(),
           compiler.Median(),numbers.Median(),lines.Median()};
 }
 
@@ -173,6 +193,7 @@ try {
   else if (argc==4 && std::string_view(argv[1])=="compare") {
     auto reference=CheckResults(argv[2],false);
     auto native=CheckResults(argv[3],true);
+    std::cout<<"MakeAdam ticks, TempleOS "<<reference.adam<<", UnholyOS "<<native.adam<<'\n';
     std::cout<<"GrSetUpTables median ticks, TempleOS "<<reference.tables<<", UnholyOS "<<native.tables<<'\n';
     std::cout<<"16 FAT32 RAM cycles, 4 KiB median ticks, TempleOS "<<reference.small<<", UnholyOS "<<native.small<<'\n';
     std::cout<<"16 FAT32 RAM cycles, 64 KiB median ticks, TempleOS "<<reference.large<<", UnholyOS "<<native.large<<'\n';

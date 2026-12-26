@@ -312,20 +312,8 @@ extern "C" int64_t GrFloodFillCpp(CDC *dc, int64_t x, int64_t y,
   return res;
 }
 
-extern "C" void GrFloodFillHC();
 extern "C" {
 uintptr_t gr_flood_fill_source;
-}
-
-void GrBindFloodFillSource(CHashFun &fill)
-{
-  auto *entry = reinterpret_cast<uint8_t *>(GrFloodFillHC);
-  if (fill.exe_addr != entry) {
-    __atomic_store_n(&gr_flood_fill_source,
-                     reinterpret_cast<uintptr_t>(fill.exe_addr),
-                     __ATOMIC_RELEASE);
-    BindNativeEntry(fill,entry);
-  }
 }
 
 static int64_t GrFillCircleRows(CDC *dc, int64_t cx, int64_t cy, int64_t z,
@@ -496,17 +484,6 @@ extern "C" bool GrLinePlot(CDC *dc, int64_t x, int64_t y, int64_t z)
 
 extern "C" {
 uintptr_t gr_line_source;
-void GrLineGuestHC();
-}
-
-void GrBindLineSource(CHashFun &line)
-{
-  auto *guest = reinterpret_cast<uint8_t *>(GrLineGuestHC);
-  if (line.exe_addr != guest) {
-    __atomic_store_n(&gr_line_source, reinterpret_cast<uintptr_t>(line.exe_addr),
-                     __ATOMIC_RELEASE);
-    BindNativeEntry(line,guest);
-  }
 }
 
 static void GrLineSolidWalk(CDC *dc, int64_t x1, int64_t y1, int64_t x2,
@@ -1351,17 +1328,6 @@ extern "C" int64_t GrBlot3Cpp(CDC *dc, int64_t x1, int64_t y1, int64_t z1,
 
 extern "C" {
 uintptr_t gr_blot3_source;
-void GrBlot3GuestHC();
-}
-
-void GrBindBlot3Source(CHashFun &blot)
-{
-  auto *guest=reinterpret_cast<uint8_t *>(GrBlot3GuestHC);
-  if (blot.exe_addr!=guest) {
-    __atomic_store_n(&gr_blot3_source,reinterpret_cast<uintptr_t>(blot.exe_addr),
-                     __ATOMIC_RELEASE);
-    BindNativeEntry(blot,guest);
-  }
 }
 
 extern "C" int64_t GrBlot3GuestCpp(CDC *dc,int64_t x,int64_t y,int64_t z,CDC *img)

@@ -18,6 +18,9 @@ $(BUILD)/Adam/DolDoc/DocFileKernel.asm.o: Adam/DolDoc/DocFile.asm Kernel/KernelA
 	mkdir -p $(@D)
 	$(NASM) $(NASMFLAGS) -DDOCFILE_KERNEL -g -F dwarf -f elf64 -o $@ $<
 
+$(BUILD)/Adam/MakeAdam.asm.o: Adam/AMath.HC Adam/Training.HC Adam/AMem.HC Adam/TaskRep.HC Adam/AMathODE.HC
+$(BUILD)/Adam/MakeAdam.asm.o: $(addprefix Adam/Gr/,GrTextBase.HC GrDC.HC GrMath.HC GrBitMap.HC GrPrimatives.HC GrComposites.HC)
+$(BUILD)/Adam/MakeAdam.asm.o: $(addprefix Adam/Gr/,SpriteNew.HC GrSpritePlot.HC SpriteMesh.HC SpriteCode.HC SpriteSideBar.HC SpriteMain.HC)
 $(BUILD)/Adam/Gr/GrInitA.asm.o: Adam/Gr/GrInitA.HC
 $(BUILD)/Adam/Gr/GrInitB.asm.o: Adam/Gr/GrInitB.HC
 $(BUILD)/Adam/Gr/GrPalette.asm.o: Adam/Gr/GrPalette.HC

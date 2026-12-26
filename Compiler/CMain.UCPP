@@ -943,23 +943,30 @@ static void ExeQueue(CTask &task,CCmpCtrl &cc,const CLexHashTableContext *htc)
   QueIns(cc,*task.last_cc);
 }
 
-static CExeResult ExeBuffer(const char *src,const char *filename,int64_t flags,
-                             const CLexHashTableContext *htc,const CExeContext *context)
+static CCmpCtrl *ExeStart(const char *src,const char *filename,int64_t flags,
+                          const CExeGlblAlias *glbl_alias=nullptr)
 {
   auto *task = CurrentTask();
   // StartOS.HC declares Option before loading the kernel and compiler headers.
   // Preloading native declarations would hide the module exports it needs.
-  if ((!context || !context->glbl_alias) && !CmpAsmHashLoad(task->hash_table))
-    return {};
+  if (!glbl_alias && !CmpAsmHashLoad(task->hash_table))
+    return nullptr;
   auto *path=filename ? FileNameAbs(filename,*task) : nullptr;
   if (filename && !path)
-    return {};
+    return nullptr;
   if (!(flags&CCF_PMT))
     flags|=CCF_DONT_FREE_BUF;
-  auto *cc=CmpCtrlNew(src,flags,path);
+  return CmpCtrlNew(src,flags,path);
+}
+
+static CExeResult ExeBuffer(CCmpCtrl *cc,const CLexHashTableContext *htc,
+                             const CExeContext *context)
+{
   if (!cc)
     return {};
-  ExeQueue(*task,*cc,htc);
+  ExeQueue(*CurrentTask(),*cc,htc);
+  if (context && context->retained_code)
+    cc->opts|=OPTF_WARN_PAREN|OPTF_WARN_DUP_TYPES;
   CExeResult result{};
   result.okay=ExeCmdLineCheckedRun(*cc,result.value,&result.exception,true,context);
   result.threw=!result.okay;
@@ -975,14 +982,31 @@ static CExeResult ExeBuffer(const char *src,const char *filename,int64_t flags,
 CExeResult ExePutS(const char *src,const char *filename,int64_t flags,
                    const CLexHashTableContext *htc)
 {
-  return ExeBuffer(src,filename,flags,htc,nullptr);
+  return ExeBuffer(ExeStart(src,filename,flags),htc,nullptr);
 }
 
-CExeResult ExePutSRetained(const char *src,const char *filename,int64_t flags,
-                           CExeCode **retained_code)
+CExeResult ExeIncludeRetained(char *source,const char *filename,bool compressed,
+                              int64_t flags,CExeCode **retained_code)
 {
+  // Before RLf_DOC, KW_INCLUDE pushes FileRead's buffer over the trailing ';'.
+  // Keep the same depth, absolute name and ownership on a compiler exception.
+  auto *cc=ExeStart("\n;",filename,flags);
+  if (!cc) {
+    Free(source);
+    return {};
+  }
+  // Skip the option line. An error past EOF reports the include line in Fix.
+  LexGetChar(*cc);
+  const auto *path=cc->lex_include_stk->full_name;
+  const auto arg=reinterpret_cast<uint64_t>(path);
+  auto *name=compressed ? MStrPrintCpp("%s.Z",1,&arg) :
+                          StrNew(path,CurrentTask()->data_heap);
+  if (!LexIncludeStr(*cc,name,source,0)) {
+    CmpCtrlDelCpp(cc);
+    return {};
+  }
   CExeContext context{retained_code,nullptr};
-  return ExeBuffer(src,filename,flags,nullptr,&context);
+  return ExeBuffer(cc,nullptr,&context);
 }
 
 CExeResult ExeFile(const char *name,int64_t flags,const CExeGlblAlias *glbl_alias)
@@ -996,7 +1020,8 @@ CExeResult ExeFile(const char *name,int64_t flags,const CExeGlblAlias *glbl_alia
   if (!source)
     return {};
   CExeContext context{nullptr,glbl_alias};
-  auto result=ExeBuffer(source,name,flags|CCF_DONT_FREE_BUF,nullptr,&context);
+  auto result=ExeBuffer(ExeStart(source,name,flags|CCF_DONT_FREE_BUF,glbl_alias),
+                        nullptr,&context);
   Free(source);
   return result;
 }

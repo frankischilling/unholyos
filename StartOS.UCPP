@@ -61,11 +61,17 @@ bool StartOS()
   }
   auto *kernel_symbols = adam_task->hash_table;
   const auto old_palette = fp_set_std_palette;
+#ifdef UNHOLYOS_BOOT_TESTS
+  const auto start=GetTSC();
+#endif
   if (!MakeAdam()) {
     BootPutS("Could not load Adam sources");
     SerialPutS("UnholyOS: Could not load Adam sources\r\n");
     return false;
   }
+#ifdef UNHOLYOS_BOOT_TESTS
+  BootHexLast("UnholyOS: MakeAdam ticks ",GetTSC()-start);
+#endif
   StartOSHashInit();
   GrEnd();
   MusicSettingsRstCpp();

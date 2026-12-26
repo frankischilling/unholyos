@@ -126,10 +126,6 @@ extern "C" uint64_t DCSymmetry3SetCpp(CDC *dc, int64_t x1, int64_t y1,
                                       int64_t z3);
 extern "C" int64_t GrPeek0Cpp(CDC *dc, int64_t x, int64_t y);
 extern "C" int64_t GrBlotCpp(CDC *dc, int64_t x, int64_t y, CDC *img);
-void GrBindBitmapSource(CHashFun &blot,CHashFun &diff);
-void GrBindBlot3Source(CHashFun &blot);
-void GrBindLineSource(CHashFun &line);
-void GrBindFloodFillSource(CHashFun &fill);
 bool GrBindDCSource(CHashTable *table);
 CDC *DCNewForStartup(int64_t width,int64_t height);
 CDC *DCAliasForStartup(CDC *dc,CTask *task);

@@ -8362,7 +8362,7 @@ with `-module-reference` in place of `-reference` for AOT.
 
 The C++ and HolyC entry points in `Compiler/CMain.UCPP` share the
 option and hash context setup from `Compiler/CMain.HC::ExePutS`.
-`ExePutSRetained` also keeps the code blocks that Adam needs for
+`ExeIncludeRetained` also keeps the code blocks that Adam needs for
 startup rollback. The private `BootIndexed` helper in `Linux/BootProbe.cpp`
 calls the older parser directly for tests of allocation balance, partial
 declarations and error recovery. A missing `catch` exercises both paths.
@@ -10154,12 +10154,31 @@ report.
 `AMem.HC`, `TaskRep.HC`, and `AMathODE.HC` before calling the graphics
 startup in `Adam/Gr/MakeGr.UCPP`. The first five use the compressed names
 that `Demo/AcctExample/TOS/TOSDistro.HC` copies into its debug project.
-`AdamSourceLoad` uses the file attributes to preserve the `.Z` suffix
-in the compiler's source links. The graphics startup follows the source
-order in `Adam/Gr/MakeGr.HC` for its loaded includes. It supplies the
-graphics AOT declarations and publishes the native adapters after the
-DolDoc setup succeeds. Adam owns the JIT functions and typed symbols
-in its heaps. The shared compiler class
+`AdamSourceLoad` reads each file once. Before `RLf_DOC`, it passes the
+same bytes it checked to `Compiler/CMain.UCPP::ExeIncludeRetained`.
+The compiler sets the two warning options from `StartOS.HC` after
+inheriting the enclosing options. It pushes the buffer with
+`LexIncludeStr`, following `Compiler/Lex.HC::KW_INCLUDE`. The include has
+the absolute name and the stored `.Z` suffix. If the parser reads past
+the end of a broken include, `Fix` still points to line two of the
+enclosing command. The lexer frees the buffer on return or error.
+
+The graphics includes follow `Adam/Gr/MakeGr.HC`. Before compiling the
+next file, Adam checks each function's arguments and stack cleanup.
+It binds native entries only for files matching the build inputs in
+`Adam/MakeAdam.asm` and the graphics initializers. If the user changes
+a file on the boot drive, later HolyC calls keep the compiled body.
+The window manager uses the selected `ODEsUpdate` and `DrawStdMs`
+entries. `GrInitStart` still binds older modules that supplied no saved
+entry. An edited file must retain the ABI that native callers use.
+
+`make test-compiler-failures-adam` edits five Adam files and fifteen
+graphics files on a private DVD. It checks calls from a later include,
+the window manager callbacks, bitmap fallbacks and the edited menus.
+The test kernel reports the elapsed TSC ticks for `MakeAdam` on its
+serial log. This interval excludes the initial load of Compiler.BIN.
+
+Adam owns the JIT functions and typed symbols in its heaps. The shared compiler class
 table is chained above the kernel export table, preserving the raw
 exports needed by module relocations. The idle task and new child tasks
 inherit the published namespace. If an include is absent or compilation

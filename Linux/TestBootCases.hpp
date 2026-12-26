@@ -1005,9 +1005,37 @@ static void TestWindowSetupFailure(const char *qemu, const fs::path &dir,
                "desktop startup\n";
 }
 
-static void TestEditedGraphicsLists(const char *qemu,const fs::path &dir,
-                                    Bytes image,uint64_t adam_dir,CCompilerFailureDVD &dvd)
+static void TestEditedAdamSources(const char *qemu,const fs::path &dir,
+                                  Bytes image,uint64_t adam_dir,CCompilerFailureDVD &dvd)
 {
+  struct CSourceEdit {
+    const char *file,*name;
+    std::string_view from,to;
+  };
+  static constexpr CSourceEdit sources[]{
+    {"AMath.HC","DistSqrI64","dx*dx+dy*dy","dx*dx-dy*dy"},
+    {"Training.HC","KeyMapKeyMStrPrint","i+=5;","i+=6;"},
+    {"AMem.HC","TaskMemAlloced","return res;","return 909;"},
+    {"TaskRep.HC","TaskRep","CPU%02X","CPU%03X"},
+    {"AMathODE.HC","ODEsUpdate","ode_alloced_factor=0.75","ode_alloced_factor=0.67"}
+  };
+  for (const auto &edit:sources) {
+    const auto entry=FindRedSeaEntry(image,adam_dir,edit.file);
+    const auto size=ReadLE(image,entry+48,8);
+    const auto begin=image.begin()+ReadLE(image,entry+40,8)*512;
+    const auto end=begin+size;
+    const auto at=std::search(begin,end,edit.from.begin(),edit.from.end());
+    Check(at!=end && edit.from.size()==edit.to.size(),"Missing Adam edit site");
+    std::copy(edit.to.begin(),edit.to.end(),at);
+    if (edit.file=="TaskRep.HC"sv) {
+      // A later file must call the user's code even when the ABI is unchanged.
+      constexpr std::string_view calls=
+          "\nI64 edit_math=DistSqrI64(0,0,5,3),edit_mem=TaskMemAlloced;\n";
+      Check(size+calls.size()<=CeilDiv(size,512)*512,"TaskRep test exceeds its extent");
+      std::copy(calls.begin(),calls.end(),end);
+      WriteLE(image,entry+48,size+calls.size(),8);
+    }
+  }
   struct CEdit {
     const char *file,*list,*init,*other;
     std::string_view original,edited;
@@ -1018,6 +1046,23 @@ static void TestEditedGraphicsLists(const char *qemu,const fs::path &dir,
     {"SpriteEd.HC","ST_SPRITE_ED_MENU","GrInit3","SpriteTransform",
       "Select/Unselect All","SELECT/unselect all"}};
   const auto gr=FindRedSeaEntry(image,adam_dir,"Gr");
+  // Change the last byte, including files with a partial final machine word.
+  static constexpr struct {
+    const char *file,*name;
+  } graphics[]{
+    {"GrTextBase.HC","TextPrint"},{"GrDC.HC","Mat4x4MulXYZ"},
+    {"GrMath.HC","Line"},{"GrBitMap.HC","GrBlot"},
+    {"GrPrimatives.HC","GrBlot3"},{"GrComposites.HC","DrawStdMs"},
+    {"SpriteNew.HC","SpriteSize"},{"GrSpritePlot.HC","Sprite3"},
+    {"SpriteMesh.HC","MeshSave"},{"SpriteCode.HC","Code2Sprite"},
+    {"SpriteSideBar.HC","SpriteSideBarPickNew"},{"SpriteMain.HC","SMLine"}
+  };
+  for (const auto &edit:graphics) {
+    const auto entry=FindRedSeaEntry(image,ReadLE(image,gr+40,8),edit.file);
+    const auto end=ReadLE(image,entry+40,8)*512+ReadLE(image,entry+48,8);
+    Check(image.at(end-1)=='\n',"Missing newline in Adam graphics source");
+    image[end-1]=' ';
+  }
   for (const auto &edit:edits) {
     const auto entry=FindRedSeaEntry(image,ReadLE(image,gr+40,8),edit.file);
     const auto begin=image.begin()+ReadLE(image,entry+40,8)*512;
@@ -1033,7 +1078,7 @@ static void TestEditedGraphicsLists(const char *qemu,const fs::path &dir,
   vm.Hmp("stop");
   CacheBootRAM(vm,dir);
   const auto table=ReadPhysical<4>(vm,ReadPhysical<1>(vm,0x100300+offsetof(CTask,hash_table))[0]);
-  Check(table[1]==1023 && table[3],"Missing Adam table after graphics edits");
+  Check(table[1]==1023 && table[3],"Missing Adam table after source edits");
   auto find=[&](std::string_view name,uint32_t kind) {
     auto address=ReadPhysical<1>(vm,table[3]+8*(BootSymbolHash(name)&table[1]))[0];
     for (size_t i=0;address && i<1024;++i) {
@@ -1044,19 +1089,45 @@ static void TestEditedGraphicsLists(const char *qemu,const fs::path &dir,
     }
     throw std::runtime_error("Missing edited Adam symbol "+std::string(name));
   };
+  auto check_body=[&](const char *name) {
+    const auto fun=ReadPhysical<20>(vm,find(name,HTT_FUN));
+    Check(fun[5] && fun[19] && fun[19]==ReadPhysical<1>(vm,fun[5]+8,'w')[0],
+          ("Native binding replaced edited "+std::string(name)).c_str());
+    return fun[19];
+  };
+  const auto symbols=ReadBootSymbols(vm);
+  for (const auto &edit:sources) {
+    const auto entry=check_body(edit.name);
+    if (edit.name=="ODEsUpdate"sv)
+      Check(ReadPhysical<1>(vm,symbols.exports.at("ode_update"))[0]==entry,
+            "The window manager skipped the edited ODE solver");
+  }
+  auto value=[&](const char *name) {
+    const auto data=ReadPhysical<1>(vm,find(name,HTT_GLBL_VAR)+offsetof(CHashGlblVar,data_addr));
+    return ReadPhysical<1>(vm,data[0])[0];
+  };
+  Check(value("edit_math")==16 && value("edit_mem")==909,
+        "A later Adam include did not call both edited functions");
+  for (const auto &edit:graphics)
+    check_body(edit.name);
+  Check(check_body("DrawStdMs")==
+            ReadPhysical<1>(vm,symbols.exports.at("gr")+offsetof(CGrGlbls,fp_draw_ms))[0] &&
+        check_body("GrBlot")==ReadPhysical<1>(vm,symbols.exports.at("gr_blot_source"))[0] &&
+        check_body("GrBlot3")==ReadPhysical<1>(vm,symbols.exports.at("gr_blot3_source"))[0],
+        "Native graphics callbacks lost an edited HolyC body");
+  for (const auto *name:{"GrPlot0","GrRect3","GRScrnCaptureRead","Sprite2Code",
+                         "GrLine","GrFloodFill","DCDiff"})
+    check_body(name);
   for (const auto &edit:edits) {
     const auto def=ReadPhysical<11>(vm,find(edit.list,HTT_DEFINE_STR));
     const auto literal=ReadPhysical<1>(vm,def[9])[0];
     Check(def[8]!=literal && ReadGuestName(vm,def[8])==edit.edited &&
               ReadGuestName(vm,literal)==edit.edited,"Edited graphics list did not run");
-    for (const char *name:{edit.init,edit.other}) {
-      const auto fun=ReadPhysical<20>(vm,find(name,HTT_FUN));
-      Check(fun[5] && fun[19] && fun[19]==ReadPhysical<1>(vm,fun[5]+8,'w')[0],
-            ("Native binding replaced edited "+std::string(name)).c_str());
-    }
+    check_body(edit.init);
+    check_body(edit.other);
   }
   vm.Quit();
-  std::cout<<"Edited graphics lists and their HolyC routines survived Adam startup\n";
+  std::cout<<"Adam kept edited math, training, memory, task, ODE and graphics sources\n";
 }
 
 static void TestCompilerFailures(const char *qemu, const fs::path &iso,
@@ -1120,7 +1191,7 @@ static void TestCompilerFailures(const char *qemu, const fs::path &iso,
     CCompilerFailureDVD dvd(dir, original);
     if (group.empty() || group == "adam") {
       TestWindowSetupFailure(qemu, dir, original, adam_dir, dvd);
-      TestEditedGraphicsLists(qemu,dir,original,adam_dir,dvd);
+      TestEditedAdamSources(qemu,dir,original,adam_dir,dvd);
     }
     for (const auto &test : cases) {
       if (!group.empty() && test.group != group)

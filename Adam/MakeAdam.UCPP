@@ -9,6 +9,13 @@
 
 CExeCode *adam_source_code;
 
+extern "C" {
+extern const uint8_t adam_math_source[],adam_training_source[],adam_mem_source[],
+                     adam_tasks_source[],adam_ode_source[];
+extern const size_t adam_math_size,adam_training_size,adam_mem_size,
+                    adam_tasks_size,adam_ode_size;
+}
+
 // These tables are private until all startup declarations succeed. Release
 // generated functions before their metadata; borrowed native entry points
 // and internal opcodes are not allocations of the source namespace.
@@ -35,6 +42,25 @@ static void AdamSourceDel(CHashTable *table, CHashTable *kernel)
   }
 }
 
+static bool AdamSourceMatch(const CAdamSourceVersion &version,const uint8_t *source,
+                            size_t size)
+{
+  if (size!=version.size)
+    return false;
+  size_t i=0;
+  for (;size-i>=sizeof(uint64_t);i+=sizeof(uint64_t)) {
+    uint64_t left,right;
+    __builtin_memcpy(&left,version.bytes+i,sizeof(left));
+    __builtin_memcpy(&right,source+i,sizeof(right));
+    if (left!=right)
+      return false;
+  }
+  for (;i<size;i++)
+    if (source[i]!=version.bytes[i])
+      return false;
+  return true;
+}
+
 bool AdamSourceLoad(const char *file,CExeCode **retained_code,int64_t flags,
                     CAdamSourceVersion *version)
 {
@@ -48,26 +74,14 @@ bool AdamSourceLoad(const char *file,CExeCode **retained_code,int64_t flags,
   if (!source)
     return false;
   if (version) {
-    version->matched=size==version->size;
-    for (size_t i=0;version->matched && i<size;i++)
-      if (source[i]!=version->bytes[i])
-        version->matched=false;
+    version->matched=AdamSourceMatch(*version,source,size);
     if (version->matched)
       flags|=version->matched_flags;
   }
-  Free(source);
   // MakeAdam.HC includes the basename. Lex defaults it to HC.Z on the
   // distribution, and the key map displays that name in the source link.
-  const char *suffix=attr&RS_ATTR_COMPRESSED ? ".Z" : "";
-  const uint64_t name[]{reinterpret_cast<uintptr_t>(file),
-                        reinterpret_cast<uintptr_t>(suffix)};
-  auto *program=MStrPrintCpp(
-      "#exe {Option(OPTf_WARN_PAREN,ON);Option(OPTf_WARN_DUP_TYPES,ON);}\n"
-      "#include \"%s%s\";",2,name);
-  if (!program)
-    return false;
-  auto result=ExePutSRetained(program,file,flags,retained_code);
-  Free(program);
+  auto result=ExeIncludeRetained(reinterpret_cast<char *>(source),file,
+                                 attr&RS_ATTR_COMPRESSED,flags,retained_code);
   return result.okay && !result.exception;
 }
 
@@ -158,8 +172,9 @@ bool MakeAdam()
   task->cur_dir=StrNew("/Adam",data_heap);
   if (!task->cur_dir || !AdamExterns(table,exts_source,&retained_code))
     return fail(exts_source);
-  if (!AdamSourceLoad(math_source,&retained_code) ||
-      !AdamStageSources(table, math, adam_math_adapters))
+  CAdamSourceVersion math_file{adam_math_source,adam_math_size};
+  if (!AdamSourceLoad(math_source,&retained_code,0,&math_file) ||
+      !AdamStageSources(table,math,adam_math_adapters,math_file.matched))
     return fail(math_source);
   constexpr const char *training_source = "/Adam/Training.HC";
   static constexpr CAdamKernelSource training_functions[]{
@@ -172,25 +187,31 @@ bool MakeAdam()
       {"KeyMapFamily", 4},
       {"KeyMap", 1},
       {"TipOfDay", 1}};
-  if (!AdamSourceLoad(training_source,&retained_code) ||
-      !AdamStageKernelSources(table, training, training_functions))
+  CAdamSourceVersion training_file{adam_training_source,adam_training_size};
+  if (!AdamSourceLoad(training_source,&retained_code,0,&training_file) ||
+      !AdamStageKernelSources(table,training,training_functions,training_file.matched))
     return fail(training_source);
   constexpr const char *mem_source = "/Adam/AMem.HC";
-  if (!AdamSourceLoad(mem_source,&retained_code) ||
-      !AdamStageSources(table, mem, adam_mem_adapters))
+  CAdamSourceVersion mem_file{adam_mem_source,adam_mem_size};
+  if (!AdamSourceLoad(mem_source,&retained_code,0,&mem_file) ||
+      !AdamStageSources(table,mem,adam_mem_adapters,mem_file.matched))
     return fail(mem_source);
   constexpr const char *task_source = "/Adam/TaskRep.HC";
-  if (!AdamSourceLoad(task_source,&retained_code) ||
-      !AdamStageSources(table, tasks, adam_task_adapters))
+  CAdamSourceVersion task_file{adam_tasks_source,adam_tasks_size};
+  if (!AdamSourceLoad(task_source,&retained_code,0,&task_file) ||
+      !AdamStageSources(table,tasks,adam_task_adapters,task_file.matched))
     return fail(task_source);
   constexpr const char *ode_source = "/Adam/AMathODE.HC";
-  if (!AdamSourceLoad(ode_source,&retained_code) ||
-      !AdamStageSources(table, ode, adam_ode_adapters))
+  CAdamSourceVersion ode_file{adam_ode_source,adam_ode_size};
+  if (!AdamSourceLoad(ode_source,&retained_code,0,&ode_file) ||
+      !AdamStageSources(table,ode,adam_ode_adapters,ode_file.matched))
     return fail(ode_source);
 
+  auto *solver=reinterpret_cast<CHashFun *>(
+      HashSingleTableFind("ODEsUpdate",table,HTT_FUN));
   auto *factor = reinterpret_cast<CHashGlblVar *>(
       HashSingleTableFind("ode_alloced_factor", table, HTT_GLBL_VAR));
-  if (!factor || !factor->var_class || !factor->data_addr ||
+  if (!solver || !solver->exe_addr || !factor || !factor->var_class || !factor->data_addr ||
       factor->size != int64_t(sizeof(COdeF64)) ||
       ClassRawType(*factor->var_class) != RT_F64)
     return fail(ode_source);
@@ -211,7 +232,7 @@ bool MakeAdam()
   Free(old_dir);
   CdCpp("..",false);
   // Publish the solver and the original HolyC budget together after startup.
-  ode_update = reinterpret_cast<uintptr_t>(ODEsUpdateHC);
+  ode_update = reinterpret_cast<uintptr_t>(solver->exe_addr);
   ode_alloced_factor_ptr = reinterpret_cast<COdeF64 *>(factor->data_addr);
 
   adam_source_code = retained_code;

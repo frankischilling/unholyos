@@ -44,7 +44,7 @@ struct CAdamAdapter
 template <size_t Count>
 static bool AdamStageSources(CHashTable *table,
                              CAdamSourceBinding (&bindings)[Count],
-                             const CAdamAdapter (&adapters)[Count])
+                             const CAdamAdapter (&adapters)[Count],bool native=true)
 {
   CHashFun *functions[Count];
   for (size_t i = 0; i < Count; i++) {
@@ -60,6 +60,7 @@ static bool AdamStageSources(CHashTable *table,
       return false;
     functions[i] = fun;
   }
+  // Edited functions also supply the original entry for native graphics calls.
   for (size_t i = 0; i < Count; i++) {
     auto *fun = functions[i];
     const auto &a = adapters[i];
@@ -69,7 +70,8 @@ static bool AdamStageSources(CHashTable *table,
     if (a.source)
       __atomic_store_n(a.source, reinterpret_cast<uintptr_t>(fun->exe_addr),
                        __ATOMIC_RELEASE);
-    BindNativeEntry(*fun,reinterpret_cast<uint8_t *>(a.entry));
+    if (native)
+      BindNativeEntry(*fun,reinterpret_cast<uint8_t *>(a.entry));
   }
   return true;
 }
@@ -86,7 +88,7 @@ struct CAdamKernelSource
 template <size_t Count>
 static bool AdamStageKernelSources(CHashTable *table,
                                    CAdamSourceBinding (&bindings)[Count],
-                                   const CAdamKernelSource (&sources)[Count])
+                                   const CAdamKernelSource (&sources)[Count],bool native=true)
 {
   CAdamAdapter adapters[Count];
   for (size_t i = 0; i < Count; i++) {
@@ -97,7 +99,7 @@ static bool AdamStageKernelSources(CHashTable *table,
     adapters[i] = {source.name, source.arg_cnt, entry, nullptr,
                    source.variadic};
   }
-  return AdamStageSources(table, bindings, adapters);
+  return AdamStageSources(table,bindings,adapters,native);
 }
 
 template <size_t Count>
