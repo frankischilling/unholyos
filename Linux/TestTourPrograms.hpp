@@ -487,7 +487,9 @@ inline void CCharacterGraphicsTest::RunTourSource()
     }
     return false;
   },"The terminal did not regain its BootHD choices after the editor closed");
-  key("ctrl-f1");
+  // Give the terminal time to post its suffix before the key-up reaches
+  // Tour6.IN. ACQueueProbe covers both orders on the input filter.
+  key("ctrl-f1",200ms,230ms);
   wait_text("restart the AutoComplete");
   wait_text("T:/Demo>BootHDIns");
   snapshot("tour-source-completed");

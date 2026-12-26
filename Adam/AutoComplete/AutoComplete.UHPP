@@ -1,11 +1,6 @@
 #pragma once
 
-#include <stdint.h>
-
-struct CTask;
-struct CDoc;
-struct CDocEntryBase;
-struct CHashAC;
+#include "../../Kernel/KernelC.UHPP"
 
 constexpr char AC_STANDBY[] = "::/Doc/StandBy.DD.Z";
 
@@ -14,8 +9,12 @@ constexpr uint8_t ACDUpper(uint8_t ch)
   return ch>='a' && ch<='z' ? ch-'a'+'A' : ch;
 }
 
+[[gnu::always_inline]] inline bool ACWordChar(uint8_t ch)
+{
+  return char_bmp_alpha_numeric[ch/32]&(1u<<(ch%32));
+}
+
 void ACDInit();
-bool ACWordChar(uint8_t ch);
 extern "C" CHashAC *ACHashAddCpp(const char *word);
 extern "C" void ACSingleFileAddCpp(uint8_t *buf);
 extern "C" void ACMainFileLstTraverseCpp(const char *mask);

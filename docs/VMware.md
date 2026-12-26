@@ -104,6 +104,16 @@ compares every byte and deletes it. The comparator reports the median
 of nine samples each for 4 KiB and 64 KiB. These timings exclude
 formatting and data generation. They cover RAM storage only.
 
+The AutoComplete probes check a damaged source archive, two failed
+dictionary loads, the cursor bit in the character map and the order
+of text from nested input filters. The comparator expects
+`AC scan errors FFFF F DONE` and `AC queue 3F DONE`.
+[ACScanTime.HC](../Linux/Fixtures/ACScanTime.HC) times nine scans of
+65,536 words on a RAM disk. Each scan includes the directory lookup,
+file read and additions to an empty table. After each sample the probe
+checks the 2,051 spellings, bucket order, hits and use counts against
+the original DVD's digest, `8D5EB8099C9CF2B3`.
+
 The graphics probe checks the six screen contexts, palette hook, pen
 bitmaps and padding, circle spans, glyph masks, color and zoom tables.
 The comparator requires the UnholyOS test kernel to report native setup.

@@ -595,6 +595,13 @@ the title at that point. The probe also follows a numbered `DN:` link
 through `Adam/DolDoc/DocEd.HC`. `ACInit` checks the device before replacing
 the table, while `ACDWordsLoad` resets the count before the file read.
 
+[ACScanErrors.HC](../Linux/Fixtures/ACScanErrors.HC) checks the cursor
+bit in the writable character map, an unreadable file between two
+sources and errors in both dictionary archives. The source scan stops
+at the first bad file. The two dictionary errors reach the caller on
+opposite sides of the table replacement. The probe clears the busy bit
+after each failed reload and restores the original dictionary.
+
 - HolyC can call all six functions in Terry A. Davis's `Adam/ADbg.HC`.
   [ADbg.asm](../Adam/ADbg.asm) adapts the HolyC stack arguments for
   [ADbg.UCPP](../Adam/ADbg.UCPP). `FunRep` and direct calls to

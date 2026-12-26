@@ -68,7 +68,8 @@ test-vmware-snd: $(BUILD)/Linux/TestVMwareSnd
 	$< compare "$(VMWARE_DIR)/TempleOS-Snd/serial.log" "$(VMWARE_DIR)/UnholyOS-Snd/serial.log"
 
 VMWARE_DOC_PROBES := DirectoryPathErrorProbe DocEmptyMacroProbe DocLoadStateProbe FileErrorStateProbe
-VMWARE_DOC_PROBES += RamDiskLifetime Fat32RAM RAMWriteRetry Fat32Time MediaReadErrors DictionaryErrors KCfgNative
+VMWARE_DOC_PROBES += RamDiskLifetime Fat32RAM RAMWriteRetry Fat32Time ACScanErrors ACScanTime
+VMWARE_DOC_PROBES += ACQueueProbe MediaReadErrors DictionaryErrors KCfgNative
 VMWARE_DOC_PROBES += GrInitTablesProbe GrInitReentry
 VMWARE_DOC_FILES := $(addsuffix .HC,$(addprefix Linux/Fixtures/,$(VMWARE_DOC_PROBES) GrInitTime GodDictSetup GodDictProbe RezipProbe))
 VMWARE_DICT := Home/Supplemental/Sup1Words/GodDict.HC
