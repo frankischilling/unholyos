@@ -512,8 +512,8 @@ CBlkResult ATAWriteBytes(CBlkDev &bd,const uint8_t *buf,uint64_t pos,size_t byte
                          bool count_writes);
 bool ATAPIPreventRemoval(CBlkDev &bd, bool prevent);
 bool ATAPIReadCapacity(CBlkDev &bd);
-bool ATAPIReadBlks2(CBlkDev &bd, uint8_t *buf, uint32_t lba,
-                    uint32_t count);
+bool ATAPIReadBlks2(CBlkDev &bd,uint8_t *buf,uint32_t lba,
+                    uint32_t count,bool lock=false);
 bool ATARBlks(CDrv &dv,uint8_t *buf,uint64_t blk,uint64_t cnt);
 bool ATAWBlks(CDrv &dv,uint8_t *buf,int64_t blk,int64_t cnt);
 extern "C" bool BootDVDProbe(CBlkDev &bd);

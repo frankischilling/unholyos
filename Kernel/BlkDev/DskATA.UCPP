@@ -1014,33 +1014,11 @@ static bool ATAPIReadBlksOnce(CBlkDev &bd, uint8_t *buf, uint32_t lba,
              ATAGetRes(bd,deadline,buf,bytes);
 }
 
-extern "C" bool ATAPIReadBlks2Cpp(CBlkDev &bd,uint64_t timeout,uint8_t *buf,
-                                  uint64_t native_blk,int64_t cnt,uint8_t lock)
+static bool ATAPIReadPacket(CBlkDev &bd,uint8_t *buf,uint32_t lba,uint32_t count,
+                            uint64_t deadline,bool raw)
 {
-  if (cnt<=0 || cnt>UINT32_MAX || native_blk>UINT32_MAX-uint64_t(cnt-1) || !buf)
-    return false;
-  bool unlock=lock && BlkDevLockCpp(&bd);
-  bool res;
-  if (EFIDvd(bd) || (BootAHCI() && AHCIDVDMatches(bd)))
-    res=ATAPIReadBlks2(bd,buf,native_blk,cnt);
-  else {
-    CATAChannelLock channel(bd);
-    res=ATAPIReadBlksOnce(bd,buf,native_blk,cnt,ATATimeout(timeout),true);
-    if (res)
-      __atomic_add_fetch(&blkdev.read_cnt,uint64_t(cnt)*bd.blk_size/BLK_SIZE,__ATOMIC_RELAXED);
-  }
-  if (unlock)
-    BlkDevUnlockCpp(&bd,false);
-  return res;
-}
-
-bool ATAPIReadBlks2(CBlkDev &bd, uint8_t *buf, uint32_t lba,
-                    uint32_t count)
-{
-  if (!count || uint64_t{lba} + count - 1 > UINT32_MAX)
-    return false;
   if (EFIDvd(bd)) {
-    if (!buf || uint64_t(lba)+count>sys_efi.bytes/DVD_BLK_SIZE)
+    if (uint64_t(lba)+count>sys_efi.bytes/DVD_BLK_SIZE)
       return false;
     MemCpy(buf,reinterpret_cast<const void *>(sys_efi.dvd+uint64_t(lba)*DVD_BLK_SIZE),
            uint64_t(count)*DVD_BLK_SIZE);
@@ -1050,8 +1028,6 @@ bool ATAPIReadBlks2(CBlkDev &bd, uint8_t *buf, uint32_t lba,
   }
   CATAChannelLock lock(bd);
   if (BootAHCI() && AHCIDVDMatches(bd)) {
-    if (!buf)
-      return false;
     while (count) {
       constexpr unsigned batch=AHCI_PACKET_BYTES/DVD_BLK_SIZE;
       unsigned n=count<batch?count:batch;
@@ -1065,17 +1041,44 @@ bool ATAPIReadBlks2(CBlkDev &bd, uint8_t *buf, uint32_t lba,
     }
     return true;
   }
-  bool okay=ATAPIReadRetry(count,[&](uint64_t ms) {
-    if (ATAPIReadBlksOnce(bd,buf,lba,count,ms?ATADeadline(ms):UINT64_MAX))
-      return true;
-    // Packet devices can accept a command with the ready bit clear.
-    ATARecoverPIO(bd,0);
+  if (!ATAPIReadBlksOnce(bd,buf,lba,count,deadline,raw)) {
+    if (!raw)
+      ATARecoverPIO(bd,0);
     return false;
+  }
+  __atomic_add_fetch(&blkdev.read_cnt,uint64_t(count)*bd.blk_size/BLK_SIZE,
+                     __ATOMIC_RELAXED);
+  return true;
+}
+
+static bool ATAPIReadAttempt(CBlkDev &bd,uint8_t *buf,uint32_t lba,uint32_t count,
+                             uint64_t deadline,bool lock,bool raw)
+{
+  bool unlock=lock && BlkDevLockCpp(&bd);
+  bool res=ATAPIReadPacket(bd,buf,lba,count,deadline,raw);
+  if (unlock)
+    BlkDevUnlockCpp(&bd,false);
+  return res;
+}
+
+extern "C" bool ATAPIReadBlks2Cpp(CBlkDev &bd,uint64_t timeout,uint8_t *buf,
+                                  uint64_t native_blk,int64_t cnt,uint8_t lock)
+{
+  if (cnt<=0 || cnt>UINT32_MAX || native_blk>UINT32_MAX-uint64_t(cnt-1) || !buf)
+    return false;
+  return ATAPIReadAttempt(bd,buf,native_blk,cnt,ATATimeout(timeout),lock,true);
+}
+
+bool ATAPIReadBlks2(CBlkDev &bd,uint8_t *buf,uint32_t lba,uint32_t count,bool lock)
+{
+  if (!buf || !count || uint64_t(lba)+count-1>UINT32_MAX)
+    return false;
+  if (EFIDvd(bd) || (BootAHCI() && AHCIDVDMatches(bd)))
+    return ATAPIReadAttempt(bd,buf,lba,count,UINT64_MAX,lock,false);
+  // DskATA.HC takes the device lock for one IDE command at a time.
+  return ATAPIReadRetry(count,[&](uint64_t ms) {
+    return ATAPIReadAttempt(bd,buf,lba,count,ms?ATADeadline(ms):UINT64_MAX,lock,false);
   });
-  if (okay)
-    __atomic_add_fetch(&blkdev.read_cnt,uint64_t(count)*bd.blk_size/BLK_SIZE,
-                       __ATOMIC_RELAXED);
-  return okay;
 }
 
 struct CATAPIRead
@@ -1097,62 +1100,79 @@ static constexpr CATAPIRead ATAPIReadRange(uint64_t blk,uint64_t end,uint64_t ma
 static_assert(ATAPIReadRange(117,512,7).sectors==6);
 static_assert(ATAPIReadRange(511,512,8).sectors==3);
 
-static bool ATAPIReadBlks(CDrv &dv,uint8_t *buf,uint64_t blk,uint64_t cnt,
-                          CATAPIRead range,uint8_t *dvd_buf)
+// ATAPIReadBlks selects the controller from bd and the volume and cache
+// key from its first drive. A caller can pass a copy of the device record.
+static bool ATAPIReadBlks(CBlkDev &bd,CDrv &dv,uint8_t *buf,uint64_t blk,
+                          uint64_t cnt,uint8_t *dvd_buf)
 {
+  const bool direct=dvd_buf!=nullptr;
   constexpr uint64_t spc=DVD_BLK_SIZE/BLK_SIZE;
-  auto &bd=*dv.bd;
-  const auto [blk2,n]=range;
-  if (blk2/spc>UINT32_MAX || !ATAPIReadBlks2(bd,dvd_buf,blk2/spc,n))
-    return false;
-  if (bd.flags&BDF_READ_CACHE)
-    DskCacheAddCpp(&dv,dvd_buf,blk2,n*spc);
-  MemCpy(buf,dvd_buf+(blk-blk2)*BLK_SIZE,cnt*BLK_SIZE);
-  return true;
-}
-
-// BlkRead has already consumed the cached prefix and suffix. Each remaining
-// batch gets its own read, even where two DVD windows overlap.
-bool ATARBlks(CDrv &dv,uint8_t *buf,uint64_t blk,uint64_t cnt)
-{
-  auto &bd=*dv.bd;
-  if (bd.type==BDT_ATA)
-    return ATAReadBytes(bd,buf,blk*BLK_SIZE,cnt*BLK_SIZE);
   const uint64_t max_reads=bd.max_reads;
   const uint64_t end=uint64_t(dv.drv_offset)+dv.size;
-  if (!max_reads || max_reads>0x800*4 || bd.blk_size!=DVD_BLK_SIZE ||
-      bd.max_blk<0 || end>uint64_t(bd.max_blk)+1 || blk>=end || cnt>end-blk)
+  if (bd.type!=BDT_ATAPI || bd.blk_size!=DVD_BLK_SIZE || !buf ||
+      (!direct && (!max_reads || max_reads>0x800*4)) ||
+      !dv.bd || dv.bd->max_blk<0 || end>uint64_t(dv.bd->max_blk)+1 ||
+      blk>=end || cnt>end-blk)
     return false;
-  // Later batches can only get shorter as the end of the volume approaches.
   auto range=ATAPIReadRange(blk,end,max_reads);
-  auto *dvd_buf=MAlloc(range.sectors*DVD_BLK_SIZE,CurrentTask()->data_heap);
-  if (!dvd_buf)
-    return false;
+  // Only ATARBlks splits at max_reads. A direct call can use the entire
+  // window. Keep batching if the caller would read beyond the buffer.
+  uint64_t batch=max_reads;
+  if (direct) {
+    if (!BlkDevLockTarget(&bd))
+      return false;
+    const uint64_t available=range.sectors*spc-(blk-range.first);
+    if (cnt<=available)
+      batch=cnt;
+    else if (!batch)
+      return false;
+  } else {
+    // Later batches can only get shorter as the volume end approaches.
+    dvd_buf=MAlloc(range.sectors*DVD_BLK_SIZE,CurrentTask()->data_heap);
+    if (!dvd_buf)
+      return false;
+  }
   while (cnt) {
-    const uint64_t n=cnt>max_reads?max_reads:cnt;
-    if (!ATAPIReadBlks(dv,buf,blk,n,range,dvd_buf))
+    const auto [blk2,n]=range;
+    const uint64_t count=cnt>batch?batch:cnt;
+    if (blk2/spc>UINT32_MAX || n>UINT32_MAX || !ATAPIReadBlks2(bd,dvd_buf,blk2/spc,n,direct))
       break;
-    buf+=n*BLK_SIZE;
-    blk+=n;
-    cnt-=n;
+    if (bd.flags&BDF_READ_CACHE)
+      DskCacheAddCpp(&dv,dvd_buf,blk2,n*spc);
+    MemCpy(buf,dvd_buf+(blk-blk2)*BLK_SIZE,count*BLK_SIZE);
+    buf+=count*BLK_SIZE;
+    blk+=count;
+    cnt-=count;
     if (cnt)
       range=ATAPIReadRange(blk,end,max_reads);
   }
-  Free(dvd_buf);
+  if (!direct)
+    Free(dvd_buf);
   return !cnt;
 }
 
 extern "C" void ATAPIReadBlksCpp(CBlkDev &bd,uint8_t *buf,int64_t blk,int64_t cnt)
 {
   auto *dv=Let2DrvCpp(bd.first_drv_let,true);
-  if (cnt<=0)
-    return;
-  bool unlock=BlkDevLockCpp(&bd);
-  bool okay=dv->bd==&bd && bd.type==BDT_ATAPI && ATARBlks(*dv,buf,blk,cnt);
-  if (unlock)
-    BlkDevUnlockCpp(&bd,false);
+  // DskATA.HC allocates before checking cnt or clipping to the volume.
+  // Round up for a final partial sector when max_reads is odd.
+  const uint64_t spc=uint64_t(bd.blk_size)/BLK_SIZE;
+  const uint64_t l2=(uint64_t(bd.max_reads)+spc)*2;
+  const uint64_t size=(l2*BLK_SIZE+DVD_BLK_SIZE-1)&~uint64_t(DVD_BLK_SIZE-1);
+  auto *dvd_buf=MAllocOrThrowCpp(size);
+  bool okay=cnt<=0 || ATAPIReadBlks(bd,*dv,buf,blk,cnt,dvd_buf);
+  Free(dvd_buf);
   if (!okay)
     RaiseHolyC(0x7665446B6C42); // BlkDev
+}
+
+// BlkRead already owns the drive and has consumed the cached prefix and suffix.
+bool ATARBlks(CDrv &dv,uint8_t *buf,uint64_t blk,uint64_t cnt)
+{
+  auto &bd=*dv.bd;
+  if (bd.type==BDT_ATA)
+    return ATAReadBytes(bd,buf,blk*BLK_SIZE,cnt*BLK_SIZE);
+  return !cnt || ATAPIReadBlks(bd,dv,buf,blk,cnt,nullptr);
 }
 
 extern "C" bool ATARBlksCpp(CDrv &dv,uint8_t *buf,int64_t blk,int64_t cnt)

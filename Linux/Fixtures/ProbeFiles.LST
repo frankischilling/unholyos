@@ -77,6 +77,8 @@ DVDReadAheadProbe
 RedSeaCacheProbe
 DiskUnlockProbe
 DiskCacheKeys
+DVDWindow
+DVDWindowErrors
 StorageLifecycleProbe
 DirectoryLockProbe
 WholeFileReadProbe

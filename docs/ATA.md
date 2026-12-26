@@ -167,16 +167,34 @@ Overlapping batches count separately in `blkdev.read_cnt`. When caching
 is enabled, the driver caches each full read, then `BlkRead` puts the
 requested blocks at the newest end of the list.
 
-The C++ driver reuses one buffer sized for the first read. It counts
-whole sectors when allocating, including when HolyC sets an odd batch
-limit. After the last failed attempt it returns false and leaves that
-batch out of the cache. The reference copies the final buffer even if
-the last attempt fails.
+The internal `BlkRead` path reuses one buffer sized for the first read.
+A HolyC call to `ATAPIReadBlks` reserves the full window before it
+checks the count or clips the read to the volume. A request for zero
+blocks can therefore raise `OutMem`. With `max_reads=4`, a direct
+nine-block request at block 64 reads blocks 60 through 75 once.
+`ATARBlks` splits the same request into four, four and one, which
+costs three overlapping reads of 16 blocks each.
+
+The device argument supplies the controller, lock forwarding and
+read-cache flag. Its first drive supplies the end of the volume and
+the cache key. Each IDE attempt releases a lock it acquired before
+the next retry or cache update. A caller that already holds the lock
+keeps it.
+
+Three bounds differ from the reference. UnholyOS reserves whole
+sectors even for odd batch limits. It splits a direct request if
+copying the requested bytes would overrun the window. If the final
+attempt fails, it leaves that batch out of the cache and reports
+failure. TempleOS copies the last buffer regardless of the result.
 
 `make test-disk-cache` runs `DVDReadAheadProbe.HC` on one and four CPUs.
 With a limit of eight blocks, one miss in the middle reads 24 blocks,
 one at the end reads 12 and a 19-block request reads 72. The probe
 also checks the first read across the RedSea partition boundary.
+`DVDWindow.HC` compares direct and split reads, including a forwarded
+device and an empty batch limit. `DVDWindowErrors.HC` requests a
+window larger than the 512 MiB guest and checks the exception, read
+counter, destination and lock for counts of -1, 0 and 1.
 
 `make test-dvd-volume-descriptor` rejects a malformed descriptor,
 restores the boot DVD, ejects it and checks the empty drive before

@@ -5301,9 +5301,13 @@ provides the command, status and register constants from `KernelA.HH`.
 * `ATAPIReadBlks2` takes a native sector number, count, absolute
   deadline and optional device lock. The IDE entry makes one read
   attempt. `ATAPIReadBlks` reads a window around a 512-byte block
-  range. `ATARBlks` splits larger requests at `max_reads` and selects
-  the disk or optical path for each batch. The buffer holds complete
-  optical sectors even when the requested window ends within a sector.
+  range. It allocates before checking the count, uses the device's
+  first drive for the volume and cache key, and takes the forwarded
+  device lock separately for each IDE attempt. `ATARBlks` splits
+  requests at `max_reads` and selects the disk or optical path for
+  each batch. A direct read can use more than that limit in one
+  window. [ATA reads](ATA.md) describes how the driver bounds the
+  copy and handles failed transfers.
 
 `DskATA.UCPP` reads ATA IDENTIFY capacity and LBA28 sectors using PIO.
 `DskAddDev.UCPP` reads the primary MBR and follows extended links from
