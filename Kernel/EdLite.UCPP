@@ -87,7 +87,8 @@ static bool EdLiteJoin(CLine &line, CLine &next)
   return true;
 }
 
-extern "C" bool EdLiteCpp(const char *filename, int64_t num, int64_t edf_dof_flags)
+bool EdLite(const char *filename,int64_t num,int64_t edf_dof_flags,
+            uint64_t &error)
 {
   const auto old_raw_flags = text.raw_flags;
   const bool old_raw = RawCpp(true), old_debug = DbgModeCpp(true),
@@ -95,7 +96,9 @@ extern "C" bool EdLiteCpp(const char *filename, int64_t num, int64_t edf_dof_fla
   if (!filename)
     filename = blkdev.tmp_filename;
   size_t size = 0;
-  auto *buf = FileReadCpp(filename, &size, nullptr);
+  auto *buf=FileReadCheckedCpp(filename,&size,nullptr,error);
+  if (error)
+    return false;
 
   const auto rflags = GetRFlags();
   asm volatile("cli" : : : "memory");
@@ -276,7 +279,7 @@ extern "C" bool EdLiteCpp(const char *filename, int64_t num, int64_t edf_dof_fla
       }
       if (bin_data)
         MemCpy(p, bin_data, bin_size);
-      FileWriteCpp(filename, dst, size, 0, 0);
+      FileWriteChecked(filename,dst,size,0,0,error);
       Free(dst);
       if (edf_dof_flags & EDF_WAS_WRITE)
         res = true;
@@ -288,12 +291,24 @@ extern "C" bool EdLiteCpp(const char *filename, int64_t num, int64_t edf_dof_fla
   while (head.next != &head)
     EdLiteLineDel(*head.next);
   Free(bin_data);
+  // EdLite.HC restores the three modes only after FileWrite returns.
+  if (error)
+    return false;
   RawCpp(old_raw);
   DbgModeCpp(old_debug);
   SingleUserCpp(old_single);
   text.raw_flags = (text.raw_flags & ~RWF_SHOW_DOLLAR) |
                    (old_raw_flags & RWF_SHOW_DOLLAR);
   SetRFlags(rflags);
+  return res;
+}
+
+extern "C" bool EdLiteCpp(const char *filename,int64_t num,int64_t edf_dof_flags)
+{
+  uint64_t error;
+  const auto res=EdLite(filename,num,edf_dof_flags,error);
+  if (error)
+    RaiseHolyC(error);
   return res;
 }
 
@@ -327,8 +342,27 @@ extern "C" bool EdLiteFileLine(const char *fl_file_line, int64_t edf_dof_flags)
   auto *filename = ToFileLine(fl_file_line, line);
   if (!filename)
     return false;
-  const auto res = EdLiteCpp(filename, line, edf_dof_flags);
+  uint64_t error;
+  const auto res=EdLite(filename,line,edf_dof_flags,error);
   Free(filename);
+  if (error)
+    RaiseHolyC(error);
+  return res;
+}
+
+extern "C" void EdHC(),EdLiteFileLineHC();
+
+bool EdFreeLink(char *link,int64_t edf_dof_flags,bool raw)
+{
+  if (!link)
+    return false;
+  uint64_t res;
+  const auto edit=raw ? EdLiteFileLineHC : EdHC;
+  const bool okay=CallHolyC2Checked(reinterpret_cast<uintptr_t>(edit),
+      reinterpret_cast<uintptr_t>(link),edf_dof_flags,&res);
+  Free(link);
+  if (!okay)
+    RethrowHolyC();
   return res;
 }
 
@@ -357,10 +391,5 @@ extern "C" bool FixCpp(int64_t edf_dof_flags)
     return dbg.fix_file_line ? StrNew(dbg.fix_file_line, CurrentTask()->data_heap)
                             : nullptr;
   }();
-  if (!st)
-    return false;
-  const bool res = IsRawCpp() ? EdLiteFileLine(st, edf_dof_flags)
-                              : EdCpp(st, edf_dof_flags);
-  Free(st);
-  return res;
+  return EdFreeLink(st,edf_dof_flags,IsRawCpp());
 }

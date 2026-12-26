@@ -187,6 +187,9 @@ extern "C" uint64_t BptSCpp(uint8_t *addr, CTask *task, uint8_t live);
 extern "C" uint64_t DbgModeCpp(uint8_t enabled);
 extern "C" bool ECpp(uintptr_t addr, int64_t cnt, int64_t edf_dof_flags);
 extern "C" bool EdLiteCpp(const char *filename, int64_t num, int64_t edf_dof_flags);
+bool EdLite(const char *filename,int64_t num,int64_t edf_dof_flags,
+            uint64_t &error);
+bool EdFreeLink(char *link,int64_t edf_dof_flags,bool raw);
 extern "C" bool EdLiteFileLine(const char *fl_file_line, int64_t edf_dof_flags);
 extern "C" bool FixCpp(int64_t edf_dof_flags);
 extern "C" void FixSetCpp(const char *filename, int64_t line);
