@@ -87,8 +87,8 @@ static bool EdLiteJoin(CLine &line, CLine &next)
   return true;
 }
 
-bool EdLiteChecked(const char *filename,int64_t num,int64_t edf_dof_flags,
-                   uint64_t &error)
+bool EdLite(const char *filename,int64_t num,int64_t edf_dof_flags,
+            uint64_t &error)
 {
   const auto old_raw_flags = text.raw_flags;
   const bool old_raw = RawCpp(true), old_debug = DbgModeCpp(true),
@@ -306,7 +306,7 @@ bool EdLiteChecked(const char *filename,int64_t num,int64_t edf_dof_flags,
 extern "C" bool EdLiteCpp(const char *filename,int64_t num,int64_t edf_dof_flags)
 {
   uint64_t error;
-  const auto res=EdLiteChecked(filename,num,edf_dof_flags,error);
+  const auto res=EdLite(filename,num,edf_dof_flags,error);
   if (error)
     RaiseHolyC(error);
   return res;
@@ -343,7 +343,7 @@ extern "C" bool EdLiteFileLine(const char *fl_file_line, int64_t edf_dof_flags)
   if (!filename)
     return false;
   uint64_t error;
-  const auto res=EdLiteChecked(filename,line,edf_dof_flags,error);
+  const auto res=EdLite(filename,line,edf_dof_flags,error);
   Free(filename);
   if (error)
     RaiseHolyC(error);

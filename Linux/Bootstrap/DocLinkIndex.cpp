@@ -475,6 +475,20 @@ static bool ForwardsTo(std::string_view body,std::string_view name)
     }
     return false;
   };
+  // EdLite and DocFileEd defer the HolyC exception until their callers
+  // have released any temporary link strings. The adapter returns the
+  // native result unchanged on success.
+  const bool rethrow=sequence({"bool ","threw",";"});
+  if (rethrow || sequence({"uint64_t ","error",";"})) {
+    if (!sequence({"const auto ","res","=",name}) || !arguments() ||
+        !sequence({";","if","("}))
+      return false;
+    if (rethrow ? !sequence({"threw",")","RethrowHolyC","(",")"})
+                : !sequence({"error",")","RaiseHolyC","(","error",")"}))
+      return false;
+    return sequence({";","return ","res",";"}) &&
+           body.find_first_not_of(" \t")==body.npos;
+  }
   // Some DolDoc adapters supply DocPut before checking the document.
   // Other assignments and calls can change the result and stay visible.
   sequence({"if","(","!","doc",")","doc","=","DocPut","(",")",";"});

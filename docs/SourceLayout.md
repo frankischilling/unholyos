@@ -4531,6 +4531,10 @@ line alone. The catch in `Adam/DolDoc/DocLink.HC` leaves
 receives the exception. A missing file on a valid drive instead returns
 false with line one under `EDF_BAIL`. The native editor releases its
 temporary link strings before it passes the error back to HolyC.
+`Linux/Bootstrap/DocLinkIndex.cpp` follows the adapters that return the
+same result and only raise or rethrow an exception. On the distribution
+DVD, `MN:DocFileEd` and `MN:EdLite` can use the translated bodies when
+there is no live source link. Their `Cpp` names open the adapters.
 
 When a link names a file directly under the boot drive's `Home` directory,
 `DocLinkPathsModule` checks the account copy and the installed default at
