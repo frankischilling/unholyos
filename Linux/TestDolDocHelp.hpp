@@ -130,6 +130,13 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test,bool hard_drive=false)
   test.upload(fs::absolute("Linux/Fixtures/HeaderLayout.HC"),true,true,true);
   test.wait_text("Header layout FFF DONE");
   std::cout<<"Verified class members, callback declarations and parameter slots\n";
+  test.upload(fs::absolute("Linux/Fixtures/GlobalStorage.HC"),true,true,true);
+  test.wait_text("Global storage FFFF DONE");
+  if (!test.reference) {
+    test.upload(fs::absolute("Linux/Fixtures/ResidentStorage.HC"),true,true,true);
+    test.wait_text("Resident storage 1 1 DONE");
+  }
+  std::cout<<"Verified global flags, memory charges and pointer defaults\n";
   VerifyHelpFiles(test);
   test.upload(fs::absolute("Linux/Fixtures/DocHomeLinks.HC"),true,true,true);
   test.wait_text("Home link paths 8 DONE");

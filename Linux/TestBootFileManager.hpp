@@ -73,8 +73,8 @@ static bool Alias(CMonitor &vm,const CBootSymbols &symbols,const std::string &na
   Check(uint32_t(var[2])==HTT_GLBL_VAR && var[3] && ReadGuestName(vm,var[3])==
             source+std::to_string(callback ? 568 : 567) &&
             var[4] && ReadGuestName(vm,var[4])==index && !var[5] &&
-            var[6] && ReadGuestName(vm,var[6])==name && var[8]==8 &&
-            var[9]==(GVF_ALIAS|GVF_IMPORT|(callback ? GVF_FUN : 0)) &&
+            !var[6] && var[8]==8 &&
+            var[9]==(callback ? GVF_FUN : 0) &&
             bool(var[11])==callback && var[15]==symbols.exports.at(name) &&
             seen.insert(name).second,("Invalid file manager global "+name).c_str());
   return true;

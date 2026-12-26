@@ -34,8 +34,8 @@ static bool Alias(CMonitor &vm,const CBootSymbols &symbols,const std::string &na
   Check(uint32_t(var[2])==HTT_GLBL_VAR && var[3] &&
             ReadGuestName(vm,var[3])==std::string(source)+(buffer?"3":"6") &&
             var[4] && ReadGuestName(vm,var[4])==index && !var[5] &&
-            var[6] && ReadGuestName(vm,var[6])==name && var[8]==(buffer?144:8) &&
-            var[9]==(GVF_ALIAS|GVF_IMPORT|(buffer?GVF_ARRAY:0)) && !var[11] &&
+            !var[6] && var[8]==(buffer?144:8) &&
+            var[9]==(buffer ? GVF_ARRAY : 0) && !var[11] &&
             var[15]==symbols.exports.at(name) && seen.insert(name).second,
         ("Invalid macro variable "+name).c_str());
   return true;

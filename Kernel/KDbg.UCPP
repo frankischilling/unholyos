@@ -5,7 +5,7 @@
 
 extern "C" [[noreturn]] void SysHlt();
 
-static uintptr_t BootDataLimit(uintptr_t addr)
+uintptr_t BootDataLimit(uintptr_t addr)
 {
   if (MEM_BOOT_BASE<=addr && addr<0xA0000)
     return 0xA0000;

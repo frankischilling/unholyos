@@ -70,7 +70,7 @@ static bool SongTable(CMonitor &vm,const CBootSymbols &symbols,const std::string
   Check(uint32_t(var[2])==HTT_GLBL_VAR && var[3] && var[4] &&
             ReadGuestName(vm,var[3])==song+std::to_string(52+i) &&
             ReadGuestName(vm,var[4])=="God" && !var[5] && !var[6] && var[8]==count &&
-            var[9]==(GVF_ALIAS|GVF_ARRAY) && var[12] && ReadPhysical<3>(vm,var[12])[1]==count &&
+            var[9]==GVF_ARRAY && var[12] && ReadPhysical<3>(vm,var[12])[1]==count &&
             var[15]==symbols.exports.at(name) && seen.insert(name).second,
         ("Invalid rhythm table "+name).c_str());
   return true;

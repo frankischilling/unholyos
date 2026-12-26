@@ -393,16 +393,16 @@ static void PrsGlblVarLst(CCmpCtrl &cc,int64_t saved,CHashClass *base,
                                  reinterpret_cast<const uint8_t *>(shared->name)))
         shared=shared->next;
       if (shared) {
-        if (!shared->data || bytes!=shared->size || array || data || ptr ||
-            cc.token=='=' || !(g->sym.import_name=StrNew(name,heap))) {
+        if (!shared->data || bytes!=shared->size || array || data || ptr || cc.token=='=') {
           h.str=name;
           g->dim.next=dim.next;
           g->fun_ptr=ptr;
           HashDel(&h);
           caller.Except(cc,"Invalid bootstrap global alias ");
         }
+        // StartOS.HC declares gr and doldoc as ordinary definitions.
+        // Only the backing address comes from the native runtime.
         g->data_addr=shared->data;
-        g->flags=GVF_ALIAS|GVF_IMPORT;
       } else {
         g->data_addr=static_cast<uint8_t *>(PrsMemory(MAlloc(bytes,data?heap:task->code_heap)));
         if (data)

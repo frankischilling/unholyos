@@ -90,7 +90,7 @@ static void WinManager(CMonitor &vm,const CBootSymbols &symbols,
   Check(var[3] && var[4] && !var[5] && !var[6] && var[8]==sizeof(CWinMgrGlbls) &&
             var[15]==symbols.exports.at("winmgr"),"Invalid winmgr storage");
   if (!def) {
-    Check(uint32_t(var[2])==(HTT_GLBL_VAR|HTF_PUBLIC) && var[9]==GVF_ALIAS &&
+    Check(uint32_t(var[2])==(HTT_GLBL_VAR|HTF_PUBLIC) && !var[9] &&
               ReadGuestName(vm,var[3])=="FL:::/Doc/Source/Adam/Win.HC.Z,9" &&
               ReadGuestName(vm,var[4])=="Windows","Invalid public winmgr definition");
     def=var[15];
@@ -111,8 +111,8 @@ static bool MenuAlias(CMonitor &vm,const CBootSymbols &symbols,const std::string
   Check(uint32_t(var[2])==HTT_GLBL_VAR && var[3] &&
             ReadGuestName(vm,var[3])=="FL:::/Doc/Source/Adam/Menu.HC.Z,12" &&
             var[4] && ReadGuestName(vm,var[4])=="Menus" && !var[5] &&
-            var[6] && ReadGuestName(vm,var[6])==name && var[8]==sizeof(CMenuEntry *) &&
-            var[9]==(GVF_ALIAS|GVF_IMPORT) && !var[11] &&
+            !var[6] && var[8]==sizeof(CMenuEntry *) &&
+            !var[9] && !var[11] &&
             var[15]==symbols.exports.at(name) && seen.insert(name).second,
         "Invalid selected menu entry");
   return true;

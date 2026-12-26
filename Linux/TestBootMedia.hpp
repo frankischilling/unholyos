@@ -806,7 +806,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "ACFillInAddCpp", "ACPutChoicesCpp", "ACTaskNormalCpp", "ACTaskCtrlCpp", "ACTaskAltCpp"};
   constexpr std::string_view gr_init_imports[]{
       "GrSetUpTablesHolyC","WinZBufFillCpp","GrInit2HolyC","GrPaletteInit"};
-  Check(native_imports == 156 + std::size(home_imports) + std::size(doc_output_imports) +
+  Check(native_imports == 157 + std::size(home_imports) + std::size(doc_output_imports) +
             std::size(iso_writer_imports) + std::size(doc_conversion_imports) +
             std::size(win_registry_imports) + std::size(ode_imports) + std::size(ac_imports) +
             std::size(utility_imports) + std::size(float_imports) + std::size(gr_init_imports) &&
@@ -876,6 +876,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             import_names.contains("__unholyos_sysv.FixSetCpp") &&
             import_names.contains("__unholyos_sysv.HashBucketFindCpp") &&
             import_names.contains("__unholyos_sysv.HashCodeSize") &&
+            import_names.contains("__unholyos_sysv.HashGlobalSizeCpp") &&
             import_names.contains("__unholyos_sysv.HashTableNew") &&
             import_names.contains("__unholyos_sysv.HashTableNewCpp") &&
             import_names.contains("__unholyos_sysv.IsRawCpp") &&

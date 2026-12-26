@@ -57,6 +57,7 @@ inline size_t StrLen(const char *str)
 }
 
 extern "C" uint8_t __bss_start[],__bss_end[];
+uintptr_t BootDataLimit(uintptr_t addr);
 bool ChkPtrRange(const void *ptr, size_t size);
 
 inline CTask *CurrentTask()
@@ -421,6 +422,19 @@ constexpr size_t MEM_PAG_4K_SIZE=0x1000;
 enum class CMemPagAlign : uint8_t { None, PageEnd };
 
 CMemBlk *MemPagTaskAlloc(size_t pags,CHeapCtrl *hc,CMemPagAlign align=CMemPagAlign::None);
+inline size_t MAllocUsedSize(size_t size)
+{
+  return (size+sizeof(CMemUsed)+7)&~size_t{7};
+}
+inline size_t MAllocPages(size_t used)
+{
+  return (used+sizeof(CMemBlk)+MEM_PAG_SIZE-1)>>MEM_PAG_BITS;
+}
+inline size_t MemPagRound(size_t pags,unsigned &index)
+{
+  index=64-__builtin_clzll(pags-MEM_EXTRA_HASH2_PAGS);
+  return (uint64_t{1}<<index)+MEM_EXTRA_HASH2_PAGS;
+}
 uint8_t *MAllocDedicatedPage(size_t size,CHeapCtrl *hc);
 bool MAllocCovers(const void *ptr,size_t bytes);
 void FreeDedicatedPage(void *ptr);
@@ -880,6 +894,7 @@ void DrvResidentClear(CDrv &dv);
 
 void HashRemove(CHash *entry, CHashTable *table);
 extern "C" bool HashCodeSize(const CHash &entry,uint64_t &size);
+extern "C" int64_t HashGlobalSizeCpp(const CHashGlblVar &var);
 extern "C" int64_t HashEntrySizeCpp(const CHash &entry);
 void ClassMemberLstDel(CHashClass *cls);
 

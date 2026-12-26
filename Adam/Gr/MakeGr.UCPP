@@ -149,7 +149,7 @@ static bool AdamGrGlobals(CHashTable *table,const char *file,CExeCode **retained
 
 // Give the original HolyC declaration the same address as the VGA renderer.
 // The raw kernel export also supplies relocations for AOT modules.
-static bool AdamGrBind(CHashTable *table, CHeapCtrl *heap)
+static bool AdamGrBind(CHashTable *table)
 {
   auto *cls = reinterpret_cast<CHashClass *>(
       HashSingleTableFind("CGrGlbls", table, HTT_CLASS));
@@ -159,12 +159,8 @@ static bool AdamGrBind(CHashTable *table, CHeapCtrl *heap)
   if (!cls || !var || !addr || var->var_class != cls || !var->data_addr ||
       var->size != int64_t(sizeof(CGrGlbls)) || var->flags || var->sym.import_name)
     return false;
-  var->sym.import_name = StrNew("gr", heap);
-  if (!var->sym.import_name)
-    return false;
   Free(var->data_addr);
   var->data_addr = addr;
-  var->flags = GVF_ALIAS | GVF_IMPORT;
   return true;
 }
 
@@ -252,7 +248,7 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
       if (!AdamExterns(table,file,retained_code))
         return file;
     } else if (file==graphics_globals) {
-      if (!AdamGrGlobals(table,file,retained_code) || !AdamGrBind(table,CurrentTask()->data_heap))
+      if (!AdamGrGlobals(table,file,retained_code) || !AdamGrBind(table))
         return file;
     } else if (file==palette_source) {
       CAdamSourceVersion colors{gr_palette_source,gr_palette_size,CCF_JUST_LOAD};

@@ -225,6 +225,7 @@
       KERNEL_EXPORT("HashAdd", reinterpret_cast<uintptr_t>(HashAdd))
       KERNEL_EXPORT("HashCodeSize", reinterpret_cast<uintptr_t>(HashCodeSize))
       KERNEL_EXPORT("HashDel", reinterpret_cast<uintptr_t>(HashDel))
+      KERNEL_EXPORT("HashGlobalSizeCpp", reinterpret_cast<uintptr_t>(HashGlobalSizeCpp))
       KERNEL_EXPORT("HashFind", reinterpret_cast<uintptr_t>(HashFind))
       KERNEL_EXPORT("QSortNative", reinterpret_cast<uintptr_t>(QSortNative))
       KERNEL_EXPORT("HashRemove", reinterpret_cast<uintptr_t>(HashRemove))

@@ -672,8 +672,8 @@ passing a runtime error back to the caller. This extra cleanup keeps
 the task queues and heap totals stable across the nested formatting
 failure in `Linux/BootProbe.cpp::BootStreamReport`.
 
-`Compiler/KernelRecords.UCPP::CmpKernelGlobal` sets `GVF_ARRAY` when
-it adds a dimension to an imported global. This follows
+`Compiler/KernelRecords.UCPP::CmpGlobal` sets `GVF_ARRAY` when
+it adds a dimension to a global. This follows
 `Compiler/PrsStmt.HC::PrsGlblVarLst`. The linked parser relies on that
 flag to index `Kernel/KernelB.HH::sys_semas` without an extra load.
 
@@ -3139,13 +3139,11 @@ the kernel and compiler headers. Preloading the native signatures
 here would hide the compiler's export. The original startup uses the
 dictionary installed by `AsmHashLoad` and supplies its own headers.
 
-`StartOS.UCPP` gives the command loop two addresses that the native
-kernel already uses. When `PrsGlblVarLst` reaches `gr` in
-`Adam/Gr/GrGlbls.HC` and `doldoc` in `Adam/DolDoc/MakeDoc.HC`, it
-checks the declared size before binding the variable. TempleOS allocates
-these globals on the code heap. Here `GVF_ALIAS` protects the kernel
-storage from `HashDel` and `GVF_IMPORT` lets module code refer to its
-export. The bindings live in a native command context outside `CCmpCtrl`.
+`Adam/Gr/MakeGr.UCPP::AdamGrBind` checks the size and type of the `gr`
+definition from `Adam/Gr/GrGlbls.HC` and binds it to the graphics record
+that native code uses. `Compiler/KernelRecords.UCPP` registers `doldoc`
+with the layout of `Adam/DolDoc/MakeDoc.HC`. Both variables keep the
+flags of ordinary HolyC definitions.
 
 The private module tests in `Linux/BootModuleProbe.cpp` run source files
 through `ExeFile` and issue `Cmp` commands through `ExePutS`. Both follow
@@ -3267,9 +3265,22 @@ in `Kernel/StrA.UCPP`.
 In `Compiler/KernelRecords.UCPP`, `CmpKernelCallback` uses the internal
 pointer type for callback parameters, as `Compiler/PrsVar.HC` does.
 The callback's own signature describes its arguments and return type.
-`CmpKernelGlobal` marks existing kernel storage with `GVF_ALIAS` and
-retains `GVF_IMPORT` for named imports. `HashDel` in `Kernel/KHashB.UCPP`
-uses the alias bit to leave that storage intact when it frees the record.
+`CmpKernelGlobal` sets `GVF_ALIAS` for kernel exports. `CmpAdamGlobal`
+registers ordinary definitions. In both cases the import name stays null.
+`Compiler/PrsStmt.HC::PrsGlblVarLst` sets `GVF_IMPORT` for `import` and
+`_import` declarations when compiling a module.
+
+TempleOS allocates Adam's global data on the code heap. Native definitions
+in the boot image and `Compiler.BIN` have no heap header. For those addresses,
+`Kernel/KHashB.UCPP::HashDel` leaves the module's data intact and
+`Compiler/CHash.UCPP::HashEntrySize2` charges the allocation that a fresh
+heap would use. It shares the allocator's alignment and page rounding.
+For heap-backed definitions it reads the actual allocation with `MSize2`.
+
+`Linux/Fixtures/GlobalStorage.HC` checks flags, import names and memory
+charges for 56 globals. It also checks that 63 arguments default to
+`gr.dc` and that `Words` uses `char_bmp_alpha`. `ResidentStorage.HC`
+releases detached records for two native addresses on UnholyOS.
 
 The compiler's hash records use the argument names and defaults in
 `CompilerB.HH` and link to the corresponding HolyC definitions.
@@ -4412,9 +4423,8 @@ is `Adam/DolDoc/DocGr.UCPP::DitherColorDrawItCpp`.
 
 `Compiler/AdamSourceLinks.inc` records the original definitions for the
 document buffers, clipboard, `DocEntryRun`, `HostChgDsk`, sprite editor
-results and the globals from `MakeDoc.HC` and `God/GodExt.HC`. The native
-`doldoc` and `god` records retain `GVF_ALIAS | GVF_IMPORT` because their
-storage belongs to the kernel.
+results and the globals from `MakeDoc.HC` and `God/GodExt.HC`. The
+`doldoc` and `god` definitions both have zero flags.
 
 `Adam/DolDoc/DocDblBuf.UCPP` provides the task's put, display, and border
 document accessors. The rest of `DocDblBuf.HC` loads with the compiler
@@ -7531,10 +7541,9 @@ both phrases twice in a DolDoc song entry.
 The private `InsNote` function accepts a pointer to the 26-byte settings
 record, an output buffer, a note value and a pointer to the write index.
 HolyC can change the five simple, five normal and nine complex rhythm
-entries that `GodSongStr` reads. The three arrays carry `GVF_ALIAS`
-in addition to the reference's `GVF_ARRAY` because the kernel owns the
-storage. Their dimensions, initial values and the seven `DUR_` definitions
-follow Terry A. Davis's `Adam/God/GodSong.HC`.
+entries that `GodSongStr` reads. The three arrays carry `GVF_ARRAY`.
+Their dimensions, initial values and the seven `DUR_` definitions follow
+Terry A. Davis's `Adam/God/GodSong.HC`.
 
 [SongTables.HC](../Linux/Fixtures/SongTables.HC) switches the first normal
 entry from one quarter note to two eighth notes. With a stream of zero
@@ -10317,9 +10326,8 @@ distinguish its code from a borrowed address.
 
 `Adam/WinRegistry.UCPP` places the public definition of `winmgr` from
 `Adam/Win.HC` ahead of the private extern in `Adam/AExts.HC`. Both point
-to the same storage. The native definition keeps `GVF_ALIAS` because the
-kernel owns the storage and `HashDel` must leave it allocated. The private
-record keeps `GVF_EXTERN` and `HTF_UNRESOLVED`. The `MN:` links for the
+to the same storage. The public definition has zero flags. The private
+record keeps `GVF_ALIAS | GVF_EXTERN` and `HTF_UNRESOLVED`. The `MN:` links for the
 window routines open the corresponding definitions in `Win.HC`,
 `WinMgr.HC` and `AMouse.HC` under `Doc/Source/Adam`.
 
@@ -10665,9 +10673,8 @@ walker and the mouse state from `Kernel/SerialDev/Mouse.HC`.
 The callback `InSetMsPlot` reads the button states in `in_plot_l` and
 `in_plot_r`, calls `MsSet` and sleeps for the requested interval.
 `Adam/InFile.asm` supplies the fixed and variable argument entries.
-The module owns both button variables. The native compiler marks them
-and `Adam/WallPaper.HC`'s `wall` pointer with `GVF_ALIAS`. This keeps
-`CHash.UCPP` from freeing their storage when it releases the symbol table.
+The module owns both button variables. They and the `wall` pointer from
+`Adam/WallPaper.HC` use the original flags for scalar definitions.
 `make test-task-output` exercises the callbacks and settings stack with
 `DesktopHooks.HC`. The same file runs on the original DVD with
 `--desktop-hooks-reference`.
@@ -11053,9 +11060,8 @@ byte 24. `SysMacro2Str` frees each temporary after copying it, keeping
 the previous character state locally so it never reads a freed node.
 
 The 19 declarations point to the original lines of `DocMacro.HC` under
-`::/Doc/Source/Adam/DolDoc`. The native globals `captured_macro_name` and
-`sys_macro_repeat_n` have the extra `GVF_ALIAS` and `GVF_IMPORT` flags
-because they share storage with the kernel. `make test-doc-recalc-entries`
+`::/Doc/Source/Adam/DolDoc`. `captured_macro_name` carries `GVF_ARRAY`.
+`sys_macro_repeat_n` has zero flags. `make test-doc-recalc-entries`
 checks the declarations, command text, key removal and quoting.
 `make test-doc-macro` records, plays, repeats and inserts a macro in the editor.
 

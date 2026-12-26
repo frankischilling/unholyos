@@ -33,7 +33,7 @@ CHashClass *FindType(const char *name, CHashTable *table)
 
 static bool CmpGlobal(CHashTable *table, const char *name, CHashClass *cls,
                       void *addr, size_t count, CHashFun *fun_ptr,
-                      const char *import_name, bool is_public, const char *help_index)
+                      int64_t flags, bool is_public, const char *help_index)
 {
   auto *heap = CurrentTask()->data_heap;
   auto *var =
@@ -42,17 +42,14 @@ static bool CmpGlobal(CHashTable *table, const char *name, CHashClass *cls,
     return false;
   var->sym.hash.type = HTT_GLBL_VAR | (is_public ? HTF_PUBLIC : 0);
   var->sym.hash.str = StrNew(name, heap);
-  if (import_name)
-    var->sym.import_name = StrNew(import_name, heap);
   if (help_index)
     var->sym.idx = StrNew(help_index, heap);
-  if (!var->sym.hash.str || (import_name && !var->sym.import_name) ||
-      (help_index && !var->sym.idx)) {
+  if (!var->sym.hash.str || (help_index && !var->sym.idx)) {
     HashDel(&var->sym.hash);
     return false;
   }
   var->size = cls->size;
-  var->flags = GVF_ALIAS | (import_name ? GVF_IMPORT : 0);
+  var->flags = flags;
   var->var_class = cls;
   var->dim.total_cnt = count ? count : 1;
   if (count) {
@@ -77,17 +74,21 @@ static bool CmpGlobal(CHashTable *table, const char *name, CHashClass *cls,
 }
 
 bool CmpKernelGlobal(CHashTable *table, const char *name, CHashClass *cls,
-                     void *addr, size_t count, CHashFun *fun_ptr,
-                     const char *import_name, bool is_public)
+                     void *addr, size_t count, bool is_public)
 {
-  return CmpGlobal(table, name, cls, addr, count, fun_ptr,
-                   import_name ? import_name : name, is_public, nullptr);
+  return CmpKernelAlias(table,name,cls,addr,nullptr,is_public,count);
+}
+
+bool CmpAdamGlobal(CHashTable *table, const char *name, CHashClass *cls,
+                   void *addr, size_t count, bool is_public)
+{
+  return CmpGlobal(table,name,cls,addr,count,nullptr,0,is_public,nullptr);
 }
 
 bool CmpKernelAlias(CHashTable *table, const char *name, CHashClass *cls,
                     void *addr, const char *help_index, bool is_public, size_t count)
 {
-  return CmpGlobal(table, name, cls, addr, count, nullptr, nullptr, is_public, help_index);
+  return CmpGlobal(table,name,cls,addr,count,nullptr,GVF_ALIAS,is_public,help_index);
 }
 
 static bool CmpRuntimeData(CHashTable *table)
@@ -156,7 +157,7 @@ static bool CmpRuntimeData(CHashTable *table)
   auto *ext_addr=reinterpret_cast<void *>(CmpSysExport("SYS_EXTERN_TABLE"));
   if (!ext_addr || !decl.fun_ptr || !PrsDotDotDot(table,*FunPtrBase(decl.fun_ptr)) ||
       !CmpGlobal(table,"ext",FindType("I64i",table)+2,ext_addr,0,
-                 decl.fun_ptr,nullptr,true,nullptr))
+                 decl.fun_ptr,GVF_ALIAS,true,nullptr))
     return false;
   decl.TakeFun();
   auto *ctrl_alt=reinterpret_cast<void *>(CmpSysExport("SYS_CTRL_ALT_FLAGS"));
@@ -463,12 +464,12 @@ static bool CmpJobData(CHashTable *table, CHashClass *task)
                          reinterpret_cast<void *>(CmpSysExport("sys_macro_head"))) &&
          CmpKernelGlobal(table, "sys_macro_task", task + 1,
                          reinterpret_cast<void *>(CmpSysExport("sys_macro_task"))) &&
-         CmpKernelGlobal(table, "captured_macro_name", u8,
+         CmpAdamGlobal(table, "captured_macro_name", u8,
                          reinterpret_cast<void *>(CmpSysExport("captured_macro_name")),
-                         STR_LEN,nullptr,nullptr,false) &&
-         CmpKernelGlobal(table, "sys_macro_repeat_n", i64,
+                         STR_LEN,false) &&
+         CmpAdamGlobal(table, "sys_macro_repeat_n", i64,
                          reinterpret_cast<void *>(CmpSysExport("sys_macro_repeat_n")),
-                         0,nullptr,nullptr,false);
+                         0,false);
 }
 
 static bool CmpCallbackArgs(CHashFun &signature, unsigned argc,
@@ -518,7 +519,7 @@ bool CmpKernelCallback(CHashTable *table, CHashClass &record,
   return true;
 }
 
-bool CmpKernelFunctionPointer(CHashTable *table,const char *name,
+bool CmpGlobalFunctionPointer(CHashTable *table,const char *name,int64_t flags,
                               CHashClass &result,const char *arg,CHashClass *type,
                               bool zero_default)
 {
@@ -527,8 +528,7 @@ bool CmpKernelFunctionPointer(CHashTable *table,const char *name,
   decl.fun_ptr=PrsFunPtrNew(result,1,arg ? FF_RET1 : 0);
   if (!addr || !decl.fun_ptr ||
       (arg && !CmpCallbackArgs(*FunPtrBase(decl.fun_ptr),1,&arg,&type,zero_default)) ||
-      !CmpKernelGlobal(table, name, FindType("I64i", table) + 1, addr, 0,
-                       decl.fun_ptr))
+      !CmpGlobal(table,name,FindType("I64i",table)+1,addr,0,decl.fun_ptr,flags,true,nullptr))
     return false;
   decl.TakeFun();
   return true;
@@ -551,7 +551,7 @@ static bool CmpMacroTmp(CHashTable *table)
 static bool CmpDocWidgetWizData(CHashTable *table)
 {
   auto *footer=reinterpret_cast<void *>(CmpSysExport("ctrl_L_footer"));
-  if (!footer || !CmpKernelGlobal(table,"ctrl_L_footer",FindType("U8",table)+1,footer))
+  if (!footer || !CmpAdamGlobal(table,"ctrl_L_footer",FindType("U8",table)+1,footer))
     return false;
   constexpr char tag[]="$DA-P,A=\"Tag Text      :%s\"$\n";
   constexpr char file[]="$DA-P,A=\"File          :%s\"$\n";
@@ -808,7 +808,7 @@ static bool CmpDolDocGlobals(CHashTable *table)
     {"dft_type_flags", i32, offsetof(CDolDocGlbls,dft_type_flags), DOCT_TYPES_NUM},
   };
   return cls && CmpKernelMembers(*cls,fields) &&
-         CmpKernelGlobal(table,"doldoc",cls,&doldoc);
+         CmpAdamGlobal(table,"doldoc",cls,&doldoc);
 }
 
 static bool CmpDocData(CHashTable *table, CHashClass &task)
@@ -1021,15 +1021,15 @@ static bool CmpDocData(CHashTable *table, CHashClass &task)
                            *boolean, 3, str_args, str_types) &&
          CmpKernelMembers(*doc,doc_tail) && CmpMacroTmp(table) &&
          CmpDocWidgetWizData(table) && CmpFindWizData(table) &&
-         CmpKernelGlobal(table, "sys_registry_doc", doc + 1,
+         CmpAdamGlobal(table, "sys_registry_doc", doc + 1,
                          reinterpret_cast<void *>(CmpSysExport("sys_registry_doc"))) &&
          CmpKernelGlobal(table, "sys_clip_doc", doc + 1,
                          reinterpret_cast<void *>(CmpSysExport("sys_clip_doc"))) &&
-         CmpKernelFunctionPointer(table,"fp_getstr2",*u8ptr,"flags",i64,true) &&
-         CmpKernelFunctionPointer(table,"fp_doc_put",doc[1],"task",&task+1,true) &&
-         CmpKernelGlobal(table, "sys_msg_flags", i64,
+         CmpGlobalFunctionPointer(table,"fp_getstr2",GVF_ALIAS,*u8ptr,"flags",i64,true) &&
+         CmpGlobalFunctionPointer(table,"fp_doc_put",GVF_ALIAS,doc[1],"task",&task+1,true) &&
+         CmpAdamGlobal(table, "sys_msg_flags", i64,
                          reinterpret_cast<void *>(CmpSysExport("sys_msg_flags")), 1) &&
-         CmpKernelGlobal(table, "registry_version", f64,
+         CmpAdamGlobal(table, "registry_version", f64,
                          reinterpret_cast<void *>(CmpSysExport("registry_version"))) &&
          CmpKernelGlobal(table, "sys_os_version", f64,
                          reinterpret_cast<void *>(CmpSysExport("sys_os_version")));
@@ -1729,9 +1729,9 @@ static bool CmpTaskData(CHashTable *table, CHashClass *cls)
          CmpKernelAlias(table,"sys_focus_task",cls+1,&sys_focus_task,nullptr,true) &&
          CmpKernelGlobal(table, "sys_task_being_scrn_updated", cls + 1,
                          &sys_task_being_scrn_updated) &&
-         CmpKernelFunctionPointer(table,"fp_update_ctrls",*FindType("U0",table),
+         CmpGlobalFunctionPointer(table,"fp_update_ctrls",GVF_ALIAS,*FindType("U0",table),
                                   "task",cls+1) &&
-         CmpKernelFunctionPointer(table,"fp_set_std_palette",*FindType("U0",table)) &&
+         CmpGlobalFunctionPointer(table,"fp_set_std_palette",GVF_ALIAS,*FindType("U0",table)) &&
          CmpJobData(table, cls);
 }
 
