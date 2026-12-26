@@ -884,3 +884,4 @@ bool LoadKernel(CTask &task);
 bool LoadPass2(CLoadedModule &module);
 extern uintptr_t compiler_code_base,compiler_code_limit;
 bool LoadCompilerImports(CLoadedModule &module, const int64_t *&status);
+bool LoadDocExports(CLoadedModule &module,CTask &task);

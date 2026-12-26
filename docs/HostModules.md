@@ -317,9 +317,9 @@ Those responsibilities stay in their reference subsystems. The native
 the reference uses `Call(machine_code)` at that point.
 
 `Kernel/KExts.UHPP`, `KExts.UCPP`, and `KExts.asm` implement the native
-calls back into the compiler. The 16-field `CCompilerImports` record
-uses the declared C++ function-pointer types, with assertions for its
-128-byte size and every slot offset. Each assembly entry checks the
+calls back into the compiler. The 34 fields in `CCompilerImports` hold
+33 function pointers and the address of `cmp`. Assertions check the
+272-byte size and every slot offset. Each assembly entry checks the
 published table and its target using `R11`, then tail-jumps without
 changing arguments or the stack. An unavailable entry raises the
 existing `UndefExt` exception. This is a C++ adaptation of the compiler
@@ -335,11 +335,11 @@ integer result. Binding the private names to `ExePutSCpp` or
 `ExeFileCpp` would cross incompatible return conventions.
 
 `LoadCompilerImports` in `Kernel/KLoad.UCPP` inspects the loaded
-module's own records. It requires all 16 targets to be unique relative
+module's own records. It requires all 34 targets to be unique relative
 exports inside that module's payload. The status export must contain
-eight aligned bytes and initially hold zero. Unresolved imports,
-an already-started module, heap or immediate exports under those names,
-duplicate names, and invalid bounds fail before table publication.
+eight aligned bytes and initially hold zero. The binder rejects unknown
+imports, a module that already started, heap or immediate exports under
+those names, duplicate names and invalid bounds before publication.
 After validation, `CompilerImportsPublish` copies the complete typed
 table under `CMemLock` and publishes its pointer with a release store.
 A later publication is rejected.
@@ -401,14 +401,34 @@ make test-compiler-init
 build/Linux/TestBoot --compiler-init-reference qemu-system-x86_64 "$TEMPLEOS_REFERENCE_ISO" build/compiler-init-stock
 ```
 
-Adam remains statically linked. Its DolDoc addresses are therefore
-available when compiler imports are resolved. Later separation of
-Adam must address the late imports declared in `Compiler/CExts.HC`.
-Generic `LoadPass2` permits those pending imports and executes entries
-on every explicit call, matching the reference. The compiler-specific
-binder still requires all of its imports before publishing its native
-dispatch table. The complete `StartOS.HC` and
-`Adam/MakeAdam.HC` startup sequence also remains unfinished.
+### DolDoc imports during startup
+
+Terry A. Davis's [Compiler/CExts.HC](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Compiler/CExts.HC)
+imports nine functions from DolDoc. The native module has ten groups of
+patches because `DocWrite` has C++ and HolyC callers. The kernel image
+contains the code for those functions. Its patch table omits the ten
+exports so the compiler can start before Adam publishes their addresses.
+
+`LoadPass1` saves each unresolved group in the task's hash table.
+`CompilerDocImports` checks the exact names and module base before
+accepting outstanding imports. After `CInit` succeeds, `KMainCpp` calls
+`LoadDocExports` before either startup path can read a document with
+binary data. The addresses come from [MakeDoc.UCPP](../Adam/DolDoc/MakeDoc.UCPP).
+`SysSymImportsResolve` patches the sites, marks each import invalid and
+counts the resolved groups for the calling module. A later export in
+the same pass uses this path too. Generic `LoadPass2` still runs entries
+on every explicit call.
+
+`test-compiler-failures-module` changes `DocNewCpp` to `DocNowCpp`
+in a private copy of the compiler. That name must stop the boot before
+table publication. The boot tests compare the module hash before
+initialization and inspect the live patch sites and import records
+after success and on early failures. The tests also check that the
+map writer reports the missing drive through `DocWrite` and that
+`DocPutLine` preserves string and key callbacks.
+
+The rest of Adam still shares the two linked images. The complete
+`StartOS.HC` and `Adam/MakeAdam.HC` startup sequence remains unfinished.
 
 At the compiler-separation revision
 `2e9052c46dcd99dc2fe4c45527882dc3a631db74` (PR #81), both production

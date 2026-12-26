@@ -382,6 +382,11 @@ extern "C" void KMainCpp()
   DbgModeCpp(false);
   cnts.time_stamp_freq_initial = TimeCal();
   CdCpp("/",false);
+  // Both StartOS paths need the document reader for source with binaries.
+  if (!LoadDocExports(*compiler,*adam_task)) {
+    BootCompilerError("Could not load document exports");
+    return;
+  }
 #ifndef UNHOLYOS_BOOT_TESTS
   // The instrumented kernel reads its standalone StartOS fixture as data.
   if (FileFindCpp("::/StartOS.HC.Z",nullptr,FUF_JUST_FILES|FUF_Z_OR_NOT_Z)) {

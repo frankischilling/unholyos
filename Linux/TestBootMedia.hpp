@@ -55,6 +55,7 @@ enum class CBootPhase
   CompilerMissingExport,
   CompilerInvalidExport,
   CompilerUnresolvedImport,
+  CompilerUnknownDocImport,
   OpcodeUnavailable,
   OpcodeInvalid,
   AdamSourceFailed
@@ -520,11 +521,17 @@ static Bytes CompilerVariant(Bytes image, CBootPhase phase)
     image[4] ^= 1;
   } else if (phase == CBootPhase::CompilerMissingExport ||
              phase == CBootPhase::CompilerInvalidExport ||
-             phase == CBootPhase::CompilerUnresolvedImport) {
+             phase == CBootPhase::CompilerUnresolvedImport ||
+             phase == CBootPhase::CompilerUnknownDocImport) {
     const auto records = CompilerRecords(image);
     bool changed = false;
     for (const auto &record : records) {
-      if (phase == CBootPhase::CompilerUnresolvedImport) {
+      if (phase==CBootPhase::CompilerUnknownDocImport) {
+        // The prefix alone cannot qualify a symbol for late binding.
+        if (record.name!="__unholyos_sysv.DocNewCpp")
+          continue;
+        image[record.name_offset+std::string_view("__unholyos_sysv.DocN").size()]='o';
+      } else if (phase == CBootPhase::CompilerUnresolvedImport) {
         if ((record.type != 8 && record.type != 11) || record.name.empty())
           continue;
         image[record.name_offset] = '!';
@@ -767,7 +774,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "ACFillInAddCpp", "ACPutChoicesCpp", "ACTaskNormalCpp", "ACTaskCtrlCpp", "ACTaskAltCpp"};
   constexpr std::string_view gr_init_imports[]{
       "GrSetUpTablesHolyC","WinZBufFillCpp","GrInit2HolyC","GrPaletteInit"};
-  Check(native_imports == 154 + std::size(home_imports) + std::size(doc_output_imports) +
+  Check(native_imports == 156 + std::size(home_imports) + std::size(doc_output_imports) +
             std::size(iso_writer_imports) + std::size(doc_conversion_imports) +
             std::size(win_registry_imports) + std::size(ode_imports) + std::size(ac_imports) +
             std::size(utility_imports) + std::size(float_imports) + std::size(gr_init_imports) &&

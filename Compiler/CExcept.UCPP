@@ -1,6 +1,6 @@
 #include "CompilerB.UHPP"
+#include "../Adam/DolDoc/DocExt.UHPP"
 
-extern "C" CDocEntryBase *DocPutLineCpp(CDoc *doc, CDocEntryBase *entry);
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 extern "C" void PrintErrCpp(const char *fmt, int64_t argc, const uint64_t *argv,
                             const uintptr_t *frame);

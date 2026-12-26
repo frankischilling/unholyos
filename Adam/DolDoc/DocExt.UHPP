@@ -10,7 +10,9 @@ extern "C" int64_t DocEntryRunCpp(CDoc *doc,CDocEntryBase *entry,uint8_t exited,
                                   int64_t *has_action);
 extern "C" void DocFormBwdCpp(CDoc *doc,uint64_t giveup);
 extern "C" bool DocGoToLineCpp(CDoc *doc,int64_t line_num);
+extern "C" void DocBinsValidateCpp(CDoc *doc);
 extern "C" void DocLoadCpp(CDoc *doc,const uint8_t *src,int64_t size);
+extern "C" CDocEntryBase *DocPutLineCpp(CDoc *doc,CDocEntryBase *entry);
 extern "C" void DocPrintAtomicCpp(CDoc *doc,const char *fmt,int64_t argc,
                                    const uint64_t *argv);
 extern "C" void DocPrintPartialCpp(CDoc *doc,const char *fmt,int64_t argc,

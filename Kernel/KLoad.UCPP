@@ -220,15 +220,19 @@ extern "C" void LoadOneImportCpp(const uint8_t **_src,uint8_t *base,int64_t flag
   *_src=src;
 }
 
-static void SysSymImportsResolve(const char *name,CHashTable *table,bool raw=false)
+static void SysSymImportsResolve(const char *name,CHashTable *table,bool raw=false,
+                                 CLoadedModule *module=nullptr)
 {
   while (auto *entry = HashSingleTableFind(name, table, HTT_IMPORT_SYS_SYM)) {
     auto *symbol = FindLinkSymbol(name, table);
     if (!symbol)
       return;
     auto *pending=reinterpret_cast<CHashImport *>(entry);
-    if (pending->module_header_entry && IsImport(*pending->module_header_entry))
+    if (pending->module_header_entry && IsImport(*pending->module_header_entry)) {
       LoadOneImport(pending->module_header_entry,pending->module_base,symbol,raw);
+      if (module && pending->module_base==ModuleBase(*module) && module->unresolved)
+        --module->unresolved;
+    }
     entry->type = HTT_INVALID;
   }
 }
@@ -237,6 +241,23 @@ extern "C" void SysSymImportsResolveCpp(const char *name, int64_t)
 {
   if (name)
     SysSymImportsResolve(name,CurrentTask()->hash_table,true);
+}
+
+// Keep an incomplete group out of the task table on allocation failure.
+static bool LoadPublish(CHash *pending,CHashTable *table,bool ok,
+                        CLoadedModule *module=nullptr)
+{
+  while (pending) {
+    auto *next=pending->next;
+    if (ok) {
+      HashAdd(pending,table);
+      if (!(pending->type&HTT_MODULE))
+        SysSymImportsResolve(pending->str,table,false,module);
+    } else
+      HashDel(pending);
+    pending=next;
+  }
+  return ok;
 }
 
 extern "C" const uint8_t __kernel_image_limit[];
@@ -293,26 +314,17 @@ bool LoadKernel(CTask &task)
         tail=&(*tail)->next;
         return true;
       }) && kernel->hash.next;
-  while (pending) {
-    auto *next=pending->next;
-    if (ok) {
-      HashAdd(pending,task.hash_table);
-      if (pending!=&kernel->hash)
-        SysSymImportsResolve(pending->str,task.hash_table);
-    } else
-      HashDel(pending);
-    pending=next;
-  }
-  return ok;
+  return LoadPublish(pending,task.hash_table,ok);
 }
 
-static void LoadApply(CLoadRecord &rec,uint8_t *base,CHashTable *table,unsigned flags,bool raw)
+static void LoadApply(CLoadRecord &rec,uint8_t *base,CHashTable *table,unsigned flags,
+                      CLoadedModule *module)
 {
   if (rec.exported) {
     HashAdd(&rec.exported->sym.hash, table);
     rec.exported = nullptr;
     if (IsExport(rec.type))
-      SysSymImportsResolve(rec.name,table,raw);
+      SysSymImportsResolve(rec.name,table,!module,module);
   }
   if (rec.offsets && (rec.type != IET_ABS_ADDR || !(flags & LDF_NO_ABSS))) {
     size_t width = rec.type >= IET_DATA_HEAP ? 8 : 4;
@@ -354,7 +366,7 @@ extern "C" void LoadPass1Cpp(const uint8_t *src,uint8_t *base,int64_t flags)
       Free(rec.storage);
       return;
     }
-    LoadApply(rec,base,task->hash_table,flags,true);
+    LoadApply(rec,base,task->hash_table,flags,nullptr);
   }
 }
 
@@ -364,7 +376,7 @@ static void LoadPass1(CLoadedModule &module, CHashTable *table, unsigned flags)
   for (size_t i = 0; i < module.count; i++) {
     auto &rec = module.records[i];
     if (rec.exported || rec.offsets)
-      LoadApply(rec,base,table,flags,false);
+      LoadApply(rec,base,table,flags,&module);
     if (rec.imported) {
       if (auto *entry = FindLinkSymbol(rec.name, table)) {
         const auto address=LinkAddress(*entry);
@@ -379,7 +391,10 @@ static void LoadPass1(CLoadedModule &module, CHashTable *table, unsigned flags)
         HashDel(&rec.imported->sym.hash);
         rec.imported = nullptr;
       } else {
+        // The table owns the import. SysSymImportsResolve counts any
+        // later export in this pass, so the loader need not scan twice.
         HashAdd(&rec.imported->sym.hash, table);
+        rec.imported=nullptr;
         module.unresolved++;
         if (!(flags & LDF_SILENT)) {
           SerialPutS("Unresolved Reference:");
@@ -389,16 +404,6 @@ static void LoadPass1(CLoadedModule &module, CHashTable *table, unsigned flags)
       }
     }
   }
-  // A later export in this pass may have satisfied an earlier import.
-  // Capture the count for the compiler startup check before returning
-  // ownership of the pending records to the task's hash table.
-  if (module.unresolved)
-    for (size_t i = 0; i < module.count; ++i) {
-      auto &rec = module.records[i];
-      if (rec.imported && rec.imported->sym.hash.type == HTT_INVALID)
-        --module.unresolved;
-      rec.imported = nullptr;
-    }
 }
 
 extern "C" void LoadPass2Cpp(const uint8_t *src, uint8_t *module_base, int64_t)
@@ -456,12 +461,44 @@ static uintptr_t CompilerExport(const CLoadedModule &module, const char *name,
   return result;
 }
 
+// The compiler starts with the DolDoc imports in Compiler/CExts.HC
+// pending. A missing kernel function must still stop the module.
+static bool CompilerDocImports(CLoadedModule &module)
+{
+  if (!module.unresolved)
+    return true;
+  auto *table=adam_task->hash_table;
+  size_t count=0;
+  for (auto &doc:doc_exports) {
+    auto *entry=reinterpret_cast<CHashImport *>(
+        HashSingleTableFind(doc.name,table,HTT_IMPORT_SYS_SYM));
+    if (entry && entry->module_base==ModuleBase(module))
+      count++;
+  }
+  return count==module.unresolved;
+}
+
+bool LoadDocExports(CLoadedModule &module,CTask &task)
+{
+  CHash *pending=nullptr;
+  auto **tail=&pending;
+  for (auto &doc:doc_exports) {
+    auto *entry=LoadExport(doc.name,doc.address,task);
+    if (!entry)
+      return LoadPublish(pending,task.hash_table,false);
+    *tail=&entry->sym.hash;
+    tail=&(*tail)->next;
+  }
+  LoadPublish(pending,task.hash_table,true,&module);
+  return !module.unresolved;
+}
+
 uintptr_t compiler_code_base,compiler_code_limit;
 
 bool LoadCompilerImports(CLoadedModule &module, const int64_t *&status)
 {
   status = nullptr;
-  if (!module.image || !module.records || module.unresolved || module.started)
+  if (!module.image || !module.records || module.started || !CompilerDocImports(module))
     return false;
   CBinFile header;
   MemCpy(&header, module.image, sizeof(header));

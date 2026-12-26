@@ -167,3 +167,42 @@ void DocPrintPartialData(CDoc &doc,const char *text)
   if (doc_imports.DocPrintPartialData)
     doc_imports.DocPrintPartialData(&doc,text);
 }
+
+// Compiler/CExcept.HC sends a document line through the same output
+// hooks as DocPutLine in the editor.
+extern "C" CDocEntryBase *DocPutLineCpp(CDoc *doc,CDocEntryBase *entry)
+{
+  if (!doc)
+    doc=DocPut();
+  if (!doc || doc->doc_signature!=DOC_SIGNATURE_VAL || !entry)
+    return nullptr;
+  const bool unlock=DocLock(*doc);
+  while (entry!=&doc->head && entry->Type()!=DOCT_NEW_LINE) {
+    if ((entry->de_flags&DOCEF_TAG) && entry->tag) {
+      auto *ptr=entry->tag;
+      char ch;
+      do {
+        auto *start=ptr;
+        while (*ptr && *ptr!='$')
+          ptr++;
+        ch=*ptr;
+        *ptr=0;
+        const uint64_t arg=reinterpret_cast<uintptr_t>(start);
+        PrintCpp("%s",1,&arg);
+        *ptr=ch;
+        if (ch=='$') {
+          PrintCpp("$$",0,nullptr);
+          ptr++;
+        }
+      } while (ch);
+    } else if (entry->Type()==DOCT_TAB)
+      PutCharsCpp('\t');
+    entry=entry->next;
+  }
+  PutCharsCpp('\n');
+  if (entry!=&doc->head)
+    entry=entry->next;
+  if (unlock)
+    DocUnlock(*doc);
+  return entry;
+}

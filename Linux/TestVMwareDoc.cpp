@@ -34,6 +34,8 @@ static std::string Startup()
   start+="\n"+Source("LexNumbers.HC");
   start+="\n"+Source("GrInitTime.HC");
   start+="\n"+Source("GodDictSetup.HC");
+  start+="\n"+Source("MapFileErrors.HC");
+  start+="\n"+Source("DocLineOutput.HC");
   // The stock DVD has the dictionary data. Copy the supplemental source
   // to the scratch RAM disk, including its original bitmap spelling.
   start+="\ndict_file=\"B:/GodDict.HC.Z\";\n";
@@ -80,7 +82,7 @@ struct CSamples
 
 struct CTimings
 {
-  uint64_t tables,small,large,words,heap,compiler,numbers;
+  uint64_t tables,small,large,words,heap,compiler,numbers,lines;
 };
 
 static CTimings CheckResults(const fs::path &path,bool native)
@@ -109,9 +111,11 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"JIT values ","90903FD1C5E55503 1 DONE"},
       {"Lex numbers ","2361128BD1424001 1 3F FF DONE"},
       {"Graphics timing ",native ? "1 1 DONE" : "0 1 DONE"},
+      {"Map writer ","195 94CCB0AF9D9C8EA1 767244 DONE"},
+      {"Line output ","3F 4608 4608 589824 DONE"},
       {"        Dictionary aliases ","F DONE"},{"        Dictionary words ","BAD8B1C4DED5BE8B DONE"},
       {"Supplemental memory ","FF F DONE"},{"Legacy archives ","7FF DONE"}};
-  CSamples tables,small,large,words,heap,compiler,numbers;
+  CSamples tables,small,large,words,heap,compiler,numbers,lines;
   unsigned cached=0,uncached=0,bad_volume=0,bad_extent=0,short_images=0;
   size_t next=0;
   bool native_setup=false,private_maps=false,private_stack=false;
@@ -133,6 +137,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
     heap.Read(line,"Heap clocks ");
     compiler.Read(line,"Compiler clocks ");
     numbers.Read(line,"Lex clocks ");
+    lines.Read(line,"Line clocks ");
     if (line.find("Cached Cycles:")!=line.npos) cached++;
     if (line.find("Uncached Cycles:")!=line.npos) uncached++;
     if (line.starts_with("Except:Drv:") && line.find(":&ShortImage+")!=line.npos &&
@@ -158,7 +163,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
   Check(private_stack==native,"FileRead exception named the wrong stack frames");
   Check(cached==4 && uncached==4,"Incomplete supplemental memory timings");
   return {tables.Median(),small.Median(),large.Median(),words.Median(),heap.Median(),
-          compiler.Median(),numbers.Median()};
+          compiler.Median(),numbers.Median(),lines.Median()};
 }
 
 int main(int argc,char **argv)
@@ -175,6 +180,7 @@ try {
     std::cout<<"100,000 heap pairs median ticks, TempleOS "<<reference.heap<<", UnholyOS "<<native.heap<<'\n';
     std::cout<<"96 HolyC functions median ticks, TempleOS "<<reference.compiler<<", UnholyOS "<<native.compiler<<'\n';
     std::cout<<"4,096 numeric tokens median ticks, TempleOS "<<reference.numbers<<", UnholyOS "<<native.numbers<<'\n';
+    std::cout<<"512 DocPutLine calls median ticks, TempleOS "<<reference.lines<<", UnholyOS "<<native.lines<<'\n';
     std::cout<<"Both guests matched the document, storage, graphics, memory, compiler and dictionary checks\n";
   } else
     throw std::runtime_error("TestVMwareDoc prepare stock.iso new.iso | compare stock.log native.log");

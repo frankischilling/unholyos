@@ -8,6 +8,14 @@
 struct CDocHexResult;
 struct CPlainParse;
 
+// Compiler/CExts.HC references supplied by Adam after CInit.
+struct CDocExport
+{
+  const char *name;
+  uintptr_t address;
+};
+extern const CDocExport doc_exports[10];
+
 // Native C++ entries for the compiler imports in Kernel/Kernel.PRJ.
 struct CCompilerImports
 {

@@ -815,10 +815,12 @@ import native DirCurGuestCpp __unholyos_sysv.DirCurGuestCpp
 import native DirFileCpp __unholyos_sysv.DirFileCpp
 import native DirFileGuestCpp __unholyos_sysv.DirFileGuestCpp
 import native Doc2PlainTextCpp __unholyos_sysv.Doc2PlainTextCpp
+import native DocBinsValidateCpp __unholyos_sysv.DocBinsValidateCpp
 import native DocDelCpp __unholyos_sysv.DocDelCpp
 import native DocLoadCpp __unholyos_sysv.DocLoadCpp
 import native DocNewCpp __unholyos_sysv.DocNewCpp
 import native DocPrintCpp __unholyos_sysv.DocPrintCpp
+import native DocPutLineCpp __unholyos_sysv.DocPutLineCpp
 import native DocReadCpp __unholyos_sysv.DocReadCpp
 import native SettingsPushCpp __unholyos_sysv.SettingsPushCpp
 import native SettingsPopCpp __unholyos_sysv.SettingsPopCpp
