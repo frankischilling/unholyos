@@ -10645,7 +10645,9 @@ Terry A. Davis's `Misc/Tour/Tour6.IN` sleeps for 500 ms after
 the suffix. A pending key-up keeps `TaskWait` waiting on the tour's
 input filter. A 1 ms tap left `BootHD` on the command line in both
 the original DVD and UnholyOS. The tour test holds the keys for
-200 ms and checks the completed `BootHDIns` command.
+200 ms and checks the completed `BootHDIns` command. Before pressing
+Space, it checks that `TourPutTask` has focus and its document has
+selected the button. The text can appear one refresh earlier.
 [ACQueueProbe.HC](../Linux/Fixtures/ACQueueProbe.HC) checks both
 orders by posting a key-down alone and a down-up pair.
 

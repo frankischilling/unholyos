@@ -421,6 +421,27 @@ inline void CCharacterGraphicsTest::RunTourSource()
   wait_text("AutoComplete words 3FF DONE");
   cmd(R"("  TCA %X %X %X\n",Fs,&sys_focus_task,&ac;)");
   const auto [term,focus,ac_base]=addresses("TCA ");
+  // TourPut prints Okay before TourPutTask takes focus. Space only
+  // confirms the prompt when its document has selected the button.
+  const auto okay=[&] {
+    wait([&](const Cells &cells) {
+      if (visible(cells).find("Okay")==std::string::npos)
+        return false;
+      const auto task=ReadPhysical<1>(vm,focus)[0];
+      if (!in_memory(task,sizeof(CTask)) ||
+          std::bit_cast<std::array<char,8>>(
+              ReadPhysical<1>(vm,task+offsetof(CTask,task_name))[0])!=
+              std::array<char,8>{'T','o','u','r','P','u','t','\0'})
+        return false;
+      const auto doc=ReadPhysical<1>(vm,task+offsetof(CTask,put_doc))[0];
+      if (!in_memory(doc,sizeof(CDoc)))
+        return false;
+      const auto entry=ReadPhysical<1>(vm,doc+offsetof(CDoc,cur_entry))[0];
+      return entry!=doc && in_memory(entry,sizeof(CDocEntryBase)) &&
+             ReadPhysical<1>(vm,entry+offsetof(CDocEntryBase,type),'b')[0]==DOCT_BTTN;
+    },"TourPut did not focus its Okay button");
+    key("spc");
+  };
   cmd(R"(Cd("T:/Misc/Tour");InFile("Tour");)");
   constexpr std::string_view chapter="Part  6: AutoComplete";
   wait_text(chapter);
@@ -428,8 +449,7 @@ inline void CCharacterGraphicsTest::RunTourSource()
     key("down");
   key("spc");
   wait_text("dictionary definitions.",2500);
-  wait_text("Okay");
-  key("spc");
+  okay();
   wait_text("CTRL-SHIFT-F1");
   const auto choices=wait_text("F01 BootHDIns",2200);
   auto first=visible(choices).find("F01 BootHDIns")+4;
@@ -493,11 +513,9 @@ inline void CCharacterGraphicsTest::RunTourSource()
   wait_text("restart the AutoComplete");
   wait_text("T:/Demo>BootHDIns");
   snapshot("tour-source-completed");
-  wait_text("Okay");
-  key("spc");
+  okay();
   wait_text("short symbol");
-  wait_text("Okay");
-  key("spc");
+  okay();
   wait_text("to abort the source",450);
   wait_text("U(U8 *rip");
   snapshot("tour-disassembler-source");
