@@ -24,6 +24,7 @@ Free(vm_adam_line);
   start+="\n"+Source("RamDiskReset.HC");
   start+="\n"+Source("ImageMountErrors.HC");
   start+="\n"+Source("Fat32RAM.HC");
+  start+="\n"+Source("StreamOpenErrors.HC");
   start+="\n"+Source("RawSectorState.HC");
   start+="\n"+Source("RAMWriteRetry.HC");
   start+="\n"+Source("Fat32Time.HC");
@@ -94,7 +95,7 @@ struct CSamples
 
 struct CTimings
 {
-  uint64_t adam,tables,small,large,words,heap,compiler,numbers,lines;
+  uint64_t adam,tables,small,large,words,heap,compiler,numbers,lines,redsea,fat;
 };
 
 static CTimings CheckResults(const fs::path &path,bool native)
@@ -110,7 +111,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Resident spellings ","FF DONE"},
       {"RAM disk lifetime ","F DONE"},{"RAM disk resets ","FFFF FFFF DONE"},
       {"Image mount errors ","FFF DONE"},
-      {"FAT32 RAM ","FFFF FFFF DONE"},
+      {"FAT32 RAM ","FFFF FFFF DONE"},{"Open failures ","1FFF 1FFF 3F 3F DONE"},
       {"Raw sectors ","7FF 1FFF FFF FFF DONE"},
       {"RAM write retries ","FFF FFF FFF DONE"},{"FAT32 timing ","DONE"},
       {"AC scan errors ","FFFF F DONE"},{"AC timing ","DONE"},
@@ -129,7 +130,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Doc file errors ","1FF 7F F FFFF DONE"},
       {"        Dictionary aliases ","F DONE"},{"        Dictionary words ","BAD8B1C4DED5BE8B DONE"},
       {"Supplemental memory ","FF F DONE"},{"Legacy archives ","7FF DONE"}};
-  CSamples tables,small,large,words,heap,compiler,numbers,lines;
+  CSamples tables,small,large,words,heap,compiler,numbers,lines,redsea,fat;
   unsigned cached=0,uncached=0,bad_volume=0,bad_extent=0,short_images=0;
   size_t next=0;
   const std::string_view startup=native ? "UnholyOS: MakeAdam ticks 0x" :
@@ -156,6 +157,8 @@ static CTimings CheckResults(const fs::path &path,bool native)
     tables.Read(line,"Table clocks ");
     small.Read(line,"RAM clocks 4096 ");
     large.Read(line,"RAM clocks 65536 ");
+    redsea.Read(line,"Open clocks RedSea ");
+    fat.Read(line,"Open clocks FAT32 ");
     words.Read(line,"AC clocks ");
     heap.Read(line,"Heap clocks ");
     compiler.Read(line,"Compiler clocks ");
@@ -187,7 +190,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
   Check(cached==4 && uncached==4,"Incomplete supplemental memory timings");
   Check(adam,"Missing MakeAdam timing");
   return {adam,tables.Median(),small.Median(),large.Median(),words.Median(),heap.Median(),
-          compiler.Median(),numbers.Median(),lines.Median()};
+          compiler.Median(),numbers.Median(),lines.Median(),redsea.Median(),fat.Median()};
 }
 
 int main(int argc,char **argv)
@@ -201,6 +204,8 @@ try {
     std::cout<<"GrSetUpTables median ticks, TempleOS "<<reference.tables<<", UnholyOS "<<native.tables<<'\n';
     std::cout<<"16 FAT32 RAM cycles, 4 KiB median ticks, TempleOS "<<reference.small<<", UnholyOS "<<native.small<<'\n';
     std::cout<<"16 FAT32 RAM cycles, 64 KiB median ticks, TempleOS "<<reference.large<<", UnholyOS "<<native.large<<'\n';
+    std::cout<<"32 RedSea replacements and reopens, median ticks, TempleOS "<<reference.redsea<<", UnholyOS "<<native.redsea<<'\n';
+    std::cout<<"32 FAT32 replacements and reopens, median ticks, TempleOS "<<reference.fat<<", UnholyOS "<<native.fat<<'\n';
     std::cout<<"65,536 AutoComplete words median ticks, TempleOS "<<reference.words<<", UnholyOS "<<native.words<<'\n';
     std::cout<<"100,000 heap pairs median ticks, TempleOS "<<reference.heap<<", UnholyOS "<<native.heap<<'\n';
     std::cout<<"96 HolyC functions median ticks, TempleOS "<<reference.compiler<<", UnholyOS "<<native.compiler<<'\n';

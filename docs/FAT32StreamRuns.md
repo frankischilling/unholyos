@@ -117,6 +117,22 @@ all 128 cache layouts for the seven sectors. It checks the terminator
 and the remaining bytes of the seventh sector. The original DVD and the
 updated guest both printed `FAT32 run retry 7FFFFF 256 256 128 DONE`.
 
+## Running out of space
+
+Terry A. Davis's `Kernel/BlkDev/FileSysFAT.HC::FAT32AllocClus` scans
+from the cluster after the FSInfo hint. At the end of the data area it
+wraps once and keeps scanning until it reaches the end again. Each
+new selection supplies the link for the previous cluster. Only a
+complete chain gets an end marker and a new FSInfo hint.
+
+[StreamOpenErrors.HC](../Linux/Fixtures/StreamOpenErrors.HC) starts with
+a 1,024-sector RAM disk. Replacing a three-block file with a 2,048-block
+stream raises `Drv`. Both FAT copies then link clusters 8 through 974,
+followed by 5, 6 and 7. Slot 7 still contains zero. The hint remains 7.
+An unsuccessful `w+` on a missing file leaves that state intact, and
+the next one-block file starts at 7. The test discards the RAM disk.
+Native image creation still tracks its own allocations for rollback.
+
 ## Retrying FClose
 
 In Terry A. Davis's `Kernel/BlkDev/DskCFile.HC`, `FClose` flushes dirty

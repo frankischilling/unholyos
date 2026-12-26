@@ -5806,6 +5806,22 @@ null-returning open path, including the optical-image module. The FAT32
 cluster probe checks both read and write rejection, unchanged file
 contents and successful ordinary opens.
 
+For a writable drive, `DskCFile.UCPP::FOpenNew` follows the same
+`Del`, `DirContextNew`, `ClusAlloc`, `DirNew` sequence as
+`Kernel/BlkDev/DskCFile.HC::FOpen`. A missing parent produces two
+diagnostics for `w`, one for `w+` and none for a read. A failed
+allocation raises `Drv` in the destination directory. The old file
+is already gone. An update of an existing file skips allocation.
+`Kernel/BlkDev/DskCopy.HC::CopySingle` reaches the same failure
+before printing its copy message. The source survives a failed move.
+
+The translation limits a replacement to a single file. It rejects
+deletion masks, directory targets and lengths that cannot fit the size
+field. FAT32 creation still requires a representable name of at most
+25 bytes. [StreamOpenNative.HC](../Linux/Fixtures/StreamOpenNative.HC)
+compares the RAM disk before and after rejected opens. The DVD builder
+retains a separate aligned allocation for the boot kernel.
+
 On a write-protected RedSea or FAT32 drive, `DskCFile.HC::FOpen` can
 open an existing file with `w+` or prepare an empty file without allocating
 space. The first operation that writes to the device raises `BlkDev`.

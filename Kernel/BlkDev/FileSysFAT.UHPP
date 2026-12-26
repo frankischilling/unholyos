@@ -3,6 +3,41 @@
 
 constexpr uint32_t FAT32_EOC=0x0FFFFFF8, FAT32_RESERVED=0x0FFFFFF0;
 
+static inline uint8_t FAT32SectsPerClus(uint32_t sects)
+{
+  if (sects<=500000) return 1;
+  if (sects<=2000000) return 2;
+  if (sects<=6000000) return 4;
+  if (sects<=12000000) return 8;
+  if (sects<=33000000) return 16;
+  if (sects<=67000000) return 32;
+  return 64;
+}
+
+static inline uint32_t FAT32SectsPerFat(uint32_t sects,uint8_t spc)
+{
+  return (sects/spc)/(BLK_SIZE/4)+1;
+}
+
+// FAT32Fmt in the reference uses this layout even below 65,525 clusters.
+static inline bool FAT32SmallBoot(const CFAT32Boot &br)
+{
+  return br.sects_per_clus==FAT32SectsPerClus(br.sects) &&
+         br.sects_per_fat==FAT32SectsPerFat(br.sects,br.sects_per_clus) &&
+         br.reserved_sects==32 && br.copies_of_fat==2 &&
+         !br.sects_per_track && !br.num_heads && !br.hidden_sects &&
+         !br.backup_boot_sect && br.file_system_info_sect==1 && br.root_clus==2 &&
+         br.media_desc==0xF8 && br.log_drv_num==0x80 && br.ext_signature==0x29 &&
+         !StrNCmpCpp(reinterpret_cast<const char *>(br.oem_name),"MSWIN4.1",8) &&
+         !StrNCmpCpp(reinterpret_cast<const char *>(br.fat_name),"FAT32   ",8);
+}
+
+static inline bool FAT32InfoValid(const CFAT32FileInfoSect &fis)
+{
+  return fis.signature1==0x41615252 && fis.signature2==0x61417272 &&
+         fis.signature3==0xAA550000;
+}
+
 static uint64_t FAT32ClusLimit(const CDrv &dv)
 {
   if (!dv.bd || dv.bd->max_blk<0 || dv.drv_offset<0 || dv.size<=0 ||
