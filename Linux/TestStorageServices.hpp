@@ -47,6 +47,8 @@ constexpr CTextProbe storage_services_probes[]{
      "DONE", "Dictionary errors 7 DONE\n", dictionary_exceptions, true},
     {"kernel-choices", "/KCfgNative.HC", "", "Kernel choices ",
      "DONE", "Kernel choices FFFF DONE\n", {}, true},
+    {"boot-calculations", "/KCfgSizes.HC", "", "Boot calculations ",
+     "DONE", "Boot calculations FFF DONE\n", {}, true},
     {"drive-services", "/DriveServicesProbe.HC", "", "Drive services ",
      "Drive services ", "Drive services 7FF\n", {}, true},
     {"path-names", "/PathNamesProbe.HC", "", "Path names ",

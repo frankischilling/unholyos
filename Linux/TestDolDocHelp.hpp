@@ -732,6 +732,13 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:DFT_TMP_FILENAME","Kernel/KernelA.UHPP");
   verify_source("MN:BOOT_DVD_RELOC_BASE","Kernel/KStart16.UHPP");
   verify_source("MN:KCFG_DEVICE_SLOTS","Kernel/KCfgBoot.UHPP");
+  verify_source("MN:KCfgBootSize","Kernel/KMain.UCPP");
+  for (const char *name:{"CKCfgTerm","CKCfgCode"})
+    verify_source(std::string("MN:")+name,"Kernel/KCfgImage.UHPP");
+  for (const char *name:{"CKCfgOp","CKCfgValue","KCfgApply","KCfgReadExpr","KCfgReadSize",
+                         "KCFG_EXPR_CAP","KCFG_EXPR_DEPTH","KCFG_EXPR_SIZE",
+                         "KCFG_UNSIGNED","KCFG_CHAIN"})
+    verify_source(std::string("MN:")+name,"Kernel/KCfgExpr.UHPP");
   for (const char *name:{"CFG_MEM_INIT","CFG_HEAP_INIT","CFG_VAR_INIT","CFG_STAFF_MODE",
                          "CFG_HOME_DIR","CFG_NO_MP","CFG_TEXT_MODE","CFG_DONT_PROBE",
                          "CFG_MOUNT_IDE_AUTO","CFG_DBG_DISTRO","CFG_OPTIONS_NUM"})

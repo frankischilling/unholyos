@@ -1,6 +1,6 @@
 #pragma once
 
-#include "KCfgBoot.UHPP"
+#include "KCfgExpr.UHPP"
 #include "KCfg.UHPP"
 #include "KernelA.UHPP"
 #include "KStart16.UHPP"
@@ -44,12 +44,45 @@ struct CKCfgMember
   const CKCfgMember *members=nullptr;
 };
 
+// A term keeps its signedness until the next HolyC operator. Late terms
+// depend on the memory pools or the BIOS map of the boot machine.
+struct CKCfgTerm
+{
+  CKCfgValue value{};
+  bool u=false,late=false;
+};
+
+struct CKCfgCode
+{
+  char *buf=nullptr;
+  size_t capacity=0,used=0;
+  bool direct=false;
+  uint64_t min=0,max=0,limit=0;
+
+  void Put(uint8_t byte)
+  {
+    if (used<capacity) buf[used]=byte;
+    used++;
+    direct=false;
+  }
+
+  void Literal(uint64_t n)
+  {
+    using enum CKCfgOp;
+    const auto op=n<=UINT8_MAX?BYTE:n<=UINT16_MAX?WORD:n<=UINT32_MAX?DWORD:QWORD;
+    const unsigned width=1u<<(uint8_t(op)-uint8_t(BYTE));
+    Put(uint8_t(op));
+    for (unsigned i=0;i<width;i++) Put(n>>(i*8));
+  }
+};
+
 // Mount2 emits HolyC for StreamDoc. Translate its device statements into
 // boot records so KMain can use them before the compiler has loaded.
 struct CKCfgInput
 {
   static const CKCfgMember classes[];
   const char *p;
+  CKCfgCode *code=nullptr;
 
   void Space()
   {
@@ -223,11 +256,31 @@ struct CKCfgInput
 
   // KernelB.HH intrinsics and integer functions in KMisc.HC, KUtils.HC
   // and KMathB.HC. All arguments share the expression's depth limit.
-  bool Math(uint64_t &value,bool &is_unsigned,unsigned depth)
+  bool Apply(CKCfgOp op,CKCfgTerm &a,const CKCfgTerm &b,const CKCfgTerm &hi,
+             bool u,bool chain=false)
   {
-    enum { BSF,BSR,ENDIAN16,ENDIAN32,ENDIAN64,BCNT,ABS,SIGN,SQR,
-           MIN,MAX,CLAMP,ROUND,FLOOR,CEIL } op;
-    if (Match("Bsf")) op=BSF;
+    using enum CKCfgOp;
+    if (!b.late && !b.value.n &&
+        (op==DIV || op==MOD || op==ROUND || op==FLOOR || op==CEIL))
+      return false;
+    a.late|=b.late || hi.late;
+    if (code) code->Put(uint8_t(op)|(u?KCFG_UNSIGNED:0)|(chain?KCFG_CHAIN:0));
+    return a.late || KCfgApply(op,a.value,b.value.n,hi.value.n,u,chain);
+  }
+
+  bool Math(CKCfgTerm &a,unsigned depth)
+  {
+    using enum CKCfgOp;
+    CKCfgOp op;
+    bool is_unsigned=false;
+    if (code && Match("BIOSTotalMem")) {
+      if (Take("(") && !Take(")")) return false;
+      code->Put(uint8_t(BIOS));
+      a.late=true;
+      return true;
+    }
+    if (code && Match("Scale2Mem")) op=SCALE;
+    else if (Match("Bsf")) op=BSF;
     else if (Match("Bsr")) op=BSR;
     else if (Match("EndianU16")) op=ENDIAN16;
     else if (Match("EndianU32")) op=ENDIAN32;
@@ -247,52 +300,33 @@ struct CKCfgInput
       is_unsigned=Match("U64");
       if (!is_unsigned && !Match("I64")) return false;
     }
-    uint64_t a,b=0,hi=0;
-    bool arg_unsigned;
-    if (!Take("(") || !Integer(a,arg_unsigned,1,depth+1) ||
-        (op>=MIN && (!Take(",") || !Integer(b,arg_unsigned,1,depth+1))) ||
-        (op==CLAMP && (!Take(",") || !Integer(hi,arg_unsigned,1,depth+1))) ||
-        !Take(")")) return false;
-
-    const bool neg=int64_t(a)<0;
-    const auto less=[&](uint64_t x,uint64_t y) {
-      return is_unsigned?x<y:int64_t(x)<int64_t(y);
-    };
-    switch (op) {
-      case BSF: value=a?std::countr_zero(a):-1; break;
-      case BSR: value=63-std::countl_zero(a); break;
-      case ENDIAN16: value=__builtin_bswap16(uint16_t(a)); break;
-      case ENDIAN32: value=__builtin_bswap32(uint32_t(a)); break;
-      case ENDIAN64: value=__builtin_bswap64(a); break;
-      case BCNT:
-        // The standalone packer has neither set_bits_table nor libgcc.
-        a-=(a>>1)&0x5555555555555555;
-        a=(a&0x3333333333333333)+((a>>2)&0x3333333333333333);
-        a=(a+(a>>4))&0x0F0F0F0F0F0F0F0F;
-        value=a*0x0101010101010101>>56;
-        break;
-      case ABS: value=neg?0-a:a; break;
-      case SIGN: value=neg?UINT64_MAX:uint64_t(a!=0); break;
-      case SQR: value=a*a; break;
-      case MIN: value=less(a,b)?a:b; break;
-      case MAX: value=less(a,b)?b:a; break;
-      case CLAMP:
-        if (less(a,b)) a=b;
-        value=less(hi,a)?hi:a;
-        break;
-      case ROUND: case FLOOR: case CEIL:
-        if (!b) return false;
-        if (op==CEIL) a+=b-1;
-        if (is_unsigned) value=a-a%b;
-        else {
-          // CeilI64 tests the original sign, even if a+to-1 crosses zero.
-          if (neg && op==FLOOR) a++;
-          if (int64_t(a)==INT64_MIN && int64_t(b)==-1) return false;
-          value=a-int64_t(a)%int64_t(b);
-          if (neg && op!=ROUND) value-=b;
-        }
-        break;
+    CKCfgTerm b,hi;
+    if (!Take("(") || !Integer(a,1,depth+1) ||
+        (op>=MIN && (!Take(",") || !Integer(b,1,depth+1))))
+      return false;
+    if (op==CLAMP && (!Take(",") || !Integer(hi,1,depth+1))) return false;
+    if (op==SCALE) {
+      const bool third=Take(",");
+      Space();
+      if (third && *p!=')') {
+        if (!Integer(hi,1,depth+1)) return false;
+      } else {
+        hi.value.n=0x80000000;
+        code->Literal(hi.value.n);
+      }
     }
+    if (!Take(")")) return false;
+    a.u=is_unsigned;
+    if (op!=SCALE) return Apply(op,a,b,hi,is_unsigned);
+    code->Put(uint8_t(SCALE));
+    if (!a.late && !b.late && !hi.late) {
+      // Keep the short CFG1 representation for a bare Scale2Mem call.
+      code->direct=true;
+      code->min=a.value.n;
+      code->max=b.value.n;
+      code->limit=hi.value.n;
+    }
+    a.late=true;
     return true;
   }
 
@@ -334,7 +368,7 @@ struct CKCfgInput
 
   // KernelA.HH constants used by the boot configuration. The packer can
   // also run on the host, before the guest's macro table exists.
-  bool Constant(uint64_t &value,bool &is_unsigned,unsigned depth)
+  bool Constant(uint64_t &value,bool &is_unsigned)
   {
     is_unsigned=false;
     if (*p=='\'' || (*p>='0' && *p<='9')) {
@@ -411,51 +445,51 @@ struct CKCfgInput
         is_unsigned=value>INT64_MAX;
       } else if (Match("MIN")) value=sign?~mask:0;
       else return false;
-    } else return Math(value,is_unsigned,depth);
+    } else return false;
     return true;
-  }
-
-  template<class T>
-  static bool Compare(T a,T b,char op,bool equal)
-  {
-    if (op=='=') return a==b;
-    if (op=='!') return a!=b;
-    if (op=='<') return equal?a<=b:a<b;
-    return equal?a>=b:a>b;
   }
 
   bool Integer(uint64_t &value)
   {
-    bool is_unsigned;
-    return Integer(value,is_unsigned,1,0);
+    CKCfgTerm a;
+    if (!Integer(a,1,0) || a.late) return false;
+    value=a.value.n;
+    return true;
   }
 
-  // Compiler/CInit.HC puts shifts above multiplication, and bitwise
-  // operators above addition. Fold only integer operands here. Scale2Mem
-  // itself needs the pool size of the machine that boots this image.
-  bool Integer(uint64_t &value,bool &is_unsigned,unsigned prec,unsigned depth)
+  // Compiler/CInit.HC puts shifts above multiplication and bitwise
+  // operators above addition. Preserve the middle operand of a chain.
+  bool Integer(CKCfgTerm &a,unsigned prec,unsigned depth)
   {
+    using Op=CKCfgOp;
     enum { OR_OR=1,XOR_XOR,AND_AND,CMP2,CMP,ADD,OR,XOR,AND,MUL,SHIFT,UNARY };
-    if (depth>=24) return false;
+    if (depth>=KCFG_EXPR_DEPTH) return false;
+    const auto start=code?code->used:0;
     if (Take("(")) {
-      if (!Integer(value,is_unsigned,OR_OR,depth+1) || !Take(")")) return false;
+      if (!Integer(a,OR_OR,depth+1) || !Take(")")) return false;
     } else if (*p=='-' || *p=='+' || *p=='~' || *p=='!') {
       const char op=*p++;
-      if (((op=='-' || op=='+') && *p==op) ||
-          !Integer(value,is_unsigned,UNARY,depth+1))
+      if (((op=='-' || op=='+') && *p==op) || !Integer(a,UNARY,depth+1))
         return false;
-      if (op=='-') value=0-value;
-      if (op=='~') value=~value;
-      if (op=='!') value=!value;
-      if (op!='+') is_unsigned=false;
-    } else if (!Constant(value,is_unsigned,depth))
-      return false;
+      if (op!='+') {
+        a.u=false;
+        if (!Apply(op=='-'?Op::NEG:op=='~'?Op::INV:Op::NOT,a,{},{},false))
+          return false;
+      }
+    } else {
+      const auto *name=p;
+      if (Constant(a.value.n,a.u)) {
+        if (code) code->Literal(a.value.n);
+      } else {
+        p=name;
+        if (!Math(a,depth)) return false;
+      }
+    }
     bool chain=false,previous_unsigned=false;
-    uint64_t previous=0;
     for (;;) {
       Space();
       const char op=*p;
-      if (!op) return true;
+      if (!op) break;
       const char next=p[1];
       unsigned rank;
       switch (op) {
@@ -469,86 +503,79 @@ struct CKCfgInput
           if (next!='=') return false;
           rank=CMP2;
           break;
-        default: return true;
+        default: rank=0; break;
       }
-      if (rank<prec) return true;
+      if (rank<prec) break;
       p++;
       if (rank<=CMP2 || rank==SHIFT || (rank==CMP && next=='=')) p++;
       else if (next==op) return false;
 
       // These are value expressions. Even 0&&1/0 raises DivZero in HolyC.
-      uint64_t rhs;
-      bool rhs_unsigned;
-      if (!Integer(rhs,rhs_unsigned,rank+1,depth+1)) return false;
+      CKCfgTerm rhs;
+      if (!Integer(rhs,rank+1,depth+1)) return false;
       if (rank==CMP || rank==CMP2) {
-        // PrsExp.HC saves the middle operand of a chain with IC_PUSH_CMP.
-        const uint64_t lhs=chain?previous:value;
-        const bool u=(chain?previous_unsigned:is_unsigned) || rhs_unsigned;
-        const bool match=u?Compare(lhs,rhs,op,next=='='):
-                           Compare(int64_t(lhs),int64_t(rhs),op,next=='=');
-        value=(!chain || value) && match;
-        is_unsigned=false;
-        previous=rhs;
-        previous_unsigned=rhs_unsigned;
+        const bool u=(chain?previous_unsigned:a.u) || rhs.u;
+        const auto cmp=op=='='?Op::EQ:op=='!'?Op::NE:
+                       op=='<'?(next=='='?Op::LE:Op::LT):(next=='='?Op::GE:Op::GT);
+        if (!Apply(cmp,a,rhs,{},u,chain)) return false;
+        a.u=false;
+        previous_unsigned=rhs.u;
         chain=true;
         continue;
       }
       chain=false;
-      is_unsigned=rank>AND_AND && (is_unsigned || rhs_unsigned);
-      if (rank==OR_OR) value=value || rhs;
-      else if (rank==AND_AND) value=value && rhs;
-      else if (rank==XOR_XOR) value=bool(value)!=bool(rhs);
-      else switch (op) {
-        case '+': value+=rhs; break;
-        case '-': value-=rhs; break;
-        case '|': value|=rhs; break;
-        case '^': value^=rhs; break;
-        case '&': value&=rhs; break;
-        case '*': value*=rhs; break;
-        case '/': case '%':
-          if (!rhs) return false;
-          if (is_unsigned) value=op=='/'?value/rhs:value%rhs;
-          else {
-            if (int64_t(value)==INT64_MIN && int64_t(rhs)==-1) return false;
-            value=op=='/'?int64_t(value)/int64_t(rhs):int64_t(value)%int64_t(rhs);
-          }
-          break;
-        case '<': value<<=rhs&63; break;
-        case '>': value=is_unsigned?value>>(rhs&63):int64_t(value)>>(rhs&63); break;
+      a.u=rank>AND_AND && (a.u || rhs.u);
+      Op binary;
+      switch (op) {
+        case '+': binary=Op::ADD; break;
+        case '-': binary=Op::SUB; break;
+        case '|': binary=rank==OR_OR?Op::LOR:Op::OR; break;
+        case '^': binary=rank==XOR_XOR?Op::LXOR:Op::XOR; break;
+        case '&': binary=rank==AND_AND?Op::LAND:Op::AND; break;
+        case '*': binary=Op::MUL; break;
+        case '/': binary=Op::DIV; break;
+        case '%': binary=Op::MOD; break;
+        case '<': binary=Op::SHL; break;
+        default: binary=Op::SHR; break;
       }
+      if (!Apply(binary,a,rhs,{},a.u)) return false;
     }
+    if (code && !a.late) {
+      code->used=start;
+      code->Literal(a.value.n);
+    }
+    return true;
   }
 
   template<class Limit>
-  bool Scale(CKCfgScaleT<Limit> &s)
+  bool Scale(CKCfgScaleT<Limit> &s,CKCfgNames<Limit> &names,size_t &used,bool allow_expr)
   {
-    uint64_t min,max,limit=0x80000000;
-    const auto *start=p;
-    unsigned depth=0;
-    while (Take("(")) if (++depth>=24) return false;
-    if (Take("Scale2Mem")) {
-      bool arg_unsigned;
-      if (!Take("(") || !Integer(min,arg_unsigned,1,depth+1) || !Take(",") ||
-          !Integer(max,arg_unsigned,1,depth+1))
-        return false;
-      if (Take(",")) {
-        Space();
-        if (*p!=')' && !Integer(limit,arg_unsigned,1,depth+1)) return false;
-      }
-      if (!Take(")")) return false;
-      while (depth) {
-        if (!Take(")")) return false;
-        depth--;
-      }
+    CKCfgCode out;
+    if constexpr (sizeof(Limit)==8) {
+      out.buf=names.paths+used;
+      out.capacity=sizeof(names.paths)-used;
+    }
+    CKCfgTerm a;
+    code=&out;
+    const bool ok=Integer(a,1,0);
+    code=nullptr;
+    if (!ok) return false;
+    uint64_t min=a.value.n,max=min,limit=0x80000000;
+    if (out.direct) {
+      max=out.max;
       // MemPhysical.HC returns max for every pool when limit<=0.
-      if (int64_t(limit)<=0) {
+      if (int64_t(out.limit)<=0)
         min=max;
-        limit=0x80000000;
+      else {
+        min=out.min;
+        limit=out.limit;
       }
-    } else {
-      p=start;
-      if (!Integer(min)) return false;
-      max=min;
+    } else if (a.late) {
+      if (!allow_expr || out.used>=out.capacity) return false;
+      s={KCFG_EXPR_SIZE,uint32_t(out.used),Limit(used)};
+      out.buf[out.used]=0;
+      used+=out.used+1;
+      return true;
     }
     if (min>INT32_MAX || max>INT32_MAX || limit!=Limit(limit)) return false;
     s={uint32_t(min),uint32_t(max),Limit(limit)};
@@ -557,7 +584,7 @@ struct CKCfgInput
 
   template<class Limit>
   bool Device(CKCfgDevT<Limit> &dev,uint8_t boot,CKCfgNames<Limit> &names,size_t &used,
-              bool ram_address)
+              bool ram_address,bool allow_expr)
   {
     uint64_t type,unit,base0,base1,part,release,addr=0;
     if (!Take("bd=BlkDevNextFreeSlot('") || !*p) return false;
@@ -577,7 +604,8 @@ struct CKCfgInput
       case BDT_ISO_FILE_WRITE: {
         CKCfgScaleT<Limit> blocks;
         if ((type==BDT_ISO_FILE_WRITE && (let<'Q' || let>'S')) ||
-            unit || !Take("bd->max_blk=(") || !Scale(blocks) || !blocks.min || !blocks.max ||
+            unit || !Take("bd->max_blk=(") || !Scale(blocks,names,used,allow_expr) ||
+            !blocks.min || !blocks.max ||
             !Take(")-1;"))
           return false;
         dev.blocks=blocks;
@@ -637,14 +665,16 @@ struct CKCfgInput
 };
 
 template<class Limit>
-bool KCfgImage(const CKCfg &c,const char *mount,CKCfgBootT<Limit> &b,bool ram_address)
+bool KCfgImage(const CKCfg &c,const char *mount,CKCfgBootT<Limit> &b,bool ram_address,
+               bool allow_expr)
 {
   for (auto opt:c.opts)
     if (opt>1) return false;
   if (!mount || !c.home_dir || !c.dsk_cache_size_exp || c.opts[CFG_DBG_DISTRO] ||
       b.ahci_boot_lba) return false;
   CKCfgInput cache{c.dsk_cache_size_exp};
-  if (!cache.Scale(b.cache)) return false;
+  size_t used=0;
+  if (!cache.Scale(b.cache,b.names,used,allow_expr)) return false;
   cache.Space();
   if (*cache.p) return false;
   b.boot_drv_let=c.boot_drv_let;
@@ -669,11 +699,10 @@ bool KCfgImage(const CKCfg &c,const char *mount,CKCfgBootT<Limit> &b,bool ram_ad
       ((b.first_hd_drv_let<=b.boot_drv_let && b.boot_drv_let<='L') ||
        (b.first_dvd_drv_let<=b.boot_drv_let && b.boot_drv_let<='Z'));
   in.Space();
-  size_t used=0;
   for (auto &dev:b.devices) dev={};
   for (auto &dev:b.devices) {
     if (!*in.p) break;
-    if (!in.Device(dev,c.boot_drv_let,b.names,used,ram_address)) return false;
+    if (!in.Device(dev,c.boot_drv_let,b.names,used,ram_address,allow_expr)) return false;
     if (dev.let==c.boot_drv_let) {
       // TOS_DVD_DBG_CFG selects an existing RedSea volume on A. BootRAM
       // can also recover a volume when the allocator reuses its address.

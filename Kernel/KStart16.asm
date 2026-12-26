@@ -106,6 +106,7 @@ BITS 16
 ; Locate configuration in both a linked ELF and the installed TOSB.
 ; Keep this 16-byte record immediately before the near jump target.
 EXTERN kcfg_boot_drv_let,sys_mem_init_flag
+	DB	'KEX1'		; Cache and block counts can depend on boot memory.
 	DB	'HDV1'		; The DVD loader can stage an embedded drive above 16 MiB.
 	DB	'CFG4'
 	DD	kcfg_boot_drv_let,sys_mem_init_flag

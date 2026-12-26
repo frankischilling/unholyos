@@ -334,7 +334,8 @@ static bool ConfigureBoot(uint8_t *image,const CKCfg &c,const char *mount,
       init<boot+sizeof(Boot) || !Range(init,7,patch))
     return false;
   auto b=Record<Boot>(image+boot);
-  if (!KCfgImage(c,mount,b,Read(cfg,4)>=0x33474643)) return false;
+  const bool expressions=Read(cfg,4)==0x34474643 && entry>=24 && Read(cfg-8,4)==KCFG_EXPR_CAP;
+  if (!KCfgImage(c,mount,b,Read(cfg,4)>=0x33474643,expressions)) return false;
   Copy(image+boot,&b,sizeof(b));
   image[init]=c.opts[CFG_MEM_INIT];    image[init+1]=c.mem_init_val;
   image[init+2]=c.opts[CFG_HEAP_INIT]; image[init+3]=c.heap_init_val;

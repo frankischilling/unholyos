@@ -46,6 +46,7 @@ static std::string Startup()
   start+="\n"+Source("MediaReadErrors.HC");
   start+="\n"+ReferenceStorageSource("dictionary-errors");
   start+="\n"+ReferenceStorageSource("kernel-choices");
+  start+="\n"+Source("KCfgSizes.HC");
   start+="\n"+Source("GrInitTablesProbe.HC");
   start+="\n"+Source("GrInitReentry.HC");
   start+="\n"+Source("HeapReuse.HC");
@@ -117,6 +118,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"AC scan errors ","FFFF F DONE"},{"AC timing ","DONE"},
       {"AC queue ","3F DONE"},{"Media read errors ","FFFF DONE"},
       {"Dictionary errors ","7 DONE"},{"Kernel choices ","FFFF DONE"},
+      {"Boot calculations ","FFF DONE"},
       {"Graphics tables ","3FF DONE"},{"Graphics reentry ","7F DONE"},
       {"Heap reuse ","7F FF DONE"},{"Graphics timing ",native ? "1 1 DONE" : "0 1 DONE"},
       {"        Dictionary aliases ","F DONE"},{"        Dictionary words ","BAD8B1C4DED5BE8B DONE"},

@@ -1,6 +1,6 @@
 #include "KernelB.UHPP"
 #include "KernelC.UHPP"
-#include "KCfgBoot.UHPP"
+#include "KCfgExpr.UHPP"
 #include "BootEFI.UHPP"
 #include "SerialDev/KUSB.UHPP"
 #include "SerialDev/Keyboard.UHPP"
@@ -15,6 +15,13 @@ CExeResult StartOSFile();
 extern "C" [[noreturn]] void SysHlt();
 extern "C" void MsHardDrvrInstallHC();
 bool StartOS();
+
+bool KCfgBootSize(const CKCfgScaleT<uint64_t> &size,int64_t &out)
+{
+  return KCfgReadSize(size,kcfg_names,
+      [](int64_t min,int64_t max,int64_t limit) { return Scale2Mem(min,max,limit); },
+      [] { return BIOSTotalMem(); },out);
+}
 
 extern "C" bool SysGlblsInit()
 {
@@ -60,7 +67,10 @@ extern "C" bool SysGlblsInit()
     return false;
 
   blkdev.boot_drv_let=kcfg_boot_drv_let;
-  DskCacheInitCpp(Scale2Mem(kcfg_cache_min,kcfg_cache_max,kcfg_cache_limit));
+  int64_t bytes;
+  if (!KCfgBootSize({kcfg_cache_min,kcfg_cache_max,kcfg_cache_limit},bytes))
+    return false;
+  DskCacheInitCpp(bytes);
 
   constexpr int limit = 308, bias = limit + 1;
   pow10_I64 = reinterpret_cast<uint64_t *>(

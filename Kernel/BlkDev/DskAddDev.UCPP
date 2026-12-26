@@ -836,11 +836,15 @@ CDrv *BlkDevsInitAll()
   if (kcfg_devices[0].let && !sys_efi.dvd && !BootAHCI()) {
     for (const auto &dev:kcfg_devices) {
       if (!dev.let) break;
+      const bool sized=dev.type==BDT_RAM || dev.type==BDT_ISO_FILE_WRITE;
+      int64_t blocks=0;
+      if (sized && (!KCfgBootSize(dev.blocks,blocks) || blocks<=0))
+        return nullptr;
       auto *bd=BlkDevNextFreeSlot(dev.let,dev.type);
       if (!bd) return nullptr;
       bd->unit=dev.unit;
-      if (dev.type==BDT_RAM || dev.type==BDT_ISO_FILE_WRITE) {
-        bd->max_blk=Scale2Mem(dev.blocks.min,dev.blocks.max,dev.blocks.limit)-1;
+      if (sized) {
+        bd->max_blk=blocks-1;
         bd->drv_offset=ISO_DRV_OFFSET;
         if (dev.type==BDT_RAM && dev.ram_addr) {
           const auto bytes=(uint64_t(bd->max_blk)+1)*BLK_SIZE;

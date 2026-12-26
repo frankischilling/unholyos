@@ -3,7 +3,8 @@ VMWARE_DIR ?= VMs
 VMWARE_UI ?= gui
 VMWARE_PASTE_PIPE ?=
 VMWARE_DVD_IDE ?= 1:0
-VMWARE_CPU_ARGS = $(if $(VMWARE_CPUS),--cpus "$(VMWARE_CPUS)")
+VMWARE_MACHINE_ARGS = $(if $(VMWARE_CPUS),--cpus "$(VMWARE_CPUS)")
+VMWARE_MACHINE_ARGS += $(if $(VMWARE_MEMORY),--memory "$(VMWARE_MEMORY)")
 ifdef WSL_INTEROP
 VMRUN ?= /mnt/c/Program Files (x86)/VMware/VMware Workstation/vmrun.exe
 vmx_path = $(shell wslpath -a -w "$(VMWARE_DIR)/$(1)/Boot.vmx")
@@ -26,15 +27,15 @@ $(VMWARE_TOOL): Linux/VMware.cpp Linux/VMware.hpp
 
 RUN_ISO ?= $(ISO)
 vmware: $(VMWARE_TOOL) $(RUN_ISO)
-	$(VMWARE_TOOL) $(VMWARE_CPU_ARGS) dvd "$(RUN_ISO)" "$(VMWARE_DIR)/UnholyOS-DVD" "$(VMWARE_PASTE_PIPE)" "$(VMWARE_DVD_IDE)"
+	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) dvd "$(RUN_ISO)" "$(VMWARE_DIR)/UnholyOS-DVD" "$(VMWARE_PASTE_PIPE)" "$(VMWARE_DVD_IDE)"
 
 vmware-reference: $(VMWARE_TOOL)
-	$(VMWARE_TOOL) $(VMWARE_CPU_ARGS) stock "$(TEMPLEOS_REFERENCE_ISO)" "$(VMWARE_DIR)/TempleOS-DVD" "" "$(VMWARE_DVD_IDE)"
+	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) stock "$(TEMPLEOS_REFERENCE_ISO)" "$(VMWARE_DIR)/TempleOS-DVD" "" "$(VMWARE_DVD_IDE)"
 
 # Keep the C: kernel out of the normal D: hard-drive build.
 vmware-hd: $(VMWARE_TOOL)
 	$(MAKE) BUILD="$(BUILD)/ide-c" HDD_BOOT_LETTER=C hard-drive
-	$(VMWARE_TOOL) $(VMWARE_CPU_ARGS) disk "$(BUILD)/ide-c/unholyos-hd.img" "$(VMWARE_DIR)/UnholyOS" "$(VMWARE_PASTE_PIPE)"
+	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) disk "$(BUILD)/ide-c/unholyos-hd.img" "$(VMWARE_DIR)/UnholyOS" "$(VMWARE_PASTE_PIPE)"
 
 run-vmware: vmware
 	"$(VMRUN)" -T ws start "$(call vmx_path,UnholyOS-DVD)" $(VMWARE_UI)
@@ -46,7 +47,7 @@ run-vmware-reference: vmware-reference
 	"$(VMRUN)" -T ws start "$(call vmx_path,TempleOS-DVD)" $(VMWARE_UI)
 
 $(BUILD)/Linux/TestVMwareMP: Linux/TestVMwareMP.cpp Linux/TestMPVector.hpp Linux/VMware.hpp \
-                             Linux/TestTaskStack.hpp Kernel/KernelA.UHPP
+                             Linux/TestTaskStack.hpp Linux/TestKCfgSizes.hpp Kernel/KernelA.UHPP
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
 
@@ -70,7 +71,7 @@ test-vmware-snd: $(BUILD)/Linux/TestVMwareSnd
 VMWARE_DOC_PROBES := LoadBootMaps DirectoryPathErrorProbe DocEmptyMacroProbe DocLoadStateProbe FileErrorStateProbe
 VMWARE_DOC_PROBES += ResidentFallback RamDiskLifetime RamDiskReset ImageMountErrors
 VMWARE_DOC_PROBES += Fat32RAM RAMWriteRetry Fat32Time ACScanErrors ACScanTime
-VMWARE_DOC_PROBES += ACQueueProbe MediaReadErrors DictionaryErrors KCfgNative
+VMWARE_DOC_PROBES += ACQueueProbe MediaReadErrors DictionaryErrors KCfgNative KCfgSizes
 VMWARE_DOC_PROBES += GrInitTablesProbe GrInitReentry PrivateMapProbe HeapReuse
 VMWARE_DOC_FILES := $(addsuffix .HC,$(addprefix Linux/Fixtures/,$(VMWARE_DOC_PROBES) GrInitTime GodDictSetup GodDictProbe SupplementalMemory RezipProbe))
 VMWARE_DICT := Home/Supplemental/Sup1Words/GodDict.HC
@@ -98,8 +99,8 @@ $(BUILD)/vmware-doc.iso: $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(PROBE_SOURCES) $
 .PHONY: vmware-doc test-vmware-doc
 vmware-doc: $(BUILD)/Linux/TestVMwareDoc $(VMWARE_TOOL) $(BUILD)/vmware-doc.iso
 	$< prepare "$(TEMPLEOS_REFERENCE_ISO)" "$(BUILD)/vmware-doc-reference.iso"
-	$(VMWARE_TOOL) $(VMWARE_CPU_ARGS) stock "$(BUILD)/vmware-doc-reference.iso" "$(VMWARE_DIR)/TempleOS-Doc"
-	$(VMWARE_TOOL) $(VMWARE_CPU_ARGS) dvd "$(BUILD)/vmware-doc.iso" "$(VMWARE_DIR)/UnholyOS-Doc"
+	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) stock "$(BUILD)/vmware-doc-reference.iso" "$(VMWARE_DIR)/TempleOS-Doc"
+	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) dvd "$(BUILD)/vmware-doc.iso" "$(VMWARE_DIR)/UnholyOS-Doc"
 
 test-vmware-doc: $(BUILD)/Linux/TestVMwareDoc
 	$< compare "$(VMWARE_DIR)/TempleOS-Doc/serial.log" "$(VMWARE_DIR)/UnholyOS-Doc/serial.log"

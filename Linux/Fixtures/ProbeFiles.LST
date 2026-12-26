@@ -13,6 +13,7 @@ RAMWriteRetry
 ACScanErrors
 DictionaryErrors
 KCfgNative
+KCfgSizes
 GrInitTablesProbe
 GrInitReentry
 FileUtilitiesProbe
