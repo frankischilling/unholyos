@@ -544,7 +544,9 @@ bool BlkDevImageDependsOn(const CBlkDev &image,const CBlkDev &parent);
 bool BlkDevImageBacking(const CBlkDev *bd);
 bool BlkDevRegistered(const CBlkDev *bd);
 bool BlkDevShortImage(const CBlkDev &bd);
-void BlkDevImageError(bool contiguous);
+int64_t BlkDevAddImage(CBlkDev *bd,bool make_free,const CDiagnosticCaller *caller,
+                       const char *boot_path=nullptr);
+void BlkDevImageError(bool contiguous,const CDiagnosticCaller &caller);
 bool BlkDevImageChain(const CBlkDev &bd,bool write=false);
 bool BlkDevImageCanWrite(const CBlkDev *bd);
 bool BlkDevMediaPin(CBlkDev &bd);

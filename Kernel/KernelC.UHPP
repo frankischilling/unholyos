@@ -96,6 +96,47 @@ extern "C" char *StrNewCpp(const char *src,void *mem_task,const uintptr_t *frame
 
 extern "C" void GetOutOfDollarCpp();
 extern "C" uint64_t IsSilentCpp();
+
+// Native calls can skip HolyC adapters. Supply their entry addresses to
+// StrPrint.HC's four Caller arguments, then resume at the real adapter.
+struct CDiagnosticCaller
+{
+  void (*entry)();
+  union {
+    const CDiagnosticCaller *parent;
+    const uintptr_t *adapter;
+  };
+
+  constexpr CDiagnosticCaller(void (*entry)(),const CDiagnosticCaller *parent=nullptr)
+    : entry(entry),parent(parent) {}
+
+  static CDiagnosticCaller Adapter(const void *frame)
+  {
+    CDiagnosticCaller caller{nullptr};
+    caller.adapter=static_cast<const uintptr_t *>(frame);
+    return caller;
+  }
+
+  const uintptr_t *Frames(uintptr_t (&frames)[4][2]) const
+  {
+    // Caller walks frames in order of increasing stack address.
+    auto *p=this;
+    unsigned n=0;
+    while (p && p->entry && n<4) {
+      frames[n][1]=reinterpret_cast<uintptr_t>(p->entry);
+      if (n)
+        frames[n-1][0]=reinterpret_cast<uintptr_t>(frames[n]);
+      ++n;
+      p=p->parent;
+    }
+    const auto *frame=p && !p->entry ? p->adapter : nullptr;
+    if (!n)
+      return frame;
+    frames[n-1][0]=reinterpret_cast<uintptr_t>(frame);
+    return frames[0];
+  }
+};
+
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 extern "C" void PrintErrCpp(const char *fmt, int64_t argc, const uint64_t *argv,
                             const uintptr_t *frame);
@@ -390,6 +431,9 @@ extern "C" uint8_t *FileReadGuestCpp(const char *filename,size_t *out_size,
                                      uint64_t *out_attr);
 extern "C" uint8_t *FileReadCheckedCpp(const char *filename,size_t *out_size,
                                        uint64_t *out_attr,uint64_t &error);
+extern "C" uint8_t *FileReadAtCpp(const char *filename,size_t *out_size,
+                                  uint64_t *out_attr,uint64_t &error,
+                                  const CDiagnosticCaller &caller);
 extern "C" uint64_t FileWriteCpp(const char *filename, const uint8_t *data,
                                  uint64_t count, uint64_t date, uint64_t attr);
 

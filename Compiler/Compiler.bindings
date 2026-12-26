@@ -946,6 +946,7 @@ import native FileReadStored __unholyos_sysv.FileReadStored
 import native FileExpandStored __unholyos_sysv.FileExpandStored
 import native FileReadCpp __unholyos_sysv.FileReadCpp
 import native FileReadCheckedCpp __unholyos_sysv.FileReadCheckedCpp
+import native FileReadAtCpp __unholyos_sysv.FileReadAtCpp
 import native FileWriteCpp __unholyos_sysv.FileWriteCpp
 import native FixSetCpp __unholyos_sysv.FixSetCpp
 import native GetStrCpp __unholyos_sysv.GetStrCpp

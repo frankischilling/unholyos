@@ -348,7 +348,8 @@ extern "C" bool GRScrnCaptureReadCpp(const char *filename,CDC *dc,
 {
   if (!dc)
     dc=gr.dc;
-  CDC *dc2=GRReadCpp(filename,nullptr);
+  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
+  CDC *dc2=GRRead(filename,nullptr,{GRReadHC,&caller});
   if (dc2) {
     dc->color={};
     GrBlotCpp(dc,x,y,dc2);

@@ -387,11 +387,25 @@ static void CacheDiskRead(const char *name,uint8_t *data,size_t size,uint64_t at
   }
 }
 
+extern "C" void FileReadHC();
+
+// Keep the diagnostic stack out of successful disk and resident reads.
+[[gnu::noinline]] static void FileReadError(const char *filename,
+                                           const CDiagnosticCaller *caller)
+{
+  uintptr_t frames[4][2];
+  auto *frame=caller?caller->Frames(frames):nullptr;
+  if (filename)
+    FileNotFoundError(filename,frame);
+  else
+    PrintErrCpp("File System Not Supported\n",0,nullptr,frame);
+}
+
 // Internal callers load compiler resources before DrvUnlock can yield.
 // Walk the absolute path without changing the loader's task directory.
 static uint8_t *FileReadBoot(const char *filename,const char *path,
                               const char *alt,size_t &size,uint64_t &attr,
-                              uint64_t *error)
+                              uint64_t *error,const CDiagnosticCaller *caller)
 {
   auto *dv=Let2DrvCpp(*path,false);
   if (!dv) {
@@ -421,13 +435,13 @@ static uint8_t *FileReadBoot(const char *filename,const char *path,
     }
   }
   DirContextRemap();
-  if (!found) FileNotFoundError(filename);
+  if (!found) FileReadError(filename,caller);
   return data;
 }
 
 static uint8_t *FileReadDisk(const char *filename,const char *path,
                               const char *alt,size_t &size,uint64_t &attr,
-                              uint64_t &error,const uintptr_t *frame)
+                              uint64_t &error,const CDiagnosticCaller *caller)
 {
   auto &task=*CurrentTask();
   const char *names[]={path,alt};
@@ -449,7 +463,7 @@ static uint8_t *FileReadDisk(const char *filename,const char *path,
                         !CdChecked("..",false,&bad_drive,&error)))
           break;
         if (!ReadableFS(*dv)) {
-          PrintErrCpp("File System Not Supported\n",0,nullptr,nullptr);
+          FileReadError(nullptr,caller);
           continue;
         }
         DrvLockCpp(dv);
@@ -466,13 +480,14 @@ static uint8_t *FileReadDisk(const char *filename,const char *path,
       // A malformed chain must not fall through to an alias or parent.
       if (found || error) return data;
     }
-  FileNotFoundError(filename,frame);
+  FileReadError(filename,caller);
   return nullptr;
 }
 
 static uint8_t *FileRead2(const char *filename,size_t *out_size,
                           uint64_t *out_attr,bool *bad_archive,uint64_t *error,
-                          const uintptr_t *frame,bool stored=false)
+                          const CDiagnosticCaller *caller,bool stored=false,
+                          bool guest=false)
 {
   auto &task = *CurrentTask();
   auto *hc = task.data_heap;
@@ -488,10 +503,10 @@ static uint8_t *FileRead2(const char *filename,size_t *out_size,
   uint64_t attr = 0;
   if (path && !ReadResidentFile(path,alt,hc,data,size,attr) &&
       *path && path[1]==':') {
-    if (!frame && !(SYS_RUN_LEVEL&RLF_ADAM_SERVER))
-      data=FileReadBoot(filename,path,alt,size,attr,error);
+    if (!guest && !(SYS_RUN_LEVEL&RLF_ADAM_SERVER))
+      data=FileReadBoot(filename,path,alt,size,attr,error,caller);
     else
-      data=FileReadDisk(filename,path,alt,size,attr,error?*error:path_error,frame);
+      data=FileReadDisk(filename,path,alt,size,attr,error?*error:path_error,caller);
   }
   if (data && !stored)
     data = FileExpand(data, size, attr, hc,bad_archive);
@@ -521,12 +536,13 @@ extern "C" uint8_t *FileReadCpp(const char *filename,size_t *out_size,
 
 // A native caller may need to release its document before raising a
 // HolyC exception. Keep the early loader's directory walk for these reads.
-extern "C" uint8_t *FileReadCheckedCpp(const char *filename,size_t *out_size,
-                                       uint64_t *out_attr,uint64_t &error)
+static uint8_t *FileReadChecked(const char *filename,size_t *out_size,
+                                uint64_t *out_attr,uint64_t &error,
+                                const CDiagnosticCaller *caller)
 {
   bool bad_archive=false;
   error=0;
-  auto *data=FileRead2(filename,out_size,out_attr,&bad_archive,&error,nullptr);
+  auto *data=FileRead2(filename,out_size,out_attr,&bad_archive,&error,caller);
   if (!error && bad_archive)
     error=0x73736572706D6F43; // Compress
   if (error) {
@@ -536,14 +552,28 @@ extern "C" uint8_t *FileReadCheckedCpp(const char *filename,size_t *out_size,
   return data;
 }
 
+extern "C" uint8_t *FileReadCheckedCpp(const char *filename,size_t *out_size,
+                                       uint64_t *out_attr,uint64_t &error)
+{
+  return FileReadChecked(filename,out_size,out_attr,error,nullptr);
+}
+
+extern "C" uint8_t *FileReadAtCpp(const char *filename,size_t *out_size,
+                                  uint64_t *out_attr,uint64_t &error,
+                                  const CDiagnosticCaller &caller)
+{
+  const CDiagnosticCaller read{FileReadHC,&caller};
+  return FileReadChecked(filename,out_size,out_attr,error,&read);
+}
+
 extern "C" uint8_t *FileReadGuestCpp(const char *filename,size_t *out_size,
                                      uint64_t *out_attr)
 {
   bool bad_archive=false;
   uint64_t error=0;
   // The return PC here is inside FileReadHC. Its parent is the HolyC caller.
-  auto *frame=static_cast<const uintptr_t *>(__builtin_frame_address(0));
-  auto *data=FileRead2(filename,out_size,out_attr,&bad_archive,&error,frame);
+  auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
+  auto *data=FileRead2(filename,out_size,out_attr,&bad_archive,&error,&caller,false,true);
   if (error)
     RaiseHolyC(error);
   if (bad_archive)

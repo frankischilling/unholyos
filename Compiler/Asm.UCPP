@@ -1,6 +1,6 @@
 #include "CompilerB.UHPP"
 
-extern "C" void AsmStoreNumHC(),PrsAsmInstHC(),AOTLocalsResolveHC();
+extern "C" void AsmStoreNumHC(),PrsAsmInstHC(),PrsBinFileHC(),AOTLocalsResolveHC();
 
 unsigned AsmKeyword(const char *name)
 {
@@ -530,25 +530,27 @@ extern "C" void PrsAsmDefineCpp(CCmpCtrl &cc,int64_t U8_cnt)
   LexCpp(cc);
 }
 
-uint8_t *AsmReadBin(const char *name,size_t &size,uint64_t &error)
+uint8_t *AsmReadBin(const char *name,size_t &size,uint64_t &error,
+                    const CDiagnosticCaller *caller)
 {
   auto *path=ExtDftCpp(name,"BIN");
   if (!path) {
     error=0x6D654D74754FULL; // OutMem
     return nullptr;
   }
-  auto *buf=FileReadCheckedCpp(path,&size,nullptr,error);
+  auto *buf=caller ? FileReadAtCpp(path,&size,nullptr,error,*caller) :
+                     FileReadCheckedCpp(path,&size,nullptr,error);
   Free(path);
   return buf;
 }
 
-extern "C" void PrsBinFileCpp(CCmpCtrl &cc)
+static void PrsBinFile(CCmpCtrl &cc,const CDiagnosticCaller &caller)
 {
   if (cc.token!=TK_STR)
     LexExceptCpp(cc,"Expecting string at ");
   size_t size=0;
   uint64_t error;
-  auto *buf=AsmReadBin(cc.cur_str,size,error);
+  auto *buf=AsmReadBin(cc.cur_str,size,error,&caller);
   if (error)
     RaiseHolyC(error);
   if (buf)
@@ -634,7 +636,12 @@ static void AsmLabelDef(CCmpCtrl &cc,CHashExport *sym,const CCmpCaller &caller)
   LexCpp(cc);
 }
 
-static void AsmDirective(CCmpCtrl &cc,int64_t key)
+extern "C" void PrsBinFileCpp(CCmpCtrl &cc)
+{
+  PrsBinFile(cc,CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
+}
+
+static void AsmDirective(CCmpCtrl &cc,int64_t key,const CCmpCaller &caller)
 {
   auto &ctrl=*cc.aotc;
   LexCpp(cc);
@@ -689,7 +696,7 @@ static void AsmDirective(CCmpCtrl &cc,int64_t key)
   case AKW_DU8: case AKW_DU16: case AKW_DU32: case AKW_DU64:
     PrsAsmDefineCpp(cc,1<<(key-AKW_DU8));
     break;
-  case AKW_BINFILE: PrsBinFileCpp(cc); break;
+  case AKW_BINFILE: PrsBinFile(cc,{PrsBinFileHC,&caller}); break;
   case AKW_LIST: ctrl.lst=true; break;
   case AKW_NOLIST: ctrl.lst=false; break;
   case AKW_USE16: ctrl.seg_size=16; break;
@@ -717,7 +724,7 @@ void PrsAsmBlkLinked(CCmpCtrl &cc,int64_t cmp_flags,const CCmpCaller &caller)
       if (!entry || (entry->type&HTT_EXPORT_SYS_SYM))
         AsmLabelDef(cc,reinterpret_cast<CHashExport *>(entry),caller);
       else if (entry->type&HTT_ASM_KEYWORD)
-        AsmDirective(cc,reinterpret_cast<CHashGeneric *>(entry)->user_data0);
+        AsmDirective(cc,reinterpret_cast<CHashGeneric *>(entry)->user_data0,caller);
       else if (entry->type&HTT_OPCODE) {
         auto &op=*reinterpret_cast<CHashOpcode *>(entry);
         LexCpp(cc);

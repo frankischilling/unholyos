@@ -3,19 +3,9 @@
 #include "../Kernel/KernelB.UHPP"
 #include "CompilerA.UHPP"
 
-// Native calls within the compiler bypass the HolyC adapters. Keep the
-// corresponding entry addresses for StrPrint.HC's four Caller arguments.
-struct CCmpCaller
+struct CCmpCaller : CDiagnosticCaller
 {
-  void (*entry)();
-  // Only the last link, with no translated entry, holds a HolyC frame.
-  union {
-    const CCmpCaller *parent;
-    const uintptr_t *adapter;
-  };
-
-  constexpr CCmpCaller(void (*entry)(),const CCmpCaller *parent=nullptr)
-    : entry(entry),parent(parent) {}
+  using CDiagnosticCaller::CDiagnosticCaller;
 
   static CCmpCaller Adapter(const void *frame)
   {
@@ -151,7 +141,8 @@ int64_t PrsFunCallLinked(CCmpCtrl &cc,CPrsStkABI *ps,uint8_t indirect,CHashFun *
                          const CCmpCaller &caller);
 extern "C" void LexIncludeStrCpp(CCmpCtrl &cc,const char *name,char *src,uint8_t actual_file);
 extern "C" void PrsAsmBlkCpp(CCmpCtrl &cc,int64_t flags);
-uint8_t *AsmReadBin(const char *name,size_t &size,uint64_t &error);
+uint8_t *AsmReadBin(const char *name,size_t &size,uint64_t &error,
+                    const CDiagnosticCaller *caller=nullptr);
 void PrsAsmBlkLinked(CCmpCtrl &cc,int64_t flags,const CCmpCaller &caller);
 void AOTLocalsResolveLinked(CCmpCtrl &cc,const CCmpCaller &caller);
 void AOTGlblsResolveLinked(CCmpCtrl &cc,CAOTABI &aot,const CCmpCaller &caller);

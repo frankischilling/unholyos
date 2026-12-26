@@ -12654,6 +12654,15 @@ two-byte signature. Terry A. Davis's `Adam/Opt/Utils/FileBMP.HC::BMPRead`
 accepts heights from 1 through `I32_MAX-1`. Both `BMPRead` and `DocBMP`
 report `Invalid BMP File` for a negative height. Only `DocPhoto` also
 reads uncompressed top-down BMPs from earlier PhotoBooth captures.
+
+`DocBMP` and `Adam/Gr/GrDC.HC::DocGR` pass the result of the read to
+`Adam/Gr/SpriteNew.HC::DC2Sprite` even when it is null. After a missing
+file diagnostic the reference reads the dimensions from low memory
+and the sprite allocation raises `OutMem`. The C++ entry raises the same
+exception directly for a null context. `GRScrnCaptureRead` checks the
+result of `GRRead` and returns false in this case. A corrupt archive
+raises `Compress` in the reader before either path reaches the sprite.
+
 The reader checks that the header, requested palette and pixel data fit
 in the file. This rejects short unpadded rows. A new
 DC starts with an empty bitmap and the EQU raster operation, so the
@@ -12916,8 +12925,22 @@ to the formatter. Depths 0 through 3 there correspond to `Caller(1)`
 through `Caller(4)` in Terry A. Davis's `Kernel/StrPrint.HC`. When
 `LexAttachDoc` opens a file, the adapters in `Compiler/Lex.asm` keep
 `LexDocRead` and `FileRead` on the stack. A missing file then identifies
-all three functions and the caller of `LexAttachDoc`. Internal C++ file
-reads without a HolyC frame still print dots for unknown callers.
+all three functions and the caller of `LexAttachDoc`.
+
+`FileReadAtCpp` passes the translated callers to the reader. On error
+`CDiagnosticCaller::Frames` supplies the missing entries and continues
+at the HolyC adapter's frame. The same code handles compiler diagnostics.
+[FileReadCallers.HC](../Linux/Fixtures/FileReadCallers.HC) captures the
+four names, color commands, paths and newlines on fourteen reads through
+the file, document, compiler and graphics routines. Internal reads with
+no caller information still show dots for unknown callers.
+
+`BlkDevInit` prints both image mount errors in
+`Kernel/BlkDev/DskBlkDev.HC`. The native mount path defers the message
+until it has released the device locks. It keeps the addresses of
+`BlkDevInit`, `BlkDevAdd` and the caller for that message. In the
+[VMware test](../Linux/TestVMwareDoc.cpp) both guests must identify
+`BlkDevInit &BlkDevAdd &MountFile &ImageMountErrors`.
 
 Terry A. Davis's `Compiler/PrsLib.HC::COCDel` walks labels in creation
 order. It warns for each defined label with no uses, then reports the

@@ -168,11 +168,13 @@ bool BlkDevRAMInit(CDrv &dv)
   return false;
 }
 
-extern "C" void ThrowHC();
+extern "C" void ThrowHC(),BlkDevInitHC();
 
-void BlkDevImageError(bool contiguous)
+void BlkDevImageError(bool contiguous,const CDiagnosticCaller &caller)
 {
-  auto *frame=static_cast<const uintptr_t *>(__builtin_frame_address(0));
+  uintptr_t frames[4][2];
+  const CDiagnosticCaller init{BlkDevInitHC,&caller};
+  auto *frame=init.Frames(frames);
   if (!contiguous) {
     // FOpen("rc") throws File. BlkDevInit catches it and prints the
     // filename hint. Enter the handler after releasing the mount locks.

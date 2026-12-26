@@ -143,7 +143,8 @@ extern "C" size_t DocEntrySizeCpp(CDoc *doc, CDocEntryBase *entry);
 extern "C" CDoc *DocReadCpp(const char *name, int64_t flags);
 extern "C" CDoc *DocReadGuestCpp(const char *name,int64_t flags);
 CDoc *DocRead(const char *name, int64_t flags, const CDocReadContext *parent,
-              CTask *task = nullptr,const char *source_name=nullptr,bool guest=false);
+              CTask *task=nullptr,const char *source_name=nullptr,bool guest=false,
+              const CDiagnosticCaller *caller=nullptr);
 uint64_t DocWriteChecked(CDoc *doc,uint8_t prompt,uint64_t &error);
 extern "C" uint64_t DocWriteCpp(CDoc *doc, uint8_t prompt);
 bool DocInsDoc(CDoc &doc, CDoc &source);

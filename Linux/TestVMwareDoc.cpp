@@ -39,6 +39,7 @@ Free(vm_adam_line);
   start+="\n"+Source("MediaReadErrors.HC");
   start+="\n"+ReferenceStorageSource("dictionary-errors");
   start+="\n"+Source("PCIReportErrors.HC");
+  start+="\n"+Source("FileReadCallers.HC");
   start+="\n"+ReferenceStorageSource("kernel-choices");
   start+="\n"+Source("KCfgSizes.HC");
   start+="\n"+Source("KCfgCasts.HC");
@@ -123,7 +124,8 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"RAM write retries ","FFF FFF FFF DONE"},{"FAT32 timing ","DONE"},
       {"AC scan errors ","FFFF F DONE"},{"AC timing ","DONE"},
       {"AC queue ","3F DONE"},{"Media read errors ","FFFF DONE"},
-      {"Dictionary errors ","7 DONE"},{"PCI reports ","3FF DONE"},{"Kernel choices ","FFFF DONE"},
+      {"Dictionary errors ","7 DONE"},{"PCI reports ","3FF DONE"},
+      {"Read callers ","FFFF DONE"},{"Kernel choices ","FFFF DONE"},
       {"Boot calculations ","FFF DONE"},{"Boot casts ","FFFF DONE"},
       {"DVD window ","FFFFF DONE"},
       {"Graphics tables ","3FF DONE"},{"Graphics reentry ","7F DONE"},
@@ -176,8 +178,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
     if (line.find("Uncached Cycles:")!=line.npos) uncached++;
     if (line.starts_with("Except:Drv:") && line.find(":&ShortImage+")!=line.npos &&
         line.find(":&MountFile+")!=line.npos) short_images++;
-    if (line.starts_with(native?"BlkDevAddImage BlkDevAddCpp MountFileCpp &MountFile ":
-                               "BlkDevInit &BlkDevAdd &MountFile &ImageMountErrors ")) {
+    if (line.starts_with("BlkDevInit &BlkDevAdd &MountFile &ImageMountErrors ")) {
       if (line.ends_with("Not RedSea")) bad_volume++;
       if (line.ends_with("Not Contiguous.  Move file to filename.ISO.C.")) bad_extent++;
     }
