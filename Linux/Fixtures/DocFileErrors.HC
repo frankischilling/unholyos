@@ -62,6 +62,9 @@ I64 DocEditorErrors(CBlkDev *bd)
   Bool raw=Raw(OFF),debug=IsDbgMode,single=IsSingleUser,lite,mode;
   FileWrite("Good.TXT","test\n",5);
   for (k=0;k<16;k++) {
+    // EdLite waits for a key if either failed read looks like a new file.
+    if (k==7 && bits!=0x7F)
+      break;
     res=-1;
     line=99;
     err=0;

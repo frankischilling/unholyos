@@ -6782,6 +6782,10 @@ restores them after `FileWrite`. A file exception therefore leaves all
 three modes on. A failed save also leaves `RWF_SHOW_DOLLAR` on and
 `RWF_SCROLL` off. The read and write tests in `DocFileErrors.HC` record
 those flags and restore the caller's settings before continuing.
+Before Adam starts serving requests, `Kernel/BlkDev/DskFile.UCPP` reads
+absolute paths without changing the loader's directory. A checked read
+on an absent drive reports `Drv` at this stage too. Otherwise `EdLite`
+opens an empty buffer and waits for the first key.
 
 `FixSet`, `Fix` and the Compile Check action in `Adam/DolDoc/DocCodeTools.HC`
 yield while waiting for `SEMA_FIX`. They release the semaphore before
