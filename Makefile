@@ -520,7 +520,7 @@ all: $(ISO)
 .PHONY: ci-prepare
 ci-prepare: $(BOOT_TEST) $(ISO) $(TEST_ISO) $(STARTUP_TEST_ISO) $(TEST_PLAN)
 
-BOOT_CASES := $(addprefix test-boot-case-,512 3072 4608 no-hpet secondary-slave q35)
+BOOT_CASES := $(addprefix test-boot-case-,480 512 3072 4608 no-hpet secondary-slave q35)
 STARTUP_BOOT_TESTS := test-boot-startup-512 test-boot-startup-3072 test-boot-startup-4608
 DEMO_BOOT_TESTS := test-demo-tic-tac-toe test-demo-screen-capture test-demo-spline test-demo-blot
 COMPILER_FAILURE_TESTS := $(addprefix test-compiler-failures-,module opcodes adam desktop)

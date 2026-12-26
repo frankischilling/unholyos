@@ -258,15 +258,24 @@ extern "C" void KMainCpp()
     return;
   }
   SYS_RUN_LEVEL |= RLF_RAW;
+  uint64_t sys_compile_time;
+  __builtin_memcpy(&sys_compile_time,SYS_COMPILE_TIME,sizeof(sys_compile_time));
+  const uint64_t banner[]{sys_os_version,sys_compile_time,sys_compile_time};
+  PrintCpp("TempleOS V%5.3f\t%D %T\n\n",3,banner);
   if (sys_efi.dvd || BootAHCI())
     BootPutS("Starting timers");
   TimersInit();
+  if (BIOSTotalMem()<uint64_t(0.95*MEM_MIN_MEG*0x100000))
+    RawPrintCpp(4000,"!!! Requires 512Meg of RAM Memory !!!",0,nullptr);
+
   IntsInit();
-  IntInit2();
   // The native APIC uses vector 255. A later HolyC IntInit2 preserves it.
   IntEntrySet(0xFF,IntSpurious);
+  PutS("Enable IRQ's\n");
+  SetRFlags(RFLAGG_NORMAL);
+  BusyCpp(2000);
+  IntInit2();
   SYS_RUN_LEVEL |= RLF_INTERRUPTS;
-  asm volatile("sti" : : : "memory");
   TimeCal();
   if (sys_efi.dvd)
     BootPutS(sys_efi.bytes?"Mounting the live DVD":"Mounting UNHOLYOS.IMG");
@@ -280,6 +289,7 @@ extern "C" void KMainCpp()
     return;
   }
   if (adam_task->cur_dv) {
+    PutS("DskChg(':');\n");
     // An ISO mounted from this DVD already pinned and initialized the media.
     if (BlkDevMediaPinned(*adam_task->cur_dv->bd))
       DrvCpp(':');
@@ -296,6 +306,7 @@ extern "C" void KMainCpp()
   blkdev.ins_unit=kcfg_boot_dvd_unit;
   if (blkdev.home_dir)
     CurrentCPU()->idle_task->cur_dv=blkdev.let_to_drv[*blkdev.home_dir-'A'];
+  DrvRepCpp();
   if (blkdev.dvd_boot_is_good && adam_task->cur_dv &&
       adam_task->cur_dv->bd->type==BDT_ATAPI) {
     const auto *bd=adam_task->cur_dv->bd;
@@ -305,7 +316,7 @@ extern "C" void KMainCpp()
   }
   SYS_RUN_LEVEL |= RLF_BLKDEV;
   if ((!sys_efi.dvd || sys_efi.mp_page) && !kcfg_no_mp) {
-    BootPutS("MultiCore Start");
+    PutS("MultiCore Start\n\n");
     Core0StartMP();
     if (BootAHCI()) {
       BootSerialReport("Online processors ");
@@ -341,7 +352,7 @@ extern "C" void KMainCpp()
 #ifdef UNHOLYOS_BOOT_TESTS
   BootPreCompilerProbe();
 #endif
-  BootPutS("Loading Compiler");
+  PutS("Loading Compiler\n");
   if (adam_task->cur_dv)
     CdCpp("/Compiler",false);
   auto *compiler = adam_task->cur_dv

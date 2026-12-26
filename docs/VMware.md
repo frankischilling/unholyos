@@ -65,6 +65,33 @@ starting it. Answer **No** to the installation and tour prompts for a
 live session. The [catalog](GameCatalog.md) lists the programs and the
 [reference notes](ScheduledFrames.md) identify the DVD and source revision.
 
+### Compare the raw boot screen
+
+Use two fresh DVD machines with one CPU, no disk and IDE 1:0.
+For example, from a Windows checkout in WSL, run
+
+```sh
+make -j8 vmware vmware-reference VMWARE_DIR=VMs/boot TEMPLEOS_REFERENCE_ISO=/path/to/TempleOS.ISO
+```
+
+Start both `Boot.vmx` files. At the install prompt, leave the
+machines running and check their flat RAM files.
+
+```sh
+make test-vmware-boot-text VMWARE_DIR=VMs/boot
+```
+
+The test uses the guest's active font, compilation date and mounted
+drive ranges to reconstruct the expected 640 by 480 monochrome image.
+It checks all 38,400 bytes of `text.raw_scrn_image`, including the
+blank rows and the bit order inside each glyph. Workstation 17.6.4
+reported IDE subcode 0x8A at 0:7:1 for both machines. This check
+assumes that controller and port layout.
+
+Repeat in a fresh directory with `VMWARE_MEMORY=480` on the first
+command for the low memory warning. The guest may pause there while
+`RawPrint` waits.
+
 ### Compare storage, document, configuration and graphics behavior
 
 Use a fresh build directory and the V5.03 DVD identified below. This

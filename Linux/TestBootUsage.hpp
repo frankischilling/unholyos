@@ -25,7 +25,7 @@ static void PrintBootUsage(const char *program)
             << "       " << program
             << " --boot-startup qemu startup-test.iso kernel memory-MiB\n"
             << "       " << program
-            << " --boot-case qemu image.iso kernel {512|3072|4608|no-hpet|secondary-slave|q35}\n"
+            << " --boot-case qemu image.iso kernel {480|512|3072|4608|no-hpet|secondary-slave|q35}\n"
             << "       " << program
             << " --q35-no-compiler qemu image.iso kernel\n"
             << "       " << program

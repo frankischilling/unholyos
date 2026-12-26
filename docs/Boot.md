@@ -156,6 +156,22 @@ written in the guest with `MemInit` enabled. See
 [Kernel configuration](KernelConfiguration.md#embed-a-debug-distribution)
 for the placement rules.
 
+## Kernel startup messages
+
+After `IntInit1`, the kernel prints the version, date and time in the
+raw console. The timestamp comes from `SYS_COMPILE_TIME` in the kernel
+header. On a 480 MiB PC, `make test-boot-case-480` checks for this line
+before drive discovery and follows the boot through `Loading Compiler`.
+
+```text
+!!! Requires 512Meg of RAM Memory !!!Enable IRQ's
+```
+
+The warning has no final newline. At 512 MiB the same row starts with
+`Enable IRQ's`. The [Workstation check](VMware.md#compare-the-raw-boot-screen)
+reads the saved pixels after Adam starts. The PC tests check the serial
+output, including the RAM drive, DVD unit and home directory.
+
 ## Boot tests
 
 `make -j4 --output-sync=target test` runs the full suite. Detailed boot

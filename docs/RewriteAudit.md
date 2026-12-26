@@ -458,6 +458,13 @@ Linux/make_tosz
 
 ## Remaining kernel work
 
+- The [raw boot screen](VMware.md#compare-the-raw-boot-screen) matches
+  the expected 38,400 bytes in both VMware guests at 480 and 1,024 MiB.
+  The expected rows use each guest's own build time and disk ranges.
+  `KMain` now enables interrupts before the two-millisecond wait and
+  the second stage of interrupt setup. The primary IDE probes check
+  DRQ independently of the other status bits.
+
 - [Keyboard.UCPP](../Kernel/SerialDev/Keyboard.UCPP) and
   [Keyboard.asm](../Kernel/SerialDev/Keyboard.asm) share the five writable
   tables from Terry A. Davis's `Kernel/SerialDev/Keyboard.HC` with HolyC.

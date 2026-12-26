@@ -708,6 +708,9 @@ static void DriveStartupInput(CMonitor &vm,const fs::path &serial)
   DriveLines(vm,serial);
   DriveCursor(vm,serial);
   DriveGrid(vm,serial);
+  // The first group also compiles the startup fixtures. Give the document
+  // callbacks, exception demo and screen checks their own interval.
+  vm.ResetDeadline(60s);
   DriveDocFrame(vm,serial);
   DriveDocButton(vm,serial);
   DriveDocCallback(vm,serial);

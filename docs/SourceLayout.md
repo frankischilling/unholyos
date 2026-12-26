@@ -5217,9 +5217,12 @@ provides the command, status and register constants from `KernelA.HH`.
   The separate `ATANop` routine leaves the timestamp alone.
 * `ATAWaitNotBUSY` and `ATAWaitDRQ` sample the requested status bit
   three times before yielding. They accept an absolute deadline in
-  seconds. A nonpositive value disables the deadline. `ATANop` and
-  `ATAPIWaitReady` use the driver's bounded waits while holding the
-  channel lock.
+  seconds. A nonpositive value disables the deadline. In
+  `ATAPIStartStop` and the public `ATAPIReadBlks2`, the command owns
+  the channel and pauses between samples. Its packet and data phases
+  test DRQ alone. `ATAPIWaitReady` reads the status and feature ports
+  in the order in `DskATA.HC`. The empty statement after the test
+  means its result does not change a successful return.
 * `ATAGetDevId` returns the device type. When asked to keep the record,
   it replaces the old pointer with a 512-byte IDENTIFY record on Adam's
   heap for an ATA disk and clears the pointer for an optical or missing
@@ -12502,6 +12505,15 @@ the disk cache before allocating the decimal table. It calls
 drive mounts, `KMainCpp` calls `DskChg` and `HomeSet` before assigning
 the idle task's drive. The native code skips these calls when mounting
 fails so it can report the failure through the boot console.
+
+At `RLf_RAW`, `KMainCpp` follows `Kernel/KMain.HC::KMain` through
+the banner, `TimersInit`, the warning below 95 percent of 512 MiB,
+`IntsInit`, `SetRFlags(RFLAGG_NORMAL)`, `Busy(2000)` and `IntInit2`.
+The native APIC uses vector 255, so startup installs its spurious
+interrupt handler before enabling interrupts. The remaining vectors
+still point to `IntNop` during the wait. `DrvRep` follows assignment
+of the idle drive. The multicore and compiler notices go through
+`PutS`, which also updates the saved raw VGA image.
 
 The distribution DVD and hard-drive kernels build `KMain.UCPP` and
 `StartOS.UCPP` without guest fixture hooks, following the startup paths in
