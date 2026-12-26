@@ -171,7 +171,7 @@ bool MakeBoot()
     return false;
 
   // A Home override can include BootRAM.HC and define both labels itself.
-  const CHomeExport exports[]{
+  static constexpr CHomeExport exports[]{
       {"_HI_CALL",_HI_CALL,"FL:::/Adam/Opt/Boot/BootRAM.HC,29","HiCall",
        "FL:::/Adam/Opt/Boot/BootRAM.HC,3"},
       {"_HI_MEMCPY",_HI_MEMCPY,"FL:::/Adam/Opt/Boot/BootRAM.HC,30","HiMemCpy",

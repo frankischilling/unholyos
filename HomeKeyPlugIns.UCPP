@@ -172,7 +172,7 @@ extern "C" bool MyPutSCpp(const char *)
 
 bool HomeKeyPlugIns()
 {
-  const CHomeExport exports[]{
+  static constexpr CHomeExport exports[]{
       {"TimeIns",TimeInsHC,"FL:::/Doc/Source/HomeKeyPlugIns.HC.Z,4"},
       {"MyPutKey",MyPutKeyHC,"FL:::/Doc/Source/HomeKeyPlugIns.HC.Z,11"},
       {"MyPutS",MyPutSHC,"FL:::/Doc/Source/HomeKeyPlugIns.HC.Z,197"}};

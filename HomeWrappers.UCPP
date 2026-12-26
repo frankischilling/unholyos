@@ -27,7 +27,7 @@ extern "C" void FHC(), RHC(), FDHC(), RDHC();
 
 bool HomeWrappers()
 {
-  const CHomeExport exports[]{
+  static constexpr CHomeExport exports[]{
       {"F",FHC,"FL:::/Doc/Source/HomeWrappers.HC.Z,8"},
       {"R",RHC,"FL:::/Doc/Source/HomeWrappers.HC.Z,13"},
       {"FD",FDHC,"FL:::/Doc/Source/HomeWrappers.HC.Z,18"},
