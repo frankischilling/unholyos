@@ -851,6 +851,7 @@ import native GrBlotCpp __unholyos_sysv.GrBlotCpp
 import native GrCircleCpp __unholyos_sysv.GrCircleCpp
 import native GrFloodFillCpp __unholyos_sysv.GrFloodFillCpp
 import native GrLineCpp __unholyos_sysv.GrLineCpp
+import native GrPaletteInit __unholyos_sysv.GrPaletteInit
 import native GrPaletteGetCpp __unholyos_sysv.GrPaletteGetCpp
 import native GrPlotCpp __unholyos_sysv.GrPlotCpp
 import native GrPrintCpp __unholyos_sysv.GrPrintCpp
@@ -1081,7 +1082,6 @@ import holyc GrEllipse3HC GrEllipse3
 import holyc GrRegPoly3HC GrRegPoly3
 import holyc PopUpColorHC PopUpColor
 import holyc DefineHC Define
-import holyc DefineLstLoadHC DefineLstLoad
 import holyc PopUpOkHC PopUpOk
 import holyc PopUpColorDitherHC PopUpColorDither
 import holyc DCScrnCaptureHC DCScrnCapture

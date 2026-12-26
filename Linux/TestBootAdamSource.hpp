@@ -355,8 +355,6 @@ public:
       Allocation(retained, 1, sizeof(CExeCode));
       const auto code = Read<2>(retained);
       const auto size = Allocation(code[1], 0);
-      if (Contains({code[1], code[1] + size}, rainbow_caller, 1))
-        rainbow_init = true;
       for (auto &image : asm_sources)
         if (code[1] == image.exports.at(image.aliases.front().second)) {
           image.retained = true;
@@ -367,6 +365,7 @@ public:
       retained = code[0];
       ++retained_statements;
     }
+    // KTask.HC retains CCF_HAS_MISC_DATA even for CCF_JUST_LOAD.
     Check(retained_statements==15,("Unexpected Adam statement count "+
                                    std::to_string(retained_statements)).c_str());
     Check(text_help && rainbow_init &&
@@ -436,9 +435,7 @@ public:
               transform_help && gr_files_help && sprite_help && sprite_arrays.size() == 2 &&
               mesh_classes.size() == 3 && mesh_clipboards.size() == 2 &&
               mesh_defines.size() == 9 && bitmap_defines.size() == 27 &&
-              bitmap_menu_caller && Contains(bitmap_init, bitmap_menu_caller, 1) &&
               edit_class && edit_defines.size() == 18 &&
-              edit_menu_caller && Contains(edit_init, edit_menu_caller, 1) &&
               main_defines.size() == 5 &&
               startup_defines.size() == 30 + std::size(adam_doc_defines) +
                                         (heap_log ? 2 : 0) +
@@ -447,7 +444,7 @@ public:
                                         edit_defines.size() + main_defines.size(),
           "Missing Adam startup data or defines");
     Check(flood_ray_class && sprite_defines.size() == 34 && sprite_classes.size() == 20 &&
-              sprite_list_callers.size()==2,
+              sprite_list_callers.size()==4,
           "Missing original sprite classes, defines or list source links");
     for (const auto &name : graphics_declarations)
       Check(graphics_bound.contains(name) || adam_runtime.contains(name) || sources.contains(name),
@@ -564,11 +561,7 @@ private:
   uint64_t define_loader=0;
   std::pair<uint64_t,uint64_t> kernel_payload{};
   std::set<uint64_t> native_list_callers;
-  std::pair<uint64_t, uint64_t> bitmap_init{};
-  std::pair<uint64_t, uint64_t> edit_init{};
-  uint64_t bitmap_menu_caller = 0, edit_menu_caller = 0;
   std::set<std::string> palette_arrays,math_arrays,sprite_arrays;
-  uint64_t rainbow_caller = 0;
   bool rainbow_init = false;
   bool ode_factor = false, ode_help = false;
   CBootHelpFiles help_files;
@@ -1169,10 +1162,6 @@ private:
     if (auto saved = saved_entries.find(name); saved != saved_entries.end())
       Check(ReadPhysical<1>(vm, saved->second)[0] == first,
             (name + " lost its compiled HolyC fallback").c_str());
-    if (name == "GrInit4")
-      bitmap_init = {first, end};
-    if (name == "GrInit3")
-      edit_init = {first, end};
     if (name == "DrawStdMs")
       draw_std_ms = entry;
     for (uint64_t i = 0; i < lines; i++) {
@@ -1202,31 +1191,27 @@ private:
                                    [&](const auto &item) { return item.name == name; });
     if (list != std::end(adam_startup_lists)) {
       const auto link = ReadGuestName(vm, def[3]);
-      const bool sprite = name.starts_with("ST_SPRITE_ELEM_");
-      const bool rainbow = name == "ST_RAINBOW_10";
-      const bool bitmap = name == "ST_SPRITE_BITMAP_MENU";
-      const bool editor = name == "ST_SPRITE_ED_MENU";
+      const bool sprite=name.starts_with("ST_SPRITE_ELEM_") ||
+                        name=="ST_SPRITE_BITMAP_MENU" || name=="ST_SPRITE_ED_MENU";
       Check(uint32_t(def[2]) == 4 && def[10] == list->count && !def[4] &&
                 link.starts_with("AD:0x"),
             ("Invalid Adam startup list " + name).c_str());
-      if (!sprite && !rainbow && !bitmap && !editor) {
+      if (!sprite) {
         auto pc=DefineListCaller(vm,link,kernel_payload.first,kernel_payload.second,define_loader);
         Check(native_list_callers.insert(pc).second,"Adam lists share a source address");
       }
       if (sprite)
         sprite_list_callers.insert(DefineListCaller(vm,link,compiler_payload.first,
                                                    compiler_payload.second,define_loader));
-      if (rainbow)
-        rainbow_caller = std::stoull(link.substr(5), nullptr, 16);
-      if (bitmap)
-        bitmap_menu_caller = std::stoull(link.substr(5), nullptr, 16);
-      if (editor)
-        edit_menu_caller = std::stoull(link.substr(5), nullptr, 16);
       Allocation(def[8], 1, list->data.size());
       Allocation(def[9], 1, list->count * sizeof(uint64_t));
       const auto literal = Read<1>(def[9])[0];
       if (sprite)
         Check(Contains(compiler_payload,literal,list->data.size()),"Sprite literal outside Compiler.BIN");
+      if (name=="ST_RAINBOW_10") {
+        Check(Contains(kernel_payload,literal,list->data.size()),"Rainbow literal outside the kernel");
+        rainbow_init=true;
+      }
       Check(GuestBytesEqual(vm, def[8], list->data) &&
                 GuestBytesEqual(vm, literal, list->data),
             "Adam startup list bytes differ");

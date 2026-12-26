@@ -2,20 +2,20 @@ BITS 64
 %include "Kernel/KernelA.inc"
 SECTION .text
 
-; Keep the original menu literal shared by the list indices. DefineLstLoad
-; records its HolyC caller and installs a new entry in the calling task.
 GLOBAL GrInit4GuestHC
-EXTERN sprite_bitmap_menu,DefineLstLoadHC
-GrInit4GuestHC:
-	PUSH	RBP
-	MOV	RBP,RSP
-	PUSH	QWORD [REL sprite_bitmap_menu]
-	LEA	RAX,[REL .name]
-	PUSH	RAX
-	CALL	DefineLstLoadHC
-	POP	RBP
-	RET
-.name:	DB	"ST_SPRITE_BITMAP_MENU",0
+EXTERN GrInit4HolyC
+HOLYC_CPP GrInit4GuestHC,GrInit4HolyC,0
+
+SECTION .rodata
+GLOBAL sprite_bitmap_source,sprite_bitmap_size
+sprite_bitmap_source:
+	INCBIN	"Adam/Gr/SpriteBitMap.HC"
+sprite_bitmap_end:
+	ALIGN	8, DB 0
+sprite_bitmap_size:
+	DQ	sprite_bitmap_end-sprite_bitmap_source
+
+SECTION .text
 
 GLOBAL PopUpSpriteBitMapGuestHC
 EXTERN PopUpSpriteBitMapCpp

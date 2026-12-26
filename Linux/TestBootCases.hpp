@@ -979,6 +979,60 @@ static void TestWindowSetupFailure(const char *qemu, const fs::path &dir,
                "desktop startup\n";
 }
 
+static void TestEditedGraphicsLists(const char *qemu,const fs::path &dir,
+                                    Bytes image,uint64_t adam_dir,CCompilerFailureDVD &dvd)
+{
+  struct CEdit {
+    const char *file,*list,*init,*other;
+    std::string_view original,edited;
+  };
+  static constexpr CEdit edits[]{
+    {"GrPalette.HC","ST_RAINBOW_10","PaletteSetStd","GrPaletteSet","BLACK","black"},
+    {"SpriteBitMap.HC","ST_SPRITE_BITMAP_MENU","GrInit4","SpriteBitMapEd","Exit","Quit"},
+    {"SpriteEd.HC","ST_SPRITE_ED_MENU","GrInit3","SpriteTransform",
+      "Select/Unselect All","SELECT/unselect all"}};
+  const auto gr=FindRedSeaEntry(image,adam_dir,"Gr");
+  for (const auto &edit:edits) {
+    const auto entry=FindRedSeaEntry(image,ReadLE(image,gr+40,8),edit.file);
+    const auto begin=image.begin()+ReadLE(image,entry+40,8)*512;
+    const auto end=begin+ReadLE(image,entry+48,8);
+    const auto text="\""+std::string(edit.original)+"\\0";
+    const auto at=std::search(begin,end,text.begin(),text.end());
+    Check(at!=end && edit.original.size()==edit.edited.size(),"Missing graphics list literal");
+    std::copy(edit.edited.begin(),edit.edited.end(),at+1);
+  }
+  CMonitor vm(qemu,dvd.Write(image),dir,"pc","512",false);
+  vm.Connect();
+  vm.Boot(dir/"serial.log");
+  vm.Hmp("stop");
+  CacheBootRAM(vm,dir);
+  const auto table=ReadPhysical<4>(vm,ReadPhysical<1>(vm,0x100300+offsetof(CTask,hash_table))[0]);
+  Check(table[1]==1023 && table[3],"Missing Adam table after graphics edits");
+  auto find=[&](std::string_view name,uint32_t kind) {
+    auto address=ReadPhysical<1>(vm,table[3]+8*(BootSymbolHash(name)&table[1]))[0];
+    for (size_t i=0;address && i<1024;++i) {
+      const auto item=ReadPhysical<3>(vm,address);
+      if ((item[2]&HTG_TYPE_MASK)==kind && ReadGuestName(vm,item[1])==name)
+        return address;
+      address=item[0];
+    }
+    throw std::runtime_error("Missing edited Adam symbol "+std::string(name));
+  };
+  for (const auto &edit:edits) {
+    const auto def=ReadPhysical<11>(vm,find(edit.list,HTT_DEFINE_STR));
+    const auto literal=ReadPhysical<1>(vm,def[9])[0];
+    Check(def[8]!=literal && ReadGuestName(vm,def[8])==edit.edited &&
+              ReadGuestName(vm,literal)==edit.edited,"Edited graphics list did not run");
+    for (const char *name:{edit.init,edit.other}) {
+      const auto fun=ReadPhysical<20>(vm,find(name,HTT_FUN));
+      Check(fun[5] && fun[19] && fun[19]==ReadPhysical<1>(vm,fun[5]+8,'w')[0],
+            ("Native binding replaced edited "+std::string(name)).c_str());
+    }
+  }
+  vm.Quit();
+  std::cout<<"Edited graphics lists and their HolyC routines survived Adam startup\n";
+}
+
 static void TestCompilerFailures(const char *qemu, const fs::path &iso,
                                   const fs::path &kernel,
                                   std::string_view group = {})
@@ -1037,8 +1091,10 @@ static void TestCompilerFailures(const char *qemu, const fs::path &iso,
   const fs::path dir = path;
   try {
     CCompilerFailureDVD dvd(dir, original);
-    if (group.empty() || group == "adam")
+    if (group.empty() || group == "adam") {
       TestWindowSetupFailure(qemu, dir, original, adam_dir, dvd);
+      TestEditedGraphicsLists(qemu,dir,original,adam_dir,dvd);
+    }
     for (const auto &test : cases) {
       if (!group.empty() && test.group != group)
         continue;

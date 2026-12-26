@@ -7322,6 +7322,13 @@ module that reads the live graphics text buffer.
 The host heap check accounts for the top-level graphics statements and
 confirms that the guest's `gr` declaration and the renderer use the same address.
 
+`make test-compiler-failures-adam` also boots a private DVD with equal-length
+edits to the first labels in `GrPalette.HC`, `SpriteBitMap.HC` and
+`SpriteEd.HC`. It reads the three defines from Adam's task, checks each
+copy and indexed string, and compares six function addresses with their
+HolyC line tables. The ordinary boot test checks that the original files
+use native callers and writable literals in the kernel and compiler.
+
 `AdamTextBaseProbe.HC` checks all seven entry points from
 `Gr/GrTextBase.HC`, including the four bindings to its assembly labels.
 It covers character and string clipping, packed cells, the stop on

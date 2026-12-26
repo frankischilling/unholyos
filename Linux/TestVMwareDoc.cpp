@@ -49,6 +49,7 @@ static std::string Startup()
   start+="\n"+Source("KCfgSizes.HC");
   start+="\n"+Source("GrInitTablesProbe.HC");
   start+="\n"+Source("GrInitReentry.HC");
+  start+="\n"+Source("GrInitMenus.HC");
   start+="\n"+Source("HeapReuse.HC");
   start+="\n"+Source("GrInitTime.HC");
   start+="\n"+Source("GodDictSetup.HC");
@@ -120,6 +121,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Dictionary errors ","7 DONE"},{"Kernel choices ","FFFF DONE"},
       {"Boot calculations ","FFF DONE"},
       {"Graphics tables ","3FF DONE"},{"Graphics reentry ","7F DONE"},
+      {"Sprite menus ","FF FF 3 DONE"},
       {"Heap reuse ","7F FF DONE"},{"Graphics timing ",native ? "1 1 DONE" : "0 1 DONE"},
       {"        Dictionary aliases ","F DONE"},{"        Dictionary words ","BAD8B1C4DED5BE8B DONE"},
       {"Supplemental memory ","FF F DONE"},{"Legacy archives ","7FF DONE"}};

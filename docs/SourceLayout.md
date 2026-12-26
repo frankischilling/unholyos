@@ -4879,9 +4879,9 @@ repeated calls to `SpriteSetSettings` with null outputs. The first backward
 jump builds an index of the original queue. If the index allocation fails,
 the walk restarts at the first element.
 
-Adam then compiles the original `SpriteEd.HC`. Its `GrInit3` creates
-`ST_SPRITE_ED_MENU`. After startup, all 23 functions in the file have
-native entry points. Calling `GrInit3` again installs a fresh list in
+Adam then compiles the original `SpriteEd.HC`. For the shipped file,
+`GrInit3Cpp` creates `ST_SPRITE_ED_MENU` and Adam binds all 23 functions
+to their native entry points. Calling `GrInit3` again installs a fresh list in
 the caller's task with the same 15 string addresses. `SpriteEd` reads
 the current list for the task title, including the return to Main Menu.
 The boot test checks the source links, native addresses, menu text and
@@ -5034,8 +5034,9 @@ passes, and GR export from `SpriteBitMap.HC`. It runs in the compiler module
 and calls the resident graphics routines through HolyC adapters. The DVD
 includes Terry A. Davis's unchanged `Doc/SpriteBitMap.DD` as the menu help.
 Adam compiles his original `Adam/Gr/SpriteBitMap.HC` after `SpriteMesh.HC`
-in `MakeGr.HC` order. The source's `GrInit4` installs `ST_SPRITE_BITMAP_MENU`.
-Adam then binds all seven functions to `SpriteBitMap.asm`. Calling
+in `MakeGr.HC` order. For the shipped file, `GrInit4Cpp` installs
+`ST_SPRITE_BITMAP_MENU` and Adam binds all seven functions to
+`SpriteBitMap.asm`. Calling
 `GrInit4` again creates a list in the caller's task and keeps the same
 27 string addresses. The nine arguments to `SpriteBitMapEd` include the
 unused document pointer, four separate bounds and the image pointer.
@@ -10240,9 +10241,16 @@ Adam startup. The five `_extern` declarations bind to labels in its retained
 machine code. Guest calls use the original HolyC stack conventions. The
 native renderer uses `Gr/GrAsm.asm` and `Gr/GrScrn.UCPP` for its optimized
 packing and batched VGA writes. `Gr/GrPalette.HC` publishes the source-owned
-arrays and the signatures for the native DAC routines. `Gr/GrDC.HC`
-follows it and supplies device
-contexts, transforms, and GR file routines. The AOT compiler can use
+arrays and the signatures for the native DAC routines. `GrPaletteInit`
+loads the ten rainbow names from writable kernel data. Like `GrInit3Cpp`
+and `GrInit4Cpp`, it calls `DefineLstLoadCpp` with the original double
+terminator. The define keeps a copy of the text and indexes the literal.
+For each of these three files Adam compares the installed source with
+the bytes in `Compiler.BIN`. A change leaves the top-level statements
+and all function bodies in that file under HolyC control.
+
+`Gr/GrDC.HC` follows the palette and supplies device contexts, transforms
+and GR file routines. The AOT compiler can use
 the original `GR_FILE_MAX` definition. Adam compiles `Gr/GrInitB.HC` next
 and retains its definitions and line tables. `GrInitB.asm` includes the
 build's source bytes in `Compiler.BIN`. When the installed file matches,

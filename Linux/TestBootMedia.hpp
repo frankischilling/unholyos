@@ -685,7 +685,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "JobQue", "TaskDerivedValsUpdate", "GridInit", "Yield", "GrLine",
       "GrFillTri0", "DCDepthBufAlloc", "D3I32Norm", "GrCircle", "MenuPush",
       "MenuPop", "MenuEntryFind", "ViewAnglesNew", "ViewAnglesDel", "WinBorder",
-      "PopUp2", "PopUpColorLighting", "Noise", "Beep", "Freq2Ona", "DefineLstLoad",
+      "PopUp2", "PopUpColorLighting", "Noise", "Beep", "Freq2Ona",
       "FilesFind", "DirTreeDel", "DocTop", "DocRead", "DocWrite", "Cd2DirEntry", "DocPut", "DocDisplay",
       "SettingsPush", "SettingsPop", "MenuFilePush", "WinZBufUpdate", "Refresh", "Ed",
       "Plain", "AdamFile", "PopUpFile", "Cd", "Silent", "Move", "CopyTree",
@@ -766,7 +766,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "ACDDictWordsAddCpp", "ACDocRstCpp", "ACSkipCrapCpp", "ACPriorWordInStrCpp",
       "ACFillInAddCpp", "ACPutChoicesCpp", "ACTaskNormalCpp", "ACTaskCtrlCpp", "ACTaskAltCpp"};
   constexpr std::string_view gr_init_imports[]{
-      "GrSetUpTablesHolyC","WinZBufFillCpp","GrInit2HolyC"};
+      "GrSetUpTablesHolyC","WinZBufFillCpp","GrInit2HolyC","GrPaletteInit"};
   Check(native_imports == 154 + std::size(home_imports) + std::size(doc_output_imports) +
             std::size(iso_writer_imports) + std::size(doc_conversion_imports) +
             std::size(win_registry_imports) + std::size(ode_imports) + std::size(ac_imports) +

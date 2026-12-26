@@ -61,6 +61,7 @@
       KERNEL_EXPORT("GrCircleCpp", reinterpret_cast<uintptr_t>(GrCircleCpp))
       KERNEL_EXPORT("GrFloodFillCpp", reinterpret_cast<uintptr_t>(GrFloodFillCpp))
       KERNEL_EXPORT("GrLineCpp", reinterpret_cast<uintptr_t>(GrLineCpp))
+      KERNEL_EXPORT("GrPaletteInit", reinterpret_cast<uintptr_t>(GrPaletteInit))
       KERNEL_EXPORT("GrPaletteGetCpp", reinterpret_cast<uintptr_t>(GrPaletteGetCpp))
       KERNEL_EXPORT("GrPlotCpp", reinterpret_cast<uintptr_t>(GrPlotCpp))
       KERNEL_EXPORT("GrPrintCpp", reinterpret_cast<uintptr_t>(GrPrintCpp))
