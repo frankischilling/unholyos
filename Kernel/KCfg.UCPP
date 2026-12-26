@@ -1,0 +1,153 @@
+#include "KernelB.UHPP"
+#include "KCfgImage.UHPP"
+#include "../Adam/DolDoc/DolDoc.UHPP"
+
+// Kernel/Kernel.PRJ runs Terry A. Davis's configuration prompts in #exe.
+static uint8_t options[]="MemInit\0HeapInit\0VarInit\0StaffMode\0"
+  "HomeDir\0NoMP\0TextMode\0DontProbe\0MountIDEAuto\0DbgDistro\0Help\0";
+
+extern "C" {
+uint8_t *kernel_cfg_options=options;
+int64_t GetI64Cpp(const char *msg,int64_t dft,int64_t lo,int64_t hi);
+uint64_t KCfgLet2Let(uint8_t ch);
+uint64_t KCfgState(uint8_t *option);
+uint64_t PutKeyCpp(int64_t ch,int64_t sc);
+uint64_t KCfgMount2(uint8_t boot_drv_let,CDoc *doc,uint8_t caller_is_prtdsk);
+char *KCfgStrNew(const char *src,CTask *task);
+void KCfgFree(const void *addr);
+}
+
+extern "C" CDoc *KCfgAddDevCpp(CKCfg *c)
+{
+  auto *doc=DocNewCpp(nullptr,nullptr);
+  PutS("\n\nIn anticipation of the drives you will\n"
+       "define shortly, enter the drive letter\n"
+       "of the drive with the account directory.\n"
+       "\n($PURPLE$<ENTER>$FG$ for cur drv) Boot Drv:");
+  auto ch=KCfgLet2Let(GetCharCpp(nullptr,true,false));
+  c->boot_drv_let='A'<=ch && ch<='Z' ? ch : Drv2LetCpp(nullptr);
+  PutS("\n\n$BK,1$$PURPLE$Mount drives so they will be present when "
+       "you boot.$FG$$BK,0$\n");
+  KCfgMount2(c->boot_drv_let,doc,false);
+  return doc;
+}
+
+extern "C" void KCfgOptionsCpp(CKCfg *c)
+{
+  constexpr int64_t CFG_HELP=CFG_OPTIONS_NUM;
+  constexpr uint64_t LMF_IGNORE_CASE=1;
+  char *st=nullptr;
+  do {
+    KCfgFree(st);
+    for (uint64_t i=0;i<CFG_OPTIONS_NUM;i++) {
+      if (i==CFG_HOME_DIR) {
+        const uint64_t args[]{i,uintptr_t(kernel_cfg_options),uintptr_t(c->home_dir)};
+        PrintCpp("$PURPLE$%13tz$FG$:\"%s\"\n",3,args);
+      } else {
+        const uint64_t args[]{i,uintptr_t(kernel_cfg_options),c->opts[i],uintptr_t("ST_OFF_ON")};
+        PrintCpp("$PURPLE$%13tz$FG$:%Z\n",4,args);
+      }
+    }
+    PutS("\nType '$PURPLE$Help$FG$' for help.\n");
+    st=GetStrCpp("Option ($PURPLE$<ENTER>$FG$ when done):","",0);
+    auto i=LstMatchCpp(reinterpret_cast<uint8_t *>(st),kernel_cfg_options,LMF_IGNORE_CASE);
+    if (i==CFG_HELP)
+      PutS("\n"
+           "$PURPLE$MemInit$FG$ Initializes memory above 0x100000 to a val at boot.\n"
+           "$PURPLE$HeapInit$FG$ Initializes MAlloc() memory to a val.\n"
+           "$PURPLE$VarInit$FG$ Initializes glbl var memory to a val.\n"
+           "$PURPLE$HomeDir$FG$ Set home dir.\n"
+           "$PURPLE$NoMP$FG$ No multicore.\n"
+           "$PURPLE$TextMode$FG$ Text Mode (requires hard reboot).\n"
+           "$PURPLE$DontProbe$FG$ Just prompt CD/DVD ports, don't probe.\n"
+           "$PURPLE$MountIDEAuto$FG$ Auto Mount IDE drives to 'C' and 'T'.\n"
+           "$PURPLE$DbgDistro$FG$ Include RAM Drv in Kernel.BIN.\n\n");
+    else if (0<=i && i<CFG_OPTIONS_NUM) {
+      auto state=KCfgState(&c->opts[i]);
+      switch (i) {
+        case CFG_MEM_INIT:
+          if (state)
+            c->mem_init_val=GetI64Cpp("Val (0-255):",255,0,255);
+          break;
+        case CFG_HEAP_INIT:
+          if (state)
+            c->heap_init_val=GetI64Cpp("Val (0-255):",255,0,255);
+          break;
+        case CFG_VAR_INIT:
+          if (state)
+            c->var_init_val=GetI64Cpp("Val (0-255):",255,0,255);
+          break;
+        case CFG_HOME_DIR: {
+          auto *home=GetStrCpp("Home Dir(\"%s\"):",c->home_dir,0);
+          if (!*home) {
+            KCfgFree(home);
+            home=KCfgStrNew("::/Home",nullptr);
+          } else if (home[1]!=':') {
+            uint64_t arg=uintptr_t(home);
+            auto *s=MStrPrintCpp("::%s",1,&arg);
+            KCfgFree(home);
+            home=s;
+          }
+          KCfgFree(c->home_dir);
+          c->home_dir=home;
+          c->opts[i]=StrCmpCpp(reinterpret_cast<const uint8_t *>(home),
+                               reinterpret_cast<const uint8_t *>("::/Home"))!=0;
+          break;
+        }
+        case CFG_MOUNT_IDE_AUTO:
+          if (state) {
+            PutS("First HD Drive Let:");
+            auto hd=KCfgLet2Let(GetCharCpp(nullptr,true,false));
+            c->mount_ide_auto_hd_let='A'<=hd && hd<='Z' ? hd : 0;
+            uint64_t arg=c->mount_ide_auto_hd_let ? hd : 'C';
+            PutKeyCpp('\n',0);
+            PrintCpp("First HD Drive:%C\n",1,&arg);
+            PutS("First CD Drive Let:");
+            auto cd=KCfgLet2Let(GetCharCpp(nullptr,true,false));
+            c->mount_ide_auto_cd_let='A'<=cd && cd<='Z' ? cd : 0;
+            arg=c->mount_ide_auto_cd_let ? cd : 'T';
+            PutKeyCpp('\n',0);
+            PrintCpp("First CD Drive:%C\n",1,&arg);
+          } else {
+            c->mount_ide_auto_hd_let=0;
+            c->mount_ide_auto_cd_let=0;
+          }
+          break;
+        case CFG_DBG_DISTRO:
+          KCfgFree(c->dbg_distro_file);
+          c->dbg_distro_file=nullptr;
+          c->dbg_distro_start=nullptr;
+          if (state) {
+            c->dbg_distro_file=GetStrCpp("Dbg Distro File:",nullptr,0);
+            c->dbg_distro_start=reinterpret_cast<const char *>(
+                GetI64Cpp("Dbg Distro Start:",0,INT64_MIN,INT64_MAX));
+          }
+          break;
+      }
+    }
+  } while (*st);
+  KCfgFree(st);
+}
+
+extern "C" CKCfg *KCfgNewCpp()
+{
+  auto *c=reinterpret_cast<CKCfg *>(CAllocCpp(sizeof(CKCfg),nullptr));
+  if (!c)
+    RaiseHolyC(0x6D654D74754FULL); // OutMem
+  c->add_dev=KCfgAddDevCpp(c);
+  c->home_dir=KCfgStrNew("::/Home",nullptr);
+  c->dsk_cache_size_exp=GetStrCpp("Disk Cache Size in Bytes,\n"
+    "gets rounded-up funny,\n"
+    "($PURPLE$<ENTER>$FG$ will use default.):","Scale2Mem(0x80000,0x8000000)",0);
+  KCfgOptionsCpp(c);
+  return c;
+}
+
+extern "C" void KCfgDelCpp(CKCfg *c)
+{
+  DocDelCpp(c->add_dev);
+  KCfgFree(c->dbg_distro_file);
+  KCfgFree(c->home_dir);
+  KCfgFree(c->dsk_cache_size_exp);
+  KCfgFree(c);
+}

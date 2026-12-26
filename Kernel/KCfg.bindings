@@ -1,0 +1,24 @@
+entry KCfgMain
+export kernel_cfg_options kernel_cfg_options
+export KCfgAddDevHC KCfgAddDev
+export KCfgOptionsHC KCfgOptions
+export KCfgNewHC KCfgNew
+export KCfgDelHC KCfgDel
+import holyc Let2LetHC Let2Let
+import holyc Mount2HC Mount2
+import holyc StrNewHC StrNew
+import native KCfgFree __unholyos_sysv.Free
+import native CAllocCpp __unholyos_sysv.CAllocCpp
+import native DocDelCpp __unholyos_sysv.DocDelCpp
+import native DocNewCpp __unholyos_sysv.DocNewCpp
+import native Drv2LetCpp __unholyos_sysv.Drv2LetCpp
+import native GetCharCpp __unholyos_sysv.GetCharCpp
+import native GetI64Cpp __unholyos_sysv.GetI64Cpp
+import native GetStrCpp __unholyos_sysv.GetStrCpp
+import native LstMatchCpp __unholyos_sysv.LstMatchCpp
+import native MStrPrintCpp __unholyos_sysv.MStrPrintCpp
+import native PrintCpp __unholyos_sysv.PrintCpp
+import native PutKeyCpp __unholyos_sysv.PutKeyCpp
+import native PutS __unholyos_sysv.PutS
+import native RaiseHolyC __unholyos_sysv.RaiseHolyC
+import native StrCmpCpp __unholyos_sysv.StrCmpCpp

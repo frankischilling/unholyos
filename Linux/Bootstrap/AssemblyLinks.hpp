@@ -22,7 +22,7 @@ struct CAssemblyLinks
     std::set<std::string> repeated;
     std::set<std::string> labels{
         "END_RSI_TASK","RESTORE_RSI_TASK","RESTORE_RSI_TASK2","AP_32BIT_INIT",
-        "COREAP_START","SET_SEG_BASE","SYS_GDT_END","SYS_DVD_COMPILE_TIME",
+        "KCfgMain","KCfgState","COREAP_START","SET_SEG_BASE","SYS_GDT_END","SYS_DVD_COMPILE_TIME",
         "SYS_DVD_BOOT_SRC","SYS_DVD_BOOT_BLK","CORE0_EFI_INIT","kcfg_text_mode",
         "DocLinkCall","DCScale","TextLenClip","Mat4x4ScaleFactor","UAsmWarn16",
         "CompilerImportMissing","GrScaleFixed","MeshStatus","SpriteEditorServiceTable","SCRNCAST_CDATE_FREQ",
@@ -98,7 +98,9 @@ struct CAssemblyLinks
           sites.emplace(name,CSite{file,line,name});
       }
     }
-    RedSeaMedia::Require(sites.size()==181+labels.size()+3 && bodies.size()==32 &&
+    RedSeaMedia::Require(sites.size()==184+labels.size()+3 && bodies.size()==32 &&
+                         sites.contains("KCfgLet2Let") && sites.contains("KCfgMount2") &&
+                         sites.contains("KCfgStrNew") &&
                          sites.contains("DVDOpen") && sites.contains("PrsDollarCmdLinked"),
                          "Unexpected assembly import, label or frame count");
     // A field such as CDC_WIDTH is defined in several assembly files.

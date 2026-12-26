@@ -6,6 +6,7 @@ DocLoadStateProbe
 FileErrorStateProbe
 RamDiskLifetime
 DictionaryErrors
+KCfgNative
 FileUtilitiesProbe
 FileReportsProbe
 LocalInitProbe

@@ -7,6 +7,7 @@
 #include "TestGodForms.hpp"
 #include "TestCompilerWarnings.hpp"
 #include "TestNativeSourceMap.hpp"
+#include "ReferenceStorage.hpp"
 
 #include <tuple>
 
@@ -1522,6 +1523,11 @@ inline void CCharacterGraphicsTest::RunPrograms()
           }, "Generated help popup did not return to the prompt");
         }
         cmd("DocClear(,1);HelpIdxOpen;0;");
+      } else if (reference && (probe_name=="doc-load-state" || probe_name=="kernel-choices" ||
+                               probe_name=="dictionary-errors")) {
+        auto file=dir/(std::string(probe_name)+".HC");
+        std::ofstream(file,std::ios::binary)<<ReferenceStorageSource(probe_name);
+        upload(fs::absolute(file),true);
       } else if (reference)
         upload(fs::absolute(std::string("Linux/Fixtures") + probe.source), true);
       else if (god_input || god_song || god_bible || god_doodle ||

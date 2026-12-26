@@ -168,6 +168,7 @@ Preserve the spelling and case of the reference directories and basenames. Use `
 | `Kernel/KStart16.HC`, `KStart32.HC`, `KStart64.HC` | Corresponding `.asm` files under `Kernel/` | Firmware entry and CPU mode transitions |
 | `Kernel/Mem/PageTables.HC` | `Kernel/Mem/PageTables.asm`, `PageTables.UCPP` | Early page tables and memory mapping |
 | `Kernel/KMain.HC` | `Kernel/KMain.UCPP` | Kernel initialization and startup |
+| `Kernel/KCfg.HC` | `Kernel/KCfg.UCPP`, `KCfg.asm`, `KCfg.HH`, `KCfgImage.UHPP` | Guest configuration prompts, HolyC declarations, and the record used by the native kernel packer |
 | `StartOS.HC` | `StartOS.UCPP` | Boot-volume script or native Adam startup after the compiler loads |
 | `Kernel/KLoad.HC` | `Kernel/KLoad.UCPP`, `KLoadRecords.UHPP`, `KLoadExports.UCPP`, `KLoad.asm` | TOSB loading, patch records, module registration, kernel exports, and the public HolyC `Load` adapter |
 | `Kernel/KDefine.HC` | `Kernel/KDefine.UCPP` | String and list definitions, lookup, formatting, undefined-name exceptions, and packed color conversion as implemented |

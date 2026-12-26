@@ -9,16 +9,36 @@ static void VerifyInstalledConfig(CCharacterGraphicsTest &test)
   test.cmd("extern I64 NativeKernelConfigFile(U8 *src,U8 *dst,CKCfg *c,CHeapCtrl *heap);");
   test.cmd(R"("Packer entry %d DONE\n",!!&NativeKernelConfigFile;)");
   test.wait_text("Packer entry 1 DONE");
-  test.cmd("CKCfg *dvd_cfg;");
+  test.cmd("CKCfg *dvd_cfg;CKCfg *(*dvd_new)();U0 (*dvd_del)(CKCfg *);");
   test.cmd("U0 DvdAnswers(){U8 *p=STD_DISTRO_DVD_CFG;"
-           "while (*p) TaskMsg(Fs,NULL,MSG_KEY_DOWN,*p++,0,0);dvd_cfg=KCfgNew;}");
-  test.cmd(R"(DvdAnswers;"DVD prompts %d DONE\n",dvd_cfg->boot_drv_let=='T';)");
-  test.wait_text("DVD prompts 1 DONE",400);
-  test.cmd(R"("DVD config %d DONE\n",NativeKernelConfigFile("::/0000Boot/0000Kernel.BIN.C","B:/Configured.BIN.C",dvd_cfg,Fs->data_heap);)");
-  test.wait_text("DVD config 0 DONE");
-  test.cmd(R"(KCfgDel(dvd_cfg);"DVD file %d DONE\n",!!FileFind("B:/Configured.BIN.C");)");
-  test.wait_text("DVD file 1 DONE");
-  std::cout<<"Installed KCfg.HC and packer applied STD_DISTRO_DVD_CFG to the DVD kernel\n";
+           "while (*p) TaskMsg(Fs,NULL,MSG_KEY_DOWN,*p++,0,0);dvd_cfg=(*dvd_new)();}");
+  test.cmd("dvd_new=&KCfgNew;dvd_del=&KCfgDel;");
+  auto configure=[&](const std::string &tag) {
+    test.cmd("DvdAnswers;\""+tag+R"( prompts %d DONE\n",dvd_cfg->boot_drv_let=='T';)");
+    test.wait_text(tag+" prompts 1 DONE",400);
+    auto file="B:/"+tag+".BIN.C";
+    test.cmd("\""+tag+R"( config %d DONE\n",NativeKernelConfigFile("::/0000Boot/0000Kernel.BIN.C",")"+
+             file+R"(",dvd_cfg,Fs->data_heap);)");
+    test.wait_text(tag+" config 0 DONE");
+    test.cmd(R"((*dvd_del)(dvd_cfg);native_data=FileRead(")"+file+R"(",&native_len);)");
+    auto marker=tag+" kernel ";
+    test.cmd("\""+marker+R"(%X %X %X\n",native_data,&native_len,&native_data;)");
+    auto fields=test.addresses(marker,{1,8,8});
+    auto size=ReadPhysical<1>(test.vm,fields[1])[0];
+    Check(size && test.in_memory(fields[0],size) && ReadPhysical<1>(test.vm,fields[2])[0]==fields[0],
+          "Invalid configured kernel");
+    auto bytes=FileRead(CaptureGuestFile(test.vm,test.dir/(tag+".BIN.C"),fields[0],size));
+    test.cmd("Free(native_data);");
+    return bytes;
+  };
+  auto original=configure("Configured");
+  test.cmd(R"("Prompts loaded %d DONE\n",!!Load("::/Kernel/KCfg.BIN");)");
+  test.wait_text("Prompts loaded 1 DONE");
+  test.cmd("CHashExport *dvd_entry;");
+  test.cmd(R"(dvd_entry=HashFind("KCfgNew",Fs->hash_table,HTT_EXPORT_SYS_SYM);dvd_new=dvd_entry->val;)");
+  test.cmd(R"(dvd_entry=HashFind("KCfgDel",Fs->hash_table,HTT_EXPORT_SYS_SYM);dvd_del=dvd_entry->val;)");
+  Check(configure("Native")==original,"Native and HolyC prompts produced different DVD kernels");
+  std::cout<<"Native and HolyC KCfgNew produced identical DVD kernels with STD_DISTRO_DVD_CFG\n";
 }
 
 static void VerifyNativeBuildTools(CCharacterGraphicsTest &test,
@@ -27,23 +47,23 @@ static void VerifyNativeBuildTools(CCharacterGraphicsTest &test,
   test.vm.ResetDeadline(180s);
   test.cmd("WinMax;DocClear(,1);");
   test.cmd("I64 native_len;U8 *native_data;");
-  const auto directory=media.parent_path()/"Compiler/Native";
-  constexpr const char *names[]{"NativeLink.BIN","NativeKernelImage.BIN"};
+  constexpr const char *names[]{"Compiler/Native/NativeLink.BIN","Compiler/Native/NativeKernelImage.BIN",
+                                "Kernel/KCfg.BIN"};
   for (size_t i=0;i<std::size(names);i++) {
-    const auto expected=FileRead(directory/names[i]);
+    const auto expected=FileRead(media.parent_path()/names[i]);
     const auto marker="NATIVETOOL"+std::to_string(i)+" ";
     test.cmd((i?std::string("Free(native_data);"):std::string{})+
-             "native_data=FileRead(\"::/Compiler/Native/"+names[i]+"\",&native_len);\""+
+             "native_data=FileRead(\"::/"+names[i]+"\",&native_len);\""+
              marker+R"(%X %X %X\n",native_data,&native_len,&native_data;)");
     const auto fields=test.addresses(marker,{1,8,8});
     const auto size=ReadPhysical<1>(test.vm,fields[1])[0];
     Check(!expected.empty() && size==expected.size() && test.in_memory(fields[0],size),
           "Invalid native build tool extent");
-    const auto captured=CaptureGuestFile(test.vm,test.dir/names[i],fields[0],size);
+    const auto captured=CaptureGuestFile(test.vm,test.dir/fs::path(names[i]).filename(),fields[0],size);
     Check(FileRead(captured)==expected,"Packaged native build tool differs from host image");
   }
   test.cmd("Free(native_data);");
-  std::cout<<"Guest read both native build tools under Compiler/Native\n";
+  std::cout<<"Guest read the native build tools and kernel configuration module\n";
 }
 
 static void VerifyDistroStorage(CCharacterGraphicsTest &test)

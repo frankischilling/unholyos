@@ -639,6 +639,10 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
                          "CFG_MOUNT_IDE_AUTO","CFG_DBG_DISTRO","CFG_OPTIONS_NUM"})
     verify_source(std::string("MN:")+name,"Kernel/KCfgImage.UHPP");
   verify_source("MN:CFG_HELP","Kernel/KCfg.HC.Z");
+  for (const char *name:{"KCfgAddDev","KCfgOptions","KCfgNew","KCfgDel","kernel_cfg_options"})
+    verify_source(std::string("MN:")+name,"Kernel/KCfg.UCPP");
+  verify_source("MN:KCfgState","Kernel/KCfg.asm");
+  verify_source("FF:::/Kernel/KCfg.HC,KCfgAddDev","Kernel/KCfg.HC.Z");
   for (const char *name:{"SK_NAME","SK_CLUS"})
     verify_source(std::string("MN:")+name,"Kernel/BlkDev/DskDirA.UCPP");
   for (const char *name:{"LIN_CONGRUE_A","LIN_CONGRUE_C"})

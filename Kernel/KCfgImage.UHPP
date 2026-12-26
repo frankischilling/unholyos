@@ -26,9 +26,14 @@ struct CKCfg
           boot_drv_let,mount_ide_auto_hd_let,mount_ide_auto_cd_let;
 };
 
-static_assert(sizeof(CKCfg)==56 && offsetof(CKCfg,add_dev)==8 &&
+static_assert(sizeof(CKCfg)==56 && offsetof(CKCfg,dsk_cache_size_exp)==0 &&
+              offsetof(CKCfg,add_dev)==8 && offsetof(CKCfg,dbg_distro_file)==16 &&
+              offsetof(CKCfg,dbg_distro_start)==24 &&
               offsetof(CKCfg,home_dir)==32 && offsetof(CKCfg,opts)==40 &&
-              offsetof(CKCfg,mem_init_val)==50 && offsetof(CKCfg,boot_drv_let)==53);
+              offsetof(CKCfg,mem_init_val)==50 && offsetof(CKCfg,heap_init_val)==51 &&
+              offsetof(CKCfg,var_init_val)==52 && offsetof(CKCfg,boot_drv_let)==53 &&
+              offsetof(CKCfg,mount_ide_auto_hd_let)==54 &&
+              offsetof(CKCfg,mount_ide_auto_cd_let)==55);
 
 // The image packer also runs before the compiler has a hash table. Use
 // KernelA.HH names and the packed records that will read the resulting disk.

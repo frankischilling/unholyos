@@ -227,6 +227,14 @@ static void VerifyDocLinks(const CFiles &dvd)
     check(body,name+"(");
     check(adapter,name+"Cpp(");
   }
+  for (const std::string name:{"KCfgAddDev","KCfgOptions","KCfgNew","KCfgDel"}) {
+    auto body=destination(name);
+    Require(body==destination(name+"Cpp") && body.starts_with("Kernel/KCfg.UCPP,"),
+            "Wrong kernel configuration routine for "+name);
+    check(body,name+"Cpp(");
+    check(destination(name+"HC"),"HOLYC_CPP "+name+"HC,"+name+"Cpp,");
+  }
+  check(destination("kernel_cfg_options"),"kernel_cfg_options=options;");
   check(destination("DocReadGuestCpp"),"DocReadGuestCpp(");
   check(destination("DocReadHC"),"HOLYC_CPP DocReadHC,DocReadGuestCpp,");
   Require(destination("Doc2PlainText")==destination("Doc2PlainTextCpp"),

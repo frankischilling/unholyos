@@ -27,6 +27,8 @@ constexpr CTextProbe storage_services_probes[]{
      "DONE", "RAM disk lifetime F DONE\n", {}, true},
     {"dictionary-errors", "/DictionaryErrors.HC", "", "Dictionary errors ",
      "DONE", "Dictionary errors 7 DONE\n", dictionary_exceptions, true},
+    {"kernel-choices", "/KCfgNative.HC", "", "Kernel choices ",
+     "DONE", "Kernel choices FFFF DONE\n", {}, true},
     {"drive-services", "/DriveServicesProbe.HC", "", "Drive services ",
      "Drive services ", "Drive services 7FF\n", {}, true},
     {"path-names", "/PathNamesProbe.HC", "", "Path names ",
