@@ -185,7 +185,7 @@ FUNCTION_RECORDS_TEST_ISO := $(BUILD)/function-records-test.iso
 LIST_UTILITIES_PROBE := Linux/Fixtures/ListUtilitiesProbe.HC
 LIST_UTILITIES_TEST_ISO := $(BUILD)/list-utilities-test.iso
 include Linux/StorageFixtures.mk
-FILE_BMP_PROBES := $(addprefix Linux/Fixtures/,FileBMPProbe.HC MediaReadErrors.HC MediaDefaults.HC PhotoDefaults.HC)
+FILE_BMP_PROBES := $(addprefix Linux/Fixtures/,FileBMPProbe.HC MediaReadErrors.HC FileReadCallers.HC MediaDefaults.HC PhotoDefaults.HC)
 FILE_BMP_TEST_ISO := $(BUILD)/file-bmp-test.iso
 FILE_DIFF_PROBE := Linux/Fixtures/FileDiffProbe.HC Linux/Fixtures/UnholyCPPSource.HC
 FILE_DIFF_TEST_ISO := $(BUILD)/file-diff-test.iso

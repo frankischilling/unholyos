@@ -286,7 +286,8 @@ static void VerifyDocLinks(const CFiles &dvd)
            "ClassMemberLstDel","ClassRep2","Date2Struct","DayOfWeek","DirLongNameFill","DirTreeDel",
            "DocBinPtrRst","DocBinsValidate","DocDataFmt","DocDataScan","DocFileEd",
            "DocHighlight","DocInsDoc","DocLoad","DocPutS","DocRead","DocRemSoftNewLines",
-           "DocRst","DocSave","DocTop","DocBottom","DocUnlock","DrvsRelease","EdLineDown","EdLineUp",
+           "DocRst","DocSave","DocTop","DocBottom","DocType","DocUnlock","DrvsRelease",
+           "EdLineDown","EdLineUp",
            "EdLite","EdSprite","FATNameTo","FifoI64Del","FifoU8Del","FileNameChk","FunSegCacheAdd",
            "FileExtDot","FirstDayOfMon","FirstDayOfYear","FunSegCacheFind","FunSegFind",
            "HashDefineLstAdd","HashDel","HashEntrySize2","HashFunSegFind",
@@ -294,7 +295,7 @@ static void VerifyDocLinks(const CFiles &dvd)
            "InstEntryFind","KbdInit","KbdLEDsSet","LastDayOfMon","LastDayOfYear",
            "LexPutLine","LexPutPos","MapFileLoad","MapFileWrite","MemPagAlloc",
            "MemPagTaskAlloc","MemberFind","MemberLstCmp","MemberLstSize","Now","NowDateTimeStruct",
-           "OptMVCompare","PopUpRangeF64","PrsDollarCmd","QSort","QSort2a","QSort2b",
+           "OptMVCompare","PopUpRangeF64","PrsBinFile","PrsDollarCmd","QSort","QSort2a","QSort2b",
            "TaskFocusNext","YearStartDate"}) {
     const auto body=destination(name),adapter=destination(name+"Cpp");
     Require(body!=adapter && body.substr(0,body.rfind(','))==adapter.substr(0,adapter.rfind(',')),
@@ -310,6 +311,7 @@ static void VerifyDocLinks(const CFiles &dvd)
     check(destination(name+"HC"),"HOLYC_CPP "+name+"HC,"+name+"Cpp,");
   }
   check(destination("kernel_cfg_options"),"kernel_cfg_options=options;");
+  check(destination("FileReadAtCpp"),"FileReadAtCpp(");
   check(destination("DocReadGuestCpp"),"DocReadGuestCpp(");
   check(destination("DocReadHC"),"HOLYC_CPP DocReadHC,DocReadGuestCpp,");
   Require(destination("Doc2PlainText")==destination("Doc2PlainTextCpp"),

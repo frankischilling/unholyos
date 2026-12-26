@@ -351,23 +351,8 @@ extern "C" void ICPutCpp(const CCmpCtrl &cc,const CIntermediateCodeABI &i)
 
 void CCmpCaller::Report(bool error,const char *fmt,int64_t argc,const uint64_t *argv) const
 {
-  // Caller walks increasing stack addresses. Lay out only the translated
-  // frames here, then continue at the real HolyC adapter, if present.
   uintptr_t frames[4][2];
-  const CCmpCaller *p=this;
-  unsigned n=0;
-  while (p && p->entry && n<4) {
-    frames[n][1]=reinterpret_cast<uintptr_t>(p->entry);
-    if (n)
-      frames[n-1][0]=reinterpret_cast<uintptr_t>(frames[n]);
-    ++n;
-    p=p->parent;
-  }
-  const auto *frame=p && !p->entry ? p->adapter : nullptr;
-  if (n) {
-    frames[n-1][0]=reinterpret_cast<uintptr_t>(frame);
-    frame=frames[0];
-  }
+  auto *frame=Frames(frames);
   if (error)
     PrintErrCpp(fmt,argc,argv,frame);
   else

@@ -447,7 +447,8 @@ static bool BlkDevImageSlot(const CBlkDev *bd)
   return false;
 }
 
-static int64_t BlkDevAddImage(CBlkDev *bd,bool make_free,const char *boot_path=nullptr)
+int64_t BlkDevAddImage(CBlkDev *bd,bool make_free,const CDiagnosticCaller *caller,
+                       const char *boot_path)
 {
   if (!BlkDevImageSlot(bd)) return 0;
   bool write=bd->type==BDT_ISO_FILE_WRITE;
@@ -594,8 +595,8 @@ static int64_t BlkDevAddImage(CBlkDev *bd,bool make_free,const char *boot_path=n
   }
   Free(resolved);
   if (short_image) RaiseHolyC(0x767244); // Drv
-  if (!boot_path && (not_contiguous || not_redsea))
-    BlkDevImageError(!not_contiguous);
+  if (caller && (not_contiguous || not_redsea))
+    BlkDevImageError(!not_contiguous,*caller);
   if (rollback_failed)
     PutS("Image mount rollback failed\n");
   return res;
@@ -604,8 +605,10 @@ static int64_t BlkDevAddImage(CBlkDev *bd,bool make_free,const char *boot_path=n
 extern "C" int64_t BlkDevAddCpp(CBlkDev *bd, int64_t prt_num, uint8_t whole_drv,
                                 uint8_t make_free)
 {
-  if (BlkDevImageSlot(bd))
-    return BlkDevAddImage(bd,make_free);
+  if (BlkDevImageSlot(bd)) {
+    const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
+    return BlkDevAddImage(bd,make_free,&caller);
+  }
   CMemLock lock(mount_flags);
   unsigned slot = 0;
   while (slot < BLKDEVS_NUM && bd != blkdev.blkdevs + slot)
@@ -865,7 +868,7 @@ CDrv *BlkDevsInitAll()
         if (dev.name_offset>=sizeof(kcfg_names.paths) ||
             kcfg_names.paths[sizeof(kcfg_names.paths)-1]) return nullptr;
         bd->drv_offset=ISO_DRV_OFFSET;
-        BlkDevAddImage(bd,dev.make_free,kcfg_names.paths+dev.name_offset);
+        BlkDevAddImage(bd,dev.make_free,nullptr,kcfg_names.paths+dev.name_offset);
         continue;
       } else if (dev.type==BDT_ATAPI && !dev.ports.base0) {
         if ((kcfg_dont_probe || !BootDVDProbeAll(*bd)) &&

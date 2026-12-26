@@ -47,6 +47,7 @@ StrUtilsProbe
 TouchProbe
 FileBMPProbe
 MediaReadErrors
+FileReadCallers
 MediaDefaults
 PhotoDefaults
 ScaleIndentAllocationProbe

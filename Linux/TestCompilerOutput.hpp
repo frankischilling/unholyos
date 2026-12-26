@@ -1538,12 +1538,15 @@ constexpr std::string_view media_read_exceptions[]{
     "StrPrint","StrPrint","StrPrint","StrPrint","StrPrint"};
 constexpr std::string_view media_exceptions[]{"ScanFlag","ScanFlag","FUF"};
 constexpr std::string_view photo_exceptions[]{"ScanFlag"};
+constexpr std::string_view read_caller_exceptions[]{"OutMem","OutMem","OutMem","OutMem"};
 constexpr CTextProbe file_bmp_probes[]{
     {"bmp", "/FileBMPProbe.HC", "", "BMP bytes ", "DONE",
      "BMP bytes 6CB671F2 BA18A194 B90246C7\nBMP checks 3FFFF DONE\n",
      bmp_write_exceptions,true},
     {"media-read-errors","/MediaReadErrors.HC","","Media read errors ","DONE",
      "Media read errors FFFF DONE\n",media_read_exceptions,true},
+    {"read-callers","/FileReadCallers.HC","","Read callers ","DONE",
+     "Read callers FFFF DONE\n",read_caller_exceptions,true},
     {"media-defaults","/MediaDefaults.HC","","Invalid BMP File","DONE",
      "Invalid BMP File\nMedia defaults 1F DONE\n",media_exceptions,true},
     {"photo-defaults","/PhotoDefaults.HC","","Photo defaults ","DONE",

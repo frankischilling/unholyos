@@ -240,11 +240,12 @@ static bool BMPRLE4Read(CDC *dc, const uint8_t *ptr, const uint8_t *end,
 }
 
 static CDC *BMPRead(const char *filename, bool dither_probability,
-                    bool use_ms_paint_palette, bool photo)
+                    bool use_ms_paint_palette,bool photo,
+                    const CDiagnosticCaller &caller)
 {
   size_t size;
   uint64_t error;
-  auto *buf = FileReadCheckedCpp(filename,&size,nullptr,error);
+  auto *buf=FileReadAtCpp(filename,&size,nullptr,error,caller);
   if (error)
     RaiseHolyC(error);
   if (!buf)
@@ -335,13 +336,12 @@ static CDC *BMPRead(const char *filename, bool dither_probability,
 extern "C" CDC *BMPReadCpp(const char *filename, uint8_t dither_probability,
                            uint8_t use_ms_paint_palette)
 {
-  return BMPRead(filename,dither_probability,use_ms_paint_palette,false);
+  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
+  return BMPRead(filename,dither_probability,use_ms_paint_palette,false,caller);
 }
 
 static void DocBMPDisplay(CDoc *doc, CDC *dc)
 {
-  if (!dc)
-    return;
   auto *elems = DC2SpriteCpp(dc);
   if (elems)
     DocSpriteCpp(doc, elems, nullptr);
@@ -349,16 +349,22 @@ static void DocBMPDisplay(CDoc *doc, CDC *dc)
   DCDelCpp(dc);
 }
 
+extern "C" void BMPReadHC();
+
 extern "C" void DocBMPCpp(CDoc *doc, const char *filename,
                           uint8_t dither_probability,
                           uint8_t use_ms_paint_palette)
 {
-  DocBMPDisplay(doc, BMPReadCpp(filename, dither_probability, use_ms_paint_palette));
+  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
+  DocBMPDisplay(doc,BMPRead(filename,dither_probability,use_ms_paint_palette,
+                            false,{BMPReadHC,&caller}));
 }
 
 extern "C" void DocPhotoCpp(CDoc *doc, const char *filename)
 {
-  DocBMPDisplay(doc,BMPRead(filename,false,false,true));
+  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
+  if (auto *dc=BMPRead(filename,false,false,true,caller))
+    DocBMPDisplay(doc,dc);
 }
 
 extern "C" int64_t BMPScrnCaptureCpp(const char *filename, int64_t bits,

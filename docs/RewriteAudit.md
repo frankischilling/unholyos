@@ -571,8 +571,13 @@ Linux/make_tosz
   contiguous FAT32 files, nested images, optical backing pins, and
   the mounted-image guest ISO builder.
   The [image tests](../Linux/Fixtures/ImageMountErrors.HC) cover short
-  files, a partial final sector, the two mount diagnostics and reuse of
-  a cached boot sector after a rejected mount. The [RAM reset tests](../Linux/Fixtures/RamDiskReset.HC)
+  files, a partial final sector, both mount diagnostics and reuse of a
+  cached boot sector after a rejected mount. The VMware comparison
+  checks each caller name in both messages.
+  [FileReadCallers.HC](../Linux/Fixtures/FileReadCallers.HC) checks
+  missing files in the compiler, DolDoc and graphics routines, including
+  the `OutMem` exception when `DC2Sprite` receives a null context.
+  The [RAM reset tests](../Linux/Fixtures/RamDiskReset.HC)
   check a replacement buffer, a restored volume, a FAT32 reset and
   allocation of a new buffer at two drive offsets.
   [PathStorageProbe.HC](../Linux/Fixtures/PathStorageProbe.HC) checks

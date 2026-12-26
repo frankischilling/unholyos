@@ -5,7 +5,8 @@
 #include "TestDistroBoot.hpp"
 
 constexpr std::string_view capture_probe_output =
-    ". . . . ERROR: File not found: \"B:/CaptureProbeMissing.GR.Z\".\n"
+    "&FileRead &GRRead &GRScrnCaptureRead &CaptureProbe "
+    "ERROR: File not found: \"B:/CaptureProbeMissing.GR.Z\".\n"
     "capture probe 7F\n";
 
 static void VerifyFunctionDeclarations(std::string_view output)

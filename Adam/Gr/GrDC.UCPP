@@ -596,37 +596,54 @@ extern "C" int64_t GRWriteCpp(const char *filename, CDC *dc, int64_t dcsf_flags)
   return size;
 }
 
-extern "C" CDC *GRReadCheckedCpp(const char *filename,CTask *task,uint64_t &error)
+static CDC *GRReadChecked(const char *filename,CTask *task,uint64_t &error,
+                          const CDiagnosticCaller *caller)
 {
   size_t size;
   auto *st=ExtDftCpp(filename,"GR.Z");
   error=0;
-  auto *src=st ? FileReadCheckedCpp(st,&size,nullptr,error) : nullptr;
+  uint8_t *src=nullptr;
+  if (st)
+    src=caller ? FileReadAtCpp(st,&size,nullptr,error,*caller) :
+                 FileReadCheckedCpp(st,&size,nullptr,error);
   Free(st);
   auto *dc=src ? DCLoad(src,size,nullptr,task) : nullptr;
   Free(src);
   return dc;
 }
 
-extern "C" CDC *GRReadCpp(const char *filename, CTask *task)
+extern "C" CDC *GRReadCheckedCpp(const char *filename,CTask *task,uint64_t &error)
+{
+  return GRReadChecked(filename,task,error,nullptr);
+}
+
+CDC *GRRead(const char *filename,CTask *task,const CDiagnosticCaller &caller)
 {
   uint64_t error;
-  auto *dc=GRReadCheckedCpp(filename,task,error);
+  auto *dc=GRReadChecked(filename,task,error,&caller);
   if (error)
     RaiseHolyC(error);
   return dc;
 }
 
+extern "C" CDC *GRReadCpp(const char *filename,CTask *task)
+{
+  return GRRead(filename,task,CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
+}
+
+void DocGR(CDoc *doc,const char *filename,const CDiagnosticCaller &caller)
+{
+  auto *dc=GRRead(filename,nullptr,{GRReadHC,&caller});
+  auto *elems=DC2SpriteCpp(dc);
+  if (elems)
+    DocSpriteCpp(doc,elems,nullptr);
+  Free(elems);
+  DCDelCpp(dc);
+}
+
 extern "C" void DocGRCpp(CDoc *doc,const char *filename)
 {
-  CDC *dc=GRReadCpp(filename,nullptr);
-  if (dc) {
-    uint8_t *elems=DC2SpriteCpp(dc);
-    if (elems)
-      DocSpriteCpp(doc,elems,nullptr);
-    Free(elems);
-    DCDelCpp(dc);
-  }
+  DocGR(doc,filename,CDiagnosticCaller::Adapter(__builtin_frame_address(0)));
 }
 
 extern "C" CDC *DCScrnCapture(uint8_t include_zoom,CTask *task,uint64_t old_full_refresh)

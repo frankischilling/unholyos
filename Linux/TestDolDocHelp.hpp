@@ -983,6 +983,8 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test,bool hard_drive=false)
   test.enter_setup(R"(Ed("FF:::/Adam/DolDoc/DocFile.UCPP,DocInsDoc");)");
   test.wait_text("bool DocInsDoc(CDoc &doc");
   test.key("shift-esc");
+  verify_source("MN:DocLineReadHC","Adam/DolDoc/DocFile.asm");
+  verify_source("MN:DocLineWriteHC","Adam/DolDoc/DocFile.asm");
   test.enter_setup(R"(Ed("FF:::/Adam/DolDoc/DocFile.asm,DocInsDocHC:2");)");
   test.wait_text("HOLYC_CPP DocInsDocHC,DocInsDocCpp,2");
   test.key("shift-esc");

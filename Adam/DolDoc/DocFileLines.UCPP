@@ -1,13 +1,12 @@
 #include "DolDoc.UHPP"
 
-extern "C" CDoc *DocLineReadDoc(const char *filename,int64_t flags);
+static_assert((DOCF_PLAIN_TEXT_TABS|DOCF_NO_CURSOR)==10);
 extern "C" void DocLineTop(CDoc *doc);
 extern "C" void DocWriteHC();
 
-extern "C" char *DocLineReadCpp(const char *filename,int64_t line,CTask *mem_task)
+extern "C" char *DocLineReadCpp(CDoc *doc,int64_t line,CTask *mem_task)
 {
   char *res=nullptr;
-  auto *doc=DocLineReadDoc(filename,DOCF_PLAIN_TEXT_TABS|DOCF_NO_CURSOR);
   if (!doc)
     return nullptr;
   bool found=DocGoToLineCpp(doc,line) && doc->cur_entry->Type()==DOCT_TEXT;
@@ -19,9 +18,8 @@ extern "C" char *DocLineReadCpp(const char *filename,int64_t line,CTask *mem_tas
   return res;
 }
 
-extern "C" char *DocLineWriteCpp(const char *filename,int64_t line,const char *st)
+extern "C" char *DocLineWriteCpp(CDoc *doc,int64_t line,const char *st)
 {
-  auto *doc=DocLineReadDoc(filename,DOCF_PLAIN_TEXT_TABS|DOCF_NO_CURSOR);
   if (!doc)
     return nullptr;
   if (DocGoToLineCpp(doc,line)) {

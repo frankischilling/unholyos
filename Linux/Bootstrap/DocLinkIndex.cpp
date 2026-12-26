@@ -501,6 +501,9 @@ static bool ForwardsTo(std::string_view body,std::string_view name)
   sequence({"CDocLock ","lock","(","*","doc",")",";"});
   // FunSegFind supplies a local offset when the caller omits the output.
   sequence({"uint64_t","unused",";"});
+  // DocReadGuestCpp passes its adapter frame to the reader for PrintErr.
+  sequence({"const auto ","caller","=","CDiagnosticCaller::Adapter","(",
+            "__builtin_frame_address","(","0",")",")",";"});
   const bool result=take("return ");
   // Accept a pointer or signature check before a call that returns
   // nullptr on failure. A conditional inside the argument list is local

@@ -3,6 +3,7 @@
 #include "Lex.UHPP"
 
 extern "C" uint64_t I64MulF64Bits(int64_t value, uint64_t scale);
+extern "C" void LexHC(),LexAttachDocHC(),LexDocReadHC();
 
 constexpr int64_t LEX_RESCAN = -2;
 constexpr int64_t LEX_DIRECTIVE = -3;
@@ -275,13 +276,14 @@ extern "C" CDoc *LexDocLoadCpp(CDoc *doc,uint8_t *src,size_t size)
   return doc;
 }
 
-static CDoc *LexDocReadCpp(const char *filename,uint64_t flags,uint64_t &error)
+static CDoc *LexDocReadCpp(const char *filename,uint64_t flags,uint64_t &error,
+                           const CDiagnosticCaller &caller)
 {
   auto *doc=LexDocNewCpp(filename,flags);
   if (!doc)
     return nullptr;
   size_t size=0;
-  auto *src=FileReadCheckedCpp(filename,&size,nullptr,error);
+  auto *src=FileReadAtCpp(filename,&size,nullptr,error,caller);
   if (error) {
     DocDelCpp(doc);
     return nullptr;
@@ -1150,15 +1152,17 @@ static bool LexIncludeFile(CCmpCtrl &cc, char *name)
     name=installed;
   }
   uint64_t error=0;
+  const CDiagnosticCaller lex{LexHC};
   if (!(SYS_RUN_LEVEL & RLF_DOC)) {
-    auto *src=FileReadCheckedCpp(name,nullptr,nullptr,error);
+    auto *src=FileReadAtCpp(name,nullptr,nullptr,error,lex);
     if (error) {
       Free(name);
       RaiseHolyC(error);
     }
     return LexIncludeStr(cc, name, reinterpret_cast<char *>(src), 0);
   }
-  auto *doc=LexDocReadCpp(name,DOCF_DBL_DOLLARS,error);
+  const CDiagnosticCaller attach{LexAttachDocHC,&lex};
+  auto *doc=LexDocReadCpp(name,DOCF_DBL_DOLLARS,error,{LexDocReadHC,&attach});
   Free(name);
   if (error)
     RaiseHolyC(error);
