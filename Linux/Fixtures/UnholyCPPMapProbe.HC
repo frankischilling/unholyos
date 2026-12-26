@@ -31,6 +31,29 @@ Bool NativeMapInterior(CHashExport *sym)
   return FALSE;
 }
 
+Bool NativeMapLabel(U8 *name)
+{
+  CHashExport *sym=HashFind(name,Fs->hash_table,HTT_EXPORT_SYS_SYM);
+  U8 *link=MStrPrint("MN:%s",name),*label=MStrPrint("%s:",name);
+  U8 *file=NULL,*body,*instruction;
+  I64 line=0,pc_line;
+  Bool ok=FALSE;
+  if (sym && EdLinkCvt(link,&file,,&line,EDF_BAIL)==LK_FILE_LINE &&
+      file && !StrCmp(file+2,"/Kernel/StrA.asm") && line>0) {
+    pc_line=SrcLineNum(sym->val,1);
+    body=DocLineRead(file,line);
+    instruction=DocLineRead(file,pc_line);
+    ok=body && StrMatch(label,body) && instruction && StrMatch("PUSH",instruction) &&
+       StrMatch("RAX",instruction) && pc_line!=line;
+    Free(body);
+    Free(instruction);
+  }
+  Free(file);
+  Free(label);
+  Free(link);
+  return ok;
+}
+
 U0 NativeMapProbe()
 {
   CHashTable *table=Fs->hash_table;
@@ -51,6 +74,7 @@ U0 NativeMapProbe()
       NativeMapFile(start,"/Kernel/KStart16.asm") && SrcLineNum(start)>0 &&
       NativeMapFile(&BIOSTotalMem,"/Kernel/Mem/MemPhysical.asm"))
     checks|=8;
+  "Assembly labels %d\n",NativeMapLabel("PUT_STR")+NativeMapLabel("PUT_CHARS");
   "Native boot maps %X\n",checks;
 }
 

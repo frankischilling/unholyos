@@ -254,6 +254,27 @@ static void VerifyDocLinks(const CFiles &dvd)
           "Private assembly label acquired a program link");
   Require(destination("FileWrite").starts_with("Kernel/BlkDev/DskFile.UCPP,"),
           "A supplemental definition replaced FileWrite");
+  for (const std::string name:{"DD_OS_NAME_VERSION","DD_TEMPLEOS_AGE","DD_KERNEL",
+          "DD_KERNEL_END","DD_TEMPLEOS_LOC","DD_MP_VECT","DD_MP_VECT_END",
+          "DD_SYS_FIXED_AREA_BASE","DD_SYS_FIXED_AREA_END","DD_MEM_HEAP_BASE",
+          "DD_MEM_HEAP_LIMIT","DD_MEM_MIN_MEG","DD_UNCACHED_ALIAS",
+          "DD_PHYSICAL_SPACE_END","DD_MAPPED_SPACE_END","DD_JIFFY_HZ"}) {
+    const auto row=destination(name);
+    Require(row.starts_with("Adam/ADefine.UCPP,"),"Wrong document definition for "+name);
+    check(row,"DefineLoadCpp(\""+name+"\"");
+  }
+  for (const std::string name:{"DD_BOOT_HIGH_LOC_DVD","DD_BOOT_HIGH_LOC_DVD_END",
+          "DD_BOOT_HIGH_LOC_HD","DD_BOOT_HIGH_LOC_MHD","DD_BOOT_HIGH_LOC_MHD2"}) {
+    const auto row=destination(name);
+    Require(row.starts_with("Adam/Opt/Boot/MakeBoot.UCPP,"),"Wrong boot location for "+name);
+    check(row,"DefineLoadCpp(\""+name+"\"");
+  }
+  check(destination("ST_BIBLE_LINES"),"DefineLoadCpp(\"ST_BIBLE_LINES\"");
+  for (const std::string name:{"INS_REG_MACHINE_NUM","INS_REG_PERSONAL_INITIALS"}) {
+    const auto row=destination(name);
+    Require(row.starts_with("Adam/InsReg.UCPP,"),"Wrong registration definition for "+name);
+    check(row,"\\n#define "+name+" ");
+  }
   for (const auto &[name,site]:assembly_links.sites)
     Require(destination(name)==site.file+","+std::to_string(site.line),
             "Wrong assembly site for "+name);

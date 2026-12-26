@@ -15,6 +15,7 @@
 #include <set>
 #include <sstream>
 #include <system_error>
+#include <tuple>
 #include <unistd.h>
 
 namespace fs = std::filesystem;
@@ -868,6 +869,7 @@ static Bytes MakeMap(const CElfFile &elf, const fs::path &input,
   const auto definitions=HolyCDefinitions();
   const auto wrappers=SourceMapWrappers();
   CAssemblySites sites;
+  std::map<std::tuple<size_t,uint64_t,std::string_view>,const CSourceMapLine *> labels;
   for (const auto &symbol:elf.symbols) {
     const auto section=symbol.header.st_shndx;
     const auto site=wrappers.find(symbol.name);
@@ -876,6 +878,8 @@ static Bytes MakeMap(const CElfFile &elf, const fs::path &input,
       continue;
     const auto offset=symbol.header.st_value-elf.sections[section].header.sh_addr;
     sites.emplace(std::make_pair(section,offset),&site->second);
+    if (site->second.label)
+      labels[{section,offset,symbol.name}]=&site->second.location;
   }
   const auto bodies=NativeBodies(elf,exports,base,sites);
   for (size_t i = 0; i < exports.size(); ++i) {
@@ -901,8 +905,14 @@ static Bytes MakeMap(const CElfFile &elf, const fs::path &input,
             row->second=site->second->location;
         }
       }
-      auto definition=definitions.find(entry.name);
-      map.Add(entry,lines,wrapper,definition==definitions.end()?nullptr:&definition->second);
+      // A label and its first instruction can have different source lines.
+      // Match the name too, since the end of one routine can start another.
+      const CSourceMapLine *definition=nullptr;
+      if (const auto source=definitions.find(entry.name);source!=definitions.end())
+        definition=&source->second;
+      else if (const auto label=labels.find({i,entry.start,entry.name});label!=labels.end())
+        definition=label->second;
+      map.Add(entry,lines,wrapper,definition);
     }
   }
   return map.Save();

@@ -123,6 +123,15 @@ or address, `DocFileEd` still needs the requested Home name for the title
 and for `DocWrite`. The test checks the saved character and cursor in each
 Home copy and verifies that all three originals stayed intact.
 
+[DocIndexProbe.HC](../Linux/Fixtures/DocIndexProbe.HC) reads the installed
+symbol table and follows every manual link on the DVD. It compares
+`EdLinkCvt` and `DocLinkFile`, checks that the file exists and verifies
+the line against the index or a live HolyC definition. It also shadows
+a document value with a different source and checks the original after
+removing the local entry. On writable media it samples the table and
+checks all the boot, registration and system definitions and exported
+assembly labels. The archive can change between calls on that drive.
+
 In `Adam/DolDoc/DocLink.HC`, `EdLinkCvt` follows the source link of a
 known symbol even when the string is empty. Without `EDF_BAIL` this
 opens `blkdev.tmp_filename`, which can contain a search and occurrence

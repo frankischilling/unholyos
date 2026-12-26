@@ -189,14 +189,14 @@ static void NativeTypes(const std::string &path,CDocConstants &constants,
   }
 }
 
-// DefineLstLoad and DefinePrint store their caller's address. Link to
+// DefineLoad, DefineLstLoad and DefinePrint store a caller address. Link to
 // the literal name when that address has no source map.
 static void DefineCall(CNames &names,const std::string &path,unsigned line,
                        const std::string &row,bool &continued,bool native)
 {
   if (!continued && row.find("Define")==row.npos)
     return;
-  static const std::regex cpp(R"(^\s*(?:if \(!|return |!)?Define(?:LstLoad|Print)Cpp\(\s*)");
+  static const std::regex cpp(R"(^\s*(?:if \(!|return |!)?Define(?:Load|LstLoad|Print)Cpp\(\s*)");
   static const std::regex hc(R"(^\s*Define(?:LstLoad|Print)\(\s*)");
   static const std::regex literal(R"def(^\s*"([A-Za-z_]\w*)"\s*,)def");
   std::smatch match;
@@ -540,6 +540,8 @@ static void NativeDefinitions(const std::string &path,CDefinitions &definitions,
   static const std::regex result(R"(^extern\s+"C"\s+[^;{}()]+[\w*&]\s*$)");
   static const std::regex next_name(R"(^\s*([A-Za-z_]\w*)\s*\()");
   bool pending_result=false,more_constants=false;
+  // InsReg writes HolyC definitions into the registry as format strings.
+  static const std::regex generated(R"hc(^\s*"\\n#define\s+([A-Za-z_]\w*)\s+.*\\n"\s*$)hc");
   int namespace_depth=0;
   const bool implementation=path.ends_with(".UCPP");
   const auto original=OriginalSource(path);
@@ -558,8 +560,12 @@ static void NativeDefinitions(const std::string &path,CDefinitions &definitions,
   };
   for (unsigned line=1;std::getline(in,row);++line) {
     const int braces=StripComments(row,block);
-    if (row.find('#')!=row.npos)
+    if (row.find('#')!=row.npos) {
       NativeMacro(macros,path,line,row);
+      std::smatch literal;
+      if (implementation && std::regex_match(row,literal,generated))
+        AddSymbol(names,literal[1].str(),path,line,0);
+    }
     if (!adapter.empty()) {
       if (row.starts_with('}')) {
         record(adapter,adapter_line,body);

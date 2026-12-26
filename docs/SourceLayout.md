@@ -7116,6 +7116,12 @@ module entry starts. Adam runs the original `ST_RAINBOW_10` definition with
 the palette source. `LoadDocDefines` in `Adam/ADefine.UCPP` publishes the
 document values in the caller's hash table. Startup checks the C++ success
 flag. The private HolyC function returns `U0` as in `Adam/ADefine.HC`.
+Each of the sixteen values has its own `DefineLoadCpp` call, as do the
+five boot addresses from `BootDVD.HC`, `BootHD.HC`, `BootMHD.HC` and
+`BootMHD2.HC` in `Adam/Opt/Boot/MakeBoot.UCPP`. The hash entries keep
+their `AD:` links. For a manual lookup in the same native source file,
+`DocManualSource` uses the line that names the value. Optimized code
+can put a return address on the next call.
 
 The ten system lists use 50 native allocations totaling 4,376 bytes.
 Each source link occupies a 32-byte heap block and names the return
@@ -11791,10 +11797,22 @@ The DVD index follows indented defines and the instance at the end of
 a class declaration. In `Adam/Gr/GrGlbls.HC`, `MN:GR_SCRN_ZOOM_MAX`
 opens line 36 and `MN:gr` opens line 43. The native definitions of
 `god` and `doldoc` live in `Adam/God/GodExt.UCPP` and
-`Adam/DolDoc/MakeDoc.UCPP`. For `DefineLstLoad` and `DefinePrint`,
+`Adam/DolDoc/MakeDoc.UCPP`. For `DefineLoadCpp`, `DefineLstLoad` and `DefinePrint`,
 the index uses the line containing the literal first argument, even
 when the name starts on the next line. A generated name still needs
 the caller address recorded by `Kernel/KDefine.HC`.
+
+`Adam/InsReg.HC` writes the registration definitions into the registry
+and runs them from a document. If the temporary source is missing,
+`MN:INS_REG_MACHINE_NUM` and `MN:INS_REG_PERSONAL_INITIALS` open the
+corresponding format strings in `Adam/InsReg.UCPP`. The account demo
+has separate copies of these names.
+
+`Linux/Bootstrap/MakeBIN.cpp` matches an exported assembly label by
+section, offset and name. `MN:PUT_CHARS` and `MN:PUT_STR` now open
+separate labels in `Kernel/StrA.asm` even though NASM attributes both
+first instructions to a shared macro. The instruction rows remain
+available for address lookups and stack traces.
 
 For globals declared in Terry A. Davis's `Kernel/KernelC.HH`, the live
 symbol carries the header's help category and visibility. Its source
