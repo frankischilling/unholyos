@@ -83,3 +83,22 @@ static void VerifySupplementalRaw(CCharacterGraphicsTest &test,const fs::path &b
   }
   std::cout<<"The original supplemental FileRaw utility preserved raw archives and whole-file data\n";
 }
+
+static void VerifySupplementalRezip(CCharacterGraphicsTest &test)
+{
+  // Both original utilities declare the same FAT32 externs. Loading
+  // Rezip after FileRaw raises UndefExt on the stock DVD too.
+  test.vm.ResetDeadline(120s);
+  test.cmd("WinMax;AutoComplete(0);DocClear(,1);");
+  test.cmd("CBlkDev *zipbd=BlkDevNextFreeSlot('B',BDT_RAM);");
+  test.cmd("zipbd->max_blk=511;BlkDevAdd(zipbd,,0,1);Drv('B');");
+  test.wait_text("B:/>");
+  if (test.reference) {
+    test.upload(fs::absolute("Home/Supplemental/Sup1CodeScraps/Rezip.HC"),false,false);
+    test.cmd(R"(FileWrite("B:/Rezip.HC",cgprobe,StrLen(cgprobe));Free(cgprobe);)");
+    test.upload(fs::absolute("Linux/Fixtures/RezipProbe.HC"),true);
+  } else
+    test.cmd(R"(DocClear(,1);ExeFile("::/Linux/Fixtures/RezipProbe.HC");)");
+  test.wait_text_at_column("Legacy archives 7FF DONE",1);
+  std::cout<<"Rezip converted stored, seven-bit and eight-bit archives on a FAT32 RAM disk\n";
+}

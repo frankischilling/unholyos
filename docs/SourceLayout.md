@@ -5153,6 +5153,27 @@ entry takes a drive letter and a quick-format flag. It skips the prompt
 and directory change in `Fmt` and retains the native safeguards for
 read-only media and partitions backing mounted images.
 
+Terry A. Davis's `Kernel/BlkDev/DskFmt.HC` chooses RedSea when `Fmt`
+receives a RAM drive, including a request for FAT32. The direct
+`FileSysFAT.HC::FAT32Fmt` entry can write a FAT32 volume there.
+`DrvTypeSet` visits partition tables only on ATA. [Fat32RAM.HC](../Linux/Fixtures/Fat32RAM.HC)
+checks the two calls separately on disposable RAM disks at offsets zero
+and three. It checks the prefix, the end of the quick-format region,
+both FAT copies, FSInfo, a chain that crosses a FAT sector and a remount.
+
+On write protection, `RedSeaAllocClus` and `FAT32AllocClus` leave the
+attempted changes in the selected sector. RedSea still has the run in
+its free list because the failed write preceded the queue update.
+FAT32 follows the new links past those clusters on retry. The native
+drive cache records the failed allocation outside the guest's `CDrv`.
+[RAMWriteRetry.HC](../Linux/Fixtures/RAMWriteRetry.HC) checks both
+an immediate retry and a retry after `DrvFATBlkClean`. It also checks
+that `DrvIsWritable` reports the read-only bit while `BlkWrite` honors
+an explicit override on a RAM disk. A blocked format changes `fs_type`
+before the first write fails. The old geometry and disk bytes remain
+intact. `Fmt` selects the drive first, while the two direct entry points
+leave the caller's drive selected.
+
 `Kernel/BlkDev/FileSysFAT.UCPP` follows `FileSysFAT.HC` for `FAT32Init`,
 `FATFromName`, `FATNameXSum`, `DirLongNameFill`, `FAT32CDirFill`,
 `FAT32FileFind`, `FAT32FileRead`, and `FAT32FilesFind`. The disk structures
@@ -5673,10 +5694,11 @@ preallocation, `w` replacement, `w+` updates, and metadata changes on
 close, including preservation of the original timestamp. The containing
 directory must already exist.
 
-DVD reads, RedSea RAM streams, and FAT32 ATA streams share this interface.
-RedSea writes still require a preallocated extent. FAT32 noncontiguous
-streams can allocate and extend their cluster chains on demand; preallocated
-and contiguous streams also support bounded writes. `FSetClus` tracks the
+DVD reads, RedSea RAM streams and FAT32 streams on ATA and RAM share this
+interface. RedSea writes still require a preallocated extent. FAT32
+noncontiguous streams can allocate and extend their cluster chains on
+demand. Preallocated and contiguous streams also support bounded writes.
+`FSetClus` tracks the
 current cluster and flushes a dirty buffer before changing clusters or
 closing. Reads from the current dirty cluster use the buffered data.
 Close commits size and timestamp changes to the directory entry. An

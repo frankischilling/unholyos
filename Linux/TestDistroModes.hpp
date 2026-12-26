@@ -158,6 +158,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--disk-demos" || mode == "--disk-demos-reference" ||
       mode == "--file-templates" || mode == "--file-templates-reference" ||
       mode == "--supplemental-raw" || mode == "--supplemental-raw-reference" ||
+      mode == "--supplemental-rezip" || mode == "--supplemental-rezip-reference" ||
       mode == "--supplemental-binrep" || mode == "--supplemental-binrep-reference" ||
       mode == "--supplemental-words" || mode == "--supplemental-words-reference" ||
       mode == "--compiler-headers" || mode == "--compiler-headers-reference" ||

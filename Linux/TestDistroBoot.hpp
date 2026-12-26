@@ -971,7 +971,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     // Keep that startup budget independent of the test's interaction budget.
     if (mode=="--original-startup" || mode=="--original-startup-hd")
       vm.ResetDeadline(180s);
-    else if (supplemental_raw || catalog)
+    else if (supplemental_raw || mode.starts_with("--supplemental-rezip") || catalog)
       vm.ResetDeadline(120s);
     else if (!reference || mode.starts_with("--sup1-") || supplemental_install ||
              mode.starts_with("--sprite-raw") || mode.starts_with("--mouse-demo") ||
@@ -1537,6 +1537,11 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode.starts_with("--supplemental-raw")) {
       VerifySupplementalRaw(test,media);
+      vm.Quit();
+      return 0;
+    }
+    if (mode.starts_with("--supplemental-rezip")) {
+      VerifySupplementalRezip(test);
       vm.Quit();
       return 0;
     }

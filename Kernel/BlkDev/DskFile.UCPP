@@ -195,6 +195,22 @@ bool FileWriteProtected(const CDrv &dv)
       (dv.bd->flags&(BDF_READ_ONLY|BDF_READ_ONLY_OVERRIDE))==BDF_READ_ONLY;
 }
 
+static uint64_t FileWriteDenied(CDrv &dv,const char *dir,const char *name,
+                                size_t size,uint64_t attr)
+{
+  // Both writers remove a previous entry before allocating. Only a
+  // new, nonempty file gets as far as editing the cached FAT sector.
+  CDiskLock lock(dv,CDiskLock::Mode::Ownership);
+  CRedSeaDirEntry de;
+  auto parent=Name2DirClusCpp(&dv,dir);
+  if (!parent || dv.spc<=0) return 0x767244; // Drv
+  if (!size || FsFileFind(dv,parent,name,de,FUF_JUST_FILES))
+    return 0x7665446B6C42; // BlkDev
+  if (dv.fs_type==FSt_REDSEA)
+    return RedSeaProtectedAlloc(dv,1+(size-1)/BLK_SIZE);
+  return FAT32ProtectedAlloc(dv,0,1+(size-1)/BLK_SIZE/dv.spc,attr&RS_ATTR_CONTIGUOUS);
+}
+
 static bool FileWriteRun(CDrv &dv,uint64_t c,size_t pos,const uint8_t *buf,size_t bytes)
 {
   if (dv.fs_type==FSt_FAT32)
@@ -227,11 +243,8 @@ uint64_t FsRawFileWrite(CDrv *dv,const char *cur_dir,const char *name,
     FileNameError(name);
     return 0;
   }
-  if (FileWriteProtected(*dv)) {
-    if (fs_type==FSt_REDSEA)
-      RaiseHolyC(RedSeaProtectedWrite(*dv,cur_dir,name,size>0?size:0));
-    RaiseHolyC(0x7665446B6C42); // BlkDev
-  }
+  if (FileWriteProtected(*dv))
+    RaiseHolyC(FileWriteDenied(*dv,cur_dir,name,size>0?size:0,attr));
   if (!WritableFS(*dv) || (size>0 && !buf))
     return 0;
   CDiskLock lock(*dv,CDiskLock::Mode::Ownership);
@@ -542,8 +555,7 @@ static uint64_t FileWriteDisk(CDirContext *dirc,const char *absname,
     FileNameError(dirc->mask);
   else {
     if (FileWriteProtected(*dv)) {
-      error=dv->fs_type==FSt_REDSEA ?
-          RedSeaProtectedWrite(*dv,dir,dirc->mask,size) : 0x7665446B6C42;
+      error=FileWriteDenied(*dv,dir,dirc->mask,size,attr);
       return 0;
     }
     if (!dir || !WritableFS(*dv)) return 0;

@@ -56,7 +56,7 @@ live session. The [catalog](GameCatalog.md) lists the programs and the
 ### Compare storage, document, configuration and graphics behavior
 
 Use a fresh build directory and the V5.03 DVD identified below. This
-target creates two diskless machines. The reference copy runs ten
+target creates two diskless machines. The reference copy runs the
 HolyC probes after `RegInit` and sends the document text to COM1. It
 loads the DVD's `Adam/Opt/Utils/LinkChk.HC` and the optional HolyC sources
 needed by the probes. The UnholyOS test DVD runs the same checks with
@@ -67,7 +67,7 @@ make -j8 vmware-doc BUILD=build/doc VMWARE_DIR=VMs/doc TEMPLEOS_REFERENCE_ISO=/p
 ```
 
 Boot `VMs/doc/TempleOS-Doc/Boot.vmx` and `VMs/doc/UnholyOS-Doc/Boot.vmx`.
-Wait for `Dictionary words BAD8B1C4DED5BE8B DONE` in both copies
+Wait for `Legacy archives 7FF DONE` in both copies
 of `serial.log`. Power off both machines and compare the logs.
 
 ```sh
@@ -86,10 +86,23 @@ The file probe uses a fresh RAM drive. It checks malformed compressed
 files, an invalid path, and the current directory and locks after
 a write to a protected drive.
 
-The remaining probes check RAM disk ownership after removal, failures
+The storage probes check RAM disk ownership after removal, failures
 in the image readers and dictionary generator, and the ten options in
 `Kernel/KCfg.HC`. The configuration probe checks both the generated
 RAM drive statements and the prompts that follow a change of settings.
+
+The FAT32 tests format scratch RAM disks, cross a FAT sector and
+reopen a file after mounting the volume again. The retry cases check
+the selected drive, filesystem type, allocation cache and disk bytes
+after write protection blocks formatting, allocation or file creation.
+The comparator expects `FAT32 RAM FFFF FFFF DONE` and
+`RAM write retries FFF FFF FFF DONE`.
+
+[Fat32Time.HC](../Linux/Fixtures/Fat32Time.HC) times 16 cycles per
+sample on a separate FAT32 RAM disk. Each cycle writes a file, reads it,
+compares every byte and deletes it. The comparator reports the median
+of nine samples each for 4 KiB and 64 KiB. These timings exclude
+formatting and data generation. They cover RAM storage only.
 
 The graphics probe checks the six screen contexts, palette hook, pen
 bitmaps and padding, circle spans, glyph masks, color and zoom tables.
@@ -104,9 +117,13 @@ graphics state before enabling interrupts. Each `Table clocks` line
 reports a sample in timestamp counter ticks. The comparator reports
 the median for each guest. Host load can affect these measurements.
 
-The last probe runs the original `Sup1Words/GodDict.HC` through the
+The dictionary probe runs the original `Sup1Words/GodDict.HC` through the
 [dictionary launcher](Supplemental.md). It checks when the temporary
 name disappears and compares 2,048 dictionary lookups.
+
+The last probe runs the original `Sup1CodeScraps/Rezip.HC` on three
+[legacy archives](Supplemental.md). The converter replaces the task's
+file routines. Boot a fresh machine before running other file tests.
 
 ### Compare the PCM mixer
 

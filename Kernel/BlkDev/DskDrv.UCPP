@@ -34,7 +34,7 @@ void ISO1SetNameMode(CDrv &dv,CISONameMode mode)
     *slot=mode;
 }
 
-static CFATCacheState *DrvFATState(const CDrv &dv)
+CFATCacheState *DrvFATState(const CDrv &dv)
 {
   if (!DrvSlot(&dv)) return nullptr;
   auto *table=BlkDevTableState(blkdev);
@@ -103,7 +103,11 @@ static void DrvFATCacheResetSector(CDrv &dv)
 {
   dv.cur_fat_blk_num=-1;
   dv.fat_blk_dirty=0;
-  if (auto *copy=DrvFATCopy(dv)) *copy=0;
+  if (auto *state=DrvFATState(dv)) {
+    state->copy=0;
+    state->alloc_failed=false;
+    state->retry_first=state->retry_end=0;
+  }
 }
 
 void DrvFATCacheReset(CDrv &dv)
@@ -265,7 +269,10 @@ void DrvFATWriteThrough(CBlkDev *bd,const uint8_t *buf,uint64_t pos,
           state.fis_stale=false;
       }
     }
-    if ((!own || dirty) && (dv.fs_type&FSG_TYPE_MASK)==FSt_REDSEA) {
+    // A failed RedSea allocation leaves its run on the free list even
+    // when the caller later flushes the bitmap through DrvFATBlkClean.
+    if ((!own || (dirty && !(okay && state.alloc_failed && state.retry_end))) &&
+        (dv.fs_type&FSG_TYPE_MASK)==FSt_REDSEA) {
       uint64_t first,last;
       if (dv.data_area<dv.fat1 ||
           !DrvFATSector(dv,0,0,first) ||
@@ -337,7 +344,10 @@ static uint64_t DrvFATFlush(CDrv &dv,int64_t fat_sel,bool guest,bool unlock_betw
     if (auto error=write(blk2)) return error;
   if (single || second) {
     __atomic_fetch_and(&dv.fat_blk_dirty,~int64_t(1),__ATOMIC_RELAXED);
-    if (auto *copy=DrvFATCopy(dv)) *copy=stale?FAT_COPY_STALE:!first;
+    if (auto *state=DrvFATState(dv)) {
+      state->copy=stale?FAT_COPY_STALE:!first;
+      state->alloc_failed=false;
+    }
   }
   return 0;
 }
@@ -345,6 +355,23 @@ static uint64_t DrvFATFlush(CDrv &dv,int64_t fat_sel,bool guest,bool unlock_betw
 bool DrvFATClean(CDrv &dv,int64_t fat_sel)
 {
   return !DrvFATFlush(dv,fat_sel,false);
+}
+
+void DrvFATAllocFailed(CDrv &dv,uint64_t first,uint64_t end)
+{
+  if (auto *state=DrvFATState(dv)) {
+    state->alloc_failed=true;
+    state->retry_first=first;
+    state->retry_end=end;
+  }
+}
+
+// Only retry a sector left by the allocator. Other dirty sectors still
+// belong to the guest until it selects another sector or calls Clean.
+bool DrvFATRetry(CDrv &dv)
+{
+  auto *state=DrvFATState(dv);
+  return state && state->alloc_failed && DrvFATClean(dv,3);
 }
 
 // The cluster caller owns the drive and releases it before throwing.
@@ -494,6 +521,8 @@ bool DrvFreeListValid(CDrv &dv)
 
 void DrvFreeListClear(CDrv &dv)
 {
+  if (auto *state=DrvFATState(dv))
+    state->retry_first=state->retry_end=0;
   auto *head=DrvFreeListHead(dv);
   for (auto *p=dv.next_free;p && p!=head;) {
     auto *next=p->next;

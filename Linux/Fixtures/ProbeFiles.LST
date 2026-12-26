@@ -5,6 +5,8 @@ DirectoryPathErrorProbe
 DocLoadStateProbe
 FileErrorStateProbe
 RamDiskLifetime
+Fat32RAM
+RAMWriteRetry
 DictionaryErrors
 KCfgNative
 GrInitTablesProbe

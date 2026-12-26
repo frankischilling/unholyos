@@ -560,6 +560,7 @@ static void PrintBootUsage(const char *program)
             << " --disk-demos[-reference] qemu image.iso capture-dir\n"
             << " --file-templates[-reference] qemu image.iso capture-dir\n"
             << " --supplemental-raw[-reference] qemu image.iso capture-dir\n"
+            << " --supplemental-rezip[-reference] qemu image.iso capture-dir\n"
             << " --supplemental-binrep[-reference] qemu image.iso capture-dir\n"
             << " --supplemental-words[-reference] qemu image.iso capture-dir\n"
             << " --compiler-headers[-reference] qemu image.iso capture-dir\n"
