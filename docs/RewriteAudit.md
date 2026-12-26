@@ -475,6 +475,14 @@ Linux/make_tosz
   Both guests printed `Debug records FF DONE`. The interactive debugger
   test also checks that a single step advances the saved instruction pointer.
 
+- [PrivateMapProbe.HC](../Linux/Fixtures/PrivateMapProbe.HC) reads the
+  relative calls in the `FileRead` and `ExePutS` adapters. It checks
+  the target names, instruction offsets, file names, line numbers,
+  editor links, `PutSrcLink` and `Ui`. The guest then opens
+  `Kernel/BlkDev/DskFile.UCPP` and `Compiler/CMain.UCPP` at those
+  addresses. Private labels are a native addition. The test for the
+  original DVD still opens the HolyC definition of `Cmp`.
+
 - [PromptPathProbe.HC](../Linux/Fixtures/PromptPathProbe.HC) checks
   `DirCur` in Terry A. Davis's `Kernel/BlkDev/DskStrA.HC`. A task with no
   directory can read input without a drive. With a directory but no valid

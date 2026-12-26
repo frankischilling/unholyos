@@ -114,6 +114,13 @@ file read and additions to an empty table. After each sample the probe
 checks the 2,051 spellings, bucket order, hits and use counts against
 the original DVD's digest, `8D5EB8099C9CF2B3`.
 
+The UnholyOS test DVD starts before `MakeHome`, so `LoadBootMaps.HC`
+loads the kernel and compiler maps for this run. The damaged archive in
+`ACScanErrors.HC` must report `FileReadGuestCpp`, `ACScanFilesCpp`,
+`ACScanFilesHC` and `CallHolyC1` in order. The address and disassembly
+checks in `PrivateMapProbe.HC` must print `Private source maps 3F 3F 1 DONE`.
+The original DVD has no C++ adapters and skips these two native probes.
+
 The graphics probe checks the six screen contexts, palette hook, pen
 bitmaps and padding, circle spans, glyph masks, color and zoom tables.
 The comparator requires the UnholyOS test kernel to report native setup.

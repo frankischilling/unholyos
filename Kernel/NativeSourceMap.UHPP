@@ -27,3 +27,95 @@ inline const CNativeSourceRows *NativeSourceRows(const void *data,size_t size)
     return nullptr;
   return header;
 }
+
+// A public line map in each module also carries the address ranges
+// for C++ functions and assembly adapters with no HolyC export. The
+// footer follows the aligned rows, names and sorted directory.
+constexpr char NATIVE_KERNEL_MAP[]="SYS_KERNEL";
+constexpr char NATIVE_COMPILER_MAP[]="__unholyos_sysv.ExePutS";
+constexpr uint32_t NATIVE_SOURCE_BODIES=0x3142534E; // NSB1
+
+struct CNativeSourceBody
+{
+  uint32_t start,limit,rows;
+};
+
+struct CNativeSourceFooter
+{
+  uint32_t size,anchor,count,signature;
+};
+
+static_assert(sizeof(CNativeSourceBody)==12 && sizeof(CNativeSourceFooter)==16);
+
+struct CNativeBodyMatch
+{
+  const CNativeSourceRows *rows;
+  const char *name;
+  uint32_t offset;
+};
+
+inline const CNativeSourceRow *NativeSourceRowAt(const CNativeSourceRows &map,
+                                                 uint32_t offset)
+{
+  const auto *rows=reinterpret_cast<const CNativeSourceRow *>(&map+1);
+  uint32_t lo=0,hi=map.count;
+  while (lo<hi) {
+    const auto mid=lo+(hi-lo)/2;
+    if (rows[mid].offset<=offset)
+      lo=mid+1;
+    else
+      hi=mid;
+  }
+  return lo && rows[lo-1].line ? &rows[lo-1] : nullptr;
+}
+
+inline const CNativeSourceFooter *NativeSourceFooter(const CNativeSourceRows &map)
+{
+  const size_t first=sizeof(map)+size_t(map.count)*sizeof(CNativeSourceRow);
+  if (map.size%4 || map.size<first+sizeof(CNativeSourceFooter))
+    return nullptr;
+  const auto *end=reinterpret_cast<const uint8_t *>(&map)+map.size;
+  const auto *footer=reinterpret_cast<const CNativeSourceFooter *>(end-sizeof(CNativeSourceFooter));
+  if (footer->signature!=NATIVE_SOURCE_BODIES || !footer->count ||
+      footer->size%4 || footer->size>map.size-first ||
+      footer->size<sizeof(*footer)+size_t(footer->count)*sizeof(CNativeSourceBody))
+    return nullptr;
+  return footer;
+}
+
+inline bool NativeSourceBodyFind(const CNativeSourceRows &map,uintptr_t anchor,
+                                 uintptr_t addr,CNativeBodyMatch &match)
+{
+  const auto *footer=NativeSourceFooter(map);
+  if (!footer || anchor<footer->anchor || addr<anchor-footer->anchor)
+    return false;
+  const auto offset=addr-(anchor-footer->anchor);
+  const auto *base=reinterpret_cast<const uint8_t *>(&map)+map.size-footer->size;
+  const auto size=footer->size-sizeof(*footer)-size_t(footer->count)*sizeof(CNativeSourceBody);
+  const auto *dir=reinterpret_cast<const CNativeSourceBody *>(base+size);
+  uint32_t lo=0,hi=footer->count;
+  while (lo<hi) {
+    const auto mid=lo+(hi-lo)/2;
+    if (dir[mid].start<=offset)
+      lo=mid+1;
+    else
+      hi=mid;
+  }
+  if (!lo || offset>=dir[lo-1].limit)
+    return false;
+  const auto &body=dir[lo-1];
+  if (body.rows%4 || body.rows>=size)
+    return false;
+  const auto *rows=NativeSourceRows(base+body.rows,size-body.rows);
+  if (!rows)
+    return false;
+  const auto *name=reinterpret_cast<const char *>(rows)+rows->size;
+  const auto *end=reinterpret_cast<const char *>(dir);
+  const auto *p=name;
+  while (p<end && *p)
+    p++;
+  if (p==name || p==end)
+    return false;
+  match={rows,name,uint32_t(offset-body.start)};
+  return true;
+}

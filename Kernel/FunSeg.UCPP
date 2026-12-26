@@ -39,6 +39,7 @@ struct CFunSegMatch
   uint64_t offset=0xFFFF;
   const CHash *symbol=nullptr;
   uint8_t has_lower=0;
+  const CNativeBodyMatch *body=nullptr;
 
   void Check(const CHash *entry,uintptr_t base)
   {
@@ -196,6 +197,16 @@ extern "C" const char *FunSegCacheFindCpp(uintptr_t addr,uint64_t *offset)
   return FunSegCacheFind(addr,*offset);
 }
 
+static bool NativeBodyFind(uintptr_t addr,CNativeBodyMatch &body);
+
+static const CNativeBodyMatch *NativeMatch(uintptr_t addr,CNativeBodyMatch &body,
+                                          const CFunSegMatch *match)
+{
+  if (match)
+    return match->body;
+  return NativeBodyFind(addr,body)?&body:nullptr;
+}
+
 static char *StrPrintFunSegMatch(char *buf,size_t size,uintptr_t addr,int64_t field_len,
                                 unsigned flags,const CFunSegMatch *match)
 {
@@ -206,10 +217,14 @@ static char *StrPrintFunSegMatch(char *buf,size_t size,uintptr_t addr,int64_t fi
   const char *str=nullptr;
   bool is_fun=false;
   if (addr) {
+    CNativeBodyMatch body;
     str=FunSegCacheFind(addr,offset);
     if (str)
       is_fun=addr!=reinterpret_cast<uintptr_t>(SYS_IDLE_PT);
-    else {
+    else if (const auto *native=NativeMatch(addr,body,match)) {
+      str=native->name;
+      offset=native->offset;
+    } else {
       const auto *sym=match?match->symbol:FunSegFind(addr,offset);
       if (sym) {
         if (match)
@@ -341,17 +356,7 @@ static const CNativeSourceRow *ExportSourceRow(const CNativeSourceRows &map,
   if (count<=0 || addr<start ||
       addr>=body[uint64_t(info.max_line)-info.min_line+1])
     return nullptr;
-  const auto offset=addr-start;
-  const auto *rows=reinterpret_cast<const CNativeSourceRow *>(&map+1);
-  uint32_t lo=0,hi=map.count;
-  while (lo<hi) {
-    const auto mid=lo+(hi-lo)/2;
-    if (rows[mid].offset<=offset)
-      lo=mid+1;
-    else
-      hi=mid;
-  }
-  return lo && rows[lo-1].line ? &rows[lo-1] : nullptr;
+  return NativeSourceRowAt(map,addr-start);
 }
 
 static char *ExportSourceFile(const CNativeSourceRows &map,
@@ -388,6 +393,27 @@ static const CHashExport *SourceExport(const char *name)
                      reinterpret_cast<const uint8_t *>(name)))
         return reinterpret_cast<const CHashExport *>(h);
   return nullptr;
+}
+
+// MapFileLoad owns the primary export's line table. Resolve it from the
+// current task so unloading a map cannot leave a cached pointer behind.
+static bool NativeBodyFind(uintptr_t addr,CNativeBodyMatch &body)
+{
+  const char *name;
+  if (MEM_BOOT_BASE<=addr && addr<0xA0000)
+    name=NATIVE_KERNEL_MAP;
+  else if (compiler_code_base<=addr && addr<compiler_code_limit)
+    name=NATIVE_COMPILER_MAP;
+  else
+    return false;
+  if (!CurrentTask() || !ChkCodePtr(addr))
+    return false;
+  const auto *anchor=SourceExport(name);
+  if (!anchor || !anchor->sym.dbg_info)
+    return false;
+  const auto *info=static_cast<const CDbgInfo *>(anchor->sym.dbg_info);
+  const auto *rows=ExportSourceRows(anchor->sym,*info);
+  return rows && NativeSourceBodyFind(*rows,anchor->val,addr,body);
 }
 
 const CHashSrcSym *SourceSymbol(const CHash *entry,bool by_address)
@@ -446,6 +472,17 @@ static char *SourceString(const char *src,CTask *mem_task=nullptr)
 static void SrcLocation(uintptr_t addr,int64_t count,int64_t *line,
                         char **file,CTask *mem_task,const CFunSegMatch *match=nullptr)
 {
+  CNativeBodyMatch body;
+  if (const auto *native=NativeMatch(addr,body,match)) {
+    if (count>0)
+      if (const auto *row=NativeSourceRowAt(*native->rows,native->offset)) {
+        if (line)
+          *line=row->line;
+        if (file)
+          *file=ExportSourceFile(*native->rows,*row,mem_task);
+      }
+    return;
+  }
   uint64_t offset;
   const auto *sym=SourceSymbol(match?match->symbol:FunSegFind(addr,offset),true);
   if (!sym || (file && !sym->src_link))
@@ -525,11 +562,15 @@ extern "C" char *FunSegColumnsCpp(uintptr_t addr,uintptr_t next,CFunSegColumns &
                                  char *buf,size_t size)
 {
   CFunSegMatch pair[]{{addr},{next}};
-  if (ChkCodePtr(addr) && ChkCodePtr(next))
+  CNativeBodyMatch bodies[2];
+  for (size_t i=0;i<2;i++)
+    pair[i].body=NativeMatch(pair[i].addr,bodies[i],nullptr);
+  if (!pair[0].body && !pair[1].body && ChkCodePtr(addr) && ChkCodePtr(next))
     FunSegScan(pair);
   else
     for (auto &m:pair)
-      m.symbol=FunSegFind(m.addr,m.offset);
+      if (!m.body)
+        m.symbol=FunSegFind(m.addr,m.offset);
 
   char *link=nullptr;
   if (!IsRawCpp())

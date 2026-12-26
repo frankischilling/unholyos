@@ -109,12 +109,18 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Legacy archives ","7FF DONE"}};
   CSamples tables,small,large,words;
   size_t next=0;
-  bool native_setup=false;
+  bool native_setup=false,private_maps=false,private_stack=false;
   while (std::getline(input,line)) {
     if (line.ends_with('\r'))
       line.pop_back();
     if (line=="UnholyOS: native graphics setup 0x0000000000000001")
       native_setup=true;
+    if (line=="Private source maps 3F 3F 1 DONE")
+      private_maps=true;
+    if (line.starts_with("Except:Compress:FileReadGuestCpp+0x") &&
+        line.find(":ACScanFilesCpp+0x")!=line.npos &&
+        line.find(":ACScanFilesHC+0x000A:CallHolyC1+0x0010:")!=line.npos)
+      private_stack=true;
     tables.Read(line,"Table clocks ");
     small.Read(line,"RAM clocks 4096 ");
     large.Read(line,"RAM clocks 65536 ");
@@ -130,6 +136,8 @@ static CTimings CheckResults(const fs::path &path,bool native)
   }
   Check(input.eof() && next==std::size(results),"Incomplete VMware probe output");
   Check(native_setup==native,"Unexpected graphics startup path");
+  Check(private_maps==native,"Private kernel and compiler lines did not resolve");
+  Check(private_stack==native,"FileRead exception named the wrong stack frames");
   return {tables.Median(),small.Median(),large.Median(),words.Median()};
 }
 

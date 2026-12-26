@@ -11,7 +11,8 @@ SOURCE_MAP_PROBES := $(addprefix Linux/Fixtures/,SourceMapProbe.HC SourceRangePr
 	InlineMapProbe.HC CallFrameProbe.HC \
 	FrameViewProbe.HC SubRegProbe.HC QueueFrameProbe.HC IndexFrameProbe.HC \
 	AliasFrameProbe.HC MaskBranchProbe.HC WordBitProbe.HC ExprMapProbe.HC \
-	FunSegCacheProbe.HC StackProbe.HC StackEndProbe.HC UnholyCPPMapProbe.HC KeySourceProbe.HC)
+	FunSegCacheProbe.HC StackProbe.HC StackEndProbe.HC UnholyCPPMapProbe.HC KeySourceProbe.HC \
+	PrivateMapProbe.HC)
 
 $(SOURCE_MAP_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) \
 		$(SOURCE_MAP_PROBES) $(TEST_NATIVE_MAP_FILES) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
@@ -21,7 +22,16 @@ $(SOURCE_MAP_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) \
 test-source-map: $(SOURCE_MAP_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --source-map "$(QEMU)" $(SOURCE_MAP_TEST_ISO)
 
-test-native-source-map: $(SOURCE_MAP_TEST_ISO) $(BOOT_TEST)
+NATIVE_BODY_TEST := $(BUILD)/Linux/Bootstrap/TestNativeBodies
+$(NATIVE_BODY_TEST): Linux/Bootstrap/TestNativeBodies.cpp Kernel/NativeSourceMap.UHPP Linux/BootMedia.hpp
+	mkdir -p $(@D)
+	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
+
+.PHONY: test-native-bodies
+test-native-bodies: $(NATIVE_BODY_TEST) $(NATIVE_MAP_FILES) $(TEST_KERNEL_MAP) $(HDD_KERNEL_MAP)
+	$< $(NATIVE_MAP_LIST) $(KERNEL_MAP) $(TEST_KERNEL_MAP) $(HDD_KERNEL_MAP) $(COMPILER_MAP)
+
+test-native-source-map: $(SOURCE_MAP_TEST_ISO) $(BOOT_TEST) test-native-bodies
 	$(BOOT_TEST) --native-source-map "$(QEMU)" $(SOURCE_MAP_TEST_ISO)
 
 test: test-source-map test-native-source-map
