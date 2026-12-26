@@ -117,6 +117,14 @@ after write protection blocks formatting, allocation or file creation.
 The comparator expects `FAT32 RAM FFFF FFFF DONE` and
 `RAM write retries FFF FFF FFF DONE`.
 
+[RawSectorState.HC](../Linux/Fixtures/RawSectorState.HC) writes to the
+bitmap on a fresh RedSea RAM disk and the FAT and FSInfo on a second
+RAM disk. It compares the media, block cache and working sectors before
+and after a flush, a cache toggle and an explicit reload. The last two
+values also check drive locks, cached read order and a directory entry
+deleted while caching was off. Both guests should print
+`Raw sectors 7FF 1FFF FFF FFF DONE`.
+
 [Fat32Time.HC](../Linux/Fixtures/Fat32Time.HC) times 16 cycles per
 sample on a separate FAT32 RAM disk. Each cycle writes a file, reads it,
 compares every byte and deletes it. The comparator reports the median

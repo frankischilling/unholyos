@@ -35,6 +35,7 @@ static std::string Startup()
   start+="\n"+Source("RamDiskReset.HC");
   start+="\n"+Source("ImageMountErrors.HC");
   start+="\n"+Source("Fat32RAM.HC");
+  start+="\n"+Source("RawSectorState.HC");
   start+="\n"+Source("RAMWriteRetry.HC");
   start+="\n"+Source("Fat32Time.HC");
   start+="\n"+Source("ACScanErrors.HC");
@@ -115,6 +116,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"RAM disk lifetime ","F DONE"},{"RAM disk resets ","FFFF FFFF DONE"},
       {"Image mount errors ","FFF DONE"},
       {"FAT32 RAM ","FFFF FFFF DONE"},
+      {"Raw sectors ","7FF 1FFF FFF FFF DONE"},
       {"RAM write retries ","FFF FFF FFF DONE"},{"FAT32 timing ","DONE"},
       {"AC scan errors ","FFFF F DONE"},{"AC timing ","DONE"},
       {"AC queue ","3F DONE"},{"Media read errors ","FFFF DONE"},

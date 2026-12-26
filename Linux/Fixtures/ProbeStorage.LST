@@ -39,11 +39,12 @@ DskChkProbe
 DskChkListProbe
 DskChkCycleProbe
 FatSectorCacheProbe
-FatSectorCacheNativeProbe
-Fat32FreeGuardProbe
+DirectoryScanLockProbe
 Fat32WholeExtentProbe
 StreamOpenProbe
 FatCursorProbe
 CopyProtectProbe
 MakeDirProtectProbe
+FatSectorCacheNativeProbe
+Fat32FreeGuardProbe
 Fat32ImageProbe

@@ -542,13 +542,18 @@ Linux/make_tosz
   still releases its temporary allocations. [FileErrorStateProbe.HC](../Linux/Fixtures/FileErrorStateProbe.HC)
   checks both paths on a disposable RedSea volume.
   `DskCache.UCPP` now supplies the block cache and drive and device
-  locking use task ownership. `DskClus.UCPP` supplies cluster traversal, allocation,
+  locking use task ownership. The two VMware guests matched all 48
+  checks in [RawSectorState.HC](../Linux/Fixtures/RawSectorState.HC).
+  Direct block writes, pending FAT edits and the read cache each
+  retain their own bytes. Reloading a mounted drive uses the cache
+  for the boot record, bitmap or FAT and any FSInfo sector.
+  `DskClus.UCPP` supplies cluster traversal, allocation,
   reads and writes, and `DirNew` publishes RedSea and FAT32 directory
   entries. RedSea retains the reference free-extent queue and uses its
   best-fit selection. Drive and device deletion, enabling/disabling, and initial
   disk-change handling are implemented; complete chain ownership,
   recovery after persistent hardware I/O errors, general open-stream lifetime,
-  persistent FSInfo ownership, removable-media
+  removable-media
   behavior and multi-CPU locking still need work. ATA discovery follows
   extended partition chains. [IDE addressing](ATA.md) covers 28-bit and
   48-bit PIO and the whole-drive tests. `Fmt` can initialize mounted logical volumes.

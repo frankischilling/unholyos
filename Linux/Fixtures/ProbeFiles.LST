@@ -9,6 +9,7 @@ RamDiskLifetime
 RamDiskReset
 RamDiskResetNative
 Fat32RAM
+RawSectorState
 RAMWriteRetry
 ACScanErrors
 DictionaryErrors
@@ -86,7 +87,6 @@ DirRestoreProbe
 MappedFileProbe
 FatPendingProbe
 FatExtentProbe
-DirectoryScanLockProbe
 StorageLifecycleNativeProbe
 ResidentFileNativeProbe
 FileBackedRedSeaProbe

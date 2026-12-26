@@ -67,21 +67,27 @@ static bool ImageBackingWriteAllowed(const CBlkDev &bd,const CFile *origin)
 }
 
 static void BlkDevCacheWriteThrough(CBlkDev &bd,const uint8_t *buf,uint64_t pos,
-                                    size_t bytes,bool okay)
+                                    size_t bytes,bool okay,bool guest)
 {
-  DskCacheWriteThrough(&bd,buf,pos,bytes,okay);
+  // DskBlk.HC adds a successful BlkWrite once, after setting last_time.
+  // A disabled read cache keeps the old entry until invalidation.
+  if (!okay || (!guest && (bd.flags&BDF_READ_CACHE)))
+    DskCacheWriteThrough(&bd,buf,pos,bytes,okay);
   if (blkdev.blkdevs)
     for (size_t i=0;i<BLKDEVS_NUM;i++) {
       auto &other=blkdev.blkdevs[i];
       if (&other!=&bd && other.bd_signature==BD_SIGNATURE_VAL &&
+          (!okay || (other.flags&BDF_READ_CACHE)) &&
           BlkDevSameBacking(other,bd))
         DskCacheWriteThrough(&other,buf,pos,bytes,okay);
     }
 }
 
+enum class CBlkWrite { Bytes,ATA,Guest };
+
 static CBlkResult BlkDevWriteBytesInternal(CBlkDev &bd,const uint8_t *buf,uint64_t pos,
                                     size_t bytes,const CDrv *fat_origin,
-                                    const CFile *image_origin,bool raw_ata)
+                                    const CFile *image_origin,CBlkWrite mode)
 {
   bool image=bd.type==BDT_ISO_FILE_READ || bd.type==BDT_ISO_FILE_WRITE;
   if ((bytes && !buf) || (image && !BlkDevLockTarget(&bd)))
@@ -99,18 +105,20 @@ static CBlkResult BlkDevWriteBytesInternal(CBlkDev &bd,const uint8_t *buf,uint64
   // device's read-only flag.
   if (bd.type==BDT_ISO_FILE_READ)
     return CBlkResult::Rejected;
+  const bool guest=mode==CBlkWrite::Guest;
+  auto written=[&](bool okay) {
+    if (mode!=CBlkWrite::ATA || !okay)
+      BlkDevCacheWriteThrough(bd,buf,pos,bytes,okay,guest);
+    DrvFATWriteThrough(&bd,buf,pos,bytes,okay,fat_origin,guest);
+  };
   if (bd.type==BDT_ISO_FILE_WRITE) {
     bool res=FImageWriteBytes(bd.file_dsk,buf,pos,bytes);
-    BlkDevCacheWriteThrough(bd,buf,pos,bytes,res);
-    DrvFATWriteThrough(&bd,buf,pos,bytes,res,fat_origin);
+    written(res);
     return res?CBlkResult::Done:CBlkResult::Rejected;
   }
   if (bd.type==BDT_ATA) {
-    const auto result=ATAWriteBytes(bd,buf,pos,bytes,!raw_ata);
-    const bool res=result==CBlkResult::Done;
-    if (!raw_ata || !res)
-      BlkDevCacheWriteThrough(bd,buf,pos,bytes,res);
-    DrvFATWriteThrough(&bd,buf,pos,bytes,res,fat_origin);
+    const auto result=ATAWriteBytes(bd,buf,pos,bytes,mode!=CBlkWrite::ATA);
+    written(result==CBlkResult::Done);
     return result;
   }
   if (bd.type!=BDT_RAM || !bd.RAM_dsk || bd.max_blk<0 ||
@@ -120,15 +128,15 @@ static CBlkResult BlkDevWriteBytesInternal(CBlkDev &bd,const uint8_t *buf,uint64
   if (pos>size || bytes>size-pos)
     return CBlkResult::Rejected;
   MemCpy(bd.RAM_dsk+pos,buf,bytes);
-  BlkDevCacheWriteThrough(bd,buf,pos,bytes,true);
-  DrvFATWriteThrough(&bd,buf,pos,bytes,true,fat_origin);
+  written(true);
   return CBlkResult::Done;
 }
 
 bool BlkDevWriteBytes(CBlkDev &bd,const uint8_t *buf,uint64_t pos,size_t bytes,
                      const CDrv *fat_origin,bool raw_ata)
 {
-  return BlkDevWriteBytesInternal(bd,buf,pos,bytes,fat_origin,nullptr,raw_ata)==CBlkResult::Done;
+  return BlkDevWriteBytesInternal(bd,buf,pos,bytes,fat_origin,nullptr,
+              raw_ata ? CBlkWrite::ATA : CBlkWrite::Bytes)==CBlkResult::Done;
 }
 
 bool FImageWriteBytes(CFile *f,const uint8_t *buf,uint64_t pos,size_t bytes)
@@ -140,7 +148,7 @@ bool FImageWriteBytes(CFile *f,const uint8_t *buf,uint64_t pos,size_t bytes)
       (bytes && !buf) || !FImageByteRange(*f,pos,bytes,physical))
     return false;
   if (!bytes) return true;
-  if (BlkDevWriteBytesInternal(*f->dv->bd,buf,physical,bytes,nullptr,f,false)!=CBlkResult::Done)
+  if (BlkDevWriteBytesInternal(*f->dv->bd,buf,physical,bytes,nullptr,f,CBlkWrite::Bytes)!=CBlkResult::Done)
     return false;
   f->fblk_num=(pos+bytes+BLK_SIZE-1)/BLK_SIZE;
   return true;
@@ -157,7 +165,8 @@ static bool BlkRange(const CDrv *dv, int64_t blk, int64_t count)
 }
 
 static CBlkResult BlkTransferHeld(CDrv *dv,uint8_t *dst,const uint8_t *src,
-                                  int64_t blk,int64_t count,const CDrv *fat_origin)
+                                  int64_t blk,int64_t count,const CDrv *fat_origin,
+                                  bool guest=false)
 {
   auto *bd=dv->bd;
   if ((!dst && !src) || !BlkDevEnsureInitialized(*bd) || !BlkRange(dv,blk,count))
@@ -178,7 +187,8 @@ static CBlkResult BlkTransferHeld(CDrv *dv,uint8_t *dst,const uint8_t *src,
     if (!ATAWBlks(*dv,const_cast<uint8_t *>(src),blk,count))
       return CBlkResult::ATAError;
   } else if (src)
-    result=BlkDevWriteBytesInternal(*bd,src,pos,bytes,fat_origin,nullptr,false);
+    result=BlkDevWriteBytesInternal(*bd,src,pos,bytes,guest?dv:fat_origin,nullptr,
+                                    guest ? CBlkWrite::Guest : CBlkWrite::Bytes);
   else if (bd->type==BDT_ATA || bd->type==BDT_ATAPI) {
     if (!ATARBlks(*dv,dst,blk,count))
       return bd->type==BDT_ATA?CBlkResult::ATAError:CBlkResult::Rejected;
@@ -246,7 +256,7 @@ bool BlkGuestTransfer(CDrv *dv,uint8_t *dst,const uint8_t *src,int64_t blk,
   // DskBlk.HC releases only a newly acquired drive. The controller
   // goes first, even if the caller already owned just that lock.
   const bool unlock=DrvLockCpp(dv);
-  auto result=BlkTransferHeld(dv,dst,src,blk,cnt,nullptr);
+  auto result=BlkTransferHeld(dv,dst,src,blk,cnt,nullptr,true);
   const bool okay=BlkGuestResult(dv,src,blk,cnt,result,error);
   if (unlock) DrvUnlockCpp(dv,false);
   return okay;
