@@ -31,27 +31,32 @@ static bool PCIId(const CDocEntryBase &entry,int64_t id,bool vendor)
   return value==id;
 }
 
-extern "C" void PCILookUpSingle(CDoc *doc,int64_t m,int64_t d,
-                                 uint8_t **_vendor,uint8_t **_dev)
+static CDocEntryBase *PCIVendor(CDoc *doc,int64_t m)
 {
   auto *head = &doc->head;
   auto *doc_e = head->next;
-  const char *vendor = nullptr, *name = nullptr;
   bool first = true;
   for (; doc_e != head; doc_e = doc_e->next) {
     if (first && PCIId(*doc_e,m,true) &&
         doc_e->next != head && doc_e->next->next != head) {
       doc_e = doc_e->next->next;
-      if (doc_e->Type() == DOCT_TEXT) {
-        vendor = doc_e->tag;
-        break;
-      }
+      if (doc_e->Type()==DOCT_TEXT)
+        return doc_e;
     }
     first = doc_e->Type() == DOCT_NEW_LINE;
   }
 
+  return nullptr;
+}
+
+static void PCINames(CDoc *doc,CDocEntryBase *vendor,int64_t d,
+                     uint8_t **_vendor,uint8_t **_dev)
+{
+  auto *head=&doc->head;
+  const char *name=nullptr;
   if (vendor) {
-    first = false;
+    auto *doc_e=vendor;
+    bool first=false;
     for (; doc_e != head; doc_e = doc_e->next) {
       if (first) {
         if (doc_e->Type() != DOCT_TAB)
@@ -74,8 +79,14 @@ extern "C" void PCILookUpSingle(CDoc *doc,int64_t m,int64_t d,
 
   auto *heap = adam_task->data_heap;
   *_vendor =
-      reinterpret_cast<uint8_t *>(StrNew(vendor ? vendor : "Unknown", heap));
+      reinterpret_cast<uint8_t *>(StrNew(vendor ? vendor->tag : "Unknown", heap));
   *_dev = reinterpret_cast<uint8_t *>(StrNew(name ? name : "Unknown", heap));
+}
+
+extern "C" void PCILookUpSingle(CDoc *doc,int64_t m,int64_t d,
+                                 uint8_t **_vendor,uint8_t **_dev)
+{
+  PCINames(doc,PCIVendor(doc,m),d,_vendor,_dev);
 }
 
 extern "C" void PCILookUpDevs()
@@ -87,7 +98,7 @@ extern "C" void PCILookUpDevs()
     if (head.next != &head)
       return;
   }
-  auto *doc = DocRead(PCI_DEV_FILE, DOCF_PLAIN_TEXT | DOCF_NO_CURSOR, nullptr);
+  auto *doc=DocReadGuestCpp(PCI_DEV_FILE,DOCF_PLAIN_TEXT|DOCF_NO_CURSOR);
   if (!doc)
     return;
 
@@ -96,6 +107,8 @@ extern "C" void PCILookUpDevs()
   bool complete = true;
   constexpr int64_t search_limit = 32 * 8 * 2;
   int64_t timeout = search_limit;
+  uint16_t prev_vendor=0xFFFF;
+  CDocEntryBase *vendor=nullptr;
   for (uint16_t b = 0; b < SYS_PCI_BUSES; b++)
     for (uint8_t d = 0; d < 32; d++)
       for (uint8_t f = 0; f < 8; f++) {
@@ -114,7 +127,13 @@ extern "C" void PCILookUpDevs()
           uint16_t w2 = tmppci->dev_id = PCIReadU16(b, d, f, 2);
           tmppci->sub_code = PCIReadU8(b, d, f, 0xA);
           tmppci->base_code = PCIReadU8(b, d, f, 0xB);
-          PCILookUpSingle(doc,w1,w2,&tmppci->vendor_str,&tmppci->dev_id_str);
+          // Adjacent functions often share the same vendor. The document
+          // belongs to this scan, so the first matching row stays valid.
+          if (w1!=prev_vendor) {
+            vendor=PCIVendor(doc,w1);
+            prev_vendor=w1;
+          }
+          PCINames(doc,vendor,w2,&tmppci->vendor_str,&tmppci->dev_id_str);
           QueIns(*tmppci, *pending.last);
           if (!tmppci->vendor_str || !tmppci->dev_id_str) {
             complete = false;
@@ -166,7 +185,7 @@ extern "C" void MemBIOSRep()
        "000A0000-000BFFFF VGA\n"
        "FEE00000-FEE00FFF See $LK,\"APIC\",A=\"MN:LAPIC_BASE\"$\n\n"
        "32 Bit Device Mem\n");
-  auto &flags = sys_semas[SEMA_DEV_MEM].flags;
+  auto &flags=SYS_SEMAS[SEMA_DEV_MEM].flags;
   while (__atomic_fetch_or(&flags, 1, __ATOMIC_ACQUIRE) & 1)
     _YIELD();
   auto &head = dev.mem32_head;
@@ -195,7 +214,7 @@ extern "C" void MemBIOSRep()
 extern "C" void MemPageRep()
 {
   RepPrint("MAPPED\t  :%010X with ", MEM_MAPPED_SPACE);
-  if (MEM_PAGE_SIZE & (1 << 30))
+  if (mem_page_size & (1 << 30))
     PutS("$RED$1GIG$FG$ pages\n");
   else
     PutS("$RED$2MEG$FG$ pages\n");

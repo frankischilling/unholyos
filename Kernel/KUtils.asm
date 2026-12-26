@@ -182,16 +182,12 @@ GLOBAL DocTermNewHC,DocGetKeyHC,DocScanLineHC
 GLOBAL TextCharHC,TextLenStrHC,TextLenAttrStrHC,TextLenAttrHC,TextPrintHC
 GLOBAL TextRectHC,TextBorderHC,WinZBufUpdateHC
 GLOBAL RawPutCharHC,VGAFlushHC,PutFileLinkHC
-GLOBAL PCIRepHC,MemBIOSRepHC,MemPageRepHC
-EXTERN PCIRep,MemBIOSRep,MemPageRep
 GLOBAL WallPaperHC,DrawTermBttnHC,LeftClickTermBttnHC
 GLOBAL WinDerivedValsUpdateHC
 GLOBAL WinInsideHC
 GLOBAL SndTaskEndCBHC,BeatHC,MusicSetOctaveHC,MusicSetMeterHC,MusicSetNoteLenHC
 GLOBAL SawHC,FullSawHC,CawHC,FullCawHC,TriHC,FullTriHC
 GLOBAL Note2OnaHC,Ona2NoteHC,Ona2OctaveHC,PlayHC,MusicSettingsRstHC
-GLOBAL SndWaveCtrlNewHC,SndWaveCtrlDelHC,SndWaveAddBufHC
-GLOBAL SndFileCreateHC
 GLOBAL CurSongTaskHC
 GLOBAL SoundEffectEndTaskCBHC,SoundEffectTaskHC,NoiseHC,SweepHC
 GLOBAL RebootHC
@@ -439,8 +435,6 @@ EXTERN SawCpp,FullSawCpp,CawCpp,FullCawCpp,TriCpp,FullTriCpp
 EXTERN SoundEffectEndTaskCBCpp,SoundEffectTaskCpp,NoiseCpp,SweepCpp
 EXTERN SndTaskEndCBCpp,BeatCpp,MusicSetOctaveCpp,MusicSetMeterCpp,MusicSetNoteLenCpp
 EXTERN Note2OnaCpp,Ona2NoteCpp,Ona2OctaveCpp,PlayCpp,MusicSettingsRstCpp
-EXTERN SndWaveCtrlNewCpp,SndWaveCtrlDelCpp,SndWaveAddBufCpp
-EXTERN SndFileCreateCpp
 EXTERN CurSongTaskCpp
 
 SECTION .text
@@ -993,9 +987,6 @@ HOLYC_CPP DocBinsValidateHC,DocBinsValidateCpp,1
 HOLYC_PRINT DocPrintHC,DocPrintCpp,2
 HOLYC_CPP RawPutCharHC,RawPutChar,1
 HOLYC_CPP VGAFlushHC,VGAFlush,0
-HOLYC_CPP PCIRepHC,PCIRep,0
-HOLYC_CPP MemBIOSRepHC,MemBIOSRep,0
-HOLYC_CPP MemPageRepHC,MemPageRep,0
 HOLYC_CPP WallPaperHC,WallPaper,1
 HOLYC_CPP DrawTermBttnHC,DrawTermBttn,2
 HOLYC_CPP LeftClickTermBttnHC,LeftClickTermBttn,4
@@ -1018,10 +1009,6 @@ HOLYC_CPP MusicSetNoteLenHC,MusicSetNoteLenCpp,1
 HOLYC_CPP Note2OnaHC,Note2OnaCpp,2
 HOLYC_CPP Ona2NoteHC,Ona2NoteCpp,1
 HOLYC_CPP Ona2OctaveHC,Ona2OctaveCpp,1
-HOLYC_CPP SndWaveCtrlNewHC,SndWaveCtrlNewCpp,4
-HOLYC_CPP SndWaveCtrlDelHC,SndWaveCtrlDelCpp,1
-HOLYC_CPP SndWaveAddBufHC,SndWaveAddBufCpp,8
-HOLYC_CPP SndFileCreateHC,SndFileCreateCpp,7
 HOLYC_CPP PlayHC,PlayCpp,2
 HOLYC_CPP MusicSettingsRstHC,MusicSettingsRstCpp,0
 HOLYC_CPP CurSongTaskHC,CurSongTaskCpp,0
@@ -1555,10 +1542,6 @@ GLOBAL SettingsPop2HC,TermBttnNewHC,WallPaperInitHC
 HOLYC_CPP SettingsPop2HC,SettingsPop2,2
 HOLYC_CPP TermBttnNewHC,TermBttnNew,0
 HOLYC_CPP WallPaperInitHC,WallPaperInitCpp,0
-EXTERN PCILookUpSingle,PCILookUpDevs
-GLOBAL PCILookUpSingleHC,PCILookUpDevsHC
-HOLYC_CPP PCILookUpSingleHC,PCILookUpSingle,5
-HOLYC_CPP PCILookUpDevsHC,PCILookUpDevs,0
 EXTERN InsNote,GodDoodleSmooth,GodDoodleBitsIns,GodDoodleHexIns,GodDoodleBits
 GLOBAL InsNoteHC,GodDoodleSmoothHC,GodDoodleBitsInsHC,GodDoodleHexInsHC,GodDoodleBitsHC
 HOLYC_CPP InsNoteHC,InsNote,4

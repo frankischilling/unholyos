@@ -1,6 +1,5 @@
 BITS 64
 %include "Kernel/KernelA.inc"
-HC_KERNEL_FRAMES EXTERN
 SECTION .text
 
 GLOBAL SndWaveASin,SndWaveDescendingPhase
@@ -12,6 +11,13 @@ GLOBAL SinPhaseContHC
 EXTERN SinPhaseContCpp
 
 HOLYC_CPP SinPhaseContHC,SinPhaseContCpp,4
+
+GLOBAL SndWaveCtrlNewHC,SndWaveCtrlDelHC,SndWaveAddBufHC
+EXTERN SndWaveCtrlNewCpp,SndWaveCtrlDelCpp,SndWaveAddBufCpp
+
+HOLYC_CPP SndWaveCtrlNewHC,SndWaveCtrlNewCpp,4
+HOLYC_CPP SndWaveCtrlDelHC,SndWaveCtrlDelCpp,1
+HOLYC_CPP SndWaveAddBufHC,SndWaveAddBufCpp,8
 
 %include "Adam/AMath.inc"
 AMATH_INVERSE SndWaveASinHC,0

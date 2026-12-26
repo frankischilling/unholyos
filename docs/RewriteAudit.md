@@ -1007,6 +1007,18 @@ after each failed reload and restores the original dictionary.
 - `Adam/DevInfo.UCPP` restores the three public device reports. The
   standard DVD includes the pinned PCI database, and the memory reports
   read the kernel's live boot and page-table records.
+  [PCIReportErrors.HC](../Linux/Fixtures/PCIReportErrors.HC) tests
+  a missing or corrupt database, replacement, the first of two matching
+  vendors, cached names and both page-size labels. The stock VMware
+  guest and the rewrite each reported two PCI buses and six devices.
+  Their 620-byte reports matched.
+- The adapters for the five device functions and five split sound
+  functions load in `Compiler.BIN`. [SndFileErrors.HC](../Linux/Fixtures/SndFileErrors.HC)
+  checks the recording queue, drive and device locks and current directory
+  after the file writer raises `Drv` or `BlkDev`. The reference
+  run includes Terry A. Davis's `Adam/Snd/SndMath.HC` and
+  `Adam/Snd/SndFile.HC` with the [recording names](SourceLayout.md)
+  used by V5.03.
 - `Adam/CPURep.UCPP` reports clock frequency and samples CPU yields and
   TSC cycles. Adam enters the server loop after terminal startup so it can
   service jobs. Application processors start their own Seth tasks and

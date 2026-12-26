@@ -206,6 +206,7 @@ constexpr CTextProbe snd_wave_probes[]{{
      "Noise 3 3 0000000000000000\n"
      "Round 1 1 DONE\n",{},true,"B:/SndRoundingProbe.HC"}};
 constexpr std::string_view snd_phase_exceptions[]{"OutMem"};
+constexpr std::string_view snd_file_exceptions[]{"Drv","BlkDev"};
 constexpr CTextProbe snd_file_probes[]{{
     "snd-file", "/SndFileProbe.HC", "/SndFileProbe.BIN.Z",
     "SND empty ", "SND done",
@@ -220,7 +221,9 @@ constexpr CTextProbe snd_file_probes[]{{
     {"snd-phase","/SndPhaseProbe.HC","","Phases ","DONE",
      "Phases 3FE0C152382D7366 4002F1A6C638D03F 400090FDAA22168C\n"
      "Offset 3FF121FB54442D18 BFB6FF8D3C144444 400121FB54442D18\n"
-     "Snd phase 3F DONE\n",snd_phase_exceptions,true,"B:/SndPhaseProbe.HC"}};
+     "Snd phase 3F DONE\n",snd_phase_exceptions,true,"B:/SndPhaseProbe.HC"},
+    {"snd-file-errors","/SndFileErrors.HC","","SND errors ","DONE",
+     "SND errors FF DONE\n",snd_file_exceptions,true,"B:/SndFileErrors.HC"}};
 constexpr CTextProbe training_input_probes[]{
     {"training-input", "/InputTrainingProbe.HC", "",
      "Training result ", "Training result FF", "Training result FF\n", {}, true}};
@@ -391,6 +394,19 @@ struct CModuleFile
   fs::path source;
   const char *guest_name, *evidence_name;
 };
+
+static auto SndFileSources(const fs::path &source)
+{
+  const auto fixtures=fs::absolute("Linux/Fixtures");
+  return std::to_array<CModuleFile>({
+      {source/"SndMath.HC","SndMath.HC","snd-math"},
+      {source/"SndFile.HC","SndFile.HC","snd-file"},
+      {fixtures/"SndWaveRef.HC","SndWaveRef.HC","snd-wave-header"},
+      {fixtures/"SndFileRef.HC","SndFileRef.HC","snd-file-header"},
+      {fixtures/"SndFileProbe.HC","SndFileProbe.HC","snd-file-probe"},
+      {fixtures/"SndPhaseProbe.HC","SndPhaseProbe.HC","snd-phase-probe"},
+      {fixtures/"SndFileErrors.HC","SndFileErrors.HC","snd-file-errors"}});
+}
 
 enum class CStockStartup { None, Decline, Tour, Install };
 enum class CDesktopTest {

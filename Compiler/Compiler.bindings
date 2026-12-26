@@ -687,6 +687,16 @@ export FMRightClickHC FMRightClick
 export FMFinalScrnUpdateHC FMFinalScrnUpdate
 export fm_ms_str fm_ms_str
 export fp_old_final_scrn_update fp_old_final_scrn_update
+export PCILookUpSingleHC PCILookUpSingle
+export PCILookUpDevsHC PCILookUpDevs
+export PCIRepHC PCIRep
+export MemBIOSRepHC MemBIOSRep
+export MemPageRepHC MemPageRep
+export SinPhaseContHC SinPhaseCont
+export SndWaveCtrlNewHC SndWaveCtrlNew
+export SndWaveCtrlDelHC SndWaveCtrlDel
+export SndWaveAddBufHC SndWaveAddBuf
+export SndFileCreateHC SndFileCreate
 export InGetStrHC InGetStr
 export InPrintHC InPrint
 export InGetKeyHC InGetKey
@@ -778,6 +788,14 @@ import native _Z10DocDataFmtR4CDocR9CDocEntryl __unholyos_sysv.DocDataFmt
 import native _Z11ChkPtrRangePKvm __unholyos_sysv.ChkPtrRange
 import native _Z12SourceSymbolPK5CHashb __unholyos_sysv.SourceSymbol
 import native _Z6ChkPtrPKv __unholyos_sysv.ChkPtr
+import native DocReadGuestCpp __unholyos_sysv.DocReadGuestCpp
+import native PCIReadU8 __unholyos_sysv.PCIReadU8
+import native PCIReadU16 __unholyos_sysv.PCIReadU16
+import native F64AbsBits __unholyos_sysv.F64AbsBits
+import native FileExtRemCpp __unholyos_sysv.FileExtRemCpp
+import native LowPass1Cpp __unholyos_sysv.LowPass1Cpp
+import native Ona2FreqCpp __unholyos_sysv.Ona2FreqCpp
+import native RandI16Cpp __unholyos_sysv.RandI16Cpp
 import native ACInitCpp __unholyos_sysv.ACInitCpp
 import native AutoCompleteCpp __unholyos_sysv.AutoCompleteCpp
 import native BibleLine2VerseCpp __unholyos_sysv.BibleLine2VerseCpp
@@ -1284,6 +1302,16 @@ import data dev dev
 import data COREAP_16BIT_INIT COREAP_16BIT_INIT
 import data COREAP_16BIT_INIT_END COREAP_16BIT_INIT_END
 import data MEM_BOOT_BASE MEM_BOOT_BASE
+import data SYS_PCI_BUSES SYS_PCI_BUSES
+import data MEM_E801 MEM_E801
+import data MEM_E820 MEM_E820
+import data MEM_PML2 MEM_PML2
+import data MEM_PML3 MEM_PML3
+import data MEM_PML4 MEM_PML4
+import data MEM_2MEG_NUM MEM_2MEG_NUM
+import data MEM_1GIG_NUM MEM_1GIG_NUM
+import data MEM_512GIG_NUM MEM_512GIG_NUM
+import data MEM_PAGE_SIZE MEM_PAGE_SIZE
 import data MEM_HEAP_BASE MEM_HEAP_BASE
 import data MEM_HEAP_LIMIT MEM_HEAP_LIMIT
 import data MEM_PHYSICAL_SPACE MEM_PHYSICAL_SPACE

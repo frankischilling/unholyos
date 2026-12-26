@@ -14,6 +14,7 @@ constexpr std::string_view directory_path_exceptions[]{
     "StrPrint","StrPrint","StrPrint","StrPrint","StrPrint","StrPrint","StrPrint"};
 constexpr std::string_view doc_load_exceptions[]{"ScanFlag","Drv"};
 constexpr std::string_view dictionary_exceptions[]{"Compress","BlkDev"};
+constexpr std::string_view pci_report_exceptions[]{"Compress"};
 constexpr std::string_view ac_scan_exceptions[]{"Compress","Compress","Compress"};
 constexpr std::string_view open_failure_exceptions[]{
     "Drv","Drv","Drv","Drv","File","Drv","Drv","Drv","Drv","Drv","Drv","Drv"};
@@ -60,6 +61,8 @@ constexpr CTextProbe storage_services_probes[]{
      "DONE", "AC scan errors FFFF F DONE\n", ac_scan_exceptions, true},
     {"dictionary-errors", "/DictionaryErrors.HC", "", "Dictionary errors ",
      "DONE", "Dictionary errors 7 DONE\n", dictionary_exceptions, true},
+    {"pci-report-errors", "/PCIReportErrors.HC", "", "PCI reports ",
+     "DONE", "PCI reports 3FF DONE\n", pci_report_exceptions, true},
     {"kernel-choices", "/KCfgNative.HC", "", "Kernel choices ",
      "DONE", "Kernel choices FFFF DONE\n", {}, true},
     {"boot-calculations", "/KCfgSizes.HC", "", "Boot calculations ",
