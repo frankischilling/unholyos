@@ -7,6 +7,7 @@
 #include <iostream>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace fs=std::filesystem;
@@ -99,12 +100,16 @@ static bool Cell(std::ostream &out,fs::path dir,const std::string &source)
 
 int main(int argc,char **argv)
 try {
-  if (argc<3) throw std::runtime_error("Usage: CatalogReport capture-directory source.HC ...");
-  const fs::path root=argv[1];
+  const bool vmware=argc>=2 && std::string_view(argv[1])=="--vmware";
+  const int folder=vmware ? 2 : 1;
+  if (argc<folder+2)
+    throw std::runtime_error("Usage: CatalogReport [--vmware] capture-directory source.HC ...");
+  const auto host=vmware ? "VMware Workstation" : "KVM";
+  const fs::path root=argv[folder];
   std::ofstream out(root/"index.html");
   out.exceptions(std::ios::badbit|std::ios::failbit);
   out<<R"(<!doctype html><html lang="en"><meta charset="utf-8">
-<title>UnholyOS and TempleOS | KVM catalog</title>
+<title>UnholyOS and TempleOS | )"<<host<<R"( catalog</title>
 <style>
 body{max-width:1100px;margin:auto;padding:24px;font:16px/1.5 system-ui;color:#162632}
 p{max-width:80ch}table{width:100%;border-collapse:collapse}
@@ -113,9 +118,9 @@ thead{position:sticky;top:0;background:#17394a;color:white}
 img{margin-right:3px;border:1px solid #c6d1d5}b{color:#075749}strong{color:#a53618}
 .slow{background:#fff1cb;color:#733c00;border-radius:4px;padding:2px 5px}
 #filter:checked~table tbody tr:not(:has(.slow)){display:none}
-</style><h1>UnholyOS and TempleOS on KVM</h1>
+</style><h1>UnholyOS and TempleOS on )"<<host<<R"(</h1>
 <p>Each pair of images shows the start and end of a timed sample.
-The rate counts window manager updates per host second. A program can
+The rate counts window manager updates per )"<<(vmware ? "guest" : "host")<<R"( second. A program can
 redraw the same frame or run its own loop between updates. Concurrent
 VMs share CPU time. Use isolated runs for performance comparisons.</p>
 <p><b>draw</b> means the task installed a drawing callback.
@@ -131,7 +136,7 @@ three-second sample changes the result by about 0.33 updates/s.</p>
 <table><thead><tr><th>Source<th>TempleOS<th>UnholyOS</tr></thead><tbody>
 )";
   unsigned missing=0;
-  for (int i=2;i<argc;i++) {
+  for (int i=folder+1;i<argc;i++) {
     const std::string source=argv[i];
     if (source.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-./")!=source.npos ||
         source.starts_with('/') || source.find("..")!=source.npos)
@@ -143,7 +148,7 @@ three-second sample changes the result by about 0.33 updates/s.</p>
   }
   out<<"</tbody></table></html>\n";
   out.close();
-  std::cout<<argc-2<<" programs, "<<missing<<" missing samples in "<<root/"index.html"<<'\n';
+  std::cout<<argc-folder-1<<" programs, "<<missing<<" missing samples in "<<root/"index.html"<<'\n';
   return missing ? 1 : 0;
 } catch (const std::exception &error) {
   std::cerr<<error.what()<<'\n';

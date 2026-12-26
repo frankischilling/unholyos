@@ -1,35 +1,34 @@
 #pragma once
 
-#include <charconv>
+#include "CatalogFrames.hpp"
 
-// A long document can scroll its include command off the top. Only the
-// terminal body has an idle prompt. The title and status can contain paths.
-static bool CatalogPrompt(std::string_view screen)
-{
-  constexpr std::string_view prompt="T:/Home>";
-  constexpr size_t stride=81;
-  if (screen.size()<3*stride)
-    return false;
-  const auto pos=screen.rfind(prompt,screen.size()-stride-1);
-  return pos!=screen.npos && pos>=2*stride && pos%stride==1 &&
-         screen.find_first_not_of(' ',pos+prompt.size())==screen.find('\n',pos);
+static int TestCatalogMedia(const char *qemu,const fs::path &image,const fs::path &dir)
+try {
+  fs::create_directories(dir);
+  CMonitor vm(qemu,image,dir,"pc","512",false);
+  vm.Connect();
+  vm.ResetDeadline(90s);
+  vm.Boot(dir/"serial.log");
+  CatalogSample(dir,dir,"Demo/Graphics/WallPaperCtrl",[&](uint64_t address,size_t bytes) {
+    Check(address && address<=0x20000000-bytes,"Invalid saved catalog frame address");
+    const auto file=dir/(std::to_string(address)+".bin");
+    vm.Command(R"({"execute":"pmemsave","arguments":{"val":)"+std::to_string(address)+
+               R"(,"size":)"+std::to_string(bytes)+R"(,"filename":")"+file.string()+R"("}})");
+    return FileRead(file);
+  });
+  vm.Quit();
+  return 0;
+} catch (const std::exception &e) {
+  std::cerr<<e.what()<<"\nEvidence: "<<dir<<'\n';
+  return 1;
 }
 
 // Run a single catalog entry in a fresh VM. Some of these programs end
 // after drawing once. Never attribute subsequent terminal updates to them.
 static void ObserveCatalog(CCharacterGraphicsTest &test, std::string source)
 {
-  Check(std::regex_match(source,std::regex(
-      R"((Demo/(Games/(Stadium/)?|Graphics/|Lectures/)|Apps/[A-Za-z-]+/)[A-Za-z0-9-]+\.HC)")) &&
-      fs::is_regular_file(source),"Invalid catalog source");
-  unsigned seconds=3;
-  if (const auto *setting=std::getenv("CATALOG_SECONDS")) {
-    const std::string_view value(setting);
-    const auto end=setting+value.size();
-    const auto result=std::from_chars(setting,end,seconds);
-    Check(result.ec==std::errc{} && result.ptr==end && seconds,
-          "CATALOG_SECONDS must be a positive whole number");
-  }
+  CatalogSource(source);
+  const auto seconds=CatalogSeconds();
   test.vm.ResetDeadline(90s+std::chrono::seconds(seconds));
   std::ofstream sample(test.dir/"sample.tsv");
   Check(bool(sample),"Cannot create the catalog record");
@@ -48,8 +47,7 @@ static void ObserveCatalog(CCharacterGraphicsTest &test, std::string source)
   const auto popup=owner+offsetof(CTask,popup_task);
   const auto old_draw=read(draw),old_settings=read(settings);
   const auto file=source.substr(0,source.size()-3);
-  const bool controls=file=="Apps/X-Caliber/Run" || file=="Apps/GrModels/Run" ||
-                      file=="Apps/ToTheFront/Run";
+  const bool controls=CatalogMouse(file);
   std::array<uint64_t,3> mouse{};
   if (controls) {
     enter(R"("PTR %X %X %X\n",&ms.pos.x,&ms.lb,&ms.rb;)");
@@ -82,54 +80,10 @@ static void ObserveCatalog(CCharacterGraphicsTest &test, std::string source)
     test.key(name);
     std::this_thread::sleep_for(300ms);
   };
-  if (file=="Apps/ToTheFront/Run") {
-    test.wait_text("GameSeed(0x");
-    test.type("12345");
-    key("ret");
-    for (int player=1;player<=2;player++) {
-      test.wait_text("Player "+std::to_string(player)+" Type");
-      click("Human");
-    }
-    test.wait_text("to move or fire units.");
-    click("OKAY");
-  } else if (file=="Apps/GrModels/Run") {
-    test.wait_text("Make a CSprite model");
-    click("Ball");
-    test.wait_text("Longitude Faces");
-    key("esc");
-    test.wait_text("Single-Sided");
-    click("BLUE");
-    test.wait_text("Vertices:");
-  } else if (file=="Apps/X-Caliber/Run") {
-    test.wait_text("Face away from Sun in solar storm.");
-    click("OKAY");
-  }
-  if (file=="Demo/Games/TreeCheckers" || file=="Demo/Games/RocketScience")
-    key("spc");
-  if (file=="Demo/Graphics/LightTable")
-    key("ret");
-  if (!controls) {
-    // Large games can still be compiling when the first frame appears.
-    // Require a visible button before acknowledging an instruction page.
-    const int pages=file=="Demo/Games/Wenceslas" ? 3 : file=="Demo/Games/BigGuns" ? 2 :
-        (file=="Demo/Games/BattleLines" || file=="Demo/Games/FlapBat" ||
-         file=="Demo/Games/FlatTops" || file=="Demo/Games/MassSpring" ||
-         file=="Demo/Games/RawHide" || file=="Demo/Games/TreeCheckers" ||
-         file=="Demo/Games/ZoneOut" || file=="Apps/KeepAway/Run" ||
-         file=="Apps/Span/Run" || file=="Demo/Graphics/PoleZeros" ||
-         file=="Demo/Graphics/PredatorPrey");
-    for (int i=0;i<pages;i++) {
-      test.wait_text("OKAY");
-      key("spc");
-    }
-  }
-  if (file=="Apps/Titanium/Run" || file=="Apps/Strut/Run" ||
-      file=="Demo/Games/Digits" || file=="Demo/Games/Rocket" ||
-      file=="Demo/Games/RocketScience")
-    key("spc");
+  CatalogInput(file,key,click,[&](const std::string &s){test.wait_text(s);},
+               [&](const char *s){test.type(s);});
   std::this_thread::sleep_for(350ms);
-  if (file=="Apps/X-Caliber/Run" || file=="Apps/ToTheFront/Run" ||
-      file=="Demo/Games/Talons") {
+  if (CatalogWaitForDraw(file)) {
     // Talons installs DrawIt only after PreInit and Init. The first
     // completed frame can still belong to the initialization screen.
     test.wait([&](const auto &){return !read(popup) && read(draw)!=old_draw;},
@@ -142,10 +96,7 @@ static void ObserveCatalog(CCharacterGraphicsTest &test, std::string source)
   auto state=[&](const char *name) {
     const auto screen=test.visible(test.capture());
     test.snapshot(name);
-    Check(screen.find("Exception in WinMgr")==screen.npos &&
-          screen.find("Compiler Error")==screen.npos &&
-          screen.find("ERR:")==screen.npos && screen.find("Unhandled Exception")==screen.npos &&
-          screen.find("File not found")==screen.npos,"Guest reported an error");
+    CatalogCheckScreen(screen);
     if (read(popup) || read(focus)!=owner)
       return std::string("popup");
     if (link) {
@@ -172,13 +123,7 @@ static void ObserveCatalog(CCharacterGraphicsTest &test, std::string source)
     Check(read(critter)!=old_x,"Wallpaper animation stopped");
   const auto first=ReadVGA(test.dir/"first.ppm");
   const auto last=ReadVGA(test.dir/"last.ppm");
-  // Ignore the clock and the terminal border.
-  size_t changed=0;
-  for (size_t y=16;y<464;y++)
-    for (size_t x=16;x<624;x++) {
-      const auto p=(640*y+x)*3;
-      changed+=first[p]!=last[p] || first[p+1]!=last[p+1] || first[p+2]!=last[p+2];
-    }
+  const auto changed=CatalogDelta(first,last);
   const auto status=initial==final ? final : initial+"-"+final;
   if (fish)
     Check(changed,"No wallpaper motion visible in the catalog captures");
