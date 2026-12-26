@@ -225,6 +225,8 @@ int main(int argc, char **argv)
   if (mode == "--editor-save" && (argc == 5 || argc == 6)) return TestEditorSave(argc, argv);
   if ((argc == 4 || argc == 5) && (mode == "--doc-run-key" || mode == "--doc-run-key-reference"))
     return TestDocRunKey(argc, argv, mode.ends_with("-reference"));
+  if (argc==6 && mode=="--vmware-menu")
+    return TestHDBoot(argv[2],argv[3],fs::absolute(argv[5]),FSt_FAT32,argv[4]);
   if (argc==5 && (mode=="--hard-drive" || mode.starts_with("--boot-ram-")))
     return mode=="--hard-drive"?TestHDBoot(argv[2],argv[3],fs::absolute(argv[4])):TestBootRAM(argv,mode);
   if (argc==8 && mode=="--partition-boot-install")

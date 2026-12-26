@@ -65,12 +65,20 @@ public:
                     false,false,true);
   }
 
+  static CMonitor BootHD(const char *qemu,const fs::path &disk,const fs::path &dir,
+                         const fs::path &floppy)
+  {
+    return CMonitor(qemu,{},dir,"pc","512",false,disk,false,false,false,{},"1",{},
+                    false,false,false,floppy);
+  }
+
   CMonitor(const char *qemu, const fs::path &iso, const fs::path &dir,
            const char *machine, const char *memory, bool secondary_slave,
            const fs::path &disk={}, bool persistent_disk=false, bool debugcon=false,
            bool allow_reboot=false, const fs::path &disk_fault={},
            const char *cpus="1", const fs::path &optical_fault={},
-           bool serial_socket=false, bool paste_socket=false,bool empty_primary=false)
+           bool serial_socket=false, bool paste_socket=false,bool empty_primary=false,
+           const fs::path &floppy={})
       : optical_errors(!optical_fault.empty()),sockets(debugcon || serial_socket || paste_socket),
         deadline(Clock::now()+30s)
   {
@@ -90,6 +98,16 @@ public:
       drive += ",format=raw,rerror=report";
     const auto *optical_option = optical_fault.empty() ? "-cdrom" : "-drive";
     const auto *optical_value = optical_fault.empty() ? image.c_str() : drive.c_str();
+    std::string menu;
+    if (!floppy.empty()) {
+      Check(iso.empty() && !disk.empty() && !debugcon,"Menu boot needs an IDE disk");
+      menu="file=";
+      for (char ch:fs::absolute(floppy).string()) {
+        menu+=ch;
+        if (ch==',') menu+=ch;
+      }
+      menu+=",if=floppy,index=0,format=raw,readonly=on";
+    }
     std::string ata="file=";
     if (empty_primary) {
       Check(disk.empty() && !iso.empty() && debugcon,"Conflicting primary IDE test media");
@@ -138,6 +156,13 @@ public:
       // Keep the guest RTC running through host wall-clock corrections.
       constexpr auto rtc = "clock=rt";
       if (iso.empty() && !disk.empty()) {
+        if (!menu.empty()) {
+          execlp(qemu,qemu,"-machine",machine,"-cpu","qemu64","-smp",cpus,"-m",memory,
+                 "-rtc",rtc,"-boot","a","-drive",menu.c_str(),"-drive",ata.c_str(),
+                 "-display","none","-monitor","none","-serial",serial.c_str(),
+                 "-qmp","stdio",no_reboot,static_cast<char *>(nullptr));
+          _exit(127);
+        }
         if (debugcon) {
           execlp(qemu, qemu, "-machine", machine, "-cpu", "qemu64", "-smp",
                  cpus, "-m", memory, "-rtc", rtc, "-boot", "c", "-drive",

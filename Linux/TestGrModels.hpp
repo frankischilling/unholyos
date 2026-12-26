@@ -9,9 +9,21 @@ static void VerifyGrModels(CCharacterGraphicsTest &test)
   test.cmd("CDocBin *gbin;");
   test.cmd(R"(ExeFile("T:/Apps/GrModels/Run.HC");)");
   test.wait_text("Make a CSprite model");
-  auto click = [&](const char *name) {
-    const auto screen = test.visible(test.wait_text(name));
-    test.click_cell(screen.find(name), mouse);
+  auto click = [&](std::string_view name) {
+    // DocMenu can move a button as it lays out the form. Check its
+    // position after moving the mouse, before sending a button event.
+    for (unsigned attempt=0;attempt<5;attempt++) {
+      const auto index=test.visible(test.wait_text(name)).find(name);
+      Check(index<81*60 && index%81+name.size()<=80,"Missing GrModels button");
+      const auto center=index+name.size()/2;
+      test.move_pointer((center%81)*8+4,(center/81)*8+4,mouse);
+      if (test.visible(test.capture()).compare(index,name.size(),name)==0) {
+        test.pointer_button(true,mouse);
+        test.pointer_button(false,mouse);
+        return;
+      }
+    }
+    throw std::runtime_error("Moving GrModels button "+std::string(name));
   };
   click("Ball");
   test.wait_text("Longitude Faces");

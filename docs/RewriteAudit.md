@@ -1111,14 +1111,19 @@ after each failed reload and restores the original dictionary.
   form and replays its saved registry branch during startup. The stock
   startup test DVD runs the install prompt and opens the original tour
   menu. The original installer profile also runs the VM branch of Terry A.
-  Davis's `Misc/OSInstall.HC` against a scratch disk. The physical-machine
-  installer path and individual tour parts still need verification.
-  Complete the window manager, DolDoc, editor, graphics, audio, terminal
-  and system tools in their respective reference subsystems.
-- Include the remaining applications, demos, documentation and assets,
-  retaining the original HolyC sources when they can run unchanged.
-  Use original programs as integration tests rather than replacing
-  them with smaller demonstrations.
+  Davis's `Misc/OSInstall.HC` against a scratch disk. Physical installation
+  remains unverified.
+- `Linux/TestDesktopSession.hpp` covers tour parts 1, 2 and 5.
+  `Linux/TestTourPrograms.hpp` covers editing a program, adding macros,
+  AutoComplete, search, masks, filters, debugging and Type. Part 12 uses
+  the original `TourC.IN` to start the suite. The check requires
+  BlackDiamond to have a live drawing callback in a new user task. The
+  [Workstation test](OSTestSuite.md#vmware-workstation) follows all 171
+  calls on a writable disk. The [original Titanium sprite](OSTestSuite.md#compile-and-run)
+  can still stall a run on either system.
+- The [program inventory](#applications-and-demos) accounts for the
+  297 installed files under Apps and Demo. A menu launch or a suite
+  entry does not verify every action in that application.
 
 See [Development milestones](Development.md) for the completion criteria,
 [Source layout](SourceLayout.md) for implementation details and known

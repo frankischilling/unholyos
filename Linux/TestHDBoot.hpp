@@ -38,7 +38,7 @@ static void ChooseHDBoot(CMonitor &vm, const fs::path &dir,char drive='D')
 }
 
 static int TestHDBoot(const char *qemu,const fs::path &disk,const fs::path &dir,
-                      unsigned fs_type=FSt_FAT32)
+                      unsigned fs_type=FSt_FAT32,const fs::path &floppy={})
 {
   try {
     fs::create_directories(dir);
@@ -53,9 +53,12 @@ static int TestHDBoot(const char *qemu,const fs::path &disk,const fs::path &dir,
     volume<<"IDE VOLUME "<<fs_type<<' '<<std::hex<<std::uppercase
           <<ReadLE(mbr,partition+offsetof(CMBRPrt,offset),4)<<' '
           <<ReadLE(mbr,partition+offsetof(CMBRPrt,size),4)<<' ';
-    CMonitor vm(qemu,{},dir,"pc","512",false,disk);
+    auto vm=CMonitor::BootHD(qemu,disk,dir,floppy);
     vm.Connect();
-    ChooseHDBoot(vm, dir);
+    if (floppy.empty())
+      ChooseHDBoot(vm,dir);
+    else
+      vm.ResetDeadline(120s);
     const auto boot=vm.Boot(serial);
     Check(boot.find("hard-drive boot block 0x0000000000000000, source 0x0000000000000003, shift 0x0000000000000000")!=
           std::string::npos,"Incorrect hard-drive BIOS handoff");

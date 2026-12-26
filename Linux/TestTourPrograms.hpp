@@ -1,5 +1,7 @@
 #pragma once
 
+#include "TestSuiteTasks.hpp"
+
 static void VerifyTourFiles(const fs::path &media)
 {
   for (char part : std::string_view("0123456789ABC")) {
@@ -185,6 +187,7 @@ static int TourChapter(std::string_view mode)
   if (mode.starts_with("--tour-filter")) return 9;
   if (mode.starts_with("--tour-debugging")) return 10;
   if (mode.starts_with("--tour-type")) return 11;
+  if (mode.starts_with("--tour-suite")) return 12;
   return 0;
 }
 
@@ -198,12 +201,43 @@ inline void CCharacterGraphicsTest::RunTourChapter(int chapter)
     snapshot("mask-errors");
   }
 
+  std::array<uint64_t,3> progress{};
+  std::vector<uint64_t> initial;
+  if (chapter==12) {
+    cmd(R"("TSPROG %X %X %X\n",&progress4,progress3_desc,adam_task;)");
+    progress=addresses("TSPROG ",{8,48,1});
+    initial=OSTestTasks(*this,progress[2]);
+  }
   cmd(R"(Cd("T:/Misc/Tour");InFile("Tour");)");
   constexpr auto menu="Part  7: Search (Find)";
   wait_text(menu);
   for (int i=1;i<chapter;i++)
     key("down");
   key("spc");
+  if (chapter==12) {
+    wait_text("Press <ENTER>");
+    wait_text("::/Misc/OSTestSuite");
+    snapshot("tour-suite-prompt");
+    key("ret");
+    wait([&](const Cells &) {
+      const auto words=ReadPhysical<6>(vm,progress[1]);
+      const auto bytes=std::bit_cast<std::array<char,48>>(words);
+      if (std::string_view(bytes.data(),bytes.size()).find("0. BlackDiamond")==std::string_view::npos ||
+          ReadPhysical<1>(vm,progress[0])[0])
+        return false;
+      for (auto task:OSTestTasks(*this,progress[2]))
+        if (std::find(initial.begin(),initial.end(),task)==initial.end() &&
+            ReadPhysical<1>(vm,task+offsetof(CTask,task_signature),'w')[0]==TASK_SIGNATURE_VAL &&
+            ReadPhysical<1>(vm,task+offsetof(CTask,parent_task))[0]==progress[2] &&
+            ReadPhysical<1>(vm,task+offsetof(CTask,draw_it))[0] &&
+            OSTestHasFunction(*this,task,"BlackDiamond"))
+          return true;
+      return false;
+    },"TourC.IN did not start BlackDiamond",1000);
+    snapshot("tour-suite-game");
+    std::cout<<"TourC.IN launched OSTestSuite and the BlackDiamond drawing task\n";
+    return;
+  }
   auto okay=[&](std::string_view line) {
     wait_text(line);
     wait_text("Okay");

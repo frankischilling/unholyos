@@ -338,11 +338,15 @@ static void VerifyCopy(const CFiles &dvd,const CFiles &files,bool wizard)
   std::cout<<"Verified "<<dvd.size()-rebuilt<<" copied and "<<rebuilt<<" rebuilt files\n";
 }
 
+#include "VerifyWorkstationSuite.hpp"
+
 int main(int argc,char **argv)
 {
   try {
     Require(argc>=4,"Usage: SupplementalMedia extract ISO destination\n"
                      "       SupplementalMedia verify-originals directory --file-at path source ...\n"
+                     "       SupplementalMedia verify-suite disk suite fixture\n"
+                     "       SupplementalMedia verify-suite-result disk suite serial-log\n"
                      "       SupplementalMedia verify-programs ISO reference-directory stock-ISO\n"
                      "       SupplementalMedia verify-reference ISO reference-directory stock-ISO\n"
                      "       SupplementalMedia verify-iso ISO --file-at path source ...\n"
@@ -378,6 +382,9 @@ int main(int argc,char **argv)
     } else if (mode=="verify-probes" && argc>=5)
       VerifyProbes(ReadRedSea(image,CTree::Distribution),
                    ReadRedSea(FileRead(argv[3]),CTree::Distribution),argc-4,argv+4);
+    else if ((mode=="verify-suite" || mode=="verify-suite-result") && argc==5)
+      VerifyWorkstationSuite(CFatMedia(image,0,CTree::Distribution).Files(),argv[3],argv[4],
+                             mode=="verify-suite-result");
     else if (mode=="verify-hd" && argc==6)
       VerifyBootDisk(ReadRedSea(image,CTree::Distribution),
                      CFatMedia(FileRead(argv[3]),0,CTree::Distribution).Files(),
