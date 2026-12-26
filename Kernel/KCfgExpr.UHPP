@@ -1,0 +1,169 @@
+#pragma once
+
+#include "KCfgBoot.UHPP"
+
+#include <bit>
+
+// KMain.HC inserts the size expressions into the kernel before compilation.
+// The native packer can fold constants, but only the boot machine knows the
+// pool size for Scale2Mem. Keep the remaining operations in the CFG4 pool.
+constexpr uint32_t KCFG_EXPR_CAP=0x3158454B; // KEX1 before HDV1
+constexpr uint32_t KCFG_EXPR_SIZE=UINT32_MAX;
+constexpr unsigned KCFG_EXPR_DEPTH=24;
+constexpr uint8_t KCFG_UNSIGNED=0x80,KCFG_CHAIN=0x40;
+
+enum class CKCfgOp : uint8_t
+{
+  BYTE=1,WORD,DWORD,QWORD,BIOS,
+  NEG,INV,NOT,BSF,BSR,ENDIAN16,ENDIAN32,ENDIAN64,BCNT,ABS,SIGN,SQR,
+  ADD,SUB,OR,XOR,AND,MUL,DIV,MOD,SHL,SHR,LOR,LXOR,LAND,
+  EQ,NE,LT,LE,GT,GE,
+  MIN,MAX,ROUND,FLOOR,CEIL,
+  CLAMP,SCALE
+};
+static_assert(uint8_t(CKCfgOp::SCALE)<KCFG_CHAIN);
+
+struct CKCfgValue
+{
+  uint64_t n,prior;
+};
+
+// Both the packer and the early kernel use the integer rules in CInit.HC,
+// PrsExp.HC, KMathB.HC and KUtils.HC. Use unsigned storage for wraparound.
+inline bool KCfgApply(CKCfgOp op,CKCfgValue &v,uint64_t b,uint64_t hi,bool u,bool chain)
+{
+  using enum CKCfgOp;
+  auto &a=v.n;
+  const bool neg=int64_t(a)<0;
+  const auto less=[&](uint64_t x,uint64_t y) {
+    return u?x<y:int64_t(x)<int64_t(y);
+  };
+  switch (op) {
+    case NEG: a=0-a; break;
+    case INV: a=~a; break;
+    case NOT: a=!a; break;
+    case BSF: a=a?std::countr_zero(a):-1; break;
+    case BSR: a=63-std::countl_zero(a); break;
+    case ENDIAN16: a=__builtin_bswap16(uint16_t(a)); break;
+    case ENDIAN32: a=__builtin_bswap32(uint32_t(a)); break;
+    case ENDIAN64: a=__builtin_bswap64(a); break;
+    case BCNT:
+      // The standalone packer has neither set_bits_table nor libgcc.
+      a-=(a>>1)&0x5555555555555555;
+      a=(a&0x3333333333333333)+((a>>2)&0x3333333333333333);
+      a=(a+(a>>4))&0x0F0F0F0F0F0F0F0F;
+      a=a*0x0101010101010101>>56;
+      break;
+    case ABS: if (neg) a=0-a; break;
+    case SIGN: a=neg?UINT64_MAX:uint64_t(a!=0); break;
+    case SQR: a*=a; break;
+    case ADD: a+=b; break;
+    case SUB: a-=b; break;
+    case OR: a|=b; break;
+    case XOR: a^=b; break;
+    case AND: a&=b; break;
+    case MUL: a*=b; break;
+    case DIV: case MOD:
+      if (!b) return false;
+      if (u) a=op==DIV?a/b:a%b;
+      else {
+        if (int64_t(a)==INT64_MIN && int64_t(b)==-1) return false;
+        a=op==DIV?int64_t(a)/int64_t(b):int64_t(a)%int64_t(b);
+      }
+      break;
+    case SHL: a<<=b&63; break;
+    case SHR: a=u?a>>(b&63):int64_t(a)>>(b&63); break;
+    case LOR: a=a || b; break;
+    case LXOR: a=bool(a)!=bool(b); break;
+    case LAND: a=a && b; break;
+    case EQ: case NE: case LT: case LE: case GT: case GE: {
+      // IC_PUSH_CMP keeps the middle operand for the next comparison.
+      const auto lhs=chain?v.prior:a;
+      const bool match=op==EQ?lhs==b:op==NE?lhs!=b:op==LT?less(lhs,b):
+                       op==LE?!less(b,lhs):op==GT?less(b,lhs):!less(lhs,b);
+      a=(!chain || a) && match;
+      v.prior=b;
+      break;
+    }
+    case MIN: a=less(a,b)?a:b; break;
+    case MAX: a=less(a,b)?b:a; break;
+    case CLAMP:
+      if (less(a,b)) a=b;
+      if (less(hi,a)) a=hi;
+      break;
+    case ROUND: case FLOOR: case CEIL:
+      if (!b) return false;
+      if (op==CEIL) a+=b-1;
+      if (u) a-=a%b;
+      else {
+        // CeilI64 tests the original sign even if a+to-1 crosses zero.
+        if (neg && op==FLOOR) a++;
+        if (int64_t(a)==INT64_MIN && int64_t(b)==-1) return false;
+        a-=int64_t(a)%int64_t(b);
+        if (neg && op!=ROUND) a-=b;
+      }
+      break;
+    default: return false;
+  }
+  return true;
+}
+
+template<class Scale,class Total>
+bool KCfgReadExpr(const CKCfgScaleT<uint64_t> &size,const CKCfgNames<uint64_t> &names,
+                  Scale scale,Total total,int64_t &result)
+{
+  using enum CKCfgOp;
+  const size_t offset=size.limit,bytes=size.max;
+  if (offset>=sizeof(names.paths) || bytes>=sizeof(names.paths)-offset)
+    return false;
+  const auto *p=reinterpret_cast<const uint8_t *>(names.paths+offset);
+  const auto *end=p+bytes;
+  if (*end) return false;
+  // Each nested call can retain two earlier arguments.
+  CKCfgValue stack[2*KCFG_EXPR_DEPTH];
+  unsigned count=0;
+  while (p<end) {
+    const auto byte=*p++;
+    const auto op=CKCfgOp(byte&~(KCFG_UNSIGNED|KCFG_CHAIN));
+    const bool chain=byte&KCFG_CHAIN,u=byte&KCFG_UNSIGNED;
+    if (chain && (op<EQ || op>GE)) return false;
+    if (op<=BIOS) {
+      if (op<BYTE || u || count==2*KCFG_EXPR_DEPTH) return false;
+      uint64_t n=0;
+      if (op==BIOS)
+        n=total();
+      else {
+        const unsigned width=1u<<(uint8_t(op)-uint8_t(BYTE));
+        if (size_t(end-p)<width) return false;
+        for (unsigned i=0;i<width;i++) n|=uint64_t(*p++)<<(i*8);
+      }
+      stack[count++]={n,0};
+    } else {
+      const unsigned argc=op>=CLAMP?3:op>=ADD?2:1;
+      if (count<argc) return false;
+      count-=argc;
+      auto &a=stack[count];
+      const auto b=argc>1?stack[count+1].n:0,hi=argc>2?stack[count+2].n:0;
+      if (op==SCALE)
+        a.n=scale(a.n,b,hi);
+      else if (!KCfgApply(op,a,b,hi,u,chain))
+        return false;
+      count++;
+    }
+  }
+  if (count!=1 || stack[0].n>INT32_MAX) return false;
+  result=stack[0].n;
+  return true;
+}
+
+template<class Scale,class Total>
+inline bool KCfgReadSize(const CKCfgScaleT<uint64_t> &size,const CKCfgNames<uint64_t> &names,
+                         Scale scale,Total total,int64_t &result)
+{
+  // The distribution DVD uses this path twice. Keep its stack small.
+  if (size.min!=KCFG_EXPR_SIZE) {
+    result=scale(size.min,size.max,size.limit);
+    return true;
+  }
+  return KCfgReadExpr(size,names,scale,total,result);
+}

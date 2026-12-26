@@ -1,6 +1,7 @@
-// Inspect the flat 1 GiB RAM file of a running Workstation guest.
+// Inspect the flat RAM file of a running Workstation guest.
 #include "TestMPVector.hpp"
 #include "TestTaskStack.hpp"
+#include "TestKCfgSizes.hpp"
 #include "VMware.hpp"
 #include <bit>
 #include <fstream>
@@ -10,10 +11,11 @@
 class CMemory
 {
   std::ifstream file;
+  uint64_t size;
 
   void Read(uint64_t address,void *dst,size_t bytes)
   {
-    if (address>0x40000000-bytes)
+    if (address>size || bytes>size-address)
       throw std::runtime_error("Address outside guest RAM");
     file.seekg(address);
     file.read(static_cast<char *>(dst),bytes);
@@ -24,8 +26,17 @@ public:
   {
     file.exceptions(std::ios::badbit|std::ios::failbit);
     file.open(path,std::ios::binary|std::ios::ate);
-    if (file.tellg()!=0x40000000)
-      throw std::runtime_error("Expected a 1 GiB Workstation RAM file");
+    size=file.tellg();
+    if (!size || size%(1024*1024))
+      throw std::runtime_error("Expected a flat Workstation RAM file");
+  }
+
+  void BootSizes()
+  {
+    if (size!=0x20000000 && size!=0x40000000)
+      throw std::runtime_error("Use the 512 or 1024 MiB boot fixture");
+    CheckBootSizes(Export("blkdev"),size==0x40000000,[&](uint64_t a) {return Word(a);});
+    std::cout<<(size>>20)<<" MiB, DVD ports, RAM disks and cache match\n";
   }
 
   uint64_t Word(uint64_t address)
@@ -131,12 +142,16 @@ public:
 
 int main(int argc,char **argv)
 try {
+  const bool boot=argc>1 && std::string_view(argv[1])=="--boot-sizes";
+  if (boot) {argc--; argv++;}
   if (argc<3)
-    throw std::runtime_error("Usage: TestVMwareMP cpu-count memory.vmem [...]");
+    throw std::runtime_error("Usage: TestVMwareMP [--boot-sizes] cpu-count memory.vmem [...]");
   const auto count=VMwareCPUCount(argv[1]);
   for (int i=2;i<argc;i++) {
     std::cout<<argv[i]<<'\n';
-    CMemory(argv[i]).Check(count);
+    CMemory memory(argv[i]);
+    memory.Check(count);
+    if (boot) memory.BootSizes();
   }
   return 0;
 } catch (const std::exception &error) {

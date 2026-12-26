@@ -576,6 +576,10 @@ Linux/make_tosz
   [guest build of the HolyC kernel](Boot.md#rebuilding-the-original-holyc-kernel-and-compiler)
   and configures a bootable ATAPI DVD. The native packer accepts the
   same `KCfgNew` record and the device document produced by `Mount2`.
+  On a single guest-built DVD, VMware and QEMU at 512 and 1024 MiB
+  exercised `Scale2Mem` and `BIOSTotalMem` inside cache and block count
+  expressions. The B drive's final block changed from `0x10000` to
+  `0x20000`. The cache grew from zero to 30 sectors. A stayed at 64 MiB.
   The [guest configuration instructions](KernelConfiguration.md) cover
   the supported expressions and device types. The BIOS DVD also supports
   a [full debug drive](Boot.md#supplemental-debug-startup) at 16 MiB.

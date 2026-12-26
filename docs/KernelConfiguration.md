@@ -325,7 +325,7 @@ base must be between 1 and `0xFFF8` so the status register fits. The
 ATA control base must be between 1 and `0xFFFD`. ATAPI allows the
 full 16-bit control field and normally uses zero. The prompts still
 check the leading number for a device selection before saving the
-expression. `Scale2Mem` applies only to sizes.
+expression. Only size expressions can use `Scale2Mem` and `BIOSTotalMem`.
 
 Block counts, RAM addresses and cache sizes accept decimal, binary
 and hexadecimal integers, parentheses, arithmetic, shifts, bitwise
@@ -348,9 +348,24 @@ field on `CFG2` through `CFG4`.
 Use `CeilU64(bytes,BLK_SIZE)/BLK_SIZE` to count blocks including the
 last partial block. Replace `bytes` with an integer expression. The
 packer accepts the I64 and U64 forms of `Ceil`, `Floor`, `Clamp`, `Min`,
-`Max` and `Sqr`, plus `AbsI64`, `SignI64` and `RoundI64`. These calls may
-nest inside each other and inside the arguments to `Scale2Mem`.
-`Scale2Mem` itself must supply the whole size expression.
+`Max` and `Sqr`, plus `AbsI64`, `SignI64` and `RoundI64`.
+
+Current BIOS kernels can use the boot machine's memory in a larger
+expression. For a cache rounded up to a sector boundary, enter
+`CeilU64(Scale2Mem(4096,65536)+1,BLK_SIZE)`. For a RAM drive that
+doubles above 768 MiB, enter `0x10000<<(BIOSTotalMem>0x30000000)`.
+`BIOSTotalMem` uses the larger of the E801 and E820 memory totals.
+`Scale2Mem` uses the size of the data pool, or the code pool when there
+is no separate data pool. You can nest these calls.
+
+The packer still writes a fixed size or a single `Scale2Mem` with constant
+arguments in the original fields. Longer calculations require the `KEX1`
+marker before `HDV1` in `Kernel/KStart16.asm`. They share 288 bytes with
+image paths. The packer rejects a configuration that exceeds the space
+or requires a calculation an older kernel cannot read. The boot kernel
+checks the result before allocating the cache or mounting the drive.
+It rejects division by zero, negative sizes, results above `I32_MAX`
+and zero-length drives. A zero cache size disables caching.
 
 `Bsf` and `Bsr` find the lowest and highest set bit. Both return -1
 for zero. For example, `Bsf(BLK_SIZE)` gives 9 and
@@ -446,8 +461,8 @@ volume gets formatted. It will lack the files required to start Adam.
 To mount a RedSea image at boot, add its backing drive first, then
 choose M through P and enter the image filename. For example, add T
 before mounting `T:/Probe.ISO.C` on M. `Mount2` resolves the path on the
-configuration machine. Versions `CFG2` through `CFG4` hold 288 bytes of paths,
-with a maximum of 144 bytes per name including its terminator. Use plain
+configuration machine. Versions `CFG2` through `CFG4` reserve up to 288 bytes
+for paths, with a maximum of 144 bytes per name including its terminator. Use plain
 absolute paths without embedded quotes or escapes.
 
 In `Kernel/KMain.HC`, `DskChg(':')` refreshes the boot drive after

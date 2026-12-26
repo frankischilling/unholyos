@@ -41,6 +41,8 @@ struct CKCfgNames<uint64_t>
 };
 extern const CKCfgNames<uint64_t> kcfg_names;
 
+bool KCfgBootSize(const CKCfgScaleT<uint64_t> &size,int64_t &out);
+
 // KStart32.asm also gives the individual fields their own symbols.
 template<class Limit>
 struct CKCfgBootT

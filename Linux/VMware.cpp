@@ -37,15 +37,26 @@ static void Disk(const fs::path &dir,const fs::path &image)
 
 int main(int argc,char **argv)
 try {
-  unsigned cpus=1;
-  const bool set_cpus=argc>=3 && std::string(argv[1])=="--cpus";
-  if (set_cpus) {
-    cpus=VMwareCPUCount(argv[2]);
+  unsigned cpus=1,memory=1024;
+  bool set_cpus=false,set_memory=false;
+  while (argc>=3) {
+    const std::string_view option=argv[1];
+    if (option=="--cpus" && !set_cpus) {
+      cpus=VMwareCPUCount(argv[2]);
+      set_cpus=true;
+    } else if (option=="--memory" && !set_memory) {
+      const std::string_view value=argv[2];
+      const auto end=value.data()+value.size();
+      const auto parsed=std::from_chars(value.data(),end,memory);
+      if (parsed.ec!=std::errc{} || parsed.ptr!=end || !memory)
+        throw std::runtime_error("VMWARE_MEMORY must be a positive number of MiB");
+      set_memory=true;
+    } else break;
     argv+=2;
     argc-=2;
   }
   if (argc<4 || argc>6)
-    throw std::runtime_error("Usage: VMware [--cpus count] dvd|stock|disk image vm-directory [paste-pipe-name [dvd-ide-slot]]");
+    throw std::runtime_error("Usage: VMware [--cpus count] [--memory MiB] dvd|stock|disk image vm-directory [paste-pipe-name [dvd-ide-slot]]");
   const std::string mode=argv[1];
   const bool disk=mode=="disk";
   if (!disk && mode!="dvd" && mode!="stock")
@@ -69,19 +80,23 @@ try {
         (disk && (!fs::is_regular_file(dir/"UnholyOS.vmdk") ||
                   !fs::is_regular_file(dir/"UnholyOS-flat.vmdk"))))
       throw std::runtime_error("Incomplete VM directory. Choose a fresh VMWARE_DIR");
-    if (set_cpus) {
+    if (set_cpus || set_memory) {
       std::ifstream in(config);
-      std::string line,setting;
+      std::string line,setting,ram;
       while (std::getline(in,line)) {
         if (line.ends_with('\r'))
           line.pop_back();
         if (line.starts_with("numvcpus = "))
           setting=line;
+        if (line.starts_with("memsize = "))
+          ram=line;
       }
       // Workstation can omit the default value when it saves a VM.
       if (setting.empty())
         setting="numvcpus = \"1\"";
-      if (setting!="numvcpus = \""+std::to_string(cpus)+"\"")
+      if (set_memory && ram!="memsize = \""+std::to_string(memory)+"\"")
+        throw std::runtime_error("Existing VM uses a different memory size. Choose a fresh VMWARE_DIR");
+      if (set_cpus && setting!="numvcpus = \""+std::to_string(cpus)+"\"")
         throw std::runtime_error("Existing VM uses a different CPU count. Choose a fresh VMWARE_DIR");
     }
     if (!disk) {
@@ -121,7 +136,7 @@ try {
     "displayName = \""+name+"\"\n"
     "guestOS = \"other-64\"\n"
     "firmware = \"bios\"\n"
-    "memsize = \"1024\"\n"
+    "memsize = \""+std::to_string(memory)+"\"\n"
     "numvcpus = \""+std::to_string(cpus)+"\"\n"
     "svga.present = \"TRUE\"\n"
     "mks.enable3d = \"FALSE\"\n"

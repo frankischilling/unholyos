@@ -62,6 +62,101 @@ static void Verify(const Bytes &elf,const Bytes *expected,int64_t error)
   Check(okay,"Native kernel image result differs: status "+std::to_string(actual));
 }
 
+static void VerifyBootSizes(const Bytes &image,size_t cfg,size_t boot,const std::string &mount)
+{
+  Check(ReadLE(image,cfg-8,4)==KCFG_EXPR_CAP,"Missing boot expression capability");
+  CKCfg c{};
+  c.boot_drv_let='T';
+  c.home_dir="::/Home";
+  auto encode=[&](const std::string &expr,const std::string &devices) {
+    auto copy=image;
+    c.dsk_cache_size_exp=expr.c_str();
+    Check(NativeKernelConfigure(copy.data(),copy.size(),c,devices.c_str()),
+          "Could not pack "+expr);
+    return Record<CKCfgBoot>(copy,boot);
+  };
+  auto reject=[&](Bytes copy,const std::string &expr,const std::string &devices) {
+    const auto before=copy;
+    c.dsk_cache_size_exp=expr.c_str();
+    Check(!NativeKernelConfigure(copy.data(),copy.size(),c,devices.c_str()) && copy==before,
+          "Accepted or changed an unsupported configuration for "+expr);
+  };
+  auto read=[](const auto &size,const auto &names,uint64_t pool,uint64_t total) {
+    int64_t n=-1;
+    auto scale=[&](auto a,auto b,auto limit) {return KCfgScale2Mem(pool,a,b,limit);};
+    if (!KCfgReadSize(size,names,scale,[&] {return total;},n)) return int64_t(-1);
+    return n;
+  };
+  struct Case { const char *expr; int64_t result; };
+  for (auto [expr,value]:{
+       Case{"1||Scale2Mem(1,2)",1},Case{"Scale2Mem(0,1024)+Scale2Mem(8,0,)",262},
+       Case{"CeilU64(Scale2Mem(4096,65536)+1,BLK_SIZE)",19968},
+       Case{"MinI64(BIOSTotalMem>>20,Scale2Mem(16,2048))",524},
+       Case{"Scale2Mem(1024,2048,BIOSTotalMem())",1536},
+       Case{"ClampU64(Scale2Mem(-1,13,0),7,BIOSTotalMem)",13},
+       Case{"Scale2Mem(Scale2Mem(0,256),BIOSTotalMem>>20,0x40000000)",544},
+       Case{"(0<1<BIOSTotalMem<=1<<30) && (0==BIOSTotalMem>>31==0)",1},
+       Case{"1<3<Scale2Mem(2,2)",0},Case{"Scale2Mem(8,8)!=7!=8",1},
+       Case{"(U64_MAX/BIOSTotalMem)>>32",3},
+       Case{"FloorI64(-Scale2Mem(5,5),4)+8",0},
+       Case{"AbsI64((BIOSTotalMem>>27)%-3)",2},
+       Case{"BCnt(BIOSTotalMem)+Bsf(BIOSTotalMem)+Bsr(BIOSTotalMem)",61},
+       Case{"SignI64(-BIOSTotalMem)+SqrU64(Scale2Mem(3,3))",8},
+       Case{"EndianU16((~BIOSTotalMem)&2)",512},
+       Case{"!BIOSTotalMem^^(Scale2Mem(2,2)|3)",1},
+       Case{"(BIOSTotalMem>>29)^1",3},
+       Case{"(BIOSTotalMem-BIOSTotalMem)+I32_MAX",INT32_MAX},
+       Case{"Scale2Mem(1,1)-2",-1},Case{"1/(BIOSTotalMem>>31)",-1},
+       Case{"I64_MIN/SignI64(-BIOSTotalMem)",-1},Case{"BIOSTotalMem<<1",-1}}) {
+    auto b=encode(expr,mount);
+    Check(b.cache.min==KCFG_EXPR_SIZE && !b.cache.limit &&
+          read(b.cache,b.names,1<<29,1<<30)==value,std::string("Boot calculation differs for ")+expr);
+  }
+
+  const std::string expr="Scale2Mem(0,8192,BIOSTotalMem)+BLK_SIZE";
+  auto old=image;
+  Store<uint32_t>(old,cfg-8,0);
+  reject(old,expr,mount);
+  for (auto version:{0x33474643u,0x32474643u}) {
+    Store(old,cfg,version);
+    reject(old,expr,mount);
+  }
+  auto drives=mount;
+  constexpr std::string_view blocks="Scale2Mem(2048,0x40000)";
+  drives.replace(drives.find(blocks),blocks.size(),"CeilU64(BIOSTotalMem>>18,512)");
+  auto b=encode(expr,drives);
+  Check(b.devices[0].blocks.limit==b.cache.max+1 &&
+        read(b.cache,b.names,1<<28,1<<30)==2560 &&
+        read(b.cache,b.names,1<<29,1<<30)==4608 &&
+        read(b.devices[0].blocks,b.names,1<<28,1<<29)==2048 &&
+        read(b.devices[0].blocks,b.names,1<<28,1<<30)==4096,
+        "Cache and RAM disk do not use independent boot sizes");
+  reject(old,"1024",drives);
+  std::string many="BIOSTotalMem";
+  for (unsigned i=0;i<150;i++) many+="+BIOSTotalMem";
+  reject(image,many,mount);
+  auto malformed=[&](CKCfgScaleT<uint64_t> size,CKCfgNames<uint64_t> names) {
+    Check(read(size,names,1<<29,1<<30)==-1,"Malformed expression reached the allocator");
+  };
+  malformed({KCFG_EXPR_SIZE,UINT32_MAX,1},b.names);
+  malformed({KCFG_EXPR_SIZE,1,UINT64_MAX},b.names);
+  auto bad=b.names;
+  bad.paths[b.cache.max]=1;
+  malformed(b.cache,bad);
+  for (auto op:{0,63,int(CKCfgOp::ADD),int(CKCfgOp::SCALE),int(CKCfgOp::QWORD),
+                KCFG_CHAIN|int(CKCfgOp::BIOS),KCFG_UNSIGNED|int(CKCfgOp::BYTE)}) {
+    CKCfgNames<uint64_t> code{};
+    code.paths[0]=op;
+    malformed({KCFG_EXPR_SIZE,1,0},code);
+  }
+  CKCfgNames<uint64_t> code{};
+  code.paths[0]=code.paths[1]=char(CKCfgOp::BIOS);
+  malformed({KCFG_EXPR_SIZE,2,0},code);
+  std::memset(code.paths,int(CKCfgOp::BIOS),2*KCFG_EXPR_DEPTH+1);
+  malformed({KCFG_EXPR_SIZE,2*KCFG_EXPR_DEPTH+1,0},code);
+  std::cout<<"Verified memory-dependent cache and RAM sizes, older kernels and malformed records\n";
+}
+
 static void VerifyConfig(const Bytes &image)
 {
   constexpr const char *dvd=
@@ -84,6 +179,7 @@ static void VerifyConfig(const Bytes &image)
   c.home_dir="::/Home";
   c.dsk_cache_size_exp="Scale2Mem(0x80000,0x8000000)";
   const auto standard=std::string(ram)+dvd+CH_CURSOR;
+  VerifyBootSizes(image,cfg,boot,standard);
   Check(NativeKernelConfigure(configured.data(),configured.size(),c,standard.c_str()),
         "Could not configure DVD");
   auto b=Record<CKCfgBoot>(configured,boot);
@@ -178,7 +274,8 @@ static void VerifyConfig(const Bytes &image)
                          "1&&&0","2|||3","1^ ^2","0||1/0","1&&1%0","0^^1/0",
                          "1||1/0","0&&1/0","2<1<1/0","1||0&&1/0","1<2<1/0",
                          "1||","0&&()","1||bogus","0&&1+","1>2>+",
-                         "1||0b2","0&&1;Foo()","1||Scale2Mem(1,2)",
+                         "1||0b2","0&&1;Foo()","1||Scale2Mem(1,)",
+                         "BIOSTotalMem(1)","BIOSTotalMem/0","FloorI64(BIOSTotalMem,0)",
                          "0b","0B102","1b02","0x10000000000000000","++2","1++2",
                          "I 8_MAX","U64_ MAX","U7_MIN","BLK_SIZE_BITS2","BLK_size",
                          "sizeof()","sizeof(F32)","sizeof(U128)","sizeof(U8","sizeofU8",
@@ -423,6 +520,35 @@ static void VerifyConfig(const Bytes &image)
   auto old=Record<CKCfgBoot1>(legacy,boot);
   Check(old.cache.min==9 && old.cache.max==9 && old.devices[1].let=='T' &&
         old.devices[0].blocks.limit==0x80000000,"CFG1 settings differ");
+  constexpr const char *writer=
+      "bd=BlkDevNextFreeSlot('Q',4);bd->unit=0;\n"
+      "bd->max_blk=(Scale2Mem(4096,65536)/2+BLK_SIZE)-1;\n"
+      "bd->drv_offset=19<<2+(DVD_BLK_SIZE*2+DVD_BOOT_LOADER_SIZE)/BLK_SIZE;\n"
+      "BlkDevAdd(bd,-9223372036854775808,0,0);\n";
+  c.dsk_cache_size_exp="BIOSTotalMem>>16";
+  const auto mixed=longest+writer+iso+standard;
+  Check(NativeKernelConfigure(configured.data(),configured.size(),c,mixed.c_str()),
+        "Could not mix image names and boot calculations");
+  b=Record<CKCfgBoot>(configured,boot);
+  const auto &write_size=b.devices[1].blocks;
+  const auto first=b.devices[0].name_offset,second=b.devices[2].name_offset;
+  int64_t count;
+  Check(first==b.cache.max+1 && write_size.min==KCFG_EXPR_SIZE &&
+        write_size.limit==first+STR_LEN && second==write_size.limit+write_size.max+1 &&
+        std::strlen(b.names.paths+first)==STR_LEN-1 &&
+        !std::strcmp(b.names.paths+second,"T:/Probe.ISO.C") &&
+        KCfgReadSize(write_size,b.names,
+                     [](auto a,auto z,auto limit) { return KCfgScale2Mem(1<<29,a,z,limit); },
+                     [] { return 1<<30; },count) && count==10240,
+        "A boot calculation overwrote an image name or changed its block count");
+  reject(image,longest+writer+longest+standard);
+  reject(legacy,standard);
+  c.dsk_cache_size_exp="0";
+  Check(NativeKernelConfigure(configured.data(),configured.size(),c,standard.c_str()),
+        "Could not replace boot calculations with fixed sizes");
+  b=Record<CKCfgBoot>(configured,boot);
+  Check(std::ranges::all_of(b.names.paths,[](char ch) {return !ch;}),
+        "Stale expressions survived reconfiguration");
   const auto deep=std::string(64,'(')+"1"+std::string(64,')');
   c.dsk_cache_size_exp=deep.c_str();
   reject(image,ram);

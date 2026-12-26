@@ -168,7 +168,7 @@ Preserve the spelling and case of the reference directories and basenames. Use `
 | `Kernel/KStart16.HC`, `KStart32.HC`, `KStart64.HC` | Corresponding `.asm` files under `Kernel/` | Firmware entry and CPU mode transitions |
 | `Kernel/Mem/PageTables.HC` | `Kernel/Mem/PageTables.asm`, `PageTables.UCPP` | Early page tables and memory mapping |
 | `Kernel/KMain.HC` | `Kernel/KMain.UCPP` | Kernel initialization and startup |
-| `Kernel/KCfg.HC` | `Kernel/KCfg.UCPP`, `KCfg.asm`, `KCfg.HH`, `KCfgImage.UHPP` | Guest configuration prompts, HolyC declarations, and the record used by the native kernel packer |
+| `Kernel/KCfg.HC` | `Kernel/KCfg.UCPP`, `KCfg.asm`, `KCfg.HH`, `KCfgImage.UHPP`, `KCfgExpr.UHPP` | Guest configuration prompts, HolyC declarations, boot records and size expressions |
 | `StartOS.HC` | `StartOS.UCPP` | Boot-volume script or native Adam startup after the compiler loads |
 | `Kernel/KLoad.HC` | `Kernel/KLoad.UCPP`, `KLoadRecords.UHPP`, `KLoadExports.UCPP`, `KLoad.asm` | TOSB loading, patch records, module registration, kernel exports, and the public HolyC `Load` adapter |
 | `Kernel/KDefine.HC` | `Kernel/KDefine.UCPP` | String and list definitions, lookup, formatting, undefined-name exceptions, and packed color conversion as implemented |
@@ -5601,6 +5601,22 @@ the sign before adding 3. `CKCfgInput::Scale` leaves the pool calculation
 to `Kernel/Mem/MemPhysical.asm::Scale2MemHC`. The host check in
 `Kernel/KCfg.UHPP::KCfgScale2Mem` uses the same low 64 bits of the
 product and signed division as `Kernel/Mem/MemPhysical.HC::Scale2Mem`.
+
+`Kernel/KMain.HC::SysGlblsInit` inserts the cache expression into
+`DskCacheInit`. `Adam/ABlkDev/Mount.HC::Mount2` emits a block count
+minus one for RAM drives and writable images. The native packer folds
+constant subexpressions and leaves a standalone `Scale2Mem` in the
+three original sizing fields. For other calculations that need the boot
+machine, `CKCfgInput` writes the operands and operators in postfix order.
+`KCfgBootSize` in `Kernel/KMain.UCPP` reads them when each size is needed.
+`KCfgApply` implements the integer operations for both paths.
+
+The 744-byte `CFG4` record stays in place. An otherwise invalid minimum
+of `U32_MAX` identifies a calculation. The maximum holds its length and
+the limit holds the offset into `CKCfgNames::paths`. A zero byte follows
+each calculation. The kernel checks the bounds and operand count. The
+`KEX1` marker lets the packer recognize readers of this representation
+without moving the `HDV1` or `CFG4` offsets relative to the entry point.
 
 `Kernel/KCfg.HC::KCfgAddDev` chooses the account drive before calling
 `Mount2`. `KCfgImage` accepts A and B when the configuration includes

@@ -200,7 +200,9 @@ and leave audio hardware disabled.
 
 ### Check multicore startup
 
-New machines default to one CPU. Set `VMWARE_CPUS` when creating either
+New machines default to one CPU and 1024 MiB of memory. Set
+`VMWARE_MEMORY` in MiB to change the RAM size. An explicit size checks
+the setting on an existing machine. Set `VMWARE_CPUS` when creating either
 DVD or the hard drive. The kernel supports up to 128 CPUs, subject to
 Workstation and host limits. Choose a fresh directory for each CPU count.
 An explicit count also checks the setting before reusing an existing VM.
@@ -212,13 +214,35 @@ make run-vmware-reference VMWARE_DIR=VMs/four VMWARE_CPUS=4 TEMPLEOS_REFERENCE_I
 
 Once both desktops have started, leave the VMs running and run
 `make test-vmware-mp VMWARE_DIR=VMs/four VMWARE_CPUS=4`. The test reads
-the flat 1 GiB `.vmem` files in the DVD directories. It checks the copied
+the flat `.vmem` files in the DVD directories. It checks the copied
 startup instructions, the far jump into each kernel, the processor count,
 the CPU records and the task-state descriptors in the GDT. It also
 checks that each Seth task points back to its own CPU and each idle
 task retains its Core 0 pointer. For each idle task and each secondary
 CPU's Seth task, it checks the stack's data heap, page count and usable
 size. CPU 0 runs Adam on its bootstrap stack.
+
+### Boot-time disk sizes
+
+`make test-native-kernel-image` produces a DVD in the guest with two RAM
+drives and an expression for the disk cache. Boot the same file twice
+to check the values that the kernel calculated. Run the following from a
+directory Workstation can read. Keep the two guests running for the last
+command.
+
+```sh
+image=build/native-kernel-image/Distro.ISO.C
+make run-vmware VMWARE_UI=nogui VMWARE_DIR=VMs/small VMWARE_MEMORY=512 RUN_ISO="$image"
+make run-vmware VMWARE_UI=nogui VMWARE_DIR=VMs/large VMWARE_MEMORY=1024 RUN_ISO="$image"
+make build/Linux/TestVMwareMP
+build/Linux/TestVMwareMP --boot-sizes 1 VMs/{small,large}/UnholyOS-DVD/*.vmem
+```
+
+The check reads Adam's exports, the DVD ports, the address and final
+block of A, the final block of B and the cache size. The 512 MiB guest
+uses a 32 MiB request for B and disables the cache. The 1024 MiB guest
+requests 64 MiB for B and a 16 KiB allocation for the cache. Thirty
+sectors fit after accounting for each cache record's metadata.
 
 ## Keep files on C
 
