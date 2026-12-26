@@ -302,13 +302,13 @@ bool BlkDevDeleteReady(const CBlkDev *bd)
   if (bd->bd_signature==BD_SIGNATURE_VAL &&
       (!lock_bd || (lock_bd->locked_flags&1) || lock_bd->owning_task))
     return false;
-  auto *owned_ram=BlkDevOwnedRAM(bd);
+  auto *ram=bd->type==BDT_RAM ? bd->RAM_dsk : nullptr;
   for (size_t i=0;i<BLKDEVS_NUM;i++) {
     const auto &other=blkdev.blkdevs[i];
     if (&other==bd || other.bd_signature!=BD_SIGNATURE_VAL) continue;
     if (other.lock_fwding==bd ||
         (other.file_dsk && other.file_dsk->dv && other.file_dsk->dv->bd==bd) ||
-        (owned_ram && other.RAM_dsk==owned_ram))
+        (ram && other.RAM_dsk==ram))
       return false;
   }
   for (size_t i=0;i<DRVS_NUM;i++)
@@ -317,7 +317,7 @@ bool BlkDevDeleteReady(const CBlkDev *bd)
   return true;
 }
 
-void BlkDevDelete(CBlkDev &bd,uint8_t *keep_ram)
+void BlkDevDelete(CBlkDev &bd)
 {
   auto *parent=bd.file_dsk && bd.file_dsk->dv?bd.file_dsk->dv->bd:nullptr;
   if (bd.type==BDT_ATAPI)
@@ -326,7 +326,8 @@ void BlkDevDelete(CBlkDev &bd,uint8_t *keep_ram)
   for (size_t i=0;i<DRVS_NUM;i++)
     if (blkdev.drvs[i].bd==&bd) DrvDelete(blkdev.drvs[i]);
   FCloseImage(bd.file_dsk);
-  BlkDevReleaseRAM(bd,keep_ram);
+  // BlkDevDel leaves the AMAlloc buffer live. A caller can save RAM_dsk
+  // before detaching and mount that same RedSea volume again.
   Free(bd.file_dsk_name);
   Free(bd.dev_id_record);
   MemSet(&bd,0,sizeof(bd));

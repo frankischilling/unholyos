@@ -6,6 +6,7 @@
 
 extern "C" int64_t ToUpperCpp(uint8_t ch);
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
+extern "C" void DocReadHC(),DocWriteHC();
 
 static uint8_t ACDHexDigit(uint8_t ch)
 {
@@ -19,9 +20,12 @@ static uint8_t ACDHexDigit(uint8_t ch)
 
 static bool ACDPreprocess(const char *in_name, const char *out_name)
 {
-  if (!FileFindCpp(in_name, nullptr, FUF_JUST_FILES))
-    return false;
-  auto *doc = DocReadCpp(in_name, DOCF_PLAIN_TEXT_TABS | DOCF_DBL_DOLLARS);
+  uint64_t result;
+  if (!CallHolyC2Checked(reinterpret_cast<uintptr_t>(DocReadHC),
+                         reinterpret_cast<uintptr_t>(in_name),
+                         DOCF_PLAIN_TEXT_TABS|DOCF_DBL_DOLLARS,&result))
+    RethrowHolyC();
+  auto *doc=reinterpret_cast<CDoc *>(result);
   if (!doc)
     return false;
   for (auto *doc_e = doc->head.next; doc_e != &doc->head; doc_e = doc_e->next) {
@@ -38,12 +42,13 @@ static bool ACDPreprocess(const char *in_name, const char *out_name)
     }
     *dst = 0;
   }
-  size_t size = 0;
-  auto *data = DocSave(*doc, &size);
-  bool written = data && FileWriteCpp(out_name, data, size, 0, doc->file_attr);
-  Free(data);
+  StrCpyCpp(doc->filename.name,out_name);
+  bool okay=CallHolyC2Checked(reinterpret_cast<uintptr_t>(DocWriteHC),
+                             reinterpret_cast<uintptr_t>(doc),false,&result);
   DocDelCpp(doc);
-  return written;
+  if (!okay)
+    RethrowHolyC();
+  return result;
 }
 
 static int64_t ACDNextCmd(uint8_t *&ptr)
@@ -144,7 +149,10 @@ static bool ACDSortWords(const uint8_t *start, uint8_t *out, size_t word_cnt)
 static bool ACDGen(const char *in_file)
 {
   size_t size = 0;
-  auto *in_start = FileReadCpp(in_file, &size, nullptr);
+  uint64_t error;
+  auto *in_start=FileReadCheckedCpp(in_file,&size,nullptr,error);
+  if (error)
+    RaiseHolyC(error);
   if (!in_start)
     return false;
   if (size > (SIZE_MAX - 1) / 2) {
@@ -235,12 +243,12 @@ static bool ACDGen(const char *in_file)
     auto *sorted = MAlloc(word_size, heap);
     if (!sorted)
       return false;
-    bool written = FileWriteCpp(ACD_DEF_FILENAME, out_start, def_size, 0, 0);
-    if (written) {
+    bool written=FileWriteChecked(ACD_DEF_FILENAME,out_start,def_size,0,0,error);
+    if (written && !error) {
       PrintCpp("Def File Size :%d\n", 1, &def_size);
       written = ACDSortWords(word_start, sorted, word_cnt) &&
-                FileWriteCpp(ACD_WORD_FILENAME, sorted, word_size, 0, 0);
-      if (written)
+                FileWriteChecked(ACD_WORD_FILENAME,sorted,word_size,0,0,error);
+      if (written && !error)
         PrintCpp("Word File Size:%d\n", 1, &word_size);
     }
     Free(sorted);
@@ -251,6 +259,8 @@ static bool ACDGen(const char *in_file)
   Free(word_start);
   Free(out_start);
   Free(in_start);
+  if (error)
+    RaiseHolyC(error);
   return written;
 }
 

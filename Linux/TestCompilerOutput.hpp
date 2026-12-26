@@ -1520,12 +1520,17 @@ constexpr CTextProbe cluster_entry_probes[]{
      "Cluster lock ", "Cluster lock 7\n", cluster_lock_exceptions, true}};
 
 constexpr std::string_view bmp_write_exceptions[]{"BlkDev","BlkDev","BlkDev"};
+constexpr std::string_view media_read_exceptions[]{
+    "Compress","Compress","Compress","Compress","Compress","Compress","Compress",
+    "StrPrint","StrPrint","StrPrint","StrPrint","StrPrint"};
 constexpr std::string_view media_exceptions[]{"ScanFlag","ScanFlag","FUF"};
 constexpr std::string_view photo_exceptions[]{"ScanFlag"};
 constexpr CTextProbe file_bmp_probes[]{
     {"bmp", "/FileBMPProbe.HC", "", "BMP bytes ", "DONE",
      "BMP bytes 6CB671F2 BA18A194 B90246C7\nBMP checks 3FFFF DONE\n",
      bmp_write_exceptions,true},
+    {"media-read-errors","/MediaReadErrors.HC","","Media read errors ","DONE",
+     "Media read errors FFFF DONE\n",media_read_exceptions,true},
     {"media-defaults","/MediaDefaults.HC","","Invalid BMP File","DONE",
      "Invalid BMP File\nMedia defaults 1F DONE\n",media_exceptions,true},
     {"photo-defaults","/PhotoDefaults.HC","","Photo defaults ","DONE",

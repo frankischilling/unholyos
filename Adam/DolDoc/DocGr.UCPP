@@ -6,7 +6,6 @@
 
 extern "C" CTaskSettings *SettingsPushCpp(CTask *task, int64_t flags);
 extern "C" void SettingsPopCpp(CTask *task, int64_t flags);
-extern "C" void DocClearCpp(CDoc *doc, uint8_t clear_holds);
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 extern "C" int64_t FramePtrDelCpp(const char *name, CTask *task);
 extern "C" int64_t GetMsgCpp(int64_t *arg1, int64_t *arg2, uint64_t mask,

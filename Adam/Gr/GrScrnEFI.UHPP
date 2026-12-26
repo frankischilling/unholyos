@@ -2,6 +2,8 @@
 
 #include <stdint.h>
 
+namespace {
+
 // Mix the standard VGA colors within a 4x4 cell. Each entry carries the
 // residual from the last choice, so dim colors retain their brightness.
 struct CGrVideoVGA
@@ -75,6 +77,8 @@ struct CGrVideoVGA
     return tile[index][sample];
   }
 };
+
+}
 
 // The desktop, cursor and capture buffers stay in TempleOS coordinates.
 // Stretch only the last copy, after GrZoomInScrn and the planar conversion.

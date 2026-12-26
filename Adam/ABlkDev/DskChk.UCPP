@@ -1,4 +1,5 @@
 #include "../../Kernel/KernelB.UHPP"
+#include "../DolDoc/DolDoc.UHPP"
 #include "../Gr/GrExt.UHPP"
 #include "../Menu.UHPP"
 
@@ -10,8 +11,6 @@ extern "C" uint64_t ScanKeyCpp(int64_t *ch,int64_t *scan_code,uint8_t echo);
 extern "C" int64_t GetCharCpp(int64_t *scan_code,uint8_t echo,uint8_t raw_cursor);
 extern "C" CTaskSettings *SettingsPushCpp(CTask *task,int64_t flags);
 extern "C" void SettingsPopCpp(CTask *task,int64_t flags);
-extern "C" bool DocCursorCpp(uint8_t show,CDoc *doc);
-extern "C" void DocClearCpp(CDoc *doc,uint8_t clear_holds);
 extern "C" bool GrCircleCpp(CDC *dc,int64_t cx,int64_t cy,int64_t radius,
                             int64_t step,uint64_t start,uint64_t length);
 

@@ -42,7 +42,7 @@ extern "C" int64_t GR2MVCpp(const char *print_fmt, const char *files_find_mask,
   };
   if (ctrl) {
     for (; entry; entry = entry->next) {
-      auto *dc = GRReadCpp(entry->full_name, nullptr);
+      auto *dc=GRReadCheckedCpp(entry->full_name,nullptr,error);
       if (!dc)
         break;
       GrBlotCpp(dc_base, dc->x0, dc->y0, dc);

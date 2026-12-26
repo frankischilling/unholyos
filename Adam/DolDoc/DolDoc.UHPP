@@ -236,6 +236,7 @@ extern "C" void EdLineDel(CDoc &doc);
 void DocTop(CDoc &doc);
 extern "C" void DocTopCpp(CDoc *doc);
 extern "C" void DocBottomCpp(CDoc *doc);
+extern "C" void DocClearCpp(CDoc *doc, uint8_t clear_holds);
 extern "C" void DocCenterCpp(CDoc *doc, int64_t recalc_flags);
 extern "C" void DocCollapseCpp(uint8_t collapse, CDoc *doc);
 extern "C" bool DocCursorCpp(uint8_t show, CDoc *doc);

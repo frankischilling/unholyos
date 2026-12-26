@@ -144,6 +144,7 @@ extern "C" int64_t ScrnCastCDateDelta(uint64_t tS,uint64_t t0_tS);
 extern "C" uint8_t *DCSaveCpp(CDC *dc, int64_t *size, int64_t dcsf_flags);
 struct CArcEncodeCtrl;
 size_t DCSaveMovie(CDC *dc,uint8_t *dst,size_t available,CArcEncodeCtrl &ctrl);
+extern "C" CDC *GRReadCheckedCpp(const char *filename,CTask *task,uint64_t &error);
 extern "C" CDC *GRReadCpp(const char *filename,CTask *task);
 bool GRWriteFile(const char *filename, CDC *dc, int64_t dcsf_flags,
                  int64_t *size=nullptr,uint64_t *error=nullptr);
