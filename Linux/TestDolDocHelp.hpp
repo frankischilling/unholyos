@@ -486,7 +486,9 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test,bool hard_drive=false)
   verify_source("FF:::/Adam/WallPaper.UCPP,void WallPaper(","Adam/WallPaper.UCPP");
   verify_source("FF:::/Adam/TaskSettings.UCPP,void SettingsPop2(","Adam/TaskSettings.UCPP");
   verify_source("FF:::/Adam/InFile.UCPP,bool InSetMsPlotCpp(","Adam/InFile.UCPP");
-  verify_source("FF:::/Kernel/KUtils.asm,InSetMsPlotHC:2","Kernel/KUtils.asm");
+  verify_source("MN:InSetMsPlotHC","Adam/InFile.asm");
+  verify_source("MN:InPrintHC","Adam/InFile.asm");
+  verify_source("MN:DrawCtrlBttnHC","Adam/Ctrls/CtrlsBttn.asm");
   test.vm.ResetDeadline(90s);
   verify_source("FI:::/Compiler/BackLib.HC","Compiler/BackLib.HC.Z");
   verify_source("FI:::/Doc/Source/Compiler/BackLib.HC","Doc/Source/Compiler/BackLib.HC.Z");

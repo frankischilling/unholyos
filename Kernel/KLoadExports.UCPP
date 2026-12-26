@@ -28,7 +28,6 @@ static_assert(sizeof(CD3) == 24 && offsetof(CD3, x) == 0 &&
               offsetof(CD3, y) == 8 && offsetof(CD3, z) == 16);
 
 extern CTask *ext_ASCII_task;
-extern int64_t in_plot_l,in_plot_r;
 
 extern uint8_t fat_long_name_map[13];
 
@@ -133,8 +132,7 @@ void CdHC(), IsDirHC(), DirHC(), PutDirLinkHC(), FilesFindHC(), FileFindHC(),
     FilesFindMatchHC(), DirEntryDelHC(), DirEntryDel2HC(), DirTreeDelHC(), DirTreeDel2HC();
 void DirContextNewHC(), DirContextDelHC(), Str2I64HC(), StrScanHC();
 void Str2DateHC(), GetI64HC(), GetF64HC(), GetDateHC();
-void Str2F64HC(), ChkPtrHC(), ClassRep2HC(), ClassRepHC(), ClassRepDHC(),
-    UpdateRegVarImgHC(), FunRepHC(), UfHC();
+void Str2F64HC(), ChkPtrHC();
 void DHC(), DmHC(), DaHC();
 void DocMaxHC(), DocDataFmtHC(), DocDataScanHC(), DocMenuEndTaskCBHC();
 void DocFormHC(), DocEdHC(), DocFormFwdHC(), DocFormBwdHC(), ViewHC(),
@@ -400,8 +398,6 @@ void InsRegHC(), InsReregHC(), InsUnregHC();
 void AOnceFlushHC(), OnceFlushHC(), AOnceHC(), OnceHC(), AOnceDrvHC(),
     OnceDrvHC(), OnceExeHC(), XTalkHC();
 void XTalkWaitHC(), InStrHC(), InFileHC(), InHC(), XTalkStrHC(), XTalkStrWaitHC();
-void InGetStrHC(), InPrintHC(), InGetKeyHC(), InGetCharHC(), InUntilKeyHC(),
-     InUntilCharHC(), InViewHC(), InSetMsPlotHC(), InSetMsHC();
 void DocMenuHC(), PopUpMenuHC(), PopUpFormHC(), PopUpHC(), PopUpPrintHC(),
     SrvCmdLineHC(), OneTimePopUpHC(), RegOneTimePopUpHC();
 void DocPrintHC(), Doc2PlainTextHC(), PrsDollarCmdHC(), DocBinsValidateHC();
@@ -431,7 +427,6 @@ void LeftClickVWinScrollHC(),WheelChangeWinScrollHC(),WinScrollsInitHC();
 void DrawViewAnglesCtrlHC(),UpdateDerivedViewAnglesCtrlHC(),LeftClickViewAnglesHC();
 void DrawCtrlsCpp(CTask *task);
 CDoc *WinCursorPosSetCpp(CTask *task,int64_t msx,int64_t msy,bool set_cursor);
-void DrawCtrlBttnHC(), LeftClickCtrlBttnHC(), CtrlBttnNewHC(), CtrlBttnDelHC();
 void ACTaskEndCBHC(), ACTaskHC(), ACProgressTaskHC();
 void ViewAnglesNewHC(), ViewAnglesDelHC(), D3I32NormHC(), AutoCompleteHC(),
      ACInitHC(), AutoCompleteSizeHC();
