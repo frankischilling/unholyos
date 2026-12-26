@@ -869,8 +869,7 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test,bool hard_drive=false)
     verify_source(link,file ? "Doc/Source/Adam/Snd/SndFile.HC.Z" :
                               "Doc/Source/Adam/Snd/SndMath.HC.Z");
     verify_source(link+"Cpp",file ? "Adam/Snd/SndFile.UCPP" : "Adam/Snd/SndMath.UCPP");
-    verify_source(link+"HC",link=="MN:SinPhaseCont" ? "Adam/Snd/SndMath.asm" :
-                                                      "Kernel/KUtils.asm");
+    verify_source(link+"HC",file ? "Adam/Snd/SndFile.asm" : "Adam/Snd/SndMath.asm");
   }
   verify_source("MN:CSortCompare","Kernel/QSort.UCPP");
   verify_source("MN:CUSBTD","Kernel/SerialDev/KUSB.UCPP");
@@ -943,6 +942,8 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test,bool hard_drive=false)
     verify_source(std::string("MN:")+entry.name,path.ends_with(".HH") ? path+".Z" : path);
   }
   verify_source("MN:PCI_DEV_FILE","Adam/DevInfo.HC");
+  for (auto *name:{"PCILookUpSingleHC","PCILookUpDevsHC","PCIRepHC","MemBIOSRepHC","MemPageRepHC"})
+    verify_source(std::string("MN:")+name,"Adam/DevInfo.asm");
   verify_source("FF:::/Adam/DevInfo.UCPP,void PCILookUpSingle(","Adam/DevInfo.UCPP");
   verify_source("FF:::/Adam/DevInfo.UCPP,void PCILookUpDevs(","Adam/DevInfo.UCPP");
   verify_source("FF:::/Kernel/PCIBIOS.UCPP,uint16_t PCIReadU16(","Kernel/PCIBIOS.UCPP");

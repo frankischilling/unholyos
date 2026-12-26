@@ -7433,6 +7433,15 @@ restores it if allocation fails. It returns zero for a recording shorter
 than one sample and limits rendering to the declared sample count when a
 positive shift extends the first interval.
 
+The split wave routines load with Adam in `Compiler.BIN`. The HolyC
+adapters live in `Adam/Snd/SndMath.asm` and `Adam/Snd/SndFile.asm`.
+The writer takes the kernel's sound semaphore through `SYS_SEMAS`.
+It drains the queue before the first `FileWrite`. If the write throws,
+the C++ caller frees its buffers and raises the same exception.
+The selected directory stays as `FileWrite` left it.
+`SndFileErrors.HC` checks a missing drive and a read-only RAM disk, then
+writes 250 silent samples and the two-byte terminator to a 526-byte file.
+
 `make test-snd-wave` also runs `SndFileProbe.HC` in source and loaded
 form. The probe checks empty recordings, queue drainage, file names,
 sizes, and complete-file hashes for plain, dry sine, averaged, echoed,
@@ -12568,14 +12577,25 @@ records and names in Adam's data heap and publishes the queue after the
 scan succeeds. The host ISO tool compresses the unchanged database to
 the reference disc path `::/Misc/PCIDevices.DD.Z`.
 
+`PCILookUpDevs` reads the document through the same error path as the
+HolyC `DocRead` entry. A broken archive raises `Compress` before the first
+device enters the queue. A later call can read a replacement database.
+Consecutive devices with the same vendor start at the same first matching
+row. The pointer lasts only for this scan of the private document. Each
+device still owns separate strings. `PCIRep` checks for the database on
+every call, even when it can reuse a populated queue.
+
 `MemBIOSRep` reads the 32-bit device range queue and the BIOS E801 and
 E820 handoff records. `MemPageRep` reads the mapping size, page counts,
 table bases and heap bounds recorded by the kernel. HolyC sees the live
 E801 and E820 arrays from `Kernel/KStart16.HC` and the six 64-bit page
 count and base slots from `Kernel/KStart32.HC`. The bootstrap writes
 the low dword of each base slot and uses 2 MiB pages. The
-three public report names use the HolyC calling convention through
-`Kernel/KUtils.asm`.
+five report and lookup adapters live in `Adam/DevInfo.asm` and load
+with `Adam/DevInfo.UCPP` in `Compiler.BIN`. The module imports the
+BIOS records and live `mem_page_size` word. `PCIReportErrors.HC` checks
+the 1 GiB and 2 MiB report strings by temporarily changing this word.
+The test leaves the page tables in place.
 
 ## File comparison and merge
 

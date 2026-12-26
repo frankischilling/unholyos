@@ -1343,16 +1343,7 @@ int main(int argc, char **argv)
     const auto dir = fs::absolute(argv[5]);
     try {
       fs::create_directories(dir);
-      const auto source = fs::absolute(argv[4]);
-      const fs::path fixtures = "Linux/Fixtures";
-      const CModuleFile files[]{
-          {source / "SndMath.HC", "SndMath.HC", "snd-math"},
-          {source / "SndFile.HC", "SndFile.HC", "snd-file"},
-          {fs::absolute(fixtures / "SndWaveRef.HC"), "SndWaveRef.HC", "snd-wave-header"},
-          {fs::absolute(fixtures / "SndFileRef.HC"), "SndFileRef.HC", "snd-file-header"},
-          {fs::absolute(fixtures / "SndFileProbe.HC"), "SndFileProbe.HC", "snd-file-probe"},
-          {fs::absolute(fixtures / "SndPhaseProbe.HC"), "SndPhaseProbe.HC", "snd-phase-probe"},
-      };
+      const auto files=SndFileSources(fs::absolute(argv[4]));
       CMonitor vm(argv[2], argv[3], dir, "pc", "512", false, {}, false, true);
       vm.Connect();
       DriveCharacterGraphics(vm, dir, "", true, false, false, false, false,

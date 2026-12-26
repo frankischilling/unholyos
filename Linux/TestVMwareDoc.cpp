@@ -38,6 +38,7 @@ Free(vm_adam_line);
   start+="\n"+Source("DocLinkSources/Adam/Opt/Utils/FileBMP.HC");
   start+="\n"+Source("MediaReadErrors.HC");
   start+="\n"+ReferenceStorageSource("dictionary-errors");
+  start+="\n"+Source("PCIReportErrors.HC");
   start+="\n"+ReferenceStorageSource("kernel-choices");
   start+="\n"+Source("KCfgSizes.HC");
   start+="\n"+Source("KCfgCasts.HC");
@@ -122,7 +123,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"RAM write retries ","FFF FFF FFF DONE"},{"FAT32 timing ","DONE"},
       {"AC scan errors ","FFFF F DONE"},{"AC timing ","DONE"},
       {"AC queue ","3F DONE"},{"Media read errors ","FFFF DONE"},
-      {"Dictionary errors ","7 DONE"},{"Kernel choices ","FFFF DONE"},
+      {"Dictionary errors ","7 DONE"},{"PCI reports ","3FF DONE"},{"Kernel choices ","FFFF DONE"},
       {"Boot calculations ","FFF DONE"},{"Boot casts ","FFFF DONE"},
       {"DVD window ","FFFFF DONE"},
       {"Graphics tables ","3FF DONE"},{"Graphics reentry ","7F DONE"},

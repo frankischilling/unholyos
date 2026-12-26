@@ -188,6 +188,10 @@ constexpr std::string_view compiler_native_names[]{"AsmHashLoad",
 constexpr std::string_view compiler_ctrl_names[]{
     "CmpCtrlNew", "CmpCtrlDelCpp", "ExeCmdLineRun", "MenuParseCpp"};
 constexpr std::string_view compiler_public_names[]{
+    "PCILookUpSingle", "PCILookUpDevs", "PCIRep",
+    "MemBIOSRep", "MemPageRep", "SinPhaseCont",
+    "SndWaveCtrlNew", "SndWaveCtrlDel", "SndWaveAddBuf",
+    "SndFileCreate",
     "InGetStr", "InPrint", "InGetKey", "InGetChar",
     "InUntilKey", "InUntilChar", "InView", "InSetMsPlot",
     "InSetMs", "DrawCtrlBttn", "LeftClickCtrlBttn", "CtrlBttnNew",
@@ -735,7 +739,15 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "WinTileHorzCpp", "WinTileVertCpp", "WinToTopCpp", "WinZBufUpdateCpp", "XTalk",
       "JobPost", "CallExtStr0", "DCSizeCpp", "DocBorderCpp",
       "UnusedStkCpp"};
+  constexpr std::string_view device_data[]{
+      "SYS_PCI_BUSES", "MEM_E801", "MEM_E820",
+      "MEM_PML2", "MEM_PML3", "MEM_PML4",
+      "MEM_2MEG_NUM", "MEM_1GIG_NUM", "MEM_512GIG_NUM",
+      "MEM_PAGE_SIZE",};
   constexpr std::string_view utility_imports[]{
+      "DocReadGuestCpp", "PCIReadU8", "PCIReadU16",
+      "F64AbsBits", "FileExtRemCpp", "LowPass1Cpp",
+      "Ona2FreqCpp", "RandI16Cpp",
       "CatPrintCpp", "DocMaxCpp",
       "GetKeyCpp", "GrRectCpp", "HashValCpp", "LineCpp",
       "LstSub", "MsSetCpp", "MsgCpp", "ScanCode2KeyNameCpp",
@@ -798,7 +810,10 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             std::ranges::all_of(ac_imports, [&](auto name) {
               return import_names.contains("__unholyos_sysv." + std::string(name));
             }) &&
-            data_imports == 63 && import_names.contains("doldoc") &&
+            data_imports == 63 + std::size(device_data) &&
+            std::ranges::all_of(device_data,[&](auto name) {
+              return import_names.contains(std::string(name));
+            }) && import_names.contains("doldoc") &&
             import_names.contains("char_bmp_alpha") &&
             import_names.contains("char_bmp_dec_numeric") &&
             import_names.contains("char_bmp_hex_numeric") &&

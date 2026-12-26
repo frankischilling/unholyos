@@ -141,6 +141,7 @@ extern "C" void DocDelCpp(CDoc *doc);
 extern "C" size_t DocSizeCpp(CDoc *doc);
 extern "C" size_t DocEntrySizeCpp(CDoc *doc, CDocEntryBase *entry);
 extern "C" CDoc *DocReadCpp(const char *name, int64_t flags);
+extern "C" CDoc *DocReadGuestCpp(const char *name,int64_t flags);
 CDoc *DocRead(const char *name, int64_t flags, const CDocReadContext *parent,
               CTask *task = nullptr,const char *source_name=nullptr,bool guest=false);
 uint64_t DocWriteChecked(CDoc *doc,uint8_t prompt,uint64_t &error);

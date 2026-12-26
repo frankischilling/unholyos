@@ -17,6 +17,7 @@ RawSectorState
 RAMWriteRetry
 ACScanErrors
 DictionaryErrors
+PCIReportErrors
 KCfgNative
 KCfgSizes
 KCfgCasts
@@ -33,6 +34,7 @@ LinkHeapProbe
 DocEntryLinkProbe
 DocEntryLockProbe
 SndPhaseProbe
+SndFileErrors
 SndMixTime
 SndRoundingProbe
 EdLiteProbe

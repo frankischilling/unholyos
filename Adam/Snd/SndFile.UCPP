@@ -39,7 +39,7 @@ public:
   CSndQueueLock &operator=(const CSndQueueLock &) = delete;
 
 private:
-  uint64_t &flags = sys_semas[SEMA_SND].flags;
+  uint64_t &flags=SYS_SEMAS[SEMA_SND].flags;
 };
 
 extern "C" int64_t SndFileCreateCpp(const char *base_filename,
@@ -168,6 +168,7 @@ extern "C" int64_t SndFileCreateCpp(const char *base_filename,
   Free(d);
 
   int64_t file_num = 0;
+  uint64_t error=0;
   for (auto cnt2 = cnt; cnt2 > 0; cnt2 -= i) {
     i = cnt2 < SND_FILE_DATA_MAX ? cnt2 : SND_FILE_DATA_MAX;
     s->data_size = __builtin_bswap32(i * sizeof(int16_t));
@@ -177,12 +178,16 @@ extern "C" int64_t SndFileCreateCpp(const char *base_filename,
                           uint64_t(file_num++)};
     auto *name2 = MStrPrintCpp("%s%03d.SND", 2, args);
     if (name2)
-      FileWriteCpp(name2, data, offsetof(CFileSND, body) + i * sizeof(int16_t),
-                   0, 0);
+      FileWriteChecked(name2,data,offsetof(CFileSND,body)+i*sizeof(int16_t),
+                       0,0,error);
+    else
+      error=0x6D654D74754F; // OutMem
     Free(name2);
+    if (error) break;
   }
   Free(data);
   Free(name);
   SndWaveCtrlDelCpp(swc);
+  if (error) RaiseHolyC(error);
   return cnt;
 }
