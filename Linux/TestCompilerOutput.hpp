@@ -1205,6 +1205,8 @@ constexpr CTextProbe adam_startup_probes[]{
      "Adam autocomplete 3F DONE\n",{},true},
     {"ac-completion","/ACCompletionProbe.HC","","Completion inputs "," DONE",
      "Completion inputs FF DONE\n",completion_exceptions,true},
+    {"ac-queue","/ACQueueProbe.HC","","AC queue "," DONE",
+     "AC queue 3F DONE\n",{},true},
     {"adam-doc-hex","/AdamDocHexProbe.HC","","Adam hex "," DONE",
      "Adam hex 7F 3 3 3 DONE\n",{},true},
     {"adam-ed-sprite","/AdamEdSpriteProbe.HC","","Adam sprite "," DONE",

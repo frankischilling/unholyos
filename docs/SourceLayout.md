@@ -10604,9 +10604,24 @@ The bootstrap namespace also supplies the `KernelA.HH` control character
 definitions when an inherited task compiles `Doc/EdPullDown.DD`.
 `HomeSys.UCPP` queues `Once` and calls `ACInit("/*;!*/Bible.TXT*")` even
 on small boot images without `Doc/StandBy.DD.Z`. Only the idle pane
-needs that page. The scanner skips embedded cursor markers and computes
-the cache slot as it copies each word. It compares the complete spelling
+needs that page. The scanner computes the cache slot as it reads each
+word. It compares the complete spelling
 on a cache hit and uses `HashFind` on a miss.
+
+`ACSingleFileAdd` tests the writable `char_bmp_alpha_numeric` table first.
+If the caller sets the `CH_CURSOR` bit, the marker belongs to the word.
+The scanner hashes an ordinary word in place. It starts moving bytes only
+when the first cursor gap separates parts of a word.
+
+In `ACInit.HC`, the same `try` covers `FilesFind` and every source read.
+`ACScanFilesHC` gives that region one HolyC exception handler. On a bad
+archive, `ACMainFileLstTraverse` frees the directory entries and keeps
+the words it already read. A later failure in `ACDWordsLoad` reaches
+the caller with the new hash table installed. Failure in `Move` leaves
+the old table in place. Both leave `ACf_INIT_IN_PROGRESS` set and
+`RLf_AUTO_COMPLETE` clear. The caller can inspect the prefix and choice
+counts from before the reload. The entries themselves can belong to
+the old table.
 
 `ACPutChoices` scans the active DolDoc line, finds the prefix before
 the cursor, and ranks up to ten matching words by hit count.
@@ -10624,6 +10639,17 @@ percent sign. A missing argument raises `StrPrint`.
 `DocPutKey` uses Ctrl-F1 through Ctrl-F10 to insert the selected
 suffix through the task input queue. Ctrl-Shift with those keys
 looks up the selected symbol's source link.
+
+Terry A. Davis's `Misc/Tour/Tour6.IN` sleeps for 500 ms after
+`InGetKey` forwards Ctrl-F1. The terminal calls `TaskText` to post
+the suffix. A pending key-up keeps `TaskWait` waiting on the tour's
+input filter. A 1 ms tap left `BootHD` on the command line in both
+the original DVD and UnholyOS. The tour test holds the keys for
+200 ms and checks the completed `BootHDIns` command. Before pressing
+Space, it checks that `TourPutTask` has focus and its document has
+selected the button. The text can appear one refresh earlier.
+[ACQueueProbe.HC](../Linux/Fixtures/ACQueueProbe.HC) checks both
+orders by posting a key-down alone and a down-up pair.
 
 The regular UnholyOS DVD and HDD image use the paired
 `ACWords.DATA.Z` and `ACDefs.DATA.Z` archives from the pinned TempleOS DVD.

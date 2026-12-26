@@ -34,6 +34,9 @@ static std::string Startup()
   start+="\n"+Source("Fat32RAM.HC");
   start+="\n"+Source("RAMWriteRetry.HC");
   start+="\n"+Source("Fat32Time.HC");
+  start+="\n"+Source("ACScanErrors.HC");
+  start+="\n"+Source("ACScanTime.HC");
+  start+="\n"+Source("ACQueueProbe.HC");
   // The stock DVD omits this optional utility. Compile Terry A. Davis's
   // original source before exercising the same calls on both systems.
   start+="\n"+Source("DocLinkSources/Adam/Opt/Utils/FileBMP.HC");
@@ -83,7 +86,7 @@ struct CSamples
 
 struct CTimings
 {
-  uint64_t tables,small,large;
+  uint64_t tables,small,large,words;
 };
 
 static CTimings CheckResults(const fs::path &path,bool native)
@@ -97,13 +100,14 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Doc load state ","3F DONE"},{"File error state ","3FF DONE"},
       {"RAM disk lifetime ","F DONE"},{"FAT32 RAM ","FFFF FFFF DONE"},
       {"RAM write retries ","FFF FFF FFF DONE"},{"FAT32 timing ","DONE"},
-      {"Media read errors ","FFFF DONE"},
+      {"AC scan errors ","FFFF F DONE"},{"AC timing ","DONE"},
+      {"AC queue ","3F DONE"},{"Media read errors ","FFFF DONE"},
       {"Dictionary errors ","7 DONE"},{"Kernel choices ","FFFF DONE"},
       {"Graphics tables ","3FF DONE"},{"Graphics reentry ","7F DONE"},
       {"Graphics timing ",native ? "1 1 DONE" : "0 1 DONE"},
       {"        Dictionary aliases ","F DONE"},{"        Dictionary words ","BAD8B1C4DED5BE8B DONE"},
       {"Legacy archives ","7FF DONE"}};
-  CSamples tables,small,large;
+  CSamples tables,small,large,words;
   size_t next=0;
   bool native_setup=false;
   while (std::getline(input,line)) {
@@ -114,6 +118,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
     tables.Read(line,"Table clocks ");
     small.Read(line,"RAM clocks 4096 ");
     large.Read(line,"RAM clocks 65536 ");
+    words.Read(line,"AC clocks ");
     for (const auto &result:results)
       if (line.starts_with(result.prefix)) {
         if (next==std::size(results) || result.prefix!=results[next].prefix ||
@@ -125,7 +130,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
   }
   Check(input.eof() && next==std::size(results),"Incomplete VMware probe output");
   Check(native_setup==native,"Unexpected graphics startup path");
-  return {tables.Median(),small.Median(),large.Median()};
+  return {tables.Median(),small.Median(),large.Median(),words.Median()};
 }
 
 int main(int argc,char **argv)
@@ -138,6 +143,7 @@ try {
     std::cout<<"GrSetUpTables median ticks, TempleOS "<<reference.tables<<", UnholyOS "<<native.tables<<'\n';
     std::cout<<"16 FAT32 RAM cycles, 4 KiB median ticks, TempleOS "<<reference.small<<", UnholyOS "<<native.small<<'\n';
     std::cout<<"16 FAT32 RAM cycles, 64 KiB median ticks, TempleOS "<<reference.large<<", UnholyOS "<<native.large<<'\n';
+    std::cout<<"65,536 AutoComplete words median ticks, TempleOS "<<reference.words<<", UnholyOS "<<native.words<<'\n';
     std::cout<<"Both guests matched the document, storage, graphics and dictionary checks\n";
   } else
     throw std::runtime_error("TestVMwareDoc prepare stock.iso new.iso | compare stock.log native.log");

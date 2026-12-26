@@ -3,7 +3,7 @@
 #include "AutoComplete.UHPP"
 
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
-extern "C" void ACProgressTaskHC(), MoveHC();
+extern "C" void ACScanFilesHC(), ACProgressTaskHC(), MoveHC();
 
 // ACInit.HC checks for both files when MakeAC loads, before ACInit runs.
 void ACDInit()
@@ -13,15 +13,14 @@ void ACDInit()
                FileFindCpp(ACD_DEF_FILENAME_Z,nullptr,0);
 }
 
-static void ACDWordsLoad(uint64_t &error)
+extern "C" void ACDWordsLoadCpp()
 {
-  error=0;
   acd.num_words=0;
   auto *table=ac.hash_table;
   if (!table)
     return;
   size_t size;
-  auto *data=FileReadCheckedCpp(ACD_WORD_FILENAME,&size,nullptr,error);
+  auto *data=FileReadGuestCpp(ACD_WORD_FILENAME,&size,nullptr);
   if (!data)
     return;
   auto *heap=adam_task->data_heap;
@@ -64,14 +63,6 @@ static void ACDWordsLoad(uint64_t &error)
     }
     in+=2;
   }
-}
-
-extern "C" void ACDWordsLoadCpp()
-{
-  uint64_t error;
-  ACDWordsLoad(error);
-  if (error)
-    RaiseHolyC(error);
 }
 
 // Keep the public 2048-bucket table and its insertion order. The scan's
@@ -121,11 +112,6 @@ extern "C" CHashAC *ACHashAddCpp(const char *word)
   return ACHashAdd(word,nullptr);
 }
 
-bool ACWordChar(uint8_t ch)
-{
-  return char_bmp_alpha_numeric[ch / 32] & (1u << (ch % 32));
-}
-
 static void ACSingleFileAdd(uint8_t *ptr, CHashAC **cache)
 {
   while (*ptr) {
@@ -133,20 +119,25 @@ static void ACSingleFileAdd(uint8_t *ptr, CHashAC **cache)
       ptr++;
     if (!*ptr)
       return;
-    auto *word = ptr;
-    auto *end = ptr;
+    auto *word=ptr;
     // Only the low 14 bits of FNV-1a select a cache slot.
-    uint32_t hash = 0x84222325u;
-    do {
-      const auto ch = *ptr++;
-      if (ch != CH_CURSOR) {
-        *end++ = ch;
-        hash = (hash ^ ch) * 0x1B3u;
+    uint32_t hash=(0x84222325u^*ptr++)*0x1B3u;
+    // Most words already occupy a single span. ACInit.HC tests the
+    // caller's character map before treating CH_CURSOR as a gap.
+    while (*ptr && ACWordChar(*ptr))
+      hash=(hash^*ptr++)*0x1B3u;
+    auto *end=ptr;
+    if (*ptr==CH_CURSOR)
+      while (auto ch=*++ptr) {
+        if (ACWordChar(ch)) {
+          *end++=ch;
+          hash=(hash^ch)*0x1B3u;
+        } else if (ch!=CH_CURSOR)
+          break;
       }
-    } while (*ptr && (ACWordChar(*ptr) || *ptr == CH_CURSOR));
     if (*ptr)
       ptr++;
-    *end = 0;
+    *end=0;
     ACHashAdd(reinterpret_cast<char *>(word),
               cache ? &cache[hash & (AC_SCAN_CACHE_SIZE - 1)] : nullptr);
   }
@@ -157,22 +148,43 @@ extern "C" void ACSingleFileAddCpp(uint8_t *buf)
   ACSingleFileAdd(buf,nullptr);
 }
 
-extern "C" void ACMainFileLstTraverseCpp(const char *mask)
+struct CACFileScan
 {
-  auto **cache = reinterpret_cast<CHashAC **>(
-      CAlloc(AC_SCAN_CACHE_SIZE * sizeof(CHashAC *), adam_task->data_heap));
-  auto *files = FilesFindCpp(mask, FUF_RECURSE | FUF_JUST_TXT | FUF_JUST_FILES |
-                                       FUF_CLUS_ORDER);
-  for (auto *entry = files; entry; entry = entry->next) {
+  const char *mask;
+  CDirEntry *files;
+  CHashAC **cache;
+  uint8_t *buf;
+};
+
+extern "C" void ACScanFilesCpp(CACFileScan &scan)
+{
+  scan.files=FilesFindGuestCpp(scan.mask,FUF_RECURSE|FUF_JUST_TXT|
+                                         FUF_JUST_FILES|FUF_CLUS_ORDER);
+  if (!scan.files)
+    return;
+  scan.cache=reinterpret_cast<CHashAC **>(
+      CAlloc(AC_SCAN_CACHE_SIZE*sizeof(CHashAC *),adam_task->data_heap));
+  for (auto *entry=scan.files;entry;entry=entry->next) {
     const uint64_t args[]{reinterpret_cast<uintptr_t>(entry->full_name)};
-    PrintCpp("%s\n", 1, args);
-    if (auto *buf = FileReadCpp(entry->full_name, nullptr, nullptr)) {
-      ACSingleFileAdd(buf, cache);
-      Free(buf);
+    PrintCpp("%s\n",1,args);
+    if ((scan.buf=FileReadGuestCpp(entry->full_name,nullptr,nullptr))) {
+      ACSingleFileAdd(scan.buf,scan.cache);
+      Free(scan.buf);
+      scan.buf=nullptr;
     }
   }
-  DirTreeDelCpp(files);
-  Free(cache);
+}
+
+extern "C" void ACMainFileLstTraverseCpp(const char *mask)
+{
+  // ACInit.HC catches once around FilesFind and the entire scan. An error
+  // leaves the earlier words in the table and skips the rest of the files.
+  CACFileScan scan{mask,nullptr,nullptr,nullptr};
+  CallHolyC1Checked(reinterpret_cast<uintptr_t>(ACScanFilesHC),
+                    reinterpret_cast<uintptr_t>(&scan));
+  DirTreeDelCpp(scan.files);
+  Free(scan.buf);
+  Free(scan.cache);
 }
 
 static int64_t ACDDefBlocks();
@@ -247,28 +259,23 @@ extern "C" void ACInitCpp(const char *mask)
       while (TaskValidateCpp(task) && task->task_num == task_num)
         _YIELD();
     }
-    if (!returned) {
-      __atomic_fetch_and(&ac.flags, ~ACF_INIT_IN_PROGRESS, __ATOMIC_RELEASE);
+    if (!returned)
       RethrowHolyC();
-    }
   }
   HashTableDelCpp(ac.hash_table);
   ac.hash_table = HashTableNew(2048, adam_task->data_heap);
   ac.num_words = 0;
-  ac.partial_len = ac.num_fillins = 0;
   Free(ac.cur_word);
   ac.cur_word = nullptr;
-  uint64_t error=0;
   if (ac.hash_table) {
     if (mask)
       ACMainFileLstTraverseCpp(mask);
-    ACDWordsLoad(error);
+    // ACInit.HC reaches the flag changes only after ACDWordsLoad returns.
+    // ACTask refreshes the old prefix and choices when it next sees a line.
+    ACDWordsLoadCpp();
   }
-  const bool ready=ac.hash_table!=nullptr;
   __atomic_fetch_and(&ac.flags, ~ACF_INIT_IN_PROGRESS, __ATOMIC_RELEASE);
-  if (error)
-    RaiseHolyC(error);
-  if (ready)
+  if (ac.hash_table)
     __atomic_fetch_or(&SYS_RUN_LEVEL,RLF_AUTO_COMPLETE,__ATOMIC_RELEASE);
   AutoCompleteCpp(true);
 }

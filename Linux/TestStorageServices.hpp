@@ -14,6 +14,7 @@ constexpr std::string_view directory_path_exceptions[]{
     "StrPrint","StrPrint","StrPrint","StrPrint","StrPrint","StrPrint","StrPrint"};
 constexpr std::string_view doc_load_exceptions[]{"ScanFlag","Drv"};
 constexpr std::string_view dictionary_exceptions[]{"Compress","BlkDev"};
+constexpr std::string_view ac_scan_exceptions[]{"Compress","Compress","Compress"};
 constexpr auto ram_write_exceptions=[] {
   std::array<std::string_view,26> errors;
   errors.fill("BlkDev");
@@ -34,6 +35,8 @@ constexpr CTextProbe storage_services_probes[]{
      "DONE", "FAT32 RAM FFFF FFFF DONE\n", {}, true},
     {"ram-write-retry", "/RAMWriteRetry.HC", "", "RAM write retries ",
      "DONE", "RAM write retries FFF FFF FFF DONE\n", ram_write_exceptions, true},
+    {"ac-scan-errors", "/ACScanErrors.HC", "", "AC scan errors ",
+     "DONE", "AC scan errors FFFF F DONE\n", ac_scan_exceptions, true},
     {"dictionary-errors", "/DictionaryErrors.HC", "", "Dictionary errors ",
      "DONE", "Dictionary errors 7 DONE\n", dictionary_exceptions, true},
     {"kernel-choices", "/KCfgNative.HC", "", "Kernel choices ",
