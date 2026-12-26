@@ -239,6 +239,7 @@ FLOAT_FOLD_AOT_PROBE := Linux/Fixtures/FloatFoldAOTProbe.HC
 FLOAT_PROMOTE_PROBE := Linux/Fixtures/FloatPromoteProbe.HC
 FLOAT_PROMOTE_AOT_PROBE := Linux/Fixtures/FloatPromoteAOTProbe.HC
 BACKEND_PROBES := $(addprefix Linux/Fixtures/,BackendProbe.HC BackendNativeProbe.HC IntrinsicProbe.HC OperandPairProbe.HC FoldedPairProbe.HC DeltaFlagProbe.HC BitArgumentProbe.HC UnaryInputProbe.HC LiteralIntrinsicProbe.HC FloatStackProbe.HC FloatOrderProbe.HC FloatNegProbe.HC FloatOrderIndexedProbe.HC LogicalValueProbe.HC CompareValueProbe.HC DivideValueProbe.HC PointerStoreProbe.HC) $(FLOAT_CONVERT_PROBE) $(FLOAT_POOL_PROBE) $(FLOAT_FOLD_PROBE) $(FLOAT_PROMOTE_PROBE) $(DIV_FAULT_PROBE)
+BACKEND_PROBES += Linux/Fixtures/CompilerOperands.HC Linux/Fixtures/LexNumbers.HC
 STREAM_DOC_PROBES := $(addprefix Linux/Fixtures/,StreamDocProbe.HC StreamDocBuild.HC StreamDoc.PRJ)
 BACKEND_TEST_ISO := $(BUILD)/backend-test.iso
 BACKEND_AOT_PROBE := Linux/Fixtures/BackendAOTProbe.HC

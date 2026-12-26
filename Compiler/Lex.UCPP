@@ -5,6 +5,7 @@
 extern "C" uint64_t I64MulF64Bits(int64_t value, uint64_t scale);
 
 constexpr int64_t LEX_RESCAN = -2;
+constexpr int64_t LEX_DIRECTIVE = -3;
 constexpr uint64_t OUT_MEM = 0x6D654D74754FULL; // OutMem
 uint32_t lex_zeros=0;
 
@@ -402,12 +403,9 @@ static int64_t LexDocChar(CCmpCtrl &cc, CLexFile &file)
   return TK_EOF;
 }
 
-int64_t LexGetChar(CCmpCtrl &cc)
+// The document, prompt and include paths can replace the current buffer.
+[[gnu::noinline]] static int64_t LexGetCharSlow(CCmpCtrl &cc)
 {
-  if (cc.flags & CCF_USE_LAST_U16) {
-    cc.flags &= ~CCF_USE_LAST_U16;
-    return cc.last_U16;
-  }
   int64_t ch;
   while (true) {
     auto *file = cc.lex_include_stk;
@@ -468,6 +466,22 @@ int64_t LexGetChar(CCmpCtrl &cc)
       (char_bmp_printable[ch>>5] & (uint32_t{1}<<(ch&31))))
     PutKeyCpp(ch,0);
   return cc.last_U16;
+}
+
+int64_t LexGetChar(CCmpCtrl &cc)
+{
+  if (cc.flags&CCF_USE_LAST_U16) {
+    cc.flags&=~CCF_USE_LAST_U16;
+    return cc.last_U16;
+  }
+  if (const auto *p=cc.cur_buf_ptr) {
+    auto ch=static_cast<uint8_t>(*p);
+    if (ch>=' ' && !(cc.opts&OPTF_ECHO)) {
+      cc.cur_buf_ptr=p+1;
+      return cc.last_U16=ch;
+    }
+  }
+  return LexGetCharSlow(cc);
 }
 
 static char *LexFirstRem(CCmpCtrl &cc, const uint8_t *marker, int64_t *len)
@@ -891,14 +905,24 @@ static int64_t LexToken(CCmpCtrl &cc, bool raw)
     case '#':
       if (raw || (cc.flags & CCF_KEEP_SIGN_NUM))
         return LexEnd(cc, ch);
-      return cc.token = ch;
+      // An operator pair can also yield '#'. Only this case starts a directive.
+      cc.token=ch;
+      return LEX_DIRECTIVE;
     case '\'':
       if (!(cc.flags & CCF_NO_CHAR_CONST))
         return LexCharConst(cc, raw);
       continue;
     case '.':
       return LexDot(cc);
-    case '$': {
+    case '@':
+      return LexEnd(cc, ch);
+    default:
+      break;
+    }
+    if (ch < '!' || ch > '~' || ch == '\\')
+      continue;
+    auto pair = cmp.dual_U16_tokens1[ch];
+    if (!pair && ch=='$') {
       int64_t next = LexGetChar(cc);
       if (next == '$')
         return LexEnd(cc, ch);
@@ -913,12 +937,6 @@ static int64_t LexToken(CCmpCtrl &cc, bool raw)
         return LexEnd(cc, TK_EOF);
       continue;
     }
-    default:
-      break;
-    }
-    if (ch < '!' || ch > '~' || ch == '\\')
-      continue;
-    auto pair = cmp.dual_U16_tokens1[ch];
     if (pair) {
       const int64_t next = LexGetChar(cc);
       if (uint16_t(pair) == next) {
@@ -1200,15 +1218,11 @@ static bool LexCondition(CCmpState &state,uint64_t &value)
   return true;
 }
 
-int64_t Lex(CCmpState &state)
+static int64_t LexDirective(CCmpState &state)
 {
   auto &cc=state.cc;
-  cc.last_line_num = cc.lex_include_stk->line_num;
-  while (true) {
-    int64_t token = LexToken(cc, false);
-    if (token != '#' || (cc.flags & CCF_KEEP_SIGN_NUM))
-      return token;
-
+  int64_t token;
+  do {
     if (Lex(state) != TK_IDENT)
       return cc.token <= TK_EOF ? cc.token : LexEnd(cc, cc.token);
 
@@ -1307,17 +1321,31 @@ int64_t Lex(CCmpState &state)
     default:
       return LexEnd(cc, cc.token);
     }
-  }
+    token=LexToken(cc,false);
+  } while (token==LEX_DIRECTIVE);
+  return token;
+}
+
+int64_t Lex(CCmpState &state)
+{
+  auto &cc=state.cc;
+  cc.last_line_num=cc.lex_include_stk->line_num;
+  auto token=LexToken(cc,false);
+  return token==LEX_DIRECTIVE ? LexDirective(state) : token;
 }
 
 extern "C" int64_t LexCpp(CCmpCtrl &cc)
 {
-  CCmpState state{cc};
-  state.linked_parser=true;
   auto error_cnt=cc.error_cnt;
-  auto token=Lex(state);
-  if (state.jit_threw)
-    RethrowHolyC();
+  cc.last_line_num=cc.lex_include_stk->line_num;
+  auto token=LexToken(cc,false);
+  if (token==LEX_DIRECTIVE) {
+    CCmpState state{cc};
+    state.linked_parser=true;
+    token=LexDirective(state);
+    if (state.jit_threw)
+      RethrowHolyC();
+  }
   if (cc.error_cnt!=error_cnt)
     RaiseHolyC(COMPILER_ERROR);
   return token;

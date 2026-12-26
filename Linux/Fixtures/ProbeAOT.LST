@@ -59,6 +59,8 @@ FloatOrderProbe
 FloatNegProbe
 FloatPromoteProbe
 IntrinsicProbe
+CompilerOperands
+LexNumbers
 OperandPairProbe
 FoldedPairProbe
 DeltaFlagProbe

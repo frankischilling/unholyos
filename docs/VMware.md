@@ -198,6 +198,14 @@ heap's page and byte counts. It measures nine runs of 100,000
 `Free(MAlloc(39,hc))` pairs after warming the free list. The reported
 median covers small, repeated allocations on one CPU.
 
+The [compiler tests](Boot.md#holyc-operands-and-number-scanning) run
+nine passes. Each `Compiler clocks` sample adds the ticks spent in
+96 calls to `ExePrint`. Code inspection and execution happen outside
+that interval. Each `Lex clocks` sample covers 4,096 calls returning
+numeric tokens, the final end of input and the checksum arithmetic.
+The comparator checks both sets of results before reporting the
+medians. The timing samples can vary with host load.
+
 The [supplemental memory test](Supplemental.md) runs the four disc 1
 sources on the installed DVD and on the stock guest's scratch drive.
 The comparator checks for four cached and four uncached timings,

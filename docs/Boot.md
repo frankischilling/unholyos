@@ -6786,6 +6786,28 @@ from machine-code deallocation. These tests use a single QEMU CPU;
 they do not establish SMP atomicity, every hardware port behavior, or
 all reference register and memory operand selections.
 
+### HolyC operands and number scanning
+
+`test-backend` and `--backend-reference` share 21 source tests.
+[CompilerOperands.HC](../Linux/Fixtures/CompilerOperands.HC) uses
+`ExePrint` to compile twelve functions for each of the eight signed
+and unsigned integer types. It reads the length from `HashEntrySize`,
+checks the used and clobbered registers and calls each function with
+five sets of arguments. The 96 functions occupy 9,011 bytes in V5.03.
+The test folds every length and byte into a 64-bit checksum. None of
+these bodies need an address adjustment.
+
+[LexNumbers.HC](../Linux/Fixtures/LexNumbers.HC) reads 512 lines of
+decimal, hexadecimal, binary and floating-point literals. It checks
+the final input pointer and line number on every pass. It also edits
+the three operator tables and checks lookahead across control bytes.
+
+```text
+JIT code 9011 9445DB69E7815839 C0F3BBB07739FE41 DONE
+JIT values 90903FD1C5E55503 1 DONE
+Lex numbers 2361128BD1424001 1 3F FF DONE
+```
+
 ## CPU divide errors
 
 `DivFaultProbe.HC` raises six CPU divide errors in HolyC functions.

@@ -10723,7 +10723,12 @@ the original DVD and UnholyOS. The tour test holds the keys for
 Space, it checks that `TourPutTask` has focus and its document has
 selected the button. The text can appear one refresh earlier.
 [ACQueueProbe.HC](../Linux/Fixtures/ACQueueProbe.HC) checks both
-orders by posting a key-down alone and a down-up pair.
+orders by posting a key-down alone and a down-up pair. It runs in a
+separate task so that terminal events cannot enter the filter's queue.
+With only a key-down, the filter waits for the reader to collect the
+three letters before posting `!`. A deadline lets a failed test exit.
+With both events, it keeps the original 500 ms delay. The test requires
+`Ins!` and `!Ins` respectively and reports the actual strings on failure.
 
 The regular UnholyOS DVD and HDD image use the paired
 `ACWords.DATA.Z` and `ACDefs.DATA.Z` archives from the pinned TempleOS DVD.
@@ -12258,6 +12263,20 @@ If the lexer has already read the next character, `LexEnd` leaves it
 pending. Decimal tails, fractions and exponents use `char_bmp_dec_numeric`.
 Hex numbers and both kinds of quoted escapes use `char_bmp_hex_numeric`
 after converting letters to uppercase.
+
+In `Compiler/Lex.HC::Lex`, an operator starting with `$` takes
+precedence over the default DolDoc handling when the first operator
+table has an entry for it. With `CCF_KEEP_AT_SIGN`, `@` always
+stands alone. A pair can produce the value `#` without starting a
+directive. `LexToken` returns a private marker for an actual directive
+so the HolyC entry only needs a parser context for those tokens.
+
+`LexGetChar` first consumes any saved lookahead. It returns buffered
+bytes 32 through 255 directly when echo is off. `LexGetCharSlow`
+handles the remaining cases, including the cursor, shifted spaces,
+line counts and transitions between inputs. Both paths update
+`last_U16`. [LexNumbers.HC](../Linux/Fixtures/LexNumbers.HC) checks
+these rules with the live operator tables, then restores the entries.
 
 `Compiler/AsmInit.UCPP` exports `TK_CHAR_CONST` with the value from
 `Kernel/KernelA.HH` so HolyC programs can name the token returned by

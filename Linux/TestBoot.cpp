@@ -1724,7 +1724,7 @@ int main(int argc, char **argv)
     if (address_fold_probe && reference)
       text_probes=text_probes.first(std::size(address_fold_probes)-2);
     if (backend_probe && reference)
-      text_probes=text_probes.first(8);
+      text_probes=text_probes.first(std::size(backend_probes)-3);
     if (uasm_probe && reference && !uasm_funrep)
       text_probes=text_probes.first(mode=="--uasm-reference"?5:1);
     char path[] = "/tmp/unholyos-interactive-XXXXXX";

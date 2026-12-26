@@ -52,6 +52,8 @@ static std::string Startup()
   start+="\n"+Source("GrInitReentry.HC");
   start+="\n"+Source("GrInitMenus.HC");
   start+="\n"+Source("HeapReuse.HC");
+  start+="\n"+Source("CompilerOperands.HC");
+  start+="\n"+Source("LexNumbers.HC");
   start+="\n"+Source("GrInitTime.HC");
   start+="\n"+Source("GodDictSetup.HC");
   // The stock DVD has the dictionary data. Copy the supplemental source
@@ -100,7 +102,7 @@ struct CSamples
 
 struct CTimings
 {
-  uint64_t tables,small,large,words,heap;
+  uint64_t tables,small,large,words,heap,compiler,numbers;
 };
 
 static CTimings CheckResults(const fs::path &path,bool native)
@@ -124,10 +126,14 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Boot calculations ","FFF DONE"},
       {"Graphics tables ","3FF DONE"},{"Graphics reentry ","7F DONE"},
       {"Sprite menus ","FF FF 3 DONE"},
-      {"Heap reuse ","7F FF DONE"},{"Graphics timing ",native ? "1 1 DONE" : "0 1 DONE"},
+      {"Heap reuse ","7F FF DONE"},
+      {"JIT code ","9011 9445DB69E7815839 C0F3BBB07739FE41 DONE"},
+      {"JIT values ","90903FD1C5E55503 1 DONE"},
+      {"Lex numbers ","2361128BD1424001 1 3F FF DONE"},
+      {"Graphics timing ",native ? "1 1 DONE" : "0 1 DONE"},
       {"        Dictionary aliases ","F DONE"},{"        Dictionary words ","BAD8B1C4DED5BE8B DONE"},
       {"Supplemental memory ","FF F DONE"},{"Legacy archives ","7FF DONE"}};
-  CSamples tables,small,large,words,heap;
+  CSamples tables,small,large,words,heap,compiler,numbers;
   unsigned cached=0,uncached=0,bad_volume=0,bad_extent=0,short_images=0;
   size_t next=0;
   bool native_setup=false,private_maps=false,private_stack=false;
@@ -147,6 +153,8 @@ static CTimings CheckResults(const fs::path &path,bool native)
     large.Read(line,"RAM clocks 65536 ");
     words.Read(line,"AC clocks ");
     heap.Read(line,"Heap clocks ");
+    compiler.Read(line,"Compiler clocks ");
+    numbers.Read(line,"Lex clocks ");
     if (line.find("Cached Cycles:")!=line.npos) cached++;
     if (line.find("Uncached Cycles:")!=line.npos) uncached++;
     if (line.starts_with("Except:Drv:") && line.find(":&ShortImage+")!=line.npos &&
@@ -171,7 +179,8 @@ static CTimings CheckResults(const fs::path &path,bool native)
   Check(private_maps==native,"Private kernel and compiler lines did not resolve");
   Check(private_stack==native,"FileRead exception named the wrong stack frames");
   Check(cached==4 && uncached==4,"Incomplete supplemental memory timings");
-  return {tables.Median(),small.Median(),large.Median(),words.Median(),heap.Median()};
+  return {tables.Median(),small.Median(),large.Median(),words.Median(),heap.Median(),
+          compiler.Median(),numbers.Median()};
 }
 
 int main(int argc,char **argv)
@@ -186,7 +195,9 @@ try {
     std::cout<<"16 FAT32 RAM cycles, 64 KiB median ticks, TempleOS "<<reference.large<<", UnholyOS "<<native.large<<'\n';
     std::cout<<"65,536 AutoComplete words median ticks, TempleOS "<<reference.words<<", UnholyOS "<<native.words<<'\n';
     std::cout<<"100,000 heap pairs median ticks, TempleOS "<<reference.heap<<", UnholyOS "<<native.heap<<'\n';
-    std::cout<<"Both guests matched the document, storage, graphics, memory and dictionary checks\n";
+    std::cout<<"96 HolyC functions median ticks, TempleOS "<<reference.compiler<<", UnholyOS "<<native.compiler<<'\n';
+    std::cout<<"4,096 numeric tokens median ticks, TempleOS "<<reference.numbers<<", UnholyOS "<<native.numbers<<'\n';
+    std::cout<<"Both guests matched the document, storage, graphics, memory, compiler and dictionary checks\n";
   } else
     throw std::runtime_error("TestVMwareDoc prepare stock.iso new.iso | compare stock.log native.log");
   return 0;
