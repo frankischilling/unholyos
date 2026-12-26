@@ -331,7 +331,11 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:BinRep","Home/Supplemental/Sup1Utils/BinRep.HC.Z");
   verify_source("MN:Rezip","Home/Supplemental/Sup1CodeScraps/Rezip.HC.Z");
   verify_source("MN:DbgFunFind","Home/Supplemental/Sup1CodeScraps/DocIDE.HC.Z");
-  verify_source("MN:Mem2MegFree","Home/Supplemental/Sup1CodeScraps/Mem/Mem2Meg.HC.Z");
+  for (const char *name:{"Mem2MegAlloc","Mem2MegUncachedAlloc","Mem2MegWriteThruAlloc",
+                         "Mem2MegFree","HeapCtrlBPInit"})
+    verify_source(std::string("MN:")+name,"Home/Supplemental/Sup1CodeScraps/Mem/Mem2Meg.HC.Z");
+  for (const char *name:{"IntPageFault","PageTableDemo"})
+    verify_source(std::string("MN:")+name,"Home/Supplemental/Sup1CodeScraps/Mem/PageTableEntries.HC.Z");
   verify_source("MN:BootDVDIns","Adam/Opt/Boot/BootDVDIns.HC");
   verify_source("MN:BootRAM","Adam/Opt/Boot/BootRAM.HC");
   verify_source("MN:BHD_CODE","Adam/Opt/Boot/BootHD.HC");
@@ -1335,7 +1339,7 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   for (const char *name:{"TaskFocusNext","TaskQueInsChild"})
     verify_source(std::string("MN:")+name,"Doc/Source/Kernel/Sched.HC.Z");
   verify_source("MN:MSize2","Doc/Source/Kernel/Mem/MAllocFree.HC.Z");
-  for (const char *name:{"_MSIZE","_MSIZE2","_MHEAP_CTRL"})
+  for (const char *name:{"_MALLOC","_FREE","HEAP_LOCK","_MSIZE","_MSIZE2","_MHEAP_CTRL"})
     verify_source(std::string("MN:")+name,"Kernel/Mem/MAllocFree.asm");
   for (const char *name:{"JOB_DONE","JOB_CONT","JOB_EXIT"})
     verify_source(std::string("MN:")+name,"Kernel/Job.UCPP");

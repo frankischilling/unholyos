@@ -159,6 +159,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--file-templates" || mode == "--file-templates-reference" ||
       mode == "--supplemental-raw" || mode == "--supplemental-raw-reference" ||
       mode == "--supplemental-rezip" || mode == "--supplemental-rezip-reference" ||
+      mode == "--supplemental-memory" || mode == "--supplemental-memory-reference" ||
       mode == "--supplemental-binrep" || mode == "--supplemental-binrep-reference" ||
       mode == "--supplemental-words" || mode == "--supplemental-words-reference" ||
       mode == "--compiler-headers" || mode == "--compiler-headers-reference" ||

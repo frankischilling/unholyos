@@ -267,6 +267,12 @@ test-supplemental-raw: $(DISTRO_PROBE_ISO) $(BOOT_TEST) $(FAT_WRITE_DISK)
 
 test: test-supplemental-raw
 
+.PHONY: test-supplemental-memory
+test-supplemental-memory: $(DISTRO_PROBE_ISO) $(BOOT_TEST)
+	$(BOOT_TEST) --supplemental-memory "$(QEMU)" $(DISTRO_PROBE_ISO) $(BUILD)/supplemental-memory
+
+test: test-supplemental-memory
+
 COMM_TEST_ISO := $(BUILD)/comm-test.iso
 $(COMM_TEST_ISO): $(LOADER) $(KERNEL) $(ISO_TOOL) $(DISTRO_MEDIA) $(AC_STANDBY) Linux/MakeDistro.mk Linux/Fixtures/CommProbe.HC
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ $(DISTRO_ARGS) --compress-at $(AC_STANDBY).Z $(AC_STANDBY) --file Linux/Fixtures/CommProbe.HC

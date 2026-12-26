@@ -12053,8 +12053,23 @@ header is omitted. A nil heap pool stays nil in the header. Task-owned
 page allocations and frees then use `sys_code_bp`, as when
 `Adam/Opt/Utils/HeapLog.HC` passes a nil `sys_data_bp`.
 
-`Kernel/Mem/MAllocFree.UCPP` follows `_MALLOC` and `_FREE` in
-`Kernel/Mem/MAllocFree.HC`. With `SEMA_HEAPLOG_ACTIVE` set, it calls
+`Kernel/Mem/MAllocFree.asm` implements the HolyC entries `_MALLOC` and
+`_FREE` from Terry A. Davis's `Kernel/Mem/MAllocFree.HC`. The default
+build uses the 16-byte header from `_CFG_HEAP_DBG=FALSE`. The size
+calculation adds 23, rounds down to eight bytes and keeps at least
+16 bytes. Requests from −23 through zero therefore return a block
+with zero payload. On a hash hit, `_MALLOC` leaves the next free block
+in RCX and the heap in RDX. `_FREE` leaves the previous head in RBX.
+
+The native C++ callers in `MAllocFree.UCPP` share the page allocator,
+heap records and free lists. They can return a null pointer on failure.
+The HolyC path throws `OutMem` after restoring the lock and interrupt
+state. Both paths use `PAUSE` only while waiting for the heap lock.
+The original `_FREE` decrements `used_u8s` before taking that lock.
+UnholyOS keeps the subtraction inside it so two CPUs freeing blocks
+on the same heap cannot lose an update.
+
+With `SEMA_HEAPLOG_ACTIVE` set, both paths call
 the HolyC entries in `ext[EXT_HEAPLOG_MALLOC]` and
 `ext[EXT_HEAPLOG_FREE]`. The allocation callback sees initialized
 block metadata before the payload fill. The free callback runs before

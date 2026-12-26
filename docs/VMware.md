@@ -138,6 +138,17 @@ The dictionary probe runs the original `Sup1Words/GodDict.HC` through the
 [dictionary launcher](Supplemental.md). It checks when the temporary
 name disappears and compares 2,048 dictionary lookups.
 
+[HeapReuse.HC](../Linux/Fixtures/HeapReuse.HC) checks the registers
+returned by the two assembly entries, rounded sizes and the private
+heap's page and byte counts. It measures nine runs of 100,000
+`Free(MAlloc(39,hc))` pairs after warming the free list. The reported
+median covers small, repeated allocations on one CPU.
+
+The [supplemental memory test](Supplemental.md) runs the four disc 1
+sources on the installed DVD and on the stock guest's scratch drive.
+The comparator checks for four cached and four uncached timings,
+`Heap reuse 7F FF DONE` and `Supplemental memory FF F DONE`.
+
 The last probe runs the original `Sup1CodeScraps/Rezip.HC` on three
 [legacy archives](Supplemental.md). The converter replaces the task's
 file routines. Boot a fresh machine before running other file tests.

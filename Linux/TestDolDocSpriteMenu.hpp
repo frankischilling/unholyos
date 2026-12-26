@@ -52,9 +52,9 @@ static void VerifyDolDocSpriteMenu(CCharacterGraphicsTest &test)
   };
 
   test.vm.ResetDeadline(230s);
-  test.cmd("CBlkDev *nbbd=BlkDevNextFreeSlot('B',BDT_RAM);");
-  test.cmd("nbbd->max_blk=65535;BlkDevAdd(nbbd,,FALSE,TRUE);");
-  test.cmd(R"(DirMk("B:/Home");blkdev.home_dir=AStrNew("B:/Home");)");
+  test.prompt_command("CBlkDev *nbbd=BlkDevNextFreeSlot('B',BDT_RAM);",true);
+  test.prompt_command("nbbd->max_blk=65535;BlkDevAdd(nbbd,,FALSE,TRUE);",true);
+  test.prompt_command(R"(DirMk("B:/Home");blkdev.home_dir=AStrNew("B:/Home");)",true);
   test.cmd("F64 nbstart=tS;"+command("NumBible.HC")+
            R"("Numbered Bible done %d\n",ToI64((tS-nbstart)*1000);)");
   const auto duration=read_result("Numbered Bible done");

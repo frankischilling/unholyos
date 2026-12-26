@@ -82,6 +82,7 @@ make -j4 test-distro-boot
 make -j4 test-post-install
 make -j4 test-supplemental-install
 make -j4 test-supplemental-raw
+make -j4 test-supplemental-memory
 make -j4 test-supplemental-binrep
 ```
 
@@ -170,6 +171,23 @@ Keep these utilities in separate tasks. Both declare the FAT32 externs.
 Loading `Rezip.HC` after `FileRaw.HC` in the same task raises `UndefExt`
 in `FileRead` on both systems. The converter also replaces `FileRead` and
 `FileWrite` in its task and deletes the intermediate uncompressed file.
+
+`make test-supplemental-memory` runs the four original sources in
+[`Sup1CodeScraps/Mem`](../Home/Supplemental/Sup1CodeScraps/Mem).
+The [probe](../Linux/Fixtures/SupplementalMemory.HC) checks the expanded
+bytes, then runs `UncachedAlloc.HC.Z` and `UncachedAlias.HC.Z` in place.
+The first program loads `Mem2Meg.HC.Z` relative to its own directory.
+It uses the 2 MiB page tables selected by `Kernel/Mem/PageTables.HC`.
+The test checks both cache bits, free-list reuse, a private heap on
+an uncached page and both directions of the uncached alias.
+
+`PageTableEntries.HC.Z` installs a page-fault handler and clears the
+present bit for the VGA alias. The test repeats `PageTableDemo` with
+a pending VGA flush so even a static screen gets a write. It checks
+error code 2, the reported address inside the aperture, the present
+bit and the restored interrupt entry. The result is
+`Supplemental memory FF F DONE`. Use `TestBoot --supplemental-memory-reference`
+to run the same files on the V5.03 DVD's RAM disk.
 
 Another source on disc 1, [`DocIDE.HC`](../Home/Supplemental/Sup1CodeScraps/DocIDE.HC),
 uses `DOCT_BPT` on line 275. Neither V5.03 nor the rewrite defines that

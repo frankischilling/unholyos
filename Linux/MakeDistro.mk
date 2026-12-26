@@ -211,7 +211,7 @@ DISTRO_PROBES := $(addprefix Linux/Fixtures/,\
 	ScheduledFramesProbe.HC ScreenComposeBench.HC SearchDemosProbe.HC \
 	SupplementalCmpChkProbe.HC SupplementalCvtCmpProbe.HC SupplementalEditingProbe.HC SupplementalFileBMPProbe.HC \
 	SupplementalHymnCheck.HC SupplementalKeyHelpProbe.HC SupplementalRawProbe.HC RezipProbe.HC \
-	SupplementalReindentProbe.HC SupplementalSpriteProbe.HC VoidArgsProbe.HC \
+	HeapReuse.HC SupplementalMemory.HC SupplementalReindentProbe.HC SupplementalSpriteProbe.HC VoidArgsProbe.HC \
 	WebLogDemoProbe.HC WordDefaultProbe.HC IntrinsicDefaults.HC)
 $(DISTRO_PROBE_ISO): $(DISTRO_PROBES)
 $(DISTRO_PROBE_ISO): private BOOT_FIXTURE_ARGS := $(foreach probe,$(DISTRO_PROBES),--file-at $(probe) $(probe))
