@@ -166,13 +166,8 @@ void DrvFATCacheResetDevice(CBlkDev *bd,bool controller)
   }
 }
 
-bool DrvFATCacheInit(CDrv &dv)
+bool DrvFATCacheLoad(CDrv &dv,const uint32_t (&sector)[BLK_SIZE/4])
 {
-  uint64_t blk;
-  if (!adam_task || !DrvFATSector(dv,0,0,blk)) return false;
-  uint32_t sector[BLK_SIZE/4];
-  if (!BlkDevReadBytes(*dv.bd,reinterpret_cast<uint8_t *>(sector),blk*BLK_SIZE,BLK_SIZE))
-    return false;
   if (!dv.cur_fat_blk) {
     dv.cur_fat_blk=reinterpret_cast<uint32_t *>(MAlloc(BLK_SIZE,adam_task->data_heap));
     if (!dv.cur_fat_blk) return false;
@@ -181,6 +176,18 @@ bool DrvFATCacheInit(CDrv &dv)
   DrvFATCacheResetSector(dv);
   dv.cur_fat_blk_num=0;
   return true;
+}
+
+bool DrvFATCacheInit(CDrv &dv,bool guest)
+{
+  uint64_t blk;
+  if (!adam_task || !DrvFATSector(dv,0,0,blk)) return false;
+  uint32_t sector[BLK_SIZE/4];
+  auto *buf=reinterpret_cast<uint8_t *>(sector);
+  if (guest ? !BlkReadCpp(&dv,buf,blk,1) :
+              !BlkDevReadBytes(*dv.bd,buf,blk*BLK_SIZE,BLK_SIZE))
+    return false;
+  return DrvFATCacheLoad(dv,sector);
 }
 
 void DrvFATCachePublish(CDrv &dv)
@@ -237,13 +244,15 @@ bool DrvFATWriteAllowed(CBlkDev *bd,uint64_t pos,size_t bytes,const CDrv *origin
 }
 
 void DrvFATWriteThrough(CBlkDev *bd,const uint8_t *buf,uint64_t pos,
-                        size_t bytes,bool okay,const CDrv *origin)
+                        size_t bytes,bool okay,const CDrv *origin,bool guest)
 {
   if (!bd || !bytes || !blkdev.drvs) return;
   auto *table=BlkDevTableState(blkdev);
   for (size_t i=0;i<DRVS_NUM;i++) {
     auto &dv=blkdev.drvs[i];
-    if (dv.dv_signature!=DRV_SIGNATURE_VAL || !dv.bd ||
+    // A guest BlkWrite changes the media. DrvFATBlkAlloc, DrvFATBlkSet
+    // and FAT32Init decide when this drive reloads its working copies.
+    if ((guest && &dv==origin) || dv.dv_signature!=DRV_SIGNATURE_VAL || !dv.bd ||
         !BlkDevSameBacking(*dv.bd,*bd))
       continue;
     bool own=&dv==origin,dirty=dv.fat_blk_dirty&1;

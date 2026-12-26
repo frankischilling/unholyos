@@ -39,6 +39,8 @@ constexpr CTextProbe storage_services_probes[]{
      "DONE", "RAM reset guards FF DONE\n", {}, true, nullptr, true},
     {"fat32-ram", "/Fat32RAM.HC", "", "FAT32 RAM ",
      "DONE", "FAT32 RAM FFFF FFFF DONE\n", {}, true},
+    {"raw-sectors", "/RawSectorState.HC", "", "Raw sectors ",
+     "DONE", "Raw sectors 7FF 1FFF FFF FFF DONE\n", {}, true},
     {"ram-write-retry", "/RAMWriteRetry.HC", "", "RAM write retries ",
      "DONE", "RAM write retries FFF FFF FFF DONE\n", ram_write_exceptions, true},
     {"ac-scan-errors", "/ACScanErrors.HC", "", "AC scan errors ",

@@ -6281,12 +6281,13 @@ locking and device lifecycle differences.
 and the pinned reference. Its 18 checks cover 512-byte sector
 contents, the 4095/4096 bitmap and 127/128 FAT entry boundaries,
 selector 0/1/3 flushes, same-index copy selection, and physical
-visibility of allocation/free operations. `FatSectorCacheNativeProbe.HC`
-adds seven native-only checks covering buffer stability, raw-write
-coherence, mirror isolation, pending dirty data, and FSInfo.
+visibility of allocation/free operations. The original DVD also runs
+`FatSectorCacheNativeProbe.HC`. Its name predates this comparison.
+TempleOS returns `25` because a direct block write leaves the working
+FAT sector and FSInfo copy alone and accepts a write under a dirty sector.
 `DirectoryScanLockProbe.HC` checks listings while a writer changes two
 entries in separate FAT32 sectors under one drive lock. Both native
-toolchains report:
+toolchains and the reference report the following results.
 
 ```text
 FAT pending FF DONE
@@ -6298,10 +6299,12 @@ Stream open 7FFFF 7FFFF DONE
 FAT cursor 3FFFF Cursor DONE
 Copy protect 1FFFF 1FFFF DONE
 MakeDir protect 3FFFFFF 3FFFFFF DONE
-FAT sector native 7F
+FAT sector native 25
 ```
 
-The original DVD runs the nine shared fixtures in the same order.
+Both DVDs run the ten shared fixtures in the same order. The native
+drive guard test runs last so its deliberate changes to the FAT copies
+cannot affect any of the comparisons.
 With four vCPUs, the previous native code returned a mixed pair. The
 current code completed all 128 scans with matching pairs. The tests use the same
 disposable writable FAT32 disk (SHA-256

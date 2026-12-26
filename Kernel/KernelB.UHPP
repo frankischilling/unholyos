@@ -634,7 +634,8 @@ bool DrvFATRetry(CDrv &dv);
 uint64_t DrvFATBlkSelect(CDrv &dv,int64_t c,int64_t fat_sel);
 bool DrvFATBlkCached(const CDrv &dv,int64_t index);
 extern "C" void DrvFATBlkSetCpp(CDrv *dv,int64_t c,int64_t fat_sel=3);
-bool DrvFATCacheInit(CDrv &dv);
+bool DrvFATCacheLoad(CDrv &dv,const uint32_t (&sector)[BLK_SIZE/4]);
+bool DrvFATCacheInit(CDrv &dv,bool guest=false);
 void DrvFATCacheDrop(CDrv &dv);
 void DrvFATCacheReset(CDrv &dv);
 void DrvFATCacheResetDevice(CBlkDev *bd,bool controller=false);
@@ -647,7 +648,7 @@ bool DrvFATRead(const CDrv &dv,uint64_t index,void *buf,size_t offset,size_t byt
 bool DrvFATWriteAllowed(CBlkDev *bd,uint64_t pos,size_t bytes,const CDrv *origin=nullptr);
 bool DrvFATWriteAllowedImage(CBlkDev *bd,uint64_t pos,size_t bytes,const CDrv *origin);
 void DrvFATWriteThrough(CBlkDev *bd,const uint8_t *buf,uint64_t pos,size_t bytes,
-                        bool okay,const CDrv *origin=nullptr);
+                        bool okay,const CDrv *origin,bool guest);
 extern "C" uint8_t blkdev_text_attr[6],drv_text_attr[3];
 extern "C" void UnmountCpp(uint8_t drv_let);
 extern "C" uint64_t MountFileCpp(const char *filename);
@@ -690,7 +691,7 @@ bool RedSeaFileLookup(const CDrv &dv, const char *path, bool alternate,
 bool RedSeaDirClus(const CDrv &dv, const char *path, size_t count,
                    uint64_t &dir);
 bool RedSeaIsDir(const CDrv &dv, const char *path);
-bool FAT32Init(CDrv &dv);
+bool FAT32Init(CDrv &dv,bool guest=false);
 bool FAT32Fmt(CDrv &dv, bool quick);
 bool DrvTypeSet(CDrv &dv,uint8_t type,bool write,uint64_t *partition_size=nullptr);
 bool FAT32FileFind(const CDrv &dv, uint64_t dir, const char *name,

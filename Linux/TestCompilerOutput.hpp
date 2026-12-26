@@ -1737,7 +1737,7 @@ constexpr std::string_view make_dir_protect_exceptions[]{
     "BlkDev","BlkDev","BlkDev","BlkDev","BlkDev","BlkDev","BlkDev","BlkDev",
     "BlkDev","BlkDev","BlkDev","BlkDev","BlkDev","BlkDev","BlkDev","BlkDev"};
 constexpr std::string_view fat_release_errors[]{"Drv","Drv","Drv"};
-constexpr size_t fat_sector_native_count=2;
+constexpr size_t fat_sector_native_count=1;
 constexpr CTextProbe fat_sector_cache_probes[]{
     {"fat-pending", "/FatPendingProbe.HC", "", "FAT pending ", "DONE",
      "FAT pending FF DONE\n", fat_reject_exceptions, true},
@@ -1763,8 +1763,10 @@ constexpr CTextProbe fat_sector_cache_probes[]{
      "Copy protect 1FFFF 1FFFF DONE\n",copy_protect_exceptions},
     {"make-dir-protect", "/MakeDirProtectProbe.HC", "", "MakeDir protect ", "DONE",
      "MakeDir protect 3FFFFFF 3FFFFFF DONE\n",make_dir_protect_exceptions,true},
+    // The original probe also tests whether raw writes replace working
+    // sectors or refuse dirty ones. TempleOS leaves those bits clear.
     {"fat-sector-native", "/FatSectorCacheNativeProbe.HC", "",
-     "FAT sector native ", "FAT sector native ", "FAT sector native 7F\n", {}, true},
+     "FAT sector native ", "FAT sector native ", "FAT sector native 25\n", {}, true},
     {"fat-release-guard", "/Fat32FreeGuardProbe.HC", "", "FAT release guard ",
      "DONE", "FAT release guard F DONE\n", fat_release_errors, true}};
 

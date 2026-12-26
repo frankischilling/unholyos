@@ -5192,8 +5192,11 @@ allocation chains. DOS modification timestamps convert to `CDate`.
 `Kernel/KernelA.HH` places the `CFAT32FileInfoSect *fis` field at byte
 112 of `CDrv`. The native compiler exposes that pointer and the packed
 512-byte sector. As in `FileSysFAT.HC::FAT32Init`, a mounted FAT32
-drive owns a resident copy. A successful refresh reuses the buffer,
-and drive deletion releases it. Volumes that mark FSInfo absent with
+drive owns a resident copy. On a live drive `FAT32Init` reads the boot
+record, first FAT sector and FSInfo in that order through `BlkRead`.
+The root link usually fits in the first sector, so the mount can check
+it without reading that sector twice. A successful refresh reuses the
+buffer and drive deletion releases it. Volumes that mark FSInfo absent with
 `0xFFFF` leave the pointer null.
 
 `ATAProbe` and `ATAPIStartStop` expose the signatures in `Kernel/KernelC.HH`
@@ -7909,9 +7912,13 @@ contention across multiple partitions sharing a controller remain
 untested.
 
 `DskBlk.UCPP` routes filesystem reads of published drives through the
-cache, including partial-sector reads; mount-time reads bypass it.
-Raw writes update overlapping cached bytes for the same device or
-invalidate affected blocks after a failed ATA write. RedSea mutations
+cache, including partial-sector reads. Temporary drive records stay
+out of the cache. A guest `BlkWrite` or `BlkWriteZero` adds the changed
+blocks when the read cache is enabled. With caching off, an older entry
+can become visible again when the caller enables caching. This includes
+entries for directories changed with `Del`. Native byte writes update
+overlapping entries in enabled caches. A failed ATA write invalidates
+affected blocks. RedSea mutations
 use bounded device I/O and update or invalidate cached blocks.
 Device reset and RAM replacement invalidate cached state.
 Reinitialization covers RAM, ATA, ATAPI and supported file-backed devices; the
@@ -7943,8 +7950,11 @@ original failed-read behavior.
 Native allocation and free operations retain immediate persistence,
 independent FAT mirror updates and best-effort rollback. Normal FAT
 link reads and RedSea bitmap reads consume the persistent buffer.
-Raw writes update its clean, selected sector; conflicting overlapping
-writes are rejected while a guest's dirty sector is pending.
+As in Terry A. Davis's `DskBlk.HC`, `BlkWrite` leaves the calling drive's
+working sector alone, even while a dirty copy is pending. A later
+`DrvFATBlkClean` can overwrite those disk bytes. `DrvFATBlkAlloc` reloads
+the sector. Writes through a different mounted drive still check for
+conflicting dirty data.
 In Terry A. Davis's `Kernel/BlkDev/FileSysFAT.HC`, `FAT32AllocClus`
 links each previous cluster when it finds the next free slot. The HolyC
 entry does this in the selected sector, including any pending edits.
@@ -7991,8 +8001,9 @@ reference's less guarded behavior.
 Mounting publishes a stable buffer only after successful geometry and
 initial sector reads. Temporary drives are not retained in the cache.
 Normal replacement refuses dirty state. Explicit reset and format
-discard it. Successful raw writes update the overlapping bytes of a
-resident FSInfo sector. After an overlapping write failure or device
+discard it. A guest `BlkWrite` leaves the FSInfo copy in `CDrv.fis`
+unchanged until `FAT32Init` rereads the sector. Native byte writes update
+overlapping bytes in that copy. After an overlapping write failure or device
 reset, fragmented allocation refreshes the sector before using its
 hint. Full media-change and error handling parity remains open.
 
@@ -8000,13 +8011,14 @@ hint. Full media-change and error handling parity remains open.
 `RedSeaAllocClus`, and `RedSeaFreeClus` with the circular `CFreeLst` records
 anchored in `CDrv`. Allocation selects the smallest sufficient extent;
 freeing merges the first adjacent extent in queue order. Successful native
-bitmap writes maintain the queue and sector cache; external bitmap writes
-and device resets invalidate the queue so the next allocation rebuilds it.
+bitmap writes maintain the queue and sector cache. A `BlkWrite` on the
+same drive preserves its free list. Writes through another device and
+device resets invalidate the queue so the next allocation rebuilds it.
 Direct releases also rebuild a missing queue before returning the extent.
 As in `Kernel/BlkDev/FileSysRedSea.HC`, a free-list scan confined to the
 selected bitmap sector sees pending edits without writing them. When the
 scan will switch sectors, the rewrite flushes the edit before linking any
-nodes because a raw bitmap write invalidates the queue. Direct allocation
+nodes because a native bitmap write can invalidate the queue. Direct allocation
 and release flush edits under the drive lock and validate the root before
 changing the requested bits.
 These two operations keep unrelated cached blocks. When read caching is

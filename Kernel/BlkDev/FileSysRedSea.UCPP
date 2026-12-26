@@ -27,11 +27,15 @@ bool RedSeaInit(CDrv &dv,bool *unformatted,CDrv *cache_slot)
   // RedSeaValidate is the permanent drive slot, even on a failed mount.
   auto *buf=reinterpret_cast<uint8_t *>(&boot);
   int64_t blk=dv.drv_offset,cnt=1;
-  if (cache_slot) RCacheCpp(cache_slot,&buf,&blk,&cnt);
-  if (cnt) {
-    if (!BlkDevReadBytes(*dv.bd,buf,first*BLK_SIZE,sizeof(boot)))
-      return false;
-    if (cache_slot) DskCacheAddCpp(cache_slot,buf,blk,1);
+  if (cache_slot==&dv) {
+    if (!BlkReadCpp(&dv,buf,blk,1)) return false;
+  } else {
+    if (cache_slot) RCacheCpp(cache_slot,&buf,&blk,&cnt);
+    if (cnt) {
+      if (!BlkDevReadBytes(*dv.bd,buf,first*BLK_SIZE,sizeof(boot)))
+        return false;
+      if (cache_slot) DskCacheAddCpp(cache_slot,buf,blk,1);
+    }
   }
   if (!RedSeaSignature(boot)) {
     if (unformatted) *unformatted=true;
@@ -62,7 +66,7 @@ bool RedSeaInit(CDrv &dv,bool *unformatted,CDrv *cache_slot)
 extern "C" void RedSeaInitCpp(CDrv *dv)
 {
   const bool unlock=DrvLockCpp(dv);
-  const bool okay=RedSeaInit(*dv) && DrvFATCacheInit(*dv);
+  const bool okay=RedSeaInit(*dv,nullptr,dv) && DrvFATCacheInit(*dv,true);
   if (unlock) DrvUnlockCpp(dv,false);
   if (!okay) RaiseHolyC(0x767244); // Drv
 }
