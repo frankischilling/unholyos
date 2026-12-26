@@ -39,6 +39,8 @@ U0 FileBackedRedSeaNativeProbe()
       *out=MAlloc(2*BLK_SIZE),letter=0,name[STR_LEN];
   I64 res=0,i,n,size,flags;
   Bool caught;
+  U0 (*invalidate)(CDrv *);
+  invalidate=&DskCacheInvalidate2;
 
   if (!saved || !buf || !out) goto done;
   backing=Let2Drv('B',FALSE);
@@ -63,10 +65,18 @@ U0 FileBackedRedSeaNativeProbe()
     goto cleanup;
   }
   if (FileWrite("B:/FbShort.ISO.C",raw,88*BLK_SIZE)) {
+    caught=FALSE;
+    try MountFile("B:/FbShort.ISO.C");
+    catch {
+      caught=Fs->except_ch=='Drv';
+      Fs->catch_except=TRUE;
+    }
+    if (Let2Drv('M',FALSE)) Unmount('M');
     raw[88*BLK_SIZE+3]=0;
     if (FileWrite("B:/FbBad.ISO.C",raw,size) &&
-        !MountFile("B:/FbShort.ISO.C") && !MountFile("B:/FbBad.ISO.C") &&
+        caught && !MountFile("B:/FbBad.ISO.C") &&
         !MountFile("B:/FbAbsent.ISO.C") && !Let2Drv('M',FALSE)) res|=1;
+    (*invalidate)(blkdev.drvs+'M'-'A');
   }
   Free(raw);
 

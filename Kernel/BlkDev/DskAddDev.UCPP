@@ -485,6 +485,7 @@ static int64_t BlkDevAddImage(CBlkDev *bd,bool make_free,const char *boot_path=n
                 ? MountedDrive(absolute[0]) : nullptr;
   int64_t res=0;
   bool rollback_failed=false;
+  bool not_contiguous=false,not_redsea=false,short_image=false;
   if (backing && BlkDevLockTarget(backing->bd) &&
       BlkDevImageChain(*backing->bd,write)) {
     auto *source_bd=backing->bd;
@@ -527,8 +528,8 @@ static int64_t BlkDevAddImage(CBlkDev *bd,bool make_free,const char *boot_path=n
         CImageMountUndo undo;
         auto *name=StrNew(absolute,adam_task->data_heap);
         auto *f=name?(write?FOpenImageWrite(absolute,backing,requested_max+1,undo):
-                            FOpenImageRead(absolute,backing)):nullptr;
-        if (f && name && bd->drv_offset<=f->max_blk) {
+                            FOpenImageRead(absolute,backing,not_contiguous)):nullptr;
+        if (f && name) {
           CBlkDev device{};
           MemCpy(&device,bd,sizeof(device));
           device.bd_signature=BD_SIGNATURE_VAL;
@@ -537,22 +538,31 @@ static int64_t BlkDevAddImage(CBlkDev *bd,bool make_free,const char *boot_path=n
                           BDF_REMOVABLE);
           if (!write) device.flags|=BDF_READ_ONLY;
           device.blk_size=BLK_SIZE;
-          device.max_blk=f->max_blk;
+          device.max_blk=f->de.size/int64_t(BLK_SIZE)-1;
           device.file_dsk=f;
           device.file_dsk_name=reinterpret_cast<uint8_t *>(name);
-          BlkDevLockFwdingSetCpp(&device);
           CDrv drive{};
           drive.bd=&device;
           drive.drv_offset=device.drv_offset;
           drive.size=device.max_blk+1-drive.drv_offset;
           drive.drv_let=letter;
           size_t root_blocks=bd->init_root_dir_blks>0?bd->init_root_dir_blks:1;
-          if (BlkDevImageChain(device,write) &&
+          // BlkRead rejects the first boot sector outside the image.
+          // Leave the same records for the caller's catch and Unmount.
+          const bool truncated=!boot_path && !write && drive.size<=0;
+          if (truncated) {
+            drive.fs_type=FSt_REDSEA;
+            device.flags|=BDF_INIT_IN_PROGRESS;
+            device.lock_fwding=nullptr;
+          } else
+            BlkDevLockFwdingSetCpp(&device);
+          auto *cache_slot=!write && (device.flags&BDF_READ_CACHE)?&target:nullptr;
+          if (truncated || (BlkDevImageChain(device,write) &&
               (write?(RedSeaFormatRAM(drive,root_blocks) && RedSeaISO9660Write(drive)):
-                     RedSeaInit(drive)) && DrvFATCacheInit(drive)) {
+                     RedSeaInit(drive,&not_redsea,cache_slot)) && DrvFATCacheInit(drive))) {
             CMemLock lock(disk_lock_flags);
             if (DrvDeleteReady(&target)) {
-              DrvDelete(target);
+              DrvDelete(target,!truncated && (write || cache_slot));
               if (adam_task && adam_task->hash_table)
                 ResidentDriveClear(letter);
               blkdev.let_to_drv[letter-'A']=&target;
@@ -563,6 +573,7 @@ static int64_t BlkDevAddImage(CBlkDev *bd,bool make_free,const char *boot_path=n
               MemCpy(&target,&drive,sizeof(drive));
               // BlkDevAdd consumes the supplied heap-owned name on success.
               Free(old_name);
+              short_image=truncated;
               res=1;
             }
           }
@@ -582,6 +593,9 @@ static int64_t BlkDevAddImage(CBlkDev *bd,bool make_free,const char *boot_path=n
     }
   }
   Free(resolved);
+  if (short_image) RaiseHolyC(0x767244); // Drv
+  if (!boot_path && (not_contiguous || not_redsea))
+    BlkDevImageError(!not_contiguous);
   if (rollback_failed)
     PutS("Image mount rollback failed\n");
   return res;
@@ -642,13 +656,6 @@ extern "C" int64_t BlkDevAddCpp(CBlkDev *bd, int64_t prt_num, uint8_t whole_drv,
   CBlkDev device;
   MemCpy(&device, bd, sizeof(device));
   const bool allocated=!device.RAM_dsk;
-  if (allocated) {
-    device.RAM_dsk =
-        MAlloc((size_t(device.max_blk) + 1) * BLK_SIZE, adam_task->data_heap);
-    if (!device.RAM_dsk)
-      return 0;
-    device.max_blk = MSize(device.RAM_dsk) / BLK_SIZE - 1;
-  }
   device.bd_signature = BD_SIGNATURE_VAL;
   device.flags |= BDF_INITIALIZED;
 
@@ -658,15 +665,9 @@ extern "C" int64_t BlkDevAddCpp(CBlkDev *bd, int64_t prt_num, uint8_t whole_drv,
   drive.drv_let = letter;
   drive.bd = &device;
   drive.drv_offset = device.drv_offset;
-  drive.size = device.max_blk + 1 - device.drv_offset;
-  size_t root_blocks =
-      device.init_root_dir_blks > 0 ? size_t(device.init_root_dir_blks) : 1;
   // BootRAM can return the same allocation with its RedSea volume intact.
-  if (!(RedSeaInit(drive) || RedSeaFormatRAM(drive, root_blocks)) ||
-      !DrvFATCacheInit(drive)) {
+  if (!BlkDevRAMInit(drive)) {
     DrvFATCacheDrop(drive);
-    if (allocated)
-      Free(device.RAM_dsk);
     return 0;
   }
 

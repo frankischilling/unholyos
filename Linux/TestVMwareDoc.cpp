@@ -31,6 +31,8 @@ static std::string Startup()
   start+="\n"+ReferenceStorageSource("doc-load-state");
   start+="\n"+Source("FileErrorStateProbe.HC");
   start+="\n"+Source("RamDiskLifetime.HC");
+  start+="\n"+Source("RamDiskReset.HC");
+  start+="\n"+Source("ImageMountErrors.HC");
   start+="\n"+Source("Fat32RAM.HC");
   start+="\n"+Source("RAMWriteRetry.HC");
   start+="\n"+Source("Fat32Time.HC");
@@ -106,7 +108,9 @@ static CTimings CheckResults(const fs::path &path,bool native)
   const CResult results[]{
       {"Directory path errors ","FF DONE"},{"Empty document macros ","1FF DONE"},
       {"Doc load state ","3F DONE"},{"File error state ","3FF DONE"},
-      {"RAM disk lifetime ","F DONE"},{"FAT32 RAM ","FFFF FFFF DONE"},
+      {"RAM disk lifetime ","F DONE"},{"RAM disk resets ","FFFF FFFF DONE"},
+      {"Image mount errors ","FFF DONE"},
+      {"FAT32 RAM ","FFFF FFFF DONE"},
       {"RAM write retries ","FFF FFF FFF DONE"},{"FAT32 timing ","DONE"},
       {"AC scan errors ","FFFF F DONE"},{"AC timing ","DONE"},
       {"AC queue ","3F DONE"},{"Media read errors ","FFFF DONE"},
@@ -116,7 +120,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"        Dictionary aliases ","F DONE"},{"        Dictionary words ","BAD8B1C4DED5BE8B DONE"},
       {"Supplemental memory ","FF F DONE"},{"Legacy archives ","7FF DONE"}};
   CSamples tables,small,large,words,heap;
-  unsigned cached=0,uncached=0;
+  unsigned cached=0,uncached=0,bad_volume=0,bad_extent=0,short_images=0;
   size_t next=0;
   bool native_setup=false,private_maps=false,private_stack=false;
   while (std::getline(input,line)) {
@@ -137,6 +141,13 @@ static CTimings CheckResults(const fs::path &path,bool native)
     heap.Read(line,"Heap clocks ");
     if (line.find("Cached Cycles:")!=line.npos) cached++;
     if (line.find("Uncached Cycles:")!=line.npos) uncached++;
+    if (line.starts_with("Except:Drv:") && line.find(":&ShortImage+")!=line.npos &&
+        line.find(":&MountFile+")!=line.npos) short_images++;
+    if (line.starts_with(native?"BlkDevAddImage BlkDevAddCpp MountFileCpp &MountFile ":
+                               "BlkDevInit &BlkDevAdd &MountFile &ImageMountErrors ")) {
+      if (line.ends_with("Not RedSea")) bad_volume++;
+      if (line.ends_with("Not Contiguous.  Move file to filename.ISO.C.")) bad_extent++;
+    }
     for (const auto &result:results)
       if (line.starts_with(result.prefix)) {
         if (next==std::size(results) || result.prefix!=results[next].prefix ||
@@ -147,6 +158,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       }
   }
   Check(input.eof() && next==std::size(results),"Incomplete VMware probe output");
+  Check(short_images==3 && bad_volume==2 && bad_extent==1,"Wrong image mount diagnostics");
   Check(native_setup==native,"Unexpected graphics startup path");
   Check(private_maps==native,"Private kernel and compiler lines did not resolve");
   Check(private_stack==native,"FileRead exception named the wrong stack frames");

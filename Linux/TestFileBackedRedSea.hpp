@@ -1,7 +1,8 @@
 #pragma once
 
 constexpr std::string_view file_backed_redsea_exceptions[]{
-    "Drv", "Drv", "Drv", "BlkDev", "File", "Drv", "BlkDev", "Drv"};
+    "Drv", "Drv", "Drv", "Drv", "BlkDev", "File", "Drv", "BlkDev", "Drv"};
+constexpr std::string_view image_mount_exceptions[]{"Drv","Drv","Drv","File"};
 
 constexpr CTextProbe file_backed_redsea_probes[]{
     {"file-backed-redsea", "/FileBackedRedSeaProbe.HC", "",
@@ -10,6 +11,8 @@ constexpr CTextProbe file_backed_redsea_probes[]{
     {"file-backed-redsea-write", "/FileBackedRedSeaWriteProbe.HC", "",
      "File backed RedSea write ", "File backed RedSea write ",
      "File backed RedSea write 7FF\n", {}, true},
+    {"image-mount-errors", "/ImageMountErrors.HC", "", "Image mount errors ",
+     "DONE", "Image mount errors FFF DONE\n", image_mount_exceptions, true},
     {"file-backed-redsea-native", "/FileBackedRedSeaNativeProbe.HC", "",
      "File backed RedSea native ", "File backed RedSea native ",
      "File backed RedSea native 7FF\n", file_backed_redsea_exceptions, true}};

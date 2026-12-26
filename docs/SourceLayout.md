@@ -7826,10 +7826,23 @@ switches while waiting for the cache and compiler error location.
 explicit boot device, following the device list in `DskAddDev.HC`.
 `Adam/ABlkDev/Mount.HC::Mount2` sets the RedSea offset to sector 88
 and requests `Scale2Mem(2048,0x40000)` blocks for the DVD configuration.
-`BlkDevAddCpp` derives the last block from `MSize` as in
-`Kernel/BlkDev/DskBlkDev.HC::BlkDevInit`. It formats newly allocated
-memory on cold boot. The reference also checks for an existing volume
-at the allocated address on warm boot. That reuse remains unverified.
+`BlkDevAddCpp` and `BlkDevEnsureInitialized` share the RAM branch of
+`Kernel/BlkDev/DskBlkDev.HC::BlkDevInit` in `BlkDevRAMInit`. When the
+buffer is null, Adam allocates it and derives the last block from
+`MSize`. A supplied buffer keeps its own last block. The driver tests
+the two RedSea signatures at the drive offset. It opens an existing
+volume or quick-formats the RAM disk if the signatures are absent.
+A reset therefore replaces a FAT32 volume on a RAM device. This rule
+does not apply to a physical disk. If the signatures match but the
+geometry extends beyond the buffer, the native check refuses the
+volume and leaves its bytes intact.
+
+[`RamDiskReset.HC`](../Linux/Fixtures/RamDiskReset.HC) swaps buffers,
+restores the first one, formats it as FAT32 and finally requests a new
+allocation. It tests offsets 0 and 8 and checks both ends of the region
+outside the quick format. [`RamDiskResetNative.HC`](../Linux/Fixtures/RamDiskResetNative.HC)
+checks failed mounts, resident names, read-only buffers and retries.
+Reusing the same address after a warm restart still needs a separate test.
 
 The native byte-range write path also keeps other drive views of the
 same device coherent. `DskCacheWriteThrough` checks the affected hash
@@ -7996,9 +8009,10 @@ HolyC ABI. The native formatter rejects pending dirty allocation metadata.
 `DrvEnable` changes bit 15 of the filesystem type and returns the
 previous enabled state. Disabled drives retain their geometry and raw
 block access. The enabled state survives device reinitialization.
-`DrvDel`, `DrvBlkDevDel` and `BlkDevDel` invalidate cached blocks and
-resident files, release drive metadata, and clear the reference-sized
-records. Drive aliases are restored to their canonical slots.
+`DrvDel`, `DrvBlkDevDel` and `BlkDevDel` release drive metadata,
+clear resident files and restore aliases to their canonical slots.
+Read-only images keep the drive slot's block cache until a successful
+mount. Other devices discard their cached blocks on deletion.
 
 As in `Kernel/BlkDev/DskBlkDev.HC`, `BlkDevDel` leaves a RAM disk's
 buffer allocated. Save `bd->RAM_dsk` and `bd->max_blk` before detaching
@@ -8089,9 +8103,24 @@ child at each hop; unrelated backing mutations and teardown are rejected.
 Multiple read-only mounts may coexist, while a writable child requires
 exclusive access to its immediate backing device. Closing its owned stream
 directly raises `File`. These restrictions are broader than the reference's
-lifetime rules. Invalid mount requests return zero and invalid raw I/O
-returns false where the reference may throw. Occupied-slot replacement
-remains restricted.
+lifetime rules. Occupied-slot replacement remains restricted.
+
+[`ImageMountErrors.HC`](../Linux/Fixtures/ImageMountErrors.HC) follows
+`Adam/ABlkDev/Mount.HC::MountFile` into `DskBlkDev.HC::BlkDevInit`.
+A missing image returns zero. A FAT32 file without the contiguous
+attribute raises `File` inside `FOpen`. The mount catches it, prints the
+filename hint and returns zero. On a bad signature the driver prints
+`Not RedSea`. `DskCacheFind` still finds the rejected sector at block
+88 of the M slot. The test shows a valid image failing there, then
+clears the entry with `DskCacheInvalidate2` and mounts the same file.
+
+The backing stream rounds up to include a partial final sector.
+The block device exposes only full sectors. If sector 88 lies past
+the last full sector, `BlkRead` raises `Drv` before lock forwarding
+starts. The catch can inspect the original drive, stream and flag
+values, then call `Unmount`. The incomplete image cannot serve I/O.
+The native exception report names the C++ routines and HolyC adapter
+between the mount and its caller.
 
 Writable mounting validates geometry before allocating and saves an existing
 backing file before replacement. A failed staging operation attempts to

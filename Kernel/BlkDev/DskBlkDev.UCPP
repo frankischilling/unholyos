@@ -12,12 +12,22 @@ bool BlkDevRegistered(const CBlkDev *bd)
   return false;
 }
 
+// RedSeaValidate can throw before BlkDevAdd sets lock_fwding. The
+// unfinished drive still owns the stream and can be unmounted.
+bool BlkDevShortImage(const CBlkDev &bd)
+{
+  return bd.type==BDT_ISO_FILE_READ && !bd.lock_fwding &&
+         (bd.flags&BDF_READ_ONLY) && bd.file_dsk && bd.drv_offset>=0 &&
+         bd.max_blk<bd.drv_offset && bd.file_dsk->de.size>=0 &&
+         bd.max_blk==bd.file_dsk->de.size/int64_t(BLK_SIZE)-1;
+}
+
 CBlkDev *BlkDevLockTarget(CBlkDev *bd)
 {
   // Bound forwarding traversal even if a guest supplies a cyclic record.
   for (size_t i=0;i<BLKDEVS_NUM && BlkDevChkCpp(bd,false);i++) {
     if ((bd->type==BDT_ISO_FILE_READ || bd->type==BDT_ISO_FILE_WRITE) &&
-        !BlkDevImageChain(*bd))
+        !BlkDevImageChain(*bd) && !BlkDevShortImage(*bd))
       return nullptr;
     if (!bd->lock_fwding) return bd;
     if (!BlkDevRegistered(bd->lock_fwding)) return nullptr;
@@ -125,6 +135,54 @@ extern "C" uint64_t BlkDevUnlockCpp(CBlkDev *bd,uint8_t rst)
   return res;
 }
 
+bool BlkDevRAMInit(CDrv &dv)
+{
+  auto &bd=*dv.bd;
+  if (bd.type!=BDT_RAM || !adam_task || dv.drv_offset<0 ||
+      bd.max_blk<dv.drv_offset || uint64_t(bd.max_blk)>=SIZE_MAX/BLK_SIZE)
+    return false;
+  const bool allocated=!bd.RAM_dsk;
+  const auto max_blk=bd.max_blk,size=dv.size;
+  if (allocated) {
+    bd.RAM_dsk=MAlloc((size_t(max_blk)+1)*BLK_SIZE,adam_task->data_heap);
+    if (!bd.RAM_dsk) return false;
+    bd.max_blk=MSize(bd.RAM_dsk)/BLK_SIZE-1;
+  }
+  dv.size=bd.max_blk+1-dv.drv_offset;
+
+  // BlkDevInit tests the two RedSea signatures even after a reset.
+  // Reuse the boot sector read. An I/O or geometry error must not
+  // turn a recognizable volume into a format request.
+  bool unformatted;
+  const auto root=bd.init_root_dir_blks;
+  if ((RedSeaInit(dv,&unformatted) ||
+       (unformatted && RedSeaFormatRAM(dv,root>0?root:1))) && DrvFATCacheInit(dv))
+    return true;
+
+  if (allocated) {
+    Free(bd.RAM_dsk);
+    bd.RAM_dsk=nullptr;
+    bd.max_blk=max_blk;
+  }
+  dv.size=size;
+  return false;
+}
+
+extern "C" void ThrowHC();
+
+void BlkDevImageError(bool contiguous)
+{
+  auto *frame=static_cast<const uintptr_t *>(__builtin_frame_address(0));
+  if (!contiguous) {
+    // FOpen("rc") throws File. BlkDevInit catches it and prints the
+    // filename hint. Enter the handler after releasing the mount locks.
+    uint64_t unused;
+    CallHolyC2Checked(reinterpret_cast<uintptr_t>(ThrowHC),0x656C6946,0,&unused);
+    PrintErrCpp("Not Contiguous.  Move file to filename.ISO.C.\n",0,nullptr,frame);
+  } else
+    PrintErrCpp("Not RedSea\n",0,nullptr,frame);
+}
+
 bool BlkDevEnsureInitialized(CBlkDev &bd)
 {
   if (bd.type==BDT_ISO_FILE_READ || bd.type==BDT_ISO_FILE_WRITE) {
@@ -149,7 +207,8 @@ bool BlkDevEnsureInitialized(CBlkDev &bd)
         auto &dv=blkdev.drvs[i];
         if (dv.dv_signature==DRV_SIGNATURE_VAL && dv.bd==&bd) {
           uint16_t disabled=dv.fs_type&~FSG_TYPE_MASK;
-          res=bd.RAM_dsk && RedSeaInit(dv) && DrvFATCacheInit(dv);
+          DrvResidentClear(dv);
+          res=BlkDevRAMInit(dv);
           dv.fs_type|=disabled;
           if (!res) break;
         }
@@ -162,7 +221,7 @@ bool BlkDevEnsureInitialized(CBlkDev &bd)
           !(bd.file_dsk->flags&(FF_BUF_DIRTY|FF_NEEDS_WRITE|FF_NEW_FILE)) &&
           bool(bd.file_dsk->flags&FF_WRITE)==(bd.type==BDT_ISO_FILE_WRITE) &&
           FImageByteRange(*bd.file_dsk,0,0,physical) &&
-          bd.max_blk==bd.file_dsk->max_blk;
+          bd.max_blk==bd.file_dsk->de.size/int64_t(BLK_SIZE)-1;
       if (res)
         for (size_t i=0;i<DRVS_NUM;i++) {
           auto &dv=blkdev.drvs[i];
@@ -290,7 +349,7 @@ bool BlkDevDeleteReady(const CBlkDev *bd)
       break;
     }
   if (!found || (bd->locked_flags&1) || bd->owning_task ||
-      (bd->flags&BDF_INIT_IN_PROGRESS))
+      ((bd->flags&BDF_INIT_IN_PROGRESS) && !BlkDevShortImage(*bd)))
     return false;
   if (bd->bd_signature==BD_SIGNATURE_VAL && BlkDevImageBacking(bd))
     return false;
@@ -322,9 +381,12 @@ void BlkDevDelete(CBlkDev &bd)
   auto *parent=bd.file_dsk && bd.file_dsk->dv?bd.file_dsk->dv->bd:nullptr;
   if (bd.type==BDT_ATAPI)
     BlkDevMediaUnpin(bd);
-  DskCacheInvalidateDevice(&bd);
+  // A read-only image loses its cached sectors at the next successful
+  // BlkDevInit. An interrupted mount leaves the slot's cache intact.
+  const bool discard_cache=bd.type!=BDT_ISO_FILE_READ;
+  if (discard_cache) DskCacheInvalidateDevice(&bd);
   for (size_t i=0;i<DRVS_NUM;i++)
-    if (blkdev.drvs[i].bd==&bd) DrvDelete(blkdev.drvs[i]);
+    if (blkdev.drvs[i].bd==&bd) DrvDelete(blkdev.drvs[i],discard_cache);
   FCloseImage(bd.file_dsk);
   // BlkDevDel leaves the AMAlloc buffer live. A caller can save RAM_dsk
   // before detaching and mount that same RedSea volume again.

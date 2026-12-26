@@ -180,13 +180,7 @@ TOP_STMT_PROBE := Linux/Fixtures/TopStmt.HC
 FUNCTION_RECORDS_TEST_ISO := $(BUILD)/function-records-test.iso
 LIST_UTILITIES_PROBE := Linux/Fixtures/ListUtilitiesProbe.HC
 LIST_UTILITIES_TEST_ISO := $(BUILD)/list-utilities-test.iso
-STORAGE_SERVICES_PROBES := $(addprefix Linux/Fixtures/,DriveServicesProbe.HC PathNamesProbe.HC DirectoryServicesProbe.HC FileUtilitiesProbe.HC FileReportsProbe.HC ArchiveStreamProbe.HC LinkChkProbe.HC LinkHeapProbe.HC EdLiteProbe.HC ToDolDocProbe.HC ODEProbe.HC FindProbe.HC DocUtilsProbe.HC StrUtilsProbe.HC TouchProbe.HC ScaleIndentAllocationProbe.HC)
-STORAGE_SERVICES_PROBES += Linux/Fixtures/DocToTXTProbe.HC Linux/Fixtures/DocConversionAOTProbe.HC Linux/Fixtures/DocEntryLinkProbe.HC Linux/Fixtures/DocEntryLockProbe.HC
-STORAGE_SERVICES_TEST_ISO := $(BUILD)/storage-services-test.iso
-STORAGE_SERVICES_PROBES += Linux/Fixtures/TreeErrorProbe.HC Linux/Fixtures/DirectoryPathErrorProbe.HC
-STORAGE_SERVICES_PROBES += Linux/Fixtures/DocLoadStateProbe.HC Linux/Fixtures/FileErrorStateProbe.HC
-STORAGE_SERVICES_PROBES += $(addprefix Linux/Fixtures/,RamDiskLifetime.HC Fat32RAM.HC RAMWriteRetry.HC ACScanErrors.HC)
-STORAGE_SERVICES_PROBES += Linux/Fixtures/DictionaryErrors.HC
+include Linux/StorageFixtures.mk
 FILE_BMP_PROBES := $(addprefix Linux/Fixtures/,FileBMPProbe.HC MediaReadErrors.HC MediaDefaults.HC PhotoDefaults.HC)
 FILE_BMP_TEST_ISO := $(BUILD)/file-bmp-test.iso
 FILE_DIFF_PROBE := Linux/Fixtures/FileDiffProbe.HC Linux/Fixtures/UnholyCPPSource.HC
@@ -218,17 +212,6 @@ FAT_CLUSTER_PROBES += Linux/Fixtures/Fat32LongSlotProbe.HC Linux/Fixtures/Fat32D
 FAT_CLUSTER_TEST_ISO := $(BUILD)/fat32-cluster-test.iso
 DISK_CHECK_PROBES := $(addprefix Linux/Fixtures/,DskChkProbe.HC DskChkListProbe.HC DskChkCycleProbe.HC)
 DISK_CHECK_TEST_ISO := $(BUILD)/disk-check-test.iso
-DISK_CACHE_PROBES := $(addprefix Linux/Fixtures/,DiskSymbolsProbe.HC DiskCacheProbe.HC DiskCacheWrap.HC DiskCacheWait.HC CacheChangeProbe.HC DVDReadAheadProbe.HC RedSeaCacheProbe.HC DiskUnlockProbe.HC DiskCacheKeys.HC)
-DISK_CACHE_TEST_ISO := $(BUILD)/disk-cache-test.iso
-FAT_SECTOR_CACHE_PROBE := $(addprefix Linux/Fixtures/,FatSectorCacheProbe.HC FatPendingProbe.HC FatExtentProbe.HC DirectoryScanLockProbe.HC FatSectorCacheNativeProbe.HC Fat32WholeExtentProbe.HC)
-FAT_SECTOR_CACHE_PROBE += Linux/Fixtures/StreamOpenProbe.HC Linux/Fixtures/FatCursorProbe.HC Linux/Fixtures/CopyProtectProbe.HC
-FAT_SECTOR_CACHE_PROBE += Linux/Fixtures/MakeDirProtectProbe.HC Linux/Fixtures/Fat32FreeGuardProbe.HC
-FAT_SECTOR_CACHE_TEST_ISO := $(BUILD)/fat-sector-cache-test.iso
-STORAGE_LIFECYCLE_PROBE := $(addprefix Linux/Fixtures/,StorageLifecycleProbe.HC DirectoryLockProbe.HC WholeFileReadProbe.HC WholeFileExtentProbe.HC FileFindOrderProbe.HC FileNameDiagnosticProbe.HC DirectoryPathProbe.HC FileWritePathProbe.HC KernelHelpersProbe.HC DrivePathExceptionProbe.HC StorageLifecycleNativeProbe.HC ResidentFileNativeProbe.HC)
-STORAGE_LIFECYCLE_PROBE += Linux/Fixtures/DirRestoreProbe.HC Linux/Fixtures/MappedFileProbe.HC
-STORAGE_LIFECYCLE_TEST_ISO := $(BUILD)/storage-lifecycle-test.iso
-FILE_BACKED_REDSEA_PROBES := $(addprefix Linux/Fixtures/,FileBackedRedSeaProbe.HC FileBackedRedSeaWriteProbe.HC FileBackedRedSeaNativeProbe.HC)
-FILE_BACKED_REDSEA_TEST_ISO := $(BUILD)/file-backed-redsea-test.iso
 OPTIMIZER_PROBE := Linux/Fixtures/OptimizerProbe.HC
 OPTIMIZER_AOT_PROBE := Linux/Fixtures/OptimizerAOTProbe.HC
 OPTIMIZER_TEST_ISO := $(BUILD)/optimizer-test.iso
@@ -376,13 +359,6 @@ UASM_PROBES += $(addprefix Linux/Fixtures/,UAsmFieldsProbe.HC UAsmCacheProbe.HC 
 UASM_TEST_ISO := $(BUILD)/uasm-test.iso
 UASM_AOT_PROBE := Linux/Fixtures/UAsmAOTProbe.HC Linux/Fixtures/CompilerTablesAOT.HC
 UASM_AOT_TEST_ISO := $(BUILD)/uasm-aot-test.iso
-NESTED_REDSEA_PROBES := $(addprefix Linux/Fixtures/,NestedRedSeaProbe.HC RedSeaFreeListProbe.HC RedSeaBitmapProbe.HC RedSeaISOImageProbe.HC NestedRedSeaSetup.HC NestedRedSeaNativeProbe.HC)
-NESTED_REDSEA_PROBES += Linux/Fixtures/RedSeaBootProbe.HC
-NESTED_REDSEA_TEST_ISO := $(BUILD)/nested-redsea-test.iso
-FAT32_IMAGE_PROBE := Linux/Fixtures/Fat32ImageProbe.HC
-FAT32_IMAGE_TEST_ISO := $(BUILD)/fat32-image-test.iso
-OPTICAL_IMAGE_PROBE := Linux/Fixtures/OpticalImageProbe.HC
-OPTICAL_IMAGE_TEST_ISO := $(BUILD)/optical-image-test.iso
 CHARACTER_GRAPHICS_PROBE := Linux/Fixtures/CharPanObserver.HC
 CHARACTER_GRAPHICS_TEST_ISO := $(BUILD)/character-graphics-test.iso
 FAT_TOOL := $(BUILD)/Linux/Bootstrap/MakeFAT32
@@ -638,8 +614,11 @@ $(filter-out $(ADAM_KERNEL_ASM),$(TEST_ASM_OBJ)) $(COMPILER_ASM_OBJ): $(BUILD)/%
 	mkdir -p $(@D)
 	$(NASM) $(NASMFLAGS) -g -F dwarf -f elf64 -o $@ $<
 
-# Keep a walkable frame across task switches and the AutoComplete scan's exception handler.
+# Keep walkable frames for task switches, AutoComplete exceptions and image mount errors.
 $(BUILD)/Kernel/Job.o $(BUILD)/Kernel/MultiProc.o $(BUILD)/Adam/AutoComplete/ACInit.o: private KERNEL_CXXFLAGS += -fno-omit-frame-pointer
+$(BUILD)/Kernel/BlkDev/DskAddDev.o $(BUILD)/Linux/KernelTest/Kernel/BlkDev/DskAddDev.o \
+$(BUILD)/Adam/ABlkDev/Mount.o $(BUILD)/Kernel/BlkDev/DskBlkDev.o: private KERNEL_CXXFLAGS += \
+	-fno-omit-frame-pointer -fno-optimize-sibling-calls
 
 $(CXX_OBJ): $(BUILD)/%.o: %.UCPP Makefile
 $(TEST_PROBE_OBJ): $(BUILD)/%.o: %.cpp Makefile

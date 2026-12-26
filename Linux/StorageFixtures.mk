@@ -1,0 +1,50 @@
+# Guest sources on the storage test discs, in the order passed to the ISO writer.
+STORAGE_SERVICES_PROBES := $(addprefix Linux/Fixtures/, \
+	DriveServicesProbe.HC PathNamesProbe.HC DirectoryServicesProbe.HC \
+	FileUtilitiesProbe.HC FileReportsProbe.HC ArchiveStreamProbe.HC LinkChkProbe.HC \
+	LinkHeapProbe.HC EdLiteProbe.HC ToDolDocProbe.HC ODEProbe.HC FindProbe.HC \
+	DocUtilsProbe.HC StrUtilsProbe.HC TouchProbe.HC ScaleIndentAllocationProbe.HC \
+	DocToTXTProbe.HC DocConversionAOTProbe.HC DocEntryLinkProbe.HC \
+	DocEntryLockProbe.HC TreeErrorProbe.HC DirectoryPathErrorProbe.HC \
+	DocLoadStateProbe.HC FileErrorStateProbe.HC RamDiskLifetime.HC RamDiskReset.HC \
+	RamDiskResetNative.HC Fat32RAM.HC RAMWriteRetry.HC ACScanErrors.HC \
+	DictionaryErrors.HC)
+STORAGE_SERVICES_TEST_ISO := $(BUILD)/storage-services-test.iso
+
+DISK_CACHE_PROBES := $(addprefix Linux/Fixtures/, \
+	DiskSymbolsProbe.HC DiskCacheProbe.HC DiskCacheWrap.HC DiskCacheWait.HC \
+	CacheChangeProbe.HC DVDReadAheadProbe.HC RedSeaCacheProbe.HC DiskUnlockProbe.HC \
+	DiskCacheKeys.HC)
+DISK_CACHE_TEST_ISO := $(BUILD)/disk-cache-test.iso
+
+FAT_SECTOR_CACHE_PROBE := $(addprefix Linux/Fixtures/, \
+	FatSectorCacheProbe.HC FatPendingProbe.HC FatExtentProbe.HC \
+	DirectoryScanLockProbe.HC FatSectorCacheNativeProbe.HC Fat32WholeExtentProbe.HC \
+	StreamOpenProbe.HC FatCursorProbe.HC CopyProtectProbe.HC MakeDirProtectProbe.HC \
+	Fat32FreeGuardProbe.HC)
+FAT_SECTOR_CACHE_TEST_ISO := $(BUILD)/fat-sector-cache-test.iso
+
+STORAGE_LIFECYCLE_PROBE := $(addprefix Linux/Fixtures/, \
+	StorageLifecycleProbe.HC DirectoryLockProbe.HC WholeFileReadProbe.HC \
+	WholeFileExtentProbe.HC FileFindOrderProbe.HC FileNameDiagnosticProbe.HC \
+	DirectoryPathProbe.HC FileWritePathProbe.HC KernelHelpersProbe.HC \
+	DrivePathExceptionProbe.HC StorageLifecycleNativeProbe.HC \
+	ResidentFileNativeProbe.HC DirRestoreProbe.HC MappedFileProbe.HC)
+STORAGE_LIFECYCLE_TEST_ISO := $(BUILD)/storage-lifecycle-test.iso
+
+FILE_BACKED_REDSEA_PROBES := $(addprefix Linux/Fixtures/, \
+	FileBackedRedSeaProbe.HC FileBackedRedSeaWriteProbe.HC ImageMountErrors.HC \
+	FileBackedRedSeaNativeProbe.HC)
+FILE_BACKED_REDSEA_TEST_ISO := $(BUILD)/file-backed-redsea-test.iso
+
+NESTED_REDSEA_PROBES := $(addprefix Linux/Fixtures/, \
+	NestedRedSeaProbe.HC RedSeaFreeListProbe.HC RedSeaBitmapProbe.HC \
+	RedSeaISOImageProbe.HC NestedRedSeaSetup.HC NestedRedSeaNativeProbe.HC \
+	RedSeaBootProbe.HC)
+NESTED_REDSEA_TEST_ISO := $(BUILD)/nested-redsea-test.iso
+
+FAT32_IMAGE_PROBE := Linux/Fixtures/Fat32ImageProbe.HC
+FAT32_IMAGE_TEST_ISO := $(BUILD)/fat32-image-test.iso
+
+OPTICAL_IMAGE_PROBE := Linux/Fixtures/OpticalImageProbe.HC
+OPTICAL_IMAGE_TEST_ISO := $(BUILD)/optical-image-test.iso

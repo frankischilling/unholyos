@@ -96,7 +96,8 @@ bool FImageByteRange(const CFile &f,uint64_t pos,size_t bytes,uint64_t &physical
        dv->bd->type!=BDT_ATAPI && !ImageType(*dv->bd)))
     return false;
   uint64_t blocks=uint64_t(f.de.size)/BLK_SIZE;
-  if (uint64_t(f.max_blk)+1!=blocks)
+  // FOpen rounds the stream up. BlkDevInit exposes only complete blocks.
+  if (uint64_t(f.max_blk)+1!=blocks+(uint64_t(f.de.size)%BLK_SIZE!=0))
     return false;
   uint64_t size=blocks*BLK_SIZE;
   if (pos>size || bytes>size-pos)
@@ -138,7 +139,7 @@ bool BlkDevImageChain(const CBlkDev &device,bool write)
     uint64_t physical;
     if (f.flags&(FF_BUF_DIRTY|FF_NEEDS_WRITE|FF_NEW_FILE) ||
         bool(f.flags&FF_WRITE)!=(bd->type==BDT_ISO_FILE_WRITE) ||
-        bd->max_blk!=f.max_blk || !FImageByteRange(f,0,0,physical) ||
+        bd->max_blk!=f.de.size/int64_t(BLK_SIZE)-1 || !FImageByteRange(f,0,0,physical) ||
         bd->lock_fwding!=f.dv->bd)
       return false;
     bd=f.dv->bd;
@@ -216,27 +217,31 @@ static bool FImageValidate(CFile &f)
        FAT32StreamEnsure(f,uint64_t(f.max_blk)+1,false));
 }
 
-CFile *FOpenImageRead(const char *absolute,CDrv *backing)
+CFile *FOpenImageRead(const char *absolute,CDrv *backing,bool &not_contiguous)
 {
+  not_contiguous=false;
   auto *f=FImageNew(absolute,backing);
   if (!f) return nullptr;
   CRedSeaDirEntry de;
   size_t prefix;
   if (!FsFileLookup(*backing,absolute+2,false,false,de,prefix) ||
-      de.size<BLK_SIZE || de.size>INT64_MAX || de.clus>INT64_MAX ||
-      (FileAttrCpp(de.name,de.attr)&RS_ATTR_COMPRESSED) ||
-      (backing->fs_type==FSt_FAT32 &&
-       !(FileAttrCpp(de.name,de.attr)&RS_ATTR_CONTIGUOUS))) {
+      de.size>INT64_MAX || de.clus>INT64_MAX) {
     FDel(f);
     return nullptr;
   }
-  f->max_blk=de.size/BLK_SIZE-1;
+  const auto attr=FileAttrCpp(de.name,de.attr);
+  not_contiguous=backing->fs_type==FSt_FAT32 && !(attr&RS_ATTR_CONTIGUOUS);
+  if (not_contiguous || (attr&RS_ATTR_COMPRESSED)) {
+    FDel(f);
+    return nullptr;
+  }
+  f->max_blk=int64_t((de.size+BLK_SIZE-1)/BLK_SIZE)-1;
   f->de.attr=de.attr;
   MemCpy(f->de.name,de.name,sizeof(de.name));
   f->de.clus=de.clus;
   f->de.size=de.size;
   f->de.datetime=DateFromBits(de.datetime);
-  if (!FImageValidate(*f)) {
+  if (de.size>=BLK_SIZE && !FImageValidate(*f)) {
     FDel(f);
     return nullptr;
   }
