@@ -151,8 +151,6 @@ GLOBAL OneTimePopUpHC,RegOneTimePopUpHC
 GLOBAL InsRegHC,InsReregHC,InsUnregHC
 GLOBAL AOnceFlushHC,OnceFlushHC,AOnceHC,OnceHC,AOnceDrvHC,OnceDrvHC,OnceExeHC
 GLOBAL OnceExeTryHC
-GLOBAL InGetStrHC,InPrintHC,InGetKeyHC,InGetCharHC,InUntilKeyHC,InUntilCharHC,InViewHC
-GLOBAL InSetMsPlotHC,InSetMsHC
 GLOBAL DocPrintHC,DocBinsValidateHC,DocPutKeyHC
 GLOBAL DocDisplayHC,DocBorderHC,DocRecalcHC
 GLOBAL CtrlFindUniqueHC
@@ -160,7 +158,6 @@ GLOBAL CtrlsUpdateHC
 GLOBAL CtrlInsideRectHC,CtrlInsideHC
 GLOBAL WinScrollsInitHC,ViewAnglesNewHC,ViewAnglesDelHC
 GLOBAL DrawViewAnglesCtrlHC,UpdateDerivedViewAnglesCtrlHC,LeftClickViewAnglesHC
-GLOBAL DrawCtrlBttnHC,LeftClickCtrlBttnHC,CtrlBttnNewHC,CtrlBttnDelHC
 GLOBAL D3I32NormHC
 GLOBAL WinDerivedScrollValsUpdateHC
 GLOBAL DrawWinScrollHC
@@ -251,7 +248,7 @@ EXTERN DCClearCpp,DCRstCpp,DCExtentsInitCpp,DCAliasCpp
 EXTERN DCNewCpp,DCDelCpp,DCSizeCpp,DCDepthBufRstCpp
 EXTERN DCDepthBufAllocCpp,DCCopyCpp,DCMonoCpp,DCColorChgCpp
 EXTERN DCSaveCpp,DCLoadCpp,GRWriteCpp,GRReadCpp
-EXTERN DCScrnCaptureCpp
+EXTERN DCScrnCapture
 EXTERN Mat4x4EquCpp,Mat4x4NewCpp
 EXTERN Mat4x4MulMat4x4EquCpp,Mat4x4MulMat4x4NewCpp,Mat4x4RotXCpp,Mat4x4RotYCpp
 EXTERN Mat4x4RotZCpp,Mat4x4ScaleCpp,Mat4x4TranslationEquCpp,Mat4x4TranslationAddCpp
@@ -403,8 +400,6 @@ EXTERN RegDftCpp,RegExeCpp,RegWriteCpp,RegCntCpp,RegAppendCpp
 EXTERN InsRegCpp,InsReregCpp,InsUnregCpp
 EXTERN AOnceFlushCpp,OnceFlushCpp,AOnceCpp,OnceCpp,AOnceDrvCpp,OnceDrvCpp,OnceExeCpp
 EXTERN OnceExeTryCpp
-EXTERN InGetStrCpp,InPrintCpp,InGetKeyCpp,InGetCharCpp,InUntilKeyCpp,InUntilCharCpp,InViewCpp
-EXTERN InSetMsPlotCpp,InSetMsCpp
 EXTERN DocPrintCpp,DocBinsValidateCpp,DocPutKeyCpp
 EXTERN DocDisplayCpp,DocBorderCpp,DocRecalcCpp
 EXTERN CtrlFindUniqueCpp
@@ -412,7 +407,6 @@ EXTERN CtrlsUpdate
 EXTERN CtrlInsideRectCpp,CtrlInsideCpp
 EXTERN WinScrollsInitCpp,ViewAnglesNewCpp,ViewAnglesDelCpp
 EXTERN DrawViewAnglesCtrlCpp,UpdateDerivedViewAnglesCtrlCpp,LeftClickViewAnglesCpp
-EXTERN DrawCtrlBttnCpp,LeftClickCtrlBttnCpp,CtrlBttnNewCpp,CtrlBttnDelCpp
 EXTERN D3I32NormCpp
 EXTERN WinDerivedScrollValsUpdateCpp
 EXTERN DrawWinScrollCpp
@@ -427,7 +421,7 @@ EXTERN MenuDelCpp
 EXTERN MenuPushCpp
 EXTERN MenuFilePushCpp
 EXTERN MenuPopCpp
-EXTERN SettingsPushCpp,SettingsPopCpp
+EXTERN SettingsPushCpp,SettingsPop
 EXTERN HostChgDskCpp,HostChgDskBodyCpp
 EXTERN DocEntryRunCpp,DocBottomCpp,DocClearCpp,NowCpp
 EXTERN DocCursorCpp,DocHighlightCpp,DocHighlightCursorCpp,DocScrollCpp
@@ -501,7 +495,7 @@ HOLYC_CPP DCSaveHC,DCSaveCpp,3
 HOLYC_CPP DCLoadHC,DCLoadCpp,3
 HOLYC_CPP GRWriteHC,GRWriteCpp,3
 HOLYC_CPP GRReadHC,GRReadCpp,2
-HOLYC_CPP DCScrnCaptureHC,DCScrnCaptureCpp,2
+HOLYC_CPP DCScrnCaptureHC,DCScrnCapture,2,0,{MOV RDX,R14}
 HOLYC_CPP Mat4x4MulMat4x4EquHC,Mat4x4MulMat4x4EquCpp,3
 HOLYC_CPP Mat4x4MulMat4x4NewHC,Mat4x4MulMat4x4NewCpp,3
 HOLYC_CPP Mat4x4RotXHC,Mat4x4RotXCpp,2
@@ -845,10 +839,6 @@ HOLYC_CPP ViewAnglesDelHC,ViewAnglesDelCpp,1
 HOLYC_CPP DrawViewAnglesCtrlHC,DrawViewAnglesCtrlCpp,2
 HOLYC_CPP UpdateDerivedViewAnglesCtrlHC,UpdateDerivedViewAnglesCtrlCpp,1
 HOLYC_CPP LeftClickViewAnglesHC,LeftClickViewAnglesCpp,4
-HOLYC_CPP DrawCtrlBttnHC,DrawCtrlBttnCpp,2
-HOLYC_CPP LeftClickCtrlBttnHC,LeftClickCtrlBttnCpp,4
-HOLYC_CPP CtrlBttnNewHC,CtrlBttnNewCpp,8
-HOLYC_CPP CtrlBttnDelHC,CtrlBttnDelCpp,1
 HOLYC_CPP MenuSubEntryFindHC,MenuSubEntryFindCpp,2
 HOLYC_CPP MenuEntryFindHC,MenuEntryFindCpp,2
 HOLYC_CPP MenuNewHC,MenuNewCpp,3
@@ -858,7 +848,7 @@ HOLYC_CPP MenuPushHC,MenuPushCpp,1
 HOLYC_CPP MenuFilePushHC,MenuFilePushCpp,1
 HOLYC_CPP MenuPopHC,MenuPopCpp,0
 HOLYC_CPP SettingsPushHC,SettingsPushCpp,2
-HOLYC_CPP SettingsPopHC,SettingsPopCpp,2
+HOLYC_CPP SettingsPopHC,SettingsPop,2,0,{MOV RDX,R14}
 HOLYC_CPP HostChgDskHC,HostChgDskCpp,1,1
 HOLYC_CPP HostChgDskBodyHC,HostChgDskBodyCpp,1,1
 HOLYC_CPP WinZBufUpdateHC,WinZBufUpdateCpp,0
@@ -1045,15 +1035,6 @@ HOLYC_CPP RegOneTimePopUpHC,RegOneTimePopUpCpp,2
 HOLYC_CPP InsRegHC,InsRegCpp,2
 HOLYC_CPP InsReregHC,InsReregCpp,1
 HOLYC_CPP InsUnregHC,InsUnregCpp,1
-HOLYC_CPP InGetStrHC,InGetStrCpp,1
-HOLYC_PRINT InPrintHC,InPrintCpp,2
-HOLYC_CPP InGetKeyHC,InGetKeyCpp,2
-HOLYC_PRINT InGetCharHC,InGetCharCpp,0
-HOLYC_CPP InUntilKeyHC,InUntilKeyCpp,2
-HOLYC_PRINT InUntilCharHC,InUntilCharCpp,0
-HOLYC_CPP InViewHC,InViewCpp,0,1
-HOLYC_CPP InSetMsPlotHC,InSetMsPlotCpp,4,1
-HOLYC_CPP InSetMsHC,InSetMsCpp,6
 %undef HC_SHARED_RETURNS
 
 CALL_HOLYC_CALLBACK CallHolyC1,1

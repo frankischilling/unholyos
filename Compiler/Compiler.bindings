@@ -687,6 +687,27 @@ export FMRightClickHC FMRightClick
 export FMFinalScrnUpdateHC FMFinalScrnUpdate
 export fm_ms_str fm_ms_str
 export fp_old_final_scrn_update fp_old_final_scrn_update
+export InGetStrHC InGetStr
+export InPrintHC InPrint
+export InGetKeyHC InGetKey
+export InGetCharHC InGetChar
+export InUntilKeyHC InUntilKey
+export InUntilCharHC InUntilChar
+export InViewHC InView
+export InSetMsPlotHC InSetMsPlot
+export InSetMsHC InSetMs
+export DrawCtrlBttnHC DrawCtrlBttn
+export LeftClickCtrlBttnHC LeftClickCtrlBttn
+export CtrlBttnNewHC CtrlBttnNew
+export CtrlBttnDelHC CtrlBttnDel
+export ClassRep2HC ClassRep2
+export ClassRepHC ClassRep
+export ClassRepDHC ClassRepD
+export UpdateRegVarImgHC UpdateRegVarImg
+export FunRepHC FunRep
+export UfHC Uf
+export in_plot_l in_plot_l
+export in_plot_r in_plot_r
 export ChkDskConfirmHC ChkDskConfirm
 export RedSeaChkDskLstHC RedSeaChkDskLst
 export RedSeaChkDskHC RedSeaChkDsk
@@ -741,6 +762,22 @@ export EdGoToLineHC EdGoToLine
 export EdUndoFilterHC EdUndoFilter
 export DocGetStr2HC DocGetStr2
 
+import native CatPrintCpp __unholyos_sysv.CatPrintCpp
+import native DocMaxCpp __unholyos_sysv.DocMaxCpp
+import native GetKeyCpp __unholyos_sysv.GetKeyCpp
+import native GrRectCpp __unholyos_sysv.GrRectCpp
+import native HashValCpp __unholyos_sysv.HashValCpp
+import native LineCpp __unholyos_sysv.LineCpp
+import native LstSub __unholyos_sysv.LstSub
+import native MsSetCpp __unholyos_sysv.MsSetCpp
+import native MsgCpp __unholyos_sysv.MsgCpp
+import native ScanCode2KeyNameCpp __unholyos_sysv.ScanCode2KeyNameCpp
+import native TaskRegAddr __unholyos_sysv.TaskRegAddr
+import native ViewCpp __unholyos_sysv.ViewCpp
+import native _Z10DocDataFmtR4CDocR9CDocEntryl __unholyos_sysv.DocDataFmt
+import native _Z11ChkPtrRangePKvm __unholyos_sysv.ChkPtrRange
+import native _Z12SourceSymbolPK5CHashb __unholyos_sysv.SourceSymbol
+import native _Z6ChkPtrPKv __unholyos_sysv.ChkPtr
 import native ACInitCpp __unholyos_sysv.ACInitCpp
 import native AutoCompleteCpp __unholyos_sysv.AutoCompleteCpp
 import native BibleLine2VerseCpp __unholyos_sysv.BibleLine2VerseCpp

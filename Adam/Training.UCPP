@@ -111,7 +111,7 @@ extern "C" void KeyMapFamily2(int64_t *entries, CTask *task, int64_t scf)
         PutKeyCpp(ch, sc);
       else
         PostMsgCpp(task, MSG_KEY_DOWN, ch, sc, 0);
-      RefreshCpp(0, true);
+      RefreshCpp(0,true,reinterpret_cast<uintptr_t>(entries));
       SleepCpp(1);
     }
     if (*keydev.desc && StrNCmpCpp(keydev.desc, "Char  /", 7))

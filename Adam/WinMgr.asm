@@ -9,7 +9,8 @@ GLOBAL WinMgrSleepHC,WinKeyNavMenuHC
 EXTERN RefreshCpp,WinQueIPMsgsCpp,WinCalcIdles
 EXTERN WinMgrSleepCpp,WinKeyNavMenu
 HC_KERNEL_FRAMES EXTERN
-HOLYC_CPP RefreshHC,RefreshCpp,2
+; Refresh uses the incoming R14 for old_full_refresh when cnt<=1.
+HOLYC_CPP RefreshHC,RefreshCpp,2,0,{MOV RDX,R14}
 HOLYC_CPP WinQueIPMsgsHC,WinQueIPMsgsCpp,1
 HOLYC_CPP WinCalcIdlesHC,WinCalcIdles,0
 HOLYC_CPP WinMgrSleepHC,WinMgrSleepCpp,1

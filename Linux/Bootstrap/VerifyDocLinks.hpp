@@ -388,6 +388,10 @@ static void VerifyDocLinks(const CFiles &dvd)
     Require(site.starts_with("Kernel/Mem/MAllocFree.asm,"),"Wrong heap entry for "+name);
     check(site,name+":");
   }
+  check(destination("_MEMCPY"),"_MEMCPY:");
+  check(destination("InPrintHC"),"HOLYC_PRINT InPrintHC,InPrintCpp,");
+  for (const std::string name:{"InSetMsPlot","DrawCtrlBttn","ClassRep2"})
+    check(destination(name+"HC"),"HOLYC_CPP "+name+"HC,"+name+"Cpp,");
   assembly("KUtils","MEMSET",{"_MEMSET_U16","_MEMSET_I64"});
   assembly("KUtils","REP_IO",{"_REP_IN_U32","_REP_IN_U16","_REP_IN_U8",
                               "_REP_OUT_U32","_REP_OUT_U16","_REP_OUT_U8"});
@@ -800,7 +804,6 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "DbgCpp\tKernel/KDbg.asm,115",
                            "PanicCpp\tKernel/KDbg.asm,117",
                            "SYS_KERNEL\tKernel/KStart16.asm,26",
-                           "_MEMCPY\tKernel/KUtils.asm,1107",
                            "JOB_DONE\tKernel/Job.UCPP,336",
                            "JOB_CONT\tKernel/Job.UCPP,336",
                            "JOB_EXIT\tKernel/Job.UCPP,336",
@@ -1108,8 +1111,16 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "MeshVertexNewGuestHC\tAdam/Gr/SpriteMesh.asm",
                            "CIntermediateCodeABI\tKernel/KernelACompiler.UHPP",
                            "SettingsPush\tAdam/TaskSettings.UCPP",
+                           "SettingsPop\tAdam/TaskSettings.UCPP",
                            "SettingsPop2\tAdam/TaskSettings.UCPP",
+                           "_MEMCPY\tKernel/KUtils.asm",
                            "InSetMsPlot\tAdam/InFile.UCPP",
+                           "InSetMsPlotHC\tAdam/InFile.asm",
+                           "InPrintHC\tAdam/InFile.asm",
+                           "DrawCtrlBttnHC\tAdam/Ctrls/CtrlsBttn.asm",
+                           "ClassRep2HC\tAdam/ADbg.asm",
+                           "in_plot_l\tAdam/InFile.UCPP",
+                           "in_plot_r\tAdam/InFile.UCPP",
                            "CWallPaperGlbls\tAdam/WallPaper.UHPP",
                            "CTaskWallPaperData\tAdam/WallPaper.UHPP",
                            "TermBttnNew\tAdam/WallPaper.UCPP",

@@ -14,11 +14,15 @@ static int64_t *WinMgrUpdates()
   return static_cast<int64_t *>(__builtin_assume_aligned(&winmgr, 8));
 }
 
-extern "C" void RefreshCpp(int64_t cnt, uint8_t force)
+extern "C" void RefreshCpp(int64_t cnt,uint8_t force,uint64_t old_full_refresh)
 {
   auto *task = CurrentTask();
   auto *mgr = sys_winmgr_task;
-  if (!mgr || mgr == task)
+  auto &refresh = sys_semas[SEMA_REFRESH_IN_PROGRESS].flags;
+  // A callback cannot wait for its own frame. A zero count between
+  // frames still pumps messages and restores the document flag.
+  if ((!mgr || mgr==task) &&
+      (cnt>0 || (__atomic_load_n(&refresh,__ATOMIC_RELAXED)&1)))
     return;
   auto old_task_flags =
       __atomic_fetch_or(&task->task_flags, TASKF_IDLE, __ATOMIC_RELAXED);
@@ -27,27 +31,27 @@ extern "C" void RefreshCpp(int64_t cnt, uint8_t force)
     __atomic_fetch_or(&sys_semas[SEMA_JUST_PUMP_MSGS].flags, 1,
                       __ATOMIC_RELAXED);
   auto wake = [&]() {
-    if (force)
-      mgr->wake_jiffy = __atomic_load_n(&cnts.jiffies, __ATOMIC_RELAXED);
+    if (force && sys_winmgr_task)
+      sys_winmgr_task->wake_jiffy = __atomic_load_n(&cnts.jiffies, __ATOMIC_RELAXED);
   };
-  auto &refresh = sys_semas[SEMA_REFRESH_IN_PROGRESS].flags;
   while (__atomic_load_n(&refresh, __ATOMIC_RELAXED) & 1) {
     wake();
     _YIELD();
   }
 
-  uint64_t old_doc_flags = 0;
   if (cnt > 1 && doc)
-    old_doc_flags =
-        __atomic_fetch_or(&doc->flags, DOCF_DO_FULL_REFRESH, __ATOMIC_RELAXED);
+    old_full_refresh =
+        __atomic_fetch_or(&doc->flags, DOCF_DO_FULL_REFRESH, __ATOMIC_RELAXED) &
+        DOCF_DO_FULL_REFRESH;
   int64_t update_cnt =
       uint64_t(__atomic_load_n(WinMgrUpdates(), __ATOMIC_RELAXED)) + cnt;
   while (__atomic_load_n(WinMgrUpdates(), __ATOMIC_RELAXED) < update_cnt) {
     wake();
     SleepCpp(1);
   }
-  if (cnt > 1 && doc) {
-    if (old_doc_flags & DOCF_DO_FULL_REFRESH)
+  // Adam/WinMgr.HC calls LBEqu even when LBts didn't assign the local.
+  if (doc) {
+    if (old_full_refresh)
       __atomic_fetch_or(&doc->flags, DOCF_DO_FULL_REFRESH, __ATOMIC_RELAXED);
     else
       __atomic_fetch_and(&doc->flags, ~DOCF_DO_FULL_REFRESH, __ATOMIC_RELAXED);
@@ -79,7 +83,8 @@ static int64_t WinQueButton(CTask *task, bool que, bool left, uint64_t time,
     msg_code = msg;
   };
   if (deadline) {
-    if (time > deadline || (deadline >> 63)) {
+    // The HolyC comparison takes the expired branch for unordered operands.
+    if (F64CompareBits(time,deadline)>0) {
       if (!sent) {
         post(code + (dbl ? 2 : 0), dbl ? pos.x : pos.single_x,
              dbl ? pos.y : pos.single_y);
@@ -93,15 +98,16 @@ static int64_t WinQueButton(CTask *task, bool que, bool left, uint64_t time,
       deadline = time;
       dbl = true;
     }
-  } else if (task->win_inhibit & (left ? WIF_FOCUS_TASK_MS_L_D :
-                                        WIF_FOCUS_TASK_MS_R_D)) {
-    if (down != was_down)
+  } else if (down != was_down) {
+    const auto inhibit=left ? WIF_FOCUS_TASK_MS_L_D : WIF_FOCUS_TASK_MS_R_D;
+    if (TaskValidateCpp(task) && (task->win_inhibit & inhibit))
       post(code + !down, pos.x, pos.y);
-  } else if (down && !was_down) {
-    dbl = sent = false;
-    deadline = F64AddBits(time, ms.dbl_time);
-    single_ms.x = ms.pos.x;
-    single_ms.y = ms.pos.y;
+    else if (down) {
+      dbl = sent = false;
+      deadline = F64AddBits(time, ms.dbl_time);
+      single_ms.x = ms.pos.x;
+      single_ms.y = ms.pos.y;
+    }
   }
   return msg_code;
 }
@@ -141,7 +147,7 @@ static int64_t WinQueIPMsgs(CTask *task, bool que)
 extern "C" int64_t WinQueIPMsgsCpp(uint8_t que)
 {
   auto *task = sys_focus_task;
-  if (winmgr.grab_scroll || !TaskValidateCpp(task))
+  if (!task || winmgr.grab_scroll)
     return MSG_NULL;
   return WinQueIPMsgs(task, que);
 }
@@ -149,9 +155,8 @@ extern "C" int64_t WinQueIPMsgsCpp(uint8_t que)
 int64_t WinQueueMouseMsgs()
 {
   auto *task = sys_focus_task;
-  if (!TaskValidateCpp(task))
-    return MSG_NULL;
-  const bool que = (task->win_inhibit & WIF_FOCUS_TASK_CTRLS) ||
+  const bool que = !TaskValidateCpp(task) ||
+                   (task->win_inhibit & WIF_FOCUS_TASK_CTRLS) ||
                    !WinCtrlAt(task, ms.pos.x, ms.pos.y);
   // CtrlInside can change focus. WinQueIPMsgs samples it after the callback.
   return WinQueIPMsgsCpp(que);

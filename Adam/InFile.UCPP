@@ -1,8 +1,6 @@
 #include "DolDoc/DolDoc.UHPP"
+#include "Gr/GrExt.UHPP"
 
-extern "C" bool LineCpp(uintptr_t aux, int64_t x1, int64_t y1, int64_t z1,
-                         int64_t x2, int64_t y2, int64_t z2, uintptr_t fp_plot,
-                         int64_t step, int64_t start);
 extern "C" void InSetMsPlotHC();
 
 extern "C" void InGetStrCpp(const uint8_t *st)

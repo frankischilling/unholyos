@@ -486,7 +486,9 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test,bool hard_drive=false)
   verify_source("FF:::/Adam/WallPaper.UCPP,void WallPaper(","Adam/WallPaper.UCPP");
   verify_source("FF:::/Adam/TaskSettings.UCPP,void SettingsPop2(","Adam/TaskSettings.UCPP");
   verify_source("FF:::/Adam/InFile.UCPP,bool InSetMsPlotCpp(","Adam/InFile.UCPP");
-  verify_source("FF:::/Kernel/KUtils.asm,InSetMsPlotHC:2","Kernel/KUtils.asm");
+  verify_source("MN:InSetMsPlotHC","Adam/InFile.asm");
+  verify_source("MN:InPrintHC","Adam/InFile.asm");
+  verify_source("MN:DrawCtrlBttnHC","Adam/Ctrls/CtrlsBttn.asm");
   test.vm.ResetDeadline(90s);
   verify_source("FI:::/Compiler/BackLib.HC","Compiler/BackLib.HC.Z");
   verify_source("FI:::/Doc/Source/Compiler/BackLib.HC","Doc/Source/Compiler/BackLib.HC.Z");
@@ -1540,6 +1542,8 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test,bool hard_drive=false)
   std::cout<<"Verified 21 translated bodies and their C++ adapters\n";
   test.cmd(R"("Doc read and movement %d\n",NativeLinkPair("DocRead")+NativeLinkPair("DocTop")+NativeLinkPair("DocBottom");)");
   test.wait_text("Doc read and movement 3");
+  test.cmd(R"("Settings body %d\n",NativeLinkPair("SettingsPop");)");
+  test.wait_text("Settings body 1");
   test.upload(fs::absolute("Linux/Fixtures/SndSourceProbe.HC"),true,true,true);
   const auto sound=test.visible(test.wait_text("Sound sources "));
   if (sound.find("Sound sources 16 DONE")==sound.npos)

@@ -270,7 +270,7 @@ extern "C" void WinMaxCpp(CTask *task);
 extern "C" bool WinBorderCpp(uint8_t val, CTask *task);
 extern "C" void WinScrollNullCpp(CTask *task, CD3I64 *s);
 extern "C" void WinScrollRestoreCpp(CTask *task, CD3I64 *s);
-extern "C" void RefreshCpp(int64_t cnt, uint8_t force);
+extern "C" void RefreshCpp(int64_t cnt,uint8_t force,uint64_t old_full_refresh=0);
 extern "C" void GrScaleZoomCpp(uint64_t scale);
 extern "C" uint64_t sys_ctrl_alt_flags;
 bool WinMgrInit();

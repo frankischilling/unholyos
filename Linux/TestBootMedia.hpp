@@ -188,6 +188,12 @@ constexpr std::string_view compiler_native_names[]{"AsmHashLoad",
 constexpr std::string_view compiler_ctrl_names[]{
     "CmpCtrlNew", "CmpCtrlDelCpp", "ExeCmdLineRun", "MenuParseCpp"};
 constexpr std::string_view compiler_public_names[]{
+    "InGetStr", "InPrint", "InGetKey", "InGetChar",
+    "InUntilKey", "InUntilChar", "InView", "InSetMsPlot",
+    "InSetMs", "DrawCtrlBttn", "LeftClickCtrlBttn", "CtrlBttnNew",
+    "CtrlBttnDel", "ClassRep2", "ClassRep", "ClassRepD",
+    "UpdateRegVarImg", "FunRep", "Uf", "in_plot_l",
+    "in_plot_r",
     "ChkDskConfirm", "RedSeaChkDskLst", "RedSeaChkDsk", "FAT32ChkDskLst",
     "FAT32ChkDsk", "DskChk", "RedSeaDrvView", "FAT32DrvView",
     "DrvView", "DskView", "RedSeaUnusedDrvSpace", "FAT32UnusedDrvSpace",
@@ -730,6 +736,11 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "JobPost", "CallExtStr0", "DCSizeCpp", "DocBorderCpp",
       "UnusedStkCpp"};
   constexpr std::string_view utility_imports[]{
+      "CatPrintCpp", "DocMaxCpp",
+      "GetKeyCpp", "GrRectCpp", "HashValCpp", "LineCpp",
+      "LstSub", "MsSetCpp", "MsgCpp", "ScanCode2KeyNameCpp",
+      "TaskRegAddr", "ViewCpp", "DocDataFmt", "ChkPtrRange",
+      "SourceSymbol", "ChkPtr",
       "BlkReadCpp", "CAllocCpp", "DC2SpriteCpp", "DCAliasCpp",
       "DCDelCpp", "DCFillCpp", "DCNewCpp", "DCScrnCaptureCpp",
       "DelCpp", "DocClearCpp", "DocCursorCpp", "DocSpriteCpp",

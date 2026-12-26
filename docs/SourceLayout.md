@@ -2726,9 +2726,11 @@ declared in `Kernel/KernelB.HH` and emitted by `Compiler/OptPass789A.HC`.
 `Refresh` in `Adam/WinMgr.UCPP` waits on the window manager's completed
 frame count. It follows `Refresh` in `WinMgr.HC` for forced wakes,
 message pumping, and restoring the caller's idle and full-refresh
-flags. An early call before the window manager starts can return
-immediately. The window manager also returns immediately if one of
-its callbacks calls `Refresh` while painting.
+flags. [Window messages and refresh](WindowPump.md) explains how V5.03
+uses the caller's R14 for counts of one or less. Between frames a zero
+count still pumps messages before the window manager starts. Calls
+that would wait for a missing manager or for the current callback's
+own frame return immediately.
 
 ## 3D bitmap drawing
 
@@ -6302,6 +6304,15 @@ reflection, including `Fs->hash_table`, `HashFind`, and `MemberFind`.
 The records retain their ABI sizes; debugger and external-usage pointers
 are exposed as opaque addresses. The original `Demo/ClassMeta.HC` runs
 unchanged.
+
+`Adam/MakeAdam.HC` includes `ADbg` after the window manager and loads
+`Ctrls/MakeCtrls` and `InFile` after DolDoc. The host build puts the
+debugger reports, button controls and input helpers in `Compiler.BIN`.
+Their calls to `DocDump` and `DocBottom` resolve within that module.
+The BIOS kernel retains the low-level debugger and exports the register,
+pointer and document helpers the reports use. This leaves space below
+the DVD loader at `0x96600` for both kernel linkers and the extra words
+in a debug image.
 
 `Adam/ADbg.UCPP` follows `Adam/ADbg.HC` for `ClassRep2`, `ClassRep`,
 and `ClassRepD`, using the compiler's actual class and member records.
@@ -10608,9 +10619,10 @@ argument, as does `InUntilChar`. `InSetMs` uses the graphics line
 walker and the mouse state from `Kernel/SerialDev/Mouse.HC`.
 The callback `InSetMsPlot` reads the button states in `in_plot_l` and
 `in_plot_r`, calls `MsSet` and sleeps for the requested interval.
-The native compiler marks these two variables and `Adam/WallPaper.HC`'s
-`wall` pointer with `GVF_ALIAS`. This extra flag keeps `CHash.UCPP` from
-freeing kernel storage when it releases the symbol table.
+`Adam/InFile.asm` supplies the fixed and variable argument entries.
+The module owns both button variables. The native compiler marks them
+and `Adam/WallPaper.HC`'s `wall` pointer with `GVF_ALIAS`. This keeps
+`CHash.UCPP` from freeing their storage when it releases the symbol table.
 `make test-task-output` exercises the callbacks and settings stack with
 `DesktopHooks.HC`. The same file runs on the original DVD with
 `--desktop-hooks-reference`.
@@ -10891,7 +10903,8 @@ Direct HolyC callers use their own flag and the block count alone.
 from `Adam/AutoComplete/ACTask.HC`. The Alt handler ignores the third
 argument and uses the original focus task in the fourth. The button
 callbacks in `Adam/Ctrls/CtrlsBttn.HC` use the same addresses for direct
-calls and for the two function pointers in `CCtrl`. The
+calls and for the two function pointers in `CCtrl`. The HolyC entries
+now live in `Adam/Ctrls/CtrlsBttn.asm`. The
 `test-ac-callbacks` fixture checks those pointers, button pixels and
 state changes, window visibility and dictionary progress. It advances
 `blkdev.write_cnt` explicitly because RAM writes bypass `ATAWBlks`.

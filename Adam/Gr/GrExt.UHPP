@@ -163,6 +163,9 @@ extern "C" bool GrArrow3Cpp(CDC *dc, int64_t x1, int64_t y1, int64_t z1,
                             int64_t x2, int64_t y2, int64_t z2,
                             uint64_t w = GR_ARROW_WIDTH, int64_t step = 1,
                             int64_t start = 0);
+extern "C" bool LineCpp(uintptr_t aux, int64_t x1, int64_t y1, int64_t z1,
+                         int64_t x2, int64_t y2, int64_t z2, uintptr_t fp_plot,
+                         int64_t step, int64_t start);
 extern "C" uint64_t ClipLineCpp(int64_t *_x1, int64_t *_y1, int64_t *_x2,
                                 int64_t *_y2, int64_t left, int64_t top,
                                 int64_t right, int64_t bottom);

@@ -358,33 +358,48 @@ static void DriveDocFrame(CMonitor &vm, const fs::path &serial)
   constexpr std::array<uint8_t, 3> black{}, blue{0, 0, 168}, red{168, 0, 0},
       green{0, 168, 0}, yellow{255, 255, 87}, white{255, 255, 255};
 
-  auto capture = [&](const char *phase) {
-    vm.WaitSerial(serial, std::string("doc frame ") + phase + "\n");
-    auto path = serial.parent_path() / (std::string("doc-") + phase + ".ppm");
-    vm.Command(R"({"execute":"screendump","arguments":{"filename":")" +
-               path.string() + R"("}})");
-    return ReadVGA(path);
-  };
   auto key = [&](const char *name) {
     vm.Command(
         R"({"execute":"human-monitor-command","arguments":{"command-line":"sendkey )" +
         std::string(name) + R"( 65"}})");
   };
-  auto cell = [](const Bytes &image, size_t col, size_t row, uint64_t glyph,
-                 const auto &fg, const auto &bg) {
+  auto matches = [](const Bytes &image, size_t col, size_t row, uint64_t glyph,
+                    const auto &fg, const auto &bg) {
     for (size_t y = 0; y < 8; y++)
       for (size_t x = 0; x < 8; x++) {
         const auto &expected = (glyph >> (y * 8 + x)) & 1 ? fg : bg;
         auto pixel = ((row * 8 + y) * 640 + col * 8 + x) * 3;
-        if (!std::equal(expected.begin(), expected.end(),
-                        image.begin() + pixel))
-          throw std::runtime_error("DolDoc VGA cell differs at " +
-                                   std::to_string(col) + "," +
-                                   std::to_string(row));
+        if (!std::equal(expected.begin(), expected.end(), image.begin() + pixel))
+          return false;
       }
+    return true;
+  };
+  auto cell = [&](const Bytes &image, size_t col, size_t row, uint64_t glyph,
+                  const auto &fg, const auto &bg) {
+    if (!matches(image, col, row, glyph, fg, bg))
+      throw std::runtime_error("DolDoc VGA cell differs at " +
+                               std::to_string(col) + "," + std::to_string(row));
+  };
+  // The serial marker can arrive before the VGA update. The guest waits for
+  // a key at each stage, so use the cell that changes in every frame.
+  auto capture = [&](const char *phase, uint64_t glyph, const auto &fg,
+                     const auto &bg) {
+    vm.WaitSerial(serial, std::string("doc frame ") + phase + "\n");
+    auto path = serial.parent_path() / (std::string("doc-") + phase + ".ppm");
+    for (unsigned attempt = 0; attempt < 25; ++attempt) {
+      vm.Command(R"({"execute":"screendump","arguments":{"filename":")" +
+                 path.string() + R"("}})");
+      auto image = ReadVGA(path);
+      if (matches(image, 36, 27, glyph, fg, bg))
+        return image;
+      std::this_thread::sleep_for(45ms);
+    }
+    throw std::runtime_error(std::string("DolDoc VGA cell 36,27 differs at ") +
+                             phase);
   };
 
-  auto lower = capture("lower");
+  constexpr uint64_t six = 0x003C66663E060C38, tee = 0x001818181818187E;
+  auto lower = capture("lower", six, white, blue);
   cell(lower, 30, 24, 0x006666667E66663C, white, blue); // A
   cell(lower, 31, 25, 0, white, blue);
   cell(lower, 38, 25, 0x000606063E06067E, white, blue);  // F after the tab
@@ -393,21 +408,17 @@ static void DriveDocFrame(CMonitor &vm, const fs::path &serial)
   cell(lower, 30, 29, 0x007E18181818187E, blue, white);  // Inverted I
   cell(lower, 29, 23, 0x181818F800000000, yellow, blue); // Top-left corner
   cell(lower, 31, 23, 0x006666667E666666, yellow, blue); // Border document H
-  cell(lower, 36, 27, 0x003C66663E060C38, white, blue);  // 6
   key("a");
 
-  auto overlap = capture("overlap");
-  cell(overlap, 36, 27, 0x001818181818187E, yellow, green); // T
+  auto overlap = capture("overlap", tee, yellow, green);
   cell(overlap, 30, 24, 0x006666667E66663C, white, blue);
   key("o");
 
-  auto uncovered = capture("uncovered");
-  cell(uncovered, 36, 27, 0x003C66663E060C38, white, blue);
+  capture("uncovered", six, white, blue);
   key("r");
 
-  auto cleared = capture("cleared");
+  auto cleared = capture("cleared", 0, white, black);
   cell(cleared, 30, 24, 0, white, black);
-  cell(cleared, 36, 27, 0, white, black);
   key("c");
 }
 

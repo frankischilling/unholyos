@@ -629,9 +629,9 @@ extern "C" void DocGRCpp(CDoc *doc,const char *filename)
   }
 }
 
-extern "C" CDC *DCScrnCaptureCpp(uint8_t include_zoom,CTask *task)
+extern "C" CDC *DCScrnCapture(uint8_t include_zoom,CTask *task,uint64_t old_full_refresh)
 {
-  RefreshCpp(0,false);
+  RefreshCpp(0,false,old_full_refresh);
   CDC *dc=DCCopyCpp(include_zoom?gr.scrn_image:gr.dc1,task);
   if (!dc)
     return nullptr;
@@ -642,4 +642,9 @@ extern "C" CDC *DCScrnCaptureCpp(uint8_t include_zoom,CTask *task)
   Free(dc->body);
   dc->body=dst;
   return dc;
+}
+
+extern "C" CDC *DCScrnCaptureCpp(uint8_t include_zoom,CTask *task)
+{
+  return DCScrnCapture(include_zoom,task,0);
 }
