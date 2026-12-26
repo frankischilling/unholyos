@@ -6517,19 +6517,23 @@ File backed RedSea 1FF
 File backed RedSea write 7FF
 ```
 
-`FileBackedRedSeaNativeProbe.HC` (4257 bytes) adds eleven checks for native
-lifetime and cache safeguards, including `File`, `Drv`, `BlkDev` and `Drv`
-exception diagnostics:
+[`ImageMountErrors.HC`](../Linux/Fixtures/ImageMountErrors.HC) exercises
+the same failures and retry on both guests. The VMware check also reads
+the two error messages and the three short-image traces from the
+serial logs. `FileBackedRedSeaNativeProbe.HC` adds eleven checks for
+native lifetime and cache safeguards.
 
 ```text
+Image mount errors FFF DONE
 File backed RedSea native 7FF
 ```
 
-The shared fixtures have SHA-256 hashes
+The read and write fixtures have SHA-256 hashes
 `bf04f3147fa7d39bc2b3e42637e34bb508e651500ba942ab535565e78ae9092f`
-and `d84ed801d391010fd7b68540d5d47108ec3ba8e3f3678ea9393998bfe8c086ce`;
-the native fixture hash is
-`d7de607b6cf91227eccd3396e66fd626cc748705704fc322361af1bede77f1b5`.
+and `d84ed801d391010fd7b68540d5d47108ec3ba8e3f3678ea9393998bfe8c086ce`.
+The mount error and native fixture hashes are
+`b616e15cae9807294601d10f7e0177efb0632f725556f0d1dec2d1fd2c249270`
+and `c8e1f954f7d6f3470f5d9d20f45f1d0be9a8d46c86522ecb47964650afcc1a19`.
 
 ```sh
 make -j8 test-file-backed-redsea test-storage-lifecycle test-cluster-entry test-disk-cache test-fat-sector-cache

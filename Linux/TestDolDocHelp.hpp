@@ -1171,6 +1171,12 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
                          "FAT32GuestContiguous","FAT32GuestFinish"})
     verify_source(std::string("MN:")+name,"Kernel/BlkDev/FileSysFAT.UCPP");
   verify_source("MN:Let2BlkDev","Doc/Source/Kernel/BlkDev/DskBlkDev.HC.Z");
+  verify_source("MN:BlkDevAddImage","Kernel/BlkDev/DskAddDev.UCPP");
+  verify_source("MN:FOpenImageRead","Kernel/BlkDev/DskCFile.UCPP");
+  for (const char *name:{"BlkDevRAMInit","BlkDevEnsureInitialized","BlkDevInitCpp",
+                         "BlkDevShortImage","BlkDevImageError"})
+    verify_source(std::string("MN:")+name,"Kernel/BlkDev/DskBlkDev.UCPP");
+  verify_source("MN:RedSeaSignature","Kernel/BlkDev/FileSysRedSea.UCPP");
   verify_source("MN:Let2BlkDevType","Doc/Source/Kernel/BlkDev/DskDrv.HC.Z");
   verify_source("MN:Let2Drv","Doc/Source/Kernel/BlkDev/DskDrv.HC.Z");
   verify_source("MN:Let2Let","Doc/Source/Kernel/BlkDev/DskDrv.HC.Z");

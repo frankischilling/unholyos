@@ -5,6 +5,8 @@ DirectoryPathErrorProbe
 DocLoadStateProbe
 FileErrorStateProbe
 RamDiskLifetime
+RamDiskReset
+RamDiskResetNative
 Fat32RAM
 RAMWriteRetry
 ACScanErrors
@@ -86,6 +88,7 @@ StorageLifecycleNativeProbe
 ResidentFileNativeProbe
 FileBackedRedSeaProbe
 FileBackedRedSeaWriteProbe
+ImageMountErrors
 FileBackedRedSeaNativeProbe|adam_task
 NestedRedSeaProbe
 RedSeaFreeListProbe

@@ -9,18 +9,35 @@ extern "C" void RedSeaFreeFreeLstCpp(CDrv *dv)
   if (unlock) DrvUnlockCpp(dv,false);
 }
 
-bool RedSeaInit(CDrv &dv)
+static bool RedSeaSignature(const CRedSeaBoot &br)
+{
+  return br.signature==MBR_PT_REDSEA && br.signature2==0xAA55;
+}
+
+bool RedSeaInit(CDrv &dv,bool *unformatted,CDrv *cache_slot)
 {
   CRedSeaBoot boot;
+  if (unformatted) *unformatted=false;
   if (!dv.bd || dv.drv_offset < 0 || dv.bd->max_blk < 0 ||
       uint64_t(dv.bd->max_blk) >= SIZE_MAX / BLK_SIZE)
     return false;
   uint64_t first = dv.drv_offset, end = uint64_t(dv.bd->max_blk) + 1;
-  if (first >= end ||
-      !BlkDevReadBytes(*dv.bd, reinterpret_cast<uint8_t *>(&boot),
-                       first * BLK_SIZE, sizeof(boot)) ||
-      boot.signature != MBR_PT_REDSEA || boot.signature2 != 0xAA55 ||
-      boot.sects > end - first || !boot.bitmap_sects ||
+  if (first>=end) return false;
+  // BlkDevAdd stages an image on the stack. The cache key used by
+  // RedSeaValidate is the permanent drive slot, even on a failed mount.
+  auto *buf=reinterpret_cast<uint8_t *>(&boot);
+  int64_t blk=dv.drv_offset,cnt=1;
+  if (cache_slot) RCacheCpp(cache_slot,&buf,&blk,&cnt);
+  if (cnt) {
+    if (!BlkDevReadBytes(*dv.bd,buf,first*BLK_SIZE,sizeof(boot)))
+      return false;
+    if (cache_slot) DskCacheAddCpp(cache_slot,buf,blk,1);
+  }
+  if (!RedSeaSignature(boot)) {
+    if (unformatted) *unformatted=true;
+    return false;
+  }
+  if (boot.sects > end - first || !boot.bitmap_sects ||
       (dv.bd->type==BDT_ATA && (dv.size<=0 || boot.sects>uint64_t(dv.size))) ||
       boot.bitmap_sects >= boot.sects ||
       (boot.sects - 1) / (8 * BLK_SIZE) >= boot.bitmap_sects ||
@@ -56,7 +73,7 @@ extern "C" uint64_t RedSeaValidateCpp(uint8_t drv_let)
   CRedSeaBoot br;
   return dv && dv->fs_type==FSt_REDSEA &&
          BlkReadCpp(dv,reinterpret_cast<uint8_t *>(&br),dv->drv_offset,1) &&
-         br.signature==MBR_PT_REDSEA && br.signature2==0xAA55;
+         RedSeaSignature(br);
 }
 
 static bool RedSeaWriteDevice(const CDrv &dv,bool format_ata=false)

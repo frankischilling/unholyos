@@ -535,19 +535,22 @@ bool DrvUnlockOwner(CDrv *dv);
 extern "C" void DrvBlkDevDelCpp(CBlkDev *bd);
 // Lifecycle helpers require mount_flags and disk_lock_flags held.
 bool DrvDeleteReady(const CDrv *dv);
-void DrvDelete(CDrv &dv);
+void DrvDelete(CDrv &dv,bool discard_cache=true);
 bool BlkDevDeleteReady(const CBlkDev *bd);
 void BlkDevDelete(CBlkDev &bd);
 bool BlkDevSameBacking(const CBlkDev &a,const CBlkDev &b);
 bool BlkDevImageDependsOn(const CBlkDev &image,const CBlkDev &parent);
 bool BlkDevImageBacking(const CBlkDev *bd);
 bool BlkDevRegistered(const CBlkDev *bd);
+bool BlkDevShortImage(const CBlkDev &bd);
+void BlkDevImageError(bool contiguous);
 bool BlkDevImageChain(const CBlkDev &bd,bool write=false);
 bool BlkDevImageCanWrite(const CBlkDev *bd);
 bool BlkDevMediaPin(CBlkDev &bd);
 void BlkDevMediaUnpin(CBlkDev &bd);
 bool BlkDevMediaPinned(const CBlkDev &bd);
 bool DrvHasImageDependents(const CDrv &dv);
+bool BlkDevRAMInit(CDrv &dv);
 bool BlkDevEnsureInitialized(CBlkDev &bd);
 extern "C" uint64_t BlkDevInitCpp(CBlkDev *bd);
 inline bool DskCacheEnabled()
@@ -653,7 +656,7 @@ bool BlkDevWriteBytes(CBlkDev &bd, const uint8_t *buf, uint64_t pos,
                       bool raw_ata=false);
 void NowDateTimeStruct(CDateStruct &ds);
 bool ISOInit(CDrv &dv,bool probe);
-bool RedSeaInit(CDrv &dv);
+bool RedSeaInit(CDrv &dv,bool *unformatted=nullptr,CDrv *cache_slot=nullptr);
 bool RedSeaFormatRAM(CDrv &dv, size_t root_blocks);
 bool RedSeaFormatDrive(CDrv &dv,bool quick);
 bool RedSeaAllocated(const CDrv &dv,uint64_t c,uint64_t cnt);
@@ -768,7 +771,7 @@ bool RedSeaStreamPrepare(CDrv &dv, const char *path, CDirEntry &de, int64_t cnt,
 bool RedSeaStreamCommit(CDrv &dv, const char *path, CDirEntry &de, bool new_file);
 CFile *FOpenChecked(const char *filename,const char *flags,int64_t cnt,
                     bool dvd_align,uint64_t &error,bool guest=false);
-CFile *FOpenImageRead(const char *absolute,CDrv *backing);
+CFile *FOpenImageRead(const char *absolute,CDrv *backing,bool &not_contiguous);
 struct CImageMountUndo
 {
   CRedSeaDirEntry old{};

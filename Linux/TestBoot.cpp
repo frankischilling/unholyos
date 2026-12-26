@@ -1716,7 +1716,7 @@ int main(int argc, char **argv)
     if (storage_lifecycle_probe && reference && mode.starts_with("--storage-lifecycle"))
       text_probes=text_probes.first(std::size(storage_lifecycle_probes)-2);
     if (file_backed_redsea_probe && reference)
-      text_probes=text_probes.first(2);
+      text_probes=text_probes.first(3);
     if (nested_redsea_probe && reference)
       text_probes=text_probes.first(3);
     if (register_allocation_probe && reference)

@@ -506,6 +506,11 @@ Linux/make_tosz
   and writable RedSea file-backed devices are implemented, including
   contiguous FAT32 files, nested images, optical backing pins, and
   the mounted-image guest ISO builder.
+  The [image tests](../Linux/Fixtures/ImageMountErrors.HC) cover short
+  files, a partial final sector, the two mount diagnostics and reuse of
+  a cached boot sector after a rejected mount. The [RAM reset tests](../Linux/Fixtures/RamDiskReset.HC)
+  check a replacement buffer, a restored volume, a FAT32 reset and
+  allocation of a new buffer at two drive offsets.
   [PathStorageProbe.HC](../Linux/Fixtures/PathStorageProbe.HC) checks
   the text and allocation sizes of `DskStrA.HC` paths. `FileNameAbs`
   reserves a slash even at the root and measures the leaf before formatting.
