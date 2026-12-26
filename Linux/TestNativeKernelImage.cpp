@@ -476,7 +476,24 @@ static void VerifyDistro(const Bytes &image)
   pack(image,base-1,1,NL_CONFIG);
   pack(image,base,0,NL_CONFIG);
   pack(packed,base+25,1,NL_CONFIG);
+  const size_t first=SYS_16MEG_AREA_LIMIT;
+  const size_t last=BOOT_RAM_BASE+BOOT_DVD_HIGH_LIMIT-(image.size()-patch)-1;
+  const auto high=pack(image,first,body.size(),NL_OK);
+  const auto h=Record<CKernel>(high,0);
+  const auto end=BOOT_DVD_HIGH_OFFSET+body.size();
+  Check(BootDVDHighHeader(h.h,high.size()) && h.boot_patch_table_base==BOOT_DVD_HIGH_MARK &&
+        h.h.patch_table_offset==end && high.size()>=end+image.size()-patch &&
+        std::all_of(high.begin()+patch,high.begin()+BOOT_DVD_HIGH_OFFSET,[](auto b){return !b;}) &&
+        std::equal(body.begin(),body.end(),high.begin()+BOOT_DVD_HIGH_OFFSET) &&
+        std::equal(image.begin()+patch,image.end(),high.begin()+end),
+        "Wrong high debug header, gap, drive or exports");
+  pack(image,first-1,1,NL_OVERFLOW);
+  Check(pack(image,last,1,NL_OK).size()==BOOT_DVD_HIGH_LIMIT,
+        "Last high debug byte did not fit");
+  pack(image,last+1,1,NL_OVERFLOW);
   auto legacy=image;
+  legacy[cfg-4]=0;
+  pack(legacy,first,1,NL_CONFIG);
   legacy[cfg+3]='3';
   pack(legacy,base,1,NL_CONFIG);
   c.opts[CFG_DBG_DISTRO]=0;
@@ -489,43 +506,10 @@ static void VerifyDistro(const Bytes &image)
   std::cout<<"Verified debug kernel boundaries and preserved export bytes\n";
 }
 
-// The normal BIOS kernel cannot fit the whole debug distribution below
-// the DVD loader. Exercise the same RedSea layout across two kernel boots.
-static void DebugKernels(const Bytes &image,const char *dvd,const char *ram)
-{
-  CKCfg c{};
-  c.home_dir="::/Home";
-  c.dsk_cache_size_exp="Scale2Mem(0x80000,0x8000000)";
-  c.opts[CFG_NO_MP]=c.opts[CFG_TEXT_MODE]=c.opts[CFG_DONT_PROBE]=1;
-  std::string mount=
-      "bd=BlkDevNextFreeSlot('A',1);bd->unit=0;bd->RAM_dsk=0x4000000;"
-      "bd->max_blk=(4096)-1;"
-      "bd->drv_offset=19<<2+(DVD_BLK_SIZE*2+DVD_BOOT_LOADER_SIZE)/BLK_SIZE;"
-      "BlkDevAdd(bd,-9223372036854775808,0,0);"
-      "bd=BlkDevNextFreeSlot('B',1);bd->unit=0;bd->RAM_dsk=0;"
-      "bd->max_blk=(Scale2Mem(2048,0x40000))-1;"
-      "bd->drv_offset=19<<2+(DVD_BLK_SIZE*2+DVD_BOOT_LOADER_SIZE)/BLK_SIZE;"
-      "BlkDevAdd(bd,-9223372036854775808,0,0);";
-  auto save=[&](char letter,const char *path) {
-    auto kernel=image;
-    c.boot_drv_let=letter;
-    Check(NativeKernelConfigure(kernel.data(),kernel.size(),c,mount.c_str()),
-          "Could not configure debug kernel");
-    std::ofstream out(path,std::ios::binary);
-    out.write(reinterpret_cast<const char *>(kernel.data()),kernel.size());
-    out.close();
-    Check(bool(out),"Could not write debug kernel");
-  };
-  save('A',ram);
-  mount+="bd=BlkDevNextFreeSlot('T',5);bd->unit=0;bd->base0=0x170;bd->base1=0;"
-         "BlkDevAdd(bd,-9223372036854775808,0,0);";
-  save('T',dvd);
-}
-
 int main(int argc,char **argv)
 {
-  if (argc!=3 && argc!=5) {
-    std::cerr<<"Usage: TestNativeKernelImage kernel.elf kernel.BIN.C [dvd.BIN.C ram.BIN.C]\n";
+  if (argc!=3) {
+    std::cerr<<"Usage: TestNativeKernelImage kernel.elf kernel.BIN.C\n";
     return 2;
   }
   try {
@@ -533,7 +517,6 @@ int main(int argc,char **argv)
     Verify(elf,&expected,NL_OK);
     VerifyConfig(expected);
     VerifyDistro(expected);
-    if (argc==5) DebugKernels(expected,argv[3],argv[4]);
     const auto h=Record<Elf64_Ehdr>(elf,0);
     const auto names=Record<Elf64_Shdr>(elf,SectionOffset(h,h.e_shstrndx));
     unsigned sym_index=0,export_index=0,boot_index=0;

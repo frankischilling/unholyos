@@ -46,4 +46,21 @@ static_assert(offsetof(CRAMBoot,entry)==4 &&
               offsetof(CRAMBoot,dvd_compile_time)==16 &&
               sizeof(CRAMBoot)==32);
 
+// An extended DVD keeps KMain.HC's file offsets. The loader skips the
+// zero gap between conventional memory and the first high RAM extent.
+constexpr size_t BOOT_DVD_HIGH_OFFSET=SYS_16MEG_AREA_LIMIT-BOOT_RAM_BASE;
+constexpr size_t BOOT_DVD_HIGH_LIMIT=2*SYS_16MEG_AREA_LIMIT-BOOT_RAM_BASE;
+constexpr uint32_t BOOT_DVD_HIGH_MARK=0x31564448; // HDV1
+constexpr uint8_t KCFG_DISTRO_LOW=1,KCFG_DISTRO_HIGH=2;
+static_assert(BOOT_DVD_HIGH_OFFSET%DVD_BLK_SIZE==1024);
+
+constexpr bool BootDVDHighHeader(const CBinFile &h,size_t size)
+{
+  return size>BOOT_DVD_HIGH_OFFSET && size<=BOOT_DVD_HIGH_LIMIT &&
+         !(size&15) && h.file_size==size && h.bin_signature==BIN_SIGNATURE_VAL &&
+         h.org==BOOT_RAM_BASE+BIN_HEADER_SIZE && h.patch_table_offset>BOOT_DVD_HIGH_OFFSET &&
+         h.patch_table_offset<size;
+}
+
 extern "C" CRAMBoot SYS_RAM_BOOT;
+extern "C" const uint8_t kcfg_distro;

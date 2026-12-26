@@ -844,10 +844,16 @@ CDrv *BlkDevsInitAll()
         if (dev.type==BDT_RAM && dev.ram_addr) {
           const auto bytes=(uint64_t(bd->max_blk)+1)*BLK_SIZE;
           // KMain.HC appends the debug RAM disk between these two symbols.
-          if (!KCfgDistroRange(dev.ram_addr,bytes,reinterpret_cast<uintptr_t>(SYS_KERNEL_END),
-                               SYS_BOOT_PATCH_TABLE_BASE,BOOT_RAM_FILE_LIMIT) &&
-              !KCfgRAMRange(MEM_E820,dev.ram_addr,bytes,MEM_HEAP_BASE,
-                            MEM_E820[0].type?0:BIOSTotalMem())) return nullptr;
+          const bool high=kcfg_distro==KCFG_DISTRO_HIGH;
+          const auto begin=high?SYS_16MEG_AREA_LIMIT:reinterpret_cast<uintptr_t>(SYS_KERNEL_END);
+          const auto limit=high?BOOT_RAM_BASE+BOOT_DVD_HIGH_LIMIT:BOOT_RAM_FILE_LIMIT;
+          if (!KCfgDistroRange(dev.ram_addr,bytes,begin,SYS_BOOT_PATCH_TABLE_BASE,limit)) {
+            if (high && dev.ram_addr<BOOT_RAM_BASE+
+                reinterpret_cast<const CBinFile *>(BOOT_RAM_BASE)->file_size &&
+                (dev.ram_addr>=begin || bytes>begin-dev.ram_addr)) return nullptr;
+            if (!KCfgRAMRange(MEM_E820,dev.ram_addr,bytes,MEM_HEAP_BASE,
+                              MEM_E820[0].type?0:BIOSTotalMem())) return nullptr;
+          }
           bd->RAM_dsk=reinterpret_cast<uint8_t *>(dev.ram_addr);
         }
       } else if (dev.type==BDT_ISO_FILE_READ) {

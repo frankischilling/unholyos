@@ -138,20 +138,23 @@ of `gr`.
 
 ### Supplemental debug startup
 
-`make test-debug-distro` builds `build/debug-distro-test.iso` and starts
-it on QEMU PC with one `qemu64` CPU and 512 MiB of RAM. To try it in
-VMware, attach the ISO as the secondary IDE master in a diskless BIOS
-VM with one CPU and 1 GiB of RAM.
-
-The first boot formats a 2 MiB RAM drive at 64 MiB, copies the compiler
-and debug sources from T to A, then calls `BootRAM`. The second kernel
-mounts only A and B. It executes Terry A. Davis's `DbgStartOS.HC` from
-Supplemental 1 as `A:/StartOS.HC.Z`. Look for
+`make debug-distro` builds `build/debug-distro.iso`. Attach the ISO as
+the secondary IDE master in a diskless VMware BIOS VM with one CPU and
+1 GiB of RAM. The DVD starts in text mode with a 2 MiB RedSea drive at
+16 MiB. The kernel mounts only A and B. It executes Terry A. Davis's
+`DbgStartOS.HC` from Supplemental 1 as `A:/StartOS.HC.Z`. Look for
 `!!! Welcome to the Debug Distro !!!` and the `A:/>` prompt.
-Enter `6*7;` to see 42, then `G;` to resume. The test checks the fault's
-instruction and stack pointers, the result and the return from StartOS.
-See [Kernel configuration](KernelConfiguration.md#embed-a-debug-distribution)
-for the size limit on embedding a drive in the BIOS kernel.
+Enter `6*7;` to see 42, then `G;` to resume.
+
+`make test-debug-distro` boots that image and `build/debug-distro-test.iso`
+on QEMU PC with one `qemu64` CPU and 512 MiB of RAM. The second DVD
+formats A at 64 MiB, copies the compiler and debug sources from T and
+calls `BootRAM`. Both tests check the boot source, drive addresses,
+fault and stack pointers, answer and return from StartOS.
+`make test-native-kernel-image` also boots RedSea and ISO 9660 DVDs
+written in the guest with `MemInit` enabled. See
+[Kernel configuration](KernelConfiguration.md#embed-a-debug-distribution)
+for the placement rules.
 
 ## Boot tests
 
@@ -994,7 +997,7 @@ still uses a temporary RAM volume.
 The source reference is [TempleOS at c26482bb6ad3f80106d28504ec5db3c6a360732c](https://github.com/cia-foundation/TempleOS/tree/c26482bb6ad3f80106d28504ec5db3c6a360732c). Keep the checkout outside UnholyOS and verify the revision before comparing source. The reference ISO used for the VM comparison contained the same `0000Boot/0000Kernel.BIN.C` bytes as that checkout.
 
 - `Adam/Opt/Boot/DskISORedSea.HC` writes the descriptors, El Torito catalog, and stage-one boot image. The host builder and guest writer share the descriptor and loader code.
-  Both builders reject kernels larger than 584,192 bytes. A shifted
+  A conventional kernel can occupy up to 584,192 bytes. A shifted
   kernel normally gets one extra sector as in TempleOS. When that would
   require 287 sectors, the builders use the exact count if it fits.
   The loader copies the full boot sector to `0x96600`. It reads the first
@@ -1002,7 +1005,9 @@ The source reference is [TempleOS at c26482bb6ad3f80106d28504ec5db3c6a360732c](h
   remain below the loader, so it reads sector 286, when needed, at
   `0x7400`. After removing the RedSea prefix, it appends the 512 to 2,048
   bytes that fit. `make test-dvd-loader-boundary` checks the complete
-  final 2 KiB of the kernel at all four alignments.
+  final 2 KiB of the kernel at all four alignments. It also checks the
+  version marker, address, count and truncated reads for the extended
+  debug DVD described above.
 
   The native `MakeBoot` publishes the five `DD_BOOT_HIGH_LOC_*` strings
   that Terry A. Davis's `BootDVD.HC`, `BootHD.HC`, `BootMHD.HC` and

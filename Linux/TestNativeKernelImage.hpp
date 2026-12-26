@@ -2,6 +2,7 @@
 
 static int TestDebugDistro(char **argv)
 {
+  const bool embedded=std::string_view(argv[1])=="--debug-embedded";
   const auto dir=fs::absolute(argv[4]),serial=dir/"serial.log";
   try {
     fs::create_directories(dir);
@@ -24,18 +25,23 @@ static int TestDebugDistro(char **argv)
           "The debugger lost the interrupted stack");
     const auto globals=ReadBootExport(vm,"blkdev");
     const auto drives=ReadPhysical<20>(vm,globals+offsetof(CBlkDevGlbls,let_to_drv));
-    Check(uint16_t(ReadPhysical<1>(vm,ReadBootExport(vm,"SYS_BOOT_SRC"),'w')[0])==BOOT_SRC_RAM &&
+    const auto source=ReadPhysical<1>(vm,ReadBootExport(vm,"SYS_BOOT_SRC"),'w')[0];
+    Check(uint16_t(source)==(embedded?BOOT_SRC_DVD:BOOT_SRC_RAM) &&
           ReadPhysical<1>(vm,globals+offsetof(CBlkDevGlbls,boot_drv_let),'b')[0]=='A',
-          "Expected RAM boot on A");
+          "Unexpected debug boot source or letter");
     auto device=[&](char letter) {
       const auto drive=drives[letter-'A'];
       return drive ? ReadPhysical<1>(vm,drive+offsetof(CDrv,bd))[0] : 0;
     };
     Check(device('B') && !device('T'),"Expected drive B without a mounted DVD");
     const auto a=device('A');
-    Check(a && ReadPhysical<1>(vm,a+offsetof(CBlkDev,RAM_dsk))[0]==0x4000000 &&
+    const auto base=embedded?SYS_16MEG_AREA_LIMIT:0x4000000;
+    Check(a && ReadPhysical<1>(vm,a+offsetof(CBlkDev,RAM_dsk))[0]==base &&
           ReadPhysical<1>(vm,a+offsetof(CBlkDev,max_blk))[0]==4095,
           "Debug RAM drive moved or changed size");
+    if (embedded)
+      Check(ReadPhysical<1>(vm,ReadBootExport(vm,"SYS_BOOT_PATCH_TABLE_BASE"),'w')[0]==
+            base+4096*BLK_SIZE,"Debug exports did not follow the RAM drive");
     auto cmd=[&](std::string_view text) {
       auto tap=[&](const std::string &key) { TapGuestKey(vm,key,15ms,50ms); };
       GuestTextKeys(text,tap);
@@ -51,7 +57,7 @@ static int TestDebugDistro(char **argv)
     Check(boot.find("Exit Dbg")!=boot.npos &&
           boot.find("Original StartOS.HC returned")!=boot.npos,"G did not resume StartOS");
     vm.Quit();
-    std::cout<<"BootRAM ran DbgStartOS from A, evaluated 6*7 and resumed with G\n";
+    std::cout<<(embedded?"DVD":"BootRAM")<<" ran DbgStartOS from A, evaluated 6*7 and resumed with G\n";
     return 0;
   } catch (const std::exception &error) {
     std::cerr<<error.what()<<'\n'<<"Evidence: "<<dir<<'\n';
@@ -252,6 +258,15 @@ static int TestNativeKernelImage(char **argv)
     test.cmd(R"(ExeFile2("::/ConfigPorts.HC");)");
     test.cmd(R"("Config ports %X DONE\n",ConfigPorts;)");
     test.wait_text("Config ports 1FF DONE",1000);
+    for (bool iso:{false,true}) {
+      vm.ResetDeadline(120s);
+      test.cmd("DocClear(,1);");
+      test.cmd(iso?R"("Embedded DVD %d DONE\n",EmbeddedDebugDVD(TRUE);)":
+                   R"("Embedded DVD %d DONE\n",EmbeddedDebugDVD(FALSE);)");
+      test.wait_text("Embedded DVD 1 DONE",1000);
+      capture(dir/(iso?"Debug.ISO":"Debug.ISO.C"));
+      vm.Command(R"({"execute":"cont"})");
+    }
     test.cmd("DocClear(,1);");
     // Match KernelProjectRAMCfg.HC's two RAM drives with HolyC expressions.
     test.cmd(R"("Distro DVD %d DONE\n",NativeDistroDVD("TB\n)"

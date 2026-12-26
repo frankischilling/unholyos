@@ -558,10 +558,11 @@ Linux/make_tosz
   and configures a bootable ATAPI DVD. The native packer accepts the
   same `KCfgNew` record and the device document produced by `Mount2`.
   The [guest configuration instructions](KernelConfiguration.md) cover
-  the supported expressions and device types. The native BIOS kernel
-  accepts an embedded debug payload within its low memory limit. A full
-  debug drive, arbitrary HolyC expressions and complete drive discovery
-  still need work. The host build mirrors the three kernel
+  the supported expressions and device types. The BIOS DVD also supports
+  a [full debug drive](Boot.md#supplemental-debug-startup) at 16 MiB.
+  The native kernel leaves too little conventional memory for the
+  original placement formula. Arbitrary HolyC expressions and complete
+  drive discovery still need work. The host build mirrors the three kernel
   source groups in `Kernel/BlkDev/MakeBlkDev.mk`,
   `Kernel/Mem/MakeMem.mk` and `Kernel/SerialDev/MakeSerialDev.mk`.
   These lists preserve the existing UnholyOS object order.

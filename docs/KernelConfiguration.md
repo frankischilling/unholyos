@@ -466,23 +466,34 @@ filename and the physical address for its first byte. The packer uses
 the default extension `.BIN` and expands a compressed file before copying
 it. Use the original kernel as input each time.
 
-The earliest address is `0x7C00 + patch_table_offset` in the input
-kernel. The packer fills the gap up to the chosen address with zeros,
-copies the payload, then moves the export table past it. The gap and
-expanded file together must fit in `0x8EA00 - file_size` bytes. This
-limit leaves room for the DVD loader and boot stack. A kernel near
-the limit may have room for only a small test file.
+As in `Kernel/KMain.HC`, the packer fills the gap after `SYS_KERNEL_END`
+with zeros, copies the expanded file and moves the export table past it.
+For an embedded RedSea drive, set the RAM device to the same physical
+address and give its size in 512-byte blocks. Include the 88 blocks
+before the boot sector. The entire drive must precede the export table.
 
-To use an embedded RedSea drive, give the RAM device the same physical
-address and its size in 512-byte blocks. The whole device must fit
-between `SYS_KERNEL_END` and the relocated patch table. It must also
-have room for the normal drive offset and filesystem records.
+The conventional range starts at `0x7C00 + patch_table_offset` in the
+input kernel. The gap and expanded file together must fit in
+`0x8EA00 - file_size` bytes. That leaves room for the DVD loader and
+boot stack. The formula in `Demo/AcctExample/TOS/TOSCfg.HC::TOSDbgDistro1`
+assumes the compiler and debug files fit there. They exceed the space
+left by the native kernel.
 
-The full debug filesystem exceeds the space left below the DVD loader
-in the current kernel. [The debug boot test](Boot.md#supplemental-debug-startup)
-uses a separate RAM drive at `0x4000000` and two kernel configurations.
-It checks startup from that drive. The embedded payload and relocated
-exports have separate coverage in `make test-native-kernel-image`.
+For a full [debug DVD](Boot.md#supplemental-debug-startup), use the
+native BIOS DVD extension. Set A to `0x1000000` and 4096 blocks, add B
+with an automatic address and `Scale2Mem(2048,0x40000)` blocks, and
+choose A as the boot drive. Select `NoMP`, `TextMode`, `DontProbe` and
+`DbgDistro`. Enter the drive filename and `0x1000000` for the start.
+`make debug-distro` supplies this configuration and the three original
+Supplemental 1 debug files.
+
+Both the loader and the kernel must support `HDV1`. The high range
+starts at 16 MiB and ends before 32 MiB, including exports and final
+alignment. The DVD writer aligns the kernel to a 2048-byte sector.
+`BootDVD.asm` reads the conventional kernel, skips the zero gap and
+checks for contiguous usable E820 memory before copying the high data.
+`BlkPoolsInit` keeps that range out of the heap and its initialization
+fill. Hard disk, EFI and `BootRAM` loaders retain their own size limits.
 
 For MemInit, the low memory fill begins at the free heap base after the
 fixed area and page tables, using the same contiguous E801 range as the

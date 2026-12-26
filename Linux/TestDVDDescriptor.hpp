@@ -139,16 +139,23 @@ static int TestDVDLoaderBoundary(char **argv)
              source=fs::absolute(argv[5]),dir=fs::absolute(argv[6]);
   constexpr auto capacity=BOOT_RAM_FILE_LIMIT-BOOT_RAM_BASE;
   constexpr auto sectors=(capacity+DVD_BLK_SIZE-1)/DVD_BLK_SIZE;
+  constexpr auto first_high=BOOT_DVD_HIGH_OFFSET/DVD_BLK_SIZE+1;
+  constexpr auto last_high=(BOOT_DVD_HIGH_LIMIT+DVD_BLK_SIZE-1)/DVD_BLK_SIZE;
   static_assert(sectors==286 && BOOT_DVD_RELOC_BASE==0x96600 &&
                 BOOT_RAM_LIMIT-BOOT_STK_SIZE==0x96E00);
   static_assert(DvdExtentFits({1,sectors,0}) && DvdExtentFits({1,sectors,1}) &&
                 DvdExtentFits({1,sectors,2}) && DvdExtentFits({1,sectors,3}) &&
                 !DvdExtentFits({1,sectors+1,0}) && !DvdExtentFits({1,sectors,4}) &&
-                !DvdExtentFits({1,0,0}) && !DvdExtentFits({UINT32_MAX,sectors,0}));
+                !DvdExtentFits({1,0,0}) && !DvdExtentFits({UINT32_MAX,sectors,0}) &&
+                DvdExtentFits({1,first_high,0}) && DvdExtentFits({1,last_high,0}) &&
+                !DvdExtentFits({1,first_high,1}) && !DvdExtentFits({1,last_high+1,0}) &&
+                !DvdExtentFits({UINT32_MAX-last_high+2,last_high,0}));
   try {
     fs::create_directories(dir);
-    auto build=[&](const fs::path &kernel,const fs::path &iso,unsigned dirs) {
-      std::vector<std::string> args{tool.string(),loader.string(),kernel.string(),iso.string()};
+    auto build=[&](const fs::path &kernel,const fs::path &iso,unsigned dirs,
+                   const fs::path &legacy={}) {
+      const auto &stage1=legacy.empty()?loader:legacy;
+      std::vector<std::string> args{tool.string(),stage1.string(),kernel.string(),iso.string()};
       for (unsigned i=0;i<dirs;i++) {
         args.emplace_back("--dir");
         args.push_back("Dir"+std::to_string(i));
@@ -230,15 +237,42 @@ static int TestDVDLoaderBoundary(char **argv)
             "MakeISO accepted an overlapping DVD extent");
     }
 
-    auto valid=FileRead(dir/"shift-0"/"boundary.iso");
+    // A long file needs matching HDV1 markers on the loader and kernel.
+    const auto valid=FileRead(dir/"shift-0"/"boundary.iso");
     const auto patch=patch_offset(valid);
-    for (unsigned invalid=0;invalid<2;invalid++) {
+    const auto start=ReadLE(valid,patch,4)*DVD_BLK_SIZE;
+    auto old=FileRead(loader);
+    const auto mark=patch-ISO_LOADER_LBA*DVD_BLK_SIZE+16;
+    Check(ReadLE(old,mark,4)==BOOT_DVD_HIGH_MARK,"Missing high DVD capability");
+    WriteLE(old,mark,0,4);
+    const auto legacy=dir/"legacy-loader.bin";
+    WriteDVDImage(legacy,old);
+    Check(!build(padded,dir/"legacy.iso",29,legacy),"Legacy loader rejected low kernel");
+    kernel.resize(BOOT_DVD_HIGH_OFFSET+16);
+    WriteLE(kernel,offsetof(CBinFile,file_size),kernel.size(),8);
+    WriteLE(kernel,offsetof(CBinFile,patch_table_offset),kernel.size()-8,8);
+    WriteDVDImage(oversized,kernel);
+    Check(build(oversized,rejected,29)==1 && !fs::exists(rejected),
+          "Unmarked high DVD kernel passed");
+    WriteLE(kernel,offsetof(CKernel,boot_patch_table_base),BOOT_DVD_HIGH_MARK,4);
+    WriteDVDImage(oversized,kernel);
+    Check(build(oversized,rejected,29,legacy)==1 && !fs::exists(rejected),
+          "Legacy loader accepted high kernel");
+    for (std::string_view invalid:{"bad-count","bad-shift","bad-marker","high-shift",
+                                  "bad-high-org","short-high"}) {
       auto disc=valid;
       constexpr uint64_t sentinel=0x123456789ABCDEF0ULL;
       WriteLE(disc,(ISO_LOADER_LBA+1)*DVD_BLK_SIZE-8,sentinel,8);
-      if (!invalid) WriteLE(disc,patch+4,sectors+1,2);
-      else WriteLE(disc,patch+6,4,2);
-      const auto capture=dir/(invalid?"bad-shift":"bad-count");
+      if (invalid=="bad-count") WriteLE(disc,patch+4,sectors+1,2);
+      else if (invalid=="bad-shift") WriteLE(disc,patch+6,4,2);
+      else {
+        WriteLE(disc,patch+4,first_high,2);
+        std::copy_n(kernel.begin(),BLK_SIZE,disc.begin()+start);
+        if (invalid=="bad-marker") WriteLE(disc,start+offsetof(CKernel,boot_patch_table_base),0,4);
+        if (invalid=="high-shift") WriteLE(disc,patch+6,1,2);
+        if (invalid=="bad-high-org") WriteLE(disc,start+offsetof(CBinFile,org),0,8);
+      }
+      const auto capture=dir/invalid;
       fs::create_directories(capture);
       const auto iso=capture/"boundary.iso";
       WriteDVDImage(iso,disc);
@@ -259,7 +293,7 @@ static int TestDVDLoaderBoundary(char **argv)
             "DVD loader did not relocate the full boot sector");
       vm.Quit();
     }
-    std::cout<<"DVD boundary: oversized reads and invalid shifts rejected\n";
+    std::cout<<"DVD boundary: rejected invalid extents, markers, shifts and truncated high data\n";
     return 0;
   } catch (const std::exception &error) {
     std::cerr<<error.what()<<"\nEvidence "<<dir<<'\n';

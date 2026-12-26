@@ -16,6 +16,7 @@ NATIVE_KCFG_HEADERS += Kernel/BlkDev/DskAddDev.UHPP Kernel/KCfgMembers.inc
 $(NATIVE_KERNEL_IMAGE_CPP) $(NATIVE_KERNEL_IMAGE_TEST) $(RAW_KERNEL_TEST): $(NATIVE_KCFG_HEADERS)
 $(NATIVE_KERNEL_IMAGE_ISO): $(NATIVE_KCFG) Linux/Fixtures/NativeKernelConfigProbe.HC Demo/AcctExample/TOS/TOSCfg.HC
 $(NATIVE_KERNEL_IMAGE_ISO): Linux/Fixtures/KernelProjectRAMCfg.HC Linux/Fixtures/NativeDistroProbe.HC Linux/Fixtures/ConfigPorts.HC
+$(NATIVE_KERNEL_IMAGE_ISO): $(BUILD)/Kernel/DbgDistro.BIN
 
 $(NATIVE_KERNEL_IMAGE_CPP): $(BUILD)/Compiler/Native/%.UCPP.o: Compiler/Native/%.UCPP Compiler/Native/NativeKernelImage.UHPP Compiler/Native/NativeLink.UHPP $(KERNEL_A_HEADERS)
 	mkdir -p $(@D)
@@ -37,6 +38,7 @@ $(NATIVE_KERNEL_IMAGE_ISO): $(LOADER) $(TEST_KERNEL) $(KERNEL) $(ISO_TOOL) $(STA
 		--dir Account --file $(NATIVE_KCFG) --file Linux/Fixtures/NativeKernelConfigProbe.HC \
 		--file Linux/Fixtures/KernelProjectRAMCfg.HC --file Linux/Fixtures/NativeDistroProbe.HC \
 		--file Linux/Fixtures/ConfigPorts.HC \
+		--compress-at DbgDistro.BIN.Z $(BUILD)/Kernel/DbgDistro.BIN \
 		--file Demo/AcctExample/TOS/TOSCfg.HC \
 		--file $(NATIVE_KERNEL_IMAGE_OBJECT) --file Compiler/Native/NativeKernelImage.bindings \
 		--file-at KernelImageCpp.o $(word 1,$(NATIVE_KERNEL_IMAGE_CPP)) \
@@ -45,14 +47,16 @@ $(NATIVE_KERNEL_IMAGE_ISO): $(LOADER) $(TEST_KERNEL) $(KERNEL) $(ISO_TOOL) $(STA
 		--file $(NATIVE_KERNEL_ELF) --file-at ExpectedKernel.BIN.C $(KERNEL) \
 		$(NATIVE_LINK_TEST_MEDIA)
 
-$(NATIVE_KERNEL_IMAGE_TEST): Linux/TestNativeKernelImage.cpp Compiler/Native/NativeKernelImage.UCPP Compiler/Native/NativeKernelImage.UHPP Compiler/Native/NativeLink.UHPP Linux/BootMedia.hpp $(KERNEL_A_HEADERS)
+$(NATIVE_KERNEL_IMAGE_TEST): Linux/TestNativeKernelImage.cpp $(HOST_BOOT)/NativeKernelImage.o Compiler/Native/NativeKernelImage.UHPP Compiler/Native/NativeLink.UHPP Linux/BootMedia.hpp $(KERNEL_A_HEADERS)
 	mkdir -p $(@D)
-	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ -x c++ Linux/TestNativeKernelImage.cpp Compiler/Native/NativeKernelImage.UCPP
+	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ Linux/TestNativeKernelImage.cpp $(HOST_BOOT)/NativeKernelImage.o
 
 .PHONY: test-native-kernel-image
 test-native-kernel-image: $(NATIVE_KERNEL_IMAGE_ISO) $(BOOT_TEST) $(NATIVE_KERNEL_IMAGE_TEST)
 	$(NATIVE_KERNEL_IMAGE_TEST) $(NATIVE_KERNEL_ELF) $(KERNEL)
 	$(BOOT_TEST) --native-kernel-image "$(QEMU)" $< $(BUILD)/native-kernel-image
+	$(BOOT_TEST) --debug-embedded "$(QEMU)" $(BUILD)/native-kernel-image/Debug.ISO.C $(BUILD)/native-kernel-image/debug-redsea
+	$(BOOT_TEST) --debug-embedded "$(QEMU)" $(BUILD)/native-kernel-image/Debug.ISO $(BUILD)/native-kernel-image/debug-iso9660
 	$(BOOT_TEST) --boot-ram-drives "$(QEMU)" $(BUILD)/native-kernel-image/Drives.ISO.C $(BUILD)/native-kernel-image/drives
 
 test: test-native-kernel-image

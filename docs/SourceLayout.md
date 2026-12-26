@@ -580,6 +580,10 @@ probe checks both exported addresses against the running image and its
 serialized patch table. The host packer keeps the boundary export relative
 so HolyC AOT modules can reference it. `Demo/AcctExample/TOS/TOSCfg.HC`
 uses the end label to choose space for the debug distribution image.
+The native [debug DVD](KernelConfiguration.md#embed-a-debug-distribution)
+keeps the file offsets from `KMain.HC` and loads a second extent at
+16 MiB. `Adam/Opt/Boot/BootDVD.asm::BDVD_READ_HIGH` implements the
+extra read for an image marked `HDV1`.
 `Compiler/AsmInit.UCPP` also supplies `Kernel/KernelA.HH`'s
 `STD_DISTRO_DVD_CFG` for `Demo/AcctExample/TOS/TOSDistro.HC`.
 

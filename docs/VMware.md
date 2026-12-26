@@ -17,6 +17,18 @@ it in Workstation. Use `make vmware` to create just the files. You can
 also open the VMX file from Workstation. The live VM has no writable
 hard disk. Power it off before rebuilding its ISO.
 
+### Start the supplemental debugger
+
+```sh
+make -j4 debug-distro build/Linux/VMware
+build/Linux/VMware dvd build/debug-distro.iso VMs/Debug-DVD
+```
+
+Open `VMs/Debug-DVD/Boot.vmx`. The debugger stops inside `Panic` on
+purpose. Wait for `!!! Welcome to the Debug Distro !!!`, type `6*7;` at
+`A:/>`, then use `G;` to resume. The [debug DVD](Boot.md#supplemental-debug-startup)
+keeps the compiler and startup files on the embedded RAM drive.
+
 ### Choose the IDE port
 
 The DVD defaults to secondary master (`1:0`). Set `VMWARE_DVD_IDE` to
