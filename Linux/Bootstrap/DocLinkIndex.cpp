@@ -1,6 +1,7 @@
 #include "AssemblyEntry.hpp"
 #include "DocLinkConstants.hpp"
 #include "RandomEntry.hpp"
+#include "RedSeaMedia.hpp"
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
@@ -9,6 +10,7 @@
 #include <map>
 #include <regex>
 #include <set>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -628,7 +630,7 @@ try {
   const std::regex external(R"(^(?:public\s+)?_extern\s+\w+\s*$)");
   const std::regex variable(
       R"(^(?:public\s+)?_extern\s+\w+\s+[A-Za-z_]\w*[\t *]+([A-Za-z_]\w*)\s*(?:\[[^\]]*\]\s*)*;)");
-  CNames symbols,native,names,imports,globals,variables,private_types,assembly,macros;
+  CNames symbols,native,names,imports,globals,variables,private_types,assembly,macros,programs;
   CGuestCalls guests,forwarders;
   CDocConstants constants;
   CDefinitions definitions,private_records;
@@ -678,24 +680,27 @@ try {
       }
       continue;
     }
-    if (!path.ends_with(".HC") && !path.ends_with(".HH"))
+    const bool program=path.starts_with("Demo/") || path.starts_with("Apps/") ||
+                       path.starts_with("Home/Snippets/") || path.starts_with("Home/Supplemental/");
+    const auto source=RedSeaMedia::SourceName(path);
+    if (!source.ends_with(".HC") && !source.ends_with(".HH"))
       continue;
-    const auto file=path.starts_with(root) ? "Doc/Source/"+path.substr(root.size()) : path;
-    std::ifstream in(path,std::ios::binary);
-    if (!in)
-      throw std::runtime_error("Could not open "+path);
+    const auto file=path.starts_with(root) ? "Doc/Source/"+path.substr(root.size()) : source;
+    auto bytes=FileRead(path);
+    if (path!=source)
+      bytes=RedSeaMedia::Expand(path,bytes);
+    std::istringstream in(std::string(bytes.begin(),std::find(bytes.begin(),bytes.end(),0)));
     std::string row,pending,help_index;
+    int depth=0;
     const bool help_source=path.starts_with(root) && help_sources.contains(path.substr(root.size()));
     bool block=false,continued=false,record=false;
-    const bool header=path.ends_with(".HH");
+    const bool header=source.ends_with(".HH");
     const bool installed_hc=!header && !destination(file).starts_with("Doc/Source/");
     for (unsigned line=1;std::getline(in,row);line++) {
-      const auto nul=row.find('\0');
-      if (nul!=row.npos)
-        row.resize(nul);
-      const bool newline=row.ends_with('(') && nul==row.npos && !in.eof();
-      StripComments(row,block);
-      if (installed_hc)
+      const bool newline=(row.ends_with('(') || row.ends_with("(\r")) && !in.eof();
+      const bool top=depth==0;
+      depth+=StripComments(row,block);
+      if (installed_hc && !program)
         DefineCall(variables,file,line,row,continued,false);
       constexpr std::string_view directive="#help_index \"";
       constexpr std::string_view help_file="#help_file \"::/Doc/";
@@ -725,6 +730,18 @@ try {
                 <<".Z\t"<<line+1<<'\n';
       }
       std::smatch match;
+      if (program) {
+        DefineCall(programs,file,line,row,continued,false);
+        // The program may never have been loaded. Only offer definitions
+        // outside functions. Do not select between unrelated DrawIt routines.
+        if (top && std::regex_search(row,match,routine)) {
+          if (!match[1].matched && !row.starts_with("return "))
+            AddSymbol(programs,match[2].str(),file,
+                      line+(newline && size_t(match.length())==row.size()),0);
+        } else if (top && std::regex_search(row,match,named))
+          AddSymbol(programs,match[1].str(),file,line,0);
+        continue;
+      }
       // Some KernelB.HH array declarations start on the next line after
       // _extern. Link the HolyC name to the line with the declarator.
       if (header && (!pending.empty() || row.find("_extern")!=row.npos)) {
@@ -764,8 +781,6 @@ try {
         const unsigned location=line+(function && newline && size_t(match.length())==row.size());
         AddSymbol(symbols,match[function ? 2 : 1].str(),file,location,rank);
       }
-      if (nul!=row.npos)
-        break;
     }
   }
 
@@ -869,6 +884,8 @@ try {
   // existing HolyC definitions such as PUSH_C_REGS ahead of NASM names.
   symbols.merge(macros);
   LoadAnchors(argv[2],root,symbols);
+  // Keep every kernel, compiler and Adam entry ahead of optional code.
+  symbols.merge(programs);
   // Resolve native definitions first. A HolyC project copy only changes
   // where the editor opens a link that still points to the original source.
   if (projects!=argv+argc)

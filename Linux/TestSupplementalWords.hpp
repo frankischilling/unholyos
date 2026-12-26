@@ -19,4 +19,23 @@ static void VerifySupplementalWords(CCharacterGraphicsTest &test)
   test.wait_text("Word masks 3F DONE");
   test.snapshot("word-masks");
   std::cout<<"GodInit preserved 702 HappyWords entries after a failed search\n";
+
+  test.vm.ResetDeadline(150s);
+  if (test.reference) {
+    const auto source=fs::absolute("Home/Supplemental/Sup1Words/GodDict.HC");
+    test.upload(source,true,false,true);
+    test.enter_setup(R"(U8 *dict_file="B:/Sup1/Sup1Words/GodDict.HC.Z";)");
+    test.cmd("I64 dwrote=FileWrite(dict_file,cgprobe,"+
+             std::to_string(fs::file_size(source))+");Free(cgprobe);");
+    test.cmd(R"("        Dictionary save %d DONE\n",!!dwrote;)");
+    test.wait_text("Dictionary save 1 DONE");
+    test.upload("Home/Snippets/RunGodDict.HC",true,true,true);
+  } else {
+    test.enter_setup("U8 *dict_file=NULL;");
+    test.enter_setup(R"(ExeFile("::/Home/Snippets/RunGodDict.HC");)");
+  }
+  test.upload("Linux/Fixtures/GodDictProbe.HC",true,true,true);
+  test.wait_text("Dictionary aliases F DONE");
+  test.wait_text("Dictionary words BAD8B1C4DED5BE8B DONE");
+  std::cout<<"GodDict matched 2048 lookups and restored the prior name after exit and throw\n";
 }

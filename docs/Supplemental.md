@@ -24,6 +24,22 @@ It checks all 702 words in order, tries invalid flags and a missing
 drive, then reloads the list and restores the startup vocabulary.
 The stock comparison uses the same file in a temporary RAM disk account.
 
+To run `Sup1Words/GodDict.HC`, type these commands at the HolyC prompt.
+
+```c
+ExeFile("~/Snippets/RunGodDict.HC");
+RunGodDict;
+```
+
+Each key prints a dictionary word. Esc or Shift-Esc exits. Line 13 of
+the original program calls the word bitmap `chars_bmp_word`. Both the
+V5.03 DVD and `Kernel/StrA.HC` use `char_bmp_word`. The launcher adds
+the older spelling while `ExeFile2` runs the unmodified program and
+removes it on exit or exception. A previous definition becomes visible
+again. The words test checks both exit paths and hashes the strings,
+including terminators, at 2,048 fixed offsets. The VMware document
+probe runs the same check with the stock and UnholyOS dictionaries.
+
 The 346 files are checked into their original disc directories under
 `Home/Supplemental/` in the source tree.
 The 282 original `.Z` archives are stored expanded so their HolyC and

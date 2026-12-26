@@ -48,7 +48,7 @@ DISTRO_ARGS += $(DISTRO_HEADER_ARGS)
 include Linux/MakeSupplemental.mk
 DISTRO_MEDIA += $(SUPPLEMENTAL_FILES) Linux/MakeSupplemental.mk Linux/SupplementalFiles.mk Linux/MakeDemoAssets.mk
 DISTRO_ARGS += $(SUPPLEMENTAL_ARGS)
-SNIPPET_TOOLS := Cal CdAlias ClearAlias DelAlias DeskLinks EdAlias FindSrc HexHead LsAlias RecentNotes ScratchForm
+SNIPPET_TOOLS := Cal CdAlias ClearAlias DelAlias DeskLinks EdAlias FindSrc HexHead LsAlias RecentNotes RunGodDict ScratchForm
 HOME_SNIPPETS := $(addprefix Home/Snippets/,README.DD Paste.DD Stretch.HC Mac.HC PhotoBooth.HC \
   $(foreach tool,$(SNIPPET_TOOLS),$(tool).HC $(tool).DD) \
   CompilerExamples/README.DD CompilerExamples/DefaultArgument.HC \
@@ -185,6 +185,10 @@ DISTRO_MEDIA += $(DSK_PRT_HC) $(DSK_CHK_HC)
 DISTRO_ARGS += --file-at $(DSK_PRT_HC) "$(ADAM_STARTUP_ROOT)$(DSK_PRT_HC)" \
 	--file-at $(DSK_CHK_HC) "$(ADAM_STARTUP_ROOT)$(DSK_CHK_HC)"
 include Apps/MakeApps.mk
+# Use the same source or archive that goes onto the DVD.
+DOC_LINK_PROGRAMS := $(sort $(filter %.HC %.HH %.HC.Z %.HH.Z,\
+  $(filter Apps/% Demo/% Home/Snippets/% Home/Supplemental/%,$(DISTRO_MEDIA))))
+$(DOC_LINK_INDEXES): $(DOC_LINK_PROGRAMS)
 include Linux/MakeOriginalStartup.mk
 
 HOME_DEFAULT_TOOLS_ISO := $(BUILD)/home-default-tools.iso

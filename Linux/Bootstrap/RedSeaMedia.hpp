@@ -91,7 +91,7 @@ static void RedSeaFiles(const Bytes &image,uint64_t clus,
   }
 }
 
-static CFiles ReadRedSea(const Bytes &image,CTree tree)
+inline CFiles ReadRedSea(const Bytes &image,CTree tree)
 {
   constexpr size_t boot=22*2048;
   Require(image.size()>=boot+512 && image[boot+3]==0x88 &&

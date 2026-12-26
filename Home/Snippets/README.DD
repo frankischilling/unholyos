@@ -28,6 +28,7 @@ $LK,"FindSrc",A="FI:::/Home/Snippets/FindSrc.DD"$ searches source code by langua
 $LK,"HexHead",A="FI:::/Home/Snippets/HexHead.DD"$ previews the start of a small file.
 $LK,"PlotCSV",A="FI:::/Home/Snippets/PlotCSV/README.DD"$ draws a chart from a single column.
 $LK,"RecentNotes",A="FI:::/Home/Snippets/RecentNotes.DD"$ links to recently modified notes.
+$LK,"RunGodDict",A="FI:::/Home/Snippets/RunGodDict.DD"$ prints dictionary words from the first supplemental disc.
 $LK,"ScratchForm",A="FI:::/Home/Snippets/ScratchForm.DD"$ prepares a linked project entry.
 
 $FG,5$Display and webcam$FG$

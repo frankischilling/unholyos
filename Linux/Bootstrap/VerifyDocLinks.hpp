@@ -200,6 +200,29 @@ static void VerifyDocLinks(const CFiles &dvd)
     Require(path,"Missing source for "+name);
     return std::string(path,std::string_view(path).find('\n'));
   };
+  for (const auto &[name,path]:std::map<std::string,std::string>{
+      {"TimeFileRead","Apps/TimeClock/TimeClk.HC,15"},
+      {"Budget","Apps/Budget/BgtMain.HC,170"},
+      {"VocabQuiz","Apps/Vocabulary/VocabQuiz.HC,17"},
+      {"PSMR_FLAT","Apps/Psalmody/PsalmodyMain.HC,1"},
+      {"OnceDemo","Demo/OnceDemo.HC,1"},
+      {"CompileDemo","Demo/CompileDemo.HC,3"},
+      {"WordSearch","Demo/WordSearch.HC,144"},
+      {"TOS_CFG","Demo/AcctExample/TOS/TOSCfg.HC,54"},
+      {"ST_FAMLY_PHOTOS","Demo/AcctExample/TOS/TOSExt.HC,274"},
+      {"FindSrc","Home/Snippets/FindSrc.HC,4"},
+      {"RunGodDict","Home/Snippets/RunGodDict.HC,2"},
+      {"ACDWord","Home/Supplemental/Sup1Words/GodDict.HC,1"},
+      {"GodDict","Home/Supplemental/Sup1Words/GodDict.HC,19"},
+      {"BinRep","Home/Supplemental/Sup1Utils/BinRep.HC,28"},
+      {"Rezip","Home/Supplemental/Sup1CodeScraps/Rezip.HC,179"},
+      {"DbgFunFind","Home/Supplemental/Sup1CodeScraps/DocIDE.HC,24"},
+      {"Mem2MegFree","Home/Supplemental/Sup1CodeScraps/Mem/Mem2Meg.HC,158"}})
+    Require(destination(name)==path,"Wrong program source for "+name);
+  Require(!lookup("DrawIt") && !lookup("Main") && !lookup("Init"),
+          "Ambiguous program name acquired a source link");
+  Require(destination("FileWrite").starts_with("Kernel/BlkDev/DskFile.UCPP,"),
+          "A supplemental definition replaced FileWrite");
   for (const auto &[name,site]:assembly_links.sites)
     Require(destination(name)==site.file+","+std::to_string(site.line),
             "Wrong assembly site for "+name);

@@ -64,6 +64,18 @@ static void VerifyCoreLanguageDemos(CCharacterGraphicsTest &test)
     return test.visible(test.wait_text_at_column("Language done 42",1));
   };
 
+  run("CompileDemo");
+  done();
+  const auto compiled=test.save_diagnostic("compile-demo.dd");
+  constexpr auto results=
+      "Compile \"2+Cos(\xE3)\"\nres=   1.0000\n"
+      "Compile \"1;2+4\"\nres=   1.0000\nres=   6.0000\n"
+      "Compile \"glbl=1;glbl*2;glbl/3;Sin(glbl)\"\n"
+      "res=   1.0000\nres=   2.0000\nres=   0.3333\nres=   0.8415\n"
+      "0\n1\n2\n3\n4\n5\n6\n7\n8\n9\nLanguage done 42\n";
+  Check(compiled.find(results)!=std::string::npos,("CompileDemo output differs\n"+compiled).c_str());
+  std::cout<<"CompileDemo evaluated seven expressions and ran the ExePrint loop\n";
+
   run("DateTime");
   const auto date=done();
   const std::regex date_line(R"([A-Z][a-z]{2} [0-9]{2}/[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2})");

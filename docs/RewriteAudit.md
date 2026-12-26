@@ -26,6 +26,25 @@ build and runtime evidence.
 
 The missing paths include 5 HolyC source or declaration files and 17 other files. Each is listed below.
 
+## Applications and demos
+
+The DVD carries all 73 files under `Apps` and 224 under `Demo`.
+[ProgramFiles.LST](../Linux/Fixtures/ProgramFiles.LST) gives each path,
+the original source of its bytes and a 64-bit FNV-1a checksum of the
+expanded file. Of these, 247 match Terry A. Davis's pinned Git tree.
+The other 50 match his V5.03 DVD. The check includes attachments after
+the first zero byte. `make test-supplemental-media` reads the installed
+files from the DVD and checks the hard disk copy.
+
+For a byte comparison, set `TEMPLEOS_REFERENCE_DIR` to an extraction
+of the pinned Git archive without line ending conversion. Set
+`TEMPLEOS_REFERENCE_ISO` to the unmodified V5.03 DVD and run
+`make test-program-originals`. A match establishes the contents of the
+media. Runtime tests cover individual programs. For example,
+`make test-core-language-demos` loads the original `Demo/CompileDemo.HC`,
+checks seven expression results and reads all ten iterations of the
+loop that `ExePrint` compiled.
+
 ## DolDoc
 
 ### Runtime files
@@ -111,6 +130,15 @@ number. UnholyOS first checks the installed index for a translation
 when the live link is empty. A missing index on a small boot image
 leaves the document unchanged. [DocLiveLinksProbe.HC](../Linux/Fixtures/DocLiveLinksProbe.HC)
 checks both empty and null links, the bail result and an unknown name.
+
+For an unknown name, the index can open a unique definition in an
+installed app, demo, snippet or supplemental program before it runs.
+The indexer reads compressed programs from their archives. It keeps
+kernel, compiler and Adam definitions ahead of optional code, including
+the second `FileWrite` in `Sup1CodeScraps/Rezip.HC`. A live name with
+no source cannot borrow a body from another program. The guest help
+test opens `MN:CompileDemo` and `MN:BinRep` and checks the live-name
+case with a local definition of `CompileDemo`.
 
 [LaunchPathProbe.HC](../Linux/Fixtures/LaunchPathProbe.HC) checks the
 order of path errors in Terry A. Davis's `Adam/DolDoc/DocPopUp.HC` and

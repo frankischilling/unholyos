@@ -186,6 +186,8 @@ static const Bytes &FindFile(const CFiles &files,const std::string &name)
   return it->second;
 }
 
+#include "VerifyPrograms.hpp"
+
 static void VerifyDistribution(const CFiles &dvd)
 {
   Require(!dvd.empty(),"Empty distribution DVD");
@@ -237,6 +239,7 @@ static void VerifyBootDisk(const CFiles &dvd,const CFiles &disk,
                            const fs::path &kernel,const fs::path &map)
 {
   VerifyDistribution(dvd);
+  VerifyPrograms(dvd);
   // A text-only comparison misses damage after the DolDoc NUL separator.
   for (const std::string name:{"Demo/AcctExample/PersonalMenu.DD.Z",
                                "Demo/AcctExample/TOS/TOSTheme.HC.Z","Doc/Hash.DD.Z"}) {
@@ -338,6 +341,7 @@ int main(int argc,char **argv)
   try {
     Require(argc>=4,"Usage: SupplementalMedia extract ISO destination\n"
                      "       SupplementalMedia verify-originals directory --file-at path source ...\n"
+                     "       SupplementalMedia verify-programs ISO reference-directory stock-ISO\n"
                      "       SupplementalMedia verify-iso ISO --file-at path source ...\n"
                      "       SupplementalMedia verify-fat disk partition --file-at path source ...\n"
                      "       SupplementalMedia verify-probes ISO probe-ISO fixture ...\n"
@@ -352,6 +356,11 @@ int main(int argc,char **argv)
     const auto image=FileRead(argv[2]);
     if (mode=="extract" && argc==4)
       Extract(ReadRedSea(image,CTree::SupplementalDisc),argv[3]);
+    else if (mode=="verify-programs" && argc==5) {
+      Require(*argv[3] && *argv[4],"Set TEMPLEOS_REFERENCE_DIR and TEMPLEOS_REFERENCE_ISO");
+      const auto stock=ReadRedSea(FileRead(argv[4]),CTree::Distribution);
+      VerifyPrograms(ReadRedSea(image,CTree::Distribution),argv[3],&stock);
+    }
     else if (mode=="verify-iso")
       Verify(ReadRedSea(image,CTree::InstalledSupplementals),argc-3,argv+3);
     else if (mode=="verify-fat" && argc>=5) {

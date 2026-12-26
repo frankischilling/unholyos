@@ -186,6 +186,22 @@ static bool DocExportAdapter(const CHashSrcSym &sym)
   return same;
 }
 
+static char *DocManualSource(const char *name,const char *file,const CHash *entry)
+{
+  auto *link=doc_imports.DocLinkSymbol(name,file);
+  // A live symbol with an empty or missing source still belongs to the
+  // current task. An unrelated program on the DVD cannot supply its body.
+  auto starts=[link](const auto &prefix) {
+    return !StrNCmpCpp(link,prefix,sizeof(prefix)-1);
+  };
+  if (entry && link && (starts("FL:::/Apps/") || starts("FL:::/Demo/") ||
+                        starts("FL:::/Home/Snippets/") || starts("FL:::/Home/Supplemental/"))) {
+    Free(link);
+    return nullptr;
+  }
+  return link;
+}
+
 extern "C" int64_t EdLinkCvtCpp(const char *link_st, char **_filename,
                                char **_needle_str, int64_t *_num,
                                int64_t edf_dof_flags)
@@ -230,7 +246,7 @@ static int64_t EdLinkCvtChecked(const char *link_st,char **_filename,char **_nee
                                     edf_dof_flags,edit_name,error) : -1;
         if (!error && doc_imports.DocLinkSymbol &&
             (res<=LK_FILE_LINE || (res>=LK_PLAIN && res<=LK_PLAIN_LINE)))
-          if (auto *original=doc_imports.DocLinkSymbol(filename2,adapter?nullptr:filename)) {
+          if (auto *original=DocManualSource(filename2,adapter?nullptr:filename,entry)) {
             Free(filename);
             Free(needle_str);
             if (edit_name) {

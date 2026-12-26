@@ -205,6 +205,12 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.wait_text("Data Types/Circular Queue");
   test.snapshot("doldoc-source-topic");
   test.key("shift-esc");
+  test.enter_setup(R"(Ed("MN:CompileDemo");)");
+  test.wait_text("F64 CompileDemo(U8 *st)");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("MN:BinRep");)");
+  test.wait_text("public Bool BinRep(U8 *filename)");
+  test.key("shift-esc");
   test.enter_setup(R"(Ed("MN:ST_LINK_TYPES");)");
   test.wait_text("DefineLstLoadCpp(\"ST_LINK_TYPES\"");
   test.key("shift-esc");
@@ -309,6 +315,23 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:ACDDefsPutHC","Adam/AutoComplete/ACFill.asm");
   verify_source("MN:AutoCompleteHC","Adam/AutoComplete/ACTask.asm");
   verify_source("MN:MakeAll","Adam/Opt/Boot/BootHDIns.HC");
+  verify_source("MN:TimeFileRead","Apps/TimeClock/TimeClk.HC");
+  verify_source("MN:Budget","Apps/Budget/BgtMain.HC.Z");
+  verify_source("MN:VocabQuiz","Apps/Vocabulary/VocabQuiz.HC");
+  verify_source("MN:PSMR_FLAT","Apps/Psalmody/PsalmodyMain.HC.Z");
+  verify_source("MN:CompileDemo","Demo/CompileDemo.HC");
+  verify_source("MN:WordSearch","Demo/WordSearch.HC");
+  verify_source("MN:OnceDemo","Demo/OnceDemo.HC");
+  verify_source("MN:TOS_CFG","Demo/AcctExample/TOS/TOSCfg.HC.Z");
+  verify_source("MN:ST_FAMLY_PHOTOS","Demo/AcctExample/TOS/TOSExt.HC.Z");
+  verify_source("MN:FindSrc","Home/Snippets/FindSrc.HC");
+  verify_source("MN:RunGodDict","Home/Snippets/RunGodDict.HC");
+  verify_source("MN:ACDWord","Home/Supplemental/Sup1Words/GodDict.HC.Z");
+  verify_source("MN:GodDict","Home/Supplemental/Sup1Words/GodDict.HC.Z");
+  verify_source("MN:BinRep","Home/Supplemental/Sup1Utils/BinRep.HC.Z");
+  verify_source("MN:Rezip","Home/Supplemental/Sup1CodeScraps/Rezip.HC.Z");
+  verify_source("MN:DbgFunFind","Home/Supplemental/Sup1CodeScraps/DocIDE.HC.Z");
+  verify_source("MN:Mem2MegFree","Home/Supplemental/Sup1CodeScraps/Mem/Mem2Meg.HC.Z");
   verify_source("MN:BootDVDIns","Adam/Opt/Boot/BootDVDIns.HC");
   verify_source("MN:BootRAM","Adam/Opt/Boot/BootRAM.HC");
   verify_source("MN:BHD_CODE","Adam/Opt/Boot/BootHD.HC");
@@ -1404,6 +1427,13 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.cmd(R"("Nested definition %s %d\n",link_word,link_num;)");
   test.wait_text("Nested definition word 3");
   test.cmd("Free(link_word);");
+  test.cmd("U0 CompileDemo() {}");
+  test.cmd(R"(link_sym=HashFind("CompileDemo",Fs->hash_table,HTT_FUN);)");
+  test.cmd(R"(saved_link=link_sym->src_link;link_sym->src_link=NULL;)");
+  test.cmd(R"(EdLinkCvt("MN:CompileDemo",&link_word,,&link_num,EDF_BAIL);)");
+  test.cmd(R"(link_sym->src_link=saved_link;)");
+  test.cmd(R"("Live demo %d DONE\n",!link_word;Free(link_word);)");
+  test.wait_text("Live demo 1 DONE");
   // Temporarily clear each live source link to exercise the DVD index.
   test.cmd(R"(U8 *guest_path;I64 guest_row;)");
   auto fallback=[&](std::string name,std::string callee) {
