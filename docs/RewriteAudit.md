@@ -1,14 +1,14 @@
 # Rewrite audit
 
-Compared all tracked files in [pinned TempleOS](https://github.com/cia-foundation/TempleOS/tree/c26482bb6ad3f80106d28504ec5db3c6a360732c)
-with the UnholyOS tree for this revision of the audit.
-The comparison uses case-sensitive paths from `git ls-tree -r --name-only`.
+Run `make test-reference-files` with the two reference paths described
+below. The check walks a clean extraction of the [pinned TempleOS tree](https://github.com/cia-foundation/TempleOS/tree/c26482bb6ad3f80106d28504ec5db3c6a360732c)
+and compares case-sensitive paths with the UnholyOS source tree.
 For `.HC` and `.HH`, an exact path or a same-directory, same-basename
 `.UCPP`, `.UHPP`, `.asm`, or `.mk` counts as a correspondence. Other files
 require the exact tracked path. See [Booting from DVD](Boot.md) for
 build and runtime evidence.
 
-| Reference area | Reference files | Corresponding paths | Missing paths |
+| Reference area | Reference files | Corresponding paths | Other paths |
 | --- | ---: | ---: | ---: |
 | Root files | 10 | 9 | 1 |
 | `0000Boot` | 1 | 0 | 1 |
@@ -20,11 +20,40 @@ build and runtime evidence.
 | `Demo` | 224 | 224 | 0 |
 | `Doc` | 97 | 97 | 0 |
 | `Misc` | 18 | 18 | 0 |
-| `Downloads` | 5 | 1 | 4 |
+| `Downloads` | 5 | 2 | 3 |
 | `Linux` | 7 | 1 | 6 |
-| **Total** | **686** | **664** | **22** |
+| **Total** | **686** | **665** | **21** |
 
-The missing paths include 5 HolyC source or declaration files and 17 other files. Each is listed below.
+The [other paths](#other-reference-paths) include five older HolyC
+implementations. A path match alone says nothing about how much of a
+function the guest implements.
+
+## Distribution files
+
+Set `TEMPLEOS_REFERENCE_DIR` to a clean extraction of revision
+`c26482bb6ad3f80106d28504ec5db3c6a360732c` with the original line
+endings. Set `TEMPLEOS_REFERENCE_ISO` to Terry A. Davis's TempleOS V5.03
+DVD. The image used for this audit has SHA-256
+`5d0fc944e5d89c155c0fc17c148646715bc1db6fa5750c0b913772cfec19ba26`.
+
+[VerifyReferenceFiles.hpp](../Linux/Bootstrap/VerifyReferenceFiles.hpp)
+compares the 686 Git paths and 652 DVD paths with the built RedSea DVD.
+It expands compressed files and checks every byte, including attachments
+after the DolDoc text. Of 687 distinct paths, 617 match the Git copy and
+55 match the DVD copy. These counts include 83 originals under
+`Doc/Source`, including the original startup menu. Where both originals
+match, the check counts the file once under Git.
+
+The three edited documents retain the reference bytes around the changes
+described below. The build generates the two binaries and two maps. Eight
+files belong to the host distribution, including the top-level
+`ReadMe.TXT` and the seven files in `Linux`.
+
+The DVD and FAT32 disk include all six V5.03 downloads. The source tree
+has five of them. The DVD also has
+`Downloads/TemplarLetters/TSheikhs/171207SerialPort.DD.Z`. The
+[host tools](TOSZ.md) explain how the build keeps the original
+downloads separate from the programs it runs.
 
 ## Applications and demos
 
@@ -240,16 +269,23 @@ search, selection, replacement and filtering.
 ### Documents and menus
 
 All 113 reference `.DD` files have the original tracked path.
-Of these, 110 have identical Git blobs. [Doc/Boot.DD](../Doc/Boot.DD),
-[Doc/FileUtils.DD](../Doc/FileUtils.DD) and [PersonalMenu.DD](../PersonalMenu.DD)
-differ. Terry A. Davis's
+Of these, 109 have identical Git blobs. [Doc/HelpIndex.DD](../Doc/HelpIndex.DD)
+adds a row of links. [Doc/FileUtils.DD](../Doc/FileUtils.DD) explains
+source line counting. [Doc/ChgLog.DD](../Doc/ChgLog.DD) directs a historical
+link to the archived 5.02 source. [PersonalMenu.DD](../PersonalMenu.DD)
+opens the UnholyOS menu. Terry A. Davis's
 [Doc/EdPullDown.DD](../Doc/EdPullDown.DD) is one of the identical files.
 The distribution includes the restored documents.
 `Adam/DolDoc/MakeDocHelp.UCPP`, `Adam/Ctrls/MakeCtrls.UCPP`, and
 `Adam/God/MakeGod.UCPP` register the original DolDoc, Ctrls and God documents
 as help index headings in Adam's namespace, following the reference startup
-directives. `make test-adam-help` opens the Ctrls and God headings in QEMU;
+directives. `make test-adam-help` opens the Ctrls and God headings in QEMU.
 `make test-doldoc-help` follows the DolDoc link to the original overview.
+
+[Booting A PC](../Doc/Boot.DD) keeps the original article and its diagram.
+The DolDoc test checks all 21 links, including two to `StartOS.HC` that
+use the displayed file name. [About UnholyOS](../Doc/AboutUnHolyOS.DD) links to both that
+article and the [UnholyOS DVD guide](../Doc/UnholyBoot.DD).
 
 <details>
 <summary>DolDoc documents with tracked paths (113)</summary>
@@ -372,7 +408,7 @@ PersonalNotes.DD
 
 </details>
 
-## Missing reference paths
+## Other reference paths
 
 The list includes original build inputs, generated artifacts and host
 utilities. The native build generates `0000Boot/0000Kernel.BIN.C`,
@@ -380,6 +416,11 @@ utilities. The native build generates `0000Boot/0000Kernel.BIN.C`,
 The [original-project build](Boot.md#rebuilding-the-original-holyc-kernel-and-compiler)
 takes `Compiler/Compiler.PRJ` and `Kernel/Kernel.PRJ` from the pinned
 reference checkout.
+
+The DVD archives the five older HolyC files listed here. The reference
+projects select `DskClus`, `KMain`, `DskChk`, `DskPrt` and `ScrnCast`.
+The audit follows those include directives and checks each corresponding
+native source path.
 
 The literal path count below includes Linux commands that now build
 from C++20. [Linux host tools](TOSZ.md) covers `GodPassage`,
@@ -440,13 +481,12 @@ Adam/Gr/GrMV.HC
 </details>
 
 <details>
-<summary>Downloads (4)</summary>
+<summary>Downloads (3)</summary>
 
 ```text
 Downloads/Linux/TOSZ
 Downloads/Linux/gw
 Downloads/Linux/make_tosz
-Downloads/ReadMe.TXT
 ```
 
 </details>

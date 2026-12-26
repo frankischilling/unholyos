@@ -1,5 +1,16 @@
 # Linux host tools
 
+## Files on the DVD
+
+The guest's `Downloads/Linux` directory contains Terry A. Davis's
+V5.03 copies of `TOSZ`, `TOSZ.CPP`, `gw` and `make_tosz`. The build
+copies `gw` from Supplemental 1, which has the same bytes. The other
+three come from [Linux/Fixtures/Downloads/Linux](../Linux/Fixtures/Downloads/Linux).
+The build treats them as files to distribute. It never executes them.
+The commands below use the C++20 tools built from this repository.
+The [distribution check](RewriteAudit.md#distribution-files) compares the
+original downloads with the installed files.
+
 ## Random words and passages
 
 `make host-tools` builds C++20 versions of Terry A. Davis's Linux

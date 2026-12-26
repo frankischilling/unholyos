@@ -23,7 +23,7 @@ $FG,2$mp_cnt;$FG$ gives the number of online processors. $FG,2$CPURep(TRUE);$FG$
 The test machine had 16 GiB installed and about 15.4 GiB free after startup. The BIOS reserves part of memory. See $LK,"MultiCore",A="FI:::/Doc/MultiCore.DD"$ and $LK,"Memory",A="FI:::/Doc/MemOverview.DD"$.
 
 $FG,5$Disk and display$FG$
-The 65 GiB FAT32 C drive keeps files across restarts. The BIOS loader reads the kernel at an absolute disk sector. Rebuild the image before moving the partition. See $LK,"Boot",A="FI:::/Doc/Boot.DD"$ and the host guide in docs/ThinkPad.md.
+The 65 GiB FAT32 C drive keeps files across restarts. The BIOS loader reads the kernel at an absolute disk sector. Rebuild the image before moving the partition. See $LK,"Boot UnholyOS",A="FI:::/Doc/UnholyBoot.DD"$ and the host guide in docs/ThinkPad.md.
 
 The VGA desktop stays at 640x480 with 16 colors. The W541 build has no GPU acceleration, networking, Bluetooth, battery, fingerprint, SD reader or TPM driver.
 

@@ -1,0 +1,24 @@
+$WW,1$$FG,5$$TX+CX,"Booting from DVD"$$FG$
+
+Terry A. Davis describes the TempleOS boot sectors and kernel entry in $LK,"Booting A PC",A="FI:::/Doc/Boot.DD"$.
+
+For the $LK,"ThinkPad W541",A="FI:::/Doc/ThinkPad.DD"$ use the BIOS AHCI disk build. The laptop boots from a 65 GiB FAT32 partition on the SATA SSD. Use DrvRep to find the read-only SATA DVD drive after startup. See docs/ThinkPad.md before building for a shared disk.
+
+UnholyOS boots from a RedSea DVD image on a PC with a BIOS. The BIOS starts the DVD boot sector in 16-bit real mode. The boot sector loads the kernel from the disc. The kernel enters 32-bit protected mode, sets up paging, and enters 64-bit mode.
+
+Build and test the disc on Linux or on Ubuntu under WSL.
+
+$FG,2$make -j2 test$FG$
+
+VMware Workstation is the default.  Boot the DVD or a persistent C drive.
+
+$FG,2$make run
+make run-vmware-hd$FG$
+
+Use make run-qemu for QEMU.  To boot the image directly with 512 MiB of RAM, use
+
+$FG,2$qemu-system-x86_64 -machine pc -cpu qemu64 -m 512 -boot d -cdrom build/unholyos.iso -serial stdio$FG$
+
+The window displays "UnholyOS kernel entered in 64-bit mode." The boot tests also check the BIOS handoff, kernel memory, interrupts, and reads from the boot disc. The test disc runs the original Demo/Print.HC and Demo/SubIntAccess.HC through ExeFile and checks HolyC class layout and initialization.
+
+The source lives in Adam/Opt/Boot and Kernel. The host guide in docs/Boot.md records the build requirements, reference paths, and subsystem status.
