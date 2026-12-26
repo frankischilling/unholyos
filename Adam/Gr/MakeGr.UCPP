@@ -10,6 +10,8 @@
 extern "C" {
 extern const uint8_t gr_lists_source[],gr_init_source[];
 extern const size_t gr_lists_size,gr_init_size;
+extern const uint8_t gr_palette_source[],sprite_bitmap_source[],sprite_edit_source[];
+extern const size_t gr_palette_size,sprite_bitmap_size,sprite_edit_size;
 void GrInit1GuestHC(), GrSetUpTablesGuestHC(), WinZBufFillGuestHC();
 void WinZBufUpdateGuestHC(), GrInit2GuestHC();
 uintptr_t gr_hline_source, gr_vline_source;
@@ -61,7 +63,6 @@ void MeshSaveGuestHC();
 void MeshCleanUpGuestHC();
 void MeshUpdateMenuGuestHC();
 void SpriteMeshEdGuestHC();
-const char *sprite_bitmap_menu;
 void GrInit4GuestHC();
 void PopUpSpriteBitMapGuestHC();
 void GrBitMapEdPrepPersistentDCGuestHC();
@@ -76,7 +77,6 @@ void Sprite2SpriteQueHC(), SpriteQue2SpriteHC(), SpriteEdUpdateHC();
 void SpriteSetOriginHC(), SpriteTransformCircleHC(), SpriteTransformEllipseHC();
 void SpriteTransformRectHC(), SpriteTransformBitMapHC(), SpriteTransformQueHC();
 void SpriteQueSelCntHC(), SpriteQueSelAllHC(), SpriteEdTextHC();
-const char *sprite_edit_menu;
 void GrInit3GuestHC(), PopUpSpriteEdHC(), EdSpriteNewHC(), SpritePtQueNewHC();
 void SpriteCtrlPtsDrawHC(), SpriteCtrlPtsMoveHC(), SpriteSelUnselShiftPtsHC();
 void SpriteEdHC(), SpriteTransformHC();
@@ -229,13 +229,16 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
     } else if (file==graphics_globals) {
       if (!AdamGrGlobals(table,file,retained_code) || !AdamGrBind(table,CurrentTask()->data_heap))
         return file;
+    } else if (file==palette_source) {
+      CAdamSourceVersion colors{gr_palette_source,gr_palette_size,CCF_JUST_LOAD};
+      if (!AdamSourceLoad(file,retained_code,0,&colors) ||
+          (colors.matched && (!GrPaletteInit() ||
+                              !AdamStageKernelSources(table,startup.palette,palette))))
+        return file;
     } else if (!AdamSourceLoad(file,retained_code))
       return file;
     if (file == text_base_source &&
         !AdamStageKernelSources(table, startup.text_base, text_base))
-      return file;
-    if (file == palette_source &&
-        !AdamStageKernelSources(table, startup.palette, palette))
       return file;
   }
   static constexpr CAdamKernelSource contexts[]{{"Mat4x4MulXYZ", 4},
@@ -489,15 +492,16 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
       {"GrBitMapEdAddOutline", 4, GrBitMapEdAddOutlineGuestHC},
       {"GrBitMapEdEtch", 3, GrBitMapEdEtchGuestHC},
       {"SpriteBitMapEd", 9, SpriteBitMapEdGuestHC}};
-  if (!AdamSourceLoad(sprite_bitmap, retained_code) ||
-      !AdamStageSources(table, startup.bitmap_editor, bitmap_editor))
+  CAdamSourceVersion paint{sprite_bitmap_source,sprite_bitmap_size,CCF_JUST_LOAD};
+  if (!AdamSourceLoad(sprite_bitmap,retained_code,0,&paint) ||
+      (paint.matched && (!GrInit4Cpp() ||
+                         !AdamStageSources(table,startup.bitmap_editor,bitmap_editor))))
     return sprite_bitmap;
   auto *bitmap_menu=reinterpret_cast<const CHashDefineStr *>(
       HashSingleTableFind("ST_SPRITE_BITMAP_MENU",table,HTT_DEFINE_STR));
   if (!bitmap_menu || bitmap_menu->cnt != 27 || !bitmap_menu->data ||
       !bitmap_menu->sub_idx || !bitmap_menu->sub_idx[0])
     return sprite_bitmap;
-  startup.bitmap_menu = bitmap_menu->sub_idx[0];
   constexpr const char *sprite_code = "/Adam/Gr/SpriteCode.HC";
   static constexpr CAdamKernelSource write[]{
       {"SpriteElem2Code", 2}, {"Sprite2Code", 2}};
@@ -542,15 +546,16 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
       {"SpriteSelUnselShiftPts", 5, SpriteSelUnselShiftPtsHC},
       {"SpriteEd", 6, SpriteEdHC},
       {"SpriteTransform", 2, SpriteTransformHC}};
-  if (!AdamSourceLoad(sprite_edit, retained_code) ||
-      !AdamStageSources(table, startup.edit_queue, edit_queue))
+  CAdamSourceVersion edit{sprite_edit_source,sprite_edit_size,CCF_JUST_LOAD};
+  if (!AdamSourceLoad(sprite_edit,retained_code,0,&edit) ||
+      (edit.matched && (!GrInit3Cpp() ||
+                        !AdamStageSources(table,startup.edit_queue,edit_queue))))
     return sprite_edit;
   auto *edit_menu=reinterpret_cast<const CHashDefineStr *>(
       HashSingleTableFind("ST_SPRITE_ED_MENU",table,HTT_DEFINE_STR));
   if (!edit_menu || edit_menu->cnt != 15 || !edit_menu->data ||
       !edit_menu->sub_idx || !edit_menu->sub_idx[0])
     return sprite_edit;
-  startup.edit_menu = edit_menu->sub_idx[0];
   constexpr const char *sprite_main = "/Adam/Gr/SpriteMain.HC";
   static constexpr CAdamAdapter main_editor[]{
       {"PopUpSpriteMain", 4, PopUpSpriteMainHC},
@@ -590,8 +595,6 @@ const char *MakeGrStart(CHashTable *table,const CGrStartup &startup)
   if (!GrInitStart(table))
     return "/Adam/Gr/GrInitB.HC";
   MeshClipBind(startup.vertices,startup.triangles);
-  sprite_bitmap_menu = startup.bitmap_menu;
-  sprite_edit_menu = startup.edit_menu;
   polypt_map = static_cast<const uint8_t *>(
       AdamSourceGlobal(table, "polypt_map")->data_addr);
   gr_point_offsets={

@@ -1237,6 +1237,8 @@ constexpr CTextProbe adam_startup_probes[]{
      "Graphics tables 3FF DONE\n",{},true},
     {"gr-init-reentry","/GrInitReentry.HC","","Graphics reentry "," DONE",
      "Graphics reentry 7F DONE\n",{},true},
+    {"gr-init-menus","/GrInitMenus.HC","","Sprite menus "," DONE",
+     "Sprite menus FF FF 3 DONE\n",{},true},
     gr_math_default_probes[0],
     gr_math_default_probes[1],
     {"gr-screen-blot","/GrScrnBlotProbe.HC","","GrScrn blot "," DONE",

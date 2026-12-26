@@ -16,6 +16,7 @@ KCfgNative
 KCfgSizes
 GrInitTablesProbe
 GrInitReentry
+GrInitMenus
 FileUtilitiesProbe
 FileReportsProbe
 LocalInitProbe

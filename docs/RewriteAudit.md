@@ -962,6 +962,12 @@ after each failed reload and restores the original dictionary.
   creation, installs a shorter list with an alias and tests clipped
   windows and an empty task queue. Editing either initializer on disk
   keeps its HolyC definitions active.
+  `GrPaletteInit`, `GrInit3Cpp` and `GrInit4Cpp` register the rainbow,
+  sprite editor and bitmap menus during startup. Both VMware guests
+  returned `Sprite menus FF FF 3 DONE` for
+  [GrInitMenus.HC](../Linux/Fixtures/GrInitMenus.HC). The test checks
+  that the two sprite menus keep the same caller and writable strings
+  when a task reloads them.
   The linked parser also loads the later graphics and sprite sources.
   The [original startup tests](Boot.md#original-adam-startup) run
   `StartOS.HC`, the original headers, `MakeAdam.HC` and Home on DVD

@@ -91,6 +91,13 @@ It checks the exception, current directory and silent flag after each
 call. The macro probe compares null and empty strings for both mouse
 buttons and checks the action flag when neither macro is present.
 
+[GrInitMenus.HC](../Linux/Fixtures/GrInitMenus.HC) calls `GrInit3` and
+`GrInit4` a second time. It checks that the new definitions share their
+source links and string pointers with the old ones, then changes one
+character and checks both copies. It restores each character and removes
+the new definitions before checking the rainbow palette. Both DVDs
+should print `Sprite menus FF FF 3 DONE`.
+
 The document load probe checks the first field in a form, a leading
 indent, a form without fields and the saved cursor byte. It also checks
 `progress2_max` after `LinkChk` rejects a flag or drive letter.

@@ -411,7 +411,18 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   for (auto *name:{"SPHT_ELEM_CODE","GR_PEN_BRUSHES_NUM","GR_SCRN_ZOOM_MAX",
                    "gr","TEXT_ROWS","TEXT_COLS"})
     verify_source(std::string("MN:")+name,"Adam/Gr/GrGlbls.HC");
-  verify_source("MN:ST_RAINBOW_10","Adam/Gr/GrPalette.HC");
+  verify_source("MN:ST_RAINBOW_10","Adam/Gr/GrPalette.UCPP");
+  verify_source("MN:GrPaletteInit","Adam/Gr/GrPalette.UCPP");
+  verify_source("MN:ST_SPRITE_ED_MENU","Adam/Gr/SpriteEd.UCPP");
+  verify_source("MN:ST_SPRITE_BITMAP_MENU","Adam/Gr/SpriteBitMap.UCPP");
+  for (const char *name:{"GrInit3","GrInit4"}) {
+    const auto link=std::string("MN:")+name;
+    const std::string base=name[6]=='3' ? "Adam/Gr/SpriteEd" : "Adam/Gr/SpriteBitMap";
+    verify_source(link,base+".HC");
+    verify_source(link+"Cpp",base+".UCPP");
+    verify_source(link+"HolyC",base+".UCPP");
+    verify_source(link+"GuestHC",base+".asm");
+  }
   verify_source("MN:ST_SPRITE_ELEM_TYPES","Adam/Gr/GrInitA.UCPP");
   verify_source("MN:ST_SPRITE_ELEM_CODES","Adam/Gr/GrInitA.UCPP");
   verify_source("MN:GrInit1","Adam/Gr/GrInitA.HC");

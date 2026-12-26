@@ -795,6 +795,22 @@ extern "C" uint8_t *SpriteTransformCpp(const uint8_t *elems, int64_t *r)
   return result;
 }
 
+[[gnu::noinline]] bool GrInit3Cpp()
+{
+  static char menu[]=
+    "Select/Unselect All\0 \0Select\0"
+    "Select Rects\0Unselect\0Unselect Rects\0Shift Points\0Shift Rects\0"
+    "Shift Selected\0Transform Selected\0Set Origin\0"
+    "Insert Shift SubOrigin\0Edit as Text\0Insert Clip\0Main Menu\0";
+  return DefineLstLoadCpp("ST_SPRITE_ED_MENU",menu,nullptr)!=nullptr;
+}
+
+extern "C" void GrInit3HolyC()
+{
+  if (!GrInit3Cpp())
+    RaiseHolyC(0x6D654D74754FULL); // OutMem
+}
+
 extern "C" int64_t PopUpSpriteEd(CSprite **_head, int64_t *_cur_elem_num)
 {
   auto *doc = DocNewCpp(nullptr, nullptr);

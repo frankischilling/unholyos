@@ -20,4 +20,7 @@ $(BUILD)/Adam/DolDoc/DocFileKernel.asm.o: Adam/DolDoc/DocFile.asm Kernel/KernelA
 
 $(BUILD)/Adam/Gr/GrInitA.asm.o: Adam/Gr/GrInitA.HC
 $(BUILD)/Adam/Gr/GrInitB.asm.o: Adam/Gr/GrInitB.HC
+$(BUILD)/Adam/Gr/GrPalette.asm.o: Adam/Gr/GrPalette.HC
+$(BUILD)/Adam/Gr/SpriteBitMap.asm.o: Adam/Gr/SpriteBitMap.HC
+$(BUILD)/Adam/Gr/SpriteEd.asm.o: Adam/Gr/SpriteEd.HC
 $(BUILD)/Adam/AMath.asm.o $(BUILD)/Adam/Snd/SndMath.asm.o: Adam/AMath.inc
