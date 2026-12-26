@@ -8,8 +8,9 @@ bool CmpDefine(CHashTable *table,const char *name,const char *value,
                uint64_t line=0,const char *index=nullptr,const char *file="Kernel/KernelA.HH");
 CHashClass *FindType(const char *name, CHashTable *table);
 bool CmpKernelGlobal(CHashTable *table, const char *name, CHashClass *cls,
-                     void *addr, size_t count = 0, CHashFun *fun_ptr = nullptr,
-                     const char *import_name = nullptr, bool is_public = true);
+                     void *addr, size_t count = 0, bool is_public = true);
+bool CmpAdamGlobal(CHashTable *table, const char *name, CHashClass *cls,
+                   void *addr, size_t count = 0, bool is_public = true);
 bool CmpKernelAlias(CHashTable *table, const char *name, CHashClass *cls,
                     void *addr, const char *help_index, bool is_public, size_t count = 0);
 CHashClass *CmpKernelClass(CHashTable *table, const char *name, size_t size,
@@ -20,7 +21,7 @@ bool CmpKernelCallback(CHashTable *table, CHashClass &record,
                        const char *const *names,
                        CHashClass *const *types,bool variadic=false,unsigned stars=1);
 bool CmpMemberFormat(CMemberLst &member, const char *format, CHeapCtrl *heap);
-bool CmpKernelFunctionPointer(CHashTable *table,const char *name,
+bool CmpGlobalFunctionPointer(CHashTable *table,const char *name,int64_t flags,
                               CHashClass &result,const char *arg=nullptr,
                               CHashClass *type=nullptr,bool zero_default=false);
 bool CmpKernelRecords(CHashTable *table, CHashClass *task);

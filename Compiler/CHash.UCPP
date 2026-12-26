@@ -32,7 +32,7 @@ int64_t HashEntrySize2(const CHash &entry)
       const auto &var=reinterpret_cast<const CHashGlblVar &>(entry);
       res+=LinkedLstSizeCpp(var.dim.next);
       if (!(var.flags&GVF_ALIAS))
-        res+=MSize2(var.data_addr);
+        res+=HashGlobalSizeCpp(var);
       if (var.fun_ptr) {
         const auto *fun=var.fun_ptr-var.fun_ptr->cls.ptr_stars_cnt;
         res+=HashEntrySize2(fun->cls.sym.hash);

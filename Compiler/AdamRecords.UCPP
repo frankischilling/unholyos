@@ -43,7 +43,7 @@ static bool CmpWallPaperData(CHashTable *table)
     {"caller_stk",u8,offsetof(CTaskWallPaperData,caller_stk),sizeof(CTaskWallPaperData::caller_stk)},
   };
   return CmpKernelMembers(*state,globals) && CmpKernelMembers(*data,per_task) &&
-         CmpKernelAlias(table,"wall",state+1,slot,nullptr,false);
+         CmpAdamGlobal(table,"wall",state+1,slot,0,false);
 }
 
 static bool CmpProgressData(CHashTable *table)
@@ -221,7 +221,7 @@ static bool CmpInsRegData(CHashTable *table)
     if (field.format && !CmpMemberFormat(*member, field.format, heap))
       return false;
   }
-  return CmpKernelGlobal(table, "ins_reg", cls,
+  return CmpAdamGlobal(table, "ins_reg", cls,
                          reinterpret_cast<void *>(CmpSysExport("ins_reg")));
 }
 
@@ -438,11 +438,11 @@ static bool CmpMouseData(CHashTable *table)
   }
   auto *left=reinterpret_cast<void *>(CmpSysExport("in_plot_l"));
   auto *right=reinterpret_cast<void *>(CmpSysExport("in_plot_r"));
-  return left && right && CmpKernelAlias(table,"in_plot_l",i64,left,nullptr,false) &&
-         CmpKernelAlias(table,"in_plot_r",i64,right,nullptr,false) &&
+  return left && right && CmpAdamGlobal(table,"in_plot_l",i64,left,0,false) &&
+         CmpAdamGlobal(table,"in_plot_r",i64,right,0,false) &&
          CmpKernelAlias(table,"ms",state,&ms,nullptr,true) &&
          CmpKernelAlias(table,"ms_last",state,last,nullptr,false) &&
-         CmpKernelGlobal(table,"old_ms",state,old,0,nullptr,nullptr,false) &&
+         CmpAdamGlobal(table,"old_ms",state,old,0,false) &&
          CmpKernelAlias(table,"ms_hard",hard,&ms_hard,nullptr,true) &&
          CmpKernelAlias(table,"ms_hard_last",hard,hard_last,nullptr,false) &&
          CmpKernelAlias(table,"ms_grid",grid,&ms_grid,nullptr,true);
@@ -536,7 +536,7 @@ static bool CmpBMPRecords(CHashTable *table)
   palette->size = sizeof(CFileBMP::palette);
   auto *paint = reinterpret_cast<void *>(CmpSysExport("ms_paint_palette"));
   return paint && CmpKernelGlobal(table, "ms_paint_palette", u8, paint,
-                                  BMP_COLORS_NUM, nullptr, nullptr, false);
+                                  BMP_COLORS_NUM, false);
 }
 
 static bool CmpSpriteData(CHashTable *table)
@@ -834,11 +834,10 @@ static bool CmpDCData(CHashTable *table)
   }
   auto *ascii_task = reinterpret_cast<CTask **>(CmpSysExport("ext_ASCII_task"));
   auto *colors=reinterpret_cast<void *>(CmpSysExport("highlight_hash_type_colors"));
-  return colors && CmpKernelGlobal(table,"highlight_hash_type_colors",color32,colors,
-                                   17,nullptr,nullptr,false) &&
-         CmpKernelAlias(table,"winmgr",wm,&winmgr,nullptr,true) && ascii_task &&
-         CmpKernelGlobal(table, "ext_ASCII_task", task, ascii_task, 0, nullptr,
-                         nullptr, false);
+  return colors && CmpAdamGlobal(table,"highlight_hash_type_colors",color32,colors,
+                                   17,false) &&
+         CmpAdamGlobal(table,"winmgr",wm,&winmgr) && ascii_task &&
+         CmpAdamGlobal(table, "ext_ASCII_task", task, ascii_task, 0, false);
 }
 
 static bool CmpScrnCastData(CHashTable *table)
@@ -934,7 +933,7 @@ static bool CmpMusicData(CHashTable *table)
       m->dim.next = axis;
     }
   }
-  return CmpKernelGlobal(table, "music", cls, &music);
+  return CmpAdamGlobal(table, "music", cls, &music);
 }
 
 static bool CmpSndWaveCtrlData(CHashTable *table)
@@ -1047,8 +1046,8 @@ static bool CmpReportAndDriveData(CHashTable *table)
   if (!who || !cpu || !plan || !list || !hash || !u8 || !flag || !i64)
     return false;
   auto *drag=reinterpret_cast<void *>(CmpSysExport("fm_ms_str"));
-  if (!drag || !CmpKernelGlobal(table,"fm_ms_str",u8+1,drag) ||
-      !CmpKernelFunctionPointer(table,"fp_old_final_scrn_update",*FindType("U0",table),
+  if (!drag || !CmpAdamGlobal(table,"fm_ms_str",u8+1,drag) ||
+      !CmpGlobalFunctionPointer(table,"fp_old_final_scrn_update",0,*FindType("U0",table),
                                 "dc",FindType("CDC",table)+1))
     return false;
   const struct {
@@ -1116,7 +1115,7 @@ static bool CmpGodData(CHashTable *table)
       return false;
     }
   }
-  return CmpKernelGlobal(table, "god", cls, &god);
+  return CmpAdamGlobal(table, "god", cls, &god);
 }
 
 static bool CmpMakeSongSettings(CHashTable *table)
@@ -1132,7 +1131,7 @@ static bool CmpMakeSongSettings(CHashTable *table)
   auto *u8=FindType("U8",table);
   for (const auto &song:songs) {
     auto *data=reinterpret_cast<void *>(CmpSysExport(song.name));
-    if (!data || !CmpKernelAlias(table,song.name,u8,data,nullptr,false,song.count))
+    if (!data || !CmpAdamGlobal(table,song.name,u8,data,song.count,false))
       return false;
   }
   auto *heap = CurrentTask()->data_heap;
@@ -1289,7 +1288,7 @@ static bool CmpMenuData(CHashTable *table, CHashClass *task)
       field->size = member.type->size * member.count;
     }
   }
-  return CmpKernelGlobal(table, "sys_cur_submenu_entry", entry + 1,
+  return CmpAdamGlobal(table, "sys_cur_submenu_entry", entry + 1,
                           &sys_cur_submenu_entry);
 }
 
@@ -1563,13 +1562,13 @@ static bool CmpProfilerData(CHashTable *table)
 {
   auto *i64=FindType("I64",table);
   return i64 && CmpDefine(table,"PF_ARRAY_CNT","0x100000") &&
-         CmpKernelGlobal(table,"pf_jiffy_start",i64,&pf_jiffy_start) &&
-         CmpKernelGlobal(table,"pf_jiffy_end",i64,&pf_jiffy_end) &&
-         CmpKernelGlobal(table,"pf_array",i64+1,&pf_array) &&
-         CmpKernelGlobal(table,"pf_cpu",i64,&pf_cpu) &&
-         CmpKernelGlobal(table,"pf_buf_in_ptr",i64,&pf_buf_in_ptr) &&
-         CmpKernelGlobal(table,"pf_depth",i64,&pf_depth) &&
-         CmpKernelGlobal(table,"pf_prof_active",i64,&pf_prof_active);
+         CmpAdamGlobal(table,"pf_jiffy_start",i64,&pf_jiffy_start) &&
+         CmpAdamGlobal(table,"pf_jiffy_end",i64,&pf_jiffy_end) &&
+         CmpAdamGlobal(table,"pf_array",i64+1,&pf_array) &&
+         CmpAdamGlobal(table,"pf_cpu",i64,&pf_cpu) &&
+         CmpAdamGlobal(table,"pf_buf_in_ptr",i64,&pf_buf_in_ptr) &&
+         CmpAdamGlobal(table,"pf_depth",i64,&pf_depth) &&
+         CmpAdamGlobal(table,"pf_prof_active",i64,&pf_prof_active);
 }
 
 static bool CmpElTorito(CHashTable *table)

@@ -1745,21 +1745,21 @@ private:
             const auto data = var[offsetof(CHashGlblVar, data_addr) / 8];
             if (registry) {
               const auto line=NativeDeclaration(name,ReadGuestName(vm,var[3]),var[4]);
-              Check(data==boot_symbols->exports.at(name) && (var[9]&GVF_ALIAS) &&
+              Check(data==boot_symbols->exports.at(name) && !var[6] &&
+                        var[9]==(name=="sys_msg_flags" ? GVF_ARRAY : 0) &&
                         bool(var[2]&HTF_PUBLIC)==line.starts_with("public "),
-                    ("Invalid registry storage alias "+name).c_str());
+                    ("Invalid registry global "+name).c_str());
             } else if (colors) {
               Check(uint32_t(var[2])==HTT_GLBL_VAR && var[3] && ReadGuestName(vm,var[3])==
                         "FL:::/Doc/Source/Adam/DolDoc/DocHighlight.HC.Z,3" &&
                         var[4] && ReadGuestName(vm,var[4])=="DolDoc/Misc" &&
-                        var[6] && ReadGuestName(vm,var[6])==name &&
-                        var[8]==68 && var[9]==(GVF_ARRAY|GVF_ALIAS|GVF_IMPORT) &&
+                        !var[6] &&
+                        var[8]==68 && var[9]==GVF_ARRAY &&
                         var[12] && Read<3>(var[12])[1]==17 && data==boot_symbols->exports.at(name) &&
                         popup_symbols.insert(name).second,"Invalid DocHighlight color table");
             } else if (name == "gr") {
               Check(!gr_data && var[8] == sizeof(CGrGlbls) &&
-                        var[9] == (GVF_ALIAS | GVF_IMPORT) &&
-                        ReadGuestName(vm, var[6]) == "gr" &&
+                        !var[6] && !var[9] && data==boot_symbols->exports.at(name) &&
                         ReadGuestName(vm, var[3]).find("/Adam/Gr/GrGlbls.HC,") !=
                             std::string::npos,
                     "Invalid graphics storage alias");
@@ -1767,7 +1767,7 @@ private:
               gr_type = var[offsetof(CHashGlblVar, var_class) / 8];
             } else if (name=="scrncast") {
               Check(!capture_data && data==boot_symbols->exports.at(name) &&
-                        var[8]==sizeof(CScrnCastGlbls) && var[9]==(GVF_ALIAS|GVF_IMPORT) &&
+                        var[8]==sizeof(CScrnCastGlbls) && !var[6] && var[9]==GVF_ALIAS &&
                         ReadGuestName(vm,var[3])=="FL:::/Doc/Source/Kernel/KGlbls.HC.Z,29" &&
                         ReadGuestName(vm,var[4])=="ScrnCast;Cmd Line (Typically)",
                     "Invalid screen recording storage alias");
@@ -1776,7 +1776,7 @@ private:
               const auto link=ReadGuestName(vm,var[3]);
               const auto line=NativeDeclaration(name,link,var[4]);
               Check(!music_data && data && var[8]==sizeof(CMusicGlbls) &&
-                        var[9]==(GVF_ALIAS|GVF_IMPORT) && ReadGuestName(vm,var[6])=="music" &&
+                        !var[6] && !var[9] && data==boot_symbols->exports.at(name) &&
                         line.starts_with("} music="),
                     "Invalid music storage alias");
               music_data=data;
@@ -1834,8 +1834,8 @@ private:
                     "ODE time budget is not owned by the original source");
               Allocation(data, 0, sizeof(double));
               ode_factor = true;
-            } else
-              Check(var[9] & GVF_ALIAS, "Adam runtime global is not a native alias");
+            } else if (!bound && name!="winmgr")
+              Check(!var[6] && (var[9]&GVF_ALIAS), ("Invalid kernel alias "+name).c_str());
             if (name=="winmgr")
               ControlHeaders::WinManager(vm,*boot_symbols,var,adam_winmgr,native_winmgr);
             Dimensions(var[12]);

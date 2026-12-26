@@ -103,8 +103,8 @@ static bool Alias(CMonitor &vm,const CBootSymbols &symbols,const std::string &na
     Check(uint32_t(var[2])==HTT_GLBL_VAR && var[3] && var[4] &&
               ReadGuestName(vm,var[3])==adam_root+std::string(link) &&
               ReadGuestName(vm,var[4])==index && !var[5] && !var[6] && var[8]==8 &&
-              var[9]==GVF_ALIAS && var[15]==symbols.exports.at(name) && seen.insert(name).second,
-          ("Invalid desktop storage alias "+name).c_str());
+              !var[9] && var[15]==symbols.exports.at(name) && seen.insert(name).second,
+          ("Invalid desktop global "+name).c_str());
     return true;
   }
   for (const auto &entry:aliases)

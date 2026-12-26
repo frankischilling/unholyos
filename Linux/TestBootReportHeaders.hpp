@@ -55,8 +55,8 @@ static bool ProfileAlias(CMonitor &vm,const CBootSymbols &symbols,const std::str
       Check(uint32_t(var[2])==HTT_GLBL_VAR && var[3] &&
                 ReadGuestName(vm,var[3])==profile_source+std::to_string(entry.line) &&
                 var[4] && ReadGuestName(vm,var[4])==profiler && !var[5] &&
-                var[6] && ReadGuestName(vm,var[6])==name && var[8]==8 &&
-                var[9]==(GVF_ALIAS|GVF_IMPORT) && var[15]==symbols.exports.at(name) &&
+                !var[6] && var[8]==8 &&
+                !var[9] && var[15]==symbols.exports.at(name) &&
                 seen.insert(name).second,
             ("Invalid profiler global "+name).c_str());
       return true;

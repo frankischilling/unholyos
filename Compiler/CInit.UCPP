@@ -467,7 +467,7 @@ bool CmpGlblsInit(CHashTable *table)
       {"mem_arg_mask", u, i64, offsetof(CUAsmGlbls, mem_arg_mask)},
   };
   return CmpFields(fields) && CmpKernelGlobal(table, "cmp", c, &cmp) &&
-         CmpKernelGlobal(table, "uasm", u, &uasm, 0, nullptr, nullptr, false);
+         CmpKernelGlobal(table, "uasm", u, &uasm, 0, false);
 }
 
 static bool CmpAOTData(CHashTable *table,CHashClass *file,CHashClass *undef,

@@ -83,6 +83,30 @@ extern "C" uint64_t HashValCpp(const CHash *entry)
   }
 }
 
+// Adam definitions backed by the kernel or Compiler.BIN have no CMemUsed
+// prefix. Keep their HolyC flags and leave their lifetime with the module.
+static bool HashGlobalResident(const CHashGlblVar &var)
+{
+  const auto addr=reinterpret_cast<uintptr_t>(var.data_addr);
+  return (compiler_code_base<=addr && addr<compiler_code_limit) || BootDataLimit(addr);
+}
+
+extern "C" int64_t HashGlobalSizeCpp(const CHashGlblVar &var)
+{
+  if (!HashGlobalResident(var))
+    return MSize2(var.data_addr);
+  // Charge the allocation PrsGlblVarLst would make for this declaration.
+  const auto used=MAllocUsedSize(var.size);
+  if (used<MEM_HEAP_HASH_SIZE)
+    return used;
+  auto pags=MAllocPages(used);
+  if (pags>=MEM_FREE_PAG_HASH_SIZE) {
+    unsigned index;
+    pags=MemPagRound(pags,index);
+  }
+  return (pags<<MEM_PAG_BITS)-sizeof(CMemBlk);
+}
+
 void HashDel(CHash *entry)
 {
   if (!entry)
@@ -104,7 +128,7 @@ void HashDel(CHash *entry)
       Free(reinterpret_cast<CHashDefineStr *>(entry)->data);
     } else if (type & HTT_GLBL_VAR) {
       auto *var = reinterpret_cast<CHashGlblVar *>(entry);
-      if (!(var->flags & GVF_ALIAS))
+      if (!(var->flags & GVF_ALIAS) && !HashGlobalResident(*var))
         Free(var->data_addr);
       LinkedLstDelCpp(var->dim.next);
       if (var->fun_ptr) {

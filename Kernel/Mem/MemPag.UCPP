@@ -76,8 +76,7 @@ static inline CMemBlk *MemPagTake(CBlkPool *bp,size_t pags,uintptr_t end_mask)
     if (auto *blk=MemPagPop(bp->free_pag_hash[pags],end_mask))
       return blk;
   } else {
-    i=64-__builtin_clzll(pags-MEM_EXTRA_HASH2_PAGS);
-    pags=(uint64_t{1}<<i)+MEM_EXTRA_HASH2_PAGS;
+    pags=MemPagRound(pags,i);
     if (auto *blk=MemPagPop(bp->free_pag_hash2[i],end_mask))
       return blk;
   }

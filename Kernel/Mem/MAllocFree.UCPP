@@ -115,14 +115,13 @@ static uint8_t *MAllocSize(size_t size,CHeapCtrl *hc,
   }
   if (size > SIZE_MAX - sizeof(CMemUsed) - sizeof(CMemBlk) - MEM_PAG_SIZE - 7)
     return nullptr;
-  size = (size + sizeof(CMemUsed) + 7) & ~size_t{7};
+  size=MAllocUsedSize(size);
 
   CMemUsed *used;
   {
     CMemLock lock(hc->locked_flags);
     if (dedicated_page || size >= MEM_HEAP_HASH_SIZE) {
-      const auto pags=dedicated_page ? MEM_PAG_4K_SIZE>>MEM_PAG_BITS :
-          (size+sizeof(CMemBlk)+MEM_PAG_SIZE-1)>>MEM_PAG_BITS;
+      const auto pags=dedicated_page ? MEM_PAG_4K_SIZE>>MEM_PAG_BITS : MAllocPages(size);
       const auto align=dedicated_page ? CMemPagAlign::PageEnd:CMemPagAlign::None;
       auto *blk=MemPagTaskAlloc(pags,hc,align);
       if (!blk)

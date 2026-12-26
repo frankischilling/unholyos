@@ -54,8 +54,8 @@ static bool Footer(CMonitor &vm,const CBootSymbols &symbols,const std::string &n
     return false;
   Check(uint32_t(var[2])==HTT_GLBL_VAR && var[3] && ReadGuestName(vm,var[3])==
             std::string(source)+"3" && var[4] && ReadGuestName(vm,var[4])==index &&
-            !var[5] && var[6] && ReadGuestName(vm,var[6])==name && var[8]==8 &&
-            var[9]==(GVF_ALIAS|GVF_IMPORT) && !var[11] && var[15]==symbols.exports.at(name) &&
+            !var[5] && !var[6] && var[8]==8 &&
+            !var[9] && !var[11] && var[15]==symbols.exports.at(name) &&
             ReadGuestName(vm,ReadPhysical<1>(vm,var[15])[0])==
                 "\n$MU-X+Q,\"Abort\",LE=DOCM_CANCEL$\n"
                 "\n\n$LK+PU,\"Click for Help\",A=\"FI:::/Doc/Widget.DD\"$\n" &&

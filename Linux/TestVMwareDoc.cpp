@@ -50,6 +50,10 @@ Free(vm_adam_line);
   start+="\n"+Source("GrInitMenus.HC");
   start+="\n"+Source("HeapReuse.HC");
   start+="\n"+Source("HeaderLayout.HC");
+  // The reference probe stops before Home loads these two optional utilities.
+  start+="\n#include \"::/Adam/Opt/Utils/Profiler\"\n"
+         "#include \"::/Adam/Opt/Utils/StrUtils\"\n";
+  start+="\n"+Source("GlobalStorage.HC");
   start+="\n"+Source("CompilerOperands.HC");
   start+="\n"+Source("LexNumbers.HC");
   start+="\n"+Source("GrInitTime.HC");
@@ -136,6 +140,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Sprite menus ","FF FF 3 DONE"},
       {"Heap reuse ","7F FF DONE"},
       {"Header layout ","FFF DONE"},
+      {"Global storage ","FFFF DONE"},
       {"JIT code ","9011 9445DB69E7815839 C0F3BBB07739FE41 DONE"},
       {"JIT values ","90903FD1C5E55503 1 DONE"},
       {"Lex numbers ","2361128BD1424001 1 3F FF DONE"},

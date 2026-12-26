@@ -1808,9 +1808,9 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       test.wait_text("Option 2 0 0");
       test.cmd(R"(CHashGlblVar *gg=HashFind("gr",Fs->hash_table,HTT_GLBL_VAR);)");
       test.cmd(R"(CHashGlblVar *dd=HashFind("doldoc",Fs->hash_table,HTT_GLBL_VAR);)");
-      test.cmd(R"("Adam globals %d %d %d %d\n",gg->data_addr==&gr,dd->data_addr==&doldoc,)"
-               R"(gg->size,dd->size;)");
-      test.wait_text("Adam globals 1 1 10507 588");
+      test.cmd(R"("Adam globals %d %d %d %d %d\n",gg->data_addr==&gr,dd->data_addr==&doldoc,)"
+               R"(gg->size,dd->size,!gg->flags&&!dd->flags&&!gg->import_name&&!dd->import_name;)");
+      test.wait_text("Adam globals 1 1 10507 588 1");
       if (!reference) {
         test.cmd(R"("Shared %d %d\n",&gr==)"+std::to_string(ReadBootExport(vm,"gr"))+
                  ",&doldoc=="+std::to_string(ReadBootExport(vm,"doldoc"))+";");
