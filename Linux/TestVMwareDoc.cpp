@@ -14,7 +14,8 @@ ProbeSerial(vm_adam_line);
 Free(vm_adam_line);
 )";
   start+="\nDocClear(,1);\n";
-  start+=Source("DirectoryPathErrorProbe.HC");
+  start+=Source("AdamOrder.HC");
+  start+="\n"+Source("DirectoryPathErrorProbe.HC");
   start+="\n"+Source("DocEmptyMacroProbe.HC");
   start+="\n"+ReferenceStorageSource("doc-load-state");
   start+="\n"+Source("FileErrorStateProbe.HC");
@@ -103,6 +104,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
   std::string line;
   struct CResult { std::string_view prefix,expected; };
   const CResult results[]{
+      {"Adam definitions ","FF DONE"},
       {"Directory path errors ","FF DONE"},{"Empty document macros ","1FF DONE"},
       {"Doc load state ","3F DONE"},{"File error state ","3FF DONE"},
       {"Resident spellings ","FF DONE"},

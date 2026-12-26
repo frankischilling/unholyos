@@ -281,7 +281,7 @@ extern uint64_t sys_font_std[256],sys_font_cyrillic[256];
 void FontCyrillicInit();
 void TaskLock(CTask *task);
 void TaskUnlock(CTask *task);
-extern "C" bool MakeAdam();
+extern "C" bool MakeAdam(bool (*services)());
 extern "C" CDC *DCNewCpp(int64_t width, int64_t height, CTask *task,
                          uint8_t null_bitmap);
 extern "C" CDC *DCAliasCpp(CDC *dc, CTask *task);

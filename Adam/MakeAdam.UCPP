@@ -114,7 +114,7 @@ bool AdamExterns(CHashTable *table,const char *file,CExeCode **retained_code)
   return true;
 }
 
-bool MakeAdam()
+bool MakeAdam(bool (*services)())
 {
   auto *task = CurrentTask();
   auto *old_fun = task->last_fun;
@@ -225,17 +225,20 @@ bool MakeAdam()
     return fail("/Adam/Ctrls/MakeCtrls.UCPP");
   if (!MakeGodHelp())
     return fail("/Adam/God/MakeGod.UCPP");
-  if (!LoadDocDefines())
-    return fail("/Adam/ADefine.UCPP");
   if (const auto *file=MakeGrStart(table,graphics))
     return fail(file);
   Free(old_dir);
-  CdCpp("..",false);
-  // Publish the solver and the original HolyC budget together after startup.
+  // Publish the solver and its HolyC budget after the last edited include succeeds.
   ode_update = reinterpret_cast<uintptr_t>(solver->exe_addr);
   ode_alloced_factor_ptr = reinterpret_cast<COdeF64 *>(factor->data_addr);
 
   adam_source_code = retained_code;
+  // The installed callbacks now own the loaded code. Keep it alive even
+  // when a later device allocation fails and startup stops.
+  const bool ready=services() && LoadDocDefines();
+  CdCpp("..",false);
+  if (!ready)
+    return false;
   SerialPutS("UnholyOS: Adam source ready, table ");
   SerialPutHex(reinterpret_cast<uintptr_t>(table));
   SerialPutS(", code bytes ");

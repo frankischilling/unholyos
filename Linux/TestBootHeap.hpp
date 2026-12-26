@@ -120,6 +120,7 @@ constexpr CDefineList adam_defines[]{
      "FI\0FA\0FF\0FL\0MN\0PI\0PF\0PL\0BF\0DN\0HI\0AD\0AI\0AA\0AF\0AL\0", 16}};
 
 constexpr CDefineList adam_startup_lists[]{
+    adam_defines[0],adam_defines[1],adam_defines[2],
     {"ST_SPRITE_ED_MENU",
      "Select/Unselect All\0 \0Select\0Select Rects\0Unselect\0Unselect Rects\0"
      "Shift Points\0Shift Rects\0Shift Selected\0Transform Selected\0Set Origin\0"
@@ -240,9 +241,7 @@ static uint64_t VerifyKernelSymbols(CMonitor &vm, uint64_t table_body,
   std::array<bool, std::size(system_defines)> system_seen{};
   std::set<uint64_t> define_callers;
   std::array<bool, std::size(compiler_defines)> compiler_seen{};
-  std::array<bool, std::size(adam_defines)> adam_seen{};
-  uint64_t system_define_used = 0, compiler_define_used = 0,
-           adam_define_used = 0;
+  uint64_t system_define_used = 0, compiler_define_used = 0;
   const auto [kernel_payload_begin,kernel_payload_end]=KernelPayloadBounds(vm);
   for (uint64_t i = 0; i < 1024; i += 64) {
     auto buckets = ReadPhysical<64>(vm, table_body + i * 8);
@@ -297,28 +296,14 @@ static uint64_t VerifyKernelSymbols(CMonitor &vm, uint64_t table_body,
           const auto compiler_define = std::find_if(
               std::begin(compiler_defines), std::end(compiler_defines),
               [&](const auto &list) { return list.name == str; });
-          const auto adam_define =
-              std::find_if(std::begin(adam_defines), std::end(adam_defines),
-                           [&](const auto &list) { return list.name == str; });
-          const bool system_list = system_define != std::end(system_defines);
-          const bool compiler_list =
-              compiler_define != std::end(compiler_defines);
-          const bool adam_list = adam_define != std::end(adam_defines);
-          Check(system_list || compiler_list || adam_list,
-                "Unexpected boot definition");
-          Check(system_list ||
-                    (compiler_list ? compiler.init_started : compiler.initialized),
+          const bool system_list=system_define!=std::end(system_defines);
+          const bool compiler_list=compiler_define!=std::end(compiler_defines);
+          Check(system_list || compiler_list,"Unexpected definition in the kernel table");
+          Check(system_list || compiler.init_started,
                 "Definition was created before its initialization phase");
-          const auto &expected = system_list     ? *system_define
-                                 : compiler_list ? *compiler_define
-                                                 : *adam_define;
-          auto &seen =
-              system_list
-                  ? system_seen[system_define - std::begin(system_defines)]
-              : compiler_list
-                  ? compiler_seen[compiler_define -
-                                  std::begin(compiler_defines)]
-                  : adam_seen[adam_define - std::begin(adam_defines)];
+          const auto &expected=system_list ? *system_define : *compiler_define;
+          auto &seen=system_list ? system_seen[system_define-std::begin(system_defines)] :
+                                   compiler_seen[compiler_define-std::begin(compiler_defines)];
           Check(!seen, "Duplicate boot definition");
           seen = true;
           auto def = ReadPhysical<11>(vm, addr);
@@ -361,9 +346,7 @@ static uint64_t VerifyKernelSymbols(CMonitor &vm, uint64_t table_body,
           }
           Check(offset + 1 == data_size,
                 "Boot definition count omits list bytes");
-          auto &definition_used = system_list     ? system_define_used
-                                  : compiler_list ? compiler_define_used
-                                                  : adam_define_used;
+          auto &definition_used=system_list ? system_define_used : compiler_define_used;
           definition_used += entry[1] + name[1] + link[1] + data[1] + index[1];
           used += link[1] + data[1] + index[1];
         }
@@ -449,18 +432,11 @@ static uint64_t VerifyKernelSymbols(CMonitor &vm, uint64_t table_body,
                   [&](bool seen) { return seen == compiler.init_started; }) &&
           compiler_define_used == (compiler.init_started ? DefineListTotals(compiler_defines)[2] : 0u),
       "Compiler definitions or their allocation total differ by startup phase");
-  Check(std::all_of(adam_seen.begin(), adam_seen.end(),
-                    [&](bool seen) { return seen == compiler.initialized; }) &&
-            adam_define_used == (compiler.initialized ? DefineListTotals(adam_defines)[2] : 0u),
-        "Adam definitions or their allocation total differ by startup phase");
   std::cout << "Verified system definitions " << std::size(system_defines)
             << ", heap bytes " << system_define_used << '\n';
   std::cout << "Verified compiler definitions "
             << (compiler.init_started ? std::size(compiler_defines) : 0)
             << ", heap bytes " << compiler_define_used << '\n';
-  std::cout << "Verified Adam definitions "
-            << (compiler.initialized ? std::size(adam_defines) : 0) << ", heap bytes "
-            << adam_define_used << '\n';
   Check((map_count[0] != 0) == native_maps[0] &&
             (map_count[1] != 0) == native_maps[1],
         "Missing native source maps from boot media");
@@ -793,7 +769,7 @@ static uint64_t VerifyDriveSectorCaches(CMonitor &vm, uint64_t disk,
 #include "TestBootDocs.hpp"
 
 static uint64_t VerifyKeyDevHeap(CMonitor &vm, uint64_t head, uint64_t owner,
-                                 bool compiler_initialized, bool desktop,
+                                 bool desktop,
                                  const CBootSymbols &symbols)
 {
   const auto fields = ReadPhysical<11>(vm, head);
@@ -860,7 +836,7 @@ static uint64_t VerifyKeyDevHeap(CMonitor &vm, uint64_t head, uint64_t owner,
   }
 
   const size_t first = desktop ? 0 : 1;
-  const size_t end = compiler_initialized ? 4 : 3;
+  const size_t end = desktop ? 4 : 3;
   constexpr uint64_t priorities[]{0x20000000, 0x40000000, 0x60000000, 0x80000000};
   uint64_t entry = fields[0], last = head;
   for (size_t i = first; i < end; ++i) {
@@ -879,11 +855,11 @@ static uint64_t VerifyKeyDevHeap(CMonitor &vm, uint64_t head, uint64_t owner,
 }
 
 static uint64_t VerifyDolDocHash(CMonitor &vm,uint64_t address,uint64_t owner,
-                                 bool compiler_ready)
+                                  bool doc_ready)
 {
   const auto table=ReadPhysical<1>(vm,address)[0];
-  if (!compiler_ready) {
-    Check(!table,"DolDoc initialized before the compiler");
+  if (!doc_ready) {
+    Check(!table,"DolDoc initialized before MakeDoc");
     return 0;
   }
   uint64_t used=VerifyCompilerAllocation(vm,table,owner,sizeof(CHashTable));
@@ -1230,7 +1206,7 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
                                                   MP_PROCESSORS_NUM * sizeof(CCPU));
   const uint64_t tss_used = VerifyBootstrapTSS(vm, expected_data_hc);
   const uint64_t doc_hash_used=VerifyDolDocHash(vm,symbols.exports.at("doldoc"),
-                                                expected_data_hc,compiler.initialized);
+                                                expected_data_hc,desktop);
   const uint64_t boot_used = range_bytes + late_used + symbol_used +
                              drive_used + home_used + initial_message_used + graphics_used +
                              asm_hash_used + raw_used + fifo_used + key_device_used +
@@ -1356,7 +1332,13 @@ static void VerifyFixedArea(CMonitor &vm, const CBootMedia &media,
   const bool desktop=phase==CBootPhase::Desktop;
   constexpr uint64_t fixed = 0x100000, adam = fixed + 0x300;
   const auto boot_cpu = BootCPU(vm);
-  Check(ReadPhysical<1>(vm, symbols.exports.at("SYS_CPU_STRUCTS"))[0] == boot_cpu,
+  auto global=[&](const char *name) { return ReadPhysical<1>(vm,symbols.exports.at(name))[0]; };
+  Check(bool(global("sys_run_level")&RLF_DOC)==desktop &&
+        bool(global("sys_clip_doc"))==desktop &&
+        global("fp_doc_put")== (desktop ? symbols.exports.at("DocPut") : 0) &&
+        global("fp_getstr2")==symbols.exports.at(desktop ? "DocGetStr2" : "SysGetStr2"),
+        "DolDoc callbacks, clipboard or run level disagree with the startup phase");
+  Check(global("SYS_CPU_STRUCTS") == boot_cpu,
         "The AP startup table differs from Adam's CPU record");
   uint64_t e801 = ReadPhysical<1>(vm, 0x7C40, 'h')[0];
   uint64_t ram_end = fixed + e801 * 1024;
@@ -1374,7 +1356,7 @@ static void VerifyFixedArea(CMonitor &vm, const CBootMedia &media,
                           desktop ? media.native_maps : std::array<bool, 2>{},
                           maps);
   const uint64_t key_device_used =
-      VerifyKeyDevHeap(vm, key_device, owner, compiler.initialized, desktop,symbols);
+      VerifyKeyDevHeap(vm, key_device, owner, desktop,symbols);
   uint64_t winmgr = ReadPhysical<1>(vm, winmgr_slot)[0];
   uint64_t left = 0, right = 0, pane = 0;
   if (desktop) {

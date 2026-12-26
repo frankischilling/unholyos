@@ -437,12 +437,16 @@ public:
               mesh_defines.size() == 9 && bitmap_defines.size() == 27 &&
               edit_class && edit_defines.size() == 18 &&
               main_defines.size() == 5 &&
-              startup_defines.size() == 30 + std::size(adam_doc_defines) +
+              startup_defines.size() == 30 + std::size(adam_defines) + std::size(adam_doc_defines) +
                                         (heap_log ? 2 : 0) +
                                         ode_defines.size() + sprite_defines.size() +
                                         mesh_defines.size() + bitmap_defines.size() +
                                         edit_defines.size() + main_defines.size(),
           "Missing Adam startup data or defines");
+    Check(doldoc_used==DefineListTotals(adam_defines)[2],
+          "Incorrect allocation total for Adam's DolDoc lists");
+    std::cout<<"Verified Adam definitions "<<std::size(adam_defines)
+             <<", heap bytes "<<doldoc_used<<'\n';
     Check(flood_ray_class && sprite_defines.size() == 34 && sprite_classes.size() == 20 &&
               sprite_list_callers.size()==4,
           "Missing original sprite classes, defines or list source links");
@@ -561,6 +565,7 @@ private:
   uint64_t define_loader=0;
   std::pair<uint64_t,uint64_t> kernel_payload{};
   std::set<uint64_t> native_list_callers;
+  uint64_t doldoc_used=0;
   std::set<std::string> palette_arrays,math_arrays,sprite_arrays;
   bool rainbow_init = false;
   bool ode_factor = false, ode_help = false;
@@ -1176,7 +1181,7 @@ private:
     }
   }
 
-  void StartupDefine(const std::array<uint64_t, 11> &def)
+  void StartupDefine(const std::array<uint64_t, 11> &def,uint64_t before)
   {
     String(def[3]);
     String(def[4]);
@@ -1215,6 +1220,11 @@ private:
       Check(GuestBytesEqual(vm, def[8], list->data) &&
                 GuestBytesEqual(vm, literal, list->data),
             "Adam startup list bytes differ");
+      if (std::any_of(std::begin(adam_defines),std::end(adam_defines),
+                      [&](const auto &item) { return item.name==name; })) {
+        Check(Contains(kernel_payload,literal,list->data.size()),"DolDoc literal outside the kernel");
+        doldoc_used+=used[1]-before;
+      }
       for (size_t i = 0, offset = 0; i < list->count; ++i) {
         Check(Read<1>(def[9] + i * sizeof(uint64_t))[0] == literal + offset,
               "Adam startup list offset differs");
@@ -1832,6 +1842,7 @@ private:
             if (var[11])
               Callback(var[11], 0);
           } else if (type == 4) {
+            const auto before=used[1];
             Allocation(address, 1, 88);
             const auto def = Read<11>(address);
             std::string name;
@@ -1909,7 +1920,7 @@ private:
                 Check(!def[9] && def[10] == UINT64_MAX,
                       "Unexpected compiler namespace definition");
             } else
-              StartupDefine(def);
+              StartupDefine(def,before);
           } else if (!classes && type == HTT_HELP_FILE) {
             Allocation(address, 1, sizeof(CHashSrcSym));
             const auto help = Read<8>(address);
