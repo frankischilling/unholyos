@@ -1433,7 +1433,9 @@ inline void CCharacterGraphicsTest::RunPrograms()
       // The FAT32 probe invalidates the drive cache before each of 512 reads.
       const bool whole_read=probe_name=="whole-file-read" || probe_name=="fat32-run-retry";
       // The mixer renders 28 runs of 131,072 frames before the final hashes.
-      const bool long_probe=map_compile || ata_retry || whole_read || probe_name=="snd-mix";
+      // Each compiler sample builds and runs 96 functions, nine times in all.
+      const bool long_probe=map_compile || ata_retry || whole_read ||
+                            probe_name=="snd-mix" || probe_name=="compiler-operands";
       // A map project can compile and load multiple modules before it
       // prints a result. Give both guests the same wait for that work.
       const unsigned attempts=map_project || (reference && long_probe) ? 1000 : 180;
