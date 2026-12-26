@@ -85,6 +85,9 @@ U0 CopyFailureProbe()
   Del(zip,,,FALSE);
   Del("B:/CopyAway",,TRUE,FALSE);
 done:
+  // A protected compressed write leaves its destination drive selected.
+  if (Fs->cur_dv!=previous)
+    Drv(Drv2Let(previous));
   Cd(old);
   Free(old);
   Raw(raw);
