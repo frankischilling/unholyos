@@ -272,9 +272,9 @@ static int TestNativeKernelImage(char **argv)
     test.cmd("DocClear(,1);");
     // The same DVD must size B and the cache on the boot machine.
     test.cmd(R"("Distro DVD %d DONE\n",NativeDistroDVD("TB\n)"
-             R"(CeilU64(Scale2Mem(1<<Bsf(0x20000),+AOT_BIN_BLK_SIZE,1),BLK_SIZE)<<(BIOSTotalMem>0x30000000)\nA0B1<<DRVS_NUM\n)"
+             R"(CeilU64(Scale2Mem(1<<Bsf(0x20000),+AOT_BIN_BLK_SIZE,1),BLK_SIZE)<<ToBool(BIOSTotalMem>0x30000000)\nA0B1<<DRVS_NUM\n)"
              R"((9>=BLK_SIZE_BITS>1)*BCnt(255)*sizeof(CKernel.sys_gdt.tr)/8\nTs0x177-ATAR0_STAT\n0\n)"
-             R"(Scale2Mem(8192,16384,1)*(BIOSTotalMem()>0x30000000)+(!TRUE||U64_MAX>>63!=1||EndianU16(2)!=BLK_SIZE)\n\n");)");
+             R"(Scale2Mem(8192,16384,1)*(BIOSTotalMem()(U32)>0x30000000)+BLK_SIZE*(Scale2Mem(-3,-3)/2+2)+(!TRUE||U64_MAX>>63!=1||EndianU16(2)!=BLK_SIZE)\n\n");)");
     test.wait_text("Distro DVD 1 DONE",1000);
     capture(dir/"Distro.ISO.C");
     // Use the guest's complete RedSea image as the boot volume. Leave T

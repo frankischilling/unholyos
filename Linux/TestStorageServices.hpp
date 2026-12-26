@@ -61,6 +61,8 @@ constexpr CTextProbe storage_services_probes[]{
      "DONE", "Kernel choices FFFF DONE\n", {}, true},
     {"boot-calculations", "/KCfgSizes.HC", "", "Boot calculations ",
      "DONE", "Boot calculations FFF DONE\n", {}, true},
+    {"boot-casts", "/KCfgCasts.HC", "", "Boot casts ",
+     "DONE", "Boot casts FFFF DONE\n", {}, true},
     {"drive-services", "/DriveServicesProbe.HC", "", "Drive services ",
      "Drive services ", "Drive services 7FF\n", {}, true},
     {"path-names", "/PathNamesProbe.HC", "", "Path names ",
