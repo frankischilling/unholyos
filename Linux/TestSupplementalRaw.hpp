@@ -8,11 +8,21 @@ static void VerifySupplementalRawMedia(CCharacterGraphicsTest &test,const fs::pa
                                       const fs::path &media_dir)
 {
   test.vm.ResetDeadline(180s);
+  // Keep the same drive and device while DskChg replaces the disc.
+  // Only the distribution has the installed symbol index.
+  auto check_index=[&](const std::string &stage,bool available) {
+    if (test.reference) return;
+    const auto marker="Index "+stage+" ";
+    test.cmd("\""+marker+R"(%d\n",EdLinkCvt("MN:CompileDemo",,,,EDF_BAIL);)");
+    test.wait_text_at_column(marker+(available?"3":"-1"),1);
+  };
+  check_index("before",true);
   constexpr const char *paths[]{"Sup1Hymns/age.HC","Sup2Hymns/deemed.HC",
       "Sup3Hymns/allowed.HC"};
   for (size_t i=0;i<std::size(paths);i++) {
     ChangeDVD(test.vm,media_dir/("TOS_Supplemental"+std::to_string(i+1)+".ISO.C"));
     test.enter_setup("DskChg('T');");
+    check_index(std::to_string(i+1),false);
     const std::string path=std::string("T:/")+paths[i];
     const auto source=FileRead(fs::path("Home/Supplemental")/paths[i]);
     uint64_t fingerprint=0;
@@ -25,6 +35,9 @@ static void VerifySupplementalRawMedia(CCharacterGraphicsTest &test,const fs::pa
   }
   ChangeDVD(test.vm,boot_media);
   test.enter_setup("DskChg('T');");
+  check_index("after",true);
+  if (!test.reference)
+    std::cout<<"DskChg discarded the previous DVD index and reopened it on return\n";
   std::cout<<"Original supplemental discs preserved raw archive and expanded bytes through all three swaps\n";
 }
 

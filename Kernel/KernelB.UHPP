@@ -560,6 +560,7 @@ inline bool DskCacheEnabled()
 
 extern "C" void DskCacheAddCpp(CDrv *dv,const uint8_t *buf,int64_t blk,int64_t cnt);
 extern "C" void DskCacheInvalidate2Cpp(CDrv *dv);
+extern "C" uint64_t DskCacheRevision();
 struct CCacheClusterRun
 {
   int64_t blocks;
@@ -671,6 +672,8 @@ bool RedSeaFileRead(const CDrv &dv, const CRedSeaDirEntry &entry, uint64_t pos,
                     uint8_t *buf, size_t bytes);
 uint64_t FsRawFileFind(CDrv *dv, int64_t dir, const char *name, CDirEntry *res,
                        uint64_t flags, int64_t fs_type);
+extern "C" uint8_t *FileReadStored(const char *filename,size_t &size,uint64_t &attr);
+extern "C" uint8_t *FileExpandStored(const uint8_t *data,size_t size,size_t &expanded,CHeapCtrl *hc);
 uint8_t *FsRawFileRead(CDrv *dv,const char *cur_dir,const char *name,
                        size_t *size,uint64_t *attr,int64_t fs_type);
 bool FileWriteProtected(const CDrv &dv);

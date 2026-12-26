@@ -29,6 +29,8 @@ constexpr CTextProbe storage_services_probes[]{
      "DONE", "Doc load state 3F DONE\n", doc_load_exceptions, true},
     {"file-error-state", "/FileErrorStateProbe.HC", "", "File error state ",
      "DONE", "File error state 3FF DONE\n", file_error_exceptions, true},
+    {"resident-fallback", "/ResidentFallback.HC", "", "Resident spellings ",
+     "DONE", "Resident spellings FF DONE\n", {}, true},
     {"ram-disk-lifetime", "/RamDiskLifetime.HC", "", "RAM disk lifetime ",
      "DONE", "RAM disk lifetime F DONE\n", {}, true},
     {"ram-disk-reset", "/RamDiskReset.HC", "", "RAM disk resets ",

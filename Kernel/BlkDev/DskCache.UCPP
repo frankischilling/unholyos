@@ -42,8 +42,17 @@ static CCacheBlk *CacheHashHead(CCacheBlk **table,size_t i)
       reinterpret_cast<uintptr_t>(table+2*i)-offsetof(CCacheBlk,next_hash));
 }
 
+// The boot DVD can change while its CBlkDev slot stays in use.
+static uint64_t cache_revision;
+
+extern "C" uint64_t DskCacheRevision()
+{
+  return __atomic_load_n(&cache_revision,__ATOMIC_ACQUIRE);
+}
+
 static void DskCacheFree()
 {
+  __atomic_add_fetch(&cache_revision,1,__ATOMIC_RELEASE);
   auto *old=blkdev.cache_base;
   __atomic_store_n(&blkdev.cache_base,nullptr,__ATOMIC_RELEASE);
   Free(blkdev.cache_ctrl);
@@ -172,9 +181,12 @@ extern "C" void DskCacheAddCpp(CDrv *dv,const uint8_t *buf,int64_t blk,
 
 static void DskCacheInvalidate(CDrv *dv,CBlkDev *bd)
 {
-  if (!DskCacheEnabled())
+  if (!DskCacheEnabled()) {
+    __atomic_add_fetch(&cache_revision,1,__ATOMIC_RELEASE);
     return;
+  }
   CYieldLock lock(sys_semas[SEMA_DSK_CACHE]);
+  __atomic_add_fetch(&cache_revision,1,__ATOMIC_RELEASE);
   if (!blkdev.cache_hash_table)
     return;
   auto *ctrl=blkdev.cache_ctrl;

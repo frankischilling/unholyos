@@ -100,6 +100,9 @@
        reinterpret_cast<uintptr_t>(F64PowerBits))
       KERNEL_EXPORT("FileNameAbs", reinterpret_cast<uintptr_t>(FileNameAbs))
       KERNEL_EXPORT("FileNameAbsChecked", reinterpret_cast<uintptr_t>(FileNameAbsChecked))
+      KERNEL_EXPORT("DskCacheRevision", reinterpret_cast<uintptr_t>(DskCacheRevision))
+      KERNEL_EXPORT("FileReadStored", reinterpret_cast<uintptr_t>(FileReadStored))
+      KERNEL_EXPORT("FileExpandStored", reinterpret_cast<uintptr_t>(FileExpandStored))
       KERNEL_EXPORT("FileReadCpp", reinterpret_cast<uintptr_t>(FileReadCpp))
       KERNEL_EXPORT("FileReadCheckedCpp", reinterpret_cast<uintptr_t>(FileReadCheckedCpp))
       KERNEL_EXPORT("FileWriteCpp",

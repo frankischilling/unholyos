@@ -6477,6 +6477,15 @@ no cache entry. The previous Clang kernel at `47483fb0` reported
 The expanded probe's SHA-256 is
 `b40e4f989f5afb55427e3aaa56951c7f75a0e23ad1e1a4418c0290f58919b6fe`.
 
+[ResidentFallback.HC](../Linux/Fixtures/ResidentFallback.HC) follows
+`Kernel/BlkDev/DskFile.HC::FileRead` through both spellings of a file.
+When `Spell.TXT.Z` is resident, a request for `Spell.TXT` finds the
+resident archive before the plain disk file. This remains true after
+`Del` removes the archive. Writing a new nonresident archive clears the
+hash entry. Both VMware guests printed `Resident spellings FF DONE`.
+Run `make test-storage-services` or use `--storage-services-reference`
+to repeat these checks.
+
 `ResidentFileNativeProbe.HC` checks failed resident and nonresident
 rewrites, then drops the cache entry and reads the original bytes from
 disk. A second task repeatedly rewrites plain and compressed resident

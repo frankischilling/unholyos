@@ -264,6 +264,11 @@ uint64_t FsRawFileWrite(CDrv *dv,const char *cur_dir,const char *name,
 }
 
 
+extern "C" uint8_t *FileExpandStored(const uint8_t *data,size_t size,size_t &expanded,CHeapCtrl *hc)
+{
+  return ExpandBuf(data,size,expanded,hc);
+}
+
 static uint8_t *FileExpand(uint8_t *data, size_t &size, uint64_t attr,
                            CHeapCtrl *hc,bool *bad_archive=nullptr)
 {
@@ -278,7 +283,7 @@ static uint8_t *FileExpand(uint8_t *data, size_t &size, uint64_t attr,
         arc.compression_type>CT_8_BIT || arc.expanded_size>MEM_MAPPED_SPACE;
   }
   size_t expanded = 0;
-  auto *res = ExpandBuf(data, size, expanded, hc);
+  auto *res = FileExpandStored(data,size,expanded,hc);
   Free(data);
   size = expanded;
   return res;
@@ -457,7 +462,7 @@ static uint8_t *FileReadDisk(const char *filename,const char *path,
 
 static uint8_t *FileRead2(const char *filename,size_t *out_size,
                           uint64_t *out_attr,bool *bad_archive,uint64_t *error,
-                          const uintptr_t *frame)
+                          const uintptr_t *frame,bool stored=false)
 {
   auto &task = *CurrentTask();
   auto *hc = task.data_heap;
@@ -478,7 +483,7 @@ static uint8_t *FileRead2(const char *filename,size_t *out_size,
     else
       data=FileReadDisk(filename,path,alt,size,attr,error?*error:path_error,frame);
   }
-  if (data)
+  if (data && !stored)
     data = FileExpand(data, size, attr, hc,bad_archive);
   Free(alt);
   Free(path);
@@ -489,6 +494,13 @@ static uint8_t *FileRead2(const char *filename,size_t *out_size,
   if (out_attr)
     *out_attr = attr;
   return data;
+}
+
+// Use the same resident files, spelling order and directory restoration as
+// FileRead when comparing the stored bytes before expanding an archive.
+extern "C" uint8_t *FileReadStored(const char *filename,size_t &size,uint64_t &attr)
+{
+  return FileRead2(filename,&size,&attr,nullptr,nullptr,nullptr,true);
 }
 
 extern "C" uint8_t *FileReadCpp(const char *filename,size_t *out_size,

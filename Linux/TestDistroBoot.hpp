@@ -1982,8 +1982,10 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       if (mode=="--distro-boot")
         VerifyInstalledConfig(test);
     }
-    if (mode=="--distro-hd-boot")
+    if (mode=="--distro-hd-boot") {
+      VerifyRegistryLinks(test);
       VerifyDolDocHelp(test);
+    }
     vm.Quit();
     std::cout << (reference ? "TempleOS" : "UnholyOS") << " distribution "
               << (hard_drive ? "hard drive" : "DVD")
