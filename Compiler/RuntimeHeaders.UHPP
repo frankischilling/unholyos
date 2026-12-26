@@ -2,6 +2,8 @@
 
 #include "../Kernel/KernelB.UHPP"
 
+void CmpMemberOrder(CHashClass &cls);
+
 bool CmpDefine(CHashTable *table,const char *name,const char *value,
                uint64_t line=0,const char *index=nullptr,const char *file="Kernel/KernelA.HH");
 CHashClass *FindType(const char *name, CHashTable *table);
@@ -20,7 +22,7 @@ bool CmpKernelCallback(CHashTable *table, CHashClass &record,
 bool CmpMemberFormat(CMemberLst &member, const char *format, CHeapCtrl *heap);
 bool CmpKernelFunctionPointer(CHashTable *table,const char *name,
                               CHashClass &result,const char *arg=nullptr,
-                              CHashClass *type=nullptr);
+                              CHashClass *type=nullptr,bool zero_default=false);
 bool CmpKernelRecords(CHashTable *table, CHashClass *task);
 bool CmpAdamRecords(CHashTable *table, CHashClass *task);
 bool CmpCodeToolsData(CHashTable *table);

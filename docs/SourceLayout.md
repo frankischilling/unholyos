@@ -1235,6 +1235,24 @@ a complete C++ `CMemberLst` object. Offset assertions cover the leading
 `next` field and the class's tail field. The insertion path also accepts
 a null tail.
 
+The declarations built at startup use the same dimension head as
+`PrsArrayDims` in `Compiler/PrsVar.HC`. Its `cnt` stays zero and
+`total_cnt` holds the element count. Each child describes one axis.
+Function parameters occupy eight bytes even for `Bool` and `U8`.
+`MacroTask` keeps the unnamed argument from `Adam/DolDoc/DocMacro.HC`.
+
+`Compiler/KernelRecords.UCPP` registers `CDocEntryBase` as the parent
+of `CDocEntry`. A walk of the derived member list starts with `attr`.
+`MemberFind` still finds inherited names such as `tag`. The callbacks
+in `CDocEntry`, `CDoc`, `CDC`, `CTaskSettings` and `CMathODE` appear
+where `Kernel/KernelA.HH` declares them, including the unions that
+share offsets. The CPU and task fields come from several initializers.
+`CmpMemberOrder` rebuilds each lookup tree after its last field arrives.
+
+[HeaderLayout.HC](../Linux/Fixtures/HeaderLayout.HC) checks those lists,
+duplicate padding, forwarded types, callback defaults and argument slots
+on TempleOS and the rewrite. It reads the records in the running guest.
+
 After failed completion of a forward class, `PrsClassDef` retains the
 sentinel restored by `ClassMemberLstDel`; it no longer overwrites it
 with null. That retry path is checked as native recovery behavior.
@@ -8322,8 +8340,9 @@ actual `1.00001` operand. The demo's TSC samples also depend on VM scheduling.
 and `IC_NOP2`. `OptSetNOP1` clears the instruction flags, while
 `OptSetNOP2` keeps them and sets the stack delta. Both retain the
 raw type of the first operand and result. `Kernel/KernelA.HH` declares
-`U16 class CICType`, so `CInit.UCPP` marks its 16-bit value assignable
-alongside the two byte fields.
+`U16 class CICType`. As in `PrsVar.HC`, `CInit.UCPP` sets its
+`fwd_class` to `U16`. The class retains its two byte fields and
+`OptClassFwd` follows the declared type for whole-word operations.
 
 `OptFixupBinaryOp1` and `OptFixupUnaryOp` return 0, 1 or 2 through
 their byte return slots. The comparison with floating zero at

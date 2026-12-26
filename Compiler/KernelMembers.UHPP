@@ -11,29 +11,51 @@ struct CKernelMember
   const char *format=nullptr;
 };
 
-template <size_t N>
+struct CCmpField
+{
+  const char *name;
+  CHashClass *record,*type;
+  size_t offset,count=0;
+  const char *format=nullptr;
+};
+
+inline bool CmpField(CHashClass &cls,const CKernelMember &field,CHeapCtrl *heap)
+{
+  auto *name=StrNew(field.name,heap);
+  auto *m=name?MemberAdd(cls,name,*field.type,field.offset):nullptr;
+  if (!m) {
+    Free(name);
+    return false;
+  }
+  if (field.count) {
+    auto *axis=reinterpret_cast<CArrayDim *>(CAlloc(sizeof(CArrayDim),heap));
+    if (!axis)
+      return false;
+    axis->cnt=field.count;
+    axis->total_cnt=1;
+    m->dim.next=axis;
+    m->dim.total_cnt=field.count;
+    m->size=field.count*field.type->size;
+  }
+  return !field.format || CmpMemberFormat(*m,field.format,heap);
+}
+
+template<size_t N>
 static bool CmpKernelMembers(CHashClass &cls,const CKernelMember (&fields)[N])
 {
   auto *heap=CurrentTask()->data_heap;
-  for (const auto &field : fields) {
-    auto *name=StrNew(field.name,heap);
-    auto *m=name?MemberAdd(cls,name,*field.type,field.offset):nullptr;
-    if (!m) {
-      Free(name);
+  for (const auto &field:fields)
+    if (!CmpField(cls,field,heap))
       return false;
-    }
-    if (field.count) {
-      auto *axis=reinterpret_cast<CArrayDim *>(CAlloc(sizeof(CArrayDim),heap));
-      if (!axis)
-        return false;
-      axis->cnt=field.count;
-      axis->total_cnt=1;
-      m->dim.next=axis;
-      m->dim.total_cnt=field.count;
-      m->size=field.count*field.type->size;
-    }
-    if (field.format && !CmpMemberFormat(*m,field.format,heap))
+  return true;
+}
+
+template<size_t N>
+static bool CmpFields(const CCmpField (&fields)[N])
+{
+  auto *heap=CurrentTask()->data_heap;
+  for (const auto &f:fields)
+    if (!CmpField(*f.record,{f.name,f.type,f.offset,f.count,f.format},heap))
       return false;
-  }
   return true;
 }

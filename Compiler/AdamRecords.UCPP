@@ -453,7 +453,7 @@ static bool CmpPaletteClass(CHashTable *table)
   auto *cls = CmpKernelClass(table, "CBGR48", sizeof(CBGR48));
   if (!cls)
     return false;
-  cls->fwd_class = FindType("I64i", table);
+  cls->fwd_class = FindType("I64", table);
   auto *heap = CurrentTask()->data_heap;
   auto *u16 = FindType("U16", table);
   constexpr struct
@@ -482,7 +482,7 @@ static bool CmpBMPRecords(CHashTable *table)
   auto *bmp = CmpKernelClass(table, "CFileBMP", sizeof(CFileBMP));
   if (!bgr || !bmp)
     return false;
-  bgr->fwd_class = FindType("U32i", table);
+  bgr->fwd_class = FindType("U32", table);
   auto *u8 = FindType("U8", table), *u16 = FindType("U16", table),
        *u32 = FindType("U32", table), *u0 = FindType("U0", table);
   auto *heap = CurrentTask()->data_heap;
@@ -532,7 +532,7 @@ static bool CmpBMPRecords(CHashTable *table)
     return false;
   dim->cnt = BMP_COLORS_NUM;
   dim->total_cnt = 1;
-  palette->dim = {dim, 1, BMP_COLORS_NUM};
+  palette->dim = {dim, 0, BMP_COLORS_NUM};
   palette->size = sizeof(CFileBMP::palette);
   auto *paint = reinterpret_cast<void *>(CmpSysExport("ms_paint_palette"));
   return paint && CmpKernelGlobal(table, "ms_paint_palette", u8, paint,
@@ -679,8 +679,8 @@ static bool CmpDCData(CHashTable *table)
   auto *dc = CmpKernelClass(table, "CDC", sizeof(CDC));
   if (!color16 || !color32 || !p || !p2 || !point_queue || !sym || !dc)
     return false;
-  color16->fwd_class = FindType("U16i", table);
-  color32->fwd_class = FindType("U32i", table);
+  color16->fwd_class = FindType("U16", table);
+  color32->fwd_class = FindType("U32", table);
   auto *heap = CurrentTask()->data_heap;
   auto *u0 = FindType("U0", table);
   auto *u8 = FindType("U8", table);
@@ -691,13 +691,7 @@ static bool CmpDCData(CHashTable *table)
   auto *boolean = FindType("Bool", table);
   auto *bgr48 = FindType("CBGR48", table);
   auto *task = FindType("CTask", table) + 1;
-  const struct
-  {
-    const char *name;
-    CHashClass *record, *type;
-    size_t offset;
-    size_t count = 0;
-  } members[]{
+  const CCmpField members[]{
       {"color", color16, u8, offsetof(CColorROPU16, color)},
       {"rop", color16, u8, offsetof(CColorROPU16, rop)},
       {"c0", color32, color16, offsetof(CColorROPU32, c0)},
@@ -718,7 +712,7 @@ static bool CmpDCData(CHashTable *table)
       {"sny", sym, i64, offsetof(CGrSym, sny)},
       {"snz", sym, i64, offsetof(CGrSym, snz)},
       {"start", dc, u0, 0},
-      {"cdt", dc, u64, offsetof(CDC, cdt)},
+      {"cdt", dc, FindType("CDate",table), offsetof(CDC, cdt)},
       {"x0", dc, i32, offsetof(CDC, x0)},
       {"y0", dc, i32, offsetof(CDC, y0)},
       {"width", dc, i32, offsetof(CDC, width)},
@@ -740,55 +734,39 @@ static bool CmpDCData(CHashTable *table)
       {"y", dc, i32, offsetof(CDC, y)},
       {"z", dc, i32, offsetof(CDC, z)},
       {"thick", dc, i32, offsetof(CDC, thick)},
-      {"sym", dc, sym, offsetof(CDC, sym)},
-      {"cur_x", dc, i32, offsetof(CDC, cur_x)},
-      {"cur_y", dc, i32, offsetof(CDC, cur_y)},
-      {"cur_z", dc, i32, offsetof(CDC, cur_z)},
-      {"collision_cnt", dc, i64, offsetof(CDC, collision_cnt)},
-      {"nearest_dist", dc, i64, offsetof(CDC, nearest_dist)},
-      {"min_x", dc, i64, offsetof(CDC, min_x)},
-      {"max_x", dc, i64, offsetof(CDC, max_x)},
-      {"min_y", dc, i64, offsetof(CDC, min_y)},
-      {"max_y", dc, i64, offsetof(CDC, max_y)},
-      {"dc_signature", dc, u32, offsetof(CDC, dc_signature)},
-      {"mem_task", dc, task, offsetof(CDC, mem_task)},
-      {"win_task", dc, task, offsetof(CDC, win_task)},
-      {"alias", dc, dc + 1, offsetof(CDC, alias)},
-      {"body", dc, u8 + 1, offsetof(CDC, body)},
-      {"depth_buf", dc, i32 + 1, offsetof(CDC, depth_buf)},
-      {"db_z", dc, i64, offsetof(CDC, db_z)},
   };
-  for (const auto &member : members) {
-    auto *name = StrNew(member.name, heap);
-    auto *entry =
-        name ? MemberAdd(*member.record, name, *member.type, member.offset)
-             : nullptr;
-    if (!entry) {
-      Free(name);
-      return false;
-    }
-    if (member.count) {
-      auto *axis =
-          reinterpret_cast<CArrayDim *>(CAlloc(sizeof(CArrayDim), heap));
-      if (!axis)
-        return false;
-      axis->cnt = member.count;
-      axis->total_cnt = 1;
-      entry->dim.next = axis;
-      entry->dim.total_cnt = member.count;
-      entry->size = member.type->size * entry->dim.total_cnt;
-    }
-  }
-  const char *transform_args[]{"dc", "_x", "_y", "_z"};
+  const CKernelMember tail[]{
+      {"sym", sym, offsetof(CDC, sym)},
+      {"cur_x", i32, offsetof(CDC, cur_x)},
+      {"cur_y", i32, offsetof(CDC, cur_y)},
+      {"cur_z", i32, offsetof(CDC, cur_z)},
+      {"pad", i32, offsetof(CDC, pad)},
+      {"collision_cnt", i64, offsetof(CDC, collision_cnt)},
+      {"nearest_dist", i64, offsetof(CDC, nearest_dist)},
+      {"min_x", i64, offsetof(CDC, min_x)},
+      {"max_x", i64, offsetof(CDC, max_x)},
+      {"min_y", i64, offsetof(CDC, min_y)},
+      {"max_y", i64, offsetof(CDC, max_y)},
+      {"dc_signature", u32, offsetof(CDC, dc_signature)},
+      {"pad", u32, offsetof(CDC, signature_pad)},
+      {"mem_task", task, offsetof(CDC, mem_task)},
+      {"win_task", task, offsetof(CDC, win_task)},
+      {"alias", dc + 1, offsetof(CDC, alias)},
+      {"body", u8 + 1, offsetof(CDC, body)},
+      {"depth_buf", i32 + 1, offsetof(CDC, depth_buf)},
+      {"db_z", i64, offsetof(CDC, db_z)},
+  };
+  const char *transform_args[]{"dc", "x", "y", "z"};
   CHashClass *transform_types[]{dc + 1, i64 + 1, i64 + 1, i64 + 1};
-  if (!CmpKernelCallback(table, *dc, "transform", offsetof(CDC, transform),
+  if (!CmpFields(members) ||
+      !CmpKernelCallback(table, *dc, "transform", offsetof(CDC, transform),
                          *u0, 4, transform_args, transform_types))
     return false;
 
   const char *lighting_args[]{"dc", "p1", "p2", "p3", "color"};
   CHashClass *lighting_types[]{dc + 1, p + 1, p + 1, p + 1, color32};
   if (!CmpKernelCallback(table, *dc, "lighting", offsetof(CDC, lighting), *u0,
-                         5, lighting_args, lighting_types))
+                         5, lighting_args, lighting_types) || !CmpKernelMembers(*dc,tail))
     return false;
 
   auto *timing = CmpKernelClass(table, "CWinMgrTimingGlbls", sizeof(CWinMgrTimingGlbls));
@@ -1027,7 +1005,7 @@ static bool CmpFileSNDData(CHashTable *table)
   if (!dim)
     return false;
   dim->cnt=dim->total_cnt=1;
-  body->dim={dim,1,1};
+  body->dim={dim,0,1};
   body->size=sizeof(CFileSND::body);
   return true;
 }
@@ -1203,20 +1181,13 @@ static bool CmpTaskSettingsData(CHashTable *table)
   auto *cls = CmpKernelClass(table, "CTaskSettings", sizeof(CTaskSettings));
   if (!cls)
     return false;
-  auto *heap = CurrentTask()->data_heap;
   auto *task = FindType("CTask", table);
   auto *dc = FindType("CDC", table);
   auto *u0 = FindType("U0", table);
   auto *i64 = FindType("I64", table);
   auto *u8 = FindType("U8", table);
   auto *boolean = FindType("Bool", table);
-  const struct
-  {
-    const char *name;
-    CHashClass *record, *type;
-    size_t offset;
-    size_t count = 0;
-  } members[]{
+  const CCmpField members[]{
       {"next_settings", task, cls + 1, offsetof(CTask, next_settings)},
       {"next", cls, cls + 1, offsetof(CTaskSettings, next)},
       {"cur_dir", cls, u8 + 1, offsetof(CTaskSettings, cur_dir)},
@@ -1224,53 +1195,35 @@ static bool CmpTaskSettingsData(CHashTable *table)
       {"right", cls, i64, offsetof(CTaskSettings, right)},
       {"top", cls, i64, offsetof(CTaskSettings, top)},
       {"bottom", cls, i64, offsetof(CTaskSettings, bottom)},
-      {"song_task", cls, task + 1, offsetof(CTaskSettings, song_task)},
-      {"animate_task", cls, task + 1, offsetof(CTaskSettings, animate_task)},
-      {"scroll_x", cls, i64, offsetof(CTaskSettings, scroll_x)},
-      {"scroll_y", cls, i64, offsetof(CTaskSettings, scroll_y)},
-      {"scroll_z", cls, i64, offsetof(CTaskSettings, scroll_z)},
-      {"palette", cls, FindType("CBGR48", table),
-       offsetof(CTaskSettings, palette), COLORS_NUM},
-      {"win_inhibit", cls, FindType("U32", table),
-       offsetof(CTaskSettings, win_inhibit)},
-      {"text_attr", cls, u8, offsetof(CTaskSettings, text_attr)},
-      {"title_src", cls, u8, offsetof(CTaskSettings, title_src)},
-      {"border_attr", cls, u8, offsetof(CTaskSettings, border_attr)},
-      {"border_src", cls, u8, offsetof(CTaskSettings, border_src)},
-      {"task_title", cls, u8, offsetof(CTaskSettings, task_title),
-       sizeof(CTaskSettings::task_title)},
-      {"border", cls, boolean, offsetof(CTaskSettings, border)},
-      {"hide_cursor", cls, boolean, offsetof(CTaskSettings, hide_cursor)},
-      {"highlight_cursor", cls, boolean,
-       offsetof(CTaskSettings, highlight_cursor)},
-      {"scroll", cls, boolean, offsetof(CTaskSettings, scroll)},
-      {"autocomplete", cls, boolean, offsetof(CTaskSettings, autocomplete)},
-      {"pad", cls, boolean, offsetof(CTaskSettings, pad), 3},
   };
-  for (const auto &member : members) {
-    auto *name = StrNew(member.name, heap);
-    auto *entry =
-        name ? MemberAdd(*member.record, name, *member.type, member.offset)
-             : nullptr;
-    if (!entry) {
-      Free(name);
-      return false;
-    }
-    if (member.count) {
-      auto *axis =
-          reinterpret_cast<CArrayDim *>(CAlloc(sizeof(CArrayDim), heap));
-      if (!axis)
-        return false;
-      axis->cnt = member.count;
-      axis->total_cnt = 1;
-      entry->dim.next = axis;
-      entry->dim.total_cnt = member.count;
-      entry->size = member.type->size * member.count;
-    }
-  }
+  const CKernelMember tail[]{
+      {"song_task", task + 1, offsetof(CTaskSettings, song_task)},
+      {"animate_task", task + 1, offsetof(CTaskSettings, animate_task)},
+      {"scroll_x", i64, offsetof(CTaskSettings, scroll_x)},
+      {"scroll_y", i64, offsetof(CTaskSettings, scroll_y)},
+      {"scroll_z", i64, offsetof(CTaskSettings, scroll_z)},
+      {"palette", FindType("CBGR48", table),
+       offsetof(CTaskSettings, palette), COLORS_NUM},
+      {"win_inhibit", FindType("U32", table),
+       offsetof(CTaskSettings, win_inhibit)},
+      {"text_attr", u8, offsetof(CTaskSettings, text_attr)},
+      {"title_src", u8, offsetof(CTaskSettings, title_src)},
+      {"border_attr", u8, offsetof(CTaskSettings, border_attr)},
+      {"border_src", u8, offsetof(CTaskSettings, border_src)},
+      {"task_title", u8, offsetof(CTaskSettings, task_title),
+       sizeof(CTaskSettings::task_title)},
+      {"border", boolean, offsetof(CTaskSettings, border)},
+      {"hide_cursor", boolean, offsetof(CTaskSettings, hide_cursor)},
+      {"highlight_cursor", boolean,
+       offsetof(CTaskSettings, highlight_cursor)},
+      {"scroll", boolean, offsetof(CTaskSettings, scroll)},
+      {"autocomplete", boolean, offsetof(CTaskSettings, autocomplete)},
+      {"pad", boolean, offsetof(CTaskSettings, pad), 3},
+  };
   const char *args[]{"task", "dc"};
   CHashClass *types[]{task + 1, dc + 1};
-  return CmpKernelCallback(table, *task, "draw_it", offsetof(CTask, draw_it),
+  return CmpFields(members) &&
+         CmpKernelCallback(table, *task, "draw_it", offsetof(CTask, draw_it),
                            *u0, 2, args, types) &&
          CmpKernelCallback(table, *task, "task_end_cb",
                            offsetof(CTask, task_end_cb), *u0, 0, nullptr,
@@ -1280,7 +1233,7 @@ static bool CmpTaskSettingsData(CHashTable *table)
                            types) &&
          CmpKernelCallback(table, *cls, "task_end_cb",
                            offsetof(CTaskSettings, task_end_cb), *u0, 0,
-                           nullptr, nullptr);
+                           nullptr, nullptr) && CmpKernelMembers(*cls,tail);
 }
 
 static bool CmpMenuData(CHashTable *table, CHashClass *task)
@@ -1558,6 +1511,7 @@ static bool CmpClassReportData(CHashTable *table, CHashClass &task)
       {"pad", &task, u16, offsetof(CTask, pad)},
       {"new_answer", &task, boolean, offsetof(CTask, new_answer)},
       {"answer_type", &task, u8, offsetof(CTask, answer_type)},
+      {"pad", &task, u8, offsetof(CTask, answer_pad), sizeof(CTask::answer_pad)},
       {"answer", &task, i64, offsetof(CTask, answer)},
       {"answer_time", &task, f64, offsetof(CTask, answer_time)},
       {"last_fun", &task, FindType("CHashFun", table) + 1, offsetof(CTask, last_fun)},
@@ -1580,7 +1534,7 @@ static bool CmpClassReportData(CHashTable *table, CHashClass &task)
         return false;
       dim->cnt = field.count;
       dim->total_cnt = 1;
-      member->dim = {dim, 1, int64_t(field.count)};
+      member->dim = {dim, 0, int64_t(field.count)};
       member->size = field.type->size * field.count;
     }
   }
@@ -1589,35 +1543,7 @@ static bool CmpClassReportData(CHashTable *table, CHashClass &task)
   if (!CmpKernelCallback(table, *cpu, "profiler_timer_irq",
                          offsetof(CCPU, profiler_timer_irq), *u0, 1, names, types))
     return false;
-  // Keep these native records in storage order, including fields added by
-  // the separate kernel header initializers. Rebuild the lookup tree.
-  CHashClass *records[]{&task, cpu};
-  for (auto *cls : records) {
-    CMemberLst *sorted = nullptr;
-    for (auto *m = cls->member_lst_and_root; m;) {
-      auto *next = m->next;
-      auto **link = &sorted;
-      while (*link && (*link)->offset <= m->offset)
-        link = &(*link)->next;
-      m->next = *link;
-      *link = m;
-      m = next;
-    }
-    cls->member_lst_and_root = sorted;
-    for (auto *m = sorted; m; m = m->next) {
-      m->left = m->right = nullptr;
-      if (m != sorted) {
-        auto **link = &cls->member_lst_and_root;
-        while (*link) {
-          auto cmp = StrCmpCpp(reinterpret_cast<const uint8_t *>((*link)->str),
-                               reinterpret_cast<const uint8_t *>(m->str));
-          link = cmp < 0 ? &(*link)->left : &(*link)->right;
-        }
-        *link = m;
-      }
-      cls->last_in_member_lst = m;
-    }
-  }
+  CmpMemberOrder(*cpu);
   auto *cpus = reinterpret_cast<void *>(CmpSysExport("SYS_CPU_STRUCTS"));
   auto *count = reinterpret_cast<void *>(CmpSysExport("SYS_MP_CNT"));
   auto *initial = reinterpret_cast<void *>(CmpSysExport("SYS_MP_CNT_INITIAL"));
