@@ -71,6 +71,38 @@ changes one boot value at a time and restores all three. A match takes
 one sector read and each mismatch takes two. The test checks both the
 return value and the change in `blkdev.read_cnt`, in 512-byte blocks.
 
+### IDE polling and task exit
+
+In Terry A. Davis's `Kernel/BlkDev/DskATA.HC`, `ATAWaitNotBUSY` and
+`ATAWaitDRQ` sample one bit up to three times. After three misses they
+yield before checking the absolute deadline. This also applies to an
+expired deadline. A status of `0xFF` has both bits set. It satisfies
+the data request and leaves the controller busy.
+
+`ATAGetDevId` sends IDENTIFY and updates `bd->last_time` before that
+first wait. The native implementation uses a temporary sector on the
+stack and copies it to Adam's heap only when the caller keeps the
+record. `ATAReadNativeMax` first drains a busy disk with one data word
+per yield. A timeout there leaves the old `max_blk` and timestamp intact.
+
+Both units on an IDE channel use the same command registers. UnholyOS
+keeps a task owner per command port so a command can yield between
+polls. A task waiting for that port yields too. The primary and
+secondary ports have fixed slots. Other ports reserve a slot for the
+duration of the command. A kill can discard the suspended C++ frame,
+so task cleanup releases any pending command before an exit callback
+can use the port again.
+
+[`ATAPoll.HC`](../Linux/Fixtures/ATAPoll.HC) runs under
+`make test-ata-report` and on the VMware comparison DVD. It uses two
+unused ports in these VM configurations, `0x1E8` and `0x168`. It checks
+the status first and exercises polling, independent channels, two
+callers sharing a channel, task death with and without an exit callback,
+IDENTIFY and both directions of the busy-disk drain. Only run this
+fixture on the test VMs. It issues commands to those ports.
+
+### Disc commands
+
 The IDE command sequences follow `DskATA.HC` from the select write to
 the next register write. A DVD read selects the drive for NOP, start
 and READ(12). An earlier version sampled status four extra times at

@@ -1,5 +1,6 @@
 #include "../KernelB.UHPP"
 #include "DskAddDev.UHPP"
+#include "DskATA.UHPP"
 
 uint64_t disk_lock_flags;
 
@@ -286,8 +287,9 @@ extern "C" uint64_t BlkDevInitCpp(CBlkDev *bd)
 
 void BlkDevsRelease(bool can_yield)
 {
-  if (!blkdev.blkdevs) return;
   auto *task=CurrentTask();
+  ATAChannelsRelease(task);
+  if (!blkdev.blkdevs) return;
   for (size_t i=0;i<BLKDEVS_NUM;i++) {
     {
       CMemLock lock(disk_lock_flags);

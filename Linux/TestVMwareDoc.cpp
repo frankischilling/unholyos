@@ -45,6 +45,7 @@ Free(vm_adam_line);
   start+="\n"+Source("KCfgSizes.HC");
   start+="\n"+Source("KCfgCasts.HC");
   start+="\n"+Source("DVDWindow.HC");
+  start+="\n"+Source("ATAPoll.HC");
   start+="\n"+Source("GrInitTablesProbe.HC");
   start+="\n"+Source("GrInitReentry.HC");
   start+="\n"+Source("GrInitMenus.HC");
@@ -135,7 +136,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Dictionary errors ","7 DONE"},{"PCI reports ","3FF DONE"},
       {"Read callers ","FFFF DONE"},{"Kernel choices ","FFFF DONE"},
       {"Boot calculations ","FFF DONE"},{"Boot casts ","FFFF DONE"},
-      {"DVD window ","FFFFF DONE"},
+      {"DVD window ","FFFFF DONE"},{"ATA polling ","FFF DONE"},
       {"Graphics tables ","3FF DONE"},{"Graphics reentry ","7F DONE"},
       {"Sprite menus ","FF FF 3 DONE"},
       {"Heap reuse ","7F FF DONE"},
