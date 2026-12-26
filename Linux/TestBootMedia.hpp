@@ -3,6 +3,7 @@
 #include "BootMedia.hpp"
 #include "Bootstrap/RedSeaMedia.hpp"
 #include "../Adam/God/GodBible.UHPP"
+#include "../Adam/Opt/Boot/BootDVD.UHPP"
 #include "../Kernel/KernelA.UHPP"
 #include "../Kernel/KStart16.UHPP"
 
@@ -732,7 +733,8 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             "Compiler exports must be unique and relative");
     }
   constexpr std::string_view home_imports[]{
-      "ACInitCpp", "AutoCompleteCpp", "BibleLine2VerseCpp", "BootHDTemplate", "CdCpp", "ClipDelCpp",
+      "ACInitCpp", "AutoCompleteCpp", "BibleLine2VerseCpp", "BootDVDTemplate",
+      "BootHDTemplate", "BootMHDTemplate", "CdCpp", "ClipDelCpp",
       "DirCpp", "DocTermNewCpp", "FsFileLookup", "FsIsDir", "KbdTypeMaticCpp",
       "KeyDevAddCpp", "MapFileLoad", "PathDrive", "PutKeyCpp", "RandU32Cpp", "SilentCpp",
       "TaskValidateCpp", "TaskWaitCpp", "TypeCpp", "UserCpp", "WinBorderCpp", "WinMaxCpp",
@@ -1209,13 +1211,10 @@ static CBootMedia VerifyMedia(const fs::path &iso, const fs::path &kernel_path,
             ReadLE(disc, header + 24, 8) == size && disc[header + 32] == 0xE9,
         "Invalid CBinFile or CKernel header");
 
-  constexpr std::string_view marker = "UNHOLYOS-CD-LBA!";
-  std::string_view stage1(reinterpret_cast<const char *>(disc.data() + loader),
-                          dvd);
-  size_t off = stage1.find(marker);
-  Check(off != stage1.npos && off + marker.size() + 8 <= dvd,
-        "Missing DVD loader extent");
-  off += loader + marker.size();
+  Check(loader+dvd<=disc.size(),"Truncated DVD loader");
+  const auto layout=BootDVDPatch(disc.data()+loader);
+  Check(layout.extent,"Missing DVD loader extent");
+  const size_t off=loader+layout.extent;
   uint64_t lba = ReadLE(disc, off, 4), sectors = ReadLE(disc, off + 4, 2),
            shift = ReadLE(disc, off + 6, 2);
   const auto prefix=(start%4)*blk;

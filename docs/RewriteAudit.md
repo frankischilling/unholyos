@@ -214,13 +214,14 @@ links to `~/Registry.HC` resolve to the account's compressed file after
 installation. On a fresh DVD the registry exists only in memory.
 
 The DVD writer follows `Adam/Opt/Boot/DskISORedSea.HC::RedSeaISO9660Stage1`.
-The kernel carries the bytes from `BDVD_START` to `BDVD_END` in
-`BootDVD.asm`. The writer zeroes the rest of the 2,048-byte sector and
-patches the extent. The host still builds the full sector for the DVD.
+For an ordinary DVD the writer copies the 465 bytes between
+`BDVD_START` and `BDVD_END`, zeroes the rest of the 2,048-byte sector
+and patches the extent. The 286th sector and high debug images need
+the extended read loop after `BDVD_END`.
 `test-iso9660-writer` compares the guest sector with that DVD and checks
-the eight extent bytes against the guest's stage-two file. Keeping the
-padding out of the kernel saves 1,472 bytes of template data below
-the loader at `0x96600`.
+the eight extent bytes against the guest's stage-two file.
+`test-dvd-loader-boundary` checks the ordinary loader against the
+TempleOS bytes and boots the largest low image at all four shifts.
 
 The index distinguishes a translated routine from an adapter that
 only supplies arguments and calls it. For example, `MN:InstEntryFind`

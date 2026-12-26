@@ -83,14 +83,13 @@ U0 RedSeaISOImageProbe()
     root=*(out+24)(U64 *);
     if (FBlkRead(f,out,64,1) && *(out+80)(U32 *)==blocks/4 &&
         *(out+152)(U32 *)==root && FBlkRead(f,out,84,4)) {
-      for (i=0;i+24<=DVD_BLK_SIZE;i++)
-        if (!MemCmp(out+i,"UNHOLYOS-CD-LBA!",16)) {
-          lba=*(out+i+16)(U32 *);
-          sectors=*(out+i+20)(U16 *);
-          shift=*(out+i+22)(U16 *);
-          res|=8;
-          break;
-        }
+      // Terry A. Davis's BootDVD.HC puts BDVD_BLK_LO at byte 136.
+      if (!StrCmp(out+71,"Loading TempleOS")) {
+        lba=*(out+136)(U32 *);
+        sectors=*(out+140)(U16 *);
+        shift=*(out+142)(U16 *);
+        res|=8;
+      }
     }
   }
   FClose(f);

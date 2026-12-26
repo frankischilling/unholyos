@@ -1016,8 +1016,10 @@ The source reference is [TempleOS at c26482bb6ad3f80106d28504ec5db3c6a360732c](h
   A conventional kernel can occupy up to 584,192 bytes. A shifted
   kernel normally gets one extra sector as in TempleOS. When that would
   require 287 sectors, the builders use the exact count if it fits.
-  The loader copies the full boot sector to `0x96600`. It reads the first
-  285 sectors directly into memory starting at `0x7C00`. Only 512 bytes
+  The loader copies the full boot sector to `0x96600`. Up to 285 sectors
+  use the 465-byte TempleOS loader with zero padding. Larger images
+  select an extra loop after `BDVD_END`. Both paths read the first
+  sectors directly into memory starting at `0x7C00`. Only 512 bytes
   remain below the loader, so it reads sector 286, when needed, at
   `0x7400`. After removing the RedSea prefix, it appends the 512 to 2,048
   bytes that fit. `make test-dvd-loader-boundary` checks the complete
@@ -1028,7 +1030,13 @@ The source reference is [TempleOS at c26482bb6ad3f80106d28504ec5db3c6a360732c](h
   The native `MakeBoot` publishes the five `DD_BOOT_HIGH_LOC_*` strings
   that Terry A. Davis's `BootDVD.HC`, `BootHD.HC`, `BootMHD.HC` and
   `BootMHD2.HC` create at include time. DolDoc reads the DVD range in
-  `Doc/MemOverview.DD` from these definitions.
+  `Doc/MemOverview.DD` from these definitions. `BootLabels.HC` checks
+  the four live templates before installation. The BIOS partition
+  loader has 159 bytes of code and data after the 90-byte volume
+  header. The master boot record uses 201 bytes and its menu occupies
+  574 bytes in `BootMHD2.BIN.C`. The guest installer updates the live
+  addresses, block count and menu before it writes the two stages.
+  The separate AHCI build keeps its BIOS stack and read checks.
 - `Adam/Opt/Boot/BootDVD.HC` starts at `BDVD_START`, relocates to low memory above the kernel area, reads the kernel one DVD block at a time, and shifts it down to `BOOT_RAM_BASE`. The high half of EAX carries the RedSea shift and EBX carries the DVD block.
 - `Kernel/KernelA.HH` defines `CBinFile`, `CKernel`, and `CGDT`. The disk image uses their startup layout. The linker fixes the kernel at the DVD address. `MakeBIN --kernel-image` packs the ELF sections and appends TOSB exports for `LoadKernel`. The reference applies its relocation records during startup, while the native image contains its final addresses from the link.
 - `Kernel/KStart16.HC`, `Kernel/KStart32.HC`, and `Kernel/KStart64.HC` describe the real-mode firmware calls, the change to flat 32-bit segments, and the change to 64-bit mode.

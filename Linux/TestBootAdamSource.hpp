@@ -1961,7 +1961,8 @@ private:
             const auto name = ReadGuestName(vm, entry[1]);
             const auto symbol = Read<9>(address);
             const auto link = symbol[3] ? ReadGuestName(vm, symbol[3]) : std::string{};
-            if (name.starts_with("BHD_")) {
+            if (name.starts_with("BHD_") || name.starts_with("BDVD_") ||
+                name.starts_with("BMHD_") || name.starts_with("BMHD2_")) {
               String(symbol[3]);
               installers.Label(name,link,symbol);
             } else if (auto *image = AsmSource(link)) {

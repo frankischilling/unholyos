@@ -69,18 +69,47 @@ struct CInstall {
 
   void Label(const std::string &name,const std::string &link,const std::array<uint64_t,9> &symbol)
   {
-    static const std::map<std::string,int> lines{
-        {"BHD_CODE",10},{"BHD_BLK_CNT",48},{"BHD_DAP_BLK",53},{"BHD_END",91}};
+    static const std::map<std::string,std::string> lines{
+        {"BDVD_START","BootDVD.HC,11"},
+        {"BDVD_BLK_LO","BootDVD.HC,57"},
+        {"BDVD_BLK_HI","BootDVD.HC,58"},
+        {"BDVD_BLK_CNT","BootDVD.HC,59"},
+        {"BDVD_SHIFT_BLKS","BootDVD.HC,60"},
+        {"BDVD_PROGRESS_STEP","BootDVD.HC,61"},
+        {"BDVD_PROGRESS_VAL","BootDVD.HC,62"},
+        {"BDVD_PUT_CHAR","BootDVD.HC,64"},
+        {"BDVD_RET","BootDVD.HC,69"},
+        {"BDVD_PUTS","BootDVD.HC,71"},
+        {"BDVD_MAIN","BootDVD.HC,78"},
+        {"BDVD_END","BootDVD.HC,186"},
+        {"BHD_CODE","BootHD.HC,10"},
+        {"BHD_BLK_CNT","BootHD.HC,48"},
+        {"BHD_DAP_BLK","BootHD.HC,53"},
+        {"BHD_END","BootHD.HC,91"},
+        {"BMHD_START","BootMHD.HC,10"},
+        {"BMHD_CODE","BootMHD.HC,11"},
+        {"BMHD_BLK_CNT","BootMHD.HC,62"},
+        {"BMHD_DAP_BLK","BootMHD.HC,67"},
+        {"BMHD_END","BootMHD.HC,105"},
+        {"BMHD2_START","BootMHD2.HC,10"},
+        {"BMHD2_BOOT_MSG","BootMHD2.HC,33"},
+        {"BMHD2_BLK_ARRAY","BootMHD2.HC,38"},
+        {"BMHD2_DAP_BLK","BootMHD2.HC,42"},
+        {"BMHD2_PUT_CHAR","BootMHD2.HC,46"},
+        {"BMHD2_RET","BootMHD2.HC,51"},
+        {"BMHD2_PUTS","BootMHD2.HC,53"},
+        {"BMHD2_END","BootMHD2.HC,120"},
+    };
     Check(uint32_t(symbol[2])==(HTT_EXPORT_SYS_SYM|HTF_IMM) && lines.contains(name) &&
-              link==std::string(root)+"BootHD.HC,"+std::to_string(lines.at(name)) &&
+              link==root+lines.at(name) &&
               !symbol[4] && !symbol[5] && !symbol[6] && !symbol[7] && symbol[8] &&
-              labels.emplace(name,symbol[8]).second,"Invalid partition boot label");
+              labels.emplace(name,symbol[8]).second,("Invalid boot label "+name).c_str());
   }
 
   void Verify()
   {
     Check(functions.size()==std::size(bindings) && seen.size()==std::size(definitions) &&
-              hd_make && dvd_make && labels.size()==4,"Missing boot installer records");
+              hd_make && dvd_make && labels.size()==29,"Missing boot installer records");
     const auto code=labels.at("BHD_CODE"),count=labels.at("BHD_BLK_CNT"),
                lba=labels.at("BHD_DAP_BLK"),end=labels.at("BHD_END");
     Check(code<count && count+2<=lba && lba+8<=end && end-code<=sizeof(CFAT32Boot::code),

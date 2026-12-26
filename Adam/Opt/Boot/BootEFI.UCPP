@@ -1,4 +1,5 @@
 #include "../../../Kernel/BootEFI.UHPP"
+#include "BootDVD.UHPP"
 #include <stddef.h>
 
 using U8=uint8_t;
@@ -146,16 +147,9 @@ struct [[gnu::packed]] CExtent
 
 static const CExtent *KernelExtent()
 {
-  constexpr char marker[]="UNHOLYOS-CD-LBA!";
   const auto *sector=EFI_DVD+21*2048;
-  for (unsigned i=0;i<=2048-16-sizeof(CExtent);i++) {
-    unsigned j=0;
-    while (j<16 && sector[i+j]==marker[j])
-      j++;
-    if (j==16)
-      return reinterpret_cast<const CExtent *>(sector+i+16);
-  }
-  return nullptr;
+  const auto layout=BootDVDPatch(sector);
+  return layout.extent?reinterpret_cast<const CExtent *>(sector+layout.extent):nullptr;
 }
 
 #endif

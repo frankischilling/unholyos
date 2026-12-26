@@ -68,10 +68,11 @@ static int TestMHDInstall(const char *qemu,const fs::path &iso,
       auto visible=step(5);
       std::ofstream(install/"guest.txt")<<visible;
       Check(visible.find("MHD REINSTALL=1 DONE")!=std::string::npos &&
-            visible.find("MHD OLD SIZE 574")!=std::string::npos &&
-            visible.find("MHD NEW SIZE 574")==std::string::npos &&
-            visible.find("MHD NEW SIZE ")!=std::string::npos,
+            visible.find("MHD OLD SIZE 525")!=std::string::npos &&
+            visible.find("MHD NEW SIZE 574")!=std::string::npos,
             "Guest MBR reinstall did not resize the existing stage");
+      Check(visible.find("MHD live F DONE")!=std::string::npos,
+            "The live master boot labels differ from the installed stages");
       Check(MasterBootSector(disk)==written,"Reinstall moved the live MBR extent");
       vm.Quit();
     }
