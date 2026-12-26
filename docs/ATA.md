@@ -71,6 +71,12 @@ changes one boot value at a time and restores all three. A match takes
 one sector read and each mismatch takes two. The test checks both the
 return value and the change in `blkdev.read_cnt`, in 512-byte blocks.
 
+The IDE command sequences follow `DskATA.HC` from the select write to
+the next register write. A DVD read selects the drive for NOP, start
+and READ(12). An earlier version sampled status four extra times at
+each selection. The driver still polls for readiness and data requests.
+The native reset and preflight paths keep their four settling reads.
+
 For normal IDE DVD reads, `ATAPIReadBlks` in `DskATA.HC` and
 `DVDImageRead` in `DskCDDVD.HC` allow three timed attempts. Each gets
 seven seconds plus four milliseconds per native sector. The fourth

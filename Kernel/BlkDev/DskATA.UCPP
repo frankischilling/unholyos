@@ -69,6 +69,13 @@ static uint64_t ATADeadline(uint64_t milliseconds)
 static void ATASel(const CBlkDev &bd)
 {
   OutU8(bd.base0+ATAR0_SEL,((bd.flags&BDF_EXT_SIZE)?0xEF:0xE0)|bd.unit<<4);
+}
+
+// Only the native recovery and readiness checks poll after selecting.
+// DskATA.HC proceeds directly to the next write in a command sequence.
+static void ATASelWait(const CBlkDev &bd)
+{
+  ATASel(bd);
   for (unsigned i = 0; i < 4; i++)
     InU8(bd.base0 + ATAR0_STAT);
 }
@@ -479,7 +486,7 @@ static bool ATARecoverPIO(const CBlkDev &bd, uint8_t ready = ATAS_DRDY)
   BusyCpp(20);
   OutU8(ctrl, ATA_CTRL);
   BusyCpp(2000);
-  ATASel(bd);
+  ATASelWait(bd);
   return ATAPIOReady(bd, ATADeadline(5000), ready);
 }
 
@@ -495,7 +502,7 @@ static bool ATABlkSel(const CBlkDev &bd,uint64_t lba,uint8_t cnt,uint64_t deadli
   const auto limit=bd.flags&BDF_EXT_SIZE?ATA_LBA48_SECTORS:ATA_LBA28_SECTORS;
   if (!cnt || lba>limit-cnt || lba+cnt>uint64_t(bd.max_blk)+1)
     return false;
-  ATASel(bd);
+  ATASelWait(bd);
   if (!ATAPIOReady(bd,deadline))
     return false;
   ATABlkSelCpp(bd,lba,cnt);
@@ -728,7 +735,7 @@ static int ATAPIDiscPacket(CBlkDev &bd,const uint16_t (&packet)[6],
     ATARecoverPIO(bd,0);
     return -1;
   };
-  ATASel(bd);
+  ATASelWait(bd);
   int status=ATAWait(bd,deadline,0);
   if (status<0 || (status&ATAS_DRQ))
     return recover();
@@ -840,7 +847,7 @@ bool ATAPIPreventRemoval(CBlkDev &bd, bool prevent)
   if (BootAHCI() && AHCIDVDMatches(bd))
     return !AHCIDVDPacket(pkt,nullptr,0,5000);
   uint64_t deadline=ATADeadline(5000);
-  ATASel(bd);
+  ATASelWait(bd);
   if (ATAWait(bd,deadline,0)<0)
     return false;
   ATACmdCpp(bd,ATA_PACKET);
