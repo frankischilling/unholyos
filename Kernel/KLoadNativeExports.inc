@@ -252,7 +252,7 @@
        reinterpret_cast<uintptr_t>(PrintWarnCpp))
       KERNEL_EXPORT("PutFileLinkCpp", reinterpret_cast<uintptr_t>(PutFileLinkCpp))
       KERNEL_EXPORT("PutS", reinterpret_cast<uintptr_t>(PutS))
-      KERNEL_EXPORT("RaiseHolyC", reinterpret_cast<uintptr_t>(RaiseHolyC))
+      KERNEL_EXPORT("RaiseHolyC", reinterpret_cast<uintptr_t>(RaiseHolyCEntry))
       KERNEL_EXPORT("RethrowHolyC",
        reinterpret_cast<uintptr_t>(RethrowHolyC))
       KERNEL_EXPORT("StrCmpCpp", reinterpret_cast<uintptr_t>(StrCmpCpp))

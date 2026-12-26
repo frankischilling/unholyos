@@ -1,0 +1,175 @@
+#include "../BootMedia.hpp"
+#include "../../Kernel/NativeSourceMap.UHPP"
+
+#include <algorithm>
+#include <cstring>
+#include <iostream>
+#include <map>
+#include <string>
+
+using namespace std::string_literals;
+
+static void Check(bool ok,const std::string &reason)
+{
+  if (!ok)
+    throw std::runtime_error(reason);
+}
+
+using Sources=std::map<std::string,size_t,std::less<>>;
+
+static Sources ReadSources(const char *path)
+{
+  std::ifstream input(path);
+  Sources sources;
+  std::string line;
+  while (std::getline(input,line)) {
+    const auto split=line.find('\t');
+    Check(split!=line.npos,"Malformed source list");
+    const auto text=FileRead(line.substr(split+1));
+    sources[line.substr(0,split)]=std::count(text.begin(),text.end(),'\n')+
+                                (!text.empty() && text.back()!='\n');
+  }
+  Check(input.eof() && !sources.empty(),"Missing boot source list");
+  return sources;
+}
+
+static size_t CheckRows(const Sources &sources,const CNativeSourceRows &map,
+                        uint32_t extent,size_t end,std::string_view name)
+{
+  const auto *rows=reinterpret_cast<const CNativeSourceRow *>(&map+1);
+  const auto *base=reinterpret_cast<const char *>(&map);
+  const auto paths=sizeof(map)+map.count*sizeof(*rows);
+  Check(!rows[0].offset && paths<=end,"Bad initial source row");
+  size_t lines=0;
+  for (size_t i=0;i<map.count;i++) {
+    const auto &row=rows[i];
+    const auto next=i+1<map.count ? rows[i+1].offset : extent;
+    Check(row.offset<next && next<=extent,"Overlapping source rows");
+    const auto *expected=row.line?&row:nullptr;
+    Check(NativeSourceRowAt(map,row.offset)==expected &&
+          NativeSourceRowAt(map,next-1)==expected,"Incorrect instruction lookup");
+    if (!row.line) {
+      Check(!row.file,"A source gap points to a file");
+      continue;
+    }
+    Check(paths<=row.file && row.file<end &&
+          std::memchr(base+row.file,0,end-row.file),"Invalid path in debug rows");
+    const std::string file=base+row.file;
+    auto at=sources.find(file);
+    Check(at!=sources.end(),"Source missing from boot media list: "+file);
+    if (name=="FloatOp")
+      Check(file=="Compiler/CompilerB.UHPP","FloatOp lost its header location");
+    if (name=="CallHolyC1")
+      Check(file=="Kernel/KUtils.asm","CallHolyC1 lost its macro invocation");
+    if (row.line>at->second)
+      throw std::runtime_error("Line past end of "+file+", "+std::to_string(row.line)+
+                               " in "+std::string(name)+"+"+std::to_string(row.offset));
+    ++lines;
+  }
+  Check(lines,"Empty native function");
+  return lines;
+}
+
+static void CheckBodies(const Sources &sources,const CNativeSourceRows &map,
+                        uint32_t anchor,const std::vector<uint32_t> &exports,
+                        const char *path)
+{
+  const auto *footer=NativeSourceFooter(map);
+  Check(footer && footer->anchor==anchor,"Missing native function directory");
+  const auto *base=reinterpret_cast<const uint8_t *>(&map)+map.size-footer->size;
+  const size_t size=footer->size-sizeof(*footer)-footer->count*sizeof(CNativeSourceBody);
+  const auto *dir=reinterpret_cast<const CNativeSourceBody *>(base+size);
+  constexpr uintptr_t load=0x23456000;
+  const uintptr_t address=load+anchor;
+  CNativeBodyMatch found{};
+  size_t lines=0,bytes=0;
+  bool callback=false;
+  uint32_t end=0;
+  for (size_t i=0;i<footer->count;i++) {
+    const auto &body=dir[i];
+    Check(end<=body.start && body.start<body.limit,"Overlapping functions");
+    if (end<body.start)
+      Check(!NativeSourceBodyFind(map,address,load+end,found) &&
+            !NativeSourceBodyFind(map,address,load+body.start-1,found),"Function in a gap");
+    Check(body.rows<size && !(body.rows%4),"Bad function row offset");
+    const auto *rows=NativeSourceRows(base+body.rows,size-body.rows);
+    Check(rows,"Malformed function rows");
+    const auto length=body.limit-body.start;
+    Check(NativeSourceBodyFind(map,address,load+body.start,found) &&
+          !found.offset && found.rows==rows && *found.name &&
+          NativeSourceBodyFind(map,address,load+body.limit-1,found) &&
+          found.offset==length-1 && found.rows==rows,"Wrong relocated function");
+    lines+=CheckRows(sources,*rows,length,rows->size,found.name);
+    callback|=std::string_view(found.name)=="CallHolyC1";
+    bytes+=length;
+    end=body.limit;
+  }
+  Check(!NativeSourceBodyFind(map,address,load+end,found) &&
+        !NativeSourceBodyFind(map,address,load-1,found),"Escaped module limits");
+  if (!anchor)
+    Check(callback,"Missing private callback");
+  for (const auto start:exports)
+    Check(!NativeSourceBodyFind(map,address,load+start,found),"Hidden public entry");
+  std::cout<<path<<" resolved "<<footer->count<<" private functions, "<<lines
+           <<" line ranges and "<<bytes<<" bytes with "<<exports.size()<<" public entries\n";
+}
+
+static void CheckMap(const Sources &sources,const char *path)
+{
+  const auto bytes=FileRead(path);
+  const auto zero=std::find(bytes.begin(),bytes.end(),0);
+  Check(zero!=bytes.end(),"Missing DolDoc terminator");
+  size_t pos=zero-bytes.begin()+1;
+  std::string_view text(reinterpret_cast<const char *>(bytes.data()),pos-1);
+  uint32_t index=0,anchor=0;
+  std::vector<uint32_t> exports,storage;
+  for (;pos<bytes.size();) {
+    const auto number=ReadLE(bytes,pos,4);
+    const auto size=ReadLE(bytes,pos+8,4);
+    pos+=16;
+    const auto newline=text.find('\n');
+    Check(newline!=text.npos && number==++index && pos<=bytes.size() &&
+          size<=bytes.size()-pos,"Malformed map attachment");
+    const auto link=text.substr(0,newline);
+    text.remove_prefix(newline+1);
+    Check(link.ends_with(",BI="+std::to_string(number)+"$"),"Mismatched DolDoc link");
+    const auto min=ReadLE(bytes,pos,4),max=ReadLE(bytes,pos+4,4);
+    const size_t classic=(max-min+4)*4;
+    Check(min<=max && classic<size,"Missing native source rows");
+    const uint32_t start=ReadLE(bytes,pos+8,4);
+    const uint32_t limit=ReadLE(bytes,pos+classic-4,4);
+    Check(start<limit,"Bad public function extent");
+    exports.push_back(start);
+    // DolDoc attachments can start at any byte. Use aligned storage as
+    // MapFileLoad does when it reads each attachment into its own block.
+    std::vector<uint32_t> copy(CeilDiv(size-classic,4));
+    std::memcpy(copy.data(),bytes.data()+pos+classic,size-classic);
+    const auto *rows=NativeSourceRows(copy.data(),size-classic);
+    Check(rows && rows->size==size-classic,"Invalid native rows");
+    const auto *footer=NativeSourceFooter(*rows);
+    CheckRows(sources,*rows,limit-start,rows->size-(footer?footer->size:0),link);
+    if (link.starts_with("$LK,\""s+NATIVE_KERNEL_MAP+"\",") ||
+        link.starts_with("$LK,\""s+NATIVE_COMPILER_MAP+"\",")) {
+      Check(footer && storage.empty(),"Expected one native function directory");
+      anchor=start;
+      storage=std::move(copy);
+    } else
+      Check(!footer,"Unexpected function directory");
+    pos+=size;
+  }
+  Check(text.empty() && !storage.empty(),"Incomplete boot map");
+  CheckBodies(sources,*NativeSourceRows(storage.data(),storage.size()*4),
+              anchor,exports,path);
+}
+
+int main(int argc,char **argv)
+try {
+  Check(argc>2,"TestNativeBodies native.list file.MAP ...");
+  const auto sources=ReadSources(argv[1]);
+  for (int i=2;i<argc;i++)
+    CheckMap(sources,argv[i]);
+  return 0;
+} catch (const std::exception &error) {
+  std::cerr<<error.what()<<'\n';
+  return 1;
+}

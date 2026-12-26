@@ -20,6 +20,8 @@ ifeq ($(BIOS_AHCI),1)
 CXXFLAGS += -DUNHOLYOS_BIOS_AHCI
 AHCI_ASM := -DUNHOLYOS_BIOS_AHCI
 endif
+# With DWARF 5, addr2line 2.42 can pair a header's line with the including file.
+GUEST_DEBUG := -gdwarf-4 -g1
 KERNEL_CXXFLAGS = $(CXXFLAGS:-Os=-Oz)
 ifneq ($(findstring clang,$(CXX)),)
 # Keep repeated instruction sequences out of the low-memory kernel image.
@@ -636,22 +638,22 @@ $(filter-out $(ADAM_KERNEL_ASM),$(TEST_ASM_OBJ)) $(COMPILER_ASM_OBJ): $(BUILD)/%
 	mkdir -p $(@D)
 	$(NASM) $(NASMFLAGS) -g -F dwarf -f elf64 -o $@ $<
 
-# TaskWait, JobResGet and SpawnQue yield with their frames on the HolyC stack.
-$(BUILD)/Kernel/Job.o $(BUILD)/Kernel/MultiProc.o: private KERNEL_CXXFLAGS += -fno-omit-frame-pointer
+# Keep a walkable frame across task switches and the AutoComplete scan's exception handler.
+$(BUILD)/Kernel/Job.o $(BUILD)/Kernel/MultiProc.o $(BUILD)/Adam/AutoComplete/ACInit.o: private KERNEL_CXXFLAGS += -fno-omit-frame-pointer
 
 $(CXX_OBJ): $(BUILD)/%.o: %.UCPP Makefile
 $(TEST_PROBE_OBJ): $(BUILD)/%.o: %.cpp Makefile
 $(CXX_OBJ) $(TEST_PROBE_OBJ):
 	mkdir -p $(@D)
-	$(CXX) $(KERNEL_CXXFLAGS) -ffunction-sections -fdata-sections -g1 -c -o $@ $<
+	$(CXX) $(KERNEL_CXXFLAGS) -ffunction-sections -fdata-sections $(GUEST_DEBUG) -c -o $@ $<
 
 $(TEST_STARTUP_OBJ): $(BUILD)/Linux/KernelTest/%.o: %.UCPP Makefile
 	mkdir -p $(@D)
-	$(CXX) $(KERNEL_CXXFLAGS) -ffunction-sections -fdata-sections -g1 -DUNHOLYOS_BOOT_TESTS -c -o $@ $<
+	$(CXX) $(KERNEL_CXXFLAGS) -ffunction-sections -fdata-sections $(GUEST_DEBUG) -DUNHOLYOS_BOOT_TESTS -c -o $@ $<
 
 $(COMPILER_CXX_OBJ): $(BUILD)/%.o: %.UCPP Makefile
 	mkdir -p $(@D)
-	$(CXX) $(CXXFLAGS) -g1 -fPIC -fcf-protection=none -c -o $@ $<
+	$(CXX) $(CXXFLAGS) $(GUEST_DEBUG) -fPIC -fcf-protection=none -c -o $@ $<
 
 $(COMPILER_OBJECT): $(COMPILER_CXX_OBJ) $(COMPILER_ASM_OBJ) $(KERNEL_SOURCE_LISTS) $(ADAM_SOURCE_LISTS)
 	$(LD) -m elf_x86_64 -r --no-relax --force-group-allocation -o $@ $(filter %.o,$^)

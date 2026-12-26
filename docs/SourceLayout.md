@@ -11815,6 +11815,38 @@ uses the TOSB payload layout and export bindings. `Linux/Bootstrap/SourceMap.hpp
 outermost DWARF source positions through binutils. The native rows can
 name multiple files within one export.
 
+Private C++ functions and generated assembly adapters have no entry in
+the HolyC export table. Their addresses used to pick up the nearest
+export's name. An exception in `FileReadGuestCpp` could name a write
+routine, and `CallHolyC1` could appear as `InSetMs`. The kernel map now
+stores the private ranges in the binary attachment for `SYS_KERNEL`.
+The compiler map uses `__unholyos_sysv.ExePutS`. Both keep the original
+`CDbgInfo` and the export's native rows at the front. An `NSB1` footer
+locates the sorted directory and its module offsets. The loader still
+relocates only the classic line array.
+
+`Kernel/FunSeg.UCPP` finds the live attachment in the calling task's
+hash chain. It subtracts the module base and searches the directory
+for an exact range before printing a private name or following an
+address link. `Ui` reuses both matches while it prints one instruction.
+An alias at a public entry retains the public map. Neither the directory
+nor a source lookup adds entries to `HashFind` or increments an export's
+use count. Without these maps, `FunSegFind` still supplies the names.
+
+`Kernel/KExcept.HC` records the return addresses from `Caller`. A
+nonreturning C++ call can end on the last byte of its function. The
+inlined `RaiseHolyC` in `Kernel/KernelB.UHPP` leaves a two-byte `UD2`
+after the call into `Kernel/KExcept.asm`. Its address lies inside the
+caller. The exception path never executes it. The exported entry still
+points directly at the assembly routine. `ACInit.UCPP` keeps its frame
+pointer so the walk reaches both the scan adapter and its caller.
+
+The build requests DWARF 4. With GCC 13 and DWARF 5, binutils 2.42
+reported the line of `FloatOp` in `Compiler/CompilerB.UHPP` against
+`Compiler/BackFA.UCPP`. `test-native-bodies` checks each mapped line
+against the files installed on the guest and both ends of each range
+after relocation.
+
 `MakeHome.UCPP` loads both maps before starting the user tasks, following
 `MakeHome.HC`. It attaches them to the table that owns the boot exports.
 A typed HolyC header can use the original export's source information if

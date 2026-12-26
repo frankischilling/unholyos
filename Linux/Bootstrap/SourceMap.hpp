@@ -11,6 +11,9 @@
 #include <cerrno>
 #include <charconv>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <cxxabi.h>
 #include <fstream>
 #include <map>
 #include <memory>
@@ -146,6 +149,10 @@ static std::string SourceMapPath(std::string_view path)
     name = name.lexically_relative(root);
   if (name.empty() || *name.begin() == "..")
     return {};
+  // Test kernels include boot probes from the host tree. Their source
+  // files are absent from the mounted kernel and compiler directories.
+  if (*name.begin()=="Linux")
+    return {};
   const auto ext = name.extension();
   if (ext != ".UCPP" && ext != ".UHPP" && ext != ".cpp" && ext != ".hpp" &&
       ext != ".asm" && ext != ".inc")
@@ -168,7 +175,8 @@ static std::string SourceMapPath(std::string_view path)
 
 static std::map<uint64_t, CSourceMapLine>
 SourceMapLines(const std::filesystem::path &image, const std::string &section,
-               const char *addr2line, std::span<const CSourceMapExport> exports)
+               const char *addr2line, std::span<const CSourceMapExport> exports,
+               std::span<const CSourceMapExport> bodies)
 {
   auto close = [](FILE *file) { std::fclose(file); };
   using CFile = std::unique_ptr<FILE, decltype(close)>;
@@ -178,8 +186,9 @@ SourceMapLines(const std::filesystem::path &image, const std::string &section,
                             "Source map stream");
 
   std::vector<std::pair<uint64_t, uint64_t>> ranges;
-  for (const auto &entry : exports)
-    ranges.emplace_back(entry.start, entry.limit);
+  for (auto list:{exports,bodies})
+    for (const auto &entry:list)
+      ranges.emplace_back(entry.start,entry.limit);
   std::sort(ranges.begin(), ranges.end());
   uint64_t next = 0, requested = 0;
   for (const auto &[start, limit] : ranges) {
@@ -262,6 +271,32 @@ SourceMapLines(const std::filesystem::path &image, const std::string &section,
   return lines;
 }
 
+// Keep the enclosing C++ name when GCC splits a function or the linker
+// retains a local template instantiation. These labels are for %p only.
+static std::string NativeBodyName(const std::string &symbol)
+{
+  auto name=symbol.substr(0,symbol.find('.'));
+  if (name.starts_with("_Z")) {
+    int status;
+    std::unique_ptr<char,decltype(&std::free)> text(
+        abi::__cxa_demangle(name.c_str(),nullptr,nullptr,&status),&std::free);
+    if (!status && text) {
+      name=text.get();
+      constexpr std::string_view local="(anonymous namespace)::";
+      if (name.starts_with(local))
+        name.erase(0,local.size());
+      // A template can include a complete function signature in one of
+      // its arguments. Keep the qualified name of the outer function.
+      name.resize(std::min(name.size(),name.find_first_of("<(")));
+      if (const auto space=name.rfind(' ');space!=name.npos)
+        name.erase(0,space+1);
+    }
+  }
+  if (name.empty() || name.size()>=STR_LEN || name.find_first_of("$\"\\\r\n")!=name.npos)
+    return {};
+  return name;
+}
+
 class CSourceMap
 {
 public:
@@ -301,6 +336,11 @@ public:
             "\",BI=" + std::to_string(count) + "$\n";
     U32(count);
     U32(0);
+    const bool indexed=entry.name==NATIVE_KERNEL_MAP || entry.name==NATIVE_COMPILER_MAP;
+    if (indexed) {
+      bin_size=bins.size();
+      anchor=entry.offset;
+    }
     U32(classic_size+rows.size());
     U32(1);
     U32(min);
@@ -311,13 +351,41 @@ public:
       U32(address != body.end() ? address->second : 0);
     }
     U32(entry.offset + entry.limit - entry.start);
+    if (indexed)
+      anchor_rows=bins.size();
     bins.insert(bins.end(),rows.begin(),rows.end());
+    if (indexed)
+      anchor_end=bins.size();
   }
 
-  Bytes Save() const
+  void AddBody(const CSourceMapExport &entry,
+               const std::map<uint64_t,CSourceMapLine> &lines,
+               const CSourceMapLine *wrapper)
+  {
+    const auto first=lines.lower_bound(entry.start);
+    if (!wrapper && (first==lines.end() || first->first>=entry.limit))
+      return;
+    const auto name=NativeBodyName(entry.name);
+    if (name.empty())
+      return;
+    const auto limit=entry.offset+entry.limit-entry.start;
+    if (limit>UINT32_MAX || entry.offset>=limit || data.size()>UINT32_MAX)
+      throw std::runtime_error("Invalid native function range for "+name);
+    bodies.push_back({uint32_t(entry.offset),uint32_t(limit),uint32_t(data.size())});
+    auto rows=Rows(entry,lines,first,wrapper);
+    data.insert(data.end(),rows.begin(),rows.end());
+    data.insert(data.end(),name.begin(),name.end());
+    data.push_back(0);
+    while (data.size()%4)
+      data.push_back(0);
+  }
+
+  Bytes Save()
   {
     if (!count)
       throw std::runtime_error("No exported source lines found");
+    if (anchor_rows && !bodies.empty())
+      FinishBodies();
     Bytes bytes(text.begin(), text.end());
     bytes.push_back(0);
     bytes.insert(bytes.end(), bins.begin(), bins.end());
@@ -328,6 +396,42 @@ private:
   std::string text;
   Bytes bins;
   uint32_t count = 0;
+  size_t bin_size=0,anchor_rows=0,anchor_end=0;
+  uint32_t anchor=0;
+  Bytes data;
+  std::vector<CNativeSourceBody> bodies;
+
+  void FinishBodies()
+  {
+    std::sort(bodies.begin(),bodies.end(),[](const auto &a,const auto &b) {
+      return a.start<b.start;
+    });
+    uint32_t end=0;
+    for (const auto &body:bodies) {
+      if (body.start<end)
+        throw std::runtime_error("Overlapping native function ranges");
+      AppendU32(data,body.start);
+      AppendU32(data,body.limit);
+      AppendU32(data,body.rows);
+      end=body.limit;
+    }
+    const size_t size=data.size()+sizeof(CNativeSourceFooter);
+    const size_t padding=(-(anchor_end-anchor_rows))&3;
+    const size_t old=ReadLE(bins,bin_size,4);
+    if (old+size+padding>UINT32_MAX)
+      throw std::runtime_error("Oversized native function directory");
+    AppendU32(data,size);
+    AppendU32(data,anchor);
+    AppendU32(data,bodies.size());
+    AppendU32(data,NATIVE_SOURCE_BODIES);
+    const uint32_t bin_bytes=old+padding+size;
+    const uint32_t row_bytes=anchor_end-anchor_rows+padding+size;
+    std::memcpy(bins.data()+bin_size,&bin_bytes,sizeof(bin_bytes));
+    std::memcpy(bins.data()+anchor_rows+offsetof(CNativeSourceRows,size),
+                &row_bytes,sizeof(row_bytes));
+    bins.insert(bins.begin()+anchor_end,padding,0);
+    bins.insert(bins.begin()+anchor_end+padding,data.begin(),data.end());
+  }
 
   static Bytes Rows(const CSourceMapExport &entry,
                     const std::map<uint64_t,CSourceMapLine> &lines,

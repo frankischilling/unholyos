@@ -24,6 +24,17 @@ inline void CCharacterGraphicsTest::RunNativeSourceMap()
            screen.find(prompt) != std::string::npos;
   }, "Source editor did not return to the prompt");
   if (!reference) {
+    cmd(R"hc(ExeFile2("::/PrivateMapProbe.HC");0;)hc");
+    wait_text_at_column("Private source maps 3F 3F 1 DONE",1,"Wrong C++ call target");
+    auto open_body=[&](const char *name,const char *definition) {
+      cmd(std::string(R"hc("Body opened %d\n",Ed("AD:)hc")+name+"+1,1\");0;");
+      wait_text(definition);
+      key("shift-esc");
+      wait_text_at_column("Body opened 1",1);
+      cmd("DocClear(,1);0;");
+    };
+    open_body("private_kpc","FileReadGuestCpp(");
+    open_body("private_cpc","ExePutSCpp(");
     cmd(R"(CHashFun *bf=HashFind("GrBlot",Fs->hash_table,HTT_FUN);0;)");
     cmd(R"(I64 bp=bf->dbg_info(U32 *)[2];0;)");
     cmd(R"(U8 *bn=SrcFileName(bp,64);0;)");

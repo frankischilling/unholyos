@@ -818,14 +818,56 @@ static uint64_t SourceMapLimit(const CElfFile &elf, size_t index, uint64_t start
   return size ? start + size : limit;
 }
 
+using CAssemblySites=std::map<std::pair<size_t,uint64_t>,const CAssemblySite *>;
+
+static std::vector<std::vector<CSourceMapExport>>
+NativeBodies(const CElfFile &elf,std::span<const std::vector<CSourceMapExport>> exports,
+             uint64_t base,const CAssemblySites &sites)
+{
+  // An alias of an export already has a line map. Keep the published
+  // address range and never let a private label replace it.
+  std::vector<std::set<uint64_t>> starts(exports.size());
+  for (size_t i=0;i<exports.size();i++)
+    for (const auto &entry:exports[i])
+      starts[i].insert(entry.start);
+  std::vector<std::vector<CSourceMapExport>> result(exports.size());
+  for (const auto &symbol:elf.symbols) {
+    const auto &s=symbol.header;
+    const auto i=s.st_shndx;
+    if (i>=exports.size() || s.st_value<base)
+      continue;
+    const auto &section=elf.sections[i];
+    if (!section.allocated || !(section.header.sh_flags&SHF_EXECINSTR))
+      continue;
+    const auto start=s.st_value-section.header.sh_addr;
+    auto size=s.st_size;
+    if (ELF64_ST_TYPE(s.st_info)!=STT_FUNC || !size) {
+      // NASM gives a generated callback no ELF size. Only a known
+      // macro identifies an entry here. Text sections also contain data.
+      const auto site=sites.find({i,start});
+      if (ELF64_ST_TYPE(s.st_info)!=STT_NOTYPE || ELF64_ST_BIND(s.st_info)==STB_LOCAL ||
+          site==sites.end() || site->second->label)
+        continue;
+      size=SourceMapLimit(elf,i,start)-start;
+    }
+    if (!starts[i].insert(start).second)
+      continue;
+    CheckRange(start,size,section.header.sh_size,"Native function");
+    const auto offset=base?s.st_value-base:section.offset+start;
+    result[i].push_back({symbol.name,start,start+size,offset});
+  }
+  return result;
+}
+
 static Bytes MakeMap(const CElfFile &elf, const fs::path &input,
                      const char *addr2line,
-                     std::span<const std::vector<CSourceMapExport>> exports)
+                     std::span<const std::vector<CSourceMapExport>> exports,
+                     uint64_t base=0)
 {
   CSourceMap map;
   const auto definitions=HolyCDefinitions();
   const auto wrappers=SourceMapWrappers();
-  std::map<std::pair<size_t,uint64_t>,const CAssemblySite *> sites;
+  CAssemblySites sites;
   for (const auto &symbol:elf.symbols) {
     const auto section=symbol.header.st_shndx;
     const auto site=wrappers.find(symbol.name);
@@ -835,10 +877,16 @@ static Bytes MakeMap(const CElfFile &elf, const fs::path &input,
     const auto offset=symbol.header.st_value-elf.sections[section].header.sh_addr;
     sites.emplace(std::make_pair(section,offset),&site->second);
   }
+  const auto bodies=NativeBodies(elf,exports,base,sites);
   for (size_t i = 0; i < exports.size(); ++i) {
-    if (exports[i].empty())
+    if (exports[i].empty() && bodies[i].empty())
       continue;
-    auto lines=SourceMapLines(input,elf.sections[i].name,addr2line,exports[i]);
+    auto lines=SourceMapLines(input,elf.sections[i].name,addr2line,exports[i],bodies[i]);
+    for (const auto &entry:bodies[i]) {
+      const auto site=sites.find({i,entry.start});
+      map.AddBody(entry,lines,site!=sites.end() && !site->second->label?
+                              &site->second->location:nullptr);
+    }
     for (const auto &entry : exports[i]) {
       const auto site=sites.find({i,entry.start});
       const CSourceMapLine *wrapper=nullptr;
@@ -980,7 +1028,7 @@ static Bytes MakeKernelMap(const fs::path &input, const char *addr2line)
     map[section].push_back({std::move(name),offset,
                             SourceMapLimit(elf,section,offset),value-base});
   });
-  return MakeMap(elf, input, addr2line, map);
+  return MakeMap(elf, input, addr2line, map,base);
 }
 
 static Bytes MakeCompilerMap(const fs::path &input, const fs::path &manifest,
