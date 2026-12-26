@@ -125,12 +125,17 @@ extern "C" CDirEntry *FilesFindGuestCpp(const char *mask,uint64_t flags)
 }
 
 static bool FileFind2(const char *path, CDirEntry *res, uint64_t flags,
-                      bool parents)
+                      bool parents,uint64_t &error)
 {
   if (!path)
     return false;
   const bool old_silent=SilentCpp(true);
-  auto *dirc = DirContextNewCpp(path, false, false, false);
+  bool bad_drive=false;
+  auto *dirc=DirContextNewChecked(path,false,false,false,&bad_drive,&error);
+  if (bad_drive)
+    error=0x767244; // Drv
+  if (error)
+    return false;
   SilentCpp(old_silent);
   if (!dirc)
     return false;
@@ -182,14 +187,17 @@ extern "C" uint64_t FileFindCpp(const char *name, CDirEntry *entry,
                                      : nullptr;
   CDirEntry de{};
   auto *res = entry ? &de : nullptr;
-  bool found = FileFind2(filename, res, flags, false) ||
-               FileFind2(alt, res, flags, false);
-  if (!found && (flags & FUF_SCAN_PARENTS))
-    found = FileFind2(filename, res, flags, true) ||
-            FileFind2(alt, res, flags, true);
-  if (entry)
+  uint64_t error=0;
+  bool found=FileFind2(filename,res,flags,false,error) ||
+             (!error && FileFind2(alt,res,flags,false,error));
+  if (!found && !error && (flags & FUF_SCAN_PARENTS))
+    found=FileFind2(filename,res,flags,true,error) ||
+          (!error && FileFind2(alt,res,flags,true,error));
+  if (entry && !error)
     *entry = de;
   Free(filename);
   Free(alt);
+  if (error)
+    RaiseHolyC(error);
   return found;
 }

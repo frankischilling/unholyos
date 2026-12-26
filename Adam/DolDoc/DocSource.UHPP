@@ -2,7 +2,7 @@
 
 #include "DolDoc.UHPP"
 
-enum class DocSource { Default, Cpp, UnholyCPP, Nasm };
+enum class DocSource { Default, Cpp, UnholyCPP, Nasm, Include };
 
 inline DocSource DocSourceMode(const char *name)
 {
@@ -21,6 +21,8 @@ inline DocSource DocSourceMode(const char *name)
   }
   if (ext[-1]=='.' && (ext[0]|32)=='a' && (ext[1]|32)=='s' && (ext[2]|32)=='m')
     return DocSource::Nasm;
+  if (ext[-1]=='.' && (ext[0]|32)=='i' && (ext[1]|32)=='n' && (ext[2]|32)=='c')
+    return DocSource::Include;
   return DocSource::Default;
 }
 

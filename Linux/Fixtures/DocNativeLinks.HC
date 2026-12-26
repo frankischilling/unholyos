@@ -45,11 +45,21 @@ Bool NativeLinkPair(U8 *name,U8 *base)
 U0 DocNativeLinks()
 {
   I64 bits=0;
+  CDoc *doc;
   if (NativeLinkPair("DocRead","DocFile")) bits|=1;
   if (NativeLinkPair("DocBinPtrRst","DocBin")) bits|=2;
   if (NativeLinkPair("DocDataScan","DocForm")) bits|=4;
   if (NativeLinkPair("DocFileEd","DocLink")) bits|=8;
   if (NativeLinkPair("PrsDollarCmd","DocPlain")) bits|=16;
+  if (NativeLinkRow("MN:AMATH_INVERSE",":/Adam/AMath.inc","%macro AMATH_INVERSE 2"))
+    bits|=32;
+  if (NativeLinkRow("MN:KCFG_FIELD",":/Kernel/KCfgMembers.inc","#define KCFG_FIELD("))
+    bits|=64;
+  doc=DocRead("::/Compiler/KernelDefines.inc");
+  if (doc && doc->flags&DOCF_PLAIN_TEXT && doc->flags&DOCF_NO_CURSOR &&
+      DocFind(doc,,"ST_WARN_ST"))
+    bits|=128;
+  DocDel(doc);
   "Native link rows %X DONE\n",bits;
 }
 

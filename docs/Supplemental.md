@@ -40,6 +40,18 @@ contents with the native archive format. The rebuilt archives may differ
 in their compressed representation, but the expanded bytes must match.
 The original images are not required to build UnholyOS.
 
+With all three original images available, compare every imported file against
+the discs before building media.
+
+```sh
+UNHOLYOS_SUPPLEMENTAL_MEDIA=/path/to/discs make test-supplemental-originals
+```
+
+This host check reads the three RedSea images, expands their archives and
+compares all 346 payloads against the checked-in files. It also checks the
+manifest paths and original compression choices, rejecting missing or extra
+manifest entries. The target requires the original images only when requested.
+
 `Misc/OSInstall.HC` already copies the entire DVD tree to each selected
 installation partition with `CopyTree`. The supplemental directories
 therefore follow the same installation path as the system files.

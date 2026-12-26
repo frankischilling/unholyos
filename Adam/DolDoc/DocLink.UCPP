@@ -45,13 +45,7 @@ extern "C" char *DocEntryLinkCpp(CDoc *doc,CDocEntryBase *entry)
 
 bool DocNativeSource(const char *filename)
 {
-  if (!filename)
-    return false;
-  if (DocSourceMode(filename)!=DocSource::Default)
-    return true;
-  const auto *ext=FileExtDot(DocLinkBaseName(filename));
-  return ext && !StrNICmpCpp(ext,".inc",4) &&
-         (!ext[4] || !StrNICmpCpp(ext+4,".Z",3));
+  return filename && DocSourceMode(filename)!=DocSource::Default;
 }
 
 extern "C" CDoc *DocFileReadCpp(const char *filename, uint64_t flags,

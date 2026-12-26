@@ -151,6 +151,26 @@ temporarily clears each live link to check the fallback, restores it
 and reads both source lines from the DVD. The media check also keeps
 links to adapters with their own processing, such as `Doc2PlainText`.
 
+The native fallback also opens a unique NASM or C++ macro at its
+definition. For example, `MN:AMATH_INVERSE` opens `Adam/AMath.inc`.
+The labels it emits still open the individual invocations. The two
+register macros in Terry A. Davis's `Kernel/KernelA.HH` keep their
+HolyC destinations. The index omits repeated definitions such as
+`KERNEL_EXPORT`. The media check follows native include directives
+and compares the macro line numbers with the sources on the DVD.
+
+`DocRead` treats `.inc` and `.inc.Z` as plain source so a dollar sign
+in a string survives a read. `DocRecalc` uses NASM highlighting when
+the first text entry begins with `;` or `%`, as in the shipped assembly
+includes. Other includes use UnholyC++ highlighting.
+
+The [VMware checks](VMware.md#compare-directory-errors-and-document-macros)
+cover two cases from the original sources. In `Adam/DolDoc/DocRun.HC`,
+`DocEntryRun` takes the action indicated by a macro flag even for a null
+field. In `Kernel/BlkDev/DskDirContext.HC`, a formatting exception from
+`Cd` skips the restoration of the silent flag. The caller sees the
+exception before `FileFind` tries another spelling or clears the result.
+
 The boot test checks another 12 functions from `DocFind.HC`, the two
 editor form classes, the ten terminal menu choices and the three replace
 dialog choices. `EdGoToLine` uses the same form as Ctrl+G. The compiler
@@ -763,7 +783,9 @@ the table, while `ACDWordsLoad` resets the count before the file read.
   intermediate-code, optimization and code-generation pipeline as
   connected work, preserving the reference's representation and ABI.
   `OptPass012.UCPP` implements typed simplification and immediate lowering
-  in the current indexed expression IR. `OptPass3.UCPP` assigns eligible
+  in the current indexed expression IR. Multiplying an integer expression
+  by one on either side keeps the operand and its side effects, as in
+  `Compiler/OptPass012.HC`. `OptPass3.UCPP` assigns eligible
   frame members to RSI, RDI, R10, R11, R14 and R15. R12 and R13 can
   hold nonpointer members under register pressure. Explicit `reg`
   requests also allow floating-point locals. The backend emits their

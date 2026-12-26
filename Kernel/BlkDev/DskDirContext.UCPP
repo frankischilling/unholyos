@@ -132,7 +132,8 @@ static CDirContext *DirContextNew(const char *name,uint8_t make_mask,
     if (!is_dir && (!make_dirs || FileNameChk(dirc->mask))) {
       const bool old_silent=SilentCpp(true);
       is_dir=cd(dirc->mask);
-      SilentCpp(old_silent);
+      if (!error || !*error)
+        SilentCpp(old_silent);
     }
     if (is_dir) {
       Free(dirc->mask);

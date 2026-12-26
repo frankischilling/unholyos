@@ -2,6 +2,8 @@ include Linux/SupplementalFiles.mk
 
 SUPPLEMENTAL_ROOT := Home/Supplemental
 SUPPLEMENTAL_FILES := $(addprefix $(SUPPLEMENTAL_ROOT)/,$(SUPPLEMENTAL_RAW) $(SUPPLEMENTAL_COMPRESSED))
+SUPPLEMENTAL_SOURCE_ARGS := $(foreach path,$(SUPPLEMENTAL_RAW),--file-at $(path) $(SUPPLEMENTAL_ROOT)/$(path)) \
+	$(foreach path,$(SUPPLEMENTAL_COMPRESSED),--compress-at $(path).Z $(SUPPLEMENTAL_ROOT)/$(path))
 SupplementalDest = Home/$(if $(filter Sup1%,$(1)),Sup1,$(if $(filter Sup2%,$(1)),Sup2,Sup3))/$(1)
 SUPPLEMENTAL_ARGS := $(foreach path,$(SUPPLEMENTAL_RAW),--file-at $(call SupplementalDest,$(path)) $(SUPPLEMENTAL_ROOT)/$(path)) \
 	$(foreach path,$(SUPPLEMENTAL_COMPRESSED),--compress-at $(call SupplementalDest,$(path)).Z $(SUPPLEMENTAL_ROOT)/$(path))
@@ -9,6 +11,10 @@ SUPPLEMENTAL_ARGS := $(foreach path,$(SUPPLEMENTAL_RAW),--file-at $(call Supplem
 # complete collection under Home/Supplemental as requested for UnholyOS.
 SUPPLEMENTAL_ARGS += $(foreach path,$(SUPPLEMENTAL_RAW),--file-at $(SUPPLEMENTAL_ROOT)/$(path) $(SUPPLEMENTAL_ROOT)/$(path)) \
 	$(foreach path,$(SUPPLEMENTAL_COMPRESSED),--compress-at $(SUPPLEMENTAL_ROOT)/$(path).Z $(SUPPLEMENTAL_ROOT)/$(path))
+
+.PHONY: test-supplemental-originals
+test-supplemental-originals: $(SUPPLEMENTAL_TOOL)
+	$(SUPPLEMENTAL_TOOL) verify-originals "$(UNHOLYOS_SUPPLEMENTAL_MEDIA)" $(SUPPLEMENTAL_SOURCE_ARGS)
 
 .PHONY: test-supplemental-media
 test-supplemental-media: $(ISO) $(HDD_IMAGE) $(SUPPLEMENTAL_TOOL)

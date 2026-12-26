@@ -1,4 +1,4 @@
-# VMware Workstation is the interactive default. Tests still use QEMU.
+# VMware Workstation is the interactive default. The CI suite uses QEMU.
 VMWARE_DIR ?= VMs
 VMWARE_UI ?= gui
 VMWARE_PASTE_PIPE ?=
@@ -54,7 +54,7 @@ $(BUILD)/Linux/TestVMwareMP: Linux/TestVMwareMP.cpp Linux/TestMPVector.hpp Linux
 test-vmware-mp: $(BUILD)/Linux/TestVMwareMP
 	$< "$(or $(VMWARE_CPUS),1)" "$(VMWARE_DIR)/UnholyOS-DVD"/*.vmem "$(VMWARE_DIR)/TempleOS-DVD"/*.vmem
 
-$(BUILD)/Linux/TestVMwareSnd: Linux/TestVMwareSnd.cpp Linux/BootMedia.hpp
+$(BUILD)/Linux/TestVMwareSnd: Linux/TestVMwareSnd.cpp Linux/BootMedia.hpp Linux/VMwareProbe.hpp
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
 
@@ -66,3 +66,27 @@ vmware-snd: $(BUILD)/Linux/TestVMwareSnd $(VMWARE_TOOL) $(BUILD)/snd-wave-test.i
 
 test-vmware-snd: $(BUILD)/Linux/TestVMwareSnd
 	$< compare "$(VMWARE_DIR)/TempleOS-Snd/serial.log" "$(VMWARE_DIR)/UnholyOS-Snd/serial.log"
+
+VMWARE_DOC_PROBES := DirectoryPathErrorProbe DocEmptyMacroProbe
+VMWARE_DOC_FILES := $(addsuffix .HC,$(addprefix Linux/Fixtures/,$(VMWARE_DOC_PROBES)))
+
+$(BUILD)/Linux/TestVMwareDoc: Linux/TestVMwareDoc.cpp Linux/BootMedia.hpp Linux/VMwareProbe.hpp
+	mkdir -p $(@D)
+	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
+
+$(BUILD)/vmware-doc.iso: $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(PROBE_SOURCES) $(VMWARE_DOC_FILES) \
+		$(COMPILER_RESOURCE) $(COMPILER_MODULE) $(ADAM_STARTUP_SOURCES) $(ADAM_STARTUP_DOCS) \
+		$(GOD_VOCAB) $(STARTUP_DOC) Linux/MakeVMware.mk
+	printf '%s\n' $(VMWARE_DOC_PROBES) > $(BUILD)/VMwareDoc.LST
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home \
+		--compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) $(addprefix --file ,$(VMWARE_DOC_FILES)) \
+		--file-at Linux/ProbeSources.BIN $(PROBE_SOURCES) --file-at Linux/ProbeFiles.LST $(BUILD)/VMwareDoc.LST
+
+.PHONY: vmware-doc test-vmware-doc
+vmware-doc: $(BUILD)/Linux/TestVMwareDoc $(VMWARE_TOOL) $(BUILD)/vmware-doc.iso
+	$< prepare "$(TEMPLEOS_REFERENCE_ISO)" "$(BUILD)/vmware-doc-reference.iso"
+	$(VMWARE_TOOL) $(VMWARE_CPU_ARGS) stock "$(BUILD)/vmware-doc-reference.iso" "$(VMWARE_DIR)/TempleOS-Doc"
+	$(VMWARE_TOOL) $(VMWARE_CPU_ARGS) dvd "$(BUILD)/vmware-doc.iso" "$(VMWARE_DIR)/UnholyOS-Doc"
+
+test-vmware-doc: $(BUILD)/Linux/TestVMwareDoc
+	$< compare "$(VMWARE_DIR)/TempleOS-Doc/serial.log" "$(VMWARE_DIR)/UnholyOS-Doc/serial.log"

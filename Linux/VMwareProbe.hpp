@@ -1,0 +1,89 @@
+#pragma once
+
+#include "BootMedia.hpp"
+
+#include <algorithm>
+#include <array>
+#include <iostream>
+#include <sstream>
+#include <string>
+
+namespace fs=std::filesystem;
+
+static void Check(bool ok,const char *message)
+{
+  if (!ok)
+    throw std::runtime_error(message);
+}
+
+static std::string Source(const char *name)
+{
+  auto bytes=FileRead(fs::path("Linux/Fixtures")/name);
+  return {bytes.begin(),bytes.end()};
+}
+
+// Keep the stock kernel, compiler and Adam. Run the probes after RegInit,
+// before any interactive registration or installation questions.
+static std::string StockStartup()
+{
+  auto start=Source("DocLinkSources/StartOS.HC");
+  const auto cut=start.find("if (!ins_reg.registered)");
+  Check(cut!=start.npos,"Missing stock startup");
+  start.resize(cut);
+  start+=R"(
+Option(OPTf_WARN_PAREN,OFF);
+Option(OPTf_WARN_DUP_TYPES,OFF);
+LBts(&sys_run_level,RLf_HOME);
+U0 ProbeSerial(U8 *s)
+{
+  OutU8(0x3FB,3);
+  while (*s) {
+    while (!(InU8(0x3FD)&32)) {}
+    OutU8(0x3F8,*s++);
+  }
+}
+)";
+  return start;
+}
+
+static void Write64(Bytes &disc,size_t pos,uint64_t value)
+{
+  for (int i=0;i<8;i++)
+    disc.at(pos+i)=value>>(i*8);
+}
+
+// TempleOS V5.03 RedSea DVD. The reference StartOS.HC.Z is the last
+// file. Append a plain StartOS.HC to the copy and redirect its entry.
+static void PrepareStockDVD(const fs::path &input,const fs::path &output,const std::string &start)
+{
+  Check(!fs::exists(output),"Choose a new output file for the test DVD");
+  auto disc=FileRead(input);
+  constexpr size_t base=88*512,root=98*512,bitmap=base+512;
+  Check(disc.size()==17350656 && disc[base+3]==0x88 && ReadLE(disc,base+8,8)==88 &&
+        ReadLE(disc,base+16,8)==disc.size()/512-88 && ReadLE(disc,base+24,8)==98 &&
+        ReadLE(disc,base+32,8)==9 && ReadLE(disc,root+48,8)==1536,
+        "Expected the TempleOS V5.03 DVD layout");
+  size_t entry=root;
+  while (entry<root+1536 && !HasBytes(disc,entry+2,"StartOS.HC.Z"))
+    entry+=64;
+  auto original=Source("StartOS.HC.Z");
+  Check(entry<root+1536 && ReadLE(disc,entry,2)==0xC00 &&
+        ReadLE(disc,entry+40,8)==33883 && ReadLE(disc,entry+48,8)==original.size() &&
+        HasBytes(disc,33883*512,original),"Unexpected stock StartOS.HC.Z");
+  const size_t first=disc.size()/512;
+  disc.insert(disc.end(),start.begin(),start.end());
+  disc.resize(CeilDiv(disc.size(),2048)*2048);
+  const size_t end=disc.size()/512;
+  Check(end-97<=9*4096,"Probes exceed the DVD bitmap");
+  for (size_t i=first-97;i<first-97+CeilDiv(start.size(),512);i++)
+    disc[bitmap+i/8]|=1u<<(i%8);
+  Write64(disc,base+16,end-88);
+  disc[entry+1]=8;
+  disc[entry+12]=disc[entry+13]=0;
+  Write64(disc,entry+40,first);
+  Write64(disc,entry+48,start.size());
+  std::ofstream out(output,std::ios::binary);
+  out.write(reinterpret_cast<const char *>(disc.data()),disc.size());
+  out.close();
+  Check(bool(out),"Cannot write the test DVD");
+}

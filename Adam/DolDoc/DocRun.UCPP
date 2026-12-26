@@ -67,10 +67,9 @@ extern "C" int64_t DocEntryRunCpp(CDoc *doc, CDocEntryBase *entry,
       MsgCpp(MSG_CMD, result, 0, JOBF_DONT_FILTER);
     }
     const auto macro_flags = entry->de_flags;
-    const auto *macro_src =
-        macro_flags & macro ? (left ? full.left_macro : full.right_macro) : nullptr;
-    auto *text =
-        macro_src ? StrNew(macro_src, CurrentTask()->data_heap) : nullptr;
+    auto *text = macro_flags & macro
+        ? StrNew(left ? full.left_macro : full.right_macro, CurrentTask()->data_heap)
+        : nullptr;
     if (text) {
       if (macro_flags & DOCEF_POPUP) {
         DocUnlock(*doc);

@@ -320,6 +320,12 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.vm.ResetDeadline(90s);
   verify_source("MN:GR_HEIGHT","Kernel/KernelA.HH.Z");
   verify_source("FF:::/Compiler/CompilerDefines.inc,IC_ADD","Compiler/CompilerDefines.inc");
+  verify_source("FF:::/Compiler/RuntimeFileUtils.inc,PopUpDiffMenu","Compiler/RuntimeFileUtils.inc");
+  verify_source("MN:AMATH_INVERSE","Adam/AMath.inc");
+  verify_source("MN:HOLYC_CPP","Kernel/KernelA.inc");
+  verify_source("MN:KCFG_FIELD","Kernel/KCfgMembers.inc");
+  verify_source("MN:COMPILER_BIND","Kernel/KLoad.UCPP");
+  verify_source("MN:UNHOLYCPP_MASK","Kernel/KernelA.UHPP");
   for (auto *name:{"SPHT_ELEM_CODE","GR_PEN_BRUSHES_NUM","GR_SCRN_ZOOM_MAX",
                    "gr","TEXT_ROWS","TEXT_COLS"})
     verify_source(std::string("MN:")+name,"Adam/Gr/GrGlbls.HC");
@@ -898,6 +904,12 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.key("shift-esc");
   test.enter_setup(R"(Ed("FF:::/Kernel/KCfg.inc,KCFG_MEM_INIT");)");
   test.wait_text("%define KCFG_MEM_INIT -1");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("MN:AMATH_INVERSE");)");
+  test.wait_text("%macro AMATH_INVERSE 2");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("MN:KCFG_FIELD");)");
+  test.wait_text("#define KCFG_FIELD(c,m)");
   test.key("shift-esc");
   test.enter_setup(R"(Ed("MN:CFG_MEM_INIT");)");
   test.wait_text("CFG_MEM_INIT,CFG_HEAP_INIT,CFG_VAR_INIT");

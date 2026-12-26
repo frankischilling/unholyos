@@ -208,7 +208,7 @@ extern "C" uint64_t CdGuestCpp(const char *name,uint8_t make_dirs)
   return res;
 }
 
-uint64_t IsDirChecked(const char *name,bool *bad_drive)
+uint64_t IsDirChecked(const char *name,bool *bad_drive,uint64_t *error)
 {
   // DskDirB.HC appends the wildcard before DirContextNew splits the
   // first pattern from the rest of a semicolon-separated mask.
@@ -217,11 +217,11 @@ uint64_t IsDirChecked(const char *name,bool *bad_drive)
   if (!mask)
     return false;
   const bool old_silent=SilentCpp(true);
-  auto *context=DirContextNewChecked(mask,false,false,false,bad_drive);
+  auto *context=DirContextNewChecked(mask,false,false,false,bad_drive,error);
   bool res = context != nullptr;
   DirContextDelCpp(context, true);
   Free(mask);
-  if (!bad_drive || !*bad_drive)
+  if ((!bad_drive || !*bad_drive) && (!error || !*error))
     SilentCpp(old_silent);
   return res;
 }
@@ -234,7 +234,10 @@ extern "C" uint64_t IsDirCpp(const char *name)
 extern "C" uint64_t IsDirGuestCpp(const char *name)
 {
   bool bad_drive=false;
-  auto res=IsDirChecked(name,&bad_drive);
+  uint64_t error=0;
+  auto res=IsDirChecked(name,&bad_drive,&error);
+  if (error)
+    RaiseHolyC(error);
   if (bad_drive)
     RaiseHolyC(0x767244); // Drv
   return res;

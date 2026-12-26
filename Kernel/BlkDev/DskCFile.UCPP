@@ -633,11 +633,12 @@ static uint64_t FClose2(CFile *f,bool guest,bool owned=false)
       // An empty copy makes its first write in DirNew. CopySingle owns
       // that handle, while an ordinary FClose caller can retry it.
       bool bad_drive=false;
+      uint64_t path_error=0;
       dirc=guest ? DirContextNewGuestCpp(f->de.full_name,false,false,false):
-                   DirContextNewChecked(f->de.full_name,false,false,false,&bad_drive);
+                   DirContextNewChecked(f->de.full_name,false,false,false,&bad_drive,&path_error);
       if (!dirc) {
         if (owned) FDel(f);
-        return bad_drive?0x767244:0x656C6946; // Drv or File
+        return path_error?path_error:bad_drive?0x767244:0x656C6946; // Drv or File
       }
     }
     if (!(f->flags & FF_USE_OLD_DATETIME)) {

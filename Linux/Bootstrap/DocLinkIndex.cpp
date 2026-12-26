@@ -128,6 +128,16 @@ static int StripComments(std::string &row,bool &block)
 using CDefinitions=std::map<std::pair<std::string,std::string>,CSourceLink>;
 using CNames=std::map<std::string,CSourceLink>;
 
+static void NativeMacro(CNames &macros,const std::string &path,unsigned line,
+                        const std::string &row)
+{
+  static const std::regex directive(
+      R"(^\s*(?:#\s*define|%i?macro)\s+([A-Za-z_]\w*)(?=[\s(]|$))");
+  std::smatch match;
+  if (std::regex_search(row,match,directive))
+    AddSymbol(macros,match[1].str(),path,line,0);
+}
+
 // Keep the line with the name only after finding the opening brace.
 static void NativeTypes(const std::string &path,CDocConstants &constants,
                         CNames &records,CNames &names)
@@ -255,7 +265,8 @@ static void KernelFrames(const std::string &path,CNames &names)
 // GLOBAL only declares the name. Send the editor to the label or to the
 // macro call that emits it, even when GLOBAL follows the definition.
 static void NativeAssembly(const std::string &path,CNames &names,CNames &imports,
-                           CGuestCalls &guests,CNames &local,CDocConstants &values)
+                           CGuestCalls &guests,CNames &local,CDocConstants &values,
+                           CNames &macros)
 {
   std::ifstream in(path);
   if (!in)
@@ -284,9 +295,10 @@ static void NativeAssembly(const std::string &path,CNames &names,CNames &imports
     std::smatch match;
     if (row[start]=='%') {
       const auto token=std::string_view(row).substr(start,row.find_first_of(" \t\r",start)-start);
-      if (token=="%macro" || token=="%imacro")
+      if (token=="%macro" || token=="%imacro") {
+        NativeMacro(macros,path,line,row);
         macro=true;
-      else if (token=="%endmacro")
+      } else if (token=="%endmacro")
         macro=false;
       // SndMath aliases memory operands with %define. They have no
       // independent value outside the routine that sets up the registers.
@@ -491,7 +503,7 @@ static bool ForwardsTo(std::string_view body,std::string_view name)
 // Match routines and record instances within the original source file.
 // A private definition in another translation unit is a different link.
 static void NativeDefinitions(const std::string &path,CDefinitions &definitions,CNames &names,
-                              CNames &globals,CNames &forwarders)
+                              CNames &globals,CNames &forwarders,CNames &macros)
 {
   std::ifstream in(path);
   if (!in)
@@ -514,6 +526,8 @@ static void NativeDefinitions(const std::string &path,CDefinitions &definitions,
   unsigned start=0,rank=0,adapter_line=0;
   for (unsigned line=1;std::getline(in,row);++line) {
     const int braces=StripComments(row,block);
+    if (row.find('#')!=row.npos)
+      NativeMacro(macros,path,line,row);
     if (!adapter.empty()) {
       if (row.starts_with('}')) {
         if (ForwardsTo(body,adapter))
@@ -605,7 +619,7 @@ try {
   const std::regex external(R"(^(?:public\s+)?_extern\s+\w+\s*$)");
   const std::regex variable(
       R"(^(?:public\s+)?_extern\s+\w+\s+[A-Za-z_]\w*[\t *]+([A-Za-z_]\w*)\s*(?:\[[^\]]*\]\s*)*;)");
-  CNames symbols,native,names,imports,globals,variables,private_types,assembly,forwarders;
+  CNames symbols,native,names,imports,globals,variables,private_types,assembly,forwarders,macros;
   CGuestCalls guests;
   CDocConstants constants;
   CDefinitions definitions,private_records;
@@ -631,13 +645,28 @@ try {
           if (!record.ambiguous)
             AddSymbol(private_records,std::pair{original,name},path,record.line,0);
       }
-      NativeDefinitions(path,definitions,names,globals,forwarders);
+      NativeDefinitions(path,definitions,names,globals,forwarders,macros);
       continue;
     }
     if (path=="Kernel/KernelA.inc")
       KernelFrames(path,names);
-    if (path.ends_with(".asm") || path.ends_with(".inc")) {
-      NativeAssembly(path,names,imports,guests,assembly,constants);
+    if (path.ends_with(".asm") || path=="Kernel/KernelA.inc" || path=="Kernel/KCfg.inc") {
+      NativeAssembly(path,names,imports,guests,assembly,constants,macros);
+      continue;
+    }
+    if (path.ends_with(".inc")) {
+      // An include can supply either NASM or C++ macros. Its table rows
+      // are fragments of the including file, not separate declarations.
+      std::ifstream in(path);
+      if (!in)
+        throw std::runtime_error("Could not open "+path);
+      std::string row;
+      bool block=false;
+      for (unsigned line=1;std::getline(in,row);line++) {
+        StripComments(row,block);
+        if (row.find_first_of("#%")!=row.npos)
+          NativeMacro(macros,path,line,row);
+      }
       continue;
     }
     if (!path.ends_with(".HC") && !path.ends_with(".HH"))
@@ -827,6 +856,9 @@ try {
   // A local label may share its name with a live HolyC symbol, native
   // definition or stub. Only offer a destination for an unused name.
   symbols.merge(assembly);
+  // A macro is a separate destination from each label it emits. Keep
+  // existing HolyC definitions such as PUSH_C_REGS ahead of NASM names.
+  symbols.merge(macros);
   LoadAnchors(argv[2],root,symbols);
   // Resolve native definitions first. A HolyC project copy only changes
   // where the editor opens a link that still points to the original source.

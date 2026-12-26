@@ -53,6 +53,30 @@ starting it. Answer **No** to the installation and tour prompts for a
 live session. The [catalog](GameCatalog.md) lists the programs and the
 [reference notes](ScheduledFrames.md) identify the DVD and source revision.
 
+### Compare directory errors and document macros
+
+Use a fresh build directory and the V5.03 DVD identified below. This
+target creates two diskless machines. The reference copy runs the same
+two HolyC files after `RegInit` and sends the document text to COM1.
+The UnholyOS test kernel loads them from the test DVD.
+
+```sh
+make -j8 vmware-doc BUILD=build/doc VMWARE_DIR=VMs/doc TEMPLEOS_REFERENCE_ISO=/path/to/TempleOS.ISO
+```
+
+Boot `VMs/doc/TempleOS-Doc/Boot.vmx` and `VMs/doc/UnholyOS-Doc/Boot.vmx`.
+Wait for `Empty document macros 1FF DONE` in each machine's
+`serial.log`, then power off both machines and compare the logs.
+
+```sh
+make test-vmware-doc BUILD=build/doc VMWARE_DIR=VMs/doc
+```
+
+The directory probe creates a literal `Bad%s` directory on a RAM drive.
+It checks the exception, current directory and silent flag after each
+call. The macro probe compares null and empty strings for both mouse
+buttons and checks the action flag when neither macro is present.
+
 ### Compare the PCM mixer
 
 Use the TempleOS V5.03 DVD with SHA-256

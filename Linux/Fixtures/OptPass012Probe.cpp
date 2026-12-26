@@ -454,6 +454,27 @@ void ControlProbe()
         p.code[never].left==one,"never taken branch");
 }
 
+void MultiplyIdentityProbe()
+{
+  for (auto type : {RT_I8,RT_U8,RT_I16,RT_U16,RT_I32,RT_U32,RT_I64,RT_U64})
+    for (bool literal_left : {false,true}) {
+      CProbe p;
+      auto value=p.Add(IC_CALL,type,NO_IC,0,0,true);
+      auto one=p.Int(1);
+      auto product=p.Add(IC_MUL,RT_I64,literal_left?one:value,
+                          literal_left?value:one,0,true);
+      p.code[product].grouped=true;
+      p.Run();
+      Check(p.code[product].code==IC_HOLYC_TYPECAST &&
+            p.code[product].left==value && p.code[product].right==NO_IC &&
+            p.code[product].type==type,
+            "multiplication by one retains the value and its type");
+      Check(p.code[product].runtime && p.code[product].grouped &&
+            p.code[value].code==IC_CALL,
+            "multiplication identity retains effects and grouping");
+    }
+}
+
 void FloatPrecisionProbe()
 {
   uint16_t saved;
@@ -493,6 +514,7 @@ int main()
     SegmentProbe();
     LabelProbe();
     ControlProbe();
+    MultiplyIdentityProbe();
     std::cout<<"OptPass012: "<<checks<<" checks passed\n";
   } catch (const std::exception &error) {
     std::cerr<<error.what()<<'\n';
