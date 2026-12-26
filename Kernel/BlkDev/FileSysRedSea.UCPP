@@ -823,7 +823,8 @@ static bool RedSeaWriteData(CDrv &dv, uint64_t cluster, const uint8_t *data,
 
 static uint64_t RedSeaDirNew(CDrv &dv, CRedSeaDir &dir, CRedSeaDirEntry &entry,
                              const uint8_t *data, bool directory,
-                             bool reserve = false,bool dvd_align=false,uint64_t parent=INVALID_CLUS)
+                             bool reserve = false,bool dvd_align=false,uint64_t parent=INVALID_CLUS,
+                             uint64_t *error=nullptr)
 {
   CRedSeaDirBuf buf(dv, dir);
   auto *head = buf.head;
@@ -855,11 +856,21 @@ static uint64_t RedSeaDirNew(CDrv &dv, CRedSeaDir &dir, CRedSeaDirEntry &entry,
        RedSeaOverlap(old_cluster, old_blocks, dir.cluster,
                       RedSeaBlocks(head->size))))
     return 0;
+  // RedSeaFileWrite deletes the old name before requesting the new extent.
+  // The private image writer can still restore its saved entry on failure.
+  if (previous && error) {
+    head[previous].attr|=RS_ATTR_DELETED;
+    if (!RedSeaEntryWrite(dv,RedSeaEntryPos(dir,previous),head[previous]))
+      return 0;
+    previous=0;
+  }
   if (!RedSeaMark(dv, old_cluster, old_blocks, false))
     return 0;
+  if (error) old_blocks=0;
   uint64_t cluster = blocks ? RedSeaAllocClus(dv, blocks,dvd_align) : INVALID_CLUS;
   if (blocks && cluster == INVALID_CLUS) {
-    RedSeaMark(dv, old_cluster, old_blocks, true);
+    if (error) *error=0x767244; // Drv
+    else RedSeaMark(dv, old_cluster, old_blocks, true);
     return 0;
   }
   if (empty == i && i + 1 == capacity && !RedSeaDirGrow(dv, dir, head)) {
@@ -1167,12 +1178,13 @@ bool RedSeaStreamCommit(CDrv &dv, const char *path, CDirEntry &de, bool new_file
 
 static uint64_t RedSeaWrite(CDrv &dv, const char *path, const uint8_t *data,
                             size_t size, uint64_t date, uint16_t attr,
-                            bool directory, int64_t entry_cnt = 0,uint64_t parent=INVALID_CLUS)
+                            bool directory, int64_t entry_cnt = 0,uint64_t parent=INVALID_CLUS,
+                            uint64_t *error=nullptr)
 {
   if (!path || *path++ != '/' || (attr & RS_ATTR_DIR))
     return 0;
   CDiskLock lock(dv,CDiskLock::Mode::Ownership);
-  if (!RedSeaNativeWriteReady(dv) || size > uint64_t(dv.size) * BLK_SIZE)
+  if (!RedSeaNativeWriteReady(dv) || (!error && size>uint64_t(dv.size)*BLK_SIZE))
     return 0;
   CRedSeaDir dir{uint64_t(dv.root_clus), 0};
   for (;;) {
@@ -1192,7 +1204,7 @@ static uint64_t RedSeaWrite(CDrv &dv, const char *path, const uint8_t *data,
     entry.datetime = date;
     if (!*path && !directory) {
       entry.size = size;
-      return RedSeaDirNew(dv, dir, entry, data, false);
+      return RedSeaDirNew(dv,dir,entry,data,false,false,false,INVALID_CLUS,error);
     }
 
     CRedSeaDirEntry child;
@@ -1275,9 +1287,9 @@ int64_t RedSeaFilesDel(CDrv &dv, const char *cur_dir, const char *mask,
 }
 
 uint64_t RedSeaFileWrite(CDrv &dv, const char *path, const uint8_t *data,
-                         size_t size, uint64_t date, uint16_t attr)
+                         size_t size, uint64_t date, uint16_t attr,uint64_t *error)
 {
-  return RedSeaWrite(dv, path, data, size, date, attr, false);
+  return RedSeaWrite(dv,path,data,size,date,attr,false,0,INVALID_CLUS,error);
 }
 
 extern "C" uint64_t RedSeaFileWriteCpp(CDrv *dv,const char *cur_dir,const char *name,

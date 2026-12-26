@@ -247,19 +247,24 @@ uint64_t FsRawFileWrite(CDrv *dv,const char *cur_dir,const char *name,
     RaiseHolyC(FileWriteDenied(*dv,cur_dir,name,size>0?size:0,attr));
   if (!WritableFS(*dv) || (size>0 && !buf))
     return 0;
-  CDiskLock lock(*dv,CDiskLock::Mode::Ownership);
-  if (!Name2DirClusCpp(dv,cur_dir))
-    return 0;
+  uint64_t error=0,c;
   auto *dir=*cur_dir=='/'?nullptr:DirEntryFullName("/",cur_dir);
   if (*cur_dir!='/' && !dir)
     return 0;
   auto *path=DirEntryFullName(dir?dir:cur_dir,name);
   Free(dir);
   if (!path) return 0;
-  const auto c=fs_type==FSt_FAT32?
-      FAT32FileWrite(*dv,path,buf,size>0?size:0,date,attr):
-      RedSeaFileWrite(*dv,path,buf,size>0?size:0,date,attr);
+  {
+    CDiskLock lock(*dv,CDiskLock::Mode::Ownership);
+    if (!Name2DirClusCpp(dv,cur_dir))
+      c=0;
+    else if (fs_type==FSt_FAT32)
+      c=FAT32FileWrite(*dv,path,buf,size>0?size:0,date,attr,&error);
+    else
+      c=RedSeaFileWrite(*dv,path,buf,size>0?size:0,date,attr,&error);
+  }
   Free(path);
+  if (error) RaiseHolyC(error);
   return c;
 }
 
@@ -560,7 +565,7 @@ static void FileWriteCache(const char *name,const uint8_t *data,size_t size,
 
 static uint64_t FileWriteDisk(CDirContext *dirc,const char *absname,
                               const uint8_t *data,size_t size,uint64_t date,
-                              uint64_t attr,uint64_t &error)
+                              uint64_t attr,uint64_t &error,bool guest)
 {
   auto *dv=dirc->dv;
   auto *dir=CurrentTask()->cur_dir;
@@ -580,8 +585,8 @@ static uint64_t FileWriteDisk(CDirContext *dirc,const char *absname,
     if (!path) return 0;
     CDiskLock lock(*dv,CDiskLock::Mode::Ownership);
     auto cluster=dv->fs_type==FSt_FAT32?
-        FAT32FileWrite(*dv,path,data,size,date,attr):
-        RedSeaFileWrite(*dv,path,data,size,date,attr);
+        FAT32FileWrite(*dv,path,data,size,date,attr,guest?&error:nullptr):
+        RedSeaFileWrite(*dv,path,data,size,date,attr,guest?&error:nullptr);
     Free(path);
     if (cluster) FileWriteCache(absname,data,size,attr);
     return cluster;
@@ -590,9 +595,9 @@ static uint64_t FileWriteDisk(CDirContext *dirc,const char *absname,
   return 0;
 }
 
-uint64_t FileWriteChecked(const char *filename,const uint8_t *data,
-                          uint64_t count,uint64_t date,uint64_t attr,
-                          uint64_t &error)
+static uint64_t FileWrite2(const char *filename,const uint8_t *data,
+                           uint64_t count,uint64_t date,uint64_t attr,
+                           uint64_t &error,bool guest)
 {
   error=0;
   auto *absname=FileNameAbsChecked(filename,*CurrentTask(),0,error);
@@ -615,7 +620,7 @@ uint64_t FileWriteChecked(const char *filename,const uint8_t *data,
         error=0x6D654D74754FULL; // OutMem
     }
     if (!error)
-      cluster=FileWriteDisk(dirc,absname,data,size,date?date:Now(),attr,error);
+      cluster=FileWriteDisk(dirc,absname,data,size,date?date:Now(),attr,error,guest);
     Free(arc);
   }
   DirContextDelCpp(dirc,!error);
@@ -623,11 +628,18 @@ uint64_t FileWriteChecked(const char *filename,const uint8_t *data,
   return cluster;
 }
 
+uint64_t FileWriteChecked(const char *filename,const uint8_t *data,
+                          uint64_t count,uint64_t date,uint64_t attr,
+                          uint64_t &error)
+{
+  return FileWrite2(filename,data,count,date,attr,error,true);
+}
+
 extern "C" uint64_t FileWriteCpp(const char *filename,const uint8_t *data,
                                  uint64_t count,uint64_t date,uint64_t attr)
 {
   uint64_t error;
-  return FileWriteChecked(filename,data,count,date,attr,error);
+  return FileWrite2(filename,data,count,date,attr,error,false);
 }
 
 extern "C" uint64_t FileWriteGuestCpp(const char *filename,const uint8_t *data,

@@ -25,6 +25,7 @@ Free(vm_adam_line);
   start+="\n"+Source("ImageMountErrors.HC");
   start+="\n"+Source("Fat32RAM.HC");
   start+="\n"+Source("StreamOpenErrors.HC");
+  start+="\n"+Source("WholeFileFull.HC");
   start+="\n"+Source("RawSectorState.HC");
   start+="\n"+Source("RAMWriteRetry.HC");
   start+="\n"+Source("Fat32Time.HC");
@@ -112,6 +113,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"RAM disk lifetime ","F DONE"},{"RAM disk resets ","FFFF FFFF DONE"},
       {"Image mount errors ","FFF DONE"},
       {"FAT32 RAM ","FFFF FFFF DONE"},{"Open failures ","1FFF 1FFF 3F 3F DONE"},
+      {"Whole file full ","FFFFFFFF FFFFFFFF DONE"},
       {"Raw sectors ","7FF 1FFF FFF FFF DONE"},
       {"RAM write retries ","FFF FFF FFF DONE"},{"FAT32 timing ","DONE"},
       {"AC scan errors ","FFFF F DONE"},{"AC timing ","DONE"},
