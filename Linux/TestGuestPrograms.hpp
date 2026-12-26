@@ -1434,7 +1434,8 @@ inline void CCharacterGraphicsTest::RunPrograms()
       const bool whole_read=probe_name=="whole-file-read" || probe_name=="fat32-run-retry";
       // The mixer renders 28 runs of 131,072 frames before the final hashes.
       // Each compiler sample builds and runs 96 functions, nine times in all.
-      const bool long_probe=map_compile || ata_retry || whole_read ||
+      // The stock cache test formats a RAM disk and rebuilds its free list.
+      const bool long_probe=map_compile || ata_retry || whole_read || probe_name=="cache-change" ||
                             probe_name=="snd-mix" || probe_name=="compiler-operands";
       // A map project can compile and load multiple modules before it
       // prints a result. Give both guests the same wait for that work.

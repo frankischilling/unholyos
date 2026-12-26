@@ -1670,6 +1670,13 @@ constexpr std::string_view disk_cache_alloc_exceptions[]{"OutMem"};
 constexpr CTextProbe disk_cache_keys{
     "disk-cache-keys", "/DiskCacheKeys.HC", "", "Cache keys ", "DONE",
     "Cache keys FF DONE\n",disk_cache_alloc_exceptions,true};
+constexpr CTextProbe dvd_window{
+    "dvd-window", "/DVDWindow.HC", "", "DVD window ", "DONE",
+    "DVD window FFFFF DONE\n", {}, true};
+constexpr std::string_view dvd_alloc_exceptions[]{"OutMem","OutMem","OutMem"};
+constexpr CTextProbe dvd_window_errors{
+    "dvd-window-errors", "/DVDWindowErrors.HC", "", "DVD allocation ", "DONE",
+    "DVD allocation FFF DONE\n", dvd_alloc_exceptions, true};
 constexpr CTextProbe disk_cache_probes[]{
     {"disk-symbols", "/DiskSymbolsProbe.HC", "", "Disk symbols ", "DONE",
      "Disk symbols FFF DONE\n", {}, true},
@@ -1687,13 +1694,13 @@ constexpr CTextProbe disk_cache_probes[]{
      "RedSea cache FFF DONE\n", {}, true},
     {"disk-unlock", "/DiskUnlockProbe.HC", "", "Disk unlock ", "DONE",
      "Disk unlock 3F 0/1 blocks FFF mirror 1F reset 7 DONE\n",disk_unlock_exceptions,true},
-    disk_cache_keys};
+    disk_cache_keys,dvd_window,dvd_window_errors};
 constexpr CTextProbe disk_cache_smp_probes[]{
     disk_cache_probes[0],disk_cache_probes[1],disk_cache_probes[2],disk_cache_probes[3],
     disk_cache_probes[4],disk_cache_probes[5],disk_cache_probes[6],
     {"disk-unlock", "/DiskUnlockProbe.HC", "", "Disk unlock ", "DONE",
      "Disk unlock 3F 1/4 blocks FFF mirror 1F reset 7 DONE\n",disk_unlock_exceptions,true},
-    disk_cache_keys};
+    disk_cache_keys,dvd_window,dvd_window_errors};
 constexpr std::string_view storage_lifecycle_exceptions[]{"BlkDev", "Drv", "Drv"};
 constexpr std::string_view resident_full_exceptions[]{"Drv","Drv"};
 constexpr std::string_view drive_pair_exceptions[]{"Drv","Drv"};

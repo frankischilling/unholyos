@@ -15,7 +15,7 @@ STORAGE_SERVICES_TEST_ISO := $(BUILD)/storage-services-test.iso
 DISK_CACHE_PROBES := $(addprefix Linux/Fixtures/, \
 	DiskSymbolsProbe.HC DiskCacheProbe.HC DiskCacheWrap.HC DiskCacheWait.HC \
 	CacheChangeProbe.HC DVDReadAheadProbe.HC RedSeaCacheProbe.HC DiskUnlockProbe.HC \
-	DiskCacheKeys.HC)
+	DiskCacheKeys.HC DVDWindow.HC DVDWindowErrors.HC)
 DISK_CACHE_TEST_ISO := $(BUILD)/disk-cache-test.iso
 
 FAT_SECTOR_CACHE_PROBE := $(addprefix Linux/Fixtures/, \

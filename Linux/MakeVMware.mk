@@ -77,7 +77,7 @@ test-vmware-snd: $(BUILD)/Linux/TestVMwareSnd
 VMWARE_DOC_PROBES := LoadBootMaps AdamOrder DirectoryPathErrorProbe DocEmptyMacroProbe DocLoadStateProbe FileErrorStateProbe
 VMWARE_DOC_PROBES += ResidentFallback RamDiskLifetime RamDiskReset ImageMountErrors
 VMWARE_DOC_PROBES += Fat32RAM StreamOpenErrors WholeFileFull RawSectorState RAMWriteRetry Fat32Time ACScanErrors ACScanTime
-VMWARE_DOC_PROBES += ACQueueProbe MediaReadErrors DictionaryErrors KCfgNative KCfgSizes KCfgCasts
+VMWARE_DOC_PROBES += ACQueueProbe MediaReadErrors DictionaryErrors KCfgNative KCfgSizes KCfgCasts DVDWindow
 VMWARE_DOC_PROBES += GrInitTablesProbe GrInitReentry GrInitMenus PrivateMapProbe HeapReuse CompilerOperands LexNumbers
 VMWARE_DOC_FILES := $(addsuffix .HC,$(addprefix Linux/Fixtures/,$(VMWARE_DOC_PROBES) GrInitTime GodDictSetup MapFileErrors DocLineOutput DocFileErrors GodDictProbe SupplementalMemory RezipProbe))
 VMWARE_DICT := Home/Supplemental/Sup1Words/GodDict.HC
