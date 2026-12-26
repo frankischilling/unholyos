@@ -29,41 +29,6 @@ bool FAT32GetClusLink(const CDrv &dv,uint64_t c,uint32_t &next)
          (!next || next>=FAT32_EOC || FAT32ValidClus(dv,next));
 }
 
-static uint8_t FAT32SectsPerClus(uint32_t sects)
-{
-  if (sects<=500000) return 1;
-  if (sects<=2000000) return 2;
-  if (sects<=6000000) return 4;
-  if (sects<=12000000) return 8;
-  if (sects<=33000000) return 16;
-  if (sects<=67000000) return 32;
-  return 64;
-}
-
-static uint32_t FAT32SectsPerFat(uint32_t sects,uint8_t spc)
-{
-  return (sects/spc)/(BLK_SIZE/4)+1;
-}
-
-// FAT32Fmt in the reference uses this layout even below 65,525 clusters.
-static bool FAT32SmallBoot(const CFAT32Boot &br)
-{
-  return br.sects_per_clus==FAT32SectsPerClus(br.sects) &&
-         br.sects_per_fat==FAT32SectsPerFat(br.sects,br.sects_per_clus) &&
-         br.reserved_sects==32 && br.copies_of_fat==2 &&
-         !br.sects_per_track && !br.num_heads && !br.hidden_sects &&
-         !br.backup_boot_sect && br.file_system_info_sect==1 && br.root_clus==2 &&
-         br.media_desc==0xF8 && br.log_drv_num==0x80 && br.ext_signature==0x29 &&
-         !StrNCmpCpp(reinterpret_cast<const char *>(br.oem_name),"MSWIN4.1",8) &&
-         !StrNCmpCpp(reinterpret_cast<const char *>(br.fat_name),"FAT32   ",8);
-}
-
-static bool FAT32InfoValid(const CFAT32FileInfoSect &fis)
-{
-  return fis.signature1==0x41615252 && fis.signature2==0x61417272 &&
-         fis.signature3==0xAA550000;
-}
-
 bool FAT32Init(CDrv &dv,bool guest)
 {
   CFAT32Boot br;
@@ -396,7 +361,7 @@ static uint32_t FAT32AllocClus(CDrv &dv,uint32_t tail,uint64_t count,bool contig
     return 0;
   if (!contiguous)
     limit--;
-  if (!count || count>limit-2 || count>SIZE_MAX/sizeof(uint32_t) ||
+  if (!count || (!guest_error && (count>limit-2 || count>SIZE_MAX/sizeof(uint32_t))) ||
       (contiguous && tail))
     return 0;
   uint32_t old_tail=0;
@@ -416,7 +381,12 @@ static uint32_t FAT32AllocClus(CDrv &dv,uint32_t tail,uint64_t count,bool contig
   if (!contiguous && dv.fis && FAT32ValidClus(dv,dv.fis->most_recently_alloced))
     c=dv.fis->most_recently_alloced+1;
   uint64_t found=0,cached=UINT64_MAX;
-  for (uint64_t i=0;i<limit-2 && found<count;i++,c++) {
+  // FAT32AllocClus throws on the second wrap, after linking each previous
+  // cluster. A full disk can leave the last selected slot unlinked.
+  uint64_t scan=limit-2;
+  if (guest_error && !contiguous && c<limit)
+    scan+=limit-c;
+  for (uint64_t i=0;i<scan && found<count;i++,c++) {
     if (c>=limit) {
       if (contiguous)
         break;
@@ -567,9 +537,9 @@ static bool FAT32FreeClus(CDrv &dv,uint32_t c)
 // Let BlkWrite handle write protection and its override. Both success
 // and failure release only the locks acquired for this operation.
 template<class Operation>
-static void FAT32ClusUpdate(CDrv &dv,Operation operation)
+static uint64_t FAT32ClusUpdate(CDrv &dv,Operation operation)
 {
-  BlkDevChkCpp(dv.bd,true);
+  if (!BlkDevChkCpp(dv.bd,false)) return 0x767244; // Drv
   const bool unlock_break=BreakLockCpp(nullptr);
   const bool unlock=DrvLockCpp(&dv);
   uint64_t error=0x767244;
@@ -581,21 +551,28 @@ static void FAT32ClusUpdate(CDrv &dv,Operation operation)
   }
   if (unlock) DrvUnlockCpp(&dv,false);
   if (unlock_break) BreakUnlockCpp(nullptr);
-  if (error) RaiseHolyC(error);
+  return error;
+}
+
+uint64_t FAT32AllocChecked(CDrv &dv,int64_t c,int64_t cnt,bool contiguous,int64_t &first)
+{
+  first=0x0FFFFFFF;
+  if (cnt<=0) return 0;
+  return FAT32ClusUpdate(dv,[&](uint64_t &error) {
+    const bool append=0<c && c<FAT32_EOC;
+    if (append && !FAT32ValidClus(dv,c)) return false;
+    first=FAT32AllocClus(dv,append ? c : 0,cnt,contiguous,&error);
+    if (error==0x7665446B6C42 && (dv.fat_blk_dirty&1)) DrvFATAllocFailed(dv);
+    return first!=0;
+  });
 }
 
 static int64_t FAT32GuestAlloc(CDrv *dv,int64_t c,int64_t cnt,bool contiguous)
 {
   if (cnt<=0) return 0x0FFFFFFF;
   DrvChkCpp(dv,true);
-  uint32_t first=0;
-  FAT32ClusUpdate(*dv,[&](uint64_t &error) {
-    const bool append=0<c && c<FAT32_EOC;
-    if (append && !FAT32ValidClus(*dv,c)) return false;
-    first=FAT32AllocClus(*dv,append ? c : 0,cnt,contiguous,&error);
-    if (error==0x7665446B6C42 && (dv->fat_blk_dirty&1)) DrvFATAllocFailed(*dv);
-    return first!=0;
-  });
+  int64_t first;
+  if (auto error=FAT32AllocChecked(*dv,c,cnt,contiguous,first)) RaiseHolyC(error);
   return first;
 }
 
@@ -655,11 +632,12 @@ extern "C" void FAT32FreeClusCpp(CDrv *dv,int64_t c)
     PrintErrCpp("Not FAT32 Drv\n",0,nullptr,nullptr);
     return;
   }
-  FAT32ClusUpdate(*dv,[&](uint64_t &error) {
+  auto result=FAT32ClusUpdate(*dv,[&](uint64_t &error) {
     if ((error=DrvFATBlkFlush(*dv,3))) return false;
     error=FAT32GuestFree(*dv,c);
     return !error;
   });
+  if (result) RaiseHolyC(result);
 }
 
 // Extend a transfer only over verified, physically consecutive FAT links.
@@ -1181,7 +1159,7 @@ extern "C" uint8_t *FAT32FileReadCpp(CDrv *dv,const char *cur_dir,const char *na
   return FsRawFileRead(dv,cur_dir,name,size,attr,FSt_FAT32);
 }
 
-static bool FAT32NameValid(const char *name)
+bool FAT32NameValid(const char *name)
 {
   size_t len=StrLen(name);
   if (!len || len>25 || !FileNameChk(name) ||

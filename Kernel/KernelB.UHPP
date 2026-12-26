@@ -707,6 +707,8 @@ bool FAT32StreamExtent(const CFile &f,uint64_t end);
 bool FAT32StreamPrepare(CFile &f,const char *path,int64_t cnt,bool image=false);
 bool FAT32StreamCommit(CFile &f, const char *path);
 uint64_t FAT32ProtectedAlloc(CDrv &dv,uint32_t tail,uint64_t count,bool contiguous);
+uint64_t FAT32AllocChecked(CDrv &dv,int64_t c,int64_t cnt,bool contiguous,int64_t &first);
+bool FAT32NameValid(const char *name);
 bool FAT32StreamEnsure(CFile &f,uint64_t blocks,bool grow);
 // The caller holds the drive lock while walking links in cur_fat_blk.
 uint64_t FAT32ClusNumNext(CDrv &dv, int64_t &c, int64_t cnt);
@@ -766,10 +768,12 @@ inline bool FileFindAttr(uint16_t attr,uint64_t flags)
 
 bool FsFileFind(const CDrv &dv,uint64_t dir,const char *name,
                 CRedSeaDirEntry &entry,uint64_t flags);
+bool FileFindChecked(const char *name,CDirEntry *entry,uint64_t flags,uint64_t &error);
 bool FsFileLookup(const CDrv &dv, const char *path, bool alternate,
                    bool scan_parents, CRedSeaDirEntry &entry, size_t &prefix);
 uint64_t RedSeaAllocClus(const CDrv &dv, uint64_t blocks, bool dvd_align=false);
 uint64_t RedSeaProtectedAlloc(CDrv &dv,int64_t cnt);
+uint64_t RedSeaAllocChecked(CDrv &dv,int64_t cnt,int64_t &first);
 CDrv *PathDrive(const CTask &task, char letter);
 uint64_t RedSeaFileWrite(CDrv &dv, const char *path, const uint8_t *data,
                          size_t size, uint64_t date, uint16_t attr);

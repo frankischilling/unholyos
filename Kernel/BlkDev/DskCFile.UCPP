@@ -248,17 +248,21 @@ CFile *FOpenImageRead(const char *absolute,CDrv *backing,bool &not_contiguous)
   return f;
 }
 
-static bool FImagePath(const char *path,size_t &prefix)
+// Del interprets a mask. Only hand it one complete, representable name.
+static bool FSinglePath(const char *path,size_t &prefix)
 {
   if (!path || *path!='/') return false;
   prefix=1;
-  for (size_t i=1;path[i];i++)
+  for (size_t i=1;path[i];i++) {
+    if (path[i]==';') return false;
     if (path[i]=='/') prefix=i+1;
+  }
   const auto *name=path+prefix;
-  if (!FileNameChk(name) || *name=='!')
+  if (!FileNameChk(name) || *name=='!' ||
+      (*name=='.' && (!name[1] || (name[1]=='.' && !name[2]))))
     return false;
   for (const auto *p=name;*p;p++)
-    if (*p=='*' || *p=='?' || *p==';') return false;
+    if (*p=='*' || *p=='?') return false;
   return true;
 }
 
@@ -280,7 +284,7 @@ bool FDiscardImageWrite(CFile *f,CImageMountUndo &undo)
   auto &dv=*f->dv;
   auto *path=f->de.full_name+2;
   size_t prefix;
-  if (!FImagePath(path,prefix))
+  if (!FSinglePath(path,prefix))
     return false;
   CRedSeaDirEntry current{};
   size_t ignored;
@@ -323,7 +327,7 @@ CFile *FOpenImageWrite(const char *absolute,CDrv *backing,int64_t cnt,
   size_t prefix;
   if (!absolute || !backing || !WritableFS(*backing) || cnt<=0 ||
       cnt>backing->size || cnt>int64_t(INT64_MAX/BLK_SIZE) ||
-      !absolute[0] || absolute[1]!=':' || !FImagePath(absolute+2,prefix) ||
+      !absolute[0] || absolute[1]!=':' || !FSinglePath(absolute+2,prefix) ||
       (FileAttrCpp(absolute,0)&RS_ATTR_COMPRESSED) ||
       (backing->fs_type==FSt_FAT32 &&
        !(FileAttrCpp(absolute,0)&RS_ATTR_CONTIGUOUS)))
@@ -412,24 +416,49 @@ static CBlkDev *FImagePrefixDevice(const CFile &f)
   return nullptr;
 }
 
-// On protected media, only deletion or preallocation writes during FOpen.
-// A new empty stream can stay open until its caller commits the directory.
-static bool FOpenProtected(CFile &f,bool update,int64_t cnt,uint64_t &error)
+// DskCFile.HC deletes a replacement before entering its directory. A
+// failed allocation leaves that directory current and the old file gone.
+static bool FOpenNew(CFile &f,bool update,int64_t cnt,uint64_t &error)
 {
+  auto &dv=*f.dv;
+  size_t prefix;
+  if (!FSinglePath(f.de.full_name+2,prefix) ||
+      cnt>INT64_MAX/int64_t(BLK_SIZE) ||
+      (dv.fs_type==FSt_FAT32 && (cnt>int64_t(UINT32_MAX/BLK_SIZE) ||
+        !FAT32NameValid(f.de.full_name+2+prefix))))
+    return false;
   if (!update) {
     DelChecked(f.de.full_name,false,false,false,&error);
     if (error) return false;
   }
-  auto *dirc=DirContextNewCpp(f.de.full_name,false,false,false);
+  bool bad_drive=false;
+  auto *dirc=DirContextNewChecked(f.de.full_name,false,false,false,&bad_drive,&error);
+  if (bad_drive) error=0x767244; // Drv
   if (!dirc) return false;
-  bool okay=StrLen(dirc->mask)<sizeof(f.de.name);
+  const bool contiguous=f.flags&FF_CONTIGUOUS;
+  auto *dir=CurrentTask()->cur_dir;
+  CRedSeaDirEntry de;
+  uint64_t clus;
+  bool okay=Name2DirClus(dv,dir,StrLen(dir),clus) &&
+            !FsFileFind(dv,clus,dirc->mask,de,FUF_JUST_DIRS);
   if (okay) {
     StrCpyCpp(f.de.name,dirc->mask);
     f.flags|=FF_NEW_FILE;
     if (cnt>0) {
-      uint64_t clusters=(uint64_t(cnt)+f.dv->spc-1)/f.dv->spc;
-      error=f.dv->fs_type==FSt_REDSEA?RedSeaProtectedAlloc(*f.dv,clusters):
-          FAT32ProtectedAlloc(*f.dv,0,clusters,f.flags&FF_CONTIGUOUS);
+      const auto clusters=(uint64_t(cnt)+dv.spc-1)/dv.spc;
+      int64_t first;
+      if (dv.fs_type==FSt_REDSEA)
+        error=RedSeaAllocChecked(dv,clusters,first);
+      else if (dv.fs_type==FSt_FAT32)
+        error=FAT32AllocChecked(dv,0,clusters,contiguous,first);
+      else
+        error=0x767244;
+      if (!error) {
+        f.de.clus=first;
+        f.de.size=cnt*BLK_SIZE;
+        error=DirNewChecked(dirc->dv,dir,&f.de,true);
+        f.flags&=~FF_NEW_FILE;
+      }
     }
   }
   DirContextDelCpp(dirc,!error);
@@ -474,11 +503,18 @@ CFile *FOpenChecked(const char *filename,const char *flags,int64_t cnt,
     return nullptr;
   }
 
-  bool write = FFlag(flags, 'w');
+  const bool write=FFlag(flags,'w'),update=write && FFlag(flags,'+');
+  const bool found=(!write || update) &&
+                   FileFindChecked(full_name,&f->de,FUF_JUST_FILES,error);
+  if (error) {
+    Free(full_name);
+    FDel(f);
+    return nullptr;
+  }
   // FileFind may restore a directory on a different drive. Check the
   // live image extent under the backing lock after that lookup.
-  if (write && DrvHasImageDependents(*f->dv) && FFlag(flags,'+') &&
-      FileFindCpp(full_name,&f->de,FUF_JUST_FILES)) {
+  const bool mounted=write && DrvHasImageDependents(*f->dv);
+  if (mounted && found) {
     CDiskLock lock(*f->dv);
     if (FImagePrefixDevice(*f)) {
       f->flags|=FF_WRITE|FF_IMAGE_PREFIX;
@@ -487,17 +523,15 @@ CFile *FOpenChecked(const char *filename,const char *flags,int64_t cnt,
       return f;
     }
   }
-  bool protect=write && guest && FileWriteProtected(*f->dv);
-  if (write && ((!protect && !WritableFS(*f->dv)) || DrvHasImageDependents(*f->dv) ||
-                f->de.full_name)) {
+  const bool protect=write && guest && FileWriteProtected(*f->dv);
+  if (write && ((!protect && !WritableFS(*f->dv)) || mounted)) {
     Free(full_name);
     FDel(f);
     return nullptr;
   }
   if (write)
     f->flags |= FF_WRITE | FF_NEEDS_WRITE;
-  if ((!write || FFlag(flags, '+')) &&
-      FileFindCpp(full_name, &f->de, FUF_JUST_FILES)) {
+  if (found) {
     Free(full_name);
     // Check the extent once before allowing direct block transfers.
     if (f->de.size < 0 || (f->dv->fs_type==FSt_FAT32 &&
@@ -512,8 +546,9 @@ CFile *FOpenChecked(const char *filename,const char *flags,int64_t cnt,
     return f;
   }
   f->de.full_name = full_name;
-  if (protect) {
-    if (FOpenProtected(*f,FFlag(flags,'+'),cnt,error))
+  // The native DVD builder needs the aligned kernel extent for BootDVD.
+  if (write && guest && (!dvd_align || protect)) {
+    if (FOpenNew(*f,update,cnt,error))
       return f;
   } else if (write) {
     bool prepared=f->dv->fs_type==FSt_FAT32?

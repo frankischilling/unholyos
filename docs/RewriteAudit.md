@@ -552,6 +552,12 @@ Linux/make_tosz
   handles empty requests and cluster hits on the HolyC stack. The other
   calls enter `DskCFile.UCPP` through the usual adapter. Positive transfers
   retain the native bounds checks.
+  [StreamOpenErrors.HC](../Linux/Fixtures/StreamOpenErrors.HC) checks
+  missing directories, preallocation, update limits, replacement on a
+  full disk and failed copies and moves on RedSea and FAT32. It also
+  checks the [partial chain](FAT32StreamRuns.md#running-out-of-space) in both FAT copies
+  and the next allocation. The VMware timings cover replacing a file
+  and opening it again with `w+` on each file system.
   `CopySingleZ` in `Kernel/BlkDev/DskCopy.HC` propagates the `Compress`
   exception from `FileRead`. When a protected write in `DskFile.HC`
   throws, the task stays in the destination directory. The translation

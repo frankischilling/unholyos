@@ -171,12 +171,13 @@ static bool FileFind2(const char *path, CDirEntry *res, uint64_t flags,
   return found;
 }
 
-extern "C" uint64_t FileFindCpp(const char *name, CDirEntry *entry,
-                                uint64_t flags)
+bool FileFindChecked(const char *name,CDirEntry *entry,uint64_t flags,uint64_t &error)
 {
-  constexpr uint64_t fuf_error = 'F' | uint64_t('U') << 8 | uint64_t('F') << 16;
-  if (flags & ~FUG_FILE_FIND)
-    RaiseHolyC(fuf_error);
+  error=0;
+  if (flags & ~FUG_FILE_FIND) {
+    error=0x465546; // FUF
+    return false;
+  }
   if (!name || (*name && name[1] == ':' && !Let2DrvCpp(*name, false)))
     return false;
   auto &task = *CurrentTask();
@@ -187,7 +188,6 @@ extern "C" uint64_t FileFindCpp(const char *name, CDirEntry *entry,
                                      : nullptr;
   CDirEntry de{};
   auto *res = entry ? &de : nullptr;
-  uint64_t error=0;
   bool found=FileFind2(filename,res,flags,false,error) ||
              (!error && FileFind2(alt,res,flags,false,error));
   if (!found && !error && (flags & FUF_SCAN_PARENTS))
@@ -197,6 +197,14 @@ extern "C" uint64_t FileFindCpp(const char *name, CDirEntry *entry,
     *entry = de;
   Free(filename);
   Free(alt);
+  return found;
+}
+
+extern "C" uint64_t FileFindCpp(const char *name, CDirEntry *entry,
+                                uint64_t flags)
+{
+  uint64_t error;
+  const bool found=FileFindChecked(name,entry,flags,error);
   if (error)
     RaiseHolyC(error);
   return found;

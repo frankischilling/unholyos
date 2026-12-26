@@ -15,6 +15,8 @@ constexpr std::string_view directory_path_exceptions[]{
 constexpr std::string_view doc_load_exceptions[]{"ScanFlag","Drv"};
 constexpr std::string_view dictionary_exceptions[]{"Compress","BlkDev"};
 constexpr std::string_view ac_scan_exceptions[]{"Compress","Compress","Compress"};
+constexpr std::string_view open_failure_exceptions[]{
+    "Drv","Drv","Drv","Drv","File","Drv","Drv","Drv","Drv","Drv","Drv","Drv"};
 constexpr auto ram_write_exceptions=[] {
   std::array<std::string_view,26> errors;
   errors.fill("BlkDev");
@@ -39,6 +41,10 @@ constexpr CTextProbe storage_services_probes[]{
      "DONE", "RAM reset guards FF DONE\n", {}, true, nullptr, true},
     {"fat32-ram", "/Fat32RAM.HC", "", "FAT32 RAM ",
      "DONE", "FAT32 RAM FFFF FFFF DONE\n", {}, true},
+    {"stream-open-errors", "/StreamOpenErrors.HC", "", "Open failures ",
+     "DONE", "Open failures 1FFF 1FFF 3F 3F DONE\n", open_failure_exceptions, true},
+    {"stream-open-guards", "/StreamOpenNative.HC", "", "Open guards ",
+     "DONE", "Open guards FF FF DONE\n", {}, true, nullptr, true},
     {"raw-sectors", "/RawSectorState.HC", "", "Raw sectors ",
      "DONE", "Raw sectors 7FF 1FFF FFF FFF DONE\n", {}, true},
     {"ram-write-retry", "/RAMWriteRetry.HC", "", "RAM write retries ",

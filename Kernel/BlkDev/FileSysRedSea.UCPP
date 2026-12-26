@@ -728,23 +728,26 @@ uint64_t RedSeaProtectedAlloc(CDrv &dv,int64_t cnt)
   return 0x7665446B6C42; // BlkDev
 }
 
+uint64_t RedSeaAllocChecked(CDrv &dv,int64_t cnt,int64_t &first)
+{
+  if (cnt<=0 || dv.fs_type!=FSt_REDSEA) return 0x767244; // Drv
+  if (FileWriteProtected(dv))
+    return RedSeaProtectedAlloc(dv,cnt);
+  CDiskLock lock(dv);
+  CRedSeaDirEntry root;
+  if (cnt>dv.size || !RedSeaCleanBitmap(dv) || !RedSeaNativeWriteReady(dv) ||
+      !RedSeaAllocatedDir(dv,{uint64_t(dv.root_clus),0},root))
+    return 0x767244;
+  first=RedSeaAllocClus(dv,cnt);
+  return first==int64_t(INVALID_CLUS) ? 0x767244 : 0;
+}
+
 extern "C" int64_t RedSeaAllocClusCpp(CDrv *dv, int64_t cnt)
 {
-  if (cnt <= 0)
-    RaiseHolyC(0x767244); // Drv
-  DrvChkCpp(dv, true);
-  uint64_t c = INVALID_CLUS;
-  if (dv->fs_type==FSt_REDSEA && FileWriteProtected(*dv))
-    RaiseHolyC(RedSeaProtectedAlloc(*dv,cnt));
-  {
-    CDiskLock lock(*dv);
-    CRedSeaDirEntry root;
-    if (cnt<=dv->size && RedSeaCleanBitmap(*dv) && RedSeaNativeWriteReady(*dv) &&
-        RedSeaAllocatedDir(*dv, {uint64_t(dv->root_clus), 0}, root))
-      c = RedSeaAllocClus(*dv, cnt);
-  }
-  if (c == INVALID_CLUS) RaiseHolyC(0x767244); // Drv
-  return int64_t(c);
+  DrvChkCpp(dv,true);
+  int64_t first;
+  if (auto error=RedSeaAllocChecked(*dv,cnt,first)) RaiseHolyC(error);
+  return first;
 }
 
 static bool RedSeaDirGrow(CDrv &dv, CRedSeaDir &dir, CRedSeaDirEntry *head)

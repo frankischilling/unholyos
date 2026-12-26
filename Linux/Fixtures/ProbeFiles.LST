@@ -9,6 +9,8 @@ RamDiskLifetime
 RamDiskReset
 RamDiskResetNative
 Fat32RAM
+StreamOpenErrors
+StreamOpenNative
 RawSectorState
 RAMWriteRetry
 ACScanErrors
