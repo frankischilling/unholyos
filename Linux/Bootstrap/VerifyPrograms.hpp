@@ -4,13 +4,22 @@
 
 // Terry A. Davis's Apps and Demo trees at c26482bb. A few files use
 // the V5.03 DVD bytes, including binary data following the text.
-static Bytes ProgramBytes(const CFiles &disc,const std::string &name)
+static Bytes DistributionBytes(const CFiles &disc,const std::string &name)
 {
   auto packed=disc.find(name+".Z");
   if (packed==disc.end())
     return FindFile(disc,name);
-  Require(!disc.contains(name),"Duplicate program on disc: "+name);
+  Require(!disc.contains(name),"Duplicate file on disc: "+name);
   return Expand(packed->first,packed->second);
+}
+
+// Include DolDoc attachments and final zeroes after the text.
+static uint64_t DistributionHash(const Bytes &bytes)
+{
+  uint64_t hash=14695981039346656037ULL;
+  for (uint8_t b:bytes)
+    hash=(hash^b)*1099511628211ULL;
+  return hash;
 }
 
 static void VerifyPrograms(const CFiles &dvd,const fs::path &reference={},
@@ -37,18 +46,14 @@ static void VerifyPrograms(const CFiles &dvd,const fs::path &reference={},
     demos+=name.starts_with("Demo/");
     from_dvd+=origin=="DVD";
 
-    // Hash the whole file, including DolDoc attachments and final zeroes.
-    const auto installed=ProgramBytes(dvd,name);
-    uint64_t hash=14695981039346656037ULL;
-    for (uint8_t b:installed)
-      hash=(hash^b)*1099511628211ULL;
-    Require(hash==expected,"Installed program differs: "+name);
+    const auto installed=DistributionBytes(dvd,name);
+    Require(DistributionHash(installed)==expected,"Installed program differs: "+name);
     if (stock) {
       const auto pinned=FileRead(reference/name);
       if (origin=="Git")
         Require(installed==pinned,"Program differs from the pinned tree: "+name);
       else
-        Require(installed!=pinned && installed==ProgramBytes(*stock,name),
+        Require(installed!=pinned && installed==DistributionBytes(*stock,name),
                 "Program does not match its DVD source: "+name);
     }
   }

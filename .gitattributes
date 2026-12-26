@@ -7,6 +7,10 @@ Linux/Fixtures/UnholyCPPMapProbe.HC text eol=lf
 Linux/Fixtures/UnholyCPPSource.HC text eol=lf
 Doc/*.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Doc/Hash.DD.Z binary
+Downloads/ReadMe.TXT -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+Downloads/TemplarLetters/**/*.DD -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+Linux/Fixtures/Downloads/** -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof,-space-before-tab
+Linux/Fixtures/Downloads/Linux/TOSZ binary
 Demo/AcctExample/PersonalMenu.DD.Z binary
 Demo/AcctExample/TOS/TOSTheme.HC.Z binary
 Demo/Games/TreeCheckers.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof

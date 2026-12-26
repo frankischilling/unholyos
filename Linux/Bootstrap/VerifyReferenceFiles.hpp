@@ -1,0 +1,171 @@
+#pragma once
+
+// From Terry A. Davis's TempleOS V5.03 DVD. The Linux files are downloads.
+// Never run a program from the image to check its contents.
+static void VerifyDownloads(const CFiles &dvd)
+{
+  static constexpr struct {
+    const char *path;
+    size_t size;
+    uint64_t hash;
+  } originals[]{
+    {"Downloads/Linux/TOSZ",29280,0x9c5b06ba6a84d27dULL},
+    {"Downloads/Linux/TOSZ.CPP",27948,0x676e3ea76ef43608ULL},
+    {"Downloads/Linux/gw",154,0x67c206985223c22bULL},
+    {"Downloads/Linux/make_tosz",75,0xca54be2ac4cc64adULL},
+    {"Downloads/ReadMe.TXT",1101,0xbc334d0f67ee4141ULL},
+    {"Downloads/TemplarLetters/TSheikhs/171207SerialPort.DD.Z",855,0xb999ec1292e26738ULL},
+    {"Doc/Boot.DD.Z",5433,0x42091aebaa7b7c30ULL},
+  };
+  for (const auto &[name,size,hash]:originals) {
+    const auto data=Expand(name,FindFile(dvd,name));
+    Require(data.size()==size && DistributionHash(data)==hash,
+            std::string("V5.03 file changed: ")+name);
+  }
+  const auto guide=DistributionBytes(dvd,"Doc/UnholyBoot.DD");
+  Require(guide==FileRead("Doc/UnholyBoot.DD"),"Wrong UnholyOS boot guide");
+  std::cout<<"Verified six Downloads files and both boot guides\n";
+}
+
+static bool HasDistributionFile(const CFiles &files,const std::string &name)
+{
+  return files.contains(name) || files.contains(name+".Z");
+}
+
+// Count correspondences separately from installed files. An original
+// HolyC program can have a path here without a native implementation.
+static void VerifyReferenceLayout(const fs::path &root,const std::set<std::string> &paths)
+{
+  const std::set<std::string> elsewhere{
+    "0000Boot/0000Kernel.BIN.C","Compiler/Compiler.BIN","Compiler/Compiler.MAP",
+    "Kernel/Kernel.MAP","Compiler/Compiler.PRJ","Kernel/Kernel.PRJ","ReadMe.TXT",
+    "Linux/GodPassage","Linux/GodWords","Linux/GodWords100","Linux/TOSZ",
+    "Linux/gw","Linux/make_tosz","Downloads/Linux/TOSZ","Downloads/Linux/gw",
+    "Downloads/Linux/make_tosz"};
+  // The project includes choose these files over older names in the archive.
+  static constexpr struct {
+    const char *old_name,*project,*name;
+  } variants[]{
+    {"Adam/ABlkDev/ChkDsk.HC","Adam/ABlkDev/MakeABlkDev.HC","DskChk"},
+    {"Adam/ABlkDev/PrtDsk.HC","Adam/ABlkDev/MakeABlkDev.HC","DskPrt"},
+    {"Adam/Gr/GrMV.HC","Adam/Gr/MakeGr.HC","ScrnCast"},
+    {"Kernel/BlkDev/DskCluster.HC","Kernel/BlkDev/MakeBlkDev.HC","DskClus"},
+    {"Kernel/KEnd.HC","Kernel/Kernel.PRJ","KMain"},
+  };
+  auto exceptions=elsewhere;
+  for (auto [old_name,project,name]:variants) {
+    const auto data=FileRead(root/project);
+    const std::string source(data.begin(),data.end());
+    const auto native=fs::path(project).parent_path()/(std::string(name)+".UCPP");
+    Require(source.find(std::string("#include \"")+name+"\"")!=source.npos &&
+            fs::is_regular_file(native),"Missing active translation: "+native.string());
+    exceptions.insert(old_name);
+  }
+  size_t mapped=0;
+  for (const auto &file:paths) {
+    if (exceptions.erase(file))
+      continue;
+    bool found=fs::is_regular_file(file);
+    if (!found && (file.ends_with(".HC") || file.ends_with(".HH")))
+      for (const auto *ext:{".UCPP",".UHPP",".asm",".mk"})
+        if (fs::is_regular_file(fs::path(file).replace_extension(ext))) {
+          found=true;
+          break;
+        }
+    Require(found,"Missing reference path: "+file);
+    mapped++;
+  }
+  Require(exceptions.empty() && mapped==665,"Unexpected source layout");
+  std::cout<<mapped<<" corresponding paths, "<<std::size(variants)<<" older names, "
+           <<elsewhere.size()<<" host, project and generated files\n";
+}
+
+// Three installed documents add links or describe native files. Compare
+// everything around those edits, including the binary tail of HelpIndex.DD.
+static void VerifyDocumentEdit(const std::string &name,const Bytes &pinned,const Bytes &installed)
+{
+  std::string text(installed.begin(),installed.end());
+  if (name=="Doc/ChgLog.DD") {
+    const std::string current="FF:::/Doc/Source/TempleOS-5.02/TOSMisc.HC,public I64 Profanity(";
+    const auto pos=text.find(current);
+    Require(pos!=text.npos,"Missing historical source link");
+    text.replace(pos,current.size(),"FF:::/Demo/AcctExample/TOS/TOSMisc.HC,Profanity");
+  } else {
+    const bool help=name=="Doc/HelpIndex.DD";
+    const auto start=text.find(help ? "$LK,\"About UnholyOS\"" : "$FG,5$Counting source lines$FG$");
+    Require(start!=text.npos && (!start || text[start-1]=='\n'),"Missing addition to "+name);
+    auto end=start;
+    for (int i=0;i<(help?1:8);i++) {
+      end=text.find('\n',end);
+      Require(end!=text.npos,"Truncated addition to "+name);
+      end++;
+    }
+    text.erase(start,end-start);
+  }
+  Require(Bytes(text.begin(),text.end())==pinned,"Changed reference text or attachment: "+name);
+}
+
+static void VerifyReferenceFiles(const CFiles &dvd,const fs::path &root,const CFiles &stock)
+{
+  VerifyDownloads(dvd);
+  const std::set<std::string> host{
+    "ReadMe.TXT","Linux/GodPassage","Linux/GodWords","Linux/GodWords100",
+    "Linux/TOSZ","Linux/TOSZ.CPP","Linux/gw","Linux/make_tosz"};
+  const std::set<std::string> generated{
+    "0000Boot/0000Kernel.BIN.C","Compiler/Compiler.BIN","Compiler/Compiler.MAP","Kernel/Kernel.MAP"};
+  const std::set<std::string> edited{"Doc/ChgLog.DD","Doc/FileUtils.DD","Doc/HelpIndex.DD"};
+
+  std::set<std::string> paths;
+  for (fs::recursive_directory_iterator i(root),end;i!=end;++i) {
+    if (i->path().filename()==".git") {
+      i.disable_recursion_pending();
+      continue;
+    }
+    if (i->is_regular_file())
+      paths.insert(i->path().lexically_relative(root).generic_string());
+  }
+  const size_t git_files=paths.size();
+  VerifyReferenceLayout(root,paths);
+  for (const auto &[name,bytes]:stock)
+    paths.insert(name.ends_with(".Z")?name.substr(0,name.size()-2):name);
+
+  size_t from_git=0,from_disc=0,archived=0,tools=0,built=0,changes=0;
+  for (const auto &name:paths) {
+    if (host.contains(name)) {
+      Require(!HasDistributionFile(stock,name),"Unexpected DVD download: "+name);
+      tools++;
+      continue;
+    }
+    if (generated.contains(name)) {
+      Require(!DistributionBytes(dvd,name).empty(),"Empty native output: "+name);
+      built++;
+      continue;
+    }
+    const bool tracked=fs::is_regular_file(root/name);
+    const auto pinned=tracked ? FileRead(root/name) : Bytes{};
+    // The startup menu is local. Its original is installed with the sources.
+    const bool archive=name=="PersonalMenu.DD" || !HasDistributionFile(dvd,name);
+    const auto installed=DistributionBytes(dvd,archive?"Doc/Source/"+name:name);
+    if (edited.contains(name)) {
+      VerifyDocumentEdit(name,pinned,installed);
+      changes++;
+      continue;
+    }
+    if (tracked && installed==pinned)
+      from_git++;
+    else {
+      Require(HasDistributionFile(stock,name) && installed==DistributionBytes(stock,name),
+              "File differs from both reference copies: "+name);
+      from_disc++;
+    }
+    archived+=archive;
+  }
+  Require(git_files==686 && stock.size()==652 && paths.size()==687 &&
+          tools==host.size() && built==generated.size() && changes==edited.size() &&
+          from_git==617 && from_disc==55 && archived==83,
+          "Expected the pinned c26482bb archive and TempleOS V5.03 DVD");
+  std::cout<<"Compared "<<git_files<<" pinned paths and "<<stock.size()<<" V5.03 paths\n"
+           <<from_git<<" pinned and "<<from_disc<<" DVD files match, including "<<archived
+           <<" archived sources\n"<<changes<<" edited documents, "<<built<<" build products, "
+           <<tools<<" host-only paths\n";
+}

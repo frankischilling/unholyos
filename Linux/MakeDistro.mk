@@ -133,6 +133,19 @@ DISTRO_MEDIA += $(SPRITE_GAME_APPS)
 DISTRO_ARGS += $(foreach asset,$(SPRITE_GAME_APPS),--file-at $(asset) $(asset))
 DISTRO_MEDIA += $(WEB_LOG_DEMOS)
 DISTRO_ARGS += $(foreach asset,$(WEB_LOG_DEMOS),--file-at $(asset) $(asset))
+
+# The DVD offers Terry A. Davis's original Linux downloads as data.
+# The build uses the native host tools in MakeBootTools.mk.
+DOWNLOADS_ROOT := Linux/Fixtures/Downloads/Linux
+DOWNLOADS_LETTER := Downloads/TemplarLetters/TSheikhs/171207SerialPort.DD
+DOWNLOADS_LINUX := TOSZ TOSZ.CPP make_tosz
+DISTRO_MEDIA += Downloads/ReadMe.TXT $(DOWNLOADS_LETTER) Home/Supplemental/Sup1Bin/gw \
+	$(addprefix $(DOWNLOADS_ROOT)/,$(DOWNLOADS_LINUX))
+DISTRO_ARGS += --file-at Downloads/ReadMe.TXT Downloads/ReadMe.TXT \
+	--compress-at $(DOWNLOADS_LETTER).Z $(DOWNLOADS_LETTER) \
+	--file-at Downloads/Linux/gw Home/Supplemental/Sup1Bin/gw \
+	$(foreach file,$(DOWNLOADS_LINUX),--file-at Downloads/Linux/$(file) $(DOWNLOADS_ROOT)/$(file))
+
 REFERENCE_DOCS := $(addprefix Doc/,Asm.DD AutoComplete.DD Bit.DD BlkChain.DD Boot.DD CharOverview.DD Charter.DD \
 	ChgLog.DD CompilerOverview.DD CutCorners.DD D3.DD Date.DD DbgFunSeg.DD \
 	DbgOverview.DD Define.DD Demands.DD Directives.DD DolDocOverview.DD FAQ.DD \
@@ -147,6 +160,7 @@ REFERENCE_DOCS += Demo/AcctExample/PersonalNotes.DD \
 	Demo/AcctExample/TOS/TOSPolicies.DD Demo/DolDoc/DemoDoc.DD \
 	Demo/Games/Stadium/StadiumBG.DD Demo/InFile/InEd.DD \
 	Demo/Lectures/64BitAsmQuiz.DD Demo/ToHtmlToTXTDemo/DemoInPage.DD
+REFERENCE_DOCS += Doc/UnholyBoot.DD
 DISTRO_MEDIA += $(REFERENCE_DOCS)
 DISTRO_ARGS += $(foreach doc,$(REFERENCE_DOCS),--compress-at $(doc).Z $(doc))
 ACCOUNT_EXAMPLE := $(filter-out Demo/AcctExample/TOS/TOSTheme.HC,$(wildcard Demo/AcctExample/*.HC Demo/AcctExample/TOS/*.HC))

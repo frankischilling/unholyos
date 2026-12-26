@@ -279,6 +279,48 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test,bool hard_drive=false)
   auto verify_source=[&](const std::string &link,const std::string &path) {
     sources.push_back({link,path});
   };
+  // Read the destinations in Terry A. Davis's boot article, including
+  // repeated links to Kernel.PRJ and the glossary search for Adam Task.
+  const auto boot_bytes=FileRead("Doc/Boot.DD");
+  const std::string boot(boot_bytes.begin(),boot_bytes.end());
+  const auto boot_count=sources.size();
+  for (size_t pos=0;(pos=boot.find("$LK,\"",pos))!=boot.npos;) {
+    pos+=5;
+    const auto end=boot.find('$',pos);
+    Check(end!=boot.npos && end>pos && boot[end-1]=='"',"Truncated link in Doc/Boot.DD");
+    const auto attr=boot.find("\",A=\"",pos);
+    if (attr<end)
+      pos=attr+5;
+    const auto link=boot.substr(pos,end-pos-1);
+    if (link.starts_with("MN:")) {
+      verify_source(link,"Adam/Opt/Boot/"+link.substr(3)+".HC");
+    } else if (link=="::/StartOS.HC") {
+      verify_source(link,"Doc/Source/StartOS.HC.Z");
+    } else {
+      Check(link.starts_with("FI:::/") || link.starts_with("FF:::/"),
+            ("Unexpected link in Doc/Boot.DD: "+link).c_str());
+      auto name=link.substr(6);
+      if (auto comma=name.find(',');comma!=name.npos)
+        name.resize(comma);
+      if (!name.starts_with("Adam/Opt/Boot/"))
+        name+=".Z";
+      verify_source(link,name);
+    }
+    pos=end+1;
+  }
+  Check(sources.size()==boot_count+21,"Missing links in Doc/Boot.DD");
+  verify_source("FI:::/Doc/Boot.DD","Doc/Boot.DD.Z");
+  verify_source("FI:::/Doc/UnholyBoot.DD","Doc/UnholyBoot.DD.Z");
+  verify_source("FI:::/Downloads/ReadMe.TXT","Downloads/ReadMe.TXT");
+  verify_source("FI:::/Downloads/Linux/TOSZ.CPP","Downloads/Linux/TOSZ.CPP");
+  verify_source("FI:::/Downloads/TemplarLetters/TSheikhs/171207SerialPort.DD",
+                "Downloads/TemplarLetters/TSheikhs/171207SerialPort.DD.Z");
+  test.enter_setup(R"(Ed("FI:::/Doc/Boot.DD");)");
+  test.wait_text("Booting A PC");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("FI:::/Doc/UnholyBoot.DD");)");
+  test.wait_text("Booting from DVD");
+  test.key("shift-esc");
   for (const char *file:{"PersonalMenu.DD","PersonalNotes.DD","HomeWrappers.HC","HomeSys.HC"}) {
     const auto archive=std::string("Doc/Source/")+file+".Z";
     verify_source("::/"+archive,archive);
@@ -1535,6 +1577,11 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test,bool hard_drive=false)
   test.key("shift-esc");
   VerifySourceDestinations(test,sources);
   test.vm.ResetDeadline(90s);
+  test.upload(fs::absolute("Linux/Fixtures/DistributionFiles.HC"),true,true,true);
+  const auto files=test.visible(test.wait_text("Distribution files "));
+  if (files.find("Distribution files 7F DONE")==files.npos)
+    throw std::runtime_error("Guest read different distribution files\n"+files);
+  std::cout<<"Guest verified six Downloads files and Boot.DD\n";
   test.upload(fs::absolute("Linux/Fixtures/DocBodyLinksProbe.HC"),true,true,true);
   const auto pairs=test.visible(test.wait_text("Native link pairs "));
   if (pairs.find("Native link pairs 21 DONE")==pairs.npos)

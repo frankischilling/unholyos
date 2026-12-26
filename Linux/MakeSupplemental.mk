@@ -20,6 +20,10 @@ test-supplemental-originals: $(SUPPLEMENTAL_TOOL)
 test-program-originals: $(ISO) $(SUPPLEMENTAL_TOOL)
 	$(SUPPLEMENTAL_TOOL) verify-programs $(ISO) "$(TEMPLEOS_REFERENCE_DIR)" "$(TEMPLEOS_REFERENCE_ISO)"
 
+.PHONY: test-reference-files
+test-reference-files: $(ISO) $(SUPPLEMENTAL_TOOL)
+	$(SUPPLEMENTAL_TOOL) verify-reference $(ISO) "$(TEMPLEOS_REFERENCE_DIR)" "$(TEMPLEOS_REFERENCE_ISO)"
+
 .PHONY: test-supplemental-media
 test-supplemental-media: $(ISO) $(HDD_IMAGE) $(SUPPLEMENTAL_TOOL)
 	$(SUPPLEMENTAL_TOOL) verify-hd $(ISO) $(HDD_IMAGE) $(HDD_KERNEL) $(HDD_KERNEL_MAP)
