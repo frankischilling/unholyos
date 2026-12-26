@@ -311,6 +311,18 @@ static void VerifyDocLinks(const CFiles &dvd)
     check(destination(name+"HC"),"HOLYC_CPP "+name+"HC,"+name+"Cpp,");
   }
   check(destination("kernel_cfg_options"),"kernel_cfg_options=options;");
+  for (const std::string name:{
+           "BDVD_START","BDVD_BLK_LO","BDVD_BLK_HI","BDVD_BLK_CNT","BDVD_SHIFT_BLKS",
+           "BDVD_PROGRESS_STEP","BDVD_PROGRESS_VAL","BDVD_PUT_CHAR","BDVD_RET","BDVD_PUTS",
+           "BDVD_MAIN","BDVD_END","BHD_CODE","BHD_BLK_CNT","BHD_DAP_BLK","BHD_END",
+           "BMHD_START","BMHD_CODE","BMHD_BLK_CNT","BMHD_DAP_BLK","BMHD_END",
+           "BMHD2_START","BMHD2_BOOT_MSG","BMHD2_BLK_ARRAY","BMHD2_DAP_BLK",
+           "BMHD2_PUT_CHAR","BMHD2_RET","BMHD2_PUTS","BMHD2_END"}) {
+    const auto row=destination(name);
+    Require(row.starts_with("Adam/Opt/Boot/Boot") && row.find(".HC,")!=row.npos,
+            "Wrong boot loader for "+name);
+    check(row,name+"::");
+  }
   check(destination("FileReadAtCpp"),"FileReadAtCpp(");
   check(destination("DocReadGuestCpp"),"DocReadGuestCpp(");
   check(destination("DocReadHC"),"HOLYC_CPP DocReadHC,DocReadGuestCpp,");

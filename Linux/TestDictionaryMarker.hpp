@@ -69,6 +69,12 @@ static void VerifyDictionaryMarker(CCharacterGraphicsTest &test)
   result("AC spelling F ");
   result("AC reload FF ");
   result("AC drive 1FFF ");
+  if (test.reference)
+    test.upload(fs::absolute("Linux/Fixtures/ACLargeScan.HC"),true);
+  else
+    test.cmd(R"(ExeFile2("::/Linux/Fixtures/ACLargeScan.HC");)");
+  result("AC large 0 65537 A6A3667174FB61B4 ");
+  result("AC large 1 65537 EEB10E464D4F8F5C ");
 }
 
 static void VerifyAutoCompleteReset(CCharacterGraphicsTest &test)

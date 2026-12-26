@@ -95,15 +95,25 @@ static int TestAccountDeferredInstall(const char *qemu,const fs::path &image,
     fs::copy_file(image,disk);
     const auto mbr=MasterBootSector(disk);
     const auto pbr=HDDiskSector(disk,hd_first);
+    // The host and guest now install the same code. Mark one padding
+    // byte in the private image so a skipped MBR write cannot pass.
+    auto marked=mbr;
+    constexpr size_t last=sizeof(CMasterBoot::code)-1;
+    Check(!marked[last],"Expected zero padding after the master boot loader");
+    marked[last]=0x5A;
+    {
+      std::fstream out(disk,std::ios::binary|std::ios::in|std::ios::out);
+      out.seekp(last);
+      Check(bool(out.put(char(marked[last])).flush()),"Could not mark the private MBR");
+    }
     QueueAccountInstall(qemu,disk,dir/"queue");
-    Check(MasterBootSector(disk)==mbr && HDDiskSector(disk,hd_first)==pbr,
+    Check(MasterBootSector(disk)==marked && HDDiskSector(disk,hd_first)==pbr,
           "Queuing the account install changed the boot records");
     RunAccountInstall(qemu,disk,dir/"install");
     const auto installed_mbr=MasterBootSector(disk);
     const auto installed_pbr=HDDiskSector(disk,hd_first);
-    Check(installed_mbr!=mbr &&
-          std::equal(mbr.begin()+446,mbr.end(),installed_mbr.begin()+446),
-          "The account installer did not update the MBR or changed the partition table");
+    Check(installed_mbr==mbr,
+          "The account installer did not reproduce the master boot sector");
     Check(installed_pbr!=pbr &&
           std::equal(pbr.begin(),pbr.begin()+hd_code,installed_pbr.begin()) &&
           ReadLE(installed_pbr,hd_signature,2)==0xAA55,

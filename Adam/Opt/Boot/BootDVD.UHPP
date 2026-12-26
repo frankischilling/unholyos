@@ -1,0 +1,34 @@
+#pragma once
+
+#include <stdint.h>
+
+// The far jump and extent have fixed positions in Terry A. Davis's
+// BootDVD.HC. The NASM build checks these offsets before making a sector.
+struct CBootDVDPatch
+{
+  static constexpr unsigned jump=49,main=176,end=465,large=end+8;
+  unsigned extent,high;
+  bool original;
+};
+
+inline CBootDVDPatch BootDVDPatch(const uint8_t *loader)
+{
+  const auto *jump=loader+CBootDVDPatch::jump;
+  const auto target=unsigned(jump[0])|(unsigned(jump[1])<<8);
+  if (loader[0]==0xFC && loader[48]==0xEA && loader[51]==0x60 && loader[52]==0x96 &&
+      (target==CBootDVDPatch::main || target==CBootDVDPatch::large))
+    return {136,CBootDVDPatch::end,true};
+
+  // Older UnholyOS images place the extent immediately after this marker.
+  constexpr char marker[]="UNHOLYOS-CD-LBA!";
+  for (unsigned i=0;i+16+8<=2048;i++) {
+    if (loader[i]!='U')
+      continue;
+    unsigned j=1;
+    while (j<16 && loader[i+j]==marker[j])
+      j++;
+    if (j==16)
+      return {i+16,i+32,false};
+  }
+  return {};
+}

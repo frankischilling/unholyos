@@ -125,6 +125,7 @@ int main(int argc, char **argv)
                             true});
   if ((argc == 4 || argc == 5) && mode == "--dvd-installer-source") {
     try {
+      VerifyHostModuleMedia(argv[3],"Linux/Fixtures/DVDInstallerProbe.HC","DVDInstallerProbe.HC");
       for (auto name : {"BootDVD.HC", "BootDVDIns.HC", "DskISORedSea.HC"})
         VerifyHostModuleMedia(argv[3], fs::path("Adam/Opt/Boot") / name,
                               name, "Adam/Opt/Boot");
@@ -133,7 +134,7 @@ int main(int argc, char **argv)
       return 1;
     }
     return TestTextProgram(argc, argv, false,
-                           {"dvd-installer-source", "/DVDInstallerProbe.HC", "",
+                           {"dvd-installer-source", "/DVDInstallerFresh.HC", "",
                             "DVD installer ", "DONE", "DVD installer 7F DONE\n",
                             {}, true});
   }

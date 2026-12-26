@@ -66,7 +66,7 @@ efi-usb-debug: $(EFI_DIR)/BOOTX64-USB.EFI
 
 $(EFI_OBJ)-USB.obj: private EFI_DEFINES := -DEFI_USB_PANEL
 $(EFI_OBJ)-HD-USB.obj: private EFI_DEFINES := -DEFI_HARD_DRIVE -DEFI_USB_PANEL
-$(EFI_OBJ).obj $(EFI_OBJ)-USB.obj $(EFI_OBJ)-HD.obj $(EFI_OBJ)-HD-USB.obj: Adam/Opt/Boot/BootEFI.UCPP Kernel/BootEFI.UHPP Adam/Opt/Boot/EFIMemory.UHPP
+$(EFI_OBJ).obj $(EFI_OBJ)-USB.obj $(EFI_OBJ)-HD.obj $(EFI_OBJ)-HD-USB.obj: Adam/Opt/Boot/BootEFI.UCPP Kernel/BootEFI.UHPP Adam/Opt/Boot/EFIMemory.UHPP Adam/Opt/Boot/BootDVD.UHPP
 	mkdir -p $(@D)
 	$(EFI_CXX) -x c++ -std=c++20 -target x86_64-pc-windows-msvc -Os -Wall -Wextra -Werror \
 	  -ffreestanding -fno-exceptions -fno-rtti -fno-stack-protector -mno-red-zone $(EFI_DEFINES) -c $< -o $@

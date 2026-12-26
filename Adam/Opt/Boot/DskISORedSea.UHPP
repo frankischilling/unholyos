@@ -23,6 +23,7 @@ static_assert(sizeof(CElTorito)==64 && offsetof(CElTorito,bootable)==32 &&
 struct CDvdExtent
 {
   size_t lba,sectors,shift;
+  constexpr bool Extended() const { return sectors>(BOOT_DVD_RELOC_BASE-BOOT_RAM_BASE)/DVD_BLK_SIZE; }
   constexpr bool High() const { return sectors>BOOT_DVD_HIGH_OFFSET/DVD_BLK_SIZE; }
 };
 
@@ -48,3 +49,10 @@ bool RedSeaISO9660Write(CDrv &dv);
 extern "C" void RedSeaISO9660Cpp(const char *iso_filename,uint8_t drv_let);
 CDvdExtentResult RedSeaISO9660Stage1(uint8_t *loader,const CDvdExtent &extent);
 CDvdExtentResult DvdPrepareStage1(uint8_t *loader,const CDvdExtent &extent);
+
+struct CBootDVDLayout
+{
+  uint16_t lo,hi,count,shift,step,value,put_char,ret,puts,main,end;
+};
+static_assert(sizeof(CBootDVDLayout)==22);
+extern "C" uint8_t *BootDVDTemplate(CBootDVDLayout *layout);

@@ -1,6 +1,8 @@
 #include "../../../Compiler/CompilerA.UHPP"
 #include "../../../Compiler/RuntimeHeaders.UHPP"
 #include "BootHDIns.UHPP"
+#include "BootMHDIns.UHPP"
+#include "DskISORedSea.UHPP"
 #include "../../../HomeSys.UHPP"
 #include "../../../Kernel/KStart16.UHPP"
 #include "../../../Kernel/KernelB.UHPP"
@@ -30,21 +32,15 @@ static bool MakeAllBinding(CHashTable *table,void (*entry)(),const char *link)
   return true;
 }
 
-static bool BootHDLabels(CHashTable *table)
+struct CBootLabel
 {
-  CBootHDLayout layout;
-  auto *start=BootHDTemplate(&layout);
-  if (!start)
-    return false;
-  const struct {
-    const char *name,*link;
-    size_t offset;
-  } labels[]{
-    {"BHD_CODE","FL:::/Adam/Opt/Boot/BootHD.HC,10",offsetof(CFAT32Boot,code)},
-    {"BHD_BLK_CNT","FL:::/Adam/Opt/Boot/BootHD.HC,48",layout.count},
-    {"BHD_DAP_BLK","FL:::/Adam/Opt/Boot/BootHD.HC,53",layout.lba},
-    {"BHD_END","FL:::/Adam/Opt/Boot/BootHD.HC,91",layout.end},
-  };
+  const char *name,*link;
+  size_t offset;
+};
+
+template<size_t N>
+static bool BootLabels(CHashTable *table,uint8_t *start,const CBootLabel (&labels)[N])
+{
   auto *heap=CurrentTask()->data_heap;
   for (const auto &label:labels) {
     auto *entry=reinterpret_cast<CHashExport *>(CAlloc(sizeof(CHashExport),heap));
@@ -63,6 +59,65 @@ static bool BootHDLabels(CHashTable *table)
   return true;
 }
 
+static bool BootDVDLabels(CHashTable *table)
+{
+  CBootDVDLayout dvd;
+  auto *start=BootDVDTemplate(&dvd);
+  return start && BootLabels(table,start,{
+    {"BDVD_START","FL:::/Adam/Opt/Boot/BootDVD.HC,11",0},
+    {"BDVD_BLK_LO","FL:::/Adam/Opt/Boot/BootDVD.HC,57",dvd.lo},
+    {"BDVD_BLK_HI","FL:::/Adam/Opt/Boot/BootDVD.HC,58",dvd.hi},
+    {"BDVD_BLK_CNT","FL:::/Adam/Opt/Boot/BootDVD.HC,59",dvd.count},
+    {"BDVD_SHIFT_BLKS","FL:::/Adam/Opt/Boot/BootDVD.HC,60",dvd.shift},
+    {"BDVD_PROGRESS_STEP","FL:::/Adam/Opt/Boot/BootDVD.HC,61",dvd.step},
+    {"BDVD_PROGRESS_VAL","FL:::/Adam/Opt/Boot/BootDVD.HC,62",dvd.value},
+    {"BDVD_PUT_CHAR","FL:::/Adam/Opt/Boot/BootDVD.HC,64",dvd.put_char},
+    {"BDVD_RET","FL:::/Adam/Opt/Boot/BootDVD.HC,69",dvd.ret},
+    {"BDVD_PUTS","FL:::/Adam/Opt/Boot/BootDVD.HC,71",dvd.puts},
+    {"BDVD_MAIN","FL:::/Adam/Opt/Boot/BootDVD.HC,78",dvd.main},
+    {"BDVD_END","FL:::/Adam/Opt/Boot/BootDVD.HC,186",dvd.end},
+  });
+}
+
+static bool BootHDLabels(CHashTable *table)
+{
+  CBootHDLayout layout;
+  auto *start=BootHDTemplate(&layout);
+  return start && BootLabels(table,start,{
+    {"BHD_CODE","FL:::/Adam/Opt/Boot/BootHD.HC,10",offsetof(CFAT32Boot,code)},
+    {"BHD_BLK_CNT","FL:::/Adam/Opt/Boot/BootHD.HC,48",layout.count},
+    {"BHD_DAP_BLK","FL:::/Adam/Opt/Boot/BootHD.HC,53",layout.lba},
+    {"BHD_END","FL:::/Adam/Opt/Boot/BootHD.HC,91",layout.end},
+  });
+}
+
+static bool BootMHDLabels(CHashTable *table,bool second)
+{
+  CMasterBootLayout mhd;
+  uint8_t *stage;
+  auto *start=BootMHDTemplate(&mhd,&stage);
+  if (!start)
+    return false;
+  if (second)
+    return BootLabels(table,stage,{
+      {"BMHD2_START","FL:::/Adam/Opt/Boot/BootMHD2.HC,10",0},
+      {"BMHD2_BOOT_MSG","FL:::/Adam/Opt/Boot/BootMHD2.HC,33",mhd.message},
+      {"BMHD2_BLK_ARRAY","FL:::/Adam/Opt/Boot/BootMHD2.HC,38",mhd.choices},
+      {"BMHD2_DAP_BLK","FL:::/Adam/Opt/Boot/BootMHD2.HC,42",mhd.dap},
+      {"BMHD2_PUT_CHAR","FL:::/Adam/Opt/Boot/BootMHD2.HC,46",mhd.put_char},
+      {"BMHD2_RET","FL:::/Adam/Opt/Boot/BootMHD2.HC,51",mhd.ret},
+      {"BMHD2_PUTS","FL:::/Adam/Opt/Boot/BootMHD2.HC,53",mhd.puts},
+      {"BMHD2_END","FL:::/Adam/Opt/Boot/BootMHD2.HC,120",mhd.size},
+    });
+  return BootLabels(table,start,{
+    {"BMHD_START","FL:::/Adam/Opt/Boot/BootMHD.HC,10",0},
+    {"BMHD_CODE","FL:::/Adam/Opt/Boot/BootMHD.HC,11",0},
+    {"BMHD_BLK_CNT","FL:::/Adam/Opt/Boot/BootMHD.HC,62",mhd.count},
+    {"BMHD_DAP_BLK","FL:::/Adam/Opt/Boot/BootMHD.HC,67",mhd.lba},
+    {"BMHD_END","FL:::/Adam/Opt/Boot/BootMHD.HC,105",mhd.end},
+  });
+}
+
 static bool BootDefinitions(CHashTable *table)
 {
   constexpr char dvd[]="Adam/Opt/Boot/BootDVDIns.HC",hd[]="Adam/Opt/Boot/BootHDIns.HC",
@@ -73,6 +128,7 @@ static bool BootDefinitions(CHashTable *table)
   return CmpDefine(table,"BOOT_HIGH_LOC_DVD",
                    "((BOOT_RAM_LIMIT-\t\t\t\t(BOOT_STK_SIZE+DVD_BOOT_LOADER_SIZE))>>4)",
                    1,nullptr,"Adam/Opt/Boot/BootDVD.HC") &&
+         BootDVDLabels(table) &&
          CmpDefine(table,"KERNEL_BIN_C","\"Kernel.BIN.C\"",9,"Install",dvd) &&
          CmpDefine(table,"BOOT_DIR","\"/0000Boot\"",10,"Install",dvd) &&
          CmpDefine(table,"BOOT_DIR_KERNEL_BIN_C","BOOT_DIR \"/0000\" KERNEL_BIN_C",11,"Install",dvd) &&
@@ -86,8 +142,10 @@ static bool BootDefinitions(CHashTable *table)
          MakeAllBinding(table,MakeAllHDHC,"FL:::/Adam/Opt/Boot/BootHDIns.HC,10") &&
          CmpDefine(table,"MODULE_SIZE","1*BLK_SIZE",1,"Install","Adam/Opt/Boot/BootMHD.HC") &&
          CmpDefine(table,"BOOT_HIGH_LOC_MHD",high,2,"Install","Adam/Opt/Boot/BootMHD.HC") &&
+         BootMHDLabels(table,false) &&
          CmpDefine(table,"MODULE_SIZE","2*BLK_SIZE",1,"Install","Adam/Opt/Boot/BootMHD2.HC") &&
          CmpDefine(table,"BOOT_HIGH_LOC_MHD2",high,2,"Install","Adam/Opt/Boot/BootMHD2.HC") &&
+         BootMHDLabels(table,true) &&
          CmpDefine(table,"BOOT_DIR","\"/0000Boot\"",9,"Install",mhd) &&
          CmpDefine(table,"BOOT_DIR_BOOTMHD2_BIN_C","BOOT_DIR \"/BootMHD2.BIN.C\"",11,"Install",mhd) &&
          CmpDefine(table,"BOOT_DIR_OLDMBR_BIN_C","BOOT_DIR \"/OldMBR.BIN.C\"",13,"Install",mhd);

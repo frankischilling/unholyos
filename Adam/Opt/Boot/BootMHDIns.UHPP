@@ -1,6 +1,16 @@
 #pragma once
 
+#include <stdint.h>
+
+struct CMasterBootLayout
+{
+  uint16_t count,lba,end;
+  uint16_t message,choices,size,dap,put_char,ret,puts;
+};
+static_assert(sizeof(CMasterBootLayout)==20);
+
 extern "C" {
+uint8_t *BootMHDTemplate(CMasterBootLayout *layout,uint8_t **stage);
 void BootMHDOldReadHC();
 void BootMHDOldWriteHC();
 void BootMHDZeroHC();

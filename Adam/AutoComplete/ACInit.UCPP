@@ -65,45 +65,92 @@ extern "C" void ACDWordsLoadCpp()
   }
 }
 
-// Keep the public 2048-bucket table and its insertion order. The scan's
-// bounded cache avoids repeatedly walking long chains for common words.
-constexpr size_t AC_SCAN_CACHE_SIZE = 16384;
-
-static CHashAC *ACHashAdd(const char *word, CHashAC **slot)
+// The public table has the 2,048 buckets and head insertion order of
+// ACInit.HC. Only the initial scan of a new table can infer that a word
+// is absent without searching those buckets.
+struct CACScanIndex
 {
-  if (slot) {
-    if (auto *entry = *slot;
-        entry && !StrCmpCpp(reinterpret_cast<const uint8_t *>(word),
-                            reinterpret_cast<const uint8_t *>(entry->hash.str))) {
-      entry->hash.use_cnt++;
-      entry->hits++;
-      return entry;
+  CHashAC **slots;
+  size_t size,count;
+  CHashTable *table;
+  bool fresh;
+};
+
+static size_t ACScanSlot(uint32_t hash,size_t size)
+{
+  return (hash^(hash>>16))&(size-1);
+}
+
+static void ACScanGrow(CACScanIndex &index)
+{
+  const auto size=index.size ? 2*index.size : 4096;
+  auto **slots=reinterpret_cast<CHashAC **>(
+      CAlloc(size*sizeof(CHashAC *),adam_task->data_heap));
+  if (slots) {
+    for (size_t i=0;i<index.size;i++)
+      if (auto *entry=index.slots[i]) {
+        auto *p=reinterpret_cast<const uint8_t *>(entry->hash.str);
+        uint32_t hash=2166136261u;
+        while (*p)
+          hash=(hash^*p++)*16777619u;
+        auto j=ACScanSlot(hash,size);
+        while (slots[j])
+          j=(j+1)&(size-1);
+        slots[j]=entry;
+      }
+  }
+  // If a resize fails, continue with the ordinary HashFind path.
+  Free(index.slots);
+  index.slots=slots;
+  index.size=slots ? size : 0;
+}
+
+static CHashAC *ACHashAdd(const char *word,CACScanIndex *index,uint32_t hash=0)
+{
+  CHashAC **slot=nullptr;
+  if (index && index->slots && index->table==ac.hash_table) {
+    auto i=ACScanSlot(hash,index->size);
+    while (auto *entry=index->slots[i]) {
+      if (!StrCmpCpp(reinterpret_cast<const uint8_t *>(word),
+                     reinterpret_cast<const uint8_t *>(entry->hash.str))) {
+        entry->hash.use_cnt++;
+        entry->hits++;
+        return entry;
+      }
+      i=(i+1)&(index->size-1);
     }
+    slot=index->slots+i;
   }
-  auto *entry =
-      reinterpret_cast<CHashAC *>(HashFind(word, ac.hash_table, HTT_WORD));
-  if (entry) {
+  CHashAC *entry=nullptr;
+  if (!slot || !index->fresh || index->count!=uint64_t(ac.num_words))
+    entry=reinterpret_cast<CHashAC *>(HashFind(word,ac.hash_table,HTT_WORD));
+  if (entry)
     entry->hits++;
-    if (slot)
-      *slot = entry;
-    return entry;
+  else {
+    auto *heap=adam_task->data_heap;
+    entry=reinterpret_cast<CHashAC *>(CAlloc(sizeof(CHashAC),heap));
+    if (entry)
+      entry->hash.str=StrNew(word,heap);
+    if (!entry || !entry->hash.str) {
+      Free(entry);
+      if (!slot)
+        return nullptr;
+      // Give the public table priority when the heap is nearly full.
+      Free(index->slots);
+      index->slots=nullptr;
+      return ACHashAdd(word,nullptr);
+    }
+    entry->hash.type=HTT_WORD;
+    entry->hash.use_cnt=1;
+    entry->hits=1;
+    HashAdd(&entry->hash,ac.hash_table);
+    ac.num_words++;
   }
-  auto *heap = adam_task->data_heap;
-  entry = reinterpret_cast<CHashAC *>(CAlloc(sizeof(CHashAC), heap));
-  if (!entry)
-    return nullptr;
-  entry->hash.str = StrNew(word, heap);
-  if (!entry->hash.str) {
-    Free(entry);
-    return nullptr;
+  if (slot) {
+    *slot=entry;
+    if (++index->count*4>=index->size*3)
+      ACScanGrow(*index);
   }
-  entry->hash.type = HTT_WORD;
-  entry->hash.use_cnt = 1;
-  entry->hits = 1;
-  HashAdd(&entry->hash, ac.hash_table);
-  ac.num_words++;
-  if (slot)
-    *slot = entry;
   return entry;
 }
 
@@ -112,7 +159,7 @@ extern "C" CHashAC *ACHashAddCpp(const char *word)
   return ACHashAdd(word,nullptr);
 }
 
-static void ACSingleFileAdd(uint8_t *ptr, CHashAC **cache)
+static void ACSingleFileAdd(uint8_t *ptr,CACScanIndex *index)
 {
   while (*ptr) {
     while (*ptr && !ACWordChar(*ptr))
@@ -120,26 +167,24 @@ static void ACSingleFileAdd(uint8_t *ptr, CHashAC **cache)
     if (!*ptr)
       return;
     auto *word=ptr;
-    // Only the low 14 bits of FNV-1a select a cache slot.
-    uint32_t hash=(0x84222325u^*ptr++)*0x1B3u;
+    uint32_t hash=(2166136261u^*ptr++)*16777619u;
     // Most words already occupy a single span. ACInit.HC tests the
     // caller's character map before treating CH_CURSOR as a gap.
     while (*ptr && ACWordChar(*ptr))
-      hash=(hash^*ptr++)*0x1B3u;
+      hash=(hash^*ptr++)*16777619u;
     auto *end=ptr;
     if (*ptr==CH_CURSOR)
       while (auto ch=*++ptr) {
         if (ACWordChar(ch)) {
           *end++=ch;
-          hash=(hash^ch)*0x1B3u;
+          hash=(hash^ch)*16777619u;
         } else if (ch!=CH_CURSOR)
           break;
       }
     if (*ptr)
       ptr++;
     *end=0;
-    ACHashAdd(reinterpret_cast<char *>(word),
-              cache ? &cache[hash & (AC_SCAN_CACHE_SIZE - 1)] : nullptr);
+    ACHashAdd(reinterpret_cast<char *>(word),index,hash);
   }
 }
 
@@ -152,7 +197,7 @@ struct CACFileScan
 {
   const char *mask;
   CDirEntry *files;
-  CHashAC **cache;
+  CACScanIndex index;
   uint8_t *buf;
 };
 
@@ -162,13 +207,19 @@ extern "C" void ACScanFilesCpp(CACFileScan &scan)
                                          FUF_JUST_FILES|FUF_CLUS_ORDER);
   if (!scan.files)
     return;
-  scan.cache=reinterpret_cast<CHashAC **>(
-      CAlloc(AC_SCAN_CACHE_SIZE*sizeof(CHashAC *),adam_task->data_heap));
+  if (auto *table=ac.hash_table) {
+    scan.index.table=table;
+    scan.index.fresh=!table->next && !ac.num_words;
+    for (int64_t i=0;scan.index.fresh && i<=table->mask;i++)
+      if (table->body[i])
+        scan.index.fresh=false;
+    ACScanGrow(scan.index);
+  }
   for (auto *entry=scan.files;entry;entry=entry->next) {
     const uint64_t args[]{reinterpret_cast<uintptr_t>(entry->full_name)};
     PrintCpp("%s\n",1,args);
     if ((scan.buf=FileReadGuestCpp(entry->full_name,nullptr,nullptr))) {
-      ACSingleFileAdd(scan.buf,scan.cache);
+      ACSingleFileAdd(scan.buf,&scan.index);
       Free(scan.buf);
       scan.buf=nullptr;
     }
@@ -179,12 +230,12 @@ extern "C" void ACMainFileLstTraverseCpp(const char *mask)
 {
   // ACInit.HC catches once around FilesFind and the entire scan. An error
   // leaves the earlier words in the table and skips the rest of the files.
-  CACFileScan scan{mask,nullptr,nullptr,nullptr};
+  CACFileScan scan{mask,nullptr,{},nullptr};
   CallHolyC1Checked(reinterpret_cast<uintptr_t>(ACScanFilesHC),
                     reinterpret_cast<uintptr_t>(&scan));
   DirTreeDelCpp(scan.files);
   Free(scan.buf);
-  Free(scan.cache);
+  Free(scan.index.slots);
 }
 
 static int64_t ACDDefBlocks();

@@ -78,7 +78,7 @@ static int TestHDInstall(const char *qemu,const fs::path &iso,
           std::ofstream(install/"guest.txt",std::ios::app)<<text<<'\n';
           return text;
         };
-        step(R"(ExeFile2("::/BootLabels.HC");)","Boot labels 7F DONE");
+        step(R"(ExeFile2("::/BootLabels.HC");)","Boot labels 7FF DONE");
         if (redsea) {
           step("hdfmt;","PBR FORMAT 1 DONE");
           initial=HDDiskSector(disk,hd_first);

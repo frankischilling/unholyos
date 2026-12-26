@@ -546,9 +546,14 @@ $(HDD_LOADERS): $(BUILD)/%.BIN: %.asm Kernel/KernelA.inc
 $(BUILD)/Adam/Opt/Boot/DskISORedSea.asm.o: NASMFLAGS += -D'BDVD_FILE="$(LOADER).template"'
 $(BUILD)/Adam/Opt/Boot/DskISORedSea.asm.o: $(LOADER).template
 
-$(BUILD)/Adam/Opt/Boot/BootMHDIns.asm.o: NASMFLAGS += -D'BMHD_FILE="$(BUILD)/Adam/Opt/Boot/BootMHD.BIN"' \
-	-D'BMHD2_FILE="$(BUILD)/Adam/Opt/Boot/BootMHD2.BIN"'
-$(BUILD)/Adam/Opt/Boot/BootMHDIns.asm.o: $(wordlist 1,2,$(HDD_LOADERS))
+MHD_TEMPLATES := $(addsuffix .template,$(wordlist 1,2,$(HDD_LOADERS)))
+$(MHD_TEMPLATES): $(BUILD)/%.BIN.template: %.asm Kernel/KernelA.inc
+	mkdir -p $(@D)
+	$(NASM) $(AHCI_ASM) -DBOOT_TEMPLATE -f bin -o $@ $<
+
+$(BUILD)/Adam/Opt/Boot/BootMHDIns.asm.o: NASMFLAGS += -D'BMHD_FILE="$(word 1,$(MHD_TEMPLATES))"' \
+	-D'BMHD2_FILE="$(word 2,$(MHD_TEMPLATES))"'
+$(BUILD)/Adam/Opt/Boot/BootMHDIns.asm.o: $(MHD_TEMPLATES)
 
 $(BUILD)/Adam/Opt/Boot/BootHDIns.asm.o: NASMFLAGS += -D'BHD_FILE="$(BUILD)/Adam/Opt/Boot/BootHD.BIN"'
 $(BUILD)/Adam/Opt/Boot/BootHDIns.asm.o: $(word 3,$(HDD_LOADERS))

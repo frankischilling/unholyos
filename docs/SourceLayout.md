@@ -892,6 +892,10 @@ return the address of the matching link in RDX. On a miss they leave
 the remaining instance count in RCX for the next table. Assembly callers
 test ZF after a search. The C++ adapters preserve the System V RBX
 register, and the C++ `HashFind` entry accepts a null table during startup.
+`SYS_HASH_SINGLE_TABLE_FIND` saves RSI, RDI and R8 once per nonempty
+bucket. It skips different initial bytes before using the reference
+`LODSB` loop. The loop still compares through the terminating zero and
+only the requested instance gains a use count.
 The bootstrap headers expose `HashAddAfter`, `HashBucketFind` and
 `HashStr` with their `Kernel/KernelC.HH` signatures.
 
@@ -10801,9 +10805,18 @@ The bootstrap namespace also supplies the `KernelA.HH` control character
 definitions when an inherited task compiles `Doc/EdPullDown.DD`.
 `HomeSys.UCPP` queues `Once` and calls `ACInit("/*;!*/Bible.TXT*")` even
 on small boot images without `Doc/StandBy.DD.Z`. Only the idle pane
-needs that page. The scanner computes the cache slot as it reads each
-word. It compares the complete spelling
-on a cache hit and uses `HashFind` on a miss.
+needs that page. The scanner computes a temporary index as it reads
+each word. It compares the complete spelling on a hit and increments
+both `use_cnt` and `hits`. On a fresh, empty table, a miss means the
+word is new. Scans over existing words or chained tables still consult
+`HashFind` on a miss. The index grows at three quarters full. The
+scanner frees it after traversal or if an allocation fails. All entries
+stay in the original 2,048 buckets in `HashAdd` order.
+
+`Linux/Fixtures/ACLargeScan.HC` scans 65,537 distinct words twice.
+Each pass checks a digest of the buckets, spelling, insertion order
+and both counters against Terry A. Davis's `ACMainFileLstTraverse`.
+The second pass keeps the first table and updates its entries.
 
 `ACSingleFileAdd` tests the writable `char_bmp_alpha_numeric` table first.
 If the caller sets the `CH_CURSOR` bit, the marker belongs to the word.
@@ -11611,9 +11624,12 @@ this file with the same name as the DVD.
 `MN:DefineLoadCpp` and `MN:DefineLstLoadCpp` open the function names in
 `Kernel/KDefine.UCPP`, where each return type occupies the preceding
 line. The `HC` suffix selects the assembly entry in `Kernel/KDefine.asm`.
-The flat DVD loader has no global export table. Its `BDVD_` labels fill in
-missing destinations such as `MN:BDVD_READ_MSG`. The original
-`Adam/Opt/Boot/BootDVD.HC` still supplies `MN:BDVD_START`.
+`MakeBoot` publishes 29 live labels from the four BIOS loaders. Their
+`MN:` links open the corresponding `::` declarations in the installed
+`BootDVD.HC`, `BootHD.HC`, `BootMHD.HC` and `BootMHD2.HC`. TempleOS
+sometimes records the following line as the lexer advances. UnholyOS
+records the line that declares the label. Names private to the NASM
+implementation, such as `MN:BDVD_READ_MSG`, still open the assembly.
 
 Terry A. Davis's `EdLinkCvt` in `Adam/DolDoc/DocLink.HC` follows the
 source link on a live symbol. UnholyOS also indexes native assembly
@@ -12721,7 +12737,8 @@ The distribution includes Terry A. Davis's unchanged `Misc/DoDistro.HC`
 as `/Misc/DoDistro.HC.Z` and includes the `/Tmp/ScrnShots` directory
 created by `MakeMyISO`. The built-in `MakeHome` calls `MakeBoot` to load
 the HolyC path definitions from the reference `BootDVDIns` and `BootMHDIns`
-includes. The original distribution script uses those definitions when
+includes. It also binds the BIOS labels to the writable templates that
+the installers patch. The original distribution script uses those definitions when
 staging the DVD kernel and removing the installed-disk kernel from its
 output tree.
 
@@ -12890,13 +12907,14 @@ shifted read can extend beyond that file's last RedSea block. If the
 maximum cluster shift would exceed the BIOS load area, the builder uses
 the spare space to start the stage-two file on a DVD sector boundary.
 This keeps the load within the limit used by the host ISO builder.
-The loader
-is the NASM `BootDVD.BIN` embedded by `DskISORedSea.asm`.
-In `Adam/Opt/Boot/BootDVD.HC::BDVD_MAIN`, the reference shift copies a
-full DVD sector on every iteration. The NASM loader shortens its final
-copy by the shift so it stays within the bytes the BIOS read. The image
-writer can then use every full sector below the relocated loader when
-building a DVD with the larger native kernel.
+The first 465 bytes of the template in `DskISORedSea.asm` reproduce
+`Adam/Opt/Boot/BootDVD.HC`. Through 285 sectors, `BDVD_MAIN` copies a
+full DVD sector on each shift iteration. The host and guest writers
+zero the remaining sector padding. For sector 286 or a high debug
+image they keep a second read loop past `BDVD_END` and redirect the
+relocation jump to it. This loop handles the last partial sector below
+the relocated loader. `BootDVD.UHPP` identifies the extent in either
+layout and in earlier UnholyOS images for the writers and EFI reader.
 
 The native compiler, runtime, desktop, and device subsystems remain incomplete. Source correspondence is a review aid. [Boot.md](Boot.md) records the implemented scope and runtime comparisons; new changes need their own validation before those claims expand.
 

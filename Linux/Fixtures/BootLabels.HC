@@ -1,4 +1,12 @@
 // Terry A. Davis's Adam/Opt/Boot/MakeBoot.HC includes DVD, HD, MHD and RAM in order.
+// Hash Terry A. Davis's four live boot loaders before installing a disk.
+U64 LoaderHash(U8 *p,I64 bytes)
+{
+  U64 h=0xCBF29CE484222325;
+  while (bytes-->0) h=(h^*p++)*0x100000001B3;
+  return h;
+}
+
 U0 BootLabels()
 {
   I64 mask=0;
@@ -28,6 +36,26 @@ U0 BootLabels()
       !StrCmp(BOOT_DIR_BOOTMHD2_BIN_C,"/0000Boot/BootMHD2.BIN.C") &&
       !StrCmp(BOOT_DIR_OLDMBR_BIN_C,"/0000Boot/OldMBR.BIN.C"))
     mask|=64;
+  if (BDVD_END-BDVD_START==465 &&
+      BDVD_BLK_LO-BDVD_START==136 && BDVD_BLK_HI-BDVD_START==138 &&
+      BDVD_BLK_CNT-BDVD_START==140 && BDVD_SHIFT_BLKS-BDVD_START==142 &&
+      BDVD_PROGRESS_STEP-BDVD_START==144 && BDVD_PROGRESS_VAL-BDVD_START==148 &&
+      BDVD_PUT_CHAR-BDVD_START==152 && BDVD_RET-BDVD_START==165 &&
+      BDVD_PUTS-BDVD_START==166 && BDVD_MAIN-BDVD_START==176 &&
+      LoaderHash(BDVD_START,465)==0x79BBF9A7F5655109)
+    mask|=128;
+  if (BHD_END-BHD_CODE==159 && BHD_BLK_CNT-BHD_CODE==54 &&
+      BHD_DAP_BLK-BHD_CODE==64 && LoaderHash(BHD_CODE,159)==0x80193D92443FB9FA)
+    mask|=256;
+  if (BMHD_CODE==BMHD_START && BMHD_BLK_CNT-BMHD_START==90 &&
+      BMHD_DAP_BLK-BMHD_START==100 && BMHD_END-BMHD_START==201 &&
+      LoaderHash(BMHD_START,201)==0xF6CCCE212001E7CD)
+    mask|=512;
+  if (BMHD2_BOOT_MSG-BMHD2_START==60 && BMHD2_BLK_ARRAY-BMHD2_START==318 &&
+      BMHD2_DAP_BLK-BMHD2_START==390 && BMHD2_PUT_CHAR-BMHD2_START==398 &&
+      BMHD2_RET-BMHD2_START==411 && BMHD2_PUTS-BMHD2_START==412 &&
+      BMHD2_END-BMHD2_START==574 && LoaderHash(BMHD2_START,574)==0x78B4F504098A5E7B)
+    mask|=1024;
   "Boot labels %X DONE\n",mask;
 }
 U0 BootPatch()

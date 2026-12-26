@@ -219,7 +219,7 @@ SCALED_INC_DEC_PROBE := Linux/Fixtures/ScaledIncDecProbe.HC
 DISTRO_PROBE_ISO := $(BUILD)/unholyos-probes.iso
 DISTRO_PROBES := $(addprefix Linux/Fixtures/,\
 	BinRepPatchProbe.HC BitmapTransformProbe.HC DiagonalLineProbe.HC \
-	DictionaryMarkerProbe.HC ACReloadProbe.HC DiskBlockExceptionProbe.HC DiskDumpProbe.HC \
+	DictionaryMarkerProbe.HC ACReloadProbe.HC ACLargeScan.HC DiskBlockExceptionProbe.HC DiskDumpProbe.HC \
 	FileExtensionProbe.HC FileMaskHeapProbe.HC FileMaskRetryProbe.HC FloatEqualityProbe.HC FloodSpanBench.HC \
 	HeaderSortProbe.HC HorizontalLinesProbe.HC LanguageTemplatesProbe.HC PCIInterruptsProbe.HC \
 	ScheduledFramesProbe.HC ScreenComposeBench.HC SearchDemosProbe.HC \
@@ -269,13 +269,13 @@ $(TEST_ISO): Linux/Fixtures/ACCallbacks.HC
 $(TEST_ISO): Linux/Fixtures/UtilityCommands.HC
 $(TEST_ISO): Linux/Fixtures/DocBinCommands.HC
 $(TEST_ISO): Linux/Fixtures/FileMgrTreeProbe.HC Linux/Fixtures/MenuCommands.HC Linux/Fixtures/MenuArgProbe.HC
-$(TEST_ISO): $(TEST_KERNEL) $(TEST_NATIVE_MAP_FILES) Linux/Fixtures/ScreenProbe.HC Linux/Fixtures/FileMgrProbe.HC Linux/Fixtures/DVDInstallerProbe.HC $(WIN_MOUSE_PROBES)
+$(TEST_ISO): $(TEST_KERNEL) $(TEST_NATIVE_MAP_FILES) Linux/Fixtures/ScreenProbe.HC Linux/Fixtures/FileMgrProbe.HC Linux/Fixtures/DVDInstallerProbe.HC Linux/Fixtures/DVDInstallerFresh.HC $(WIN_MOUSE_PROBES)
 $(TEST_ISO): private BOOT_KERNEL := $(TEST_KERNEL)
 $(TEST_ISO): private BOOT_MAP_ARGS := $(TEST_NATIVE_MAP_ARGS)
 $(TEST_ISO): private BOOT_FIXTURE_ARGS := --file-at Linux/Fixtures/ScreenProbe.HC Linux/Fixtures/ScreenProbe.HC \
 	--file-at Linux/Fixtures/FileMgrTreeProbe.HC Linux/Fixtures/FileMgrTreeProbe.HC \
 	--file-at Linux/Fixtures/FileMgrProbe.HC Linux/Fixtures/FileMgrProbe.HC --file Linux/Fixtures/DVDInstallerProbe.HC \
-	--file Linux/Fixtures/ACCallbacks.HC \
+	--file Linux/Fixtures/DVDInstallerFresh.HC --file Linux/Fixtures/ACCallbacks.HC \
 	--file Linux/Fixtures/UtilityCommands.HC \
 	--file Linux/Fixtures/DocBinCommands.HC \
 	--file Linux/Fixtures/MenuCommands.HC --file Linux/Fixtures/MenuArgProbe.HC $(addprefix --file ,$(WIN_MOUSE_PROBES))

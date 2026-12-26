@@ -1,4 +1,5 @@
 #include "DskISORedSea.UHPP"
+#include "BootDVD.UHPP"
 
 #if __STDC_HOSTED__
 #include <cstring>
@@ -9,8 +10,6 @@ static constexpr auto MemSet=std::memset;
 #endif
 
 static_assert(__BYTE_ORDER__==__ORDER_LITTLE_ENDIAN__);
-
-static constexpr char loader_marker[]="UNHOLYOS-CD-LBA!";
 
 static void FillU16Palindrome(CPalindromeU16 *dst,uint16_t w)
 {
@@ -48,30 +47,39 @@ CDvdExtent DvdExtent(size_t clus,size_t size,const uint8_t *first_block)
 
 CDvdExtentResult RedSeaISO9660Stage1(uint8_t *loader,const CDvdExtent &extent)
 {
-  constexpr size_t marker_size=sizeof(loader_marker)-1, patch_size=8;
-  size_t i=0,j=0;
-  for (;i+marker_size+patch_size<=DVD_BLK_SIZE;i++) {
-    for (j=0;j<marker_size && loader[i+j]==loader_marker[j];j++)
-      ;
-    if (j==marker_size)
-      break;
-  }
-  if (j!=marker_size)
+  const auto layout=BootDVDPatch(loader);
+  if (!layout.extent)
     return DVD_EXTENT_MARKER;
   if (!DvdExtentFits(extent))
     return DVD_EXTENT_RANGE;
   if (extent.High()) {
     // Older BootDVD templates cannot copy the second extent above 16 MiB.
-    const size_t at=i+marker_size+patch_size+2*sizeof(uint32_t);
+    const size_t at=layout.high;
     uint32_t mark;
     if (at+sizeof(mark)>DVD_BLK_SIZE) return DVD_EXTENT_MARKER;
     __builtin_memcpy(&mark,loader+at,sizeof(mark));
     if (mark!=BOOT_DVD_HIGH_MARK) return DVD_EXTENT_MARKER;
   }
 
+  if (layout.original) {
+    // Only the final partial sector or a high DbgDistro image can
+    // reach the relocated loader. Ordinary DVDs carry BootDVD.HC alone.
+    uint16_t target=CBootDVDPatch::main;
+    if (extent.Extended()) {
+      uint16_t end;
+      const auto *offsets=loader+CBootDVDPatch::end+sizeof(uint32_t);
+      MemCpy(&target,offsets,sizeof(target));
+      MemCpy(&end,offsets+sizeof(target),sizeof(end));
+      if (target!=CBootDVDPatch::large || end<=target || end>DVD_BLK_SIZE)
+        return DVD_EXTENT_MARKER;
+    } else
+      MemSet(loader+CBootDVDPatch::end,0,DVD_BLK_SIZE-CBootDVDPatch::end);
+    MemCpy(loader+CBootDVDPatch::jump,&target,sizeof(target));
+  }
+
   uint32_t lba=extent.lba;
   uint16_t sectors=extent.sectors,shift=extent.shift;
-  auto *patch=loader+i+marker_size;
+  auto *patch=loader+layout.extent;
   MemCpy(patch,&lba,sizeof(lba));
   MemCpy(patch+4,&sectors,sizeof(sectors));
   MemCpy(patch+6,&shift,sizeof(shift));
@@ -144,16 +152,24 @@ extern "C" void FillU32PalindromeCpp(CPalindromeU32 *dst,int64_t d)
   FillU32Palindrome(dst,d);
 }
 
-extern "C" const uint8_t BDVD_START[],BDVD_END[];
+extern "C" uint8_t BDVD_START[],BDVD_OFFSETS[];
 extern "C" char *DirNameAbsCpp(const char *name);
 extern "C" char *ExtChgCpp(const char *name,const char *ext);
 
+extern "C" uint8_t *BootDVDTemplate(CBootDVDLayout *layout)
+{
+  MemCpy(layout,BDVD_OFFSETS,sizeof(*layout));
+  return layout->end==CBootDVDPatch::end ? BDVD_START : nullptr;
+}
+
 CDvdExtentResult DvdPrepareStage1(uint8_t *loader,const CDvdExtent &extent)
 {
-  // DskISORedSea.HC copies through BDVD_END into a zeroed sector.
-  const size_t size=reinterpret_cast<uintptr_t>(BDVD_END)-reinterpret_cast<uintptr_t>(BDVD_START);
+  // Include the extended read loop only when the image needs it.
+  const auto size=extent.Extended() ? uintptr_t(BDVD_OFFSETS)-uintptr_t(BDVD_START) :
+                                      CBootDVDPatch::end;
   MemCpy(loader,BDVD_START,size);
-  MemSet(loader+size,0,DVD_BLK_SIZE-size);
+  if (extent.Extended())
+    MemSet(loader+size,0,DVD_BLK_SIZE-size);
   return RedSeaISO9660Stage1(loader,extent);
 }
 

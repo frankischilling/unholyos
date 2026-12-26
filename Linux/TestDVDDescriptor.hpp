@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../Adam/Opt/Boot/DskISORedSea.UHPP"
+#include "../Adam/Opt/Boot/BootDVD.UHPP"
 
 static void ChangeDVD(CMonitor &vm,const fs::path &media)
 {
@@ -178,6 +179,43 @@ static int TestDVDLoaderBoundary(char **argv)
 
     auto kernel=FileRead(source);
     Check(kernel.size()<=capacity && kernel.size()>=sizeof(CBinFile),"Invalid boundary test kernel");
+    // An ordinary image has the original loader and zero sector padding.
+    auto regular=dir/"regular.iso";
+    auto small=dir/"regular.BIN.C";
+    auto low=kernel;
+    low.resize(BLK_SIZE);
+    WriteLE(low,offsetof(CBinFile,patch_table_offset),low.size()-8,8);
+    WriteLE(low,offsetof(CBinFile,file_size),low.size(),8);
+    WriteDVDImage(small,low);
+    Check(!build(small,regular,29),"Could not build a single-block DVD image");
+    auto regular_disc=FileRead(regular);
+    constexpr size_t origin=ISO_LOADER_LBA*DVD_BLK_SIZE;
+    Check(regular_disc.size()>=origin+DVD_BLK_SIZE,"Missing ordinary DVD boot sector");
+    auto *start_loader=regular_disc.data()+origin;
+    const auto standard=BootDVDPatch(start_loader);
+    Check(standard.original && standard.extent==136 &&
+          ReadLE(regular_disc,origin+CBootDVDPatch::jump,2)==CBootDVDPatch::main &&
+          std::all_of(start_loader+CBootDVDPatch::end,start_loader+DVD_BLK_SIZE,
+                      [](uint8_t b){return !b;}),"Unexpected extended loader on a small image");
+    std::fill_n(start_loader+standard.extent,8,0);
+    uint64_t hash=0xCBF29CE484222325ULL;
+    for (unsigned i=0;i<CBootDVDPatch::end;i++)
+      hash=(hash^start_loader[i])*0x100000001B3ULL;
+    Check(hash==0x79BBF9A7F5655109ULL,"Ordinary DVD loader differs from BootDVD.HC");
+
+    // Before the fixed BootDVD.HC layout, the marker began at byte 172.
+    const auto previous=dir/"marker-loader.bin",previous_iso=dir/"marker.iso";
+    Bytes marked(DVD_BLK_SIZE,0);
+    std::copy_n("UNHOLYOS-CD-LBA!",16,marked.begin()+172);
+    WriteDVDImage(previous,marked);
+    Check(!build(small,previous_iso,29,previous),"Could not patch a marker-based loader");
+    const auto marked_disc=FileRead(previous_iso);
+    Check(marked_disc.size()>=origin+DVD_BLK_SIZE,"Missing marker-based loader");
+    const auto previous_layout=BootDVDPatch(marked_disc.data()+origin);
+    Check(!previous_layout.original && previous_layout.extent==188 &&
+          previous_layout.high==204 && ReadLE(marked_disc,origin+188,4)>ISO_LOADER_LBA &&
+          ReadLE(marked_disc,origin+192,2)==1 && !ReadLE(marked_disc,origin+194,2),
+          "Incorrect extent in a marker-based loader");
     const auto original_size=kernel.size();
     kernel.resize(capacity,0);
     WriteLE(kernel,offsetof(CBinFile,file_size),kernel.size(),8);
@@ -185,13 +223,12 @@ static int TestDVDLoaderBoundary(char **argv)
       kernel[i]=uint8_t(i^(i>>8));
     const auto padded=dir/"padded.BIN.C";
     WriteDVDImage(padded,kernel);
-    constexpr std::string_view marker="UNHOLYOS-CD-LBA!";
     auto patch_offset=[&](const Bytes &disc) {
       const size_t begin=ISO_LOADER_LBA*DVD_BLK_SIZE,end=begin+DVD_BLK_SIZE;
       Check(disc.size()>=end,"Missing boundary DVD loader");
-      const auto pos=std::search(disc.begin()+begin,disc.begin()+end,marker.begin(),marker.end());
-      Check(pos!=disc.begin()+end,"Missing boundary DVD extent marker");
-      return size_t(pos-disc.begin())+marker.size();
+      const auto layout=BootDVDPatch(disc.data()+begin);
+      Check(layout.extent==136,"Wrong BDVD_BLK_LO offset");
+      return begin+layout.extent;
     };
     // Vary the root directory allocation to exercise every RedSea shift.
     constexpr unsigned dirs[]{29,0,13,21};
@@ -202,6 +239,8 @@ static int TestDVDLoaderBoundary(char **argv)
       Check(!build(padded,iso,dirs[shift]),"MakeISO rejected a bounded kernel");
       const auto disc=FileRead(iso);
       const auto patch=patch_offset(disc),lba=ReadLE(disc,patch,4);
+      Check(ReadLE(disc,origin+CBootDVDPatch::jump,2)==CBootDVDPatch::large,
+            "Boundary DVD did not select the extended read loop");
       const auto start=lba*DVD_BLK_SIZE+shift*BLK_SIZE;
       Check(ReadLE(disc,patch+4,2)==sectors && ReadLE(disc,patch+6,2)==shift &&
             start<=disc.size() && kernel.size()<=disc.size()-start &&
@@ -242,8 +281,14 @@ static int TestDVDLoaderBoundary(char **argv)
     const auto patch=patch_offset(valid);
     const auto start=ReadLE(valid,patch,4)*DVD_BLK_SIZE;
     auto old=FileRead(loader);
-    const auto mark=patch-ISO_LOADER_LBA*DVD_BLK_SIZE+16;
+    const auto mark=BootDVDPatch(old.data()).high;
     Check(ReadLE(old,mark,4)==BOOT_DVD_HIGH_MARK,"Missing high DVD capability");
+    auto damaged=old;
+    WriteLE(damaged,mark+4,0,2);
+    const auto bad_loop=dir/"missing-loop.bin";
+    WriteDVDImage(bad_loop,damaged);
+    Check(build(padded,rejected,29,bad_loop)==1 && !fs::exists(rejected),
+          "Accepted missing extended read loop");
     WriteLE(old,mark,0,4);
     const auto legacy=dir/"legacy-loader.bin";
     WriteDVDImage(legacy,old);
