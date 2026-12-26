@@ -378,6 +378,7 @@ static unsigned Weight(std::string_view target)
       {"test-uasm-jit", 5},
       {"test-unary-types", 5},
       {"test-user-terminal", 15},
+      {"test-vmware-catalog-media", 15},
       {"test-vmware-fat-media", 5},
       {"test-void-args", 25},
       {"test-wallpaper-ctrl", 25},

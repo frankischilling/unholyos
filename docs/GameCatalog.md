@@ -1,8 +1,8 @@
 # Game and graphics comparisons
 
 For interactive comparisons, start [VMware Workstation](VMware.md) with
-`make run` and `make run-vmware-reference`. The automated catalog below
-uses QEMU's monitor to read the window update counters on both DVDs.
+`make run` and `make run-vmware-reference`. For a whole catalog, use
+Workstation or Linux QEMU with KVM. Use the same monitor on both DVDs.
 The desktop FPS indicator in `Adam/WinMgr.HC` and `Adam/WinMgr.UCPP` uses
 the time since the preceding update. One reading cannot establish a
 sustained frame rate.
@@ -20,10 +20,9 @@ catalog applications, Logic, Budget, Psalmody, Vocabulary and TimeClock.
 Vocabulary runs with the search demos. TimeClock runs on the 512 MiB
 guest-built DVD. Each test covers selected actions in the original program.
 
-The driver opens a fresh DVD session per entry. It types the source
-include at the HolyC prompt, checks the typed line, handles startup
-dialogs and saves two VGA images with the intervening window update
-count. It enters the same program as the menu shortcut without testing
+The driver opens a fresh DVD session per entry. It runs the source
+include, handles startup dialogs and saves two images with the intervening
+window update count. It enters the same program as the menu shortcut without testing
 the icon hitbox. Models gets a ball with the default dimensions.
 ToTheFront gets two human players and seed 12345.
 
@@ -35,9 +34,48 @@ WallPaperCtrl it exposes the control, drags the sliders, checks their
 pixels and verifies that the control stays attached during the sample.
 These rows are marked `wallpaper` and `control`.
 
-## Run the catalog
+## Run the catalog on Workstation
 
-Use Linux QEMU with access to `/dev/kvm`. The driver requires KVM and
+Use a new directory on a local drive visible to Workstation. Allow about
+10 GiB for both sets of private DVDs and captures, plus the active VMs.
+From WSL, give Make a path under `/mnt/c` or another mounted Windows drive.
+For a single comparison, run
+
+```sh
+export VMWARE_DIR=/mnt/c/Temp/catalog-talons
+export TEMPLEOS_REFERENCE_ISO=/mnt/c/Temp/TempleOS.ISO
+export CATALOG_SOURCES=Demo/Games/Talons.HC
+make -j1 -k vmware-catalog vmware-catalog-reference
+make vmware-catalog-report
+```
+
+For the complete set, unset `CATALOG_SOURCES`, select another
+`VMWARE_DIR` and repeat both Make commands. The report is
+`$VMWARE_DIR/catalog/index.html`. Every case keeps its own `Once.HC`,
+`case.iso`, guest directory, serial log, text and PPM captures and
+`sample.tsv`. A failed case has no sample. The report lists missing
+results and returns an error if either side is incomplete.
+
+The host copies the DVD and gives the first terminal a private
+`Once.HC`. The boot still goes through `HomeSys`. The observer waits
+for `ACTask` to register its cleanup callback before closing AutoComplete.
+Closing it earlier can leave `ac.task` pointing at the next task to use
+that address. The observer sends keys to the focused task and uses
+`MsSet` for clicks and drags. It saves `gr.dc2`, the text cells and the
+16-color palette twice. The host reads those buffers from the running
+guest's memory image before stopping the VM. This checks the composed
+screen before the VGA plane conversion. The slider comparison covers all
+62 by 70 pixels after a drag beyond the left slider's upper limit and a
+click on the right slider.
+
+`make test-vmware-catalog-media` boots a copy of the rewrite DVD in QEMU
+and reads both saved slider frames through the monitor. It runs in CI
+without a Workstation installation.
+
+## Run the catalog on KVM
+
+Use Linux QEMU with access to `/dev/kvm`. The driver types the include
+at the prompt, checks the typed line and captures VGA output. It
 checks `query-kvm` after connecting. It uses the PC machine, one qemu64
 vCPU, 512 MiB RAM, real-time RTC and a 640 by 480 VGA display. See
 [Scheduled frames](ScheduledFrames.md) for the stock DVD hash and the
@@ -80,7 +118,9 @@ result below 30.
 ## Interpreting a row
 
 The stock period comes from `WINMGR_PERIOD` in `Kernel/KernelA.HH`.
-The rate counts `winmgr.updates` over three host seconds by default.
+The rate counts `winmgr.updates` over a nominal three seconds. Workstation
+uses the guest's `tS` clock. KVM uses the host clock. Keep rates from the
+two clocks separate, especially under load.
 Set `CATALOG_SECONDS` to a positive whole number for a longer sample.
 Talons, X-Caliber and ToTheFront wait for the drawing callback and two
 completed updates to keep startup work out of the timing. Guest scheduling,

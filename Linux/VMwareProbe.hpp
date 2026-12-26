@@ -25,7 +25,7 @@ static std::string Source(const char *name)
 
 // Keep the stock kernel, compiler and Adam. Run the probes after RegInit,
 // before any interactive registration or installation questions.
-static std::string StockStartup()
+inline std::string StockStartup()
 {
   auto start=Source("DocLinkSources/StartOS.HC");
   const auto cut=start.find("if (!ins_reg.registered)");
@@ -75,7 +75,7 @@ static void Write64(Bytes &disc,size_t pos,uint64_t value)
 
 // TempleOS V5.03 RedSea DVD. The reference StartOS.HC.Z is the last
 // file. Append a plain StartOS.HC to the copy and redirect its entry.
-static void PrepareStockDVD(const fs::path &input,const fs::path &output,const std::string &start)
+inline void PrepareStockDVD(const fs::path &input,const fs::path &output,const std::string &start)
 {
   Check(!fs::exists(output),"Choose a new output file for the test DVD");
   auto disc=FileRead(input);
