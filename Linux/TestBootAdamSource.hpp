@@ -78,6 +78,8 @@ public:
       bind(name);
     for (const auto *name : adam_mesh_names)
       bind(name);
+    for (const auto *name : adam_gr_init_names)
+      bind(name);
     for (const auto *name : adam_bitmap_editor_names)
       bind(name);
     for (const auto *name : adam_sprite_edit_names)
@@ -445,9 +447,7 @@ public:
                                         edit_defines.size() + main_defines.size(),
           "Missing Adam startup data or defines");
     Check(flood_ray_class && sprite_defines.size() == 34 && sprite_classes.size() == 20 &&
-              sprite_list_callers.size() == 2 &&
-              std::all_of(sprite_list_callers.begin(), sprite_list_callers.end(),
-                          [&](auto pc) { return Contains(sprite_init, pc, 1); }),
+              sprite_list_callers.size()==2,
           "Missing original sprite classes, defines or list source links");
     for (const auto &name : graphics_declarations)
       Check(graphics_bound.contains(name) || adam_runtime.contains(name) || sources.contains(name),
@@ -564,7 +564,6 @@ private:
   uint64_t define_loader=0;
   std::pair<uint64_t,uint64_t> kernel_payload{};
   std::set<uint64_t> native_list_callers;
-  std::pair<uint64_t, uint64_t> sprite_init{};
   std::pair<uint64_t, uint64_t> bitmap_init{};
   std::pair<uint64_t, uint64_t> edit_init{};
   uint64_t bitmap_menu_caller = 0, edit_menu_caller = 0;
@@ -1170,8 +1169,6 @@ private:
     if (auto saved = saved_entries.find(name); saved != saved_entries.end())
       Check(ReadPhysical<1>(vm, saved->second)[0] == first,
             (name + " lost its compiled HolyC fallback").c_str());
-    if (name == "GrInit1")
-      sprite_init = {first, end};
     if (name == "GrInit4")
       bitmap_init = {first, end};
     if (name == "GrInit3")
@@ -1217,7 +1214,8 @@ private:
         Check(native_list_callers.insert(pc).second,"Adam lists share a source address");
       }
       if (sprite)
-        sprite_list_callers.insert(std::stoull(link.substr(5), nullptr, 16));
+        sprite_list_callers.insert(DefineListCaller(vm,link,compiler_payload.first,
+                                                   compiler_payload.second,define_loader));
       if (rainbow)
         rainbow_caller = std::stoull(link.substr(5), nullptr, 16);
       if (bitmap)
@@ -1227,6 +1225,8 @@ private:
       Allocation(def[8], 1, list->data.size());
       Allocation(def[9], 1, list->count * sizeof(uint64_t));
       const auto literal = Read<1>(def[9])[0];
+      if (sprite)
+        Check(Contains(compiler_payload,literal,list->data.size()),"Sprite literal outside Compiler.BIN");
       Check(GuestBytesEqual(vm, def[8], list->data) &&
                 GuestBytesEqual(vm, literal, list->data),
             "Adam startup list bytes differ");

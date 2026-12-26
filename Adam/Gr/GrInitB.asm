@@ -1,4 +1,14 @@
 BITS 64
+%include "Kernel/KernelA.inc"
+SECTION .text
+
+GLOBAL GrSetUpTablesGuestHC,WinZBufFillGuestHC,WinZBufUpdateGuestHC,GrInit2GuestHC
+EXTERN GrSetUpTablesHolyC,WinZBufFillCpp,WinZBufUpdateCpp,GrInit2HolyC
+HOLYC_CPP GrSetUpTablesGuestHC,GrSetUpTablesHolyC,0
+HOLYC_CPP WinZBufFillGuestHC,WinZBufFillCpp,1
+HOLYC_CPP WinZBufUpdateGuestHC,WinZBufUpdateCpp,0
+HOLYC_CPP GrInit2GuestHC,GrInit2HolyC,0
+
 SECTION .rodata
 
 ; MakeGr compares the installed source before selecting native startup.

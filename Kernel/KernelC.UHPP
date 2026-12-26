@@ -455,6 +455,8 @@ extern "C" int64_t HashLstAddCpp(const char *lst,int64_t type,CHashTable *table)
 
 extern "C" int64_t HashDefineLstAddCpp(const char *dname,int64_t type,
                                        CHashTable *table);
+extern "C" int64_t HashDefineLstAddHolyC(const char *dname,int64_t type,
+                                         CHashTable *table);
 
 extern "C" void HelpCpp();
 

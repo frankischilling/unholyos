@@ -8,8 +8,10 @@
 #include "SpriteMesh.UHPP"
 
 extern "C" {
-extern const uint8_t gr_init_source[];
-extern const size_t gr_init_size;
+extern const uint8_t gr_lists_source[],gr_init_source[];
+extern const size_t gr_lists_size,gr_init_size;
+void GrInit1GuestHC(), GrSetUpTablesGuestHC(), WinZBufFillGuestHC();
+void WinZBufUpdateGuestHC(), GrInit2GuestHC();
 uintptr_t gr_hline_source, gr_vline_source;
 uintptr_t gr_plot_source, gr_peek_source, gr_plot3b_source, gr_plot3_source;
 void GrHLineGuestHC(), GrVLineGuestHC();
@@ -213,7 +215,15 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
       {"GrPaletteColorGet", 1},   {"GrPaletteGet", 1},
       {"GrPaletteSet", 1},        {"PaletteSetStd", 0}};
   for (const char *file : files) {
-    if (file==exts_source) {
+    if (file==sprite_source) {
+      // The last statement of GrInitA.HC calls GrInit1. Keep that
+      // statement and all user edits active for a modified file.
+      CAdamSourceVersion lists{gr_lists_source,gr_lists_size,CCF_JUST_LOAD};
+      static constexpr CAdamAdapter init[]{{"GrInit1",0,GrInit1GuestHC}};
+      if (!AdamSourceLoad(file,retained_code,0,&lists) ||
+          (lists.matched && (!GrInit1Cpp() || !AdamStageSources(table,startup.init_lists,init))))
+        return file;
+    } else if (file==exts_source) {
       if (!AdamExterns(table,file,retained_code))
         return file;
     } else if (file==graphics_globals) {
@@ -274,6 +284,11 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
   if (!prepare(table,&startup.old_palette))
     return graphics_init;
   startup.prepared = true;
+  static constexpr CAdamAdapter init_screen[]{
+      {"GrSetUpTables",0,GrSetUpTablesGuestHC},{"WinZBufFill",1,WinZBufFillGuestHC},
+      {"WinZBufUpdate",0,WinZBufUpdateGuestHC},{"GrInit2",0,GrInit2GuestHC}};
+  if (version.matched && !AdamStageSources(table,startup.init_screen,init_screen))
+    return graphics_init;
   constexpr const char *graphics_math = "/Adam/Gr/GrMath.HC";
   static constexpr CAdamKernelSource geometry[]{{"Line", 10},
                                                 {"Mat4x4MulMat4x4Equ", 3},
@@ -607,9 +622,11 @@ void MakeGrAbort(const CGrStartup &startup)
   AdamUnstageSources(startup.bitmap);
   AdamUnstageSources(startup.bitmap_adapters);
   AdamUnstageSources(startup.geometry);
+  AdamUnstageSources(startup.init_screen);
   if (startup.prepared)
     GrInitAbort(startup.old_palette);
   AdamUnstageSources(startup.contexts);
   AdamUnstageSources(startup.palette);
   AdamUnstageSources(startup.text_base);
+  AdamUnstageSources(startup.init_lists);
 }

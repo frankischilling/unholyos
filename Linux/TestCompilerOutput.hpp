@@ -1233,6 +1233,8 @@ constexpr CTextProbe adam_startup_probes[]{
      "Adam graphics init 3F DONE\n",{},true},
     {"gr-init-tables","/GrInitTablesProbe.HC","","Graphics tables "," DONE",
      "Graphics tables 3FF DONE\n",{},true},
+    {"gr-init-reentry","/GrInitReentry.HC","","Graphics reentry "," DONE",
+     "Graphics reentry 7F DONE\n",{},true},
     gr_math_default_probes[0],
     gr_math_default_probes[1],
     {"gr-screen-blot","/GrScrnBlotProbe.HC","","GrScrn blot "," DONE",

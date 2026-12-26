@@ -18,6 +18,7 @@ static std::string Startup()
   start+="\n"+ReferenceStorageSource("dictionary-errors");
   start+="\n"+ReferenceStorageSource("kernel-choices");
   start+="\n"+Source("GrInitTablesProbe.HC");
+  start+="\n"+Source("GrInitReentry.HC");
   start+="\n"+Source("GrInitTime.HC");
   start+="\n"+Source("GodDictSetup.HC");
   // The stock DVD has the dictionary data. Copy the supplemental source
@@ -44,7 +45,8 @@ static uint64_t CheckResults(const fs::path &path,bool native)
       {"Doc load state ","3F DONE"},{"File error state ","3FF DONE"},
       {"RAM disk lifetime ","F DONE"},{"Media read errors ","FFFF DONE"},
       {"Dictionary errors ","7 DONE"},{"Kernel choices ","FFFF DONE"},
-      {"Graphics tables ","3FF DONE"},{"Graphics timing ",native ? "1 1 DONE" : "0 1 DONE"},
+      {"Graphics tables ","3FF DONE"},{"Graphics reentry ","7F DONE"},
+      {"Graphics timing ",native ? "1 1 DONE" : "0 1 DONE"},
       {"        Dictionary aliases ","F DONE"},{"        Dictionary words ","BAD8B1C4DED5BE8B DONE"}};
   std::array<uint64_t,9> ticks{};
   size_t runs=0;

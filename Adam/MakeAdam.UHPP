@@ -125,6 +125,7 @@ struct CAdamSourceVersion
 {
   const uint8_t *bytes;
   size_t size;
+  int64_t matched_flags=0;
   bool matched=false;
 };
 

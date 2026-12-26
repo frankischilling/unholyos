@@ -52,6 +52,8 @@ bool AdamSourceLoad(const char *file,CExeCode **retained_code,int64_t flags,
     for (size_t i=0;version->matched && i<size;i++)
       if (source[i]!=version->bytes[i])
         version->matched=false;
+    if (version->matched)
+      flags|=version->matched_flags;
   }
   Free(source);
   // MakeAdam.HC includes the basename. Lex defaults it to HC.Z on the
