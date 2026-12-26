@@ -584,7 +584,6 @@ uint8_t *CAlloc(size_t size, CHeapCtrl *hc);
 extern "C" uint8_t *CAllocAlignedCpp(size_t size,size_t alignment,void *mem_task,
                                       int64_t misalignment,const uintptr_t *frame);
 void Free(void *ptr);
-extern "C" void FreeCpp(void *ptr,const uintptr_t *frame);
 extern "C" uint8_t *MAllocCpp(size_t size, void *mem_task);
 extern "C" uint8_t *MAllocOrThrowCpp(size_t size,void *mem_task=nullptr,
                                      const uintptr_t *frame=nullptr);

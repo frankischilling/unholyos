@@ -84,6 +84,36 @@ static void VerifySupplementalRaw(CCharacterGraphicsTest &test,const fs::path &b
   std::cout<<"The original supplemental FileRaw utility preserved raw archives and whole-file data\n";
 }
 
+static void VerifySupplementalMemory(CCharacterGraphicsTest &test)
+{
+  test.vm.ResetDeadline(180s);
+  test.cmd("WinMax;AutoComplete(0);DocClear(,1);");
+  if (test.reference) {
+    test.setup_ram_disk("membd",'B',511);
+    test.cmd(R"(DirMk("B:/Mem");)");
+    const fs::path source="Home/Supplemental/Sup1CodeScraps/Mem";
+    for (const char *name:{"Mem2Meg","UncachedAlloc","UncachedAlias","PageTableEntries"}) {
+      test.cmd("DocClear(,1);");
+      const auto path=source/(std::string(name)+".HC");
+      test.upload(fs::absolute(path),false,false);
+      // Keep the echo inside the stock 80-column terminal.
+      test.enter_setup("\"Mem %d\\n\",!!FileWrite(\"B:/Mem/"+std::string(name)+
+                       ".HC.Z\",cgprobe,"+std::to_string(fs::file_size(path))+");");
+      test.wait_text_at_column("Mem 1",1);
+      test.cmd("Free(cgprobe);");
+    }
+    test.upload(fs::absolute("Linux/Fixtures/HeapReuse.HC"),true);
+  } else
+    test.prompt_command(R"(ExeFile("::/Linux/Fixtures/HeapReuse.HC");)");
+  test.wait_text_at_column("Heap reuse 7F FF DONE",1);
+  if (test.reference)
+    test.upload(fs::absolute("Linux/Fixtures/SupplementalMemory.HC"),true);
+  else
+    test.prompt_command(R"(ExeFile("::/Linux/Fixtures/SupplementalMemory.HC");)");
+  test.wait_text_at_column("Supplemental memory FF F DONE",1);
+  std::cout<<"Heap reuse, 2 MiB pages, uncached aliases and the VGA write fault passed\n";
+}
+
 static void VerifySupplementalRezip(CCharacterGraphicsTest &test)
 {
   // Both original utilities declare the same FAT32 externs. Loading

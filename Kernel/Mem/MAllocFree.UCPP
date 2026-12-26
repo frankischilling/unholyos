@@ -2,6 +2,17 @@
 
 static_assert(offsetof(CMemUsed,hc)==0 && offsetof(CMemUsed,size)==8 &&
               sizeof(CMemUsed)==16);
+static_assert(offsetof(CMemUnused,next)==0 && offsetof(CMemUnused,size)==8 &&
+              sizeof(CMemUnused)==16);
+static_assert(offsetof(CMemBlk,next)==0 && offsetof(CMemBlk,last)==8 &&
+              offsetof(CMemBlk,pags)==20 && sizeof(CMemBlk)==24);
+static_assert(offsetof(CHeapCtrl,locked_flags)==0x10 &&
+              offsetof(CHeapCtrl,used_u8s)==0x20 &&
+              offsetof(CHeapCtrl,last_mergable)==0x40 &&
+              offsetof(CHeapCtrl,malloc_free_lst)==0x48 &&
+              offsetof(CHeapCtrl,heap_hash)==0x60 && MEM_HEAP_HASH_SIZE==1024);
+static_assert(MEM_PAG_BITS==9 && SEMA_HEAPLOG_ACTIVE==6 &&
+              EXT_HEAPLOG_MALLOC==2 && EXT_HEAPLOG_FREE==3);
 
 extern "C" void HeapLogCall(uintptr_t entry,uintptr_t addr,const uintptr_t *frame);
 extern "C" [[noreturn]] void SysHlt();
@@ -32,9 +43,8 @@ CHeapCtrl *MemTaskHeap(void *mem_task)
   static_assert(offsetof(CTask, task_signature) ==
                 offsetof(CHeapCtrl, hc_signature));
   uint32_t signature;
-  MemCpy(&signature,
-         static_cast<uint8_t *>(mem_task) + offsetof(CTask, task_signature),
-         sizeof(signature));
+  __builtin_memcpy(&signature,static_cast<uint8_t *>(mem_task)+offsetof(CTask,task_signature),
+                   sizeof(signature));
   if (signature == TASK_SIGNATURE_VAL)
     return static_cast<CTask *>(mem_task)->data_heap;
   return static_cast<CHeapCtrl *>(mem_task);
@@ -278,11 +288,11 @@ bool MAllocCovers(const void *ptr,size_t bytes)
          (task!=adam_task && MAllocCovers(adam_task->data_heap,addr,bytes));
 }
 
-static void FreeWithFrame(void *ptr,const uintptr_t *frame,bool dedicated_page=false)
+static void FreeSize(void *ptr,bool dedicated_page)
 {
   if (__builtin_expect(HeapLogActive(),false)) {
     auto *used=MemUsed(ptr);
-    HeapLogNotify(EXT_HEAPLOG_FREE,used?used+1:nullptr,frame);
+    HeapLogNotify(EXT_HEAPLOG_FREE,used?used+1:nullptr,nullptr);
   }
   auto *used = MemUsed(ptr);
   if (!used)
@@ -310,12 +320,12 @@ static void FreeWithFrame(void *ptr,const uintptr_t *frame,bool dedicated_page=f
 
 void Free(void *ptr)
 {
-  FreeWithFrame(ptr,nullptr);
+  FreeSize(ptr,false);
 }
 
 void FreeDedicatedPage(void *ptr)
 {
-  FreeWithFrame(ptr,nullptr,true);
+  FreeSize(ptr,true);
 }
 
 extern "C" uint8_t *MAllocCpp(size_t size, void *mem_task)
@@ -340,6 +350,9 @@ extern "C" uint8_t *MAllocOrThrowCpp(size_t size,void *mem_task,const uintptr_t 
 
 extern "C" uint8_t *AMAllocOrThrowCpp(size_t size,const uintptr_t *frame)
 {
+  // AMAlloc calls _MALLOC. Its ADD wraps for -23 through -1.
+  if (size>SIZE_MAX-sizeof(CMemUsed)-7)
+    size=0;
   return MAllocOrThrowCpp(size,adam_task,frame);
 }
 
@@ -356,11 +369,6 @@ extern "C" uint8_t *ACAllocOrThrowFromHolyC(size_t size,const uintptr_t *frame)
 extern "C" uint8_t *ACAllocOrThrowCpp(size_t size)
 {
   return ACAllocOrThrowFromHolyC(size,nullptr);
-}
-
-extern "C" void FreeCpp(void *ptr,const uintptr_t *frame)
-{
-  FreeWithFrame(ptr,frame);
 }
 
 extern "C" CHeapCtrl *MHeapCtrlCpp(const void *ptr)

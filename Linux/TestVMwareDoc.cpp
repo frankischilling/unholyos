@@ -45,6 +45,7 @@ static std::string Startup()
   start+="\n"+ReferenceStorageSource("kernel-choices");
   start+="\n"+Source("GrInitTablesProbe.HC");
   start+="\n"+Source("GrInitReentry.HC");
+  start+="\n"+Source("HeapReuse.HC");
   start+="\n"+Source("GrInitTime.HC");
   start+="\n"+Source("GodDictSetup.HC");
   // The stock DVD has the dictionary data. Copy the supplemental source
@@ -54,6 +55,13 @@ static std::string Startup()
   const auto launcher=FileRead("Home/Snippets/RunGodDict.HC");
   start+=std::string(launcher.begin(),launcher.end());
   start+="\n"+Source("GodDictProbe.HC");
+  start+="\nDirMk(\"B:/Mem\");\n";
+  for (const char *name:{"Mem2Meg","UncachedAlloc","UncachedAlias","PageTableEntries"}) {
+    const std::string file=std::string(name)+".HC";
+    start+=StockFile(("Home/Supplemental/Sup1CodeScraps/Mem/"+file).c_str(),
+                     ("B:/Mem/"+file+".Z").c_str());
+  }
+  start+="\n"+Source("SupplementalMemory.HC");
   start+="\n"+StockFile("Home/Supplemental/Sup1CodeScraps/Rezip.HC","B:/Rezip.HC");
   start+="\n"+Source("RezipProbe.HC");
   start+="\nProbeSerial(DocSave(DocPut));\nwhile (TRUE) Sleep(100);\n";
@@ -86,7 +94,7 @@ struct CSamples
 
 struct CTimings
 {
-  uint64_t tables,small,large,words;
+  uint64_t tables,small,large,words,heap;
 };
 
 static CTimings CheckResults(const fs::path &path,bool native)
@@ -104,10 +112,11 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"AC queue ","3F DONE"},{"Media read errors ","FFFF DONE"},
       {"Dictionary errors ","7 DONE"},{"Kernel choices ","FFFF DONE"},
       {"Graphics tables ","3FF DONE"},{"Graphics reentry ","7F DONE"},
-      {"Graphics timing ",native ? "1 1 DONE" : "0 1 DONE"},
+      {"Heap reuse ","7F FF DONE"},{"Graphics timing ",native ? "1 1 DONE" : "0 1 DONE"},
       {"        Dictionary aliases ","F DONE"},{"        Dictionary words ","BAD8B1C4DED5BE8B DONE"},
-      {"Legacy archives ","7FF DONE"}};
-  CSamples tables,small,large,words;
+      {"Supplemental memory ","FF F DONE"},{"Legacy archives ","7FF DONE"}};
+  CSamples tables,small,large,words,heap;
+  unsigned cached=0,uncached=0;
   size_t next=0;
   bool native_setup=false,private_maps=false,private_stack=false;
   while (std::getline(input,line)) {
@@ -125,6 +134,9 @@ static CTimings CheckResults(const fs::path &path,bool native)
     small.Read(line,"RAM clocks 4096 ");
     large.Read(line,"RAM clocks 65536 ");
     words.Read(line,"AC clocks ");
+    heap.Read(line,"Heap clocks ");
+    if (line.find("Cached Cycles:")!=line.npos) cached++;
+    if (line.find("Uncached Cycles:")!=line.npos) uncached++;
     for (const auto &result:results)
       if (line.starts_with(result.prefix)) {
         if (next==std::size(results) || result.prefix!=results[next].prefix ||
@@ -138,7 +150,8 @@ static CTimings CheckResults(const fs::path &path,bool native)
   Check(native_setup==native,"Unexpected graphics startup path");
   Check(private_maps==native,"Private kernel and compiler lines did not resolve");
   Check(private_stack==native,"FileRead exception named the wrong stack frames");
-  return {tables.Median(),small.Median(),large.Median(),words.Median()};
+  Check(cached==4 && uncached==4,"Incomplete supplemental memory timings");
+  return {tables.Median(),small.Median(),large.Median(),words.Median(),heap.Median()};
 }
 
 int main(int argc,char **argv)
@@ -152,7 +165,8 @@ try {
     std::cout<<"16 FAT32 RAM cycles, 4 KiB median ticks, TempleOS "<<reference.small<<", UnholyOS "<<native.small<<'\n';
     std::cout<<"16 FAT32 RAM cycles, 64 KiB median ticks, TempleOS "<<reference.large<<", UnholyOS "<<native.large<<'\n';
     std::cout<<"65,536 AutoComplete words median ticks, TempleOS "<<reference.words<<", UnholyOS "<<native.words<<'\n';
-    std::cout<<"Both guests matched the document, storage, graphics and dictionary checks\n";
+    std::cout<<"100,000 heap pairs median ticks, TempleOS "<<reference.heap<<", UnholyOS "<<native.heap<<'\n';
+    std::cout<<"Both guests matched the document, storage, graphics, memory and dictionary checks\n";
   } else
     throw std::runtime_error("TestVMwareDoc prepare stock.iso new.iso | compare stock.log native.log");
   return 0;

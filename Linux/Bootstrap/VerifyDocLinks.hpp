@@ -217,7 +217,13 @@ static void VerifyDocLinks(const CFiles &dvd)
       {"BinRep","Home/Supplemental/Sup1Utils/BinRep.HC,28"},
       {"Rezip","Home/Supplemental/Sup1CodeScraps/Rezip.HC,179"},
       {"DbgFunFind","Home/Supplemental/Sup1CodeScraps/DocIDE.HC,24"},
-      {"Mem2MegFree","Home/Supplemental/Sup1CodeScraps/Mem/Mem2Meg.HC,158"}})
+      {"Mem2MegAlloc","Home/Supplemental/Sup1CodeScraps/Mem/Mem2Meg.HC,5"},
+      {"Mem2MegUncachedAlloc","Home/Supplemental/Sup1CodeScraps/Mem/Mem2Meg.HC,110"},
+      {"Mem2MegWriteThruAlloc","Home/Supplemental/Sup1CodeScraps/Mem/Mem2Meg.HC,134"},
+      {"Mem2MegFree","Home/Supplemental/Sup1CodeScraps/Mem/Mem2Meg.HC,158"},
+      {"HeapCtrlBPInit","Home/Supplemental/Sup1CodeScraps/Mem/Mem2Meg.HC,186"},
+      {"IntPageFault","Home/Supplemental/Sup1CodeScraps/Mem/PageTableEntries.HC,15"},
+      {"PageTableDemo","Home/Supplemental/Sup1CodeScraps/Mem/PageTableEntries.HC,25"}})
     Require(destination(name)==path,"Wrong program source for "+name);
   Require(!lookup("DrawIt") && !lookup("Main") && !lookup("Init"),
           "Ambiguous program name acquired a source link");
@@ -331,6 +337,11 @@ static void VerifyDocLinks(const CFiles &dvd)
   assembly("KMathA","F64_EXP",{"_POW10","_EXP"});
   assembly("KMathA","F64_LOG",{"_LOG10","_LOG2","_LN"});
   assembly("Mem/MAllocFree","HEAP_QUERY",{"_MSIZE","_MSIZE2","_MHEAP_CTRL"});
+  for (const std::string name:{"_MALLOC","_FREE"}) {
+    auto site=destination(name);
+    Require(site.starts_with("Kernel/Mem/MAllocFree.asm,"),"Wrong heap entry for "+name);
+    check(site,name+":");
+  }
   assembly("KUtils","MEMSET",{"_MEMSET_U16","_MEMSET_I64"});
   assembly("KUtils","REP_IO",{"_REP_IN_U32","_REP_IN_U16","_REP_IN_U8",
                               "_REP_OUT_U32","_REP_OUT_U16","_REP_OUT_U8"});
