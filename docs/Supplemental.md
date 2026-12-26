@@ -193,6 +193,32 @@ Another source on disc 1, [`DocIDE.HC`](../Home/Supplemental/Sup1CodeScraps/DocI
 uses `DOCT_BPT` on line 275. Neither V5.03 nor the rewrite defines that
 document entry. Both stop at the same line when compiling the original.
 
+`make test-supplemental-boot` runs two BIOS examples from the first disc.
+It copies Terry A. Davis's original files to B and saves the guest output
+in `build/supplemental-boot/`. The reference mode copies those same files
+to a new RAM disk in V5.03.
+
+```sh
+build/Linux/TestBoot --supplemental-boot-reference qemu-system-x86_64 \
+  /path/to/TempleOS.ISO build/supplemental-boot-reference
+```
+
+* [Dbg16.HC](../Home/Supplemental/Sup1CodeScraps/Dbg16.HC) provides
+  real-mode routines for BIOS text output. The [caller](../Linux/Fixtures/Dbg16Boot.HC)
+  sets up the stack and video mode, calls `DBG16_INIT` and prints
+  `Dbg16 ready` with `DBG16_PUTS`. The test checks all 272 bytes of
+  the compiled module, including its patch records. It boots the code
+  from `Dbg16.iso` and compares the eleven VGA cells with the copy
+  at physical address `0x500`.
+* [NewOS.HC](../Home/Supplemental/Sup1Videos/NewOS.HC) supplies two
+  boot stages. The [caller](../Linux/Fixtures/SupplementalBoot.HC)
+  checks that A is a new 512 KiB RAM disk, formats it as FAT32 and
+  calls `WriteKernel` and `InstallBoot`. The test boots the captured
+  `NewOS.img` in a fresh VM. The BIOS loads the first stage at
+  `0x7C5A`. That code reads sector `0x33` into `0x10000` with
+  `INT 13h`. The test compares both code ranges with the disk and
+  checks the `BR` and `OS` marks on the VGA page.
+
 `make test-dictionary-marker` loads Terry A. Davis's unmodified
 [`ACMisspell.HC`](../Home/Supplemental/Sup1CodeScraps/ACMisspell.HC)
 from the supplemental files on the probe DVD. The

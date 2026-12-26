@@ -9,6 +9,7 @@
 #include "TestKeyboardGames.hpp"
 #include "TestSupplemental.hpp"
 #include "TestSupplementalRaw.hpp"
+#include "TestSupplementalBoot.hpp"
 #include "TestSupplementalBinRep.hpp"
 #include "TestSupplementalWords.hpp"
 #include "TestCompilerHeaders.hpp"
@@ -914,7 +915,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                 supplemental_install,
                 reference || mode=="--keyboard-lookup" || mode=="--dirty-vga" ||
                     mode=="--dc-callback-identity" || mode=="--doldoc-help" ||
-                    mode=="--distro-hd-boot" ||
+                    mode=="--distro-hd-boot" || mode=="--supplemental-boot" ||
                     mode=="--text-foreground" || mode=="--tour-programs" ||
                     mode=="--tour-source" || chapter==8 || mode=="--supplemental-words" ||
                     (mode=="--horizontal-lines" && (std::getenv("COVERED_SPAN_BENCH") ||
@@ -1541,6 +1542,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
       vm.Quit();
       return 0;
     }
+    if (mode.starts_with("--supplemental-boot"))
+      return VerifySupplementalBoot(test,qemu);
     if (mode.starts_with("--supplemental-memory")) {
       VerifySupplementalMemory(test);
       vm.Quit();

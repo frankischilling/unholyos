@@ -92,7 +92,7 @@ static void LoadAnchors(const fs::path &list,const fs::path &root,
 
 // Keep strings intact for #help_index. A comment can contain an entire
 // example program, including directives and routines at the left margin.
-static int StripComments(std::string &row,bool &block)
+static int StripComments(std::string &row,unsigned &block,bool holyc=false)
 {
   // A trailing CR prevents whole-line matches on single-line definitions.
   if (row.ends_with('\r'))
@@ -105,7 +105,11 @@ static int StripComments(std::string &row,bool &block)
       row[i]=' ';
       if (ch=='*' && next=='/') {
         row[++i]=' ';
-        block=false;
+        block--;
+      } else if (holyc && ch=='/' && next=='*') {
+        // Compiler/Lex.HC keeps a depth counter at lex_check_comment.
+        row[++i]=' ';
+        block++;
       }
     } else if (quote) {
       if (ch=='\\')
@@ -120,7 +124,7 @@ static int StripComments(std::string &row,bool &block)
     } else if (ch=='/' && next=='*') {
       row[i]=' ';
       row[++i]=' ';
-      block=true;
+      block=1;
     } else
       braces+=(ch=='{')-(ch=='}');
   }
@@ -153,7 +157,8 @@ static void NativeTypes(const std::string &path,CDocConstants &constants,
       R"((?::\s*(?:(?:public|protected|private)\s+)?C\w+\s*)?(\{.*)?$)");
   static const std::regex enumeration(
       R"(^enum\s+(?:(?:class|struct)\s+)?([A-Za-z_]\w*)\s*(?::\s*\w+\s*)?(\{.*)?$)");
-  bool block=false,is_record=false;
+  unsigned block=0;
+  bool is_record=false;
   std::string row,name;
   unsigned start=0;
   CDocConstants::CScan scan;
@@ -524,7 +529,8 @@ static void NativeDefinitions(const std::string &path,CDefinitions &definitions,
   int namespace_depth=0;
   const bool implementation=path.ends_with(".UCPP");
   const auto original=OriginalSource(path);
-  bool block=false,continued=false;
+  unsigned block=0;
+  bool continued=false;
   std::string row,name,adapter,body;
   unsigned start=0,rank=0,adapter_line=0;
   auto record=[&](const std::string &stem,unsigned line,std::string_view text) {
@@ -626,7 +632,7 @@ try {
   const std::regex named(R"(^(?:[ \t]*#define|(?:public\s+)?(?:[IU]\d+i?\s+)?(?:class|union))\s+([A-Za-z_]\w*))");
   const std::regex instance(R"(^\}\s*([A-Za-z_]\w*)\s*;)");
   const std::regex routine(R"(^(?:public\s+)?(?:(?:argpop|noargpop)\s+)?(?:(extern|import|_(?:extern|intern)\s+\w+)\s+)?(?:(?:inline|interrupt|haserrcode)\s+)*[A-Za-z_]\w*[\t *]+([A-Za-z_]\w*)\s*\()");
-  const std::regex label(R"(^([A-Za-z_]\w*)::)");
+  const std::regex label(R"(^[ \t]*([A-Za-z_]\w*)[ \t]*::)");
   const std::regex external(R"(^(?:public\s+)?_extern\s+\w+\s*$)");
   const std::regex variable(
       R"(^(?:public\s+)?_extern\s+\w+\s+[A-Za-z_]\w*[\t *]+([A-Za-z_]\w*)\s*(?:\[[^\]]*\]\s*)*;)");
@@ -672,7 +678,7 @@ try {
       if (!in)
         throw std::runtime_error("Could not open "+path);
       std::string row;
-      bool block=false;
+      unsigned block=0;
       for (unsigned line=1;std::getline(in,row);line++) {
         StripComments(row,block);
         if (row.find_first_of("#%")!=row.npos)
@@ -691,15 +697,19 @@ try {
       bytes=RedSeaMedia::Expand(path,bytes);
     std::istringstream in(std::string(bytes.begin(),std::find(bytes.begin(),bytes.end(),0)));
     std::string row,pending,help_index;
+    std::set<std::string> exports;
+    struct CAlias { std::string label,name; unsigned line; };
+    std::vector<CAlias> aliases;
     int depth=0;
     const bool help_source=path.starts_with(root) && help_sources.contains(path.substr(root.size()));
-    bool block=false,continued=false,record=false;
+    unsigned block=0;
+    bool continued=false,record=false;
     const bool header=source.ends_with(".HH");
     const bool installed_hc=!header && !destination(file).starts_with("Doc/Source/");
     for (unsigned line=1;std::getline(in,row);line++) {
       const bool newline=(row.ends_with('(') || row.ends_with("(\r")) && !in.eof();
       const bool top=depth==0;
-      depth+=StripComments(row,block);
+      depth+=StripComments(row,block,true);
       if (installed_hc && !program)
         DefineCall(variables,file,line,row,continued,false);
       constexpr std::string_view directive="#help_index \"";
@@ -732,12 +742,20 @@ try {
       std::smatch match;
       if (program) {
         DefineCall(programs,file,line,row,continued,false);
-        // The program may never have been loaded. Only offer definitions
-        // outside functions. Do not select between unrelated DrawIt routines.
-        if (top && std::regex_search(row,match,routine)) {
+        // Asm.HC exports double-colon labels even inside an asm block.
+        // The C declaration gets its own line if the same file supplies
+        // the assembly body. A bare import cannot claim a program name.
+        if (row.find("::")!=row.npos && std::regex_search(row,match,label)) {
+          const auto label_name=exports.insert(match[1].str()).first;
+          AddSymbol(programs,*label_name,file,line,0);
+        } else if (top && std::regex_search(row,match,routine)) {
           if (!match[1].matched && !row.starts_with("return "))
             AddSymbol(programs,match[2].str(),file,
                       line+(newline && size_t(match.length())==row.size()),0);
+          else if (match[1].matched && *match[1].first=='_') {
+            const auto binding=match[1].str();
+            aliases.push_back({binding.substr(binding.find_last_of(" \t")+1),match[2].str(),line});
+          }
         } else if (top && std::regex_search(row,match,named))
           AddSymbol(programs,match[1].str(),file,line,0);
         continue;
@@ -782,6 +800,9 @@ try {
         AddSymbol(symbols,match[function ? 2 : 1].str(),file,location,rank);
       }
     }
+    for (const auto &alias:aliases)
+      if (exports.contains(alias.label))
+        AddSymbol(programs,alias.name,file,alias.line,0);
   }
 
   if (!inputs.eof())

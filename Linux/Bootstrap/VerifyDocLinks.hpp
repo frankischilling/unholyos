@@ -207,6 +207,18 @@ static void VerifyDocLinks(const CFiles &dvd)
       {"PSMR_FLAT","Apps/Psalmody/PsalmodyMain.HC,1"},
       {"OnceDemo","Demo/OnceDemo.HC,1"},
       {"CompileDemo","Demo/CompileDemo.HC,3"},
+      {"_HELLO_WORLD","Demo/Asm/AsmHelloWorld.HC,33"},
+      {"_BEEPS","Demo/Asm/AsmAndC1.HC,14"},
+      {"Beeps","Demo/Asm/AsmAndC1.HC,38"},
+      {"_BEEPS2","Demo/Asm/AsmAndC2.HC,20"},
+      {"Beeps2","Demo/Asm/AsmAndC2.HC,55"},
+      {"_DIV_U64_BY_U64","Demo/Asm/DivByHand.HC,2"},
+      {"DivU64ByU64","Demo/Asm/DivByHand.HC,20"},
+      {"_MUL_U64_U64_TO_U128","Demo/Asm/MulByHand.HC,34"},
+      {"MulU64","Demo/Asm/MulByHand.HC,56"},
+      {"PUT_DEC_U64","Demo/Asm/PutDec.HC,2"},
+      {"_ASM_FLOAT","Demo/Lectures/FixedPointAdvanced.HC,49"},
+      {"AsmFloat","Demo/Lectures/FixedPointAdvanced.HC,74"},
       {"WordSearch","Demo/WordSearch.HC,144"},
       {"TOS_CFG","Demo/AcctExample/TOS/TOSCfg.HC,54"},
       {"ST_FAMLY_PHOTOS","Demo/AcctExample/TOS/TOSExt.HC,274"},
@@ -217,6 +229,14 @@ static void VerifyDocLinks(const CFiles &dvd)
       {"BinRep","Home/Supplemental/Sup1Utils/BinRep.HC,28"},
       {"Rezip","Home/Supplemental/Sup1CodeScraps/Rezip.HC,179"},
       {"DbgFunFind","Home/Supplemental/Sup1CodeScraps/DocIDE.HC,24"},
+      {"DBG16_PUT_CHAR","Home/Supplemental/Sup1CodeScraps/Dbg16.HC,1"},
+      {"DBG16_PUTS","Home/Supplemental/Sup1CodeScraps/Dbg16.HC,9"},
+      {"DBG16_INIT","Home/Supplemental/Sup1CodeScraps/Dbg16.HC,18"},
+      {"DBG16_PT","Home/Supplemental/Sup1CodeScraps/Dbg16.HC,26"},
+      {"S1_START","Home/Supplemental/Sup1Videos/NewOS.HC,3"},
+      {"S1_DAP_BLK","Home/Supplemental/Sup1Videos/NewOS.HC,39"},
+      {"S2_START","Home/Supplemental/Sup1Videos/NewOS.HC,43"},
+      {"S2_END","Home/Supplemental/Sup1Videos/NewOS.HC,54"},
       {"Mem2MegAlloc","Home/Supplemental/Sup1CodeScraps/Mem/Mem2Meg.HC,5"},
       {"Mem2MegUncachedAlloc","Home/Supplemental/Sup1CodeScraps/Mem/Mem2Meg.HC,110"},
       {"Mem2MegWriteThruAlloc","Home/Supplemental/Sup1CodeScraps/Mem/Mem2Meg.HC,134"},
@@ -227,6 +247,9 @@ static void VerifyDocLinks(const CFiles &dvd)
     Require(destination(name)==path,"Wrong program source for "+name);
   Require(!lookup("DrawIt") && !lookup("Main") && !lookup("Init"),
           "Ambiguous program name acquired a source link");
+  Require(!lookup("DBG16_PAGE") && !lookup("DBG16_RET") && !lookup("MY_WORLD_MSG") &&
+          !lookup("S1_DAP_BUF"),
+          "Private assembly label acquired a program link");
   Require(destination("FileWrite").starts_with("Kernel/BlkDev/DskFile.UCPP,"),
           "A supplemental definition replaced FileWrite");
   for (const auto &[name,site]:assembly_links.sites)

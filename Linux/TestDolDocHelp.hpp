@@ -21,8 +21,13 @@ static void VerifyAdamHelp(CCharacterGraphicsTest &test)
   std::cout<<"Ctrls, Profiler and God help opened the original documents\n";
 }
 
+struct CDocLinkTarget {
+  std::string link,path;
+  unsigned line=0;
+};
+
 static void VerifySourceDestinations(CCharacterGraphicsTest &test,
-    const std::vector<std::pair<std::string,std::string>> &sources)
+    const std::vector<CDocLinkTarget> &sources)
 {
   // Keep each probe below the transfer limit and check every intermediate
   // result. A truncated batch cannot print the expected count.
@@ -34,20 +39,25 @@ static void VerifySourceDestinations(CCharacterGraphicsTest &test,
     std::ofstream out(file);
     if (!first)
       out<<R"(I64 dls_ok=0;
-U0 DLS(U8 *link,U8 *expected)
+U0 DLS(U8 *link,U8 *expected,I64 line=0)
 {
   U8 *p=DocLinkFile(link);
-  if (p && *p==blkdev.boot_drv_let && !StrCmp(p+1,expected))
+  I64 actual=0;
+  if (line)
+    EdLinkCvt(link,,,&actual);
+  if (p && *p==blkdev.boot_drv_let && !StrCmp(p+1,expected) && line==actual)
     dls_ok++;
   else
-    "Wrong destination %s -> %s\n",link,p;
+    "Wrong destination %s -> %s,%d\n",link,p,actual;
   Free(p);
 }
 )";
     out<<"U0 CheckPaths"<<id<<"(){\n";
     for (size_t i=first;i<last;i++) {
-      const auto &[link,path]=sources[i];
-      out<<"DLS("<<std::quoted(link)<<","<<std::quoted(":/"+path)<<");\n";
+      const auto &[link,path,line]=sources[i];
+      out<<"DLS("<<std::quoted(link)<<","<<std::quoted(":/"+path);
+      if (line) out<<","<<line;
+      out<<");\n";
     }
     const auto marker="Paths "+id+" done ";
     out<<"\""<<marker<<"%d!\\n\",dls_ok;\n}\nCheckPaths"<<id<<";\n";
@@ -228,11 +238,17 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.cmd(R"(EdLinkCvt("MN:StrLen",,,&len_line);)");
   test.cmd(R"("Source rows %d %d %d\n",bsf_line,bt_line,len_line;)");
   test.wait_text("Source rows 10 14 61");
+  test.enter_setup(R"(Ed("MN:DBG16_PUTS");)");
+  test.wait_text("DBG16_PUTS::");
+  test.key("shift-esc");
+  test.enter_setup(R"(Ed("MN:Beeps");)");
+  test.wait_text("_extern _BEEPS U0 Beeps(I64 cnt);");
+  test.key("shift-esc");
   // Keep interactive navigation above and below. Run the path comparisons
   // inside the guest to avoid typing a command for every symbol.
-  std::vector<std::pair<std::string,std::string>> sources;
+  std::vector<CDocLinkTarget> sources;
   auto verify_source=[&](const std::string &link,const std::string &path) {
-    sources.emplace_back(link,path);
+    sources.push_back({link,path});
   };
   for (const char *file:{"PersonalMenu.DD","PersonalNotes.DD","HomeWrappers.HC","HomeSys.HC"}) {
     const auto archive=std::string("Doc/Source/")+file+".Z";
@@ -320,6 +336,38 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:VocabQuiz","Apps/Vocabulary/VocabQuiz.HC");
   verify_source("MN:PSMR_FLAT","Apps/Psalmody/PsalmodyMain.HC.Z");
   verify_source("MN:CompileDemo","Demo/CompileDemo.HC");
+  // Check source rows before the interpreter has seen the assembly.
+  auto assembly=[&](const char *path,std::initializer_list<std::pair<const char *,unsigned>> names) {
+    for (auto [name,line]:names)
+      sources.push_back({std::string("MN:")+name,path,line});
+  };
+  assembly("Demo/Asm/AsmHelloWorld.HC",{{"_HELLO_WORLD",33}});
+  assembly("Demo/Asm/AsmAndC1.HC",{{"_BEEPS",14},{"Beeps",38}});
+  assembly("Demo/Asm/AsmAndC2.HC",{{"_BEEPS2",20},{"Beeps2",55}});
+  assembly("Demo/Asm/BuzzFizz.HC",{{"_BUZZ_FIZZ",8}});
+  assembly("Demo/Asm/PutDec.HC",{{"PUT_DEC_U64",2},{"_DO_IT",41}});
+  assembly("Demo/Asm/DivByHand.HC",{{"_DIV_U64_BY_U64",2},{"DivU64ByU64",20}});
+  assembly("Demo/Asm/MulByHand.HC",{{"_MUL_BY_HAND_U8_U8_TO_U16",24},{"MulU8",49},
+                                   {"_MUL_U64_U64_TO_U128",34},{"MulU64",56}});
+  assembly("Demo/Lectures/FixedPointAdvanced.HC",{{"_ASM_FIXED_POINT",23},{"_ASM_FLOAT",49},
+                                                 {"AsmFixedPt",73},{"AsmFloat",74}});
+  assembly("Demo/Lectures/InterruptDemo.HC",{{"F_UNARY_MINUS_INT",11},{"F_UNARY_MINUS_CALL",21},
+                                            {"_F_UM_INT",31},{"_F_UM_CALL",41},
+                                            {"UnaryMinusInt",50},{"UnaryMinusCall",51}});
+  assembly("Demo/Lectures/Optimization.HC",{{"LIMIT",17},{"_BADLY_UNOPTIMIZED",19},
+                                           {"_WELL_OPTIMIZED1",30},{"_WELL_OPTIMIZED2",38},
+                                           {"_WELL_OPTIMIZED3",60},{"Loop1",68},
+                                           {"Loop2",69},{"Loop3",70},{"Loop4",71}});
+  assembly("Demo/Lectures/Ring3.HC",{{"INT_TO_RING0",15}});
+  assembly("Demo/Progress.HC",{{"_PROGRESS_DEMO",71},{"AsmProgressDemo",79}});
+  assembly("Apps/Elijah/SIMD.HC",{{"_HQ_SSE_BEGIN",7},{"_HQ_SSE_END",24},{"_ELIJAH_SIMD_LEVEL",34},
+                                  {"_ELIJAH_DOTS_SSE2",75},{"_HQ_QUANT",184},{"_HQ_ROT",324},
+                                  {"_HQ_GLU",438},{"_HQ_SPLITPROBS",537},{"_ELIJAH_DOT32",724},
+                                  {"_HQ_PROBS",807},{"_ELIJAH_DOTS_AVX",989},{"ElijahSIMDLevel",1133},
+                                  {"ElijahDotsSSE2Stride",1134},{"ElijahDotsAVX",1139},
+                                  {"ElijahDot32",1141},{"HQProbs",1143},{"HQQuant",1145},
+                                  {"HQRot",1147},{"HQGlu",1149},{"HQSSEBegin",1151},
+                                  {"HQSSEEnd",1152},{"HQSplitProbs",1153}});
   verify_source("MN:WordSearch","Demo/WordSearch.HC");
   verify_source("MN:OnceDemo","Demo/OnceDemo.HC");
   verify_source("MN:TOS_CFG","Demo/AcctExample/TOS/TOSCfg.HC.Z");
@@ -331,6 +379,10 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:BinRep","Home/Supplemental/Sup1Utils/BinRep.HC.Z");
   verify_source("MN:Rezip","Home/Supplemental/Sup1CodeScraps/Rezip.HC.Z");
   verify_source("MN:DbgFunFind","Home/Supplemental/Sup1CodeScraps/DocIDE.HC.Z");
+  assembly("Home/Supplemental/Sup1CodeScraps/Dbg16.HC.Z",{{"DBG16_PUT_CHAR",1},
+           {"DBG16_PUTS",9},{"DBG16_INIT",18},{"DBG16_PT",26}});
+  assembly("Home/Supplemental/Sup1Videos/NewOS.HC.Z",{{"S1_START",3},{"S1_DAP",33},
+           {"S1_DAP_BLK_CNT",35},{"S1_DAP_BLK",39},{"S1_END",41},{"S2_START",43},{"S2_END",54}});
   for (const char *name:{"Mem2MegAlloc","Mem2MegUncachedAlloc","Mem2MegWriteThruAlloc",
                          "Mem2MegFree","HeapCtrlBPInit"})
     verify_source(std::string("MN:")+name,"Home/Supplemental/Sup1CodeScraps/Mem/Mem2Meg.HC.Z");
