@@ -338,6 +338,24 @@ addition. Sizes must fit a nonnegative signed 32-bit value. RAM drives
 need a positive block count at both ends of the range. Home paths must
 fit in 144 bytes including the terminator.
 
+Use HolyC's postfix casts on integer values. The parser accepts `I8`,
+`U8`, `I16`, `U16`, `I32`, `U32`, `I64`, `U64`, their internal names
+ending in `i`, and `Bool`. For a scalar expression the cast changes the
+class used by the next operator and preserves the value's bits. For
+example, `0x1FE(U8)` gives 510. `0x100(Bool)` gives 256 and
+`ToBool(0x100)` gives 1. `ToI64` selects signed interpretation of an
+integer value. These rules follow `Compiler/PrsExp.HC` and
+`Compiler/OptPass012.HC`.
+
+The distinction between a constant and a boot-time value matters.
+HolyC folds `(-3)/2` to -1. It compiles `Scale2Mem(-3,-3)/2` to an
+arithmetic right shift, which produces -2. Adjacent constant shifts
+in the same direction share one x86 count. For variable shifts, division
+and remainder, `Compiler/BackA.HC` uses the result class selected by
+`OptFixupBinaryOp1` in `Compiler/OptLib.HC`. The packer records these
+choices in the existing boot operations. A BIOS kernel that understands
+`KEX1` can read the resulting image.
+
 The boot path evaluates `Scale2Mem` against the target machine's memory
 pool. For example, `Scale2Mem(4096,2048,)` starts at 4096 and decreases
 to 2048 at the default 2 GiB limit. A zero or negative limit always

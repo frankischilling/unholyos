@@ -18,6 +18,7 @@ ACScanErrors
 DictionaryErrors
 KCfgNative
 KCfgSizes
+KCfgCasts
 GrInitTablesProbe
 GrInitReentry
 GrInitMenus

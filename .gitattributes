@@ -21,6 +21,7 @@ Adam/Opt/Boot/*.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Adam/Opt/Utils/*.HC -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 Linux/Fixtures/DVDInstallerProbe.HC text eol=lf
 Linux/Fixtures/VMwareCatalog.HC text eol=lf
+Linux/Fixtures/KCfgCasts.HC text eol=lf
 Linux/Fixtures/AtaRawBlocksProbe.HC text eol=lf
 Adam/ABlkDev/DskPrt.HC -text whitespace=-blank-at-eol,-blank-at-eof
 Linux/Fixtures/DskPrtSourceProbe.HC text eol=lf

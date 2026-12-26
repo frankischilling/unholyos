@@ -106,6 +106,22 @@ static void VerifyBootSizes(const Bytes &image,size_t cfg,size_t boot,const std:
        Case{"!BIOSTotalMem^^(Scale2Mem(2,2)|3)",1},
        Case{"(BIOSTotalMem>>29)^1",3},
        Case{"(BIOSTotalMem-BIOSTotalMem)+I32_MAX",INT32_MAX},
+       Case{"ToBool(BIOSTotalMem)",1},Case{"ToBool(BIOSTotalMem>>32)",0},
+       Case{"(ToI64(Scale2Mem(-3,-3)(U64))>>60)+1",0},
+       Case{"Scale2Mem(-3,-3)/2+2",0},
+       Case{"Scale2Mem(-3,-3)/(-1)(U8)",3},
+       Case{"Scale2Mem(-3,-3)(U8)%7+3",0},
+       Case{"Scale2Mem(-3,-3)(U8)>>60>>60",255},
+       Case{"Scale2Mem(-3,-3)(U32)<<1>>60",15},
+       Case{"(Scale2Mem(-3,-3)(U16)*2)>>60",15},
+       Case{"Scale2Mem(-3,-3)(U16)*2>>60",0},
+       Case{"((BIOSTotalMem<<30)<<38)>>34",1},
+       Case{"(Scale2Mem(-3,-3)(U64)/2)>>61",3},
+       Case{"(BIOSTotalMem/8+1)>>27",1},
+       Case{"(1*Scale2Mem(-15,-15)(U8))>>60",15},
+       Case{"(Scale2Mem(-15,-15)(U16)>>Scale2Mem(2,2))+4",0},
+       Case{"(Scale2Mem(-15,-15)>>Scale2Mem(2,2)(U8))+4",0},
+       Case{"(Scale2Mem(-15,-15)(U16)>>Scale2Mem(2,2)(I8))>>58",15},
        Case{"Scale2Mem(1,1)-2",-1},Case{"1/(BIOSTotalMem>>31)",-1},
        Case{"I64_MIN/SignI64(-BIOSTotalMem)",-1},Case{"BIOSTotalMem<<1",-1}}) {
     auto b=encode(expr,mount);
@@ -114,6 +130,12 @@ static void VerifyBootSizes(const Bytes &image,size_t cfg,size_t boot,const std:
   }
 
   const std::string expr="Scale2Mem(0,8192,BIOSTotalMem)+BLK_SIZE";
+  const auto merged=encode("BIOSTotalMem>>27>>2",mount);
+  const auto single=encode("BIOSTotalMem>>29",mount);
+  Check(!std::memcmp(&merged,&single,sizeof(single)),"Adjacent constant shifts use extra boot bytes");
+  for (const char *bad:{"1(I7)","ToBool()","(1)(U0)","2(U32","3(U8i*)","ToI64(1,2)",
+                        "BIOSTotalMem()(F64)","Scale2Mem(4,8)(I128)","1(Booli)"})
+    reject(image,bad,mount);
   auto old=image;
   Store<uint32_t>(old,cfg-8,0);
   reject(old,expr,mount);
@@ -347,6 +369,13 @@ static void VerifyConfig(const Bytes &image)
     {"sizeof(CATARep)==56 && CATARep.next==0 && CATARep.num==8 && CATARep.type==16",1},
     {"CATARep.base0==24 && CATARep.base1==32 && CATARep.unit==40 && CATARep.irq==48",1},
     {"Bsf(0)==-1 && Bsr(0)==-1",1},{"Bsf(I64_MIN)",63},{"Bsr(-1)",63},
+    {"0x1FE(U8)",510},{"0x80(I8)",128},{"0x1FE(Bool)",510},
+    {"(-1)(U8)>>60",15},{"((-1)(I8)>>60)+1",0},{"(-1)(I32)(U32)>>60",15},
+    {"((-1)(U16)(I16)>>60)+1",0},{"((-1)(Bool)>>60)+1",0},
+    {"ToBool(0x100)",1},{"ToBool(0)",0},{"(ToI64(U64_MAX)>>60)+1",0},
+    {"(-3)(U8)%7",6},{"(-3)/2+1",0},{"((-3)(U8)/2)>>61",3},
+    {"(((-1)(U8)<<2)>>60)+1",0},{"(-1)(U32)>0 && (-1)(I32)<0",1},
+    {"(-1)( /* comment */ U16i )>>60",15},{"(-1)(I64i)(U8i)>>60",15},
     {"Bsf(0xC0)",6},{"Bsr(0xC0)",7},{"BCnt(-1)",64},{"BCnt(0)",0},
     {"BCnt(0x0123456789ABCDEF)",32},{"BCnt(~(1<<63))",63},
     {"EndianU16(0x123456)",0x5634},{"EndianU32(0x123456789A)==0x9A785634",1},
