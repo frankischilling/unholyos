@@ -14,7 +14,9 @@ static bool CopySingleZ(const char *f1,const char *f2,uint64_t &error)
   CDirEntry de;
   if (FileFindCpp(f1,&de,FUF_JUST_FILES)) {
     Free(de.full_name);
-    auto *file_buf=FileReadCpp(f1,&size,&attr);
+    auto *file_buf=FileReadCheckedCpp(f1,&size,&attr,error);
+    if (error)
+      return false;
     attr=FileAttrCpp(f2,attr);
     if (file_buf) {
       CopyPrint(f1,f2);

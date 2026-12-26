@@ -57,7 +57,8 @@ live session. The [catalog](GameCatalog.md) lists the programs and the
 
 Use a fresh build directory and the V5.03 DVD identified below. This
 target creates two diskless machines. The reference copy runs the same
-two HolyC files after `RegInit` and sends the document text to COM1.
+four HolyC files after `RegInit` and sends the document text to COM1.
+It loads the DVD's `Adam/Opt/Utils/LinkChk.HC` before the document load test.
 The UnholyOS test kernel loads them from the test DVD.
 
 ```sh
@@ -65,7 +66,7 @@ make -j8 vmware-doc BUILD=build/doc VMWARE_DIR=VMs/doc TEMPLEOS_REFERENCE_ISO=/p
 ```
 
 Boot `VMs/doc/TempleOS-Doc/Boot.vmx` and `VMs/doc/UnholyOS-Doc/Boot.vmx`.
-Wait for `Empty document macros 1FF DONE` in each machine's
+Wait for `File error state 3FF DONE` in each machine's
 `serial.log`, then power off both machines and compare the logs.
 
 ```sh
@@ -76,6 +77,13 @@ The directory probe creates a literal `Bad%s` directory on a RAM drive.
 It checks the exception, current directory and silent flag after each
 call. The macro probe compares null and empty strings for both mouse
 buttons and checks the action flag when neither macro is present.
+
+The document load probe checks the first field in a form, a leading
+indent, a form without fields and the saved cursor byte. It also checks
+`progress2_max` after `LinkChk` rejects a flag or drive letter.
+The file probe uses a fresh RAM drive. It checks malformed compressed
+files, an invalid path, and the current directory and locks after
+a write to a protected drive.
 
 ### Compare the PCM mixer
 

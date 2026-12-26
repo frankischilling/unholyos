@@ -474,9 +474,10 @@ static bool ForwardsTo(std::string_view body,std::string_view name)
   if (take("if")) {
     if (!arguments())
       return false;
-    if (!take("return nullptr;") && !take("return false;"))
+    if (!take("return nullptr;") && !take("return false;") && !take("return;"))
       take("return 0;");
   }
+  sequence({"CDocLock ","lock","(","*","doc",")",";"});
   // FunSegFind supplies a local offset when the caller omits the output.
   sequence({"uint64_t","unused",";"});
   const bool result=take("return ");
@@ -503,7 +504,7 @@ static bool ForwardsTo(std::string_view body,std::string_view name)
 // Match routines and record instances within the original source file.
 // A private definition in another translation unit is a different link.
 static void NativeDefinitions(const std::string &path,CDefinitions &definitions,CNames &names,
-                              CNames &globals,CNames &forwarders,CNames &macros)
+                              CNames &globals,CGuestCalls &forwarders,CNames &macros)
 {
   std::ifstream in(path);
   if (!in)
@@ -524,14 +525,22 @@ static void NativeDefinitions(const std::string &path,CDefinitions &definitions,
   bool block=false,continued=false;
   std::string row,name,adapter,body;
   unsigned start=0,rank=0,adapter_line=0;
+  auto record=[&](const std::string &stem,unsigned line,std::string_view text) {
+    if (ForwardsTo(text,stem))
+      forwarders.emplace(std::pair{path,line},stem);
+    else if (stem.ends_with("Guest")) {
+      const auto base=stem.substr(0,stem.size()-5);
+      if (!base.empty() && ForwardsTo(text,base))
+        forwarders.emplace(std::pair{path,line},base);
+    }
+  };
   for (unsigned line=1;std::getline(in,row);++line) {
     const int braces=StripComments(row,block);
     if (row.find('#')!=row.npos)
       NativeMacro(macros,path,line,row);
     if (!adapter.empty()) {
       if (row.starts_with('}')) {
-        if (ForwardsTo(body,adapter))
-          AddSymbol(forwarders,adapter,path,adapter_line,0);
+        record(adapter,adapter_line,body);
         adapter.clear();
       } else if (braces)
         adapter.clear();
@@ -586,8 +595,8 @@ static void NativeDefinitions(const std::string &path,CDefinitions &definitions,
             adapter=name;
             adapter_line=start;
             body.clear();
-          } else if (tail[last]=='}' && ForwardsTo(tail.substr(0,last),name))
-            AddSymbol(forwarders,name,path,start,0);
+          } else if (tail[last]=='}')
+            record(name,start,tail.substr(0,last));
         }
       }
       if (implementation)
@@ -619,8 +628,8 @@ try {
   const std::regex external(R"(^(?:public\s+)?_extern\s+\w+\s*$)");
   const std::regex variable(
       R"(^(?:public\s+)?_extern\s+\w+\s+[A-Za-z_]\w*[\t *]+([A-Za-z_]\w*)\s*(?:\[[^\]]*\]\s*)*;)");
-  CNames symbols,native,names,imports,globals,variables,private_types,assembly,forwarders,macros;
-  CGuestCalls guests;
+  CNames symbols,native,names,imports,globals,variables,private_types,assembly,macros;
+  CGuestCalls guests,forwarders;
   CDocConstants constants;
   CDefinitions definitions,private_records;
   std::set<std::string> records;
@@ -834,11 +843,11 @@ try {
   }
   // Only adjust the selected adapter. Exact Cpp and HC spellings still
   // open the ABI entry points, and an unrelated helper cannot win.
-  for (const auto &[name,adapter]:forwarders) {
+  for (const auto &[adapter,name]:forwarders) {
     const auto target=symbols.find(name),body=names.find(name);
-    if (!adapter.ambiguous && target!=symbols.end() && !target->second.ambiguous &&
-        target->second.file==adapter.file && target->second.line==adapter.line &&
-        body!=names.end() && !body->second.ambiguous && body->second.file==adapter.file)
+    if (target!=symbols.end() && !target->second.ambiguous &&
+        target->second.file==adapter.first && target->second.line==adapter.second &&
+        body!=names.end() && !body->second.ambiguous && body->second.file==adapter.first)
       target->second=body->second;
   }
   // Exact native spellings supplement the HolyC namespace. Even an

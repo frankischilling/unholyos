@@ -6,6 +6,9 @@ static std::string Startup()
   start+="\nDocClear(,1);\n";
   start+=Source("DirectoryPathErrorProbe.HC");
   start+="\n"+Source("DocEmptyMacroProbe.HC");
+  start+="\n#include \"/Adam/Opt/Utils/LinkChk\"\n";
+  start+=Source("DocLoadStateProbe.HC");
+  start+="\n"+Source("FileErrorStateProbe.HC");
   start+="\nProbeSerial(DocSave(DocPut));\nwhile (TRUE) Sleep(100);\n";
   return start;
 }
@@ -15,20 +18,24 @@ static void CheckResults(const fs::path &path)
   std::ifstream input(path);
   Check(bool(input),"Missing Workstation serial log");
   std::string line;
-  bool directory=false,macro=false;
+  struct CResult { std::string_view prefix,expected; };
+  constexpr CResult results[]{
+      {"Directory path errors ","FF DONE"},{"Empty document macros ","1FF DONE"},
+      {"Doc load state ","3F DONE"},{"File error state ","3FF DONE"}};
+  size_t next=0;
   while (std::getline(input,line)) {
     if (line.ends_with('\r'))
       line.pop_back();
-    if (line.starts_with("Directory path errors ")) {
-      Check(!directory && line=="Directory path errors FF DONE","Directory path error mismatch");
-      directory=true;
-    }
-    if (line.starts_with("Empty document macros ")) {
-      Check(directory && !macro && line=="Empty document macros 1FF DONE","Document macro mismatch");
-      macro=true;
-    }
+    for (const auto &result:results)
+      if (line.starts_with(result.prefix)) {
+        if (next==std::size(results) || result.prefix!=results[next].prefix ||
+            std::string_view(line).substr(result.prefix.size())!=result.expected)
+          throw std::runtime_error("Unexpected probe output in "+path.string()+"\n"+line);
+        next++;
+        break;
+      }
   }
-  Check(input.eof() && directory && macro,"Incomplete directory and macro probe output");
+  Check(input.eof() && next==std::size(results),"Incomplete document and file probe output");
 }
 
 int main(int argc,char **argv)
@@ -38,7 +45,7 @@ try {
   else if (argc==4 && std::string_view(argv[1])=="compare") {
     CheckResults(argv[2]);
     CheckResults(argv[3]);
-    std::cout<<"Both guests matched all directory path and empty macro checks\n";
+    std::cout<<"Both guests matched all document and file checks\n";
   } else
     throw std::runtime_error("TestVMwareDoc prepare stock.iso new.iso | compare stock.log native.log");
   return 0;

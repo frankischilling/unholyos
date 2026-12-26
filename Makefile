@@ -183,6 +183,7 @@ STORAGE_SERVICES_PROBES := $(addprefix Linux/Fixtures/,DriveServicesProbe.HC Pat
 STORAGE_SERVICES_PROBES += Linux/Fixtures/DocToTXTProbe.HC Linux/Fixtures/DocConversionAOTProbe.HC Linux/Fixtures/DocEntryLinkProbe.HC Linux/Fixtures/DocEntryLockProbe.HC
 STORAGE_SERVICES_TEST_ISO := $(BUILD)/storage-services-test.iso
 STORAGE_SERVICES_PROBES += Linux/Fixtures/TreeErrorProbe.HC Linux/Fixtures/DirectoryPathErrorProbe.HC
+STORAGE_SERVICES_PROBES += Linux/Fixtures/DocLoadStateProbe.HC Linux/Fixtures/FileErrorStateProbe.HC
 FILE_BMP_PROBES := $(addprefix Linux/Fixtures/,FileBMPProbe.HC MediaDefaults.HC PhotoDefaults.HC)
 FILE_BMP_TEST_ISO := $(BUILD)/file-bmp-test.iso
 FILE_DIFF_PROBE := Linux/Fixtures/FileDiffProbe.HC Linux/Fixtures/UnholyCPPSource.HC

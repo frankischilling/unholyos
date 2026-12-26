@@ -7,14 +7,14 @@ GLOBAL DocLoadHC,DocSaveHC,DocWriteHC
 GLOBAL DocReadHC,DocTypeHC,TypeHC
 GLOBAL DocInsDocHC
 EXTERN DocLoadCpp,DocSaveCpp,DocWriteGuestCpp
-EXTERN DocReadCpp,DocTypeCpp,TypeCpp
+EXTERN DocReadGuestCpp,DocTypeCpp,TypeCpp
 EXTERN DocInsDocCpp
 
 HC_KERNEL_FRAMES EXTERN
 HOLYC_CPP DocLoadHC,DocLoadCpp,3
 HOLYC_CPP DocSaveHC,DocSaveCpp,2
 HOLYC_CPP DocWriteHC,DocWriteGuestCpp,2
-HOLYC_CPP DocReadHC,DocReadCpp,2
+HOLYC_CPP DocReadHC,DocReadGuestCpp,2
 HOLYC_CPP DocInsDocHC,DocInsDocCpp,2
 HOLYC_CPP DocTypeHC,DocTypeCpp,3
 HOLYC_CPP TypeHC,TypeCpp,2
