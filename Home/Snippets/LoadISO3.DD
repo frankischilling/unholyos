@@ -1,0 +1,25 @@
+$WW,1$$FG,5$$TX+CX,"LoadISO3"$$FG$
+
+Terry A. Davis's scanner on supplemental disc 1 displays volume
+descriptors, file sets and file entries from optical media.
+
+Run these lines at the HolyC prompt in a fresh terminal.
+
+$FG,2$ExeFile("~/Snippets/LoadISO3.HC");
+sizeof(CISO3Tag);$FG$
+
+The tag occupies 16 bytes. The scanner stays in this terminal.
+The launcher removes its eight temporary names when it finishes.
+It leaves the system's ISOInit in place.
+
+To inspect a known partition, call ISO3DrvInit(dv,blk) with the
+drive pointer and starting block. Use units of 512 bytes. For
+example, DVD sector 4 starts at block 16. The scanner changes
+the drive's size in memory. Use a scratch drive with known data.
+
+The sample calls its volume scan SupplementalISOInit(dv,blk).
+It can read an ISO9660 supplementary descriptor. The original
+ISO13346 code leaves the root directory assignment commented
+out, so it cannot mount that filesystem.
+
+$LK,"Launcher",A="FI:::/Home/Snippets/LoadISO3.HC"$   $LK,"FileSysISO3.HC",A="FI:::/Home/Supplemental/Sup1CodeScraps/FileSysISO3.HC.Z"$   $LK,"Snippet catalog",A="FI:::/Home/Snippets/README.DD"$

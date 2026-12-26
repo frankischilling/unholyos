@@ -228,25 +228,45 @@ a caller's document lock in place. It then uses a RAM drive to check
 missing and repeated word list loads and numbered definitions.
 The expected results are `AC spelling F DONE` and `AC reload FF DONE`.
 
-`make test-dvd-supplementary` compiles Terry A. Davis's
-[`FileSysISO3.HC`](../Home/Supplemental/Sup1CodeScraps/FileSysISO3.HC)
-in the terminal. The driver includes the original file between a
-[header adapter](../Linux/Fixtures/ISO3Ref.HC) and a
-[scanner probe](../Linux/Fixtures/ISO3Probe.HC). The adapter maps
-the old list and descriptor names, keeps the sample's `ISOInit`
-separate from the kernel entry and uses a terminal declaration for
-its AOT import. The probe reverses the old `ClassRep` arguments when
-calling the current function. The stock terminal also needs a declaration
-for the [full volume descriptor](ISO9660.md#volume-descriptors).
+To run Terry A. Davis's
+[`FileSysISO3.HC`](../Home/Supplemental/Sup1CodeScraps/FileSysISO3.HC),
+open a new terminal and enter the following lines.
+
+```c
+ExeFile("~/Snippets/LoadISO3.HC");
+sizeof(CISO3Tag);
+```
+
+The tag occupies 16 bytes. The [launcher](../Home/Snippets/LoadISO3.HC)
+loads the original scanner into this task. It maps eight older names,
+including the list and descriptor constants, and removes those definitions
+on success or exception. `ISO3ClassRep` passes the data pointer before
+the class name to the current `ClassRep`. The sample's volume routine is
+available as `SupplementalISOInit`, leaving the kernel's `ISOInit` in place.
+Read [the guest guide](../Home/Snippets/LoadISO3.DD) before scanning a
+partition. The scanner changes the drive's recorded size in memory.
+
+`make test-dvd-supplementary` checks the names and calls the
+[scanner probe](../Linux/Fixtures/ISO3Probe.HC) after loading the
+installed launcher. The [stock comparison](../Linux/Fixtures/ISO3Ref.HC)
+also supplies the [full volume descriptor](ISO9660.md#volume-descriptors)
+and reads the original supplemental file from the RAM disk.
 
 The scanner reads synthetic descriptors from a disposable DVD. Both
 guests check a terminated sequence with no partition and a second
 sequence that points to a file set, a file, an extended file and a
 file identifier. The test checks the five calls to `ClassRep` including
 the partition itself, then verifies that the scanner released its locks.
-The adapter maps the unused ISO13346 drive type to `FSt_UNKNOWN`. The
+The launcher maps the unused ISO13346 drive type to `FSt_UNKNOWN`. The
 test calls the partition scanners directly. The sample's ISO13346 root
 assignment is commented out, so mounting that filesystem remains open.
+
+The [serial example](../Home/Supplemental/Sup1CodeScraps/Comm/CommTest.HC)
+includes [Doc/Comm.HC](../Doc/Comm.HC) and runs `CommTest(1)`. It sends
+`Testing` over COM1 at 9600 baud and prints the bytes that come back.
+Follow [the Workstation setup](VMware.md#echo-the-supplemental-serial-example)
+to run it with a local Windows echo program. Press and release a letter
+to return to the prompt.
 
 The BinRep test runs the original `Sup1Utils/BinRep.HC` against a small
 guest-compiled TOSB module. The compiler seeds the patch-table `IET_*`

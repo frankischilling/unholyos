@@ -41,11 +41,61 @@ static void Disk(const fs::path &dir,const fs::path &image)
         "ddb.geometry.sectors = \"63\"\n");
 }
 
+static bool LocalPipeName(std::string_view name)
+{
+  return !name.empty() && name.size()<=240 &&
+         name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_")==name.npos;
+}
+
+static std::string SerialPort(unsigned port,const std::string &pipe)
+{
+  const auto key="serial"+std::to_string(port)+".";
+  std::string text=key+"present = \"TRUE\"\n"+key+"startConnected = \"TRUE\"\n";
+  if (pipe.empty())
+    return text+key+"fileType = \"file\"\n"+key+"fileName = \"serial.log\"\n";
+  return text+key+"fileType = \"pipe\"\n"+
+         key+R"(fileName = "\\.\pipe\)"+pipe+"\"\n"+
+         key+"pipe.endPoint = \"server\"\n"+key+"tryNoRxLoss = \"TRUE\"\n";
+}
+
+static bool SamePipe(std::string_view a,std::string_view b)
+{
+  // Workstation's Windows pipe names are case insensitive.
+  auto fold=[](char ch) { return ch>='A' && ch<='Z' ? ch-'A'+'a' : ch; };
+  return std::equal(a.begin(),a.end(),b.begin(),b.end(),
+                    [&](char x,char y) { return fold(x)==fold(y); });
+}
+
+static void CheckPort(const fs::path &config,unsigned port,const std::string &pipe)
+{
+  if (pipe.empty())
+    return;
+  const auto key="serial"+std::to_string(port)+".";
+  const auto path=key+R"(fileName = "\\.\pipe\)"+pipe+'"';
+  std::ifstream in(config);
+  std::string line;
+  bool found=false,server=false,type=false,present=false;
+  while (std::getline(in,line)) {
+    if (line.ends_with('\r'))
+      line.pop_back();
+    if (!line.starts_with(key))
+      continue;
+    if (line.starts_with(key+"fileName = ")) found=SamePipe(line,path);
+    if (line.starts_with(key+"fileType = ")) type=line==key+"fileType = \"pipe\"";
+    if (line.starts_with(key+"present = ")) present=line==key+"present = \"TRUE\"";
+    if (line.starts_with(key+"pipe.endPoint = ")) server=line==key+"pipe.endPoint = \"server\"";
+  }
+  if (!found || !server || !type || !present)
+    throw std::runtime_error(port ? "Existing VM uses a different paste configuration. See docs/HostPaste.md"
+                                  : "Existing VM uses a different COM1 connection. Choose a fresh VMWARE_DIR");
+}
+
 int main(int argc,char **argv)
 try {
   unsigned cpus=1,memory=1024;
   bool set_cpus=false,set_memory=false;
   fs::path scratch;
+  std::string comm;
   while (argc>=3) {
     const std::string_view option=argv[1];
     if (option=="--cpus" && !set_cpus) {
@@ -58,6 +108,10 @@ try {
       if (parsed.ec!=std::errc{} || parsed.ptr!=end || !memory)
         throw std::runtime_error("VMWARE_MEMORY must be a positive number of MiB");
       set_memory=true;
+    } else if (option=="--comm-pipe") {
+      if (!comm.empty() || !LocalPipeName(argv[2]))
+        throw std::runtime_error("Specify one local COM1 pipe name");
+      comm=argv[2];
     } else if (option=="--scratch-disk") {
       if (!scratch.empty())
         throw std::runtime_error("Specify only one scratch disk");
@@ -69,7 +123,7 @@ try {
     argc-=2;
   }
   if (argc<4 || argc>6)
-    throw std::runtime_error("Usage: VMware [--cpus count] [--memory MiB] [--scratch-disk image] dvd|stock|disk image vm-directory [paste-pipe-name [dvd-ide-slot]]");
+    throw std::runtime_error("Usage: VMware [--cpus count] [--memory MiB] [--scratch-disk image] [--comm-pipe name] dvd|stock|disk image vm-directory [paste-pipe-name [dvd-ide-slot]]");
   const std::string mode=argv[1];
   const bool disk=mode=="disk";
   if (!disk && mode!="dvd" && mode!="stock")
@@ -80,9 +134,10 @@ try {
     throw std::runtime_error("DVD IDE slot must be 0:0, 0:1, 1:0 or 1:1 in dvd or stock mode");
   const auto dvd="ide"+slot+".";
   const std::string pipe=argc>=5 ? argv[4] : "";
-  if (!pipe.empty() && (mode=="stock" ||
-      pipe.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_")!=pipe.npos))
+  if (!pipe.empty() && (mode=="stock" || !LocalPipeName(pipe)))
     throw std::runtime_error("Supply a local pipe name for an UnholyOS VM");
+  if (!comm.empty() && SamePipe(comm,pipe))
+    throw std::runtime_error("COM1 and paste need different pipe names");
   const fs::path image=fs::canonical(argv[2]),dir=fs::absolute(argv[3]);
   if (!fs::is_regular_file(image) || !fs::file_size(image))
     throw std::runtime_error("Missing boot image");
@@ -133,14 +188,8 @@ try {
       if (medium.empty() || !fs::equivalent(dir/medium,image,ec))
         throw std::runtime_error("Existing VM uses a different DVD or IDE slot. Choose a fresh VMWARE_DIR");
     }
-    if (!pipe.empty()) {
-      std::ifstream in(config);
-      const std::string key=R"(serial1.fileName = "\\.\pipe\)"+pipe+'"';
-      std::string line;
-      while (std::getline(in,line) && line!=key) {}
-      if (line!=key)
-        throw std::runtime_error("Existing VM uses a different paste configuration. See docs/HostPaste.md");
-    }
+    CheckPort(config,0,comm);
+    CheckPort(config,1,pipe);
     std::cout<<"Keeping existing machine "<<config<<'\n';
     return 0;
   }
@@ -170,18 +219,9 @@ try {
     "floppy0.present = \"FALSE\"\n"
     "ethernet0.present = \"FALSE\"\n"
     "usb.present = \"FALSE\"\n"
-    "sound.present = \"FALSE\"\n"
-    "serial0.present = \"TRUE\"\n"
-    "serial0.fileType = \"file\"\n"
-    "serial0.fileName = \"serial.log\"\n"
-    "serial0.startConnected = \"TRUE\"\n";
+    "sound.present = \"FALSE\"\n"+SerialPort(0,comm);
   if (!pipe.empty())
-    vmx+="serial1.present = \"TRUE\"\n"
-         "serial1.fileType = \"pipe\"\n"
-         R"(serial1.fileName = "\\.\pipe\)"+pipe+"\"\n"
-         "serial1.pipe.endPoint = \"server\"\n"
-         "serial1.startConnected = \"TRUE\"\n"
-         "serial1.tryNoRxLoss = \"TRUE\"\n";
+    vmx+=SerialPort(1,pipe);
   if (disk || !scratch.empty())
     vmx+="ide0:0.present = \"TRUE\"\n"
          "ide0:0.fileName = \"UnholyOS.vmdk\"\n"

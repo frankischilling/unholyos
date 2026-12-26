@@ -1,17 +1,3 @@
-I64 iso3_seen=0;
-U0 ISO3ClassRep(U8 *class_name,U8 *d,I64 max_depth=2,Bool fun=FALSE,I64 offset=0)
-{
-  CISO3Tag *tag=d;
-  if (max_depth==3 && !fun && !offset) {
-    if (tag->id==5 && !StrCmp(class_name,"CISO3Drv")) iso3_seen|=1;
-    if (tag->id==256 && !StrCmp(class_name,"CISO3FileSetDesc")) iso3_seen|=2;
-    if (tag->id==261 && !StrCmp(class_name,"CISO3File")) iso3_seen|=4;
-    if (tag->id==266 && !StrCmp(class_name,"CISO3FileExt")) iso3_seen|=8;
-    if (tag->id==257 && !StrCmp(class_name,"CISO3FileIdDesc")) iso3_seen|=16;
-  }
-  ISO3Show(d,class_name,max_depth,fun,offset);
-}
-
 // Run the supplemental scanners on the scratch DVD's system area.
 U0 ISO3Probe(CDrv *dv)
 {

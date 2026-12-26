@@ -610,6 +610,7 @@ static void PrintBootUsage(const char *program)
             << " --help-symbols[-reference] qemu image.iso capture-dir\n"
             << " --float-equality[-reference] qemu image.iso capture-dir\n"
             << " --comm[-reference] qemu image.iso capture-dir\n"
+            << " --comm-example[-reference] qemu image.iso capture-dir\n"
             << " --interrupt-demo[-reference] qemu image.iso capture-dir\n"
             << " --pci-interrupts[-reference] qemu image.iso capture-dir cpu-count\n"
             << " --drive-reports[-reference] qemu image.iso capture-dir\n"

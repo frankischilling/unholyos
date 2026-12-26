@@ -213,7 +213,7 @@ static bool IsDistroBootMode(std::string_view mode)
       mode == "--register-arithmetic" || mode == "--register-arithmetic-reference" ||
       mode == "--help-symbols" || mode == "--help-symbols-reference" ||
       mode == "--float-equality" || mode == "--float-equality-reference" ||
-      mode == "--comm" || mode == "--comm-reference" ||
+      CommMode(mode) ||
       mode == "--scroll-bars" || mode == "--scroll-bars-reference" ||
       mode == "--raw-graphics-demos" || mode == "--raw-graphics-demos-reference" ||
       mode == "--distro-boot" || mode == "--distro-hd-boot" || mode == "--supplemental-install" ||

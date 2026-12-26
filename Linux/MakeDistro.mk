@@ -48,7 +48,7 @@ DISTRO_ARGS += $(DISTRO_HEADER_ARGS)
 include Linux/MakeSupplemental.mk
 DISTRO_MEDIA += $(SUPPLEMENTAL_FILES) Linux/MakeSupplemental.mk Linux/SupplementalFiles.mk Linux/MakeDemoAssets.mk
 DISTRO_ARGS += $(SUPPLEMENTAL_ARGS)
-SNIPPET_TOOLS := Cal CdAlias ClearAlias DelAlias DeskLinks EdAlias FindSrc HexHead LsAlias RecentNotes RunGodDict ScratchForm
+SNIPPET_TOOLS := Cal CdAlias ClearAlias DelAlias DeskLinks EdAlias FindSrc HexHead LoadISO3 LsAlias RecentNotes RunGodDict ScratchForm
 HOME_SNIPPETS := $(addprefix Home/Snippets/,README.DD Paste.DD Stretch.HC Mac.HC PhotoBooth.HC \
   $(foreach tool,$(SNIPPET_TOOLS),$(tool).HC $(tool).DD) \
   CompilerExamples/README.DD CompilerExamples/DefaultArgument.HC \

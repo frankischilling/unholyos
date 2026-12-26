@@ -241,6 +241,56 @@ byte for byte with the 68,699,136-byte original. Use a new VM directory
 for each run. The helper rejects an existing scratch machine.
 `make test-vmware-fat-media` boots the UnholyOS DVD under QEMU in CI.
 
+### Echo the supplemental serial example
+
+Use a fresh VM directory. `VMWARE_COMM_PIPE` connects COM1 to a local
+Windows pipe in place of `serial.log`. COM2 remains available for
+[host paste](HostPaste.md) with a different pipe name.
+
+```sh
+make run-vmware VMWARE_DIR=VMs/echo VMWARE_COMM_PIPE=uos-echo
+```
+
+After the desktop appears, run these commands in a Developer PowerShell
+at the project root. Leave the helper running.
+
+```powershell
+cl /nologo /std:c++20 /EHsc /W4 /Fo:build/CommEcho.obj /Fe:build/CommEcho.exe Linux/CommEcho.cpp
+.\build\CommEcho.exe '\\.\pipe\uos-echo'
+```
+
+In a new guest terminal, run Terry A. Davis's original example.
+
+```c
+ExeFile2("::/Home/Supplemental/Sup1CodeScraps/Comm/CommTest.HC.Z");
+```
+
+Both windows should print `Testing` repeatedly. Press and release a letter
+inside the VM to end the example. Press Ctrl+C in PowerShell to stop the
+helper. The example installs interrupt handlers owned by the guest task.
+Use a disposable VM and power it off before reusing COM1.
+
+To compare the original DVD with UnholyOS, build a pair of probe DVDs.
+
+```sh
+make -j8 vmware-comm BUILD=build/comm VMWARE_DIR=VMs/comm TEMPLEOS_REFERENCE_ISO=/path/to/TempleOS.ISO
+```
+
+Open `VMs/comm/TempleOS-Comm/Boot.vmx` and
+`VMs/comm/UnholyOS-Comm/Boot.vmx` in Workstation. Power on each VM,
+then run its corresponding command in PowerShell.
+
+```powershell
+.\build\CommEcho.exe '\\.\pipe\UnholyOS-Comm-stock' --test
+.\build\CommEcho.exe '\\.\pipe\UnholyOS-Comm' --test
+```
+
+The helper waits for two complete messages, then echoes the next two.
+[The guest probe](../Linux/Fixtures/CommEcho.HC) checks the printed
+characters through `KeyDevAdd`. It sends the two key events that
+`ScanChar` waits for and reports success over COM1 after the example
+returns. Power off both VMs after reading the results.
+
 ### Compare the PCM mixer
 
 Use the TempleOS V5.03 DVD with SHA-256

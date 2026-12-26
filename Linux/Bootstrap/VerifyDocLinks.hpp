@@ -223,6 +223,8 @@ static void VerifyDocLinks(const CFiles &dvd)
       {"TOS_CFG","Demo/AcctExample/TOS/TOSCfg.HC,54"},
       {"ST_FAMLY_PHOTOS","Demo/AcctExample/TOS/TOSExt.HC,274"},
       {"FindSrc","Home/Snippets/FindSrc.HC,4"},
+      {"ISO3Include","Home/Snippets/LoadISO3.HC,3"},
+      {"ISO3ClassRep","Home/Snippets/LoadISO3.HC,30"},
       {"RunGodDict","Home/Snippets/RunGodDict.HC,2"},
       {"ACDWord","Home/Supplemental/Sup1Words/GodDict.HC,1"},
       {"GodDict","Home/Supplemental/Sup1Words/GodDict.HC,19"},

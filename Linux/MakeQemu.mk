@@ -32,6 +32,6 @@ run-windows: $(RUN_ISO)
 .PHONY: host-paste
 host-paste: $(BUILD)/Linux/HostPaste
 
-$(BUILD)/Linux/HostPaste: Linux/HostPaste.cpp Kernel/SerialDev/HostPasteProtocol.UHPP
+$(BUILD)/Linux/HostPaste: Linux/HostPaste.cpp Kernel/SerialDev/HostPasteProtocol.UHPP Linux/VMwarePipe.hpp
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
