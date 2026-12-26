@@ -6,7 +6,12 @@ struct CFATCacheState
 {
   uint8_t copy;
   bool fis_stale;
+  bool alloc_failed;
+  // RedSea marks the bitmap before removing the extent from next_free.
+  uint64_t retry_first,retry_end;
 };
+
+CFATCacheState *DrvFATState(const CDrv &dv);
 
 enum class CISONameMode:uint8_t;
 

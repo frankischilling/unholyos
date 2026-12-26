@@ -1,4 +1,5 @@
 #include "../KernelB.UHPP"
+#include "DskAddDev.UHPP"
 #include "../../Adam/Opt/Boot/DskISORedSea.UHPP"
 
 extern "C" void RedSeaFreeFreeLstCpp(CDrv *dv)
@@ -165,8 +166,10 @@ bool RedSeaFormatDrive(CDrv &dv,bool quick)
 
 extern "C" void RedSeaFmtCpp(uint8_t drv_let,uint8_t quick)
 {
-  auto *dv=Let2DrvCpp(drv_let,true);
-  if (!RedSeaFormatDrive(*dv,quick)) RaiseHolyC(0x767244); //Drv
+  auto *dv=DrvFmtLock(drv_let,FSt_REDSEA);
+  const bool okay=RedSeaFormatDrive(*dv,quick);
+  DrvUnlockCpp(dv,false);
+  if (!okay) RaiseHolyC(0x767244); // Drv
 }
 
 static bool RedSeaExtent(const CDrv &dv, uint64_t clus, uint64_t bytes)
@@ -426,7 +429,8 @@ static bool RedSeaGeometry(const CDrv &dv)
 
 static bool RedSeaNativeWriteReady(CDrv &dv)
 {
-  if (!RedSeaWriteDevice(dv) || (dv.fat_blk_dirty & 1) || !DrvFreeListValid(dv))
+  if (!RedSeaWriteDevice(dv) || !DrvFreeListValid(dv) ||
+      ((dv.fat_blk_dirty&1) && !DrvFATRetry(dv)))
     return false;
   // Staged RAM and image drives are not yet registered.
   if (dv.dv_signature == DRV_SIGNATURE_VAL &&
@@ -529,11 +533,22 @@ uint64_t RedSeaAllocClus(const CDrv &drive, uint64_t blocks, bool dvd_align)
     if (!best || best->start<=dv.data_area) return INVALID_CLUS;
     uint64_t start=(uint64_t(best->start)+align_mask)&~align_mask;
     if (!RedSeaClusterRange(dv,start,blocks)) return INVALID_CLUS;
-    // A direct guest RAM edit can bypass the cache invalidation path.
+    // A direct RAM edit can bypass invalidation. Only the run marked by
+    // a failed allocation is still available in spite of its set bits.
     CRedSeaBitmap map;
-    if (RedSeaRunEnd(dv,map,start,start+blocks,false)!=start+blocks) {
-      DrvFreeListClear(dv);
-      return INVALID_CLUS;
+    auto stop=RedSeaRunEnd(dv,map,start,start+blocks,false);
+    if (stop!=start+blocks) {
+      auto *state=DrvFATState(dv);
+      if (stop!=start || !state || state->retry_first!=start ||
+          (state->retry_end<start+blocks &&
+           RedSeaRunEnd(dv,map,state->retry_end,start+blocks,false)!=start+blocks)) {
+        DrvFreeListClear(dv);
+        return INVALID_CLUS;
+      }
+      if (!RedSeaMark(dv,start,blocks,true)) return INVALID_CLUS;
+      state->retry_first+=blocks;
+      if (state->retry_first>=state->retry_end) state->retry_first=state->retry_end=0;
+      return start;
     }
     return RedSeaMark(dv,start,blocks,true)?start:INVALID_CLUS;
   }
@@ -673,7 +688,7 @@ uint64_t RedSeaProtectedAlloc(CDrv &dv,int64_t cnt)
 {
   CDiskLock lock(dv);
   auto *best=cnt>0 && cnt<=dv.size?RedSeaBestFree(dv,cnt,0):nullptr;
-  if (!best || best->start<dv.data_area || !FileWriteProtected(dv))
+  if (!best || !RedSeaClusterRange(dv,best->start,cnt) || !FileWriteProtected(dv))
     return 0x767244; // Drv
   // RedSeaAllocClus changes the selected bitmap before DrvFATBlkClean.
   // A sector change would flush it too, so stop at the first boundary.
@@ -681,9 +696,14 @@ uint64_t RedSeaProtectedAlloc(CDrv &dv,int64_t cnt)
   if (auto error=DrvFATBlkSelect(dv,first,3)) return error;
   constexpr int64_t bits=BLK_SIZE*8;
   int64_t bit=(first-dv.data_area)&(bits-1);
-  for (;bit<bits && cnt>0;bit++,cnt--)
+  const auto end=first+(cnt<bits-bit?cnt:bits-bit);
+  bool clear=true;
+  for (;bit<bits && cnt>0;bit++,cnt--) {
+    if (dv.cur_fat_blk[bit/32]&(1U<<(bit&31))) clear=false;
     dv.cur_fat_blk[bit/32]|=1U<<(bit&31);
+  }
   dv.fat_blk_dirty|=1;
+  if (clear) DrvFATAllocFailed(dv,first,end);
   return 0x7665446B6C42; // BlkDev
 }
 
@@ -1228,21 +1248,6 @@ int64_t RedSeaFilesDel(CDrv &dv, const char *cur_dir, const char *mask,
       break;
   }
   return res;
-}
-
-uint64_t RedSeaProtectedWrite(CDrv &dv,const char *dir,const char *name,size_t size)
-{
-  // Replacement writes the directory first. A new file needs a contiguous
-  // extent before the first protected bitmap write can fail.
-  CDiskLock lock(dv,CDiskLock::Mode::Ownership);
-  CRedSeaDirEntry de;
-  auto parent=Name2DirClusCpp(&dv,dir);
-  if (!parent)
-    return 0x767244; // Drv
-  if (size && !RedSeaFileFind(dv,parent,name,de,FUF_JUST_FILES) &&
-      !RedSeaBestFree(dv,(size+BLK_SIZE-1)/BLK_SIZE,0))
-    return 0x767244;
-  return 0x7665446B6C42; // BlkDev
 }
 
 uint64_t RedSeaFileWrite(CDrv &dv, const char *path, const uint8_t *data,

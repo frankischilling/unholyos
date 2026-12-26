@@ -148,14 +148,21 @@ extern "C" void FAT32InitCpp(CDrv *dv)
 
 bool FAT32Fmt(CDrv &dv, bool quick)
 {
-  if (!dv.bd || dv.bd->type!=BDT_ATA || (dv.bd->flags&BDF_READ_ONLY) ||
+  if (!dv.bd || !FAT32WriteDevice(*dv.bd) ||
+      ((dv.bd->flags&BDF_READ_ONLY) &&
+       (dv.bd->type!=BDT_RAM || !(dv.bd->flags&BDF_READ_ONLY_OVERRIDE))) ||
       (dv.fs_type!=FSt_FAT32 && dv.fs_type!=FSt_UNKNOWN && dv.fs_type!=FSt_REDSEA) ||
-      dv.drv_offset<=0 || dv.size<=0 || uint64_t(dv.size)>UINT32_MAX)
+      dv.drv_offset<0 || dv.size<=0 || uint64_t(dv.size)>UINT32_MAX)
     return false;
   CDiskLock lock(dv);
-  uint64_t partition_size;
+  // Fmt selects RedSea on RAM. A direct FAT32Fmt call writes the volume
+  // there too, but DrvTypeSet only visits partition tables on ATA.
+  const bool ata=dv.bd->type==BDT_ATA;
+  uint64_t partition_size=dv.size;
   if ((dv.fat_blk_dirty&1) || !DrvFreeListValid(dv) ||
-      !DrvTypeSet(dv,MBR_PT_FAT32a,false,&partition_size))
+      (ata && !DrvTypeSet(dv,MBR_PT_FAT32a,false,&partition_size)) ||
+      (!ata && (dv.bd->max_blk<0 || uint64_t(dv.bd->max_blk)>=SIZE_MAX/BLK_SIZE ||
+                uint64_t(dv.drv_offset)+dv.size>uint64_t(dv.bd->max_blk)+1)))
     return false;
   CFAT32Boot br{};
   CFAT32FileInfoSect fis{};
@@ -197,6 +204,7 @@ bool FAT32Fmt(CDrv &dv, bool quick)
   fat[1]=fat[2]=0x0FFFFFFF;
   DrvResidentClear(dv);
   DrvFATCacheReset(dv);
+  if (dv.next_free) DrvFreeListClear(dv);
   if (dv.fis)
     DrvFATInfoDrop(dv);
   dv.fs_type=FSt_UNKNOWN;
@@ -208,24 +216,23 @@ bool FAT32Fmt(CDrv &dv, bool quick)
       !BlkDevWriteBytes(*dv.bd,reinterpret_cast<const uint8_t *>(fat),
                         start+uint64_t(br.reserved_sects+br.sects_per_fat)*BLK_SIZE,sizeof(fat)) ||
       !BlkDevWriteBytes(*dv.bd,reinterpret_cast<const uint8_t *>(&br),start,sizeof(br)) ||
-      !DrvTypeSet(dv,MBR_PT_FAT32a,true))
+      (ata && !DrvTypeSet(dv,MBR_PT_FAT32a,true)))
     return false;
   return FAT32Init(dv);
 }
 
 extern "C" void FAT32FmtCpp(uint8_t drv_let,uint8_t quick)
 {
-  auto *dv=Let2DrvCpp(drv_let,false);
-  if (!dv || !dv->bd || DrvHasImageDependents(*dv)) RaiseHolyC(0x767244); // Drv
-  DrvLockCpp(dv);
+  auto *dv=DrvFmtLock(drv_let,FSt_FAT32);
   const bool okay=FAT32Fmt(*dv,quick);
   DrvUnlockCpp(dv,false);
   if (!okay) RaiseHolyC(0x767244); // Drv
 }
 
-static bool FAT32Writable(const CDrv &dv)
+static bool FAT32Writable(CDrv &dv,bool retry=false)
 {
-  return dv.fs_type==FSt_FAT32 && WritableFS(dv) && !(dv.fat_blk_dirty&1);
+  return dv.fs_type==FSt_FAT32 && WritableFS(dv) &&
+         (!(dv.fat_blk_dirty&1) || (retry && DrvFATRetry(dv)));
 }
 
 static uint64_t FAT32ClusPos(const CDrv &dv,uint32_t c)
@@ -480,6 +487,7 @@ uint64_t FAT32ProtectedAlloc(CDrv &dv,uint32_t tail,uint64_t count,bool contiguo
   if (!FileWriteProtected(dv)) return 0x767244; // Drv
   uint64_t error=0;
   FAT32AllocClus(dv,tail,count,contiguous,&error);
+  if (error==0x7665446B6C42 && (dv.fat_blk_dirty&1)) DrvFATAllocFailed(dv);
   return error?error:0x767244;
 }
 
@@ -558,7 +566,7 @@ static void FAT32ClusUpdate(CDrv &dv,Operation operation)
   const bool unlock_break=BreakLockCpp(nullptr);
   const bool unlock=DrvLockCpp(&dv);
   uint64_t error=0x767244;
-  if (dv.fs_type==FSt_FAT32 && dv.bd->type==BDT_ATA &&
+  if (dv.fs_type==FSt_FAT32 && FAT32WriteDevice(*dv.bd) &&
       !(dv.bd->flags&BDF_REMOVABLE) && !BlkDevImageBacking(dv.bd) &&
       BlkDevEnsureInitialized(*dv.bd)) {
     error=0;
@@ -578,6 +586,7 @@ static int64_t FAT32GuestAlloc(CDrv *dv,int64_t c,int64_t cnt,bool contiguous)
     const bool append=0<c && c<FAT32_EOC;
     if (append && !FAT32ValidClus(*dv,c)) return false;
     first=FAT32AllocClus(*dv,append ? c : 0,cnt,contiguous,&error);
+    if (error==0x7665446B6C42 && (dv->fat_blk_dirty&1)) DrvFATAllocFailed(*dv);
     return first!=0;
   });
   return first;
@@ -1568,9 +1577,10 @@ static uint64_t FAT32Write(CDrv &dv,const char *path,const uint8_t *data,
                            size_t size,uint64_t date,uint16_t attr,bool directory,
                            int64_t entry_cnt=0,uint64_t parent=INVALID_CLUS)
 {
-  if (!FAT32Writable(dv) || !path || *path++!='/' || size>UINT32_MAX ||
+  if (!path || *path++!='/' || size>UINT32_MAX ||
       (size && !data) || (attr&RS_ATTR_DIR)) return 0;
   CDiskLock lock(dv);
+  if (!FAT32Writable(dv,true)) return 0;
   uint32_t dir=dv.root_clus;
   for (;;) {
     const char *part=path;
@@ -1660,8 +1670,9 @@ static bool FAT32StreamDir(CDrv &dv,const char *path,uint64_t &dir,const char *&
 bool FAT32StreamPrepare(CFile &f,const char *path,int64_t cnt,bool image)
 {
   auto &dv=*f.dv;
-  if (!FAT32Writable(dv) || cnt>int64_t(UINT32_MAX/BLK_SIZE)) return false;
+  if (cnt>int64_t(UINT32_MAX/BLK_SIZE)) return false;
   CDiskLock lock(dv);
+  if (!FAT32Writable(dv,true)) return false;
   uint64_t dir;
   const char *name;
   if (!FAT32StreamDir(dv,path,dir,name)) return false;

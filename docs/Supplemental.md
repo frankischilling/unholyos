@@ -155,6 +155,26 @@ it copies the remaining file bytes and clears the rest of that sector.
 The native check `Raw short buffers 1 1 1 DONE` covers a literal, a local
 array and a short allocation with a misaligned start.
 
+`make test-supplemental-raw` also boots a fresh guest for Terry A. Davis's
+[`Sup1CodeScraps/Rezip.HC`](../Home/Supplemental/Sup1CodeScraps/Rezip.HC).
+The [probe](../Linux/Fixtures/RezipProbe.HC) checks the 5,195-byte source
+against its FNV-1a checksum, then builds three old archives on a disposable
+FAT32 RAM disk. Each has a 20-byte header and a zero-based compression type.
+`Rezip` converts the stored, seven-bit and eight-bit cases. The probe
+compares the new bytes with `CompressBuf`, reads the expanded data and
+checks that the temporary files are gone. Both guests print
+`Legacy archives 7FF DONE`. Use `TestBoot --supplemental-rezip-reference`
+with the stock DVD and a fresh capture directory to repeat the comparison.
+
+Keep these utilities in separate tasks. Both declare the FAT32 externs.
+Loading `Rezip.HC` after `FileRaw.HC` in the same task raises `UndefExt`
+in `FileRead` on both systems. The converter also replaces `FileRead` and
+`FileWrite` in its task and deletes the intermediate uncompressed file.
+
+Another source on disc 1, [`DocIDE.HC`](../Home/Supplemental/Sup1CodeScraps/DocIDE.HC),
+uses `DOCT_BPT` on line 275. Neither V5.03 nor the rewrite defines that
+document entry. Both stop at the same line when compiling the original.
+
 `make test-dictionary-marker` loads Terry A. Davis's unmodified
 [`ACMisspell.HC`](../Home/Supplemental/Sup1CodeScraps/ACMisspell.HC)
 from the supplemental files on the probe DVD. The

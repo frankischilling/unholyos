@@ -14,6 +14,11 @@ constexpr std::string_view directory_path_exceptions[]{
     "StrPrint","StrPrint","StrPrint","StrPrint","StrPrint","StrPrint","StrPrint"};
 constexpr std::string_view doc_load_exceptions[]{"ScanFlag","Drv"};
 constexpr std::string_view dictionary_exceptions[]{"Compress","BlkDev"};
+constexpr auto ram_write_exceptions=[] {
+  std::array<std::string_view,26> errors;
+  errors.fill("BlkDev");
+  return errors;
+}();
 constexpr std::string_view file_error_exceptions[]{
     "Compress","Compress","Compress","Compress","Compress","StrPrint","BlkDev"};
 constexpr CTextProbe storage_services_probes[]{
@@ -25,6 +30,10 @@ constexpr CTextProbe storage_services_probes[]{
      "DONE", "File error state 3FF DONE\n", file_error_exceptions, true},
     {"ram-disk-lifetime", "/RamDiskLifetime.HC", "", "RAM disk lifetime ",
      "DONE", "RAM disk lifetime F DONE\n", {}, true},
+    {"fat32-ram", "/Fat32RAM.HC", "", "FAT32 RAM ",
+     "DONE", "FAT32 RAM FFFF FFFF DONE\n", {}, true},
+    {"ram-write-retry", "/RAMWriteRetry.HC", "", "RAM write retries ",
+     "DONE", "RAM write retries FFF FFF FFF DONE\n", ram_write_exceptions, true},
     {"dictionary-errors", "/DictionaryErrors.HC", "", "Dictionary errors ",
      "DONE", "Dictionary errors 7 DONE\n", dictionary_exceptions, true},
     {"kernel-choices", "/KCfgNative.HC", "", "Kernel choices ",

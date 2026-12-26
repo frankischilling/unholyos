@@ -615,6 +615,8 @@ extern "C" void DrvFATBlkAllocCpp(CDrv *dv);
 extern "C" void DrvFATBlkCleanCpp(CDrv *dv,int64_t fat_sel=3);
 bool DrvFATClean(CDrv &dv,int64_t fat_sel);
 uint64_t DrvFATBlkFlush(CDrv &dv,int64_t fat_sel);
+void DrvFATAllocFailed(CDrv &dv,uint64_t first=0,uint64_t end=0);
+bool DrvFATRetry(CDrv &dv);
 uint64_t DrvFATBlkSelect(CDrv &dv,int64_t c,int64_t fat_sel);
 bool DrvFATBlkCached(const CDrv &dv,int64_t index);
 extern "C" void DrvFATBlkSetCpp(CDrv *dv,int64_t c,int64_t fat_sel=3);
@@ -647,6 +649,7 @@ bool RedSeaFormatRAM(CDrv &dv, size_t root_blocks);
 bool RedSeaFormatDrive(CDrv &dv,bool quick);
 bool RedSeaAllocated(const CDrv &dv,uint64_t c,uint64_t cnt);
 extern "C" uint64_t RedSeaValidateCpp(uint8_t drv_let);
+CDrv *DrvFmtLock(uint8_t drv_let,int64_t type);
 extern "C" void RedSeaFmtCpp(uint8_t drv_let,uint8_t quick);
 extern "C" void RedSeaFreeFreeLstCpp(CDrv *dv);
 extern "C" void RedSeaFreeLstBuildCpp(CDrv *dv);
@@ -715,12 +718,21 @@ bool ISO1FileRead(const CDrv &dv,const CRedSeaDirEntry &entry,uint64_t pos,
                   uint8_t *buf,size_t bytes);
 bool ISO1FilesFind(CDrv &dv,uint64_t clus,const char *directory,const char *mask,
                    uint64_t flags,CDirEntry *&res,uint64_t *error);
+inline bool FAT32WriteDevice(const CBlkDev &bd)
+{
+  return bd.type==BDT_ATA || (bd.type==BDT_RAM && bd.RAM_dsk);
+}
 inline bool WritableFS(const CDrv &dv)
 {
+  // DrvIsWritable still reports the read-only bit. BlkWrite honors
+  // the override when the caller writes directly to its RAM disk.
+  if (dv.bd && dv.bd->type==BDT_RAM)
+    return dv.bd->RAM_dsk && !(dv.bd->flags&BDF_REMOVABLE) &&
+           (dv.fs_type==FSt_REDSEA || dv.fs_type==FSt_FAT32) &&
+           !FileWriteProtected(dv) && !BlkDevImageBacking(dv.bd);
   return dv.bd && BlkDevImageCanWrite(dv.bd) && !BlkDevImageBacking(dv.bd) &&
          ((dv.fs_type==FSt_REDSEA &&
-           (dv.bd->type==BDT_RAM || dv.bd->type==BDT_ISO_FILE_WRITE ||
-            dv.bd->type==BDT_ATA)) ||
+           (dv.bd->type==BDT_ISO_FILE_WRITE || dv.bd->type==BDT_ATA)) ||
           (dv.fs_type==FSt_FAT32 && dv.bd->type==BDT_ATA));
 }
 inline bool FsMkDir(CDrv &dv,const char *path,int64_t entry_cnt=0);
@@ -738,7 +750,6 @@ bool FsFileFind(const CDrv &dv,uint64_t dir,const char *name,
 bool FsFileLookup(const CDrv &dv, const char *path, bool alternate,
                    bool scan_parents, CRedSeaDirEntry &entry, size_t &prefix);
 uint64_t RedSeaAllocClus(const CDrv &dv, uint64_t blocks, bool dvd_align=false);
-uint64_t RedSeaProtectedWrite(CDrv &dv,const char *dir,const char *name,size_t size);
 uint64_t RedSeaProtectedAlloc(CDrv &dv,int64_t cnt);
 CDrv *PathDrive(const CTask &task, char letter);
 uint64_t RedSeaFileWrite(CDrv &dv, const char *path, const uint8_t *data,

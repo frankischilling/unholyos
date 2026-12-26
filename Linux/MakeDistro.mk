@@ -210,7 +210,7 @@ DISTRO_PROBES := $(addprefix Linux/Fixtures/,\
 	HeaderSortProbe.HC HorizontalLinesProbe.HC LanguageTemplatesProbe.HC PCIInterruptsProbe.HC \
 	ScheduledFramesProbe.HC ScreenComposeBench.HC SearchDemosProbe.HC \
 	SupplementalCmpChkProbe.HC SupplementalCvtCmpProbe.HC SupplementalEditingProbe.HC SupplementalFileBMPProbe.HC \
-	SupplementalHymnCheck.HC SupplementalKeyHelpProbe.HC SupplementalRawProbe.HC \
+	SupplementalHymnCheck.HC SupplementalKeyHelpProbe.HC SupplementalRawProbe.HC RezipProbe.HC \
 	SupplementalReindentProbe.HC SupplementalSpriteProbe.HC VoidArgsProbe.HC \
 	WebLogDemoProbe.HC WordDefaultProbe.HC IntrinsicDefaults.HC)
 $(DISTRO_PROBE_ISO): $(DISTRO_PROBES)

@@ -856,7 +856,7 @@ static uint64_t FBlkWrite2(CFile *f,const uint8_t *buf,int64_t blk,int64_t cnt,
   } else if (f->dv->fs_type==FSt_FAT32 && !(f->flags&FF_CONTIGUOUS)) {
     auto *bd=f->dv->bd;
     int64_t spc=f->dv->spc,c=0;
-    if (!bd || bd->type!=BDT_ATA || bd->flags&BDF_REMOVABLE ||
+    if (!bd || !FAT32WriteDevice(*bd) || bd->flags&BDF_REMOVABLE ||
         spc<=0 || spc>128 || __int128(blk)+cnt>UINT32_MAX/BLK_SIZE)
       return false;
     // A guest can change the device flags after opening the file.

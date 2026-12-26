@@ -263,6 +263,7 @@ test-supplemental-raw: $(DISTRO_PROBE_ISO) $(BOOT_TEST) $(FAT_WRITE_DISK)
 	mkdir -p $(BUILD)/supplemental-raw
 	cp $(FAT_WRITE_DISK) $(BUILD)/supplemental-raw/owned.img
 	$(BOOT_TEST) --supplemental-raw "$(QEMU)" $(DISTRO_PROBE_ISO) $(BUILD)/supplemental-raw
+	$(BOOT_TEST) --supplemental-rezip "$(QEMU)" $(DISTRO_PROBE_ISO) $(BUILD)/supplemental-rezip
 
 test: test-supplemental-raw
 

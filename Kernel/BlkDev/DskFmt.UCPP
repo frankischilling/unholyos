@@ -74,6 +74,23 @@ bool DrvTypeSet(CDrv &dv,uint8_t type,bool write,uint64_t *partition_size)
   return false;
 }
 
+CDrv *DrvFmtLock(uint8_t drv_let,int64_t type)
+{
+  auto *dv=Let2DrvCpp(drv_let,true);
+  if (!dv->bd || DrvHasImageDependents(*dv)) RaiseHolyC(0x767244); // Drv
+  DrvLockCpp(dv);
+  // Both formatters set fs_type before their first BlkWriteZero.
+  // A protected RAM disk keeps its old geometry and sector contents.
+  if (dv->bd->type==BDT_RAM &&
+      (dv->bd->flags&(BDF_READ_ONLY|BDF_READ_ONLY_OVERRIDE))==BDF_READ_ONLY) {
+    dv->fs_type=type;
+    if (type==FSt_FAT32) RandU32Cpp();
+    DrvUnlockCpp(dv,false);
+    RaiseHolyC(0x7665446B6C42); // BlkDev
+  }
+  return dv;
+}
+
 extern "C" void FmtCpp(uint8_t drv_let, uint8_t quick, uint8_t confirm, int64_t type)
 {
   auto *dv=Let2DrvCpp(drv_let,false);
@@ -83,8 +100,19 @@ extern "C" void FmtCpp(uint8_t drv_let, uint8_t quick, uint8_t confirm, int64_t 
     PutS("Invalid Drive\n");
     return;
   }
-  if (dv->bd->flags&BDF_READ_ONLY || DrvHasImageDependents(*dv)) {
+  if ((dv->bd->type!=BDT_RAM && (dv->bd->flags&BDF_READ_ONLY)) ||
+      DrvHasImageDependents(*dv)) {
     PutS("Drive Read Only\n");
+    return;
+  }
+  if (dv->bd->type==BDT_RAM && (type==FSt_FAT32 || type==FSt_REDSEA)) {
+    if (type==FSt_FAT32) PutS("Using RedSea File System.\n");
+    auto old_silent=SilentCpp(true);
+    DrvCpp(drv_let);
+    SilentCpp(old_silent);
+    RedSeaFmtCpp(drv_let,quick);
+    DskCacheInvalidateCpp(dv);
+    DrvCpp(drv_let);
     return;
   }
   bool res=false;
@@ -92,7 +120,7 @@ extern "C" void FmtCpp(uint8_t drv_let, uint8_t quick, uint8_t confirm, int64_t 
     res=FAT32Fmt(*dv,quick);
   else if (type==FSt_REDSEA && dv->bd->type==BDT_ATA && dv->drv_offset>0)
     res=RedSeaFormatDrive(*dv,quick);
-  else if ((dv->bd->type==BDT_RAM || dv->bd->type==BDT_ISO_FILE_WRITE) &&
+  else if (dv->bd->type==BDT_ISO_FILE_WRITE &&
            (type==FSt_FAT32 || type==FSt_REDSEA)) {
     if (type==FSt_FAT32) PutS("Using RedSea File System.\n");
     res=RedSeaFormatDrive(*dv,quick);
