@@ -883,6 +883,9 @@ import native SuspendCpp __unholyos_sysv.SuspendCpp
 import native UnusedStkCpp __unholyos_sysv.UnusedStkCpp
 import native ExtChgCpp __unholyos_sysv.ExtChgCpp
 import native ExtDftCpp __unholyos_sysv.ExtDftCpp
+import native DskCacheRevision __unholyos_sysv.DskCacheRevision
+import native FileReadStored __unholyos_sysv.FileReadStored
+import native FileExpandStored __unholyos_sysv.FileExpandStored
 import native FileReadCpp __unholyos_sysv.FileReadCpp
 import native FileReadCheckedCpp __unholyos_sysv.FileReadCheckedCpp
 import native FileWriteCpp __unholyos_sysv.FileWriteCpp

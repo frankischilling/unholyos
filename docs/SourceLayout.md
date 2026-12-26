@@ -11714,12 +11714,23 @@ the current token is `(`. If the next character is a newline,
 selects line 10 of `Kernel/KernelB.HH`, where its argument starts.
 `MN:StrLen` selects line 61, where the whole declaration fits on one line.
 
-On a read-only ATAPI boot, the first fallback lookup saves a copy of
-the DVD's expanded index in Adam's heap. It stays tied to the running
-build for that session, even if the disc is ejected.
-The editor still resolves each destination on the mounted filesystem.
-Writable installations read the index on demand so changes take effect
-without a restart.
+The first lookup that needs `::/Doc/Source/Symbols.TXT.Z` can keep the
+expanded text in Adam's heap. A reader takes ownership until it has
+copied the destination. Concurrent readers can load their own copies.
+Only one copy survives after they finish.
+
+On a read-only ATAPI boot the index belongs to a device and a disk
+cache revision. `DskCacheInit` and `DskCacheInvalidate2` advance the
+revision even when sector caching is off. After `DskChg`, the next
+lookup reads the mounted disc. Live HolyC links still take precedence.
+
+On writable media `FileReadStored` follows the resident, alternate name
+and parent searches in Terry A. Davis's `Kernel/BlkDev/DskFile.HC`.
+`DocSymbolIndex` compares the entire stored archive before it reuses
+the text. An edit can keep the same cluster, timestamp and length.
+`FileExpandStored` passes the actual byte count to the kernel decoder
+on a miss. A missing file or damaged archive yields no destination.
+Plain text uses the bytes just read.
 
 `MapFileLoad` in `Adam/AHash.UCPP` loads binary maps under the owning
 task's symbol table and relocates nonzero entries against the loaded

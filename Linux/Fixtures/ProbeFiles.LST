@@ -4,6 +4,7 @@ DirectoryServicesProbe
 DirectoryPathErrorProbe
 DocLoadStateProbe
 FileErrorStateProbe
+ResidentFallback
 RamDiskLifetime
 RamDiskReset
 RamDiskResetNative

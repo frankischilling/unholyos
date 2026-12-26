@@ -736,6 +736,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "DirFileGuestCpp", "DocCollapseCpp",
       "DocInsDocCpp", "DocLinkFileCpp", "EdCpp", "FileNameAbsChecked",
       "FileNameChkCpp", "FileReadCheckedCpp", "FilesFindGuestCpp",
+      "DskCacheRevision", "FileReadStored", "FileExpandStored",
       "IsDotZCpp", "IsSilentCpp", "LinkedLstCntCpp", "MStrUtilCpp", "ScanKeyCpp",
       "StrFindCpp", "StrMatchCpp", "FileEntrySize", "FilesFindMatch", "DocInsDoc",
       "StrPrintFunSeg", "FunSegColumnsCpp"};

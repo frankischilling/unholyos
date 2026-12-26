@@ -167,6 +167,14 @@ On the boot DVD, `DocLinkFind` checks the requested spelling and its
 short name can skip a second search in `FileFind`. Masks, invalid names
 and long names still use the general search for diagnostics.
 
+[DocIndexChanges.HC](../Linux/Fixtures/DocIndexChanges.HC) changes a
+symbol's line number without changing the file's cluster, length or
+timestamp. It checks two concurrent readers, a damaged archive, deletion,
+and the order of plain and resident compressed files. The DVD and
+hard-disk runs use a temporary RAM drive for those edits. The two
+links to `~/Registry.HC` resolve to the account's compressed file after
+installation. On a fresh DVD the registry exists only in memory.
+
 The DVD writer follows `Adam/Opt/Boot/DskISORedSea.HC::RedSeaISO9660Stage1`.
 The kernel carries the bytes from `BDVD_START` to `BDVD_END` in
 `BootDVD.asm`. The writer zeroes the rest of the 2,048-byte sector and

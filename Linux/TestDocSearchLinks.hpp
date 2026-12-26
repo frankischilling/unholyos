@@ -122,6 +122,17 @@ Free(reg_target);
   std::cout<<"Verified native bodies, ABI adapters, live HolyC definitions and macro includes\n";
 }
 
+static void VerifyRegistryLinks(CCharacterGraphicsTest &test)
+{
+  // On the hard disk RegDft has already saved the live Home registry.
+  test.cmd(R"(CDoc *reg_doc=DocNew("::/Doc/Print.DD");)");
+  test.cmd(R"(U8 *reg_target=DocLinkFile("FI:~/Registry.HC");)");
+  test.cmd(R"("Registry source %s %d %d\n",reg_target+1,DocLinkChk(reg_doc,"FI:~/Registry.HC"),DocLinkChk(reg_doc,"~/Registry.HC");)");
+  test.wait_text("Registry source :/Home/Registry.HC.Z 1 1");
+  test.cmd("DocDel(reg_doc);Free(reg_target);");
+  std::cout<<"Both registry links opened the installed Home file\n";
+}
+
 static void VerifyDocSearchLinks(CCharacterGraphicsTest &test,const fs::path &media)
 {
   const auto files=RedSeaMedia::ReadRedSea(FileRead(media),RedSeaMedia::CTree::Distribution);

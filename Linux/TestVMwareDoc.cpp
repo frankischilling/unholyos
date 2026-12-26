@@ -30,6 +30,7 @@ static std::string Startup()
   start+="\n"+Source("DocEmptyMacroProbe.HC");
   start+="\n"+ReferenceStorageSource("doc-load-state");
   start+="\n"+Source("FileErrorStateProbe.HC");
+  start+="\n"+Source("ResidentFallback.HC");
   start+="\n"+Source("RamDiskLifetime.HC");
   start+="\n"+Source("RamDiskReset.HC");
   start+="\n"+Source("ImageMountErrors.HC");
@@ -108,6 +109,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
   const CResult results[]{
       {"Directory path errors ","FF DONE"},{"Empty document macros ","1FF DONE"},
       {"Doc load state ","3F DONE"},{"File error state ","3FF DONE"},
+      {"Resident spellings ","FF DONE"},
       {"RAM disk lifetime ","F DONE"},{"RAM disk resets ","FFFF FFFF DONE"},
       {"Image mount errors ","FFF DONE"},
       {"FAT32 RAM ","FFFF FFFF DONE"},

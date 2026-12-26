@@ -150,6 +150,9 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   test.key("shift-esc");
   test.key("shift-esc");
   test.wait_text("/Home>");
+  test.upload(fs::absolute("Linux/Fixtures/DocIndexChanges.HC"),true,true,true);
+  test.wait_text("Source index edits 3FFF DONE");
+  std::cout<<"Verified source links after archive edits, deletion and resident file changes\n";
   test.enter_setup(R"(Ed("MN:TaskRegAddr");)");
   test.wait_text("I64 *TaskRegAddr(CTask *task,I64 reg_num)");
   test.key("shift-esc");
@@ -717,6 +720,12 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   verify_source("MN:EdLinkCvtChecked","Adam/DolDoc/DocLink.UCPP");
   verify_source("MN:DocLinkFileChecked","Adam/DolDoc/DocLink.UCPP");
   verify_source("MN:DocLinkFind","Adam/DolDoc/MakeDocHelp.UCPP");
+  for (const char *name:{"DocSymbolIndex","DocSymbolDel","DocSymbolRelease",
+                         "DocBootDVD","DocHelpFiles"})
+    verify_source(std::string("MN:")+name,"Adam/DolDoc/MakeDocHelp.UCPP");
+  verify_source("MN:FileReadStored","Kernel/BlkDev/DskFile.UCPP");
+  verify_source("MN:FileExpandStored","Kernel/BlkDev/DskFile.UCPP");
+  verify_source("MN:DskCacheRevision","Kernel/BlkDev/DskCache.UCPP");
   verify_source("MN:kernel_exports","Kernel/KLoadExports.UCPP");
   verify_source("MN:kernel_native_exports","Kernel/KLoadExports.UCPP");
   verify_source("MN:HOME_DIR","Kernel/KernelA.UHPP");

@@ -281,10 +281,30 @@ static constexpr char symbol_file[]="::/Doc/Source/Symbols.TXT.Z";
 struct CDocSymbolIndex
 {
   const CBlkDev *dvd;
-  size_t bytes;
+  uint64_t revision;
+  uint8_t *data;
+  size_t bytes,stored;
 };
 
-static CDocSymbolIndex *dvd_symbols;
+// A reader owns the snapshot until it has copied the destination. Other
+// tasks can read their own copy without waiting for disk I/O or expansion.
+static CDocSymbolIndex *doc_symbols;
+
+static void DocSymbolDel(CDocSymbolIndex *index)
+{
+  if (index) {
+    Free(index->data);
+    Free(index);
+  }
+}
+
+static void DocSymbolRelease(CDocSymbolIndex *index)
+{
+  CDocSymbolIndex *empty=nullptr;
+  if (index && !__atomic_compare_exchange_n(&doc_symbols,&empty,index,false,
+                                             __ATOMIC_RELEASE,__ATOMIC_RELAXED))
+    DocSymbolDel(index);
+}
 
 static const CBlkDev *DocBootDVD()
 {
@@ -294,31 +314,64 @@ static const CBlkDev *DocBootDVD()
          (bd->flags&(BDF_READ_ONLY|BDF_READ_ONLY_OVERRIDE))==BDF_READ_ONLY ? bd : nullptr;
 }
 
-static const char *DocSymbolIndex(size_t &bytes,uint8_t *&owned)
+extern "C" void _MEMCMP();
+
+static const char *DocSymbolIndex(size_t &bytes,uint8_t *&owned,CDocSymbolIndex *&index)
 {
   const auto *dvd=DocBootDVD();
-  auto *index=__atomic_load_n(&dvd_symbols,__ATOMIC_ACQUIRE);
-  if (index && index->dvd==dvd) {
-    bytes=index->bytes;
-    return reinterpret_cast<const char *>(index+1);
+  const auto revision=DskCacheRevision();
+  if (dvd) {
+    index=__atomic_exchange_n(&doc_symbols,nullptr,__ATOMIC_ACQUIRE);
+    if (index && index->dvd==dvd && index->revision==revision) {
+      bytes=index->bytes;
+      return reinterpret_cast<const char *>(index->data);
+    }
+    DocSymbolDel(index);
+    index=nullptr;
   }
 
-  // Keep the boot DVD map in Adam's heap only after a fallback needs it.
-  // Concurrent readers use their own buffers until a complete copy is ready.
-  owned=DocIndexRead(symbol_file,bytes);
-  if (owned && dvd && !index && adam_task && bytes<=SIZE_MAX-sizeof(CDocSymbolIndex)) {
-    auto *copy=reinterpret_cast<CDocSymbolIndex *>(
-        MAlloc(sizeof(CDocSymbolIndex)+bytes,adam_task->data_heap));
-    if (copy) {
-      copy->dvd=dvd;
-      copy->bytes=bytes;
-      MemCpy(copy+1,owned,bytes);
-      if (!__atomic_compare_exchange_n(&dvd_symbols,&index,copy,false,
-                                        __ATOMIC_RELEASE,__ATOMIC_RELAXED))
-        Free(copy);
-    }
+  if (!FileFindCpp(symbol_file,nullptr,FUF_JUST_FILES|FUF_Z_OR_NOT_Z))
+    return nullptr;
+  size_t stored;
+  uint64_t attr;
+  auto *raw=FileReadStored(symbol_file,stored,attr);
+  if (!raw)
+    return nullptr;
+  if (!(attr&RS_ATTR_COMPRESSED)) {
+    bytes=stored;
+    owned=raw;
+    return reinterpret_cast<const char *>(raw);
   }
-  return reinterpret_cast<const char *>(owned);
+
+  // The FAT timestamp, cluster and length can all survive an edit. Compare
+  // the actual archive, including its header, before reusing writable data.
+  if (!dvd) {
+    index=__atomic_exchange_n(&doc_symbols,nullptr,__ATOMIC_ACQUIRE);
+    if (index && !index->dvd && index->stored==stored &&
+        !CallHolyC3(reinterpret_cast<uintptr_t>(_MEMCMP),
+                    reinterpret_cast<uintptr_t>(index+1),
+                    reinterpret_cast<uintptr_t>(raw),stored)) {
+      Free(raw);
+      bytes=index->bytes;
+      return reinterpret_cast<const char *>(index->data);
+    }
+    DocSymbolDel(index);
+    index=nullptr;
+  }
+
+  auto *heap=adam_task?adam_task->data_heap:CurrentTask()->data_heap;
+  auto *data=FileExpandStored(raw,stored,bytes,heap);
+  if (dvd) stored=0;
+  if (data && adam_task && stored<=SIZE_MAX-sizeof(CDocSymbolIndex))
+    index=reinterpret_cast<CDocSymbolIndex *>(MAlloc(sizeof(CDocSymbolIndex)+stored,heap));
+  if (index) {
+    *index={dvd,revision,data,bytes,stored};
+    if (stored)
+      MemCpy(index+1,raw,stored);
+  } else
+    owned=data;
+  Free(raw);
+  return reinterpret_cast<const char *>(data);
 }
 
 extern "C" char *DocLinkSymbolModule(const char *name,const char *filename)
@@ -332,7 +385,8 @@ extern "C" char *DocLinkSymbolModule(const char *name,const char *filename)
   }
   size_t bytes;
   uint8_t *owned=nullptr;
-  const auto *index=DocSymbolIndex(bytes,owned);
+  CDocSymbolIndex *snapshot=nullptr;
+  const auto *index=DocSymbolIndex(bytes,owned,snapshot);
   if (!index)
     return nullptr;
   char *link=nullptr;
@@ -351,6 +405,7 @@ extern "C" char *DocLinkSymbolModule(const char *name,const char *filename)
       }
     }
   }
+  DocSymbolRelease(snapshot);
   Free(owned);
   return link;
 }
