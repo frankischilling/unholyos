@@ -5749,15 +5749,15 @@ progress display and remaining error behavior still need coverage.
 
 `Kernel/BlkDev/DskCFile.UCPP` follows `DskCFile.HC` for `FOpen`,
 `FSize`, `FBlkRead`, `FBlkWrite`, and `FClose`. The native `CFile`
-record and HolyC class share the reference's 168-byte layout. RedSea
-streams use contiguous blocks, including compressed files whose stored
+record and HolyC class share the reference's 168-byte layout. `FOpen`
+sets `FF_CONTIGUOUS` on RedSea streams, including compressed files whose stored
 bytes and final block padding are accessed directly. RAM streams support
 preallocation, `w` replacement, `w+` updates, and metadata changes on
 close, including preservation of the original timestamp. The containing
 directory must already exist.
 
 DVD reads, RedSea RAM streams and FAT32 streams on ATA and RAM share this
-interface. RedSea writes still require a preallocated extent. FAT32
+interface. Ordinary RedSea writes require a preallocated extent. FAT32
 noncontiguous streams can allocate and extend their cluster chains on
 demand. Preallocated and contiguous streams also support bounded writes.
 `FSetClus` tracks the
@@ -5766,14 +5766,23 @@ closing. Reads from the current dirty cluster use the buffered data.
 Close commits size and timestamp changes to the directory entry. An
 explicit contiguous FAT32 stream requires the `.C` extension and checks
 the chain before accessing its blocks. FAT32 mutations remain subject to
-the explicitly writable device policy. A writable noncontiguous stream
-can read allocated blocks beyond its logical byte size within `max_blk`.
+the explicitly writable device policy. For a read-only stream, `FOpen`
+derives `max_blk` from the file size. The HolyC block calls check
+`max_blk` on each request. Changing `de.size` later affects `FSize`
+without moving that limit. Native copy handles also check the stored size.
 A read starting in the cached cluster can reuse its bytes across block
-boundaries without walking further links. Read-only opens remain bounded
-by the file size. A finite cluster load leaves the rest of the buffer
+boundaries without walking further links. A finite cluster load leaves the rest of the buffer
 unchanged. Closing a dirty handle writes the whole cluster, including
 those leftover bytes. [FAT32 stream reads](FAT32StreamRuns.md) gives
 examples for both behaviors from `DskCFile.HC`.
+
+If a HolyC caller clears `FF_CONTIGUOUS`, RedSea also takes the buffered
+path through `FSetClus`. The first write to an empty stream allocates
+one cluster. A write to the current cluster stays in `clus_buf`. Changing
+clusters flushes that buffer, and `FClose` writes the last one. If the
+device becomes read-only, the flush raises `BlkDev` and leaves the
+dirty cluster in the handle for a retry. A forward write seek follows
+each link separately, preserving the yields in `DrvUnlock`.
 
 Buffered FAT32 reads and writes follow the selected FAT copy in
 `DskClus.UCPP::FAT32ClusNumNext`. The HolyC `FBlkWrite` entry follows

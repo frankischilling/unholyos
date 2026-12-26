@@ -590,8 +590,13 @@ Linux/make_tosz
   leaves a matching cluster alone, including a dirty buffer. A clean switch
   with reading disabled needs only the drive geometry. `Kernel/KUtils.asm`
   handles empty requests and cluster hits on the HolyC stack. The other
-  calls enter `DskCFile.UCPP` through the usual adapter. Positive transfers
-  retain the native bounds checks.
+  calls enter `DskCFile.UCPP` through the usual adapter.
+  [StreamBuffer.HC](../Linux/Fixtures/StreamBuffer.HC) checks 32 conditions
+  on each of two RAM drives. The test changes `FF_CONTIGUOUS` and the
+  byte count on open RedSea and FAT32 handles. It checks the block limit,
+  the bytes visible before and after a flush, both cursors and the first
+  allocation on an empty stream. It also retries a failed switch and
+  a failed close after restoring write access.
   [StreamOpenErrors.HC](../Linux/Fixtures/StreamOpenErrors.HC) checks
   missing directories, preallocation, update limits, replacement on a
   full disk and failed copies and moves on RedSea and FAT32. It also

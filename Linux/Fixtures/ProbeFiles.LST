@@ -11,6 +11,7 @@ RamDiskResetNative
 Fat32RAM
 StreamOpenErrors
 StreamOpenNative
+StreamBuffer
 WholeFileFull
 RawSectorState
 RAMWriteRetry
