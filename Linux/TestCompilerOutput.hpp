@@ -1765,8 +1765,7 @@ constexpr CTextProbe fat_sector_cache_probes[]{
      "MakeDir protect 3FFFFFF 3FFFFFF DONE\n",make_dir_protect_exceptions,true},
     // The original probe also tests whether raw writes replace working
     // sectors or refuse dirty ones. TempleOS leaves those bits clear.
-    {"fat-sector-native", "/FatSectorCacheNativeProbe.HC", "",
-     "FAT sector native ", "FAT sector native ", "FAT sector native 25\n", {}, true},
+    fat_sector_working_probe,
     {"fat-release-guard", "/Fat32FreeGuardProbe.HC", "", "FAT release guard ",
      "DONE", "FAT release guard F DONE\n", fat_release_errors, true}};
 

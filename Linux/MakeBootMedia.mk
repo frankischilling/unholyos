@@ -60,7 +60,7 @@ AGGREGATE_SCALAR_PROBE := Linux/Fixtures/AggregateScalarProbe.HC
 FRAME_PTR_TEST_ISO := $(BUILD)/frame-ptr-test.iso
 PROCESSOR_TEST_ISO := $(BUILD)/processor-services-test.iso
 DRIVE_INIT_ISO := $(BUILD)/drive-init-test.iso
-DRIVE_INIT_PROBES := $(addprefix Linux/Fixtures/,DriveInitProbe.HC ISOInitProbe.HC FormatEntryProbe.HC)
+DRIVE_INIT_PROBES := $(addprefix Linux/Fixtures/,DriveInitProbe.HC AtaSectorState.HC ISOInitProbe.HC FormatEntryProbe.HC)
 DRIVE_INIT_PROBES += Linux/Fixtures/DVDReaderProbe.HC Linux/Fixtures/DriveTableProbe.HC
 $(DRIVE_INIT_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) $(DRIVE_INIT_PROBES) $(COMPILER_RESOURCE) $(COMPILER_MODULE)
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) --dir Home $(addprefix --file ,$(DRIVE_INIT_PROBES))

@@ -5482,8 +5482,10 @@ PIO and controller locking. The raw read counts
 transferred sectors, and the raw write leaves `blkdev.write_cnt` to
 the higher-level writer, as in `DskATA.HC`. A successful raw write leaves
 existing `BlkRead` cache entries visible until the caller invalidates
-them. The native FAT metadata cache follows raw writes to keep the
-allocation state consistent. The adapters raise
+them. Both `ATAWriteBlks` and `ATAWBlks` leave the selected FAT sector,
+pending edits and FSInfo in memory alone. The native driver still
+checks other devices that alias the same backing store and protects
+mounted image files. The adapters raise
 `'BlkDev'` on rejected transfers and preserve the native write policy.
 
 `Adam/ABlkDev/Mount.UCPP` follows `Mount.HC::Mount2` and `Mount`.

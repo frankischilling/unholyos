@@ -31,6 +31,7 @@ Fat32RunRetryProbe
 DirRawProbe
 DirCopyProbe
 DriveInitProbe
+AtaSectorState
 ISOInitProbe
 FormatEntryProbe
 DVDReaderProbe

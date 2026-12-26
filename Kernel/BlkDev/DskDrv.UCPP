@@ -216,13 +216,14 @@ static void DrvFATOverlay(void *sector,uint64_t blk,const uint8_t *buf,
 }
 
 bool DrvFATWriteAllowedImage(CBlkDev *bd,uint64_t pos,size_t bytes,
-                             const CDrv *origin)
+                             const CDrv *origin,bool raw_ata)
 {
   if (!bytes || !blkdev.drvs) return true;
   if (!bd) return false;
   for (size_t i=0;i<DRVS_NUM;i++) {
     auto &dv=blkdev.drvs[i];
-    if (&dv==origin || dv.dv_signature!=DRV_SIGNATURE_VAL || !dv.bd ||
+    if (&dv==origin || (raw_ata && dv.bd==bd) ||
+        dv.dv_signature!=DRV_SIGNATURE_VAL || !dv.bd ||
         !BlkDevSameBacking(*dv.bd,*bd) ||
         !dv.cur_fat_blk || !(dv.fat_blk_dirty&1))
       continue;
@@ -235,12 +236,13 @@ bool DrvFATWriteAllowedImage(CBlkDev *bd,uint64_t pos,size_t bytes,
   return true;
 }
 
-bool DrvFATWriteAllowed(CBlkDev *bd,uint64_t pos,size_t bytes,const CDrv *origin)
+bool DrvFATWriteAllowed(CBlkDev *bd,uint64_t pos,size_t bytes,const CDrv *origin,
+                        bool raw_ata)
 {
   return (!bytes || (!BlkDevImageBacking(bd) && bd &&
           ((bd->type!=BDT_ISO_FILE_READ && bd->type!=BDT_ISO_FILE_WRITE) ||
            BlkDevImageCanWrite(bd)))) &&
-         DrvFATWriteAllowedImage(bd,pos,bytes,origin);
+         DrvFATWriteAllowedImage(bd,pos,bytes,origin,raw_ata);
 }
 
 void DrvFATWriteThrough(CBlkDev *bd,const uint8_t *buf,uint64_t pos,

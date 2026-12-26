@@ -6275,6 +6275,25 @@ ISO hashes to `3c68ca395d0b64f779f1ffa330e2685798b17862e3c36ae4e349537fd676b40b`
 See [Source layout](SourceLayout.md) for the remaining cache,
 locking and device lifecycle differences.
 
+## Direct IDE writes
+
+The [Workstation FAT comparison](VMware.md#compare-direct-ide-writes)
+runs five HolyC files against separate copies of the same test disk.
+`AtaSectorState.HC` checks the raw device, the block cache, a pending
+FAT edit and the FSInfo hint independently. `ATAWriteBlks` leaves the
+write count unchanged. `ATAWBlks` adds one for the single block written.
+After `FatSectorCacheNativeProbe.HC`, the on-disk allocation hint is
+4096 and the drive still has 18. `FatSectorRestore.HC` verifies the
+entire sector before restoring it, then reads it back through ATA.
+
+```text
+Drive init F F DONE
+ATA sectors FFFF DONE
+FAT32 FSInfo 7 DONE
+FAT sector native 25
+Restore FSInfo 7 DONE
+```
+
 ## Persistent FAT and RedSea bitmap sectors
 
 `FatSectorCacheProbe.HC` runs unchanged on native GCC, native Clang
