@@ -10723,7 +10723,12 @@ the original DVD and UnholyOS. The tour test holds the keys for
 Space, it checks that `TourPutTask` has focus and its document has
 selected the button. The text can appear one refresh earlier.
 [ACQueueProbe.HC](../Linux/Fixtures/ACQueueProbe.HC) checks both
-orders by posting a key-down alone and a down-up pair.
+orders by posting a key-down alone and a down-up pair. It runs in a
+separate task so that terminal events cannot enter the filter's queue.
+With only a key-down, the filter waits for the reader to collect the
+three letters before posting `!`. A deadline lets a failed test exit.
+With both events, it keeps the original 500 ms delay. The test requires
+`Ins!` and `!Ins` respectively and reports the actual strings on failure.
 
 The regular UnholyOS DVD and HDD image use the paired
 `ACWords.DATA.Z` and `ACDefs.DATA.Z` archives from the pinned TempleOS DVD.
