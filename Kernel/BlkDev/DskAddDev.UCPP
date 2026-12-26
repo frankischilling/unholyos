@@ -12,27 +12,6 @@ CBlkDevTableState *blkdev_tables;
 uint64_t mount_flags;
 extern "C" const uint8_t SYS_KERNEL_END[];
 
-uint8_t *BlkDevOwnedRAM(const CBlkDev *bd)
-{
-  auto *table=BlkDevTableState(blkdev);
-  if (!table) return nullptr;
-  for (size_t i=0;i<BLKDEVS_NUM;i++)
-    if (bd==&blkdev.blkdevs[i]) return table->ram_owned[i];
-  return nullptr;
-}
-
-void BlkDevReleaseRAM(CBlkDev &bd,uint8_t *keep_ram)
-{
-  auto *table=BlkDevTableState(blkdev);
-  if (!table) return;
-  for (size_t i=0;i<BLKDEVS_NUM;i++)
-    if (&bd==&blkdev.blkdevs[i]) {
-      if (table->ram_owned[i]!=keep_ram) Free(table->ram_owned[i]);
-      table->ram_owned[i]=nullptr;
-      return;
-    }
-}
-
 extern "C" void BlkDevLockFwdingSetCpp(CBlkDev *bd)
 {
   if (bd->type==BDT_ISO_FILE_READ || bd->type==BDT_ISO_FILE_WRITE) {
@@ -662,8 +641,8 @@ extern "C" int64_t BlkDevAddCpp(CBlkDev *bd, int64_t prt_num, uint8_t whole_drv,
 
   CBlkDev device;
   MemCpy(&device, bd, sizeof(device));
-  bool owned = !device.RAM_dsk;
-  if (owned) {
+  const bool allocated=!device.RAM_dsk;
+  if (allocated) {
     device.RAM_dsk =
         MAlloc((size_t(device.max_blk) + 1) * BLK_SIZE, adam_task->data_heap);
     if (!device.RAM_dsk)
@@ -686,7 +665,7 @@ extern "C" int64_t BlkDevAddCpp(CBlkDev *bd, int64_t prt_num, uint8_t whole_drv,
   if (!(RedSeaInit(drive) || RedSeaFormatRAM(drive, root_blocks)) ||
       !DrvFATCacheInit(drive)) {
     DrvFATCacheDrop(drive);
-    if (owned)
+    if (allocated)
       Free(device.RAM_dsk);
     return 0;
   }
@@ -695,13 +674,12 @@ extern "C" int64_t BlkDevAddCpp(CBlkDev *bd, int64_t prt_num, uint8_t whole_drv,
     CMemLock lock(disk_lock_flags);
     if (!DrvDeleteReady(&target) || (old && !BlkDevDeleteReady(old))) {
       DrvFATCacheDrop(drive);
-      if (owned) Free(device.RAM_dsk);
+      if (allocated) Free(device.RAM_dsk);
       return 0;
     }
-    if (old) {
-      owned |= BlkDevOwnedRAM(old)==device.RAM_dsk;
-      BlkDevDelete(*old,device.RAM_dsk);
-    } else
+    if (old)
+      BlkDevDelete(*old);
+    else
       DrvDelete(target);
     if (adam_task && adam_task->hash_table)
       ResidentDriveClear(letter);
@@ -709,8 +687,6 @@ extern "C" int64_t BlkDevAddCpp(CBlkDev *bd, int64_t prt_num, uint8_t whole_drv,
     MemCpy(bd, &device, sizeof(device));
     drive.bd = bd;
     MemCpy(&target, &drive, sizeof(target));
-    if (auto *table=BlkDevTableState(blkdev))
-      table->ram_owned[slot]=owned?device.RAM_dsk:nullptr;
   }
   return 1;
 }

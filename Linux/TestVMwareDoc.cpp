@@ -9,6 +9,19 @@ static std::string Startup()
   start+="\n#include \"/Adam/Opt/Utils/LinkChk\"\n";
   start+=Source("DocLoadStateProbe.HC");
   start+="\n"+Source("FileErrorStateProbe.HC");
+  start+="\n"+Source("RamDiskLifetime.HC");
+  // The stock DVD omits this optional utility. Compile Terry A. Davis's
+  // original source before exercising the same calls on both systems.
+  start+="\n"+Source("DocLinkSources/Adam/Opt/Utils/FileBMP.HC");
+  start+="\n"+Source("MediaReadErrors.HC");
+  // Keep the original definitions and call sequence. The fixture selects
+  // a scratch RAM drive before calling the native ACDictGen entry point.
+  auto dictionary=Source("ACDictGen.HC");
+  constexpr std::string_view cd="Cd(__DIR__);";
+  auto at=dictionary.rfind(cd);
+  Check(at!=dictionary.npos,"Missing dictionary generator startup");
+  dictionary.replace(at,cd.size(),"U0 ACDictGen() {");
+  start+="\n"+dictionary+"\n}\n"+Source("DictionaryErrors.HC");
   start+="\nProbeSerial(DocSave(DocPut));\nwhile (TRUE) Sleep(100);\n";
   return start;
 }
@@ -21,7 +34,9 @@ static void CheckResults(const fs::path &path)
   struct CResult { std::string_view prefix,expected; };
   constexpr CResult results[]{
       {"Directory path errors ","FF DONE"},{"Empty document macros ","1FF DONE"},
-      {"Doc load state ","3F DONE"},{"File error state ","3FF DONE"}};
+      {"Doc load state ","3F DONE"},{"File error state ","3FF DONE"},
+      {"RAM disk lifetime ","F DONE"},{"Media read errors ","FFFF DONE"},
+      {"Dictionary errors ","7 DONE"}};
   size_t next=0;
   while (std::getline(input,line)) {
     if (line.ends_with('\r'))

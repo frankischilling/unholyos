@@ -682,6 +682,32 @@ export FMRightClickHC FMRightClick
 export FMFinalScrnUpdateHC FMFinalScrnUpdate
 export fm_ms_str fm_ms_str
 export fp_old_final_scrn_update fp_old_final_scrn_update
+export ChkDskConfirmHC ChkDskConfirm
+export RedSeaChkDskLstHC RedSeaChkDskLst
+export RedSeaChkDskHC RedSeaChkDsk
+export FAT32ChkDskLstHC FAT32ChkDskLst
+export FAT32ChkDskHC FAT32ChkDsk
+export DskChkHC DskChk
+export RedSeaDrvViewHC RedSeaDrvView
+export FAT32DrvViewHC FAT32DrvView
+export DrvViewHC DrvView
+export DskViewHC DskView
+export RedSeaUnusedDrvSpaceHC RedSeaUnusedDrvSpace
+export FAT32UnusedDrvSpaceHC FAT32UnusedDrvSpace
+export DrvUnusedHC DrvUnused
+export ACDictGenHC ACDictGen
+export BMP4ToHC BMP4To
+export BMPRLE4ToHC BMPRLE4To
+export BMP24ToHC BMP24To
+export BMPWriteHC BMPWrite
+export BMPPaletteNewHC BMPPaletteNew
+export ms_paint_palette ms_paint_palette
+export BMP24ColorHC BMP24Color
+export BMPReadHC BMPRead
+export DocBMPHC DocBMP
+export DocPhotoHC DocPhoto
+export BMPScrnCaptureHC BMPScrnCapture
+export GR2BMPLstHC GR2BMPLst
 export FileMgrHC FileMgr
 export DVDImageReadHC DVDImageRead
 export DVDImageWriteTaskHC DVDImageWriteTask
@@ -796,7 +822,42 @@ import native DocSizeCpp __unholyos_sysv.DocSizeCpp
 import native CallExtStr0 __unholyos_sysv.CallExtStr0
 import native DCSizeCpp __unholyos_sysv.DCSizeCpp
 import native DocBorderCpp __unholyos_sysv.DocBorderCpp
-import native DrvUnusedCpp __unholyos_sysv.DrvUnusedCpp
+import native BlkReadCpp __unholyos_sysv.BlkReadCpp
+import native CAllocCpp __unholyos_sysv.CAllocCpp
+import native DC2SpriteCpp __unholyos_sysv.DC2SpriteCpp
+import native DCAliasCpp __unholyos_sysv.DCAliasCpp
+import native DCDelCpp __unholyos_sysv.DCDelCpp
+import native DCFillCpp __unholyos_sysv.DCFillCpp
+import native DCNewCpp __unholyos_sysv.DCNewCpp
+import native DCScrnCaptureCpp __unholyos_sysv.DCScrnCaptureCpp
+import native DelCpp __unholyos_sysv.DelCpp
+import native DocClearCpp __unholyos_sysv.DocClearCpp
+import native DocCursorCpp __unholyos_sysv.DocCursorCpp
+import native DocSpriteCpp __unholyos_sysv.DocSpriteCpp
+import native Drv2LetCpp __unholyos_sysv.Drv2LetCpp
+import native DrvCpp __unholyos_sysv.DrvCpp
+import native DrvTextAttrGetCpp __unholyos_sysv.DrvTextAttrGetCpp
+import native F64CosBits __unholyos_sysv.F64CosBits
+import native F64SinBits __unholyos_sysv.F64SinBits
+import native GRReadCheckedCpp __unholyos_sysv.GRReadCheckedCpp
+import native GetCharCpp __unholyos_sysv.GetCharCpp
+import native GrBlotCpp __unholyos_sysv.GrBlotCpp
+import native GrCircleCpp __unholyos_sysv.GrCircleCpp
+import native GrFloodFillCpp __unholyos_sysv.GrFloodFillCpp
+import native GrLineCpp __unholyos_sysv.GrLineCpp
+import native GrPaletteGetCpp __unholyos_sysv.GrPaletteGetCpp
+import native GrPlotCpp __unholyos_sysv.GrPlotCpp
+import native GrPrintCpp __unholyos_sysv.GrPrintCpp
+import native Let2BlkDevCpp __unholyos_sysv.Let2BlkDevCpp
+import native RedSeaFreeClusCpp __unholyos_sysv.RedSeaFreeClusCpp
+import native ToUpperCpp __unholyos_sysv.ToUpperCpp
+import native YorNCpp __unholyos_sysv.YorNCpp
+import native _Z12DirFilesSortRP9CDirEntryb __unholyos_sysv.DirFilesSort
+import native _Z12DrvLockOwnerP4CDrv __unholyos_sysv.DrvLockOwner
+import native _Z14DrvUnlockOwnerP4CDrv __unholyos_sysv.DrvUnlockOwner
+import native _Z15FAT32FreeOrphanR4CDrvjj __unholyos_sysv.FAT32FreeOrphan
+import native _Z16FileWriteCheckedPKcPKhmmmRm __unholyos_sysv.FileWriteChecked
+import native _Z16FilesFindReadDirR4CDrvPKcS2_mP9CDirEntryRS4_RmPm __unholyos_sysv.FilesFindReadDir
 import native CallHolyC2Checked __unholyos_sysv.CallHolyC2Checked
 import native CallHolyC3Checked __unholyos_sysv.CallHolyC3Checked
 import native CallHolyC4 __unholyos_sysv.CallHolyC4
@@ -1064,6 +1125,7 @@ import holyc FilesFindHC FilesFind
 import holyc DirTreeDelHC DirTreeDel
 import holyc DocTopHC DocTop
 import holyc DocReadHC DocRead
+import holyc DocWriteHC DocWrite
 import holyc DocPutHC DocPut
 import holyc DocDisplayHC DocDisplay
 import holyc Cd2DirEntryHC Cd2DirEntry

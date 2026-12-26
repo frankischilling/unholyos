@@ -14,7 +14,6 @@
 #include "../Adam/Opt/Boot/BootHDIns.UHPP"
 #include "../Adam/Opt/Boot/BootMHDIns.UHPP"
 #include "../Adam/Opt/Boot/DskISORedSea.UHPP"
-#include "../Adam/Opt/Utils/FileBMP.UHPP"
 #include "Compress.UHPP"
 #include "../Compiler/CompilerA.UHPP"
 #include "KExts.UHPP"
@@ -47,7 +46,6 @@ void SET_FS_BASE(),SET_GS_BASE(),TASK_CONTEXT_SAVE();
 void INT_WAKE(),IRQ_TIMER(),INT_FAULT(),IntNop(),IntDivZero(),IntMPCrash(),IRQKbd(),IRQMsHard();
 void _TEST_EXCEPT(),_TAKE_EXCEPT(),_SAVE_EXCEPT_REGS();
 extern uint8_t SYS_RAM_REBOOT[], SYS_RAM_REBOOT_END[];
-void ACDictGenHC();
 int64_t GetI64Cpp(const char *msg, int64_t dft, int64_t lo, int64_t hi);
 void RegOneTimePopUpCpp(int64_t flag_num, const char *msg);
 uint64_t F64PowerBits(uint64_t base, uint64_t exponent);
@@ -59,7 +57,8 @@ void _D3_ADD_EQU(),_D3_SUB_EQU(),_D3_MUL_EQU(),_D3_DIV_EQU(),_D3_UNIT();
 void _LOG10(),_LOG2(),_LN(),_FLDCW(),_FSTCW(),_FSTSW(),_FCLEX();
 uint64_t I64MulF64Bits(int64_t value, uint64_t scale);
 int64_t DCSizeCpp(CDC *dc);
-int64_t DrvUnusedCpp(uint8_t drv_let);
+int64_t ToUpperCpp(uint8_t ch);
+uint64_t YorNCpp();
 uint64_t D3NormBits(const COdeF64 *p);
 uint64_t D3NormSqrBits(const COdeF64 *p);
 COdeF64 *D3SubCpp(COdeF64 *diff, const COdeF64 *a, const COdeF64 *b);
@@ -206,10 +205,6 @@ void FSizeHC(), FOpenHC(), FCloseHC(), FSetClusHC(), FBlkReadHC(), FBlkWriteHC()
 void FileAttrHC(), CopySingleZHC(), CopySingleHC();
 void DelHC(),CopyHC(),MoveHC(),CopyTree2HC(),CopyTreeHC(),DelTreeDirsHC(),DelTreeFilesHC();
 void DelTreeHC(),TouchFileHC(),TouchHC(),DirMkHC(),ScanFlagsHC();
-void ChkDskConfirmHC(),RedSeaChkDskLstHC(),RedSeaChkDskHC();
-void FAT32ChkDskLstHC(),FAT32ChkDskHC(),DskChkHC();
-void RedSeaDrvViewHC(),FAT32DrvViewHC(),DrvViewHC(),DskViewHC();
-void RedSeaUnusedDrvSpaceHC(),FAT32UnusedDrvSpaceHC(),DrvUnusedHC();
 void DskPrtHC();
 void EFIStretchHC(),EFIDimHC(),MacInfoHC(),WebCamPreviewHC();
 void ISightPreviewHC(),WebCamStartHC(),WebCamReadHC(),WebCamStopHC();
@@ -480,9 +475,6 @@ void MusicSetNoteLenHC(), Note2OnaHC(), Ona2NoteHC(), Ona2OctaveHC();
 void SinPhaseContHC(), SndWaveCtrlNewHC(), SndWaveCtrlDelHC(), SndWaveAddBufHC();
 void SndFileCreateHC();
 void LowPass1HC();
-void BMP4ToHC(),BMPRLE4ToHC(),BMP24ToHC(),BMPWriteHC(),BMPReadHC();
-void BMPPaletteNewHC(),BMP24ColorHC();
-void DocBMPHC(),BMPScrnCaptureHC(),GR2BMPLstHC(),DocPhotoHC();
 void NoiseHC(), SweepHC();
 void PlayHC(), MusicSettingsRstHC();
 }
@@ -506,20 +498,46 @@ static_assert(sizeof(CKernelExport)==16 && offsetof(CKernelExport,value)==8);
 ;
 #undef KERNEL_EXPORT
 
-consteval const char *KernelExportName(const char *pool,const char *name)
+// Resolve the offsets once at build time. The table stays out of the ELF
+// image and the TOSB export records retain their original order.
+template<size_t N>
+struct CKernelExportNames
 {
-  while (*pool) {
-    size_t i=0;
-    while (pool[i] && pool[i]==name[i]) i++;
-    if (!pool[i] && !name[i])
-      return pool;
-    while (*pool++) {}
+  const char *slot[N]{};
+
+  static consteval size_t Hash(const char *name)
+  {
+    size_t hash=0;
+    while (*name)
+      hash=hash*31+uint8_t(*name++);
+    return hash%N;
   }
-  __builtin_unreachable();
-}
+
+  consteval CKernelExportNames(const char (&pool)[N])
+  {
+    for (const char *ptr=pool;*ptr;) {
+      size_t i=Hash(ptr);
+      while (slot[i])
+        i=(i+1)%N;
+      slot[i]=ptr;
+      while (*ptr++) {}
+    }
+  }
+
+  consteval const char *Find(const char *name) const
+  {
+    for (size_t i=Hash(name);slot[i];i=(i+1)%N)
+      if (!__builtin_strcmp(slot[i],name))
+        return slot[i];
+    __builtin_unreachable();
+  }
+};
+
+static constexpr CKernelExportNames kernel_names(export_names);
+static constexpr CKernelExportNames native_names(native_export_names);
 
 // The linker keeps these descriptions for MakeBIN and the native source map.
-#define KERNEL_EXPORT(name,value) {KernelExportName(export_names,name),value},
+#define KERNEL_EXPORT(name,value) {kernel_names.Find(name),value},
 [[gnu::used,gnu::section(".kernel_exports")]]
 static const CKernelExport exports[] asm("kernel_exports") {
 #include "KLoadExports.inc"
@@ -527,7 +545,7 @@ static const CKernelExport exports[] asm("kernel_exports") {
 #undef KERNEL_EXPORT
 
 // System V entries used by host-built C++ modules.
-#define KERNEL_EXPORT(name,value) {KernelExportName(native_export_names,name),value},
+#define KERNEL_EXPORT(name,value) {native_names.Find(name),value},
 [[gnu::used,gnu::section(".kernel_exports")]]
 static const CKernelExport native_exports[] asm("kernel_native_exports") {
 #include "KLoadNativeExports.inc"

@@ -4,6 +4,8 @@ DirectoryServicesProbe
 DirectoryPathErrorProbe
 DocLoadStateProbe
 FileErrorStateProbe
+RamDiskLifetime
+DictionaryErrors
 FileUtilitiesProbe
 FileReportsProbe
 LocalInitProbe
@@ -25,6 +27,7 @@ DocUtilsProbe
 StrUtilsProbe
 TouchProbe
 FileBMPProbe
+MediaReadErrors
 MediaDefaults
 PhotoDefaults
 ScaleIndentAllocationProbe

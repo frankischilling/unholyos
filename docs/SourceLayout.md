@@ -508,9 +508,8 @@ Variadic wrappers still leave argument cleanup to the caller.
 to `Kernel/KDbg.asm`, `Kernel/KeyDev.asm`, `Kernel/KTask.asm`,
 `Kernel/Job.asm`, `Kernel/MultiProc.asm` and the keyboard, mouse and
 message adapters in `Kernel/SerialDev/`. The kernel also shares these
-frames across `Adam/ABlkDev/ADskA.asm` and `ADskB.asm`, the disk installers
-in `Adam/Opt/Boot/BootHDIns.asm` and `BootMHDIns.asm`, and the bitmap tools
-in `Adam/Opt/Utils/FileBMP.asm`. The kernel entries in
+frames across `Adam/ABlkDev/ADskA.asm`, `ADskB.asm` and the disk installers
+in `Adam/Opt/Boot/BootHDIns.asm` and `BootMHDIns.asm`. The kernel entries in
 `PCIBIOS.asm`, `Win.asm`, `WinMgr.asm`, `DocNew.asm`, `DocFile.asm`,
 `DocForm.asm` and `DocPopUp.asm` use the same frame helpers. This removes
 four local return tables. `DrawMs`, `WinFinalUpdate` and `WinMsUpdate`
@@ -5899,6 +5898,10 @@ the directory reports and their source links.
 `Adam/ABlkDev/DskChk.UCPP` follows `DskChk.HC` for disk allocation checks,
 free-space queries, the drive allocation map, and the partition chart.
 `DskChk.asm` supplies the HolyC stack frames for all 13 functions.
+Like `FileMgr`, the checker loads with `Compiler.BIN`. The bitmap tools
+in `Adam/Opt/Utils/FileBMP` and the standalone dictionary generator
+load there too. Their adapters use inline frames so the BIOS kernel
+can stay below the DVD loader at `0x96600`.
 The nine private names remain visible to the current task. The compiler
 records point to the installed `Adam/ABlkDev/DskChk.HC`. The native index
 uses the `Cpp` and `HC` suffixes for the C++ functions and assembly adapters.
@@ -7958,13 +7961,16 @@ previous enabled state. Disabled drives retain their geometry and raw
 block access. The enabled state survives device reinitialization.
 `DrvDel`, `DrvBlkDevDel` and `BlkDevDel` invalidate cached blocks and
 resident files, release drive metadata, and clear the reference-sized
-records. Drive aliases are restored to their canonical slots. RAM
-replacement uses the same teardown path and tracks the actual owned
-allocation separately from caller-provided memory.
+records. Drive aliases are restored to their canonical slots.
+
+As in `Kernel/BlkDev/DskBlkDev.HC`, `BlkDevDel` leaves a RAM disk's
+buffer allocated. Save `bd->RAM_dsk` and `bd->max_blk` before detaching
+to remount the same volume. Free the buffer after the last detach if
+you no longer need the disk. A failed `BlkDevAdd` releases any buffer
+it allocated before publishing the drive.
 
 Deletion refuses locked or dirty drives and devices with forwarding
-or backing-file dependents. Native-owned RAM is freed; caller-owned
-RAM is retained. Disabling a drive with pending allocation-sector
+or backing-file dependents. Disabling a drive with pending allocation-sector
 writes is also rejected. These guards deliberately differ from the
 reference's less restricted deletion and enable operations. Ordinary
 open `CFile` handles and task current-directory references are not
@@ -10658,7 +10664,9 @@ can use `DICTIONARY.DD` on a writable drive. The original script changes to
 its own source directory first. Both stages retain the original tag lists,
 case-insensitive duplicate handling, definition markers and little-endian
 16 KiB block indexes. The port bounds each parsed entry before writing it.
-It reports a failed output write before printing that file's size.
+`ACDPreprocess` uses `DocRead` and `DocWrite`. Both stages pass file
+exceptions back to the caller. The generator prints each file size
+only after the write succeeds.
 The compiler exposes `CDoc.head`, `CDocEntryBase` queue fields, `LstMatch`
 with its default flags, and `QSortI64` with its HolyC callback signature.
 The DolDoc records expose the original cursor-offset aliases, link

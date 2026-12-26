@@ -240,16 +240,19 @@ static bool BMPRLE4Read(CDC *dc, const uint8_t *ptr, const uint8_t *end,
 }
 
 static CDC *BMPRead(const char *filename, bool dither_probability,
-                    bool use_ms_paint_palette, const CGrVideoVGA *photo_palette)
+                    bool use_ms_paint_palette, bool photo)
 {
   size_t size;
-  auto *buf = FileReadCpp(filename, &size, nullptr);
+  uint64_t error;
+  auto *buf = FileReadCheckedCpp(filename,&size,nullptr,error);
+  if (error)
+    RaiseHolyC(error);
   if (!buf)
     return nullptr;
   const auto *bmp = reinterpret_cast<const CFileBMP *>(buf);
   const int64_t height = size >= BMP_HEADER_SIZE ? int32_t(bmp->height) : 0;
   // Only DocPhoto reads top-down captures from the older photo booth.
-  const bool top_down = photo_palette && height < 0;
+  const bool top_down = photo && height < 0;
   const auto rows = top_down ? -height : height;
   if (rows <= 0 || rows >= INT32_MAX || !bmp->width || bmp->width >= INT32_MAX ||
       bmp->data_offset > size || (top_down && bmp->compression != 0)) {
@@ -297,6 +300,17 @@ static CDC *BMPRead(const char *filename, bool dither_probability,
     if (!use_ms_paint_palette)
       Free(map);
   } else if (res) {
+    CGrVideoVGA *photo_palette=nullptr;
+    if (photo) {
+      photo_palette=reinterpret_cast<CGrVideoVGA *>(CAllocCpp(sizeof(CGrVideoVGA),nullptr));
+      if (!photo_palette) {
+        DCDelCpp(res);
+        Free(buf);
+        PutS("No memory to display the photo.\n");
+        return nullptr;
+      }
+      photo_palette->Init();
+    }
     for (size_t row = 0; row < h; row++, ptr += stride) {
       const auto y = top_down ? row : h - 1 - row;
       auto *dst = res->body + y * res->width_internal;
@@ -308,6 +322,7 @@ static CDC *BMPRead(const char *filename, bool dither_probability,
           dst[j] = BMP24Color(ptr + j * step, dither_probability);
       }
     }
+    Free(photo_palette);
     const auto last_row = top_down ? h - 1 : 0;
     res->color.c0.color = res->body[last_row * res->width_internal + w - 1];
   }
@@ -320,7 +335,7 @@ static CDC *BMPRead(const char *filename, bool dither_probability,
 extern "C" CDC *BMPReadCpp(const char *filename, uint8_t dither_probability,
                            uint8_t use_ms_paint_palette)
 {
-  return BMPRead(filename, dither_probability, use_ms_paint_palette, nullptr);
+  return BMPRead(filename,dither_probability,use_ms_paint_palette,false);
 }
 
 static void DocBMPDisplay(CDoc *doc, CDC *dc)
@@ -343,15 +358,7 @@ extern "C" void DocBMPCpp(CDoc *doc, const char *filename,
 
 extern "C" void DocPhotoCpp(CDoc *doc, const char *filename)
 {
-  auto *palette = reinterpret_cast<CGrVideoVGA *>(CAllocCpp(sizeof(CGrVideoVGA), nullptr));
-  if (!palette) {
-    PutS("No memory to display the photo.\n");
-    return;
-  }
-  palette->Init();
-  auto *dc = BMPRead(filename, false, false, palette);
-  Free(palette);
-  DocBMPDisplay(doc, dc);
+  DocBMPDisplay(doc,BMPRead(filename,false,false,true));
 }
 
 extern "C" int64_t BMPScrnCaptureCpp(const char *filename, int64_t bits,
@@ -388,7 +395,7 @@ extern "C" int64_t GR2BMPLstCpp(const char *files_find_mask,
   uint64_t error=0;
   bool done = false;
   for (auto *tmpde = tmpde1; tmpde; tmpde = tmpde->next) {
-    auto *dc = GRReadCpp(tmpde->full_name, nullptr);
+    auto *dc=GRReadCheckedCpp(tmpde->full_name,nullptr,error);
     if (!dc)
       break;
     GrBlotCpp(base, dc->x0, dc->y0, dc);

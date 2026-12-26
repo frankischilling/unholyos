@@ -68,6 +68,7 @@ test-vmware-snd: $(BUILD)/Linux/TestVMwareSnd
 	$< compare "$(VMWARE_DIR)/TempleOS-Snd/serial.log" "$(VMWARE_DIR)/UnholyOS-Snd/serial.log"
 
 VMWARE_DOC_PROBES := DirectoryPathErrorProbe DocEmptyMacroProbe DocLoadStateProbe FileErrorStateProbe
+VMWARE_DOC_PROBES += RamDiskLifetime MediaReadErrors DictionaryErrors
 VMWARE_DOC_FILES := $(addsuffix .HC,$(addprefix Linux/Fixtures/,$(VMWARE_DOC_PROBES)))
 
 $(BUILD)/Linux/TestVMwareDoc: Linux/TestVMwareDoc.cpp Linux/BootMedia.hpp Linux/VMwareProbe.hpp

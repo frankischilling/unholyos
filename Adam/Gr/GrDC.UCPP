@@ -567,14 +567,24 @@ extern "C" int64_t GRWriteCpp(const char *filename, CDC *dc, int64_t dcsf_flags)
   return size;
 }
 
-extern "C" CDC *GRReadCpp(const char *filename, CTask *task)
+extern "C" CDC *GRReadCheckedCpp(const char *filename,CTask *task,uint64_t &error)
 {
   size_t size;
-  auto *st = ExtDftCpp(filename, "GR.Z");
-  auto *src = st ? FileReadCpp(st, &size, nullptr) : nullptr;
-  auto *dc = src ? DCLoad(src, size, nullptr, task) : nullptr;
-  Free(src);
+  auto *st=ExtDftCpp(filename,"GR.Z");
+  error=0;
+  auto *src=st ? FileReadCheckedCpp(st,&size,nullptr,error) : nullptr;
   Free(st);
+  auto *dc=src ? DCLoad(src,size,nullptr,task) : nullptr;
+  Free(src);
+  return dc;
+}
+
+extern "C" CDC *GRReadCpp(const char *filename, CTask *task)
+{
+  uint64_t error;
+  auto *dc=GRReadCheckedCpp(filename,task,error);
+  if (error)
+    RaiseHolyC(error);
   return dc;
 }
 

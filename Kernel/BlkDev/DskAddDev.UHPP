@@ -10,14 +10,13 @@ struct CFATCacheState
 
 enum class CISONameMode:uint8_t;
 
-// A HolyC caller can save and restore blkdev. Keep the native ownership
-// and cache data with the tables they describe, outside the guest records.
+// A HolyC caller can save and restore blkdev. Keep cache and ISO state
+// with the tables they describe, outside the guest records.
 struct CBlkDevTableState
 {
   CBlkDevTableState *next;
   CBlkDev *devices;
   CDrv *drives;
-  uint8_t *ram_owned[BLKDEVS_NUM];
   CFATCacheState fat_cache[DRVS_NUM];
   CISONameMode iso_names[DRVS_NUM];
 };

@@ -1,5 +1,4 @@
 %include "Kernel/KernelA.inc"
-HC_KERNEL_FRAMES EXTERN
 
 GLOBAL ChkDskConfirmHC,RedSeaChkDskLstHC,RedSeaChkDskHC
 GLOBAL FAT32ChkDskLstHC,FAT32ChkDskHC,DskChkHC
