@@ -97,20 +97,20 @@ bool MakeBoot()
 {
   // BootDVD, BootHD, BootMHD and BootMHD2 run DefinePrint when included.
   constexpr uint64_t top=BOOT_RAM_LIMIT-BOOT_STK_SIZE;
-  static constexpr struct {
-    const char *name;
-    uint64_t address;
-  } locations[]{
-    {"DD_BOOT_HIGH_LOC_DVD",BOOT_DVD_RELOC_BASE},
-    {"DD_BOOT_HIGH_LOC_DVD_END",BOOT_RAM_LIMIT-1},
-    {"DD_BOOT_HIGH_LOC_HD",top-BLK_SIZE},
-    {"DD_BOOT_HIGH_LOC_MHD",top-BLK_SIZE},
-    {"DD_BOOT_HIGH_LOC_MHD2",top-2*BLK_SIZE},
-  };
   char buf[9];
-  for (const auto &loc:locations)
-    if (!DefineLoadCpp(loc.name,StrPrintJoin(buf,"%08X",1,&loc.address),nullptr))
-      return false;
+  auto address=[&buf](uint64_t value) {
+    return StrPrintJoin(buf,"%08X",1,&value);
+  };
+  if (!DefineLoadCpp("DD_BOOT_HIGH_LOC_DVD",address(BOOT_DVD_RELOC_BASE),nullptr))
+    return false;
+  if (!DefineLoadCpp("DD_BOOT_HIGH_LOC_DVD_END",address(BOOT_RAM_LIMIT-1),nullptr))
+    return false;
+  if (!DefineLoadCpp("DD_BOOT_HIGH_LOC_HD",address(top-BLK_SIZE),nullptr))
+    return false;
+  if (!DefineLoadCpp("DD_BOOT_HIGH_LOC_MHD",address(top-BLK_SIZE),nullptr))
+    return false;
+  if (!DefineLoadCpp("DD_BOOT_HIGH_LOC_MHD2",address(top-2*BLK_SIZE),nullptr))
+    return false;
 
   // A Home override can include BootRAM.HC and define both labels itself.
   const CHomeExport exports[]{

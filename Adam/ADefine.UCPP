@@ -10,31 +10,41 @@ extern "C" bool LoadDocDefines()
   const auto days=F64DivBits(F64FromI64(int64_t(Now()-Str2DateCpp("8/1/2003"))),
                              F64FromI64(int64_t{1}<<32));
   const auto years=F64DivBits(days,__builtin_bit_cast(uint64_t,365.24225));
-  const struct {
-    const char *name,*format;
-    uint64_t value;
-  } defs[]{
-    {"DD_OS_NAME_VERSION","TempleOS V%0.2f",sys_os_version},
-    {"DD_TEMPLEOS_AGE","%0.1f",years},
-    {"DD_KERNEL","%08X",kernel},
-    {"DD_KERNEL_END","%08X",kernel+bfh->file_size-1},
-    {"DD_TEMPLEOS_LOC","80,849",0},
-    {"DD_MP_VECT","%08X",MP_VECT_ADDR},
-    {"DD_MP_VECT_END","%08X",MP_VECT_ADDR+
-        uintptr_t(COREAP_16BIT_INIT_END)-uintptr_t(COREAP_16BIT_INIT)-1},
-    {"DD_SYS_FIXED_AREA_BASE","%08X",SYS_FIXED_AREA},
-    {"DD_SYS_FIXED_AREA_END","%08X",SYS_FIXED_AREA+sizeof(CSysFixedArea)-1},
-    {"DD_MEM_HEAP_BASE","%08X",MEM_HEAP_BASE},
-    {"DD_MEM_HEAP_LIMIT","%08X",MEM_HEAP_LIMIT},
-    {"DD_MEM_MIN_MEG","%dMeg",MEM_MIN_MEG},
-    {"DD_UNCACHED_ALIAS","%010X",dev.uncached_alias},
-    {"DD_PHYSICAL_SPACE_END","%010X",MEM_PHYSICAL_SPACE-1},
-    {"DD_MAPPED_SPACE_END","%010X",MEM_MAPPED_SPACE-1},
-    {"DD_JIFFY_HZ","%dHz",JIFFY_FREQ},
-  };
   char buf[32];
-  for (const auto &def : defs)
-    if (!DefineLoadCpp(def.name,StrPrintJoin(buf,def.format,1,&def.value),nullptr))
-      return false;
-  return true;
+  auto print=[&buf](const char *format,uint64_t value) {
+    return StrPrintJoin(buf,format,1,&value);
+  };
+  if (!DefineLoadCpp("DD_OS_NAME_VERSION",print("TempleOS V%0.2f",sys_os_version),nullptr))
+    return false;
+  if (!DefineLoadCpp("DD_TEMPLEOS_AGE",print("%0.1f",years),nullptr))
+    return false;
+  if (!DefineLoadCpp("DD_KERNEL",print("%08X",kernel),nullptr))
+    return false;
+  if (!DefineLoadCpp("DD_KERNEL_END",print("%08X",kernel+bfh->file_size-1),nullptr))
+    return false;
+  if (!DefineLoadCpp("DD_TEMPLEOS_LOC","80,849",nullptr))
+    return false;
+  if (!DefineLoadCpp("DD_MP_VECT",print("%08X",MP_VECT_ADDR),nullptr))
+    return false;
+  if (!DefineLoadCpp("DD_MP_VECT_END",
+        print("%08X",MP_VECT_ADDR+uintptr_t(COREAP_16BIT_INIT_END)-
+                      uintptr_t(COREAP_16BIT_INIT)-1),nullptr))
+    return false;
+  if (!DefineLoadCpp("DD_SYS_FIXED_AREA_BASE",print("%08X",SYS_FIXED_AREA),nullptr))
+    return false;
+  if (!DefineLoadCpp("DD_SYS_FIXED_AREA_END",print("%08X",SYS_FIXED_AREA+sizeof(CSysFixedArea)-1),nullptr))
+    return false;
+  if (!DefineLoadCpp("DD_MEM_HEAP_BASE",print("%08X",MEM_HEAP_BASE),nullptr))
+    return false;
+  if (!DefineLoadCpp("DD_MEM_HEAP_LIMIT",print("%08X",MEM_HEAP_LIMIT),nullptr))
+    return false;
+  if (!DefineLoadCpp("DD_MEM_MIN_MEG",print("%dMeg",MEM_MIN_MEG),nullptr))
+    return false;
+  if (!DefineLoadCpp("DD_UNCACHED_ALIAS",print("%010X",dev.uncached_alias),nullptr))
+    return false;
+  if (!DefineLoadCpp("DD_PHYSICAL_SPACE_END",print("%010X",MEM_PHYSICAL_SPACE-1),nullptr))
+    return false;
+  if (!DefineLoadCpp("DD_MAPPED_SPACE_END",print("%010X",MEM_MAPPED_SPACE-1),nullptr))
+    return false;
+  return DefineLoadCpp("DD_JIFFY_HZ",print("%dHz",JIFFY_FREQ),nullptr)!=nullptr;
 }

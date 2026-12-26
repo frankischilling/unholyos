@@ -1985,7 +1985,7 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
     }
     if (mode=="--distro-hd-boot") {
       VerifyRegistryLinks(test);
-      VerifyDolDocHelp(test);
+      VerifyDolDocHelp(test,true);
     }
     vm.Quit();
     std::cout << (reference ? "TempleOS" : "UnholyOS") << " distribution "

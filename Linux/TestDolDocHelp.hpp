@@ -98,9 +98,35 @@ static void VerifyHelpFiles(CCharacterGraphicsTest &test)
   std::cout<<"Verified "<<names.size()<<" help registrations, documents and source links\n";
 }
 
-static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
+static void VerifySymbolDestinations(CCharacterGraphicsTest &test,bool hard_drive)
+{
+  test.vm.ResetDeadline(180s);
+  test.upload(fs::absolute("Linux/Fixtures/DocIndexProbe.HC"),true,true,true);
+  const auto screen=test.visible(test.wait([](const auto &cells) {
+    const auto text=CCharacterGraphicsTest::visible(cells);
+    auto pos=text.find("Index rows ");
+    if (pos==text.npos)
+      pos=text.find("Index check failed ");
+    return pos!=text.npos && text.find(" DONE",pos)!=text.npos;
+  },"Missing DolDoc symbol report",4800));
+  std::smatch m;
+  if (!std::regex_search(screen,m,std::regex(R"(Index rows (\d+) (\d+) (\d+) (\d+) DONE)")))
+    throw std::runtime_error("Invalid DolDoc symbol destination\n"+screen);
+  const auto total=std::stoul(m[1]),checked=std::stoul(m[2]);
+  const auto direct=std::stoul(m[3]),live=std::stoul(m[4]);
+  if (total<14000 || checked>total || checked!=direct+live ||
+      (hard_drive ? checked<100 : checked!=total || !live))
+    throw std::runtime_error("Incomplete DolDoc symbol scan\n"+screen);
+  std::cout<<"EdLinkCvt and DocLinkFile matched "<<direct<<" indexed and "
+           <<live<<" live destinations out of "<<total<<" symbols\n";
+  test.vm.ResetDeadline(90s);
+}
+
+static void VerifyDolDocHelp(CCharacterGraphicsTest &test,bool hard_drive=false)
 {
   test.cmd("WinMax;AutoComplete(0);");
+  if (!test.reference)
+    VerifySymbolDestinations(test,hard_drive);
   VerifyHelpFiles(test);
   test.upload(fs::absolute("Linux/Fixtures/DocHomeLinks.HC"),true,true,true);
   test.wait_text("Home link paths 8 DONE");

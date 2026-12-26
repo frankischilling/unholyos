@@ -11,6 +11,8 @@ inline void CCharacterGraphicsTest::RunNativeSourceMap()
   } else
     cmd(R"hc(ExeFile2("::/UnholyCPPMapProbe.HC");0;)hc");
   cmd(reference ? "NativeMapProbe(TRUE);0;" : "NativeMapProbe;0;");
+  if (!reference)
+    wait_text_at_column("Assembly labels 2",1,"Assembly name or instruction line changed");
   wait_text_at_column("Native boot maps F", 1, "Boot source map lookup failed");
   cmd("NativeMapOpen;0;");
   const auto source = reference ? "I64 Cmp(U8 *filename" : "CExeResult ExePutS(";

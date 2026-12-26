@@ -1,0 +1,91 @@
+// Adam/DolDoc/DocLink.HC follows the current task's live source link.
+// A user definition can shadow a document value even on the boot DVD.
+Bool IndexShadow()
+{
+  CHashDefineStr *orig=HashFind("DD_TEMPLEOS_LOC",Fs->hash_table,HTT_DEFINE_STR);
+  CHashDefineStr *def=DefineLoad("DD_TEMPLEOS_LOC","local");
+  CHashDefineStr *other=HashFind("ST_DOC_CMDS",Fs->hash_table,HTT_DEFINE_STR);
+  U8 *actual=NULL,*expected=NULL;
+  I64 line,want;
+  Bool ok=FALSE;
+  if (orig && other && other->src_link) {
+    Free(def->src_link);
+    def->src_link=StrNew(other->src_link);
+    if (EdLinkCvt(other->src_link,&expected,,&want,EDF_BAIL)==LK_FILE_LINE &&
+        EdLinkCvt("MN:DD_TEMPLEOS_LOC",&actual,,&line,EDF_BAIL)==LK_FILE_LINE &&
+        actual && expected && !StrCmp(actual,expected) && line==want)
+      ok=TRUE;
+  }
+  Free(actual);
+  Free(expected);
+  HashRemDel(def,Fs->hash_table);
+  return ok && HashFind("DD_TEMPLEOS_LOC",Fs->hash_table,HTT_DEFINE_STR)==orig;
+}
+
+I64 IndexDestination(U8 *name,U8 *target,CHashSrcSym *sym)
+{
+  U8 *link=MStrPrint("MN:%s",name),*path=MStrPrint("FL:::/%s",target);
+  U8 *file=NULL,*expected=NULL,*found;
+  I64 line=0,want=0,res=0;
+  if (EdLinkCvt(link,&file,,&line,EDF_BAIL)==LK_FILE_LINE && file && line>0 &&
+      *file==blkdev.boot_drv_let && FileFind(file)) {
+    found=DocLinkFile(link);
+    if (found && !StrCmp(file,found)) {
+      if (EdLinkCvt(path,&expected,,&want,EDF_BAIL)==LK_FILE_LINE &&
+          expected && !StrCmp(file,expected) && line==want)
+        res=1;
+      else if (sym && sym->src_link && FilesFindMatch(file,FILEMASK_AOT)) {
+        Free(expected);
+        expected=NULL;
+        if (EdLinkCvt(sym->src_link,&expected,,&want,EDF_BAIL)==LK_FILE_LINE &&
+            expected && !StrCmp(file,expected) && line==want)
+          res=2;
+      }
+    }
+    Free(found);
+  }
+  if (!res)
+    "Bad name %s %s\nOpened %s,%d\n",name,target,file,line;
+  Free(file);
+  Free(expected);
+  Free(link);
+  Free(path);
+  return res;
+}
+
+U0 DocIndexProbe()
+{
+  I64 size=0,total=0,checked=0,matched=0,live=0;
+  U8 *table=FileRead("::/Doc/Source/Symbols.TXT.Z",&size),*p=table,*tab,*end;
+  Bool writable=DrvIsWritable(blkdev.boot_drv_let)!=NULL;
+  CHashSrcSym *sym;
+  while (p && *p && checked-matched-live<5) {
+    tab=StrFirstOcc(p,"\t");
+    end=StrFirstOcc(p,"\n");
+    if (!tab || !end || tab<=p || tab+1>=end)
+      break;
+    *tab++=0;
+    *end++=0;
+    sym=HashFind(p,Fs->hash_table,HTG_SRC_SYM);
+    // A writable drive can change the archive between calls. Sample
+    // the table there and always check native definitions and labels.
+    if (!writable || !(total&127) || !StrNCmp(p,"DD_",3) || !StrNCmp(p,"ST_",3) ||
+        !StrNCmp(p,"INS_REG_",8) ||
+        sym && sym->type&HTT_EXPORT_SYS_SYM && StrMatch(".asm,",tab)) {
+      checked++;
+      switch (IndexDestination(p,tab,sym)) {
+        case 1: matched++; break;
+        case 2: live++; break;
+      }
+    }
+    total++;
+    p=end;
+  }
+  if (!table || p!=table+size || checked!=matched+live || !IndexShadow)
+    "Index check failed %d %d %d %d DONE\n",total,checked,matched,live;
+  else
+    "Index rows %d %d %d %d DONE\n",total,checked,matched,live;
+  Free(table);
+}
+
+DocIndexProbe;

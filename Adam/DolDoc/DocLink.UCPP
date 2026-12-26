@@ -200,7 +200,22 @@ static bool DocExportAdapter(const CHashSrcSym &sym)
 
 static char *DocManualSource(const char *name,const char *file,const CHash *entry)
 {
-  auto *link=doc_imports.DocLinkSymbol(name,file);
+  // A native DefineLoad return PC can land on the next call. Only use
+  // the indexed name when it points into the very same translation unit.
+  bool native_define=false;
+  if (entry && (entry->type&HTT_DEFINE_STR) && file &&
+      *file==blkdev.boot_drv_let && DocNativeSource(file)) {
+    const auto *src=reinterpret_cast<const CHashSrcSym *>(entry)->src_link;
+    native_define=src && !StrNCmpCpp(src,"AD:0x",5);
+  }
+  auto *link=doc_imports.DocLinkSymbol(name,native_define?nullptr:file);
+  if (native_define && link) {
+    const auto len=StrLen(file+1);
+    if (StrNCmpCpp(link+4,file+1,len) || link[4+len]!=',') {
+      Free(link);
+      return nullptr;
+    }
+  }
   // A live symbol with an empty or missing source still belongs to the
   // current task. An unrelated program on the DVD cannot supply its body.
   auto starts=[link](const auto &prefix) {
