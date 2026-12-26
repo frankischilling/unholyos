@@ -1974,13 +1974,16 @@ private:
                         !symbol[5] && !symbol[6] && !symbol[7] &&
                         image->exports.emplace(name, symbol[8]).second,
                     ("Invalid Adam assembler label " + name).c_str());
-            } else
-              Check(std::ranges::find(home_signatures,name,&CHomeSignature::Label)!=
-                        std::end(home_signatures) &&
+            } else {
+              String(symbol[3]);
+              Check(std::ranges::any_of(home_signatures,[&](const CHomeSignature &s) {
+                        return s.MatchesLabel(name,link);
+                      }) && !symbol[4] && !symbol[5] && !symbol[6] && !symbol[7] &&
                       uint32_t(symbol[2]) == (HTT_EXPORT_SYS_SYM | HTF_IMM) &&
                       Contains(compiler_payload,symbol[8],1) &&
                       home_exports.emplace(name, symbol[8]).second,
                   "Invalid native Home export");
+            }
           } else {
             if (!classes || (type != 1 && type != 0x200))
               throw std::runtime_error("Unexpected Adam namespace entry " +

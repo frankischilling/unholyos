@@ -2,6 +2,15 @@
 #include <stdint.h>
 
 struct CTask;
+struct CKbdTableLink
+{
+  const char *name;
+  unsigned line;
+};
+inline constexpr CKbdTableLink kbd_table_links[]{
+  {"NORMAL_KEY_SCAN_DECODE_TABLE",3},{"SHIFT_KEY_SCAN_DECODE_TABLE",9},
+  {"CTRL_KEY_SCAN_DECODE_TABLE",15},{"scan_code_map",157},{"num_lock_map",179}
+};
 bool KbdTableLinks(CTask &task);
 
 // Keyboard.HC waits 1/8 second per command and 3/100 second per flush.

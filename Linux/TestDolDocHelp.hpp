@@ -463,6 +463,12 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test,bool hard_drive=false)
     verify_source(std::string("MN:")+name,"Home/Supplemental/Sup1CodeScraps/Mem/PageTableEntries.HC.Z");
   verify_source("MN:BootDVDIns","Adam/Opt/Boot/BootDVDIns.HC");
   verify_source("MN:BootRAM","Adam/Opt/Boot/BootRAM.HC");
+  verify_source("MN:_HI_CALL","Adam/Opt/Boot/BootRAM.HC");
+  verify_source("MN:_HI_MEMCPY","Adam/Opt/Boot/BootRAM.HC");
+  verify_source("MN:C32_ADD","Kernel/PCIBIOS.asm");
+  verify_source("MN:MEM_PML2","Kernel/Mem/PageTables.asm");
+  verify_source("MN:cmp_templates","Compiler/CompilerB.UHPP");
+  verify_source("MN:CMP_TEMPLATES","Compiler/Templates.asm");
   verify_source("MN:BDVD_BLK_LO","Adam/Opt/Boot/BootDVD.HC");
   verify_source("MN:BHD_CODE","Adam/Opt/Boot/BootHD.HC");
   verify_source("MN:BMHD_BLK_CNT","Adam/Opt/Boot/BootMHD.HC");

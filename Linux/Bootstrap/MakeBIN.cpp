@@ -861,11 +861,10 @@ NativeBodies(const CElfFile &elf,std::span<const std::vector<CSourceMapExport>> 
 }
 
 static Bytes MakeMap(const CElfFile &elf, const fs::path &input,
-                     const char *addr2line,
+                     const char *addr2line,CSourceMap &map,
                      std::span<const std::vector<CSourceMapExport>> exports,
                      uint64_t base=0)
 {
-  CSourceMap map;
   const auto definitions=HolyCDefinitions();
   const auto wrappers=SourceMapWrappers();
   CAssemblySites sites;
@@ -931,7 +930,7 @@ static size_t LinkedSection(const CElfFile &elf, uint64_t address, bool code)
 }
 
 template<typename Visit>
-static void KernelExports(const CElfFile &elf,Visit visit)
+static void KernelExports(const CElfFile &elf,Visit visit,bool source_map=false)
 {
   const auto collect = [&](std::string_view symbol, std::string_view prefix) {
     const auto &exports =
@@ -966,6 +965,10 @@ static void KernelExports(const CElfFile &elf,Visit visit)
         return entry.name == native_table;
       }))
     collect(native_table, NATIVE_PREFIX);
+  // CExts leaves these imports pending until KMain publishes DolDoc.
+  // Their code lives in this image, but they must stay out of its patch table.
+  if (source_map)
+    collect("doc_exports",{});
 }
 
 static Bytes MakeKernelImage(const fs::path &input)
@@ -1025,25 +1028,27 @@ static Bytes MakeKernelImage(const fs::path &input)
   return bytes;
 }
 
-static Bytes MakeKernelMap(const fs::path &input, const char *addr2line)
+static Bytes MakeKernelMap(const fs::path &input,const char *addr2line,const char *symbols)
 {
+  CSourceMap links(symbols);
   const auto elf=ReadElf(input,ET_EXEC);
   const auto base=elf.symbols[FindSymbol(elf,"SYS_KERNEL","Kernel entry")].header.st_value;
   std::vector<std::vector<CSourceMapExport>> map(elf.sections.size());
   KernelExports(elf,[&](std::string name,uint64_t value) {
     const auto section=LinkedSection(elf,value,true);
     if (!section || value<base)
-      return;
+      return links.AddLink(name);
     const auto offset=value-elf.sections[section].header.sh_addr;
     map[section].push_back({std::move(name),offset,
                             SourceMapLimit(elf,section,offset),value-base});
-  });
-  return MakeMap(elf, input, addr2line, map,base);
+  },true);
+  return MakeMap(elf,input,addr2line,links,map,base);
 }
 
 static Bytes MakeCompilerMap(const fs::path &input, const fs::path &manifest,
-                             const char *addr2line)
+                             const char *addr2line,const char *symbols)
 {
+  CSourceMap links(symbols);
   auto elf = ReadElf(input);
   auto bindings = ReadBindings(manifest);
   MakeLayout(elf, bindings);
@@ -1051,14 +1056,16 @@ static Bytes MakeCompilerMap(const fs::path &input, const fs::path &manifest,
   for (const auto &binding : bindings.exports) {
     const auto &s = elf.symbols[binding.symbol].header;
     if (!(elf.sections[s.st_shndx].header.sh_flags & SHF_EXECINSTR) ||
-        ELF64_ST_TYPE(s.st_info) == STT_OBJECT)
+        ELF64_ST_TYPE(s.st_info) == STT_OBJECT) {
+      links.AddLink(binding.guest_name,elf.symbols[binding.symbol].name.c_str());
       continue;
+    }
     map[s.st_shndx].push_back(
         {binding.guest_name, s.st_value,
          SourceMapLimit(elf, s.st_shndx, s.st_value),
          SymbolOffset(elf, binding.symbol, BindingName(binding))});
   }
-  return MakeMap(elf, input, addr2line, map);
+  return MakeMap(elf,input,addr2line,links,map);
 }
 
 static uint64_t KernelCompileTime()
@@ -1091,14 +1098,14 @@ int main(int argc, char **argv)
 {
   const bool kernel_time=argc==2 && std::string_view(argv[1])=="--kernel-compile-time";
   const bool kernel_image=argc==4 && std::string_view(argv[1])=="--kernel-image";
-  const bool kernel_map = argc == 5 && std::string_view(argv[1]) == "--kernel-map";
-  const bool compiler_map = argc == 6 && std::string_view(argv[1]) == "--compiler-map";
+  const bool kernel_map = (argc==5 || argc==6) && std::string_view(argv[1])=="--kernel-map";
+  const bool compiler_map = (argc==6 || argc==7) && std::string_view(argv[1])=="--compiler-map";
   if (argc != 4 && !kernel_time && !kernel_map && !compiler_map) {
     std::cerr << "Usage: " << argv[0] << " input.o bindings.txt output.BIN\n"
               << "       " << argv[0] << " --kernel-compile-time\n"
               << "       " << argv[0] << " --kernel-image kernel.elf output.BIN.C\n"
-              << "       " << argv[0] << " --kernel-map kernel.elf output.MAP addr2line\n"
-              << "       " << argv[0] << " --compiler-map input.o bindings.txt output.MAP addr2line\n";
+              << "       " << argv[0] << " --kernel-map kernel.elf output.MAP addr2line [Symbols.TXT]\n"
+              << "       " << argv[0] << " --compiler-map input.o bindings.txt output.MAP addr2line [Symbols.TXT]\n";
     return 2;
   }
   try {
@@ -1108,7 +1115,7 @@ int main(int argc, char **argv)
       return 0;
     }
     if (kernel_map) {
-      WriteImage(argv[3], MakeKernelMap(argv[2], argv[4]));
+      WriteImage(argv[3],MakeKernelMap(argv[2],argv[4],argv[5]));
       return 0;
     }
     if (kernel_image) {
@@ -1116,7 +1123,7 @@ int main(int argc, char **argv)
       return 0;
     }
     if (compiler_map) {
-      WriteImage(argv[4], MakeCompilerMap(argv[2], argv[3], argv[5]));
+      WriteImage(argv[4],MakeCompilerMap(argv[2],argv[3],argv[5],argv[6]));
       return 0;
     }
     auto elf = ReadElf(argv[1]);

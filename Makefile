@@ -729,10 +729,10 @@ $(TEST_KERNEL_MAP): $(BUILD)/Linux/KernelTest.elf $(BIN_TOOL)
 $(HDD_KERNEL_MAP): $(BUILD)/Kernel/KernelHD.elf $(BIN_TOOL)
 $(KERNEL_MAP) $(TEST_KERNEL_MAP) $(HDD_KERNEL_MAP): $(REFERENCE_MAPS)
 $(KERNEL_MAP) $(TEST_KERNEL_MAP) $(HDD_KERNEL_MAP):
-	$(BIN_TOOL) --kernel-map $< $@ $(ADDR2LINE)
+	$(BIN_TOOL) --kernel-map $< $@ $(ADDR2LINE) $(DOC_LINK_SYMBOLS)
 
 $(COMPILER_MAP): $(COMPILER_OBJECT) $(COMPILER_BINDINGS) $(BIN_TOOL) $(REFERENCE_MAPS)
-	$(BIN_TOOL) --compiler-map $< $(COMPILER_BINDINGS) $@ $(ADDR2LINE)
+	$(BIN_TOOL) --compiler-map $< $(COMPILER_BINDINGS) $@ $(ADDR2LINE) $(DOC_LINK_SYMBOLS)
 
 $(MAKE_BIN_TEST): Linux/TestMakeBIN.cpp Compiler/Native/NativeLink.UCPP Compiler/Native/NativeLink.UHPP Linux/BootMedia.hpp $(KERNEL_A_HEADERS)
 	mkdir -p $(@D)

@@ -2,6 +2,7 @@
 
 #include "BootMedia.hpp"
 #include "Bootstrap/RedSeaMedia.hpp"
+#include "Bootstrap/MapLinks.hpp"
 #include "../Adam/God/GodBible.UHPP"
 #include "../Adam/Opt/Boot/BootDVD.UHPP"
 #include "../Kernel/KernelA.UHPP"
@@ -159,12 +160,18 @@ static void CheckProgramOutput(std::string_view serial, const char *path,
 
 using CBootHelpFiles=std::set<std::array<std::string,3>>;
 
+struct CBootMaps
+{
+  bool present[2]{};
+  std::map<std::string,std::string,std::less<>> labels;
+};
+
 struct CBootMedia
 {
   uint64_t lba, shift, drive, blocks, root, bitmap, kernel_clus, kernel_size,
       kernel_hash;
   Bytes compiler;
-  std::array<bool, 2> native_maps;
+  CBootMaps native_maps;
   bool heap_log, mem_rep;
   CBootHelpFiles help_files;
 };
@@ -1240,10 +1247,33 @@ static CBootMedia VerifyMedia(const fs::path &iso, const fs::path &kernel_path,
     }
     return FindRedSeaEntryOrZero(disc, directory, name) != 0;
   };
-  const std::array native_maps{has_file({"Kernel"}, "Kernel.MAP.Z"),
-                               has_file({"Compiler"}, "Compiler.MAP.Z")};
+  CBootMaps native_maps;
+  for (unsigned i=0;i<2;++i) {
+    const char *directory=i?"Compiler":"Kernel";
+    const char *name=i?"Compiler.MAP.Z":"Kernel.MAP.Z";
+    const auto folder=FindRedSeaEntryOrZero(disc,root,directory);
+    if (!folder)
+      continue;
+    const auto entry=FindRedSeaEntryOrZero(disc,ReadLE(disc,folder+40,8),name);
+    if (!entry)
+      continue;
+    native_maps.present[i]=true;
+    const auto start=ReadLE(disc,entry+40,8),length=ReadLE(disc,entry+48,8);
+    Check(start<disc.size()/512 && length<=disc.size()-start*512,"Invalid source map extent");
+    const auto first=disc.begin()+start*512;
+    const auto data=RedSeaMedia::Expand(name,Bytes(first,first+length));
+    const auto zero=std::find(data.begin(),data.end(),0);
+    Check(zero!=data.end(),"Missing source map terminator");
+    const std::string_view text(reinterpret_cast<const char *>(data.data()),zero-data.begin());
+    const auto last=text.rfind(",BI=");
+    const auto end=text.find('\n',last);
+    Check(end!=text.npos,"Missing debugger links");
+    MapLabels(text.substr(end+1),[&](std::string_view tag,std::string_view location) {
+      Check(native_maps.labels.emplace(tag,location).second,"Duplicate boot data link");
+    });
+  }
   return {lba, shift, drive, blocks, root, bitmap_blocks, start, size, hash,
-          std::move(compiler), native_maps,
+          std::move(compiler), std::move(native_maps),
           has_file({"Adam", "Opt", "Utils"}, "HeapLog.HC"),
           has_file({"Adam", "Opt", "Utils"}, "MemRep.HC"),BootHelpFiles(disc,root)};
 }

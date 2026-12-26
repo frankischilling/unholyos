@@ -8,6 +8,7 @@ struct CHomeExport
   void (*entry)();
   const char *source;
   const char *alias=nullptr;
+  const char *label_source=nullptr;
 
   const char *FunName() const { return alias ? alias : name; }
 };

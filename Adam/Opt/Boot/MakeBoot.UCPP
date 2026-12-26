@@ -172,8 +172,10 @@ bool MakeBoot()
 
   // A Home override can include BootRAM.HC and define both labels itself.
   const CHomeExport exports[]{
-      {"_HI_CALL",_HI_CALL,"FL:::/Adam/Opt/Boot/BootRAM.HC,29","HiCall"},
-      {"_HI_MEMCPY",_HI_MEMCPY,"FL:::/Adam/Opt/Boot/BootRAM.HC,30","HiMemCpy"}};
+      {"_HI_CALL",_HI_CALL,"FL:::/Adam/Opt/Boot/BootRAM.HC,29","HiCall",
+       "FL:::/Adam/Opt/Boot/BootRAM.HC,3"},
+      {"_HI_MEMCPY",_HI_MEMCPY,"FL:::/Adam/Opt/Boot/BootRAM.HC,30","HiMemCpy",
+       "FL:::/Adam/Opt/Boot/BootRAM.HC,13"}};
   if (!HomeExports(exports,2,
       "#help_index \"Call\"\n"
       "_extern _HI_CALL I64 HiCall(U8 *machine_code);"

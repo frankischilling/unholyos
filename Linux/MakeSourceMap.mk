@@ -23,13 +23,14 @@ test-source-map: $(SOURCE_MAP_TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --source-map "$(QEMU)" $(SOURCE_MAP_TEST_ISO)
 
 NATIVE_BODY_TEST := $(BUILD)/Linux/Bootstrap/TestNativeBodies
-$(NATIVE_BODY_TEST): Linux/Bootstrap/TestNativeBodies.cpp Kernel/NativeSourceMap.UHPP Linux/BootMedia.hpp
+$(NATIVE_BODY_TEST): Linux/Bootstrap/TestNativeBodies.cpp Kernel/NativeSourceMap.UHPP Linux/BootMedia.hpp \
+                     Linux/Bootstrap/MapLinks.hpp Adam/DolDoc/DocLinkIndex.UHPP
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
 
 .PHONY: test-native-bodies
-test-native-bodies: $(NATIVE_BODY_TEST) $(NATIVE_MAP_FILES) $(TEST_KERNEL_MAP) $(HDD_KERNEL_MAP)
-	$< $(NATIVE_MAP_LIST) $(KERNEL_MAP) $(TEST_KERNEL_MAP) $(HDD_KERNEL_MAP) $(COMPILER_MAP)
+test-native-bodies: $(NATIVE_BODY_TEST) $(NATIVE_MAP_FILES) $(TEST_KERNEL_MAP) $(HDD_KERNEL_MAP) $(DOC_LINK_SYMBOLS)
+	$< $(NATIVE_MAP_LIST) $(DOC_LINK_SYMBOLS) $(KERNEL_MAP) $(TEST_KERNEL_MAP) $(HDD_KERNEL_MAP) $(COMPILER_MAP)
 
 test-native-source-map: $(SOURCE_MAP_TEST_ISO) $(BOOT_TEST) test-native-bodies
 	$(BOOT_TEST) --native-source-map "$(QEMU)" $(SOURCE_MAP_TEST_ISO)

@@ -17,6 +17,17 @@ struct CHomeSignature
     return name;
   }
 
+  bool MatchesLabel(std::string_view label,std::string_view link) const
+  {
+    if (Label()!=label)
+      return false;
+    if (name=="HiCall")
+      return link=="FL:::/Adam/Opt/Boot/BootRAM.HC,3";
+    if (name=="HiMemCpy")
+      return link=="FL:::/Adam/Opt/Boot/BootRAM.HC,13";
+    return link.starts_with("FL:::/") && link.substr(6)==source;
+  }
+
   bool Matches(CMonitor &vm,const std::array<uint64_t,21> &fun) const
   {
     const bool boot=Label()!=name;

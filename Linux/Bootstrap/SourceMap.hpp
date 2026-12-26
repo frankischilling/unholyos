@@ -2,6 +2,8 @@
 
 #include "../../Kernel/KernelA.UHPP"
 #include "../../Kernel/NativeSourceMap.UHPP"
+#include "../../Kernel/SerialDev/Keyboard.UHPP"
+#include "../../Adam/DolDoc/DocLinkIndex.UHPP"
 #include "../BootMedia.hpp"
 #include "AssemblyEntry.hpp"
 #include "RandomEntry.hpp"
@@ -300,13 +302,50 @@ static std::string NativeBodyName(const std::string &symbol)
 class CSourceMap
 {
 public:
+  explicit CSourceMap(const char *index)
+  {
+    if (index)
+      symbols=FileRead(index);
+  }
+
+  // MapFileLoad accepts a plain link for an export without instructions.
+  // Use the same definition as MN: and leave the binary ids for functions.
+  void AddLink(const std::string &name,const char *definition=nullptr)
+  {
+    if (symbols.empty())
+      return;
+    // KbdTableLinks installs the original scan tables before Adam starts.
+    for (const auto &table:kbd_table_links)
+      if (name==table.name)
+        return;
+    const auto *base=reinterpret_cast<const char *>(symbols.data());
+    const auto *link=DocSymbolFind(base,symbols.size(),name.c_str());
+    if (!link && definition)
+      link=DocSymbolFind(base,symbols.size(),definition);
+    if (!link)
+      return;
+    const auto *end=base+symbols.size();
+    const auto *nl=std::find(link,end,'\n');
+    const std::string_view location(link,nl-link);
+    const auto comma=location.find(',');
+    if (nl==end || !comma || comma==location.npos ||
+        name.find_first_of("$\"\\\r\n")!=name.npos ||
+        location.find_first_of("$\"\\\r\t")!=location.npos)
+      throw std::runtime_error("Invalid symbol link for "+name);
+    uint32_t line;
+    const auto parsed=std::from_chars(link+comma+1,nl,line);
+    if (parsed.ec!=std::errc{} || parsed.ptr!=nl || !line)
+      throw std::runtime_error("Invalid symbol line for "+name);
+    labels+="$LK,\""+name+"\",A=\"FL:::/"+std::string(location)+"\"$\n";
+  }
+
   void Add(const CSourceMapExport &entry,
            const std::map<uint64_t, CSourceMapLine> &lines,
            const CSourceMapLine *wrapper,const CSourceMapLine *definition)
   {
     const auto first = lines.lower_bound(entry.start);
     if (!wrapper && (first == lines.end() || first->first >= entry.limit))
-      return;
+      return AddLink(entry.name);
     // Named links and the classic line table describe the HolyC definition.
     // The native table still maps native instruction offsets to the compiled files.
     const auto &location=definition?*definition:wrapper?*wrapper:first->second;
@@ -386,6 +425,7 @@ public:
       throw std::runtime_error("No exported source lines found");
     if (anchor_rows && !bodies.empty())
       FinishBodies();
+    text+=labels;
     Bytes bytes(text.begin(), text.end());
     bytes.push_back(0);
     bytes.insert(bytes.end(), bins.begin(), bins.end());
@@ -393,7 +433,8 @@ public:
   }
 
 private:
-  std::string text;
+  std::string text,labels;
+  Bytes symbols;
   Bytes bins;
   uint32_t count = 0;
   size_t bin_size=0,anchor_rows=0,anchor_end=0;
