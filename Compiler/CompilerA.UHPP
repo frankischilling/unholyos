@@ -1293,8 +1293,8 @@ extern "C" bool ExeCmdLineRun(CCmpCtrl &cc,uint64_t &result,int64_t *exception,
                               bool lex_first);
 CExeResult ExeCmdLineChecked(CCmpCtrl &cc);
 CExeResult ExePrintText(const char *src);
-CExeResult ExePutSRetained(const char *src,const char *filename,int64_t flags,
-                           CExeCode **retained_code);
+CExeResult ExeIncludeRetained(char *source,const char *filename,bool compressed,
+                              int64_t flags,CExeCode **retained_code);
 CExeResult ExePutS(const char *src, const char *filename, int64_t flags,
                    const CLexHashTableContext *htc = nullptr);
 CExeResult ExeFile(const char *name, int64_t flags = 0,

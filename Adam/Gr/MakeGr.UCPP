@@ -12,6 +12,30 @@ extern const uint8_t gr_lists_source[],gr_init_source[];
 extern const size_t gr_lists_size,gr_init_size;
 extern const uint8_t gr_palette_source[],sprite_bitmap_source[],sprite_edit_source[];
 extern const size_t gr_palette_size,sprite_bitmap_size,sprite_edit_size;
+extern const uint8_t gr_text_source[];
+extern const size_t gr_text_size;
+extern const uint8_t gr_dc_source[];
+extern const size_t gr_dc_size;
+extern const uint8_t gr_math_source[];
+extern const size_t gr_math_size;
+extern const uint8_t gr_bitmap_source[];
+extern const size_t gr_bitmap_size;
+extern const uint8_t gr_prim_source[];
+extern const size_t gr_prim_size;
+extern const uint8_t gr_comp_source[];
+extern const size_t gr_comp_size;
+extern const uint8_t spr_new_source[];
+extern const size_t spr_new_size;
+extern const uint8_t spr_plot_source[];
+extern const size_t spr_plot_size;
+extern const uint8_t spr_mesh_source[];
+extern const size_t spr_mesh_size;
+extern const uint8_t spr_code_source[];
+extern const size_t spr_code_size;
+extern const uint8_t spr_side_source[];
+extern const size_t spr_side_size;
+extern const uint8_t spr_main_source[];
+extern const size_t spr_main_size;
 void GrInit1GuestHC(), GrSetUpTablesGuestHC(), WinZBufFillGuestHC();
 void WinZBufUpdateGuestHC(), GrInit2GuestHC();
 uintptr_t gr_hline_source, gr_vline_source;
@@ -214,6 +238,7 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
       {"GrPaletteIndicesSet", 0}, {"GrPaletteColorSet", 2},
       {"GrPaletteColorGet", 1},   {"GrPaletteGet", 1},
       {"GrPaletteSet", 1},        {"PaletteSetStd", 0}};
+  CAdamSourceVersion gr_text{gr_text_source,gr_text_size},gr_dc{gr_dc_source,gr_dc_size};
   for (const char *file : files) {
     if (file==sprite_source) {
       // The last statement of GrInitA.HC calls GrInit1. Keep that
@@ -235,10 +260,13 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
           (colors.matched && (!GrPaletteInit() ||
                               !AdamStageKernelSources(table,startup.palette,palette))))
         return file;
-    } else if (!AdamSourceLoad(file,retained_code))
-      return file;
+    } else {
+      auto *image=file==text_base_source ? &gr_text : file==dc_source ? &gr_dc : nullptr;
+      if (!AdamSourceLoad(file,retained_code,0,image))
+        return file;
+    }
     if (file == text_base_source &&
-        !AdamStageKernelSources(table, startup.text_base, text_base))
+        !AdamStageKernelSources(table,startup.text_base,text_base,gr_text.matched))
       return file;
   }
   static constexpr CAdamKernelSource contexts[]{{"Mat4x4MulXYZ", 4},
@@ -267,7 +295,7 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
                                                 {"GRRead", 2},
                                                 {"DocGR", 2},
                                                 {"DCScrnCapture", 2}};
-  if (!AdamStageKernelSources(table, startup.contexts, contexts))
+  if (!AdamStageKernelSources(table,startup.contexts,contexts,gr_dc.matched))
     return dc_source;
   if (!GrInitListsReady(table))
     return sprite_source;
@@ -320,9 +348,10 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
                                                 {"BSpline2", 5},
                                                 {"BSpline3", 5},
                                                 {"ClipLine", 8}};
-  if (!AdamSourceLoad(graphics_math, retained_code) ||
+  CAdamSourceVersion gr_math{gr_math_source,gr_math_size};
+  if (!AdamSourceLoad(graphics_math,retained_code,0,&gr_math) ||
       !AdamGraphicsArrays(table,adam_math_arrays) ||
-      !AdamStageKernelSources(table, startup.geometry, geometry))
+      !AdamStageKernelSources(table,startup.geometry,geometry,gr_math.matched))
     return graphics_math;
   constexpr const char *graphics_bitmap = "/Adam/Gr/GrBitMap.HC";
   auto kernel_adapter = [](const char *name, uint32_t argc, const char *entry,
@@ -352,9 +381,10 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
                                               {"GrRect", 5},
                                               {"GrRayLenMinus", 3},
                                               {"GrRayLen", 5}};
-  if (!AdamSourceLoad(graphics_bitmap, retained_code) ||
-      !AdamStageSources(table, startup.bitmap_adapters, bitmap_adapters) ||
-      !AdamStageKernelSources(table, startup.bitmap, bitmap))
+  CAdamSourceVersion gr_bitmap{gr_bitmap_source,gr_bitmap_size};
+  if (!AdamSourceLoad(graphics_bitmap,retained_code,0,&gr_bitmap) ||
+      !AdamStageSources(table,startup.bitmap_adapters,bitmap_adapters,gr_bitmap.matched) ||
+      !AdamStageKernelSources(table,startup.bitmap,bitmap,gr_bitmap.matched))
     return graphics_bitmap;
   constexpr const char *graphics_primitives="/Adam/Gr/GrPrimatives.HC";
   const CAdamAdapter points[]{
@@ -381,9 +411,10 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
       {"GrCircle3", 8},      {"GrRegPoly3", 11},      {"GrFloodFill3", 5},
       {"Gr2Bezier3", 2},     {"Gr3Bezier3", 2},       {"Gr2BSpline3", 4},
       {"Gr3BSpline3", 4},    {"GrFillTri0", 4}};
-  if (!AdamSourceLoad(graphics_primitives, retained_code) ||
-      !AdamStageSources(table, startup.points, points) ||
-      !AdamStageKernelSources(table, startup.primitives, primitives))
+  CAdamSourceVersion gr_prim{gr_prim_source,gr_prim_size};
+  if (!AdamSourceLoad(graphics_primitives,retained_code,0,&gr_prim) ||
+      !AdamStageSources(table,startup.points,points,gr_prim.matched) ||
+      !AdamStageKernelSources(table,startup.primitives,primitives,gr_prim.matched))
     return graphics_primitives;
   constexpr const char *graphics_composites = "/Adam/Gr/GrComposites.HC";
   static constexpr CAdamKernelSource composites[]{
@@ -394,10 +425,11 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
                                                {"DrawWaitMs", 3}};
   static constexpr CAdamKernelSource captures[]{{"GRScrnCaptureRead", 4},
                                                 {"GRScrnCaptureWrite", 2}};
-  if (!AdamSourceLoad(graphics_composites,retained_code) ||
-      !AdamStageKernelSources(table, startup.composites, composites) ||
-      !AdamStageKernelSources(table, startup.cursors, cursors) ||
-      !AdamStageKernelSources(table, startup.captures, captures))
+  CAdamSourceVersion gr_comp{gr_comp_source,gr_comp_size};
+  if (!AdamSourceLoad(graphics_composites,retained_code,0,&gr_comp) ||
+      !AdamStageKernelSources(table,startup.composites,composites,gr_comp.matched) ||
+      !AdamStageKernelSources(table,startup.cursors,cursors,gr_comp.matched) ||
+      !AdamStageKernelSources(table,startup.captures,captures,gr_comp.matched))
     return graphics_composites;
   // GrComposites.HC installed the original DrawStdMs while it loaded.
   const auto &cursor = startup.cursors[0];
@@ -410,12 +442,13 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
       {"SpriteElem2Summary", 1}};
   constexpr char source[]="Doc/Source/Adam/Gr/MakeGr.HC.Z";
   constexpr char index[]="ScrnCast;Snd/AU Files";
+  CAdamSourceVersion spr_new{spr_new_source,spr_new_size};
   if (!CmpDefine(table,"SPE_ABORT","(-1)",19,index,source) ||
       !CmpDefine(table,"SPE_EXIT","0",20,index,source) ||
       !CmpDefine(table,"SPE_CONT","1",21,index,source) ||
-      !AdamSourceLoad(sprite_records, retained_code) ||
+      !AdamSourceLoad(sprite_records,retained_code,0,&spr_new) ||
       !AdamGraphicsArrays(table,adam_sprite_arrays) ||
-      !AdamStageKernelSources(table, startup.sprite_records, records))
+      !AdamStageKernelSources(table,startup.sprite_records,records,spr_new.matched))
     return sprite_records;
   startup.sprite_sizes =
       reinterpret_cast<const int64_t **>(CmpSysExport("sprite_source_sizes"));
@@ -431,8 +464,9 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
       {"Sprite3XB", 6},     {"Sprite3YB", 6}, {"Sprite3ZB", 6},
       {"SpriteExtents", 5}, {"Sprite2DC", 1}, {"SpriteInterpolate", 3},
       {"DocSprite", 3},     {"Sprite", 2}};
-  if (!AdamSourceLoad(sprite_plot, retained_code) ||
-      !AdamStageKernelSources(table, startup.sprite_plot, plot))
+  CAdamSourceVersion spr_plot{spr_plot_source,spr_plot_size};
+  if (!AdamSourceLoad(sprite_plot,retained_code,0,&spr_plot) ||
+      !AdamStageKernelSources(table,startup.sprite_plot,plot,spr_plot.matched))
     return sprite_plot;
   constexpr const char *sprite_mesh = "/Adam/Gr/SpriteMesh.HC";
   static constexpr CAdamAdapter mesh[]{
@@ -480,8 +514,9 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
       {"MeshCleanUp", 1, MeshCleanUpGuestHC},
       {"MeshUpdateMenu", 1, MeshUpdateMenuGuestHC},
       {"SpriteMeshEd", 3, SpriteMeshEdGuestHC}};
-  if (!AdamSourceLoad(sprite_mesh, retained_code) ||
-      !AdamStageSources(table, startup.mesh, mesh))
+  CAdamSourceVersion spr_mesh{spr_mesh_source,spr_mesh_size};
+  if (!AdamSourceLoad(sprite_mesh,retained_code,0,&spr_mesh) ||
+      !AdamStageSources(table,startup.mesh,mesh,spr_mesh.matched))
     return sprite_mesh;
   constexpr const char *sprite_bitmap = "/Adam/Gr/SpriteBitMap.HC";
   static constexpr CAdamAdapter bitmap_editor[]{
@@ -508,9 +543,10 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
   static constexpr CAdamAdapter read[]{
       {"Code2SpriteElem", 2, Code2SpriteElemHC},
       {"Code2Sprite", 2, Code2SpriteHC}};
-  if (!AdamSourceLoad(sprite_code, retained_code) ||
-      !AdamStageKernelSources(table, startup.sprite_write, write) ||
-      !AdamStageSources(table, startup.sprite_read, read))
+  CAdamSourceVersion spr_code{spr_code_source,spr_code_size};
+  if (!AdamSourceLoad(sprite_code,retained_code,0,&spr_code) ||
+      !AdamStageKernelSources(table,startup.sprite_write,write,spr_code.matched) ||
+      !AdamStageSources(table,startup.sprite_read,read,spr_code.matched))
     return sprite_code;
   constexpr const char *sprite_sidebar = "/Adam/Gr/SpriteSideBar.HC";
   static constexpr CAdamAdapter sidebar[]{
@@ -518,8 +554,9 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
       {"SpriteSideBarPickNew", 3, SpriteSideBarPickNewHC},
       {"SpriteSideBarTask2", 1, SpriteSideBarTask2HC},
       {"SpriteSideBarTask", 3, SpriteSideBarTaskHC}};
-  if (!AdamSourceLoad(sprite_sidebar, retained_code) ||
-      !AdamStageSources(table, startup.sidebar, sidebar))
+  CAdamSourceVersion spr_side{spr_side_source,spr_side_size};
+  if (!AdamSourceLoad(sprite_sidebar,retained_code,0,&spr_side) ||
+      !AdamStageSources(table,startup.sidebar,sidebar,spr_side.matched))
     return sprite_sidebar;
   constexpr const char *sprite_edit = "/Adam/Gr/SpriteEd.HC";
   static constexpr CAdamAdapter edit_queue[]{
@@ -579,8 +616,9 @@ const char *MakeGr(CHashTable *table,CExeCode **retained_code,CGrStartup &startu
       {"SpriteMainEd", 1, SpriteMainEdHC},
       {"EdSpriteIns", 1, EdSpriteInsHC},
       {"EdSpriteEd", 1, EdSpriteEdHC}};
-  if (!AdamSourceLoad(sprite_main, retained_code) ||
-      !AdamStageSources(table, startup.main_editor, main_editor))
+  CAdamSourceVersion spr_main{spr_main_source,spr_main_size};
+  if (!AdamSourceLoad(sprite_main,retained_code,0,&spr_main) ||
+      !AdamStageSources(table,startup.main_editor,main_editor,spr_main.matched))
     return sprite_main;
   startup.vertices=AdamMeshClipboard<CMeshEdVertex>(table,"sys_clip_vertex_head","CMeshEdVertex");
   startup.triangles=AdamMeshClipboard<CMeshEdTri>(table,"sys_clip_tri_head","CMeshEdTri");

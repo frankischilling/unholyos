@@ -325,6 +325,25 @@ extern "C" bool GrInitPrepareNative(CHashTable *table,uintptr_t *old_palette)
   return GrInitBind(table,old_palette,true);
 }
 
+extern "C" {
+extern uintptr_t gr_blot_source,dc_diff_source,gr_blot3_source,gr_line_source,
+                 gr_flood_fill_source;
+void GrBlotHC(),DCDiffHC(),GrBlot3GuestHC(),GrLineGuestHC(),GrFloodFillHC();
+}
+
+static void GrBindOldSource(CHashFun *fun,uintptr_t &saved,void (*entry)())
+{
+  // Older compiler modules leave these entries for the kernel to bind.
+  // MakeGr records the original address even when the user edited the file.
+  if (!fun || fun->exe_addr==reinterpret_cast<uint8_t *>(entry))
+    return;
+  auto address=reinterpret_cast<uintptr_t>(fun->exe_addr);
+  if (address==__atomic_load_n(&saved,__ATOMIC_ACQUIRE))
+    return;
+  __atomic_store_n(&saved,address,__ATOMIC_RELEASE);
+  BindNativeEntry(*fun,reinterpret_cast<uint8_t *>(entry));
+}
+
 extern "C" bool GrInitStart(CHashTable *table)
 {
   auto source=[&](const char *name) -> CHashFun * {
@@ -342,12 +361,10 @@ extern "C" bool GrInitStart(CHashTable *table)
     gr.fp_draw_ms=reinterpret_cast<uintptr_t>(DrawStdMsHC);
   gr.fp_final_scrn_update=reinterpret_cast<uintptr_t>(WinFinalUpdateHC);
   gr.fp_wall_paper=reinterpret_cast<uintptr_t>(BootTextLayerHC);
-  GrBindBitmapSource(*blot,*diff);
-  if (auto *blot3=source("GrBlot3"))
-    GrBindBlot3Source(*blot3);
-  if (line)
-    GrBindLineSource(*line);
-  if (auto *fill=source("GrFloodFill"))
-    GrBindFloodFillSource(*fill);
+  GrBindOldSource(blot,gr_blot_source,GrBlotHC);
+  GrBindOldSource(diff,dc_diff_source,DCDiffHC);
+  GrBindOldSource(source("GrBlot3"),gr_blot3_source,GrBlot3GuestHC);
+  GrBindOldSource(line,gr_line_source,GrLineGuestHC);
+  GrBindOldSource(source("GrFloodFill"),gr_flood_fill_source,GrFloodFillHC);
   return true;
 }

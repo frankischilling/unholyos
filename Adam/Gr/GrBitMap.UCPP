@@ -396,7 +396,6 @@ static void GrBlotTransparent(CDC &dc, const CGrClip &c, const CDC &img)
 }
 
 extern "C" {
-void GrBlotHC(), DCDiffHC();
 uintptr_t gr_blot_source, dc_diff_source;
 }
 
@@ -434,20 +433,6 @@ extern "C" int64_t GrBlotCpp(CDC *dc,int64_t x,int64_t y,CDC *img)
   dc->depth_buf=db;
   dc->color=old_color;
   return 1;
-}
-
-void GrBindBitmapSource(CHashFun &blot, CHashFun &diff)
-{
-  // Older compiler modules enter GrInitStart without staging these first.
-  auto bind = [](CHashFun &fun, uintptr_t &saved, void (*entry)()) {
-    if (fun.exe_addr != reinterpret_cast<uint8_t *>(entry)) {
-      __atomic_store_n(&saved, reinterpret_cast<uintptr_t>(fun.exe_addr),
-                       __ATOMIC_RELEASE);
-      BindNativeEntry(fun,reinterpret_cast<uint8_t *>(entry));
-    }
-  };
-  bind(blot, gr_blot_source, GrBlotHC);
-  bind(diff, dc_diff_source, DCDiffHC);
 }
 
 extern "C" int64_t GrBlotGuestCpp(CDC *dc,int64_t x,int64_t y,CDC *img)

@@ -188,6 +188,15 @@ graphics state before enabling interrupts. Each `Table clocks` line
 reports a sample in timestamp counter ticks. The comparator reports
 the median for each guest. Host load can affect these measurements.
 
+`MakeAdam ticks` reports one startup interval per boot. The comparison
+DVD reads the timestamp counter on either side of the stock
+`/Adam/MakeAdam` include. The UnholyOS test kernel times its native
+`MakeAdam()` call. Both intervals exclude loading Compiler.BIN and
+starting the window manager. The stock guest compiles all of Adam.
+UnholyOS compiles the startup includes listed in
+[the source map](SourceLayout.md#adam-source-namespace) and uses native
+implementations for the rest. Repeat cold boots to measure variation.
+
 The dictionary probe runs the original `Sup1Words/GodDict.HC` through the
 [dictionary launcher](Supplemental.md). It checks when the temporary
 name disappears and compares 2,048 dictionary lookups.
