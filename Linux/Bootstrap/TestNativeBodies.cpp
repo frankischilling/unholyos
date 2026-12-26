@@ -1,10 +1,13 @@
 #include "../BootMedia.hpp"
 #include "../../Kernel/NativeSourceMap.UHPP"
+#include "../../Adam/DolDoc/DocLinkIndex.UHPP"
+#include "MapLinks.hpp"
 
 #include <algorithm>
 #include <cstring>
 #include <iostream>
 #include <map>
+#include <set>
 #include <string>
 
 using namespace std::string_literals;
@@ -114,7 +117,7 @@ static void CheckBodies(const Sources &sources,const CNativeSourceRows &map,
            <<" line ranges and "<<bytes<<" bytes with "<<exports.size()<<" public entries\n";
 }
 
-static void CheckMap(const Sources &sources,const char *path)
+static void CheckMap(const Sources &sources,const Bytes &symbols,const char *path)
 {
   const auto bytes=FileRead(path);
   const auto zero=std::find(bytes.begin(),bytes.end(),0);
@@ -123,6 +126,7 @@ static void CheckMap(const Sources &sources,const char *path)
   std::string_view text(reinterpret_cast<const char *>(bytes.data()),pos-1);
   uint32_t index=0,anchor=0;
   std::vector<uint32_t> exports,storage;
+  bool kernel=false,doc_write=false;
   for (;pos<bytes.size();) {
     const auto number=ReadLE(bytes,pos,4);
     const auto size=ReadLE(bytes,pos+8,4);
@@ -133,6 +137,8 @@ static void CheckMap(const Sources &sources,const char *path)
     const auto link=text.substr(0,newline);
     text.remove_prefix(newline+1);
     Check(link.ends_with(",BI="+std::to_string(number)+"$"),"Mismatched DolDoc link");
+    kernel|=link.starts_with("$LK,\""s+NATIVE_KERNEL_MAP+"\",");
+    doc_write|=link.starts_with("$LK,\"DocWrite\",A=\"FL:::/Adam/DolDoc/DocFile.asm,");
     const auto min=ReadLE(bytes,pos,4),max=ReadLE(bytes,pos+4,4);
     const size_t classic=(max-min+4)*4;
     Check(min<=max && classic<size,"Missing native source rows");
@@ -157,17 +163,35 @@ static void CheckMap(const Sources &sources,const char *path)
       Check(!footer,"Unexpected function directory");
     pos+=size;
   }
-  Check(text.empty() && !storage.empty(),"Incomplete boot map");
+  Check(!storage.empty() && kernel==doc_write,"Incomplete boot map");
+  std::set<std::string> labels;
+  const auto *base=reinterpret_cast<const char *>(symbols.data());
+  MapLabels(text,[&](std::string_view tag,std::string_view location) {
+    const std::string name(tag);
+    Check(labels.insert(name).second,"Repeated data label "+name);
+    const auto *symbol=DocSymbolFind(base,symbols.size(),
+        tag=="__unholyos_compiler.CInitStatus"?"CInitStatus":name.c_str());
+    Check(symbol && location==std::string_view(symbol,
+          std::find(symbol,base+symbols.size(),'\n')-symbol),"Wrong data label "+name);
+  });
+  Check(kernel ? labels.contains("SYS_CPU_STRUCTS") && labels.contains("MEM_PML2") &&
+                 labels.contains("C32_ADD") && labels.contains("SYS_KERNEL_END") &&
+                 !labels.contains("NORMAL_KEY_SCAN_DECODE_TABLE")
+               : labels.contains("cmp_templates") && labels.contains("CMP_TEMPLATES") &&
+                 labels.contains("__unholyos_compiler.CInitStatus"),
+        "Missing or misplaced data links");
+  std::cout<<path<<" verified "<<labels.size()<<" plain source links\n";
   CheckBodies(sources,*NativeSourceRows(storage.data(),storage.size()*4),
               anchor,exports,path);
 }
 
 int main(int argc,char **argv)
 try {
-  Check(argc>2,"TestNativeBodies native.list file.MAP ...");
+  Check(argc>3,"TestNativeBodies native.list Symbols.TXT file.MAP ...");
   const auto sources=ReadSources(argv[1]);
-  for (int i=2;i<argc;i++)
-    CheckMap(sources,argv[i]);
+  const auto symbols=FileRead(argv[2]);
+  for (int i=3;i<argc;i++)
+    CheckMap(sources,symbols,argv[i]);
   return 0;
 } catch (const std::exception &error) {
   std::cerr<<error.what()<<'\n';

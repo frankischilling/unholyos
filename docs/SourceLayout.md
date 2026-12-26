@@ -12078,6 +12078,21 @@ uses the TOSB payload layout and export bindings. `Linux/Bootstrap/SourceMap.hpp
 outermost DWARF source positions through binutils. The native rows can
 name multiple files within one export.
 
+`Adam/AHash.HC` installs the link from a tagged DolDoc entry even when
+it has no binary attachment. The maps use these plain links for data
+labels. Each link names the definition in `Doc/Source/Symbols.TXT.Z`.
+For example, `cmp_templates` opens its declaration in `Compiler/CompilerB.UHPP`
+and `CMP_TEMPLATES` opens the table in `Compiler/Templates.asm`.
+`KbdTableLinks` sets the five scan table links before Adam starts. The
+kernel map leaves them pointing into the original `Keyboard.HC`.
+
+The ten DolDoc adapters in `Adam/DolDoc/MakeDoc.UCPP` also have instruction
+rows. Only the map includes them at build time. `KMain` publishes the
+exports after loading the compiler, as required by `Compiler/CExts.HC`.
+`HomeExports` gives each immediate label its own copy of the source link.
+In `Adam/Opt/Boot/BootRAM.HC`, the two `_HI_` labels open the assembly
+and the two typed calls open their `_extern` declarations.
+
 Private C++ functions and generated assembly adapters have no entry in
 the HolyC export table. Their addresses used to pick up the nearest
 export's name. An exception in `FileReadGuestCpp` could name a write

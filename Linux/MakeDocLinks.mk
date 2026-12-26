@@ -15,6 +15,8 @@ DOC_LINK_TOS_502 := Linux/Fixtures/DocLinkHistory/TOSMisc.HC
 DOC_LINK_ANCHORS := Linux/DocLinkAnchors.tsv
 DOC_LINK_INPUTS := $(BUILD)/Doc/Source/inputs.list
 DOC_LINK_INDEXES := $(addprefix $(BUILD)/Doc/Source/,Symbols.TXT Topics.DD HelpFiles.TXT)
+DOC_LINK_SYMBOLS := $(firstword $(DOC_LINK_INDEXES))
+$(KERNEL_MAP) $(TEST_KERNEL_MAP) $(HDD_KERNEL_MAP) $(COMPILER_MAP): $(DOC_LINK_SYMBOLS)
 DOC_LINK_LIST := $(BUILD)/Doc/Source/compress.list
 DOC_LINK_FILES := $(DOC_LINK_ORIGINALS) $(DOC_LINK_TOS_502) $(DOC_LINK_INDEXES) $(DOC_LINK_LIST) Linux/MakeDocLinks.mk
 DOC_LINK_ARGS := --compress-list $(DOC_LINK_LIST)

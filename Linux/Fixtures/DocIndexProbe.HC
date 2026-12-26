@@ -53,6 +53,29 @@ I64 IndexDestination(U8 *name,U8 *target,CHashSrcSym *sym)
   return res;
 }
 
+Bool IndexExportLinks()
+{
+  CHashTable *tab=Fs->hash_table;
+  CHashSrcSym *sym;
+  I64 i;
+  while (tab && !HashSingleTableFind("SYS_KERNEL",tab,HTT_EXPORT_SYS_SYM))
+    tab=tab->next;
+  if (!tab)
+    return FALSE;
+  for (i=0;i<=tab->mask;i++) {
+    sym=tab->body[i];
+    while (sym) {
+      if (sym->type&HTT_EXPORT_SYS_SYM &&
+          (!sym->src_link || StrNCmp(sym->src_link,"FL:",3))) {
+        "Missing source for %s\n",sym->str;
+        return FALSE;
+      }
+      sym=sym->next;
+    }
+  }
+  return TRUE;
+}
+
 U0 DocIndexProbe()
 {
   I64 size=0,total=0,checked=0,matched=0,live=0;
@@ -81,7 +104,7 @@ U0 DocIndexProbe()
     total++;
     p=end;
   }
-  if (!table || p!=table+size || checked!=matched+live || !IndexShadow)
+  if (!table || p!=table+size || checked!=matched+live || !IndexShadow || !IndexExportLinks)
     "Index check failed %d %d %d %d DONE\n",total,checked,matched,live;
   else
     "Index rows %d %d %d %d DONE\n",total,checked,matched,live;

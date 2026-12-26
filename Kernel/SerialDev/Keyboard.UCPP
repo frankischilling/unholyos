@@ -7,14 +7,7 @@
 // The kernel owns the data labels even if loading Adam's sources fails.
 bool KbdTableLinks(CTask &task)
 {
-  constexpr struct {
-    const char *name;
-    unsigned line;
-  } tables[]{
-    {"NORMAL_KEY_SCAN_DECODE_TABLE",3},{"SHIFT_KEY_SCAN_DECODE_TABLE",9},
-    {"CTRL_KEY_SCAN_DECODE_TABLE",15},{"scan_code_map",157},{"num_lock_map",179}
-  };
-  for (const auto &[name,line]:tables) {
+  for (const auto &[name,line]:kbd_table_links) {
     auto *entry=reinterpret_cast<CHashExport *>(
         HashSingleTableFind(name,task.hash_table,HTT_EXPORT_SYS_SYM));
     if (!entry)

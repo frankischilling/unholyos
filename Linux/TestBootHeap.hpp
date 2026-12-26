@@ -227,12 +227,14 @@ static uint64_t VerifyKernelSymbols(CMonitor &vm, uint64_t table_body,
                                     uint64_t &winmgr_slot, uint64_t &disk,
                                     uint64_t &key_device, uint64_t &god,
                                     const CCompilerState &compiler, bool desktop,uint64_t loader,
-                                    const std::array<bool, 2> &native_maps,
+                                    const CBootMaps &native_maps,
                                     std::vector<CNativeSourceMap> &maps)
 {
   uint64_t used = 0;
   std::set<uint64_t> seen_entries;
   std::array<uint64_t, 2> map_count{};
+  std::set<std::string> data_links;
+  char link_drive=0;
   const std::map<std::string,unsigned> key_tables{
       {"NORMAL_KEY_SCAN_DECODE_TABLE",3},{"SHIFT_KEY_SCAN_DECODE_TABLE",9},
       {"CTRL_KEY_SCAN_DECODE_TABLE",15},{"scan_code_map",157},{"num_lock_map",179}};
@@ -350,17 +352,28 @@ static uint64_t VerifyKernelSymbols(CMonitor &vm, uint64_t table_body,
           definition_used += entry[1] + name[1] + link[1] + data[1] + index[1];
           used += link[1] + data[1] + index[1];
         }
+        if (type==0x08000001 && native_maps.present[0] && native_maps.present[1])
+          Check(entry[5],("Missing source link for "+str).c_str());
         if (type==0x08000001 && key_tables.contains(str) && entry[5]) {
           auto link="FL:::/Doc/Source/Kernel/SerialDev/Keyboard.HC.Z,"+
                     std::to_string(key_tables.at(str));
           Check(!entry[6] && !entry[7] && ReadGuestName(vm,entry[5])==link &&
                     keyboard_links.insert(str).second,"Invalid keyboard table link");
           used+=VerifyCompilerAllocation(vm,entry[5],owner,link.size()+1);
-        } else if (type == 0x08000001 && (entry[5] || entry[7])) {
+        } else if (type==0x08000001 && entry[5] && !entry[7]) {
+          const auto link=ReadGuestName(vm,entry[5]);
+          const auto it=native_maps.labels.find(str);
+          if (!link_drive && link.size()>=4)
+            link_drive=link[3];
+          Check(!entry[6] && it!=native_maps.labels.end() && data_links.insert(str).second &&
+                    link==std::string("FL:")+link_drive+":/"+it->second,
+                ("Invalid data link for "+str).c_str());
+          used+=VerifyCompilerAllocation(vm,entry[5],owner,link.size()+1);
+        } else if (type == 0x08000001 && entry[7]) {
           const auto source = entry[5], map = entry[7], value = entry[10];
           const bool in_kernel =
               kernel_payload_begin <= value && value < kernel_payload_end;
-          Check(source && map && native_maps[!in_kernel] &&
+          Check(source && map && native_maps.present[!in_kernel] &&
                     (in_kernel || (compiler.payload_begin <= value &&
                                    value < compiler.payload_end)),
                 "Unexpected native source map");
@@ -437,9 +450,15 @@ static uint64_t VerifyKernelSymbols(CMonitor &vm, uint64_t table_body,
   std::cout << "Verified compiler definitions "
             << (compiler.init_started ? std::size(compiler_defines) : 0)
             << ", heap bytes " << compiler_define_used << '\n';
-  Check((map_count[0] != 0) == native_maps[0] &&
-            (map_count[1] != 0) == native_maps[1],
+  Check(data_links.size()==native_maps.labels.size() &&
+            (!link_drive || link_drive==char(ReadPhysical<1>(
+                vm,disk+offsetof(CBlkDevGlbls,boot_drv_let))[0])),
+        "Missing data links or wrong boot drive");
+  Check((map_count[0] != 0) == native_maps.present[0] &&
+            (map_count[1] != 0) == native_maps.present[1],
         "Missing native source maps from boot media");
+  if (!data_links.empty())
+    std::cout<<"Verified "<<data_links.size()<<" data links on drive "<<link_drive<<"\n";
   return used;
 }
 
@@ -1349,11 +1368,12 @@ static void VerifyFixedArea(CMonitor &vm, const CBootMedia &media,
   uint64_t owner = ReadPhysical<1>(vm, adam + 0x28)[0];
   uint64_t graphics = 0, music = 0, winmgr_slot = 0, disk = 0, key_device = 0, god = 0;
   std::vector<CNativeSourceMap> maps;
+  const CBootMaps no_maps;
   uint64_t symbol_used =
       VerifyKernelSymbols(vm, top + 0x28, output, owner, graphics, music, winmgr_slot,
                           disk, key_device, god, compiler, desktop,
                           symbols.exports.at("__unholyos_sysv.DefineLstLoadCpp"),
-                          desktop ? media.native_maps : std::array<bool, 2>{},
+                          desktop ? media.native_maps : no_maps,
                           maps);
   const uint64_t key_device_used =
       VerifyKeyDevHeap(vm, key_device, owner, desktop,symbols);

@@ -89,7 +89,7 @@ extern "C" void UserStartUpHC(), SrvStartUpHC(), StartUpTasksHC();
 
 bool HomeSysInit()
 {
-  const CHomeExport exports[]{
+  static constexpr CHomeExport exports[]{
       {"UserStartUp",UserStartUpHC,"FL:::/Doc/Source/HomeSys.HC.Z,4"},
       {"SrvStartUp",SrvStartUpHC,"FL:::/Doc/Source/HomeSys.HC.Z,14"},
       {"StartUpTasks",StartUpTasksHC,"FL:::/Doc/Source/HomeSys.HC.Z,22"}};

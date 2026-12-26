@@ -29,9 +29,11 @@ bool HomeExports(const CHomeExport *exports, unsigned count, const char *decls)
       hash.next = pending;
       hash.type = HTT_EXPORT_SYS_SYM | HTF_IMM;
       hash.str = StrNew(exports[i].name, task->data_heap);
+      auto *label=exports[i].label_source;
+      symbol->sym.src_link=StrNew(label ? label : exports[i].source,task->data_heap);
       symbol->val = reinterpret_cast<uintptr_t>(exports[i].entry);
       pending = &hash;
-      if (hash.str)
+      if (hash.str && symbol->sym.src_link)
         continue;
     }
     while (pending) {
