@@ -93,7 +93,7 @@ extern "C" void SettingsPop2(CTask *task, const CTaskSettings *tmpse)
   SndCpp(0);
 }
 
-extern "C" void SettingsPopCpp(CTask *task, int64_t flags)
+extern "C" void SettingsPop(CTask *task,int64_t flags,uint64_t old_full_refresh)
 {
   if (!task)
     task = CurrentTask();
@@ -119,9 +119,14 @@ extern "C" void SettingsPopCpp(CTask *task, int64_t flags)
     }
 
     SettingsPop2(task, tmpse);
-    RefreshCpp(1, true);
+    RefreshCpp(1,true,old_full_refresh);
     SettingsPop2(task, tmpse);
 
     Free(tmpse);
   }
+}
+
+extern "C" void SettingsPopCpp(CTask *task,int64_t flags)
+{
+  SettingsPop(task,flags,0);
 }

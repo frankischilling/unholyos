@@ -50,7 +50,7 @@ static inline CAssemblyEntry AssemblyEntry(std::string_view row)
       const auto stem=name.substr(0,name.size()-2);
       if (!stem.empty() && callee.starts_with(stem)) {
         const auto suffix=callee.substr(stem.size());
-        if (token=="HOLYC_CPP" ? suffix=="GuestCpp" :
+        if (token=="HOLYC_CPP" ? suffix.empty() || suffix=="GuestCpp" :
             suffix=="Cpp" || suffix=="OrThrowCpp" ||
             suffix=="FromHolyC" || suffix=="OrThrowFromHolyC")
           return {name,global,callee};

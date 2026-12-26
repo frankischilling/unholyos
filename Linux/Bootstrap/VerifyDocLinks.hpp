@@ -1108,6 +1108,7 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "MeshVertexNewGuestHC\tAdam/Gr/SpriteMesh.asm",
                            "CIntermediateCodeABI\tKernel/KernelACompiler.UHPP",
                            "SettingsPush\tAdam/TaskSettings.UCPP",
+                           "SettingsPop\tAdam/TaskSettings.UCPP",
                            "SettingsPop2\tAdam/TaskSettings.UCPP",
                            "InSetMsPlot\tAdam/InFile.UCPP",
                            "CWallPaperGlbls\tAdam/WallPaper.UHPP",

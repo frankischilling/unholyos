@@ -2726,9 +2726,11 @@ declared in `Kernel/KernelB.HH` and emitted by `Compiler/OptPass789A.HC`.
 `Refresh` in `Adam/WinMgr.UCPP` waits on the window manager's completed
 frame count. It follows `Refresh` in `WinMgr.HC` for forced wakes,
 message pumping, and restoring the caller's idle and full-refresh
-flags. An early call before the window manager starts can return
-immediately. The window manager also returns immediately if one of
-its callbacks calls `Refresh` while painting.
+flags. [Window messages and refresh](WindowPump.md) explains how V5.03
+uses the caller's R14 for counts of one or less. Between frames a zero
+count still pumps messages before the window manager starts. Calls
+that would wait for a missing manager or for the current callback's
+own frame return immediately.
 
 ## 3D bitmap drawing
 

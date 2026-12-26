@@ -251,7 +251,7 @@ EXTERN DCClearCpp,DCRstCpp,DCExtentsInitCpp,DCAliasCpp
 EXTERN DCNewCpp,DCDelCpp,DCSizeCpp,DCDepthBufRstCpp
 EXTERN DCDepthBufAllocCpp,DCCopyCpp,DCMonoCpp,DCColorChgCpp
 EXTERN DCSaveCpp,DCLoadCpp,GRWriteCpp,GRReadCpp
-EXTERN DCScrnCaptureCpp
+EXTERN DCScrnCapture
 EXTERN Mat4x4EquCpp,Mat4x4NewCpp
 EXTERN Mat4x4MulMat4x4EquCpp,Mat4x4MulMat4x4NewCpp,Mat4x4RotXCpp,Mat4x4RotYCpp
 EXTERN Mat4x4RotZCpp,Mat4x4ScaleCpp,Mat4x4TranslationEquCpp,Mat4x4TranslationAddCpp
@@ -427,7 +427,7 @@ EXTERN MenuDelCpp
 EXTERN MenuPushCpp
 EXTERN MenuFilePushCpp
 EXTERN MenuPopCpp
-EXTERN SettingsPushCpp,SettingsPopCpp
+EXTERN SettingsPushCpp,SettingsPop
 EXTERN HostChgDskCpp,HostChgDskBodyCpp
 EXTERN DocEntryRunCpp,DocBottomCpp,DocClearCpp,NowCpp
 EXTERN DocCursorCpp,DocHighlightCpp,DocHighlightCursorCpp,DocScrollCpp
@@ -501,7 +501,7 @@ HOLYC_CPP DCSaveHC,DCSaveCpp,3
 HOLYC_CPP DCLoadHC,DCLoadCpp,3
 HOLYC_CPP GRWriteHC,GRWriteCpp,3
 HOLYC_CPP GRReadHC,GRReadCpp,2
-HOLYC_CPP DCScrnCaptureHC,DCScrnCaptureCpp,2
+HOLYC_CPP DCScrnCaptureHC,DCScrnCapture,2,0,{MOV RDX,R14}
 HOLYC_CPP Mat4x4MulMat4x4EquHC,Mat4x4MulMat4x4EquCpp,3
 HOLYC_CPP Mat4x4MulMat4x4NewHC,Mat4x4MulMat4x4NewCpp,3
 HOLYC_CPP Mat4x4RotXHC,Mat4x4RotXCpp,2
@@ -858,7 +858,7 @@ HOLYC_CPP MenuPushHC,MenuPushCpp,1
 HOLYC_CPP MenuFilePushHC,MenuFilePushCpp,1
 HOLYC_CPP MenuPopHC,MenuPopCpp,0
 HOLYC_CPP SettingsPushHC,SettingsPushCpp,2
-HOLYC_CPP SettingsPopHC,SettingsPopCpp,2
+HOLYC_CPP SettingsPopHC,SettingsPop,2,0,{MOV RDX,R14}
 HOLYC_CPP HostChgDskHC,HostChgDskCpp,1,1
 HOLYC_CPP HostChgDskBodyHC,HostChgDskBodyCpp,1,1
 HOLYC_CPP WinZBufUpdateHC,WinZBufUpdateCpp,0

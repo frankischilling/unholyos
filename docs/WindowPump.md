@@ -26,6 +26,23 @@ point where `Adam/Win.HC` defines it after the extern in `Adam/AExts.HC`.
 C++ calling convention. `ExtendedASCII` takes no arguments, including
 when the Ctrl+Alt+A handler launches it in a separate task.
 
+### Refresh and the caller's registers
+
+`Refresh` restores `DOCf_DO_FULL_REFRESH` on the original output document.
+For counts above one it saves the previous bit before waiting. At lower
+counts the V5.03 compiler leaves `old_full_refresh` in the caller's R14.
+`LBEqu` in `Kernel/KUtils.HC` tests the whole word. Even 0x100 sets the bit.
+
+The HolyC entries for `Refresh`, `DCScrnCapture` and `SettingsPop` pass that
+register to the C++ body. Each still takes two stack arguments and returns
+with R14 intact. `KeyMapFamily2` in `Adam/Training.HC` uses R14 for its
+entries array. Calls from C++ without a HolyC register value use zero.
+
+`WinQueIPMsgs` samples motion whenever there is a focus record and no
+scroll grab. It checks the task signature when deciding whether to bypass
+double-click detection. An expired deadline sends the queued button events.
+The original comparison also takes this branch for a NaN deadline.
+
 ## Reproduce the comparison
 
 From the repository root, run both commands with a stock TempleOS DVD.
@@ -37,7 +54,15 @@ make test-window-startup
 build/Linux/TestBoot --window-startup-reference qemu-system-x86_64 "$TEMPLEOS_REFERENCE_ISO" build/window-startup-reference
 ```
 
-The pump tests upload `Linux/Fixtures/WindowPumpProbe.HC`. Compare `checks.bin`
+The pump tests first run `Linux/Fixtures/RefreshFlags.HC`. The 48 refresh
+checks cover five counts, both force settings, four R14 values and both
+callers. Eight mouse checks cover a focus record without a valid task
+signature, signed infinities, NaNs, negative zero and a subnormal deadline.
+Twelve more calls check that `Refresh(0,force)` reads the low byte of
+`force` and sets the pump semaphore even if the window manager is absent
+or makes the call itself between frames.
+
+The driver then uploads `Linux/Fixtures/WindowPumpProbe.HC`. Compare `checks.bin`
 and `messages.bin` in the two output directories. The driver also checks
 the native entry addresses against the boot exports, closes the character
 chooser with Escape and evaluates `6*7` at the prompt. Separate graphics

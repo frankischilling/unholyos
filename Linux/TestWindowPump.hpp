@@ -5,6 +5,12 @@ static void VerifyWindowPump(CCharacterGraphicsTest &test)
   auto &vm = test.vm;
   vm.ResetDeadline(180s);
   test.cmd("WinMax;AutoComplete(0);");
+  test.upload(fs::absolute("Linux/Fixtures/RefreshFlags.HC"), false, false,
+              true);
+  test.cmd("DocClear(,1);ExePutS(cgprobe);Free(cgprobe);");
+  test.wait_text("Refresh flags 48 DONE");
+  test.wait_text("Refresh mouse 8 DONE");
+  test.wait_text("Refresh zero 12 DONE");
   test.upload(fs::absolute("Linux/Fixtures/WindowPumpProbe.HC"), false, false,
               true);
   test.type(R"(DocClear(,1);ExePutS(cgprobe);Free(cgprobe);"Pump ready %d\n",6*7;)");
@@ -49,5 +55,6 @@ static void VerifyWindowPump(CCharacterGraphicsTest &test)
           ("Unexpected window message at " + std::to_string(i)).c_str());
   test.cmd("6*7;");
   test.wait_text("ans=0x0000002A=42");
-  std::cout << "Window pump matched 48 checks and 10 message results\n";
+  std::cout << "Window pump matched 60 refresh checks, 8 mouse checks, "
+               "48 window checks and 10 message results\n";
 }

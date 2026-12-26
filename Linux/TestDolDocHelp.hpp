@@ -1540,6 +1540,8 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test,bool hard_drive=false)
   std::cout<<"Verified 21 translated bodies and their C++ adapters\n";
   test.cmd(R"("Doc read and movement %d\n",NativeLinkPair("DocRead")+NativeLinkPair("DocTop")+NativeLinkPair("DocBottom");)");
   test.wait_text("Doc read and movement 3");
+  test.cmd(R"("Settings body %d\n",NativeLinkPair("SettingsPop");)");
+  test.wait_text("Settings body 1");
   test.upload(fs::absolute("Linux/Fixtures/SndSourceProbe.HC"),true,true,true);
   const auto sound=test.visible(test.wait_text("Sound sources "));
   if (sound.find("Sound sources 16 DONE")==sound.npos)
