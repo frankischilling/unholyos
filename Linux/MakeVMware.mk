@@ -68,7 +68,7 @@ test-vmware-snd: $(BUILD)/Linux/TestVMwareSnd
 	$< compare "$(VMWARE_DIR)/TempleOS-Snd/serial.log" "$(VMWARE_DIR)/UnholyOS-Snd/serial.log"
 
 VMWARE_DOC_PROBES := DirectoryPathErrorProbe DocEmptyMacroProbe DocLoadStateProbe FileErrorStateProbe
-VMWARE_DOC_PROBES += RamDiskLifetime MediaReadErrors DictionaryErrors KCfgNative GrInitTablesProbe
+VMWARE_DOC_PROBES += RamDiskLifetime MediaReadErrors DictionaryErrors KCfgNative GrInitTablesProbe GrInitReentry
 VMWARE_DOC_FILES := $(addsuffix .HC,$(addprefix Linux/Fixtures/,$(VMWARE_DOC_PROBES) GrInitTime GodDictSetup GodDictProbe))
 VMWARE_DICT := Home/Supplemental/Sup1Words/GodDict.HC
 
@@ -80,7 +80,7 @@ $(BUILD)/vmware-doc.iso: $(KCFG_FILES) Linux/Fixtures/KCfgChoices.HC $(DISTRO_AC
 $(BUILD)/vmware-doc.iso: $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(PROBE_SOURCES) $(VMWARE_DOC_FILES) \
 		$(COMPILER_RESOURCE) $(COMPILER_MODULE) $(ADAM_STARTUP_SOURCES) $(ADAM_STARTUP_DOCS) \
 		$(GOD_VOCAB) $(STARTUP_DOC) Linux/MakeVMware.mk
-	printf '%s\n' $(VMWARE_DOC_PROBES) 'GrInitTime|BootGrSetup' GodDictSetup RunGodDict GodDictProbe > $(BUILD)/VMwareDoc.LST
+	printf '%s\n' $(VMWARE_DOC_PROBES) GrInitTime GodDictSetup RunGodDict GodDictProbe > $(BUILD)/VMwareDoc.LST
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home \
 		--compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) $(addprefix --file ,$(VMWARE_DOC_FILES)) \
 		$(KCFG_ARGS) --file Linux/Fixtures/KCfgChoices.HC --file Home/Snippets/RunGodDict.HC \

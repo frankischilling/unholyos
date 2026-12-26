@@ -346,6 +346,8 @@ constexpr const char *adam_sprite_edit_names[]{
     "SMPolygon", "SMPolyLineFamily", "SMPolyPoint", "SMTextFamily", "SMBitMap",
     "SMMesh", "SMShiftableMesh", "SMTaskTitleSet", "SpriteMainEd",
     "EdSpriteIns", "EdSpriteEd"};
+constexpr const char *adam_gr_init_names[]{
+    "GrInit1", "GrSetUpTables", "WinZBufFill", "WinZBufUpdate", "GrInit2"};
 constexpr const char *adam_bitmap_editor_names[]{
     "GrInit4", "PopUpSpriteBitMap", "GrBitMapEdPrepPersistentDC",
     "GrBitMapEdTrimToExtents", "GrBitMapEdAddOutline", "GrBitMapEdEtch",
@@ -762,10 +764,12 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "ACHashAddCpp", "ACSingleFileAddCpp", "ACMainFileLstTraverseCpp",
       "ACDDictWordsAddCpp", "ACDocRstCpp", "ACSkipCrapCpp", "ACPriorWordInStrCpp",
       "ACFillInAddCpp", "ACPutChoicesCpp", "ACTaskNormalCpp", "ACTaskCtrlCpp", "ACTaskAltCpp"};
+  constexpr std::string_view gr_init_imports[]{
+      "GrSetUpTablesHolyC","WinZBufFillCpp","GrInit2HolyC"};
   Check(native_imports == 154 + std::size(home_imports) + std::size(doc_output_imports) +
             std::size(iso_writer_imports) + std::size(doc_conversion_imports) +
             std::size(win_registry_imports) + std::size(ode_imports) + std::size(ac_imports) +
-            std::size(utility_imports) + std::size(float_imports) &&
+            std::size(utility_imports) + std::size(float_imports) + std::size(gr_init_imports) &&
             std::ranges::all_of(utility_imports, [&](auto name) {
               return import_names.contains("__unholyos_sysv." + std::string(name));
             }) &&
@@ -867,6 +871,9 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             import_names.contains("__unholyos_sysv.TaskExeCpp") &&
             import_names.contains("__unholyos_sysv.CallHolyC1Checked") &&
             import_names.contains("__unholyos_sysv.CallHolyC0") &&
+            std::ranges::all_of(gr_init_imports,[&](auto name) {
+              return import_names.contains("__unholyos_sysv."+std::string(name));
+            }) &&
             import_names.contains("__unholyos_sysv.GrInitStart") &&
             import_names.contains("__unholyos_sysv.GrInitPrepare") &&
             import_names.contains("__unholyos_sysv.GrInitPrepareNative") &&
@@ -964,6 +971,8 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
   for (const std::string name : adam_task_names)
     expected_exports.insert("__unholyos_holyc."+name+"Guest");
   for (const std::string name : adam_mesh_names)
+    expected_exports.insert("__unholyos_holyc."+name+"Guest");
+  for (const std::string name : adam_gr_init_names)
     expected_exports.insert("__unholyos_holyc."+name+"Guest");
   for (const std::string name : adam_bitmap_editor_names)
     expected_exports.insert("__unholyos_holyc."+name+"Guest");

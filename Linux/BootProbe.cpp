@@ -93,14 +93,6 @@ static bool BootSourcesRead(const CDrv &dv)
 
 static CExeResult BootIndexed(const char *src);
 
-extern "C" void BootGrSetupHC();
-
-extern "C" void BootGrSetupCpp()
-{
-  if (!gr_native_init || !GrSetUpTables())
-    RaiseHolyC(0x7363696870617247); // Graphics
-}
-
 static void BootSourceFile(const CDrv &dv,const char *source,const char *export_name)
 {
   // A standalone fixture can redeclare a symbol already typed by Adam.
@@ -110,11 +102,6 @@ static void BootSourceFile(const CDrv &dv,const char *source,const char *export_
   CHashExport binding{};
   if (symbol)
     binding=*reinterpret_cast<CHashExport *>(symbol);
-  else if (export_name && !StrNCmpCpp(export_name,"BootGrSetup",sizeof("BootGrSetup"))) {
-    binding.sym.hash.str=export_name;
-    binding.sym.hash.type=HTT_EXPORT_SYS_SYM;
-    binding.val=reinterpret_cast<uintptr_t>(BootGrSetupHC);
-  }
   if (binding.sym.hash.str)
     HashAdd(&binding.sym.hash,table);
   BootFileProgramReport(dv,source);

@@ -67,9 +67,8 @@ make -j8 vmware-doc BUILD=build/doc VMWARE_DIR=VMs/doc TEMPLEOS_REFERENCE_ISO=/p
 ```
 
 Boot `VMs/doc/TempleOS-Doc/Boot.vmx` and `VMs/doc/UnholyOS-Doc/Boot.vmx`.
-Wait for `Graphics timing 0 1 DONE` in the reference machine's
-`serial.log` and `Graphics timing 1 1 DONE` on UnholyOS. Power off
-both machines and compare the logs.
+Wait for `Dictionary words BAD8B1C4DED5BE8B DONE` in both copies
+of `serial.log`. Power off both machines and compare the logs.
 
 ```sh
 make test-vmware-doc BUILD=build/doc VMWARE_DIR=VMs/doc
@@ -95,11 +94,19 @@ RAM drive statements and the prompts that follow a change of settings.
 The graphics probe checks the six screen contexts, palette hook, pen
 bitmaps and padding, circle spans, glyph masks, color and zoom tables.
 The comparator requires the UnholyOS test kernel to report native setup.
-The timing probe runs `GrSetUpTables` nine times with fresh buffers.
+The second graphics probe calls the initializers again with a shorter
+sprite list, then checks window clipping and an empty window queue.
+The timing probe calls `&GrSetUpTables` nine times with fresh buffers.
+On UnholyOS it checks that the address is the native adapter. It seeds
+two rows with wide and narrow limits before each call.
 It compares each result with the live tables and restores the original
 graphics state before enabling interrupts. Each `Table clocks` line
 reports a sample in timestamp counter ticks. The comparator reports
 the median for each guest. Host load can affect these measurements.
+
+The last probe runs the original `Sup1Words/GodDict.HC` through the
+[dictionary launcher](Supplemental.md). It checks when the temporary
+name disappears and compares 2,048 dictionary lookups.
 
 ### Compare the PCM mixer
 

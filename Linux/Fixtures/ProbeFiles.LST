@@ -8,6 +8,7 @@ RamDiskLifetime
 DictionaryErrors
 KCfgNative
 GrInitTablesProbe
+GrInitReentry
 FileUtilitiesProbe
 FileReportsProbe
 LocalInitProbe

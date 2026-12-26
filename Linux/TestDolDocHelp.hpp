@@ -353,7 +353,17 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
                    "gr","TEXT_ROWS","TEXT_COLS"})
     verify_source(std::string("MN:")+name,"Adam/Gr/GrGlbls.HC");
   verify_source("MN:ST_RAINBOW_10","Adam/Gr/GrPalette.HC");
-  verify_source("MN:ST_SPRITE_ELEM_CODES","Adam/Gr/GrInitA.HC");
+  verify_source("MN:ST_SPRITE_ELEM_TYPES","Adam/Gr/GrInitA.UCPP");
+  verify_source("MN:ST_SPRITE_ELEM_CODES","Adam/Gr/GrInitA.UCPP");
+  verify_source("MN:GrInit1","Adam/Gr/GrInitA.HC");
+  verify_source("MN:GrInit1Cpp","Adam/Gr/GrInitA.UCPP");
+  verify_source("MN:GrInit1GuestHC","Adam/Gr/GrInitA.asm");
+  for (const char *name:{"WinZBufFill","WinZBufUpdate","GrSetUpTables","GrInit2"}) {
+    const auto link=std::string("MN:")+name;
+    verify_source(link,"Adam/Gr/GrInitB.HC");
+    verify_source(link+"GuestHC","Adam/Gr/GrInitB.asm");
+  }
+  verify_source("MN:WinZBufFillCpp","Adam/Gr/GrInitB.UCPP");
   verify_source("MN:ST_DAYS_OF_WEEK","Kernel/KDefine.UCPP");
   verify_source("MN:ST_ARG_TYPES","Compiler/CInit.UCPP");
   verify_source("MN:ST_DOC_FLAGS","Adam/DolDoc/DocInit.UCPP");

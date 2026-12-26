@@ -1,18 +1,17 @@
 // Time the same GrSetUpTables call in fresh buffers on both DVDs.
-// Only the UnholyOS test kernel supplies the private native callback.
+// Use the same address that a HolyC program gets from Adam.
 U0 GrInitTime()
 {
   U0 (*setup)();
-  CHashExport *entry=HashFind("BootGrSetup",Fs->hash_table,HTT_EXPORT_SYS_SYM);
+  CHashExport *entry=HashFind("__unholyos_holyc.GrSetUpTablesGuest",Fs->hash_table,HTT_EXPORT_SYS_SYM);
   CGrGlbls *old=MAlloc(sizeof(CGrGlbls));
   CDC *image=DCNew(GR_WIDTH,GR_HEIGHT);
   U8 *bits=MAlloc(2048),*colors=MAlloc(2048);
   I64 i,n,t,flags,ticks[9];
   Bool valid=TRUE;
-  if (entry)
-    setup=entry->val;
-  else
-    setup=&GrSetUpTables;
+  setup=&GrSetUpTables;
+  if (entry && setup!=entry->val)
+    valid=FALSE;
   for (n=0;n<9;n++) {
     flags=GetRFlags;
     CLI
@@ -29,6 +28,11 @@ U0 GrInitTime()
     MemSet(gr.even_pen_brushes,0,sizeof(gr.even_pen_brushes));
     MemSet(gr.odd_pen_brushes,0,sizeof(gr.odd_pen_brushes));
     MemSet(gr.scrn_zoom_tables,0,sizeof(gr.scrn_zoom_tables));
+    // Existing wider rows survive. Narrow rows expand to fit the pen.
+    gr.circle_lo[10][4]=-99;
+    gr.circle_hi[10][4]=101;
+    gr.circle_lo[12][4]=99;
+    gr.circle_hi[12][4]=-101;
     try {
       t=GetTSC;
       (*setup)();
@@ -39,6 +43,10 @@ U0 GrInitTime()
       PutExcept;
       return;
     }
+    if (gr.circle_lo[10][4]!=-99 || gr.circle_hi[10][4]!=101)
+      valid=FALSE;
+    gr.circle_lo[10][4]=old->circle_lo[10][4];
+    gr.circle_hi[10][4]=old->circle_hi[10][4];
     if (MemCmp(gr.to_8_bits,old->to_8_bits,2048) ||
         MemCmp(gr.to_8_colors,old->to_8_colors,2048) ||
         MemCmp(gr.circle_lo,old->circle_lo,sizeof(gr.circle_lo)) ||

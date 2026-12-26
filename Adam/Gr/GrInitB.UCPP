@@ -29,7 +29,7 @@ void GrTablesDel()
   }
 }
 
-static bool GrSetUpTablesCpp()
+static bool GrSetUpTablesCpp(bool startup)
 {
   for (unsigned i=0;i<256;i++) {
     uint64_t bits=0;
@@ -39,41 +39,44 @@ static bool GrSetUpTablesCpp()
     gr.to_8_bits[i]=bits;
     gr.to_8_colors[i]=i*0x0101010101010101ULL;
   }
-  // WinMgrTask owns the pen contexts and each zoom table. Keep DCNew's
-  // allocation order, including the four zero-size contexts.
   for (int i=0;i<int(GR_PEN_BRUSHES_NUM);i++) {
-    auto *dc=gr.pen_brushes[i]=DCNewForStartup(i,i);
-    if (!dc) return false;
-    dc->color.c0.color=COLOR_MONO;
-    auto *collision=gr.collision_pen_brushes[i]=DCNewForStartup(i,i);
-    if (!collision) return false;
-    collision->color.c0.color=COLOR_INVALID;
-    auto *even=gr.even_pen_brushes[i]=DCNewForStartup(i,i);
-    if (!even) return false;
-    even->color.c0.color=COLOR_MONO;
-    auto *odd=gr.odd_pen_brushes[i]=DCNewForStartup(i,i);
-    if (!odd) return false;
-    odd->color.c0.color=COLOR_MONO;
-
-    // GrPlot0 on a new DC stores one byte. All four masks use the same
-    // strict circle test. The span table counts rows from the bottom.
+    // Each row is a single symmetric span. Find its first included
+    // pixel using the strict test in GrInitB.HC before allocating a pen.
     const int k=i+1,rr=k*k;
+    uint8_t left[GR_PEN_BRUSHES_NUM];
     for (int y=1;y<k;y++) {
-      int dy=y*2-k,offset=(y-1)*dc->width_internal;
-      int lo=0,hi=0;
-      for (int x=1;x<k;x++) {
-        int dx=x*2-k;
-        if (dy*dy+dx*dx<rr) {
-          int d=x-1-(i>>1),pos=offset+x-1;
-          if (d<lo) lo=d;
-          if (d>hi) hi=d;
-          dc->body[pos]=COLOR_MONO;
-          collision->body[pos]=COLOR_INVALID;
-          ((x^y)&1 ? odd : even)->body[pos]=COLOR_MONO;
-        }
+      const int dy=y*2-k;
+      int x=1;
+      while ((x*2-k)*(x*2-k)+dy*dy>=rr)
+        x++;
+      left[y-1]=x-1;
+      const int lo=x-1-(i>>1),hi=k-x-1-(i>>1);
+      if (lo<gr.circle_lo[i][i-y]) gr.circle_lo[i][i-y]=lo;
+      if (hi>gr.circle_hi[i][i-y]) gr.circle_hi[i][i-y]=hi;
+    }
+
+    // WinMgrTask owns all four DCs, including the zero-size ones.
+    // Finish one pen before allocating the next as in GrSetUpTables.
+    for (unsigned n=0;n<4;n++) {
+      auto *dc=startup ? DCNewForStartup(i,i) : DCNewCpp(i,i,CurrentTask(),false);
+      if (!dc) return false;
+      switch (n) {
+        case 0: gr.pen_brushes[i]=dc; break;
+        case 1: gr.collision_pen_brushes[i]=dc; break;
+        case 2: gr.even_pen_brushes[i]=dc; break;
+        case 3: gr.odd_pen_brushes[i]=dc; break;
       }
-      gr.circle_lo[i][i-y]=lo;
-      gr.circle_hi[i][i-y]=hi;
+      const uint8_t color=n==1 ? COLOR_INVALID : COLOR_MONO;
+      dc->color.c0.color=color;
+      for (int y=0;y<i;y++) {
+        auto *row=dc->body+y*dc->width_internal;
+        int x=left[y],end=i-x;
+        if (n<2)
+          MemSet(row+x,color,end-x);
+        else
+          for (x+=(x^y^n)&1;x<end;x+=2)
+            row[x]=color;
+      }
     }
   }
   if (!(SYS_RUN_LEVEL&RLF_VGA)) {
@@ -85,7 +88,8 @@ static bool GrSetUpTablesCpp()
     MemSet(gr.scrn_image->body,0,GR_WIDTH*GR_HEIGHT/2);
   }
   for (unsigned i=1;i<=GR_SCRN_ZOOM_MAX;i++) {
-    auto *dst=gr.scrn_zoom_tables[i]=MAlloc(256*i,CurrentTask()->data_heap);
+    auto *dst=gr.scrn_zoom_tables[i]=startup ? MAlloc(256*i,CurrentTask()->data_heap) :
+                                              MAllocOrThrowCpp(256*i);
     if (!dst) return false;
     for (unsigned j=0;j<256;j++) {
       uint64_t m=0;
@@ -99,9 +103,14 @@ static bool GrSetUpTablesCpp()
   return true;
 }
 
+extern "C" void GrSetUpTablesHolyC()
+{
+  GrSetUpTablesCpp(false);
+}
+
 bool GrSetUpTables()
 {
-  if (gr_native_init ? GrSetUpTablesCpp() :
+  if (gr_native_init ? GrSetUpTablesCpp(true) :
       GrInitCall(reinterpret_cast<const CHashFun *>(
           HashSingleTableFind("GrSetUpTables",adam_task->hash_table,HTT_FUN))))
     return true;
@@ -110,7 +119,7 @@ bool GrSetUpTables()
   return false;
 }
 
-static void WinZBufFill(CTask *task)
+extern "C" void WinZBufFillCpp(CTask *task)
 {
   const int64_t border = !(task->display_flags & DISPLAYF_NO_BORDER);
   auto clamp = [](int64_t value, int64_t lo, int64_t hi) {
@@ -131,7 +140,7 @@ static void WinZBufFill(CTask *task)
 
 extern "C" void WinZBufUpdateCpp()
 {
-  if (!sys_winmgr_task || !gr.win_z_buf)
+  if (!gr.win_z_buf)
     return;
   auto flags = GetRFlags();
   asm volatile("cli" : : : "memory");
@@ -144,7 +153,7 @@ extern "C" void WinZBufUpdateCpp()
       break;
     if (task->display_flags & DISPLAYF_SHOW) {
       task->win_z_num = z++;
-      WinZBufFill(task);
+      WinZBufFillCpp(task);
     }
     task = task->next_task;
   } while (task != sys_winmgr_task && z < 0x10000);
@@ -205,56 +214,76 @@ extern "C" void GrInitAbort(uintptr_t palette)
   GrBindDCSource(nullptr);
 }
 
-static bool GrInit2Cpp()
+static bool GrInit2Cpp(bool startup)
 {
   MemSet(&gr,0,sizeof(CGrGlbls));
   auto *heap=CurrentTask()->data_heap;
-  gr.sprite_hash=HashTableNew(512,heap);
-  if (!gr.sprite_hash ||
-      HashDefineLstAddCpp("ST_SPRITE_ELEM_CODES",SPHT_ELEM_CODE,gr.sprite_hash)!=SPT_TYPES_NUM)
-    return false;
+  if (startup) {
+    gr.sprite_hash=HashTableNew(512,heap);
+    if (!gr.sprite_hash ||
+        HashDefineLstAddCpp("ST_SPRITE_ELEM_CODES",SPHT_ELEM_CODE,gr.sprite_hash)!=SPT_TYPES_NUM)
+      return false;
+  } else {
+    gr.sprite_hash=HashTableNewCpp(512,CurrentTask());
+    HashDefineLstAddHolyC("ST_SPRITE_ELEM_CODES",SPHT_ELEM_CODE,gr.sprite_hash);
+  }
   gr.scrn_zoom=1;
 
   PaletteSetStdCpp();
   fp_set_std_palette=reinterpret_cast<uintptr_t>(PaletteSetStdHC);
   GrPaletteIndicesSetCpp();
 
-  gr.to_8_bits=reinterpret_cast<int64_t *>(MAlloc(256*sizeof(int64_t),heap));
-  gr.to_8_colors=reinterpret_cast<int64_t *>(MAlloc(256*sizeof(int64_t),heap));
-  gr.text_base=reinterpret_cast<uint32_t *>(CAlloc(GrTextCells()*sizeof(uint32_t),heap));
-  gr.vga_text_cache=reinterpret_cast<uint16_t *>(MAlloc(GrTextCells()*sizeof(uint16_t),heap));
-  gr.win_uncovered_bitmap=reinterpret_cast<uint16_t *>(CAlloc(65536/8,heap));
+  auto alloc=[&](size_t size) {
+    return startup ? MAlloc(size,heap) : MAllocOrThrowCpp(size);
+  };
+  auto zero=[&](size_t size) {
+    return startup ? CAlloc(size,heap) : CAllocOrThrowCpp(size);
+  };
+  gr.to_8_bits=reinterpret_cast<int64_t *>(alloc(256*sizeof(int64_t)));
+  gr.to_8_colors=reinterpret_cast<int64_t *>(alloc(256*sizeof(int64_t)));
+  gr.text_base=reinterpret_cast<uint32_t *>(zero(GrTextCells()*sizeof(uint32_t)));
+  gr.vga_text_cache=reinterpret_cast<uint16_t *>(alloc(GrTextCells()*sizeof(uint16_t)));
+  gr.win_uncovered_bitmap=reinterpret_cast<uint16_t *>(zero(65536/8));
   gr.highest_uncovered=0;
-  gr.win_z_buf=reinterpret_cast<uint16_t *>(MAlloc(GrTextCells()*sizeof(uint16_t),heap));
+  gr.win_z_buf=reinterpret_cast<uint16_t *>(alloc(GrTextCells()*sizeof(uint16_t)));
   if (!gr.to_8_bits || !gr.to_8_colors || !gr.text_base || !gr.vga_text_cache ||
       !gr.win_uncovered_bitmap || !gr.win_z_buf)
     return false;
 
-  gr.dc2=DCNewForStartup(GR_WIDTH,GR_HEIGHT);
+  auto screen=[&]() {
+    return startup ? DCNewForStartup(GR_WIDTH,GR_HEIGHT) :
+                     DCNewCpp(GR_WIDTH,GR_HEIGHT,CurrentTask(),false);
+  };
+  gr.dc2=screen();
   if (!gr.dc2) return false;
   gr.dc2->flags|=DCF_SCRN_BITMAP;
-  gr.dc_cache=DCNewForStartup(GR_WIDTH,GR_HEIGHT);
+  gr.dc_cache=screen();
   if (!gr.dc_cache) return false;
-  gr.dc=DCNewForStartup(GR_WIDTH,GR_HEIGHT);
+  gr.dc=screen();
   if (!gr.dc) return false;
   gr.dc->flags|=DCF_SCRN_BITMAP|DCF_ON_TOP;
   DCFillCpp(gr.dc,TRANSPARENT);
-  gr.dc1=DCNewForStartup(GR_WIDTH,GR_HEIGHT);
+  gr.dc1=screen();
   if (!gr.dc1) return false;
   gr.dc1->flags|=DCF_SCRN_BITMAP;
-  gr.scrn_image=DCNewForStartup(GR_WIDTH,GR_HEIGHT);
+  gr.scrn_image=screen();
   if (!gr.scrn_image) return false;
-  gr.zoomed_dc=DCNewForStartup(GR_WIDTH,GR_HEIGHT);
+  gr.zoomed_dc=screen();
   if (!gr.zoomed_dc) return false;
   gr.zoomed_dc->flags|=DCF_SCRN_BITMAP;
   return true;
+}
+
+extern "C" void GrInit2HolyC()
+{
+  GrInit2Cpp(false);
 }
 
 static bool GrInitContexts(CHashTable *table)
 {
   const auto *fun=reinterpret_cast<const CHashFun *>(HashSingleTableFind("GrInit2",table,HTT_FUN));
   if (!fun || !fun->exe_addr || fun->arg_cnt || !fun->cls.sym.dbg_info ||
-      !(gr_native_init ? GrInit2Cpp() : GrInitCall(fun)) ||
+      !(gr_native_init ? GrInit2Cpp(true) : GrInitCall(fun)) ||
       !gr.sprite_hash || !gr.to_8_bits || !gr.to_8_colors || !gr.text_base ||
       !gr.vga_text_cache || !gr.win_z_buf || !gr.win_uncovered_bitmap ||
       !gr.dc || !gr.dc1 || !gr.dc2 || !gr.dc_cache || !gr.scrn_image || !gr.zoomed_dc)

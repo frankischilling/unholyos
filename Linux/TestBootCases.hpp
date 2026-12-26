@@ -1015,6 +1015,7 @@ static void TestCompilerFailures(const char *qemu, const fs::path &iso,
       {"wrong-tip-arguments", "adam", CBootPhase::AdamSourceFailed, "Training.HC"},
       {"invalid-ode-factor", "adam", CBootPhase::AdamSourceFailed, "AMathODE.HC"},
       {"missing-graphics-label", "adam", CBootPhase::AdamSourceFailed, "Gr/GrAsm.HC"},
+      {"failed-sprite-lists", "adam", CBootPhase::AdamSourceFailed, "Gr/GrInitA.HC"},
       {"failed-graphics-init", "adam", CBootPhase::AdamSourceFailed, "Gr/GrInitB.HC"},
       {"malformed-graphics-math", "adam", CBootPhase::AdamSourceFailed, "Gr/GrMath.HC"},
       {"fixed-argument-print", "adam", CBootPhase::AdamSourceFailed, "Gr/GrBitMap.HC"},
@@ -1108,14 +1109,15 @@ static void TestCompilerFailures(const char *qemu, const fs::path &iso,
           const auto pos=std::search(begin,end,alias.begin(),alias.end());
           Check(pos!=end,"Missing DCBlotColor4 declaration");
           pos[alias.size()-1]='5';
-        } else if (test.adam_source == "Gr/GrInitB.HC") {
+        } else if (test.adam_source=="Gr/GrInitA.HC" || test.adam_source=="Gr/GrInitB.HC") {
+          const bool lists=test.adam_source=="Gr/GrInitA.HC";
           const auto gr = FindRedSeaEntry(original, adam_dir, "Gr");
           const auto gr_dir = ReadLE(original, gr + 40, 8);
-          const auto entry = FindRedSeaEntry(original, gr_dir, "GrInitB.HC");
+          const auto entry=FindRedSeaEntry(original,gr_dir,lists ? "GrInitA.HC" : "GrInitB.HC");
           const auto start = ReadLE(original, entry + 40, 8) * 512;
           const auto size = ReadLE(original, entry + 48, 8);
-          constexpr std::string_view tail = "}\n\nGrInit2;";
-          constexpr std::string_view failure = "  throw('AdamGr');\n}\n\nGrInit2;\n";
+          const std::string_view tail=lists ? "}\nGrInit1;" : "}\n\nGrInit2;";
+          const std::string failure="  throw('AdamGr');\n"+std::string(tail)+"\n";
           const auto begin = image.begin() + start;
           const auto end = begin + size;
           const auto pos = std::search(begin, end, tail.begin(), tail.end());

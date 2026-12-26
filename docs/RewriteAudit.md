@@ -912,12 +912,17 @@ the table, while `ACDWordsLoad` resets the count before the file read.
   original text-base, graphics assembly, palette, and device-context
   routines. Native device contexts and HolyC callers use the original
   standard palette array.
-  `GrInitB.UCPP` builds the sprite hash and six screen contexts in Adam.
+  `GrInitA.UCPP` loads the two sprite lists. `GrInitB.UCPP` builds the
+  sprite hash and six screen contexts in Adam.
   The window manager builds the pen bitmaps, glyph, color and zoom tables.
   Both VMware guests returned `Graphics tables 3FF DONE` for all 256
   brush contexts, their pixels and padding, the circle spans, screen
   callbacks and eight zoom levels. The test DVD records whether it ran
-  the native setup. An edited `GrInitB.HC` keeps control of both stages.
+  the native setup. [GrInitReentry.HC](../Linux/Fixtures/GrInitReentry.HC)
+  returned `Graphics reentry 7F DONE` in both guests. It repeats list
+  creation, installs a shorter list with an alias and tests clipped
+  windows and an empty task queue. Editing either initializer on disk
+  keeps its HolyC definitions active.
   The linked parser also loads the later graphics and sprite sources.
   The [original startup tests](Boot.md#original-adam-startup) run
   `StartOS.HC`, the original headers, `MakeAdam.HC` and Home on DVD

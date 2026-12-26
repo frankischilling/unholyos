@@ -2848,9 +2848,11 @@ After setting its geometry, the window manager calls `GrSetUpTables`
 as in `Adam/WinMgr.HC::WinMgrTask`. On the standard DVD,
 `Adam/Gr/GrInitB.UCPP` builds the glyph masks, color and zoom tables,
 circle spans and four sets of pen bitmaps. Each new pen has a zeroed
-body, no depth buffer and the default copy operation. One circle test
-per pixel supplies all four masks, preserving the unused bytes at the
-end of each row. The span table counts rows from the bottom.
+body, no depth buffer and the default copy operation. The strict circle
+test gives the first pixel in each row. Symmetry gives the last one.
+The four masks share those limits and leave the row padding untouched.
+The span table counts rows from the bottom. As in `GrInitB.HC`, a
+second call can widen existing spans and keeps any wider limits.
 
 Adam owns the screen contexts and storage for glyph masks and colors.
 The window manager owns the pen contexts, their bitmaps and matrices,
@@ -4801,7 +4803,9 @@ draws the placeholder when `SpriteTypeMask` detects an invalid
 attachment. Scrolling tags and the sprite editor remain pending.
 
 `GrInitA.UCPP` registers the two sprite element name lists from
-`GrInitA.HC`. `Gr.UHPP` follows the packed queued `CSprite` layout in
+`GrInitA.HC`. Each call makes new definitions and copies their data.
+The index entries still point at the original writable strings, as in
+`Kernel/KDefine.HC`. `Gr.UHPP` follows the packed queued `CSprite` layout in
 `Gr.HH`, including the 16-byte queue prefix and the overlaid element
 records. `SpriteNew.UCPP` exposes the queued-element size and summary.
 `SpriteCode.UCPP` writes the text form used by the sprite editor.
@@ -10123,7 +10127,12 @@ and four callback fields in `GrGlbls.HC`. A callback declared on a
 continuation line links to that line, even when its parent function
 starts on the previous line.
 
-The original `Gr/GrInitA.HC::GrInit1` registers both sprite lists.
+`Gr/GrInitA.asm` stores the original `GrInitA.HC` in `Compiler.BIN`.
+When the installed bytes match, Adam keeps the HolyC declaration and
+line table and calls `GrInit1Cpp` to register both sprite lists.
+An edited file runs its own top-level statements and retains its
+`GrInit1` entry. The startup test throws after creating both lists
+and checks that Adam removes the failed namespace.
 `Gr/Gr.HH` supplies the packed classes, constants and help indexes in the
 guest namespace. `Gr/GrExt.HC` binds five forward declarations to native
 implementations. `Gr/GrBitMap.asm` adapts the four arguments to
@@ -10173,9 +10182,11 @@ the installed file makes both tasks run its HolyC routines. The original
 As in `Adam/Gr/MakeGr.HC`, Adam initializes the palette, six screen
 contexts and sprite hash before loading the math, screen and bitmap
 sources. It discards the initialized graphics state if any
-intervening source fails to load. The loaded `WinZBufUpdate` serves
-HolyC callers. The native window manager
-uses the batched coverage update in `Gr/GrInitB.UCPP`.
+intervening source fails to load. For the original source, HolyC calls
+to `GrSetUpTables`, `WinZBufFill`, `WinZBufUpdate` and `GrInit2` enter
+the same implementations through `GrInitB.asm`. A direct `GrInit2` uses
+the calling task's sprite list and allocation exceptions. The boot path
+checks the expected 30 entries and can unwind before a handler exists.
 
 `Compiler/CMisc.UCPP` implements `Option` and `GetOption` on the active
 compiler context. `OPTf_NO_REG_VAR` disables automatic local-register
