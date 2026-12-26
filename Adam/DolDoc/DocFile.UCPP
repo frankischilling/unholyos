@@ -358,8 +358,10 @@ bool DocCaptureUndo(CDoc &doc, bool force)
   doc.flags &= ~DOCF_UNDO_DIRTY;
   doc.undo_cnt++;
   undo->doc_flags = doc.flags;
+  // DocFile.HC commits the undo record before autosave. A failed write
+  // throws before DocUnlock, leaving the caller in control of the lock.
   if (doc.flags & DOCF_AUTO_SAVE)
-    DocWriteCpp(&doc, false);
+    DocWriteGuestCpp(&doc,false);
   return true;
 }
 
@@ -387,12 +389,6 @@ void DocUndoRestore(CDoc &doc)
 
 extern "C" void DocGRCpp(CDoc *doc,const char *filename);
 
-static void DocTypeTrailingNewLines(CDoc &doc,int64_t count)
-{
-  for (int64_t i=0;i<count;i++)
-    DocPutS(doc,"\n",1);
-}
-
 extern "C" uint64_t DocTypeCpp(CDoc *doc, const char *name,
                                int64_t trailing_new_lines)
 {
@@ -400,24 +396,23 @@ extern "C" uint64_t DocTypeCpp(CDoc *doc, const char *name,
     doc = DocPut();
   if (!doc || doc->doc_signature != DOC_SIGNATURE_VAL)
     return 0;
-  if (!FilesFindMatch(name,FILEMASK_TXT) && !DocNativeSource(name)) {
-    if (!FilesFindMatch(name,FILEMASK_GR))
+  if (FilesFindMatch(name,FILEMASK_TXT) || DocNativeSource(name)) {
+    auto *source=DocReadGuestCpp(name,0);
+    if (!source)
       return 0;
+    const bool inserted=DocInsDoc(*doc,*source);
+    if (inserted && IsRawCpp())
+      DocDump(source,100000);
+    DocDelCpp(source);
+    if (!inserted)
+      return 0;
+  } else if (FilesFindMatch(name,FILEMASK_GR))
     DocGRCpp(doc,name);
-    DocTypeTrailingNewLines(*doc,trailing_new_lines);
-    return 1;
-  }
-  auto *source = DocReadCpp(name, 0);
-  if (!source)
+  else
     return 0;
-  CDocLock lock(*doc);
-  bool inserted = DocInsDoc(*doc, *source);
-  if (inserted && IsRawCpp())
-    DocDump(source, 100000);
-  DocDelCpp(source);
-  if (inserted)
-    DocTypeTrailingNewLines(*doc,trailing_new_lines);
-  return inserted;
+  const uint64_t args[]{uint64_t(trailing_new_lines),'\n'};
+  DocPrintCpp(doc,"%h*c",2,args);
+  return 1;
 }
 
 extern "C" uint64_t TypeCpp(const char *name, int64_t trailing_new_lines)

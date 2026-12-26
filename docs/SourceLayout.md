@@ -4525,6 +4525,13 @@ private `DocFileReadHC` adapter. `DocRead` reads the archived bytes and
 keeps the Home name for the title and saves. The HolyC entry points keep
 their original arguments. Explicit source links still open the archive.
 
+On a read error, `DocFileEd` restores `Silent` and leaves the requested
+line alone. The catch in `Adam/DolDoc/DocLink.HC` leaves
+`Fs->catch_except` clear, so the caller of `DocFileEd`, `Ed` or `Plain`
+receives the exception. A missing file on a valid drive instead returns
+false with line one under `EDF_BAIL`. The native editor releases its
+temporary link strings before it passes the error back to HolyC.
+
 When a link names a file directly under the boot drive's `Home` directory,
 `DocLinkPathsModule` checks the account copy and the installed default at
 the drive root before trying `/Doc/Source`. For an inherited file,
@@ -6766,6 +6773,12 @@ entries and checks tab expansion, horizontal scrolling, backspace,
 an empty input line, the height of the help text and stack cleanup.
 
 Raw `Ed` calls use `EdLite`. `Fix` opens the saved file-and-line string.
+`EdLite.HC` sets raw, debug and single-user mode before `FileRead` and
+restores them after `FileWrite`. A file exception therefore leaves all
+three modes on. A failed save also leaves `RWF_SHOW_DOLLAR` on and
+`RWF_SCROLL` off. The read and write tests in `DocFileErrors.HC` record
+those flags and restore the caller's settings before continuing.
+
 `FixSet`, `Fix` and the Compile Check action in `Adam/DolDoc/DocCodeTools.HC`
 yield while waiting for `SEMA_FIX`. They release the semaphore before
 opening an editor or moving the cursor. A task waiting on the same CPU
@@ -11292,10 +11305,23 @@ extents and the screen edges, including when a displayed document changes.
 boot drive as in `Kernel/KTask.HC::TaskInit`.
 `DocLink.UCPP` also evaluates the HolyC expression in an `AD:` link and
 passes the address and byte count to `SrcEdLink`.
+
+`DocFile.UCPP::DocTypeCpp` follows `Adam/DolDoc/DocFile.HC::DocType`
+through `DocRead` and `DocInsDoc` for text or `DocGR` for a graphic.
+Both paths print the trailing newlines with one `%h*c` call. A bad
+drive or archive raises `Drv` or `Compress` before changing the
+destination. `DocLineWrite` releases its temporary document before
+propagating a write exception. On a read-only disk, the current
+directory remains the destination directory after `BlkDev`.
+
 `DocFile.UCPP::DocCaptureUndo` checks `DOCF_ALLOW_UNDO` before taking
 the document lock. It compares signed TSC timestamps, following
 `Adam/DolDoc/DocFile.HC`, and captures the original cursor marker in each
-snapshot. Alt-Backspace restores from the document's undo queue, and
+snapshot. If autosave throws, the snapshot stays in the queue and the
+task still owns the lock, as in the original call to `DocWrite` before
+`DocUnlock`. [DocFileErrors.HC](../Linux/Fixtures/DocFileErrors.HC) tests
+both lock states and the file errors on a disposable RAM drive.
+Alt-Backspace restores from the document's undo queue, and
 the file editor shows its count in the border. Restore keeps the break-lock
 bit from the current `DocLock` acquisition. As in
 `Adam/DolDoc/DocNew.HC::DocUnlock`, releasing a document also delivers a

@@ -192,7 +192,7 @@ extern "C" bool EdCpp(const char *link_st, int64_t edf_dof_flags)
   int64_t num;
   const int64_t type=EdLinkCvtPaths(link_st,&filename,&needle_str,&num,
                                    edf_dof_flags,&edit_name);
-  bool res = false;
+  bool res=false,threw=false;
   uint64_t error=0;
   if ((type == LK_DEF || type == LK_HELP_INDEX) && filename) {
     res = !(edf_dof_flags & EDF_WAS_WRITE);
@@ -214,17 +214,19 @@ extern "C" bool EdCpp(const char *link_st, int64_t edf_dof_flags)
       }
     }
   } else if (type >= 0 && filename && IsRawCpp()) {
-    res = EdLiteCpp(filename, num, edf_dof_flags);
+    res=EdLiteChecked(filename,num,edf_dof_flags,error);
   } else if (type >= 0 && filename) {
     const bool in_memory = LK_DOC <= type && type <= LK_DOC_LINE;
     if ((edf_dof_flags & EDF_BAIL) || in_memory || DocNativeSource(filename) ||
         FilesFindMatch(filename, FILEMASK_TXT) ||
         PopUpCancelOkCpp("$RED$$BK,1$WARNING:$FG$$BK,0$ Not Text File\n\n", nullptr))
-      res=DocFileEd(type,filename,needle_str,&num,edf_dof_flags,edit_name);
+      res=DocFileEd(type,filename,needle_str,&num,edf_dof_flags,edit_name,threw);
   }
   Free(edit_name);
   Free(filename);
   Free(needle_str);
+  if (threw)
+    RethrowHolyC();
   if (error)
     RaiseHolyC(error);
   return res;
@@ -234,9 +236,7 @@ extern "C" bool PlainCpp(const char *filename, int64_t edf_dof_flags)
 {
   const uint64_t arg = reinterpret_cast<uintptr_t>(filename);
   auto *link = MStrPrintCpp("PI:%s", 1, &arg);
-  const bool res = link && EdCpp(link, edf_dof_flags);
-  Free(link);
-  return res;
+  return EdFreeLink(link,edf_dof_flags,false);
 }
 
 extern "C" int64_t PopUpEdCpp(const char *filename, CTask *parent,

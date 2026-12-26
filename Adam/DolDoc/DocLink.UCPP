@@ -58,16 +58,17 @@ extern "C" CDoc *DocFileReadCpp(const char *filename, uint64_t flags,
     // DocLink.HC counts a parent hit as other_found except for EDF_BAIL.
     // As in DocRead, retain the requested name for the title and DocWrite.
     *found=bail?1:2;
-    return DocRead(edit_name,flags,nullptr,nullptr,filename);
+    return DocRead(edit_name,flags,nullptr,nullptr,filename,true);
   }
   *found = FileFindCpp(filename, nullptr, bail ? find_parents : FUF_JUST_FILES)
       ? 1 : !bail && FileFindCpp(filename, nullptr, find_parents) ? 2 : 0;
-  return DocReadCpp(filename, flags);
+  return DocRead(filename,flags,nullptr,nullptr,nullptr,true);
 }
 
 bool DocFileEd(int64_t type, const char *filename, const char *needle,
-               int64_t *num, int64_t edf_dof_flags,const char *edit_name)
+               int64_t *num, int64_t edf_dof_flags,const char *edit_name,bool &threw)
 {
+  threw=false;
   const bool in_memory = LK_DOC <= type && type <= LK_DOC_LINE;
   uint64_t flags = 0;
   // The four in-memory link kinds follow the file-kind ordering.
@@ -80,6 +81,7 @@ bool DocFileEd(int64_t type, const char *filename, const char *needle,
   }
   auto *task = CurrentTask();
   const auto old_border_src = task->border_src;
+  const bool old_silent=task->display_flags&DISPLAYF_SILENT;
   bool res = true, other_found = false;
   CDoc *doc;
   if (in_memory) {
@@ -91,14 +93,17 @@ bool DocFileEd(int64_t type, const char *filename, const char *needle,
       return false;
     if (DocNativeSource(filename))
       flags |= DOCF_PLAIN_TEXT | DOCF_NO_CURSOR;
-    const auto old_silent = SilentCpp(true);
+    SilentCpp(true);
     uint64_t found = edf_dof_flags, loaded;
     const bool okay = CallHolyC4Checked(reinterpret_cast<uintptr_t>(DocFileReadHC),
         reinterpret_cast<uintptr_t>(filename), flags | DOCF_ALLOW_UNDO,
         reinterpret_cast<uintptr_t>(&found),reinterpret_cast<uintptr_t>(edit_name),&loaded);
     SilentCpp(old_silent);
-    if (!okay)
+    if (!okay) {
+      // DocLink.HC restores Silent but leaves catch_except clear.
+      threw=true;
       return false;
+    }
     res = found == 1;
     other_found = found == 2;
     doc = reinterpret_cast<CDoc *>(loaded);
@@ -147,8 +152,11 @@ bool DocFileEd(int64_t type, const char *filename, const char *needle,
           res = okay;
       }
     }
-    if (!okay)
-      res = false;
+    if (!okay) {
+      threw=true;
+      SilentCpp(old_silent);
+      res=false;
+    }
     DirContextDelCpp(doc->filename.dirc, true);
     doc->filename.dirc = old_dirc;
   }
@@ -161,7 +169,11 @@ bool DocFileEd(int64_t type, const char *filename, const char *needle,
 extern "C" uint64_t DocFileEdCpp(int64_t type, const char *filename,
                                  const char *needle, int64_t *num, int64_t flags)
 {
-  return DocFileEd(type,filename,needle,num,flags);
+  bool threw;
+  const auto res=DocFileEd(type,filename,needle,num,flags,nullptr,threw);
+  if (threw)
+    RethrowHolyC();
+  return res;
 }
 
 // A kernel export can have a map entry before any HolyC declaration.
