@@ -165,11 +165,19 @@ the first text entry begins with `;` or `%`, as in the shipped assembly
 includes. Other includes use UnholyC++ highlighting.
 
 The [VMware checks](VMware.md#compare-directory-errors-and-document-macros)
-cover two cases from the original sources. In `Adam/DolDoc/DocRun.HC`,
+exercise both file and document errors. In `Adam/DolDoc/DocRun.HC`,
 `DocEntryRun` takes the action indicated by a macro flag even for a null
 field. In `Kernel/BlkDev/DskDirContext.HC`, a formatting exception from
 `Cd` skips the restoration of the silent flag. The caller sees the
 exception before `FileFind` tries another spelling or clears the result.
+
+`DocLoad` calls `DocTop` under the existing document lock, as in
+`Adam/DolDoc/DocFile.HC`. Forms skip to the first control before the
+layout pass restores any saved cursor. `DocRead` raises path and archive
+errors for HolyC callers after releasing the temporary document.
+`MN:DocRead` opens the shared body. The native and guest adapters have
+separate links. In `Adam/Opt/Utils/LinkChk.HC`, `progress2_max` changes
+before flag scanning and drive selection, even if either call throws.
 
 The boot test checks another 12 functions from `DocFind.HC`, the two
 editor form classes, the ten terminal menu choices and the three replace
@@ -473,6 +481,11 @@ Linux/make_tosz
   handles empty requests and cluster hits on the HolyC stack. The other
   calls enter `DskCFile.UCPP` through the usual adapter. Positive transfers
   retain the native bounds checks.
+  `CopySingleZ` in `Kernel/BlkDev/DskCopy.HC` propagates the `Compress`
+  exception from `FileRead`. When a protected write in `DskFile.HC`
+  throws, the task stays in the destination directory. The translation
+  still releases its temporary allocations. [FileErrorStateProbe.HC](../Linux/Fixtures/FileErrorStateProbe.HC)
+  checks both paths on a disposable RedSea volume.
   `DskCache.UCPP` now supplies the block cache and drive and device
   locking use task ownership. `DskClus.UCPP` supplies cluster traversal, allocation,
   reads and writes, and `DirNew` publishes RedSea and FAT32 directory
@@ -783,8 +796,8 @@ the table, while `ACDWordsLoad` resets the count before the file read.
   intermediate-code, optimization and code-generation pipeline as
   connected work, preserving the reference's representation and ABI.
   `OptPass012.UCPP` implements typed simplification and immediate lowering
-  in the current indexed expression IR. Multiplying an integer expression
-  by one on either side keeps the operand and its side effects, as in
+  in the current indexed expression IR. Adding zero, subtracting zero
+  and multiplying by one preserve the operand type and side effects, as in
   `Compiler/OptPass012.HC`. `OptPass3.UCPP` assigns eligible
   frame members to RSI, RDI, R10, R11, R14 and R15. R12 and R13 can
   hold nonpointer members under register pressure. Explicit `reg`

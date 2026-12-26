@@ -142,7 +142,7 @@ extern "C" size_t DocSizeCpp(CDoc *doc);
 extern "C" size_t DocEntrySizeCpp(CDoc *doc, CDocEntryBase *entry);
 extern "C" CDoc *DocReadCpp(const char *name, int64_t flags);
 CDoc *DocRead(const char *name, int64_t flags, const CDocReadContext *parent,
-              CTask *task = nullptr,const char *source_name=nullptr);
+              CTask *task = nullptr,const char *source_name=nullptr,bool guest=false);
 uint64_t DocWriteChecked(CDoc *doc,uint8_t prompt,uint64_t &error);
 extern "C" uint64_t DocWriteCpp(CDoc *doc, uint8_t prompt);
 bool DocInsDoc(CDoc &doc, CDoc &source);
@@ -233,6 +233,7 @@ extern "C" void EdCharDel(CDoc &doc);
 extern "C" bool ChkDollarBufSize(CDoc &doc);
 extern "C" void EdCharIns(int64_t ch,int64_t sc,CDoc &doc);
 extern "C" void EdLineDel(CDoc &doc);
+void DocTop(CDoc &doc);
 extern "C" void DocTopCpp(CDoc *doc);
 extern "C" void DocBottomCpp(CDoc *doc);
 extern "C" void DocCenterCpp(CDoc *doc, int64_t recalc_flags);

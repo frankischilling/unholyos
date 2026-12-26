@@ -12,9 +12,16 @@ constexpr std::string_view link_heap_exceptions[]{
     "OutMem","OutMem","OutMem","OutMem","OutMem"};
 constexpr std::string_view directory_path_exceptions[]{
     "StrPrint","StrPrint","StrPrint","StrPrint","StrPrint","StrPrint","StrPrint"};
+constexpr std::string_view doc_load_exceptions[]{"ScanFlag","Drv"};
+constexpr std::string_view file_error_exceptions[]{
+    "Compress","Compress","Compress","Compress","Compress","StrPrint","BlkDev"};
 constexpr CTextProbe storage_services_probes[]{
     {"directory-path-errors", "/DirectoryPathErrorProbe.HC", "", "Directory path errors ",
      "DONE", "Directory path errors FF DONE\n", directory_path_exceptions, true},
+    {"doc-load-state", "/DocLoadStateProbe.HC", "", "Doc load state ",
+     "DONE", "Doc load state 3F DONE\n", doc_load_exceptions, true},
+    {"file-error-state", "/FileErrorStateProbe.HC", "", "File error state ",
+     "DONE", "File error state 3FF DONE\n", file_error_exceptions, true},
     {"drive-services", "/DriveServicesProbe.HC", "", "Drive services ",
      "Drive services ", "Drive services 7FF\n", {}, true},
     {"path-names", "/PathNamesProbe.HC", "", "Path names ",

@@ -1373,6 +1373,8 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test)
   if (pairs.find("Native link pairs 21 DONE")==pairs.npos)
     throw std::runtime_error("Wrong native source link\n"+pairs);
   std::cout<<"Verified 21 translated bodies and their C++ adapters\n";
+  test.cmd(R"("Doc read and movement %d\n",NativeLinkPair("DocRead")+NativeLinkPair("DocTop")+NativeLinkPair("DocBottom");)");
+  test.wait_text("Doc read and movement 3");
   test.upload(fs::absolute("Linux/Fixtures/SndSourceProbe.HC"),true,true,true);
   const auto sound=test.visible(test.wait_text("Sound sources "));
   if (sound.find("Sound sources 16 DONE")==sound.npos)

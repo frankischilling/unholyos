@@ -589,7 +589,7 @@ uint64_t FileWriteChecked(const char *filename,const uint8_t *data,
       cluster=FileWriteDisk(dirc,absname,data,size,date?date:Now(),attr,error);
     Free(arc);
   }
-  DirContextDelCpp(dirc,true);
+  DirContextDelCpp(dirc,!error);
   Free(absname);
   return cluster;
 }

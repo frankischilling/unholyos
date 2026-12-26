@@ -211,7 +211,7 @@ static void VerifyDocLinks(const CFiles &dvd)
            "ClassMemberLstDel","ClassRep2","Date2Struct","DayOfWeek","DirLongNameFill","DirTreeDel",
            "DocBinPtrRst","DocBinsValidate","DocDataFmt","DocDataScan","DocFileEd",
            "DocHighlight","DocInsDoc","DocLoad","DocPutS","DocRead","DocRemSoftNewLines",
-           "DocRst","DocSave","DocUnlock","DrvsRelease","EdLineDown","EdLineUp",
+           "DocRst","DocSave","DocTop","DocBottom","DocUnlock","DrvsRelease","EdLineDown","EdLineUp",
            "EdSprite","FATNameTo","FifoI64Del","FifoU8Del","FileNameChk","FunSegCacheAdd",
            "FileExtDot","FirstDayOfMon","FirstDayOfYear","FunSegCacheFind","FunSegFind",
            "HashDefineLstAdd","HashDel","HashEntrySize2","HashFunSegFind",
@@ -227,6 +227,8 @@ static void VerifyDocLinks(const CFiles &dvd)
     check(body,name+"(");
     check(adapter,name+"Cpp(");
   }
+  check(destination("DocReadGuestCpp"),"DocReadGuestCpp(");
+  check(destination("DocReadHC"),"HOLYC_CPP DocReadHC,DocReadGuestCpp,");
   Require(destination("Doc2PlainText")==destination("Doc2PlainTextCpp"),
           "Lost Doc2PlainText allocation and sizing logic");
   for (const auto &name:assembly_links.bodies) {

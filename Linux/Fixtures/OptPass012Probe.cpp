@@ -454,6 +454,31 @@ void ControlProbe()
         p.code[never].left==one,"never taken branch");
 }
 
+void AdditiveIdentityProbe()
+{
+  for (auto type : {RT_I8,RT_U8,RT_I16,RT_U16,RT_I32,RT_U32,RT_I64,RT_U64})
+    for (auto op : {IC_ADD,IC_SUB})
+      for (bool literal_left : {false,true}) {
+        CProbe p;
+        auto value=p.Add(IC_CALL,type,NO_IC,0,0,true);
+        auto zero=p.Int(0);
+        auto result=p.Add(op,RT_I64,literal_left?zero:value,
+                           literal_left?value:zero,0,true);
+        auto shift=p.Add(IC_SHR,RT_I64,result,p.Int(1),0,true);
+        p.Run();
+        if (literal_left && op==IC_SUB) {
+          Check(p.code[result].code==IC_SUB,
+                "zero minus a value remains subtraction");
+          continue;
+        }
+        Check(p.code[result].code==IC_HOLYC_TYPECAST &&
+              p.code[result].left==value && p.code[result].right==NO_IC &&
+              p.code[result].type==type,
+              "addition and subtraction identities retain the operand type");
+        Check(p.code[shift].type==type && p.code[value].code==IC_CALL,
+              "identity shifts retain signedness and the call");
+      }
+}
 void MultiplyIdentityProbe()
 {
   for (auto type : {RT_I8,RT_U8,RT_I16,RT_U16,RT_I32,RT_U32,RT_I64,RT_U64})
@@ -515,6 +540,7 @@ int main()
     LabelProbe();
     ControlProbe();
     MultiplyIdentityProbe();
+    AdditiveIdentityProbe();
     std::cout<<"OptPass012: "<<checks<<" checks passed\n";
   } catch (const std::exception &error) {
     std::cerr<<error.what()<<'\n';

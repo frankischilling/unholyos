@@ -117,6 +117,9 @@ inline void CCharacterGraphicsTest::RunScreenCastVideo()
     cmd("SCVWriteFailure;0;");
     wait_text_at_column("SC failure 7 ", 1,
                         "Failed video writes damaged the recording");
+    // The failed movie write selected the DVD. Resume on the RAM drive.
+    wait_text("T:/> ");
+    cmd(R"(Cd("B:/");0;)");
     std::cout << "Preserved the video base and inputs after failed writes\n";
   }
   vm.ResetDeadline(45s);
