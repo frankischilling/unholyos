@@ -3,10 +3,15 @@
 #include "TestTaskStack.hpp"
 #include "TestKCfgSizes.hpp"
 #include "VMware.hpp"
+#include <array>
 #include <bit>
+#include <cinttypes>
+#include <cstdio>
 #include <fstream>
 #include <iostream>
 #include <string_view>
+
+extern "C" void Date2StructCpp(CDateStruct *ds,uint64_t bits);
 
 class CMemory
 {
@@ -39,6 +44,63 @@ public:
     std::cout<<(size>>20)<<" MiB, DVD ports, RAM disks and cache match\n";
   }
 
+  void BootText()
+  {
+    // Both stock and rewritten DVD profiles use the primary channel
+    // for the first two probes and put the DVD on the secondary master.
+    const auto text=Export("text");
+    if (Word(text+offsetof(CTextGlbls,rows))!=60 || Word(text+offsetof(CTextGlbls,cols))!=80)
+      throw std::runtime_error("Expected a 640 by 480 raw VGA screen");
+    std::array<uint8_t,640*480/8> image;
+    std::array<uint8_t,256*8> font;
+    Read(Word(text+offsetof(CTextGlbls,raw_scrn_image)),image.data(),image.size());
+    Read(Word(text+offsetof(CTextGlbls,font)),font.data(),font.size());
+    const auto drives=Export("blkdev")+offsetof(CBlkDevGlbls,let_to_drv);
+    auto range=[&](char letter) {
+      const auto dv=Word(drives+(letter-'A')*8);
+      if (!dv)
+        throw std::runtime_error("Missing drive "+std::string(1,letter));
+      const auto first=Word(dv+offsetof(CDrv,drv_offset));
+      const auto last=first+Word(dv+offsetof(CDrv,size))-1;
+      char line[48];
+      std::snprintf(line,sizeof(line),"   %016" PRIX64 "-%016" PRIX64,first,last);
+      return std::string(line);
+    };
+    CDateStruct ds;
+    Date2StructCpp(&ds,Word(Export("sys_compile_time")));
+    char banner[64];
+    std::snprintf(banner,sizeof(banner),"TempleOS V5.030 %02d/%02d/%02d %02d:%02d:%02d",
+                  ds.mon,ds.day_of_mon,ds.year%100,ds.hour,ds.min,ds.sec);
+    const bool low=size<19*uint64_t(MEM_MIN_MEG)*0x100000/20;
+    std::array<std::string,60> rows{
+        banner,"",low?"!!! Requires 512Meg of RAM Memory !!!Enable IRQ's":"Enable IRQ's",
+        "Subcode:0x8A Bus:0x0 Dev:0x7 Fun:0x1",
+        "Port: 01F0,0000 Unit: 00   ATAPI Started Read Read Nope",
+        "Port: 01F0,0000 Unit: 01   ATAPI Started Read Read Nope",
+        "Port: 0170,0000 Unit: 00   ATAPI Started Found",
+        "DskChg(':');","","Defined Drives:",
+        "B REDSEA   RAM        0000 0000 00",range('B'),
+        "T REDSEA   ATAPI      0170 0000 00",range('T'),
+        "Home Dir:\"T:/Home\"","MultiCore Start","","Loading Compiler"};
+    for (size_t row=0;row<rows.size();row++) {
+      if (!rows[row].empty()) std::cout<<row<<' '<<rows[row]<<'\n';
+      for (size_t col=0;col<80;col++) {
+        const unsigned ch=col<rows[row].size()?rows[row][col]:' ';
+        for (unsigned i=0;i<8;i++) {
+          // RawPutChar reverses the bits of each scan line.
+          const auto byte=font[ch*8+i];
+          uint8_t reversed=0;
+          for (unsigned j=0;j<8;j++)
+            reversed=(reversed<<1)|((byte>>j)&1);
+          if (image[(row*8+i)*80+col]!=reversed)
+            throw std::runtime_error("Raw VGA mismatch at row "+std::to_string(row)+
+                                     ", column "+std::to_string(col)+", line "+std::to_string(i));
+        }
+      }
+    }
+    std::cout<<image.size()<<" raw VGA bytes matched at "<<(size>>20)<<" MiB\n";
+  }
+
   uint64_t Word(uint64_t address)
   {
     uint64_t value;
@@ -54,8 +116,8 @@ public:
     return table;
   }
 
-  // Follow Adam's CTask.hash_table chain in HashFind order. Only
-  // HTT_EXPORT_SYS_SYM entries carry the kernel addresses needed here.
+  // After HashTablePurge a public global can replace its kernel export.
+  // Follow CTask.hash_table in HashFind order and use CHashGlblVar.data_addr.
   uint64_t Export(std::string_view name)
   {
     uint64_t hash=0;
@@ -69,12 +131,13 @@ public:
         throw std::runtime_error("Invalid hash table mask");
       auto p=Word(Word(table+24)+8*(hash&mask));
       for (unsigned j=0;p && j<256;j++,p=Word(p)) {
-        if ((Word(p+16)&0x1FFFF)!=1)
+        const auto type=Word(p+16)&0x1FFFF;
+        if (type!=1 && type!=8)
           continue;
         char text[64]{};
         Read(Word(p+8),text,sizeof(text)-1);
         if (name==text)
-          return Word(p+64);
+          return Word(p+(type==1?64:120));
       }
     }
     throw std::runtime_error("Missing kernel export "+std::string(name));
@@ -143,15 +206,17 @@ public:
 int main(int argc,char **argv)
 try {
   const bool boot=argc>1 && std::string_view(argv[1])=="--boot-sizes";
-  if (boot) {argc--; argv++;}
+  const bool text=argc>1 && std::string_view(argv[1])=="--boot-text";
+  if (boot || text) {argc--; argv++;}
   if (argc<3)
-    throw std::runtime_error("Usage: TestVMwareMP [--boot-sizes] cpu-count memory.vmem [...]");
+    throw std::runtime_error("Usage: TestVMwareMP [--boot-sizes|--boot-text] cpu-count memory.vmem [...]");
   const auto count=VMwareCPUCount(argv[1]);
   for (int i=2;i<argc;i++) {
     std::cout<<argv[i]<<'\n';
     CMemory memory(argv[i]);
     memory.Check(count);
     if (boot) memory.BootSizes();
+    if (text) memory.BootText();
   }
   return 0;
 } catch (const std::exception &error) {

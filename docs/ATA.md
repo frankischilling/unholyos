@@ -57,6 +57,15 @@ with a seven-second timeout, as in Terry A. Davis's `DskATAId.HC`.
 `BootRAM` replaces the running kernel header. That path uses the
 original DVD values saved in `CRAMBoot` to find the disc again.
 
+On a diskless VMware Workstation guest, the primary IDE channel
+answers both unit probes. Terry A. Davis's `ATAWaitDRQ` tests the data
+request bit alone. Both guests print `ATAPI Started Read Read Nope`
+twice before finding the DVD on the secondary master. The comparison
+checks the pixels in [the raw boot screen](VMware.md#compare-the-raw-boot-screen).
+QEMU's empty optical master gives two `NoRead` results when booting from
+the slave. The host deadline for that case includes both seven-second
+reads.
+
 `make test-ata-report` runs `BootDVDProbe.HC` on an IDE DVD. The probe
 changes one boot value at a time and restores all three. A match takes
 one sector read and each mismatch takes two. The test checks both the

@@ -168,6 +168,28 @@ static void VerifyGuestISO(const char *qemu, CMonitor &vm,
   }
 }
 
+static void VerifyKernelMessages(const std::string &output,bool low,bool slave)
+{
+  static const std::regex banner(R"(TempleOS V5\.030\t[0-9]{2}/[0-9]{2}/[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}\n\n)");
+  std::smatch match;
+  Check(std::regex_search(output,match,banner),"Missing kernel version and compile time");
+  const auto pos=match.position()+match.length();
+  const auto irq=low?"!!! Requires 512Meg of RAM Memory !!!Enable IRQ's\n":
+                     "Enable IRQ's\n";
+  Check(std::string_view(output).substr(pos).starts_with(irq),"Wrong memory warning or IRQ message");
+  auto next=[&output,start=size_t(pos)](std::string_view s) mutable {
+    const auto p=output.find(s,start);
+    if (p==output.npos)
+      throw std::runtime_error("Missing boot message "+std::string(s));
+    start=p+s.size();
+  };
+  next(" ATAPI Started Found\nDskChg(':');\n\nDefined Drives:\n");
+  next("B REDSEA   RAM        0000 0000 00\n");
+  next(slave?"T REDSEA   ATAPI      0170 0000 01\n":"T REDSEA   ATAPI      0170 0000 00\n");
+  next("Home Dir:\"T:/Home\"\nMultiCore Start\n\n");
+  next("Loading Compiler\n");
+}
+
 static void VerifyDVDSearch(std::string_view output,bool q35,bool slave)
 {
   std::string expected;
@@ -207,6 +229,8 @@ static void TestBoot(const char *qemu, const fs::path &iso,
   try {
     CMonitor vm(qemu, iso, dir, machine, memory, secondary_slave);
     vm.Connect();
+    // An empty master gets two seven-second reads before probing the slave.
+    if (secondary_slave) vm.ResetDeadline(44s);
     if (std::string_view(machine)=="q35") {
       CheckDVDPrompt(vm,dir,DVD_PORT_PROMPT,"port.ppm");
       vm.Hmp("sendkey ret 35");
@@ -276,6 +300,8 @@ static void TestBoot(const char *qemu, const fs::path &iso,
     VerifyClock(vm, output, host_bridge, hpet_enabled,
                 desktop || phase==CBootPhase::AdamSourceFailed);
     VerifyDVDSearch(output,host_bridge==0x29C08086,secondary_slave);
+    if (host_bridge!=0x29C08086)
+      VerifyKernelMessages(output,false,secondary_slave);
     VerifyBootDrive(vm, output, media, host_bridge == 0x12378086,
                     secondary_slave);
     vm.DropStoppedRAM();
@@ -1374,12 +1400,22 @@ static int TestStartupBoot(const char *qemu, const char *iso, const char *kernel
   }
 }
 
-static constexpr const char *boot_cases[]{"512", "3072", "4608", "no-hpet", "secondary-slave", "q35"};
+static constexpr const char *boot_cases[]{"480", "512", "3072", "4608", "no-hpet", "secondary-slave", "q35"};
 
 static void RunBootCase(const char *qemu, const char *iso, const char *kernel,
                         std::string_view name)
 {
-  if (name == "q35")
+  if (name=="480") {
+    char path[]="/tmp/unholyos-low-memory-XXXXXX";
+    Check(mkdtemp(path),"Cannot create the low memory boot directory");
+    fs::path dir=path;
+    CMonitor vm(qemu,iso,dir,"pc","480",false);
+    vm.Connect();
+    const auto output=vm.WaitSerial(dir/"serial.log","Loading Compiler\n");
+    VerifyKernelMessages(output,true,false);
+    vm.Quit();
+    std::cout<<"480 MiB boot printed the warning and continued to the compiler\n";
+  } else if (name == "q35")
     TestBoot(qemu, iso, kernel, "q35", "512", 0x29C08086, true, false, false,
              CBootPhase::CompilerUnavailable);
   else if (name == "no-hpet")

@@ -137,13 +137,17 @@ static uint64_t ATATimeout(uint64_t timeout)
   return UINT64_MAX;
 }
 
-static bool ATAWaitFlag(const CBlkDev &bd,uint64_t deadline,uint8_t mask,uint8_t expected)
+// Raw HolyC calls yield after three samples. A complete packet command
+// owns the PIO channel until it has received the last word.
+static bool ATAWaitFlag(const CBlkDev &bd,uint64_t deadline,uint8_t mask,uint8_t expected,
+                        bool yield=true)
 {
   do {
     for (unsigned i=0;i<3;i++)
       if ((InU8(bd.base0+ATAR0_STAT)&mask)==expected)
         return true;
-    _YIELD();
+    if (yield) _YIELD();
+    else asm volatile("pause");
   } while (ATANow()<=deadline);
   return false;
 }
@@ -195,23 +199,21 @@ static uint16_t ATAAvailable(const CBlkDev &bd)
   return (hi<<8)|InU8(bd.base0+ATAR0_LCYL);
 }
 
-// The raw HolyC entry yields between polls. The internal PIO path below
-// holds the channel across the transfer and must also work before scheduling.
-extern "C" bool ATAGetResCpp(CBlkDev &bd,uint64_t timeout,uint8_t *buf,
-                             int64_t cnt,int64_t fixed_avail,uint8_t one_read)
+static bool ATAGetResRaw(CBlkDev &bd,uint64_t deadline,uint8_t *buf,int64_t cnt,
+                         int64_t fixed_avail,bool one_read,bool yield)
 {
-  const auto deadline=ATATimeout(timeout);
   bd.flags&=~BDF_LAST_WAS_WRITE;
   if (cnt>0)
     MemSet(buf,0,cnt);
   while (cnt>0) {
-    if (!ATAWaitFlag(bd,deadline,ATAS_DRQ,ATAS_DRQ))
+    if (!ATAWaitFlag(bd,deadline,ATAS_DRQ,ATAS_DRQ,yield))
       return false;
     int64_t avail=fixed_avail?fixed_avail:ATAAvailable(bd);
     if (avail<0)
       return false;
     if (!avail) {
-      _YIELD();
+      if (yield) _YIELD();
+      else if (ATANow()>deadline) return false;
       continue;
     }
     auto take=avail<cnt?avail:cnt;
@@ -226,7 +228,13 @@ extern "C" bool ATAGetResCpp(CBlkDev &bd,uint64_t timeout,uint8_t *buf,
     if (one_read)
       break;
   }
-  return ATAWaitFlag(bd,deadline,ATAS_BSY,0);
+  return ATAWaitFlag(bd,deadline,ATAS_BSY,0,yield);
+}
+
+extern "C" bool ATAGetResCpp(CBlkDev &bd,uint64_t timeout,uint8_t *buf,
+                             int64_t cnt,int64_t fixed_avail,uint8_t one_read)
+{
+  return ATAGetResRaw(bd,ATATimeout(timeout),buf,cnt,fixed_avail,one_read,true);
 }
 
 extern "C" bool ATAPIWritePktWordCpp(CBlkDev &bd,uint64_t timeout,
@@ -697,10 +705,10 @@ CBlkResult ATAWriteBytes(CBlkDev &bd,const uint8_t *buf,uint64_t pos,size_t byte
 }
 
 static bool ATAPIWritePktWord(CBlkDev &bd, uint64_t deadline,
-                              const uint16_t (&packet)[6])
+                              const uint16_t (&packet)[6],bool raw=false)
 {
   for (uint16_t word : packet) {
-    if (!ATAWaitDRQ(bd, deadline))
+    if (!(raw?ATAWaitFlag(bd,deadline,ATAS_DRQ,ATAS_DRQ,false):ATAWaitDRQ(bd,deadline)))
       return false;
     OutU16(bd.base0 + ATAR0_DATA, __builtin_bswap16(word));
     ATACommandTime(bd);
@@ -798,7 +806,7 @@ static bool ATAPIStartStop(CBlkDev &bd,uint64_t deadline,bool start)
     return !AHCIDVDPacket(pkt,nullptr,0,7000);
   ATASel(bd);
   ATACmdCpp(bd, ATA_PACKET);
-  return ATAPIWritePktWord(bd, deadline, pkt) && ATAWait(bd, deadline, 0) >= 0;
+  return ATAPIWritePktWord(bd,deadline,pkt,true) && ATAWaitFlag(bd,deadline,ATAS_BSY,0,false);
 }
 
 bool ATAPIStartStop(CBlkDev &bd, bool start)
@@ -863,8 +871,13 @@ extern "C" bool ATAInitCpp(CBlkDev &bd)
 
 static bool ATAPIWaitReady(CBlkDev &bd, uint64_t deadline)
 {
-  return ATAWait(bd,deadline,0)>=0 && ATANop(bd,deadline) &&
-         ATAPIStartStop(bd,deadline,true);
+  if (ATAWait(bd,deadline,0)<0 || !ATANop(bd,deadline) ||
+      !ATAPIStartStop(bd,deadline,true))
+    return false;
+  // DskATA.HC tests DRDY and FEAT, then returns TRUE unconditionally.
+  if (InU8(bd.base0+ATAR0_STAT)&ATAS_DRDY)
+    InU8(bd.base0+ATAR0_FEAT);
+  return true;
 }
 
 extern "C" bool ATAPIWaitReadyCpp(CBlkDev &bd,uint64_t timeout)
@@ -983,7 +996,7 @@ bool ATAPIReadCapacity(CBlkDev &bd)
 }
 
 static bool ATAPIReadBlksOnce(CBlkDev &bd, uint8_t *buf, uint32_t lba,
-                              uint32_t count,uint64_t deadline)
+                              uint32_t count,uint64_t deadline,bool raw=false)
 {
   if (!ATAPIWaitReady(bd, deadline))
     return false;
@@ -994,8 +1007,11 @@ static bool ATAPIReadBlksOnce(CBlkDev &bd, uint8_t *buf, uint32_t lba,
   const uint16_t pkt[6]{0xA800,          uint16_t(lba >> 16),
                         uint16_t(lba),   uint16_t(count >> 16),
                         uint16_t(count), 0};
-  return ATAPIWritePktWord(bd, deadline, pkt) &&
-         ATAGetRes(bd, deadline, buf, size_t{count} * bd.blk_size);
+  if (!ATAPIWritePktWord(bd,deadline,pkt,raw))
+    return false;
+  const auto bytes=size_t{count}*bd.blk_size;
+  return raw?ATAGetResRaw(bd,deadline,buf,bytes,0,false,false):
+             ATAGetRes(bd,deadline,buf,bytes);
 }
 
 extern "C" bool ATAPIReadBlks2Cpp(CBlkDev &bd,uint64_t timeout,uint8_t *buf,
@@ -1009,7 +1025,7 @@ extern "C" bool ATAPIReadBlks2Cpp(CBlkDev &bd,uint64_t timeout,uint8_t *buf,
     res=ATAPIReadBlks2(bd,buf,native_blk,cnt);
   else {
     CATAChannelLock channel(bd);
-    res=ATAPIReadBlksOnce(bd,buf,native_blk,cnt,ATATimeout(timeout));
+    res=ATAPIReadBlksOnce(bd,buf,native_blk,cnt,ATATimeout(timeout),true);
     if (res)
       __atomic_add_fetch(&blkdev.read_cnt,uint64_t(cnt)*bd.blk_size/BLK_SIZE,__ATOMIC_RELAXED);
   }

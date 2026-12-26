@@ -47,11 +47,15 @@ run-vmware-reference: vmware-reference
 	"$(VMRUN)" -T ws start "$(call vmx_path,TempleOS-DVD)" $(VMWARE_UI)
 
 $(BUILD)/Linux/TestVMwareMP: Linux/TestVMwareMP.cpp Linux/TestMPVector.hpp Linux/VMware.hpp \
-                             Linux/TestTaskStack.hpp Linux/TestKCfgSizes.hpp Kernel/KernelA.UHPP
+                             Linux/TestTaskStack.hpp Linux/TestKCfgSizes.hpp Kernel/KernelA.UHPP \
+                             $(BUILD)/Kernel/KDate.o
 	mkdir -p $(@D)
-	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
+	$(HOSTCXX) $(HOSTCXXFLAGS) -fno-pie -no-pie -Wl,--gc-sections -o $@ $< $(BUILD)/Kernel/KDate.o
 
-.PHONY: test-vmware-mp
+.PHONY: test-vmware-boot-text test-vmware-mp
+test-vmware-boot-text: $(BUILD)/Linux/TestVMwareMP
+	$< --boot-text "$(or $(VMWARE_CPUS),1)" "$(VMWARE_DIR)/UnholyOS-DVD"/*.vmem "$(VMWARE_DIR)/TempleOS-DVD"/*.vmem
+
 test-vmware-mp: $(BUILD)/Linux/TestVMwareMP
 	$< "$(or $(VMWARE_CPUS),1)" "$(VMWARE_DIR)/UnholyOS-DVD"/*.vmem "$(VMWARE_DIR)/TempleOS-DVD"/*.vmem
 
