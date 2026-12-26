@@ -1189,7 +1189,7 @@ static void BootCmpReport(const CDrv &dvd, CTask &task)
   size_t size;
   auto *map = FileRead(*ram, inputs.path_cmp_output_map_z, size, task.data_heap);
   if (map) {
-    BootSerialReport("AOT source map\r\n");
+    BootSerialReport(inputs.report_aot_map);
     SerialPutS(reinterpret_cast<const char *>(map));
     Free(map);
   }
@@ -1224,7 +1224,7 @@ static void BootImportReport(const CDrv &dvd, CTask &task)
   MemCpy(&date, SYS_COMPILE_TIME, sizeof(date));
   if (entry && date == *reinterpret_cast<const uint64_t *>(
                            reinterpret_cast<const CHashExport *>(entry)->val))
-    BootSerialReport("AOT system alias matched\r\n");
+    BootSerialReport(inputs.report_aot_alias);
   // LoadOneImport sees a forward function's UndefinedExtern address.
   // Load before the declarations so both names have pending patch sites.
   auto *late=Load(*ram,inputs.path_import_late_bin_z,task,LDF_JUST_LOAD);
@@ -1246,7 +1246,7 @@ static void BootImportReport(const CDrv &dvd, CTask &task)
   auto illegal = ExePutS(inputs.illegal_import, nullptr, 0);
   if (!missing.okay && missing.exception == 0x7478456665646E55 &&
       !illegal.okay && !HashFind("BadNativeImport", task.hash_table, HTG_TYPE_MASK))
-    BootSerialReport("extern and import rejection matched\r\n");
+    BootSerialReport(inputs.report_import_reject);
   BootGuestFileReport(*ram, inputs.path_import_caller_bin_z);
   BootGuestFileReport(*ram, inputs.path_import_provider_bin_z);
 }
@@ -1262,14 +1262,14 @@ static void BootAsmReport(const CDrv &dvd, CTask &task)
   if (!goto_missing.okay && !goto_duplicate.okay &&
       !HashFind("GotoMissing", task.hash_table, HTT_FUN) &&
       !HashFind("GotoDuplicate", task.hash_table, HTT_FUN))
-    BootSerialReport("goto rejected missing and duplicate labels\r\n");
+    BootSerialReport(inputs.report_goto_labels);
   auto rejected = BootIndexed(inputs.bad_asm);
   auto inline_rejected = BootIndexed(inputs.bad_inline);
   if (!rejected.okay && !inline_rejected.okay &&
       !HashFind("_ASM_REJECTED", task.hash_table, HTT_EXPORT_SYS_SYM) &&
       !HashFind("_INLINE_ASM_REJECTED", task.hash_table, HTT_EXPORT_SYS_SYM) &&
       !HashFind("InlineAsmRejected", task.hash_table, HTT_FUN))
-    BootSerialReport("asm rejected unresolved local\r\n");
+    BootSerialReport(inputs.report_asm_local);
   for (const char *path=inputs.asm_modules;
        *path;path+=StrLen(path)+1) {
     BootProgramStart(path);
@@ -1300,7 +1300,7 @@ static void BootAsmReport(const CDrv &dvd, CTask &task)
   };
   if (c && !(c->val & 15) && matches(a, mode16, sizeof(mode16)) &&
       matches(b, mode32, sizeof(mode32)))
-    BootSerialReport("asm opcode modes and alignment matched\r\n");
+    BootSerialReport(inputs.report_asm_modes);
   constexpr uint8_t table16[]{0x66, 0x90, 0x9C, 0x99, 0x67, 0x8B, 0x03, 0xC3};
   constexpr uint8_t table32[]{0x66, 0x90, 0x66, 0x9C, 0x66,
                               0x99, 0x66, 0x8B, 0x03, 0xC3};
@@ -1315,7 +1315,7 @@ static void BootAsmReport(const CDrv &dvd, CTask &task)
   if (matches(r16, table16, sizeof(table16)) &&
       matches(r32, table32, sizeof(table32)) &&
       matches(seg, table_seg, sizeof(table_seg)))
-    BootSerialReport("opcode table mode bytes matched\r\n");
+    BootSerialReport(inputs.report_asm_mode_bytes);
 }
 
 static bool BootAsmBranchCheck(const CTask &task)
@@ -1357,19 +1357,19 @@ static void BootAsmBranchReport(const CDrv &dvd, CTask &task)
   if (!ram || !BootFileOkay(dvd, inputs.path_asm_branch_probe) ||
       !BootAsmBranchCheck(task))
     return;
-  BootSerialReport("JIT branch values and bytes matched\r\n");
+  BootSerialReport(inputs.report_jit_branches);
 
   auto forward = BootFileProgramReport(dvd,inputs.path_short_jump_forward);
   auto backward = BootFileProgramReport(dvd,inputs.path_short_jump_backward);
   if (forward.parse_error && backward.parse_error &&
       !HashFind("_BRANCH_FAR_FORWARD", task.hash_table, HTT_EXPORT_SYS_SYM) &&
       !HashFind("_BRANCH_FAR_BACKWARD", task.hash_table, HTT_EXPORT_SYS_SYM))
-    BootSerialReport("short branches rejected out-of-range targets\r\n");
+    BootSerialReport(inputs.report_branch_range);
 
   constexpr const char *path = inputs.path_asm_branch_probe_bin_z;
   auto *mod = Load(*ram, path, task, LDF_JUST_LOAD);
   if (mod && LoadPass2(*mod) && BootAsmBranchCheck(task)) {
-    BootSerialReport("AOT branch values and bytes matched\r\n");
+    BootSerialReport(inputs.report_aot_branches);
     BootGuestFileReport(*ram, path);
   }
 
@@ -1391,7 +1391,7 @@ static void BootAsmBranchReport(const CDrv &dvd, CTask &task)
   uint64_t value;
   if (target.okay && LoadPass2(*mod) && CallHolyC0Checked(code, &value) &&
       value == 46) {
-    BootSerialReport("short and near branch imports matched\r\n");
+    BootSerialReport(inputs.report_branch_imports);
     BootGuestFileReport(*ram, imports);
   }
 }
@@ -1424,7 +1424,7 @@ static void BootSchedulerReport(const CDrv &dvd)
       adam_task->last_task == sys_winmgr_task &&
       sys_winmgr_task->next_task == adam_task &&
       sys_winmgr_task->last_task == adam_task)
-    BootSerialReport("dead tasks reaped\r\n");
+    BootSerialReport(inputs.report_reaped);
   BootGuestFileReport(*ram, path);
 }
 
@@ -1464,20 +1464,20 @@ static void BootAsmListingReport(const CDrv &dvd, CTask &task)
   if (!called.okay || called.value != 42)
     return;
 
-  BootSerialReport("executing listing Cmp\r\n");
+  BootSerialReport(inputs.report_listing_start);
   auto run_level = SYS_RUN_LEVEL;
   SYS_RUN_LEVEL |= RLF_DOC;
   bool built=BootCompileModule(path,inputs.path_asm_listing_probe_bin_z);
   SYS_RUN_LEVEL = run_level;
   if (!built)
     return;
-  BootSerialReport("finished listing Cmp\r\n");
+  BootSerialReport(inputs.report_listing_end);
   auto *module = Load(*ram, inputs.path_asm_listing_probe_bin_z, task, LDF_JUST_LOAD);
   if (!module || !LoadPass2(*module))
     return;
   called = ExePutS(inputs.asm_values, nullptr, 0);
   if (called.okay && called.value == 42) {
-    BootSerialReport("listed module returned 42\r\n");
+    BootSerialReport(inputs.report_listing_result);
     BootGuestFileReport(*ram, inputs.path_asm_listing_probe_bin_z);
   }
 }
@@ -1504,7 +1504,7 @@ static void BootFixedAsmReport(const CDrv &dvd, CTask &task)
   auto *empty = symbol("_FIXED_ASM_MISSING");
   if (missing.okay && malformed.parse_error && !symbol("_FIXED_ASM_BAD_FILE") &&
       empty && *reinterpret_cast<const uint8_t *>(empty->val) == 0xC3)
-    BootSerialReport("BINFILE checked missing file and terminator\r\n");
+    BootSerialReport(inputs.report_binfile_reject);
 
   auto *jit = symbol("_FIXED_ASM_BYTES");
   if (!jit)
@@ -1516,7 +1516,7 @@ static void BootFixedAsmReport(const CDrv &dvd, CTask &task)
   if (!rejected.okay && !misplaced.okay && !duplicate.okay && !in_fun.okay &&
       !symbol("_FIXED_ASM_REJECTED") &&
       *reinterpret_cast<const uint8_t *>(jit->val) == payload[0])
-    BootSerialReport("invalid ORG left the destination intact\r\n");
+    BootSerialReport(inputs.report_org_reject);
 
   auto *dest = CAlloc(4096, task.code_heap);
   if (!dest)
@@ -1543,7 +1543,7 @@ static void BootFixedAsmReport(const CDrv &dvd, CTask &task)
     if (RedSeaFileWrite(*ram, inputs.path_fixed_bad_bin, file, file_size, 0, 0) &&
         !Load(*ram, inputs.path_fixed_bad_bin, task, LDF_JUST_LOAD) &&
         !symbol("_FIXED_IMAGE") && !*reinterpret_cast<uint64_t *>(dest))
-      BootSerialReport("rejected malformed fixed image before copying\r\n");
+      BootSerialReport(inputs.report_fixed_reject);
   }
   Free(file);
   BootProgramStart(inputs.path_fixed_image_bin);
@@ -1582,10 +1582,10 @@ static void BootSwitchReport(const CDrv &dvd, CTask &task)
            !HashFind(name,task.hash_table,HTT_FUN);
   };
   if (rejected(inputs.duplicate_case,"DuplicateCase"))
-    BootSerialReport("switch rejected duplicate case\r\n");
+    BootSerialReport(inputs.report_duplicate_case);
   if (rejected(inputs.wide_case,"WideCase") && rejected(inputs.wrap_case,"WrapCase") &&
       rejected(inputs.empty_case,"EmptyCase"))
-    BootSerialReport("switch rejected oversized and empty ranges\r\n");
+    BootSerialReport(inputs.report_switch_range);
 
   constexpr const char *path = inputs.path_switch_probe_bin_z;
   BootProgramStart(path);
