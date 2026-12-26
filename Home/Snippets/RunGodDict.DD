@@ -1,0 +1,15 @@
+$WW,1$$FG,5$$TX+CX,"RunGodDict"$$FG$
+
+Terry A. Davis's dictionary program on supplemental disc 1 prints
+a word each time you press a key. Press Esc or Shift-Esc to quit.
+
+Load the launcher and start the program at the HolyC prompt.
+
+$FG,2$ExeFile("~/Snippets/RunGodDict.HC");
+RunGodDict;$FG$
+
+The original program asks for chars_bmp_word. The kernel calls the
+same character table char_bmp_word. RunGodDict supplies the older
+name while the program runs and removes it when you exit.
+
+$LK,"RunGodDict.HC",A="FI:::/Home/Snippets/RunGodDict.HC"$   $LK,"GodDict.HC",A="FI:::/Home/Supplemental/Sup1Words/GodDict.HC.Z"$   $LK,"Snippet catalog",A="FI:::/Home/Snippets/README.DD"$

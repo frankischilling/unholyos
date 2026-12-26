@@ -16,6 +16,10 @@ SUPPLEMENTAL_ARGS += $(foreach path,$(SUPPLEMENTAL_RAW),--file-at $(SUPPLEMENTAL
 test-supplemental-originals: $(SUPPLEMENTAL_TOOL)
 	$(SUPPLEMENTAL_TOOL) verify-originals "$(UNHOLYOS_SUPPLEMENTAL_MEDIA)" $(SUPPLEMENTAL_SOURCE_ARGS)
 
+.PHONY: test-program-originals
+test-program-originals: $(ISO) $(SUPPLEMENTAL_TOOL)
+	$(SUPPLEMENTAL_TOOL) verify-programs $(ISO) "$(TEMPLEOS_REFERENCE_DIR)" "$(TEMPLEOS_REFERENCE_ISO)"
+
 .PHONY: test-supplemental-media
 test-supplemental-media: $(ISO) $(HDD_IMAGE) $(SUPPLEMENTAL_TOOL)
 	$(SUPPLEMENTAL_TOOL) verify-hd $(ISO) $(HDD_IMAGE) $(HDD_KERNEL) $(HDD_KERNEL_MAP)

@@ -1,5 +1,6 @@
 #include "VMwareProbe.hpp"
 #include "ReferenceStorage.hpp"
+#include <iomanip>
 
 static std::string Startup()
 {
@@ -18,6 +19,16 @@ static std::string Startup()
   start+="\n"+ReferenceStorageSource("kernel-choices");
   start+="\n"+Source("GrInitTablesProbe.HC");
   start+="\n"+Source("GrInitTime.HC");
+  start+="\n"+Source("GodDictSetup.HC");
+  // The stock DVD has the dictionary data. Copy the supplemental source
+  // to the scratch RAM disk, including its original bitmap spelling.
+  const auto program=FileRead("Home/Supplemental/Sup1Words/GodDict.HC");
+  std::ostringstream save;
+  save<<"dict_file=\"B:/GodDict.HC.Z\";\nFileWrite(dict_file,"
+      <<std::quoted(std::string(program.begin(),program.end()))<<","<<program.size()<<");\n";
+  const auto launcher=FileRead("Home/Snippets/RunGodDict.HC");
+  start+=save.str()+std::string(launcher.begin(),launcher.end());
+  start+="\n"+Source("GodDictProbe.HC");
   start+="\nProbeSerial(DocSave(DocPut));\nwhile (TRUE) Sleep(100);\n";
   return start;
 }
@@ -33,7 +44,8 @@ static uint64_t CheckResults(const fs::path &path,bool native)
       {"Doc load state ","3F DONE"},{"File error state ","3FF DONE"},
       {"RAM disk lifetime ","F DONE"},{"Media read errors ","FFFF DONE"},
       {"Dictionary errors ","7 DONE"},{"Kernel choices ","FFFF DONE"},
-      {"Graphics tables ","3FF DONE"},{"Graphics timing ",native ? "1 1 DONE" : "0 1 DONE"}};
+      {"Graphics tables ","3FF DONE"},{"Graphics timing ",native ? "1 1 DONE" : "0 1 DONE"},
+      {"        Dictionary aliases ","F DONE"},{"        Dictionary words ","BAD8B1C4DED5BE8B DONE"}};
   std::array<uint64_t,9> ticks{};
   size_t runs=0;
   size_t next=0;
@@ -75,7 +87,7 @@ try {
     auto reference=CheckResults(argv[2],false);
     auto native=CheckResults(argv[3],true);
     std::cout<<"GrSetUpTables median ticks, TempleOS "<<reference<<", UnholyOS "<<native<<'\n';
-    std::cout<<"Both guests matched all document, storage and graphics checks\n";
+    std::cout<<"Both guests matched the document, storage, graphics and dictionary checks\n";
   } else
     throw std::runtime_error("TestVMwareDoc prepare stock.iso new.iso | compare stock.log native.log");
   return 0;

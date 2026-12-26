@@ -711,6 +711,8 @@ static int TestDistroBoot(const char *qemu, const fs::path &media,
                             "Demo/Graphics");
     if (mode == "--ring3-demo")
       VerifyHostModuleMedia(media,"Demo/Lectures/Ring3.HC","Ring3.HC","Demo/Lectures");
+    if (mode == "--core-language-demos")
+      VerifyHostModuleMedia(media,"Demo/CompileDemo.HC","CompileDemo.HC","Demo");
     if (mode == "--stack-grow-demo")
       VerifyHostModuleMedia(media,"Demo/StkGrow.HC","StkGrow.HC","Demo");
     if (mode == "--font-editor")
