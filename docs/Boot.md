@@ -6524,13 +6524,21 @@ hash entry. Both VMware guests printed `Resident spellings FF DONE`.
 Run `make test-storage-services` or use `--storage-services-reference`
 to repeat these checks.
 
-`ResidentFileNativeProbe.HC` checks failed resident and nonresident
-rewrites, then drops the cache entry and reads the original bytes from
-disk. A second task repeatedly rewrites plain and compressed resident
-files while the reader checks that each version has consistent bytes,
-size and termination. Both GCC and Clang 20 report `Resident file native F`.
-This additional native-only probe tests failure protection and cache
-ownership; the eight stock probes remain unchanged.
+[WholeFileFull.HC](../Linux/Fixtures/WholeFileFull.HC) creates a new
+1,024-sector RAM disk for each failed write. It tests `FileWrite` and
+the direct RedSea and FAT32 calls, contiguous files and resident files.
+The V5.03 DVD and UnholyOS printed `Whole file full FFFFFFFF FFFFFFFF DONE`
+in VMware. Each retry reused cluster 4. A failed contiguous allocation
+left the FAT slots free. The ordinary allocator linked clusters 5
+through 974 and left the last link pointing at the free slot 4.
+
+`ResidentFileNativeProbe.HC` catches `Drv` on both resident and
+nonresident replacements. It checks that the name has disappeared from
+disk while the resident copy retains its old bytes. It then recreates
+the file and checks that a disk read repopulates the cache. A second
+task repeatedly rewrites plain and compressed files while the reader
+checks each version's bytes, size and terminator. Both GCC and Clang 20
+report `Resident file native F`.
 
 The individual probe can also be run without the other lifecycle cases:
 

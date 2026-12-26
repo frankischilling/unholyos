@@ -1560,7 +1560,8 @@ static bool FAT32DeleteOld(CDrv &dv,uint32_t dir,const CRedSeaDirEntry &old,CFAT
 
 static uint64_t FAT32Write(CDrv &dv,const char *path,const uint8_t *data,
                            size_t size,uint64_t date,uint16_t attr,bool directory,
-                           int64_t entry_cnt=0,uint64_t parent=INVALID_CLUS)
+                           int64_t entry_cnt=0,uint64_t parent=INVALID_CLUS,
+                           uint64_t *error=nullptr)
 {
   if (!path || *path++!='/' || size>UINT32_MAX ||
       (size && !data) || (attr&RS_ATTR_DIR)) return 0;
@@ -1593,8 +1594,11 @@ static uint64_t FAT32Write(CDrv &dv,const char *path,const uint8_t *data,
     // TempleOS treats the file's read-only bit as metadata, not as a write lock.
     if (exists && !FAT32DeleteOld(dv,dir,old,space.pos)) return 0;
     uint64_t clus_size=dv.spc*BLK_SIZE,count=(size+clus_size-1)/clus_size;
-    uint32_t c=count?FAT32AllocClus(dv,0,count,attr&RS_ATTR_CONTIGUOUS):0x0FFFFFFF;
-    if (!c) return 0;
+    uint32_t c=count?FAT32AllocClus(dv,0,count,attr&RS_ATTR_CONTIGUOUS,error):0x0FFFFFFF;
+    if (!c) {
+      if (error && !*error) *error=0x767244; // Drv
+      return 0;
+    }
     entry.clus=c;entry.size=size;entry.attr=attr;entry.datetime=date;
     if (!FileWriteBlocks(dv,c,data,size) || !FAT32DirNew(dv,dir,entry,space)) {
       FAT32FreeClus(dv,c);
@@ -1605,9 +1609,9 @@ static uint64_t FAT32Write(CDrv &dv,const char *path,const uint8_t *data,
 }
 
 uint64_t FAT32FileWrite(CDrv &dv,const char *path,const uint8_t *data,size_t size,
-                         uint64_t date,uint16_t attr)
+                         uint64_t date,uint16_t attr,uint64_t *error)
 {
-  return FAT32Write(dv,path,data,size,date,attr,false);
+  return FAT32Write(dv,path,data,size,date,attr,false,0,INVALID_CLUS,error);
 }
 
 extern "C" uint64_t FAT32FileWriteCpp(CDrv *dv,const char *cur_dir,const char *name,

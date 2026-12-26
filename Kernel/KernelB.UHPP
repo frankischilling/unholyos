@@ -720,7 +720,7 @@ int64_t FAT32StreamWriteRun(CDrv &dv, uint32_t first, const uint8_t *buf,
 uint64_t FAT32ClusRead(CDrv &dv, int64_t &clus, uint8_t *buf, uint64_t blocks);
 bool FAT32ClusWrite(CDrv &dv, uint32_t clus, const uint8_t *buf, uint64_t blocks);
 uint64_t FAT32FileWrite(CDrv &dv,const char *path,const uint8_t *data,
-                         size_t size,uint64_t date,uint16_t attr);
+                         size_t size,uint64_t date,uint16_t attr,uint64_t *error=nullptr);
 bool FAT32MkDir(CDrv &dv,const char *path,int64_t entry_cnt=0,uint64_t parent=INVALID_CLUS);
 int64_t FAT32FilesDel(CDrv &dv,const char *cur_dir,const char *mask,
                       uint64_t flags,bool del_dir,bool print_msg,uint64_t *error=nullptr);
@@ -776,7 +776,7 @@ uint64_t RedSeaProtectedAlloc(CDrv &dv,int64_t cnt);
 uint64_t RedSeaAllocChecked(CDrv &dv,int64_t cnt,int64_t &first);
 CDrv *PathDrive(const CTask &task, char letter);
 uint64_t RedSeaFileWrite(CDrv &dv, const char *path, const uint8_t *data,
-                         size_t size, uint64_t date, uint16_t attr);
+                         size_t size, uint64_t date, uint16_t attr,uint64_t *error=nullptr);
 bool RedSeaStreamPrepare(CDrv &dv, const char *path, CDirEntry &de, int64_t cnt,
                          bool dvd_align=false);
 bool RedSeaStreamCommit(CDrv &dv, const char *path, CDirEntry &de, bool new_file);

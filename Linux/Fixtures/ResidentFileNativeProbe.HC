@@ -36,6 +36,21 @@ U0 ResidentFileWriter(U8 *arg)
   Free(buf);
 }
 
+Bool ResidentFull(U8 *name,U8 *buf,I64 size,I64 attr)
+{
+  U8 *saved=DirCur;
+  I64 error=0;
+  try {
+    FileWrite(name,buf,size,0,attr);
+  } catch {
+    error=Fs->except_ch;
+    Fs->catch_except=TRUE;
+  }
+  Cd(saved);
+  Free(saved);
+  return error=='Drv' && !FileFind(name);
+}
+
 U0 ResidentFileNativeProbe()
 {
   CDrv *dv=Let2Drv('B',FALSE);
@@ -61,14 +76,19 @@ U0 ResidentFileNativeProbe()
   size=(dv->size+1)*BLK_SIZE;
   large=CAlloc(size);
   if (!large) goto done;
-  if (!FileWrite(name,large,size,0,RS_ATTR_RESIDENT) &&
+  if (ResidentFull(name,large,size,RS_ATTR_RESIDENT) &&
       HashFind(name,adam_task->hash_table,HTT_FILE)==entry && ResidentVersion(name))
     checks|=1;
-  if (!FileWrite(name,large,size) &&
+  if (ResidentFull(name,large,size,0) &&
       HashFind(name,adam_task->hash_table,HTT_FILE)==entry && ResidentVersion(name))
     checks|=2;
-  // Drop the cache entry to check the failed writes left the disk intact.
-  if (!HashRemDel(entry,adam_task->hash_table) || !ResidentVersion(name)) checks&=~3;
+  // The deleted entry survives only in Adam's table. Recreate the file,
+  // drop the cached version and require the disk read to repopulate it.
+  if (!HashRemDel(entry,adam_task->hash_table) || FileFind(name) ||
+      !FileWrite(name,buf,8,0,RS_ATTR_RESIDENT)) goto done;
+  entry=HashFind(name,adam_task->hash_table,HTT_FILE);
+  if (!entry || !HashRemDel(entry,adam_task->hash_table) || !ResidentVersion(name))
+    goto done;
   entry=HashFind(name,adam_task->hash_table,HTT_FILE);
   if (!entry) goto done;
   resident_updates=0;

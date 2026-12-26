@@ -7737,8 +7737,19 @@ as other kernel callers.
 
 With a valid directory context, an invalid leaf name prints the filename
 error and returns zero. The cache update still runs. A failed directory
-change or a write-protection exception skips it. The native writers also
-leave the old entry intact when disk allocation fails.
+change or a write-protection exception skips it.
+
+In `DskFile.HC::FileWrite`, the cache update follows the filesystem call.
+Both `RedSeaFileWrite` and `FAT32FileWrite` delete the old name before
+allocating space. When the allocation raises `Drv`, the old resident
+bytes remain in Adam's table and a disk lookup misses. A successful
+nonresident write removes the cached copy. The direct filesystem calls
+leave the caller's directory alone. Through `FileWrite`, the exception
+leaves the task in the destination directory.
+
+The C++ callers that report HolyC exceptions use `FileWriteChecked`.
+They release paths and temporary archives before raising. Private
+image restoration keeps its own allocation and rollback path.
 
 Reads, writes and drive cache removal serialize access to resident
 entries in Adam's hash table. A reader checks the cache again after
