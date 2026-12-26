@@ -9,12 +9,21 @@ copy of the native kernel.
 
 ## Configure a kernel in the guest
 
-At the DVD's HolyC prompt, enter these lines in order. The first line
-loads Terry A. Davis's unmodified configuration program. The next two
-load the native packer and declare its HolyC entry point.
+At the DVD's HolyC prompt, load the configuration module and its
+declarations. The module runs the prompts from `Kernel/KCfg.UCPP`
+and calls `Mount2` to write the drive setup into a document.
 
 ```c
-ExeFile2("::/Kernel/KCfg.HC.Z");
+Load("::/Kernel/KCfg.BIN");
+ExeFile2("::/Kernel/KCfg.HH");
+```
+
+To use Terry A. Davis's original prompts, start a fresh task and run
+`ExeFile2("::/Kernel/KCfg.HC.Z");` in place of those two commands.
+Both versions return the 56-byte `CKCfg` record that the native kernel
+packer reads. Continue with these commands in the same task.
+
+```c
 Load("::/Compiler/Native/NativeKernelImage.BIN");
 extern I64 NativeKernelConfigFile(U8 *src,U8 *dst,CKCfg *c,CHeapCtrl *heap);
 CKCfg *cfg=KCfgNew;
@@ -25,6 +34,13 @@ blank and enter `Scale2Mem(2048,0x40000)` for its block count. Add T,
 acknowledge the drive report and leave the port blank to detect the boot
 DVD. Press Enter to finish adding drives. Accept the default cache size,
 then enter option names one at a time. Press Enter again to finish.
+
+Turning a setting off can still bring up a value prompt. In
+`Kernel/KCfg.HC`, the chained assignment in `KCfgOptions` stores a
+single option byte, then reads eight bytes for `state`. A neighboring
+option or initialization value can keep that test true. The option
+itself stays off. `KCfgState` in `Kernel/KCfg.asm` preserves this
+behavior.
 
 ```c
 NativeKernelConfigFile("::/0000Boot/0000Kernel.BIN.C","B:/Configured.BIN.C",cfg,Fs->data_heap);

@@ -274,8 +274,11 @@ static void VerifyBootDisk(const CFiles &dvd,const CFiles &disk,
                          "Compiler/Native/NativeLinkFile.UCPP","Compiler/Native/NativeKernelImage.asm",
                          "Compiler/Native/NativeKernelImage.UCPP","Compiler/Native/NativeKernelImage.UHPP",
                          "Compiler/Native/NativeKernelImageIO.UCPP",
-                         "Kernel/KCfg.inc","Kernel/KCfgImage.UHPP","Kernel/KCfgMembers.inc"})
+                         "Kernel/KCfg.inc","Kernel/KCfgImage.UHPP","Kernel/KCfgMembers.inc",
+                         "Kernel/KCfg.UCPP","Kernel/KCfg.asm","Kernel/KCfg.BIN"})
     Require(dvd.contains(name),std::string("Missing boot or tool source: ")+name);
+  Require(FindFile(dvd,"Kernel/KCfg.HH")==FileRead("Kernel/KCfg.HH"),
+          "Wrong HolyC kernel configuration interface");
   VerifyDocLinks(dvd);
   size_t native=0;
   for (const auto &[name,data]:dvd) {

@@ -8,6 +8,7 @@ NATIVE_CODE := $(ASM_SRC) $(CXX_SRC) $(COMPILER_ASM_SRC) $(COMPILER_CXX_SRC) $(H
 # The DVD loader, EFI entry and separately loaded build tools have no
 # object in the kernel or compiler map. Keep their sources on both media.
 BOOT_TOOL_SOURCES := Adam/Opt/Boot/BootDVD.asm Adam/Opt/Boot/BootEFI.asm Adam/Opt/Boot/BootEFI.UCPP \
+	Kernel/KCfg.UCPP Kernel/KCfg.asm \
 	$(wildcard Compiler/Native/*.UCPP Compiler/Native/*.UHPP Compiler/Native/*.asm)
 NATIVE_DIRS := $(sort $(dir $(NATIVE_CODE) $(BOOT_TOOL_SOURCES)))
 NATIVE_MAP_SOURCES := $(sort $(NATIVE_CODE) $(BOOT_TOOL_SOURCES) \

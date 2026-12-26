@@ -512,6 +512,11 @@ Linux/make_tosz
   selection; primary IDE discovery; disk cache sizing; and single-CPU startup. The five focused
   boot profiles in [KernelConfiguration.md](KernelConfiguration.md) cover
   default and alternate values, separate data heaps, and text-mode startup.
+  `Kernel/KCfg.UCPP` and `Kernel/KCfg.asm` supply the guest module
+  `Kernel/KCfg.BIN`. Its HolyC interface covers `KCfgAddDev`, `KCfgOptions`,
+  `KCfgNew` and `KCfgDel`. Both VMware guests reported
+  `Kernel choices FFFF DONE` for the same input, including the extra
+  prompts when neighboring option bytes are set.
   The original `KCfg.HC` runs during the
   [guest build of the HolyC kernel](Boot.md#rebuilding-the-original-holyc-kernel-and-compiler)
   and configures a bootable ATAPI DVD. The native packer accepts the

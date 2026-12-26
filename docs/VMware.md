@@ -53,20 +53,21 @@ starting it. Answer **No** to the installation and tour prompts for a
 live session. The [catalog](GameCatalog.md) lists the programs and the
 [reference notes](ScheduledFrames.md) identify the DVD and source revision.
 
-### Compare directory errors and document macros
+### Compare storage, document and kernel configuration behavior
 
 Use a fresh build directory and the V5.03 DVD identified below. This
-target creates two diskless machines. The reference copy runs the same
-four HolyC files after `RegInit` and sends the document text to COM1.
-It loads the DVD's `Adam/Opt/Utils/LinkChk.HC` before the document load test.
-The UnholyOS test kernel loads them from the test DVD.
+target creates two diskless machines. The reference copy runs eight
+HolyC probes after `RegInit` and sends the document text to COM1. It
+loads the DVD's `Adam/Opt/Utils/LinkChk.HC` and the optional HolyC sources
+needed by the probes. The UnholyOS test DVD runs the same checks with
+the native implementations.
 
 ```sh
 make -j8 vmware-doc BUILD=build/doc VMWARE_DIR=VMs/doc TEMPLEOS_REFERENCE_ISO=/path/to/TempleOS.ISO
 ```
 
 Boot `VMs/doc/TempleOS-Doc/Boot.vmx` and `VMs/doc/UnholyOS-Doc/Boot.vmx`.
-Wait for `File error state 3FF DONE` in each machine's
+Wait for `Kernel choices FFFF DONE` in each machine's
 `serial.log`, then power off both machines and compare the logs.
 
 ```sh
@@ -84,6 +85,11 @@ indent, a form without fields and the saved cursor byte. It also checks
 The file probe uses a fresh RAM drive. It checks malformed compressed
 files, an invalid path, and the current directory and locks after
 a write to a protected drive.
+
+The remaining probes check RAM disk ownership after removal, failures
+in the image readers and dictionary generator, and the ten options in
+`Kernel/KCfg.HC`. The configuration probe checks both the generated
+RAM drive statements and the prompts that follow a change of settings.
 
 ### Compare the PCM mixer
 
