@@ -1401,7 +1401,6 @@
       KERNEL_EXPORT("DocEntrySize", reinterpret_cast<uintptr_t>(DocEntrySizeHC))
       KERNEL_EXPORT("DocRemSoftNewLines", reinterpret_cast<uintptr_t>(DocRemSoftNewLinesHC))
       KERNEL_EXPORT("DocSave", reinterpret_cast<uintptr_t>(DocSaveHC))
-      KERNEL_EXPORT("DocWrite", reinterpret_cast<uintptr_t>(DocWriteHC))
       KERNEL_EXPORT("DocRead", reinterpret_cast<uintptr_t>(DocReadHC))
       KERNEL_EXPORT("DocCut", reinterpret_cast<uintptr_t>(DocCutHC))
       KERNEL_EXPORT("DocCopy", reinterpret_cast<uintptr_t>(DocCopyHC))

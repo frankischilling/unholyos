@@ -2,10 +2,27 @@
 #include "../../Kernel/KExts.UHPP"
 
 extern "C" void KDDocPutKeyHC(), KDDocPutSHC();
-extern "C" void DocPutHC();
+extern "C" void DocPutHC(),DocWriteHC();
 extern "C" {
 CDolDocGlbls doldoc;
 }
+
+// Supply all nine functions declared in Compiler/CExts.HC. Compiler.BIN
+// calls DocWrite through both the C++ and HolyC calling conventions.
+#define DOC_EXPORT(name) {"__unholyos_sysv." #name,reinterpret_cast<uintptr_t>(name)}
+const CDocExport doc_exports[]{
+  DOC_EXPORT(Doc2PlainTextCpp),
+  DOC_EXPORT(DocBinsValidateCpp),
+  DOC_EXPORT(DocDelCpp),
+  DOC_EXPORT(DocLoadCpp),
+  DOC_EXPORT(DocNewCpp),
+  DOC_EXPORT(DocPrintCpp),
+  DOC_EXPORT(DocPutLineCpp),
+  DOC_EXPORT(DocSizeCpp),
+  DOC_EXPORT(DocWriteCpp),
+  {"DocWrite",reinterpret_cast<uintptr_t>(DocWriteHC)}
+};
+#undef DOC_EXPORT
 
 bool MakeDoc()
 {

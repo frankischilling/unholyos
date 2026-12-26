@@ -79,7 +79,7 @@ VMWARE_DOC_PROBES += ResidentFallback RamDiskLifetime RamDiskReset ImageMountErr
 VMWARE_DOC_PROBES += Fat32RAM RawSectorState RAMWriteRetry Fat32Time ACScanErrors ACScanTime
 VMWARE_DOC_PROBES += ACQueueProbe MediaReadErrors DictionaryErrors KCfgNative KCfgSizes
 VMWARE_DOC_PROBES += GrInitTablesProbe GrInitReentry GrInitMenus PrivateMapProbe HeapReuse CompilerOperands LexNumbers
-VMWARE_DOC_FILES := $(addsuffix .HC,$(addprefix Linux/Fixtures/,$(VMWARE_DOC_PROBES) GrInitTime GodDictSetup GodDictProbe SupplementalMemory RezipProbe))
+VMWARE_DOC_FILES := $(addsuffix .HC,$(addprefix Linux/Fixtures/,$(VMWARE_DOC_PROBES) GrInitTime GodDictSetup MapFileErrors DocLineOutput GodDictProbe SupplementalMemory RezipProbe))
 VMWARE_DICT := Home/Supplemental/Sup1Words/GodDict.HC
 VMWARE_REZIP := Home/Supplemental/Sup1CodeScraps/Rezip.HC
 VMWARE_MEM_FILES := $(addprefix Home/Supplemental/Sup1CodeScraps/Mem/,\
@@ -93,7 +93,7 @@ $(BUILD)/vmware-doc.iso: $(KCFG_FILES) Linux/Fixtures/KCfgChoices.HC $(DISTRO_AC
 $(BUILD)/vmware-doc.iso: $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(PROBE_SOURCES) $(VMWARE_DOC_FILES) \
 		$(COMPILER_RESOURCE) $(COMPILER_MODULE) $(ADAM_STARTUP_SOURCES) $(ADAM_STARTUP_DOCS) \
 		$(GOD_VOCAB) $(STARTUP_DOC) $(TEST_NATIVE_MAP_FILES) Linux/MakeVMware.mk
-	printf '%s\n' $(VMWARE_DOC_PROBES) GrInitTime GodDictSetup RunGodDict GodDictProbe SupplementalMemory RezipProbe > $(BUILD)/VMwareDoc.LST
+	printf '%s\n' $(VMWARE_DOC_PROBES) GrInitTime GodDictSetup MapFileErrors DocLineOutput RunGodDict GodDictProbe SupplementalMemory RezipProbe > $(BUILD)/VMwareDoc.LST
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home \
 		--compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) $(addprefix --file ,$(VMWARE_DOC_FILES)) \
 		$(KCFG_ARGS) --file Linux/Fixtures/KCfgChoices.HC --file Home/Snippets/RunGodDict.HC \

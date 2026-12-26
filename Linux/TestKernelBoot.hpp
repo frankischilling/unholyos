@@ -95,11 +95,25 @@ static uint64_t VerifyHandoff(CMonitor &vm, const std::string &output,
   return heap;
 }
 
+// Compiler/CExts.HC imports used by the native module. DocWrite has
+// separate C++ and HolyC call sites.
+static constexpr std::string_view compiler_doc_imports[]{
+    "__unholyos_sysv.Doc2PlainTextCpp","__unholyos_sysv.DocBinsValidateCpp",
+    "__unholyos_sysv.DocDelCpp","__unholyos_sysv.DocLoadCpp",
+    "__unholyos_sysv.DocNewCpp","__unholyos_sysv.DocPrintCpp",
+    "__unholyos_sysv.DocPutLineCpp","__unholyos_sysv.DocSizeCpp",
+    "__unholyos_sysv.DocWriteCpp","DocWrite"};
+
+static bool CompilerDocImport(std::string_view name)
+{
+  return std::ranges::find(compiler_doc_imports,name)!=std::end(compiler_doc_imports);
+}
+
 struct CBootSymbols
 {
   std::map<std::string, uint64_t> exports, modules;
   std::map<std::string, size_t> export_counts, module_counts;
-  std::map<std::string, std::vector<uint64_t>> imports;
+  std::map<std::string, std::vector<uint64_t>> imports,resolved;
 };
 
 static std::string ReadGuestName(CMonitor &vm, uint64_t address, size_t limit = 256)
@@ -139,7 +153,7 @@ static CBootSymbols ReadBootSymbols(CMonitor &vm)
                 "Invalid or repeated compiler symbol address");
           const auto entry = ReadPhysical<3>(vm, address);
           const auto type = uint32_t(entry[2]) & 0x1FFFF;
-          if (type == 1 || type == 2 || type == 0x4000) {
+          if ((!type && entry[1]) || type == 1 || type == 2 || type == 0x4000) {
             const auto name = ReadGuestName(vm, entry[1]);
             if (type == 1) {
               symbols.exports.emplace(name, ReadPhysical<1>(vm, address + 64)[0]);
@@ -147,8 +161,10 @@ static CBootSymbols ReadBootSymbols(CMonitor &vm)
             } else if (type == 0x4000) {
               symbols.modules.emplace(name, ReadPhysical<1>(vm, address + 24)[0]);
               ++symbols.module_counts[name];
-            } else
+            } else if (type==2)
               symbols.imports[name].push_back(address);
+            else if (CompilerDocImport(name))
+              symbols.resolved[name].push_back(address);
           }
           address = entry[0];
         }
@@ -308,6 +324,58 @@ static void VerifyCompilerTables(CMonitor &vm, CCompilerState &state,
   }
 }
 
+static size_t VerifyCompilerDocs(CMonitor &vm,const CBootSymbols &symbols,
+                                 const std::vector<CCompilerRecord> &records,
+                                 uint64_t image,const Bytes &prepared,const Bytes &actual,
+                                 CBootPhase phase)
+{
+  const bool initialized=CompilerInitialized(phase);
+  const auto &expected=initialized ? symbols.resolved : symbols.imports;
+  const auto &other=initialized ? symbols.imports : symbols.resolved;
+  const auto base=image+32;
+  std::set<std::string> names;
+  std::string name;
+  size_t sites=0;
+  for (const auto &r:records) {
+    if (r.type!=8 && r.type!=11)
+      continue;
+    if (!r.name.empty())
+      name=r.name;
+    if (!CompilerDocImport(name))
+      continue;
+    if (!r.name.empty()) {
+      auto found=expected.find(name);
+      Check(names.insert(name).second && found!=expected.end() &&
+                found->second.size()==1 && !other.contains(name),
+            "Missing, repeated or mistimed DolDoc import");
+      const auto entry=ReadPhysical<sizeof(CHashImport)/8>(vm,found->second.front());
+      Check(uint32_t(entry[2])==(initialized ? 0u : 2u) &&
+                entry[8]==base && entry[9]==image+r.offset,
+            "Incorrect DolDoc import cursor");
+      Check(symbols.exports.contains(name)==initialized &&
+                (!initialized || symbols.export_counts.at(name)==1),
+            "Incorrect DolDoc export lifetime");
+    }
+    size_t width=r.type==8 ? 4 : 8;
+    uint64_t value=ReadLE(prepared,32+r.value,width);
+    if (initialized) {
+      value=symbols.exports.at(name);
+      if (r.type==8)
+        value=uint32_t(value-(base+r.value)-4);
+    }
+    Check(ReadLE(actual,32+r.value,width)==value,"Incorrect DolDoc relocation");
+    ++sites;
+  }
+  for (auto expected_name:compiler_doc_imports) {
+    bool missing=phase==CBootPhase::CompilerUnknownDocImport &&
+                 expected_name=="__unholyos_sysv.DocNewCpp";
+    Check(names.contains(std::string(expected_name))!=missing,"Incorrect set of compiler DolDoc imports");
+  }
+  std::cout<<"Verified "<<names.size()<<" DolDoc imports and "<<sites
+           <<(initialized ? " resolved sites\n" : " pending sites\n");
+  return initialized ? 0 : names.size();
+}
+
 static CCompilerState VerifyCompiler(CMonitor &vm, const fs::path &dir,
                                       const std::string &output,
                                       const CBootMedia &media, CBootPhase phase,
@@ -418,9 +486,15 @@ static CCompilerState VerifyCompiler(CMonitor &vm, const fs::path &dir,
     } else if (record.type == 8 || record.type == 11) {
       if (!record.name.empty())
         import_name = record.name;
+      // The loader reports this hash before CInit. DolDoc supplies
+      // these targets later when Adam starts.
+      if (CompilerDocImport(import_name))
+        continue;
       const auto found = symbols.exports.find(import_name);
       if (found == symbols.exports.end()) {
-        Check(phase == CBootPhase::CompilerUnresolvedImport &&
+        Check((phase==CBootPhase::CompilerUnresolvedImport ||
+               (phase==CBootPhase::CompilerUnknownDocImport &&
+                import_name=="__unholyos_sysv.DocNowCpp")) &&
                   (unresolved.empty() || unresolved == import_name),
               "Unexpected unresolved compiler import");
         unresolved = import_name;
@@ -440,7 +514,8 @@ static CCompilerState VerifyCompiler(CMonitor &vm, const fs::path &dir,
       ++main_count;
   }
   Check(main_count == 1 &&
-            (!unresolved.empty()) == (phase == CBootPhase::CompilerUnresolvedImport),
+            (!unresolved.empty()) == (phase == CBootPhase::CompilerUnresolvedImport ||
+                                      phase == CBootPhase::CompilerUnknownDocImport),
         "Compiler entry count or unresolved-import state differs");
   uint64_t hash = 14695981039346656037ULL;
   for (auto byte : prepared)
@@ -448,6 +523,7 @@ static CCompilerState VerifyCompiler(CMonitor &vm, const fs::path &dir,
   Check(hash == loaded_hash,
         "Loaded compiler bytes differ from the disk image and its relocations");
   const auto actual = CaptureCompilerMemory(vm, dir / "compiler-image.bin", image, size);
+  const auto pending_docs=VerifyCompilerDocs(vm,symbols,records,image,prepared,actual,phase);
   Check(std::equal(prepared.begin(), prepared.begin() + 32, actual.begin()) &&
             std::equal(prepared.begin() + patch, prepared.end(), actual.begin() + patch),
         "Compiler initialization changed its header or patch table");
@@ -464,7 +540,7 @@ static CCompilerState VerifyCompiler(CMonitor &vm, const fs::path &dir,
             << compiler_internal_type_bytes.size() << '\n';
   const auto state = ReadPhysical<5>(vm, module);
   Check(state[0] == image && state[1] && state[2] == records.size() &&
-            state[3] == (unresolved.empty() ? 0u : 1u) &&
+            state[3] == pending_docs+(unresolved.empty() ? 0u : 1u) &&
             (state[4] & 0xFFFF) == (CompilerBound(phase) ? 0x101u : 1u),
         "Compiler metadata or execution gate differs");
   const auto raw_records = CaptureCompilerMemory(

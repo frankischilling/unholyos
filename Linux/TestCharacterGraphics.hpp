@@ -266,6 +266,7 @@ constexpr CTextProbe stack_frame_probes[]{
      "Stack report checks ", "Stack report checks 7F\n", {}, true},
     {"stack-end", "/StackEndProbe.HC", "", "Stack end ",
      "DONE", "Stack end FF DONE\n", {}, true}};
+constexpr std::string_view map_writer_exceptions[]{"Drv"};
 constexpr CTextProbe source_map_probes[]{
     extern_frame_probes[0],extern_frame_probes[1],extern_frame_probes[2],
     {"rank", "/RankProbe.HC", "", "Rank ",
@@ -334,6 +335,10 @@ constexpr CTextProbe source_map_probes[]{
      "DONE", "Assembly map 3F DONE\n", {}, true},
     {"extern-map", "/ExternMapProbe.HC", "", "Joined functions ",
      "DONE", "Joined functions 3F 3F F DONE\n", {}, true},
+    {"doc-line-output", "/DocLineOutput.HC", "", "Line output ",
+     "DONE", "Line output 3F 4608 4608 589824 DONE\n", {}, true},
+    {"map-writer", "/MapFileErrors.HC", "", "Map writer ",
+     "DONE", "Map writer 195 94CCB0AF9D9C8EA1 767244 DONE\n", map_writer_exceptions, true},
     {"source-range", "/SourceRangeProbe.HC", "", "Source ranges ",
      "DONE", "Source ranges FF DONE\n", {}, true},
     {"source-map", "/SourceMapProbe.HC", "", "Source map checks ",

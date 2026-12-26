@@ -321,6 +321,12 @@ loader consumes those records. `MapFileWrite` in `Compiler/CHash.UCPP`
 stores DolDoc source links and binary `CDbgInfo` tables at the supplied
 path. As in `Compiler/CMain.HC`, `Cmp` supplies the default `MAP.Z`
 extension. Direct calls, `CmpJoin` and `CmpBuf` retain the caller's path.
+Following Terry A. Davis's `Compiler/CHash.HC`, the writer prints each
+link with `DocPrint`, validates the binary entries and calls `DocWrite`.
+It deletes the temporary document before propagating a drive exception.
+[MapFileErrors.HC](../Linux/Fixtures/MapFileErrors.HC) checks the 195-byte
+listing, two binary ranges and the original source names after a drive
+override. Both guests throw `Drv` for an absent output drive.
 `PrsLib.UCPP` records lexer lines on intermediate code.
 `BackCNative.UCPP` records addresses
 for the emitted statement nodes in the final pass. It stores code-heap
@@ -12625,10 +12631,20 @@ sections and groups BSS inputs by alignment to reduce padding.
 128-byte record stride and both guest symbol names. The native kernel
 allocates and clears the array in Adam's heap before starting interrupts
 or the scheduler. Separating Adam remains structural work.
-The reference initializes the compiler with late DolDoc imports from
-`Compiler/CExts.HC` unresolved. Generic native `LoadPass2` now runs entries
-with pending imports and on repeated calls; the compiler-specific binder
-still requires all its imports before publishing dispatch targets.
+The native compiler starts with the nine DolDoc functions declared in
+`Compiler/CExts.HC` unresolved. [Host modules](HostModules.md#doldoc-imports-during-startup)
+describes when the two `DocWrite` calling conventions and eight other
+entries become available. Generic `LoadPass2` runs entries with pending
+imports and on repeated calls.
+
+`Adam/DolDoc/DocPutS.UCPP::DocPutLineCpp` sends each tag as a series
+of strings separated by doubled dollar signs. Adjacent dollar signs and
+a final dollar sign produce empty strings. Tabs and the final newline
+use `PutChars`. [DocLineOutput.HC](../Linux/Fixtures/DocLineOutput.HC)
+checks the callback order, caller's lock, restored tag and next entry.
+The HolyC adapter in `DocPutS.asm` stays in `Compiler.BIN` and uses
+the same imported body as the diagnostic code in `Compiler/CExcept.UCPP`.
+
 `Linux/BootModuleProbe.cpp::BootCompileModule` builds the HolyC `Cmp`
 command from the source and output paths. The scheduler and job probes
 check the returned error count before loading the module. They share

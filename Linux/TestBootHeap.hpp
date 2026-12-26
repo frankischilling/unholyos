@@ -253,7 +253,7 @@ static uint64_t VerifyKernelSymbols(CMonitor &vm, uint64_t table_body,
         auto type = static_cast<uint32_t>(entry[4]);
         bool module = type == 0x01004000;
         bool define = type == 4;
-        bool imported = type == 2 && !compiler.unresolved.empty();
+        bool imported=type==2 || type==0;
         Check((module || define || imported || type == 0x08000001) &&
                   entry[0] == owner &&
                   entry[1] == (module     ? 64u
@@ -287,8 +287,9 @@ static uint64_t VerifyKernelSymbols(CMonitor &vm, uint64_t table_body,
         hash += (hash >> 16) + ((hash >> 15) & 1);
         Check((hash & 1023) == i + j, "Boot symbol in the wrong bucket");
         if (imported)
-          Check(str == compiler.unresolved,
-                "Unexpected unresolved boot symbol");
+          Check(CompilerDocImport(str) ? type==(compiler.initialized ? 0u : 2u)
+                                       : type==2 && str==compiler.unresolved,
+                "Unexpected boot import");
         if (define) {
           const auto system_define =
               std::find_if(std::begin(system_defines), std::end(system_defines),
