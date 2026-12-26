@@ -1030,7 +1030,9 @@ static void TestEditedAdamSources(const char *qemu,const fs::path &dir,
     if (edit.file=="TaskRep.HC"sv) {
       // A later file must call the user's code even when the ABI is unchanged.
       constexpr std::string_view calls=
-          "\nI64 edit_math=DistSqrI64(0,0,5,3),edit_mem=TaskMemAlloced;\n";
+          "\nI64 edit_math=DistSqrI64(0,0,5,3),edit_mem=TaskMemAlloced;\n"
+          "I64 edit_doc=HashFind(\"ST_DOC_CMDS\",Fs->hash_table,HTT_DEFINE_STR)"
+          "|sys_clip_doc(U64)|Bt(&sys_run_level,RLf_DOC);\n";
       Check(size+calls.size()<=CeilDiv(size,512)*512,"TaskRep test exceeds its extent");
       std::copy(calls.begin(),calls.end(),end);
       WriteLE(image,entry+48,size+calls.size(),8);
@@ -1108,6 +1110,7 @@ static void TestEditedAdamSources(const char *qemu,const fs::path &dir,
   };
   Check(value("edit_math")==16 && value("edit_mem")==909,
         "A later Adam include did not call both edited functions");
+  Check(!value("edit_doc"),"TaskRep saw DolDoc before MakeDoc");
   for (const auto &edit:graphics)
     check_body(edit.name);
   Check(check_body("DrawStdMs")==

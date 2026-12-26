@@ -26,7 +26,7 @@ const CDocExport doc_exports[]{
 
 bool MakeDoc()
 {
-  if (!DocImportsBind(CurrentTask()->hash_table) || !DocInit() ||
+  if (!DocImportsBind(CurrentTask()->hash_table) || !DocInit() || !ClipBoardInit() ||
       !KeyDevAddCpp(reinterpret_cast<uintptr_t>(KDDocPutKeyHC),
                     reinterpret_cast<uintptr_t>(KDDocPutSHC), 0x80000000, true))
     return false;

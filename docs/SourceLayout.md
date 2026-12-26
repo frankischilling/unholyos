@@ -34,6 +34,16 @@ cursor when its soft break is removed. Inserting before the document
 sentinel skips the empty scan. The compiler reuses the typed functions
 when it reads the unchanged forward declarations in `Adam/AExts.HC`.
 
+After the graphics includes succeed, `MakeAdam` calls `AdamServices` in
+`StartOS.UCPP` while Adam still owns the current directory and hash table.
+The compiler module supplies the caller. The kernel owns the devices.
+The callback finishes graphics and sound, sets up windows and God input,
+then calls `Adam/DolDoc/MakeDoc.UCPP`. As in `Adam/DolDoc/MakeDoc.HC`,
+the clipboard exists before the keyboard and output hooks go live.
+`RLf_DOC` follows those hooks. Controls, installation lists, AutoComplete
+and God follow the flag. The compiler module then loads `ADefine`, and
+the mouse callbacks are in place before `DocTermNew`.
+
 The kernel and compiler module each assemble their part of `DocNew.asm`
 and `DocFile.asm`. The compiler registers the 28 HolyC signatures in
 `RuntimeDocNew.inc` and `RuntimeDocFile.inc`. Their source links point to

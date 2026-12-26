@@ -979,6 +979,13 @@ after each failed reload and restores the original dictionary.
   The boot probe verifies all 88 declarations resolve to callable entries.
   Child tasks inherit the Adam namespace. Missing and malformed source
   tests verify rollback before the desktop starts.
+  In an edited `TaskRep.HC`, the command list, clipboard and `RLf_DOC`
+  are still absent. After `MakeDoc`, Adam owns `ST_DOC_CMDS`, `ST_DOC_FLAGS`
+  and `ST_LINK_TYPES`. Their 121 entries use 365 bytes of strings and
+  1,952 heap bytes in the native build. The VMware test checks ownership
+  of these lists and five other startup conditions on both systems.
+  A source failure leaves the kernel's `SysGetStr2` handler in place.
+
   `Adam/Gr/MakeGr.UCPP` owns the graphics startup sequence. Its first eight
   includes follow `Adam/Gr/MakeGr.HC` and supply the original
   sprite lists and packed classes, bind the five graphics declarations,

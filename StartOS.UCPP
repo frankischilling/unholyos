@@ -53,42 +53,32 @@ CExeResult StartOSFile()
 #include "Linux/BootProbe.hpp"
 #endif
 
-bool StartOS()
+// MakeAdam runs in Compiler.BIN. These includes use the kernel's device
+// state and run between Gr/MakeGr and ADefine, in Adam's current directory.
+static bool AdamServices()
 {
-  if (!MakeDoc()) {
-    SerialPutS("UnholyOS: Could not register document definitions\r\n");
-    return false;
-  }
-  auto *kernel_symbols = adam_task->hash_table;
-  const auto old_palette = fp_set_std_palette;
-#ifdef UNHOLYOS_BOOT_TESTS
-  const auto start=GetTSC();
-#endif
-  if (!MakeAdam()) {
-    BootPutS("Could not load Adam sources");
-    SerialPutS("UnholyOS: Could not load Adam sources\r\n");
-    return false;
-  }
-#ifdef UNHOLYOS_BOOT_TESTS
-  BootHexLast("UnholyOS: MakeAdam ticks ",GetTSC()-start);
-#endif
   StartOSHashInit();
   GrEnd();
   MusicSettingsRstCpp();
-  CtrlsInit();
-  ACDInit();
-  if (!ClipBoardInit()) {
-    SerialPutS("UnholyOS: Could not create the clipboard document\r\n");
+  if (!WinInit()) {
+    SerialPutS("UnholyOS: Could not initialize window services\r\n");
     return false;
   }
   if (!GodExtInit()) {
     SerialPutS("UnholyOS: Could not allocate God input FIFOs\r\n");
     return false;
   }
+  if (!MakeDoc()) {
+    SerialPutS("UnholyOS: Could not initialize DolDoc\r\n");
+    return false;
+  }
+  __atomic_fetch_or(&SYS_RUN_LEVEL,RLF_DOC,__ATOMIC_RELEASE);
+  CtrlsInit();
   if (!InsRegInit()) {
     SerialPutS("UnholyOS: Could not register install form lists\r\n");
     return false;
   }
+  ACDInit();
   if (!MakeGodBible()) {
     SerialPutS("UnholyOS: Could not register Bible definitions\r\n");
     return false;
@@ -98,16 +88,27 @@ bool StartOS()
     SerialPutS("UnholyOS: Could not register song rhythm list\r\n");
     return false;
   }
+  return true;
+}
+
+bool StartOS()
+{
+  auto *kernel_symbols=adam_task->hash_table;
+  const auto old_palette=fp_set_std_palette;
 #ifdef UNHOLYOS_BOOT_TESTS
+  const auto start=GetTSC();
+#endif
+  if (!MakeAdam(AdamServices)) {
+    BootPutS("Could not load Adam sources");
+    SerialPutS("UnholyOS: Could not load Adam sources\r\n");
+    return false;
+  }
+  AMouseInit();
+#ifdef UNHOLYOS_BOOT_TESTS
+  BootHexLast("UnholyOS: MakeAdam ticks ",GetTSC()-start);
   BootKernelCfgReport();
 #endif
   BootPutS("UnholyOS kernel entered in 64-bit mode");
-  if (!WinInit()) {
-    SerialPutS("UnholyOS: Could not initialize window services\r\n");
-    return false;
-  }
-
-  __atomic_fetch_or(&SYS_RUN_LEVEL,RLF_DOC,__ATOMIC_RELEASE);
   DocTermNewCpp();
   if (!adam_task->put_doc) {
     SerialPutS("UnholyOS: Could not create Adam's terminal document\r\n");
@@ -139,7 +140,6 @@ bool StartOS()
     SerialPutS("UnholyOS: Could not initialize the wallpaper\r\n");
   if (DrvIsWritableCpp(0, false))
     DirMkCpp("/Tmp", 0);
-  AMouseInit();
   __atomic_fetch_or(&SYS_RUN_LEVEL,RLF_HOME,__ATOMIC_RELEASE);
   if (!MakeHome(kernel_symbols))
     SerialPutS("UnholyOS: Could not start the user task\r\n");
