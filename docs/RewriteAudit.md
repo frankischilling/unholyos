@@ -623,6 +623,15 @@ Linux/make_tosz
 
 ## Remaining compiler and Adam work
 
+- [CompilerOperands.HC](../Linux/Fixtures/CompilerOperands.HC) checks
+  the code, register masks and results of 96 functions through the
+  linked HolyC compiler. It covers narrow arguments, bit operations,
+  field and array updates, floating-point temporaries and loops.
+  [LexNumbers.HC](../Linux/Fixtures/LexNumbers.HC) checks six operator
+  table cases and eight input and lookahead cases. See the
+  [expected results](Boot.md#holyc-operands-and-number-scanning).
+  These checks leave the separate indexed emitter outside their scope.
+
 [ACWordProbe.cpp](../Linux/Fixtures/ACWordProbe.cpp) compares the native
 `ACDWordPtAt` result pointer with a byte-at-a-time translation of
 Terry A. Davis's `Adam/AutoComplete/ACFill.HC`. It queries all 95,293
