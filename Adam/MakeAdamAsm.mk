@@ -18,4 +18,5 @@ $(BUILD)/Adam/DolDoc/DocFileKernel.asm.o: Adam/DolDoc/DocFile.asm Kernel/KernelA
 	mkdir -p $(@D)
 	$(NASM) $(NASMFLAGS) -DDOCFILE_KERNEL -g -F dwarf -f elf64 -o $@ $<
 
+$(BUILD)/Adam/Gr/GrInitB.asm.o: Adam/Gr/GrInitB.HC
 $(BUILD)/Adam/AMath.asm.o $(BUILD)/Adam/Snd/SndMath.asm.o: Adam/AMath.inc

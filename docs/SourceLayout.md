@@ -2318,7 +2318,7 @@ serialization. Adam loads the original `GrDC.HC` after the palette,
 together with the original `Transform.DD` and `GRFiles.DD` help. It binds
 the 26 public functions to kernel exports before loading `GrInitB.HC`.
 The original declarations supply the argument defaults and source links.
-`GrInitPrepare` binds the standard palette before `GrInit2` creates
+`GrInitBind` binds the standard palette before `GrInit2` creates
 the screen contexts. Failed startup restores the previous palette
 pointer, palette hook and function addresses. Each new context exposes
 the HolyC entries for `DCTransform` and `DCLighting`, including those
@@ -2844,12 +2844,18 @@ calling task, with no alias flag and the same memory and window task.
 
 ## Round pens and 3D lines
 
-The original `Adam/Gr/GrInitB.HC::GrSetUpTables` builds the glyph masks,
-color and zoom tables, circle spans, and four sets of pen bitmaps.
-As in `Adam/WinMgr.HC::WinMgrTask`, the window manager calls the original
-HolyC function after setting its geometry. Adam owns the screen contexts
-and the storage for the glyph masks and colors. The manager owns the pen
-contexts, their bitmaps and matrices, the zoom tables and its screen alias.
+After setting its geometry, the window manager calls `GrSetUpTables`
+as in `Adam/WinMgr.HC::WinMgrTask`. On the standard DVD,
+`Adam/Gr/GrInitB.UCPP` builds the glyph masks, color and zoom tables,
+circle spans and four sets of pen bitmaps. Each new pen has a zeroed
+body, no depth buffer and the default copy operation. One circle test
+per pixel supplies all four masks, preserving the unused bytes at the
+end of each row. The span table counts rows from the bottom.
+
+Adam owns the screen contexts and storage for glyph masks and colors.
+The window manager owns the pen contexts, their bitmaps and matrices,
+the zoom tables and its screen alias. If table or alias creation fails,
+the manager frees the tables before its task exits.
 `WinMgrInit` waits for the manager to set `RLf_WINMGR` so native startup
 can report a failure and release the graphics allocations.
 
@@ -10157,12 +10163,16 @@ packing and batched VGA writes. `Gr/GrPalette.HC` publishes the source-owned
 arrays and the signatures for the native DAC routines. `Gr/GrDC.HC`
 follows it and supplies device
 contexts, transforms, and GR file routines. The AOT compiler can use
-the original `GR_FILE_MAX` definition. Adam includes the original
-`Gr/GrInitB.HC` next. It compiles the whole file before calling
-`GrInit2` to initialize the standard palette and allocate the six
-screen contexts and sprite hash. As in `Adam/Gr/MakeGr.HC`, this runs
-before the math, screen, and bitmap source files. Adam builds the brush
-tables later and discards the initialized graphics state if any
+the original `GR_FILE_MAX` definition. Adam compiles `Gr/GrInitB.HC` next
+and retains its definitions and line tables. `GrInitB.asm` includes the
+build's source bytes in `Compiler.BIN`. When the installed file matches,
+`GrInitPrepareNative` selects `GrInit2Cpp` and `GrSetUpTablesCpp`. Editing
+the installed file makes both tasks run its HolyC routines. The original
+`GrInitPrepare` entry also accepts older compiler modules.
+
+As in `Adam/Gr/MakeGr.HC`, Adam initializes the palette, six screen
+contexts and sprite hash before loading the math, screen and bitmap
+sources. It discards the initialized graphics state if any
 intervening source fails to load. The loaded `WinZBufUpdate` serves
 HolyC callers. The native window manager
 uses the batched coverage update in `Gr/GrInitB.UCPP`.

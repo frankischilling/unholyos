@@ -7,6 +7,7 @@ FileErrorStateProbe
 RamDiskLifetime
 DictionaryErrors
 KCfgNative
+GrInitTablesProbe
 FileUtilitiesProbe
 FileReportsProbe
 LocalInitProbe

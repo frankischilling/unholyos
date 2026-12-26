@@ -16,25 +16,41 @@ static std::string Startup()
   start+="\n"+Source("MediaReadErrors.HC");
   start+="\n"+ReferenceStorageSource("dictionary-errors");
   start+="\n"+ReferenceStorageSource("kernel-choices");
+  start+="\n"+Source("GrInitTablesProbe.HC");
+  start+="\n"+Source("GrInitTime.HC");
   start+="\nProbeSerial(DocSave(DocPut));\nwhile (TRUE) Sleep(100);\n";
   return start;
 }
 
-static void CheckResults(const fs::path &path)
+static uint64_t CheckResults(const fs::path &path,bool native)
 {
   std::ifstream input(path);
   Check(bool(input),"Missing Workstation serial log");
   std::string line;
   struct CResult { std::string_view prefix,expected; };
-  constexpr CResult results[]{
+  const CResult results[]{
       {"Directory path errors ","FF DONE"},{"Empty document macros ","1FF DONE"},
       {"Doc load state ","3F DONE"},{"File error state ","3FF DONE"},
       {"RAM disk lifetime ","F DONE"},{"Media read errors ","FFFF DONE"},
-      {"Dictionary errors ","7 DONE"},{"Kernel choices ","FFFF DONE"}};
+      {"Dictionary errors ","7 DONE"},{"Kernel choices ","FFFF DONE"},
+      {"Graphics tables ","3FF DONE"},{"Graphics timing ",native ? "1 1 DONE" : "0 1 DONE"}};
+  std::array<uint64_t,9> ticks{};
+  size_t runs=0;
   size_t next=0;
+  bool native_setup=false;
   while (std::getline(input,line)) {
     if (line.ends_with('\r'))
       line.pop_back();
+    if (line=="UnholyOS: native graphics setup 0x0000000000000001")
+      native_setup=true;
+    if (line.starts_with("Table clocks ")) {
+      std::istringstream sample(line.substr(13));
+      size_t index;
+      std::string extra;
+      Check(runs<ticks.size() && (sample>>index>>ticks[runs]) && index==runs &&
+            ticks[runs] && !(sample>>extra),"Unexpected table timing sample");
+      runs++;
+    }
     for (const auto &result:results)
       if (line.starts_with(result.prefix)) {
         if (next==std::size(results) || result.prefix!=results[next].prefix ||
@@ -44,7 +60,11 @@ static void CheckResults(const fs::path &path)
         break;
       }
   }
-  Check(input.eof() && next==std::size(results),"Incomplete document and file probe output");
+  Check(input.eof() && next==std::size(results),"Incomplete VMware probe output");
+  Check(native_setup==native,"Unexpected graphics startup path");
+  Check(runs==ticks.size(),"Incomplete graphics timing run");
+  std::sort(ticks.begin(),ticks.end());
+  return ticks[ticks.size()/2];
 }
 
 int main(int argc,char **argv)
@@ -52,9 +72,10 @@ try {
   if (argc==4 && std::string_view(argv[1])=="prepare")
     PrepareStockDVD(argv[2],argv[3],Startup());
   else if (argc==4 && std::string_view(argv[1])=="compare") {
-    CheckResults(argv[2]);
-    CheckResults(argv[3]);
-    std::cout<<"Both guests matched all document and file checks\n";
+    auto reference=CheckResults(argv[2],false);
+    auto native=CheckResults(argv[3],true);
+    std::cout<<"GrSetUpTables median ticks, TempleOS "<<reference<<", UnholyOS "<<native<<'\n';
+    std::cout<<"Both guests matched all document, storage and graphics checks\n";
   } else
     throw std::runtime_error("TestVMwareDoc prepare stock.iso new.iso | compare stock.log native.log");
   return 0;

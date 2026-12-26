@@ -925,6 +925,7 @@ import native CallHolyC1ResultChecked __unholyos_sysv.CallHolyC1ResultChecked
 import native CallHolyC0 __unholyos_sysv.CallHolyC0
 import native GrInitStart __unholyos_sysv.GrInitStart
 import native GrInitPrepare __unholyos_sysv.GrInitPrepare
+import native GrInitPrepareNative __unholyos_sysv.GrInitPrepareNative
 import native GrInitAbort __unholyos_sysv.GrInitAbort
 import native F64FromI64 __unholyos_sysv.F64FromI64
 import native F64MulBits __unholyos_sysv.F64MulBits

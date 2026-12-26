@@ -338,13 +338,13 @@ static void GrUpdateVGAPlanes(volatile uint64_t *vga,const uint8_t *src,uint8_t 
       if (!heads[mask])
         continue;
       // One indexed VGA write selects the map mask and its data together.
-      OutU16(0x3C4, 2 | mask << 8);
+      OutU16(VGAP_IDX,VGAR_MAP_MASK | mask << 8);
       unsigned p = __builtin_ctz(mask);
       GrUpdateVGAWords(vga + base / sizeof(uint64_t),
                        cache + p * vga_plane_bytes + base, links[p], heads[mask]);
     }
   }
-  OutU16(0x3C4, 2 | 8 << 8);
+  OutU16(VGAP_IDX,VGAR_MAP_MASK | 8 << 8);
 }
 
 static CGrVideo preview;
@@ -424,8 +424,8 @@ extern "C" void GrUpdateVGAGraphicsCpp()
         (table+256<=image || table>=image+bytes)) {
       if (flush) {
         for (unsigned plane=1;plane<0x10;plane<<=1) {
-          OutU8(0x3C4,2);
-          OutU8(0x3C5,plane);
+          OutU8(VGAP_IDX,VGAR_MAP_MASK);
+          OutU8(VGAP_DATA,plane);
           GrUpdateVGAFlushPlane(alias,src,cache,vga_plane_bytes/sizeof(uint64_t));
           src+=vga_plane_bytes;
           cache+=vga_plane_bytes;
@@ -438,8 +438,8 @@ extern "C" void GrUpdateVGAGraphicsCpp()
   // Redirected or overlapping buffers need the original per-word ordering.
   const auto update_line = flush ? GrUpdateLine64FlushCache : GrUpdateLine64;
   for (unsigned plane = 1; plane < 0x10; plane <<= 1) {
-    OutU8(0x3C4, 2);
-    OutU8(0x3C5, plane);
+    OutU8(VGAP_IDX,VGAR_MAP_MASK);
+    OutU8(VGAP_DATA,plane);
     volatile uint8_t *vga = text.vga_alias;
     for (int64_t row = 0; row < gr.zoomed_dc->height; row++)
       update_line(&vga,&src,words,&cache);

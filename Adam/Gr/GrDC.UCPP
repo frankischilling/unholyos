@@ -211,6 +211,11 @@ static CDC *DCAliasNew(CDC *dc,CTask *task,bool dedicated_page)
   return res;
 }
 
+CDC *DCAliasForStartup(CDC *dc,CTask *task)
+{
+  return DCAliasNew(dc,task,false);
+}
+
 extern "C" CDC *DCAliasCpp(CDC *dc,CTask *task)
 {
   auto *res=DCAliasNew(dc,task,false);
@@ -229,27 +234,51 @@ CDC *DCAliasForDraw(CDC *dc,CTask *task,bool &dedicated_page)
   return res ? res : DCAliasNew(dc,task,false);
 }
 
-extern "C" CDC *DCNewCpp(int64_t width, int64_t height, CTask *task,
-                         uint8_t null_bitmap)
+static CDC *DCNew(int64_t width,int64_t height,CTask *task,bool null_bitmap,bool startup)
 {
-  if (width < 0 || width > (null_bitmap ? INT32_MAX : INT32_MAX - 7) ||
-      height < 0 || height > INT32_MAX)
-    return nullptr;
-  if (!task)
-    task = CurrentTask();
-  auto *res=reinterpret_cast<CDC *>(CAllocOrThrowCpp(sizeof(CDC),task));
-  res->win_task = res->mem_task = task;
-  res->width = width;
-  res->width_internal = (width + 7) & ~7;
-  res->height = height;
+  if (!task) task=CurrentTask();
+  auto *res=reinterpret_cast<CDC *>(CAllocCpp(sizeof(CDC),task));
+  if (!res) return nullptr;
+  res->win_task=res->mem_task=task;
+  res->width=width;
+  res->width_internal=(width+7)&~7;
+  res->height=height;
   if (null_bitmap)
-    res->flags |= DCF_DONT_DRAW;
-  else
-    res->body=CAllocOrThrowCpp(DCBodySize(res),task);
-  res->r=reinterpret_cast<int64_t *>(MAllocOrThrowCpp(16*sizeof(int64_t),task));
+    res->flags|=DCF_DONT_DRAW;
+  else {
+    res->body=CAllocCpp(DCBodySize(res),task);
+    if (!res->body) {
+      if (startup) Free(res);
+      return nullptr;
+    }
+  }
+  res->r=reinterpret_cast<int64_t *>(MAllocCpp(16*sizeof(int64_t),task));
+  if (!res->r) {
+    if (startup) {
+      Free(res->body);
+      Free(res);
+    }
+    return nullptr;
+  }
   DCRstCpp(res);
   res->dc_signature=DCS_SIGNATURE_VAL;
   return res;
+}
+
+extern "C" CDC *DCNewCpp(int64_t width,int64_t height,CTask *task,uint8_t null_bitmap)
+{
+  if (width<0 || width>(null_bitmap ? INT32_MAX : INT32_MAX-7) || height<0 || height>INT32_MAX)
+    return nullptr;
+  auto *res=DCNew(width,height,task,null_bitmap,false);
+  if (!res)
+    RaiseHolyC(0x6D654D74754FULL); // OutMem
+  return res;
+}
+
+// Startup can unwind before the task has a HolyC exception handler.
+CDC *DCNewForStartup(int64_t width,int64_t height)
+{
+  return DCNew(width,height,CurrentTask(),false,true);
 }
 
 void DCDelForDraw(CDC *dc,bool dedicated_page)

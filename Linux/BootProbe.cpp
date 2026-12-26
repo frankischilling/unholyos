@@ -93,19 +93,32 @@ static bool BootSourcesRead(const CDrv &dv)
 
 static CExeResult BootIndexed(const char *src);
 
+extern "C" void BootGrSetupHC();
+
+extern "C" void BootGrSetupCpp()
+{
+  if (!gr_native_init || !GrSetUpTables())
+    RaiseHolyC(0x7363696870617247); // Graphics
+}
+
 static void BootSourceFile(const CDrv &dv,const char *source,const char *export_name)
 {
   // A standalone fixture can redeclare a symbol already typed by Adam.
   // Expose the system export for that declaration only.
   auto *table=adam_task->hash_table;
   auto *symbol=export_name ? HashFind(export_name,table,HTT_EXPORT_SYS_SYM) : nullptr;
-  CHashExport binding;
-  if (symbol) {
-    binding=*reinterpret_cast<CHashExport *>(symbol);
-    HashAdd(&binding.sym.hash,table);
-  }
-  BootFileProgramReport(dv,source);
+  CHashExport binding{};
   if (symbol)
+    binding=*reinterpret_cast<CHashExport *>(symbol);
+  else if (export_name && !StrNCmpCpp(export_name,"BootGrSetup",sizeof("BootGrSetup"))) {
+    binding.sym.hash.str=export_name;
+    binding.sym.hash.type=HTT_EXPORT_SYS_SYM;
+    binding.val=reinterpret_cast<uintptr_t>(BootGrSetupHC);
+  }
+  if (binding.sym.hash.str)
+    HashAdd(&binding.sym.hash,table);
+  BootFileProgramReport(dv,source);
+  if (binding.sym.hash.str)
     HashRemove(&binding.sym.hash,table);
 }
 
@@ -1715,6 +1728,7 @@ extern "C" bool BootProbePutKeyCpp(int64_t ch,int64_t)
 
 void BootProbe()
 {
+  BootHexLine("native graphics setup ",gr_native_init);
   BootHexReport("text base ",reinterpret_cast<uintptr_t>(gr.text_base));
   BootHexLast(", compiler run level ", SYS_RUN_LEVEL);
   if (FileFindCpp("::/Doc/EdPullDown.DD",nullptr,FUF_JUST_FILES))
