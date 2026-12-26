@@ -547,6 +547,11 @@ Linux/make_tosz
   Direct block writes, pending FAT edits and the read cache each
   retain their own bytes. Reloading a mounted drive uses the cache
   for the boot record, bitmap or FAT and any FSInfo sector.
+  [AtaSectorState.HC](../Linux/Fixtures/AtaSectorState.HC) checks
+  16 more cases on IDE. Both guests keep the selected FAT sector,
+  dirty edits and cached FSInfo when a direct ATA write reaches disk.
+  The [Workstation test](VMware.md#compare-direct-ide-writes) checks
+  both disk copies after the guests restore the original sectors.
   `DskClus.UCPP` supplies cluster traversal, allocation,
   reads and writes, and `DirNew` publishes RedSea and FAT32 directory
   entries. RedSea retains the reference free-extent queue and uses its

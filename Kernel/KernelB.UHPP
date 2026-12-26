@@ -645,8 +645,10 @@ bool DrvFATInfoRefresh(CDrv &dv);
 bool DrvFreeListValid(CDrv &dv);
 void DrvFreeListClear(CDrv &dv);
 bool DrvFATRead(const CDrv &dv,uint64_t index,void *buf,size_t offset,size_t bytes);
-bool DrvFATWriteAllowed(CBlkDev *bd,uint64_t pos,size_t bytes,const CDrv *origin=nullptr);
-bool DrvFATWriteAllowedImage(CBlkDev *bd,uint64_t pos,size_t bytes,const CDrv *origin);
+bool DrvFATWriteAllowed(CBlkDev *bd,uint64_t pos,size_t bytes,const CDrv *origin=nullptr,
+                        bool raw_ata=false);
+bool DrvFATWriteAllowedImage(CBlkDev *bd,uint64_t pos,size_t bytes,const CDrv *origin,
+                             bool raw_ata=false);
 void DrvFATWriteThrough(CBlkDev *bd,const uint8_t *buf,uint64_t pos,size_t bytes,
                         bool okay,const CDrv *origin,bool guest);
 extern "C" uint8_t blkdev_text_attr[6],drv_text_attr[3];

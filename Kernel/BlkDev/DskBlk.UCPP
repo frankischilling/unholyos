@@ -100,15 +100,18 @@ static CBlkResult BlkDevWriteBytesInternal(CBlkDev &bd,const uint8_t *buf,uint64
   if (!ImageBackingWriteAllowed(bd,image_origin)) return CBlkResult::Rejected;
   if (image_origin) {
     if (!DrvFATWriteAllowedImage(&bd,pos,bytes,fat_origin)) return CBlkResult::Rejected;
-  } else if (!DrvFATWriteAllowed(&bd,pos,bytes,fat_origin)) return CBlkResult::Rejected;
+  } else if (!DrvFATWriteAllowed(&bd,pos,bytes,fat_origin,mode==CBlkWrite::ATA))
+    return CBlkResult::Rejected;
   // A read-only image is immutable even when the caller overrides its
   // device's read-only flag.
   if (bd.type==BDT_ISO_FILE_READ)
     return CBlkResult::Rejected;
   const bool guest=mode==CBlkWrite::Guest;
   auto written=[&](bool okay) {
-    if (mode!=CBlkWrite::ATA || !okay)
-      BlkDevCacheWriteThrough(bd,buf,pos,bytes,okay,guest);
+    // DskATA.HC::ATAWriteBlks addresses the device directly. Neither
+    // the read cache nor a mounted drive sees the new bytes yet.
+    if (mode==CBlkWrite::ATA && okay) return;
+    BlkDevCacheWriteThrough(bd,buf,pos,bytes,okay,guest);
     DrvFATWriteThrough(&bd,buf,pos,bytes,okay,fat_origin,guest);
   };
   if (bd.type==BDT_ISO_FILE_WRITE) {

@@ -361,6 +361,7 @@ static void PrintBootUsage(const char *program)
             << " --fat32-stream-reference qemu image.iso disk.img [capture-dir]\n"
             << " --fat32-entries[-reference] qemu image.iso [capture-dir]\n"
             << " --drive-init[-reference] qemu image.iso disk.img [capture-dir]\n"
+            << " --vmware-fat[-reference] qemu image.iso disk.img [capture-dir]\n"
             << " --fat32-cluster[-reference] qemu image.iso disk.img [capture-dir]\n"
             << " --fat32-long-slot[-reference] qemu image.iso disk.img [capture-dir]\n"
             << " --fat32-dir-slot[-reference] qemu image.iso disk.img [capture-dir]\n"

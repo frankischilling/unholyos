@@ -1,4 +1,4 @@
-// Create a Workstation VM around a RedSea DVD or a private copy of a boot disk.
+// Create a Workstation VM with a DVD, a private disk copy or both.
 #include <algorithm>
 #include "VMware.hpp"
 #include <filesystem>
@@ -18,12 +18,18 @@ static void Write(const fs::path &path,const std::string &text)
   out.close();
 }
 
-static void Disk(const fs::path &dir,const fs::path &image)
+static void CheckDisk(const fs::path &image)
 {
+  if (!fs::is_regular_file(image))
+    throw std::runtime_error("Missing IDE disk image");
   const auto bytes=fs::file_size(image);
   if (bytes<512 || bytes%512)
     throw std::runtime_error("IDE image needs whole 512-byte sectors");
-  const auto sectors=bytes/512;
+}
+
+static void Disk(const fs::path &dir,const fs::path &image)
+{
+  const auto sectors=fs::file_size(image)/512;
   fs::copy_file(image,dir/"UnholyOS-flat.vmdk");
   Write(dir/"UnholyOS.vmdk",
         "# Disk DescriptorFile\nversion=1\nCID=fffffffe\nparentCID=ffffffff\n"
@@ -39,6 +45,7 @@ int main(int argc,char **argv)
 try {
   unsigned cpus=1,memory=1024;
   bool set_cpus=false,set_memory=false;
+  fs::path scratch;
   while (argc>=3) {
     const std::string_view option=argv[1];
     if (option=="--cpus" && !set_cpus) {
@@ -51,12 +58,18 @@ try {
       if (parsed.ec!=std::errc{} || parsed.ptr!=end || !memory)
         throw std::runtime_error("VMWARE_MEMORY must be a positive number of MiB");
       set_memory=true;
+    } else if (option=="--scratch-disk") {
+      if (!scratch.empty())
+        throw std::runtime_error("Specify only one scratch disk");
+      if (!*argv[2])
+        throw std::runtime_error("Missing scratch disk path");
+      scratch=fs::canonical(argv[2]);
     } else break;
     argv+=2;
     argc-=2;
   }
   if (argc<4 || argc>6)
-    throw std::runtime_error("Usage: VMware [--cpus count] [--memory MiB] dvd|stock|disk image vm-directory [paste-pipe-name [dvd-ide-slot]]");
+    throw std::runtime_error("Usage: VMware [--cpus count] [--memory MiB] [--scratch-disk image] dvd|stock|disk image vm-directory [paste-pipe-name [dvd-ide-slot]]");
   const std::string mode=argv[1];
   const bool disk=mode=="disk";
   if (!disk && mode!="dvd" && mode!="stock")
@@ -73,6 +86,15 @@ try {
   const fs::path image=fs::canonical(argv[2]),dir=fs::absolute(argv[3]);
   if (!fs::is_regular_file(image) || !fs::file_size(image))
     throw std::runtime_error("Missing boot image");
+  if (!scratch.empty()) {
+    if (disk || slot=="0:0")
+      throw std::runtime_error("The scratch disk needs IDE 0:0 and a separate boot DVD");
+    CheckDisk(scratch);
+    if (fs::equivalent(scratch,image))
+      throw std::runtime_error("The scratch disk and boot DVD must be separate files");
+    if (fs::exists(dir))
+      throw std::runtime_error("A scratch disk needs a fresh VM directory");
+  }
   const std::string name=disk ? "UnholyOS" : mode=="stock" ? "TempleOS DVD" : "UnholyOS DVD";
   const auto config=dir/"Boot.vmx";
   if (fs::exists(dir)) {
@@ -125,10 +147,14 @@ try {
   const auto iso=fs::relative(image,dir).generic_string();
   if (!disk && (iso.empty() || iso.find_first_of("\"\n\r|")!=iso.npos))
     throw std::runtime_error("Cannot represent the DVD path in a VMX file");
+  if (disk)
+    CheckDisk(image);
   if (!fs::create_directories(dir))
     throw std::runtime_error("Cannot create VM directory");
   if (disk)
     Disk(dir,image);
+  else if (!scratch.empty())
+    Disk(dir,scratch);
   std::string vmx=
     ".encoding = \"UTF-8\"\n"
     "config.version = \"8\"\n"
@@ -156,11 +182,12 @@ try {
          "serial1.pipe.endPoint = \"server\"\n"
          "serial1.startConnected = \"TRUE\"\n"
          "serial1.tryNoRxLoss = \"TRUE\"\n";
-  if (disk)
+  if (disk || !scratch.empty())
     vmx+="ide0:0.present = \"TRUE\"\n"
          "ide0:0.fileName = \"UnholyOS.vmdk\"\n"
-         "ide0:0.deviceType = \"disk\"\n"
-         "bios.bootOrder = \"hdd\"\n";
+         "ide0:0.deviceType = \"disk\"\n";
+  if (disk)
+    vmx+="bios.bootOrder = \"hdd\"\n";
   else
     vmx+=dvd+"present = \"TRUE\"\n"+
          dvd+"fileName = \""+iso+"\"\n"+

@@ -104,3 +104,33 @@ vmware-doc: $(BUILD)/Linux/TestVMwareDoc $(VMWARE_TOOL) $(BUILD)/vmware-doc.iso
 
 test-vmware-doc: $(BUILD)/Linux/TestVMwareDoc
 	$< compare "$(VMWARE_DIR)/TempleOS-Doc/serial.log" "$(VMWARE_DIR)/UnholyOS-Doc/serial.log"
+
+VMWARE_FAT_PROBES := DriveInitProbe AtaSectorState Fat32InfoProbe FatSectorCacheNativeProbe FatSectorRestore
+VMWARE_FAT_FILES := $(addsuffix .HC,$(addprefix Linux/Fixtures/,$(VMWARE_FAT_PROBES)))
+
+$(BUILD)/Linux/TestVMwareFAT: Linux/TestVMwareFAT.cpp Linux/BootMedia.hpp Linux/VMwareProbe.hpp
+	mkdir -p $(@D)
+	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
+
+$(BUILD)/vmware-fat.iso: $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(PROBE_SOURCES) $(VMWARE_FAT_FILES) \
+		$(COMPILER_RESOURCE) $(COMPILER_MODULE) $(ADAM_STARTUP_SOURCES) $(ADAM_STARTUP_DOCS) \
+		$(GOD_VOCAB) $(STARTUP_DOC) Linux/MakeVMware.mk
+	printf '%s\n' $(VMWARE_FAT_PROBES) > $(BUILD)/VMwareFAT.LST
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home \
+		--compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) $(addprefix --file ,$(VMWARE_FAT_FILES)) \
+		--file-at Linux/ProbeSources.BIN $(PROBE_SOURCES) --file-at Linux/ProbeFiles.LST $(BUILD)/VMwareFAT.LST
+
+.PHONY: vmware-fat test-vmware-fat
+vmware-fat: $(BUILD)/Linux/TestVMwareFAT $(VMWARE_TOOL) $(BUILD)/vmware-fat.iso $(FAT_WRITE_DISK)
+	$< prepare "$(TEMPLEOS_REFERENCE_ISO)" "$(BUILD)/vmware-fat.iso" "$(VMWARE_DIR)" "$(FAT_WRITE_DISK)"
+	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) --scratch-disk "$(FAT_WRITE_DISK)" stock "$(VMWARE_DIR)/reference.iso" "$(VMWARE_DIR)/TempleOS-FAT"
+	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) --scratch-disk "$(FAT_WRITE_DISK)" dvd "$(VMWARE_DIR)/native.iso" "$(VMWARE_DIR)/UnholyOS-FAT"
+
+test-vmware-fat: $(BUILD)/Linux/TestVMwareFAT $(FAT_WRITE_DISK)
+	$< compare "$(VMWARE_DIR)" "$(FAT_WRITE_DISK)"
+
+.PHONY: test-vmware-fat-media
+test-vmware-fat-media: $(BUILD)/vmware-fat.iso $(FAT_WRITE_DISK) $(BOOT_TEST) $(BUILD)/Linux/TestVMwareFAT $(VMWARE_TOOL)
+	$(BOOT_TEST) --vmware-fat "$(QEMU)" $< $(FAT_WRITE_DISK)
+
+test: test-vmware-fat-media

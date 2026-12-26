@@ -180,6 +180,32 @@ The last probe runs the original `Sup1CodeScraps/Rezip.HC` on three
 [legacy archives](Supplemental.md). The converter replaces the task's
 file routines. Boot a fresh machine before running other file tests.
 
+### Compare direct IDE writes
+
+Use a fresh directory on a drive Workstation can read. From WSL, choose
+a Windows path under `/mnt/c`. The example assumes the checkout is on C.
+
+```sh
+make -j8 vmware-fat VMWARE_DIR=VMs/fat TEMPLEOS_REFERENCE_ISO=/path/to/TempleOS.ISO
+```
+
+Start `VMs/fat/TempleOS-FAT/Boot.vmx` and `VMs/fat/UnholyOS-FAT/Boot.vmx`.
+Each machine boots its own test DVD on IDE 1:0. Each also has a separate
+flat copy of the generated FAT32 test disk on IDE 0:0. Use only these
+disposable disks. The probes overwrite a FAT sector and FSInfo on C.
+
+Wait for `Restore FSInfo 7 DONE` in both serial logs, power off both
+machines, then run the comparison from the same build directory.
+
+```sh
+make test-vmware-fat VMWARE_DIR=VMs/fat
+```
+
+The comparator checks five results in order and compares both disks
+byte for byte with the 68,699,136-byte original. Use a new VM directory
+for each run. The helper rejects an existing scratch machine.
+`make test-vmware-fat-media` boots the UnholyOS DVD under QEMU in CI.
+
 ### Compare the PCM mixer
 
 Use the TempleOS V5.03 DVD with SHA-256
