@@ -371,8 +371,8 @@ bool NativeKernelConfigure(uint8_t *image,size_t size,const CKCfg &c,const char 
 int64_t NativeKernelDistro(uint8_t *&image,size_t &size,const CKCfg &c,const char *mount,
                            const uint8_t *body,size_t bytes,void *heap)
 {
-  constexpr size_t limit=BOOT_RAM_FILE_LIMIT-BOOT_RAM_BASE;
-  if (!image || size<sizeof(CKernel) || size>limit || !body || !bytes ||
+  constexpr size_t low=BOOT_RAM_FILE_LIMIT-BOOT_RAM_BASE;
+  if (!image || size<sizeof(CKernel) || size>low || !body || !bytes ||
       c.opts[CFG_DBG_DISTRO]!=1)
     return NL_CONFIG;
   const auto patch=Read(image+offsetof(CBinFile,patch_table_offset),8);
@@ -382,8 +382,12 @@ int64_t NativeKernelDistro(uint8_t *&image,size_t &size,const CKCfg &c,const cha
       addr<BOOT_RAM_BASE+patch)
     return NL_CONFIG;
   const auto at=addr-BOOT_RAM_BASE;
+  const bool high=at>=BOOT_DVD_HIGH_OFFSET;
+  const auto limit=high?BOOT_DVD_HIGH_LIMIT:low;
   if (!Range(at,bytes,limit) || !Range(at+bytes,size-patch,limit))
     return NL_OVERFLOW;
+  if (high && (entry<20 || Read(image+entry-20,4)!=BOOT_DVD_HIGH_MARK))
+    return NL_CONFIG;
   const auto end=at+bytes;
   const auto total=(end+(size-patch)+15)&~size_t{15};
   auto *next=KernelImageAlloc(total,heap);
@@ -399,7 +403,10 @@ int64_t NativeKernelDistro(uint8_t *&image,size_t &size,const CKCfg &c,const cha
   Copy(next+end,image+patch,size-patch);
   Write(next+offsetof(CBinFile,patch_table_offset),end,8);
   Write(next+offsetof(CBinFile,file_size),total,8);
-  next[entry-2]=1; // A packed distribution cannot accept another payload.
+  next[entry-2]=high?KCFG_DISTRO_HIGH:KCFG_DISTRO_LOW;
+  // KStart16 replaces this marker with the physical patch table address.
+  if (high)
+    Write(next+offsetof(CKernel,boot_patch_table_base),BOOT_DVD_HIGH_MARK,4);
   KernelImageFree(image);
   image=next;
   size=total;

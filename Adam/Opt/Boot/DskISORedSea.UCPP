@@ -24,9 +24,17 @@ static void FillU32Palindrome(CPalindromeU32 *dst,int64_t d)
   dst->little=static_cast<uint32_t>(d);
 }
 
-CDvdExtent DvdExtent(size_t clus,size_t size)
+CDvdExtent DvdExtent(size_t clus,size_t size,const uint8_t *first_block)
 {
   const size_t shift=clus%4,tail=size%DVD_BLK_SIZE;
+  if (size>BOOT_DVD_HIGH_OFFSET && first_block) {
+    CBinFile h;
+    uint32_t marker;
+    __builtin_memcpy(&h,first_block,sizeof(h));
+    __builtin_memcpy(&marker,first_block+offsetof(CKernel,boot_patch_table_base),sizeof(marker));
+    if (marker==BOOT_DVD_HIGH_MARK && BootDVDHighHeader(h,size))
+      return {clus/4,(size+DVD_BLK_SIZE-1)/DVD_BLK_SIZE,shift};
+  }
   if (!size || size>BOOT_RAM_FILE_LIMIT-BOOT_RAM_BASE)
     return {clus/4,0,shift};
   CDvdExtent extent{clus/4,size/DVD_BLK_SIZE+(tail!=0)+(shift!=0),shift};
@@ -52,6 +60,14 @@ CDvdExtentResult RedSeaISO9660Stage1(uint8_t *loader,const CDvdExtent &extent)
     return DVD_EXTENT_MARKER;
   if (!DvdExtentFits(extent))
     return DVD_EXTENT_RANGE;
+  if (extent.High()) {
+    // Older BootDVD templates cannot copy the second extent above 16 MiB.
+    const size_t at=i+marker_size+patch_size+2*sizeof(uint32_t);
+    uint32_t mark;
+    if (at+sizeof(mark)>DVD_BLK_SIZE) return DVD_EXTENT_MARKER;
+    __builtin_memcpy(&mark,loader+at,sizeof(mark));
+    if (mark!=BOOT_DVD_HIGH_MARK) return DVD_EXTENT_MARKER;
+  }
 
   uint32_t lba=extent.lba;
   uint16_t sectors=extent.sectors,shift=extent.shift;
@@ -221,6 +237,18 @@ extern "C" void RedSeaISO9660Cpp(const char *iso_filename,uint8_t drv_let)
   Free(name);
 }
 
+CDvdExtent DvdFileExtent(size_t clus,size_t size,const char *filename)
+{
+  if (size<=BOOT_DVD_HIGH_OFFSET || size>BOOT_DVD_HIGH_LIMIT)
+    return DvdExtent(clus,size);
+  uint8_t first[BLK_SIZE];
+  auto *f=FOpenCpp(filename,"r",0);
+  if (!f) return {};
+  const bool read=FBlkReadCpp(f,first,0,1);
+  FCloseCpp(f);
+  return read?DvdExtent(clus,size,first):CDvdExtent{};
+}
+
 static bool RedSeaISOLoader(uint8_t *loader,const char *stage2_filename,
                             uint64_t sectors=UINT64_MAX)
 {
@@ -230,7 +258,7 @@ static bool RedSeaISOLoader(uint8_t *loader,const char *stage2_filename,
   Free(de.full_name);
   if (de.clus<0 || de.size<=0)
     return false;
-  const auto extent=DvdExtent(de.clus,de.size);
+  const auto extent=DvdFileExtent(de.clus,de.size,stage2_filename);
   return extent.lba+extent.sectors<=sectors && DvdPrepareStage1(loader,extent)==DVD_EXTENT_OK;
 }
 

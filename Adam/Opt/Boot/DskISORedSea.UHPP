@@ -23,14 +23,17 @@ static_assert(sizeof(CElTorito)==64 && offsetof(CElTorito,bootable)==32 &&
 struct CDvdExtent
 {
   size_t lba,sectors,shift;
+  constexpr bool High() const { return sectors>BOOT_DVD_HIGH_OFFSET/DVD_BLK_SIZE; }
 };
 
 constexpr bool DvdExtentFits(const CDvdExtent &extent)
 {
   constexpr size_t limit=BOOT_RAM_FILE_LIMIT-BOOT_RAM_BASE;
-  return extent.lba<=UINT32_MAX && extent.sectors && extent.shift<=3 &&
-         extent.sectors<=(limit+DVD_BLK_SIZE-1)/DVD_BLK_SIZE &&
-         extent.sectors-1<=UINT32_MAX-extent.lba;
+  if (extent.lba>UINT32_MAX || !extent.sectors || extent.sectors-1>UINT32_MAX-extent.lba)
+    return false;
+  if (extent.High())
+    return !extent.shift && extent.sectors<=(BOOT_DVD_HIGH_LIMIT+DVD_BLK_SIZE-1)/DVD_BLK_SIZE;
+  return extent.shift<=3 && extent.sectors<=(limit+DVD_BLK_SIZE-1)/DVD_BLK_SIZE;
 }
 
 enum CDvdExtentResult
@@ -38,7 +41,8 @@ enum CDvdExtentResult
   DVD_EXTENT_OK,DVD_EXTENT_MARKER,DVD_EXTENT_RANGE
 };
 
-CDvdExtent DvdExtent(size_t clus,size_t size);
+CDvdExtent DvdExtent(size_t clus,size_t size,const uint8_t *first_block=nullptr);
+CDvdExtent DvdFileExtent(size_t clus,size_t size,const char *filename);
 void RedSeaISO9660(uint8_t *disc,uint32_t iso_size,uint32_t root_clus);
 bool RedSeaISO9660Write(CDrv &dv);
 extern "C" void RedSeaISO9660Cpp(const char *iso_filename,uint8_t drv_let);

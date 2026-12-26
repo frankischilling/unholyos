@@ -10,6 +10,7 @@
       KERNEL_EXPORT("CAlloc", reinterpret_cast<uintptr_t>(CAlloc))
       KERNEL_EXPORT("CmpCall", reinterpret_cast<uintptr_t>(CmpCall))
       KERNEL_EXPORT("Date2Struct", reinterpret_cast<uintptr_t>(Date2Struct))
+      KERNEL_EXPORT("DvdFileExtent", reinterpret_cast<uintptr_t>(DvdFileExtent))
       KERNEL_EXPORT("DvdPrepareStage1", reinterpret_cast<uintptr_t>(DvdPrepareStage1))
       KERNEL_EXPORT("DefineCpp", reinterpret_cast<uintptr_t>(DefineCpp))
       KERNEL_EXPORT("DirTreeDel2Cpp", reinterpret_cast<uintptr_t>(DirTreeDel2Cpp))

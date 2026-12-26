@@ -1,5 +1,6 @@
 #include "../KernelB.UHPP"
 #include "../BootEFI.UHPP"
+#include "../KStart16.UHPP"
 
 static void BlkPoolMemInit(uintptr_t base,uint64_t bytes)
 {
@@ -98,9 +99,19 @@ extern "C" bool BlkPoolsInit()
       code_limit=first.base+first.len;
     code_limit&=~uint64_t(MEM_PAG_SIZE-1);
   }
-  if (code_limit <= SYS_16MEG_AREA_LIMIT ||
-      !BlkPoolAdd(SYS_CODE_BP, SYS_16MEG_AREA_LIMIT,
-                  (code_limit - SYS_16MEG_AREA_LIMIT) >> MEM_PAG_BITS,true))
+  uintptr_t code_base=SYS_16MEG_AREA_LIMIT;
+  if (kcfg_distro==KCFG_DISTRO_HIGH) {
+    const auto &h=*reinterpret_cast<const CBinFile *>(BOOT_RAM_BASE);
+    if (SYS_BOOT_SRC!=BOOT_SRC_DVD || !BootDVDHighHeader(h,h.file_size) ||
+        BOOT_RAM_BASE+h.patch_table_offset!=SYS_BOOT_PATCH_TABLE_BASE)
+      return false;
+    code_base=(BOOT_RAM_BASE+h.file_size+MEM_PAG_SIZE-1)&~(MEM_PAG_SIZE-1);
+    if (!KCfgRAMRange(MEM_E820,SYS_16MEG_AREA_LIMIT,code_base-SYS_16MEG_AREA_LIMIT,
+                      SYS_16MEG_AREA_LIMIT,total))
+      return false;
+  }
+  if (code_limit<=code_base ||
+      !BlkPoolAdd(SYS_CODE_BP,code_base,(code_limit-code_base)>>MEM_PAG_BITS,true))
     return false;
   MEM_HEAP_LIMIT = code_limit - 1;
 

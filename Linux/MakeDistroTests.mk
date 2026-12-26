@@ -5,22 +5,40 @@ DEBUG_DISTRO_SRC := $(filter %.HH,$(HOLYC_HEADERS)) $(filter Kernel/BlkDev/%,$(H
 DEBUG_DISTRO_ADAM := $(addprefix Adam/,AExts.HC AMath.HC Training.HC AMem.HC TaskRep.HC)
 DEBUG_DISTRO_DVD := $(BUILD)/Kernel/DebugDVD.BIN.C
 DEBUG_DISTRO_RAM := $(BUILD)/Kernel/DebugRAM.BIN.C
-$(DEBUG_DISTRO_DVD) $(DEBUG_DISTRO_RAM) &: $(NATIVE_KERNEL_IMAGE_TEST) $(NATIVE_KERNEL_ELF) $(KERNEL)
-	$(NATIVE_KERNEL_IMAGE_TEST) $(NATIVE_KERNEL_ELF) $(KERNEL) $(DEBUG_DISTRO_DVD) $(DEBUG_DISTRO_RAM)
+$(DEBUG_DISTRO_DVD) $(DEBUG_DISTRO_RAM) &: $(DEBUG_DISTRO_TOOL) $(KERNEL)
+	$(DEBUG_DISTRO_TOOL) --warm $(KERNEL) $(DEBUG_DISTRO_DVD) $(DEBUG_DISTRO_RAM)
 
-$(DEBUG_DISTRO_ISO): $(DEBUG_DISTRO_DVD) $(DEBUG_DISTRO_RAM) $(LOADER) $(ISO_TOOL) $(COMPILER_MODULE) \
+DEBUG_DISTRO_INPUTS := $(COMPILER_MODULE) \
 		$(COMPILER_RESOURCE) $(addprefix $(DOC_LINK_ROOT),$(DEBUG_DISTRO_SRC)) $(DEBUG_DISTRO_ADAM) \
-		$(addprefix $(DEBUG_DISTRO_ROOT)/,$(DEBUG_DISTRO_FILES)) Linux/Fixtures/DebugDistroBoot.HC Linux/MakeDistroTests.mk
-	$(ISO_TOOL) $(LOADER) $(DEBUG_DISTRO_DVD) $@ --file-at Debug.BIN.C $(DEBUG_DISTRO_RAM) \
-		--file-at StartOS.HC Linux/Fixtures/DebugDistroBoot.HC --compress-at Compiler/Compiler.BIN.Z $(COMPILER_MODULE) \
+		$(addprefix $(DEBUG_DISTRO_ROOT)/,$(DEBUG_DISTRO_FILES)) Linux/MakeDistroTests.mk
+DEBUG_DISTRO_ARGS := --compress-at Compiler/Compiler.BIN.Z $(COMPILER_MODULE) \
 		--compress-at $(COMPILER_RESOURCE).Z $(COMPILER_RESOURCE) \
 		$(foreach path,$(DEBUG_DISTRO_SRC),--compress-at $(path).Z $(DOC_LINK_ROOT)$(path)) \
-		$(foreach path,$(DEBUG_DISTRO_ADAM),--compress-at $(path).Z $(path)) \
+		$(foreach path,$(DEBUG_DISTRO_ADAM),--compress-at $(path).Z $(path))
+$(DEBUG_DISTRO_ISO): $(DEBUG_DISTRO_DVD) $(DEBUG_DISTRO_RAM) $(LOADER) $(ISO_TOOL) \
+		$(DEBUG_DISTRO_INPUTS) Linux/Fixtures/DebugDistroBoot.HC
+	$(ISO_TOOL) $(LOADER) $(DEBUG_DISTRO_DVD) $@ --file-at Debug.BIN.C $(DEBUG_DISTRO_RAM) \
+		--file-at StartOS.HC Linux/Fixtures/DebugDistroBoot.HC $(DEBUG_DISTRO_ARGS) \
 		$(foreach name,$(DEBUG_DISTRO_FILES),--compress-at Sup1Distro/$(name).Z $(DEBUG_DISTRO_ROOT)/$(name))
 
-.PHONY: test-debug-distro
-test-debug-distro: $(DEBUG_DISTRO_ISO) $(BOOT_TEST)
+$(BUILD)/Kernel/DbgDistro.BIN: $(DEBUG_DISTRO_INPUTS) $(ISO_TOOL)
+	@mkdir -p $(@D)
+	$(ISO_TOOL) --ram-drive 4096 $@ $(DEBUG_DISTRO_ARGS) \
+		--compress-at StartOS.HC.Z $(DEBUG_DISTRO_ROOT)/DbgStartOS.HC \
+		--compress-at Adam/MakeAdam.HC.Z $(DEBUG_DISTRO_ROOT)/DbgMakeAdam.HC \
+		--compress-at Adam/DbgMount.HC.Z $(DEBUG_DISTRO_ROOT)/DbgMount.HC
+
+$(BUILD)/Kernel/DebugEmbedded.BIN.C: $(KERNEL) $(BUILD)/Kernel/DbgDistro.BIN $(DEBUG_DISTRO_TOOL)
+	$(DEBUG_DISTRO_TOOL) --embed $< $(BUILD)/Kernel/DbgDistro.BIN $@
+
+$(BUILD)/debug-distro.iso: $(BUILD)/Kernel/DebugEmbedded.BIN.C $(LOADER) $(ISO_TOOL)
+	$(ISO_TOOL) $(LOADER) $< $@
+
+.PHONY: debug-distro test-debug-distro
+debug-distro: $(BUILD)/debug-distro.iso
+test-debug-distro: $(DEBUG_DISTRO_ISO) $(BOOT_TEST) $(BUILD)/debug-distro.iso
 	$(BOOT_TEST) --debug-distro "$(QEMU)" $< $(BUILD)/debug-distro
+	$(BOOT_TEST) --debug-embedded "$(QEMU)" $(BUILD)/debug-distro.iso $(BUILD)/debug-embedded
 
 .PHONY: test-digital-logic
 test-digital-logic: $(ISO) $(BOOT_TEST)

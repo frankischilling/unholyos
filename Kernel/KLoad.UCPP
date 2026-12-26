@@ -8,6 +8,7 @@
 #include "KernelB.UHPP"
 #include "KLoadRecords.UHPP"
 #include "BootEFI.UHPP"
+#include "KStart16.UHPP"
 
 struct CLoadRecord
 {
@@ -253,7 +254,9 @@ bool LoadKernel(CTask &task)
   CBinFile header;
   MemCpy(&header,image,sizeof(header));
   if (base!=MEM_BOOT_BASE || header.org!=base ||
-      header.bin_signature!=BIN_SIGNATURE_VAL || header.file_size>limit-start ||
+      header.bin_signature!=BIN_SIGNATURE_VAL ||
+      (header.file_size>limit-start && (kcfg_distro!=KCFG_DISTRO_HIGH ||
+       !BootDVDHighHeader(header,header.file_size))) ||
       header.patch_table_offset<BIN_HEADER_SIZE || header.patch_table_offset>=header.file_size)
     return false;
   if (sys_efi.dvd) {

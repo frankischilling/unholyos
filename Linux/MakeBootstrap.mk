@@ -4,13 +4,17 @@ HOST_BOOT := $(BUILD)/Linux/Bootstrap
 EXPAND_ARCHIVE := $(HOST_BOOT)/ExpandArchive
 SUPPLEMENTAL_TOOL := $(HOST_BOOT)/SupplementalMedia
 HOST_COMPRESS := $(HOST_BOOT)/Compress.o
+DEBUG_DISTRO_TOOL := $(HOST_BOOT)/MakeDebugDistro
 DOC_LINK_TOOL := $(BUILD)/Linux/DocLinkIndex
 BOOT_TOOLS := $(TEST_PLAN) $(DOC_LINK_TOOL) $(BIN_TOOL) $(ISO_TOOL) $(FAT_TOOL) $(EXPAND_ARCHIVE) $(SUPPLEMENTAL_TOOL)
+BOOT_TOOLS += $(DEBUG_DISTRO_TOOL)
 BOOT_TOOL_OBJECTS := $(addsuffix .o,$(BOOT_TOOLS)) $(HOST_BOOT)/DskISORedSea.o $(HOST_COMPRESS)
+BOOT_TOOL_OBJECTS += $(HOST_BOOT)/NativeKernelImage.o
 
 $(TEST_PLAN).o: Linux/TestPlan.cpp
 $(DOC_LINK_TOOL).o: Linux/Bootstrap/DocLinkIndex.cpp
 $(HOST_BOOT)/DskISORedSea.o: Adam/Opt/Boot/DskISORedSea.UCPP
+$(HOST_BOOT)/NativeKernelImage.o: Compiler/Native/NativeKernelImage.UCPP
 $(HOST_COMPRESS): Kernel/Compress.UCPP
 $(addsuffix .o,$(filter $(HOST_BOOT)/%,$(BOOT_TOOLS))): $(HOST_BOOT)/%.o: Linux/Bootstrap/%.cpp
 
@@ -23,6 +27,7 @@ $(BOOT_TOOLS): %: %.o
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $^
 
 $(ISO_TOOL): $(HOST_BOOT)/DskISORedSea.o
+$(DEBUG_DISTRO_TOOL): $(HOST_BOOT)/NativeKernelImage.o
 $(ISO_TOOL) $(FAT_TOOL) $(EXPAND_ARCHIVE) $(SUPPLEMENTAL_TOOL) $(DOC_LINK_TOOL): $(HOST_COMPRESS)
 
 -include $(BOOT_TOOL_OBJECTS:.o=.d)

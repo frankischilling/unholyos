@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cerrno>
+#include <charconv>
 #include <iostream>
 #include <system_error>
 #include <unistd.h>
@@ -83,23 +84,33 @@ static void WriteEntries(Bytes &disc, size_t entry, size_t parent,
 }
 
 static Bytes RedSeaISO(const Bytes &kernel, std::vector<CImageEntry> &files,
-                       size_t &root, CDvdExtent &extent)
+                       size_t &root, CDvdExtent &extent, size_t ram_blocks=0)
 {
   // One reserved data block comes before the root directory.
-  size_t root_blocks =
+  const size_t root_blocks=ram_blocks?CeilDiv((3+files.size())*64,BLK_SIZE):
       std::max<size_t>(2, CeilDiv((4 + files.size()) * 64, BLK_SIZE));
-  size_t bitmap_blocks = 1, data_area, boot, kernel_clus, used_end,
-         total_blocks;
+  size_t bitmap_blocks=ram_blocks?CeilDiv(ram_blocks-DRV_OFFSET,BLK_SIZE*8):1;
+  size_t data_area,boot,kernel_clus,used_end,total_blocks;
   for (;;) {
     data_area = DRV_OFFSET + bitmap_blocks;
     root = data_area + 1;
     boot = root + root_blocks;
+    if (ram_blocks) {
+      // RedSeaFmt reserves one cluster and allocates the root first.
+      used_end=boot;
+      AssignExtents(files,used_end);
+      if (used_end>ram_blocks)
+        throw std::runtime_error("RedSea files exceed the RAM drive");
+      total_blocks=ram_blocks;
+      kernel_clus=0;
+      break;
+    }
     kernel_clus = boot + 1;
-    extent = DvdExtent(kernel_clus, kernel.size());
+    extent = DvdExtent(kernel_clus, kernel.size(), kernel.data());
     // The reference loader reads an extra sector for a shifted kernel.
     if (extent.shift && !DvdExtentFits(extent)) {
       kernel_clus += 4 - extent.shift;
-      extent = DvdExtent(kernel_clus, kernel.size());
+      extent = DvdExtent(kernel_clus, kernel.size(), kernel.data());
     }
     if (!DvdExtentFits(extent))
       throw std::runtime_error("Kernel would overwrite the relocated DVD loader");
@@ -123,7 +134,7 @@ static Bytes RedSeaISO(const Bytes &kernel, std::vector<CImageEntry> &files,
   WriteLE(disc, base + 510, 0xAA55, 2);
 
   size_t bitmap = base + BLK_SIZE;
-  size_t used = (files.empty() ? kernel_clus + CeilDiv(kernel.size(), BLK_SIZE)
+  size_t used = (files.empty() && !ram_blocks ? kernel_clus + CeilDiv(kernel.size(), BLK_SIZE)
                                : used_end) -
                 data_area;
   for (size_t bit = 0; bit < used; bit++)
@@ -133,6 +144,10 @@ static Bytes RedSeaISO(const Bytes &kernel, std::vector<CImageEntry> &files,
   base = root * BLK_SIZE;
   RedSeaDirEntry(disc, base, ".", root, root_size, RS_ATTR_DIR);
   RedSeaDirEntry(disc, base + 64, "..", root, 0, RS_ATTR_DIR);
+  if (ram_blocks) {
+    WriteEntries(disc,base+128,root,files);
+    return disc;
+  }
   RedSeaDirEntry(disc, base + 128, "0000Boot", boot, BLK_SIZE, RS_ATTR_DIR);
   WriteEntries(disc, base + 192, root, files);
   base = boot * BLK_SIZE;
@@ -245,24 +260,35 @@ int main(int argc, char **argv)
 {
   if (argc < 4) {
     std::cerr << "Usage: " << argv[0]
-              << " loader kernel output.iso [StartOS.HC.Z]"
+              << " (loader kernel output.iso | --ram-drive blocks drive.bin) [StartOS.HC.Z]"
                  " [--file path | --file-at guest-path path"
                  " | --compress-at guest-path path | --file-list list | --compress-list list | --dir guest-path]...\n";
     return 2;
   }
   try {
-    const fs::path loader_path = argv[1], kernel_path = argv[2];
-    Bytes loader = FileRead(loader_path), kernel = FileRead(kernel_path);
-    if (loader.size() != DVD_BLK_SIZE)
-      throw std::runtime_error("The DVD loader must occupy 2048 bytes");
-    if (kernel.size() < 32 || !HasBytes(kernel, 0, "\xEB\x1E") ||
-        !HasBytes(kernel, 4, "TOSB"))
-      throw std::runtime_error("Invalid CBinFile header");
+    size_t ram_blocks=0;
+    Bytes loader,kernel;
+    if (std::string_view(argv[1])=="--ram-drive") {
+      const std::string_view value=argv[2];
+      const auto *end=value.data()+value.size();
+      const auto count=std::from_chars(value.data(),end,ram_blocks);
+      if (count.ec!=std::errc{} || count.ptr!=end || ram_blocks<=DRV_OFFSET+2 ||
+          ram_blocks>(BOOT_DVD_HIGH_LIMIT-BOOT_DVD_HIGH_OFFSET)/BLK_SIZE)
+        throw std::runtime_error("Invalid debug RAM drive size");
+    } else {
+      loader=FileRead(argv[1]);
+      kernel=FileRead(argv[2]);
+      if (loader.size() != DVD_BLK_SIZE)
+        throw std::runtime_error("The DVD loader must occupy 2048 bytes");
+      if (kernel.size() < 32 || !HasBytes(kernel, 0, "\xEB\x1E") ||
+          !HasBytes(kernel, 4, "TOSB"))
+        throw std::runtime_error("Invalid CBinFile header");
 
-    uint64_t patch_table = ReadLE(kernel, 16, 8);
-    if (ReadLE(kernel, 24, 8) != kernel.size() || patch_table <= 32 ||
-        patch_table >= kernel.size() || kernel.size() % 16)
-      throw std::runtime_error("Invalid CBinFile extent");
+      uint64_t patch_table = ReadLE(kernel, 16, 8);
+      if (ReadLE(kernel, 24, 8) != kernel.size() || patch_table <= 32 ||
+          patch_table >= kernel.size() || kernel.size() % 16)
+        throw std::runtime_error("Invalid CBinFile extent");
+    }
 
     std::vector<CImageEntry> files;
     int arg = 4;
@@ -293,7 +319,11 @@ int main(int argc, char **argv)
     }
     size_t root;
     CDvdExtent extent;
-    Bytes disc = RedSeaISO(kernel, files, root, extent);
+    Bytes disc = RedSeaISO(kernel, files, root, extent, ram_blocks);
+    if (ram_blocks) {
+      WriteImage(argv[3],disc);
+      return 0;
+    }
     RedSeaISO9660(disc.data(), disc.size() / DVD_BLK_SIZE, root);
     switch (RedSeaISO9660Stage1(loader.data(), extent)) {
     case DVD_EXTENT_OK:

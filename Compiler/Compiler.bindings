@@ -748,6 +748,7 @@ import native CdCpp __unholyos_sysv.CdCpp
 import native ClipDelCpp __unholyos_sysv.ClipDelCpp
 import native DirCpp __unholyos_sysv.DirCpp
 import native _Z11Date2StructR11CDateStruct5CDate __unholyos_sysv.Date2Struct
+import native _Z13DvdFileExtentmmPKc __unholyos_sysv.DvdFileExtent
 import native _Z16DvdPrepareStage1PhRK10CDvdExtent __unholyos_sysv.DvdPrepareStage1
 import native DefineCpp __unholyos_sysv.DefineCpp
 import native DirTreeDel2Cpp __unholyos_sysv.DirTreeDel2Cpp

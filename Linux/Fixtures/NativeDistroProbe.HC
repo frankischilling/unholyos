@@ -36,3 +36,39 @@ Bool NativeDistroDVD(U8 *keys)
   kernel_dvd=FileRead("B:/Distro.ISO.C",&kernel_dvd_size);
   return kernel_dvd!=NULL;
 }
+
+// TOS_DVD_DBG_CFG with space for the native compiler and a filled heap.
+Bool EmbeddedDebugDVD(Bool iso9660)
+{
+  U8 *boot="A:/Dbg/Kernel.BIN.C",*out;
+  U8 *keys="AA0x1000000\n4096\nB\nScale2Mem(2048,0x40000)\n\n\n"
+           "NoMP\nTextMode\nDontProbe\nMemInit\n169\nDbgDistro\n"
+           "T:/DbgDistro.BIN.Z\n0x1000000\n\n";
+  CHashExport *entry=HashFind("NativeKernelConfigFile",Fs->hash_table,HTT_EXPORT_SYS_SYM);
+  I64 (*configure)(U8 *elf,U8 *output,CKCfg *c,CHeapCtrl *heap);
+  CBlkDev *bd;
+  CKCfg *c;
+  I64 result;
+  if (!entry) return FALSE;
+  if (!iso9660) {
+    bd=BlkDevNextFreeSlot('A',BDT_RAM);
+    bd->max_blk=0x1FFFF;
+    if (BlkDevAdd(bd,,FALSE,TRUE)!=1 || !DirMk("A:/Dbg"))
+      return FALSE;
+    configure=entry->val;
+    while (*keys)
+      TaskMsg(Fs,NULL,MSG_KEY_DOWN,*keys++,0,0);
+    c=KCfgNew;
+    result=configure("T:/Kernel.elf",boot,c,Fs->data_heap);
+    KCfgDel(c);
+    if (result) return FALSE;
+    out="A:/Debug.ISO.C";
+    if (RedSeaISO(out,"A:/Dbg",boot)<=0) return FALSE;
+  } else {
+    out="A:/Debug.ISO";
+    if (ISO9660ISO(out,"A:/Dbg/*",NULL,boot)<=0) return FALSE;
+  }
+  Free(kernel_dvd);
+  kernel_dvd=FileRead(out,&kernel_dvd_size);
+  return kernel_dvd!=NULL;
+}
