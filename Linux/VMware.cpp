@@ -94,7 +94,7 @@ int main(int argc,char **argv)
 try {
   unsigned cpus=1,memory=1024;
   bool set_cpus=false,set_memory=false;
-  fs::path scratch;
+  fs::path scratch,menu_floppy;
   std::string comm;
   while (argc>=3) {
     const std::string_view option=argv[1];
@@ -112,6 +112,10 @@ try {
       if (!comm.empty() || !LocalPipeName(argv[2]))
         throw std::runtime_error("Specify one local COM1 pipe name");
       comm=argv[2];
+    } else if (option=="--menu-floppy") {
+      if (!menu_floppy.empty() || !*argv[2])
+        throw std::runtime_error("Specify one menu floppy");
+      menu_floppy=fs::canonical(argv[2]);
     } else if (option=="--scratch-disk") {
       if (!scratch.empty())
         throw std::runtime_error("Specify only one scratch disk");
@@ -123,7 +127,7 @@ try {
     argc-=2;
   }
   if (argc<4 || argc>6)
-    throw std::runtime_error("Usage: VMware [--cpus count] [--memory MiB] [--scratch-disk image] [--comm-pipe name] dvd|stock|disk image vm-directory [paste-pipe-name [dvd-ide-slot]]");
+    throw std::runtime_error("Usage: VMware [--cpus count] [--memory MiB] [--scratch-disk image] [--menu-floppy image] [--comm-pipe name] dvd|stock|disk image vm-directory [paste-pipe-name [dvd-ide-slot]]");
   const std::string mode=argv[1];
   const bool disk=mode=="disk";
   if (!disk && mode!="dvd" && mode!="stock")
@@ -149,6 +153,13 @@ try {
       throw std::runtime_error("The scratch disk and boot DVD must be separate files");
     if (fs::exists(dir))
       throw std::runtime_error("A scratch disk needs a fresh VM directory");
+  }
+  if (!menu_floppy.empty()) {
+    if (!disk || fs::exists(dir))
+      throw std::runtime_error("Menu tests need a new disk VM directory");
+    if (!fs::is_regular_file(menu_floppy) || fs::file_size(menu_floppy)!=1440*1024 ||
+        fs::equivalent(menu_floppy,image))
+      throw std::runtime_error("Expected a separate 1.44 MiB menu floppy");
   }
   const std::string name=disk ? "UnholyOS" : mode=="stock" ? "TempleOS DVD" : "UnholyOS DVD";
   const auto config=dir/"Boot.vmx";
@@ -216,10 +227,18 @@ try {
     "svga.present = \"TRUE\"\n"
     "mks.enable3d = \"FALSE\"\n"
     "gui.enableStretchGuest = \"TRUE\"\n"
-    "floppy0.present = \"FALSE\"\n"
     "ethernet0.present = \"FALSE\"\n"
     "usb.present = \"FALSE\"\n"
     "sound.present = \"FALSE\"\n"+SerialPort(0,comm);
+  if (menu_floppy.empty())
+    vmx+="floppy0.present = \"FALSE\"\n";
+  else {
+    fs::copy_file(menu_floppy,dir/"Menu.flp");
+    vmx+="floppy0.present = \"TRUE\"\n"
+         "floppy0.fileType = \"file\"\n"
+         "floppy0.fileName = \"Menu.flp\"\n"
+         "floppy0.startConnected = \"TRUE\"\n";
+  }
   if (!pipe.empty())
     vmx+=SerialPort(1,pipe);
   if (disk || !scratch.empty())
@@ -227,7 +246,8 @@ try {
          "ide0:0.fileName = \"UnholyOS.vmdk\"\n"
          "ide0:0.deviceType = \"disk\"\n";
   if (disk)
-    vmx+="bios.bootOrder = \"hdd\"\n";
+    vmx+=menu_floppy.empty() ? "bios.bootOrder = \"hdd\"\n" :
+                              "bios.bootOrder = \"floppy,hdd\"\n";
   else
     vmx+=dvd+"present = \"TRUE\"\n"+
          dvd+"fileName = \""+iso+"\"\n"+

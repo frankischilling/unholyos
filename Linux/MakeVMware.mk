@@ -39,6 +39,36 @@ vmware-hd: $(VMWARE_TOOL)
 	$(MAKE) BUILD="$(BUILD)/ide-c" HDD_BOOT_LETTER=C hard-drive
 	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) $(VMWARE_COMM_ARGS) disk "$(BUILD)/ide-c/unholyos-hd.img" "$(VMWARE_DIR)/UnholyOS" "$(VMWARE_PASTE_PIPE)"
 
+# The original MBR waits for a number. Feed it a BIOS key from separate
+# test media so the hard-drive loaders need no patches.
+VMWARE_MENU := $(BUILD)/Linux/VMwareMenu.flp
+VMWARE_SUITE := Linux/Fixtures/VMwareSuite.HC
+VMWARE_SUITE_DIR = $(VMWARE_DIR)/UnholyOS-Suite
+$(VMWARE_MENU): Linux/VMwareMenu.asm
+	mkdir -p $(@D)
+	$(NASM) -f bin -o $@ $<
+
+.PHONY: test-vmware-menu
+test-vmware-menu: $(HDD_TEST_IMAGE) $(VMWARE_MENU) $(BOOT_TEST)
+	$(BOOT_TEST) --vmware-menu "$(QEMU)" $< $(VMWARE_MENU) $(BUILD)/vmware-menu
+
+test: test-vmware-menu
+
+.PHONY: vmware-suite run-vmware-suite test-vmware-suite-result
+vmware-suite: $(VMWARE_TOOL) $(VMWARE_MENU) $(SUPPLEMENTAL_TOOL)
+	$(MAKE) BUILD="$(BUILD)/suite-c" HDD_BOOT_LETTER=C HDD_EXTRA_FILES="$(VMWARE_SUITE)" \
+		HDD_FAT_ARGS="--compress-at Home/Once.HC.Z $(VMWARE_SUITE)" hard-drive
+	$(SUPPLEMENTAL_TOOL) verify-suite "$(BUILD)/suite-c/unholyos-hd.img" Misc/OSTestSuite.HC $(VMWARE_SUITE)
+	$(VMWARE_TOOL) --cpus 4 --memory 1024 --menu-floppy "$(VMWARE_MENU)" disk \
+		"$(BUILD)/suite-c/unholyos-hd.img" "$(VMWARE_SUITE_DIR)"
+
+run-vmware-suite: vmware-suite
+	"$(VMRUN)" -T ws start "$(call vmx_path,UnholyOS-Suite)" $(VMWARE_UI)
+
+test-vmware-suite-result: $(SUPPLEMENTAL_TOOL)
+	$(SUPPLEMENTAL_TOOL) verify-suite-result "$(VMWARE_SUITE_DIR)/UnholyOS-flat.vmdk" \
+		Misc/OSTestSuite.HC "$(VMWARE_SUITE_DIR)/serial.log"
+
 run-vmware: vmware
 	"$(VMRUN)" -T ws start "$(call vmx_path,UnholyOS-DVD)" $(VMWARE_UI)
 

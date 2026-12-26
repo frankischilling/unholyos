@@ -6395,7 +6395,10 @@ wrapper in `Kernel/Mem/MAllocFree.asm` for that instruction. The test
 then runs `U(&CAlloc)` and follows the tour's search for MOV in
 `Compiler/OpCodes.DD`. `test-tour-type` runs `TourB.IN` and checks the
 macro and link attributes that `Type` copies from the personal menu to
-the terminal.
+the terminal. `test-tour-suite` selects Part 12 in `Tour.IN`, accepts
+the command from `TourC.IN` and looks for BlackDiamond in a new task's
+own hash table. It checks that task's drawing callback while the suite
+reports stage zero.
 
 `Adam/DolDoc/DocForm.UCPP` follows `DocForm.HC` for metadata-driven form
 construction, navigation, bound data formatting and scanning, list fields,

@@ -190,6 +190,55 @@ systems. The focused tests still check individual diagnostics, live draw
 callbacks, song tasks and worker functions. A stage entry alone only
 shows that the suite reached the call.
 
+## VMware Workstation
+
+Use a fresh VM directory on a drive Workstation can read. For example,
+from WSL in a Windows checkout, run
+
+```
+make -j4 run-vmware-suite VMWARE_DIR=VMs/suite1
+```
+
+`make vmware-suite` prepares the same machine without starting it. This
+profile uses BIOS, four CPUs, 1 GiB and an IDE disk on the primary master.
+The build puts the C-drive kernel in `build/suite-c` and checks the suite
+and startup file on the FAT32 image. Workstation writes to its own copy.
+The tool refuses to reuse an existing suite VM directory.
+
+The test floppy queues the `1` key through BIOS INT 16h and transfers
+control to the original MBR at 0000:7C00. The menu, partition
+loader and kernel follow the ordinary hard-drive path. No further host
+input is needed. The CI target `test-vmware-menu` exercises the same
+floppy on a snapshot of the D-drive test disk in QEMU.
+
+`Linux/Fixtures/VMwareSuite.HC` runs from `Home/Once.HC.Z`. It waits for
+AutoComplete to register its exit callback before starting BlackDiamond.
+On both TempleOS and UnholyOS, closing the task before its first instruction
+can leave `ac.task` pointing at freed storage. Another user task can reuse
+that address. The fixture sets the same XCaliber tips as the QEMU test,
+then calls the original suite once. It records the number of registry
+calls, `ts_i`, guest time and the displayed name at each step.
+
+Watch `VMs/suite1/UnholyOS-Suite/serial.log`. After the line beginning
+`OS suite end 171 171 1`, power off this test VM and run
+
+```
+make test-vmware-suite-result VMWARE_DIR=VMs/suite1
+```
+
+The checker reads the stopped VM's flat disk, walks the FAT chains and
+compares the installed suite with the expanded DVD file. It checks all
+171 names in source order and requires the compiler exception in
+GlblVars. It also expands `Compiler/Compiler.BIN.Z` from LoadTest and
+checks the TOSB signature, length, patch table offset and a rolling
+checksum against the guest's report. A missing final line fails the
+check even when all 171 stages started.
+
+`make test-tour-suite` covers the other way into the suite. It selects
+Part 12 in the original tour, accepts the prompt in `TourC.IN` and
+requires a new task with a live draw callback and a local BlackDiamond
+definition. It stops there. Use the disk run for the full sequence.
+
 ## Remaining work
 
 The baseline native suite advanced past absent BlackDiamond and Talons

@@ -399,6 +399,11 @@ The same option selects a new set of machines when changing DVD paths
 with `RUN_ISO` or `TEMPLEOS_REFERENCE_ISO`.
 Keep persistent VMs outside the disposable build directory.
 
+For the original 171-stage test, use the [suite disk](OSTestSuite.md#vmware-workstation).
+It boots a fresh copy of the C drive and selects the first partition
+automatically. The result check reads the serial log and the file that
+LoadTest wrote to that copy.
+
 ## Machine settings
 
 The three configurations use BIOS, one 64-bit CPU, 1 GiB of memory,
