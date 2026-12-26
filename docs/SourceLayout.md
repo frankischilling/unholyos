@@ -11583,6 +11583,14 @@ still open the original. An installed HolyC file keeps its own symbols,
 including classes such as `CMusicGlbls` in `Adam/ASnd.HC`. Explicit
 anchors take priority in the index.
 
+In an installed program, `Compiler/Asm.HC` exports a double-colon
+label even inside an `asm` block. The source index points `MN:_BEEPS`
+to the label on line 14 of `Demo/Asm/AsmAndC1.HC` and `MN:Beeps` to
+its `_extern` declaration on line 38. The binding must name a label
+in that file. Single-colon labels such as `S1_DAP_BUF` in `NewOS.HC`
+stay private. The HolyC scan follows the nested comment rule at
+`lex_check_comment` in `Compiler/Lex.HC`.
+
 In `Kernel/Mem/MAllocFree.asm`, `_MSIZE`, `_MSIZE2` and `_MHEAP_CTRL`
 each start at a different `HEAP_QUERY` call. The symbol index and the
 kernel address map use those three lines. The live `MN:MSize2` link

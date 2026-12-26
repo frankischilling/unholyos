@@ -140,6 +140,12 @@ no source cannot borrow a body from another program. The guest help
 test opens `MN:CompileDemo` and `MN:BinRep` and checks the live-name
 case with a local definition of `CompileDemo`.
 
+For assembly in an installed program, `make test-doldoc-help` checks
+the filename and line of 69 labels and declarations before the program
+runs. It opens `MN:DBG16_PUTS` in the compressed supplemental file and
+`MN:Beeps` in the original demo. [The boot tests](Supplemental.md)
+compile the debug routines and exercise both stages of `NewOS.HC`.
+
 [LaunchPathProbe.HC](../Linux/Fixtures/LaunchPathProbe.HC) checks the
 order of path errors in Terry A. Davis's `Adam/DolDoc/DocPopUp.HC` and
 `DocLink.HC`. With a current directory, `FileNameAbs` checks the current

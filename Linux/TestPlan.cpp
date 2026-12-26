@@ -333,6 +333,7 @@ static unsigned Weight(std::string_view target)
       {"test-sup1-rocks", 15},
       {"test-sup1-rocks-include", 15},
       {"test-supplemental-bmp-view", 25},
+      {"test-supplemental-boot", 15},
       {"test-supplemental-editing", 20},
       {"test-supplemental-debug-adam", 40},
       {"test-supplemental-hd-compile", 25},
