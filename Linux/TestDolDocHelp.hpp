@@ -127,6 +127,9 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test,bool hard_drive=false)
   test.cmd("WinMax;AutoComplete(0);");
   if (!test.reference)
     VerifySymbolDestinations(test,hard_drive);
+  test.upload(fs::absolute("Linux/Fixtures/HeaderLayout.HC"),true,true,true);
+  test.wait_text("Header layout FFF DONE");
+  std::cout<<"Verified class members, callback declarations and parameter slots\n";
   VerifyHelpFiles(test);
   test.upload(fs::absolute("Linux/Fixtures/DocHomeLinks.HC"),true,true,true);
   test.wait_text("Home link paths 8 DONE");

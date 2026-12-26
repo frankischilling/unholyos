@@ -49,6 +49,7 @@ Free(vm_adam_line);
   start+="\n"+Source("GrInitReentry.HC");
   start+="\n"+Source("GrInitMenus.HC");
   start+="\n"+Source("HeapReuse.HC");
+  start+="\n"+Source("HeaderLayout.HC");
   start+="\n"+Source("CompilerOperands.HC");
   start+="\n"+Source("LexNumbers.HC");
   start+="\n"+Source("GrInitTime.HC");
@@ -134,6 +135,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Graphics tables ","3FF DONE"},{"Graphics reentry ","7F DONE"},
       {"Sprite menus ","FF FF 3 DONE"},
       {"Heap reuse ","7F FF DONE"},
+      {"Header layout ","FFF DONE"},
       {"JIT code ","9011 9445DB69E7815839 C0F3BBB07739FE41 DONE"},
       {"JIT values ","90903FD1C5E55503 1 DONE"},
       {"Lex numbers ","2361128BD1424001 1 3F FF DONE"},

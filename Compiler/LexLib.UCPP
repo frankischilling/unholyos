@@ -216,6 +216,40 @@ static CMemberLst **MemberSlot(CHashClass &owner,const char *name,bool check_bas
   return link;
 }
 
+// CCPU and CTask gather fields from several header initializers. Keep
+// equal offsets in declaration order and use the usual name lookup tree.
+void CmpMemberOrder(CHashClass &cls)
+{
+  if (!cls.member_lst_and_root)
+    return;
+  CMemberLst *head=nullptr,*tail=nullptr;
+  for (auto *m=cls.member_lst_and_root;m;) {
+    auto *next=m->next;
+    if (!tail || tail->offset<=m->offset) {
+      if (tail)
+        tail->next=m;
+      else
+        head=m;
+      tail=m;
+      m->next=nullptr;
+    } else {
+      auto **link=&head;
+      while (*link && (*link)->offset<=m->offset)
+        link=&(*link)->next;
+      m->next=*link;
+      *link=m;
+    }
+    m=next;
+  }
+  cls.member_lst_and_root=nullptr;
+  for (auto *m=head;m;m=m->next) {
+    m->left=m->right=nullptr;
+    // MemberAdd already checked every name, including repeated padding.
+    *MemberSlot(cls,m->str,false)=m;
+  }
+  cls.last_in_member_lst=tail;
+}
+
 extern "C" void MemberAddHC(),PrsVarLstHC(),PrsStmtHC();
 
 static void MemberInsert(CCmpCtrl *cc,CMemberLst *member,CHashClass &owner,
@@ -283,7 +317,8 @@ CMemberLst *MemberAdd(CHashClass &owner,const char *name,CHashClass &cls,
   member->str=name;
   member->member_class=&cls;
   member->size=cls.size;
-  member->dim.cnt=member->dim.total_cnt=1;
+  // Only the child axes have a count. The head holds their product.
+  member->dim.total_cnt=1;
   member->offset=offset;
   MemberInsert(state?&state->cc:nullptr,member,owner,link,first_local,nullptr);
   ++owner.member_cnt;

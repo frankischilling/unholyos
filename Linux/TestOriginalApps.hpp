@@ -78,6 +78,7 @@ static void VerifyOriginalApp(CCharacterGraphicsTest &test,std::string_view mode
              old_animate=read(animate),old_song=read(song),old_ode=read(ode),
              old_ctrl=read(ctrl),old_last_ctrl=read(last_ctrl);
   const auto first=read(updates);
+  uint64_t game_over=0;
   test.cmd("ExeFile(\"T:/Apps/"+app+"/Run.HC"+(test.reference ? ".Z" : "")+"\");");
   if (keep || !titanium) {
     test.wait_text(keep ? "Right-Click" : "Face away from Sun in solar storm.");
@@ -133,9 +134,9 @@ static void VerifyOriginalApp(CCharacterGraphicsTest &test,std::string_view mode
     }
     std::cout<<"Titanium fired while steering in both directions\n";
   } else {
+    game_over=global("game_over");
     const auto level_message=global("show_level_msg"),panel=global("ctrl_panel"),
-               game_over=global("game_over"),thrust=global("human_t_right"),
-               human_ptr=global("human");
+               thrust=global("human_t_right"),human_ptr=global("human");
     const auto pressed=[&](unsigned sc) {
       return (ReadPhysical<1>(test.vm,keys+4*(sc/32),'w')[0]>>(sc%32))&1;
     };
@@ -243,8 +244,24 @@ static void VerifyOriginalApp(CCharacterGraphicsTest &test,std::string_view mode
   Check(read(updates)>first && read(draw)!=old_draw,
         "Original application stopped updating its window");
   test.snapshot(app.c_str());
+  const auto game_draw=read(draw),game_ode=read(ode);
+  uint64_t death_frame=0;
+  bool sent_after_death=false;
   test.key("esc");
   test.wait([&](const auto &cells) {
+    // X-Caliber can read Esc in ScanMsg, lose the ship in CheckDamage
+    // and replace ch with ScanChar in the same frame. Only send another
+    // Esc if the same game is still drawing its game-over screen.
+    if (game_over && !sent_after_death && game_draw!=old_draw &&
+        read(draw)==game_draw && read(ode)==game_ode && byte(game_over)) {
+      if (!death_frame)
+        death_frame=read(updates);
+      else if (read(updates)>=death_frame+8) {
+        std::cout<<"X-Caliber still active after death, exiting with ScanChar\n";
+        test.key("esc");
+        sent_after_death=true;
+      }
+    }
     return read(draw)==old_draw && read(settings)==old_settings &&
            read(menu)==old_menu && read(animate)==old_animate &&
            read(song)==old_song && read(ode)==old_ode &&

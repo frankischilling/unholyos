@@ -54,7 +54,6 @@ static bool CmpGlobal(CHashTable *table, const char *name, CHashClass *cls,
   var->size = cls->size;
   var->flags = GVF_ALIAS | (import_name ? GVF_IMPORT : 0);
   var->var_class = cls;
-  var->dim.cnt = 1;
   var->dim.total_cnt = count ? count : 1;
   if (count) {
     auto *axis = reinterpret_cast<CArrayDim *>(CAlloc(sizeof(CArrayDim),heap));
@@ -156,7 +155,7 @@ static bool CmpRuntimeData(CHashTable *table)
   decl.fun_ptr=PrsFunPtrNew(*i64,2,0);
   auto *ext_addr=reinterpret_cast<void *>(CmpSysExport("SYS_EXTERN_TABLE"));
   if (!ext_addr || !decl.fun_ptr || !PrsDotDotDot(table,*FunPtrBase(decl.fun_ptr)) ||
-      !CmpGlobal(table,"ext",FindType("U0",table)+2,ext_addr,0,
+      !CmpGlobal(table,"ext",FindType("I64i",table)+2,ext_addr,0,
                  decl.fun_ptr,nullptr,true,nullptr))
     return false;
   decl.TakeFun();
@@ -485,6 +484,7 @@ static bool CmpCallbackArgs(CHashFun &signature, unsigned argc,
       Free(name);
       return false;
     }
+    arg->size=8;
     if (zero_default)
       arg->flags |= MLF_DFT_AVAILABLE;
     ++signature.arg_cnt;
@@ -519,14 +519,15 @@ bool CmpKernelCallback(CHashTable *table, CHashClass &record,
 }
 
 bool CmpKernelFunctionPointer(CHashTable *table,const char *name,
-                              CHashClass &result,const char *arg,CHashClass *type)
+                              CHashClass &result,const char *arg,CHashClass *type,
+                              bool zero_default)
 {
   auto *addr = reinterpret_cast<void *>(CmpSysExport(name));
   CPrsDeclarator decl;
   decl.fun_ptr=PrsFunPtrNew(result,1,arg ? FF_RET1 : 0);
   if (!addr || !decl.fun_ptr ||
-      (arg && !CmpCallbackArgs(*FunPtrBase(decl.fun_ptr),1,&arg,&type,true)) ||
-      !CmpKernelGlobal(table, name, FindType("U0", table) + 1, addr, 0,
+      (arg && !CmpCallbackArgs(*FunPtrBase(decl.fun_ptr),1,&arg,&type,zero_default)) ||
+      !CmpKernelGlobal(table, name, FindType("I64i", table) + 1, addr, 0,
                        decl.fun_ptr))
     return false;
   decl.TakeFun();
@@ -839,59 +840,8 @@ static bool CmpDocData(CHashTable *table, CHashClass &task)
   auto *u8ptr = u8 + 1;
   auto *boolean = FindType("Bool", table);
   auto *u32 = FindType("U32", table);
-  auto *heap = CurrentTask()->data_heap;
-  const struct
-  {
-    const char *name;
-    CHashClass *record, *type;
-    size_t offset, count = 0;
-    const char *format = nullptr;
-  } members[]{
-      {"head", doc, base, offsetof(CDoc, head)},
-      {"flags", doc, u64, offsetof(CDoc, flags)},
-      {"locked_flags", doc, u64, offsetof(CDoc, locked_flags)},
-      {"cur_entry", doc, entry + 1, offsetof(CDoc, cur_entry)},
-      {"old_cur_entry", doc, entry + 1, offsetof(CDoc, old_cur_entry)},
-      {"cur_col", doc, i32, offsetof(CDoc, cur_col)},
-      {"old_cur_col", doc, i32, offsetof(CDoc, old_cur_col)},
-      {"line_start_col", doc, i32, offsetof(CDoc, line_start_col)},
-      {"top_line_num", doc, i32, offsetof(CDoc, top_line_num)},
-      {"dollar_buf_size", doc, i32, offsetof(CDoc, dollar_buf_size)},
-      {"dollar_buf_ptr", doc, i32, offsetof(CDoc, dollar_buf_ptr)},
-      {"dollar_buf", doc, u8ptr, offsetof(CDoc, dollar_buf)},
-      {"win_task", doc, &task + 1, offsetof(CDoc, win_task)},
-      {"mem_task", doc, &task + 1, offsetof(CDoc, mem_task)},
-      {"owning_task", doc, &task + 1, offsetof(CDoc, owning_task)},
-      {"undo_cnt", doc, i32, offsetof(CDoc, undo_cnt)},
-      {"page_line_num", doc, i32, offsetof(CDoc, page_line_num)},
-      {"x", doc, i32, offsetof(CDoc, x)},
-      {"y", doc, i32, offsetof(CDoc, y)},
-      {"min_x", doc, i32, offsetof(CDoc, min_x)},
-      {"max_x", doc, i32, offsetof(CDoc, max_x)},
-      {"min_y", doc, i32, offsetof(CDoc, min_y)},
-      {"max_y", doc, i32, offsetof(CDoc, max_y)},
-      {"line", doc, i64, offsetof(CDoc, line)},
-      {"col", doc, i64, offsetof(CDoc, col)},
-      {"best_d", doc, i64, offsetof(CDoc, best_d)},
-      {"old_win_top", doc, i64, offsetof(CDoc, old_win_top)},
-      {"old_win_bottom", doc, i64, offsetof(CDoc, old_win_bottom)},
-      {"old_win_left", doc, i64, offsetof(CDoc, old_win_left)},
-      {"old_win_right", doc, i64, offsetof(CDoc, old_win_right)},
-      {"cmd_U8", doc, i64, offsetof(CDoc, cmd_U8)},
-      {"updates_cnt", doc, i64, offsetof(CDoc, updates_cnt)},
-      {"max_entries", doc, i64, offsetof(CDoc, max_entries)},
-      {"find_replace", doc, find + 1, offsetof(CDoc, find_replace)},
-      {"filename", doc, filename, offsetof(CDoc, filename)},
-      {"file_attr", doc, i64, offsetof(CDoc, file_attr)},
-      {"doc_signature", doc, u32, offsetof(CDoc, doc_signature)},
-      {"cur_bin_num", doc, u32, offsetof(CDoc, cur_bin_num)},
-      {"user_put_data", doc, u8ptr, offsetof(CDoc, user_put_data)},
-      {"parent_doc", doc, doc + 1, offsetof(CDoc, parent_doc)},
-      {"desc", doc, u64, offsetof(CDoc, desc)},
-      {"bin_head", doc, bin, offsetof(CDoc, bin_head)},
-      {"undo_head", doc, undo, offsetof(CDoc, undo_head)},
-      {"settings_head", doc, settings, offsetof(CDoc, settings_head)},
-      {"user_data", doc, i64, offsetof(CDoc, user_data)},
+  entry->base_class=base;
+  const CCmpField members[]{
       {"next", base, base + 1, offsetof(CDocEntryBase, next)},
       {"last", base, base + 1, offsetof(CDocEntryBase, last)},
       {"tag", base, u8ptr, offsetof(CDocEntryBase, tag)},
@@ -905,44 +855,6 @@ static bool CmpDocData(CHashTable *table, CHashClass &task)
       {"max_col", base, u32, offsetof(CDocEntryBase, max_col)},
       {"settings", base, settings, offsetof(CDocEntryBase, settings)},
       {"user_data", base, i64, offsetof(CDocEntryBase, user_data)},
-      {"de_flags", entry, u64,
-       offsetof(CDocEntry, base) + offsetof(CDocEntryBase, de_flags)},
-      {"tag", entry, u8ptr,
-       offsetof(CDocEntry, base) + offsetof(CDocEntryBase, tag)},
-      {"last", entry, entry + 1,
-       offsetof(CDocEntry, base) + offsetof(CDocEntryBase, last)},
-      {"next", entry, entry + 1, offsetof(CDocEntry, base) + offsetof(CDocEntryBase, next)},
-      {"type_u8", entry, u8, offsetof(CDocEntry, base) + offsetof(CDocEntryBase, type)},
-      {"type", entry, u32, offsetof(CDocEntry, base) + offsetof(CDocEntryBase, type)},
-      {"page_line_num", entry, i32,
-       offsetof(CDocEntry, base) + offsetof(CDocEntryBase, page_line_num)},
-      {"x", entry, i32, offsetof(CDocEntry, base) + offsetof(CDocEntryBase, x)},
-      {"y", entry, i32, offsetof(CDocEntry, base) + offsetof(CDocEntryBase, y)},
-      {"min_col", entry, FindType("U32", table), offsetof(CDocEntry, base) + offsetof(CDocEntryBase, min_col)},
-      {"max_col", entry, FindType("U32", table), offsetof(CDocEntry, base) + offsetof(CDocEntryBase, max_col)},
-      {"settings", entry, settings, offsetof(CDocEntry, base) + offsetof(CDocEntryBase, settings)},
-      {"user_data", entry, i64,
-       offsetof(CDocEntry, base) + offsetof(CDocEntryBase, user_data)},
-      {"attr", entry, i64, offsetof(CDocEntry, attr)},
-      {"cursor_x_offset", entry, i64, offsetof(CDocEntry, cursor_x_offset)},
-      {"left_exp", entry, i64, offsetof(CDocEntry, left_exp)},
-      {"left_macro", entry, u8ptr, offsetof(CDocEntry, left_macro)},
-      {"cursor_y_offset", entry, i64, offsetof(CDocEntry, cursor_y_offset)},
-      {"right_exp", entry, i64, offsetof(CDocEntry, right_exp)},
-      {"right_macro", entry, u8ptr, offsetof(CDocEntry, right_macro)},
-      {"define_str", entry, u8ptr, offsetof(CDocEntry, define_str)},
-      {"aux_str", entry, u8ptr, offsetof(CDocEntry, aux_str)},
-      {"bin_ptr_link", entry, u8ptr, offsetof(CDocEntry, bin_ptr_link)},
-      {"html_link", entry, u8ptr, offsetof(CDocEntry, html_link)},
-      {"my_fmt_data", entry, u8ptr, offsetof(CDocEntry, my_fmt_data)},
-      {"hex_ed_width", entry, i64, offsetof(CDocEntry, hex_ed_width)},
-      {"scroll_len", entry, i32, offsetof(CDocEntry, scroll_len)},
-      {"len", entry, i32, offsetof(CDocEntry, len)},
-      {"bin_num", entry, i32, offsetof(CDocEntry, bin_num)},
-      {"raw_type", entry, u8, offsetof(CDocEntry, raw_type)},
-      {"pad", entry, u8, offsetof(CDocEntry, pad), sizeof(CDocEntry::pad)},
-      {"bin_data", entry, bin + 1, offsetof(CDocEntry, bin_data)},
-      {"data", entry, u8ptr, offsetof(CDocEntry, data)},
       {"final_u32_attr", settings, u32, offsetof(CDocSettings, final_u32_attr)},
       {"left_margin", settings, i16, offsetof(CDocSettings, left_margin)},
       {"right_margin", settings, i16, offsetof(CDocSettings, right_margin)},
@@ -996,28 +908,85 @@ static bool CmpDocData(CHashTable *table, CHashClass &task)
       {"time_stamp", undo, i64, offsetof(CDocUndo, time_stamp)},
       {"body", undo, u8ptr, offsetof(CDocUndo, body)},
   };
-  for (const auto &member : members) {
-    auto *name = StrNew(member.name, heap);
-    auto *m = name ? MemberAdd(*member.record, name, *member.type, member.offset)
-                   : nullptr;
-    if (!m) {
-      Free(name);
-      return false;
-    }
-    if (member.count) {
-      auto *axis = reinterpret_cast<CArrayDim *>(CAlloc(sizeof(CArrayDim), heap));
-      if (!axis)
-        return false;
-      axis->cnt = member.count;
-      axis->total_cnt = 1;
-      m->dim.next = axis;
-      m->dim.total_cnt = member.count;
-      m->size = member.count * member.type->size;
-    }
-    if (member.format && !CmpMemberFormat(*m, member.format, heap))
-      return false;
-  }
-
+  const CKernelMember doc_fields[]{
+      {"head", base, offsetof(CDoc, head)},
+      {"flags", i64, offsetof(CDoc, flags)},
+      {"locked_flags", i64, offsetof(CDoc, locked_flags)},
+      {"cur_entry", entry + 1, offsetof(CDoc, cur_entry)},
+      {"old_cur_entry", entry + 1, offsetof(CDoc, old_cur_entry)},
+      {"cur_col", i32, offsetof(CDoc, cur_col)},
+      {"old_cur_col", i32, offsetof(CDoc, old_cur_col)},
+      {"line_start_col", i32, offsetof(CDoc, line_start_col)},
+      {"top_line_num", i32, offsetof(CDoc, top_line_num)},
+      {"dollar_buf_size", i32, offsetof(CDoc, dollar_buf_size)},
+      {"dollar_buf_ptr", i32, offsetof(CDoc, dollar_buf_ptr)},
+      {"dollar_buf", u8ptr, offsetof(CDoc, dollar_buf)},
+      {"win_task", &task + 1, offsetof(CDoc, win_task)},
+      {"mem_task", &task + 1, offsetof(CDoc, mem_task)},
+      {"owning_task", &task + 1, offsetof(CDoc, owning_task)},
+      {"page_line_num", i32, offsetof(CDoc, page_line_num)},
+      {"undo_cnt", i32, offsetof(CDoc, undo_cnt)},
+      {"x", i32, offsetof(CDoc, x)},
+      {"y", i32, offsetof(CDoc, y)},
+      {"min_x", i32, offsetof(CDoc, min_x)},
+      {"max_x", i32, offsetof(CDoc, max_x)},
+      {"min_y", i32, offsetof(CDoc, min_y)},
+      {"max_y", i32, offsetof(CDoc, max_y)},
+      {"line", i64, offsetof(CDoc, line)},
+      {"col", i64, offsetof(CDoc, col)},
+      {"best_d", i64, offsetof(CDoc, best_d)},
+      {"old_win_top", i64, offsetof(CDoc, old_win_top)},
+      {"old_win_bottom", i64, offsetof(CDoc, old_win_bottom)},
+      {"old_win_left", i64, offsetof(CDoc, old_win_left)},
+      {"old_win_right", i64, offsetof(CDoc, old_win_right)},
+      {"cmd_U8", i64, offsetof(CDoc, cmd_U8)},
+      {"doc_signature", u32, offsetof(CDoc, doc_signature)},
+      {"cur_bin_num", u32, offsetof(CDoc, cur_bin_num)},
+      {"max_entries", i64, offsetof(CDoc, max_entries)},
+      {"updates_cnt", i64, offsetof(CDoc, updates_cnt)},
+      {"find_replace", find + 1, offsetof(CDoc, find_replace)},
+      {"filename", filename, offsetof(CDoc, filename)},
+      {"file_attr", i64, offsetof(CDoc, file_attr)},
+  };
+  const CKernelMember put_data[]{
+      {"user_put_data", u8ptr, offsetof(CDoc, user_put_data)},
+  };
+  const CKernelMember doc_tail[]{
+      {"parent_doc", doc + 1, offsetof(CDoc, parent_doc)},
+      {"desc", u64, offsetof(CDoc, desc)},
+      {"bin_head", bin, offsetof(CDoc, bin_head)},
+      {"settings_head", settings, offsetof(CDoc, settings_head)},
+      {"undo_head", undo, offsetof(CDoc, undo_head)},
+      {"user_data", i64, offsetof(CDoc, user_data)},
+  };
+  const CKernelMember entry_fields[]{
+      {"attr", i64, offsetof(CDocEntry, attr)},
+      {"cursor_x_offset", i64, offsetof(CDocEntry, cursor_x_offset)},
+  };
+  const CKernelMember left_fields[]{
+      {"left_exp", i64, offsetof(CDocEntry, left_exp)},
+      {"left_macro", u8ptr, offsetof(CDocEntry, left_macro)},
+      {"cursor_y_offset", i64, offsetof(CDocEntry, cursor_y_offset)},
+  };
+  const CKernelMember right_fields[]{
+      {"right_exp", i64, offsetof(CDocEntry, right_exp)},
+      {"right_macro", u8ptr, offsetof(CDocEntry, right_macro)},
+  };
+  const CKernelMember entry_tail[]{
+      {"define_str", u8ptr, offsetof(CDocEntry, define_str)},
+      {"aux_str", u8ptr, offsetof(CDocEntry, aux_str)},
+      {"bin_ptr_link", u8ptr, offsetof(CDocEntry, bin_ptr_link)},
+      {"html_link", u8ptr, offsetof(CDocEntry, html_link)},
+      {"my_fmt_data", u8ptr, offsetof(CDocEntry, my_fmt_data)},
+      {"hex_ed_width", i64, offsetof(CDocEntry, hex_ed_width)},
+      {"scroll_len", i32, offsetof(CDocEntry, scroll_len)},
+      {"len", i32, offsetof(CDocEntry, len)},
+      {"bin_num", i32, offsetof(CDocEntry, bin_num)},
+      {"raw_type", u8, offsetof(CDocEntry, raw_type)},
+      {"pad", u8, offsetof(CDocEntry, pad), sizeof(CDocEntry::pad)},
+      {"bin_data", bin + 1, offsetof(CDocEntry, bin_data)},
+      {"data", u8ptr, offsetof(CDocEntry, data)},
+  };
   const char *args[]{"doc", "doc_e", "mem_task"};
   CHashClass *types[]{doc + 1, entry + 1, &task + 1};
   const char *key_args[]{"doc", "data", "ch", "sc"};
@@ -1025,33 +994,39 @@ static bool CmpDocData(CHashTable *table, CHashClass &task)
   const char *str_args[]{"doc", "data", "st"};
   CHashClass *str_types[]{doc + 1, u8ptr, u8ptr};
   auto *f64 = FindType("F64", table);
-  return CmpMacroTmp(table) && CmpDocWidgetWizData(table) && CmpFindWizData(table) &&
+  return CmpFields(members) && CmpKernelMembers(*entry,entry_fields) &&
          CmpKernelCallback(table, *entry, "left_cb",
                            offsetof(CDocEntry, left_cb), *i64, 2, args,
                            types) &&
+         CmpKernelMembers(*entry,left_fields) &&
          CmpKernelCallback(table, *entry, "right_cb",
                            offsetof(CDocEntry, right_cb), *i64, 2, args,
                            types) &&
+         CmpKernelMembers(*entry,right_fields) &&
          CmpKernelCallback(table, *entry, "tag_cb", offsetof(CDocEntry, tag_cb),
                            *u8ptr, 3, args, types) &&
+         CmpKernelMembers(*entry,entry_tail) && CmpKernelMembers(*doc,doc_fields) &&
          CmpKernelCallback(table, *doc, "left_click_link",
                            offsetof(CDoc, left_click_link), *i64, 2, args,
                            types) &&
          CmpKernelCallback(table, *doc, "right_click_link",
                            offsetof(CDoc, right_click_link), *i64, 2, args,
                            types) &&
+         CmpKernelMembers(*doc,put_data) &&
          CmpKernelCallback(table, *doc, "user_put_key",
                            offsetof(CDoc, user_put_key),
-                           *FindType("Bool", table), 4, key_args, key_types) &&
+                           *boolean, 4, key_args, key_types) &&
          CmpKernelCallback(table, *doc, "user_put_s",
                            offsetof(CDoc, user_put_s),
-                           *FindType("Bool", table), 3, str_args, str_types) &&
+                           *boolean, 3, str_args, str_types) &&
+         CmpKernelMembers(*doc,doc_tail) && CmpMacroTmp(table) &&
+         CmpDocWidgetWizData(table) && CmpFindWizData(table) &&
          CmpKernelGlobal(table, "sys_registry_doc", doc + 1,
                          reinterpret_cast<void *>(CmpSysExport("sys_registry_doc"))) &&
          CmpKernelGlobal(table, "sys_clip_doc", doc + 1,
                          reinterpret_cast<void *>(CmpSysExport("sys_clip_doc"))) &&
-         CmpKernelFunctionPointer(table,"fp_getstr2",*u8ptr,"flags",i64) &&
-         CmpKernelFunctionPointer(table,"fp_doc_put",doc[1],"task",&task+1) &&
+         CmpKernelFunctionPointer(table,"fp_getstr2",*u8ptr,"flags",i64,true) &&
+         CmpKernelFunctionPointer(table,"fp_doc_put",doc[1],"task",&task+1,true) &&
          CmpKernelGlobal(table, "sys_msg_flags", i64,
                          reinterpret_cast<void *>(CmpSysExport("sys_msg_flags")), 1) &&
          CmpKernelGlobal(table, "registry_version", f64,
@@ -1144,7 +1119,7 @@ static bool CmpDateData(CHashTable *table)
   if (!date || !ds)
     return false;
   date->raw_type = RT_I64;
-  date->fwd_class = FindType("I64i", table);
+  date->fwd_class = FindType("I64", table);
   auto *heap = CurrentTask()->data_heap;
   auto *time = StrNew("time", heap);
   if (!time ||
@@ -1247,6 +1222,7 @@ static bool CmpArcData(CHashTable *table)
       {"basecode", entry, FindType("U16", table), offsetof(CArcEntry, basecode)},
       {"ch", entry, u8, offsetof(CArcEntry, ch)},
       {"pad", entry, u8, offsetof(CArcEntry, pad)},
+      {"pad", entry, FindType("U32", table), offsetof(CArcEntry, pad2)},
       {"src_pos", ctrl, i64, offsetof(CArcCtrl, src_pos)},
       {"src_size", ctrl, i64, offsetof(CArcCtrl, src_size)},
       {"dst_pos", ctrl, i64, offsetof(CArcCtrl, dst_pos)},
@@ -1805,6 +1781,11 @@ static bool CmpDbgData(CHashTable *table, CHashClass *task)
       return false;
     }
   }
+  const CKernelMember padding[]{
+    {"pad",u8,offsetof(CBpt,pad),sizeof(CBpt::pad)}
+  };
+  if (!CmpKernelMembers(*bpt,padding))
+    return false;
   // HolyC declares one character followed by the record's reserved bytes.
   auto *name=StrNew("str",heap);
   auto *str=name?MemberAdd(*cache,name,*u8,offsetof(CFunSegCache,str)):nullptr;

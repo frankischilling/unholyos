@@ -916,7 +916,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
       {.name="PopUpMacroMenu", .result=I64, .flags=0,
        .args={}, .published=false, .resolved_extern=true},
       {.name="MacroTask", .result=U0, .flags=FF_RET1,
-       .args={{"dummy",I64}}, .published=false, .resolved_extern=true},
+       .args={{anonymous_arg,I64}}, .published=false, .resolved_extern=true},
       {.name="EdMacroUtil", .result=U0, .flags=0,
        .args={}, .published=false, .resolved_extern=true},
       {.name="DocCut", .result=U0, .flags=FF_RET1,
@@ -1906,6 +1906,7 @@ bool CmpRuntimeHeaders(CHashTable *table)
         HashDel(&fun->cls.sym.hash);
         return false;
       }
+      member->size=8;
       if (arg.has_default) {
         member->flags |= MLF_DFT_AVAILABLE;
         if (arg.kind == Numeric)

@@ -1,6 +1,7 @@
 #include "../Kernel/KernelB.UHPP"
 #include "CompilerA.UHPP"
 #include "RuntimeHeaders.UHPP"
+#include "KernelMembers.UHPP"
 
 extern "C" {
 CCmpGlbls cmp;
@@ -346,40 +347,6 @@ const char *ICName(CICode code)
   return "";
 }
 
-struct CCmpField
-{
-  const char *name;
-  CHashClass *record, *type;
-  size_t offset, count = 0;
-};
-
-template <size_t N> static bool CmpFields(const CCmpField (&members)[N])
-{
-  auto *heap = CurrentTask()->data_heap;
-  for (const auto &member : members) {
-    auto *name = StrNew(member.name, heap);
-    auto *m = name
-                  ? MemberAdd(*member.record, name, *member.type, member.offset)
-                  : nullptr;
-    if (!m) {
-      Free(name);
-      return false;
-    }
-    if (member.count) {
-      auto *axis =
-          reinterpret_cast<CArrayDim *>(CAlloc(sizeof(CArrayDim), heap));
-      if (!axis)
-        return false;
-      axis->cnt = member.count;
-      axis->total_cnt = 1;
-      m->dim.next = axis;
-      m->dim.total_cnt = member.count;
-      m->size = member.count * member.type->size;
-    }
-  }
-  return true;
-}
-
 bool CmpGlblsInit(CHashTable *table)
 {
   auto *reg = CmpKernelClass(table, "CHashReg", sizeof(CHashReg));
@@ -402,10 +369,8 @@ bool CmpGlblsInit(CHashTable *table)
     return false;
   reg->base_class = op->base_class = FindType("CHash", table);
   ic->base_class = base;
-  // KernelA.HH declares U16 class CICType. Its fields and the whole
-  // 16-bit word are both assignable in OptLib.HC.
-  type->flags|=CF_INTERNAL_TYPE;
-  type->raw_type = RT_U16;
+  // PrsVar.HC keeps the declared class and forwards scalar operations to U16.
+  type->fwd_class=FindType("U16",table);
   auto *cls = FindType("CHashClass", table) + 1;
   auto *u8 = FindType("U8", table);
   auto *u16 = FindType("U16", table);
@@ -552,7 +517,7 @@ static bool CmpAOTData(CHashTable *table,CHashClass *file,CHashClass *undef,
     {"has_addr_prefix",ins,boolean,offsetof(CAsmIns,has_addr_prefix)},
     {"has_operand_prefix",ins,boolean,offsetof(CAsmIns,has_operand_prefix)},
     {"is_dft",ins,boolean,offsetof(CAsmIns,is_dft)},
-    {"pad",ins,u8,offsetof(CAsmIns,pad),2},
+    {"pad",ins,boolean,offsetof(CAsmIns,pad),2},
     {"num",arg,num,offsetof(CAsmArgABI,num)},
     {"seg",arg,i64,offsetof(CAsmArgABI,seg)},
     {"size",arg,i64,offsetof(CAsmArgABI,size)},
@@ -564,7 +529,7 @@ static bool CmpAOTData(CHashTable *table,CHashClass *file,CHashClass *undef,
     {"indirect",arg,boolean,offsetof(CAsmArgABI,indirect)},
     {"imm_or_off_present",arg,boolean,offsetof(CAsmArgABI,imm_or_off_present)},
     {"just_seg",arg,boolean,offsetof(CAsmArgABI,just_seg)},
-    {"pad",arg,u8,offsetof(CAsmArgABI,pad),5},
+    {"pad",arg,boolean,offsetof(CAsmArgABI,pad),5},
     {"next",ref,ref+1,offsetof(CAsmUnresolvedRef,next)},
     {"type",ref,i64,offsetof(CAsmUnresolvedRef,type)},
     {"line_num",ref,i64,offsetof(CAsmUnresolvedRef,line_num)},
@@ -637,7 +602,7 @@ bool CmpLexData(CHashTable *table, CHashClass *task)
   auto *htc=CmpKernelClass(table,"CLexHashTableContext",sizeof(CLexHashTableContext),false);
   if (!ps || !misc || !abs || !undef || !stream || !coc || !cc || !file || !htc)
     return false;
-  abs->raw_type=RT_I64;
+  abs->fwd_class=FindType("I64",table);
   if (!CmpAOTData(table,file,undef,abs))
     return false;
   auto *u16=FindType("U16",table);
@@ -758,7 +723,7 @@ bool CmpLexData(CHashTable *table, CHashClass *task)
     {"last_dont_popable",cc,boolean,offsetof(CCmpCtrl,last_dont_popable)},
     {"last_float_op_pos",cc,boolean,offsetof(CCmpCtrl,last_float_op_pos)},
     {"dont_push_float",cc,boolean,offsetof(CCmpCtrl,dont_push_float)},
-    {"pad",cc,u8,offsetof(CCmpCtrl,pad),4},
+    {"pad",cc,boolean,offsetof(CCmpCtrl,pad),4},
     {"coc",cc,coc,offsetof(CCmpCtrl,coc)},
     {"ps",cc,ps+1,offsetof(CCmpCtrl,ps)},
     {"aotc",cc,FindType("CAOTCtrl",table)+1,offsetof(CCmpCtrl,aotc)},
@@ -767,7 +732,10 @@ bool CmpLexData(CHashTable *table, CHashClass *task)
     {"next_cc",task,cc+1,offsetof(CTask,next_cc)},
     {"last_cc",task,cc+1,offsetof(CTask,last_cc)},
   };
-  return CmpFields(members);
+  if (!CmpFields(members))
+    return false;
+  CmpMemberOrder(*task);
+  return true;
 }
 
 // TempleOS Compiler/CInit.HC, internal_types_table (Terry A. Davis).
