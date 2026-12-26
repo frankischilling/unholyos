@@ -1,6 +1,7 @@
 DriveServicesProbe
 PathNamesProbe
 DirectoryServicesProbe
+DirectoryPathErrorProbe
 FileUtilitiesProbe
 FileReportsProbe
 LocalInitProbe

@@ -820,7 +820,7 @@ CDirEntry *FilesFindChecked(const char *mask,uint64_t flags,bool *bad_drive);
 char *DirCurChecked(const CTask *task,void *mem_task,uint64_t *error);
 uint64_t CdChecked(const char *name,uint8_t make_dirs,bool *bad_drive,uint64_t *error=nullptr);
 extern "C" uint64_t IsDirGuestCpp(const char *name);
-uint64_t IsDirChecked(const char *name,bool *bad_drive);
+uint64_t IsDirChecked(const char *name,bool *bad_drive,uint64_t *error=nullptr);
 uint64_t DirMkChecked(const char *filename,int64_t entry_cnt,uint64_t *error);
 CDirEntry *FsRawFilesFind(const char *mask,uint64_t flags,CDirEntry *parent,
                           uint64_t *dir_size,int64_t fs_type);

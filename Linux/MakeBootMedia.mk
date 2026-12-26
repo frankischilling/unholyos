@@ -5,18 +5,13 @@ $(BUILD)/Adam/DolDoc/DocPlain.o $(BUILD)/Adam/DolDoc/DocLink.o: $(BUILD)/%.o: %.
 endif
 
 NATIVE_CODE := $(ASM_SRC) $(CXX_SRC) $(COMPILER_ASM_SRC) $(COMPILER_CXX_SRC) $(HDD_BOOT_SOURCES)
-COMPILER_HEADERS := $(addprefix Compiler/,AdamSourceLinks.inc KernelSourceLinks.inc KernelBootRecords.inc KernelISORecords.inc KernelDefines.inc CompilerDefines.inc \
-	RuntimeBMP.inc RuntimeCompiler.inc RuntimeDataTypes.inc RuntimeDebugger.inc RuntimeDisk.inc RuntimeDocEdit.inc RuntimeDocFile.inc RuntimeDocFind.inc \
-	RuntimeDocNew.inc RuntimeForms.inc RuntimeHash.inc RuntimeJobs.inc RuntimeKeyboard.inc RuntimeMath.inc \
-	RuntimeMemory.inc RuntimeMouse.inc RuntimeMultiProc.inc RuntimePopUp.inc RuntimeProcessor.inc \
-	RuntimeScreen.inc RuntimeSound.inc RuntimeString.inc RuntimeUtils.inc RuntimeWindow.inc)
 # The DVD loader, EFI entry and separately loaded build tools have no
 # object in the kernel or compiler map. Keep their sources on both media.
 BOOT_TOOL_SOURCES := Adam/Opt/Boot/BootDVD.asm Adam/Opt/Boot/BootEFI.asm Adam/Opt/Boot/BootEFI.UCPP \
 	$(wildcard Compiler/Native/*.UCPP Compiler/Native/*.UHPP Compiler/Native/*.asm)
-NATIVE_MAP_SOURCES := $(sort $(NATIVE_CODE) $(BOOT_TOOL_SOURCES) $(COMPILER_HEADERS) \
-	$(wildcard Kernel/*.inc) Adam/DolDoc/DocExports.inc \
-	$(patsubst ./%,%,$(wildcard $(addsuffix *.UHPP,$(sort $(dir $(NATIVE_CODE)))))))
+NATIVE_DIRS := $(sort $(dir $(NATIVE_CODE) $(BOOT_TOOL_SOURCES)))
+NATIVE_MAP_SOURCES := $(sort $(NATIVE_CODE) $(BOOT_TOOL_SOURCES) \
+	$(patsubst ./%,%,$(wildcard $(addsuffix *.UHPP,$(NATIVE_DIRS)) $(addsuffix *.inc,$(NATIVE_DIRS)))))
 # Listing every source twice in the image command exceeds the shell's
 # argument limit on the probe DVD. Keep the same guest paths and order.
 NATIVE_MAP_LIST := $(BUILD)/Doc/Source/native.list

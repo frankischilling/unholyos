@@ -118,8 +118,8 @@ Free(reg_target);
   test.wait_text("Media links "+std::to_string(links.files.size())+" DONE",6000);
   std::cout<<"DocLinkChk checked "<<links.files.size()<<" DVD file links\n";
   test.upload(fs::absolute("Linux/Fixtures/DocNativeLinks.HC"),true,true,true);
-  test.wait_text("Native link rows 1F DONE",3000);
-  std::cout<<"Verified five native bodies, ABI adapters and live HolyC definitions\n";
+  test.wait_text("Native link rows FF DONE",3000);
+  std::cout<<"Verified native bodies, ABI adapters, live HolyC definitions and macro includes\n";
 }
 
 static void VerifyDocSearchLinks(CCharacterGraphicsTest &test,const fs::path &media)

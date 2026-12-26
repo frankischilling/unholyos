@@ -2,7 +2,7 @@
 
 #include "DolDoc.UHPP"
 
-enum class DocSource { Default, Cpp, UnholyCPP, Nasm };
+enum class DocSource { Default, Cpp, UnholyCPP, Nasm, Include };
 
 inline DocSource DocSourceMode(const char *name)
 {
@@ -11,16 +11,23 @@ inline DocSource DocSourceMode(const char *name)
     len-=2;
   if (len<4)
     return DocSource::Default;
-  const auto *ext=name+len-3;
-  if ((ext[1]|32)=='p' && (ext[2]|32)=='p') {
-    const auto kind=ext[0]|32;
-    if (len>=5 && ext[-2]=='.' && (ext[-1]|32)=='u' && (kind=='c' || kind=='h'))
-      return DocSource::UnholyCPP;
-    if (ext[-1]=='.' && (kind=='c' || kind=='h'))
-      return DocSource::Cpp;
-  }
-  if (ext[-1]=='.' && (ext[0]|32)=='a' && (ext[1]|32)=='s' && (ext[2]|32)=='m')
+  // Read the suffix once. Fold only the letters so a control byte
+  // before a three-letter extension cannot turn into a period.
+  auto word=[](const char *s) {
+    uint32_t value;
+    __builtin_memcpy(&value,s,sizeof(value));
+    return value;
+  };
+  auto ext=word(name+len-4)|0x20202000U;
+  if (ext==word(".asm"))
     return DocSource::Nasm;
+  if (ext==word(".inc"))
+    return DocSource::Include;
+  if (ext==word(".cpp") || ext==word(".hpp"))
+    return DocSource::Cpp;
+  ext|=32;
+  if (len>=5 && name[len-5]=='.' && (ext==word("ucpp") || ext==word("uhpp")))
+    return DocSource::UnholyCPP;
   return DocSource::Default;
 }
 

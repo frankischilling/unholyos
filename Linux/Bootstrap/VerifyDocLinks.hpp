@@ -5,6 +5,7 @@
 #include "DocLinkConstants.hpp"
 #include "RandomEntry.hpp"
 #include "VerifyKernelC.hpp"
+#include "VerifyNativeLinks.hpp"
 #include <charconv>
 #include <sstream>
 
@@ -117,6 +118,7 @@ static void VerifyDocLinks(const CFiles &dvd)
   };
 
   auto index=text("Doc/Source/Symbols.TXT");
+  VerifyNativeLinks(dvd,index);
   auto lookup=[&](const std::string &key) {
     return DocSymbolFind(index.data(),index.size(),key.c_str());
   };
@@ -367,8 +369,8 @@ static void VerifyDocLinks(const CFiles &dvd)
   Require(destination("CFG_HELP")=="Kernel/KCfg.HC,18",
           "CFG_HELP shares its value with CFG_OPTIONS_NUM but has its own source");
   for (const char *miss:{"","DocPrin","DocPrint_","SettingsPUSH","regs","~",
-                         "alignas","HOLYC_CPP","Char2ScanCodeH","MsSetCPp",".resume",
-                         "RAND_ENTRY","RandI16H","HEAP_QUERY","HeapLogActive","DocLinkBaseName",
+                         "alignas","HOLYC_CP","Char2ScanCodeH","MsSetCPp",".resume",
+                         "RAND_ENTRy","RandI16H","HEAP_QUER","HeapLogActive","DocLinkBaseName",
                          "CDC_WIDTH","MODULE_SIZE","HC_MAX_ENTRY_ARGS","HC_KERNEL_ARGS",
                          "HC_SHARED_RETURNS","MEMSET_U8_BYTES","VGA_RUN_BYTES","sample_bits"})
     Require(!lookup(miss),std::string("Spurious DolDoc match for ")+miss);

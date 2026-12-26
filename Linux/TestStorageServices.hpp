@@ -1,0 +1,62 @@
+#pragma once
+
+constexpr std::string_view link_check_exceptions[]{"BadLink"};
+constexpr std::string_view file_find_exceptions[]{"FUF"};
+constexpr std::string_view touch_exceptions[]{"ScanFlag"};
+constexpr CTextProbe tree_error_probe{
+    "tree-errors", "/TreeErrorProbe.HC", "", "Tree errors ", "DONE",
+    "Tree errors F DONE\n", {}, true};
+constexpr std::string_view entry_link_exceptions[]{"OutMem","OutMem"};
+constexpr std::string_view link_heap_exceptions[]{
+    "OutMem","OutMem","OutMem","OutMem","OutMem","OutMem",
+    "OutMem","OutMem","OutMem","OutMem","OutMem"};
+constexpr std::string_view directory_path_exceptions[]{
+    "StrPrint","StrPrint","StrPrint","StrPrint","StrPrint","StrPrint","StrPrint"};
+constexpr CTextProbe storage_services_probes[]{
+    {"directory-path-errors", "/DirectoryPathErrorProbe.HC", "", "Directory path errors ",
+     "DONE", "Directory path errors FF DONE\n", directory_path_exceptions, true},
+    {"drive-services", "/DriveServicesProbe.HC", "", "Drive services ",
+     "Drive services ", "Drive services 7FF\n", {}, true},
+    {"path-names", "/PathNamesProbe.HC", "", "Path names ",
+     "Path names ", "Path names 1FFF\n", {}, true},
+    {"directory-services", "/DirectoryServicesProbe.HC", "", "Directory services ",
+     "Directory services ", "Directory services FFF\n", {}, true},
+    {"file-utilities", "/FileUtilitiesProbe.HC", "", "File utilities ",
+     "File utilities done", "File utilities 1FF\nFile utilities done\n", {}, true},
+    {"file-reports", "/FileReportsProbe.HC", "", "File reports ",
+     "File reports done", "File reports 3FF 5 3 2\nFile reports done\n", {}, true},
+    {"archive-stream", "/ArchiveStreamProbe.HC", "", "Archive layout ",
+     "Archive stream done", "Archive layout 98456 16 152 65688 11 8\n"
+     "Archive stream 2 14418 574AC5CB 3FF\n"
+     "Archive stream 3 16158 2A90155A 3FF\n"
+     "Archive stream done\n", {}, true},
+    {"link-check", "/LinkChkProbe.HC", "", "Link check ", "Link check done",
+     "Link check 7F 3 0 0\nLink check done\n", link_check_exceptions, true},
+    {"link-heap","/LinkHeapProbe.HC","","Link heap ","DONE",
+     "Link heap FFF DONE\n",link_heap_exceptions,true},
+    {"entry-links","/DocEntryLinkProbe.HC","","Entry links ","DONE",
+     "Entry links 1FF DONE\n",entry_link_exceptions,true},
+    {"entry-locks","/DocEntryLockProbe.HC","","Entry locks ","DONE",
+     "Entry locks 7 DONE\n",entry_link_exceptions,true,nullptr,true},
+    {"ed-lite", "/EdLiteProbe.HC", "", "EdLite checks ", "EdLite checks ",
+     "EdLite checks 3F\n", {}, true},
+    {"to-doldoc", "/ToDolDocProbe.HC", "", "ToDolDoc checks ", "ToDolDoc checks ",
+     "ToDolDoc checks 3F\n", {}, true},
+    {"doc-conversion-aot", "/DocConversionAOTProbe.HC", "", "Doc conversion compile ",
+     "Doc conversion load ",
+     "Doc conversion compile 0\nDTX done FF\nDoc conversion load 1\n",
+     {}, true, nullptr, true},
+    {"ode", "/ODEProbe.HC", "", "ODE checks ", "ODE checks ",
+     "ODE checks 1FFF\n", {}, true},
+    {"file-find", "/FindProbe.HC", "", "File find checks ", "File find checks ",
+     "File find checks 7F\n", file_find_exceptions, true},
+    {"doc-utils", "/DocUtilsProbe.HC", "", "Doc utilities ", "Doc utilities ",
+     "Doc utilities 7F\n", {}, true},
+    {"str-utils", "/StrUtilsProbe.HC", "", "String utilities ", "String utilities ",
+     "String utilities 7F\n", {}, true},
+    {"touch", "/TouchProbe.HC", "", "B:/TouchProbe/A.TXT", "DONE",
+     "B:/TouchProbe/A.TXT                              +R+H+C\nTouch checks FF DONE\n", touch_exceptions, true},
+    {"scale-indent-allocation", "/ScaleIndentAllocationProbe.HC", "",
+     "ScaleIndent allocation ", "ScaleIndent allocation ",
+     "ScaleIndent allocation 1\n", {}, true, nullptr, true},
+    tree_error_probe};

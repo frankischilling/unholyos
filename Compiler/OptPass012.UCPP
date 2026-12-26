@@ -953,8 +953,11 @@ static void OptStrength(CIntermediateCode &node,const CIntermediateCode *code)
     case IC_MUL:
     case IC_DIV:
       if (n && !(n&(n-1))) {
-        if (node.code==IC_DIV && n==1) {
-          node.type=left.type;
+        if (n==1) {
+          // OptPass012.HC keeps the value for multiplication or division by one.
+          node.code=IC_HOLYC_TYPECAST;
+          node.type=code[node.left].type;
+          node.right=NO_IC;
         } else {
           node.code=node.code==IC_MUL?IC_SHL_CONST:IC_SHR_CONST;
           node.data=__builtin_ctzll(n);

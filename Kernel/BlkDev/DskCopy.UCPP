@@ -111,7 +111,7 @@ int64_t DelChecked(const char *mask,uint8_t make_mask,uint8_t del_dir,
 {
   bool bad_drive=false;
   if (error) *error=0;
-  auto *dirc=DirContextNewChecked(mask,make_mask,false,false,error?&bad_drive:nullptr);
+  auto *dirc=DirContextNewChecked(mask,make_mask,false,false,error?&bad_drive:nullptr,error);
   if (!dirc) {
     if (bad_drive) *error=0x767244; // Drv
     return 0;

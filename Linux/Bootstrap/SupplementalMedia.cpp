@@ -162,6 +162,23 @@ static void Verify(const CFiles &files,int argc,char **argv)
   std::cout<<"Verified "<<files.size()<<" supplemental files\n";
 }
 
+static void VerifyOriginals(const fs::path &directory,int argc,char **argv)
+{
+  Require(!directory.empty(),"Set UNHOLYOS_SUPPLEMENTAL_MEDIA to the original disc directory");
+  CFiles files;
+  for (unsigned disc=1;disc<=3;disc++) {
+    const auto prefix="Sup"+std::to_string(disc);
+    const auto image=FileRead(directory/("TOS_Supplemental"+std::to_string(disc)+".ISO.C"));
+    const auto original=ReadRedSea(image,CTree::SupplementalDisc);
+    Require(!original.empty(),"Empty supplemental disc "+std::to_string(disc));
+    for (const auto &[name,data]:original) {
+      Require(name.starts_with(prefix),"Wrong supplemental disc for "+name);
+      AddFile(files,name,data);
+    }
+  }
+  Verify(files,argc,argv);
+}
+
 static const Bytes &FindFile(const CFiles &files,const std::string &name)
 {
   const auto it=files.find(name);
@@ -317,6 +334,7 @@ int main(int argc,char **argv)
 {
   try {
     Require(argc>=4,"Usage: SupplementalMedia extract ISO destination\n"
+                     "       SupplementalMedia verify-originals directory --file-at path source ...\n"
                      "       SupplementalMedia verify-iso ISO --file-at path source ...\n"
                      "       SupplementalMedia verify-fat disk partition --file-at path source ...\n"
                      "       SupplementalMedia verify-probes ISO probe-ISO fixture ...\n"
@@ -324,6 +342,10 @@ int main(int argc,char **argv)
                      "       SupplementalMedia verify-copy ISO disk\n"
                      "       SupplementalMedia verify-install ISO disk");
     const std::string_view mode=argv[1];
+    if (mode=="verify-originals") {
+      VerifyOriginals(argv[2],argc-3,argv+3);
+      return 0;
+    }
     const auto image=FileRead(argv[2]);
     if (mode=="extract" && argc==4)
       Extract(ReadRedSea(image,CTree::SupplementalDisc),argv[3]);
