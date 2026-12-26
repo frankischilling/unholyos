@@ -892,6 +892,10 @@ return the address of the matching link in RDX. On a miss they leave
 the remaining instance count in RCX for the next table. Assembly callers
 test ZF after a search. The C++ adapters preserve the System V RBX
 register, and the C++ `HashFind` entry accepts a null table during startup.
+`SYS_HASH_SINGLE_TABLE_FIND` saves RSI, RDI and R8 once per nonempty
+bucket. It skips different initial bytes before using the reference
+`LODSB` loop. The loop still compares through the terminating zero and
+only the requested instance gains a use count.
 The bootstrap headers expose `HashAddAfter`, `HashBucketFind` and
 `HashStr` with their `Kernel/KernelC.HH` signatures.
 
@@ -10801,9 +10805,18 @@ The bootstrap namespace also supplies the `KernelA.HH` control character
 definitions when an inherited task compiles `Doc/EdPullDown.DD`.
 `HomeSys.UCPP` queues `Once` and calls `ACInit("/*;!*/Bible.TXT*")` even
 on small boot images without `Doc/StandBy.DD.Z`. Only the idle pane
-needs that page. The scanner computes the cache slot as it reads each
-word. It compares the complete spelling
-on a cache hit and uses `HashFind` on a miss.
+needs that page. The scanner computes a temporary index as it reads
+each word. It compares the complete spelling on a hit and increments
+both `use_cnt` and `hits`. On a fresh, empty table, a miss means the
+word is new. Scans over existing words or chained tables still consult
+`HashFind` on a miss. The index grows at three quarters full. The
+scanner frees it after traversal or if an allocation fails. All entries
+stay in the original 2,048 buckets in `HashAdd` order.
+
+`Linux/Fixtures/ACLargeScan.HC` scans 65,537 distinct words twice.
+Each pass checks a digest of the buckets, spelling, insertion order
+and both counters against Terry A. Davis's `ACMainFileLstTraverse`.
+The second pass keeps the first table and updates its entries.
 
 `ACSingleFileAdd` tests the writable `char_bmp_alpha_numeric` table first.
 If the caller sets the `CH_CURSOR` bit, the marker belongs to the word.

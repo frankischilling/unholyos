@@ -698,6 +698,11 @@ Linux/make_tosz
   [expected results](Boot.md#holyc-operands-and-number-scanning).
   These checks leave the separate indexed emitter outside their scope.
 
+[ACLargeScan.HC](../Linux/Fixtures/ACLargeScan.HC) checks fresh and
+populated tables on a RAM drive. The two passes produce
+`A6A3667174FB61B4` and `EEB10E464D4F8F5C` on TempleOS. Run
+`make test-dictionary-marker` for the same comparisons on UnholyOS.
+
 [ACWordProbe.cpp](../Linux/Fixtures/ACWordProbe.cpp) compares the native
 `ACDWordPtAt` result pointer with a byte-at-a-time translation of
 Terry A. Davis's `Adam/AutoComplete/ACFill.HC`. It queries all 95,293

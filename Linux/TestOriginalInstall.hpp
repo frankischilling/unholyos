@@ -110,16 +110,19 @@ static int TestOriginalInstall(const char *qemu,const fs::path &iso,const fs::pa
     WaitOriginalInstall(vm,screen,"Install onto hard drive (y or n)?",90s);
     OriginalInstallClick(vm,-220);
     vm.Hmp("sendkey y 150");
-    WaitOriginalInstall(vm,screen,"machine? (y or n)?",30s);
+    // OSInstall.HC turns off AutoComplete. The original HomeSys.HC
+    // can still be indexing the source archive and supplemental drives.
+    vm.ResetDeadline(180s);
+    WaitOriginalInstall(vm,screen,"machine? (y or n)?",120s);
     vm.Hmp("sendkey y 150");
     WaitOriginalInstall(vm,screen,"It's normal for this to freeze",30s);
     const auto start = Clock::now();
     vm.Hmp("sendkey spc 150");
     // VMInstallWiz runs CopyTree and BootHDIns once per partition.
     // The first terminal closes before the reboot prompt appears.
-    vm.ResetDeadline(300s);
+    vm.ResetDeadline(420s);
     while (!OriginalPartitionLoader(disk, MasterBootSector(disk), 0)) {
-      if (Clock::now() - start >= 260s) {
+      if (Clock::now() - start >= 360s) {
         vm.Command(R"({"execute":"screendump","arguments":{"filename":")" +
                    screen.string() + R"("}})");
         throw std::runtime_error("Timed out installing the C partition loader");
@@ -127,8 +130,8 @@ static int TestOriginalInstall(const char *qemu,const fs::path &iso,const fs::pa
       std::this_thread::sleep_for(1s);
     }
     const auto first = Clock::now();
-    vm.ResetDeadline(300s);
-    WaitOriginalInstall(vm, screen, "Reboot Now (y or n)?", 260s, 1s);
+    vm.ResetDeadline(420s);
+    WaitOriginalInstall(vm, screen, "Reboot Now (y or n)?", 360s, 1s);
     const auto end = Clock::now();
     std::cout << "VMInstallWiz reached the first loader in "
               << std::chrono::duration<double>(first - start).count()
