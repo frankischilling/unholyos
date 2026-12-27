@@ -1,4 +1,5 @@
 DeviceSetupProbe
+AtaPartitionLimits
 AtaWriteRejectProbe
 AtaRecoveryProbe
 AtaRawBlocksProbe
