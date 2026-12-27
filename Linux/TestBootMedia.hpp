@@ -782,9 +782,9 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "DocUndoRestore", "DocUndoDel", "EdFindReplace", "EdGoToLine", "EdUndoFilter",
       "PopUpReplaceSkipAllCancelCpp", "StrPrintBuf",
       "DocEntryNewTag", "DocRemSoftNewLines", "DocPutKeyCpp", "CallHolyC3", "Yield"};
-  constexpr std::string_view iso_writer_imports[]{
+  constexpr std::string_view iso_imports[]{
       "Date2Struct", "DvdFileExtent", "DvdPrepareStage1", "DefineCpp", "DirTreeDel2Cpp", "FOpenCpp", "FSizeCpp",
-      "StrICmpCpp"};
+      "StrICmpCpp", "ATAPIReadBlks2", "FOpenChecked", "FOpenNew", "FCloseOwned"};
   constexpr std::string_view doc_conversion_imports[]{
       "DocBinFindTag", "DocBinPtrRstCpp",
       "DirTreeDelCpp", "FileUtilityFlags", "DocReadCpp", "DocReadAtCpp", "DocWriteChecked",
@@ -800,7 +800,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
   constexpr std::string_view gr_init_imports[]{
       "GrSetUpTablesHolyC","WinZBufFillCpp","GrInit2HolyC","GrPaletteInit"};
   Check(native_imports == 157 + std::size(home_imports) + std::size(doc_output_imports) +
-            std::size(iso_writer_imports) + std::size(doc_conversion_imports) +
+            std::size(iso_imports) + std::size(doc_conversion_imports) +
             std::size(win_registry_imports) + std::size(ode_imports) + std::size(ac_imports) +
             std::size(utility_imports) + std::size(float_imports) + std::size(gr_init_imports) &&
             std::ranges::all_of(utility_imports, [&](auto name) {
@@ -834,7 +834,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
             }) &&
             import_names.contains("FilesFind") &&
             import_names.contains("__unholyos_sysv.RethrowHolyC") &&
-            std::ranges::all_of(iso_writer_imports, [&](auto name) {
+            std::ranges::all_of(iso_imports, [&](auto name) {
               return import_names.contains("__unholyos_sysv." + std::string(name));
             }) &&
             std::ranges::all_of(doc_conversion_imports, [&](auto name) {

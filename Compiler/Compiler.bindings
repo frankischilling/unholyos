@@ -812,6 +812,9 @@ import native _Z16DvdPrepareStage1PhRK10CDvdExtent __unholyos_sysv.DvdPrepareSta
 import native DefineCpp __unholyos_sysv.DefineCpp
 import native DirTreeDel2Cpp __unholyos_sysv.DirTreeDel2Cpp
 import native FOpenCpp __unholyos_sysv.FOpenCpp
+import native _Z12FOpenCheckedPKcS0_lbRmb __unholyos_sysv.FOpenChecked
+import native FOpenNew __unholyos_sysv.FOpenNew
+import native _Z11FCloseOwnedP5CFile __unholyos_sysv.FCloseOwned
 import native FSizeCpp __unholyos_sysv.FSizeCpp
 import native DirTreeDelCpp __unholyos_sysv.DirTreeDelCpp
 import native _Z16FileUtilityFlagsPKcS0_ __unholyos_sysv.FileUtilityFlags
@@ -863,6 +866,7 @@ import native _Z5XTalkP5CTaskPKclPKm __unholyos_sysv.XTalk
 import native AdamErrCpp __unholyos_sysv.AdamErrCpp
 import native ATAPIDiscPacketCpp __unholyos_sysv.ATAPIDiscPacketCpp
 import native _Z14ATAPIReadBytesR7CBlkDevPhmm __unholyos_sysv.ATAPIReadBytes
+import native _Z14ATAPIReadBlks2R7CBlkDevPhjjb __unholyos_sysv.ATAPIReadBlks2
 import native _Z16BlkDevLockTargetP7CBlkDev __unholyos_sysv.BlkDevLockTarget
 import native _Z15BlkDevLockOwnerP7CBlkDev __unholyos_sysv.BlkDevLockOwner
 import native _Z17BlkDevUnlockOwnerP7CBlkDevb __unholyos_sysv.BlkDevUnlockOwner

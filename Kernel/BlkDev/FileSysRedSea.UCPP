@@ -1393,7 +1393,7 @@ extern "C" int64_t RedSeaFilesDelCpp(CDrv *dv,const char *cur_dir,const char *ma
   if (!dv || dv->fs_type!=FSt_REDSEA || !cur_dir || !mask)
     return 0;
   uint64_t error=0;
-  auto res=RedSeaFilesDel(*dv,cur_dir,mask,flags,del_dir,print_msg,&error);
+  auto res=FilesDelChecked(*dv,cur_dir,mask,flags,del_dir,print_msg,&error);
   if (error) RaiseHolyC(error);
   return res;
 }

@@ -22,12 +22,16 @@ constexpr CTextProbe fat_cluster_protect_probes[]{
     {"fat32-dir-write", "/Fat32DirWriteProbe.HC", "", "FAT32 directory write ",
      "DONE", "FAT32 directory write 7 DONE\n", fat_dir_write_exceptions, true}};
 constexpr std::string_view iso_init_exceptions[]{"Drv","Drv"};
+constexpr std::string_view dvd_transfer_exceptions[]{
+    "Drv","BlkDev","Drv","Drv","Drv","BlkDev","Drv"};
 constexpr CTextProbe drive_init_probes[]{
     {"drive-init", "/DriveInitProbe.HC", "", "Drive init ", "DONE", "Drive init F F DONE\n", {}, true},
     {"ata-sectors", "/AtaSectorState.HC", "", "ATA sectors ", "DONE", "ATA sectors FFFF DONE\n", {}, true},
     {"iso-init", "/ISOInitProbe.HC", "", "ISO init ", "DONE", "ISO init 3F DONE\n", iso_init_exceptions, true},
     {"format-entry", "/FormatEntryProbe.HC", "", "Format entry ", "DONE", "Format entry F DONE\n", {}, true},
     {"dvd-reader", "/DVDReaderProbe.HC", "", "DVD reader ", "DONE", "DVD reader F F 3 DONE\n", {}, true},
+    {"dvd-transfers","/DVDTransferErrors.HC","","DVD transfers ","DONE",
+     "DVD transfers 3FFFF 1FFF DONE\n",dvd_transfer_exceptions,true},
     {"drive-table", "/DriveTableProbe.HC", "", "Drive table ", "DONE", "Drive table 1F DONE\n", {}, true}};
 
 constexpr std::string_view fat_retry_exceptions[]{"Drv","Drv","Drv","Drv","Drv","Drv","Drv"};

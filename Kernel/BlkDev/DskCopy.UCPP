@@ -108,6 +108,25 @@ extern "C" uint64_t CopySingleCpp(const char *f1,const char *f2)
   return res;
 }
 
+int64_t FilesDelChecked(CDrv &dv,const char *dir,const char *mask,uint64_t flags,
+                        bool del_dir,bool print_msg,uint64_t *error)
+{
+  if (dv.fs_type!=FSt_REDSEA && dv.fs_type!=FSt_FAT32) {
+    PrintErrCpp("File System Not Supported\n",0,nullptr,nullptr);
+    return 0;
+  }
+  // Both FilesDel routines release a caller's drive lock, even on a miss.
+  // Native image rollback keeps its private lock until the image is restored.
+  bool unlock_break=error && BreakLockCpp(nullptr);
+  if (error) DrvLockCpp(&dv);
+  auto res=dv.fs_type==FSt_REDSEA?
+    RedSeaFilesDel(dv,dir,mask,flags,del_dir,print_msg,error):
+    FAT32FilesDel(dv,dir,mask,flags,del_dir,print_msg,error);
+  if (error) DrvUnlockCpp(&dv,false);
+  if (unlock_break) BreakUnlockCpp(nullptr);
+  return res;
+}
+
 int64_t DelChecked(const char *mask,uint8_t make_mask,uint8_t del_dir,
                    uint8_t print_msg,uint64_t *error)
 {
@@ -118,19 +137,8 @@ int64_t DelChecked(const char *mask,uint8_t make_mask,uint8_t del_dir,
     if (bad_drive) *error=0x767244; // Drv
     return 0;
   }
-  auto &dv=*dirc->dv;
-  auto *dir=CurrentTask()->cur_dir;
-  int64_t res=0;
-  switch (dv.fs_type) {
-    case FSt_REDSEA:
-      res=RedSeaFilesDel(dv,dir,dirc->mask,0,del_dir,print_msg,error);
-      break;
-    case FSt_FAT32:
-      res=FAT32FilesDel(dv,dir,dirc->mask,0,del_dir,print_msg,error);
-      break;
-    default:
-      PrintErrCpp("File System Not Supported\n",0,nullptr,nullptr);
-  }
+  auto res=FilesDelChecked(*dirc->dv,CurrentTask()->cur_dir,dirc->mask,0,
+                           del_dir,print_msg,error);
   // A failed directory write exits Del before it restores the caller.
   DirContextDelCpp(dirc,!error || !*error);
   return res;

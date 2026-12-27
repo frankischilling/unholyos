@@ -810,6 +810,7 @@ uint64_t RedSeaFileWrite(CDrv &dv, const char *path, const uint8_t *data,
 bool RedSeaStreamPrepare(CDrv &dv, const char *path, CDirEntry &de, int64_t cnt,
                          bool dvd_align=false);
 bool RedSeaStreamCommit(CDrv &dv, const char *path, CDirEntry &de, bool new_file);
+extern "C" bool FOpenNew(CFile &f,bool update,int64_t cnt,uint64_t &error);
 CFile *FOpenChecked(const char *filename,const char *flags,int64_t cnt,
                     bool dvd_align,uint64_t &error,bool guest=false);
 CFile *FOpenImageRead(const char *absolute,CDrv *backing,bool &not_contiguous);
@@ -858,6 +859,8 @@ CDirContext *DirContextNewChecked(const char *name, uint8_t make_mask,
 extern "C" uint64_t CFileNameToCpp(char *dst,const char *src);
 bool IsDotExt(const char *name, char ext);
 bool CopySingleChecked(const char *f1,const char *f2,bool dvd_align,uint64_t &error);
+int64_t FilesDelChecked(CDrv &dv,const char *dir,const char *mask,uint64_t flags,
+                        bool del_dir,bool print_msg,uint64_t *error);
 int64_t DelChecked(const char *mask,uint8_t make_mask,uint8_t del_dir,
                    uint8_t print_msg,uint64_t *error);
 extern "C" int64_t DelGuestCpp(const char *mask,uint8_t make_mask,

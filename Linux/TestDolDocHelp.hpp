@@ -1569,7 +1569,13 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test,bool hard_drive=false)
       verify_source("MN:"+prefix+std::to_string(argc),"Kernel/KernelA.inc");
   verify_source("MN:FMFilesFind","Adam/ABlkDev/FileMgr.asm");
   verify_source("MN:SpriteGrLine3","Adam/Gr/SpriteMain.asm");
-  verify_source("MN:DVDImageYield","Kernel/BlkDev/DskCDDVDImage.asm");
+  for (const char *name:{"DVDImageReadHC","DVDImageWriteHC","DVDImageYield"})
+    verify_source(std::string("MN:")+name,"Kernel/BlkDev/DskCDDVDImage.asm");
+  for (const char *name:{"DVDImageReadSize","DVDImageReadCpp","DVDImageWriteCpp"})
+    verify_source(std::string("MN:")+name,"Kernel/BlkDev/DskCDDVDImage.UCPP");
+  verify_source("MN:FilesDelChecked","Kernel/BlkDev/DskCopy.UCPP");
+  verify_source("MN:FOpenNew","Kernel/BlkDev/DskCFile.UCPP");
+  verify_source("MN:FOpenChecked","Kernel/BlkDev/DskCFile.UCPP");
   verify_source("MN:_Z11AsmHashLoadv","Kernel/KExts.asm");
   verify_source("MN:MemberMetaDataCpp","Compiler/LexLib.UCPP");
   verify_source("MN:ClusReadCpp","Kernel/BlkDev/DskClus.UCPP");

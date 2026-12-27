@@ -422,7 +422,7 @@ static CBlkDev *FImagePrefixDevice(const CFile &f)
 
 // DskCFile.HC deletes a replacement before entering its directory. A
 // failed allocation leaves that directory current and the old file gone.
-static bool FOpenNew(CFile &f,bool update,int64_t cnt,uint64_t &error)
+extern "C" bool FOpenNew(CFile &f,bool update,int64_t cnt,uint64_t &error)
 {
   auto &dv=*f.dv;
   size_t prefix;
@@ -460,6 +460,7 @@ static bool FOpenNew(CFile &f,bool update,int64_t cnt,uint64_t &error)
       if (!error) {
         f.de.clus=first;
         f.de.size=cnt*BLK_SIZE;
+        f.max_blk=cnt-1;
         error=DirNewChecked(dirc->dv,dir,&f.de,true);
         f.flags&=~FF_NEW_FILE;
       }

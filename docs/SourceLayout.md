@@ -6074,7 +6074,12 @@ preservation of the caller's lock, and zero-block operations.
 `RedSeaFilesDel` or `FAT32FilesDel`. Both match the mask and print the
 requested deletion message before attempting the directory write. A
 protected drive with no match returns zero. On the first matching entry,
-the HolyC call raises `BlkDev` after releasing the locks it acquired.
+the HolyC call raises `BlkDev` after releasing the drive. The delete
+routines in `FileSysRedSea.HC` and `FileSysFAT.HC` call `DrvUnlock`
+even if the caller already held the lock and even if no file matched.
+`FilesDelChecked` does the same for HolyC calls and keeps any outer
+`BreakLock`. This affects `FOpen(name,"w")`, which calls `Del` before
+creating the file. Opening an existing file with `"w+"` skips that step.
 `RedSeaFilesDel` in `FileSysRedSea.UCPP` marks matching directory
 entries deleted and releases their contiguous extents in the allocation
 bitmap. It excludes dot names, counts files only, and deletes directories
@@ -8384,6 +8389,22 @@ rounded copy fits in the physical disc. `DVDImageWrite` uses two buffers and a
 producer task. It checks the source controller, writes from LBA 0, and
 closes the tracks and disc with the reference's CD and DVD packet sequences.
 `Adam/ABlkDev/FileMgr.UCPP::FMBurnISO` calls this writer.
+
+Both commands look up the drive before opening the image and check the
+ATAPI device type after the open. A missing input file ends a write.
+An unassigned input drive raises `Drv`. A read from a RAM drive can
+delete a previous output file before raising `BlkDev`. The HolyC entry
+raises the error after releasing the buffers and file handle. TempleOS
+can leave those allocations behind on an exception.
+
+Each read attempt takes the controller lock through `ATAPIReadBlks2`.
+FAT32 allocates the file as the copy progresses. For a nonempty RedSea
+copy, UnholyOS reserves the contiguous extent before the first write.
+The original `FOpen` call supplies no block count, which can leave
+`FBlkWrite` with cluster zero. `DVDTransferErrors.HC` compares a
+65-block request with a direct read of all 17 optical sectors, then
+checks drive ownership and the contents of the FAT32 file. The VMware
+comparison also checks both callers in the exception log.
 
 The HolyC entry for `DskCDDVD.HC::DVDImageWriteTask` lives in
 `Kernel/BlkDev/DskCDDVDImage.asm`. It accepts the original 56-byte
