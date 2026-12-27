@@ -214,7 +214,7 @@ static bool SizeExpression(CKCfgInput &in,CSizeSource &expr,CSizeSource &source)
       source.Text(");}\n");
 }
 
-struct CSizeRecord
+struct CBootRecord
 {
   const uint8_t *raw,*offsets;
   const char *name;
@@ -226,25 +226,25 @@ struct CSizeRecord
 // Kernel/KLoad.HC::LoadOneImport groups unnamed references with the
 // preceding symbol. Resolve these calls against the DVD's kernel, which
 // can have different addresses from the kernel running this compiler.
-static bool SizeImport(const uint8_t *kernel,const char *name,uint64_t &value)
+static bool BootImport(const uint8_t *kernel,const char *name,uint64_t &value)
 {
   CBinFile file;
   MemCpy(&file,kernel,sizeof(file));
   const auto n=StrLen(name);
   bool found=false;
-  return LoadPatchRecords<CSizeRecord>(kernel,file,[&](const CSizeRecord &r) {
+  return LoadPatchRecords<CBootRecord>(kernel,file,[&](const CBootRecord &r) {
     if (IsExport(r.type) && SizeName(name,r.name,n)) {
-      if (found || (r.type&1) || r.value>=file.patch_table_offset-BIN_HEADER_SIZE)
+      if (found || (!(r.type&1) && r.value>=file.patch_table_offset-BIN_HEADER_SIZE))
         return false;
-      value=file.org+r.value;
+      value=(r.type&1)?r.value:file.org+r.value;
       found=true;
     }
     return true;
   }) && found;
 }
 
-static size_t SizeCode(const CBinFile &file,const uint8_t *kernel,char *dst,size_t capacity,
-                       uint32_t addr)
+static size_t BootCode(const CBinFile &file,const uint8_t *kernel,char *dst,size_t capacity,
+                       uint32_t addr,const char *name)
 {
   if (file.bin_signature!=BIN_SIGNATURE_VAL || file.patch_table_offset<=BIN_HEADER_SIZE ||
       file.patch_table_offset>=file.file_size || file.module_align_bits>4)
@@ -254,9 +254,9 @@ static size_t SizeCode(const CBinFile &file,const uint8_t *kernel,char *dst,size
   MemCpy(dst,&file+1,size);
   uint64_t target=0;
   bool entry=false;
-  auto fixup=[&](const CSizeRecord &r) {
+  auto fixup=[&](const CBootRecord &r) {
     if (IsExport(r.type)) {
-      if (entry || (r.type&1) || r.value || !SizeName("KCfgSize",r.name,8)) return false;
+      if (entry || (r.type&1) || r.value || !SizeName(name,r.name,StrLen(name))) return false;
       entry=true;
       return true;
     }
@@ -269,15 +269,15 @@ static size_t SizeCode(const CBinFile &file,const uint8_t *kernel,char *dst,size
       }
       return true;
     }
-    if (r.type!=IET_REL_I32 && r.type!=IET_IMM_I64) return false;
-    if (*r.name && !SizeImport(kernel,r.name,target)) return false;
+    if (!IsImport(r.type)) return false;
+    if (*r.name && !BootImport(kernel,r.name,target)) return false;
     const auto width=ImportWidth(r.type);
     auto field=target;
-    if (r.type==IET_REL_I32) field-=addr+r.value+width;
+    if (!(r.type&1)) field-=addr+r.value+width;
     MemCpy(dst+r.value,&field,width);
     return true;
   };
-  return LoadPatchRecords<CSizeRecord>(reinterpret_cast<const uint8_t *>(&file),file,fixup) &&
+  return LoadPatchRecords<CBootRecord>(reinterpret_cast<const uint8_t *>(&file),file,fixup) &&
          entry?size:0;
 }
 
@@ -291,14 +291,46 @@ static size_t KernelImageSize(const CKCfgLookup &lookup,const char *&p,char *dst
   auto *file=SizeExpression(in,buf[0],buf[1])?KernelImageCompile(buf[1].data):nullptr;
   KernelImageFree(buf);
   if (!file) return 0;
-  const auto size=SizeCode(*file,lookup.kernel,dst,capacity,addr);
+  const auto size=BootCode(*file,lookup.kernel,dst,capacity,addr,"KCfgSize");
   KernelImageFree(file);
   p=in.p;
   return size;
 }
+
+// DskAddDev.HC inserts the document after the drive table loop. Give it
+// the same locals. KExts supplies kernel-only declarations such as
+// BIOSTotalMem, and GetBaseUnit is local to DskAddDev.HC.
+static size_t KernelImageMount(const CKCfgLookup &lookup,const char *doc,char *dst,
+                               size_t capacity,uint32_t addr)
+{
+  static constexpr char start[]=
+      "#include \"::/Kernel/KernelA.HH\"\n"
+      "#include \"::/Compiler/CompilerA.HH\"\n"
+      "#exe {Option(OPTf_EXTERNS_TO_IMPORTS,ON);};\n"
+      "#include \"::/Kernel/KernelB.HH\"\n"
+      "#include \"::/Kernel/KernelC.HH\"\n"
+      "#include \"::/Kernel/KExts.HC\"\n"
+      "#exe {Option(OPTf_EXTERNS_TO_IMPORTS,OFF);Option(OPTf_WARN_PAREN,OFF);};\n"
+      "import Bool GetBaseUnit(CBlkDev *bd);\n"
+      "public U0 KCfgMount(){CBlkDev *bd;I64 i=DRVS_NUM;\n";
+  static constexpr char end[]="\n}\n#exe {Option(OPTf_WARN_PAREN,ON);};\n";
+  const auto len=StrLen(doc);
+  auto *text=KernelImageAlloc(sizeof(start)-1+len+sizeof(end),CurrentTask()->data_heap);
+  if (!text) return 0;
+  MemCpy(text,start,sizeof(start)-1);
+  MemCpy(text+sizeof(start)-1,doc,len);
+  MemCpy(text+sizeof(start)-1+len,end,sizeof(end));
+  auto *file=KernelImageCompile(reinterpret_cast<const char *>(text));
+  KernelImageFree(text);
+  if (!file) return 0;
+  const auto size=BootCode(*file,lookup.kernel,dst,capacity,addr,"KCfgMount");
+  KernelImageFree(file);
+  return size;
+}
 }
 
-static const CKCfgLookup kernel_cfg_lookup{KernelImageLayout,KernelImageDefine,KernelImageSize};
+static const CKCfgLookup kernel_cfg_lookup{KernelImageLayout,KernelImageDefine,KernelImageSize,
+                                           nullptr,0,KernelImageMount};
 
 static int64_t KernelImageDistro(uint8_t *&image,size_t &size,const CKCfg &cfg,
                                   const char *mount,void *heap)

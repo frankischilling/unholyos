@@ -243,6 +243,55 @@ static void VerifyBootCode(const Bytes &image,size_t cfg,size_t boot,CKCfg c,std
   std::cout<<"Verified HolyC boot slots, alignment, results and old loader rejection\n";
 }
 
+static void VerifyMountDoc(const Bytes &image,size_t cfg,size_t boot,CKCfg c,std::string mount)
+{
+  Check(ReadLE(image,cfg-16,4)==KCFG_MOUNT_CAP,"Missing mount document capability");
+  static unsigned calls;
+  calls=0;
+  CKCfgLookup lookup{};
+  lookup.mount=[](const CKCfgLookup &target,const char *doc,char *dst,size_t left,
+                  uint32_t addr)->size_t {
+    calls++;
+    Check(target.kernel && !(addr&15) && addr+left==target.names_addr+KCFG_NAME_BYTES,
+          "Incorrect mount function address or capacity");
+    if (!std::strcmp(doc,"bad")) return 0;
+    if (!std::strcmp(doc,"huge")) return left+1;
+    Check(!std::strncmp(doc,"bd=",3) && std::strstr(doc,"if (i)"),
+          "Compiled only the suffix of a mount document");
+    std::memcpy(dst,&addr,4);
+    return 4;
+  };
+  c.dsk_cache_size_exp="Scale2Mem(0,1024)+512";
+  auto pack=[&](Bytes &b,const char *text) {
+    return NativeKernelConfigure(b.data(),b.size(),c,text,&lookup);
+  };
+  auto copy=image;
+  Check(pack(copy,mount.c_str()) && !calls,"Compiled a plain Mount2 document");
+  const auto before=Record<CKCfgBoot>(copy,boot);
+  mount+="if (i) bd->unit=0;";
+  for (auto offset:{16,12,8}) {
+    auto old=image;
+    Store(old,cfg-offset,uint32_t{0});
+    const auto original=old;
+    Check(!pack(old,mount.c_str()) && old==original && !calls,"Compiled for an old loader");
+  }
+  const auto saved=copy;
+  Check(!pack(copy,"bad") && copy==saved && !pack(copy,"huge") && copy==saved &&
+        calls==2,"A rejected mount document changed the kernel");
+  Check(pack(copy,mount.c_str()) && calls==3,"Mount document missing");
+  auto b=Record<CKCfgBoot>(copy,boot);
+  const auto &s=b.devices[0].blocks;
+  const auto *p=KCfgBootCode(s,b.names);
+  Check(b.devices[0].let==KCFG_MOUNT_DOC && !b.devices[1].let && p && s.max==4 &&
+        ReadLE(copy,boot+offsetof(CKCfgBoot,names)+s.limit,4)==
+            BOOT_RAM_BASE+boot+offsetof(CKCfgBoot,names)+s.limit &&
+        b.cache.min==KCFG_EXPR_SIZE && b.cache.limit+b.cache.max<s.limit &&
+        !std::memcmp(&b.cache,&before.cache,sizeof(b.cache)) &&
+        !std::memcmp(&b.names,&before.names,b.cache.limit+b.cache.max+1),
+        "Old devices survived or the mount document overwrote the cache program");
+  std::cout<<"Verified complete mount documents, cache offsets and rejected replacements\n";
+}
+
 // Supply definitions without a guest dictionary. The live class and
 // symbol callbacks are exercised by KCfgLayoutPack.HC in the guest.
 static const char *BootDefine(const char *name)
@@ -329,6 +378,7 @@ static void VerifyConfig(const Bytes &image)
   const auto standard=std::string(ram)+dvd+CH_CURSOR;
   VerifyBootSizes(image,cfg,boot,standard);
   VerifyBootCode(image,cfg,boot,c,standard);
+  VerifyMountDoc(image,cfg,boot,c,standard);
   VerifyBootDefines(image,c,standard);
   Check(NativeKernelConfigure(configured.data(),configured.size(),c,standard.c_str()),
         "Could not configure DVD");

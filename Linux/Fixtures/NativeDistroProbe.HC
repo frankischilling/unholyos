@@ -1,5 +1,5 @@
 // KMain.HC embeds the expanded BINFILE immediately before the patch table.
-Bool NativeDistroDVD(U8 *keys)
+Bool NativeDistroDVD(U8 *keys,U8 *mount=NULL)
 {
   U8 *boot="B:/KernelTree/0000Boot/0000Kernel.BIN.C";
   CHashExport *entry=HashFind("NativeKernelConfigFile",Fs->hash_table,HTT_EXPORT_SYS_SYM);
@@ -24,6 +24,11 @@ Bool NativeDistroDVD(U8 *keys)
     TaskMsg(Fs,NULL,MSG_KEY_DOWN,*p++,0,0);
   Free(options);
   c=KCfgNew;
+  if (mount) {
+    DocDel(c->add_dev);
+    c->add_dev=DocNew;
+    DocPrint(c->add_dev,"%s",mount);
+  }
   ok=c->dbg_distro_file && c->dbg_distro_start &&
      FileWrite(c->dbg_distro_file,"TOSdebug!",9) &&
      !configure("T:/Kernel.elf","B:/DistroKernel.BIN.C",c,Fs->data_heap) &&

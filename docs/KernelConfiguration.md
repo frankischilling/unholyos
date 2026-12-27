@@ -541,12 +541,41 @@ drives. In VMware, boot a copy of
 `build/Linux/TestVMwareMP --boot-devices 1 path/to/guest.vmem` to check
 the nine device records and the `NoMP` setting.
 
-TempleOS compiles the entire mount document. The native BIOS packer
-recognizes the device statements from `Mount2`, the integer expressions
-above and scalar HolyC math in block counts and cache sizes. It cannot
-include arbitrary statements, user functions or AHCI images. EFI retains
-its own drive setup. Only kernels with the native configuration record
-can be repacked.
+### Write a mount document in HolyC
+
+On a BIOS kernel with the `KMD1` marker, you can put a loop or a
+conditional in `CKCfg.add_dev`. The guest packer compiles the document
+as a function with two locals. `bd` is a `CBlkDev *` and `i` starts at
+`DRVS_NUM`. Drive discovery runs first if you selected `MountIDEAuto`.
+
+For example, these statements choose B's size on the machine that boots
+the DVD. Append the statements for your boot drive to the same document.
+
+```c
+bd=BlkDevNextFreeSlot('B',BDT_RAM);
+if (BIOSTotalMem>0x30000000)
+  bd->max_blk=0x1FFFF;
+else
+  bd->max_blk=0xFFFF;
+bd->drv_offset=19<<2+(DVD_BLK_SIZE*2+DVD_BOOT_LOADER_SIZE)/BLK_SIZE;
+BlkDevAdd(bd,,FALSE,FALSE);
+```
+
+The compiler reads the kernel headers from the current boot drive and
+links calls against the kernel you are packing. The document runs before
+Adam loads. Functions defined only in the current task are unavailable.
+The code, literals and any cache calculation must fit in 2,048 bytes.
+The packer keeps the compact records for standard `Mount2` statements.
+EFI and AHCI still use their own drive setup.
+
+`make test-native-kernel-image` produces
+`build/native-kernel-image/Mount.ISO.C`. Boot the same DVD in VMware
+with one CPU, IDE 1:0 and 512 MiB, then 1,024 MiB. Run
+`build/Linux/TestVMwareMP --boot-mount 1 path/to/guest.vmem` while the
+guest is running. B's final block changes from `0x10000` to `0x20000`.
+A stays at address 64 MiB and the cache grows from zero to 30 sectors.
+The test also calls `Drv(':')` before opening `T:/Probe.ISO.C` on M.
+Even with an explicit path, `DirNameAbs` asks for the current drive.
 
 ### Embed a debug distribution
 

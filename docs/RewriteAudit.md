@@ -753,9 +753,13 @@ Linux/make_tosz
   and [DriveReplacement.HC](../Linux/Fixtures/DriveReplacement.HC) cover
   boot and installer preferences, drive groups, slot exhaustion and
   remounts. See [KernelConfiguration.md](KernelConfiguration.md) for the
-  manual port prompt and the difference in keyboard startup. The packer
-  still lacks support for arbitrary HolyC mount statements. Discovery on
-  physical PCI controllers needs verification. The host build mirrors the three kernel
+  manual port prompt and the difference in keyboard startup.
+  [KCfgMountPack.HC](../Linux/Fixtures/KCfgMountPack.HC) exercises a
+  compiled mount document with a loop over A and B, a memory-dependent
+  size and a DVD chosen through `blkdev.boot_drv_let`. M opens a nested
+  image on that DVD. The function uses kernel imports and must fit
+  beside the cache calculation. Physical PCI discovery still needs verification.
+  The host build mirrors the three kernel
   source groups in `Kernel/BlkDev/MakeBlkDev.mk`,
   `Kernel/Mem/MakeMem.mk` and `Kernel/SerialDev/MakeSerialDev.mk`.
   These lists preserve the existing UnholyOS object order.
