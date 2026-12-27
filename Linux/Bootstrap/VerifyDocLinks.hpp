@@ -303,6 +303,8 @@ static void VerifyDocLinks(const CFiles &dvd)
     check(body,name+"(");
     check(adapter,name+"Cpp(");
   }
+  // Both startup and HolyC call the same implementation through different adapters.
+  check(destination("MapFileLoad"),"static void MapFileLoad(");
   for (const std::string name:{"KCfgAddDev","KCfgOptions","KCfgNew","KCfgDel"}) {
     auto body=destination(name);
     Require(body==destination(name+"Cpp") && body.starts_with("Kernel/KCfg.UCPP,"),
