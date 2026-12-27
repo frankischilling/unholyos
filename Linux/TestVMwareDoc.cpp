@@ -54,6 +54,7 @@ Free(vm_adam_line);
   start+="\n"+Source("KCfgSizes.HC");
   start+="\n"+Source("KCfgCasts.HC");
   start+="\n"+Source("KCfgLayouts.HC");
+  start+="\n"+Source("KCfgNumbers.HC");
   start+="\n"+Source("DVDWindow.HC");
   start+="\n"+Source("ATAPoll.HC");
   start+="\n"+ReferenceStorageSource("utility-files");
@@ -157,6 +158,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Boot writes ","3FF 3FF DONE"},{"Kernel choices ","FFFF DONE"},
       {"Boot calculations ","FFF DONE"},{"Boot casts ","FFFF DONE"},
       {"Boot layouts ","1FFF DONE"},
+      {"Boot numbers ","FF DONE"},
       {"DVD window ","FFFFF DONE"},{"ATA polling ","FFF DONE"},
       {"Utility files ","3FFFFFFFF 1FFF DONE"},{"Tree file errors ","FFFFFFFF DONE"},
       {"Layout text ","4F601E2BD9098385 E28A2741A13B68F5"},

@@ -738,12 +738,18 @@ Linux/make_tosz
   exercised `Scale2Mem` and `BIOSTotalMem` inside cache and block count
   expressions. The B drive's final block changed from `0x10000` to
   `0x20000`. The cache grew from zero to 30 sectors. A stayed at 64 MiB.
+  [KCfgNumbers.HC](../Linux/Fixtures/KCfgNumbers.HC) checks eight
+  calculations with floating-point operands. The guest packs a second
+  DVD with compiled HolyC expressions in all three size fields.
+  [KCfgNumberPack.HC](../Linux/Fixtures/KCfgNumberPack.HC) checks that
+  the two builds agree byte for byte and that failed compilations
+  preserve both the destination and the calling task's heap counts.
   The [guest configuration instructions](KernelConfiguration.md) cover
   the supported expressions and device types. The BIOS DVD also supports
   a [full debug drive](Boot.md#supplemental-debug-startup) at 16 MiB.
   The native kernel leaves too little conventional memory for the
-  original placement formula. Arbitrary HolyC expressions and complete
-  drive discovery still need work. The host build mirrors the three kernel
+  original placement formula. General HolyC mount statements and
+  complete drive discovery still need work. The host build mirrors the three kernel
   source groups in `Kernel/BlkDev/MakeBlkDev.mk`,
   `Kernel/Mem/MakeMem.mk` and `Kernel/SerialDev/MakeSerialDev.mk`.
   These lists preserve the existing UnholyOS object order.

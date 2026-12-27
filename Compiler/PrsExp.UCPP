@@ -311,9 +311,10 @@ uint8_t PrsExpressionLinked(CCmpCtrl &cc,int64_t *prec,uint8_t end,CPrsStkABI *s
   if (!ok && CurrentTask()->except_ch!=COMPILER_ERROR)
     RethrowHolyC();
   if (!stack) {
-    if (ps->ptr)
-      caller.Except(cc,"Compiler Parse Error at ");
+    bool unbalanced=ps->ptr;
     Free(ps);
+    if (unbalanced)
+      caller.Except(cc,"Compiler Parse Error at ");
   }
   if (ok) {
     if (end)
@@ -469,8 +470,9 @@ int64_t PrsFunCallLinked(CCmpCtrl &cc,CPrsStkABI *ps,uint8_t indirect,CHashFun *
     PrsInt(cc,IC_NOP2,1);
   }
   COCPushCpp(cc);
+  // Keep the caller reachable if argument parsing throws. The saved caller
+  // ends the argument list in place of PrsExp.HC's temporary NULL link.
   auto *outer=cc.coc.coc_next;
-  cc.coc.coc_next=nullptr;
   auto *m=f->cls.member_lst_and_root;
   int64_t argc=0;
   CHashClass *last=nullptr;
@@ -544,24 +546,21 @@ int64_t PrsFunCallLinked(CCmpCtrl &cc,CPrsStkABI *ps,uint8_t indirect,CHashFun *
   }
 
   // The argument queues share the active sentinels. Append in reverse order.
-  auto *saved=outer->coc_next;
-  outer->coc_next=cc.coc.coc_next;
-  cc.coc.coc_next=outer;
-  COCPopCpp(cc);
   auto *args=cc.coc.coc_next;
-  cc.coc.coc_next=saved;
+  cc.coc=*outer;
   auto *result=f->return_class;
   if (!templ)
     ICAddCpp(cc,IC_CALL_START,reinterpret_cast<int64_t>(f),nullptr);
   if (indirect)
     ICAddCpp(cc,IC_PUSH_REGS,1<<REG_RAX,result);
-  while (args) {
+  while (args!=outer) {
     auto *next=args->coc_next;
     COCAppendCpp(cc,args);
     if (!internal)
       cc.coc.coc_head.last->ic_flags|=ICF_PUSH_RES;
     args=next;
   }
+  Free(outer);
   if (internal)
     ICAddCpp(cc,addr,0,result);
   else {

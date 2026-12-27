@@ -585,10 +585,11 @@ static void CmpJoinAbort(CCmpCtrl &cc,CAOTCtrl &ctrl,CAOTABI &res,
 {
   CmpStreamAbort(cc,outer);
   // CmpBuf owns its compiler. A direct CmpJoin caller retains its queue.
-  if (owner==CJoinOwner::Buffer && cc.coc.coc_head.next && cc.coc.coc_next_misc)
-    COCAbortParse(cc);
-  while (cc.coc.coc_next && cc.coc.coc_next!=coc.coc_next)
-    COCPopCpp(cc);
+  if (owner==CJoinOwner::Buffer)
+    COCAbortParse(cc,true);
+  else
+    while (cc.coc.coc_next && cc.coc.coc_next!=coc.coc_next)
+      COCPopCpp(cc);
   if (owner==CJoinOwner::Inline && cc.coc.coc_next==coc.coc_next)
     COCAbortParse(cc);
   else
@@ -885,6 +886,28 @@ extern "C" void CmpFixUpAOTAsmCpp(CCmpCtrl &cc,CAOTABI &aot)
   }
 }
 
+static void AOTBinDel(CAOTABI *aot)
+{
+  LinkedLstDelCpp(aot->abss);
+  AOTHeapGlblsDel(aot->heap_glbls);
+  AOTSitesDel(*aot);
+  Free(aot->buf);
+  QueDelCpp(reinterpret_cast<CQue *>(aot),false);
+  Free(aot);
+}
+
+// KMain.HC inserts the configuration expressions before the boot kernel
+// runs. Give the native image writer the same AOT records as Cmp, in RAM.
+extern "C" CBinFile *CmpBufBinCpp(const char *source)
+{
+  int64_t errors=0;
+  auto *aot=CmpBufCpp(source,nullptr,&errors,nullptr,0);
+  if (!aot) return nullptr;
+  auto *file=errors?nullptr:AOTBinMake(*aot);
+  AOTBinDel(aot);
+  return file;
+}
+
 extern "C" int64_t CmpCpp(const char *filename,const char *map_name,
                           const char *out_name,uint8_t mapfile_drv_let)
 {
@@ -912,12 +935,7 @@ extern "C" int64_t CmpCpp(const char *filename,const char *map_name,
       Free(bfh);
     } else
       ++errors;
-    LinkedLstDelCpp(aot->abss);
-    AOTHeapGlblsDel(aot->heap_glbls);
-    AOTSitesDel(*aot);
-    Free(aot->buf);
-    QueDelCpp(reinterpret_cast<CQue *>(aot),false);
-    Free(aot);
+    AOTBinDel(aot);
   } else if (!errors)
     errors=1;
   Free(map);

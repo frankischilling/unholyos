@@ -1024,6 +1024,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
     expected_exports.insert("__unholyos_holyc."+name+"Guest");
   expected_exports.insert("__unholyos_sysv.LexDefineCpp");
   expected_exports.insert("__unholyos_sysv.PrsLayoutCpp");
+  expected_exports.insert("__unholyos_sysv.CmpBufBinCpp");
   for (auto name : compiler_native_names)
     expected_exports.insert("__unholyos_sysv." + std::string(name));
   for (auto name : compiler_ctrl_names)

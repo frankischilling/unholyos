@@ -180,6 +180,69 @@ static void VerifyBootSizes(const Bytes &image,size_t cfg,size_t boot,const std:
   std::cout<<"Verified memory-dependent cache and RAM sizes, older kernels and malformed records\n";
 }
 
+// The guest runs the compiler. Here a six-byte return instruction makes
+// the address, size and padding of each slot independent of the toolchain.
+static void VerifyBootCode(const Bytes &image,size_t cfg,size_t boot,CKCfg c,std::string mount)
+{
+  using Size=CKCfgScaleT<uint64_t>;
+  Check(ReadLE(image,cfg-12,4)==KCFG_CODE_CAP,"Missing HolyC boot function capability");
+  static unsigned compiled,called;
+  compiled=called=0;
+  CKCfgLookup lookup{};
+  lookup.compile=[](const CKCfgLookup &target,const char *&p,char *dst,size_t left,
+                    uint32_t addr)->size_t {
+    compiled++;
+    if (std::strncmp(p,"42.0",4) || left<6) return 0;
+    Check(target.kernel && !(addr&15),"Invalid boot expression address");
+    p+=4;
+    dst[0]=char(0xB8);
+    std::memcpy(dst+1,&addr,4);
+    dst[5]=char(0xC3);
+    return 6;
+  };
+  const auto at=mount.find("Scale2Mem(2048,0x40000)");
+  mount.replace(at,std::strlen("Scale2Mem(2048,0x40000)"),"42.0");
+  c.dsk_cache_size_exp="42.0";
+  auto pack=[&](Bytes &copy) {
+    return NativeKernelConfigure(copy.data(),copy.size(),c,mount.c_str(),&lookup);
+  };
+  for (auto offset:{12,8}) {
+    auto old=image;
+    Store(old,cfg-offset,uint32_t{0});
+    const auto before=old;
+    Check(!pack(old) && old==before && !compiled,"Compiled code for an older loader");
+  }
+  auto next=image;
+  Check(pack(next) && compiled==2,"Missing compiled sizes");
+  const auto b=Record<CKCfgBoot>(next,boot);
+  const auto base=BOOT_RAM_BASE+boot+offsetof(CKCfgBoot,names);
+  auto read=[&](Size size,int64_t &n,uint64_t (*run)(const uint8_t *)) {
+    return KCfgReadSize(size,b.names,[](auto,auto,auto) {return 0;},[] {return 0;},n,run);
+  };
+  auto run=[](const uint8_t *p)->uint64_t {
+    called++;
+    Check(p[0]==0xB8 && p[5]==0xC3,"Boot function moved");
+    uint32_t value;
+    std::memcpy(&value,p+1,4);
+    return value;
+  };
+  int64_t n=-1;
+  for (auto size:{b.cache,b.devices[0].blocks}) {
+    Check(size.min==KCFG_CODE_SIZE && size.max==6 && !((size.limit+base)&15) &&
+          !read(size,n,nullptr) && read(size,n,run) && uint64_t(n)==size.limit+base,
+          "Compiled boot function extent or link address differs");
+  }
+  Check(b.cache.limit<16 && b.devices[0].blocks.limit==b.cache.limit+16,
+        "Boot function slots overlap or leave unexpected gaps");
+  for (auto size:{Size{KCFG_CODE_SIZE,0,0},Size{KCFG_CODE_SIZE,6,UINT64_MAX},
+                 Size{KCFG_CODE_SIZE,6,KCFG_NAME_BYTES-5},Size{KCFG_CODE_SIZE,UINT32_MAX,0}})
+    Check(!read(size,n,run) && called==2,"Malformed function reached the dispatcher");
+  Check(!read(b.cache,n,[](const uint8_t *) {return uint64_t{INT32_MAX}+1;}) &&
+        !read(b.cache,n,[](const uint8_t *) {return UINT64_MAX;}),
+        "Invalid boot result reached the allocator");
+  std::cout<<"Verified HolyC boot slots, alignment, results and old loader rejection\n";
+}
+
 // Supply definitions without a guest dictionary. The live class and
 // symbol callbacks are exercised by KCfgLayoutPack.HC in the guest.
 static const char *BootDefine(const char *name)
@@ -265,6 +328,7 @@ static void VerifyConfig(const Bytes &image)
   c.dsk_cache_size_exp="Scale2Mem(0x80000,0x8000000)";
   const auto standard=std::string(ram)+dvd+CH_CURSOR;
   VerifyBootSizes(image,cfg,boot,standard);
+  VerifyBootCode(image,cfg,boot,c,standard);
   VerifyBootDefines(image,c,standard);
   Check(NativeKernelConfigure(configured.data(),configured.size(),c,standard.c_str()),
         "Could not configure DVD");

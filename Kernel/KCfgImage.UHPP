@@ -44,6 +44,9 @@ struct CKCfgLookup
 {
   bool (*layout)(const char *name,CHashClass *&record,uint64_t &value,bool size,bool field,bool bare);
   const char *(*define)(const char *name);
+  size_t (*compile)(const CKCfgLookup &,const char *&,char *,size_t,uint32_t)=nullptr;
+  const uint8_t *kernel=nullptr;
+  uint32_t names_addr=0;
 };
 
 struct CKCfgMember
@@ -736,10 +739,31 @@ struct CKCfgInput
       out.capacity=sizeof(names.paths)-used;
     }
     CKCfgTerm a;
+    const auto *start=p;
     code=&out;
     const bool ok=Expression(a);
     code=nullptr;
-    if (!ok) return false;
+    Space();
+    if (!ok || (*p && *p!=')')) {
+      if constexpr (sizeof(Limit)==8) {
+        if (!allow_expr || !lookup || !lookup->compile || !lookup->kernel) return false;
+        // The compiler uses this address for both relative calls and
+        // absolute data references. Leave preceding image paths intact.
+        const size_t pad=(0-(lookup->names_addr+used))&15;
+        if (pad>=out.capacity) return false;
+        for (size_t i=0;i<pad;i++) out.buf[i]=0;
+        p=start;
+        checked=nullptr;
+        level=0;
+        const auto bytes=lookup->compile(*lookup,p,out.buf+pad,out.capacity-pad,
+                                         lookup->names_addr+used+pad);
+        if (!bytes || bytes>out.capacity-pad) return false;
+        s={KCFG_CODE_SIZE,uint32_t(bytes),used+pad};
+        used+=pad+bytes;
+        return true;
+      }
+      return false;
+    }
     uint64_t min=a.value.n,max=min,limit=0x80000000;
     if (out.direct) {
       max=out.max;

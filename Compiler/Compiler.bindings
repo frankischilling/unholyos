@@ -504,6 +504,7 @@ export _Z3LexR9CCmpState __unholyos_sysv.Lex
 export LexDefineCpp __unholyos_sysv.LexDefineCpp
 export PrsDollarCmdLinked __unholyos_sysv.PrsDollarCmdLinked
 export PrsLayoutCpp __unholyos_sysv.PrsLayoutCpp
+export CmpBufBinCpp __unholyos_sysv.CmpBufBinCpp
 export MemberMetaDataCpp __unholyos_sysv.MemberMetaDataCpp
 export _Z11AsmHashFindPKcj __unholyos_sysv.AsmHashFind
 export _Z13CmpAsmHashNewv __unholyos_sysv.CmpAsmHashNew

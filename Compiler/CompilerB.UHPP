@@ -453,7 +453,7 @@ extern "C" int64_t UnCpp(const uint8_t *rip,int64_t cnt,int64_t seg_size);
 extern "C" void CmpFixUpJITAsmCpp(CCmpCtrl &cc,CAOTABI &aot);
 extern "C" void CmpFixUpAOTAsmCpp(CCmpCtrl &cc,CAOTABI &aot);
 extern "C" void COCDelCpp(CCmpCtrl &cc,CCodeCtrlABI &coc);
-void COCAbortParse(CCmpCtrl &cc);
+void COCAbortParse(CCmpCtrl &cc,bool all=false);
 extern "C" void COCHeaderPutCpp(CCmpCtrl &cc,int64_t pass,uint8_t put);
 extern "C" int64_t OptPass789ACpp(CCmpCtrl &cc,const COptReg *regs,uint8_t *buf,CDbgInfo **dbg);
 
