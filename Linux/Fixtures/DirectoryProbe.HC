@@ -84,4 +84,11 @@ U0 DirectoryProbe()
   "Directory probe %03X\n",res;
 }
 
-DirectoryProbe;
+// Give PrintErr's fourth Caller a name. An unnamed statement can
+// resolve to the nearest function within 0xFFFF bytes in FunSeg.HC.
+U0 DirectoryCaller()
+{
+  DirectoryProbe;
+}
+
+DirectoryCaller;

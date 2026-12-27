@@ -12,10 +12,10 @@ constexpr std::string_view capture_probe_output =
 static void VerifyDirectoryProbes(std::string_view output)
 {
   CheckProgramOutput(output,"/DirectoryProbe.HC",
-      "RedSeaCd &Cd &DirectoryProbe . ERROR: File not found: \"NoSuchDir\".\n"
-      "RedSeaCd &Cd &DirectoryProbe . ERROR: File not found: \"DirProbe\".\n"
+      "RedSeaCd &Cd &DirectoryProbe &DirectoryCaller ERROR: File not found: \"NoSuchDir\".\n"
+      "RedSeaCd &Cd &DirectoryProbe &DirectoryCaller ERROR: File not found: \"DirProbe\".\n"
       "Make Directory:DirProbe\n"
-      "RedSeaCd &Cd &DirectoryProbe . ERROR: File not found: \"Sub\".\n"
+      "RedSeaCd &Cd &DirectoryProbe &DirectoryCaller ERROR: File not found: \"Sub\".\n"
       "Make Directory:Sub\nDirectory probe 1FF\n",'1');
   CheckProgramOutput(output,"/DirContextProbe.HC",
       "RedSeaCd &Cd &DirContextNew &DirContextProbe ERROR: File not found: \"DirScope\".\n"
