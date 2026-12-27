@@ -124,8 +124,9 @@ static void FunSegScan(CFunSegMatch (&matches)[N])
     find_in_task(*task);
 }
 
-extern "C" void JobQueHC(),SpawnQueHC(),SpawnHC();
-extern "C" const uint8_t __job_que_end[],__spawn_que_end[],__spawn_end[];
+extern "C" void JobQueHC(),SpawnQueHC(),SpawnHC(),ExeCmdLineHC();
+extern "C" const uint8_t __exe_cmd_line_asm_end[];
+extern "C" const uint8_t __job_que_end[],__spawn_que_end[],__spawn_end[],__exe_cmd_line_end[];
 
 // JobQue can throw before the maps load. Keep the body offset for %p
 // and the actual PC for AD: links. The hash table holds the HolyC entry.
@@ -137,12 +138,19 @@ struct CTaskBody
 
 static const CTaskBody *TaskBody(uintptr_t addr)
 {
+  // The late-bound call and its return PC belong to the HolyC command loop.
+  static const CTaskBody cmd{uintptr_t(ExeCmdLineHC),uintptr_t(__exe_cmd_line_asm_end),
+                             uintptr_t(ExeCmdLineHC),"ExeCmdLine"};
+  if (cmd.first<=addr && addr<cmd.limit)
+    return &cmd;
   static const CTaskBody bodies[]{
     {uintptr_t(JobQue),uintptr_t(__job_que_end),uintptr_t(JobQueHC),"JobQue"},
     {uintptr_t(SpawnQue),uintptr_t(__spawn_que_end),uintptr_t(SpawnQueHC),"SpawnQue"},
-    {uintptr_t(Spawn),uintptr_t(__spawn_end),uintptr_t(SpawnHC),"Spawn"}
+    {uintptr_t(Spawn),uintptr_t(__spawn_end),uintptr_t(SpawnHC),"Spawn"},
+    {uintptr_t(ExeCmdLineRetainedCpp),uintptr_t(__exe_cmd_line_end),
+     uintptr_t(ExeCmdLineHC),"ExeCmdLine"}
   };
-  if (addr>=bodies[0].first && addr<bodies[2].limit)
+  if (addr>=bodies[0].first && addr<bodies[3].limit)
     for (const auto &body:bodies)
       if (body.first<=addr && addr<body.limit)
         return &body;

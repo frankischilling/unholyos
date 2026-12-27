@@ -126,8 +126,8 @@ PROBE_SOURCE(path_prompt,"/Demo/Prompt.HC")
 PROBE_SOURCE(path_asm_listing_scope,"/AsmListingScope.HC")
 
 // Compiled probe paths share the test DVD's source block.
-PROBE_SOURCE(asm_modules,"/AsmProbe.BIN.Z\0/DivByHand.BIN.Z\0/InlineAsmProbe.BIN.Z\0"
-             "/GotoProbe.BIN.Z\0/OpcodeProbe.BIN.Z\0")
+PROBE_SOURCE(asm_modules,"/AsmProbe.BIN.Z\0/DivByHand.BIN.Z\0/InlineAsmAOT.BIN.Z\0"
+             "/GotoAOT.BIN.Z\0/OpcodeProbe.BIN.Z\0")
 PROBE_SOURCE(path_try_probe_bin_z,"/TryProbe.BIN.Z")
 PROBE_SOURCE(path_cmp_output_map_z,"/CmpOutput.MAP.Z")
 PROBE_SOURCE(path_cmp_output_bin_z,"/CmpOutput.BIN.Z")

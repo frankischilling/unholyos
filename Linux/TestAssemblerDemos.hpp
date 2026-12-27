@@ -31,10 +31,12 @@ static void VerifyAssemblerDemos(CCharacterGraphicsTest &test)
     } else
       test.cmd("DocClear(,1);ExeFile(\"::/"+path.generic_string()+"\");"+report);
     if (demo.beeps) {
-      test.wait_text("Num of beeps 1-5");
+      test.wait_text("Num of beeps 1-5 (3):");
       test.key("ret"); // Accept the original program's default of three beeps.
     }
-    const auto screen=test.visible(test.wait_text(finished+"42"));
+    // Each beep executes time_stamp_freq >> 3 LOOP instructions. The
+    // emulator can take several seconds to run three of those delays.
+    const auto screen=test.visible(test.wait_text(finished+"42",demo.beeps?900:180));
     std::ofstream(test.dir/(std::string(demo.file)+".txt"))<<screen;
     if (!std::regex_search(screen,std::regex(demo.output)))
       throw std::runtime_error(std::string(demo.file)+" produced different terminal output");

@@ -71,6 +71,72 @@ static void CheckDirectCallers(std::string_view doc)
         "Unexpected parser or external diagnostic");
 }
 
+static void CheckAssemblyCallers(std::string_view doc)
+{
+  auto error=[&](std::string_view names,std::string_view message) {
+    CheckCompilerDiagnostic(doc,names,message,true);
+  };
+  constexpr auto block="&LexExcept PrsAsmBlk PrsStmt &LexStmt2Bin"sv;
+  constexpr auto arg="&LexExcept PrsAsmArg PrsAsmBlk PrsStmt"sv;
+  constexpr auto define="&LexExcept PrsAsmDefine PrsAsmBlk PrsStmt"sv;
+  error(block,"Expecting '{' at \"INT:2A\" ");
+  error(block,"Expecting ',' at \"RBX\" ");
+  error(arg,"Expecting scale factor at \"RDX\" ");
+  error(arg,"Missing ']' at \"T:0\" ");
+  error("&LexExcept PrsAsmImm PrsAsmArg PrsAsmBlk",
+        "Already one immediate at \"INT:10\" ");
+  error("&LexExcept PrsAsmInst PrsAsmBlk PrsStmt",
+        "Invalid inst at \"}\" ");
+  error(arg,"syntax error at \"ALIGN\" ");
+  error("&LexExcept AsmStoreNum PrsAsmInst PrsAsmBlk",
+        "Branch out of range at \"}\" ");
+  error(define,"Expecting '(' at \"INT:7\" ");
+  error(define,"Expecting ')' at \";\" ");
+  error(define,"Undefined DUP cnt at \";\" ");
+  error(define,"Missing ';' at\"T:0\" ");
+  error("&LexExcept PrsBinFile PrsAsmBlk PrsStmt",
+        "Expecting string at \"INT:9\" ");
+  error(block,"Just one org allowed \"INT:2000\" ");
+  error(block,"ORG must be at beginning \"INT:1000\" ");
+  error(block,"ALIGN must be power of two at \",\" ");
+  error(block,"Expecting ',' at \"}\" ");
+  error("&LexExcept AsmLexExpression PrsAsmBlk PrsStmt",
+        "Undefined sym at \",\" ");
+  error("&LexExcept AsmLexExpression PrsAsmDefine PrsAsmBlk",
+        "Undefined sym at \")\" ");
+  error(block,"Expecting identifier at \"INT:7\" ");
+  error(block,"attempt to define import at \"IMP_TEST\" ");
+  error(block,"Redefinition at \"GLABEL\" ");
+  error(block,"No local glbl exports at \"T:108\" ");
+  error(block,"Expecting ':' at \"NOP\" ");
+  error(block,"Syntax error at \"INT:3\" ");
+  error(block,"ORG not allowed in fun asm blk \"INT:64\" ");
+  error(block,"ALIGN not allowed in fun asm blk \"INT:2\" ");
+  error("AOTLocalsResolve PrsAsmBlk PrsStmt &LexStmt2Bin",
+        "Undefined sym at line:0002  @@miss");
+  error("AOTGlblsResolve CmpJoin &CmpBuf &AsmReject",
+        "Undefined sym at line:0002 MissingName");
+  constexpr auto del="COCDel COCCompile PrsFun PrsGlblVarLst"sv;
+  constexpr auto fail="&LexExcept COCDel COCCompile PrsFun"sv;
+  constexpr auto warn="&LexWarn COCDel COCCompile PrsFun"sv;
+  error(del,"Undefined goto label a0\n");
+  error(fail,"Undefined goto label at \"T:0\" ");
+  CheckCompilerDiagnostic(doc,del,"Unused label a1\n");
+  CheckCompilerDiagnostic(doc,warn,"Unused label at in fun 'ASame'.");
+  CheckCompilerDiagnostic(doc,del,"Unused label a2\n");
+  CheckCompilerDiagnostic(doc,warn,"Unused label at in fun 'ADup'.");
+  error(del,"Undefined goto label a3\n");
+  error(fail,"Undefined goto label at \"T:0\" ");
+  error("AOTGlblsResolve CmpJoin &CmpBuf &Cmp","Undefined sym at line:0002 UnresolvedJump");
+  error("&LexExcept PrsAsmBlk PrsStmt CmpJoin","In JIT mode, max ALIGN is 8 \",\" ");
+  CheckCompilerDiagnostic(doc,"&LexWarn &Lex PrsAsmBlk PrsStmt","Assert Failed \"NOP\" ");
+  error(arg,"Expecting scale factor at \"RSI\" ");
+  CheckCompilerDiagnostic(doc,"PrsGlblVarLst PrsStmt &LexStmt2Bin &ExeCmdLine",
+                          "Unused extern 'AsmLate'\n");
+  Check(doc.find("WARNING:")==doc.npos && doc.find("ERROR:")==doc.npos,
+        "Unexpected assembler diagnostic");
+}
+
 static void CheckLabelCallers(std::string_view doc)
 {
   constexpr auto direct="&COCDel &LCDelete &LCQueue &LabelCallerProbe"sv;

@@ -1041,10 +1041,10 @@ constexpr const char *kernel_definitions[]={
   "SYS_KERNEL_END","__core0_32bit_offset","__sys_run_level_offset",
   "__patch_table_offset","__kernel_image_limit","__bss_start","__bss_end",
   "__page_table_base","__kernel_compile_time",
-  "__job_que_end","__spawn_que_end","__spawn_end"
+  "__job_que_end","__spawn_que_end","__spawn_end","__exe_cmd_line_end"
 };
 constexpr size_t KS_DEFINITION_COUNT=sizeof(kernel_definitions)/sizeof(*kernel_definitions);
-constexpr size_t KS_TASK_ENDS=KS_DEFINITION_COUNT-3;
+constexpr size_t KS_TASK_COUNT=4,KS_TASK_ENDS=KS_DEFINITION_COUNT-KS_TASK_COUNT;
 constexpr uint64_t KS_BASE=0x7C00,KS_LIMIT=0x96600,KS_BSS_BASE=0x102000;
 
 struct CKernelLink
@@ -1094,7 +1094,8 @@ static CNativeLinkError KernelReachable(CNativeLink &link)
       s.text_group=LinkEqual(s.name,".text")?0:
                    LinkEqual(s.name,".text.JobQue")?1:
                    LinkEqual(s.name,".text.SpawnQue")?2:
-                   LinkEqual(s.name,".text.Spawn")?3:4;
+                   LinkEqual(s.name,".text.Spawn")?3:
+                   LinkEqual(s.name,".text.ExeCmdLineRetainedCpp")?4:KS_TASK_COUNT+1;
     s.live=kind<=KS_BOOT64 || kind==KS_EXPORTS;
   }
   for (size_t i=1;i<link.header.shnum;i++) {
@@ -1357,13 +1358,13 @@ static CNativeLinkError KernelLayout(CNativeLink &link,CKernelLink &kernel,uint6
     if (kind==KS_TEXT) {
       // Follow Kernel.ld's .text, the three named bodies, then .text.*.
       // The end of a body precedes any padding for the next one.
-      for (unsigned group=0;group<=4;group++) {
+      for (unsigned group=0;group<=KS_TASK_COUNT+1;group++) {
         for (size_t i=1;i<link.header.shnum;i++) {
           auto &s=link.sections[i];
           if (s.live && s.output_section==kind && s.text_group==group && !place(s))
             return NL_OVERFLOW;
         }
-        if (group && group<=3)
+        if (group && group<=KS_TASK_COUNT)
           kernel.definitions[KS_TASK_ENDS+group-1]=at;
       }
     } else if (kind==KS_BSS) {

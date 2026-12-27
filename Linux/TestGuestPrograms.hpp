@@ -1629,6 +1629,10 @@ inline void CCharacterGraphicsTest::RunPrograms()
         cmd("I64 dsz;U8 *dout;");
         CheckDirectCallers(save_diagnostic("parser-callers.dd"));
       }
+      if (probe_name=="assembler-callers") {
+        cmd("I64 dsz;U8 *dout;");
+        CheckAssemblyCallers(save_diagnostic("assembler-callers.dd"));
+      }
       if (probe_name=="label-callers") {
         cmd("I64 dsz;U8 *dout;");
         CheckLabelCallers(save_diagnostic("label-callers.dd"));

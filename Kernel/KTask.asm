@@ -179,9 +179,13 @@ SpawnHC.end:
 GLOBAL TaskDerivedValsUpdateHC
 EXTERN TaskDerivedValsUpdateCpp
 HOLYC_CPP TaskDerivedValsUpdateHC,TaskDerivedValsUpdateCpp,2
-GLOBAL ExeCmdLineHC
+GLOBAL ExeCmdLineHC:function (__exe_cmd_line_asm_end-ExeCmdLineHC)
 EXTERN ExeCmdLineCpp
 HOLYC_CPP ExeCmdLineHC,ExeCmdLineCpp,1
+; Keep the late-bound LexStmt2Bin call inside the ExeCmdLine address range.
+GLOBAL ExeCmdLineLex,__exe_cmd_line_asm_end
+CALL_HOLYC_CALLBACK ExeCmdLineLex,3
+__exe_cmd_line_asm_end:
 GLOBAL SrvTaskContHC
 EXTERN SrvTaskContCpp
 HOLYC_CPP SrvTaskContHC,SrvTaskContCpp,0
