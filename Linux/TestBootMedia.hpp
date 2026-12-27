@@ -794,7 +794,7 @@ static Bytes VerifyCompilerMedia(const Bytes &disc, uint64_t root,
       "StrICmpCpp"};
   constexpr std::string_view doc_conversion_imports[]{
       "DocBinFindTag", "DocBinPtrRstCpp",
-      "DirTreeDelCpp", "FileUtilityFlags", "DocReadCpp",
+      "DirTreeDelCpp", "FileUtilityFlags", "DocReadCpp", "DocReadAtCpp", "DocWriteChecked",
       "SettingsPushCpp", "SettingsPopCpp", "StrCpyCpp"};
   constexpr std::string_view win_registry_imports[]{"tSCpp", "RegWriteCpp"};
   constexpr std::string_view float_imports[]{

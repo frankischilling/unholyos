@@ -21,6 +21,14 @@ constexpr std::string_view open_failure_exceptions[]{
 constexpr std::string_view whole_full_exceptions[]{
     "Drv","Drv","Drv","Drv","Drv","Drv","Drv","Drv"};
 constexpr std::string_view stream_buffer_exceptions[]{"BlkDev","BlkDev","BlkDev","BlkDev"};
+constexpr auto utility_file_exceptions=[] {
+  std::array<std::string_view,32> errors;
+  errors.fill("Drv");
+  errors[2]="DivZero";
+  for (unsigned i=16;i<28;i++)
+    errors[i]="BlkDev";
+  return errors;
+}();
 constexpr auto ram_write_exceptions=[] {
   std::array<std::string_view,26> errors;
   errors.fill("BlkDev");
@@ -108,6 +116,8 @@ constexpr CTextProbe storage_services_probes[]{
      "Doc utilities 7F\n", {}, true},
     {"str-utils", "/StrUtilsProbe.HC", "", "String utilities ", "String utilities ",
      "String utilities 7F\n", {}, true},
+    {"utility-files", "/UtilityFiles.HC", "", "Utility files ",
+     "DONE", "Utility files 3FFFFFFFF 1FFF DONE\n", utility_file_exceptions, true},
     {"touch", "/TouchProbe.HC", "", "B:/TouchProbe/A.TXT", "DONE",
      "B:/TouchProbe/A.TXT                              +R+H+C\nTouch checks FF DONE\n", touch_exceptions, true},
     {"scale-indent-allocation", "/ScaleIndentAllocationProbe.HC", "",

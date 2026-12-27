@@ -1,7 +1,7 @@
-#include "../../ABlkDev/ADskB.UHPP"
-#include "../../DolDoc/DolDoc.UHPP"
+#include "MakeUtils.UHPP"
 
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
+extern "C" void DocWordsFileHC(),LongLinesFileHC(),SUFileHC();
 
 extern "C" int64_t DEPtrCompareCpp(const void *e1, const void *e2)
 {
@@ -14,20 +14,23 @@ extern "C" int64_t DEPtrCompareCpp(const void *e1, const void *e2)
 extern "C" int64_t SortCpp(const char *_in_name, const char *_out_name,
                            int64_t entry_lines, uint8_t unique)
 {
-  if (!_in_name || entry_lines <= 0)
+  if (!_in_name)
     return 0;
   auto *in_name = ExtDftCpp(_in_name, "DD.Z");
   if (!in_name)
     return 0;
   auto *out_name = _out_name ? ExtDftCpp(_out_name, "DD.Z")
                              : StrNew(in_name, CurrentTask()->data_heap);
-  auto *doc = out_name
-                  ? DocReadCpp(in_name, DOCF_PLAIN_TEXT_TABS | DOCF_NO_CURSOR)
-                  : nullptr;
+  CUtilityFile io(__builtin_frame_address(0));
+  auto *doc=out_name?io.Read(in_name,DOCF_PLAIN_TEXT_TABS|DOCF_NO_CURSOR):nullptr;
   Free(in_name);
-  if (!doc || StrLen(out_name) >= sizeof(doc->filename.name)) {
+  if (!doc || !entry_lines || StrLen(out_name)>=sizeof(doc->filename.name)) {
     DocDelCpp(doc);
     Free(out_name);
+    io.Finish();
+    // StrUtils.HC reads the input before dividing cnt by entry_lines.
+    if (!entry_lines)
+      RaiseHolyC(0x6F72655A766944); // DivZero
     return 0;
   }
 
@@ -35,6 +38,12 @@ extern "C" int64_t SortCpp(const char *_in_name, const char *_out_name,
   for (auto *doc_e = doc->head.next; doc_e != &doc->head; doc_e = doc_e->next)
     if (doc_e->Type() == DOCT_TEXT)
       cnt++;
+  // A negative group cannot advance the reference loop if there is text.
+  if (entry_lines<0 && cnt) {
+    DocDelCpp(doc);
+    Free(out_name);
+    return 0;
+  }
   auto **a = reinterpret_cast<CDocEntryBase **>(
       MAlloc(cnt * sizeof(CDocEntryBase *), CurrentTask()->data_heap));
   if (!a && cnt) {
@@ -55,7 +64,7 @@ extern "C" int64_t SortCpp(const char *_in_name, const char *_out_name,
     doc_e = doc_e1;
   }
 
-  if (entry_lines <= cnt)
+  if (entry_lines>0 && entry_lines<=cnt)
     QSortNative(a, cnt / entry_lines, entry_lines * sizeof(*a), &DEPtrCompareCpp);
   int64_t res = 0;
   CDocEntryBase *last = nullptr;
@@ -76,10 +85,11 @@ extern "C" int64_t SortCpp(const char *_in_name, const char *_out_name,
     }
   }
   StrCpyCpp(doc->filename.name, out_name);
-  DocWriteCpp(doc, false);
+  io.Write(doc);
   Free(a);
   DocDelCpp(doc);
   Free(out_name);
+  io.Finish();
   return res;
 }
 
@@ -88,10 +98,10 @@ static bool DocWordChar(const uint32_t *char_bmp, uint8_t ch)
   return (char_bmp[ch >> 5] >> (ch & 31)) & 1;
 }
 
-extern "C" int64_t DocWordsFileCpp(CDoc *doc_out,const char *filename,
-                                   const uint32_t *char_bmp)
+static int64_t DocWordsFile(CDoc *doc_out,const char *filename,
+                            const uint32_t *char_bmp,CUtilityFile &io)
 {
-  auto *doc_in = DocReadCpp(filename, 0);
+  auto *doc_in=io.Read(filename,0);
   if (!doc_in)
     return 0;
   int64_t res = 0;
@@ -119,6 +129,15 @@ extern "C" int64_t DocWordsFileCpp(CDoc *doc_out,const char *filename,
   return res;
 }
 
+extern "C" int64_t DocWordsFileCpp(CDoc *doc_out,const char *filename,
+                                   const uint32_t *char_bmp)
+{
+  CUtilityFile io(__builtin_frame_address(0));
+  auto res=DocWordsFile(doc_out,filename,char_bmp,io);
+  io.Finish();
+  return res;
+}
+
 extern "C" int64_t WordsCpp(const char *files_find_mask,
                             const uint32_t *char_bmp, const char *fu_flags)
 {
@@ -134,22 +153,25 @@ extern "C" int64_t WordsCpp(const char *files_find_mask,
   int64_t res = 0;
   if (!char_bmp)
     char_bmp = char_bmp_alpha;
-  for (auto *tmpde = tmpde1; tmpde; tmpde = tmpde->next)
-    res += DocWordsFileCpp(doc_out, tmpde->full_name, char_bmp);
+  CUtilityFile io(__builtin_frame_address(0),DocWordsFileHC);
+  for (auto *tmpde=tmpde1;tmpde && !io.error;tmpde=tmpde->next)
+    res+=DocWordsFile(doc_out,tmpde->full_name,char_bmp,io);
   DirTreeDelCpp(tmpde1);
-  DocInsDocCpp(nullptr, doc_out);
+  if (!io.error)
+    DocInsDocCpp(nullptr,doc_out);
   DocDelCpp(doc_out);
+  io.Finish();
   return res;
 }
 
-extern "C" int64_t LongLinesFileCpp(const char *filename, int64_t cols)
+static int64_t LongLinesFile(const char *filename,int64_t cols,CUtilityFile &io)
 {
-  auto *doc = DocReadCpp(filename, 0);
+  auto *doc=io.Read(filename,0);
   if (!doc)
     return 0;
   int64_t res = 0;
   for (auto *doc_e = doc->head.next; doc_e != &doc->head; doc_e = doc_e->next)
-    if (doc_e->Type() == DOCT_NEW_LINE && doc_e->x > cols)
+    if (doc_e->Type()==DOCT_NEW_LINE && doc_e->x>=int64_t(uint64_t(cols)+1))
       res++;
   DocDelCpp(doc);
   if (res) {
@@ -161,23 +183,33 @@ extern "C" int64_t LongLinesFileCpp(const char *filename, int64_t cols)
   return res;
 }
 
+extern "C" int64_t LongLinesFileCpp(const char *filename,int64_t cols)
+{
+  CUtilityFile io(__builtin_frame_address(0));
+  auto res=LongLinesFile(filename,cols,io);
+  io.Finish();
+  return res;
+}
+
 extern "C" int64_t LongLinesCpp(const char *files_find_mask, int64_t cols,
                                 const char *fu_flags)
 {
   const auto fuf_flags = FileUtilityFlags("+r+f+F+S", fu_flags);
   auto *tmpde1 = FilesFindGuestCpp(files_find_mask, fuf_flags);
   int64_t res = 0;
-  for (auto *tmpde = tmpde1; tmpde; tmpde = tmpde->next)
-    if (LongLinesFileCpp(tmpde->full_name, cols))
+  CUtilityFile io(__builtin_frame_address(0),LongLinesFileHC);
+  for (auto *tmpde=tmpde1;tmpde && !io.error;tmpde=tmpde->next)
+    if (LongLinesFile(tmpde->full_name,cols,io))
       res++;
   DirTreeDelCpp(tmpde1);
+  io.Finish();
   return res;
 }
 
-extern "C" void SUFileCpp(const char *filename,int64_t suf_flags,
-                          uint64_t indent_scale_factor)
+static void SUFile(const char *filename,int64_t suf_flags,
+                   uint64_t indent_scale_factor,CUtilityFile &io)
 {
-  auto *doc = DocReadCpp(filename, DOCF_PLAIN_TEXT_TABS | DOCF_NO_CURSOR);
+  auto *doc=io.Read(filename,DOCF_PLAIN_TEXT_TABS|DOCF_NO_CURSOR);
   if (!doc)
     return;
   bool chged = false;
@@ -198,9 +230,17 @@ extern "C" void SUFileCpp(const char *filename,int64_t suf_flags,
     const uint64_t args[]{reinterpret_cast<uintptr_t>(filename),
                           uint64_t(reduced)};
     PrintCpp("Reduced %s by %d chars\n", 2, args);
-    DocWriteCpp(doc, false);
+    io.Write(doc);
   }
   DocDelCpp(doc);
+}
+
+extern "C" void SUFileCpp(const char *filename,int64_t suf_flags,
+                          uint64_t indent_scale_factor)
+{
+  CUtilityFile io(__builtin_frame_address(0));
+  SUFile(filename,suf_flags,indent_scale_factor,io);
+  io.Finish();
 }
 
 extern "C" void SUCpp(const char *files_find_mask, int64_t suf_flags,
@@ -208,9 +248,11 @@ extern "C" void SUCpp(const char *files_find_mask, int64_t suf_flags,
 {
   const auto fuf_flags = FileUtilityFlags("+f+F+T", fu_flags);
   auto *tmpde1 = FilesFindGuestCpp(files_find_mask, fuf_flags);
-  for (auto *tmpde = tmpde1; tmpde; tmpde = tmpde->next)
-    SUFileCpp(tmpde->full_name, suf_flags, indent_scale_factor);
+  CUtilityFile io(__builtin_frame_address(0),SUFileHC);
+  for (auto *tmpde=tmpde1;tmpde && !io.error;tmpde=tmpde->next)
+    SUFile(tmpde->full_name,suf_flags,indent_scale_factor,io);
   DirTreeDelCpp(tmpde1);
+  io.Finish();
 }
 
 extern "C" void S2TCpp(const char *files_find_mask, const char *fu_flags)

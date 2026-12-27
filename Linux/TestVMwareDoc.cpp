@@ -46,14 +46,14 @@ Free(vm_adam_line);
   start+="\n"+Source("KCfgCasts.HC");
   start+="\n"+Source("DVDWindow.HC");
   start+="\n"+Source("ATAPoll.HC");
+  start+="\n"+ReferenceStorageSource("utility-files");
   start+="\n"+Source("GrInitTablesProbe.HC");
   start+="\n"+Source("GrInitReentry.HC");
   start+="\n"+Source("GrInitMenus.HC");
   start+="\n"+Source("HeapReuse.HC");
   start+="\n"+Source("HeaderLayout.HC");
-  // The reference probe stops before Home loads these two optional utilities.
-  start+="\n#include \"::/Adam/Opt/Utils/Profiler\"\n"
-         "#include \"::/Adam/Opt/Utils/StrUtils\"\n";
+  // UtilityFiles already loaded StrUtils. Home normally loads Profiler.
+  start+="\n#include \"::/Adam/Opt/Utils/Profiler\"\n";
   start+="\n"+Source("GlobalStorage.HC");
   start+="\n"+Source("CompilerOperands.HC");
   start+="\n"+Source("LexNumbers.HC");
@@ -76,6 +76,9 @@ Free(vm_adam_line);
                      ("B:/Mem/"+file+".Z").c_str());
   }
   start+="\n"+Source("SupplementalMemory.HC");
+  start+="\n"+StockFile("Home/Supplemental/Sup1Blog/Paintings1.HC","B:/Paintings1.HC");
+  start+="\n"+StockFile("Home/Supplemental/Sup1Blog/Paintings2.HC","B:/Paintings2.HC");
+  start+="\n"+Source("PaintingsProbe.HC");
   start+="\n"+StockFile("Home/Supplemental/Sup1CodeScraps/Rezip.HC","B:/Rezip.HC");
   start+="\n"+Source("RezipProbe.HC");
   start+="\nProbeSerial(DocSave(DocPut));\nwhile (TRUE) Sleep(100);\n";
@@ -137,6 +140,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Read callers ","FFFF DONE"},{"Kernel choices ","FFFF DONE"},
       {"Boot calculations ","FFF DONE"},{"Boot casts ","FFFF DONE"},
       {"DVD window ","FFFFF DONE"},{"ATA polling ","FFF DONE"},
+      {"Utility files ","3FFFFFFFF 1FFF DONE"},
       {"Graphics tables ","3FF DONE"},{"Graphics reentry ","7F DONE"},
       {"Sprite menus ","FF FF 3 DONE"},
       {"Heap reuse ","7F FF DONE"},
@@ -150,7 +154,8 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Line output ","3F 4608 4608 589824 DONE"},
       {"Doc file errors ","1FF 7F F FFFF DONE"},
       {"        Dictionary aliases ","F DONE"},{"        Dictionary words ","BAD8B1C4DED5BE8B DONE"},
-      {"Supplemental memory ","FF F DONE"},{"Legacy archives ","7FF DONE"}};
+      {"Supplemental memory ","FF F DONE"},{"Paintings ","FF DONE"},
+      {"Legacy archives ","7FF DONE"}};
   CSamples tables,small,large,words,heap,compiler,numbers,lines,redsea,fat;
   unsigned cached=0,uncached=0,bad_volume=0,bad_extent=0,short_images=0;
   size_t next=0;

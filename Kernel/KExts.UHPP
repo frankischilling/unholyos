@@ -14,7 +14,7 @@ struct CDocExport
   const char *name;
   uintptr_t address;
 };
-extern const CDocExport doc_exports[10];
+extern const CDocExport doc_exports[11];
 
 // Native C++ entries for the compiler imports in Kernel/Kernel.PRJ.
 struct CCompilerImports

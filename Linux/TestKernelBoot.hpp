@@ -102,7 +102,7 @@ static constexpr std::string_view compiler_doc_imports[]{
     "__unholyos_sysv.DocDelCpp","__unholyos_sysv.DocLoadCpp",
     "__unholyos_sysv.DocNewCpp","__unholyos_sysv.DocPrintCpp",
     "__unholyos_sysv.DocPutLineCpp","__unholyos_sysv.DocSizeCpp",
-    "__unholyos_sysv.DocWriteCpp","DocWrite"};
+    "__unholyos_sysv.DocWriteCpp","__unholyos_sysv.DocWriteChecked","DocWrite"};
 
 static bool CompilerDocImport(std::string_view name)
 {

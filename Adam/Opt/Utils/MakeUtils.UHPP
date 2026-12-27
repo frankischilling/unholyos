@@ -1,0 +1,31 @@
+#pragma once
+
+#include "../../ABlkDev/ADskB.UHPP"
+#include "../../DolDoc/DolDoc.UHPP"
+
+// A HolyC throw skips C++ destructors. Hold the error until the caller
+// has freed its documents, names and directory list.
+struct CUtilityFile
+{
+  CDiagnosticCaller caller,inner;
+  uint64_t error=0;
+
+  explicit CUtilityFile(const void *frame,void (*entry)()=nullptr)
+    : caller(CDiagnosticCaller::Adapter(frame)),inner(entry,&caller) {}
+
+  CDoc *Read(const char *name,int64_t flags)
+  {
+    return DocReadAtCpp(name,flags,error,inner.entry?inner:caller);
+  }
+
+  void Write(CDoc *doc)
+  {
+    DocWriteChecked(doc,false,error);
+  }
+
+  void Finish() const
+  {
+    if (error)
+      RaiseHolyC(error);
+  }
+};

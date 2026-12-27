@@ -44,6 +44,7 @@ ODEProbe
 FindProbe
 DocUtilsProbe
 StrUtilsProbe
+UtilityFiles
 TouchProbe
 FileBMPProbe
 MediaReadErrors

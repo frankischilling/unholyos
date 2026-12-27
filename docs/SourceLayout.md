@@ -10245,10 +10245,14 @@ because stock TempleOS loads `FileBMP.HC` on demand.
 
 `Adam/Opt/Utils/StrUtils.UCPP` follows Terry A. Davis's `StrUtils.HC`.
 `Sort` orders complete line groups by their first text entry and leaves
-the final incomplete group outside the sort. A nonpositive
-group size returns zero before opening the file. `Words` uses the
-`char_bmp_alpha` symbol as its default bitmap and appends its results
-to the current document. `LongLines`, `SU`, and `S2T` use the
+the final incomplete group outside the sort. It reads the input before
+dividing by the group size. An invalid drive raises `'Drv'` even if the
+size is zero. With a readable input, a zero size raises `'DivZero'`.
+A negative size and no text entries produce an empty output. With a
+negative size and at least one text entry, the reference loop never
+advances `i`. The port returns zero without overwriting the file.
+`Words` uses the `char_bmp_alpha` symbol as its default bitmap and
+appends its results to the current document. `LongLines`, `SU`, and `S2T` use the
 reference file masks and preserve the original defaults for recursion.
 
 `Kernel/StrB.UCPP` sizes `ScaleIndent` for the tabs and spaces it
