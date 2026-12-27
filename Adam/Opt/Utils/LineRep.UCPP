@@ -1,22 +1,33 @@
-#include "../../ABlkDev/ADskB.UHPP"
-#include "../../DolDoc/DolDoc.UHPP"
+#include "MakeUtils.UHPP"
 
-extern "C" uint64_t LineRep1Cpp(CDirEntry *tmpde)
+extern "C" void LineRep1HC();
+
+static uint64_t LineRep1(CDirEntry *tmpde,CUtilityFile &io)
 {
   uint64_t res = 0;
   for (; tmpde; tmpde = tmpde->next) {
     uint64_t i = 0;
     if (tmpde->attr & RS_ATTR_DIR)
-      i = LineRep1Cpp(tmpde->sub);
+      i=LineRep1(tmpde->sub,io);
     else {
-      auto *doc = DocReadCpp(tmpde->full_name, 0);
+      auto *doc=io.Read(tmpde->full_name,0);
       if (doc && doc->head.next != &doc->head)
         i = int64_t(doc->head.last->y) + 2;
       DocDelCpp(doc);
     }
+    if (io.error)
+      break;
     tmpde->user_data = i;
     res += i;
   }
+  return res;
+}
+
+extern "C" uint64_t LineRep1Cpp(CDirEntry *tmpde)
+{
+  CUtilityFile io(__builtin_frame_address(0));
+  auto res=LineRep1(tmpde,io);
+  io.Finish();
   return res;
 }
 
@@ -42,17 +53,20 @@ extern "C" uint64_t LineRepCpp(const char *files_find_mask,
   auto *tmpde1=FilesFindGuestCpp(files_find_mask,flags);
   auto *doc = DocNewCpp(nullptr, nullptr);
   uint64_t res = 0;
-  if (doc && tmpde1) {
-    res = LineRep1Cpp(tmpde1);
+  CUtilityFile io(__builtin_frame_address(0),LineRep1HC);
+  if (doc && tmpde1)
+    res=LineRep1(tmpde1,io);
+  if (doc && tmpde1 && !io.error) {
     uint64_t args[]{res, reinterpret_cast<uintptr_t>(files_find_mask)};
     DocPrintCpp(doc, "%8,d $TR+C,\"%s\"$\n$ID,2$", 2, args);
     LineRep2Cpp(doc, tmpde1);
     DocPrintCpp(doc, "$ID,-2$", 0, nullptr);
   }
   DirTreeDelCpp(tmpde1);
-  if (auto *dst = DocPut(); doc && dst)
+  if (auto *dst=DocPut();doc && dst && !io.error)
     DocInsDoc(*dst, *doc);
   DocDelCpp(doc);
+  io.Finish();
   return res;
 }
 

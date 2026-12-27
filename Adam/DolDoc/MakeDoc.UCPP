@@ -20,6 +20,7 @@ const CDocExport doc_exports[]{
   DOC_EXPORT(DocPutLineCpp),
   DOC_EXPORT(DocSizeCpp),
   DOC_EXPORT(DocWriteCpp),
+  DOC_EXPORT(DocWriteChecked),
   {"DocWrite",reinterpret_cast<uintptr_t>(DocWriteHC)}
 };
 #undef DOC_EXPORT

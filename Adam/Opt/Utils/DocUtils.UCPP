@@ -1,15 +1,15 @@
-#include "../../ABlkDev/ADskB.UHPP"
-#include "../../DolDoc/DolDoc.UHPP"
+#include "MakeUtils.UHPP"
 
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
+extern "C" void CursorRemFileHC(),CollapseFileHC(),DocOptFileHC();
 
 constexpr uint64_t FUF_CANCEL = 1 << 4, FUF_RISKY = 1 << 5;
 
 // CursorRem and Collapse keep the directory entry's original timestamp.
-static void DocWriteDate(CDoc *doc,const CDate *datetime)
+static void DocWriteDate(CDoc *doc,const CDate *datetime,CUtilityFile &io)
 {
   if (!datetime) {
-    DocWriteCpp(doc,false);
+    io.Write(doc);
     return;
   }
   const auto *name = doc->filename.name;
@@ -17,45 +17,52 @@ static void DocWriteDate(CDoc *doc,const CDate *datetime)
     return;
   size_t size;
   if (auto *data = DocSaveCpp(doc, &size)) {
-    FileWriteCpp(name, data, size, DateBits(*datetime), doc->file_attr);
+    FileWriteChecked(name,data,size,DateBits(*datetime),doc->file_attr,io.error);
     Free(data);
   }
 }
 
-static void CursorRemFile(const char *filename,const CDate *datetime)
+static void CursorRemFile(const char *filename,const CDate *datetime,CUtilityFile &io)
 {
-  if (auto *doc = DocReadCpp(filename, DOCF_PLAIN_TEXT | DOCF_NO_CURSOR)) {
-    DocWriteDate(doc,datetime);
+  if (auto *doc=io.Read(filename,DOCF_PLAIN_TEXT|DOCF_NO_CURSOR)) {
+    DocWriteDate(doc,datetime,io);
     DocDelCpp(doc);
   }
 }
 
 extern "C" void CursorRemFileCpp(const char *filename)
 {
-  CursorRemFile(filename,nullptr);
+  CUtilityFile io(__builtin_frame_address(0));
+  CursorRemFile(filename,nullptr,io);
+  io.Finish();
 }
 
 extern "C" void CursorRemCpp(const char *files_find_mask)
 {
   const auto fuf_flags = FileUtilityFlags("+r+T+f+F+O", nullptr);
   auto *tmpde1 = FilesFindGuestCpp(files_find_mask, fuf_flags);
-  for (auto *tmpde = tmpde1; tmpde; tmpde = tmpde->next)
-    CursorRemFile(tmpde->full_name,&tmpde->datetime);
+  CUtilityFile io(__builtin_frame_address(0),CursorRemFileHC);
+  for (auto *tmpde=tmpde1;tmpde && !io.error;tmpde=tmpde->next)
+    CursorRemFile(tmpde->full_name,&tmpde->datetime,io);
   DirTreeDelCpp(tmpde1);
+  io.Finish();
 }
 
-static void CollapseFile(const char *filename,bool collapse,const CDate *datetime)
+static void CollapseFile(const char *filename,bool collapse,const CDate *datetime,
+                         CUtilityFile &io)
 {
-  if (auto *doc = DocReadCpp(filename, DOCF_NO_CURSOR)) {
+  if (auto *doc=io.Read(filename,DOCF_NO_CURSOR)) {
     DocCollapseCpp(collapse, doc);
-    DocWriteDate(doc,datetime);
+    DocWriteDate(doc,datetime,io);
     DocDelCpp(doc);
   }
 }
 
 extern "C" void CollapseFileCpp(const char *filename,uint8_t collapse)
 {
-  CollapseFile(filename,collapse,nullptr);
+  CUtilityFile io(__builtin_frame_address(0));
+  CollapseFile(filename,collapse,nullptr,io);
+  io.Finish();
 }
 
 extern "C" void CollapseCpp(const char *files_find_mask, uint8_t collapse,
@@ -63,10 +70,12 @@ extern "C" void CollapseCpp(const char *files_find_mask, uint8_t collapse,
 {
   const auto fuf_flags = FileUtilityFlags("+r+f+F+$+O", fu_flags);
   auto *tmpde1 = FilesFindGuestCpp(files_find_mask, fuf_flags);
-  for (auto *tmpde = tmpde1; tmpde && !(fuf_flags & FUF_CANCEL);
-       tmpde = tmpde->next)
-    CollapseFile(tmpde->full_name,collapse,&tmpde->datetime);
+  CUtilityFile io(__builtin_frame_address(0),CollapseFileHC);
+  for (auto *tmpde=tmpde1;tmpde && !io.error && !(fuf_flags&FUF_CANCEL);
+       tmpde=tmpde->next)
+    CollapseFile(tmpde->full_name,collapse,&tmpde->datetime,io);
   DirTreeDelCpp(tmpde1);
+  io.Finish();
 }
 
 extern "C" int64_t DocOptEntryCpp(CDoc *,CDocEntryBase &base,uint64_t fuf_flags)
@@ -143,9 +152,9 @@ extern "C" int64_t DocOptDocCpp(CDoc &doc, uint64_t fuf_flags)
   return res;
 }
 
-extern "C" int64_t DocOptFileCpp(const char *filename, uint64_t fuf_flags)
+static int64_t DocOptFile(const char *filename,uint64_t fuf_flags,CUtilityFile &io)
 {
-  auto *doc = DocReadCpp(filename, 0);
+  auto *doc=io.Read(filename,0);
   if (!doc)
     return 0;
   const auto res = DocOptDocCpp(*doc, fuf_flags);
@@ -153,13 +162,21 @@ extern "C" int64_t DocOptFileCpp(const char *filename, uint64_t fuf_flags)
     const uint64_t args[]{uint64_t(res),
                           reinterpret_cast<uintptr_t>(doc->filename.name)};
     PrintCpp("-%d:%s\n", 2, args);
-    DocWriteCpp(doc, false);
+    io.Write(doc);
   }
   DocDelCpp(doc);
   return res;
 }
 
-extern "C" int64_t DocOptLstCpp(CDirEntry *tmpde, uint64_t fuf_flags)
+extern "C" int64_t DocOptFileCpp(const char *filename,uint64_t fuf_flags)
+{
+  CUtilityFile io(__builtin_frame_address(0));
+  auto res=DocOptFile(filename,fuf_flags,io);
+  io.Finish();
+  return res;
+}
+
+static int64_t DocOptLst(CDirEntry *tmpde,uint64_t fuf_flags,CUtilityFile &io)
 {
   int64_t res = 0;
   while (tmpde) {
@@ -168,13 +185,25 @@ extern "C" int64_t DocOptLstCpp(CDirEntry *tmpde, uint64_t fuf_flags)
       if (tmpde->sub) {
         const uint64_t args[]{reinterpret_cast<uintptr_t>(tmpde->full_name)};
         PrintCpp("Scanning Directory: %s\n", 1, args);
-        res += DocOptLstCpp(tmpde->sub, fuf_flags);
+        res+=DocOptLst(tmpde->sub,fuf_flags,io);
       }
     } else
-      res += DocOptFileCpp(tmpde->full_name, fuf_flags);
+      res+=DocOptFile(tmpde->full_name,fuf_flags,io);
     DirEntryDelCpp(tmpde);
+    if (io.error) {
+      DirTreeDelCpp(tmpde1);
+      break;
+    }
     tmpde = tmpde1;
   }
+  return res;
+}
+
+extern "C" int64_t DocOptLstCpp(CDirEntry *tmpde,uint64_t fuf_flags)
+{
+  CUtilityFile io(__builtin_frame_address(0),DocOptFileHC);
+  auto res=DocOptLst(tmpde,fuf_flags,io);
+  io.Finish();
   return res;
 }
 

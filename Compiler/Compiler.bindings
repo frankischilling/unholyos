@@ -789,6 +789,7 @@ import native _Z11ChkPtrRangePKvm __unholyos_sysv.ChkPtrRange
 import native _Z12SourceSymbolPK5CHashb __unholyos_sysv.SourceSymbol
 import native _Z6ChkPtrPKv __unholyos_sysv.ChkPtr
 import native DocReadGuestCpp __unholyos_sysv.DocReadGuestCpp
+import native DocReadAtCpp __unholyos_sysv.DocReadAtCpp
 import native PCIReadU8 __unholyos_sysv.PCIReadU8
 import native PCIReadU16 __unholyos_sysv.PCIReadU16
 import native F64AbsBits __unholyos_sysv.F64AbsBits
@@ -1051,6 +1052,7 @@ import native _Z11QSortNativePvlmPFlPKvS1_E __unholyos_sysv.QSortNative
 import native DocCenterCpp __unholyos_sysv.DocCenterCpp
 import native DocGoToLineCpp __unholyos_sysv.DocGoToLineCpp
 import native DocWriteCpp __unholyos_sysv.DocWriteCpp
+import native _Z15DocWriteCheckedP4CDochRm __unholyos_sysv.DocWriteChecked
 import native EdCurU8Cpp __unholyos_sysv.EdCurU8Cpp
 import native EdGoToFunCpp __unholyos_sysv.EdGoToFunCpp
 import native PopUpReplaceSkipAllCancelCpp __unholyos_sysv.PopUpReplaceSkipAllCancelCpp

@@ -15,6 +15,7 @@
       KERNEL_EXPORT("SourceSymbol", reinterpret_cast<uintptr_t>(SourceSymbol))
       KERNEL_EXPORT("ChkPtr", reinterpret_cast<uintptr_t>(ChkPtr))
       KERNEL_EXPORT("DocReadGuestCpp", reinterpret_cast<uintptr_t>(DocReadGuestCpp))
+      KERNEL_EXPORT("DocReadAtCpp", reinterpret_cast<uintptr_t>(DocReadAtCpp))
       KERNEL_EXPORT("PCIReadU8", reinterpret_cast<uintptr_t>(PCIReadU8))
       KERNEL_EXPORT("PCIReadU16", reinterpret_cast<uintptr_t>(PCIReadU16))
       KERNEL_EXPORT("F64AbsBits", reinterpret_cast<uintptr_t>(F64AbsBits))

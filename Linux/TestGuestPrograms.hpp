@@ -1527,7 +1527,7 @@ inline void CCharacterGraphicsTest::RunPrograms()
         }
         cmd("DocClear(,1);HelpIdxOpen;0;");
       } else if (reference && (probe_name=="doc-load-state" || probe_name=="kernel-choices" ||
-                               probe_name=="dictionary-errors")) {
+                               probe_name=="dictionary-errors" || probe_name=="utility-files")) {
         auto file=dir/(std::string(probe_name)+".HC");
         std::ofstream(file,std::ios::binary)<<ReferenceStorageSource(probe_name);
         upload(fs::absolute(file),true);

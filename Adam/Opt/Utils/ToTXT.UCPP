@@ -1,4 +1,4 @@
-#include "../../DolDoc/DolDoc.UHPP"
+#include "MakeUtils.UHPP"
 
 extern "C" char *ExtChgCpp(const char *name, const char *ext);
 extern "C" CTaskSettings *SettingsPushCpp(CTask *task, int64_t flags);
@@ -125,17 +125,22 @@ extern "C" void ToTXTCpp(const char *in_name, const char *out_name,
 
   auto *in = ExtDftCpp(in_name, "DD.Z");
   auto *out = out_name ? ExtDftCpp(out_name, "TXT") : ExtChgCpp(in_name, "TXT");
-  auto *doc_in = in && out ? DocReadCpp(in, 0) : nullptr;
+  CUtilityFile io(__builtin_frame_address(0));
+  auto *doc_in=in && out?io.Read(in,0):nullptr;
   auto *doc_out = doc_in ? Doc2TXTCpp(doc_in) : nullptr;
   const bool fits = doc_out && StrLen(out) < sizeof(doc_out->filename.name);
   if (fits)
     StrCpyCpp(doc_out->filename.name, out);
 
-  SettingsPopCpp(nullptr, 0);
+  // ToTXT.HC pops after the conversion and before DocWrite. A failed
+  // input leaves the temporary width on the caller's settings stack.
+  if (!io.error)
+    SettingsPopCpp(nullptr,0);
   if (fits)
-    DocWriteCpp(doc_out, false);
+    io.Write(doc_out);
   DocDelCpp(doc_in);
   DocDelCpp(doc_out);
   Free(in);
   Free(out);
+  io.Finish();
 }

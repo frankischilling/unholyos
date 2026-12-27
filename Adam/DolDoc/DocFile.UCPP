@@ -65,8 +65,10 @@ extern "C" void DocLoadCpp(CDoc *doc, const uint8_t *src, int64_t size)
 
 CDoc *DocRead(const char *name, int64_t flags, const CDocReadContext *parent,
               CTask *task,const char *source_name,bool guest,
-              const CDiagnosticCaller *caller)
+              const CDiagnosticCaller *caller,uint64_t *read_error)
 {
+  if (read_error)
+    *read_error=0;
   if (!name)
     name=blkdev.tmp_filename;
   uint64_t error;
@@ -108,9 +110,12 @@ CDoc *DocRead(const char *name, int64_t flags, const CDocReadContext *parent,
     Free(src);
   }
   Free(path);
-  if (guest && error) {
+  if (error && (guest || read_error)) {
     DocDelCpp(doc);
-    RaiseHolyC(error);
+    if (guest)
+      RaiseHolyC(error);
+    *read_error=error;
+    return nullptr;
   }
   return doc;
 }
@@ -124,6 +129,15 @@ extern "C" CDoc *DocReadGuestCpp(const char *name,int64_t flags)
 {
   const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
   return DocRead(name,flags,nullptr,nullptr,nullptr,true,&caller);
+}
+
+extern "C" void DocReadHC();
+
+extern "C" CDoc *DocReadAtCpp(const char *name,int64_t flags,uint64_t &error,
+                              const CDiagnosticCaller &caller)
+{
+  const CDiagnosticCaller read{DocReadHC,&caller};
+  return DocRead(name,flags,nullptr,nullptr,nullptr,false,&read,&error);
 }
 
 static bool PlainEntry(const CDocEntryBase &entry)
@@ -394,7 +408,7 @@ void DocUndoRestore(CDoc &doc)
   doc.flags &= ~DOCF_UNDO_DIRTY;
 }
 
-extern "C" void DocReadHC(),DocTypeHC();
+extern "C" void DocTypeHC();
 
 static uint64_t DocType(CDoc *doc,const char *name,int64_t trailing_new_lines,
                         const CDiagnosticCaller &caller)

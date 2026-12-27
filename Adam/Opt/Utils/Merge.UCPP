@@ -1,6 +1,7 @@
-#include "../../ABlkDev/ADskB.UHPP"
+#include "MakeUtils.UHPP"
 #include "Diff.UHPP"
 
+extern "C" void DiffHC();
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 
 constexpr uint64_t FUF_DIFF = 2;
@@ -15,16 +16,16 @@ extern "C" CDirEntry *MGFindCpp(const CDirEntry &needle_entry, CDirEntry *haysta
   return nullptr;
 }
 
-extern "C" void Merge2Cpp(CDirEntry *tmpde1,CDirEntry *tmpde2,
-                          const uint64_t &fuf_flags,int64_t &df_flags)
+static void Merge2(CDirEntry *tmpde1,CDirEntry *tmpde2,
+                   const uint64_t &fuf_flags,int64_t &df_flags,CUtilityFile &io)
 {
-  for (; tmpde1 && !(df_flags & DF_ABORT_ALL_FILES); tmpde1 = tmpde1->next) {
+  for (;tmpde1 && !io.error && !(df_flags&DF_ABORT_ALL_FILES);tmpde1=tmpde1->next) {
     auto *tmpde = MGFindCpp(*tmpde1, tmpde2);
     const uint64_t name = reinterpret_cast<uintptr_t>(tmpde1->full_name);
     if (!tmpde)
       PrintCpp("$BROWN$Does Not Exist:%s$FG$\n", 1, &name);
     else if (tmpde1->attr & RS_ATTR_DIR)
-      Merge2Cpp(tmpde1->sub, tmpde->sub, fuf_flags, df_flags);
+      Merge2(tmpde1->sub,tmpde->sub,fuf_flags,df_flags,io);
     else {
       const auto dt1 = int64_t(DateBits(tmpde1->datetime));
       const auto dt2 = int64_t(DateBits(tmpde->datetime));
@@ -34,10 +35,18 @@ extern "C" void Merge2Cpp(CDirEntry *tmpde1,CDirEntry *tmpde2,
         PrintCpp("%s\n", 1, &name);
         if ((fuf_flags & FUF_DIFF) &&
             FilesFindMatch(tmpde1->full_name, FILEMASK_TXT))
-          DiffCpp(tmpde->full_name, tmpde1->full_name, &df_flags);
+          Diff(tmpde->full_name,tmpde1->full_name,&df_flags,io);
       }
     }
   }
+}
+
+extern "C" void Merge2Cpp(CDirEntry *tmpde1,CDirEntry *tmpde2,
+                          const uint64_t &fuf_flags,int64_t &df_flags)
+{
+  CUtilityFile io(__builtin_frame_address(0),DiffHC);
+  Merge2(tmpde1,tmpde2,fuf_flags,df_flags,io);
+  io.Finish();
 }
 
 extern "C" void MergeCpp(const char *dst_files_find_mask,
@@ -54,9 +63,11 @@ extern "C" void MergeCpp(const char *dst_files_find_mask,
     RethrowHolyC();
   }
   int64_t df_flags = 0;
-  Merge2Cpp(tmpde1, tmpde2, flags & FUF_DIFF, df_flags);
+  CUtilityFile io(__builtin_frame_address(0),DiffHC);
+  Merge2(tmpde1,tmpde2,flags&FUF_DIFF,df_flags,io);
   DirTreeDelCpp(tmpde1);
   DirTreeDelCpp(tmpde2);
+  io.Finish();
 }
 
 extern "C" void NewFilesCpp(const char *files_find_mask, int64_t cdt,

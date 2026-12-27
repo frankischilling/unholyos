@@ -260,6 +260,20 @@ errors for HolyC callers after releasing the temporary document.
 separate links. In `Adam/Opt/Utils/LinkChk.HC`, `progress2_max` changes
 before flag scanning and drive selection, even if either call throws.
 
+[UtilityFiles.HC](../Linux/Fixtures/UtilityFiles.HC) calls the original
+utilities from `Adam/Opt/Utils/MakeUtils.HC` on TempleOS and the native
+entries on UnholyOS. `make test-storage-services` checks 34 file operations
+and 13 diagnostic checks. The expected result is
+`Utility files 3FFFFFFFF 1FFF DONE`. The first failed write leaves the
+caller on the output drive. In `ToTXT.HC`, a failed read leaves the
+settings pushed, while the write runs after `SettingsPop`. The fixture
+restores both settings and the directory before the next program.
+
+[MakeUtils.UHPP](../Adam/Opt/Utils/MakeUtils.UHPP) carries the original
+caller names through `DocRead` and `FileRead`. On an error, the utility
+releases its temporary documents and directory lists before it raises
+the HolyC exception. `Diff` reports each missing input separately.
+
 The boot test checks another 12 functions from `DocFind.HC`, the two
 editor form classes, the ten terminal menu choices and the three replace
 dialog choices. `EdGoToLine` uses the same form as Ctrl+G. The compiler

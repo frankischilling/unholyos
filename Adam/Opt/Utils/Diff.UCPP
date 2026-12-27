@@ -1,7 +1,6 @@
 #include "Diff.UHPP"
 #include "../../../Kernel/Compress.UHPP"
-#include "../../ABlkDev/ADskB.UHPP"
-#include "../../DolDoc/DolDoc.UHPP"
+#include "MakeUtils.UHPP"
 
 extern "C" void PrintCpp(const char *fmt, int64_t argc, const uint64_t *argv);
 extern "C" void _MEMCMP();
@@ -293,19 +292,19 @@ static bool DiffLines(CDoc &doc, CDiffLines &lines)
   return true;
 }
 
-extern "C" uint64_t DiffCpp(const char *dst_file, const char *src_file,
-                            int64_t *_df_flags)
+bool Diff(const char *dst_file,const char *src_file,int64_t *_df_flags,CUtilityFile &io)
 {
   auto df_flags = _df_flags ? *_df_flags & DF_ABORT_ALL_FILES : 0;
-  auto *doc1 = DocReadCpp(dst_file, DOCF_PLAIN_TEXT_TABS | DOCF_NO_CURSOR);
-  auto *doc2 = DocReadCpp(src_file, DOCF_PLAIN_TEXT_TABS | DOCF_NO_CURSOR);
+  constexpr auto flags=DOCF_PLAIN_TEXT_TABS|DOCF_NO_CURSOR;
+  auto *doc1=io.Read(dst_file,flags);
+  auto *doc2=doc1?io.Read(src_file,flags):nullptr;
   CDiffLines a{}, b{};
   bool res = false;
   if (doc1 && doc2 && DiffLines(*doc1, a) && DiffLines(*doc2, b)) {
     res=DiffRange(*doc1,df_flags,0,a.cnt,0,b.cnt,a,b);
     if ((df_flags & DF_MODIFIED) && !(df_flags & DF_DONT_MODIFIED))
-      DocWriteCpp(doc1, false);
-    if (DiffBinsCpp(*doc1, *doc2)) {
+      io.Write(doc1);
+    if (!io.error && DiffBinsCpp(*doc1, *doc2)) {
       PrintCpp("$RED$Bin Data is Different$FG$\n", 0, nullptr);
       res = true;
     }
@@ -314,8 +313,17 @@ extern "C" uint64_t DiffCpp(const char *dst_file, const char *src_file,
   DocDelCpp(doc2);
   Free(a.sorted);
   Free(b.sorted);
-  if (_df_flags)
+  if (_df_flags && !io.error)
     *_df_flags = df_flags;
+  return res;
+}
+
+extern "C" uint64_t DiffCpp(const char *dst_file,const char *src_file,
+                            int64_t *_df_flags)
+{
+  CUtilityFile io(__builtin_frame_address(0));
+  auto res=Diff(dst_file,src_file,_df_flags,io);
+  io.Finish();
   return res;
 }
 

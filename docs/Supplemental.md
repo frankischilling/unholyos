@@ -192,6 +192,18 @@ to run the same files on the V5.03 DVD's RAM disk.
 Another source on disc 1, [`DocIDE.HC`](../Home/Supplemental/Sup1CodeScraps/DocIDE.HC),
 uses `DOCT_BPT` on line 275. Neither V5.03 nor the rewrite defines that
 document entry. Both stop at the same line when compiling the original.
+The same applies to [`KUSB.HC`](../Home/Supplemental/Sup1CodeScraps/KUSB.HC).
+Line 92 refers to `dev.uncached_heap`, a field absent from both systems.
+
+The VMware document test runs [PaintingsProbe.HC](../Linux/Fixtures/PaintingsProbe.HC)
+with the original [Paintings1.HC](../Home/Supplemental/Sup1Blog/Paintings1.HC)
+and [Paintings2.HC](../Home/Supplemental/Sup1Blog/Paintings2.HC).
+It loads the first script with `CCF_JUST_LOAD`, calls `Main` with a missing
+HTML file and checks the message. It supplies three title and ID pairs
+in the saved editor format for the second script. The test compares the
+input, two-line sort and generated links byte for byte. Both guests print
+`Paintings FF DONE`. This covers the offline conversion. It leaves the
+first script's editor macro and the external website untested.
 
 `make test-supplemental-boot` runs two BIOS examples from the first disc.
 It copies Terry A. Davis's original files to B and saves the guest output
