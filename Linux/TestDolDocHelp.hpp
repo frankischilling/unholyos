@@ -420,6 +420,8 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test,bool hard_drive=false)
   verify_source("MN:ACDDefsPutHC","Adam/AutoComplete/ACFill.asm");
   verify_source("MN:AutoCompleteHC","Adam/AutoComplete/ACTask.asm");
   verify_source("MN:MakeAll","Adam/Opt/Boot/BootHDIns.HC");
+  verify_source("MN:BootHDNative","Adam/Opt/Boot/BootHDInsCmd.UCPP");
+  verify_source("MN:BootInsLoad","Adam/Opt/Boot/BootHDInsCmd.asm");
   verify_source("MN:TimeFileRead","Apps/TimeClock/TimeClk.HC");
   verify_source("MN:Budget","Apps/Budget/BgtMain.HC.Z");
   verify_source("MN:VocabQuiz","Apps/Vocabulary/VocabQuiz.HC");

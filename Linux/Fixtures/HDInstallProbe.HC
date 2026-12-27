@@ -26,6 +26,44 @@ U0 hdbuildfail()
   "PBR BUILD ABORT DONE\n";
 }
 
+// BootMakeAll left the two one-byte projects on the RAM disk.
+U0 hdpartial()
+{
+  CDrv *dv=Let2Drv('B');
+  U8 *old=MAlloc(BLK_SIZE),*br=MAlloc(BLK_SIZE),*dir=DirCur;
+  I64 size,after;
+  U8 *first=FileRead("B:/Kernel.BIN.C",&size),*last;
+  Bool ok=Cd("B:/") && DirMk("Compiler/Native") &&
+      FileWrite("Compiler/Native/NativeKernelImage.BIN","x",1) &&
+      BlkRead(dv,old,dv->drv_offset,1);
+  BootHDIns('B');
+  last=FileRead("B:/Kernel.BIN.C",&after);
+  ok=ok && first && last && size==after && !MemCmp(first,last,size) &&
+      BlkRead(dv,br,dv->drv_offset,1) && !MemCmp(old,br,BLK_SIZE);
+  Free(last);
+  Free(first);
+  Free(br);
+  Free(old);
+  Cd(dir);
+  Free(dir);
+  "PBR INCOMPLETE %d DONE\n",ok;
+}
+
+U0 hdproject()
+{
+  U8 *dir=DirCur,*data;
+  I64 size;
+  Bool ok=FileWrite("B:/StartOS.HC","\n",1)!=0;
+  BootHDIns('B');
+  data=FileRead("B:/Kernel.BIN.C",&size);
+  ok=ok && data && size>sizeof(CBinFile) && data[sizeof(CBinFile)]==0x63 &&
+      !FileFind("B:/Kernel/Kernel.BIN.Z");
+  Free(data);
+  Cd(dir);
+  Free(dir);
+  "PBR PROJECT %d DONE\n",ok;
+}
+
 U0 hdcopy()
 {
   Bool ok=CopyTree("T:/Adam","D:/Adam") &&

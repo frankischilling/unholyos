@@ -74,6 +74,30 @@ $(VMWARE_MENU): Linux/VMwareMenu.asm
 	mkdir -p $(@D)
 	$(NASM) -f bin -o $@ $<
 
+VMWARE_MENU_D := $(BUILD)/Linux/VMwareMenuD.flp
+$(VMWARE_MENU_D): Linux/VMwareMenu.asm
+	mkdir -p $(@D)
+	$(NASM) -DVMWARE_MENU_SECOND -f bin -o $@ $<
+
+.PHONY: vmware-install run-vmware-install
+vmware-install: $(VMWARE_TOOL) $(NATIVE_INSTALL_ISO)
+	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) install "$(NATIVE_INSTALL_ISO)" "$(VMWARE_DIR)/UnholyOS-Install"
+
+run-vmware-install: vmware-install
+	"$(VMRUN)" -T ws start "$(call vmx_path,UnholyOS-Install)" $(VMWARE_UI)
+
+# Use two private copies of the wizard disk. The BIOS key chooses a
+# partition, and the unmodified installed master record loads it.
+VMWARE_INSTALL_DISK ?= $(shell cat "$(BUILD)/native-install-wizard/installed-disk.txt")
+.PHONY: vmware-installed test-vmware-installed
+vmware-installed: $(VMWARE_TOOL) $(VMWARE_MENU) $(VMWARE_MENU_D)
+	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) --menu-floppy "$(VMWARE_MENU)" disk "$(VMWARE_INSTALL_DISK)" "$(VMWARE_DIR)/Installed-C"
+	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) --menu-floppy "$(VMWARE_MENU_D)" disk "$(VMWARE_INSTALL_DISK)" "$(VMWARE_DIR)/Installed-D"
+
+test-vmware-installed: $(BUILD)/Linux/TestVMwareMP
+	$< --installed C "$(or $(VMWARE_CPUS),1)" "$(VMWARE_DIR)/Installed-C"/*.vmem
+	$< --installed D "$(or $(VMWARE_CPUS),1)" "$(VMWARE_DIR)/Installed-D"/*.vmem
+
 .PHONY: test-vmware-menu
 test-vmware-menu: $(HDD_TEST_IMAGE) $(VMWARE_MENU) $(BOOT_TEST)
 	$(BOOT_TEST) --vmware-menu "$(QEMU)" $< $(VMWARE_MENU) $(BUILD)/vmware-menu
@@ -105,7 +129,7 @@ run-vmware-reference: vmware-reference
 	"$(VMRUN)" -T ws start "$(call vmx_path,TempleOS-DVD)" $(VMWARE_UI)
 
 $(BUILD)/Linux/TestVMwareMP: Linux/TestVMwareMP.cpp Linux/TestMPVector.hpp Linux/VMware.hpp \
-                             Linux/TestTaskStack.hpp Linux/TestKCfgSizes.hpp Kernel/KernelA.UHPP \
+                             Linux/TestTaskStack.hpp Linux/TestKCfgSizes.hpp Kernel/KernelA.UHPP Adam/Gr/GrGlbls.UHPP \
                              $(BUILD)/Kernel/KDate.o
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -fno-pie -no-pie -Wl,--gc-sections -o $@ $< $(BUILD)/Kernel/KDate.o

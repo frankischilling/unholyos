@@ -32,7 +32,7 @@ extern "C" void MakeAll()
     RaiseHolyC(0);
 }
 
-CDrv &BootInsBuild(uint8_t drv_let)
+CDrv &BootInsBuild(uint8_t drv_let,void (*native)())
 {
   if (!BootInsDrv(drv_let))
     RaiseHolyC(0);
@@ -41,7 +41,12 @@ CDrv &BootInsBuild(uint8_t drv_let)
   // behavior in MakeAll, but never install an empty kernel over a boot disk.
   BootInsCheckProject("/Compiler/Compiler.PRJ.Z");
   BootInsCheckProject("/Kernel/Kernel.PRJ.Z");
-  MakeAll();
+  // The original StartOS distribution can carry the native tools too.
+  if (native && !FileFindCpp("/StartOS.HC.Z",nullptr,FUF_JUST_FILES|FUF_Z_OR_NOT_Z) &&
+      FileFindCpp("/Compiler/Native/NativeKernelImage.BIN",nullptr,FUF_JUST_FILES))
+    native();
+  else
+    MakeAll();
   return dv;
 }
 

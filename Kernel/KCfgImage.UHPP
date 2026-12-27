@@ -933,6 +933,11 @@ bool KCfgImage(const CKCfg &c,const char *mount,CKCfgBootT<Limit,Slots,Bytes> &b
           dev.type!=BDT_ISO_FILE_READ)
         return false;
       have_boot=true;
+    } else if (dev.type==BDT_ATA && dev.let<c.boot_drv_let && c.boot_drv_let<='L' &&
+               (dev.prt_num<0 || dev.prt_num>=c.boot_drv_let-dev.let)) {
+      // VMInstallDrv mounts the whole disk at C even for the D install.
+      // BlkDevAdd assigns consecutive letters to the usable partitions.
+      have_boot=true;
     }
     in.Space();
   }

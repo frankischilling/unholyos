@@ -36,6 +36,7 @@ make run
 | Task | Command |
 | --- | --- |
 | Live DVD in VMware Workstation | `make run` |
+| [Install to a blank VMware disk](docs/VMware.md#install-to-a-blank-virtual-disk) | `make run-vmware-install` |
 | Persistent `C:` drive in VMware | `make run-vmware-hd` |
 | Live DVD in QEMU | `make run-qemu` |
 | Build EFI media for supported hardware | `make efi` or `make efi-hd` |

@@ -3,6 +3,30 @@
 #include "Compiler/CompilerA.UHPP"
 #include "Kernel/KernelB.UHPP"
 
+// The wizard copies MakeHome.HC into /Home. Run its compiled translation
+// while the source still matches. An edited hook goes through ExeFile.
+static bool HomeOriginal(const char *path,const char *name)
+{
+  char ref[64]="::/Doc/Source/";
+  const auto prefix=StrLen(ref);
+  const auto n=StrLen(name)+1;
+  if (n>sizeof(ref)-prefix)
+    return false;
+  MemCpy(ref+prefix,name,n);
+  size_t len=0,size=0;
+  uint64_t error;
+  auto *src=FileReadCheckedCpp(ref,&len,nullptr,error);
+  if (!src)
+    return false;
+  auto *file=FileReadCheckedCpp(path,&size,nullptr,error);
+  bool same=file && size==len;
+  for (size_t i=0;same && i<len;i++)
+    same=file[i]==src[i];
+  Free(file);
+  Free(src);
+  return same;
+}
+
 bool HomeInclude(const char *name, bool *found)
 {
   CDirEntry file;
@@ -12,6 +36,12 @@ bool HomeInclude(const char *name, bool *found)
     *found=present;
   if (!present)
     return true;
+  if (name[0]=='~' && name[1]=='/' && HomeOriginal(file.full_name,name+2)) {
+    Free(file.full_name);
+    if (found)
+      *found=false;
+    return true;
+  }
   bool okay=ExeFile(file.full_name).okay;
   Free(file.full_name);
   return okay;

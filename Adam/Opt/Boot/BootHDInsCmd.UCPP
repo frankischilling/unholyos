@@ -5,13 +5,78 @@ extern "C" void BootHDInsBodyHC();
 extern "C" uint64_t BootInsHDRecord(uint8_t drv_let);
 extern "C" int64_t BootInsBlkDevType(uint8_t drv_let);
 
+extern "C" uint8_t *BootInsLoad(const char *name,int64_t flags,uint64_t addr);
+extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);
+
+static uintptr_t BootHDExport(const char *name)
+{
+  auto *entry=reinterpret_cast<CHashExport *>(
+      HashSingleTableFind(name,CurrentTask()->hash_table,HTT_EXPORT_SYS_SYM));
+  return entry ? entry->val : 0;
+}
+
+static uintptr_t BootHDModule(const char *path,const char *name)
+{
+  if (auto addr=BootHDExport(name))
+    return addr;
+  if (BootInsLoad(path,LDF_SILENT,INVALID_PTR)) {
+    if (auto addr=BootHDExport(name))
+      return addr;
+  }
+  const uint64_t args[]{uintptr_t(name),uintptr_t(path)};
+  PrintCpp("Cannot load %s from %s\n",2,args);
+  RaiseHolyC(0);
+}
+
+// The native DVD carries a linked kernel. Run the KCfg dialog from
+// Kernel/KCfg.HC and stage the configured image before changing the PBR.
+static void BootHDNative()
+{
+  if (!FileFindCpp("/Compiler/Compiler.BIN",nullptr,FUF_JUST_FILES|FUF_Z_OR_NOT_Z)) {
+    PrintCpp("No Compiler.BIN\n",0,nullptr);
+    RaiseHolyC(0);
+  }
+  if (!FileFindCpp("/Kernel/KCfg.BIN",nullptr,FUF_JUST_FILES)) {
+    PrintCpp("No KCfg.BIN\n",0,nullptr);
+    RaiseHolyC(0);
+  }
+  const auto *input=FileFindCpp("/0000Boot/0000Kernel.BIN.C",nullptr,FUF_JUST_FILES)
+      ? "/0000Boot/0000Kernel.BIN.C" : "/Kernel.BIN.C";
+  if (!FileFindCpp(input,nullptr,FUF_JUST_FILES)) {
+    PrintCpp("No Kernel.BIN.C\n",0,nullptr);
+    RaiseHolyC(0);
+  }
+  auto create=BootHDModule("::/Kernel/KCfg.BIN","KCfgNew");
+  auto destroy=BootHDExport("KCfgDel");
+  auto configure=BootHDModule("::/Compiler/Native/NativeKernelImage.BIN",
+                              "NativeKernelConfigFile");
+  if (!destroy)
+    RaiseHolyC(0);
+  auto cfg=CallHolyC0(reinterpret_cast<const uint8_t *>(create));
+  if (!cfg)
+    RaiseHolyC(0);
+  uint64_t status=0;
+  const bool ok=CallHolyC4Checked(configure,uintptr_t(input),
+      uintptr_t("/Kernel/Kernel.BIN.Z"),cfg,uintptr_t(CurrentTask()->data_heap),&status);
+  const auto error=CurrentTask()->except_ch;
+  if (!CallHolyC1Checked(destroy,cfg))
+    RaiseHolyC(CurrentTask()->except_ch);
+  if (!ok)
+    RaiseHolyC(error);
+  if (status) {
+    PrintCpp("Cannot configure kernel (%d)\n",1,&status);
+    RaiseHolyC(0);
+  }
+}
+
 extern "C" void BootHDInsBodyCpp(uint8_t drv_let)
 {
-  auto &dv=BootInsBuild(drv_let);
+  auto &dv=BootInsBuild(drv_let,BootHDNative);
   switch (BootInsBlkDevType(dv.drv_let)) {
     case BDT_RAM:
     case BDT_ATA:
-      BootInsMove("/Kernel/Kernel.BIN.Z","/Kernel.BIN.C");
+      if (!BootInsMove("/Kernel/Kernel.BIN.Z","/Kernel.BIN.C"))
+        RaiseHolyC(0);
       BootInsHDRecord(dv.drv_let);
       break;
     default:

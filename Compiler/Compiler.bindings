@@ -1241,6 +1241,7 @@ import holyc SYS_POW SYS_POW
 import holyc _ARG Arg
 import holyc PutCharsHC PutChars
 import holyc SilentHC Silent
+import holyc LoadHC Load
 import holyc MoveHC Move
 import holyc CopyTreeHC CopyTree
 import holyc CopyHC Copy
