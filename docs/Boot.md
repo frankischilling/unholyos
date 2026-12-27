@@ -6418,11 +6418,15 @@ Storage lifecycle 1FFF
 
 The checks cover enabling and disabling a drive, raw access while
 disabled, cache invalidation, disk change, drive and block device
-deletion and slot reuse. `StorageLifecycleNativeProbe.HC` adds five
-native protection checks, including exact `BlkDev`, `Drv`, `Drv`
-exception diagnostics, alias cleanup and preservation of borrowed RAM:
+deletion and slot reuse. [DriveAliases.HC](../Linux/Fixtures/DriveAliases.HC)
+maps a caller-owned record before setting its signature, toggles a
+locked drive with pending writes, and reads a resident file across
+a change of state. `StorageLifecycleNativeProbe.HC` checks `BlkDev`
+and `Drv` exceptions during teardown, the pending write, alias cleanup
+and preservation of borrowed RAM.
 
 ```text
+Drive aliases 3FFF DONE
 Storage lifecycle native 1F
 ```
 
@@ -6430,7 +6434,7 @@ Native media verifies the packaged fixtures against their source files.
 The `StorageLifecycleProbe.HC` SHA-256 is
 `783f77690f39103a479c8b0f09a40046880b379f4ca658e8c2dd67c749d08b46`;
 the `StorageLifecycleNativeProbe.HC` SHA-256 is
-`d067d180aee74d187499f9f0b0bdae0334af533574ad8ac3140a324fc12545b1`.
+`759c75339e75ca11351e6f8250343da419fd5447d8787f2a15bc4ca1d68cdac8`.
 
 ```sh
 make -j4 test-storage-lifecycle
@@ -6599,7 +6603,7 @@ The read and write fixtures have SHA-256 hashes
 and `d84ed801d391010fd7b68540d5d47108ec3ba8e3f3678ea9393998bfe8c086ce`.
 The mount error and native fixture hashes are
 `b616e15cae9807294601d10f7e0177efb0632f725556f0d1dec2d1fd2c249270`
-and `c8e1f954f7d6f3470f5d9d20f45f1d0be9a8d46c86522ecb47964650afcc1a19`.
+and `e27ebd21b416424f36c130b35ff91e7b946dd0a4807c5c0153bfe0da76bd3829`.
 
 ```sh
 make -j8 test-file-backed-redsea test-storage-lifecycle test-cluster-entry test-disk-cache test-fat-sector-cache
@@ -8605,8 +8609,18 @@ contiguous FAT32 backing chains, raw write-through, and persistence of
 777-byte payloads. The FAT32 harness boots twice with the same temporary
 disk copy and checks that the source disk image remains unchanged.
 
+[ImageTransfers.HC](../Linux/Fixtures/ImageTransfers.HC) writes two
+sectors in the inner image and checks the data, both stream positions
+and all three timestamps. With a backing drive disabled, a cache hit
+still returns the data. A miss raises `Drv` and releases the drive locks.
+The last 18 checks select three cache settings and six starting lock
+states. With no locks held, a read yields four times on a miss, three
+times on an outer hit and twice on an inner hit. With every drive
+already locked, both operations keep the locks and never yield.
+
 ```text
 Nested RedSea 7F
+Image transfers 3FFFFFFFFFF DONE
 RedSea free list 7F
 FAT32 image 7F
 FAT32 image reboot 7
@@ -8614,14 +8628,16 @@ FAT32 image reboot 7
 
 Native-only tests also cover nested boot-image
 creation and stage-one patching, failed allocation recovery, and guarded
-parent teardown. The optical test embeds a RedSea ISO in the test DVD,
-mounts it twice, compares reads, checks that disk change raises `Drv`
-while either mount is live, and verifies disk change after the last unmount.
+parent teardown. The [VMware comparison](VMware.md) uses the same
+`Embedded.ISO.C` on the two test DVDs. It compares file contents before
+and after the first unmount and verifies the DVD after both unmounts.
+The QEMU test also checks three DVD letters with four active image mounts.
 
 ```text
 RedSea ISO image FF
 Nested RedSea native 7F
-Optical image 3F
+Optical image 3FFFFF DONE
+Optical letters FFF DONE
 ```
 
 ```sh

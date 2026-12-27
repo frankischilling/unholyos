@@ -96,6 +96,7 @@ KernelHelpersProbe
 DrivePathExceptionProbe
 DirRestoreProbe
 MappedFileProbe
+DriveAliases
 FatPendingProbe
 FatExtentProbe
 StorageLifecycleNativeProbe
@@ -105,6 +106,7 @@ FileBackedRedSeaWriteProbe
 ImageMountErrors
 FileBackedRedSeaNativeProbe|adam_task
 NestedRedSeaProbe
+ImageTransfers
 RedSeaFreeListProbe
 RedSeaBitmapProbe
 RedSeaISOImageProbe

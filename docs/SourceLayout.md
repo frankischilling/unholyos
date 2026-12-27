@@ -8107,9 +8107,9 @@ overlapping entries in enabled caches. A failed ATA write invalidates
 affected blocks. RedSea mutations
 use bounded device I/O and update or invalidate cached blocks.
 Device reset and RAM replacement invalidate cached state.
-Reinitialization covers RAM, ATA, ATAPI and supported file-backed devices; the
-reference's removable-media sequence and full
-exception paths remain incomplete.
+Reinitialization covers RAM, ATA, ATAPI and supported file-backed devices.
+[Disc changes](ATA.md#changing-an-optical-disc) include locked trays,
+cache reloads, removal, invalid descriptors and reinsertion.
 
 ## Per-drive FAT and bitmap cache
 
@@ -8221,9 +8221,18 @@ HolyC ABI. The native formatter rejects pending dirty allocation metadata.
 
 ## Drive and device lifecycle
 
-`DrvEnable` changes bit 15 of the filesystem type and returns the
-previous enabled state. Disabled drives retain their geometry and raw
-block access. The enabled state survives device reinitialization.
+In `Kernel/BlkDev/DskAddDev.HC`, `DrvEnable` returns the inverse of
+the bit that `LBEqu` replaced. The native routine uses `LBtr` or `LBts`
+on bit 15. Disabled drives retain their geometry, raw block access,
+pending allocation writes, resident files and mounted images. A drive
+can change state while a task holds its lock.
+
+`Kernel/BlkDev/DskDrv.HC::DrvMap` installs the caller's record and
+updates its letter. The record can live outside the original drive table.
+`Let2Drv` checks its signature on lookup. All aliases share the
+record's current letter. Changing a mapping leaves resident files in
+Adam's hash table under their original absolute names.
+
 `DrvDel`, `DrvBlkDevDel` and `BlkDevDel` release drive metadata,
 clear resident files and restore aliases to their canonical slots.
 Read-only images keep the drive slot's block cache until a successful
@@ -8235,13 +8244,12 @@ to remount the same volume. Free the buffer after the last detach if
 you no longer need the disk. A failed `BlkDevAdd` releases any buffer
 it allocated before publishing the drive.
 
-Deletion refuses locked or dirty drives and devices with forwarding
-or backing-file dependents. Disabling a drive with pending allocation-sector
-writes is also rejected. These guards deliberately differ from the
-reference's less restricted deletion and enable operations. Ordinary
-open `CFile` handles and task current-directory references are not
-globally tracked, so callers must close files and change drives before
-teardown. A live file-backed device prevents deletion of its backing device.
+The native deletion path rejects locked or dirty drives and devices
+with forwarding or backing-file dependents. This guard differs from
+`DrvDel` in `Kernel/BlkDev/DskDrv.HC`. The native kernel does not track
+all open `CFile` handles and current-directory references. Close files
+and change drives before teardown. A live file-backed device prevents
+deletion of its backing device.
 
 `DskCacheInvalidate` and `DskChg` ensure initialization, clear applicable
 cached state, refresh removable ATAPI metadata, and reset the current
@@ -8253,7 +8261,12 @@ Device reset still discards stale blocks during reinitialization.
 current drive and then locks it again to clear the RedSea free list.
 `CacheChangeProbe.HC` checks these transitions with a RAM disk. It also
 checks lock ownership and context switches when the caller owns the
-drive or just its controller. Physical media retries need separate testing.
+drive or just its controller. On a mounted DVD, `ISOInit` reads through
+`BlkRead`. The visible volume grows one descriptor at a time.
+`OpticalImageProbe.HC` checks blocks 64, 71, 75 and the RedSea boot block.
+Reading the descriptor again restores `FSt_REDSEA` on a disabled drive.
+The read-only override skips that read and leaves the drive disabled.
+Physical media retries need separate testing.
 
 ## Optical disc images
 
@@ -8307,6 +8320,24 @@ writes the ISO descriptor and El Torito prefix before publishing the device.
 The backing stream, name and cluster buffer belong to Adam; device locking
 forwards to the backing device. `DskCFile.UCPP`, `DskBlk.UCPP` and
 `FileSysRedSea.UCPP` share bounded device I/O for RAM and writable images.
+
+`Kernel/BlkDev/DskBlk.HC` calls `FBlkRead` or `FBlkWrite` on the
+image's backing file. For a contiguous file those functions issue a
+block request on the parent. `BlkImageTransfer` follows the same
+sequence. A hit in the outer image's read cache advances the inner
+stream position. It leaves the outer stream position and the outer
+device's `last_time` alone. After a write the timestamps and cache
+entries change in order from the physical device to the inner image.
+`ImageTransfers.HC` checks that all three times are positive and that
+HPET values follow this order. Without HPET the PIT can reload before
+IRQ0 updates `cnts.timer` in either system. The check then allows one
+reload and the latch correction in `Kernel/KMisc.HC::SysTimerRead`.
+
+`BlkDevImageChain` checks all the extents and collects initialization
+flags in one walk. The device count bounds the walk even for a cycle.
+Checking lock forwarding uses the drive geometry with the disable bit
+masked out. A cache miss that reaches `Clus2Blk` on a disabled drive
+raises `Drv`. A hit higher in the chain still returns the cached data.
 
 The implementation accepts contiguous RedSea and FAT32 backing files on
 RAM, ATA, and nested image devices. FAT32 requires the contiguous `.C`

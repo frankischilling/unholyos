@@ -278,7 +278,7 @@ static int TestISO9660Writer(const char *qemu,const fs::path &media,const fs::pa
     Check(source_status.find("\n ODSOURCE 1")!=std::string::npos,
           "Could not load the Joliet read probe from the source DVD");
     ChangeDVD(vm,dir/"ordinary.iso");
-    test.enter_setup("DskChg('T');");
+    test.refresh_disc();
     test.cmd(R"("ODMOUNT %d %d\n",Let2Drv('T')->fs_type,Let2Drv('T')->root_clus;)");
     test.wait_text("ODMOUNT 3 "+std::to_string(ReadLE(ordinary,17*DVD_BLK_SIZE+158,4)));
     test.enter_setup("ExePutS(od_read_src);Free(od_read_src);");

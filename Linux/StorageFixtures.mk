@@ -30,7 +30,7 @@ STORAGE_LIFECYCLE_PROBE := $(addprefix Linux/Fixtures/, \
 	WholeFileExtentProbe.HC FileFindOrderProbe.HC FileNameDiagnosticProbe.HC \
 	DirectoryPathProbe.HC FileWritePathProbe.HC KernelHelpersProbe.HC \
 	DrivePathExceptionProbe.HC StorageLifecycleNativeProbe.HC \
-	ResidentFileNativeProbe.HC DirRestoreProbe.HC MappedFileProbe.HC)
+	ResidentFileNativeProbe.HC DirRestoreProbe.HC MappedFileProbe.HC DriveAliases.HC)
 STORAGE_LIFECYCLE_TEST_ISO := $(BUILD)/storage-lifecycle-test.iso
 
 FILE_BACKED_REDSEA_PROBES := $(addprefix Linux/Fixtures/, \
@@ -39,7 +39,7 @@ FILE_BACKED_REDSEA_PROBES := $(addprefix Linux/Fixtures/, \
 FILE_BACKED_REDSEA_TEST_ISO := $(BUILD)/file-backed-redsea-test.iso
 
 NESTED_REDSEA_PROBES := $(addprefix Linux/Fixtures/, \
-	NestedRedSeaProbe.HC RedSeaFreeListProbe.HC RedSeaBitmapProbe.HC \
+	NestedRedSeaProbe.HC ImageTransfers.HC RedSeaFreeListProbe.HC RedSeaBitmapProbe.HC \
 	RedSeaISOImageProbe.HC NestedRedSeaSetup.HC NestedRedSeaNativeProbe.HC \
 	RedSeaBootProbe.HC)
 NESTED_REDSEA_TEST_ISO := $(BUILD)/nested-redsea-test.iso

@@ -450,7 +450,7 @@ static int TestDVDSupplementary(const char *qemu,const fs::path &boot_media,
     test.enter_setup("U8 *jb=CAlloc(65536);");
     test.enter_setup("if(!Let2Drv('C',0))ATAMount('C',BDT_ATA,0x1F0,0x3F4,0);");
     ChangeDVD(vm,image);
-    test.enter_setup("DskChg('T');");
+    test.refresh_disc();
     test.cmd(R"("JOL1 %d %d %d\n",jd->fs_type,jd->spc,jd->size;)");
     test.wait_text("JOL1 3 4 128");
     test.cmd(R"("JOL2 %d %d %d\n",jd->root_clus,jd->data_area,jd->drv_offset;)");
@@ -504,7 +504,7 @@ static int TestDVDSupplementary(const char *qemu,const fs::path &boot_media,
       test.wait_text("JOLBAD 1 0 0");
     }
     ChangeDVD(vm,boot_media);
-    test.enter_setup("DskChg('T');");
+    test.refresh_disc();
     test.cmd(R"("JOLSEA %d %d\n",jd->fs_type,Cd("/Home");)");
     test.wait_text("JOLSEA 1 1");
     test.snapshot("redsea-restored");
