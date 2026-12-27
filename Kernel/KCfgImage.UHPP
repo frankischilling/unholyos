@@ -288,12 +288,15 @@ struct CKCfgInput
     Space();
     const auto *start=p;
     const auto len=Identifier();
-    if (!len || len>=sizeof(name)) return false;
-    Space();
-    if (!size && !field && *p!='.') return false;
-    for (size_t i=0;i<len;i++) name[i]=start[i];
-    name[len]=0;
-    return lookup->layout(name,record,value,size,field,bare);
+    if (len && len<sizeof(name)) {
+      for (size_t i=0;i<len;i++) name[i]=start[i];
+      name[len]=0;
+      if (lookup->layout(name,record,value,size,field,bare)) return true;
+    }
+    // Do not expand the next identifier until this one is known. A
+    // failed lookup can then leave the definition stack untouched.
+    p=start;
+    return false;
   }
 
   // Compiler/PrsExp.HC accepts CFile.de.size as an offset without a
@@ -303,11 +306,11 @@ struct CKCfgInput
     unsigned parens=0;
     while (Take("(")) parens++;
     CHashClass *record=nullptr;
-    CKCfgInput live=*this;
-    if (lookup && lookup->layout && live.Query(record,value,size,false,bare)) {
-      while (live.Take("."))
-        if (!live.Query(record,value,size,true,bare)) return false;
-      *this=live;
+    if (lookup && lookup->layout && Query(record,value,size,false,bare)) {
+      Space();
+      if (!size && *p!='.') return false;
+      while (Take("."))
+        if (!Query(record,value,size,true,bare)) return false;
     } else if (size && (*p=='I' || *p=='U' || *p=='F')) {
       const bool real=*p++=='F';
       if (Match("64")) value=8;
@@ -320,8 +323,12 @@ struct CKCfgInput
       Match("i");
     } else if (size && Match("Bool")) value=1;
     else {
+      const auto *name=p;
       auto *entry=Member(classes);
-      if (!entry) return false;
+      if (!entry) {
+        p=name;
+        return false;
+      }
       value=size?entry->size:0;
       Space();
       if (!size && *p!='.') return false;
@@ -491,11 +498,9 @@ struct CKCfgInput
     }
     if (*p=='C' || lookup) {
       // Ceil and Clamp share the initial C with the record names.
-      CKCfgInput member=*this;
-      if (member.Layout(value,false,true)) {
-        *this=member;
-        return true;
-      }
+      const auto *name=p;
+      if (Layout(value,false,true)) return true;
+      if (p!=name) return false;
     }
     constexpr auto entries=BLK_SIZE/sizeof(CFAT32DirEntry);
     static_assert(std::has_single_bit(entries));

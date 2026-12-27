@@ -199,6 +199,10 @@ static const char *BootDefine(const char *name)
   if (id=="TAIL") return "2;X()";
   if (id=="BAD") return "/* unterminated";
   if (id=="BASE") return "0x1F7-ATAR0_CMD";
+  if (id=="ALIGN") return "CeilU64";
+  if (id=="ARGS") return "(513,BLK_SIZE)";
+  if (id=="FILE_TYPE") return "CFile";
+  if (id=="MEMBERS") return ".de.LEN";
   return nullptr;
 }
 
@@ -224,6 +228,8 @@ static void VerifyBootDefines(const Bytes &image,CKCfg c,std::string mount)
   same("ALLOC*512","2048+ALLOC","4*2+3*512","2048+4*2+3");
   same("EMPTY 100 ORDER 3","2048+/* FIRST */'A'","106","2113");
   same("sizeof(BYTE*)+POS","4096+sizeof(SEG.LEN)","112","4104");
+  same("ALIGN ARGS","4096+FILE_TYPE MEMBERS","1024","4200");
+  same("sizeof(FILE_TYPE MEMBERS)","ALIGN (2047,BLK_SIZE)","8","2048");
   // BASE contributes two operations after the memory query. Folding
   // it to 496 would change the bytecode even with the same final sum.
   same("BIOS_MB+BASE","4096+BIOS_MB","(BIOSTotalMem>>20)+0x1F7-7",
