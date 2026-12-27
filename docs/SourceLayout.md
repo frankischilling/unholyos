@@ -12272,6 +12272,20 @@ directory walk in `Kernel/BlkDev/FileSysISO.UCPP`. The debugger and
 `MN:ISO1FilesFindHC` still use `Kernel/BlkDev/FileSysISO.asm`.
 `DocLinkSymbolModule` also searches the sorted index by name when the
 live source file is missing.
+
+`Linux/Bootstrap/DocBindings.hpp` reads the compiler bindings and the
+kernel exports. For an exported command without a HolyC declaration,
+the index follows `HOLYC_CPP NameHC,NameCpp` to the unique C++ body.
+For example, `MN:ACDictGen` opens `ACDictGen.UCPP` and
+`MN:ACDictGenHC` still opens the assembly wrapper.
+
+A module name such as `__unholyos_holyc.CAddGuest` can share its
+first machine instruction with other entries in a NASM macro.
+`DocManualSource` uses the indexed definition when the live debug
+map names the same file. This opens `CAddGuestHC:` in
+`Adam/AMath.asm` for the manual link. An `AD:` link still uses the
+instruction line from the running image.
+
 `make test-supplemental-media` checks the installed symbol and topic
 destinations against their source lines and looks up literal `A="MN:…"`
 identifiers in the text sections of HolyC and DolDoc files. This scan

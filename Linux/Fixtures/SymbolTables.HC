@@ -220,6 +220,17 @@ U0 TableProbeOpcode(CHashOpcode *op)
   }
 }
 
+// Test the visible manual lookup, even when a function and an export
+// have the same name. The debugger still uses the instruction map.
+U0 TableProbeManual(CHash *h)
+{
+  U8 *link=MStrPrint("MN:%s",h->str),*file=NULL;
+  I64 line=-1,kind=EdLinkCvt(link,&file,,&line,EDF_BAIL);
+  TableProbeWrite(MStrPrint("Manual %s %d %d %s\n",h->str,kind,line,TableProbeName(file)));
+  Free(file);
+  Free(link);
+}
+
 U0 TableProbe()
 {
   CHashTable *t;
@@ -233,6 +244,9 @@ U0 TableProbe()
     for (slot=0;slot<=t->mask;slot++)
       for (h=t->body[slot];h;h=h->next) {
         ty=h->type&HTG_TYPE_MASK;
+        if (h->str && ty&HTG_SRC_SYM && StrMatch("TableProbe",h->str)!=h->str &&
+            HashFind(h->str,Fs->hash_table,HTG_SRC_SYM)==h)
+          TableProbeManual(h);
         if (h->str && HashFind(h->str,Fs->hash_table,ty)==h)
           switch (ty) {
             case HTT_FUN:

@@ -38,6 +38,6 @@ $(DOC_LINK_INPUTS): doc-link-inputs
 	@printf '%s\n' $(DOC_LINK_PROGRAMS) >> $@.tmp
 	@if cmp -s $@.tmp $@; then rm $@.tmp; else mv $@.tmp $@; fi
 
-$(DOC_LINK_INDEXES) &: $(DOC_LINK_TOOL) $(DOC_LINK_INPUTS) $(DOC_LINK_ORIGINALS) $(DOC_LINK_ADAM_SOURCES) $(DOC_LINK_ANCHORS) $(NATIVE_MAP_SOURCES) Linux/MakeDocLinks.mk
+$(DOC_LINK_INDEXES) &: $(DOC_LINK_TOOL) $(DOC_LINK_INPUTS) $(DOC_LINK_ORIGINALS) $(DOC_LINK_ADAM_SOURCES) $(DOC_LINK_ANCHORS) $(NATIVE_MAP_SOURCES) Compiler/Compiler.bindings Linux/MakeDocLinks.mk
 	mkdir -p $(@D)
 	$(DOC_LINK_TOOL) $(DOC_LINK_ROOT) $(DOC_LINK_ANCHORS) $(DOC_LINK_INDEXES) $(DOC_LINK_INPUTS) $(DOC_LINK_INSTALLED) --projects $(HOLYC_PROJECTS)

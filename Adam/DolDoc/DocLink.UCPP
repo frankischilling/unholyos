@@ -202,16 +202,20 @@ static bool DocExportAdapter(const CHashSrcSym &sym)
 
 static char *DocManualSource(const char *name,const char *file,const CHash *entry)
 {
-  // A native DefineLoad return PC can land on the next call. Only use
-  // the indexed name when it points into the very same translation unit.
-  bool native_define=false;
-  if (entry && (entry->type&HTT_DEFINE_STR) && file &&
-      *file==blkdev.boot_drv_let && DocNativeSource(file)) {
-    const auto *src=reinterpret_cast<const CHashSrcSym *>(entry)->src_link;
-    native_define=src && !StrNCmpCpp(src,"AD:0x",5);
+  // A return PC can land on the next DefineLoad. An export's first
+  // instruction can be inside a shared macro or past a C++ declaration.
+  // Only prefer the indexed line in the very same source file.
+  bool same_file=false;
+  if (entry && file && *file==blkdev.boot_drv_let &&
+      (entry->type&(HTT_DEFINE_STR|HTT_EXPORT_SYS_SYM)) && DocNativeSource(file)) {
+    const auto *sym=reinterpret_cast<const CHashSrcSym *>(entry);
+    if (entry->type&HTT_DEFINE_STR)
+      same_file=sym->src_link && !StrNCmpCpp(sym->src_link,"AD:0x",5);
+    else
+      same_file=sym->dbg_info && !StrNCmpCpp(name,"__unholyos_",11);
   }
-  auto *link=doc_imports.DocLinkSymbol(name,native_define?nullptr:file);
-  if (native_define && link) {
+  auto *link=doc_imports.DocLinkSymbol(name,same_file?nullptr:file);
+  if (same_file && link) {
     const auto len=StrLen(file+1);
     if (StrNCmpCpp(link+4,file+1,len) || link[4+len]!=',') {
       Free(link);

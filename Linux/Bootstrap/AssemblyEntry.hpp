@@ -12,6 +12,7 @@ struct CAssemblyEntry
   bool global;
   std::string_view guest{};
   bool imported=false;
+  std::string_view cpp{};
 };
 
 static inline CAssemblyEntry AssemblyEntry(std::string_view row)
@@ -53,6 +54,8 @@ static inline CAssemblyEntry AssemblyEntry(std::string_view row)
       const auto stem=name.substr(0,name.size()-2);
       if (!stem.empty() && callee.starts_with(stem)) {
         const auto suffix=callee.substr(stem.size());
+        if (token=="HOLYC_CPP" && suffix=="Cpp")
+          return {name,global,{},false,callee};
         if ((token=="BLK_TRANSFER" && suffix=="GuestCpp") ||
             (token=="DRV_LOOKUP" && suffix=="Cpp") ||
             (token=="HOLYC_CPP" && (suffix.empty() || suffix=="GuestCpp")) ||
