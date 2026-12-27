@@ -14,7 +14,7 @@ bool KbdTableLinks(CTask &task)
       return false;
     char link[64];
     const uint64_t args[]{line};
-    StrPrintJoin(link,"FL:::/Doc/Source/Kernel/SerialDev/Keyboard.HC.Z,%d",1,args);
+    StrPrintJoin(link,"FL:::/Kernel/SerialDev/Keyboard.HC.Z,%d",1,args);
     entry->sym.src_link=StrNew(link,task.data_heap);
     if (!entry->sym.src_link)
       return false;

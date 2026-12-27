@@ -121,6 +121,9 @@ static void VerifyReferenceFiles(const CFiles &dvd,const fs::path &root,const CF
   for (const auto &[name,bytes]:stock)
     paths.insert(name.ends_with(".Z")?name.substr(0,name.size()-2):name);
 
+  const std::set<std::string> startup{
+    "StartOS.HC","MakeHome.HC","HomeSys.HC","HomeLocalize.HC","HomeWrappers.HC",
+    "HomeKeyPlugIns.HC","Misc/OSInstall.HC","Once.HC","PersonalMenu.DD"};
   size_t from_git=0,from_disc=0,archived=0,tools=0,built=0,changes=0;
   for (const auto &name:paths) {
     if (host.contains(name)) {
@@ -137,6 +140,7 @@ static void VerifyReferenceFiles(const CFiles &dvd,const fs::path &root,const CF
     const auto pinned=tracked ? FileRead(root/name) : Bytes{};
     // The startup menu is local. Its original is installed with the sources.
     const bool archive=name=="PersonalMenu.DD" || !HasDistributionFile(dvd,name);
+    Require(archive==startup.contains(name),"Unexpected project or archive path: "+name);
     const auto installed=DistributionBytes(dvd,archive?"Doc/Source/"+name:name);
     if (edited.contains(name)) {
       VerifyDocumentEdit(name,pinned,installed);
@@ -154,7 +158,7 @@ static void VerifyReferenceFiles(const CFiles &dvd,const fs::path &root,const CF
   }
   Require(git_files==686 && stock.size()==652 && paths.size()==687 &&
           tools==host.size() && built==generated.size() && changes==edited.size() &&
-          from_git==617 && from_disc==55 && archived==83,
+          from_git==617 && from_disc==55 && archived==startup.size(),
           "Expected the pinned c26482bb archive and TempleOS V5.03 DVD");
   std::cout<<"Compared "<<git_files<<" pinned paths and "<<stock.size()<<" V5.03 paths\n"
            <<from_git<<" pinned and "<<from_disc<<" DVD files match, including "<<archived

@@ -46,7 +46,7 @@ bool WinRegistryInit(CHashTable *table)
   auto &hash=fun->cls.sym.hash;
   auto *heap=CurrentTask()->data_heap;
   hash.str=StrNew("ProgressBarsRegTf",heap);
-  fun->cls.sym.src_link=StrNew("FL:::/Doc/Source/Adam/Win.HC.Z,13",heap);
+  fun->cls.sym.src_link=StrNew("FL:::/Adam/Win.HC.Z,13",heap);
   fun->cls.sym.idx=StrNew("Windows",heap);
   auto *name=hash.str && fun->cls.sym.src_link && fun->cls.sym.idx ? StrNew("path",heap) : nullptr;
   auto *arg=name ? MemberAdd(fun->cls,name,byte[1],16) : nullptr;

@@ -3,5 +3,5 @@
 bool MakeCtrlsHelp()
 {
   return DocHelpRegister("Ctrls","::/Doc/Ctrls.DD.Z",
-                         "/Doc/Source/Adam/Ctrls/MakeCtrls.HC.Z",5);
+                         "/Adam/Ctrls/MakeCtrls.HC.Z",5);
 }

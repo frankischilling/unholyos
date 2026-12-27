@@ -32,7 +32,7 @@ Bool NativeLinkPair(U8 *name,U8 *base)
   CHashFun *f=HashFind(name,Fs->hash_table,HTT_FUN);
   U8 *link=MStrPrint("MN:%s",name),*entry=MStrPrint("MN:%sCpp",name);
   U8 *path=MStrPrint(":/Adam/DolDoc/%s.UCPP",base);
-  U8 *hc=MStrPrint(":/Doc/Source/Adam/DolDoc/%s.HC",base);
+  U8 *hc=MStrPrint(":/Adam/DolDoc/%s.HC",base);
   U8 *body=MStrPrint("%s(",name),*adapter=MStrPrint("%sCpp(",name);
   Bool ok=f && f->src_link && NativeLinkRow(link,path,body,f) &&
           NativeLinkRow(entry,path,adapter) && NativeLinkRow(link,hc,body);

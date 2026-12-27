@@ -5,7 +5,7 @@
 // Terry A. Davis's Adam/DolDoc/DocWidgetWiz.HC.
 namespace WidgetHeaders {
 constexpr char index[]="DolDoc/Misc";
-constexpr char source[]="FL:::/Doc/Source/Adam/DolDoc/DocWidgetWiz.HC.Z,";
+constexpr char source[]="FL:::/Adam/DolDoc/DocWidgetWiz.HC.Z,";
 constexpr JobHeaders::CBinding functions[]{
     {"PopUpLinkType","DocWidgetWiz.HC.Z,7",index,FF_RET1,1,false},
     {"GetLink","DocWidgetWiz.HC.Z,163",index,FF_RET1,6,false},

@@ -26,9 +26,9 @@ Bool SndSource(U8 *name,U8 *path,I64 row,U8 *idx,I64 type,
 
 U0 SndSourceProbe()
 {
-  U8 *math="/Doc/Source/Adam/Snd/SndMath.HC.Z",*mi="Snd/Math";
-  U8 *file="/Doc/Source/Adam/Snd/SndFile.HC.Z",*fi="Snd/Snd Files";
-  I64 n=SndSource("CSndWaveCtrl","/Doc/Source/Adam/Snd/MakeSnd.HC.Z",4,"Snd",HTT_CLASS);
+  U8 *math="/Adam/Snd/SndMath.HC.Z",*mi="Snd/Math";
+  U8 *file="/Adam/Snd/SndFile.HC.Z",*fi="Snd/Snd Files";
+  I64 n=SndSource("CSndWaveCtrl","/Adam/Snd/MakeSnd.HC.Z",4,"Snd",HTT_CLASS);
   n+=SndSource("SinPhaseCont",math,103,mi,HTT_FUN,4);
   n+=SndSource("SndWaveCtrlNew",math,117,mi,HTT_FUN,4,TRUE);
   n+=SndSource("SndWaveCtrlDel",math,130,mi,HTT_FUN,1,TRUE);

@@ -62,12 +62,12 @@ constexpr struct {
 } globals[]{
     {"cmp","Compiler/Compiler.PRJ.Z,16","Compiler",true,GVF_ALIAS},
     {"uasm","Compiler/Compiler.PRJ.Z,21","Debugging/Unassemble",false,GVF_ALIAS},
-    {"mon_start_days1","Doc/Source/Kernel/KDate.HC.Z,3","Time/Date;Date",true,GVF_ALIAS|GVF_ARRAY},
-    {"mon_start_days2","Doc/Source/Kernel/KDate.HC.Z,5","Time/Date;Date",true,GVF_ALIAS|GVF_ARRAY},
-    {"old_ms","Doc/Source/Adam/Win.HC.Z,4","Windows",false,0},
-    {"ext_ASCII_task","Doc/Source/Adam/Win.HC.Z,123","Windows",false,0},
-    {"god","Doc/Source/Adam/God/GodExt.HC.Z,17","God",true,0},
-    {"doldoc","Doc/Source/Adam/DolDoc/MakeDoc.HC.Z,31","DolDoc",true,0},
+    {"mon_start_days1","Kernel/KDate.HC.Z,3","Time/Date;Date",true,GVF_ALIAS|GVF_ARRAY},
+    {"mon_start_days2","Kernel/KDate.HC.Z,5","Time/Date;Date",true,GVF_ALIAS|GVF_ARRAY},
+    {"old_ms","Adam/Win.HC.Z,4","Windows",false,0},
+    {"ext_ASCII_task","Adam/Win.HC.Z,123","Windows",false,0},
+    {"god","Adam/God/GodExt.HC.Z,17","God",true,0},
+    {"doldoc","Adam/DolDoc/MakeDoc.HC.Z,31","DolDoc",true,0},
 };
 constexpr size_t count=std::size(aliases)+std::size(bitmaps)+std::size(globals);
 
@@ -89,7 +89,7 @@ static bool Alias(CMonitor &vm,const CBootSymbols &symbols,const std::string &na
     for (const auto &entry:bitmaps)
       if (name==entry.name) {
         Check(uint32_t(var[2])==(HTT_GLBL_VAR|HTF_PUBLIC) && var[3] &&
-                  ReadGuestName(vm,var[3])=="FL:::/Doc/Source/Kernel/StrA.HC.Z,"+
+                  ReadGuestName(vm,var[3])=="FL:::/Kernel/StrA.HC.Z,"+
                                              std::to_string(entry.line) &&
                   var[4] && ReadGuestName(vm,var[4])=="Char/BitMaps" && !var[5] && !var[6] &&
                   var[8]==64 && var[9]==(GVF_ARRAY|GVF_ALIAS) && var[10] && !var[11] &&
@@ -102,7 +102,7 @@ static bool Alias(CMonitor &vm,const CBootSymbols &symbols,const std::string &na
       const bool callback=name.starts_with("fp_");
       Check(uint32_t(var[2])==(HTT_GLBL_VAR|(entry.published ? HTF_PUBLIC : 0)) &&
                 var[3] && ReadGuestName(vm,var[3])==
-                    "FL:::/Doc/Source/Kernel/KGlbls.HC.Z,"+std::to_string(entry.line) &&
+                    "FL:::/Kernel/KGlbls.HC.Z,"+std::to_string(entry.line) &&
                 var[4] && ReadGuestName(vm,var[4])==entry.index && !var[5] &&
                 !var[6] &&
                 var[9]==(GVF_ALIAS|(callback ? GVF_FUN : 0)) &&

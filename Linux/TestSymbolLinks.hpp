@@ -35,7 +35,7 @@ static std::string SourceText(const RedSeaMedia::CFiles &dvd,const std::string &
 // Original Home files are installed at the root of the source archive.
 static std::string_view OriginalPath(std::string_view path)
 {
-  if (path.starts_with("Doc/Source/"))
+  if (path.starts_with("Doc/Source/Home") && path.find('/',11)==path.npos)
     path.remove_prefix(11);
   if (path.starts_with("Home/Home"))
     path.remove_prefix(5);
@@ -115,6 +115,9 @@ static void CheckManual(const CTable &table,const fs::path &iso,const Rows &orig
     if (kind!="3" || !path.starts_with("T:/") || path.size()==3)
       throw std::runtime_error("Invalid manual link for "+name+": "+it->second);
     path.remove_prefix(3);
+    if (path.starts_with("Doc/Source/Kernel/") || path.starts_with("Doc/Source/Compiler/") ||
+        path.starts_with("Doc/Source/Adam/"))
+      throw std::runtime_error("Manual link used an archive instead of the project: "+name);
     size_t n;
     auto [end,error]=std::from_chars(line.data(),line.data()+line.size(),n);
     if (error!=std::errc{} || end!=line.data()+line.size() || !n)

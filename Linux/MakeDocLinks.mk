@@ -10,6 +10,9 @@ HOLYC_PROJECTS := $(filter-out $(HOLYC_HEADERS),$(filter Kernel/% Compiler/%,$(D
 HOLYC_PROJECT_LIST := $(BUILD)/Doc/Source/projects.list
 DOC_LINK_ADAM_SOURCES := $(filter %.HC %.HH,$(call DocLinkOriginals,Adam/))
 DOC_LINK_ADAM := $(filter-out $(DOC_LINK_ARCHIVED),$(DOC_LINK_ADAM_SOURCES))
+# Preserve the sources already loaded by MakeAdam, including binary DolDoc data.
+ADAM_PROJECTS := $(filter-out $(DOC_LINK_ADAM_SOURCES),$(filter Adam/%.HC Adam/%.HH,$(DOC_LINK_ARCHIVED)))
+ADAM_PROJECT_LIST := $(BUILD)/Doc/Source/adam.list
 DOC_LINK_INSTALLED := $(HOLYC_HEADERS) $(filter $(DOC_LINK_ARCHIVED),$(DOC_LINK_ADAM_SOURCES))
 DOC_LINK_TOS_502 := Linux/Fixtures/DocLinkHistory/TOSMisc.HC
 DOC_LINK_ANCHORS := Linux/DocLinkAnchors.tsv
@@ -24,6 +27,9 @@ DOC_LINK_ARGS := --compress-list $(DOC_LINK_LIST)
 # Keep explicit archive links intact. Project includes use the original tree.
 $(HOLYC_PROJECT_LIST): $(DOC_LINK_INPUTS) Linux/MakeDocLinks.mk
 	@printf '%s\t%s\n' $(foreach file,$(HOLYC_PROJECTS),$(file).Z $(DOC_LINK_ROOT)$(file)) > $@
+
+$(ADAM_PROJECT_LIST): $(DOC_LINK_INPUTS) Linux/MakeDocLinks.mk
+	@printf '%s\t%s\n' $(foreach file,$(ADAM_PROJECTS),$(file).Z $(DOC_LINK_ROOT)$(file)) > $@
 
 # Keep the full distribution command below Linux's per-argument limit.
 $(DOC_LINK_LIST): $(DOC_LINK_INPUTS) Linux/MakeDocLinks.mk
@@ -40,4 +46,4 @@ $(DOC_LINK_INPUTS): doc-link-inputs
 
 $(DOC_LINK_INDEXES) &: $(DOC_LINK_TOOL) $(DOC_LINK_INPUTS) $(DOC_LINK_ORIGINALS) $(DOC_LINK_ADAM_SOURCES) $(DOC_LINK_ANCHORS) $(NATIVE_MAP_SOURCES) Compiler/Compiler.bindings Linux/MakeDocLinks.mk
 	mkdir -p $(@D)
-	$(DOC_LINK_TOOL) $(DOC_LINK_ROOT) $(DOC_LINK_ANCHORS) $(DOC_LINK_INDEXES) $(DOC_LINK_INPUTS) $(DOC_LINK_INSTALLED) --projects $(HOLYC_PROJECTS)
+	$(DOC_LINK_TOOL) $(DOC_LINK_ROOT) $(DOC_LINK_ANCHORS) $(DOC_LINK_INDEXES) $(DOC_LINK_INPUTS) $(DOC_LINK_INSTALLED) --projects $(HOLYC_PROJECTS) $(ADAM_PROJECTS)

@@ -98,8 +98,7 @@ CTable ReadLog(const fs::path &path,bool stock)
   return table;
 }
 
-// Keep the help index, source filename and line. The distribution can
-// serve a compressed header or an archived copy of the original source.
+// Compare the installed help file and line. Its .Z suffix is optional.
 std::string Help(std::string_view row)
 {
   auto pos=row.rfind(" FL:");
@@ -108,8 +107,6 @@ std::string Help(std::string_view row)
   row.remove_prefix(pos+4);
   Check(row.starts_with("T:/") || row.starts_with("::/"),"Unexpected help drive");
   row.remove_prefix(3);
-  if (row.starts_with("Doc/Source/"))
-    row.remove_prefix(11);
   auto comma=row.rfind(',');
   Check(comma!=row.npos && comma && comma+1<row.size(),"Missing help line");
   const auto line=row.substr(comma+1);
@@ -246,13 +243,15 @@ void TestComparison()
         !Matches("DEF FILEMASK_SRC",native,native,count),
         "Accepted the wrong source extensions");
   Check(Matches("HLP Doc","Index FL:T:/Adam/Test.HC.Z,9",
-                "Index FL:::/Doc/Source/Adam/Test.HC,9",count) &&
+                "Index FL:::/Adam/Test.HC,9",count) &&
         !Matches("HLP Doc","Index FL:T:/Adam/Test.HC.Z,9",
-                 "Index FL:::/Doc/Source/Adam/Test.HC,10",count) &&
+                 "Index FL:::/Doc/Source/Adam/Test.HC,9",count) &&
         !Matches("HLP Doc","Index FL:T:/Adam/Test.HC.Z,9",
-                 "Index FL:::/Doc/Source/Adam/Next.HC,9",count) &&
+                 "Index FL:::/Adam/Test.HC,10",count) &&
         !Matches("HLP Doc","Index FL:T:/Adam/Test.HC.Z,9",
-                 "Other FL:::/Doc/Source/Adam/Test.HC,9",count),
+                 "Index FL:::/Adam/Next.HC,9",count) &&
+        !Matches("HLP Doc","Index FL:T:/Adam/Test.HC.Z,9",
+                 "Other FL:::/Adam/Test.HC,9",count),
         "Incorrect help source comparison");
   MustReject([]{ Help("Index FL:T:/Adam/Test.HC.Z,9x"); },"Invalid help line");
   MustReject([]{ Hex("33G"); },"Invalid hexadecimal field");
@@ -295,7 +294,8 @@ void TestComparison()
     ReadTable(duplicate,false,&manual);
   },"duplicate manual link");
   constexpr auto index="Draw\tAdam/Draw.HC,4\n__unholyos_sysv.Draw\tAdam/Draw.UCPP,11\n";
-  Check(AtDefinition(index,"Draw","Doc/Source/Adam/Draw.HC.Z","4") &&
+  Check(AtDefinition(index,"Draw","Adam/Draw.HC.Z","4") &&
+        !AtDefinition(index,"Draw","Doc/Source/Adam/Draw.HC.Z","4") &&
         !AtDefinition(index,"Draw","Adam/Draw.HC","5") &&
         AtDefinition(index,"__unholyos_sysv.Draw","Adam/Draw.UCPP","11") &&
         !AtDefinition(index,"__unholyos_sysv.Draw","Adam/Draw.UCPP","1") &&

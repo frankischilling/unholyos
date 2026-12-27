@@ -1,8 +1,8 @@
 #pragma once
 
 namespace GodHeaders {
-constexpr char root[]="FL:::/Doc/Source/Adam/God/";
-constexpr char song[]="FL:::/Doc/Source/Adam/God/GodSong.HC.Z,";
+constexpr char root[]="FL:::/Adam/God/";
+constexpr char song[]="FL:::/Adam/God/GodSong.HC.Z,";
 constexpr char sprite[]="God;Graphics/Sprite;Sprites";
 constexpr JobHeaders::CBinding functions[]{
     {"TimeStampCB","HolySpirit.HC.Z,2","God",FF_RET1,3,false},
@@ -44,7 +44,7 @@ static void Bits(const std::array<uint64_t,11> &def,const std::string &name,
                  std::set<std::string> &seen)
 {
   const bool good=name=="GOD_GOOD_BITS";
-  Check(link==std::string("FL:::/Doc/Source/Adam/God/GodExt.HC.Z,")+(good?"4":"3") &&
+  Check(link==std::string("FL:::/Adam/God/GodExt.HC.Z,")+(good?"4":"3") &&
             help=="God" && value==(good?"24":"4") && uint32_t(def[2])==HTT_DEFINE_STR &&
             !def[9] && def[10]==UINT64_MAX && seen.insert(name).second,
         ("Invalid bit count "+name).c_str());

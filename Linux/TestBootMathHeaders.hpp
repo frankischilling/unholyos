@@ -90,7 +90,7 @@ static bool Match(CMonitor &vm,const CBootSymbols &symbols,const std::string &na
     if (name!=entry.name)
       continue;
     const bool body=entry.source==Body;
-    const std::string link=body ? "FL:::/Doc/Source/Kernel/KMathB.HC.Z," :
+    const std::string link=body ? "FL:::/Kernel/KMathB.HC.Z," :
                                   "FL:::/Kernel/KernelB.HH,";
     const auto *index=entry.source==Vector ? "Math/CD3;Data Types/CD3" : "Math";
     const unsigned flags=(entry.argc ? FF_RET1 : 0) |

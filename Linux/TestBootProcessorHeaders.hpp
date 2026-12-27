@@ -144,7 +144,7 @@ constexpr CAlias aliases[]{
     {"mem_page_size","MEM_PAGE_SIZE",285,PageData,true},
 };
 
-constexpr char pci_root[]="Doc/Source/Kernel/PCIBIOS.HC.Z";
+constexpr char pci_root[]="Kernel/PCIBIOS.HC.Z";
 constexpr char dev_root[]="Adam/DevInfo.HC";
 constexpr char reports[]="PCI;Processor;Devices;Info";
 constexpr char far_call[]="Call/FarCall32";

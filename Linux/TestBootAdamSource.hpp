@@ -525,13 +525,13 @@ private:
   bool profiler_help=false;
   bool capture_data=false;
   bool movie_limit=false;
-  static constexpr std::string_view registry_link="FL:::/Doc/Source/Adam/ARegistry.HC.Z,",
-                                    install_link="FL:::/Doc/Source/Adam/InsReg.HC.Z,",
-                                    term_link="FL:::/Doc/Source/Adam/DolDoc/DocTerm.HC.Z,",
-                                    doc_link="FL:::/Doc/Source/Adam/DolDoc/DocLink.HC.Z,",
-                                    find_link="FL:::/Doc/Source/Adam/DolDoc/DocFind.HC.Z,",
-                                    make_doc_link="FL:::/Doc/Source/Adam/DolDoc/MakeDoc.HC.Z,",
-                                    debug_link="FL:::/Doc/Source/Adam/ADbg.HC.Z,",
+  static constexpr std::string_view registry_link="FL:::/Adam/ARegistry.HC.Z,",
+                                    install_link="FL:::/Adam/InsReg.HC.Z,",
+                                    term_link="FL:::/Adam/DolDoc/DocTerm.HC.Z,",
+                                    doc_link="FL:::/Adam/DolDoc/DocLink.HC.Z,",
+                                    find_link="FL:::/Adam/DolDoc/DocFind.HC.Z,",
+                                    make_doc_link="FL:::/Adam/DolDoc/MakeDoc.HC.Z,",
+                                    debug_link="FL:::/Adam/ADbg.HC.Z,",
                                     sound_link="FL:::/Adam/ASnd.HC,",
                                     shortcut_link="FL:::/Adam/Gr/GrEnd.HC,",
                                     screen_link="FL:::/Adam/Gr/GrScrn.HC,",
@@ -605,7 +605,7 @@ private:
           const bool variadic=args.ends_with(",...");
           const unsigned argc=!args.empty()+std::count(args.begin(),args.end(),',')-variadic;
           const unsigned flags=variadic ? FF_DOT_DOT_DOT : argc ? FF_RET1 : 0;
-          const auto link="FL:::/Doc/Source/Kernel/"+file+".Z,"+std::to_string(i+1);
+          const auto link="FL:::/Kernel/"+file+".Z,"+std::to_string(i+1);
           kernel_debug.emplace(name,CDebugDeclaration{
               link,help,line.starts_with("public "),argc,flags});
           break;
@@ -1256,7 +1256,7 @@ private:
         {"SPE_ABORT",{19,"(-1)"}},{"SPE_EXIT",{20,"0"}},{"SPE_CONT",{21,"1"}}};
     if (auto it = editor_results.find(name); it != editor_results.end()) {
       Check(uint32_t(def[2]) == HTT_DEFINE_STR && def[10] == UINT64_MAX && !def[9] &&
-                link=="FL:::/Doc/Source/Adam/Gr/MakeGr.HC.Z,"+std::to_string(it->second.first) &&
+                link=="FL:::/Adam/Gr/MakeGr.HC.Z,"+std::to_string(it->second.first) &&
                 idx=="ScrnCast;Snd/AU Files" && value==it->second.second,
             "Invalid sprite editor result define");
       return;
@@ -1553,26 +1553,26 @@ private:
                 CompilerHeaders::Match(vm,*boot_symbols,name,fun,compiler_symbols) ||
                 FunctionBinding(name,fun,BootHeaders::bindings,BootHeaders::root,installers.functions) ||
                 FunctionBinding(name,fun,GodHeaders::functions,GodHeaders::root,god_symbols) ||
-                FunctionBinding(name,fun,JobHeaders::bindings,"FL:::/Doc/Source/Kernel/",job_symbols) ||
+                FunctionBinding(name,fun,JobHeaders::bindings,"FL:::/Kernel/",job_symbols) ||
                 FunctionBinding(name,fun,SoundHeaders::functions,SoundHeaders::root,split_sound) ||
-                FunctionBinding(name,fun,DiskHeaders::bindings,"FL:::/Doc/Source/Kernel/BlkDev/",disk_symbols) ||
+                FunctionBinding(name,fun,DiskHeaders::bindings,"FL:::/Kernel/BlkDev/",disk_symbols) ||
                 FunctionBinding(name,fun,DiskHeaders::checks,"FL:::/Adam/ABlkDev/",disk_symbols) ||
-                FunctionBinding(name,fun,DiskHeaders::paths,"FL:::/Doc/Source/Kernel/",disk_symbols) ||
-                FunctionBinding(name,fun,DiskHeaders::commands,"FL:::/Doc/Source/Adam/ABlkDev/",disk_symbols) ||
-                FunctionBinding(name,fun,ControlHeaders::adam,"FL:::/Doc/Source/Adam/",control_symbols) ||
+                FunctionBinding(name,fun,DiskHeaders::paths,"FL:::/Kernel/",disk_symbols) ||
+                FunctionBinding(name,fun,DiskHeaders::commands,"FL:::/Adam/ABlkDev/",disk_symbols) ||
+                FunctionBinding(name,fun,ControlHeaders::adam,"FL:::/Adam/",control_symbols) ||
                 FunctionBinding(name,fun,ControlHeaders::functions,
-                                "FL:::/Doc/Source/Adam/Ctrls/",control_symbols) ||
+                                "FL:::/Adam/Ctrls/",control_symbols) ||
                 FunctionBinding(name,fun,MacroHeaders::functions,
-                                "FL:::/Doc/Source/Adam/DolDoc/",macro_symbols) ||
+                                "FL:::/Adam/DolDoc/",macro_symbols) ||
                 FunctionBinding(name,fun,WidgetHeaders::functions,
-                                "FL:::/Doc/Source/Adam/DolDoc/",widget_symbols) ||
+                                "FL:::/Adam/DolDoc/",widget_symbols) ||
                 FunctionBinding(name,fun,FileManagerHeaders::functions,
-                                "FL:::/Doc/Source/Adam/ABlkDev/",fm_symbols) ||
+                                "FL:::/Adam/ABlkDev/",fm_symbols) ||
                 FunctionBinding(name,fun,DiskHeaders::images,"FL:::/Adam/Opt/Boot/",disk_symbols) ||
-                FunctionBinding(name,fun,DiskHeaders::iso_paths,"FL:::/Doc/Source/Adam/Opt/Boot/",disk_symbols) ||
+                FunctionBinding(name,fun,DiskHeaders::iso_paths,"FL:::/Adam/Opt/Boot/",disk_symbols) ||
                 FunctionBinding(name,fun,DiskHeaders::reports,"FL:::/Adam/Opt/Utils/",disk_symbols) ||
                 FunctionBinding(name,fun,InputHeaders::desktop,InputHeaders::adam_root,input_symbols) ||
-                FunctionBinding(name,fun,InputHeaders::functions,"FL:::/Doc/Source/Kernel/",input_symbols) ||
+                FunctionBinding(name,fun,InputHeaders::functions,"FL:::/Kernel/",input_symbols) ||
                 FunctionBinding(name,fun,PopUpHeaders::editing,PopUpHeaders::root,popup_symbols) ||
                 FunctionBinding(name,fun,PopUpHeaders::bindings,PopUpHeaders::root,popup_symbols) ||
                 PopUpHeaders::DrawIt(vm,*boot_symbols,name,fun,popup_symbols) ||
@@ -1582,7 +1582,7 @@ private:
               adam_runtime.insert(name);
             else if (name=="ProgressBarsRegTf") {
               Check(uint32_t(fun[2])==HTT_FUN && fun[3] && fun[4] && !fun[5] && !fun[6] &&
-                        ReadGuestName(vm,fun[3])=="FL:::/Doc/Source/Adam/Win.HC.Z,13" &&
+                        ReadGuestName(vm,fun[3])=="FL:::/Adam/Win.HC.Z,13" &&
                         ReadGuestName(vm,fun[4])=="Windows" && (fun[10]>>48)==FF_RET1 &&
                         uint32_t(fun[17])==1 && Contains(compiler_payload,fun[19],1) &&
                         control_symbols.insert(name).second,"Invalid progress registry callback");
@@ -1590,7 +1590,7 @@ private:
               installers.MakeAll(vm,fun);
               Check(Contains(compiler_payload,fun[19],1),"Invalid MakeAll address");
             } else if (name=="CInit") {
-              Check(fun[3] && ReadGuestName(vm,fun[3])=="FL:::/Doc/Source/Compiler/CMain.HC.Z,691" &&
+              Check(fun[3] && ReadGuestName(vm,fun[3])=="FL:::/Compiler/CMain.HC.Z,691" &&
                         fun[4] && ReadGuestName(vm,fun[4])=="Compiler" && !fun[5] && !fun[6] &&
                         !(fun[2]&(HTF_PUBLIC|HTF_UNRESOLVED)) && (fun[10]>>48)==FF_RET1 &&
                         uint32_t(fun[17])==1 && fun[19]==boot_symbols->exports.at(name) &&
@@ -1630,14 +1630,14 @@ private:
                       ("Invalid registry binding "+name).c_str());
                 adam_runtime.insert(name);
               } else if (name=="LoadDocDefines") {
-                Check(link=="FL:::/Doc/Source/Adam/ADefine.HC.Z,3" && fun[4] &&
+                Check(link=="FL:::/Adam/ADefine.HC.Z,3" && fun[4] &&
                           ReadGuestName(vm,fun[4])=="Define;Char/Define" && !fun[5] &&
                           uint32_t(fun[2])==HTT_FUN && !(fun[10]>>48) && !fun[17] &&
                           fun[19]==boot_symbols->exports.at(name) && report_symbols.insert(name).second,
                       "Invalid LoadDocDefines binding");
                 adam_runtime.insert(name);
-              } else if (link.starts_with("FL:::/Doc/Source/Adam/AHash.HC.Z,") ||
-                  link.starts_with("FL:::/Doc/Source/Adam/CPURep.HC.Z,")) {
+              } else if (link.starts_with("FL:::/Adam/AHash.HC.Z,") ||
+                  link.starts_with("FL:::/Adam/CPURep.HC.Z,")) {
                 ReportHeaders::Declaration(vm,report_symbols,name,link,fun[4],fun[2],fun[17]);
                 Check((fun[10]>>48)==FF_RET1 &&
                           !fun[5] && fun[19]==boot_symbols->exports.at(name),
@@ -1653,7 +1653,7 @@ private:
                           kernel_debug_symbols.insert(name).second,
                       ("Invalid kernel debugger binding "+name).c_str());
                 adam_runtime.insert(name);
-              } else if (link.starts_with("FL:::/Doc/Source/Kernel/KMisc.HC.Z,")) {
+              } else if (link.starts_with("FL:::/Kernel/KMisc.HC.Z,")) {
                 Check(uint16_t(fun[10]>>48)==(uint32_t(fun[17]) ? FF_RET1 : 0) && !fun[6] &&
                           (fun[2]&(HTF_PUBLIC|HTF_UNRESOLVED))==HTF_PUBLIC && !fun[5] &&
                           fun[19]==boot_symbols->exports.at(name) &&
@@ -1751,7 +1751,7 @@ private:
                     ("Invalid registry global "+name).c_str());
             } else if (colors) {
               Check(uint32_t(var[2])==HTT_GLBL_VAR && var[3] && ReadGuestName(vm,var[3])==
-                        "FL:::/Doc/Source/Adam/DolDoc/DocHighlight.HC.Z,3" &&
+                        "FL:::/Adam/DolDoc/DocHighlight.HC.Z,3" &&
                         var[4] && ReadGuestName(vm,var[4])=="DolDoc/Misc" &&
                         !var[6] &&
                         var[8]==68 && var[9]==GVF_ARRAY &&
@@ -1768,7 +1768,7 @@ private:
             } else if (name=="scrncast") {
               Check(!capture_data && data==boot_symbols->exports.at(name) &&
                         var[8]==sizeof(CScrnCastGlbls) && !var[6] && var[9]==GVF_ALIAS &&
-                        ReadGuestName(vm,var[3])=="FL:::/Doc/Source/Kernel/KGlbls.HC.Z,29" &&
+                        ReadGuestName(vm,var[3])=="FL:::/Kernel/KGlbls.HC.Z,29" &&
                         ReadGuestName(vm,var[4])=="ScrnCast;Cmd Line (Typically)",
                     "Invalid screen recording storage alias");
               capture_data=true;
@@ -1883,7 +1883,7 @@ private:
               } else if (name=="PCI_DEV_FILE") {
                 ProcessorHeaders::DeviceFile(def,link,help,value,processor_symbols);
               } else if (name=="HDR_NUM") {
-                Check(link=="FL:::/Doc/Source/Adam/AHash.HC.Z,327" && value=="16" &&
+                Check(link=="FL:::/Adam/AHash.HC.Z,327" && value=="16" &&
                           help=="Info;Hash;Cmd Line (Typically)" && uint32_t(def[2])==HTT_DEFINE_STR &&
                           !def[9] && def[10]==UINT64_MAX && report_symbols.insert(name).second,
                       "Invalid hash depth bound");
@@ -1942,9 +1942,9 @@ private:
                  "Debugging/Heap;Memory/Debugging", &heap_log_help},
                 {"/Doc/Profiler.DD.Z", "/Adam/Opt/Utils/Profiler.HC,3",
                  ReportHeaders::profiler, &profiler_help},
-                {"/Doc/DolDoc.DD.Z", "/Doc/Source/Adam/DolDoc/MakeDoc.HC.Z,5", "DolDoc", &doldoc_help},
-                {"/Doc/Ctrls.DD.Z", "/Doc/Source/Adam/Ctrls/MakeCtrls.HC.Z,5", "Ctrls", &ctrls_help},
-                {"/Doc/God.DD.Z", "/Doc/Source/Adam/God/MakeGod.HC.Z,5", "God", &god_help},
+                {"/Doc/DolDoc.DD.Z", "/Adam/DolDoc/MakeDoc.HC.Z,5", "DolDoc", &doldoc_help},
+                {"/Doc/Ctrls.DD.Z", "/Adam/Ctrls/MakeCtrls.HC.Z,5", "Ctrls", &ctrls_help},
+                {"/Doc/God.DD.Z", "/Adam/God/MakeGod.HC.Z,5", "God", &god_help},
             };
             const auto *doc=std::find_if(std::begin(docs),std::end(docs),[&](const auto &item) {
               return name.ends_with(item.name);

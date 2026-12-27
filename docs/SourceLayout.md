@@ -62,7 +62,7 @@ The `winmgr` declaration uses the existing native record, and the DolDoc
 declarations use `RECALCt_NORMAL` from `Kernel/KernelA.HH`.
 
 The nine routines in Terry A. Davis's `Adam/AutoComplete/ACFill.HC` link
-to their definitions under `Doc/Source`. The dictionary routines use the
+to the installed definitions. The dictionary routines use the
 `AutoComplete/Dictionary` help index. `ACFillIn` and `ACMan` use
 `AutoComplete`. The native headers keep these definitions and
 `WinCursorPosSet` visible when Adam reads the forward declarations in
@@ -244,7 +244,7 @@ parameter order. The [path table checks](ISO9660.md#path-tables) compare
 their output with the routines compiled in the stock terminal.
 The compiler's `File/CD DVD` help entries open the original declarations
 of `CCDVDUserData`, `DVDFileCreate2`, `DVDTableLen`, `DVDFillPathTable` and `ISO9660ISO`
-in `/Doc/Source/Adam/Opt/Boot/DskISO9660.HC.Z`. The DolDoc symbol index
+in `/Adam/Opt/Boot/DskISO9660.HC.Z`. The DolDoc symbol index
 opens the native definitions in `DskISO9660.UHPP` and `DskISO9660.UCPP`.
 See [ECMA-119](https://ecma-international.org/wp-content/uploads/ECMA-119_5th_edition_december_2024.pdf)
 and [guest DVD authoring](ISO9660.md) for the format and runtime checks.
@@ -4660,7 +4660,7 @@ on the original DVD.
 
 `Compiler/RuntimePopUp.inc` supplies the 25 declarations from
 `DocPopUp.HC`. `PopUpCd` and `PopUpGetStr2` stay private. The source
-links open the original declarations in `Doc/Source/Adam/DolDoc/DocPopUp.HC.Z`.
+links open the original declarations in `Adam/DolDoc/DocPopUp.HC.Z`.
 `Adam/MakeAdam.UCPP` loads the native definitions before `Adam/AExts.HC`.
 When a forward declaration repeats a translated function, `AdamExterns`
 checks the executable address against the system export before removing
@@ -5722,7 +5722,7 @@ mounted image files. The adapters raise
 
 `Adam/ABlkDev/Mount.UCPP` follows `Mount.HC::Mount2` and `Mount`.
 The four entry points in `Mount.asm` use the shared kernel frames.
-HolyC source links open the archived `Mount.HC.Z` under `Doc/Source`.
+HolyC source links open `Adam/ABlkDev/Mount.HC.Z`.
 `Mount2` is private. Its help index retains the trailing semicolon.
 
 `Mount2` writes the device slot to the configuration before resolving
@@ -7881,7 +7881,7 @@ include the allocator overhead through `MSize2`.
 The 26 list, queue, queue vector and FIFO functions have resolved
 declarations in `Compiler/RuntimeDataTypes.inc` and use the help indexes
 from `Kernel/KernelC.HH`. Their `MN:` links open the definitions in
-`Doc/Source/Kernel/KDataTypes.HC.Z`. Use `FF:` to open the corresponding
+`Kernel/KDataTypes.HC.Z`. Use `FF:` to open the corresponding
 `Cpp` functions in `Kernel/KDataTypes.UCPP` or the HolyC entry points
 in `Kernel/KUtils.asm`.
 
@@ -10710,7 +10710,7 @@ distinguish its code from a borrowed address.
 to the same storage. The public definition has zero flags. The private
 record keeps `GVF_ALIAS | GVF_EXTERN` and `HTF_UNRESOLVED`. The `MN:` links for the
 window routines open the corresponding definitions in `Win.HC`,
-`WinMgr.HC` and `AMouse.HC` under `Doc/Source/Adam`.
+`WinMgr.HC` and `AMouse.HC` under `Adam`.
 
 When no window accepts focus, `WinFocus` still calls `WinToTop` with a
 null task. That call updates the current window's derived geometry. The
@@ -11447,7 +11447,7 @@ byte 24. `SysMacro2Str` frees each temporary after copying it, keeping
 the previous character state locally so it never reads a freed node.
 
 The 19 declarations point to the original lines of `DocMacro.HC` under
-`::/Doc/Source/Adam/DolDoc`. `captured_macro_name` carries `GVF_ARRAY`.
+`::/Adam/DolDoc`. `captured_macro_name` carries `GVF_ARRAY`.
 `sys_macro_repeat_n` has zero flags. `make test-doc-recalc-entries`
 checks the declarations, command text, key removal and quoting.
 `make test-doc-macro` records, plays, repeats and inserts a macro in the editor.
@@ -11958,8 +11958,7 @@ current help index and records the line after the directive. The
 distribution build writes the 33 directives from four native startup
 headers and five Adam sources to `Doc/Source/HelpFiles.TXT.Z`.
 `Adam/DolDoc/MakeDocHelp.UCPP` registers them in the current task's
-hash table. Header links open the installed HolyC copies. The five
-Adam links open the original HolyC files under `Doc/Source/Adam`.
+hash table. All 33 registrations point to the installed HolyC sources.
 The other ten registrations come from the guest lexer and Adam modules.
 Small boot images without the index keep their existing registrations.
 
@@ -12022,6 +12021,21 @@ occurrences and line numbers of literal `FI`, `FF` and `FL` links into
 these two trees. This checks source text on disk. The editor tests open
 selected links on both media.
 
+The distribution also installs all 132 HolyC sources and headers from
+`Adam`. The startup and optional projects already supplied 58. The
+distribution adds the other 74 as compressed files, including the
+declarations from `God/GodExt.HC` and `DolDoc/DocExt.HC`. The original
+startup profiles keep their own copies of Adam. `make test-reference-files`
+checks the installed files against the pinned tree or the reference DVD.
+`make test-supplemental-media` also compares all 87 archived Adam sources
+with their installed copies, including the bytes after a DolDoc terminator.
+
+The compiler's live records, `#help_file` entries and both module maps
+point to installed project files. `MN:DocSave` opens line 56 in
+`Adam/DolDoc/DocFile.HC.Z`. Clearing a live link lets the symbol index
+locate the translated body in `Adam/DolDoc/DocFile.UCPP`. An explicit
+`FI:::/Doc/Source/Adam/DolDoc/DocFile.HC` still opens the original archive.
+
 `make test-doldoc-help` passes file links from the DVD to `DocLinkChk`.
 It keeps plain tags separate from `FI:` arguments and resolves relative
 links from the directory of the document that contains them. For a line
@@ -12063,11 +12077,17 @@ its link to `CPatchTableAbsAddr`. When reading the installed project on
 another boot drive, DolDoc tries that project's `Kernel/KStart32.HC` if
 the file on D is missing.
 
-`make test-compiler-headers` writes a project and its source to a RedSea
-RAM drive. It includes the five headers in startup order with the import
-options from `Compiler/Compiler.PRJ`, then compiles and loads the module.
-The test checks for missing include diagnostics even if `Cmp` returns zero.
-The native desktop still initializes its own declarations at startup.
+`make test-compiler-headers` builds two projects on a RedSea RAM drive.
+Both include the five startup headers with the import options from
+`Compiler/Compiler.PRJ`. The second project includes `Adam/AExts.HC`,
+`Adam/Gr/Gr.HH`, `Adam/Gr/GrExt.HC`, `Adam/God/GodExt.HC` and
+`Adam/DolDoc/DocExt.HC` in the order used by `MakeAdam.HC` and its includes.
+The test rejects missing include diagnostics even if `Cmp` returns zero.
+After loading the module it checks a sprite record, a matrix copy, two
+independent FIFOs, line selection and a DolDoc save and reload. A local
+macro renames the module's `god` instance so the test can release its
+two queues without touching Adam's queues. The native desktop continues
+to initialize its own declarations at startup.
 
 `Linux/Bootstrap/DocLinkIndex.cpp` builds the lookup indexes.
 For compiler functions that take a `CCmpCaller` reference, the HolyC
@@ -12204,16 +12224,15 @@ boot drive, with no extension, `.HC` or `.HC.Z`. The installed file must
 exist. File searches, writes and directory listings keep the actual disk
 layout.
 
-The index covers the pinned Adam, Compiler and Kernel HolyC sources. It
-uses the Adam files already on the DVD and keeps the remaining originals
-under `/Doc/Source`. The image builders read the same list of compressed
-files for RedSea and FAT32. The index prefers a function body over its
+The index covers the pinned Adam, Compiler and Kernel HolyC sources.
+The RedSea and FAT32 image builders use the same lists of compressed
+project files. The index prefers a function body over its
 prototype. Where two versions exist, it follows `Adam/MakeAdam.HC` for
 `ASnd.HC` and `Kernel/Kernel.PRJ` for `KMain.HC`. The disk helpers and
 partition constants follow `MakeABlkDev.HC` to `DskChk.HC` and `DskPrt.HC`.
 `GR2MV` and `MV_FILE_MAX` follow `MakeGr.HC` to `ScrnCast.HC`. Names unique
-to the older files, such as `ChkDsk` and `PrtDsk`, still open the archived
-sources. The index omits ambiguous names of equal priority unless a
+to the older files, such as `ChkDsk` and `PrtDsk`, open those files in
+`Adam/ABlkDev`. The index omits ambiguous names of equal priority unless a
 documented anchor resolves them.
 
 For a routine in a translated HolyC implementation, the index looks for its
@@ -12559,7 +12578,7 @@ exports `HashEntrySize` and the compiler module exports `DVDImageRead`,
 tables and address ranges from the linked objects.
 
 After `MakeHome` loads both maps, `Ed("MN:JobRunOne")` opens the original
-`Kernel/Job.HC` at line 269 under `::/Doc/Source`.
+`::/Kernel/Job.HC.Z` at line 269.
 `Ed("MN:JobRunOneHC")` opens the NASM adapter. The native source rows
 retain the assembly and C++ positions that `SrcFileName` and `SrcLineNum`
 use for machine addresses. The classic table gives the starting HolyC
@@ -13071,7 +13090,7 @@ bits. The native report returns early above 64 CPUs.
 The HolyC members `swaps` and `cycles` keep the original `I64 **` types.
 The native worker accesses each array as one 64-bit word per CPU.
 `CCPURep` and `MPCPURep` are private. Their source links and the public
-`CPURep` link open the archived `Adam/CPURep.HC` in the help index.
+`CPURep` link open the installed `Adam/CPURep.HC.Z` in the help index.
 `make test-cpu-rep` checks the single-core report and profiler, then
 starts a four-core guest. It looks up the worker, starts one instance
 on each CPU, checks both arrays and reads the four rows of the full report.
@@ -13102,7 +13121,7 @@ the low 16 bits of a real device.
 
 The device reports and `PCI_DEV_FILE` link to the installed
 `Adam/DevInfo.HC`. The seven configuration calls, `FarCall32`, its
-registers and `sys_pci_services` link to `Doc/Source/Kernel/PCIBIOS.HC.Z`.
+registers and `sys_pci_services` link to `Kernel/PCIBIOS.HC.Z`.
 `sys_PCIBIOS_service_dir` points to its declaration in `Kernel/KernelC.HH`.
 The registers alias the same storage as their assembly labels.
 [PCILookupProbe.HC](../Linux/Fixtures/PCILookupProbe.HC) checks the

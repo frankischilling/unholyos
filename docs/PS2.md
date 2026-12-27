@@ -119,8 +119,8 @@ The source index also covers the queue helpers `KbdStageByte` and
 `MsHardResetWait` open in their respective headers. `MN:KbdPktRead`
 and `MN:MsHardPktRead` open the assembly entries. To see the C++ reader,
 use `Ed("FF:::/Kernel/SerialDev/Mouse.UCPP,MsHardPktRead");`.
-For the original bodies,
-open `Keyboard.HC` and `Mouse.HC` under `::/Doc/Source/Kernel/SerialDev`.
+The original bodies are in `::/Kernel/SerialDev/Keyboard.HC.Z` and
+`::/Kernel/SerialDev/Mouse.HC.Z`.
 
 ## Guest checks
 
