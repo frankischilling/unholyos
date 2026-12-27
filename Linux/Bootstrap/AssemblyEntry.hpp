@@ -29,7 +29,7 @@ static inline CAssemblyEntry AssemblyEntry(std::string_view row)
       "GR_POINT","GR_DEPTH_GUEST","AMATH_INVERSE","HYPERBOLIC",
       "CALL_HOLYC_CALLBACK","CALL_HOLYC_CHECKED","F64_BINOP","F64_UNOP",
       "F64_ROUND","F64_EXP","F64_LOG","ODE_SCALE","ODE_KARP","MEMSET",
-      "REP_IO","XCHG_HC","PUT_HEX","HEAP_QUERY"};
+      "REP_IO","XCHG_HC","PUT_HEX","HEAP_QUERY","BLK_TRANSFER","DRV_LOOKUP"};
   if (!global && std::find(std::begin(macros),std::end(macros),token)==std::end(macros))
     return {};
   const auto first=row.find_first_not_of(" \t",space);
@@ -40,19 +40,23 @@ static inline CAssemblyEntry AssemblyEntry(std::string_view row)
   if ((name.front()>='0' && name.front()<='9') ||
       name.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_0123456789")!=name.npos)
     return {};
-  // Both macros call their second argument. The heap wrappers also
-  // supply caller frames to the throwing allocator entry points.
-  if ((token=="HOLYC_CPP" || token=="HEAP_ALLOC_HOLYC") && name.ends_with("HC")) {
+  // These macros call their second argument. The block and drive
+  // adapters have no third argument after the C++ entry.
+  const bool disk=token=="BLK_TRANSFER" || token=="DRV_LOOKUP";
+  if ((disk || token=="HOLYC_CPP" || token=="HEAP_ALLOC_HOLYC") && name.ends_with("HC")) {
     const auto next=row.find_first_not_of(" \t",comma+1);
-    const auto end=row.find(',',next);
+    const auto end=disk?row.size():row.find(',',next);
     if (end!=row.npos && end>next) {
-      const auto callee=row.substr(next,row.find_last_not_of(" \t",end-1)-next+1);
+      const auto callee=row.substr(next,row.find_last_not_of(" \t\r",end-1)-next+1);
       const auto stem=name.substr(0,name.size()-2);
       if (!stem.empty() && callee.starts_with(stem)) {
         const auto suffix=callee.substr(stem.size());
-        if (token=="HOLYC_CPP" ? suffix.empty() || suffix=="GuestCpp" :
-            suffix=="Cpp" || suffix=="OrThrowCpp" ||
-            suffix=="FromHolyC" || suffix=="OrThrowFromHolyC")
+        if ((token=="BLK_TRANSFER" && suffix=="GuestCpp") ||
+            (token=="DRV_LOOKUP" && suffix=="Cpp") ||
+            (token=="HOLYC_CPP" && (suffix.empty() || suffix=="GuestCpp")) ||
+            (token=="HEAP_ALLOC_HOLYC" &&
+             (suffix=="Cpp" || suffix=="OrThrowCpp" ||
+              suffix=="FromHolyC" || suffix=="OrThrowFromHolyC")))
           return {name,global,callee};
       }
     }
