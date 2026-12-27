@@ -1218,6 +1218,9 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
   // DskChg replaces the initial /Home only after a successful mount.
   const auto home=ReadPhysical<1>(vm,disk+offsetof(CBlkDevGlbls,home_dir))[0];
   const auto home_used=home ? VerifyCompilerAllocation(vm,home,expected_data_hc,8) : 0;
+  // The fixed-area tests probe the DVD once. BootDVDProbe returns before
+  // Free(img) on a match. Cancelling the Q35 prompt leaves no allocation.
+  const auto probe_used=home ? BootAllocationSize(DVD_BLK_SIZE) : 0;
   const auto directory = ReadPhysical<1>(vm, adam + 0x70)[0];
   const auto directory_header = ReadPhysical<2>(vm, directory - 16);
   const uint64_t directory_data_used=home ? directory_header[1] : 0;
@@ -1229,7 +1232,7 @@ static void VerifyPools(CMonitor &vm, const fs::path &dir,
   const uint64_t boot_used = range_bytes + late_used + symbol_used +
                              drive_used + home_used + initial_message_used + graphics_used +
                              asm_hash_used + raw_used + fifo_used + key_device_used +
-                             compiler.data_used + cache_used + sector_cache_used +
+                             compiler.data_used + cache_used + sector_cache_used + probe_used +
                              source_used[1] + registry_used + clipboard_used + terminal_used +
                              editor_menu_used + doc_hash_used +
                              (desktop?VerifyAutoCompleteIndex(vm,symbols,expected_data_hc):0) +
