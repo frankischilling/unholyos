@@ -6,11 +6,13 @@ GLOBAL _LBEQU
 GLOBAL _CALL_IND,_CALLEXTNUM,_CALLEXTSTR,CallExtStr0
 GLOBAL _REP_IN_U32,_REP_IN_U16,_REP_IN_U8,_REP_OUT_U32,_REP_OUT_U16,_REP_OUT_U8
 GLOBAL _CLAMP_U64
-GLOBAL CPUId,_CPUID,_SET_MSR,_SYS_HLT,SysHlt
+GLOBAL _CPUID,_SET_MSR,_SYS_HLT,SysHlt
+GLOBAL CPUId:function (CPUId.end-CPUId)
 GLOBAL _XCHG_I64,_XCHG_U32,_XCHG_U16,_XCHG_U8
 GLOBAL _LXCHG_I64,_LXCHG_U32,_LXCHG_U16,_LXCHG_U8
 GLOBAL _BIT_FIELD_OR_U32,_BIT_FIELD_EXT_U32
-GLOBAL memcpy,memset
+GLOBAL memcpy:function (memcpy.end-memcpy)
+GLOBAL memset:function (memset.end-memset)
 GLOBAL MemPageTableHC
 GLOBAL HeapCtrlInitHC,HeapCtrlDelHC
 GLOBAL StrOccHC,LstSubHC
@@ -1136,6 +1138,7 @@ memcpy:
 	CLD
 	REP MOVSB
 	RET
+.end:
 
 ; System V memset takes a byte value in ESI and returns the original pointer.
 ; Keep the HolyC _MEMSET entry and its advanced-pointer return unchanged.
@@ -1147,6 +1150,7 @@ memset:
 	REP STOSB
 	MOV	RAX,R8
 	RET
+.end:
 
 _MEMCPY:
 	PUSH	RBP
@@ -1555,6 +1559,7 @@ CPUId:
 	CALL	_CPUID
 	POP	RBX
 	RET
+.end:
 
 _CPUID:
 	PUSH	RBP

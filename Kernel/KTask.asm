@@ -1,7 +1,8 @@
 %include "Kernel/KernelA.inc"
 
 ; Based on Terry A. Davis's public-domain Kernel/KTask.HC.
-GLOBAL Exit,ExitHC,CallStkGrowHC
+GLOBAL ExitHC,CallStkGrowHC
+GLOBAL Exit:function (Exit.end-Exit)
 EXTERN ExitCpp,ExitLogCpp,TaskExit,sys_focus_task,sys_semas,SYS_STAFF_MODE_FLAG
 EXTERN TaskStkGrowAlloc,_Z4FreePv
 
@@ -51,6 +52,7 @@ Exit:
 	POP	RBP
 	PUSHFQ
 	JMP	TaskExit
+.end:
 
 CallStkGrowHC:
 	PUSH	RBP
@@ -170,9 +172,10 @@ GLOBAL TaskInit,TaskInitBoot
 EXTERN TaskInitGuest,TaskInitBootCpp
 HOLYC_CPP TaskInit,TaskInitGuest,2
 HOLYC_CPP TaskInitBoot,TaskInitBootCpp,2
-GLOBAL SpawnHC
+GLOBAL SpawnHC:function (SpawnHC.end-SpawnHC)
 EXTERN Spawn
 HOLYC_CPP SpawnHC,Spawn,7,0,HC_TASK_ARGS
+SpawnHC.end:
 GLOBAL TaskDerivedValsUpdateHC
 EXTERN TaskDerivedValsUpdateCpp
 HOLYC_CPP TaskDerivedValsUpdateHC,TaskDerivedValsUpdateCpp,2

@@ -3,7 +3,8 @@ BITS 64
 HC_KERNEL_FRAMES EXTERN
 SECTION .text
 
-GLOBAL GR2MVHC,SndShiftHC,AUWriteHC,ScrnCastCDateDelta
+GLOBAL GR2MVHC,SndShiftHC,AUWriteHC
+GLOBAL ScrnCastCDateDelta:function (ScrnCastCDateDelta.end-ScrnCastCDateDelta)
 EXTERN GR2MVCpp,SndShiftCpp,AUWriteCpp
 
 HOLYC_CPP GR2MVHC,GR2MVCpp,3
@@ -23,6 +24,7 @@ ScrnCastCDateDelta:
 	POP	RAX
 	ADD	RSP,8
 	RET
+.end:
 
 SECTION .rodata
 SCRNCAST_CDATE_FREQ: DD 49710

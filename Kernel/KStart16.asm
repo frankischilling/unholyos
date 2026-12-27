@@ -73,6 +73,7 @@ BITS 32
 %if MEM_E820-$$ != 68 || MEM_PHYSICAL_SPACE-$$ != 1028
 	%error EFI memory handoff differs from CKernel
 %endif
+STATIC CORE0_EFI_INIT:function (CORE0_EFI_INIT.end-CORE0_EFI_INIT)
 CORE0_EFI_INIT:
 %if CORE0_EFI_INIT-$$ != SYS_RAM_BOOT_OFFSET+64
 	%error EFI handoff layout differs from BootEFI
@@ -100,6 +101,7 @@ CORE0_EFI_INIT:
 	MOV	[MEM_E801],BP
 	MOV	[SYS_E820_COUNT],EDI
 	JMP	CORE0_32BIT_INIT
+.end:
 
 BITS 16
 

@@ -4513,12 +4513,20 @@ stop at the bottom of the visible region. Full passes update entry positions,
 cursor coordinates, and scroll ranges. They also consume pending
 scrollbar requests. `WinMgrSleep` measures the frame rate for the full-pass
 interval. `DOCF_DO_FULL_REFRESH` and `DOCF_BWD_MOVEMENT` override that
-interval. `DocRecalc.HC::DocRecalc` lets another task finish editing a
-locked document for up to four jiffies before skipping the refresh.
-The screen pass checks the document again when it gets the lock. It
-updates the editor's More indicator on full passes with cursor display.
-`DocRefreshWaitProbe.HC` covers lock release within the wait, timeout,
-existing lock ownership, invalidation, and the indicator across passes.
+interval. `DocRecalc.HC::DocRecalc` gives another owner four jiffies
+to finish editing. The screen pass reads the lock bit while it waits
+and calls `DocLock` once the bit clears. It checks the document
+signature again after taking the lock. Full passes with a cursor also
+update the editor's More indicator. `DocRefreshWaitProbe.HC` checks
+the wait, timeout, existing owner, invalidation and indicator.
+
+In `Adam/DolDoc/DocNew.HC::DocLock`, the owner and the lock bit have
+separate roles. A task that already holds the lock returns false.
+If the bit is clear but the document still names that task, it takes
+the lock and preserves the saved break state. Only a new owner calls
+`BreakLock`. `DocUnlock` clears the owner and the lock bit before
+delivering a deferred break. `DocLockOwnerProbe.HC` checks both saved
+states, nested calls and unrelated flag bits.
 
 `Adam/WinMgr.UCPP::WinMgrSleep` follows the elapsed-time schedule in
 `Adam/WinMgr.HC`. It advances `winmgr.ideal_refresh_tS` by
@@ -6579,10 +6587,19 @@ An attempt to parse before compiler binding or `DocInit` returns a
 
 `PrsDollarCmdBodyCpp`, `PrsDocFlags` and `PrsDocFlagSingle` share a
 `CCmpCtrl`. Command and flag names use `doldoc.hash`. Argument values
-can use the calling task's definitions. The lexer joins adjacent strings
-and the compiler evaluates each expression before reading the next
-argument. A thrown exception releases the generated code and returns
-an error entry. The kernel formats lists after the parser returns.
+can use the calling task's definitions. The lexer joins adjacent strings.
+The parser evaluates each expression before reading the next argument.
+A thrown exception releases the generated code and returns an error
+entry. The kernel formats lists after the parser returns.
+
+For a final integer token, `Compiler/PrsExp.HC` emits `IC_IMM_I64`
+with the bits in `cc->cur_i64`, then calls `Lex`. When that token has a
+saved end of input and tracing is off, `DocExpression` takes the same
+bits and advances the lexer without allocating a temporary function.
+An operator, cast, decimal point or subsequent argument takes the full
+compiler path. `DocLiteralProbe.HC` checks both paths, including the
+upper bits of `259(U8)`, a cast to `F64` and the order of calls with
+side effects.
 
 As in `Adam/DolDoc/DocPlain.HC::PrsDollarCmd`, the parser calls
 `DocBinPtrRst` as soon as it reads `BP`. The kernel supplies the function
@@ -12474,6 +12491,15 @@ The compiler calls `DocPutCpp` through `Adam/DolDoc/DocDblBufOps.asm`,
 and the kernel implements it in `Adam/DolDoc/DocDblBuf.UCPP`. Each
 address opens the code that runs there.
 
+`Kernel/KExcept.HC` walks return addresses inside the caller. In
+`Kernel/KTask.asm` and `Kernel/MultiProc.asm`, the public return labels
+inside the `Spawn`, `SpawnQue` and `JobQue` adapters precede a five-byte
+jump. The ELF sizes include this jump. The address probe follows both
+ends of it to the macro call in the correct file. The native body
+test also checks the boundaries of the startup, scheduler, heap,
+input, sound, graphics and ODE routines. It excludes the message after
+`SYS_NO_BOOT_MEMORY` and the scale factor after `SpriteAngleBlend`.
+
 `Kernel/KExcept.HC` records the return addresses from `Caller`. A
 nonreturning C++ call can end on the last byte of its function. The
 inlined `RaiseHolyC` in `Kernel/KernelB.UHPP` leaves a two-byte `UD2`
@@ -12519,8 +12545,8 @@ association after the servant is reaped. `DocEd.UCPP` uses a checked
 HolyC call around `View` so it can restore the editor's state when a
 task-end callback unwinds the input loop.
 
-`PrsDollarCmd` compiles literal and computed fields with the same HolyC
-expression parser. Button actions can use the calling task's defines.
+`PrsDollarCmd` uses the HolyC lexer for each field. Button actions
+can use the calling task's defines.
 `Adam/ARegistry.UCPP` uses the original checkbox and OKAY button text.
 `RegOneTimePopUp` saves the system message flags when the user elects
 to suppress the message.

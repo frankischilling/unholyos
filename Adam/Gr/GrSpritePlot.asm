@@ -5,7 +5,8 @@ BITS 64
 SECTION .text
 GLOBAL Sprite3HC,Sprite3BHC,DocSpriteHC,SpriteHC
 GLOBAL Sprite3Mat4x4BHC,Sprite3XBHC,Sprite3YBHC,Sprite3ZBHC
-GLOBAL SpriteExtentsHC,Sprite2DCHC,SpriteInterpolateHC,SpriteAngleBlend
+GLOBAL SpriteExtentsHC,Sprite2DCHC,SpriteInterpolateHC
+GLOBAL SpriteAngleBlend:function (SpriteAngleBlend.end-SpriteAngleBlend)
 EXTERN Sprite3Cpp,Sprite3BCpp,DocSpriteCpp,SpriteCpp
 EXTERN Sprite3Mat4x4BCpp,Sprite3XBCpp,Sprite3YBCpp,Sprite3ZBCpp
 EXTERN SpriteExtentsCpp,Sprite2DCCpp,SpriteInterpolateCpp
@@ -36,6 +37,7 @@ SpriteAngleBlend:
 	FSTP	QWORD [RSP]
 	POP	RAX
 	RET
+.end:
 .scale: DD 4294967296.0
 
 HOLYC_CPP DocSpriteHC,DocSpriteCpp,3

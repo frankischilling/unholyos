@@ -10,7 +10,8 @@ GLOBAL TraceHC,EchoHC,PassTraceHC
 EXTERN TraceCpp,EchoCpp,PassTraceCpp
 GLOBAL LexD2I32HC,LexD3I32HC
 EXTERN LexD2I32Cpp,LexD3I32Cpp
-GLOBAL _LAST_FUN,LastFunHC,LastFunCpp
+GLOBAL _LAST_FUN,LastFunHC
+GLOBAL LastFunCpp:function (LastFunCpp.end-LastFunCpp)
 
 GLOBAL CmdLinePmtHC
 EXTERN CmdLinePmt
@@ -52,5 +53,6 @@ LastFunCpp:
 	XOR	EAX,EAX
 	LEAVE
 	RET
+.end:
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

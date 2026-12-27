@@ -32,8 +32,13 @@ HOLYC_CPP KbdMsInitHC,KbdMsInitCpp,0
 
 ; Mouse.HC mixes I64 and F64 operands. Follow the x87 stores emitted by
 ; Compiler/BackFA.HC. FSTP rounds to binary64, FISTTP truncates ST0 directly.
-GLOBAL MsScalePos,MsUnscalePos,MsSnapPos,MsHardScale,MsHardUnscale
-GLOBAL MsHardEdge,MsHardSpeed
+GLOBAL MsScalePos:function (MsScalePos.end-MsScalePos)
+GLOBAL MsUnscalePos:function (MsUnscalePos.end-MsUnscalePos)
+GLOBAL MsSnapPos:function (MsSnapPos.end-MsSnapPos)
+GLOBAL MsHardScale:function (MsHardScale.end-MsHardScale)
+GLOBAL MsHardUnscale:function (MsHardUnscale.end-MsHardUnscale)
+GLOBAL MsHardEdge:function (MsHardEdge.end-MsHardEdge)
+GLOBAL MsHardSpeed:function (MsHardSpeed.end-MsHardSpeed)
 
 ; Round at a HolyC temporary, without rounding the next operand.
 %macro MS_F64 0
@@ -52,6 +57,7 @@ MsScalePos:
 	ADD	RSP,8
 	POP	RAX
 	RET
+.end:
 
 ; MsSet converts the difference to F64 before dividing.
 MsUnscalePos:
@@ -64,6 +70,7 @@ MsUnscalePos:
 	ADD	RSP,8
 	POP	RAX
 	RET
+.end:
 
 ; Inline KMathA.HC::_TRUNC with its F64 argument. The integral result
 ; can exceed the I64 range when the grid spacing is small.
@@ -95,6 +102,7 @@ MsSnapPos:
 	ADD	RSP,24
 	POP	RAX
 	RET
+.end:
 
 ; position, hardware scale, grid speed
 %macro MS_HARD_AXIS 1
@@ -113,9 +121,11 @@ MsSnapPos:
 
 MsHardScale:
 	MS_HARD_AXIS FMUL
+.end:
 
 MsHardUnscale:
 	MS_HARD_AXIS FDIV
+.end:
 
 ; MsHardSetPost uses the integer mouse offset, even with grid snap off.
 MsHardEdge:
@@ -136,6 +146,7 @@ MsHardEdge:
 	ADD	RSP,24
 	POP	RAX
 	RET
+.end:
 
 MsHardSpeed:
 	PUSH	RDX
@@ -153,5 +164,6 @@ MsHardSpeed:
 	ADD	RSP,16
 	POP	RAX
 	RET
+.end:
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

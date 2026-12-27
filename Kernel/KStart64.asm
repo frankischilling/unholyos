@@ -1,6 +1,7 @@
 %include "Kernel/KernelA.inc"
 
-GLOBAL SYS_ENTER_LONG_MODE,CORE0_64BIT_INIT,KMain
+GLOBAL SYS_ENTER_LONG_MODE,CORE0_64BIT_INIT
+GLOBAL KMain:function (KMain.end-KMain)
 GLOBAL SYS_RAM_REBOOT,SYS_RAM_REBOOT_END
 EXTERN TaskInitFailed,KbdMsService,_YIELD,sys_winmgr_task,TaskKillDying
 EXTERN SYS_RUN_LEVEL,MEM_PML4,KMainCpp,CPUStructInit,SET_GS_BASE,TaskInitBoot,SET_FS_BASE
@@ -122,5 +123,6 @@ KMain:
 .poll:
 	CALL	KbdMsService
 	JMP	.halt
+.end:
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

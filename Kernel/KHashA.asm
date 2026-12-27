@@ -262,14 +262,21 @@ _HASH_REM_DEL:
 
 ; The SysV adapters preserve RBX across HolyC calls. The fixed-arity entries
 ; above remove the arguments these adapters place on the stack.
-GLOBAL HashStrCpp,HashBucketFindCpp,HashFindCpp,HashSingleTableFindCpp,HashAddCpp,HashRemDelCpp
+GLOBAL HashStrCpp:function (HashStrCpp.end-HashStrCpp)
+GLOBAL HashBucketFindCpp:function (HashBucketFindCpp.end-HashBucketFindCpp)
+GLOBAL HashFindCpp:function (HashFindCpp.end-HashFindCpp)
+GLOBAL HashSingleTableFindCpp:function (HashSingleTableFindCpp.end-HashSingleTableFindCpp)
+GLOBAL HashAddCpp:function (HashAddCpp.end-HashAddCpp)
+GLOBAL HashRemDelCpp:function (HashRemDelCpp.end-HashRemDelCpp)
 HashStrCpp:
 	MOV	RSI,RDI
 	JMP	SYS_HASH_STR
+.end:
 
 HashBucketFindCpp:
 	XCHG	RSI,RDI
 	JMP	SYS_HASH_BUCKET_FIND
+.end:
 
 HashFindCpp:
 	PUSH	RBX
@@ -278,10 +285,11 @@ HashFindCpp:
 	CALL	SYS_HASH_FIND
 	POP	RBX
 	RET
+.end:
 
 ; DocHighlight already scanned the identifier. Enter the original lookup
 ; with its hash and saved table, preserving collision checks and use_cnt.
-GLOBAL HashFindPrehashedCpp
+GLOBAL HashFindPrehashedCpp:function (HashFindPrehashedCpp.end-HashFindPrehashedCpp)
 HashFindPrehashedCpp:
 	PUSH	RBX
 	MOV	EBX,EDX
@@ -292,6 +300,7 @@ HashFindPrehashedCpp:
 	RET
 .find:	PUSH	RDI
 	JMP	SYS_HASH_FIND.L05
+.end:
 
 HashSingleTableFindCpp:
 	PUSH	RBX
@@ -301,6 +310,7 @@ HashSingleTableFindCpp:
 	CALL	SYS_HASH_SINGLE_TABLE_FIND
 	POP	RBX
 	RET
+.end:
 
 HashAddCpp:
 	PUSH	RBX
@@ -309,6 +319,7 @@ HashAddCpp:
 	CALL	_HASH_ADD
 	POP	RBX
 	RET
+.end:
 
 HashRemDelCpp:
 	PUSH	RBX
@@ -318,5 +329,6 @@ HashRemDelCpp:
 	CALL	_HASH_REM_DEL
 	POP	RBX
 	RET
+.end:
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

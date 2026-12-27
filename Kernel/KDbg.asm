@@ -11,7 +11,8 @@ GLOBAL SysGetStr2HC,DbgHelpHC,Dbg2HC,Fault3HC,Fault2HC
 EXTERN SysGetStr2Cpp,DbgHelp,Dbg2,Fault3,Fault2
 GLOBAL BptFindHC,BptSHC,BptRHC,BHC,B2HC,GHC,G2HC,SHC,PanicHC,DbgHC
 EXTERN BptFindCpp,BptSCpp,BptRCpp,BCpp,B2Cpp,GCpp,G2Cpp,SCpp,dbg
-GLOBAL PanicCpp,DbgCpp
+GLOBAL PanicCpp:function (PanicCpp.end-PanicCpp)
+GLOBAL DbgCpp:function (DbgCpp.end-DbgCpp)
 
 SECTION .text
 BITS 64
@@ -114,11 +115,13 @@ DbgHC:
 ; System V callers supply msg, msg_num and panic in RDI, RSI and DL.
 DbgCpp:
 	MOV	EDX,0
+.end:
 PanicCpp:
 	PUSH	RDX
 	PUSH	RSI
 	PUSH	RDI
 	CALL	PanicHC
 	RET
+.end:
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

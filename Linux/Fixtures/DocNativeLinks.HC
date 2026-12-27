@@ -62,6 +62,24 @@ Bool NativeAddressRow()
   return ok;
 }
 
+// KExcept records the jump after the C++ call. The whole E9 instruction
+// belongs to the adapter even though its return label is public.
+Bool NativeTaskReturn(U8 *pc,I64 offset,U8 *path,U8 *signature)
+{
+  I64 i;
+  U8 *link;
+  Bool ok=TRUE;
+  pc+=offset;
+  if (*pc!=0xE9)
+    return FALSE;
+  for (i=0;i<5;i+=4) {
+    link=MStrPrint("AD:0x%X",pc+i);
+    if (!NativeLinkRow(link,path,signature)) ok=FALSE;
+    Free(link);
+  }
+  return ok;
+}
+
 U0 DocNativeLinks()
 {
   I64 bits=0;
@@ -81,6 +99,12 @@ U0 DocNativeLinks()
     bits|=128;
   DocDel(doc);
   if (NativeAddressRow) bits|=256;
+  if (NativeTaskReturn(&Spawn,15,":/Kernel/KTask.asm","HOLYC_CPP SpawnHC,"))
+    bits|=512;
+  if (NativeTaskReturn(&SpawnQue,15,":/Kernel/MultiProc.asm","HOLYC_CPP SpawnQueHC,"))
+    bits|=1024;
+  if (NativeTaskReturn(&JobQue,19,":/Kernel/MultiProc.asm","HOLYC_CPP JobQueHC,"))
+    bits|=2048;
   "Native link rows %X DONE\n",bits;
 }
 

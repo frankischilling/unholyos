@@ -30,6 +30,14 @@ extern "C" int64_t PrsDocFlagsCpp(CCmpCtrl *cc,uint64_t *de_flags,uint32_t *type
 // Adam/DolDoc/DocPlain.HC::PrsDollarCmd by Terry A. Davis.
 static int64_t DocExpression(CCmpCtrl &cc,CPlainParse &p,bool integer)
 {
+  // PrsExp.HC emits the same 64 bits for either integer type. A saved
+  // EOF rules out operators and casts after the literal.
+  if (cc.token==TK_I64 && cc.last_U16==TK_EOF &&
+      cc.flags==(CCF_DONT_FREE_BUF|CCF_USE_LAST_U16) && !(cc.opts&OPTF_TRACE)) {
+    const auto value=cc.cur_i64;
+    LexCpp(cc);
+    return value;
+  }
   // LexExpression leaves F64 bits intact. LexExpressionI64 truncates them.
   // Keep the allocation visible to the catch frame during a HolyC call.
   int64_t type=RT_I64;

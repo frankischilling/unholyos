@@ -1,6 +1,10 @@
 %include "Kernel/KernelA.inc"
 
-GLOBAL _HI_CALL,_HI_MEMCPY,BootRAMHC,HiCallCpp,HiMemCpyCpp
+GLOBAL BootRAMHC
+GLOBAL _HI_CALL:function (_HI_CALL.end-_HI_CALL)
+GLOBAL _HI_MEMCPY:function (_HI_MEMCPY.end-_HI_MEMCPY)
+GLOBAL HiCallCpp:function (HiCallCpp.end-HiCallCpp)
+GLOBAL HiMemCpyCpp:function (HiMemCpyCpp.end-HiMemCpyCpp)
 EXTERN BootRAMCpp
 
 SECTION .text
@@ -16,6 +20,7 @@ _HI_CALL:
 .done:
 	POP	RBP
 	RET	8
+.end:
 
 _HI_MEMCPY:
 	PUSH	RBP
@@ -32,6 +37,7 @@ _HI_MEMCPY:
 	POP	RSI
 	POP	RBP
 	RET	24
+.end:
 
 ; Native BootRAM uses the System V argument registers.
 HiCallCpp:
@@ -41,6 +47,7 @@ HiCallCpp:
 	JMP	RAX
 .done:
 	RET
+.end:
 
 HiMemCpyCpp:
 	CLD
@@ -48,6 +55,7 @@ HiMemCpyCpp:
 	REP MOVSB
 	MOV	RAX,RDI
 	RET
+.end:
 
 HOLYC_CPP BootRAMHC,BootRAMCpp,1
 
