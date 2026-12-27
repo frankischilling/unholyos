@@ -1,6 +1,7 @@
 // Exercise the guest's NASM kernel with unaligned, shared and separate buffers.
 #include <array>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <iostream>
@@ -15,9 +16,135 @@ void GrUpdateLine64FlushCache(volatile uint8_t **,const uint8_t **,size_t,uint8_
 void GrUpdateVGAWords(volatile uint64_t *,const uint8_t *,const uint16_t *,unsigned);
 void GrUpdateVGAFlushPlane(volatile uint8_t *,const uint8_t *,uint8_t *,size_t);
 void GrUpdateTextModeCells(volatile uint16_t *,const uint32_t *,uint16_t *,int64_t,bool,bool);
-// Other entry points in GrAsm.asm reference these globals.
-uint64_t gr,text;
+void GrUpdateTextFGRow(uint8_t *,const uint32_t *,int64_t,int64_t,int64_t,bool,
+                       const uint8_t *,const uint8_t *);
+uint64_t CheckGrRop(uint64_t,uint8_t *,int64_t);
+struct CGrTables { uint64_t *to_8_bits,*to_8_colors; } gr;
+struct CTextTables { uint64_t reserved[5],*font; } text;
 uint8_t *rev_bits_table;
+}
+
+static_assert(offsetof(CGrTables,to_8_bits)==0 && offsetof(CGrTables,to_8_colors)==8);
+static_assert(offsetof(CTextTables,font)==40);
+
+// The HolyC entry pops three slots and preserves RBP, RDI and RSI.
+// Its scratch registers include RBX. Return a value outside the byte
+// range on a stack or register mismatch.
+asm(R"(
+.intel_syntax noprefix
+.text
+.global CheckGrRop
+.type CheckGrRop,@function
+CheckGrRop:
+  PUSH RBX
+  PUSH RBP
+  MOV R10,RSP
+  MOV R11,RDI
+  MOV RBP,RSI
+  PUSH RDX
+  PUSH RSI
+  PUSH RDI
+  CALL _GR_ROP_EQU_U8_NO_CLIPPING
+  CMP RSP,R10
+  JNE .LBadRop
+  CMP RDI,R11
+  JNE .LBadRop
+  CMP RSI,RBP
+  JE .LReturnRop
+.LBadRop:
+  MOV EAX,256
+  MOV RSP,R10
+.LReturnRop:
+  POP RBP
+  POP RBX
+  RET
+.size CheckGrRop,.-CheckGrRop
+.att_syntax prefix
+)");
+
+static uint64_t Foreground(uint32_t ch,uint8_t *dst,int64_t stride)
+{
+  auto glyph=text.font[ch&255];
+  if (ch&0x80000000) glyph|=0xFF00000000000000ULL;
+  if (!glyph) return 0;
+  const auto color=gr.to_8_colors[(ch>>8)&255];
+  for (int i=0;i<8;i++) {
+    uint64_t pixels;
+    const auto mask=gr.to_8_bits[(glyph>>(i*8))&255];
+    std::memcpy(&pixels,dst+i*stride,8);
+    pixels=(pixels&~mask)|(color&mask);
+    std::memcpy(dst+i*stride,&pixels,8);
+  }
+  return glyph>>56;
+}
+
+static int VerifyForegroundRow(bool blink,int pan)
+{
+  constexpr int stride=144;
+  std::array<uint32_t,16> cells;
+  std::array<uint8_t,10*stride> expected,actual;
+  actual.fill(0x76);
+  expected=actual;
+  for (unsigned i=0;i<cells.size();i++) {
+    unsigned attr=i<<28;
+    unsigned color=0xB3;
+    cells[i]=attr|(color<<8)|i;
+    if (attr&0x40000000) color^=255;
+    if (bool(attr&0x20000000)!=(blink && (attr&0x10000000)))
+      color=(color>>4)|((color&15)<<4);
+    int dst=stride+4+i*8+pan;
+    if (i==3 || i==7) {
+      cells[i]|=0x03E00000;
+      dst-=stride;
+    }
+    Foreground((attr&0x80000000)|((color&15)<<8)|i,expected.data()+dst,stride);
+  }
+  GrUpdateTextFGRow(actual.data()+stride+4,cells.data(),cells.size(),stride,
+                    pan*65536,blink,actual.data(),actual.data()+3*stride-8);
+  if (actual==expected) return 0;
+  std::cerr<<"Foreground row mismatch for blink "<<blink<<" pan "<<pan<<'\n';
+  return 1;
+}
+
+static int VerifyForeground()
+{
+  std::mt19937_64 rng(273);
+  std::array<uint64_t,256> masks,colors,font;
+  for (unsigned i=0;i<256;i++) {
+    masks[i]=rng();
+    colors[i]=rng();
+    font[i]=rng();
+  }
+  font[0]=0;
+  font[1]=1;
+  font[2]=0x8000000000000000ULL;
+  gr={masks.data(),colors.data()};
+  text.font=font.data();
+  std::array<uint8_t,128> before,actual,expected;
+  for (auto &pixel:before) pixel=rng();
+  const int strides[]={13,8,-13,-8,1,-1,0,5};
+  for (unsigned live=0;live<2;live++) {
+    masks[0]=live?rng():0;
+    for (bool blink:{false,true})
+      for (int pan:{0,3})
+        if (VerifyForegroundRow(blink,pan)) return 1;
+    for (uint32_t attr:{0U,0x80000000U})
+      for (uint32_t ch=0;ch<65536;ch++) {
+        auto stride=strides[(ch^(ch>>8))&7];
+        const auto offset=3+(stride<0?-7*stride:0);
+        expected=actual=before;
+        auto high=Foreground(ch|attr,expected.data()+offset,stride);
+        if (CheckGrRop(ch|attr,actual.data()+offset,stride)!=high || actual!=expected) {
+          std::cerr<<"Foreground mismatch for "<<(ch|attr)<<" stride "<<stride
+                   <<" live zero mask "<<live<<'\n';
+          return 1;
+        }
+      }
+  }
+  gr={};
+  text.font=nullptr;
+  std::cout<<"All 256 glyphs and colors passed both underline and mask cases\n";
+  return 0;
 }
 
 static std::array<uint8_t,256> ReverseTable()
@@ -387,7 +514,7 @@ static void MeasureVGAWords()
 
 int main()
 {
-  if (VerifyPlanes() || VerifyVGALines() || VerifyTextMode() ||
+  if (VerifyPlanes() || VerifyVGALines() || VerifyTextMode() || VerifyForeground() ||
       VerifyVGAWords() || VerifyVGAFlush()) return 1;
   MeasurePlanes();
   MeasureVGALines();

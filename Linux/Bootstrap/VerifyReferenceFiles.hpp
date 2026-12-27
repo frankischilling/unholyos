@@ -1,5 +1,7 @@
 #pragma once
 
+#include "ReferenceProjects.hpp"
+
 // From Terry A. Davis's TempleOS V5.03 DVD. The Linux files are downloads.
 // Never run a program from the image to check its contents.
 static void VerifyDownloads(const CFiles &dvd)
@@ -42,18 +44,8 @@ static void VerifyReferenceLayout(const fs::path &root,const std::set<std::strin
     "Linux/GodPassage","Linux/GodWords","Linux/GodWords100","Linux/TOSZ",
     "Linux/gw","Linux/make_tosz","Downloads/Linux/TOSZ","Downloads/Linux/gw",
     "Downloads/Linux/make_tosz"};
-  // The project includes choose these files over older names in the archive.
-  static constexpr struct {
-    const char *old_name,*project,*name;
-  } variants[]{
-    {"Adam/ABlkDev/ChkDsk.HC","Adam/ABlkDev/MakeABlkDev.HC","DskChk"},
-    {"Adam/ABlkDev/PrtDsk.HC","Adam/ABlkDev/MakeABlkDev.HC","DskPrt"},
-    {"Adam/Gr/GrMV.HC","Adam/Gr/MakeGr.HC","ScrnCast"},
-    {"Kernel/BlkDev/DskCluster.HC","Kernel/BlkDev/MakeBlkDev.HC","DskClus"},
-    {"Kernel/KEnd.HC","Kernel/Kernel.PRJ","KMain"},
-  };
   auto exceptions=elsewhere;
-  for (auto [old_name,project,name]:variants) {
+  for (auto [old_name,project,name]:ReferenceProjects::variants) {
     const auto data=FileRead(root/project);
     const std::string source(data.begin(),data.end());
     const auto native=fs::path(project).parent_path()/(std::string(name)+".UCPP");
@@ -76,7 +68,7 @@ static void VerifyReferenceLayout(const fs::path &root,const std::set<std::strin
     mapped++;
   }
   Require(exceptions.empty() && mapped==665,"Unexpected source layout");
-  std::cout<<mapped<<" corresponding paths, "<<std::size(variants)<<" older names, "
+  std::cout<<mapped<<" corresponding paths, "<<std::size(ReferenceProjects::variants)<<" older names, "
            <<elsewhere.size()<<" host, project and generated files\n";
 }
 

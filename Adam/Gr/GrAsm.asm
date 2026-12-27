@@ -3,6 +3,7 @@
 GLOBAL GrUpdateLine64,GrUpdateLine64FlushCache,DCBlotColor4,IsPixCovered0Cpp
 GLOBAL GrUpdateVGAWords,GrUpdateVGAFlushPlane
 GLOBAL GrUpdateTextBGRow,GrUpdateTextFGRow,GrUpdateTextModeCells
+GLOBAL _GR_ROP_EQU_U8_NO_CLIPPING
 GLOBAL GrBlot3Outside
 GLOBAL GrZoomPlane
 EXTERN gr,text,rev_bits_table
@@ -322,6 +323,54 @@ IsPixCovered0Cpp:
 .done:
 	RET
 
+; GrAsm.HC passes the whole color byte. Only GrScrn.HC masks it to
+; the foreground nibble. Leave the eighth font byte in RAX.
+%macro GR_ROP_EQU_SCANLINE 0
+	MOV	RBX,[RDI]
+	MOV	RCX,RDX
+	NOT	RCX
+	AND	RDX,R8
+	AND	RCX,RBX
+	OR	RCX,RDX
+	MOV	[RDI],RCX
+%endmacro
+
+_GR_ROP_EQU_U8_NO_CLIPPING:
+	PUSH	RBP
+	MOV	RBP,RSP
+	MOVZX	RAX,BYTE [RBP+16]
+	MOV	RDX,[REL text+40]
+	MOV	RAX,[RDX+RAX*8]
+	BT	QWORD [RBP+16],31
+	JNC	.font
+	MOV	RBX,0xFF00000000000000
+	OR	RAX,RBX
+.font:
+	TEST	RAX,RAX
+	JZ	.done
+	PUSH	RSI
+	PUSH	RDI
+	MOVZX	RBX,BYTE [RBP+17]
+	MOV	RDX,[REL gr+8]
+	MOV	R8,[RDX+RBX*8]
+	MOV	R9,[RBP+32]
+	MOV	RDI,[RBP+24]
+	MOV	RSI,[REL gr]
+%rep 7
+	MOVZX	RBX,AL
+	MOV	RDX,[RSI+RBX*8]
+	SHR	RAX,8
+	GR_ROP_EQU_SCANLINE
+	ADD	RDI,R9
+%endrep
+	MOV	RDX,[RSI+RAX*8]
+	GR_ROP_EQU_SCANLINE
+	POP	RDI
+	POP	RSI
+.done:
+	POP	RBP
+	RET	24
+
 ; GrScrn.HC applies selection first. Inversion and active blink each
 ; exchange foreground and background before the presenter masks AH.
 %macro GR_TEXT_ATTR 1
@@ -440,11 +489,11 @@ GrUpdateTextFGRow:
 	JAE	.advance
 .attr:
 	GR_TEXT_ATTR BYTE [RSP]
+	CMP	QWORD [R13],0
+	JNE	.all
 	MOVZX	EBX,AH
 	AND	EBX,15
 	MOV	R15,[R14+RBX*8]
-	CMP	QWORD [R13],0
-	JNE	.all
 	; A zero mask for a blank scanline permits stopping as the glyph
 	; shifts to zero. No separate bit scan or scanline counter is needed.
 .scanline:
@@ -452,11 +501,19 @@ GrUpdateTextFGRow:
 	JNZ	.scanline
 	JMP	.advance
 .all:
-	MOV	EBP,8
-.all_scanlines:
-	GR_TEXT_FG_SCANLINE
-	DEC	EBP
-	JNZ	.all_scanlines
+	; A live mask for zero makes even the trailing scanlines visible.
+	; Save the row count, pan and stride across the HolyC call.
+	AND	EAX,0x80000FFF
+	PUSH	RDX
+	PUSH	R8
+	PUSH	RCX
+	PUSH	RCX
+	PUSH	R11
+	PUSH	RAX
+	CALL	_GR_ROP_EQU_U8_NO_CLIPPING
+	POP	RCX
+	POP	R8
+	POP	RDX
 .advance:
 	ADD	RDI,8
 	DEC	RDX

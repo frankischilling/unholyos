@@ -3909,8 +3909,9 @@ wider device context, that differs from eight full strides. A negative
 vertical pan skips one stride of input cells before the normal 80-cell
 walk. The bottom clear ends at the nominal text grid boundary.
 [GrLayoutProbe.HC](../Linux/Fixtures/GrLayoutProbe.HC) compares a
-648-pixel context, negative panning, hidden edges and overlapping zoom
-buffers with the original DVD. Run `test-adam-startup` or use
+648-pixel context, signed panning, hidden edges, changed mask and
+color tables and overlapping zoom buffers with the original DVD.
+Run `test-adam-startup` or use
 `--gr-text-composition-reference` with the stock DVD.
 
 `CtrlAltS` spawns the native `Scrn2Clip` task, which captures the zoomed
@@ -4425,12 +4426,20 @@ The `solid` byte in `GrTextBase.HC::TextBorder` selects an offset in
 offsets would read past the 16-byte table for the last corner. The
 native routine uses offset 1 for those out-of-range inputs.
 `Adam/Gr/GrInitB.UCPP` builds the byte masks and repeated colors from
-`GrSetUpTables`. `GrUpdateTextFG` in `Adam/Gr/GrScrn.UCPP` passes visible
-glyphs to `Adam/Gr/GrAsm.asm::GrRopEquU8NoClipping`. It blends eight
-pixels at a time as in `Adam/Gr/GrAsm.HC`, retaining the background under
-unset bits and the existing panning and clipping rules. The NASM loop
-reads each row's live mask and skips the framebuffer store when that
-mask is zero.
+`GrSetUpTables`. The HolyC entry `GrRopEquU8NoClipping` in
+`Adam/Gr/GrAsm.HC` and the NASM entry `_GR_ROP_EQU_U8_NO_CLIPPING` in
+`Adam/Gr/GrAsm.asm` accept all eight bits of the color. Both blend eight
+scanlines in order, take the underline bit from the character and pop
+three arguments. A blank glyph returns before reading the destination.
+
+`GrUpdateTextFG` in `Adam/Gr/GrScrn.UCPP` passes rows to
+`GrUpdateTextFGRow`. Like `GrScrn.HC`, the presenter keeps only the
+foreground nibble after applying selection, inversion and blinking.
+With the usual zero mask for a blank scanline, it skips empty writes
+and stops once the glyph shifts to zero. If a program changes
+`gr.to_8_bits[0]`, the row calls the NASM entry to draw all eight
+scanlines of a nonempty glyph. `make test-color-planes` exercises
+both paths and checks the stack and register results.
 
 Terry A. Davis's `Adam/MakeAdam.HC` loads `Gr/SpriteMesh.HC` before
 `DolDoc/DocGr.HC`. Both define a private `DrawIt`. The mesh editor keeps

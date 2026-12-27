@@ -20,8 +20,16 @@ test-supplemental-originals: $(SUPPLEMENTAL_TOOL)
 test-program-originals: $(ISO) $(SUPPLEMENTAL_TOOL)
 	$(SUPPLEMENTAL_TOOL) verify-programs $(ISO) "$(TEMPLEOS_REFERENCE_DIR)" "$(TEMPLEOS_REFERENCE_ISO)"
 
+NM ?= nm
+REFERENCE_CODE := $(BUILD)/Kernel/Kernel.elf $(BUILD)/Kernel/KCfg.o $(COMPILER_OBJECT)
+
+.PHONY: test-reference-routines
+test-reference-routines: $(REFERENCE_CODE_TOOL) $(DOC_LINK_SYMBOLS) $(REFERENCE_CODE)
+	LC_ALL=C $(NM) -C --defined-only $(REFERENCE_CODE) > $(HOST_BOOT)/ReferenceCode.nm
+	$(REFERENCE_CODE_TOOL) "$(TEMPLEOS_REFERENCE_DIR)" $(DOC_LINK_SYMBOLS) $(HOST_BOOT)/ReferenceCode.nm
+
 .PHONY: test-reference-files
-test-reference-files: $(ISO) $(SUPPLEMENTAL_TOOL)
+test-reference-files: $(ISO) $(SUPPLEMENTAL_TOOL) test-reference-routines
 	$(SUPPLEMENTAL_TOOL) verify-reference $(ISO) "$(TEMPLEOS_REFERENCE_DIR)" "$(TEMPLEOS_REFERENCE_ISO)"
 
 .PHONY: test-supplemental-media
