@@ -11037,8 +11037,8 @@ interrupt return address, or on the window manager's saved instruction
 pointer when the CPU is idle. The native PS/2 interrupt adapter exposes
 the saved address during packet dispatch and preserves FPU state around
 HolyC interrupt callbacks. `CtrlAltM` toggles mute and `CtrlAltV` requests
-a VGA flush. Additional editor descriptions and the editor's key-map
-popup macro still need work.
+a VGA flush. `Adam/Training.UCPP::KeyMapKeyMStrPrint` builds the popup
+link from the handler address in the target task's hash table.
 
 `Adam/AutoComplete/ACTask.UCPP` follows `ACTask`, `ACTaskCtrl`, and
 `ACTaskAlt` in `Adam/AutoComplete/ACTask.HC`. The task waits for the
@@ -11356,6 +11356,21 @@ destinations and checks that the line contains its key description.
 The test also opens the printable character handler. The separate
 `test-supplemental-key-help` test uses the original utility to open
 the Ctrl+B and Ctrl+U handlers.
+
+Two calls to `KeyDescSet` can have identical text and different callers.
+For example, Ctrl+[ and Ctrl+] search in opposite directions.
+[KeyMapTargets.HC](../Linux/Fixtures/KeyMapTargets.HC) numbers the
+callers in order of first use. Among 1,536 inputs, TempleOS produces
+234 descriptions at 83 sites. Ctrl+P in superscript or subscript mode
+uses the 84th. [KeyTargetLines.HC](../Linux/Fixtures/KeyTargetLines.HC)
+formats each popup with `KeyMapKeyMStrPrint`, parses the DolDoc and
+follows the entry's link to a separate `DocKeyDesc` line.
+
+`DocPutKey.HC` tests the live printable bitmap before the command
+switch. The 16 words cover 512 codes. If a caller enables 0x141 in both
+the printable and displayable maps, `DocChar.HC::EdCharIns` passes
+`&ch` to `DocEntryNewTag`. The new tag has bytes 0x41, 0x01, 0x00.
+Insertion in an existing text run still stores one byte.
 
 `DocPutKey.UCPP` routes Ctrl+T and Ctrl+Shift+T to `DocPlainFlags.UCPP`.
 As in `DocPutKey.HC`, a direct `CH_CTRLT` also works without a Ctrl

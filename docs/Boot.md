@@ -7693,7 +7693,12 @@ build/Linux/TestBoot --key-map-reference qemu-system-x86_64 \
 ```
 
 The probe uses QEMU 8.2.2 with the PC machine, qemu64, 512 MiB, and one
-CPU. Additional editor bindings still need translation.
+CPU. `make test-native-source-map` also checks the popup source links
+for all 84 description sites in `Adam/DolDoc/DocPutKey.HC`. It expects
+`Key targets 3F FF 84 DONE` and `Key rows 84 DONE`. Boot the two
+guests prepared by `make vmware-doc` and run `make test-vmware-doc`
+to compare the first result. The second check reads the translated
+source lines on the UnholyOS test DVD.
 
 ## God input
 

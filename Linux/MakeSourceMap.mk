@@ -12,6 +12,7 @@ SOURCE_MAP_PROBES := $(addprefix Linux/Fixtures/,SourceMapProbe.HC SourceRangePr
 	FrameViewProbe.HC SubRegProbe.HC QueueFrameProbe.HC IndexFrameProbe.HC \
 	AliasFrameProbe.HC MaskBranchProbe.HC WordBitProbe.HC ExprMapProbe.HC \
 	FunSegCacheProbe.HC StackProbe.HC StackEndProbe.HC UnholyCPPMapProbe.HC KeySourceProbe.HC \
+	KeyMapTargets.HC KeyTargetLines.HC \
 	PrivateMapProbe.HC SpawnCallers.HC MapFileErrors.HC DocLineOutput.HC)
 
 $(SOURCE_MAP_TEST_ISO): $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(STARTUP_DOC) \
