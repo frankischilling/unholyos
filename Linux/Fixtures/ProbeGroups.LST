@@ -13,6 +13,7 @@ AtaWriteEntryProbe
 AtaFaultProbe
 AtaClusterProbe
 AtaStreamProbe
+AtaFinalWrite
 ATANativeMaxProbe
 AtaLBA48Probe
 DskPrtProbe

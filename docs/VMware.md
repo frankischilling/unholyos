@@ -237,6 +237,8 @@ Start `VMs/fat/TempleOS-FAT/Boot.vmx` and `VMs/fat/UnholyOS-FAT/Boot.vmx`.
 Each machine boots its own test DVD on IDE 1:0. Each also has a separate
 flat copy of the generated FAT32 test disk on IDE 0:0. Use only these
 disposable disks. The probes overwrite a FAT sector and FSInfo on C.
+`AtaWriteGroups.HC` also writes a 128-sector pattern near the end of
+the volume, reads it back and restores the original data in four writes.
 
 Wait for `Restore FSInfo 7 DONE` in both serial logs, power off both
 machines, then run the comparison from the same build directory.
@@ -245,7 +247,7 @@ machines, then run the comparison from the same build directory.
 make test-vmware-fat VMWARE_DIR=VMs/fat
 ```
 
-The comparator checks five results in order and compares both disks
+The comparator checks six results in order and compares both disks
 byte for byte with the 68,699,136-byte original. Use a new VM directory
 for each run. The helper rejects an existing scratch machine.
 `make test-vmware-fat-media` boots the UnholyOS DVD under QEMU in CI.

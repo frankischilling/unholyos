@@ -1,5 +1,7 @@
 #pragma once
 
+#include "TestATACommands.hpp"
+
 constexpr std::string_view raw_ata_exceptions[]{"BlkDev"};
 constexpr CTextProbe raw_ata_probe{
     "raw-ata", "/AtaRawBlocksProbe.HC", "", "ATA raw blocks ", "ATA raw blocks ",
@@ -25,7 +27,7 @@ static int TestATAWrite(char **argv,std::string_view mode)
     if (mode != "--ata-write") {
       fault = dir / "ata-error.conf";
       WriteQemuDiskFault(fault, mode == "--ata-retry-read" ? "read_aio" : "write_aio",
-                         start / 512 + 70, true);
+                         (mode=="--ata-retry-read" ? start/512 : size/512-512)+70,true);
     }
     auto expected=original;
     for (size_t i=0;i<bytes;i++) expected[start+i]=i*37+(i>>8)+90;
@@ -35,6 +37,8 @@ static int TestATAWrite(char **argv,std::string_view mode)
       CMonitor vm(argv[2],argv[3],run,"pc","512",false,disk,true,false,false,
                   pass ? fs::path{} : fault);
       vm.Connect();
+      if (!pass && fault.empty())
+        TraceATACommands(vm);
       auto output=vm.Boot(run/"serial.log");
       CheckProgramOutput(output,"/AtaWriteProbe.HC",
           pass?"ATA persisted pattern\nATA write probe 3F\n":
@@ -42,6 +46,7 @@ static int TestATAWrite(char **argv,std::string_view mode)
       Check(TextProbeOutput(output,ata_reject_probe,ata_reject_probe.source)==ata_reject_probe.expected,
             "ATA rejection tags or block contents differed");
       CheckProgramOutput(output,"/AtaRecoveryProbe.HC","ATA recovery probe 7\n",'1');
+      CheckProgramOutput(output,"/AtaWriteGroups.HC","ATA groups F DONE\n",'1');
       Check(TextProbeOutput(output,raw_ata_probe,raw_ata_probe.source)==raw_ata_probe.expected,
             "The raw ATA source probe did not verify its transfers and bounds");
       Check(output.find("UnholyOS: ATA partial sectors 0x0000000000000001\r\n")!=std::string::npos,
@@ -49,6 +54,9 @@ static int TestATAWrite(char **argv,std::string_view mode)
       Check(TextProbeOutput(output,fat_reject_probe,fat_reject_probe.source)==fat_reject_probe.expected,
             "FAT32 protection or malformed chain handling differed after ATA writes");
       vm.Quit();
+      // 130 default one-sector commands, five with explicit limits,
+      // two raw commands and four partial-sector updates.
+      if (!pass && fault.empty()) CheckATAWriteCommands(run/"qemu.log",141);
       Check(FileRead(disk)==expected,"ATA disk bytes differed from expected image");
     }
     Check(FileRead(argv[4])==original,"Original ATA fixture was modified");

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "TestATACommands.hpp"
+
 #include "../Kernel/BlkDev/DskATA.UHPP"
 #include "../Kernel/PCIBIOS.UHPP"
 
@@ -144,6 +146,8 @@ static int TestATAWhole(int argc, char **argv, bool reference)
                             "AtaClusterProbe.HC");
       VerifyHostModuleMedia(argv[3], "Linux/Fixtures/AtaStreamProbe.HC",
                             "AtaStreamProbe.HC");
+      VerifyHostModuleMedia(argv[3], "Linux/Fixtures/AtaFinalWrite.HC",
+                            "AtaFinalWrite.HC");
     }
     std::fill(image.end() - blk, image.end(), 0xA5);
     for (const char *phase : {"write", "reboot"}) {
@@ -167,10 +171,13 @@ static int TestATAWhole(int argc, char **argv, bool reference)
            std::span(errors).first(read?4:0),true},
           {"ata-stream","/AtaStreamProbe.HC","","ATA stream ","DONE",
            read?"ATA stream F 0 DONE\n":"ATA stream F F DONE\n",
-           std::span(errors).first(read?4:0),true}};
+           std::span(errors).first(read?4:0),true},
+          {"ata-final","/AtaFinalWrite.HC","","ATA final ","DONE",
+           read?"ATA final 3FF 0 DONE\n":"ATA final 3FF 1 DONE\n",{},true}};
       CMonitor vm(argv[2], argv[3], run, "pc", "512", false, disk, true,
                   reference, false, fault);
       vm.Connect();
+      TraceATACommands(vm);
       if (reference)
         DriveCharacterGraphics(vm, run, "", true, false, false, false, false,
                                false, false, false, false,
@@ -181,6 +188,9 @@ static int TestATAWhole(int argc, char **argv, bool reference)
           CheckBootSourceProbe(output,probe,run);
       }
       vm.Quit();
+      // The write-fault pass also walks four placements of the
+      // failing sector in a buffered stream.
+      CheckATAWriteCommands(run/"qemu.log",read?20:45);
       Check(FileRead(disk) == image,
             "The whole-device write changed other sectors");
     }

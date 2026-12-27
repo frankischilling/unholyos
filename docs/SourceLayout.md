@@ -5370,10 +5370,13 @@ RedSea entries receive filesystem validation. NTFS and other disk types
 keep their reference drive records for low-level access. ATA devices
 retain the caller's write-protection flag, as in TempleOS. `DskBlk.UCPP` dispatches reads and protected
 block writes to that device. `DskATA.UCPP` implements `ATABlkSel` and
-`ATAWriteBlks` using LBA28 and LBA48 PIO transfers, with channel-wide
-serialization, bounded status polling, and a cache flush. Each write
-sends 128 doublewords per sector, matching the `RepOutU32` call in
-`Kernel/BlkDev/DskATA.HC`. Both drivers allow three retries. The native PIO
+`ATAWriteBlks` using LBA28 and LBA48 PIO transfers under a channel
+lock. Each sector uses 128 doublewords, matching `RepOutU32` in
+`Kernel/BlkDev/DskATA.HC`. `BlkWrite` uses the live `max_writes`.
+The driver waits for the final BSY to clear without an extra FLUSH
+CACHE command. [The ATA probes](ATA.md#persistent-pio-errors) check
+the command counts, final ERR and cached data on a failed write.
+Both drivers allow three retries during transfer. The native PIO
 loop restarts each failed batch from its original sector and buffer.
 If a failed command leaves the channel occupied, the driver resets it
 under the same channel lock and reselects the drive before returning or

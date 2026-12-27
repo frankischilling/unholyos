@@ -780,10 +780,10 @@ build/ata-check/Linux/TestBoot --ata-write qemu-system-x86_64 \
   build/ata-check/ata-test.iso build/ata-check/fat32.img
 ```
 
-The ATA implementation uses LBA28 PIO and flushes the device write cache.
-FAT32 mounts read-only by default. The reference's multiple-sector mode,
-LBA48 commands, guest exception delivery, and general disk caching remain
-pending.
+The IDE driver uses LBA28 or LBA48 PIO. It follows `DskATA.HC` and
+waits for BSY to clear after writing the last sector. The controller
+can still have cached writes. [IDE write tests](ATA.md#persistent-pio-errors)
+cover command counts, errors, the drive cache and cold boots.
 
 `test-ata-recovery` injects a single IDE read or write error 70 sectors
 into the same 130-sector test. It compares the entire disk after each
@@ -885,10 +885,10 @@ The two systems' allocation order and timestamps need not be identical.
 
 `Fat32LongStreamProbe.HC` adds a 300-block stream that crosses FAT sector
 boundaries. It checks the complete contents and a backward seek before
-and after cold reboot. In matched QEMU runs of the stream tests, batching
-adjacent clusters reduced IDE cache flushes from 213 to 69. Both runs
-reported 691 write requests, 353,792 bytes written, and 360 read requests.
-The final cluster remains in the `CFile` buffer until the usual flush.
+and after cold reboot. Native copies can batch adjacent clusters. On an
+IDE disk the HolyC stream keeps the write for each displaced cluster
+separate, as in `FSetClus`. The final cluster stays in the `CFile`
+buffer until the next change of cluster or close.
 
 ```sh
 make -j4 BUILD=build/fat-stream test
@@ -6302,10 +6302,12 @@ locking and device lifecycle differences.
 ## Direct IDE writes
 
 The [Workstation FAT comparison](VMware.md#compare-direct-ide-writes)
-runs five HolyC files against separate copies of the same test disk.
+runs six HolyC files against separate copies of the same test disk.
 `AtaSectorState.HC` checks the raw device, the block cache, a pending
 FAT edit and the FSInfo hint independently. `ATAWriteBlks` leaves the
 write count unchanged. `ATAWBlks` adds one for the single block written.
+`AtaWriteGroups.HC` writes a 128-sector pattern, checks it through
+`ATAReadBlks` and verifies the restored bytes with a 32-sector limit.
 After `FatSectorCacheNativeProbe.HC`, the on-disk allocation hint is
 4096 and the drive still has 18. `FatSectorRestore.HC` verifies the
 entire sector before restoring it, then reads it back through ATA.
@@ -6313,6 +6315,7 @@ entire sector before restoring it, then reads it back through ATA.
 ```text
 Drive init F F DONE
 ATA sectors FFFF DONE
+ATA groups F DONE
 FAT32 FSInfo 7 DONE
 FAT sector native 25
 Restore FSInfo 7 DONE

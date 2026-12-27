@@ -525,8 +525,9 @@ bool ATAReadCapacity(CBlkDev &bd);
 bool ATAReadCapacity(CBlkDev &bd,uint16_t (&id)[256]);
 bool ATAReadBytes(CBlkDev &bd, uint8_t *buf, uint64_t pos, size_t bytes);
 enum class CBlkResult : uint8_t {Rejected,Done,ATAError,ATAIdleError};
+enum class CBlkWrite : uint8_t {Bytes,ATA,Guest};
 CBlkResult ATAWriteBytes(CBlkDev &bd,const uint8_t *buf,uint64_t pos,size_t bytes,
-                         bool count_writes);
+                         CBlkWrite mode);
 bool ATAPIPreventRemoval(CBlkDev &bd, bool prevent);
 bool ATAPIReadCapacity(CBlkDev &bd);
 bool ATAPIReadBlks2(CBlkDev &bd,uint8_t *buf,uint32_t lba,

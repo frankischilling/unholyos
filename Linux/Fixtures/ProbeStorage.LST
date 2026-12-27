@@ -2,6 +2,7 @@ DeviceSetupProbe
 AtaWriteRejectProbe
 AtaRecoveryProbe
 AtaRawBlocksProbe
+AtaWriteGroups
 Fat32WriteProbe
 Fat32ReadOnlyProbe
 Fat32FormatProbe

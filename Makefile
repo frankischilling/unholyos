@@ -386,7 +386,7 @@ ATA_PARTITIONS_PROBE := Linux/Fixtures/AtaPartitionsProbe.HC
 ATA_PARTITIONS_PROBE += Linux/Fixtures/DeviceSetupProbe.HC
 ATA_WHOLE_ISO := $(BUILD)/ata-whole-test.iso
 ATA_WHOLE_PROBE := Linux/Fixtures/AtaWholeProbe.HC Linux/Fixtures/AtaFaultProbe.HC Linux/Fixtures/AtaClusterProbe.HC
-ATA_WHOLE_PROBE += Linux/Fixtures/AtaWriteEntryProbe.HC Linux/Fixtures/AtaStreamProbe.HC
+ATA_WHOLE_PROBE += Linux/Fixtures/AtaWriteEntryProbe.HC Linux/Fixtures/AtaStreamProbe.HC Linux/Fixtures/AtaFinalWrite.HC
 ATA_EXT_ISO := $(BUILD)/ata-lba48-test.iso
 ATA_EXT_PROBE := Linux/Fixtures/ATANativeMaxProbe.HC Linux/Fixtures/AtaLBA48Probe.HC
 ATA_REPORT_ISO := $(BUILD)/ata-report-test.iso
@@ -402,7 +402,7 @@ FAT_TREE_ISO := $(BUILD)/fat32-tree-test.iso
 FAT_TREE_PROBE := Linux/Fixtures/Fat32TreeProbe.HC
 ATA_TEST_ISO := $(BUILD)/ata-test.iso
 ATA_PROBES := Linux/Fixtures/AtaWriteProbe.HC Linux/Fixtures/AtaWriteRejectProbe.HC \
-	Linux/Fixtures/AtaRecoveryProbe.HC Linux/Fixtures/AtaRawBlocksProbe.HC
+	Linux/Fixtures/AtaRecoveryProbe.HC Linux/Fixtures/AtaRawBlocksProbe.HC Linux/Fixtures/AtaWriteGroups.HC
 BREAK_TEST_ISO := $(BUILD)/break-test.iso
 BREAK_PROBE := $(addprefix Linux/Fixtures/,BreakProbe.HC DocBreakProbe.HC RemoteBreakProbe.HC)
 MATH_TEST_ISO := $(BUILD)/math-test.iso

@@ -165,7 +165,7 @@ vmware-comm: $(BUILD)/Linux/TestVMwareComm $(VMWARE_TOOL) $(BUILD)/vmware-comm.i
 	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) --comm-pipe "$(VMWARE_COMM_NAME)-stock" stock "$(BUILD)/vmware-comm-reference.iso" "$(VMWARE_DIR)/TempleOS-Comm"
 	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) --comm-pipe "$(VMWARE_COMM_NAME)" dvd "$(BUILD)/vmware-comm.iso" "$(VMWARE_DIR)/UnholyOS-Comm"
 
-VMWARE_FAT_PROBES := DriveInitProbe AtaSectorState Fat32InfoProbe FatSectorCacheNativeProbe FatSectorRestore
+VMWARE_FAT_PROBES := DriveInitProbe AtaSectorState AtaWriteGroups Fat32InfoProbe FatSectorCacheNativeProbe FatSectorRestore
 VMWARE_FAT_FILES := $(addsuffix .HC,$(addprefix Linux/Fixtures/,$(VMWARE_FAT_PROBES)))
 
 $(BUILD)/Linux/TestVMwareFAT: Linux/TestVMwareFAT.cpp Linux/BootMedia.hpp Linux/VMwareProbe.hpp

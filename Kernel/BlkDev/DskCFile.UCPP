@@ -926,7 +926,10 @@ static uint64_t FBlkWrite2(CFile *f,const uint8_t *buf,int64_t blk,int64_t cnt,
       c=FStartClus(f,i);
       c=FWriteClus(f->dv,c,i);
     }
-    bool batch=fat;
+    // FSetClus flushes the previous cluster before a change. Combining
+    // clusters into one PIO command changes which sector sees a final
+    // idle ERR and can replay data the drive already accepted.
+    bool batch=fat && !(guest && bd->type==BDT_ATA);
     for (int64_t pos=blk,left=cnt;left;) {
       int64_t offset = pos % spc, n = spc - offset;
       if (n>left) n=left;
