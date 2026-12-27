@@ -61,6 +61,8 @@ Free(vm_adam_line);
   start+="\n"+Source("ATAPoll.HC");
   start+="\n"+Source("ATAMountSlots.HC");
   start+="\n"+Source("DriveReplacement.HC");
+  start+="\n"+Source("OpticalSetup.HC");
+  start+="\n"+Source("OpticalBlocks.HC");
   start+="\n"+ReferenceStorageSource("utility-files");
   start+="\n"+Source("DocTreeErrors.HC");
   start+="\n"+Source("GrLayoutProbe.HC");
@@ -167,6 +169,8 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"ATA polling ","FFF DONE"},
       {"ATA slots ","FF 1F 3F 1 DONE"},
       {"Drive replacement ","3F 1F F 1F DONE"},
+      {"Optical setup ","F 3F 3F 3F 3F 1F DONE"},
+      {"Optical blocks ","FFFFFFFF FF DONE"},
       {"Utility files ","3FFFFFFFF 1FFF DONE"},{"Tree file errors ","FFFFFFFF DONE"},
       {"Layout text ","4F601E2BD9098385 E28A2741A13B68F5"},
       {"Layout pan ","1DEBE63AD54F378E 206EF33A5E523F"},

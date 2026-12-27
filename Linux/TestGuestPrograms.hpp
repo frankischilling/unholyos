@@ -1435,7 +1435,9 @@ inline void CCharacterGraphicsTest::RunPrograms()
       // The mixer renders 28 runs of 131,072 frames before the final hashes.
       // Each compiler sample builds and runs 96 functions, nine times in all.
       // The stock cache test formats a RAM disk and rebuilds its free list.
+      // Each fresh optical drive resets the controller before reading the DVD.
       const bool long_probe=map_compile || ata_retry || whole_read || probe_name=="cache-change" ||
+                            probe_name=="optical-setup" || probe_name=="optical-blocks" ||
                             probe_name=="snd-mix" || probe_name=="compiler-operands";
       // A map project can compile and load multiple modules before it
       // prints a result. Give both guests the same wait for that work.

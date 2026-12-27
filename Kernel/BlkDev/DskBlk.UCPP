@@ -1,4 +1,5 @@
 #include "../KernelB.UHPP"
+#include "DskAddDev.UHPP"
 
 constexpr int64_t ZERO_BUF_SIZE=2048;
 
@@ -201,7 +202,16 @@ static bool BlkReadyRange(const CDrv *dv,int64_t blk,int64_t count,bool write)
     }
     return BlkDataRange(dv,blk,count);
   }
-  return BlkDevEnsureInitialized(bd) && BlkRange(dv,blk,count);
+  // DskBlk.HC initializes a new drive before testing its visible range.
+  if (!(bd.flags&BDF_INITIALIZED)) {
+    if (bd.type==BDT_ATAPI) {
+      auto *first=Let2DrvCpp(bd.first_drv_let,false);
+      if (!first || !BlkDevInitATAPI(bd,*first))
+        return false;
+    } else if (!BlkDevEnsureInitialized(bd))
+      return false;
+  }
+  return BlkRange(dv,blk,count);
 }
 
 static CBlkResult BlkTransferHeld(CDrv *dv,uint8_t *dst,const uint8_t *src,
@@ -340,16 +350,14 @@ extern "C" uint64_t BlkReadGuestCpp(CDrv *dv,uint8_t *buf,int64_t blk,int64_t cn
 {
   uint64_t error;
   bool okay=BlkGuestTransfer(dv,buf,nullptr,blk,cnt,error);
-  if (error) RaiseHolyC(error);
-  return okay;
+  return error?error:uint64_t(okay);
 }
 
 extern "C" uint64_t BlkWriteGuestCpp(CDrv *dv,const uint8_t *buf,int64_t blk,int64_t cnt)
 {
   uint64_t error;
   bool okay=BlkGuestTransfer(dv,nullptr,buf,blk,cnt,error);
-  if (error) RaiseHolyC(error);
-  return okay;
+  return error?error:uint64_t(okay);
 }
 
 extern "C" void BlkWriteZeroCpp(CDrv *dv, int64_t blk, int64_t cnt)

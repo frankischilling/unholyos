@@ -70,7 +70,7 @@ uint64_t CdChecked(const char *name,uint8_t make_dirs,bool *bad_drive,uint64_t *
         return false;
       }
       // Cd uses Drv when the drive changes, including its failure state.
-      if (!DrvCpp(*name))
+      if (!DrvChecked(*name,caller))
         return false;
       cwd = "/";
     }
@@ -123,7 +123,7 @@ uint64_t CdChecked(const char *name,uint8_t make_dirs,bool *bad_drive,uint64_t *
             Free(input);
             return false;
           }
-          if (!DrvCpp('~')) {
+          if (!DrvChecked('~',caller)) {
             Free(dir);
             Free(input);
             return false;

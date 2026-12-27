@@ -3,6 +3,9 @@
 constexpr std::string_view boot_read_exceptions[]{"Drv","Compress"};
 constexpr std::string_view ata_mount_exceptions[]{"BlkDev","BlkDev","Drv","BlkDev"};
 constexpr std::string_view drive_replacement_exceptions[]{"Drv"};
+constexpr std::string_view optical_setup_exceptions[]{"Drv"};
+constexpr std::string_view optical_block_exceptions[]{
+    "Drv","BlkDev","Drv","Drv","Drv","Drv","Drv","BlkDev","BlkDev"};
 constexpr std::string_view boot_write_exceptions[]{"Drv","BlkDev","StrPrint","Drv","BlkDev","StrPrint"};
 constexpr CTextProbe ata_report_probes[]{
     {"ata-report", "/ATAReportProbe.HC", "", "ATA report ",
@@ -13,6 +16,10 @@ constexpr CTextProbe ata_report_probes[]{
      "DONE", "ATA slots FF 1F 3F 1 DONE\n", ata_mount_exceptions, true},
     {"drive-replacement", "/DriveReplacement.HC", "", "Drive replacement ",
      "DONE", "Drive replacement 3F 1F F 1F DONE\n", drive_replacement_exceptions, true},
+    {"optical-setup", "/OpticalSetup.HC", "", "Optical setup ",
+     "DONE", "Optical setup F 3F 3F 3F 3F 1F DONE\n", optical_setup_exceptions, true},
+    {"optical-blocks", "/OpticalBlocks.HC", "", "Optical blocks ",
+     "DONE", "Optical blocks FFFFFFFF FF DONE\n", optical_block_exceptions, true},
     {"ata-capacity", "/ATACapacityProbe.HC", "", "ATA capacity ",
      "DONE", "ATA capacity 7F FF F DONE\n", {}, true},
     {"ata-command", "/ATACommandProbe.HC", "", "ATA command ",

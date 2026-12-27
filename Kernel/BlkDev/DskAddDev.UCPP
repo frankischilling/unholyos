@@ -777,6 +777,16 @@ extern "C" uint64_t GetBaseUnitCpp(CBlkDev *bd)
 
 int64_t MountEFIDVD();
 
+// Early boot needs a mounted filesystem before the guest can issue
+// packet commands. Use the capacity and descriptor path for boot media.
+static bool BlkDevBootInit(CBlkDev *bd)
+{
+  if (!BlkDevChkCpp(bd,false))
+    return false;
+  CDiskLock lock(*bd);
+  return BlkDevEnsureInitialized(*bd);
+}
+
 static CDrv *BootHDMount()
 {
   auto let=blkdev.boot_drv_let;
@@ -789,7 +799,7 @@ static CDrv *BootHDMount()
     if (BootAHCI() && !kcfg_dont_probe)
       MountAHCIDVD();
     auto *drive=MountedDrive(let);
-    return drive && drive->bd && AHCIMatches(*drive->bd) && BlkDevInitCpp(drive->bd)
+    return drive && drive->bd && AHCIMatches(*drive->bd) && BlkDevBootInit(drive->bd)
                ? drive : nullptr;
   }
   auto *drive=MountedDrive(let);
@@ -808,7 +818,7 @@ static CDrv *BootHDMount()
       drive->bd->base0!=kcfg_boot_hd_base0 || drive->bd->base1!=kcfg_boot_hd_base1 ||
       drive->bd->unit!=kcfg_boot_hd_unit ||
       (kcfg_boot_hd_prt_num>=0 && drive->prt_num!=kcfg_boot_hd_prt_num) ||
-      !BlkDevInitCpp(drive->bd))
+      !BlkDevBootInit(drive->bd))
     return nullptr;
   drive->bd->flags &= ~BDF_READ_ONLY;
   return drive;
@@ -891,7 +901,7 @@ CDrv *BlkDevsInitAll()
       BlkDevAddCpp(bd,dev.type==BDT_RAM?INT64_MIN:dev.prt_num,false,dev.make_free);
     }
     auto *drive=MountedDrive(blkdev.boot_drv_let);
-    if (!drive || !BlkDevInitCpp(drive->bd)) return nullptr;
+    if (!drive || !BlkDevBootInit(drive->bd)) return nullptr;
     if (drive->bd->type==BDT_ATA) drive->bd->flags&=~BDF_READ_ONLY;
     return drive;
   }
@@ -925,7 +935,7 @@ CDrv *BlkDevsInitAll()
   if (!BlkDevAddCpp(dvd,INT64_MIN,false,probe))
     return nullptr;
   auto *drive=MountedDrive(blkdev.boot_drv_let);
-  if (!drive || !BlkDevInitCpp(drive->bd))
+  if (!drive || !BlkDevBootInit(drive->bd))
     return nullptr;
 
   blkdev.dvd_boot_is_good = true;

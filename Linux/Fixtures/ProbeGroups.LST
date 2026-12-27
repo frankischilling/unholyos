@@ -21,6 +21,8 @@ ATAReportProbe
 ATAIdentifyProbe
 ATAMountSlots
 DriveReplacement
+OpticalSetup
+OpticalBlocks
 ATACapacityProbe
 ATACommandProbe
 ATAPoll
