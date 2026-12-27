@@ -71,11 +71,10 @@ static bool Match(CMonitor &vm,const CBootSymbols &symbols,const std::string &na
   for (const auto &entry:bindings)
     if (name==entry.name) {
       const auto source=std::string("FL:::/Doc/Source/Compiler/")+entry.source;
-      const bool imported=name=="LastFun";
       Check(uint32_t(fun[2])==(HTT_FUN|(entry.published ? HTF_PUBLIC : 0)) &&
                 fun[3] && ReadGuestName(vm,fun[3])==source &&
                 fun[4] && ReadGuestName(vm,fun[4])==entry.index && !fun[5] &&
-                (imported ? fun[6] && ReadGuestName(vm,fun[6])=="_LAST_FUN" : !fun[6]) &&
+                !fun[6] &&
                 (fun[10]>>48)==entry.flags && uint32_t(fun[17])==entry.argc &&
                 fun[19]==symbols.exports.at(name) && found.insert(name).second,
             ("Invalid compiler binding "+name).c_str());

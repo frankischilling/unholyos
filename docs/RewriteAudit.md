@@ -77,6 +77,15 @@ For the 22 sound names shared with `Adam/Snd`, the link follows the
 catch a lost entry or a misdirected link. They cannot establish calling
 conventions, behavior or the completeness of a function body.
 
+The [VMware symbol comparison](VMware.md#compare-live-symbols-after-makehome)
+reads both running systems after `MakeHome`. It compares 12,544 visible
+records, including callback signatures, declarations, 1,043 instruction
+forms and the source lines for 42 help files. The 2,352 additional
+records on the native DVD include the C++ and assembly exports. For
+540 native bodies the used register mask omits HolyC locals. Their
+clobber masks agree. The test checks live declarations separately from
+the build map and the execution tests.
+
 ## Distribution files
 
 Set `TEMPLEOS_REFERENCE_DIR` to a clean extraction of revision

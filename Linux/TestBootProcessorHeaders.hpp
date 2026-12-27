@@ -217,7 +217,7 @@ static bool Match(CMonitor &vm,const CBootSymbols &symbols,const std::string &na
     const bool far=name=="FarCall32";
     const unsigned flags=(entry.argc ? FF_RET1 : 0)|(far ? FF__EXTERN : 0);
     Check(uint32_t(fun[2])==(HTT_FUN|(entry.published ? HTF_PUBLIC : 0)) && !fun[5] &&
-              (far ? fun[6] && ReadGuestName(vm,fun[6])=="_FAR_CALL32" : !fun[6]) &&
+              !fun[6] &&
               DeviceSource(vm,entry,fun[3],fun[4]) && (fun[10]>>48)==flags &&
               uint32_t(fun[17])==entry.argc && fun[19]==symbols.exports.at(name) &&
               seen.insert(name).second,("Invalid device function "+name).c_str());
