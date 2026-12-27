@@ -3,13 +3,16 @@
 #include "TestTaskStack.hpp"
 #include "TestKCfgSizes.hpp"
 #include "VMware.hpp"
+#include "../Adam/Gr/GrGlbls.UHPP"
 #include <array>
 #include <bit>
+#include <chrono>
 #include <cinttypes>
 #include <cstdio>
 #include <fstream>
 #include <iostream>
 #include <string_view>
+#include <thread>
 
 extern "C" void Date2StructCpp(CDateStruct *ds,uint64_t bits);
 
@@ -49,6 +52,40 @@ public:
   {
     CheckBootDevices(Export("blkdev"),[&](uint64_t a) {return Word(a);});
     std::cout<<"Nine boot devices on A, B, M through P and T through V match\n";
+  }
+
+  void Installed(char letter)
+  {
+    const auto drives=Export("blkdev");
+    if ((Word(drives+offsetof(CBlkDevGlbls,boot_drv_let))&255)!=uint8_t(letter) ||
+        !(Word(Export("SYS_RUN_LEVEL"))&RLF_ADAM_SERVER))
+      throw std::runtime_error("Wrong boot drive or Adam server has not started");
+    const auto table=drives+offsetof(CBlkDevGlbls,let_to_drv);
+    for (int i=0;i<2;i++) {
+      const auto dv=Word(table+('C'-'A'+i)*8);
+      if (!dv || (Word(dv+offsetof(CDrv,fs_type))&0xFFFF)!=FSt_FAT32 ||
+          Word(dv+offsetof(CDrv,prt_num))!=uint64_t(i))
+        throw std::runtime_error("Expected both installed FAT32 partitions");
+    }
+    const auto base=Word(Export("gr")+offsetof(CGrGlbls,text_base));
+    std::array<uint32_t,60*80> cells;
+    const auto prompt=std::string(1,letter)+":/Home>";
+    // Workstation can expose a frame while WinMgr clears the text plane.
+    for (unsigned attempt=0;attempt<40;attempt++) {
+      if (attempt)
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+      Read(base,cells.data(),sizeof(cells));
+      std::string text;
+      text.reserve(cells.size());
+      for (auto ch:cells)
+        text+=char(ch&255);
+      if (text.find(prompt)!=text.npos && text.find("Tip of the Day")!=text.npos &&
+          text.find("Take Tour(y or n)?")!=text.npos) {
+        std::cout<<prompt<<" both partitions mounted, tip and tour prompt visible\n";
+        return;
+      }
+    }
+    throw std::runtime_error("Waiting for Once.HC on "+prompt);
   }
 
   void BootText()
@@ -219,6 +256,14 @@ public:
 
 int main(int argc,char **argv)
 try {
+  char installed=0;
+  if (argc>1 && std::string_view(argv[1])=="--installed") {
+    if (argc<5 || (std::string_view(argv[2])!="C" && std::string_view(argv[2])!="D"))
+      throw std::runtime_error("Usage: TestVMwareMP --installed C|D cpu-count memory.vmem");
+    installed=*argv[2];
+    argc-=2;
+    argv+=2;
+  }
   const bool boot=argc>1 && std::string_view(argv[1])=="--boot-sizes";
   const bool mount=argc>1 && std::string_view(argv[1])=="--boot-mount";
   const bool text=argc>1 && std::string_view(argv[1])=="--boot-text";
@@ -234,6 +279,7 @@ try {
     if (boot || mount) memory.BootSizes(mount);
     if (devices) memory.BootDevices();
     if (text) memory.BootText();
+    if (installed) memory.Installed(installed);
   }
   return 0;
 } catch (const std::exception &error) {

@@ -17,6 +17,33 @@ it in Workstation. Use `make vmware` to create just the files. You can
 also open the VMX file from Workstation. The live VM has no writable
 hard disk. Power it off before rebuilding its ISO.
 
+### Install to a blank virtual disk
+
+```sh
+make -j4 run-vmware-install
+```
+
+This creates `VMs/UnholyOS-Install/Boot.vmx` with a local copy of the
+installer DVD on IDE 1:0 and a blank disk on IDE 0:0. The wizard
+partitions that disk. Leave other disks disconnected. Choose **Yes**
+at both the install and virtual machine prompts and press a key when
+asked. At the reboot prompt, choose **Yes**. Choose **1** for C or **2**
+for D at the master boot menu.
+
+Reopen the same VMX file to use the installation. To start over, set
+`VMWARE_DIR` to a fresh directory. `make vmware-install` prepares the
+VM without launching it and refuses to reuse the installation directory.
+
+To check both boot choices on a [tested install](HDBoot.md#native-installation-wizard),
+run `make vmware-installed` after `make test-native-install-wizard`.
+Open `VMs/Installed-C/Boot.vmx` and `VMs/Installed-D/Boot.vmx`. Each has
+a separate copy of the installed disk. A test floppy queues one BIOS
+key and hands control to the installed master boot record. Neither VM
+has an optical drive. At the tour prompts, run `make test-vmware-installed`
+while both VMs are running. The checker reads each guest's RAM file
+and verifies both FAT32 mounts, the selected boot letter, Adam's server
+and the startup text.
+
 ### Start the supplemental debugger
 
 ```sh

@@ -1,4 +1,4 @@
-; Private Workstation test floppy. Queue the first menu choice with
+; Private Workstation test floppy. Queue a menu choice with
 ; the BIOS and hand the original IDE master boot record control at 7C00.
 BITS 16
 ORG 0x600
@@ -42,7 +42,11 @@ MenuKey:
 	CMP	WORD [0x7DFE],0xAA55
 	JNE	Failed
 	MOV	AH,5
+%ifdef VMWARE_MENU_SECOND
+	MOV	CX,0x0332
+%else
 	MOV	CX,0x0231
+%endif
 	INT	0x16
 	TEST	AL,AL
 	JNZ	Failed

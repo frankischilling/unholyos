@@ -190,7 +190,7 @@ Preserve the spelling and case of the reference directories and basenames. Use `
 | `Adam/Opt/Boot/BootDVD.HC` | `Adam/Opt/Boot/BootDVD.asm` | DVD boot loader |
 | `Adam/Opt/Boot/BootRAM.HC` | `Adam/Opt/Boot/BootRAM.UCPP`, `BootRAM.asm` | High-memory copy and HolyC software reboot command |
 | `Adam/Opt/Boot/BootMHD.HC`, `BootMHD2.HC`, `BootHD.HC` | Corresponding `.asm` files under `Adam/Opt/Boot/` | BIOS master boot record, partition menu, and volume boot record. See [hard-drive boot](HDBoot.md) for the handoff and remaining installer work. |
-| `Adam/Opt/Boot/BootHDIns.HC` | `Adam/Opt/Boot/BootHDIns.UCPP`, `BootHDIns.asm`, `BootHDInsCmd.UCPP`, `BootHDInsCmd.asm` | Builds the original HolyC projects and installs a partition boot record |
+| `Adam/Opt/Boot/BootHDIns.HC` | `Adam/Opt/Boot/BootHDIns.UCPP`, `BootHDIns.asm`, `BootHDInsCmd.UCPP`, `BootHDInsCmd.asm` | Builds the HolyC projects or configures the native kernel and installs the partition record |
 | `Adam/Opt/Boot/BootDVDIns.HC` | `Adam/Opt/Boot/BootDVDIns.UCPP`, `BootDVDIns.asm` | Shares the installer build sequence and stages the DVD kernel |
 | `Adam/Opt/Boot/MakeBoot.HC` | `Adam/Opt/Boot/MakeBoot.UCPP`, `MakeBoot.mk` | Loads HolyC boot path definitions and groups the native installer sources |
 | `Adam/Opt/Utils/MakeUtils.HC` | `Adam/Opt/Utils/MakeUtils.UCPP`, `MakeUtils.mk` | Groups the native utilities and binds HeapLog and MemRep from the original source files |
@@ -3213,11 +3213,14 @@ registry defaults and address links use this loop through
 the compiler calls the kernel's one-argument HolyC `ExeCmdLine` entry.
 Otherwise it calls `Lex` first.
 
-`MakeHome.UCPP::HomeInclude` runs Home overrides and their root
-fallbacks through the linked parser. As in Terry A. Davis's
-`MakeHome.HC`, a file under Home takes precedence. The native startup
-path also uses the linked parser to load the boot defines and the
-declarations for Home wrappers, keyboard handlers and startup hooks.
+`MakeHome.UCPP::HomeInclude` searches Home before the root directory,
+following Terry A. Davis's `MakeHome.HC`. The native installer supplies
+all five original Home files at the root. `HomeOriginal` compares each
+selected file with its original under `::/Doc/Source`, including any
+binary data. An unchanged file uses the native entry. `ExeFile` executes
+an edited copy in its place. The native startup path uses the linked
+parser for boot defines and declarations for Home wrappers, keyboard
+handlers and startup hooks.
 `Compiler/PrsStmt.HC::PrsGlblVarLst` sets `FF__EXTERN` for an explicit
 `_extern` declaration. `HomeExports` verifies each adapter address and
 keeps this flag only on `HiCall` and `HiMemCpy`. The other Home functions

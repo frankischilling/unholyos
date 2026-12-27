@@ -418,6 +418,22 @@ static void VerifyConfig(const Bytes &image)
     Check(!NativeKernelConfigure(input.data(),input.size(),c,mount.c_str()) &&
           input==before,"Invalid configuration modified the image");
   };
+  // OSInstall.HC uses the same ATA mount for both destinations.
+  auto ata=[](char first,int64_t part) {
+    return std::string("bd=BlkDevNextFreeSlot('")+first+"',2);bd->unit=0;\n"
+        "bd->base0=0x1F0;bd->base1=0x3F4;\nBlkDevAdd(bd,"+std::to_string(part)+",0,0);\n";
+  };
+  for (int64_t part:{INT64_MIN,int64_t(-1),int64_t(1),int64_t(3)}) {
+    auto copy=image;
+    Check(NativeKernelConfigure(copy.data(),copy.size(),c,ata('C',part).c_str()),
+          "Rejected boot from a later ATA partition");
+    auto table=Record<CKCfgBoot>(copy,boot);
+    Check(table.boot_drv_let=='D' && table.devices[0].let=='C' &&
+          table.devices[0].prt_num==part && !table.devices[1].let,
+          "Changed the ATA mount while configuring drive D");
+  }
+  reject(image,ata('C',0));
+  reject(image,ata('E',INT64_MIN));
   reject(image,dvd);
   reject(image,std::string(hd)+"Extra();");
   auto ports=[&](const std::string &command,const std::string &control) {

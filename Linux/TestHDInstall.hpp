@@ -88,6 +88,10 @@ static int TestHDInstall(const char *qemu,const fs::path &iso,
         } else {
           step("hdram;","PBR RAM 1 DONE");
           step(R"(ExeFile2("::/BootMakeAll.HC");)","Boot builds F DONE");
+          const auto partial=step("DocClear(,1);hdpartial;","PBR INCOMPLETE 1 DONE");
+          Check(partial.find("No KCfg.BIN")!=std::string::npos,
+                "An incomplete native installation reached the configuration dialog");
+          step("DocClear(,1);hdproject;","PBR PROJECT 1 DONE");
         }
         const auto before=HDDiskSector(disk,hd_first);
         auto missing_project=[&](const std::string &path) {

@@ -29,8 +29,14 @@ static void CheckDisk(const fs::path &image)
 
 static void Disk(const fs::path &dir,const fs::path &image)
 {
-  const auto sectors=fs::file_size(image)/512;
-  fs::copy_file(image,dir/"UnholyOS-flat.vmdk");
+  const auto flat=dir/"UnholyOS-flat.vmdk";
+  if (image.empty()) {
+    // Use the same geometry as the two-partition installer test.
+    Write(flat,"");
+    fs::resize_file(flat,32*63*255*512);
+  } else
+    fs::copy_file(image,flat);
+  const auto sectors=fs::file_size(flat)/512;
   Write(dir/"UnholyOS.vmdk",
         "# Disk DescriptorFile\nversion=1\nCID=fffffffe\nparentCID=ffffffff\n"
         "createType=\"monolithicFlat\"\n\n# Extent description\nRW "+std::to_string(sectors)+
@@ -127,10 +133,11 @@ try {
     argc-=2;
   }
   if (argc<4 || argc>6)
-    throw std::runtime_error("Usage: VMware [--cpus count] [--memory MiB] [--scratch-disk image] [--menu-floppy image] [--comm-pipe name] dvd|stock|disk image vm-directory [paste-pipe-name [dvd-ide-slot]]");
+    throw std::runtime_error("Usage: VMware [--cpus count] [--memory MiB] [--scratch-disk image] [--menu-floppy image] [--comm-pipe name] dvd|stock|disk|install image vm-directory [paste-pipe-name [dvd-ide-slot]]");
   const std::string mode=argv[1];
   const bool disk=mode=="disk";
-  if (!disk && mode!="dvd" && mode!="stock")
+  const bool install=mode=="install";
+  if (!disk && !install && mode!="dvd" && mode!="stock")
     throw std::runtime_error("Unknown VMware boot medium");
   const std::string slot=argc==6 ? argv[5] : "1:0";
   if ((disk && argc==6) ||
@@ -145,6 +152,8 @@ try {
   const fs::path image=fs::canonical(argv[2]),dir=fs::absolute(argv[3]);
   if (!fs::is_regular_file(image) || !fs::file_size(image))
     throw std::runtime_error("Missing boot image");
+  if (install && (!scratch.empty() || slot=="0:0" || fs::exists(dir)))
+    throw std::runtime_error("An installation needs a new VM directory and IDE 0:0 for its blank disk");
   if (!scratch.empty()) {
     if (disk || slot=="0:0")
       throw std::runtime_error("The scratch disk needs IDE 0:0 and a separate boot DVD");
@@ -161,7 +170,8 @@ try {
         fs::equivalent(menu_floppy,image))
       throw std::runtime_error("Expected a separate 1.44 MiB menu floppy");
   }
-  const std::string name=disk ? "UnholyOS" : mode=="stock" ? "TempleOS DVD" : "UnholyOS DVD";
+  const std::string name=disk ? "UnholyOS" : install ? "UnholyOS Install" :
+                         mode=="stock" ? "TempleOS DVD" : "UnholyOS DVD";
   const auto config=dir/"Boot.vmx";
   if (fs::exists(dir)) {
     if (!fs::is_regular_file(config) ||
@@ -204,14 +214,17 @@ try {
     std::cout<<"Keeping existing machine "<<config<<'\n';
     return 0;
   }
-  const auto iso=fs::relative(image,dir).generic_string();
+  const auto iso=install ? "Install.iso" : fs::relative(image,dir).generic_string();
   if (!disk && (iso.empty() || iso.find_first_of("\"\n\r|")!=iso.npos))
     throw std::runtime_error("Cannot represent the DVD path in a VMX file");
   if (disk)
     CheckDisk(image);
   if (!fs::create_directories(dir))
     throw std::runtime_error("Cannot create VM directory");
-  if (disk)
+  if (install) {
+    fs::copy_file(image,dir/iso);
+    Disk(dir,{});
+  } else if (disk)
     Disk(dir,image);
   else if (!scratch.empty())
     Disk(dir,scratch);
@@ -241,7 +254,7 @@ try {
   }
   if (!pipe.empty())
     vmx+=SerialPort(1,pipe);
-  if (disk || !scratch.empty())
+  if (disk || install || !scratch.empty())
     vmx+="ide0:0.present = \"TRUE\"\n"
          "ide0:0.fileName = \"UnholyOS.vmdk\"\n"
          "ide0:0.deviceType = \"disk\"\n";
@@ -252,8 +265,8 @@ try {
     vmx+=dvd+"present = \"TRUE\"\n"+
          dvd+"fileName = \""+iso+"\"\n"+
          dvd+"deviceType = \"cdrom-image\"\n"+
-         dvd+"startConnected = \"TRUE\"\n"
-         "bios.bootOrder = \"cdrom\"\n";
+         dvd+"startConnected = \"TRUE\"\n"+
+         (install ? "bios.bootOrder = \"hdd,cdrom\"\n" : "bios.bootOrder = \"cdrom\"\n");
   Write(config,vmx);
   std::cout<<"Created "<<config<<'\n';
 } catch (const std::exception &err) {

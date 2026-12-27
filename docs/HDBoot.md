@@ -115,9 +115,9 @@ partition formatted by the pinned guest.
 
 ## Guest partition boot installation
 
-`BootHDIns('D')` selects the destination drive and runs its
-`Compiler/Compiler.PRJ` and `Kernel/Kernel.PRJ` in that order. The
-original `Kernel/KCfg.HC` asks for the boot drive and device information.
+On a HolyC project disk, `BootHDIns('D')` selects the destination and runs
+`Compiler/Compiler.PRJ` and `Kernel/Kernel.PRJ` in that order. The original
+`Kernel/KCfg.HC` asks for the boot drive and device information.
 On RAM and ATA drives, the command moves the compiled kernel to
 `/Kernel.BIN.C` and installs the partition loader. The DVD command
 shares the build step and moves its output to `/0000Boot/0000Kernel.BIN.C`.
@@ -129,7 +129,7 @@ doesn't prevent a kernel build.
 
 The native disk installers add a check in `BootInsBuild` after selecting
 the target drive. Both projects must be readable and nonempty before the
-installers call `MakeAll`. This protects the existing kernel and boot
+installers build or configure a kernel. This protects the existing kernel and boot
 record if either project is missing. Calling `MakeAll` on its own leaves
 the reference behavior intact.
 
@@ -162,6 +162,47 @@ cold-booted from it under the same QEMU configuration. Both guests
 reached `D:/Home>` and ran `HDBootProbe.HC`. The filesystem record
 reported `IDE VOLUME 1 800 20422` on RedSea. The BIOS handoff, ATA ports,
 and installer DVD identity matched the FAT32 runs above.
+
+## Native installation wizard
+
+`make native-install-iso` builds `build/native-install.iso`. The
+[Workstation installer](VMware.md#install-to-a-blank-virtual-disk)
+attaches it to a new VM with a blank IDE disk.
+
+Terry A. Davis's [Once.HC](../Once.HC) starts the original
+[installation wizard](../Misc/OSInstall.HC). The virtual machine branch
+partitions the disk and installs the system on C and D. Each partition
+receives its own Home directory, including the original `MakeHome.HC`.
+The disk uses the native kernel and compiler from the installer DVD.
+
+`BootHDIns` checks both projects. A disk with `/StartOS.HC` uses the
+original project build, even when it also carries the native tools. On a
+native distribution the installer finds `/Compiler/Native/NativeKernelImage.BIN`
+and checks the target compiler, configuration module and linked kernel
+before opening the dialog. It loads the tools from the boot drive. `KCfgNew` records the wizard's choices. The image
+writer applies them to the linked kernel and writes `/Kernel/Kernel.BIN.Z`.
+The partition installer moves that file to `/Kernel.BIN.C` and writes
+the loader only if the move succeeds. Direct calls to `MakeAll` still rebuild the HolyC projects.
+
+On both installations `VMInstallDrv` selects C as the first drive on
+the ATA disk. A mount with a negative partition number scans the whole
+disk. A nonnegative number limits the scan to that partition and its
+predecessors. The configuration can select D when the mount starting
+at C reaches that far. At boot, `BlkDevsInitAll` still requires a
+mounted drive at the chosen letter.
+
+```sh
+make -j4 test-native-install-wizard
+```
+
+The test runs the unmodified wizard against a fresh 514,080-sector
+image. It checks the master record and both partition loaders, removes
+the DVD and boots both menu choices. Each guest must run HolyC and
+return 42. The media checker compares every copied file, including both
+supplemental layouts. It constructs the expected kernel bytes from the
+DVD and the three drive choices in `VMInstallDrv`, independently of
+the guest image writer. The test saves the disk path in
+`build/native-install-wizard/installed-disk.txt`.
 
 ## Original installation wizard
 

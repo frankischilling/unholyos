@@ -328,13 +328,15 @@ static void VerifyBootDisk(const CFiles &dvd,const CFiles &disk,
   std::cout<<"Verified "<<disk.size()<<" distribution hard disk files\n";
 }
 
-static void VerifyCopy(const CFiles &dvd,const CFiles &files,bool wizard)
+#include "VerifyNativeInstall.hpp"
+
+static void VerifyCopy(const CFiles &dvd,const CFiles &files,bool wizard,char native=0)
 {
   size_t rebuilt=0;
   for (const auto &[name,data]:dvd) {
     const auto &copy=FindFile(files,name);
     // Adam/Opt/Boot/BootHDIns.HC MakeAll replaces these three DVD files.
-    if (wizard && (name=="Compiler/Compiler.BIN.Z" ||
+    if (wizard && !native && (name=="Compiler/Compiler.BIN.Z" ||
                    name=="Compiler/Compiler.MAP.Z" || name=="Kernel/Kernel.MAP.Z")) {
       Require(copy!=data,"Installer did not rebuild "+name);
       const auto output=Expand(name,copy);
@@ -346,7 +348,10 @@ static void VerifyCopy(const CFiles &dvd,const CFiles &files,bool wizard)
       Require(copy==data,"Installed bytes differ: "+name);
   }
   if (wizard) {
-    Require(rebuilt==3,"Installer DVD lacks compiler or map files");
+    if (native)
+      VerifyNativeKernel(dvd,files,native);
+    else
+      Require(rebuilt==3,"Installer DVD lacks compiler or map files");
     // Misc/OSInstall.HC InstallDrv also populates a new Home directory.
     Require(FindFile(files,"Home/DoDistro.HC.Z")==FindFile(dvd,"Misc/DoDistro.HC.Z"),
             "Home/DoDistro.HC.Z differs from DVD");
@@ -373,7 +378,8 @@ int main(int argc,char **argv)
                      "       SupplementalMedia verify-probes ISO probe-ISO fixture ...\n"
                      "       SupplementalMedia verify-hd ISO disk kernel map\n"
                      "       SupplementalMedia verify-copy ISO disk\n"
-                     "       SupplementalMedia verify-install ISO disk");
+                     "       SupplementalMedia verify-install ISO disk\n"
+                     "       SupplementalMedia verify-native-install ISO disk");
     const std::string_view mode=argv[1];
     if (mode=="verify-originals") {
       VerifyOriginals(argv[2],argc-3,argv+3);
@@ -408,14 +414,16 @@ int main(int argc,char **argv)
       VerifyBootDisk(ReadRedSea(image,CTree::Distribution),
                      CFatMedia(FileRead(argv[3]),0,CTree::Distribution).Files(),
                      argv[4],argv[5]);
-    else if ((mode=="verify-copy" || mode=="verify-install") && argc==4) {
+    else if ((mode=="verify-copy" || mode=="verify-install" ||
+              mode=="verify-native-install") && argc==4) {
       const auto dvd=ReadRedSea(image,CTree::Distribution);
       VerifyDistribution(dvd);
       const auto disk=FileRead(argv[3]);
-      const bool wizard=mode=="verify-install";
+      const bool wizard=mode!="verify-copy";
       for (unsigned i=0;i<(wizard?2U:1U);i++) {
         std::cout<<char('C'+i)<<": "<<std::flush;
-        VerifyCopy(dvd,CFatMedia(disk,i,CTree::Distribution).Files(),wizard);
+        VerifyCopy(dvd,CFatMedia(disk,i,CTree::Distribution).Files(),wizard,
+                   mode=="verify-native-install" ? 'C'+i : 0);
       }
     } else
       throw std::runtime_error("Invalid SupplementalMedia operation");
