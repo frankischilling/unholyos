@@ -459,7 +459,7 @@ static void EdDataIns(CDoc &doc,CDocEntry &entry,char ch)
   doc.cur_col++;
 }
 
-static void EdTextIns(CDoc &doc,char ch)
+static void EdTextIns(CDoc &doc,int64_t ch)
 {
   auto *entry=doc.cur_entry;
   const bool overstrike=doc.flags&DOCF_OVERSTRIKE;
@@ -502,8 +502,8 @@ static void EdTextIns(CDoc &doc,char ch)
       return;
     }
   }
-  const char tag[]{ch,0};
-  if (auto *inserted=DocEntryNewTag(doc,*entry,tag)) {
+  // DocChar.HC passes &ch for a new tag. The displayable map spans 512 bits.
+  if (auto *inserted=DocEntryNewTag(doc,*entry,reinterpret_cast<const char *>(&ch))) {
     inserted->type=DOCT_TEXT | doc.settings_head.dft_text_attr<<8;
     inserted->de_flags=DocEntryFlags(DOCT_TEXT);
     if (!overstrike)
@@ -528,7 +528,7 @@ extern "C" void EdCharIns(int64_t ch,int64_t sc,CDoc &doc)
   if (in_dollar || (ch=='$' && !(doc.flags&DOCG_PLAIN))) {
     if (!in_dollar)
       doc.dollar_buf_ptr=0;
-    if (0<=ch && ch<=UINT8_MAX &&
+    if (uint64_t(ch)<sizeof(char_bmp_printable)*8 &&
         (char_bmp_printable[ch/32] & (1U << (ch%32))) &&
         ChkDollarBufSize(doc)) {
       doc.flags|=DOCF_IN_DOLLAR;
@@ -586,8 +586,9 @@ ic_cont:
       if (inserted && !DocInsEntry(doc,*inserted))
         Free(inserted);
     }
-  } else if (uint64_t(ch)<=UINT8_MAX && (char_bmp_displayable[ch/32] & (1U<<(ch%32))))
-    EdTextIns(doc,char(ch));
+  } else if (uint64_t(ch)<sizeof(char_bmp_displayable)*8 &&
+             (char_bmp_displayable[ch/32]&(1U<<(ch%32))))
+    EdTextIns(doc,ch);
   EdCharInsDone(doc);
 }
 

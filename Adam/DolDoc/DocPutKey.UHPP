@@ -2,6 +2,12 @@
 
 #include "DolDoc.UHPP"
 
+inline bool DocPrintableKey(int64_t ch,int64_t sc)
+{
+  return !(sc&(SCF_CTRL|SCF_ALT)) && uint64_t(ch)<sizeof(char_bmp_printable)*8 &&
+         (char_bmp_printable[ch/32]&(1U<<(ch%32)));
+}
+
 inline bool DocACKey(int64_t ch, int64_t sc)
 {
   auto key = uint8_t(sc);

@@ -46,8 +46,6 @@ static bool DocFormatKey(CDoc &doc,int64_t ch,int64_t sc)
   const char *command;
   switch (ch) {
   case CH_CTRLI:
-    if (!(sc&SCF_CTRL))
-      return false;
     if (uint8_t(sc)==SC_TAB)
       return true;
     command=shift ? "$ID,-2$" : "$ID,2$";
@@ -118,8 +116,19 @@ extern "C" void DocPutKeyCpp(CDoc *doc, int64_t ch, int64_t sc)
 
 static void DocKeyDispatch(CDoc *doc,int64_t ch,int64_t sc,uint64_t &error)
 {
-  if ((sc & SCF_KEY_DESC) ||
-      (ch == CH_CTRLF && (sc & (SCF_ALT | SCF_SHIFT)) == SCF_SHIFT)) {
+  if (sc&SCF_KEY_DESC) {
+    DocKeyCommandCpp(ch,sc,doc->flags);
+    return;
+  }
+  // DocPutKey.HC tests the live character map before the command switch.
+  if (DocPrintableKey(ch,sc)) {
+    if ((doc->flags&DOCF_FORM) && !(ch=='$' && !(doc->flags&DOCG_PLAIN)) &&
+        !(ch=='\n' && !sc) && DocFormKey(*doc,ch,sc))
+      return;
+    EdCharIns(ch,sc,*doc);
+    return;
+  }
+  if (ch==CH_CTRLF && (sc&(SCF_ALT|SCF_SHIFT))==SCF_SHIFT) {
     DocKeyCommandCpp(ch, sc, doc->flags);
     return;
   }
@@ -265,7 +274,7 @@ static void DocKeyDispatch(CDoc *doc,int64_t ch,int64_t sc,uint64_t &error)
     DocLock(*doc);
     return;
   }
-  if (ch == CH_CTRLM && ctrl) {
+  if (ch == CH_CTRLM) {
     if (sc & SCF_SHIFT) {
       EdCpp("~/PersonalNotes.DD.Z", 0);
     } else if (auto *menu = DocReadCpp("~/PersonalMenu.DD.Z", 0)) {
@@ -428,8 +437,7 @@ static void DocKeyDispatch(CDoc *doc,int64_t ch,int64_t sc,uint64_t &error)
     doc->dollar_buf_ptr = 0;
     return;
   }
-  if (ch=='\n' || (!ctrl && uint64_t(ch)<=UINT8_MAX &&
-                   (char_bmp_printable[ch/32] & (1U<<(ch%32)))))
+  if (ch=='\n')
     EdCharIns(ch,sc,*doc);
 }
 

@@ -55,6 +55,10 @@ inline void CCharacterGraphicsTest::RunNativeSourceMap()
     wait_text("Char  /'");
     key("shift-esc");
     wait_text_at_column("Key editor 1",1);
+    cmd(R"hc(ExeFile2("::/KeyMapTargets.HC");0;)hc");
+    wait_text_at_column("Key targets 3F FF 84 DONE",1,"Key handler groups or printable maps changed");
+    cmd(R"hc(ExeFile2("::/KeyTargetLines.HC");0;)hc");
+    wait_text_at_column("Key rows 84 DONE",1,"Key descriptions shared a source line");
   }
   if (reference)
     upload(fs::absolute("Linux/Fixtures/FunctionSizeProbe.HC"),true);

@@ -297,7 +297,7 @@ extern "C" char *Char2KeyNameCpp(int64_t ch, uint8_t include_ctrl)
       buf[StrLen(buf)] = ch - 1 + 'a';
       break;
     }
-  } else if (' ' < ch && ch <= UINT8_MAX &&
+  } else if (' '<ch && uint64_t(ch)<sizeof(char_bmp_printable)*8 &&
              (char_bmp_printable[ch / 32] & (1U << (ch % 32)))) {
     buf[0] = ch;
   }

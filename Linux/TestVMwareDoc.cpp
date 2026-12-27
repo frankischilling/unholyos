@@ -55,6 +55,7 @@ Free(vm_adam_line);
   start+="\n"+Source("KCfgCasts.HC");
   start+="\n"+Source("KCfgLayouts.HC");
   start+="\n"+Source("KCfgNumbers.HC");
+  start+="\n"+Source("KeyMapTargets.HC");
   start+="\n"+Source("DVDWindow.HC");
   start+="\n"+Source("DVDTransferErrors.HC");
   start+="\n"+Source("ATAPoll.HC");
@@ -161,7 +162,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Boot writes ","3FF 3FF DONE"},{"Kernel choices ","FFFF DONE"},
       {"Boot calculations ","FFF DONE"},{"Boot casts ","FFFF DONE"},
       {"Boot layouts ","1FFF DONE"},
-      {"Boot numbers ","FF DONE"},
+      {"Boot numbers ","FF DONE"},{"Key targets ","3F FF 84 DONE"},
       {"DVD window ","FFFFF DONE"},{"DVD transfers ","3FFFF 1FFF DONE"},
       {"ATA polling ","FFF DONE"},
       {"ATA slots ","FF 1F 3F 1 DONE"},
