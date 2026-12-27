@@ -57,6 +57,8 @@ Free(vm_adam_line);
   start+="\n"+Source("KCfgNumbers.HC");
   start+="\n"+Source("DVDWindow.HC");
   start+="\n"+Source("ATAPoll.HC");
+  start+="\n"+Source("ATAMountSlots.HC");
+  start+="\n"+Source("DriveReplacement.HC");
   start+="\n"+ReferenceStorageSource("utility-files");
   start+="\n"+Source("DocTreeErrors.HC");
   start+="\n"+Source("GrLayoutProbe.HC");
@@ -160,6 +162,8 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Boot layouts ","1FFF DONE"},
       {"Boot numbers ","FF DONE"},
       {"DVD window ","FFFFF DONE"},{"ATA polling ","FFF DONE"},
+      {"ATA slots ","FF 1F 3F 1 DONE"},
+      {"Drive replacement ","3F 1F F 1F DONE"},
       {"Utility files ","3FFFFFFFF 1FFF DONE"},{"Tree file errors ","FFFFFFFF DONE"},
       {"Layout text ","4F601E2BD9098385 E28A2741A13B68F5"},
       {"Layout pan ","1DEBE63AD54F378E 206EF33A5E523F"},

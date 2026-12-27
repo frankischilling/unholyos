@@ -748,8 +748,14 @@ Linux/make_tosz
   the supported expressions and device types. The BIOS DVD also supports
   a [full debug drive](Boot.md#supplemental-debug-startup) at 16 MiB.
   The native kernel leaves too little conventional memory for the
-  original placement formula. General HolyC mount statements and
-  complete drive discovery still need work. The host build mirrors the three kernel
+  original placement formula. [ATAReportProbe.HC](../Linux/Fixtures/ATAReportProbe.HC)
+  checks IDE device reports. [ATAMountSlots.HC](../Linux/Fixtures/ATAMountSlots.HC)
+  and [DriveReplacement.HC](../Linux/Fixtures/DriveReplacement.HC) cover
+  boot and installer preferences, drive groups, slot exhaustion and
+  remounts. See [KernelConfiguration.md](KernelConfiguration.md) for the
+  manual port prompt and the difference in keyboard startup. The packer
+  still lacks support for arbitrary HolyC mount statements. Discovery on
+  physical PCI controllers needs verification. The host build mirrors the three kernel
   source groups in `Kernel/BlkDev/MakeBlkDev.mk`,
   `Kernel/Mem/MakeMem.mk` and `Kernel/SerialDev/MakeSerialDev.mk`.
   These lists preserve the existing UnholyOS object order.

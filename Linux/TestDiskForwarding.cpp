@@ -74,12 +74,21 @@ int main(int argc,char **argv)
   uint8_t ram[BLK_SIZE]{};
   blkdev.blkdevs=devices;
   blkdev.drvs=drives;
+  Check(!BlkDevRegistered(nullptr),"null device");
+  Check(!BlkDevRegistered(devices+BLKDEVS_NUM),"past the last slot");
+  Check(!BlkDevRegistered(reinterpret_cast<CBlkDev *>(uintptr_t(devices)-sizeof(CBlkDev))),
+        "before the first slot");
   auto &base=devices[0];
   base.RAM_dsk=ram;
   for (size_t i=0;i<BLKDEVS_NUM;i++) {
     auto &bd=devices[i];
     auto &dv=drives[i];
+    Check(!BlkDevRegistered(&bd),"unsigned slot",i);
     bd.bd_signature=BD_SIGNATURE_VAL;
+    Check(BlkDevRegistered(&bd),"registered slot",i);
+    for (size_t n=1;n<sizeof(CBlkDev);n++)
+      Check(!BlkDevRegistered(reinterpret_cast<CBlkDev *>(uintptr_t(&bd)+n)),
+            "inside a device record",i);
     bd.type=i?BDT_ISO_FILE_WRITE:BDT_RAM;
     bd.flags=BDF_INITIALIZED;
     bd.blk_size=BLK_SIZE;

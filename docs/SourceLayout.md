@@ -7783,9 +7783,10 @@ the drive and device members, and the typed HolyC declarations.
 `ATARepFind` for IDE and PCI discovery. The optional report list uses
 the 56-byte `CATARep` layout, reverse discovery order, and one-based
 device numbers. The report keeps locks already held by the caller.
-The PCI path falls back to legacy IDE ports when a BAR pair cannot
-describe valid x86 I/O ports. The interactive `Mount` command uses
-these device numbers. `ATAIDDrvs` prefers the boot device for its type
+For PCI IDE, `ATARep` keeps the 32-bit BARs if both mark I/O space.
+Otherwise it reports the legacy channel. `BootDVDProbeAll` skips zero
+command ports after masking the low three bits. The interactive `Mount`
+command uses the report numbers. `ATAIDDrvs` prefers the boot device for its type
 and the original installer DVD when booted from ATA. `MountIDEAuto`
 mounts the preferred ATA and ATAPI devices first, then the remaining
 legacy IDE candidates, and records the successful device count in
@@ -7796,6 +7797,16 @@ DVD registration, following `DskAddDev.HC::BlkDevsInitAll`.
 saves the boot DVD's port and unit to the installer fields for `ATAIDDrvs`.
 For a supplied DVD port, startup uses `Mount.HC::Mount2`'s allocation rule
 and opens the configured boot letter after both mount steps.
+
+`ATAMount` returns null for a letter outside A through Z, an invalid
+unit or a non-IDE type. A mismatched letter group or a full device
+table throws `BlkDev`. When every letter in the group is taken,
+`BlkDevAdd` leaves the signed device in the table and throws `Drv`
+after releasing the mount lock. EFI and AHCI boot paths still report
+a failed mount to the caller. ATAPI registration sets the drive offset,
+ISO9660 type and zero length. `BlkDevInit` chooses the transfer limits
+when it opens the disc. [ATAMountSlots.HC](../Linux/Fixtures/ATAMountSlots.HC)
+checks these fields before any I/O, including zero and high port values.
 
 `Kernel/KernelC.HH` declares nine ATA command, report and mount functions.
 `Compiler/RuntimeDisk.inc` preserves their visibility and argument defaults.
@@ -8299,16 +8310,24 @@ updates its letter. The record can live outside the original drive table.
 record's current letter. Changing a mapping leaves resident files in
 Adam's hash table under their original absolute names.
 
-`DrvDel`, `DrvBlkDevDel` and `BlkDevDel` release drive metadata,
-clear resident files and restore aliases to their canonical slots.
+`DrvMakeFreeSlot` and `DrvNextFreeLet` select physical records in
+`blkdev.drvs`, even when the letter maps to a different drive.
+`DrvDel`, `DrvBlkDevDel` and `BlkDevDel` release drive metadata and
+clear resident files. The mappings in `let_to_drv` still point at the
+cleared record. Its aliases resolve again when a mount gives the same
+record a valid signature.
 Read-only images keep the drive slot's block cache until a successful
 mount. Other devices discard their cached blocks on deletion.
 
 As in `Kernel/BlkDev/DskBlkDev.HC`, `BlkDevDel` leaves a RAM disk's
-buffer allocated. Save `bd->RAM_dsk` and `bd->max_blk` before detaching
-to remount the same volume. Free the buffer after the last detach if
-you no longer need the disk. A failed `BlkDevAdd` releases any buffer
-it allocated before publishing the drive.
+buffer allocated. Replacing a RAM drive with `BlkDevAdd` and
+`make_free` changes the drive record. The old device still owns a slot.
+[DriveReplacement.HC](../Linux/Fixtures/DriveReplacement.HC) checks
+both detach orders on one caller-owned buffer, three consecutive
+mounts and a re-read through the surviving drive. Save `bd->RAM_dsk`
+and `bd->max_blk` before detaching to remount the same volume. Free the
+buffer after the last detach if you no longer need the disk. A failed
+`BlkDevAdd` releases any buffer it allocated before publishing the drive.
 
 The native deletion path rejects locked or dirty drives and devices
 with forwarding or backing-file dependents. This guard differs from

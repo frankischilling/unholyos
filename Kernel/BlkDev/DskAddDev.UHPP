@@ -28,6 +28,15 @@ struct CBlkDevTableState
 
 extern CBlkDevTableState *blkdev_tables;
 
+// A slot is usable before BlkDevAdd installs its signature. A HolyC
+// caller can also supply the address of a record outside this table.
+inline bool BlkDevSlot(const CBlkDevGlbls &globals,const CBlkDev *bd)
+{
+  const auto offset=uintptr_t(bd)-uintptr_t(globals.blkdevs);
+  return globals.blkdevs && offset<sizeof(CBlkDev)*BLKDEVS_NUM &&
+         !(offset%sizeof(CBlkDev));
+}
+
 inline CBlkDevTableState *BlkDevTableState(const CBlkDevGlbls &globals)
 {
   auto *p=blkdev_tables;
