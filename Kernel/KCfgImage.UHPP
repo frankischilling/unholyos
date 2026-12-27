@@ -9,6 +9,8 @@
 
 #include <bit>
 
+static_assert(KCFG_DEVICE_SLOTS==BLKDEVS_NUM);
+
 enum {
   CFG_MEM_INIT,CFG_HEAP_INIT,CFG_VAR_INIT,CFG_STAFF_MODE,CFG_HOME_DIR,
   CFG_NO_MP,CFG_TEXT_MODE,CFG_DONT_PROBE,CFG_MOUNT_IDE_AUTO,CFG_DBG_DISTRO,
@@ -633,8 +635,8 @@ struct CKCfgInput
     return true;
   }
 
-  template<class Limit>
-  bool Scale(CKCfgScaleT<Limit> &s,CKCfgNames<Limit> &names,size_t &used,bool allow_expr)
+  template<class Limit,unsigned Bytes>
+  bool Scale(CKCfgScaleT<Limit> &s,CKCfgNames<Limit,Bytes> &names,size_t &used,bool allow_expr)
   {
     CKCfgCode out;
     if constexpr (sizeof(Limit)==8) {
@@ -668,8 +670,8 @@ struct CKCfgInput
     return true;
   }
 
-  template<class Limit>
-  bool Device(CKCfgDevT<Limit> &dev,uint8_t boot,CKCfgNames<Limit> &names,size_t &used,
+  template<class Limit,unsigned Bytes>
+  bool Device(CKCfgDevT<Limit> &dev,uint8_t boot,CKCfgNames<Limit,Bytes> &names,size_t &used,
               bool ram_address,bool allow_expr)
   {
     uint64_t type,unit,base0,base1,part,release,addr=0;
@@ -750,8 +752,8 @@ struct CKCfgInput
   }
 };
 
-template<class Limit>
-bool KCfgImage(const CKCfg &c,const char *mount,CKCfgBootT<Limit> &b,bool ram_address,
+template<class Limit,unsigned Slots,unsigned Bytes>
+bool KCfgImage(const CKCfg &c,const char *mount,CKCfgBootT<Limit,Slots,Bytes> &b,bool ram_address,
                bool allow_expr)
 {
   for (auto opt:c.opts)

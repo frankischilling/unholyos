@@ -44,6 +44,12 @@ public:
     std::cout<<(size>>20)<<" MiB, DVD ports, RAM disks and cache match\n";
   }
 
+  void BootDevices()
+  {
+    CheckBootDevices(Export("blkdev"),[&](uint64_t a) {return Word(a);});
+    std::cout<<"Nine boot devices on A, B, M through P and T through V match\n";
+  }
+
   void BootText()
   {
     // Both stock and rewritten DVD profiles use the primary channel
@@ -162,19 +168,27 @@ public:
     }
   }
 
-  void Check(unsigned count)
+  void Check(unsigned count,bool no_mp)
   {
-    const auto target=CheckMPVector([&](uint64_t address,auto &bytes) {
-      Read(address,bytes.data(),bytes.size());
-    });
-    if (Export("COREAP_16BIT_INIT_END")!=target ||
-        Export("COREAP_16BIT_INIT")+49!=target ||
-        Export("SYS_GDT_PTR")!=0x800C || Export("SYS_GDT")!=0x8020)
-      throw std::runtime_error("AP startup addresses differ from kernel exports");
+    if (Export("SYS_GDT_PTR")!=0x800C || Export("SYS_GDT")!=0x8020)
+      throw std::runtime_error("Unexpected GDT addresses");
+    if (no_mp) {
+      // Configured.ISO.C sets NoMP. KMain skips Core0StartMP and the AP vector copy.
+      if (count!=1 || (Word(Export("SYS_RUN_LEVEL"))&RLF_MP))
+        throw std::runtime_error("Configured DVD started additional processors");
+    } else {
+      const auto target=CheckMPVector([&](uint64_t address,auto &bytes) {
+        Read(address,bytes.data(),bytes.size());
+      });
+      if (Export("COREAP_16BIT_INIT_END")!=target || Export("COREAP_16BIT_INIT")+49!=target)
+        throw std::runtime_error("AP startup addresses differ from kernel exports");
+      std::cout<<"AP vector ends at 0x97030, AP entry 0x"<<std::hex<<target<<std::dec<<"\n";
+    }
     if (Word(Export("SYS_MP_CNT"))!=count || Word(Export("SYS_MP_CNT_INITIAL"))!=count)
       throw std::runtime_error("Unexpected processor count");
-    if (!(Word(Export("SYS_MP_CNT_LOCK"))&1))
-      throw std::runtime_error("AP admission is still open");
+    // Core0Init clears the lock. Only Core0StartMP claims it after the startup IPIs.
+    if (Word(Export("SYS_MP_CNT_LOCK"))!=uint64_t(!no_mp))
+      throw std::runtime_error("Unexpected AP admission lock");
     const auto slots=Word(Export("SYS_CPU_STRUCTS"));
     const auto adam=TaskHash(0x100300);
     for (unsigned i=0;i<count;i++) {
@@ -198,8 +212,7 @@ public:
       CheckTSS(Word(cpu+0x78),i);
     }
     std::cout<<count<<(count==1 ? " CPU" : " CPUs")
-             <<", "<<2*count-1<<" task stacks, Adam symbols, GDT at 0x8020, AP vector ends at 0x97030, AP entry 0x"
-             <<std::hex<<target<<std::dec<<'\n';
+             <<", "<<2*count-1<<" task stacks, Adam symbols, GDT at 0x8020\n";
   }
 };
 
@@ -207,15 +220,17 @@ int main(int argc,char **argv)
 try {
   const bool boot=argc>1 && std::string_view(argv[1])=="--boot-sizes";
   const bool text=argc>1 && std::string_view(argv[1])=="--boot-text";
-  if (boot || text) {argc--; argv++;}
+  const bool devices=argc>1 && std::string_view(argv[1])=="--boot-devices";
+  if (boot || text || devices) {argc--; argv++;}
   if (argc<3)
-    throw std::runtime_error("Usage: TestVMwareMP [--boot-sizes|--boot-text] cpu-count memory.vmem [...]");
+    throw std::runtime_error("Usage: TestVMwareMP [--boot-devices|--boot-sizes|--boot-text] cpu-count memory.vmem [...]");
   const auto count=VMwareCPUCount(argv[1]);
   for (int i=2;i<argc;i++) {
     std::cout<<argv[i]<<'\n';
     CMemory memory(argv[i]);
-    memory.Check(count);
+    memory.Check(count,devices);
     if (boot) memory.BootSizes();
+    if (devices) memory.BootDevices();
     if (text) memory.BootText();
   }
   return 0;

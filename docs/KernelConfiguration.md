@@ -307,11 +307,14 @@ rejected the older master and mounted the slave.
 
 ## Compatibility limits
 
-The native BIOS path reads up to eight `Mount2` entries in order after
+The native BIOS path reads up to 26 `Mount2` entries in order after
 optional IDE auto-mount. It accepts RAM drives, ATA partitions,
 ATAPI drives and ISO read and write requests. Add at least one drive. Select the
 boot drive explicitly or let `MountIDEAuto` assign it within the configured
 IDE letter ranges. Boot still requires a mounted drive at that letter.
+The kernel has 26 block device slots in total, including devices found
+by the IDE scan. Older images (`CFG1` through `CFG4`) can store eight
+explicit entries.
 
 At the IDE prompts, enter a device number from the report or a port
 with a hexadecimal prefix. For example, after skipping the report,
@@ -361,7 +364,7 @@ pool. For example, `Scale2Mem(4096,2048,)` starts at 4096 and decreases
 to 2048 at the default 2 GiB limit. A zero or negative limit always
 selects the second argument, so the packer stores that size as a fixed
 value. Positive limits fit in 32 bits on `CFG1` and in a signed 64-bit
-field on `CFG2` through `CFG4`.
+field on `CFG2` through `CFG5`.
 
 Use `CeilU64(bytes,BLK_SIZE)/BLK_SIZE` to count blocks including the
 last partial block. Replace `bytes` with an integer expression. The
@@ -378,7 +381,7 @@ is no separate data pool. You can nest these calls.
 
 The packer still writes a fixed size or a single `Scale2Mem` with constant
 arguments in the original fields. Longer calculations require the `KEX1`
-marker before `HDV1` in `Kernel/KStart16.asm`. They share 288 bytes with
+marker before `HDV1` in `Kernel/KStart16.asm`. They share a buffer with
 image paths. The packer rejects a configuration that exceeds the space
 or requires a calculation an older kernel cannot read. The boot kernel
 checks the result before allocating the cache or mounting the drive.
@@ -450,7 +453,7 @@ All expressions can also use `STR_LEN`, `TRUE`, `FALSE`, `ON`, `OFF`,
 macros still need the HolyC compiler.
 
 At the RAM disk address prompt, press Enter to let Adam allocate the
-drive. A `CFG3` or `CFG4` kernel also accepts a fixed byte address. The next prompt
+drive. Since `CFG3`, you can also enter a fixed byte address. The next prompt
 still takes a count of 512-byte blocks. `Adam/ABlkDev/Mount.HC::Mount2`
 writes these values to `RAM_dsk` and `max_blk`. A fixed drive keeps the
 requested block count. A drive allocated by Adam uses the usable size of
@@ -463,7 +466,7 @@ data, and later allocations can overwrite the drive. Outside an embedded
 debug distribution, the native BIOS path requires the whole extent to fit
 in usable memory from the initial heap base up. When E820 is unavailable it uses the
 contiguous memory size. The fixed address occupies the partition field
-of a RAM device in `CFG3` and `CFG4`. The packer rejects nonzero addresses for
+of a RAM device from `CFG3` on. The packer rejects nonzero addresses for
 `CFG1` and `CFG2`, whose kernels ignore that field on RAM drives.
 
 A or B can be the boot drive. The drive must already contain a RedSea
@@ -479,14 +482,29 @@ volume gets formatted. It will lack the files required to start Adam.
 To mount a RedSea image at boot, add its backing drive first, then
 choose M through P and enter the image filename. For example, add T
 before mounting `T:/Probe.ISO.C` on M. `Mount2` resolves the path on the
-configuration machine. Versions `CFG2` through `CFG4` reserve up to 288 bytes
-for paths, with a maximum of 144 bytes per name including its terminator. Use plain
-absolute paths without embedded quotes or escapes.
+configuration machine. In `CFG5`, names and boot calculations share
+2,048 bytes. Versions `CFG2` through `CFG4` have 288 bytes. Each name
+can take up to 144 bytes including its terminator. Use plain absolute
+paths without embedded quotes or escapes.
 
 In `Kernel/KMain.HC`, `DskChg(':')` refreshes the boot drive after
 `BlkDevsInitAll`. The native kernel pins a DVD while an image on it is
 mounted. In that case it selects the already initialized drive with
 `Drv(':')` so a second probe cannot invalidate the mounted image.
+
+A second ATAPI letter on the same unit can still read the disc. In
+`Kernel/BlkDev/DskDrv.HC`, `Drv` calls `DskChg` to initialize that letter
+on its first use. The native driver reads the volume without resetting
+the hardware. It still rejects a media change on an initialized drive
+while an image depends on it. `make test-optical-image` checks both cases.
+
+`make test-native-kernel-image` builds a DVD with T, U and V on the
+secondary master, four read-only images on M through P and two RAM
+drives. In VMware, boot a copy of
+`build/native-kernel-image/Configured.ISO.C` with a single IDE DVD at
+1:0. Once the prompt opens at `T:/Account>`, run
+`build/Linux/TestVMwareMP --boot-devices 1 path/to/guest.vmem` to check
+the nine device records and the `NoMP` setting.
 
 The reference compiles the whole document as HolyC. The native packer
 rejects arbitrary expressions and AHCI images. EFI retains its own drive setup.
@@ -494,7 +512,7 @@ Only kernels with the native configuration record can be repacked.
 
 ### Embed a debug distribution
 
-With a `CFG4` BIOS kernel, choose `DbgDistro` in `KCfgNew`. Enter a
+With a `CFG4` or `CFG5` BIOS kernel, choose `DbgDistro` in `KCfgNew`. Enter a
 filename and the physical address for its first byte. The packer uses
 the default extension `.BIN` and expands a compressed file before copying
 it. Use the original kernel as input each time.

@@ -350,7 +350,16 @@ static int TestNativeKernelImage(char **argv)
     live.wait_text("Config devices 10000 170 0 DONE");
     live.cmd(R"("Config image %d %d DONE\n",Let2BlkDev('M')->type,DrvIsWritable('M',FALSE);)");
     live.wait_text("Config image 3 0 DONE");
+    CheckBootDevices(ReadBootExport(next,"blkdev"),[&](uint64_t a) {return ReadPhysical<1>(next,a)[0];});
     check_config(next,live,third,'M');
+    live.cmd(R"(I64 len,i,hits=0;U8 *bytes,*letters="NOPTUV",*path=StrNew("N:/TOSCfg.HC");)");
+    live.cmd(R"(for (i=0;i<6;i++) { *path=letters[i];bytes=FileRead(path,&len);if (bytes && len==cfg_len && !MemCmp(bytes,cfg_bytes,len)) hits++;Free(bytes); })");
+    live.cmd(R"("Config copies %d DONE\n",hits;Free(path);Free(cfg_bytes);)");
+    live.wait_text("Config copies 6 DONE");
+    live.cmd(R"(FileWrite("A:/Check","First",5);FileWrite("B:/Check","Last",4);)");
+    live.cmd(R"(path=FileRead("A:/Check");bytes=FileRead("B:/Check");)");
+    live.cmd(R"("Config RAM %s %s DONE\n",path,bytes;Free(path);Free(bytes);)");
+    live.wait_text("Config RAM First Last DONE");
     live.snapshot("configured-kernel");
     next.Quit();
     TestAccountDVD(argv[2],dir,"Account",512,"40000");
@@ -358,7 +367,7 @@ static int TestNativeKernelImage(char **argv)
     TestAccountDVD(argv[2],dir,"Staff",512,"20000");
     TestAccountDriveOrder(argv[2],dir);
     std::cout<<"TOS_CFG scaled drive B at 512 and 1024 MiB and TOS_DVD_CFG used fixed blocks\n";
-    std::cout<<"KCfgNew selected T:/Account, RAM drive B, secondary IDE, zero cache and three initialization bytes\n";
+    std::cout<<"KCfgNew selected T:/Account, nine devices, zero cache and three initialization bytes\n";
     std::cout<<"Guest-packed native kernel and compiler match host images; "
                 "separately linked linker and packer installed on DVD, cold boot and "
                 "second-generation kernel packing and module linking passed\n";

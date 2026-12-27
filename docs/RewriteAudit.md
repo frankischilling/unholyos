@@ -674,6 +674,13 @@ Linux/make_tosz
   [guest build of the HolyC kernel](Boot.md#rebuilding-the-original-holyc-kernel-and-compiler)
   and configures a bootable ATAPI DVD. The native packer accepts the
   same `KCfgNew` record and the device document produced by `Mount2`.
+  The `CFG5` boot record holds 26 devices. The host test fills the table
+  and checks all four image names. A separate guest-built DVD uses nine
+  slots. Two RAM drives keep separate files on A and B. Four images
+  and three DVD letters all read the same `TOSCfg.HC`. In a paired
+  VMware run, [OpticalLetters.HC](../Linux/Fixtures/OpticalLetters.HC)
+  mounted four images on T before reading the disc through U and V.
+  Both systems printed `Optical letters FFF DONE`.
   On a single guest-built DVD, VMware and QEMU at 512 and 1024 MiB
   exercised `Scale2Mem` and `BIOSTotalMem` inside cache and block count
   expressions. The B drive's final block changed from `0x10000` to

@@ -47,5 +47,5 @@ NESTED_REDSEA_TEST_ISO := $(BUILD)/nested-redsea-test.iso
 FAT32_IMAGE_PROBE := Linux/Fixtures/Fat32ImageProbe.HC
 FAT32_IMAGE_TEST_ISO := $(BUILD)/fat32-image-test.iso
 
-OPTICAL_IMAGE_PROBE := Linux/Fixtures/OpticalImageProbe.HC
+OPTICAL_IMAGE_PROBES := Linux/Fixtures/OpticalImageProbe.HC Linux/Fixtures/OpticalLetters.HC
 OPTICAL_IMAGE_TEST_ISO := $(BUILD)/optical-image-test.iso

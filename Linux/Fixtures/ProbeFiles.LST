@@ -111,5 +111,6 @@ RedSeaISOImageProbe
 NestedRedSeaSetup
 NestedRedSeaNativeProbe
 OpticalImageProbe
+OpticalLetters
 ListUtilitiesProbe
 FunctionPtrCastRejectProbe

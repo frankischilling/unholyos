@@ -5700,12 +5700,21 @@ machine, `CKCfgInput` writes the operands and operators in postfix order.
 `KCfgBootSize` in `Kernel/KMain.UCPP` reads them when each size is needed.
 `KCfgApply` implements the integer operations for both paths.
 
-The 744-byte `CFG4` record stays in place. An otherwise invalid minimum
-of `U32_MAX` identifies a calculation. The maximum holds its length and
-the limit holds the offset into `CKCfgNames::paths`. A zero byte follows
-each calculation. The kernel checks the bounds and operand count. The
-`KEX1` marker lets the packer recognize readers of this representation
-without moving the `HDV1` or `CFG4` offsets relative to the entry point.
+The boot record in `Kernel/KCfgBoot.UHPP` and `Kernel/KStart32.asm`
+has 26 slots to match `BLKDEVS_NUM` in `Kernel/KernelA.HH`. Each
+`Adam/ABlkDev/Mount.HC::Mount2` entry takes one slot. The first device
+still starts at byte 200. With 26 entries, the path buffer starts at
+byte 1,032. The `CFG5` record takes 3,080 bytes in all. When repacking
+a kernel the packer checks both its signature and its record size.
+`CFG2` through `CFG4` keep eight slots in 744 bytes. `CFG1` has eight
+shorter slots in 384 bytes and no path buffer.
+
+An otherwise invalid minimum of `U32_MAX` identifies a calculation. The
+maximum holds its length and the limit holds the offset into
+`CKCfgNames::paths`. A zero byte follows each calculation. The kernel
+checks the bounds and operand count. The `KEX1` marker identifies
+kernels that can read these expressions. The offsets of `HDV1` and
+the configuration signature relative to the entry point stay fixed.
 
 `Kernel/KCfg.HC::KCfgAddDev` chooses the account drive before calling
 `Mount2`. `KCfgImage` accepts A and B when the configuration includes
@@ -5730,9 +5739,9 @@ letters or while a drive is locked or backs a mounted image.
 `Compiler/Native/NativeKernelImage.UCPP` inserts the expanded file and
 moves the patch records without changing the exported addresses.
 `Kernel/KStart16.asm` reads the new offset through GS as in
-`Kernel/KStart16.HC`. The `CFG4` signature distinguishes this entry
-code from earlier kernels with a fixed table address. Byte 14 of the
-configuration record marks a packed distribution.
+`Kernel/KStart16.HC`. The `CFG4` and `CFG5` signatures distinguish this
+entry code from earlier kernels with a fixed table address. Byte 14
+of the configuration record marks a packed distribution.
 
 `make test-native-kernel-image` checks the last usable byte before the
 DVD loader and rejects an overlapping or oversized payload. The guest

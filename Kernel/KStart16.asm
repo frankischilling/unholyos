@@ -108,9 +108,9 @@ BITS 16
 EXTERN kcfg_boot_drv_let,sys_mem_init_flag
 	DB	'KEX1'		; Cache and block counts can depend on boot memory.
 	DB	'HDV1'		; The DVD loader can stage an embedded drive above 16 MiB.
-	DB	'CFG4'
+	DB	'CFG5'
 	DD	kcfg_boot_drv_let,sys_mem_init_flag
-	DW	744
+	DW	KCFG_BOOT_BYTES
 GLOBAL kcfg_distro
 kcfg_distro:	DB 0
 kcfg_text_mode:	DB KCFG_TEXT_MODE

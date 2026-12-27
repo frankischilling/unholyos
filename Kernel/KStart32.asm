@@ -97,10 +97,10 @@ ALIGN 8
 kcfg_boot_hd_prt_num:	DQ KCFG_BOOT_HD_PRT_NUM
 kcfg_ahci_boot_lba:	DD KCFG_AHCI_BOOT_LBA
 ALIGN 8
-; Mount2 devices and their NUL-terminated image names.
-kcfg_devices:		TIMES 8*32 DB 0
-kcfg_names:		TIMES 288 DB 0
-%if $-kcfg_boot_drv_let != 744
+; Mount2 devices followed by NUL-terminated paths and boot calculations.
+kcfg_devices:		TIMES KCFG_MOUNT_COUNT*32 DB 0
+kcfg_names:		TIMES KCFG_MOUNT_BYTES DB 0
+%if $-kcfg_boot_drv_let != KCFG_BOOT_BYTES
 	%error CKCfgBoot layout mismatch
 %endif
 
