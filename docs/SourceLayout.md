@@ -1829,9 +1829,19 @@ REX.B and REX.X prefixes and relocation of the table in a loaded module.
 
 `Kernel/Sched.asm` follows `_YIELD` and `RESTORE_SETH_TASK_IF_READY` in
 `Kernel/Sched.HC`. `Kernel/Sched.UCPP` maintains the runnable and child
-queues. `IRQ_TIMER` in `Kernel/KInts.asm` rechecks the queue when a tick
-wakes the idle task at `SYS_IDLE_PT`. A tick inside a trap handler on the
-idle stack resumes the handler. Terry A. Davis's `Kernel/KInts.HC` tests
+queues. After an ordinary tick, `IRQ_TIMER` returns to `RESTORE_RSI_TASK`
+to check the pending keyboard actions, task flags and wake time. The
+scheduler resumes the interrupted task if it can run. Otherwise it walks
+the queue. A tick at `SYS_IDLE_PT` wakes Seth.
+
+`CurrentTask` and `CurrentCPU` in `Kernel/KernelB.UHPP` load the pointer
+at offset zero through FS or GS, as `IC_FS` and `IC_GS` do in
+`Compiler/OptPass789A.HC`. A register holding zero lets the CPU read
+the same address without a four-byte displacement. The scheduler saves
+RFLAGS before clearing the register in `TASK_CONTEXT_SAVE`.
+
+A tick inside a trap handler on the idle stack resumes the handler.
+Terry A. Davis's `Kernel/KInts.HC` tests
 only the task pointer here. With the C++ sound routine, that test could
 discard a handler after `Snd` took the sound semaphore. A second handler
 then left the speaker on. The saved instruction pointer distinguishes the
@@ -7096,11 +7106,17 @@ preserves that gate. `IntsInit` programs the two interrupt controllers.
 `IRQ_TIMER` passes the interrupted task in RDI on its direct C++ call.
 The handler ignores the argument as it does in `Kernel/KMisc.HC`.
 
-`INT_FAULT` in `Kernel/KInts.asm` records the interrupt number, error
-code, and CPU state in `CTask` as in `Kernel/KInts.HC`. `Fault2` and
-`Fault3` in `Kernel/KDbg.UCPP` take the vector and error code as two
-arguments. The interrupt entry passes them in RDI and RSI. The HolyC
-adapters in `Kernel/KDbg.asm` read the same values from the stack.
+As in `Kernel/KInts.HC`, `INT_FAULT` in `Kernel/KInts.asm` replaces
+only the low byte of `CTask.fault_num`. It uses that byte to select
+one of 256 bits in `INT_FAULT_ERR_CODE_BITMAP`. The original reads a
+32-bit index here. Limiting the index to the vector keeps the lookup
+inside the table even if a program changed the rest of the field.
+
+The handler restores the interrupted stack and frame pointer and passes
+the full fault number and error code in RDI and RSI to `Fault2`. The
+HolyC adapters for `Fault2` and `Fault3` in `Kernel/KDbg.asm` read
+the same values from the stack. After a debugger callback returns,
+`RESTORE_FS_TASK` reads the current task and checks it can resume.
 `Fault2` prints the numeric instruction pointer before resolving its
 symbol. `Fault3` saves the flags and disables interrupts before `Dbg2`
 starts the terminal on the faulting task.
@@ -12950,13 +12966,13 @@ resolves the imports to Adam's native entries. In particular,
 
 ## Adam CPU report and server loop
 
-`Kernel/KInts.asm::IRQ_TIMER` follows `Kernel/KInts.HC::IRQ_TIMER` by
-calling the current CPU's `profiler_timer_irq` after saving the
-interrupted task's context and before acknowledging the timer. The
-callback receives the interrupted `CTask *` through the HolyC stack
-convention. The handler preserves that task pointer across the call and
-disables interrupts before resuming the timer path. The callback slot is
-at byte `0x58` in `CCPU`, including when accessed from HolyC.
+After saving the interrupted task, `IRQ_TIMER` in `Kernel/KInts.asm`
+reads the CPU pointer from `GS:CCPU.addr`. It uses that record for
+`total_jiffies`, `idle_pt_hits`, the profiler callback and the CPU
+number, as in Terry A. Davis's `Kernel/KInts.HC`. The callback at
+offset `0x58` receives the interrupted `CTask *` on the HolyC stack.
+The handler saves both pointers across the call, disables interrupts
+and then acknowledges the timer.
 
 `Adam/Opt/Utils/Profiler.UCPP` follows Terry A. Davis's `Profiler.HC`.
 `Prof` samples the selected CPU at timer interrupts and can record

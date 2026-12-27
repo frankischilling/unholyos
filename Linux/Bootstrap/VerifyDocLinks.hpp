@@ -831,7 +831,7 @@ static void VerifyDocLinks(const CFiles &dvd)
   check("Doc/Source/Compiler/Asm.HC,395","PrsAsmInst");
   check("Doc/Source/Compiler/Asm.HC,904","PrsAsmBlk");
   for (const char *target:{"GrBlot\tAdam/Gr/GrBitMap.HC,71",
-                           "IntDivZero\tKernel/KInts.asm,126",
+                           "IntDivZero\tKernel/KInts.asm,130",
                            "Panic\tKernel/KDbg.asm,89",
                            "PanicHC\tKernel/KDbg.asm,89",
                            "Dbg\tKernel/KDbg.asm,105",

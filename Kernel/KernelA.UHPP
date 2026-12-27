@@ -1789,7 +1789,8 @@ static_assert(sizeof(CTaskStk) == 24 && offsetof(CTaskStk, stk_size) == 8);
 static_assert(offsetof(CTask, rip) == 0x118 &&
               offsetof(CTask, rflags) == 0x120);
 static_assert(offsetof(CTask, rsi) == 0x130 && offsetof(CTask, rax) == 0x138);
-static_assert(offsetof(CTask, rcx) == 0x140 && offsetof(CTask, r15) == 0x1A0);
+static_assert(offsetof(CTask, rcx) == 0x140 && offsetof(CTask, rbp) == 0x158 &&
+              offsetof(CTask, r15) == 0x1A0);
 static_assert(offsetof(CTask, fpu_mmx) == 0x1B0 &&
               offsetof(CTask, swap_cnter) == 0x1B8);
 static_assert(offsetof(CTask, task_title) == 0x1C8 &&

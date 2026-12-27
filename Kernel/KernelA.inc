@@ -101,6 +101,7 @@
 %define CTask_RSI		0x130
 %define CTask_RAX		0x138
 %define CTask_RCX		0x140
+%define CTask_RBP		0x158
 %define CTask_R15		0x1A0
 %define CTask_GS		0x1A8
 %define CTask_FPU		0x1B0
