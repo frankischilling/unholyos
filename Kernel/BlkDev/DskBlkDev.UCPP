@@ -21,14 +21,8 @@ bool BlkDevShortImage(const CBlkDev &bd)
          bd.max_blk==bd.file_dsk->de.size/int64_t(BLK_SIZE)-1;
 }
 
-CBlkDev *BlkDevLockTarget(CBlkDev *bd)
+static CBlkDev *BlkDevController(CBlkDev *bd)
 {
-  if (!BlkDevChkCpp(bd,false)) return nullptr;
-  if (bd->type==BDT_ISO_FILE_READ || bd->type==BDT_ISO_FILE_WRITE) {
-    const auto *backing=BlkDevImageChain(*bd);
-    if (!backing) return BlkDevShortImage(*bd)?bd:nullptr;
-    bd=const_cast<CBlkDev *>(backing);
-  }
   // An ATA or ATAPI unit may still forward to its channel partner.
   for (size_t i=0;bd->lock_fwding;i++) {
     if (i>=BLKDEVS_NUM-1 || !BlkDevRegistered(bd->lock_fwding) ||
@@ -37,6 +31,22 @@ CBlkDev *BlkDevLockTarget(CBlkDev *bd)
     bd=bd->lock_fwding;
   }
   return bd;
+}
+
+CBlkDev *BlkDevImageTarget(CBlkDev &bd,bool write,bool *initialized)
+{
+  const auto *base=BlkDevImageChain(bd,write,initialized);
+  return base?BlkDevController(const_cast<CBlkDev *>(base)):nullptr;
+}
+
+CBlkDev *BlkDevLockTarget(CBlkDev *bd)
+{
+  if (!BlkDevChkCpp(bd,false)) return nullptr;
+  if (bd->type!=BDT_ISO_FILE_READ && bd->type!=BDT_ISO_FILE_WRITE)
+    return BlkDevController(bd);
+  auto *target=BlkDevImageTarget(*bd,false,nullptr);
+  if (!target && BlkDevShortImage(*bd)) return bd;
+  return target;
 }
 
 // A direct optical dependency holds a media-removal pin until the last

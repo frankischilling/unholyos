@@ -1,7 +1,11 @@
 // Exercise the guest objects with private device records. No real I/O.
 #include "../Kernel/KernelB.UHPP"
+#include <algorithm>
+#include <array>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <string_view>
 
 CBlkDevGlbls blkdev{};
 
@@ -18,8 +22,51 @@ static void Check(bool okay,const char *name,size_t slot=0)
   std::exit(1);
 }
 
-int main()
+// Time just the checks after the drive lock. The separate calls follow
+// the old initialized path through BlkDevInit, the bounds check and write.
+static void ImageTime(CBlkDev &bd,CBlkDev *base,size_t depth,bool write)
 {
+  using Clock=std::chrono::steady_clock;
+  using Nanos=std::chrono::duration<double,std::nano>;
+  const size_t runs=300000/depth;
+  std::array<double,13> separate,combined;
+  auto sample=[&](auto check) {
+    size_t passed=0;
+    auto start=Clock::now();
+    for (size_t i=0;i<runs;i++)
+      passed+=check();
+    auto elapsed=Clock::now()-start;
+    Check(passed==runs,"timed image target",depth);
+    return Nanos(elapsed).count()/runs;
+  };
+  auto before=[&] {
+    bool ready;
+    return BlkDevImageChain(bd,false,&ready)==base && ready &&
+           BlkDevLockTarget(&bd)==base && (!write || BlkDevImageChain(bd,true)==base);
+  };
+  auto after=[&] {
+    bool ready;
+    return BlkDevImageTarget(bd,write,&ready)==base && ready;
+  };
+  for (size_t i=0;i<separate.size();i++) {
+    if (i&1) combined[i]=sample(after);
+    separate[i]=sample(before);
+    if (!(i&1)) combined[i]=sample(after);
+  }
+  std::sort(separate.begin(),separate.end());
+  std::sort(combined.begin(),combined.end());
+  const auto mid=separate.size()/2;
+  std::printf("Depth %zu %s validation, separate %.1f ns, combined %.1f ns\n",
+              depth,write?"write":"read",separate[mid],combined[mid]);
+}
+
+int main(int argc,char **argv)
+{
+  const bool timing=argc==2 && std::string_view(argv[1])=="--timing";
+  if (argc!=1 && !timing) {
+    std::fputs("Usage: TestDiskForwarding [--timing]\n",stderr);
+    return 2;
+  }
   static_assert(BLKDEVS_NUM==DRVS_NUM);
   CBlkDev devices[BLKDEVS_NUM]{};
   CDrv drives[DRVS_NUM]{};
@@ -55,6 +102,14 @@ int main()
     bool ready=false;
     Check(BlkDevImageChain(bd,true,&ready)==&base && ready,"initialized chain",i);
     Check(BlkDevLockTarget(&bd)==&base,"forwarded RAM drive",i);
+    if (i) {
+      ready=false;
+      Check(BlkDevImageTarget(bd,true,&ready)==&base && ready,"writable target",i);
+      if (timing && (i<=2 || i==8 || i==BLKDEVS_NUM-1)) {
+        ImageTime(bd,&base,i,false);
+        ImageTime(bd,&base,i,true);
+      }
+    }
   }
   auto &last=devices[BLKDEVS_NUM-1];
   for (size_t i=0;i<BLKDEVS_NUM;i++) {
@@ -63,7 +118,28 @@ int main()
     bd.flags&=~BDF_INITIALIZED;
     bool ready=true;
     Check(BlkDevImageChain(last,true,&ready)==&base && !ready,"cold parent",i);
+    ready=true;
+    Check(BlkDevImageTarget(last,true,&ready)==&base && !ready,"cold target",i);
     bd.flags|=BDF_INITIALIZED;
+    bd.flags|=BDF_READ_ONLY;
+    Check(BlkDevImageTarget(last,false,&ready)==&base && ready &&
+          !BlkDevImageTarget(last,true,nullptr),"read-only parent",i);
+    bd.flags&=~BDF_READ_ONLY;
+    if (i) {
+      auto &f=files[i];
+      bd.type=BDT_ISO_FILE_READ;
+      f.flags&=~FF_WRITE;
+      Check(BlkDevImageTarget(last,false,&ready)==&base && ready &&
+            !BlkDevImageTarget(last,true,nullptr),"read-only stream",i);
+      bd.type=BDT_ISO_FILE_WRITE;
+      f.flags|=FF_WRITE|FF_BUF_DIRTY;
+      Check(!BlkDevImageTarget(last,false,nullptr) &&
+            !BlkDevImageTarget(last,true,nullptr),"dirty stream",i);
+      f.flags&=~FF_BUF_DIRTY;
+      ++f.max_blk;
+      Check(!BlkDevImageTarget(last,false,nullptr),"extent changed",i);
+      --f.max_blk;
+    }
     bd.bd_signature=0;
     Check(!BlkDevLockTarget(&last),"bad device signature",i);
     bd.bd_signature=BD_SIGNATURE_VAL;
@@ -78,6 +154,16 @@ int main()
     dv.fs_type=FSt_REDSEA;
   }
 
+  const auto saved=last;
+  last.type=BDT_ISO_FILE_READ;
+  last.flags=BDF_READ_ONLY;
+  last.lock_fwding=nullptr;
+  last.max_blk=-1;
+  last.file_dsk->de.size=1;
+  Check(BlkDevLockTarget(&last)==&last && !BlkDevImageTarget(last,false,nullptr),
+        "short image unlock only");
+  last=saved;
+  last.file_dsk->de.size=(last.max_blk+1)*BLK_SIZE;
   last.lock_fwding=&base;
   Check(!BlkDevLockTarget(&last),"skipped image");
   auto &file=files[BLKDEVS_NUM-1];
@@ -98,10 +184,13 @@ int main()
   base.base0=last.base0=0x1F0;
   base.lock_fwding=&last;
   auto *inner=&devices[BLKDEVS_NUM-2];
-  Check(BlkDevImageChain(*inner)==&base && BlkDevLockTarget(inner)==&last,
+  bool ready=false;
+  Check(BlkDevImageChain(*inner)==&base && BlkDevLockTarget(inner)==&last &&
+        BlkDevImageTarget(*inner,true,&ready)==&last && ready,
         "shared IDE channel");
   last.base0=0x170;
-  Check(!BlkDevLockTarget(inner),"different IDE channels");
+  Check(!BlkDevLockTarget(inner) && !BlkDevImageTarget(*inner,false,nullptr),
+        "different IDE channels");
   last.base0=base.base0;
   last.lock_fwding=&base;
   Check(!BlkDevLockTarget(inner),"channel cycle");
@@ -111,5 +200,5 @@ int main()
   CBlkDev outside=last;
   base.lock_fwding=&outside;
   Check(!BlkDevLockTarget(inner),"unregistered controller");
-  std::puts("Checked every image depth, parent signatures, disabled filesystems and IDE forwarding");
+  std::puts("Checked every image depth, write access, cold and changed extents and IDE forwarding");
 }

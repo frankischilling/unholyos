@@ -58,7 +58,7 @@ static bool ImageBackingWriteAllowed(const CBlkDev &bd,const CFile *origin)
   if (blkdev.blkdevs)
     for (size_t i=0;i<BLKDEVS_NUM;i++) {
       const auto &image=blkdev.blkdevs[i];
-      if (BlkDevImageDependsOn(image,bd) &&
+      if (image.bd_signature==BD_SIGNATURE_VAL && BlkDevImageDependsOn(image,bd) &&
           (!origin || image.file_dsk!=origin ||
            image.type!=BDT_ISO_FILE_WRITE || !BlkDevImageChain(image,true)))
         return false;
@@ -92,7 +92,10 @@ static CBlkResult BlkDevWriteBytesHeld(CBlkDev &bd,const uint8_t *buf,uint64_t p
                                      const CFile *image_origin,CBlkWrite mode)
 {
   bool image=bd.type==BDT_ISO_FILE_READ || bd.type==BDT_ISO_FILE_WRITE;
-  if ((image || image_origin) && !BlkDevImageChain(bd,true))
+  // BlkTransferHeld checked the entire writable image chain after taking
+  // the drive lock. Byte writes and the final physical disk enter here too.
+  if ((image ? mode!=CBlkWrite::Guest : image_origin!=nullptr) &&
+      !BlkDevImageChain(bd,true))
     return CBlkResult::Rejected;
   if (bd.flags&BDF_READ_ONLY && !(bd.flags&BDF_READ_ONLY_OVERRIDE))
     return CBlkResult::Rejected;
@@ -170,14 +173,35 @@ bool FImageWriteBytes(CFile *f,const uint8_t *buf,uint64_t pos,size_t bytes)
   return true;
 }
 
-static bool BlkRange(const CDrv *dv, int64_t blk, int64_t count)
+static bool BlkDataRange(const CDrv *dv,int64_t blk,int64_t count)
 {
-  return dv && BlkDevChkCpp(dv->bd,false) && dv->dv_signature==DRV_SIGNATURE_VAL &&
-         BlkDevLockTarget(dv->bd) &&
+  return dv->dv_signature==DRV_SIGNATURE_VAL &&
          dv->drv_offset>=0 && blk>=dv->drv_offset &&
          uint64_t(blk)<=UINT64_MAX/BLK_SIZE && count<=dv->size &&
          uint64_t(count)<=SIZE_MAX/BLK_SIZE &&
          blk-dv->drv_offset<=dv->size-count;
+}
+
+static bool BlkRange(const CDrv *dv,int64_t blk,int64_t count)
+{
+  return dv && BlkDataRange(dv,blk,count) && BlkDevLockTarget(dv->bd);
+}
+
+// The drive lock may have yielded. Check the current forwarding links,
+// initialization bits and write access together before touching the cache.
+static bool BlkReadyRange(const CDrv *dv,int64_t blk,int64_t count,bool write)
+{
+  auto &bd=*dv->bd;
+  if (bd.type==BDT_ISO_FILE_READ || bd.type==BDT_ISO_FILE_WRITE) {
+    bool ready;
+    if (!BlkDevImageTarget(bd,write,&ready) || !ready) {
+      // Initialization can change the extent or the physical disk size.
+      if (!BlkDevEnsureInitialized(bd) || !BlkDevImageTarget(bd,write,nullptr))
+        return false;
+    }
+    return BlkDataRange(dv,blk,count);
+  }
+  return BlkDevEnsureInitialized(bd) && BlkRange(dv,blk,count);
 }
 
 static CBlkResult BlkTransferHeld(CDrv *dv,uint8_t *dst,const uint8_t *src,
@@ -185,7 +209,7 @@ static CBlkResult BlkTransferHeld(CDrv *dv,uint8_t *dst,const uint8_t *src,
                                   const CFile *image_origin=nullptr)
 {
   auto *bd=dv->bd;
-  if ((!dst && !src) || !BlkDevEnsureInitialized(*bd) || !BlkRange(dv,blk,count))
+  if ((!dst && !src) || !BlkReadyRange(dv,blk,count,guest && src))
     return CBlkResult::Rejected;
   if (dst && (bd->flags&BDF_READ_CACHE)) RCacheCpp(dv,&dst,&blk,&count);
   if (!count) return CBlkResult::Done;
@@ -375,10 +399,9 @@ bool DrvReadBytes(const CDrv &drive,uint8_t *buf,uint64_t pos,size_t bytes)
     return BlkDevReadBytes(*drive.bd,buf,pos,bytes);
   auto *dv=const_cast<CDrv *>(&drive);
   CDiskLock lock(*dv);
-  if (!BlkDevEnsureInitialized(*dv->bd)) return false;
   int64_t blk=pos/BLK_SIZE;
   int64_t last=(pos+bytes-1)/BLK_SIZE;
-  if (!BlkRange(dv,blk,last-blk+1)) return false;
+  if (!BlkReadyRange(dv,blk,last-blk+1,false)) return false;
   if (!(drive.bd->flags&BDF_READ_CACHE) || !DskCacheEnabled())
     return BlkDevReadBytes(*drive.bd,buf,pos,bytes);
   size_t offset=pos%BLK_SIZE;

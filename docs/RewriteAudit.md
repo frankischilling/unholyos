@@ -688,14 +688,18 @@ Linux/make_tosz
   best-fit selection. The drive code handles deletion, enabling,
   disabling and initial disc changes. [IDE polling](ATA.md#ide-polling-and-task-exit)
   covers timeouts, two callers on a channel, two independent command
-  ports and task death inside a wait. Open questions include chain
-  ownership, persistent hardware errors, open-stream lifetime, media
-  changes and concurrent operations across CPUs. ATA discovery follows
+  ports and task death inside a wait. The [image transfer tests](../Linux/Fixtures/ImageTransfers.HC)
+  track ownership through each release, including another task taking
+  the controller while the reader still owns three drives. Persistent
+  hardware errors, media changes with open streams and concurrent
+  operations across CPUs need further comparison. ATA discovery follows
   extended partition chains. [IDE addressing](ATA.md) covers 28-bit and
-  48-bit PIO and the whole-drive tests. `Fmt` can initialize mounted logical volumes.
-  `DskPrt` can partition a writable ATA device and can obtain a device
-  through interactive `Mount(TRUE)`. General ISO9660 filesystem support
-  remains open.
+  48-bit PIO and whole-drive tests. `Fmt` can initialize mounted logical volumes.
+  `DskPrt` can partition a writable ATA device and obtain one through
+  interactive `Mount(TRUE)`. The reference marks `FSt_ISO9660` unsupported
+  in `Kernel/KernelA.HH` and omits the general file reader from the build.
+  The [Joliet reader](ISO9660.md#directory-lookup) follows the optional
+  `FileSysISO.HC` routines.
   `DskCluster.HC` is present in the reference tree but not included by
   its `MakeBlkDev.HC`; the active cluster implementation is `DskClus.HC`.
   The older `ChkDsk.HC` and `PrtDsk.HC` are also outside the active

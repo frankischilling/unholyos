@@ -560,6 +560,10 @@ $(BUILD)/Linux/TestDiskForwarding: Linux/TestDiskForwarding.cpp $(BUILD)/Kernel/
 test-disk-forwarding: $(BUILD)/Linux/TestDiskForwarding
 	$<
 
+.PHONY: time-disk-forwarding
+time-disk-forwarding: $(BUILD)/Linux/TestDiskForwarding
+	$< --timing
+
 test-disk-cache: test-disk-forwarding
 
 .PHONY: test-menu-diagnostic

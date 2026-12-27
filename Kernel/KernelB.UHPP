@@ -548,6 +548,7 @@ CDrv *MountedDrive(char letter);
 extern uint64_t disk_lock_flags;
 extern uint64_t mount_flags;
 CBlkDev *BlkDevLockTarget(CBlkDev *bd);
+CBlkDev *BlkDevImageTarget(CBlkDev &bd,bool write,bool *initialized);
 bool BlkDevLockOwner(CBlkDev *bd);
 bool BlkDevUnlockOwner(CBlkDev *bd,bool rst);
 // The caller holds disk_lock_flags and releases it before any yield.
