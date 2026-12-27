@@ -4,6 +4,7 @@
 bool DocHelpRegister(const char *index,const char *file,const char *source,
                      uint64_t line)
 {
+  // Lex calls HashSrcFileSet after reading the newline after #help_file.
   auto *task = CurrentTask();
   auto *entry = reinterpret_cast<CHashSrcSym *>(
       CAlloc(sizeof(CHashSrcSym), task->data_heap));
@@ -90,7 +91,8 @@ bool DolDocHelpInit()
     HashAdd(&second->cls.sym.hash,table);
   }
   return DocHelpFiles() &&
-         DocHelpRegister("DolDoc","::/Doc/DolDoc.DD.Z","/Adam/DolDoc/MakeDocHelp.UCPP",__LINE__);
+         DocHelpRegister("DolDoc","::/Doc/DolDoc.DD.Z",
+                         "/Doc/Source/Adam/DolDoc/MakeDoc.HC.Z",5);
 }
 
 static bool DocPathPrefix(const char *path,const char *prefix)

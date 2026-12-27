@@ -94,7 +94,7 @@ static void VerifyHelpFiles(CCharacterGraphicsTest &test)
     Check(std::getline(original,row) && row==name,("Unexpected help registration "+name).c_str());
   Check(names.size()==43 && !std::getline(original,row),"Missing TempleOS help registration");
   Check(ReadPhysical<1>(test.vm,opened)[0]==names.size(),"Could not open every help document");
-  Check(ReadPhysical<1>(test.vm,links)[0]==names.size(),"Missing help directive source");
+  Check(ReadPhysical<1>(test.vm,links)[0]==names.size(),"Wrong help directive source or line");
   std::cout<<"Verified "<<names.size()<<" help registrations, documents and source links\n";
 }
 
@@ -824,9 +824,13 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test,bool hard_drive=false)
   verify_source("MN:EdLinkCvtPaths","Adam/DolDoc/DocLink.UCPP");
   verify_source("MN:EdLinkCvtChecked","Adam/DolDoc/DocLink.UCPP");
   verify_source("MN:DocLinkFileChecked","Adam/DolDoc/DocLink.UCPP");
+  verify_source("MN:DocDefineSource","Adam/DolDoc/DocLink.UCPP");
+  verify_source("MN:MakeGodHelp","Adam/God/MakeGod.UCPP");
+  verify_source("MN:MakeCtrlsHelp","Adam/Ctrls/MakeCtrls.UCPP");
+  verify_source("MN:MakeUtils","Adam/Opt/Utils/MakeUtils.UCPP");
   verify_source("MN:DocLinkFind","Adam/DolDoc/MakeDocHelp.UCPP");
   for (const char *name:{"DocSymbolIndex","DocSymbolDel","DocSymbolRelease",
-                         "DocBootDVD","DocHelpFiles"})
+                         "DocBootDVD","DocHelpFiles","DolDocHelpInit","DocHelpRegister"})
     verify_source(std::string("MN:")+name,"Adam/DolDoc/MakeDocHelp.UCPP");
   verify_source("MN:FileReadStored","Kernel/BlkDev/DskFile.UCPP");
   verify_source("MN:FileExpandStored","Kernel/BlkDev/DskFile.UCPP");

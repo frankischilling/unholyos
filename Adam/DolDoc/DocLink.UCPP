@@ -229,6 +229,18 @@ static char *DocManualSource(const char *name,const char *file,const CHash *entr
   return link;
 }
 
+// RegExe gives generated definitions the temporary document as their
+// source. Keep a real copy when present and use the same fallback as MN.
+char *DocDefineSource(const CHashSrcSym &sym)
+{
+  const auto *link=sym.src_link;
+  constexpr size_t len=sizeof(DFT_TMP_FILENAME)-1;
+  if (!doc_imports.DocLinkSymbol || !link || StrNCmpCpp(link,"FL:",3) ||
+      StrNCmpCpp(link+3,DFT_TMP_FILENAME,len) || link[3+len]!=',')
+    return nullptr;
+  return DocManualSource(sym.hash.str,DFT_TMP_FILENAME,&sym.hash);
+}
+
 extern "C" int64_t EdLinkCvtCpp(const char *link_st, char **_filename,
                                char **_needle_str, int64_t *_num,
                                int64_t edf_dof_flags)

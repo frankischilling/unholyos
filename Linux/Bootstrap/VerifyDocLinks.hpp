@@ -832,7 +832,7 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "SLOP\tKernel/StrPrint.UCPP,291",
                            "BMP_COLORS_NUM\tAdam/Opt/Utils/FileBMP.UHPP,5",
                            "ISO1FilesFind\tKernel/BlkDev/FileSysISO.UCPP,168",
-                           "HDR_NUM\tAdam/AHash.UCPP,319",
+                           "HDR_NUM\tAdam/AHash.UCPP,322",
                            "CTryStk\tKernel/KExcept.asm,43",
                            "TestExcept\tKernel/KExcept.asm,15",
                            "TakeExcept\tKernel/KExcept.asm,20",

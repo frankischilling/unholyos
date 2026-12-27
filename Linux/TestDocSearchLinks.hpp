@@ -5,11 +5,19 @@
 
 struct CDocMediaLinks
 {
-  std::set<std::string> searches;
+  std::set<std::string> searches,topics,bible;
   std::map<std::pair<std::string,std::string>,std::string> files;
 
   void Add(const std::string &source,const std::string &target)
   {
+    if (target.starts_with("BF:")) {
+      bible.insert(target);
+      return;
+    }
+    if (target.starts_with("HI:")) {
+      topics.insert(target);
+      return;
+    }
     if (target.starts_with("FF:::/") || target.starts_with("FA:::/") ||
         target.starts_with("PF:::/")) {
       searches.insert(target);
@@ -52,7 +60,9 @@ static CDocMediaLinks DocSearchLinks(const RedSeaMedia::CFiles &files)
     for (size_t pos=0;(pos=text.find("A=\"",pos))!=text.npos;) {
       pos+=3;
       const auto target=std::string_view(text).substr(pos);
-      if (target.size()<3 || target[2]!=':' || (target[0]!='F' && target[0]!='P'))
+      if (target.size()<3 || target[2]!=':' ||
+          (target[0]!='F' && target[0]!='P' && !target.starts_with("HI:") &&
+           !target.starts_with("BF:")))
         continue;
       std::string link;
       for (;pos<text.size() && text[pos]!='"';pos++) {
@@ -66,6 +76,86 @@ static CDocMediaLinks DocSearchLinks(const RedSeaMedia::CFiles &files)
     }
   }
   return links;
+}
+
+static void VerifyHelpTopics(CCharacterGraphicsTest &test,const CDocMediaLinks &links)
+{
+  const std::map<std::string,std::string> aliases{
+      {"HI:Circular Queue","Data Types/Circular Queue"},
+      {"HI:Doc","DolDoc"},{"HI:Math/CMathODE","Math/ODE"}};
+  Check(links.topics.size()>=58 && links.topics.contains("HI:Profiler") &&
+        links.topics.contains("HI:Keyboard Devices/System"),"Missing DVD help links");
+  const auto file=test.dir/"DocHelpTopics.HC";
+  std::ofstream source(file);
+  source<<ReadText("Linux/Fixtures/HelpTopicsProbe.HC")<<'\n';
+  for (const auto &link:links.topics) {
+    source<<"TopicLink("<<std::quoted(link);
+    if (const auto it=aliases.find(link);it!=aliases.end())
+      source<<','<<std::quoted(it->second);
+    source<<");\n";
+  }
+  source<<R"("Help topics %d %d %d %d DONE\n",media_topics,media_public,media_aliases,media_sites;
+)";
+  source.close();
+  Check(bool(source),"Could not write the help topic probe");
+  test.vm.ResetDeadline(120s);
+  test.upload(file,true,true,true);
+  const std::regex report(R"(Help topics (\d+) (\d+) (\d+) (\d+) DONE)");
+  const auto screen=test.visible(test.wait([&](const auto &cells) {
+    return std::regex_search(CCharacterGraphicsTest::visible(cells),report);
+  },"Missing DVD help topic report",3000));
+  std::smatch m;
+  if (!std::regex_search(screen,m,report) || std::stoul(m[1])!=links.topics.size() ||
+      std::stoul(m[2])<1800 || std::stoul(m[3])!=aliases.size() || std::stoul(m[4])<74)
+    throw std::runtime_error("Incomplete DVD help topics\n"+screen);
+  std::cout<<"Verified "<<m[1]<<" help topics, "<<m[2]<<" public entries and "
+           <<m[4]<<" source links from "<<m[3]<<" older topic names\n";
+}
+
+// BibleLinks.TXT records EdLinkCvt and DocFind on Terry A. Davis's 5.03
+// DVD. A range searches for the first verse. Seven start inside a line.
+static void VerifyBibleLinks(CCharacterGraphicsTest &test,const CDocMediaLinks &links)
+{
+  const auto file=test.dir/"DocBibleLinks.HC";
+  std::ofstream source(file);
+  source<<R"(I64 bible_hits=0;
+CDoc *bible_doc=DocRead(BIBLE_FILENAME,DOCF_PLAIN_TEXT|DOCF_NO_CURSOR);
+U0 BibleTarget(U8 *link,I64 book,U8 *verse,I64 row,I64 col)
+{
+  U8 *name=NULL,*needle=NULL;
+  I64 line=0;
+  if (EdLinkCvt(link,&name,&needle,&line,EDF_BAIL)==LK_BIBLE_FIND &&
+      name && name[0]==blkdev.boot_drv_let && !StrCmp(name+2,"/Misc/Bible.TXT.Z") &&
+      line==book && needle && !StrCmp(needle,verse) &&
+      DocFind(bible_doc,line,needle) && bible_doc->cur_entry->y+1==row &&
+      bible_doc->cur_col==col)
+    bible_hits++;
+  else "Wrong verse for %s\n",link;
+  Free(name);
+  Free(needle);
+}
+)";
+  std::ifstream expected("Linux/Fixtures/BibleLinks.TXT");
+  std::string line;
+  for (const auto &link:links.bible) {
+    Check(bool(std::getline(expected,line)),"Missing reference Bible link");
+    std::istringstream fields(line);
+    std::string name,verse;
+    int book=0,row=0,col=0;
+    Check(std::getline(fields,name,'\t') && name==link &&
+          fields>>book>>verse>>row>>col && fields.eof() && book>0 && row>=book && col>=0,
+          ("Unexpected Bible link "+link).c_str());
+    source<<"BibleTarget("<<std::quoted(link)<<','<<book<<','<<std::quoted(verse)
+          <<','<<row<<','<<col<<");\n";
+  }
+  Check(links.bible.size()==97 && !std::getline(expected,line),"Incomplete Bible link set");
+  source<<"DocDel(bible_doc);\n\"Bible targets %d DONE\\n\",bible_hits;\n";
+  source.close();
+  Check(bool(source),"Could not write the Bible link probe");
+  test.vm.ResetDeadline(180s);
+  test.upload(file,true,true,true);
+  test.wait_text("Bible targets "+std::to_string(links.bible.size())+" DONE",6000);
+  std::cout<<"DocFind matched "<<links.bible.size()<<" Bible lines and columns\n";
 }
 
 static void VerifyFileLinks(CCharacterGraphicsTest &test,const CDocMediaLinks &links)
@@ -179,4 +269,6 @@ U0 CheckDocSearchLinks(){
   std::cout<<"Ed found "<<links.size()<<" distinct DVD search and anchor targets\n";
   std::cout<<"EdLinkCvt matched "<<assembly.sites.size()<<" assembly files and lines\n";
   VerifyFileLinks(test,media_links);
+  VerifyHelpTopics(test,media_links);
+  VerifyBibleLinks(test,media_links);
 }

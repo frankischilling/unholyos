@@ -167,8 +167,11 @@ static void WhoPrint(CDoc *doc,const CHash &ptr,CTask *task,bool publics)
   const uint64_t name = reinterpret_cast<uintptr_t>(ptr.str);
   char *comment = nullptr;
   if (sym && sym->src_link) {
-    const uint64_t args[]{name, reinterpret_cast<uintptr_t>(sym->src_link)};
+    auto *source=ptr.type&HTT_DEFINE_STR ? DocDefineSource(*sym) : nullptr;
+    const uint64_t args[]{name,reinterpret_cast<uintptr_t>(source?source:sym->src_link)};
     DocPrintCpp(doc, "$LK,\"%-20s\",A=\"%s\"$", 2, args);
+    if (source)
+      Free(source);
     if (task)
       comment=HelpComment(task,&ptr,sym->src_link);
   } else
