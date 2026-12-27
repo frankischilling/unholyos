@@ -61,11 +61,12 @@ LowPass1Cpp:
   RET
 
 %else
-GLOBAL ODEPower
+GLOBAL ODEPower:function (ODEPower.end-ODEPower)
 ODEPower:
   MOV RDX,RDI
   MOV RAX,RSI
   JMP SYS_POW
+.end:
 
 HOLYC_CPP ODERstPtrsHC,ODERstPtrs,1
 HOLYC_CPP ODENewHC,ODENewCpp,3
@@ -133,12 +134,15 @@ ALIGN 8
 %endif
 %endmacro
 
-GLOBAL ODEMassFind,ODESpringFind
+GLOBAL ODEMassFind:function (ODEMassFind.end-ODEMassFind)
+GLOBAL ODESpringFind:function (ODESpringFind.end-ODESpringFind)
 ODEMassFind:
   ODE_NEAREST 0
+.end:
 
 ODESpringFind:
   ODE_NEAREST 1
+.end:
 
 HOLYC_CPP MassFindHC,MassFindCpp,4
 HOLYC_CPP SpringFindHC,SpringFindCpp,4
@@ -151,7 +155,7 @@ HOLYC_CPP ODEApplyAccelerationLimitHC,ODEApplyAccelerationLimit,1
 
 ; ODECalcSprings rounds displacement, force and scale separately.
 ; RDI is the spring, RSI holds distance bits and RDX receives the scale.
-GLOBAL ODESpringForce
+GLOBAL ODESpringForce:function (ODESpringForce.end-ODESpringForce)
 ODESpringForce:
   PUSH RSI
   FLD QWORD [RSP]
@@ -190,10 +194,11 @@ ODESpringForce:
 .done:
   POP RSI
   RET
+.end:
 
 ; ODECalcDrag stores d after each compound assignment. The square root
 ; feeds the first multiply directly. The caller skips zero-speed masses.
-GLOBAL ODEDragFactor
+GLOBAL ODEDragFactor:function (ODEDragFactor.end-ODEDragFactor)
 ODEDragFactor:
   PUSH R8
   PUSH RDI
@@ -221,6 +226,7 @@ ODEDragFactor:
   ADD RSP,32
   POP RAX
   RET
+.end:
 
 HOLYC_CPP ODEMPTaskHC,ODEMPTaskCpp,1
 HOLYC_CPP ODEMPWakeHC,ODEMPWakeCpp,1
@@ -233,7 +239,8 @@ HOLYC_CPP ODEOneStepHC,ODEOneStepCpp,1
 
 ; SysV arguments are n, destination, state, step and slope. The product
 ; stays on the x87 stack through the addition, even for an in-place step.
-GLOBAL ODEAddScaled, ODERK4Middle, ODERK4Finish
+GLOBAL ODEAddScaled,ODERK4Middle
+GLOBAL ODERK4Finish:function (ODERK4Finish.end-ODERK4Finish)
 %macro ODE_SCALE 2
 %1:
   TEST RDI,RDI
@@ -283,10 +290,14 @@ ODERK4Finish:
   ADD RSP,16
 .done:
   RET
+.end:
 
 HOLYC_CPP ODERK4OneStepHC,ODERK4OneStepCpp,1
 
-GLOBAL ODEStageTime, ODEKarp3, ODEKarp4, ODEKarp5, ODEKarp6, ODEKarpOut, ODEKarpErr
+GLOBAL ODEKarp3,ODEKarp4,ODEKarp6,ODEKarpErr
+GLOBAL ODEStageTime:function (ODEStageTime.end-ODEStageTime)
+GLOBAL ODEKarp5:function (ODEKarp5.end-ODEKarp5)
+GLOBAL ODEKarpOut:function (ODEKarp5.end-ODEKarpOut)
 ODEStageTime:
   PUSH RDI
   PUSH RSI
@@ -298,6 +309,7 @@ ODEStageTime:
   POP RAX
   ADD RSP,16
   RET
+.end:
 
 ; n, destination, state, h, slopes, coefficients. Each partial sum in
 ; ODECashKarp rounds to F64 except the last, which continues through
@@ -360,10 +372,12 @@ ODE_KARP ODEKarp3,2,1
 ODE_KARP ODEKarp4,3,1
 ODEKarpOut:
 ODE_KARP ODEKarp5,4,1
+.end:
 ODE_KARP ODEKarp6,5,1
 ODE_KARP ODEKarpErr,5,0
 
-GLOBAL ODEMaxError, ODEGrow
+GLOBAL ODEMaxError:function (ODEMaxError.end-ODEMaxError)
+GLOBAL ODEGrow:function (ODEGrow.end-ODEGrow)
 ODEMaxError:
   XOR EAX,EAX
   TEST RDI,RDI
@@ -390,6 +404,7 @@ ODEMaxError:
   POP RAX
 .done:
   RET
+.end:
 
 ODEGrow:
   PUSH RDI
@@ -402,12 +417,14 @@ ODEGrow:
   POP RAX
   ADD RSP,16
   RET
+.end:
 
 HOLYC_CPP ODECashKarpHC,ODECashKarp,1
 HOLYC_CPP ODERK5OneStepHC,ODERK5OneStepCpp,1
 
 ; ODEsUpdate rounds Abs(state)+Abs(DstateDt*h) before adding tolerance.
-GLOBAL ODEStateScale, ODEInterpolate
+GLOBAL ODEStateScale:function (ODEStateScale.end-ODEStateScale)
+GLOBAL ODEInterpolate:function (ODEInterpolate.end-ODEInterpolate)
 ODEStateScale:
   TEST RDI,RDI
   JLE .done
@@ -433,6 +450,7 @@ ODEStateScale:
   ADD RSP,24
 .done:
   RET
+.end:
 
 ; Keep the difference in ST0 until after multiplication by interpolation.
 ODEInterpolate:
@@ -455,6 +473,7 @@ ODEInterpolate:
   ADD RSP,16
 .done:
   RET
+.end:
 
 HOLYC_CPP ODEsUpdateHC,ODEsUpdateCpp,1
 %endif

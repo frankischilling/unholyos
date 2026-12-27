@@ -5,7 +5,8 @@ GLOBAL Mem32DevInsHC,Mem32DevInitHC,Mem32DevAllocHC,Mem32DevFreeHC
 GLOBAL Mem64DevAllocHC,Mem64DevFreeHC,UncachedAliasAllocHC,BIOSTotalMemHC,Scale2MemHC
 EXTERN Mem32DevIns,Mem32DevInit,Mem32DevAlloc,Mem32DevFree
 EXTERN Mem64DevAlloc,Mem64DevFree,UncachedAliasAlloc
-GLOBAL BIOSTotalMem,Scale2Mem
+GLOBAL BIOSTotalMem
+GLOBAL Scale2Mem:function (Scale2Mem.end-Scale2Mem)
 EXTERN MEM_E801,MEM_E820,SYS_DATA_BP,SYS_CODE_BP
 
 %define CMemE820_LEN 8
@@ -56,6 +57,7 @@ Scale2Mem:
 	PUSH	RDI
 	CALL	Scale2MemHC
 	RET
+.end:
 
 Scale2MemHC:
 	PUSH	RBP

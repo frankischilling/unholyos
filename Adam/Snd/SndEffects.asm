@@ -2,7 +2,7 @@ BITS 64
 SECTION .text
 
 ; (1-t)*ona1+t*ona2, truncated to an I64 like the HolyC assignment.
-GLOBAL SoundEffectSweepOna
+GLOBAL SoundEffectSweepOna:function (SoundEffectSweepOna.end-SoundEffectSweepOna)
 SoundEffectSweepOna:
   SUB RSP,32
   MOV [RSP],RDI
@@ -26,5 +26,6 @@ SoundEffectSweepOna:
   MOV RAX,[RSP]
   ADD RSP,32
   RET
+.end:
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

@@ -2,7 +2,8 @@ BITS 64
 SECTION .text
 GLOBAL PUT_HEX_U64,PUT_HEX_U32,PUT_HEX_U16,PUT_HEX_U8,PUT_CHARS,PUT_STR
 GLOBAL TO_UPPER,_STRICMP,_STRNCMP,_STRNICMP
-GLOBAL StrICmpCpp,StrNCmpCpp,StrNICmpCpp
+GLOBAL StrICmpCpp,StrNCmpCpp
+GLOBAL StrNICmpCpp:function (StrNICmpCpp.end-StrNICmpCpp)
 GLOBAL _STRCPY,_STRCMP,_STRMATCH,_STRIMATCH
 GLOBAL StrCpyCpp,StrCmpCpp,StrMatchCpp,StrIMatchCpp
 EXTERN PutHexHC,PutCharsHC,PutSHC
@@ -92,6 +93,7 @@ StrNICmpCpp:
 			CALL	_STRNICMP
 			POP	RBX
 			RET
+.end:
 
 ; Map SysV arguments to the reference HolyC stack entry point.
 StrMatchCpp:

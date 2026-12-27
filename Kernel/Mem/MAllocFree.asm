@@ -3,7 +3,8 @@
 SECTION .text
 BITS 64
 
-GLOBAL _MALLOC,_FREE,_MSIZE,_MSIZE2,_MHEAP_CTRL,HeapLogCall
+GLOBAL _MALLOC,_FREE,_MSIZE,_MSIZE2,_MHEAP_CTRL
+GLOBAL HeapLogCall:function (HeapLogCall.end-HeapLogCall)
 EXTERN SysBadMAllocHC,SysBadFreeHC,MemPagTaskAllocHC,MemPagTaskFreeHC
 EXTERN SysHlt,RaiseHolyC,SYS_SEMAS,ext,sys_heap_init_flag,sys_heap_init_val
 EXTERN CAllocOrThrowCpp,AMAllocOrThrowCpp,ACAllocOrThrowFromHolyC
@@ -345,5 +346,6 @@ HeapLogCall:
 	POP	RBX
 	POP	RBP
 	RET
+.end:
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

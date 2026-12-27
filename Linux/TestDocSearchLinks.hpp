@@ -215,7 +215,7 @@ Free(reg_target);
   // and require a separate check for any new address on the DVD.
   Check(links.addresses==std::set<std::string>{"AD:0x11000"},"Unexpected DVD address links");
   test.upload(fs::absolute("Linux/Fixtures/DocNativeLinks.HC"),true,true,true);
-  test.wait_text("Native link rows 1FF DONE",3000);
+  test.wait_text("Native link rows FFF DONE",3000);
   std::cout<<"Verified native bodies, ABI adapters, live HolyC definitions, macros and AD:0x11000\n";
 }
 

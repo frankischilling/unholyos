@@ -114,6 +114,8 @@ constexpr CTextProbe system_defines_probes[]{
      "Plain names 3F DONE\n"},
     {"doc-plain-expression", "/DocPlainExpressionProbe.HC", "", "Plain expression ", "DONE",
      "Plain expression 3FF DONE\n", doc_expression_exceptions},
+    {"doc-literal", "/DocLiteralProbe.HC", "", "Doc literal ", "DONE",
+     "Doc literal 3FFF DONE\n"},
     {"doc-init", "/DocInitProbe.HC", "", "Doc init ", "DONE",
      "Doc init 3FF 17 41 15 4 3FFF8000000 DONE\n"}};
 
@@ -1606,6 +1608,8 @@ constexpr CTextProbe doc_callbacks_probes[]{
      "DONE", "Doc column refresh 1FF DONE\n", {}, true},
     {"doc-tag-settings", "/DocTagSettingsProbe.HC", "", "Doc tag settings ",
      "DONE", "Doc tag settings FF DONE\n", {}, true},
+    {"doc-lock-owner", "/DocLockOwnerProbe.HC", "", "Doc lock owner ",
+     "DONE", "Doc lock owner FF DONE\n", {}, true},
     {"doc-refresh-wait", "/DocRefreshWaitProbe.HC", "", "Doc refresh wait ",
      "DONE", "Doc refresh wait FF DONE\n", {}, true},
     {"doc-ordinary-layout", "/DocOrdinaryLayoutProbe.HC", "", "Doc ordinary layout ",

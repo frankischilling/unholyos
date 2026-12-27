@@ -4,7 +4,8 @@ GLOBAL PortNopHC,EndianU16HC,EndianU32HC,EndianI64HC,BCntHC
 EXTERN PortNopCpp,EndianU16Cpp,EndianU32Cpp,EndianI64Cpp,BCntCpp
 GLOBAL SysTimerReadHC,HPETHC,TimeCalHC,tSHC,BlinkHC,BusyHC,SleepHC
 EXTERN SysTimerRead,HPET,TimeCal,tSCpp,BlinkCpp,BusyCpp,SleepCpp
-GLOBAL SleepUntilHC,SleepUntilCpp
+GLOBAL SleepUntilHC
+GLOBAL SleepUntilCpp:function (SleepUntilCpp.end-SleepUntilCpp)
 GLOBAL IntCore0TimerHndlrHC
 EXTERN IntCore0TimerHndlr
 GLOBAL Ona2FreqHC,Freq2OnaHC,SndHC,ScrnCastHC,SndRstHC,BeepHC
@@ -14,7 +15,7 @@ EXTERN MuteCpp,IsMuteCpp,SilentCpp,IsSilentCpp,SysDbgCpp,IsSysDbgCpp
 GLOBAL RawHC,IsRawHC,SingleUserHC,IsSingleUserHC,DbgModeHC,IsDbgModeHC
 EXTERN RawCpp,IsRawCpp,SingleUserCpp,IsSingleUserCpp,DbgModeCpp,IsDbgModeCpp
 GLOBAL ProgressBarsRstHC
-GLOBAL Freq2OnaTrunc
+GLOBAL Freq2OnaTrunc:function (Freq2OnaTrunc.end-Freq2OnaTrunc)
 EXTERN _YIELD,_CALLEXTSTR,_MEMSET_I64,SYS_PROGRESSES
 
 SECTION .text
@@ -42,12 +43,14 @@ Freq2OnaTrunc:
 	FISTTP	QWORD [RSP]
 	POP	RAX
 	RET
+.end:
 
 ; SysV adapter for the sleep used by the window manager and music task.
 SleepUntilCpp:
 	PUSH	RDI
 	CALL	SleepUntilHC
 	RET
+.end:
 
 ; Kernel/KMisc.HC::SleepUntil keeps a frame while the task is asleep.
 SleepUntilHC:

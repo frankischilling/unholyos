@@ -1,4 +1,5 @@
-GLOBAL SYS_SERIAL_INIT,SYS_SERIAL_PUTS
+GLOBAL SYS_SERIAL_INIT:function (SYS_SERIAL_INIT.end-SYS_SERIAL_INIT)
+GLOBAL SYS_SERIAL_PUTS:function (SYS_SERIAL_PUTS.end-SYS_SERIAL_PUTS)
 
 SECTION .boot32 progbits alloc exec nowrite align=16
 BITS 32
@@ -20,6 +21,7 @@ SYS_SERIAL_INIT:
 	MOV	AL,3			; 8 data bits, no parity, one stop bit.
 	OUT	DX,AL
 	RET
+.end:
 
 SYS_SERIAL_PUTS:
 	MOV	DX,0x3FD
@@ -39,5 +41,6 @@ SYS_SERIAL_PUTS:
 	JMP	SYS_SERIAL_PUTS
 .done:
 	RET
+.end:
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

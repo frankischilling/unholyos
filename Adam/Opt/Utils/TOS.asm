@@ -1,7 +1,8 @@
 %include "Kernel/KernelA.inc"
 
 SECTION .text
-GLOBAL TOSStaffInsHC,TOSStdInsHC,TOSOnce
+GLOBAL TOSStaffInsHC,TOSStdInsHC
+GLOBAL TOSOnce:function (TOSOnce.end-TOSOnce)
 EXTERN TOSStaffInsCpp,TOSStdInsCpp,OnceHC
 
 HOLYC_CPP TOSStaffInsHC,TOSStaffInsCpp,0
@@ -23,5 +24,6 @@ TOSOnce:
 		CALL	OnceHC
 		ADD	RSP,16
 		RET
+.end:
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

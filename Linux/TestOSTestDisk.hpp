@@ -8,6 +8,11 @@ static void VerifyOSTestDisk(CCharacterGraphicsTest &test)
   test.cmd(R"hc("Suite disk %d %d %d\n",mp_cnt,!!DrvIsWritable(':'),!!FileFind(load_bin);)hc");
   test.wait_text("Suite disk 4 1 0");
   test.cmd(R"(RegWrite("TempleOS/XCaliber","I64 best_score=0;\nI64 msg_flags=3;\n");)");
+  // Report LoadTest's output in the calling task. Typing another command
+  // after the last stage can race the terminal's return to the prompt.
+  test.enter_setup("U0 TSFinish(I64 n){I64 size;");
+  test.enter_setup("U8 *p=FileRead(load_bin,&size);");
+  test.enter_setup(R"("LOADBIN %X %X %X\n",p,size,Fs;"TS calls %d DONE\n",n;})");
   test.enter_setup("I64 tsc=0,tslog[172];");
   test.enter_setup(R"(U8 *tskey="TempleOS/OSTestSuite";)");
   test.enter_setup(R"(RegWrite(tskey,"if(tsc<172)tslog[tsc++]=ts_i;\n");)");
@@ -16,7 +21,7 @@ static void VerifyOSTestDisk(CCharacterGraphicsTest &test)
   const auto [count,entries,owner]=test.addresses("TSLOG ",{8,8*(stages+1),sizeof(CTask)});
   Check(ReadPhysical<1>(test.vm,owner)[0]==owner,"Missing OSTestSuite owner");
   test.vm.ResetDeadline(1200s);
-  test.enter_setup(R"(ExeFile("::/Misc/OSTestSuite.HC");"TS calls %d DONE\n",ts_i;)");
+  test.enter_setup(R"(ExeFile("::/Misc/OSTestSuite.HC");TSFinish(ts_i);)");
   uint64_t seen=0;
   auto changed=Clock::now();
   while (Clock::now()-changed<120s) {
@@ -45,7 +50,7 @@ static void VerifyOSTestDisk(CCharacterGraphicsTest &test)
         Check(error!=log.npos && log.find("Except:Compiler:",error+1)==log.npos,
               "Unexpected number of compiler exceptions during OSTestSuite");
         test.snapshot("ostest-disk-completed");
-        VerifyLoadTestModule(test);
+        CheckLoadTestModule(test,owner);
         std::cout<<"Original OSTestSuite returned after all 171 registry entries\n";
         return;
       }

@@ -1,11 +1,9 @@
 #pragma once
 
-static void VerifyLoadTestModule(CCharacterGraphicsTest &test)
+static void CheckLoadTestModule(CCharacterGraphicsTest &test,uint64_t owner=0)
 {
-  test.cmd("I64 load_size;U8 *load_data=FileRead(load_bin,&load_size);");
-  test.cmd(R"("LOADBIN %X %X %X\n",load_data,load_size,Fs;)");
   const auto [address,size,task]=test.addresses("LOADBIN ",{1,1,1});
-  Check(task && size>sizeof(CBinFile) && test.in_memory(address,size),
+  Check(task && (!owner || task==owner) && size>sizeof(CBinFile) && test.in_memory(address,size),
         "LoadTest did not produce a compiler module");
   const auto bin=CaptureCompilerMemory(test.vm,test.dir/"Compiler.BIN",address,size);
   const auto patch=ReadLE(bin,offsetof(CBinFile,patch_table_offset),8);
@@ -13,6 +11,13 @@ static void VerifyLoadTestModule(CCharacterGraphicsTest &test)
         ReadLE(bin,offsetof(CBinFile,file_size),8)==size &&
         patch>=sizeof(CBinFile) && patch<size,"Invalid LoadTest compiler module");
   std::cout<<"LoadTest wrote "<<size<<" compiler bytes\n";
+}
+
+static void VerifyLoadTestModule(CCharacterGraphicsTest &test)
+{
+  test.cmd("I64 load_size;U8 *load_data=FileRead(load_bin,&load_size);");
+  test.cmd(R"("LOADBIN %X %X %X\n",load_data,load_size,Fs;)");
+  CheckLoadTestModule(test);
 }
 
 static void VerifyMulticoreLoad(CCharacterGraphicsTest &test)

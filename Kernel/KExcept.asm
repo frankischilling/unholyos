@@ -1,7 +1,8 @@
 %include "Kernel/KernelA.inc"
 HC_KERNEL_FRAMES EXTERN
 
-GLOBAL SysTryHC,ThrowHC,TestExcept,RaiseHolyC
+GLOBAL SysTryHC,ThrowHC,RaiseHolyC
+GLOBAL TestExcept:function (TestExcept.end-TestExcept)
 GLOBAL _TEST_EXCEPT,_TAKE_EXCEPT,_SAVE_EXCEPT_REGS
 GLOBAL PutExceptHC,SysUntryHC,BreakHC,BreakLockHC,BreakUnlockHC
 EXTERN PutExceptCpp,BreakCpp,BreakLockCpp,BreakUnlockCpp
@@ -148,12 +149,15 @@ TestExcept:
 	POP	RBX
 	POP	RBP
 	RET
+.end:
 
+STATIC TakeExcept:function (TakeExcept.end-TakeExcept)
 TakeExcept:
 	; The compiler's untry label frees the accepted frame on the saved stack.
 	MOV	RAX,[RAX+CTask_LAST_EXCEPT]
 	MOV	RSP,[RAX+CExcept_RSP]
 	JMP	QWORD [RAX+CExcept_HNDLR_UNTRY]
+.end:
 
 HOLYC_CPP BreakHC,BreakCpp,0
 HOLYC_CPP BreakLockHC,BreakLockCpp,1,1

@@ -1,8 +1,11 @@
-GLOBAL Pow10Bits
-GLOBAL F64MulBits,F64DivBits,F64AddBits,F64Log10Bits,F64Log2Bits,F64ToI64,F64FromI64
+GLOBAL Pow10Bits:function (Pow10Bits.end-Pow10Bits)
+GLOBAL F64MulBits,F64DivBits,F64AddBits,F64ToI64,F64FromI64
+GLOBAL F64Log10Bits:function (F64Log10Bits.end-F64Log10Bits)
+GLOBAL F64Log2Bits:function (F64Log2Bits.end-F64Log2Bits)
 GLOBAL I64MulF64Bits,F64SqrtBits,F64SinBits,F64CosBits
 GLOBAL F64PowerBits,SYS_POW
-GLOBAL F64ArgBits,ArgHC,_ARG
+GLOBAL ArgHC,_ARG
+GLOBAL F64ArgBits:function (F64ArgBits.end-F64ArgBits)
 GLOBAL F64CompareBits,F64SubBits,F64RemBits,F64NegBits,F64AbsBits
 GLOBAL _SQR,_SIGN,_ROUND,_TRUNC,_FLOOR,_CEIL,_POW,_POW10,_EXP,_LOG10,_LOG2,_LN
 GLOBAL _FLDCW,_FSTCW,_FSTSW,_FCLEX
@@ -409,6 +412,7 @@ Pow10Bits:
 	MOV	RAX,[RSP+8]
 	ADD	RSP,24
 	RET
+.end:
 
 %macro F64_BINOP 2
 %1:
@@ -499,6 +503,7 @@ F64ArgBits:
 	POP	RAX
 	ADD	RSP,8
 	RET
+.end:
 
 F64Log10Bits:
 	PUSH	RDI
@@ -508,6 +513,7 @@ F64Log10Bits:
 	FSTP	QWORD [RSP]
 	POP	RAX
 	RET
+.end:
 
 F64Log2Bits:
 	PUSH	RDI
@@ -517,6 +523,7 @@ F64Log2Bits:
 	FSTP	QWORD [RSP]
 	POP	RAX
 	RET
+.end:
 
 F64ToI64:
 	PUSH	RDI

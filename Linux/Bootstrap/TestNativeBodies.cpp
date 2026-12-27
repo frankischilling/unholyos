@@ -81,6 +81,36 @@ static auto ExpectedAssembly(bool kernel)
       expected.emplace(name,path);
   };
   if (kernel) {
+    group("Kernel/KStart16.asm",{"CORE0_EFI_INIT"});
+    group("Kernel/Mem/PageTables.asm",{"SYS_NO_BOOT_MEMORY"});
+    group("Kernel/SerialDev/SerialBoot.asm",{"SYS_SERIAL_INIT","SYS_SERIAL_PUTS"});
+    group("Kernel/KStart64.asm",{"KMain"});
+    group("Kernel/KUtils.asm",{"memcpy","memset","CPUId"});
+    group("Kernel/KHashA.asm",{"HashStrCpp","HashFindCpp","HashFindPrehashedCpp",
+        "HashSingleTableFindCpp","HashAddCpp","HashRemDelCpp"});
+    group("Kernel/KMathA.asm",{"Pow10Bits","F64ArgBits","F64Log10Bits","F64Log2Bits"});
+    group("Kernel/StrA.asm",{"StrNICmpCpp"});
+    group("Kernel/Compress.asm",{"ArcEntryGetCpp"});
+    group("Kernel/KInts.asm",{"IntSpurious"});
+    group("Kernel/KMisc.asm",{"Freq2OnaTrunc","SleepUntilCpp"});
+    group("Kernel/KDbg.asm",{"DbgCpp","PanicCpp"});
+    group("Kernel/KExcept.asm",{"TestExcept","TakeExcept"});
+    group("Kernel/Sched.asm",{"TASK_CONTEXT_RESTORE","END_RSI_TASK","TaskExit",
+        "RESTORE_SETH_TASK_IF_READY","HANDLE_SYSF_KEY_EVENT","BREAK_FOCUS_USER",
+        "END_FOCUS_USER","RESTORE_FS_TASK"});
+    group("Kernel/KTask.asm",{"Exit"});
+    group("Kernel/MultiProc.asm",{"COREAP_START"});
+    group("Kernel/PCIBIOS.asm",{"FarCall32"});
+    group("Kernel/Mem/MAllocFree.asm",{"HeapLogCall"});
+    group("Kernel/Mem/MemPhysical.asm",{"Scale2Mem"});
+    group("Kernel/SerialDev/Mouse.asm",{"MsScalePos","MsUnscalePos","MsSnapPos","MsHardScale",
+        "MsHardUnscale","MsHardEdge","MsHardSpeed"});
+    group("Adam/ASnd.asm",{"SndPhaseAddOne","SndFullPhase","SndOneMinusPhase","SndMulDiv"});
+    group("Adam/Snd/SndMusic.asm",{"MusicAdvanceBeat","MusicNoteTicks","MusicNoteEnd",
+        "MusicAddCorrection"});
+    group("Adam/Snd/SndEffects.asm",{"SoundEffectSweepOna"});
+    group("Adam/Gr/ScrnCast.asm",{"ScrnCastCDateDelta"});
+    group("Adam/Gr/GrSpritePlot.asm",{"SpriteAngleBlend"});
     group("Adam/Gr/GrAsm.asm",{"GrBlot3Outside","GrUpdateLine64","GrUpdateLine64FlushCache",
         "GrUpdateVGAWords","GrUpdateVGAFlushPlane","DCBlotColor4","IsPixCovered0Cpp",
         "_GR_ROP_EQU_U8_NO_CLIPPING","GrUpdateTextBGRow","GrUpdateTextFGRow",
@@ -100,6 +130,17 @@ static auto ExpectedAssembly(bool kernel)
       for (int i=0;i<=12;i++)
         expected.emplace(prefix+std::to_string(i),"Kernel/KernelA.inc");
   } else {
+    group("Compiler/CMisc.asm",{"LastFunCpp"});
+    group("HomeSys.asm",{"HomeOnceJobHC"});
+    group("Adam/Opt/Boot/BootRAM.asm",{"_HI_CALL","_HI_MEMCPY","HiCallCpp","HiMemCpyCpp"});
+    group("Compiler/OptPass012.asm",{"OptSignedDivide"});
+    group("Adam/Opt/Utils/TOS.asm",{"TOSOnce"});
+    group("Adam/AMathODE.asm",{"ODEPower","ODEMassFind","ODESpringFind","ODESpringForce",
+        "ODEDragFactor","ODERK4Finish","ODEStageTime","ODEKarpOut","ODEMaxError","ODEGrow",
+        "ODEStateScale","ODEInterpolate"});
+    group("Adam/Snd/SndMath.asm",{"SndWaveASin","SndWaveDescendingPhase","SndWavePhaseStep",
+        "SndWaveTrianglePhase","SndWaveNoiseY","SndWaveSineY","SndWaveMixFrames",
+        "SndWaveNoiseI64"});
     group("Adam/Gr/SpriteMain.asm",{"SpriteGrPrint","SpriteGrPrint3","SpriteGrLine3"});
     group("Adam/Gr/SpriteMesh.asm",{"MeshJobDone","MeshJobsPending","MeshGrPrint"});
     group("Adam/ABlkDev/FileMgr.asm",{"FMFilesFind","FMFlushMsgs"});
@@ -140,8 +181,8 @@ static void CheckBodies(const Sources &sources,const CNativeSourceRows &map,
           found.offset==length-1 && found.rows==rows,"Wrong relocated function");
     lines+=CheckRows(sources,*rows,length,rows->size,found.name);
     callback|=std::string_view(found.name)=="CallHolyC1";
-    // Text sections contain constants as well as code. Check both ends of
-    // each assembly body and the space occupied by the two scale factors.
+    // Check both ends of each assembly body. Text sections also contain
+    // constants and the message printed if the boot tables do not fit.
     const auto entry=expected.find(found.name);
     if (entry!=expected.end()) {
       const auto &[name,path]=*entry;
@@ -153,6 +194,9 @@ static void CheckBodies(const Sources &sources,const CNativeSourceRows &map,
             "Wrong source range for "+name);
       if (name=="DCMat4x4Norm" || name=="GrScaleFixed")
         Check(i+1<footer->count && body.limit+8==dir[i+1].start,"Expected a double after "+name);
+      if (name=="SpriteAngleBlend" || name=="SYS_NO_BOOT_MEMORY")
+        Check(!NativeSourceBodyFind(map,address,load+body.limit,found),
+              "Expected data after "+name);
       if (name=="GrUpdateTextBGRow")
         Check(i+1<footer->count && body.limit==dir[i+1].start,
               "The background row ends before its strided scanline loop");
@@ -201,6 +245,12 @@ static void CheckMap(const Sources &sources,const Bytes &symbols,const char *pat
     const uint32_t start=ReadLE(bytes,pos+8,4);
     const uint32_t limit=ReadLE(bytes,pos+classic-4,4);
     Check(start<limit,"Bad public function extent");
+    // The return PCs in KExcept point at the final five-byte jump.
+    // A public .return label inside the adapter must not end the range.
+    if (link.starts_with("$LK,\"Spawn\",") || link.starts_with("$LK,\"SpawnQue\","))
+      Check(limit-start==20,"Truncated Spawn or SpawnQue adapter");
+    if (link.starts_with("$LK,\"JobQue\","))
+      Check(limit-start==24,"Truncated JobQue adapter");
     exports.push_back(start);
     // DolDoc attachments can start at any byte. Use aligned storage as
     // MapFileLoad does when it reads each attachment into its own block.

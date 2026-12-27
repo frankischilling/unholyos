@@ -4,7 +4,10 @@
 BITS 64
 SECTION .text
 
-GLOBAL SndPhaseAddOne,SndFullPhase,SndOneMinusPhase,SndMulDiv
+GLOBAL SndPhaseAddOne:function (SndPhaseAddOne.end-SndPhaseAddOne)
+GLOBAL SndFullPhase:function (SndFullPhase.end-SndFullPhase)
+GLOBAL SndOneMinusPhase:function (SndOneMinusPhase.end-SndOneMinusPhase)
+GLOBAL SndMulDiv:function (SndMulDiv.end-SndMulDiv)
 
 SndPhaseAddOne:
   PUSH RDI
@@ -17,6 +20,7 @@ SndPhaseAddOne:
   ADD RSP,8
   POP RAX
   RET
+.end:
 
 SndFullPhase:
   PUSH RDI
@@ -31,6 +35,7 @@ SndFullPhase:
   ADD RSP,24
   POP RAX
   RET
+.end:
 
 SndOneMinusPhase:
   PUSH RDI
@@ -43,6 +48,7 @@ SndOneMinusPhase:
   ADD RSP,8
   POP RAX
   RET
+.end:
 
 ; Tri, FullTri and MusicSetNoteLen keep the product on the x87 stack.
 SndMulDiv:
@@ -56,5 +62,6 @@ SndMulDiv:
   ADD RSP,16
   POP RAX
   RET
+.end:
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

@@ -2,11 +2,15 @@ BITS 64
 %include "Kernel/KernelA.inc"
 SECTION .text
 
-GLOBAL SndWaveASin,SndWaveDescendingPhase
-GLOBAL SndWavePhaseStep,SndWaveTrianglePhase,SndWaveNoiseY
-GLOBAL SndWaveMixFrames
+GLOBAL SndWaveASin:function (SndWaveASin.end-SndWaveASin)
+GLOBAL SndWaveDescendingPhase:function (SndWaveDescendingPhase.end-SndWaveDescendingPhase)
+GLOBAL SndWavePhaseStep:function (SndWavePhaseStep.end-SndWavePhaseStep)
+GLOBAL SndWaveTrianglePhase:function (SndWaveTrianglePhase.end-SndWaveTrianglePhase)
+GLOBAL SndWaveNoiseY:function (SndWaveNoiseY.end-SndWaveNoiseY)
+GLOBAL SndWaveMixFrames:function (SndWaveMixFrames.end-SndWaveMixFrames)
 EXTERN SndWaveNoise,SndWaveTurn
-GLOBAL SndWaveNoiseI64,SndWaveSineY
+GLOBAL SndWaveNoiseI64:function (SndWaveNoiseI64.end-SndWaveNoiseI64)
+GLOBAL SndWaveSineY:function (SndWaveSineY.end-SndWaveSineY)
 GLOBAL SinPhaseContHC
 EXTERN SinPhaseContCpp
 
@@ -25,6 +29,7 @@ SndWaveASin:
   PUSH RDI
   CALL SndWaveASinHC
   RET
+.end:
 
 ; SinPhaseCont subtracts ASin's binary64 result from the x87 value of pi.
 SndWaveDescendingPhase:
@@ -34,6 +39,7 @@ SndWaveDescendingPhase:
   FSTP QWORD [RSP]
   POP RAX
   RET
+.end:
 
 SndWavePhaseStep:
   ; Adam/Snd/SndMath.HC keeps the divide on the x87 stack through the multiply.
@@ -47,6 +53,7 @@ SndWavePhaseStep:
   POP RAX
   ADD RSP,8
   RET
+.end:
 
 SndWaveTrianglePhase:
   PUSH RDI
@@ -56,6 +63,7 @@ SndWaveTrianglePhase:
   FSTP QWORD [RSP]
   POP RAX
   RET
+.end:
 
 ; Keep a*RandI16/U16_MAX on the x87 stack until next_y is stored.
 SndWaveNoiseY:
@@ -68,6 +76,7 @@ SndWaveNoiseY:
   POP RAX
   ADD RSP,8
   RET
+.end:
 
 ; The next buffer starts from amp*Sin(phase), rounded only after FMUL.
 SndWaveSineY:
@@ -80,6 +89,7 @@ SndWaveSineY:
   POP RAX
   ADD RSP,8
   RET
+.end:
 
 ; SndWaveAddBuf's inner loop. RDI=swc, RSI=buf, RDX=slots left, RCX=waveform.
 ; Keep the HolyC stores to phase, j and k between x87 expressions.
@@ -234,6 +244,7 @@ SndWaveMixFrames:
   MOV RAX,R8
   ADD RSP,40
   RET
+.end:
 
 ; Use the phase within the current half-cycle for the next noise weight.
 SndWaveNoiseI64:
@@ -263,6 +274,7 @@ SndWaveNoiseI64:
   POP RAX
   ADD RSP,16
   RET
+.end:
 
 SECTION .rodata
 ALIGN 8

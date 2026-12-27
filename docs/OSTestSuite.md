@@ -175,14 +175,17 @@ call to `TS` increments `ts_i` and executes the registry branch
 `TempleOS/OSTestSuite`. The test uses that branch to record the counter
 in the guest. This catches fast reports that can finish between two
 host reads and avoids losing a stage when a game resets the progress bars.
-The driver sends no input while the suite runs.
+The driver defines `TSFinish` before the run and calls it in the same
+command as `ExeFile`. The guest can report the final counter and the
+module written by LoadTest even if a key typed during the return to the
+prompt would be lost. The driver sends no input while the suite runs.
 
 After the elapsed-time report and return to the caller, the test checks
 all 171 counters in order. It saves them as little-endian 64-bit integers
 from 1 through 171 in `build/ostest-disk/stages.bin`. The displayed stage
 numbers start at zero. The compiler directory starts without a module.
-The driver reads back the one produced by LoadTest and checks its header,
-file size and patch table offset.
+The driver verifies the identity of the calling task, then checks the
+module's header, file size and patch table offset.
 
 The test rejects missing attachments, `OutMem` and a change in the number
 of compiler exceptions. The original GlblVars demo raises one on both

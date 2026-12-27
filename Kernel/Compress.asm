@@ -5,7 +5,8 @@ HC_KERNEL_FRAMES EXTERN
 GLOBAL ArcDetermineCompressionTypeHC
 EXTERN ArcDetermineCompressionTypeCpp
 
-GLOBAL _ARC_ENTRY_GET,ArcEntryGetCpp
+GLOBAL _ARC_ENTRY_GET
+GLOBAL ArcEntryGetCpp:function (ArcEntryGetCpp.end-ArcEntryGetCpp)
 
 %define ARC_BITS_MAX 12
 %define CArcEntry_NEXT 0
@@ -78,5 +79,6 @@ ArcEntryGetCpp:
 .25:	MOV	[RSI+CArcCtrl_FREE_IDX],RDX
 .30:	POP	RBX
 	RET
+.end:
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

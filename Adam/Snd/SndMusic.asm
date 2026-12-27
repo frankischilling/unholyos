@@ -17,7 +17,7 @@ tMCpp:
   RET
 
 ; Beat stores the accumulated value after the subtraction and multiply.
-GLOBAL MusicAdvanceBeat
+GLOBAL MusicAdvanceBeat:function (MusicAdvanceBeat.end-MusicAdvanceBeat)
 MusicAdvanceBeat:
   PUSH RDI
   PUSH RSI
@@ -31,9 +31,10 @@ MusicAdvanceBeat:
   ADD RSP,24
   POP RAX
   RET
+.end:
 
 ; Play stores the tempo numerator, duration, and both note intervals.
-GLOBAL MusicNoteTicks
+GLOBAL MusicNoteTicks:function (MusicNoteTicks.end-MusicNoteTicks)
 MusicNoteTicks:
   PUSH RDI
   PUSH RSI
@@ -54,8 +55,10 @@ MusicNoteTicks:
   FSTP QWORD [R8+8]
   ADD RSP,32
   RET
+.end:
 
-GLOBAL MusicNoteEnd,MusicAddCorrection
+GLOBAL MusicNoteEnd:function (MusicNoteEnd.end-MusicNoteEnd)
+GLOBAL MusicAddCorrection:function (MusicAddCorrection.end-MusicAddCorrection)
 
 MusicNoteEnd:
   PUSH RDI
@@ -66,6 +69,7 @@ MusicNoteEnd:
   ADD RSP,8
   POP RAX
   RET
+.end:
 
 MusicAddCorrection:
   PUSH RDI
@@ -80,5 +84,6 @@ MusicAddCorrection:
   ADD RSP,16
   POP RAX
   RET
+.end:
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits
