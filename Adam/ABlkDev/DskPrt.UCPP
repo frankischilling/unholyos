@@ -40,7 +40,7 @@ extern "C" int64_t DskPrtCpp(uint8_t drv_let,int64_t argc,const uint64_t *argv)
        "make your hard drive impossible\n"
        "to repartition with other operating\n"
        "until you set block zero to zero\n"
-       "with $LK,\"BootMHDZero\",\"MN:BootMHDZero\"$()\n\n\n"
+       "with $LK,\"BootMHDZero\",A=\"MN:BootMHDZero\"$()\n\n\n"
        "Continue");
   if (!argc && !YorNCpp())
     return 0;

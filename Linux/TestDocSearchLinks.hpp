@@ -5,11 +5,15 @@
 
 struct CDocMediaLinks
 {
-  std::set<std::string> searches,topics,bible,addresses;
+  std::set<std::string> searches,topics,bible,addresses,manuals;
   std::map<std::pair<std::string,std::string>,std::string> files;
 
   void Add(const std::string &source,const std::string &target)
   {
+    if (target.starts_with("MN:")) {
+      manuals.insert(target);
+      return;
+    }
     if (target.starts_with("AD:")) {
       addresses.insert(target);
       return;
@@ -54,10 +58,21 @@ static CDocMediaLinks DocSearchLinks(const RedSeaMedia::CFiles &files)
   for (const auto &[path,packed]:files) {
     const auto name=RedSeaMedia::SourceName(path);
     if (!name.ends_with(".DD") && !name.ends_with(".HC") && !name.ends_with(".HH") &&
-        !name.ends_with(".IN") && !name.ends_with(".PRJ"))
+        !name.ends_with(".IN") && !name.ends_with(".PRJ") && !name.ends_with(".UCPP") &&
+        !name.ends_with(".UHPP") && !name.ends_with(".asm") && !name.ends_with(".inc"))
       continue;
     const auto data=RedSeaMedia::Expand(path,packed);
     const std::string text(data.begin(),std::find(data.begin(),data.end(),0));
+    // A program can print a link with the quotes escaped inside a
+    // literal. Leave computed names and format fields to the program.
+    for (size_t pos=0;(pos=text.find("A=\\\"",pos))!=text.npos;) {
+      pos+=4;
+      if (pos+3>text.size() || text[pos+2]!=':')
+        continue;
+      const auto end=text.find_first_of("%\\\"\r\n$",pos);
+      if (end!=text.npos && text.compare(end,2,"\\\"")==0)
+        links.Add(path,text.substr(pos,end-pos));
+    }
     if (text.find("$LK")!=text.npos)
       for (std::sregex_iterator it(text.begin(),text.end(),tag),end;it!=end;++it)
         links.Add(path,(*it)[1].str());
@@ -66,7 +81,8 @@ static CDocMediaLinks DocSearchLinks(const RedSeaMedia::CFiles &files)
       const auto target=std::string_view(text).substr(pos);
       if (target.size()<3 || target[2]!=':' ||
           (target[0]!='F' && target[0]!='P' && !target.starts_with("HI:") &&
-           !target.starts_with("BF:") && !target.starts_with("AD:")))
+           !target.starts_with("BF:") && !target.starts_with("AD:") &&
+           !target.starts_with("MN:")))
         continue;
       std::string link;
       for (;pos<text.size() && text[pos]!='"';pos++) {
@@ -162,6 +178,41 @@ U0 BibleTarget(U8 *link,I64 book,U8 *verse,I64 row,I64 col)
   std::cout<<"DocFind matched "<<links.bible.size()<<" Bible lines and columns\n";
 }
 
+static void VerifyManualLinks(CCharacterGraphicsTest &test,const CDocMediaLinks &links)
+{
+  Check(links.manuals.size()>=690 && links.manuals.contains("MN:BootMHDZero") &&
+        links.files.contains({"FI:::/Doc/SpriteSideBar.DD.Z",""}) &&
+        links.files.contains({"FI:::/Adam/God/HSNotes.DD",""}) &&
+        links.searches.contains("FF:::/Adam/DolDoc/DocInit.HC,ST_DOC_FLAGS") &&
+        links.searches.contains("FF:::/PersonalMenu.DD.Z,X-Caliber"),
+        "Missing program link targets");
+  const auto file=test.dir/"DocManuals.HC";
+  std::ofstream out(file);
+  out<<R"(I64 media_manuals=0;
+U0 ManualAt(U8 *link)
+{
+  U8 *file=NULL;
+  I64 row=0;
+  if (EdLinkCvt(link,&file,,&row,EDF_BAIL)==LK_FILE_LINE && row>0 &&
+      file && FileFind(file,,FUF_JUST_FILES|FUF_Z_OR_NOT_Z|FUF_SCAN_PARENTS))
+    media_manuals++;
+  else
+    "Missing %s at %s,%d\n",link,file,row;
+  Free(file);
+}
+)";
+  for (const auto &manual:links.manuals)
+    out<<"ManualAt("<<std::quoted(manual)<<");\n";
+  out<<R"("Media manuals %d DONE\n",media_manuals;
+)";
+  out.close();
+  Check(bool(out),"Could not write the manual link probe");
+  test.vm.ResetDeadline(180s);
+  test.upload(file,true,true,true);
+  test.wait_text("Media manuals "+std::to_string(links.manuals.size())+" DONE",6000);
+  std::cout<<"EdLinkCvt found "<<links.manuals.size()<<" DVD manual destinations\n";
+}
+
 static void VerifyFileLinks(CCharacterGraphicsTest &test,const CDocMediaLinks &links)
 {
   const auto file=test.dir/"DocFiles.HC";
@@ -215,8 +266,8 @@ Free(reg_target);
   // and require a separate check for any new address on the DVD.
   Check(links.addresses==std::set<std::string>{"AD:0x11000"},"Unexpected DVD address links");
   test.upload(fs::absolute("Linux/Fixtures/DocNativeLinks.HC"),true,true,true);
-  test.wait_text("Native link rows FFF DONE",3000);
-  std::cout<<"Verified native bodies, ABI adapters, live HolyC definitions, macros and AD:0x11000\n";
+  test.wait_text("Native link rows 3FFF DONE",3000);
+  std::cout<<"Verified native bodies, ABI adapters, live HolyC definitions, macros, AD:0x11000, DskPrt and TextDemo\n";
 }
 
 static void VerifyRegistryLinks(CCharacterGraphicsTest &test)
@@ -275,6 +326,7 @@ U0 CheckDocSearchLinks(){
   test.wait_text(result,3000);
   std::cout<<"Ed found "<<links.size()<<" distinct DVD search and anchor targets\n";
   std::cout<<"EdLinkCvt matched "<<assembly.sites.size()<<" assembly files and lines\n";
+  VerifyManualLinks(test,media_links);
   VerifyFileLinks(test,media_links);
   VerifyHelpTopics(test,media_links);
   VerifyBibleLinks(test,media_links);
