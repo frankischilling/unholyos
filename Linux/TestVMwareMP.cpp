@@ -36,11 +36,12 @@ public:
       throw std::runtime_error("Expected a flat Workstation RAM file");
   }
 
-  void BootSizes()
+  void BootSizes(bool mount)
   {
     if (size!=0x20000000 && size!=0x40000000)
       throw std::runtime_error("Use the 512 or 1024 MiB boot fixture");
-    CheckBootSizes(Export("blkdev"),size==0x40000000,[&](uint64_t a) {return Word(a);});
+    CheckBootSizes(Export("blkdev"),size==0x40000000,[&](uint64_t a) {return Word(a);},mount);
+    if (mount) std::cout<<"M reads T:/Probe.ISO.C through the DVD controller\n";
     std::cout<<(size>>20)<<" MiB, DVD ports, RAM disks and cache match\n";
   }
 
@@ -219,17 +220,18 @@ public:
 int main(int argc,char **argv)
 try {
   const bool boot=argc>1 && std::string_view(argv[1])=="--boot-sizes";
+  const bool mount=argc>1 && std::string_view(argv[1])=="--boot-mount";
   const bool text=argc>1 && std::string_view(argv[1])=="--boot-text";
   const bool devices=argc>1 && std::string_view(argv[1])=="--boot-devices";
-  if (boot || text || devices) {argc--; argv++;}
+  if (boot || mount || text || devices) {argc--; argv++;}
   if (argc<3)
-    throw std::runtime_error("Usage: TestVMwareMP [--boot-devices|--boot-sizes|--boot-text] cpu-count memory.vmem [...]");
+    throw std::runtime_error("Usage: TestVMwareMP [--boot-devices|--boot-sizes|--boot-mount|--boot-text] cpu-count memory.vmem [...]");
   const auto count=VMwareCPUCount(argv[1]);
   for (int i=2;i<argc;i++) {
     std::cout<<argv[i]<<'\n';
     CMemory memory(argv[i]);
     memory.Check(count,devices);
-    if (boot) memory.BootSizes();
+    if (boot || mount) memory.BootSizes(mount);
     if (devices) memory.BootDevices();
     if (text) memory.BootText();
   }

@@ -47,6 +47,7 @@ struct CKCfgLookup
   size_t (*compile)(const CKCfgLookup &,const char *&,char *,size_t,uint32_t)=nullptr;
   const uint8_t *kernel=nullptr;
   uint32_t names_addr=0;
+  size_t (*mount)(const CKCfgLookup &,const char *,char *,size_t,uint32_t)=nullptr;
 };
 
 struct CKCfgMember
@@ -899,6 +900,7 @@ bool KCfgImage(const CKCfg &c,const char *mount,CKCfgBootT<Limit,Slots,Bytes> &b
     return false;
   while (i<sizeof(b.home_dir)) b.home_dir[i++]=0;
   CKCfgInput in{mount,lookup};
+  const size_t cache_end=used;
   bool have_boot=b.mount_ide_auto &&
       ((b.first_hd_drv_let<=b.boot_drv_let && b.boot_drv_let<='L') ||
        (b.first_dvd_drv_let<=b.boot_drv_let && b.boot_drv_let<='Z'));
@@ -906,7 +908,24 @@ bool KCfgImage(const CKCfg &c,const char *mount,CKCfgBootT<Limit,Slots,Bytes> &b
   for (auto &dev:b.devices) dev={};
   for (auto &dev:b.devices) {
     if (!*in.p) break;
-    if (!in.Device(dev,c.boot_drv_let,b.names,used,ram_address,allow_expr)) return false;
+    if (!in.Device(dev,c.boot_drv_let,b.names,used,ram_address,allow_expr)) {
+      if constexpr (sizeof(Limit)==8 && Slots==KCFG_DEVICE_SLOTS) {
+        if (!allow_expr || !lookup || !lookup->mount || !lookup->kernel) return false;
+        // A condition or loop can depend on an earlier device. Compile
+        // the whole document, including any statements already read.
+        for (auto &slot:b.devices) slot={};
+        for (size_t j=cache_end;j<Bytes;j++) b.names.paths[j]=0;
+        const auto start=cache_end+((0-(lookup->names_addr+cache_end))&15);
+        if (start>=Bytes) return false;
+        const auto n=lookup->mount(*lookup,mount,b.names.paths+start,Bytes-start,
+                                   lookup->names_addr+start);
+        if (!n || n>Bytes-start) return false;
+        b.devices[0].let=KCFG_MOUNT_DOC;
+        b.devices[0].blocks={KCFG_CODE_SIZE,uint32_t(n),start};
+        return true;
+      }
+      return false;
+    }
     if (dev.let==c.boot_drv_let) {
       // TOS_DVD_DBG_CFG selects an existing RedSea volume on A. BootRAM
       // can also recover a volume when the allocator reuses its address.

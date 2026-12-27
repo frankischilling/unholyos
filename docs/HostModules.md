@@ -797,9 +797,10 @@ writing the destination.
 [`NativeKernelConfigFile`](KernelConfiguration.md) accepts a linked ELF
 or an installed native kernel. It reads the 56-byte `CKCfg` from
 `Kernel/KCfg.HC` and saves its `Mount2` document with `DocSave`.
-`Kernel/KCfgImage.UHPP` translates the statements that
-`Kernel/BlkDev/DskAddDev.HC::BlkDevsInitAll` normally compiles through
-`StreamDoc`. `Kernel/KStart16.asm` puts a 16-byte `CFG1` record just
+The guest packer translates `Mount2` statements into device records.
+For a custom document it links a HolyC function for
+`Kernel/BlkDev/DskAddDev.HC::BlkDevsInitAll` on kernels marked `KMD1`.
+`Kernel/KStart16.asm` puts a 16-byte `CFG5` record just
 before the real-mode jump target, outside `CKernel` and the RAM and EFI
 handoff data. It holds the addresses of the boot settings and the seven
 initialization bytes from `KStart32.HC`, the settings size, a reserved

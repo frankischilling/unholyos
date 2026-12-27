@@ -5698,10 +5698,9 @@ and drive tables and sets up the 26 letter mappings. As in Terry A.
 Davis's `DskAddDev.HC`, calling it again leaves the previous tables
 allocated. A task can still hold a pointer to an old drive. Native RAM
 ownership and FAT cache records follow each pair of tables without
-changing the guest record sizes. The native boot path uses compiled
-mount settings in place of the reference's generated `kernel_cfg->add_dev`
-statements. Running arbitrary configuration code still needs the
-original build workflow.
+changing the guest record sizes. The guest packer uses compact drive
+records for `Mount2` output and compiles custom `kernel_cfg->add_dev`
+documents with the HolyC compiler.
 
 `Kernel/KCfgImage.UHPP::CKCfgInput` reads integer expressions from
 `Kernel/KCfg.HC::KCfgNew` and `Adam/ABlkDev/Mount.HC::Mount2`. As in
@@ -5800,11 +5799,27 @@ code and literal data. The offset points to the first instruction at a
 `Compiler/Native/NativeKernelImageIO.UCPP` expands the caller's definitions
 and layout queries, then gives `Compiler/CMain.UCPP::CmpBufBinCpp` the
 expression and the declarations it needs. `CmpBuf` and `AOTBinMake` use
-the usual HolyC calling convention and relocation records. `SizeCode`
+the usual HolyC calling convention and relocation records. `BootCode`
 resolves imports against the target kernel's exports before the packer
 moves them past any embedded drive. Absolute sites use the address of
 the code in that image. The compiler's own symbol addresses never go
 on the DVD.
+
+`KMD1` before `KHC1` adds the `StreamDoc` path from
+`Kernel/BlkDev/DskAddDev.HC::BlkDevsInitAll`. If a statement falls outside
+the `Mount2` format, `KernelImageMount` compiles the entire document.
+The private function starts with `CBlkDev *bd` and `I64 i=DRVS_NUM`, the
+value left by the drive table loop. It uses the declarations in
+`KernelA.HH`, `CompilerA.HH`, `KernelB.HH`, `KernelC.HH` and `KExts.HC`.
+`GetBaseUnit` has its own import because the original function precedes
+`BlkDevsInitAll` in the same file.
+
+The first drive letter is then 0xFF. Its block count record holds the
+code marker, length and offset. The function can use the rest of the
+2,048-byte buffer after the cache program and alignment padding.
+`BlkDevsInitAll` calls it once after any `MountIDEAuto` call, before
+choosing the current drive. The guest image writer still uses individual
+drive records for ordinary `Mount2` output.
 
 `Kernel/KCfg.HC::KCfgAddDev` chooses the account drive before calling
 `Mount2`. `KCfgImage` accepts A and B when the configuration includes
@@ -8167,8 +8182,6 @@ allocation and leaves the page entries in place. The public page-entry
 lookup in `Kernel/Mem/PageTables.UCPP` uses the level selected by the
 page size. Both boot paths build 2 MiB mappings. The pinned reference
 leaves its 1 GiB capability selection disabled.
-This is not yet a general implementation of the kernel configuration
-language.
 
 `DskDrv.UCPP` and `DskBlkDev.UCPP` implement task ownership, same-task
 reentry, contention, reset and release. The native filesystem scopes

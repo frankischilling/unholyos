@@ -843,7 +843,11 @@ CDrv *BlkDevsInitAll()
   if (!sys_efi.dvd && kcfg_mount_ide_auto)
     MountIDEAutoCpp();
   if (kcfg_devices[0].let && !sys_efi.dvd && !BootAHCI()) {
-    for (const auto &dev:kcfg_devices) {
+    if (kcfg_devices[0].let==KCFG_MOUNT_DOC) {
+      const auto *entry=KCfgBootCode(kcfg_devices[0].blocks,kcfg_names);
+      if (!entry) return nullptr;
+      CallHolyC0(entry);
+    } else for (const auto &dev:kcfg_devices) {
       if (!dev.let) break;
       const bool sized=dev.type==BDT_RAM || dev.type==BDT_ISO_FILE_WRITE;
       int64_t blocks=0;

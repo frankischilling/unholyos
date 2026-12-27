@@ -33,7 +33,7 @@ static void CheckBootDevices(uint64_t globals,auto word)
 
 // The guest builds one Distro.ISO.C with a fixed A drive and expressions
 // for the allocated B drive and cache. Read the resulting in-memory records.
-static void CheckBootSizes(uint64_t globals,bool large,auto word)
+static void CheckBootSizes(uint64_t globals,bool large,auto word,bool mount=false)
 {
   auto drive=[&](char letter) {
     const auto slot=globals+offsetof(CBlkDevGlbls,let_to_drv)+(letter-'A')*sizeof(uint64_t);
@@ -58,4 +58,15 @@ static void CheckBootSizes(uint64_t globals,bool large,auto word)
   const auto cache=word(globals+offsetof(CBlkDevGlbls,cache_size));
   if (cache!=(large?30*BLK_SIZE:0))
     throw std::runtime_error("Unexpected disk cache size "+std::to_string(cache));
+  if (mount) {
+    const auto m=drive('M'),name=word(m+offsetof(CBlkDev,file_dsk_name));
+    if (uint32_t(word(m+offsetof(CBlkDev,type)))!=BDT_ISO_FILE_READ ||
+        word(m+offsetof(CBlkDev,lock_fwding))!=dvd ||
+        !word(m+offsetof(CBlkDev,file_dsk)) || !name)
+      throw std::runtime_error("The nested boot image did not stay attached to T");
+    constexpr char path[]="T:/Probe.ISO.C";
+    for (size_t i=0;i<sizeof(path);i++)
+      if (uint8_t(word(name+i))!=path[i])
+        throw std::runtime_error("The linked path to the nested boot image changed");
+  }
 }

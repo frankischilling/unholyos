@@ -336,14 +336,18 @@ static bool ConfigureBoot(uint8_t *image,const CKCfg &c,const char *mount,
   auto b=Record<Boot>(image+boot);
   const bool expressions=Read(cfg,4)>=0x34474643 && entry>=24 && Read(cfg-8,4)==KCFG_EXPR_CAP;
   CKCfgLookup target{};
-  if (lookup && lookup->compile) {
+  if (lookup && (lookup->compile || lookup->mount)) {
     target=*lookup;
     if (sizeof(Boot)==sizeof(CKCfgBoot) && expressions && entry>=28 &&
         Read(cfg-12,4)==KCFG_CODE_CAP) {
       if (!target.kernel) target.kernel=image;
       target.names_addr=BOOT_RAM_BASE+boot+offsetof(Boot,names);
-    } else
+      if (entry<32 || Read(cfg-16,4)!=KCFG_MOUNT_CAP)
+        target.mount=nullptr;
+    } else {
       target.compile=nullptr;
+      target.mount=nullptr;
+    }
     lookup=&target;
   }
   if (!KCfgImage(c,mount,b,Read(cfg,4)>=0x33474643,expressions,lookup)) return false;

@@ -129,6 +129,7 @@ static int TestNativeKernelImage(char **argv)
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/KCfgLayouts.HC","KCfgLayouts.HC");
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/KCfgNumbers.HC","KCfgNumbers.HC");
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/KCfgNumberPack.HC","KCfgNumberPack.HC");
+    VerifyHostModuleMedia(argv[3],"Linux/Fixtures/KCfgMountPack.HC","KCfgMountPack.HC");
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/KCfgLayoutPack.HC","KCfgLayoutPack.HC");
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/KernelProjectRAMCfg.HC","KernelProjectRAMCfg.HC");
     VerifyHostModuleMedia(argv[3],"Demo/AcctExample/TOS/TOSCfg.HC","TOSCfg.HC");
@@ -274,6 +275,14 @@ static int TestNativeKernelImage(char **argv)
     test.wait_text("Packed layouts FFFF DONE",1000);
     test.cmd(R"(ExeFile2("::/KCfgNumberPack.HC");)");
     test.wait_text("Packed numbers FF DONE",1000);
+    vm.ResetDeadline(120s);
+    test.cmd("DocClear(,1);");
+    test.cmd(R"(ExeFile2("::/KCfgMountPack.HC");)");
+    test.wait_text("Packed mounts 1FF DONE",1000);
+    test.cmd(R"("Mount DVD %d DONE\n",MountDVD;)");
+    test.wait_text("Mount DVD 1 DONE",1000);
+    capture(dir/"Mount.ISO.C");
+    vm.Command(R"({"execute":"cont"})");
     for (bool iso:{false,true}) {
       vm.ResetDeadline(120s);
       test.cmd("DocClear(,1);");
@@ -338,10 +347,12 @@ static int TestNativeKernelImage(char **argv)
     ram.snapshot("ram-boot");
     vm.Quit();
     std::cout<<"BootRAM loaded Adam and read TOSCfg.HC from A without a DVD drive\n";
-    for (bool numbers:{false,true}) for (bool large:{false,true}) {
-      const auto run=dir/(std::string(numbers?"numbers":"distro")+(large?"-1024":""));
+    for (const std::string name:{"Distro","Numbers","Mount"}) for (bool large:{false,true}) {
+      auto folder=name;
+      folder[0]+='a'-'A';
+      const auto run=dir/(folder+(large?"-1024":""));
       fs::create_directories(run);
-      const auto dvd=dir/(numbers?"Numbers.ISO.C":"Distro.ISO.C");
+      const auto dvd=dir/(name+".ISO.C");
       CMonitor debug(argv[2],dvd,run,"pc",large?"1024":"512",false,{},false,true);
       debug.Connect();
       debug.Boot(run/"serial.log");
@@ -353,7 +364,7 @@ static int TestNativeKernelImage(char **argv)
             "Debug payload or relocated BIOS patch table differs");
       CheckBootSizes(ReadBootExport(debug,"blkdev"),large,[&](uint64_t addr) {
         return ReadPhysical<1>(debug,addr)[0];
-      });
+      },name=="Mount");
       debug.Quit();
       std::cout<<"Booted "<<dvd.filename()<<" at "<<(large?1024:512)
                <<" MiB and checked its RAM drives, cache, payload and relocated exports\n";

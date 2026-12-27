@@ -369,7 +369,8 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test,bool hard_drive=false)
   verify_source("MN:NativeKernelLinkFilesHC","Compiler/Native/NativeLink.asm");
   verify_source("MN:NativeKernelImageHC","Compiler/Native/NativeKernelImage.asm");
   verify_source("MN:CmpBufBinCpp","Compiler/CMain.UCPP");
-  for (const char *name:{"NativeKernelImageFileCpp","KernelImageSize","SizeExpression","SizeCode"})
+  for (const char *name:{"NativeKernelImageFileCpp","KernelImageSize","SizeExpression",
+                         "BootCode","BootImport","KernelImageMount"})
     verify_source(std::string("MN:")+name,"Compiler/Native/NativeKernelImageIO.UCPP");
   verify_source("MN:Bsf","Kernel/KernelB.HH.Z");
   verify_source("MN:progress4_max","Kernel/KernelB.HH.Z");
@@ -835,13 +836,14 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test,bool hard_drive=false)
   verify_source("MN:HOME_DIR","Kernel/KernelA.UHPP");
   verify_source("MN:DFT_TMP_FILENAME","Kernel/KernelA.UHPP");
   verify_source("MN:BOOT_DVD_RELOC_BASE","Kernel/KStart16.UHPP");
-  verify_source("MN:KCFG_DEVICE_SLOTS","Kernel/KCfgBoot.UHPP");
+  for (const char *name:{"KCFG_DEVICE_SLOTS","KCFG_CODE_SIZE","KCFG_MOUNT_DOC","KCfgBootCode"})
+    verify_source(std::string("MN:")+name,"Kernel/KCfgBoot.UHPP");
   verify_source("MN:KCfgBootSize","Kernel/KMain.UCPP");
   for (const char *name:{"CKCfgTerm","CKCfgCode"})
     verify_source(std::string("MN:")+name,"Kernel/KCfgImage.UHPP");
   for (const char *name:{"CKCfgOp","CKCfgValue","KCfgApply","KCfgReadExpr","KCfgReadSize",
                          "KCFG_EXPR_CAP","KCFG_EXPR_DEPTH","KCFG_EXPR_SIZE",
-                         "KCFG_CODE_CAP","KCFG_CODE_SIZE","KCFG_UNSIGNED","KCFG_CHAIN"})
+                         "KCFG_CODE_CAP","KCFG_MOUNT_CAP","KCFG_UNSIGNED","KCFG_CHAIN"})
     verify_source(std::string("MN:")+name,"Kernel/KCfgExpr.UHPP");
   for (const char *name:{"CFG_MEM_INIT","CFG_HEAP_INIT","CFG_VAR_INIT","CFG_STAFF_MODE",
                          "CFG_HOME_DIR","CFG_NO_MP","CFG_TEXT_MODE","CFG_DONT_PROBE",
