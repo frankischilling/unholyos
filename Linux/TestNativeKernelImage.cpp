@@ -139,6 +139,7 @@ static void VerifyBootSizes(const Bytes &image,size_t cfg,size_t boot,const std:
   auto old=image;
   Store<uint32_t>(old,cfg-8,0);
   reject(old,expr,mount);
+  Store<uint16_t>(old,cfg+12,sizeof(CKCfgBoot4));
   for (auto version:{0x33474643u,0x32474643u}) {
     Store(old,cfg,version);
     reject(old,expr,mount);
@@ -155,7 +156,7 @@ static void VerifyBootSizes(const Bytes &image,size_t cfg,size_t boot,const std:
         "Cache and RAM disk do not use independent boot sizes");
   reject(old,"1024",drives);
   std::string many="BIOSTotalMem";
-  for (unsigned i=0;i<150;i++) many+="+BIOSTotalMem";
+  for (unsigned i=0;i<KCFG_NAME_BYTES/2;i++) many+="+BIOSTotalMem";
   reject(image,many,mount);
   auto malformed=[&](CKCfgScaleT<uint64_t> size,CKCfgNames<uint64_t> names) {
     Check(read(size,names,1<<29,1<<30)==-1,"Malformed expression reached the allocator");
@@ -505,6 +506,8 @@ static void VerifyConfig(const Bytes &image)
   reject(legacy,fixed);
   auto cfg2=image;
   Store<uint32_t>(cfg2,cfg,0x32474643);
+  reject(cfg2,standard);
+  Store<uint16_t>(cfg2,cfg+12,sizeof(CKCfgBoot4));
   reject(cfg2,fixed);
   c.boot_drv_let='B';
   Check(NativeKernelConfigure(configured.data(),configured.size(),c,ram),
@@ -525,7 +528,7 @@ static void VerifyConfig(const Bytes &image)
         !b.devices[1].let,"Fixed RAM boot record differs");
   c.boot_drv_let='T';
   Check(NativeKernelConfigure(cfg2.data(),cfg2.size(),c,standard.c_str()) &&
-        Record<CKCfgBoot>(cfg2,boot).devices[0].prt_num==INT64_MIN,
+        Record<CKCfgBoot4>(cfg2,boot).devices[0].prt_num==INT64_MIN,
         "CFG2 lost its RAM partition sentinel");
   auto mount_image=[](const std::string &name) {
     return "bd=BlkDevNextFreeSlot('M',3);bd->unit=0;\nbd->file_dsk_name=AStrNew(\""+name+
@@ -537,7 +540,23 @@ static void VerifyConfig(const Bytes &image)
   for (const char *name:{"","T:/","relative","T:/bad\npath","T:/a\"b","T:/a\\b"})
     reject(image,mount_image(name));
   const auto longest=mount_image("T:/"+std::string(STR_LEN-4,'x'));
-  reject(image,longest+longest+iso);
+  auto cfg4=image;
+  Store<uint16_t>(cfg4,cfg+12,sizeof(CKCfgBoot4));
+  reject(cfg4,standard);
+  Store<uint32_t>(cfg4,cfg,0x34474643);
+  reject(cfg4,longest+longest+iso);
+  const auto eight=many.substr(0,8*std::strlen(hd)),nine=eight+hd;
+  Check(NativeKernelConfigure(cfg4.data(),cfg4.size(),c,eight.c_str()) &&
+        NativeKernelConfigure(configured.data(),configured.size(),c,nine.c_str()),
+        "Unexpected device capacity for CFG4 or CFG5");
+  reject(cfg4,nine);
+  Check(NativeKernelConfigure(cfg4.data(),cfg4.size(),c,(longest+longest).c_str()),
+        "CFG4 lost the last byte of its name pool");
+  const auto earlier=Record<CKCfgBoot4>(cfg4,boot);
+  Check(earlier.devices[1].name_offset==STR_LEN && !earlier.names.paths[287] &&
+        std::strlen(earlier.names.paths+STR_LEN)==STR_LEN-1 &&
+        std::equal(image.begin()+boot+sizeof(earlier),image.begin()+init,cfg4.begin()+boot+sizeof(earlier)),
+        "CFG4 changed the bytes after its boot record");
   reject(image,mount_image("T:/"+std::string(STR_LEN-3,'x')));
   Check(NativeKernelConfigure(configured.data(),configured.size(),c,(longest+iso).c_str()),
         "Could not configure ISO reads");
@@ -570,7 +589,51 @@ static void VerifyConfig(const Bytes &image)
                      [](auto a,auto z,auto limit) { return KCfgScale2Mem(1<<29,a,z,limit); },
                      [] { return 1<<30; },count) && count==10240,
         "A boot calculation overwrote an image name or changed its block count");
-  reject(image,longest+writer+longest+standard);
+  reject(cfg4,longest+writer+longest+standard);
+  Check(NativeKernelConfigure(cfg4.data(),cfg4.size(),c,mixed.c_str()),
+        "CFG4 lost boot calculations");
+  const auto prior=Record<CKCfgBoot4>(cfg4,boot);
+  Check(prior.devices[2].name_offset==second && prior.cache.max==b.cache.max &&
+        !std::memcmp(prior.names.paths,b.names.paths,sizeof(prior.names.paths)),
+        "CFG4 and CFG5 disagree on mixed names and calculations");
+
+  // Mount2 emits one statement group per drive in the user's order.
+  std::string all;
+  for (char letter='A';letter<='Z';letter++) {
+    std::string group;
+    if (letter<='B') group=ram;
+    else if (letter<='L') group=hd;
+    else if (letter<='P') group=mount_image("T:/"+std::string(STR_LEN-4,letter));
+    else if (letter<='S') group=writer;
+    else {
+      group=dvd;
+      if (letter!='T') group[group.rfind(",1);")+1]='0';
+    }
+    group[group.find('\'')+1]=letter;
+    all+=group;
+  }
+  Check(NativeKernelConfigure(configured.data(),configured.size(),c,all.c_str()),
+        "Cannot configure all 26 drives");
+  b=Record<CKCfgBoot>(configured,boot);
+  for (unsigned i=0;i<KCFG_DEVICE_SLOTS;i++) {
+    const auto &dev=b.devices[i];
+    Check(dev.let=='A'+i,"Lost drive order");
+    if (dev.let>='M' && dev.let<='P') {
+      auto name="T:/"+std::string(STR_LEN-4,dev.let);
+      Check(dev.name_offset<=sizeof(b.names.paths)-STR_LEN &&
+            !std::memcmp(b.names.paths+dev.name_offset,name.c_str(),STR_LEN),
+            "Truncated or aliased an ISO path");
+    } else if (dev.let>='Q' && dev.let<='S')
+      Check(dev.blocks.limit>4*STR_LEN &&
+            KCfgReadSize(dev.blocks,b.names,
+                         [](auto a,auto z,auto limit) {return KCfgScale2Mem(1<<29,a,z,limit);},
+                         [] {return 1<<30;},count) && count==10240,
+            "Lost late block counts after four ISO names");
+  }
+  reject(image,all+ram);
+  std::string over;
+  while (over.size()<longest.size()*(KCFG_NAME_BYTES/STR_LEN+1)) over+=longest;
+  reject(image,over);
   reject(legacy,standard);
   c.dsk_cache_size_exp="0";
   Check(NativeKernelConfigure(configured.data(),configured.size(),c,standard.c_str()),
@@ -585,7 +648,7 @@ static void VerifyConfig(const Bytes &image)
   for (int i=0;i<32;i++) nested="AbsI64("+nested+")";
   c.dsk_cache_size_exp=nested.c_str();
   reject(image,ram);
-  std::cout<<"Verified DVD, ATA, automatic IDE, CFG1 through CFG4, RAM addresses and arithmetic\n";
+  std::cout<<"Verified CFG1 through CFG5, 26 boot devices, four image paths and boot calculations\n";
 }
 
 static void VerifyDistro(const Bytes &image)
@@ -596,7 +659,7 @@ static void VerifyDistro(const Bytes &image)
   const auto patch=ReadLE(image,offsetof(CBinFile,patch_table_offset),8);
   const auto cfg=BIN_HEADER_SIZE+3+ReadLE(image,BIN_HEADER_SIZE+1,2)-16;
   const auto base=BOOT_RAM_BASE+patch;
-  Check(image.size()+32<=limit && ReadLE(image,cfg,4)==0x34474643,"No CFG4 debug space");
+  Check(image.size()+32<=limit && ReadLE(image,cfg,4)==0x35474643,"No CFG5 debug space");
   CKCfg c{};
   c.boot_drv_let='T';
   c.home_dir="::/Home";
@@ -649,6 +712,9 @@ static void VerifyDistro(const Bytes &image)
   auto legacy=image;
   legacy[cfg-4]=0;
   pack(legacy,first,1,NL_CONFIG);
+  legacy[cfg+3]='4';
+  Store<uint16_t>(legacy,cfg+12,sizeof(CKCfgBoot4));
+  pack(legacy,base,1,NL_OK);
   legacy[cfg+3]='3';
   pack(legacy,base,1,NL_CONFIG);
   c.opts[CFG_DBG_DISTRO]=0;

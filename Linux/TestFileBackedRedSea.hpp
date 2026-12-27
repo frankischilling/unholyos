@@ -40,4 +40,6 @@ constexpr std::string_view optical_image_exceptions[]{"Drv","Drv"};
 constexpr CTextProbe optical_image_probes[]{
     {"optical-image", "/OpticalImageProbe.HC", "",
      "Optical image ", "Optical image ",
-     "Optical image 3F\n", optical_image_exceptions, true}};
+     "Optical image 3F\n", optical_image_exceptions, true},
+    {"optical-letters", "/OpticalLetters.HC", "", "Optical letters ",
+     "DONE", "Optical letters FFF DONE\n", {}, true}};

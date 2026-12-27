@@ -930,8 +930,10 @@ static bool DrvChangeMedia(CDrv &dv,bool dsk_chg)
   if (dsk_chg && (dv.bd->flags&removable)==removable)
     return DskCacheInvalidate(&dv,true);
   CDiskLock lock(dv);
-  if (BlkDevMediaPinned(*dv.bd)) return false;
-  bool invalidate=(dv.bd->flags&removable)==removable;
+  const bool invalidate=(dv.bd->flags&removable)==removable;
+  // A second ATAPI letter can read the pinned disc. Its first ISOInit
+  // reads the directory without resetting the drive or releasing the tray.
+  if ((invalidate || dv.size) && BlkDevMediaPinned(*dv.bd)) return false;
   if (!DrvRefresh(dv,invalidate,invalidate)) return false;
   if (!dsk_chg) DrvFreeListClear(dv);
   return true;

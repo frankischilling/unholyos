@@ -1,3 +1,8 @@
+; CKCfgBoot in KCfgBoot.UHPP. The first device stays at byte 200.
+%define KCFG_MOUNT_COUNT 26
+%define KCFG_MOUNT_BYTES 2048
+%define KCFG_BOOT_BYTES (200+32*KCFG_MOUNT_COUNT+KCFG_MOUNT_BYTES)
+
 ; Host bootstrap configuration for the kernel.  The defaults follow
 ; STD_DISTRO_DVD_CFG and retain the current primary IDE disk discovery.
 ; -1 disables the corresponding initialization; 0..255 selects a byte.

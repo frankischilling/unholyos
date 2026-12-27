@@ -3,6 +3,33 @@
 #include "../Kernel/KernelA.UHPP"
 #include <stdexcept>
 #include <string>
+#include <string_view>
+
+// Configured.ISO.C mounts its ninth block device on B. Each letter gets
+// its own records, even when the same disc or nested image backs several.
+static void CheckBootDevices(uint64_t globals,auto word)
+{
+  for (char letter:std::string_view("ABMNOPTUV")) {
+    const auto slot=globals+offsetof(CBlkDevGlbls,let_to_drv)+(letter-'A')*sizeof(uint64_t);
+    const auto drv=word(slot);
+    if (!drv || uint32_t(word(drv+offsetof(CDrv,dv_signature)))!=DRV_SIGNATURE_VAL ||
+        uint8_t(word(drv+offsetof(CDrv,drv_let)))!=letter)
+      throw std::runtime_error(std::string("Invalid drive record for ")+letter);
+    const auto bd=word(drv+offsetof(CDrv,bd));
+    const auto type=letter<'M'?BDT_RAM:letter<'T'?BDT_ISO_FILE_READ:BDT_ATAPI;
+    if (!bd || uint32_t(word(bd+offsetof(CBlkDev,bd_signature)))!=BD_SIGNATURE_VAL ||
+        uint32_t(word(bd+offsetof(CBlkDev,type)))!=type ||
+        uint8_t(word(bd+offsetof(CBlkDev,first_drv_let)))!=letter ||
+        bool(word(bd+offsetof(CBlkDev,flags))&BDF_READ_ONLY)!=(type!=BDT_RAM))
+      throw std::runtime_error(std::string("Invalid block device for ")+letter);
+    if (type==BDT_RAM && (!word(bd+offsetof(CBlkDev,RAM_dsk)) ||
+        word(bd+offsetof(CBlkDev,max_blk))!=(letter=='A'?2048u:0x10000u)))
+      throw std::runtime_error(std::string("Unexpected RAM disk size for ")+letter);
+    if (type==BDT_ATAPI && (uint32_t(word(bd+offsetof(CBlkDev,base0)))!=0x170 ||
+        uint8_t(word(bd+offsetof(CBlkDev,unit)))))
+      throw std::runtime_error(std::string("Unexpected DVD port for ")+letter);
+  }
+}
 
 // The guest builds one Distro.ISO.C with a fixed A drive and expressions
 // for the allocated B drive and cache. Read the resulting in-memory records.

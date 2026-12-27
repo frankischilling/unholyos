@@ -6,7 +6,7 @@
 
 // KMain.HC inserts the size expressions into the kernel before compilation.
 // The native packer can fold constants, but only the boot machine knows the
-// pool size for Scale2Mem. Keep the remaining operations in the CFG4 pool.
+// pool size for Scale2Mem. CFG4 and later store the remaining operations.
 constexpr uint32_t KCFG_EXPR_CAP=0x3158454B; // KEX1 before HDV1
 constexpr uint32_t KCFG_EXPR_SIZE=UINT32_MAX;
 constexpr unsigned KCFG_EXPR_DEPTH=24;
@@ -108,8 +108,8 @@ inline bool KCfgApply(CKCfgOp op,CKCfgValue &v,uint64_t b,uint64_t hi,bool u,boo
   return true;
 }
 
-template<class Scale,class Total>
-bool KCfgReadExpr(const CKCfgScaleT<uint64_t> &size,const CKCfgNames<uint64_t> &names,
+template<class Scale,class Total,unsigned Bytes>
+bool KCfgReadExpr(const CKCfgScaleT<uint64_t> &size,const CKCfgNames<uint64_t,Bytes> &names,
                   Scale scale,Total total,int64_t &result)
 {
   using enum CKCfgOp;
@@ -156,8 +156,8 @@ bool KCfgReadExpr(const CKCfgScaleT<uint64_t> &size,const CKCfgNames<uint64_t> &
   return true;
 }
 
-template<class Scale,class Total>
-inline bool KCfgReadSize(const CKCfgScaleT<uint64_t> &size,const CKCfgNames<uint64_t> &names,
+template<class Scale,class Total,unsigned Bytes>
+inline bool KCfgReadSize(const CKCfgScaleT<uint64_t> &size,const CKCfgNames<uint64_t,Bytes> &names,
                          Scale scale,Total total,int64_t &result)
 {
   // The distribution DVD uses this path twice. Keep its stack small.

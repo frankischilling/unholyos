@@ -27,24 +27,25 @@ struct CKCfgDevT
   uint8_t let,type,unit,make_free;
 };
 
-constexpr unsigned KCFG_DEVICE_SLOTS=8;
+// CFG5 can record every drive letter. Names and KEX1 bytecode share a pool.
+constexpr unsigned KCFG_DEVICE_SLOTS=26,KCFG_NAME_BYTES=2048;
 using CKCfgDev=CKCfgDevT<uint64_t>;
 extern const CKCfgDev kcfg_devices[KCFG_DEVICE_SLOTS];
 
-template<class Limit>
+template<class Limit,unsigned Bytes=KCFG_NAME_BYTES>
 struct CKCfgNames {};
 
-template<>
-struct CKCfgNames<uint64_t>
+template<unsigned Bytes>
+struct CKCfgNames<uint64_t,Bytes>
 {
-  char paths[288];
+  char paths[Bytes];
 };
 extern const CKCfgNames<uint64_t> kcfg_names;
 
 bool KCfgBootSize(const CKCfgScaleT<uint64_t> &size,int64_t &out);
 
 // KStart32.asm also gives the individual fields their own symbols.
-template<class Limit>
+template<class Limit,unsigned Slots=KCFG_DEVICE_SLOTS,unsigned Bytes=KCFG_NAME_BYTES>
 struct CKCfgBootT
 {
   uint8_t boot_drv_let,first_hd_drv_let,first_dvd_drv_let;
@@ -56,17 +57,20 @@ struct CKCfgBootT
   uint8_t no_mp,dont_probe;
   int64_t boot_hd_prt_num;
   uint32_t ahci_boot_lba;
-  CKCfgDevT<Limit> devices[KCFG_DEVICE_SLOTS];
-  [[no_unique_address]] CKCfgNames<Limit> names;
+  CKCfgDevT<Limit> devices[Slots];
+  [[no_unique_address]] CKCfgNames<Limit,Bytes> names;
 };
 
-using CKCfgBoot1=CKCfgBootT<uint32_t>;
+using CKCfgBoot1=CKCfgBootT<uint32_t,8,0>;
+using CKCfgBoot4=CKCfgBootT<uint64_t,8,288>; // CFG2 through CFG4
 using CKCfgBoot=CKCfgBootT<uint64_t>;
 static_assert(sizeof(CKCfgDevT<uint32_t>)==24 && offsetof(CKCfgDevT<uint32_t>,let)==20);
 static_assert(sizeof(CKCfgBoot1)==384 && offsetof(CKCfgBoot1,no_mp)==172 &&
               offsetof(CKCfgBoot1,devices)==192);
 static_assert(sizeof(CKCfgDev)==32 && offsetof(CKCfgDev,let)==24);
-static_assert(sizeof(CKCfgBoot)==744 && offsetof(CKCfgBoot,names)==456 &&
+static_assert(sizeof(CKCfgBoot4)==744 && offsetof(CKCfgBoot4,names)==456 &&
+              offsetof(CKCfgBoot4,devices)==200 && offsetof(CKCfgBoot4,cache)==160);
+static_assert(sizeof(CKCfgBoot)==3080 && offsetof(CKCfgBoot,names)==1032 &&
               offsetof(CKCfgBoot,home_dir)==7 &&
               offsetof(CKCfgBoot,boot_dvd_base0)==152 && offsetof(CKCfgBoot,cache)==160 &&
               offsetof(CKCfgBoot,no_mp)==176 && offsetof(CKCfgBoot,ahci_boot_lba)==192 &&

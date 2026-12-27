@@ -24,7 +24,9 @@ Bool NativeKernelConfigProbe(U8 *keys)
 }
 
 "Configured DVD %d DONE\n",NativeKernelConfigProbe(
-  "TB\n0x10000\nTs0x170\n0MT:/Probe.ISO.C\n\n0\nHomeDir\n/Account\n"
+  "TTs0x170\n0Us0x170\n0Vs0x170\n0"
+  "MT:/Probe.ISO.C\nNT:/Probe.ISO.C\nOT:/Probe.ISO.C\nPT:/Probe.ISO.C\n"
+  "A\n2048\nB\n0x10000\n\n0\nHomeDir\n/Account\n"
   "MemInit\n0\nHeapInit\n165\nVarInit\n90\nNoMP\nDontProbe\n\n") && NativeKernelBuildDVD(TRUE);
 
 #define INS_REG_MACHINE_NUM 0
