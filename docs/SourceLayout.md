@@ -4962,9 +4962,16 @@ rotated rectangle angle is blended, while ellipse and polygon angles
 come from the chosen endpoint. `SpriteAngleBlend` rounds the first
 product to F64 when the compiler would convert the second weight.
 The second product stays on the x87 stack through the addition.
-Incompatible element types raise
-`Graphics` as in TempleOS. UnholyOS also rejects mismatched point counts
-and frees its temporary result before raising the exception.
+As in `Adam/Gr/GrSpritePlot.HC`, the first record sets the number of
+points to blend. If the second record is longer and supplies the result,
+its extra points and triangles stay intact. Each variable record advances
+by its own length. Fixed records share one size lookup. The two integer
+weights sum to 2^32, so one full-width product of the difference gives
+the same high word, including for negative coordinates.
+
+Incompatible element types raise `Graphics`. The native routine frees
+its copy before throwing. It also rejects a negative count or a shorter
+second point array to avoid reading or writing past that record.
 
 `Adam/DolDoc/DocRecalc.UCPP` follows the `DOCT_SPRITE` case in
 `DocRecalc.HC`. It uses `DCF_LOCATE_NEAREST` on the task's device-context

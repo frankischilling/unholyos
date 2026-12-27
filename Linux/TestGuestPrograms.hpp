@@ -736,19 +736,21 @@ inline void CCharacterGraphicsTest::RunPrograms()
     else
       cmd(R"hc(ExeFile2("::/SpriteInterpolationProbe.HC");0;)hc");
     const auto result = visible(wait_text("GEOMIX "));
-    Check(result.find("GEOMIX 1FF ") != std::string::npos,
+    Check(result.find("GEOMIX FFFF ") != std::string::npos,
           ("Unexpected sprite interpolation results\n" + result).c_str());
-    constexpr size_t bytes = 6 * 512;
+    constexpr size_t bytes = 12 * 512;
     const auto fields = addresses("MIXBUF ", {bytes, 8, 8});
     const auto file = dir / "sprite-interpolation.bin";
     vm.Command(R"({"execute":"pmemsave","arguments":{"val":)" +
                std::to_string(fields[0]) + R"(,"size":)" + std::to_string(bytes) +
                R"(,"filename":")" + file.string() + R"("}})");
     constexpr uint32_t expected[]{0xC9CF37A9, 0xF33D8FC9, 0x44FD4C07,
-                                  0x07040B24, 0x5CA650B5, 0xD1753AC9};
+                                  0x07040B24, 0x5CA650B5, 0xD1753AC9,
+                                  0x02537816, 0x8112859A, 0xE86B7961,
+                                  0x1464D5D4, 0xD294D921, 0x7B32E330};
     CheckSpriteFrames(FileRead(file), 512, expected);
     cmd("Free(mix_buf);");
-    std::cout << "Interpolated six packed sprite poses\n";
+    std::cout << "Interpolated twelve packed sprite poses including longer paths and meshes\n";
     return;
   }
   if (desktop == CDesktopTest::SpriteGeometry) {
