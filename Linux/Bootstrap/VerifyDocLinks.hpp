@@ -896,8 +896,6 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "cpu_structs\tKernel/KGlbls.UCPP,6",
                            "mp_cnt\tKernel/KGlbls.UCPP,8",
                            "sys_semas\tKernel/KGlbls.UCPP,14",
-                           "mp_cnt_initial\tKernel/MultiProc.UCPP,15",
-                           "mp_cnt_lock\tKernel/MultiProc.UCPP,15",
                            "sys_progresses\tKernel/KernelB.HH,234",
                            "sys_code_bp\tKernel/KernelB.HH,190",
                            "sys_data_bp\tKernel/KernelB.HH,191",
@@ -917,6 +915,15 @@ static void VerifyDocLinks(const CFiles &dvd)
     Require(path && std::string_view(path).starts_with(row.substr(tab+1)+"\n"),
             "Wrong symbol destination for "+row);
   }
+  // Both CPU counters share one declaration. Follow the installed
+  // line to distinguish it from the assignments in Core0Init.
+  const auto counters=destination("mp_cnt_initial");
+  Require(counters.starts_with("Kernel/MultiProc.UCPP,") &&
+          counters==destination("mp_cnt_lock"),"Split CPU counter destinations");
+  check(counters,"uint64_t mp_cnt_initial = 1, mp_cnt_lock = 1;");
+  check(destination("mp_admission_closed"),"uint32_t mp_admission_closed;");
+  check(destination("mp_start_limit"),"CCPU *mp_start_limit;");
+  check(destination("JobRunOne"),"int64_t JobRunOne(");
   // The live HolyC symbols point to KGlbls.HC. The DVD index also
   // needs a native destination when those symbols are out of scope.
   for (const char *name:{"sys_macro_head","sys_macro_task","sys_clip_doc","adam_task",

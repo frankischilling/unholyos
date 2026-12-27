@@ -1713,6 +1713,27 @@ extern "C" bool BootProbePutKeyCpp(int64_t ch,int64_t)
   return BootProbePutSCpp(str);
 }
 
+// Some programs normally run in a user task. The boot harness runs them
+// on Adam before its server loop can dispatch their CPU 0 workers.
+static bool serve_spawns;
+
+void BootProbeServeSpawn(CJob *job)
+{
+  if (!serve_spawns)
+    return;
+  auto &ctrl=*job->ctrl;
+  auto flags=JobCtrlLock(ctrl,true);
+  if (job->flags&JOBF_DISPATCHED)
+    JobCtrlUnlock(ctrl);
+  else {
+    // Leave pending window messages and other clients' jobs in order.
+    QueRem(*job);
+    QueIns(*job,*reinterpret_cast<CJob *>(&ctrl.next_waiting));
+    JobRunOne(flags,&ctrl);
+  }
+  SetRFlags(flags);
+}
+
 void BootProbe()
 {
   BootHexLine("native graphics setup ",gr_native_init);
@@ -1742,6 +1763,8 @@ void BootProbe()
     auto *trace=KeyDevAddCpp(reinterpret_cast<uintptr_t>(BootProbePutKeyHC),
                             reinterpret_cast<uintptr_t>(BootProbePutSHC),
                             0x50000000,false);
+    BootFileProgramReport(dvd,inputs.path_spawn_local_queue);
+    serve_spawns=true;
     // The private boot programs share a project prelude. Drop its macro
     // before Adam hands the terminal to interactive programs.
     BootFileProgramReport(dvd,inputs.path_probe_project);
@@ -1876,6 +1899,7 @@ void BootProbe()
     BootFixedAsmReport(dvd, task);
     BootSwitchReport(dvd, task);
     BootISOReport(dvd);
+    serve_spawns=false;
     if (project)
       HashRemDelCpp(project,task.hash_table,1);
     if (trace)

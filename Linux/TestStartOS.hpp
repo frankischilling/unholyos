@@ -23,7 +23,29 @@ static void CheckStartupServer(CMonitor &vm)
   const auto level=ReadPhysical<1>(vm,ReadBootExport(vm,"SYS_RUN_LEVEL"),'w')[0];
   constexpr auto mask=RLF_COMPILER|RLF_HOME|RLF_ADAM_SERVER;
   Check((level&mask)==(RLF_COMPILER|RLF_ADAM_SERVER),
-        "A failed startup script must reach Adam's server without starting Home");
+        "Expected Adam's server to start without Home");
+}
+
+static int TestStartupSpawn(char **argv)
+{
+  auto dir=fs::absolute(argv[4]);
+  try {
+    fs::create_directories(dir);
+    CMonitor vm(argv[2],argv[3],dir,"pc","512",false,{},false,true);
+    vm.ResetDeadline(90s);
+    vm.Connect();
+    auto boot=vm.Boot(dir/"serial.log");
+    auto returned=boot.find("Original StartOS.HC returned");
+    Check(returned!=boot.npos && boot.find("Local spawn FF DONE")<returned,
+          "Adam did not finish its local spawn request during startup");
+    CheckStartupServer(vm);
+    vm.Quit();
+    std::cout<<"Adam queued its CPU 0 request and collected the task before server startup.\n";
+    return 0;
+  } catch (const std::exception &error) {
+    std::cerr<<error.what()<<'\n'<<"Evidence: "<<dir<<'\n';
+    return 1;
+  }
 }
 
 static void ResumeStartupDebugger(CMonitor &vm)

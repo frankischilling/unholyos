@@ -3,6 +3,7 @@
 #include <stdint.h>
 
 struct CDrv;
+struct CJob;
 struct CLoadedModule;
 struct CHashImport;
 struct CTask;
@@ -14,6 +15,7 @@ void BootCompilerImageReport(const CLoadedModule &module);
 void BootOpcodeResourceReport(const CDrv &dvd);
 void BootKernelCfgReport();
 void BootProbe();
+void BootProbeServeSpawn(CJob *job);
 void BootHexField(const char *label, uint64_t value);
 void BootHexLast(const char *label,uint64_t value);
 void BootProgramStart(const char *path);

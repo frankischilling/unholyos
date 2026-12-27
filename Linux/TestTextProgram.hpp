@@ -212,7 +212,7 @@ static bool IsNativeBuildMode(int argc,std::string_view mode)
 {
   return (argc==8 && mode=="--startup-exceptions") ||
          ((argc==4 || argc==5) && mode=="--native-link") ||
-         (argc==5 && (mode=="--native-kernel-image" || mode=="--native-raw-compiler" ||
+         (argc==5 && (mode=="--startup-spawn" || mode=="--native-kernel-image" || mode=="--native-raw-compiler" ||
                       mode=="--debug-distro" || mode=="--debug-embedded"));
 }
 
@@ -220,6 +220,8 @@ static int TestNativeBuild(int argc,char **argv,std::string_view mode)
 {
   if (mode=="--startup-exceptions")
     return TestStartupExceptions(argv);
+  if (mode=="--startup-spawn")
+    return TestStartupSpawn(argv);
   if (mode=="--debug-distro" || mode=="--debug-embedded")
     return TestDebugDistro(argv);
   if (mode=="--native-kernel-image")

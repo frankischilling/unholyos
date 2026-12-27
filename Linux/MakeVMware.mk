@@ -112,6 +112,7 @@ VMWARE_DOC_PROBES += ACLargeScan ACQueueProbe MediaReadErrors DictionaryErrors P
 VMWARE_DOC_PROBES += UtilityFiles DocTreeErrors GrLayoutProbe GrInitTablesProbe GrInitReentry GrInitMenus PrivateMapProbe HeapReuse HeaderLayout GlobalStorage
 VMWARE_DOC_PROBES += CompilerOperands LexNumbers
 VMWARE_DOC_FILES := $(addsuffix .HC,$(addprefix Linux/Fixtures/,$(VMWARE_DOC_PROBES) GrInitTime GodDictSetup MapFileErrors DocLineOutput DocFileErrors GodDictProbe SupplementalMemory PaintingsProbe RezipProbe))
+VMWARE_DOC_FILES += Linux/Fixtures/SpawnLocalQueue.HC
 VMWARE_DICT := Home/Supplemental/Sup1Words/GodDict.HC
 VMWARE_PAINTINGS := $(addprefix Home/Supplemental/Sup1Blog/,Paintings1.HC Paintings2.HC)
 VMWARE_REZIP := Home/Supplemental/Sup1CodeScraps/Rezip.HC
