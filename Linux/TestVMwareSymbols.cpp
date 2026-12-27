@@ -1,8 +1,15 @@
 #include "VMwareOnce.hpp"
+#include "../Kernel/KernelA.UHPP"
+#include "../Adam/DolDoc/DocLinkIndex.UHPP"
+#include "Bootstrap/RedSeaMedia.hpp"
 
 #include <charconv>
+#include <cctype>
 #include <map>
+#include <set>
 #include <sstream>
+#include <utility>
+#include <vector>
 
 namespace {
 
@@ -33,7 +40,9 @@ uint64_t Hex(std::string_view word)
   return n;
 }
 
-Rows ReadTable(std::istream &in,bool stock)
+#include "TestSymbolLinks.hpp"
+
+Rows ReadTable(std::istream &in,bool stock,Rows *manual=nullptr)
 {
   std::map<std::string,size_t> counts;
   Rows rows;
@@ -42,6 +51,14 @@ Rows ReadTable(std::istream &in,bool stock)
   while (std::getline(in,line)) {
     if (line.ends_with('\r'))
       line.pop_back();
+    if (manual && line.starts_with("Manual ")) {
+      Check(began && !ended,"Manual link outside the symbol walk");
+      std::string_view data(line);
+      data.remove_prefix(7);
+      const std::string name(Word(data));
+      Check(!data.empty() && manual->emplace(name,data).second,"Empty or duplicate manual link");
+      continue;
+    }
     if (!line.starts_with("Table "))
       continue;
     if (line=="Table Begin") {
@@ -71,12 +88,14 @@ Rows ReadTable(std::istream &in,bool stock)
   return rows;
 }
 
-Rows ReadLog(const fs::path &path,bool stock)
+CTable ReadLog(const fs::path &path,bool stock)
 {
   std::ifstream in(path);
   if (!in)
     throw std::runtime_error("Cannot open "+path.string());
-  return ReadTable(in,stock);
+  CTable table;
+  table.rows=ReadTable(in,stock,&table.manual);
+  return table;
 }
 
 // Keep the help index, source filename and line. The distribution can
@@ -261,6 +280,33 @@ void TestComparison()
     std::istringstream in(missing+"Table End\n");
     ReadTable(in,false);
   },"Unexpected INS count");
+  CTable links{.rows={{"CLS A","1000010 0"},{"CLS I64i","20 0"},
+                     {"FUN Draw","36F"},{"EXP Draw","1"}},.manual={}};
+  Check(ManualNames(links.rows)==std::set<std::string>{"A","Draw"},
+        "Incorrect visible manual names");
+  MustReject([&]{ CheckManual(links,{}); },"number of manual links");
+  links.manual={{"A","3 3 T:/A.HH"},{"Draw","3 0 T:/Draw.HC"}};
+  MustReject([&]{ CheckManual(links,{}); },"Invalid manual line");
+  links.manual["Draw"]="-1 1 -";
+  MustReject([&]{ CheckManual(links,{}); },"stock link failures");
+  MustReject([&]{
+    std::istringstream duplicate(table.str()+"Manual Draw 3 1 T:/File\nManual Draw 3 2 T:/File\n");
+    Rows manual;
+    ReadTable(duplicate,false,&manual);
+  },"duplicate manual link");
+  constexpr auto index="Draw\tAdam/Draw.HC,4\n__unholyos_sysv.Draw\tAdam/Draw.UCPP,11\n";
+  Check(AtDefinition(index,"Draw","Doc/Source/Adam/Draw.HC.Z","4") &&
+        !AtDefinition(index,"Draw","Adam/Draw.HC","5") &&
+        AtDefinition(index,"__unholyos_sysv.Draw","Adam/Draw.UCPP","11") &&
+        !AtDefinition(index,"__unholyos_sysv.Draw","Adam/Draw.UCPP","1") &&
+        !AtDefinition(index,"__unholyos_sysv.Draw","Adam/Draw.asm","11"),
+        "Incorrect source position comparison");
+  const std::vector<std::string> lines{
+      "DrawIt();","public U0 Draw(","I64 x)","U0 MyDraw(","I64 x)","Draw::","PUSH RBP"};
+  Check(!AtDeclaration(lines,1,"Draw") && AtDeclaration(lines,2,"Draw") &&
+        AtDeclaration(lines,3,"Draw") && !AtDeclaration(lines,4,"Draw") &&
+        !AtDeclaration(lines,5,"Draw") && AtDeclaration(lines,7,"Draw"),
+        "Incorrect HolyC declaration comparison");
   std::cout<<"Verified symbol comparison rules\n";
 }
 
@@ -277,13 +323,17 @@ try {
     WriteDVD(dir/"rewrite.iso",OnceDVD(argv[3],startup,false));
   } else if (mode=="media" && argc==4)
     WriteDVD(argv[3],OnceDVD(argv[2],Source("SymbolTables.HC"),false));
-  else if (mode=="check" && argc==3) {
-    const auto rows=ReadLog(argv[2],false);
-    CheckNative(rows);
-    std::cout<<"Checked "<<rows.size()<<" native records after MakeHome\n";
-  } else if (mode=="compare" && argc==4)
-    Compare(ReadLog(argv[2],true),ReadLog(argv[3],false));
-  else if (mode=="test" && argc==2)
+  else if (mode=="check" && argc==4) {
+    const auto table=ReadLog(argv[2],false);
+    CheckManual(table,argv[3]);
+    CheckNative(table.rows);
+    std::cout<<"Checked "<<table.rows.size()<<" native records after MakeHome\n";
+  } else if (mode=="compare" && argc==5) {
+    const auto stock=ReadLog(argv[2],true),native=ReadLog(argv[3],false);
+    CheckManual(stock,{});
+    CheckManual(native,argv[4],stock.manual);
+    Compare(stock.rows,native.rows);
+  } else if (mode=="test" && argc==2)
     TestComparison();
   else
     throw std::runtime_error("Expected prepare, media, check, compare or test");

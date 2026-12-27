@@ -4,6 +4,7 @@ static int TestSymbolMedia(const char *qemu,const fs::path &iso,const fs::path &
 try {
   fs::create_directories(dir);
   CMonitor vm(qemu,iso,dir,"pc","1024",false);
+  vm.ResetDeadline(90s);
   vm.Connect();
   const auto serial=dir/"serial.log";
   const auto startup=vm.Boot(serial);

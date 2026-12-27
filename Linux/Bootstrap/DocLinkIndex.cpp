@@ -1,4 +1,5 @@
 #include "AssemblyEntry.hpp"
+#include "DocBindings.hpp"
 #include "DocLinkConstants.hpp"
 #include "RandomEntry.hpp"
 #include "RedSeaMedia.hpp"
@@ -242,6 +243,11 @@ static std::string OriginalSource(const std::string &path)
 
 using CGuestCalls=std::map<std::pair<std::string,unsigned>,std::string>;
 
+struct CAssemblyCalls
+{
+  CGuestCalls guests,cpp;
+};
+
 // HC_KERNEL_FRAMES exports one entry and two returns per argument count.
 // The three instruction sequences have separate labels in KernelA.inc.
 static void KernelFrames(const std::string &path,CNames &names)
@@ -272,8 +278,8 @@ static void KernelFrames(const std::string &path,CNames &names)
 // GLOBAL only declares the name. Send the editor to the label or to the
 // macro call that emits it, even when GLOBAL follows the definition.
 static void NativeAssembly(const std::string &path,CNames &names,CNames &imports,
-                           CGuestCalls &guests,CNames &local,CDocConstants &values,
-                           CNames &macros)
+                           CAssemblyCalls &calls,CNames &local,CDocConstants &values,
+                           CNames &macros,CNames &bodies)
 {
   std::ifstream in(path);
   if (!in)
@@ -342,7 +348,9 @@ static void NativeAssembly(const std::string &path,CNames &names,CNames &imports
       if (entry.global)
         exports.emplace(entry.name);
       if (!entry.guest.empty())
-        guests.emplace(std::pair{path,line},entry.guest);
+        calls.guests.emplace(std::pair{path,line},entry.guest);
+      if (!entry.cpp.empty())
+        calls.cpp.emplace(std::pair{path,line},entry.cpp);
       definitions.emplace_back(entry.name,line);
     }
   }
@@ -353,9 +361,10 @@ static void NativeAssembly(const std::string &path,CNames &names,CNames &imports
       AddSymbol(local,name,path,line,0);
   for (const auto &[name,line]:definitions)
     // BootDVD is a flat binary. Its BDVD labels have no GLOBAL directive.
-    if (exports.contains(name) || (path=="Adam/Opt/Boot/BootDVD.asm" && name.starts_with("BDVD_")))
+    if (exports.contains(name) || (path=="Adam/Opt/Boot/BootDVD.asm" && name.starts_with("BDVD_"))) {
       AddSymbol(names,name,path,line,0);
-    else
+      AddSymbol(bodies,name,path,line,0);
+    } else
       AddSymbol(local,name,path,line,0);
 }
 
@@ -528,7 +537,7 @@ static bool ForwardsTo(std::string_view body,std::string_view name)
 // Match routines and record instances within the original source file.
 // A private definition in another translation unit is a different link.
 static void NativeDefinitions(const std::string &path,CDefinitions &definitions,CNames &names,
-                              CNames &globals,CGuestCalls &forwarders,CNames &macros)
+                              CNames &globals,CGuestCalls &forwarders,CNames &macros,CNames &bodies)
 {
   std::ifstream in(path);
   if (!in)
@@ -542,7 +551,7 @@ static void NativeDefinitions(const std::string &path,CDefinitions &definitions,
   // KDefine puts the return type and the function name on separate lines.
   static const std::regex result(R"(^extern\s+"C"\s+[^;{}()]+[\w*&]\s*$)");
   static const std::regex next_name(R"(^\s*([A-Za-z_]\w*)\s*\()");
-  bool pending_result=false,more_constants=false;
+  bool pending_result=false,more_constants=false,local=false;
   // InsReg writes HolyC definitions into the registry as format strings.
   static const std::regex generated(R"hc(^\s*"\\n#define\s+([A-Za-z_]\w*)\s+.*\\n"\s*$)hc");
   int namespace_depth=0;
@@ -589,6 +598,7 @@ static void NativeDefinitions(const std::string &path,CDefinitions &definitions,
     std::smatch match;
     if (pending_result && std::regex_search(row,match,next_name)) {
       name=match[1].str();
+      local=false;
       rank=1;
       start=line;
     } else if (!row.empty() && row.find_first_not_of(" \t\r")==0) {
@@ -598,6 +608,7 @@ static void NativeDefinitions(const std::string &path,CDefinitions &definitions,
         AddSymbol(definitions,std::pair{original,match[1].str()},path,line,0);
       else if (std::regex_search(row,match,signature)) {
         name=match[1].str();
+        local=row.find("static ")!=row.npos;
         // Prefer the guest entry point over a private helper such as ICU8.
         rank=row.find("extern \"C\"")!=row.npos;
         start=line;
@@ -615,6 +626,8 @@ static void NativeDefinitions(const std::string &path,CDefinitions &definitions,
       continue;
     if (row[end]=='{') {
       AddSymbol(names,name,path,start,0);
+      if (implementation && !local)
+        AddSymbol(bodies,name,path,start,0);
       if (rank==2 && name.ends_with("Linked"))
         name.resize(name.size()-6);
       else if (rank==1 && name.ends_with("Cpp")) {
@@ -660,7 +673,9 @@ try {
   const std::regex variable(
       R"(^(?:public\s+)?_extern\s+\w+\s+[A-Za-z_]\w*[\t *]+([A-Za-z_]\w*)\s*(?:\[[^\]]*\]\s*)*;)");
   CNames symbols,native,names,imports,globals,variables,private_types,assembly,macros,programs;
-  CGuestCalls guests,forwarders;
+  CGuestCalls forwarders;
+  CAssemblyCalls calls;
+  CNames bodies;
   CDocConstants constants;
   CDefinitions definitions,private_records;
   std::set<std::string> records;
@@ -685,13 +700,13 @@ try {
           if (!record.ambiguous)
             AddSymbol(private_records,std::pair{original,name},path,record.line,0);
       }
-      NativeDefinitions(path,definitions,names,globals,forwarders,macros);
+      NativeDefinitions(path,definitions,names,globals,forwarders,macros,bodies);
       continue;
     }
     if (path=="Kernel/KernelA.inc")
       KernelFrames(path,names);
     if (path.ends_with(".asm") || path=="Kernel/KernelA.inc" || path=="Kernel/KCfg.inc") {
-      NativeAssembly(path,names,imports,guests,assembly,constants,macros);
+      NativeAssembly(path,names,imports,calls,assembly,constants,macros,bodies);
       continue;
     }
     if (path.ends_with(".inc")) {
@@ -874,8 +889,8 @@ try {
     // The guest adapter can raise a HolyC exception where the native
     // helper returns failure. Follow the exported wrapper's actual call.
     if (auto wrapper=names.find(name+"HC");wrapper!=names.end() && !wrapper->second.ambiguous) {
-      auto guest=guests.find({wrapper->second.file,wrapper->second.line});
-      if (guest!=guests.end()) {
+      auto guest=calls.guests.find({wrapper->second.file,wrapper->second.line});
+      if (guest!=calls.guests.end()) {
         const auto body=names.find(guest->second);
         if (body!=names.end() && !body->second.ambiguous && body->second.file.ends_with(".UCPP") &&
             OriginalSource(body->second.file)==link.file) {
@@ -908,6 +923,33 @@ try {
         target->second.file==adapter.first && target->second.line==adapter.second &&
         body!=names.end() && !body->second.ambiguous && body->second.file==adapter.first)
       target->second=body->second;
+  }
+  const auto bindings=DocBindings();
+  // Some native commands have no HolyC declaration on the DVD. Follow
+  // the exact NameHC -> NameCpp call, leaving existing names untouched.
+  for (const auto &name:bindings.commands) {
+    if (symbols.contains(name) || names.contains(name))
+      continue;
+    auto wrapper=names.find(name+"HC");
+    if (wrapper==names.end() || wrapper->second.ambiguous)
+      continue;
+    const auto &site=wrapper->second;
+    auto call=calls.cpp.find({site.file,site.line});
+    if (call==calls.cpp.end())
+      continue;
+    auto body=bodies.find(call->second);
+    if (body!=bodies.end() && !body->second.ambiguous && body->second.file.ends_with(".UCPP"))
+      symbols.emplace(name,body->second);
+  }
+  // Index module exports before merging in HolyC declarations. In
+  // particular, LexStmt2Bin has different native and HolyC entry points.
+  for (const auto &[label,definition]:bindings.modules) {
+    const auto &table=bodies.contains(definition) ? bodies :
+                      names.contains(definition) ? names : globals;
+    auto it=table.find(definition);
+    if (it==table.end() || it->second.ambiguous)
+      throw std::runtime_error("No unique native definition for "+label+" ("+definition+")");
+    symbols.emplace(label,it->second);
   }
   // Exact native spellings supplement the HolyC namespace. Even an
   // ambiguous HolyC name must not silently select an unrelated helper.

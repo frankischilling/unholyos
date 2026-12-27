@@ -6,6 +6,7 @@
 #include "../../Adam/DolDoc/DocLinkIndex.UHPP"
 #include "../BootMedia.hpp"
 #include "AssemblyEntry.hpp"
+#include "NativeBodyName.hpp"
 #include "RandomEntry.hpp"
 
 #include <algorithm>
@@ -15,7 +16,6 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <cxxabi.h>
 #include <fstream>
 #include <map>
 #include <memory>
@@ -272,31 +272,6 @@ SourceMapLines(const std::filesystem::path &image, const std::string &section,
   return lines;
 }
 
-// Keep the enclosing C++ name when GCC splits a function or the linker
-// retains a local template instantiation. These labels are for %p only.
-static std::string NativeBodyName(const std::string &symbol)
-{
-  auto name=symbol.substr(0,symbol.find('.'));
-  if (name.starts_with("_Z")) {
-    int status;
-    std::unique_ptr<char,decltype(&std::free)> text(
-        abi::__cxa_demangle(name.c_str(),nullptr,nullptr,&status),&std::free);
-    if (!status && text) {
-      name=text.get();
-      constexpr std::string_view local="(anonymous namespace)::";
-      if (name.starts_with(local))
-        name.erase(0,local.size());
-      // A template can include a complete function signature in one of
-      // its arguments. Keep the qualified name of the outer function.
-      name.resize(std::min(name.size(),name.find_first_of("<(")));
-      if (const auto space=name.rfind(' ');space!=name.npos)
-        name.erase(0,space+1);
-    }
-  }
-  if (name.empty() || name.size()>=STR_LEN || name.find_first_of("$\"\\\r\n")!=name.npos)
-    return {};
-  return name;
-}
 
 class CSourceMap
 {

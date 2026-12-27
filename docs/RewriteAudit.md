@@ -86,6 +86,15 @@ records on the native DVD include the C++ and assembly exports. For
 clobber masks agree. The test checks live declarations separately from
 the build map and the execution tests.
 
+The same probe asks [EdLinkCvt](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Adam/DolDoc/DocLink.HC#L197)
+for every visible manual name. Both native builds opened 5,580 links
+in 381 installed files. Of those, 3,211 matched indexed definitions
+and 2,348 more matched the stock HolyC locations. The remaining 21
+were declarations in the archived DVD and sound sources. Those names
+were absent from the stock Home table. The probe checks line numbers
+and reads the files from the test DVD. It does not open 5,580 editor
+windows.
+
 ## Distribution files
 
 Set `TEMPLEOS_REFERENCE_DIR` to a clean extraction of revision

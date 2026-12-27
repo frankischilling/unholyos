@@ -35,9 +35,11 @@ vmware-reference: $(VMWARE_TOOL)
 	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) $(VMWARE_COMM_ARGS) stock "$(TEMPLEOS_REFERENCE_ISO)" "$(VMWARE_DIR)/TempleOS-DVD" "" "$(VMWARE_DVD_IDE)"
 
 VMWARE_SYMBOLS := $(BUILD)/Linux/TestVMwareSymbols
-$(VMWARE_SYMBOLS): Linux/TestVMwareSymbols.cpp Linux/BootMedia.hpp Linux/VMwareProbe.hpp Linux/VMwareOnce.hpp
+$(VMWARE_SYMBOLS): Linux/TestVMwareSymbols.cpp Linux/BootMedia.hpp Linux/VMwareProbe.hpp Linux/VMwareOnce.hpp \
+                   Linux/Bootstrap/RedSeaMedia.hpp Linux/TestSymbolLinks.hpp Adam/DolDoc/DocLinkIndex.UHPP \
+                   Kernel/KernelA.UHPP $(HOST_COMPRESS)
 	mkdir -p $(@D)
-	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
+	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $< $(HOST_COMPRESS)
 
 .PHONY: vmware-symbols test-vmware-symbols test-symbol-comparison
 vmware-symbols: $(VMWARE_SYMBOLS) $(VMWARE_TOOL) $(RUN_ISO) Linux/Fixtures/SymbolTables.HC
@@ -46,7 +48,7 @@ vmware-symbols: $(VMWARE_SYMBOLS) $(VMWARE_TOOL) $(RUN_ISO) Linux/Fixtures/Symbo
 	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) dvd "$(VMWARE_DIR)/symbols/rewrite.iso" "$(VMWARE_DIR)/UnholyOS-Symbols"
 
 test-vmware-symbols: $(VMWARE_SYMBOLS)
-	$< compare "$(VMWARE_DIR)/TempleOS-Symbols/serial.log" "$(VMWARE_DIR)/UnholyOS-Symbols/serial.log"
+	$< compare "$(VMWARE_DIR)/TempleOS-Symbols/serial.log" "$(VMWARE_DIR)/UnholyOS-Symbols/serial.log" "$(VMWARE_DIR)/symbols/rewrite.iso"
 
 $(BUILD)/vmware-symbols.iso: $(VMWARE_SYMBOLS) $(ISO) Linux/Fixtures/SymbolTables.HC
 	$< media "$(ISO)" "$@"
@@ -54,7 +56,7 @@ $(BUILD)/vmware-symbols.iso: $(VMWARE_SYMBOLS) $(ISO) Linux/Fixtures/SymbolTable
 test-symbol-comparison: $(VMWARE_SYMBOLS) $(BOOT_TEST) $(BUILD)/vmware-symbols.iso
 	$< test
 	$(BOOT_TEST) --vmware-symbols "$(QEMU)" "$(BUILD)/vmware-symbols.iso" "$(BUILD)/symbol-log"
-	$< check "$(BUILD)/symbol-log/serial.log"
+	$< check "$(BUILD)/symbol-log/serial.log" "$(BUILD)/vmware-symbols.iso"
 
 test: test-symbol-comparison
 

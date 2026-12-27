@@ -271,10 +271,14 @@ static int TestNativeKernelImage(char **argv)
     test.wait_text("Boot layouts 1FFF DONE",1000);
     test.cmd(R"(ExeFile2("::/KCfgNumbers.HC");)");
     test.wait_text("Boot numbers FF DONE",1000);
+    // The three rejected layouts print lines wider than the terminal.
+    // Wrap them so horizontal scrolling cannot hide the result.
+    test.cmd("DocClear(,1);Bool pack_wrap=LBts(&DocPut->flags,DOCf_WORD_WRAP);");
     test.cmd(R"(ExeFile2("::/KCfgLayoutPack.HC");)");
     test.wait_text("Packed layouts FFFF DONE",1000);
     test.cmd(R"(ExeFile2("::/KCfgNumberPack.HC");)");
     test.wait_text("Packed numbers FF DONE",1000);
+    test.cmd("if (!pack_wrap) LBtr(&DocPut->flags,DOCf_WORD_WRAP);");
     vm.ResetDeadline(120s);
     test.cmd("DocClear(,1);");
     test.cmd(R"(ExeFile2("::/KCfgMountPack.HC");)");

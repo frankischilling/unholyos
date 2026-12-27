@@ -111,6 +111,20 @@ comparison. The probe checks whether a function has an entry address
 and records the operation number for intrinsics. It does not compare
 machine addresses across kernels or call every function.
 
+For each visible source name, the probe asks `EdLinkCvt` to resolve
+`MN:` in the Home task. The checker opens the corresponding source on
+`symbols/rewrite.iso`. Keep that file with the two logs. A module name
+must match the exact file and line in `Doc/Source/Symbols.TXT`.
+A live HolyC declaration can take precedence over the index. The
+checker compares it with TempleOS when available and accepts a
+declaration that continues immediately after `(` or `::`.
+
+The stock DVD resolves 4,924 of 4,928 names. The four misses are
+`ST_HOST_OSES`, `ST_HOST_VMS`, `ST_RAINBOW_10` and
+`ST_RHYTHM_COMPLEXITY`. All four open source on the native DVD.
+A missing or duplicate name, a line outside its file or a missing
+module definition fails the run.
+
 `make test-symbol-comparison` runs the reader tests, boots the native
 probe DVD in QEMU and checks the live records. The paired Workstation
 run above supplies the stock comparison.

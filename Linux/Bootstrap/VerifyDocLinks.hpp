@@ -3,6 +3,7 @@
 #include "../../Adam/DolDoc/DocLinkIndex.UHPP"
 #include "AssemblyLinks.hpp"
 #include "DocLinkConstants.hpp"
+#include "DocBindings.hpp"
 #include "RandomEntry.hpp"
 #include "VerifyKernelC.hpp"
 #include "VerifyNativeLinks.hpp"
@@ -164,6 +165,11 @@ static void VerifyDocLinks(const CFiles &dvd)
   const CAssemblyLinks assembly_links(dvd);
   for (const auto &[name,site]:assembly_links.sites)
     entries.emplace(name,site.label);
+  const auto bindings=DocBindings();
+  for (const auto &[label,body]:bindings.modules) {
+    Require(lookup(label),"Missing native module link for "+label);
+    entries.emplace(label,body);
+  }
   std::string previous;
   size_t symbols=0,topics=0;
   for (size_t pos=0;pos<index.size();) {
@@ -200,6 +206,11 @@ static void VerifyDocLinks(const CFiles &dvd)
     Require(path,"Missing source for "+name);
     return std::string(path,std::string_view(path).find('\n'));
   };
+  for (const char *name:{"ACDictGen","BootHDInsRecord","DVDEject","DitherColorDrawIt",
+                         "EFIDim","EFIStretch","HDMicRead","ISightPreview","MacInfo",
+                         "WebCamPreview","WebCamRead","WebCamStart","WebCamStop","WebCamWindow"})
+    Require(bindings.commands.contains(name) && destination(name)==destination(std::string(name)+"Cpp"),
+            "Native command missed its C++ body for "+std::string(name));
   for (const auto &[name,path]:std::map<std::string,std::string>{
       {"TimeFileRead","Apps/TimeClock/TimeClk.HC,15"},
       {"Budget","Apps/Budget/BgtMain.HC,170"},
