@@ -1,6 +1,7 @@
 #include "../Adam/Ctrls/CtrlsA.UHPP"
 #include "../Adam/Menu.UHPP"
 #include "KExts.UHPP"
+#include "BlkDev/DskATA.UHPP"
 
 extern "C" void UserCmdLineHC(),ExitHC();
 
@@ -690,6 +691,8 @@ extern "C" CTask *TaskEnd()
     return task->next_task;
   }
   if (task->task_end_cb) {
+    // The callback replaces the saved RIP and may issue another command.
+    ATAChannelsRelease(task);
     task->wake_jiffy = 0;
     __atomic_fetch_and(&task->task_flags, ~TASKF_KILL_TASK, __ATOMIC_RELAXED);
     TaskRstAwaitingMsgCpp(task);

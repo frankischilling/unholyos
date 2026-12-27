@@ -14,6 +14,8 @@ bool ATAPIReadRetry(uint32_t sectors,Read read)
   return read(0);
 }
 
+struct CTask;
+void ATAChannelsRelease(CTask *task);
 struct CBlkDev;
 extern "C" bool ATAPIReadBlks2Cpp(CBlkDev &bd,uint64_t timeout,uint8_t *buf,
                                   uint64_t native_blk,int64_t cnt,uint8_t lock);

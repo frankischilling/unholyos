@@ -9,6 +9,8 @@ constexpr CTextProbe ata_report_probes[]{
      "DONE", "ATA capacity 7F FF F DONE\n", {}, true},
     {"ata-command", "/ATACommandProbe.HC", "", "ATA command ",
      "DONE", "ATA command FFF FF FF 7F DONE\n", {}, true},
+    {"ata-poll", "/ATAPoll.HC", "", "ATA polling ",
+     "DONE", "ATA polling FFF DONE\n", {}, true},
     {"ata-track", "/ATAPITrackProbe.HC", "", "ATA track ",
      "DONE", "ATA track 3F F DONE\n", {}, true},
     {"boot-dvd-probe", "/BootDVDProbe.HC", "", "DVD identity ",

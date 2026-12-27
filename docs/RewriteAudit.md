@@ -628,11 +628,12 @@ Linux/make_tosz
   `DskClus.UCPP` supplies cluster traversal, allocation,
   reads and writes, and `DirNew` publishes RedSea and FAT32 directory
   entries. RedSea retains the reference free-extent queue and uses its
-  best-fit selection. Drive and device deletion, enabling/disabling, and initial
-  disk-change handling are implemented; complete chain ownership,
-  recovery after persistent hardware I/O errors, general open-stream lifetime,
-  removable-media
-  behavior and multi-CPU locking still need work. ATA discovery follows
+  best-fit selection. The drive code handles deletion, enabling,
+  disabling and initial disc changes. [IDE polling](ATA.md#ide-polling-and-task-exit)
+  covers timeouts, two callers on a channel, two independent command
+  ports and task death inside a wait. Open questions include chain
+  ownership, persistent hardware errors, open-stream lifetime, media
+  changes and concurrent operations across CPUs. ATA discovery follows
   extended partition chains. [IDE addressing](ATA.md) covers 28-bit and
   48-bit PIO and the whole-drive tests. `Fmt` can initialize mounted logical volumes.
   `DskPrt` can partition a writable ATA device and can obtain a device
