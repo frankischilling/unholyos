@@ -11,6 +11,7 @@ struct CAssemblyEntry
   std::string_view name;
   bool global;
   std::string_view guest{};
+  bool imported=false;
 };
 
 static inline CAssemblyEntry AssemblyEntry(std::string_view row)
@@ -23,7 +24,8 @@ static inline CAssemblyEntry AssemblyEntry(std::string_view row)
   if (space==row.npos)
     return {};
   const auto token=row.substr(start,space-start);
-  const bool global=token=="HEAP_ALLOC_HOLYC" || token=="MESH_ENTRY";
+  const bool imported=token=="SPRITE_DRAW_IMPORT" || token=="COMPILER_IMPORT";
+  const bool global=token=="HEAP_ALLOC_HOLYC" || token=="MESH_ENTRY" || imported;
   static constexpr std::string_view macros[]{
       "HOLYC_CPP","HOLYC_PRINT","IRQ_FRAME","GR_PRINT","DOC_TREE_PRINT",
       "GR_POINT","GR_DEPTH_GUEST","AMATH_INVERSE","HYPERBOLIC",
@@ -61,5 +63,5 @@ static inline CAssemblyEntry AssemblyEntry(std::string_view row)
       }
     }
   }
-  return {name,global};
+  return {name,global,{},imported};
 }

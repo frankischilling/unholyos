@@ -33,7 +33,7 @@ HOLYC_CPP GrVLineHC,GrVLineCpp,6
 HOLYC_CPP GrRayLenMinusHC,GrRayLenMinus,3
 HOLYC_CPP GrRayLenHC,GrRayLen,5
 
-GLOBAL GrProbabilityRay8
+GLOBAL GrProbabilityRay8:function (GrProbabilityRay8.end-GrProbabilityRay8)
 ; GrRayLen has accepted a complete cell. Sample once per pixel in
 ; scan order, including the right-to-left half of the ray.
 GrProbabilityRay8:
@@ -56,13 +56,14 @@ GrProbabilityRay8:
 	JNZ	.pixel
 	POP	RBX
 	RET
+.end:
 
 GLOBAL GrPutSHC,GrVPutSHC
 EXTERN GrPutS,GrVPutS
 HOLYC_CPP GrPutSHC,GrPutS,4
 HOLYC_CPP GrVPutSHC,GrVPutS,4
 
-GLOBAL GrProbabilityDepthSpan
+GLOBAL GrProbabilityDepthSpan:function (GrProbabilityDepthSpan.end-GrProbabilityDepthSpan)
 
 ; GrBitMap.HC: GrHLine/GrVLine probability dither on an unobstructed
 ; depth span. SysV arguments are pixels, depth, count, stride, z, dz,
@@ -114,3 +115,4 @@ GrProbabilityDepthSpan:
 	POP	RBP
 	POP	RBX
 	RET
+.end:

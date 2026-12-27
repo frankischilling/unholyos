@@ -241,12 +241,21 @@
 	HC_FRAME_LEAVE
 %endmacro
 
+; The shared entry and return code lives in KUtils. Give the two
+; return paths separate ranges where the byte result falls through.
+%macro HC_FRAME_RANGE 1
+GLOBAL %1:function (%1.end-%1)
+%endmacro
+
 ; Keep the call site in each adapter. Variadic calls use the plain RET.
 %macro HC_RETURN_TABLE 1
 %assign %%argc 0
 %rep %1+1
+	HC_FRAME_RANGE HC_RETURN_U8_%+%%argc
 HC_RETURN_U8_%+%%argc:
 	MOVZX	EAX,AL
+.end:
+	HC_FRAME_RANGE HC_RETURN_%+%%argc
 HC_RETURN_%+%%argc:
 	HC_FRAME_LEAVE
 %if %%argc
@@ -254,6 +263,7 @@ HC_RETURN_%+%%argc:
 %else
 	RET
 %endif
+.end:
 %assign %%argc %%argc+1
 %endrep
 %define HC_MAX_RETURN_ARGS %1
@@ -287,11 +297,13 @@ HC_RETURN_%+%%argc:
 %macro HC_ENTRY_TABLE 1
 %assign %%argc 0
 %rep %1+1
+	HC_FRAME_RANGE HC_ENTRY_%+%%argc
 HC_ENTRY_%+%%argc:
 	POP	RAX
 	HC_FRAME_ARGS %%argc
 	PUSH	RAX
 	RET
+.end:
 %assign %%argc %%argc+1
 %endrep
 %define HC_MAX_ENTRY_ARGS %1
@@ -301,15 +313,15 @@ HC_ENTRY_%+%%argc:
 ; Keep the C++ call inside each named adapter for Caller and the source map.
 %macro HC_KERNEL_FRAMES 1
 %define HC_KERNEL_ARGS 12
+%ifidni %1,GLOBAL
+	HC_ENTRY_TABLE HC_KERNEL_ARGS
+	HC_RETURN_TABLE HC_KERNEL_ARGS
+%else
 %assign %%argc 0
 %rep HC_KERNEL_ARGS+1
 	%1 HC_ENTRY_%+%%argc,HC_RETURN_%+%%argc,HC_RETURN_U8_%+%%argc
 %assign %%argc %%argc+1
 %endrep
-%ifidni %1,GLOBAL
-	HC_ENTRY_TABLE HC_KERNEL_ARGS
-	HC_RETURN_TABLE HC_KERNEL_ARGS
-%else
 %define HC_MAX_ENTRY_ARGS HC_KERNEL_ARGS
 %define HC_MAX_RETURN_ARGS HC_KERNEL_ARGS
 %endif
@@ -396,7 +408,7 @@ HC_ENTRY_%+%%argc:
 ; Pass the drawing calls through the existing HolyC exports. Each callee
 ; returns with its fixed arguments removed from the stack.
 %macro SPRITE_DRAW_IMPORT 3
-GLOBAL %1
+GLOBAL %1:function (%1.import_end-%1)
 EXTERN %2
 %1:
 %if %3>6
@@ -427,6 +439,7 @@ EXTERN %2
 %endif
 		CALL	%2
 		RET
+.import_end:
 %endmacro
 
 %macro CALL_HOLYC_CALLBACK 2

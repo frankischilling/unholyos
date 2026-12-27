@@ -867,12 +867,20 @@ static Bytes MakeMap(const CElfFile &elf, const fs::path &input,
 {
   const auto definitions=HolyCDefinitions();
   const auto wrappers=SourceMapWrappers();
+  // ExePutS in the kernel and DocPutCpp in the compiler are imports.
+  // The same symbol in the other module has its own instruction rows.
+  constexpr std::string_view suffix=".import_end";
+  std::set<std::string_view> imports;
+  for (const auto &symbol:elf.symbols)
+    if (symbol.name.ends_with(suffix))
+      imports.insert(std::string_view(symbol.name).substr(0,symbol.name.size()-suffix.size()));
   CAssemblySites sites;
   std::map<std::tuple<size_t,uint64_t,std::string_view>,const CSourceMapLine *> labels;
   for (const auto &symbol:elf.symbols) {
     const auto section=symbol.header.st_shndx;
     const auto site=wrappers.find(symbol.name);
     if (section>=elf.sections.size() || site==wrappers.end() ||
+        (site->second.imported && !imports.contains(symbol.name)) ||
         site->second.location.file.empty() || ELF64_ST_BIND(symbol.header.st_info)==STB_LOCAL)
       continue;
     const auto offset=symbol.header.st_value-elf.sections[section].header.sh_addr;

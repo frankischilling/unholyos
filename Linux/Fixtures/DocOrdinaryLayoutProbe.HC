@@ -27,7 +27,7 @@ U8 *DocOrdinaryTag(CDoc *,CDocEntry *entry,CTask *task)
   return StrNew("dynamic tag",task);
 }
 
-CDoc *DocOrdinaryNew(Bool controls)
+CDoc *DocOrdinaryNew(I64 controls)
 {
   CDoc *doc=DocNew;
   CDocEntry *entry;
@@ -40,7 +40,15 @@ CDoc *DocOrdinaryNew(Bool controls)
   doc->settings_head.left_margin=2;
   doc->settings_head.indent=1;
   doc->settings_head.cur_text_attr=0x19;
-  if (controls) {
+  if (controls==2) {
+    DocPrint(doc,"First\n$$WW,1$$$$FG,5$$$$TX+CX,\"heading\"$$\n");
+    for (i=0;i<10;i++) {
+      DocPrint(doc,"T:/Home>$$PT$$Dir;\t%02d\n",i);
+      DocPrint(doc,"$$FD,3$$$$BD,4$$files: $$LK,\"Kernel\",A=\"MN:KMain\"$$");
+      DocPrint(doc,"\t$$BG,6$$bytes$$FG,7$$\n$$FG$$$$BG$$done\n");
+    }
+    DocPrint(doc,"$$WW,0$$$$UL,1$$end$$UL,0$$.\n");
+  } else if (controls) {
     DocPrint(doc,"Heading\n$$FG,3$$Color\n");
     entry=DocPrint(doc,"$$TX+TC,\"seed\"$$");
     entry->tag_cb=&DocOrdinaryTag;
@@ -58,7 +66,7 @@ U0 DocOrdinaryLayoutProbe()
   CDoc *a,*b;
   I64 checks=0,i;
 
-  for (i=0;i<2;i++) {
+  for (i=0;i<3;i++) {
     a=DocOrdinaryNew(i);
     b=DocOrdinaryNew(i);
     DocRecalc(a);
@@ -73,7 +81,7 @@ U0 DocOrdinaryLayoutProbe()
     DocRecalc(a);
     DocRecalc(b,RECALCF_TO_HTML);
     if (DocOrdinarySame(a,b))
-      checks|=4<<i;
+      checks|=8<<i;
     DocDel(b);
     DocDel(a);
   }

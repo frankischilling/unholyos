@@ -91,6 +91,7 @@ struct CAssemblySite
 {
   CSourceMapLine location;
   bool label;
+  bool imported;
 };
 
 static std::map<std::string,CAssemblySite,std::less<>> SourceMapWrappers()
@@ -102,9 +103,9 @@ static std::map<std::string,CAssemblySite,std::less<>> SourceMapWrappers()
     std::ifstream in(path);
     std::string row;
     for (uint32_t line=1;std::getline(in,row);line++) {
-      auto add=[&](std::string name,bool label) {
+      auto add=[&](std::string name,bool label,bool imported=false) {
         auto [entry,inserted]=wrappers.try_emplace(std::move(name),
-                              CAssemblySite{{path.generic_string(),line},label});
+                              CAssemblySite{{path.generic_string(),line},label,imported});
         if (!inserted)
           entry->second={};
       };
@@ -120,17 +121,15 @@ static std::map<std::string,CAssemblySite,std::less<>> SourceMapWrappers()
       const auto space=text.find_first_of(" \t;\r");
       const auto token=text.substr(0,space);
       const bool label=token.ends_with(':');
-      std::string_view name;
       if (label) {
         if (token.starts_with('.') || token.starts_with('%'))
           continue;
-        name=token.substr(0,token.size()-1);
+        add(std::string(token.substr(0,token.size()-1)),true);
       } else {
-        name=AssemblyEntry(text).name;
-        if (name.empty())
-          continue;
+        const auto entry=AssemblyEntry(text);
+        if (!entry.name.empty())
+          add(std::string(entry.name),false,entry.imported);
       }
-      add(std::string(name),label);
     }
   };
   for (const auto *dir:{"Kernel","Adam","Compiler"})

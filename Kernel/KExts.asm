@@ -4,7 +4,7 @@ EXTERN compiler_imports,RaiseHolyC
 
 ; System V imports preserve arguments, including aggregate-return storage.
 %macro COMPILER_IMPORT 2
-GLOBAL %1
+GLOBAL %1:function (%1.import_end-%1)
 %1:
 		MOV	R11,[REL compiler_imports]
 		TEST	R11,R11
@@ -13,6 +13,7 @@ GLOBAL %1
 		TEST	R11,R11
 		JZ	CompilerImportMissing
 		JMP	R11
+.import_end:
 %endmacro
 
 COMPILER_IMPORT _Z11AsmHashLoadv,0
@@ -49,8 +50,10 @@ COMPILER_IMPORT CmpCtrlDelCpp,248
 COMPILER_IMPORT ExeCmdLineRun,256
 COMPILER_IMPORT MenuParseCpp,264
 
+STATIC CompilerImportMissing:function (CompilerImportMissing.end-CompilerImportMissing)
 CompilerImportMissing:
 		MOV	RDI,0x7478456665646E55 ; UndefExt
 		JMP	RaiseHolyC
+.end:
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

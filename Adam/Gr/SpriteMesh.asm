@@ -2,7 +2,8 @@ BITS 64
 %include "Kernel/KernelA.inc"
 SECTION .text
 
-GLOBAL MeshDrawItHC,MeshDrawFrameHC,MeshMPDrawItHC,MeshEditLoopHC,MeshGrPrint,MeshCallHolyC4,MeshCallHolyC5
+GLOBAL MeshDrawItHC,MeshDrawFrameHC,MeshMPDrawItHC,MeshEditLoopHC,MeshCallHolyC4,MeshCallHolyC5
+GLOBAL MeshGrPrint:function (MeshGrPrint.end-MeshGrPrint)
 EXTERN MeshDrawItCpp,MeshDrawFrameCpp,MeshMPDrawItCpp,MeshEditLoopCpp,GrPrintHC
 
 HOLYC_CPP MeshDrawItHC,MeshDrawItCpp,2
@@ -68,15 +69,17 @@ MESH_ENTRY MeshUpdateMenuGuestHC,MeshUpdateMenu,1
 MESH_ENTRY SpriteMeshEdGuestHC,SpriteMeshEdCpp,3
 
 ; The packed CMeshFrame can put mp_not_done_flags on a four-byte boundary.
-GLOBAL MeshJobDone
+GLOBAL MeshJobDone:function (MeshJobDone.end-MeshJobDone)
 MeshJobDone:
 		LOCK BTR QWORD [RDI],RSI
 		RET
+.end:
 
-GLOBAL MeshJobsPending
+GLOBAL MeshJobsPending:function (MeshJobsPending.end-MeshJobsPending)
 MeshJobsPending:
 		MOV	RAX,[RDI]
 		RET
+.end:
 
 SPRITE_DRAW_IMPORT MeshCtrlFindUnique,CtrlFindUniqueHC,2
 SPRITE_DRAW_IMPORT MeshMat4x4IdentNew,Mat4x4IdentNewHC,1
@@ -123,6 +126,7 @@ MeshGrPrint:
 		CALL	GrPrintHC
 		ADD	RSP,9*8
 		RET
+.end:
 
 SECTION .rodata
 MeshStatus:	DB	"%6.3f%% (%d,%d,%d)",0

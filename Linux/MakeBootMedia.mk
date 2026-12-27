@@ -1,7 +1,10 @@
 ifneq ($(findstring clang,$(CXX)),)
-# Clang's switch tables for DolDoc commands and links crowd the DVD loader.
-$(BUILD)/Adam/DolDoc/DocPlain.o $(BUILD)/Adam/DolDoc/DocLink.o: private KERNEL_CXXFLAGS += -fno-jump-tables
-$(BUILD)/Adam/DolDoc/DocPlain.o $(BUILD)/Adam/DolDoc/DocLink.o: $(BUILD)/%.o: %.UCPP Linux/MakeBootMedia.mk
+# Keep boot configuration, debugger and editor command tables below the DVD loader.
+SMALL_SWITCH_OBJ := $(addprefix $(BUILD)/,Kernel/KMain.o Kernel/KDbg.o Kernel/EdLite.o \
+	Linux/KernelTest/Kernel/KMain.o Adam/DolDoc/DocPlain.o Adam/DolDoc/DocLink.o)
+$(SMALL_SWITCH_OBJ): private KERNEL_CXXFLAGS += -fno-jump-tables
+$(filter-out $(BUILD)/Linux/KernelTest/%,$(SMALL_SWITCH_OBJ)): $(BUILD)/%.o: %.UCPP Linux/MakeBootMedia.mk
+$(BUILD)/Linux/KernelTest/Kernel/KMain.o: Kernel/KMain.UCPP Linux/MakeBootMedia.mk
 endif
 
 NATIVE_CODE := $(ASM_SRC) $(CXX_SRC) $(COMPILER_ASM_SRC) $(COMPILER_CXX_SRC) $(HDD_BOOT_SOURCES)
