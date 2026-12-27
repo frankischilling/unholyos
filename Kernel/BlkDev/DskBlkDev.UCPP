@@ -6,9 +6,7 @@ uint64_t disk_lock_flags;
 
 bool BlkDevRegistered(const CBlkDev *bd)
 {
-  const auto offset=uintptr_t(bd)-uintptr_t(blkdev.blkdevs);
-  return blkdev.blkdevs && offset<sizeof(CBlkDev)*BLKDEVS_NUM &&
-         !(offset%sizeof(CBlkDev)) && bd->bd_signature==BD_SIGNATURE_VAL;
+  return BlkDevSlot(blkdev,bd) && bd->bd_signature==BD_SIGNATURE_VAL;
 }
 
 // RedSeaValidate can throw before BlkDevAdd sets lock_fwding. The
@@ -68,14 +66,11 @@ bool BlkDevMediaPin(CBlkDev &bd)
     return false;
   if (BlkDevMediaPinned(bd))
     return true;
-  if (!ATAPIPreventRemoval(bd,true))
+  auto *devices=blkdev.blkdevs;
+  if (!ATAPIPreventRemoval(bd,true) || blkdev.blkdevs!=devices)
     return false;
-  for (size_t i=0;i<BLKDEVS_NUM;i++)
-    if (&bd==&blkdev.blkdevs[i]) {
-      media_pinned[i]=true;
-      return true;
-    }
-  return false;
+  media_pinned[&bd-devices]=true;
+  return true;
 }
 
 void BlkDevMediaUnpin(CBlkDev &bd)
@@ -360,14 +355,8 @@ CBlkDev *BlkDevNextFreeSlot(uint8_t first_drv_let,uint32_t type)
 
 bool BlkDevDeleteReady(const CBlkDev *bd)
 {
-  if (!bd || !blkdev.blkdevs || !blkdev.drvs) return false;
-  bool found=false;
-  for (size_t i=0;i<BLKDEVS_NUM;i++)
-    if (bd==&blkdev.blkdevs[i]) {
-      found=true;
-      break;
-    }
-  if (!found || (bd->locked_flags&1) || bd->owning_task ||
+  if (!blkdev.drvs || !BlkDevSlot(blkdev,bd) ||
+      (bd->locked_flags&1) || bd->owning_task ||
       ((bd->flags&BDF_INIT_IN_PROGRESS) && !BlkDevShortImage(*bd)))
     return false;
   if (bd->bd_signature==BD_SIGNATURE_VAL && BlkDevImageBacking(bd))
@@ -380,13 +369,13 @@ bool BlkDevDeleteReady(const CBlkDev *bd)
   if (bd->bd_signature==BD_SIGNATURE_VAL &&
       (!lock_bd || (lock_bd->locked_flags&1) || lock_bd->owning_task))
     return false;
-  auto *ram=bd->type==BDT_RAM ? bd->RAM_dsk : nullptr;
+  // BlkDevDel leaves RAM_dsk allocated. Replacing a drive on the same
+  // buffer must still let the caller release either device record.
   for (size_t i=0;i<BLKDEVS_NUM;i++) {
     const auto &other=blkdev.blkdevs[i];
     if (&other==bd || other.bd_signature!=BD_SIGNATURE_VAL) continue;
     if (other.lock_fwding==bd ||
-        (other.file_dsk && other.file_dsk->dv && other.file_dsk->dv->bd==bd) ||
-        (ram && other.RAM_dsk==ram))
+        (other.file_dsk && other.file_dsk->dv && other.file_dsk->dv->bd==bd))
       return false;
   }
   for (size_t i=0;i<DRVS_NUM;i++)

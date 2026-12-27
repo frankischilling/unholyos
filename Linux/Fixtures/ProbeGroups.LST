@@ -19,6 +19,8 @@ AtaLBA48Probe
 DskPrtProbe
 ATAReportProbe
 ATAIdentifyProbe
+ATAMountSlots
+DriveReplacement
 ATACapacityProbe
 ATACommandProbe
 ATAPoll

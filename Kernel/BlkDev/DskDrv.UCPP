@@ -604,9 +604,8 @@ void DrvDelete(CDrv &dv,bool discard_cache)
   ISO1SetNameMode(dv,CISONameMode::None);
   if (discard_cache) DskCacheInvalidate2Cpp(&dv);
   DrvResidentClear(dv);
-  for (size_t i=0;i<DRVS_NUM;i++)
-    if (blkdev.let_to_drv[i]==&dv)
-      blkdev.let_to_drv[i]=&blkdev.drvs[i];
+  // DrvMap points at the slot itself. Its aliases become valid again
+  // when a later mount fills the same physical record.
   DrvFreeListClear(dv);
   DrvFATCacheDrop(dv);
   MemSet(&dv,0,sizeof(dv));
@@ -662,9 +661,6 @@ extern "C" CDrv *DrvMakeFreeSlotCpp(uint8_t drv_let)
     okay=DrvDeleteReady(res);
     if (okay) {
       DrvDelete(*res);
-      if (adam_task && adam_task->hash_table)
-        ResidentDriveClear('A'+i);
-      blkdev.let_to_drv[i]=res;
       res->drv_let='A'+i;
     }
   }

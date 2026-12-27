@@ -41,8 +41,9 @@ U0 StorageLifecycleNativeProbe()
   old_let=Drv2Let(dv);
   if (!Let2Drv('S',FALSE) && DrvMap('S',dv)) {
     BlkDevDel(bd);
-    if (blkdev.let_to_drv['S'-'A']==alias && !Let2Drv('S',FALSE) &&
+    if (blkdev.let_to_drv['S'-'A']==dv && !Let2Drv('S',FALSE) &&
         !Let2Drv(old_let,FALSE)) res|=8;
+    blkdev.let_to_drv['S'-'A']=alias;
   } else BlkDevDel(bd);
   if (!bd->bd_signature && !dv->dv_signature && MSize(ram)>=128*BLK_SIZE) {
     MemSet(ram,0x5A,BLK_SIZE);

@@ -43,7 +43,7 @@ extern "C" bool BootDVDProbe(CBlkDev &bd)
   return false;
 }
 
-static bool BootDVDProbeChannel(CBlkDev &bd, uint16_t base0)
+static bool BootDVDProbeChannel(CBlkDev &bd,uint32_t base0)
 {
   bd.base0 = base0;
   bd.unit=0;
@@ -83,16 +83,14 @@ extern "C" void ATARepEntry(int64_t base0,int64_t base1,int64_t unit,
   const uint64_t ports[]={uint64_t(base0),uint64_t(base1),uint64_t(unit)};
   PrintCpp("Base0:0x%04X Base1:0x%04X Unit:%d$LM,0$\n",3,ports);
   if (_head) {
-    auto *tmpha=reinterpret_cast<CATARep *>(CAlloc(sizeof(CATARep),CurrentTask()->data_heap));
-    if (tmpha) {
-      tmpha->next=*_head;
-      *_head=tmpha;
-      tmpha->num=*num_hints;
-      tmpha->type=type;
-      tmpha->base0=base0;
-      tmpha->base1=base1;
-      tmpha->unit=unit;
-    }
+    auto *tmpha=reinterpret_cast<CATARep *>(CAllocOrThrowCpp(sizeof(CATARep)));
+    tmpha->next=*_head;
+    *_head=tmpha;
+    tmpha->num=*num_hints;
+    tmpha->type=type;
+    tmpha->base0=base0;
+    tmpha->base1=base1;
+    tmpha->unit=unit;
   }
 }
 
@@ -107,9 +105,9 @@ extern "C" bool ATARepExitAllApplications()
 
 static bool IDEProbe(CBlkDev *boot,CATARep **_head,int64_t &num_hints,bool just_ide)
 {
-  auto channel=[&](unsigned ch,uint16_t cmd,uint16_t ctrl) {
+  auto channel=[&](unsigned ch,uint32_t cmd,uint32_t ctrl) {
     if (boot)
-      return BootDVDProbeChannel(*boot,cmd&~7);
+      return (cmd&~7U) && BootDVDProbeChannel(*boot,cmd&~7U);
     const char *name=ch?"Secondary IDE":"Primary IDE";
     ATARepEntry(cmd,ctrl,0,name,_head,&num_hints);
     ATARepEntry(cmd,ctrl,1,name,_head,&num_hints);
@@ -153,7 +151,9 @@ static bool IDEProbe(CBlkDev *boot,CATARep **_head,int64_t &num_hints,bool just_
     for (unsigned ch=0;ch<2;ch++) {
       auto cmd=PCIReadU32(bus,dev,fun,0x10+ch*8);
       auto ctrl=PCIReadU32(bus,dev,fun,0x14+ch*8);
-      if ((cmd&1) && (ctrl&1) && (cmd&~7U) && cmd<=UINT16_MAX && ctrl<=UINT16_MAX) {
+      // DskATAId.HC retains the complete BARs in the report. Only the
+      // I/O instruction takes the low 16 bits of the port.
+      if ((cmd&1) && (ctrl&1)) {
         if (channel(ch,cmd,ctrl))
           return true;
       } else if (!boot)
@@ -204,7 +204,9 @@ extern "C" CATARep *ATAIDDrvsCpp(CATARep *head,CATARep **_ata_drv,
                                 CATARep **_atapi_drv)
 {
   CATARep *res=nullptr,*ata_drv=nullptr,*atapi_drv=nullptr;
+  auto was_silent=SilentCpp(true);
   auto *bd=Let2BlkDevCpp(':',false);
+  SilentCpp(was_silent);
   bool ins_found=false;
   for (auto *tmpha=head;tmpha;tmpha=tmpha->next) {
     if (!res && bd && bd->type==tmpha->type &&
@@ -243,9 +245,7 @@ extern "C" CBlkDev *ATAMountCpp(uint8_t first_drv_let,int64_t type,int64_t base0
   if (first_drv_let<'A' || first_drv_let>='A'+DRVS_NUM ||
       (type!=BDT_ATA && type!=BDT_ATAPI) || unit<0 || unit>1)
     return nullptr;
-  auto *res=BlkDevNextFreeSlot(first_drv_let,type);
-  if (!res)
-    return nullptr;
+  auto *res=BlkDevNextFreeSlotCpp(first_drv_let,type);
   res->unit=unit;
   res->base0=base0;
   res->base1=base1;
