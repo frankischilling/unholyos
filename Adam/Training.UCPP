@@ -179,7 +179,7 @@ static bool TipStart(const CDocEntryBase &entry)
 extern "C" void TipOfDayCpp(const char *tip_file)
 {
   const auto random = RandU16Cpp();
-  auto *doc = DocReadCpp(tip_file, 0);
+  auto *doc=DocReadCall(tip_file,0,__builtin_frame_address(0));
   PutS("$WW,1$\n");
   if (!doc)
     return;

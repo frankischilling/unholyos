@@ -87,7 +87,7 @@ extern "C" uint64_t DocTreeFindCpp(CDoc *doc,const char *path,CDocEntryBase **tr
 
 extern "C" uint64_t DocTreeFFindCpp(const char *name, const char *path)
 {
-  auto *doc = DocReadCpp(name, 0);
+  auto *doc=DocReadCall(name,0,__builtin_frame_address(0));
   bool found = DocTreeFindCpp(doc, path, nullptr, nullptr, nullptr);
   DocDelCpp(doc);
   return found;
@@ -179,20 +179,20 @@ extern "C" uint64_t DocTreeMakeCpp(CDoc *doc,const char *path)
          DocTreeMake(*doc,path,&created) && created;
 }
 
-static void DocTreePrint(CDoc &doc,char *text,uint8_t write)
+static void DocTreePrint(CDoc &doc,char *text,uint8_t write,uint64_t &error)
 {
   DocPutS(doc,text,StrLen(text));
   if (write && DrvIsWritableCpp(doc.filename.name[0],false))
-    DocWriteCpp(&doc,false);
+    DocWriteChecked(&doc,false,error);
 }
 
-static bool DocTreeWriteJoin(CDoc &doc,const char *path,uint8_t write,
+static bool DocTreeWriteJoin(CDoc &doc,const char *path,uint8_t write,uint64_t &error,
                              const char *fmt,int64_t argc,const uint64_t *argv)
 {
   auto *text=StrPrintJoin(nullptr,fmt,argc,argv);
   if (!text)
     return false;
-  CDocLock lock(doc);
+  const bool unlock_doc=DocLock(doc);
   CDocEntryBase *start,*end;
   const bool found=DocTreeFindCpp(&doc,path,nullptr,&start,&end);
   if (found) {
@@ -201,18 +201,20 @@ static bool DocTreeWriteJoin(CDoc &doc,const char *path,uint8_t write,
     doc.cur_col=doc.cur_entry->min_col;
   }
   if (found || (DocTreeMake(doc,path) && doc.cur_entry))
-    DocTreePrint(doc,text,write);
+    DocTreePrint(doc,text,write,error);
+  if (!error && unlock_doc)
+    DocUnlock(doc);
   Free(text);
   return found;
 }
 
-static bool DocTreeAppendJoin(CDoc &doc,const char *path,uint8_t write,
+static bool DocTreeAppendJoin(CDoc &doc,const char *path,uint8_t write,uint64_t &error,
                               const char *fmt,int64_t argc,const uint64_t *argv)
 {
   auto *text=StrPrintJoin(nullptr,fmt,argc,argv);
   if (!text)
     return false;
-  CDocLock lock(doc);
+  const bool unlock_doc=DocLock(doc);
   CDocEntryBase *end;
   const bool found=DocTreeFindCpp(&doc,path,nullptr,nullptr,&end);
   if (found) {
@@ -220,7 +222,9 @@ static bool DocTreeAppendJoin(CDoc &doc,const char *path,uint8_t write,
     doc.cur_col=end->min_col;
   }
   if (found || (DocTreeMake(doc,path) && doc.cur_entry))
-    DocTreePrint(doc,text,write);
+    DocTreePrint(doc,text,write,error);
+  if (!error && unlock_doc)
+    DocUnlock(doc);
   Free(text);
   return found;
 }
@@ -228,24 +232,36 @@ static bool DocTreeAppendJoin(CDoc &doc,const char *path,uint8_t write,
 extern "C" uint64_t DocTreeWriteCpp(CDoc *doc,const char *path,uint8_t write,
                                      const char *fmt,int64_t argc,const uint64_t *argv)
 {
-  return doc && doc->doc_signature==DOC_SIGNATURE_VAL && path && fmt &&
-         DocTreeWriteJoin(*doc,path,write,fmt,argc,argv);
+  uint64_t error=0;
+  const bool found=doc && doc->doc_signature==DOC_SIGNATURE_VAL && path && fmt &&
+      DocTreeWriteJoin(*doc,path,write,error,fmt,argc,argv);
+  if (error)
+    RaiseHolyC(error);
+  return found;
 }
 
 extern "C" uint64_t DocTreeAppendCpp(CDoc *doc,const char *path,uint8_t write,
                                       const char *fmt,int64_t argc,const uint64_t *argv)
 {
-  return doc && doc->doc_signature==DOC_SIGNATURE_VAL && path && fmt &&
-         DocTreeAppendJoin(*doc,path,write,fmt,argc,argv);
+  uint64_t error=0;
+  const bool found=doc && doc->doc_signature==DOC_SIGNATURE_VAL && path && fmt &&
+      DocTreeAppendJoin(*doc,path,write,error,fmt,argc,argv);
+  if (error)
+    RaiseHolyC(error);
+  return found;
 }
 
 extern "C" uint64_t DocTreeFWriteCpp(const char *name, const char *path,
                                       const char *fmt, int64_t argc,
                                       const uint64_t *argv)
 {
-  auto *doc = DocReadCpp(name, 0);
-  auto found = DocTreeWriteCpp(doc, path, true, fmt, argc, argv);
+  auto *doc=DocReadCall(name,0,__builtin_frame_address(0));
+  uint64_t error=0;
+  const bool found=doc && path && fmt &&
+      DocTreeWriteJoin(*doc,path,true,error,fmt,argc,argv);
   DocDelCpp(doc);
+  if (error)
+    RaiseHolyC(error);
   return found;
 }
 
@@ -253,9 +269,13 @@ extern "C" uint64_t DocTreeFAppendCpp(const char *name, const char *path,
                                        const char *fmt, int64_t argc,
                                        const uint64_t *argv)
 {
-  auto *doc = DocReadCpp(name, 0);
-  auto found = DocTreeAppendCpp(doc, path, true, fmt, argc, argv);
+  auto *doc=DocReadCall(name,0,__builtin_frame_address(0));
+  uint64_t error=0;
+  const bool found=doc && path && fmt &&
+      DocTreeAppendJoin(*doc,path,true,error,fmt,argc,argv);
   DocDelCpp(doc);
+  if (error)
+    RaiseHolyC(error);
   return found;
 }
 
@@ -320,7 +340,7 @@ extern "C" uint64_t DocTreeExeCpp(CDoc *doc, const char *path)
 
 extern "C" uint64_t DocTreeFExeCpp(const char *name, const char *path)
 {
-  auto *doc = DocReadCpp(name, 0);
+  auto *doc=DocReadCall(name,0,__builtin_frame_address(0));
   auto result = DocTreeExe(doc, path);
   DocDelCpp(doc);
   return DocResult(result);

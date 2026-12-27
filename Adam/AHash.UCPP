@@ -359,15 +359,24 @@ extern "C" void PopUpHelpIndexCpp(const char *idx, CTask *parent)
   }
 }
 
-void MapFileLoad(const char *filename, CHashTable *table)
+static void MapFileLoad(const char *filename,CHashTable *table,const void *frame)
 {
   auto *name = filename ? ExtDftCpp(filename, "MAP.Z") : nullptr;
   if (!name)
     return;
-  auto *task = CurrentTask();
-  auto *absname = FileNameAbs(name, *task);
-  auto *doc = DocReadCpp(name, 0);
+  uint64_t error;
+  auto *absname=FileNameAbsChecked(name,*CurrentTask(),0,error);
+  CDoc *doc=nullptr;
+  if (!error)
+    doc=frame?DocReadAtCpp(name,0,error,CDiagnosticCaller::Adapter(frame)):
+              DocReadCpp(name,0);
   Free(name);
+  if (error) {
+    Free(absname);
+    if (frame)
+      RaiseHolyC(error);
+    return;
+  }
   uint64_t base = 0;
   if (absname) {
     FileExtRemCpp(absname, nullptr);
@@ -432,7 +441,12 @@ void MapFileLoad(const char *filename, CHashTable *table)
   DocDelCpp(doc);
 }
 
+void MapFileLoad(const char *filename,CHashTable *table)
+{
+  MapFileLoad(filename,table,nullptr);
+}
+
 extern "C" void MapFileLoadCpp(const char *filename)
 {
-  MapFileLoad(filename, CurrentTask()->hash_table);
+  MapFileLoad(filename,CurrentTask()->hash_table,__builtin_frame_address(0));
 }

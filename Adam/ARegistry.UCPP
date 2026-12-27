@@ -13,7 +13,8 @@ static bool RegCache(CDoc *&doc)
     return true;
 
   const auto old_silent=SilentCpp(true);
-  auto *loaded=DocReadCpp(REGISTRY_FILENAME,0);
+  // RegCache restores the silent flag only when DocRead returns.
+  auto *loaded=DocReadGuestCpp(REGISTRY_FILENAME,0);
   SilentCpp(old_silent);
   if (loaded) {
     if (__atomic_compare_exchange_n(&sys_registry_doc,&doc,loaded,false,
@@ -57,8 +58,13 @@ extern "C" uint64_t RegDftCpp(const char *path,const char *val,uint8_t is_adam_e
       else
         AdamText(val);
     }
-    if (!rethrow && DrvIsWritableCpp(doc->filename.name[0],false))
-      DocWriteCpp(doc,false);
+    if (!rethrow && DrvIsWritableCpp(doc->filename.name[0],false)) {
+      uint64_t error;
+      DocWriteChecked(doc,false,error);
+      // DocWrite throws before the registry releases the edited branch.
+      if (error)
+        RaiseHolyC(error);
+    }
   }
   // A HolyC rethrow skips C++ destructors. Release our lock first.
   if (rethrow)

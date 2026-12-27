@@ -1113,8 +1113,15 @@ after each failed reload and restores the original dictionary.
   document entries. `DocClipBoard.UCPP` supplies inclusive range copy and
   cut and the shared clipboard used by the editor. Both native toolchains
   execute the tree fixture in JIT and AOT mode, including a caught Break
-  and read-only media. `Linux/TestFileManager.hpp` checks copying a
-  selected file into another directory with Shift+Insert.
+  and read-only media. [DocTreeErrors.HC](../Linux/Fixtures/DocTreeErrors.HC)
+  checks 32 cases on a scratch RAM disk. These include the reward path
+  used in `Apps/Psalmody/JukeBox.HC`, malformed archives, the lock on
+  a failed write and the silent flag on a failed registry read.
+  `make test-doc-tree` runs the source and compiled module.
+  `TestBoot --doc-tree-reference` runs the source on TempleOS. The
+  expected result is `Tree file errors FFFFFFFF DONE`.
+  `Linux/TestFileManager.hpp` checks copying a selected file into
+  another directory with Shift+Insert.
   `Linux/TestGuestPrograms.hpp` checks the sprite editor's Insert Clip
   command and compares the resulting sprite bytes.
 - `Adam/ARegistry.UCPP` initializes the registry before user startup and
