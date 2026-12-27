@@ -31,6 +31,23 @@ bool BlkWriteZero(CDrv &dv,uint64_t blk,uint64_t cnt,bool cache)
   return res;
 }
 
+static uint8_t *BlkRAMRange(CBlkDev &bd,uint64_t pos,size_t bytes)
+{
+  if (bd.type!=BDT_RAM || !bd.RAM_dsk || bd.max_blk<0 ||
+      uint64_t(bd.max_blk)>=SIZE_MAX/BLK_SIZE)
+    return nullptr;
+  const size_t size=(size_t(bd.max_blk)+1)*BLK_SIZE;
+  return pos<=size && bytes<=size-pos ? bd.RAM_dsk+pos : nullptr;
+}
+
+static bool BlkRAMRead(CBlkDev &bd,uint8_t *buf,uint64_t pos,size_t bytes)
+{
+  auto *src=BlkRAMRange(bd,pos,bytes);
+  if (!src) return false;
+  MemCpy(buf,src,bytes);
+  return true;
+}
+
 bool BlkDevReadBytes(CBlkDev &bd, uint8_t *buf, uint64_t pos,
                      size_t bytes)
 {
@@ -44,14 +61,7 @@ bool BlkDevReadBytes(CBlkDev &bd, uint8_t *buf, uint64_t pos,
     return ATAReadBytes(bd, buf, pos, bytes);
   if (image)
     return BlkDevImageChain(bd) && FImageReadBytes(bd.file_dsk,buf,pos,bytes);
-  if (bd.type != BDT_RAM || !bd.RAM_dsk || bd.max_blk < 0 ||
-      uint64_t(bd.max_blk) >= SIZE_MAX / BLK_SIZE)
-    return false;
-  size_t size = (size_t(bd.max_blk) + 1) * BLK_SIZE;
-  if (pos > size || bytes > size - pos)
-    return false;
-  MemCpy(buf, bd.RAM_dsk + pos, bytes);
-  return true;
+  return BlkRAMRead(bd,buf,pos,bytes);
 }
 
 static bool ImageBackingWriteAllowed(const CBlkDev &bd,const CFile *origin)
@@ -74,6 +84,9 @@ static void BlkDevCacheWriteThrough(CBlkDev &bd,const uint8_t *buf,uint64_t pos,
   // A disabled read cache keeps the old entry until invalidation.
   if (!okay || (!guest && (bd.flags&BDF_READ_CACHE)))
     DskCacheWriteThrough(&bd,buf,pos,bytes,okay);
+  // BlkDevSameBacking can match a separate RAM or physical device.
+  // An image only matches its own slot, handled above.
+  if (bd.type==BDT_ISO_FILE_WRITE) return;
   if (blkdev.blkdevs)
     for (size_t i=0;i<BLKDEVS_NUM;i++) {
       auto &other=blkdev.blkdevs[i];
@@ -133,13 +146,9 @@ static CBlkResult BlkDevWriteBytesHeld(CBlkDev &bd,const uint8_t *buf,uint64_t p
     written(result==CBlkResult::Done);
     return result;
   }
-  if (bd.type!=BDT_RAM || !bd.RAM_dsk || bd.max_blk<0 ||
-      uint64_t(bd.max_blk)>=SIZE_MAX/BLK_SIZE)
-    return CBlkResult::Rejected;
-  size_t size=(size_t(bd.max_blk)+1)*BLK_SIZE;
-  if (pos>size || bytes>size-pos)
-    return CBlkResult::Rejected;
-  MemCpy(bd.RAM_dsk+pos,buf,bytes);
+  auto *dst=BlkRAMRange(bd,pos,bytes);
+  if (!dst) return CBlkResult::Rejected;
+  MemCpy(dst,buf,bytes);
   written(true);
   return CBlkResult::Done;
 }
@@ -242,6 +251,10 @@ static CBlkResult BlkTransferHeld(CDrv *dv,uint8_t *dst,const uint8_t *src,
   else if (bd->type==BDT_ATA || bd->type==BDT_ATAPI) {
     if (!ATARBlks(*dv,dst,blk,count))
       return bd->type==BDT_ATA?CBlkResult::ATAError:CBlkResult::Rejected;
+  } else if (bd->type==BDT_RAM) {
+    // BlkRead already owns this drive and controller, even on the last
+    // step through a chain of FBlkRead calls.
+    if (!BlkRAMRead(*bd,dst,pos,bytes)) return CBlkResult::Rejected;
   } else if (guest && (bd->type==BDT_ISO_FILE_READ || bd->type==BDT_ISO_FILE_WRITE)) {
     result=BlkImageTransfer(bd->file_dsk,dst,nullptr,pos,bytes);
   } else if (!BlkDevReadBytes(*bd,dst,pos,bytes))

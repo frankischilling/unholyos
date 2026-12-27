@@ -158,9 +158,34 @@ command for the low memory warning. The guest may pause there while
 
 ### Compare storage, document, configuration and graphics behavior
 
-Use a fresh build directory and the V5.03 DVD identified below. This
-target creates two diskless machines. The reference copy runs the
-HolyC probes after `RegInit` and sends the document text to COM1. It
+Use a new VM directory for each pair. With the V5.03 DVD identified
+below and `vmrun` installed, one command creates both machines, boots
+them one at a time and compares the serial logs.
+
+```sh
+make -j8 run-vmware-times BUILD=build/doc VMWARE_DIR=VMs/timed TEMPLEOS_REFERENCE_ISO=/path/to/TempleOS.ISO
+```
+
+Each guest runs from its own DVD copy. The runner waits up to three
+minutes for the last archive result before stopping the guest it started.
+The two logs stay in `VMs/timed/TempleOS-Doc` and
+`VMs/timed/UnholyOS-Doc`. `make test-vmware-times VMWARE_DIR=VMs/timed`
+checks them again.
+
+A stalled virtual clock can report a single tick for 100,000 heap
+pairs or 96 ticks for 96 timed compilations. The checker withholds the
+whole timing comparison if any interval or batch has fewer than 256
+ticks. This includes the single MakeAdam measurement. The cutoff is
+a check for obviously bad samples. It cannot rule out host scheduling
+noise. Use several cold boots for a performance comparison.
+
+`run-vmware-doc` runs the same pair and allows a skipped timing
+comparison. Both modes require complete, ordered samples and passing
+functional checks. To prepare the guests for manual startup, use
+`vmware-doc`.
+
+The reference copy runs the HolyC probes after `RegInit` and sends
+the document text to COM1. It
 loads the DVD's `Adam/Opt/Utils/LinkChk.HC` and the optional HolyC sources
 needed by the probes. The UnholyOS test DVD runs the same checks with
 the native implementations.
@@ -195,6 +220,14 @@ claims the controller during the first unlock and observes the three
 drives in turn. Both guests must print `Image transfers FFFFFFFFFFFF DONE`.
 The observer runs on the current CPU. During startup, an explicit CPU
 number would queue the job on the server that is still running the probe.
+
+[ImageReadEdges.HC](../Linux/Fixtures/ImageReadEdges.HC) reads the last
+three sectors of the inner image. It checks all eight combinations of
+hits in each of the three caches. A hit in the middle alone gives way
+to a full read. Leading and trailing hits shorten the transfer. The
+probe compares the bytes, guard bytes, stream positions, timestamps,
+lock owners and task switches. Both logs must contain
+`Image read edges FFFFFF DONE`.
 
 [ImageTransferTime.HC](../Linux/Fixtures/ImageTransferTime.HC) uses
 fresh images for timing. It writes and reads two consecutive sectors

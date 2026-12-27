@@ -1,5 +1,9 @@
 #include "VMwareProbe.hpp"
 #include "ReferenceStorage.hpp"
+#include <charconv>
+#include <chrono>
+#include <thread>
+
 static std::string Startup()
 {
   auto start=StockStartup();
@@ -27,6 +31,7 @@ Free(vm_adam_line);
   start+="\n"+Source("ImageMountErrors.HC");
   start+="\n"+Source("DriveAliases.HC");
   start+="\n"+Source("ImageTransfers.HC");
+  start+="\n"+Source("ImageReadEdges.HC");
   start+="\n"+Source("ImageTransferTime.HC");
   start+="\n"+Source("OpticalImageProbe.HC");
   start+="\n"+Source("Fat32RAM.HC");
@@ -106,35 +111,191 @@ Free(vm_adam_line);
   return start;
 }
 
+// When a virtual time stamp counter stalls, adjacent reads can differ
+// by one even across a complete probe. The compiler sums 96 intervals.
+// All the timed batches do far more work than this conservative floor.
+struct CClockCheck
+{
+  std::string issue;
+
+  void Observe(std::string_view name,int64_t ticks)
+  {
+    if (issue.empty() && ticks<256)
+      issue=std::string(name)+" returned "+std::to_string(ticks)+(ticks==1?" tick":" ticks");
+  }
+};
+
 struct CSamples
 {
-  std::array<uint64_t,9> ticks{};
+  std::string_view prefix,label;
+  std::array<int64_t,9> ticks{};
   size_t count=0;
 
-  void Read(const std::string &line,std::string_view prefix)
+  bool Read(std::string_view line,CClockCheck &clock)
   {
-    if (!line.starts_with(prefix)) return;
-    std::istringstream sample(line.substr(prefix.size()));
+    if (!line.starts_with(prefix))
+      return false;
+    line.remove_prefix(prefix.size());
+    auto *end=line.data()+line.size();
     size_t index;
-    std::string extra;
-    Check(count<ticks.size() && (sample>>index>>ticks[count]) && index==count &&
-          ticks[count] && !(sample>>extra),"Unexpected timing sample");
-    count++;
+    auto [p,ec]=std::from_chars(line.data(),end,index);
+    Check(count<ticks.size() && ec==std::errc{} && p!=end && *p==' ' && index==count,
+          "Unexpected timing index");
+    int64_t elapsed;
+    auto [last,error]=std::from_chars(p+1,end,elapsed);
+    Check(error==std::errc{} && last==end,"Invalid timing sample");
+    ticks[count++]=elapsed;
+    clock.Observe(prefix.substr(0,prefix.size()-1),elapsed);
+    return true;
   }
 
-  uint64_t Median()
+  int64_t Median() const
   {
     Check(count==ticks.size(),"Incomplete timing run");
-    std::sort(ticks.begin(),ticks.end());
-    return ticks[ticks.size()/2];
+    auto sorted=ticks;
+    std::sort(sorted.begin(),sorted.end());
+    return sorted[sorted.size()/2];
   }
 };
 
 struct CTimings
 {
-  uint64_t adam,tables,small,large,words,heap,compiler,numbers,lines,redsea,fat;
-  uint64_t uncached_image,cached_image;
+  bool started=false;
+  uint64_t adam=0;
+  CClockCheck clock;
+  std::array<CSamples,12> samples{{
+    {"Table clocks ","GrSetUpTables"},
+    {"RAM clocks 4096 ","16 FAT32 RAM cycles, 4 KiB"},
+    {"RAM clocks 65536 ","16 FAT32 RAM cycles, 64 KiB"},
+    {"Open clocks RedSea ","32 RedSea replacements and reopens,"},
+    {"Open clocks FAT32 ","32 FAT32 replacements and reopens,"},
+    {"Image clocks 0 ","256 nested image pairs, cache off,"},
+    {"Image clocks 1 ","256 nested image pairs, outer cache on,"},
+    {"AC clocks ","65,536 AutoComplete words"},
+    {"Heap clocks ","100,000 heap pairs"},
+    {"Compiler clocks ","96 HolyC functions"},
+    {"Lex clocks ","4,096 numeric tokens"},
+    {"Line clocks ","512 DocPutLine calls"}
+  }};
+
+  void Read(std::string_view line,std::string_view startup)
+  {
+    if (line.starts_with(startup)) {
+      line.remove_prefix(startup.size());
+      auto *end=line.data()+line.size();
+      auto [p,ec]=std::from_chars(line.data(),end,adam,16);
+      Check(!started && ec==std::errc{} && p==end,"Invalid MakeAdam timing");
+      started=true;
+      clock.Observe("MakeAdam",static_cast<int64_t>(adam));
+    } else
+      for (auto &sample:samples)
+        if (sample.Read(line,clock))
+          break;
+  }
+
+  void Finish() const
+  {
+    Check(started,"Missing MakeAdam timing");
+    for (const auto &sample:samples)
+      Check(sample.count==sample.ticks.size(),"Incomplete timing run");
+  }
 };
+
+static bool PrintTimes(const CTimings &reference,const CTimings &native)
+{
+  if (!reference.clock.issue.empty() || !native.clock.issue.empty()) {
+    if (!reference.clock.issue.empty())
+      std::cerr<<"TempleOS "<<reference.clock.issue<<'\n';
+    if (!native.clock.issue.empty())
+      std::cerr<<"UnholyOS "<<native.clock.issue<<'\n';
+    std::cerr<<"Skipped timing comparison. Run one guest at a time in a new directory.\n";
+    return false;
+  }
+  std::cout<<"MakeAdam ticks, TempleOS "<<reference.adam<<", UnholyOS "<<native.adam<<'\n';
+  for (size_t i=0;i<reference.samples.size();i++) {
+    const auto &a=reference.samples[i],&b=native.samples[i];
+    std::cout<<a.label<<" median ticks, TempleOS "<<a.Median()<<", UnholyOS "<<b.Median()<<'\n';
+  }
+  return true;
+}
+
+// Workstation can flush the serial file between two writes on the
+// same line. Wait for the line ending before asking vmrun to stop.
+static bool Finished(std::istream &in)
+{
+  for (std::string line;std::getline(in,line);) {
+    if (in.eof()) return false;
+    if (line.ends_with('\r')) line.pop_back();
+    if (line.starts_with("Legacy archives ") && line.ends_with(" DONE"))
+      return true;
+  }
+  return false;
+}
+
+static void WaitForDoc(const fs::path &path)
+{
+  using namespace std::chrono_literals;
+  const auto deadline=std::chrono::steady_clock::now()+3min;
+  uintmax_t previous=0;
+  do {
+    std::error_code error;
+    auto size=fs::file_size(path,error);
+    if (!error && size!=previous) {
+      std::ifstream file(path);
+      if (file) {
+        if (Finished(file)) return;
+        if (file.eof()) previous=size;
+      }
+    }
+    std::this_thread::sleep_for(200ms);
+  } while (std::chrono::steady_clock::now()<deadline);
+  throw std::runtime_error("Missing final archive result in "+path.string());
+}
+
+static void TestTimings()
+{
+  std::istringstream partial("legacy\nLegacy archives 7FF DONE");
+  std::istringstream complete("legacy\nLegacy archives 7FF DONE\r\n");
+  std::istringstream failed("Legacy archives 77F DONE\n");
+  Check(!Finished(partial) && Finished(complete) && Finished(failed),
+        "Wrong serial completion marker");
+  constexpr auto startup="MakeAdam 0x";
+  auto reject=[](auto test) {
+    try {
+      test();
+    } catch (const std::runtime_error &) {
+      return;
+    }
+    throw std::runtime_error("Accepted a malformed timing record");
+  };
+  CTimings time;
+  reject([&]{ time.Finish(); });
+  reject([&]{ time.Read("MakeAdam 0xF020zz",startup); });
+  time.Read("MakeAdam 0xF020",startup);
+  reject([&]{ time.Read("MakeAdam 0xF020",startup); });
+  reject([&]{ time.Finish(); });
+  reject([&]{ time.Read("Heap clocks 1 1200",startup); });
+  reject([&]{ time.Read("Heap clocks 0 1200x",startup); });
+  for (auto &sample:time.samples) {
+    for (int i=0;i<9;i++)
+      time.Read(std::string(sample.prefix)+std::to_string(i)+" "+std::to_string(6000-i),startup);
+    Check(sample.Median()==5996,"Wrong timing median");
+  }
+  time.Finish();
+  Check(time.adam==0xF020 && time.clock.issue.empty(),"Rejected a complete timing run");
+  reject([&]{ time.Read("Heap clocks 9 1200",startup); });
+  for (const char *line:{"MakeAdam 0x56","Heap clocks 0 1","Line clocks 0 0",
+                         "Compiler clocks 0 96","RAM clocks 4096 0 -5"}) {
+    CTimings stalled;
+    stalled.Read(line,startup);
+    Check(!stalled.clock.issue.empty(),"Accepted a stalled counter");
+  }
+  CTimings mixed;
+  for (int i=0;i<9;i++)
+    mixed.Read("Heap clocks "+std::to_string(i)+(i==7?" 1":" 6000"),startup);
+  Check(!mixed.clock.issue.empty(),"Median hid a stalled interval");
+  std::cout<<"Checked sample order, medians and stalled Workstation counters\n";
+}
 
 static CTimings CheckResults(const fs::path &path,bool native)
 {
@@ -150,7 +311,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"RAM disk lifetime ","F DONE"},{"RAM disk resets ","FFFF FFFF DONE"},
       {"Image mount errors ","FFF DONE"},
       {"Drive aliases ","3FFF DONE"},{"Image transfers ","FFFFFFFFFFFF DONE"},
-      {"Image timing ","1 DONE"},
+      {"Image read edges ","FFFFFF DONE"},{"Image timing ","1 DONE"},
       {"Optical image ","3FFFFF DONE"},
       {"FAT32 RAM ","FFFF FFFF DONE"},{"Open failures ","1FFF 1FFF 3F 3F DONE"},
       {"Stream buffer ","FFFFFFFF FFFFFFFF DONE"},
@@ -196,24 +357,18 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"        Dictionary aliases ","F DONE"},{"        Dictionary words ","BAD8B1C4DED5BE8B DONE"},
       {"Supplemental memory ","FF F DONE"},{"Paintings ","FF DONE"},
       {"Legacy archives ","7FF DONE"}};
-  CSamples tables,small,large,words,heap,compiler,numbers,lines,redsea,fat;
-  CSamples uncached_image,cached_image;
+  CTimings timings;
   unsigned cached=0,uncached=0,bad_volume=0,bad_extent=0,short_images=0;
   unsigned dvd_reads=0,dvd_writes=0;
   size_t next=0;
   const std::string_view startup=native ? "UnholyOS: MakeAdam ticks 0x" :
                                           "TempleOS: MakeAdam ticks 0x";
-  uint64_t adam=0;
+
   bool native_setup=false,private_maps=false,private_stack=false;
   while (std::getline(input,line)) {
     if (line.ends_with('\r'))
       line.pop_back();
-    if (line.starts_with(startup)) {
-      std::istringstream sample(line.substr(startup.size()));
-      std::string extra;
-      Check(!adam && (sample>>std::hex>>adam) && adam && !(sample>>extra),
-            "Invalid MakeAdam timing");
-    }
+    timings.Read(line,startup);
     if (line=="UnholyOS: native graphics setup 0x0000000000000001")
       native_setup=true;
     if (line=="Private source maps 3F 3F 1 DONE")
@@ -222,18 +377,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
         line.find(":ACScanFilesCpp+0x")!=line.npos &&
         line.find(":ACScanFilesHC+0x000A:CallHolyC1+0x0010:")!=line.npos)
       private_stack=true;
-    tables.Read(line,"Table clocks ");
-    small.Read(line,"RAM clocks 4096 ");
-    large.Read(line,"RAM clocks 65536 ");
-    redsea.Read(line,"Open clocks RedSea ");
-    fat.Read(line,"Open clocks FAT32 ");
-    uncached_image.Read(line,"Image clocks 0 ");
-    cached_image.Read(line,"Image clocks 1 ");
-    words.Read(line,"AC clocks ");
-    heap.Read(line,"Heap clocks ");
-    compiler.Read(line,"Compiler clocks ");
-    numbers.Read(line,"Lex clocks ");
-    lines.Read(line,"Line clocks ");
+
     if (line.starts_with("Except:BlkDev:&DVDImageRead+0x") &&
         line.find(":&DVDTransferError+0x004A:")!=line.npos) dvd_reads++;
     if (line.starts_with("Except:BlkDev:&DVDImageWrite+0x") &&
@@ -262,39 +406,39 @@ static CTimings CheckResults(const fs::path &path,bool native)
   Check(private_maps==native,"Private kernel and compiler lines did not resolve");
   Check(private_stack==native,"FileRead exception named the wrong stack frames");
   Check(cached==4 && uncached==4,"Incomplete supplemental memory timings");
-  Check(adam,"Missing MakeAdam timing");
-  return {adam,tables.Median(),small.Median(),large.Median(),words.Median(),heap.Median(),
-          compiler.Median(),numbers.Median(),lines.Median(),redsea.Median(),fat.Median(),
-          uncached_image.Median(),cached_image.Median()};
+  timings.Finish();
+  return timings;
 }
 
 int main(int argc,char **argv)
 try {
-  if (argc==5 && std::string_view(argv[1])=="prepare") {
+  const std::string_view mode=argc>=2?argv[1]:"";
+  if (mode=="test" && argc==2)
+    TestTimings();
+  else if (mode=="wait" && argc==3)
+    WaitForDoc(argv[2]);
+  else if (mode=="pair" && argc==6) {
+    const fs::path dir=argv[5];
+    auto image=FileRead(argv[3]);
+    Check(!image.empty(),"Missing optical test image");
+    Check(fs::create_directories(dir),"Choose a new VMWARE_DIR for a paired run");
+    PrepareStockDVD(argv[2],dir/"stock.iso",Startup(),image);
+    fs::copy_file(argv[4],dir/"rewrite.iso");
+  } else if (mode=="prepare" && argc==5) {
     auto image=FileRead(argv[4]);
     Check(!image.empty(),"Missing optical test image");
     PrepareStockDVD(argv[2],argv[3],Startup(),image);
-  } else if (argc==4 && std::string_view(argv[1])=="compare") {
+  } else if (argc==4 && (mode=="compare" || mode=="times")) {
     auto reference=CheckResults(argv[2],false);
     auto native=CheckResults(argv[3],true);
-    std::cout<<"MakeAdam ticks, TempleOS "<<reference.adam<<", UnholyOS "<<native.adam<<'\n';
-    std::cout<<"GrSetUpTables median ticks, TempleOS "<<reference.tables<<", UnholyOS "<<native.tables<<'\n';
-    std::cout<<"16 FAT32 RAM cycles, 4 KiB median ticks, TempleOS "<<reference.small<<", UnholyOS "<<native.small<<'\n';
-    std::cout<<"16 FAT32 RAM cycles, 64 KiB median ticks, TempleOS "<<reference.large<<", UnholyOS "<<native.large<<'\n';
-    std::cout<<"32 RedSea replacements and reopens, median ticks, TempleOS "<<reference.redsea<<", UnholyOS "<<native.redsea<<'\n';
-    std::cout<<"32 FAT32 replacements and reopens, median ticks, TempleOS "<<reference.fat<<", UnholyOS "<<native.fat<<'\n';
-    std::cout<<"256 nested image pairs, cache off, median ticks, TempleOS "
-             <<reference.uncached_image<<", UnholyOS "<<native.uncached_image<<'\n';
-    std::cout<<"256 nested image pairs, outer cache on, median ticks, TempleOS "
-             <<reference.cached_image<<", UnholyOS "<<native.cached_image<<'\n';
-    std::cout<<"65,536 AutoComplete words median ticks, TempleOS "<<reference.words<<", UnholyOS "<<native.words<<'\n';
-    std::cout<<"100,000 heap pairs median ticks, TempleOS "<<reference.heap<<", UnholyOS "<<native.heap<<'\n';
-    std::cout<<"96 HolyC functions median ticks, TempleOS "<<reference.compiler<<", UnholyOS "<<native.compiler<<'\n';
-    std::cout<<"4,096 numeric tokens median ticks, TempleOS "<<reference.numbers<<", UnholyOS "<<native.numbers<<'\n';
-    std::cout<<"512 DocPutLine calls median ticks, TempleOS "<<reference.lines<<", UnholyOS "<<native.lines<<'\n';
+    bool timed=PrintTimes(reference,native);
     std::cout<<"Both guests matched the document, storage, graphics, memory, compiler and dictionary checks\n";
+    if (!timed && mode=="times")
+      return 1;
   } else
-    throw std::runtime_error("TestVMwareDoc prepare stock.iso new.iso image.iso | compare stock.log native.log");
+    throw std::runtime_error("TestVMwareDoc prepare stock.iso new.iso image.iso | "
+                             "pair stock.iso image.iso native.iso dir | wait serial.log | "
+                             "compare or times stock.log native.log | test");
   return 0;
 } catch (const std::exception &error) {
   std::cerr<<error.what()<<'\n';

@@ -108,6 +108,7 @@ ImageMountErrors
 FileBackedRedSeaNativeProbe|adam_task
 NestedRedSeaProbe
 ImageTransfers
+ImageReadEdges
 RedSeaFreeListProbe
 RedSeaBitmapProbe
 RedSeaISOImageProbe

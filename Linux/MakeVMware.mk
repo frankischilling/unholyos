@@ -132,7 +132,7 @@ test-vmware-snd: $(BUILD)/Linux/TestVMwareSnd
 
 VMWARE_DOC_PROBES := LoadBootMaps SpawnCallers AdamOrder DirectoryPathErrorProbe DocEmptyMacroProbe DocLoadStateProbe FileErrorStateProbe
 VMWARE_DOC_PROBES += ResidentFallback RamDiskLifetime RamDiskReset ImageMountErrors
-VMWARE_DOC_PROBES += DriveAliases ImageTransfers ImageTransferTime OpticalImageProbe
+VMWARE_DOC_PROBES += DriveAliases ImageTransfers ImageReadEdges ImageTransferTime OpticalImageProbe
 VMWARE_DOC_PROBES += Fat32RAM StreamOpenErrors StreamBuffer WholeFileFull RawSectorState RAMWriteRetry Fat32Time ACScanErrors ACScanTime
 VMWARE_DOC_PROBES += ACLargeScan ACQueueProbe MediaReadErrors DictionaryErrors PCIReportErrors FileReadCallers BootRead BootWrite KCfgNative KCfgSizes KCfgCasts KCfgLayouts KCfgNumbers KeyMapTargets DVDWindow DVDTransferErrors ATAPoll
 VMWARE_DOC_PROBES += ATAMountSlots DriveReplacement OpticalSetup OpticalBlocks UtilityFiles DocTreeErrors DirectoryCallers
@@ -167,11 +167,37 @@ $(BUILD)/vmware-doc.iso: $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(PROBE_SOURCES) $
 		--compress-at $(VMWARE_REZIP).Z $(VMWARE_REZIP) $(TEST_NATIVE_MAP_ARGS) \
 		--file-at Linux/ProbeSources.BIN $(PROBE_SOURCES) --file-at Linux/ProbeFiles.LST $(BUILD)/VMwareDoc.LST
 
-.PHONY: vmware-doc test-vmware-doc
+.PHONY: vmware-doc test-vmware-doc test-vmware-times test-vmware-clock-reader
 vmware-doc: $(BUILD)/Linux/TestVMwareDoc $(VMWARE_TOOL) $(BUILD)/vmware-doc.iso
 	$< prepare "$(TEMPLEOS_REFERENCE_ISO)" "$(BUILD)/vmware-doc-reference.iso" "$(BUILD)/vmware-optical.iso"
 	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) stock "$(BUILD)/vmware-doc-reference.iso" "$(VMWARE_DIR)/TempleOS-Doc"
 	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) dvd "$(BUILD)/vmware-doc.iso" "$(VMWARE_DIR)/UnholyOS-Doc"
+
+# Each pair owns a new directory. Only stop a guest after its own
+# vmrun start succeeds, including when the serial wait times out.
+define run_doc_probe
+	vmx="$(call vmx_path,$(1)-Doc)"; \
+	  "$(VMRUN)" -T ws start "$$vmx" nogui || exit 1; \
+	  result=0; $< wait "$(VMWARE_DIR)/$(1)-Doc/serial.log" || result=$$?; \
+	  "$(VMRUN)" -T ws stop "$$vmx" hard || exit 1; exit $$result
+endef
+
+.PHONY: run-vmware-doc run-vmware-times
+run-vmware-doc run-vmware-times: $(BUILD)/Linux/TestVMwareDoc $(VMWARE_TOOL) $(BUILD)/vmware-doc.iso
+	$< pair "$(TEMPLEOS_REFERENCE_ISO)" "$(BUILD)/vmware-optical.iso" "$(BUILD)/vmware-doc.iso" "$(VMWARE_DIR)"
+	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) stock "$(VMWARE_DIR)/stock.iso" "$(VMWARE_DIR)/TempleOS-Doc"
+	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) dvd "$(VMWARE_DIR)/rewrite.iso" "$(VMWARE_DIR)/UnholyOS-Doc"
+	$(call run_doc_probe,TempleOS)
+	$(call run_doc_probe,UnholyOS)
+	$< $(if $(filter run-vmware-times,$@),times,compare) "$(VMWARE_DIR)/TempleOS-Doc/serial.log" "$(VMWARE_DIR)/UnholyOS-Doc/serial.log"
+
+test-vmware-clock-reader: $(BUILD)/Linux/TestVMwareDoc
+	$< test
+
+test: test-vmware-clock-reader
+
+test-vmware-times: $(BUILD)/Linux/TestVMwareDoc
+	$< times "$(VMWARE_DIR)/TempleOS-Doc/serial.log" "$(VMWARE_DIR)/UnholyOS-Doc/serial.log"
 
 test-vmware-doc: $(BUILD)/Linux/TestVMwareDoc
 	$< compare "$(VMWARE_DIR)/TempleOS-Doc/serial.log" "$(VMWARE_DIR)/UnholyOS-Doc/serial.log"

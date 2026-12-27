@@ -8557,6 +8557,17 @@ If a parent needs initialization, the caller rechecks the chain after
 initialization. A failed short mount can still release its lock, but
 a transfer needs a complete sector.
 
+In `Kernel/BlkDev/DskBlk.HC`, `BlkRead` copies from RAM while the
+drive is locked. `BlkTransferHeld` follows that branch directly. A
+standalone `BlkDevReadBytes` still takes the controller. Both reads and
+writes use `BlkRAMRange` for the physical extent. An image has no
+sibling slot under `BlkDevSameBacking`, so its own cache update
+finishes that layer. RAM aliases and shared IDE units still use the
+sibling scan. `RCache` in `Kernel/BlkDev/DskCache.HC` trims the leading
+and trailing blocks at each layer. The
+[VMware test](VMware.md#compare-storage-document-configuration-and-graphics-behavior)
+checks all 24 three-sector cases.
+
 `make test-disk-forwarding` links the guest routines into a host test.
 It checks each possible depth, changes the flags and stream length
 at each level, and tries valid and invalid controller links.
