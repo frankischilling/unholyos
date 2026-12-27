@@ -118,6 +118,13 @@ It checks the exception, current directory and silent flag after each
 call. The macro probe compares null and empty strings for both mouse
 buttons and checks the action flag when neither macro is present.
 
+The graphics probe uses a 648-pixel row, pans the text and hides the
+edges. It then sets a two-line glyph, a nonzero mask for a blank
+scanline and a color with different bytes in each lane. The hash of
+all 311,040 bytes must read `Layout live 95FB2A3140610582` on both
+guests. The probe restores the font and both tables before testing
+overlapping zoom buffers.
+
 [GrInitMenus.HC](../Linux/Fixtures/GrInitMenus.HC) calls `GrInit3` and
 `GrInit4` a second time. It checks that the new definitions share their
 source links and string pointers with the old ones, then changes one

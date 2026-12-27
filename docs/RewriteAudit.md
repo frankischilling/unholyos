@@ -28,6 +28,38 @@ The [other paths](#other-reference-paths) include five older HolyC
 implementations. A path match alone says nothing about how much of a
 function the guest implements.
 
+## Native routines and source links
+
+`make test-reference-routines` runs as part of `test-reference-files`.
+It reads the pinned Kernel, Compiler and Adam sources and skips the
+five older implementations listed below. It excludes prototypes, data
+declarations, comments, string literals and DolDoc attachments. For
+example, the slider template contains a quoted program. Its functions
+only exist after the guest writes and compiles that program.
+
+| Pinned source | HolyC function bodies |
+| --- | ---: |
+| Kernel | 611 |
+| Compiler | 269 |
+| Adam | 963 |
+| Total in 196 files | 1,843 |
+
+[TestReferenceCode.cpp](../Linux/Bootstrap/TestReferenceCode.cpp) checks
+the 1,819 names and 130 assembly declarations against executable symbols
+in `Kernel.elf`, `KCfg.o` and `Compiler.o`. The declarations refer to 106
+distinct labels. A local assembly label or a data symbol cannot stand in
+for a missing entry. GCC and Clang inline three private helpers in
+`ACDictGen.UCPP`. The check requires their definitions and the linked
+`ACDictGenCpp` entry. Eight drawing and text routines have native SysV
+names. Adam binds their original labels when it loads the HolyC files.
+
+The check also opens the indexed source line for each name. It checks
+both private `DrawIt` callbacks and both `MakeAll` commands separately.
+For the 22 sound names shared with `Adam/Snd`, the link follows the
+`ASnd` include in Terry A. Davis's `Adam/MakeAdam.HC`. These checks can
+catch a lost entry or a misdirected link. They cannot establish calling
+conventions, behavior or the completeness of a function body.
+
 ## Distribution files
 
 Set `TEMPLEOS_REFERENCE_DIR` to a clean extraction of revision

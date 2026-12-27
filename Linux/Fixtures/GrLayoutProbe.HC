@@ -20,7 +20,8 @@ U0 GrLayoutText()
   U32 *cells=CAlloc(4816*4),*text_old=gr.text_base;
   I64 x=gr.pan_text_x,y=gr.pan_text_y,i,flags=GetRFlags;
   Bool col=gr.hide_col,row=gr.hide_row;
-  U64 bg,fg,pan,hidden,font=text.font[1];
+  U64 bg,fg,pan,hidden,font=text.font[1],live,mask=gr.to_8_bits[0],
+      color=gr.to_8_colors[3];
 
   for (i=0;i<4816;i++)
     cells[i]=1|((i%251)<<8);
@@ -47,6 +48,23 @@ U0 GrLayoutText()
   GrUpdateTextBG;
   GrUpdateTextFG;
   hidden=LayoutHash(dc->body,648*480);
+  // A short glyph still visits all eight masks, including the zeros.
+  text.font[1]=0x8001;
+  gr.to_8_bits[0]=0x11005500AA007700;
+  gr.to_8_colors[3]=0x123456789ABCDEF0;
+  for (i=0;i<4816;i++) {
+    cells[i]=0xB301;
+    if (i&1) cells[i]|=ATTRF_UNDERLINE;
+    if (i&2) cells[i]|=ATTRF_SEL;
+    if (i&4) cells[i]|=ATTRF_INVERT;
+  }
+  gr.pan_text_x=2;
+  gr.pan_text_y=1;
+  MemSet(dc->body,0xA5,648*480);
+  GrUpdateTextFG;
+  live=LayoutHash(dc->body,648*480);
+  gr.to_8_colors[3]=color;
+  gr.to_8_bits[0]=mask;
   gr.dc2=old;
   gr.text_base=text_old;
   gr.pan_text_x=x;
@@ -59,6 +77,7 @@ U0 GrLayoutText()
   Free(cells);
   "Layout text %X %X\n",bg,fg;
   "Layout pan %X %X\n",pan,hidden;
+  "Layout live %X\n",live;
 }
 
 U0 GrLayoutZoom()

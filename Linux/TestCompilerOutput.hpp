@@ -1189,6 +1189,7 @@ constexpr CTextProbe gr_text_composition_probes[]{
     {"gr-layout","/GrLayoutProbe.HC","","Layout text "," DONE",
      "Layout text 4F601E2BD9098385 E28A2741A13B68F5\n"
      "Layout pan 1DEBE63AD54F378E 206EF33A5E523F\n"
+     "Layout live 95FB2A3140610582\n"
      "Layout zoom 3AD174853FD39018 3B18B04AD5378731\n"
      "Layout map 8E489928DF5AEDE1 DB451EFCEBF54876 DONE\n",{},true}};
 
