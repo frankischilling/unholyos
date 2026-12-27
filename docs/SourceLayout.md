@@ -717,9 +717,11 @@ would treat the callback's first instructions as an address.
 two indices, default arguments and a nested call. `CtrlAltProbe.HC` calls
 the installed handlers through `keydev.fp_ctrl_alt_cbs` as in
 `Kernel/SerialDev/Keyboard.HC::KbdBuildSC`.
-`FunctionRecordsProbe.HC` checks the four signatures, results, stack
-and heap cleanup. The multi-level callback case still lacks a successful
-reference run.
+[FunctionRecordsProbe.HC](../Linux/Fixtures/FunctionRecordsProbe.HC)
+checks the four signatures, results, stack and heap cleanup. A separate
+VMware run matched the signatures at all four levels on TempleOS.
+The first call returned 42 on both systems. The original guest stopped
+inside the two-star case. See the [call results](Boot.md#compiler-function-records).
 
 The HolyC `ExeCmdLine` export in `Kernel/KTask.UCPP` follows
 `Kernel/KTask.HC`. It calls the loaded compiler's HolyC
@@ -3365,7 +3367,11 @@ The compiler's hash records use the argument names and defaults in
 `CompilerB.HH` and link to the corresponding HolyC definitions.
 For example, `MN:LexGetChar` opens `Compiler/Lex.HC` in the source archive.
 `FF:::/Compiler/Lex.asm,HOLYC_CPP LexGetCharHC` opens its native adapter.
-`LastFun` retains its `_LAST_FUN` import. `Cmp` and `StreamDir` remain private.
+The `_extern` declarations of `LastFun`, `FarCall32` and `ArcEntryGet`
+resolve the assembly label in `RuntimeHeaders.UCPP`. They keep
+`FF__EXTERN` and leave `CHashSrcSym.import_name` empty. Only AOT
+`import` and `_import` declarations save a name in
+`Compiler/PrsStmt.HC`. `Cmp` and `StreamDir` remain private.
 `Option` has no declaration in that header and keeps the internal integer
 types of its definition in `Compiler/CMisc.HC`.
 

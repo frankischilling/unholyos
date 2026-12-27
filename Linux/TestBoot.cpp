@@ -85,6 +85,8 @@ int main(int argc, char **argv)
     for (auto *probe:{&immediate_update_probe,&operand_update_probe,&indexed_update_probe,&move_update_probe})
       if (mode=="--"+std::string(probe->name)+"-reference")
         return TestUpdateReference(argc,argv,*probe);
+  if (argc==5 && mode=="--vmware-symbols")
+    return TestSymbolMedia(argv[2],argv[3],fs::absolute(argv[4]));
   if (argc==5 && mode=="--vmware-catalog")
     return TestCatalogMedia(argv[2],argv[3],fs::absolute(argv[4]));
   if (argc==6 && (mode=="--catalog" || mode=="--catalog-reference"))

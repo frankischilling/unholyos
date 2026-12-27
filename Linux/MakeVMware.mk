@@ -34,6 +34,30 @@ vmware: $(VMWARE_TOOL) $(RUN_ISO)
 vmware-reference: $(VMWARE_TOOL)
 	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) $(VMWARE_COMM_ARGS) stock "$(TEMPLEOS_REFERENCE_ISO)" "$(VMWARE_DIR)/TempleOS-DVD" "" "$(VMWARE_DVD_IDE)"
 
+VMWARE_SYMBOLS := $(BUILD)/Linux/TestVMwareSymbols
+$(VMWARE_SYMBOLS): Linux/TestVMwareSymbols.cpp Linux/BootMedia.hpp Linux/VMwareProbe.hpp Linux/VMwareOnce.hpp
+	mkdir -p $(@D)
+	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
+
+.PHONY: vmware-symbols test-vmware-symbols test-symbol-comparison
+vmware-symbols: $(VMWARE_SYMBOLS) $(VMWARE_TOOL) $(RUN_ISO) Linux/Fixtures/SymbolTables.HC
+	$< prepare "$(TEMPLEOS_REFERENCE_ISO)" "$(RUN_ISO)" "$(VMWARE_DIR)/symbols"
+	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) stock "$(VMWARE_DIR)/symbols/stock.iso" "$(VMWARE_DIR)/TempleOS-Symbols"
+	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) dvd "$(VMWARE_DIR)/symbols/rewrite.iso" "$(VMWARE_DIR)/UnholyOS-Symbols"
+
+test-vmware-symbols: $(VMWARE_SYMBOLS)
+	$< compare "$(VMWARE_DIR)/TempleOS-Symbols/serial.log" "$(VMWARE_DIR)/UnholyOS-Symbols/serial.log"
+
+$(BUILD)/vmware-symbols.iso: $(VMWARE_SYMBOLS) $(ISO) Linux/Fixtures/SymbolTables.HC
+	$< media "$(ISO)" "$@"
+
+test-symbol-comparison: $(VMWARE_SYMBOLS) $(BOOT_TEST) $(BUILD)/vmware-symbols.iso
+	$< test
+	$(BOOT_TEST) --vmware-symbols "$(QEMU)" "$(BUILD)/vmware-symbols.iso" "$(BUILD)/symbol-log"
+	$< check "$(BUILD)/symbol-log/serial.log"
+
+test: test-symbol-comparison
+
 # Keep the C: kernel out of the normal D: hard-drive build.
 vmware-hd: $(VMWARE_TOOL)
 	$(MAKE) BUILD="$(BUILD)/ide-c" HDD_BOOT_LETTER=C hard-drive

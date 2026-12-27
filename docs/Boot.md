@@ -5987,11 +5987,20 @@ The GCC and Clang native builds execute `FunctionRecordsProbe.HC` as source
 and as a guest-built TOSB module. Its record checks follow Terry A. Davis's
 `Compiler/PrsLib.HC::PrsFunNew`, `PrsStmt.HC`, `PrsVar.HC`, and
 `Kernel/KHashB.HC` at
-`c26482bb6ad3f80106d28504ec5db3c6a360732c`. Matched reference source/AOT
-comparison is pending: canonical execution in the pinned guest stalled
-while compiling the callback helper body, and diagnostics are still in
-progress. The native results below do not establish reference runtime
-parity or a complete regression pass.
+`c26482bb6ad3f80106d28504ec5db3c6a360732c`. On Workstation, a 1 GiB
+guest shared the code and data heaps, so the fixture skipped the callback
+block. With 4,608 MiB and separate heaps, the stock guest stopped before
+printing the results.
+
+A smaller test declared the same four callback members, each with a
+second argument defaulting to 2. TempleOS and both native builds agreed
+on the four signatures, pointer levels and flags. The call `box.one(4)`
+returned 42. The stock guest reached the call to `(*box.two)(4)` and
+never printed its result. Compiling that helper on its own showed that
+`Compiler/PrsExp.HC::PrsUnaryModifier` drops a dereference for the
+member. The native compiler keeps the load through the pointer cell.
+Both native builds returned 42 at all four levels. The native source and
+module results below cover this difference.
 
 Both native source runs produced these 146 normalized bytes:
 

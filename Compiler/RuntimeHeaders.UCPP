@@ -1844,13 +1844,11 @@ bool CmpRuntimeHeaders(CHashTable *table)
       NativePreservesR9(*fun);
     fun->cls.sym.hash.type = HTT_FUN | (header.published ? HTF_PUBLIC : 0);
     fun->cls.sym.hash.str = StrNew(header.name, task->data_heap);
-    const bool imported = header.import_name && !header.resolved_extern;
-    if (imported)
-      fun->cls.sym.import_name = StrNew(header.import_name, task->data_heap);
+    // PrsStmt sets import_name only for AOT imports. An _extern already
+    // has its label address and keeps FF__EXTERN without an import name.
     if (header.help_index)
       fun->cls.sym.idx = StrNew(help_indexes[header.help_index], task->data_heap);
-    if (!fun->cls.sym.hash.str || (imported && !fun->cls.sym.import_name) ||
-        (header.help_index && !fun->cls.sym.idx)) {
+    if (!fun->cls.sym.hash.str || (header.help_index && !fun->cls.sym.idx)) {
       HashDel(&fun->cls.sym.hash);
       return false;
     }

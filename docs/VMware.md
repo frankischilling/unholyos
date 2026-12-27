@@ -65,6 +65,56 @@ starting it. Answer **No** to the installation and tour prompts for a
 live session. The [catalog](GameCatalog.md) lists the programs and the
 [reference notes](ScheduledFrames.md) identify the DVD and source revision.
 
+### Compare live symbols after MakeHome
+
+Use the original 5.03 DVD and a new directory. The tool puts a copy of
+[SymbolTables.HC](../Linux/Fixtures/SymbolTables.HC) in `Once.HC` on two
+private DVDs. Each guest runs its usual Home startup.
+
+```sh
+make -j8 vmware-symbols VMWARE_DIR=VMs/tables TEMPLEOS_REFERENCE_ISO=/path/to/TempleOS.ISO
+```
+
+Start `VMs/tables/TempleOS-Symbols/Boot.vmx` and
+`VMs/tables/UnholyOS-Symbols/Boot.vmx`. Each writes `Table End` to its
+own `serial.log` when the walk finishes. Compare them with
+
+```sh
+make test-vmware-symbols VMWARE_DIR=VMs/tables
+```
+
+The probe uses `HashFind` to select the visible definition of each name
+and type. The comparison requires all 12,544 stock records and reports
+additional native records separately.
+
+| Records in TempleOS | Count |
+| --- | ---: |
+| Functions, callback signatures and arguments | 1,562 + 58 + 3,466 |
+| Classes, members, metadata and array dimensions | 259 + 2,002 + 200 + 277 |
+| Globals and definitions | 159 + 2,252 |
+| Opcodes, instruction forms, registers and keywords | 374 + 1,043 + 106 + 73 |
+| Help files and exported names | 42 + 671 |
+
+The test checks all four pointer records after each class, function and
+callback. It compares instruction forms as 16 bytes, string defaults by
+content hash and the screen and font defaults by identity. It checks
+the two address definitions against each guest's own image and heap.
+`FILEMASK_SRC` includes the native source extensions on UnholyOS.
+For help links it keeps the index, name and line while allowing a drive
+prefix, compression and a copy in `Doc/Source`.
+
+C++ bodies have no HolyC local register assignments. The comparison
+counts these differences separately when the native used mask equals
+the clobber mask and the stock mask adds only local registers. A change
+to the declaration mask, clobber mask, signature or default fails the
+comparison. The probe checks whether a function has an entry address
+and records the operation number for intrinsics. It does not compare
+machine addresses across kernels or call every function.
+
+`make test-symbol-comparison` runs the reader tests, boots the native
+probe DVD in QEMU and checks the live records. The paired Workstation
+run above supplies the stock comparison.
+
 ### Compare the raw boot screen
 
 Use two fresh DVD machines with one CPU, no disk and IDE 1:0.

@@ -1,5 +1,21 @@
 #pragma once
 
+static int TestSymbolMedia(const char *qemu,const fs::path &iso,const fs::path &dir)
+try {
+  fs::create_directories(dir);
+  CMonitor vm(qemu,iso,dir,"pc","1024",false);
+  vm.Connect();
+  const auto serial=dir/"serial.log";
+  const auto startup=vm.Boot(serial);
+  if (startup.find("Table End\n")==startup.npos)
+    vm.WaitSerial(serial,"Table End\n",startup.find(BOOT_MARKER)+BOOT_MARKER.size());
+  vm.Quit();
+  return 0;
+} catch (const std::exception &e) {
+  std::cerr<<"Symbol table boot failed: "<<e.what()<<'\n';
+  return 1;
+}
+
 static int TestStockOnce(int argc, char **argv)
 {
   char path[] = "/tmp/unholyos-stock-once-XXXXXX";

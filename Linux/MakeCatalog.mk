@@ -25,7 +25,7 @@ catalog-report: $(BUILD)/Linux/CatalogReport
 	$< "$(CATALOG_DIR)" $(CATALOG_SOURCES)
 
 VMWARE_CATALOG := $(BUILD)/Linux/VMwareCatalog
-$(VMWARE_CATALOG): Linux/VMwareCatalog.cpp Linux/BootMedia.hpp Linux/VMwareProbe.hpp Linux/CatalogInput.hpp Linux/CatalogFrames.hpp
+$(VMWARE_CATALOG): Linux/VMwareCatalog.cpp Linux/BootMedia.hpp Linux/VMwareProbe.hpp Linux/VMwareOnce.hpp Linux/CatalogInput.hpp Linux/CatalogFrames.hpp
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
 
