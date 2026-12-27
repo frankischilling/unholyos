@@ -432,8 +432,27 @@ the 64 bytes stored on disk. Its definition in `Kernel/KernelA.HH`
 subtracts `offset(CDirEntry.start)` from `sizeof(CDirEntry)`. The
 zero-byte `start` member shares the offset of `attr`.
 
-The packer follows embedded records. Expressions that need variables,
-functions or classes declared by the user still need the HolyC compiler.
+When you pack a kernel inside the guest, you can also use the classes,
+globals and functions visible to the task running the packer. For example,
+define these before you build the image.
+
+```holyc
+class CCachePage
+{
+  U8 pad[7];
+  U32 words[2][3];
+};
+CCachePage pages[32];
+#define CACHE_BYTES (sizeof(pages)*BLK_SIZE)
+```
+
+At the cache prompt, `CACHE_BYTES` gives 507,904 bytes. The 32 pages
+take 992 bytes. Each page has a seven-byte prefix and six four-byte words.
+`sizeof(pages.words)` gives 24 and `offset(pages.words)` gives 7.
+`CCachePage.words` also gives 7. Use the explicit `offset` form with a
+global since `pages.words` would read the field. The guest resolves these
+sizes and offsets when you build the image. The new kernel does not
+need your class declarations.
 
 The packer recognizes these case-sensitive names from `KernelA.HH`.
 
@@ -449,8 +468,13 @@ The packer recognizes these case-sensitive names from `KernelA.HH`.
   `MEM_MIN_MEG` and the Adam, Seth, interrupt and default stack sizes.
 
 All expressions can also use `STR_LEN`, `TRUE`, `FALSE`, `ON`, `OFF`,
-`NULL` and the signed and unsigned integer limits. User-defined
-macros still need the HolyC compiler.
+`NULL` and the signed and unsigned integer limits. The guest expands
+`#define` names in the cache, device size, RAM address and port expressions.
+Use parentheses around a sum if you want to multiply the whole sum.
+With `#define COUNT 2+3`, the expression `4*COUNT` gives 11. A definition
+can refer to other names, including `Scale2Mem` and `BIOSTotalMem`,
+which still run at boot. The packer accepts 24 nested definitions and
+4,096 expansions per expression. A recursive definition fails the build.
 
 At the RAM disk address prompt, press Enter to let Adam allocate the
 drive. Since `CFG3`, you can also enter a fixed byte address. The next prompt

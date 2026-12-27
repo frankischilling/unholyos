@@ -692,6 +692,12 @@ Linux/make_tosz
   VMware run, [OpticalLetters.HC](../Linux/Fixtures/OpticalLetters.HC)
   mounted four images on T before reading the disc through U and V.
   Both systems printed `Optical letters FFF DONE`.
+  [KCfgLayouts.HC](../Linux/Fixtures/KCfgLayouts.HC) checks the
+  compiler's layout queries and macro expansion. The native packer
+  uses the calling task's definitions, classes and globals.
+  [KCfgLayoutPack.HC](../Linux/Fixtures/KCfgLayoutPack.HC) compares
+  ten complete kernel images to builds with the same values written
+  as numbers and rejects six invalid expressions.
   On a single guest-built DVD, VMware and QEMU at 512 and 1024 MiB
   exercised `Scale2Mem` and `BIOSTotalMem` inside cache and block count
   expressions. The B drive's final block changed from `0x10000` to

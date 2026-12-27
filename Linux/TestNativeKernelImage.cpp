@@ -180,6 +180,62 @@ static void VerifyBootSizes(const Bytes &image,size_t cfg,size_t boot,const std:
   std::cout<<"Verified memory-dependent cache and RAM sizes, older kernels and malformed records\n";
 }
 
+// Supply definitions without a guest dictionary. The live class and
+// symbol callbacks are exercised by KCfgLayoutPack.HC in the guest.
+static const char *BootDefine(const char *name)
+{
+  const std::string_view id=name;
+  if (id=="BLOCKS") return "2+3";
+  if (id=="ALLOC") return "4*BLOCKS";
+  if (id=="SEG") return "CFile.de";
+  if (id=="LEN") return "size";
+  if (id=="POS") return "SEG.LEN";
+  if (id=="BYTE") return "U8";
+  if (id=="BIOS_MB") return "(BIOSTotalMem>>20)";
+  if (id=="ORDER") return "/* preserve priority */ + 2*";
+  if (id=="EMPTY") return "";
+  if (id=="FIRST") return "1+SECOND";
+  if (id=="SECOND") return "FIRST";
+  if (id=="TAIL") return "2;X()";
+  if (id=="BAD") return "/* unterminated";
+  if (id=="BASE") return "0x1F7-ATAR0_CMD";
+  return nullptr;
+}
+
+static void VerifyBootDefines(const Bytes &image,CKCfg c,std::string mount)
+{
+  const CKCfgLookup lookup{nullptr,BootDefine};
+  const auto at=mount.find("Scale2Mem(2048,0x40000)");
+  Check(at!=std::string::npos,"Missing RAM block expression");
+  auto pack=[&](const char *cache,const char *blocks,const CKCfgLookup *table,bool good) {
+    auto next=image;
+    auto code=mount;
+    code.replace(at,std::strlen("Scale2Mem(2048,0x40000)"),blocks);
+    c.dsk_cache_size_exp=cache;
+    const bool ok=NativeKernelConfigure(next.data(),next.size(),c,code.c_str(),table);
+    Check(ok==good && (good || next==image),
+          std::string("Unexpected kernel change for ")+cache+" and "+blocks);
+    return next;
+  };
+  auto same=[&](const char *a,const char *b,const char *x,const char *y) {
+    Check(pack(a,b,&lookup,true)==pack(x,y,nullptr,true),
+          std::string("Expanded kernel bytes differ for ")+a+" and "+b);
+  };
+  same("ALLOC*512","2048+ALLOC","4*2+3*512","2048+4*2+3");
+  same("EMPTY 100 ORDER 3","2048+/* FIRST */'A'","106","2113");
+  same("sizeof(BYTE*)+POS","4096+sizeof(SEG.LEN)","112","4104");
+  // BASE contributes two operations after the memory query. Folding
+  // it to 496 would change the bytecode even with the same final sum.
+  same("BIOS_MB+BASE","4096+BIOS_MB","(BIOSTotalMem>>20)+0x1F7-7",
+       "4096+(BIOSTotalMem>>20)");
+  for (auto *bad:{"FIRST","SECOND","TAIL","BAD","EMPTY","ALLOC / 0","SEG.typo"}) {
+    pack(bad,"2048",&lookup,false);
+    pack("512",bad,&lookup,false);
+  }
+  pack("ALLOC","2048",nullptr,false);
+  std::cout<<"Verified boot definitions, expansion order and unchanged rejected images\n";
+}
+
 static void VerifyConfig(const Bytes &image)
 {
   constexpr const char *dvd=
@@ -203,6 +259,7 @@ static void VerifyConfig(const Bytes &image)
   c.dsk_cache_size_exp="Scale2Mem(0x80000,0x8000000)";
   const auto standard=std::string(ram)+dvd+CH_CURSOR;
   VerifyBootSizes(image,cfg,boot,standard);
+  VerifyBootDefines(image,c,standard);
   Check(NativeKernelConfigure(configured.data(),configured.size(),c,standard.c_str()),
         "Could not configure DVD");
   auto b=Record<CKCfgBoot>(configured,boot);

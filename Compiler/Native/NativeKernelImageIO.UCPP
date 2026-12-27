@@ -7,6 +7,12 @@ extern "C" uint64_t KernelImageWrite(const char *name,const uint8_t *body,
 extern "C" void KernelImageFree(void *ptr);
 extern "C" char *KernelImageDocSave(CDoc *doc,size_t *size);
 extern "C" char *KernelImageExtDft(const char *name,const char *ext);
+extern "C" bool KernelImageLayout(const char *name,CHashClass *&record,
+                                   uint64_t &value,bool size,bool field,bool bare);
+
+extern "C" const char *KernelImageDefine(const char *name);
+
+static const CKCfgLookup kernel_cfg_lookup{KernelImageLayout,KernelImageDefine};
 
 static int64_t KernelImageDistro(uint8_t *&image,size_t &size,const CKCfg &cfg,
                                   const char *mount,void *heap)
@@ -19,7 +25,7 @@ static int64_t KernelImageDistro(uint8_t *&image,size_t &size,const CKCfg &cfg,
   auto *body=KernelImageRead(path,&bytes,nullptr);
   KernelImageFree(path);
   if (!body) return NL_READ;
-  auto status=NativeKernelDistro(image,size,cfg,mount,body,bytes,heap);
+  auto status=NativeKernelDistro(image,size,cfg,mount,body,bytes,heap,&kernel_cfg_lookup);
   KernelImageFree(body);
   return status;
 }
@@ -43,7 +49,7 @@ static int64_t KernelImageFile(const char *elf,const char *output,void *heap,
       auto *mount=KernelImageDocSave(cfg->add_dev,nullptr);
       if (cfg->opts[CFG_DBG_DISTRO])
         status=KernelImageDistro(image,size,*cfg,mount,heap);
-      else if (!NativeKernelConfigure(image,size,*cfg,mount))
+      else if (!NativeKernelConfigure(image,size,*cfg,mount,&kernel_cfg_lookup))
         status=NL_CONFIG;
       KernelImageFree(mount);
     }

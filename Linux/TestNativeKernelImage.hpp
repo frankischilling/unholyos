@@ -126,6 +126,8 @@ static int TestNativeKernelImage(char **argv)
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/DocLinkSources/Kernel/KCfg.HC","KCfg.HC");
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/NativeKernelConfigProbe.HC","NativeKernelConfigProbe.HC");
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/NativeDistroProbe.HC","NativeDistroProbe.HC");
+    VerifyHostModuleMedia(argv[3],"Linux/Fixtures/KCfgLayouts.HC","KCfgLayouts.HC");
+    VerifyHostModuleMedia(argv[3],"Linux/Fixtures/KCfgLayoutPack.HC","KCfgLayoutPack.HC");
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/KernelProjectRAMCfg.HC","KernelProjectRAMCfg.HC");
     VerifyHostModuleMedia(argv[3],"Demo/AcctExample/TOS/TOSCfg.HC","TOSCfg.HC");
     VerifyHostModuleMedia(argv[3],"Linux/Fixtures/NativeLinkProbe.HC","NativeLinkProbe.HC");
@@ -260,6 +262,12 @@ static int TestNativeKernelImage(char **argv)
     test.cmd(R"(ExeFile2("::/ConfigPorts.HC");)");
     test.cmd(R"("Config ports %X DONE\n",ConfigPorts;)");
     test.wait_text("Config ports 1FF DONE",1000);
+    vm.ResetDeadline(120s);
+    test.cmd("DocClear(,1);");
+    test.cmd(R"(ExeFile2("::/KCfgLayouts.HC");)");
+    test.wait_text("Boot layouts 1FFF DONE",1000);
+    test.cmd(R"(ExeFile2("::/KCfgLayoutPack.HC");)");
+    test.wait_text("Packed layouts FFFF DONE",1000);
     for (bool iso:{false,true}) {
       vm.ResetDeadline(120s);
       test.cmd("DocClear(,1);");
@@ -272,9 +280,9 @@ static int TestNativeKernelImage(char **argv)
     test.cmd("DocClear(,1);");
     // The same DVD must size B and the cache on the boot machine.
     test.cmd(R"("Distro DVD %d DONE\n",NativeDistroDVD("TB\n)"
-             R"(CeilU64(Scale2Mem(1<<Bsf(0x20000),+AOT_BIN_BLK_SIZE,1),BLK_SIZE)<<ToBool(BIOSTotalMem>0x30000000)\nA0B1<<DRVS_NUM\n)"
-             R"((9>=BLK_SIZE_BITS>1)*BCnt(255)*sizeof(CKernel.sys_gdt.tr)/8\nTs0x177-ATAR0_STAT\n0\n)"
-             R"(Scale2Mem(8192,16384,1)*(BIOSTotalMem()(U32)>0x30000000)+BLK_SIZE*(Scale2Mem(-3,-3)/2+2)+(!TRUE||U64_MAX>>63!=1||EndianU16(2)!=BLK_SIZE)\n\n");)");
+             R"(CeilU64(Scale2Mem(1<<Bsf(0x20000),+AOT_BIN_BLK_SIZE,1),BLK_SIZE)<<LAYOUT_LARGE\nA0B1<<DRVS_NUM\n)"
+             R"((LAYOUT_GUARD>=BLK_SIZE_BITS>1)*BCnt(255)*sizeof(CKernel.sys_gdt.tr)/8\nTsLAYOUT_PORT\n0\n)"
+             R"(LAYOUT_CACHE*(BIOSTotalMem()(U32)>LAYOUT_LIMIT)+BLK_SIZE*(Scale2Mem(-3,-3)/2+2)+(!TRUE||U64_MAX>>63!=1||EndianU16(2)!=BLK_SIZE)\n\n");)");
     test.wait_text("Distro DVD 1 DONE",1000);
     capture(dir/"Distro.ISO.C");
     // Use the guest's complete RedSea image as the boot volume. Leave T
