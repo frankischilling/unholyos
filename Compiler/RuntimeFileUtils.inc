@@ -18,7 +18,7 @@
       {.name="DiffBins", .result=Bool, .flags=FF_RET1,
        .args={{"doc1",DocPtr},{"doc2",DocPtr}}, .published=false, .resolved_extern=true},
       {.name="ZRepCompare", .result=I64, .flags=FF_RET1,
-       .args={{"e1",DirEntryPtr},{"e2",DirEntryPtr}}, .published=false, .resolved_extern=true},
+       .args={{"e1",DirEntryPtr},{"e2",DirEntryPtr}}, .published=false, .resolved_extern=true, .preserves_r9=true},
       {.name="PopUpFindMenu", .result=I64, .flags=0,
        .args={}, .published=false, .resolved_extern=true},
       {.name="FindFile", .result=I64, .flags=FF_RET1,

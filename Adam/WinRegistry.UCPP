@@ -57,6 +57,7 @@ bool WinRegistryInit(CHashTable *table)
   }
   arg->flags|=MLF_DFT_AVAILABLE;
   fun->arg_cnt=1;
+  fun->used_reg_mask=fun->clobbered_reg_mask;
   fun->cls.flags=FF_RET1;
   fun->return_class=result;
   fun->exe_addr=reinterpret_cast<uint8_t *>(ProgressBarsRegTfHC);

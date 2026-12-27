@@ -63,9 +63,13 @@ bool HomeExports(const CHomeExport *exports, unsigned count, const char *decls)
         break;
       Free(const_cast<char *>(f->cls.sym.src_link));
       f->cls.sym.src_link=source;
+      if (exports[i].preserves_r9)
+        NativePreservesR9(*f);
       // Only the two _extern declarations in BootRAM.HC have this flag.
-      if (!exports[i].alias)
+      if (!exports[i].alias) {
         f->cls.flags&=~FF__EXTERN;
+        f->used_reg_mask=f->clobbered_reg_mask;
+      }
     }
     if (i==count)
       return true;

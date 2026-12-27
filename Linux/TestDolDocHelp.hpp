@@ -129,6 +129,9 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test,bool hard_drive=false)
     VerifySymbolDestinations(test,hard_drive);
   test.upload(fs::absolute("Linux/Fixtures/HeaderLayout.HC"),true,true,true);
   test.wait_text("Header layout FFF DONE");
+  test.upload(fs::absolute("Linux/Fixtures/NativeR9Probe.HC"),true,true,true);
+  test.wait_text("Native R9 FF DONE");
+  std::cout<<"Verified R9 masks, register contents and argument cleanup across 26 calls\n";
   std::cout<<"Verified class members, callback declarations and parameter slots\n";
   test.upload(fs::absolute("Linux/Fixtures/GlobalStorage.HC"),true,true,true);
   test.wait_text("Global storage FFFF DONE");

@@ -514,15 +514,14 @@ kernel reached the DVD loader at `0x96600` when the native palette and
 text functions were added. The address follows the boot stack and loader
 sizes in `Adam/Opt/Boot/BootDVD.HC::BOOT_HIGH_LOC_DVD`.
 
-To keep that boundary, selected fixed-argument wrappers in `KUtils.asm`
-share the last five register pops and the return instruction. Each direct
-call still returns into its own wrapper. A jump selects the return for
-zero through twelve arguments. Byte results enter three bytes earlier
-to clear the high bits of RAX. Each path restores RSP from RBP, pops
-R11, R10, RDI, RSI and RBP and removes eight bytes per argument. The
-curve and device context wrappers from `Bezier2` through `GRScrnCaptureWrite`
-use these returns. Pixel and line drawing keep their inline returns.
-Variadic wrappers still leave argument cleanup to the caller.
+Selected wrappers in `KUtils.asm` share their entry and return code to
+stay below that boundary. Each C++ call still returns to its own wrapper.
+A jump selects cleanup for zero through twelve arguments. Byte results
+enter three bytes earlier to clear the high bits of RAX. The shared
+return restores RSP from RBP, pops R9, R11, R10, RDI, RSI and RBP, then
+removes eight bytes per argument. Variadic callers remove their own
+arguments. The compiler module's own declarations already mark R9 as
+scratch. Its inline frames omit the extra push and pop.
 
 `HC_KERNEL_FRAMES` makes the same entry and return sequences available
 to `Kernel/KDbg.asm`, `Kernel/KeyDev.asm`, `Kernel/KTask.asm`,
@@ -680,13 +679,28 @@ it adds a dimension to a global. This follows
 `Compiler/PrsStmt.HC::PrsGlblVarLst`. The linked parser relies on that
 flag to index `Kernel/KernelB.HH::sys_semas` without an extra load.
 
-`Compiler/OptPass6.HC::OptPass6Lag` reads each callee's register mask
-before it decides whether to save R9. When `Adam/MakeAdam.UHPP` binds
-a compiled function to a C++ adapter, it adds the adapter's scratch
-registers to both masks. Undoing the binding restores the original
-address and masks together. Without that change, the indexed store
-in `DCNativeProbe.HC::DRBitmap` could lose its address across the
-call to `Adam/Gr/GrDC.HC::DCColorChg`.
+`Compiler/PrsStmt.HC::PrsFun` adds the three masks for a new declaration
+or a replacement header. RSP and RBP occur twice. Adding the masks
+gives `0x36F` for `used_reg_mask`. The separate `clobbered_reg_mask`
+starts at `0x33F`. `OptPass3` assigns the local registers for a compiled
+body. `Compiler/OptPass6.HC::OptPass6Lag` decides whether to spill R9
+across a direct call by reading the callee's clobber mask.
+
+The System V ABI lets a C++ callee overwrite R9. The kernel and Adam
+adapters save it before loading the sixth argument. When Adam binds a
+compiled function to an adapter, the caller can keep the register masks
+from the HolyC body. Declarations for native Adam routines that preserve
+a live temporary record that property in the header. For bodies compiled
+only as C++, the guest has no HolyC local register allocation. Their
+`used_reg_mask` can differ in those local bits.
+
+`NativeR9Probe.HC` checks the declaration and body masks, a live value
+across a color change and 26 direct calls with a known value in R9. It also
+checks argument cleanup and the resulting bitmap and text bytes.
+`DCNativeProbe.HC::DRBitmap` checks an indexed store across
+`Adam/Gr/GrDC.HC::DCColorChg`. `Kernel/KDbg.asm::UnusedStkHC` measures
+the guest stack at the original four saved registers, before the extra
+R9 save and C++ alignment.
 
 `Compiler/PrsExp.HC::PrsUnaryTerm` and `PrsUnaryModifier` take the
 address of a variable or field by advancing its class pointer. At four

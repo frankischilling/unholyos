@@ -623,6 +623,8 @@ test: test-kernel-cfg-ide test-kernel-cfg-explicit-ide
 
 include Adam/MakeAdamAsm.mk
 
+# CompilerB.HH externs already advertise R9 as scratch.
+$(BUILD)/Compiler/%.asm.o: private NASMFLAGS += -DHC_CLOBBER_R9
 $(filter-out $(ADAM_KERNEL_ASM),$(TEST_ASM_OBJ)) $(COMPILER_ASM_OBJ): $(BUILD)/%.asm.o: %.asm Kernel/KernelA.inc Makefile
 	mkdir -p $(@D)
 	$(NASM) $(NASMFLAGS) -g -F dwarf -f elf64 -o $@ $<

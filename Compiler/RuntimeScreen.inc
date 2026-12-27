@@ -15,7 +15,7 @@
       {.name="GrUpdateTextFG", .result=U0, .flags=0,
        .args={}, .published=false, .resolved_extern=true},
       {.name="DCBlotColor8", .result=U0, .flags=FF_RET1,
-       .args={{"dc", DCPtr}, {"img", DCPtr}}, .published=false, .resolved_extern=true},
+       .args={{"dc", DCPtr}, {"img", DCPtr}}, .published=false, .resolved_extern=true, .preserves_r9=true},
       {.name="GrUpdateTextModeText", .result=U0, .flags=0,
        .args={}, .published=false, .resolved_extern=true},
       {.name="GrUpdateVGAGraphics", .result=U0, .flags=0,

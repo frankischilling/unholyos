@@ -1085,11 +1085,15 @@ after each failed reload and restores the original dictionary.
   R9 temporary for compatible expression trees. `OptPass789A.UCPP` relaxes
   ordinary local branches during repeated layout. Full operand-location
   analysis, register selection, stack layout, remaining backend optimizations
-  and reference code-generation parity remain outstanding. A direct call
-  uses the callee's register mask. Indirect calls and native adapters
-  preserve a live R9 temporary. HolyC uses eight-byte argument slots.
-  The adapter aligns the stack when it enters C++. The intrinsic probes
-  check frame distances and register effects in JIT and AOT code.
+  and reference code-generation parity remain outstanding. A direct
+  call reads the callee's clobber mask. An indirect call saves a live
+  R9 temporary. The kernel and Adam frames save R9 before entering C++
+  so a direct call can keep its temporary there. The compiler module
+  advertises R9 as scratch. HolyC uses eight-byte argument slots.
+  [NativeR9Probe.HC](../Linux/Fixtures/NativeR9Probe.HC) checks 26
+  callees, the mask on a new declaration, the live value across
+  `DCColorChg` and stack cleanup on return. The intrinsic probes check
+  frame distances and register effects in JIT and AOT code.
   `SYS_POW` uses the reference
   register ABI and a named module relocation. Template variants, general
   clobber analysis and other intrinsic families remain incomplete. Locked

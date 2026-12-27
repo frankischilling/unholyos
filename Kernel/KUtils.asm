@@ -1612,12 +1612,15 @@ _SYS_HLT:
 	JMP	.halt
 
 ; Keep the camera window adapters after the existing source links.
+%define HC_SHARED_RETURNS
 EXTERN WebCamWindowCpp,WebCamWindowTaskCpp,WebCamWindowEndCpp
 GLOBAL WebCamWindowHC,WebCamWindowTaskHC,WebCamWindowEndHC
 HOLYC_CPP WebCamWindowHC,WebCamWindowCpp,1
 HOLYC_CPP WebCamWindowTaskHC,WebCamWindowTaskCpp,1
 HOLYC_CPP WebCamWindowEndHC,WebCamWindowEndCpp,0
+%undef HC_SHARED_RETURNS
 HOLYC_CPP DocPutSHC,DocPutSCpp,2
+%define HC_SHARED_RETURNS
 EXTERN SettingsPop2,TermBttnNew,WallPaperInitCpp
 GLOBAL SettingsPop2HC,TermBttnNewHC,WallPaperInitHC
 HOLYC_CPP SettingsPop2HC,SettingsPop2,2

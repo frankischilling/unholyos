@@ -315,6 +315,10 @@ static_assert(sizeof(CHashFun) == 168 && offsetof(CHashFun, cls) == 0 &&
               offsetof(CHashFun, clobbered_reg_mask) == 148 &&
               offsetof(CHashFun, exe_addr) == 152 &&
               offsetof(CHashFun, ext_lst) == 160);
+// PrsFun in Compiler/PrsStmt.HC adds the masks. RSP and RBP overlap.
+// OptPass3 replaces the register allocation bits when it compiles a body.
+constexpr uint16_t PRS_FUN_REGS=REGG_CLOBBERED+REGG_SAVED+REGG_STK_TMP;
+static_assert(PRS_FUN_REGS==0x36F);
 CHashFun *PrsFunNew();
 static_assert(offsetof(CHashGlblVar,size)==offsetof(CHashClass,size) &&
               offsetof(CHashGlblVar,flags)==72 && offsetof(CHashGlblVar,var_class)==80 &&

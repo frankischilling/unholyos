@@ -86,7 +86,7 @@ CHashFun *PrsFunJoinLinked(CCmpCtrl &cc,CHashClass *result,const char *name,int6
       UnusedExternWarningLinked(cc,f->cls,{UnusedExternWarningHC,&caller});
   }
   if (f) {
-    f->used_reg_mask=REGG_CLOBBERED|REGG_SAVED|REGG_STK_TMP;
+    f->used_reg_mask=PRS_FUN_REGS;
     Free(const_cast<char *>(f->cls.sym.src_link));
     Free(const_cast<char *>(f->cls.sym.idx));
     f->cls.sym.src_link=f->cls.sym.idx=nullptr;

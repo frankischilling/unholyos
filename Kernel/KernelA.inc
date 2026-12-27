@@ -198,6 +198,7 @@
 	MOV	[%1+CTask_RAND_SEED],RAX
 %endmacro
 
+; A direct HolyC call can keep a temporary in R9 across the whole call.
 %macro HC_FRAME_ENTER 0
 	PUSH	RBP
 	MOV	RBP,RSP
@@ -205,6 +206,9 @@
 	PUSH	RDI
 	PUSH	R10
 	PUSH	R11
+%ifndef HC_CLOBBER_R9
+	PUSH	R9
+%endif
 %endmacro
 
 %macro HC_FRAME_ALIGN 1
@@ -228,7 +232,12 @@
 %endmacro
 
 %macro HC_FRAME_LEAVE 0
+%ifdef HC_CLOBBER_R9
 	LEA	RSP,[RBP-32]
+%else
+	LEA	RSP,[RBP-40]
+	POP	R9
+%endif
 	POP	R11
 	POP	R10
 	POP	RDI
