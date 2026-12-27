@@ -730,6 +730,10 @@ duplicate definitions, relocation overlap and unresolved symbols.
 The startup symbols must reside in their expected boot sections with
 enough input bytes for the entry instruction or data field. The export
 metadata must end before the fixed bootstrap records at 0x100000.
+The linker places `JobQue`, `SpawnQue` and `Spawn` after the plain
+`.text` inputs. The end address of each function excludes the padding
+before the next one. `TestRawKernelLink` checks all three ranges against
+the ELF symbol sizes in the host and guest layouts.
 Packed sections may reference the script's SYS_KERNEL_END symbol,
 but cannot reference input symbols in the export metadata that the
 packer replaces.

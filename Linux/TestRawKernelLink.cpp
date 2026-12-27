@@ -112,6 +112,23 @@ static void VerifyExportNames(const Bytes &elf)
   std::cout<<"Verified "<<count<<" export names reside in discarded ELF metadata\n";
 }
 
+static void VerifyTaskBodies(const Bytes &elf)
+{
+  const auto text=FindSectionIndex(elf,".text");
+  const char *names[]{"JobQue","SpawnQue","Spawn"};
+  const char *ends[]{"__job_que_end","__spawn_que_end","__spawn_end"};
+  uint64_t after=0;
+  for (unsigned i=0;i<3;i++) {
+    const auto body=Record<Elf64_Sym>(elf,FindSymbolOffset(elf,names[i]));
+    const auto end=Record<Elf64_Sym>(elf,FindSymbolOffset(elf,ends[i]));
+    if (body.st_shndx!=text || end.st_shndx!=text || body.st_value<after || !body.st_size ||
+        body.st_value+body.st_size!=end.st_value)
+      throw std::runtime_error("Wrong task function extent for "+std::string(names[i]));
+    after=end.st_value;
+  }
+  std::cout<<"Verified the JobQue, SpawnQue and Spawn caller ranges\n";
+}
+
 static uint64_t CompileStamp(const Bytes &elf)
 {
   const auto header=Record<Elf64_Ehdr>(elf,0);
@@ -472,6 +489,8 @@ int main(int argc,char **argv)
     VerifyExportNames(seed);
     const Bytes linked(elf.get(),elf.get()+size);
     VerifyExportNames(linked);
+    VerifyTaskBodies(seed);
+    VerifyTaskBodies(linked);
     VerifyExports(Bytes(seed_image.get(),seed_image.get()+seed_size),
                   Bytes(image.get(),image.get()+image_size));
     VerifyMalformed(objects,inputs.front(),stamp);
