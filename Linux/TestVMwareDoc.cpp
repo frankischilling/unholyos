@@ -135,7 +135,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Resident spellings ","FF DONE"},
       {"RAM disk lifetime ","F DONE"},{"RAM disk resets ","FFFF FFFF DONE"},
       {"Image mount errors ","FFF DONE"},
-      {"Drive aliases ","3FFF DONE"},{"Image transfers ","FFFFFF DONE"},
+      {"Drive aliases ","3FFF DONE"},{"Image transfers ","3FFFFFFFFFF DONE"},
       {"Optical image ","3FFFFF DONE"},
       {"FAT32 RAM ","FFFF FFFF DONE"},{"Open failures ","1FFF 1FFF 3F 3F DONE"},
       {"Stream buffer ","FFFFFFFF FFFFFFFF DONE"},

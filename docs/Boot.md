@@ -8613,10 +8613,14 @@ disk copy and checks that the source disk image remains unchanged.
 sectors in the inner image and checks the data, both stream positions
 and all three timestamps. With a backing drive disabled, a cache hit
 still returns the data. A miss raises `Drv` and releases the drive locks.
+The last 18 checks select three cache settings and six starting lock
+states. With no locks held, a read yields four times on a miss, three
+times on an outer hit and twice on an inner hit. With every drive
+already locked, both operations keep the locks and never yield.
 
 ```text
 Nested RedSea 7F
-Image transfers FFFFFF DONE
+Image transfers 3FFFFFFFFFF DONE
 RedSea free list 7F
 FAT32 image 7F
 FAT32 image reboot 7

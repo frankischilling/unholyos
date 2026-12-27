@@ -23,7 +23,7 @@ constexpr CTextProbe nested_redsea_probes[]{
     {"nested-redsea", "/NestedRedSeaProbe.HC", "", "Nested RedSea ",
      "Nested RedSea ", "Nested RedSea 7F\n", {}, true},
     {"image-transfers", "/ImageTransfers.HC", "", "Image transfers ",
-     "DONE", "Image transfers FFFFFF DONE\n", image_transfer_exceptions, true},
+     "DONE", "Image transfers 3FFFFFFFFFF DONE\n", image_transfer_exceptions, true},
     {"redsea-free-list", "/RedSeaFreeListProbe.HC", "", "RedSea free list ",
      "RedSea free list ", "RedSea free list 7F\n", {}, true},
     {"redsea-bitmap", "/RedSeaBitmapProbe.HC", "", "RedSea bitmap ",

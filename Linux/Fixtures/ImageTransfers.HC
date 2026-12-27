@@ -15,6 +15,48 @@ I64 ImageDisabled(CDrv *dv,U8 *buf,Bool write)
   return result;
 }
 
+I64 ImageOwners(CDrv *inner,CDrv *outer,CDrv *base)
+{
+  return (inner->owning_task==Fs)+(outer->owning_task==Fs)*2+
+      (base->owning_task==Fs)*4+(base->bd->owning_task==Fs)*8;
+}
+
+// Columns hold no lock, the inner, outer or base drive, the shared
+// controller, or all drives. Rows select no cache, outer or inner.
+I64 ImageLocks(CDrv *inner,CDrv *outer,CDrv *base,U8 *buf,U8 *out)
+{
+  static U8 writes[6]={4,3,3,3,4,0},owners[6]={0,1,2,4,0,15};
+  static U8 reads[18]={4,3,3,3,4,0, 3,2,2,3,3,0, 2,0,2,2,2,0};
+  I64 mode,i,n,bit=0,bits=0;
+  Bool ok;
+  for (mode=0;mode<3;mode++) {
+    if (mode==1) outer->bd->flags|=BDF_READ_CACHE;
+    if (mode==2) inner->bd->flags|=BDF_READ_CACHE;
+    for (i=0;i<6;i++,bit++) {
+      if (i==1 || i==5) DrvLock(inner);
+      if (i==2 || i==5) DrvLock(outer);
+      if (i==3 || i==5) DrvLock(base);
+      if (i==4) BlkDevLock(base->bd);
+      *buf=bit;
+      PUSHFD
+      CLI
+      n=Fs->swap_cnter;
+      ok=BlkWrite(inner,buf,170,2) && Fs->swap_cnter==n+writes[i] &&
+         ImageOwners(inner,outer,base)==owners[i];
+      n=Fs->swap_cnter;
+      ok&=BlkRead(inner,out,170,2) && Fs->swap_cnter==n+reads[bit] &&
+          ImageOwners(inner,outer,base)==owners[i]+8*(mode==2 && i==1);
+      POPFD
+      DrvUnlock(base);
+      DrvUnlock(outer);
+      DrvUnlock(inner);
+      BlkDevUnlock(base->bd);
+      if (ok && !MemCmp(buf,out,1024)) bits|=1<<bit;
+    }
+  }
+  return bits;
+}
+
 I64 ImageTransfers()
 {
   CDrv *base,*outer,*inner;
@@ -105,6 +147,7 @@ I64 ImageTransfers()
   if (!inner->owning_task && !outer->owning_task && !base->owning_task &&
       !bd->owning_task && !a->owning_task && !b->owning_task) bits|=16384;
   if (BlkRead(inner,out,170,2) && !MemCmp(buf,out,1024)) bits|=32768;
+  bits|=ImageLocks(inner,outer,base,buf,out)<<24;
 cleanup:
   bd->flags=original;
   Cd(saved);
