@@ -790,6 +790,16 @@ static int64_t LexScriptChar(int64_t ch)
   }
 }
 
+// The image packer consumes integer expressions from KCfg without a
+// compiler control record. Observe the same shadowing as LexIdent.
+extern "C" const char *LexDefineCpp(const char *name)
+{
+  auto *h=HashFind(name,CurrentTask()->hash_table,HTG_TYPE_MASK-HTT_IMPORT_SYS_SYM);
+  if (!h || !(h->type&HTT_DEFINE_STR))
+    return nullptr;
+  return reinterpret_cast<const CHashDefineStr *>(h)->data;
+}
+
 static int64_t LexIdent(CCmpCtrl &cc, int64_t ch, bool raw)
 {
   char buf[STR_LEN];

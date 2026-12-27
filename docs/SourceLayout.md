@@ -5669,6 +5669,16 @@ It keeps an unknown escape as two bytes and treats a pair of dollar
 signs as one. `CKCfgInput::Layout` follows `PrsSizeOf` and `PrsOffsetOf`
 in `Compiler/PrsExp.HC`. Each dot adds a member offset. A size query
 uses the last member's full extent, including any array dimensions.
+The guest uses `Compiler/PrsExp.UCPP::PrsLayoutCpp` to walk the current
+task's class and member records. It calls the same size routines as the
+parser for functions, exports and globals. It accepts a bare class
+member offset and requires `offset` for a global member. As in
+`Compiler/Lex.HC::lex_ident`, a definition replaces the identifier in
+the token stream. `Compiler/Lex.UCPP::LexDefineCpp` looks it up in
+the task's hash table. `CKCfgInput::Space` returns to the previous
+input when the replacement text ends. This keeps the operator order
+when the expression crosses a definition boundary.
+
 `Kernel/KCfgMembers.inc` takes these values from the packed C++ records
 so the host packer can resolve the [supported types](KernelConfiguration.md#compatibility-limits)
 before the guest symbol table exists. The `U0` marker `CDirEntry.start`

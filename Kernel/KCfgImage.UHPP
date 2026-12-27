@@ -38,8 +38,14 @@ static_assert(sizeof(CKCfg)==56 && offsetof(CKCfg,dsk_cache_size_exp)==0 &&
               offsetof(CKCfg,mount_ide_auto_hd_let)==54 &&
               offsetof(CKCfg,mount_ide_auto_cd_let)==55);
 
-// The image packer also runs before the compiler has a hash table. Use
-// KernelA.HH names and the packed records that will read the resulting disk.
+// The guest uses the compiler's class and global records. Host builds run
+// before that table exists and use the packed fields in KCfgMembers.inc.
+struct CKCfgLookup
+{
+  bool (*layout)(const char *name,CHashClass *&record,uint64_t &value,bool size,bool field,bool bare);
+  const char *(*define)(const char *name);
+};
+
 struct CKCfgMember
 {
   char name[24];
@@ -91,11 +97,56 @@ struct CKCfgInput
 {
   static const CKCfgMember classes[];
   const char *p;
+  const CKCfgLookup *lookup=nullptr;
   CKCfgCode *code=nullptr;
 
+  const char *resume[KCFG_EXPR_DEPTH]{},*checked=nullptr;
+  unsigned level=0,expansions=0;
+  bool defines=false;
+
+  // Lex.HC pushes the replacement text as a new input. A definition
+  // containing 2+3 in 4*NAME therefore evaluates to 11. Keep the original
+  // cursor for each nested definition and resume it at the next token.
   void Space()
   {
-    if (uint8_t(*p)<=' ' || *p=='/' || *p==CH_CURSOR) SkipSpace();
+    for (;;) {
+      if (uint8_t(*p)<=' ' || *p=='/' || *p==CH_CURSOR) SkipSpace();
+      if (!defines) return;
+      if (!*p && level) {
+        p=resume[--level];
+        checked=nullptr;
+        continue;
+      }
+      if (checked==p || !((*p>='A' && *p<='Z') || (*p>='a' && *p<='z') || *p=='_'))
+        return;
+      if (!Expand()) return;
+    }
+  }
+
+  [[gnu::noinline]] bool Expand()
+  {
+    char name[STR_LEN];
+    checked=p;
+    const size_t len=Identifier();
+    if (len<sizeof(name)) {
+      for (size_t i=0;i<len;i++) name[i]=checked[i];
+      name[len]=0;
+      if (const auto *text=lookup->define(name)) {
+        if (level==KCFG_EXPR_DEPTH || ++expansions>4096) {
+          // Keep recursive or unbounded definitions out of the image.
+          p="";
+          level=KCFG_EXPR_DEPTH;
+          defines=false;
+          return false;
+        }
+        resume[level++]=p;
+        p=text;
+        checked=nullptr;
+        return true;
+      }
+    }
+    p=checked;
+    return false;
   }
 
   [[gnu::noinline]] void SkipSpace()
@@ -208,14 +259,20 @@ struct CKCfgInput
     return Match("'");
   }
 
+  size_t Identifier()
+  {
+    const auto *start=p;
+    while ((*p>='A' && *p<='Z') || (*p>='a' && *p<='z') ||
+           (*p>='0' && *p<='9') || *p=='_') p++;
+    return size_t(p-start);
+  }
+
   const CKCfgMember *Member(const CKCfgMember *list)
   {
     if (!list) return nullptr;
     Space();
     const auto *start=p;
-    while ((*p>='A' && *p<='Z') || (*p>='a' && *p<='z') ||
-           (*p>='0' && *p<='9') || *p=='_') p++;
-    const auto len=size_t(p-start);
+    const auto len=Identifier();
     if (!len || len>=sizeof(list->name)) return nullptr;
     for (;list->name[0];list++) {
       size_t i=0;
@@ -225,13 +282,36 @@ struct CKCfgInput
     return nullptr;
   }
 
+  bool Query(CHashClass *&record,uint64_t &value,bool size,bool field,bool bare)
+  {
+    char name[STR_LEN];
+    Space();
+    const auto *start=p;
+    const auto len=Identifier();
+    if (len && len<sizeof(name)) {
+      for (size_t i=0;i<len;i++) name[i]=start[i];
+      name[len]=0;
+      if (lookup->layout(name,record,value,size,field,bare)) return true;
+    }
+    // Do not expand the next identifier until this one is known. A
+    // failed lookup can then leave the definition stack untouched.
+    p=start;
+    return false;
+  }
+
   // Compiler/PrsExp.HC accepts CFile.de.size as an offset without a
   // keyword. PrsSizeOf uses only the final member, including array extent.
-  bool Layout(uint64_t &value,bool size)
+  bool Layout(uint64_t &value,bool size,bool bare=false)
   {
     unsigned parens=0;
     while (Take("(")) parens++;
-    if (size && (*p=='I' || *p=='U' || *p=='F')) {
+    CHashClass *record=nullptr;
+    if (lookup && lookup->layout && Query(record,value,size,false,bare)) {
+      Space();
+      if (!size && *p!='.') return false;
+      while (Take("."))
+        if (!Query(record,value,size,true,bare)) return false;
+    } else if (size && (*p=='I' || *p=='U' || *p=='F')) {
       const bool real=*p++=='F';
       if (Match("64")) value=8;
       else if (real) return false;
@@ -243,8 +323,12 @@ struct CKCfgInput
       Match("i");
     } else if (size && Match("Bool")) value=1;
     else {
+      const auto *name=p;
       auto *entry=Member(classes);
-      if (!entry) return false;
+      if (!entry) {
+        p=name;
+        return false;
+      }
       value=size?entry->size:0;
       Space();
       if (!size && *p!='.') return false;
@@ -412,13 +496,11 @@ struct CKCfgInput
       value=CDIR_FILENAME_LEN;
       return true;
     }
-    if (*p=='C') {
+    if (*p=='C' || lookup) {
       // Ceil and Clamp share the initial C with the record names.
-      CKCfgInput member{p};
-      if (member.Layout(value,false)) {
-        p=member.p;
-        return true;
-      }
+      const auto *name=p;
+      if (Layout(value,false,true)) return true;
+      if (p!=name) return false;
     }
     constexpr auto entries=BLK_SIZE/sizeof(CFAT32DirEntry);
     static_assert(std::has_single_bit(entries));
@@ -469,10 +551,20 @@ struct CKCfgInput
     return true;
   }
 
+  bool Expression(CKCfgTerm &a)
+  {
+    defines=lookup && lookup->define;
+    checked=nullptr;
+    expansions=0;
+    const bool ok=Integer(a,1,0);
+    defines=false;
+    return ok && !level;
+  }
+
   bool Integer(uint64_t &value)
   {
     CKCfgTerm a;
-    if (!Integer(a,1,0) || a.late) return false;
+    if (!Expression(a) || a.late) return false;
     value=a.value.n;
     return true;
   }
@@ -645,7 +737,7 @@ struct CKCfgInput
     }
     CKCfgTerm a;
     code=&out;
-    const bool ok=Integer(a,1,0);
+    const bool ok=Expression(a);
     code=nullptr;
     if (!ok) return false;
     uint64_t min=a.value.n,max=min,limit=0x80000000;
@@ -754,13 +846,13 @@ struct CKCfgInput
 
 template<class Limit,unsigned Slots,unsigned Bytes>
 bool KCfgImage(const CKCfg &c,const char *mount,CKCfgBootT<Limit,Slots,Bytes> &b,bool ram_address,
-               bool allow_expr)
+               bool allow_expr,const CKCfgLookup *lookup=nullptr)
 {
   for (auto opt:c.opts)
     if (opt>1) return false;
   if (!mount || !c.home_dir || !c.dsk_cache_size_exp || c.opts[CFG_DBG_DISTRO] ||
       b.ahci_boot_lba) return false;
-  CKCfgInput cache{c.dsk_cache_size_exp};
+  CKCfgInput cache{c.dsk_cache_size_exp,lookup};
   size_t used=0;
   if (!cache.Scale(b.cache,b.names,used,allow_expr)) return false;
   cache.Space();
@@ -782,7 +874,7 @@ bool KCfgImage(const CKCfg &c,const char *mount,CKCfgBootT<Limit,Slots,Bytes> &b
   if (i==sizeof(b.home_dir) || i<3 || !KCfgHomeDrive(b.home_dir,c.boot_drv_let))
     return false;
   while (i<sizeof(b.home_dir)) b.home_dir[i++]=0;
-  CKCfgInput in{mount};
+  CKCfgInput in{mount,lookup};
   bool have_boot=b.mount_ide_auto &&
       ((b.first_hd_drv_let<=b.boot_drv_let && b.boot_drv_let<='L') ||
        (b.first_dvd_drv_let<=b.boot_drv_let && b.boot_drv_let<='Z'));

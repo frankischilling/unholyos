@@ -379,6 +379,38 @@ static void PrsSizeOfLinked(CCmpCtrl &cc,const CCmpCaller &caller)
   PrsInt(cc,IC_IMM_I64,size);
 }
 
+// The guest kernel packer reads the same records as PrsSizeOf and
+// PrsOffsetOf. It folds each field before the kernel has a compiler.
+extern "C" bool PrsLayoutCpp(const char *name,CHashClass *&record,
+                              uint64_t &value,bool size,bool field,bool bare)
+{
+  if (field) {
+    if (!record)
+      return false;
+    auto *m=MemberFind(name,record);
+    if (!m || !m->member_class)
+      return false;
+    record=m->member_class;
+    value=size ? uint64_t(record->size)*m->dim.total_cnt : value+m->offset;
+    return true;
+  }
+  constexpr auto types=HTT_CLASS|HTT_GLBL_VAR|HTT_INTERNAL_TYPE|HTT_FUN|HTT_EXPORT_SYS_SYM;
+  auto *h=HashFind(name,CurrentTask()->hash_table,types);
+  // Only an unqualified class name implies offset(). A global followed
+  // by a dot reads the field's value unless offset was explicit.
+  if (!h || (bare && !(h->type&HTT_CLASS)))
+    return false;
+  record=PrsQueryClass(h);
+  if (!size) {
+    value=0;
+    return record!=nullptr;
+  }
+  if (h->type&(HTT_FUN|HTT_EXPORT_SYS_SYM))
+    return HashCodeSize(*h,value);
+  value=PrsSymbolSize(*h);
+  return true;
+}
+
 extern "C" void PrsSizeOfCpp(CCmpCtrl &cc)
 {
   PrsSizeOfLinked(cc,CCmpCaller::Adapter(__builtin_frame_address(0)));

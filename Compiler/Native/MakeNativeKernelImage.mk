@@ -16,6 +16,7 @@ NATIVE_KCFG_HEADERS += Kernel/BlkDev/DskAddDev.UHPP Kernel/KCfgMembers.inc Kerne
 $(NATIVE_KERNEL_IMAGE_CPP) $(NATIVE_KERNEL_IMAGE_TEST) $(RAW_KERNEL_TEST): $(NATIVE_KCFG_HEADERS)
 $(NATIVE_KERNEL_IMAGE_ISO): $(NATIVE_KCFG) Linux/Fixtures/NativeKernelConfigProbe.HC Demo/AcctExample/TOS/TOSCfg.HC
 $(NATIVE_KERNEL_IMAGE_ISO): Linux/Fixtures/KernelProjectRAMCfg.HC Linux/Fixtures/NativeDistroProbe.HC Linux/Fixtures/ConfigPorts.HC
+$(NATIVE_KERNEL_IMAGE_ISO): Linux/Fixtures/KCfgLayouts.HC Linux/Fixtures/KCfgLayoutPack.HC
 $(NATIVE_KERNEL_IMAGE_ISO): $(BUILD)/Kernel/DbgDistro.BIN
 
 $(NATIVE_KERNEL_IMAGE_CPP): $(BUILD)/Compiler/Native/%.UCPP.o: Compiler/Native/%.UCPP Compiler/Native/NativeKernelImage.UHPP Compiler/Native/NativeLink.UHPP $(KERNEL_A_HEADERS)
@@ -38,6 +39,7 @@ $(NATIVE_KERNEL_IMAGE_ISO): $(LOADER) $(TEST_KERNEL) $(KERNEL) $(ISO_TOOL) $(STA
 		--dir Account --file $(NATIVE_KCFG) --file Linux/Fixtures/NativeKernelConfigProbe.HC \
 		--file Linux/Fixtures/KernelProjectRAMCfg.HC --file Linux/Fixtures/NativeDistroProbe.HC \
 		--file Linux/Fixtures/ConfigPorts.HC \
+		--file Linux/Fixtures/KCfgLayouts.HC --file Linux/Fixtures/KCfgLayoutPack.HC \
 		--compress-at DbgDistro.BIN.Z $(BUILD)/Kernel/DbgDistro.BIN \
 		--file Demo/AcctExample/TOS/TOSCfg.HC \
 		--file $(NATIVE_KERNEL_IMAGE_OBJECT) --file Compiler/Native/NativeKernelImage.bindings \
