@@ -27,6 +27,7 @@
       KERNEL_EXPORT("AdamErrCpp", reinterpret_cast<uintptr_t>(AdamErrCpp))
       KERNEL_EXPORT("ATAPIDiscPacketCpp", reinterpret_cast<uintptr_t>(ATAPIDiscPacketCpp))
       KERNEL_EXPORT("ATAPIReadBytes", reinterpret_cast<uintptr_t>(ATAPIReadBytes))
+      KERNEL_EXPORT("ATAPIReadBlks2", reinterpret_cast<uintptr_t>(ATAPIReadBlks2))
       KERNEL_EXPORT("BootDVDTemplate", reinterpret_cast<uintptr_t>(BootDVDTemplate))
       KERNEL_EXPORT("BootHDTemplate", reinterpret_cast<uintptr_t>(BootHDTemplate))
       KERNEL_EXPORT("BootMHDTemplate", reinterpret_cast<uintptr_t>(BootMHDTemplate))
@@ -42,6 +43,9 @@
       KERNEL_EXPORT("DefineCpp", reinterpret_cast<uintptr_t>(DefineCpp))
       KERNEL_EXPORT("DirTreeDel2Cpp", reinterpret_cast<uintptr_t>(DirTreeDel2Cpp))
       KERNEL_EXPORT("FOpenCpp", reinterpret_cast<uintptr_t>(FOpenCpp))
+      KERNEL_EXPORT("FOpenChecked", reinterpret_cast<uintptr_t>(FOpenChecked))
+      KERNEL_EXPORT("FOpenNew", reinterpret_cast<uintptr_t>(FOpenNew))
+      KERNEL_EXPORT("FCloseOwned", reinterpret_cast<uintptr_t>(FCloseOwned))
       KERNEL_EXPORT("FSizeCpp", reinterpret_cast<uintptr_t>(FSizeCpp))
       KERNEL_EXPORT("StrICmpCpp", reinterpret_cast<uintptr_t>(StrICmpCpp))
       KERNEL_EXPORT("DefineLstLoadCpp",

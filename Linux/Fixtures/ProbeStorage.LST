@@ -37,6 +37,7 @@ AtaSectorState
 ISOInitProbe
 FormatEntryProbe
 DVDReaderProbe
+DVDTransferErrors
 DriveTableProbe
 DskChkProbe
 DskChkListProbe

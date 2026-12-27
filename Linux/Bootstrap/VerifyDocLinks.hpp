@@ -1662,7 +1662,8 @@ static void VerifyDocLinks(const CFiles &dvd)
     adapter_source(name,"Kernel/BlkDev/DskATAId");
   for (const char *name:{"BootDVDProbe","BootDVDProbeAll","ATARepEntry","ATARepExitAllApplications"})
     adapter_source(name,"Kernel/BlkDev/DskATAId",true);
-  adapter_source("DVDImageWriteTask","Kernel/BlkDev/DskCDDVDImage");
+  for (const char *name:{"DVDImageRead","DVDImageWriteTask","DVDImageWrite"})
+    adapter_source(name,"Kernel/BlkDev/DskCDDVDImage");
   for (const char *name:{"BlkDevLockFwdingSet","SysGetI64","GetBaseUnit","BlkDevsInitAll"})
     adapter_source(name,"Kernel/BlkDev/DskAddDev");
   for (const char *name:{"CDate2Dos","Dos2CDate","FATNameTo","FATNameXSum",

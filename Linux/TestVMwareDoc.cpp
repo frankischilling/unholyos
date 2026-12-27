@@ -56,6 +56,7 @@ Free(vm_adam_line);
   start+="\n"+Source("KCfgLayouts.HC");
   start+="\n"+Source("KCfgNumbers.HC");
   start+="\n"+Source("DVDWindow.HC");
+  start+="\n"+Source("DVDTransferErrors.HC");
   start+="\n"+Source("ATAPoll.HC");
   start+="\n"+Source("ATAMountSlots.HC");
   start+="\n"+Source("DriveReplacement.HC");
@@ -161,7 +162,8 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Boot calculations ","FFF DONE"},{"Boot casts ","FFFF DONE"},
       {"Boot layouts ","1FFF DONE"},
       {"Boot numbers ","FF DONE"},
-      {"DVD window ","FFFFF DONE"},{"ATA polling ","FFF DONE"},
+      {"DVD window ","FFFFF DONE"},{"DVD transfers ","3FFFF 1FFF DONE"},
+      {"ATA polling ","FFF DONE"},
       {"ATA slots ","FF 1F 3F 1 DONE"},
       {"Drive replacement ","3F 1F F 1F DONE"},
       {"Utility files ","3FFFFFFFF 1FFF DONE"},{"Tree file errors ","FFFFFFFF DONE"},
@@ -188,6 +190,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
   CSamples tables,small,large,words,heap,compiler,numbers,lines,redsea,fat;
   CSamples uncached_image,cached_image;
   unsigned cached=0,uncached=0,bad_volume=0,bad_extent=0,short_images=0;
+  unsigned dvd_reads=0,dvd_writes=0;
   size_t next=0;
   const std::string_view startup=native ? "UnholyOS: MakeAdam ticks 0x" :
                                           "TempleOS: MakeAdam ticks 0x";
@@ -222,6 +225,10 @@ static CTimings CheckResults(const fs::path &path,bool native)
     compiler.Read(line,"Compiler clocks ");
     numbers.Read(line,"Lex clocks ");
     lines.Read(line,"Line clocks ");
+    if (line.starts_with("Except:BlkDev:&DVDImageRead+0x") &&
+        line.find(":&DVDTransferError+0x004A:")!=line.npos) dvd_reads++;
+    if (line.starts_with("Except:BlkDev:&DVDImageWrite+0x") &&
+        line.find(":&DVDTransferError+0x0038:")!=line.npos) dvd_writes++;
     if (line.find("Cached Cycles:")!=line.npos) cached++;
     if (line.find("Uncached Cycles:")!=line.npos) uncached++;
     if (line.starts_with("Except:Drv:") && line.find(":&ShortImage+")!=line.npos &&
@@ -240,6 +247,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       }
   }
   Check(input.eof() && next==std::size(results),"Incomplete VMware probe output");
+  Check(dvd_reads==1 && dvd_writes==1,"Wrong DVD image caller in exception log");
   Check(short_images==3 && bad_volume==2 && bad_extent==1,"Wrong image mount diagnostics");
   Check(native_setup==native,"Unexpected graphics startup path");
   Check(private_maps==native,"Private kernel and compiler lines did not resolve");
