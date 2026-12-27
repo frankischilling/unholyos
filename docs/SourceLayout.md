@@ -8107,9 +8107,9 @@ overlapping entries in enabled caches. A failed ATA write invalidates
 affected blocks. RedSea mutations
 use bounded device I/O and update or invalidate cached blocks.
 Device reset and RAM replacement invalidate cached state.
-Reinitialization covers RAM, ATA, ATAPI and supported file-backed devices; the
-reference's removable-media sequence and full
-exception paths remain incomplete.
+Reinitialization covers RAM, ATA, ATAPI and supported file-backed devices.
+[Disc changes](ATA.md#changing-an-optical-disc) include locked trays,
+cache reloads, removal, invalid descriptors and reinsertion.
 
 ## Per-drive FAT and bitmap cache
 
@@ -8261,7 +8261,12 @@ Device reset still discards stale blocks during reinitialization.
 current drive and then locks it again to clear the RedSea free list.
 `CacheChangeProbe.HC` checks these transitions with a RAM disk. It also
 checks lock ownership and context switches when the caller owns the
-drive or just its controller. Physical media retries need separate testing.
+drive or just its controller. On a mounted DVD, `ISOInit` reads through
+`BlkRead`. The visible volume grows one descriptor at a time.
+`OpticalImageProbe.HC` checks blocks 64, 71, 75 and the RedSea boot block.
+Reading the descriptor again restores `FSt_REDSEA` on a disabled drive.
+The read-only override skips that read and leaves the drive disabled.
+Physical media retries need separate testing.
 
 ## Optical disc images
 

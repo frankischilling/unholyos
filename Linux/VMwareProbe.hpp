@@ -75,7 +75,8 @@ static void Write64(Bytes &disc,size_t pos,uint64_t value)
 
 // TempleOS V5.03 RedSea DVD. The reference StartOS.HC.Z is the last
 // file. Append a plain StartOS.HC to the copy and redirect its entry.
-inline void PrepareStockDVD(const fs::path &input,const fs::path &output,const std::string &start)
+inline void PrepareStockDVD(const fs::path &input,const fs::path &output,
+                            const std::string &start,const Bytes &image={})
 {
   Check(!fs::exists(output),"Choose a new output file for the test DVD");
   auto disc=FileRead(input);
@@ -94,6 +95,27 @@ inline void PrepareStockDVD(const fs::path &input,const fs::path &output,const s
   const size_t first=disc.size()/512;
   disc.insert(disc.end(),start.begin(),start.end());
   disc.resize(CeilDiv(disc.size(),2048)*2048);
+  if (!image.empty()) {
+    // Mount the same contiguous RedSea image in each guest. A disc
+    // refresh rereads the volume size from the ISO descriptors.
+    size_t file=root+128;
+    while (file<root+1536 && disc[file+2]) file+=64;
+    Check(file<root+1536 && !(image.size()%2048),"Invalid embedded image or directory");
+    const size_t block=disc.size()/512;
+    Check(block+image.size()/512-97<=9*4096,"Embedded image exceeds the DVD bitmap");
+    std::fill_n(disc.begin()+file,64,0);
+    disc[file+1]=8;
+    constexpr std::string_view name="Embedded.ISO.C";
+    std::copy(name.begin(),name.end(),disc.begin()+file+2);
+    Write64(disc,file+40,block);
+    Write64(disc,file+48,image.size());
+    disc.insert(disc.end(),image.begin(),image.end());
+    for (size_t i=block-97;i<disc.size()/512-97;i++)
+      disc[bitmap+i/8]|=1u<<(i%8);
+    uint32_t sectors=disc.size()/2048;
+    for (size_t lba:{16,18})
+      Write64(disc,lba*2048+80,sectors|(uint64_t(__builtin_bswap32(sectors))<<32));
+  }
   const size_t end=disc.size()/512;
   Check(end-97<=9*4096,"Probes exceed the DVD bitmap");
   for (size_t i=first-97;i<first-97+CeilDiv(start.size(),512);i++)

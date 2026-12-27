@@ -266,7 +266,7 @@ bool BlkDevEnsureInitialized(CBlkDev &bd)
         if (dv.dv_signature==DRV_SIGNATURE_VAL && dv.bd==&bd) {
           uint16_t disabled=dv.fs_type&~FSG_TYPE_MASK;
           DrvResidentClear(dv);
-          res=ISOInit(dv,false);
+          res=ISOInit(dv);
           dv.fs_type|=disabled;
           if (!res) break;
         }

@@ -8624,14 +8624,16 @@ FAT32 image reboot 7
 
 Native-only tests also cover nested boot-image
 creation and stage-one patching, failed allocation recovery, and guarded
-parent teardown. The optical test embeds a RedSea ISO in the test DVD,
-mounts it twice, compares reads, checks that disk change raises `Drv`
-while either mount is live, and verifies disk change after the last unmount.
+parent teardown. The [VMware comparison](VMware.md) uses the same
+`Embedded.ISO.C` on the two test DVDs. It compares file contents before
+and after the first unmount and verifies the DVD after both unmounts.
+The QEMU test also checks three DVD letters with four active image mounts.
 
 ```text
 RedSea ISO image FF
 Nested RedSea native 7F
-Optical image 3F
+Optical image 3FFFFF DONE
+Optical letters FFF DONE
 ```
 
 ```sh

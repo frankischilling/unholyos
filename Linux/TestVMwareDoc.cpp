@@ -25,6 +25,7 @@ Free(vm_adam_line);
   start+="\n"+Source("ImageMountErrors.HC");
   start+="\n"+Source("DriveAliases.HC");
   start+="\n"+Source("ImageTransfers.HC");
+  start+="\n"+Source("OpticalImageProbe.HC");
   start+="\n"+Source("Fat32RAM.HC");
   start+="\n"+Source("StreamOpenErrors.HC");
   start+="\n"+Source("StreamBuffer.HC");
@@ -135,6 +136,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"RAM disk lifetime ","F DONE"},{"RAM disk resets ","FFFF FFFF DONE"},
       {"Image mount errors ","FFF DONE"},
       {"Drive aliases ","3FFF DONE"},{"Image transfers ","FFFFFF DONE"},
+      {"Optical image ","3FFFFF DONE"},
       {"FAT32 RAM ","FFFF FFFF DONE"},{"Open failures ","1FFF 1FFF 3F 3F DONE"},
       {"Stream buffer ","FFFFFFFF FFFFFFFF DONE"},
       {"Whole file full ","FFFFFFFF FFFFFFFF DONE"},
@@ -230,9 +232,11 @@ static CTimings CheckResults(const fs::path &path,bool native)
 
 int main(int argc,char **argv)
 try {
-  if (argc==4 && std::string_view(argv[1])=="prepare")
-    PrepareStockDVD(argv[2],argv[3],Startup());
-  else if (argc==4 && std::string_view(argv[1])=="compare") {
+  if (argc==5 && std::string_view(argv[1])=="prepare") {
+    auto image=FileRead(argv[4]);
+    Check(!image.empty(),"Missing optical test image");
+    PrepareStockDVD(argv[2],argv[3],Startup(),image);
+  } else if (argc==4 && std::string_view(argv[1])=="compare") {
     auto reference=CheckResults(argv[2],false);
     auto native=CheckResults(argv[3],true);
     std::cout<<"MakeAdam ticks, TempleOS "<<reference.adam<<", UnholyOS "<<native.adam<<'\n';
@@ -248,7 +252,7 @@ try {
     std::cout<<"512 DocPutLine calls median ticks, TempleOS "<<reference.lines<<", UnholyOS "<<native.lines<<'\n';
     std::cout<<"Both guests matched the document, storage, graphics, memory, compiler and dictionary checks\n";
   } else
-    throw std::runtime_error("TestVMwareDoc prepare stock.iso new.iso | compare stock.log native.log");
+    throw std::runtime_error("TestVMwareDoc prepare stock.iso new.iso image.iso | compare stock.log native.log");
   return 0;
 } catch (const std::exception &error) {
   std::cerr<<error.what()<<'\n';

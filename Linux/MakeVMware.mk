@@ -106,7 +106,7 @@ test-vmware-snd: $(BUILD)/Linux/TestVMwareSnd
 
 VMWARE_DOC_PROBES := LoadBootMaps AdamOrder DirectoryPathErrorProbe DocEmptyMacroProbe DocLoadStateProbe FileErrorStateProbe
 VMWARE_DOC_PROBES += ResidentFallback RamDiskLifetime RamDiskReset ImageMountErrors
-VMWARE_DOC_PROBES += DriveAliases ImageTransfers
+VMWARE_DOC_PROBES += DriveAliases ImageTransfers OpticalImageProbe
 VMWARE_DOC_PROBES += Fat32RAM StreamOpenErrors StreamBuffer WholeFileFull RawSectorState RAMWriteRetry Fat32Time ACScanErrors ACScanTime
 VMWARE_DOC_PROBES += ACLargeScan ACQueueProbe MediaReadErrors DictionaryErrors PCIReportErrors FileReadCallers BootRead BootWrite KCfgNative KCfgSizes KCfgCasts KCfgLayouts DVDWindow ATAPoll
 VMWARE_DOC_PROBES += UtilityFiles DocTreeErrors GrInitTablesProbe GrInitReentry GrInitMenus PrivateMapProbe HeapReuse HeaderLayout GlobalStorage
@@ -122,13 +122,17 @@ $(BUILD)/Linux/TestVMwareDoc: Linux/TestVMwareDoc.cpp Linux/BootMedia.hpp Linux/
 	mkdir -p $(@D)
 	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
 
-$(BUILD)/vmware-doc.iso: $(KCFG_FILES) Linux/Fixtures/KCfgChoices.HC $(DISTRO_AC_WORDS) $(VMWARE_DICT) $(VMWARE_REZIP) Home/Snippets/RunGodDict.HC $(VMWARE_MEM_FILES) $(VMWARE_PAINTINGS)
+$(BUILD)/vmware-optical.iso: $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) Linux/Fixtures/FileBackedRedSeaProbe.HC
+	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ --file Linux/Fixtures/FileBackedRedSeaProbe.HC
+
+$(BUILD)/vmware-doc.iso: $(BUILD)/vmware-optical.iso $(KCFG_FILES) Linux/Fixtures/KCfgChoices.HC $(DISTRO_AC_WORDS) $(VMWARE_DICT) $(VMWARE_REZIP) Home/Snippets/RunGodDict.HC $(VMWARE_MEM_FILES) $(VMWARE_PAINTINGS)
 $(BUILD)/vmware-doc.iso: $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(PROBE_SOURCES) $(VMWARE_DOC_FILES) \
 		$(COMPILER_RESOURCE) $(COMPILER_MODULE) $(ADAM_STARTUP_SOURCES) $(ADAM_STARTUP_DOCS) \
 		$(GOD_VOCAB) $(STARTUP_DOC) $(TEST_NATIVE_MAP_FILES) Linux/MakeVMware.mk
 	printf '%s\n' $(VMWARE_DOC_PROBES) GrInitTime GodDictSetup MapFileErrors DocLineOutput DocFileErrors RunGodDict GodDictProbe SupplementalMemory PaintingsProbe RezipProbe > $(BUILD)/VMwareDoc.LST
 	$(ISO_TOOL) $(LOADER) $(TEST_KERNEL) $@ $(COMPILER_ISO_ARGS) --dir Home \
 		--compress-at $(STARTUP_DOC).Z $(STARTUP_DOC) $(addprefix --file ,$(VMWARE_DOC_FILES)) \
+		--file-at Embedded.ISO.C $(BUILD)/vmware-optical.iso \
 		$(KCFG_ARGS) --file Linux/Fixtures/KCfgChoices.HC --file Home/Snippets/RunGodDict.HC \
 		--compress-at $(VMWARE_DICT).Z $(VMWARE_DICT) --file-at $(DISTRO_AC_WORDS) $(DISTRO_AC_WORDS) \
 		$(foreach file,$(VMWARE_MEM_FILES) $(VMWARE_PAINTINGS),--compress-at $(file).Z $(file)) \
@@ -137,7 +141,7 @@ $(BUILD)/vmware-doc.iso: $(LOADER) $(TEST_KERNEL) $(ISO_TOOL) $(PROBE_SOURCES) $
 
 .PHONY: vmware-doc test-vmware-doc
 vmware-doc: $(BUILD)/Linux/TestVMwareDoc $(VMWARE_TOOL) $(BUILD)/vmware-doc.iso
-	$< prepare "$(TEMPLEOS_REFERENCE_ISO)" "$(BUILD)/vmware-doc-reference.iso"
+	$< prepare "$(TEMPLEOS_REFERENCE_ISO)" "$(BUILD)/vmware-doc-reference.iso" "$(BUILD)/vmware-optical.iso"
 	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) stock "$(BUILD)/vmware-doc-reference.iso" "$(VMWARE_DIR)/TempleOS-Doc"
 	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) dvd "$(BUILD)/vmware-doc.iso" "$(VMWARE_DIR)/UnholyOS-Doc"
 

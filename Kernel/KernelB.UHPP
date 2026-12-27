@@ -529,6 +529,7 @@ enum class CBlkWrite : uint8_t {Bytes,ATA,Guest};
 CBlkResult ATAWriteBytes(CBlkDev &bd,const uint8_t *buf,uint64_t pos,size_t bytes,
                          CBlkWrite mode);
 bool ATAPIPreventRemoval(CBlkDev &bd, bool prevent);
+extern "C" bool ATAInitCpp(CBlkDev &bd);
 bool ATAPIReadCapacity(CBlkDev &bd);
 bool ATAPIReadBlks2(CBlkDev &bd,uint8_t *buf,uint32_t lba,
                     uint32_t count,bool lock=false);
@@ -680,7 +681,7 @@ bool BlkDevWriteBytes(CBlkDev &bd, const uint8_t *buf, uint64_t pos,
                       size_t bytes,const CDrv *fat_origin=nullptr,
                       bool raw_ata=false);
 void NowDateTimeStruct(CDateStruct &ds);
-bool ISOInit(CDrv &dv,bool probe);
+bool ISOInit(CDrv &dv);
 bool RedSeaInit(CDrv &dv,bool *unformatted=nullptr,CDrv *cache_slot=nullptr);
 bool RedSeaFormatRAM(CDrv &dv, size_t root_blocks);
 bool RedSeaFormatDrive(CDrv &dv,bool quick);

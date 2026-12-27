@@ -874,7 +874,7 @@ extern "C" uint64_t DrvMapCpp(uint8_t drv_let,CDrv *dv)
 
 // Caller owns drive and device. No cache is discarded if a guest has a
 // pending allocation-sector write.
-static bool DrvRefresh(CDrv &dv,bool invalidate,bool probe)
+static bool DrvRefresh(CDrv &dv,bool invalidate)
 {
   auto &bd=*dv.bd;
   if ((dv.fat_blk_dirty&1) || !DrvFreeListValid(dv))
@@ -887,34 +887,27 @@ static bool DrvRefresh(CDrv &dv,bool invalidate,bool probe)
     if (bd.flags&BDF_READ_CACHE)
       DskCacheInvalidate2Cpp(&dv);
     DrvResidentClear(dv);
-    if (bd.type==BDT_ATAPI && !(bd.flags&BDF_READ_ONLY_OVERRIDE) &&
-        !BlkDevMediaPinned(bd)) {
-      uint16_t disabled=dv.fs_type&~FSG_TYPE_MASK;
-      bool okay=ISOInit(dv,probe);
-      dv.fs_type|=disabled;
-      if (!okay) {
-        bd.flags&=~BDF_INITIALIZED;
-        return false;
-      }
+    if (bd.type==BDT_ATAPI && !(bd.flags&BDF_READ_ONLY_OVERRIDE) && !ISOInit(dv)) {
+      bd.flags&=~BDF_INITIALIZED;
+      return false;
     }
   }
   return true;
 }
 
-static bool DskCacheInvalidate(CDrv *dv,bool probe)
+static bool DskCacheInvalidate(CDrv *dv)
 {
   DrvChkCpp(dv,true);
   if (!BlkDevLockTarget(dv->bd)) RaiseHolyC(0x767244);
   const bool unlock=DrvLockCpp(dv);
-  const bool okay=(!probe || !BlkDevMediaPinned(*dv->bd)) &&
-                  DrvRefresh(*dv,true,probe);
+  const bool okay=DrvRefresh(*dv,true);
   if (unlock) DrvUnlockCpp(dv,false);
   return okay;
 }
 
 extern "C" void DskCacheInvalidateCpp(CDrv *dv)
 {
-  if (!DskCacheInvalidate(dv,false)) RaiseHolyC(0x767244); // Drv
+  if (!DskCacheInvalidate(dv)) RaiseHolyC(0x767244); // Drv
 }
 
 static bool DrvChangeMedia(CDrv &dv,bool dsk_chg)
@@ -923,14 +916,20 @@ static bool DrvChangeMedia(CDrv &dv,bool dsk_chg)
   constexpr auto removable=BDF_INITIALIZED|BDF_REMOVABLE;
   // DskChg releases the cache lock before Drv changes the current
   // directory. RedSeaFreeFreeLst then takes a separate drive lock.
-  if (dsk_chg && (dv.bd->flags&removable)==removable)
-    return DskCacheInvalidate(&dv,true);
+  auto &bd=*dv.bd;
+  if (dsk_chg && (bd.flags&removable)==removable) {
+    // DskDrv.HC reinitializes the IDE unit before taking the drive
+    // lock. A reset would release the tray held by an open image.
+    if (bd.type==BDT_ATAPI && bd.base0 && !(BootAHCI() && AHCIDVDMatches(bd))) {
+      const bool unlock=BlkDevLockCpp(&bd);
+      if (!BlkDevMediaPinned(bd)) ATAInitCpp(bd);
+      if (unlock) BlkDevUnlockCpp(&bd,false);
+    }
+    return DskCacheInvalidate(&dv);
+  }
   CDiskLock lock(dv);
   const bool invalidate=(dv.bd->flags&removable)==removable;
-  // A second ATAPI letter can read the pinned disc. Its first ISOInit
-  // reads the directory without resetting the drive or releasing the tray.
-  if ((invalidate || dv.size) && BlkDevMediaPinned(*dv.bd)) return false;
-  if (!DrvRefresh(dv,invalidate,invalidate)) return false;
+  if (!DrvRefresh(dv,invalidate)) return false;
   if (!dsk_chg) DrvFreeListClear(dv);
   return true;
 }

@@ -204,7 +204,15 @@ volume offsets and root before probing the replacement. An open tray can
 fail READ CAPACITY before the first descriptor arrives. In that case,
 UnholyOS reports `Drv`, leaves the device uninitialized and sets
 `max_blk` to -1. A new `DskChg` can mount the next disc in the same slot.
-The drive lock also protects the check for images that still need the disc.
+
+On an initialized IDE drive, `DskChg` calls `ATAInit` before
+`DskCacheInvalidate`. The controller lock protects the test for live
+images. While an image holds the DVD in the tray, UnholyOS skips the
+device reset that could release the tray. It still reads the volume
+descriptors and RedSea boot sector again, as in Terry A. Davis's
+`Kernel/BlkDev/DskCDDVD.HC::ISOInit`. A direct `DskCacheInvalidate`
+keeps the caller's drive lock. With `BDF_READ_ONLY_OVERRIDE` set it
+drops enabled cache entries and skips the descriptor reads.
 
 `BlkDevInit` follows `DskBlkDev.HC` when sizing ATAPI reads. It sets
 `max_reads` to a quarter of the cache, rounded down to a DVD sector

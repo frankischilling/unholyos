@@ -137,6 +137,12 @@ in the image readers and dictionary generator, and the ten options in
 `Kernel/KCfg.HC`. The configuration probe checks both the generated
 RAM drive statements and the prompts that follow a change of settings.
 
+The build puts a small RedSea volume in `Embedded.ISO.C` on each test DVD.
+`OpticalImageProbe.HC` mounts it twice and reads the same file through
+both drives. It calls `DskChg` before and after each unmount. It also
+checks a caller-held drive lock, the read-only override and a disabled
+filesystem. Both guests must print `Optical image 3FFFFF DONE`.
+
 The FAT32 tests format scratch RAM disks, cross a FAT sector and
 reopen a file after mounting the volume again. The retry cases check
 the selected drive, filesystem type, allocation cache and disk bytes

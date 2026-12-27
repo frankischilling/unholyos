@@ -39,10 +39,8 @@ constexpr CTextProbe fat32_image_probes[]{
     {"fat32-image-reboot", "/Fat32ImageProbe.HC", "", "FAT32 image reboot ",
      "FAT32 image reboot ", "FAT32 image reboot 7\n", {}, true}};
 
-constexpr std::string_view optical_image_exceptions[]{"Drv","Drv"};
 constexpr CTextProbe optical_image_probes[]{
     {"optical-image", "/OpticalImageProbe.HC", "",
-     "Optical image ", "Optical image ",
-     "Optical image 3F\n", optical_image_exceptions, true},
+     "Optical image ", "DONE", "Optical image 3FFFFF DONE\n", {}, true},
     {"optical-letters", "/OpticalLetters.HC", "", "Optical letters ",
      "DONE", "Optical letters FFF DONE\n", {}, true}};
