@@ -380,6 +380,7 @@ static unsigned Weight(std::string_view target)
       {"test-unary-types", 5},
       {"test-user-terminal", 15},
       {"test-vmware-catalog-media", 15},
+      {"test-vmware-clock-reader", 5},
       {"test-vmware-fat-media", 5},
       {"test-vmware-menu", 5},
       {"test-void-args", 25},
