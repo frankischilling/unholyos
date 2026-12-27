@@ -799,7 +799,7 @@ extern "C" void PrsNoWarnCpp(CCmpCtrl &cc)
   PrsNoWarnLinked(cc,CCmpCaller::Adapter(__builtin_frame_address(0)));
 }
 
-extern "C" void PrsStreamBlkCpp(CCmpCtrl &cc)
+void PrsStreamBlkLinked(CCmpCtrl &cc,const CCmpCaller &caller)
 {
   auto *task=CurrentTask();
   auto *heap=task->data_heap;
@@ -817,7 +817,7 @@ extern "C" void PrsStreamBlkCpp(CCmpCtrl &cc)
       cc.htc.local_hash_table=task->hash_table;
   cc.flags=(cc.flags&~(CCF_ASM_EXPRESSIONS|CCF_AOT_COMPILE))|CCF_EXE_BLK;
   if (cc.token!='{')
-    LexExceptCpp(cc,"Missing '}' at ");
+    caller.Except(cc,"Missing '}' at ");
   LexCpp(cc);
   while (cc.token && cc.token!='}')
     ExeCmdLineCpp(&cc);
@@ -832,6 +832,11 @@ extern "C" void PrsStreamBlkCpp(CCmpCtrl &cc)
     Free(stream->body);
   Free(stream);
   LexCpp(cc);
+}
+
+extern "C" void PrsStreamBlkCpp(CCmpCtrl &cc)
+{
+  PrsStreamBlkLinked(cc,CCmpCaller::Adapter(__builtin_frame_address(0)));
 }
 
 static CHashFun *PrsExceptionFun(CCmpCtrl &cc,const char *name,const CCmpCaller &caller)

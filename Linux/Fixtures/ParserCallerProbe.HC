@@ -77,6 +77,61 @@ I64 PCGlobal()
   return bits;
 }
 
+extern U0 PCUndef();
+
+U0 PCRef()
+{
+  PCUndef;
+}
+
+U0 PCPair()
+{
+  PCRef;
+}
+
+Bool PCFailure(U8 *src,I64 warnings=0)
+{
+  I64 e=-1,w=-1;
+  CAOT *a=CmpBuf(src,,&e,&w);
+  return !a && e==1 && w==warnings;
+}
+
+I64 PCDeclarations()
+{
+  I64 bits=0;
+  U8 name[STR_LEN+2];
+  if (PCFailure("U0 PCDup(I64i f){I64i f=1;}\n"))
+    bits|=32;
+  if (PCFailure("U0 PCMore(I64i argc,...){ }\n"))
+    bits|=64;
+  if (PCFailure("class PCCls {I64i x,x;};\n"))
+    bits|=128;
+  if (PCFailure("#assert 0\nI64i PCArg(I64i a,I64i a){return a;}\n",1))
+    bits|=256;
+  if (PCFailure("#exe 1;\n"))
+    bits|=512;
+  if (PCFailure("'123456789';\n"))
+    bits|=1024;
+  MemSet(name,'x',STR_LEN);
+  name[STR_LEN]=';';
+  name[STR_LEN+1]=0;
+  if (PCFailure(name))
+    bits|=2048;
+  if (!ExePutS("#exe 1;\n") && !ExePutS("'123456789';\n"))
+    bits|=4096;
+  ExePutS("#assert 0\nI64 PCAssert=42;\n");
+  if (ExePutS("PCAssert;")==42)
+    bits|=8192;
+  try {
+    PCPair;
+  } catch {
+    if (Fs->except_ch=='UndefExt')
+      bits|=16384;
+    Fs->catch_except=TRUE;
+  }
+  return bits;
+}
+
 U0 ParserCallerProbe()
 {
   CCmpCtrl *cc=CmpCtrlNew("test;",CCF_DONT_FREE_BUF);
@@ -91,6 +146,7 @@ U0 ParserCallerProbe()
   Free(ctrl);
   CmpCtrlDel(cc);
   bits|=PCGlobal;
+  bits|=PCDeclarations;
   // A redraw during a long diagnostic can pan the document horizontally.
   DocPut->line_start_col=0;
   "Parser callers %X DONE\n",bits;

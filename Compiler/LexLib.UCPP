@@ -283,7 +283,7 @@ void MemberAddLinked(CCmpCtrl *cc,CMemberLst *member,CHashClass *owner,int64_t m
   constexpr int PRS1B_LOCAL_VAR=1;
   auto **link=MemberSlot(*owner,member->str,true);
   if (!link)
-    LexExceptCpp(*cc,"Duplicate member at ");
+    caller.Except(*cc,"Duplicate member at ");
   MemberInsert(cc,member,*owner,link,mode==PRS1B_LOCAL_VAR,&caller);
 }
 

@@ -359,8 +359,11 @@ static int TestLexQueryProbe(int argc, char **argv, std::string_view mode)
 {
   const bool reference = mode.ends_with("-reference");
   if (mode=="--parser-callers" || mode=="--parser-callers-reference") {
+    static constexpr std::string_view errors[]{
+        "Compiler","Compiler","Compiler","Compiler","Compiler",
+        "Compiler","Compiler","Compiler","Compiler","Compiler","UndefExt"};
     constexpr CTextProbe probe{"parser-callers","/ParserCallerProbe.HC","","Parser callers ",
-                               "DONE","Parser callers 1F DONE\n",compiler_exception,true};
+                               "DONE","Parser callers 7FFF DONE\n",errors,true};
     return TestTextProgram(argc,argv,reference,probe);
   }
   if (mode=="--label-callers" || mode=="--label-callers-reference") {

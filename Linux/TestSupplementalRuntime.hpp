@@ -4,24 +4,35 @@
 static void ChangeDVD(CMonitor &vm,const fs::path &media);
 
 static void UploadSupplementalSource(CCharacterGraphicsTest &test,
-                                     const fs::path &source)
+                                     const fs::path &source,std::string path={})
 {
+  if (path.empty())
+    path=source.filename().string();
   test.cmd("DocClear(,1);");
   test.upload(source, false, false);
   test.cmd("\"        HD source %d DONE\\n\",!!FileWrite(\"B:/" +
-           source.filename().string() + "\",cgprobe," +
+           path + "\",cgprobe," +
            std::to_string(fs::file_size(source)) + ");Free(cgprobe);");
   test.wait_text("HD source 1 DONE");
 }
 
-static void LoadReferenceWaveforms(CCharacterGraphicsTest &test)
+static void LoadAdamWaveforms(CCharacterGraphicsTest &test)
+{
+  test.cmd(R"(AdamFile("B:/SndWaveRef.HC");)");
+  test.cmd(R"("        HD waveform %d DONE\n",!!HashFind("SndWaveCtrlNew",adam_task->hash_table,HTT_FUN);)");
+  test.wait_text("HD waveform 1 DONE");
+}
+
+static void LoadReferenceWaveforms(CCharacterGraphicsTest &test,bool adam=false)
 {
   // Stock ASnd.HC lacks the split waveform library's class and routines.
   test.cmd("CBlkDev *hdbd=BlkDevNextFreeSlot('B',BDT_RAM);");
-  test.cmd("hdbd->max_blk=1023;BlkDevAdd(hdbd,,0,1);");
+  test.cmd("hdbd->max_blk=4095;BlkDevAdd(hdbd,,0,1);");
   UploadSupplementalSource(
       test, fs::absolute("Home/Supplemental/Sup1Snd/SndMath.HC"));
   UploadSupplementalSource(test, fs::absolute("Linux/Fixtures/SndWaveRef.HC"));
+  if (adam)
+    return LoadAdamWaveforms(test);
   test.cmd("DocClear(,1);\"        HD waveform %d "
            "DONE\\n\",ExeFile(\"B:/SndWaveRef.HC\",CCF_JUST_LOAD);");
   test.wait_text("HD waveform 1 DONE");
@@ -91,29 +102,49 @@ static void VerifySupplementalSynth(CCharacterGraphicsTest &test)
   test.wait_text("Synth done 42");
 }
 
-static void VerifySupplementalHDCompile(CCharacterGraphicsTest &test)
+static void StageHDInstaller(CCharacterGraphicsTest &test,const fs::path &boot_media)
+{
+  if (const char *media=std::getenv("UNHOLYOS_SUPPLEMENTAL_MEDIA")) {
+    test.setup_ram_disk("hdbd",'B',4095);
+    UploadSupplementalSource(test,fs::absolute("Linux/Fixtures/SndWaveRef.HC"));
+    test.enter_setup("Drv('B');");
+    ChangeDVD(test.vm,fs::path(media)/"TOS_Supplemental1.ISO.C");
+    test.cmd("DskChg('T');HDFromDisc;");
+    test.wait_text("HD copied 13 DONE",1200);
+    ChangeDVD(test.vm,boot_media);
+    test.cmd("DskChg('T');Cd(\"T:/Home\");");
+    return LoadAdamWaveforms(test);
+  }
+
+  // The reference DVD alone has no supplemental files. Transfer the
+  // installed originals, with the same paths and compression as disc 1.
+  test.vm.ResetDeadline(720s);
+  LoadReferenceWaveforms(test,true);
+  test.enter_setup("HDDirs;");
+  auto copy=[&](const std::string &name) {
+    const auto path="Home/Supplemental/"+name+".HC";
+    UploadSupplementalSource(test,fs::absolute(path),path+".Z");
+  };
+  for (const auto *name:{"Sup1CodeScraps/Mem/Mem2Meg","Sup1HDAudio/HDAudio",
+                         "Sup1HDAudio/HDInstall","Sup1HDAudio/HDCfg"})
+    copy(name);
+  for (const auto *name:{"BeatFreq","Chords","Echo","Guitar","PolyPhonic",
+                         "Record","SndScope","Synth"})
+    copy("Sup1HDAudio/Examples/"+std::string(name));
+}
+
+static void VerifySupplementalHDCompile(CCharacterGraphicsTest &test,const fs::path &boot_media)
 {
   test.vm.ResetDeadline(360s);
   test.cmd("WinMax;AutoComplete(0);DocClear(,1);");
-  constexpr const char *checks[]{
-    "DFT_CACHE_LINE_WIDTH==128&&sizeof(CSema)==128",
-    "SEMA_DEBUG==0&&SEMA_RECORD_MACRO==1",
-    "SEMA_SYS_TIMER==2&&SEMA_SYS_DATE==3",
-    "SEMA_DBG_MODE==4&&SEMA_SND==5",
-    "SEMA_HEAPLOG_ACTIVE==6&&SEMA_HEAPLOG_LOCK==7",
-    "SEMA_REFRESH_IN_PROGRESS==8&&SEMA_FLUSH_VGA_IMAGE==9",
-    "SEMA_SINGLE_USER==10&&SEMA_DSK_CACHE==11",
-    "SEMA_FAR_CALL32==12&&SEMA_DEV_MEM==13",
-    "SEMA_VGA==14&&SEMA_UPDATE_WIN_Z_BUF==15",
-    "SEMA_TT==16&&SEMA_MUTE==17",
-    "SEMA_JUST_PUMP_MSGS==18&&SEMA_TMBEAT==19",
-    "SEMA_FIX==20&&SEMA_SEMAS_NUM==21"};
-  for (size_t i=0;i<std::size(checks);i++) {
-    const auto marker="Sema"+std::to_string(i)+" ";
-    test.cmd("\""+marker+"%d\\n\","+checks[i]+";");
-    test.wait_text(marker+"1");
-  }
-  LoadHDAudio(test, "Sup1HDAudio/HDCfg.HC");
+  test.upload(fs::absolute("Linux/Fixtures/HDInstallAudioProbe.HC"),true,true,true);
+  if (test.reference)
+    StageHDInstaller(test,boot_media);
+  test.cmd(test.reference?"HDInstallAudioProbe('B');":"HDInstallAudioProbe('T');");
+  const auto screen=test.visible(test.wait_text("HD install ",1200));
+  if (screen.find("HD install FF DONE")==screen.npos)
+    throw std::runtime_error("Wrong HD installer result\n"+screen);
+  std::cout<<"HD installer loaded the driver in Adam and scanned in the caller\n";
   test.snapshot("hd-compile");
   test.cmd("DocClear(,1);");
   test.upload(fs::absolute("Linux/Fixtures/HDGraphProbe.HC"), true, true, true);
@@ -148,6 +179,12 @@ static void VerifySupplementalHDCompile(CCharacterGraphicsTest &test)
   if (saved.find(marker)==saved.npos)
     throw std::runtime_error("Wrong generated HD configuration link\n"+saved);
   std::cout<<marker<<'\n';
+  test.cmd("DocClear(,1);");
+  test.cmd(test.reference?"HDExamplesProbe('B');":"HDExamplesProbe('T');");
+  const auto examples=test.visible(test.wait_text("HD examples ",1200));
+  if (examples.find("HD examples FF DONE")==examples.npos)
+    throw std::runtime_error("Wrong HD example results\n"+examples);
+  std::cout<<"Seven HD examples loaded and Record.HC reported its duplicate filename\n";
 }
 
 static void VerifySupplementalPointRecords(CCharacterGraphicsTest &test)

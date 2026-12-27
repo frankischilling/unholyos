@@ -34,8 +34,11 @@ EXTERN ICPutCpp
 HOLYC_CPP ICPutHC,ICPutCpp,2
 
 UndefinedExternHC:
-	MOV	RDI,[RSP]
+	PUSH	RBP
+	MOV	RBP,RSP
+	MOV	RDI,[RBP+8]
 	AND	RSP,-16
 	CALL	UndefinedExternCpp
+	UD2
 
 SECTION .note.GNU-stack noalloc noexec nowrite progbits

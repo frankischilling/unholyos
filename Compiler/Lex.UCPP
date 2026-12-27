@@ -1,5 +1,5 @@
 #include "../Adam/DolDoc/DolDoc.UHPP"
-#include "CompilerA.UHPP"
+#include "CompilerB.UHPP"
 #include "Lex.UHPP"
 
 extern "C" uint64_t I64MulF64Bits(int64_t value, uint64_t scale);
@@ -629,8 +629,10 @@ static uint8_t LexEscape(CCmpCtrl &cc)
   }
 }
 
-static int64_t LexLimitError(CCmpCtrl &cc, bool raw, const char *message)
+static int64_t LexLimitError(CCmpCtrl &cc,bool raw,const char *message,const CCmpCaller *caller)
 {
+  if (caller)
+    caller->Except(cc,message);
   if (!raw) {
     LexExceptReport(cc, message);
     ++cc.error_cnt;
@@ -638,7 +640,7 @@ static int64_t LexLimitError(CCmpCtrl &cc, bool raw, const char *message)
   return cc.token = TK_ERROR;
 }
 
-static int64_t LexCharConst(CCmpCtrl &cc, bool raw)
+static int64_t LexCharConst(CCmpCtrl &cc,bool raw,const CCmpCaller *caller)
 {
   uint64_t value = 0;
   for (int i=0;i<8;++i) {
@@ -656,7 +658,7 @@ static int64_t LexCharConst(CCmpCtrl &cc, bool raw)
   if (cc.last_U16!='\'') {
     auto ch=LexGetChar(cc);
     if (ch && ch!='\'')
-      return LexLimitError(cc,raw,"Char const limited to 8 chars at ");
+      return LexLimitError(cc,raw,"Char const limited to 8 chars at ",caller);
   }
   cc.cur_i64 = static_cast<int64_t>(value);
   return LexEnd(cc, TK_CHAR_CONST);
@@ -800,7 +802,7 @@ extern "C" const char *LexDefineCpp(const char *name)
   return reinterpret_cast<const CHashDefineStr *>(h)->data;
 }
 
-static int64_t LexIdent(CCmpCtrl &cc, int64_t ch, bool raw)
+static int64_t LexIdent(CCmpCtrl &cc,int64_t ch,bool raw,const CCmpCaller *caller)
 {
   char buf[STR_LEN];
   size_t size=0;
@@ -810,7 +812,7 @@ static int64_t LexIdent(CCmpCtrl &cc, int64_t ch, bool raw)
     buf[size++]=static_cast<char>(ch);
     size+=LexSkipBuffered(cc,cc.char_bmp_alpha_numeric,sizeof(buf)-size,buf+size);
     if (size==sizeof(buf))
-      return LexLimitError(cc,raw,"Ident limited to STR_LEN chars at ");
+      return LexLimitError(cc,raw,"Ident limited to STR_LEN chars at ",caller);
     if (!(ch=LexGetChar(cc)))
       break;
     if (LexBit(cc.char_bmp_alpha_numeric,ch))
@@ -891,13 +893,13 @@ static bool LexBlockComment(CCmpCtrl &cc)
   return false;
 }
 
-static int64_t LexToken(CCmpCtrl &cc, bool raw)
+static int64_t LexToken(CCmpCtrl &cc,bool raw,const CCmpCaller *caller=nullptr)
 {
   while (int64_t ch = LexGetChar(cc)) {
     if (LexScriptChar(ch) || ('A'<=ch && ch<='Z') || ('a'<=ch && ch<='z') ||
         ch=='_' || (ch>=128 && ch<=255) ||
         (ch=='@' && !(cc.flags&CCF_KEEP_AT_SIGN))) {
-      int64_t token = LexIdent(cc, ch, raw);
+      int64_t token = LexIdent(cc,ch,raw,caller);
       if (token != LEX_RESCAN)
         return token;
       continue;
@@ -922,7 +924,7 @@ static int64_t LexToken(CCmpCtrl &cc, bool raw)
       return LEX_DIRECTIVE;
     case '\'':
       if (!(cc.flags & CCF_NO_CHAR_CONST))
-        return LexCharConst(cc, raw);
+        return LexCharConst(cc,raw,caller);
       continue;
     case '.':
       return LexDot(cc);
@@ -1222,7 +1224,7 @@ static bool LexHelpFile(CCmpCtrl &cc)
 }
 
 extern "C" uint64_t LexExpressionCpp(CCmpCtrl &cc);
-extern "C" void PrsStreamBlkCpp(CCmpCtrl &cc);
+extern "C" void PrsStreamBlkHC();
 
 static bool LexCondition(CCmpState &state,uint64_t &value)
 {
@@ -1232,7 +1234,7 @@ static bool LexCondition(CCmpState &state,uint64_t &value)
   return true;
 }
 
-static int64_t LexDirective(CCmpState &state)
+static int64_t LexDirective(CCmpState &state,const CCmpCaller *caller=nullptr)
 {
   auto &cc=state.cc;
   int64_t token;
@@ -1316,15 +1318,19 @@ static int64_t LexDirective(CCmpState &state)
       uint64_t condition;
       if (!LexCondition(state, condition))
         return cc.token = TK_ERROR;
-      if (!condition)
-        LexWarn(cc, "Assert Failed ");
+      if (!condition) {
+        if (caller)
+          caller->WarnLex(cc,"Assert Failed ");
+        else
+          LexWarn(cc,"Assert Failed ");
+      }
       return cc.token <= TK_EOF ? cc.token : LexEnd(cc, cc.token);
     }
     case KW_EXE:
       if (state.linked_parser) {
         if (Lex(state)<=TK_EOF)
           return cc.token;
-        PrsStreamBlkCpp(cc);
+        PrsStreamBlkLinked(cc,{PrsStreamBlkHC,caller});
         return LexEnd(cc,cc.token);
       }
       if (Lex(state) != '{' || !PrsStreamBlk(state))
@@ -1335,7 +1341,7 @@ static int64_t LexDirective(CCmpState &state)
     default:
       return LexEnd(cc, cc.token);
     }
-    token=LexToken(cc,false);
+    token=LexToken(cc,false,caller);
   } while (token==LEX_DIRECTIVE);
   return token;
 }
@@ -1348,19 +1354,30 @@ int64_t Lex(CCmpState &state)
   return token==LEX_DIRECTIVE ? LexDirective(state) : token;
 }
 
-extern "C" int64_t LexCpp(CCmpCtrl &cc)
+int64_t LexLinked(CCmpCtrl &cc,const CCmpCaller &caller)
 {
   auto error_cnt=cc.error_cnt;
   cc.last_line_num=cc.lex_include_stk->line_num;
-  auto token=LexToken(cc,false);
+  auto token=LexToken(cc,false,&caller);
   if (token==LEX_DIRECTIVE) {
     CCmpState state{cc};
     state.linked_parser=true;
-    token=LexDirective(state);
+    token=LexDirective(state,&caller);
     if (state.jit_threw)
       RethrowHolyC();
   }
   if (cc.error_cnt!=error_cnt)
     RaiseHolyC(COMPILER_ERROR);
   return token;
+}
+
+extern "C" int64_t LexCpp(CCmpCtrl &cc)
+{
+  static constexpr CCmpCaller lex{LexHC};
+  return LexLinked(cc,lex);
+}
+
+extern "C" int64_t LexEntryCpp(CCmpCtrl &cc)
+{
+  return LexLinked(cc,CCmpCaller::Adapter(__builtin_frame_address(0)));
 }
