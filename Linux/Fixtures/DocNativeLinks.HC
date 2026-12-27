@@ -80,6 +80,71 @@ Bool NativeTaskReturn(U8 *pc,I64 offset,U8 *path,U8 *signature)
   return ok;
 }
 
+// DskPrt prints its warning before checking the device type. Only
+// exercise that early return on the read-only boot DVD.
+Bool NativePartitionLink()
+{
+  I64 let=blkdev.boot_drv_let,num=0;
+  CBlkDev *bd=Let2BlkDev(let,FALSE);
+  CDoc *doc,*old=Fs->put_doc;
+  CDocEntry *e;
+  U8 *link;
+  if (!bd || bd->type!=BDT_ATAPI)
+    return FALSE;
+  Fs->put_doc=doc=DocNew("::/Doc/FileMgr.DD");
+  try {
+    DskPrt(let,0.25);
+  } catch {
+    Fs->catch_except=TRUE;
+  }
+  Fs->put_doc=old;
+  for (e=doc->head.next;e!=doc;e=e->next)
+    if (link=DocEntryLink(doc,e)) {
+      if (!StrCmp(e->tag,"BootMHDZero") && !StrCmp(link,"MN:BootMHDZero") &&
+          DocLinkChk(doc,link) &&
+          NativeLinkRow(link,":/Adam/Opt/Boot/BootMHDIns.HC","U0 BootMHDZero("))
+        num++;
+      Free(link);
+    }
+  DocDel(doc);
+  return num==1 && NativeLinkRow("MN:BootMHDZeroCpp",
+      ":/Adam/Opt/Boot/BootMHDIns.UCPP","void BootMHDZeroCpp(");
+}
+
+// The first link in Terry A. Davis's TextDemo.HC has no A= flag.
+// Keep the parsed tag and compare both destinations to the explicit BF.
+Bool NativeTextLinks()
+{
+  CDoc *doc=DocNew("::/Demo/DolDoc/TextDemo.HC"),*old=Fs->put_doc;
+  CDocEntry *e;
+  I64 n=0,hits=0,book;
+  U8 *link,*file,*verse;
+  Fs->put_doc=doc;
+  try {
+    ExeFile("::/Demo/DolDoc/TextDemo.HC");
+  } catch {
+    Fs->catch_except=TRUE;
+  }
+  Fs->put_doc=old;
+  for (e=doc->head.next;e!=doc;e=e->next)
+    if (link=DocEntryLink(doc,e)) {
+      file=verse=NULL;
+      if (!StrCmp(e->tag,"Genesis,1:1") &&
+          ((!n && !StrCmp(link,"Genesis,1:1")) || (n && !StrCmp(link,"BF:Genesis,1:1"))) &&
+          EdLinkCvt(link,&file,&verse,&book,EDF_BAIL)==LK_BIBLE_FIND &&
+          file && *file==blkdev.boot_drv_let && !StrCmp(file+2,"/Misc/Bible.TXT.Z") &&
+          book==297 && verse && !StrCmp(verse,"1:1") && DocLinkChk(doc,link))
+        hits++;
+      n++;
+      Free(verse);Free(file);Free(link);
+    }
+  DocDel(doc);
+  return n==2 && hits==2 && EdLinkCvt("1 Kings,6:21")==LK_BIBLE_FIND &&
+         EdLinkCvt("FI:Genesis,1:1")==LK_FILE &&
+         EdLinkCvt("Missing,1:1")==LK_FILE && EdLinkCvt("Genesis,1:")==LK_FILE &&
+         EdLinkCvt("Genesis,0:1")==LK_FILE && EdLinkCvt("Genesis,1:1.HC")==LK_FILE;
+}
+
 U0 DocNativeLinks()
 {
   I64 bits=0;
@@ -105,6 +170,8 @@ U0 DocNativeLinks()
     bits|=1024;
   if (NativeTaskReturn(&JobQue,19,":/Kernel/MultiProc.asm","HOLYC_CPP JobQueHC,"))
     bits|=2048;
+  if (NativePartitionLink) bits|=4096;
+  if (NativeTextLinks) bits|=8192;
   "Native link rows %X DONE\n",bits;
 }
 

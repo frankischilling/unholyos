@@ -254,6 +254,37 @@ extern "C" int64_t EdLinkCvtCpp(const char *link_st, char **_filename,
   return EdLinkCvtPaths(link_st,_filename,_needle_str,_num,edf_dof_flags,nullptr);
 }
 
+// TextDemo.HC prints a second positional string after the tag. As in
+// DocPlain.HC, only the tag survives. A colon cannot occur in a leaf
+// name, so a bare book,chapter:verse can still open the intended verse.
+static int64_t DocBareVerse(char *name)
+{
+  if (name[1]==':' || *name=='/' || *name=='~' || *name=='.')
+    return -1;
+  auto *comma=name;
+  while (*comma && *comma!=',')
+    comma++;
+  if (!*comma)
+    return -1;
+  auto *p=comma+1;
+  for (int i=0;i<2;i++) {
+    if (*p<'1' || *p>'9')
+      return -1;
+    do
+      p++;
+    while (*p>='0' && *p<='9');
+    if (*p++!=(i ? '\0' : ':'))
+      return -1;
+  }
+  if (FileNameChkCpp(name))
+    return -1;
+  *comma=0;
+  const auto book=DefineMatchCpp(reinterpret_cast<const uint8_t *>(name),
+                                 "ST_BIBLE_BOOKS",1);
+  *comma=',';
+  return book;
+}
+
 static int64_t EdLinkCvtChecked(const char *link_st,char **_filename,char **_needle_str,
                                 int64_t *_num,int64_t edf_dof_flags,char **edit_name,
                                 uint64_t &error)
@@ -270,12 +301,19 @@ static int64_t EdLinkCvtChecked(const char *link_st,char **_filename,char **_nee
   if (st) {
     char *filename2 = st;
     res = LK_FILE;
-    if (StrLen(st) > 3 && st[2] == ':') {
+    int64_t book=-1;
+    const auto len=StrLen(st);
+    if (len>3 && (st[2]==':' || (st[len-1]>='0' && st[len-1]<='9' &&
+                                 (book=DocBareVerse(st))>=0))) {
       constexpr uint64_t LMF_IGNORE_CASE=1;
-      st[2]=0;
-      res=DefineMatchCpp(reinterpret_cast<const uint8_t *>(st),"ST_LINK_TYPES",
-                         LMF_IGNORE_CASE);
-      filename2 = st + 3;
+      if (book>=0)
+        res=LK_BIBLE_FIND;
+      else {
+        st[2]=0;
+        res=DefineMatchCpp(reinterpret_cast<const uint8_t *>(st),"ST_LINK_TYPES",
+                           LMF_IGNORE_CASE);
+        filename2=st+3;
+      }
       if (res == LK_MAN_PAGE) {
         auto *entry=HashFind(filename2,task->hash_table,HTG_SRC_SYM);
         auto *sym=HashSourceSymbol(entry);
@@ -348,8 +386,9 @@ static int64_t EdLinkCvtChecked(const char *link_st,char **_filename,char **_nee
             }
           needle_str = StrNew(ptr, task->data_heap);
         }
-        const auto book = DefineMatchCpp(reinterpret_cast<const uint8_t *>(filename2),
-                                         "ST_BIBLE_BOOKS", LMF_IGNORE_CASE);
+        if (book<0)
+          book=DefineMatchCpp(reinterpret_cast<const uint8_t *>(filename2),
+                              "ST_BIBLE_BOOKS",LMF_IGNORE_CASE);
         if (book < 0)
           res = -1;
         else {
@@ -454,7 +493,10 @@ extern "C" bool DocLinkChkTypeCpp(const char *link_st)
                       FUF_JUST_FILES | FUF_Z_OR_NOT_Z | FUF_SCAN_PARENTS);
     break;
   case LK_BIBLE_FIND: {
-    if (auto *st = StrNew(link_st + 3, CurrentTask()->data_heap)) {
+    const auto *label=link_st && *link_st ? link_st : blkdev.tmp_filename;
+    if (label[2]==':')
+      label+=3;
+    if (auto *st = StrNew(label, CurrentTask()->data_heap)) {
       if (auto *comma = StrLastOccCpp(st, reinterpret_cast<const uint8_t *>(",")))
         *comma = 0;
       res = DefineMatchCpp(reinterpret_cast<const uint8_t *>(st),

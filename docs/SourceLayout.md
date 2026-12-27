@@ -11992,6 +11992,29 @@ It keeps plain tags separate from `FI:` arguments and resolves relative
 links from the directory of the document that contains them. For a line
 link, this checks that the file exists. The test uses `Ed` for searches
 and reads selected source lines after `EdLinkCvt` resolves them.
+It also reads fixed targets inside quoted HolyC and C++ strings. For
+each distinct `MN:` target the test requires a positive line number and
+a file on the DVD. As in `DocLink.HC::DocLinkChk`, the search includes
+parent directories for the factory copies of Home files.
+
+Two printed links need special handling. In `Adam/ABlkDev/DskPrt.HC`
+the second quoted string follows the label without an `A=` flag.
+`DocPlain.HC::PrsDollarCmd` has already consumed the tag, so the stock
+DVD tries to open a file called `BootMHDZero`. The native warning adds
+`A=` and keeps the visible text. Its manual link opens the HolyC
+definition in `Adam/Opt/Boot/BootMHDIns.HC`. `MN:BootMHDZeroCpp` opens
+the corresponding native body. The test captures the warning on the
+boot DVD, where the device type rules out partitioning.
+
+The first link in `Demo/DolDoc/TextDemo.HC` uses the same older syntax.
+`DocEntryLink` still returns the bare tag `Genesis,1:1`. In this case
+`EdLinkCvt` can recover the destination. It accepts a name from
+`ST_BIBLE_BOOKS`, a comma and two positive decimal numbers separated by
+a colon. It leaves explicit link types and valid filenames alone.
+The demo's second link already supplies `BF:Genesis,1:1`. The test
+runs the original demo and checks that both links select the same
+book and verse. Both original HolyC files remain unchanged.
+
 On the stock DVD, both spellings of the link to `~/Registry.HC` fail.
 `RegDft` in `Adam/ARegistry.HC` creates the registry on writable media.
 The DVD test checks that DolDoc still looks for it in the boot drive's
