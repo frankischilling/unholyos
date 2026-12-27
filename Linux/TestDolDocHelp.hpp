@@ -1332,6 +1332,8 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test,bool hard_drive=false)
     verify_source(std::string("MN:")+name,"Doc/Source/Kernel/BlkDev/DskATAId.HC.Z");
   verify_source("MN:BlkDevLockFwdingSet","Doc/Source/Kernel/BlkDev/DskAddDev.HC.Z");
   verify_source("MN:BlkDevAddDrive","Kernel/BlkDev/DskAddDev.UCPP");
+  verify_source("MN:BlkDevAddBootHD","Kernel/BlkDev/DskAddDev.UCPP");
+  verify_source("MN:ATAEndLink","Kernel/BlkDev/DskAddDev.UCPP");
   verify_source("MN:BlkDevSlot","Kernel/BlkDev/DskAddDev.UHPP");
   verify_source("MN:SysGetI64","Doc/Source/Kernel/BlkDev/DskAddDev.HC.Z");
   verify_source("MN:GetBaseUnit","Doc/Source/Kernel/BlkDev/DskAddDev.HC.Z");

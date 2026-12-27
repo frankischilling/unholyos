@@ -414,6 +414,50 @@ edits a hexadecimal port number with Backspace and compares each
 the original sectors on the test disk. The host then compares the
 entire disk with the saved image from the first boot.
 
+### Numbered mounts
+
+In Terry A. Davis's [BlkDevAdd](https://github.com/cia-foundation/TempleOS/blob/c26482bb6ad3f80106d28504ec5db3c6a360732c/Kernel/BlkDev/DskAddDev.HC#L80-L152),
+the loop processes every nonempty entry through `prt_num`. This differs
+from the function's opening comment. The pinned guest mounted the
+following volumes on the test disk.
+
+| Requested number | Data partitions mounted | Last entry |
+| --- | --- | --- |
+| 0 | 0 | Primary partition |
+| 1 | 0 | Link to the first extended table |
+| 2 | 0, 2 | First logical partition |
+| 3 | 0, 2 | Link to the second extended table |
+| 4, 5 or either signed 64-bit limit | 0, 2, 4 | Second logical partition |
+
+A link consumes a partition number. When the scan ends there, the
+next drive record contains its offset, size and device pointer but
+has no signature. `Let2Drv` skips the record and `DrvNextFreeLet` can
+reuse its letter. [AtaPartitionLimits.HC](../Linux/Fixtures/AtaPartitionLimits.HC)
+also remounts through entry 1 and checks that the last logical volume
+keeps its FAT buffer. Negative numbers request the full chain.
+
+For VMware Workstation, set `TEMPLEOS_REFERENCE_ISO` to the V5.03 DVD
+and choose a fresh directory on the host filesystem.
+
+```sh
+make vmware-ata VMWARE_DIR="$PWD/VMs/partitions"
+```
+
+Boot `TempleOS-ATA/Boot.vmx` and `UnholyOS-ATA/Boot.vmx` in that
+directory. Each machine has its own IDE 0:0 scratch disk and IDE 1:0
+DVD. Wait for `ATA limits FF DONE` in both serial logs, then power
+off the test machines and run the comparison.
+
+```sh
+make test-vmware-ata VMWARE_DIR="$PWD/VMs/partitions"
+```
+
+The test checks the two FATs, the final partition's boot sector and
+every earlier byte except the two partition fields that formatting
+updates. It also compares the return offset in `DeviceSetupProbe`
+after `DrvTypeSet` throws. The native assembly entry and the HolyC
+body have different instruction offsets.
+
 ## Drive and controller ownership
 
 `Kernel/BlkDev/DskDrv.HC::DrvUnlock` releases the block device first.

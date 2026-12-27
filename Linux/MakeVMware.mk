@@ -150,6 +150,21 @@ vmware-doc: $(BUILD)/Linux/TestVMwareDoc $(VMWARE_TOOL) $(BUILD)/vmware-doc.iso
 test-vmware-doc: $(BUILD)/Linux/TestVMwareDoc
 	$< compare "$(VMWARE_DIR)/TempleOS-Doc/serial.log" "$(VMWARE_DIR)/UnholyOS-Doc/serial.log"
 
+$(BUILD)/Linux/TestVMwareATA: Linux/TestVMwareATA.cpp Linux/TestATADisk.hpp Linux/TestMediaWrite.hpp \
+		Linux/BootMedia.hpp Linux/VMwareProbe.hpp
+	mkdir -p $(@D)
+	$(HOSTCXX) $(HOSTCXXFLAGS) -o $@ $<
+
+.PHONY: vmware-ata test-vmware-ata
+vmware-ata: $(BUILD)/Linux/TestVMwareATA $(VMWARE_TOOL) $(ATA_PARTITIONS_ISO) $(FAT_WRITE_DISK)
+	mkdir -p "$(VMWARE_DIR)"
+	$< prepare "$(TEMPLEOS_REFERENCE_ISO)" "$(FAT_WRITE_DISK)" "$(ATA_PARTITIONS_ISO)" "$(VMWARE_DIR)"
+	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) --scratch-disk "$(VMWARE_DIR)/ata.img" stock "$(VMWARE_DIR)/ata-reference.iso" "$(VMWARE_DIR)/TempleOS-ATA"
+	$(VMWARE_TOOL) $(VMWARE_MACHINE_ARGS) --scratch-disk "$(VMWARE_DIR)/ata.img" dvd "$(VMWARE_DIR)/ata-native.iso" "$(VMWARE_DIR)/UnholyOS-ATA"
+
+test-vmware-ata: $(BUILD)/Linux/TestVMwareATA $(FAT_WRITE_DISK)
+	$< compare "$(FAT_WRITE_DISK)" "$(VMWARE_DIR)/ata.img" "$(VMWARE_DIR)/TempleOS-ATA" "$(VMWARE_DIR)/UnholyOS-ATA"
+
 VMWARE_COMM_SOURCE := Home/Supplemental/Sup1CodeScraps/Comm/CommTest.HC
 VMWARE_COMM_NAME = $(if $(VMWARE_COMM_PIPE),$(VMWARE_COMM_PIPE),UnholyOS-Comm)
 

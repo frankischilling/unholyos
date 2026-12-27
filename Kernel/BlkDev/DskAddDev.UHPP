@@ -82,7 +82,8 @@ struct CATAPartitionTable
 };
 
 bool ATAPartitions(CBlkDev &bd, CATAPartition (&parts)[DRVS_NUM],
-                   size_t &count);
+                   size_t &count,int64_t prt_num=-1,CATAPartition *end_link=nullptr);
+bool BlkDevAddBootHD(CBlkDev *bd,int64_t prt_num);
 bool ATARepartition(CBlkDev &bd, const CATAPartitionTable *tables,
                     size_t table_count, size_t partition_count);
 bool ATAPartitionInit(CDrv &dv, uint16_t fs_type);

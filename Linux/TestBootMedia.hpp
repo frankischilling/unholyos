@@ -1,6 +1,7 @@
 #pragma once
 
 #include "BootMedia.hpp"
+#include "TestMediaWrite.hpp"
 #include "Bootstrap/RedSeaMedia.hpp"
 #include "Bootstrap/MapLinks.hpp"
 #include "../Adam/God/GodBible.UHPP"
@@ -522,14 +523,6 @@ CompilerInternalTypesOffset(const Bytes &image,
                    compiler_internal_type_bytes.end(), image.begin() + offset),
         "Compiler internal type table differs from its C++ initializer");
   return offset;
-}
-
-static void WriteLE(Bytes &bytes, size_t offset, uint64_t value, size_t width)
-{
-  Check(offset <= bytes.size() && width <= bytes.size() - offset,
-        "Compiler test patch is outside its file");
-  for (size_t i = 0; i < width; ++i, value >>= 8)
-    bytes[offset + i] = value;
 }
 
 static Bytes CompilerVariant(Bytes image, CBootPhase phase)

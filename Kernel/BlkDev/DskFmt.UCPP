@@ -3,7 +3,7 @@
 
 // DskFmt.HC counts drives from first_drv_let. Unlike prt_num, this
 // count skips the links between extended partition tables.
-extern "C" bool DrvTypeSetCpp(uint8_t drv_let,int64_t type)
+extern "C" int64_t DrvTypeSetCpp(uint8_t drv_let,int64_t type)
 {
   drv_let=Let2LetCpp(drv_let);
   auto *bd=Let2BlkDevCpp(drv_let,true);
@@ -29,7 +29,7 @@ extern "C" bool DrvTypeSetCpp(uint8_t drv_let,int64_t type)
         else if (type==FSt_FAT32)
           mbr.p[i].type=MBR_PT_FAT32a;
         else
-          RaiseHolyC(0x767244); // Drv
+          return -1; // DrvTypeSetHC raises 'Drv' from its HolyC frame.
         mbr.p[i].active=0x80;
         ATAWriteBlksCpp(bd,buf,offset,1);
         return true;

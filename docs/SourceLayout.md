@@ -5415,7 +5415,11 @@ provides the command, status and register constants from `KernelA.HH`.
 `DskATA.UCPP` reads ATA IDENTIFY capacity and LBA28 sectors using PIO.
 `DskAddDev.UCPP` reads the primary MBR and follows extended links from
 their base, counting nonempty entries in `CDrv.prt_num` in the order
-used by `DskAddDev.HC::BlkDevAdd`. The compiler exposes the 16-byte
+used by `DskAddDev.HC::BlkDevAdd`. A [numbered mount](ATA.md#numbered-mounts)
+stops at the requested entry, including an extended link. On a partial
+remount, later drives retain their records. `BlkDevAddBootHD` selects a
+single volume for the native boot partition setting and the AHCI write
+window. The compiler exposes the 16-byte
 `CMBRPrt` and 512-byte `CMasterBoot` records from `Kernel/KernelA.HH`,
 including the four packed entries at byte 446. DVD startup probes the primary IDE
 master and assigns free drive letters starting at `C:`. FAT32 and
@@ -5855,7 +5859,9 @@ The HolyC entry in `DskFmt.asm` takes a drive letter and a 64-bit file
 system type. `DskFmt.UCPP::DrvTypeSetCpp` follows `DskFmt.HC::DrvTypeSet`
 and counts only data partitions from `first_drv_let`. It uses raw ATA
 reads and writes. A repeated table or a chain longer than `DRVS_NUM`
-ends the search so a cyclic image cannot hang the guest.
+ends the search so a cyclic image cannot hang the guest. For an invalid
+type the C++ routine returns a private negative status. The assembly
+entry raises `Drv` with the original HolyC frame still on the stack.
 
 The HolyC `BlkWriteZero` entry follows `Kernel/BlkDev/DskBlk.HC`. It
 uses a 2,048-block zero buffer, writes through `BlkWrite`, and yields

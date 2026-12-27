@@ -382,7 +382,7 @@ static int64_t MountOne()
     if (!bd)
       return 0;
     bd->base0=base;
-    if (BlkDevAddCpp(bd,part,false,false)!=1)
+    if (!BlkDevAddBootHD(bd,part))
       return 0;
     writable={volume.start,volume.start+volume.count};
     BootSerialReport("AHCI mounted BIOS boot partition\r\n");
