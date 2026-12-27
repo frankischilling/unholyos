@@ -949,7 +949,8 @@ extern "C" int64_t CmpCpp(const char *filename,const char *map_name,
 }
 
 static bool ExeCmdLineCheckedRun(CCmpCtrl &cc,uint64_t &result,int64_t *exception,
-                                 bool lex_first,const CExeContext *context);
+                                 bool lex_first,const CExeContext *context,
+                                 const CCmpCaller *parent=nullptr);
 
 static void ExeQueue(CTask &task,CCmpCtrl &cc,const CLexHashTableContext *htc)
 {
@@ -980,7 +981,7 @@ static CCmpCtrl *ExeStart(const char *src,const char *filename,int64_t flags,
 }
 
 static CExeResult ExeBuffer(CCmpCtrl *cc,const CLexHashTableContext *htc,
-                             const CExeContext *context)
+                             const CExeContext *context,const CCmpCaller *parent=nullptr)
 {
   if (!cc)
     return {};
@@ -988,7 +989,7 @@ static CExeResult ExeBuffer(CCmpCtrl *cc,const CLexHashTableContext *htc,
   if (context && context->retained_code)
     cc->opts|=OPTF_WARN_PAREN|OPTF_WARN_DUP_TYPES;
   CExeResult result{};
-  result.okay=ExeCmdLineCheckedRun(*cc,result.value,&result.exception,true,context);
+  result.okay=ExeCmdLineCheckedRun(*cc,result.value,&result.exception,true,context,parent);
   result.threw=!result.okay;
   QueRem(*cc);
   result.parse_error=cc->error_cnt!=0;
@@ -1029,6 +1030,8 @@ CExeResult ExeIncludeRetained(char *source,const char *filename,bool compressed,
   return ExeBuffer(cc,nullptr,&context);
 }
 
+extern "C" void ExeFileHC();
+
 CExeResult ExeFile(const char *name,int64_t flags,const CExeGlblAlias *glbl_alias)
 {
   auto *path = ExtDftCpp(name, "HC.Z");
@@ -1040,8 +1043,9 @@ CExeResult ExeFile(const char *name,int64_t flags,const CExeGlblAlias *glbl_alia
   if (!source)
     return {};
   CExeContext context{nullptr,glbl_alias};
+  const CCmpCaller file{ExeFileHC};
   auto result=ExeBuffer(ExeStart(source,name,flags|CCF_DONT_FREE_BUF,glbl_alias),
-                        nullptr,&context);
+                        nullptr,&context,&file);
   Free(source);
   return result;
 }
@@ -1074,7 +1078,8 @@ extern "C" bool ExeCmdLineRun(CCmpCtrl &cc,uint64_t &result,int64_t *exception,
 }
 
 static bool ExeCmdLineCheckedRun(CCmpCtrl &cc,uint64_t &result,int64_t *exception,
-                                 bool lex_first,const CExeContext *context)
+                                 bool lex_first,const CExeContext *context,
+                                 const CCmpCaller *parent)
 {
   auto &task=*CurrentTask();
   // A HolyC throw skips the command loop's C++ title guard.
@@ -1085,7 +1090,7 @@ static bool ExeCmdLineCheckedRun(CCmpCtrl &cc,uint64_t &result,int64_t *exceptio
   auto *saved=cc.coc.coc_next;
   result=0;
   auto arg=reinterpret_cast<uintptr_t>(&cc);
-  const CCmpCaller caller{ExePutSHC};
+  const CCmpCaller caller{ExePutSHC,parent};
   const CExeBody body{context,caller};
   bool okay=lex_first ?
       CallHolyC2Checked(reinterpret_cast<uintptr_t>(ExePutSBodyHC),arg,
