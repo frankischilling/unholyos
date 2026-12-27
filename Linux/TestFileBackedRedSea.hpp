@@ -1,7 +1,7 @@
 #pragma once
 
 constexpr std::string_view file_backed_redsea_exceptions[]{
-    "Drv", "Drv", "Drv", "Drv", "BlkDev", "File", "Drv", "BlkDev", "Drv"};
+    "Drv", "Drv", "Drv", "Drv", "BlkDev", "File", "Drv", "BlkDev"};
 constexpr std::string_view image_mount_exceptions[]{"Drv","Drv","Drv","File"};
 
 constexpr CTextProbe file_backed_redsea_probes[]{
@@ -17,10 +17,13 @@ constexpr CTextProbe file_backed_redsea_probes[]{
      "File backed RedSea native ", "File backed RedSea native ",
      "File backed RedSea native 7FF\n", file_backed_redsea_exceptions, true}};
 
-constexpr std::string_view nested_redsea_exceptions[]{"BlkDev","Drv"};
+constexpr std::string_view nested_redsea_exceptions[]{"BlkDev"};
+constexpr std::string_view image_transfer_exceptions[]{"Drv","Drv","Drv","Drv"};
 constexpr CTextProbe nested_redsea_probes[]{
     {"nested-redsea", "/NestedRedSeaProbe.HC", "", "Nested RedSea ",
      "Nested RedSea ", "Nested RedSea 7F\n", {}, true},
+    {"image-transfers", "/ImageTransfers.HC", "", "Image transfers ",
+     "DONE", "Image transfers FFFFFF DONE\n", image_transfer_exceptions, true},
     {"redsea-free-list", "/RedSeaFreeListProbe.HC", "", "RedSea free list ",
      "RedSea free list ", "RedSea free list 7F\n", {}, true},
     {"redsea-bitmap", "/RedSeaBitmapProbe.HC", "", "RedSea bitmap ",

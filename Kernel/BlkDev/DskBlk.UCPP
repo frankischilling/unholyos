@@ -83,6 +83,9 @@ static void BlkDevCacheWriteThrough(CBlkDev &bd,const uint8_t *buf,uint64_t pos,
     }
 }
 
+static CBlkResult BlkImageTransfer(CFile *f,uint8_t *dst,const uint8_t *src,
+                                    uint64_t pos,size_t bytes);
+
 static CBlkResult BlkDevWriteBytesInternal(CBlkDev &bd,const uint8_t *buf,uint64_t pos,
                                     size_t bytes,const CDrv *fat_origin,
                                     const CFile *image_origin,CBlkWrite mode)
@@ -113,9 +116,11 @@ static CBlkResult BlkDevWriteBytesInternal(CBlkDev &bd,const uint8_t *buf,uint64
     DrvFATWriteThrough(&bd,buf,pos,bytes,okay,fat_origin,guest);
   };
   if (bd.type==BDT_ISO_FILE_WRITE) {
-    bool res=FImageWriteBytes(bd.file_dsk,buf,pos,bytes);
-    written(res);
-    return res?CBlkResult::Done:CBlkResult::Rejected;
+    const auto result=guest?BlkImageTransfer(bd.file_dsk,nullptr,buf,pos,bytes):
+        FImageWriteBytes(bd.file_dsk,buf,pos,bytes)?CBlkResult::Done:CBlkResult::Rejected;
+    if (result!=CBlkResult::DriveError)
+      written(result==CBlkResult::Done || result==CBlkResult::ATAIdleError);
+    return result;
   }
   if (bd.type==BDT_ATA) {
     const auto result=ATAWriteBytes(bd,buf,pos,bytes,mode);
@@ -171,7 +176,8 @@ static bool BlkRange(const CDrv *dv, int64_t blk, int64_t count)
 }
 
 static CBlkResult BlkTransferHeld(CDrv *dv,uint8_t *dst,const uint8_t *src,
-                                  int64_t blk,int64_t count,bool guest)
+                                  int64_t blk,int64_t count,bool guest,
+                                  const CFile *image_origin=nullptr)
 {
   auto *bd=dv->bd;
   if ((!dst && !src) || !BlkDevEnsureInitialized(*bd) || !BlkRange(dv,blk,count))
@@ -192,14 +198,16 @@ static CBlkResult BlkTransferHeld(CDrv *dv,uint8_t *dst,const uint8_t *src,
     if (!ATAWBlks(*dv,const_cast<uint8_t *>(src),blk,count))
       return CBlkResult::ATAError;
   } else if (src)
-    result=BlkDevWriteBytesInternal(*bd,src,pos,bytes,guest?dv:nullptr,nullptr,
+    result=BlkDevWriteBytesInternal(*bd,src,pos,bytes,guest?dv:nullptr,image_origin,
                                     guest ? CBlkWrite::Guest : CBlkWrite::Bytes);
   else if (bd->type==BDT_ATA || bd->type==BDT_ATAPI) {
     if (!ATARBlks(*dv,dst,blk,count))
       return bd->type==BDT_ATA?CBlkResult::ATAError:CBlkResult::Rejected;
+  } else if (guest && (bd->type==BDT_ISO_FILE_READ || bd->type==BDT_ISO_FILE_WRITE)) {
+    result=BlkImageTransfer(bd->file_dsk,dst,nullptr,pos,bytes);
   } else if (!BlkDevReadBytes(*bd,dst,pos,bytes))
     return CBlkResult::Rejected;
-  if (result==CBlkResult::ATAError || result==CBlkResult::Rejected)
+  if (result!=CBlkResult::Done && result!=CBlkResult::ATAIdleError)
     return result;
   uint64_t time=tSCpp();
   MemCpy(&bd->last_time,&time,sizeof(time));
@@ -208,6 +216,21 @@ static CBlkResult BlkTransferHeld(CDrv *dv,uint8_t *dst,const uint8_t *src,
   // writes require a successful controller status.
   if ((guest || result==CBlkResult::Done) && (bd->flags&BDF_READ_CACHE))
     DskCacheAddCpp(dv,dst?dst:src,blk,count);
+  return result;
+}
+
+// DskBlk.HC calls FBlkRead or FBlkWrite on each backing stream. Its
+// contiguous branch makes a block request on the parent drive. A cache
+// hit there advances this stream but leaves the parent's stream alone.
+static CBlkResult BlkImageTransfer(CFile *f,uint8_t *dst,const uint8_t *src,
+                                    uint64_t pos,size_t bytes)
+{
+  uint64_t physical;
+  if (!f || !FImageByteRange(*f,pos,bytes,physical)) return CBlkResult::DriveError;
+  CDiskLock lock(*f->dv,CDiskLock::Mode::Ownership);
+  auto result=BlkTransferHeld(f->dv,dst,src,physical/BLK_SIZE,bytes/BLK_SIZE,true,f);
+  if (result==CBlkResult::Done || result==CBlkResult::ATAIdleError)
+    f->fblk_num=(pos+bytes)/BLK_SIZE;
   return result;
 }
 
@@ -240,7 +263,7 @@ static bool BlkGuestResult(CDrv *dv,const uint8_t *src,int64_t blk,int64_t cnt,
   if (result==CBlkResult::Done || result==CBlkResult::ATAIdleError)
     return true;
   // DskClus and DskDrv release their own locks before raising a block error.
-  if (!DrvChkCpp(dv,false))
+  if (result==CBlkResult::DriveError || !DrvChkCpp(dv,false))
     error=0x767244; // Drv
   else if (!BlkDevChkCpp(dv->bd,false) || result==CBlkResult::ATAError ||
            (src && (dv->bd->flags&BDF_READ_ONLY) &&

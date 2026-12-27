@@ -699,29 +699,9 @@ extern "C" uint64_t DrvEnableCpp(uint8_t drv_let,uint8_t val)
 {
   auto *dv=Let2DrvCpp(drv_let,false);
   if (!dv) return false;
-  bool old,okay;
-  {
-    CMemLock mount(mount_flags);
-    CMemLock lock(disk_lock_flags);
-    old=!(dv->fs_type&(1u<<FStf_DISABLE));
-    auto *bd=BlkDevLockTarget(dv->bd);
-    okay=dv->dv_signature==DRV_SIGNATURE_VAL && bd &&
-         (!(dv->locked_flags&1) || dv->owning_task==CurrentTask()) &&
-         (!(bd->locked_flags&1) || bd->owning_task==CurrentTask()) &&
-         (val || (!(dv->fat_blk_dirty&1) && !DrvHasImageDependents(*dv)));
-    if (okay) {
-      if (val)
-        dv->fs_type&=FSG_TYPE_MASK;
-      else {
-        dv->fs_type|=1u<<FStf_DISABLE;
-        if (adam_task && adam_task->hash_table)
-          for (size_t i=0;i<DRVS_NUM;i++)
-            if (blkdev.let_to_drv[i]==dv) ResidentDriveClear('A'+i);
-      }
-    }
-  }
-  if (!okay) RaiseHolyC(0x767244); // Drv
-  return old;
+  // DskAddDev.HC uses !LBEqu. The drive stays mounted and its pending
+  // sector, backing files and resident entries keep their owners.
+  return !(val?LBtr(&dv->fs_type,FStf_DISABLE):LBts(&dv->fs_type,FStf_DISABLE));
 }
 
 extern "C" int64_t SysGetI64Cpp()

@@ -48,12 +48,9 @@ static bool ImageType(const CBlkDev &bd)
 
 static bool ImageBackingDrive(const CDrv *dv)
 {
-  if (blkdev.drvs)
-    for (size_t i=0;i<DRVS_NUM;i++)
-      if (dv==&blkdev.drvs[i])
-        return dv->dv_signature==DRV_SIGNATURE_VAL &&
-               BlkDevRegistered(dv->bd);
-  return false;
+  const auto offset=uintptr_t(dv)-uintptr_t(blkdev.drvs);
+  return blkdev.drvs && offset<sizeof(CDrv)*DRVS_NUM && !(offset%sizeof(CDrv)) &&
+         dv->dv_signature==DRV_SIGNATURE_VAL && BlkDevRegistered(dv->bd);
 }
 
 bool BlkDevImageDependsOn(const CBlkDev &image,const CBlkDev &parent)
@@ -86,12 +83,16 @@ bool DrvHasImageDependents(const CDrv &dv)
 bool FImageByteRange(const CFile &f,uint64_t pos,size_t bytes,uint64_t &physical)
 {
   const auto *dv=f.dv;
-  if (!ImageBackingDrive(dv) || !ReadableFS(*dv) || dv->fs_type==FSt_ISO9660 ||
+  if (!ImageBackingDrive(dv)) return false;
+  // A disabled drive still owns the extent and forwards locks. As in
+  // Clus2Blk, a transfer reaching it must have an enabled filesystem.
+  const auto type=bytes?dv->fs_type:dv->fs_type&FSG_TYPE_MASK;
+  if ((type!=FSt_REDSEA && type!=FSt_FAT32) ||
       !(f.flags&FF_CONTIGUOUS) || (f.de.attr&(RS_ATTR_DIR|RS_ATTR_DELETED)) ||
       f.de.size<int64_t(BLK_SIZE) ||
       f.de.clus<0 || f.max_blk<0 || dv->drv_offset<0 || dv->size<=0 ||
       dv->data_area<0 || dv->spc<=0 || dv->bd->max_blk<0 ||
-      (dv->fs_type==FSt_REDSEA && dv->spc!=1) || dv->spc>128 ||
+      (type==FSt_REDSEA && dv->spc!=1) || dv->spc>128 ||
       (dv->bd->type!=BDT_RAM && dv->bd->type!=BDT_ATA &&
        dv->bd->type!=BDT_ATAPI && !ImageType(*dv->bd)))
     return false;
@@ -106,7 +107,7 @@ bool FImageByteRange(const CFile &f,uint64_t pos,size_t bytes,uint64_t &physical
   if (end>uint64_t(dv->bd->max_blk)+1 || end>UINT64_MAX/BLK_SIZE)
     return false;
   uint64_t start=f.de.clus;
-  if (dv->fs_type==FSt_FAT32) {
+  if (type==FSt_FAT32) {
     if (start<2 || start>=0x0FFFFFF0 || start>(UINT64_MAX-dv->data_area)/dv->spc)
       return false;
     start=uint64_t(dv->data_area)+start*dv->spc;
@@ -120,9 +121,9 @@ bool FImageByteRange(const CFile &f,uint64_t pos,size_t bytes,uint64_t &physical
 
 // Every image edge must describe a complete contiguous extent on its
 // immediate parent. Validate before following either the I/O or lock chain.
-bool BlkDevImageChain(const CBlkDev &device,bool write)
+bool BlkDevImageChain(const CBlkDev &device,bool write,bool *initialized)
 {
-  const CBlkDev *seen[BLKDEVS_NUM];
+  auto flags=device.flags;
   size_t depth=0;
   auto *bd=&device;
   while (ImageType(*bd)) {
@@ -132,9 +133,9 @@ bool BlkDevImageChain(const CBlkDev &device,bool write)
         (write && (bd->type!=BDT_ISO_FILE_WRITE ||
                    (bd->flags&(BDF_READ_ONLY|BDF_REMOVABLE)))))
       return false;
-    for (size_t i=0;i<depth;i++)
-      if (seen[i]==bd) return false;
-    seen[depth++]=bd;
+    // All parents occupy registered slots. A cycle necessarily reaches
+    // the depth bound, so walking the chain needs no second list.
+    depth++;
     const auto &f=*bd->file_dsk;
     uint64_t physical;
     if (f.flags&(FF_BUF_DIRTY|FF_NEEDS_WRITE|FF_NEW_FILE) ||
@@ -143,7 +144,9 @@ bool BlkDevImageChain(const CBlkDev &device,bool write)
         bd->lock_fwding!=f.dv->bd)
       return false;
     bd=f.dv->bd;
+    flags&=bd->flags;
   }
+  if (initialized) *initialized=flags&BDF_INITIALIZED;
   if (depth && !BlkDevRegistered(bd))
     return false;
   if (bd->type==BDT_ATAPI)

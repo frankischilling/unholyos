@@ -7,7 +7,7 @@ U0 NestedRedSeaNativeProbe()
   U8 *saved=DirCur,*buf=MAlloc(2*BLK_SIZE),*data,
       q=0,r=0,path[STR_LEN];
   I64 i,n,res=0;
-  Bool caught;
+  Bool caught,enabled;
   if (!saved || !buf || Let2Drv('B',FALSE)) goto done;
   a=BlkDevNextFreeSlot('B',BDT_RAM);
   a->max_blk=1023;
@@ -52,14 +52,10 @@ U0 NestedRedSeaNativeProbe()
     Fs->catch_except=TRUE;
   }
   if (caught && Let2Drv(q,FALSE)==outer && Let2Drv(r,FALSE)==inner) res|=4;
-  caught=FALSE;
-  try {
-    DrvEnable(q,FALSE);
-  } catch {
-    caught=Fs->except_ch=='Drv';
-    Fs->catch_except=TRUE;
-  }
-  if (caught && outer->fs_type==FSt_REDSEA) res|=8;
+  enabled=DrvEnable(q,FALSE);
+  if (enabled && outer->fs_type==(FSt_REDSEA|1<<FStf_DISABLE) &&
+      Let2Drv(r,FALSE)==inner && !DrvEnable(q,TRUE) &&
+      outer->fs_type==FSt_REDSEA) res|=8;
   data=FileRead("R:/Payload.BIN",&n);
   if (data && n==777 && !MemCmp(data,buf,n)) res|=16;
   Free(data);

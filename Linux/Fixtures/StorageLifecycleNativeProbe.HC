@@ -5,7 +5,7 @@ U0 StorageLifecycleNativeProbe()
   CBlkDev *bd;
   U8 letter='B',*ram=CAlloc(128*BLK_SIZE),old_let;
   I64 res=0;
-  Bool caught=FALSE;
+  Bool caught=FALSE,enabled;
   if (Let2Drv(letter,FALSE)) letter='A';
   if (Let2Drv(letter,FALSE) || !ram) goto done;
   bd=BlkDevNextFreeSlot(letter,BDT_RAM);
@@ -32,14 +32,10 @@ U0 StorageLifecycleNativeProbe()
     Fs->catch_except=TRUE;
   }
   if (caught && dv->fat_blk_dirty==1 && Let2Drv(letter,FALSE)==dv) res|=2;
-  caught=FALSE;
-  try {
-    DrvEnable(letter,FALSE);
-  } catch {
-    caught=Fs->except_ch=='Drv';
-    Fs->catch_except=TRUE;
-  }
-  if (caught && dv->fs_type==FSt_REDSEA) res|=4;
+  enabled=DrvEnable(letter,FALSE);
+  if (enabled && dv->fs_type==(FSt_REDSEA|1<<FStf_DISABLE) &&
+      dv->fat_blk_dirty==1 && !DrvEnable(letter,TRUE) &&
+      dv->fs_type==FSt_REDSEA) res|=4;
   dv->fat_blk_dirty=0;
   alias=blkdev.let_to_drv['S'-'A'];
   old_let=Drv2Let(dv);

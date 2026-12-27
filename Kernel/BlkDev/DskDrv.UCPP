@@ -862,13 +862,9 @@ extern "C" CBlkDev *DrvIsWritableCpp(uint8_t drv_let,uint8_t except)
 extern "C" uint64_t DrvMapCpp(uint8_t drv_let,CDrv *dv)
 {
   drv_let=Let2LetCpp(drv_let);
-  if ('A'<=drv_let && drv_let<='Z' && DrvSlot(dv)) {
-    CMemLock mount(mount_flags);
-    CMemLock lock(disk_lock_flags);
-    if (dv->dv_signature!=DRV_SIGNATURE_VAL) return false;
-    if (adam_task && adam_task->hash_table &&
-        blkdev.let_to_drv[drv_let-'A']!=dv)
-      ResidentDriveClear(drv_let);
+  // DrvChk validates a record at lookup. A mapping can point to a
+  // caller's record, including one still being initialized.
+  if ('A'<=drv_let && drv_let<='Z' && dv) {
     blkdev.let_to_drv[drv_let-'A']=dv;
     dv->drv_let=drv_let;
     return true;

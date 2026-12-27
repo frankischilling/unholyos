@@ -23,6 +23,8 @@ Free(vm_adam_line);
   start+="\n"+Source("RamDiskLifetime.HC");
   start+="\n"+Source("RamDiskReset.HC");
   start+="\n"+Source("ImageMountErrors.HC");
+  start+="\n"+Source("DriveAliases.HC");
+  start+="\n"+Source("ImageTransfers.HC");
   start+="\n"+Source("Fat32RAM.HC");
   start+="\n"+Source("StreamOpenErrors.HC");
   start+="\n"+Source("StreamBuffer.HC");
@@ -132,6 +134,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Resident spellings ","FF DONE"},
       {"RAM disk lifetime ","F DONE"},{"RAM disk resets ","FFFF FFFF DONE"},
       {"Image mount errors ","FFF DONE"},
+      {"Drive aliases ","3FFF DONE"},{"Image transfers ","FFFFFF DONE"},
       {"FAT32 RAM ","FFFF FFFF DONE"},{"Open failures ","1FFF 1FFF 3F 3F DONE"},
       {"Stream buffer ","FFFFFFFF FFFFFFFF DONE"},
       {"Whole file full ","FFFFFFFF FFFFFFFF DONE"},

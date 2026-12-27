@@ -6,11 +6,9 @@ uint64_t disk_lock_flags;
 
 bool BlkDevRegistered(const CBlkDev *bd)
 {
-  if (blkdev.blkdevs)
-    for (size_t i=0;i<BLKDEVS_NUM;i++)
-      if (bd==&blkdev.blkdevs[i])
-        return bd->bd_signature==BD_SIGNATURE_VAL;
-  return false;
+  const auto offset=uintptr_t(bd)-uintptr_t(blkdev.blkdevs);
+  return blkdev.blkdevs && offset<sizeof(CBlkDev)*BLKDEVS_NUM &&
+         !(offset%sizeof(CBlkDev)) && bd->bd_signature==BD_SIGNATURE_VAL;
 }
 
 // RedSeaValidate can throw before BlkDevAdd sets lock_fwding. The
@@ -25,11 +23,13 @@ bool BlkDevShortImage(const CBlkDev &bd)
 
 CBlkDev *BlkDevLockTarget(CBlkDev *bd)
 {
-  // Bound forwarding traversal even if a guest supplies a cyclic record.
+  // BlkDevImageChain validates every image in the forwarding chain.
+  bool checked=false;
   for (size_t i=0;i<BLKDEVS_NUM && BlkDevChkCpp(bd,false);i++) {
-    if ((bd->type==BDT_ISO_FILE_READ || bd->type==BDT_ISO_FILE_WRITE) &&
-        !BlkDevImageChain(*bd) && !BlkDevShortImage(*bd))
-      return nullptr;
+    if (!checked && (bd->type==BDT_ISO_FILE_READ || bd->type==BDT_ISO_FILE_WRITE)) {
+      if (!BlkDevImageChain(*bd) && !BlkDevShortImage(*bd)) return nullptr;
+      checked=true;
+    }
     if (!bd->lock_fwding) return bd;
     if (!BlkDevRegistered(bd->lock_fwding)) return nullptr;
     if (bd->type!=BDT_ISO_FILE_READ && bd->type!=BDT_ISO_FILE_WRITE &&
@@ -189,9 +189,10 @@ void BlkDevImageError(bool contiguous,const CDiagnosticCaller &caller)
 bool BlkDevEnsureInitialized(CBlkDev &bd)
 {
   if (bd.type==BDT_ISO_FILE_READ || bd.type==BDT_ISO_FILE_WRITE) {
-    if (!BlkDevImageChain(bd) ||
-        !BlkDevEnsureInitialized(*bd.file_dsk->dv->bd) ||
-        !BlkDevImageChain(bd))
+    bool initialized;
+    if (!BlkDevImageChain(bd,false,&initialized)) return false;
+    if (initialized) return true;
+    if (!BlkDevEnsureInitialized(*bd.file_dsk->dv->bd) || !BlkDevImageChain(bd))
       return false;
   }
   if (bd.flags&BDF_INITIALIZED) return true;

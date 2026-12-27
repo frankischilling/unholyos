@@ -1,0 +1,123 @@
+// Trace a pair of consecutive sectors from an inner RedSea image
+// through its outer file to the RAM disk. Only the outer cache is on.
+I64 ImageDisabled(CDrv *dv,U8 *buf,Bool write)
+{
+  I64 result=0;
+  try {
+    if (write)
+      BlkWrite(dv,buf,170,2);
+    else
+      BlkRead(dv,buf,170,2);
+  } catch {
+    result=Fs->except_ch;
+    Fs->catch_except=TRUE;
+  }
+  return result;
+}
+
+I64 ImageTransfers()
+{
+  CDrv *base,*outer,*inner;
+  CBlkDev *bd,*a,*b,*created=NULL;
+  U8 *saved=DirCur,*buf=MAlloc(1024),*out=MAlloc(1024),*ram=NULL,
+      *p,q=0,r=0,name[STR_LEN];
+  I64 i,blk,n,pos,bits=0,original;
+  U0 (*fetch)(CDrv *drive,U8 **buf,I64 *blk,I64 *cnt);
+  fetch=&RCache;
+  base=Let2Drv('B',FALSE);
+  if (!base) {
+    ram=CAlloc(1024*BLK_SIZE);
+    created=BlkDevNextFreeSlot('B',BDT_RAM);
+    created->RAM_dsk=ram;
+    created->max_blk=1023;
+    if (BlkDevAdd(created,,FALSE,TRUE)!=1) goto done;
+    base=Let2Drv('B');
+  }
+  bd=base->bd;
+  original=bd->flags;
+  bd->flags&=~BDF_READ_CACHE;
+  q=DrvNextFreeLet('Q');
+  a=BlkDevNextFreeSlot(q,BDT_ISO_FILE_WRITE);
+  a->file_dsk_name=StrNew("B:/Xfer.ISO.C");
+  a->drv_offset=88;
+  a->max_blk=511;
+  a->init_root_dir_blks=2;
+  if (BlkDevAdd(a,,TRUE,TRUE)!=1) goto cleanup;
+  outer=Let2Drv(q);
+  r=DrvNextFreeLet('Q');
+  b=BlkDevNextFreeSlot(r,BDT_ISO_FILE_WRITE);
+  StrPrint(name,"%C:/Nested.ISO.C",q);
+  b->file_dsk_name=StrNew(name);
+  b->drv_offset=88;
+  b->max_blk=191;
+  b->init_root_dir_blks=2;
+  if (BlkDevAdd(b,,TRUE,TRUE)!=1) goto cleanup;
+  inner=Let2Drv(r);
+  b->flags&=~BDF_READ_CACHE;
+  a->flags|=BDF_READ_CACHE;
+  pos=Clus2Blk(outer,b->file_dsk->de.clus)+170;
+  for (i=0;i<1024;i++) buf[i]=i*5+(i>>8)+37;
+
+  a->last_time=b->last_time=bd->last_time=0;
+  if (BlkWrite(inner,buf,170,2)) bits|=1;
+  if (bd->last_time && a->last_time && b->last_time &&
+      bd->last_time<=a->last_time<=b->last_time) bits|=2;
+  if (a->file_dsk->fblk_num==pos+2 && b->file_dsk->fblk_num==172) bits|=4;
+  MemSet(out,0,1024);
+  p=out;blk=pos;n=2;
+  (*fetch)(outer,&p,&blk,&n);
+  if (!n && !MemCmp(buf,out,1024)) bits|=8;
+
+  a->file_dsk->fblk_num=b->file_dsk->fblk_num=0;
+  a->last_time=b->last_time=bd->last_time=0;
+  MemSet(out,0,1024);
+  if (BlkRead(inner,out,170,2) && !MemCmp(buf,out,1024)) bits|=16;
+  if (!a->last_time && !bd->last_time && b->last_time) bits|=32;
+  if (!a->file_dsk->fblk_num && b->file_dsk->fblk_num==172) bits|=64;
+  // Clus2Blk checks the filesystem only when the request reaches it.
+  // A hit in the outer image never visits the disabled RAM filesystem.
+  if (DrvEnable('B',FALSE)) bits|=65536;
+  MemSet(out,0,1024);
+  if (!ImageDisabled(inner,out,FALSE) && !MemCmp(buf,out,1024)) bits|=131072;
+  if (!a->file_dsk->fblk_num && !a->last_time && !bd->last_time) bits|=262144;
+  if (ImageDisabled(inner,buf,TRUE)=='Drv') bits|=524288;
+  a->flags&=~BDF_READ_CACHE;
+  if (ImageDisabled(inner,out,FALSE)=='Drv') bits|=1048576;
+  if (!DrvEnable('B',TRUE)) bits|=2097152;
+
+  b->flags|=BDF_READ_CACHE;
+  MemSet(out,0,1024);
+  if (BlkRead(inner,out,170,2) && !MemCmp(buf,out,1024)) bits|=128;
+  if (bd->last_time && a->last_time && b->last_time &&
+      bd->last_time<=a->last_time<=b->last_time) bits|=256;
+  if (a->file_dsk->fblk_num==pos+2 && b->file_dsk->fblk_num==172) bits|=512;
+
+  a->file_dsk->fblk_num=b->file_dsk->fblk_num=3;
+  if (DrvEnable(q,FALSE)) bits|=1024;
+  MemSet(out,0,1024);
+  if (!ImageDisabled(inner,out,FALSE) && !MemCmp(buf,out,1024)) bits|=4194304;
+  if (a->file_dsk->fblk_num==3 && b->file_dsk->fblk_num==3) bits|=8388608;
+  b->flags&=~BDF_READ_CACHE;
+  if (ImageDisabled(inner,out,FALSE)=='Drv') bits|=2048;
+  if (ImageDisabled(inner,buf,TRUE)=='Drv') bits|=4096;
+  if (!DrvEnable(q,TRUE) && a->file_dsk->fblk_num==3 && b->file_dsk->fblk_num==3)
+    bits|=8192;
+  if (!inner->owning_task && !outer->owning_task && !base->owning_task &&
+      !bd->owning_task && !a->owning_task && !b->owning_task) bits|=16384;
+  if (BlkRead(inner,out,170,2) && !MemCmp(buf,out,1024)) bits|=32768;
+cleanup:
+  bd->flags=original;
+  Cd(saved);
+  if (r && Let2Drv(r,FALSE)) Unmount(r);
+  if (q && Let2Drv(q,FALSE)) Unmount(q);
+  Del("B:/Xfer.ISO.C",,,FALSE);
+  if (created) BlkDevDel(created);
+done:
+  Free(ram);
+  Free(saved);
+  Free(buf);
+  Free(out);
+  return bits;
+}
+
+"Image transfers %X DONE\n",ImageTransfers;

@@ -1704,7 +1704,7 @@ constexpr CTextProbe disk_cache_smp_probes[]{
     {"disk-unlock", "/DiskUnlockProbe.HC", "", "Disk unlock ", "DONE",
      "Disk unlock 3F 1/4 blocks FFF mirror 1F reset 7 DONE\n",disk_unlock_exceptions,true},
     disk_cache_keys,dvd_window,dvd_window_errors};
-constexpr std::string_view storage_lifecycle_exceptions[]{"BlkDev", "Drv", "Drv"};
+constexpr std::string_view storage_lifecycle_exceptions[]{"BlkDev", "Drv"};
 constexpr std::string_view resident_full_exceptions[]{"Drv","Drv"};
 constexpr std::string_view drive_pair_exceptions[]{"Drv","Drv"};
 constexpr CTextProbe file_write_path_probe{
@@ -1738,6 +1738,8 @@ constexpr CTextProbe storage_lifecycle_probes[]{
      "Dir restore ", "Dir restore 1FFF\n", drive_pair_exceptions, true},
     {"mapped-file", "/MappedFileProbe.HC", "", "Mapped file ",
      "Mapped file ", "Mapped file 7FF\n", drive_pair_exceptions, true},
+    {"drive-aliases", "/DriveAliases.HC", "", "Drive aliases ",
+     "DONE", "Drive aliases 3FFF DONE\n", {}, true},
     {"storage-lifecycle-native", "/StorageLifecycleNativeProbe.HC", "", "Storage lifecycle native ",
      "Storage lifecycle native ", "Storage lifecycle native 1F\n", storage_lifecycle_exceptions, true},
     {"resident-file-native", "/ResidentFileNativeProbe.HC", "", "Resident file native ",

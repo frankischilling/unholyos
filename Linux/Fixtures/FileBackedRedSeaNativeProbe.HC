@@ -38,7 +38,7 @@ U0 FileBackedRedSeaNativeProbe()
   U8 *saved=DirCur,*ram=NULL,*buf=MAlloc(BLK_SIZE),*raw,*data,
       *out=MAlloc(2*BLK_SIZE),letter=0,name[STR_LEN];
   I64 res=0,i,n,size,flags;
-  Bool caught;
+  Bool caught,enabled;
   U0 (*invalidate)(CDrv *);
   invalidate=&DskCacheInvalidate2;
 
@@ -133,14 +133,10 @@ U0 FileBackedRedSeaNativeProbe()
     Fs->catch_except=TRUE;
   }
   if (caught && bd->lock_fwding==backing->bd) res|=128;
-  caught=FALSE;
-  try {
-    DrvEnable('B',FALSE);
-  } catch {
-    caught=Fs->except_ch=='Drv';
-    Fs->catch_except=TRUE;
-  }
-  if (caught && backing->fs_type==FSt_REDSEA) res|=256;
+  enabled=DrvEnable('B',FALSE);
+  if (enabled && backing->fs_type==(FSt_REDSEA|1<<FStf_DISABLE) &&
+      bd->lock_fwding==backing->bd && !DrvEnable('B',TRUE) &&
+      backing->fs_type==FSt_REDSEA) res|=256;
   StrPrint(name,"%C:/Payload.BIN",letter);
   data=FileRead(name,&n);
   if (data && n==333 && !MemCmp(buf,data,n) &&
