@@ -372,6 +372,26 @@ constexpr const char *adam_bitmap_editor_names[]{
     "GrInit4", "PopUpSpriteBitMap", "GrBitMapEdPrepPersistentDC",
     "GrBitMapEdTrimToExtents", "GrBitMapEdAddOutline", "GrBitMapEdEtch",
     "SpriteBitMapEd"};
+// Measured on the pinned TempleOS DVD after MakeAdam. These routines
+// leave R9 free for a live value across the call.
+constexpr bool AdamEntryMasks(std::string_view name,uint64_t masks)
+{
+  constexpr std::string_view saves_r9[]{
+      "ACos","ASin","CAdd","CCopy","CEqu","CScale","CSub",
+      "DCColorChg","DCExtentsInit","DCMono","DCThickScale",
+      "GrBitMap1ToBitMap8","GrBitMap4ToBitMap8","GrPeek0",
+      "HeapCtrlWalk","IsInHeapCtrl","MassFindNum","Mat4x4Scale",
+      "Mat4x4TranslationAdd","Mat4x4TranslationEqu","MeshClipInit",
+      "MeshColorTris","MeshP0Offset","MeshSelCnt","MeshTriSelAll",
+      "MeshVertexFindNum","MeshVertexIgnoreSet","MeshVertexSelAll",
+      "ODERenum","ODERstInactive","ODERstPtrs","ODESetMassesPtrs",
+      "P2R","SpriteCtrlPtsMove","SpriteElemQuedBaseSize","SpriteQueSelCnt",
+      "SpriteSetOrigin","Wrap"};
+  const bool saved=std::find(std::begin(saves_r9),std::end(saves_r9),name)!=std::end(saves_r9);
+  const uint32_t expected=saved?0x13F:0x33F;
+  return (masks>>32)==expected && (masks&0x33F)==expected;
+}
+
 constexpr std::string_view compiler_status_name =
     "__unholyos_compiler.CInitStatus";
 constexpr std::string_view compiler_types_name = "internal_types_table";

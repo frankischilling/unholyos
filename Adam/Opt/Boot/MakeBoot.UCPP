@@ -19,6 +19,7 @@ static bool MakeAllBinding(CHashTable *table,void (*entry)(),const char *link)
     return false;
   auto &sym=fun->cls.sym;
   auto *heap=CurrentTask()->data_heap;
+  fun->used_reg_mask=fun->clobbered_reg_mask;
   sym.hash.str=StrNew("MakeAll",heap);
   sym.src_link=StrNew(link,heap);
   sym.idx=StrNew("Install",heap);

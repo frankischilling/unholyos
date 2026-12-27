@@ -71,6 +71,7 @@ Free(vm_adam_line);
   start+="\n"+Source("GrInitMenus.HC");
   start+="\n"+Source("HeapReuse.HC");
   start+="\n"+Source("HeaderLayout.HC");
+  start+="\n"+Source("NativeR9Probe.HC");
   // UtilityFiles already loaded StrUtils. Home normally loads Profiler.
   start+="\n#include \"::/Adam/Opt/Utils/Profiler\"\n";
   start+="\n"+Source("GlobalStorage.HC");
@@ -181,6 +182,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Sprite menus ","FF FF 3 DONE"},
       {"Heap reuse ","7F FF DONE"},
       {"Header layout ","FFF DONE"},
+      {"Native R9 ","FF DONE"},
       {"Global storage ","FFFF DONE"},
       {"JIT code ","9011 9445DB69E7815839 C0F3BBB07739FE41 DONE"},
       {"JIT values ","90903FD1C5E55503 1 DONE"},

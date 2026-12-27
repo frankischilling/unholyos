@@ -7,7 +7,7 @@
        .resolved_extern=true},
       {.name="IsEditableText", .result=Bool, .flags=FF_RET1,
        .args={{"doc_e", DocEntryPtr}},
-       .published=false, .resolved_extern=true},
+       .published=false, .resolved_extern=true, .preserves_r9=true},
       {.name="DocEntryNewBase", .result=DocEntryPtr, .flags=FF_RET1,
        .args={{"doc", DocPtr}, {"type", I64}, {"de_flags", I64, true},
               {"x", I64, true}, {"y", I64, true}, {"page_line_num", I64, true}},

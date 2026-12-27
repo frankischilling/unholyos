@@ -44,8 +44,12 @@ bool CmpAdamSourceLinks(CHashTable *table)
         CompilerState,DisassemblerState,Calendar,
         CharMaps,ClipData,BitData,DateData,VersionData,DictData,AutoData,DriveData,
         CountData,DebugData,DeviceData,TextData,ControlData,DocData,PaletteData};
-  const struct {
+  // The kernel and compiler supply declarations in KernelB.HH, KernelC.HH
+  // and CompilerB.HH. Adam installs bodies when it includes each project.
+  static constexpr struct {
     const char *file,*index;
+    bool adam=__builtin_strncmp(file,"Adam/",5)==0 ||
+              __builtin_strncmp(file,"Doc/Source/Adam/",16)==0;
   } sections[]{
     {"Adam/Gr/GrScrn.HC","Graphics/Scrn"},
     {"Adam/Gr/GrEnd.HC","Graphics/Scrn"},
@@ -1814,7 +1818,7 @@ bool CmpAdamSourceLinks(CHashTable *table)
   };
   auto *heap=CurrentTask()->data_heap;
   auto set_link=[&](const char *name,uint32_t type,const char *file,uint16_t line,
-                    const char *index,bool is_public) {
+                    const char *index,bool is_public,bool adam=false) {
     auto *sym=reinterpret_cast<CHashSrcSym *>(HashSingleTableFind(name,table,type));
     if (!sym)
       return false;
@@ -1828,6 +1832,10 @@ bool CmpAdamSourceLinks(CHashTable *table)
       return false;
     if (!is_public)
       sym->hash.type&=~HTF_PUBLIC;
+    if (adam && type==HTT_FUN) {
+      auto &fun=*reinterpret_cast<CHashFun *>(sym);
+      fun.used_reg_mask=fun.clobbered_reg_mask;
+    }
     return true;
   };
 #include "KernelSourceLinks.inc"
@@ -1845,8 +1853,8 @@ bool CmpAdamSourceLinks(CHashTable *table)
       if (!data || !u32 || !CmpKernelAlias(table,entry.name,u32,data,nullptr,true,16))
         return false;
     }
-    const auto &[file,index]=sections[entry.section];
-    if (!set_link(entry.name,entry.type,file,entry.line,index,entry.is_public))
+    const auto &[file,index,adam]=sections[entry.section];
+    if (!set_link(entry.name,entry.type,file,entry.line,index,entry.is_public,adam))
       return false;
   }
   return true;

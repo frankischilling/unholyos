@@ -23,10 +23,10 @@ HOLYC_CPP ChkCodePtrHC,ChkCodePtrCpp,1
 HOLYC_CPP ChkOnStkHC,ChkOnStkCpp,2
 
 UnusedStkHC:
-	; Measure the guest stack before C++ alignment and spills.
+	; UnusedStk counts the original four saves, before R9 and C++ alignment.
 	HC_FRAME_ENTER
 	MOV	RDI,[RBP+16]
-	MOV	RSI,RSP
+	LEA	RSI,[RBP-32]
 	HC_FRAME_CALL UnusedStkCpp
 	RET	8
 

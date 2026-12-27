@@ -26,9 +26,9 @@ static bool FunSourceRange(const CHashFun &fun,uintptr_t &first,uintptr_t &end,
 // function's first line can start after exe_addr or have no address at all.
 static bool NativeEntry(const CHashFun &fun)
 {
-  constexpr auto mask=REGG_CLOBBERED|REGG_STK_TMP;
+  constexpr auto mask=REGG_CLOBBERED;
   const auto addr=reinterpret_cast<uintptr_t>(fun.exe_addr);
-  return (fun.used_reg_mask&fun.clobbered_reg_mask&mask)==mask &&
+  return (fun.clobbered_reg_mask&mask)==mask &&
          ((MEM_BOOT_BASE<=addr && addr<0xA0000) ||
           (compiler_code_base<=addr && addr<compiler_code_limit));
 }
