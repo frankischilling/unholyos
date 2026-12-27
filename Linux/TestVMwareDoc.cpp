@@ -15,6 +15,7 @@ Free(vm_adam_line);
 )";
   start+="\nDocClear(,1);\n";
   start+=Source("SpawnLocalQueue.HC");
+  start+="\nMapFileLoad(\"::/Kernel/Kernel\");\n"+Source("SpawnCallers.HC");
   start+="\n"+Source("AdamOrder.HC");
   start+="\n"+Source("DirectoryPathErrorProbe.HC");
   start+="\n"+Source("DocEmptyMacroProbe.HC");
@@ -133,7 +134,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
   std::string line;
   struct CResult { std::string_view prefix,expected; };
   const CResult results[]{
-      {"Local spawn ","FF DONE"},{"Adam definitions ","FF DONE"},
+      {"Local spawn ","FF DONE"},{"Spawn callers ","7 1 DONE"},{"Adam definitions ","FF DONE"},
       {"Directory path errors ","FF DONE"},{"Empty document macros ","1FF DONE"},
       {"Doc load state ","3F DONE"},{"File error state ","3FF DONE"},
       {"Resident spellings ","FF DONE"},

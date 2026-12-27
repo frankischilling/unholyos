@@ -142,9 +142,8 @@ static CJob *TaskText(CTask *srv,CTask *master,const char *data,int64_t flags,bo
     if (task != srv)
       TaskWaitCpp(srv, false);
     static constexpr char name[TASK_NAME_LEN]="Input Filter";
-    auto spawn=holyc?SpawnGuest:SpawnCpp;
-    task=spawn(reinterpret_cast<uintptr_t>(InputFilterTaskHC),nullptr,name,
-               -1,srv,0,JOBF_ADD_TO_QUE);
+    task=Spawn(reinterpret_cast<uintptr_t>(InputFilterTaskHC),nullptr,name,
+               -1,srv,0,JOBF_ADD_TO_QUE,holyc);
     asm volatile("cli" : : : "memory");
     if (task) {
       task->next_input_filter_task = srv->next_input_filter_task;
@@ -383,9 +382,9 @@ extern "C" int64_t JobRunOne(uint64_t run_flags,CJobCtrl *queue)
       MemCpy(name,job->aux_str,size<sizeof(name)?size:sizeof(name));
     } else
       MemCpy(name,"Unnamed",sizeof("Unnamed"));
-    job->spawned_task=SpawnGuest(reinterpret_cast<uintptr_t>(job->addr),
+    job->spawned_task=Spawn(reinterpret_cast<uintptr_t>(job->addr),
         job->fun_arg,name,-1,reinterpret_cast<CTask *>(job->aux1),job->aux2,
-        __atomic_load_n(&job->flags,__ATOMIC_RELAXED));
+        __atomic_load_n(&job->flags,__ATOMIC_RELAXED),true);
   } else {
     SetRFlags(run_flags);
     __atomic_fetch_and(&CurrentTask()->task_flags, ~TASKF_IDLE, __ATOMIC_RELAXED);
@@ -495,9 +494,8 @@ static int64_t PopUp(const char *src,CTask *parent,CTask **popup_task,bool holyc
   if (!src)
     return 0;
   static constexpr char name[TASK_NAME_LEN]="Servant";
-  auto spawn=holyc?SpawnGuest:SpawnCpp;
-  auto *task=spawn(reinterpret_cast<uintptr_t>(SrvCmdLineHC),nullptr,
-                   name,-1,parent,0,JOBF_ADD_TO_QUE);
+  auto *task=Spawn(reinterpret_cast<uintptr_t>(SrvCmdLineHC),nullptr,
+                   name,-1,parent,0,JOBF_ADD_TO_QUE,holyc);
   if (!task)
     return 0;
   if (!parent) {

@@ -56,9 +56,18 @@ inline void CCharacterGraphicsTest::RunDebuggerSession(bool demo, unsigned crash
     const bool divide=crash_cpus==2;
     cmd(R"("MPC %X %X %X\n",dbg.mp_crash,cpu_structs[1].seth_task,&mp_cnt;)");
     const auto [record,seth,count]=addresses("MPC ",{sizeof(CMPCrash),8,8});
-    cmd(divide ? "I64 CrashJob(I64 n){return 12345/n;}" :
-                 R"(I64 CrashJob(I64 n){Panic("AP probe",n);return 0;})");
-    cmd(divide ? "JobQue(&CrashJob,0,1,0);0;" : "JobQue(&CrashJob,42,1,0);0;");
+    // Check the definition and the queue request separately. After the
+    // interrupt the terminal no longer shows what reached the command line.
+    enter_setup(divide ? "I64 CrashJob(I64 n){return 12345/n;}" :
+                         R"(I64 CrashJob(I64 n){Panic("AP probe",n);return 0;})");
+    cmd(R"("AP entry %X ready\n",&CrashJob;)");
+    const std::regex compiled("AP entry [1-9A-F][0-9A-F]* ready");
+    wait([&](const Cells &cells) {
+      const auto screen=visible(cells);
+      return std::regex_search(screen,compiled);
+    },"The secondary CPU job did not compile");
+    Check(ReadPhysical<1>(vm,count)[0]==crash_cpus,"Wrong CPU count before the fault");
+    enter_setup(divide ? "JobQue(&CrashJob,0,1,0);0;" : "JobQue(&CrashJob,42,1,0);0;");
     const auto message=divide ? "!!! Div Zero !!!" : "!!! AP probe000000000000002A !!!";
     for (unsigned i=0;i<300;i++) {
       if (ReadPhysical<1>(vm,count)[0]==1) {
@@ -86,6 +95,14 @@ inline void CCharacterGraphicsTest::RunDebuggerSession(bool demo, unsigned crash
       std::this_thread::sleep_for(40ms);
     }
     snapshot("mp-crash-timeout");
+    const auto crash=ReadPhysical<5>(vm,record);
+    const auto raw=save_memory(state[0],raw_size,"mp-crash-raw.bin");
+    std::cerr<<"MP timeout, mp_cnt="<<ReadPhysical<1>(vm,count)[0]
+             <<" CPU="<<crash[0]<<" task="<<std::hex<<crash[1]<<" RIP="<<crash[2]
+             <<" message="<<crash[3]<<" argument="<<crash[4]<<std::dec
+             <<" banner="<<has_text(raw,"MP Crash CPU01 Task:")
+             <<" debugger="<<has_text(raw,"TempleOS Debugger")
+             <<" reason="<<has_text(raw,message)<<'\n';
     throw std::runtime_error("Missing secondary processor fault in CPU 0 debugger");
   }
   auto wait_raw = [&](std::string_view text, int64_t fault, bool wallpaper = false) {

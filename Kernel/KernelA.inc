@@ -328,13 +328,32 @@ HC_ENTRY_%+%%argc:
 
 ; Widen unsigned SysV results for HolyC. 1 selects the byte form.
 ; An optional fifth argument runs on the original HolyC stack.
+; HC_TASK_ARGS appends the native holyc flag after the stack arguments.
 %macro HOLYC_CPP 3-5 0
 %1:
+%ifidni %5,HC_TASK_ARGS
+	HC_FRAME_SETUP 6
+%if %3=8
+	PUSH	RAX
+%elif %3!=7
+	%error "Task entries take seven or eight arguments"
+%endif
+	PUSH	BYTE 1
+%if %3=8
+	PUSH	QWORD [RBP+72]
+%endif
+	PUSH	QWORD [RBP+64]
+	CALL	%2
+	; KExcept walks the C++ body and resumes at its HolyC caller.
+	GLOBAL	%1 %+ .return
+%1 %+ .return:
+%else
 %if %0=5
 	%5
 %endif
 	HC_FRAME_SETUP %3
 	CALL	%2
+%endif
 %ifdef HC_SHARED_RETURNS
 %if %3<=HC_MAX_RETURN_ARGS && (%4=0 || %4=1)
 %if %4=1

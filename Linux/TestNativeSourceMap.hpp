@@ -28,15 +28,20 @@ inline void CCharacterGraphicsTest::RunNativeSourceMap()
   if (!reference) {
     cmd(R"hc(ExeFile2("::/PrivateMapProbe.HC");0;)hc");
     wait_text_at_column("Private source maps 3F 3F 1 DONE",1,"Wrong C++ call target");
-    auto open_body=[&](const char *name,const char *definition) {
-      cmd(std::string(R"hc("Body opened %d\n",Ed("AD:)hc")+name+"+1,1\");0;");
+    auto open_body=[&](const char *address,const char *definition) {
+      cmd(std::string(R"hc("Body opened %d\n",Ed("AD:)hc")+address+",1\");0;");
       wait_text(definition);
       key("shift-esc");
       wait_text_at_column("Body opened 1",1);
       cmd("DocClear(,1);0;");
     };
-    open_body("private_kpc","FileReadGuestCpp(");
-    open_body("private_cpc","ExePutSCpp(");
+    open_body("private_kpc+1","FileReadGuestCpp(");
+    open_body("private_cpc+1","ExePutSCpp(");
+    cmd(R"hc(ExeFile2("::/SpawnCallers.HC");0;)hc");
+    wait_text_at_column("Spawn callers 7 1 DONE",1,"Task exception lost its mapped callers");
+    open_body("spawn_job_pc","RaiseHolyCEntry(0x65726F43746C754DULL)");
+    open_body("spawn_que_pc","auto *job=JobQue(");
+    open_body("spawn_pc","return SpawnQue(");
     cmd(R"(CHashFun *bf=HashFind("GrBlot",Fs->hash_table,HTT_FUN);0;)");
     cmd(R"(I64 bp=bf->dbg_info(U32 *)[2];0;)");
     cmd(R"(U8 *bn=SrcFileName(bp,64);0;)");

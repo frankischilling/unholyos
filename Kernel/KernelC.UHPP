@@ -204,6 +204,7 @@ extern "C" CQueVectU8 *QueVectU8NewCpp(int64_t min_idx);
 extern "C" void QueVectU8PutCpp(CQueVectU8 *v, int64_t idx, uint8_t ch);
 
 uint8_t *Caller(const uintptr_t *frame, int64_t depth, const CTask &task);
+void ExceptionCallers(CTask &task,const uintptr_t *frame,bool native);
 extern "C" uint8_t *CallerCpp(const uintptr_t *frame,int64_t depth);
 bool ChkCodePtr(uintptr_t addr);
 extern "C" uint64_t ChkCodePtrCpp(uintptr_t addr);
@@ -688,17 +689,15 @@ extern "C" [[noreturn]] void CoreAPSethTaskCpp();
 extern "C" void MPInt(uint8_t num, int64_t cpu_num);
 extern "C" void MPIntAll(uint8_t num);
 extern "C" void MPNMInt();
-CTask *SpawnQue(uintptr_t fp_start_addr,uint8_t *data,const char *name,
-                int64_t target_cpu,CTask *parent,int64_t stk_size,uint64_t flags,bool holyc);
-extern "C" CTask *SpawnQueCpp(uintptr_t fp_start_addr,uint8_t *data,
-                              const char *name,int64_t target_cpu,CTask *parent,
-                              int64_t stk_size,uint64_t flags);
+extern "C" [[gnu::noinline]] CTask *SpawnQue(uintptr_t fp_start_addr,uint8_t *data,
+    const char *name,int64_t target_cpu,CTask *parent,int64_t stk_size,
+    uint64_t flags,bool holyc);
 
 extern "C" void MPHalt();
 
-extern "C" CJob *JobQueCpp(uintptr_t addr, uint8_t *data, int64_t target_cpu,
-                           int64_t flags, int64_t job_code, const char *aux_str,
-                           int64_t aux1, int64_t aux2);
+extern "C" [[gnu::noinline]] CJob *JobQue(uintptr_t addr,uint8_t *data,
+    int64_t target_cpu,int64_t flags,int64_t job_code,const char *aux_str,
+    int64_t aux1,int64_t aux2,bool holyc);
 
 extern "C" int64_t PCIClassFind(int64_t class_code,int64_t n);
 extern "C" uint16_t PCIReadU16(int64_t bus,int64_t dev,int64_t fun,int64_t rg);
@@ -771,8 +770,9 @@ extern "C" void WinDerivedValsUpdate(CTask *task);
 extern "C" CTask *SpawnCpp(uintptr_t fp_start_addr, uint8_t *data,
                           const char *task_name, int64_t target_cpu,
                           CTask *parent, int64_t stk_size, uint64_t flags);
-extern "C" CTask *SpawnGuest(uintptr_t fp_start_addr,uint8_t *data,const char *name,
-                             int64_t target_cpu,CTask *parent,int64_t stk_size,uint64_t flags);
+extern "C" [[gnu::noinline]] CTask *Spawn(uintptr_t fp_start_addr,uint8_t *data,
+    const char *name,int64_t target_cpu,CTask *parent,int64_t stk_size,
+    uint64_t flags,bool holyc);
 
 extern CCntsGlbls cnts;
 

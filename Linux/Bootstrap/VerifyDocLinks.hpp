@@ -153,7 +153,7 @@ static void VerifyDocLinks(const CFiles &dvd)
       {"TaskEndNow","_TASK_END_NOW:"},{"Exit","ExitHC:"},
       {"TakeExcept","_TAKE_EXCEPT:"},{"SaveExceptRegs","_SAVE_EXCEPT_REGS:"},
       {"throw","extern \"C\" void ThrowCpp("},
-      {"Spawn","static CTask *Spawn("},{"JobQue","static CJob *JobQue("},
+      {"Spawn","CTask *Spawn("},{"JobQue","CJob *JobQue("},
       {"SpawnQue","CTask *SpawnQue("},
       {"TaskExe","static CJob *TaskExe("},{"TaskText","static CJob *TaskText("},
       {"TaskMsg","static CJob *TaskMsg("},{"PostMsg","static void PostMsg("},
@@ -821,12 +821,8 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "DbgCpp\tKernel/KDbg.asm,115",
                            "PanicCpp\tKernel/KDbg.asm,117",
                            "SYS_KERNEL\tKernel/KStart16.asm,26",
-                           "JOB_DONE\tKernel/Job.UCPP,336",
-                           "JOB_CONT\tKernel/Job.UCPP,336",
-                           "JOB_EXIT\tKernel/Job.UCPP,336",
                            "TMP_BUF_LEN\tKernel/StrPrint.UCPP,291",
                            "SLOP\tKernel/StrPrint.UCPP,291",
-                           "STK_REP_LEN\tKernel/KDbg.UCPP,190",
                            "BMP_COLORS_NUM\tAdam/Opt/Utils/FileBMP.UHPP,5",
                            "ISO1FilesFind\tKernel/BlkDev/FileSysISO.UCPP,168",
                            "HDR_NUM\tAdam/AHash.UCPP,319",
@@ -834,7 +830,6 @@ static void VerifyDocLinks(const CFiles &dvd)
                            "TestExcept\tKernel/KExcept.asm,15",
                            "TakeExcept\tKernel/KExcept.asm,20",
                            "SaveExceptRegs\tKernel/KExcept.asm,26",
-                           "throw\tKernel/KExcept.UCPP,129",
                            "CMP_TEMPLATES\tCompiler/Templates.asm,6",
                            "CallStkGrow\tKernel/KTask.asm,55",
                            "RandI16\tKernel/KMathB.asm,122",
@@ -915,6 +910,16 @@ static void VerifyDocLinks(const CFiles &dvd)
     Require(path && std::string_view(path).starts_with(row.substr(tab+1)+"\n"),
             "Wrong symbol destination for "+row);
   }
+  const auto jobs=destination("JOB_DONE");
+  Require(jobs.starts_with("Kernel/Job.UCPP,") &&
+          jobs==destination("JOB_CONT") && jobs==destination("JOB_EXIT"),
+          "Split job result destinations");
+  check(jobs,"JOB_DONE, JOB_CONT, JOB_EXIT,");
+  const auto stack=destination("STK_REP_LEN");
+  Require(stack.starts_with("Kernel/KDbg.UCPP,"),"Wrong stack report definition");
+  check(stack,"constexpr size_t STK_REP_LEN=32;");
+  Require(destination("throw").starts_with("Kernel/KExcept.UCPP,"),
+          "Wrong throw implementation");
   // Both CPU counters share one declaration. Follow the installed
   // line to distinguish it from the assignments in Core0Init.
   const auto counters=destination("mp_cnt_initial");

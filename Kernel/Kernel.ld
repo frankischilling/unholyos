@@ -13,7 +13,14 @@ SECTIONS
   .boot16 : { KEEP(*(.boot16)) } :text
   .boot32 : { KEEP(*(.boot32)) }
   .boot64 : { KEEP(*(.boot64)) }
-  .text : { *(.text .text.*) }
+  .text : {
+    *(.text)
+    /* Adam can throw from these bodies before MakeHome loads Kernel.MAP. */
+    *(.text.JobQue)   __job_que_end = .;
+    *(.text.SpawnQue) __spawn_que_end = .;
+    *(.text.Spawn)    __spawn_end = .;
+    *(.text.*)
+  }
   .rodata : { *(.rodata .rodata.*) }
   .data : { *(.data .data.*) } :data
   /* MakeBIN writes the boot image's patch table at this address. */

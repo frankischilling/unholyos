@@ -199,12 +199,17 @@ extern "C" [[noreturn]] void CoreAPSethTaskCpp()
   }
 }
 
-static CJob *JobQue(uintptr_t addr,uint8_t *data,int64_t target_cpu,int64_t flags,
-                    int64_t job_code,const char *aux_str,int64_t aux1,int64_t aux2,
-                    bool holyc)
+CJob *JobQue(uintptr_t addr,uint8_t *data,int64_t target_cpu,int64_t flags,
+             int64_t job_code,const char *aux_str,int64_t aux1,int64_t aux2,
+             bool holyc)
 {
-  if (target_cpu < 0 || target_cpu >= __atomic_load_n(&mp_cnt, __ATOMIC_ACQUIRE))
-    RaiseHolyC(0x65726F43746C754DULL); // MultCore
+  if (target_cpu<0 || target_cpu>=__atomic_load_n(&mp_cnt,__ATOMIC_ACQUIRE)) {
+    // Keep this return PC in JobQue. Both compilers can otherwise merge
+    // the landing instruction with OutMem and lose the source of MultCore.
+    RaiseHolyCEntry(0x65726F43746C754DULL); // MultCore
+    asm volatile("ud2");
+    __builtin_unreachable();
+  }
   auto *hc = adam_task->data_heap;
   auto *job = reinterpret_cast<CJob *>(CAlloc(sizeof(CJob), hc));
   if (!job) {
@@ -240,13 +245,6 @@ static CJob *JobQue(uintptr_t addr,uint8_t *data,int64_t target_cpu,int64_t flag
   return job;
 }
 
-extern "C" CJob *JobQueCpp(uintptr_t addr,uint8_t *data,int64_t target_cpu,
-                           int64_t flags,int64_t job_code,const char *aux_str,
-                           int64_t aux1,int64_t aux2)
-{
-  return JobQue(addr,data,target_cpu,flags,job_code,aux_str,aux1,aux2,true);
-}
-
 CTask *SpawnQue(uintptr_t fp_start_addr,uint8_t *data,const char *name,
                 int64_t target_cpu,CTask *parent,int64_t stk_size,uint64_t flags,bool holyc)
 {
@@ -272,13 +270,6 @@ CTask *SpawnQue(uintptr_t fp_start_addr,uint8_t *data,const char *name,
   SetRFlags(rflags);
   JobDelCpp(job);
   return task;
-}
-
-extern "C" CTask *SpawnQueCpp(uintptr_t fp_start_addr,uint8_t *data,
-                              const char *name,int64_t target_cpu,CTask *parent,
-                              int64_t stk_size,uint64_t flags)
-{
-  return SpawnQue(fp_start_addr,data,name,target_cpu,parent,stk_size,flags,true);
 }
 
 extern "C" [[noreturn]] void CoreAPSethInitCpp()

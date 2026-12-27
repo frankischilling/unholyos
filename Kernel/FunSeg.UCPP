@@ -124,12 +124,38 @@ static void FunSegScan(CFunSegMatch (&matches)[N])
     find_in_task(*task);
 }
 
+extern "C" void JobQueHC(),SpawnQueHC(),SpawnHC();
+extern "C" const uint8_t __job_que_end[],__spawn_que_end[],__spawn_end[];
+
+// JobQue can throw before the maps load. Keep the body offset for %p
+// and the actual PC for AD: links. The hash table holds the HolyC entry.
+struct CTaskBody
+{
+  uintptr_t first,limit,entry;
+  const char *name;
+};
+
+static const CTaskBody *TaskBody(uintptr_t addr)
+{
+  static const CTaskBody bodies[]{
+    {uintptr_t(JobQue),uintptr_t(__job_que_end),uintptr_t(JobQueHC),"JobQue"},
+    {uintptr_t(SpawnQue),uintptr_t(__spawn_que_end),uintptr_t(SpawnQueHC),"SpawnQue"},
+    {uintptr_t(Spawn),uintptr_t(__spawn_end),uintptr_t(SpawnHC),"Spawn"}
+  };
+  if (addr>=bodies[0].first && addr<bodies[2].limit)
+    for (const auto &body:bodies)
+      if (body.first<=addr && addr<body.limit)
+        return &body;
+  return nullptr;
+}
+
 const CHash *FunSegFind(uintptr_t addr,uint64_t &offset)
 {
-  CFunSegMatch match[]{{addr}};
+  const auto *task=TaskBody(addr);
+  CFunSegMatch match[]{{task?task->entry:addr}};
   if (ChkCodePtr(addr))
     FunSegScan(match);
-  offset=match[0].offset;
+  offset=task && !match[0].offset?addr-task->first:match[0].offset;
   return match[0].symbol;
 }
 
@@ -221,7 +247,11 @@ static char *StrPrintFunSegMatch(char *buf,size_t size,uintptr_t addr,int64_t fi
     str=FunSegCacheFind(addr,offset);
     if (str)
       is_fun=addr!=reinterpret_cast<uintptr_t>(SYS_IDLE_PT);
-    else if (const auto *native=NativeMatch(addr,body,match)) {
+    else if (const auto *task=TaskBody(addr)) {
+      str=task->name;
+      offset=addr-task->first;
+      is_fun=true;
+    } else if (const auto *native=NativeMatch(addr,body,match)) {
       str=native->name;
       offset=native->offset;
     } else {
