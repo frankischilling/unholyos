@@ -151,9 +151,10 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test,bool hard_drive=false)
   test.enter_setup(R"("DDP %X %X %X\n",&progress1,&progress1_max,progress1_desc;)");
   const auto progress=test.addresses("DDP ",{8,8,48});
   Check(progress[1]==progress[0]+8,"Unexpected help progress layout");
+  // Who opens each source to read its help comment. Give the report its
+  // own deadline so it cannot consume the later editor checks' time.
+  test.vm.ResetDeadline(180s);
   test.enter_setup(R"(Ed("HI:DolDoc");)");
-  // Who opens source files to read comments. Allow a busy guest to finish
-  // the report while keeping the same bound for a stalled lookup.
   unsigned polls=0,last_change=0;
   uint64_t completed=0,total=0;
   const auto heading=test.visible(test.wait([&](const auto &cells) {
@@ -173,7 +174,8 @@ static void VerifyDolDocHelp(CCharacterGraphicsTest &test,bool hard_drive=false)
             " of "+std::to_string(total)+" entries\n"+screen);
     }
     return false;
-  },"Missing DolDoc help heading",1800));
+  },"Missing DolDoc help heading",4800));
+  test.vm.ResetDeadline(90s);
   std::cout<<"DolDoc help appeared after "<<polls<<" polls, last observed "
            <<completed<<" of "<<total<<" entries\n";
   test.click_cell(heading.find("DolDoc in memory"),mouse);

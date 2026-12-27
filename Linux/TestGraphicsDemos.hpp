@@ -426,6 +426,10 @@ inline void CCharacterGraphicsTest::RunGames()
   auto [draw_slot, anim_slot, flags_slot] = addresses("CG2 ");
   cmd(R"("CG3 %X %X %X\n",&ms.pos.x,&Fs->win_left,&Fs->scroll_x;)");
   auto [mouse_slot, window_slot, scroll_slot] = addresses("CG3 ", {16, 32, 24});
+  // The prompt restores the cursor flags after printing the addresses.
+  wait([&](const Cells &cells) {
+    return cursor_after_prompt(cells,visible(cells),"CG3 ","T:/Home>");
+  },"Missing prompt before the character graphics checks");
   auto old_font = ReadPhysical<1>(vm, font_slot)[0];
   auto old_draw = ReadPhysical<1>(vm, draw_slot)[0];
   auto old_anim = ReadPhysical<1>(vm, anim_slot)[0];
@@ -448,6 +452,23 @@ inline void CCharacterGraphicsTest::RunGames()
         return;
       std::this_thread::sleep_for(35ms);
     }
+    auto compare=[](const char *field,const auto &before,const auto &after) {
+      if (before!=after) {
+        std::cerr<<field<<" expected";
+        for (auto n:before) std::cerr<<' '<<std::hex<<n;
+        std::cerr<<", found";
+        for (auto n:after) std::cerr<<' '<<n;
+        std::cerr<<std::dec<<'\n';
+      }
+    };
+    compare("font",std::array{old_font},ReadPhysical<1>(vm,font_slot));
+    compare("draw callback",std::array{old_draw},ReadPhysical<1>(vm,draw_slot));
+    compare("animate task",std::array{old_anim},ReadPhysical<1>(vm,anim_slot));
+    compare("document flags",std::array{old_flags},std::array{ReadPhysical<1>(vm,flags_slot)[0]&0x3800});
+    compare("window",old_window,ReadPhysical<4>(vm,window_slot));
+    compare("scroll",old_scroll,ReadPhysical<3>(vm,scroll_slot));
+    compare("pan",std::array<uint64_t,2>{},ReadPhysical<2>(vm,pan_slot));
+    compare("hide",std::array<uint64_t,2>{},ReadPhysical<2>(vm,hide_slot,'b'));
     throw std::runtime_error("Character graphics did not restore task and font state");
   };
   constexpr uint32_t water = 0x195E, land = 0xE020, tree = 0xE22A;

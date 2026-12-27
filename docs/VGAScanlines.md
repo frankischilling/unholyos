@@ -18,9 +18,10 @@ The window manager normally writes to the VGA aperture with separate
 source and image buffers. A virtual display can trap each individual
 store. `GrUpdateVGAWords` follows the changed words for one map mask
 backwards, filling a 512-byte stack buffer from the end. Each gap or
-full buffer starts a new run. Both paths use `REP MOVSQ` with a count
-in 64-bit words, matching the store width in `GrAsm.HC`. A changed
-run ends before the first clean word. On a forced redraw,
+full buffer starts a new run. Both paths use 64-bit writes, matching
+the store width in `GrAsm.HC`. A single changed word goes straight
+from R8 to VGA. Longer runs use `REP MOVSQ` and stop before the first
+clean word. On a forced redraw,
 `GrUpdateVGAFlushPlane` walks each plane forwards, saves the raw words
 in the image cache and sends the translated words to VGA.
 

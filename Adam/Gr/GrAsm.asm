@@ -172,7 +172,14 @@ GrUpdateVGAWords:
 	LEA	RCX,[RSP+VGA_RUN_BYTES]
 	SUB	RCX,RSI
 	SHR	ECX,3
+	CMP	ECX,1
+	JNE	.run
+	; A single changed word is still in R8.
+	MOV	[RDI],R8
+	JMP	.done
+.run:
 	REP MOVSQ
+.done:
 	MOV	ECX,EAX
 	TEST	ECX,ECX
 	JNZ	.next
