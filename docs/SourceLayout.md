@@ -2063,9 +2063,21 @@ different CPUs. The child inherits `CTask.gs` from its parent, as in
 the child.
 The window manager starts on Adam's current CPU before Adam enters server
 mode, following `StartOS.HC`.
-A startup program executing on Adam can also create a local worker
-with an explicit selector before Adam starts serving the queue. The boot
-probes use this path when the original ODE source starts its workers.
+An explicit CPU number always goes through `Kernel/MultiProc.HC::SpawnQue`,
+even when Adam names its own CPU during startup. Adam then waits for a
+task to service the queue. Use a negative selector to create a worker
+directly at this point in startup.
+
+`SpawnLocalQueue.HC` starts a helper with `-1` and asks Adam to spawn a
+second task on CPU 0. The helper checks the waiting request and Adam's
+idle flag before it calls `JobRunOne`. It leaves the pending window
+messages in order. Adam checks the returned stack and the done queue.
+The startup test also runs this fixture as `StartOS.HC` on the
+distribution kernel with just the original headers loaded.
+After that check, the boot test harness dispatches Adam's own spawn
+requests for programs such as the original ODE worker loop. The
+distribution kernel leaves dispatch to the guest.
+
 The HolyC entry points check the target CPU before allocating a queued
 job. An invalid target raises `MultCore`. An empty Adam heap raises
 `OutMem`, and a failed name copy leaves the 128-byte job allocated.

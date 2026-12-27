@@ -1,5 +1,8 @@
 #include "KernelB.UHPP"
 #include "BootEFI.UHPP"
+#ifdef UNHOLYOS_BOOT_TESTS
+#include "../Linux/BootProbe.hpp"
+#endif
 
 constexpr uint32_t LAPIC_APIC_ID = 0xFEE00020, LAPIC_EOI = 0xFEE000B0,
                    LAPIC_LDR = 0xFEE000D0,
@@ -252,6 +255,10 @@ CTask *SpawnQue(uintptr_t fp_start_addr,uint8_t *data,const char *name,
   if (!job)
     return nullptr;
   auto *caller = CurrentTask();
+#ifdef UNHOLYOS_BOOT_TESTS
+  if (caller==adam_task && job->ctrl==&caller->srv_ctrl)
+    BootProbeServeSpawn(job);
+#endif
   while (!(__atomic_load_n(&job->flags, __ATOMIC_ACQUIRE) & JOBF_DONE)) {
     __atomic_fetch_or(&caller->task_flags, TASKF_IDLE, __ATOMIC_RELAXED);
     _YIELD();

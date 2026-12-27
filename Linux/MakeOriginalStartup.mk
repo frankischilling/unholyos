@@ -4,19 +4,23 @@
 
 INVALID_STARTUP_ISO := $(BUILD)/invalid-startup-global.iso
 STARTOS_EXCEPT_ISOS := $(addprefix $(BUILD)/,StartupBreak.iso StartupThrow.iso StartupZero.iso StartupPanic.iso)
+STARTOS_SPAWN_ISO := $(BUILD)/StartupSpawn.iso
+$(STARTOS_SPAWN_ISO): private STARTOS_INCLUDE := Linux/Fixtures/SpawnLocalQueue.HC
+$(STARTOS_SPAWN_ISO): Linux/Fixtures/StartupSpawn.HC Linux/Fixtures/SpawnLocalQueue.HC
 $(INVALID_STARTUP_ISO): Linux/Fixtures/InvalidStartupGlobal.HC
 $(STARTOS_EXCEPT_ISOS): $(BUILD)/%.iso: Linux/Fixtures/%.HC
-$(INVALID_STARTUP_ISO) $(STARTOS_EXCEPT_ISOS): $(KERNEL) $(LOADER) $(ISO_TOOL) $(COMPILER_MODULE) \
+$(INVALID_STARTUP_ISO) $(STARTOS_EXCEPT_ISOS) $(STARTOS_SPAWN_ISO): $(KERNEL) $(LOADER) $(ISO_TOOL) $(COMPILER_MODULE) \
 		$(COMPILER_RESOURCE) $(addprefix $(DOC_LINK_ROOT),$(filter %.HH,$(HOLYC_HEADERS))) Linux/MakeOriginalStartup.mk
 	$(ISO_TOOL) $(LOADER) $(KERNEL) $@ --dir Home \
 		--file-at $(COMPILER_RESOURCE) $(COMPILER_RESOURCE) --file-at Compiler/Compiler.BIN $(COMPILER_MODULE) \
 		$(foreach path,$(filter %.HH,$(HOLYC_HEADERS)),--compress-at $(path).Z $(DOC_LINK_ROOT)$(path)) \
-		--file-at StartOS.HC $(filter %.HC,$^)
+		--file-at StartOS.HC $(filter-out $(STARTOS_INCLUDE),$(filter %.HC,$^)) $(addprefix --file ,$(STARTOS_INCLUDE))
 
 .PHONY: test-startos-exceptions
-test-startos-exceptions: $(INVALID_STARTUP_ISO) $(STARTOS_EXCEPT_ISOS) $(BOOT_TEST)
+test-startos-exceptions: $(INVALID_STARTUP_ISO) $(STARTOS_EXCEPT_ISOS) $(STARTOS_SPAWN_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --invalid-startup-global "$(QEMU)" $(INVALID_STARTUP_ISO) $(BUILD)/invalid-startup-global
 	$(BOOT_TEST) --startup-exceptions "$(QEMU)" $(STARTOS_EXCEPT_ISOS) $(BUILD)/startup-exceptions
+	$(BOOT_TEST) --startup-spawn "$(QEMU)" $(STARTOS_SPAWN_ISO) $(BUILD)/startup-spawn
 
 test: test-startos-exceptions
 
