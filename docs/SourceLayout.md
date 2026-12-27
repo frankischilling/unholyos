@@ -11837,8 +11837,36 @@ Small boot images without the index keep their existing registrations.
 [HelpFiles.TXT](../Linux/Fixtures/HelpFiles.TXT) lists the 43 document
 paths and topic strings from the TempleOS 5.03 DVD, sorted without
 the drive letter. [HelpFilesProbe.HC](../Linux/Fixtures/HelpFilesProbe.HC)
-walks the public entries, opens each document and checks its source
-link. The DVD and hard-drive tests also open the task topic in the editor.
+walks the public entries, opens each document and checks the two
+directives immediately before the editor's line. The DolDoc, Ctrls and
+God registrations point to line 5 of the archived HolyC include files.
+Profiler points to line 3 of the installed `Profiler.HC`. Use
+`MN:DolDocHelpInit`, `MN:MakeCtrlsHelp`, `MN:MakeGodHelp` and
+`MN:MakeUtils` to open the corresponding C++ code.
+
+`RegExe` publishes the two install definitions with the temporary
+document as their source. The name and line in the hash table stay
+unchanged. When that file is absent, `Who` uses the same definition as
+`MN:` for the displayed link. The two rows in `HI:Registry` then open
+the separate `#define` strings in `Adam/InsReg.UCPP`. A real temporary
+file takes precedence.
+
+[HelpTopicsProbe.HC](../Linux/Fixtures/HelpTopicsProbe.HC) checks the
+58 distinct help topics used on the distribution DVD. A public symbol
+can appear more than once when topics overlap. The three older names
+`Circular Queue`, `Doc` and `Math/CMathODE` open 74 source links between
+them. The stock DVD reports `No Match` for these names. The native File
+and Snd sections also list five public functions from the optional
+`DskISO9660.HC`, `SndMath.HC` and `SndFile.HC` files. UnholyOS loads
+the native versions of these functions at startup.
+
+[BibleLinks.TXT](../Linux/Fixtures/BibleLinks.TXT) records the book's
+first line, the search text, the line reached and the column for each
+Bible link. These positions come from `EdLinkCvt` and `DocFind` on
+Terry A. Davis's TempleOS 5.03 DVD in VMware. The test takes the links
+from the distribution, including the supplemental files. It checks all
+97 distinct links against the same plain text document. For a
+verse range, the editor searches for the first verse.
 
 When the live index has no matching entries, DolDoc can link to the matching
 help sections in Terry A. Davis's original source. Unresolved `MN:` links can

@@ -22,6 +22,6 @@ bool MakeUtils()
                       (!found || MemRepBind(table)) &&
                       (!FileFindCpp("::/Adam/Opt/Utils/Profiler.HC",nullptr,FUF_JUST_FILES) ||
                        DocHelpRegister("Debugging/Profiler;Profiler;Cmd Line (Typically)/Profiler",
-                                       "::/Doc/Profiler.DD.Z","/Adam/Opt/Utils/Profiler.HC",2));
+                                       "::/Doc/Profiler.DD.Z","/Adam/Opt/Utils/Profiler.HC",3));
   return CdCpp("..", false) && loaded;
 }

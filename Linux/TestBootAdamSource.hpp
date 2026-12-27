@@ -1940,11 +1940,11 @@ private:
                 {"/Doc/Sprite.DD.Z", "/Adam/Gr/SpriteNew.HC,", "Graphics/Sprite;Sprites", &sprite_help},
                 {"/Doc/HeapDbg.DD.Z", "/Adam/Opt/Utils/HeapLog.HC,",
                  "Debugging/Heap;Memory/Debugging", &heap_log_help},
-                {"/Doc/Profiler.DD.Z", "/Adam/Opt/Utils/Profiler.HC,2",
+                {"/Doc/Profiler.DD.Z", "/Adam/Opt/Utils/Profiler.HC,3",
                  ReportHeaders::profiler, &profiler_help},
-                {"/Doc/DolDoc.DD.Z", "/Adam/DolDoc/MakeDocHelp.UCPP,", "DolDoc", &doldoc_help},
-                {"/Doc/Ctrls.DD.Z", "/Adam/Ctrls/MakeCtrls.UCPP,", "Ctrls", &ctrls_help},
-                {"/Doc/God.DD.Z", "/Adam/God/MakeGod.UCPP,", "God", &god_help},
+                {"/Doc/DolDoc.DD.Z", "/Doc/Source/Adam/DolDoc/MakeDoc.HC.Z,5", "DolDoc", &doldoc_help},
+                {"/Doc/Ctrls.DD.Z", "/Doc/Source/Adam/Ctrls/MakeCtrls.HC.Z,5", "Ctrls", &ctrls_help},
+                {"/Doc/God.DD.Z", "/Doc/Source/Adam/God/MakeGod.HC.Z,5", "God", &god_help},
             };
             const auto *doc=std::find_if(std::begin(docs),std::end(docs),[&](const auto &item) {
               return name.ends_with(item.name);

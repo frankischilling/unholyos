@@ -3,5 +3,5 @@
 bool MakeGodHelp()
 {
   return DocHelpRegister("God","::/Doc/God.DD.Z",
-                         "/Adam/God/MakeGod.UCPP",__LINE__);
+                         "/Doc/Source/Adam/God/MakeGod.HC.Z",5);
 }
