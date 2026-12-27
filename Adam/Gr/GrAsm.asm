@@ -428,7 +428,6 @@ GrUpdateTextBGRow:
 	DEC	RDX
 	JNZ	.cell
 	RET
-.end:
 .strided:
 	LEA	RAX,[RDI+RCX]
 	MOV	R11B,7
@@ -438,6 +437,7 @@ GrUpdateTextBGRow:
 	DEC	R11B
 	JNZ	.scanline
 	JMP	.advance
+.end:
 
 ; Draw a TextBase row, carrying the pan into the signed glyph offsets.
 %macro GR_TEXT_FG_SCANLINE 0

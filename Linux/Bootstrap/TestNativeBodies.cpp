@@ -153,6 +153,9 @@ static void CheckBodies(const Sources &sources,const CNativeSourceRows &map,
             "Wrong source range for "+name);
       if (name=="DCMat4x4Norm" || name=="GrScaleFixed")
         Check(i+1<footer->count && body.limit+8==dir[i+1].start,"Expected a double after "+name);
+      if (name=="GrUpdateTextBGRow")
+        Check(i+1<footer->count && body.limit==dir[i+1].start,
+              "The background row ends before its strided scanline loop");
       expected.erase(entry);
     }
     bytes+=length;
