@@ -288,11 +288,12 @@ bool BlkGuestTransfer(CDrv *dv,uint8_t *dst,const uint8_t *src,int64_t blk,
 {
   error=0;
   if (cnt<=0) return true;
-  if (!DrvChkCpp(dv,false) || !BlkDevLockTarget(dv->bd))
+  auto *target=DrvChkCpp(dv,false)?BlkDevLockTarget(dv->bd):nullptr;
+  if (!target)
     return BlkGuestResult(dv,src,blk,cnt,CBlkResult::Rejected,error);
   // DskBlk.HC releases only a newly acquired drive. The controller
   // goes first, even if the caller already owned just that lock.
-  const bool unlock=DrvLockCpp(dv);
+  const bool unlock=DrvLockBoth(dv,target);
   auto result=BlkTransferHeld(dv,dst,src,blk,cnt,true);
   const bool okay=BlkGuestResult(dv,src,blk,cnt,result,error);
   if (unlock) DrvUnlockCpp(dv,false);

@@ -106,7 +106,7 @@ test-vmware-snd: $(BUILD)/Linux/TestVMwareSnd
 
 VMWARE_DOC_PROBES := LoadBootMaps AdamOrder DirectoryPathErrorProbe DocEmptyMacroProbe DocLoadStateProbe FileErrorStateProbe
 VMWARE_DOC_PROBES += ResidentFallback RamDiskLifetime RamDiskReset ImageMountErrors
-VMWARE_DOC_PROBES += DriveAliases ImageTransfers OpticalImageProbe
+VMWARE_DOC_PROBES += DriveAliases ImageTransfers ImageTransferTime OpticalImageProbe
 VMWARE_DOC_PROBES += Fat32RAM StreamOpenErrors StreamBuffer WholeFileFull RawSectorState RAMWriteRetry Fat32Time ACScanErrors ACScanTime
 VMWARE_DOC_PROBES += ACLargeScan ACQueueProbe MediaReadErrors DictionaryErrors PCIReportErrors FileReadCallers BootRead BootWrite KCfgNative KCfgSizes KCfgCasts KCfgLayouts DVDWindow ATAPoll
 VMWARE_DOC_PROBES += UtilityFiles DocTreeErrors GrLayoutProbe GrInitTablesProbe GrInitReentry GrInitMenus PrivateMapProbe HeapReuse HeaderLayout GlobalStorage

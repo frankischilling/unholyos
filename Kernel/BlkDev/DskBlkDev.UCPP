@@ -23,21 +23,20 @@ bool BlkDevShortImage(const CBlkDev &bd)
 
 CBlkDev *BlkDevLockTarget(CBlkDev *bd)
 {
-  // BlkDevImageChain validates every image in the forwarding chain.
-  bool checked=false;
-  for (size_t i=0;i<BLKDEVS_NUM && BlkDevChkCpp(bd,false);i++) {
-    if (!checked && (bd->type==BDT_ISO_FILE_READ || bd->type==BDT_ISO_FILE_WRITE)) {
-      if (!BlkDevImageChain(*bd) && !BlkDevShortImage(*bd)) return nullptr;
-      checked=true;
-    }
-    if (!bd->lock_fwding) return bd;
-    if (!BlkDevRegistered(bd->lock_fwding)) return nullptr;
-    if (bd->type!=BDT_ISO_FILE_READ && bd->type!=BDT_ISO_FILE_WRITE &&
+  if (!BlkDevChkCpp(bd,false)) return nullptr;
+  if (bd->type==BDT_ISO_FILE_READ || bd->type==BDT_ISO_FILE_WRITE) {
+    const auto *backing=BlkDevImageChain(*bd);
+    if (!backing) return BlkDevShortImage(*bd)?bd:nullptr;
+    bd=const_cast<CBlkDev *>(backing);
+  }
+  // An ATA or ATAPI unit may still forward to its channel partner.
+  for (size_t i=0;bd->lock_fwding;i++) {
+    if (i>=BLKDEVS_NUM-1 || !BlkDevRegistered(bd->lock_fwding) ||
         !BlkDevSameController(*bd,*bd->lock_fwding))
       return nullptr;
     bd=bd->lock_fwding;
   }
-  return nullptr;
+  return bd;
 }
 
 // A direct optical dependency holds a media-removal pin until the last
@@ -97,9 +96,8 @@ bool BlkDevLockOwner(CBlkDev *bd)
   }
 }
 
-bool BlkDevUnlockOwner(CBlkDev *bd,bool rst)
+bool BlkDevUnlockOwnerHeld(CBlkDev *bd,bool rst)
 {
-  CMemLock lock(disk_lock_flags);
   if (!(bd->locked_flags&1) || bd->owning_task!=CurrentTask())
     return false;
   if (rst) {
@@ -120,6 +118,12 @@ bool BlkDevUnlockOwner(CBlkDev *bd,bool rst)
   bd->owning_task=nullptr;
   bd->locked_flags&=~uint64_t(1);
   return true;
+}
+
+bool BlkDevUnlockOwner(CBlkDev *bd,bool rst)
+{
+  CMemLock lock(disk_lock_flags);
+  return BlkDevUnlockOwnerHeld(bd,rst);
 }
 
 extern "C" uint64_t BlkDevLockCpp(CBlkDev *bd)

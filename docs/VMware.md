@@ -125,6 +125,20 @@ all 311,040 bytes must read `Layout live 95FB2A3140610582` on both
 guests. The probe restores the font and both tables before testing
 overlapping zoom buffers.
 
+[ImageTransfers.HC](../Linux/Fixtures/ImageTransfers.HC) mounts a
+RedSea image inside another image on the RAM disk. A second task
+claims the controller during the first unlock and observes the three
+drives in turn. Both guests must print `Image transfers FFFFFFFFFFFF DONE`.
+The observer runs on the current CPU. During startup, an explicit CPU
+number would queue the job on the server that is still running the probe.
+
+[ImageTransferTime.HC](../Linux/Fixtures/ImageTransferTime.HC) uses
+fresh images for timing. It writes and reads two consecutive sectors
+256 times per sample and checks all 1,024 bytes after each read. The
+comparator reports the median of nine samples with caching off, then
+nine with just the outer cache enabled. The `Image clocks` samples
+include task switches. Run the guests one at a time for timing work.
+
 [GrInitMenus.HC](../Linux/Fixtures/GrInitMenus.HC) calls `GrInit3` and
 `GrInit4` a second time. It checks that the new definitions share their
 source links and string pointers with the old ones, then changes one

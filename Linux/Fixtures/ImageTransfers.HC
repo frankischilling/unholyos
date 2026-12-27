@@ -57,6 +57,68 @@ I64 ImageLocks(CDrv *inner,CDrv *outer,CDrv *base,U8 *buf,U8 *out)
   return bits;
 }
 
+class CImageWatch
+{
+  CTask *owner;
+  CDrv *inner,*outer,*base;
+  I64 phase,order,bits;
+};
+
+// DskDrv.HC releases the forwarded controller before the first drive.
+// Claim it on the same CPU, then watch the reader unwind the other locks.
+U0 ImageWatch(CImageWatch *w)
+{
+  CBlkDev *bd=w->base->bd;
+  I64 mask,last=-1;
+  if (w->phase) return;
+  w->phase=1;
+  while (w->phase==1) Yield;
+  while (w->phase==2) {
+    mask=(w->inner->owning_task==w->owner)+(w->outer->owning_task==w->owner)*2+
+         (w->base->owning_task==w->owner)*4;
+    if (mask!=last) {
+      w->order=w->order<<4+mask;
+      last=mask;
+      if (mask==7 && !bd->owning_task && BlkDevLock(w->inner->bd) &&
+          !DrvUnlock(w->inner) && bd->owning_task==Fs)
+        w->bits|=1;
+    }
+    Yield;
+  }
+  if (bd->owning_task==Fs && BlkDevUnlock(w->outer->bd)) w->bits|=2;
+}
+
+I64 ImageHandoff(CDrv *inner,CDrv *outer,CDrv *base,U8 *buf,U8 *out)
+{
+  CImageWatch w;
+  CTask *task;
+  I64 i,n,bits=0;
+  MemSet(&w,0,sizeof(CImageWatch));
+  w.owner=Fs;
+  w.inner=inner;
+  w.outer=outer;
+  w.base=base;
+  // StartOS can still be running on the CPU's server task. Use the
+  // direct current-CPU path so the server need not service SpawnQue.
+  task=Spawn(&ImageWatch,&w,"Image watch",-1,Fs);
+  if (!task) return 0;
+  for (i=0;!w.phase && i<500;i++) Sleep(1);
+  PUSHFD
+  CLI
+  w.phase=2;
+  n=Fs->swap_cnter;
+  if (BlkRead(inner,out,170,2) && Fs->swap_cnter==n+4 && !MemCmp(buf,out,1024))
+    bits|=4;
+  w.phase=3;
+  if (w.order==0x7310) bits|=8;
+  if (base->bd->owning_task==task && !inner->owning_task &&
+      !outer->owning_task && !base->owning_task) bits|=16;
+  POPFD
+  DeathWait(&task);
+  if (!base->bd->owning_task && !Bt(&base->bd->locked_flags,BDlf_LOCKED)) bits|=32;
+  return bits|w.bits;
+}
+
 Bool ImageTimePair(F64 earlier,F64 later)
 {
   if (earlier<=0 || later<=0) return FALSE;
@@ -66,7 +128,7 @@ Bool ImageTimePair(F64 earlier,F64 later)
   return !cnts.HPET_freq && earlier-later<=(SYS_TIMER0_PERIOD+2)/ToF64(SYS_TIMER_FREQ);
 }
 
-I64 ImageTransfers()
+I64 ImageTransfers(U8 *fp_measure=NULL)
 {
   CDrv *base,*outer,*inner;
   CBlkDev *bd,*a,*b,*created=NULL;
@@ -74,6 +136,7 @@ I64 ImageTransfers()
       *p,q=0,r=0,name[STR_LEN];
   I64 i,blk,n,pos,bits=0,original;
   U0 (*fetch)(CDrv *drive,U8 **buf,I64 *blk,I64 *cnt);
+  Bool (*measure)(CDrv *inner,CDrv *outer,U8 *buf,U8 *out);
   fetch=&RCache;
   base=Let2Drv('B',FALSE);
   if (!base) {
@@ -105,9 +168,14 @@ I64 ImageTransfers()
   if (BlkDevAdd(b,,TRUE,TRUE)!=1) goto cleanup;
   inner=Let2Drv(r);
   b->flags&=~BDF_READ_CACHE;
+  for (i=0;i<1024;i++) buf[i]=i*5+(i>>8)+37;
+  if (fp_measure) {
+    measure=fp_measure;
+    bits=(*measure)(inner,outer,buf,out);
+    goto cleanup;
+  }
   a->flags|=BDF_READ_CACHE;
   pos=Clus2Blk(outer,b->file_dsk->de.clus)+170;
-  for (i=0;i<1024;i++) buf[i]=i*5+(i>>8)+37;
 
   a->last_time=b->last_time=bd->last_time=0;
   if (BlkWrite(inner,buf,170,2)) bits|=1;
@@ -156,6 +224,7 @@ I64 ImageTransfers()
   if (!inner->owning_task && !outer->owning_task && !base->owning_task &&
       !bd->owning_task && !a->owning_task && !b->owning_task) bits|=16384;
   if (BlkRead(inner,out,170,2) && !MemCmp(buf,out,1024)) bits|=32768;
+  bits|=ImageHandoff(inner,outer,base,buf,out)<<42;
   bits|=ImageLocks(inner,outer,base,buf,out)<<24;
 cleanup:
   bd->flags=original;

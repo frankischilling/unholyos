@@ -551,6 +551,17 @@ test-boot-ram-hd: $(HDD_TEST_IMAGE) $(BOOT_TEST)
 
 test: test-boot-ram-dvd test-boot-ram-hd
 
+$(BUILD)/Linux/TestDiskForwarding: Linux/TestDiskForwarding.cpp $(BUILD)/Kernel/BlkDev/DskCFile.o \
+		$(BUILD)/Kernel/BlkDev/DskBlkDev.o Kernel/KernelB.UHPP $(KERNEL_A_HEADERS) Linux/MakeDistroTests.mk
+	mkdir -p $(@D)
+	$(HOSTCXX) $(HOSTCXXFLAGS) -no-pie -Wl,--gc-sections -o $@ $< $(filter %.o,$^)
+
+.PHONY: test-disk-forwarding
+test-disk-forwarding: $(BUILD)/Linux/TestDiskForwarding
+	$<
+
+test-disk-cache: test-disk-forwarding
+
 .PHONY: test-menu-diagnostic
 test-menu-diagnostic: $(TEST_ISO) $(BOOT_TEST)
 	$(BOOT_TEST) --menu-commands "$(QEMU)" $(TEST_ISO) $(BUILD)/menu-commands

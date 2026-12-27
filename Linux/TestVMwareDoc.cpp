@@ -25,6 +25,7 @@ Free(vm_adam_line);
   start+="\n"+Source("ImageMountErrors.HC");
   start+="\n"+Source("DriveAliases.HC");
   start+="\n"+Source("ImageTransfers.HC");
+  start+="\n"+Source("ImageTransferTime.HC");
   start+="\n"+Source("OpticalImageProbe.HC");
   start+="\n"+Source("Fat32RAM.HC");
   start+="\n"+Source("StreamOpenErrors.HC");
@@ -121,6 +122,7 @@ struct CSamples
 struct CTimings
 {
   uint64_t adam,tables,small,large,words,heap,compiler,numbers,lines,redsea,fat;
+  uint64_t uncached_image,cached_image;
 };
 
 static CTimings CheckResults(const fs::path &path,bool native)
@@ -136,7 +138,8 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Resident spellings ","FF DONE"},
       {"RAM disk lifetime ","F DONE"},{"RAM disk resets ","FFFF FFFF DONE"},
       {"Image mount errors ","FFF DONE"},
-      {"Drive aliases ","3FFF DONE"},{"Image transfers ","3FFFFFFFFFF DONE"},
+      {"Drive aliases ","3FFF DONE"},{"Image transfers ","FFFFFFFFFFFF DONE"},
+      {"Image timing ","1 DONE"},
       {"Optical image ","3FFFFF DONE"},
       {"FAT32 RAM ","FFFF FFFF DONE"},{"Open failures ","1FFF 1FFF 3F 3F DONE"},
       {"Stream buffer ","FFFFFFFF FFFFFFFF DONE"},
@@ -175,6 +178,7 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"Supplemental memory ","FF F DONE"},{"Paintings ","FF DONE"},
       {"Legacy archives ","7FF DONE"}};
   CSamples tables,small,large,words,heap,compiler,numbers,lines,redsea,fat;
+  CSamples uncached_image,cached_image;
   unsigned cached=0,uncached=0,bad_volume=0,bad_extent=0,short_images=0;
   size_t next=0;
   const std::string_view startup=native ? "UnholyOS: MakeAdam ticks 0x" :
@@ -203,6 +207,8 @@ static CTimings CheckResults(const fs::path &path,bool native)
     large.Read(line,"RAM clocks 65536 ");
     redsea.Read(line,"Open clocks RedSea ");
     fat.Read(line,"Open clocks FAT32 ");
+    uncached_image.Read(line,"Image clocks 0 ");
+    cached_image.Read(line,"Image clocks 1 ");
     words.Read(line,"AC clocks ");
     heap.Read(line,"Heap clocks ");
     compiler.Read(line,"Compiler clocks ");
@@ -233,7 +239,8 @@ static CTimings CheckResults(const fs::path &path,bool native)
   Check(cached==4 && uncached==4,"Incomplete supplemental memory timings");
   Check(adam,"Missing MakeAdam timing");
   return {adam,tables.Median(),small.Median(),large.Median(),words.Median(),heap.Median(),
-          compiler.Median(),numbers.Median(),lines.Median(),redsea.Median(),fat.Median()};
+          compiler.Median(),numbers.Median(),lines.Median(),redsea.Median(),fat.Median(),
+          uncached_image.Median(),cached_image.Median()};
 }
 
 int main(int argc,char **argv)
@@ -251,6 +258,10 @@ try {
     std::cout<<"16 FAT32 RAM cycles, 64 KiB median ticks, TempleOS "<<reference.large<<", UnholyOS "<<native.large<<'\n';
     std::cout<<"32 RedSea replacements and reopens, median ticks, TempleOS "<<reference.redsea<<", UnholyOS "<<native.redsea<<'\n';
     std::cout<<"32 FAT32 replacements and reopens, median ticks, TempleOS "<<reference.fat<<", UnholyOS "<<native.fat<<'\n';
+    std::cout<<"256 nested image pairs, cache off, median ticks, TempleOS "
+             <<reference.uncached_image<<", UnholyOS "<<native.uncached_image<<'\n';
+    std::cout<<"256 nested image pairs, outer cache on, median ticks, TempleOS "
+             <<reference.cached_image<<", UnholyOS "<<native.cached_image<<'\n';
     std::cout<<"65,536 AutoComplete words median ticks, TempleOS "<<reference.words<<", UnholyOS "<<native.words<<'\n';
     std::cout<<"100,000 heap pairs median ticks, TempleOS "<<reference.heap<<", UnholyOS "<<native.heap<<'\n';
     std::cout<<"96 HolyC functions median ticks, TempleOS "<<reference.compiler<<", UnholyOS "<<native.compiler<<'\n';
