@@ -8328,6 +8328,10 @@ sequence. A hit in the outer image's read cache advances the inner
 stream position. It leaves the outer stream position and the outer
 device's `last_time` alone. After a write the timestamps and cache
 entries change in order from the physical device to the inner image.
+`ImageTransfers.HC` checks that all three times are positive and that
+HPET values follow this order. Without HPET the PIT can reload before
+IRQ0 updates `cnts.timer` in either system. The check then allows one
+reload and the latch correction in `Kernel/KMisc.HC::SysTimerRead`.
 
 `BlkDevImageChain` checks all the extents and collects initialization
 flags in one walk. The device count bounds the walk even for a cycle.

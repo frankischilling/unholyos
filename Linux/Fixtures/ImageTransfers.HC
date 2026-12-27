@@ -57,6 +57,15 @@ I64 ImageLocks(CDrv *inner,CDrv *outer,CDrv *base,U8 *buf,U8 *out)
   return bits;
 }
 
+Bool ImageTimePair(F64 earlier,F64 later)
+{
+  if (earlier<=0 || later<=0) return FALSE;
+  if (earlier<=later) return TRUE;
+  // SysTimerRead can latch a reloaded PIT before the pending IRQ
+  // advances cnts.timer. Allow one period and the -1 latch correction.
+  return !cnts.HPET_freq && earlier-later<=(SYS_TIMER0_PERIOD+2)/ToF64(SYS_TIMER_FREQ);
+}
+
 I64 ImageTransfers()
 {
   CDrv *base,*outer,*inner;
@@ -102,8 +111,8 @@ I64 ImageTransfers()
 
   a->last_time=b->last_time=bd->last_time=0;
   if (BlkWrite(inner,buf,170,2)) bits|=1;
-  if (bd->last_time && a->last_time && b->last_time &&
-      bd->last_time<=a->last_time<=b->last_time) bits|=2;
+  if (ImageTimePair(bd->last_time,a->last_time) &&
+      ImageTimePair(a->last_time,b->last_time)) bits|=2;
   if (a->file_dsk->fblk_num==pos+2 && b->file_dsk->fblk_num==172) bits|=4;
   MemSet(out,0,1024);
   p=out;blk=pos;n=2;
@@ -130,8 +139,8 @@ I64 ImageTransfers()
   b->flags|=BDF_READ_CACHE;
   MemSet(out,0,1024);
   if (BlkRead(inner,out,170,2) && !MemCmp(buf,out,1024)) bits|=128;
-  if (bd->last_time && a->last_time && b->last_time &&
-      bd->last_time<=a->last_time<=b->last_time) bits|=256;
+  if (ImageTimePair(bd->last_time,a->last_time) &&
+      ImageTimePair(a->last_time,b->last_time)) bits|=256;
   if (a->file_dsk->fblk_num==pos+2 && b->file_dsk->fblk_num==172) bits|=512;
 
   a->file_dsk->fblk_num=b->file_dsk->fblk_num=3;
