@@ -71,6 +71,14 @@ changes one boot value at a time and restores all three. A match takes
 one sector read and each mismatch takes two. The test checks both the
 return value and the change in `blkdev.read_cnt`, in 512-byte blocks.
 
+The same test runs [BootRead.HC](../Linux/Fixtures/BootRead.HC).
+`BootDVDProbe` allocates a 2,048-byte buffer before printing the port.
+In `DskATAId.HC`, a match returns before `Free(img)`. The caller's heap
+therefore grows by `MSize2(img)` on every match. A failed probe releases
+the buffer. In five pairs of probes on VMware Workstation, both guests
+retained 2,536 bytes per match and zero per failure. The test measures
+the allocation on the guest so it also covers a change in heap layout.
+
 ### IDE polling and task exit
 
 In Terry A. Davis's `Kernel/BlkDev/DskATA.HC`, `ATAWaitNotBUSY` and

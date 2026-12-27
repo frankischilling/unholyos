@@ -12,7 +12,10 @@ extern "C" void PrintCpp(const char *fmt,int64_t argc,const uint64_t *argv);
 static void BootInsCheckProject(const char *path)
 {
   size_t size=0;
-  auto *src=FileReadCpp(path,&size,nullptr);
+  uint64_t error;
+  auto *src=FileReadCheckedCpp(path,&size,nullptr,error);
+  if (error)
+    RaiseHolyC(error);
   const bool present=src && size;
   Free(src);
   if (!present) {
@@ -24,8 +27,6 @@ static void BootInsCheckProject(const char *path)
 
 extern "C" void MakeAll()
 {
-  BootInsCheckProject("/Compiler/Compiler.PRJ.Z");
-  BootInsCheckProject("/Kernel/Kernel.PRJ.Z");
   if (CmpCpp("/Compiler/Compiler","Compiler",nullptr,':') ||
       CmpCpp("/Kernel/Kernel","Kernel",nullptr,':'))
     RaiseHolyC(0);
@@ -36,6 +37,10 @@ CDrv &BootInsBuild(uint8_t drv_let)
   if (!BootInsDrv(drv_let))
     RaiseHolyC(0);
   auto &dv=*CurrentTask()->cur_dv;
+  // Cmp accepts an absent project and writes an empty module. Keep that
+  // behavior in MakeAll, but never install an empty kernel over a boot disk.
+  BootInsCheckProject("/Compiler/Compiler.PRJ.Z");
+  BootInsCheckProject("/Kernel/Kernel.PRJ.Z");
   MakeAll();
   return dv;
 }

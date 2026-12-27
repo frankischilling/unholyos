@@ -231,7 +231,10 @@ extern "C" void BootMHDOldWriteCpp(uint8_t src_drv,uint8_t dst_drv)
   auto *bd=Let2BlkDevCpp(dst_drv,true);
   if (!DrvCpp(src_drv)) return;
   size_t size;
-  auto *old=FileReadCpp(BOOT_DIR_OLDMBR_BIN_C,&size,nullptr);
+  uint64_t error;
+  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
+  auto *old=FileReadAtCpp(BOOT_DIR_OLDMBR_BIN_C,&size,nullptr,error,caller);
+  if (error) RaiseHolyC(error);
   if (!old) return;
   bool okay=size==BLK_SIZE && BootMHDWrite(*bd,*reinterpret_cast<const CMasterBoot *>(old));
   Free(old);

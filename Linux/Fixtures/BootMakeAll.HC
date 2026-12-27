@@ -4,7 +4,10 @@ Bool BootImageIs(U8 *name,U8 marker)
 {
   I64 size;
   U8 *data=FileRead(name,&size);
+  CBinFile *bfh=data;
   Bool ok=data && size>sizeof(CBinFile) && data[sizeof(CBinFile)]==marker;
+  if (ok && !marker)
+    ok=size==48 && bfh->patch_table_offset==sizeof(CBinFile) && bfh->file_size==size;
   Free(data);
   return ok;
 }
@@ -19,11 +22,16 @@ U0 BootMakeAll()
     DirMk("Compiler");
     DirMk("Kernel");
     for (n=1;n<=2;n++) {
-      FileWrite("Compiler/Compiler.PRJ.Z",c,StrLen(c));
-      FileWrite("Kernel/Kernel.PRJ.Z",k,StrLen(k));
       fn=HashFind("MakeAll",Fs->hash_table,HTT_FUN,n);
       if (fn) {
         build=HashVal(fn);
+        if (n==2) Del("Kernel/Kernel.PRJ.Z",,,FALSE);
+        (*build)();
+        if (BootImageIs("Compiler/Compiler.BIN.Z",(n-1)*0x63) &&
+            BootImageIs("Kernel/Kernel.BIN.Z",0))
+          mask|=4<<(n-1);
+        FileWrite("Compiler/Compiler.PRJ.Z",c,StrLen(c));
+        FileWrite("Kernel/Kernel.PRJ.Z",k,StrLen(k));
         (*build)();
         if (BootImageIs("Compiler/Compiler.BIN.Z",0x63+(n-1)*8) &&
             BootImageIs("Kernel/Kernel.BIN.Z",0x6B-(n-1)*8))

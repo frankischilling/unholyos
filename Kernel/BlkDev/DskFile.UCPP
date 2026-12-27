@@ -451,7 +451,7 @@ static uint8_t *FileReadDisk(const char *filename,const char *path,
     for (auto *name:names) {
       if (!name) continue;
       bool bad_drive=false;
-      auto *dirc=DirContextNewChecked(name,false,false,false,&bad_drive,&error);
+      auto *dirc=DirContextNewChecked(name,false,false,false,&bad_drive,&error,caller);
       if (bad_drive) error=0x767244; // Drv
       if (error) return nullptr;
       if (!dirc) continue;

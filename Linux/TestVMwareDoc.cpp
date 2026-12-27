@@ -41,6 +41,8 @@ Free(vm_adam_line);
   start+="\n"+ReferenceStorageSource("dictionary-errors");
   start+="\n"+Source("PCIReportErrors.HC");
   start+="\n"+Source("FileReadCallers.HC");
+  start+="\n#include \"::/Adam/Opt/Boot/MakeBoot\"\nCd(\"T:/\");;\n";
+  start+="\n"+Source("BootRead.HC");
   start+="\n"+ReferenceStorageSource("kernel-choices");
   start+="\n"+Source("KCfgSizes.HC");
   start+="\n"+Source("KCfgCasts.HC");
@@ -138,7 +140,8 @@ static CTimings CheckResults(const fs::path &path,bool native)
       {"AC large 1 ","65537 EEB10E464D4F8F5C DONE"},
       {"AC queue ","3F DONE"},{"Media read errors ","FFFF DONE"},
       {"Dictionary errors ","7 DONE"},{"PCI reports ","3FF DONE"},
-      {"Read callers ","FFFF DONE"},{"Kernel choices ","FFFF DONE"},
+      {"Read callers ","FFFF DONE"},{"Boot readers ","7F 7F 3 3 DONE"},
+      {"Kernel choices ","FFFF DONE"},
       {"Boot calculations ","FFF DONE"},{"Boot casts ","FFFF DONE"},
       {"DVD window ","FFFFF DONE"},{"ATA polling ","FFF DONE"},
       {"Utility files ","3FFFFFFFF 1FFF DONE"},{"Tree file errors ","FFFFFFFF DONE"},

@@ -288,7 +288,10 @@ It releases the lock before writing the sector. The trailer stays in memory.
 addresses and label order. The partition test reads the patched count and
 block address through those labels and compares them with the installed
 sector. `Linux/Fixtures/BootMakeAll.HC` calls both entries on a RAM disk
-and checks a different pair of output bytes after each build.
+and checks a different pair of output bytes after each build. It also
+checks the 48-byte output files, patch offsets and terminators when
+both projects are missing and when only the kernel project is absent.
+The [disk installers](HDBoot.md) check the inputs before calling `MakeAll`.
 
 The distribution also carries Terry A. Davis's unchanged `BootDVDIns.HC`,
 `BootDVD.HC`, and `DskISORedSea.HC` from the pinned reference at their
@@ -5409,7 +5412,11 @@ them by their long slots. Other FAT readers may treat them as duplicates.
 `DskDirB.UCPP` resolves the parent before calling `RedSeaCd` or
 `FAT32Cd`. As in `FileSysRedSea.HC` and `FileSysFAT.HC`, these calls
 look up one directory in the current drive. Only the caller changes
-the path. The native ISO9660 path still uses `FsIsDir`.
+the path. On failure the filesystem routines pass the names of
+`Cd` and `DirContextNew` to `PrintErr`. A direct HolyC call supplies
+its own stack instead. The optional `FileSysISO.HC::ISO1Cd` path
+prints the name separately, before the error. The reference kernel's
+`MakeBlkDev.HC` omits this filesystem.
 
 Terry A. Davis's `Kernel/BlkDev/FileSysFAT.HC::DirLongNameFill` takes
 the low byte of 13 code units from slot one and 12 from slot two. A zero
@@ -13023,6 +13030,26 @@ at the HolyC adapter's frame. The same code handles compiler diagnostics.
 four names, color commands, paths and newlines on fourteen reads through
 the file, document, compiler and graphics routines. Internal reads with
 no caller information still show dots for unknown callers.
+
+[BootRead.HC](../Linux/Fixtures/BootRead.HC) checks direct directory
+calls and reads through `BootRAM` and `BootMHDOldWrite` on temporary
+RedSea and FAT32 drives. For a missing subdirectory `FileRead` tries
+both spellings locally, then both again for the parent search. Each
+attempt prints the filesystem lookup, `Cd`, `DirContextNew` and
+`FileRead`, in that order. The fifth message gives the whole filename.
+Run this test before `Sup1CodeScraps/Rezip.HC`. That program defines
+its own `FileRead` with a single directory lookup. Both VMware guests
+reported one lookup on each filesystem when I reversed that order.
+
+`Adam/Opt/Boot/BootRAM.HC` returns on a missing file. The reader has
+already printed the error. Both the native RAM boot and master boot
+restore paths preserve read exceptions before touching the destination.
+The test uses a RAM disk with an empty `0000Boot` directory for the
+restore request. It also checks `Drv` and `Compress` from `BootRAM`.
+
+The plain `RedSeaCd`, `FAT32Cd` and `ISO1Cd` links open the routines
+that look up the directory and report errors. Each `Cpp` link opens the
+adapter that supplies the caller for a direct HolyC invocation.
 
 `BlkDevInit` prints both image mount errors in
 `Kernel/BlkDev/DskBlkDev.HC`. The native mount path defers the message

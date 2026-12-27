@@ -773,6 +773,10 @@ inline bool WritableFS(const CDrv &dv)
           (dv.fs_type==FSt_FAT32 && dv.bd->type==BDT_ATA));
 }
 inline bool FsMkDir(CDrv &dv,const char *path,int64_t entry_cnt=0);
+void CdError(const CDiagnosticCaller &caller,const char *msg,const char *name=nullptr);
+bool RedSeaCd(const char *name,int64_t cur_dir_clus,const CDiagnosticCaller &caller);
+bool FAT32Cd(const char *name,int64_t cur_dir_clus,const CDiagnosticCaller &caller);
+bool ISO1Cd(const char *name,int64_t cur_dir_clus,const CDiagnosticCaller &caller);
 extern "C" bool FAT32CdCpp(const char *name,int64_t cur_dir_clus);
 extern "C" bool ISO1CdCpp(const char *name,int64_t cur_dir_clus);
 extern "C" bool RedSeaCdCpp(const char *name,int64_t cur_dir_clus);
@@ -839,7 +843,8 @@ extern "C" CDirContext *DirContextNewGuestCpp(const char *name,uint8_t make_mask
 void DirContextRemap();
 CDirContext *DirContextNewChecked(const char *name, uint8_t make_mask,
                                   uint8_t make_dirs, uint8_t no_mask,
-                                  bool *bad_drive,uint64_t *error=nullptr);
+                                  bool *bad_drive,uint64_t *error=nullptr,
+                                  const CDiagnosticCaller *caller=nullptr);
 extern "C" uint64_t CFileNameToCpp(char *dst,const char *src);
 bool IsDotExt(const char *name, char ext);
 bool CopySingleChecked(const char *f1,const char *f2,bool dvd_align,uint64_t &error);
@@ -870,7 +875,8 @@ char *FilesFindName(const char *directory,const char *name,bool recurse,uint64_t
 extern "C" CDirEntry *FilesFindGuestCpp(const char *mask,uint64_t flags);
 CDirEntry *FilesFindChecked(const char *mask,uint64_t flags,bool *bad_drive);
 char *DirCurChecked(const CTask *task,void *mem_task,uint64_t *error);
-uint64_t CdChecked(const char *name,uint8_t make_dirs,bool *bad_drive,uint64_t *error=nullptr);
+uint64_t CdChecked(const char *name,uint8_t make_dirs,bool *bad_drive,uint64_t *error=nullptr,
+                   const CDiagnosticCaller *caller=nullptr);
 extern "C" uint64_t IsDirGuestCpp(const char *name);
 uint64_t IsDirChecked(const char *name,bool *bad_drive,uint64_t *error=nullptr);
 uint64_t DirMkChecked(const char *filename,int64_t entry_cnt,uint64_t *error);

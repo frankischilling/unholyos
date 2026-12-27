@@ -1,5 +1,6 @@
 #pragma once
 
+constexpr std::string_view boot_read_exceptions[]{"Drv","Compress"};
 constexpr CTextProbe ata_report_probes[]{
     {"ata-report", "/ATAReportProbe.HC", "", "ATA report ",
      "ATA report ", "ATA report FF FF 03 0F DONE\n", {}, true},
@@ -14,7 +15,9 @@ constexpr CTextProbe ata_report_probes[]{
     {"ata-track", "/ATAPITrackProbe.HC", "", "ATA track ",
      "DONE", "ATA track 3F F DONE\n", {}, true},
     {"boot-dvd-probe", "/BootDVDProbe.HC", "", "DVD identity ",
-     "DONE", "DVD identity 1F DONE\n", {}, true}};
+     "DONE", "DVD identity 1F DONE\n", {}, true},
+    {"boot-read", "/BootRead.HC", "", "Boot readers ",
+     "DONE", "Boot readers 7F 7F 3 3 DONE\n", boot_read_exceptions, true}};
 
 static int TestATAReport(int argc, char **argv, bool reference)
 {

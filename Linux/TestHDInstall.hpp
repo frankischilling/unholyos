@@ -87,7 +87,7 @@ static int TestHDInstall(const char *qemu,const fs::path &iso,
           step("hdcopy;","PBR COPY 1 DONE");
         } else {
           step("hdram;","PBR RAM 1 DONE");
-          step(R"(ExeFile2("::/BootMakeAll.HC");)","Boot builds 3 DONE");
+          step(R"(ExeFile2("::/BootMakeAll.HC");)","Boot builds F DONE");
         }
         const auto before=HDDiskSector(disk,hd_first);
         auto missing_project=[&](const std::string &path) {

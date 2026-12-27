@@ -8,13 +8,13 @@
 
 extern "C" bool BootDVDProbe(CBlkDev &bd)
 {
+  auto *img=CAllocOrThrowCpp(DVD_BLK_SIZE);
   const uint64_t ports[]={bd.base0,bd.base1,bd.unit};
   PrintCpp("Port: %04X,%04X Unit: %02X  ",3,ports);
   if (ATAProbe(bd)==BDT_ATAPI) {
     PutS(" ATAPI");
     if (ATAPIStartStop(bd,true)) {
       PutS(" Started");
-      uint8_t sector[DVD_BLK_SIZE];
       // BootRAM replaces the live header but retains the original DVD identity.
       const bool ram=uint16_t(SYS_BOOT_SRC)==BOOT_SRC_RAM;
       unsigned shift=(ram?SYS_RAM_BOOT.dvd_src:SYS_BOOT_SRC)>>16;
@@ -22,12 +22,13 @@ extern "C" bool BootDVDProbe(CBlkDev &bd)
       if (shift<DVD_BLK_SIZE/BLK_SIZE)
         for (unsigned retry=0;retry<2;retry++) {
           auto timeout=F64AddBits(tSCpp(),__builtin_bit_cast(uint64_t,7.0));
-          if (ATAPIReadBlks2Cpp(bd,timeout,sector,blk,1,false)) {
-            auto *stamp=sector+shift*BLK_SIZE+offsetof(CKernel,compile_time);
+          if (ATAPIReadBlks2Cpp(bd,timeout,img,blk,1,false)) {
+            auto *stamp=img+shift*BLK_SIZE+offsetof(CKernel,compile_time);
             uint64_t compile_time,expected;
             __builtin_memcpy(&compile_time,stamp,sizeof(compile_time));
             __builtin_memcpy(&expected,SYS_COMPILE_TIME,sizeof(expected));
             if (compile_time==(ram?SYS_RAM_BOOT.dvd_compile_time:expected)) {
+              // DskATAId.HC returns here, leaving img on the caller's heap.
               PutS(" Found\n");
               return true;
             }
@@ -38,6 +39,7 @@ extern "C" bool BootDVDProbe(CBlkDev &bd)
     }
   }
   PutS(" Nope\n");
+  Free(img);
   return false;
 }
 

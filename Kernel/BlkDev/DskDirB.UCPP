@@ -33,7 +33,21 @@ static uint64_t ProtectedMkDir(CDrv &dv,const char *name,int64_t entry_cnt)
   return FAT32ProtectedAlloc(dv,0,(entries+2+per-1)/per,false);
 }
 
-uint64_t CdChecked(const char *name,uint8_t make_dirs,bool *bad_drive,uint64_t *error)
+extern "C" void RedSeaCdHC(),FAT32CdHC(),ISO1CdHC();
+
+// Build the HolyC caller list only when a component lookup fails.
+[[gnu::cold]] void CdError(const CDiagnosticCaller &caller,const char *msg,const char *name)
+{
+  uintptr_t frames[4][2];
+  const auto *frame=caller.Frames(frames);
+  if (msg)
+    PrintErrCpp(msg,0,nullptr,frame);
+  else
+    FileNotFoundError(name,frame);
+}
+
+uint64_t CdChecked(const char *name,uint8_t make_dirs,bool *bad_drive,uint64_t *error,
+                   const CDiagnosticCaller *caller)
 {
   if (!name)
     name = "~";
@@ -135,11 +149,11 @@ uint64_t CdChecked(const char *name,uint8_t make_dirs,bool *bad_drive,uint64_t *
           FileNotFoundError(part);
           exists=false;
         } else if (dv->fs_type==FSt_REDSEA)
-          exists=RedSeaCdCpp(part,cur_dir_clus);
+          exists=RedSeaCd(part,cur_dir_clus,{RedSeaCdHC,caller});
         else if (dv->fs_type==FSt_ISO9660)
-          exists=ISO1CdCpp(part,cur_dir_clus);
+          exists=ISO1Cd(part,cur_dir_clus,{ISO1CdHC,caller});
         else
-          exists=FAT32CdCpp(part,cur_dir_clus);
+          exists=FAT32Cd(part,cur_dir_clus,{FAT32CdHC,caller});
       } else {
         exists=dv && FsIsDir(*dv,dir);
         if (!exists) FileNotFoundError(part);
@@ -200,7 +214,8 @@ extern "C" uint64_t CdGuestCpp(const char *name,uint8_t make_dirs)
 {
   bool bad_drive=false;
   uint64_t error=0;
-  auto res=CdChecked(name,make_dirs,&bad_drive,&error);
+  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
+  auto res=CdChecked(name,make_dirs,&bad_drive,&error,&caller);
   if (error)
     RaiseHolyC(error);
   if (bad_drive)

@@ -287,7 +287,7 @@ static void VerifyDocLinks(const CFiles &dvd)
            "DocBinPtrRst","DocBinsValidate","DocDataFmt","DocDataScan","DocFileEd",
            "DocHighlight","DocInsDoc","DocLoad","DocPutS","DocRead","DocRemSoftNewLines",
            "DocRst","DocSave","DocTop","DocBottom","DocType","DocUnlock","DrvsRelease",
-           "EdLineDown","EdLineUp",
+           "EdLineDown","EdLineUp","FAT32Cd","ISO1Cd","RedSeaCd",
            "EdLite","EdSprite","FATNameTo","FifoI64Del","FifoU8Del","FileNameChk","FunSegCacheAdd",
            "FileExtDot","FirstDayOfMon","FirstDayOfYear","FunSegCacheFind","FunSegFind",
            "HashDefineLstAdd","HashDel","HashEntrySize2","HashFunSegFind",

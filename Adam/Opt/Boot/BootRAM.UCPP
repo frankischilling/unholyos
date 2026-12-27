@@ -7,8 +7,6 @@ extern const uint8_t SYS_RAM_REBOOT[],SYS_RAM_REBOOT_END[];
 int64_t HiCallCpp(const void *machine_code);
 uint8_t *HiMemCpyCpp(void *dst,const void *src,size_t cnt);
 void MPHaltHC();
-void PrintErrCpp(const char *fmt,int64_t argc,const uint64_t *argv,
-                 const uintptr_t *frame);
 }
 
 struct CBootRAMCode
@@ -115,12 +113,12 @@ extern "C" void BootRAMCpp(const char *filename)
 
   size_t size;
   uint8_t *hi_image;
+  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
   do {
-    if (!(hi_image=FileReadCpp(filename,&size,nullptr))) {
-      const uint64_t arg=uintptr_t(filename);
-      PrintErrCpp("File not found: \"%s\".\n",1,&arg,nullptr);
-      return;
-    }
+    uint64_t error;
+    hi_image=FileReadAtCpp(filename,&size,nullptr,error,caller);
+    if (error) RaiseHolyC(error);
+    if (!hi_image) return;
   } while (uintptr_t(hi_image)<high_start);
 
   if (size<sizeof(CKernel) || size>BOOT_RAM_FILE_LIMIT-BOOT_RAM_BASE) {
@@ -137,7 +135,7 @@ extern "C" void BootRAMCpp(const char *filename)
   do {
     if (!(sys_ram_reboot=MAlloc(code.size,CurrentTask()->code_heap))) {
       Free(hi_image);
-      return;
+      RaiseHolyC(0x6D654D74754F); // OutMem
     }
   } while (uintptr_t(sys_ram_reboot)<high_start);
 
