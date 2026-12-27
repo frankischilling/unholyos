@@ -3867,7 +3867,7 @@ Separate registers hold the input and translated bytes so each index
 can advance independently of the previous table read.
 [Scanline tests](VGAScanlines.md) cover aliases and custom tables. The final
 map mask selects plane 3. On the hardware aperture, the assembly packs
-adjacent changed words into runs of up to 512 bytes for `REP MOVSB`.
+adjacent changed words into runs of up to 512 bytes for `REP MOVSQ`.
 `GrUpdateVGAFlushPlane` copies every word on a forced flush, including
 cache hits. A byte table that can observe writes to the cache or aperture
 uses the original word order through `GrUpdateLine64` and

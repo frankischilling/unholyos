@@ -18,10 +18,11 @@ The window manager normally writes to the VGA aperture with separate
 source and image buffers. A virtual display can trap each individual
 store. `GrUpdateVGAWords` follows the changed words for one map mask
 backwards, filling a 512-byte stack buffer from the end. Each gap or
-full buffer starts a new run. A forward `REP MOVSB` writes just the
-adjacent bytes, leaving clean words untouched. On a forced redraw,
+full buffer starts a new run. Both paths use `REP MOVSQ` with a count
+in 64-bit words, matching the store width in `GrAsm.HC`. A changed
+run ends before the first clean word. On a forced redraw,
 `GrUpdateVGAFlushPlane` walks each plane forwards, saves the raw words
-in the image cache and sends the translated bytes to VGA.
+in the image cache and sends the translated words to VGA.
 
 `Adam/Gr/GrScrn.HC::GrUpdateVGAGraphics` visits one word at a time.
 The rewrite keeps that order for other screen sizes, redirected video,
@@ -88,6 +89,25 @@ The difference between the revised and reference medians was smaller
 than the variation between samples. This workload suspends the window
 manager and forces every plane through the VGA aperture. It cannot
 measure interactive frame rate.
+
+### Transfer width
+
+I repeated the test with the staged VGA writes, first using byte
+transfers, then 64-bit transfers. Each guest ran three batches on each
+of six fresh boots. I used all six boot orders for the stock DVD and
+the two GCC builds. Each batch started with five forced updates. For
+the next 100 updates, I flipped bit 2 of word 802 in plane 0, 812 in
+plane 1, 822 in plane 2 and 832 in plane 3 before each update.
+
+| Guest | Five forced updates (ms) | 100 partial updates (ms) |
+| --- | ---: | ---: |
+| TempleOS 5.03 | 1,028.69 | 11.59 |
+| UnholyOS with `REP MOVSB` | 36.53 | 12.66 |
+| UnholyOS with `REP MOVSQ` | 32.15 | 11.56 |
+
+These are guest-time medians for the same VMware settings. The sample
+ranges overlap for both transfer widths. The plane, cache and mask
+checks passed on every boot.
 
 ## VGA text
 

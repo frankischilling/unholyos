@@ -144,7 +144,7 @@ GrUpdateLine64FlushCache:
 %define VGA_RUN_BYTES 512
 
 ; The list is one-based and runs backwards. Stage adjacent words in
-; address order so a single REP MOVSB can write them to the VGA aperture.
+; address order. GrAsm.HC writes one U64 per 64 pixels to the aperture.
 ; GrUpdateVGAPlanes only uses this entry for disjoint RAM and VGA.
 GrUpdateVGAWords:
 	PUSH	RBX
@@ -171,7 +171,8 @@ GrUpdateVGAWords:
 	LEA	RDI,[R10+RCX*8]
 	LEA	RCX,[RSP+VGA_RUN_BYTES]
 	SUB	RCX,RSI
-	REP MOVSB
+	SHR	ECX,3
+	REP MOVSQ
 	MOV	ECX,EAX
 	TEST	ECX,ECX
 	JNZ	.next
@@ -206,7 +207,8 @@ GrUpdateVGAFlushPlane:
 	ADD	R10,RCX
 	ADD	RDX,RCX
 	MOV	RSI,RSP
-	REP MOVSB
+	SHR	ECX,3
+	REP MOVSQ
 	TEST	R11,R11
 	JNZ	.next
 	ADD	RSP,VGA_RUN_BYTES
