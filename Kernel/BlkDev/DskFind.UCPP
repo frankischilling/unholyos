@@ -124,14 +124,16 @@ extern "C" CDirEntry *FilesFindGuestCpp(const char *mask,uint64_t flags)
   return res;
 }
 
-static bool FileFind2(const char *path, CDirEntry *res, uint64_t flags,
-                      bool parents,uint64_t &error)
+extern "C" void RedSeaFileFindHC(),FAT32FileFindHC();
+
+static bool FileFind2(const char *path,CDirEntry *res,uint64_t flags,
+                      bool parents,uint64_t &error,const CDiagnosticCaller *caller)
 {
   if (!path)
     return false;
   const bool old_silent=SilentCpp(true);
   bool bad_drive=false;
-  auto *dirc=DirContextNewChecked(path,false,false,false,&bad_drive,&error);
+  auto *dirc=DirContextNewChecked(path,false,false,false,&bad_drive,&error,caller);
   if (bad_drive)
     error=0x767244; // Drv
   if (error)
@@ -149,7 +151,8 @@ static bool FileFind2(const char *path, CDirEntry *res, uint64_t flags,
     if (!Name2DirClus(*dirc->dv, task.cur_dir, StrLen(task.cur_dir), clus))
       break;
     if (dirc->dv->fs_type!=FSt_ISO9660 && !FileNameChk(dirc->mask))
-      FileNameError(dirc->mask);
+      FileNameError(dirc->mask,
+          {dirc->dv->fs_type==FSt_FAT32?FAT32FileFindHC:RedSeaFileFindHC,caller});
     else if (FsFileFind(*dirc->dv, clus, dirc->mask, de, flags)) {
       found = true;
       if (res) {
@@ -171,7 +174,8 @@ static bool FileFind2(const char *path, CDirEntry *res, uint64_t flags,
   return found;
 }
 
-bool FileFindChecked(const char *name,CDirEntry *entry,uint64_t flags,uint64_t &error)
+bool FileFindChecked(const char *name,CDirEntry *entry,uint64_t flags,uint64_t &error,
+                     const CDiagnosticCaller *caller)
 {
   error=0;
   if (flags & ~FUG_FILE_FIND) {
@@ -188,11 +192,11 @@ bool FileFindChecked(const char *name,CDirEntry *entry,uint64_t flags,uint64_t &
                                      : nullptr;
   CDirEntry de{};
   auto *res = entry ? &de : nullptr;
-  bool found=FileFind2(filename,res,flags,false,error) ||
-             (!error && FileFind2(alt,res,flags,false,error));
+  bool found=FileFind2(filename,res,flags,false,error,caller) ||
+             (!error && FileFind2(alt,res,flags,false,error,caller));
   if (!found && !error && (flags & FUF_SCAN_PARENTS))
-    found=FileFind2(filename,res,flags,true,error) ||
-          (!error && FileFind2(alt,res,flags,true,error));
+    found=FileFind2(filename,res,flags,true,error,caller) ||
+          (!error && FileFind2(alt,res,flags,true,error,caller));
   if (entry && !error)
     *entry = de;
   Free(filename);
@@ -204,7 +208,8 @@ extern "C" uint64_t FileFindCpp(const char *name, CDirEntry *entry,
                                 uint64_t flags)
 {
   uint64_t error;
-  const bool found=FileFindChecked(name,entry,flags,error);
+  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
+  const bool found=FileFindChecked(name,entry,flags,error,&caller);
   if (error)
     RaiseHolyC(error);
   return found;

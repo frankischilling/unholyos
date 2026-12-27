@@ -13051,6 +13051,22 @@ The plain `RedSeaCd`, `FAT32Cd` and `ISO1Cd` links open the routines
 that look up the directory and report errors. Each `Cpp` link opens the
 adapter that supplies the caller for a direct HolyC invocation.
 
+In `Compiler/CMain.HC::Cmp`, the return value from `FileWrite` is a
+cluster number. The compiler ignores it and prints the error count
+from compilation. A rejected filename can therefore produce an
+`Invalid FileName` message followed by `Errs:0`. A thrown exception
+skips that summary. `CmpCpp` frees its temporary module before raising
+the exception returned by `FileWriteAtCpp`. The existing six-argument
+`FileWriteChecked` import keeps its calling convention.
+
+[BootWrite.HC](../Linux/Fixtures/BootWrite.HC) gets the function address
+from the guest hash table. On the small test DVD this avoids the
+`ProbeProject.HC` macro that adds a project wrapper around `Cmp`.
+The fixture checks the caller for an invalid leaf and all four messages
+for a bad directory component. It also checks `Drv`, `BlkDev` and
+`StrPrint`. Each case ends with a fresh compile and a read of its
+first code byte. The same ten checks run on RedSea and FAT32.
+
 `BlkDevInit` prints both image mount errors in
 `Kernel/BlkDev/DskBlkDev.HC`. The native mount path defers the message
 until it has released the device locks. It keeps the addresses of

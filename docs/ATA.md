@@ -79,6 +79,12 @@ the buffer. In five pairs of probes on VMware Workstation, both guests
 retained 2,536 bytes per match and zero per failure. The test measures
 the allocation on the guest so it also covers a change in heap layout.
 
+[BootWrite.HC](../Linux/Fixtures/BootWrite.HC) follows the probe with
+compiler output tests on temporary RedSea and FAT32 drives. A normal
+return with a rejected name prints a compiler summary. An exception
+must reach the caller without one. The expected results are
+`Boot readers 7F 7F 3 3 DONE` and `Boot writes 3FF 3FF DONE`.
+
 ### IDE polling and task exit
 
 In Terry A. Davis's `Kernel/BlkDev/DskATA.HC`, `ATAWaitNotBUSY` and

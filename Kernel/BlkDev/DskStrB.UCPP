@@ -1,9 +1,10 @@
 #include "../KernelB.UHPP"
 
-void FileNameError(const char *name)
+[[gnu::cold]] void FileNameError(const char *name,const CDiagnosticCaller &caller)
 {
+  uintptr_t frames[4][2];
   const uint64_t arg=reinterpret_cast<uintptr_t>(name);
-  PrintErrCpp("Invalid FileName: \"%s\".\n",1,&arg,nullptr);
+  PrintErrCpp("Invalid FileName: \"%s\".\n",1,&arg,caller.Frames(frames));
 }
 
 void FileNotFoundError(const char *name,const uintptr_t *frame)

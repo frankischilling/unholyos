@@ -94,6 +94,7 @@
       KERNEL_EXPORT("DrvUnlockOwner", reinterpret_cast<uintptr_t>(DrvUnlockOwner))
       KERNEL_EXPORT("FAT32FreeOrphan", reinterpret_cast<uintptr_t>(FAT32FreeOrphan))
       KERNEL_EXPORT("FileWriteChecked", reinterpret_cast<uintptr_t>(FileWriteChecked))
+      KERNEL_EXPORT("FileWriteAtCpp", reinterpret_cast<uintptr_t>(FileWriteAtCpp))
       KERNEL_EXPORT("FilesFindReadDir", reinterpret_cast<uintptr_t>(FilesFindReadDir))
       KERNEL_EXPORT("CallHolyC2Checked", reinterpret_cast<uintptr_t>(CallHolyC2Checked))
       KERNEL_EXPORT("CallHolyC3Checked", reinterpret_cast<uintptr_t>(CallHolyC3Checked))

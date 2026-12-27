@@ -24,6 +24,7 @@ ATAPoll
 ATAPITrackProbe
 BootDVDProbe
 BootRead
+BootWrite
 
 FATEntryProbe
 FATRecordProbe

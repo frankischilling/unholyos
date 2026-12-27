@@ -132,7 +132,7 @@ static bool RawFileDrive(CDrv *dv,int64_t fs_type)
 // These internal HolyC entries operate on an explicit directory and exact
 // leaf name. They do not expand archives, search parents or cache payloads.
 uint64_t FsRawFileFind(CDrv *dv, int64_t dir, const char *name, CDirEntry *res,
-                       uint64_t flags, int64_t fs_type)
+                       uint64_t flags,int64_t fs_type,const CDiagnosticCaller &caller)
 {
   if (flags & ~FUG_FILE_FIND)
     RaiseHolyC(0x465546); // FUF
@@ -143,7 +143,7 @@ uint64_t FsRawFileFind(CDrv *dv, int64_t dir, const char *name, CDirEntry *res,
   if (!RawFileDrive(dv, fs_type) || !name)
     return false;
   if (!FileNameChk(name)) {
-    FileNameError(name);
+    FileNameError(name,caller);
     return false;
   }
   CRedSeaDirEntry entry;
@@ -593,18 +593,22 @@ static void FileWriteCache(const char *name,const uint8_t *data,size_t size,
   if (hash) HashRemDelCpp(hash,table,1);
 }
 
+extern "C" void FileWriteHC(),RedSeaFileWriteHC(),FAT32FileWriteHC();
+
 static uint64_t FileWriteDisk(CDirContext *dirc,const char *absname,
                               const uint8_t *data,size_t size,uint64_t date,
-                              uint64_t attr,uint64_t &error,bool guest)
+                              uint64_t attr,uint64_t &error,bool guest,
+                              const CDiagnosticCaller *caller)
 {
   auto *dv=dirc->dv;
   auto *dir=CurrentTask()->cur_dir;
   // A rejected leaf returns normally to DskFile.HC. Its cache update
   // still runs, unlike an exception or a failed DirContextNew.
-  if (dv->fs_type!=FSt_REDSEA && dv->fs_type!=FSt_FAT32)
-    PrintErrCpp("File System Not Supported\n",0,nullptr,nullptr);
-  else if (!FileNameChk(dirc->mask))
-    FileNameError(dirc->mask);
+  if (dv->fs_type!=FSt_REDSEA && dv->fs_type!=FSt_FAT32) {
+    uintptr_t frames[4][2];
+    PrintErrCpp("File System Not Supported\n",0,nullptr,caller?caller->Frames(frames):nullptr);
+  } else if (!FileNameChk(dirc->mask))
+    FileNameError(dirc->mask,{dv->fs_type==FSt_FAT32?FAT32FileWriteHC:RedSeaFileWriteHC,caller});
   else {
     if (FileWriteProtected(*dv)) {
       error=FileWriteDenied(*dv,dir,dirc->mask,size,attr);
@@ -627,14 +631,14 @@ static uint64_t FileWriteDisk(CDirContext *dirc,const char *absname,
 
 static uint64_t FileWrite2(const char *filename,const uint8_t *data,
                            uint64_t count,uint64_t date,uint64_t attr,
-                           uint64_t &error,bool guest)
+                           uint64_t &error,bool guest,const CDiagnosticCaller *caller)
 {
   error=0;
   auto *absname=FileNameAbsChecked(filename,*CurrentTask(),0,error);
   if (!absname) return 0;
   uint64_t cluster=0;
   bool bad_drive=false;
-  auto *dirc=DirContextNewChecked(filename,false,true,false,&bad_drive,&error);
+  auto *dirc=DirContextNewChecked(filename,false,true,false,&bad_drive,&error,caller);
   if (bad_drive)
     error=0x767244; // Drv
   else if (dirc) {
@@ -650,7 +654,7 @@ static uint64_t FileWrite2(const char *filename,const uint8_t *data,
         error=0x6D654D74754FULL; // OutMem
     }
     if (!error)
-      cluster=FileWriteDisk(dirc,absname,data,size,date?date:Now(),attr,error,guest);
+      cluster=FileWriteDisk(dirc,absname,data,size,date?date:Now(),attr,error,guest,caller);
     Free(arc);
   }
   DirContextDelCpp(dirc,!error);
@@ -662,21 +666,31 @@ uint64_t FileWriteChecked(const char *filename,const uint8_t *data,
                           uint64_t count,uint64_t date,uint64_t attr,
                           uint64_t &error)
 {
-  return FileWrite2(filename,data,count,date,attr,error,true);
+  const CDiagnosticCaller write{FileWriteHC};
+  return FileWrite2(filename,data,count,date,attr,error,true,&write);
+}
+
+extern "C" uint64_t FileWriteAtCpp(const char *filename,const uint8_t *data,
+                                    uint64_t count,uint64_t date,uint64_t attr,
+                                    uint64_t &error,const CDiagnosticCaller &caller)
+{
+  const CDiagnosticCaller write{FileWriteHC,&caller};
+  return FileWrite2(filename,data,count,date,attr,error,true,&write);
 }
 
 extern "C" uint64_t FileWriteCpp(const char *filename,const uint8_t *data,
                                  uint64_t count,uint64_t date,uint64_t attr)
 {
   uint64_t error;
-  return FileWrite2(filename,data,count,date,attr,error,false);
+  return FileWrite2(filename,data,count,date,attr,error,false,nullptr);
 }
 
 extern "C" uint64_t FileWriteGuestCpp(const char *filename,const uint8_t *data,
                                       uint64_t count,uint64_t date,uint64_t attr)
 {
   uint64_t error;
-  auto res=FileWriteChecked(filename,data,count,date,attr,error);
+  const auto caller=CDiagnosticCaller::Adapter(__builtin_frame_address(0));
+  auto res=FileWrite2(filename,data,count,date,attr,error,true,&caller);
   if (error)
     RaiseHolyC(error);
   return res;

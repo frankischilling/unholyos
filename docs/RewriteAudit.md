@@ -598,6 +598,11 @@ Linux/make_tosz
   [BootMakeAll.HC](../Linux/Fixtures/BootMakeAll.HC) checks both installer
   definitions on missing and valid projects. The [installer checks](HDBoot.md)
   still protect an existing disk during a failed build.
+  [BootWrite.HC](../Linux/Fixtures/BootWrite.HC) follows rejected output
+  names and exceptions from `Cmp` with a successful build on each of
+  two RAM filesystems. `make test-ata-report` checks both the printed
+  callers and the exception codes. The attached ATA disk must remain
+  byte-for-byte unchanged.
   The [RAM reset tests](../Linux/Fixtures/RamDiskReset.HC)
   check a replacement buffer, a restored volume, a FAT32 reset and
   allocation of a new buffer at two drive offsets.

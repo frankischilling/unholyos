@@ -326,6 +326,7 @@ static void VerifyDocLinks(const CFiles &dvd)
     check(row,name+"::");
   }
   check(destination("FileReadAtCpp"),"FileReadAtCpp(");
+  check(destination("FileWriteAtCpp"),"FileWriteAtCpp(");
   check(destination("DocReadGuestCpp"),"DocReadGuestCpp(");
   check(destination("DocReadHC"),"HOLYC_CPP DocReadHC,DocReadGuestCpp,");
   Require(destination("Doc2PlainText")==destination("Doc2PlainTextCpp"),
